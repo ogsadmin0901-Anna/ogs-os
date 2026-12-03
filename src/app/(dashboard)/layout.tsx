@@ -127,7 +127,7 @@ export default async function DashboardLayout({
           <div className="group flex min-w-0 items-center gap-3">
             {/* Mobile: show logo */}
             <div className="flex shrink-0 items-center gap-2 md:hidden">
-              <Image src="/brand/arena-os-mark.png" alt="" width={28} height={28} className="h-7 w-7" />
+              <Image src="/brand/ogs-mark.png" alt="" width={28} height={28} className="h-7 w-7" />
               <span className="text-[14px] font-bold text-slate-900">{APP_NAME}</span>
             </div>
           </div>

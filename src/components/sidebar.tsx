@@ -210,7 +210,7 @@ export function Sidebar({ userRole, currentUserId, menu, chatChannels = [], unre
       <div className="flex h-14 items-center justify-between border-b border-slate-100 px-3">
         {!collapsed ? (
           <Link href="/calendar" className="flex items-center gap-2">
-            <Image src="/brand/arena-os-mark.png" alt="" width={28} height={28} className="h-7 w-7" priority />
+            <Image src="/brand/ogs-mark.png" alt="" width={28} height={28} className="h-7 w-7" priority />
             <span className="text-[14px] font-bold tracking-tight text-slate-900">
               {APP_NAME}
             </span>

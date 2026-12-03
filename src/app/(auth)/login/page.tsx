@@ -49,12 +49,12 @@ export default function LoginPage() {
       {/* Logo */}
       <div className="mb-8 flex flex-col items-center">
         <Image
-          src="/brand/arena-os-logo.png"
+          src="/brand/ogs-logo.png"
           alt=""
-          width={480}
-          height={394}
+          width={960}
+          height={424}
           priority
-          className="mb-4 h-auto w-40"
+          className="mb-4 h-auto w-52"
         />
         <h1 className="sr-only">{APP_NAME}</h1>
         <p className="mt-1 text-[13px] font-medium text-slate-500">Business Operating System</p>

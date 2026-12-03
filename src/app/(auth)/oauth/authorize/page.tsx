@@ -25,7 +25,7 @@ function Card({ children }: { children: React.ReactNode }) {
   return (
     <div className="animate-fade-in rounded-2xl border border-slate-200 bg-white p-8 shadow-[0_8px_40px_-12px_rgba(0,0,0,0.16)]">
       <div className="mb-6 flex flex-col items-center">
-        <Image src="/brand/arena-os-logo.png" alt="" width={480} height={394} priority className="h-auto w-28" />
+        <Image src="/brand/ogs-logo.png" alt="" width={960} height={424} priority className="h-auto w-40" />
         <p className="sr-only">{APP_NAME}</p>
       </div>
       {children}
