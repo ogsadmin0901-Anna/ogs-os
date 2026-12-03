@@ -7,6 +7,7 @@ import { SpaceTabNav } from "@/components/spaces/space-tab-nav";
 import { SpacePermissionsProvider } from "@/components/spaces/space-permissions-context";
 import { isFeedbackBoardSpaceKey } from "@/lib/feedback-space";
 import { getIntakeCounts } from "@/actions/work-item-intake";
+import { applySpaceMenuConfig, baseSpaceMenu, parseSpaceMenuConfig } from "@/lib/space-menu-model";
 
 export default async function SpaceLayout({
   children,
@@ -26,12 +27,13 @@ export default async function SpaceLayout({
     throw err;
   });
   if (!access) notFound();
-  const space = await db.space.findUnique({ where: { id: spaceId }, select: { name: true, key: true, type: true } });
+  const space = await db.space.findUnique({ where: { id: spaceId }, select: { name: true, key: true, type: true, menuConfig: true } });
   if (!space) notFound();
   // Space phát triển + DISCOVERY_BOARD_SPACE_KEYS (vd Execution): tab "Discovery" là bảng Feedback riêng của space;
   // tab Discovery đề xuất US bị bỏ.
   const feedbackAsDiscovery = isFeedbackBoardSpaceKey(space.key);
-  const hiddenTabs = feedbackAsDiscovery ? [] : ["/feedback"];
+  // Luật loại space trước, rồi cấu hình Cài đặt → Menu (OGS-1: ẩn + thứ tự; chỉ ẩn khỏi menu, link vẫn mở được).
+  const tabs = applySpaceMenuConfig(baseSpaceMenu(space.type, feedbackAsDiscovery), parseSpaceMenuConfig(space.menuConfig));
   // Badge tab Discovery = số US "Cần quyết định" (chỉ space SCRUM). Không cộng Tiếp theo / Để sau: các mục đó đã có
   // quyết định "khi nào làm", badge chỉ báo việc đang chờ ai đó quyết định.
   const intake = space.type === "SCRUM" && !feedbackAsDiscovery ? await getIntakeCounts(spaceId).catch(() => null) : null;
@@ -53,7 +55,7 @@ export default async function SpaceLayout({
       </div>
 
       {/* Sub-navigation tabs */}
-      <SpaceTabNav spaceId={spaceId} spaceType={space.type} hiddenTabs={hiddenTabs} badges={badges} feedbackAsDiscovery={feedbackAsDiscovery} />
+      <SpaceTabNav spaceId={spaceId} tabs={tabs} badges={badges} />
 
       {/* Page content */}
       <SpacePermissionsProvider spaceId={spaceId} userId={session.user.id} permissions={access.permissions}>

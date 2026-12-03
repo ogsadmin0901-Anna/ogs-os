@@ -270,6 +270,9 @@ model Space {
   /// Tên công ty viết tắt — cuối nội dung chuyển khoản QR của khoản chi (Thu chi).
   transferNoteSuffix String? @db.VarChar(20)
   type        SpaceType @default(SCRUM)
+  /// Menu của space (OGS-1): { order: string[], hidden: string[] } theo mã mục (src/lib/space-menu-model.ts).
+  /// null = menu mặc định. Chung cho cả space, quản trị space sửa ở Cài đặt → Menu.
+  menuConfig  Json?
   createdAt   DateTime  @default(now()) @db.Timestamptz()
   updatedAt   DateTime  @updatedAt @db.Timestamptz()
 

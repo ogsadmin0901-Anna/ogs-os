@@ -1,0 +1,146 @@
+// Menu (thanh tab) của space + cấu hình thứ tự / ẩn hiện theo space (OGS-1). THUẦN — layout space (server), trang
+// Cài đặt → Menu và server action lưu dùng chung; có test (space-menu-model.test.ts).
+// Thứ tự xử lý: luật loại space (Scrum mới có Discovery / Roadmap / Projects; space có bảng Feedback thì Discovery mở
+// trang Feedback và bỏ tab Feedback riêng) chạy TRƯỚC, rồi mới áp cấu hình: bỏ mục ẩn, xếp theo `order`.
+// Settings luôn hiện, luôn cuối. Mục chưa có trong `order` (mục mới) hiện, nằm cuối — trước Settings.
+// Mã lạ / mã mà loại space không có → bỏ qua khi hiển thị.
+
+export const SPACE_MENU_CODES = [
+  "backlog",
+  "discovery",
+  "timeline",
+  "roadmap",
+  "projects",
+  "sprints",
+  "releases",
+  "search",
+  "feedback",
+  "settings",
+] as const;
+
+export type SpaceMenuCode = (typeof SPACE_MENU_CODES)[number];
+
+/** Mục không ẩn được, luôn nằm cuối menu (để còn vào lại Cài đặt → Menu). */
+export const SPACE_MENU_FIXED_CODE: SpaceMenuCode = "settings";
+
+export interface SpaceMenuItem {
+  code: SpaceMenuCode;
+  label: string;
+  /** Đường dẫn sau /spaces/<id> ("" = Backlog). */
+  suffix: string;
+}
+
+export interface SpaceMenuConfig {
+  order: SpaceMenuCode[];
+  hidden: SpaceMenuCode[];
+}
+
+/** Mục chỉ có ở space Scrum thật (DISCOVERY_SPACE_TYPE). */
+const SCRUM_ONLY_CODES: readonly SpaceMenuCode[] = ["discovery", "roadmap", "projects"];
+/** = DISCOVERY_SPACE_TYPE (src/lib/intake.ts) — chép lại để file này không kéo theo phụ thuộc của intake. */
+const SCRUM_TYPE = "SCRUM";
+
+// Space DISCOVERY cũ (đã ngừng — docs/discovery-removal.md) không có bộ tab riêng → dùng bộ SCRUM.
+const DEFAULT_ITEMS: readonly SpaceMenuItem[] = [
+  { code: "backlog", label: "Backlog", suffix: "" },
+  // Đề xuất US — src/components/spaces/intake.
+  { code: "discovery", label: "Discovery", suffix: "/discovery" },
+  { code: "timeline", label: "Timeline", suffix: "/timeline" },
+  // Epic + việc theo sản phẩm — src/components/roadmap.
+  { code: "roadmap", label: "Roadmap", suffix: "/roadmap" },
+  // Dự án = vài Epic + chỉ tiêu (docs/superpowers/specs/2026-11-05-space-projects-design.md).
+  { code: "projects", label: "Projects", suffix: "/projects" },
+  // Calendar đã ra menu trái (/calendar — QMSDEV-1/7); /spaces/<id>/calendar chuyển hướng sang đó.
+  { code: "sprints", label: "Sprints", suffix: "/sprints" },
+  { code: "releases", label: "Releases", suffix: "/releases" },
+  { code: "search", label: "Search", suffix: "/search" },
+  // Chỉ ở space có bảng Feedback (và ở đó gộp vào mục Discovery).
+  { code: "feedback", label: "Feedback", suffix: "/feedback" },
+  { code: "settings", label: "Settings", suffix: "/settings" },
+];
+
+export function isSpaceMenuCode(value: unknown): value is SpaceMenuCode {
+  return typeof value === "string" && (SPACE_MENU_CODES as readonly string[]).includes(value);
+}
+
+/**
+ * Các mục loại space này có, theo thứ tự mặc định — CHƯA áp cấu hình.
+ * `feedbackAsDiscovery`: space có bảng Feedback (isFeedbackBoardSpaceKey) → mục Discovery mở /feedback, bỏ mục Feedback riêng.
+ * Space không có bảng Feedback → không có mục Feedback.
+ */
+export function baseSpaceMenu(spaceType: string, feedbackAsDiscovery: boolean): SpaceMenuItem[] {
+  let items = [...DEFAULT_ITEMS];
+  if (feedbackAsDiscovery) {
+    items = items
+      .filter((t) => t.code !== "feedback")
+      .map((t) => (t.code === "discovery" ? { ...t, suffix: "/feedback" } : t));
+  } else {
+    items = items.filter((t) => t.code !== "feedback");
+  }
+  // Giữ đúng luật cũ: loại khác Scrum bỏ các tab theo đường dẫn /discovery, /roadmap, /projects
+  // (space có bảng Feedback: Discovery đã trỏ /feedback nên vẫn còn — như trước OGS-1).
+  if (spaceType !== SCRUM_TYPE) {
+    const scrumOnlySuffixes = DEFAULT_ITEMS.filter((t) => SCRUM_ONLY_CODES.includes(t.code)).map((t) => t.suffix);
+    items = items.filter((t) => !scrumOnlySuffixes.includes(t.suffix));
+  }
+  return items;
+}
+
+function uniqueCodes(value: unknown): SpaceMenuCode[] {
+  if (!Array.isArray(value)) return [];
+  const out: SpaceMenuCode[] = [];
+  for (const v of value) if (isSpaceMenuCode(v) && !out.includes(v)) out.push(v);
+  return out;
+}
+
+/** Đọc cấu hình đã lưu (cột JSON) — dễ dãi: bỏ mã lạ / trùng; không phải object → null (menu mặc định). */
+export function parseSpaceMenuConfig(value: unknown): SpaceMenuConfig | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  return { order: uniqueCodes(v.order), hidden: uniqueCodes(v.hidden) };
+}
+
+/** Mọi mục của loại space, đã xếp theo cấu hình, kèm cờ ẩn — cho trang Cài đặt → Menu. Settings luôn cuối, không ẩn. */
+export function arrangeSpaceMenu(
+  base: readonly SpaceMenuItem[],
+  config: SpaceMenuConfig | null,
+): (SpaceMenuItem & { hidden: boolean })[] {
+  const order = config?.order ?? [];
+  const hidden = new Set(config?.hidden ?? []);
+  const rank = (code: SpaceMenuCode) => {
+    if (code === SPACE_MENU_FIXED_CODE) return Number.MAX_SAFE_INTEGER;
+    const i = order.indexOf(code);
+    return i === -1 ? order.length : i; // chưa có trong order → sau các mục đã xếp, trước Settings
+  };
+  return base
+    .map((item, i) => ({ item, i }))
+    .sort((a, b) => rank(a.item.code) - rank(b.item.code) || a.i - b.i)
+    .map(({ item }) => ({ ...item, hidden: item.code !== SPACE_MENU_FIXED_CODE && hidden.has(item.code) }));
+}
+
+/** Menu hiển thị: luật loại space (base) → bỏ mục ẩn → xếp theo order. Cấu hình null = giữ nguyên base. */
+export function applySpaceMenuConfig(base: readonly SpaceMenuItem[], config: SpaceMenuConfig | null): SpaceMenuItem[] {
+  if (!config) return [...base];
+  return arrangeSpaceMenu(base, config)
+    .filter((t) => !t.hidden)
+    .map(({ code, label, suffix }) => ({ code, label, suffix }));
+}
+
+export const SPACE_MENU_INVALID_CODE = "Mục menu không hợp lệ";
+export const SPACE_MENU_SETTINGS_FIXED = "Không ẩn được mục Settings";
+
+/**
+ * Kiểm cấu hình gửi lên để lưu. Trả cấu hình đã chuẩn hoá (bỏ trùng, bỏ Settings khỏi order vì luôn cuối) hoặc câu lỗi.
+ * Mã lạ → lỗi; ẩn Settings → lỗi.
+ */
+export function validateSpaceMenuConfigInput(input: unknown): { ok: true; config: SpaceMenuConfig } | { ok: false; error: string } {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, error: SPACE_MENU_INVALID_CODE };
+  const v = input as Record<string, unknown>;
+  if (!Array.isArray(v.order) || !Array.isArray(v.hidden)) return { ok: false, error: SPACE_MENU_INVALID_CODE };
+  if (v.order.length > 50 || v.hidden.length > 50) return { ok: false, error: SPACE_MENU_INVALID_CODE };
+  if (![...v.order, ...v.hidden].every(isSpaceMenuCode)) return { ok: false, error: SPACE_MENU_INVALID_CODE };
+  const hidden = uniqueCodes(v.hidden);
+  if (hidden.includes(SPACE_MENU_FIXED_CODE)) return { ok: false, error: SPACE_MENU_SETTINGS_FIXED };
+  const order = uniqueCodes(v.order).filter((c) => c !== SPACE_MENU_FIXED_CODE);
+  return { ok: true, config: { order, hidden } };
+}

@@ -10,6 +10,8 @@ const NAV_BY_TYPE: Record<string, { href: string; label: string }[]> = {
     { href: "/work-types", label: "Work Types" },
     { href: "/fields", label: "Fields" },
     { href: "/layout", label: "Layout" },
+    // Thứ tự + ẩn / hiện mục trên thanh menu của space (OGS-1).
+    { href: "/menu", label: "Menu" },
     { href: "/enterprise", label: "Enterprise" },
   ],
 };

@@ -1,0 +1,94 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  applySpaceMenuConfig,
+  arrangeSpaceMenu,
+  baseSpaceMenu,
+  parseSpaceMenuConfig,
+  SPACE_MENU_INVALID_CODE,
+  SPACE_MENU_SETTINGS_FIXED,
+  validateSpaceMenuConfigInput,
+} from "./space-menu-model";
+
+const labels = (items: { label: string }[]) => items.map((t) => t.label);
+const suffixes = (items: { suffix: string }[]) => items.map((t) => t.suffix);
+
+test("baseSpaceMenu: Scrum thường = menu như trước OGS-1 (không có Feedback)", () => {
+  const base = baseSpaceMenu("SCRUM", false);
+  assert.deepEqual(labels(base), ["Backlog", "Discovery", "Timeline", "Roadmap", "Projects", "Sprints", "Releases", "Search", "Settings"]);
+  assert.deepEqual(suffixes(base), ["", "/discovery", "/timeline", "/roadmap", "/projects", "/sprints", "/releases", "/search", "/settings"]);
+});
+
+test("baseSpaceMenu: space có bảng Feedback → Discovery mở /feedback, không có mục Feedback riêng", () => {
+  const base = baseSpaceMenu("SCRUM", true);
+  assert.deepEqual(labels(base), ["Backlog", "Discovery", "Timeline", "Roadmap", "Projects", "Sprints", "Releases", "Search", "Settings"]);
+  assert.equal(base.find((t) => t.code === "discovery")?.suffix, "/feedback");
+  assert.equal(base.some((t) => t.code === "feedback"), false);
+});
+
+test("baseSpaceMenu: space không phải Scrum → không có Discovery / Roadmap / Projects", () => {
+  const base = baseSpaceMenu("DISCOVERY", false);
+  assert.deepEqual(labels(base), ["Backlog", "Timeline", "Sprints", "Releases", "Search", "Settings"]);
+});
+
+test("AC1: chưa có cấu hình → menu giữ nguyên", () => {
+  const base = baseSpaceMenu("SCRUM", false);
+  assert.deepEqual(applySpaceMenuConfig(base, null), base);
+  assert.equal(parseSpaceMenuConfig(null), null);
+  assert.equal(parseSpaceMenuConfig("abc"), null);
+  assert.equal(parseSpaceMenuConfig([]), null);
+});
+
+test("AC2: ẩn Timeline + đưa Sprints lên đầu", () => {
+  const base = baseSpaceMenu("SCRUM", false);
+  const config = parseSpaceMenuConfig({
+    order: ["sprints", "backlog", "discovery", "timeline", "roadmap", "projects", "releases", "search"],
+    hidden: ["timeline"],
+  });
+  const menu = applySpaceMenuConfig(base, config);
+  assert.deepEqual(labels(menu), ["Sprints", "Backlog", "Discovery", "Roadmap", "Projects", "Releases", "Search", "Settings"]);
+});
+
+test("AC3: Settings luôn cuối, không ẩn được kể cả khi cấu hình ghi ẩn / xếp đầu", () => {
+  const base = baseSpaceMenu("SCRUM", false);
+  const config = parseSpaceMenuConfig({ order: ["settings", "search"], hidden: ["settings"] });
+  const menu = applySpaceMenuConfig(base, config);
+  assert.equal(menu.at(-1)?.code, "settings");
+  assert.equal(menu[0].code, "search");
+  assert.equal(arrangeSpaceMenu(base, config).find((t) => t.code === "settings")?.hidden, false);
+});
+
+test("Mục chưa có trong order → hiện, nằm cuối (trước Settings), giữ thứ tự mặc định giữa chúng", () => {
+  const base = baseSpaceMenu("SCRUM", false);
+  const menu = applySpaceMenuConfig(base, parseSpaceMenuConfig({ order: ["search", "releases"], hidden: [] }));
+  assert.deepEqual(labels(menu), ["Search", "Releases", "Backlog", "Discovery", "Timeline", "Roadmap", "Projects", "Sprints", "Settings"]);
+});
+
+test("AC6: mã của mục loại space không có → bỏ qua, không lỗi", () => {
+  const base = baseSpaceMenu("DISCOVERY", false);
+  const config = parseSpaceMenuConfig({ order: ["roadmap", "projects", "sprints", "feedback", "xyz"], hidden: ["discovery", "xyz"] });
+  const menu = applySpaceMenuConfig(base, config);
+  assert.deepEqual(labels(menu), ["Sprints", "Backlog", "Timeline", "Releases", "Search", "Settings"]);
+  assert.equal(arrangeSpaceMenu(base, config).some((t) => ["discovery", "roadmap", "projects"].includes(t.code)), false);
+});
+
+test("Space có bảng Feedback: ẩn theo mã discovery ẩn luôn mục Discovery (mở /feedback)", () => {
+  const base = baseSpaceMenu("SCRUM", true);
+  const menu = applySpaceMenuConfig(base, parseSpaceMenuConfig({ order: [], hidden: ["discovery"] }));
+  assert.equal(menu.some((t) => t.suffix === "/feedback"), false);
+});
+
+test("parseSpaceMenuConfig: bỏ mã lạ, mã trùng, giá trị không phải mảng", () => {
+  assert.deepEqual(parseSpaceMenuConfig({ order: ["search", "search", 1, "x"], hidden: "timeline" }), { order: ["search"], hidden: [] });
+});
+
+test("validateSpaceMenuConfigInput: hợp lệ → chuẩn hoá; mã lạ / ẩn Settings → lỗi", () => {
+  assert.deepEqual(validateSpaceMenuConfigInput({ order: ["sprints", "settings", "sprints"], hidden: ["timeline"] }), {
+    ok: true,
+    config: { order: ["sprints"], hidden: ["timeline"] },
+  });
+  assert.deepEqual(validateSpaceMenuConfigInput({ order: ["abc"], hidden: [] }), { ok: false, error: SPACE_MENU_INVALID_CODE });
+  assert.deepEqual(validateSpaceMenuConfigInput({ order: [], hidden: ["settings"] }), { ok: false, error: SPACE_MENU_SETTINGS_FIXED });
+  assert.deepEqual(validateSpaceMenuConfigInput(null), { ok: false, error: SPACE_MENU_INVALID_CODE });
+  assert.deepEqual(validateSpaceMenuConfigInput({ order: "x", hidden: [] }), { ok: false, error: SPACE_MENU_INVALID_CODE });
+});
