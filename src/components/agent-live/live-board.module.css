@@ -1,0 +1,535 @@
+/* Màn Agent Control — phần làn agent + trung tâm "Ogs OS", tông sáng của app (nền trang slate-50, làn thẻ trắng).
+   Token màu đặt trên .room (chỉ khu này, không đụng theme app). Bố cục theo bề rộng khung nội dung (container query), không theo
+   bề rộng màn — vì trang nằm trong khung max-w-7xl cạnh menu trái.
+   Chuyển động: chỉ transform / opacity; tắt hết khi người xem bật giảm chuyển động. */
+
+.room {
+  /* Chữ + nền */
+  --lb-surface: #ffffff;
+  --lb-sunken: #f8fafc; /* slate-50 */
+  --lb-line: #e2e8f0; /* slate-200 */
+  --lb-line-soft: #f1f5f9; /* slate-100 */
+  --lb-line-strong: #cbd5e1; /* slate-300 */
+  --lb-ink: #0f172a; /* slate-900 */
+  --lb-ink-2: #475569; /* slate-600 */
+  --lb-ink-3: #64748b; /* slate-500 */
+  /* Xanh của app: mã việc, thanh bước, đường chảy, trung tâm */
+  --lb-blue-50: #eff6ff;
+  --lb-blue-100: #dbeafe;
+  --lb-blue-200: #bfdbfe;
+  --lb-blue-300: #93c5fd;
+  --lb-blue-500: #3b82f6;
+  --lb-blue-600: #2563eb;
+  --lb-blue-700: #1d4ed8;
+  /* Trạng thái: --tone = viền / chấm (màu -600), --tone-ink = chữ trên nền nhạt (đậm hơn cho dễ đọc), --tone-bg = nền chip */
+  --lb-working: #16a34a;
+  --lb-working-ink: #15803d;
+  --lb-working-bg: #f0fdf4;
+  --lb-paused: #d97706;
+  --lb-paused-ink: #b45309;
+  --lb-paused-bg: #fffbeb;
+  --lb-waiting: #ea580c;
+  --lb-waiting-ink: #c2410c;
+  --lb-waiting-bg: #fff7ed;
+  --lb-error: #dc2626;
+  --lb-error-ink: #b91c1c;
+  --lb-error-bg: #fef2f2;
+  --lb-idle: #64748b;
+  --lb-idle-ink: #475569;
+  --lb-idle-bg: #f1f5f9;
+  --lb-unknown: #94a3b8;
+  --lb-unknown-ink: #64748b;
+  --lb-unknown-bg: #f8fafc;
+  --lb-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+  --lb-shadow-hover: 0 4px 12px -4px rgba(15, 23, 42, 0.12);
+  --lb-radius: 12px;
+  --lb-radius-sm: 8px;
+
+  container-type: inline-size;
+  color: var(--lb-ink);
+  font-size: 14px;
+}
+
+/* ---------- Tông theo trạng thái làn ---------- */
+.stWorking { --tone: var(--lb-working); --tone-ink: var(--lb-working-ink); --tone-bg: var(--lb-working-bg); }
+.stPaused { --tone: var(--lb-paused); --tone-ink: var(--lb-paused-ink); --tone-bg: var(--lb-paused-bg); }
+.stWaiting { --tone: var(--lb-waiting); --tone-ink: var(--lb-waiting-ink); --tone-bg: var(--lb-waiting-bg); }
+.stError { --tone: var(--lb-error); --tone-ink: var(--lb-error-ink); --tone-bg: var(--lb-error-bg); }
+.stIdle { --tone: var(--lb-idle); --tone-ink: var(--lb-idle-ink); --tone-bg: var(--lb-idle-bg); }
+.stUnknown { --tone: var(--lb-unknown); --tone-ink: var(--lb-unknown-ink); --tone-bg: var(--lb-unknown-bg); }
+
+.focus:focus-visible {
+  outline: 2px solid var(--lb-blue-500);
+  outline-offset: 2px;
+}
+
+/* ---------- Khung: làn + trung tâm ---------- */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+@container (min-width: 900px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) 220px;
+    gap: 0;
+  }
+}
+
+.lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  order: 2;
+}
+@container (min-width: 900px) {
+  .lanes {
+    order: 1;
+  }
+}
+
+.empty {
+  padding: 32px 16px;
+  border: 1px dashed var(--lb-line-strong);
+  border-radius: var(--lb-radius);
+  background: var(--lb-surface);
+  color: var(--lb-ink-3);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* ---------- Một làn ---------- */
+.lane {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--lb-line);
+  border-left: 4px solid var(--tone);
+  border-radius: var(--lb-radius);
+  background: var(--lb-surface);
+  box-shadow: var(--lb-shadow);
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.lane:hover {
+  border-top-color: var(--lb-line-strong);
+  border-right-color: var(--lb-line-strong);
+  border-bottom-color: var(--lb-line-strong);
+  box-shadow: var(--lb-shadow-hover);
+}
+@container (min-width: 600px) {
+  .lane {
+    grid-template-columns: 228px minmax(0, 1fr);
+    align-items: stretch;
+  }
+}
+@container (min-width: 900px) {
+  /* Làn chảy thẳng vào thanh góp của trung tâm: bỏ viền + bo góc phải, cột cuối là đường chảy. */
+  .lane {
+    grid-template-columns: 228px minmax(0, 1fr) 56px;
+    padding-right: 0;
+    border-right: 0;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+}
+
+.who {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--lb-radius-sm);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.avatar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--lb-line-soft);
+  color: var(--lb-ink-2);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 0 0 1px var(--lb-line), 0 0 0 4px var(--tone-bg);
+}
+/* Cột trái của làn: ảnh đại diện + model · mức suy nghĩ · trần lượt xếp dọc (chỗ trống dưới ảnh — làn không cao thêm). */
+.whoSide {
+  flex: none;
+  width: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.config {
+  /* Rộng hơn ảnh 1 chút (lấn vào khoảng cách 12px) cho "Sonnet 5.5". */
+  width: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 3px 0;
+  border: 1px solid var(--lb-line);
+  border-radius: 6px;
+  background: var(--lb-surface);
+  color: var(--lb-ink-3);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.configModel {
+  font-weight: 700;
+  color: var(--lb-ink-2);
+}
+.whoText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.name {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--lb-ink);
+  overflow-wrap: anywhere;
+}
+.lane:hover .name {
+  color: var(--lb-blue-700);
+}
+.instance {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--lb-ink-3);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.role {
+  padding: 3px 8px;
+  border: 1px solid var(--lb-line);
+  border-radius: 6px;
+  background: var(--lb-sunken);
+  color: var(--lb-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.statePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, transparent);
+  border-radius: 999px;
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.stateDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--tone);
+}
+.stWorking .stateDot {
+  animation: pulse 1.6s ease-in-out infinite;
+}
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 8px;
+  color: var(--lb-ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.counts > span {
+  white-space: nowrap;
+}
+.counts b {
+  font-weight: 600;
+  color: var(--lb-ink);
+}
+.countsAlert {
+  padding: 0 6px;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background: var(--lb-error-bg);
+  color: var(--lb-error-ink);
+  font-weight: 600;
+}
+
+/* ---------- Ô việc đang làm trong làn ---------- */
+.job {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--lb-line-soft);
+  border-radius: var(--lb-radius-sm);
+  background: var(--lb-sunken);
+}
+.jobTop {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+}
+.jobTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lb-ink-2);
+}
+.jobTitleHidden {
+  font-style: italic;
+  color: var(--lb-ink-3);
+}
+.stepRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.step {
+  min-width: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--lb-ink);
+}
+.stepMuted {
+  font-weight: 600;
+  color: var(--lb-ink-3);
+}
+.stepAlert {
+  color: var(--lb-error-ink);
+}
+.elapsed {
+  flex: none;
+  color: var(--tone-ink);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  color: var(--lb-ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.noteStrong {
+  color: var(--tone-ink);
+  font-weight: 600;
+}
+
+/* Ước lượng thời gian bước đang chạy */
+.eta {
+  color: var(--lb-ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.etaLate {
+  color: var(--lb-paused-ink);
+  font-weight: 600;
+}
+.etaNone {
+  color: var(--lb-ink-3);
+}
+
+/* ---------- Đường chảy vào trung tâm (chỉ khi đủ rộng) ---------- */
+.flow {
+  display: none;
+}
+@container (min-width: 900px) {
+  .flow {
+    position: relative;
+    display: block;
+    align-self: center;
+    height: 3px;
+    margin-left: 10px;
+    border-radius: 2px 0 0 2px;
+    background: var(--lb-line);
+    overflow: hidden;
+  }
+  .flowOn {
+    background: var(--lb-blue-100);
+  }
+  .flowOn::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(100% + 44px);
+    background: repeating-linear-gradient(90deg, var(--lb-blue-300) 0 10px, transparent 10px 22px);
+    animation: flow 1.1s linear infinite;
+  }
+}
+
+/* ---------- Trung tâm Ogs OS ---------- */
+.hubCol {
+  position: relative;
+  order: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+@container (min-width: 900px) {
+  .hubCol {
+    order: 2;
+  }
+  .hubCol::before {
+    /* thanh góp: nối đầu mọi làn */
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 30px;
+    bottom: 30px;
+    width: 3px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, transparent, var(--lb-blue-200) 10%, var(--lb-blue-200) 90%, transparent);
+  }
+}
+.hub {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--lb-line);
+  border-radius: var(--lb-radius);
+  background: var(--lb-surface);
+  box-shadow: var(--lb-shadow);
+}
+@container (min-width: 900px) {
+  .hub {
+    position: sticky;
+    top: 24px;
+    flex-direction: column;
+    gap: 16px;
+    width: auto;
+    margin: 32px 0 0 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .hub::before {
+    /* nối thanh góp vào vòng trung tâm */
+    content: "";
+    position: absolute;
+    left: -32px;
+    top: 79px;
+    width: 30px;
+    height: 3px;
+    background: var(--lb-blue-200);
+  }
+}
+.hubRing {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 6px;
+  border: 1px solid var(--lb-blue-200);
+  border-radius: 999px;
+  background: var(--lb-surface);
+  box-shadow: 0 0 0 6px var(--lb-blue-50), 0 0 0 7px var(--lb-blue-100), 0 8px 24px -8px rgba(37, 99, 235, 0.25);
+}
+@container (min-width: 900px) {
+  .hubRing {
+    width: 148px;
+    height: 148px;
+    box-shadow: 0 0 0 10px var(--lb-blue-50), 0 0 0 11px var(--lb-blue-100), 0 16px 40px -12px rgba(37, 99, 235, 0.3);
+  }
+}
+.hubOrbit {
+  position: absolute;
+  inset: -14px;
+  border: 1.5px dashed var(--lb-blue-200);
+  border-radius: 999px;
+  animation: spin 28s linear infinite;
+}
+@container (min-width: 900px) {
+  .hubOrbit {
+    inset: -22px;
+  }
+}
+.hubIdle .hubOrbit {
+  animation: none;
+  opacity: 0.5;
+}
+.hubName {
+  color: var(--lb-blue-600);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+@container (min-width: 900px) {
+  .hubName {
+    font-size: 24px;
+  }
+}
+.hubText {
+  color: var(--lb-ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+@container (min-width: 900px) {
+  .hubText {
+    max-width: 180px;
+    margin-top: 12px;
+    text-align: center;
+  }
+}
+.hubText strong {
+  color: var(--lb-ink);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes flow {
+  from { transform: translateX(-44px); }
+  to { transform: translateX(0); }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes pulse {
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room *,
+  .room *::before,
+  .room *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

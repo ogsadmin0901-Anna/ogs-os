@@ -1,0 +1,86 @@
+import "server-only";
+import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { ActionError } from "@/lib/action-error";
+import { isId } from "@/lib/ids";
+import type { VerifiedSessionBrand } from "@/lib/permissions";
+import { currentAgentUserId, currentPersonUserId } from "@/lib/agent/context";
+import { currentMobileUserId } from "@/lib/mobile/context";
+import { currentMcpUserId } from "@/lib/mcp/context";
+import { mobileBearerToken, verifyMobileToken } from "@/lib/mobile/token-format";
+
+// Xác thực người gọi. Server-only, KHÔNG "use server": export ở đây không thành endpoint.
+// JWT (30 ngày) không bị thu hồi khi user bị khoá / xoá, nên mỗi lần gọi đều đọc lại user từ DB:
+// role lấy từ DB (không tin role trong token), user bị khoá / đã xoá thì bị chặn.
+//  - Server action / server component: requireAuth() (ném ActionError).
+//  - Route handler (API, SSE): getActiveRouteSession() (trả null, route tự trả 401).
+//  - Route /api/agent/v1 (bot AI): đã xác thực token Bearer → runAsAgent(userId) đặt ngữ cảnh, requireAuth dùng bot làm người gọi.
+//  - Route /api/mcp (connector Claude): token OAuth → runAsMcpUser(userId) (lib/mcp/route.ts).
+//  - Route /api/mobile/v1 (Ogs OS App): token app → runAsMobileUser(userId) (lib/mobile/api.ts). Route dùng chung với Web (SSE, xem tệp
+//    chat) nhận thêm token app qua getActiveRouteSession(request) — header `Authorization: Bearer qmsm_…`.
+// Session trả về mang brand VerifiedSessionBrand: chỉ nó mới truyền được vào các helper của @/lib/authz.
+
+async function loadActiveSession(request?: Request) {
+  // Bot AI (route agent đã xác thực token) / người dùng app (route mobile): không có cookie đăng nhập, người gọi = user của ngữ cảnh.
+  // currentPersonUserId: bot làm thay người thật đã nhờ nó (runAsPerson — lib/agent/context.ts) → người gọi là người đó.
+  const contextUserId = currentPersonUserId() ?? currentAgentUserId() ?? currentMobileUserId() ?? currentMcpUserId();
+  let session;
+  if (contextUserId) session = await contextSession(contextUserId);
+  else {
+    // Route dùng chung Web + app: có token app trong header → chỉ tin token đó (sai / hết hạn = chưa đăng nhập, không rơi về cookie).
+    const mobileToken = mobileBearerToken(request?.headers.get("authorization"));
+    if (mobileToken) {
+      const payload = verifyMobileToken(mobileToken);
+      session = payload ? await contextSession(payload.userId) : null;
+    } else session = await auth();
+  }
+  if (!isId(session?.user?.id)) return { status: "anonymous" } as const;
+  const user = await db.user.findUnique({
+    where: { id: session.user.id },
+    select: { locked: true, role: true },
+  });
+  if (!user || user.locked) return { status: "inactive" } as const;
+  const verified = { ...session, user: { ...session.user, role: user.role } };
+  return { status: "active", session: verified as typeof verified & VerifiedSessionBrand } as const;
+}
+
+async function contextSession(userId: string) {
+  const user = await db.user.findUnique({ where: { id: userId }, select: { id: true, name: true } });
+  return user ? { user: { id: user.id, name: user.name }, expires: new Date(Date.now() + 60_000).toISOString() } : null;
+}
+
+/** Session của người gọi (role đọc lại từ DB). Chưa đăng nhập → "Unauthorized"; user bị khoá / đã xoá → "Account is locked". */
+export async function requireAuth() {
+  const result = await loadActiveSession();
+  if (result.status === "anonymous") throw new ActionError("Unauthorized");
+  if (result.status === "inactive") throw new ActionError("Account is locked");
+  return result.session;
+}
+
+/** Session đã xác thực mà mọi helper phân quyền (@/lib/authz) nhận. */
+export type AuthSession = Awaited<ReturnType<typeof requireAuth>>;
+
+export async function requireAdmin() {
+  const session = await requireAuth();
+  if (session.user.role !== "ADMIN") {
+    throw new ActionError("Admin access required");
+  }
+  return session;
+}
+
+/**
+ * Cho route handler (API route, SSE): session nếu user còn tồn tại và không bị khoá, ngược lại null. Không throw.
+ * Truyền `request` để nhận thêm token Ogs OS App (`Authorization: Bearer qmsm_…`); `handleUpload` (upload-route) cũng truyền request. Bearer chỉ có tác dụng ở route middleware cho qua — hiện là `/api/mobile/v1/*` và SSE.
+ * Dùng: `const session = await getActiveRouteSession(); if (!session) return new Response("Unauthorized", { status: 401 });`
+ */
+export async function getActiveRouteSession(request?: Request): Promise<AuthSession | null> {
+  const result = await loadActiveSession(request);
+  return result.status === "active" ? result.session : null;
+}
+
+/** User còn tồn tại và không bị khoá. Stream SSE đang mở dùng để kiểm lại định kỳ rồi đóng stream nếu false. */
+export async function isActiveUser(userId: string): Promise<boolean> {
+  if (!isId(userId)) return false;
+  const user = await db.user.findUnique({ where: { id: userId }, select: { locked: true } });
+  return user !== null && !user.locked;
+}

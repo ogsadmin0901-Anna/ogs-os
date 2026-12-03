@@ -1,0 +1,1088 @@
+"use client";
+
+import Link from "next/link";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useTransition, useOptimistic } from "react";
+import { toast } from "sonner";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Columns3, Layers, ExternalLink, Link as LinkIcon, ListFilter, Pencil, Search, Trash2, X } from "lucide-react";
+import {
+  deleteFeedback,
+  getFeedbackActivity,
+  setFeedbackTargets,
+  updateFeedback,
+  type FeedbackComment,
+  type FeedbackInsight,
+  type FeedbackItem,
+  type FeedbackPatch,
+  type FeedbackStatus,
+} from "@/actions/feedback";
+import { FeedbackFormPanel } from "@/components/feedback-widget";
+import type { FeedbackPermissions } from "@/lib/feedback-space";
+import { AssigneePicker } from "./assignee-picker";
+import { CommentsTab, InsightsTab } from "./feedback-activity";
+import { AssigneeAvatars, PersonAvatar } from "./assignee-avatars";
+import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
+import { ColumnHeader } from "./column-header";
+import { ColumnIcon } from "./column-icon";
+import { FieldSettings, dotColor } from "./field-settings";
+import { FilterPanel, type FilterSection } from "./filter-panel";
+import { Popover } from "./popover";
+import { SelectPicker, type PickerOption } from "./select-picker";
+import { CustomSelect } from "@/components/custom-select";
+import { TargetsMultiSelect } from "@/components/projects/targets-multi-select";
+import {
+  FEEDBACK_PROJECT_HAS_NO_TARGETS,
+  FEEDBACK_TARGETS_LABEL,
+  FEEDBACK_TARGETS_SAVE_FAILED,
+  type FeedbackTargetRef,
+} from "@/lib/feedback-targets";
+import { withCurrentPerson } from "@/lib/system-users";
+import { feedbacksInProject } from "@/lib/feedback-project";
+import { actionErrorMessage, isActionError } from "@/lib/action-error";
+import {
+  EMPTY_FILTERS,
+  KIND,
+  STATUS,
+  activeFilterCount,
+  applyFilters,
+  applySort,
+  boardColumns,
+  columnDef,
+  dotValue,
+  groupOptions,
+  groupRows,
+  isColumnFiltered,
+  score,
+  type ColumnDef,
+  type ColumnKey,
+  type Filters,
+  type GroupKey,
+  type ScoreField,
+  type Sort,
+} from "./feedback-view";
+import { Portal } from "./portal";
+import { PoScoreBlock, PoScoredMark } from "./feedback-po-score";
+
+type Users = { id: string; name: string | null; locked: boolean; avatarUrl?: string | null }[];
+type Space = { id: string; key: string; name: string };
+
+const HIDDEN_KEY = "feedback.hiddenColumns";
+const GROUP_KEY = "feedback.groupBy";
+const DRAWER_W = "md:w-[min(50vw,960px)]";
+
+function readStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function writeStorage(key: string, value: unknown) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* private mode — bỏ qua */
+  }
+}
+
+function ScoreDots({ value, onChange }: { value: number; onChange?: (v: number) => void }) {
+  const [hover, setHover] = useState(0);
+  const shown = hover || value;
+  return (
+    <div className="flex items-center" onMouseLeave={() => setHover(0)}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          disabled={!onChange}
+          aria-label={`${n} điểm`}
+          onMouseEnter={() => onChange && setHover(n)}
+          onClick={() => onChange?.(n)}
+          // Vùng bấm 20px quanh chấm 12px — chấm nhỏ khó click trúng.
+          className="flex h-6 w-5 items-center justify-center enabled:cursor-pointer disabled:cursor-default"
+        >
+          <span className={`h-3 w-3 rounded-full transition-colors ${n <= shown ? dotColor(shown) : "bg-slate-200"}`} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function scoreCls(s: number) {
+  if (s >= 10) return "bg-emerald-50 text-emerald-700";
+  if (s >= 5) return "bg-blue-50 text-blue-700";
+  if (s > 0) return "bg-amber-50 text-amber-700";
+  return "text-slate-300";
+}
+
+function ScorePill({ f }: { f: FeedbackItem }) {
+  const s = score(f);
+  return (
+    <span className="inline-flex items-center gap-1">
+      <span className={`inline-block min-w-[44px] rounded-md px-2 py-1 text-center text-[14px] font-semibold ${scoreCls(s)}`}>{s > 0 ? s : "—"}</span>
+      <PoScoredMark f={f} />
+    </span>
+  );
+}
+
+function workItemKey(f: FeedbackItem) {
+  const wi = f.workItems[0];
+  if (!wi) return null;
+  return wi.space && wi.taskNumber ? `${wi.space.key}-${wi.taskNumber}` : "Work item";
+}
+
+function KindBadge({ type }: { type: string }) {
+  const kind = KIND[type] ?? { label: type, cls: "border-slate-200 bg-slate-50 text-slate-600" };
+  return <span className={`inline-block shrink-0 rounded-md border px-2 py-0.5 text-[12px] font-medium ${kind.cls}`}>{kind.label}</span>;
+}
+
+function Person({ id, name, avatarUrl }: { id: string; name: string | null; avatarUrl?: string | null }) {
+  return (
+    <div className="flex items-center gap-2 whitespace-nowrap text-[13px] text-slate-700">
+      <UserCardTrigger userId={id} name={name} className="gap-2">
+        <PersonAvatar id={id} name={name} avatarUrl={avatarUrl} size={24} />
+        <span className="hover:underline">{name}</span>
+      </UserCardTrigger>
+    </div>
+  );
+}
+
+const STATUS_MENU_MIN_WIDTH = 160;
+/** Approved / Rejected là QUYẾT ĐỊNH ("issue.decide"); các trạng thái khác là sửa ("issue.edit") — như server. */
+const DECISION_STATUSES: ReadonlySet<FeedbackStatus> = new Set<FeedbackStatus>(["APPROVED", "REJECTED"]);
+
+/** Feedback "của mình": mình tạo hoặc là người làm (như feedbackOwners của server). */
+function isOwnFeedback(f: FeedbackItem, userId: string): boolean {
+  return f.createdBy.id === userId || f.assignee?.id === userId;
+}
+
+/** Sửa được feedback này: "issue.edit" (mọi feedback), hoặc "issue.edit_own" với feedback của mình. */
+function canEditFeedback(f: FeedbackItem, perms: FeedbackPermissions, userId: string): boolean {
+  return perms.canEdit || (perms.canEditOwn && isOwnFeedback(f, userId));
+}
+
+/** Xoá được feedback này: "issue.delete" (mọi feedback), hoặc "issue.delete_own" với feedback của mình. */
+function canDeleteFeedback(f: FeedbackItem, perms: FeedbackPermissions, userId: string): boolean {
+  return perms.canDelete || (perms.canDeleteOwn && isOwnFeedback(f, userId));
+}
+
+/** Trạng thái người xem chuyển được từ `current` (luôn gồm chính nó). `editable` = sửa được CHÍNH feedback này. */
+function allowedStatuses(current: FeedbackStatus, perms: FeedbackPermissions, editable: boolean): FeedbackStatus[] {
+  return STATUS.map((o) => o.value).filter((value) => {
+    if (value === current) return true;
+    if (DECISION_STATUSES.has(value) || DECISION_STATUSES.has(current)) return perms.canDecide;
+    return editable;
+  });
+}
+
+function StatusSelect({ f, perms, editable, onChange }: { f: FeedbackItem; perms: FeedbackPermissions; editable: boolean; onChange: (s: FeedbackStatus) => void }) {
+  const status = STATUS.find((o) => o.value === f.status) ?? STATUS[0];
+  const allowed = allowedStatuses(f.status, perms, editable);
+  const options = STATUS.filter((o) => allowed.includes(o.value)).map((o) => ({ value: o.value, label: o.label }));
+  const disabled = options.length <= 1;
+  // Trigger = pill màu trạng thái; menu = CustomSelect chung (portal → không bị bảng / ngăn chi tiết cắt).
+  return (
+    <CustomSelect
+      value={f.status}
+      disabled={disabled}
+      onChange={(next) => { if (next !== f.status) onChange(next as FeedbackStatus); }}
+      options={options}
+      aria-label={`Status: ${status.label}`}
+      menuMinWidth={STATUS_MENU_MIN_WIDTH}
+      triggerClassName={`inline-flex min-w-[120px] items-center justify-between gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-100 ${status.cls}`}
+      triggerContent={
+        <>
+          <span className="truncate">{status.label}</span>
+          {!disabled && <ChevronDown size={14} aria-hidden className="shrink-0 opacity-70" />}
+        </>
+      }
+    />
+  );
+}
+
+
+function Count({ n, onClick, label }: { n: number; onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      className={`min-w-[32px] rounded-md px-2 py-1 text-[13px] hover:bg-blue-50 hover:text-blue-700 ${n > 0 ? "font-medium text-slate-700" : "text-slate-300"}`}
+    >
+      {n}
+    </button>
+  );
+}
+
+interface Props {
+  feedbacks: FeedbackItem[];
+  /** Space chứa bảng feedback (QMSDEV, Execution…) — Approved tạo item trong Backlog của space này. */
+  space: Space;
+  users: Users;
+  products: { id: string; name: string }[];
+  /** Form "Thêm vào Discovery" hỏi Product cho User Story (space không phải space phát triển). */
+  askProduct: boolean;
+  fieldSettings: Record<string, string>;
+  /** Quyền của người xem trên bảng (vai trò của space) — ẩn / khoá nút tương ứng; server vẫn kiểm lại. */
+  permissions: FeedbackPermissions;
+  initialSelectedId: string | null;
+  epics: { id: string; title: string; key: string | null }[];
+  sprints: { id: string; name: string; status: string }[];
+  themes: string[];
+  /** Dự án của space — lựa chọn cho cột "Dự án" (EXC-1563). */
+  projects: { id: string; name: string }[];
+  /**
+   * Có = bảng nhúng ở tab Discovery của trang dự án (EXC-1563): chỉ hiện feedback gắn dự án này, Add tự gắn dự án này, đổi dự án
+   * của 1 feedback → mục rời bảng ngay. Không có = bảng Feedback của space.
+   */
+  project?: { id: string; name: string } | null;
+  /** Chỉ tiêu của dự án (tab Discovery của dự án — EXC-2088), theo thứ tự của dự án; bảng chung của space: []. */
+  projectTargets?: FeedbackTargetRef[];
+  me: { id: string; isAdmin: boolean };
+}
+
+export function FeedbackBoard({ feedbacks: initial, space, users, products, askProduct, fieldSettings, permissions, initialSelectedId, epics, sprints, themes, projects, project = null, projectTargets = [], me }: Props) {
+  // Cột + Group by "Chỉ tiêu" chỉ ở tab Discovery của dự án (EXC-2088).
+  const inProject = project !== null;
+  const columns = useMemo(() => boardColumns(inProject), [inProject]);
+  const groupChoices = useMemo(() => groupOptions(inProject), [inProject]);
+  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  const [sort, setSort] = useState<Sort>({ key: "score", dir: "desc" });
+  const [groupBy, setGroupByState] = useState<GroupKey>("none");
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [groupOpen, setGroupOpen] = useState(false);
+  const groupBtnRef = useRef<HTMLButtonElement>(null);
+  const closeGroup = useCallback(() => setGroupOpen(false), []);
+  const [themeList, setThemeList] = useState(themes);
+  useEffect(() => setThemeList(themes), [themes]);
+  const [hidden, setHidden] = useState<ColumnKey[]>([]);
+  const [descriptions, setDescriptions] = useState(fieldSettings);
+  const [settingsCol, setSettingsCol] = useState<ColumnDef | null>(null);
+
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [filterFocus, setFilterFocus] = useState<FilterSection | null>(null);
+  const [sortOpen, setSortOpen] = useState(false);
+  const [fieldsOpen, setFieldsOpen] = useState(false);
+  const filterBtnRef = useRef<HTMLButtonElement>(null);
+  const sortBtnRef = useRef<HTMLButtonElement>(null);
+  const fieldsBtnRef = useRef<HTMLButtonElement>(null);
+  const closeFilter = useCallback(() => setFilterOpen(false), []);
+  const closeSort = useCallback(() => setSortOpen(false), []);
+  const closeFields = useCallback(() => setFieldsOpen(false), []);
+  const closeSettings = useCallback(() => setSettingsCol(null), []);
+
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
+  // Modal thêm riêng của bảng này — ghi vào space đang mở (không dùng modal của nút chat góc màn hình).
+  const [addOpen, setAddOpen] = useState(false);
+  const [tab, setTab] = useState<"overview" | "comments" | "insights">("overview");
+  const [edit, setEdit] = useState<{ title: string; description: string; type: FeedbackItem["feedbackType"] } | null>(null);
+  const [isDeleting, startDeleting] = useTransition();
+  const [activity, setActivity] = useState<{ id: string; comments: FeedbackComment[]; insights: FeedbackInsight[] } | null>(null);
+
+  const loadActivity = useCallback(async (id: string) => {
+    try {
+      const res = await getFeedbackActivity(id);
+      setActivity({ id, ...res });
+    } catch {
+      setActivity({ id, comments: [], insights: [] });
+    }
+  }, []);
+
+  // Nạp comment / insight khi mở feedback khác.
+  useEffect(() => {
+    if (selectedId) loadActivity(selectedId);
+  }, [selectedId, loadActivity]);
+  const [optimisticItems, setItems] = useOptimistic(initial);
+  // Tab dự án: mục vừa đổi sang dự án khác / bỏ trống dự án rời bảng ngay (server cũng chỉ trả feedback của dự án).
+  const items = useMemo(() => feedbacksInProject(optimisticItems, project?.id ?? null), [optimisticItems, project?.id]);
+  const [, startTransition] = useTransition();
+  // Lưu chỉ tiêu nối đuôi nhau: mỗi lần gửi cả bộ mới nhất, lần gửi trước về sau không ghi đè lần sau.
+  const targetSaveChain = useRef<Promise<unknown>>(Promise.resolve());
+
+  // Tuỳ chọn riêng từng người (cột ẩn, space hay dùng) — đọc sau mount để không lệch hydrate.
+  useEffect(() => {
+    setHidden(readStorage<ColumnKey[]>(HIDDEN_KEY, []));
+    const g = readStorage<GroupKey>(GROUP_KEY, "none");
+    // "Chỉ tiêu" lưu từ tab dự án → bảng chung của space bỏ qua (không có lựa chọn đó).
+    if (groupChoices.some((o) => o.key === g)) setGroupByState(g);
+  }, [groupChoices]);
+
+  // Đồng bộ ?selected= để copy / gửi link mở đúng feedback. Chạy lại cả khi dữ liệu server đổi,
+  // vì refresh sau server action đưa URL về /feedback.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (selectedId) url.searchParams.set("selected", selectedId);
+    else url.searchParams.delete("selected");
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+  }, [selectedId, initial]);
+
+  const rows = useMemo(() => applySort(applyFilters(items, filters), sort), [items, filters, sort]);
+  const topScore = useMemo(() => (rows.length > 1 ? Math.max(...rows.map(score)) : 0), [rows]);
+  const selected = selectedId ? items.find((f) => f.id === selectedId) ?? null : null;
+  const selectedEditable = selected !== null && canEditFeedback(selected, permissions, me.id);
+  const visibleColumns = columns.filter((c) => !hidden.includes(c.key));
+  const filterCount = activeFilterCount(filters);
+  const hasAnyFilter = filterCount > 0 || filters.q.trim() !== "";
+  const sortLabel = columns.find((c) => c.key === sort.key)?.label ?? "";
+
+  const productOptions: PickerOption[] = products.map((p) => ({ value: p.id, label: p.name }));
+  const projectOptions: PickerOption[] = projects.map((p) => ({ value: p.id, label: p.name }));
+  const targetOptions = useMemo(() => projectTargets.map((t) => ({ value: t.id, label: t.name })), [projectTargets]);
+  const epicOptions: PickerOption[] = epics.map((e) => ({ value: e.id, label: e.title, prefix: e.key ?? undefined }));
+  const themeOptions: PickerOption[] = useMemo(() => {
+    const names = [...themeList];
+    items.forEach((i) => i.category && !names.includes(i.category) && names.push(i.category));
+    return names.map((t) => ({ value: t, label: t }));
+  }, [items, themeList]);
+  const sprintOptions: PickerOption[] = sprints.map((sp) => ({
+    value: sp.id,
+    label: sp.name,
+    prefix: sp.status === "ACTIVE" ? "Active" : "Planned",
+  }));
+  const groups = useMemo(() => groupRows(rows, groupBy, themeList, projectTargets), [rows, groupBy, themeList, projectTargets]);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || filterOpen || sortOpen || fieldsOpen || settingsCol) return;
+      // Esc đã được menu CustomSelect (vd Status) dùng → chỉ đóng menu đó.
+      if (e.defaultPrevented) return;
+      // Đang gõ (sửa feedback / comment / insight) → Esc không đóng ngăn, tránh mất nội dung.
+      const el = document.activeElement;
+      if (edit || el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) return;
+      setSelectedId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedId, filterOpen, sortOpen, fieldsOpen, settingsCol, edit]);
+
+  function setGroupBy(g: GroupKey) {
+    setGroupByState(g);
+    setCollapsed([]);
+    writeStorage(GROUP_KEY, g);
+  }
+
+  function setHiddenColumns(next: ColumnKey[]) {
+    setHidden(next);
+    writeStorage(HIDDEN_KEY, next);
+  }
+
+  function openFilter(section: FilterSection | null) {
+    setFilterFocus(section);
+    setFilterOpen(true);
+  }
+
+  function openFeedback(id: string | null, openTab: "overview" | "comments" | "insights" = "overview") {
+    setTab(openTab);
+    setEdit(null);
+    if (id !== selectedId) setActivity(null); // cùng feedback thì giữ dữ liệu đã tải
+    setSettingsCol(null);
+    setSelectedId(id);
+  }
+
+  function handleUpdate(id: string, data: FeedbackPatch) {
+    // Theme mới gõ từ ô chọn → thêm vào danh sách ngay (ngoài updater của useOptimistic: updater chạy lúc render).
+    const newTheme = data.category;
+    if (newTheme && !themeList.includes(newTheme)) setThemeList((l) => [...l, newTheme]);
+    startTransition(async () => {
+      setItems((prev) =>
+        prev.map((f) => {
+          if (f.id !== id) return f;
+          const next: FeedbackItem = { ...f };
+          if (data.status !== undefined) next.status = data.status;
+          if (data.title !== undefined) next.title = data.title.trim();
+          if ("description" in data) next.description = data.description?.trim() || null;
+          if (data.feedbackType !== undefined) next.feedbackType = data.feedbackType;
+          for (const field of ["reach", "impact", "effort"] as const) if (data[field] !== undefined) next[field] = data[field]!;
+          // Người chỉnh tay điểm → lần chấm cuối là người (như server: Agent PO thôi chấm lại mục này).
+          if (data.reach !== undefined || data.impact !== undefined || data.effort !== undefined) {
+            next.scoredAt = new Date();
+            next.scoredBy = { id: me.id, name: users.find((u) => u.id === me.id)?.name ?? null, isBot: false };
+          }
+          if ("assigneeId" in data) next.assignee = users.find((u) => u.id === data.assigneeId) ?? null;
+          if ("productId" in data) next.product = products.find((p) => p.id === data.productId) ?? null;
+          if ("projectId" in data) {
+            next.project = projects.find((p) => p.id === data.projectId) ?? null;
+            // Đổi / bỏ dự án → chỉ tiêu của dự án cũ bị bỏ (như server — EXC-2088).
+            if ((data.projectId ?? null) !== (f.project?.id ?? null)) next.targets = [];
+          }
+          if ("epicId" in data) {
+            const e = epics.find((x) => x.id === data.epicId);
+            next.epic = e ? { id: e.id, title: e.title, taskNumber: null } : null;
+          }
+          if ("category" in data) next.category = data.category ?? null;
+          if ("targetMonth" in data) next.targetMonth = data.targetMonth ?? null;
+          if ("sprintId" in data) {
+            const sp = sprints.find((x) => x.id === data.sprintId);
+            next.sprint = sp ? { id: sp.id, name: sp.name, status: sp.status } : null;
+          }
+          return next;
+        }),
+      );
+      try {
+        const res = await updateFeedback(id, data);
+        if (res.workItemKey) toast.success(`Đã chuyển vào Backlog: ${res.workItemKey}`);
+        if (project && "projectId" in data && data.projectId !== project.id) toast.success(`Feedback đã rời dự án ${project.name}`);
+      } catch (e) {
+        toast.error(actionErrorMessage(e, "Cập nhật thất bại"));
+      }
+    });
+  }
+
+  /** Tick / bỏ tick chỉ tiêu → lưu ngay cả bộ; lỗi → báo và ô trở về giá trị cũ (optimistic tự hoàn khi transition xong). */
+  function handleTargets(id: string, targetIds: string[]) {
+    startTransition(async () => {
+      setItems((prev) => prev.map((f) => (f.id === id ? { ...f, targets: projectTargets.filter((t) => targetIds.includes(t.id)) } : f)));
+      const save = targetSaveChain.current.then(() => setFeedbackTargets({ feedbackId: id, targetIds }));
+      targetSaveChain.current = save.catch(() => undefined);
+      try {
+        await save;
+      } catch (e) {
+        // Lý do chỉ kèm khi server nói rõ (ActionError tiếng Việt) — lỗi mạng / lỗi lạ không để câu tiếng Anh lọt ra.
+        const reason = isActionError(e) ? actionErrorMessage(e, "") : "";
+        toast.error(FEEDBACK_TARGETS_SAVE_FAILED, reason ? { description: reason } : undefined);
+      }
+    });
+  }
+
+  function handleDelete(f: FeedbackItem) {
+    const linked = f.workItems.length > 0 ? `\n\nWork item ${workItemKey(f)} trong Backlog vẫn được giữ lại.` : "";
+    if (!confirm(`Xoá feedback "${f.title}"? Bình luận và insight sẽ bị xoá theo.${linked}`)) return;
+    startDeleting(async () => {
+      try {
+        await deleteFeedback(f.id);
+        setSelectedId(null);
+        toast.success("Đã xoá feedback");
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Xoá thất bại");
+      }
+    });
+  }
+
+  function handleScore(f: FeedbackItem, field: ScoreField, v: number) {
+    handleUpdate(f.id, f.status === "NEW" ? { [field]: v, status: "REVIEWING" } : { [field]: v });
+  }
+
+  function renderCell(col: ColumnKey, f: FeedbackItem) {
+    const editable = canEditFeedback(f, permissions, me.id);
+    switch (col) {
+      case "kind":
+        return <KindBadge type={f.feedbackType} />;
+      case "product":
+        return (
+          <SelectPicker compact value={f.product?.id ?? null} options={productOptions} placeholder="—" disabled={!editable}
+            onChange={(v) => handleUpdate(f.id, { productId: v })} />
+        );
+      case "project":
+        return (
+          <SelectPicker compact value={f.project?.id ?? null} options={projectOptions} placeholder="—" disabled={!editable}
+            onChange={(v) => handleUpdate(f.id, { projectId: v })} />
+        );
+      case "target":
+        return (
+          <TargetsMultiSelect
+            options={targetOptions}
+            selected={f.targets.map((t) => t.id)}
+            hint={null}
+            disabled={!editable}
+            onChange={(next) => handleTargets(f.id, next)}
+            label={FEEDBACK_TARGETS_LABEL}
+            emptyText={FEEDBACK_PROJECT_HAS_NO_TARGETS}
+            placeholder="—"
+          />
+        );
+      case "epic":
+        return (
+          <SelectPicker compact value={f.epic?.id ?? null} options={epicOptions} placeholder="—" disabled={!editable}
+            onChange={(v) => handleUpdate(f.id, { epicId: v })} />
+        );
+      case "theme":
+        return (
+          <SelectPicker compact allowCreate value={f.category} options={themeOptions} placeholder="—" disabled={!editable}
+            onChange={(v) => handleUpdate(f.id, { category: v })} />
+        );
+      case "insights":
+        return <Count n={f._count.insights} onClick={() => openFeedback(f.id, "insights")} label="Xem insight" />;
+      case "comments":
+        return <Count n={f._count.comments} onClick={() => openFeedback(f.id, "comments")} label="Xem bình luận" />;
+      case "reach":
+      case "impact":
+      case "effort":
+        return <ScoreDots value={dotValue(f, col)} onChange={editable ? (v) => handleScore(f, col, v) : undefined} />;
+      case "score":
+        return <ScorePill f={f} />;
+      case "status":
+        return <StatusSelect f={f} perms={permissions} editable={editable} onChange={(st) => handleUpdate(f.id, { status: st })} />;
+      case "sprint":
+        return (
+          <SelectPicker compact value={f.sprint?.id ?? null} options={sprintOptions} placeholder="—" disabled={!editable}
+            onChange={(v) => handleUpdate(f.id, { sprintId: v })} />
+        );
+      case "assignee":
+        // Người đang giao không còn trong danh sách chọn (tài khoản hệ thống) → vẫn hiện đúng tên.
+        return <AssigneePicker value={f.assignee?.id ?? null} users={withCurrentPerson<{ id: string; name: string | null; locked?: boolean; avatarUrl?: string | null }>(users, f.assignee)} disabled={!editable} onChange={(id) => handleUpdate(f.id, { assigneeId: id })} />;
+      case "reporter":
+        return <Person id={f.createdBy.id} name={f.createdBy.name} avatarUrl={f.createdBy.avatarUrl} />;
+      case "created":
+        return <span className="whitespace-nowrap text-[13px] text-slate-600">{new Date(f.createdAt).toLocaleDateString("vi-VN")}</span>;
+      default:
+        return null;
+    }
+  }
+
+  const cellWidth: Partial<Record<ColumnKey, string>> = {
+    title: "min-w-[340px] max-w-[460px]",
+    kind: "min-w-[100px]",
+    product: "min-w-[170px]",
+    project: "min-w-[180px]",
+    target: "min-w-[200px] max-w-[280px]",
+    theme: "min-w-[160px]",
+    epic: "min-w-[200px]",
+    insights: "min-w-[110px]",
+    comments: "min-w-[120px]",
+    reach: "min-w-[140px]",
+    impact: "min-w-[140px]",
+    effort: "min-w-[140px]",
+    score: "min-w-[100px]",
+    status: "min-w-[150px]",
+    sprint: "min-w-[190px]",
+    assignee: "min-w-[200px]",
+    reporter: "min-w-[180px]",
+    created: "min-w-[120px]",
+  };
+
+  return (
+    <div className={`space-y-4 transition-[padding] ${selected ? "md:pr-[calc(min(50vw,960px)-8px)]" : settingsCol ? "sm:pr-[432px]" : ""}`}>
+
+      {/* Thanh công cụ */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative">
+          <Search size={15} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            value={filters.q}
+            onChange={(e) => setFilters({ ...filters, q: e.target.value })}
+            placeholder="Search feedback"
+            aria-label="Search feedback"
+            className="h-9 w-[240px] rounded-lg border border-slate-200 bg-white pl-8 pr-2 text-[13px] outline-none placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+          />
+        </div>
+        <button
+          ref={filterBtnRef}
+          type="button"
+          onClick={() => (filterOpen ? setFilterOpen(false) : openFilter(null))}
+          className={`flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium ${
+            filterCount ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+          }`}
+        >
+          <ListFilter size={15} /> Filter
+          {filterCount > 0 && <span className="rounded-full bg-blue-600 px-1.5 text-[11px] font-semibold text-white">{filterCount}</span>}
+        </button>
+        <button
+          ref={sortBtnRef}
+          type="button"
+          onClick={() => setSortOpen((v) => !v)}
+          className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 hover:border-slate-300"
+        >
+          <ArrowUpDown size={15} /> Sort: {sortLabel}
+          {sort.dir === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
+        </button>
+        <button
+          ref={fieldsBtnRef}
+          type="button"
+          onClick={() => setFieldsOpen((v) => !v)}
+          className={`flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium ${
+            visibleColumns.length < columns.length ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+          }`}
+        >
+          <Columns3 size={15} /> Fields
+          {visibleColumns.length < columns.length && <span className="text-[11px] opacity-80">({visibleColumns.length}/{columns.length})</span>}
+        </button>
+        <button
+          ref={groupBtnRef}
+          type="button"
+          onClick={() => setGroupOpen((v) => !v)}
+          className={`flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium ${
+            groupBy !== "none" ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+          }`}
+        >
+          <Layers size={15} /> Group by{groupBy !== "none" && `: ${groupChoices.find((o) => o.key === groupBy)?.label}`}
+        </button>
+        {hasAnyFilter && (
+          <button
+            type="button"
+            onClick={() => setFilters(EMPTY_FILTERS)}
+            className="flex h-9 items-center gap-1 rounded-lg px-2 text-[13px] text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+          >
+            <X size={14} /> Clear filters
+          </button>
+        )}
+        <div className="ml-auto flex items-center gap-3">
+          <span className="text-[12px] text-slate-400">
+            {rows.length === items.length ? `${items.length} items` : `${rows.length} / ${items.length} items`}
+          </span>
+          <AssigneeAvatars items={items} selected={filters.assignees} onChange={(assignees) => setFilters({ ...filters, assignees })} />
+          {permissions.canCreate && (
+            <button
+              onClick={() => setAddOpen(true)}
+              className="flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-[13px] font-semibold text-white shadow-sm hover:bg-blue-700"
+            >
+              <span className="text-[16px] leading-none">+</span> Add
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Lọc nhanh theo trạng thái (chọn được nhiều) */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          onClick={() => setFilters({ ...filters, statuses: [] })}
+          className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-colors ${
+            filters.statuses.length === 0 ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+          }`}
+        >
+          Tất cả <span className="ml-0.5 opacity-70">{items.length}</span>
+        </button>
+        {STATUS.map((s) => {
+          const on = filters.statuses.includes(s.value);
+          return (
+            <button
+              key={s.value}
+              onClick={() => setFilters({ ...filters, statuses: on ? filters.statuses.filter((v) => v !== s.value) : [...filters.statuses, s.value] })}
+              className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-colors ${
+                on ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+              }`}
+            >
+              {s.label} <span className="ml-0.5 opacity-70">{items.filter((f) => f.status === s.value).length}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Bảng — cột Summary dính bên trái khi cuộn ngang */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto">
+          <table className="w-full border-separate border-spacing-0 text-[14px]">
+            <thead>
+              <tr className="text-left text-[13px] font-medium text-slate-500">
+                {visibleColumns.map((col) => (
+                  <th
+                    key={col.key}
+                    className={`border-b border-slate-200 bg-slate-50 px-3 py-2 ${cellWidth[col.key] ?? ""} ${
+                      col.key === "title" ? "sticky left-0 z-20 border-r" : "border-l border-slate-100"
+                    }`}
+                  >
+                    <ColumnHeader
+                      column={col}
+                      sort={sort}
+                      filtered={isColumnFiltered(filters, col.key)}
+                      onSort={setSort}
+                      onFilter={() => openFilter(col.key as FilterSection)}
+                      onSettings={() => {
+                        setSelectedId(null);
+                        setSettingsCol(col);
+                      }}
+                      onHide={() => setHiddenColumns([...hidden, col.key])}
+                    />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={visibleColumns.length} className="px-5 py-12 text-center text-[13px] text-slate-400">
+                    {items.length === 0 ? "Chưa có feedback nào" : "Không có feedback nào khớp bộ lọc"}
+                  </td>
+                </tr>
+              )}
+              {groups.map((group) => {
+                const isCollapsed = collapsed.includes(group.key);
+                return (
+                <Fragment key={group.key}>
+                {groupBy !== "none" && (
+                  <tr>
+                    <td colSpan={visibleColumns.length} className="border-b border-slate-200 bg-slate-50/80 p-0">
+                      <button
+                        type="button"
+                        onClick={() => setCollapsed((c) => (isCollapsed ? c.filter((k) => k !== group.key) : [...c, group.key]))}
+                        className="sticky left-0 flex items-center gap-2 px-4 py-2 text-[13px] font-semibold text-slate-700 hover:text-slate-900"
+                      >
+                        {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
+                        {groupBy === "kind" ? <KindBadge type={group.key} /> : <span>{group.label}</span>}
+                        <span className="rounded-full bg-slate-200/70 px-2 text-[11px] font-medium text-slate-600">{group.items.length}</span>
+                      </button>
+                    </td>
+                  </tr>
+                )}
+                {!isCollapsed && group.items.map((f) => {
+                const isSelected = f.id === selectedId;
+                const bg = isSelected ? "bg-blue-50" : "bg-white group-hover/row:bg-slate-50";
+                return (
+                  <tr key={f.id} className="group/row">
+                    {visibleColumns.map((col) =>
+                      col.key === "title" ? (
+                        <td
+                          key="title"
+                          className={`sticky left-0 z-10 border-b border-r border-slate-100 px-4 py-2.5 ${bg} ${cellWidth.title} ${isSelected ? "shadow-[inset_3px_0_0_#2563eb]" : ""}`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => openFeedback(isSelected ? null : f.id)}
+                              title={f.title}
+                              className={`min-w-0 flex-1 truncate text-left font-medium hover:text-blue-700 hover:underline ${isSelected ? "text-blue-700" : "text-slate-900"}`}
+                            >
+                              {f.title}
+                            </button>
+                            {score(f) > 0 && score(f) === topScore && (
+                              <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">TOP</span>
+                            )}
+                          </div>
+                        </td>
+                      ) : (
+                        <td key={col.key} className={`border-b border-l border-slate-100 px-3 py-2 ${bg} ${col.center ? "text-center" : ""}`}>
+                          <div className={col.center ? "flex justify-center" : ""}>{renderCell(col.key, f)}</div>
+                        </td>
+                      ),
+                    )}
+                  </tr>
+                );
+              })}
+                </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Chi tiết: ngăn trượt sát mép phải, cao hết màn hình (kiểu Jira) */}
+      {selected && (
+        <Portal>
+        <aside
+          aria-label="Feedback detail"
+          className={`fixed bottom-0 right-0 top-14 z-30 flex w-full flex-col border-l border-slate-200 bg-white shadow-[-12px_0_32px_-16px_rgba(15,23,42,0.25)] ${DRAWER_W}`}
+        >
+          <div className="flex shrink-0 items-center justify-between gap-3 px-8 pb-2 pt-5">
+            <div className="flex min-w-0 items-center gap-2 text-[14px] text-slate-500">
+              <span>Feedback</span>
+              <span className="text-slate-300">/</span>
+              <KindBadge type={selected.feedbackType} />
+              {workItemKey(selected) && (
+                <>
+                  <span className="text-slate-300">/</span>
+                  <span className="text-slate-600">{workItemKey(selected)}</span>
+                </>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {selectedEditable && (
+                <button
+                  onClick={() => {
+                    setTab("overview");
+                    setEdit({ title: selected.title, description: selected.description ?? "", type: selected.feedbackType });
+                  }}
+                  title="Sửa feedback"
+                  aria-label="Sửa feedback"
+                  className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <Pencil size={15} />
+                </button>
+              )}
+              {canDeleteFeedback(selected, permissions, me.id) && (
+                <button
+                  onClick={() => handleDelete(selected)}
+                  disabled={isDeleting}
+                  title="Xoá feedback"
+                  aria-label="Xoá feedback"
+                  className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                >
+                  <Trash2 size={15} />
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  navigator.clipboard?.writeText(`${window.location.origin}/spaces/${space.id}/feedback?selected=${selected.id}`);
+                  toast.success("Đã copy link feedback");
+                }}
+                title="Copy link"
+                aria-label="Copy link"
+                className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <LinkIcon size={16} />
+              </button>
+              <button
+                onClick={() => setSelectedId(null)}
+                title="Đóng (Esc)"
+                aria-label="Đóng"
+                className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X size={18} />
+              </button>
+            </div>
+          </div>
+
+          <div className="shrink-0 px-8">
+            {edit ? (
+              <input
+                autoFocus
+                value={edit.title}
+                onChange={(e) => setEdit({ ...edit, title: e.target.value })}
+                maxLength={200}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-[22px] font-bold leading-tight text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              />
+            ) : (
+              <h2
+                onDoubleClick={() => selectedEditable && setEdit({ title: selected.title, description: selected.description ?? "", type: selected.feedbackType })}
+                className="mt-1 text-[26px] font-bold leading-tight text-slate-900"
+              >
+                {selected.title}
+              </h2>
+            )}
+            <div className="mt-4 flex flex-wrap items-center gap-3 border-b border-slate-200 pb-4">
+              <StatusSelect f={selected} perms={permissions} editable={selectedEditable} onChange={(st) => handleUpdate(selected.id, { status: st })} />
+              {selected.workItems[0]?.spaceId ? (
+                <Link
+                  href={`/spaces/${selected.workItems[0].spaceId}`}
+                  className="flex items-center gap-1.5 rounded-md bg-slate-50 px-2.5 py-1.5 text-[13px] font-medium text-blue-700 hover:bg-blue-50"
+                >
+                  Backlog: {workItemKey(selected)}
+                  <ExternalLink size={13} />
+                </Link>
+              ) : permissions.canDecide ? (
+                <span className="text-[12px] text-slate-400">Chọn Approved để tự đưa vào Backlog {space.key}</span>
+              ) : null}
+            </div>
+            <div className="mt-4 flex gap-6 border-b border-slate-200">
+              {(
+                [
+                  ["overview", "Overview", null],
+                  ["comments", "Comments", selected._count.comments],
+                  ["insights", "Insights", selected._count.insights],
+                ] as const
+              ).map(([key, label, n]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTab(key)}
+                  className={`-mb-px border-b-2 px-1 pb-2.5 text-[15px] font-medium ${tab === key ? "border-blue-600 text-blue-700" : "border-transparent text-slate-600 hover:text-slate-900"}`}
+                >
+                  {label}
+                  {n != null && n > 0 && <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-[11px] text-slate-600">{n}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-8 pb-24 pt-5">
+            {tab === "comments" ? (
+              activity?.id === selected.id ? (
+                <CommentsTab feedbackId={selected.id} comments={activity.comments} me={me} perms={permissions} onChanged={() => loadActivity(selected.id)} />
+              ) : (
+                <p className="text-[13px] text-slate-400">Đang tải…</p>
+              )
+            ) : tab === "insights" ? (
+              activity?.id === selected.id ? (
+                <InsightsTab feedbackId={selected.id} insights={activity.insights} me={me} perms={permissions} onChanged={() => loadActivity(selected.id)} />
+              ) : (
+                <p className="text-[13px] text-slate-400">Đang tải…</p>
+              )
+            ) : (
+            <>
+            <section>
+              {edit ? (
+                <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/30 p-4">
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(KIND).map(([value, k]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setEdit({ ...edit, type: value as FeedbackItem["feedbackType"] })}
+                        className={`rounded-md border px-3 py-1 text-[13px] font-medium ${edit.type === value ? k.cls + " ring-1 ring-current" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}
+                      >
+                        {k.label}
+                      </button>
+                    ))}
+                  </div>
+                  <textarea
+                    value={edit.description}
+                    onChange={(e) => setEdit({ ...edit, description: e.target.value })}
+                    rows={8}
+                    placeholder="Mô tả"
+                    className="block w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-[14px] leading-relaxed outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={!edit.title.trim()}
+                      onClick={() => {
+                        handleUpdate(selected.id, { title: edit.title, description: edit.description, feedbackType: edit.type });
+                        setEdit(null);
+                      }}
+                      className="rounded-md bg-blue-600 px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                    >
+                      Save
+                    </button>
+                    <button type="button" onClick={() => setEdit(null)} className="rounded-md px-3 py-1.5 text-[13px] text-slate-600 hover:bg-slate-100">
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : selected.description ? (
+                <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-slate-800">{selected.description}</p>
+              ) : (
+                <p className="text-[14px] italic text-slate-400">Không có mô tả</p>
+              )}
+            </section>
+
+            <section className="mt-8">
+              <h3 className="mb-3 text-[14px] font-semibold text-slate-900">Fields</h3>
+              <div className="grid grid-cols-[150px_1fr] items-center gap-x-4 gap-y-2.5 rounded-lg border border-slate-200 p-4 text-[13px]">
+                {columns.filter((c) => c.key !== "title").map((c) => (
+                  <div key={c.key} className="contents">
+                    <span className="flex items-center gap-1.5 text-slate-500">
+                      <ColumnIcon column={c.key} size={13} />
+                      {c.label}
+                    </span>
+                    <div className="min-w-0 max-w-[320px]">
+                      {c.key === "score" ? <ScorePill f={selected} /> : renderCell(c.key, selected)}
+                    </div>
+                    {/* Dưới 3 điểm + Score: lý do / spec của Agent PO. */}
+                    {c.key === "score" && <PoScoreBlock key={selected.id} f={selected} />}
+                  </div>
+                ))}
+              </div>
+            </section>
+            </>
+            )}
+          </div>
+        </aside>
+        </Portal>
+      )}
+
+      <FeedbackFormPanel
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        spaceId={space.id}
+        projectId={project?.id}
+        title={`Thêm vào Discovery · ${project ? project.name : space.name}`}
+        successMessage="Đã thêm vào Discovery"
+        products={askProduct ? products : undefined}
+      />
+
+      {settingsCol && (
+        <FieldSettings
+          spaceId={space.id}
+          column={settingsCol}
+          description={descriptions[settingsCol.key] || columnDef(settingsCol.key).description}
+          permissions={permissions}
+          onClose={closeSettings}
+          onSaved={(key, text) => setDescriptions((d) => ({ ...d, [key]: text }))}
+          themes={themeList}
+          themeUsage={Object.fromEntries(themeList.map((t) => [t, items.filter((i) => i.category === t).length]))}
+        />
+      )}
+
+      {filterOpen && (
+        <Popover anchorRef={filterBtnRef} onClose={closeFilter} width={300} maxHeight={500}>
+          <FilterPanel filters={filters} items={items} focus={filterFocus} onChange={setFilters} />
+        </Popover>
+      )}
+
+      {sortOpen && (
+        <Popover anchorRef={sortBtnRef} onClose={closeSort} width={240} maxHeight={480}>
+          <div className="flex border-b border-slate-100 p-2">
+            {(["desc", "asc"] as const).map((dir) => (
+              <button
+                key={dir}
+                type="button"
+                onClick={() => setSort({ ...sort, dir })}
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-[12px] font-medium ${
+                  sort.dir === dir ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                {dir === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
+                {dir === "asc" ? "Ascending" : "Descending"}
+              </button>
+            ))}
+          </div>
+          <div className="min-h-0 overflow-y-auto py-1">
+            {columns.filter((c) => c.sortable).map((c) => (
+              <button
+                key={c.key}
+                type="button"
+                onClick={() => {
+                  setSort({ ...sort, key: c.key as Sort["key"] });
+                  closeSort();
+                }}
+                className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-slate-100 ${sort.key === c.key ? "font-semibold text-blue-700" : "text-slate-700"}`}
+              >
+                <ColumnIcon column={c.key} size={13} />
+                {c.label}
+              </button>
+            ))}
+          </div>
+        </Popover>
+      )}
+
+      {groupOpen && (
+        <Popover anchorRef={groupBtnRef} onClose={closeGroup} width={200} maxHeight={320}>
+          <div className="border-b border-slate-100 px-4 py-2.5 text-[13px] font-semibold text-slate-900">Group by</div>
+          <div className="py-1">
+            {groupChoices.map((o) => (
+              <button
+                key={o.key}
+                type="button"
+                onClick={() => {
+                  setGroupBy(o.key);
+                  closeGroup();
+                }}
+                className={`flex w-full items-center justify-between px-4 py-1.5 text-left text-[13px] hover:bg-slate-100 ${groupBy === o.key ? "font-semibold text-blue-700" : "text-slate-700"}`}
+              >
+                {o.label}
+                {groupBy === o.key && <Check size={14} />}
+              </button>
+            ))}
+          </div>
+        </Popover>
+      )}
+
+      {fieldsOpen && (
+        <Popover anchorRef={fieldsBtnRef} onClose={closeFields} width={240} maxHeight={480}>
+          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
+            <span className="text-[13px] font-semibold text-slate-900">Fields</span>
+            <button
+              type="button"
+              disabled={visibleColumns.length === columns.length}
+              onClick={() => setHiddenColumns([])}
+              className="text-[12px] font-medium text-blue-600 hover:underline disabled:text-slate-300 disabled:no-underline"
+            >
+              Show all
+            </button>
+          </div>
+          <div className="min-h-0 overflow-y-auto py-1">
+            {columns.map((c) => {
+              const shown = !hidden.includes(c.key);
+              return (
+                <button
+                  key={c.key}
+                  type="button"
+                  disabled={!c.hideable}
+                  onClick={() => setHiddenColumns(shown ? [...hidden, c.key] : hidden.filter((k) => k !== c.key))}
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-slate-700 hover:bg-slate-100 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"
+                >
+                  <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${shown ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white"}`}>
+                    {shown && <Check size={11} strokeWidth={3} />}
+                  </span>
+                  <ColumnIcon column={c.key} size={13} />
+                  {c.label}
+                </button>
+              );
+            })}
+          </div>
+        </Popover>
+      )}
+
+    </div>
+  );
+}

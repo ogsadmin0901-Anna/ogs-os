@@ -1,0 +1,53 @@
+import NextAuth from "next-auth";
+import { authConfig } from "@/lib/auth.config";
+
+// Edge-light instance (chỉ authConfig — không Credentials/bcrypt/db) → middleware nhẹ.
+const { auth } = NextAuth(authConfig);
+
+export default auth((req) => {
+  const path = req.nextUrl.pathname;
+  const isOnLogin = path.startsWith("/login");
+  const isAuthApi = path.startsWith("/api/auth");
+  const isForceLogout = path.startsWith("/api/force-logout");
+  // API cho bot AI (PM-AI / DEV-AI): tự xác thực token Bearer trong route (src/lib/agent/api.ts), không dùng cookie.
+  const isAgentApi = path.startsWith("/api/agent/v1/");
+  // API cho Ogs OS App (EXC-1436): tự xác thực token app trong route (src/lib/mobile/api.ts), không dùng cookie.
+  const isMobileApi = path.startsWith("/api/mobile/v1/");
+  // Luồng realtime dùng chung Web + app: app gửi token app (Bearer qmsm_…) — route tự kiểm (getActiveRouteSession(request)).
+  const isMobileRealtime = path === "/api/chat/sse" && /^Bearer\s+qmsm_/i.test(req.headers.get("authorization") ?? "");
+  // Connector MCP của Claude (docs/MCP.md): cổng /api/mcp tự xác thực token OAuth; đăng ký ứng dụng / đổi token / metadata là điểm công
+  // khai theo chuẩn OAuth (src/lib/mcp/). Trang /oauth/authorize KHÔNG nằm ở đây — vẫn cần đăng nhập OS.
+  const isMcpPublic = path === "/api/mcp" || path.startsWith("/api/oauth/") || path.startsWith("/.well-known/");
+  // Báo phát hành từ deploy-prod.sh (POST /api/ops/released): tự xác thực Bearer OPS_RELEASE_TOKEN trong route (src/lib/agent/release-model.ts).
+  const isOpsApi = path.startsWith("/api/ops/");
+  const isApi = path.startsWith("/api");
+  const hasValidSession = !!req.auth?.user?.id;
+
+  // Always allow auth API + force-logout
+  if (isAuthApi || isForceLogout || isAgentApi || isMobileApi || isMobileRealtime || isMcpPublic || isOpsApi) return;
+
+  // Protect other API routes
+  if (isApi && !hasValidSession) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+  if (isApi) return;
+
+  // On login page — don't redirect back if session exists
+  // (user may have invalid session from DB reset)
+  if (isOnLogin) return;
+
+  // Not logged in → redirect to login
+  if (!hasValidSession) {
+    const login = new URL("/login", req.nextUrl);
+    // Trang Cho phép của connector Claude: đăng nhập xong quay lại đúng yêu cầu kết nối (login chỉ nhận next bắt đầu bằng /oauth/authorize?).
+    if (path === "/oauth/authorize") login.searchParams.set("next", `${path}${req.nextUrl.search}`);
+    return Response.redirect(login);
+  }
+});
+
+export const config = {
+  // icon-192.png: public app logo used as the desktop-notification icon (the OS may fetch it without the session).
+  // agents/: ảnh đại diện tĩnh của các bot agent (public/agents/*.svg) — cũng có thể hiện trong thông báo máy, không cần phiên.
+  // icon.png / apple-icon.png (src/app — icon tab / màn hình chính) + brand/ (logo Ogs OS, public/brand/): trang đăng nhập cần khi chưa có phiên.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|icon-192.png|agents/|brand/).*)"],
+};

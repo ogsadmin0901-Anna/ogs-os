@@ -1,0 +1,48 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const NAV_BY_TYPE: Record<string, { href: string; label: string }[]> = {
+  SCRUM: [
+    { href: "", label: "General" },
+    { href: "/roles", label: "Vai trò & phân quyền" },
+    { href: "/work-types", label: "Work Types" },
+    { href: "/fields", label: "Fields" },
+    { href: "/layout", label: "Layout" },
+    { href: "/enterprise", label: "Enterprise" },
+  ],
+};
+
+export function SettingsNav({ spaceId, spaceType }: { spaceId: string; spaceType: string }) {
+  const pathname = usePathname();
+  const basePath = `/spaces/${spaceId}/settings`;
+  const nav = NAV_BY_TYPE[spaceType] ?? NAV_BY_TYPE.SCRUM;
+
+  return (
+    // Điện thoại: hàng ngang cuộn được trên nội dung; từ md: cột dọc bên trái.
+    <nav
+      aria-label="Cài đặt space"
+      className="-mx-1 flex shrink-0 gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] md:mx-0 md:w-[160px] md:flex-col md:gap-0.5 md:overflow-visible md:px-0 md:pb-0 md:pt-2 [&::-webkit-scrollbar]:hidden"
+    >
+      {nav.map((item) => {
+        const fullHref = `${basePath}${item.href}`;
+        const isActive = item.href === ""
+          ? pathname === basePath || pathname === basePath + "/"
+          : pathname.startsWith(fullHref);
+
+        return (
+          <Link key={item.href} href={fullHref}
+            aria-current={isActive ? "page" : undefined}
+            className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-2 py-1.5 text-[12px] transition-colors md:whitespace-normal ${
+              isActive
+                ? "bg-blue-50 text-blue-700 font-semibold"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}>
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

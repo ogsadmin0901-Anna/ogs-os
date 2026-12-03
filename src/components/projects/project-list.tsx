@@ -1,0 +1,662 @@
+"use client";
+
+import { useCallback, useId, useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderKanban, LayoutList, Lock, Package, SearchX, Target } from "lucide-react";
+import { GoalStatusLozenge } from "@/components/goals/goal-ui";
+import { GOAL_STATUS_META } from "@/lib/goal-status";
+import { CHECK_IN_STATUS_HINT, checkInDateLabel } from "@/lib/projects/check-in";
+import { CustomSelect } from "@/components/custom-select";
+import { MultiSelectFilter } from "@/components/filters/multi-select-filter";
+import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
+import { EMPTY_VALUE, formatAmount, formatCompact, formatCompactAmount, formatNumber, formatPct, formatRange } from "@/lib/projects/format";
+import { compareProjects, groupProjectsByProduct, progressPct, targetPct } from "@/lib/projects/model";
+import {
+  filterProjects,
+  GROUP_BY_LABEL,
+  groupProjectsByOwner,
+  hasProjectFilter,
+  isDefaultPic,
+  NONE_KEY,
+  parseProjectListQuery,
+  PROJECT_GROUP_BYS,
+  projectListSearch,
+  type ProjectGroupBy,
+  type ProjectListQuery,
+} from "@/lib/projects/list-view";
+import type { ProjectListData, ProjectPerson, ProjectProductRef, ProjectSummary, ProjectTarget } from "@/lib/projects/types";
+import { vnToday, type Ymd } from "@/lib/calendar-time";
+import { cn } from "@/lib/utils";
+import { PlanStatusChip } from "./plan-status-chip";
+import { CreateProjectButton } from "./project-create-dialog";
+import { TargetStatusBadge } from "./project-status";
+import { CARD, FOCUS, GHOST_BUTTON, PersonAvatar, ProgressBar, projectHref } from "./project-ui";
+import { ProjectRowTasks, TasksReloadContext } from "./project-row-tasks";
+import { TaskPanelProvider } from "./tasks/task-panel";
+import { TaskEditedContext } from "./plan/task-row";
+
+// Tab Projects của space. Thanh công cụ (EXC-1401): lọc Người phụ trách + Sản phẩm (chọn nhiều, kết hợp VÀ) + "Nhóm theo" Sản phẩm
+// (mặc định — owner 2026-11-05: A→Z, "Chưa gắn sản phẩm" cuối) / Người phụ trách (A→Z, "Chưa có người phụ trách" cuối) / Không nhóm;
+// lưu trên URL (?pic=&product=&groupBy= — src/lib/projects/list-view.ts) để F5 / chia sẻ link vẫn giữ. Trong nhóm dự án chưa kết thúc
+// trước. Mỗi dòng: tên (bấm → trang dự án), viên trạng thái CHECK-IN + "Check-in dd/MM" (EXC-1401 — đổi quyết định cũ "không có
+// trạng thái, có timeline ngày giờ rồi"), ngày, tiến độ việc, mọi chỉ tiêu, người phụ trách; "Xem N việc" mở epic + US / Task
+// ngay dưới dòng (owner: "chỗ nào mở ra xem hết task"), "Xem việc tất cả dự án" mở cho mọi dòng. Dự án do Agent PO lên plan có thêm
+// viên trạng thái plan ("N việc chờ duyệt" tô nổi để admin thấy cần duyệt) — tách riêng với trạng thái check-in.
+// EXC-1758: mỗi dự án là 1 khối kiểu OKR: dòng trên tên · PIC · khoảng ngày, bên dưới mỗi chỉ tiêu 1 dòng "tên · thực tế / mục tiêu
+// đơn vị · thanh %" (thay cột chỉ tiêu hẹp cũ). (Nút "Của tôi" / "Tất cả" của EXC-1758 đã bỏ ở EXC-1891 — xem dưới.)
+// EXC-1828: mỗi nhóm thành bảng kiểu trang Goals — hàng tiêu đề cột Tên · Trạng thái · Ngày · Người phụ trách · Cập nhật; dòng dự án
+// (trạng thái check-in như cũ) rồi các dòng chỉ tiêu lùi vào, luôn hiện (G4), mỗi dòng có nhãn trạng thái riêng. Dự án không có chỉ
+// tiêu chỉ còn dòng dự án. Thanh công cụ, "Xem N việc" / "Xem việc tất cả dự án" giữ nguyên.
+// EXC-1891: ô "PIC / Tham gia" tách thành 2 ô "PIC" (?pic=) và "Tham gia" (?member=), kết hợp VÀ với các ô khác. Góp ý binh.lt
+// 2026-11-28: bỏ nút "Của tôi" / "Tất cả" — ô PIC mặc định chọn chính người xem ("Của tôi" = dự án mình là PIC); bỏ chọn = xem tất cả.
+// Mặc định mà trống → "Bạn chưa phụ trách dự án nào." + nút "Xem tất cả dự án".
+
+const CELL_LABEL = "text-[12px] font-medium text-slate-600 lg:hidden";
+const ROW_X = "px-4 sm:px-5";
+
+export function TasksCell({ p }: { p: ProjectSummary }) {
+  const pct = progressPct(p.taskDone, p.taskTotal);
+  return (
+    <div className="min-w-0">
+      <p className={CELL_LABEL}>Công việc</p>
+      {p.taskTotal === 0 ? (
+        <p className="text-[13px] text-slate-600">Chưa có việc</p>
+      ) : (
+        <>
+          <p className="text-[13px] tabular-nums text-slate-800">
+            <span className="font-semibold">{p.taskDone}</span>
+            <span className="text-slate-600">/{p.taskTotal} việc xong</span>
+          </p>
+          <ProgressBar pct={pct} label={`Đã xong ${pct}% việc`} className="mt-1.5 max-w-[150px]" />
+        </>
+      )}
+    </div>
+  );
+}
+
+// Mọi chỉ tiêu, chữ nhỏ (owner 2026-11-05: "show hết ra, nhỏ cũng được để thấy được số"): tên · thực tế / chỉ tiêu · %.
+function TargetLine({ t }: { t: ProjectTarget }) {
+  const pct = targetPct(t.actual, t.target);
+  const met = pct !== null && pct >= 100;
+  return (
+    <li data-project-target={t.name} className="min-w-0" title={`${t.name}: ${formatAmount(t.actual, t.unit)} / ${formatAmount(t.target, t.unit)}`}>
+      <p className="flex items-baseline gap-2 text-[12px] leading-4">
+        <span className="min-w-0 flex-1 truncate text-slate-700">{t.name}</span>
+        <span className="shrink-0 tabular-nums text-slate-500">
+          <span className="font-semibold text-slate-900">{formatCompact(t.actual)}</span>/{formatCompactAmount(t.target, t.unit)}
+        </span>
+        <span className={cn("w-12 shrink-0 text-right font-semibold tabular-nums", pct === null ? "text-slate-400" : met ? "text-emerald-700" : "text-slate-800")}>
+          {pct === null ? EMPTY_VALUE : formatPct(pct)}
+        </span>
+      </p>
+      <ProgressBar pct={pct} tone="goal" label={pct === null ? `${t.name}: chưa nhập số thực tế` : `${t.name}: đạt ${formatPct(pct)}`} className="mt-1 h-1" />
+    </li>
+  );
+}
+
+export function TargetsCell({ p }: { p: ProjectSummary }) {
+  return (
+    <div className="min-w-0">
+      <p className={CELL_LABEL}>Chỉ tiêu</p>
+      {p.targets.length === 0 ? (
+        <p className="text-[13px] text-slate-600">Chưa đặt chỉ tiêu</p>
+      ) : (
+        <ul className="space-y-2">
+          {p.targets.map((t) => (
+            <TargetLine key={t.id} t={t} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// ---------- Bảng kiểu OKRs (EXC-1828) ----------
+// Cột (≥md): Tên · Trạng thái · Ngày · Người phụ trách · Cập nhật — cùng khoảng cách trang Goals (goal-list.tsx / goal-list-rows.tsx).
+// <md: tên 1 dòng riêng, các ô xuống dòng 2; dưới sm ẩn Ngày + Cập nhật (spec mục 7 — 375px không tràn ngang, luôn giữ Tên + Trạng thái).
+
+const COL_STATUS = "md:w-[136px]";
+const COL_DATE = "hidden sm:block md:w-[132px]";
+const COL_OWNER = "md:w-[56px] lg:w-[160px]";
+const COL_UPDATED = "hidden w-[104px] lg:block";
+const TABLE_ROW = "border-b border-slate-100 px-3 py-2.5 transition-colors last:border-b-0 md:flex md:items-center md:gap-3 md:px-4";
+const CELLS = "mt-1.5 flex items-center gap-3 md:mt-0";
+
+/** Hàng tiêu đề cột của bảng (ẩn ở màn hẹp như trang Goals). */
+function ColumnHeader() {
+  return (
+    <div
+      aria-hidden
+      className="hidden items-center gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 md:flex"
+    >
+      <span className="min-w-0 flex-1">Tên</span>
+      <span className={cn("shrink-0", COL_STATUS)}>Trạng thái</span>
+      <span className={cn("shrink-0", COL_DATE)}>Ngày</span>
+      <span className={cn("shrink-0", COL_OWNER)}>
+        <span className="lg:hidden">PIC</span>
+        <span className="hidden lg:inline">Người phụ trách</span>
+      </span>
+      <span className={cn("shrink-0", COL_UPDATED)}>Cập nhật</span>
+    </div>
+  );
+}
+
+/** Ô Người phụ trách: ảnh + tên (màn md chỉ còn ảnh — rê chuột thấy tên — cho đủ chỗ cột Tên). */
+function OwnerCell({ owner }: { owner: ProjectPerson | null }) {
+  return (
+    <div className={cn("ml-auto flex min-w-0 shrink-0 items-center gap-1.5 md:ml-0", COL_OWNER)}>
+      {owner ? (
+        <>
+          <span title={owner.name} className="shrink-0">
+            <PersonAvatar person={owner} size="sm" />
+          </span>
+          <span className="min-w-0 max-w-[120px] truncate text-[12px] text-slate-700 md:sr-only lg:not-sr-only lg:max-w-none">{owner.name}</span>
+        </>
+      ) : (
+        <>
+          <span title="Chưa có người phụ trách" className="hidden shrink-0 md:inline-flex lg:hidden">
+            <EmptyOptionAvatar className="h-5 w-5" />
+          </span>
+          <span className="text-[12px] text-slate-500 md:sr-only lg:not-sr-only">Chưa có người phụ trách</span>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Dòng chỉ tiêu (lùi vào dưới dòng dự án): tên · thanh % · thực tế / mục tiêu · nhãn trạng thái (giống dòng Key Result). */
+function TargetTableRow({ t }: { t: ProjectTarget }) {
+  const pct = targetPct(t.actual, t.target);
+  const met = pct !== null && pct >= 100;
+  return (
+    <li data-project-target={t.name} className={cn(TABLE_ROW, "bg-white hover:bg-slate-50/60")}>
+      <div className="flex min-w-0 flex-1 items-start gap-2 pl-4 md:pl-7">
+        <Target size={14} aria-hidden className={cn("mt-0.5 shrink-0", GOAL_STATUS_META[t.status].text)} />
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-[13px] text-slate-800 md:truncate" title={t.name}>
+            {t.name}
+          </p>
+          <div className="mt-1 flex min-w-0 items-center gap-2">
+            <ProgressBar
+              pct={pct}
+              tone="goal"
+              label={pct === null ? `${t.name}: chưa nhập số thực tế` : `${t.name}: đạt ${formatPct(pct)}`}
+              className="h-1.5 w-full max-w-[160px] shrink"
+            />
+            <span className="shrink-0 text-[12px] tabular-nums text-slate-600">
+              <span className="font-semibold text-slate-900">{formatNumber(t.actual)}</span> / {formatAmount(t.target, t.unit)}
+            </span>
+            <span className={cn("shrink-0 text-[12px] font-semibold tabular-nums", pct === null ? "text-slate-500" : met ? "text-emerald-700" : "text-slate-800")}>
+              {pct === null ? EMPTY_VALUE : formatPct(pct)}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div className={cn(CELLS, "pl-10 md:pl-0")}>
+        <div className={cn("shrink-0", COL_STATUS)}>
+          <TargetStatusBadge status={t.status} />
+        </div>
+        {/* Chỉ tiêu không có ngày / người phụ trách / ngày cập nhật riêng — để trống cho thẳng cột. */}
+        <span aria-hidden className={cn("hidden shrink-0 md:block", COL_DATE)} />
+        <span aria-hidden className={cn("hidden shrink-0 md:block", COL_OWNER)} />
+        <span aria-hidden className={cn("shrink-0", COL_UPDATED)} />
+      </div>
+    </li>
+  );
+}
+
+/** "Xem N việc" trên dòng dự án — mở epic + US / Task ngay dưới dòng. */
+function TasksToggle({ p, open, controls, onToggle }: { p: ProjectSummary; open: boolean; controls: string; onToggle: () => void }) {
+  // Chưa có epic: người sửa được vẫn mở được dòng để "Thêm epic có sẵn".
+  if (p.groupCount === 0 && !p.canEdit) return null;
+  return (
+    <button
+      type="button"
+      data-project-tasks-toggle
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onToggle}
+      className={cn("-mx-1.5 inline-flex h-6 items-center gap-1 rounded-md px-1.5 font-semibold text-blue-700 transition-colors hover:bg-blue-50", FOCUS)}
+    >
+      <ChevronRight size={14} aria-hidden className={cn("transition-transform duration-150 motion-reduce:transition-none", open && "rotate-90")} />
+      {open ? "Ẩn việc" : p.taskTotal > 0 ? `Xem ${p.taskTotal} việc` : p.groupCount > 0 ? "Xem epic" : "Thêm epic"}
+    </button>
+  );
+}
+
+/** 1 dự án: dòng dự án (tên + việc · epic · plan, trạng thái check-in, ngày, PIC, lần check-in) rồi các dòng chỉ tiêu luôn hiện (G4). */
+function ProjectRow({ p, people, openAll }: { p: ProjectSummary; people: readonly ProjectPerson[]; openAll: boolean }) {
+  const range = formatRange(p.startDate, p.endDate);
+  const [open, setOpen] = useState(openAll && p.groupCount > 0);
+  const panelId = useId();
+  const statusLabel = CHECK_IN_STATUS_HINT[p.status];
+  return (
+    <li data-project-row={p.id} className="border-b border-slate-200 last:border-b-0">
+      <div className={cn(TABLE_ROW, "hover:bg-slate-50")}>
+        <div className="flex min-w-0 flex-1 items-start gap-2">
+          <FolderKanban size={15} aria-hidden className="mt-0.5 shrink-0 text-blue-600" />
+          <div className="min-w-0 flex-1">
+            <Link
+              href={projectHref(p.spaceId, p.id)}
+              title={p.name}
+              className={cn("line-clamp-2 rounded text-[14px] font-semibold leading-snug text-slate-900 hover:text-blue-700 hover:underline md:block md:truncate", FOCUS)}
+            >
+              {p.visibility === "PRIVATE" && (
+                <span data-project-private title="Riêng tư — chỉ người tham gia thấy" className="mr-1.5 inline-block -translate-y-px text-slate-500">
+                  <Lock size={13} aria-hidden className="inline-block" />
+                  <span className="sr-only">Riêng tư: </span>
+                </span>
+              )}
+              {p.name}
+            </Link>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-600">
+              <PlanStatusChip status={p.planStatus} pending={p.planPending} needsChanges={p.planNeedsChanges} className="-my-0.5" />
+              <span className="tabular-nums">{p.taskTotal === 0 ? "Chưa có việc" : `${p.taskDone}/${p.taskTotal} việc xong`}</span>
+              <span>{p.groupCount === 0 ? "Chưa có epic" : `${p.groupCount} epic`}</span>
+              <TasksToggle p={p} open={open} controls={panelId} onToggle={() => setOpen((v) => !v)} />
+            </p>
+          </div>
+        </div>
+        <div className={cn(CELLS, "pl-6 md:pl-0")}>
+          <div data-project-status={p.status} className={cn("shrink-0", COL_STATUS)}>
+            <GoalStatusLozenge status={p.status} title={`Trạng thái check-in: ${statusLabel}`} />
+            <span className="sr-only">Trạng thái check-in: {statusLabel}.</span>
+          </div>
+          <div className={cn("shrink-0 text-[12px] tabular-nums text-slate-600", COL_DATE)}>
+            {range ?? <span className="text-slate-500">Chưa có ngày</span>}
+          </div>
+          <OwnerCell owner={p.owner} />
+          <div className={cn("shrink-0 text-[12px] tabular-nums text-slate-500", COL_UPDATED)}>{checkInDateLabel(p.statusUpdatedAt)}</div>
+        </div>
+      </div>
+      {p.targets.length > 0 && (
+        <ul aria-label={`Chỉ tiêu của ${p.name}`} className="border-t border-slate-100">
+          {p.targets.map((t) => (
+            <TargetTableRow key={t.id} t={t} />
+          ))}
+        </ul>
+      )}
+      {open && (
+        <div className={cn("border-t border-slate-100 bg-slate-50/70 py-3", ROW_X)}>
+          <ProjectRowTasks id={panelId} projectId={p.id} spaceId={p.spaceId} people={people} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** Thẻ 1 nhóm dự án (theo sản phẩm / người phụ trách / tất cả): đầu nhóm gập được + hàng tiêu đề cột + các dự án. */
+function ProjectGroupSection({
+  groupAttr,
+  heading,
+  items,
+  people,
+  openAll,
+}: {
+  /** data-project-group-* để test / e2e tìm nhóm. */
+  groupAttr: Record<string, string>;
+  heading: ReactNode;
+  items: readonly ProjectSummary[];
+  people: readonly ProjectPerson[];
+  openAll: boolean;
+}) {
+  const [collapsed, setCollapsed] = useState(false);
+  const bodyId = useId();
+  const headingId = useId();
+  return (
+    <section {...groupAttr} aria-labelledby={headingId} className={cn(CARD, "overflow-hidden")}>
+      <div className={cn("py-2", ROW_X, !collapsed && "border-b border-slate-200")}>
+        <h3 id={headingId} className="min-w-0">
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            aria-controls={bodyId}
+            onClick={() => setCollapsed((v) => !v)}
+            className="-ml-1.5 inline-flex h-8 max-w-full items-center gap-2 rounded-lg px-1.5 text-[14px] font-semibold text-slate-900 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
+          >
+            <ChevronDown
+              size={16}
+              aria-hidden
+              className={cn("shrink-0 text-slate-500 transition-transform duration-150 motion-reduce:transition-none", collapsed && "-rotate-90")}
+            />
+            {heading}
+            <span className="shrink-0 font-medium tabular-nums text-slate-500">({items.length})</span>
+          </button>
+        </h3>
+      </div>
+      {!collapsed && (
+        <div id={bodyId}>
+          <ColumnHeader />
+          <ul aria-label="Danh sách dự án">
+            {items.map((p) => (
+              <ProjectRow key={`${p.id}:${openAll}`} p={p} people={people} openAll={openAll} />
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ProductHeading({ product }: { product: ProjectProductRef | null }) {
+  return (
+    <>
+      <Package size={15} aria-hidden className={cn("shrink-0", product ? "text-slate-600" : "text-slate-400")} />
+      <span className={cn("truncate", !product && "text-slate-600")}>{product?.name ?? "Chưa gắn sản phẩm"}</span>
+    </>
+  );
+}
+
+function OwnerHeading({ owner }: { owner: ProjectPerson | null }) {
+  return owner ? (
+    <>
+      <PersonAvatar person={owner} size="sm" />
+      <span className="truncate">{owner.name}</span>
+    </>
+  ) : (
+    <>
+      <EmptyOptionAvatar className="h-5 w-5" />
+      <span className="truncate text-slate-600">Chưa có người phụ trách</span>
+    </>
+  );
+}
+
+/** Các nhóm theo cách nhóm đang chọn. Không nhóm = 1 danh sách phẳng, giữ thứ tự sắp của server (compareProjects). */
+function ProjectGroups({
+  projects,
+  groupBy,
+  people,
+  openAll,
+  today,
+}: {
+  projects: readonly ProjectSummary[];
+  groupBy: ProjectGroupBy;
+  people: readonly ProjectPerson[];
+  openAll: boolean;
+  today: Ymd;
+}) {
+  if (groupBy === "pic") {
+    return groupProjectsByOwner(projects, today).map((g) => (
+      <ProjectGroupSection
+        key={g.owner?.id ?? NONE_KEY}
+        groupAttr={{ "data-project-group-owner": g.owner?.id ?? NONE_KEY }}
+        heading={<OwnerHeading owner={g.owner} />}
+        items={g.items}
+        people={people}
+        openAll={openAll}
+      />
+    ));
+  }
+  if (groupBy === "none") {
+    return (
+      <ProjectGroupSection
+        groupAttr={{ "data-project-group-all": "" }}
+        heading={
+          <>
+            <LayoutList size={15} aria-hidden className="shrink-0 text-slate-600" />
+            <span className="truncate">Tất cả dự án</span>
+          </>
+        }
+        items={[...projects].sort((a, b) => compareProjects(a, b, today))}
+        people={people}
+        openAll={openAll}
+      />
+    );
+  }
+  return groupProjectsByProduct(projects, today).map((g) => (
+    <ProjectGroupSection
+      key={g.product?.id ?? NONE_KEY}
+      groupAttr={{ "data-project-group-product": g.product?.id ?? NONE_KEY }}
+      heading={<ProductHeading product={g.product} />}
+      items={g.items}
+      people={people}
+      openAll={openAll}
+    />
+  ));
+}
+
+function EmptyState({ data }: { data: ProjectListData }) {
+  return (
+    <section data-project-empty className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center sm:px-10">
+      <span aria-hidden className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+        <FolderKanban size={22} />
+      </span>
+      <h2 className="mt-4 text-[16px] font-semibold text-slate-900">Chưa có dự án nào</h2>
+      <p className="mx-auto mt-2 max-w-[520px] text-[13px] leading-relaxed text-slate-600">
+        Mỗi dự án gom vài epic của một sự kiện hay chiến dịch (vd Chuẩn bị · Triển khai · Tổng kết) cùng các chỉ tiêu cần đạt vào một chỗ.
+        Epic và công việc vẫn nằm ở Backlog, Timeline, sprint và lịch như bình thường.
+      </p>
+      {data.canCreate && (
+        <div className="mt-5 flex justify-center">
+          <CreateProjectButton spaceId={data.spaceId} currentUserId={data.currentUserId} members={data.members} products={data.products} primary />
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Ô PIC đang ở mặc định (chính mình) mà không có dự án nào: mình chưa phụ trách dự án nào trong space. */
+function MineEmpty({ onShowAll }: { onShowAll: () => void }) {
+  return (
+    <section data-project-mine-empty className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
+      <span aria-hidden className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+        <FolderKanban size={20} />
+      </span>
+      <p className="mt-3 text-[14px] font-semibold text-slate-900">Bạn chưa phụ trách dự án nào.</p>
+      <button type="button" data-project-show-all onClick={onShowAll} className={cn(GHOST_BUTTON, "mt-3 text-blue-700")}>
+        Xem tất cả dự án
+      </button>
+    </section>
+  );
+}
+
+function NoMatch({ onClear }: { onClear: () => void }) {
+  return (
+    <section data-project-no-match className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
+      <span aria-hidden className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
+        <SearchX size={20} />
+      </span>
+      <p className="mt-3 text-[14px] font-semibold text-slate-900">Không có dự án khớp bộ lọc</p>
+      <button type="button" data-project-filter-clear onClick={onClear} className={cn(GHOST_BUTTON, "mt-3 text-blue-700")}>
+        Xoá lọc
+      </button>
+    </section>
+  );
+}
+
+/**
+ * Lựa chọn của các bộ lọc: chỉ người / sản phẩm đang có trong dự án người xem thấy (dự án Riêng tư không được xem đã bị server bỏ nên
+ * không lộ người của nó), A→Z, "Chưa có…" cuối. PIC: người phụ trách (đã rời space vẫn lọc được). Tham gia: người tham gia đã lưu — tên lấy
+ * từ thành viên space (không có admin), bỏ bot.
+ */
+function useFilterOptions(projects: readonly ProjectSummary[], members: readonly ProjectPerson[], currentUserId: string) {
+  return useMemo(() => {
+    const owners = new Map<string, ProjectPerson>();
+    const participants = new Map<string, ProjectPerson>();
+    const products = new Map<string, ProjectProductRef>();
+    const memberById = new Map(members.map((m) => [m.id, m]));
+    for (const p of projects) {
+      if (p.owner) owners.set(p.owner.id, p.owner);
+      for (const id of p.participantIds) {
+        const person = memberById.get(id);
+        // G5: ô Tham gia không hiện bot (dự án do bot tạo vẫn có bot trong danh sách người tham gia đã lưu).
+        if (person && !person.isAgent) participants.set(id, person);
+      }
+      if (p.product) products.set(p.product.id, p.product);
+    }
+    // Ô PIC chọn sẵn người xem → luôn có tên mình trong ô (kể cả khi chưa phụ trách dự án nào) để thấy đang lọc gì và bỏ chọn được.
+    const me = memberById.get(currentUserId);
+    if (me && !owners.has(me.id)) owners.set(me.id, me);
+    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "vi");
+    return {
+      owners: [...owners.values()].sort(byName),
+      participants: [...participants.values()].sort(byName),
+      products: [...products.values()].sort(byName),
+      picIds: new Set(owners.keys()),
+      memberIds: new Set(participants.keys()),
+      productIds: new Set(products.keys()),
+    };
+  }, [projects, members, currentUserId]);
+}
+
+interface ProjectListToolbarProps {
+  query: ProjectListQuery;
+  owners: readonly ProjectPerson[];
+  participants: readonly ProjectPerson[];
+  products: readonly ProjectProductRef[];
+  onChange: (next: ProjectListQuery) => void;
+  /** Đang có lọc (PIC / Tham gia / Sản phẩm) → hiện "Xoá lọc". */
+  filtered: boolean;
+  onClear: () => void;
+}
+
+function ProjectListToolbar({ query, owners, participants, products, onChange, filtered, onClear }: ProjectListToolbarProps) {
+  const groupLabelId = useId();
+  return (
+    <div data-project-toolbar className="flex flex-wrap items-center gap-2">
+      <MultiSelectFilter
+        label="PIC"
+        searchPlaceholder="Tìm người…"
+        selected={query.pic}
+        onChange={(pic) => onChange({ ...query, pic })}
+        options={[...owners.map((o) => personOption(o)), { value: NONE_KEY, label: "Chưa có người phụ trách", leading: <EmptyOptionAvatar /> }]}
+      />
+      <MultiSelectFilter
+        label="Tham gia"
+        searchPlaceholder="Tìm người…"
+        selected={query.member}
+        onChange={(member) => onChange({ ...query, member })}
+        options={participants.map((o) => personOption(o))}
+      />
+      <MultiSelectFilter
+        label="Sản phẩm"
+        searchPlaceholder="Tìm sản phẩm…"
+        selected={query.product}
+        onChange={(product) => onChange({ ...query, product })}
+        options={[...products.map((p) => ({ value: p.id, label: p.name })), { value: NONE_KEY, label: "Chưa có sản phẩm" }]}
+      />
+      <span className="mx-0.5 hidden h-5 w-px bg-slate-200 sm:block" aria-hidden />
+      <span className="inline-flex items-center gap-1.5">
+        <span id={groupLabelId} className="text-[13px] font-medium text-slate-600">
+          Nhóm theo
+        </span>
+        <span className="w-[170px]">
+          <CustomSelect
+            size="sm"
+            aria-labelledby={groupLabelId}
+            value={query.groupBy}
+            onChange={(v) => onChange({ ...query, groupBy: PROJECT_GROUP_BYS.find((g) => g === v) ?? "product" })}
+            options={PROJECT_GROUP_BYS.map((g) => ({ value: g, label: GROUP_BY_LABEL[g] }))}
+          />
+        </span>
+      </span>
+      {filtered && (
+        <button
+          type="button"
+          data-project-filter-clear
+          onClick={onClear}
+          className="h-8 rounded-md px-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50"
+        >
+          Xoá lọc
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Lọc / nhóm của danh sách: đọc từ URL lúc mở trang (server truyền xuống), đổi thì cập nhật URL tại chỗ (không tải lại dữ liệu). */
+function useListQuery(
+  initial: ListSearchParams,
+  allowed: { picIds: ReadonlySet<string>; memberIds: ReadonlySet<string>; productIds: ReadonlySet<string> },
+  currentUserId: string,
+) {
+  const [query, setQuery] = useState<ProjectListQuery>(() => parseProjectListQuery(initial, allowed, currentUserId));
+  const update = useCallback((next: ProjectListQuery) => {
+    setQuery(next);
+    const url = new URL(window.location.href);
+    for (const key of ["scope", "pic", "member", "product", "groupBy"]) url.searchParams.delete(key);
+    const extra = url.searchParams.toString();
+    const own = projectListSearch(next, currentUserId);
+    const search = [extra, own].filter(Boolean).join("&");
+    window.history.replaceState(null, "", `${url.pathname}${search ? `?${search}` : ""}${url.hash}`);
+  }, [currentUserId]);
+  return [query, update] as const;
+}
+
+/** Tham số URL của tab Projects (page.tsx đọc searchParams → truyền nguyên chuỗi). */
+export interface ListSearchParams {
+  scope?: string | string[];
+  pic?: string | string[];
+  member?: string | string[];
+  product?: string | string[];
+  groupBy?: string | string[];
+}
+
+export function ProjectList({
+  data,
+  searchParams = {},
+}: {
+  data: ProjectListData;
+  searchParams?: ListSearchParams;
+}) {
+  const [openAll, setOpenAll] = useState(false);
+  const [version, setVersion] = useState(0);
+  const reloadTasks = useCallback(() => setVersion((v) => v + 1), []);
+  const options = useFilterOptions(data.projects, data.members, data.currentUserId);
+  const [query, setQuery] = useListQuery(searchParams, options, data.currentUserId);
+  if (data.projects.length === 0) return <EmptyState data={data} />;
+  const today = vnToday();
+  const shown = filterProjects(data.projects, query);
+  const filtered = hasProjectFilter(query);
+  // Chỉ lọc PIC = mình (mặc định) mà trống → câu riêng thay cho "Không có dự án khớp bộ lọc".
+  const mineEmpty =
+    shown.length === 0 && isDefaultPic(query.pic, data.currentUserId) && query.member.length === 0 && query.product.length === 0;
+  const OpenAllIcon = openAll ? ChevronsDownUp : ChevronsUpDown;
+  const clearFilters = () => {
+    setQuery({ ...query, pic: [], member: [], product: [] });
+  };
+  return (
+    <TaskPanelProvider onClose={reloadTasks}>
+      <TasksReloadContext.Provider value={version}>
+        <TaskEditedContext.Provider value={reloadTasks}>
+          <div data-project-list className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-[16px] font-semibold text-slate-900">
+                  Projects{" "}
+                  <span className="font-normal tabular-nums text-slate-500">
+                    · {filtered ? `${shown.length}/${data.projects.length}` : data.projects.length}
+                  </span>
+                </h2>
+                <p className="mt-0.5 text-[13px] text-slate-600">Các sự kiện, chiến dịch của space — mỗi dự án gồm vài epic và chỉ tiêu cần đạt.</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" data-project-tasks-all aria-pressed={openAll} onClick={() => setOpenAll((v) => !v)} className={GHOST_BUTTON}>
+                  <OpenAllIcon size={14} aria-hidden />
+                  {openAll ? "Thu gọn việc" : "Xem việc tất cả dự án"}
+                </button>
+                {data.canCreate && <CreateProjectButton spaceId={data.spaceId} currentUserId={data.currentUserId} members={data.members} products={data.products} />}
+              </div>
+            </div>
+            <ProjectListToolbar
+              query={query}
+              owners={options.owners}
+              participants={options.participants}
+              products={options.products}
+              onChange={setQuery}
+              filtered={filtered}
+              onClear={clearFilters}
+            />
+            {mineEmpty ? (
+              <MineEmpty onShowAll={() => setQuery({ ...query, pic: [] })} />
+            ) : shown.length === 0 ? (
+              <NoMatch onClear={clearFilters} />
+            ) : (
+              <ProjectGroups projects={shown} groupBy={query.groupBy} people={data.assignees} openAll={openAll} today={today} />
+            )}
+          </div>
+        </TaskEditedContext.Provider>
+      </TasksReloadContext.Provider>
+    </TaskPanelProvider>
+  );
+}

@@ -1,0 +1,126 @@
+/**
+ * Catalog quyền (single source of truth) — phân quyền theo TỪNG MỤC MENU.
+ *
+ * Mô hình:
+ * - Menu MẶC ĐỊNH (Dashboard, My Tasks, Workflow): luôn thấy, KHÔNG nằm trong phân quyền.
+ * - Mỗi menu cấu hình được: quyền `view` (thấy menu/vào trang) + các quyền CRUD của tính năng.
+ * - ADMIN (role.isAdmin hoặc enum ADMIN) bỏ qua mọi check → full quyền.
+ * - SPACE KHÔNG nằm ở đây: quyền trong space cấu hình riêng từng space (vai trò + ma trận quyền của space —
+ *   src/lib/space-permissions.ts, docs/SPACE-ROLES.md). Vì vậy không có space / work item /
+ *   Discovery / Test case ở catalog này.
+ *
+ * Bảng Permission trong DB được sync từ đây (seedRbac) — key không còn trong catalog sẽ bị prune.
+ */
+
+export const PERMISSIONS = [
+  // Goals
+  { key: "goals.view", module: "goals", label: "Xem Goals (thấy menu)" },
+  { key: "goals.create", module: "goals", label: "Tạo goal" },
+  // Cặp "của mình" / "của người khác" (2026-10-23): của mình = mình là PIC (owner) hoặc người tạo goal.
+  { key: "goals.edit_own", module: "goals", label: "Sửa goal của mình (mình là PIC hoặc người tạo)" },
+  { key: "goals.edit", module: "goals", label: "Sửa goal của người khác" },
+  { key: "goals.delete_own", module: "goals", label: "Xoá goal của mình (mình là PIC hoặc người tạo)" },
+  { key: "goals.delete", module: "goals", label: "Xoá goal của người khác" },
+
+  // Quality (trước đây là "Performance" — chất lượng dev)
+  { key: "quality.view", module: "quality", label: "Xem Quality (thấy menu)" },
+
+  // Activity
+  { key: "activity.view", module: "activity", label: "Xem Activity (thấy menu)" },
+
+  // Users
+  { key: "users.view", module: "users", label: "Xem Users (thấy menu)" },
+  { key: "users.create", module: "users", label: "Tạo user" },
+  { key: "users.edit", module: "users", label: "Sửa / khoá user, đặt lại mật khẩu" },
+  { key: "users.delete", module: "users", label: "Xoá user" },
+  { key: "menus.manage", module: "users", label: "Cấu hình Left Menu: tạo profile menu, gán người dùng" },
+
+  // Roles
+  { key: "roles.view", module: "roles", label: "Xem Roles & phân quyền (thấy menu)" },
+  { key: "roles.manage", module: "roles", label: "Tạo / sửa role, chỉnh phân quyền, gán role cho user" },
+
+  // Products
+  { key: "products.view", module: "products", label: "Xem Products (thấy menu)" },
+  { key: "products.create", module: "products", label: "Tạo product" },
+  { key: "products.edit", module: "products", label: "Sửa product" },
+  { key: "products.delete", module: "products", label: "Xoá product" },
+
+  // Notifications
+  { key: "notifications.view", module: "notifications", label: "Vào trang Gửi thông báo + xem lịch sử đã gửi (thấy menu)" },
+  { key: "notifications.send", module: "notifications", label: "Gửi thông báo hệ thống" },
+
+  // Chat — ai cũng chat / tạo kênh; quyền này để kiểm duyệt
+  { key: "chat.manage", module: "chat", label: "Quản lý Chat: xoá kênh / tin nhắn của người khác, thêm / gỡ thành viên mọi kênh" },
+
+  // Spaces
+  { key: "spaces.create", module: "spaces", label: "Tạo space mới" },
+] as const;
+
+export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
+
+/** Thứ tự + nhãn module (= tên menu) để nhóm trong UI ma trận. */
+export const PERMISSION_MODULES: { key: string; label: string }[] = [
+  { key: "goals", label: "Goals" },
+  { key: "quality", label: "Quality" },
+  { key: "activity", label: "Activity" },
+  { key: "users", label: "Users" },
+  { key: "roles", label: "Roles" },
+  { key: "products", label: "Products" },
+  { key: "notifications", label: "Notifications" },
+  { key: "chat", label: "Chat" },
+  { key: "spaces", label: "Spaces" },
+];
+
+/** System role map từ enum UserRole (seed, không xoá được). admin.isAdmin = full bypass. */
+export const SYSTEM_ROLES: { key: string; name: string; description: string; isAdmin: boolean; sortOrder: number }[] = [
+  { key: "admin", name: "Admin", description: "Toàn quyền hệ thống (full access)", isAdmin: true, sortOrder: 0 },
+  { key: "qa", name: "QA", description: "Kiểm thử & chất lượng", isAdmin: false, sortOrder: 1 },
+  { key: "dev", name: "Developer", description: "Lập trình viên", isAdmin: false, sortOrder: 2 },
+  { key: "sale", name: "Sale", description: "Kinh doanh / CRM", isAdmin: false, sortOrder: 3 },
+  { key: "operation", name: "Operation", description: "Vận hành", isAdmin: false, sortOrder: 4 },
+];
+
+/** Map enum UserRole hiện tại → key system role (backfill UserRoleAssignment). */
+export const ENUM_ROLE_TO_KEY: Record<"ADMIN" | "QA" | "DEV" | "SALE" | "OPERATION", string> = {
+  ADMIN: "admin",
+  QA: "qa",
+  DEV: "dev",
+  SALE: "sale",
+  OPERATION: "operation",
+};
+
+/** Quyền mặc định khi seed cho role thường (admin = bypass, không cần grant). Idempotent, chỉ set khi role chưa có grant nào. */
+export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
+  qa: [
+    "spaces.create",
+    "goals.edit_own",
+    "goals.delete_own",
+    "goals.view",
+    "goals.create",
+    "quality.view",
+    "activity.view",
+  ],
+  dev: [
+    "spaces.create",
+    "goals.edit_own",
+    "goals.delete_own",
+    "goals.view",
+    "goals.create",
+    "quality.view",
+  ],
+  sale: [
+    "spaces.create",
+    "goals.edit_own",
+    "goals.view",
+    "activity.view",
+    "products.view",
+  ],
+  operation: [
+    "spaces.create",
+    "goals.edit_own",
+    "goals.view",
+    "quality.view",
+    "activity.view",
+    "products.view",
+  ],
+};

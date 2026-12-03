@@ -1,0 +1,144 @@
+"use client";
+
+import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import type { GoalNoteKind } from "@prisma/client";
+import { BTN_PRIMARY, BTN_SECONDARY, MODAL_INPUT, MODAL_TEXTAREA, ModalField } from "@/components/goals/goal-modal";
+import { GOAL_NOTE_KIND_META, NOTE_BODY_MAX, NOTE_FOCUS_RING, NOTE_TITLE_MAX } from "@/components/goals/goal-note-kinds";
+import { cn } from "@/lib/utils";
+
+export interface GoalNoteFormValues {
+  title: string;
+  body: string;
+}
+
+interface GoalNoteFormProps {
+  kind: GoalNoteKind;
+  /** Có → form sửa (điền sẵn); không có → form thêm mới. */
+  initial?: GoalNoteFormValues;
+  saving: boolean;
+  onSubmit: (values: GoalNoteFormValues) => void;
+  onCancel: () => void;
+}
+
+/** Bộ đếm ký tự — chỉ hiện khi đã dùng ≥ 80% giới hạn. */
+function CharCount({ length, max }: { length: number; max: number }) {
+  if (length < max * 0.8) return null;
+  return (
+    <p className={cn("text-right text-[12px] tabular-nums", length >= max ? "font-medium text-red-600" : "text-slate-500")}>
+      {length.toLocaleString("vi-VN")}/{max.toLocaleString("vi-VN")}
+    </p>
+  );
+}
+
+/** Ô chữ cao vừa nội dung cũ khi sửa (3–12 dòng), kéo giãn được. */
+function initialRows(body: string | undefined): number {
+  const lines = body ? body.split("\n").length + 1 : 3;
+  return Math.min(12, Math.max(3, lines));
+}
+
+/**
+ * Form inline thêm / sửa learning · rủi ro · quyết định.
+ * Enter ở tiêu đề → xuống ô nội dung; Cmd/Ctrl+Enter lưu; Esc huỷ.
+ */
+export function GoalNoteForm({ kind, initial, saving, onSubmit, onCancel }: GoalNoteFormProps) {
+  const meta = GOAL_NOTE_KIND_META[kind];
+  const uid = useId();
+  const titleRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [body, setBody] = useState(initial?.body ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const isEdit = initial != null;
+
+  function submit() {
+    if (saving) return;
+    const trimmed = title.trim();
+    if (!trimmed) {
+      setError("Nhập tiêu đề");
+      titleRef.current?.focus();
+      return;
+    }
+    onSubmit({ title: trimmed, body });
+  }
+
+  function handleFormKeyDown(e: KeyboardEvent<HTMLFormElement>) {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      submit();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!saving) onCancel();
+    }
+  }
+
+  function handleTitleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key !== "Enter" || e.metaKey || e.ctrlKey || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    bodyRef.current?.focus();
+  }
+
+  return (
+    <form
+      aria-label={isEdit ? `Sửa ${meta.noun}` : `Thêm ${meta.noun}`}
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        submit();
+      }}
+      onKeyDown={handleFormKeyDown}
+      className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3"
+    >
+      <ModalField label="Tiêu đề" htmlFor={`${uid}-title`} required>
+        <input
+          id={`${uid}-title`}
+          ref={titleRef}
+          autoFocus
+          value={title}
+          maxLength={NOTE_TITLE_MAX}
+          readOnly={saving}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            if (error) setError(null);
+          }}
+          onKeyDown={handleTitleKeyDown}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${uid}-error` : undefined}
+          placeholder={meta.titlePlaceholder}
+          className={cn(MODAL_INPUT, error && "border-red-400")}
+        />
+        {error && (
+          <p id={`${uid}-error`} role="alert" className="text-[12px] font-medium text-red-600">
+            {error}
+          </p>
+        )}
+        <CharCount length={title.length} max={NOTE_TITLE_MAX} />
+      </ModalField>
+
+      <ModalField label="Nội dung" htmlFor={`${uid}-body`}>
+        <textarea
+          id={`${uid}-body`}
+          ref={bodyRef}
+          rows={initialRows(initial?.body)}
+          value={body}
+          maxLength={NOTE_BODY_MAX}
+          readOnly={saving}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder={meta.bodyPlaceholder}
+          className={MODAL_TEXTAREA}
+        />
+        <CharCount length={body.length} max={NOTE_BODY_MAX} />
+      </ModalField>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="hidden text-[12px] text-slate-500 sm:inline">⌘/Ctrl + Enter để lưu · Esc để huỷ</span>
+        <button type="button" onClick={onCancel} disabled={saving} className={cn(BTN_SECONDARY, "ml-auto", NOTE_FOCUS_RING)}>
+          Huỷ
+        </button>
+        <button type="submit" disabled={saving} className={cn(BTN_PRIMARY, NOTE_FOCUS_RING)}>
+          {saving ? "Đang lưu…" : "Lưu"}
+        </button>
+      </div>
+    </form>
+  );
+}

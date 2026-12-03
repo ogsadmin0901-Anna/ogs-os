@@ -1,0 +1,1209 @@
+"use client";
+
+import React, { useState, useEffect, useMemo } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
+import { toast } from "sonner";
+import { toastActionError } from "@/lib/toast-helpers";
+import { updateWorkItem, validateRequiredFields } from "@/actions/work-items";
+import { getFieldLayoutForPanel } from "@/actions/field-layout";
+import { getProducts } from "@/actions/lookups";
+import { searchLinkableItems, createWorkItemLink, deleteWorkItemLink } from "@/actions/work-item-links";
+import { setCustomFieldValue } from "@/actions/custom-fields";
+import { CustomSelect } from "@/components/custom-select";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { WORK_ITEM_STATUS_BADGE, PRIORITY_BADGE } from "@/lib/constants";
+import { formatDate } from "@/lib/format-date";
+import { isBugWorkItemTypeName } from "@/lib/bug-rules";
+import { WorkItemTypeIcon } from "@/components/spaces/work-item-type-icon";
+import { BugResolveSection } from "@/components/spaces/bug-resolve-section";
+import { ChildItemLink } from "@/components/spaces/child-item-link";
+import { WorkItemTestCases } from "@/components/spaces/work-item-test-cases";
+import { SubtasksSection, type SubtaskRow } from "@/components/spaces/subtasks-section";
+import { TaskPlanSection } from "@/components/spaces/task-plan-section";
+import { WorkItemSprintHistory } from "@/components/spaces/work-item-sprint-history";
+import { TaskProgressRow } from "@/components/spaces/task-progress-field";
+import { WorkItemReposRow } from "@/components/spaces/work-item-repos-field";
+import { WorkItemAgentGuide } from "@/components/spaces/work-item-agent-guide";
+import { WorkItemCodeReview } from "@/components/spaces/work-item-code-review";
+import { WorkItemHumanStep } from "@/components/spaces/work-item-human-step";
+import { AiPipelineChip } from "@/components/spaces/ai-pipeline-chip";
+import { WorkItemRiskFlag } from "@/components/spaces/work-item-risk-flag";
+import { RISK_FLAG_FIELD, RISK_FLAG_FIELD_LABEL, RISK_NOTE_FIELD, RISK_NOTE_FIELD_LABEL, usesRiskFlag, type RiskFlagChange } from "@/lib/work-item-risk-model";
+
+const STATUS_LABEL: Record<string, string> = { TODO: "To do", IN_PROGRESS: "In progress", DONE: "Done" };
+const PRIORITY_LABEL: Record<string, string> = { CRITICAL: "Critical", HIGH: "High", MEDIUM: "Medium", LOW: "Low" };
+import { CommentsSection } from "@/components/comments-section";
+import { RichTextEditor } from "@/components/rich-text-editor";
+import { SYSTEM_FIELDS, type FieldLayoutItem } from "@/lib/field-layout-constants";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
+import { PanelSection as Section } from "@/components/panel/panel-kit";
+import { PlanEditHint } from "@/components/spaces/plan-edit-hint";
+import { InlineTitle } from "@/components/panel/inline-title";
+import { EpicGoalPicker } from "@/components/goals/link-epic-dialog";
+import { WorkItemActionsMenu } from "@/components/spaces/work-item-actions-menu";
+import { useSpaceCanOn } from "@/components/spaces/space-permissions-context";
+import { IntakeLozenge, useWorkItemIntakeDecision, WorkItemIntakeBar, type WorkItemIntakeController } from "@/components/spaces/intake/work-item-intake-bar";
+import { INTAKE_DECISION_LABEL, INTAKE_HINT, INTAKE_LABEL, INTAKE_LOZENGE, INTAKE_NO_PERMISSION_HINT, isIntakeDecision, isWorkItemIntake, type IntakeDecision, type WorkItemIntake } from "@/lib/intake";
+import { withCurrentPerson } from "@/lib/system-users";
+import { humansOnly, withAgentGroup } from "@/lib/people-options";
+import { MANAGER_FIELD_KEY, useManagerFieldRenderer, type FieldRenderer } from "@/components/spaces/work-item-manager-field";
+import { AgentChecksRows } from "@/components/spaces/agent-checks-field";
+import { WorkItemDemoVideoRow } from "@/components/spaces/work-item-demo-video-row";
+import { WorkItemAgentStartRow } from "@/components/spaces/work-item-agent-start-row";
+import { AgentWorkflowRow } from "@/components/spaces/agent-workflow-field";
+import { usesManager } from "@/lib/work-item-manager-model";
+import { PROJECT_FIELD_LABEL, TARGETS_FIELD_LABEL, useWorkItemProjectFields } from "@/components/projects/work-item-project-fields";
+import { PROJECT_FIELD_KEY, TARGETS_FIELD_KEY, placeProjectFields } from "@/lib/projects/work-item-targets-model";
+
+interface TestCase { id: string; tcNumber: number; title: string; status: string; product: { name: string } | null }
+interface WorkItemType { id: string; name: string; icon: string; color: string }
+interface LinkedBug { id: string; status: string; severity: string; environment: string }
+
+interface Story {
+  id: string; title: string; description: string | null; status: string; priority: string;
+  points: number; estimate: number | null; taskNumber: number | null; createdAt: Date;
+  timeSpent?: number; timeRemaining?: number | null;
+  /** % tiến độ nhập tay (việc không có subtask) — null = chưa cập nhật. */
+  progress?: number | null;
+  /** Cờ rủi ro người tự gắn (Story / Task — EXC-1553). Thiếu → không cờ. */
+  atRisk?: boolean;
+  /** Mô tả rủi ro (EXC-1786) — null = chưa ghi (việc cũ gắn cờ từ bản 1). */
+  riskNote?: string | null;
+  deadline: Date | string | null;
+  parent: { id: string; title: string; product?: { id: string; name: string } | null } | null;
+  goal: { id: string; title: string } | null;
+  assignee: { id: string; name: string; avatarUrl?: string | null } | null;
+  reporter: { id: string; name: string; avatarUrl?: string | null } | null;
+  /** Người phụ trách (người thật chịu trách nhiệm việc giao agent) — US / Task / Bug; Epic không có. */
+  manager?: { id: string; name: string; avatarUrl?: string | null } | null;
+  /** Owner — cũng tính "của mình" khi kiểm quyền sửa. */
+  ownerId?: string | null;
+  sprint: { id: string; name: string } | null;
+  release: { id: string; name: string } | null;
+  workItemType: WorkItemType | null;
+  linkedBug: LinkedBug | null;
+  /** Discovery: khác ACCEPTED = chưa vào Backlog (Cần quyết định / Tiếp theo / Để sau / Không làm; thiếu → ACCEPTED). */
+  intake?: WorkItemIntake;
+  subtasks: SubtaskRow[];
+  testCases: TestCase[];
+  // Work item con (parentId = item này) — vd story/task/bug dưới 1 epic. Khác subtasks.
+  children?: {
+    id: string; title: string; status: string; priority: string; points: number;
+    taskNumber: number | null;
+    assignee: { id: string; name: string; avatarUrl?: string | null } | null;
+    workItemType: { id: string; name: string; icon: string; color: string } | null;
+  }[];
+}
+
+interface WorkItemLinkOut {
+  id: string; linkType: string;
+  targetWorkItem: { id: string; title: string; status: string; taskNumber: number | null; workItemType: { name: string; color: string } | null; space: { id: string; name: string; key: string } | null } | null;
+  targetBug: { id: string; title: string; status: string; severity: string; space: { id: string; name: string } | null } | null;
+  targetTestCase: { id: string; title: string; status: string; space: { id: string; name: string } | null } | null;
+}
+interface WorkItemLinkIn {
+  id: string; linkType: string;
+  source: { id: string; title: string; status: string; taskNumber: number | null; workItemType: { name: string; color: string } | null; space: { id: string; name: string; key: string } | null };
+}
+
+interface Props {
+  item: Story & { linksFrom?: WorkItemLinkOut[]; linksTo?: WorkItemLinkIn[] };
+  /** isAgent = bot AI: chỉ ô người làm (việc + subtask) có nhóm "Agent"; ô người tạo chỉ người thật. */
+  members: { id: string; name: string; avatarUrl?: string | null; isAgent?: boolean }[];
+  epics: { id: string; title: string }[];
+  workItemTypes: { id: string; name: string; icon: string; color: string }[];
+  sprints?: { id: string; name: string }[];
+  releases?: { id: string; name: string }[];
+  spaceId: string;
+  spaceKey?: string;
+  fieldLayout?: FieldLayoutItem[];
+  /** Việc thuộc dự án người xem là PIC / người tạo / người tham gia → sửa như việc của mình (server vẫn kiểm). */
+  projectEditor?: boolean;
+  onOpenItem?: (workItemId: string) => void;
+  onOpenSubtask?: (subtask: SubtaskRow) => void;
+  /** Sau khi xoá item (menu •••): parent đóng panel. Không truyền → trang chi tiết về backlog, chỗ khác hiện "đã xoá". */
+  onDeleted?: () => void;
+  /** Gắn / gỡ / sửa cờ rủi ro xong — danh sách giữ dữ liệu ở client (Calendar) vá dòng ngay (EXC-1885). */
+  onRiskFlagChange?: (change: RiskFlagChange) => void;
+}
+
+export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprints = [], releases = [], spaceId, spaceKey = "", fieldLayout: fieldLayoutProp, projectEditor = false, onOpenItem, onOpenSubtask, onDeleted, onRiskFlagChange }: Props) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const canOn = useSpaceCanOn(spaceId);
+  const [deletedKey, setDeletedKey] = useState<string | null>(null);
+  function handleDeleted(info: { key: string | null; title: string }) {
+    if (onDeleted) { onDeleted(); router.refresh(); return; }
+    // Trang chi tiết của chính item → về backlog của space (replace: Back không quay lại trang 404).
+    if (pathname?.includes(`/work-items/${item.id}`)) { router.replace(`/spaces/${spaceId}`); return; }
+    setDeletedKey(info.key ?? info.title);
+    router.refresh();
+  }
+  const [saving, setSaving] = useState(false);
+  // Discovery: item chưa vào Backlog → thanh intake trên đầu, ẩn sprint / version, ô Status thành ô quyết định.
+  const intakeCtl = useWorkItemIntakeDecision({
+    workItemId: item.id,
+    initialIntake: item.intake,
+    typeName: item.workItemType?.name ?? null,
+    onChanged: () => router.refresh(),
+  });
+  const inDelivery = intakeCtl.intake === "ACCEPTED";
+  const [status, setStatus] = useState(item.status);
+  const [reporterId, setReporterId] = useState(item.reporter?.id ?? "");
+  const [releaseId, setReleaseId] = useState(item.release?.id ?? "");
+
+  // Initial synchronous layout from SYSTEM_FIELDS defaults (matches final layout 1:1 when
+  // no saved overrides exist) — avoids flash between static fallback and async-loaded layout
+  const initialLayout = useMemo<FieldLayoutItem[]>(
+    () => SYSTEM_FIELDS.map((sf, i) => ({
+      fieldKey: sf.key, name: sf.name, type: sf.type, section: sf.section,
+      sortOrder: i, icon: sf.icon, isCustom: false, width: sf.width,
+    })),
+    []
+  );
+  const [loadedLayout, setLoadedLayout] = useState<FieldLayoutItem[] | undefined>(fieldLayoutProp ?? initialLayout);
+  useEffect(() => {
+    if (!fieldLayoutProp && spaceId) {
+      getFieldLayoutForPanel(spaceId, item.workItemType?.id ?? null).then(setLoadedLayout);
+    }
+  }, [fieldLayoutProp, spaceId, item.workItemType?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fieldLayout = fieldLayoutProp ?? loadedLayout;
+  // Products fetched in-panel (ô Product của Story / Task / Bug).
+  const [productOptions, setProductOptions] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    getProducts().then((ps) => setProductOptions(ps.map((p) => ({ id: p.id, name: p.name }))));
+  }, []);
+  const [priority, setPriority] = useState(item.priority);
+  const [assigneeId, setAssigneeId] = useState(item.assignee?.id ?? "");
+  // Sửa item: "Sửa việc của người khác", hoặc "Sửa việc của mình" khi mình là reporter / assignee (theo ô đang chọn) /
+  // owner — hoặc việc thuộc dự án mình tham gia (projectEditor). Không được → title + fieldset khoá mọi ô sửa (server vẫn kiểm).
+  const owners = { reporterId: reporterId || null, assigneeId: assigneeId || null, ownerId: item.ownerId ?? null };
+  const byProject = projectEditor && canOn("issue.edit_own");
+  const canEditItem = byProject || canOn("issue.edit", owners);
+  const [epicId, setEpicId] = useState(item.parent?.id ?? "");
+  // EXC-1791: Dự án + Chỉ tiêu phục vụ (Epic / Story / Task, space có mục Dự án). Story / Task: ô Dự án lọc ô Epic; đổi dự án mà Epic
+  // đang chọn không thuộc dự án mới → xoá trống ô Epic (chưa lưu — dự án chỉ lưu khi chọn Epic).
+  const projectFields = useWorkItemProjectFields({ workItemId: item.id, epicId, onClearEpic: () => setEpicId(""), readOnly: !canEditItem });
+  const [estimate, setEstimate] = useState(item.estimate?.toString() ?? "");
+  const [timeSpent, setTimeSpent] = useState(item.timeSpent?.toString() ?? "");
+  const [timeRemaining, setTimeRemaining] = useState(item.timeRemaining?.toString() ?? "");
+  const [points, setPoints] = useState(item.points.toString());
+  const [description, setDescription] = useState(item.description ?? "");
+  const [savedDescription, setSavedDescription] = useState(item.description ?? "");
+  const [editingDescription, setEditingDescription] = useState(false);
+  const [deadline, setDeadline] = useState(item.deadline ? new Date(item.deadline).toISOString().split("T")[0] : "");
+  const [startDate, setStartDate] = useState((item as Story & { startDate?: Date | string | null }).startDate ? new Date((item as Story & { startDate?: Date | string | null }).startDate as string).toISOString().split("T")[0] : "");
+  const extra = item as unknown as { productId?: string | null; affectsVersion?: { id: string } | null };
+  const [productId, setProductId] = useState(extra.productId ?? "");
+  // Extended Jira-like state
+  const [affectsVersionId, setAffectsVersionId] = useState(extra.affectsVersion?.id ?? "");
+
+  // Auto-save: update local state immediately, persist in background
+  // revert: server từ chối (quyền / gate Done…) → trả ô về giá trị cũ, không hiện giá trị chưa lưu.
+  async function autoSave(patch: Record<string, unknown>, revert?: () => void) {
+    try { await updateWorkItem(item.id, patch); router.refresh(); }
+    catch (err) { revert?.(); toastActionError(err); }
+  }
+  const onStatusChange       = (v: string) => { const prev = status; setStatus(v); autoSave({ status: v }, () => setStatus(prev)); };
+  const onPriorityChange     = (v: string) => { const prev = priority; setPriority(v); autoSave({ priority: v }, () => setPriority(prev)); };
+  const onAssigneeChange     = (v: string) => { const prev = assigneeId; setAssigneeId(v); autoSave({ assigneeId: v || null }, () => setAssigneeId(prev)); };
+  const onReporterChange     = (v: string) => { const prev = reporterId; setReporterId(v); autoSave({ reporterId: v || null }, () => setReporterId(prev)); };
+  const onEpicChange         = (v: string) => { const prev = epicId; setEpicId(v); void autoSave({ parentId: v || null }, () => setEpicId(prev)).then(projectFields.reload); };
+  const onReleaseChange      = (v: string) => { const prev = releaseId; setReleaseId(v); autoSave({ releaseId: v || null }, () => setReleaseId(prev)); };
+  const onEstimateChange     = (v: string) => { setEstimate(v);                autoSave({ estimate: v ? parseFloat(v) : null }); };
+  const onPointsChange       = (v: string) => { setPoints(v);                  autoSave({ points: v ? parseInt(v) : 0 }); };
+  const onDeadlineChange     = (v: string) => { setDeadline(v);                autoSave({ deadline: v || null }); };
+  const onStartDateChange    = (v: string) => { setStartDate(v);               autoSave({ startDate: v || null }); };
+  const onTimeSpentChange    = (v: string) => { setTimeSpent(v);               autoSave({ timeSpent: v ? parseFloat(v) : 0 }); };
+  const onTimeRemainingChange = (v: string) => { setTimeRemaining(v);          autoSave({ timeRemaining: v ? parseFloat(v) : null }); };
+  const onProductChange      = (v: string) => { setProductId(v);               autoSave({ productId: v || null }); };
+  const onAffectsVersionChange = (v: string) => { const prev = affectsVersionId; setAffectsVersionId(v); autoSave({ affectsVersionId: v || null }, () => setAffectsVersionId(prev)); };
+  // Kế hoạch (mốc thời gian → Calendar) cho story / task / bug; Epic dùng khoảng ngày riêng.
+  const showPlan = (item.workItemType?.name ?? "").toLowerCase() !== "epic";
+  const managerRenderers = useManagerFieldRenderer({
+    enabled: usesManager(item.workItemType?.name), manager: item.manager, members, autoSave,
+  });
+  const extraRenderers = useMemo<Record<string, FieldRenderer>>(() => ({
+    ...managerRenderers,
+    ...(projectFields.enabled ? {
+      [PROJECT_FIELD_KEY]: { label: PROJECT_FIELD_LABEL, render: () => projectFields.projectField, hasValue: () => true },
+      [TARGETS_FIELD_KEY]: { label: TARGETS_FIELD_LABEL, render: () => projectFields.targetsField, hasValue: () => true },
+    } : {}),
+  }), [managerRenderers, projectFields.enabled, projectFields.projectField, projectFields.targetsField]);
+
+  // Required field validation — block DONE transition if missing
+  const [missingRequired, setMissingRequired] = useState<string[]>([]);
+  useEffect(() => {
+    validateRequiredFields(item.id).then((r) => setMissingRequired(r.ok ? [] : r.missing));
+  }, [item.id]);
+  const guardedStatusChange = (v: string) => {
+    if (v === "DONE" && missingRequired.length > 0) {
+      toast.error(`Required fields missing: ${missingRequired.join(", ")}`);
+      return;
+    }
+    onStatusChange(v);
+  };
+
+  // Tiêu đề: sửa tại chỗ + Save (InlineTitle giữ bản đã lưu; lỗi ném lên để toast + giữ chế độ sửa).
+  async function saveTitle(title: string) {
+    await updateWorkItem(item.id, { title });
+    router.refresh();
+  }
+
+  // Description is NOT auto-saved — needs explicit Save / Cancel
+  const descriptionDirty = description !== savedDescription;
+  async function saveDescription() {
+    setSaving(true);
+    try {
+      await updateWorkItem(item.id, { description: description || null });
+      setSavedDescription(description);
+      setEditingDescription(false);
+      toast.success("Description saved"); router.refresh();
+    } catch (err) { toastActionError(err); }
+    finally { setSaving(false); }
+  }
+  function cancelDescription() { setDescription(savedDescription); setEditingDescription(false); }
+
+  const [typeMenuOpen, setTypeMenuOpen] = useState(false);
+  const isBugType = isBugWorkItemTypeName(item.workItemType?.name);
+
+  async function handleChangeType(typeId: string) {
+    setTypeMenuOpen(false);
+    try {
+      await updateWorkItem(item.id, { typeId });
+      toast.success("Type changed"); router.refresh();
+    } catch (err) { toastActionError(err); }
+  }
+
+  const [epicPickerOpen, setEpicPickerOpen] = useState(false);
+
+  async function handleSetEpic(newEpicId: string) {
+    setEpicPickerOpen(false);
+    setEpicId(newEpicId);
+    try {
+      await updateWorkItem(item.id, { parentId: newEpicId || null });
+      toast.success(newEpicId ? "Epic set" : "Epic removed"); router.refresh();
+    } catch (err) { toastActionError(err); }
+  }
+
+  const layoutFieldsCommon = {
+    layout: fieldLayout,
+    extraRenderers,
+    status, setStatus: guardedStatusChange,
+    priority, setPriority: onPriorityChange,
+    assigneeId, setAssigneeId: onAssigneeChange,
+    epicId, setEpicId: onEpicChange,
+    estimate, setEstimate: onEstimateChange,
+    points, setPoints: onPointsChange,
+    description, setDescription,
+    deadline, setDeadline: onDeadlineChange,
+    startDate, setStartDate: onStartDateChange,
+    reporterId, setReporterId: onReporterChange,
+    releaseId, setReleaseId: onReleaseChange,
+    timeSpent, setTimeSpent: onTimeSpentChange,
+    timeRemaining, setTimeRemaining: onTimeRemainingChange,
+    productId, onProductChange, productOptions,
+    affectsVersionId, onAffectsVersionChange,
+    members, epics: projectFields.filterEpics(epics), releases, item, intakeCtl,
+    projectFieldKind: projectFields.enabled ? projectFields.kind : null,
+  };
+
+  // Nội dung mục Mô tả — dùng chung cho việc có / không có cờ rủi ro (WorkItemRiskFlag bọc ngoài khi là Story / Task).
+  const descriptionBody = (
+    <>
+      {editingDescription ? (
+        <>
+          <RichTextEditor value={description} onChange={setDescription} autoFocus upload={{ kind: "workItem", entityId: item.id }} />
+          {/* Sticky: mô tả dài vẫn thấy nút Save trong side panel (không phải cuộn tìm). */}
+          <div className="sticky bottom-0 z-10 -mx-1 mt-2 flex items-center gap-2 bg-white px-1 py-2">
+            <Button onClick={saveDescription} disabled={saving || !descriptionDirty} className="h-8 bg-blue-600 px-3 text-[12px] font-medium hover:bg-blue-700 disabled:opacity-50">{saving ? "Saving..." : "Save"}</Button>
+            <button onClick={cancelDescription} className="text-[12px] text-slate-500 hover:text-slate-700">Cancel</button>
+          </div>
+        </>
+      ) : (
+        <button onClick={() => setEditingDescription(true)}
+          className="-mx-1 block w-[calc(100%+0.5rem)] rounded-lg border border-transparent px-2 py-2 text-left text-[13px] text-slate-700 transition-colors hover:border-slate-200 hover:bg-slate-50 min-h-[56px]">
+          {savedDescription
+            ? <RichTextEditor value={savedDescription} readOnly />
+            : <span className="text-slate-400">Add a description...</span>}
+        </button>
+      )}
+    </>
+  );
+
+  if (deletedKey) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-1 bg-white px-4 py-16 text-center">
+        <p className="text-[14px] font-semibold text-slate-700">Đã xoá {deletedKey}</p>
+        <p className="text-[12px] text-slate-500">Mục này không còn tồn tại.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-1 bg-white p-4">
+      {/* === Discovery: chưa vào Backlog → lozenge · ai đề xuất · bao lâu · Làm ngay / Tiếp theo / Để sau / Không làm… === */}
+      <WorkItemIntakeBar ctl={intakeCtl} />
+
+      {/* === Hero (flat, no card) === */}
+      <div className="space-y-2.5 pb-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-50 px-2 py-1 ring-1 ring-inset ring-slate-200">
+            <WorkItemTypeIcon type={item.workItemType} size={14} />
+            <span className="font-mono text-[11px] font-bold tracking-tight text-slate-600">{item.taskNumber ? `${spaceKey}-${item.taskNumber}` : "—"}</span>
+          </span>
+          {inDelivery ? (
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${WORK_ITEM_STATUS_BADGE[status] ?? "border-slate-200 bg-slate-100 text-slate-600"}`}>
+              <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
+              {STATUS_LABEL[status] ?? status}
+            </span>
+          ) : (
+            <IntakeLozenge intake={intakeCtl.intake} />
+          )}
+          {/* Giai đoạn việc agent làm (Chờ duyệt / Chờ phát hành… — tooltip = bước AI chi tiết), ngay cạnh status. */}
+          <AiPipelineChip key={item.id} target={{ workItemId: item.id }} />
+          {priority && PRIORITY_LABEL[priority] && (
+            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${PRIORITY_BADGE[priority] ?? "border-slate-200 bg-slate-100 text-slate-500"}`}>{PRIORITY_LABEL[priority]}</span>
+          )}
+          <a href={`/spaces/${spaceId}/work-items/${item.id}`} target="_blank" rel="noopener noreferrer" title="Mở trang chi tiết"
+            className="ml-auto inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700">
+            Mở trang
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17L17 7M9 7h8v8" /></svg>
+          </a>
+          <WorkItemActionsMenu workItemId={item.id} spaceId={spaceId} onDeleted={handleDeleted}
+            onIntakeChanged={(next) => { intakeCtl.applyExternal(next); router.refresh(); }} />
+        </div>
+        <InlineTitle title={item.title} onSave={saveTitle} readOnly={!canEditItem} textClassName="text-[20px] font-bold leading-tight tracking-[-0.01em] text-slate-900" />
+        {/* Việc PO đề xuất chờ duyệt + người xem là người duyệt → sửa / giao việc = Duyệt. */}
+        <PlanEditHint workItemId={item.id} planState={(item as { planState?: string | null }).planState} />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-500">
+          {inDelivery && item.sprint && (
+            <span className="inline-flex items-center gap-1.5">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M2 12a10 10 0 1020 0 10 10 0 00-20 0z" /><path d="M12 6v6l4 2" /></svg>
+              <span className="font-medium text-slate-600">{item.sprint.name}</span>
+            </span>
+          )}
+          {item.assignee && (
+            <UserCardTrigger userId={item.assignee.id} name={item.assignee.name} className="gap-1.5">
+              <UserAvatar name={item.assignee.name} avatarUrl={item.assignee.avatarUrl} className="flex h-4 w-4 items-center justify-center rounded-full bg-blue-500 text-[7px] font-bold text-white" />
+              <span className="font-medium text-slate-600 hover:underline">{item.assignee.name}</span>
+            </UserCardTrigger>
+          )}
+        </div>
+      </div>
+
+      {/* === Duyệt code: chỉ hiện khi việc ở "Chờ duyệt code" / "Đang gộp code" / "Xong"; ngoài fieldset — quyền duyệt do server tính === */}
+      <WorkItemCodeReview key={item.id} target={{ workItemId: item.id }} onStatusChange={setStatus} />
+      <WorkItemHumanStep key={`step:${item.id}`} target={{ workItemId: item.id }} />
+
+      {/* === Description === (không sửa được item này → fieldset khoá mọi nút / ô sửa; server vẫn kiểm) */}
+      <fieldset disabled={!canEditItem} className="min-w-0 space-y-1">
+      {/* Cờ rủi ro (Story / Task — EXC-1786): nhãn ở đầu mục Mô tả, mô tả rủi ro / ô nhập nằm trên nội dung Mô tả. */}
+      {usesRiskFlag(item.workItemType?.name) ? (
+        <WorkItemRiskFlag key={item.id} workItemId={item.id} initialAtRisk={item.atRisk ?? false} initialRiskNote={item.riskNote ?? null}
+          readOnly={!canEditItem} onSaved={(saved) => { onRiskFlagChange?.({ workItemId: item.id, ...saved }); router.refresh(); }}>
+          {({ aside, block }) => (
+            <Section title="Description" aside={aside}>
+              {block}
+              {descriptionBody}
+            </Section>
+          )}
+        </WorkItemRiskFlag>
+      ) : (
+        <Section title="Description">{descriptionBody}</Section>
+      )}
+
+      {/* === Hướng dẫn chi tiết cho Agent (dưới Mô tả): người giao viết cách làm, bot đọc nguyên văn — work-item-agent-guide.tsx === */}
+      <WorkItemAgentGuide key={`guide:${item.id}`} workItemId={item.id} />
+
+      {/* === Card 2: Item details (everything except description + time tracking) === */}
+      <Section title="Details">
+        <LayoutFields {...layoutFieldsCommon} excludeKeys={["sys:description", "sys:timeSpent"]} />
+        {/* % tiến độ (như Công việc tuần: không Epic / Discovery): có subtask → theo checklist, không → nhập tay. */}
+        {showPlan && inDelivery && (
+          <TaskProgressRow task={{ kind: "item", id: item.id }} status={status} progress={item.progress} subtasks={item.subtasks}
+            onSaved={(result) => setStatus(result.status)} />
+        )}
+        {/* Repo việc đụng tới (agent làm nhiều repo) — tự ẩn khi chưa có repo nào đang dùng. */}
+        <WorkItemReposRow key={item.id} workItemId={item.id} />
+        {/* Quy trình agent của việc + chạy / bỏ qua Agent UI/UX + Agent Tester (US / Task / Bug — không Epic). */}
+        {showPlan && <AgentWorkflowRow key={`wf:${item.id}`} target={{ workItemId: item.id }} />}
+        {showPlan && <AgentChecksRows key={`checks:${item.id}`} target={{ workItemId: item.id }} />}
+        {/* Có cho agent quay video demo việc này không (mặc định không) — work-item-demo-video-row.tsx. */}
+        {showPlan && <WorkItemDemoVideoRow key={`demo:${item.id}`} workItemId={item.id} />}
+        {/* Hẹn giờ agent bắt đầu làm việc này (trống = làm ngay) — work-item-agent-start-row.tsx. */}
+        {showPlan && <WorkItemAgentStartRow key={`start:${item.id}`} workItemId={item.id} />}
+      </Section>
+      </fieldset>
+
+      {/* === Sprint: các sprint việc đã đi qua (việc dở bị kéo sang sprint sau vẫn giữ vết), gỡ được nếu ghi sai === */}
+      {inDelivery && (
+        <WorkItemSprintHistory workItemId={item.id} currentSprintId={item.sprint?.id ?? null} canEdit={canEditItem} />
+      )}
+
+      {/* === Kế hoạch: Start → Due + Estimate → tự chia khung giờ lên Calendar của người tạo === */}
+      {showPlan && (
+        <TaskPlanSection
+          task={{ kind: "item", id: item.id }}
+          startDate={startDate}
+          deadline={deadline}
+          estimate={parseFloat(estimate) || null}
+          blockedReason={inDelivery ? null : intakeCtl.intake === "DECLINED" ? "Việc đã bị Không làm — không xếp lịch được" : "Việc đang ở Discovery — bấm Làm ngay trước khi xếp lịch"}
+        />
+      )}
+
+      {/* === Bug: Root Cause / Solution / Expected Solve Date (bắt buộc trước khi Done nếu có Bug liên kết) === */}
+      {isBugType && (
+        <BugResolveSection
+          workItemId={item.id}
+          canEdit={canEditItem}
+          onSave={async (patch) => {
+            try { await updateWorkItem(item.id, patch); router.refresh(); }
+            catch (err) { toastActionError(err); throw err; }
+          }}
+        />
+      )}
+
+      {/* === Card 3: Time tracking === */}
+      <Section title="Time tracking">
+        <fieldset disabled={!canEditItem} className="min-w-0">
+        <LayoutFields {...layoutFieldsCommon} onlyKeys={["sys:timeSpent"]} />
+        </fieldset>
+      </Section>
+
+      {/* === Child work items (parentId = item này; vd story/task/bug dưới 1 epic) === */}
+      {(item.children?.length ?? 0) > 0 && (
+        <Section title={`Child work items (${item.children!.length})`}>
+          <div className="space-y-1">
+            {item.children!.map((c) => (
+              // Avatar PIC là nút hồ sơ riêng, đứng cạnh link của hàng (không lồng nút trong <a>).
+              <div key={c.id} className="flex w-full items-center rounded-lg border border-slate-100 transition-colors hover:bg-slate-50">
+                <ChildItemLink spaceId={spaceId} itemId={c.id} onOpen={onOpenItem} title={`Mở ${c.title}`}
+                  className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg py-2 pl-3 text-left ${c.assignee ? "pr-2" : "pr-3"}`}>
+                  <WorkItemTypeIcon type={c.workItemType} size={14} />
+                  {c.taskNumber != null && <span className="shrink-0 font-mono text-[10px] text-slate-400">{spaceKey}-{c.taskNumber}</span>}
+                  <span className={`flex-1 truncate text-[12px] ${c.status === "DONE" ? "text-slate-400 line-through" : "text-slate-700"}`}>{c.title}</span>
+                  <span className={`inline-flex shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${WORK_ITEM_STATUS_BADGE[c.status] ?? ""}`}>{c.status.replace(/_/g, " ")}</span>
+                </ChildItemLink>
+                {c.assignee && (
+                  <UserCardTrigger userId={c.assignee.id} name={c.assignee.name} className="mr-3 shrink-0">
+                    <UserAvatar name={c.assignee.name} avatarUrl={c.assignee.avatarUrl} className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500 text-[7px] font-bold text-white" title={c.assignee.name} />
+                  </UserCardTrigger>
+                )}
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {/* === Card 4: Subtasks (ẩn với Epic không có subtask — epic dùng "Child work items") === */}
+      {((item.workItemType?.name ?? "").toLowerCase() !== "epic" || item.subtasks.length > 0) && (
+        <Section>
+          <SubtasksSection subtasks={item.subtasks} parent={{ id: item.id, title: item.title, taskNumber: item.taskNumber, manager: item.manager ?? null, ...owners }}
+            parentEditable={byProject} members={members} spaceId={spaceId} spaceKey={spaceKey} onOpenSubtask={onOpenSubtask} />
+        </Section>
+      )}
+
+      {/* === Card 6 + 6b: Linked work, Test cases (gắn có sẵn + tạo mới ngay trên work item) === */}
+      <Section title="Linked work">
+        <LinkedItemsSection item={item} spaceId={spaceId} router={router} onOpenItem={onOpenItem} />
+      </Section>
+      <Section title="Test Cases">
+        <WorkItemTestCases workItemId={item.id} spaceId={spaceId} linked={item.testCases} />
+      </Section>
+
+      {/* === Card 7: Comments === */}
+      <Section title="Activity">
+        <ActivityTabs item={item} />
+      </Section>
+
+      {/* Meta footer */}
+      <Section>
+        <div className="grid grid-cols-2 gap-2 text-[12px] text-slate-500">
+          {item.reporter && (
+            <div>Reporter:{" "}
+              <UserCardTrigger userId={item.reporter.id} name={item.reporter.name}><strong className="text-slate-700 hover:underline">{item.reporter.name}</strong></UserCardTrigger>
+            </div>
+          )}
+          <div>Created: <strong className="text-slate-700">{formatDate(item.createdAt)}</strong></div>
+        </div>
+      </Section>
+    </div>
+  );
+}
+
+// ========== Discovery (intake) trong ô Status ==========
+
+const SEND_BACK_OPTION = "__intake:SEND_BACK";
+const INTAKE_OPTION_PREFIX = "__intake:";
+const INTAKE_CURRENT_OPTION = "__intake:current";
+const NOT_IN_DELIVERY_HINT = "Có sau khi Làm ngay";
+/** Chip ô Status khi chưa vào Backlog (chuỗi literal đầy đủ để Tailwind JIT thấy). */
+const INTAKE_STATUS_CLASS: Record<WorkItemIntake, string> = {
+  PROPOSED: "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-violet-200 [&_button]:bg-violet-50 [&_button]:text-violet-700 [&_button]:font-semibold [&_button:hover]:bg-violet-100",
+  NEXT: "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-teal-200 [&_button]:bg-teal-50 [&_button]:text-teal-700 [&_button]:font-semibold [&_button:hover]:bg-teal-100",
+  LATER: "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-amber-200 [&_button]:bg-amber-50 [&_button]:text-amber-800 [&_button]:font-semibold [&_button:hover]:bg-amber-100",
+  ACCEPTED: "",
+  DECLINED: "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-slate-200 [&_button]:bg-slate-100 [&_button]:text-slate-600 [&_button]:font-semibold [&_button:hover]:bg-slate-200/70",
+};
+const INTAKE_STATUS_OPTION_LABEL: Partial<Record<IntakeDecision, string>> = {
+  DECLINE: `${INTAKE_DECISION_LABEL.DECLINE}…`,
+};
+
+/** Ô Status của item chưa vào Backlog: trạng thái Discovery hiện tại + các quyết định người xem bấm được. */
+function IntakeStatusSelect({ ctl }: { ctl: WorkItemIntakeController }) {
+  const options = [
+    { value: INTAKE_CURRENT_OPTION, label: INTAKE_LOZENGE[ctl.intake] },
+    ...ctl.actions
+      .filter((a) => a.enabled)
+      .map((a) => ({ value: `${INTAKE_OPTION_PREFIX}${a.decision}`, label: INTAKE_STATUS_OPTION_LABEL[a.decision] ?? a.label })),
+  ];
+  function onChange(value: string) {
+    const decision = value.slice(INTAKE_OPTION_PREFIX.length);
+    if (decision === "DECLINE") ctl.requestDecline();
+    else if (isIntakeDecision(decision)) void ctl.decide(decision);
+  }
+  const noPermission = ctl.info !== null && !ctl.info.canEdit;
+  return (
+    <div title={noPermission ? INTAKE_NO_PERMISSION_HINT : INTAKE_HINT[ctl.intake]}>
+      <CustomSelect value={INTAKE_CURRENT_OPTION} onChange={onChange} options={options}
+        disabled={options.length === 1 || ctl.busy !== null} aria-label={`Status: ${INTAKE_LABEL[ctl.intake]}`} />
+    </div>
+  );
+}
+
+// ========== Layout-driven Fields ==========
+
+// Default field order when no layout config is provided
+const DEFAULT_CONTEXT_FIELDS = ["sys:status", "sys:priority", "sys:assignee", "sys:reporter", "sys:epic", "sys:release", "sys:estimate", "sys:points", "sys:startDate", "sys:deadline", "sys:timeSpent"];
+
+function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, setStatus, priority, setPriority, assigneeId, setAssigneeId, epicId, setEpicId, estimate, setEstimate, points, setPoints, description, setDescription, deadline, setDeadline, startDate, setStartDate, reporterId, setReporterId, releaseId, setReleaseId, timeSpent, setTimeSpent, timeRemaining, setTimeRemaining, productId, onProductChange, productOptions, affectsVersionId, onAffectsVersionChange, members, epics, releases, item, intakeCtl, projectFieldKind }: {
+  layout?: FieldLayoutItem[];
+  /** EXC-1791: có → chèn ô Dự án + Chỉ tiêu (renderer ở extraRenderers). */
+  projectFieldKind?: "epic" | "story" | null;
+  /** Renderer bổ sung (Người phụ trách, Dự án / Chỉ tiêu). */
+  extraRenderers?: Record<string, FieldRenderer>;
+  excludeKeys?: string[];
+  onlyKeys?: string[];
+  status: string; setStatus: (v: string) => void;
+  priority: string; setPriority: (v: string) => void;
+  assigneeId: string; setAssigneeId: (v: string) => void;
+  epicId: string; setEpicId: (v: string) => void;
+  estimate: string; setEstimate: (v: string) => void;
+  points: string; setPoints: (v: string) => void;
+  description: string; setDescription: (v: string) => void;
+  deadline: string; setDeadline: (v: string) => void;
+  startDate: string; setStartDate: (v: string) => void;
+  reporterId: string; setReporterId: (v: string) => void;
+  releaseId: string; setReleaseId: (v: string) => void;
+  timeSpent: string; setTimeSpent: (v: string) => void;
+  timeRemaining: string; setTimeRemaining: (v: string) => void;
+  productId: string; onProductChange: (v: string) => void; productOptions: { id: string; name: string }[];
+  affectsVersionId: string; onAffectsVersionChange: (v: string) => void;
+  members: { id: string; name: string; avatarUrl?: string | null; isAgent?: boolean }[];
+  epics: { id: string; title: string }[];
+  releases: { id: string; name: string }[];
+  item: Story;
+  intakeCtl: WorkItemIntakeController;
+}) {
+  const inDelivery = intakeCtl.intake === "ACCEPTED";
+  // Build field renderer map
+  const fieldRenderers: Record<string, FieldRenderer> = {
+    "sys:status": {
+      label: "Status",
+      render: () => {
+        if (!inDelivery) return <IntakeStatusSelect ctl={intakeCtl} />;
+        const dot = status === "DONE" ? "bg-green-500" : status === "IN_PROGRESS" ? "bg-blue-500" : "bg-slate-300";
+        // Item đã quyết định làm, đủ điều kiện (To do, chưa sprint / version / lịch) → thêm "Đưa về Discovery" cuối danh sách.
+        const canSendBack = intakeCtl.actions.some((a) => a.decision === "SEND_BACK" && a.enabled);
+        return (
+          <div className="relative">
+            <span className={`absolute left-2.5 top-1/2 -translate-y-1/2 z-10 h-2 w-2 rounded-full ${dot} pointer-events-none`} />
+            <div className="[&_button]:pl-6">
+              <CustomSelect value={status}
+                onChange={(v) => (v === SEND_BACK_OPTION ? void intakeCtl.decide("SEND_BACK") : setStatus(v))}
+                options={[
+                  { value: "TODO", label: "Todo" }, { value: "IN_PROGRESS", label: "In Progress" }, { value: "DONE", label: "Done" },
+                  ...(canSendBack ? [{ value: SEND_BACK_OPTION, label: `↩ ${INTAKE_DECISION_LABEL.SEND_BACK}` }] : []),
+                ]} />
+            </div>
+          </div>
+        );
+      },
+      hasValue: () => true,
+    },
+    "sys:priority": {
+      label: "Priority",
+      render: () => {
+        const icon = priority === "HIGH" ? { ch: "↑", color: "text-red-500" } : priority === "LOW" ? { ch: "↓", color: "text-blue-400" } : { ch: "=", color: "text-amber-500" };
+        return (
+          <div className="relative">
+            <span className={`absolute left-2.5 top-1/2 -translate-y-1/2 z-10 text-[14px] font-bold ${icon.color} pointer-events-none leading-none`}>{icon.ch}</span>
+            <div className="[&_button]:pl-6">
+              <CustomSelect value={priority} onChange={setPriority} options={[
+                { value: "HIGH", label: "High" }, { value: "MEDIUM", label: "Medium" }, { value: "LOW", label: "Low" },
+              ]} />
+            </div>
+          </div>
+        );
+      },
+      hasValue: () => true,
+    },
+    "sys:assignee": {
+      label: "Assignee",
+      // Người đang giao không còn trong danh sách chọn (tài khoản hệ thống / đã rời space) → vẫn hiện đúng tên.
+      render: () => <CustomSelect value={assigneeId} onChange={setAssigneeId} placeholder="Unassigned"
+        options={[{ value: "", label: "Unassigned" }, ...withAgentGroup(withCurrentPerson(members, item.assignee), (m) => ({ value: m.id, label: m.name, leading: <UserAvatar name={m.name} avatarUrl={m.avatarUrl} className="h-5 w-5 rounded-full bg-blue-500 text-[8px] font-bold text-white" /> }))]} />,
+      hasValue: () => !!assigneeId,
+    },
+    "sys:epic": {
+      label: "Epic",
+      render: () => <CustomSelect value={epicId} onChange={setEpicId} placeholder="None"
+        options={[{ value: "", label: "No Epic" }, ...epics.map((e) => ({ value: e.id, label: e.title }))]} />,
+      hasValue: () => !!epicId,
+    },
+    // Goal v2: chỉ Epic — tự tải goal đang mở + lưu qua setEpicGoal (không qua updateWorkItem).
+    "sys:goal": {
+      label: "Goal",
+      render: () => <EpicGoalPicker key={item.id} epicId={item.id} goal={item.goal} />,
+      hasValue: () => !!item.goal,
+    },
+    "sys:estimate": {
+      label: "Estimate (hours)",
+      render: () => <Input type="number" step="0.5" value={estimate} onChange={(e) => setEstimate(e.target.value)} className="h-9 text-[13px]" placeholder="0" />,
+      hasValue: () => !!estimate && estimate !== "0",
+    },
+    "sys:points": {
+      label: "Story Points",
+      render: () => <CustomSelect value={points} onChange={setPoints} placeholder="—" options={[
+        { value: "0", label: "—" },
+        { value: "1", label: "1" }, { value: "2", label: "2" }, { value: "3", label: "3" },
+        { value: "5", label: "5" }, { value: "8", label: "8" }, { value: "13", label: "13" },
+      ]} />,
+      hasValue: () => !!points && points !== "0",
+    },
+    "sys:description": {
+      label: "Description",
+      render: () => <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder="Add a description..." className="text-[13px]" />,
+      hasValue: () => !!description,
+      defaultWidth: "full",
+    },
+    "sys:reporter": {
+      label: "Reporter",
+      render: () => <CustomSelect value={reporterId} onChange={setReporterId} placeholder="Unassigned"
+        options={[{ value: "", label: "Unassigned" }, ...withCurrentPerson(humansOnly(members), item.reporter).map((m) => ({ value: m.id, label: m.name, leading: <UserAvatar name={m.name} avatarUrl={m.avatarUrl} className="h-5 w-5 rounded-full bg-blue-500 text-[8px] font-bold text-white" /> }))]} />,
+      hasValue: () => !!reporterId,
+    },
+    "sys:startDate": {
+      label: "Start Date",
+      render: () => (
+        <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
+          className="h-9 text-[13px]" />
+      ),
+      hasValue: () => !!startDate,
+    },
+    "sys:deadline": {
+      label: "Due Date",
+      render: () => (
+        <Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)}
+          className="h-9 text-[13px]" />
+      ),
+      hasValue: () => !!deadline,
+    },
+    "sys:release": {
+      label: "Fix Versions",
+      // Chưa quyết định làm → chưa gắn version được (server cũng chặn).
+      render: () => inDelivery
+        ? <CustomSelect value={releaseId} onChange={setReleaseId} placeholder="No release"
+            options={[{ value: "", label: "No release" }, ...releases.map((r) => ({ value: r.id, label: r.name }))]} />
+        : <span className="block px-2 py-1.5 text-[12px] text-slate-500">{NOT_IN_DELIVERY_HINT}</span>,
+      hasValue: () => !!releaseId,
+    },
+    "sys:labels": {
+      label: "Labels",
+      render: () => <div className="text-[13px] text-slate-500 py-1.5">—</div>,
+      hasValue: () => false,
+    },
+    // Story / Task / Bug (không phải Epic): sản phẩm riêng của việc — chưa gắn thì theo Epic cha (owner 2026-10-30:
+    // việc không thuộc epic nào vẫn phải hiện ở Calendar → Theo sản phẩm).
+    "sys:itemProduct": {
+      label: "Product",
+      render: () => {
+        const inherited = epicId && epicId === item.parent?.id ? item.parent.product : null;
+        const none = inherited ? `Theo Epic: ${inherited.name}` : epicId ? "Theo Epic" : "— Không gắn —";
+        return (
+          <CustomSelect value={productId} onChange={onProductChange} placeholder={none}
+            options={[{ value: "", label: none }, ...productOptions.map((p) => ({ value: p.id, label: p.name }))]} />
+        );
+      },
+      hasValue: () => true,
+    },
+    "sys:affectsVersion": {
+      label: "Affects Version",
+      render: () => <CustomSelect value={affectsVersionId} onChange={onAffectsVersionChange} placeholder="—"
+        options={[{ value: "", label: "—" }, ...releases.map((r) => ({ value: r.id, label: r.name }))]} />,
+      hasValue: () => !!affectsVersionId,
+    },
+    "sys:timeSpent": {
+      label: "",
+      render: () => {
+        const orig = parseFloat(estimate) || 0;
+        const spent = parseFloat(timeSpent) || 0;
+        const rem = timeRemaining !== "" ? parseFloat(timeRemaining) || 0 : Math.max(orig - spent, 0);
+        const total = spent + rem;
+        const pct = total > 0 ? Math.min((spent / total) * 100, 100) : 0;
+        return (
+          <div className="space-y-2 [&_input]:!border-slate-200 [&_input]:!bg-white">
+            <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+              <div className="h-full w-full bg-blue-500 transition-transform" style={{ transform: `scaleX(${pct / 100})`, transformOrigin: "left" }} />
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-slate-500">
+              <span>{spent}h logged</span>
+              <span>{rem}h remaining</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div className="space-y-1">
+                <Label className="text-[12px] font-medium text-slate-500">Logged (hours)</Label>
+                <Input type="number" step="0.5" value={timeSpent} onChange={(e) => {
+                  const v = e.target.value;
+                  setTimeSpent(v);
+                  const newSpent = parseFloat(v) || 0;
+                  setTimeRemaining(Math.max(orig - newSpent, 0).toString());
+                }} className="h-9 text-[13px] !bg-white !border-slate-200" placeholder="0" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[12px] font-medium text-slate-500">Remaining (hours)</Label>
+                <Input type="number" step="0.5" value={timeRemaining === "" ? rem.toString() : timeRemaining} onChange={(e) => setTimeRemaining(e.target.value)} className="h-9 text-[13px] !bg-white !border-slate-200" placeholder="0" />
+              </div>
+            </div>
+          </div>
+        );
+      },
+      hasValue: () => !!timeSpent || !!timeRemaining,
+      defaultWidth: "full",
+    },
+  };
+
+  if (extraRenderers) Object.assign(fieldRenderers, extraRenderers);
+
+  // Add dynamic custom field renderers from layout
+  if (layout) {
+    const customValues = (item as unknown as { customFieldValues?: { customField: { id: string; name: string; type: string; options: string | null }; value: string }[] }).customFieldValues ?? [];
+    const valueMap = new Map(customValues.map((v) => [v.customField.id, v.value]));
+    layout.filter((f) => f.isCustom && f.customFieldId).forEach((f) => {
+      const cfId = f.customFieldId!;
+      const currentValue = valueMap.get(cfId) ?? "";
+      fieldRenderers[f.fieldKey] = {
+        label: f.name,
+        render: () => <CustomFieldInput workItemId={item.id} customFieldId={cfId} type={f.type} options={f.options} value={currentValue} />,
+        hasValue: () => !!currentValue,
+        defaultWidth: "full",
+      };
+    });
+  }
+
+  // Determine field order
+  let allFields: { fieldKey: string; isFullWidth: boolean }[] = [];
+  if (!layout) {
+    allFields = DEFAULT_CONTEXT_FIELDS.map((key) => ({ fieldKey: key, isFullWidth: fieldRenderers[key]?.defaultWidth === "full" }));
+    if (!allFields.some((f) => f.fieldKey === "sys:description")) allFields.unshift({ fieldKey: "sys:description", isFullWidth: true });
+  } else {
+    const descriptionFields = layout.filter((f) => f.section === "description").sort((a, b) => a.sortOrder - b.sortOrder);
+    const contextFields = layout.filter((f) => f.section === "details").sort((a, b) => a.sortOrder - b.sortOrder);
+    const hiddenFields = layout.filter((f) => f.section === "hidden").sort((a, b) => a.sortOrder - b.sortOrder);
+    const visibleHidden = hiddenFields.filter((f) => fieldRenderers[f.fieldKey]?.hasValue() ?? false);
+    allFields = [...descriptionFields, ...contextFields, ...visibleHidden].map((f) => ({ fieldKey: f.fieldKey, isFullWidth: f.width === "full" }));
+  }
+  if (excludeKeys) allFields = allFields.filter((f) => !excludeKeys.includes(f.fieldKey));
+  if (onlyKeys) allFields = allFields.filter((f) => onlyKeys.includes(f.fieldKey));
+
+  // Product của Story / Task / Bug: luôn hiện (không phụ thuộc layout đã lưu), ngay sau Epic.
+  if (item.workItemType?.name !== "Epic" && !onlyKeys && !excludeKeys?.includes("sys:itemProduct")) {
+    const anchor = ["sys:epic", "sys:assignee", "sys:status"].map((k) => allFields.findIndex((f) => f.fieldKey === k)).find((i) => i >= 0);
+    const at = anchor === undefined ? allFields.length : anchor + 1;
+    allFields = [...allFields.slice(0, at), { fieldKey: "sys:itemProduct", isFullWidth: false }, ...allFields.slice(at)];
+  }
+  // Người phụ trách (US / Task / Bug): luôn hiện ngay dưới Assignee, không phụ thuộc bố cục đã lưu (có renderer = loại dùng ô này).
+  if (fieldRenderers[MANAGER_FIELD_KEY] && !onlyKeys && !excludeKeys?.includes(MANAGER_FIELD_KEY) && !allFields.some((f) => f.fieldKey === MANAGER_FIELD_KEY)) {
+    const anchor = allFields.findIndex((f) => f.fieldKey === "sys:assignee");
+    const at = anchor < 0 ? allFields.length : anchor + 1;
+    allFields = [...allFields.slice(0, at), { fieldKey: MANAGER_FIELD_KEY, isFullWidth: false }, ...allFields.slice(at)];
+  }
+  if (projectFieldKind && fieldRenderers[PROJECT_FIELD_KEY] && !onlyKeys && !excludeKeys?.includes(PROJECT_FIELD_KEY)) {
+    allFields = placeProjectFields(allFields, projectFieldKind, (fieldKey) => ({ fieldKey, isFullWidth: false }));
+  }
+  // Goal chỉ gắn với Epic ("Epic" = EPIC_TYPE_NAME; không import được vì file đó dùng db) —
+  // ẩn cả khi layout mặc định chưa tải xong / layout cũ còn lưu sys:goal cho story/task/bug.
+  if (item.workItemType?.name !== "Epic") allFields = allFields.filter((f) => f.fieldKey !== "sys:goal");
+
+  // Jira-style: minimal chrome on inputs — no border/bg until hover/focus
+  const ghostClass = "[&_button]:h-8 [&_button]:border-transparent [&_button]:bg-transparent [&_button]:px-2 [&_button:hover]:bg-slate-100 [&_input]:h-8 [&_input]:border-transparent [&_input]:bg-transparent [&_input]:px-2 [&_input:hover]:bg-slate-100 [&_input:focus]:bg-white [&_input:focus]:border-blue-400 [&_textarea]:border-transparent [&_textarea]:bg-transparent [&_textarea:hover]:bg-slate-100 [&_textarea:focus]:bg-white [&_textarea:focus]:border-blue-400";
+
+  // Per-field colored chip classes (full literal strings so Tailwind JIT picks them up)
+  const COLOR_CLASS = {
+    statusDone:       "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-green-200 [&_button]:bg-green-100 [&_button]:text-green-800 [&_button]:font-semibold [&_button:hover]:bg-green-200/70",
+    statusInProgress: "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-blue-200 [&_button]:bg-blue-100 [&_button]:text-blue-800 [&_button]:font-semibold [&_button:hover]:bg-blue-200/70",
+    statusTodo:       "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-slate-200 [&_button]:bg-slate-100 [&_button]:text-slate-700 [&_button]:font-semibold [&_button:hover]:bg-slate-200/70",
+    epic:             "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-violet-200 [&_button]:bg-violet-100 [&_button]:text-violet-800 [&_button]:font-semibold [&_button:hover]:bg-violet-200/70",
+    assignee:         "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-blue-200 [&_button]:bg-blue-50 [&_button]:text-blue-800 [&_button]:font-semibold [&_button:hover]:bg-blue-100",
+    release:          "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-amber-200 [&_button]:bg-amber-100 [&_button]:text-amber-800 [&_button]:font-semibold [&_button:hover]:bg-amber-200/70",
+  } as const;
+  function colorClassFor(key: string): string | null {
+    if (key === "sys:status" && !inDelivery) return INTAKE_STATUS_CLASS[intakeCtl.intake];
+    if (key === "sys:status") {
+      if (status === "DONE") return COLOR_CLASS.statusDone;
+      if (status === "IN_PROGRESS") return COLOR_CLASS.statusInProgress;
+      return COLOR_CLASS.statusTodo;
+    }
+    if (key === "sys:epic") return COLOR_CLASS.epic;
+    if (key === "sys:assignee") return COLOR_CLASS.assignee;
+    if (key === "sys:release") return COLOR_CLASS.release;
+    return null;
+  }
+
+  return (
+    <div className="space-y-1">
+      {allFields.map((f) => {
+        const fr = fieldRenderers[f.fieldKey];
+        if (!fr) return null;
+        const isFull = f.isFullWidth;
+        if (isFull) {
+          return (
+            <div key={f.fieldKey} className="rounded-lg px-1 py-2 transition-colors duration-150 hover:bg-slate-50/70">
+              {fr.label && <Label className="mb-1 block text-[12px] font-medium text-slate-500">{fr.label}</Label>}
+              <div className={fr.plain ? undefined : ghostClass}>{fr.render()}</div>
+            </div>
+          );
+        }
+        const cellClass = colorClassFor(f.fieldKey) ?? ghostClass;
+        return (
+          <div key={f.fieldKey} className="flex items-center gap-3 rounded-lg px-1 py-1.5 transition-colors duration-150 hover:bg-slate-50/70">
+            <Label className="w-[110px] shrink-0 text-[12px] font-medium text-slate-500">{fr.label}</Label>
+            <div className={`min-w-0 flex-1 ${cellClass}`}>{fr.render()}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ========== Linked Items Section ==========
+const LINK_TYPE_LABELS: Record<string, string> = {
+  RELATES_TO: "relates to",
+  BLOCKS: "blocks",
+  BLOCKED_BY: "is blocked by",
+  DUPLICATES: "duplicates",
+  DUPLICATED_BY: "is duplicated by",
+};
+/** Loại liên kết chọn được khi thêm link (form "Linked work items"). */
+const LINK_TYPE_OPTIONS = [
+  { value: "RELATES_TO", label: "Relates to" },
+  { value: "BLOCKS", label: "Blocks" },
+  { value: "BLOCKED_BY", label: "Blocked by" },
+  { value: "DUPLICATES", label: "Duplicates" },
+  { value: "DUPLICATED_BY", label: "Duplicated by" },
+  { value: "CLONES", label: "Clones" },
+  { value: "CLONED_BY", label: "Cloned by" },
+  { value: "CAUSES", label: "Causes" },
+  { value: "CAUSED_BY", label: "Caused by" },
+];
+
+// ========== Activity Tabs (Comments + History merged) ==========
+
+/** Tên hiển thị của field trong History (field không có ở đây → giữ nguyên tên cột). */
+const HISTORY_FIELD_LABEL: Record<string, string> = {
+  intake: "Discovery",
+  intakeNote: "Lý do / ghi chú Discovery",
+  discoveryProject: "Dự án (Discovery)",
+  adoptEpic: "Epic Agent PO tạo cho mục",
+  repoKeys: "Repo",
+  // Cờ rủi ro + mô tả (EXC-1786, lib/work-item-risk-model.ts).
+  [RISK_FLAG_FIELD]: RISK_FLAG_FIELD_LABEL,
+  [RISK_NOTE_FIELD]: RISK_NOTE_FIELD_LABEL,
+};
+
+/** Giá trị History dễ đọc: intake (mã enum) → "Cần quyết định" / "Tiếp theo" / "Để sau" / "Làm ngay" / "Không làm". */
+function historyValue(field: string, value: string): string {
+  return field === "intake" && isWorkItemIntake(value) ? INTAKE_LABEL[value] : value;
+}
+function ActivityTabs({ item }: { item: Story }) {
+  const [tab, setTab] = useState<"comments" | "history" | "all">("comments");
+  const activities = (item as unknown as { activities?: Array<{ id: string; field: string; oldValue: string | null; newValue: string | null; createdAt: Date; user: { id: string; name: string; avatarUrl?: string | null } }> }).activities ?? [];
+  return (
+    <div>
+      <div className="flex items-center gap-1 border-b border-slate-200 mb-3">
+        {(["comments", "history", "all"] as const).map((t) => (
+          <button key={t} onClick={() => setTab(t)}
+            className={`border-b-2 px-3 py-2 text-[12px] font-semibold transition-colors ${tab === t ? "border-blue-500 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
+            {t === "comments" ? "Comments" : t === "history" ? `History (${activities.length})` : "All"}
+          </button>
+        ))}
+      </div>
+      {(tab === "comments" || tab === "all") && <CommentsSection workItemId={item.id} />}
+      {(tab === "history" || tab === "all") && (
+        <div className="space-y-2 mt-3">
+          {activities.length === 0 && <p className="py-6 text-center text-[13px] text-slate-400">No activity yet</p>}
+          {activities.map((a) => (
+            <div key={a.id} className="flex items-start gap-2 py-1.5 text-[12px]">
+              <UserCardTrigger userId={a.user.id} name={a.user.name} className="shrink-0">
+                <UserAvatar name={a.user.name} avatarUrl={a.user.avatarUrl} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[9px] font-bold text-slate-600" />
+              </UserCardTrigger>
+              <div className="flex-1 min-w-0">
+                <UserCardTrigger userId={a.user.id} name={a.user.name}><span className="font-medium text-slate-700 hover:underline">{a.user.name}</span></UserCardTrigger>
+                <span className="text-slate-500"> changed </span>
+                <span className="font-medium text-slate-700">{HISTORY_FIELD_LABEL[a.field] ?? a.field}</span>
+                {a.oldValue && <span className="text-slate-500"> from <span className="rounded bg-slate-100 px-1 text-slate-700 font-mono text-[11px]">{historyValue(a.field, a.oldValue)}</span></span>}
+                {a.newValue && <span className="text-slate-500"> to <span className="rounded bg-blue-50 text-blue-700 px-1 font-mono text-[11px]">{historyValue(a.field, a.newValue)}</span></span>}
+                <div className="text-[11px] text-slate-500 mt-0.5">{formatDate(a.createdAt)}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LinkedItemsSection({ item, spaceId, router }: {
+  item: Props["item"];
+  spaceId: string;
+  router: ReturnType<typeof useRouter>;
+  onOpenItem?: (id: string) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<Awaited<ReturnType<typeof searchLinkableItems>> | null>(null);
+  const [linkType, setLinkType] = useState("RELATES_TO");
+  const [searching, setSearching] = useState(false);
+
+  const outgoing = item.linksFrom ?? [];
+  const incoming = item.linksTo ?? [];
+  const allLinks = [...outgoing.map((l) => ({ ...l, direction: "out" as const })), ...incoming.map((l) => ({ ...l, direction: "in" as const }))];
+  const hasLinks = allLinks.length > 0 || !!item.linkedBug;
+
+  async function handleSearch(q: string) {
+    setSearchQuery(q);
+    if (q.length < 2) { setSearchResults(null); return; }
+    setSearching(true);
+    try {
+      const results = await searchLinkableItems(q, item.id);
+      setSearchResults(results);
+    } catch { setSearchResults(null); }
+    finally { setSearching(false); }
+  }
+
+  async function handleLink(targetType: "story" | "bug" | "testcase", targetId: string) {
+    try {
+      await createWorkItemLink({
+        sourceId: item.id,
+        linkType,
+        ...(targetType === "story" ? { targetWorkItemId: targetId } : {}),
+        ...(targetType === "bug" ? { targetBugId: targetId } : {}),
+        ...(targetType === "testcase" ? { targetTestCaseId: targetId } : {}),
+      });
+      toast.success("Linked"); setAdding(false); setSearchQuery(""); setSearchResults(null); router.refresh();
+    } catch (err) { toastActionError(err); }
+  }
+
+  async function handleUnlink(linkId: string) {
+    try { await deleteWorkItemLink(linkId); toast.success("Unlinked"); router.refresh(); }
+    catch { /* ignore */ }
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <Label className="text-[11px] font-medium text-slate-500">Linked work items</Label>
+        <button onClick={() => setAdding(!adding)}
+          className="flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors" title="Add linked item">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
+        </button>
+      </div>
+
+      {/* Add link form */}
+      {adding && (
+        <div className="mb-3 rounded-lg border border-blue-200 bg-blue-50/30 p-3 space-y-2">
+          <div className="flex items-center gap-2">
+            <div className="w-[140px] shrink-0">
+              <CustomSelect size="sm" value={linkType} onChange={setLinkType} options={LINK_TYPE_OPTIONS} aria-label="Link type" />
+            </div>
+            <input placeholder="Search items across all spaces..." value={searchQuery} onChange={(e) => handleSearch(e.target.value)}
+              className="flex-1 h-8 rounded border border-slate-200 bg-white px-2 text-[12px] placeholder:text-slate-400 focus:border-blue-400 focus:outline-none" autoFocus />
+            <button onClick={() => { setAdding(false); setSearchQuery(""); setSearchResults(null); }}
+              className="text-[11px] text-slate-400 hover:text-slate-600">Cancel</button>
+          </div>
+          {/* Search results */}
+          {searchResults && (
+            <div className="max-h-[200px] overflow-auto rounded-lg border border-slate-200 bg-white">
+              {searchResults?.workItems.length === 0 && searchResults.bugs.length === 0 && (
+                <p className="py-4 text-center text-[12px] text-slate-400">No items found</p>
+              )}
+              {searchResults?.workItems.map((s) => (
+                <button key={s.id} onClick={() => handleLink("story", s.id)}
+                  className="flex w-full items-center gap-2 border-b border-slate-50 px-3 py-2 text-left hover:bg-blue-50 transition-colors">
+                  <WorkItemTypeIcon type={s.workItemType ? { id: "", ...s.workItemType, icon: "" } : null} size={14} />
+                  <span className="text-[11px] text-slate-500 shrink-0">{s.space?.key}-{s.taskNumber}</span>
+                  <span className="flex-1 text-[12px] text-slate-700 truncate">{s.title}</span>
+                  <span className="text-[11px] text-slate-500 shrink-0">{s.space?.name}</span>
+                </button>
+              ))}
+              {searchResults.bugs.map((b) => (
+                <button key={b.id} onClick={() => handleLink("bug", b.id)}
+                  className="flex w-full items-center gap-2 border-b border-slate-50 px-3 py-2 text-left hover:bg-red-50 transition-colors">
+                  <WorkItemTypeIcon type={{ id: "", name: "Bug", icon: "", color: "#ef4444" }} size={14} />
+                  <span className="flex-1 text-[12px] text-slate-700 truncate">{b.title}</span>
+                  <span className="text-[10px] text-red-500 shrink-0">{b.severity}</span>
+                  <span className="text-[11px] text-slate-500 shrink-0">{b.space?.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Existing links */}
+      <div className="space-y-1.5">
+        {/* Outgoing links from DB */}
+        {outgoing.map((link) => {
+          const target = link.targetWorkItem ?? link.targetBug ?? link.targetTestCase;
+          if (!target) return null;
+          const isStory = !!link.targetWorkItem;
+          const isBug = !!link.targetBug;
+          const spaceName = (link.targetWorkItem?.space ?? link.targetBug?.space ?? link.targetTestCase?.space)?.name;
+          return (
+            <div key={link.id} className="group flex items-center gap-2 rounded-lg border border-slate-100 px-3 py-2 hover:bg-slate-50 transition-colors">
+              <span className="text-[11px] text-slate-500 shrink-0">{LINK_TYPE_LABELS[link.linkType] ?? link.linkType}</span>
+              {isStory && <WorkItemTypeIcon type={link.targetWorkItem?.workItemType ? { id: "", ...link.targetWorkItem.workItemType, icon: "" } : null} size={14} />}
+              {isBug && <WorkItemTypeIcon type={{ id: "", name: "Bug", icon: "", color: "#ef4444" }} size={14} />}
+              {!isStory && !isBug && <svg width="14" height="14" viewBox="0 0 16 16" className="shrink-0"><rect x="1" y="1" width="14" height="14" rx="2" fill="#8b5cf6" /><path d="M4.5 8l2.5 2.5 4.5-5" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg>}
+              {isStory && link.targetWorkItem?.space ? (
+                <a href={`/spaces/${link.targetWorkItem.space.id}/work-items/${link.targetWorkItem.id}`} target="_blank" rel="noopener noreferrer" title="Mở tab mới"
+                  className="flex-1 text-[12px] text-blue-600 truncate text-left hover:underline">{target.title}</a>
+              ) : (
+                <span className="flex-1 text-[12px] text-slate-600 truncate text-left">{target.title}</span>
+              )}
+              {spaceName && <span className="text-[11px] text-slate-500 shrink-0">{spaceName}</span>}
+              <button onClick={() => handleUnlink(link.id)}
+                className="opacity-0 group-hover:opacity-100 flex h-4 w-4 items-center justify-center rounded text-slate-400 hover:text-red-500 transition-all" title="Remove link">
+                <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+              </button>
+            </div>
+          );
+        })}
+
+        {/* Incoming links */}
+        {incoming.map((link) => (
+          <div key={link.id} className="group flex items-center gap-2 rounded-lg border border-slate-100 px-3 py-2 hover:bg-slate-50 transition-colors">
+            <span className="text-[11px] text-slate-500 shrink-0">{link.linkType === "BLOCKS" ? "blocked by" : link.linkType === "BLOCKED_BY" ? "blocks" : LINK_TYPE_LABELS[link.linkType]}</span>
+            <WorkItemTypeIcon type={link.source.workItemType ? { id: "", ...link.source.workItemType, icon: "" } : null} size={14} />
+            <a href={link.source.space ? `/spaces/${link.source.space.id}/work-items/${link.source.id}` : "#"} target="_blank" rel="noopener noreferrer" title="Mở tab mới"
+              className="flex-1 text-[12px] text-blue-600 truncate text-left hover:underline">{link.source.title}</a>
+            {link.source.space && <span className="text-[11px] text-slate-500 shrink-0">{link.source.space.name}</span>}
+            <button onClick={() => handleUnlink(link.id)}
+              className="opacity-0 group-hover:opacity-100 flex h-4 w-4 items-center justify-center rounded text-slate-400 hover:text-red-500 transition-all" title="Remove link">
+              <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+            </button>
+          </div>
+        ))}
+
+        {/* Test case hiển thị ở mục "Test Cases" riêng (không lặp ở đây). */}
+
+        {/* Legacy linked bug */}
+        {item.linkedBug && (
+          <Link href={`/bugs/${item.linkedBug.id}`} className="flex items-center gap-2 rounded-lg border border-red-100 bg-red-50/50 px-3 py-2 hover:bg-red-50 transition-colors">
+            <span className="text-[10px] text-red-400 shrink-0">linked bug</span>
+            <WorkItemTypeIcon type={{ id: "", name: "Bug", icon: "", color: "#ef4444" }} size={14} />
+            <span className="flex-1 text-[12px] text-red-600">{item.linkedBug.severity} · {item.linkedBug.environment}</span>
+            <span className="inline-flex rounded-full border border-red-200 bg-red-100 px-1.5 py-0.5 text-[9px] font-semibold text-red-700">{item.linkedBug.status.replace(/_/g, " ")}</span>
+          </Link>
+        )}
+
+        {!hasLinks && !adding && (
+          <button onClick={() => setAdding(true)}
+            className="flex w-full flex-col items-center gap-1.5 rounded-lg py-6 text-[13px] text-slate-400 transition-colors duration-150 hover:bg-slate-50/70 hover:text-blue-600">
+            <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" className="opacity-40"><path d="M8 3v10M3 8h10" /></svg>
+            Add linked work item
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Custom Fields Section ──────────────────────────────────
+function CustomFieldInput({ workItemId, customFieldId, type, options, value }: {
+  workItemId: string;
+  customFieldId: string;
+  type: string;
+  options?: string[];
+  value: string;
+}) {
+  const router = useRouter();
+  const [local, setLocal] = useState(value);
+  const [pending, startTransition] = React.useTransition();
+  // Only sync from prop when not in an optimistic pending state — avoids revert flicker
+  useEffect(() => { if (!pending) setLocal(value); }, [value, pending]);
+
+  function save(next: string) {
+    if (next === local) return;
+    setLocal(next); // optimistic
+    startTransition(async () => {
+      try {
+        await setCustomFieldValue(workItemId, customFieldId, next);
+        router.refresh();
+      } catch {
+        toast.error("Failed");
+        setLocal(value); // revert
+      }
+    });
+  }
+
+  if (type === "SELECT") {
+    return (
+      <CustomSelect value={local} onChange={save}
+        options={[{ value: "", label: "—" }, ...(options ?? []).map((o) => ({ value: o, label: o }))]} />
+    );
+  }
+  if (type === "MULTI_SELECT") {
+    const selected = local ? local.split(",") : [];
+    return (
+      <div className="flex flex-wrap gap-1">
+        {(options ?? []).map((opt) => {
+          const on = selected.includes(opt);
+          return (
+            <button key={opt} onClick={() => {
+              const next = on ? selected.filter((s) => s !== opt) : [...selected, opt];
+              save(next.join(","));
+            }}
+              className={`rounded border px-2 py-0.5 text-[11px] font-medium transition-colors ${on ? "bg-blue-100 border-blue-300 text-blue-700" : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+              {opt}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+  if (type === "CHECKBOX") {
+    return (
+      <input type="checkbox" checked={local === "true"}
+        onChange={(e) => save(String(e.target.checked))}
+        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+    );
+  }
+  return (
+    <Input
+      type={type === "NUMBER" ? "number" : type === "DATE" ? "date" : type === "URL" ? "url" : "text"}
+      value={local}
+      onChange={(e) => setLocal(e.target.value)}
+      onBlur={() => save(local)}
+      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+      placeholder="—"
+      className="h-8 text-[13px]"
+    />
+  );
+}

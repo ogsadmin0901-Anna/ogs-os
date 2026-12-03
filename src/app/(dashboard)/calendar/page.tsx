@@ -1,0 +1,201 @@
+import { redirect } from "next/navigation";
+import { CalendarX2 } from "lucide-react";
+import { auth } from "@/lib/auth";
+import { requireAuth } from "@/lib/require-auth";
+import { loadMyWork } from "@/lib/my-work";
+import { parseMyWorkGrouping } from "@/lib/my-work-types";
+import { getCalendarContext, getCalendarRange } from "@/actions/time-blocks";
+import { getWorkWeek } from "@/actions/work-week";
+import { actionErrorMessage } from "@/lib/action-error";
+import { calendarWeekStart, vnToday } from "@/lib/calendar-time";
+import { weekRange } from "@/lib/calendar-month";
+import { PersonalCalendar } from "@/components/spaces/calendar/personal-calendar";
+import { parseCalendarParams, type CalendarSearchParams } from "@/components/spaces/calendar/calendar-url";
+import { CalendarViewTabs, type CalendarPageView } from "@/components/calendar/work-week/calendar-view-tabs";
+import { loadWaiting } from "@/lib/waiting/waiting-load";
+import { WaitingSections } from "@/components/waiting/waiting-sections";
+import { WorkWeekBoard } from "@/components/calendar/work-week/work-week-board";
+import { MyTasksView } from "@/components/my-tasks/my-tasks-view";
+import { getProductWeek } from "@/actions/product-week";
+import { ProductWeekBoard } from "@/components/calendar/product-week/product-week-board";
+import { getTeamWeek } from "@/actions/team-week";
+import { TeamWeekBoard } from "@/components/calendar/team-week/team-week-board";
+import { parseTeamGroup } from "@/lib/team-week/model";
+
+// Calendar cá nhân (menu trái, QMSDEV-1/7) — 1 lịch cho mọi space, mỗi người thấy lịch của chính mình:
+// sự kiện của mình + được mời (QMSDEV-13) + hạn chót việc giao cho mình. ?date=YYYY-MM-DD = tuần đang xem,
+// ?person=<userId> = lịch người khác (cùng space / Admin xem được; Admin / OWNER xếp lịch hộ — như tab Calendar cũ).
+// ?view=week → tab "Tuần làm việc" (docs/calendar/WORK-WEEK.md): tiến độ việc + Daily Report.
+// ?view=tasks → tab "My Tasks" (trang /my-tasks cũ gộp vào, /my-tasks chuyển hướng tới đây): việc + subtask giao cho
+// tôi ở mọi space, ?group=space = nhóm theo space. Dữ liệu: src/lib/my-work.ts · UI: src/components/my-tasks.
+// ?view=team → tab "Toàn đội": công việc tuần của mọi người mình xem được, mỗi người 1 dòng (On track / Rủi ro / Off track);
+// &group=project = mỗi dự án 1 dòng (EXC-1840).
+// ?view=time (tab "Phân bổ thời gian" cũ, bỏ 2026-10-30) → Công việc tuần — biểu đồ giờ theo loại việc nằm ở đó.
+
+/** Tab của trang (KPI tuần đã bỏ cùng module KPI). */
+type PageView = Exclude<CalendarPageView, "kpi">;
+
+type CalendarPageParams = CalendarSearchParams & { group?: string | string[]; product?: string | string[]; month?: string | string[] };
+
+const UNAVAILABLE_COPY = {
+  calendar: { title: "Không tải được lịch", body: "Đã có lỗi khi tải lịch. Hãy tải lại trang sau ít phút." },
+  tasks: { title: "Không tải được việc của bạn", body: "Đã có lỗi khi tải danh sách việc. Hãy tải lại trang sau ít phút." },
+} as const;
+
+function CalendarUnavailable({ kind = "calendar" }: { kind?: keyof typeof UNAVAILABLE_COPY }) {
+  const copy = UNAVAILABLE_COPY[kind];
+  return (
+    <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-200 bg-white px-6 py-14 text-center">
+      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+        <CalendarX2 size={22} aria-hidden />
+      </span>
+      <h2 className="mt-3 text-[15px] font-semibold text-slate-800">{copy.title}</h2>
+      <p className="mt-1 max-w-md text-[13px] leading-relaxed text-slate-500">{copy.body}</p>
+    </div>
+  );
+}
+
+function pageView(params: CalendarSearchParams): PageView {
+  const raw = Array.isArray(params.view) ? params.view[0] : params.view;
+  if (raw === "time") return "week";
+  return raw === "week" || raw === "team" || raw === "tasks" || raw === "product" || raw === "waiting" ? raw : "calendar";
+}
+
+const VIEW_DESCRIPTION: Record<PageView, string> = {
+  calendar: "Lịch của bạn: sự kiện, lời mời và hạn chót công việc ở mọi space",
+  week: "Cập nhật tiến độ công việc và báo cáo ngày ở một chỗ",
+  team: "Tiến độ tuần của cả đội: ai đúng nhịp, ai có rủi ro, ai đang chậm",
+  tasks: "Việc và subtask được giao cho bạn ở các space bạn tham gia",
+  product: "Tổng quan 1 sản phẩm trong tuần: việc gì, ai làm, tiến độ tới đâu",
+  waiting: "Việc Agent đã làm xong phần mình và đang chờ bạn xử lý — việc chờ lâu nhất ở trên cùng",
+};
+
+/** Tab "Lịch" — như cũ. */
+async function CalendarTab({ date, requested, today }: { date: string; requested: string | null; today: string }) {
+  const range = weekRange(date);
+  // ?person= (lịch người khác): chỉ người xem được (cùng space / Admin) — lạ / không có quyền → lịch của tôi.
+  const loaded = await getCalendarContext()
+    .then(async (context) => {
+      const person = context.viewable.some((p) => p.id === requested) && requested ? requested : context.me.id;
+      return { context, person, data: await getCalendarRange({ ...range, person }) };
+    })
+    .catch((err: unknown) => {
+      console.error("[calendar] tải lịch thất bại:", err);
+      return null;
+    });
+  if (!loaded) return <CalendarUnavailable />;
+  return (
+    <PersonalCalendar context={loaded.context} initialDate={date} initialPerson={loaded.person} initialData={loaded.data} initialToday={today} />
+  );
+}
+
+/** Tab "Tuần làm việc" — tải tuần đầu tiên trên server; lỗi tuần → board tự hiện lỗi + thử lại. */
+async function WorkWeekTab({ date, requested, today }: { date: string; requested: string | null; today: string }) {
+  const weekStart = calendarWeekStart(date);
+  const loaded = await getCalendarContext()
+    .then(async (context) => {
+      const person = context.viewable.some((p) => p.id === requested) && requested ? requested : context.me.id;
+      const week = await getWorkWeek({ person, weekStart })
+        .then((view) => ({ view, error: null }))
+        .catch((err: unknown) => ({ view: null, error: actionErrorMessage(err, "Không tải được tuần làm việc") }));
+      return { context, person, ...week };
+    })
+    .catch((err: unknown) => {
+      console.error("[calendar] tải tuần làm việc thất bại:", err);
+      return null;
+    });
+  if (!loaded) return <CalendarUnavailable />;
+  return (
+    <WorkWeekBoard
+      context={loaded.context}
+      initialPerson={loaded.person}
+      initialWeekStart={weekStart}
+      initialView={loaded.view}
+      initialError={loaded.error}
+      initialToday={today}
+    />
+  );
+}
+
+/** Tab "Toàn đội" — tải tuần đầu tiên trên server; lỗi → board tự hiện lỗi + thử lại. */
+async function TeamWeekTab({ date, today, group }: { date: string; today: string; group: CalendarPageParams["group"] }) {
+  const weekStart = calendarWeekStart(date);
+  const loaded = await getTeamWeek({ weekStart })
+    .then((view) => ({ view, error: null }))
+    .catch((err: unknown) => ({ view: null, error: actionErrorMessage(err, "Không tải được công việc của đội") }));
+  return (
+    <TeamWeekBoard initialView={loaded.view} initialError={loaded.error} initialWeekStart={weekStart} initialGroup={parseTeamGroup(group)} today={today} />
+  );
+}
+
+/** Tab "My Tasks" — như trang /my-tasks cũ: phải đăng nhập (requireAuth đọc lại user từ DB, user khoá → chặn). */
+async function MyTasksTab({ group }: { group: CalendarPageParams["group"] }) {
+  if (!(await auth())?.user) redirect("/login");
+  const session = await requireAuth();
+  const data = await loadMyWork(session).catch((err: unknown) => {
+    console.error("[calendar] tải My Tasks thất bại:", err);
+    return null;
+  });
+  if (!data) return <CalendarUnavailable kind="tasks" />;
+  return <MyTasksView data={data} meId={session.user.id} initialGrouping={parseMyWorkGrouping(group)} />;
+}
+
+/** Tab "Theo sản phẩm" — tải tuần đầu tiên trên server; lỗi → board tự hiện lỗi + thử lại. */
+async function ProductWeekTab({ date, product, person }: { date: string; product: string | null; person: string | null }) {
+  const weekStart = calendarWeekStart(date);
+  const loaded = await getProductWeek({ productId: product, weekStart })
+    .then((view) => ({ view, error: null }))
+    .catch((err: unknown) => ({ view: null, error: actionErrorMessage(err, "Không tải được tuần của sản phẩm") }));
+  return (
+    <ProductWeekBoard
+      initialView={loaded.view}
+      initialError={loaded.error}
+      initialProductId={product}
+      initialWeekStart={weekStart}
+      initialPerson={person}
+    />
+  );
+}
+
+/** Tab "Chờ tôi" (src/lib/waiting): duyệt code, Cần người, việc PO đề xuất chờ duyệt. */
+async function WaitingTab() {
+  const session = await requireAuth();
+  return <WaitingSections data={await loadWaiting(session)} now={new Date()} />;
+}
+
+function CalendarTabContent({ view, params, today }: { view: PageView; params: CalendarPageParams; today: string }) {
+  if (view === "tasks") return <MyTasksTab group={params.group} />;
+  if (view === "waiting") return <WaitingTab />;
+  const state = parseCalendarParams(params, today);
+  if (view === "product") {
+    const product = Array.isArray(params.product) ? params.product[0] : params.product;
+    // ?person= ở tab này = lọc theo người (chỉ lọc ở client trên dữ liệu đã kiểm quyền).
+    const person = Array.isArray(params.person) ? params.person[0] : params.person;
+    return <ProductWeekTab date={state.date} product={product ?? null} person={person && person.length <= 40 ? person : null} />;
+  }
+  if (view === "team") return <TeamWeekTab date={state.date} today={today} group={params.group} />;
+  if (view === "week") return <WorkWeekTab date={state.date} requested={state.person} today={today} />;
+  return <CalendarTab date={state.date} requested={state.person} today={today} />;
+}
+
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<CalendarPageParams> }) {
+  const today = vnToday();
+  const params = await searchParams;
+  const view = pageView(params);
+
+  return (
+    <div className="space-y-3">
+      {/* Mobile: tiêu đề + tab 1 dòng, mô tả dòng dưới; desktop: 1 dòng — cao như trước để khung lịch không đổi. */}
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <h1 className="order-1 text-xl font-bold tracking-tight text-slate-900">Calendar</h1>
+        <p className="order-3 w-full text-[13px] text-slate-500 sm:order-2 sm:w-auto sm:flex-1">
+          {VIEW_DESCRIPTION[view]}
+        </p>
+        <div className="order-2 ml-auto min-w-0 max-w-full sm:order-3">
+          <CalendarViewTabs view={view} />
+        </div>
+      </div>
+      <CalendarTabContent view={view} params={params} today={today} />
+    </div>
+  );
+}

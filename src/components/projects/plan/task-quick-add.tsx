@@ -1,0 +1,132 @@
+"use client";
+
+import { useContext, useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import { addProjectTask } from "@/actions/projects";
+import { CustomSelect } from "@/components/custom-select";
+import { WorkItemTypeIcon } from "@/components/spaces/work-item-type-icon";
+import { defaultTaskTypeId } from "@/lib/projects/model";
+import type { ProjectDetail, ProjectEpicGroup } from "@/lib/projects/types";
+import { TaskEditedContext } from "./task-row";
+import { cn } from "@/lib/utils";
+import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
+import { NO_VALUE, PersonSelect } from "../project-fields";
+import { FOCUS, INPUT, SECONDARY_BUTTON, SUBMIT_BUTTON } from "../project-ui";
+import { useProjectAction } from "../use-project-action";
+
+// Dòng "Thêm việc" cuối mỗi epic: tên, loại, người làm, hạn → việc mới là con của epic này, gắn sản phẩm của dự án. Dùng ở trang
+// dự án và ở dòng dự án đang mở trên danh sách Projects (TaskEditedContext → nạp lại việc của dòng).
+
+/** Đủ để thêm việc: id dự án, loại việc chọn được, người giao được. */
+export type QuickAddSource = Pick<ProjectDetail, "id" | "taskTypes" | "members">;
+
+export function TaskQuickAdd({ detail, group }: { detail: QuickAddSource; group: ProjectEpicGroup }) {
+  const types = detail.taskTypes;
+  const onAdded = useContext(TaskEditedContext);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const { busy, run } = useProjectAction();
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [typeId, setTypeId] = useState(() => defaultTaskTypeId(types) ?? NO_VALUE);
+  const [assigneeId, setAssigneeId] = useState(NO_VALUE);
+  const [deadline, setDeadline] = useState("");
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        data-task-add-open
+        onClick={() => setOpen(true)}
+        className={cn(
+          "flex w-full items-center gap-1.5 border-t border-slate-100 px-4 py-2.5 text-left text-[13px] font-medium text-blue-700 hover:bg-blue-50/60",
+          FOCUS,
+          "focus-visible:ring-offset-0 focus-visible:ring-inset",
+        )}
+      >
+        <Plus size={14} aria-hidden />
+        Thêm việc
+      </button>
+    );
+  }
+
+  const add = async () => {
+    const name = title.trim();
+    if (!name || busy) return;
+    const ok = await run(
+      () =>
+        addProjectTask({
+          projectId: detail.id,
+          epicId: group.id,
+          title: name,
+          typeId: typeId || null,
+          assigneeId: assigneeId || null,
+          deadline: deadline || null,
+        }),
+      { ok: "Đã thêm việc", fail: "Không thêm được việc" },
+    );
+    if (ok) {
+      onAdded();
+      // Giữ loại / người làm / hạn để thêm liền nhiều việc giống nhau.
+      setTitle("");
+      titleRef.current?.focus();
+    }
+  };
+
+  return (
+    <form
+      data-task-add
+      aria-label={`Thêm việc vào epic ${group.label}`}
+      className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void add();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !e.defaultPrevented && !busy) {
+          e.preventDefault();
+          setOpen(false);
+        }
+      }}
+    >
+      <input
+        ref={titleRef}
+        autoFocus
+        aria-label="Tên việc"
+        maxLength={WORK_ITEM_TITLE_MAX}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder="Tên việc, VD: Đặt in banner sân khấu"
+        className={cn(INPUT, "basis-full sm:min-w-[220px] sm:flex-1 sm:basis-auto")}
+      />
+      {types.length > 1 && (
+        <div className="w-[calc(50%-4px)] sm:w-36">
+          <CustomSelect
+            size="sm"
+            aria-label="Loại việc"
+            value={typeId}
+            onChange={setTypeId}
+            options={types.map((t) => ({ value: t.id, label: t.name, leading: <WorkItemTypeIcon type={t} size={14} /> }))}
+          />
+        </div>
+      )}
+      <div className="w-[calc(50%-4px)] sm:w-44">
+        <PersonSelect aria-label="Người làm" members={detail.members} value={assigneeId} onChange={setAssigneeId} />
+      </div>
+      <input
+        type="date"
+        aria-label="Hạn chót"
+        value={deadline}
+        onChange={(e) => setDeadline(e.target.value)}
+        className={cn(INPUT, "w-[calc(50%-4px)] tabular-nums sm:w-36")}
+      />
+      <div className="ml-auto flex gap-2">
+        <button type="button" onClick={() => setOpen(false)} disabled={busy} className={cn(SECONDARY_BUTTON, "h-8 px-3")}>
+          Huỷ
+        </button>
+        <button type="submit" disabled={busy || !title.trim()} className={cn(SUBMIT_BUTTON, "h-8 px-3.5")}>
+          {busy ? "Đang thêm…" : "Thêm"}
+        </button>
+      </div>
+    </form>
+  );
+}

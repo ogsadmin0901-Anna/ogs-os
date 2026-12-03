@@ -1,0 +1,407 @@
+"use client";
+
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { updateWorkItem, createWorkItem } from "@/actions/work-items";
+import { PRIORITY_BADGE } from "@/lib/constants";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { RiskFlagBadge } from "@/components/spaces/risk-flag-badge";
+import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
+import { Input } from "@/components/ui/input";
+import { CustomSelect } from "@/components/custom-select";
+import { personOption } from "@/components/ui/person-option";
+import { actionErrorMessage } from "@/lib/action-error";
+import { AssigneeWithManager } from "@/components/spaces/assignee-with-manager";
+import { assigneePairTitle } from "@/lib/assignee-manager-badge";
+
+interface Story {
+  id: string;
+  title: string;
+  status: string;
+  priority: string;
+  points: number;
+  taskNumber: number | null;
+  epic: { id: string; title: string } | null;
+  assignee: { id: string; name: string; avatarUrl?: string | null } | null;
+  /** Người phụ trách — avatar nhỏ chồng góc avatar PIC khi khác người (AssigneeWithManager). */
+  manager?: { id: string; name: string; avatarUrl?: string | null } | null;
+  _count: { subtasks: number };
+  subtasks: { status: string }[];
+  /** Cờ rủi ro + mô tả (EXC-1786) — icon cạnh mã việc trên thẻ (chỉ Story / Task). */
+  workItemType?: { name: string } | null;
+  atRisk?: boolean;
+  riskNote?: string | null;
+}
+
+interface Member { id: string; name: string; role: string; avatarUrl?: string | null }
+
+const COLUMNS = [
+  { status: "TODO", label: "Todo", accent: "#64748b", accentLight: "#f8fafc", icon: "circle", wipLimit: 0 },
+  { status: "IN_PROGRESS", label: "In Progress", accent: "#3b82f6", accentLight: "#eff6ff", icon: "clock", wipLimit: 6 },
+  { status: "DONE", label: "Done", accent: "#22c55e", accentLight: "#f0fdf4", icon: "check", wipLimit: 0 },
+] as const;
+
+function StatusIcon({ type, size = 12 }: { type: string; size?: number }) {
+  const p = { width: size, height: size, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  switch (type) {
+    case "circle": return <svg {...p}><circle cx="8" cy="8" r="5" /></svg>;
+    case "clock": return <svg {...p}><circle cx="8" cy="8" r="5" /><path d="M8 6v2.5l1.5 1" /></svg>;
+    case "check": return <svg {...p}><circle cx="8" cy="8" r="5" /><path d="M6 8l1.5 1.5L10 6.5" /></svg>;
+    default: return null;
+  }
+}
+
+export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceKey }: {
+  workItems: Story[]; members: Member[]; spaceId: string; spaceKey: string;
+}) {
+  const router = useRouter();
+  const [stories, setStories] = useState(initialStories);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<string | null>(null);
+  const [dropping, setDropping] = useState<string | null>(null);
+  const [updating, setUpdating] = useState(false);
+  const [isDragMoving, setIsDragMoving] = useState(false);
+
+  // Filters
+  const [search, setSearch] = useState("");
+  const [filterAssignee, setFilterAssignee] = useState("all");
+  const [filterPriority, setFilterPriority] = useState("all");
+  const [swimlane, setSwimlane] = useState<"none" | "assignee">("none");
+
+  // Quick create
+  const [quickCreateCol, setQuickCreateCol] = useState<string | null>(null);
+  const [quickCreateTitle, setQuickCreateTitle] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  const dragSourceCol = useRef<string | null>(null);
+  const colRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const overlayRef = useRef<HTMLDivElement | null>(null);
+  const didDrag = useRef(false);
+  const dragOverColRef = useRef<string | null>(null);
+  const draggingIdRef = useRef<string | null>(null);
+  const cachedRects = useRef<Record<string, DOMRect>>({});
+  const rafId = useRef(0);
+  const lastPointer = useRef({ x: 0, y: 0 });
+  const handleDropRef = useRef<(status: string) => void>(() => {});
+
+  if (initialStories !== stories && !draggingId && !updating) setStories(initialStories);
+
+  // Filter stories once, and group by status — avoids re-filtering 3-6× per render
+  // across columns/swimlanes. Keyed on the data + active filters.
+  const { filtered, byStatus } = useMemo(() => {
+    const q = search.toLowerCase();
+    const list = stories.filter((s) => {
+      if (q && !s.title.toLowerCase().includes(q)) return false;
+      if (filterAssignee !== "all" && s.assignee?.id !== filterAssignee) return false;
+      if (filterPriority !== "all" && s.priority !== filterPriority) return false;
+      return true;
+    });
+    const map = new Map<string, Story[]>();
+    for (const col of COLUMNS) map.set(col.status, []);
+    for (const s of list) {
+      const bucket = map.get(s.status);
+      if (bucket) bucket.push(s);
+    }
+    return { filtered: list, byStatus: map };
+  }, [stories, search, filterAssignee, filterPriority]);
+
+  // Drag logic (same rAF pattern)
+  useEffect(() => {
+    if (!draggingId) return;
+    draggingIdRef.current = draggingId;
+    const rects: Record<string, DOMRect> = {};
+    for (const [status, el] of Object.entries(colRefs.current)) { if (el) rects[status] = el.getBoundingClientRect(); }
+    cachedRects.current = rects;
+
+    function tick() {
+      const { x, y } = lastPointer.current;
+      if (overlayRef.current) overlayRef.current.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+      let found: string | null = null;
+      for (const [status, rect] of Object.entries(cachedRects.current)) {
+        if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) { found = status; break; }
+      }
+      if (found !== dragOverColRef.current) { dragOverColRef.current = found; setDragOverCol(found); }
+      rafId.current = requestAnimationFrame(tick);
+    }
+
+    function onPointerMove(e: PointerEvent) {
+      if (!didDrag.current) { didDrag.current = true; setIsDragMoving(true); rafId.current = requestAnimationFrame(tick); }
+      lastPointer.current.x = e.clientX; lastPointer.current.y = e.clientY;
+    }
+    function onPointerUp() {
+      cancelAnimationFrame(rafId.current);
+      const col = dragOverColRef.current;
+      if (col && draggingIdRef.current && didDrag.current) handleDropRef.current(col);
+      else { setDraggingId(null); setDragOverCol(null); dragSourceCol.current = null; }
+      didDrag.current = false; draggingIdRef.current = null; dragOverColRef.current = null; setIsDragMoving(false);
+    }
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    return () => { cancelAnimationFrame(rafId.current); window.removeEventListener("pointermove", onPointerMove); window.removeEventListener("pointerup", onPointerUp); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draggingId]);
+
+  const handlePointerDown = useCallback((e: React.PointerEvent, story: Story) => {
+    if (e.button !== 0) return; e.preventDefault();
+    setDraggingId(story.id); dragSourceCol.current = story.status; didDrag.current = false; lastPointer.current = { x: e.clientX, y: e.clientY };
+    requestAnimationFrame(() => { if (overlayRef.current) overlayRef.current.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -50%)`; });
+  }, []);
+
+  const handleDrop = useCallback(async (targetStatus: string) => {
+    const id = draggingIdRef.current; if (!id) return;
+    const story = stories.find((s) => s.id === id);
+    if (!story || story.status === targetStatus) { setDraggingId(null); setDragOverCol(null); dragSourceCol.current = null; return; }
+    const prev = stories;
+    setStories((p) => p.map((s) => s.id === id ? { ...s, status: targetStatus } : s));
+    setDropping(targetStatus); setDraggingId(null); setDragOverCol(null); setIsDragMoving(false); dragSourceCol.current = null; setUpdating(true);
+    try { await updateWorkItem(id, { status: targetStatus }); toast.success(`Moved to ${COLUMNS.find((c) => c.status === targetStatus)?.label}`); router.refresh(); }
+    catch (err) { setStories(prev); toast.error(actionErrorMessage(err, "Failed")); }
+    finally { setTimeout(() => setDropping(null), 400); setUpdating(false); }
+  }, [stories, router]);
+  handleDropRef.current = handleDrop;
+
+  async function handleQuickCreate(status: string) {
+    if (!quickCreateTitle.trim()) return;
+    setCreating(true);
+    try {
+      await createWorkItem({ title: quickCreateTitle.trim(), status: status as "TODO" | "IN_PROGRESS" | "DONE", spaceId, priority: "MEDIUM" });
+      setQuickCreateTitle(""); setQuickCreateCol(null); toast.success("Created"); router.refresh();
+    } catch (err) { toast.error(actionErrorMessage(err, "Failed")); }
+    finally { setCreating(false); }
+  }
+
+  const draggingStory = stories.find((s) => s.id === draggingId);
+  const draggingCol = COLUMNS.find((c) => c.status === dragSourceCol.current);
+
+  function taskKey(s: Story) { return s.taskNumber ? `${spaceKey}-${s.taskNumber}` : null; }
+
+  return (
+    <>
+      {/* Filter bar */}
+      <div className="mb-3 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 shadow-[0_1px_4px_0_rgba(0,0,0,0.06)]">
+        <div className="relative flex-1 min-w-0 sm:min-w-[160px] sm:max-w-[240px]">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" className="absolute left-2.5 top-1/2 -translate-y-1/2">
+            <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
+          </svg>
+          <Input placeholder="Search tasks..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-8 text-[12px] border-slate-200 bg-slate-50/50 focus:bg-white" />
+        </div>
+        <div className="w-full sm:w-[140px]">
+          <CustomSelect value={filterAssignee} onChange={setFilterAssignee} options={[{ value: "all", label: "All Assignees" }, ...members.map((m) => personOption(m))]} />
+        </div>
+        <div className="w-full sm:w-[120px]">
+          <CustomSelect value={filterPriority} onChange={setFilterPriority} options={[{ value: "all", label: "All Priority" }, { value: "HIGH", label: "High" }, { value: "MEDIUM", label: "Medium" }, { value: "LOW", label: "Low" }]} />
+        </div>
+        {(search || filterAssignee !== "all" || filterPriority !== "all") && (
+          <button onClick={() => { setSearch(""); setFilterAssignee("all"); setFilterPriority("all"); }} className="text-[11px] font-medium text-blue-600 hover:underline">Clear</button>
+        )}
+        <button onClick={() => setSwimlane(swimlane === "none" ? "assignee" : "none")}
+          className={`ml-auto flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${swimlane === "assignee" ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+          Swimlanes
+        </button>
+      </div>
+
+      {/* Board */}
+      {swimlane === "assignee" ? (
+        // Swimlane mode: group by assignee, each row = 1 person
+        <div className="space-y-3" style={{ userSelect: draggingId ? "none" : undefined }}>
+          {/* Column headers */}
+          <div className="hidden md:grid grid-cols-3 gap-3">
+            {COLUMNS.map((col) => (
+              <div key={col.status} className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-100">
+                <span className="flex h-5 w-5 items-center justify-center rounded-md" style={{ background: `${col.accent}18`, color: col.accent }}><StatusIcon type={col.icon} size={11} /></span>
+                <span className="text-[12px] font-semibold text-slate-700">{col.label}</span>
+                <span className="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-bold" style={{ background: `${col.accent}14`, color: col.accent }}>{byStatus.get(col.status)?.length ?? 0}</span>
+              </div>
+            ))}
+          </div>
+          {/* Swimlane rows */}
+          {(() => {
+            const assigneeIds = [...new Set(filtered.map((s) => s.assignee?.id ?? "unassigned"))];
+            // Người không có trong danh sách chọn (tài khoản hệ thống / đã rời space) → lấy tên từ chính việc được giao.
+            const personOf = (aid: string) => members.find((m) => m.id === aid) ?? filtered.find((s) => s.assignee?.id === aid)?.assignee;
+            const lanes = assigneeIds.map((aid) => ({
+              id: aid,
+              name: aid === "unassigned" ? "Unassigned" : (personOf(aid)?.name ?? "Unknown"),
+              avatarUrl: personOf(aid)?.avatarUrl ?? null,
+              workItems: filtered.filter((s) => (s.assignee?.id ?? "unassigned") === aid),
+            }));
+            return lanes.map((lane) => (
+              <div key={lane.id} className="rounded-xl border border-slate-200/60 bg-white overflow-hidden">
+                <div className="flex items-center gap-2.5 bg-slate-50/80 px-4 py-2.5 border-b border-slate-200/60">
+                  <UserCardTrigger userId={lane.id === "unassigned" ? null : lane.id} name={lane.name} className="group/user inline-flex min-w-0 items-center gap-2.5">
+                    <UserAvatar name={lane.name} avatarUrl={lane.avatarUrl}
+                      className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-slate-200 to-slate-300 text-[10px] font-bold text-slate-700 shadow-sm" />
+                    <span className={`text-[13px] font-semibold text-slate-800 ${lane.id === "unassigned" ? "" : "group-hover/user:underline"}`}>{lane.name}</span>
+                  </UserCardTrigger>
+                  <span className="inline-flex rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">{lane.workItems.length} tasks</span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-px bg-slate-100">
+                  {COLUMNS.map((col) => {
+                    const colStories = lane.workItems.filter((s) => s.status === col.status);
+                    return (
+                      <div key={col.status} className="bg-white p-2 min-h-[60px] space-y-1.5" ref={(el) => { colRefs.current[`${lane.id}-${col.status}`] = el; }}>
+                        {colStories.map((story) => {
+                          const isDraggedCard = draggingId === story.id;
+                          const key = story.taskNumber ? `${spaceKey}-${story.taskNumber}` : null;
+                          return (
+                            <div key={story.id} onPointerDown={(e) => handlePointerDown(e, story)} className="group touch-none"
+                              style={{ opacity: isDraggedCard ? 0.25 : 1, transition: "opacity 0.15s" }}>
+                              <div className="relative cursor-grab overflow-hidden rounded-lg bg-white border border-slate-200/60 px-2.5 py-1.5 pl-3.5 text-[11px] shadow-[0_1px_2px_0_rgba(0,0,0,0.04)] hover:shadow-[0_3px_8px_-2px_rgba(0,0,0,0.1)] hover:-translate-y-px transition-[transform,box-shadow] duration-150 active:cursor-grabbing"
+                                style={{ borderLeftColor: story.priority === "HIGH" ? "#ef4444" : story.priority === "MEDIUM" ? "#f59e0b" : "#94a3b8", borderLeftWidth: "3px" }}
+                                onClick={() => { if (!didDrag.current && !draggingId) router.push(`/spaces/${spaceId}/work-items/${story.id}`); }}>
+                                <div className="flex items-center gap-1 mb-0.5">
+                                  {key && <span className="text-[9px] text-slate-400 font-mono">{key}</span>}
+                                  <RiskFlagBadge item={story} />
+                                  <span className={`ml-auto inline-flex rounded-full border px-1.5 py-[1px] text-[9px] font-semibold ${PRIORITY_BADGE[story.priority] ?? ""}`}>{story.priority[0]}</span>
+                                </div>
+                                <p className="text-[11px] font-medium text-slate-700 line-clamp-2">{story.title}</p>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ));
+          })()}
+        </div>
+      ) : (
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3" style={{ userSelect: draggingId ? "none" : undefined }}>
+        {COLUMNS.map((col) => {
+          const colStories = byStatus.get(col.status) ?? [];
+          const isOver = dragOverCol === col.status;
+          const isDragging = !!draggingId;
+          const isValidTarget = isDragging && col.status !== dragSourceCol.current;
+          const justDropped = dropping === col.status;
+          const overWip = col.wipLimit > 0 && colStories.length > col.wipLimit;
+          const atWip = col.wipLimit > 0 && colStories.length === col.wipLimit;
+
+          return (
+            <div key={col.status} ref={(el) => { colRefs.current[col.status] = el; }}
+              className="flex flex-col rounded-xl border transition-all duration-200"
+              style={{
+                background: isOver && isValidTarget ? col.accentLight : isDragging && isValidTarget ? `color-mix(in srgb, ${col.accentLight} 50%, white)` : "#f4f6f8",
+                borderColor: isOver && isValidTarget ? `${col.accent}60` : "#e2e8f0",
+                boxShadow: isOver && isValidTarget ? `inset 0 0 0 2px ${col.accent}50, 0 0 24px -4px ${col.accent}20` : justDropped ? `inset 0 0 0 2px ${col.accent}30` : "0 1px 3px 0 rgba(0,0,0,0.03)",
+                transform: isOver && isValidTarget ? "scale(1.01)" : "scale(1)",
+              }}>
+              {/* Header */}
+              <div className="flex items-center gap-2 px-3 py-2.5 border-b border-slate-200/50">
+                <span className="flex h-5 w-5 items-center justify-center rounded-md" style={{ background: `${col.accent}18`, color: col.accent }}><StatusIcon type={col.icon} size={11} /></span>
+                <span className="text-[12px] font-semibold text-slate-700">{col.label}</span>
+                <span className={`ml-auto flex h-[20px] min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-bold transition-all duration-300 ${overWip ? "bg-red-100 text-red-600" : atWip ? "bg-amber-100 text-amber-600" : ""}`}
+                  style={!overWip && !atWip ? { background: colStories.length > 0 ? `${col.accent}14` : "#f1f5f9", color: colStories.length > 0 ? col.accent : "#94a3b8" } : {}}>
+                  {colStories.length}{col.wipLimit > 0 ? ` / ${col.wipLimit}` : ""}
+                </span>
+              </div>
+
+              {/* Cards */}
+              <div className="flex-1 space-y-1.5 px-2 pb-2" style={{ minHeight: isDragging ? "120px" : "60px" }}>
+                {colStories.map((story) => {
+                  const isDraggedCard = draggingId === story.id;
+                  const key = taskKey(story);
+                  const doneSub = story.subtasks.filter((st) => st.status === "DONE").length;
+                  const totalSub = story._count.subtasks;
+                  return (
+                    <div key={story.id} onPointerDown={(e) => handlePointerDown(e, story)} className="group relative touch-none"
+                      style={{ opacity: isDraggedCard ? 0.25 : 1, transform: isDraggedCard ? "scale(0.95)" : "scale(1)", transition: "all 0.2s cubic-bezier(0.2,0,0,1)" }}>
+                      <div className="relative cursor-grab overflow-hidden rounded-lg bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] hover:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.1)] hover:-translate-y-0.5 active:cursor-grabbing transition-[transform,box-shadow] duration-150"
+                        style={{ boxShadow: isDraggedCard ? `0 0 0 2px ${col.accent}20` : undefined, borderLeft: `3px solid ${story.priority === "HIGH" ? "#ef4444" : story.priority === "MEDIUM" ? "#f59e0b" : "#94a3b8"}` }}>
+                        <div className="absolute left-0 top-0 h-full w-[3px] rounded-l-lg" style={{ background: col.accent, opacity: 0.3 }} />
+                        <div className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded opacity-0 transition-opacity group-hover:opacity-60">
+                          <svg width="10" height="10" viewBox="0 0 10 10" fill="#94a3b8"><circle cx="3" cy="2" r="1"/><circle cx="7" cy="2" r="1"/><circle cx="3" cy="5" r="1"/><circle cx="7" cy="5" r="1"/><circle cx="3" cy="8" r="1"/><circle cx="7" cy="8" r="1"/></svg>
+                        </div>
+                        <div className="px-3 py-2.5 pl-4" onClick={() => { if (!didDrag.current && !draggingId) router.push(`/spaces/${spaceId}/work-items/${story.id}`); }}>
+                          {/* role=link chỉ bọc phần tiêu đề — avatar (nút mở hồ sơ) không được lồng trong link */}
+                          <div role="link" tabIndex={0}>
+                            <div className="mb-1.5 flex items-center gap-1.5">
+                              {key && <span className="text-[10px] font-semibold text-slate-400">{key}</span>}
+                              <RiskFlagBadge item={story} />
+                              <span className={`ml-auto inline-flex rounded-full border px-2 py-[2px] text-[10px] font-semibold ${PRIORITY_BADGE[story.priority] ?? "bg-slate-100 text-slate-500"}`}>{story.priority}</span>
+                            </div>
+                            <p className="mb-2 line-clamp-2 text-[12px] font-medium leading-[1.4] text-slate-800">{story.title}</p>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              {story.points > 0 && <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-slate-100 px-1 text-[10px] font-bold text-slate-500">{story.points}</span>}
+                              {totalSub > 0 && <span className="text-[10px] text-slate-400">{doneSub}/{totalSub}</span>}
+                            </div>
+                            {story.assignee && (
+                              <UserCardTrigger userId={story.assignee.id} name={story.assignee.name}>
+                                {/* Thẻ hẹp → chỉ cặp avatar, không hiện tên ngắn người phụ trách */}
+                                <AssigneeWithManager assignee={story.assignee} manager={story.manager} size={18} showName={false}>
+                                  <UserAvatar name={story.assignee.name} avatarUrl={story.assignee.avatarUrl}
+                                    title={assigneePairTitle({ assignee: story.assignee, manager: story.manager })}
+                                    className="flex h-[18px] w-[18px] items-center justify-center rounded-full text-[7px] font-bold text-white"
+                                    style={story.assignee.avatarUrl ? undefined : { background: col.accent, opacity: 0.7 }} />
+                                </AssigneeWithManager>
+                              </UserCardTrigger>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {isDragging && isValidTarget && (
+                  <div className="flex items-center justify-center rounded-lg border-2 border-dashed transition-all duration-200"
+                    style={{ borderColor: isOver ? col.accent : `${col.accent}30`, background: isOver ? `${col.accent}08` : "transparent", minHeight: isOver ? "56px" : "44px" }}>
+                    <div className="flex items-center gap-1.5" style={{ color: isOver ? col.accent : `${col.accent}80` }}>
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
+                      <span className="text-[11px] font-semibold">{isOver ? `Drop to ${col.label}` : `Move to ${col.label}`}</span>
+                    </div>
+                  </div>
+                )}
+
+                {colStories.length === 0 && !isDragging && (
+                  <div className="flex h-[60px] items-center justify-center rounded-lg border border-dashed border-slate-200/60">
+                    <span className="text-[11px] text-slate-300">No tasks</span>
+                  </div>
+                )}
+
+                {/* Quick create */}
+                {quickCreateCol === col.status ? (
+                  <form onSubmit={(e) => { e.preventDefault(); handleQuickCreate(col.status); }} className="mt-1.5">
+                    <Input autoFocus placeholder="Task title + Enter" value={quickCreateTitle} onChange={(e) => setQuickCreateTitle(e.target.value)}
+                      onBlur={() => { if (!quickCreateTitle.trim()) setQuickCreateCol(null); }} disabled={creating} className="h-8 text-[12px] border-slate-300 bg-white shadow-sm focus:border-blue-400 focus:ring-blue-200" />
+                  </form>
+                ) : (
+                  <button onClick={() => { setQuickCreateCol(col.status); setQuickCreateTitle(""); }}
+                    className="mt-1.5 flex w-full items-center gap-1.5 rounded-lg border border-dashed border-slate-200 px-3 py-2 text-[11px] font-medium text-slate-400 transition-all hover:border-slate-300 hover:bg-white hover:text-slate-600 hover:shadow-sm">
+                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
+                    Create
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      )}
+
+      {/* Drag overlay */}
+      {draggingId && draggingStory && draggingCol && isDragMoving && createPortal(
+        <div ref={overlayRef} style={{ position: "fixed", left: 0, top: 0, width: 220, zIndex: 9999, pointerEvents: "none", willChange: "transform" }}>
+          <div className="relative overflow-hidden rounded-lg border bg-white" style={{ borderColor: draggingCol.accent, boxShadow: `0 20px 40px -8px rgba(0,0,0,0.18), 0 0 0 1px ${draggingCol.accent}30` }}>
+            <div className="absolute left-0 top-0 h-full w-[3px] rounded-l-lg" style={{ background: draggingCol.accent }} />
+            <div className="px-3 py-2.5 pl-4">
+              <div className="mb-1.5 flex items-center gap-1.5">
+                {draggingStory.taskNumber && <span className="text-[10px] font-semibold text-slate-400">{taskKey(draggingStory)}</span>}
+                <span className={`ml-auto inline-flex rounded-full border px-1.5 py-[1px] text-[9px] font-semibold ${PRIORITY_BADGE[draggingStory.priority] ?? ""}`}>{draggingStory.priority}</span>
+              </div>
+              <p className="line-clamp-2 text-[12px] font-medium leading-[1.4] text-slate-800">{draggingStory.title}</p>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}

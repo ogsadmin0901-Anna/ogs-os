@@ -1,0 +1,237 @@
+"use client";
+
+import { useState, useEffect, useRef, useCallback } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { formatDate } from "@/lib/format-date";
+import { isAbsoluteUrl } from "@/lib/utils";
+import { markAsRead, markAllAsRead, getNotifications, deleteNotification, deleteReadNotifications } from "@/actions/notifications";
+import { actionErrorMessage } from "@/lib/action-error";
+import { useRealtimeEvents } from "@/hooks/use-realtime-events";
+import type { RealtimeEvent } from "@/lib/realtime-events";
+import { DesktopNotifyQuickToggle } from "@/components/notifications/desktop-notify-quick-toggle";
+
+interface Notification {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  link: string | null;
+  read: boolean;
+  createdAt: Date;
+}
+
+const TYPE_ICON: Record<string, string> = {
+  bug_assigned: "bg-blue-100 text-blue-600",
+  bug_status: "bg-amber-100 text-amber-600",
+  bug_comment: "bg-violet-100 text-violet-600",
+  testcase_round: "bg-green-100 text-green-600",
+  testcase_comment: "bg-violet-100 text-violet-600",
+  goal_comment: "bg-violet-100 text-violet-600",
+  goal_update: "bg-emerald-100 text-emerald-700",
+  goal_meeting_scheduled: "bg-blue-100 text-blue-600",
+  goal_action_assigned: "bg-amber-100 text-amber-700",
+  calendar_block: "bg-sky-100 text-sky-700",
+  admin_message: "bg-red-100 text-red-600",
+  mention: "bg-blue-100 text-blue-600",
+};
+
+export function NotificationBell() {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [count, setCount] = useState(0);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [loading, setLoading] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Unread count + new-notification signal from the shared realtime stream
+  // (one connection per browser — never open a dedicated EventSource here).
+  const openRef = useRef(open);
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
+  const onRealtime = useCallback((event: RealtimeEvent) => {
+    if (event.type === "notification_count") setCount(event.count);
+    if (event.type === "notification_new" && openRef.current) {
+      // Dropdown is open → show the new item right away.
+      getNotifications()
+        .then(setNotifications)
+        .catch((err) => console.error("[notifications] refresh failed:", err));
+    }
+  }, []);
+  useRealtimeEvents(onRealtime);
+
+  // Close on outside click
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
+
+  async function handleOpen() {
+    setOpen(!open);
+    if (!open) {
+      setLoading(true);
+      try {
+        const data = await getNotifications();
+        setNotifications(data);
+      } catch { /* ignore */ }
+      setLoading(false);
+    }
+  }
+
+  async function handleMarkAllRead() {
+    await markAllAsRead();
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    setCount(0);
+    router.refresh();
+  }
+
+  // Xoá 1 dòng / mọi dòng đã đọc — lạc quan, lỗi thì trả lại. Số chưa đọc: SSE tự đếm lại khi có dòng bị xoá.
+  async function handleDelete(notif: Notification) {
+    const prev = notifications;
+    setNotifications((list) => list.filter((n) => n.id !== notif.id));
+    if (!notif.read) setCount((c) => Math.max(0, c - 1));
+    try {
+      await deleteNotification(notif.id);
+    } catch (err) {
+      setNotifications(prev);
+      if (!notif.read) setCount((c) => c + 1);
+      toast.error(actionErrorMessage(err, "Không xoá được thông báo"));
+    }
+  }
+
+  async function handleDeleteRead() {
+    const prev = notifications;
+    setNotifications((list) => list.filter((n) => !n.read));
+    try {
+      await deleteReadNotifications();
+      router.refresh();
+    } catch (err) {
+      setNotifications(prev);
+      toast.error(actionErrorMessage(err, "Không xoá được thông báo"));
+    }
+  }
+
+  async function handleClick(notif: Notification) {
+    if (!notif.read) {
+      await markAsRead(notif.id);
+      setNotifications((prev) => prev.map((n) => n.id === notif.id ? { ...n, read: true } : n));
+      setCount((c) => Math.max(0, c - 1));
+    }
+    setOpen(false);
+    if (notif.link) {
+      if (isAbsoluteUrl(notif.link)) {
+        window.open(notif.link, "_blank", "noopener,noreferrer");
+      } else {
+        router.push(notif.link);
+      }
+    }
+  }
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={handleOpen}
+        aria-label="Notifications"
+        className={`relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-slate-100 ${
+          count > 0 ? "text-slate-700" : "text-slate-500 hover:text-slate-700"
+        }`}
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0" />
+        </svg>
+        {count > 0 && (
+          <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white shadow-sm">
+            {count > 99 ? "99+" : count}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-[calc(100%+8px)] z-50 w-[360px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_40px_-8px_rgba(0,0,0,0.15)]">
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+            <h3 className="text-[14px] font-semibold text-slate-900">Notifications</h3>
+            <div className="flex items-center gap-2">
+              {count > 0 && (
+                <button
+                  onClick={handleMarkAllRead}
+                  className="text-[11px] font-medium text-blue-600 hover:text-blue-800"
+                >
+                  Mark all read
+                </button>
+              )}
+              {notifications.some((n) => n.read) && (
+                <button
+                  onClick={() => void handleDeleteRead()}
+                  className="text-[11px] font-medium text-slate-500 hover:text-rose-700"
+                >
+                  Xoá đã đọc
+                </button>
+              )}
+              <Link
+                href="/notifications"
+                onClick={() => setOpen(false)}
+                className="text-[11px] font-medium text-slate-500 hover:text-slate-700"
+              >
+                View all
+              </Link>
+            </div>
+          </div>
+
+          {/* List */}
+          <div className="max-h-[400px] overflow-y-auto">
+            {loading ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+              </div>
+            ) : notifications.length === 0 ? (
+              <div className="py-8 text-center text-[13px] text-slate-400">No notifications</div>
+            ) : (
+              notifications.slice(0, 10).map((notif) => (
+                <div key={notif.id} className={`group relative ${!notif.read ? "bg-blue-50/30" : ""}`} data-notification={notif.id}>
+                <button
+                  onClick={() => handleClick(notif)}
+                  className="flex w-full gap-3 py-3 pl-4 pr-10 text-left transition-colors hover:bg-slate-50"
+                >
+                  <div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${TYPE_ICON[notif.type] ?? "bg-slate-100 text-slate-500"}`}>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                      <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                    </svg>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className={`text-[12px] leading-snug ${!notif.read ? "font-semibold text-slate-900" : "text-slate-700"}`}>
+                      {notif.title}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-slate-500">{notif.message}</p>
+                    <p className="mt-1 text-[10px] text-slate-400">{formatDate(notif.createdAt)}</p>
+                  </div>
+                  {!notif.read && (
+                    <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-500" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDelete(notif)}
+                  aria-label={`Xoá thông báo: ${notif.title}`}
+                  title="Xoá"
+                  className="absolute right-2 top-2.5 flex h-6 w-6 items-center justify-center rounded-md text-slate-400 opacity-100 transition-opacity hover:bg-rose-50 hover:text-rose-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 sm:opacity-0 sm:group-hover:opacity-100"
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden>
+                      <path d="M18 6L6 18M6 6l12 12" />
+                    </svg>
+                </button>
+                </div>
+              ))
+            )}
+          </div>
+          <DesktopNotifyQuickToggle onNavigate={() => setOpen(false)} />
+        </div>
+      )}
+    </div>
+  );
+}

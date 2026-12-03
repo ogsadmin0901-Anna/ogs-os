@@ -1,0 +1,282 @@
+"use client";
+
+import { useEditor, EditorContent, type Editor } from "@tiptap/react";
+import { stripPastedColors } from "@/lib/paste-clean";
+import StarterKit from "@tiptap/starter-kit";
+import Placeholder from "@tiptap/extension-placeholder";
+import { Table } from "@tiptap/extension-table";
+import TableRow from "@tiptap/extension-table-row";
+import TableCell from "@tiptap/extension-table-cell";
+import TableHeader from "@tiptap/extension-table-header";
+import TaskList from "@tiptap/extension-task-list";
+import TaskItem from "@tiptap/extension-task-item";
+import Underline from "@tiptap/extension-underline";
+import TextAlign from "@tiptap/extension-text-align";
+import Highlight from "@tiptap/extension-highlight";
+import { Color } from "@tiptap/extension-color";
+import { TextStyle } from "@tiptap/extension-text-style";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import type { EditorUploadTarget } from "@/lib/rich-media";
+import { linkifyHtml } from "@/lib/linkify";
+import { useMediaOrigin } from "@/components/rich-text/media-origin";
+import { ImageLightbox } from "@/components/rich-text/image-lightbox";
+import { SAFE_REL, SafeLink, createSafeImage, createVideo } from "@/components/rich-text/media-extensions";
+import { UploadPlaceholder } from "@/components/rich-text/upload-placeholder";
+import { editorUploadState, insertEditorFiles, pastedFiles } from "@/components/rich-text/editor-uploads";
+import { InsertMediaButton } from "@/components/rich-text/insert-media-button";
+
+interface Props {
+  value: string;
+  onChange?: (html: string) => void;
+  placeholder?: string;
+  autoFocus?: boolean;
+  readOnly?: boolean;
+  /**
+   * Thực thể nhận ảnh / tệp dán, kéo thả hoặc chọn bằng nút "Chèn ảnh/tệp" (upload theo quyền SỬA thực thể đó).
+   * null = thực thể chưa lưu (form tạo mới) → nút mờ + nhắc "Lưu trước…"; bỏ trống = ô soạn thảo không nhận file.
+   */
+  upload?: EditorUploadTarget | null;
+}
+
+/** Ảnh / video / chip tệp trong nội dung (chip: link có class "rte-file" — xem lib/rich-media). */
+const MEDIA_CONTENT_CLASS = [
+  "[&_a.rte-file]:inline-flex [&_a.rte-file]:max-w-full [&_a.rte-file]:items-center [&_a.rte-file]:rounded-md",
+  "[&_a.rte-file]:border [&_a.rte-file]:border-slate-200 [&_a.rte-file]:bg-slate-50 [&_a.rte-file]:px-1.5 [&_a.rte-file]:py-0.5",
+  "[&_a.rte-file]:font-medium [&_a.rte-file]:text-slate-700 [&_a.rte-file]:no-underline [&_a.rte-file]:transition-colors",
+  "[&_a.rte-file:hover]:border-blue-300 [&_a.rte-file:hover]:bg-blue-50 [&_a.rte-file:hover]:text-blue-700",
+  "[&_.ProseMirror-selectednode]:outline-2 [&_.ProseMirror-selectednode]:outline-offset-2 [&_.ProseMirror-selectednode]:outline-blue-400",
+].join(" ");
+
+/** Chế độ xem nằm trong <button> "bấm để sửa": bấm link / chip tệp / video thì KHÔNG mở chế độ sửa. */
+function keepMediaClicks(event: MouseEvent<HTMLDivElement>) {
+  if ((event.target as Element).closest("a[href], video")) event.stopPropagation();
+}
+
+function stripEmptyHtml(html: string): string {
+  if (!html) return "";
+  // Only strip trailing empty <p> tags and trailing <br> tags (not mid-content),
+  // preserving any intentional spacing inside the document.
+  let out = html.trim();
+  // Remove one or more trailing empty <p>…</p> at the very end (repeatedly)
+  while (/<p(\s[^>]*)?>\s*(&nbsp;|<br\s*\/?>|\s)*\s*<\/p>\s*$/i.test(out)) {
+    out = out.replace(/<p(\s[^>]*)?>\s*(&nbsp;|<br\s*\/?>|\s)*\s*<\/p>\s*$/i, "").trim();
+  }
+  // Strip trailing standalone <br>s
+  out = out.replace(/(?:<br\s*\/?>\s*)+$/i, "").trim();
+  return out;
+}
+
+export function RichTextEditor({ value, onChange, placeholder = "Add a description...", autoFocus = false, readOnly = false, upload }: Props) {
+  // Chế độ xem: URL gõ / dán thành chữ thường cũng thành link bấm được (mở tab mới) — linkify.ts; HTML vẫn qua SafeLink.
+  const normalizedValue = readOnly ? linkifyHtml(stripEmptyHtml(value)) : value;
+  const origin = useMediaOrigin();
+  const [zoomed, setZoomed] = useState<{ src: string; alt: string } | null>(null);
+  const closeZoom = useCallback(() => setZoomed(null), []);
+  const mediaExtensions = useMemo(() => [createSafeImage(origin), createVideo(origin)], [origin]);
+  // Handler dán / thả được gắn 1 lần lúc tạo editor → đọc thực thể đích mới nhất qua ref.
+  const uploadRef = useRef(upload);
+  useEffect(() => {
+    uploadRef.current = upload;
+  }, [upload]);
+  const editorRef = useRef<Editor | null>(null);
+  const editor = useEditor({
+    immediatelyRender: false,
+    editable: !readOnly,
+    extensions: [
+      // StarterKit v3 đã gồm Link + Underline → tắt bản của nó, dùng SafeLink / Underline bên dưới (tránh trùng tên
+      // extension: thuộc tính của 2 bản "link" trộn nhau → class / href lọt qua bộ lọc).
+      StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: false, underline: false }),
+      Underline,
+      SafeLink.configure({ openOnClick: false, HTMLAttributes: { class: "text-blue-600 underline", target: "_blank", rel: SAFE_REL } }),
+      ...mediaExtensions,
+      UploadPlaceholder,
+      Table.configure({ resizable: true, HTMLAttributes: { class: "border-collapse w-full my-3" } }),
+      TableRow,
+      TableHeader.configure({ HTMLAttributes: { class: "border border-slate-300 bg-slate-100 px-2 py-1 font-semibold text-left" } }),
+      TableCell.configure({ HTMLAttributes: { class: "border border-slate-300 px-2 py-1" } }),
+      TaskList.configure({ HTMLAttributes: { class: "list-none pl-0" } }),
+      TaskItem.configure({ nested: true, HTMLAttributes: { class: "flex gap-2 items-start [&>label]:mt-1" } }),
+      TextAlign.configure({ types: ["heading", "paragraph"] }),
+      Highlight.configure({ multicolor: true }),
+      TextStyle,
+      Color,
+      Placeholder.configure({ placeholder }),
+    ],
+    content: normalizedValue,
+    autofocus: autoFocus ? "end" : false,
+    editorProps: {
+      // Dán từ nơi khác: bỏ màu chữ / màu nền mang theo (vd chữ xám nhạt khi chép từ chat) — lib/paste-clean.ts.
+      transformPastedHTML: stripPastedColors,
+      handlePaste(view, event) {
+        const files = pastedFiles(event.clipboardData);
+        if (files.length === 0 || !editorRef.current) return false;
+        event.preventDefault();
+        insertEditorFiles(editorRef.current, uploadRef.current, files, view.state.selection.from);
+        return true;
+      },
+      handleDrop(view, event, _slice, moved) {
+        const files = Array.from(event.dataTransfer?.files ?? []);
+        if (moved || files.length === 0 || !editorRef.current) return false;
+        event.preventDefault();
+        const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.from;
+        insertEditorFiles(editorRef.current, uploadRef.current, files, pos);
+        return true;
+      },
+      attributes: {
+        class: `prose prose-sm max-w-none ${MEDIA_CONTENT_CLASS} ${readOnly ? "[&_p]:my-0 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0" : "min-h-[140px] px-3 py-2"} focus:outline-none text-[13px] [&_p.is-editor-empty:first-child::before]:text-slate-400 [&_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_p.is-editor-empty:first-child::before]:float-left [&_p.is-editor-empty:first-child::before]:pointer-events-none [&_p.is-editor-empty:first-child::before]:h-0`,
+      },
+    },
+    onUpdate({ editor }) {
+      onChange?.(editor.getHTML());
+    },
+  });
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
+
+  useEffect(() => {
+    if (editor && normalizedValue !== editor.getHTML()) {
+      editor.commands.setContent(normalizedValue, { emitUpdate: false });
+    }
+  }, [normalizedValue, editor]);
+
+  if (!editor) return null;
+
+  if (readOnly) {
+    return (
+      <div
+        className="[&_img]:cursor-zoom-in"
+        onClick={(event) => {
+          // Bấm ảnh → xem ảnh to (không mở chế độ sửa của khung chứa).
+          const img = (event.target as Element).closest("img");
+          if (img instanceof HTMLImageElement && img.src) {
+            event.stopPropagation();
+            setZoomed({ src: img.src, alt: img.alt });
+            return;
+          }
+          keepMediaClicks(event);
+        }}
+      >
+        <EditorContent editor={editor} />
+        {zoomed && <ImageLightbox src={zoomed.src} alt={zoomed.alt} onClose={closeZoom} />}
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-md border border-slate-300 bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition">
+      <Toolbar editor={editor} upload={upload} />
+      <EditorContent editor={editor} />
+    </div>
+  );
+}
+
+const TEXT_COLORS = [
+  { name: "Default", value: "" },
+  { name: "Slate", value: "#475569" },
+  { name: "Red", value: "#ef4444" },
+  { name: "Orange", value: "#f97316" },
+  { name: "Amber", value: "#f59e0b" },
+  { name: "Green", value: "#22c55e" },
+  { name: "Blue", value: "#3b82f6" },
+  { name: "Violet", value: "#8b5cf6" },
+];
+
+const HIGHLIGHT_COLORS = [
+  { name: "None", value: "" },
+  { name: "Yellow", value: "#fef08a" },
+  { name: "Green", value: "#bbf7d0" },
+  { name: "Blue", value: "#bfdbfe" },
+  { name: "Pink", value: "#fbcfe8" },
+  { name: "Red", value: "#fecaca" },
+];
+
+function Toolbar({ editor, upload }: { editor: Editor; upload: EditorUploadTarget | null | undefined }) {
+  const Btn = ({ active, disabled, onClick, title, children }: { active?: boolean; disabled?: boolean; onClick: () => void; title: string; children: React.ReactNode }) => (
+    <button type="button" onClick={onClick} title={title} disabled={disabled}
+      className={`flex h-7 min-w-[28px] items-center justify-center rounded px-1.5 text-[12px] font-semibold transition-colors ${active ? "bg-blue-100 text-blue-700" : "text-slate-600 hover:bg-slate-100"} ${disabled ? "opacity-30 cursor-not-allowed" : ""}`}>
+      {children}
+    </button>
+  );
+
+  const Sep = () => <div className="mx-1 h-4 w-px bg-slate-200" />;
+
+  function setLink() {
+    const prev = editor.getAttributes("link").href ?? "";
+    const url = window.prompt("URL", prev);
+    if (url === null) return;
+    if (url === "") editor.chain().focus().unsetLink().run();
+    else editor.chain().focus().setLink({ href: url }).run();
+  }
+
+  return (
+    <div className="flex items-center gap-0.5 border-b border-slate-200 px-2 py-1.5 flex-wrap bg-slate-50/50">
+      {/* Text style */}
+      <Btn title="Heading 1" active={editor.isActive("heading", { level: 1 })} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}>H1</Btn>
+      <Btn title="Heading 2" active={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>H2</Btn>
+      <Btn title="Heading 3" active={editor.isActive("heading", { level: 3 })} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>H3</Btn>
+      <Sep />
+
+      {/* Marks */}
+      <Btn title="Bold (⌘B)" active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}><span className="font-bold">B</span></Btn>
+      <Btn title="Italic (⌘I)" active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}><span className="italic">I</span></Btn>
+      <Btn title="Underline (⌘U)" active={editor.isActive("underline")} onClick={() => editor.chain().focus().toggleUnderline().run()}><span className="underline">U</span></Btn>
+      <Btn title="Strike" active={editor.isActive("strike")} onClick={() => editor.chain().focus().toggleStrike().run()}><span className="line-through">S</span></Btn>
+      <Btn title="Inline code" active={editor.isActive("code")} onClick={() => editor.chain().focus().toggleCode().run()}>{`</>`}</Btn>
+
+      {/* Color */}
+      <div className="relative group">
+        <Btn title="Text color" onClick={() => {}}><span style={{ borderBottom: `2px solid ${editor.getAttributes("textStyle").color || "#475569"}` }}>A</span></Btn>
+        <div className="hidden group-hover:flex absolute left-0 top-full z-50 mt-1 gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
+          {TEXT_COLORS.map((c) => (
+            <button key={c.value || "default"} type="button" onClick={() => c.value ? editor.chain().focus().setColor(c.value).run() : editor.chain().focus().unsetColor().run()}
+              title={c.name} className="h-5 w-5 rounded border border-slate-200 hover:scale-110 transition-transform"
+              style={{ background: c.value || "#fff", color: c.value || "#475569", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700 }}>
+              {!c.value && "×"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Highlight */}
+      <div className="relative group">
+        <Btn title="Highlight" active={editor.isActive("highlight")} onClick={() => {}}>🖍</Btn>
+        <div className="hidden group-hover:flex absolute left-0 top-full z-50 mt-1 gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
+          {HIGHLIGHT_COLORS.map((c) => (
+            <button key={c.value || "none"} type="button" onClick={() => c.value ? editor.chain().focus().toggleHighlight({ color: c.value }).run() : editor.chain().focus().unsetHighlight().run()}
+              title={c.name} className="h-5 w-5 rounded border border-slate-200 hover:scale-110 transition-transform"
+              style={{ background: c.value || "#fff" }}>
+              {!c.value && <span className="text-[10px] text-slate-400">×</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Sep />
+
+      {/* Lists */}
+      <Btn title="Bullet list" active={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}>•</Btn>
+      <Btn title="Ordered list" active={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}>1.</Btn>
+      <Btn title="Task list" active={editor.isActive("taskList")} onClick={() => editor.chain().focus().toggleTaskList().run()}>☑</Btn>
+      <Btn title="Quote" active={editor.isActive("blockquote")} onClick={() => editor.chain().focus().toggleBlockquote().run()}>&ldquo;</Btn>
+      <Btn title="Code block" active={editor.isActive("codeBlock")} onClick={() => editor.chain().focus().toggleCodeBlock().run()}>{"{}"}</Btn>
+      <Sep />
+
+      {/* Align */}
+      <Btn title="Align left" active={editor.isActive({ textAlign: "left" })} onClick={() => editor.chain().focus().setTextAlign("left").run()}>⇤</Btn>
+      <Btn title="Align center" active={editor.isActive({ textAlign: "center" })} onClick={() => editor.chain().focus().setTextAlign("center").run()}>↔</Btn>
+      <Btn title="Align right" active={editor.isActive({ textAlign: "right" })} onClick={() => editor.chain().focus().setTextAlign("right").run()}>⇥</Btn>
+      <Sep />
+
+      {/* Insert */}
+      <Btn title="Link" active={editor.isActive("link")} onClick={setLink}>🔗</Btn>
+      <InsertMediaButton state={editorUploadState(upload)} onFiles={(files) => insertEditorFiles(editor, upload, files, editor.state.selection.from)} />
+      <Btn title="Insert table" onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>▦</Btn>
+      <Btn title="Horizontal rule" onClick={() => editor.chain().focus().setHorizontalRule().run()}>―</Btn>
+      <Sep />
+
+      {/* History */}
+      <Btn title="Undo (⌘Z)" disabled={!editor.can().undo()} onClick={() => editor.chain().focus().undo().run()}>↶</Btn>
+      <Btn title="Redo (⌘⇧Z)" disabled={!editor.can().redo()} onClick={() => editor.chain().focus().redo().run()}>↷</Btn>
+    </div>
+  );
+}

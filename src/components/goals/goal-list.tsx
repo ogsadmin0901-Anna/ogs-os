@@ -1,0 +1,292 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Input } from "@/components/ui/input";
+import { CustomSelect } from "@/components/custom-select";
+import { personOption } from "@/components/ui/person-option";
+import { GoalCreateDialog } from "@/components/goals/goal-create-dialog";
+import { KrDialog } from "@/components/goals/kr-dialog";
+import { EmptyState, GoalRow, PlusIcon, type GoalRef, type RowActions } from "@/components/goals/goal-list-rows";
+import { GOAL_STATUSES, GOAL_STATUS_META } from "@/lib/goal-status";
+import {
+  ALL,
+  EMPTY_FILTERS,
+  NONE,
+  OPEN,
+  collectOwners,
+  collectProducts,
+  collectQuarters,
+  countGoals,
+  countMatched,
+  filterGoalTree,
+  isFiltering,
+  type GoalTreeFilters,
+} from "@/lib/goal-tree-filter";
+import type { GoalKrItem, GoalListNode, GoalPickerOption } from "@/lib/goal-types";
+
+interface Option {
+  id: string;
+  name: string;
+  avatarUrl?: string | null;
+}
+
+export interface GoalListProps {
+  nodes: GoalListNode[];
+  users: Option[];
+  products: Option[];
+  goalOptions: GoalPickerOption[];
+  currentUserId: string;
+  canCreate: boolean;
+  /** goals.edit (ADMIN luôn có): sửa / xoá update của người khác. Sửa / xoá goal theo cờ canEdit / canDelete của node. */
+  canEditOthers: boolean;
+  /** Mở sẵn popup tạo goal (link "/goals?create=1"). */
+  openCreate?: boolean;
+  /** Bộ lọc đọc từ URL (?q=&owner=&status=&product=&quarter=). */
+  initialFilters?: Partial<GoalTreeFilters>;
+  /**
+   * Bộ lọc mặc định của màn (EXC-1949: tab OKRs ở /leaderboard mặc định quý hiện tại). Không truyền = như /goals ("Tất cả").
+   * Giá trị bằng mặc định thì không ghi lên URL; khác mặc định (kể cả "all") thì ghi để tải lại / chia sẻ link giữ đúng lọc.
+   * Quý mặc định luôn có trong ô quý dù chưa có goal. Các tham số khác trên URL (vd ?tab=okr) giữ nguyên.
+   */
+  defaultFilters?: Partial<GoalTreeFilters>;
+}
+
+// Bộ lọc ↔ query string: giữ lọc khi bấm Back / chia sẻ link. owner = "me" cho chính mình.
+const FILTER_PARAMS: Record<keyof GoalTreeFilters, string> = {
+  query: "q",
+  ownerId: "owner",
+  status: "status",
+  productId: "product",
+  quarter: "quarter",
+};
+
+// Lưu id KR (không lưu bản sao) → popup đọc KR mới nhất sau router.refresh().
+type KrDialogState = { goal: GoalRef; krId: string | null };
+
+function findKr(nodes: GoalListNode[], goalId: string, krId: string): GoalKrItem | null {
+  for (const n of nodes) {
+    if (n.id === goalId) return n.keyResults.find((k) => k.id === krId) ?? null;
+    const hit = findKr(n.children, goalId, krId);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+export function GoalList({
+  nodes,
+  users,
+  products,
+  goalOptions,
+  currentUserId,
+  canCreate,
+  canEditOthers,
+  openCreate,
+  initialFilters,
+  defaultFilters,
+}: GoalListProps) {
+  const baseline = useMemo<GoalTreeFilters>(() => ({ ...EMPTY_FILTERS, ...defaultFilters }), [defaultFilters]);
+  const [filters, setFilters] = useState<GoalTreeFilters>(() => ({ ...baseline, ...initialFilters }));
+  // Theo dõi goal ĐANG THU GỌN (mặc định mở hết) → goal con / KR mới thêm hiện ra ngay.
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const [createFor, setCreateFor] = useState<{ parentId: string | null } | null>(
+    openCreate && canCreate ? { parentId: null } : null,
+  );
+  const [krDialog, setKrDialog] = useState<KrDialogState | null>(null);
+
+  // Đồng bộ bộ lọc lên URL (replaceState: không gọi lại server); bỏ ?create=1 sau khi đã mở popup.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    for (const key of Object.keys(FILTER_PARAMS) as (keyof GoalTreeFilters)[]) {
+      const value = filters[key].trim();
+      if (!value || value === baseline[key].trim()) url.searchParams.delete(FILTER_PARAMS[key]);
+      else url.searchParams.set(FILTER_PARAMS[key], key === "ownerId" && value === currentUserId ? "me" : value);
+    }
+    url.searchParams.delete("create");
+    if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+  }, [filters, currentUserId, baseline]);
+
+  const owners = useMemo(() => collectOwners(nodes), [nodes]);
+  const productOptions = useMemo(() => collectProducts(nodes), [nodes]);
+  const quarters = useMemo(() => collectQuarters(nodes, [baseline.quarter]), [nodes, baseline.quarter]);
+  const visible = useMemo(() => filterGoalTree(nodes, filters), [nodes, filters]);
+  const dialogKr = krDialog?.krId ? findKr(nodes, krDialog.goal.id, krDialog.krId) : null;
+  const total = useMemo(() => countGoals(nodes), [nodes]);
+  const filtering = isFiltering(filters);
+  const shown = filtering ? countMatched(visible) : total;
+
+  const setFilter = <K extends keyof GoalTreeFilters>(key: K) => (value: GoalTreeFilters[K]) =>
+    setFilters((f) => ({ ...f, [key]: value }));
+
+  const toggle = useCallback((id: string) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const actions: RowActions = {
+    // Đang lọc → luôn mở để thấy goal khớp bên dưới ngữ cảnh.
+    isOpen: (id) => filtering || !collapsed.has(id),
+    toggle,
+    canCreate,
+    onAddChild: (parentId) => setCreateFor({ parentId }),
+    onAddKr: (goal) => setKrDialog({ goal, krId: null }),
+    onOpenKr: (goal, kr) => setKrDialog({ goal, krId: kr.id }),
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Goals</h1>
+          <p className="mt-1 text-[14px] text-slate-500">
+            Mục tiêu nhập tay — chấm điểm tiến độ như Jira, chia Key Result, gắn với các Epic
+          </p>
+        </div>
+        {canCreate && (
+          <button
+            type="button"
+            onClick={() => setCreateFor({ parentId: null })}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
+          >
+            <PlusIcon />
+            Tạo goal
+          </button>
+        )}
+      </div>
+
+      {/* Thanh lọc — cùng kiểu Timeline */}
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/60 bg-white p-3 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+        <div className="relative w-full sm:w-[220px]">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" className="absolute left-2 top-1/2 -translate-y-1/2" aria-hidden><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
+          <Input
+            placeholder="Tìm goal hoặc KR…"
+            aria-label="Tìm goal hoặc KR"
+            value={filters.query}
+            onChange={(e) => setFilter("query")(e.target.value)}
+            className="h-8 pl-7 text-[12px]"
+          />
+        </div>
+        <CustomSelect
+          variant="filter"
+          label="Phụ trách"
+          value={filters.ownerId}
+          onChange={setFilter("ownerId")}
+          options={[
+            { value: ALL, label: "Tất cả" },
+            { value: currentUserId, label: "Của tôi (goal + KR)" },
+            ...owners.filter((o) => o.id !== currentUserId).map((o) => personOption(o)),
+            { value: NONE, label: "Goal chưa gán" },
+          ]}
+        />
+        <CustomSelect
+          variant="filter"
+          label="Trạng thái"
+          value={filters.status}
+          onChange={setFilter("status")}
+          options={[
+            { value: ALL, label: "Tất cả" },
+            { value: OPEN, label: "Đang theo dõi (chưa xong/huỷ)" },
+            ...GOAL_STATUSES.map((s) => ({ value: s, label: `${GOAL_STATUS_META[s].label} — ${GOAL_STATUS_META[s].hint}` })),
+          ]}
+        />
+        {productOptions.length > 0 && (
+          <CustomSelect
+            variant="filter"
+            label="Sản phẩm"
+            value={filters.productId}
+            onChange={setFilter("productId")}
+            options={[
+              { value: ALL, label: "Tất cả" },
+              ...productOptions.map((p) => ({ value: p.id, label: p.name })),
+              { value: NONE, label: "Không gắn sản phẩm" },
+            ]}
+          />
+        )}
+        {quarters.length > 0 && (
+          <CustomSelect
+            variant="filter"
+            label="Ngày mục tiêu"
+            value={filters.quarter}
+            onChange={setFilter("quarter")}
+            options={[
+              { value: ALL, label: "Mọi thời điểm" },
+              ...quarters.map((q) => ({ value: q, label: q })),
+              { value: NONE, label: "Chưa đặt ngày" },
+            ]}
+          />
+        )}
+        {filtering && (
+          <button
+            type="button"
+            onClick={() => setFilters(EMPTY_FILTERS)}
+            className="h-8 rounded-md px-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50"
+          >
+            Xoá lọc
+          </button>
+        )}
+        <span className="ml-auto text-[12px] text-slate-500" aria-live="polite">
+          {filtering ? `${shown} / ${total} goal` : `${total} goal`}
+        </span>
+      </div>
+
+      {/* Bảng cây goal */}
+      <div className="rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]" role="list" aria-label="Danh sách goal">
+        <div className="hidden items-center gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 md:flex">
+          <span className="min-w-0 flex-1">Goal</span>
+          <span className="w-[136px] shrink-0">Trạng thái</span>
+          <span className="w-[92px] shrink-0">Ngày mục tiêu</span>
+          <span className="w-[64px] shrink-0 text-center">PIC</span>
+          <span className="hidden w-[48px] shrink-0 text-center lg:block">Epic</span>
+          <span className="hidden w-[92px] shrink-0 xl:block">Cập nhật</span>
+        </div>
+
+        {visible.length === 0 ? (
+          <EmptyState filtering={filtering} canCreate={canCreate} onCreate={() => setCreateFor({ parentId: null })} onClear={() => setFilters(EMPTY_FILTERS)} />
+        ) : (
+          visible.map((n) => <GoalRow key={n.id} node={n} depth={0} actions={actions} />)
+        )}
+
+        {canCreate && visible.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setCreateFor({ parentId: null })}
+            className="flex w-full items-center gap-2 rounded-b-xl border-t border-dashed border-slate-200 px-4 py-2.5 text-[13px] font-medium text-slate-500 transition-colors hover:bg-blue-50/40 hover:text-blue-600"
+          >
+            <PlusIcon />
+            Tạo goal
+          </button>
+        )}
+      </div>
+
+      {createFor && (
+        <GoalCreateDialog
+          onClose={() => setCreateFor(null)}
+          users={users}
+          products={products}
+          goalOptions={goalOptions}
+          currentUserId={currentUserId}
+          defaultParentId={createFor.parentId}
+          openAfterCreate={createFor.parentId == null}
+        />
+      )}
+      {krDialog && (krDialog.krId == null || dialogKr) && (
+        <KrDialog
+          key={krDialog.krId ?? `new-${krDialog.goal.id}`}
+          goalId={krDialog.goal.id}
+          goalTitle={krDialog.goal.title}
+          kr={dialogKr}
+          users={users}
+          // KR đã có: cờ của chính KR (sửa được goal, hoặc PIC của KR); KR mới / xoá KR = sửa goal.
+          canEdit={dialogKr ? dialogKr.canEdit : krDialog.goal.canEdit}
+          canDelete={krDialog.goal.canEdit}
+          currentUserId={currentUserId}
+          canEditOthers={canEditOthers}
+          onClose={() => setKrDialog(null)}
+        />
+      )}
+    </div>
+  );
+}

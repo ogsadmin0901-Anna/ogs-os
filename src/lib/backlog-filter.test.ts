@@ -1,0 +1,74 @@
+// node:test — chạy: npx tsx --test src/lib/backlog-filter.test.ts
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  backlogFiltersToSearch,
+  collectManagers,
+  countActiveFilters,
+  EMPTY_BACKLOG_FILTERS,
+  matchesBacklogFilters,
+  NO_ASSIGNEE,
+  parseBacklogFilters,
+  effectiveProduct,
+} from "@/lib/backlog-filter";
+
+const P1 = { id: "p1", name: "Bảng điểm" };
+const P2 = { id: "p2", name: "Arena App" };
+
+test("effectiveProduct: sản phẩm của chính việc trước, chưa gắn → theo Epic cha, không có → null", () => {
+  // US / Task không thuộc epic nào vẫn có sản phẩm (owner 2026-10-30)
+  assert.deepEqual(effectiveProduct({ product: P1, parent: null }), P1);
+  // Có epic: việc tự gắn sản phẩm khác → sản phẩm của việc
+  assert.deepEqual(effectiveProduct({ product: P2, parent: { id: "e1", product: P1 } }), P2);
+  // Chưa gắn → thừa hưởng từ epic
+  assert.deepEqual(effectiveProduct({ product: null, parent: { id: "e1", product: P1 } }), P1);
+  assert.equal(effectiveProduct({ product: null, parent: null }), null);
+});
+
+const row = (manager: { id: string; name: string } | null, subManagers: ({ id: string; name: string } | null)[] = []) => ({
+  title: "Việc",
+  assignee: null,
+  parent: null,
+  release: null,
+  workItemType: null,
+  manager,
+  subtasks: subManagers.map((m) => ({ assignee: null, manager: m })),
+});
+const LAN = { id: "u-lan", name: "Lan" };
+const AN = { id: "u-an", name: "An" };
+
+test("Người phụ trách: lọc theo người phụ trách của việc + của subtask; 'none' = việc chưa chọn", () => {
+  const f = { ...EMPTY_BACKLOG_FILTERS, managers: ["u-lan"] };
+  assert.equal(matchesBacklogFilters(row(LAN), f), true);
+  assert.equal(matchesBacklogFilters(row(AN), f), false);
+  assert.equal(matchesBacklogFilters(row(AN, [LAN]), f), true);
+  assert.equal(matchesBacklogFilters(row(null), { ...EMPTY_BACKLOG_FILTERS, managers: [NO_ASSIGNEE] }), true);
+  assert.equal(matchesBacklogFilters(row(LAN), { ...EMPTY_BACKLOG_FILTERS, managers: [NO_ASSIGNEE] }), false);
+  assert.equal(countActiveFilters(f), 1);
+});
+
+test("Người phụ trách trên URL: ?manager=me ↔ 'Việc tôi phụ trách'; nhiều người ghi id thật", () => {
+  const parsed = parseBacklogFilters({ manager: "me,u-an" }, "u-me");
+  assert.deepEqual(parsed.managers, ["u-me", "u-an"]);
+  assert.equal(backlogFiltersToSearch("", { ...EMPTY_BACKLOG_FILTERS, managers: ["u-me"] }, "u-me"), "?manager=me");
+  assert.equal(backlogFiltersToSearch("?x=1", { ...EMPTY_BACKLOG_FILTERS, managers: ["u-me", "u-an"] }, "u-me"), "?x=1&manager=u-me%2Cu-an");
+  assert.equal(backlogFiltersToSearch("?manager=me", EMPTY_BACKLOG_FILTERS, "u-me"), "");
+});
+
+test("collectManagers: người phụ trách của việc + subtask, không trùng, người xem đứng đầu", () => {
+  const people = collectManagers([row(LAN, [AN]), row(null, [LAN]), row({ id: "u-me", name: "Tôi" })], "u-me");
+  assert.deepEqual(people.map((p) => p.id), ["u-me", "u-an", "u-lan"]);
+});
+
+test("bộ lọc Giai đoạn: URL ?stage= ↔ bộ lọc, nhiều giá trị là OR, 'none' = việc thường không agent", () => {
+  const f = parseBacklogFilters({ stage: "release,none" }, null);
+  assert.deepEqual(f.stages, ["release", "none"]);
+  assert.equal(countActiveFilters(f), 1);
+  assert.equal(backlogFiltersToSearch("", f, null), "?stage=release%2Cnone");
+  const base = { title: "Việc", assignee: null, parent: null, release: null, workItemType: null };
+  assert.equal(matchesBacklogFilters({ ...base, workStage: { key: "release" } }, f), true);
+  assert.equal(matchesBacklogFilters({ ...base, workStage: null }, f), true);
+  assert.equal(matchesBacklogFilters({ ...base }, f), true);
+  assert.equal(matchesBacklogFilters({ ...base, workStage: { key: "doing" } }, f), false);
+  assert.equal(matchesBacklogFilters({ ...base, workStage: { key: "doing" } }, EMPTY_BACKLOG_FILTERS), true);
+});

@@ -1,0 +1,81 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getWorkItem } from "@/actions/work-items";
+import { getSpaceMembers, getWorkItemTypes, getSpace } from "@/actions/spaces";
+import { withAgentsLast } from "@/lib/system-users-server";
+import { getEpics } from "@/actions/epics";
+import { getSprints } from "@/actions/sprints";
+import { getReleases } from "@/actions/releases";
+import { WorkItemDetailPanel } from "@/components/spaces/work-item-detail-panel";
+import { WorkItemSpec } from "@/components/spaces/work-item-spec";
+import { requireAuth } from "@/lib/require-auth";
+import { myProjectItemIds } from "@/lib/projects/project-item-access";
+
+export default async function WorkItemDetailPage({ params }: { params: Promise<{ spaceId: string; itemId: string }> }) {
+  const { spaceId, itemId } = await params;
+  const [item, members, epics, workItemTypes, space, sprints, releases] = await Promise.all([
+    getWorkItem(itemId),
+    getSpaceMembers(spaceId).then(withAgentsLast),
+    // Ô chọn Epic của panel việc mở thẳng: gồm Epic PO đề xuất chưa duyệt (việc có thể đang nằm trong đó).
+    getEpics({ spaceId, includeProposals: true }),
+    getWorkItemTypes(spaceId),
+    getSpace(spaceId),
+    getSprints(spaceId),
+    getReleases(spaceId),
+  ]);
+
+  if (!item) return notFound();
+  // Việc thuộc dự án người xem là PIC / người tạo / người tham gia → mở ô sửa như việc của mình (server vẫn kiểm — workItemDeniedReason).
+  const session = await requireAuth();
+  const projectEditor = (await myProjectItemIds(session.user.id, [{ id: item.id, parentId: item.parentId }])).has(item.id);
+
+  const spaceKey = space?.key ?? "";
+  // Ô người làm có nhóm "Agent" (bot AI, isAgent) dưới người thật.
+  const memberList = members.map((m) => ({ id: m.id, name: m.name, avatarUrl: m.avatarUrl ?? null, isAgent: m.isAgent }));
+  const epicList = epics.map((e: { id: string; title: string }) => ({ id: e.id, title: e.title }));
+  const sprintList = sprints.map((s: { id: string; name: string }) => ({ id: s.id, name: s.name }));
+  const releaseList = releases.map((r: { id: string; name: string }) => ({ id: r.id, name: r.name }));
+  const specHtml = (item as unknown as { specHtml: string | null }).specHtml ?? null;
+  const taskNumber = (item as unknown as { taskNumber: number | null }).taskNumber;
+  const itemKey = taskNumber && spaceKey ? `${spaceKey}-${taskNumber}` : null;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-1.5 text-[13px] text-slate-500">
+        <Link
+          href={`/spaces/${spaceId}`}
+          className="inline-flex items-center gap-1.5 font-medium text-slate-600 transition-colors hover:text-blue-600"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M19 12H5M12 19l-7-7 7-7" />
+          </svg>
+          <span>{space?.name ?? "Space"}</span>
+          {spaceKey && <span className="font-mono text-[11px] font-semibold text-slate-400">{spaceKey}</span>}
+        </Link>
+        {itemKey && (
+          <>
+            <span className="text-slate-300">/</span>
+            <span className="font-mono text-[11px] font-semibold text-slate-500">{itemKey}</span>
+          </>
+        )}
+      </div>
+      <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <WorkItemDetailPanel
+          item={item as unknown as Parameters<typeof WorkItemDetailPanel>[0]["item"]}
+          members={memberList}
+          epics={epicList}
+          workItemTypes={workItemTypes}
+          sprints={sprintList}
+          releases={releaseList}
+          spaceId={spaceId}
+          spaceKey={spaceKey}
+          projectEditor={projectEditor}
+        />
+      </div>
+
+      <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-5">
+        <WorkItemSpec workItemId={itemId} spaceId={spaceId} initialHtml={specHtml} />
+      </div>
+    </div>
+  );
+}

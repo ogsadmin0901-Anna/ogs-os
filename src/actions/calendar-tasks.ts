@@ -1,0 +1,95 @@
+"use server";
+
+import { closeSubtaskPipelineOnDone } from "@/lib/agent/close-on-done";
+import { revalidatePath } from "next/cache";
+import type { WorkItemStatus } from "@prisma/client";
+import { db } from "@/lib/db";
+import { ActionError } from "@/lib/action-error";
+import { updateWorkItem } from "@/actions/work-items";
+import { completeParentIfChecklistDone } from "@/lib/work-item-auto-done";
+import { logSubtaskChanges } from "@/lib/subtask-activity";
+import { parseInput } from "@/lib/validations/goal";
+import { calendarTaskDetailSchema, calendarTaskStatusSchema } from "@/lib/validations/time-block";
+import { requireCalendarAccess } from "@/lib/time-block-access";
+import {
+  buildCalendarTaskDetail,
+  canEditCalendarTask,
+  findTaskEvents,
+  loadCalendarTask,
+  TASK_READ_ONLY,
+} from "@/lib/calendar-task-detail";
+import type { CalendarTaskDetail, CalendarTaskPlan, CalendarTaskRef } from "@/lib/time-block-types";
+
+// Việc trên Calendar cá nhân: xem tiến độ / checklist / Ước lượng – Đã làm – Còn lại – Sắp tới, đổi
+// trạng thái việc và tick checklist (subtask). Server action = endpoint POST public → mọi hàm tự validate (zod) +
+// kiểm quyền: xem = space của việc truy cập được + security level; sửa = việc của mình ("Sửa việc của mình") hoặc
+// "Sửa việc của người khác" của space đó (canEditCalendarTask).
+// Truy vấn: src/lib/calendar-task-detail.ts · số liệu thời gian: src/lib/time-block-task-minutes.ts.
+
+const CALENDAR_PATH = "/calendar";
+
+/** Chi tiết 1 việc (work item / subtask). */
+export async function getCalendarTaskDetail(input: { task: CalendarTaskRef }): Promise<CalendarTaskDetail> {
+  const { task } = parseInput(calendarTaskDetailSchema, input);
+  const access = await requireCalendarAccess();
+  return buildCalendarTaskDetail(access, await loadCalendarTask(access, task));
+}
+
+/**
+ * Mốc thời gian đã xếp lên Calendar của 1 việc — mục "Kế hoạch" trong panel work item / subtask (Backlog). Thêm / xoá
+ * mốc đi qua createTimeBlock / deleteTimeBlock (src/actions/time-blocks.ts) → cùng luật quyền, thông báo, Google Meet.
+ */
+export async function getCalendarTaskPlan(input: { task: CalendarTaskRef }): Promise<CalendarTaskPlan> {
+  const { task } = parseInput(calendarTaskDetailSchema, input);
+  const access = await requireCalendarAccess();
+  return findTaskEvents(access, await loadCalendarTask(access, task));
+}
+
+/** Subtask: ghi thẳng trạng thái + lịch sử subtask (luật quyền đã kiểm ở trên). Lỗi DB → câu dễ hiểu. */
+async function writeSubtaskStatus(
+  subtask: { id: string; assigneeId: string | null; status: WorkItemStatus },
+  status: WorkItemStatus,
+  actorId: string,
+): Promise<void> {
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.subtask.update({ where: { id: subtask.id }, data: { status } });
+      await logSubtaskChanges(tx, subtask.id, actorId, subtask, { status });
+    });
+    if (status === "DONE" && subtask.status !== "DONE") await closeSubtaskPipelineOnDone(subtask.id, actorId);
+  } catch (err) {
+    console.error("[calendar-tasks] đổi trạng thái subtask thất bại", err);
+    throw new ActionError("Không đổi được trạng thái subtask — hãy tải lại và thử lại");
+  }
+}
+
+/**
+ * Đổi trạng thái (tiến độ) của việc hoặc tick / bỏ tick 1 mục checklist (subtask: DONE ↔ TODO).
+ * Work item đi qua updateWorkItem → giữ nguyên lịch sử thay đổi, đồng bộ Bug liên kết, automation, SLA, thông báo.
+ * Trả lại chi tiết mới của việc đang xem (`view`, mặc định chính việc vừa đổi).
+ */
+export async function setCalendarTaskStatus(input: {
+  task: CalendarTaskRef;
+  status: WorkItemStatus;
+  /** Việc đang mở trong popup (vd tick 1 subtask khi đang xem việc cha) — trả chi tiết của việc này. */
+  view?: CalendarTaskRef;
+}): Promise<CalendarTaskDetail> {
+  const { task, status, view } = parseInput(calendarTaskStatusSchema, input);
+  const access = await requireCalendarAccess();
+  const loaded = await loadCalendarTask(access, task);
+  if (!(await canEditCalendarTask(access, loaded))) throw new ActionError(TASK_READ_ONLY);
+
+  if (loaded.subtask) {
+    if (loaded.subtask.status !== status) {
+      await writeSubtaskStatus(loaded.subtask, status, access.actorId);
+      // Tick mục checklist cuối cùng → việc cha tự Xong (owner 2026-11-03).
+      await completeParentIfChecklistDone(loaded.item.id);
+    }
+  } else if (loaded.item.status !== status) {
+    await updateWorkItem(loaded.item.id, { status });
+  }
+  revalidatePath(`/work-items/${loaded.item.id}`);
+  revalidatePath(CALENDAR_PATH);
+  // Đọc lại SAU khi ghi (dữ liệu của `loaded` đã cũ).
+  return buildCalendarTaskDetail(access, await loadCalendarTask(access, view ?? task));
+}

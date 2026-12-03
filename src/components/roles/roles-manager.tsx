@@ -1,0 +1,231 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { deleteRole, setRolePermission } from "@/actions/roles";
+import { BTN_PRIMARY } from "@/components/goals/goal-modal";
+import { applyRoleDraft } from "@/lib/space-role-matrix";
+import { IconButton } from "@/components/permissions/icon-button";
+import { PermissionMatrix, type MatrixRoleColumn } from "@/components/permissions/permission-matrix";
+import { RoleSummaryCards } from "@/components/permissions/role-summary-cards";
+import { FALLBACK_ROLE_COLOR, globalRoleColors } from "@/components/permissions/role-colors";
+import { UnsavedBar } from "@/components/permissions/unsaved-bar";
+import { useLeaveGuard } from "@/components/permissions/use-leave-guard";
+import { useRoleDrafts } from "@/components/permissions/use-role-drafts";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { actionErrorMessage } from "@/lib/action-error";
+import { GLOBAL_MATRIX_LEGEND, GLOBAL_MODULE_ICONS, GLOBAL_SUMMARY_HIGHLIGHTS, globalMatrixGroups, globalMatrixRules, menuCountPhrase } from "./global-matrix-config";
+import { RoleCreateDialog } from "./role-create-dialog";
+import { UserRoleAssignment, type AssignableUser } from "./user-role-assignment";
+
+interface Role {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  isSystem: boolean;
+  isAdmin: boolean;
+  userCount: number;
+  permKeys: string[];
+}
+interface Perm {
+  key: string;
+  module: string;
+  label: string;
+}
+
+interface RolesManagerProps {
+  roles: Role[];
+  permissions: Perm[];
+  users: AssignableUser[];
+  /** roles.manage — sửa ma trận + gán role cho user. */
+  canManage: boolean;
+  /** users.view — mới thấy phần gán role cho user. */
+  canViewUsers: boolean;
+  currentUserId: string;
+  /** Global ADMIN (enum) — người duy nhất gán / gỡ role Admin, đổi role tài khoản Admin hay tự đổi role của mình. */
+  isAdmin: boolean;
+}
+
+/**
+ * Trang Roles & phân quyền (quyền toàn app). Cùng ma trận + ngôn ngữ với trang vai trò của space
+ * (docs/permissions-ui/DESIGN.md): sửa theo nháp, "Lưu thay đổi" gọi setRolePermission cho TỪNG ô đã đổi (như trước,
+ * khi mỗi ô lưu ngay). Admin (isAdmin) luôn full quyền — cột khoá.
+ */
+export function RolesManager({ roles, permissions, users, canManage, canViewUsers, currentUserId, isAdmin }: RolesManagerProps) {
+  const router = useRouter();
+  const available = useMemo(() => new Set(permissions.map((p) => p.key)), [permissions]);
+  const groups = useMemo(() => globalMatrixGroups(available), [available]);
+  const rules = useMemo(() => globalMatrixRules(available), [available]);
+  const colors = useMemo(() => globalRoleColors(roles), [roles]);
+
+  // Bản đã lưu = props, cộng phần vừa lưu thành công (chờ router.refresh trả props mới).
+  const [overrides, setOverrides] = useState<Readonly<Record<string, string[]>>>({});
+  const [prevRoles, setPrevRoles] = useState(roles);
+  if (prevRoles !== roles) {
+    setPrevRoles(roles);
+    setOverrides({});
+  }
+  const draftRoles = useMemo(() => roles.map((r) => ({ key: r.id, permissions: overrides[r.id] ?? r.permKeys })), [roles, overrides]);
+  const { drafts, setDrafts, dirtyKeys, dirtySet, changeCount, current, saved, setRole } = useRoleDrafts(draftRoles, groups);
+  const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [delTarget, setDelTarget] = useState<Role | null>(null);
+  const leaveGuard = useLeaveGuard(dirtyKeys.length > 0);
+
+  const columns: MatrixRoleColumn[] = roles.map((role) => ({
+    key: role.id,
+    name: role.name,
+    locked: role.isAdmin,
+    subtitle: `${role.userCount} người`,
+    color: colors.get(role.id) ?? FALLBACK_ROLE_COLOR,
+    badge: role.isSystem ? "Hệ thống" : undefined,
+    actions:
+      canManage && !role.isSystem ? (
+        <IconButton label={`Xoá role ${role.name}`} danger disabled={saving} onClick={() => setDelTarget(role)}>
+          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+        </IconButton>
+      ) : undefined,
+  }));
+  const dirtyNames = roles.filter((r) => dirtySet.has(r.id)).map((r) => r.name);
+  const summaryExtra = useMemo(() => menuCountPhrase(groups), [groups]);
+
+  async function save() {
+    if (dirtyKeys.length === 0 || saving) return;
+    setSaving(true);
+    const applied: Record<string, string[]> = {};
+    const intended: Record<string, readonly string[]> = {};
+    const savedNames: string[] = [];
+    for (const roleId of dirtyKeys) {
+      const role = roles.find((r) => r.id === roleId);
+      const target = drafts[roleId];
+      if (!role || !target) continue;
+      intended[roleId] = target;
+      const before = saved(roleId);
+      const next = new Set(before);
+      const changes: [string, boolean][] = [
+        ...target.filter((key) => !before.includes(key)).map((key): [string, boolean] => [key, true]),
+        ...before.filter((key) => !target.includes(key)).map((key): [string, boolean] => [key, false]),
+      ];
+      let failed = false;
+      for (const [key, granted] of changes) {
+        try {
+          await setRolePermission(roleId, key, granted);
+          if (granted) next.add(key);
+          else next.delete(key);
+        } catch (err) {
+          failed = true;
+          toast.error(`${role.name}: ${actionErrorMessage(err, "Lỗi cập nhật quyền")}`);
+        }
+      }
+      applied[roleId] = [...next];
+      if (!failed) savedNames.push(role.name);
+    }
+    setOverrides((prev) => ({ ...prev, ...applied }));
+    // Ô lưu được hết nháp → bỏ nháp; ô lỗi còn lại trong nháp để thử lại.
+    setDrafts((prev) => Object.entries(intended).reduce((acc, [roleId, target]) => applyRoleDraft(acc, roleId, target, applied[roleId]), prev));
+    if (savedNames.length > 0) toast.success(`Đã lưu quyền của ${savedNames.join(", ")}`);
+    setSaving(false);
+    router.refresh();
+  }
+
+  async function handleDelete() {
+    const target = delTarget;
+    setDelTarget(null);
+    if (!target) return;
+    try {
+      await deleteRole(target.id);
+      setDrafts((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== target.id)));
+      toast.success(`Đã xoá role "${target.name}"`);
+      router.refresh();
+    } catch (err) {
+      toast.error(actionErrorMessage(err, "Xoá thất bại"));
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <section aria-labelledby="global-matrix-heading" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="global-matrix-heading" className="text-[13px] font-semibold text-slate-800">
+              Phân quyền theo role
+            </h2>
+            <p className="text-[12px] text-slate-500">
+              {roles.length} role · {canManage ? "tick quyền rồi bấm “Lưu thay đổi”." : "bạn chỉ xem được (cần quyền quản lý role để chỉnh)."}
+            </p>
+          </div>
+          {canManage && (
+            <button type="button" onClick={() => setCreating(true)} disabled={saving} className={`${BTN_PRIMARY} h-8 gap-1.5 px-3 text-[12px]`}>
+              <Plus className="h-3.5 w-3.5" aria-hidden />
+              Role mới
+            </button>
+          )}
+        </div>
+
+        <RoleSummaryCards
+          roles={columns}
+          groups={groups}
+          rules={rules}
+          current={current}
+          dirtyRoles={dirtySet}
+          highlights={GLOBAL_SUMMARY_HIGHLIGHTS}
+          noun="goal"
+          extra={summaryExtra}
+        />
+
+        <PermissionMatrix
+          caption="Phân quyền toàn app theo role"
+          groups={groups}
+          groupIcons={GLOBAL_MODULE_ICONS}
+          roles={columns}
+          rules={rules}
+          current={current}
+          saved={saved}
+          dirtyRoles={dirtySet}
+          readOnly={!canManage}
+          busy={saving}
+          onChange={setRole}
+          legend={GLOBAL_MATRIX_LEGEND}
+        />
+
+        {canManage && <UnsavedBar changeCount={changeCount} roleNames={dirtyNames} saving={saving} onReset={() => setDrafts({})} onSave={save} />}
+      </section>
+
+      {canViewUsers && (
+        <UserRoleAssignment
+          roles={roles}
+          users={users}
+          colors={colors}
+          canManage={canManage}
+          currentUserId={currentUserId}
+          isAdmin={isAdmin}
+        />
+      )}
+
+      {creating && (
+        <RoleCreateDialog
+          onClose={() => setCreating(false)}
+          onCreated={() => {
+            setCreating(false);
+            router.refresh();
+          }}
+        />
+      )}
+
+      <ConfirmDialog
+        open={delTarget !== null}
+        title={delTarget ? `Xoá role "${delTarget.name}"?` : "Xoá role?"}
+        description={delTarget ? (delTarget.userCount > 0 ? `Còn ${delTarget.userCount} user đang giữ role này — gỡ gán trước khi xoá.` : "Không hoàn tác được.") : undefined}
+        confirmLabel="Xoá role"
+        cancelLabel="Huỷ"
+        variant="danger"
+        onConfirm={handleDelete}
+        onCancel={() => setDelTarget(null)}
+      />
+      {leaveGuard}
+    </div>
+  );
+}

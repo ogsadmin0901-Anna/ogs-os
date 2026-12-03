@@ -1,0 +1,54 @@
+# Kiểm tra tự động cho PR vào develop (owner 2026-11-29) — cùng bộ kiểm bộ chạy agent dùng trước khi gộp
+# (repo_check.checkCommands của arena-qms): Prisma client → tsc → toàn bộ test → eslint các file đổi.
+# Luật nhánh develop (ruleset "develop: kiểm tra phải qua") bắt job "kiem-tra" xanh mới được Merge; admin vượt được.
+# PR của agent (nhánh ai/...) BỎ QUA: bộ chạy đã tự chạy đúng bộ kiểm này trước khi gộp — job bị bỏ qua GitHub tính là đạt.
+# Lý do: develop đỏ = mọi lượt gộp của agent dừng ở "Chờ gộp tay" (sự cố 28–29/11, docs/agent-ops/NHAT-KY.md).
+name: Kiểm tra
+
+on:
+  pull_request:
+    branches: [develop]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  kiem-tra:
+    name: kiem-tra
+    if: ${{ !startsWith(github.head_ref, 'ai/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cài thư viện
+        run: npm ci --no-audit --no-fund
+
+      - name: Tạo Prisma client
+        env:
+          DATABASE_URL: postgresql://gen:gen@127.0.0.1:1/gen
+        run: npx prisma generate
+
+      - name: Kiểm tra kiểu (tsc)
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: npx tsc --noEmit -p .
+
+      - name: Chạy toàn bộ test
+        run: node --import tsx --test $(git ls-files 'src/**/*.test.ts' 'src/**/*.test.tsx' 'prisma/**/*.test.ts' 'scripts/**/*.test.ts')
+
+      - name: Lint các file đổi
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git diff --name-only --diff-filter=d "origin/$BASE_REF...HEAD" -- '*.ts' '*.tsx' | xargs -r npx eslint

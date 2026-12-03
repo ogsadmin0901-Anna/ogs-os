@@ -1,0 +1,102 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { CalendarRange, ChevronLeft, ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+// Chọn 1 tháng (tháng + năm): bấm nút mở bảng 12 tháng, mũi tên đổi năm, bấm tháng là áp dụng ngay. Giá trị "YYYY-MM".
+// Tháng ngoài [min, max] bị khoá. Esc / bấm ra ngoài để đóng.
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+export function MonthPicker({
+  value,
+  onPick,
+  active = false,
+  min = "2000-01",
+  max = "2100-12",
+  placeholder = "Chọn tháng",
+}: {
+  /** Tháng đang chọn "YYYY-MM" (null = chưa chọn). */
+  value: string | null;
+  onPick: (month: string) => void;
+  /** Nút sáng (đang lọc theo tháng đã chọn). */
+  active?: boolean;
+  min?: string;
+  max?: string;
+  placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [year, setYear] = useState(() => Number((value ?? max).slice(0, 4)));
+  const ref = useRef<HTMLDivElement>(null);
+  const minYear = Number(min.slice(0, 4));
+  const maxYear = Number(max.slice(0, 4));
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+
+  const toggle = () => {
+    if (!open) setYear(Number((value ?? max).slice(0, 4)));
+    setOpen((o) => !o);
+  };
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={toggle}
+        className={cn(
+          "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
+          active ? "border-slate-800 bg-slate-800 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+        )}
+      >
+        <CalendarRange size={14} aria-hidden />
+        {value ? `Tháng ${Number(value.slice(5, 7))}/${value.slice(0, 4)}` : placeholder}
+      </button>
+      {open && (
+        <div role="dialog" aria-label="Chọn tháng" className="absolute left-0 top-full z-50 mt-1.5 w-[240px] rounded-xl border border-slate-200 bg-white p-3 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.35)]">
+          <div className="mb-2 flex items-center justify-between">
+            <button type="button" aria-label="Năm trước" disabled={year <= minYear} onClick={() => setYear((y) => y - 1)}
+              className="rounded-md p-1 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">
+              <ChevronLeft size={16} />
+            </button>
+            <span className="text-[13px] font-semibold tabular-nums text-slate-800">Năm {year}</span>
+            <button type="button" aria-label="Năm sau" disabled={year >= maxYear} onClick={() => setYear((y) => y + 1)}
+              className="rounded-md p-1 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">
+              <ChevronRight size={16} />
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-1">
+            {Array.from({ length: 12 }, (_, i) => {
+              const month = `${year}-${pad(i + 1)}`;
+              const selected = month === value;
+              return (
+                <button
+                  key={month}
+                  type="button"
+                  disabled={month < min || month > max}
+                  aria-pressed={selected}
+                  onClick={() => { onPick(month); setOpen(false); }}
+                  className={cn(
+                    "h-9 rounded-md text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:text-slate-300",
+                    selected ? "bg-blue-600 text-white" : "text-slate-700 hover:bg-slate-100",
+                  )}
+                >
+                  Tháng {i + 1}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,208 @@
+"use server";
+
+import { db } from "@/lib/db";
+import { revalidatePath } from "next/cache";
+import { requireAuth } from "@/lib/require-auth";
+import { requirePermission } from "@/lib/rbac/require";
+import { getMyPermissionKeys } from "@/lib/rbac/can";
+import { ActionError } from "@/lib/action-error";
+import { assertId, assertIdArray } from "@/lib/ids";
+import { isSystemAdmin } from "@/lib/permissions";
+import { ENUM_ROLE_TO_KEY, PERMISSIONS } from "@/lib/rbac/catalog";
+
+/** Key quyền toàn app hiện hành. Dòng permission cũ còn trong DB (vd sales.* — đã chuyển vào vai trò của space) bị bỏ qua. */
+const CATALOG_KEYS: ReadonlySet<string> = new Set(PERMISSIONS.map((p) => p.key));
+
+/** Số role tối đa gán cho 1 user trong 1 lần đặt lại. */
+const MAX_ROLES_PER_USER = 50;
+const ADMIN_ROLE_ONLY = "Chỉ Admin mới được gán hoặc gỡ role Admin, hay đổi role của tài khoản Admin";
+const SELF_ASSIGN_DENIED = "Không tự đổi role của chính mình — nhờ Admin hoặc người quản lý role khác";
+
+/** Chuỗi tự do từ client: phải là string, cắt khoảng trắng, giới hạn độ dài (cột DB). */
+function cleanText(value: unknown, label: string, max: number): string {
+  if (typeof value !== "string") throw new ActionError(`${label} không hợp lệ`);
+  const text = value.trim();
+  if (text.length > max) throw new ActionError(`${label} tối đa ${max} ký tự`);
+  return text;
+}
+
+/** Danh sách role + ma trận quyền + danh mục permission (cho trang /roles). */
+export async function getRolesWithMatrix() {
+  await requirePermission("roles.view");
+  const [roles, permissions] = await Promise.all([
+    db.role.findMany({
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      include: {
+        rolePermissions: { select: { permission: { select: { key: true } } } },
+        _count: { select: { userRoles: true } },
+      },
+    }),
+    db.permission.findMany({
+      where: { key: { in: [...CATALOG_KEYS] } },
+      orderBy: { key: "asc" },
+      select: { key: true, module: true, label: true },
+    }),
+  ]);
+  return {
+    roles: roles.map((r) => ({
+      id: r.id,
+      key: r.key,
+      name: r.name,
+      description: r.description,
+      isSystem: r.isSystem,
+      isAdmin: r.isAdmin,
+      userCount: r._count.userRoles,
+      permKeys: r.rolePermissions.map((rp) => rp.permission.key).filter((key) => CATALOG_KEYS.has(key)),
+    })),
+    permissions,
+  };
+}
+
+/** User + role (enum + custom) đang gán — cho phần "gán role cho user". */
+export async function getUsersWithRoles() {
+  await requirePermission("users.view");
+  const users = await db.user.findMany({
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, username: true, avatarUrl: true, role: true, roleAssignments: { select: { roleId: true } } },
+  });
+  return users.map((u) => ({
+    id: u.id,
+    name: u.name,
+    username: u.username,
+    avatarUrl: u.avatarUrl,
+    enumRole: u.role,
+    roleIds: u.roleAssignments.map((a) => a.roleId),
+  }));
+}
+
+export async function createRole(data: { key: string; name: string; description?: string }) {
+  await requirePermission("roles.manage");
+  const key = cleanText(data?.key, "Key", 50).toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+  if (!key) throw new ActionError("Key không hợp lệ");
+  const name = cleanText(data.name, "Tên", 100);
+  if (!name) throw new ActionError("Tên không được trống");
+  const description = data.description === undefined ? null : cleanText(data.description, "Mô tả", 500) || null;
+  const existing = await db.role.findUnique({ where: { key }, select: { id: true } });
+  if (existing) throw new ActionError(`Role key "${key}" đã tồn tại`);
+  // Role tạo mới luôn isAdmin=false (chỉ system role "admin" có bypass).
+  const role = await db.role.create({ data: { key, name, description } });
+  revalidatePath("/roles");
+  return role;
+}
+
+export async function updateRole(id: string, data: { name?: string; description?: string }) {
+  await requirePermission("roles.manage");
+  const roleId = assertId(id, "Mã role");
+  const name = data?.name === undefined ? undefined : cleanText(data.name, "Tên", 100);
+  if (name === "") throw new ActionError("Tên không được trống");
+  const description = data?.description === undefined ? undefined : cleanText(data.description, "Mô tả", 500) || null;
+  await db.role.update({
+    where: { id: roleId },
+    data: {
+      ...(name !== undefined ? { name } : {}),
+      ...(description !== undefined ? { description } : {}),
+    },
+  });
+  revalidatePath("/roles");
+}
+
+export async function deleteRole(id: string) {
+  await requirePermission("roles.manage");
+  const role = await db.role.findUnique({ where: { id: assertId(id, "Mã role") }, include: { _count: { select: { userRoles: true } } } });
+  if (!role) return;
+  if (role.isSystem) throw new ActionError("Không xoá được system role (admin/qa/dev)");
+  if (role._count.userRoles > 0) throw new ActionError("Còn user đang gán role này — gỡ gán trước khi xoá");
+  await db.role.delete({ where: { id } });
+  revalidatePath("/roles");
+}
+
+/** Bật/tắt 1 quyền cho 1 role. Admin role (isAdmin) full access → không cho chỉnh. */
+export async function setRolePermission(roleId: string, permKey: string, granted: boolean) {
+  await requirePermission("roles.manage");
+  const role = await db.role.findUnique({ where: { id: assertId(roleId, "Mã role") }, select: { id: true, isAdmin: true } });
+  if (!role) throw new ActionError("Role không tồn tại");
+  if (role.isAdmin) throw new ActionError("Admin role luôn full access — không chỉnh được");
+  if (typeof granted !== "boolean") throw new ActionError("Giá trị cấp quyền không hợp lệ");
+  const key = cleanText(permKey, "Permission", 100);
+  // Chỉ quyền toàn app trong catalog (quyền trong space — kể cả Bán hàng — cấp ở vai trò của từng space).
+  if (!CATALOG_KEYS.has(key)) throw new ActionError("Permission không tồn tại");
+  const perm = await db.permission.findUnique({ where: { key }, select: { id: true } });
+  if (!perm) throw new ActionError("Permission không tồn tại");
+  if (granted) {
+    await db.rolePermission.upsert({
+      where: { roleId_permissionId: { roleId: role.id, permissionId: perm.id } },
+      create: { roleId: role.id, permissionId: perm.id },
+      update: {},
+    });
+  } else {
+    await db.rolePermission.deleteMany({ where: { roleId: role.id, permissionId: perm.id } });
+  }
+  revalidatePath("/roles");
+}
+
+/**
+ * Đặt lại danh sách role cho 1 user (reconcile add/remove). Cần `roles.manage` (gán role = trao quyền, users.edit KHÔNG đủ).
+ * Chống leo thang: không phải global ADMIN (enum, đọc từ DB) thì không tự đổi role của chính mình; chỉ ADMIN được thêm / gỡ
+ * role isAdmin hoặc đổi role của một tài khoản admin (enum ADMIN hoặc đang giữ role isAdmin). Mọi roleId phải tồn tại.
+ */
+export async function assignUserRoles(userId: string, roleIds: string[]) {
+  const session = await requirePermission("roles.manage");
+  const targetId = assertId(userId, "Mã user");
+  const wanted = assertIdArray(roleIds, MAX_ROLES_PER_USER, "Danh sách role");
+  const actorIsAdmin = isSystemAdmin(session);
+  if (targetId === session.user.id && !actorIsAdmin) throw new ActionError(SELF_ASSIGN_DENIED);
+  const target = await db.user.findUnique({
+    where: { id: targetId },
+    select: { id: true, role: true, roleAssignments: { select: { roleId: true, role: { select: { isAdmin: true } } } } },
+  });
+  if (!target) throw new ActionError("User không tồn tại");
+
+  const targetIsAdmin = target.role === "ADMIN" || target.roleAssignments.some((a) => a.role.isAdmin);
+  if (targetIsAdmin && !actorIsAdmin) throw new ActionError(ADMIN_ROLE_ONLY);
+
+  const have = new Set(target.roleAssignments.map((a) => a.roleId));
+  const want = new Set(wanted);
+  const toAdd = wanted.filter((r) => !have.has(r));
+  const toRemove = target.roleAssignments.filter((a) => !want.has(a.roleId));
+  const added = toAdd.length ? await db.role.findMany({ where: { id: { in: toAdd } }, select: { id: true, isAdmin: true } }) : [];
+  if (added.length !== toAdd.length) throw new ActionError("Role không tồn tại");
+  const touchesAdminRole = added.some((r) => r.isAdmin) || toRemove.some((a) => a.role.isAdmin);
+  if (touchesAdminRole && !actorIsAdmin) throw new ActionError(ADMIN_ROLE_ONLY);
+
+  if (added.length) {
+    await db.userRoleAssignment.createMany({
+      data: added.map((r) => ({ userId: target.id, roleId: r.id, assignedById: session.user.id })),
+      skipDuplicates: true,
+    });
+  }
+  if (toRemove.length) {
+    await db.userRoleAssignment.deleteMany({ where: { userId: target.id, roleId: { in: toRemove.map((a) => a.roleId) } } });
+  }
+  await syncEnumRoleFromAssignments(target.id, target.role);
+  revalidatePath("/roles");
+  revalidatePath("/users");
+}
+
+/**
+ * Giữ enum User.role khớp role HỆ THỐNG đang gán ở /roles (Admin / QA / Developer / Sale / Operation) — chiều ngược
+ * của syncEnumRoleAssignment (users.ts). Enum còn được dùng ở vài chỗ cũ (luật DEV của bug, mặc định khi tạo user…).
+ * Enum hiện tại vẫn còn trong các role hệ thống đang gán → giữ; không thì lấy role hệ thống đầu tiên (theo thứ tự);
+ * không còn role hệ thống nào → giữ nguyên. Đổi sang / khỏi ADMIN đã bị chặn ở trên nếu người gọi không phải ADMIN.
+ */
+async function syncEnumRoleFromAssignments(userId: string, currentEnum: string): Promise<void> {
+  const systemRoles = await db.userRoleAssignment.findMany({
+    where: { userId, role: { isSystem: true } },
+    select: { role: { select: { key: true, sortOrder: true } } },
+    orderBy: { role: { sortOrder: "asc" } },
+  });
+  const enumByKey = new Map(Object.entries(ENUM_ROLE_TO_KEY).map(([enumRole, key]) => [key, enumRole as keyof typeof ENUM_ROLE_TO_KEY]));
+  const assigned = systemRoles.map((a) => enumByKey.get(a.role.key)).filter((r): r is keyof typeof ENUM_ROLE_TO_KEY => !!r);
+  if (assigned.length === 0 || assigned.includes(currentEnum as keyof typeof ENUM_ROLE_TO_KEY)) return;
+  await db.user.update({ where: { id: userId }, data: { role: assigned[0] } });
+}
+
+/** Quyền hiệu lực của user hiện tại (để gate UI). */
+export async function getMyPermissions() {
+  const session = await requireAuth();
+  return getMyPermissionKeys(session.user.id);
+}

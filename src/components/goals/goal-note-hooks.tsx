@@ -1,0 +1,136 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import type { GoalNoteKind } from "@prisma/client";
+import { createGoalNote, deleteGoalNote, updateGoalNote } from "@/actions/goal-notes";
+import { GOAL_NOTE_KIND_META, type NoteApi, type NoteViewItem } from "@/components/goals/goal-note-kinds";
+import type { GoalNoteFormValues } from "@/components/goals/goal-note-form";
+import { actionErrorMessage } from "@/lib/action-error";
+
+// State + thao tác của tab Learnings / Risks / Decisions: server action → toast → router.refresh()
+// (danh sách mục đến từ server props của trang goal).
+
+/** Server action Learnings / Risks / Decisions của 1 goal. */
+export function goalNoteApi(goalId: string, kind: GoalNoteKind): NoteApi {
+  return {
+    create: (values) => createGoalNote({ goalId, kind, title: values.title, body: values.body || null }),
+    update: (id, values) => updateGoalNote(id, { title: values.title, body: values.body || null }),
+    remove: (id) => deleteGoalNote(id),
+    setResolved: (id, resolved) => updateGoalNote(id, { resolved }),
+  };
+}
+
+type RunMutation = (action: () => Promise<unknown>, success: string, fallbackError: string) => Promise<boolean>;
+
+function useNoteMutation(): RunMutation {
+  const router = useRouter();
+  return async (action, success, fallbackError) => {
+    try {
+      await action();
+      toast.success(success);
+      router.refresh();
+      return true;
+    } catch (err) {
+      toast.error(actionErrorMessage(err, fallbackError));
+      return false;
+    }
+  };
+}
+
+/** Form thêm mới ở đầu tab. Đóng (lưu / huỷ / Esc) → trả focus về nút "Thêm". */
+export function useAddNote(api: NoteApi, kind: GoalNoteKind) {
+  const run = useNoteMutation();
+  const noun = GOAL_NOTE_KIND_META[kind].noun;
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+
+  useEffect(() => {
+    if (wasOpen.current && !open) buttonRef.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
+
+  async function submit(values: GoalNoteFormValues) {
+    setSaving(true);
+    const ok = await run(
+      () => api.create(values),
+      `Đã thêm ${noun}`,
+      `Không thêm được ${noun}`,
+    );
+    setSaving(false);
+    if (ok) setOpen(false);
+  }
+
+  return { open, saving, buttonRef, start: () => setOpen(true), cancel: () => setOpen(false), submit };
+}
+
+/**
+ * Sửa inline 1 mục. Chỉ đóng form của đúng mục vừa lưu (người dùng có thể đã chuyển sang sửa mục khác),
+ * rồi trả focus về nút "Sửa" của mục đó.
+ */
+export function useEditNote(api: NoteApi) {
+  const run = useNoteMutation();
+  const [state, setState] = useState<{ id: string | null; restoreFocusId: string | null }>({
+    id: null,
+    restoreFocusId: null,
+  });
+  const [savingId, setSavingId] = useState<string | null>(null);
+
+  const start = (id: string) => setState({ id, restoreFocusId: null });
+  const close = (id: string) => setState((cur) => (cur.id === id ? { id: null, restoreFocusId: id } : cur));
+
+  async function submit(id: string, values: GoalNoteFormValues) {
+    setSavingId(id);
+    const ok = await run(
+      () => api.update(id, values),
+      "Đã lưu thay đổi",
+      "Không lưu được thay đổi",
+    );
+    setSavingId(null);
+    if (ok) close(id);
+  }
+
+  return { editingId: state.id, restoreFocusId: state.restoreFocusId, savingId, start, cancel: close, submit };
+}
+
+/** Đánh dấu đã xử lý / mở lại rủi ro, và xoá mục (sau ConfirmDialog). */
+export function useNoteRowActions(api: NoteApi, kind: GoalNoteKind) {
+  const run = useNoteMutation();
+  const noun = GOAL_NOTE_KIND_META[kind].noun;
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<NoteViewItem | null>(null);
+
+  async function toggleResolved(note: NoteViewItem) {
+    const resolve = note.resolvedAt == null;
+    const setResolved = api.setResolved;
+    if (!setResolved) return;
+    setBusyId(note.id);
+    await run(
+      () => setResolved(note.id, resolve),
+      resolve ? "Đã đánh dấu rủi ro đã xử lý" : "Đã mở lại rủi ro",
+      "Không cập nhật được rủi ro",
+    );
+    setBusyId(null);
+  }
+
+  async function confirmDelete() {
+    const target = deleteTarget;
+    if (!target) return;
+    setDeleteTarget(null);
+    setBusyId(target.id);
+    await run(() => api.remove(target.id), `Đã xoá ${noun}`, `Không xoá được ${noun}`);
+    setBusyId(null);
+  }
+
+  return {
+    busyId,
+    deleteTarget,
+    askDelete: (note: NoteViewItem) => setDeleteTarget(note),
+    cancelDelete: () => setDeleteTarget(null),
+    toggleResolved,
+    confirmDelete,
+  };
+}

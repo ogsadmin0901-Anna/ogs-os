@@ -1,0 +1,539 @@
+"use client";
+
+import { Fragment, useState, memo, useEffect, useRef, useCallback, useMemo } from "react";
+import { WorkStageChip } from "@/components/spaces/work-stage-chip";
+import type { WorkStageView } from "@/lib/work-stage-model";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { toastActionError } from "@/lib/toast-helpers";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
+import { AgentGroupHeader } from "@/components/ui/person-option";
+import { updateWorkItem, updateSubtask, reorderSubtasks } from "@/actions/work-items";
+import { WorkItemTypeIcon } from "@/components/spaces/work-item-type-icon";
+import { RiskFlagBadge } from "@/components/spaces/risk-flag-badge";
+import { EpicPickerMenu } from "@/components/spaces/epic-picker-menu";
+import { WorkItemActionsMenu } from "@/components/spaces/work-item-actions-menu";
+import { useSpaceCanOn, type ItemOwners } from "@/components/spaces/space-permissions-context";
+import { sendWorkItemBackToDiscovery } from "@/components/spaces/intake/work-item-intake-bar";
+import { WORK_ITEM_STATUS_BADGE } from "@/lib/constants";
+import { INTAKE_DECISION_LABEL, isProposableTypeName } from "@/lib/intake";
+import { agentsLast, isFirstAgent } from "@/lib/people-options";
+import { AssigneeWithManager } from "@/components/spaces/assignee-with-manager";
+import { assigneePairTitle } from "@/lib/assignee-manager-badge";
+
+const STATUS_LABEL: Record<string, string> = { TODO: "TO DO", IN_PROGRESS: "IN PROCESS", DONE: "DONE" };
+const PRIORITY_ICON: Record<string, { icon: string; color: string }> = {
+  HIGH: { icon: "↑", color: "text-red-500" },
+  MEDIUM: { icon: "=", color: "text-amber-500" },
+  LOW: { icon: "↓", color: "text-blue-400" },
+};
+
+function formatEstimate(hours: number | null): string {
+  if (!hours) return "0m";
+  if (hours < 1) return `${Math.round(hours * 60)}m`;
+  return `${hours}h`;
+}
+
+function formatDueDate(d: Date | string | null): string | null {
+  if (!d) return null;
+  const date = new Date(d);
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${months[date.getMonth()]} ${date.getDate()}`;
+}
+
+interface WorkItemType { id: string; name: string; icon: string; color: string }
+interface Person { id: string; name: string; avatarUrl?: string | null }
+interface SubtaskData {
+  id: string; title: string; description?: string | null; status: string; priority?: string;
+  estimate: number | null; points?: number; taskNumber?: number | null;
+  deadline?: Date | string | null; createdAt?: Date;
+  assignee: { id: string; name: string; avatarUrl?: string | null } | null;
+  reporter?: { id: string; name: string } | null;
+  /** Người phụ trách của subtask (trống → của việc cha). */
+  manager?: Person | null;
+}
+interface Story extends ItemOwners {
+  id: string; title: string; status: string; priority: string; points: number;
+  taskNumber: number | null; sprintId: string | null; estimate: number | null;
+  deadline: Date | string | null;
+  workItemType: WorkItemType | null;
+  parent: { id: string; title: string } | null;
+  assignee: { id: string; name: string; avatarUrl?: string | null } | null;
+  /** Người phụ trách — avatar nhỏ cạnh PIC khi PIC là bot / khác người (AssigneeWithManager). */
+  manager?: Person | null;
+  release: { id: string; name: string } | null;
+  _count: { subtasks: number };
+  subtasks: SubtaskData[];
+  /** Cờ rủi ro + mô tả (Story / Task — EXC-1786); icon cạnh tiêu đề. */
+  atRisk?: boolean;
+  riskNote?: string | null;
+  /** Giai đoạn tính ra (Chờ duyệt / Chờ phát hành… — getWorkItems, lib/work-stage-model.ts); null = việc thường. */
+  workStage?: WorkStageView | null;
+}
+interface Epic { id: string; title: string; status: string }
+// isAgent = bot AI → menu người làm xếp vào nhóm "Agent" dưới người thật.
+interface Member { id: string; name: string; avatarUrl?: string | null; isAgent?: boolean }
+
+interface BacklogRowProps {
+  story: Story;
+  spaceKey: string;
+  spaceId: string;
+  epics: Epic[];
+  members: Member[];
+  workItemTypes: WorkItemType[];
+  selected: boolean;
+  dragging: boolean;
+  dropPosition?: "above" | "below" | null;
+  onSelect: (id: string) => void;
+  onDragStart: (e: React.DragEvent, id: string) => void;
+  onDragEnd: () => void;
+  onDragOverRow?: (e: React.DragEvent, id: string) => void;
+  onDropRow?: (e: React.DragEvent, id: string) => void;
+  onOpenPanel: (id: string) => void;
+  onOpenSubtask: (sub: SubtaskData, parentStoryId: string, parentTitle: string, parentTaskNumber: number | null, parentOwners: ItemOwners) => void;
+  expanded: boolean;
+  onToggleExpand: (id: string) => void;
+}
+
+export const BacklogRow = memo(function BacklogRow({
+  story, spaceKey, spaceId, epics, members, workItemTypes,
+  selected, dragging, dropPosition, onSelect, onDragStart, onDragEnd, onDragOverRow, onDropRow, onOpenPanel,
+  onOpenSubtask, expanded, onToggleExpand,
+}: BacklogRowProps) {
+  const router = useRouter();
+  // Menu người làm (việc + subtask): người thật trước, bot AI dưới tiêu đề "Agent".
+  const assignable = useMemo(() => agentsLast(members), [members]);
+  const botIds = useMemo(() => new Set(members.filter((m) => m.isAgent).map((m) => m.id)), [members]);
+  // Cặp avatar PIC + người phụ trách (subtask: người phụ trách của subtask, trống → của việc cha).
+  const pairOf = (assignee: Person | null, manager: Person | null | undefined) =>
+    ({ assignee, manager: manager ?? null, assigneeIsBot: !!assignee && botIds.has(assignee.id) });
+  const storyPair = pairOf(story.assignee, story.manager);
+  const subPairOf = (sub: SubtaskData) => pairOf(sub.assignee, sub.manager ?? story.manager);
+  // Sửa tại chỗ / kéo thả / chọn hàng loạt: việc CỦA MÌNH (reporter / assignee / owner) cần "Sửa việc của mình", việc của
+  // người khác cần "Sửa việc của người khác" (server vẫn kiểm). Không được → ô chỉ hiển thị, không mở trình sửa.
+  const canOn = useSpaceCanOn(spaceId);
+  const canEdit = canOn("issue.edit", story);
+  // Ô tick dùng cho cả chọn để sửa hàng loạt lẫn xoá nhiều (EXC-1729): tick được khi sửa HOẶC xoá được việc này.
+  const canSelect = canEdit || canOn("issue.delete", story);
+  // Subtask: của mình (tạo / được giao) hoặc việc cha của mình — như assertSubtaskAccess.
+  const canEditSub = (sub: SubtaskData) => canOn("issue.edit", story, { reporterId: sub.reporter?.id, assigneeId: sub.assignee?.id });
+  const [editField, setEditFieldState] = useState<string | null>(null);
+  const setEditField = useCallback((next: string | null) => { if (next === null || canEdit) setEditFieldState(next); }, [canEdit]);
+  // Ô sửa của 1 dòng subtask: theo quyền trên CHÍNH subtask đó (của mình / việc cha của mình / quyền "của người khác").
+  const setSubEditField = (sub: SubtaskData, next: string | null) => { if (next === null || canEditSub(sub)) setEditFieldState(next); };
+  const [subDrag, setSubDrag] = useState<{ draggingId: string; overId: string | null; pos: "above" | "below" } | null>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  // Menu "•••" mở bằng chuột phải tại vị trí con trỏ (như Jira).
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
+  const closeCtxMenu = useCallback(() => setCtxMenu(null), []);
+  const onRowDeleted = useCallback(() => router.refresh(), [router]);
+  // "Đưa về Discovery" xong → item không còn ở Backlog: ẩn dòng ngay, refresh lấy danh sách mới.
+  const [sentBack, setSentBack] = useState(false);
+  const onIntakeChanged = useCallback(() => { setSentBack(true); router.refresh(); }, [router]);
+  const isEpic = (story.workItemType?.name ?? "").toLowerCase() === "epic";
+  // Gợi ý ở dropdown trạng thái; server kiểm lại (space Scrum, quyền sửa, lịch Calendar, Bug liên kết).
+  const canOfferSendBack = story.status === "TODO" && !story.sprintId && !story.release && isProposableTypeName(story.workItemType?.name);
+  const key = story.taskNumber ? `${spaceKey}-${story.taskNumber}` : null;
+
+  async function handleSendBack() {
+    setEditField(null);
+    if (await sendWorkItemBackToDiscovery(story.id, key ?? story.title)) onIntakeChanged();
+  }
+
+  async function handleSubtaskDrop(targetId: string) {
+    if (!subDrag || subDrag.draggingId === targetId) { setSubDrag(null); return; }
+    const ids = story.subtasks.map((s) => s.id).filter((id) => id !== subDrag.draggingId);
+    const targetIdx = ids.indexOf(targetId);
+    const insertAt = subDrag.pos === "above" ? targetIdx : targetIdx + 1;
+    const newOrder = [...ids.slice(0, insertAt), subDrag.draggingId, ...ids.slice(insertAt)];
+    setSubDrag(null);
+    try { await reorderSubtasks(newOrder); router.refresh(); }
+    catch (err) { toastActionError(err); }
+  }
+
+  useEffect(() => {
+    if (!editField) return;
+    function handleClickOutside(e: MouseEvent) {
+      if (rowRef.current && !rowRef.current.contains(e.target as Node)) {
+        setEditField(null);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [editField]);
+  const hasChildren = story._count.subtasks > 0;
+  const doneSub = story.subtasks.filter((s) => s.status === "DONE").length;
+  const pi = PRIORITY_ICON[story.priority];
+
+  async function handleEdit(field: string, value: string) {
+    setEditField(null);
+    try {
+      const data: Record<string, unknown> = {};
+      if (field === "points") data.points = value ? parseInt(value) : 0;
+      else if (field === "estimate") data.estimate = value ? parseFloat(value) : null;
+      else if (field === "status") data.status = value;
+      else if (field === "parentId") data.parentId = value || null;
+      else if (field === "assigneeId") data.assigneeId = value || null;
+      else if (field === "priority") data.priority = value;
+      else if (field === "typeId") data.typeId = value || null;
+      else if (field === "deadline") data.deadline = value || null;
+      else if (field === "stageId") data.stageId = value || null;
+      else if (field === "customerId") data.customerId = value || null;
+      await updateWorkItem(story.id, data);
+      router.refresh();
+    } catch (err) { toastActionError(err); }
+  }
+
+  async function handleSubtaskEdit(subtaskId: string, field: string, value: string) {
+    setEditField(null);
+    try {
+      const data: Record<string, unknown> = {};
+      if (field === "status") data.status = value;
+      else if (field === "estimate") data.estimate = value ? parseFloat(value) : null;
+      else if (field === "assigneeId") data.assigneeId = value || null;
+      await updateSubtask(subtaskId, data);
+      router.refresh();
+    } catch (err) { toastActionError(err, "Không cập nhật được subtask"); }
+  }
+
+  if (sentBack) return null;
+
+  return (
+    <div ref={rowRef} className="relative">
+      {dropPosition === "above" && <div className="pointer-events-none absolute inset-x-2 -top-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_rgba(59,130,246,0.5)]" />}
+      {dropPosition === "below" && <div className="pointer-events-none absolute inset-x-2 -bottom-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_rgba(59,130,246,0.5)]" />}
+      <div draggable={canEdit} onDragStart={(e) => onDragStart(e, story.id)} onDragEnd={onDragEnd}
+        onDragOver={(e) => onDragOverRow?.(e, story.id)}
+        onDrop={(e) => onDropRow?.(e, story.id)}
+        onContextMenu={(e) => {
+          if ((e.target as HTMLElement).closest("input, textarea, [contenteditable='true']")) return;
+          e.preventDefault();
+          setEditField(null);
+          setCtxMenu({ x: e.clientX, y: e.clientY });
+        }}
+        className={`group/row flex items-center gap-1.5 sm:gap-2 border-b border-slate-100 px-2 sm:px-3 py-2 transition-[transform,opacity,background-color] ${canEdit ? "cursor-grab active:cursor-grabbing" : ""} hover:bg-slate-50/80 ${dragging ? "opacity-25 scale-[0.98]" : ""} ${selected ? "bg-blue-50/60" : ""}`}>
+        <input type="checkbox" checked={selected} onChange={() => onSelect(story.id)} disabled={!canSelect}
+          title={canSelect ? undefined : "Việc của người khác — cần quyền “Sửa việc của người khác”"}
+          className="h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40" />
+
+        <button onClick={() => hasChildren && onToggleExpand(story.id)} className={`flex h-4 w-4 shrink-0 items-center justify-center ${hasChildren ? "text-slate-400 hover:text-slate-600" : "invisible"}`}>
+          <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={`transition-transform ${expanded ? "rotate-90" : ""}`}><path d="M6 4L10 8L6 12" /></svg>
+        </button>
+
+        {/* Type icon — clickable */}
+        <div className="relative shrink-0">
+          {editField === "type" && (
+            <div className="absolute left-0 top-full z-30 mt-1 w-[160px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+              {workItemTypes.map((t) => (
+                <button key={t.id} onClick={() => handleEdit("typeId", t.id)}
+                  className={`flex w-full items-center gap-2 px-3 py-1.5 text-[12px] ${story.workItemType?.id === t.id ? "bg-blue-50 text-blue-700 font-semibold" : "text-slate-700 hover:bg-slate-50"}`}>
+                  <WorkItemTypeIcon type={t} size={14} /> <span>{t.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <button onClick={(e) => { e.stopPropagation(); setEditField(editField === "type" ? null : "type"); }}>
+            <WorkItemTypeIcon type={story.workItemType} />
+          </button>
+        </div>
+
+        <button onClick={() => onOpenPanel(story.id)} className="shrink-0">
+          {key && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono font-medium text-blue-600 hover:text-blue-700">{key}</span>}
+        </button>
+
+        <RiskFlagBadge item={story} />
+
+        <button onClick={() => onOpenPanel(story.id)} className="flex-1 min-w-0 truncate text-[13px] font-medium text-slate-800 hover:text-blue-600 text-left">
+          {story.title}
+        </button>
+
+        {/* Giai đoạn (việc agent làm) — cạnh tiêu đề, tooltip = bước AI chi tiết. */}
+        <WorkStageChip stage={story.workStage} className="hidden sm:inline-flex" />
+
+        <span className="shrink-0 w-[28px] text-right text-[10px] text-slate-400 hidden sm:inline">
+          {hasChildren ? `${doneSub}/${story._count.subtasks}` : ""}
+        </span>
+
+        {/* Epic */}
+        <div className="relative shrink-0 hidden sm:block w-[162px]">
+          {story.parent ? (
+            <button onClick={(e) => { e.stopPropagation(); setEditField(editField === "epic" ? null : "epic"); }}
+              className="block rounded px-1.5 py-0.5 text-[10px] font-semibold truncate max-w-[156px] bg-violet-100 text-violet-700 hover:bg-violet-200 transition-colors">
+              {story.parent.title}
+            </button>
+          ) : (
+            <button onClick={(e) => { e.stopPropagation(); setEditField(editField === "epic" ? null : "epic"); }}
+              className="flex w-full items-center justify-center gap-0.5 rounded border border-dashed border-transparent px-1.5 py-0.5 text-[10px] font-medium text-slate-400 opacity-0 group-hover/row:opacity-100 hover:!opacity-100 hover:border-slate-300 hover:text-slate-600 transition-[opacity,color,border-color]">
+              <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
+              Epic
+            </button>
+          )}
+          {editField === "epic" && (
+            <div className="absolute left-0 top-full z-30 mt-1 w-[200px] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
+              <EpicPickerMenu
+                epics={epics}
+                currentId={story.parent?.id ?? null}
+                includeNoEpic
+                onPick={(id) => handleEdit("parentId", id ?? "")}
+                onClose={() => setEditField(null)}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Status */}
+        <div className="relative shrink-0 w-[90px]">
+          <button onClick={(e) => { e.stopPropagation(); setEditField(editField === "status" ? null : "status"); }}
+            className={`w-full inline-flex items-center justify-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold cursor-pointer hover:opacity-80 transition-opacity ${WORK_ITEM_STATUS_BADGE[story.status] ?? ""}`}>
+            {STATUS_LABEL[story.status] ?? story.status}
+            <svg width="8" height="8" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M4 6l4 4 4-4" /></svg>
+          </button>
+          {editField === "status" && (
+            <div className={`absolute right-0 top-full z-30 mt-1 ${canOfferSendBack ? "w-[160px]" : "w-[110px]"} rounded-lg border border-slate-200 bg-white py-1 shadow-lg`}>
+              {([["TODO", "TO DO"], ["IN_PROGRESS", "IN PROCESS"], ["DONE", "DONE"]] as const).map(([val, label]) => (
+                <button key={val} onClick={(e) => { e.stopPropagation(); handleEdit("status", val); }}
+                  className={`flex w-full items-center gap-2 px-3 py-1.5 text-[11px] font-medium ${story.status === val ? "bg-blue-50 text-blue-700" : "text-slate-700 hover:bg-slate-50"}`}>
+                  <span className={`h-2 w-2 rounded-full ${val === "TODO" ? "bg-slate-400" : val === "IN_PROGRESS" ? "bg-blue-500" : "bg-green-500"}`} />
+                  {label}
+                </button>
+              ))}
+              {canOfferSendBack && (
+                <>
+                  <div role="separator" className="my-1 h-px bg-slate-100" />
+                  <button onClick={(e) => { e.stopPropagation(); void handleSendBack(); }}
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-[11px] font-medium text-violet-700 hover:bg-violet-50">
+                    <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M6 4L2 8l4 4M2 8h8a4 4 0 010 8" /></svg>
+                    {INTAKE_DECISION_LABEL.SEND_BACK}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Estimate */}
+        {editField === "est" ? (
+            <input type="number" step="0.5" autoFocus defaultValue={story.estimate ?? ""} className="shrink-0 w-[40px] h-5 rounded border border-blue-400 bg-white px-1 text-right text-[11px] text-slate-700 focus:outline-none hidden sm:inline-flex"
+              onBlur={(e) => handleEdit("estimate", e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") handleEdit("estimate", (e.target as HTMLInputElement).value); if (e.key === "Escape") setEditField(null); }} />
+          ) : (
+            <span onClick={(e) => { e.stopPropagation(); setEditField("est"); }}
+              className="shrink-0 hidden sm:inline w-[36px] text-right text-[11px] font-medium text-slate-500 cursor-pointer hover:text-blue-600 transition-colors">{formatEstimate(story.estimate)}</span>
+          )}
+
+        {/* Due date */}
+        <div className="relative shrink-0 hidden sm:block ml-1">
+          {editField === "deadline" ? (
+            <input type="date" autoFocus
+              defaultValue={story.deadline ? new Date(story.deadline).toISOString().split("T")[0] : ""}
+              className="h-6 w-[120px] rounded border border-blue-400 bg-white px-1.5 text-[11px] text-slate-700 focus:outline-none"
+              onBlur={(e) => handleEdit("deadline", e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") handleEdit("deadline", (e.target as HTMLInputElement).value); if (e.key === "Escape") setEditField(null); }} />
+          ) : (
+            <button onClick={(e) => { e.stopPropagation(); setEditField("deadline"); }}
+              className="inline-flex h-6 w-[72px] items-center justify-center gap-1 rounded border border-transparent px-1.5 text-[10px] font-medium text-slate-500 cursor-pointer hover:border-slate-200 hover:text-blue-600 transition-colors">
+              {story.deadline ? (
+                <>
+                  <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" className="text-slate-400 shrink-0">
+                    <rect x="2" y="3" width="12" height="11" rx="1.5" /><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" strokeLinecap="round" />
+                  </svg>
+                  <span>{formatDueDate(story.deadline)}</span>
+                </>
+              ) : <span className="text-slate-300">—</span>}
+            </button>
+          )}
+        </div>
+
+        {/* Points — Fibonacci dropdown (non-Epic) */}
+        {!isEpic && (
+        <div className="relative shrink-0 hidden sm:block ml-1">
+          <button onClick={(e) => { e.stopPropagation(); setEditField(editField === "pts" ? null : "pts"); }}
+            className="inline-flex h-[22px] min-w-[26px] cursor-pointer items-center justify-center rounded-full bg-slate-100 px-1.5 text-[11px] font-bold text-slate-600 hover:bg-blue-100 hover:text-blue-600 transition-colors">
+            {story.points || "—"}
+          </button>
+          {editField === "pts" && (
+            <div className="absolute right-0 top-full z-50 mt-1 w-[70px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+              {[0, 1, 2, 3, 5, 8, 13].map((val) => (
+                <button key={val} onClick={(e) => { e.stopPropagation(); handleEdit("points", String(val)); }}
+                  className={`flex w-full items-center justify-center px-3 py-1.5 text-[11px] font-semibold ${story.points === val ? "bg-blue-50 text-blue-700" : "text-slate-700 hover:bg-slate-50"}`}>
+                  {val === 0 ? "—" : val}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        )}
+
+        {/* Priority */}
+        <div className="relative shrink-0">
+          <button onClick={(e) => { e.stopPropagation(); setEditField(editField === "pri" ? null : "pri"); }}
+            className={`text-[14px] font-bold cursor-pointer hover:scale-110 transition-transform ${pi?.color ?? "text-slate-300"}`}>{pi?.icon ?? "—"}</button>
+          {editField === "pri" && (
+            <div className="absolute right-0 top-full z-30 mt-1 w-[110px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+              {([["HIGH", "↑", "High", "text-red-500"], ["MEDIUM", "=", "Medium", "text-amber-500"], ["LOW", "↓", "Low", "text-blue-400"]] as const).map(([val, icon, label, color]) => (
+                <button key={val} onClick={(e) => { e.stopPropagation(); handleEdit("priority", val); }}
+                  className={`flex w-full items-center gap-2 px-3 py-1.5 text-[11px] font-medium ${story.priority === val ? "bg-blue-50 text-blue-700" : "text-slate-700 hover:bg-slate-50"}`}>
+                  <span className={`text-[14px] font-bold ${color}`}>{icon}</span>{label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Assignee — sửa được: bấm mở picker; chỉ xem: bấm avatar mở thẻ hồ sơ. Rộng cố định từ lg (chỗ tên ngắn người phụ trách)
+            để các cột thẳng hàng giữa dòng có / không có người phụ trách. */}
+        <div className="relative shrink-0 lg:w-[96px]">
+          {!canEdit && story.assignee ? (
+            <UserCardTrigger userId={story.assignee.id} name={story.assignee.name}>
+              <AssigneeWithManager {...storyPair} size={24}>
+                <UserAvatar name={story.assignee.name} avatarUrl={story.assignee.avatarUrl} title={assigneePairTitle(storyPair)}
+                  className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-500 text-[8px] font-bold text-white hover:ring-2 hover:ring-blue-300 transition-shadow" />
+              </AssigneeWithManager>
+            </UserCardTrigger>
+          ) : (
+          <button onClick={(e) => { e.stopPropagation(); setEditField(editField === "assignee" ? null : "assignee"); }} title={assigneePairTitle(storyPair) ?? "Unassigned"}>
+            {story.assignee ? (
+              <AssigneeWithManager {...storyPair} size={24}>
+                <UserAvatar name={story.assignee.name} avatarUrl={story.assignee.avatarUrl}
+                  className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-500 text-[8px] font-bold text-white hover:ring-2 hover:ring-blue-300 transition-shadow" />
+              </AssigneeWithManager>
+            ) : (
+              <div className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-dashed border-slate-300 text-slate-400 hover:border-blue-400 hover:text-blue-500 transition-colors">
+                <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
+              </div>
+            )}
+          </button>
+          )}
+          {editField === "assignee" && (
+            <div className="absolute right-0 top-full z-30 mt-1 w-[160px] max-h-[200px] overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+              <button onClick={(e) => { e.stopPropagation(); handleEdit("assigneeId", ""); }}
+                className={`flex w-full items-center gap-2 px-3 py-1.5 text-[11px] ${!story.assignee ? "bg-blue-50 text-blue-700 font-semibold" : "text-slate-500 hover:bg-slate-50"}`}>
+                <div className="flex h-5 w-5 items-center justify-center rounded-full border border-dashed border-slate-300 text-[8px] text-slate-400">—</div>Unassigned
+              </button>
+              {assignable.map((m, i) => (
+                <Fragment key={m.id}>
+                  {isFirstAgent(assignable, i) && <AgentGroupHeader />}
+                  <button onClick={(e) => { e.stopPropagation(); handleEdit("assigneeId", m.id); }}
+                    className={`flex w-full items-center gap-2 px-3 py-1.5 text-[11px] ${story.assignee?.id === m.id ? "bg-blue-50 text-blue-700 font-semibold" : "text-slate-700 hover:bg-slate-50"}`}>
+                    <UserAvatar name={m.name} avatarUrl={m.avatarUrl}
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500 text-[7px] font-bold text-white" /><span className="truncate">{m.name}</span>
+                  </button>
+                </Fragment>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* More actions (•••) — hiện khi hover/focus; luôn hiện trên màn cảm ứng */}
+        <div className={`shrink-0 transition-opacity ${ctxMenu ? "opacity-100" : "opacity-0 group-hover/row:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100"}`}>
+          <WorkItemActionsMenu workItemId={story.id} spaceId={spaceId} onDeleted={onRowDeleted} onIntakeChanged={onIntakeChanged}
+            contextPoint={ctxMenu} onContextClose={closeCtxMenu}
+            label={`Thao tác khác cho ${key ?? story.title}`}
+            triggerClassName="flex h-6 w-6 items-center justify-center rounded text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 aria-expanded:bg-slate-200/70 aria-expanded:text-slate-800" />
+        </div>
+      </div>
+
+      {/* Subtasks */}
+      {expanded && hasChildren && (
+        <div className="ml-12 border-l-2 border-blue-200">
+          {story.subtasks.map((sub) => (
+            <div key={sub.id}
+              draggable={canEdit}
+              onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.effectAllowed = "move"; setSubDrag({ draggingId: sub.id, overId: null, pos: "below" }); }}
+              onDragEnd={() => setSubDrag(null)}
+              onDragOver={(e) => {
+                if (!subDrag || subDrag.draggingId === sub.id) return;
+                e.preventDefault(); e.stopPropagation();
+                const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                const pos: "above" | "below" = e.clientY < rect.top + rect.height / 2 ? "above" : "below";
+                setSubDrag((prev) => prev ? { ...prev, overId: sub.id, pos } : prev);
+              }}
+              onDrop={(e) => { e.preventDefault(); e.stopPropagation(); handleSubtaskDrop(sub.id); }}
+              className={`relative border-b border-slate-100/50 transition-colors cursor-grab active:cursor-grabbing ${subDrag?.draggingId === sub.id ? "opacity-40" : "hover:bg-slate-50/60"}`}>
+              {subDrag?.overId === sub.id && subDrag.pos === "above" && <div className="pointer-events-none absolute inset-x-2 -top-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_rgba(59,130,246,0.5)]" />}
+              {subDrag?.overId === sub.id && subDrag.pos === "below" && <div className="pointer-events-none absolute inset-x-2 -bottom-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_rgba(59,130,246,0.5)]" />}
+              <div className="flex items-center gap-2 px-3 py-2 text-[13px]">
+                <svg width="12" height="12" viewBox="0 0 16 16" className="shrink-0">
+                  <rect x="2" y="2" width="12" height="12" rx="2" transform="rotate(45 8 8)" fill={sub.status === "DONE" ? "#22c55e" : "#60a5fa"} />
+                </svg>
+                {sub.taskNumber && spaceKey && <span className="shrink-0 rounded bg-slate-100 px-1 py-0.5 text-[9px] font-mono font-semibold text-blue-600">{spaceKey}-{sub.taskNumber}</span>}
+                <button onClick={() => onOpenSubtask(sub, story.id, story.title, story.taskNumber, story)} className={`flex-1 min-w-0 truncate hover:text-blue-600 text-left ${sub.status === "DONE" ? "text-slate-400 line-through" : "text-slate-700 font-medium"}`}>{sub.title}</button>
+
+                {/* Subtask status */}
+                <div className="relative shrink-0">
+                  <button disabled={!canEditSub(sub)} onClick={(e) => { e.stopPropagation(); setSubEditField(sub, editField === `sub-${sub.id}-status` ? null : `sub-${sub.id}-status`); }}
+                    className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold cursor-pointer hover:opacity-80 ${WORK_ITEM_STATUS_BADGE[sub.status] ?? ""}`}>
+                    {STATUS_LABEL[sub.status] ?? sub.status}
+                    <svg width="8" height="8" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M4 6l4 4 4-4" /></svg>
+                  </button>
+                  {editField === `sub-${sub.id}-status` && (
+                    <div className="absolute right-0 top-full z-30 mt-1 w-[110px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                      {([["TODO", "TO DO"], ["IN_PROGRESS", "IN PROCESS"], ["DONE", "DONE"]] as const).map(([val, label]) => (
+                        <button key={val} onClick={(e) => { e.stopPropagation(); handleSubtaskEdit(sub.id, "status", val); }}
+                          className={`flex w-full items-center gap-2 px-3 py-1.5 text-[11px] font-medium ${sub.status === val ? "bg-blue-50 text-blue-700" : "text-slate-700 hover:bg-slate-50"}`}>
+                          <span className={`h-2 w-2 rounded-full ${val === "TODO" ? "bg-slate-400" : val === "IN_PROGRESS" ? "bg-blue-500" : "bg-green-500"}`} />{label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Subtask estimate */}
+                {editField === `sub-${sub.id}-est` ? (
+                  <input type="number" step="0.5" autoFocus defaultValue={sub.estimate ?? ""} className="shrink-0 w-[40px] h-5 rounded border border-blue-400 bg-white px-1 text-right text-[11px] focus:outline-none hidden sm:inline-flex"
+                    onBlur={(e) => handleSubtaskEdit(sub.id, "estimate", e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") handleSubtaskEdit(sub.id, "estimate", (e.target as HTMLInputElement).value); if (e.key === "Escape") setEditField(null); }} />
+                ) : (
+                  <span onClick={(e) => { e.stopPropagation(); setSubEditField(sub, `sub-${sub.id}-est`); }}
+                    className="shrink-0 hidden sm:inline w-[32px] text-right text-[11px] font-medium text-slate-400 cursor-pointer hover:text-blue-600 transition-colors">{formatEstimate(sub.estimate)}</span>
+                )}
+
+                {/* Subtask assignee — chỉ xem: bấm avatar mở thẻ hồ sơ. Rộng cố định từ lg như dòng việc. */}
+                <div className="relative shrink-0 lg:w-[92px]">
+                  {!canEditSub(sub) && sub.assignee ? (
+                    <UserCardTrigger userId={sub.assignee.id} name={sub.assignee.name}>
+                      <AssigneeWithManager {...subPairOf(sub)} size={20}>
+                        <UserAvatar name={sub.assignee.name} avatarUrl={sub.assignee.avatarUrl} title={assigneePairTitle(subPairOf(sub))}
+                          className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-500 text-[7px] font-bold text-white hover:ring-2 hover:ring-blue-300 transition-shadow" />
+                      </AssigneeWithManager>
+                    </UserCardTrigger>
+                  ) : (
+                  <button disabled={!canEditSub(sub)} onClick={(e) => { e.stopPropagation(); setSubEditField(sub, editField === `sub-${sub.id}-assignee` ? null : `sub-${sub.id}-assignee`); }} title={assigneePairTitle(subPairOf(sub)) ?? "Unassigned"}>
+                    {sub.assignee ? (
+                      <AssigneeWithManager {...subPairOf(sub)} size={20}>
+                        <UserAvatar name={sub.assignee.name} avatarUrl={sub.assignee.avatarUrl}
+                          className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-500 text-[7px] font-bold text-white hover:ring-2 hover:ring-blue-300 transition-shadow" />
+                      </AssigneeWithManager>
+                    ) : (
+                      <div className="flex h-5 w-5 items-center justify-center rounded-full border border-dashed border-slate-300 text-slate-400 hover:border-blue-400 transition-colors">
+                        <svg width="8" height="8" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
+                      </div>
+                    )}
+                  </button>
+                  )}
+                  {editField === `sub-${sub.id}-assignee` && (
+                    <div className="absolute right-0 top-full z-30 mt-1 w-[150px] max-h-[180px] overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                      <button onClick={(e) => { e.stopPropagation(); handleSubtaskEdit(sub.id, "assigneeId", ""); }}
+                        className={`flex w-full items-center gap-2 px-3 py-1.5 text-[11px] ${!sub.assignee ? "bg-blue-50 text-blue-700 font-semibold" : "text-slate-500 hover:bg-slate-50"}`}>Unassigned</button>
+                      {assignable.map((m, i) => (
+                        <Fragment key={m.id}>
+                          {isFirstAgent(assignable, i) && <AgentGroupHeader />}
+                          <button onClick={(e) => { e.stopPropagation(); handleSubtaskEdit(sub.id, "assigneeId", m.id); }}
+                            className={`flex w-full items-center gap-2 px-3 py-1.5 text-[11px] ${sub.assignee?.id === m.id ? "bg-blue-50 text-blue-700 font-semibold" : "text-slate-700 hover:bg-slate-50"}`}>
+                            <UserAvatar name={m.name} avatarUrl={m.avatarUrl}
+                              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500 text-[7px] font-bold text-white" /><span className="truncate">{m.name}</span>
+                          </button>
+                        </Fragment>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});

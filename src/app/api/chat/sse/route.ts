@@ -1,0 +1,147 @@
+import { db } from "@/lib/db";
+import { getActiveRouteSession } from "@/lib/require-auth";
+import {
+  ensureChatPubSub,
+  subscribe,
+  subscribeNotifications,
+  subscribeResync,
+  type ChatEvent,
+} from "@/lib/chat-pubsub";
+import { chatEventToWire, primeChannelAccess } from "@/lib/chat-realtime-server";
+import { createSseResponse, watchActiveUser, type SseSink } from "@/lib/sse-stream";
+import { NOTIFICATION_MESSAGE_MAX, type RealtimeEvent } from "@/lib/realtime-events";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+/** Coalesce bursts of notification changes into one COUNT query. */
+const COUNT_DEBOUNCE_MS = 150;
+/**
+ * Don't hold the stream hostage to a slow/locked pub-sub (re)connect: stream
+ * anyway after this long — connect() fans a resync out to every open stream
+ * once LISTEN is up, so clients catch up then.
+ */
+const PUBSUB_WAIT_MS = 2_000;
+
+/**
+ * THE realtime stream — chat + notification events for the signed-in user.
+ * The browser opens exactly one of these (leader tab, see
+ * src/lib/realtime-client.ts) and relays events to its other tabs.
+ */
+export async function GET(request: Request) {
+  // Not auth(): the 30-day JWT survives locking/deleting the account. `request` → also accepts the Ogs OS App token (Bearer qmsm_…).
+  const session = await getActiveRouteSession(request);
+  if (!session) return new Response("Unauthorized", { status: 401 });
+  const userId = session.user.id;
+
+  let waitTimer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    ensureChatPubSub().catch((err) => {
+      console.error("[chat-sse] pub-sub unavailable, streaming without it for now:", err);
+    }),
+    new Promise<void>((resolve) => {
+      waitTimer = setTimeout(resolve, PUBSUB_WAIT_MS);
+    }),
+  ]);
+  clearTimeout(waitTimer);
+
+  return createSseResponse(request.signal, (sink) => openRealtimeStream(sink, userId));
+}
+
+const isHydratedEvent = (event: ChatEvent) => event.type === "new_message" || event.type === "edit_message";
+
+async function openRealtimeStream(sink: SseSink, userId: string): Promise<() => void> {
+  const send = (event: RealtimeEvent) => sink.send(event);
+  // Lets the client detect a stream that authenticated as someone else (account switch).
+  send({ type: "session", userId });
+
+  // Per-stream queue: hydration is async, so chain sends to keep NOTIFY order.
+  let queue: Promise<void> = Promise.resolve();
+  const enqueueChat = (event: ChatEvent) => {
+    queue = queue
+      .then(async () => {
+        if (sink.closed) return;
+        const wire = await chatEventToWire(userId, event);
+        if (wire) send(wire);
+      })
+      .catch((err) => {
+        console.error("[chat-sse] event dropped:", event.type, err);
+        // The client would otherwise miss this message/edit until an unrelated resync.
+        if (!sink.closed && isHydratedEvent(event)) send({ type: "resync" });
+      });
+  };
+
+  let countTimer: ReturnType<typeof setTimeout> | null = null;
+  const sendCount = async () => {
+    try {
+      const count = await db.notification.count({ where: { userId, read: false } });
+      send({ type: "notification_count", count });
+    } catch (err) {
+      console.error("[chat-sse] notification count failed:", err);
+    }
+  };
+  const pushCount = () => {
+    if (countTimer || sink.closed) return;
+    countTimer = setTimeout(() => {
+      countTimer = null;
+      if (!sink.closed) void sendCount();
+    }, COUNT_DEBOUNCE_MS);
+  };
+
+  /** New bell notification → its title/message/link ride along (desktop popup). Own rows only (userId match). */
+  const sendNotificationNew = async (notificationId: string) => {
+    try {
+      const row = await db.notification.findFirst({
+        where: { id: notificationId, userId },
+        select: { type: true, title: true, message: true, link: true },
+      });
+      if (sink.closed) return;
+      if (!row) {
+        send({ type: "notification_new", notificationId });
+        return;
+      }
+      send({
+        type: "notification_new",
+        notificationId,
+        notificationType: row.type,
+        title: row.title,
+        message: row.message.slice(0, NOTIFICATION_MESSAGE_MAX),
+        link: row.link,
+      });
+    } catch (err) {
+      console.error("[chat-sse] notification hydrate failed:", err);
+      if (!sink.closed) send({ type: "notification_new", notificationId });
+    }
+  };
+
+  // Subscribe BEFORE the initial snapshot so nothing falls in between.
+  const unsubs = [
+    subscribe(enqueueChat),
+    subscribeNotifications((event) => {
+      if (event.userId !== userId) return;
+      // Lời mời họp riêng tư: hộp ở góc trên bên phải tự tải lời mời (không phải thông báo chuông → không đổi số).
+      if (event.type === "meeting_invite") {
+        send({ type: "meeting_invite", recordingId: event.recordingId });
+        return;
+      }
+      if (event.type === "notification_new") void sendNotificationNew(event.notificationId);
+      pushCount();
+    }),
+    subscribeResync(() => {
+      send({ type: "resync" });
+      pushCount();
+    }),
+    // Locked / deleted while the stream is open → tell the client, then close.
+    watchActiveUser(sink, userId, { type: "session_ended" } satisfies RealtimeEvent),
+  ];
+
+  await Promise.all([
+    primeChannelAccess(userId).catch((err) => console.error("[chat-sse] prime channel cache failed:", err)),
+    sendCount(),
+  ]);
+
+  return () => {
+    if (countTimer) clearTimeout(countTimer);
+    for (const unsub of unsubs) unsub();
+  };
+}

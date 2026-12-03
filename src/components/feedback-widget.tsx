@@ -1,0 +1,184 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { createFeedback, type FeedbackType } from "@/actions/feedback";
+import { Portal } from "@/components/feedback/portal";
+import { CustomSelect } from "@/components/custom-select";
+import { actionErrorMessage } from "@/lib/action-error";
+
+export const OPEN_FEEDBACK_EVENT = "open-feedback-widget";
+
+const TYPES: { value: FeedbackType; label: string; hint: string; active: string }[] = [
+  { value: "US", label: "User Story", hint: "Tính năng / cải tiến bạn cần", active: "border-blue-500 bg-blue-50 text-blue-700" },
+  { value: "BUG", label: "Bug", hint: "Phần mềm bị lỗi, chạy sai", active: "border-red-500 bg-red-50 text-red-700" },
+  { value: "IDEA", label: "Idea", hint: "Ý tưởng, góp ý chung", active: "border-amber-500 bg-amber-50 text-amber-700" },
+];
+
+const PLACEHOLDER: Record<FeedbackType, string> = {
+  US: "Mô tả bạn muốn làm được gì, vì sao cần, đang làm thủ công thế nào…",
+  BUG: "Bạn đang làm gì thì lỗi? Các bước để lặp lại, kết quả mong đợi và kết quả thực tế…",
+  IDEA: "Chia sẻ ý tưởng hoặc góp ý của bạn…",
+};
+
+interface FeedbackFormPanelProps {
+  open: boolean;
+  onClose: () => void;
+  /** Có → thêm vào bảng Discovery của space này (nút Add trên tab). Không → space phát triển (nút chat góc màn hình). */
+  spaceId?: string;
+  title?: string;
+  successMessage?: string;
+  /** Có → hiện ô Product (tuỳ chọn) khi loại = User Story. Space phát triển không truyền (chỉ 1 sản phẩm). */
+  products?: { id: string; name: string }[];
+  /** Có → feedback mới tự gắn dự án này (nút Add ở tab Discovery của trang dự án — EXC-1563). */
+  projectId?: string;
+}
+
+/** Khung nhập feedback (loại, tiêu đề, mô tả). Mỗi nơi dùng một bản riêng, mỗi bản ghi vào space của nó. */
+export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "Gửi phản hồi", successMessage = "Đã gửi feedback, cảm ơn bạn!", products, projectId }: FeedbackFormPanelProps) {
+  const [type, setType] = useState<FeedbackType>("US");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [productId, setProductId] = useState("");
+  const [isPending, startTransition] = useTransition();
+
+  function handleClose() {
+    onClose();
+    setTitle("");
+    setDescription("");
+    setProductId("");
+    setType("US");
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    startTransition(async () => {
+      try {
+        await createFeedback({ title: title.trim(), description: description.trim() || undefined, feedbackType: type, spaceId, productId: showProduct ? productId || null : null, projectId: projectId ?? null });
+        toast.success(successMessage);
+        handleClose();
+      } catch (err) {
+        toast.error(actionErrorMessage(err, "Gửi thất bại, thử lại"));
+      }
+    });
+  }
+
+  const showProduct = !!products && type === "US";
+
+  if (!open) return null;
+  // Portal: trong trang space, `fixed` bị neo theo khối có animation thay vì màn hình.
+  return (
+    <Portal>
+      <div className="fixed inset-0 z-40 bg-black/20" onClick={handleClose} />
+      {/* Mở từ nút Add trên bảng (có spaceId) → giữa màn hình, tránh nhầm với nút chat góc màn hình. */}
+      <div
+        className={`fixed z-50 flex w-[min(520px,calc(100vw-3rem))] flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl ${
+          spaceId
+            ? "left-1/2 top-1/2 max-h-[calc(100vh-3rem)] -translate-x-1/2 -translate-y-1/2"
+            : "bottom-20 right-6 max-h-[calc(100vh-7rem)]"
+        }`}
+      >
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <span className="text-[16px] font-semibold text-slate-900">{heading}</span>
+          <button
+            onClick={handleClose}
+            aria-label="Đóng"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M1 1l12 12M13 1L1 13" /></svg>
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+          <div className="grid grid-cols-3 gap-2">
+            {TYPES.map((t) => (
+              <button
+                key={t.value}
+                type="button"
+                onClick={() => setType(t.value)}
+                className={`rounded-lg border px-3 py-2 text-left transition-all ${
+                  type === t.value ? t.active : "border-slate-200 text-slate-600 hover:border-slate-300"
+                }`}
+              >
+                <div className="text-[13px] font-semibold">{t.label}</div>
+                <div className="mt-0.5 text-[11px] leading-snug opacity-75">{t.hint}</div>
+              </button>
+            ))}
+          </div>
+
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Tiêu đề *"
+            maxLength={200}
+            required
+            autoFocus
+            className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-[14px] placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100"
+          />
+
+          {showProduct && (
+            <CustomSelect
+              value={productId}
+              onChange={setProductId}
+              options={[{ value: "", label: "Chưa chọn Product" }, ...products.map((p) => ({ value: p.id, label: p.name }))]}
+              placeholder="Product (tuỳ chọn)"
+              aria-label="Product"
+            />
+          )}
+
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={PLACEHOLDER[type]}
+            rows={9}
+            className="min-h-[200px] w-full resize-y rounded-lg border border-slate-200 px-3.5 py-2.5 text-[14px] leading-relaxed placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100"
+          />
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={handleClose}
+              className="flex-1 rounded-lg border border-slate-200 py-2.5 text-[14px] font-medium text-slate-600 transition-colors hover:bg-slate-50"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={!title.trim() || isPending}
+              className="flex-1 rounded-lg bg-blue-600 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+            >
+              {isPending ? "Đang gửi…" : "Gửi"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </Portal>
+  );
+}
+
+/** Nút chat góc màn hình — feedback luôn vào space phát triển. */
+export function FeedbackWidget() {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener(OPEN_FEEDBACK_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_FEEDBACK_EVENT, onOpen);
+  }, []);
+
+  return (
+    <>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Gửi feedback"
+        className="fixed bottom-6 right-6 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg transition-all hover:scale-105 hover:bg-blue-700 active:scale-95"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+        </svg>
+      </button>
+      <FeedbackFormPanel open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
