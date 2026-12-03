@@ -16,8 +16,8 @@ const prisma = new PrismaClient();
  */
 async function main() {
   const url = process.env.DATABASE_URL ?? "";
-  if (!url.includes("arena_qms_dev") && process.env.ALLOW_RBAC_ANY_DB !== "true") {
-    console.error("❌ DATABASE_URL không phải arena_qms_dev. Set ALLOW_RBAC_ANY_DB=true nếu cố ý chạy DB khác (vd prod khi go-live).");
+  if (!url.includes("ogs_os_dev") && process.env.ALLOW_RBAC_ANY_DB !== "true") {
+    console.error("❌ DATABASE_URL không phải ogs_os_dev. Set ALLOW_RBAC_ANY_DB=true nếu cố ý chạy DB khác (vd prod khi go-live).");
     process.exit(1);
   }
   const res = await seedRbac(prisma);

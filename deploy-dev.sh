@@ -25,8 +25,7 @@ else
 fi
 
 echo "🏗️  build standalone (trên máy mình)..."
-pkill -9 -f "next dev" 2>/dev/null || true    # tắt next dev (parent)
-pkill -9 -f "next-server" 2>/dev/null || true # + worker next-server (cmdline KHÔNG chứa "next dev" nên pkill trên SÓT) → tránh race chung .next: "Cannot find module for page"
+pkill -9 -f "$PWD/node_modules/.*next" 2>/dev/null || true  # chỉ tắt next dev CỦA REPO NÀY (không đụng dev server repo khác) → tránh race chung .next
 rm -rf .next                                 # tránh ENOENT pages-manifest.json khi .next còn rác
 npm run build
 cp -r .next/static .next/standalone/.next/static

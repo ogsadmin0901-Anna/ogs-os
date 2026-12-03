@@ -76,3 +76,6 @@ tmp/
 .idea/
 *.swp
 Thumbs.db
+
+# mật khẩu admin tạo lúc dựng server (chỉ máy mình)
+.ogs-admin.local

@@ -27,6 +27,23 @@ npm run dev
 
 Lưu ý: Next.js bản này có thay đổi lớn so với bản cũ, đọc `AGENTS.md` trước khi code.
 
-## Deploy
+## Deploy (1 server: nginx + Next + Postgres + Redis)
 
-`deploy-dev.sh` / `deploy-prod.sh` build trên máy rồi đẩy `.next/standalone` lên server qua SSH. Điền `SERVER` (đang là `CHANGE_ME`) trước khi chạy.
+Postgres và Redis chỉ nghe localhost; máy mình build rồi đẩy `.next/standalone` lên qua SSH.
+
+```bash
+# 1. Dựng server mới (Ubuntu 22.04/24.04, chạy 1 lần bằng root; DNS của DOMAIN trỏ về server trước khi xin SSL)
+scp server/setup-server.sh root@IP:/root/
+ssh root@IP 'DOMAIN=os.example.com EMAIL=it@example.com bash /root/setup-server.sh'
+
+# 2. Tạo .env.production trên máy mình (secret mới, lấy DATABASE_URL từ server)
+OGS_SERVER=root@IP DOMAIN=os.example.com bash server/make-env.sh
+
+# 3. Deploy: db push (qua SSH tunnel) + SQL bootstrap + build + pm2
+OGS_SERVER=root@IP bash deploy-prod.sh
+
+# 4. Lần đầu: tạo admin + quyền + quy trình agent mẫu
+OGS_SERVER=root@IP bash bootstrap-prod.sh
+```
+
+Backup: `pg_dump` 02:30 mỗi ngày vào `/var/backups/ogs-os` (giữ 14 ngày). Muốn đẩy ra ngoài máy: cài rclone, tạo `/etc/ogs-os-backup.conf` với `BACKUP_REMOTE=...`.
