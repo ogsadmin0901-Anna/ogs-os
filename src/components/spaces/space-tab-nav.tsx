@@ -4,6 +4,25 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { SpaceMenuItem } from "@/lib/space-menu-model";
 
+/**
+ * Bộ tab mặc định của space CRM (trước cấu hình Cài đặt → Menu) — bản đối chiếu với menu CRM của app: src/lib/crm/crm-tabs.test.ts
+ * đọc khối này. Thanh tab hiển thị lấy từ src/lib/space-menu-model.ts (baseSpaceMenu); space-menu-model.test.ts kiểm hai
+ * bản luôn khớp. Kanban khách hàng là một kiểu xem trong trang Khách hàng (/customers), không có tab riêng.
+ */
+export const CRM_DEFAULT_TABS = {
+  CRM: [
+    { label: "Backlog", suffix: "" },
+    { label: "Khách hàng", suffix: "/customers" },
+    { label: "Chiến dịch", suffix: "/campaigns" },
+    { label: "Pipeline", suffix: "/pipeline" },
+    { label: "Sheets", suffix: "/sheets" },
+    { label: "Timeline", suffix: "/timeline" },
+    { label: "Dashboard", suffix: "/dashboard" },
+    { label: "Search", suffix: "/search" },
+    { label: "Settings", suffix: "/settings" },
+  ],
+} as const;
+
 interface SpaceTabNavProps {
   spaceId: string;
   /**

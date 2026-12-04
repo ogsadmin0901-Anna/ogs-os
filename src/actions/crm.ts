@@ -1,0 +1,363 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { requireAuth, type AuthSession } from "@/lib/require-auth";
+import { ActionError } from "@/lib/action-error";
+import { assertId, assertOptionalSameSpaceFk, assertSpaceAccess, assertSpaceMemberUser, canAccessSpace, securityLevelWhere } from "@/lib/authz";
+import {
+  assertCustomerCan,
+  assertCustomerOwnerChange,
+  CUSTOMER_NOT_FOUND,
+  loadCustomerAccess,
+  loadCustomerPolicy,
+} from "@/lib/crm/customer-access";
+import { customerDeniedMessage, defaultCustomerOwner } from "@/lib/crm/customer-permissions";
+import { nextCode } from "@/lib/crm/codes";
+import { customerListTabOf, type CustomerListTab } from "@/lib/crm/customer-profile";
+import { parseInput } from "@/lib/validations/goal";
+import { asLogValue, CUSTOMER_FIELDS, customerCreateSchema, customerExtrasSchema, customerPatchSchema, toCustomerPatch } from "@/lib/crm/customer-patch";
+import {
+  CUSTOMER_GROUP_FIELD,
+  GROUP_NOT_FOUND,
+  PRODUCT_LINE_NOT_FOUND,
+  PRODUCT_LINES_FIELD,
+  namesLogValue,
+  sameIdSet,
+  uniqueIds,
+} from "@/lib/crm/customer-group-model";
+
+// Quyền (docs/AUTHZ.md, docs/SPACE-ROLES.md): pipeline stage = "pipeline.manage" (mặc định Owner / Quản lý). Khách hàng: phải là thành viên
+// space; tạo = "customer.create"; sửa / xoá THEO TỪNG KHÁCH (2026-10-23, src/lib/crm/customer-permissions.ts): quyền "của
+// người khác" ("customer.edit" / "customer.delete") hoặc quyền "của mình" khi mình phụ trách khách; đổi người phụ trách
+// cần "customer.edit". Input client được zod whitelist — KHÔNG spread object client vào Prisma (nested write
+// `space.members.create` → tự cấp OWNER).
+// Số deal (theo stage, theo khách) chỉ đếm deal người xem thấy (security level, không bypass ADMIN).
+
+// ========== PIPELINE STAGES ==========
+
+const STAGE_NOT_FOUND = "Stage không tồn tại hoặc bạn không có quyền truy cập";
+
+const stageName = z
+  .string({ error: "Tên stage không hợp lệ" })
+  .trim()
+  .min(1, "Tên stage không được để trống")
+  .max(100, "Tên stage tối đa 100 ký tự");
+const stageColor = z.string({ error: "Màu không hợp lệ" }).trim().regex(/^#[0-9a-fA-F]{3,8}$/, "Màu không hợp lệ");
+const stagePhase = z.enum(["LEAD", "QUALIFIED", "WON", "LOST"], { error: "Phase không hợp lệ" });
+const createStageSchema = z.object({ name: stageName, color: stageColor.optional(), phase: stagePhase.optional() });
+const updateStageSchema = z.object({ name: stageName.optional(), color: stageColor.optional(), phase: stagePhase.optional() });
+
+/** Stage + quyền "pipeline.manage" trên space của nó. Người ngoài space nhận cùng câu với stage không tồn tại. */
+async function loadManagedStage(session: AuthSession, id: unknown): Promise<{ id: string; spaceId: string }> {
+  const stageId = assertId(id, "Stage");
+  const stage = await db.crmPipelineStage.findUnique({ where: { id: stageId }, select: { id: true, spaceId: true } });
+  if (!stage || !(await canAccessSpace(session, stage.spaceId, "read"))) throw new ActionError(STAGE_NOT_FOUND);
+  await assertSpaceAccess(session, stage.spaceId, "pipeline.manage");
+  return stage;
+}
+
+export async function getPipelineStages(spaceId: string) {
+  const session = await canReadSpace(spaceId);
+  if (!session) return [];
+  // Deal = WorkItem có stageId (model CrmDeal đã bỏ). Đếm deal mỗi stage qua _count.workItems (deal xem được).
+  return db.crmPipelineStage.findMany({
+    where: { spaceId },
+    include: {
+      _count: { select: { workItems: { where: securityLevelWhere(session.user.id) } } },
+    },
+    orderBy: { order: "asc" },
+  });
+}
+
+export async function createPipelineStage(data: { name: string; color?: string; phase?: string; spaceId: string }) {
+  const session = await requireAuth();
+  const spaceId = await assertSpaceAccess(session, data?.spaceId, "pipeline.manage");
+  const d = parseInput(createStageSchema, data);
+  const maxOrder = await db.crmPipelineStage.findFirst({ where: { spaceId }, orderBy: { order: "desc" }, select: { order: true } });
+  const stage = await db.crmPipelineStage.create({
+    data: { name: d.name, ...(d.color ? { color: d.color } : {}), ...(d.phase ? { phase: d.phase } : {}), spaceId, order: (maxOrder?.order ?? 0) + 1 },
+  });
+  revalidatePath(`/spaces/${spaceId}`);
+  return stage;
+}
+
+// Đổi phase KHÔNG tính lại mốc Qualified / Won / Lost của deal cũ — chỉ áp dụng cho lần chuyển stage sau (spec mục 9).
+export async function updatePipelineStage(id: string, data: { name?: string; color?: string; phase?: string }) {
+  const session = await requireAuth();
+  const current = await loadManagedStage(session, id);
+  const d = parseInput(updateStageSchema, data);
+  const stage = await db.crmPipelineStage.update({
+    where: { id: current.id },
+    data: {
+      ...(d.name !== undefined ? { name: d.name } : {}),
+      ...(d.color !== undefined ? { color: d.color } : {}),
+      ...(d.phase !== undefined ? { phase: d.phase } : {}),
+    },
+  });
+  revalidatePath(`/spaces/${stage.spaceId}`);
+  return stage;
+}
+
+export async function deletePipelineStage(id: string) {
+  const session = await requireAuth();
+  const stage = await loadManagedStage(session, id);
+  // Gỡ deal (WorkItem) khỏi stage bị xoá để không còn stageId treo (FK cũng SET NULL).
+  await db.$transaction([
+    db.workItem.updateMany({ where: { stageId: stage.id, spaceId: stage.spaceId }, data: { stageId: null } }),
+    db.crmPipelineStage.delete({ where: { id: stage.id } }),
+  ]);
+  revalidatePath(`/spaces/${stage.spaceId}`);
+}
+
+// ========== CUSTOMERS ==========
+
+/**
+ * Thành viên space (hoặc global ADMIN) mới đọc được khách của space — không phải thì trả rỗng / null.
+ * Trả session của người đọc (truthy) để lọc deal theo security level; null = không đọc được.
+ */
+async function canReadSpace(spaceId: unknown): Promise<AuthSession | null> {
+  const session = await requireAuth();
+  return (await canAccessSpace(session, spaceId, "read")) ? session : null;
+}
+
+export async function getCustomers(spaceId: string, filters?: { search?: string; tag?: string }) {
+  const session = await canReadSpace(spaceId);
+  if (!session) return [];
+  const where: Record<string, unknown> = { spaceId };
+  if (filters?.search) where.OR = [
+    { name: { contains: filters.search, mode: "insensitive" } },
+    { email: { contains: filters.search, mode: "insensitive" } },
+    { company: { contains: filters.search, mode: "insensitive" } },
+  ];
+  if (filters?.tag) where.tags = { contains: filters.tag };
+
+  const rows = await db.crmCustomer.findMany({
+    where,
+    include: {
+      owner: { select: { id: true, name: true } },
+      leadSource: { select: { id: true, name: true, color: true } },
+      // Cột ẩn / hiện ở danh sách khách (EXC-1477): tên người giới thiệu.
+      referrer: { select: { id: true, name: true } },
+      // Cột Product line của Sheet (EXC-2191): id để sửa, tên để hiện.
+      productLines: { select: { productId: true, product: { select: { name: true } } } },
+      // Deal = WorkItem loại "Deal" (model CrmDeal đã bỏ) mà người xem thấy.
+      _count: { select: { workItems: { where: { AND: [{ workItemType: { name: "Deal" } }, securityLevelWhere(session.user.id)] } } } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  return rows.map(({ _count, ...c }) => ({ ...c, _count: { deals: _count.workItems } }));
+}
+
+/**
+ * Số khách theo tab Khách hàng / B2B (EXC-2191) — cho số trên thanh tab khi đang xem Kanban (không nạp cả danh sách).
+ * Cùng quyền đọc với getCustomers; không đọc được space → 0.
+ */
+export async function getCustomerTabCounts(spaceId: string): Promise<Record<CustomerListTab, number>> {
+  const counts: Record<CustomerListTab, number> = { customer: 0, b2b: 0 };
+  const session = await canReadSpace(spaceId);
+  if (!session) return counts;
+  const rows = await db.crmCustomer.groupBy({ by: ["contactType"], where: { spaceId }, _count: { _all: true } });
+  for (const r of rows) counts[customerListTabOf(r.contactType)] += r._count._all;
+  return counts;
+}
+
+/** Nguồn lead phải thuộc đúng space của khách (chặn gắn chéo space). */
+async function assertCustomerRefs(spaceId: string, patch: { leadSourceId?: string | null }): Promise<void> {
+  if (patch.leadSourceId) await assertOptionalSameSpaceFk(spaceId, "crmLeadSource", patch.leadSourceId);
+}
+
+export async function createCustomer(data: {
+  name: string; email?: string; phone?: string; company?: string;
+  address?: string; notes?: string; tags?: string; spaceId: string; ownerId?: string;
+  leadSourceId?: string;
+}) {
+  const session = await requireAuth();
+  // Thành viên space (người ngoài: SPACE_FORBIDDEN) + "customer.create" (mặc định Thành viên được tạo).
+  const spaceId = await assertSpaceAccess(session, data?.spaceId, "customer.create");
+  const d = parseInput(customerCreateSchema, data);
+  if (d.ownerId) await assertSpaceMemberUser(spaceId, d.ownerId, "Người phụ trách");
+  // Không chọn người phụ trách mà không có "customer.edit" → mình phụ trách (để còn sửa được khách mình vừa tạo).
+  const policy = await loadCustomerPolicy(session, spaceId);
+  const ownerId = defaultCustomerOwner(policy?.has ?? (() => false), session.user.id, d.ownerId);
+  await assertCustomerRefs(spaceId, d);
+  const customer = await db.$transaction(async (tx) => tx.crmCustomer.create({
+    data: {
+      spaceId,
+      code: await nextCode(tx, spaceId, "KH"),
+      leadSourceId: d.leadSourceId ?? null,
+      name: d.name,
+      email: d.email ?? null,
+      phone: d.phone ?? null,
+      company: d.company ?? null,
+      address: d.address ?? null,
+      notes: d.notes ?? null,
+      tags: d.tags ?? null,
+      ownerId,
+    },
+  }));
+  await db.customerChangeLog
+    .create({ data: { customerId: customer.id, field: "created", newValue: customer.name.slice(0, 1000), userId: session.user.id } })
+    .catch(() => {});
+  revalidatePath(`/spaces/${spaceId}`);
+  return customer;
+}
+
+export async function updateCustomer(id: string, data: Record<string, unknown>) {
+  const session = await requireAuth();
+  // Người ngoài space nhận cùng câu với khách không tồn tại (không lộ khách có thật). Sửa: khách mình phụ trách
+  // ("customer.edit_own") hoặc "customer.edit"; đổi người phụ trách: "customer.edit".
+  const access = await loadCustomerAccess(session, id);
+  assertCustomerCan(access, "edit");
+  const customerId = access.customer.id;
+  const patch = toCustomerPatch(parseInput(customerPatchSchema, data));
+  const extras = parseInput(customerExtrasSchema, data);
+  assertCustomerOwnerChange(access, patch.ownerId);
+  const before = await db.crmCustomer.findUnique({ where: { id: customerId } });
+  if (!before) throw new ActionError(CUSTOMER_NOT_FOUND);
+  if (patch.ownerId && patch.ownerId !== before.ownerId) {
+    await assertSpaceMemberUser(before.spaceId, patch.ownerId, "Người phụ trách");
+  }
+  await assertCustomerRefs(before.spaceId, patch);
+  const [group, lines] = await Promise.all([
+    resolveGroupChange(before.spaceId, before.customerGroupId, extras.customerGroupId),
+    resolveProductLineChange(customerId, extras.productLineIds),
+  ]);
+  const changes = CUSTOMER_FIELDS.filter((f) => f in patch && asLogValue(before[f]) !== asLogValue(patch[f]));
+  // Nhóm / Product line ghi lịch sử bằng TÊN lúc đổi (danh mục có thể đổi tên / xoá sau đó).
+  const extraLogs = [
+    ...(group ? [{ field: CUSTOMER_GROUP_FIELD, oldValue: group.oldName, newValue: group.newName }] : []),
+    ...(lines ? [{ field: PRODUCT_LINES_FIELD, oldValue: namesLogValue(lines.oldNames), newValue: namesLogValue(lines.newNames) }] : []),
+  ];
+  let customer;
+  try {
+    customer = await db.$transaction(async (tx) => {
+      const updated = await tx.crmCustomer.update({
+        where: { id: customerId },
+        data: { ...patch, ...(group ? { customerGroupId: group.id } : {}) },
+      });
+      if (lines) {
+        await tx.crmCustomerProductLine.deleteMany({ where: { customerId, productId: { notIn: lines.ids } } });
+        if (lines.ids.length > 0) {
+          await tx.crmCustomerProductLine.createMany({ data: lines.ids.map((productId) => ({ customerId, productId })), skipDuplicates: true });
+        }
+      }
+      if (changes.length > 0 || extraLogs.length > 0) {
+        await tx.customerChangeLog.createMany({
+          data: [
+            ...changes.map((field) => ({ field, oldValue: asLogValue(before[field]), newValue: asLogValue(patch[field]) })),
+            ...extraLogs,
+          ].map((c) => ({ ...c, customerId, userId: session.user.id })),
+        });
+      }
+      return updated;
+    });
+  } catch (err) {
+    // Nhóm / Product line vừa bị xoá đúng lúc lưu → lỗi khoá ngoại (P2003): báo câu dễ hiểu thay cho lỗi chung.
+    if ((group || lines) && isForeignKeyError(err)) throw new ActionError(lines ? PRODUCT_LINE_NOT_FOUND : GROUP_NOT_FOUND);
+    throw err;
+  }
+  revalidatePath(`/spaces/${before.spaceId}`);
+  return customer;
+}
+
+/**
+ * Đổi nhóm khách (EXC-2176): undefined / giữ nguyên → null (không đổi). Nhóm mới phải thuộc space của khách và đang dùng
+ * (nhóm đã ngừng dùng chỉ còn giữ cho khách cũ). Trả tên cũ / mới để ghi lịch sử.
+ */
+async function resolveGroupChange(
+  spaceId: string,
+  currentId: string | null,
+  nextId: string | null | undefined,
+): Promise<{ id: string | null; oldName: string | null; newName: string | null } | null> {
+  if (nextId === undefined || (nextId ?? null) === currentId) return null;
+  const [next, current] = await Promise.all([
+    nextId ? db.crmCustomerGroup.findFirst({ where: { id: assertId(nextId, "Nhóm khách"), spaceId }, select: { id: true, name: true, active: true } }) : null,
+    currentId ? db.crmCustomerGroup.findUnique({ where: { id: currentId }, select: { name: true } }) : null,
+  ]);
+  if (nextId && (!next || !next.active)) throw new ActionError(GROUP_NOT_FOUND);
+  return { id: next?.id ?? null, oldName: current?.name ?? null, newName: next?.name ?? null };
+}
+
+/** Product line đã dùng (EXC-2176): undefined / cùng danh sách → null. Mọi id phải có trong danh mục Product line. */
+async function resolveProductLineChange(
+  customerId: string,
+  nextIds: string[] | undefined,
+): Promise<{ ids: string[]; oldNames: string[]; newNames: string[] } | null> {
+  if (nextIds === undefined) return null;
+  const ids = uniqueIds(nextIds);
+  const current = await db.crmCustomerProductLine.findMany({ where: { customerId }, select: { productId: true, product: { select: { name: true } } } });
+  if (sameIdSet(current.map((c) => c.productId), ids)) return null;
+  const found = ids.length > 0 ? await db.product.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
+  if (found.length !== ids.length) throw new ActionError(PRODUCT_LINE_NOT_FOUND);
+  return { ids, oldNames: current.map((c) => c.product.name), newNames: found.map((p) => p.name) };
+}
+
+// Xoá khách — theo schema: deal (WorkItem.customerId) → SET NULL (deal giữ lại, bỏ liên kết khách — pipeline không đổi);
+// hoạt động, bình luận, lịch sử thay đổi, insight, giá trị trường tuỳ chỉnh, Product line, khách trong chiến dịch → CASCADE.
+// (Bản arena còn chặn khách đã có đơn hàng / phiếu thu chi — phần Bán hàng đã bỏ.)
+/** Prisma: vi phạm khoá ngoại (P2003) / quan hệ bắt buộc (P2014). */
+const FK_ERROR_CODES = ["P2003", "P2014"];
+
+const isForeignKeyError = (err: unknown): boolean =>
+  typeof err === "object" && err !== null && FK_ERROR_CODES.includes(String((err as { code?: unknown }).code));
+
+export async function deleteCustomer(id: string) {
+  const session = await requireAuth();
+  // Xoá: khách mình phụ trách ("customer.delete_own" — Thành viên mặc định có) hoặc "customer.delete" (Owner / Quản lý).
+  const access = await loadCustomerAccess(session, id);
+  assertCustomerCan(access, "delete");
+  const { id: customerId, spaceId } = access.customer;
+  await db.crmCustomer.delete({ where: { id: customerId } });
+  revalidatePath(`/spaces/${spaceId}`);
+}
+
+/** Số khách tối đa của 1 lần xoá hàng loạt. */
+const BULK_DELETE_MAX = 500;
+const bulkDeleteSchema = z
+  .array(z.string().min(1).max(40), "Danh sách khách không hợp lệ")
+  .min(1, "Chưa chọn khách hàng nào")
+  .max(BULK_DELETE_MAX, `Mỗi lần xoá tối đa ${BULK_DELETE_MAX} khách`);
+
+export interface BulkDeleteCustomersResult {
+  deleted: number;
+  /** Khách không xoá được (thiếu quyền / không còn) — kèm lý do. */
+  skipped: { id: string; name: string; reason: string }[];
+}
+
+/**
+ * Xoá nhiều khách đã chọn trong 1 space (danh sách khách CRM). Cùng luật với deleteCustomer cho TỪNG khách: quyền "của
+ * mình / của người khác". Khách không xoá được → bỏ qua, trả lý do (không huỷ cả lô).
+ */
+export async function deleteCustomers(spaceId: string, ids: string[]): Promise<BulkDeleteCustomersResult> {
+  const session = await requireAuth();
+  const wanted = [...new Set(parseInput(bulkDeleteSchema, ids))];
+  const policy = await loadCustomerPolicy(session, spaceId);
+  if (!policy) throw new ActionError(CUSTOMER_NOT_FOUND);
+  const sid = policy.spaceId;
+
+  const customers = await db.crmCustomer.findMany({ where: { id: { in: wanted }, spaceId: sid }, select: { id: true, name: true, ownerId: true } });
+  const found = new Set(customers.map((c) => c.id));
+
+  const result: BulkDeleteCustomersResult = {
+    deleted: 0,
+    skipped: wanted.filter((id) => !found.has(id)).map((id) => ({ id, name: "—", reason: CUSTOMER_NOT_FOUND })),
+  };
+  for (const customer of customers) {
+    if (!policy.can(customer.ownerId).delete) {
+      result.skipped.push({ id: customer.id, name: customer.name, reason: customerDeniedMessage(policy.has, "delete") });
+      continue;
+    }
+    try {
+      await db.crmCustomer.delete({ where: { id: customer.id } });
+      result.deleted++;
+    } catch (err) {
+      // Khách vừa bị người khác xoá (P2025).
+      if ((err as { code?: unknown }).code !== "P2025") throw err;
+      result.skipped.push({ id: customer.id, name: customer.name, reason: CUSTOMER_NOT_FOUND });
+    }
+  }
+  if (result.deleted > 0) revalidatePath(`/spaces/${sid}`);
+  return result;
+}

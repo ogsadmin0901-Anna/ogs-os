@@ -65,6 +65,11 @@ interface Story extends ItemOwners {
   release: { id: string; name: string } | null;
   _count: { subtasks: number };
   subtasks: SubtaskData[];
+  // CRM/Deal-specific (optional)
+  dealValue?: number | null;
+  currency?: string | null;
+  stage?: { id: string; name: string; color?: string } | null;
+  customer?: { id: string; name: string; company?: string | null } | null;
   /** Cờ rủi ro + mô tả (Story / Task — EXC-1786); icon cạnh tiêu đề. */
   atRisk?: boolean;
   riskNote?: string | null;
@@ -131,6 +136,7 @@ export const BacklogRow = memo(function BacklogRow({
   // "Đưa về Discovery" xong → item không còn ở Backlog: ẩn dòng ngay, refresh lấy danh sách mới.
   const [sentBack, setSentBack] = useState(false);
   const onIntakeChanged = useCallback(() => { setSentBack(true); router.refresh(); }, [router]);
+  const isDeal = (story.workItemType?.name ?? "").toLowerCase() === "deal";
   const isEpic = (story.workItemType?.name ?? "").toLowerCase() === "epic";
   // Gợi ý ở dropdown trạng thái; server kiểm lại (space Scrum, quyền sửa, lịch Calendar, Bug liên kết).
   const canOfferSendBack = story.status === "TODO" && !story.sprintId && !story.release && isProposableTypeName(story.workItemType?.name);
@@ -255,7 +261,16 @@ export const BacklogRow = memo(function BacklogRow({
           {hasChildren ? `${doneSub}/${story._count.subtasks}` : ""}
         </span>
 
-        {/* Epic */}
+        {/* Stage chip — Deal only, replaces Epic column */}
+        {isDeal && story.stage && (
+          <span className="shrink-0 hidden sm:inline-flex max-w-[150px] truncate rounded px-1.5 py-0.5 text-[10px] font-semibold bg-indigo-100 text-indigo-700 border border-indigo-200"
+            title={story.stage.name}>
+            {story.stage.name}
+          </span>
+        )}
+
+        {/* Epic — hidden for Deal type */}
+        {!isDeal && (
         <div className="relative shrink-0 hidden sm:block w-[162px]">
           {story.parent ? (
             <button onClick={(e) => { e.stopPropagation(); setEditField(editField === "epic" ? null : "epic"); }}
@@ -281,6 +296,7 @@ export const BacklogRow = memo(function BacklogRow({
             </div>
           )}
         </div>
+        )}
 
         {/* Status */}
         <div className="relative shrink-0 w-[90px]">
@@ -312,17 +328,28 @@ export const BacklogRow = memo(function BacklogRow({
           )}
         </div>
 
-        {/* Estimate */}
-        {editField === "est" ? (
+        {/* Estimate — only for non-Deal types */}
+        {!isDeal && (
+          editField === "est" ? (
             <input type="number" step="0.5" autoFocus defaultValue={story.estimate ?? ""} className="shrink-0 w-[40px] h-5 rounded border border-blue-400 bg-white px-1 text-right text-[11px] text-slate-700 focus:outline-none hidden sm:inline-flex"
               onBlur={(e) => handleEdit("estimate", e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") handleEdit("estimate", (e.target as HTMLInputElement).value); if (e.key === "Escape") setEditField(null); }} />
           ) : (
             <span onClick={(e) => { e.stopPropagation(); setEditField("est"); }}
               className="shrink-0 hidden sm:inline w-[36px] text-right text-[11px] font-medium text-slate-500 cursor-pointer hover:text-blue-600 transition-colors">{formatEstimate(story.estimate)}</span>
-          )}
+          )
+        )}
 
-        {/* Due date */}
+        {/* Doanh thu dự kiến — chỉ Deal */}
+        {isDeal && (
+          <span title="Doanh thu dự kiến của deal"
+            className="shrink-0 hidden sm:inline w-[80px] text-right text-[11px] font-semibold text-emerald-600">
+            {story.dealValue != null ? new Intl.NumberFormat("vi-VN").format(story.dealValue) : "—"}
+          </span>
+        )}
+
+        {/* Due date — Deal không dùng (ngày của Deal: Start Date / Ngày cọc / Ngày lắp đặt) */}
+        {!isDeal && (
         <div className="relative shrink-0 hidden sm:block ml-1">
           {editField === "deadline" ? (
             <input type="date" autoFocus
@@ -344,9 +371,10 @@ export const BacklogRow = memo(function BacklogRow({
             </button>
           )}
         </div>
+        )}
 
         {/* Points — Fibonacci dropdown (non-Epic) */}
-        {!isEpic && (
+        {!isDeal && !isEpic && (
         <div className="relative shrink-0 hidden sm:block ml-1">
           <button onClick={(e) => { e.stopPropagation(); setEditField(editField === "pts" ? null : "pts"); }}
             className="inline-flex h-[22px] min-w-[26px] cursor-pointer items-center justify-center rounded-full bg-slate-100 px-1.5 text-[11px] font-bold text-slate-600 hover:bg-blue-100 hover:text-blue-600 transition-colors">
@@ -363,6 +391,14 @@ export const BacklogRow = memo(function BacklogRow({
             </div>
           )}
         </div>
+        )}
+
+        {/* Customer badge — only for Deal */}
+        {isDeal && story.customer && (
+          <span className="shrink-0 hidden sm:inline-flex max-w-[100px] truncate rounded-full border border-cyan-200 bg-cyan-50 px-2 py-0.5 text-[10px] font-semibold text-cyan-700 ml-1"
+            title={story.customer.name}>
+            {story.customer.name}
+          </span>
         )}
 
         {/* Priority */}

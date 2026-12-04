@@ -15,6 +15,12 @@ export const SPACE_MENU_CODES = [
   "releases",
   "search",
   "feedback",
+  // Space CRM (khách hàng là trung tâm — docs/crm-sales/DESIGN.md).
+  "customers",
+  "campaigns",
+  "pipeline",
+  "sheets",
+  "dashboard",
   "settings",
 ] as const;
 
@@ -59,6 +65,22 @@ const DEFAULT_ITEMS: readonly SpaceMenuItem[] = [
   { code: "settings", label: "Settings", suffix: "/settings" },
 ];
 
+/** Menu space CRM: Khách hàng (Danh sách / Sheet / Kanban / Bản đồ), Chiến dịch, Pipeline + Sheets (cùng dữ liệu deal), Dashboard. */
+const CRM_ITEMS: readonly SpaceMenuItem[] = [
+  { code: "backlog", label: "Backlog", suffix: "" },
+  { code: "customers", label: "Khách hàng", suffix: "/customers" },
+  { code: "campaigns", label: "Chiến dịch", suffix: "/campaigns" },
+  { code: "pipeline", label: "Pipeline", suffix: "/pipeline" },
+  // Sheets (sheet "Sale Funnel") = Pipeline dạng bảng — cùng dữ liệu deal, đặt cạnh nhau.
+  { code: "sheets", label: "Sheets", suffix: "/sheets" },
+  { code: "timeline", label: "Timeline", suffix: "/timeline" },
+  // Dashboard = Khai thác KH (lead) + Công việc.
+  { code: "dashboard", label: "Dashboard", suffix: "/dashboard" },
+  { code: "search", label: "Search", suffix: "/search" },
+  { code: "settings", label: "Settings", suffix: "/settings" },
+];
+const CRM_TYPE = "CRM";
+
 export function isSpaceMenuCode(value: unknown): value is SpaceMenuCode {
   return typeof value === "string" && (SPACE_MENU_CODES as readonly string[]).includes(value);
 }
@@ -69,6 +91,7 @@ export function isSpaceMenuCode(value: unknown): value is SpaceMenuCode {
  * Space không có bảng Feedback → không có mục Feedback.
  */
 export function baseSpaceMenu(spaceType: string, feedbackAsDiscovery: boolean): SpaceMenuItem[] {
+  if (spaceType === CRM_TYPE) return [...CRM_ITEMS];
   let items = [...DEFAULT_ITEMS];
   if (feedbackAsDiscovery) {
     items = items

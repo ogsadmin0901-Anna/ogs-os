@@ -137,22 +137,30 @@ export type SpaceScopedModel =
   | "workItemType"
   | "sprint"
   | "release"
+  | "crmPipelineStage"
+  | "crmCustomer"
   | "label"
   | "testCase"
   | "bug"
   | "securityLevel"
-  | "customField";
+  | "customField"
+  | "spaceSheet"
+  | "crmLeadSource";
 
 const MODEL_LABEL: Record<SpaceScopedModel, string> = {
   workItem: "Work item",
   workItemType: "Loại work item",
   sprint: "Sprint",
   release: "Release",
+  crmPipelineStage: "Giai đoạn pipeline",
+  crmCustomer: "Khách hàng",
   label: "Nhãn",
   testCase: "Test case",
   bug: "Bug",
   securityLevel: "Security level",
   customField: "Trường tuỳ chỉnh",
+  spaceSheet: "Sheet",
+  crmLeadSource: "Nguồn lead",
 };
 
 export interface SameSpaceFkOptions {
@@ -183,6 +191,10 @@ async function existsInSpace(model: SpaceScopedModel, id: string, spaceId: strin
       return !!(await db.sprint.findFirst({ where, select }));
     case "release":
       return !!(await db.release.findFirst({ where, select }));
+    case "crmPipelineStage":
+      return !!(await db.crmPipelineStage.findFirst({ where, select }));
+    case "crmCustomer":
+      return !!(await db.crmCustomer.findFirst({ where, select }));
     case "label":
       return !!(await db.label.findFirst({ where, select }));
     case "testCase":
@@ -193,6 +205,10 @@ async function existsInSpace(model: SpaceScopedModel, id: string, spaceId: strin
       return !!(await db.securityLevel.findFirst({ where, select }));
     case "customField":
       return !!(await db.customField.findFirst({ where, select }));
+    case "spaceSheet":
+      return !!(await db.spaceSheet.findFirst({ where, select }));
+    case "crmLeadSource":
+      return !!(await db.crmLeadSource.findFirst({ where, select }));
   }
 }
 

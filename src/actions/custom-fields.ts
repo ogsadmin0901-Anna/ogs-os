@@ -18,19 +18,25 @@ import {
   workItemDeniedReason,
 } from "@/lib/authz";
 import { parseInput } from "@/lib/validations/goal";
+import { loadCustomerPolicy } from "@/lib/crm/customer-access";
+import { CUSTOMER_EDIT_OTHERS_DENIED } from "@/lib/crm/customer-permissions";
 import { normalizeFieldValue, parseOptions, TEXTAREA_MAX, type FieldShape } from "@/lib/custom-field-value";
 
-// Trường tuỳ chỉnh của work item. Server action = endpoint public → mỗi hàm tự kiểm quyền (docs/AUTHZ.md):
+// Trường tuỳ chỉnh của work item / khách hàng. Server action = endpoint public → mỗi hàm tự kiểm quyền (docs/AUTHZ.md):
 // - Cấu hình trường (tạo / sửa / xoá / sắp xếp): manage = OWNER space / ADMIN (requireSpaceManager).
 // - Đọc định nghĩa / giá trị: thành viên space (ADMIN luôn qua; giá trị work item còn theo security level) — không
 //   phải thì trả rỗng.
-// - Ghi giá trị: quyền sửa CHÍNH item đó (việc của mình hoặc "Sửa việc của người khác", như updateWorkItem);
-//   trường phải cùng space + đúng entity; giá trị kiểm theo kiểu trường.
+// - Ghi giá trị: work item → quyền sửa CHÍNH item đó (việc của mình hoặc "Sửa việc của người khác", như updateWorkItem);
+//   khách hàng → quyền sửa CHÍNH khách đó (khách mình phụ trách hoặc "Sửa khách hàng của người khác", như
+//   updateCustomer — src/lib/crm/customer-permissions.ts); trường phải cùng space + đúng entity; giá trị kiểm theo
+//   kiểu trường.
+//   Đổi giá trị trường khách → CustomerChangeLog { field: "cf:<customFieldId>" } trong cùng transaction.
 
 const FIELD_DEF_SELECT = { id: true, name: true, type: true, options: true, spaceId: true, entity: true } as const;
-const ENTITIES = ["work_item"] as const;
+const ENTITIES = ["work_item", "customer"] as const;
 // Field types that cannot exist without at least one selectable option.
 const OPTION_FIELD_TYPES = ["SELECT", "MULTI_SELECT"];
+const LOG_MAX = 1000; // CustomerChangeLog.oldValue / newValue là VarChar(1000)
 const REORDER_MAX = 500;
 const NAME_MAX = 100;
 const DESCRIPTION_MAX = 500;
@@ -86,6 +92,8 @@ function keepValidDefault(field: FieldShape, current: string | null): string | n
     return null;
   }
 }
+
+const logValue = (v: string | null | undefined) => (v ? v.slice(0, LOG_MAX) : null);
 
 // ---------- Định nghĩa trường (đọc: thành viên space; tạo / sửa / xoá / sắp xếp: OWNER space) ----------
 
@@ -247,5 +255,97 @@ export async function setCustomFieldValue(workItemId: string, customFieldId: str
     where: { customFieldId_workItemId: { customFieldId: fieldId, workItemId: item.id } },
     update: { value: next },
     create: { customFieldId: fieldId, workItemId: item.id, value: next },
+  });
+}
+
+// ========== Customer Custom Fields ==========
+
+export async function getCustomerCustomFields(spaceId: string) {
+  const session = await requireAuth();
+  if (!(await canAccessSpace(session, spaceId, "read"))) return [];
+  return db.customField.findMany({
+    where: { spaceId, entity: "customer" },
+    orderBy: { sortOrder: "asc" },
+  });
+}
+
+export async function getCustomerFieldValues(customerId: string) {
+  const session = await requireAuth();
+  if (!isId(customerId)) return [];
+  const customer = await db.crmCustomer.findUnique({ where: { id: customerId }, select: { spaceId: true } });
+  if (!customer || !(await canAccessSpace(session, customer.spaceId, "read"))) return [];
+  return db.customFieldValue.findMany({
+    where: { customerId, customField: { spaceId: customer.spaceId, entity: "customer" } },
+    include: { customField: true },
+  });
+}
+
+/**
+ * Trường tuỳ chỉnh khách + giá trị của MỌI khách trong space — 1 lần cho cả danh sách khách (cột ẩn / hiện, EXC-1477),
+ * không truy vấn riêng từng khách. Không phải thành viên space → rỗng.
+ */
+export async function getCustomerListFieldValues(spaceId: string): Promise<{
+  fields: { id: string; name: string; type: CustomFieldType; options: string | null }[];
+  values: Record<string, Record<string, string>>;
+}> {
+  const session = await requireAuth();
+  if (!isId(spaceId) || !(await canAccessSpace(session, spaceId, "read"))) return { fields: [], values: {} };
+  const [fields, rows] = await Promise.all([
+    db.customField.findMany({
+      where: { spaceId, entity: "customer" },
+      orderBy: { sortOrder: "asc" },
+      // options: Sheet khách hàng (EXC-2027) mở danh sách chọn ngay trong ô.
+      select: { id: true, name: true, type: true, options: true },
+    }),
+    db.customFieldValue.findMany({
+      where: { customerId: { not: null }, customer: { spaceId }, customField: { spaceId, entity: "customer" } },
+      select: { customerId: true, customFieldId: true, value: true },
+    }),
+  ]);
+  const values: Record<string, Record<string, string>> = {};
+  for (const r of rows) {
+    if (!r.customerId || !r.value) continue;
+    (values[r.customerId] ??= {})[r.customFieldId] = r.value;
+  }
+  return { fields, values };
+}
+
+/**
+ * Sửa 1 trường tuỳ chỉnh của khách — thành viên space + quyền sửa KHÁCH ĐÓ (src/lib/crm/customer-permissions.ts:
+ * "customer.edit", hoặc "customer.edit_own" khi mình phụ trách); ghi lịch sử "cf:<id>" khi đổi.
+ */
+export async function setCustomerFieldValue(customerId: string, customFieldId: string, value: string) {
+  const session = await requireAuth();
+  const id = assertId(customerId, "customerId");
+  const fieldId = assertId(customFieldId, "customFieldId");
+  const [customer, field] = await Promise.all([
+    db.crmCustomer.findUnique({ where: { id }, select: { spaceId: true, ownerId: true } }),
+    db.customField.findUnique({ where: { id: fieldId }, select: FIELD_DEF_SELECT }),
+  ]);
+  if (!customer) throw new ActionError("Khách hàng không tồn tại");
+  await assertSpaceAccess(session, customer.spaceId, "read");
+  const policy = await loadCustomerPolicy(session, customer.spaceId);
+  if (!policy?.can(customer.ownerId).edit) {
+    throw new ActionError(policy?.has("customer.edit_own") ? CUSTOMER_EDIT_OTHERS_DENIED : "Bạn không có quyền sửa khách hàng này");
+  }
+  if (!field || field.spaceId !== customer.spaceId || field.entity !== "customer") {
+    throw new ActionError("Trường tuỳ chỉnh không thuộc space của khách hàng");
+  }
+  const next = normalizeFieldValue(field, value);
+  const key = { customFieldId_customerId: { customFieldId: fieldId, customerId: id } };
+  return db.$transaction(async (tx) => {
+    const before = await tx.customFieldValue.findUnique({ where: key, select: { value: true } });
+    const row = await tx.customFieldValue.upsert({
+      where: key,
+      update: { value: next },
+      create: { customFieldId: fieldId, customerId: id, value: next },
+    });
+    const [oldValue, newValue] = [logValue(before?.value), logValue(next)];
+    if (oldValue !== newValue) {
+      await tx.customerChangeLog.create({
+        data: { customerId: id, field: `cf:${fieldId}`, oldValue, newValue, userId: session.user.id },
+      });
+    }
+    return row;
   });
 }

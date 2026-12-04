@@ -38,13 +38,15 @@ const STATUS_LABEL: Record<string, string> = { TODO: "To do", IN_PROGRESS: "In p
 const PRIORITY_LABEL: Record<string, string> = { CRITICAL: "Critical", HIGH: "High", MEDIUM: "Medium", LOW: "Low" };
 import { CommentsSection } from "@/components/comments-section";
 import { RichTextEditor } from "@/components/rich-text-editor";
-import { SYSTEM_FIELDS, type FieldLayoutItem } from "@/lib/field-layout-constants";
+import { DEAL_DATE_FIELDS, DEAL_HIDDEN_COMMON_FIELDS, SYSTEM_FIELDS, type FieldLayoutItem } from "@/lib/field-layout-constants";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { PanelSection as Section } from "@/components/panel/panel-kit";
 import { PlanEditHint } from "@/components/spaces/plan-edit-hint";
 import { InlineTitle } from "@/components/panel/inline-title";
 import { EpicGoalPicker } from "@/components/goals/link-epic-dialog";
+import { DealCampaignsLine } from "@/components/crm/campaign/deal-campaigns-line";
+import { DEAL_LEAD_FIELD_KEYS, useDealLeadFields } from "@/components/crm/deal-lead-fields";
 import { WorkItemActionsMenu } from "@/components/spaces/work-item-actions-menu";
 import { useSpaceCanOn } from "@/components/spaces/space-permissions-context";
 import { IntakeLozenge, useWorkItemIntakeDecision, WorkItemIntakeBar, type WorkItemIntakeController } from "@/components/spaces/intake/work-item-intake-bar";
@@ -119,6 +121,9 @@ interface Props {
   workItemTypes: { id: string; name: string; icon: string; color: string }[];
   sprints?: { id: string; name: string }[];
   releases?: { id: string; name: string }[];
+  /** Space CRM: pipeline stage + khách hàng cho ô Stage / Customer của Deal. */
+  stages?: { id: string; name: string; color?: string }[];
+  customers?: { id: string; name: string; company?: string | null }[];
   spaceId: string;
   spaceKey?: string;
   fieldLayout?: FieldLayoutItem[];
@@ -132,7 +137,7 @@ interface Props {
   onRiskFlagChange?: (change: RiskFlagChange) => void;
 }
 
-export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprints = [], releases = [], spaceId, spaceKey = "", fieldLayout: fieldLayoutProp, projectEditor = false, onOpenItem, onOpenSubtask, onDeleted, onRiskFlagChange }: Props) {
+export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprints = [], releases = [], stages = [], customers = [], spaceId, spaceKey = "", fieldLayout: fieldLayoutProp, projectEditor = false, onOpenItem, onOpenSubtask, onDeleted, onRiskFlagChange }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const canOn = useSpaceCanOn(spaceId);
@@ -198,8 +203,15 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   const [editingDescription, setEditingDescription] = useState(false);
   const [deadline, setDeadline] = useState(item.deadline ? new Date(item.deadline).toISOString().split("T")[0] : "");
   const [startDate, setStartDate] = useState((item as Story & { startDate?: Date | string | null }).startDate ? new Date((item as Story & { startDate?: Date | string | null }).startDate as string).toISOString().split("T")[0] : "");
-  const extra = item as unknown as { productId?: string | null; affectsVersion?: { id: string } | null };
+  // CRM / Deal: Doanh thu dự kiến, Win %, Stage, Customer, Ngày lắp đặt (chỉ hiện với loại "Deal").
+  type DealItem = { productId?: string | null; affectsVersion?: { id: string } | null; dealValue?: number | null; probability?: number | null; stage?: { id: string } | null; customer?: { id: string } | null; installDate?: Date | string | null };
+  const extra = item as unknown as DealItem;
   const [productId, setProductId] = useState(extra.productId ?? "");
+  const [dealValue, setDealValue] = useState(extra.dealValue?.toString() ?? "");
+  const [probability, setProbability] = useState(extra.probability?.toString() ?? "50");
+  const [stageId, setStageId] = useState(extra.stage?.id ?? "");
+  const [customerId, setCustomerId] = useState(extra.customer?.id ?? "");
+  const [installDate, setInstallDate] = useState(extra.installDate ? new Date(extra.installDate).toISOString().split("T")[0] : "");
   // Extended Jira-like state
   const [affectsVersionId, setAffectsVersionId] = useState(extra.affectsVersion?.id ?? "");
 
@@ -222,19 +234,31 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   const onTimeSpentChange    = (v: string) => { setTimeSpent(v);               autoSave({ timeSpent: v ? parseFloat(v) : 0 }); };
   const onTimeRemainingChange = (v: string) => { setTimeRemaining(v);          autoSave({ timeRemaining: v ? parseFloat(v) : null }); };
   const onProductChange      = (v: string) => { setProductId(v);               autoSave({ productId: v || null }); };
+  const onDealValueChange    = (v: string) => { setDealValue(v);               autoSave({ dealValue: v ? parseFloat(v) : null }); };
+  const onProbabilityChange  = (v: string) => { setProbability(v);             autoSave({ probability: v ? parseInt(v) : null }); };
+  const onInstallDateChange  = (v: string) => { setInstallDate(v);             autoSave({ installDate: v || null }); };
+  const onStageChange        = (v: string) => { const prev = stageId; setStageId(v); autoSave({ stageId: v || null }, () => setStageId(prev)); };
+  const onCustomerChange     = (v: string) => { const prev = customerId; setCustomerId(v); autoSave({ customerId: v || null }, () => setCustomerId(prev)); };
   const onAffectsVersionChange = (v: string) => { const prev = affectsVersionId; setAffectsVersionId(v); autoSave({ affectsVersionId: v || null }, () => setAffectsVersionId(prev)); };
-  // Kế hoạch (mốc thời gian → Calendar) cho story / task / bug; Epic dùng khoảng ngày riêng.
-  const showPlan = (item.workItemType?.name ?? "").toLowerCase() !== "epic";
+  const isDealItem = item.workItemType?.name === "Deal";
+  // Kế hoạch (mốc thời gian → Calendar) cho story / task / bug; Epic dùng khoảng ngày riêng, Deal không dùng.
+  const showPlan = !isDealItem && (item.workItemType?.name ?? "").toLowerCase() !== "epic";
+  // Field khai thác lead (chỉ Deal): Gross Profit, Nguồn lead, Người mang lead về, Đối tác, Ngày cọc.
+  const { renderers: leadRenderers } = useDealLeadFields({
+    item: item as unknown as Parameters<typeof useDealLeadFields>[0]["item"],
+    spaceId, isDeal: isDealItem, members: humansOnly(members), autoSave,
+  });
   const managerRenderers = useManagerFieldRenderer({
     enabled: usesManager(item.workItemType?.name), manager: item.manager, members, autoSave,
   });
   const extraRenderers = useMemo<Record<string, FieldRenderer>>(() => ({
+    ...leadRenderers,
     ...managerRenderers,
     ...(projectFields.enabled ? {
       [PROJECT_FIELD_KEY]: { label: PROJECT_FIELD_LABEL, render: () => projectFields.projectField, hasValue: () => true },
       [TARGETS_FIELD_KEY]: { label: TARGETS_FIELD_LABEL, render: () => projectFields.targetsField, hasValue: () => true },
     } : {}),
-  }), [managerRenderers, projectFields.enabled, projectFields.projectField, projectFields.targetsField]);
+  }), [leadRenderers, managerRenderers, projectFields.enabled, projectFields.projectField, projectFields.targetsField]);
 
   // Required field validation — block DONE transition if missing
   const [missingRequired, setMissingRequired] = useState<string[]>([]);
@@ -308,8 +332,13 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
     timeSpent, setTimeSpent: onTimeSpentChange,
     timeRemaining, setTimeRemaining: onTimeRemainingChange,
     productId, onProductChange, productOptions,
+    dealValue, setDealValue, onDealValueChange,
+    probability, setProbability, onProbabilityChange,
+    installDate, onInstallDateChange,
+    stageId, onStageChange,
+    customerId, onCustomerChange,
     affectsVersionId, onAffectsVersionChange,
-    members, epics: projectFields.filterEpics(epics), releases, item, intakeCtl,
+    members, epics: projectFields.filterEpics(epics), releases, stages, customers, item, intakeCtl, spaceId,
     projectFieldKind: projectFields.enabled ? projectFields.kind : null,
   };
 
@@ -366,7 +395,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
             <IntakeLozenge intake={intakeCtl.intake} />
           )}
           {/* Giai đoạn việc agent làm (Chờ duyệt / Chờ phát hành… — tooltip = bước AI chi tiết), ngay cạnh status. */}
-          <AiPipelineChip key={item.id} target={{ workItemId: item.id }} />
+          {!isDealItem && <AiPipelineChip key={item.id} target={{ workItemId: item.id }} />}
           {priority && PRIORITY_LABEL[priority] && (
             <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${PRIORITY_BADGE[priority] ?? "border-slate-200 bg-slate-100 text-slate-500"}`}>{PRIORITY_LABEL[priority]}</span>
           )}
@@ -398,8 +427,8 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
       </div>
 
       {/* === Duyệt code: chỉ hiện khi việc ở "Chờ duyệt code" / "Đang gộp code" / "Xong"; ngoài fieldset — quyền duyệt do server tính === */}
-      <WorkItemCodeReview key={item.id} target={{ workItemId: item.id }} onStatusChange={setStatus} />
-      <WorkItemHumanStep key={`step:${item.id}`} target={{ workItemId: item.id }} />
+      {!isDealItem && <WorkItemCodeReview key={item.id} target={{ workItemId: item.id }} onStatusChange={setStatus} />}
+      {!isDealItem && <WorkItemHumanStep key={`step:${item.id}`} target={{ workItemId: item.id }} />}
 
       {/* === Description === (không sửa được item này → fieldset khoá mọi nút / ô sửa; server vẫn kiểm) */}
       <fieldset disabled={!canEditItem} className="min-w-0 space-y-1">
@@ -419,7 +448,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
       )}
 
       {/* === Hướng dẫn chi tiết cho Agent (dưới Mô tả): người giao viết cách làm, bot đọc nguyên văn — work-item-agent-guide.tsx === */}
-      <WorkItemAgentGuide key={`guide:${item.id}`} workItemId={item.id} />
+      {!isDealItem && <WorkItemAgentGuide key={`guide:${item.id}`} workItemId={item.id} />}
 
       {/* === Card 2: Item details (everything except description + time tracking) === */}
       <Section title="Details">
@@ -430,7 +459,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
             onSaved={(result) => setStatus(result.status)} />
         )}
         {/* Repo việc đụng tới (agent làm nhiều repo) — tự ẩn khi chưa có repo nào đang dùng. */}
-        <WorkItemReposRow key={item.id} workItemId={item.id} />
+        {!isDealItem && <WorkItemReposRow key={item.id} workItemId={item.id} />}
         {/* Quy trình agent của việc + chạy / bỏ qua Agent UI/UX + Agent Tester (US / Task / Bug — không Epic). */}
         {showPlan && <AgentWorkflowRow key={`wf:${item.id}`} target={{ workItemId: item.id }} />}
         {showPlan && <AgentChecksRows key={`checks:${item.id}`} target={{ workItemId: item.id }} />}
@@ -442,7 +471,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
       </fieldset>
 
       {/* === Sprint: các sprint việc đã đi qua (việc dở bị kéo sang sprint sau vẫn giữ vết), gỡ được nếu ghi sai === */}
-      {inDelivery && (
+      {inDelivery && !isDealItem && (
         <WorkItemSprintHistory workItemId={item.id} currentSprintId={item.sprint?.id ?? null} canEdit={canEditItem} />
       )}
 
@@ -469,12 +498,17 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
         />
       )}
 
-      {/* === Card 3: Time tracking === */}
-      <Section title="Time tracking">
-        <fieldset disabled={!canEditItem} className="min-w-0">
-        <LayoutFields {...layoutFieldsCommon} onlyKeys={["sys:timeSpent"]} />
-        </fieldset>
-      </Section>
+      {/* === Deal: chiến dịch đã chuyển khách thành deal này === */}
+      {isDealItem && <DealCampaignsLine dealId={item.id} spaceId={spaceId} />}
+
+      {/* === Card 3: Time tracking (Deal không dùng) === */}
+      {!isDealItem && (
+        <Section title="Time tracking">
+          <fieldset disabled={!canEditItem} className="min-w-0">
+          <LayoutFields {...layoutFieldsCommon} onlyKeys={["sys:timeSpent"]} />
+          </fieldset>
+        </Section>
+      )}
 
       {/* === Child work items (parentId = item này; vd story/task/bug dưới 1 epic) === */}
       {(item.children?.length ?? 0) > 0 && (
@@ -510,12 +544,16 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
       )}
 
       {/* === Card 6 + 6b: Linked work, Test cases (gắn có sẵn + tạo mới ngay trên work item) === */}
-      <Section title="Linked work">
-        <LinkedItemsSection item={item} spaceId={spaceId} router={router} onOpenItem={onOpenItem} />
-      </Section>
-      <Section title="Test Cases">
-        <WorkItemTestCases workItemId={item.id} spaceId={spaceId} linked={item.testCases} />
-      </Section>
+      {!isDealItem && (
+        <>
+          <Section title="Linked work">
+            <LinkedItemsSection item={item} spaceId={spaceId} router={router} onOpenItem={onOpenItem} />
+          </Section>
+          <Section title="Test Cases">
+            <WorkItemTestCases workItemId={item.id} spaceId={spaceId} linked={item.testCases} />
+          </Section>
+        </>
+      )}
 
       {/* === Card 7: Comments === */}
       <Section title="Activity">
@@ -582,7 +620,7 @@ function IntakeStatusSelect({ ctl }: { ctl: WorkItemIntakeController }) {
 // Default field order when no layout config is provided
 const DEFAULT_CONTEXT_FIELDS = ["sys:status", "sys:priority", "sys:assignee", "sys:reporter", "sys:epic", "sys:release", "sys:estimate", "sys:points", "sys:startDate", "sys:deadline", "sys:timeSpent"];
 
-function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, setStatus, priority, setPriority, assigneeId, setAssigneeId, epicId, setEpicId, estimate, setEstimate, points, setPoints, description, setDescription, deadline, setDeadline, startDate, setStartDate, reporterId, setReporterId, releaseId, setReleaseId, timeSpent, setTimeSpent, timeRemaining, setTimeRemaining, productId, onProductChange, productOptions, affectsVersionId, onAffectsVersionChange, members, epics, releases, item, intakeCtl, projectFieldKind }: {
+function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, setStatus, priority, setPriority, assigneeId, setAssigneeId, epicId, setEpicId, estimate, setEstimate, points, setPoints, description, setDescription, deadline, setDeadline, startDate, setStartDate, reporterId, setReporterId, releaseId, setReleaseId, timeSpent, setTimeSpent, timeRemaining, setTimeRemaining, productId, onProductChange, productOptions, dealValue, setDealValue, onDealValueChange, probability, setProbability, onProbabilityChange, installDate, onInstallDateChange, stageId, onStageChange, customerId, onCustomerChange, affectsVersionId, onAffectsVersionChange, members, epics, releases, stages, customers, item, intakeCtl, spaceId, projectFieldKind }: {
   layout?: FieldLayoutItem[];
   /** EXC-1791: có → chèn ô Dự án + Chỉ tiêu (renderer ở extraRenderers). */
   projectFieldKind?: "epic" | "story" | null;
@@ -604,10 +642,18 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
   timeSpent: string; setTimeSpent: (v: string) => void;
   timeRemaining: string; setTimeRemaining: (v: string) => void;
   productId: string; onProductChange: (v: string) => void; productOptions: { id: string; name: string }[];
+  dealValue: string; setDealValue: (v: string) => void; onDealValueChange: (v: string) => void;
+  probability: string; setProbability: (v: string) => void; onProbabilityChange: (v: string) => void;
+  installDate: string; onInstallDateChange: (v: string) => void;
+  stageId: string; onStageChange: (v: string) => void;
+  customerId: string; onCustomerChange: (v: string) => void;
   affectsVersionId: string; onAffectsVersionChange: (v: string) => void;
   members: { id: string; name: string; avatarUrl?: string | null; isAgent?: boolean }[];
   epics: { id: string; title: string }[];
   releases: { id: string; name: string }[];
+  stages: { id: string; name: string; color?: string }[];
+  customers: { id: string; name: string; company?: string | null }[];
+  spaceId: string;
   item: Story;
   intakeCtl: WorkItemIntakeController;
 }) {
@@ -743,6 +789,56 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
       },
       hasValue: () => true,
     },
+    "sys:dealValue": {
+      label: "Doanh thu dự kiến",
+      render: () => <Input type="number" step="0.01" value={dealValue}
+        onChange={(e) => setDealValue(e.target.value)}
+        onBlur={(e) => onDealValueChange(e.target.value)}
+        className="h-9 text-[13px]" placeholder="0" />,
+      hasValue: () => !!dealValue && dealValue !== "0",
+    },
+    "sys:probability": {
+      label: "Win %",
+      render: () => <Input type="number" min="0" max="100" value={probability}
+        onChange={(e) => setProbability(e.target.value)}
+        onBlur={(e) => onProbabilityChange(e.target.value)}
+        className="h-9 text-[13px]" placeholder="50" />,
+      hasValue: () => !!probability,
+    },
+    "sys:stage": {
+      label: "Stage",
+      render: () => <CustomSelect value={stageId} onChange={onStageChange} placeholder="No stage"
+        options={[{ value: "", label: "No stage" }, ...stages.map((s) => ({ value: s.id, label: s.name }))]} />,
+      hasValue: () => !!stageId,
+    },
+    "sys:customer": {
+      label: "Customer",
+      // Bấm "Xem" → mở trang khách hàng ở tab mới.
+      render: () => (
+        <div className="flex min-w-0 items-center gap-1">
+          <div className="min-w-0 flex-1">
+            <CustomSelect value={customerId} onChange={onCustomerChange} placeholder="No customer"
+              options={[{ value: "", label: "No customer" }, ...customers.map((c) => ({ value: c.id, label: c.company ? `${c.name} (${c.company})` : c.name }))]} />
+          </div>
+          {customerId && spaceId && (
+            <Link href={`/spaces/${spaceId}/customers/${customerId}`} target="_blank" rel="noopener noreferrer"
+              title="Mở trang khách hàng ở tab mới" aria-label="Mở trang khách hàng ở tab mới"
+              className="flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-cyan-700 hover:bg-cyan-50 hover:underline">
+              Xem
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M7 17 17 7M8 7h9v9" />
+              </svg>
+            </Link>
+          )}
+        </div>
+      ),
+      hasValue: () => !!customerId,
+    },
+    "sys:installDate": {
+      label: "Ngày lắp đặt",
+      render: () => <Input type="date" value={installDate} onChange={(e) => onInstallDateChange(e.target.value)} className="h-9 text-[13px]" />,
+      hasValue: () => !!installDate,
+    },
     "sys:affectsVersion": {
       label: "Affects Version",
       render: () => <CustomSelect value={affectsVersionId} onChange={onAffectsVersionChange} placeholder="—"
@@ -823,7 +919,13 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
   if (onlyKeys) allFields = allFields.filter((f) => onlyKeys.includes(f.fieldKey));
 
   // Product của Story / Task / Bug: luôn hiện (không phụ thuộc layout đã lưu), ngay sau Epic.
-  if (item.workItemType?.name !== "Epic" && !onlyKeys && !excludeKeys?.includes("sys:itemProduct")) {
+  // Field RIÊNG của CRM deal chỉ hiện cho work item loại "Deal" — tránh lộ field deal lên Story / Task / Bug.
+  if (item.workItemType?.name !== "Deal") {
+    const DEAL_FIELD_KEYS = ["sys:dealValue", "sys:quantity", "sys:product", "sys:currency", "sys:probability", "sys:stage", "sys:customer", "sys:paymentDate", "sys:installDate", ...DEAL_LEAD_FIELD_KEYS];
+    allFields = allFields.filter((f) => !DEAL_FIELD_KEYS.includes(f.fieldKey));
+  }
+  if (item.workItemType?.name === "Deal") allFields = dealFieldOrder(allFields);
+  if (item.workItemType?.name !== "Deal" && item.workItemType?.name !== "Epic" && !onlyKeys && !excludeKeys?.includes("sys:itemProduct")) {
     const anchor = ["sys:epic", "sys:assignee", "sys:status"].map((k) => allFields.findIndex((f) => f.fieldKey === k)).find((i) => i >= 0);
     const at = anchor === undefined ? allFields.length : anchor + 1;
     allFields = [...allFields.slice(0, at), { fieldKey: "sys:itemProduct", isFullWidth: false }, ...allFields.slice(at)];
@@ -852,6 +954,8 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
     epic:             "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-violet-200 [&_button]:bg-violet-100 [&_button]:text-violet-800 [&_button]:font-semibold [&_button:hover]:bg-violet-200/70",
     assignee:         "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-blue-200 [&_button]:bg-blue-50 [&_button]:text-blue-800 [&_button]:font-semibold [&_button:hover]:bg-blue-100",
     release:          "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-amber-200 [&_button]:bg-amber-100 [&_button]:text-amber-800 [&_button]:font-semibold [&_button:hover]:bg-amber-200/70",
+    stage:            "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-indigo-200 [&_button]:bg-indigo-100 [&_button]:text-indigo-800 [&_button]:font-semibold [&_button:hover]:bg-indigo-200/70",
+    customer:         "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-cyan-200 [&_button]:bg-cyan-50 [&_button]:text-cyan-800 [&_button]:font-semibold [&_button:hover]:bg-cyan-100",
   } as const;
   function colorClassFor(key: string): string | null {
     if (key === "sys:status" && !inDelivery) return INTAKE_STATUS_CLASS[intakeCtl.intake];
@@ -863,6 +967,8 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
     if (key === "sys:epic") return COLOR_CLASS.epic;
     if (key === "sys:assignee") return COLOR_CLASS.assignee;
     if (key === "sys:release") return COLOR_CLASS.release;
+    if (key === "sys:stage") return COLOR_CLASS.stage;
+    if (key === "sys:customer") return COLOR_CLASS.customer;
     return null;
   }
 
@@ -890,6 +996,21 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
       })}
     </div>
   );
+}
+
+/**
+ * Deal: bỏ field không dùng (Số lượng, Product, Currency, Ngày thanh toán, Sản phẩm, Dòng hàng, Ngày nhận lead, mốc lead,
+ * Due Date) — kể cả khi layout đã lưu còn chúng — và gom 3 ngày Start Date → Ngày cọc → Ngày lắp đặt đứng cạnh nhau
+ * (tại vị trí ngày đầu tiên trong layout).
+ */
+function dealFieldOrder<T extends { fieldKey: string; isFullWidth: boolean }>(fields: T[]): { fieldKey: string; isFullWidth: boolean }[] {
+  const dates: readonly string[] = DEAL_DATE_FIELDS;
+  const hidden = new Set(["sys:quantity", "sys:product", "sys:currency", "sys:paymentDate", "sys:sku", "sys:dealItems", "sys:leadDate", "sys:leadMilestones", ...DEAL_HIDDEN_COMMON_FIELDS]);
+  const kept = fields.filter((f) => !hidden.has(f.fieldKey));
+  const firstDate = kept.findIndex((f) => dates.includes(f.fieldKey));
+  const rest = kept.filter((f) => !dates.includes(f.fieldKey));
+  const at = firstDate < 0 ? rest.length : kept.slice(0, firstDate).filter((f) => !dates.includes(f.fieldKey)).length;
+  return [...rest.slice(0, at), ...DEAL_DATE_FIELDS.map((fieldKey) => ({ fieldKey, isFullWidth: false })), ...rest.slice(at)];
 }
 
 // ========== Linked Items Section ==========

@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   applySpaceMenuConfig,
   arrangeSpaceMenu,
@@ -24,6 +26,19 @@ test("baseSpaceMenu: space có bảng Feedback → Discovery mở /feedback, kh�
   assert.deepEqual(labels(base), ["Backlog", "Discovery", "Timeline", "Roadmap", "Projects", "Sprints", "Releases", "Search", "Settings"]);
   assert.equal(base.find((t) => t.code === "discovery")?.suffix, "/feedback");
   assert.equal(base.some((t) => t.code === "feedback"), false);
+});
+
+test("baseSpaceMenu: space CRM = bộ tab CRM (không có Sprints / Releases / Discovery)", () => {
+  const base = baseSpaceMenu("CRM", false);
+  assert.deepEqual(labels(base), ["Backlog", "Khách hàng", "Chiến dịch", "Pipeline", "Sheets", "Timeline", "Dashboard", "Search", "Settings"]);
+  assert.deepEqual(suffixes(base), ["", "/customers", "/campaigns", "/pipeline", "/sheets", "/timeline", "/dashboard", "/search", "/settings"]);
+});
+
+test("bộ tab CRM khớp bản đối chiếu CRM_DEFAULT_TABS trong space-tab-nav.tsx (menu app đọc bản đó)", () => {
+  const src = readFileSync(join(process.cwd(), "src/components/spaces/space-tab-nav.tsx"), "utf8");
+  const block = src.slice(src.indexOf("CRM: ["), src.indexOf("],", src.indexOf("CRM: [")));
+  const pairs = [...block.matchAll(/label: "([^"]*)", suffix: "([^"]*)"/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(pairs, baseSpaceMenu("CRM", false).map((t) => [t.label, t.suffix]));
 });
 
 test("baseSpaceMenu: space không phải Scrum → không có Discovery / Roadmap / Projects", () => {

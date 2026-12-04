@@ -93,6 +93,8 @@ export const updateWorkItemSchema = z
     assigneeId: fkId,
     reporterId: fkId,
     managerId: fkId,
+    stageId: fkId,
+    customerId: fkId,
     productId: fkId,
     /** Cờ rủi ro người tự gắn (EXC-1553) — chỉ Story / Task, kiểm loại ở action. */
     atRisk: z.boolean(),
@@ -109,6 +111,7 @@ export const updateWorkItemSchema = z
     leadById: fkId,
     referrerName: optionalText(200),
     leadDate: ymdDate,
+    leadSourceId: fkId,
     // "Ngày cọc" của Deal = mốc Won (timestamptz) — lưu 12:00 giờ VN của ngày chọn (như import lịch sử).
     wonAt: z
       .string()
@@ -142,6 +145,8 @@ export const createWorkItemSchema = z.strictObject({
   deadline: ymdDate.optional(),
   startDate: ymdDate.optional(),
   endDate: ymdDate.optional(),
+  stageId: fkId.optional(),
+  customerId: fkId.optional(),
   productId: fkId.optional(),
   dealValue: z.number().min(0).max(MONEY_MAX).nullable().optional(),
   currency: optionalText(10).optional(),
@@ -150,6 +155,7 @@ export const createWorkItemSchema = z.strictObject({
   leadById: fkId.optional(),
   referrerName: optionalText(200).optional(),
   leadDate: ymdDate.optional(),
+  leadSourceId: fkId.optional(),
 });
 export type CreateWorkItemInput = z.input<typeof createWorkItemSchema>;
 

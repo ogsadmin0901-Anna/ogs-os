@@ -9,6 +9,7 @@ import { requirePermission } from "@/lib/rbac/require";
 import { canDeleteSpace } from "@/lib/space-ownership";
 import { cached, invalidateCache } from "@/lib/cache";
 import { EPIC_TYPE_DEFAULTS } from "@/lib/epic-type";
+import { defaultLeadSources } from "@/lib/crm/lead-sources";
 import { ActionError } from "@/lib/action-error";
 import { parseInput } from "@/lib/validations/goal";
 import { isCreatableSpaceType } from "@/lib/space-types";
@@ -151,15 +152,39 @@ export async function createSpace(data: { name: string; key: string; description
     await db.spaceMember.updateMany({ where: { spaceId: space.id, userId: session.user.id }, data: { spaceRoleId: ownerRole.id } });
   }
 
-  // Auto-create default work item types: Epic/Story/Task/Bug
-  await db.workItemType.createMany({
-    data: [
-      { ...EPIC_TYPE_DEFAULTS, sortOrder: 0, spaceId: space.id },
-      { name: "Story", icon: "📖", color: "#22c55e", sortOrder: 1, spaceId: space.id },
-      { name: "Task", icon: "☑", color: "#3b82f6", sortOrder: 2, spaceId: space.id },
-      { name: "Bug", icon: "🐛", color: "#ef4444", sortOrder: 3, spaceId: space.id },
-    ],
-  });
+  // Auto-create default work item types — CRM gets Deal, Scrum gets Epic/Story/Task/Bug
+  if (type === "CRM") {
+    await db.workItemType.createMany({
+      data: [
+        { name: "Deal", icon: "💰", color: "#22c55e", sortOrder: 0, spaceId: space.id },
+      ],
+    });
+    // Auto-create default pipeline stages
+    // Phase: dashboard Khai thác KH tính Q-lead / Win rate theo đây (docs/specs/CRM-lead-dashboard.md mục 5).
+    const stages = [
+      { name: "To Do", color: "#94a3b8", phase: "LEAD" },
+      { name: "Follow up / Demo / Quotation", color: "#3b82f6", phase: "QUALIFIED" },
+      { name: "Deposit", color: "#8b5cf6", phase: "WON" },
+      { name: "Delivery & Installment", color: "#f59e0b", phase: "WON" },
+      { name: "Collection", color: "#ef4444", phase: "WON" },
+      { name: "Purchase Completed", color: "#22c55e", phase: "WON" },
+      { name: "Advisory", color: "#06b6d4", phase: "WON" },
+      { name: "Closed Lost", color: "#64748b", phase: "LOST" },
+    ] as const;
+    await db.crmPipelineStage.createMany({
+      data: stages.map((s, i) => ({ ...s, order: i, spaceId: space.id })),
+    });
+    await db.crmLeadSource.createMany({ data: defaultLeadSources(space.id) });
+  } else {
+    await db.workItemType.createMany({
+      data: [
+        { ...EPIC_TYPE_DEFAULTS, sortOrder: 0, spaceId: space.id },
+        { name: "Story", icon: "📖", color: "#22c55e", sortOrder: 1, spaceId: space.id },
+        { name: "Task", icon: "☑", color: "#3b82f6", sortOrder: 2, spaceId: space.id },
+        { name: "Bug", icon: "🐛", color: "#ef4444", sortOrder: 3, spaceId: space.id },
+      ],
+    });
+  }
 
   revalidatePath("/spaces");
   return space;
