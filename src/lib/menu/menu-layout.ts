@@ -27,8 +27,8 @@ export interface BuiltinMenuDef {
   href: string;
   label: string;
   icon: MenuIconKey;
-  /** Quyền cần để thấy mục; null = ai cũng thấy. */
-  perm: string | null;
+  /** Quyền cần để thấy mục; null = ai cũng thấy; mảng = có ÍT NHẤT 1 quyền trong đó là thấy. */
+  perm: string | readonly string[] | null;
   /** Nhóm mặc định — mục mới được thêm vào nhóm này khi bố cục đã lưu chưa có. */
   section: "main" | "admin";
 }
@@ -48,15 +48,21 @@ export const BUILTIN_MENU: readonly BuiltinMenuDef[] = [
   { key: "hr", href: "/hr/employees", label: "Nhân sự", icon: "briefcase", perm: null, section: "main" },
   { key: "activity", href: "/activity", label: "Activity", icon: "activity", perm: "activity.view", section: "admin" },
   { key: "users", href: "/users", label: "Users", icon: "users", perm: "users.view", section: "admin" },
-  { key: "menus", href: "/users/menus", label: "Left Menu", icon: "panel-left", perm: "menus.manage", section: "admin" },
   { key: "roles", href: "/roles", label: "Roles", icon: "shield-check", perm: "roles.view", section: "admin" },
   { key: "products", href: "/products", label: "Product line", icon: "package", perm: "products.view", section: "admin" },
   { key: "notifications", href: "/notifications/send", label: "Notifications", icon: "bell", perm: "notifications.view", section: "admin" },
-  // Tên, logo, màu chủ đạo của cả web (OGS-9) — chỉ admin hệ thống.
-  { key: "appearance", href: "/settings/appearance", label: "Cài đặt giao diện", icon: "settings", perm: ADMIN_ONLY_PERM, section: "admin" },
+  // Trang Cài đặt (OGS-18): gom Left Menu (menus.manage) + Giao diện (OGS-9, chỉ admin hệ thống) thành các tab — có 1 trong 2 quyền là thấy.
+  // Thay 2 mục cũ "menus" (/users/menus) và "appearance" (/settings/appearance); 2 link cũ tự chuyển sang tab tương ứng.
+  { key: "settings", href: "/settings", label: "Cài đặt", icon: "settings", perm: ["menus.manage", ADMIN_ONLY_PERM], section: "admin" },
 ];
 const BUILTIN_BY_KEY = new Map(BUILTIN_MENU.map((b) => [b.key, b]));
 export const builtinDef = (key: string) => BUILTIN_BY_KEY.get(key);
+
+/** Người xem có thấy mục built-in không (perm null = ai cũng thấy; mảng = có 1 quyền là đủ). */
+export function canSeeBuiltin(b: Pick<BuiltinMenuDef, "perm">, canSee: (perm: string) => boolean): boolean {
+  if (!b.perm) return true;
+  return typeof b.perm === "string" ? canSee(b.perm) : b.perm.some(canSee);
+}
 
 export const MENU_LIMITS = { sections: 12, itemsPerSection: 40, label: 60, url: 1000 } as const;
 
@@ -264,7 +270,7 @@ export function resolveMenu(layout: MenuLayout, canSee: (perm: string) => boolea
       if (it.hidden) continue;
       if (it.kind === "builtin") {
         const b = BUILTIN_BY_KEY.get(it.key);
-        if (!b || (b.perm && !canSee(b.perm))) continue;
+        if (!b || !canSeeBuiltin(b, canSee)) continue;
         items.push({ id: it.id, href: b.href, label: it.label?.trim() || b.label, icon: it.icon ?? b.icon, external: false, newTab: opensInNewTab(it) });
       } else {
         const external = isExternalItem(it);
@@ -282,8 +288,8 @@ export function visibleLayout(layout: MenuLayout, canSee: (perm: string) => bool
     ...s,
     items: s.items.filter((it) => {
       if (it.kind !== "builtin") return true;
-      const perm = BUILTIN_BY_KEY.get(it.key)?.perm;
-      return !perm || canSee(perm);
+      const b = BUILTIN_BY_KEY.get(it.key);
+      return !b || canSeeBuiltin(b, canSee);
     }),
   }));
 }

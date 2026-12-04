@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  ADMIN_ONLY_PERM,
   BUILTIN_MENU,
   activeMenuHref,
   builtinKeyForPath,
@@ -113,6 +114,44 @@ test("resolveMenu: lọc quyền, mục ẩn, nhóm rỗng; tên / icon tuỳ ch
   assert.equal(resolveMenu(layout, all).length, 2);
 });
 
+test("OGS-18: mục Cài đặt thay Left Menu + Cài đặt giao diện, nằm cuối nhóm Admin", () => {
+  const keys = BUILTIN_MENU.map((b) => b.key);
+  assert.ok(!keys.includes("menus") && !keys.includes("appearance"));
+  const admin = defaultLayout()[1].items;
+  const last = admin[admin.length - 1];
+  assert.ok(last.kind === "builtin" && last.key === "settings");
+  const item = resolveMenu(defaultLayout(), all)[1].items.at(-1);
+  assert.deepEqual([item?.href, item?.label, item?.icon], ["/settings", "Cài đặt", "settings"]);
+});
+
+test("OGS-18: mục Cài đặt hiện khi có menus.manage HOẶC là admin hệ thống; không quyền nào thì ẩn", () => {
+  const hasSettings = (canSee: (p: string) => boolean) =>
+    resolveMenu(defaultLayout(), canSee).some((s) => s.items.some((i) => i.href === "/settings"));
+  assert.equal(hasSettings((p) => p === "menus.manage"), true);
+  assert.equal(hasSettings((p) => p === ADMIN_ONLY_PERM), true);
+  assert.equal(hasSettings((p) => p === "users.view"), false);
+  assert.equal(hasSettings(() => false), false);
+  const editable = (canSee: (p: string) => boolean) =>
+    visibleLayout(defaultLayout(), canSee).some((s) => s.items.some((i) => i.kind === "builtin" && i.key === "settings"));
+  assert.equal(editable((p) => p === "menus.manage"), true);
+  assert.equal(editable(() => false), false);
+});
+
+test("OGS-18: bố cục đã lưu có 2 mục cũ → bỏ 2 mục đó, thêm Cài đặt vào cuối nhóm Admin", () => {
+  const saved = [
+    { id: "main", label: "", items: [{ id: "1", kind: "builtin", key: "calendar" }] },
+    { id: "admin", label: "Quản trị", items: [
+      { id: "2", kind: "builtin", key: "menus", label: "Menu" },
+      { id: "3", kind: "builtin", key: "users" },
+      { id: "4", kind: "builtin", key: "appearance" },
+    ] },
+  ];
+  const admin = sanitizeLayout(saved)[1].items.map((i) => (i.kind === "builtin" ? i.key : i.url));
+  assert.ok(!admin.includes("menus") && !admin.includes("appearance"));
+  assert.equal(admin.at(-1), "settings");
+  assert.equal(admin.filter((k) => k === "settings").length, 1);
+});
+
 test("visibleLayout bỏ trang không có quyền nhưng giữ link", () => {
   const v = visibleLayout(defaultLayout(), () => false);
   assert.ok(v[1].items.length === 0);
@@ -123,7 +162,8 @@ test("normalizeMenuLink: cùng domain → đường dẫn; trùng trang built-in
   const origin = "https://qms.arena.vn";
   assert.deepEqual(normalizeMenuLink("https://qms.arena.vn/goals/", origin), { ok: true, url: "/goals/", external: false, builtinKey: "goals" });
   assert.deepEqual(normalizeMenuLink("https://qms.arena.vn/spaces/x?tab=deal", origin), { ok: true, url: "/spaces/x?tab=deal", external: false, builtinKey: null });
-  assert.deepEqual(normalizeMenuLink("/users/menus"), { ok: true, url: "/users/menus", external: false, builtinKey: "menus" });
+  assert.deepEqual(normalizeMenuLink("/settings"), { ok: true, url: "/settings", external: false, builtinKey: "settings" });
+  assert.deepEqual(normalizeMenuLink("/users/menus"), { ok: true, url: "/users/menus", external: false, builtinKey: null });
   const ext = normalizeMenuLink("docs.google.com/spreadsheets/d/1", origin);
   assert.ok(ext.ok && ext.external && ext.url === "https://docs.google.com/spreadsheets/d/1");
   assert.equal(normalizeMenuLink("javascript:alert(1)").ok, false);
