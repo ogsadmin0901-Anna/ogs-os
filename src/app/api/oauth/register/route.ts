@@ -20,7 +20,18 @@ export async function POST(request: Request): Promise<Response> {
     return oauthError("invalid_client_metadata", "Body phải là JSON");
   }
   const parsed = parseRegisterBody(body, allowedRedirectUris(), allowLocalhostRedirect());
-  if (!parsed.ok) return oauthError(parsed.error, parsed.description);
+  if (!parsed.ok) {
+    // Ghi lại lý do từ chối (địa chỉ quay về + kiểu xác thực — không có bí mật) để biết ứng dụng nào đăng ký sai cấu hình.
+    const meta = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+    console.warn("[oauth] từ chối đăng ký ứng dụng", JSON.stringify({
+      error: parsed.error,
+      redirect_uris: Array.isArray(meta.redirect_uris) ? meta.redirect_uris.slice(0, 5).map((u) => String(u).slice(0, 200)) : meta.redirect_uris,
+      token_endpoint_auth_method: meta.token_endpoint_auth_method,
+      grant_types: meta.grant_types,
+      client_name: typeof meta.client_name === "string" ? meta.client_name.slice(0, 80) : undefined,
+    }));
+    return oauthError(parsed.error, parsed.description);
+  }
   let client: Awaited<ReturnType<typeof registerClient>>;
   try {
     client = await registerClient(parsed.value);
