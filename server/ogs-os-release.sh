@@ -1,67 +1,90 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
-# Ogs OS — phát hành 1 bản build đã đẩy lên thư mục chờ (CI/CD: .github/workflows/release.yml).
+# Ogs OS — phát hành 1 bản build đã đẩy lên thư mục chờ (CI/CD: .github/workflows/release.yml, hoặc deploy-prod.sh).
 # Cài ở /usr/local/sbin/ogs-os-release (root 0755) bằng server/setup-cicd.sh. User ogsdeploy chỉ được sudo đúng lệnh này.
 #
-#   sudo /usr/local/sbin/ogs-os-release <commit sha> <mốc build UTC, vd 2026-12-04T03:00:00Z>
+#   sudo /usr/local/sbin/ogs-os-release <commit sha> [mốc build UTC, vd 2026-12-04T03:00:00Z]
 #
-# Thứ tự: khoá (1 lượt tại 1 lúc) → backup DB → prisma db push (mất dữ liệu = DỪNG) → SQL bootstrap → giữ bản cũ
-# → thay bản chạy → restart → kiểm /login sống (không sống = quay về bản cũ) → báo phát hành cho OS.
-# Mật khẩu DB / token báo phát hành chỉ đọc từ .env.production trên server — không đi qua GitHub.
+# An toàn: thư mục chờ do ogsdeploy ghi → KHÔNG tin. Script chép nó sang ảnh chụp của root (đọc BẰNG QUYỀN ogsdeploy, nên symlink
+# không trỏ được tới file của root), từ chối symlink / file đặc biệt, rồi chỉ dùng ảnh chụp. SQL chạy bằng role thường ogs_os (không
+# superuser), Prisma CLI cài cố định ở /opt/ogs-os-tools và chạy trong thư mục tạm chỉ có schema.prisma. App chạy bằng user ogsapp
+# (không đặc quyền) — code mới không bao giờ chạy dưới root. Thư mục app thuộc root (ogsapp chỉ ghi .next/cache), env ở
+# /etc/ogs-os/env.production (root:ogsapp 0640) — root không chown / chmod đường dẫn nào ogsapp kiểm soát.
+#
+# Thứ tự: khoá → ảnh chụp + kiểm → backup DB → prisma db push (mất dữ liệu = DỪNG) → SQL bootstrap → giữ bản cũ → thay bản chạy
+# → restart (ogsapp) → kiểm /login (không sống = quay về bản cũ) → báo phát hành cho OS.
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 REF="${1:-}"
 STARTED="${2:-}"
 STAGE=/var/www/ogs-os-stage
+STAGE_USER=ogsdeploy
+SNAP=/var/lib/ogs-os/release
 LIVE=/var/www/ogs-os
 PREV=/var/www/ogs-os-prev
-ENV_FILE="$LIVE/.env.production"
+TOOLS=/opt/ogs-os-tools
+ENV_FILE=/etc/ogs-os/env.production
+CACHE_DIR="$LIVE/.next/cache"
 APP=ogs-os
+APP_USER=ogsapp
 HEALTH_URL="http://127.0.0.1:3000/login"
 
 die() { echo "❌ $*" >&2; exit 1; }
 step() { echo "── $* ──"; }
 
 [ "$(id -u)" = 0 ] || die "Phải chạy bằng root (sudo)"
-[[ "$REF" =~ ^[0-9a-f]{7,40}$ ]] || die "Mã commit không hợp lệ: '$REF'"
-[[ -z "$STARTED" || "$STARTED" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || die "Mốc build không hợp lệ: '$STARTED'"
+[[ "$REF" =~ ^[0-9a-f]{7,40}$ ]] || die "Mã commit không hợp lệ"
+[[ -z "$STARTED" || "$STARTED" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || die "Mốc build không hợp lệ"
+id -u "$APP_USER" >/dev/null 2>&1 || die "Chưa có user $APP_USER — chạy server/setup-cicd.sh"
+[ -f "$ENV_FILE" ] && [ ! -L "$ENV_FILE" ] && [ "$(stat -c %U "$ENV_FILE")" = root ] || die "Thiếu $ENV_FILE (file thường, chủ root)"
 
 exec 9>/var/lock/ogs-os-release.lock
 flock -w 600 9 || die "Đang có lượt phát hành khác quá 10 phút"
 
-[ -f "$STAGE/server.js" ] || die "Thư mục chờ $STAGE chưa có bản build (thiếu server.js)"
-[ -f "$STAGE/_release/schema.prisma" ] || die "Thiếu $STAGE/_release/schema.prisma"
-[ "$(cat "$STAGE/_release/ref" 2>/dev/null)" = "$REF" ] || die "Bản trong thư mục chờ không phải commit $REF"
-[ -f "$ENV_FILE" ] || die "Thiếu $ENV_FILE"
+step "1/7 Chụp thư mục chờ + kiểm"
+rm -rf "$SNAP"
+install -d -o root -g root -m 0700 "$SNAP"
+# tar chạy BẰNG ogsdeploy: chỉ đọc được thứ ogsdeploy đọc được. Bung ra bằng root, chủ = root.
+( cd / && runuser -u "$STAGE_USER" -- tar -C "$STAGE" -cf - . ) | tar -C "$SNAP" -xf - --no-same-owner
+if [ -n "$(find "$SNAP" ! -type f ! -type d -print -quit)" ]; then die "Bản build có symlink / file đặc biệt — từ chối"; fi
+[ -f "$SNAP/server.js" ] || die "Bản build thiếu server.js"
+[ -f "$SNAP/_release/schema.prisma" ] || die "Bản build thiếu _release/schema.prisma"
+[ "$(head -c 64 "$SNAP/_release/ref" | tr -d '[:space:]')" = "$REF" ] || die "Bản trong thư mục chờ không phải commit $REF"
+PRISMA_VER="$(head -c 32 "$SNAP/_release/prisma-version" | tr -d '[:space:]')"
+[[ "$PRISMA_VER" =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$ ]] || die "Phiên bản Prisma trong bản build không hợp lệ"
 
 env_val() { grep -m1 -E "^$1=" "$ENV_FILE" | sed -E "s/^$1=//; s/^\"(.*)\"$/\1/"; }
 DB_URL="$(env_val DATABASE_URL)"
-[ -n "$DB_URL" ] || die "Không đọc được DATABASE_URL trong $ENV_FILE"
-PRISMA_VER="$(cat "$STAGE/_release/prisma-version")"
-[[ "$PRISMA_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Phiên bản Prisma không hợp lệ: '$PRISMA_VER'"
+[[ "$DB_URL" =~ ^postgres(ql)?://([^:@/]+):([^@/]+)@([^:/]+):([0-9]+)/([A-Za-z0-9_]+)(\?.*)?$ ]] \
+  || die "DATABASE_URL trong $ENV_FILE không đúng dạng postgresql://user:pass@host:port/db"
+PG_USER="${BASH_REMATCH[2]}" PG_PASS="${BASH_REMATCH[3]}" PG_HOST="${BASH_REMATCH[4]}" PG_PORT="${BASH_REMATCH[5]}" PG_DB="${BASH_REMATCH[6]}"
 
-step "1/6 Backup DB"
+step "2/7 Backup DB"
 /usr/local/bin/ogs-os-backup.sh
 
-step "2/6 prisma db push (prisma@${PRISMA_VER})"
+step "3/7 prisma db push (prisma@${PRISMA_VER})"
+PRISMA_DIR="$TOOLS/prisma-$PRISMA_VER"
+if [ ! -x "$PRISMA_DIR/node_modules/.bin/prisma" ]; then
+  install -d -o root -g root -m 0755 "$PRISMA_DIR"
+  ( cd "$PRISMA_DIR" && npm install --prefix "$PRISMA_DIR" --no-audit --no-fund --loglevel=error "prisma@$PRISMA_VER" )
+fi
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+install -o root -g root -m 0600 "$SNAP/_release/schema.prisma" "$WORK/schema.prisma"
 # Không --accept-data-loss: đổi schema làm mất dữ liệu → Prisma dừng → lượt phát hành dừng, bản đang chạy giữ nguyên.
-( cd "$STAGE/_release" && DATABASE_URL="$DB_URL" npx --yes "prisma@${PRISMA_VER}" db push --schema schema.prisma --skip-generate )
+( cd "$WORK" && DATABASE_URL="$DB_URL" "$PRISMA_DIR/node_modules/.bin/prisma" db push --schema schema.prisma --skip-generate )
 
-step "3/6 SQL bootstrap (prisma/sql)"
-{ printf 'SET ROLE ogs_os;\n'; cat "$STAGE/_release/sql/bootstrap.sql" "$STAGE/_release/sql/agent-workflows.sql"; } \
-  | runuser -u postgres -- psql -d ogs_os -v ON_ERROR_STOP=1 -q
+step "4/7 SQL bootstrap (prisma/sql) — chạy bằng role ${PG_USER}, không superuser"
+cat "$SNAP/_release/sql/bootstrap.sql" "$SNAP/_release/sql/agent-workflows.sql" \
+  | ( cd "$WORK" && PGHOST="$PG_HOST" PGPORT="$PG_PORT" PGUSER="$PG_USER" PGPASSWORD="$PG_PASS" PGDATABASE="$PG_DB" \
+      psql -X -v ON_ERROR_STOP=1 -q -f - )
 
-step "4/6 Thay bản chạy (giữ bản cũ ở $PREV)"
-mkdir -p "$PREV"
-rsync -a --delete --exclude='.env*' --exclude='logs/' "$LIVE/" "$PREV/"
-rsync -a --delete --exclude='.env*' --exclude='logs/' --exclude='_release/' "$STAGE/" "$LIVE/"
-
+app_pm2() { ( cd "$LIVE" && runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" PM2_HOME="/home/$APP_USER/.pm2" pm2 "$@" ); }
 restart_app() {
-  cd "$LIVE"
-  pm2 restart "$APP" --update-env >/dev/null 2>&1 \
-    || pm2 start server.js --name "$APP" --node-args="--env-file=.env.production" --log-date-format 'YYYY-MM-DD HH:mm:ss' --time >/dev/null
-  pm2 save >/dev/null
+  app_pm2 restart "$APP" --update-env >/dev/null 2>&1 \
+    || app_pm2 start server.js --name "$APP" --node-args="--env-file=$ENV_FILE" --log-date-format 'YYYY-MM-DD HH:mm:ss' --time >/dev/null
+  app_pm2 save >/dev/null
 }
 healthy() {
   local i
@@ -71,28 +94,39 @@ healthy() {
   done
   return 1
 }
+# Cache của Next là chỗ DUY NHẤT ogsapp ghi được. .next thuộc root nên ogsapp không thay được chính mục cache bằng symlink;
+# root chỉ tạo khi chưa có, không bao giờ chown / chmod bên trong.
+ensure_cache() { [ -d "$CACHE_DIR" ] || install -d -o "$APP_USER" -g "$APP_USER" -m 0755 "$CACHE_DIR"; }
 
-step "5/6 Restart + kiểm app sống"
+step "5/7 Thay bản chạy (giữ bản cũ ở $PREV)"
+install -d -o root -g root -m 0755 "$PREV"
+SYNC=(rsync -a --delete --chown=root:root --exclude='.env*' --exclude='logs/' --exclude='/.next/cache/')
+"${SYNC[@]}" "$LIVE/" "$PREV/"
+"${SYNC[@]}" --exclude='_release/' "$SNAP/" "$LIVE/"
+ensure_cache
+
+step "6/7 Restart (user $APP_USER) + kiểm app sống"
 restart_app
 if ! healthy; then
   echo "⚠️  $HEALTH_URL không lên sau 60 giây — quay về bản cũ"
-  rsync -a --delete --exclude='.env*' --exclude='logs/' "$PREV/" "$LIVE/"
+  "${SYNC[@]}" "$PREV/" "$LIVE/"
+  ensure_cache
   restart_app
-  healthy && die "Bản $REF lỗi khi chạy — đã quay về bản cũ (DB giữ schema mới)" \
-          || die "Bản $REF lỗi và bản cũ cũng không lên — xem: pm2 logs $APP"
+  if healthy; then die "Bản $REF lỗi khi chạy — đã quay về bản cũ (DB giữ schema mới)"; fi
+  die "Bản $REF lỗi và bản cũ cũng không lên — xem: sudo -u $APP_USER pm2 logs $APP"
 fi
 echo "App đang chạy bản $REF"
 
-step "6/6 Báo phát hành cho Ogs OS"
+step "7/7 Báo phát hành cho Ogs OS"
 TOKEN="$(env_val OPS_RELEASE_TOKEN)"
 BASE="$(env_val NEXTAUTH_URL)"
 if [ -n "$TOKEN" ] && [ -n "$BASE" ]; then
   payload="{\"repo\":\"ogs-os\",\"ref\":\"$REF\",\"releasedAt\":\"${STARTED:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}\"}"
-  out="$(curl -sS --max-time 20 --retry 3 -w ' HTTP %{http_code}' -X POST "${BASE%/}/api/ops/released" \
-    -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$payload" 2>&1 || true)"
-  echo "$out"
+  curl -sS --max-time 20 --retry 3 -o /dev/null -w 'Báo phát hành: HTTP %{http_code}\n' -X POST "${BASE%/}/api/ops/released" \
+    -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$payload" || echo "⚠️  Báo phát hành lỗi mạng"
 else
   echo "⚠️  Thiếu OPS_RELEASE_TOKEN / NEXTAUTH_URL — bỏ qua báo phát hành"
 fi
+rm -rf "$SNAP"
 
 echo "✅ Đã phát hành Ogs OS bản $REF"

@@ -39,7 +39,10 @@ backup DB → `prisma db push` (đổi schema làm mất dữ liệu = **dừng*
 - Secrets trên GitHub: `OGS_DEPLOY_SSH_KEY`, `OGS_DEPLOY_KNOWN_HOSTS`, `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` (phải trùng giá trị trên server).
   Mật khẩu DB / token báo phát hành chỉ nằm trên server.
 - Phía server cài bằng [`server/setup-cicd.sh`](server/setup-cicd.sh): user `ogsdeploy` chỉ được sudo đúng lệnh `ogs-os-release`.
-- Đổi biến môi trường: sửa `.env.production` trên máy rồi đẩy lên server (`scp` + `pm2 restart ogs-os`) — CI/CD không đụng file env.
+- App chạy bằng user `ogsapp` (không đặc quyền, pm2 riêng); thư mục app `/var/www/ogs-os` thuộc root, env ở `/etc/ogs-os/env.production`.
+- Đổi biến môi trường: sửa `.env.production` trên máy rồi `OGS_SERVER=root@IP bash server/push-env.sh` — CI/CD không đụng file env.
+- Phát hành tay (dự phòng): `OGS_SERVER=root@IP bash deploy-prod.sh` — build trên máy, cùng đường phát hành với CI.
+- Xem log app: `ssh root@IP 'sudo -u ogsapp pm2 logs ogs-os'`.
 
 ## Deploy (1 server: nginx + Next + Postgres + Redis)
 
@@ -53,7 +56,11 @@ ssh root@IP 'DOMAIN=os.example.com EMAIL=it@example.com bash /root/setup-server.
 # 2. Tạo .env.production trên máy mình (secret mới, lấy DATABASE_URL từ server)
 OGS_SERVER=root@IP DOMAIN=os.example.com bash server/make-env.sh
 
-# 3. Deploy: db push (qua SSH tunnel) + SQL bootstrap + build + pm2
+# 3. Cài nhận bản phát hành (user ogsapp chạy app, ogsdeploy cho GitHub Actions) — xem mục CI/CD
+scp server/setup-cicd.sh server/ogs-os-release.sh root@IP:/root/
+ssh root@IP 'bash /root/setup-cicd.sh /root/ogs-os-release.sh "<public key ed25519 của GitHub Actions>"'
+
+# 3b. Phát hành lần đầu: push vào develop (CI/CD) hoặc bấm tay
 OGS_SERVER=root@IP bash deploy-prod.sh
 
 # 4. Lần đầu: tạo admin + quyền + quy trình agent mẫu

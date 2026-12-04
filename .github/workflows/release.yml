@@ -62,8 +62,18 @@ jobs:
       - name: Chạy toàn bộ test
         run: node --import tsx --test $(git ls-files 'src/**/*.test.ts' 'src/**/*.test.tsx' 'prisma/**/*.test.ts' 'scripts/**/*.test.ts')
 
+      - name: Cache build Next
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
       - name: Build standalone
         env:
+          # Build của repo này cần > 2 GB heap (mặc định của Node) — thiếu là "JavaScript heap out of memory".
+          NODE_OPTIONS: --max-old-space-size=6144
           DATABASE_URL: postgresql://build:build@127.0.0.1:1/ogs_os_build
           NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
           R2_PUBLIC_URL: https://ogs-os.arena-static.com
