@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CalendarDays, Clock, Package, Users } from "lucide-react";
+import { CalendarDays, Users } from "lucide-react";
 
 // 4 tab của trang Calendar: "Lịch" (như cũ) · "Công việc tuần" (?view=week) · "My Tasks" (?view=tasks — trang
 // /my-tasks cũ gộp vào đây, /my-tasks chuyển hướng tới) · "Theo sản phẩm" (?view=product&product=<id>). Giữ ?date và ?person
@@ -15,13 +15,13 @@ import { CalendarDays, Clock, Package, Users } from "lucide-react";
 // QMSDEV-63: thanh tab = Calendar · Toàn đội · Chi tiết công việc (= "Theo sản phẩm" cũ). "Công việc
 // tuần" (?view=week) và "My Tasks" (?view=tasks) ẩn khỏi thanh tab nhưng URL cũ vẫn mở được (Toàn đội → bấm 1 người).
 // "Chờ tôi" (?view=waiting — src/lib/waiting): việc Agent làm xong phần mình, đang chờ người xem xử lý (owner 2026-11-18: không để ngoài menu).
+// OGS-4: thanh tab chỉ còn Calendar · Toàn đội. "Chờ tôi" (?view=waiting — thông báo "Bạn có N việc đang chờ" trỏ tới) và
+// "Chi tiết công việc" (?view=product) ẩn khỏi thanh tab nhưng URL vẫn mở được như cũ.
 export type CalendarPageView = "calendar" | "week" | "team" | "tasks" | "product" | "waiting";
 
 const TABS: { key: CalendarPageView; label: string; icon: typeof CalendarDays }[] = [
   { key: "calendar", label: "Calendar", icon: CalendarDays },
-  { key: "waiting", label: "Chờ tôi", icon: Clock },
   { key: "team", label: "Toàn đội", icon: Users },
-  { key: "product", label: "Chi tiết công việc", icon: Package },
 ];
 
 function tabHref(params: URLSearchParams, view: CalendarPageView): string {
