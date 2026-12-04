@@ -77,12 +77,18 @@ if [ ! -x "$PRISMA_DIR/node_modules/.bin/prisma" ]; then
   ( cd "$PRISMA_DIR" && npm install --prefix "$PRISMA_DIR" --no-audit --no-fund --loglevel=error "prisma@$PRISMA_VER" )
 fi
 # Prisma + psql chạy bằng ogsapp (không đặc quyền) — dù schema / SQL trong bản build có gì cũng không chạy dưới root.
+# Mật khẩu DB KHÔNG đi qua tham số dòng lệnh (ps thấy được): ghi vào .pgpass (psql) + .env cạnh schema (Prisma tự nạp), 0600.
+# Ghi bằng printf (lệnh có sẵn của bash, không tạo tiến trình) khi thư mục tạm còn của root, XONG mới giao cho ogsapp — không có khe
+# để tiến trình của ogsapp tráo symlink.
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-chown "$APP_USER:$APP_USER" "$WORK" && chmod 0700 "$WORK"
-install -o "$APP_USER" -g "$APP_USER" -m 0600 "$SNAP/_release/schema.prisma" "$WORK/schema.prisma"
+( umask 077
+  printf '%s:%s:%s:%s:%s\n' "$PG_HOST" "$PG_PORT" "$PG_DB" "$PG_USER" "$PG_PASS" > "$WORK/.pgpass"
+  printf 'DATABASE_URL="%s"\n' "$DB_URL" > "$WORK/.env"
+  cp "$SNAP/_release/schema.prisma" "$WORK/schema.prisma" )
+chown -R "$APP_USER:$APP_USER" "$WORK"
 as_app() { runuser -u "$APP_USER" -- env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="/home/$APP_USER" "$@"; }
-as_psql() { as_app PGHOST="$PG_HOST" PGPORT="$PG_PORT" PGUSER="$PG_USER" PGPASSWORD="$PG_PASS" PGDATABASE="$PG_DB" psql -X -v ON_ERROR_STOP=1 -q "$@"; }
+as_psql() { as_app PGPASSFILE="$WORK/.pgpass" PGHOST="$PG_HOST" PGPORT="$PG_PORT" PGUSER="$PG_USER" PGDATABASE="$PG_DB" psql -X -v ON_ERROR_STOP=1 -q "$@"; }
 # Prisma không hiểu cột GENERATED (agent_memory.search — tsvector tìm kiếm bộ nhớ agent) → db push đòi sửa cột đó và Postgres từ chối.
 # Cột này TÍNH RA từ title / summary / tags / content (không chứa dữ liệu riêng) → bỏ trước khi push; Prisma tạo lại cột thường,
 # bước 4 (prisma/sql/bootstrap.sql) đổi về GENERATED + dựng lại index tìm kiếm.
@@ -93,7 +99,7 @@ as_psql() { as_app PGHOST="$PG_HOST" PGPORT="$PG_PORT" PGUSER="$PG_USER" PGPASSW
   END IF;
 END \$\$;" )
 # Không --accept-data-loss: đổi schema làm mất dữ liệu → Prisma dừng → lượt phát hành dừng, bản đang chạy giữ nguyên.
-( cd "$WORK" && as_app DATABASE_URL="$DB_URL" "$PRISMA_DIR/node_modules/.bin/prisma" db push --schema schema.prisma --skip-generate )
+( cd "$WORK" && as_app "$PRISMA_DIR/node_modules/.bin/prisma" db push --schema schema.prisma --skip-generate )
 
 step "4/7 SQL bootstrap (prisma/sql) — chạy bằng role ${PG_USER}, không superuser"
 cat "$SNAP/_release/sql/bootstrap.sql" "$SNAP/_release/sql/agent-workflows.sql" \
