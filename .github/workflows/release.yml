@@ -1,4 +1,4 @@
-# Phát hành Ogs OS lên production (https://ogs.arenabilliard.com) mỗi khi có code vào nhánh develop (merge PR / agent gộp).
+# Phát hành Ogs OS lên production (https://os.ogs.vn) mỗi khi có code vào nhánh develop (merge PR / agent gộp).
 # develop = nhánh phát hành. Bấm tay: Actions → "Phát hành" → Run workflow.
 #
 # Runner: kiểm (tsc + test) → build standalone trên Linux → rsync vào thư mục chờ /var/www/ogs-os-stage (user ogsdeploy)
@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 40
     environment:
       name: production
-      url: https://ogs.arenabilliard.com
+      url: https://os.ogs.vn
     env:
       OGS_HOST: 103.153.73.200
       OGS_USER: ogsdeploy

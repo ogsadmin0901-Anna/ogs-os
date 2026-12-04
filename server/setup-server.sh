@@ -117,9 +117,10 @@ mkdir -p "$APP_DIR/logs"
 
 step "7/9 nginx + SSL cho ${DOMAIN}"
 SITE="/etc/nginx/sites-available/ogs-os"
-if [ -f "$SITE" ] && grep -q 'managed by Certbot' "$SITE"; then
-  echo "Đã có cấu hình SSL của certbot — giữ nguyên $SITE"
+if [ -f "$SITE" ] && grep -q 'managed by Certbot' "$SITE" && grep -qE "server_name ${DOMAIN//./\\.};" "$SITE"; then
+  echo "Đã có cấu hình SSL của certbot cho ${DOMAIN} — giữ nguyên $SITE"
 else
+  [ -f "$SITE" ] && cp "$SITE" "$SITE.bak-$(date +%Y%m%d%H%M%S)" && echo "Đổi tên miền → dựng lại $SITE (bản cũ: $SITE.bak-*)"
   cat > "$SITE" <<NGINX
 # Ogs OS — ${DOMAIN} → Next standalone 127.0.0.1:${APP_PORT}. Sinh bởi server/setup-server.sh.
 server {
@@ -168,6 +169,7 @@ NGINX
 fi
 ln -sf "$SITE" /etc/nginx/sites-enabled/ogs-os
 rm -f /etc/nginx/sites-enabled/default
+
 nginx -t
 systemctl enable --now nginx >/dev/null
 systemctl reload nginx
