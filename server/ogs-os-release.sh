@@ -48,6 +48,13 @@ install -d -o root -g root -m 0700 "$SNAP"
 # tar chạy BẰNG ogsdeploy: chỉ đọc được thứ ogsdeploy đọc được. Bung ra bằng root, chủ = root.
 ( cd / && runuser -u "$STAGE_USER" -- tar -C "$STAGE" -cf - . ) | tar -C "$SNAP" -xf - --no-same-owner
 if [ -n "$(find "$SNAP" ! -type f ! -type d -print -quit)" ]; then die "Bản build có symlink / file đặc biệt — từ chối"; fi
+# Bỏ bit setuid / setgid / sticky và quyền ghi của nhóm / người khác — bản build không cần, giữ lại là leo quyền.
+chmod -R u+rwX,go-w,ug-s,-t "$SNAP"
+for f in bootstrap.sql agent-workflows.sql; do
+  [ -f "$SNAP/_release/sql/$f" ] || die "Bản build thiếu _release/sql/$f"
+  # psql coi dòng bắt đầu bằng \ là lệnh của psql (vd \! chạy shell) — SQL phát hành không được có.
+  if grep -qE '^[[:space:]]*\\' "$SNAP/_release/sql/$f"; then die "_release/sql/$f có lệnh psql (dòng bắt đầu bằng \\) — từ chối"; fi
+done
 [ -f "$SNAP/server.js" ] || die "Bản build thiếu server.js"
 [ -f "$SNAP/_release/schema.prisma" ] || die "Bản build thiếu _release/schema.prisma"
 [ "$(head -c 64 "$SNAP/_release/ref" | tr -d '[:space:]')" = "$REF" ] || die "Bản trong thư mục chờ không phải commit $REF"
@@ -69,16 +76,28 @@ if [ ! -x "$PRISMA_DIR/node_modules/.bin/prisma" ]; then
   install -d -o root -g root -m 0755 "$PRISMA_DIR"
   ( cd "$PRISMA_DIR" && npm install --prefix "$PRISMA_DIR" --no-audit --no-fund --loglevel=error "prisma@$PRISMA_VER" )
 fi
+# Prisma + psql chạy bằng ogsapp (không đặc quyền) — dù schema / SQL trong bản build có gì cũng không chạy dưới root.
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-install -o root -g root -m 0600 "$SNAP/_release/schema.prisma" "$WORK/schema.prisma"
+chown "$APP_USER:$APP_USER" "$WORK" && chmod 0700 "$WORK"
+install -o "$APP_USER" -g "$APP_USER" -m 0600 "$SNAP/_release/schema.prisma" "$WORK/schema.prisma"
+as_app() { runuser -u "$APP_USER" -- env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="/home/$APP_USER" "$@"; }
+as_psql() { as_app PGHOST="$PG_HOST" PGPORT="$PG_PORT" PGUSER="$PG_USER" PGPASSWORD="$PG_PASS" PGDATABASE="$PG_DB" psql -X -v ON_ERROR_STOP=1 -q "$@"; }
+# Prisma không hiểu cột GENERATED (agent_memory.search — tsvector tìm kiếm bộ nhớ agent) → db push đòi sửa cột đó và Postgres từ chối.
+# Cột này TÍNH RA từ title / summary / tags / content (không chứa dữ liệu riêng) → bỏ trước khi push; Prisma tạo lại cột thường,
+# bước 4 (prisma/sql/bootstrap.sql) đổi về GENERATED + dựng lại index tìm kiếm.
+( cd "$WORK" && as_psql -c "DO \$\$ BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'agent_memory'
+             AND column_name = 'search' AND is_generated = 'ALWAYS') THEN
+    ALTER TABLE agent_memory DROP COLUMN search;
+  END IF;
+END \$\$;" )
 # Không --accept-data-loss: đổi schema làm mất dữ liệu → Prisma dừng → lượt phát hành dừng, bản đang chạy giữ nguyên.
-( cd "$WORK" && DATABASE_URL="$DB_URL" "$PRISMA_DIR/node_modules/.bin/prisma" db push --schema schema.prisma --skip-generate )
+( cd "$WORK" && as_app DATABASE_URL="$DB_URL" "$PRISMA_DIR/node_modules/.bin/prisma" db push --schema schema.prisma --skip-generate )
 
 step "4/7 SQL bootstrap (prisma/sql) — chạy bằng role ${PG_USER}, không superuser"
 cat "$SNAP/_release/sql/bootstrap.sql" "$SNAP/_release/sql/agent-workflows.sql" \
-  | ( cd "$WORK" && PGHOST="$PG_HOST" PGPORT="$PG_PORT" PGUSER="$PG_USER" PGPASSWORD="$PG_PASS" PGDATABASE="$PG_DB" \
-      psql -X -v ON_ERROR_STOP=1 -q -f - )
+  | ( cd "$WORK" && as_psql -f - )
 
 app_pm2() { ( cd "$LIVE" && runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" PM2_HOME="/home/$APP_USER/.pm2" pm2 "$@" ); }
 restart_app() {
