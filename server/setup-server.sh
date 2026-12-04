@@ -169,6 +169,24 @@ NGINX
 fi
 ln -sf "$SITE" /etc/nginx/sites-enabled/ogs-os
 rm -f /etc/nginx/sites-enabled/default
+# Server mặc định: tên miền KHÁC ${DOMAIN} trỏ về IP này (tên cũ, gõ IP…) → đóng kết nối (80) / từ chối bắt tay SSL (443).
+# Không có khối này nginx dùng khối 443 của ${DOMAIN} cho MỌI tên miền → tên cũ vẫn vào được app (chỉ cảnh báo chứng chỉ).
+cat > /etc/nginx/sites-available/00-default-deny <<'NGINX'
+# Sinh bởi server/setup-server.sh — chỉ phục vụ đúng tên miền của Ogs OS.
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    return 444;
+}
+server {
+    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+}
+NGINX
+ln -sf /etc/nginx/sites-available/00-default-deny /etc/nginx/sites-enabled/00-default-deny
 
 nginx -t
 systemctl enable --now nginx >/dev/null
