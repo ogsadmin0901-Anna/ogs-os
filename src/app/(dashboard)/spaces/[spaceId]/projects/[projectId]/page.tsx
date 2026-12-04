@@ -20,7 +20,7 @@ import { vnToday } from "@/lib/calendar-time";
 import { parseProjectTab } from "@/lib/projects/project-tabs";
 import { db } from "@/lib/db";
 import { loadFeedbackBoardData } from "@/lib/feedback-board-data";
-import { findFeedbackBoardSpace } from "@/lib/feedback-space";
+import { findProjectFeedbackBoardSpace } from "@/lib/feedback-space";
 import { requireAuth } from "@/lib/require-auth";
 import { withAgentsLast } from "@/lib/system-users-server";
 
@@ -49,9 +49,9 @@ async function loadProjectMemory(projectId: string) {
   }
 }
 
-/** Bảng Feedback của dự án (space có bảng Feedback), null = space không có bảng → tab Discovery cũ. */
+/** Bảng Feedback của dự án (space có bảng Feedback, hoặc dự án nhận phản hồi của nút góc — OGS-8), null → tab Discovery cũ. */
 async function loadProjectFeedbackBoard(spaceId: string, projectId: string, session: Session) {
-  const space = await findFeedbackBoardSpace(spaceId);
+  const space = await findProjectFeedbackBoardSpace(spaceId, projectId);
   return space ? loadFeedbackBoardData(session, space, projectId) : null;
 }
 

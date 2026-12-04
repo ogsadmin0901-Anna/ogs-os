@@ -36,6 +36,8 @@ interface Props {
    * null = thực thể chưa lưu (form tạo mới) → nút mờ + nhắc "Lưu trước…"; bỏ trống = ô soạn thảo không nhận file.
    */
   upload?: EditorUploadTarget | null;
+  /** true khi còn ảnh / tệp đang tải lên, false khi đã xong hết (form khoá nút Gửi / Lưu trong lúc tải). */
+  onUploadingChange?: (uploading: boolean) => void;
 }
 
 /** Ảnh / video / chip tệp trong nội dung (chip: link có class "rte-file" — xem lib/rich-media). */
@@ -66,7 +68,7 @@ function stripEmptyHtml(html: string): string {
   return out;
 }
 
-export function RichTextEditor({ value, onChange, placeholder = "Add a description...", autoFocus = false, readOnly = false, upload }: Props) {
+export function RichTextEditor({ value, onChange, placeholder = "Add a description...", autoFocus = false, readOnly = false, upload, onUploadingChange }: Props) {
   // Chế độ xem: URL gõ / dán thành chữ thường cũng thành link bấm được (mở tab mới) — linkify.ts; HTML vẫn qua SafeLink.
   const normalizedValue = readOnly ? linkifyHtml(stripEmptyHtml(value)) : value;
   const origin = useMediaOrigin();
@@ -78,6 +80,17 @@ export function RichTextEditor({ value, onChange, placeholder = "Add a descripti
   useEffect(() => {
     uploadRef.current = upload;
   }, [upload]);
+  // Số file đang tải → báo form qua onUploadingChange (đọc qua ref: handler dán / thả gắn 1 lần lúc tạo editor).
+  const onUploadingRef = useRef(onUploadingChange);
+  useEffect(() => {
+    onUploadingRef.current = onUploadingChange;
+  }, [onUploadingChange]);
+  const pendingRef = useRef(0);
+  const track = useCallback((delta: 1 | -1) => {
+    const before = pendingRef.current;
+    pendingRef.current = Math.max(0, before + delta);
+    if ((before > 0) !== (pendingRef.current > 0)) onUploadingRef.current?.(pendingRef.current > 0);
+  }, []);
   const editorRef = useRef<Editor | null>(null);
   const editor = useEditor({
     immediatelyRender: false,
@@ -111,7 +124,7 @@ export function RichTextEditor({ value, onChange, placeholder = "Add a descripti
         const files = pastedFiles(event.clipboardData);
         if (files.length === 0 || !editorRef.current) return false;
         event.preventDefault();
-        insertEditorFiles(editorRef.current, uploadRef.current, files, view.state.selection.from);
+        insertEditorFiles(editorRef.current, uploadRef.current, files, view.state.selection.from, track);
         return true;
       },
       handleDrop(view, event, _slice, moved) {
@@ -119,7 +132,7 @@ export function RichTextEditor({ value, onChange, placeholder = "Add a descripti
         if (moved || files.length === 0 || !editorRef.current) return false;
         event.preventDefault();
         const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.from;
-        insertEditorFiles(editorRef.current, uploadRef.current, files, pos);
+        insertEditorFiles(editorRef.current, uploadRef.current, files, pos, track);
         return true;
       },
       attributes: {
@@ -165,7 +178,7 @@ export function RichTextEditor({ value, onChange, placeholder = "Add a descripti
 
   return (
     <div className="rounded-md border border-slate-300 bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition">
-      <Toolbar editor={editor} upload={upload} />
+      <Toolbar editor={editor} upload={upload} track={track} />
       <EditorContent editor={editor} />
     </div>
   );
@@ -191,7 +204,7 @@ const HIGHLIGHT_COLORS = [
   { name: "Red", value: "#fecaca" },
 ];
 
-function Toolbar({ editor, upload }: { editor: Editor; upload: EditorUploadTarget | null | undefined }) {
+function Toolbar({ editor, upload, track }: { editor: Editor; upload: EditorUploadTarget | null | undefined; track: (delta: 1 | -1) => void }) {
   const Btn = ({ active, disabled, onClick, title, children }: { active?: boolean; disabled?: boolean; onClick: () => void; title: string; children: React.ReactNode }) => (
     <button type="button" onClick={onClick} title={title} disabled={disabled}
       className={`flex h-7 min-w-[28px] items-center justify-center rounded px-1.5 text-[12px] font-semibold transition-colors ${active ? "bg-blue-100 text-blue-700" : "text-slate-600 hover:bg-slate-100"} ${disabled ? "opacity-30 cursor-not-allowed" : ""}`}>
@@ -269,7 +282,7 @@ function Toolbar({ editor, upload }: { editor: Editor; upload: EditorUploadTarge
 
       {/* Insert */}
       <Btn title="Link" active={editor.isActive("link")} onClick={setLink}>🔗</Btn>
-      <InsertMediaButton state={editorUploadState(upload)} onFiles={(files) => insertEditorFiles(editor, upload, files, editor.state.selection.from)} />
+      <InsertMediaButton state={editorUploadState(upload)} onFiles={(files) => insertEditorFiles(editor, upload, files, editor.state.selection.from, track)} />
       <Btn title="Insert table" onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>▦</Btn>
       <Btn title="Horizontal rule" onClick={() => editor.chain().focus().setHorizontalRule().run()}>―</Btn>
       <Sep />

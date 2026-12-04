@@ -5,7 +5,9 @@ import { toast } from "sonner";
 import { createFeedback, type FeedbackType } from "@/actions/feedback";
 import { Portal } from "@/components/feedback/portal";
 import { CustomSelect } from "@/components/custom-select";
+import { RichTextEditor } from "@/components/rich-text-editor";
 import { actionErrorMessage } from "@/lib/action-error";
+import { FEEDBACK_UPLOAD_TARGET, hasRichContent } from "@/lib/rich-media";
 
 export const OPEN_FEEDBACK_EVENT = "open-feedback-widget";
 
@@ -14,6 +16,10 @@ const TYPES: { value: FeedbackType; label: string; hint: string; active: string 
   { value: "BUG", label: "Bug", hint: "Phần mềm bị lỗi, chạy sai", active: "border-red-500 bg-red-50 text-red-700" },
   { value: "IDEA", label: "Idea", hint: "Ý tưởng, góp ý chung", active: "border-amber-500 bg-amber-50 text-amber-700" },
 ];
+
+/** Nút góc màn hình không chọn loại (OGS-8) — server luôn lưu User Story. */
+const CORNER_PLACEHOLDER = "Mô tả chi tiết… Dán (Ctrl+V) hoặc kéo thả ảnh chụp màn hình vào đây";
+const TITLE_REQUIRED = "Nhập tiêu đề";
 
 const PLACEHOLDER: Record<FeedbackType, string> = {
   US: "Mô tả bạn muốn làm được gì, vì sao cần, đang làm thủ công thế nào…",
@@ -24,7 +30,10 @@ const PLACEHOLDER: Record<FeedbackType, string> = {
 interface FeedbackFormPanelProps {
   open: boolean;
   onClose: () => void;
-  /** Có → thêm vào bảng Discovery của space này (nút Add trên tab). Không → space phát triển (nút chat góc màn hình). */
+  /**
+   * Có → thêm vào bảng Discovery của space này (nút Add trên tab, có chọn loại). Không → nút tròn góc màn hình: chỉ Tiêu đề + Mô tả,
+   * vào Discovery của dự án nhận phản hồi (FEEDBACK_PROJECT_ID — OGS-8).
+   */
   spaceId?: string;
   title?: string;
   successMessage?: string;
@@ -34,37 +43,58 @@ interface FeedbackFormPanelProps {
   projectId?: string;
 }
 
-/** Khung nhập feedback (loại, tiêu đề, mô tả). Mỗi nơi dùng một bản riêng, mỗi bản ghi vào space của nó. */
+/**
+ * Khung nhập feedback (loại — chỉ nút Add, tiêu đề, mô tả có định dạng + dán ảnh). Mỗi nơi dùng một bản riêng, mỗi bản ghi vào space của
+ * nó. Ảnh tải lên ngay khi dán / kéo thả (/api/upload-feedback); còn ảnh đang tải → khoá nút Gửi.
+ */
 export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "Gửi phản hồi", successMessage = "Đã gửi feedback, cảm ơn bạn!", products, projectId }: FeedbackFormPanelProps) {
   const [type, setType] = useState<FeedbackType>("US");
   const [title, setTitle] = useState("");
+  const [titleError, setTitleError] = useState(false);
   const [description, setDescription] = useState("");
   const [productId, setProductId] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [isPending, startTransition] = useTransition();
+  /** Nút Add trên bảng giữ chọn loại; nút góc màn hình bỏ (OGS-8). */
+  const showTypes = !!spaceId;
 
   function handleClose() {
     onClose();
     setTitle("");
+    setTitleError(false);
     setDescription("");
     setProductId("");
     setType("US");
+    setUploading(false);
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (isPending || uploading) return;
+    if (!title.trim()) {
+      setTitleError(true);
+      return;
+    }
     startTransition(async () => {
       try {
-        await createFeedback({ title: title.trim(), description: description.trim() || undefined, feedbackType: type, spaceId, productId: showProduct ? productId || null : null, projectId: projectId ?? null });
+        await createFeedback({
+          title: title.trim(),
+          description: hasRichContent(description) ? description : undefined,
+          feedbackType: showTypes ? type : "US",
+          spaceId,
+          productId: showProduct ? productId || null : null,
+          projectId: projectId ?? null,
+        });
         toast.success(successMessage);
         handleClose();
       } catch (err) {
+        // Giữ nguyên nội dung đã nhập để gửi lại.
         toast.error(actionErrorMessage(err, "Gửi thất bại, thử lại"));
       }
     });
   }
 
-  const showProduct = !!products && type === "US";
+  const showProduct = !!products && showTypes && type === "US";
 
   if (!open) return null;
   // Portal: trong trang space, `fixed` bị neo theo khối có animation thay vì màn hình.
@@ -90,32 +120,47 @@ export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "G�
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
-          <div className="grid grid-cols-3 gap-2">
-            {TYPES.map((t) => (
-              <button
-                key={t.value}
-                type="button"
-                onClick={() => setType(t.value)}
-                className={`rounded-lg border px-3 py-2 text-left transition-all ${
-                  type === t.value ? t.active : "border-slate-200 text-slate-600 hover:border-slate-300"
-                }`}
-              >
-                <div className="text-[13px] font-semibold">{t.label}</div>
-                <div className="mt-0.5 text-[11px] leading-snug opacity-75">{t.hint}</div>
-              </button>
-            ))}
-          </div>
+        <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+          {showTypes && (
+            <div className="grid grid-cols-3 gap-2">
+              {TYPES.map((t) => (
+                <button
+                  key={t.value}
+                  type="button"
+                  onClick={() => setType(t.value)}
+                  className={`rounded-lg border px-3 py-2 text-left transition-all ${
+                    type === t.value ? t.active : "border-slate-200 text-slate-600 hover:border-slate-300"
+                  }`}
+                >
+                  <div className="text-[13px] font-semibold">{t.label}</div>
+                  <div className="mt-0.5 text-[11px] leading-snug opacity-75">{t.hint}</div>
+                </button>
+              ))}
+            </div>
+          )}
 
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Tiêu đề *"
-            maxLength={200}
-            required
-            autoFocus
-            className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-[14px] placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100"
-          />
+          <div>
+            <input
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (e.target.value.trim()) setTitleError(false);
+              }}
+              placeholder="Tiêu đề *"
+              maxLength={200}
+              autoFocus
+              aria-invalid={titleError}
+              aria-describedby={titleError ? "feedback-title-error" : undefined}
+              className={`w-full rounded-lg border px-3.5 py-2.5 text-[14px] placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
+                titleError ? "border-red-400 focus:border-red-400 focus:ring-red-100" : "border-slate-200 focus:border-blue-400 focus:ring-blue-100"
+              }`}
+            />
+            {titleError && (
+              <p id="feedback-title-error" className="mt-1 text-[12px] text-red-600">
+                {TITLE_REQUIRED}
+              </p>
+            )}
+          </div>
 
           {showProduct && (
             <CustomSelect
@@ -127,12 +172,12 @@ export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "G�
             />
           )}
 
-          <textarea
+          <RichTextEditor
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder={PLACEHOLDER[type]}
-            rows={9}
-            className="min-h-[200px] w-full resize-y rounded-lg border border-slate-200 px-3.5 py-2.5 text-[14px] leading-relaxed placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            onChange={setDescription}
+            placeholder={showTypes ? PLACEHOLDER[type] : CORNER_PLACEHOLDER}
+            upload={FEEDBACK_UPLOAD_TARGET}
+            onUploadingChange={setUploading}
           />
 
           <div className="flex gap-2">
@@ -145,10 +190,11 @@ export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "G�
             </button>
             <button
               type="submit"
-              disabled={!title.trim() || isPending}
+              disabled={isPending || uploading}
+              title={uploading ? "Đợi ảnh tải lên xong" : undefined}
               className="flex-1 rounded-lg bg-blue-600 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
             >
-              {isPending ? "Đang gửi…" : "Gửi"}
+              {isPending ? "Đang gửi…" : uploading ? "Đang tải ảnh…" : "Gửi"}
             </button>
           </div>
         </form>
@@ -157,7 +203,7 @@ export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "G�
   );
 }
 
-/** Nút chat góc màn hình — feedback luôn vào space phát triển. */
+/** Nút chat góc màn hình — phản hồi luôn vào Discovery của dự án nhận phản hồi (FEEDBACK_PROJECT_ID — OGS-8), loại User Story. */
 export function FeedbackWidget() {
   const [open, setOpen] = useState(false);
 

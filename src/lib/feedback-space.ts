@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { getSpaceAccess, isId, type AuthzSession } from "@/lib/authz";
 import { EPIC_TYPE_DEFAULTS } from "@/lib/epic-type";
 import { APP_NAME } from "@/lib/app-name";
+import { projectShowsFeedbackBoard, resolveFeedbackProjectId, type FeedbackInbox } from "@/lib/feedback-inbox";
 
 // KHÔNG đặt trong file "use server": export ở đó thành server action public.
 
@@ -31,11 +32,65 @@ export function isFeedbackBoardSpaceKey(key: string) {
   return FEEDBACK_BOARD_SPACE_KEYS.includes(key.toUpperCase());
 }
 
-/** Space theo id nếu nó có bảng Feedback (space phát triển hoặc DISCOVERY_BOARD_SPACE_KEYS), không thì null. */
+/** Dự án nhận phản hồi của nút góc màn hình (OGS-8): env FEEDBACK_PROJECT_ID, trống → id mặc định (lib/feedback-inbox). */
+export const FEEDBACK_PROJECT_ID = resolveFeedbackProjectId(process.env.FEEDBACK_PROJECT_ID);
+
+/** Nhớ kết quả tra dự án nhận phản hồi trong 1 phút — findFeedbackBoardSpace gọi ở mọi thao tác trên bảng. */
+const INBOX_TTL_MS = 60_000;
+let inboxCache: { at: number; value: FeedbackInbox | null } | null = null;
+
+/**
+ * Dự án nhận phản hồi + space chứa nó (tìm theo ID — đổi tên dự án không ảnh hưởng). null = id sai / dự án đã xoá.
+ * `fresh`: bỏ qua bộ nhớ tạm (lúc gửi phản hồi — vừa sửa cấu hình / tạo dự án thì có hiệu lực ngay).
+ */
+export async function findFeedbackInbox(opts: { fresh?: boolean } = {}): Promise<FeedbackInbox | null> {
+  const now = Date.now();
+  if (!opts.fresh && inboxCache && now - inboxCache.at < INBOX_TTL_MS) return inboxCache.value;
+  const project = isId(FEEDBACK_PROJECT_ID)
+    ? await db.spaceProject.findUnique({
+        where: { id: FEEDBACK_PROJECT_ID },
+        select: { id: true, space: { select: { id: true, key: true, name: true } } },
+      })
+    : null;
+  const value = project ? { projectId: project.id, space: project.space } : null;
+  inboxCache = { at: now, value };
+  return value;
+}
+
+/**
+ * Mã các space có bảng Feedback, gồm cả space chứa dự án nhận phản hồi — cho truy vấn SQL theo mã space (API Agent PO chấm bảng
+ * Feedback). Chỗ dùng FEEDBACK_BOARD_SPACE_KEYS để LOẠI space Feedback khỏi Discovery việc (lib/agent/discovery) giữ danh sách tĩnh:
+ * space của dự án nhận vẫn còn Discovery việc cho các dự án khác.
+ */
+export async function feedbackBoardSpaceKeys(): Promise<string[]> {
+  const inbox = await findFeedbackInbox();
+  const key = inbox?.space.key.toUpperCase();
+  return key && !FEEDBACK_BOARD_SPACE_KEYS.includes(key) ? [...FEEDBACK_BOARD_SPACE_KEYS, key] : FEEDBACK_BOARD_SPACE_KEYS;
+}
+
+/**
+ * Space theo id nếu nó có bảng Feedback (space phát triển, DISCOVERY_BOARD_SPACE_KEYS, hoặc space chứa dự án nhận phản hồi — OGS-8),
+ * không thì null.
+ */
 export async function findFeedbackBoardSpace(spaceId: unknown): Promise<FeedbackSpace | null> {
   if (!isId(spaceId)) return null;
   const space = await db.space.findUnique({ where: { id: spaceId }, select: { id: true, key: true, name: true } });
-  return space && isFeedbackBoardSpaceKey(space.key) ? space : null;
+  if (!space) return null;
+  if (isFeedbackBoardSpaceKey(space.key)) return space;
+  return (await findFeedbackInbox())?.space.id === space.id ? space : null;
+}
+
+/**
+ * Space của tab Discovery dạng bảng Feedback cho trang dự án: space có bảng Feedback theo mã, hoặc đúng dự án nhận phản hồi (OGS-8 —
+ * các dự án khác cùng space giữ tab Discovery cũ). null = tab Discovery cũ.
+ */
+export async function findProjectFeedbackBoardSpace(spaceId: unknown, projectId: string): Promise<FeedbackSpace | null> {
+  if (!isId(spaceId)) return null;
+  const space = await db.space.findUnique({ where: { id: spaceId }, select: { id: true, key: true, name: true } });
+  if (!space) return null;
+  const boardSpace = isFeedbackBoardSpaceKey(space.key);
+  const inbox = boardSpace ? null : await findFeedbackInbox();
+  return projectShowsFeedbackBoard({ spaceId: space.id, projectId, boardSpace }, inbox) ? space : null;
 }
 
 export async function findFeedbackSpace(): Promise<FeedbackSpace | null> {

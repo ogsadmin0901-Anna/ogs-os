@@ -7,6 +7,8 @@ const UPLOAD_ROUTES = {
   bug: { url: "/api/upload", field: "bugId" },
   testCase: { url: "/api/upload-testcase", field: "testCaseId" },
   goal: { url: "/api/upload-goal", field: "goalId" },
+  // Ảnh / tệp trong mô tả phản hồi (bảng Feedback) — tải được khi phản hồi chưa tạo: entityId = "draft", file thuộc người đăng nhập.
+  feedback: { url: "/api/upload-feedback", field: "draft" },
   // Ảnh đại diện: entityId = id của CHÍNH người đăng nhập; route lưu luôn User.avatarUrl.
   avatar: { url: "/api/upload-avatar", field: "userId" },
   // Báo cáo ngày: entityId = ngày (yyyy-mm-dd) — file luôn thuộc báo cáo của CHÍNH người đăng nhập.

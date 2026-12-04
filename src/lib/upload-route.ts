@@ -32,6 +32,7 @@ import { MAX_UPLOAD_BYTES } from "@/lib/upload-guard";
 //   | products/      | ảnh / video hàng hoá        | /api/upload-sku-media  | products/<skuId>-<ms>-<tên> (lib/sku-media) |
 //   | products/      | ảnh / video trong mô tả hàng hoá | /api/upload-sku-content | products/<skuId>-<ms>-<tên> (không ghi sku_media) |
 //   | club-logos/    | logo club đối tác (retail)  | /api/upload-retail-club-logo | club-logos/<clubId>-<ms>.<png|jpg|webp> (lib/retail/club-logo) |
+//   | feedback/      | ảnh / tệp trong mô tả phản hồi (bảng Feedback, kể cả lúc chưa tạo) | /api/upload-feedback | feedback/<userId>/<ms>-<tên> |
 //   | daily-reports/ | đính kèm báo cáo ngày       | /api/upload-daily      | daily-reports/<userId>/<yyyy-mm-dd>/<ms>-<tên> (lib/work-week/report-rules) |
 //   | agent-memory/  | ảnh / tệp của kiến thức agent | tab Training (actions/agent-training) | agent-memory/<memoryId>-<ms>-<tên> |
 //   | chat/          | ảnh / video / tệp trong chat | presigned PUT (actions/chat-attachments) | chat/<channelId>/<ms>-<32 hex ngẫu nhiên>-<tên> (lib/chat-attachments-server; xem qua presigned GET, không URL công khai) |

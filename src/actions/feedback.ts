@@ -24,7 +24,9 @@ import {
 } from "@/lib/authz";
 import { canViewProjectId, readableProjectIds, readableProjectWhere } from "@/lib/projects/project-access";
 import { PROJECT_PRIVATE_MESSAGE } from "@/lib/projects/project-visibility";
-import { ensureFeedbackSpace, findFeedbackBoardSpace, FEEDBACK_SPACE_KEY, type FeedbackSpace } from "@/lib/feedback-space";
+import { ensureFeedbackSpace, findFeedbackBoardSpace, findFeedbackInbox, FEEDBACK_PROJECT_ID, FEEDBACK_SPACE_KEY, type FeedbackSpace } from "@/lib/feedback-space";
+import { FEEDBACK_INBOX_MISSING, INBOX_FEEDBACK_TYPE } from "@/lib/feedback-inbox";
+import { cleanFeedbackDescription, feedbackDescriptionHtml } from "@/lib/feedback-description";
 import { feedbackAsksProduct, feedbackProductInput } from "@/lib/feedback-product";
 import { feedbackWorkItemHtml, readScoreReasons, type FeedbackScoreReasons } from "@/lib/feedback-po";
 import { feedbackProjectDenial } from "@/lib/feedback-project";
@@ -160,13 +162,25 @@ async function requireFeedbackAccess(level: FeedbackLevel, spaceId?: unknown) {
   return { session, space };
 }
 
+/** Mô tả gửi lên (HTML của trình soạn thảo hoặc chữ thuần) → giá trị lưu; quá dài → ActionError. */
+function descriptionInput(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  try {
+    return cleanFeedbackDescription(textInput(value, "Mô tả"));
+  } catch (err) {
+    if (err instanceof ActionError) throw err;
+    throw new ActionError(err instanceof Error ? err.message : "Mô tả không hợp lệ");
+  }
+}
+
 /**
- * Không có spaceId (nút chat góc màn hình): ai đăng nhập cũng gửi được, vào space phát triển (tự tạo nếu chưa có).
- * Có spaceId (nút Add trên tab Discovery): vào bảng của space đó, phải là thành viên space.
- */
-/**
+ * Không có spaceId (nút tròn góc màn hình — OGS-8): ai đăng nhập cũng gửi được, kể cả người ngoài space / dự án Riêng tư (không mở
+ * thêm quyền xem); vào dự án nhận phản hồi (env FEEDBACK_PROJECT_ID, tìm theo ID) — space lấy từ dự án, loại luôn là User Story, không
+ * gắn sản phẩm. Dự án không có → FEEDBACK_INBOX_MISSING, không tạo gì, ghi log.
+ * Có spaceId (nút Add trên tab Discovery): vào bảng của space đó, phải có "issue.create" của space.
  * productId: chỉ áp cho User Story ở space Discovery không phải space phát triển (vd Execution); tuỳ chọn.
  * projectId: dự án của cùng space (nút Add ở tab Discovery của trang dự án — EXC-1563); tuỳ chọn.
+ * description: HTML của trình soạn thảo (có ảnh) hoặc chữ thuần (phiên trao đổi) — lib/feedback-description.
  * Trả id mục vừa tạo (phiên trao đổi với Claude ghi lại mục đã đưa — src/lib/discussion/add.ts).
  */
 export async function createFeedback(data: {
@@ -180,31 +194,45 @@ export async function createFeedback(data: {
   const session = await requireAuth();
   if (!data || typeof data !== "object") throw new ActionError("Dữ liệu không hợp lệ");
   const title = textInput(data.title ?? "", "Tiêu đề").trim();
-  if (!title) throw new ActionError("Title is required");
+  if (!title) throw new ActionError("Nhập tiêu đề");
   if (!FEEDBACK_TYPES.includes(data.feedbackType)) throw new ActionError("Invalid feedback type");
-  if (data.description !== undefined && data.description !== null) textInput(data.description, "Mô tả");
-  // Nút Add trên bảng (có spaceId) = tạo mục trong space đó → "issue.create".
-  const space = data.spaceId ? (await requireFeedbackAccess("issue.create", data.spaceId)).space : await ensureFeedbackSpace();
-  const productId = await assertProduct(feedbackProductInput(feedbackAsksProduct(space.key, FEEDBACK_SPACE_KEY), data.feedbackType, data.productId));
-  const projectId = await assertFeedbackProject(session, space.id, data.projectId);
+  const description = descriptionInput(data.description);
+
+  let target: { space: FeedbackSpace; feedbackType: FeedbackType; productId: string | null; projectId: string | null };
+  if (data.spaceId) {
+    // Nút Add trên bảng (có spaceId) = tạo mục trong space đó → "issue.create".
+    const { space } = await requireFeedbackAccess("issue.create", data.spaceId);
+    target = {
+      space,
+      feedbackType: data.feedbackType,
+      productId: await assertProduct(feedbackProductInput(feedbackAsksProduct(space.key, FEEDBACK_SPACE_KEY), data.feedbackType, data.productId)),
+      projectId: await assertFeedbackProject(session, space.id, data.projectId),
+    };
+  } else {
+    const inbox = await findFeedbackInbox({ fresh: true });
+    if (!inbox) {
+      console.error(`[feedback] Không tìm thấy dự án nhận phản hồi FEEDBACK_PROJECT_ID="${FEEDBACK_PROJECT_ID}" — kiểm env / dự án đã xoá`);
+      throw new ActionError(FEEDBACK_INBOX_MISSING);
+    }
+    target = { space: inbox.space, feedbackType: INBOX_FEEDBACK_TYPE, productId: null, projectId: inbox.projectId };
+  }
 
   const created = await db.idea.create({
     data: {
       title: title.slice(0, 200),
-      description: data.description?.trim() || null,
-      feedbackType: data.feedbackType,
+      description,
+      feedbackType: target.feedbackType,
       status: "NEW",
       source: "Customer Feedback",
-      spaceId: space.id,
-      productId,
-      projectId,
+      spaceId: target.space.id,
+      productId: target.productId,
+      projectId: target.projectId,
       createdById: session.user.id,
     },
     select: { id: true },
   });
-  revalidateFeedback(space.id);
-  revalidatePath("/", "layout"); // sidebar admin thấy space mới tạo
-  return { id: created.id, spaceId: space.id };
+  revalidateFeedback(target.space.id);
+  return { id: created.id, spaceId: target.space.id };
 }
 
 /** projectId: chỉ feedback gắn dự án đó (tab Discovery của trang dự án — EXC-1563); không có → cả bảng của space. */
@@ -316,7 +344,8 @@ async function createBacklogItem(
   const { createWorkItem } = await import("@/actions/work-items");
   const item = await createWorkItem({
     title: feedback.title,
-    description: feedbackWorkItemHtml(feedback.specMd, feedback.description) ?? feedback.description ?? undefined,
+    // Mô tả có định dạng / ảnh chép nguyên; chữ thuần cũ → đoạn <p> giữ xuống dòng (OGS-8).
+    description: feedbackWorkItemHtml(feedback.specMd, feedback.description) ?? (feedbackDescriptionHtml(feedback.description) || undefined),
     typeId: type.id,
     spaceId: space.id,
     assigneeId: feedback.assigneeId ?? undefined,
@@ -412,7 +441,7 @@ export async function updateFeedback(id: string, data: FeedbackPatch): Promise<{
     if (!title) throw new ActionError("Title is required");
     clean.title = title.slice(0, 200);
   }
-  if ("description" in data) clean.description = (data.description == null ? "" : textInput(data.description, "Mô tả")).trim() || null;
+  if ("description" in data) clean.description = descriptionInput(data.description);
   if (data.feedbackType !== undefined) {
     if (!FEEDBACK_TYPES.includes(data.feedbackType)) throw new ActionError("Invalid feedback type");
     clean.feedbackType = data.feedbackType;

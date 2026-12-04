@@ -9,14 +9,22 @@ import { GOAL_UPLOAD_MAX_BYTES, MAX_UPLOAD_BYTES } from "@/lib/upload-guard";
 
 const MB = 1024 * 1024;
 
-/** Thực thể nhận file chèn trong mô tả / bình luận — mỗi loại một thư mục R2 (xem lib/upload-route). */
-export type EditorUploadKind = "workItem" | "bug" | "testCase" | "goal";
+/**
+ * Thực thể nhận file chèn trong mô tả / bình luận — mỗi loại một thư mục R2 (xem lib/upload-route). "feedback" = mô tả phản hồi trên
+ * bảng Feedback (OGS-8): tải được cả khi phản hồi CHƯA tạo — file thuộc người tải (feedback/<userId>/…), chỉ cần đăng nhập.
+ */
+export type EditorUploadKind = "workItem" | "bug" | "testCase" | "goal" | "feedback";
 
 export interface EditorUploadTarget {
   kind: EditorUploadKind;
-  /** Work item / epic: id item; subtask: id work item CHA; bug / test case / goal: id của nó. */
+  /** Work item / epic: id item; subtask: id work item CHA; bug / test case / goal: id của nó; feedback: FEEDBACK_UPLOAD_DRAFT. */
   entityId: string;
 }
+
+/** Giá trị field "draft" gửi lên /api/upload-feedback (route chỉ nhận đúng giá trị này; chủ file = người đăng nhập). */
+export const FEEDBACK_UPLOAD_DRAFT = "draft";
+/** Ô mô tả phản hồi (nút góc màn hình, nút Add, ô sửa trên bảng Feedback) — dán / kéo thả ảnh khi đang soạn. */
+export const FEEDBACK_UPLOAD_TARGET: EditorUploadTarget = { kind: "feedback", entityId: FEEDBACK_UPLOAD_DRAFT };
 
 export const EDITOR_IMAGE_MAX_BYTES = 10 * MB;
 export const EDITOR_FILE_MAX_BYTES: Readonly<Record<EditorUploadKind, number>> = {
@@ -24,6 +32,7 @@ export const EDITOR_FILE_MAX_BYTES: Readonly<Record<EditorUploadKind, number>> =
   bug: MAX_UPLOAD_BYTES,
   testCase: MAX_UPLOAD_BYTES,
   goal: GOAL_UPLOAD_MAX_BYTES,
+  feedback: MAX_UPLOAD_BYTES,
 };
 
 /** Câu gợi ý khi ô soạn thảo chưa gắn được thực thể (form tạo mới). */

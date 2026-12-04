@@ -16,6 +16,9 @@ import {
   type FeedbackStatus,
 } from "@/actions/feedback";
 import { FeedbackFormPanel } from "@/components/feedback-widget";
+import { RichTextEditor } from "@/components/rich-text-editor";
+import { feedbackDescriptionHtml } from "@/lib/feedback-description";
+import { FEEDBACK_UPLOAD_TARGET, hasRichContent } from "@/lib/rich-media";
 import type { FeedbackPermissions } from "@/lib/feedback-space";
 import { AssigneePicker } from "./assignee-picker";
 import { CommentsTab, InsightsTab } from "./feedback-activity";
@@ -275,7 +278,9 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
   // Modal thêm riêng của bảng này — ghi vào space đang mở (không dùng modal của nút chat góc màn hình).
   const [addOpen, setAddOpen] = useState(false);
   const [tab, setTab] = useState<"overview" | "comments" | "insights">("overview");
+  // Mô tả sửa bằng trình soạn thảo (OGS-8): mô tả cũ chữ thuần → HTML giữ xuống dòng; ảnh đang tải → khoá Save.
   const [edit, setEdit] = useState<{ title: string; description: string; type: FeedbackItem["feedbackType"] } | null>(null);
+  const [editUploading, setEditUploading] = useState(false);
   const [isDeleting, startDeleting] = useTransition();
   const [activity, setActivity] = useState<{ id: string; comments: FeedbackComment[]; insights: FeedbackInsight[] } | null>(null);
 
@@ -780,7 +785,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                 <button
                   onClick={() => {
                     setTab("overview");
-                    setEdit({ title: selected.title, description: selected.description ?? "", type: selected.feedbackType });
+                    setEdit({ title: selected.title, description: feedbackDescriptionHtml(selected.description), type: selected.feedbackType });
                   }}
                   title="Sửa feedback"
                   aria-label="Sửa feedback"
@@ -833,7 +838,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
               />
             ) : (
               <h2
-                onDoubleClick={() => selectedEditable && setEdit({ title: selected.title, description: selected.description ?? "", type: selected.feedbackType })}
+                onDoubleClick={() => selectedEditable && setEdit({ title: selected.title, description: feedbackDescriptionHtml(selected.description), type: selected.feedbackType })}
                 className="mt-1 text-[26px] font-bold leading-tight text-slate-900"
               >
                 {selected.title}
@@ -904,32 +909,47 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                       </button>
                     ))}
                   </div>
-                  <textarea
+                  <RichTextEditor
                     value={edit.description}
-                    onChange={(e) => setEdit({ ...edit, description: e.target.value })}
-                    rows={8}
-                    placeholder="Mô tả"
-                    className="block w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-[14px] leading-relaxed outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    onChange={(html) => setEdit((cur) => (cur ? { ...cur, description: html } : cur))}
+                    placeholder="Mô tả — dán (Ctrl+V) hoặc kéo thả ảnh vào đây"
+                    upload={FEEDBACK_UPLOAD_TARGET}
+                    onUploadingChange={setEditUploading}
                   />
                   <div className="flex gap-2">
                     <button
                       type="button"
-                      disabled={!edit.title.trim()}
+                      disabled={!edit.title.trim() || editUploading}
+                      title={editUploading ? "Đợi ảnh tải lên xong" : undefined}
                       onClick={() => {
-                        handleUpdate(selected.id, { title: edit.title, description: edit.description, feedbackType: edit.type });
+                        handleUpdate(selected.id, {
+                          title: edit.title,
+                          description: hasRichContent(edit.description) ? edit.description : "",
+                          feedbackType: edit.type,
+                        });
                         setEdit(null);
                       }}
                       className="rounded-md bg-blue-600 px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                     >
                       Save
                     </button>
-                    <button type="button" onClick={() => setEdit(null)} className="rounded-md px-3 py-1.5 text-[13px] text-slate-600 hover:bg-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEdit(null);
+                        setEditUploading(false);
+                      }}
+                      className="rounded-md px-3 py-1.5 text-[13px] text-slate-600 hover:bg-slate-100"
+                    >
                       Cancel
                     </button>
                   </div>
                 </div>
               ) : selected.description ? (
-                <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-slate-800">{selected.description}</p>
+                // Có định dạng + ảnh (OGS-8); chữ thuần cũ → đoạn giữ xuống dòng. RichTextEditor chỉ đọc = bộ lọc thẻ / ảnh như mô tả việc.
+                <div key={selected.id} className="break-words text-slate-800 [&_.ProseMirror]:text-[15px] [&_.ProseMirror]:leading-relaxed">
+                  <RichTextEditor value={feedbackDescriptionHtml(selected.description)} readOnly />
+                </div>
               ) : (
                 <p className="text-[14px] italic text-slate-400">Không có mô tả</p>
               )}

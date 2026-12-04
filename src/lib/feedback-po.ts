@@ -7,6 +7,7 @@
 // Câu truy vấn của hàng chấm (lib/agent/feedback.ts) viết lại đúng luật needsFeedbackScore bằng SQL — sửa 1 chỗ thì sửa cả 2.
 
 import { markdownToHtml } from "@/lib/agent/markdown";
+import { feedbackDescriptionHtml } from "@/lib/feedback-description";
 import { discoveryOwnerBot, type PlanBot } from "@/lib/discovery-queue";
 import { FEEDBACK_SCALE_KEYS, type FeedbackScaleKey } from "@/lib/feedback-scales";
 
@@ -124,21 +125,6 @@ export function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
-/** Chữ thuần (mô tả feedback gõ trong ô textarea) → HTML: dòng trống tách đoạn, xuống dòng giữ nguyên. */
-function plainToHtml(text: string): string {
-  return text
-    .replace(/\r\n?/g, "\n")
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map((p) => `<p>${p.split("\n").map(escapeHtml).join("<br>")}</p>`)
-    .join("");
-}
-
 /**
  * Mô tả work item tạo khi Approved: có spec PO → spec (Markdown → HTML như API agent làm cho mô tả task) + đoạn "Feedback gốc" (mô tả
  * người gửi, nếu có); không có spec → null (giữ như cũ — mô tả gốc).
@@ -147,5 +133,5 @@ export function feedbackWorkItemHtml(specMd: string | null, originalDescription:
   const spec = specMd?.trim();
   if (!spec) return null;
   const original = originalDescription?.trim();
-  return markdownToHtml(spec) + (original ? `<h2>Feedback gốc</h2>${plainToHtml(original)}` : "");
+  return markdownToHtml(spec) + (original ? `<h2>Feedback gốc</h2>${feedbackDescriptionHtml(original)}` : "");
 }

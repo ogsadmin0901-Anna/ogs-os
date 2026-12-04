@@ -17,7 +17,7 @@ import {
   readScoreReasons,
   type FeedbackScoreInput,
 } from "@/lib/feedback-po";
-import { FEEDBACK_BOARD_SPACE_KEYS } from "@/lib/feedback-space";
+import { feedbackBoardSpaceKeys } from "@/lib/feedback-space";
 import { FEEDBACK_SCALE_DEFAULTS, FEEDBACK_SCALE_KEYS, type FeedbackScaleKey } from "@/lib/feedback-scales";
 
 // Bảng Feedback cho Agent PO (docs/superpowers/specs/2026-11-11-feedback-po-score-design.md):
@@ -54,12 +54,12 @@ const isBotSql = (userIdColumn: Prisma.Sql) => Prisma.sql`EXISTS (SELECT 1 FROM 
  * Điều kiện hàng chấm (mục `i` join space `s`) — đúng luật needsFeedbackScore: chưa ai chấm; hoặc người chấm lần cuối là bot VÀ có bình
  * luận / insight của NGƯỜI tạo sau lần chấm. Người chấm tay (hoặc người chấm đã bị xoá — scoredById null) → không bao giờ.
  */
-function queueWhere(spaceKey: string | undefined): Prisma.Sql {
+function queueWhere(spaceKey: string | undefined, boardKeys: readonly string[]): Prisma.Sql {
   return Prisma.sql`
     i."feedbackType" IS NOT NULL
     AND i."archivedAt" IS NULL
     AND i."status"::text IN (${Prisma.join([...FEEDBACK_OPEN_STATUSES])})
-    AND s."key" = ANY(${FEEDBACK_BOARD_SPACE_KEYS}::text[])
+    AND s."key" = ANY(${[...boardKeys]}::text[])
     AND (${spaceKey?.toUpperCase() ?? null}::text IS NULL OR s."key" = ${spaceKey?.toUpperCase() ?? null}::text)
     AND (
       i."scoredAt" IS NULL
@@ -81,11 +81,12 @@ function queueWhere(spaceKey: string | undefined): Prisma.Sql {
 
 /** Id hàng chấm, theo thứ tự: chưa chấm trước, rồi lần chấm cũ nhất, rồi mục cũ nhất. */
 async function queueIds(spaceKey: string | undefined, limit: number): Promise<string[]> {
+  const boardKeys = await feedbackBoardSpaceKeys();
   const rows = await db.$queryRaw<{ id: string }[]>`
     SELECT i."id"
     FROM "idea" i
     JOIN "space" s ON s."id" = i."spaceId"
-    WHERE ${queueWhere(spaceKey)}
+    WHERE ${queueWhere(spaceKey, boardKeys)}
     ORDER BY i."scoredAt" ASC NULLS FIRST, i."createdAt" ASC, i."id" ASC
     LIMIT ${limit}`;
   return rows.map((r) => r.id);
@@ -203,10 +204,11 @@ export async function listFeedbackForAgent(
 /** Số mục hàng chấm cho /pending (`feedback`) — 0 nếu không phải token canPlan của bot làm. */
 export async function countFeedbackWork(session: AuthzSession, canPlan: boolean): Promise<number> {
   if (!canPlan || !(await isOwnerBot(session.user.id))) return 0;
+  const boardKeys = await feedbackBoardSpaceKeys();
   const rows = await db.$queryRaw<{ n: number }[]>`
     SELECT COUNT(*)::int AS n FROM (
       SELECT 1 FROM "idea" i JOIN "space" s ON s."id" = i."spaceId"
-      WHERE ${queueWhere(undefined)}
+      WHERE ${queueWhere(undefined, boardKeys)}
       LIMIT ${COUNT_MAX}
     ) q`;
   return rows[0]?.n ?? 0;
@@ -226,7 +228,7 @@ export async function scoreFeedbackForAgent(session: AuthzSession, rawId: string
   }
   if (!isId(rawId)) throw new AgentApiError(404, NOT_FOUND);
   const item = await db.idea.findFirst({
-    where: { id: rawId, feedbackType: { not: null }, archivedAt: null, space: { key: { in: FEEDBACK_BOARD_SPACE_KEYS } } },
+    where: { id: rawId, feedbackType: { not: null }, archivedAt: null, space: { key: { in: await feedbackBoardSpaceKeys() } } },
     select: { id: true, spaceId: true, status: true, scoredAt: true, scoredBy: { select: { agentTokens: { select: { id: true }, take: 1 } } } },
   });
   if (!item?.spaceId) throw new AgentApiError(404, NOT_FOUND);
@@ -259,5 +261,6 @@ export async function scoreFeedbackForAgent(session: AuthzSession, rawId: string
   });
   if (written.count === 0) throw new AgentApiError(409, "Mục vừa được người chấm tay hoặc quyết — PO không ghi đè");
   revalidatePath(`/spaces/${item.spaceId}/feedback`);
+  revalidatePath(`/spaces/${item.spaceId}/projects`, "layout"); // tab Discovery của dự án (bảng nhúng)
   return { ok: true };
 }
