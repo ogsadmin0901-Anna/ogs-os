@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  CUSTOMER_COLUMNS,
   closestMember,
   customFieldCell,
   guardExistingRows,
@@ -217,31 +218,23 @@ test("SĐT quá 50 ký tự (giới hạn cột DB): cắt bớt + cảnh báo, 
   assert.match(row.warnings?.join() ?? "", /cắt bớt/);
 });
 
-// EXC-2178: cột "Loại liên hệ" nhận B2B; file cũ không có cột / ô trống vẫn nhập như trước.
-test("cột Loại liên hệ: B2B / Khách hàng / trống / chữ lạ; file cũ không có cột vẫn nhập", () => {
+// OGS-16: bỏ cột "Loại liên hệ" (B2B) — file cũ còn cột này vẫn nhập, cột bị bỏ qua lặng lẽ, không báo lỗi / cảnh báo.
+test("file cũ còn cột Loại liên hệ: không lỗi, không cảnh báo, không ghi loại liên hệ", () => {
+  assert.ok(!CUSTOMER_COLUMNS.some((c) => c.header === "Loại liên hệ"), "file mẫu / file xuất không còn cột Loại liên hệ");
   const r = parseCustomerImport(
     [
       ["Tên khách hàng", "Loại liên hệ"],
       ["CTV Minh", "B2B"],
-      ["Khách Nam", "khach hang"],
-      ["Khách trống loại", ""],
       ["Khách lạ", "Đại lý"],
     ],
     ctx,
   );
   assert.equal(r.fileError, null);
-  const [b2b, customer, blank, odd] = r.rows;
-  assert.equal(b2b.data.contactType, "B2B");
-  assert.deepEqual(b2b.warnings, []);
-  assert.equal(customer.data.contactType, "CUSTOMER");
-  assert.equal(blank.data.contactType, undefined);
-  assert.equal(odd.data.contactType, undefined);
-  assert.equal(odd.errors.length, 0);
-  assert.match(odd.warnings?.[0] ?? "", /Loại liên hệ/);
-
-  const old = parseCustomerImport([["Tên khách hàng", "Số điện thoại"], ["Anh B", "0901 000 111"]], ctx);
-  assert.equal(old.fileError, null);
-  assert.deepEqual(old.ignoredHeaders, []);
-  assert.equal(old.rows[0].data.contactType, undefined);
-  assert.equal(importStatus(old.rows[0], "skip").status, "create");
+  assert.deepEqual(r.ignoredHeaders, []);
+  for (const row of r.rows) {
+    assert.deepEqual(row.errors, []);
+    assert.deepEqual(row.warnings ?? [], []);
+    assert.ok(!("contactType" in row.data));
+    assert.equal(importStatus(row, "skip").status, "create");
+  }
 });

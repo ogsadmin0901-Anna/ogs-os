@@ -46,7 +46,7 @@ test("đường dẫn menu app khớp đúng bộ tab CRM của Web (space-tab-n
   assert.deepEqual(CRM_MENU_ITEMS.map((i) => i.webPath).sort(), webSuffixes.filter((s) => !WEB_ONLY_CRM_TABS.includes(s)).sort());
 });
 
-test("thanh tab space CRM không còn mục Kanban khách hàng (EXC-2191 — Kanban là tab trong trang Khách hàng)", () => {
+test("thanh tab space CRM không còn mục Kanban khách hàng (EXC-2191, OGS-16 — đã bỏ Kanban)", () => {
   const src = readFileSync(join(process.cwd(), "src/components/spaces/space-tab-nav.tsx"), "utf8");
   const crmBlock = src.slice(src.indexOf("CRM: ["), src.indexOf("],", src.indexOf("CRM: [")));
   const webSuffixes = [...crmBlock.matchAll(/suffix: "([^"]*)"/g)].map((m) => m[1]);

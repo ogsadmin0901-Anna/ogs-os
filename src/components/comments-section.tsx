@@ -25,7 +25,7 @@ interface Comment {
   agentQuestion?: AgentQuestionData | null;
 }
 
-/** Chữ hiển thị — màn nào cần tiếng Việt thì truyền vào (EXC-2048: panel Kanban khách hàng); mặc định giữ chữ cũ. */
+/** Chữ hiển thị — màn nào cần tiếng Việt thì truyền vào; mặc định giữ chữ cũ. */
 export interface CommentsSectionTexts {
   heading: string;
   placeholder: string;

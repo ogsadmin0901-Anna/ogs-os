@@ -5,10 +5,10 @@
 // "customer.edit", zod của khách (src/lib/crm/customer-patch.ts), hồ sơ khách dạng chữ như updateCustomerProfile, trường
 // tuỳ chỉnh theo kiểu (src/lib/custom-field-value.ts); ghi CustomerChangeLog cho từng trường đổi. Ô lỗi không chặn ô
 // hợp lệ (spec G4) — trả kết quả từng ô. Thêm: SĐT trùng khách khác (SĐT đọc được, như import Excel) → ô lỗi.
-// EXC-2191: thêm Nhóm khách / Product line (cùng luật + lịch sử bằng TÊN như updateCustomer của panel Kanban) và Stage
-// khách hàng (cùng luật moveCustomerStage: người sửa được khách, stage của space, khách chưa xếp = stage đầu).
-// EXC-2195: Link Facebook / Link Google Maps — kiểm + chuẩn hoá bằng normalizeCustomerLink (panel Kanban cũng lưu qua đây).
-// EXC-2194: Loại liên hệ — chỉ nhận mã trong CONTACT_TYPES, không để trống, lịch sử "contactType" ghi mã như updateCustomerProfile.
+// EXC-2191: thêm Nhóm khách / Product line (cùng luật + lịch sử bằng TÊN như updateCustomer) và Stage khách hàng (cùng
+// luật moveCustomerStage: người sửa được khách, stage của space, khách chưa xếp = stage đầu).
+// EXC-2195: Link Facebook / Link Google Maps — kiểm + chuẩn hoá bằng normalizeCustomerLink.
+// OGS-16: bỏ cột Loại liên hệ (B2B) — Sheet không còn sửa loại liên hệ.
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -30,10 +30,7 @@ import {
   sameIdSet,
 } from "@/lib/crm/customer-group-model";
 import { CUSTOMER_STAGE_FIELD, effectiveStageId } from "@/lib/crm/customer-stage-model";
-import { CONTACT_TYPES } from "@/lib/crm/customer-profile";
 import {
-  CONTACT_TYPE_INVALID,
-  CONTACT_TYPE_REQUIRED,
   isBasicColumn,
   isCrmColumn,
   isProfileColumn,
@@ -93,9 +90,8 @@ const PHONE_SCAN_MAX = 50_000;
 const CUSTOMER_SELECT = {
   id: true, name: true, ownerId: true, email: true, phone: true, company: true, address: true, notes: true, tags: true,
   leadSourceId: true, country: true, province: true, strengths: true, weaknesses: true,
-  customerGroupId: true, customerStageId: true, facebookUrl: true, googleMapsUrl: true, contactType: true,
+  customerGroupId: true, customerStageId: true, facebookUrl: true, googleMapsUrl: true,
 } as const;
-const CONTACT_TYPE_VALUES = new Set<string>(CONTACT_TYPES.map((t) => t.value));
 
 const firstIssue = (err: z.ZodError) => err.issues[0]?.message ?? "Giá trị không hợp lệ";
 
@@ -271,20 +267,6 @@ export async function updateCustomerCells(spaceId: string, cells: SheetCellInput
               oldValue: namesLogValue(cur.map((l) => l.name)),
               newValue: namesLogValue(next.map((pid) => productName.get(pid)!)),
             });
-          }
-        } else if (c.column === "contactType") {
-          // Chỉ nhận mã (CUSTOMER / B2B) — chữ người gõ đã được đọc thành mã ở trình duyệt.
-          if (!c.value) {
-            done(c, CONTACT_TYPE_REQUIRED);
-            continue;
-          }
-          if (!CONTACT_TYPE_VALUES.has(c.value)) {
-            done(c, CONTACT_TYPE_INVALID);
-            continue;
-          }
-          if (c.value !== before.contactType) {
-            patch.contactType = c.value;
-            logs.push({ field: "contactType", oldValue: asLogValue(before.contactType), newValue: c.value });
           }
         } else {
           if (!c.value) {

@@ -3,7 +3,7 @@ import { CustomerStagesManager } from "@/components/crm/customer-stages-manager"
 import { getSpaceAccess } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
 
-// Settings > Stage khách hàng (EXC-1953) — các cột của tab Kanban khách hàng. Sửa: "pipeline.manage" (thiếu → chỉ xem).
+// Settings > Stage khách hàng (EXC-1953) — lựa chọn của cột Stage ở Sheet khách hàng (OGS-16: đã bỏ Kanban). Sửa: "pipeline.manage" (thiếu → chỉ xem).
 export default async function CustomerStagesPage({ params }: { params: Promise<{ spaceId: string }> }) {
   const { spaceId } = await params;
   const session = await requireAuth();
@@ -17,7 +17,7 @@ export default async function CustomerStagesPage({ params }: { params: Promise<{
       <div>
         <h1 className="text-[20px] font-bold text-slate-900">Stage khách hàng</h1>
         <p className="mt-1 text-[13px] text-slate-500">
-          Các cột của kiểu xem Kanban trong trang Khách hàng — khách đang ở bước nào khi tiếp cận. Khách mới và khách chưa xếp stage nằm ở stage đầu tiên.
+          Khách đang ở bước nào khi tiếp cận — đổi ở cột Stage trong Sheet của trang Khách hàng. Khách mới và khách chưa xếp stage nằm ở stage đầu tiên.
         </p>
       </div>
       <CustomerStagesManager stages={stages} dateFields={dateFields} spaceId={spaceId} canManage={access?.permissions.includes("pipeline.manage") ?? false} />

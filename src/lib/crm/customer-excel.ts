@@ -1,7 +1,7 @@
 // Import / Export Excel khách hàng (docs/specs/CRM-lead-dashboard.md 6.8) — THUẦN (server + client + test).
 // Client đọc file .xlsx thành bảng chuỗi (string[][]); server kiểm từng dòng bằng parseCustomerImport rồi mới ghi.
 
-import { canonicalProvince, parseContactTypeCell, type ContactType } from "@/lib/crm/customer-profile";
+import { canonicalProvince } from "@/lib/crm/customer-profile";
 
 export const IMPORT_MAX_ROWS = 5000;
 export const EXPORT_MAX_ROWS = 20_000;
@@ -10,7 +10,7 @@ export const IMPORT_MAX_COLS = 80;
 export const IMPORT_CELL_MAX = 10_000;
 
 export type CustomerColumnKey =
-  | "code" | "name" | "phone" | "email" | "company" | "address" | "province" | "contactType" | "source" | "owner" | "tags" | "notes";
+  | "code" | "name" | "phone" | "email" | "company" | "address" | "province" | "source" | "owner" | "tags" | "notes";
 
 /** Cột chuẩn theo thứ tự file mẫu / file xuất. `importable: false` = chỉ có khi xuất. */
 export const CUSTOMER_COLUMNS: readonly { key: CustomerColumnKey; header: string; importable: boolean; hint?: string }[] = [
@@ -21,8 +21,6 @@ export const CUSTOMER_COLUMNS: readonly { key: CustomerColumnKey; header: string
   { key: "company", header: "Công ty", importable: true },
   { key: "address", header: "Địa chỉ", importable: true },
   { key: "province", header: "Tỉnh thành", importable: true, hint: "Tên tỉnh / thành (VD Hà Nội, Cần Thơ); không phân biệt dấu" },
-  // EXC-2178: cột mới — file cũ không có cột này vẫn nhập như trước.
-  { key: "contactType", header: "Loại liên hệ", importable: true, hint: "Khách hàng / B2B — để trống: khách mới là Khách hàng, khách có sẵn giữ nguyên" },
   { key: "source", header: "Nguồn lead", importable: true, hint: "Tên nguồn trong Settings → Nguồn lead" },
   { key: "owner", header: "Người phụ trách", importable: true, hint: "Username hoặc tên thành viên space" },
   { key: "tags", header: "Tags", importable: true, hint: "Ngăn cách bằng dấu phẩy" },
@@ -31,6 +29,12 @@ export const CUSTOMER_COLUMNS: readonly { key: CustomerColumnKey; header: string
 
 /** Cột chỉ đọc thêm khi xuất. */
 export const EXPORT_EXTRA_HEADERS = { createdAt: "Ngày tạo", openDeals: "Số deal mở" } as const;
+
+/**
+ * Cột đã bỏ — file cũ còn cột này vẫn nhập được, cột bị bỏ qua lặng lẽ (không báo "cột không nhận ra").
+ * OGS-16: "Loại liên hệ" (Khách hàng / B2B) — không đổi loại liên hệ đang lưu của khách.
+ */
+export const RETIRED_IMPORT_HEADERS: readonly string[] = ["Loại liên hệ"];
 
 export const IMPORT_ERROR_HEADER = "Lỗi";
 
@@ -157,8 +161,6 @@ export interface ImportRowData {
   company?: string | null;
   address?: string | null;
   province?: string | null;
-  /** Loại liên hệ (Khách hàng / B2B); không có = khách mới mặc định Khách hàng, khách có sẵn giữ nguyên. */
-  contactType?: ContactType;
   /** Mã KH do file đặt cho khách MỚI (mã chưa có trong space); không có → mã tự sinh. */
   code?: string | null;
   tags?: string | null;
@@ -251,7 +253,8 @@ export function parseCustomerImport(table: string[][], ctx: ImportContext): Pars
     if (std && !colOf.has(std)) { colOf.set(std, index); return; }
     const field = fieldByHeader.get(key);
     if (field && !fieldCols.some((c) => c.field.id === field.id)) { fieldCols.push({ field, index }); return; }
-    if (!Object.values(EXPORT_EXTRA_HEADERS).some((x) => normalizeHeader(x) === key) && key !== normalizeHeader(IMPORT_ERROR_HEADER)) {
+    const known = [...Object.values(EXPORT_EXTRA_HEADERS), ...RETIRED_IMPORT_HEADERS, IMPORT_ERROR_HEADER];
+    if (!known.some((x) => normalizeHeader(x) === key)) {
       ignoredHeaders.push(h.trim());
     }
   });
@@ -320,12 +323,6 @@ export function parseCustomerImport(table: string[][], ctx: ImportContext): Pars
         warnings.push(`Email "${data.email.slice(0, 60)}" không hợp lệ — bỏ qua`);
         delete data.email;
       }
-    }
-    const contactRaw = get("contactType");
-    if (contactRaw) {
-      const type = parseContactTypeCell(contactRaw);
-      if (type) data.contactType = type;
-      else warnings.push(`Loại liên hệ "${contactRaw.slice(0, 60)}" không hợp lệ (chỉ nhận Khách hàng / B2B) — bỏ qua`);
     }
     const sourceRaw = get("source");
     if (sourceRaw) {

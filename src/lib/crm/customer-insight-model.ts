@@ -1,4 +1,4 @@
-// Insight KH (EXC-2291): luật thuần cho form "Gửi phản hồi" loại Insight KH và mục "Insight KH" ở popup Kanban khách.
+// Insight KH (EXC-2291): luật thuần cho form "Gửi phản hồi" loại Insight KH và thẻ "Insight KH" ở trang chi tiết khách.
 // Câu chữ theo spec mục 7 / 9. Không đụng DB — server action (src/actions/customer-insights.ts) gọi lại để kiểm.
 
 import { vnParts } from "@/lib/vn-time";
@@ -16,7 +16,7 @@ export const INSIGHT_NO_CRM = "Bạn chưa xem được khách ở space CRM nà
 export const INSIGHT_NOT_FOUND_CUSTOMER = "Không tìm thấy khách";
 export const INSIGHT_EMPTY = "Chưa có insight nào — thêm từ nút Gửi phản hồi ở góc phải";
 export const INSIGHT_LOAD_FAILED = "Không tải được insight, thử lại";
-/** Phát trên window khi vừa lưu insight → popup Kanban đang mở đúng khách đó tự nạp lại (detail = customerId). */
+/** Phát trên window khi vừa lưu insight → thẻ Insight KH đang mở đúng khách đó tự nạp lại (detail = customerId). */
 export const CUSTOMER_INSIGHT_CREATED_EVENT = "customer-insight-created";
 
 export interface InsightDraft {

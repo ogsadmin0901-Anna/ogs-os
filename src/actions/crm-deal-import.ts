@@ -274,8 +274,6 @@ export async function commitDealImport(
               data: {
                 spaceId: sid, code: await nextCode(tx, sid, "KH"), name: (r.customer || r.title).slice(0, 200),
                 phone: r.phone, address: r.address, leadSourceId,
-                // EXC-2178: file ghi "Loại liên hệ" = B2B → khách mới mang đúng loại; trống → mặc định Khách hàng.
-                ...(r.contactType ? { contactType: r.contactType } : {}),
                 ownerId: defaultCustomerOwner(customerPolicy?.has ?? (() => false), userId, ownerId),
               },
               select: { id: true, name: true },

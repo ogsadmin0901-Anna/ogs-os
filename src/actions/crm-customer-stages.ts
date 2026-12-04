@@ -1,57 +1,36 @@
 "use server";
 
-// Stage khách hàng (outreach) + tab Kanban khách hàng — EXC-1953, EXC-2048 (bình luận mới nhất trên thẻ, panel xem nhanh),
-// EXC-2176 (nhóm khách + Product line đã dùng trên thẻ, lọc theo nhóm, panel sửa PIC / Product line / nhóm — lưu qua updateCustomer;
-// sửa stage trong panel — lưu qua moveCustomerStage, cùng luật với kéo thẻ), EXC-2218 (stage gắn 1 trường Ngày của khách — kéo
-// khách vào stage thì trường đang trống được điền ngày hôm nay, giờ VN). Bản arena còn gắn được mốc ngày cố định CRM / ARX /
-// Ranking (EXC-2237, EXC-2251) — các cột đó đã bỏ.
-// Quyền (spec mục 8): xem = thành viên space CRM; kéo đổi stage = người
-// sửa được khách đó (customer-permissions.ts); cài stage = "sales.settings". Luật lọc / cột: src/lib/crm/customer-stage-model.ts.
+// Stage khách hàng (outreach) — EXC-1953, EXC-2218 (stage gắn 1 trường Ngày của khách — đổi khách sang stage thì trường đang
+// trống được điền ngày hôm nay, giờ VN). OGS-16: đã bỏ kiểu xem Kanban / Bản đồ của trang Khách hàng; stage vẫn đổi ở cột Stage
+// của Sheet (crm-customer-sheet.ts) và qua moveCustomerStage.
+// Quyền (spec mục 8): xem = thành viên space CRM; đổi stage = người sửa được khách đó (customer-permissions.ts); cài stage =
+// "sales.settings". Luật thuần: src/lib/crm/customer-stage-model.ts.
 
 import { revalidatePath } from "next/cache";
-import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { requireSales } from "@/lib/sales/access";
 import { parseInput } from "@/lib/validations/goal";
 import { customerCan } from "@/lib/crm/customer-permissions";
-import { contactTypeWhereOfTab } from "@/lib/crm/customer-profile";
-import { getCustomerListMetrics } from "@/actions/crm-customer-metrics";
 import {
   CUSTOMER_STAGE_EDIT_DENIED,
   CUSTOMER_STAGE_FIELD,
   DEFAULT_CUSTOMER_STAGES,
-  KANBAN_SEARCH_MAX,
   KEEP_ONE_STAGE,
   STAGE_DATE_FIELD_INVALID,
-  attachLatestComments,
-  attachProductLines,
-  buildCustomerKanban,
-  commentPreviewText,
-  countKanbanFilterOptions,
   effectiveStageId,
   fallbackStageAfterDelete,
-  foldText,
   isDuplicateStageName,
   isStageDateField,
   stageAutoFillDate,
-  visibleCardIds,
-  type CustomerKanban,
-  type KanbanCommentPreview,
-  type KanbanFilterCounts,
-  type StageRef,
 } from "@/lib/crm/customer-stage-model";
-import { sortNamesVi, type GroupRef } from "@/lib/crm/customer-group-model";
-import { buildCustomerMap, PIN_COLOR } from "@/lib/crm/customer-map-model";
 
 const id = z.string().min(1).max(40);
 const stageName = z.string().trim().min(1, "Tên stage không được để trống").max(100, "Tên stage tối đa 100 ký tự");
 const DUPLICATE_NAME = "Đã có stage tên này — đặt tên khác";
 const STAGE_NOT_FOUND = "Không tìm thấy stage — tải lại trang";
 const CUSTOMER_NOT_FOUND = "Không tìm thấy khách hàng — tải lại trang";
-/** Trần an toàn số khách đọc 1 lượt (giống crm-campaign.ts) — space thật còn xa mức này. */
-const KANBAN_MAX_CUSTOMERS = 20_000;
 
 export interface CustomerStageOption {
   id: string;
@@ -59,19 +38,8 @@ export interface CustomerStageOption {
   order: number;
   /** Số khách đang ở stage (khách chưa có stage tính vào stage đầu tiên). */
   customerCount: number;
-  /** EXC-2218 — trường Ngày của khách tự điền khi kéo vào stage (id lưu trong DB, có thể là trường đã xoá); null = Không điền. */
+  /** EXC-2218 — trường Ngày của khách tự điền khi đổi khách sang stage (id lưu trong DB, có thể là trường đã xoá); null = Không điền. */
   dateFieldId: string | null;
-}
-
-export interface CustomerKanbanData extends CustomerKanban {
-  sources: { id: string; name: string }[];
-  provinces: string[];
-  /** Nhóm khách của space (cả nhóm ngừng dùng — ô lọc vẫn lọc được khách cũ). */
-  groups: GroupRef[];
-  /** Danh mục Product line (chung toàn app) cho ô chọn trong panel. */
-  productLines: { id: string; name: string }[];
-  /** Số khách theo từng lựa chọn của ô lọc (EXC-2193) — đếm trên mọi khách của tab, không theo ô tìm / ô lọc khác. */
-  counts: KanbanFilterCounts;
 }
 
 function revalidate(spaceId: string) {
@@ -97,249 +65,17 @@ async function loadStage(spaceId: string, stageId: string) {
   return stage;
 }
 
-// ========== Kanban khách hàng ==========
-
-export async function getCustomerKanban(input: {
-  spaceId: string;
-  ownerId?: string | null;
-  leadSourceId?: string | null;
-  province?: string | null;
-  customerGroupId?: string | null;
-  /** Tìm theo tên / mã khách (không dấu). */
-  q?: string | null;
-  /** Tab của trang Khách hàng (EXC-2191: Kanban là kiểu xem của tab) — thiếu = mọi khách (như trước). */
-  tab?: "customer" | "b2b" | null;
-}): Promise<CustomerKanbanData> {
-  const data = parseInput(
-    z.object({
-      spaceId: id,
-      ownerId: id.nullish(),
-      leadSourceId: id.nullish(),
-      province: z.string().trim().max(100).nullish(),
-      customerGroupId: id.nullish(),
-      q: z.string().trim().max(KANBAN_SEARCH_MAX, `Từ khoá tìm tối đa ${KANBAN_SEARCH_MAX} ký tự`).nullish(),
-      tab: z.enum(["customer", "b2b"]).nullish(),
-    }),
-    input,
-  );
-  const access = await requireSales(data.spaceId);
-
-  const [stages, customers, metrics, lookups] = await Promise.all([
-    ensureStages(access.spaceId),
-    // Nạp mọi khách của tab (không lọc ở DB): số khách trên ô lọc đếm trên toàn tab (EXC-2193 G1), còn lọc sale / nguồn /
-    // tỉnh / nhóm / ô tìm làm trong buildCustomerKanban — cùng luật matchesFilter nên cột vẫn khớp lọc như trước.
-    db.crmCustomer.findMany({
-      where: { spaceId: access.spaceId, ...(data.tab ? contactTypeWhereOfTab(data.tab) : {}) },
-      orderBy: { createdAt: "desc" },
-      take: KANBAN_MAX_CUSTOMERS,
-      // Chỉ lấy id nhóm (tên nhóm ghép từ danh mục) — không kéo thêm bảng cho 20.000 khách (spec mục 9).
-      select: {
-        id: true, name: true, code: true, ownerId: true, leadSourceId: true, province: true, customerStageId: true, createdAt: true,
-        customerGroupId: true,
-        owner: { select: { name: true } },
-      },
-    }),
-    // Số deal đang mở + tương tác gần nhất: cùng cách tính với danh sách khách (không lấy số tiền nào).
-    getCustomerListMetrics(access.spaceId),
-    loadFilterLookups(access.spaceId),
-  ]);
-  const groupName = new Map(lookups.groups.map((g) => [g.id, g.name]));
-
-  const inputs = customers.map((c) => {
-    const m = metrics.byCustomer[c.id];
-    return {
-      id: c.id,
-      name: c.name,
-      code: c.code,
-      ownerId: c.ownerId,
-      ownerName: c.owner?.name ?? null,
-      leadSourceId: c.leadSourceId,
-      province: c.province,
-      stageId: c.customerStageId,
-      createdAt: c.createdAt,
-      lastInteractionAt: m?.lastInteractionAt ?? null,
-      openDeals: m?.openDeals ?? 0,
-      canMove: customerCan(access.hasSpace, access.userId, c.ownerId).edit,
-      customerGroupId: c.customerGroupId,
-      groupName: c.customerGroupId ? groupName.get(c.customerGroupId) ?? null : null,
-    };
-  });
-  const kanban = buildCustomerKanban(
-    stages.map((s) => ({ id: s.id, name: s.name })),
-    inputs,
-    // Ô tìm lọc trong bộ nhớ (như tỉnh) để gõ không dấu vẫn ra ("nguyen" → "Nguyễn") — DB không so bỏ dấu được.
-    { ownerId: data.ownerId, leadSourceId: data.leadSourceId, province: data.province, customerGroupId: data.customerGroupId, q: data.q },
-  );
-  // Bình luận mới nhất + Product line chỉ cho thẻ đang hiện (≤ 100 thẻ / cột), không cho cả 20.000 khách (EXC-2048, EXC-2176).
-  const visible = visibleCardIds(kanban.columns);
-  const [latest, linesByCustomer] = await Promise.all([loadLatestComments(visible), loadProductLineNames(visible)]);
-  return {
-    columns: attachProductLines(attachLatestComments(kanban.columns, latest), linesByCustomer),
-    ...lookups,
-    counts: countKanbanFilterOptions(inputs),
-  };
-}
-
-/** Danh mục của ô lọc Kanban / Bản đồ + panel khách: nguồn, tỉnh (cả space), nhóm khách, Product line. */
-async function loadFilterLookups(spaceId: string): Promise<Pick<CustomerKanbanData, "sources" | "provinces" | "groups" | "productLines">> {
-  const [sources, provinceRows, groups, productLines] = await Promise.all([
-    db.crmLeadSource.findMany({ where: { spaceId }, select: { id: true, name: true }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
-    // Danh sách tỉnh của cả space (không theo bộ lọc sale / nguồn) để ô chọn Tỉnh không bị thu hẹp.
-    db.crmCustomer.findMany({
-      where: { spaceId, province: { not: null } },
-      distinct: ["province"],
-      select: { province: true },
-      take: 2000,
-    }),
-    db.crmCustomerGroup.findMany({
-      where: { spaceId },
-      select: { id: true, name: true, active: true },
-      orderBy: [{ order: "asc" }, { name: "asc" }],
-    }),
-    db.product.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-  ]);
-  // Tỉnh nhập tay: gộp cách viết khác dấu / hoa thường, giữ cách viết gặp đầu tiên.
-  const provinceByKey = new Map<string, string>();
-  for (const c of provinceRows) {
-    const p = c.province?.trim();
-    if (p && !provinceByKey.has(foldText(p))) provinceByKey.set(foldText(p), p);
-  }
-  return { sources, provinces: [...provinceByKey.values()].sort((a, b) => a.localeCompare(b, "vi")), groups, productLines };
-}
-
-// ========== Bản đồ khách hàng (EXC-2219) ==========
-
-/** 1 ghim trên bản đồ: chỉ những gì ghim + popup + panel xem nhanh cần (không số tiền). */
-export interface CustomerMapPin {
-  id: string;
-  name: string;
-  code: string | null;
-  lat: number;
-  lng: number;
-  /** Màu ghim (customer-map-model PIN_COLOR). */
-  color: string;
-  address: string | null;
-  ownerName: string | null;
-  openDeals: number;
-  lastInteractionAt: string | null;
-  canMove: boolean;
-  groupName: string | null;
-}
-
-export interface CustomerMapData extends Pick<CustomerKanbanData, "sources" | "provinces" | "groups" | "productLines" | "counts"> {
-  /** Khách khớp lọc và có toạ độ (x). */
-  pins: CustomerMapPin[];
-  /** Mọi khách khớp lọc, cả khách chưa có toạ độ (y — spec mục 9). */
-  total: number;
-  /** Stage cho ô Stage của panel (như Kanban). */
-  stages: StageRef[];
-}
-
-/**
- * Kiểu xem Bản đồ (spec EXC-2219 G3): cùng tab, cùng bộ lọc, cùng quyền xem với getCustomerKanban. Đếm y + số trên ô lọc
- * cần cả khách chưa có toạ độ nên vẫn đọc mọi khách của tab, nhưng chỉ các trường lọc + toạ độ; địa chỉ / số deal chỉ gửi
- * xuống cho khách có ghim.
- */
-export async function getCustomerMap(input: {
-  spaceId: string;
-  ownerId?: string | null;
-  leadSourceId?: string | null;
-  province?: string | null;
-  customerGroupId?: string | null;
-  q?: string | null;
-  tab?: "customer" | "b2b" | null;
-}): Promise<CustomerMapData> {
-  const data = parseInput(
-    z.object({
-      spaceId: id,
-      ownerId: id.nullish(),
-      leadSourceId: id.nullish(),
-      province: z.string().trim().max(100).nullish(),
-      customerGroupId: id.nullish(),
-      q: z.string().trim().max(KANBAN_SEARCH_MAX, `Từ khoá tìm tối đa ${KANBAN_SEARCH_MAX} ký tự`).nullish(),
-      tab: z.enum(["customer", "b2b"]).nullish(),
-    }),
-    input,
-  );
-  const access = await requireSales(data.spaceId);
-
-  const [stages, customers, lookups] = await Promise.all([
-    ensureStages(access.spaceId),
-    db.crmCustomer.findMany({
-      where: { spaceId: access.spaceId, ...(data.tab ? contactTypeWhereOfTab(data.tab) : {}) },
-      orderBy: { createdAt: "desc" },
-      take: KANBAN_MAX_CUSTOMERS,
-      select: {
-        id: true, name: true, code: true, ownerId: true, leadSourceId: true, province: true, customerGroupId: true,
-        latitude: true, longitude: true,
-      },
-    }),
-    loadFilterLookups(access.spaceId),
-  ]);
-  const { total, located } = buildCustomerMap(customers, {
-    ownerId: data.ownerId, leadSourceId: data.leadSourceId, province: data.province, customerGroupId: data.customerGroupId, q: data.q,
-  });
-  // Phần chỉ ghim cần: đọc riêng cho khách có ghim (theo lô để không vượt giới hạn tham số của câu SQL).
-  const ids = located.map((c) => c.id);
-  const [details, metrics] = await Promise.all([
-    loadPinDetails(access.spaceId, ids),
-    // Số deal đang mở + tương tác gần nhất cho panel (như thẻ Kanban); không có ghim thì khỏi tính.
-    ids.length > 0 ? getCustomerListMetrics(access.spaceId) : null,
-  ]);
-  const groupName = new Map(lookups.groups.map((g) => [g.id, g.name]));
-  const pins: CustomerMapPin[] = located.map((c) => {
-    const d = details.get(c.id);
-    const m = metrics?.byCustomer[c.id];
-    return {
-      id: c.id,
-      name: c.name,
-      code: c.code,
-      lat: c.latitude!,
-      lng: c.longitude!,
-      color: PIN_COLOR,
-      address: d?.address ?? null,
-      ownerName: d?.owner?.name ?? null,
-      openDeals: m?.openDeals ?? 0,
-      lastInteractionAt: m?.lastInteractionAt ?? null,
-      canMove: customerCan(access.hasSpace, access.userId, c.ownerId).edit,
-      groupName: c.customerGroupId ? groupName.get(c.customerGroupId) ?? null : null,
-    };
-  });
-  return {
-    pins,
-    total,
-    stages: stages.map((s) => ({ id: s.id, name: s.name })),
-    ...lookups,
-    counts: countKanbanFilterOptions(customers),
-  };
-}
-
-const PIN_DETAIL_BATCH = 5000;
-
-/** Địa chỉ, tên sale của các khách có ghim — theo lô 5.000 id. */
-async function loadPinDetails(spaceId: string, ids: string[]) {
-  const out = new Map<string, { address: string | null; owner: { name: string } | null }>();
-  for (let i = 0; i < ids.length; i += PIN_DETAIL_BATCH) {
-    const rows = await db.crmCustomer.findMany({
-      where: { spaceId, id: { in: ids.slice(i, i + PIN_DETAIL_BATCH) } },
-      select: { id: true, address: true, owner: { select: { name: true } } },
-    });
-    for (const r of rows) out.set(r.id, r);
-  }
-  return out;
-}
-
-/** Danh mục cho trang Khách hàng khi người xem dùng được Kanban (EXC-2191): cột Stage + Product line của Sheet. */
+/** Danh mục cho trang Khách hàng khi người xem là thành viên space CRM (EXC-2191): cột Stage + Product line của Sheet. */
 export interface CustomerPageCrmLookups {
-  /** Stage theo thứ tự cột Kanban (khách chưa có stage tính vào stage đầu). */
+  /** Stage theo thứ tự cài đặt (khách chưa có stage tính vào stage đầu). */
   stages: { id: string; name: string }[];
   /** Danh mục Product line (chung toàn app). */
   productLines: { id: string; name: string }[];
 }
 
 /**
- * Người xem có dùng được Kanban khách hàng không (cùng quyền với getCustomerKanban: thành viên space CRM) + danh mục cho
- * Sheet. null = không dùng được → trang Khách hàng ẩn nút xem Kanban và cột Stage (spec EXC-2191 mục 8).
+ * Người xem có dùng được Stage khách hàng không (thành viên space CRM) + danh mục cho Sheet. null = không dùng được →
+ * trang Khách hàng ẩn cột Stage (spec EXC-2191 mục 8).
  */
 export async function getCustomerPageCrmLookups(spaceId: string): Promise<CustomerPageCrmLookups | null> {
   let access;
@@ -356,114 +92,11 @@ export async function getCustomerPageCrmLookups(spaceId: string): Promise<Custom
   return { stages: stages.map((s) => ({ id: s.id, name: s.name })), productLines };
 }
 
-/** Tên Product line đã dùng của từng khách (chỉ tên — spec mục 9), 1 truy vấn cho cả lô thẻ đang hiện. */
-async function loadProductLineNames(customerIds: string[]): Promise<Map<string, string[]>> {
-  const out = new Map<string, string[]>();
-  if (customerIds.length === 0) return out;
-  const rows = await db.crmCustomerProductLine.findMany({
-    where: { customerId: { in: customerIds } },
-    select: { customerId: true, product: { select: { name: true } } },
-  });
-  for (const r of rows) out.set(r.customerId, [...(out.get(r.customerId) ?? []), r.product.name]);
-  for (const [k, v] of out) out.set(k, sortNamesVi(v));
-  return out;
-}
-
-/** Bình luận mới nhất của từng khách — 1 truy vấn DISTINCT ON cho cả lô (không N+1, không kéo hết bình luận về). */
-async function loadLatestComments(customerIds: string[]): Promise<Map<string, KanbanCommentPreview>> {
-  const out = new Map<string, KanbanCommentPreview>();
-  if (customerIds.length === 0) return out;
-  const rows = await db.$queryRaw<{ customerId: string; content: string; createdAt: Date; authorName: string | null }[]>`
-    SELECT DISTINCT ON (c."customerId") c."customerId" AS "customerId", c."content" AS "content", c."createdAt" AS "createdAt",
-      u."name" AS "authorName"
-    FROM "comment" c
-    LEFT JOIN "user" u ON u."id" = c."authorId"
-    WHERE c."customerId" IN (${Prisma.join(customerIds)})
-    ORDER BY c."customerId", c."createdAt" DESC, c."id" DESC`;
-  for (const r of rows) {
-    out.set(r.customerId, { text: commentPreviewText(r.content), authorName: r.authorName ?? "Không rõ", createdAt: r.createdAt.toISOString() });
-  }
-  return out;
-}
-
 /**
- * Panel trên Kanban (EXC-2048 mục 7, EXC-2176): thông tin xem nhanh + giá trị đang có của 3 ô sửa được (PIC, Product line, nhóm)
- * và cờ quyền của người xem. Số deal đang mở / tương tác gần nhất lấy từ thẻ (cùng cách tính).
- */
-export interface CustomerKanbanPeek {
-  id: string;
-  name: string;
-  code: string | null;
-  phone: string | null;
-  ownerId: string | null;
-  ownerName: string | null;
-  customerGroupId: string | null;
-  productLineIds: string[];
-  /** Sửa được Product line / nhóm (luật "Sửa khách" hiện có). */
-  canEdit: boolean;
-  /** Đổi được PIC (cần "Sửa khách hàng của người khác"). */
-  canReassign: boolean;
-  /** Stage hiện tại (khách chưa có stage → stage đầu); đổi trong panel bằng moveCustomerStage, cùng quyền canEdit như kéo thẻ. */
-  stageId: string | null;
-  stageName: string | null;
-  sourceName: string | null;
-  province: string | null;
-  /** EXC-2195 — Link Facebook / Link Google Maps; sửa trong panel qua updateCustomerCells (cùng quyền canEdit). */
-  facebookUrl: string | null;
-  googleMapsUrl: string | null;
-  /** EXC-2219 — ghim trên bản đồ (null = chưa đặt) + địa chỉ để hiện gọn; sửa qua updateCustomerProfile (cùng quyền canEdit). */
-  latitude: number | null;
-  longitude: number | null;
-  address: string | null;
-}
-
-export async function getCustomerKanbanPeek(input: { spaceId: string; customerId: string }): Promise<CustomerKanbanPeek> {
-  const data = parseInput(z.object({ spaceId: id, customerId: id }), input);
-  const access = await requireSales(data.spaceId);
-  const [customer, stages] = await Promise.all([
-    db.crmCustomer.findFirst({
-      where: { id: data.customerId, spaceId: access.spaceId },
-      select: {
-        id: true, name: true, code: true, phone: true, province: true, customerStageId: true, ownerId: true, customerGroupId: true,
-        facebookUrl: true, googleMapsUrl: true, latitude: true, longitude: true, address: true,
-        owner: { select: { name: true } },
-        leadSource: { select: { name: true } },
-        productLines: { select: { productId: true } },
-      },
-    }),
-    ensureStages(access.spaceId),
-  ]);
-  if (!customer) throw new ActionError(CUSTOMER_NOT_FOUND);
-  const sid = effectiveStageId(customer.customerStageId, stages);
-  const can = customerCan(access.hasSpace, access.userId, customer.ownerId);
-  return {
-    id: customer.id,
-    name: customer.name,
-    code: customer.code,
-    phone: customer.phone,
-    ownerId: customer.ownerId,
-    ownerName: customer.owner?.name ?? null,
-    customerGroupId: customer.customerGroupId,
-    productLineIds: customer.productLines.map((p) => p.productId),
-    canEdit: can.edit,
-    canReassign: can.edit && can.reassign,
-    stageId: sid,
-    stageName: stages.find((s) => s.id === sid)?.name ?? null,
-    sourceName: customer.leadSource?.name ?? null,
-    province: customer.province,
-    facebookUrl: customer.facebookUrl,
-    googleMapsUrl: customer.googleMapsUrl,
-    latitude: customer.latitude,
-    longitude: customer.longitude,
-    address: customer.address,
-  };
-}
-
-/**
- * Kéo thẻ khách sang cột khác: lưu stage + ghi 1 dòng lịch sử "Stage khách hàng: A → B" (tên stage lúc đổi).
+ * Đổi stage của 1 khách: lưu stage + ghi 1 dòng lịch sử "Stage khách hàng: A → B" (tên stage lúc đổi).
  * EXC-2218: stage đích gắn trường Ngày và trường của khách đang trống → ghi ngày hôm nay (giờ VN) + 1 dòng lịch sử của trường đó,
- * chung transaction với đổi stage. Ghi ngày lỗi thì đổi stage lại 1 lần không kèm ngày — ghi ngày không được làm hỏng việc kéo
- * (spec mục 9). Không cần quyền thêm: ai kéo được thẻ thì lần kéo điền ngày.
+ * chung transaction với đổi stage. Ghi ngày lỗi thì đổi stage lại 1 lần không kèm ngày — ghi ngày không được làm hỏng việc đổi
+ * stage (spec mục 9). Không cần quyền thêm: ai đổi được stage thì lần đổi đó điền ngày.
  */
 export async function moveCustomerStage(input: { spaceId: string; customerId: string; stageId: string }): Promise<void> {
   const data = parseInput(z.object({ spaceId: id, customerId: id, stageId: id }), input);
@@ -506,12 +139,12 @@ export async function moveCustomerStage(input: { spaceId: string; customerId: st
       await save(true);
     } catch (err) {
       if (!dateFieldId) throw err;
-      // Ghi ngày lỗi (vd trường vừa bị xoá đúng lúc kéo) → vẫn đổi stage, bỏ phần ghi ngày.
+      // Ghi ngày lỗi (vd trường vừa bị xoá đúng lúc đổi) → vẫn đổi stage, bỏ phần ghi ngày.
       console.error("[moveCustomerStage] tự điền ngày lỗi, đổi stage không kèm ngày", err);
       await save(false);
     }
   } catch (err) {
-    // Stage vừa bị xoá ở Settings đúng lúc kéo → lỗi khoá ngoại (P2003); báo câu dễ hiểu thay cho lỗi chung.
+    // Stage vừa bị xoá ở Settings đúng lúc đổi → lỗi khoá ngoại (P2003); báo câu dễ hiểu thay cho lỗi chung.
     if ((err as { code?: string }).code === "P2003") throw new ActionError(STAGE_NOT_FOUND);
     throw err;
   }

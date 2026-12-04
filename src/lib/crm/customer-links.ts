@@ -1,5 +1,5 @@
 // Link Facebook / Link Google Maps của khách (EXC-2195 mục 4) — luật THUẦN dùng chung cho Sheet (đọc ô ở trình duyệt +
-// updateCustomerCells kiểm lại ở server) và panel Kanban. Test: customer-links.test.ts.
+// updateCustomerCells kiểm lại ở server). Test: customer-links.test.ts.
 
 /** Cột Sheet / trường của khách (tên cột DB giống key). */
 export const CUSTOMER_LINK_FIELDS = ["facebookUrl", "googleMapsUrl"] as const;

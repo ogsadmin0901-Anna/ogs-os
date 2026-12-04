@@ -6,12 +6,8 @@ import {
   cellLockReason,
   cellOptions,
   chunkCells,
-  CONTACT_TYPE_INVALID,
-  CONTACT_TYPE_REQUIRED,
-  contactTypeMoveNotice,
   displayValue,
   editText,
-  isPickerOnlyColumn,
   isRequiredColumn,
   isWritableSheetColumn,
   NO_SUCH_OPTION,
@@ -19,11 +15,9 @@ import {
   STAGE_REQUIRED,
   stageSaveFailed,
   parseCellText,
-  parseCustomerView,
   phoneConflict,
   saveSummary,
   SHEET_COMPUTED,
-  SHEET_LOCATION_HINT,
   SHEET_NO_EDIT,
   SHEET_NO_REASSIGN,
   storedValue,
@@ -175,14 +169,11 @@ test("isWritableSheetColumn: chỉ cột sửa được của Sheet", () => {
   assert.ok(!isWritableSheetColumn("constructor"));
 });
 
-test("chunkCells / saveSummary / parseCustomerView", () => {
+test("chunkCells / saveSummary", () => {
   assert.deepEqual(chunkCells([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
   assert.equal(chunkCells(Array.from({ length: 1001 }, (_, i) => i)).length, 3);
   assert.equal(saveSummary(12, 0), "Đã lưu 12 ô");
   assert.equal(saveSummary(10, 2), "Đã lưu 10 ô, 2 ô lỗi — xem ô tô đỏ");
-  assert.equal(parseCustomerView("sheet"), "sheet");
-  assert.equal(parseCustomerView("lạ"), "list");
-  assert.equal(parseCustomerView(null), "list");
 });
 
 test("SheetColumn của trường dạng chữ dài cho xuống dòng", () => {
@@ -308,65 +299,13 @@ test("ô link: giá trị đang lưu và chữ hiện là chính link", () => {
   assert.equal(displayValue(gm, "https://maps.app.goo.gl/x", lookups), "https://maps.app.goo.gl/x");
 });
 
-// ---------- EXC-2194: Loại liên hệ ----------
-const typeCol = buildSheetColumns(cols("contactType"), [])[0];
+// ---------- OGS-16: bỏ cột Loại liên hệ (B2B) và Vị trí (Bản đồ) ----------
 
-test("EXC-2194: Loại liên hệ là ô chọn 1 sửa được, không có lựa chọn trống, bắt buộc có giá trị", () => {
-  assert.equal(typeCol.kind, "select");
-  assert.equal(typeCol.label, "Loại liên hệ");
-  assert.ok(isWritableSheetColumn("contactType") && isRequiredColumn("contactType"));
-  assert.deepEqual(cellOptions(typeCol, lookups, "CUSTOMER").map((o) => [o.value, o.label]), [["CUSTOMER", "Khách hàng"], ["B2B", "B2B"]]);
-  assert.equal(cellLockReason(typeCol, { edit: true, reassign: false, delete: false }), null);
-  // AC5: không có quyền sửa khách → ô khoá như các ô khác.
-  assert.equal(cellLockReason(typeCol, { edit: false, reassign: false, delete: false }), SHEET_NO_EDIT);
-});
-
-test("EXC-2194: giá trị lưu là mã, chữ hiện là nhãn tiếng Việt", () => {
-  assert.equal(storedValue({ ...customer, contactType: "B2B" }, "contactType", {}), "B2B");
-  assert.equal(storedValue(customer, "contactType", {}), null);
-  assert.equal(displayValue(typeCol, "B2B", lookups), "B2B");
-  assert.equal(displayValue(typeCol, "CUSTOMER", lookups), "Khách hàng");
-});
-
-test("EXC-2194 AC2: dán nhãn hoặc mã (không phân biệt hoa thường / dấu) thì lưu đúng, chữ lạ báo lỗi, xoá ô giữ giá trị cũ", () => {
-  assert.deepEqual(parseCellText(typeCol, "B2B", lookups, "CUSTOMER"), { ok: true, value: "B2B" });
-  assert.deepEqual(parseCellText(typeCol, "b2b", lookups, "CUSTOMER"), { ok: true, value: "B2B" });
-  assert.deepEqual(parseCellText(typeCol, "Khách hàng", lookups, "B2B"), { ok: true, value: "CUSTOMER" });
-  assert.deepEqual(parseCellText(typeCol, "  khach   HANG ", lookups, "B2B"), { ok: true, value: "CUSTOMER" });
-  assert.deepEqual(parseCellText(typeCol, "customer", lookups, "B2B"), { ok: true, value: "CUSTOMER" });
-  assert.deepEqual(parseCellText(typeCol, "Cơ thủ", lookups, "CUSTOMER"), { ok: false, error: CONTACT_TYPE_INVALID });
-  assert.deepEqual(parseCellText(typeCol, "abc", lookups, "CUSTOMER"), { ok: false, error: CONTACT_TYPE_INVALID });
-  assert.deepEqual(parseCellText(typeCol, "  ", lookups, "B2B"), { ok: true, value: "B2B" });
-  assert.deepEqual(parseCellText(typeCol, "", lookups, null), { ok: false, error: CONTACT_TYPE_REQUIRED });
-  // Chép ô rồi dán lại ra đúng mã.
-  assert.deepEqual(parseCellText(typeCol, displayValue(typeCol, "B2B", lookups), lookups), { ok: true, value: "B2B" });
-});
-
-test("EXC-2194 AC3: đổi loại làm khách sang tab kia thì báo tên tab mới; cùng tab không báo", () => {
-  assert.equal(contactTypeMoveNotice("CUSTOMER", "B2B"), "Đã chuyển sang tab B2B");
-  assert.equal(contactTypeMoveNotice("B2B", "CUSTOMER"), "Đã chuyển sang tab Khách hàng");
-  assert.equal(contactTypeMoveNotice(null, "B2B"), "Đã chuyển sang tab B2B");
-  assert.equal(contactTypeMoveNotice(null, "CUSTOMER"), null);
-  assert.equal(contactTypeMoveNotice("B2B", "B2B"), null);
-  assert.equal(contactTypeMoveNotice("B2B", null), null);
-  assert.equal(contactTypeMoveNotice("CUSTOMER", "B2B", 5), "Đã chuyển 5 khách sang tab B2B");
-});
-
-// ---------- EXC-2219: cột Vị trí (ghim bản đồ) ----------
-
-test("cột Vị trí: ô chọn trên bản đồ, không ghi qua lưu ô của Sheet; người không sửa được khách chỉ xem", () => {
-  const def = BUILTIN_CUSTOMER_COLUMNS.find((c) => c.key === "location");
-  assert.ok(def);
-  assert.equal(def.label, "Vị trí");
-  const [loc] = buildSheetColumns(cols("location"), []);
-  assert.equal(loc.kind, "location");
-  assert.equal(isPickerOnlyColumn(loc), true);
-  assert.equal(isPickerOnlyColumn(col("phone")), false);
-  // Lưu qua action vị trí của hồ sơ khách (có ghi lịch sử) — không đi qua updateCustomerCells.
+test("OGS-16: Sheet không còn cột Loại liên hệ / Vị trí, không ghi được 2 cột này", () => {
+  assert.ok(!BUILTIN_CUSTOMER_COLUMNS.some((c) => (c.key as string) === "contactType" || (c.key as string) === "location"));
+  assert.equal(isWritableSheetColumn("contactType"), false);
   assert.equal(isWritableSheetColumn("location"), false);
-  assert.equal(cellLockReason(loc, { edit: true, reassign: false, delete: false }), null);
-  assert.equal(cellLockReason(loc, { edit: false, reassign: false, delete: false }), SHEET_NO_EDIT);
-  // Gõ / dán chữ vào ô không được đọc thành vị trí.
-  assert.deepEqual(parseCellText(loc, "10.77, 106.69", lookups), { ok: false, error: SHEET_LOCATION_HINT });
-  assert.equal(storedValue({ ...customer, latitude: 10.77, longitude: 106.69 }, "location", {}), null);
+  assert.equal(isRequiredColumn("contactType"), false);
+  // Khách B2B cũ vẫn đọc được các ô khác như mọi khách (dữ liệu loại liên hệ chỉ giữ trong DB).
+  assert.equal(storedValue({ ...customer, contactType: "B2B" } as SheetCustomer, "contactType", {}), null);
 });

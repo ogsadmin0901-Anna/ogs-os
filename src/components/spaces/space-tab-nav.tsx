@@ -7,7 +7,7 @@ import type { SpaceMenuItem } from "@/lib/space-menu-model";
 /**
  * Bộ tab mặc định của space CRM (trước cấu hình Cài đặt → Menu) — bản đối chiếu với menu CRM của app: src/lib/crm/crm-tabs.test.ts
  * đọc khối này. Thanh tab hiển thị lấy từ src/lib/space-menu-model.ts (baseSpaceMenu); space-menu-model.test.ts kiểm hai
- * bản luôn khớp. Kanban khách hàng là một kiểu xem trong trang Khách hàng (/customers), không có tab riêng.
+ * bản luôn khớp. Kanban khách hàng không có tab riêng (OGS-16: đã bỏ hẳn, /customer-kanban chuyển về /customers).
  */
 export const CRM_DEFAULT_TABS = {
   CRM: [

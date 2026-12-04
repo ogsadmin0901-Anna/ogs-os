@@ -62,7 +62,6 @@ export async function downloadCustomerTemplate(meta: CustomerExcelMeta): Promise
     company: "Công ty Ánh Dương",
     address: "12 Nguyễn Trãi, Ninh Kiều",
     province: "Cần Thơ",
-    contactType: "Khách hàng",
     source: meta.sources[0] ?? "",
     owner: meta.members[0]?.username ?? "",
     tags: "vip",

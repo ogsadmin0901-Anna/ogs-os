@@ -1,12 +1,13 @@
 "use client";
 
-// Mục "Insight KH" trong popup khách ở Kanban khách hàng (EXC-2291 mục 7): chỉ xem, mới nhất lên đầu. Insight thêm từ nút
-// Gửi phản hồi góc phải; lưu xong ở đó thì mục này tự nạp lại nếu đang mở đúng khách (CUSTOMER_INSIGHT_CREATED_EVENT).
-// Nạp riêng với thông tin khách: lỗi phần này không làm hỏng phần khác của popup.
+// Thẻ "Insight KH" (EXC-2291 mục 7): chỉ xem, mới nhất lên đầu. Insight thêm từ nút Gửi phản hồi góc phải; lưu xong ở đó
+// thì thẻ tự nạp lại nếu đang mở đúng khách (CUSTOMER_INSIGHT_CREATED_EVENT). Nạp riêng với thông tin khách: lỗi phần này
+// không làm hỏng phần khác của trang. OGS-16: popup Kanban đã bỏ → thẻ chuyển sang trang chi tiết khách.
 
 import { useCallback, useEffect, useState } from "react";
 import { listCustomerInsights, type CustomerInsightItem } from "@/actions/crm-customer-insights";
-import { PanelSection } from "@/components/panel/panel-kit";
+import { Icon } from "@/components/sales/customer/customer-icons";
+import { CollapsibleCard } from "@/components/sales/customer/customer-ui";
 import {
   CUSTOMER_INSIGHT_CREATED_EVENT,
   INSIGHT_EMPTY,
@@ -16,7 +17,7 @@ import {
 
 type State = { status: "loading" } | { status: "error" } | { status: "ready"; items: CustomerInsightItem[] };
 
-export function CustomerInsightsSection({ customerId }: { customerId: string }) {
+export function CustomerInsightsCard({ customerId }: { customerId: string }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
@@ -41,7 +42,7 @@ export function CustomerInsightsSection({ customerId }: { customerId: string }) 
   const count = state.status === "ready" && state.items.length > 0 ? state.items.length : null;
 
   return (
-    <PanelSection title="Insight KH" action={count ?? undefined}>
+    <CollapsibleCard id="insights" title="Insight KH" icon={<Icon name="note" size={14} />} meta={count} mobileCollapsed bodyClassName="px-4 pb-3 pt-0">
       {state.status === "loading" ? (
         <div className="space-y-2 px-1" aria-busy="true" aria-label="Đang tải insight">
           {Array.from({ length: 2 }, (_, i) => (
@@ -74,6 +75,6 @@ export function CustomerInsightsSection({ customerId }: { customerId: string }) 
           ))}
         </ul>
       )}
-    </PanelSection>
+    </CollapsibleCard>
   );
 }

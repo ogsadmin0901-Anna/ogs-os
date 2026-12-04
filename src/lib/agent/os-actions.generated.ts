@@ -189,11 +189,11 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "crm-customer-activities": "Hoạt động chăm sóc khách (gọi, gặp, email, nhắn, ghé thăm, ghi chú) + việc cần làm tiếp, và lịch sử đổi thông tin khách — phục vụ trang khách hàng (khách hàng là trung tâm). Bình luận khách: src/actions/comments.ts. Quyền (docs/crm-sales/D…",
   "crm-customer-excel": "Import / Export Excel khách hàng (docs/specs/CRM-lead-dashboard.md 6.8). File đọc / ghi ở client (thư viện xlsx); server nhận bảng chuỗi, kiểm lại TOÀN BỘ (không tin preview của client) rồi mới ghi. Quyền (vai trò trong space): import = \"c…",
   "crm-customer-groups": "Danh mục Nhóm khách hàng của space CRM (EXC-2176) — làm theo mẫu Nguồn lead (crm-leads.ts): theo space, quyền sửa \"pipeline.manage\", nhóm đang có khách thì không xoá được mà \"Ngừng dùng\". Luật thuần: src/lib/crm/customer-group-model.ts.",
-  "crm-customer-insights": "Insight KH (EXC-2291): tạo từ nút Gửi phản hồi góc phải (mọi trang), xem ở popup Kanban khách. Insight thuộc space CRM của khách (không theo trang đang đứng) và không vào bảng Discovery. Quyền (spec mục 8): xem / tìm / tạo = thành viên spa…",
-  "crm-customer-metrics": "Chỉ số theo từng khách của space CRM (danh sách khách, Kanban khách, xuất Excel): số deal đang mở + giá trị dự kiến, tương tác gần nhất (hoạt động chăm sóc / bình luận). Port phần CRM của arena getCustomerListMetrics (src/actions/sales/ord…",
-  "crm-customer-profile": "Hồ sơ khách hàng (port phần chung của arena src/actions/crm-club.ts — đã bỏ club / bàn / bảng điểm / phần mềm / mặt bằng / giá giờ / sản phẩm đã bán / sản phẩm đã dùng): loại liên hệ, quốc gia, tỉnh thành, vị trí, Start Date, người mang kh…",
+  "crm-customer-insights": "Insight KH (EXC-2291): tạo từ nút Gửi phản hồi góc phải (mọi trang), xem ở thẻ \"Insight KH\" của trang khách. Insight thuộc space CRM của khách (không theo trang đang đứng) và không vào bảng Discovery. Quyền (spec mục 8): xem / tìm / tạo = …",
+  "crm-customer-metrics": "Chỉ số theo từng khách của space CRM (danh sách khách, xuất Excel): số deal đang mở + giá trị dự kiến, tương tác gần nhất (hoạt động chăm sóc / bình luận). Port phần CRM của arena getCustomerListMetrics (src/actions/sales/orders-customer.t…",
+  "crm-customer-profile": "Hồ sơ khách hàng (port phần chung của arena src/actions/crm-club.ts — đã bỏ club / bàn / bảng điểm / phần mềm / mặt bằng / giá giờ / sản phẩm đã bán / sản phẩm đã dùng): quốc gia, tỉnh thành, Start Date, người mang khách về, điểm mạnh / yế…",
   "crm-customer-sheet": "Sheet khách hàng (EXC-2027, spec mục 8–11) — lưu nhiều ô của nhiều khách trong 1 lần gọi (gõ, dán, kéo điền, hoàn tác). Cùng luật với sửa từng khách: quyền \"của mình / của người khác\" kiểm THEO TỪNG khách (updateCustomer), đổi PIC cần \"cus…",
-  "crm-customer-stages": "Stage khách hàng (outreach) + tab Kanban khách hàng — EXC-1953, EXC-2048 (bình luận mới nhất trên thẻ, panel xem nhanh), EXC-2176 (nhóm khách + Product line đã dùng trên thẻ, lọc theo nhóm, panel sửa PIC / Product line / nhóm — lưu qua upd…",
+  "crm-customer-stages": "Stage khách hàng (outreach) — EXC-1953, EXC-2218 (stage gắn 1 trường Ngày của khách — đổi khách sang stage thì trường đang trống được điền ngày hôm nay, giờ VN). OGS-16: đã bỏ kiểu xem Kanban / Bản đồ của trang Khách hàng; stage vẫn đổi ở …",
   "crm-customer-timeline": "Dòng thời gian hợp nhất của 1 khách (mới nhất trước): deal (tạo / đổi trạng thái…), bình luận deal + khách, hoạt động chăm sóc, lịch sử đổi thông tin. Port từ arena src/actions/sales/orders-customer-timeline.ts — đơn hàng / phiếu thu / ghi…",
   "crm-deal-import": "Import deal từ file Sale Funnel (Jira CRM export) / file mẫu QMS vào Pipeline của space CRM. 2 bước: xem trước (kiểm dòng + gợi ý ghép giá trị) → ghi (kiểm lại toàn bộ, không tin client). Mã Jira (Khóa issue) lưu ở WorkItem.externalKey: im…",
   "crm-lead-report": "Dashboard Khai thác khách hàng (Reports → Khai thác KH) — docs/specs/CRM-lead-dashboard.md 7.5. Xem: thành viên space CRM (global ADMIN luôn được). Chỉ tính deal người xem thấy được (security level, không bypass ADMIN). Sản phẩm = Product …",
@@ -907,7 +907,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "module": "crm-customer-insights",
   "name": "listCustomerInsights",
   "kind": "read",
-  "doc": "Mọi insight của 1 khách, mới nhất lên đầu — mục \"Insight KH\" ở popup Kanban. Ai xem được khách thì xem được.",
+  "doc": "Mọi insight của 1 khách, mới nhất lên đầu — thẻ \"Insight KH\" ở trang chi tiết khách. Ai xem được khách thì xem được.",
   "params": "customerId: string"
  },
  {
@@ -932,23 +932,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "updateCustomerProfile",
   "kind": "write",
   "doc": "Sửa hồ sơ khách — chỉ ghi trường client gửi. Mỗi trường đổi ghi 1 dòng CustomerChangeLog.",
-  "params": "customerId: string, data: { contactType?: undefined | 'CUSTOMER' | 'B2B'; country?: undefined | null | string; province?: undefined | null | string; location?: undefined | null | { lat: number; lng: number }; startDate?: undefined | null | string; referrerId?: undefined | null | string; strengths?: undefined | null | string; weaknesses?: undefined | null | string }"
- },
- {
-  "id": "crm-customer-profile#resolveMapsLink",
-  "module": "crm-customer-profile",
-  "name": "resolveMapsLink",
-  "kind": "write",
-  "doc": "Chuỗi người dùng dán (toạ độ / link bản đồ) → toạ độ. Link rút gọn Google Maps: server đi theo redirect (chỉ host Google) rồi đọc toạ độ trong URL đích. null = không đọc được.",
-  "params": "url: string"
- },
- {
-  "id": "crm-customer-profile#searchAddress",
-  "module": "crm-customer-profile",
-  "name": "searchAddress",
-  "kind": "read",
-  "doc": "Địa chỉ chữ → tối đa 5 điểm gợi ý (Việt Nam). Dùng Nominatim (OpenStreetMap, miễn phí, không cần key; điều khoản: ≤ 1 yêu cầu / giây, có User-Agent) — gọi từ server để không lộ người dùng và dễ giới hạn.",
-  "params": "query: string"
+  "params": "customerId: string, data: { country?: undefined | null | string; province?: undefined | null | string; startDate?: undefined | null | string; referrerId?: undefined | null | string; strengths?: undefined | null | string; weaknesses?: undefined | null | string }"
  },
  {
   "id": "crm-customer-sheet#updateCustomerCells",
@@ -959,43 +943,19 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "params": "spaceId: string, cells: { customerId: string; column: string; value: null | string }[]"
  },
  {
-  "id": "crm-customer-stages#getCustomerKanban",
-  "module": "crm-customer-stages",
-  "name": "getCustomerKanban",
-  "kind": "read",
-  "doc": "",
-  "params": "input: { spaceId: string; ownerId?: undefined | null | string; leadSourceId?: undefined | null | string; province?: undefined | null | string; customerGroupId?: undefined | null | string; q?: undefined | null | string; tab?: undefined | null | 'customer' | 'b2b' }"
- },
- {
-  "id": "crm-customer-stages#getCustomerMap",
-  "module": "crm-customer-stages",
-  "name": "getCustomerMap",
-  "kind": "read",
-  "doc": "Kiểu xem Bản đồ (spec EXC-2219 G3): cùng tab, cùng bộ lọc, cùng quyền xem với getCustomerKanban. Đếm y + số trên ô lọc cần cả khách chưa có toạ độ nên vẫn đọc mọi khách của tab, nhưng chỉ các trường lọc + toạ độ; địa chỉ / số deal chỉ gửi xuống cho khách có ghim.",
-  "params": "input: { spaceId: string; ownerId?: undefined | null | string; leadSourceId?: undefined | null | string; province?: undefined | null | string; customerGroupId?: undefined | null | string; q?: undefined | null | string; tab?: undefined | null | 'customer' | 'b2b' }"
- },
- {
   "id": "crm-customer-stages#getCustomerPageCrmLookups",
   "module": "crm-customer-stages",
   "name": "getCustomerPageCrmLookups",
   "kind": "read",
-  "doc": "Người xem có dùng được Kanban khách hàng không (cùng quyền với getCustomerKanban: thành viên space CRM) + danh mục cho Sheet. null = không dùng được → trang Khách hàng ẩn nút xem Kanban và cột Stage (spec EXC-2191 mục 8).",
+  "doc": "Người xem có dùng được Stage khách hàng không (thành viên space CRM) + danh mục cho Sheet. null = không dùng được → trang Khách hàng ẩn cột Stage (spec EXC-2191 mục 8).",
   "params": "spaceId: string"
- },
- {
-  "id": "crm-customer-stages#getCustomerKanbanPeek",
-  "module": "crm-customer-stages",
-  "name": "getCustomerKanbanPeek",
-  "kind": "read",
-  "doc": "",
-  "params": "input: { spaceId: string; customerId: string }"
  },
  {
   "id": "crm-customer-stages#moveCustomerStage",
   "module": "crm-customer-stages",
   "name": "moveCustomerStage",
   "kind": "write",
-  "doc": "Kéo thẻ khách sang cột khác: lưu stage + ghi 1 dòng lịch sử \"Stage khách hàng: A → B\" (tên stage lúc đổi). EXC-2218: stage đích gắn trường Ngày và trường của khách đang trống → ghi ngày hôm nay (giờ VN) + 1 dòng lịch sử của trường đó, chung transaction với đổi stage. Ghi ngày lỗi thì đổi stage lại 1 lần không kèm ngày — ghi ngày không được làm hỏng việc kéo (spec mục 9). Không cần quyền thêm: ai …",
+  "doc": "Đổi stage của 1 khách: lưu stage + ghi 1 dòng lịch sử \"Stage khách hàng: A → B\" (tên stage lúc đổi). EXC-2218: stage đích gắn trường Ngày và trường của khách đang trống → ghi ngày hôm nay (giờ VN) + 1 dòng lịch sử của trường đó, chung transaction với đổi stage. Ghi ngày lỗi thì đổi stage lại 1 lần không kèm ngày — ghi ngày không được làm hỏng việc đổi stage (spec mục 9). Không cần quyền thêm: ai …",
   "params": "input: { spaceId: string; customerId: string; stageId: string }"
  },
  {
@@ -1189,14 +1149,6 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "read",
   "doc": "",
   "params": "spaceId: string, filters?: undefined | { search?: undefined | string; tag?: undefined | string }"
- },
- {
-  "id": "crm#getCustomerTabCounts",
-  "module": "crm",
-  "name": "getCustomerTabCounts",
-  "kind": "read",
-  "doc": "Số khách theo tab Khách hàng / B2B (EXC-2191) — cho số trên thanh tab khi đang xem Kanban (không nạp cả danh sách). Cùng quyền đọc với getCustomers; không đọc được space → 0.",
-  "params": "spaceId: string"
  },
  {
   "id": "crm#createCustomer",

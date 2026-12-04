@@ -12,7 +12,7 @@ import { formatMoneyPlain } from "@/lib/sales/money";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import type { LeadOptions } from "@/actions/crm-leads";
 import { Popover } from "@/components/feedback/popover";
-import { contactTypeLabel } from "@/lib/crm/customer-profile";
+import { parseCustomerPageView, type CustomerPageView } from "@/lib/crm/customer-profile";
 import {
   availableCustomerColumns,
   customFieldIdOfColumn,
@@ -26,19 +26,11 @@ import {
   type CustomerColumnPrefs,
 } from "@/lib/crm/customer-list-columns";
 import type { CustomerCan } from "@/lib/crm/customer-permissions";
-import {
-  buildSheetColumns,
-  customerViewStorageKey,
-  parseCustomerView,
-  splitTags,
-  type CustomerView,
-  type SheetLookups,
-} from "@/lib/crm/customer-sheet-model";
+import { buildSheetColumns, splitTags, type SheetLookups } from "@/lib/crm/customer-sheet-model";
 import { CustomerSheet } from "@/components/crm/customer-sheet/customer-sheet";
 import { CustomerViewSwitch } from "@/components/crm/customer-page-tabs";
 import { sortNamesVi } from "@/lib/crm/customer-group-model";
 import { openableLink } from "@/lib/crm/customer-links";
-import { locationCellText } from "@/lib/crm/customer-map-model";
 
 // Danh sách khách hàng "khách là trung tâm": chỉ số từng khách (deal mở + doanh thu dự kiến, tương tác gần nhất) + SĐT +
 // lọc nhanh (có deal mở, lâu chưa tương tác) + lọc PIC / nguồn lead.
@@ -57,7 +49,6 @@ export interface CustomerListItem {
   leadSource?: { id: string; name: string; color: string } | null;
   address?: string | null;
   notes?: string | null;
-  contactType?: string | null;
   country?: string | null;
   province?: string | null;
   startDate?: Date | string | null;
@@ -71,9 +62,6 @@ export interface CustomerListItem {
   /** EXC-2195 — Link Facebook / Link Google Maps. */
   facebookUrl?: string | null;
   googleMapsUrl?: string | null;
-  /** EXC-2219 — ghim trên bản đồ (null = chưa đặt). */
-  latitude?: number | null;
-  longitude?: number | null;
 }
 
 /** Trường tuỳ chỉnh của khách (định nghĩa) — 1 cột "cf:<id>" trong menu Cột. */
@@ -92,8 +80,6 @@ export interface CustomerSheetConfig {
   people: readonly { id: string; name: string; avatarUrl?: string | null }[];
   canOn: (customer: CustomerListItem) => CustomerCan;
   onSaved: () => void;
-  /** EXC-2194: khách vừa đổi Loại liên hệ sang tab kia — trang giữ dòng ở chỗ cũ tới khi chuyển tab / tải lại. */
-  onTabMoved?: (customerIds: string[]) => void;
 }
 
 const ALL = "";
@@ -139,7 +125,7 @@ interface CustomerListTableProps {
   today: string;
   search: string;
   onOpen: (id: string) => void;
-  /** `view` = kiểu xem chọn trên đường dẫn (EXC-2191: ?view=list|sheet) — có thì dùng thay kiểu đã nhớ trên trình duyệt. */
+  /** `view` = kiểu xem trên đường dẫn (?view=sheet → Sheet; thiếu / khác → Danh sách — OGS-16). */
   initialQuery?: { f?: string; sort?: string; view?: string };
   /** Người xem thấy chỉ số deal — false: ẩn cột / lọc Deal mở (server đã không tính). */
   showSales?: boolean;
@@ -160,10 +146,6 @@ interface CustomerListTableProps {
   meId?: string;
   /** Có → nút "Danh sách | Sheet" trên máy tính + chế độ Sheet sửa trên ô (EXC-2027). */
   sheet?: CustomerSheetConfig;
-  /** Người xem dùng được Kanban (EXC-2191) → thêm nút "Kanban" cạnh Danh sách / Sheet. */
-  canKanban?: boolean;
-  /** Chữ hướng dẫn khi danh sách truyền vào rỗng (vd tab B2B chưa có ai — EXC-2178); có khách mà lọc không ra thì vẫn "Không có khách hàng nào khớp.". */
-  emptyText?: string;
 }
 
 const NO_FIELDS: CustomerListCustomField[] = [];
@@ -208,7 +190,7 @@ function subscribeDesktop(onChange: () => void) {
 const isDesktopNow = () => window.matchMedia(DESKTOP_QUERY).matches;
 const isDesktopServer = () => false;
 
-export function CustomerListTable({ spaceId, customers, metrics, today, search, onOpen, initialQuery, showSales = true, leadOptions, onVisibleChange, selection, customFields = NO_FIELDS, fieldValues = NO_VALUES, members, picPeople = NO_PEOPLE, meId = "", sheet, canKanban = false, emptyText }: CustomerListTableProps) {
+export function CustomerListTable({ spaceId, customers, metrics, today, search, onOpen, initialQuery, showSales = true, leadOptions, onVisibleChange, selection, customFields = NO_FIELDS, fieldValues = NO_VALUES, members, picPeople = NO_PEOPLE, meId = "", sheet }: CustomerListTableProps) {
   // Như Nguồn lead: chỉ giữ trong trang, không lưu lên đường dẫn (spec EXC-1987 G3).
   const [picFilter, setPicFilter] = useState(ALL);
   const [sourceFilter, setSourceFilter] = useState(ALL);
@@ -223,10 +205,10 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
   const sortOptions = showSales ? SORTS : SORTS.filter((s) => !SALES_SORTS.includes(s.value));
 
   // Ẩn / hiện cột (EXC-1477): lựa chọn lưu trên trình duyệt theo space + người dùng — đọc sau mount để không lệch hydrate.
-  // Cột Stage chỉ khi người xem dùng được Kanban (trang đã nạp danh sách stage — EXC-2191).
+  // Cột Stage chỉ khi người xem dùng được Stage khách hàng (trang đã nạp danh sách stage — EXC-2191).
   const stages = sheet?.lookups.stages;
-  const showKanban = !!stages && stages.length > 0;
-  const columns = useMemo(() => availableCustomerColumns({ showSales, customFields, showKanban }), [showSales, customFields, showKanban]);
+  const showStage = !!stages && stages.length > 0;
+  const columns = useMemo(() => availableCustomerColumns({ showSales, customFields, showStage }), [showSales, customFields, showStage]);
   const groupName = useMemo(() => new Map((leadOptions?.customerGroups ?? []).map((g) => [g.id, g.name])), [leadOptions]);
   const stageName = useMemo(() => new Map((stages ?? []).map((st) => [st.id, st.name])), [stages]);
   const storageKey = customerColumnsStorageKey(spaceId, meId);
@@ -247,19 +229,8 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
       /* private mode — chỉ giữ trong phiên */
     }
   };
-  // Danh sách / Sheet (EXC-2027): nhớ trên trình duyệt theo space + người dùng — đọc sau mount để không lệch hydrate.
-  // EXC-2191: đường dẫn có ?view=list|sheet (vd bấm từ Kanban sang) thì theo đường dẫn.
-  const viewKey = customerViewStorageKey(spaceId, meId);
-  const urlView = initialQuery?.view === "list" || initialQuery?.view === "sheet" ? initialQuery.view : null;
-  const [view, setView] = useState<CustomerView>(urlView ?? "list");
-  useEffect(() => {
-    if (urlView) return;
-    try {
-      setView(parseCustomerView(window.localStorage.getItem(viewKey)));
-    } catch {
-      /* chặn localStorage — dùng Danh sách */
-    }
-  }, [viewKey, urlView]);
+  // Danh sách / Sheet (EXC-2027). OGS-16: không nhớ lựa chọn cũ — thiếu ?view=sheet thì luôn mở Danh sách.
+  const [view, setView] = useState<CustomerPageView>(() => parseCustomerPageView(initialQuery?.view));
   const isDesktop = useSyncExternalStore(subscribeDesktop, isDesktopNow, isDesktopServer);
   const sheetMode = !!sheet && view === "sheet" && isDesktop;
   const shownColumns = useMemo(() => visibleCustomerColumns(columns, colPrefs), [columns, colPrefs]);
@@ -274,7 +245,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
     return (id: string) => map.get(id);
   }, [members]);
   const cols = shownColumns.length + (selection ? 1 : 0);
-  const noRowsText = customers.length === 0 && emptyText ? emptyText : "Không có khách hàng nào khớp.";
+  const noRowsText = "Không có khách hàng nào khớp.";
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -318,21 +289,14 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
     const added = rows.filter((c) => !known.has(c.id));
     return [...added, ...frozen.ids.map((id) => byId.get(id)).filter((c): c is CustomerListItem => !!c)];
   }, [sheetMode, frozen, rows, customers]);
-  const switchView = (next: CustomerView) => {
+  // Ghi kiểu xem lên đường dẫn (tải lại vẫn ở Sheet); Danh sách là mặc định → bỏ ?view.
+  const switchView = (next: CustomerPageView) => {
     setView(next);
     setFrozen(null);
-    try {
-      if (next === "sheet") window.localStorage.setItem(viewKey, "sheet");
-      else window.localStorage.removeItem(viewKey);
-    } catch {
-      /* private mode — chỉ giữ trong phiên */
-    }
-    // Có Kanban (mở sẵn khi thiếu ?view) → ghi ?view để tải lại vẫn ở kiểu đang xem.
-    if (canKanban || urlView) {
-      const url = new URL(window.location.href);
-      url.searchParams.set("view", next);
-      window.history.replaceState(null, "", url);
-    }
+    const url = new URL(window.location.href);
+    if (next === "sheet") url.searchParams.set("view", next);
+    else url.searchParams.delete("view");
+    window.history.replaceState(null, "", url);
   };
 
   // Export theo đúng các dòng đang hiện (cả khi ở Sheet).
@@ -357,8 +321,6 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
           return m.lastInteractionAt ? formatVnDate(m.lastInteractionAt) : "";
         case "code":
           return c.code ?? "";
-        case "contactType":
-          return contactTypeLabel(c.contactType) ?? "";
         case "startDate":
           return dateOf(c.startDate);
         case "referrer":
@@ -429,9 +391,9 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
           <button type="button" onClick={() => { setFlags([]); setPicFilter(ALL); setSourceFilter(ALL); }} className="h-7 rounded-md px-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50">Xoá lọc</button>
         )}
         <div className="ml-auto flex items-center gap-1.5">
-          {/* Danh sách | Sheet | Kanban (EXC-2027, EXC-2191). Dưới 768px ẩn nút Sheet, luôn hiện Danh sách (EXC-2027 mục 7). */}
-          <div className={canKanban ? "mr-1" : "mr-1 hidden md:block"}>
-            <CustomerViewSwitch active={sheetMode ? "sheet" : "list"} canKanban={canKanban} hasSheet={!!sheet} onListView={switchView} />
+          {/* Danh sách | Sheet (EXC-2027). Dưới 768px ẩn cả nhóm nút, luôn hiện Danh sách (EXC-2027 mục 7). */}
+          <div className="mr-1 hidden md:block">
+            <CustomerViewSwitch active={sheetMode ? "sheet" : "list"} hasSheet={!!sheet} onChange={switchView} />
           </div>
           <CustomSelect variant="filter" label="Sắp xếp" allValue="new" value={sort} onChange={(v) => setSort(v as Sort)} options={sortOptions.map((s) => ({ value: s.value, label: s.label }))} />
           <button ref={colBtnRef} type="button" onClick={() => setColMenuOpen((v) => !v)} aria-expanded={colMenuOpen} aria-haspopup="dialog"
@@ -460,7 +422,6 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
           emptyText={noRowsText}
           onOpen={onOpen}
           onSaved={sheet.onSaved}
-          onTabMoved={sheet.onTabMoved}
         />
       ) : (
       <div className="overflow-x-auto rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
@@ -567,8 +528,6 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
                         ? <a href={link} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="block max-w-[240px] truncate text-blue-600 hover:underline" title={link}>{link}</a>
                         : DASH;
                     }
-                    case "contactType":
-                      return textCell(contactTypeLabel(c.contactType));
                     case "country":
                       return textCell(c.country);
                     case "province":
@@ -591,8 +550,6 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
                       return textCell(c.customerStageId ? stageName.get(c.customerStageId) : null);
                     case "productLines":
                       return textCell(sortNamesVi((c.productLines ?? []).map((p) => p.product?.name ?? "").filter(Boolean)).join(", "), true);
-                    case "location":
-                      return textCell(locationCellText(c), true);
                     default:
                       return DASH;
                   }

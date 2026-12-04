@@ -12,8 +12,8 @@ export function hiddenSalesTabs(permissions: readonly SalesPermission[] | null):
 }
 
 /**
- * Tab CRM chỉ có trên Web, không vào menu app. Hiện không còn mục nào: Kanban khách hàng (EXC-1953) đã thành tab trong
- * trang Khách hàng (EXC-2191), không còn mục riêng trên thanh tab.
+ * Tab CRM chỉ có trên Web, không vào menu app. Hiện không còn mục nào: Kanban khách hàng (EXC-1953) đã bỏ (OGS-16),
+ * không còn mục riêng trên thanh tab.
  */
 export const WEB_ONLY_CRM_TABS: readonly string[] = [];
 

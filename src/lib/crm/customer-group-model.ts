@@ -1,8 +1,6 @@
-// Nhóm khách hàng + Product line khách đã dùng (EXC-2176) — THUẦN (server, client, test): chip trên thẻ Kanban, ô chọn nhóm,
-// so danh sách Product line, giá trị ghi lịch sử. Test: customer-group-model.test.ts.
+// Nhóm khách hàng + Product line khách đã dùng (EXC-2176) — THUẦN (server, client, test): ô chọn nhóm, so danh sách
+// Product line, giá trị ghi lịch sử. Test: customer-group-model.test.ts.
 
-/** Thẻ Kanban hiện tối đa bấy nhiêu chip Product line, còn lại ghi "+n" (spec mục 7, PO chốt Q4). */
-export const CARD_PRODUCT_LINE_MAX = 3;
 /** Số Product line tối đa gắn cho 1 khách (chặn gửi danh sách vô hạn). */
 export const PRODUCT_LINES_PER_CUSTOMER_MAX = 100;
 
@@ -21,13 +19,7 @@ export interface GroupRef {
   active: boolean;
 }
 
-/** Chip Product line trên thẻ: tối đa `max` tên đầu + số còn lại ("+n"); không có thì rỗng (thẻ không hiện gì). */
-export function productLineChips(names: readonly string[], max = CARD_PRODUCT_LINE_MAX): { shown: string[]; more: number } {
-  const shown = names.slice(0, Math.max(0, max));
-  return { shown, more: names.length - shown.length };
-}
-
-/** Sắp tên Product line theo ABC tiếng Việt (thẻ, panel, lịch sử cùng thứ tự). */
+/** Sắp tên Product line theo ABC tiếng Việt (danh sách, Sheet, lịch sử cùng thứ tự). */
 export function sortNamesVi(names: readonly string[]): string[] {
   return [...names].sort((a, b) => a.localeCompare(b, "vi"));
 }

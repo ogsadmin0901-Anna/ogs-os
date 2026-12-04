@@ -1,9 +1,9 @@
 "use server";
 
-// Insight KH (EXC-2291): tạo từ nút Gửi phản hồi góc phải (mọi trang), xem ở popup Kanban khách. Insight thuộc space CRM
+// Insight KH (EXC-2291): tạo từ nút Gửi phản hồi góc phải (mọi trang), xem ở thẻ "Insight KH" của trang khách. Insight thuộc space CRM
 // của khách (không theo trang đang đứng) và không vào bảng Discovery.
 // Quyền (spec mục 8): xem / tìm / tạo = thành viên space CRM của khách (hoặc ADMIN) — cùng luật requireSales mà trang
-// khách / popup Kanban đang dùng. Luật kiểm dữ liệu + câu chữ: src/lib/crm/customer-insight-model.ts.
+// khách đang dùng. Luật kiểm dữ liệu + câu chữ: src/lib/crm/customer-insight-model.ts.
 
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -136,7 +136,7 @@ export async function createCustomerInsight(input: {
   }
 }
 
-/** Mọi insight của 1 khách, mới nhất lên đầu — mục "Insight KH" ở popup Kanban. Ai xem được khách thì xem được. */
+/** Mọi insight của 1 khách, mới nhất lên đầu — thẻ "Insight KH" ở trang chi tiết khách. Ai xem được khách thì xem được. */
 export async function listCustomerInsights(customerId: string): Promise<CustomerInsightItem[]> {
   await requireAuth();
   if (typeof customerId !== "string" || !customerId || customerId.length > 40) throw new ActionError("Khách hàng không hợp lệ");

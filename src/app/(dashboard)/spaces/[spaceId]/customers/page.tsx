@@ -12,27 +12,15 @@ import { vnDateOnly } from "@/lib/vn-time";
 import { getSpaceAccess } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
 import { getCustomerPageCrmLookups } from "@/actions/crm-customer-stages";
-import { parseCustomerListTab, parseCustomerPageView } from "@/lib/crm/customer-profile";
 import { effectiveStageId } from "@/lib/crm/customer-stage-model";
 import type { SearchParams } from "@/components/crm/crm-page-utils";
-import { CustomerKanbanView } from "./kanban-view";
-import { CustomerMapView } from "./map-view";
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-// Trang Khách hàng: tab Khách hàng | B2B (EXC-2178) + kiểu xem Danh sách | Sheet | Kanban (EXC-2191, góp ý binh.lt 02/12).
-// Không có ?view → Kanban với người dùng được Kanban (thành viên space CRM), còn lại → Danh sách / Sheet đã nhớ trên trình
-// duyệt. Kanban và danh sách nạp dữ liệu riêng.
-// ?view=map (EXC-2219) → Bản đồ ghim khách có vị trí, cùng tab + bộ lọc + quyền với Kanban.
+// Trang Khách hàng: kiểu xem Danh sách | Sheet (EXC-2027). OGS-16: bỏ tab B2B, Kanban, Bản đồ — mọi khách (cả khách B2B cũ)
+// hiện chung 1 danh sách; không có ?view=sheet (kể cả link cũ ?view=kanban / map, ?tab=b2b) → luôn mở Danh sách.
 export default async function CustomersPage({ params, searchParams }: { params: Promise<{ spaceId: string }>; searchParams: SearchParams }) {
   const [{ spaceId }, sp, session] = await Promise.all([params, searchParams, requireAuth()]);
-  const rawTab = first(sp.tab);
-  const rawView = first(sp.view);
-  const crmPromise = getCustomerPageCrmLookups(spaceId);
-  // Chỉ phải chờ quyền Kanban khi đường dẫn chưa chỉ rõ Danh sách / Sheet.
-  const special = rawView !== "list" && rawView !== "sheet" ? parseCustomerPageView(rawView, (await crmPromise) !== null) : null;
-  if (special === "kanban") return <CustomerKanbanView spaceId={spaceId} sp={sp} tab={parseCustomerListTab(rawTab)} />;
-  if (special === "map") return <CustomerMapView spaceId={spaceId} sp={sp} tab={parseCustomerListTab(rawTab)} />;
   const [rawCustomers, members, metrics, leadOptions, excelMeta, space, access, fieldData, systemIds, crm] = await Promise.all([
     getCustomers(spaceId),
     getSpaceMembers(spaceId).then(withoutSystemUsers),
@@ -49,9 +37,10 @@ export default async function CustomersPage({ params, searchParams }: { params: 
     // Trường tuỳ chỉnh + giá trị của cả danh sách (cột ẩn / hiện, 1 truy vấn cho cả trang).
     getCustomerListFieldValues(spaceId),
     getSystemUserIds(),
-    crmPromise,
+    // Stage + Product line cho cột Sheet; null = người xem không phải thành viên space CRM (ẩn cột Stage).
+    getCustomerPageCrmLookups(spaceId),
   ]);
-  // Cột Stage của Sheet: khách chưa xếp stage hiện ở stage đầu (như Kanban).
+  // Cột Stage của Sheet: khách chưa xếp stage hiện ở stage đầu.
   const customers = crm ? rawCustomers.map((c) => ({ ...c, customerStageId: effectiveStageId(c.customerStageId, crm.stages) })) : rawCustomers;
   const memberOptions = members.map((m) => ({ id: m.id, name: m.name, avatarUrl: m.avatarUrl }));
   const perms = access?.permissions ?? [];
@@ -71,8 +60,7 @@ export default async function CustomersPage({ params, searchParams }: { params: 
       excelMeta={excelMeta}
       spaceKey={space?.key}
       today={vnDateOnly().toISOString().slice(0, 10)}
-      initialQuery={{ f: first(sp.f), sort: first(sp.sort), tab: rawTab, view: rawView }}
-      canKanban={crm !== null}
+      initialQuery={{ f: first(sp.f), sort: first(sp.sort), view: first(sp.view) }}
       crmLookups={crm}
       can={{ create: perms.includes("customer.create"), permissions: perms.filter((p) => p.startsWith("customer.")), meId: session.user.id }}
     />

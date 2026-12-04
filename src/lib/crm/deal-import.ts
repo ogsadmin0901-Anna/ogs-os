@@ -3,7 +3,6 @@
 // Product line, Nguồn → nguồn lead, Người thực hiện → thành viên) rồi mới ghi.
 
 import { normalizeHeader, normalizePhone, parseDateCell } from "@/lib/crm/customer-excel";
-import { parseContactTypeCell, type ContactType } from "@/lib/crm/customer-profile";
 
 export const DEAL_IMPORT_MAX_ROWS = 5000;
 
@@ -30,6 +29,7 @@ export const DEAL_COLUMN_ALIASES: Record<DealColumnKey, readonly string[]> = {
   phone: ["Phone number", "Số điện thoại", "SĐT"],
   address: ["Address", "Địa chỉ"],
   province: ["Province", "Tỉnh/Thành", "Tỉnh thành"],
+  // OGS-16: không còn đổi loại liên hệ (B2B) của khách — cột này chỉ ghi chú vào mô tả deal như file Jira gốc.
   contactType: ["ContactType", "Contact Type", "Loại liên hệ"],
   nextActions: ["Next Actions", "Việc tiếp theo"],
   description: ["Mô tả", "Description"],
@@ -60,8 +60,6 @@ export interface DealImportRow {
   status: string | null;
   owner: string | null;
   referrer: string | null;
-  /** Cột "Loại liên hệ" đọc được (Khách hàng / B2B — EXC-2178) — chỉ dùng khi tạo khách MỚI từ file; chữ lạ / trống → null. */
-  contactType: ContactType | null;
   /** Ghép từ Next Actions, Mô tả, Province, ContactType… */
   description: string | null;
   errors: string[];
@@ -216,7 +214,6 @@ export function parseDealImport(table: string[][]): ParsedDealImport {
       status,
       owner: owner && owner.toLowerCase() !== "unassigned" ? owner : null,
       referrer: clean(get("referrer")).slice(0, 200) || null,
-      contactType: parseContactTypeCell(get("contactType")) ?? null,
       description,
       errors,
       skip,

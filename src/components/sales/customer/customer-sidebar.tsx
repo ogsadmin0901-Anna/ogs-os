@@ -19,7 +19,8 @@ import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger"
 import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
 import type { LeadOptions } from "@/actions/crm-leads";
 import type { CustomerProfile } from "@/actions/crm-customer-profile";
-import { LeadSourceQuickActions, LocationCard, ProfileFields } from "@/components/crm/customer-profile-sections";
+import { LeadSourceQuickActions, ProfileFields } from "@/components/crm/customer-profile-sections";
+import { CustomerInsightsCard } from "@/components/crm/customer-insights-section";
 import { CustomerCampaignsCard, type CustomerCampaignItem } from "@/components/crm/campaign/customer-campaigns-card";
 import { groupSelectOptions } from "@/lib/crm/customer-group-model";
 
@@ -51,7 +52,7 @@ interface CustomerSidebarProps {
   profile?: { spaceId: string; profile: CustomerProfile; canManageCatalog: boolean } | null;
   /** Chiến dịch có khách này (QMSDEV-20). */
   campaigns?: CustomerCampaignItem[];
-  /** Stage khách hàng hiện tại (EXC-1953) — chỉ đọc, đổi bằng cách kéo thẻ ở tab Kanban khách hàng. null = không đọc được. */
+  /** Stage khách hàng hiện tại (EXC-1953) — chỉ đọc, đổi ở ô Stage trong Sheet của trang Khách hàng. null = không đọc được. */
   customerStage?: string | null;
 }
 
@@ -151,7 +152,7 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
             </div>
           )}
           {customerStage && (
-            <div className="flex items-center justify-between gap-3 py-1.5 text-[13px]" title="Đổi stage bằng cách kéo thẻ khách ở kiểu xem Kanban hoặc sửa ô Stage trong Sheet của trang Khách hàng">
+            <div className="flex items-center justify-between gap-3 py-1.5 text-[13px]" title="Đổi stage ở ô Stage trong Sheet của trang Khách hàng">
               <span className="text-slate-500">Stage khách hàng</span>
               <span className="truncate font-medium text-slate-800">{customerStage}</span>
             </div>
@@ -204,7 +205,7 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
             onSave={(v) => save({ leadSourceId: v || null })}
           />
           {prof?.canManageCatalog && canEdit && <LeadSourceQuickActions spaceId={prof.spaceId} />}
-          {/* Nhóm khách (EXC-2176) — cùng giá trị với ô Nhóm khách ở panel Kanban; danh mục ở Cài đặt → Nhóm khách hàng. */}
+          {/* Nhóm khách (EXC-2176) — cùng giá trị với cột Nhóm khách ở Sheet; danh mục ở Cài đặt → Nhóm khách hàng. */}
           {leadOptions && (
             <InlineSelectField
               label="Nhóm khách"
@@ -237,7 +238,8 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
 
       {prof && campaigns && <CustomerCampaignsCard spaceId={prof.spaceId} items={campaigns} />}
 
-      {prof && <LocationCard customerId={c.id} customerName={c.name} address={c.address} profile={prof.profile} canEdit={canEdit} />}
+      {/* Insight KH (EXC-2291) — OGS-16: chuyển từ popup Kanban (đã bỏ) sang trang khách. */}
+      {prof && <CustomerInsightsCard customerId={c.id} />}
 
       {customFields.length > 0 && (
         <CollapsibleCard id="custom" title="Trường tuỳ chỉnh" icon={<Icon name="note" size={14} />} mobileCollapsed bodyClassName="px-4 pb-3 pt-0" meta={customFields.length}>

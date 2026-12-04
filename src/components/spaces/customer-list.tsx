@@ -26,8 +26,6 @@ import { downloadXlsx, exportFileName } from "@/components/crm/customer-excel-cl
 import { customerCan, type CustomerCan } from "@/lib/crm/customer-permissions";
 import type { SpacePermission } from "@/lib/space-permissions";
 import { withCurrentPerson } from "@/lib/system-users";
-import { customerListTabOf, filterByCustomerListTab, parseCustomerListTab, type CustomerListTab } from "@/lib/crm/customer-profile";
-import { CustomerPageTabs } from "@/components/crm/customer-page-tabs";
 
 function Row({ label, cellClass, children }: { label: string; cellClass: string; children: React.ReactNode }) {
   return (
@@ -51,7 +49,6 @@ interface Customer {
   code?: string | null;
   leadSource?: { id: string; name: string; color: string } | null;
   // Hồ sơ khách — cột ẩn / hiện ở danh sách (EXC-1477).
-  contactType?: string | null;
   country?: string | null;
   province?: string | null;
   startDate?: Date | string | null;
@@ -71,9 +68,6 @@ function Modal({ children, onClose }: { children: React.ReactNode; onClose: () =
     document.body
   );
 }
-
-// Chữ chép đúng AC5 của spec EXC-2178.
-const B2B_EMPTY_TEXT = "Chưa có contact B2B — đổi Loại liên hệ trong hồ sơ khách sang B2B";
 
 const EMPTY_LEAD_OPTIONS: LeadOptions = { sources: [], products: [], stages: [], customerGroups: [] };
 
@@ -95,7 +89,7 @@ function canOnCustomer(can: CustomerListPermissions, customer: Customer): PanelC
   return { ...customerCan(has, can.meId, customer.owner?.id), editOwnKey: has("customer.edit_own") };
 }
 
-export function CustomerList({ customers, members, spaceId, metrics = {}, showSales = false, today, initialQuery, leadOptions = EMPTY_LEAD_OPTIONS, customFields = [], fieldValues = {}, excelMeta = null, spaceKey = "", can, picPeople, canKanban = false, crmLookups = null }: {
+export function CustomerList({ customers, members, spaceId, metrics = {}, showSales = false, today, initialQuery, leadOptions = EMPTY_LEAD_OPTIONS, customFields = [], fieldValues = {}, excelMeta = null, spaceKey = "", can, picPeople, crmLookups = null }: {
   customers: Customer[];
   members: Member[];
   /** Người trong ô lọc PIC (thành viên + người đã rời space còn phụ trách khách, không bot / admin). */
@@ -107,8 +101,8 @@ export function CustomerList({ customers, members, spaceId, metrics = {}, showSa
   showSales?: boolean;
   /** "YYYY-MM-DD" hôm nay giờ VN. */
   today: string;
-  /** `tab` = tab đang mở trên đường dẫn (?tab=b2b) — EXC-2178; `view` = kiểu xem (?view=list|sheet) — EXC-2191. */
-  initialQuery?: { f?: string; sort?: string; tab?: string; view?: string };
+  /** `view` = kiểu xem trên đường dẫn (?view=list|sheet) — thiếu = Danh sách (OGS-16). */
+  initialQuery?: { f?: string; sort?: string; view?: string };
   /** Nguồn lead + nhóm khách — cột, bộ lọc, form khách. */
   leadOptions?: LeadOptions;
   /** Trường tuỳ chỉnh của khách + giá trị theo khách (customerId → fieldId → giá trị) — cột ẩn / hiện. */
@@ -118,27 +112,11 @@ export function CustomerList({ customers, members, spaceId, metrics = {}, showSa
   excelMeta?: CustomerExcelMeta | null;
   spaceKey?: string;
   can: CustomerListPermissions;
-  /** Người xem dùng được Kanban (EXC-2191) — có thì nhóm nút kiểu xem có "Kanban". */
-  canKanban?: boolean;
   /** Stage + Product line cho cột Sheet (EXC-2191); null = ẩn cột Stage, Product line chỉ xem. */
   crmLookups?: CustomerPageCrmLookups | null;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
-  // EXC-2178: tab Khách hàng (mọi contact không phải B2B, gồm Cơ thủ) | B2B — tìm kiếm / lọc chạy trong tab đang mở.
-  const [tab, setTab] = useState<CustomerListTab>(() => parseCustomerListTab(initialQuery?.tab));
-  // EXC-2194 (spec G1): khách vừa đổi Loại liên hệ trên Sheet sang tab kia vẫn ở chỗ cũ tới khi chuyển tab / tải lại,
-  // để người đang dán / kéo điền không bị nhảy dòng.
-  const [movedIds, setMovedIds] = useState<ReadonlySet<string>>(() => new Set());
-  const tabCustomers = useMemo(
-    () => (movedIds.size === 0 ? filterByCustomerListTab(customers, tab) : customers.filter((c) => customerListTabOf(c.contactType) === tab || movedIds.has(c.id))),
-    [customers, tab, movedIds],
-  );
-  const tabCounts = useMemo(() => {
-    const counts: Record<CustomerListTab, number> = { customer: 0, b2b: 0 };
-    for (const c of customers) counts[customerListTabOf(c.contactType)]++;
-    return counts;
-  }, [customers]);
   const [showCreate, setShowCreate] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -159,17 +137,6 @@ export function CustomerList({ customers, members, spaceId, metrics = {}, showSa
   const [confirmBulk, setConfirmBulk] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
 
-  // Giữ tab trên đường dẫn (tải lại / quay lại vẫn đúng tab); đổi tab thì bỏ chọn để không xoá nhầm khách của tab kia.
-  function switchTab(next: CustomerListTab) {
-    if (next === tab) return;
-    setTab(next);
-    setSelected(new Set());
-    setMovedIds(new Set());
-    const url = new URL(window.location.href);
-    if (next === "b2b") url.searchParams.set("tab", next);
-    else url.searchParams.delete("tab");
-    window.history.replaceState(null, "", url);
-  }
   const selection = useMemo<CustomerSelection | undefined>(
     () =>
       canBulkDelete
@@ -191,7 +158,6 @@ export function CustomerList({ customers, members, spaceId, metrics = {}, showSa
       people: members,
       canOn: (c) => canOnCustomer(can, c as Customer),
       onSaved: () => router.refresh(),
-      onTabMoved: (ids) => setMovedIds((prev) => new Set([...prev, ...ids])),
     }),
     [members, leadOptions, crmLookups, can, router],
   );
@@ -233,9 +199,6 @@ export function CustomerList({ customers, members, spaceId, metrics = {}, showSa
 
   return (
     <div className="space-y-3">
-      {/* Tab Khách hàng | B2B (EXC-2178) */}
-      <CustomerPageTabs active={tab} counts={tabCounts} onListTab={switchTab} />
-
       {/* Header */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full sm:w-[260px]">
@@ -283,8 +246,7 @@ export function CustomerList({ customers, members, spaceId, metrics = {}, showSa
       {/* Bảng khách + chỉ số bán hàng + lọc nhanh */}
       <CustomerListTable
         spaceId={spaceId}
-        customers={tabCustomers}
-        emptyText={tab === "b2b" ? B2B_EMPTY_TEXT : undefined}
+        customers={customers}
         metrics={metrics}
         showSales={showSales}
         today={today}
@@ -299,7 +261,6 @@ export function CustomerList({ customers, members, spaceId, metrics = {}, showSa
         onVisibleChange={setVisibleIds}
         selection={selection}
         sheet={sheet}
-        canKanban={canKanban}
         onOpen={(id) => openPanel(id)}
       />
 

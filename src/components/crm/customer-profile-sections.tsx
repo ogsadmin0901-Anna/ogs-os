@@ -1,45 +1,22 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { updateCustomerProfile, type CustomerProfile, type CustomerProfilePatch } from "@/actions/crm-customer-profile";
 import { createLeadSource } from "@/actions/crm-leads";
-import { LocationDialog } from "@/components/crm/location-dialog";
-import { Icon } from "@/components/sales/customer/customer-icons";
-import { Avatar, CollapsibleCard, FOCUS_RING } from "@/components/sales/customer/customer-ui";
+import { Avatar, FOCUS_RING } from "@/components/sales/customer/customer-ui";
 import { InlineField, InlineSelectField } from "@/components/sales/customer/inline-field";
 import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
-import {
-  CONTACT_TYPES,
-  DEFAULT_COUNTRY,
-  VN_PROVINCES,
-  contactTypeLabel,
-  formatLatLng,
-  googleMapsUrl,
-  type ContactType,
-} from "@/lib/crm/customer-profile";
+import { DEFAULT_COUNTRY, VN_PROVINCES } from "@/lib/crm/customer-profile";
 import { actionErrorMessage } from "@/lib/action-error";
 import { isSubmitEnter } from "@/lib/submit-enter";
 
-// Hồ sơ khách trên thẻ khách hàng:
-// · ProfileFields — chèn vào khối "Thông tin khách hàng": Loại liên hệ, Quốc gia, Tỉnh thành, Start Date, Người mang khách
-//   về, Điểm mạnh / Điểm yếu (sửa tại chỗ, lưu từng trường).
-// · LocationCard — "Vị trí (Maps)": bản đồ nhỏ + chọn / sửa vị trí + mở Google Maps.
-
-/** Màu nhãn Loại liên hệ: Khách hàng xanh lá · B2B cam (EXC-2178). */
-const CONTACT_TYPE_BADGE: Record<string, string> = {
-  CUSTOMER: "bg-emerald-50 text-emerald-700",
-  B2B: "bg-amber-50 text-amber-700",
-};
-
-const CustomerMap = dynamic(() => import("@/components/crm/customer-map").then((m) => m.CustomerMap), {
-  ssr: false,
-  loading: () => <div className="h-[180px] w-full animate-pulse rounded-lg bg-slate-100" />,
-});
+// Hồ sơ khách trên thẻ khách hàng — ProfileFields chèn vào khối "Thông tin khách hàng": Quốc gia, Tỉnh thành, Start Date,
+// Người mang khách về, Điểm mạnh / Điểm yếu (sửa tại chỗ, lưu từng trường). OGS-16: bỏ ô Loại liên hệ (B2B) và thẻ
+// "Vị trí (Maps)".
 
 type Member = { id: string; name: string; avatarUrl?: string | null };
 
@@ -78,19 +55,6 @@ export function ProfileFields({ customerId, profile, members, canEdit }: {
 
   return (
     <>
-      <InlineSelectField
-        label="Loại liên hệ"
-        emptyLabel="Chọn loại liên hệ"
-        value={profile.contactType}
-        options={CONTACT_TYPES.map((c) => ({ value: c.value, label: c.label }))}
-        canEdit={canEdit}
-        onSave={(v) => save({ contactType: v as ContactType })}
-        renderValue={(v) => (
-          <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${CONTACT_TYPE_BADGE[v] ?? CONTACT_TYPE_BADGE.CUSTOMER}`}>
-            {contactTypeLabel(v)}
-          </span>
-        )}
-      />
       <InlineField
         label="Quốc gia"
         emptyLabel={DEFAULT_COUNTRY}
@@ -154,62 +118,6 @@ export function ProfileFields({ customerId, profile, members, canEdit }: {
         renderValue={(v) => <span className="whitespace-pre-line">{v}</span>}
       />
     </>
-  );
-}
-
-export function LocationCard({ customerId, customerName, address, profile, canEdit }: {
-  customerId: string;
-  customerName: string;
-  address: string | null;
-  profile: CustomerProfile;
-  canEdit: boolean;
-}) {
-  const save = useSaveProfile(customerId);
-  const [open, setOpen] = useState(false);
-  const point = profile.latitude != null && profile.longitude != null ? { lat: profile.latitude, lng: profile.longitude } : null;
-
-  return (
-    <CollapsibleCard
-      id="location"
-      title="Vị trí (Maps)"
-      icon={<Icon name="pin" size={14} />}
-      mobileCollapsed
-      bodyClassName="px-4 pb-4 pt-0"
-      action={
-        canEdit ? (
-          <button type="button" onClick={() => setOpen(true)} className={`rounded px-1.5 py-0.5 text-[12px] font-semibold text-blue-700 hover:bg-blue-50 ${FOCUS_RING}`}>
-            {point ? "Sửa" : "Đặt vị trí"}
-          </button>
-        ) : undefined
-      }
-    >
-      {point ? (
-        <div className="space-y-2">
-          <div className="relative">
-            <CustomerMap points={[{ id: customerId, ...point, label: customerName, sub: address ?? undefined }]} className="h-[180px]" />
-            {canEdit && (
-              <button
-                type="button"
-                onClick={() => setOpen(true)}
-                aria-label="Sửa vị trí trên bản đồ"
-                className="absolute inset-0 z-10 cursor-pointer rounded-lg bg-transparent transition-colors hover:bg-slate-900/5"
-              />
-            )}
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
-            <span className="font-mono text-slate-600">{formatLatLng(point)}</span>
-            <a href={googleMapsUrl(point)} target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-700 hover:underline">
-              Mở Google Maps ↗
-            </a>
-          </div>
-        </div>
-      ) : (
-        <p className="py-1 text-[12px] text-slate-500">
-          Chưa có vị trí.{canEdit ? " Bấm “Đặt vị trí” để ghim khách trên bản đồ hoặc dán link Google Maps." : ""}
-        </p>
-      )}
-      {open && <LocationDialog title={customerName} initial={point} defaultAddress={address} onClose={() => setOpen(false)} onSave={(v) => save({ location: v }, v ? "Đã lưu vị trí" : "Đã xoá vị trí")} />}
-    </CollapsibleCard>
   );
 }
 

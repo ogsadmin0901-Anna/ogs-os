@@ -65,7 +65,7 @@ const DEFAULT_ITEMS: readonly SpaceMenuItem[] = [
   { code: "settings", label: "Settings", suffix: "/settings" },
 ];
 
-/** Menu space CRM: Khách hàng (Danh sách / Sheet / Kanban / Bản đồ), Chiến dịch, Pipeline + Sheets (cùng dữ liệu deal), Dashboard. */
+/** Menu space CRM: Khách hàng (Danh sách / Sheet), Chiến dịch, Pipeline + Sheets (cùng dữ liệu deal), Dashboard. */
 const CRM_ITEMS: readonly SpaceMenuItem[] = [
   { code: "backlog", label: "Backlog", suffix: "" },
   { code: "customers", label: "Khách hàng", suffix: "/customers" },

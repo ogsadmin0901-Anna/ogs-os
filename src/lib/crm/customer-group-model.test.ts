@@ -6,21 +6,10 @@ import {
   groupSelectOptions,
   isDuplicateGroupName,
   namesLogValue,
-  productLineChips,
   sameIdSet,
   sortNamesVi,
   uniqueIds,
 } from "./customer-group-model";
-
-test("productLineChips: 5 line → hiện 3 chip và +2 (AC2)", () => {
-  assert.deepEqual(productLineChips(["A", "B", "C", "D", "E"]), { shown: ["A", "B", "C"], more: 2 });
-});
-
-test("productLineChips: ≤ 3 line → hiện hết, không có +n; rỗng → không hiện gì", () => {
-  assert.deepEqual(productLineChips(["A", "B"]), { shown: ["A", "B"], more: 0 });
-  assert.deepEqual(productLineChips(["A", "B", "C"]), { shown: ["A", "B", "C"], more: 0 });
-  assert.deepEqual(productLineChips([]), { shown: [], more: 0 });
-});
 
 test("sortNamesVi: sắp ABC tiếng Việt, không đổi mảng gốc", () => {
   const src = ["Vải", "Bàn", "Đèn", "Cơ"];

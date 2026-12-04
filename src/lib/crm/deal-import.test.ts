@@ -61,7 +61,7 @@ test("gợi ý ghép stage + mốc lịch sử", () => {
   assert.equal(importMilestones("LEAD", { leadDate: "2026-10-04", depositDate: null, setupDate: null }).qualifiedAt, null);
 });
 
-test("cột Loại liên hệ (EXC-2178): B2B → khách mới là B2B; trống / chữ lạ → null, vẫn ghi vào mô tả", () => {
+test("cột Loại liên hệ (OGS-16): không lỗi, không đổi loại khách — chỉ ghi chú vào mô tả deal", () => {
   const r = parseDealImport([
     ["Tên deal", "Khách hàng", "Loại liên hệ"],
     ["Deal 1", "CTV Minh", "B2B"],
@@ -69,7 +69,7 @@ test("cột Loại liên hệ (EXC-2178): B2B → khách mới là B2B; trống 
     ["Deal 3", "Anh B", "Đại lý"],
   ]);
   assert.equal(r.fileError, null);
-  assert.deepEqual(r.rows.map((x) => x.contactType), ["B2B", null, null]);
+  assert.deepEqual(r.ignoredHeaders, []);
+  assert.ok(r.rows.every((x) => !("contactType" in x) && x.errors.length === 0));
   assert.match(r.rows[0].description ?? "", /Loại liên hệ: B2B/);
-  assert.equal(r.rows[2].errors.length, 0);
 });

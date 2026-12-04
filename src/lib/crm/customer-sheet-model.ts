@@ -1,19 +1,15 @@
 // Sheet khách hàng (EXC-2027, spec mục 6–9) — luật THUẦN dùng chung cho lưới trên trình duyệt và action lưu theo lô:
 // cột nào sửa được + kiểu ô, giá trị đang lưu của 1 ô, chữ hiện trên ô, đọc chữ người dùng gõ / dán, quyền từng ô,
-// nhớ chế độ Danh sách / Sheet. Test: customer-sheet-model.test.ts.
+// lưu theo lô. Test: customer-sheet-model.test.ts.
 import { customFieldColumnKey, customFieldIdOfColumn, formatCustomFieldCell, type CustomerColumnDef } from "@/lib/crm/customer-list-columns";
 import { normalizePhone, parseDateCell } from "@/lib/crm/customer-excel";
 import type { CustomerCan } from "@/lib/crm/customer-permissions";
 import { parseSheetNumber } from "@/lib/sheet/sheet-number";
 import { groupSelectOptions, sortNamesVi, uniqueIds, type GroupRef } from "@/lib/crm/customer-group-model";
 import { isCustomerLinkField, normalizeCustomerLink } from "@/lib/crm/customer-links";
-import { CONTACT_TYPES, contactTypeLabel, customerListTabOf, parseContactTypeCell } from "@/lib/crm/customer-profile";
 
-/**
- * text = ô chữ · select = chọn 1 · multi = chọn nhiều · readonly = chỉ xem (cột tính ra / sửa ở trang khách) ·
- * location = vị trí trên bản đồ (EXC-2219): không gõ / dán / kéo điền, bấm ô mở hộp chọn vị trí, lưu như trang khách.
- */
-export type SheetCellKind = "text" | "select" | "multi" | "readonly" | "location";
+/** text = ô chữ · select = chọn 1 · multi = chọn nhiều · readonly = chỉ xem (cột tính ra / sửa ở trang khách). */
+export type SheetCellKind = "text" | "select" | "multi" | "readonly";
 
 /** Cột sửa được trên Sheet → trường của khách (server action nhận đúng các key này + "cf:<id>"). */
 export const SHEET_BASIC_COLUMNS = {
@@ -31,11 +27,10 @@ export const SHEET_BASIC_COLUMNS = {
 export const SHEET_PROFILE_COLUMNS = { country: 100, province: 100, strengths: 5000, weaknesses: 5000 } as const;
 
 /**
- * Cột CRM sửa được trên Sheet (EXC-2191) — cùng luật với panel Kanban: Nhóm khách (chọn 1), Product line (chọn nhiều — giá
- * trị = id sản phẩm nối bằng dấu phẩy), Stage khách hàng (chọn 1, không để trống — như moveCustomerStage).
- * EXC-2194: Loại liên hệ (chọn 1 trong CONTACT_TYPES, không để trống — cột NOT NULL, tab Khách hàng / B2B lọc theo nó).
+ * Cột CRM sửa được trên Sheet (EXC-2191): Nhóm khách (chọn 1), Product line (chọn nhiều — giá trị = id sản phẩm nối bằng
+ * dấu phẩy), Stage khách hàng (chọn 1, không để trống — như moveCustomerStage).
  */
-export const SHEET_CRM_COLUMNS = ["customerGroup", "productLines", "stage", "contactType"] as const;
+export const SHEET_CRM_COLUMNS = ["customerGroup", "productLines", "stage"] as const;
 export type SheetCrmColumn = (typeof SHEET_CRM_COLUMNS)[number];
 
 export type SheetBasicColumn = keyof typeof SHEET_BASIC_COLUMNS;
@@ -51,8 +46,8 @@ export const isWritableSheetColumn = (key: string): boolean =>
   isCrmColumn(key) ||
   isCustomerLinkField(key) ||
   customFieldIdOfColumn(key) !== null;
-/** Cột không được để trống (Tên, Stage, Loại liên hệ): xoá vùng bỏ qua cột này thay vì báo lỗi từng ô. */
-export const isRequiredColumn = (key: string): boolean => key === "name" || key === "stage" || key === "contactType";
+/** Cột không được để trống (Tên, Stage): xoá vùng bỏ qua cột này thay vì báo lỗi từng ô. */
+export const isRequiredColumn = (key: string): boolean => key === "name" || key === "stage";
 
 /** Danh sách id Product line → giá trị ô: bỏ trùng, sắp theo id (so 2 giá trị không phụ thuộc thứ tự tick); rỗng → null. */
 export function productLineValue(ids: readonly string[]): string | null {
@@ -91,9 +86,9 @@ export interface SheetColumn {
 const WIDTH: Record<string, number> = {
   name: 220, phone: 130, owner: 160, leadSource: 150, tags: 180, email: 200, company: 180, address: 220,
   notes: 240, strengths: 200, weaknesses: 200, lastTouch: 140, createdAt: 120, code: 110,
-  customerGroup: 160, productLines: 220, stage: 160, contactType: 140, facebookUrl: 220, googleMapsUrl: 220, location: 220,
+  customerGroup: 160, productLines: 220, stage: 160, facebookUrl: 220, googleMapsUrl: 220,
 };
-const CRM_KIND: Record<SheetCrmColumn, SheetCellKind> = { customerGroup: "select", productLines: "multi", stage: "select", contactType: "select" };
+const CRM_KIND: Record<SheetCrmColumn, SheetCellKind> = { customerGroup: "select", productLines: "multi", stage: "select" };
 const LONG_TEXT = new Set(["address", "notes", "strengths", "weaknesses"]);
 
 function fieldKind(type: string): SheetCellKind {
@@ -120,9 +115,7 @@ export function buildSheetColumns(shown: readonly CustomerColumnDef[], fields: r
       out.push({ key: "leadSource", label: "Nguồn lead", kind: "select", width: WIDTH.leadSource });
       continue;
     }
-    const kind: SheetCellKind = col.key === "location"
-      ? "location"
-      : isCrmColumn(col.key)
+    const kind: SheetCellKind = isCrmColumn(col.key)
       ? CRM_KIND[col.key]
       : col.key === "owner" ? "select" : col.key === "tags" ? "multi"
       : isBasicColumn(col.key) || isProfileColumn(col.key) || isCustomerLinkField(col.key) ? "text" : "readonly";
@@ -156,11 +149,6 @@ export interface SheetCustomer {
   /** EXC-2195 — Link Facebook / Link Google Maps. */
   facebookUrl?: string | null;
   googleMapsUrl?: string | null;
-  /** EXC-2194 — CUSTOMER / B2B. */
-  contactType?: string | null;
-  /** EXC-2219 — ghim trên bản đồ (null = chưa đặt). */
-  latitude?: number | null;
-  longitude?: number | null;
 }
 
 /** Danh mục để đổi id ↔ chữ của ô chọn. */
@@ -172,7 +160,7 @@ export interface SheetLookups {
   groups?: readonly GroupRef[];
   /** Danh mục Product line; không có → ô chỉ có tên đang lưu. */
   productLines?: readonly { id: string; name: string }[];
-  /** Stage theo thứ tự cột Kanban; không có → người xem không dùng được Kanban (không có cột Stage). */
+  /** Stage theo thứ tự cài đặt; không có → người xem không dùng được Stage (không có cột Stage). */
   stages?: readonly { id: string; name: string }[];
 }
 
@@ -191,9 +179,7 @@ export function storedValue(c: SheetCustomer, key: string, fieldValues: Readonly
               ? c.customerStageId
               : key === "productLines"
                 ? productLineValue((c.productLines ?? []).map((p) => p.productId))
-                : key === "contactType"
-                  ? c.contactType
-                  : isBasicColumn(key) || isProfileColumn(key) || isCustomerLinkField(key)
+                : isBasicColumn(key) || isProfileColumn(key) || isCustomerLinkField(key)
             ? (c as unknown as Record<string, string | null | undefined>)[key]
             : null;
   return v == null || v === "" ? null : v;
@@ -235,14 +221,12 @@ export function displayValue(col: SheetColumn, value: string | null, lookups: Sh
       return lookups.stages?.find((st) => st.id === value)?.name ?? "";
     case "productLines":
       return productLineNames(value, lookups, current).join(", ");
-    case "contactType":
-      return contactTypeLabel(value) || value;
     default:
       return value;
   }
 }
 
-/** Tên Product line của ô (ABC tiếng Việt như thẻ Kanban); id không có trong danh mục → tên đang lưu của khách. */
+/** Tên Product line của ô (ABC tiếng Việt); id không có trong danh mục → tên đang lưu của khách. */
 export function productLineNames(value: string | null, lookups: SheetLookups, current?: SheetCustomer): string[] {
   const names: string[] = [];
   for (const id of productLineIds(value)) {
@@ -308,9 +292,6 @@ export function cellOptions(col: SheetColumn, lookups: SheetLookups, current: st
       return (lookups.stages ?? []).map((st) => ({ value: st.id, label: st.name }));
     case "productLines":
       return (lookups.productLines ?? []).map((p) => ({ value: p.id, label: p.name }));
-    case "contactType":
-      // Không có lựa chọn trống (như Stage).
-      return CONTACT_TYPES.map((t) => ({ value: t.value, label: t.label }));
     default:
       return [];
   }
@@ -324,19 +305,6 @@ export type ParsedCell = { ok: true; value: string | null; warning?: string } | 
 export const STAGE_REQUIRED = "Stage khách hàng không được để trống — chọn một stage";
 /** Câu báo khi lưu Stage lỗi (spec EXC-2191 mục 7). */
 export const stageSaveFailed = (customerName: string) => `Chưa đổi được stage của ${customerName}, thử lại`;
-
-export const CONTACT_TYPE_REQUIRED = "Loại liên hệ không được để trống — chọn Khách hàng hoặc B2B";
-export const CONTACT_TYPE_INVALID = "Loại liên hệ chỉ nhận Khách hàng hoặc B2B";
-
-/**
- * Câu báo khi ô Loại liên hệ đổi làm khách sang tab kia (EXC-2194 mục 2, AC3) — dòng vẫn ở chỗ cũ tới khi tải lại /
- * chuyển tab. Không đổi tab → null.
- */
-export function contactTypeMoveNotice(oldType: string | null | undefined, newType: string | null | undefined, count = 1): string | null {
-  if (!newType || customerListTabOf(oldType) === customerListTabOf(newType)) return null;
-  const tab = customerListTabOf(newType) === "b2b" ? "B2B" : "Khách hàng";
-  return count > 1 ? `Đã chuyển ${count} khách sang tab ${tab}` : `Đã chuyển sang tab ${tab}`;
-}
 
 export const NO_SUCH_OPTION = "Không có lựa chọn này";
 const norm = (s: string) => s.normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
@@ -357,15 +325,8 @@ const CHECKBOX_FALSE = new Set(["không", "khong", "false", "0", "no", "sai"]);
 export function parseCellText(col: SheetColumn, raw: string, lookups: SheetLookups, current: string | null = null): ParsedCell {
   const text = raw.trim();
   if (col.kind === "readonly") return { ok: false, error: "Cột này không sửa được" };
-  if (col.kind === "location") return { ok: false, error: SHEET_LOCATION_HINT };
   if (col.key === "name") return text ? { ok: true, value: text } : { ok: false, error: "Tên khách hàng không được để trống" };
   if (col.key === "stage" && !text) return { ok: false, error: STAGE_REQUIRED };
-  if (col.key === "contactType") {
-    // Spec EXC-2194 AC2: xoá ô thì giữ giá trị cũ; nhận nhãn hoặc mã như ô Excel (không phân biệt dấu / hoa thường).
-    if (!text) return current ? { ok: true, value: current } : { ok: false, error: CONTACT_TYPE_REQUIRED };
-    const type = parseContactTypeCell(text);
-    return type ? { ok: true, value: type } : { ok: false, error: CONTACT_TYPE_INVALID };
-  }
   if (!text) return { ok: true, value: null };
   if (isCustomerLinkField(col.key)) return normalizeCustomerLink(text);
   if (col.key === "productLines") return parseProductLines(text, cellOptions(col, lookups, current));
@@ -445,12 +406,6 @@ export const SHEET_NO_EDIT = "Bạn chưa có quyền sửa khách này — nh�
 export const SHEET_NO_REASSIGN = "Đổi PIC cần quyền “Sửa khách hàng của người khác” — nhờ Quản lý space";
 export const SHEET_COMPUTED = "Cột này hệ thống tự tính — không sửa được";
 export const SHEET_PANEL_ONLY = "Cột này sửa trong trang chi tiết khách";
-/** Ô Vị trí không nhận chữ gõ / dán (spec EXC-2219 mục 7). */
-export const SHEET_LOCATION_HINT = "Bấm vào ô Vị trí để chọn trên bản đồ";
-
-/** Ô chỉ đổi qua hộp thoại (Vị trí — EXC-2219) — dán / kéo điền / xoá vùng / gõ chữ bỏ qua ô này. */
-export const isPickerOnlyColumn = (col: Pick<SheetColumn, "kind">): boolean => col.kind === "location";
-
 /** Lý do ô chỉ xem (null = sửa được). */
 export function cellLockReason(col: SheetColumn, can: CustomerCan): string | null {
   if (col.kind === "readonly") return COMPUTED_COLUMNS.has(col.key) ? SHEET_COMPUTED : SHEET_PANEL_ONLY;
@@ -495,11 +450,3 @@ export function phoneConflict(
   const other = taken.get(key);
   return other && other.id !== customerId ? other.name : null;
 }
-
-// ---------- Nhớ chế độ Danh sách / Sheet ----------
-
-export type CustomerView = "list" | "sheet";
-
-/** localStorage — tách theo space và người dùng (spec mục 6, G3). */
-export const customerViewStorageKey = (spaceId: string, userId: string) => `crm.customers.view:${spaceId}:${userId}`;
-export const parseCustomerView = (raw: string | null | undefined): CustomerView => (raw === "sheet" ? "sheet" : "list");

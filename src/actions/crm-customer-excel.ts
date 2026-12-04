@@ -9,7 +9,6 @@ import { assertSpaceAccess } from "@/lib/authz";
 import { userHasPermission } from "@/lib/permissions";
 import { parseInput } from "@/lib/validations/goal";
 import { nextCode } from "@/lib/crm/codes";
-import { contactTypeLabel } from "@/lib/crm/customer-profile";
 import { getCustomerListMetrics } from "@/actions/crm-customer-metrics";
 import { loadCustomerPolicy, type SpaceCustomerPolicy } from "@/lib/crm/customer-access";
 import { humanUserWhere } from "@/lib/system-users";
@@ -209,7 +208,7 @@ export async function commitCustomerImport(spaceId: string, table: string[][], m
       async (tx) => {
         for (const { row, status } of batch) {
           const d = row.data;
-          const fields = { name: d.name, phone: d.phone, email: d.email, company: d.company, address: d.address, province: d.province, contactType: d.contactType, tags: d.tags, notes: d.notes, leadSourceId: d.leadSourceId, ownerId: d.ownerId };
+          const fields = { name: d.name, phone: d.phone, email: d.email, company: d.company, address: d.address, province: d.province, tags: d.tags, notes: d.notes, leadSourceId: d.leadSourceId, ownerId: d.ownerId };
           // Ô trống không ghi đè (undefined = giữ nguyên).
           const provided = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined && v !== null && v !== "")) as Record<string, string>;
           let customerId: string;
@@ -291,7 +290,7 @@ export async function exportCustomers(spaceId: string, customerIds: string[] | n
     db.crmCustomer.findMany({
       where: { spaceId: sid, ...(ids ? { id: { in: ids } } : {}) },
       select: {
-        id: true, code: true, name: true, phone: true, email: true, company: true, address: true, province: true, contactType: true, tags: true, notes: true, createdAt: true,
+        id: true, code: true, name: true, phone: true, email: true, company: true, address: true, province: true, tags: true, notes: true, createdAt: true,
         leadSource: { select: { name: true } },
         owner: { select: { username: true } },
         customFieldValues: { select: { customFieldId: true, value: true } },
@@ -316,7 +315,7 @@ export async function exportCustomers(spaceId: string, customerIds: string[] | n
     const values = new Map(c.customFieldValues.map((v) => [v.customFieldId, v.value]));
     const std: Record<string, string> = {
       code: c.code ?? "", name: c.name, phone: c.phone ?? "", email: c.email ?? "", company: c.company ?? "", address: c.address ?? "", province: c.province ?? "",
-      contactType: contactTypeLabel(c.contactType), source: c.leadSource?.name ?? "", owner: c.owner?.username ?? "",
+      source: c.leadSource?.name ?? "", owner: c.owner?.username ?? "",
       tags: c.tags ?? "", notes: c.notes ?? "",
     };
     return [

@@ -4,7 +4,7 @@ import { requireAuth } from "@/lib/require-auth";
 import { withoutSystemUsers } from "@/lib/system-users-server";
 import type { CrmPerson } from "@/components/crm/crm-page-utils";
 
-/** Người xem + thành viên space (không bot / admin) cho ô PIC, lọc sale của trang Khách hàng (Kanban / Bản đồ). */
+/** Người xem + thành viên space (không bot / admin) cho ô PIC của trang chi tiết khách. */
 export async function loadCrmPeople(spaceId: string): Promise<{ me: CrmPerson; members: CrmPerson[] }> {
   const [session, people] = await Promise.all([requireAuth(), getSpaceMembers(spaceId).then(withoutSystemUsers)]);
   return {

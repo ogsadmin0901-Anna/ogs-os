@@ -15,7 +15,6 @@ import {
 } from "@/lib/crm/customer-access";
 import { customerDeniedMessage, defaultCustomerOwner } from "@/lib/crm/customer-permissions";
 import { nextCode } from "@/lib/crm/codes";
-import { customerListTabOf, type CustomerListTab } from "@/lib/crm/customer-profile";
 import { parseInput } from "@/lib/validations/goal";
 import { asLogValue, CUSTOMER_FIELDS, customerCreateSchema, customerExtrasSchema, customerPatchSchema, toCustomerPatch } from "@/lib/crm/customer-patch";
 import {
@@ -148,19 +147,6 @@ export async function getCustomers(spaceId: string, filters?: { search?: string;
     orderBy: { createdAt: "desc" },
   });
   return rows.map(({ _count, ...c }) => ({ ...c, _count: { deals: _count.workItems } }));
-}
-
-/**
- * Số khách theo tab Khách hàng / B2B (EXC-2191) — cho số trên thanh tab khi đang xem Kanban (không nạp cả danh sách).
- * Cùng quyền đọc với getCustomers; không đọc được space → 0.
- */
-export async function getCustomerTabCounts(spaceId: string): Promise<Record<CustomerListTab, number>> {
-  const counts: Record<CustomerListTab, number> = { customer: 0, b2b: 0 };
-  const session = await canReadSpace(spaceId);
-  if (!session) return counts;
-  const rows = await db.crmCustomer.groupBy({ by: ["contactType"], where: { spaceId }, _count: { _all: true } });
-  for (const r of rows) counts[customerListTabOf(r.contactType)] += r._count._all;
-  return counts;
 }
 
 /** Nguồn lead phải thuộc đúng space của khách (chặn gắn chéo space). */

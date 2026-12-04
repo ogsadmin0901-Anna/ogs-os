@@ -41,7 +41,6 @@ const ROUTE_LABELS = new Map<string, string>(
     // CRM (khách hàng là trung tâm — docs/crm-sales/DESIGN.md)
     "pipeline-stages": "Pipeline Stages",
     "customer-stages": "Stage khách hàng",
-    "customer-kanban": "Kanban khách hàng",
     "customer-fields": "Customer Fields",
     "customer-groups": "Nhóm khách hàng",
     "lead-sources": "Nguồn lead",

@@ -3,8 +3,6 @@
 // Sheet khách hàng (EXC-2027): sửa ngay trên ô như Google Sheet — chọn vùng, phím, chép / dán (cả từ Excel / Google Sheet),
 // kéo góc điền xuống, Ctrl+Z hoàn tác 1 bước. Chỉ vẽ các dòng đang thấy (hàng nghìn khách vẫn cuộn mượt). Dòng, cột,
 // bộ lọc do CustomerListTable đưa vào; luật ô ở src/lib/crm/customer-sheet-model.ts; lưu qua updateCustomerCells.
-// EXC-2219: ô Vị trí không gõ / dán / kéo điền — bấm ô (hoặc nhấp đúp / F2 / gõ phím) mở hộp chọn vị trí của trang khách,
-// lưu qua updateCustomerProfile (cùng quyền + lịch sử với thẻ "Vị trí (Maps)").
 import {
   useCallback,
   useEffect,
@@ -19,26 +17,20 @@ import {
   type RefObject,
 } from "react";
 import { flushSync } from "react-dom";
-import { Loader2, Lock, MapPin } from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { updateCustomerCells, type SheetCellResult } from "@/actions/crm-customer-sheet";
-import { updateCustomerProfile } from "@/actions/crm-customer-profile";
-import { LocationDialog } from "@/components/crm/location-dialog";
 import type { CustomerListItem } from "@/components/sales/customer/customer-list-table";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
 import { actionErrorMessage, isActionError } from "@/lib/action-error";
 import type { CustomerCan } from "@/lib/crm/customer-permissions";
-import { customerListTabOf, type LatLng } from "@/lib/crm/customer-profile";
-import { LOCATION_EMPTY, customerPoint, locationCellText } from "@/lib/crm/customer-map-model";
 import {
   cellLockReason,
   cellOptions,
   chunkCells,
-  contactTypeMoveNotice,
   displayValue,
   editText,
-  isPickerOnlyColumn,
   isRequiredColumn,
   parseCellText,
   productLineIds,
@@ -92,11 +84,6 @@ export interface CustomerSheetProps {
   onOpen: (id: string) => void;
   /** Đã lưu xong ít nhất 1 ô → tải lại dữ liệu trang (panel khách thấy giá trị mới). */
   onSaved: () => void;
-  /**
-   * EXC-2194: khách vừa đổi Loại liên hệ sang tab kia (Khách hàng ↔ B2B) — gọi TRƯỚC onSaved để trang giữ dòng ở chỗ cũ
-   * tới khi tải lại / chuyển tab (không nhảy dòng khi đang dán / kéo điền).
-   */
-  onTabMoved?: (customerIds: string[]) => void;
 }
 
 type CellState = { value: string | null; raw: string; status: "saving" | "saved" | "error"; error?: string };
@@ -128,7 +115,7 @@ function posFromEvent(target: EventTarget | null): CellPos | null {
 const NO_MATCH_TEXT = "Không có khách hàng nào khớp.";
 
 export function CustomerSheet(props: CustomerSheetProps) {
-  const { spaceId, rows, columns, fieldValues, lookups, people, tagChoices, canOn, readonlyText, onOpen, onSaved, onTabMoved, emptyText = NO_MATCH_TEXT } = props;
+  const { spaceId, rows, columns, fieldValues, lookups, people, tagChoices, canOn, readonlyText, onOpen, onSaved, emptyText = NO_MATCH_TEXT } = props;
   const gridRef = useRef<HTMLTableElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [rawSelection, setSelection] = useState<Selection | null>(null);
@@ -138,9 +125,6 @@ export function CustomerSheet(props: CustomerSheetProps) {
   const [view, setView] = useState({ top: 0, height: 600 });
   const undoRef = useRef<UndoStep | null>(null);
   const [pendingClear, setPendingClear] = useState<{ items: CellInput[]; cells: number; customers: number } | null>(null);
-  // Hộp chọn vị trí đang mở cho khách nào + vị trí vừa lưu (hiện ngay, tới khi trang tải lại có giá trị mới).
-  const [locating, setLocating] = useState<CustomerListItem | null>(null);
-  const [savedPoints, setSavedPoints] = useState<Record<string, LatLng | null>>({});
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -171,46 +155,18 @@ export function CustomerSheet(props: CustomerSheetProps) {
     },
     [cells, fieldValues],
   );
-  const pointOf = useCallback(
-    (customer: CustomerListItem): LatLng | null =>
-      customer.id in savedPoints ? savedPoints[customer.id] : customerPoint(customer),
-    [savedPoints],
-  );
   const textAt = useCallback(
     (r: number, c: number): string => {
       const row = rows[r];
       const col = columns[c];
       if (!row || !col) return "";
-      if (col.kind === "location") {
-        const p = pointOf(row);
-        return locationCellText({ address: row.address, latitude: p?.lat ?? null, longitude: p?.lng ?? null });
-      }
       const st = cells[keyOf(row.id, col.key)];
       if (st?.status === "error") return st.raw;
       if (col.kind === "readonly") return readonlyText(row, col.key);
       return displayValue(col, effective(row, col), lookups, row);
     },
-    [rows, columns, cells, readonlyText, effective, lookups, pointOf],
+    [rows, columns, cells, readonlyText, effective, lookups],
   );
-
-  // Trang đã tải lại có đúng vị trí vừa lưu → bỏ bản tạm.
-  useEffect(() => {
-    setSavedPoints((prev) => {
-      const byId = new Map(rows.map((r) => [r.id, r]));
-      let changed = false;
-      const next: Record<string, LatLng | null> = {};
-      for (const [id, p] of Object.entries(prev)) {
-        const cur = byId.get(id);
-        const stored = cur ? customerPoint(cur) : null;
-        if (!cur || (stored?.lat ?? null) === (p?.lat ?? null) && (stored?.lng ?? null) === (p?.lng ?? null)) {
-          changed = true;
-          continue;
-        }
-        next[id] = p;
-      }
-      return changed ? next : prev;
-    });
-  }, [rows]);
 
   // Ô đã lưu mà dữ liệu trang đã có giá trị đó (sau khi tải lại) → bỏ bản tạm.
   useEffect(() => {
@@ -296,8 +252,6 @@ export function CustomerSheet(props: CustomerSheetProps) {
       let saved = 0;
       const failedKeys: string[] = [];
       let firstError = "";
-      const oldOf = new Map(writes.map((w, i) => [w, step.cells[i].old]));
-      const moved: { customerId: string; old: string | null; next: string | null }[] = [];
       for (const chunk of chunkCells(writes)) {
         let results: SheetCellResult[];
         try {
@@ -318,8 +272,6 @@ export function CustomerSheet(props: CustomerSheetProps) {
           const r = byKey.get(keyOf(w.customer.id, w.col.key));
           if (r?.ok) {
             saved++;
-            const old = oldOf.get(w) ?? null;
-            if (w.col.key === "contactType" && contactTypeMoveNotice(old, w.value)) moved.push({ customerId: w.customer.id, old, next: w.value });
           } else {
             failedKeys.push(keyOf(w.customer.id, w.col.key));
             firstError ||= r?.error ?? SHEET_RETRY;
@@ -349,18 +301,9 @@ export function CustomerSheet(props: CustomerSheetProps) {
       } else if (!opts.summary && failedKeys.length > 0) {
         toast.error(firstError);
       }
-      if (moved.length > 0) {
-        onTabMoved?.(moved.map((m) => m.customerId));
-        // Spec EXC-2194 AC3: "Đã chuyển sang tab B2B" / "Đã chuyển sang tab Khách hàng" — gộp theo tab đích khi đổi nhiều dòng.
-        for (const tab of ["b2b", "customer"] as const) {
-          const group = moved.filter((m) => customerListTabOf(m.next) === tab);
-          const notice = group.length ? contactTypeMoveNotice(group[0].old, group[0].next, group.length) : null;
-          if (notice) toast.success(notice);
-        }
-      }
       if (saved > 0) onSaved();
     },
-    [effective, spaceId, onSaved, onTabMoved],
+    [effective, spaceId, onSaved],
   );
 
   /** Kiểm quyền + đọc từng ô rồi lưu. `multi` = dán / kéo điền / xoá vùng (có câu tổng kết). */
@@ -376,8 +319,6 @@ export function CustomerSheet(props: CustomerSheetProps) {
         const row = rows[item.r];
         const col = columns[item.c];
         if (!row || !col) continue;
-        // Ô Vị trí chỉ đổi qua hộp chọn (EXC-2219) → dán / kéo điền / xoá vùng bỏ qua, như cột chỉ xem.
-        if (isPickerOnlyColumn(col)) continue;
         const lock = cellLockReason(col, canOn(row));
         if (lock) {
           // Cột chỉ xem: bỏ qua, không tính lỗi (spec mục 9). Khách không được sửa: báo không có quyền.
@@ -483,13 +424,8 @@ export function CustomerSheet(props: CustomerSheetProps) {
         return false;
       }
       scrollToCell(pos);
-      if (isPickerOnlyColumn(col)) {
-        // Không gõ chữ vào ô Vị trí (spec mục 7) — mở hộp chọn vị trí thay cho ô sửa.
-        setLocating(row);
-        return false;
-      }
       const st = cells[keyOf(row.id, col.key)];
-      const kind: Editing["kind"] = typed !== undefined || col.kind === "text" || col.kind === "readonly" || col.kind === "location" ? "text" : col.kind;
+      const kind: Editing["kind"] = typed !== undefined || col.kind === "text" || col.kind === "readonly" ? "text" : col.kind;
       const initial =
         typed !== undefined ? typed : st?.status === "error" ? st.raw : col.kind === "text" ? editText(col, effective(row, col)) : displayValue(col, effective(row, col), lookups, row);
       setEditing({ r: pos.r, c: pos.c, kind, initial, mode });
@@ -687,30 +623,6 @@ export function CustomerSheet(props: CustomerSheetProps) {
       onOpen(customerId);
     }, OPEN_DELAY_MS);
   }
-
-  /** Bấm ô Vị trí: chọn ô rồi mở hộp chọn (ô bị khoá thì báo lý do như ô khác). */
-  function openLocation(pos: CellPos) {
-    select(singleSelection(pos));
-    startEdit(pos, "edit");
-  }
-
-  /** Lỗi → báo, ném lại để hộp chọn vẫn mở và ô giữ vị trí cũ (spec mục 7). */
-  async function saveLocation(customer: CustomerListItem, value: LatLng | null) {
-    try {
-      await updateCustomerProfile(customer.id, { location: value });
-    } catch (err) {
-      toast.error(actionErrorMessage(err, "Chưa lưu được vị trí — thử lại"));
-      throw err;
-    }
-    setSavedPoints((prev) => ({ ...prev, [customer.id]: value }));
-    toast.success(value ? `Đã lưu vị trí của ${customer.name}` : `Đã xoá vị trí của ${customer.name}`);
-    onSaved();
-  }
-
-  const closeLocation = useCallback(() => {
-    setLocating(null);
-    refocusGrid();
-  }, [refocusGrid]);
 
   function onDoubleClick(e: ReactMouseEvent<HTMLTableElement>) {
     if (openTimer.current) {
@@ -930,8 +842,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
                       inPreview={preview !== null && inRange(preview, r, c)}
                       editing={editing?.r === r && editing.c === c}
                       renderEditor={(td) => editorFor(r, c, row, col, td)}
-                      onOpen={(e) => openLater(e, { r, c }, row.id)}
-                      onLocate={() => openLocation({ r, c })} />
+                      onOpen={(e) => openLater(e, { r, c }, row.id)} />
                   ))}
                 </tr>
               );
@@ -944,15 +855,6 @@ export function CustomerSheet(props: CustomerSheetProps) {
       <p className="text-[11px] text-slate-500">
         Nhấp đúp hoặc F2 để sửa · Enter / Tab lưu, Esc huỷ · Ctrl+C / Ctrl+V chép, dán (cả từ Excel, Google Sheet) · kéo chấm xanh ở góc ô để điền xuống · Ctrl+Z hoàn tác lần vừa sửa
       </p>
-      {locating && (
-        <LocationDialog
-          title={locating.name}
-          initial={pointOf(locating)}
-          defaultAddress={locating.address}
-          onClose={closeLocation}
-          onSave={(value) => saveLocation(locating, value)}
-        />
-      )}
       <ConfirmDialog
         open={pendingClear !== null}
         variant="danger"
@@ -967,7 +869,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
   );
 }
 
-function SheetCell({ r, c, col, text, state, locked, inSel, active, handle, inPreview, editing, renderEditor, onOpen, onLocate }: {
+function SheetCell({ r, c, col, text, state, locked, inSel, active, handle, inPreview, editing, renderEditor, onOpen }: {
   r: number;
   c: number;
   col: SheetColumn;
@@ -981,8 +883,6 @@ function SheetCell({ r, c, col, text, state, locked, inSel, active, handle, inPr
   editing: boolean;
   renderEditor: (td: RefObject<HTMLTableCellElement | null>) => ReactNode;
   onOpen: (e: ReactMouseEvent) => void;
-  /** Ô Vị trí: bấm mở hộp chọn vị trí. */
-  onLocate: () => void;
 }) {
   const td = useRef<HTMLTableCellElement>(null);
   const error = state?.status === "error" ? state.error : undefined;
@@ -1007,16 +907,6 @@ function SheetCell({ r, c, col, text, state, locked, inSel, active, handle, inPr
         <button type="button" onClick={onOpen} className="block max-w-full truncate text-left font-semibold text-slate-800 hover:text-blue-700 hover:underline">
           {text || "—"}
         </button>
-      ) : col.kind === "location" ? (
-        locked ? (
-          <span className={`block truncate ${text ? "" : "text-slate-500"}`}>{text || LOCATION_EMPTY}</span>
-        ) : (
-          <button type="button" onClick={onLocate} title={text ? `${text} — bấm để sửa trên bản đồ` : "Bấm để đặt vị trí trên bản đồ"}
-            className={`flex w-full min-w-0 items-center gap-1 text-left hover:text-blue-700 ${text ? "" : "text-slate-500"}`}>
-            <MapPin size={12} aria-hidden className="shrink-0 text-slate-500" />
-            <span className="truncate">{text || LOCATION_EMPTY}</span>
-          </button>
-        )
       ) : (
         <span className={`block truncate ${state?.status === "saving" ? "pr-4" : ""}`}>{text.replace(/\n/g, " ")}</span>
       )}

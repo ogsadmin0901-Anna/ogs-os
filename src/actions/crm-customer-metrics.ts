@@ -5,7 +5,7 @@ import { securityLevelWhere } from "@/lib/permissions";
 import { requireSales } from "@/lib/sales/access";
 import { dealOutcome } from "@/lib/crm/deal-outcome";
 
-// Chỉ số theo từng khách của space CRM (danh sách khách, Kanban khách, xuất Excel): số deal đang mở + giá trị dự kiến,
+// Chỉ số theo từng khách của space CRM (danh sách khách, xuất Excel): số deal đang mở + giá trị dự kiến,
 // tương tác gần nhất (hoạt động chăm sóc / bình luận). Port phần CRM của arena getCustomerListMetrics
 // (src/actions/sales/orders-customer.ts) — doanh thu / công nợ / lần mua cuối / sản phẩm đã bán đã bỏ cùng Bán hàng.
 // Quyền: thành viên space CRM; deal chỉ đếm deal người xem thấy (security level).

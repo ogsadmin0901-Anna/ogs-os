@@ -17,8 +17,8 @@ export interface CustomerColumnDef {
   requiresSales?: boolean;
   /** Căn phải (số tiền / số lượng). */
   numeric?: boolean;
-  /** Cần dùng được Kanban khách hàng (thành viên space CRM — EXC-2191): không có → không có trong menu, không hiện. */
-  requiresKanban?: boolean;
+  /** Cần dùng được Stage khách hàng (thành viên space CRM — EXC-2191): không có → không có trong menu, không hiện. */
+  requiresStage?: boolean;
 }
 
 /** Cột có sẵn — đúng thứ tự hiện trên bảng. Cột chính mặc định hiện; còn lại mặc định ẩn. */
@@ -26,17 +26,15 @@ export const BUILTIN_CUSTOMER_COLUMNS = [
   { key: "name", label: "Khách hàng", group: "info", defaultVisible: true, locked: true },
   { key: "phone", label: "SĐT", group: "info", defaultVisible: true },
   { key: "owner", label: "PIC", group: "info", defaultVisible: true },
-  // EXC-2191: xem / sửa ngay trên Sheet như panel Kanban. Nhóm khách + Stage mặc định hiện; Product line (nhiều tên, ô dài)
+  // EXC-2191: xem / sửa ngay trên Sheet. Nhóm khách + Stage mặc định hiện; Product line (nhiều tên, ô dài)
   // mặc định ẩn — bật trong menu Cột.
   { key: "customerGroup", label: "Nhóm khách hàng", group: "info", defaultVisible: true },
   { key: "productLines", label: "Product line", group: "info", defaultVisible: false },
-  { key: "stage", label: "Stage khách hàng", group: "info", defaultVisible: true, requiresKanban: true },
+  { key: "stage", label: "Stage khách hàng", group: "info", defaultVisible: true, requiresStage: true },
   { key: "source", label: "Nguồn lead", group: "info", defaultVisible: true },
   { key: "openDeals", label: "Deal mở", group: "info", defaultVisible: true, requiresSales: true, numeric: true },
   { key: "lastTouch", label: "Tương tác gần nhất", group: "info", defaultVisible: true },
   { key: "tags", label: "Tags", group: "info", defaultVisible: true },
-  // EXC-2219: ghim trên bản đồ (thẻ "Vị trí (Maps)" của trang khách) — bấm ô trên Sheet mở hộp chọn vị trí.
-  { key: "location", label: "Vị trí", group: "info", defaultVisible: true },
   { key: "code", label: "Mã KH", group: "info", defaultVisible: false },
   { key: "email", label: "Email", group: "info", defaultVisible: false },
   { key: "company", label: "Công ty", group: "info", defaultVisible: false },
@@ -44,7 +42,6 @@ export const BUILTIN_CUSTOMER_COLUMNS = [
   // EXC-2195: link người dán, sửa được trên Sheet — mặc định ẩn để không rối Sheet đang dùng (spec G4).
   { key: "facebookUrl", label: "Facebook", group: "info", defaultVisible: false },
   { key: "googleMapsUrl", label: "Google Maps", group: "info", defaultVisible: false },
-  { key: "contactType", label: "Loại liên hệ", group: "info", defaultVisible: false },
   { key: "country", label: "Quốc gia", group: "info", defaultVisible: false },
   { key: "province", label: "Tỉnh thành", group: "info", defaultVisible: false },
   { key: "startDate", label: "Ngày bắt đầu", group: "info", defaultVisible: false },
@@ -67,11 +64,11 @@ export const customFieldIdOfColumn = (key: string): string | null =>
 export function availableCustomerColumns(opts: {
   showSales: boolean;
   customFields: readonly { id: string; name: string }[];
-  /** Người xem dùng được Kanban (có cột Stage khách hàng). Mặc định false. */
-  showKanban?: boolean;
+  /** Người xem dùng được Stage khách hàng (thành viên space CRM — có cột Stage). Mặc định false. */
+  showStage?: boolean;
 }): CustomerColumnDef[] {
   const builtin: CustomerColumnDef[] = BUILTIN_CUSTOMER_COLUMNS.filter(
-    (c) => (opts.showSales || !("requiresSales" in c && c.requiresSales)) && (opts.showKanban || !("requiresKanban" in c && c.requiresKanban)),
+    (c) => (opts.showSales || !("requiresSales" in c && c.requiresSales)) && (opts.showStage || !("requiresStage" in c && c.requiresStage)),
   );
   const custom: CustomerColumnDef[] = opts.customFields.map((f) => ({
     key: customFieldColumnKey(f.id),
