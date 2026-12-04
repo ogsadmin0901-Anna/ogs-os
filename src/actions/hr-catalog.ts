@@ -9,10 +9,11 @@ import { parseInput } from "@/lib/validations/goal";
 import { requireHrManage } from "@/lib/hr/access";
 import { catalogNameKey, CATALOG_LABEL, HR_MSG, isCatalogKind, wouldCreateCycle, type CatalogKind } from "@/lib/hr/hr-model";
 import { catalogItemSchema, type CatalogItemInput } from "@/lib/hr/hr-schema";
+import { applyDepartmentHead } from "@/lib/hr/org-server";
 
 // S6 Danh mục Nhân sự (OGS-13) — chỉ hr.manage. Phòng ban (cây), Chức danh, Cấp bậc, Ngành hàng, Kênh, Scope.
 // Tên không trùng trong cùng danh mục (không phân biệt hoa thường). Mục đang được dùng không xoá được (server từ chối kể cả khi
-// gọi thẳng action — kiểm ở đây + FK Restrict), chỉ "Ngừng sử dụng".
+// gọi thẳng action — kiểm ở đây + FK Restrict), chỉ "Ngừng sử dụng". Phòng ban có Trưởng phòng (OGS-21, lib/hr/org-server).
 
 type Tx = Prisma.TransactionClient;
 
@@ -48,15 +49,16 @@ function assertKind(kind: unknown): CatalogKind {
   return kind;
 }
 
-/** Số chỗ đang dùng 1 mục (hồ sơ NV, phân công, phòng con). */
+/** Số chỗ đang dùng 1 mục (hồ sơ NV, phân công, phòng con; phòng ban tính cả NV kiêm nhiệm). */
 async function usageCount(tx: Tx, kind: CatalogKind, id: string): Promise<number> {
   switch (kind) {
     case "department": {
-      const [employees, children] = await Promise.all([
+      const [employees, secondary, children] = await Promise.all([
         tx.employee.count({ where: { departmentId: id } }),
+        tx.employeeDepartment.count({ where: { departmentId: id } }),
         tx.hrDepartment.count({ where: { parentId: id } }),
       ]);
-      return employees + children;
+      return employees + secondary + children;
     }
     case "jobTitle":
       return tx.employee.count({ where: { jobTitleId: id } });
@@ -88,10 +90,11 @@ async function assertParent(tx: Tx, id: string | null, parentId: string | null):
 function done(): void {
   revalidatePath("/hr/catalog");
   revalidatePath("/hr/employees");
+  revalidatePath("/hr/org");
 }
 
 export async function createCatalogItem(kind: CatalogKind, input: CatalogItemInput): Promise<{ id: string }> {
-  await requireHrManage();
+  const { session } = await requireHrManage();
   const k = assertKind(kind);
   const data = parseInput(catalogItemSchema, input);
   const id = await db.$transaction(async (tx) => {
@@ -102,14 +105,16 @@ export async function createCatalogItem(kind: CatalogKind, input: CatalogItemInp
       values.parentId = data.parentId ?? null;
     }
     if (k === "level") values.rank = data.rank ?? 0;
-    return (await delegateOf(tx, k).create({ data: values, select: { id: true } })).id;
+    const created = (await delegateOf(tx, k).create({ data: values, select: { id: true } })).id;
+    if (k === "department" && data.headEmployeeId) await applyDepartmentHead(tx, created, data.headEmployeeId, session.user.id);
+    return created;
   });
   done();
   return { id };
 }
 
 export async function updateCatalogItem(kind: CatalogKind, itemId: string, input: CatalogItemInput): Promise<void> {
-  await requireHrManage();
+  const { session } = await requireHrManage();
   const k = assertKind(kind);
   const id = assertId(itemId, `Mã ${CATALOG_LABEL[k].toLowerCase()}`);
   const data = parseInput(catalogItemSchema, input);
@@ -125,6 +130,7 @@ export async function updateCatalogItem(kind: CatalogKind, itemId: string, input
     }
     if (k === "level" && data.rank !== undefined) values.rank = data.rank;
     await delegateOf(tx, k).update({ where: { id }, data: values });
+    if (k === "department" && data.headEmployeeId !== undefined) await applyDepartmentHead(tx, id, data.headEmployeeId, session.user.id);
   });
   done();
 }

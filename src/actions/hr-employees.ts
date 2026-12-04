@@ -46,10 +46,12 @@ import {
   type PersonalInput,
 } from "@/lib/hr/hr-schema";
 import { loadDepartmentParents, loadEmployeeRows, type EmployeeRow } from "@/lib/hr/queries";
+import { departmentNamesText, normalizeSecondaryDepartments } from "@/lib/hr/org-model";
+import { syncEmployeeDepartments } from "@/lib/hr/org-server";
 
 // Nhân sự (OGS-13): danh sách S1, xuất Excel, thêm / sửa NV (S3), hợp đồng. Mỗi hàm tự kiểm quyền (lib/hr/access):
 // xem danh sách = mọi người đăng nhập (NV nghỉ việc / loại HĐ chỉ hr.manage); còn lại cần hr.manage.
-// Mọi lần lưu ghi EmployeeHistory trong CÙNG transaction (1 dòng / trường đổi giá trị).
+// Mọi lần lưu ghi EmployeeHistory trong CÙNG transaction (1 dòng / trường đổi giá trị). Phòng chính + phòng kiêm nhiệm: OGS-21.
 
 type Tx = Prisma.TransactionClient;
 
@@ -157,6 +159,7 @@ const CURRENT_SELECT = {
   managerId: true,
   personal: true,
   secondaryManagers: { select: { managerId: true } },
+  secondaryDepartments: { select: { departmentId: true } },
   assignments: { select: { channelId: true, industryId: true, role: true, scopeId: true } },
 } satisfies Prisma.EmployeeSelect;
 type CurrentEmployee = Prisma.EmployeeGetPayload<{ select: typeof CURRENT_SELECT }>;
@@ -215,6 +218,7 @@ interface SnapshotInput {
   status: keyof typeof EMPLOYEE_STATUS_LABEL;
   startDate: Date | null;
   departmentId: string | null;
+  secondaryDepartmentIds: string[];
   jobTitleId: string | null;
   levelId: string | null;
   managerId: string | null;
@@ -235,6 +239,7 @@ function mainSnapshot(
     status: EMPLOYEE_STATUS_LABEL[e.status],
     startDate: e.startDate ? formatDay(e.startDate) : null,
     department: name(maps.department, e.departmentId),
+    secondaryDepartments: departmentNamesText(e.secondaryDepartmentIds, (id) => maps.department.get(id)?.name),
     jobTitle: name(maps.jobTitle, e.jobTitleId),
     level: name(maps.level, e.levelId),
     manager: e.managerId ? (people.get(e.managerId)?.fullName ?? null) : null,
@@ -278,6 +283,13 @@ async function validateAndSave(tx: Tx, data: EmployeeSaveData, actorId: string, 
 
   const maps = await loadCatalogMaps(tx);
   assertCatalogPick(maps.department, data.departmentId, current?.departmentId, "Phòng ban");
+  // Phòng kiêm nhiệm: bỏ trùng + bỏ phòng chính; phòng đã ngừng chỉ giữ được nếu NV đang kiêm nhiệm sẵn.
+  const currentSecondaryDepts = current?.secondaryDepartments.map((d) => d.departmentId) ?? [];
+  const secondaryDeptIds = normalizeSecondaryDepartments(data.departmentId, data.secondaryDepartmentIds);
+  for (const deptId of secondaryDeptIds) {
+    const keep = currentSecondaryDepts.includes(deptId) || deptId === current?.departmentId ? deptId : null;
+    assertCatalogPick(maps.department, deptId, keep, "Phòng kiêm nhiệm");
+  }
   assertCatalogPick(maps.jobTitle, data.jobTitleId, current?.jobTitleId, "Chức danh");
   assertCatalogPick(maps.level, data.levelId, current?.levelId, "Cấp bậc");
 
@@ -402,6 +414,13 @@ async function validateAndSave(tx: Tx, data: EmployeeSaveData, actorId: string, 
     });
   }
 
+  const headEntries = await syncEmployeeDepartments(
+    tx,
+    id,
+    current ? { departmentId: current.departmentId, secondaryIds: currentSecondaryDepts } : null,
+    { departmentId: data.departmentId, secondaryIds: secondaryDeptIds },
+  );
+
   const personal: PersonalInput = data.personal;
   const hasPersonal = PERSONAL_FIELDS.some((k) => personal[k] != null);
   if (current?.personal || hasPersonal) {
@@ -415,17 +434,18 @@ async function validateAndSave(tx: Tx, data: EmployeeSaveData, actorId: string, 
 
   // Lịch sử: 1 dòng / trường đổi giá trị (kể cả Cá nhân + Phân công).
   const before = mainSnapshot(
-    current ? { ...current, secondaryManagerIds: [...currentSecondary] } : null,
+    current ? { ...current, secondaryManagerIds: [...currentSecondary], secondaryDepartmentIds: currentSecondaryDepts } : null,
     maps,
     peopleById,
   );
-  const after = mainSnapshot({ ...fields, secondaryManagerIds: secondaryIds }, maps, peopleById);
+  const after = mainSnapshot({ ...fields, secondaryManagerIds: secondaryIds, secondaryDepartmentIds: secondaryDeptIds }, maps, peopleById);
   const assignBefore = assignmentSnapshot(current?.assignments ?? [], maps);
   const assignAfter = assignmentSnapshot(assignments, maps);
   const entries: HistoryEntry[] = [
     ...diffSnapshots(before, after, EMPLOYEE_FIELD_LABEL),
     ...diffSnapshots(personalSnapshot(current?.personal), personalSnapshot(personal), PERSONAL_FIELD_LABEL, new Set(PERSONAL_FIELDS)),
     ...diffSnapshots(assignBefore.values, assignAfter.values, { ...assignBefore.labels, ...assignAfter.labels }),
+    ...headEntries,
   ];
   if (accountText) entries.push({ field: EMPLOYEE_FIELD_LABEL.account, oldValue: null, newValue: accountText, isSensitive: false });
   if (!current) entries.unshift({ field: "Tạo hồ sơ", oldValue: null, newValue: `${data.fullName} (${data.code})`, isSensitive: false });
@@ -445,6 +465,7 @@ export async function saveEmployee(input: EmployeeSaveInput): Promise<{ id: stri
   const id = await inTransaction((tx) => validateAndSave(tx, data, session.user.id, passwordHash));
   revalidatePath("/hr/employees");
   revalidatePath(`/hr/employees/${id}`);
+  revalidatePath("/hr/org");
   if (data.account.create) revalidatePath("/users");
   return { id };
 }

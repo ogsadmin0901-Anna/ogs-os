@@ -4018,21 +4018,26 @@ enum HrAssignmentRole {
   SUPPORT
 }
 
-/// Phòng ban (cây theo parentId — không được tạo vòng lặp).
+/// Phòng ban (cây theo parentId — không được tạo vòng lặp). Trưởng phòng (OGS-21): tối đa 1 người, không bắt buộc; chọn người
+/// chưa thuộc phòng → tự thêm vào phòng dạng kiêm nhiệm; người rời phòng → xoá trưởng phòng (src/lib/hr/org-server.ts).
 model HrDepartment {
   id        String   @id @default(cuid(2)) @db.VarChar(30)
   name      String   @db.VarChar(120)
   parentId  String?  @db.VarChar(30)
   parent    HrDepartment?  @relation("HrDepartmentTree", fields: [parentId], references: [id], onDelete: Restrict)
   children  HrDepartment[] @relation("HrDepartmentTree")
+  headEmployeeId String?   @db.VarChar(30)
+  head           Employee? @relation("HrDepartmentHead", fields: [headEmployeeId], references: [id], onDelete: SetNull)
   isActive  Boolean  @default(true)
   sortOrder Int      @default(0)
   createdAt DateTime @default(now()) @db.Timestamptz()
   updatedAt DateTime @updatedAt @db.Timestamptz()
 
-  employees Employee[]
+  employees   Employee[]           @relation("EmployeePrimaryDepartment")
+  memberships EmployeeDepartment[]
 
   @@index([parentId])
+  @@index([headEmployeeId])
   @@map("hr_department")
 }
 
@@ -4115,8 +4120,9 @@ model Employee {
   workEmail   String?        @unique @db.VarChar(255)
   userId      String?        @unique @db.VarChar(30)
   user        User?          @relation("EmployeeUser", fields: [userId], references: [id], onDelete: SetNull)
+  /// Phòng chính (OGS-21). Phòng kiêm nhiệm: EmployeeDepartment.
   departmentId String?       @db.VarChar(30)
-  department  HrDepartment?  @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  department  HrDepartment?  @relation("EmployeePrimaryDepartment", fields: [departmentId], references: [id], onDelete: Restrict)
   jobTitleId  String?        @db.VarChar(30)
   jobTitle    HrJobTitle?    @relation(fields: [jobTitleId], references: [id], onDelete: Restrict)
   levelId     String?        @db.VarChar(30)
@@ -4136,6 +4142,8 @@ model Employee {
   contracts         EmployeeContract[]
   assignments       HrChannelAssignment[]
   history           EmployeeHistory[]
+  secondaryDepartments EmployeeDepartment[]
+  headOfDepartments    HrDepartment[]       @relation("HrDepartmentHead")
 
   @@index([departmentId])
   @@index([managerId])
@@ -4155,6 +4163,21 @@ model EmployeeSecondaryManager {
   @@unique([employeeId, managerId])
   @@index([managerId])
   @@map("hr_employee_secondary_manager")
+}
+
+/// Phòng kiêm nhiệm (OGS-21): không trùng phòng chính (Employee.departmentId) — kiểm ở server; đổi phòng chính sang 1 phòng đang
+/// kiêm nhiệm thì xoá dòng kiêm nhiệm đó. Xoá NV / phòng → xoá dòng (cascade).
+model EmployeeDepartment {
+  id           String       @id @default(cuid(2)) @db.VarChar(30)
+  employeeId   String       @db.VarChar(30)
+  employee     Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  departmentId String       @db.VarChar(30)
+  department   HrDepartment @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  createdAt    DateTime     @default(now()) @db.Timestamptz()
+
+  @@unique([employeeId, departmentId])
+  @@index([departmentId])
+  @@map("hr_employee_department")
 }
 
 /// Thông tin cá nhân (NHẠY CẢM) — chỉ hr.manage và chính chủ xem, chỉ hr.manage sửa. Không có lương.

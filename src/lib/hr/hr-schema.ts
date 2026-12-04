@@ -7,6 +7,7 @@ import {
   HR_MSG,
   parseYmd,
 } from "@/lib/hr/hr-model";
+import { MAX_SECONDARY_DEPARTMENTS } from "@/lib/hr/org-model";
 
 // Kiểm dữ liệu gửi lên các action Nhân sự (OGS-13). Thuần (zod) — server parse lại mọi thứ, không tin client.
 
@@ -92,6 +93,8 @@ export const employeeSaveSchema = z.object({
   status: z.enum(EMPLOYEE_STATUSES),
   startDate: optionalDay("Ngày vào làm"),
   departmentId: optionalId,
+  /** Phòng kiêm nhiệm (OGS-21) — server bỏ trùng + bỏ phòng chính. */
+  secondaryDepartmentIds: z.array(requiredId).max(MAX_SECONDARY_DEPARTMENTS, `Tối đa ${MAX_SECONDARY_DEPARTMENTS} phòng kiêm nhiệm`).default([]),
   jobTitleId: optionalId,
   levelId: optionalId,
   managerId: optionalId,
@@ -133,5 +136,7 @@ export const catalogItemSchema = z.object({
   parentId: optionalId.optional(),
   /** Cấp bậc: thứ hạng. */
   rank: z.number().int().min(-1000).max(1000).optional(),
+  /** Phòng ban: Trưởng phòng (OGS-21) — null = bỏ trống, không gửi = giữ nguyên. */
+  headEmployeeId: optionalId.optional(),
 });
 export type CatalogItemInput = z.input<typeof catalogItemSchema>;

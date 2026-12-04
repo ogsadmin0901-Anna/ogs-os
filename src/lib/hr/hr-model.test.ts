@@ -137,6 +137,7 @@ const row = (over: Partial<FilterableEmployee> & { id: string }): FilterableEmpl
   workEmail: null,
   status: "ACTIVE",
   departmentId: null,
+  secondaryDepartmentIds: [],
   jobTitleId: null,
   levelId: null,
   contractType: null,
@@ -156,6 +157,19 @@ test("filterEmployees: phòng cha gồm phòng con + kênh (AC8)", () => {
     departmentIds: new Set(["parent", "child"]),
   });
   assert.deepEqual(out.map((r) => r.id), ["1", "2"]);
+});
+
+test("filterEmployees: lọc phòng tính cả kiêm nhiệm + phòng con, mỗi người 1 dòng (OGS-21 AC3)", () => {
+  const rows = [
+    row({ id: "1", departmentId: "A" }),
+    row({ id: "2", departmentId: "X", secondaryDepartmentIds: ["A"] }),
+    row({ id: "3", departmentId: "X", secondaryDepartmentIds: ["A1", "A"] }),
+    row({ id: "4", departmentId: "A1", secondaryDepartmentIds: ["A"] }),
+    row({ id: "5", departmentId: "X", secondaryDepartmentIds: ["Y"] }),
+    row({ id: "6", departmentId: null, secondaryDepartmentIds: ["A1"] }),
+  ];
+  const out = filterEmployees(rows, { departmentId: "A" }, { canManage: true, departmentIds: new Set(["A", "A1"]) });
+  assert.deepEqual(out.map((r) => r.id), ["1", "2", "3", "4", "6"]);
 });
 
 test("filterEmployees: NV thường không thấy nghỉ việc, không lọc theo loại HĐ (AC1)", () => {

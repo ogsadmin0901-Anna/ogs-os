@@ -64,6 +64,8 @@ export const HR_MSG = {
   resignedAssignment: "Nhân viên đã nghỉ việc không được gán owner / support mới",
   employeeNotFound: "Không tìm thấy nhân viên hoặc bạn không có quyền xem",
   forbidden: "Bạn không có quyền quản lý nhân sự",
+  headResigned: "Nhân viên đã nghỉ việc không được chọn làm trưởng phòng",
+  headNotFound: "Trưởng phòng không tồn tại",
 } as const;
 
 export function ownerTakenMessage(channel: string, industry: string, ownerName: string): string {
@@ -286,6 +288,8 @@ export const EMPLOYEE_FIELD_LABEL: Record<string, string> = {
   status: "Trạng thái",
   startDate: "Ngày vào làm",
   department: "Phòng ban",
+  secondaryDepartments: "Phòng kiêm nhiệm",
+  headOf: "Trưởng phòng",
   jobTitle: "Chức danh",
   level: "Cấp bậc",
   manager: "Quản lý trực tiếp",
@@ -408,7 +412,10 @@ export interface FilterableEmployee {
   fullName: string;
   workEmail: string | null;
   status: string;
+  /** Phòng chính. */
   departmentId: string | null;
+  /** Phòng kiêm nhiệm (OGS-21). */
+  secondaryDepartmentIds: readonly string[];
   jobTitleId: string | null;
   levelId: string | null;
   contractType: string | null;
@@ -426,7 +433,8 @@ export function foldText(value: string): string {
 }
 
 /**
- * Lọc danh sách NV (S1). `departmentIds` = phòng được chọn + mọi phòng con (withDescendants). Người không có hr.manage: không
+ * Lọc danh sách NV (S1). `departmentIds` = phòng được chọn + mọi phòng con (withDescendants); NV khớp khi phòng chính HOẶC 1 phòng
+ * kiêm nhiệm nằm trong đó (OGS-21) — mỗi NV vẫn 1 dòng. Người không có hr.manage: không
  * thấy NV nghỉ việc và không lọc được theo loại HĐ (`viewer.canManage` = false → bỏ qua contractType, status RESIGNED).
  */
 export function filterEmployees<T extends FilterableEmployee>(
@@ -441,7 +449,11 @@ export function filterEmployees<T extends FilterableEmployee>(
       const hay = foldText(`${row.fullName} ${row.code ?? ""} ${row.workEmail ?? ""}`);
       if (!hay.includes(q)) return false;
     }
-    if (options.departmentIds && (!row.departmentId || !options.departmentIds.has(row.departmentId))) return false;
+    if (options.departmentIds) {
+      const ids = options.departmentIds;
+      const hit = (!!row.departmentId && ids.has(row.departmentId)) || row.secondaryDepartmentIds.some((id) => ids.has(id));
+      if (!hit) return false;
+    }
     if (filters.jobTitleId && row.jobTitleId !== filters.jobTitleId) return false;
     if (filters.levelId && row.levelId !== filters.levelId) return false;
     if (filters.status && row.status !== filters.status) return false;

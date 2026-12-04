@@ -34,6 +34,39 @@ function optionsOf(items: { id: string; name: string }[], allLabel: string): Cus
   return [{ value: ALL, label: allLabel }, ...items.map((i) => ({ value: i.id, label: i.name }))];
 }
 
+/** Cột Phòng ban: phòng chính + "+n" phòng kiêm nhiệm (di chuột xem tên, bấm để mở / gập danh sách) — OGS-21. */
+function DepartmentCell({ row }: { row: EmployeeRow }) {
+  const [open, setOpen] = useState(false);
+  const extra = row.secondaryDepartmentNames;
+  return (
+    <div>
+      <span>{row.departmentName ?? "—"}</span>
+      {extra.length > 0 && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpen((v) => !v);
+          }}
+          title={`Kiêm nhiệm: ${extra.join(", ")}`}
+          aria-expanded={open}
+          aria-label={`${extra.length} phòng kiêm nhiệm: ${extra.join(", ")}`}
+          className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-200"
+        >
+          +{extra.length}
+        </button>
+      )}
+      {open && (
+        <ul className="mt-1 space-y-0.5 text-[11px] text-slate-500">
+          {extra.map((name) => (
+            <li key={name}>Kiêm nhiệm: {name}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function channelText(row: EmployeeRow): string {
   return row.assignments.map((a) => `${a.channelName} × ${a.industryName} (${ASSIGNMENT_ROLE_LABEL[a.role]})`).join(", ");
 }
@@ -139,6 +172,7 @@ export function EmployeeList({ canManage, catalogs }: { canManage: boolean; cata
         "Chức danh",
         "Cấp bậc",
         "Phòng ban",
+        "Phòng kiêm nhiệm",
         "Quản lý trực tiếp",
         "Kênh phụ trách",
         "Trạng thái",
@@ -152,6 +186,7 @@ export function EmployeeList({ canManage, catalogs }: { canManage: boolean; cata
         r.jobTitleName ?? "",
         r.levelName ?? "",
         r.departmentName ?? "",
+        r.secondaryDepartmentNames.join(", "),
         r.managerName ?? "",
         channelText(r),
         EMPLOYEE_STATUS_LABEL[r.status],
@@ -161,7 +196,7 @@ export function EmployeeList({ canManage, catalogs }: { canManage: boolean; cata
       const d = new Date();
       const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
       await downloadXlsx(`nhan-vien_${stamp}.xlsx`, [
-        { name: "Nhân viên", rows: [header, ...body], widths: [10, 26, 28, 20, 14, 22, 24, 40, 12, 14, 14] },
+        { name: "Nhân viên", rows: [header, ...body], widths: [10, 26, 28, 20, 14, 22, 28, 24, 40, 12, 14, 14] },
       ]);
       toast.success(`Đã xuất ${rows.length} nhân viên`);
     } catch (err) {
@@ -260,7 +295,9 @@ export function EmployeeList({ canManage, catalogs }: { canManage: boolean; cata
                       {row.workEmail && <div className="text-[11px] text-slate-400">{row.workEmail}</div>}
                     </td>
                     <td className="px-3 py-2 text-slate-600">{row.jobTitleName ?? "—"}</td>
-                    <td className="px-3 py-2 text-slate-600">{row.departmentName ?? "—"}</td>
+                    <td className="px-3 py-2 text-slate-600">
+                      <DepartmentCell row={row} />
+                    </td>
                     <td className="px-3 py-2 text-slate-600">{row.managerName ?? "—"}</td>
                     <td className="max-w-[260px] px-3 py-2 text-slate-600">
                       {row.assignments.length === 0 ? (

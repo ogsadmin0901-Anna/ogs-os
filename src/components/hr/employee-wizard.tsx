@@ -64,6 +64,7 @@ const emptyValues = (): Values => ({
   status: "PROBATION",
   startDate: "",
   departmentId: NONE,
+  secondaryDepartmentIds: [],
   jobTitleId: NONE,
   levelId: NONE,
   managerId: NONE,
@@ -88,7 +89,7 @@ function catalogSelectOptions(items: CatalogOption[], keep: string, noneLabel: s
 function stepOfError(message: string): number {
   const step1: string[] = [HR_MSG.codeTaken, HR_MSG.codeRequired, HR_MSG.emailTaken, HR_MSG.emailRequired, HR_MSG.emailInvalid, HR_MSG.fullNameRequired];
   if (step1.includes(message) || message.startsWith("Ngày vào làm") || message.startsWith("Mã NV") || message.startsWith("Họ tên")) return 0;
-  if (/quản lý|báo cáo phụ|Phòng ban|Chức danh|Cấp bậc/i.test(message)) return 1;
+  if (/quản lý|báo cáo phụ|Phòng ban|Phòng kiêm nhiệm|Chức danh|Cấp bậc/i.test(message)) return 1;
   if (/owner|Ô |Kênh|Ngành hàng|Scope|phân công|ô kênh/i.test(message)) return 2;
   if (/Mật khẩu|tài khoản|tên đăng nhập/i.test(message)) return 4;
   if (Object.values(PERSONAL_FIELD_LABEL).some((l) => message.includes(l)) || /CCCD|Giới tính|Email cá nhân|SĐT|người liên hệ|ngân hàng|Địa chỉ|Nơi cấp|Quan hệ/i.test(message)) return 3;
@@ -192,6 +193,17 @@ export function EmployeeWizard({
       .map((p) => ({ value: p.id, label: p.code ? `${p.fullName} (${p.code})` : p.fullName }));
   }, [people, employeeId, values.managerId, values.secondaryManagerIds, initial?.secondaryManagerIds]);
   const personName = (id: string) => people.find((p) => p.id === id)?.fullName ?? "?";
+
+  // Phòng kiêm nhiệm (OGS-21): không trùng phòng chính, phòng đã ngừng chỉ hiện khi NV đang kiêm nhiệm sẵn.
+  const secondaryDeptOptions = useMemo<CustomSelectOption[]>(() => {
+    const keep = new Set(initial?.secondaryDepartmentIds ?? []);
+    const taken = new Set([values.departmentId, ...values.secondaryDepartmentIds]);
+    const visible = catalogs.department.filter((d) => d.isActive || keep.has(d.id));
+    return flattenTree(visible.map((d) => ({ ...d, parentId: d.parentId ?? null })))
+      .filter((d) => !taken.has(d.id))
+      .map((d) => ({ value: d.id, label: d.isActive ? d.name : `${d.name} (ngừng sử dụng)`, depth: d.depth || undefined }));
+  }, [catalogs.department, initial?.secondaryDepartmentIds, values.departmentId, values.secondaryDepartmentIds]);
+  const departmentName = (id: string) => catalogs.department.find((d) => d.id === id)?.name ?? "?";
 
   // ---------- Bước 3: phân công ----------
 
@@ -350,13 +362,47 @@ export function EmployeeWizard({
   } else if (step === 1) {
     body = (
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Phòng ban">
+        <Field label="Phòng ban" hint="Phòng chính — hiện ở danh sách nhân viên">
           <CustomSelect
             value={values.departmentId}
-            onChange={(v) => set("departmentId", v)}
+            onChange={(v) => {
+              // Đổi phòng chính sang 1 phòng đang kiêm nhiệm → bỏ phòng đó khỏi kiêm nhiệm.
+              setValues((cur) => ({ ...cur, departmentId: v, secondaryDepartmentIds: cur.secondaryDepartmentIds.filter((id) => id !== v) }));
+            }}
             options={catalogSelectOptions(catalogs.department, initial?.departmentId ?? NONE, "— Chưa chọn —", true)}
+            alwaysSearchable
             aria-label="Phòng ban"
           />
+        </Field>
+        <Field label="Phòng kiêm nhiệm" hint="Có thể chọn nhiều phòng, không trùng phòng chính">
+          <div className="space-y-2">
+            {values.secondaryDepartmentIds.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {values.secondaryDepartmentIds.map((id) => (
+                  <span key={id} className="inline-flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-2.5 pr-1 text-[12px] text-slate-700">
+                    {departmentName(id)}
+                    <button
+                      type="button"
+                      onClick={() => set("secondaryDepartmentIds", values.secondaryDepartmentIds.filter((x) => x !== id))}
+                      className="rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                      aria-label={`Bỏ phòng kiêm nhiệm ${departmentName(id)}`}
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <CustomSelect
+              value=""
+              onChange={(v) => v && set("secondaryDepartmentIds", [...values.secondaryDepartmentIds, v])}
+              options={secondaryDeptOptions}
+              placeholder="+ Thêm phòng kiêm nhiệm"
+              alwaysSearchable
+              emptyText="Không còn phòng nào để chọn"
+              aria-label="Thêm phòng kiêm nhiệm"
+            />
+          </div>
         </Field>
         <Field label="Chức danh">
           <CustomSelect

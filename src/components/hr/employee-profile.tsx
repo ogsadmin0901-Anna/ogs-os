@@ -53,6 +53,34 @@ function PersonLink({ person }: { person: PersonRef }) {
   );
 }
 
+/** Phòng chính + phòng kiêm nhiệm (OGS-21); phòng NV đang làm Trưởng phòng có nhãn. */
+function DepartmentsValue({ detail }: { detail: EmployeeDetail }) {
+  const headIds = new Set(detail.headOf.map((d) => d.id));
+  const rows = [
+    ...(detail.department ? [{ ...detail.department, secondary: false }] : []),
+    ...detail.secondaryDepartments.map((d) => ({ ...d, secondary: true })),
+  ];
+  if (!rows.length) return null;
+  return (
+    <ul className="space-y-1">
+      {rows.map((d) => (
+        <li key={d.id} className="flex flex-wrap items-center gap-1.5">
+          <span>{d.path}</span>
+          <span
+            className={cn(
+              "rounded px-1.5 py-0.5 text-[11px]",
+              d.secondary ? "bg-slate-100 text-slate-600" : "bg-blue-50 text-blue-700",
+            )}
+          >
+            {d.secondary ? "Kiêm nhiệm" : "Chính"}
+          </span>
+          {headIds.has(d.id) && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700">Trưởng phòng</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const PERSONAL_GROUPS: { title: string; fields: PersonalField[] }[] = [
   { title: "Thông tin chung", fields: ["birthDate", "gender", "address"] },
   { title: "CCCD", fields: ["idNumber", "idIssuedDate", "idIssuedPlace"] },
@@ -145,7 +173,9 @@ export function EmployeeProfile({ detail, canManage }: { detail: EmployeeDetail;
             </Section>
             <Section title="Tóm tắt công việc">
               <dl>
-                <Row label="Phòng ban">{detail.department?.path}</Row>
+                <Row label="Phòng ban">
+                  {(detail.department || detail.secondaryDepartments.length > 0) && <DepartmentsValue detail={detail} />}
+                </Row>
                 <Row label="Chức danh">{detail.jobTitle?.name}</Row>
                 <Row label="Cấp bậc">{detail.level?.name}</Row>
                 <Row label="Quản lý trực tiếp">{detail.manager?.fullName}</Row>
@@ -162,7 +192,17 @@ export function EmployeeProfile({ detail, canManage }: { detail: EmployeeDetail;
           <div className="grid gap-4 lg:grid-cols-2">
             <Section title="Vị trí">
               <dl>
-                <Row label="Phòng ban">{detail.department?.path}</Row>
+                <Row label="Phòng chính">{detail.department?.path}</Row>
+                <Row label="Phòng kiêm nhiệm">
+                  {detail.secondaryDepartments.length > 0 && (
+                    <ul className="space-y-0.5">
+                      {detail.secondaryDepartments.map((d) => (
+                        <li key={d.id}>{d.path}</li>
+                      ))}
+                    </ul>
+                  )}
+                </Row>
+                <Row label="Trưởng phòng của">{detail.headOf.map((d) => d.name).join(", ")}</Row>
                 <Row label="Chức danh">{detail.jobTitle?.name}</Row>
                 <Row label="Cấp bậc">{detail.level?.name}</Row>
                 <Row label="Quản lý trực tiếp">{detail.manager && <PersonLink person={detail.manager} />}</Row>
