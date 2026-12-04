@@ -14,7 +14,7 @@ export default function AuthLayout({
       }} />
       {/* Gradient accent */}
       <div className="absolute -left-40 -top-40 h-80 w-80 rounded-full bg-blue-500/10 blur-3xl" />
-      <div className="absolute -bottom-40 -right-40 h-80 w-80 rounded-full bg-indigo-500/10 blur-3xl" />
+      <div className="absolute -bottom-40 -right-40 h-80 w-80 rounded-full bg-blue-700/10 blur-3xl" />
       <div className="relative w-full max-w-md px-4">{children}</div>
     </div>
   );

@@ -14,6 +14,7 @@ import type { DesktopNotifySettings } from "@/lib/desktop-notify-rules";
 import { DesktopNotifyUnblockHelp } from "@/components/profile/desktop-notify-help";
 import { DesktopNotifyOsHelp } from "@/components/profile/desktop-notify-os-help";
 import { Switch } from "@/components/ui/switch";
+import { useBranding } from "@/components/branding/branding-provider";
 
 type Status = "off" | "on" | "blocked" | "unsupported";
 
@@ -76,6 +77,7 @@ export function DesktopNotifyCard({ userId }: { userId: string }) {
   const [settings, update] = useDesktopNotifySettings(userId);
   const enable = useEnableDesktopNotify(userId);
   const [asking, setAsking] = useState(false);
+  const { appName } = useBranding();
   const status = statusOf(permission, settings.enabled);
   const badge = STATUS[status];
 
@@ -98,7 +100,7 @@ export function DesktopNotifyCard({ userId }: { userId: string }) {
         <div className="min-w-0">
           <h2 id={`${id}-title`} className="text-[13px] font-semibold text-slate-800">Thông báo trên máy</h2>
           <p className="mt-0.5 text-[12px] text-slate-500">
-            Hiện thông báo của hệ điều hành khi có tin nhắn hoặc thông báo mới, kể cả khi Ogs OS đang ở tab nền.
+            Hiện thông báo của hệ điều hành khi có tin nhắn hoặc thông báo mới, kể cả khi {appName} đang ở tab nền.
             Tuỳ chọn chỉ áp dụng cho trình duyệt trên thiết bị này.
           </p>
         </div>
@@ -116,7 +118,7 @@ export function DesktopNotifyCard({ userId }: { userId: string }) {
           {permission === "default" && (
             <>
               <p className="text-[13px] text-slate-700">
-                Trình duyệt sẽ hỏi bạn có cho phép Ogs OS gửi thông báo hay không. Chọn <strong>Cho phép</strong>.
+                Trình duyệt sẽ hỏi bạn có cho phép {appName} gửi thông báo hay không. Chọn <strong>Cho phép</strong>.
               </p>
               <button
                 type="button"
@@ -138,7 +140,7 @@ export function DesktopNotifyCard({ userId }: { userId: string }) {
               </p>
               <button
                 type="button"
-                onClick={() => sendTestDesktopNotification(settings)}
+                onClick={() => sendTestDesktopNotification(settings, appName)}
                 className="h-9 rounded-lg border border-slate-200 bg-white px-4 text-[13px] font-medium text-slate-700 shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
               >
                 Gửi thử
@@ -149,7 +151,7 @@ export function DesktopNotifyCard({ userId }: { userId: string }) {
           {permission === "denied" && <DesktopNotifyUnblockHelp />}
           {permission === "unsupported" && (
             <p className="text-[13px] text-slate-700">
-              Trình duyệt này không hỗ trợ thông báo trên máy (ví dụ Safari trên iPhone/iPad khi chưa thêm Ogs OS vào
+              Trình duyệt này không hỗ trợ thông báo trên máy (ví dụ Safari trên iPhone/iPad khi chưa thêm {appName} vào
               Màn hình chính). Hãy dùng Chrome, Edge, Safari hoặc Firefox trên máy tính.
             </p>
           )}

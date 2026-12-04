@@ -19,6 +19,9 @@ export type MenuIconKey = (typeof MENU_ICON_KEYS)[number];
 const ICON_SET = new Set<string>(MENU_ICON_KEYS);
 export const isMenuIcon = (s: unknown): s is MenuIconKey => typeof s === "string" && ICON_SET.has(s);
 
+/** `perm` đặc biệt: chỉ admin hệ thống (enum ADMIN / role isAdmin) thấy — không nằm trong catalog quyền nên không gán cho role khác được. */
+export const ADMIN_ONLY_PERM = "system.admin";
+
 export interface BuiltinMenuDef {
   key: string;
   href: string;
@@ -47,6 +50,8 @@ export const BUILTIN_MENU: readonly BuiltinMenuDef[] = [
   { key: "roles", href: "/roles", label: "Roles", icon: "shield-check", perm: "roles.view", section: "admin" },
   { key: "products", href: "/products", label: "Product line", icon: "package", perm: "products.view", section: "admin" },
   { key: "notifications", href: "/notifications/send", label: "Notifications", icon: "bell", perm: "notifications.view", section: "admin" },
+  // Tên, logo, màu chủ đạo của cả web (OGS-9) — chỉ admin hệ thống.
+  { key: "appearance", href: "/settings/appearance", label: "Cài đặt giao diện", icon: "settings", perm: ADMIN_ONLY_PERM, section: "admin" },
 ];
 const BUILTIN_BY_KEY = new Map(BUILTIN_MENU.map((b) => [b.key, b]));
 export const builtinDef = (key: string) => BUILTIN_BY_KEY.get(key);

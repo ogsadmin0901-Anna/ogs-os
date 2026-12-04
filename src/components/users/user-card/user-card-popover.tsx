@@ -183,7 +183,7 @@ function CardBody({ card, titleId, onDone }: { card: UserCard; titleId: string; 
         <UserAvatar
           name={card.name}
           avatarUrl={card.avatarUrl}
-          className="h-14 w-14 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-[18px] font-bold text-white"
+          className="h-14 w-14 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-[18px] font-bold text-white"
         >
           <span aria-hidden className={`absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-white ${statusDot}`} />
         </UserAvatar>

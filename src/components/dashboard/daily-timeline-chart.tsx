@@ -20,15 +20,15 @@ export function DailyTimelineChart({ data }: DailyTimelineChartProps) {
           <AreaChart data={data}>
             <defs>
               <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.15} />
-                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                <stop offset="5%" stopColor="var(--brand-500)" stopOpacity={0.15} />
+                <stop offset="95%" stopColor="var(--brand-500)" stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
             <XAxis dataKey="date" fontSize={11} tickLine={false} axisLine={false} interval="preserveStartEnd" />
             <YAxis allowDecimals={false} fontSize={12} tickLine={false} axisLine={false} />
             <Tooltip contentStyle={{ background: '#fff', border: 'none', borderRadius: '8px', boxShadow: '0 4px 12px -2px rgba(0,0,0,0.12)', fontSize: '13px' }} />
-            <Area type="monotone" dataKey="count" stroke="#3b82f6" strokeWidth={2} fill="url(#colorCount)" name="Bugs" />
+            <Area type="monotone" dataKey="count" stroke="var(--brand-500)" strokeWidth={2} fill="url(#colorCount)" name="Bugs" />
           </AreaChart>
         </ResponsiveContainer>
       </CardContent>

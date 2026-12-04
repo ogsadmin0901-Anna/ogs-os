@@ -29,6 +29,7 @@ import { MAX_UPLOAD_BYTES } from "@/lib/upload-guard";
 //   | projects/      | File plan (.xlsx) của dự án | /api/upload-project-plan-file, /api/import-project-plan-link (Google Sheets) | projects/<projectId>-<ms>-<tên> |
 //   | goals/         | file goal                   | /api/upload-goal       | goals/<goalId>/<ms>-<tên>             |
 //   | avatars/       | ảnh đại diện user           | /api/upload-avatar     | avatars/<userId>-<ms>.webp (lib/avatar-storage) |
+//   | app-logo/      | logo ứng dụng (Cài đặt giao diện, admin) | /api/upload-app-logo | app-logo/<ms>.<png|svg> (lib/app-logo-upload) |
 //   | products/      | ảnh / video hàng hoá        | /api/upload-sku-media  | products/<skuId>-<ms>-<tên> (lib/sku-media) |
 //   | products/      | ảnh / video trong mô tả hàng hoá | /api/upload-sku-content | products/<skuId>-<ms>-<tên> (không ghi sku_media) |
 //   | club-logos/    | logo club đối tác (retail)  | /api/upload-retail-club-logo | club-logos/<clubId>-<ms>.<png|jpg|webp> (lib/retail/club-logo) |

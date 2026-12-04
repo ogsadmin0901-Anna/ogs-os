@@ -60,7 +60,7 @@ export function StageBar({ state, size = "sm", skipped = [] }: StageBarProps) {
                 lg ? "h-1.5" : "h-1",
                 i < at && (skipped.includes(i) ? "bg-blue-200" : "bg-blue-500"),
                 i > at && skipped.includes(i) && "border border-dashed border-slate-300 bg-transparent",
-                i === at && (lg ? "bg-blue-600 shadow-[0_0_0_3px_#dbeafe,0_0_8px_rgba(37,99,235,0.35)]" : "bg-blue-600 shadow-[0_0_0_2px_#dbeafe]"),
+                i === at && (lg ? "bg-blue-600 shadow-[0_0_0_3px_var(--brand-100),0_0_8px_color-mix(in_oklab,var(--brand-600)_35%,transparent)]" : "bg-blue-600 shadow-[0_0_0_2px_var(--brand-100)]"),
                 i > at && !skipped.includes(i) && "bg-slate-200",
               )}
             />

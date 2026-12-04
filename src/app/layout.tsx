@@ -3,7 +3,8 @@ import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { LocaleProvider } from "@/components/locale-provider";
 import { MediaOriginProvider } from "@/components/rich-text/media-origin";
-import { APP_NAME } from "@/lib/app-name";
+import { BrandingProvider } from "@/components/branding/branding-provider";
+import { getBranding } from "@/lib/branding";
 import "./globals.css";
 
 // Fonts are exposed as CSS variables on <html>; globals.css (@theme) maps them
@@ -22,28 +23,41 @@ const fontMono = Geist_Mono({
   adjustFontFallback: false,
 });
 
-export const metadata: Metadata = {
-  title: APP_NAME,
-  description: "Business Operating System",
-};
+// Tên + logo (tab trình duyệt) theo Cài đặt giao diện (OGS-9). Icon mặc định nằm ở public/ (không dùng icon file-based của
+// src/app vì icon file-based luôn đè icon khai trong metadata → logo tải lên không lên tab được).
+export async function generateMetadata(): Promise<Metadata> {
+  const { appName, logoUrl } = await getBranding();
+  return {
+    title: appName,
+    description: "Business Operating System",
+    icons: logoUrl
+      ? { icon: [{ url: logoUrl }] }
+      : { icon: [{ url: "/favicon.ico", sizes: "any" }, { url: "/icon.png", type: "image/png" }] },
+  };
+}
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const branding = await getBranding();
   return (
     <html
       lang="en"
+      // Màu chủ đạo (globals.css: [data-theme] → --brand-*; thang blue-* + primary / ring trỏ vào đó).
+      data-theme={branding.themeColor}
       className={`${fontSans.variable} ${fontMono.variable}`}
       suppressHydrationWarning
     >
       <body suppressHydrationWarning>
         <LocaleProvider>
-          {/* Origin R2 (đọc lúc chạy) để ô soạn thảo chỉ giữ ảnh / video trên R2 của app — xem lib/rich-media. */}
-          <MediaOriginProvider origin={process.env.R2_PUBLIC_URL ?? ""}>
-            {children}
-          </MediaOriginProvider>
+          <BrandingProvider value={branding}>
+            {/* Origin R2 (đọc lúc chạy) để ô soạn thảo chỉ giữ ảnh / video trên R2 của app — xem lib/rich-media. */}
+            <MediaOriginProvider origin={process.env.R2_PUBLIC_URL ?? ""}>
+              {children}
+            </MediaOriginProvider>
+          </BrandingProvider>
           <Toaster />
         </LocaleProvider>
       </body>

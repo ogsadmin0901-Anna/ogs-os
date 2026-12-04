@@ -1,7 +1,9 @@
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { decideMcpConnection } from "@/actions/mcp-oauth";
-import { APP_NAME } from "@/lib/app-name";
+import { BrandMark } from "@/components/branding/branding-provider";
+import { getBranding } from "@/lib/branding";
+import { DEFAULT_LOGO_WIDE } from "@/lib/branding-model";
 import { findClient, isRedirectAllowedNow } from "@/lib/mcp/oauth";
 import { checkAuthorizeParams, clientLabel, redirectWith } from "@/lib/mcp/oauth-model";
 import { getActiveRouteSession } from "@/lib/require-auth";
@@ -21,12 +23,22 @@ const CAN_DO = [
   "Đọc Bộ nhớ công ty, thêm / sửa file (có lịch sử, không xoá)",
 ];
 
-function Card({ children }: { children: React.ReactNode }) {
+async function Card({ children }: { children: React.ReactNode }) {
+  const { appName, logoUrl } = await getBranding();
   return (
     <div className="animate-fade-in rounded-2xl border border-slate-200 bg-white p-8 shadow-[0_8px_40px_-12px_rgba(0,0,0,0.16)]">
       <div className="mb-6 flex flex-col items-center">
-        <Image src="/brand/ogs-logo.png" alt="" width={960} height={424} priority className="h-auto w-40" />
-        <p className="sr-only">{APP_NAME}</p>
+        {logoUrl ? (
+          <>
+            <BrandMark src={logoUrl} size={48} priority className="mb-2" />
+            <p className="text-[15px] font-bold text-slate-900">{appName}</p>
+          </>
+        ) : (
+          <>
+            <Image src={DEFAULT_LOGO_WIDE} alt="" width={960} height={424} priority className="h-auto w-40" />
+            <p className="sr-only">{appName}</p>
+          </>
+        )}
       </div>
       {children}
     </div>
@@ -63,11 +75,12 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
   const { clientId, redirectUri, codeChallenge, state } = check.value;
   // Tên ứng dụng tự khai không đáng tin (ai cũng đăng ký được) → hiện theo địa chỉ quay về: của Claude thì "Claude".
   const { label, host } = clientLabel(redirectUri, client.name);
+  const { appName } = await getBranding();
   return (
     <Card>
-      <h1 className="text-center text-[17px] font-semibold text-slate-900">Cho {label} dùng {APP_NAME}?</h1>
+      <h1 className="text-center text-[17px] font-semibold text-slate-900">Cho {label} dùng {appName}?</h1>
       <p className="mt-2 text-center text-[13px] text-slate-600">
-        <span className="font-semibold text-slate-800">{label}</span> ({host}) sẽ làm việc trên {APP_NAME} dưới tên{" "}
+        <span className="font-semibold text-slate-800">{label}</span> ({host}) sẽ làm việc trên {appName} dưới tên{" "}
         <span className="font-semibold text-slate-800">{session.user.name}</span>, đúng theo quyền của bạn.
       </p>
       <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-center text-[12px] font-medium text-amber-800">

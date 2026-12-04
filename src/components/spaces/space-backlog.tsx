@@ -477,8 +477,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     return (
       <div key={sectionId}
         onDragOver={(e) => onDragOver(e, sectionId)} onDragLeave={onDragLeave} onDrop={(e) => onDrop(e, sprintId)}
-        className={`rounded-xl border transition-all ${isOver ? "border-blue-400 bg-blue-50/20 shadow-md" : isActive ? "border-blue-200/80 bg-white shadow-[0_2px_8px_-2px_rgba(59,130,246,0.12)]" : "border-slate-200 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.06)]"}`}
-        style={isActive ? { borderLeftWidth: "3px", borderLeftColor: "#3b82f6" } : undefined}>
+        className={`rounded-xl border transition-all ${isOver ? "border-blue-400 bg-blue-50/20 shadow-md" : isActive ? "border-blue-200/80 bg-white shadow-[0_2px_8px_-2px_color-mix(in_oklab,var(--brand-500)_12%,transparent)]" : "border-slate-200 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.06)]"}`}
+        style={isActive ? { borderLeftWidth: "3px", borderLeftColor: "var(--brand-500)" } : undefined}>
 
         {/* Section header — left column (name/dates/count/goal) flexes + wraps; right column
             (estimates, actions, members) never shrinks. Narrow container (<42rem): right column stacks below. */}
@@ -669,7 +669,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
 
       {/* Bulk action bar */}
       {selectedIds.size > 0 && (canEditItems || canDeleteItems) && (
-        <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 sm:gap-3 rounded-lg border border-blue-300 bg-blue-50 px-3 sm:px-4 py-2 sm:py-2.5 shadow-[0_2px_8px_-2px_rgba(59,130,246,0.2)]">
+        <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 sm:gap-3 rounded-lg border border-blue-300 bg-blue-50 px-3 sm:px-4 py-2 sm:py-2.5 shadow-[0_2px_8px_-2px_color-mix(in_oklab,var(--brand-500)_20%,transparent)]">
           <span className="text-[11px] sm:text-[12px] font-semibold text-blue-700">{selectedIds.size} selected</span>
           {/* Đang xoá → khoá mọi nút trên thanh (fieldset disabled khoá cả nút con). */}
           <fieldset disabled={bulkDeleting} className="contents">

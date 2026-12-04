@@ -27,7 +27,7 @@ interface PaletteEntry extends CalendarColor {
 }
 
 const PALETTE: readonly PaletteEntry[] = [
-  { key: "blue", fill: "bg-blue-600 text-white", hover: "hover:bg-blue-700", outline: "border border-blue-600 bg-white text-blue-700", outlineHover: "hover:bg-blue-50", dot: "bg-blue-600", anchor: "#3b82f6" },
+  { key: "blue", fill: "bg-azure-600 text-white", hover: "hover:bg-azure-700", outline: "border border-azure-600 bg-white text-azure-700", outlineHover: "hover:bg-azure-50", dot: "bg-azure-600", anchor: "#3b82f6" },
   { key: "emerald", fill: "bg-emerald-700 text-white", hover: "hover:bg-emerald-800", outline: "border border-emerald-700 bg-white text-emerald-800", outlineHover: "hover:bg-emerald-50", dot: "bg-emerald-700", anchor: "#10b981" },
   { key: "violet", fill: "bg-violet-600 text-white", hover: "hover:bg-violet-700", outline: "border border-violet-600 bg-white text-violet-700", outlineHover: "hover:bg-violet-50", dot: "bg-violet-600", anchor: "#8b5cf6" },
   { key: "rose", fill: "bg-rose-600 text-white", hover: "hover:bg-rose-700", outline: "border border-rose-600 bg-white text-rose-700", outlineHover: "hover:bg-rose-50", dot: "bg-rose-600", anchor: "#f43f5e" },

@@ -96,7 +96,7 @@ export function TimelineHeader({ scale, weekLines, leftW, weekLabels = "full", a
             const active = key === activeMonth;
             return (
               <div key={i} data-month={key} data-active={active || undefined} style={{ left: `${left}%`, width: `${width}%` }}
-                className={`absolute top-0 flex h-full items-center justify-center overflow-hidden px-1 text-[11px] font-bold ${active ? "text-blue-700 shadow-[inset_0_-2px_0_0_var(--color-blue-500)]" : "text-slate-700"}`}>
+                className={`absolute top-0 flex h-full items-center justify-center overflow-hidden px-1 text-[11px] font-bold ${active ? "text-blue-700 shadow-[inset_0_-2px_0_0_var(--brand-500)]" : "text-slate-700"}`}>
                 <span className="truncate">{monthLabel(m)}</span>
               </div>
             );

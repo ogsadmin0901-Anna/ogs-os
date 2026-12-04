@@ -36,15 +36,15 @@ function StatusLegend() {
   return (
     <ul className="space-y-1.5 text-[12px] text-slate-600">
       <li className="flex items-center gap-2">
-        <span aria-hidden className="h-3.5 w-6 shrink-0 rounded-[3px] border border-blue-600 bg-white" />
+        <span aria-hidden className="h-3.5 w-6 shrink-0 rounded-[3px] border border-azure-600 bg-white" />
         Chưa làm
       </li>
       <li className="flex items-center gap-2">
-        <span aria-hidden className="h-3.5 w-6 shrink-0 rounded-[3px] bg-blue-600" />
+        <span aria-hidden className="h-3.5 w-6 shrink-0 rounded-[3px] bg-azure-600" />
         Đang làm
       </li>
       <li className="flex items-center gap-2">
-        <span aria-hidden className="flex h-3.5 w-6 shrink-0 items-center justify-center rounded-[3px] bg-blue-600 opacity-50">
+        <span aria-hidden className="flex h-3.5 w-6 shrink-0 items-center justify-center rounded-[3px] bg-azure-600 opacity-50">
           <Check size={10} strokeWidth={3} className="text-white" />
         </span>
         Đã xong

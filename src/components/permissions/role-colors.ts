@@ -16,9 +16,9 @@ const VIOLET: RoleColor = {
   solid: "border-violet-600 bg-violet-600 text-white",
 };
 const BLUE: RoleColor = {
-  dot: "bg-blue-500",
-  badge: "border-blue-200 bg-blue-50 text-blue-700",
-  solid: "border-blue-600 bg-blue-600 text-white",
+  dot: "bg-azure-500",
+  badge: "border-azure-200 bg-azure-50 text-azure-700",
+  solid: "border-azure-600 bg-azure-600 text-white",
 };
 const EMERALD: RoleColor = {
   dot: "bg-emerald-500",

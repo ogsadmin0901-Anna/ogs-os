@@ -29,10 +29,15 @@ interface Bug {
 }
 
 const COLUMNS = [
-  { status: "NEW", label: "New", accent: "#3b82f6", accentLight: "#eff6ff", icon: "circle" },
+  { status: "NEW", label: "New", accent: "var(--brand-500)", accentLight: "var(--brand-50)", icon: "circle" },
   { status: "IN_PROGRESS", label: "In Progress", accent: "#f59e0b", accentLight: "#fffbeb", icon: "clock" },
   { status: "RESOLVED", label: "Resolved", accent: "#22c55e", accentLight: "#f0fdf4", icon: "check" },
 ] as const;
+
+/** Màu cột pha trong suốt — accent có thể là hex hoặc var(--brand-*) (cột theo màu chủ đạo, OGS-9) nên không ghép mã alpha hex được. */
+function tint(color: string, percent: number): string {
+  return `color-mix(in srgb, ${color} ${percent}%, transparent)`;
+}
 
 function StatusIcon({ type, size = 12 }: { type: string; size?: number }) {
   const props = { width: size, height: size, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -235,9 +240,9 @@ export function BugBoard({ bugs: initialBugs }: { bugs: Bug[] }) {
                     ? `color-mix(in srgb, ${col.accentLight} 50%, white)`
                     : "#f8fafc",
                 boxShadow: isOver && isValidTarget
-                  ? `inset 0 0 0 2px ${col.accent}50, 0 0 24px -4px ${col.accent}20`
+                  ? `inset 0 0 0 2px ${tint(col.accent, 31)}, 0 0 24px -4px ${tint(col.accent, 13)}`
                   : justDropped
-                    ? `inset 0 0 0 2px ${col.accent}30`
+                    ? `inset 0 0 0 2px ${tint(col.accent, 19)}`
                     : "none",
                 transform: isOver && isValidTarget ? "scale(1.01)" : "scale(1)",
               }}
@@ -246,7 +251,7 @@ export function BugBoard({ bugs: initialBugs }: { bugs: Bug[] }) {
               <div className="flex items-center gap-2 px-3 py-2.5">
                 <span
                   className="flex h-5 w-5 items-center justify-center rounded-md"
-                  style={{ background: `${col.accent}18`, color: col.accent }}
+                  style={{ background: tint(col.accent, 9), color: col.accent }}
                 >
                   <StatusIcon type={col.icon} size={11} />
                 </span>
@@ -254,7 +259,7 @@ export function BugBoard({ bugs: initialBugs }: { bugs: Bug[] }) {
                 <span
                   className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold"
                   style={{
-                    background: colBugs.length > 0 ? `${col.accent}14` : "#f1f5f9",
+                    background: colBugs.length > 0 ? tint(col.accent, 8) : "#f1f5f9",
                     color: colBugs.length > 0 ? col.accent : "#94a3b8",
                   }}
                 >
@@ -283,9 +288,9 @@ export function BugBoard({ bugs: initialBugs }: { bugs: Bug[] }) {
                       <div
                         className="relative cursor-grab overflow-hidden rounded-lg border bg-white transition-all duration-150 active:cursor-grabbing"
                         style={{
-                          borderColor: isDraggedCard ? `${col.accent}40` : "rgba(226,232,240,0.6)",
+                          borderColor: isDraggedCard ? tint(col.accent, 25) : "rgba(226,232,240,0.6)",
                           boxShadow: isDraggedCard
-                            ? `0 0 0 2px ${col.accent}20`
+                            ? `0 0 0 2px ${tint(col.accent, 13)}`
                             : "0 1px 2px 0 rgba(0,0,0,0.03)",
                         }}
                       >
@@ -353,12 +358,12 @@ export function BugBoard({ bugs: initialBugs }: { bugs: Bug[] }) {
                   <div
                     className="flex items-center justify-center rounded-lg border-2 border-dashed transition-all duration-200"
                     style={{
-                      borderColor: isOver ? col.accent : `${col.accent}30`,
-                      background: isOver ? `${col.accent}08` : "transparent",
+                      borderColor: isOver ? col.accent : tint(col.accent, 19),
+                      background: isOver ? tint(col.accent, 3) : "transparent",
                       minHeight: isOver ? "56px" : "44px",
                     }}
                   >
-                    <div className="flex items-center gap-1.5" style={{ color: isOver ? col.accent : `${col.accent}80` }}>
+                    <div className="flex items-center gap-1.5" style={{ color: isOver ? col.accent : tint(col.accent, 50) }}>
                       <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                         <path d="M8 3v10M3 8h10" />
                       </svg>
@@ -398,7 +403,7 @@ export function BugBoard({ bugs: initialBugs }: { bugs: Bug[] }) {
             className="relative overflow-hidden rounded-lg border bg-white"
             style={{
               borderColor: draggingCol.accent,
-              boxShadow: `0 20px 40px -8px rgba(0,0,0,0.18), 0 0 0 1px ${draggingCol.accent}30`,
+              boxShadow: `0 20px 40px -8px rgba(0,0,0,0.18), 0 0 0 1px ${tint(draggingCol.accent, 19)}`,
             }}
           >
             <div className="absolute left-0 top-0 h-full w-[3px] rounded-l-lg" style={{ background: draggingCol.accent }} />

@@ -17,7 +17,7 @@ export const TONE_BAR: Record<TaskTone, string> = {
   active: "bg-blue-600",
 };
 
-const AVATAR_CLASS = "h-6 w-6 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-[10px] font-bold text-white";
+const AVATAR_CLASS = "h-6 w-6 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-[10px] font-bold text-white";
 
 interface ProgressBarProps {
   value: number | null;

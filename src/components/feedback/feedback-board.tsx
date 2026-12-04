@@ -729,7 +729,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                       col.key === "title" ? (
                         <td
                           key="title"
-                          className={`sticky left-0 z-10 border-b border-r border-slate-100 px-4 py-2.5 ${bg} ${cellWidth.title} ${isSelected ? "shadow-[inset_3px_0_0_#2563eb]" : ""}`}
+                          className={`sticky left-0 z-10 border-b border-r border-slate-100 px-4 py-2.5 ${bg} ${cellWidth.title} ${isSelected ? "shadow-[inset_3px_0_0_var(--brand-600)]" : ""}`}
                         >
                           <div className="flex items-center gap-2">
                             <button

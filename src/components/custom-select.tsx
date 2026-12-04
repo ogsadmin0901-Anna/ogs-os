@@ -376,7 +376,7 @@ export function CustomSelect({
         aria-label={ariaLabel ?? (selected ? undefined : placeholder)}
         className={`flex w-full items-center justify-between border transition-all ${TRIGGER_SIZE_CLASS[size]} ${
           open
-            ? "border-blue-500 bg-white shadow-[0_0_0_3px_rgba(37,99,235,0.1)]"
+            ? "border-blue-500 bg-white shadow-[0_0_0_3px_color-mix(in_oklab,var(--brand-600)_10%,transparent)]"
             : "border-slate-200 bg-slate-50/50 hover:border-slate-300"
         } ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
       >

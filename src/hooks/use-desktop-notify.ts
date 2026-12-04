@@ -78,10 +78,10 @@ export function useEnableDesktopNotify(userId: string | null): () => Promise<Des
   }, [update]);
 }
 
-/** "Gửi thử": a sample popup from this tab (user gesture → the ping may play). */
-export function sendTestDesktopNotification(settings: DesktopNotifySettings): boolean {
+/** "Gửi thử": a sample popup from this tab (user gesture → the ping may play). `title` = tên app đang hiển thị (useBranding). */
+export function sendTestDesktopNotification(settings: DesktopNotifySettings, title: string = APP_NAME): boolean {
   const shown = showDesktopNotification({
-    title: APP_NAME,
+    title,
     body: "Thông báo thử — tin nhắn mới sẽ hiện như thế này.",
     icon: APP_NOTIFY_ICON,
     tag: "arena-test",

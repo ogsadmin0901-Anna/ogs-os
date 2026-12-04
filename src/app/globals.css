@@ -54,24 +54,20 @@
 }
 
 :root {
+  /* primary / ring / accent / sidebar-primary / accent-blue / new: theo màu chủ đạo — xem khối "Màu chủ đạo (OGS-9)" bên dưới. */
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -80,12 +76,9 @@
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.97 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
 
   /* Design system tokens */
   --color-bg: #fafbfc;
@@ -96,8 +89,6 @@
   --color-border-subtle: #e2e8f0;
   --color-text-primary: #0f172a;
   --color-text-secondary: #64748b;
-  --color-accent-blue: #2563eb;
-  --color-accent-blue-hover: #1d4ed8;
 
   /* Status colors */
   --color-critical: #dc2626;
@@ -105,12 +96,138 @@
   --color-minor: #64748b;
   --color-pass: #16a34a;
   --color-fail: #dc2626;
-  --color-new: #2563eb;
   --color-open: #7c3aed;
   --color-in-progress: #d97706;
   --color-resolved: #16a34a;
   --color-closed: #64748b;
   --color-reopened: #dc2626;
+}
+
+/* ===== Màu chủ đạo (OGS-9) =====
+   <html data-theme="green|blue|orange|purple|red"> (layout gốc đọc Cài đặt giao diện — src/lib/branding.ts) chọn bộ --brand-50…950.
+   Thang blue-* của Tailwind trỏ vào --brand-* (@theme inline bên dưới) → mọi class blue-* (nút, link, chỗ đang chọn, viền focus…)
+   đổi theo màu chủ đạo, không phải sửa từng file. Màu xanh dương cố định (màu dữ liệu) dùng thang azure-* bên dưới.
+   Phần tử con có data-theme riêng (ô màu / khung xem trước ở trang Cài đặt giao diện) dùng bộ màu của nó. */
+@theme inline {
+  --color-blue-50: var(--brand-50);
+  --color-blue-100: var(--brand-100);
+  --color-blue-200: var(--brand-200);
+  --color-blue-300: var(--brand-300);
+  --color-blue-400: var(--brand-400);
+  --color-blue-500: var(--brand-500);
+  --color-blue-600: var(--brand-600);
+  --color-blue-700: var(--brand-700);
+  --color-blue-800: var(--brand-800);
+  --color-blue-900: var(--brand-900);
+  --color-blue-950: var(--brand-950);
+}
+
+/* Xanh dương CỐ ĐỊNH (không theo màu chủ đạo) — cho màu dữ liệu người dùng chọn / nhận diện: màu khối lịch "Xanh dương",
+   màu vai trò… Giá trị = thang blue gốc của Tailwind. Dùng class azure-* (bg-azure-600, text-azure-700…). */
+@theme {
+  --color-azure-50: oklch(97% 0.014 254.604);
+  --color-azure-100: oklch(93.2% 0.032 255.585);
+  --color-azure-200: oklch(88.2% 0.059 254.128);
+  --color-azure-300: oklch(80.9% 0.105 251.813);
+  --color-azure-400: oklch(70.7% 0.165 254.624);
+  --color-azure-500: oklch(62.3% 0.214 259.815);
+  --color-azure-600: oklch(54.6% 0.245 262.881);
+  --color-azure-700: oklch(48.8% 0.243 264.376);
+  --color-azure-800: oklch(42.4% 0.199 265.638);
+  --color-azure-900: oklch(37.9% 0.146 265.522);
+  --color-azure-950: oklch(28.2% 0.091 267.935);
+}
+
+/* Xanh lá (mặc định — màu logo OGS) */
+:root,
+[data-theme="green"] {
+  --brand-50: oklch(98.2% 0.018 140);
+  --brand-100: oklch(96.2% 0.044 140);
+  --brand-200: oklch(92.5% 0.084 139);
+  --brand-300: oklch(87.1% 0.15 138);
+  --brand-400: oklch(72.3% 0.2 138);
+  --brand-500: oklch(62.7% 0.18 138);
+  --brand-600: oklch(52.7% 0.154 138);
+  --brand-700: oklch(44.8% 0.119 139);
+  --brand-800: oklch(39.3% 0.095 140);
+  --brand-900: oklch(33.5% 0.08 141);
+  --brand-950: oklch(26.6% 0.065 142);
+}
+
+/* Xanh dương (màu cũ của web) */
+[data-theme="blue"] {
+  --brand-50: oklch(97% 0.014 254.604);
+  --brand-100: oklch(93.2% 0.032 255.585);
+  --brand-200: oklch(88.2% 0.059 254.128);
+  --brand-300: oklch(80.9% 0.105 251.813);
+  --brand-400: oklch(70.7% 0.165 254.624);
+  --brand-500: oklch(62.3% 0.214 259.815);
+  --brand-600: oklch(54.6% 0.245 262.881);
+  --brand-700: oklch(48.8% 0.243 264.376);
+  --brand-800: oklch(42.4% 0.199 265.638);
+  --brand-900: oklch(37.9% 0.146 265.522);
+  --brand-950: oklch(28.2% 0.091 267.935);
+}
+
+/* Cam */
+[data-theme="orange"] {
+  --brand-50: oklch(98% 0.016 73.684);
+  --brand-100: oklch(95.4% 0.038 75.164);
+  --brand-200: oklch(90.1% 0.076 70.697);
+  --brand-300: oklch(83.7% 0.128 66.29);
+  --brand-400: oklch(70.5% 0.213 47.604);
+  --brand-500: oklch(64.6% 0.222 41.116);
+  --brand-600: oklch(55.3% 0.195 38.402);
+  --brand-700: oklch(47% 0.157 37.304);
+  --brand-800: oklch(40.8% 0.123 38.172);
+  --brand-900: oklch(34.5% 0.1 37.5);
+  --brand-950: oklch(26.6% 0.079 36.259);
+}
+
+/* Tím */
+[data-theme="purple"] {
+  --brand-50: oklch(97.7% 0.014 308.299);
+  --brand-100: oklch(94.6% 0.033 307.174);
+  --brand-200: oklch(90.2% 0.063 306.703);
+  --brand-300: oklch(82.7% 0.119 306.383);
+  --brand-400: oklch(71.4% 0.203 305.504);
+  --brand-500: oklch(62.7% 0.265 303.9);
+  --brand-600: oklch(55.8% 0.288 302.321);
+  --brand-700: oklch(49.6% 0.265 301.924);
+  --brand-800: oklch(43.8% 0.218 303.724);
+  --brand-900: oklch(38.1% 0.176 304.987);
+  --brand-950: oklch(29.1% 0.149 302.717);
+}
+
+/* Đỏ */
+[data-theme="red"] {
+  --brand-50: oklch(97.1% 0.013 17.38);
+  --brand-100: oklch(93.6% 0.032 17.717);
+  --brand-200: oklch(88.5% 0.062 18.334);
+  --brand-300: oklch(80.8% 0.114 19.571);
+  --brand-400: oklch(70.4% 0.191 22.216);
+  --brand-500: oklch(63.7% 0.237 25.331);
+  --brand-600: oklch(57.7% 0.245 27.325);
+  --brand-700: oklch(50.5% 0.213 27.518);
+  --brand-800: oklch(44.4% 0.177 26.899);
+  --brand-900: oklch(39.6% 0.141 25.723);
+  --brand-950: oklch(25.8% 0.092 26.042);
+}
+
+/* Biến màu shadcn trỏ vào màu chủ đạo — khai lại ở mọi phần tử có data-theme để khung xem trước đúng màu của nó. */
+:root,
+[data-theme] {
+  --primary: var(--brand-600);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: var(--brand-500);
+  --accent: var(--brand-50);
+  --accent-foreground: var(--brand-800);
+  --sidebar-primary: var(--brand-600);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-ring: var(--brand-500);
+  --color-accent-blue: var(--brand-600);
+  --color-accent-blue-hover: var(--brand-700);
+  --color-new: var(--brand-600);
 }
 
 .dark {
@@ -234,7 +351,7 @@
 [data-sonner-toaster] [data-sonner-toast][data-type="success"] [data-icon] { background: #ecfdf5; color: #059669; }
 [data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-icon] { background: #fef2f2; color: #dc2626; }
 [data-sonner-toaster] [data-sonner-toast][data-type="warning"] [data-icon] { background: #fffbeb; color: #d97706; }
-[data-sonner-toaster] [data-sonner-toast][data-type="info"] [data-icon] { background: #eff6ff; color: #2563eb; }
+[data-sonner-toaster] [data-sonner-toast][data-type="info"] [data-icon] { background: var(--brand-50); color: var(--brand-600); }
 [data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-title] { color: #991b1b; }
 [data-sonner-toaster] [data-sonner-toast] [data-button] {
   height: 28px;
@@ -247,7 +364,7 @@
   transition: background-color 0.15s ease;
 }
 [data-sonner-toaster] [data-sonner-toast] [data-button]:hover { background: #1e293b; }
-[data-sonner-toaster] [data-sonner-toast] [data-button]:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+[data-sonner-toaster] [data-sonner-toast] [data-button]:focus-visible { outline: 2px solid var(--brand-500); outline-offset: 2px; }
 [data-sonner-toaster] [data-sonner-toast] [data-cancel] {
   height: 28px;
   padding: 0 8px;

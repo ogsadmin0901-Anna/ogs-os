@@ -37,7 +37,7 @@ export function UserMenu({ userName, avatarUrl, userRole, signOutAction }: UserM
         <UserAvatar
           name={userName}
           avatarUrl={avatarUrl}
-          className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-[11px] font-bold text-white shadow-sm ring-1 ring-white/20"
+          className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-[11px] font-bold text-white shadow-sm ring-1 ring-white/20"
         />
       </button>
 
@@ -47,7 +47,7 @@ export function UserMenu({ userName, avatarUrl, userRole, signOutAction }: UserM
             <UserAvatar
               name={userName}
               avatarUrl={avatarUrl}
-              className="h-9 w-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-[12px] font-bold text-white"
+              className="h-9 w-9 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-[12px] font-bold text-white"
             />
             <div className="min-w-0">
               <div className="truncate text-[13px] font-semibold text-slate-800">{userName}</div>

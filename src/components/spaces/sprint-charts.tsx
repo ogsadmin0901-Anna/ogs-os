@@ -55,7 +55,7 @@ export function SprintBurndown({ name, data }: SprintBurndownProps) {
             <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #e2e8f0" }} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
             <Line type="monotone" dataKey="ideal" stroke="#94a3b8" strokeDasharray="5 5" strokeWidth={1.5} dot={false} name="Lý tưởng" />
-            <Line type="monotone" dataKey="remaining" stroke="#3b82f6" strokeWidth={2} dot={{ r: 2 }} name="Thực tế" connectNulls />
+            <Line type="monotone" dataKey="remaining" stroke="var(--brand-500)" strokeWidth={2} dot={{ r: 2 }} name="Thực tế" connectNulls />
           </LineChart>
         </ResponsiveContainer>
       </CardContent>

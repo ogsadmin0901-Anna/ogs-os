@@ -39,9 +39,14 @@ interface Member { id: string; name: string; role: string; avatarUrl?: string | 
 
 const COLUMNS = [
   { status: "TODO", label: "Todo", accent: "#64748b", accentLight: "#f8fafc", icon: "circle", wipLimit: 0 },
-  { status: "IN_PROGRESS", label: "In Progress", accent: "#3b82f6", accentLight: "#eff6ff", icon: "clock", wipLimit: 6 },
+  { status: "IN_PROGRESS", label: "In Progress", accent: "var(--brand-500)", accentLight: "var(--brand-50)", icon: "clock", wipLimit: 6 },
   { status: "DONE", label: "Done", accent: "#22c55e", accentLight: "#f0fdf4", icon: "check", wipLimit: 0 },
 ] as const;
+
+/** Màu cột pha trong suốt — accent có thể là hex hoặc var(--brand-*) (cột theo màu chủ đạo, OGS-9) nên không ghép mã alpha hex được. */
+function tint(color: string, percent: number): string {
+  return `color-mix(in srgb, ${color} ${percent}%, transparent)`;
+}
 
 function StatusIcon({ type, size = 12 }: { type: string; size?: number }) {
   const p = { width: size, height: size, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -212,9 +217,9 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
           <div className="hidden md:grid grid-cols-3 gap-3">
             {COLUMNS.map((col) => (
               <div key={col.status} className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-100">
-                <span className="flex h-5 w-5 items-center justify-center rounded-md" style={{ background: `${col.accent}18`, color: col.accent }}><StatusIcon type={col.icon} size={11} /></span>
+                <span className="flex h-5 w-5 items-center justify-center rounded-md" style={{ background: tint(col.accent, 9), color: col.accent }}><StatusIcon type={col.icon} size={11} /></span>
                 <span className="text-[12px] font-semibold text-slate-700">{col.label}</span>
-                <span className="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-bold" style={{ background: `${col.accent}14`, color: col.accent }}>{byStatus.get(col.status)?.length ?? 0}</span>
+                <span className="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-bold" style={{ background: tint(col.accent, 8), color: col.accent }}>{byStatus.get(col.status)?.length ?? 0}</span>
               </div>
             ))}
           </div>
@@ -287,16 +292,16 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
               className="flex flex-col rounded-xl border transition-all duration-200"
               style={{
                 background: isOver && isValidTarget ? col.accentLight : isDragging && isValidTarget ? `color-mix(in srgb, ${col.accentLight} 50%, white)` : "#f4f6f8",
-                borderColor: isOver && isValidTarget ? `${col.accent}60` : "#e2e8f0",
-                boxShadow: isOver && isValidTarget ? `inset 0 0 0 2px ${col.accent}50, 0 0 24px -4px ${col.accent}20` : justDropped ? `inset 0 0 0 2px ${col.accent}30` : "0 1px 3px 0 rgba(0,0,0,0.03)",
+                borderColor: isOver && isValidTarget ? tint(col.accent, 38) : "#e2e8f0",
+                boxShadow: isOver && isValidTarget ? `inset 0 0 0 2px ${tint(col.accent, 31)}, 0 0 24px -4px ${tint(col.accent, 13)}` : justDropped ? `inset 0 0 0 2px ${tint(col.accent, 19)}` : "0 1px 3px 0 rgba(0,0,0,0.03)",
                 transform: isOver && isValidTarget ? "scale(1.01)" : "scale(1)",
               }}>
               {/* Header */}
               <div className="flex items-center gap-2 px-3 py-2.5 border-b border-slate-200/50">
-                <span className="flex h-5 w-5 items-center justify-center rounded-md" style={{ background: `${col.accent}18`, color: col.accent }}><StatusIcon type={col.icon} size={11} /></span>
+                <span className="flex h-5 w-5 items-center justify-center rounded-md" style={{ background: tint(col.accent, 9), color: col.accent }}><StatusIcon type={col.icon} size={11} /></span>
                 <span className="text-[12px] font-semibold text-slate-700">{col.label}</span>
                 <span className={`ml-auto flex h-[20px] min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-bold transition-all duration-300 ${overWip ? "bg-red-100 text-red-600" : atWip ? "bg-amber-100 text-amber-600" : ""}`}
-                  style={!overWip && !atWip ? { background: colStories.length > 0 ? `${col.accent}14` : "#f1f5f9", color: colStories.length > 0 ? col.accent : "#94a3b8" } : {}}>
+                  style={!overWip && !atWip ? { background: colStories.length > 0 ? tint(col.accent, 8) : "#f1f5f9", color: colStories.length > 0 ? col.accent : "#94a3b8" } : {}}>
                   {colStories.length}{col.wipLimit > 0 ? ` / ${col.wipLimit}` : ""}
                 </span>
               </div>
@@ -312,7 +317,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
                     <div key={story.id} onPointerDown={(e) => handlePointerDown(e, story)} className="group relative touch-none"
                       style={{ opacity: isDraggedCard ? 0.25 : 1, transform: isDraggedCard ? "scale(0.95)" : "scale(1)", transition: "all 0.2s cubic-bezier(0.2,0,0,1)" }}>
                       <div className="relative cursor-grab overflow-hidden rounded-lg bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] hover:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.1)] hover:-translate-y-0.5 active:cursor-grabbing transition-[transform,box-shadow] duration-150"
-                        style={{ boxShadow: isDraggedCard ? `0 0 0 2px ${col.accent}20` : undefined, borderLeft: `3px solid ${story.priority === "HIGH" ? "#ef4444" : story.priority === "MEDIUM" ? "#f59e0b" : "#94a3b8"}` }}>
+                        style={{ boxShadow: isDraggedCard ? `0 0 0 2px ${tint(col.accent, 13)}` : undefined, borderLeft: `3px solid ${story.priority === "HIGH" ? "#ef4444" : story.priority === "MEDIUM" ? "#f59e0b" : "#94a3b8"}` }}>
                         <div className="absolute left-0 top-0 h-full w-[3px] rounded-l-lg" style={{ background: col.accent, opacity: 0.3 }} />
                         <div className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded opacity-0 transition-opacity group-hover:opacity-60">
                           <svg width="10" height="10" viewBox="0 0 10 10" fill="#94a3b8"><circle cx="3" cy="2" r="1"/><circle cx="7" cy="2" r="1"/><circle cx="3" cy="5" r="1"/><circle cx="7" cy="5" r="1"/><circle cx="3" cy="8" r="1"/><circle cx="7" cy="8" r="1"/></svg>
@@ -352,8 +357,8 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
 
                 {isDragging && isValidTarget && (
                   <div className="flex items-center justify-center rounded-lg border-2 border-dashed transition-all duration-200"
-                    style={{ borderColor: isOver ? col.accent : `${col.accent}30`, background: isOver ? `${col.accent}08` : "transparent", minHeight: isOver ? "56px" : "44px" }}>
-                    <div className="flex items-center gap-1.5" style={{ color: isOver ? col.accent : `${col.accent}80` }}>
+                    style={{ borderColor: isOver ? col.accent : tint(col.accent, 19), background: isOver ? tint(col.accent, 3) : "transparent", minHeight: isOver ? "56px" : "44px" }}>
+                    <div className="flex items-center gap-1.5" style={{ color: isOver ? col.accent : tint(col.accent, 50) }}>
                       <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
                       <span className="text-[11px] font-semibold">{isOver ? `Drop to ${col.label}` : `Move to ${col.label}`}</span>
                     </div>
@@ -389,7 +394,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
       {/* Drag overlay */}
       {draggingId && draggingStory && draggingCol && isDragMoving && createPortal(
         <div ref={overlayRef} style={{ position: "fixed", left: 0, top: 0, width: 220, zIndex: 9999, pointerEvents: "none", willChange: "transform" }}>
-          <div className="relative overflow-hidden rounded-lg border bg-white" style={{ borderColor: draggingCol.accent, boxShadow: `0 20px 40px -8px rgba(0,0,0,0.18), 0 0 0 1px ${draggingCol.accent}30` }}>
+          <div className="relative overflow-hidden rounded-lg border bg-white" style={{ borderColor: draggingCol.accent, boxShadow: `0 20px 40px -8px rgba(0,0,0,0.18), 0 0 0 1px ${tint(draggingCol.accent, 19)}` }}>
             <div className="absolute left-0 top-0 h-full w-[3px] rounded-l-lg" style={{ background: draggingCol.accent }} />
             <div className="px-3 py-2.5 pl-4">
               <div className="mb-1.5 flex items-center gap-1.5">

@@ -93,7 +93,7 @@ export function WorkItemAttachments({ attachments: initial, workItemId }: { atta
         className={`flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed px-4 py-4 transition-all duration-200 ${
           dragging ? "border-blue-400 bg-blue-50/60 scale-[1.01]" : "border-slate-200 hover:border-blue-300 hover:bg-blue-50/30"
         }`}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={dragging ? "#3b82f6" : "#94a3b8"} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="transition-colors">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={dragging ? "var(--brand-500)" : "#94a3b8"} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="transition-colors">
           <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
         </svg>
         <span className="text-[11px] font-medium text-slate-500">{uploading ? "Uploading..." : "Drop file or click to upload"}</span>

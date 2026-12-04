@@ -27,7 +27,7 @@ function Row({ item, date, onOpen }: { item: DailyReportListItem; date: Ymd; onO
         <UserAvatar
           name={item.user.name}
           avatarUrl={item.user.avatarUrl}
-          className="h-7 w-7 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-[10px] font-bold text-white"
+          className="h-7 w-7 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-[10px] font-bold text-white"
         />
       </UserCardTrigger>
       <button

@@ -1669,6 +1669,7 @@ model User {
   menuProfileId       String?       @db.VarChar(30)
   menuProfile         MenuProfile?  @relation("MenuProfileMembers", fields: [menuProfileId], references: [id], onDelete: SetNull)
   createdMenuProfiles MenuProfile[] @relation("MenuProfileCreatedBy")
+  appSettingsUpdated  AppSetting[]  @relation("AppSettingUpdatedBy")
   personalMenu        UserMenu?
 
   // Token cho agent AI (PM-AI / DEV-AI) gọi /api/agent/v1 — docs/agent-pipeline/README.md
@@ -2230,6 +2231,23 @@ model MenuProfile {
   members User[] @relation("MenuProfileMembers")
 
   @@map("menu_profile")
+}
+
+/// Cài đặt giao diện chung của cả web (OGS-9) — CHỈ 1 dòng, id = "app". Không có dòng / đọc lỗi → mặc định
+/// (tên: NEXT_PUBLIC_APP_NAME → "OGS OS", logo gốc /brand/ogs-mark.png, màu xanh lá). Đọc: src/lib/branding.ts; sửa: src/actions/app-settings.ts (admin).
+model AppSetting {
+  id          String   @id @default("app") @db.VarChar(10)
+  /// Tên ứng dụng hiển thị (≤ 40 ký tự). null = cấu hình máy chủ / "OGS OS".
+  appName     String?  @db.VarChar(40)
+  /// Logo tải lên R2 `app-logo/<ms>.<png|svg>` (/api/upload-app-logo). null = logo gốc.
+  logoUrl     String?  @db.VarChar(500)
+  /// Màu chủ đạo: green | blue | orange | purple | red (src/lib/branding-model.ts).
+  themeColor  String   @default("green") @db.VarChar(20)
+  updatedAt   DateTime @updatedAt @db.Timestamptz()
+  updatedById String?  @db.VarChar(30)
+  updatedBy   User?    @relation("AppSettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("app_setting")
 }
 
 /// Menu cá nhân — không có dòng = dùng profile.

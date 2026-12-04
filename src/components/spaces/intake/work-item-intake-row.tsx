@@ -52,7 +52,7 @@ interface WorkItemIntakeRowProps {
   onDeleted: () => void;
 }
 
-const DROP_LINE = "pointer-events-none absolute inset-x-2 z-10 h-[3px] rounded-full bg-blue-500 shadow-[0_0_6px_rgba(59,130,246,0.5)]";
+const DROP_LINE = "pointer-events-none absolute inset-x-2 z-10 h-[3px] rounded-full bg-blue-500 shadow-[0_0_6px_color-mix(in_oklab,var(--brand-500)_50%,transparent)]";
 /** Nút nhanh cuối dòng: chữ ngắn (cột 112px); tên đầy đủ ở tooltip. */
 const QUICK_LABEL: Partial<Record<IntakeDecision, string>> = { ACCEPT: "Làm ngay" };
 const QUICK_BUTTON = "inline-flex h-6 items-center whitespace-nowrap rounded-md px-2 text-[11px] font-semibold transition-[opacity,background-color,border-color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50";

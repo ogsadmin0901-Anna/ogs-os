@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -11,7 +10,7 @@ import { useChatUnreadCounts } from "@/components/chat/realtime-chat-provider";
 import { CreateChannelDialog } from "@/components/chat/create-channel-dialog";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
-import { APP_NAME } from "@/lib/app-name";
+import { BrandMark, useBranding } from "@/components/branding/branding-provider";
 import { spaceHomeHref } from "@/lib/space-types";
 import { SidebarMenu, type SidebarMenuData } from "@/components/menu/sidebar-menu";
 import { roleBadgeClass, roleBadgeText } from "@/components/chat/role-badge";
@@ -55,7 +54,7 @@ interface SidebarProps {
 }
 
 const SPACE_TYPE_ICON: Record<string, { bg: string }> = {
-  SCRUM: { bg: "bg-gradient-to-br from-sky-500 to-blue-600" },
+  SCRUM: { bg: "bg-gradient-to-br from-blue-400 to-blue-600" },
   CRM: { bg: "bg-gradient-to-br from-emerald-500 to-teal-600" },
 };
 
@@ -70,6 +69,8 @@ export function Sidebar({ userRole, currentUserId, menu, chatChannels = [], unre
   // Server unread snapshot merged with live realtime deltas (open channel = 0),
   // so badges update without a reload. Snapshot alone outside the provider.
   const unreadCounts = useChatUnreadCounts(serverUnreadCounts);
+  // Tên + logo theo Cài đặt giao diện (OGS-9).
+  const branding = useBranding();
 
   const [collapsed, setCollapsed] = useState(false);
   const [width, setWidth] = useState<number>(DEFAULT_WIDTH);
@@ -209,10 +210,10 @@ export function Sidebar({ userRole, currentUserId, menu, chatChannels = [], unre
       {/* Header */}
       <div className="flex h-14 items-center justify-between border-b border-slate-100 px-3">
         {!collapsed ? (
-          <Link href="/calendar" className="flex items-center gap-2">
-            <Image src="/brand/ogs-mark.png" alt="" width={28} height={28} className="h-7 w-7" priority />
-            <span className="text-[14px] font-bold tracking-tight text-slate-900">
-              {APP_NAME}
+          <Link href="/calendar" className="flex min-w-0 items-center gap-2">
+            <BrandMark src={branding.logoUrl} priority />
+            <span className="truncate text-[14px] font-bold tracking-tight text-slate-900">
+              {branding.appName}
             </span>
           </Link>
         ) : (

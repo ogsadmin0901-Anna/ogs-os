@@ -46,12 +46,12 @@ export function VelocityChart({ sprints }: {
           return (
             <g key={s.name}>
               <rect x={cx - barWidth - 2} y={H - P - committedH} width={barWidth} height={committedH} fill="#cbd5e1" rx="2" />
-              <rect x={cx + 2} y={H - P - completedH} width={barWidth} height={completedH} fill="#3b82f6" rx="2" />
+              <rect x={cx + 2} y={H - P - completedH} width={barWidth} height={completedH} fill="var(--brand-500)" rx="2" />
               <text x={cx} y={H - P + 14} fontSize="9" fill="#64748b" textAnchor="middle">
                 {s.name.slice(0, 10)}{s.name.length > 10 ? "…" : ""}
               </text>
               <text x={cx - barWidth / 2 - 2} y={H - P - committedH - 4} fontSize="9" fill="#64748b" textAnchor="middle">{s.committed}</text>
-              <text x={cx + barWidth / 2 + 2} y={H - P - completedH - 4} fontSize="9" fill="#3b82f6" textAnchor="middle" fontWeight="bold">{s.completed}</text>
+              <text x={cx + barWidth / 2 + 2} y={H - P - completedH - 4} fontSize="9" fill="var(--brand-500)" textAnchor="middle" fontWeight="bold">{s.completed}</text>
             </g>
           );
         })}

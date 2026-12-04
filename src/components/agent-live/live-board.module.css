@@ -14,13 +14,13 @@
   --lb-ink-2: #475569; /* slate-600 */
   --lb-ink-3: #64748b; /* slate-500 */
   /* Xanh của app: mã việc, thanh bước, đường chảy, trung tâm */
-  --lb-blue-50: #eff6ff;
-  --lb-blue-100: #dbeafe;
-  --lb-blue-200: #bfdbfe;
-  --lb-blue-300: #93c5fd;
-  --lb-blue-500: #3b82f6;
-  --lb-blue-600: #2563eb;
-  --lb-blue-700: #1d4ed8;
+  --lb-blue-50: var(--brand-50); /* màu chủ đạo (OGS-9) */
+  --lb-blue-100: var(--brand-100);
+  --lb-blue-200: var(--brand-200);
+  --lb-blue-300: var(--brand-300);
+  --lb-blue-500: var(--brand-500);
+  --lb-blue-600: var(--brand-600);
+  --lb-blue-700: var(--brand-700);
   /* Trạng thái: --tone = viền / chấm (màu -600), --tone-ink = chữ trên nền nhạt (đậm hơn cho dễ đọc), --tone-bg = nền chip */
   --lb-working: #16a34a;
   --lb-working-ink: #15803d;
@@ -458,13 +458,13 @@
   border: 1px solid var(--lb-blue-200);
   border-radius: 999px;
   background: var(--lb-surface);
-  box-shadow: 0 0 0 6px var(--lb-blue-50), 0 0 0 7px var(--lb-blue-100), 0 8px 24px -8px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 0 0 6px var(--lb-blue-50), 0 0 0 7px var(--lb-blue-100), 0 8px 24px -8px color-mix(in oklab, var(--brand-600) 25%, transparent);
 }
 @container (min-width: 900px) {
   .hubRing {
     width: 148px;
     height: 148px;
-    box-shadow: 0 0 0 10px var(--lb-blue-50), 0 0 0 11px var(--lb-blue-100), 0 16px 40px -12px rgba(37, 99, 235, 0.3);
+    box-shadow: 0 0 0 10px var(--lb-blue-50), 0 0 0 11px var(--lb-blue-100), 0 16px 40px -12px color-mix(in oklab, var(--brand-600) 30%, transparent);
   }
 }
 .hubOrbit {

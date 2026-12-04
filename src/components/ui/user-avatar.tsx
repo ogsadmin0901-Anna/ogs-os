@@ -5,7 +5,7 @@ import { getInitials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
 
 /** Vòng initials mặc định (khi nơi gọi không truyền class riêng). */
-const DEFAULT_CLASS = "h-8 w-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-[11px] font-bold text-white";
+const DEFAULT_CLASS = "h-8 w-8 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-[11px] font-bold text-white";
 
 export interface UserAvatarProps {
   name?: string | null;

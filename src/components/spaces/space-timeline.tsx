@@ -1160,8 +1160,8 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
         onDrop={(e) => { e.preventDefault(); e.stopPropagation(); if (reorderTarget?.kind === "item" && reorderTarget.id === item.id) handleItemReorder(item.id, reorderTarget.pos); }}
         className={`relative grid border-b border-slate-50 transition-colors ${draggingItemId === item.id ? "opacity-40" : isSelected ? "bg-blue-50" : nested ? "hover:bg-blue-50/30" : "hover:bg-slate-50/50"}`}
         style={{ gridTemplateColumns: `${leftW}px 1fr` }}>
-        {reorderPos === "above" && <div className="pointer-events-none absolute inset-x-0 -top-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_rgba(59,130,246,0.5)]" />}
-        {reorderPos === "below" && <div className="pointer-events-none absolute inset-x-0 -bottom-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_rgba(59,130,246,0.5)]" />}
+        {reorderPos === "above" && <div className="pointer-events-none absolute inset-x-0 -top-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_color-mix(in_oklab,var(--brand-500)_50%,transparent)]" />}
+        {reorderPos === "below" && <div className="pointer-events-none absolute inset-x-0 -bottom-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_color-mix(in_oklab,var(--brand-500)_50%,transparent)]" />}
         <div className={`sticky left-0 flex ${planRef ? "items-start" : "items-center"} gap-2 border-r border-slate-100 bg-white px-3 py-2 ${nested ? "pl-6" : "pl-3"} ${editable ? "cursor-grab active:cursor-grabbing" : ""} ${sprintMenuId === item.id || assigneeMenuId === item.id ? "z-40" : "z-30"}`}>
           <input type="checkbox" checked={isSelected}
             onClick={(e) => e.stopPropagation()}
@@ -1687,7 +1687,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
       {selectedItemIds.size > 0 && !draggingItemId && !panelOpen && (
         <div className="pointer-events-none fixed inset-x-0 bottom-[76px] z-50 flex justify-center px-3 md:bottom-6">
           <div role="toolbar" aria-label="Thao tác với các việc đã chọn" data-timeline-bulk-bar
-            className="pointer-events-auto flex max-w-full flex-wrap items-center gap-2 rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 shadow-[0_4px_16px_-4px_rgba(59,130,246,0.35)]">
+            className="pointer-events-auto flex max-w-full flex-wrap items-center gap-2 rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 shadow-[0_4px_16px_-4px_color-mix(in_oklab,var(--brand-500)_35%,transparent)]">
             <span className="text-[12px] font-semibold text-blue-700">Đã chọn {selectedItemIds.size} việc</span>
             {canDeleteItems && (
               <button type="button" disabled={bulkDeleting} onClick={() => requestBulkDelete(Array.from(selectedItemIds))}

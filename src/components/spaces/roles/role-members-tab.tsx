@@ -34,8 +34,8 @@ interface RoleMembersTabProps {
 const OWNER_ONLY_HINT = "Chỉ Owner của space hoặc Admin mới gán / gỡ vai trò Owner";
 const LAST_OWNER_HINT = "Space phải còn ít nhất 1 Owner";
 const SELF_HINT = "Đổi vai trò của chính bạn ở ô chọn trên hàng";
-const AVATAR_SM = "h-5 w-5 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-[9px] font-bold text-white";
-const AVATAR_MD = "h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-[11px] font-bold text-white";
+const AVATAR_SM = "h-5 w-5 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-[9px] font-bold text-white";
+const AVATAR_MD = "h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-[11px] font-bold text-white";
 const ALL = "__all__";
 
 type Pending = { kind: "role"; member: SpaceRoleMemberView; roleKey: string } | { kind: "remove"; member: SpaceRoleMemberView };

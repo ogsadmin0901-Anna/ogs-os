@@ -57,10 +57,10 @@ export function SprintBurndown({ sprintName, startDate, endDate, totalPoints, da
         {/* Ideal line */}
         <path d={idealPath} stroke="#cbd5e1" strokeWidth="2" strokeDasharray="4 4" fill="none" />
         {/* Actual line */}
-        <path d={actualPath} stroke="#3b82f6" strokeWidth="2.5" fill="none" />
+        <path d={actualPath} stroke="var(--brand-500)" strokeWidth="2.5" fill="none" />
         {/* Points */}
         {points.filter((_, i) => i % Math.max(1, Math.floor(totalDays / 7)) === 0 || _.day === totalDays).map((p) => (
-          <circle key={p.day} cx={xScale(p.day)} cy={yScale(p.remaining)} r="3" fill="#3b82f6" />
+          <circle key={p.day} cx={xScale(p.day)} cy={yScale(p.remaining)} r="3" fill="var(--brand-500)" />
         ))}
         {/* Y labels */}
         <text x={P - 5} y={yScale(0) + 3} fontSize="10" fill="#64748b" textAnchor="end">0</text>

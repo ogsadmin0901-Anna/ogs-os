@@ -46,3 +46,8 @@ export async function getMyPermissionKeys(userId: string): Promise<PermissionKey
   if (eff === "ALL") return PERMISSIONS.map((p) => p.key);
   return PERMISSIONS.map((p) => p.key).filter((k) => eff.has(k));
 }
+
+/** Admin hệ thống: enum User.role ADMIN hoặc được gán role có isAdmin (cùng luật bypass của `can`). Dùng cho việc CHỈ admin làm (Cài đặt giao diện — OGS-9). */
+export async function isAdminUser(userId: string): Promise<boolean> {
+  return (await getEffectivePermissions(userId)) === "ALL";
+}

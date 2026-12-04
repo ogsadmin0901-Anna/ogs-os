@@ -34,7 +34,7 @@ interface UserRoleAssignmentProps {
   isAdmin: boolean;
 }
 
-const AVATAR = "h-7 w-7 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-[11px] font-bold text-white";
+const AVATAR = "h-7 w-7 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-[11px] font-bold text-white";
 const ALL = "__all__";
 const NONE = "__none__";
 

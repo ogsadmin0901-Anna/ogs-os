@@ -100,7 +100,7 @@ export const TimelineDayHeader = memo(function TimelineDayHeader({ scale, leftW,
                 key={m.getTime()}
                 data-month={key}
                 data-active={active || undefined}
-                className={cn("absolute top-0 flex h-full items-center", active && "shadow-[inset_0_-2px_0_0_var(--color-blue-500)]")}
+                className={cn("absolute top-0 flex h-full items-center", active && "shadow-[inset_0_-2px_0_0_var(--brand-500)]")}
                 style={{ left: `${left}%`, width: `${width}%` }}
               >
                 {/* Không overflow-hidden: nhãn sticky cần cha không cắt mới dính được khi cuộn ngang. */}

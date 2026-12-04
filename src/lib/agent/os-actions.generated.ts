@@ -4,6 +4,7 @@
 import type { OsActionMeta } from "./os-actions-model";
 
 const m_activity = () => import("@/actions/activity") as Promise<Record<string, unknown>>;
+const m_app_settings = () => import("@/actions/app-settings") as Promise<Record<string, unknown>>;
 const m_breadcrumb = () => import("@/actions/breadcrumb") as Promise<Record<string, unknown>>;
 const m_bugs = () => import("@/actions/bugs") as Promise<Record<string, unknown>>;
 const m_calendar_tasks = () => import("@/actions/calendar-tasks") as Promise<Record<string, unknown>>;
@@ -43,6 +44,7 @@ const m_quality = () => import("@/actions/quality") as Promise<Record<string, un
 const m_quick_create = () => import("@/actions/quick-create") as Promise<Record<string, unknown>>;
 const m_release_pending = () => import("@/actions/release-pending") as Promise<Record<string, unknown>>;
 const m_releases = () => import("@/actions/releases") as Promise<Record<string, unknown>>;
+const m_space_menu = () => import("@/actions/space-menu") as Promise<Record<string, unknown>>;
 const m_spaces = () => import("@/actions/spaces") as Promise<Record<string, unknown>>;
 const m_sprints = () => import("@/actions/sprints") as Promise<Record<string, unknown>>;
 const m_team_week = () => import("@/actions/team-week") as Promise<Record<string, unknown>>;
@@ -72,6 +74,7 @@ const m_work_week = () => import("@/actions/work-week") as Promise<Record<string
 /** Mã chức năng → nạp module. */
 export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<string, unknown>>>> = {
   "activity": m_activity,
+  "app-settings": m_app_settings,
   "breadcrumb": m_breadcrumb,
   "bugs": m_bugs,
   "calendar-tasks": m_calendar_tasks,
@@ -111,6 +114,7 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
   "quick-create": m_quick_create,
   "release-pending": m_release_pending,
   "releases": m_releases,
+  "space-menu": m_space_menu,
   "spaces": m_spaces,
   "sprints": m_sprints,
   "team-week": m_team_week,
@@ -141,6 +145,7 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
 /** Mô tả từng nhóm chức năng (chú thích đầu file action). */
 export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "activity": "Phạm vi đọc (docs/AUTHZ.md): chỉ hoạt động thuộc space người xem đọc được — không phải thành viên thì không thấy gì. Dữ liệu không thuộc space nào → chỉ ADMIN. Bug gắn work item có security level → chỉ thành viên level đó (kể cả ADMIN).",
+  "app-settings": "Cài đặt giao diện (OGS-9): tên ứng dụng, logo, màu chủ đạo — CHỈ admin hệ thống (enum ADMIN hoặc role isAdmin), áp dụng cho mọi người. Logo tải lên trước qua /api/upload-app-logo (cũng chỉ admin) → action này chỉ nhận URL logo do route đó …",
   "breadcrumb": "Nhãn breadcrumb cho segment id (thay chữ \"Detail\"): mã / tên thật của thực thể (src/components/breadcrumb.tsx). Server action là endpoint public → loại thực thể theo WHITELIST, id 1–40 ký tự, và MỖI loại kiểm quyền như trang chi tiết của n…",
   "bugs": "Bug QMS (model Bug, khác work item loại Bug). Đọc (readableQmsWhere): bug thuộc space → thành viên space đó / ADMIN; bug không thuộc space nào → mọi người đã đăng nhập (tracker QMS dùng chung). Ghi: bug gắn space → cần quyền space (\"create…",
   "calendar-tasks": "Việc trên Calendar cá nhân: xem tiến độ / checklist / Ước lượng – Đã làm – Còn lại – Sắp tới, đổi trạng thái việc và tick checklist (subtask). Server action = endpoint POST public → mọi hàm tự validate (zod) + kiểm quyền: xem = space của v…",
@@ -180,6 +185,7 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "quick-create": "Nút \"Tạo việc\" nhanh ở góc dưới bên phải (EXC-1731): danh sách space tạo được User Story / Task, thành viên + sprint của space để chọn người làm / sprint, và tạo việc — tạo thật bằng createWorkItem (kiểm quyền tạo + người làm là thành viên…",
   "release-pending": "Users → Agent AI → Chờ phát hành (/users/agents/releases — docs/superpowers/specs/2026-11-20-work-stage-release-design.md mục 4.2): việc agent đã gộp code nhưng chưa lên production, nhóm theo repo; mỗi nhóm có nút \"Đã phát hành bản này\" (m…",
   "releases": "Quyền (docs/AUTHZ.md, vai trò của space — docs/SPACE-ROLES.md): đọc = thành viên space; tạo / sửa / phát hành release = \"release.manage\" (Thành viên mặc định có); gán item vào release = \"issue.edit\" trên item; xoá / gộp release (gộp xoá re…",
+  "space-menu": "Thanh menu nằm ở layout /spaces/[spaceId] → làm mới cả layout cho mọi trang của space.",
   "spaces": "Quyền (docs/AUTHZ.md): xem space (thông tin, thành viên, loại work item) = thành viên hoặc ADMIN; cấu hình space (tên / mô tả, thành viên, loại work item, xoá space) = \"manage\" (\"space.manage\": Owner, vai trò được cấp, ADMIN). Vai trò tron…",
   "sprints": "Quyền (docs/AUTHZ.md, vai trò của space — docs/SPACE-ROLES.md): đọc = thành viên space; tạo / sửa / bắt đầu / hoàn thành sprint = \"sprint.manage\" (Thành viên mặc định có); đưa item vào sprint = \"issue.edit\" trên item; xoá sprint = \"sprint.…",
   "team-week": "Calendar → tab \"Toàn đội\" (src/lib/team-week/model.ts): công việc tuần của MỌI người mình xem được lịch (cùng space / Admin: mọi người — như bộ chọn người của Lịch), mỗi người = tập việc của tab Công việc tuần (loadWeekTasks chế độ \"sprint…",
@@ -215,6 +221,22 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "read",
   "doc": "Hoạt động gần đây — cần RBAC \"activity.view\" (trang Activity cũng kiểm, guard đi cùng dữ liệu) và chỉ gồm hoạt động trong các space người xem đọc được.",
   "params": "limit?: number"
+ },
+ {
+  "id": "app-settings#getAppearanceSettings",
+  "module": "app-settings",
+  "name": "getAppearanceSettings",
+  "kind": "read",
+  "doc": "Cài đặt đang lưu (giá trị thô, chưa ghép mặc định) cho form trang Cài đặt giao diện.",
+  "params": ""
+ },
+ {
+  "id": "app-settings#saveAppearanceSettings",
+  "module": "app-settings",
+  "name": "saveAppearanceSettings",
+  "kind": "write",
+  "doc": "Lưu cài đặt giao diện. Logo đổi / về mặc định → xoá file logo cũ trên R2 (best-effort).",
+  "params": "input: { appName: null | string; logoUrl: null | string; themeColor: string }"
  },
  {
   "id": "breadcrumb#getBreadcrumbLabel",
@@ -2007,6 +2029,14 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "write",
   "doc": "Gán item vào release (null = gỡ). Release phải cùng space với item.",
   "params": "workItemId: string, releaseId: null | string"
+ },
+ {
+  "id": "space-menu#updateSpaceMenu",
+  "module": "space-menu",
+  "name": "updateSpaceMenu",
+  "kind": "write",
+  "doc": "Lưu cấu hình menu của space. Mã mục lạ / ẩn Settings → ActionError.",
+  "params": "spaceId: string, input: { order: 'settings' | 'search' | 'sprints' | 'releases' | 'projects' | 'backlog' | 'discovery' | 'timeline' | 'roadmap' | 'feedback'[]; hidden: 'settings' | 'search' | 'sprints' | 'releases' | 'projects' | 'backlog' | 'discovery' | 'timeline' | 'roadmap' | 'feedback'[] }"
  },
  {
   "id": "spaces#getSpaces",

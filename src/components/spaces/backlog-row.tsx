@@ -201,8 +201,8 @@ export const BacklogRow = memo(function BacklogRow({
 
   return (
     <div ref={rowRef} className="relative">
-      {dropPosition === "above" && <div className="pointer-events-none absolute inset-x-2 -top-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_rgba(59,130,246,0.5)]" />}
-      {dropPosition === "below" && <div className="pointer-events-none absolute inset-x-2 -bottom-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_rgba(59,130,246,0.5)]" />}
+      {dropPosition === "above" && <div className="pointer-events-none absolute inset-x-2 -top-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_color-mix(in_oklab,var(--brand-500)_50%,transparent)]" />}
+      {dropPosition === "below" && <div className="pointer-events-none absolute inset-x-2 -bottom-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_color-mix(in_oklab,var(--brand-500)_50%,transparent)]" />}
       <div draggable={canEdit} onDragStart={(e) => onDragStart(e, story.id)} onDragEnd={onDragEnd}
         onDragOver={(e) => onDragOverRow?.(e, story.id)}
         onDrop={(e) => onDropRow?.(e, story.id)}
@@ -451,8 +451,8 @@ export const BacklogRow = memo(function BacklogRow({
               }}
               onDrop={(e) => { e.preventDefault(); e.stopPropagation(); handleSubtaskDrop(sub.id); }}
               className={`relative border-b border-slate-100/50 transition-colors cursor-grab active:cursor-grabbing ${subDrag?.draggingId === sub.id ? "opacity-40" : "hover:bg-slate-50/60"}`}>
-              {subDrag?.overId === sub.id && subDrag.pos === "above" && <div className="pointer-events-none absolute inset-x-2 -top-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_rgba(59,130,246,0.5)]" />}
-              {subDrag?.overId === sub.id && subDrag.pos === "below" && <div className="pointer-events-none absolute inset-x-2 -bottom-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_rgba(59,130,246,0.5)]" />}
+              {subDrag?.overId === sub.id && subDrag.pos === "above" && <div className="pointer-events-none absolute inset-x-2 -top-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_color-mix(in_oklab,var(--brand-500)_50%,transparent)]" />}
+              {subDrag?.overId === sub.id && subDrag.pos === "below" && <div className="pointer-events-none absolute inset-x-2 -bottom-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_color-mix(in_oklab,var(--brand-500)_50%,transparent)]" />}
               <div className="flex items-center gap-2 px-3 py-2 text-[13px]">
                 <svg width="12" height="12" viewBox="0 0 16 16" className="shrink-0">
                   <rect x="2" y="2" width="12" height="12" rx="2" transform="rotate(45 8 8)" fill={sub.status === "DONE" ? "#22c55e" : "#60a5fa"} />

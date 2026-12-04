@@ -9,13 +9,16 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { LOGIN_UNAVAILABLE_MESSAGE, loginErrorMessage } from "./login-error-message";
-import { APP_NAME } from "@/lib/app-name";
+import { BrandMark, useBranding } from "@/components/branding/branding-provider";
+import { DEFAULT_LOGO_WIDE } from "@/lib/branding-model";
 import { safeNextPath } from "@/lib/mcp/next-path";
 
 export default function LoginPage() {
   const router = useRouter();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // Tên + logo theo Cài đặt giao diện (OGS-9) — layout gốc đọc ở server, có cả khi chưa đăng nhập.
+  const { appName, logoUrl } = useBranding();
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -48,15 +51,12 @@ export default function LoginPage() {
     <div className="animate-fade-in rounded-2xl border border-slate-200 bg-white p-8 shadow-[0_8px_40px_-12px_rgba(0,0,0,0.16)]">
       {/* Logo */}
       <div className="mb-8 flex flex-col items-center">
-        <Image
-          src="/brand/ogs-logo.png"
-          alt=""
-          width={960}
-          height={424}
-          priority
-          className="mb-4 h-auto w-52"
-        />
-        <h1 className="sr-only">{APP_NAME}</h1>
+        {logoUrl ? (
+          <BrandMark src={logoUrl} size={64} priority className="mb-3" />
+        ) : (
+          <Image src={DEFAULT_LOGO_WIDE} alt="" width={960} height={424} priority className="mb-4 h-auto w-52" />
+        )}
+        <h1 className="text-center text-[20px] font-bold tracking-tight text-slate-900">{appName}</h1>
         <p className="mt-1 text-[13px] font-medium text-slate-500">Business Operating System</p>
         <p className="mt-3 text-sm text-slate-500">Sign in to continue</p>
       </div>

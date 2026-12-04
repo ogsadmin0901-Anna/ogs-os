@@ -95,7 +95,7 @@ export function ProfileHeaderCard({ profile }: { profile: ProfileData }) {
           aria-label="Đổi ảnh đại diện" data-testid="avatar-change"
           className="group relative shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
           <UserAvatar name={profile.name} avatarUrl={avatarUrl}
-            className="h-24 w-24 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-[30px] font-bold text-white ring-4 ring-slate-50" />
+            className="h-24 w-24 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-[30px] font-bold text-white ring-4 ring-slate-50" />
           <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-0.5 rounded-full bg-slate-900/55 text-[11px] font-semibold text-white opacity-0 transition-opacity duration-150 motion-reduce:transition-none group-hover:opacity-100 group-focus-visible:opacity-100">
             <CameraIcon />
             Đổi ảnh

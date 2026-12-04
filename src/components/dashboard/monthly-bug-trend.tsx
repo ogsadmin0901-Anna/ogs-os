@@ -23,7 +23,7 @@ export function MonthlyBugTrend({ data }: MonthlyBugTrendProps) {
             <YAxis allowDecimals={false} fontSize={12} tickLine={false} axisLine={false} />
             <Tooltip contentStyle={{ background: '#fff', border: 'none', borderRadius: '8px', boxShadow: '0 4px 12px -2px rgba(0,0,0,0.12)', fontSize: '13px' }} />
             <Legend wrapperStyle={{ fontSize: '13px' }} />
-            <Line type="monotone" dataKey="created" stroke="#3b82f6" strokeWidth={2} dot={{ r: 4 }} name="Created" />
+            <Line type="monotone" dataKey="created" stroke="var(--brand-500)" strokeWidth={2} dot={{ r: 4 }} name="Created" />
             <Line type="monotone" dataKey="resolved" stroke="#22c55e" strokeWidth={2} dot={{ r: 4 }} name="Resolved" />
           </LineChart>
         </ResponsiveContainer>

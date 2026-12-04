@@ -1,11 +1,10 @@
-import Image from "next/image";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { dueWaitingReminderKey, runWaitingReminder } from "@/lib/waiting/waiting-reminder";
 import { requireAuth } from "@/lib/require-auth";
 import { auth, signOut } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { getMyPermissionKeys } from "@/lib/rbac/can";
+import { getMyPermissionKeys, isAdminUser } from "@/lib/rbac/can";
 import { Sidebar } from "@/components/sidebar";
 import { UserMenu } from "@/components/user-menu";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -17,7 +16,8 @@ import { MobileNav } from "@/components/mobile-nav";
 import { FeedbackWidget } from "@/components/feedback-widget";
 import { QuickCreateButton } from "@/components/quick-create/quick-create-button";
 import { MainContent } from "@/components/main-content";
-import { APP_NAME } from "@/lib/app-name";
+import { BrandMark } from "@/components/branding/branding-provider";
+import { getBranding } from "@/lib/branding";
 import { PresenceHeartbeat } from "@/components/presence-heartbeat";
 import { RealtimeChatProvider } from "@/components/chat/realtime-chat-provider";
 import { UserCardProvider } from "@/components/users/user-card/user-card-provider";
@@ -26,7 +26,7 @@ import { DesktopNotifyBanner } from "@/components/notifications/desktop-notify-b
 import { TabTitleBadge } from "@/components/notifications/tab-title-badge";
 import { ensureChatPubSub } from "@/lib/chat-pubsub";
 import { loadMyMenu } from "@/lib/menu/menu-server";
-import { resolveMenu, visibleLayout } from "@/lib/menu/menu-layout";
+import { ADMIN_ONLY_PERM, resolveMenu, visibleLayout } from "@/lib/menu/menu-layout";
 
 // Menu chính: danh sách trang có sẵn ở src/lib/menu/menu-layout.ts (BUILTIN_MENU), bố cục theo profile / cá nhân (QMSDEV-14).
 
@@ -61,8 +61,10 @@ export default async function DashboardLayout({
   // Nav gate theo PERMISSION (RBAC): mục built-in có `perm` chỉ hiện khi có quyền đó (admin có mọi key).
   // Calendar/Workflow không gắn quyền = luôn hiện (Dashboard + My Tasks đã gộp vào Calendar — trang chủ "/" → /calendar).
   // Bố cục (thứ tự, nhóm, ẩn, link) theo profile / cá nhân.
-  const permKeys = new Set<string>(await getMyPermissionKeys(session.user.id!));
-  const canSee = (perm: string) => permKeys.has(perm);
+  const [permKeyList, isAdmin] = await Promise.all([getMyPermissionKeys(session.user.id!), isAdminUser(session.user.id!)]);
+  const permKeys = new Set<string>(permKeyList);
+  // Mục chỉ admin (Cài đặt giao diện — OGS-9) không có key trong catalog quyền → kiểm riêng.
+  const canSee = (perm: string) => (perm === ADMIN_ONLY_PERM ? isAdmin : permKeys.has(perm));
   const ITEM_PERM: Record<string, string> = {
     "/quality": "quality.view",
   };
@@ -79,12 +81,13 @@ export default async function DashboardLayout({
   const mobileHrefs = ["/spaces", "/calendar", "/quality", "/chat"].filter(canSeeNav);
   const canCreateSpace = permKeys.has("spaces.create");
 
-  const [chatChannels, unreadCounts, onlineUsers, userSpaces, ownedSpaceIds] = await Promise.all([
+  const [chatChannels, unreadCounts, onlineUsers, userSpaces, ownedSpaceIds, branding] = await Promise.all([
     getChannels().catch(() => []),
     getUnreadCounts().catch(() => ({})),
     getOnlineUsers().catch(() => []),
     getSpaces().catch(() => []),
     listOwnedSpaceIds(session.user.id!),
+    getBranding(),
   ]);
   // "Delete space" ở sidebar: Owner của space hoặc global ADMIN (enum) — khớp deleteSpace (actions/spaces.ts).
   const ownedSpaces = new Set(ownedSpaceIds);
@@ -127,8 +130,8 @@ export default async function DashboardLayout({
           <div className="group flex min-w-0 items-center gap-3">
             {/* Mobile: show logo */}
             <div className="flex shrink-0 items-center gap-2 md:hidden">
-              <Image src="/brand/ogs-mark.png" alt="" width={28} height={28} className="h-7 w-7" />
-              <span className="text-[14px] font-bold text-slate-900">{APP_NAME}</span>
+              <BrandMark src={branding.logoUrl} />
+              <span className="truncate text-[14px] font-bold text-slate-900">{branding.appName}</span>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">

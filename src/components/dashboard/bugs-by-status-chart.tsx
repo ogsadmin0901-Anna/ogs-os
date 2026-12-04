@@ -15,7 +15,7 @@ interface BugsByStatusChartProps {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  NEW: "#3b82f6",
+  NEW: "var(--brand-500)",
   IN_PROGRESS: "#f59e0b",
   RESOLVED: "#22c55e",
 };

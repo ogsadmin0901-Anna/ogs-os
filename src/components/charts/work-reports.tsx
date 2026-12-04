@@ -42,7 +42,7 @@ export async function WorkReports({
   // CFD — synthesize last 14 days from current workItems (approximation without daily snapshots)
   const cfdStatuses = [
     { key: "TODO", label: "To Do", color: "#94a3b8" },
-    { key: "IN_PROGRESS", label: "In Progress", color: "#3b82f6" },
+    { key: "IN_PROGRESS", label: "In Progress", color: "var(--brand-500)" },
     { key: "DONE", label: "Done", color: "#22c55e" },
   ];
   const cfdData: { date: Date; counts: Record<string, number> }[] = [];

@@ -1,0 +1,55 @@
+"use client";
+
+import { createContext, useContext, useState, type ReactNode } from "react";
+import {
+  DEFAULT_APP_NAME,
+  DEFAULT_LOGO_MARK,
+  DEFAULT_THEME_COLOR,
+  type Branding,
+} from "@/lib/branding-model";
+
+// Tên / logo / màu chủ đạo (OGS-9) cho client component. Layout gốc đọc ở server (getBranding) rồi truyền xuống.
+// Thiếu provider → mặc định (OGS OS, logo gốc, xanh lá).
+const BrandingContext = createContext<Branding>({ appName: DEFAULT_APP_NAME, logoUrl: null, themeColor: DEFAULT_THEME_COLOR });
+
+export function BrandingProvider({ value, children }: { value: Branding; children: ReactNode }) {
+  return <BrandingContext.Provider value={value}>{children}</BrandingContext.Provider>;
+}
+
+export function useBranding(): Branding {
+  return useContext(BrandingContext);
+}
+
+/**
+ * Logo vuông (ô 28px mặc định). `src` = logo tải lên; null / ảnh lỗi (file R2 bị xoá…) → logo gốc.
+ * Dùng <img> thường: logo nằm trên R2 (domain theo env) nên không qua next/image.
+ */
+export function BrandMark({
+  src,
+  size = 28,
+  className = "",
+  priority = false,
+}: {
+  src: string | null;
+  size?: number;
+  className?: string;
+  priority?: boolean;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const url = src && src !== failedSrc ? src : DEFAULT_LOGO_MARK;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- logo R2 (domain theo env) hoặc ảnh gốc trong /public; ô cố định 28px.
+    <img
+      src={url}
+      alt=""
+      width={size}
+      height={size}
+      style={{ width: size, height: size }}
+      className={`shrink-0 object-contain ${className}`}
+      fetchPriority={priority ? "high" : undefined}
+      onError={() => {
+        if (src && url === src) setFailedSrc(src);
+      }}
+    />
+  );
+}
