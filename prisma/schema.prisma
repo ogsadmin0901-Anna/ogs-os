@@ -344,6 +344,17 @@ model Space {
   // Lịch giải đấu của team Tổ chức giải (EXC-1676)
 
   @@map("space")
+
+  // ── CRM (khôi phục từ arena-qms) ──
+  customers       CrmCustomer[]
+  pipelineStages  CrmPipelineStage[]
+  customerStages  CrmCustomerStage[]
+  customerGroups  CrmCustomerGroup[]
+  customerInsights CustomerInsight[]
+  leadSources     CrmLeadSource[]
+  campaigns       CrmCampaign[]
+  campaignReasons CrmCampaignReason[]
+  sheets SpaceSheet[]
 }
 
 // ==================== FIELD LAYOUT ====================
@@ -433,6 +444,12 @@ model CustomFieldValue {
   @@unique([customFieldId, workItemId])
   @@index([workItemId])
   @@map("custom_field_value")
+
+  // ── CRM (khôi phục từ arena-qms) ──
+  customerId String?      @db.VarChar(30)
+  customer   CrmCustomer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  @@unique([customFieldId, customerId])
+  @@index([customerId])
 }
 
 // ==================== SHEETS (saved views on work items) ====================
@@ -1192,6 +1209,16 @@ model WorkItem {
   @@index([spaceId, intake, backlogOrder])
   @@index([discoveryProjectId])
   @@map("work_item")
+
+  // ── CRM (khôi phục từ arena-qms) ──
+  stageId      String?           @db.VarChar(30)
+  customerId   String?           @db.VarChar(30)
+  leadSourceId String?           @db.VarChar(30)
+  stage        CrmPipelineStage? @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  customer     CrmCustomer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  leadSource   CrmLeadSource?    @relation(fields: [leadSourceId], references: [id], onDelete: SetNull)
+  campaignContacts CrmCampaignContact[]
+  @@index([leadSourceId])
 }
 
 model Subtask {
@@ -1706,6 +1733,19 @@ model User {
 
   @@index([menuProfileId])
   @@map("user")
+
+  // ── CRM (khôi phục từ arena-qms) ──
+  ownedCustomers    CrmCustomer[]        @relation("CustomerOwner")
+  referredCustomers CrmCustomer[]        @relation("CustomerReferrer")
+  ownedCampaigns    CrmCampaign[]        @relation("CampaignOwner")
+  createdCampaigns  CrmCampaign[]        @relation("CampaignCreatedBy")
+  campaignContacts  CrmCampaignContact[] @relation("CampaignContactAssignee")
+  createdSheets   SpaceSheet[]         @relation("SheetCreator")
+  sheetUserViews  SpaceSheetUserView[] @relation("SheetUserView")
+  customerActivities     CustomerActivity[]       @relation("CustomerActivityCreatedBy")
+  customerInsights       CustomerInsight[]        @relation("CustomerInsightCreatedBy")
+  customerFollowUps      CustomerActivity[]       @relation("CustomerActivityAssignee")
+  customerChangeLogs     CustomerChangeLog[]      @relation("CustomerChangeLogUser")
 }
 
 /// Ứng dụng đăng ký qua OAuth Dynamic Client Registration (vd Claude connector) — src/lib/mcp/oauth.ts. id = client_id.
@@ -2352,6 +2392,9 @@ model Product {
   memoryFolder MemoryFolder?
 
   @@map("product")
+
+  // ── CRM (khôi phục từ arena-qms) ──
+  crmCustomers CrmCustomerProductLine[]
 }
 
 model Bug {
@@ -2683,6 +2726,11 @@ model Comment {
 
   /// Bình luận là bộ câu hỏi có lựa chọn của bot AI (người bấm chọn để trả lời) — AgentQuestion.
   agentQuestion AgentQuestion?
+
+  // ── CRM (khôi phục từ arena-qms) ──
+  customerId String?      @db.VarChar(30)
+  customer   CrmCustomer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  @@index([customerId])
 }
 
 /// Điện thoại (Ogs OS App) nhận thông báo đẩy qua FCM (EXC-1436). App đăng ký sau khi đăng nhập (POST /api/mobile/v1/devices),
@@ -3556,3 +3604,387 @@ model DiscussionStory {
 /// Người đi giải. Xoá giải → xoá theo.
 
 /// CTV đi giải không có tài khoản OS (owner 30/11). Lưu lại toàn bộ mỗi lần sửa giải. Xoá giải → xoá theo.
+
+// ==================== CRM (khôi phục từ arena-qms, bỏ phần club / bán hàng / SKU) ====================
+
+enum CrmStagePhase {
+  LEAD
+  QUALIFIED
+  WON
+  LOST
+}
+
+enum DealStatus {
+  OPEN
+  WON
+  LOST
+}
+
+enum CustomerActivityType {
+  CALL
+  MEETING
+  EMAIL
+  MESSAGE
+  VISIT
+  NOTE
+}
+
+model CrmPipelineStage {
+  id    String        @id @default(cuid(2)) @db.VarChar(30)
+  name  String        @db.VarChar(100)
+  order Int           @default(0)
+  color String        @default("#3b82f6") @db.VarChar(20)
+  phase CrmStagePhase @default(LEAD)
+
+  spaceId String @db.VarChar(30)
+  space   Space  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+
+  workItems WorkItem[]
+
+  @@index([spaceId, order])
+  @@map("crm_pipeline_stage")
+}
+
+model CrmLeadSource {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  spaceId   String   @db.VarChar(30)
+  space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(100)
+  color     String   @default("#64748b") @db.VarChar(20)
+  order     Int      @default(0)
+  /// false = ngừng dùng: ẩn khỏi dropdown, dữ liệu cũ vẫn hiện.
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  customers CrmCustomer[]
+  deals     WorkItem[]
+
+  @@unique([spaceId, name])
+  @@index([spaceId, order])
+  @@map("crm_lead_source")
+}
+
+model CrmCustomer {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  name      String   @db.VarChar(200)
+  email     String?  @db.VarChar(200)
+  phone     String?  @db.VarChar(50)
+  company   String?  @db.VarChar(200)
+  address   String?  @db.Text
+  notes     String?  @db.Text
+  tags      String?  @db.VarChar(500) // comma-separated
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt @db.Timestamptz()
+
+  spaceId      String         @db.VarChar(30)
+  space        Space          @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  ownerId      String?        @db.VarChar(30)
+  owner        User?          @relation("CustomerOwner", fields: [ownerId], references: [id])
+  /// Mã khách KH000001 (SalesCounter key "customer"). Null chỉ với khách cũ chưa backfill.
+  code         String?        @db.VarChar(20)
+  /// Nguồn lead gốc của khách.
+  leadSourceId String?        @db.VarChar(30)
+  leadSource   CrmLeadSource? @relation(fields: [leadSourceId], references: [id], onDelete: SetNull)
+  /// Sản phẩm quan tâm chính (Hàng hoá của space).
+
+  // Hồ sơ khách hàng
+  /// CUSTOMER = Khách hàng (club) · PLAYER = Cơ thủ.
+  contactType      String                  @default("CUSTOMER") @db.VarChar(20)
+  /// Sản phẩm Arena đã bán (tick tay): TABLE · SCOREBOARD · CLOTH · RETAIL.
+  country          String?                 @db.VarChar(100)
+  province         String?                 @db.VarChar(100)
+  latitude         Float?
+  longitude        Float?
+  startDate        DateTime?               @db.Date
+  /// Người mang khách về (thành viên space).
+  referrerId       String?                 @db.VarChar(30)
+  referrer         User?                   @relation("CustomerReferrer", fields: [referrerId], references: [id], onDelete: SetNull)
+  /// Mặt bằng: ALLEY = Hẻm · FRONTAGE = Mặt tiền.
+  /// Diện tích mặt bằng (m²).
+  strengths        String?                 @db.Text
+  weaknesses       String?                 @db.Text
+  campaignContacts CrmCampaignContact[]
+  /// Sản phẩm khách đã dùng (nhập tay — EXC-1479).
+
+  workItems         WorkItem[]
+  customFieldValues CustomFieldValue[]
+
+  // Khách hàng là trung tâm: bình luận, hoạt động chăm sóc, lịch sử đổi thông tin
+  comments             Comment[]
+  activities           CustomerActivity[]
+  changeLogs           CustomerChangeLog[]
+  /// Insight KH (EXC-2291) — nhận định ghi từ nút Gửi phản hồi, xem ở popup Kanban khách.
+  insights             CustomerInsight[]
+  /// Retail: hồ sơ club đối tác gắn với khách này (tuỳ chọn).
+  /// Stage khách hàng (outreach, EXC-1953). Null = đang ở stage đầu tiên theo thứ tự (khách mới / khách cũ không chuyển dữ liệu).
+  customerStageId      String?                 @db.VarChar(30)
+  customerStage        CrmCustomerStage?       @relation(fields: [customerStageId], references: [id], onDelete: SetNull)
+  /// Nhóm khách hàng (EXC-2176) — 1 khách 1 nhóm, null = "Chưa có nhóm". Xoá nhóm → về trống.
+  customerGroupId      String?                 @db.VarChar(30)
+  customerGroup        CrmCustomerGroup?       @relation(fields: [customerGroupId], references: [id], onDelete: SetNull)
+  /// Product line khách đã dùng (EXC-2176) — nhập tay, chọn nhiều; khác 3 ô sản phẩm cũ (soldProducts, usedProducts, SP từ đơn).
+  productLines         CrmCustomerProductLine[]
+  /// Link Facebook / Link Google Maps (EXC-2195) — link http(s) người dán, khác ô "Vị trí (Maps)" (latitude / longitude).
+  facebookUrl          String?                 @db.VarChar(500)
+  googleMapsUrl        String?                 @db.VarChar(500)
+  /// Mốc ngày dùng thử / dùng chính thức CRM, ARX (EXC-2196) — nhập tay ở panel Kanban / Sheet, chỉ ngày (không giờ). Dashboard đếm theo PIC.
+  /// Ngày sử dụng Ranking (EXC-2237) — cùng cách với 4 mốc trên; stage có thể tự điền (dateFieldId = "milestone:ranking").
+
+  @@unique([spaceId, code])
+  @@index([spaceId])
+  @@index([customerStageId])
+  @@index([customerGroupId])
+  @@index([leadSourceId])
+  @@index([referrerId])
+  @@map("crm_customer")
+}
+
+model CrmCustomerStage {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  spaceId   String   @db.VarChar(30)
+  space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(100)
+  order     Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  /// EXC-2218: trường tuỳ chỉnh dạng Ngày của khách được tự điền ngày hôm nay khi khách được kéo vào stage này.
+  /// Không khoá ngoại: trường bị xoá / đổi kiểu thì coi như "Không điền" (spec mục 9).
+  /// EXC-2237: cũng lưu mã mốc cố định của khách (vd "milestone:ranking" → cột rankingDate), xem customer-stage-model.ts.
+  dateFieldId String? @db.VarChar(30)
+
+  customers CrmCustomer[]
+
+  @@unique([spaceId, name])
+  @@index([spaceId, order])
+  @@map("crm_customer_stage")
+}
+
+model CrmCustomerGroup {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  spaceId   String   @db.VarChar(30)
+  space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(100)
+  order     Int      @default(0)
+  /// false = ngừng dùng: ẩn khỏi ô chọn nhóm của khách, khách cũ vẫn giữ nhóm.
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  customers CrmCustomer[]
+
+  @@unique([spaceId, name])
+  @@index([spaceId, order])
+  @@map("crm_customer_group")
+}
+
+model CrmCustomerProductLine {
+  customerId String      @db.VarChar(30)
+  customer   CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  productId  String      @db.VarChar(30)
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime    @default(now()) @db.Timestamptz()
+
+  @@id([customerId, productId])
+  @@index([productId])
+  @@map("crm_customer_product_line")
+}
+
+model CustomerActivity {
+  id           String               @id @default(cuid(2)) @db.VarChar(30)
+  spaceId      String               @db.VarChar(30)
+  customerId   String               @db.VarChar(30)
+  customer     CrmCustomer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  type         CustomerActivityType @default(NOTE)
+  /// Tiêu đề ngắn (vd "Gọi tư vấn bảng điểm").
+  title        String?              @db.VarChar(200)
+  note         String?              @db.VarChar(5000)
+  occurredAt   DateTime             @db.Timestamptz()
+  /// Deal liên quan (tuỳ chọn).
+  dealId       String?              @db.VarChar(30)
+  /// Việc cần làm tiếp: ngày + người phụ trách; done khi đã làm.
+  followUpAt   DateTime?            @db.Date
+  followUpNote String?              @db.VarChar(500)
+  followUpById String?              @db.VarChar(30)
+  followUpBy   User?                @relation("CustomerActivityAssignee", fields: [followUpById], references: [id], onDelete: SetNull)
+  followUpDone Boolean              @default(false)
+  createdById  String               @db.VarChar(30)
+  createdBy    User                 @relation("CustomerActivityCreatedBy", fields: [createdById], references: [id])
+  createdAt    DateTime             @default(now()) @db.Timestamptz()
+  updatedAt    DateTime             @updatedAt @db.Timestamptz()
+
+  @@index([customerId, occurredAt])
+  @@index([spaceId, followUpAt])
+  @@map("crm_customer_activity")
+}
+
+model CustomerChangeLog {
+  id         String      @id @default(cuid(2)) @db.VarChar(30)
+  customerId String      @db.VarChar(30)
+  customer   CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// "created" | tên trường ("name", "phone", "ownerId", "cf:<customFieldId>"…)
+  field      String      @db.VarChar(60)
+  oldValue   String?     @db.VarChar(1000)
+  newValue   String?     @db.VarChar(1000)
+  userId     String      @db.VarChar(30)
+  user       User        @relation("CustomerChangeLogUser", fields: [userId], references: [id])
+  createdAt  DateTime    @default(now()) @db.Timestamptz()
+
+  @@index([customerId, createdAt])
+  @@map("crm_customer_change_log")
+}
+
+model CustomerInsight {
+  id          String      @id @default(cuid(2)) @db.VarChar(30)
+  customerId  String      @db.VarChar(30)
+  customer    CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  spaceId     String      @db.VarChar(30)
+  space       Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  title       String      @db.VarChar(200)
+  description String?     @db.Text
+  createdById String      @db.VarChar(30)
+  createdBy   User        @relation("CustomerInsightCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime    @default(now()) @db.Timestamptz()
+
+  @@index([customerId, createdAt])
+  @@index([spaceId])
+  @@map("crm_customer_insight")
+}
+
+model CrmCampaign {
+  id          String    @id @default(cuid(2)) @db.VarChar(30)
+  spaceId     String    @db.VarChar(30)
+  space       Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  /// Mã CD0001 (SalesCounter key "CD").
+  code        String    @db.VarChar(20)
+  name        String    @db.VarChar(200)
+  description String?   @db.Text
+  /// PLANNED · RUNNING · DONE · CANCELLED
+  status      String    @default("RUNNING") @db.VarChar(20)
+  startDate   DateTime? @db.Date
+  endDate     DateTime? @db.Date
+  /// Người phụ trách chiến dịch = người thực hiện mặc định của khách mới thêm.
+  ownerId     String?   @db.VarChar(30)
+  owner       User?     @relation("CampaignOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdById String    @db.VarChar(30)
+  createdBy   User      @relation("CampaignCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime  @default(now()) @db.Timestamptz()
+  updatedAt   DateTime  @updatedAt @db.Timestamptz()
+
+  contacts CrmCampaignContact[]
+
+  @@unique([spaceId, code])
+  @@index([spaceId, status])
+  @@map("crm_campaign")
+}
+
+model CrmCampaignContact {
+  id            String             @id @default(cuid(2)) @db.VarChar(30)
+  campaignId    String             @db.VarChar(30)
+  campaign      CrmCampaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  customerId    String             @db.VarChar(30)
+  customer      CrmCustomer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  assigneeId    String?            @db.VarChar(30)
+  assignee      User?              @relation("CampaignContactAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  /// PENDING · CONTACTED · UNREACHABLE · INTERESTED · NOT_INTERESTED
+  status        String             @default("PENDING") @db.VarChar(20)
+  note          String?            @db.VarChar(5000)
+  reasonId      String?            @db.VarChar(30)
+  reason        CrmCampaignReason? @relation(fields: [reasonId], references: [id], onDelete: Restrict)
+  dealId        String?            @db.VarChar(30)
+  deal          WorkItem?          @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  /// Lần cập nhật kết quả gần nhất (khác PENDING).
+  lastContactAt DateTime?          @db.Timestamptz()
+  addedById     String             @db.VarChar(30)
+  createdAt     DateTime           @default(now()) @db.Timestamptz()
+  updatedAt     DateTime           @updatedAt @db.Timestamptz()
+
+  @@unique([campaignId, customerId])
+  @@index([customerId])
+  @@index([assigneeId])
+  @@index([dealId])
+  @@map("crm_campaign_contact")
+}
+
+model CrmCampaignReason {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  spaceId   String   @db.VarChar(30)
+  space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(100)
+  order     Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  contacts CrmCampaignContact[]
+
+  @@unique([spaceId, name])
+  @@index([spaceId, order])
+  @@map("crm_campaign_reason")
+}
+
+model SpaceSheet {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  name      String   @db.VarChar(100)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt @db.Timestamptz()
+
+  // JQL-style query text shown in UI
+  // e.g. status in ("TODO","IN_PROGRESS") AND type = "Bug" ORDER BY createdAt DESC
+  jql String @default("ORDER BY createdAt DESC") @db.Text
+
+  // Filter: JSON conditions parsed from JQL for querying work items
+  filter String @default("{}") @db.Text
+
+  // Visible columns: JSON array of field keys (currently shown)
+  columns String @default("[\"type\",\"key\",\"summary\",\"assignee\",\"status\",\"priority\",\"updatedAt\"]") @db.Text
+
+  // Hidden columns: JSON array of field keys (in sheet but hidden)
+  hiddenColumns String @default("[]") @db.Text
+
+  // Sort: e.g. {"field":"createdAt","dir":"desc"}
+  sortConfig String @default("{\"field\":\"createdAt\",\"dir\":\"desc\"}") @db.Text
+
+  // Group by field key (null = no grouping)
+  groupBy String? @db.VarChar(50)
+
+  // Default sheet cannot be deleted
+  isDefault Boolean @default(false)
+
+  spaceId     String @db.VarChar(30)
+  space       Space  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  createdById String @db.VarChar(30)
+  createdBy   User   @relation("SheetCreator", fields: [createdById], references: [id])
+
+  userViews SpaceSheetUserView[]
+
+  @@index([spaceId])
+  @@map("space_sheet")
+}
+
+model SpaceSheetUserView {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt @db.Timestamptz()
+
+  // User's JQL query for this sheet
+  jql String @default("ORDER BY createdAt DESC") @db.Text
+
+  // Parsed filter from JQL
+  filter String @default("{}") @db.Text
+
+  // Sort config
+  sortConfig String @default("{\"field\":\"createdAt\",\"dir\":\"desc\"}") @db.Text
+
+  // Group by
+  groupBy String? @db.VarChar(50)
+
+  // Sum-up visible
+  showSumUp Boolean @default(false)
+
+  sheetId String     @db.VarChar(30)
+  sheet   SpaceSheet @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  userId  String     @db.VarChar(30)
+  user    User       @relation("SheetUserView", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sheetId, userId])
+  @@index([sheetId])
+  @@map("space_sheet_user_view")
+}
