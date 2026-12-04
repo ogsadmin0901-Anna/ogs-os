@@ -22,6 +22,7 @@ import { SheetHeaderCell, type HeaderPopoverKind } from "@/components/spaces/she
 import { naturalCompare } from "@/components/spaces/sheet/natural-compare";
 import { actionErrorMessage } from "@/lib/action-error";
 import { DEAL_SHEET_COLUMNS, dealSumUp, renderDealCell, type DealSheetOptions } from "@/components/crm/sheet-deal-cells";
+import { downloadCsv, toCsv } from "@/components/sales/reports/report-csv";
 
 // Lazy: panel kéo @tiptap (~250-300KB) — chỉ tải khi mở panel, không nạp vào First Load JS của sheet.
 const WorkItemDetailPanel = lazy(() => import("@/components/spaces/work-item-detail-panel").then((m) => ({ default: m.WorkItemDetailPanel })));
@@ -492,14 +493,9 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
         }
       }
     }));
-    const csv = [headers, ...rows].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
-    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${sheet.name}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    // toCsv: \u00F4 ch\u1EEF b\u1EAFt \u0111\u1EA7u b\u1EB1ng = + - @ \u0111\u01B0\u1EE3c th\u00EAm "'" \u2014 ch\u1EB7n ch\u00E8n c\u00F4ng th\u1EE9c Excel qua t\u00EAn vi\u1EC7c / kh\u00E1ch / tr\u01B0\u1EDDng tu\u1EF3 ch\u1EC9nh.
+    const cells = [headers, ...rows].map((r) => r.map((c) => (typeof c === "number" || c == null ? c : String(c))));
+    downloadCsv(`${sheet.name}.csv`, toCsv(cells));
     toast.success("Exported CSV");
   }
 
