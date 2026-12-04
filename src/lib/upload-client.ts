@@ -21,6 +21,8 @@ const UPLOAD_ROUTES = {
   marketingPost: { url: "/api/upload-marketing-media", field: "postId" },
   // Ảnh / clip vào thư viện marketing dùng chung (/marketing): entityId = "new" — route tạo id + ghi dòng thư viện.
   marketingLibrary: { url: "/api/upload-marketing-library", field: "libraryId" },
+  // File đính kèm hợp đồng NV (Nhân sự — OGS-13, chỉ hr.manage): route lưu luôn vào hợp đồng.
+  hrContract: { url: "/api/upload-hr-contract", field: "contractId" },
 } as const;
 
 export type UploadTargetKind = keyof typeof UPLOAD_ROUTES;

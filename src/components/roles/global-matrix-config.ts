@@ -1,4 +1,4 @@
-import { Activity, Award, Bell, CalendarCheck, ChartLine, ClipboardList, Gauge, LayoutGrid, MessageSquare, Network, Package, ShieldCheck, Target, Users, Wallet } from "lucide-react";
+import { Activity, Award, Bell, Briefcase, CalendarCheck, ChartLine, ClipboardList, Gauge, LayoutGrid, MessageSquare, Network, Package, ShieldCheck, Target, Users, Wallet } from "lucide-react";
 import { buildRows, type MatrixGroup, type MatrixRules, type SummaryHighlight } from "@/components/permissions/matrix-model";
 import type { GroupIcon } from "@/components/permissions/permission-matrix";
 import { PERMISSION_MODULES, PERMISSIONS } from "@/lib/rbac/catalog";
@@ -19,6 +19,7 @@ export const GLOBAL_MODULE_ICONS: Readonly<Record<string, GroupIcon>> = {
   notifications: Bell,
   chat: MessageSquare,
   spaces: LayoutGrid,
+  hr: Briefcase,
 };
 
 export const GLOBAL_SUMMARY_HIGHLIGHTS: readonly SummaryHighlight[] = [{ key: "roles.manage", on: "Chỉnh phân quyền" }];

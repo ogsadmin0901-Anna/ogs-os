@@ -44,6 +44,8 @@ export const BUILTIN_MENU: readonly BuiltinMenuDef[] = [
   { key: "agents-live", href: "/agents/live", label: "Agent Control", icon: "bot", perm: null, section: "main" },
   // Dạy agent (Users → Agent AI → Kiến thức / Bộ nhớ / Quy trình): owner 2026-11-27 mở cho mọi người — thêm, đọc, duyệt kiến thức.
   { key: "agents-ai", href: "/users/agents", label: "Agent AI", icon: "lightbulb", perm: null, section: "main" },
+  // Nhân sự (OGS-13): ai đăng nhập cũng thấy danh sách NV đang làm; thêm / sửa / danh mục cần hr.manage (kiểm trong trang).
+  { key: "hr", href: "/hr/employees", label: "Nhân sự", icon: "briefcase", perm: null, section: "main" },
   { key: "activity", href: "/activity", label: "Activity", icon: "activity", perm: "activity.view", section: "admin" },
   { key: "users", href: "/users", label: "Users", icon: "users", perm: "users.view", section: "admin" },
   { key: "menus", href: "/users/menus", label: "Left Menu", icon: "panel-left", perm: "menus.manage", section: "admin" },

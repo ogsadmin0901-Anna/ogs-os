@@ -1,0 +1,634 @@
+"use client";
+
+import { useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { ArrowLeft, Check, Plus, Trash2, TriangleAlert, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/ui/password-input";
+import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
+import { Field, inputClass } from "@/components/hr/hr-ui";
+import { checkEmployeeDuplicate, saveEmployee } from "@/actions/hr-employees";
+import { actionErrorMessage } from "@/lib/action-error";
+import {
+  ASSIGNMENT_ROLE_LABEL,
+  ASSIGNMENT_ROLES,
+  cellKey,
+  EMPLOYEE_STATUS_LABEL,
+  EMPLOYEE_STATUSES,
+  flattenTree,
+  GENDER_LABEL,
+  GENDERS,
+  HR_MSG,
+  isValidEmail,
+  normalizeEmail,
+  PERSONAL_FIELD_LABEL,
+  type AssignmentRoleValue,
+  type EmployeeStatusValue,
+  type PersonalField,
+} from "@/lib/hr/hr-model";
+import type { CatalogOption, CatalogOptions, EmployeeFormValues, EmployeePickOption } from "@/lib/hr/queries";
+import { cn } from "@/lib/utils";
+
+// S3 — Thêm / sửa nhân viên (OGS-13): form 5 bước, đi lùi được, CHỈ ghi khi bấm "Lưu" ở bước cuối. Trùng mã / email báo ngay ở
+// bước 1 khi rời ô (server kiểm lại khi lưu). Mục danh mục đã ngừng và NV nghỉ việc không hiện trong ô chọn (trừ giá trị đang có).
+
+const STEPS = ["Cơ bản", "Công việc", "Phân công kênh", "Cá nhân", "Tài khoản đăng nhập"] as const;
+const NONE = "";
+
+type Values = Omit<EmployeeFormValues, "id" | "accountUsername">;
+type FieldErrors = Partial<Record<"code" | "fullName" | "workEmail" | "password", string | null>>;
+
+const emptyPersonal = (): Values["personal"] => ({
+  birthDate: null,
+  gender: null,
+  idNumber: null,
+  idIssuedDate: null,
+  idIssuedPlace: null,
+  address: null,
+  personalPhone: null,
+  personalEmail: null,
+  emergencyName: null,
+  emergencyRelation: null,
+  emergencyPhone: null,
+  bankName: null,
+  bankAccount: null,
+  bankHolder: null,
+});
+
+const emptyValues = (): Values => ({
+  code: "",
+  fullName: "",
+  workEmail: "",
+  status: "PROBATION",
+  startDate: "",
+  departmentId: NONE,
+  jobTitleId: NONE,
+  levelId: NONE,
+  managerId: NONE,
+  secondaryManagerIds: [],
+  assignments: [],
+  personal: emptyPersonal(),
+});
+
+/** Ô chọn danh mục: mục đang dùng + mục đã ngừng nhưng hồ sơ đang giữ (ghi chú "ngừng sử dụng"). */
+function catalogSelectOptions(items: CatalogOption[], keep: string, noneLabel: string, tree = false): CustomSelectOption[] {
+  const visible = items.filter((i) => i.isActive || i.id === keep);
+  const rows = tree
+    ? flattenTree(visible.map((i) => ({ ...i, parentId: i.parentId ?? null })))
+    : visible.map((i) => ({ ...i, depth: 0 }));
+  return [
+    { value: NONE, label: noneLabel },
+    ...rows.map((i) => ({ value: i.id, label: i.isActive ? i.name : `${i.name} (ngừng sử dụng)`, depth: i.depth || undefined })),
+  ];
+}
+
+/** Bước của form chứa lỗi server trả về (để nhảy tới đúng bước). */
+function stepOfError(message: string): number {
+  const step1: string[] = [HR_MSG.codeTaken, HR_MSG.codeRequired, HR_MSG.emailTaken, HR_MSG.emailRequired, HR_MSG.emailInvalid, HR_MSG.fullNameRequired];
+  if (step1.includes(message) || message.startsWith("Ngày vào làm") || message.startsWith("Mã NV") || message.startsWith("Họ tên")) return 0;
+  if (/quản lý|báo cáo phụ|Phòng ban|Chức danh|Cấp bậc/i.test(message)) return 1;
+  if (/owner|Ô |Kênh|Ngành hàng|Scope|phân công|ô kênh/i.test(message)) return 2;
+  if (/Mật khẩu|tài khoản|tên đăng nhập/i.test(message)) return 4;
+  if (Object.values(PERSONAL_FIELD_LABEL).some((l) => message.includes(l)) || /CCCD|Giới tính|Email cá nhân|SĐT|người liên hệ|ngân hàng|Địa chỉ|Nơi cấp|Quan hệ/i.test(message)) return 3;
+  return -1;
+}
+
+export function EmployeeWizard({
+  initial,
+  catalogs,
+  people,
+  cellOwners,
+}: {
+  initial: EmployeeFormValues | null;
+  catalogs: CatalogOptions;
+  people: EmployeePickOption[];
+  cellOwners: { channelId: string; industryId: string; employeeId: string; fullName: string }[];
+}) {
+  const router = useRouter();
+  const employeeId = initial?.id ?? null;
+  const [values, setValues] = useState<Values>(() => (initial ? { ...initial } : emptyValues()));
+  const [step, setStep] = useState(0);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [createAccount, setCreateAccount] = useState(false);
+  const [password, setPassword] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [checking, setChecking] = useState<Record<string, boolean>>({});
+
+  const set = <K extends keyof Values>(key: K, value: Values[K]) => setValues((v) => ({ ...v, [key]: value }));
+  const setPersonal = (key: PersonalField, value: string) =>
+    setValues((v) => ({ ...v, personal: { ...v.personal, [key]: value || null } }));
+
+  // ---------- Bước 1: kiểm trùng khi rời ô ----------
+
+  async function checkDuplicate(field: "code" | "workEmail") {
+    const value = field === "code" ? values.code.trim() : normalizeEmail(values.workEmail);
+    if (!value) return;
+    if (field === "workEmail" && !isValidEmail(value)) {
+      setErrors((e) => ({ ...e, workEmail: HR_MSG.emailInvalid }));
+      return;
+    }
+    setChecking((c) => ({ ...c, [field]: true }));
+    try {
+      const res = await checkEmployeeDuplicate({ field, value, employeeId });
+      setErrors((e) => ({ ...e, [field]: res.error }));
+    } catch (err) {
+      toast.error(actionErrorMessage(err, "Không kiểm tra trùng được"));
+    } finally {
+      setChecking((c) => ({ ...c, [field]: false }));
+    }
+  }
+
+  function validateStep1(): boolean {
+    const next: FieldErrors = {
+      code: values.code.trim() ? (errors.code === HR_MSG.codeTaken ? errors.code : null) : HR_MSG.codeRequired,
+      fullName: values.fullName.trim() ? null : HR_MSG.fullNameRequired,
+      workEmail: !values.workEmail.trim()
+        ? HR_MSG.emailRequired
+        : !isValidEmail(normalizeEmail(values.workEmail))
+          ? HR_MSG.emailInvalid
+          : errors.workEmail === HR_MSG.emailTaken
+            ? errors.workEmail
+            : null,
+    };
+    setErrors((e) => ({ ...e, ...next }));
+    return !next.code && !next.fullName && !next.workEmail;
+  }
+
+  /** Đi lùi tự do; sang bước 2 trở đi thì bước 1 phải hợp lệ (không thì quay về bước 1). */
+  function goTo(target: number) {
+    setFormError(null);
+    if (target > 0 && !validateStep1()) {
+      setStep(0);
+      return;
+    }
+    setStep(target);
+  }
+
+  // ---------- Bước 2: ô chọn người ----------
+
+  const managerOptions = useMemo<CustomSelectOption[]>(() => {
+    const keep = initial?.managerId ?? NONE;
+    return [
+      { value: NONE, label: "— Không có —" },
+      ...people
+        .filter((p) => p.id !== employeeId && (p.status !== "RESIGNED" || p.id === keep))
+        .map((p) => ({ value: p.id, label: p.code ? `${p.fullName} (${p.code})` : p.fullName })),
+    ];
+  }, [people, employeeId, initial?.managerId]);
+
+  const secondaryOptions = useMemo<CustomSelectOption[]>(() => {
+    const keep = new Set(initial?.secondaryManagerIds ?? []);
+    return people
+      .filter(
+        (p) =>
+          p.id !== employeeId &&
+          p.id !== values.managerId &&
+          !values.secondaryManagerIds.includes(p.id) &&
+          (p.status !== "RESIGNED" || keep.has(p.id)),
+      )
+      .map((p) => ({ value: p.id, label: p.code ? `${p.fullName} (${p.code})` : p.fullName }));
+  }, [people, employeeId, values.managerId, values.secondaryManagerIds, initial?.secondaryManagerIds]);
+  const personName = (id: string) => people.find((p) => p.id === id)?.fullName ?? "?";
+
+  // ---------- Bước 3: phân công ----------
+
+  const initialCells = useMemo(
+    () => new Map((initial?.assignments ?? []).map((a) => [cellKey(a.channelId, a.industryId), a])),
+    [initial?.assignments],
+  );
+  const ownerByCell = useMemo(() => new Map(cellOwners.map((o) => [cellKey(o.channelId, o.industryId), o])), [cellOwners]);
+
+  function addAssignment() {
+    const channel = catalogs.channel.find((c) => c.isActive);
+    const industry = catalogs.industry.find((i) => i.isActive);
+    if (!channel || !industry) {
+      toast.error("Chưa có kênh / ngành hàng nào đang dùng — thêm ở Danh mục trước");
+      return;
+    }
+    set("assignments", [...values.assignments, { channelId: channel.id, industryId: industry.id, role: "SUPPORT", scopeId: NONE }]);
+  }
+  function updateAssignment(index: number, patch: Partial<Values["assignments"][number]>) {
+    set(
+      "assignments",
+      values.assignments.map((a, i) => (i === index ? { ...a, ...patch } : a)),
+    );
+  }
+
+  const assignmentIssues = values.assignments.map((a, index) => {
+    const key = cellKey(a.channelId, a.industryId);
+    if (values.assignments.findIndex((b) => cellKey(b.channelId, b.industryId) === key) !== index) {
+      return "Ô này đã có ở dòng trên";
+    }
+    const owner = ownerByCell.get(key);
+    if (a.role === "OWNER" && owner && owner.employeeId !== employeeId) {
+      return `Ô này đã có owner ${owner.fullName}. Bỏ owner cũ trước rồi gán lại`;
+    }
+    return null;
+  });
+
+  // ---------- Lưu ----------
+
+  async function handleSave() {
+    if (!validateStep1()) {
+      setStep(0);
+      return;
+    }
+    if (createAccount && !initial?.accountUsername && password && password.length < 6) {
+      setErrors((e) => ({ ...e, password: "Mật khẩu tối thiểu 6 ký tự" }));
+      return;
+    }
+    setSaving(true);
+    setFormError(null);
+    try {
+      const { id } = await saveEmployee({
+        id: employeeId,
+        ...values,
+        startDate: values.startDate || null,
+        account: { create: createAccount && !initial?.accountUsername, password: createAccount ? password : undefined },
+      });
+      toast.success(employeeId ? "Đã lưu hồ sơ" : "Đã thêm nhân viên");
+      router.push(`/hr/employees/${id}`);
+      router.refresh();
+    } catch (err) {
+      const message = actionErrorMessage(err, "Không lưu được hồ sơ");
+      const target = stepOfError(message);
+      if (message === HR_MSG.codeTaken || message === HR_MSG.codeRequired) setErrors((e) => ({ ...e, code: message }));
+      else if (message === HR_MSG.emailTaken || message === HR_MSG.emailRequired || message === HR_MSG.emailInvalid) {
+        setErrors((e) => ({ ...e, workEmail: message }));
+      } else setFormError(message);
+      if (target >= 0) setStep(target);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // ---------- Giao diện ----------
+
+  const personalInput = (field: PersonalField, type: "text" | "date" | "email" | "tel" = "text", max = 200, className?: string) => (
+    <Field label={PERSONAL_FIELD_LABEL[field]} htmlFor={`p-${field}`} className={className}>
+      <input
+        id={`p-${field}`}
+        type={type}
+        maxLength={max}
+        className={inputClass}
+        value={values.personal[field] ?? ""}
+        onChange={(e) => setPersonal(field, e.target.value)}
+      />
+    </Field>
+  );
+
+  let body: ReactNode = null;
+  if (step === 0) {
+    body = (
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Mã nhân viên" required htmlFor="code" error={errors.code} hint={checking.code ? "Đang kiểm tra…" : undefined}>
+          <input
+            id="code"
+            className={inputClass}
+            value={values.code}
+            maxLength={30}
+            aria-invalid={!!errors.code}
+            onChange={(e) => {
+              set("code", e.target.value);
+              setErrors((er) => ({ ...er, code: null }));
+            }}
+            onBlur={() => void checkDuplicate("code")}
+            placeholder="VD: NV001"
+          />
+        </Field>
+        <Field label="Họ tên" required htmlFor="fullName" error={errors.fullName}>
+          <input
+            id="fullName"
+            className={inputClass}
+            value={values.fullName}
+            maxLength={120}
+            aria-invalid={!!errors.fullName}
+            onChange={(e) => {
+              set("fullName", e.target.value);
+              setErrors((er) => ({ ...er, fullName: null }));
+            }}
+          />
+        </Field>
+        <Field
+          label="Email công việc"
+          required
+          htmlFor="workEmail"
+          error={errors.workEmail}
+          hint={checking.workEmail ? "Đang kiểm tra…" : "Dùng làm tên đăng nhập nếu tạo tài khoản"}
+        >
+          <input
+            id="workEmail"
+            type="email"
+            className={inputClass}
+            value={values.workEmail}
+            maxLength={255}
+            aria-invalid={!!errors.workEmail}
+            onChange={(e) => {
+              set("workEmail", e.target.value);
+              setErrors((er) => ({ ...er, workEmail: null }));
+            }}
+            onBlur={() => void checkDuplicate("workEmail")}
+            placeholder="ten@congty.vn"
+          />
+        </Field>
+        <Field label="Trạng thái" required>
+          <CustomSelect
+            value={values.status}
+            onChange={(v) => set("status", v as EmployeeStatusValue)}
+            options={EMPLOYEE_STATUSES.map((s) => ({ value: s, label: EMPLOYEE_STATUS_LABEL[s] }))}
+            aria-label="Trạng thái"
+          />
+        </Field>
+        <Field label="Ngày vào làm" htmlFor="startDate">
+          <input id="startDate" type="date" className={inputClass} value={values.startDate} onChange={(e) => set("startDate", e.target.value)} />
+        </Field>
+      </div>
+    );
+  } else if (step === 1) {
+    body = (
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Phòng ban">
+          <CustomSelect
+            value={values.departmentId}
+            onChange={(v) => set("departmentId", v)}
+            options={catalogSelectOptions(catalogs.department, initial?.departmentId ?? NONE, "— Chưa chọn —", true)}
+            aria-label="Phòng ban"
+          />
+        </Field>
+        <Field label="Chức danh">
+          <CustomSelect
+            value={values.jobTitleId}
+            onChange={(v) => set("jobTitleId", v)}
+            options={catalogSelectOptions(catalogs.jobTitle, initial?.jobTitleId ?? NONE, "— Chưa chọn —")}
+            aria-label="Chức danh"
+          />
+        </Field>
+        <Field label="Cấp bậc">
+          <CustomSelect
+            value={values.levelId}
+            onChange={(v) => set("levelId", v)}
+            options={catalogSelectOptions(catalogs.level, initial?.levelId ?? NONE, "— Chưa chọn —")}
+            aria-label="Cấp bậc"
+          />
+        </Field>
+        <Field label="Quản lý trực tiếp" hint="Không chọn được cấp dưới của nhân viên này (vòng lặp)">
+          <CustomSelect
+            value={values.managerId}
+            onChange={(v) => {
+              setValues((cur) => ({ ...cur, managerId: v, secondaryManagerIds: cur.secondaryManagerIds.filter((id) => id !== v) }));
+            }}
+            options={managerOptions}
+            alwaysSearchable
+            aria-label="Quản lý trực tiếp"
+          />
+        </Field>
+        <Field label="Báo cáo phụ" className="sm:col-span-2" hint="Có thể chọn nhiều người, không trùng quản lý trực tiếp">
+          <div className="space-y-2">
+            {values.secondaryManagerIds.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {values.secondaryManagerIds.map((id) => (
+                  <span key={id} className="inline-flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-2.5 pr-1 text-[12px] text-slate-700">
+                    {personName(id)}
+                    <button
+                      type="button"
+                      onClick={() => set("secondaryManagerIds", values.secondaryManagerIds.filter((x) => x !== id))}
+                      className="rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                      aria-label={`Bỏ ${personName(id)}`}
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="sm:w-1/2">
+              <CustomSelect
+                value=""
+                onChange={(v) => v && set("secondaryManagerIds", [...values.secondaryManagerIds, v])}
+                options={secondaryOptions}
+                placeholder="+ Thêm người báo cáo phụ"
+                alwaysSearchable
+                emptyText="Không còn ai để chọn"
+                aria-label="Thêm người báo cáo phụ"
+              />
+            </div>
+          </div>
+        </Field>
+      </div>
+    );
+  } else if (step === 2) {
+    const channelOpts = (keep: string) => catalogSelectOptions(catalogs.channel, keep, "").filter((o) => o.value !== NONE);
+    const industryOpts = (keep: string) => catalogSelectOptions(catalogs.industry, keep, "").filter((o) => o.value !== NONE);
+    body = (
+      <div className="space-y-3">
+        <p className="text-[12px] text-slate-500">
+          Mỗi ô kênh × ngành hàng có 1 owner và nhiều support. Ô đã có owner khác thì phải bỏ owner cũ trước.
+        </p>
+        {values.assignments.length === 0 && <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-[13px] text-slate-500">Chưa phụ trách kênh nào</p>}
+        {values.assignments.map((a, index) => {
+          const before = initialCells.get(cellKey(a.channelId, a.industryId));
+          return (
+            <div key={index} className="rounded-lg border border-slate-200 p-3">
+              <div className="grid gap-2 sm:grid-cols-[1fr_1fr_140px_1fr_auto] sm:items-end">
+                <Field label="Kênh">
+                  <CustomSelect size="sm" value={a.channelId} onChange={(v) => updateAssignment(index, { channelId: v })} options={channelOpts(before ? a.channelId : NONE)} aria-label="Kênh" />
+                </Field>
+                <Field label="Ngành hàng">
+                  <CustomSelect size="sm" value={a.industryId} onChange={(v) => updateAssignment(index, { industryId: v })} options={industryOpts(before ? a.industryId : NONE)} aria-label="Ngành hàng" />
+                </Field>
+                <Field label="Vai trò">
+                  <CustomSelect
+                    size="sm"
+                    value={a.role}
+                    onChange={(v) => updateAssignment(index, { role: v as AssignmentRoleValue })}
+                    options={ASSIGNMENT_ROLES.map((r) => ({ value: r, label: ASSIGNMENT_ROLE_LABEL[r] }))}
+                    aria-label="Vai trò"
+                  />
+                </Field>
+                <Field label="Scope (tuỳ chọn)">
+                  <CustomSelect
+                    size="sm"
+                    value={a.scopeId}
+                    onChange={(v) => updateAssignment(index, { scopeId: v })}
+                    options={catalogSelectOptions(catalogs.scope, before?.scopeId ?? NONE, "— Không —")}
+                    aria-label="Scope"
+                  />
+                </Field>
+                <button
+                  type="button"
+                  onClick={() => set("assignments", values.assignments.filter((_, i) => i !== index))}
+                  className="h-8 rounded-md px-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                  aria-label="Bỏ dòng phân công"
+                >
+                  <Trash2 className="size-4" />
+                </button>
+              </div>
+              {assignmentIssues[index] && (
+                <p className="mt-2 flex items-center gap-1 text-[12px] text-red-600" role="alert">
+                  <TriangleAlert className="size-3.5" aria-hidden /> {assignmentIssues[index]}
+                </p>
+              )}
+            </div>
+          );
+        })}
+        <Button variant="outline" size="sm" onClick={addAssignment} disabled={values.status === "RESIGNED"}>
+          <Plus className="size-3.5" aria-hidden /> Thêm phân công
+        </Button>
+        {values.status === "RESIGNED" && <p className="text-[12px] text-slate-500">{HR_MSG.resignedAssignment}.</p>}
+      </div>
+    );
+  } else if (step === 3) {
+    body = (
+      <div className="space-y-5">
+        <p className="text-[12px] text-slate-500">Thông tin nhạy cảm — chỉ HR và chính nhân viên xem được.</p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {personalInput("birthDate", "date")}
+          <Field label={PERSONAL_FIELD_LABEL.gender}>
+            <CustomSelect
+              value={values.personal.gender ?? NONE}
+              onChange={(v) => setPersonal("gender", v)}
+              options={[{ value: NONE, label: "— Chưa chọn —" }, ...GENDERS.map((g) => ({ value: g, label: GENDER_LABEL[g] }))]}
+              aria-label="Giới tính"
+            />
+          </Field>
+          {personalInput("address", "text", 500)}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {personalInput("idNumber", "text", 20)}
+          {personalInput("idIssuedDate", "date")}
+          {personalInput("idIssuedPlace", "text", 200)}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {personalInput("personalPhone", "tel", 20)}
+          {personalInput("personalEmail", "email", 255)}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {personalInput("emergencyName", "text", 120)}
+          {personalInput("emergencyRelation", "text", 60)}
+          {personalInput("emergencyPhone", "tel", 20)}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {personalInput("bankName", "text", 120)}
+          {personalInput("bankAccount", "text", 40)}
+          {personalInput("bankHolder", "text", 120)}
+        </div>
+      </div>
+    );
+  } else {
+    body = initial?.accountUsername ? (
+      <div className="rounded-lg bg-emerald-50 px-4 py-3 text-[13px] text-emerald-800">
+        Hồ sơ đã gắn tài khoản đăng nhập <span className="font-semibold">{initial.accountUsername}</span>.
+      </div>
+    ) : (
+      <div className="space-y-4">
+        <label className="flex cursor-pointer items-start gap-2.5">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 accent-blue-600"
+            checked={createAccount}
+            onChange={(e) => setCreateAccount(e.target.checked)}
+          />
+          <span>
+            <span className="block text-[13px] font-medium text-slate-800">Tạo tài khoản đăng nhập</span>
+            <span className="block text-[12px] text-slate-500">
+              Tên đăng nhập = email công việc ({normalizeEmail(values.workEmail) || "chưa nhập"}). Email đã có tài khoản thì gắn tài khoản đó,
+              không tạo mới.
+            </span>
+          </span>
+        </label>
+        {createAccount && (
+          <Field
+            label="Mật khẩu ban đầu"
+            htmlFor="password"
+            error={errors.password}
+            hint="Tối thiểu 6 ký tự. Bỏ trống nếu email đã có tài khoản."
+            className="sm:w-1/2"
+          >
+            <PasswordInput
+              id="password"
+              value={password}
+              autoComplete="new-password"
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setErrors((er) => ({ ...er, password: null }));
+              }}
+            />
+          </Field>
+        )}
+      </div>
+    );
+  }
+
+  const last = step === STEPS.length - 1;
+  return (
+    <div className="space-y-5">
+      <Link href={employeeId ? `/hr/employees/${employeeId}` : "/hr/employees"} className="inline-flex items-center gap-1 text-[12px] text-slate-500 hover:text-slate-800">
+        <ArrowLeft className="size-3.5" aria-hidden /> {employeeId ? "Về hồ sơ" : "Danh sách nhân viên"}
+      </Link>
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">{employeeId ? `Sửa hồ sơ — ${initial?.fullName}` : "Thêm nhân viên"}</h1>
+        <p className="text-[13px] text-slate-500">Điền lần lượt 5 bước. Dữ liệu chỉ được lưu khi bấm “Lưu” ở bước cuối.</p>
+      </div>
+
+      <ol className="flex flex-wrap gap-2" aria-label="Các bước">
+        {STEPS.map((label, index) => (
+          <li key={label}>
+            <button
+              type="button"
+              onClick={() => goTo(index)}
+              aria-current={step === index ? "step" : undefined}
+              className={cn(
+                "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors",
+                step === index
+                  ? "border-blue-600 bg-blue-50 text-blue-700"
+                  : index < step
+                    ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    : "border-slate-200 bg-white text-slate-400 hover:bg-slate-50",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex size-5 items-center justify-center rounded-full text-[11px]",
+                  step === index ? "bg-blue-600 text-white" : index < step ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-500",
+                )}
+              >
+                {index < step ? <Check className="size-3" aria-hidden /> : index + 1}
+              </span>
+              {label}
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      <div className="rounded-xl border border-slate-200/70 bg-white p-5">
+        <h2 className="mb-4 text-[15px] font-semibold text-slate-900">
+          Bước {step + 1}. {STEPS[step]}
+        </h2>
+        {formError && (
+          <div className="mb-4 flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2.5 text-[13px] text-red-700" role="alert">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {formError}
+          </div>
+        )}
+        {body}
+      </div>
+
+      <div className="flex items-center justify-between">
+        <Button variant="ghost" size="sm" onClick={() => goTo(step - 1)} disabled={step === 0 || saving}>
+          Quay lại
+        </Button>
+        {last ? (
+          <Button size="sm" onClick={handleSave} disabled={saving}>
+            {saving ? "Đang lưu…" : "Lưu"}
+          </Button>
+        ) : (
+          <Button size="sm" onClick={() => goTo(step + 1)}>
+            Tiếp
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

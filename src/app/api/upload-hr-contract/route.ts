@@ -1,0 +1,27 @@
+import type { NextRequest } from "next/server";
+import { db } from "@/lib/db";
+import { ActionError } from "@/lib/action-error";
+import { assertId } from "@/lib/ids";
+import { can } from "@/lib/rbac/can";
+import { HR_MSG } from "@/lib/hr/hr-model";
+import { attachContractFile, contractObjectKey } from "@/lib/hr/contract-files";
+import { DAILY_REPORT_TYPES, handleUpload } from "@/lib/upload-route";
+
+// Tải file đính kèm hợp đồng NV (OGS-13) → R2 (form: file + contractId). Chỉ hr.manage. Key ngẫu nhiên trong hr-contracts/
+// (lib/hr/contract-files); route lưu luôn vào hợp đồng (thay file cũ) + ghi lịch sử. Xem / tải: /api/hr/contracts/<id>/file.
+export async function POST(req: NextRequest) {
+  return handleUpload(req, {
+    entityField: "contractId",
+    authorize: async (session, contractId) => {
+      if (!(await can(session.user.id, "hr.manage"))) throw new ActionError(HR_MSG.forbidden);
+      const id = assertId(contractId, "Mã hợp đồng");
+      const contract = await db.employeeContract.findUnique({ where: { id }, select: { id: true } });
+      if (!contract) throw new ActionError("Không tìm thấy hợp đồng");
+      return contract.id;
+    },
+    objectKey: (contractId, safeName) => contractObjectKey(contractId, safeName),
+    // Ảnh scan, PDF, Word / Excel, zip — như đính kèm báo cáo ngày.
+    allowedTypes: DAILY_REPORT_TYPES,
+    afterUpload: (session, contractId, result) => attachContractFile(session.user.id, contractId, result),
+  });
+}

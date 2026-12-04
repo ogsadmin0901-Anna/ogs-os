@@ -1,6 +1,7 @@
 import { config } from "dotenv";
 import { PrismaClient } from "@prisma/client";
 import { seedRbac } from "../src/lib/rbac/sync";
+import { seedHr } from "../src/lib/hr/seed";
 import { ensureAdminUser } from "./admin-user";
 import { assertDevDatabase } from "./db-guard";
 
@@ -15,7 +16,7 @@ const DEV_ADMIN_USERNAME = "admin";
 const DEV_ADMIN_PASSWORD = "admin123";
 
 /**
- * Seed tối thiểu (idempotent, KHÔNG xoá gì): đồng bộ RBAC (permission + system role) + 1 user ADMIN.
+ * Seed tối thiểu (idempotent, KHÔNG xoá gì): đồng bộ RBAC (permission + system role) + 1 user ADMIN + dữ liệu Nhân sự.
  *   npx prisma db seed   (hoặc: npx tsx prisma/seed.ts)
  * Admin: SEED_ADMIN_USERNAME / SEED_ADMIN_PASSWORD, mặc định admin / admin123. User đã có → giữ mật khẩu cũ.
  */
@@ -33,6 +34,10 @@ async function main() {
   // Sau khi có user: seedRbac backfill UserRoleAssignment theo User.role.
   const rbac = await seedRbac(prisma);
   console.log(`✅ RBAC: ${rbac.permissions} permission, ${rbac.roles} role, ${rbac.assignments} gán role.`);
+
+  // Nhân sự (OGS-13): ngành / kênh mặc định + hồ sơ NV cho mọi User người thật. Server cũng tự chạy 1 lần / lần khởi động.
+  const hr = await seedHr(prisma);
+  console.log(`✅ Nhân sự: ${hr.industries} ngành, ${hr.channels} kênh, ${hr.employees} hồ sơ mới, ${hr.linked} hồ sơ gắn tài khoản.`);
 }
 
 main()

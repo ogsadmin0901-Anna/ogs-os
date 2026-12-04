@@ -54,6 +54,13 @@ export const PERMISSIONS = [
 
   // Spaces
   { key: "spaces.create", module: "spaces", label: "Tạo space mới (Scrum / CRM)" },
+
+  // Nhân sự (OGS-13) — ai đăng nhập cũng xem danh sách NV đang làm; quyền này cho HR.
+  {
+    key: "hr.manage",
+    module: "hr",
+    label: "Quản lý nhân sự: thêm / sửa hồ sơ NV, xem thông tin cá nhân & hợp đồng, NV nghỉ việc, xuất Excel, danh mục",
+  },
 ] as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
@@ -69,6 +76,7 @@ export const PERMISSION_MODULES: { key: string; label: string }[] = [
   { key: "notifications", label: "Notifications" },
   { key: "chat", label: "Chat" },
   { key: "spaces", label: "Spaces" },
+  { key: "hr", label: "Nhân sự" },
 ];
 
 /** System role map từ enum UserRole (seed, không xoá được). admin.isAdmin = full bypass. */
@@ -78,6 +86,8 @@ export const SYSTEM_ROLES: { key: string; name: string; description: string; isA
   { key: "dev", name: "Developer", description: "Lập trình viên", isAdmin: false, sortOrder: 2 },
   { key: "sale", name: "Sale", description: "Kinh doanh / CRM", isAdmin: false, sortOrder: 3 },
   { key: "operation", name: "Operation", description: "Vận hành", isAdmin: false, sortOrder: 4 },
+  // Không map từ enum User.role — gán tay ở /roles (OGS-13).
+  { key: "hr_admin", name: "HR Admin", description: "Quản lý hồ sơ nhân sự và danh mục", isAdmin: false, sortOrder: 5 },
 ];
 
 /** Map enum UserRole hiện tại → key system role (backfill UserRoleAssignment). */
@@ -115,6 +125,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "activity.view",
     "products.view",
   ],
+  hr_admin: ["hr.manage"],
   operation: [
     "spaces.create",
     "goals.edit_own",

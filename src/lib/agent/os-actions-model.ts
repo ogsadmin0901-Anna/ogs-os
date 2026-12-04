@@ -45,6 +45,8 @@ export const OS_BLOCKED_MODULES: readonly RegExp[] = [
   /^mcp-oauth$/,
   // Mọi module chat, kể cả tên ghép (chat-attachments, project-chat của EXC-1561 — soát bảo mật 21/11).
   /(^|[-/])chat([-/]|$)/,
+  // Nhân sự (OGS-13): dữ liệu cá nhân / hợp đồng — chưa mở cho agent / MCP (spec: làm US riêng).
+  /^hr-/,
 ];
 
 /**

@@ -55,3 +55,8 @@ DROP TRIGGER IF EXISTS "work_item_sprint_track" ON "work_item";
 CREATE TRIGGER "work_item_sprint_track"
   AFTER INSERT OR UPDATE OF "sprintId" ON "work_item"
   FOR EACH ROW EXECUTE FUNCTION "work_item_sprint_track"();
+
+-- ── Nhân sự (OGS-13): mỗi ô (kênh, ngành hàng) tối đa 1 OWNER ──────────────────
+-- Server đã kiểm (src/actions/hr-employees.ts); index này chặn nốt 2 lượt lưu cùng lúc. db push không tạo được index một phần.
+CREATE UNIQUE INDEX IF NOT EXISTS "hr_channel_assignment_owner_uq"
+  ON "hr_channel_assignment" ("channelId", "industryId") WHERE "role" = 'OWNER';

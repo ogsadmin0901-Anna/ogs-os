@@ -1,0 +1,165 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { ActionError } from "@/lib/action-error";
+import { assertId } from "@/lib/ids";
+import { parseInput } from "@/lib/validations/goal";
+import { requireHrManage } from "@/lib/hr/access";
+import { catalogNameKey, CATALOG_LABEL, HR_MSG, isCatalogKind, wouldCreateCycle, type CatalogKind } from "@/lib/hr/hr-model";
+import { catalogItemSchema, type CatalogItemInput } from "@/lib/hr/hr-schema";
+
+// S6 Danh mục Nhân sự (OGS-13) — chỉ hr.manage. Phòng ban (cây), Chức danh, Cấp bậc, Ngành hàng, Kênh, Scope.
+// Tên không trùng trong cùng danh mục (không phân biệt hoa thường). Mục đang được dùng không xoá được (server từ chối kể cả khi
+// gọi thẳng action — kiểm ở đây + FK Restrict), chỉ "Ngừng sử dụng".
+
+type Tx = Prisma.TransactionClient;
+
+interface CatalogRecord {
+  id: string;
+  name: string;
+  parentId?: string | null;
+}
+
+/** Phần chung của 6 bảng danh mục (cùng cột id / name / isActive / sortOrder). */
+interface CatalogDelegate {
+  findMany(args: { select: Record<string, boolean> }): Promise<CatalogRecord[]>;
+  findUnique(args: { where: { id: string }; select: Record<string, boolean> }): Promise<CatalogRecord | null>;
+  create(args: { data: Record<string, unknown>; select: { id: true } }): Promise<{ id: string }>;
+  update(args: { where: { id: string }; data: Record<string, unknown> }): Promise<unknown>;
+  delete(args: { where: { id: string } }): Promise<unknown>;
+}
+
+function delegateOf(tx: Tx, kind: CatalogKind): CatalogDelegate {
+  const map = {
+    department: tx.hrDepartment,
+    jobTitle: tx.hrJobTitle,
+    level: tx.hrJobLevel,
+    industry: tx.hrIndustry,
+    channel: tx.hrChannel,
+    scope: tx.hrScope,
+  } as const;
+  return map[kind] as unknown as CatalogDelegate;
+}
+
+function assertKind(kind: unknown): CatalogKind {
+  if (!isCatalogKind(kind)) throw new ActionError("Danh mục không hợp lệ");
+  return kind;
+}
+
+/** Số chỗ đang dùng 1 mục (hồ sơ NV, phân công, phòng con). */
+async function usageCount(tx: Tx, kind: CatalogKind, id: string): Promise<number> {
+  switch (kind) {
+    case "department": {
+      const [employees, children] = await Promise.all([
+        tx.employee.count({ where: { departmentId: id } }),
+        tx.hrDepartment.count({ where: { parentId: id } }),
+      ]);
+      return employees + children;
+    }
+    case "jobTitle":
+      return tx.employee.count({ where: { jobTitleId: id } });
+    case "level":
+      return tx.employee.count({ where: { levelId: id } });
+    case "channel":
+      return tx.hrChannelAssignment.count({ where: { channelId: id } });
+    case "industry":
+      return tx.hrChannelAssignment.count({ where: { industryId: id } });
+    case "scope":
+      return tx.hrChannelAssignment.count({ where: { scopeId: id } });
+  }
+}
+
+async function assertNameFree(tx: Tx, kind: CatalogKind, name: string, exceptId: string | null): Promise<void> {
+  const rows = await delegateOf(tx, kind).findMany({ select: { id: true, name: true } });
+  const key = catalogNameKey(name);
+  if (rows.some((r) => r.id !== exceptId && catalogNameKey(r.name) === key)) throw new ActionError(HR_MSG.nameTaken);
+}
+
+/** Phòng cha hợp lệ: tồn tại, không phải chính nó / phòng con của nó (không tạo vòng lặp). */
+async function assertParent(tx: Tx, id: string | null, parentId: string | null): Promise<void> {
+  if (!parentId) return;
+  const rows = await tx.hrDepartment.findMany({ select: { id: true, parentId: true } });
+  if (!rows.some((r) => r.id === parentId)) throw new ActionError("Phòng cha không tồn tại");
+  if (id && wouldCreateCycle(id, parentId, new Map(rows.map((r) => [r.id, r.parentId])))) throw new ActionError(HR_MSG.departmentCycle);
+}
+
+function done(): void {
+  revalidatePath("/hr/catalog");
+  revalidatePath("/hr/employees");
+}
+
+export async function createCatalogItem(kind: CatalogKind, input: CatalogItemInput): Promise<{ id: string }> {
+  await requireHrManage();
+  const k = assertKind(kind);
+  const data = parseInput(catalogItemSchema, input);
+  const id = await db.$transaction(async (tx) => {
+    await assertNameFree(tx, k, data.name, null);
+    const values: Record<string, unknown> = { name: data.name, sortOrder: data.sortOrder ?? 0 };
+    if (k === "department") {
+      await assertParent(tx, null, data.parentId ?? null);
+      values.parentId = data.parentId ?? null;
+    }
+    if (k === "level") values.rank = data.rank ?? 0;
+    return (await delegateOf(tx, k).create({ data: values, select: { id: true } })).id;
+  });
+  done();
+  return { id };
+}
+
+export async function updateCatalogItem(kind: CatalogKind, itemId: string, input: CatalogItemInput): Promise<void> {
+  await requireHrManage();
+  const k = assertKind(kind);
+  const id = assertId(itemId, `Mã ${CATALOG_LABEL[k].toLowerCase()}`);
+  const data = parseInput(catalogItemSchema, input);
+  await db.$transaction(async (tx) => {
+    const current = await delegateOf(tx, k).findUnique({ where: { id }, select: { id: true } });
+    if (!current) throw new ActionError(`${CATALOG_LABEL[k]} không tồn tại`);
+    await assertNameFree(tx, k, data.name, id);
+    const values: Record<string, unknown> = { name: data.name };
+    if (data.sortOrder !== undefined) values.sortOrder = data.sortOrder;
+    if (k === "department" && data.parentId !== undefined) {
+      await assertParent(tx, id, data.parentId);
+      values.parentId = data.parentId;
+    }
+    if (k === "level" && data.rank !== undefined) values.rank = data.rank;
+    await delegateOf(tx, k).update({ where: { id }, data: values });
+  });
+  done();
+}
+
+/** Bật / tắt "Ngừng sử dụng" — mục ngừng không hiện trong ô chọn khi thêm mới, hồ sơ đang dùng vẫn hiển thị. */
+export async function setCatalogItemActive(kind: CatalogKind, itemId: string, isActive: boolean): Promise<void> {
+  await requireHrManage();
+  const k = assertKind(kind);
+  const id = assertId(itemId, `Mã ${CATALOG_LABEL[k].toLowerCase()}`);
+  await db.$transaction(async (tx) => {
+    const current = await delegateOf(tx, k).findUnique({ where: { id }, select: { id: true } });
+    if (!current) throw new ActionError(`${CATALOG_LABEL[k]} không tồn tại`);
+    await delegateOf(tx, k).update({ where: { id }, data: { isActive: isActive === true } });
+  });
+  done();
+}
+
+/** Xoá mục CHƯA được dùng. Đang dùng → từ chối ("Đang được dùng — chỉ ngừng sử dụng"). */
+export async function deleteCatalogItem(kind: CatalogKind, itemId: string): Promise<void> {
+  await requireHrManage();
+  const k = assertKind(kind);
+  const id = assertId(itemId, `Mã ${CATALOG_LABEL[k].toLowerCase()}`);
+  try {
+    await db.$transaction(async (tx) => {
+      const current = await delegateOf(tx, k).findUnique({ where: { id }, select: { id: true } });
+      if (!current) throw new ActionError(`${CATALOG_LABEL[k]} không tồn tại`);
+      if ((await usageCount(tx, k, id)) > 0) throw new ActionError(HR_MSG.itemInUse);
+      await delegateOf(tx, k).delete({ where: { id } });
+    });
+  } catch (err) {
+    // Có người gán mục này đúng lúc xoá → FK Restrict chặn.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && (err.code === "P2003" || err.code === "P2014")) {
+      throw new ActionError(HR_MSG.itemInUse);
+    }
+    throw err;
+  }
+  done();
+}

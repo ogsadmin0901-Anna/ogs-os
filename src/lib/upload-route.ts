@@ -36,6 +36,7 @@ import { MAX_UPLOAD_BYTES } from "@/lib/upload-guard";
 //   | feedback/      | ảnh / tệp trong mô tả phản hồi (bảng Feedback, kể cả lúc chưa tạo) | /api/upload-feedback | feedback/<userId>/<ms>-<tên> |
 //   | daily-reports/ | đính kèm báo cáo ngày       | /api/upload-daily      | daily-reports/<userId>/<yyyy-mm-dd>/<ms>-<tên> (lib/work-week/report-rules) |
 //   | agent-memory/  | ảnh / tệp của kiến thức agent | tab Training (actions/agent-training) | agent-memory/<memoryId>-<ms>-<tên> |
+//   | hr-contracts/  | file hợp đồng NV (nhạy cảm) | /api/upload-hr-contract | hr-contracts/<contractId>/<ms>-<32 hex>-<tên> (lib/hr/contract-files; xem qua /api/hr/contracts/<id>/file) |
 //   | chat/          | ảnh / video / tệp trong chat | presigned PUT (actions/chat-attachments) | chat/<channelId>/<ms>-<32 hex ngẫu nhiên>-<tên> (lib/chat-attachments-server; xem qua presigned GET, không URL công khai) |
 
 /** Số upload tối đa / user / phút (riêng với rateLimitApi chung). */

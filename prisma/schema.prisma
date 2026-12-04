@@ -1729,6 +1729,9 @@ model User {
   agentWorkflowHistory        AgentWorkflowHistory[]
   repoReleases                RepoRelease[]
   agentMemoryFiles      AgentMemoryFile[]      @relation("AgentMemoryFileUploader")
+  // Nhân sự (OGS-13): hồ sơ NV gắn với tài khoản này + các lần sửa hồ sơ do người này làm
+  employee             Employee?         @relation("EmployeeUser")
+  employeeHistoryEdits EmployeeHistory[] @relation("EmployeeHistoryActor")
   /// Lời mời vào cuộc họp riêng tư (Biên bản họp).
 
   @@index([menuProfileId])
@@ -3987,4 +3990,251 @@ model SpaceSheetUserView {
   @@unique([sheetId, userId])
   @@index([sheetId])
   @@map("space_sheet_user_view")
+}
+
+// ==================== Nhân sự (OGS-13 — Đợt 1: danh mục, hồ sơ NV, phân công kênh, lịch sử) ====================
+// Trang /hr/* — code: src/lib/hr/, src/actions/hr-*.ts. Quyền: "hr.manage" (vai trò HR Admin + admin hệ thống).
+// Dữ liệu nhạy cảm (EmployeePersonal, EmployeeContract, EmployeeHistory) chỉ trả cho hr.manage và chính chủ — lọc ở server
+// (src/lib/hr/hr-model.ts → filterSensitive). Nạp sẵn ngành / kênh / hồ sơ từ User: src/lib/hr/seed.ts.
+// Danh mục: name không trùng trong cùng danh mục (so không phân biệt hoa thường — kiểm ở server), isActive = false là "Ngừng sử dụng".
+// Mục đang được dùng không xoá được (FK Restrict + kiểm ở server).
+
+enum EmployeeStatus {
+  PROBATION // Thử việc
+  ACTIVE // Đang làm
+  RESIGNED // Nghỉ việc
+}
+
+enum EmployeeContractType {
+  PROBATION // Thử việc
+  OFFICIAL // Chính thức
+  SEASONAL // Thời vụ
+  INTERN // Thực tập
+  COLLABORATOR // Cộng tác viên
+}
+
+enum HrAssignmentRole {
+  OWNER
+  SUPPORT
+}
+
+/// Phòng ban (cây theo parentId — không được tạo vòng lặp).
+model HrDepartment {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  name      String   @db.VarChar(120)
+  parentId  String?  @db.VarChar(30)
+  parent    HrDepartment?  @relation("HrDepartmentTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children  HrDepartment[] @relation("HrDepartmentTree")
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt @db.Timestamptz()
+
+  employees Employee[]
+
+  @@index([parentId])
+  @@map("hr_department")
+}
+
+model HrJobTitle {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  name      String   @db.VarChar(120)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt @db.Timestamptz()
+
+  employees Employee[]
+
+  @@map("hr_job_title")
+}
+
+/// Cấp bậc — rank để sắp xếp (nhỏ → lớn).
+model HrJobLevel {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  name      String   @db.VarChar(120)
+  rank      Int      @default(0)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt @db.Timestamptz()
+
+  employees Employee[]
+
+  @@map("hr_job_level")
+}
+
+/// Ngành hàng (nạp sẵn FMCG, Beauty, Remaining).
+model HrIndustry {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  name      String   @db.VarChar(120)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt @db.Timestamptz()
+
+  assignments HrChannelAssignment[]
+
+  @@map("hr_industry")
+}
+
+/// Kênh bán (nạp sẵn Shopee, Tiktok, FB, Website, Zalo).
+model HrChannel {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  name      String   @db.VarChar(120)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt @db.Timestamptz()
+
+  assignments HrChannelAssignment[]
+
+  @@map("hr_channel")
+}
+
+/// Phạm vi việc trong phân công (Vận hành, Quảng cáo, CSKH…) — gắn tuỳ chọn vào từng dòng phân công.
+model HrScope {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  name      String   @db.VarChar(120)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt @db.Timestamptz()
+
+  assignments HrChannelAssignment[]
+
+  @@map("hr_scope")
+}
+
+/// Hồ sơ nhân viên. code: bắt buộc khi HR thêm / sửa (S3), để trống với hồ sơ tự tạo từ User. workEmail lưu chữ thường
+/// (so trùng không phân biệt hoa thường); hồ sơ tự tạo từ User chưa có email → null, HR sửa thì bắt buộc nhập.
+model Employee {
+  id          String         @id @default(cuid(2)) @db.VarChar(30)
+  code        String?        @unique @db.VarChar(30)
+  fullName    String         @db.VarChar(120)
+  workEmail   String?        @unique @db.VarChar(255)
+  userId      String?        @unique @db.VarChar(30)
+  user        User?          @relation("EmployeeUser", fields: [userId], references: [id], onDelete: SetNull)
+  departmentId String?       @db.VarChar(30)
+  department  HrDepartment?  @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  jobTitleId  String?        @db.VarChar(30)
+  jobTitle    HrJobTitle?    @relation(fields: [jobTitleId], references: [id], onDelete: Restrict)
+  levelId     String?        @db.VarChar(30)
+  level       HrJobLevel?    @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  /// Quản lý trực tiếp — không được tạo vòng lặp (kiểm ở server).
+  managerId   String?        @db.VarChar(30)
+  manager     Employee?      @relation("EmployeeManager", fields: [managerId], references: [id], onDelete: SetNull)
+  reports     Employee[]     @relation("EmployeeManager")
+  status      EmployeeStatus @default(ACTIVE)
+  startDate   DateTime?      @db.Date
+  createdAt   DateTime       @default(now()) @db.Timestamptz()
+  updatedAt   DateTime       @updatedAt @db.Timestamptz()
+
+  secondaryManagers EmployeeSecondaryManager[] @relation("SecondaryManagerOf")
+  secondaryReports  EmployeeSecondaryManager[] @relation("SecondaryManagerIs")
+  personal          EmployeePersonal?
+  contracts         EmployeeContract[]
+  assignments       HrChannelAssignment[]
+  history           EmployeeHistory[]
+
+  @@index([departmentId])
+  @@index([managerId])
+  @@index([status])
+  @@map("hr_employee")
+}
+
+/// Báo cáo phụ (nét đứt): 1 NV có nhiều người, không trùng quản lý chính.
+model EmployeeSecondaryManager {
+  id         String   @id @default(cuid(2)) @db.VarChar(30)
+  employeeId String   @db.VarChar(30)
+  employee   Employee @relation("SecondaryManagerOf", fields: [employeeId], references: [id], onDelete: Cascade)
+  managerId  String   @db.VarChar(30)
+  manager    Employee @relation("SecondaryManagerIs", fields: [managerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @db.Timestamptz()
+
+  @@unique([employeeId, managerId])
+  @@index([managerId])
+  @@map("hr_employee_secondary_manager")
+}
+
+/// Thông tin cá nhân (NHẠY CẢM) — chỉ hr.manage và chính chủ xem, chỉ hr.manage sửa. Không có lương.
+model EmployeePersonal {
+  employeeId        String    @id @db.VarChar(30)
+  employee          Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  birthDate         DateTime? @db.Date
+  /// MALE | FEMALE | OTHER
+  gender            String?   @db.VarChar(10)
+  idNumber          String?   @db.VarChar(20)
+  idIssuedDate      DateTime? @db.Date
+  idIssuedPlace     String?   @db.VarChar(200)
+  address           String?   @db.VarChar(500)
+  personalPhone     String?   @db.VarChar(20)
+  personalEmail     String?   @db.VarChar(255)
+  emergencyName     String?   @db.VarChar(120)
+  emergencyRelation String?   @db.VarChar(60)
+  emergencyPhone    String?   @db.VarChar(20)
+  bankName          String?   @db.VarChar(120)
+  bankAccount       String?   @db.VarChar(40)
+  bankHolder        String?   @db.VarChar(120)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz()
+
+  @@map("hr_employee_personal")
+}
+
+/// Hợp đồng — "Loại HĐ" của NV = hợp đồng có ngày bắt đầu mới nhất. File đính kèm: R2 `hr-contracts/<contractId>-<ms>-<tên>`
+/// (/api/upload-hr-contract), chỉ xem qua /api/hr/contracts/<id>/file (kiểm quyền rồi ký URL ngắn hạn) — không có URL công khai.
+model EmployeeContract {
+  id         String               @id @default(cuid(2)) @db.VarChar(30)
+  employeeId String               @db.VarChar(30)
+  employee   Employee             @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  type       EmployeeContractType
+  number     String?              @db.VarChar(60)
+  startDate  DateTime             @db.Date
+  endDate    DateTime?            @db.Date
+  note       String?              @db.VarChar(1000)
+  fileKey    String?              @db.VarChar(500)
+  fileName   String?              @db.VarChar(255)
+  fileSize   Int?
+  createdAt  DateTime             @default(now()) @db.Timestamptz()
+  updatedAt  DateTime             @updatedAt @db.Timestamptz()
+
+  @@index([employeeId, startDate])
+  @@map("hr_employee_contract")
+}
+
+/// Phân công kênh × ngành hàng. Mỗi cặp (kênh, ngành) tối đa 1 OWNER — kiểm ở server + index unique một phần
+/// (prisma/sql/bootstrap.sql: hr_channel_assignment_owner_uq).
+model HrChannelAssignment {
+  id         String           @id @default(cuid(2)) @db.VarChar(30)
+  employeeId String           @db.VarChar(30)
+  employee   Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  channelId  String           @db.VarChar(30)
+  channel    HrChannel        @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  industryId String           @db.VarChar(30)
+  industry   HrIndustry       @relation(fields: [industryId], references: [id], onDelete: Restrict)
+  role       HrAssignmentRole
+  scopeId    String?          @db.VarChar(30)
+  scope      HrScope?         @relation(fields: [scopeId], references: [id], onDelete: Restrict)
+  createdAt  DateTime         @default(now()) @db.Timestamptz()
+
+  @@unique([employeeId, channelId, industryId])
+  @@index([channelId, industryId])
+  @@map("hr_channel_assignment")
+}
+
+/// Lịch sử thay đổi hồ sơ: 1 dòng / trường đổi giá trị / lần lưu (kể cả Personal, Contract, Assignment). Ghi cùng transaction.
+model EmployeeHistory {
+  id          String   @id @default(cuid(2)) @db.VarChar(30)
+  employeeId  String   @db.VarChar(30)
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  actorUserId String?  @db.VarChar(30)
+  actor       User?    @relation("EmployeeHistoryActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  field       String   @db.VarChar(120)
+  oldValue    String?  @db.Text
+  newValue    String?  @db.Text
+  isSensitive Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz()
+
+  @@index([employeeId, createdAt])
+  @@map("hr_employee_history")
 }
