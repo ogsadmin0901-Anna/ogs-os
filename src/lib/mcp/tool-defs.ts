@@ -24,7 +24,7 @@ const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false 
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
 
 const str = (description: string) => ({ type: "string", description });
-const CODE = str("Mã việc dạng KEY-12, vd EXC-1465 (mã subtask cũng được)");
+const CODE = str("Mã việc dạng KEY-12, vd OGS-12 (mã subtask cũng được)");
 const SPACE = str("Mã space, vd EXC (xem list_spaces)");
 const REPO = str("Repo dạng owner/repo, vd org/ogs-os (xem list_repos)");
 const REF = str("Nhánh, tag hoặc commit (bỏ trống = nhánh mặc định của repo)");
@@ -64,7 +64,7 @@ const TASK_FIELDS = {
   assignee: { type: ["string", "null"], description: "Username người làm (xem list_members); null = bỏ người làm" },
   deadline: { type: ["string", "null"], description: "Hạn chót YYYY-MM-DD; null = bỏ hạn" },
   sprint: { type: ["string", "null"], description: '"current" = sprint tuần này, hoặc tên sprint; null = đưa về Backlog' },
-  parent: { type: ["string", "null"], description: "Mã việc cha (Epic / US), vd EXC-12; null = bỏ việc cha" },
+  parent: { type: ["string", "null"], description: "Mã việc cha (Epic / US), vd OGS-12; null = bỏ việc cha" },
   estimate: { type: ["number", "null"], description: "Ước lượng (giờ)" },
 };
 
@@ -230,7 +230,7 @@ export const TOOL_DEFS: readonly ToolDef[] = [
     title: "Bối cảnh dự án / sản phẩm / việc",
     description:
       "GỌI ĐẦU TIÊN khi người dùng hỏi về 1 dự án, 1 sản phẩm hay 1 việc cụ thể (vd \"dự án X đang thế nào\", \"sản phẩm Y có vấn đề gì\", " +
-      "\"EXC-12 là gì\", hoặc trước khi lên kế hoạch / viết spec cho nó). Trả 1 gói Markdown: Tình hình hiện tại (việc mở, trễ hạn, rủi ro, " +
+      "\"OGS-12 là gì\", hoặc trước khi lên kế hoạch / viết spec cho nó). Trả 1 gói Markdown: Tình hình hiện tại (việc mở, trễ hạn, rủi ro, " +
       "chờ người, lỗi đang mở, check-in, góp ý khách — máy dựng từ dữ liệu OS, mới trong 6 giờ) + Tổng quan sản phẩm + Tổng quan công ty; " +
       "với việc: thêm tiêu đề, trạng thái, mô tả ngắn. Truyền đúng 1 trong 3: project, product, task. " +
       "Chỉ gồm những gì người dùng được xem.",
@@ -335,7 +335,7 @@ export const TOOL_DEFS: readonly ToolDef[] = [
     name: "list_repos",
     title: "Repo code của công ty",
     description:
-      "Mọi repo của org Arena-Billiard trên GitHub: tên, mô tả, private / archived, nhánh mặc định. can_read_code = true nếu người dùng đọc được " +
+      "Mọi repo trong org GitHub của công ty: tên, mô tả, private / archived, nhánh mặc định. can_read_code = true nếu người dùng đọc được " +
       "code repo đó (open_to_all = repo agent mở cho mọi người; spaces = space đã nối). Gọi khi người dùng hỏi có repo nào, repo nào làm gì, " +
       "hoặc muốn kiểm tra / hiểu code của 1 hệ thống. Cách đọc 1 repo: get_tree gốc → read_file README / package.json → search_code tìm chỗ liên quan " +
       "→ read_file từng file. Repo can_read_code = false: báo người dùng nhờ admin mở quyền, không đoán nội dung code. github_error = GitHub đang lỗi.",

@@ -6,7 +6,7 @@ export const SERVER_INFO = { name: "ogs-os", title: "Ogs OS", version: "1.0.0" }
 
 export const SERVER_INSTRUCTIONS =
   "Ogs OS là hệ thống quản lý công việc của công ty (space, việc/US/task, sprint, bình luận, lịch). Mọi thao tác chạy dưới tên và quyền " +
-  "của người dùng đã kết nối. Mã việc dạng KEY-12 (vd EXC-1465). Người được nhắc bằng username. Giờ theo giờ Việt Nam (+07:00). " +
+  "của người dùng đã kết nối. Mã việc dạng KEY-12 (vd OGS-12). Người được nhắc bằng username. Giờ theo giờ Việt Nam (+07:00). " +
   "Khi người dùng hỏi về 1 dự án, sản phẩm hay việc cụ thể, gọi get_context trước để nắm tình hình hiện tại rồi mới trả lời. " +
   "Câu hỏi tổng quan: tiến độ tuần / ai đang trễ → week_progress; danh sách dự án → list_projects (chi tiết get_project); " +
   "mục tiêu / OKR → list_goals. Trước khi tạo / sửa / bình luận / ghi, nói rõ sẽ làm gì và hỏi người dùng. " +
