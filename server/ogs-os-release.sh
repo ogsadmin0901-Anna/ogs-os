@@ -99,7 +99,12 @@ as_psql() { as_app PGPASSFILE="$WORK/.pgpass" PGHOST="$PG_HOST" PGPORT="$PG_PORT
   END IF;
 END \$\$;" )
 # Không --accept-data-loss: đổi schema làm mất dữ liệu → Prisma dừng → lượt phát hành dừng, bản đang chạy giữ nguyên.
-( cd "$WORK" && as_app "$PRISMA_DIR/node_modules/.bin/prisma" db push --schema schema.prisma --skip-generate )
+# Dừng thì PHẢI dựng lại cột search vừa bỏ ở trên (chạy prisma/sql) — không thì bot mất tìm kiếm bộ nhớ tới lượt phát hành sau.
+if ! ( cd "$WORK" && as_app "$PRISMA_DIR/node_modules/.bin/prisma" db push --schema schema.prisma --skip-generate ); then
+  echo "⚠️  db push dừng — dựng lại cột tìm kiếm bộ nhớ agent rồi mới thoát"
+  cat "$SNAP/_release/sql/bootstrap.sql" | ( cd "$WORK" && as_psql -f - ) || echo "❌ Dựng lại cột search lỗi — chạy tay prisma/sql/bootstrap.sql"
+  die "prisma db push dừng (đổi schema có thể mất dữ liệu?) — bản đang chạy giữ nguyên. Xem cảnh báo ở trên, chạy SQL tay đã duyệt rồi phát hành lại"
+fi
 
 step "4/7 SQL bootstrap (prisma/sql) — chạy bằng role ${PG_USER}, không superuser"
 cat "$SNAP/_release/sql/bootstrap.sql" "$SNAP/_release/sql/agent-workflows.sql" \
