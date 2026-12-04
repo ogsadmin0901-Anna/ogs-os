@@ -27,6 +27,20 @@ npm run dev
 
 Lưu ý: Next.js bản này có thay đổi lớn so với bản cũ, đọc `AGENTS.md` trước khi code.
 
+## Phát hành tự động (CI/CD)
+
+**develop = nhánh phát hành.** Mỗi khi có code vào `develop` (merge PR / agent gộp), GitHub Actions
+[`.github/workflows/release.yml`](.github/workflows/release.yml) tự: kiểm (tsc + test) → build trên Linux → đẩy lên
+`/var/www/ogs-os-stage` (user `ogsdeploy`) → chạy [`server/ogs-os-release.sh`](server/ogs-os-release.sh) trên server:
+backup DB → `prisma db push` (đổi schema làm mất dữ liệu = **dừng**, bản đang chạy giữ nguyên) → SQL bootstrap → thay bản chạy
+→ kiểm `/login` (lỗi = **tự quay về bản cũ**) → báo phát hành cho OS (việc agent "Chờ phát hành" → Done).
+
+- Xem / chạy lại: GitHub → Actions → **Phát hành** (có nút Run workflow để phát hành tay).
+- Secrets trên GitHub: `OGS_DEPLOY_SSH_KEY`, `OGS_DEPLOY_KNOWN_HOSTS`, `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` (phải trùng giá trị trên server).
+  Mật khẩu DB / token báo phát hành chỉ nằm trên server.
+- Phía server cài bằng [`server/setup-cicd.sh`](server/setup-cicd.sh): user `ogsdeploy` chỉ được sudo đúng lệnh `ogs-os-release`.
+- Đổi biến môi trường: sửa `.env.production` trên máy rồi đẩy lên server (`scp` + `pm2 restart ogs-os`) — CI/CD không đụng file env.
+
 ## Deploy (1 server: nginx + Next + Postgres + Redis)
 
 Postgres và Redis chỉ nghe localhost; máy mình build rồi đẩy `.next/standalone` lên qua SSH.

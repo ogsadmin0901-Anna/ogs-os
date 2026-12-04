@@ -1,0 +1,113 @@
+# Phát hành Ogs OS lên production (https://ogs.arenabilliard.com) mỗi khi có code vào nhánh develop (merge PR / agent gộp).
+# develop = nhánh phát hành. Bấm tay: Actions → "Phát hành" → Run workflow.
+#
+# Runner: kiểm (tsc + test) → build standalone trên Linux → rsync vào thư mục chờ /var/www/ogs-os-stage (user ogsdeploy)
+# → sudo /usr/local/sbin/ogs-os-release (server/ogs-os-release.sh): backup DB → prisma db push (mất dữ liệu = DỪNG) → SQL bootstrap
+# → thay bản chạy → kiểm /login (lỗi = quay về bản cũ) → báo phát hành cho OS (việc agent "Chờ phát hành" → Done).
+#
+# Secrets (Settings → Secrets → Actions): OGS_DEPLOY_SSH_KEY (khoá riêng ed25519 của ogsdeploy), OGS_DEPLOY_KNOWN_HOSTS
+# (ssh-keyscan của server), NEXT_SERVER_ACTIONS_ENCRYPTION_KEY (PHẢI trùng giá trị trong .env.production trên server).
+# Mật khẩu DB / token báo phát hành KHÔNG có ở đây — chỉ nằm trên server. Cài phía server: server/setup-cicd.sh.
+name: Phát hành
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+# 1 lượt phát hành tại 1 lúc; lượt mới chờ lượt đang chạy xong (GitHub chỉ giữ lượt chờ mới nhất).
+concurrency:
+  group: release-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  phat-hanh:
+    name: phat-hanh
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: production
+      url: https://ogs.arenabilliard.com
+    env:
+      OGS_HOST: 103.153.73.200
+      OGS_USER: ogsdeploy
+      STAGE_DIR: /var/www/ogs-os-stage
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Mốc build
+        run: echo "BUILD_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
+      - name: Cài thư viện
+        run: npm ci --no-audit --no-fund
+
+      - name: Tạo Prisma client
+        env:
+          DATABASE_URL: postgresql://gen:gen@127.0.0.1:1/gen
+        run: npx prisma generate
+
+      - name: Kiểm tra kiểu (tsc)
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: npx tsc --noEmit -p .
+
+      - name: Chạy toàn bộ test
+        run: node --import tsx --test $(git ls-files 'src/**/*.test.ts' 'src/**/*.test.tsx' 'prisma/**/*.test.ts' 'scripts/**/*.test.ts')
+
+      - name: Build standalone
+        env:
+          DATABASE_URL: postgresql://build:build@127.0.0.1:1/ogs_os_build
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
+          R2_PUBLIC_URL: https://ogs-os.arena-static.com
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          [ -n "$NEXT_SERVER_ACTIONS_ENCRYPTION_KEY" ] || { echo "::error::Thiếu secret NEXT_SERVER_ACTIONS_ENCRYPTION_KEY"; exit 1; }
+          npm run build
+
+      - name: Đóng gói bản phát hành
+        run: |
+          set -e
+          S=.next/standalone
+          cp -r .next/static "$S/.next/static"
+          cp -r public "$S/public"
+          mkdir -p "$S/node_modules/.prisma/client"
+          cp -r node_modules/.prisma/client/. "$S/node_modules/.prisma/client/"
+          rm -f "$S"/.env*
+          mkdir -p "$S/_release/sql"
+          cp prisma/schema.prisma "$S/_release/"
+          cp prisma/sql/bootstrap.sql prisma/sql/agent-workflows.sql "$S/_release/sql/"
+          node -p "require('prisma/package.json').version" > "$S/_release/prisma-version"
+          echo "$GITHUB_SHA" > "$S/_release/ref"
+          du -sh "$S"
+
+      - name: Khoá SSH
+        env:
+          SSH_KEY: ${{ secrets.OGS_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.OGS_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          [ -n "$SSH_KEY" ] && [ -n "$KNOWN_HOSTS" ] || { echo "::error::Thiếu secret OGS_DEPLOY_SSH_KEY / OGS_DEPLOY_KNOWN_HOSTS"; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/ogs_deploy && chmod 600 ~/.ssh/ogs_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+
+      - name: Đẩy lên thư mục chờ
+        run: |
+          rsync -az --delete -e "ssh -i ~/.ssh/ogs_deploy -o StrictHostKeyChecking=yes" \
+            .next/standalone/ "$OGS_USER@$OGS_HOST:$STAGE_DIR/"
+
+      - name: Phát hành trên server
+        run: |
+          ssh -i ~/.ssh/ogs_deploy -o StrictHostKeyChecking=yes "$OGS_USER@$OGS_HOST" \
+            sudo -n /usr/local/sbin/ogs-os-release "$GITHUB_SHA" "$BUILD_STARTED_AT"
+
+      - name: Dọn khoá
+        if: always()
+        run: rm -f ~/.ssh/ogs_deploy
