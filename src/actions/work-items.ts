@@ -48,6 +48,9 @@ import { logSubtaskChanges } from "@/lib/subtask-activity";
 import { managerForCreate, managerForUpdate } from "@/lib/work-item-manager";
 import { RISK_FLAG_FIELD, RISK_FLAG_TYPE_DENIED, RISK_NOTE_FIELD, riskFlagHistoryValue, riskFlagPatch, usesRiskFlag, type RiskFlagWrite } from "@/lib/work-item-risk-model";
 import { currentAgentUserId } from "@/lib/agent/context";
+import { syncLeadMilestones } from "@/lib/crm/lead-stage";
+import { vnDateFromYMD } from "@/lib/vn-time";
+import { vnToday } from "@/lib/calendar-time";
 import { approvingEditFields, botCreatedPlanState, planStateActivity, planStateOnParentChange, toPlanItemState, type PlanItemState } from "@/lib/projects/plan-item";
 import { releaseFromProject } from "@/lib/projects/plan-leave";
 import { dropItemTargetsOutside, projectIdOfEpic } from "@/lib/projects/work-item-targets";
@@ -232,6 +235,8 @@ export async function getWorkItems(filters?: {
       manager: { select: { id: true, name: true, avatarUrl: true } },
       release: { select: { id: true, name: true } },
       workItemType: { select: { id: true, name: true, icon: true, color: true } },
+      stage: { select: { id: true, name: true, color: true, phase: true } },
+      customer: { select: { id: true, name: true, company: true } },
       product: { select: { id: true, name: true } },
       goal: { select: { id: true, title: true } },
       _count: { select: { subtasks: true } },
@@ -246,6 +251,7 @@ export async function getWorkItems(filters?: {
     },
     orderBy: { backlogOrder: "asc" },
   });
+  // `workStage` (không phải `stage` — tên đó là bước pipeline CRM của deal).
   return rows.map(({ labels, merges, ...row }) => ({ ...row, workStage: stageOfRow({ status: row.status, labels, merges }) }));
 }
 
@@ -278,6 +284,8 @@ export async function getWorkItem(id: string) {
       release: { select: { id: true, name: true } },
       workItemType: { select: { id: true, name: true, icon: true, color: true } },
       linkedBug: { select: { id: true, status: true, severity: true, environment: true } },
+      stage: { select: { id: true, name: true, color: true, phase: true } },
+      customer: { select: { id: true, name: true, company: true } },
       affectsVersion: { select: { id: true, name: true } },
       activities: {
         include: { user: { select: { id: true, name: true, avatarUrl: true } } },
@@ -368,6 +376,18 @@ export async function createWorkItem(data: {
   startDate?: string;
   endDate?: string;
   productId?: string;
+  // CRM/Deal fields
+  dealValue?: number;
+  currency?: string;
+  probability?: number;
+  stageId?: string;
+  customerId?: string;
+  // Khai thác lead (Deal)
+  profit?: number | null;
+  leadSourceId?: string;
+  leadById?: string;
+  referrerName?: string | null;
+  leadDate?: string;
 }) {
   const session = await requireAuth();
   // goalId KHÔNG nhận ở đây: goal chỉ gắn với Epic qua setEpicGoal (kiểm quyền + ghi activity). reporter = người gọi.
@@ -375,10 +395,12 @@ export async function createWorkItem(data: {
   const input = parseInput(createWorkItemSchema, withoutIntakeFields(data));
   const spaceId = await assertSpaceAccess(session, input.spaceId, "create");
   const title = normalizeWorkItemTitle(input.title);
-  const [typeId, parentId, sprintId, productId, assigneeId] = await Promise.all([
+  const [typeId, parentId, sprintId, stageId, customerId, productId, assigneeId] = await Promise.all([
     assertOptionalSameSpaceFk(spaceId, "workItemType", input.typeId),
     assertOptionalSameSpaceFk(spaceId, "workItem", input.parentId, { visibleTo: session.user.id, label: "Item cha" }),
     assertOptionalSameSpaceFk(spaceId, "sprint", input.sprintId),
+    assertOptionalSameSpaceFk(spaceId, "crmPipelineStage", input.stageId),
+    assertOptionalSameSpaceFk(spaceId, "crmCustomer", input.customerId),
     assertProductId(input.productId),
     assertOptionalSpaceMemberUser(spaceId, input.assigneeId, "Người được giao"),
   ]);
@@ -389,6 +411,7 @@ export async function createWorkItem(data: {
     parentId: parentId ?? null,
     explicit: input.managerId,
   });
+  const lead = await dealLeadDefaults(session, spaceId, typeId ?? null, customerId ?? null, input);
   // Bot (route agent) tạo việc con của Epic dự án → việc PO đề xuất, chờ người duyệt (lib/projects/plan-item.ts). Ghi cùng lúc tạo để
   // Agent Dev không kịp nhận việc chưa duyệt. Người tạo → null (việc người tạo không bao giờ bị plan chặn).
   const planState = currentAgentUserId() !== undefined && parentId ? await botPlanStateUnder(parentId) : null;
@@ -419,10 +442,17 @@ export async function createWorkItem(data: {
         startDate: input.startDate ?? null,
         endDate: input.endDate ?? null,
         productId: productId ?? null,
+        dealValue: input.dealValue ?? null,
+        currency: input.currency ?? null,
+        probability: input.probability ?? null,
+        stageId: stageId ?? null,
+        customerId: customerId ?? null,
+        ...lead,
         planState,
       },
     });
   });
+  if (lead.leadDate && stageId) await syncLeadMilestones(item.id, stageId);
 
   if (typeId) await applyTypeDefaults(session, item.id, spaceId, typeId, { title, description: input.description ?? null, assigneeId: assigneeId ?? null });
 
@@ -477,6 +507,42 @@ async function botPlanStateUnder(parentId: string): Promise<string | null> {
 async function typeNameOf(typeId: string | null | undefined): Promise<string | null> {
   if (!typeId) return null;
   return (await db.workItemType.findUnique({ where: { id: typeId }, select: { name: true } }))?.name ?? null;
+}
+
+type DealLeadFields = Partial<{
+  profit: number | null; leadSourceId: string | null; leadById: string;
+  referrerName: string | null; leadDate: Date; startDate: Date;
+}>;
+
+/**
+ * Deal (loại "Deal"): field khai thác lead — mặc định Start Date = Ngày nhận lead = hôm nay, Người mang lead về = người tạo,
+ * Nguồn lead lấy từ khách (docs/specs/CRM-lead-dashboard.md 6.5). Loại khác → không ghi gì.
+ */
+async function dealLeadDefaults(
+  session: AuthSession,
+  spaceId: string,
+  typeId: string | null,
+  customerId: string | null,
+  input: { profit?: number | null; leadSourceId?: string | null; leadById?: string | null; referrerName?: string | null; leadDate?: Date | null; startDate?: Date | null },
+): Promise<DealLeadFields> {
+  if (!typeId) return {};
+  const type = await db.workItemType.findUnique({ where: { id: typeId }, select: { name: true } });
+  if (type?.name !== "Deal") return {};
+  const [leadSourceId, leadById, customer] = await Promise.all([
+    assertOptionalSameSpaceFk(spaceId, "crmLeadSource", input.leadSourceId),
+    assertOptionalSpaceMemberUser(spaceId, input.leadById, "Người mang lead về"),
+    customerId ? db.crmCustomer.findUnique({ where: { id: customerId }, select: { leadSourceId: true } }) : null,
+  ]);
+  // Start Date thay "Ngày nhận lead" (T.10-03): 2 cột luôn cùng ngày, mặc định hôm nay.
+  const startDate = input.startDate ?? input.leadDate ?? vnDateFromYMD(vnToday());
+  return {
+    profit: input.profit ?? null,
+    leadSourceId: leadSourceId ?? customer?.leadSourceId ?? null,
+    leadById: leadById ?? session.user.id,
+    referrerName: input.referrerName?.trim() || null,
+    leadDate: startDate,
+    startDate,
+  };
 }
 
 /** Sau khi tạo: giá trị mặc định của custom field theo loại + bản ghi Bug cho item loại Bug. */
@@ -534,7 +600,7 @@ function activityValue(value: unknown): string {
   return String(value);
 }
 
-const TRACKED_FIELDS = ["status", "priority", "assigneeId", "reporterId", "managerId", "parentId", "sprintId", "estimate", "deadline", "points", "title"] as const;
+const TRACKED_FIELDS = ["status", "priority", "assigneeId", "reporterId", "managerId", "parentId", "sprintId", "estimate", "deadline", "points", "title", "stageId"] as const;
 
 /** Patch đã whitelist → data Prisma: FK phải thuộc đúng space của item, người được giao / báo cáo là thành viên space. */
 async function workItemUpdateData(
@@ -544,17 +610,22 @@ async function workItemUpdateData(
 ): Promise<Prisma.WorkItemUncheckedUpdateInput> {
   const { spaceId } = item;
   if (patch.parentId && patch.parentId === item.id) throw new ActionError("Không thể đặt mục làm cha của chính nó");
-  const [typeId, parentId, sprintId, releaseId, affectsVersionId, productId, assigneeId, reporterId] =
+  const [typeId, parentId, sprintId, releaseId, affectsVersionId, stageId, customerId, productId, assigneeId, reporterId, leadSourceId, leadById] =
     await Promise.all([
       assertOptionalSameSpaceFk(spaceId, "workItemType", patch.typeId),
       assertOptionalSameSpaceFk(spaceId, "workItem", patch.parentId, { visibleTo: session.user.id, label: "Item cha" }),
       assertOptionalSameSpaceFk(spaceId, "sprint", patch.sprintId),
       assertOptionalSameSpaceFk(spaceId, "release", patch.releaseId),
       assertOptionalSameSpaceFk(spaceId, "release", patch.affectsVersionId, { label: "Affects version" }),
+      assertOptionalSameSpaceFk(spaceId, "crmPipelineStage", patch.stageId),
+      assertOptionalSameSpaceFk(spaceId, "crmCustomer", patch.customerId),
       assertProductId(patch.productId),
       assertOptionalSpaceMemberUser(spaceId, patch.assigneeId, "Người được giao"),
       assertOptionalSpaceMemberUser(spaceId, patch.reporterId, "Người báo cáo"),
+      assertOptionalSameSpaceFk(spaceId, "crmLeadSource", patch.leadSourceId),
+      assertOptionalSpaceMemberUser(spaceId, patch.leadById, "Người mang lead về"),
     ]);
+  const dealDates = await dealDatePatch(item.id, patch);
   const managerId = await managerOfPatch(session, item, patch, assigneeId);
   const riskFlag = await riskFlagData(item.id, patch);
   // Liệt kê TƯỜNG MINH (patch đã qua whitelist zod; FK / người đã kiểm cùng space ở trên).
@@ -563,8 +634,14 @@ async function workItemUpdateData(
     description: patch.description, status: patch.status, priority: patch.priority, points: patch.points,
     estimate: patch.estimate, timeSpent: patch.timeSpent, timeRemaining: patch.timeRemaining,
     deadline: patch.deadline, startDate: patch.startDate, endDate: patch.endDate,
-    typeId, parentId, sprintId, releaseId, affectsVersionId, assigneeId, reporterId, managerId, productId,
+    typeId, parentId, sprintId, releaseId, affectsVersionId, assigneeId, reporterId, managerId, productId, stageId, customerId,
     atRisk: riskFlag?.atRisk, riskNote: riskFlag?.riskNote,
+    dealValue: patch.dealValue, quantity: patch.quantity, currency: patch.currency, probability: patch.probability,
+    paymentDate: patch.paymentDate, installDate: patch.installDate,
+    profit: patch.profit, leadSourceId, leadById,
+    referrerName: patch.referrerName === undefined ? undefined : patch.referrerName?.trim() || null,
+    leadDate: patch.leadDate,
+    ...dealDates,
     severity: patch.severity, environment: patch.environment, stepsToReproduce: patch.stepsToReproduce,
     rootCause: patch.rootCause, solution: patch.solution, expectedSolveDate: patch.expectedSolveDate,
   };
@@ -607,6 +684,27 @@ async function managerOfPatch(
   });
 }
 
+/**
+ * Ngày của Deal (T.10-03): Start Date thay "Ngày nhận lead" → sửa Start Date thì ghi đè leadDate (báo cáo lead / phễu /
+ * KPI vẫn đọc leadDate). "Ngày cọc" = mốc Won → chỉ sửa được khi deal đang ở stage phase Won (rời Won thì hệ thống xoá).
+ */
+async function dealDatePatch(workItemId: string, patch: UpdateWorkItemInput): Promise<{ leadDate?: Date; wonAt?: Date }> {
+  if (patch.startDate === undefined && patch.wonAt === undefined) return {};
+  const row = await db.workItem.findUnique({
+    where: { id: workItemId },
+    select: { workItemType: { select: { name: true } }, stage: { select: { phase: true } } },
+  });
+  const isDeal = row?.workItemType?.name === "Deal";
+  if (patch.wonAt !== undefined && !isDeal) throw new ActionError("Ngày cọc chỉ dùng cho Deal");
+  const out: { leadDate?: Date; wonAt?: Date } = {};
+  if (isDeal && patch.startDate) out.leadDate = patch.startDate;
+  if (patch.wonAt !== undefined) {
+    if (row?.stage?.phase !== "WON") throw new ActionError("Ngày cọc chỉ sửa được khi deal đã ở stage Won (đã cọc)");
+    out.wonAt = patch.wonAt;
+  }
+  return out;
+}
+
 export async function updateWorkItem(id: string, data: Record<string, unknown>) {
   const session = await requireAuth();
   // Xem được (security level + thành viên space; item không thuộc space → chỉ ADMIN) + quyền sửa trong space.
@@ -622,7 +720,7 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
   // Giá trị cũ cho activity log + intake (đọc SAU khi đã kiểm quyền).
   const current = await db.workItem.findUnique({
     where: { id: target.id },
-    select: { intake: true, status: true, priority: true, assigneeId: true, reporterId: true, managerId: true, parentId: true, sprintId: true, estimate: true, deadline: true, points: true, title: true, rootCause: true, solution: true, expectedSolveDate: true, planState: true, discoveryProjectId: true, description: true, typeId: true, atRisk: true, riskNote: true },
+    select: { intake: true, status: true, priority: true, assigneeId: true, reporterId: true, managerId: true, parentId: true, sprintId: true, estimate: true, deadline: true, points: true, title: true, stageId: true, rootCause: true, solution: true, expectedSolveDate: true, planState: true, discoveryProjectId: true, description: true, typeId: true, atRisk: true, riskNote: true },
   });
   if (!current) throw new ActionError(WORK_ITEM_NOT_FOUND);
   // Đổi cha (lib/projects/plan-item.ts planStateOnParentChange): bot chuyển việc người tạo VÀO Epic dự án → de-xuat (chờ duyệt), ghi cùng
@@ -722,6 +820,9 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
 
   // Người chuyển sang Done → đóng dây chuyền agent (nhãn ai:* → ai:xong), agent không nhận lại việc.
   if (patch.status === "DONE" && current.status !== "DONE") await closePipelineOnDone({ kind: "workItem", id: target.id, spaceId: item.spaceId }, session.user.id);
+
+  // Đổi stage qua form sửa → mốc Qualified / Won / Lost như khi kéo thẻ.
+  if (updateData.stageId !== undefined && current.stageId !== item.stageId) await syncLeadMilestones(target.id, item.stageId);
 
   // Sync linked Bug status when story status changes
   if (patch.status) {
@@ -831,6 +932,24 @@ export async function reorderBacklog(orderedIds: string[]) {
   revalidatePath("/backlog");
   // Tab Discovery cũng xếp hạng bằng hàm này → người khác thấy thứ tự mới khi tải lại trang.
   if (spaceId) revalidatePath(`/spaces/${spaceId}`, "layout");
+}
+
+// ========== CRM — move WorkItem to stage ==========
+export async function moveWorkItemToStage(id: string, stageId: string | null) {
+  const session = await requireAuth();
+  const target = await assertWorkItemAccess(session, id, "edit");
+  const nextStageId = (await assertOptionalSameSpaceFk(target.spaceId, "crmPipelineStage", stageId)) ?? null;
+  const current = await db.workItem.findUnique({ where: { id: target.id }, select: { stageId: true } });
+  const item = await db.workItem.update({ where: { id: target.id }, data: { stageId: nextStageId } });
+  // Ghi lịch sử đổi stage → hiện ở activity của deal và dòng thời gian trang khách hàng.
+  if (current && current.stageId !== nextStageId) {
+    await db.taskActivity
+      .create({ data: { workItemId: target.id, userId: session.user.id, field: "stageId", oldValue: current.stageId, newValue: nextStageId } })
+      .catch(() => {});
+    await syncLeadMilestones(target.id, nextStageId);
+  }
+  if (item.spaceId) revalidatePath(`/spaces/${item.spaceId}`);
+  return item;
 }
 
 // ========== Required field validation ==========

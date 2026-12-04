@@ -1,0 +1,385 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { toast } from "sonner";
+import { addComment } from "@/actions/comments";
+import { createCustomerActivity } from "@/actions/crm-customer-activities";
+import { CustomSelect } from "@/components/custom-select";
+import { personOption } from "@/components/ui/person-option";
+import { RichTextEditor } from "@/components/rich-text-editor";
+import { ActivityForm, draftFrom, draftToInput, type ActivityDraft } from "@/components/sales/customer/customer-activity-form";
+import { Field } from "@/components/sales/customer/customer-inputs";
+import { FIELD_INPUT, SELECT_WRAP } from "@/components/sales/customer/customer-inputs";
+import { addDaysYmd } from "@/components/sales/customer/customer-format";
+import { Icon, type IconName } from "@/components/sales/customer/customer-icons";
+import { Avatar, BTN_SOLID, CARD, FOCUS_RING } from "@/components/sales/customer/customer-ui";
+import { registerComposer } from "@/components/sales/customer/composer-bus";
+import type { ComposerMode } from "@/components/sales/customer/customer-tabs";
+import { TODO_TITLE } from "@/components/sales/customer/timeline-meta";
+import { actionErrorMessage } from "@/lib/action-error";
+
+// Khung soạn đầu Dòng thời gian (kiểu Bitrix24): Bình luận (soạn rich text, @Tên để nhắc) · Hoạt động (gọi, gặp,
+// email, nhắn, ghé thăm, ghi chú + việc tiếp theo) · Việc cần làm (hạn, người làm, nội dung).
+
+const MODES: { key: ComposerMode; label: string; icon: IconName; placeholder: string }[] = [
+  { key: "comment", label: "Bình luận", icon: "comment", placeholder: "Viết bình luận về khách… gõ @Tên để nhắc đồng nghiệp" },
+  { key: "activity", label: "Hoạt động", icon: "phone", placeholder: "Ghi lại cuộc gọi, buổi gặp, email, tin nhắn…" },
+  { key: "todo", label: "Việc cần làm", icon: "todo", placeholder: "Hẹn việc cần làm tiếp với khách…" },
+];
+
+interface TimelineComposerProps {
+  /** Loại ghi nhận người xem được dùng (theo quyền: bình luận "comment.create", hoạt động / việc quyền sửa khách này — của mình / của người khác). */
+  modes: readonly ComposerMode[];
+  customerId: string;
+  meId: string;
+  today: string;
+  members: { id: string; name: string; avatarUrl?: string | null }[];
+  deals: { id: string; label: string }[];
+  initialMode?: ComposerMode | null;
+  onPosted: (kind: ComposerMode) => void;
+}
+
+const isEmptyHtml = (html: string) => !html || html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim() === "";
+
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch] ?? ch);
+
+/** Chèn "@Tên " vào cuối đoạn cuối của bình luận. */
+function appendMention(html: string, name: string): string {
+  const token = `@${escapeHtml(name)}&nbsp;`;
+  if (isEmptyHtml(html)) return `<p>${token}</p>`;
+  const idx = html.lastIndexOf("</p>");
+  return idx >= 0 ? `${html.slice(0, idx)} ${token}${html.slice(idx)}` : `${html} ${token}`;
+}
+
+export function TimelineComposer({ modes: allowed, customerId, meId, today, members, deals, initialMode, onPosted }: TimelineComposerProps) {
+  const modes = MODES.filter((m) => allowed.includes(m.key));
+  const startMode = initialMode && allowed.includes(initialMode) ? initialMode : null;
+  const [mode, setMode] = useState<ComposerMode>(startMode ?? modes[0]?.key ?? "comment");
+  const [expanded, setExpanded] = useState(!!startMode);
+  const [formKey, setFormKey] = useState(0);
+  const rootRef = useRef<HTMLElement>(null);
+
+  const allowedKey = allowed.join(",");
+  useEffect(
+    () =>
+      registerComposer((m) => {
+        if (!allowedKey.split(",").includes(m)) return;
+        setMode(m);
+        setExpanded(true);
+        rootRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }),
+    [allowedKey],
+  );
+  useEffect(() => {
+    if (startMode) rootRef.current?.scrollIntoView({ block: "center" });
+  }, [startMode]);
+
+  const current = modes.find((m) => m.key === mode) ?? modes[0];
+  const done = (kind: ComposerMode) => {
+    setExpanded(false);
+    setFormKey((k) => k + 1);
+    onPosted(kind);
+  };
+
+  function onTabKey(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const idx = modes.findIndex((m) => m.key === mode);
+    const next = modes[(idx + (e.key === "ArrowRight" ? 1 : modes.length - 1)) % modes.length];
+    setMode(next.key);
+    document.getElementById(`composer-tab-${next.key}`)?.focus();
+  }
+
+  if (!current) return null;
+  return (
+    <section ref={rootRef} className={`${CARD} scroll-mt-4`} aria-label="Ghi nhận tương tác với khách">
+      <div role="tablist" aria-label="Loại ghi nhận" onKeyDown={onTabKey} className="flex gap-1 overflow-x-auto border-b border-slate-100 px-2 [scrollbar-width:none]">
+        {modes.map((m) => {
+          const active = m.key === mode;
+          return (
+            <button
+              key={m.key}
+              id={`composer-tab-${m.key}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls="composer-panel"
+              tabIndex={active ? 0 : -1}
+              onClick={() => {
+                setMode(m.key);
+                setExpanded(true);
+              }}
+              className={`relative flex h-10 shrink-0 items-center gap-1.5 rounded-md px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/50 ${
+                active ? "text-blue-700" : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <Icon name={m.icon} size={14} />
+              {m.label}
+              <span aria-hidden className={`absolute inset-x-2 bottom-0 h-[2px] rounded-full ${active ? "bg-blue-600" : "bg-transparent"}`} />
+            </button>
+          );
+        })}
+      </div>
+      <div id="composer-panel" role="tabpanel" aria-labelledby={`composer-tab-${mode}`} className="p-3 sm:p-4">
+        {!expanded ? (
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className={`flex w-full items-center gap-3 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-left text-[13px] text-slate-500 transition-colors hover:border-slate-300 hover:bg-white ${FOCUS_RING}`}
+          >
+            <Icon name={current.icon} size={15} className="shrink-0 text-slate-500" />
+            <span className="min-w-0 truncate">{current.placeholder}</span>
+          </button>
+        ) : mode === "comment" ? (
+          <CommentForm key={`c-${formKey}`} customerId={customerId} members={members} onCancel={() => setExpanded(false)} onDone={() => done("comment")} />
+        ) : mode === "activity" ? (
+          <ActivityComposer key={`a-${formKey}`} customerId={customerId} meId={meId} members={members} deals={deals} onCancel={() => setExpanded(false)} onDone={() => done("activity")} />
+        ) : (
+          <TodoForm key={`t-${formKey}`} customerId={customerId} meId={meId} today={today} members={members} onCancel={() => setExpanded(false)} onDone={() => done("todo")} />
+        )}
+      </div>
+    </section>
+  );
+}
+
+function CommentForm({ customerId, members, onCancel, onDone }: { customerId: string; members: { id: string; name: string; avatarUrl?: string | null }[]; onCancel: () => void; onDone: () => void }) {
+  const [content, setContent] = useState("");
+  const [sending, setSending] = useState(false);
+  const empty = isEmptyHtml(content);
+
+  async function send() {
+    if (empty || sending) return;
+    setSending(true);
+    try {
+      await addComment({ content, customerId });
+      toast.success("Đã đăng bình luận");
+      onDone();
+    } catch (err) {
+      toast.error(actionErrorMessage(err, "Không đăng được bình luận"));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div
+      className="space-y-2"
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          void send();
+        }
+      }}
+    >
+      <div aria-label="Nội dung bình luận" className="[&_.ProseMirror]:min-h-[96px]">
+        <RichTextEditor value={content} onChange={setContent} placeholder="Viết bình luận về khách… gõ @Tên để nhắc đồng nghiệp" autoFocus />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={BTN_SOLID} disabled={empty || sending} onClick={() => void send()}>
+          {sending ? "Đang gửi…" : "Gửi bình luận"}
+        </button>
+        <button type="button" className="inline-flex h-9 items-center rounded-md px-3 text-[13px] font-medium text-slate-600 hover:bg-slate-100" onClick={onCancel}>
+          Huỷ
+        </button>
+        <span className="hidden text-[12px] text-slate-500 md:inline">Ctrl+Enter để gửi</span>
+        <MentionPicker members={members} onPick={(name) => setContent((html) => appendMention(html, name))} />
+      </div>
+    </div>
+  );
+}
+
+function MentionPicker({ members, onPick }: { members: { id: string; name: string; avatarUrl?: string | null }[]; onPick: (name: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const list = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return needle ? members.filter((m) => m.name.toLowerCase().includes(needle)) : members;
+  }, [members, q]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  return (
+    <div ref={wrapRef} className="relative ml-auto">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        className={`inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[12px] font-semibold text-slate-600 hover:border-slate-300 hover:text-blue-700 ${FOCUS_RING}`}
+      >
+        <Icon name="at" size={13} /> Nhắc tên
+      </button>
+      {open && (
+        <div
+          className="absolute bottom-full right-0 z-40 mb-1.5 w-64 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg shadow-slate-900/10"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              setOpen(false);
+            }
+          }}
+        >
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Tìm đồng nghiệp…"
+            aria-label="Tìm đồng nghiệp để nhắc tên"
+            className="mb-1 h-8 w-full rounded-md border border-slate-200 px-2.5 text-[13px] outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
+          />
+          <ul role="listbox" aria-label="Đồng nghiệp" className="max-h-56 overflow-y-auto">
+            {list.length === 0 ? (
+              <li className="px-2 py-2 text-[12px] text-slate-500">Không tìm thấy</li>
+            ) : (
+              list.map((m) => (
+                <li key={m.id}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={false}
+                    onClick={() => {
+                      onPick(m.name);
+                      setOpen(false);
+                      setQ("");
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-slate-700 outline-none hover:bg-slate-100 focus:bg-slate-100"
+                  >
+                    <Avatar name={m.name} avatarUrl={m.avatarUrl} size={22} />
+                    <span className="truncate">{m.name}</span>
+                  </button>
+                </li>
+              ))
+            )}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ActivityComposer({
+  customerId,
+  meId,
+  members,
+  deals,
+  onCancel,
+  onDone,
+}: {
+  customerId: string;
+  meId: string;
+  members: { id: string; name: string; avatarUrl?: string | null }[];
+  deals: { id: string; label: string }[];
+  onCancel: () => void;
+  onDone: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  async function create(d: ActivityDraft) {
+    setSaving(true);
+    try {
+      await createCustomerActivity({ customerId, ...draftToInput(d) });
+      toast.success("Đã ghi hoạt động");
+      onDone();
+    } catch (err) {
+      toast.error(actionErrorMessage(err, "Không lưu được hoạt động"));
+    } finally {
+      setSaving(false);
+    }
+  }
+  return <ActivityForm initial={draftFrom(null, meId)} deals={deals} members={members} submitLabel="Lưu hoạt động" saving={saving} onSubmit={create} onCancel={onCancel} autoFocus />;
+}
+
+function TodoForm({
+  customerId,
+  meId,
+  today,
+  members,
+  onCancel,
+  onDone,
+}: {
+  customerId: string;
+  meId: string;
+  today: string;
+  members: { id: string; name: string; avatarUrl?: string | null }[];
+  onCancel: () => void;
+  onDone: () => void;
+}) {
+  const [note, setNote] = useState("");
+  const [due, setDue] = useState(addDaysYmd(today, 1));
+  const [assignee, setAssignee] = useState(meId);
+  const [saving, setSaving] = useState(false);
+  const canSave = !!note.trim() && !!due;
+  const quick = [
+    { label: "Hôm nay", value: today },
+    { label: "Ngày mai", value: addDaysYmd(today, 1) },
+    { label: "+3 ngày", value: addDaysYmd(today, 3) },
+    { label: "+1 tuần", value: addDaysYmd(today, 7) },
+  ];
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!canSave) return;
+    setSaving(true);
+    try {
+      await createCustomerActivity({
+        customerId,
+        type: "NOTE",
+        title: TODO_TITLE,
+        followUpAt: due,
+        followUpNote: note.trim(),
+        followUpById: assignee || meId,
+      });
+      toast.success("Đã thêm việc cần làm");
+      onDone();
+    } catch (err) {
+      toast.error(actionErrorMessage(err, "Không thêm được việc cần làm"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="@container space-y-3" aria-label="Thêm việc cần làm">
+      <Field label="Việc cần làm" htmlFor="todo-note" required>
+        <input id="todo-note" autoFocus value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className={FIELD_INPUT} placeholder="VD: Gửi báo giá gói camera, gọi lại chốt lịch demo…" />
+      </Field>
+      <div className="grid gap-3 @lg:grid-cols-[minmax(0,1fr)_200px]">
+        <Field label="Hạn" htmlFor="todo-due" required>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <input id="todo-due" type="date" value={due} min={today} onChange={(e) => setDue(e.target.value)} className={`${FIELD_INPUT} w-auto min-w-[150px] flex-1`} />
+            {quick.map((q) => (
+              <button
+                key={q.label}
+                type="button"
+                onClick={() => setDue(q.value)}
+                aria-pressed={due === q.value}
+                className={`h-7 rounded-full border px-2.5 text-[12px] font-medium transition-colors ${FOCUS_RING} ${
+                  due === q.value ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {q.label}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <Field label="Người làm" htmlFor="todo-by">
+          <div className={SELECT_WRAP}>
+            <CustomSelect id="todo-by" value={assignee} onChange={setAssignee} options={members.map((m) => personOption(m, m.id === meId ? `${m.name} (tôi)` : m.name))} aria-label="Người làm việc cần làm" />
+          </div>
+        </Field>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+        <button type="submit" className={BTN_SOLID} disabled={saving || !canSave}>{saving ? "Đang lưu…" : "Thêm việc"}</button>
+        <button type="button" className="inline-flex h-9 items-center rounded-md px-3 text-[13px] font-medium text-slate-600 hover:bg-slate-100" onClick={onCancel}>Huỷ</button>
+      </div>
+    </form>
+  );
+}

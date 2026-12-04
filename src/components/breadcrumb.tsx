@@ -30,6 +30,7 @@ const ROUTE_LABELS = new Map<string, string>(
     sprints: "Sprints",
     settings: "Settings",
     board: "Board",
+    sheets: "Sheets",
     releases: "Releases",
     new: "New",
     send: "Send",
@@ -37,6 +38,18 @@ const ROUTE_LABELS = new Map<string, string>(
     fields: "Fields",
     layout: "Layout",
     "work-types": "Work Types",
+    // CRM (khách hàng là trung tâm — docs/crm-sales/DESIGN.md)
+    "pipeline-stages": "Pipeline Stages",
+    "customer-stages": "Stage khách hàng",
+    "customer-kanban": "Kanban khách hàng",
+    "customer-fields": "Customer Fields",
+    "customer-groups": "Nhóm khách hàng",
+    "lead-sources": "Nguồn lead",
+    customers: "Khách hàng",
+    campaigns: "Chiến dịch",
+    "campaign-reasons": "Lý do thất bại",
+    pipeline: "Pipeline",
+    dashboard: "Dashboard",
     calendar: "Calendar",
     edit: "Sửa",
     feedback: "Discovery",
@@ -73,7 +86,10 @@ interface Scope {
 
 const SPACE_SCOPE: Scope = {
   parents: new Map<string, BreadcrumbKind>([
+    ["customers", "customer"],
+    ["campaigns", "campaign"],
     ["work-items", "workItem"],
+    ["sheets", "sheet"],
     ["releases", "release"],
     ["projects", "project"],
   ]),

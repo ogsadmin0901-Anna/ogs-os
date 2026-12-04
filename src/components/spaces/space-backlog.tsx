@@ -50,6 +50,13 @@ interface Story extends ItemOwners {
   release: { id: string; name: string } | null;
   product?: { id: string; name: string } | null;
   goal?: { id: string; title: string } | null;
+  // CRM/Deal fields
+  dealValue?: number | null;
+  currency?: string | null;
+  stageId?: string | null;
+  customerId?: string | null;
+  stage?: { id: string; name: string; color?: string } | null;
+  customer?: { id: string; name: string; company?: string | null } | null;
   /** Giai đoạn tính ra (getWorkItems) — chip cạnh tiêu đề + bộ lọc Giai đoạn. */
   workStage?: WorkStageView | null;
   _count: { subtasks: number }; subtasks: { id: string; title: string; description: string | null; status: string; priority: string; estimate: number | null; timeSpent: number; timeRemaining: number | null; points: number; taskNumber: number | null; deadline: Date | string | null; createdAt: Date; assignee: { id: string; name: string } | null; reporter: { id: string; name: string } | null; manager?: { id: string; name: string; avatarUrl?: string | null } | null }[];
@@ -91,9 +98,12 @@ function formatSprintDate(d: Date | string | null): string {
   return `${date.getDate()} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][date.getMonth()]}`;
 }
 
-export function SpaceBacklog({ workItems, sprints, members, epics, releases, workItemTypes = [], spaceId, spaceKey, currentUserId = null, initialFilters, projects = [] }: {
+export function SpaceBacklog({ workItems, sprints, members, epics, releases, workItemTypes = [], stages = [], customers = [], spaceId, spaceKey, currentUserId = null, initialFilters, projects = [] }: {
   workItems: Story[]; sprints: Sprint[]; members: Member[]; epics: Epic[]; releases: Release[];
   workItemTypes?: WorkItemType[];
+  /** Space CRM: pipeline stage (backlog chia mục theo stage) + khách hàng (ô Customer của deal). Rỗng = space Scrum. */
+  stages?: { id: string; name: string; color?: string }[];
+  customers?: { id: string; name: string; company?: string | null }[];
   spaceId: string; spaceKey: string;
   currentUserId?: string | null;
   /** Bộ lọc đọc từ URL ở server (giữ lọc khi reload / chia sẻ link). */
@@ -123,7 +133,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   const [createTypeId, setCreateTypeId] = useState<string>(workItemTypes[0]?.id ?? "");
   // Người phụ trách của việc tạo nhanh (chưa giao ai → mặc định người tạo). undefined = chưa đụng → server tự điền.
   const [createManager, setCreateManager] = useState<string | undefined>(undefined);
-  const createUsesManager = usesManager(workItemTypes.find((t) => t.id === createTypeId)?.name);
+  const createUsesManager = stages.length === 0 && usesManager(workItemTypes.find((t) => t.id === createTypeId)?.name);
   const [creating, setCreating] = useState(false);
 
   // Inline edit
@@ -229,9 +239,9 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   // Sản phẩm (theo epic) + người phụ trách + loại công việc xuất hiện trong backlog (dựng bộ lọc).
   const productOptions = useMemo(() => collectProducts(workItems), [workItems]);
   // Bot AI đang làm việc nào đó cũng lọc được — xếp sau người thật.
-  // Giai đoạn có trong backlog (bộ lọc Giai đoạn).
-  const stageOptions = useMemo(() => collectWorkStages(workItems), [workItems]);
-  const managerOptions = useMemo(() => collectManagers(workItems, currentUserId), [workItems, currentUserId]);
+  // Giai đoạn có trong backlog (bộ lọc Giai đoạn) + Người phụ trách: chỉ space Scrum (CRM là deal — không có 2 ô này).
+  const stageOptions = useMemo(() => (stages.length === 0 ? collectWorkStages(workItems) : []), [stages.length, workItems]);
+  const managerOptions = useMemo(() => (stages.length === 0 ? collectManagers(workItems, currentUserId) : undefined), [stages.length, workItems, currentUserId]);
   const assigneeOptions = useMemo(() => agentsLast(withAgentFlags(collectAssignees(members, workItems, currentUserId), members)), [members, workItems, currentUserId]);
   const workTypeOptions = useMemo(() => {
     // Subtask = sub-item mặc định của US/Task, Epic = container — không phải loại CV chọn lọc.
@@ -249,9 +259,14 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   // Việc thuộc các section ĐANG VẼ: Backlog + sprint chưa hoàn thành (việc nằm trong sprint COMPLETED không có section
   // nào → không tính vào Estimate, không chọn hàng loạt được).
   const sectionPool = useMemo(() => {
+    // CRM: mục theo stage (+ Unassigned).
+    if (stages.length > 0) {
+      const stageIds = new Set(stages.map((st) => st.id));
+      return workItems.filter((s) => !s.stageId || stageIds.has(s.stageId));
+    }
     const openSprintIds = new Set(activeSprints.map((sp) => sp.id));
     return workItems.filter((s) => !s.sprintId || openSprintIds.has(s.sprintId));
-  }, [workItems, activeSprints]);
+  }, [stages, workItems, activeSprints]);
 
   // Pre-aggregate estimate totals per story list once — avoids re-reducing on every
   // unrelated re-render (e.g. search keystroke). Keyed on the raw workItems data.
@@ -367,11 +382,24 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     if (!createTitle.trim()) return;
     setCreating(true);
     try {
+      // CRM: mục "stage-<id>" / "stage-null" → stageId; loại mặc định = Deal (nếu có).
+      let stageId: string | undefined;
+      let sprintId: string | null | undefined;
+      if (stages.length > 0 && sectionId?.startsWith("stage-")) {
+        const id = sectionId.slice(6);
+        stageId = id === "null" ? undefined : id;
+      } else {
+        sprintId = sectionId;
+      }
+      const typeId = stages.length > 0
+        ? (workItemTypes.find((t) => t.name.toLowerCase() === "deal")?.id ?? workItemTypes[0]?.id)
+        : createTypeId;
       await createWorkItem({
         title: createTitle.trim(),
-        typeId: createTypeId || undefined,
+        typeId: typeId || undefined,
         spaceId,
-        sprintId: sectionId ?? undefined,
+        sprintId: sprintId ?? undefined,
+        stageId,
         // Đang lọc đúng 1 sản phẩm → việc mới gắn sản phẩm đó (không thì vừa tạo đã bị bộ lọc ẩn).
         productId: filters.products.length === 1 && filters.products[0] !== NO_PRODUCT ? filters.products[0] : undefined,
         ...(createUsesManager && createManager !== undefined && { managerId: managerIdForCreate(createManager) }),
@@ -530,13 +558,13 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
                   </button>
                 )}
                 {/* Create sprint button — on backlog header (Scrum mode only) */}
-                {!sprint && canManageSprints && (
+                {!sprint && stages.length === 0 && canManageSprints && (
                   <button onClick={() => setCreatingSprint(true)}
                     className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 sm:px-3 py-1 text-[10px] sm:text-[11px] font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-600 transition-colors whitespace-nowrap">
                     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg> Create sprint
                   </button>
                 )}
-                {!sprint && canManageSprints && (
+                {!sprint && stages.length === 0 && canManageSprints && (
                   <button type="button" onClick={() => setBulkSprintOpen(true)} title="Tạo sprint hàng loạt theo tháng / quý"
                     className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 sm:px-3 py-1 text-[10px] sm:text-[11px] font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-600 transition-colors whitespace-nowrap">
                     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="12" height="11" rx="1.5" /><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" /></svg> Tạo hàng loạt
@@ -629,7 +657,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
 
             {/* Quick create */}
             {createSection === sectionId ? (
-              <form onSubmit={(e) => { e.preventDefault(); handleCreate(sprintId); }} className="border-t border-slate-100 px-3 py-2">
+              <form onSubmit={(e) => { e.preventDefault(); handleCreate(stages.length > 0 ? sectionId : sprintId); }} className="border-t border-slate-100 px-3 py-2">
                 <div className="flex items-center gap-2">
                   {/* Type picker dropdown — Epic excluded (managed in Timeline) */}
                   <QuickCreateTypePicker
@@ -663,7 +691,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     <div className="space-y-3">
       <BacklogFilterBar {...filterState} people={assigneeOptions} managers={managerOptions} currentUserId={currentUserId}
         products={productOptions} workTypes={workTypeOptions} releases={releases} epics={epics}
-        scrum groupByEpic={groupByEpic} onToggleGroupByEpic={() => setGroupByEpic((g) => !g)}
+        scrum={stages.length === 0} groupByEpic={groupByEpic} onToggleGroupByEpic={() => setGroupByEpic((g) => !g)}
         hasProjects={projects.length > 0} groupByProject={groupByProject} onToggleGroupByProject={() => setGroupByProject((g) => !g)}
         workStages={stageOptions} estimate={estimateTotals} />
 
@@ -703,14 +731,22 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
       )}
       {bulkDeleteDialog}
 
-      {/* Sprint sections */}
-      {activeSprints.map((sprint) => {
+      {/* CRM: mục theo pipeline stage */}
+      {stages.length > 0 && (
+        <>
+          {stages.map((st) => renderSection(st.name, `stage-${st.id}`, workItems.filter((s) => (s.stageId ?? null) === st.id), null))}
+          {renderSection("Unassigned", "stage-null", workItems.filter((s) => !s.stageId), null)}
+        </>
+      )}
+
+      {/* Scrum: sprint sections */}
+      {stages.length === 0 && activeSprints.map((sprint) => {
         const sprintStories = workItems.filter((s) => s.sprintId === sprint.id);
         return renderSection(sprint.name, sprint.id, sprintStories, sprint.id, sprint);
       })}
 
       {/* Backlog section */}
-      {renderSection("Backlog", "backlog", backlogStories, null)}
+      {stages.length === 0 && renderSection("Backlog", "backlog", backlogStories, null)}
 
       {/* Create sprint inline form — tên + ngày điền sẵn theo sprint cuối (sửa được) */}
       {creatingSprint && (
@@ -809,7 +845,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
           </Suspense>
         ) : panelItem ? (
           <Suspense fallback={<div className="p-5 space-y-4"><div className="h-6 w-2/3 animate-pulse rounded bg-slate-100" /><div className="h-32 animate-pulse rounded-lg bg-slate-100" /></div>}>
-            <WorkItemDetailPanel item={panelItem as unknown as Parameters<typeof WorkItemDetailPanel>[0]["item"]} members={members} epics={epics} workItemTypes={workItemTypes} sprints={sprints.map((s) => ({ id: s.id, name: s.name }))} releases={releases.map((r) => ({ id: r.id, name: r.name }))} spaceId={spaceId} spaceKey={spaceKey} onOpenItem={openItemPanel} onOpenSubtask={(sub) => openSubtaskPanel(sub, panelItem.id, panelItem.title, panelItem.taskNumber, panelItem)}
+            <WorkItemDetailPanel item={panelItem as unknown as Parameters<typeof WorkItemDetailPanel>[0]["item"]} members={members} epics={epics} workItemTypes={workItemTypes} sprints={sprints.map((s) => ({ id: s.id, name: s.name }))} releases={releases.map((r) => ({ id: r.id, name: r.name }))} stages={stages} customers={customers} spaceId={spaceId} spaceKey={spaceKey} onOpenItem={openItemPanel} onOpenSubtask={(sub) => openSubtaskPanel(sub, panelItem.id, panelItem.title, panelItem.taskNumber, panelItem)}
               onDeleted={() => { setPanelOpen(false); setPanelItem(null); setPanelSubtask(null); }} />
           </Suspense>
         ) : null}

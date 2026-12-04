@@ -4,7 +4,8 @@ import { getEpics } from "@/actions/epics";
 import { getSprints } from "@/actions/sprints";
 import { getReleases } from "@/actions/releases";
 import { getSpace, getSpaceMembers, getWorkItemTypes } from "@/actions/spaces";
-import { withAgentsLast } from "@/lib/system-users-server";
+import { withAgentsLast, withoutSystemUsers } from "@/lib/system-users-server";
+import { getPipelineStages, getCustomers } from "@/actions/crm";
 import { requireAuth } from "@/lib/require-auth";
 import { canAccessSpace } from "@/lib/authz";
 import { parseBacklogFilters } from "@/lib/backlog-filter";
@@ -28,22 +29,28 @@ export default async function SpaceDefaultPage({
   const space = await getSpace(spaceId);
   if (!space) notFound();
 
-  const [allItems, sprints, members, epics, releases, workItemTypes] = await Promise.all([
+  // Scrum và CRM dùng chung backlog trên WorkItem; CRM thêm pipeline stage (mục theo stage) + khách hàng (ô Customer của deal).
+  const isCrm = space.type === "CRM";
+  const [allItems, sprints, members, epics, releases, workItemTypes, stages, customers] = await Promise.all([
     getWorkItems({ spaceId, excludeEpics: true }),
-    getSprints(spaceId),
-    // Ô người làm có nhóm "Agent" (bot AI) dưới người thật.
-    getSpaceMembers(spaceId).then(withAgentsLast),
-    getEpics({ spaceId }),
-    getReleases(spaceId),
+    isCrm ? Promise.resolve([]) : getSprints(spaceId),
+    // Ô người làm có nhóm "Agent" (bot AI) dưới người thật — trừ space CRM (deal: chỉ người thật).
+    getSpaceMembers(spaceId).then((people) => (isCrm ? withoutSystemUsers(people) : withAgentsLast(people))),
+    isCrm ? Promise.resolve([]) : getEpics({ spaceId }),
+    isCrm ? Promise.resolve([]) : getReleases(spaceId),
     getWorkItemTypes(spaceId),
+    isCrm ? getPipelineStages(spaceId) : Promise.resolve([]),
+    isCrm ? getCustomers(spaceId) : Promise.resolve([]),
   ]);
 
   // Dự án của space (space không có tính năng dự án → ActionError → không hiện nút Dự án).
   let projects: { id: string; name: string; epicIds: string[] }[] = [];
-  try {
-    projects = (await listProjects({ spaceId })).projects.map((p) => ({ id: p.id, name: p.name, epicIds: p.epicIds ?? [] }));
-  } catch (err) {
-    if (!(err instanceof ActionError)) throw err;
+  if (!isCrm) {
+    try {
+      projects = (await listProjects({ spaceId })).projects.map((p) => ({ id: p.id, name: p.name, epicIds: p.epicIds ?? [] }));
+    } catch (err) {
+      if (!(err instanceof ActionError)) throw err;
+    }
   }
 
   return (
@@ -55,6 +62,8 @@ export default async function SpaceDefaultPage({
       epics={epics as Parameters<typeof SpaceBacklog>[0]["epics"]}
       releases={releases as Parameters<typeof SpaceBacklog>[0]["releases"]}
       workItemTypes={workItemTypes}
+      stages={stages.map((s) => ({ id: s.id, name: s.name, color: s.color }))}
+      customers={customers.map((c) => ({ id: c.id, name: c.name, company: c.company }))}
       spaceId={spaceId}
       spaceKey={space.key}
       currentUserId={currentUserId}

@@ -1,0 +1,67 @@
+import type { SalesPermission } from "@/lib/sales/permissions";
+
+// Mục (tab) của space CRM + menu CRM của app (EXC-1468). THUẦN — test: crm-tabs.test.ts.
+// Một nguồn cho cả Web (layout space ẩn tab trên thanh tab) và API app: mục nào Web ẩn thì app cũng ẩn. Đường dẫn (suffix)
+// khớp src/components/spaces/space-tab-nav.tsx (test kiểm). Bản arena còn tab Bán hàng (đơn hàng, công nợ, thu chi, hạch
+// toán, kho, nhà cung cấp, đối tác retail, Clubs, Agent Sales, Báo cáo) — đã bỏ cùng phần Bán hàng.
+
+/** Suffix tab bị ẩn khi vai trò thiếu quyền. CRM lõi không có tab nào cần quyền riêng (mọi thành viên space CRM thấy hết). */
+export function hiddenSalesTabs(permissions: readonly SalesPermission[] | null): string[] {
+  void permissions;
+  return [];
+}
+
+/**
+ * Tab CRM chỉ có trên Web, không vào menu app. Hiện không còn mục nào: Kanban khách hàng (EXC-1953) đã thành tab trong
+ * trang Khách hàng (EXC-2191), không còn mục riêng trên thanh tab.
+ */
+export const WEB_ONLY_CRM_TABS: readonly string[] = [];
+
+// ---------- Menu CRM của app (tên tiếng Việt + nhóm chỉ dùng trên app; Web giữ nguyên thanh tab) ----------
+
+export const CRM_MENU_GROUPS = [
+  { key: "customers", label: "Khách hàng" },
+  { key: "sales", label: "Bán hàng" },
+  { key: "other", label: "Khác" },
+] as const;
+
+export type CrmMenuGroupKey = (typeof CRM_MENU_GROUPS)[number]["key"];
+
+export interface CrmMenuItem {
+  key: string;
+  label: string;
+  group: CrmMenuGroupKey;
+  /** Suffix sau /spaces/<id> trên Web ("" = Backlog), vd "/debts". */
+  webPath: string;
+  /** true = app có màn xem riêng; false = app mở trang Web trong trình duyệt. */
+  native: boolean;
+}
+
+export interface CrmMenuGroup {
+  key: CrmMenuGroupKey;
+  label: string;
+  items: CrmMenuItem[];
+}
+
+/** Mục CRM theo nhóm và thứ tự hiển thị trên app (spec EXC-1468 mục 6; EXC-1564 thêm Dashboard). */
+export const CRM_MENU_ITEMS: readonly CrmMenuItem[] = [
+  { key: "customers", label: "Khách hàng", group: "customers", webPath: "/customers", native: true },
+  { key: "campaigns", label: "Chiến dịch", group: "customers", webPath: "/campaigns", native: false },
+  { key: "timeline", label: "Timeline", group: "customers", webPath: "/timeline", native: false },
+  { key: "pipeline", label: "Pipeline", group: "sales", webPath: "/pipeline", native: true },
+  { key: "sheets", label: "Sheets", group: "sales", webPath: "/sheets", native: false },
+  { key: "backlog", label: "Backlog", group: "other", webPath: "", native: false },
+  // Dashboard = Khai thác KH (dashboard lead) + biểu đồ công việc.
+  { key: "dashboard", label: "Dashboard", group: "other", webPath: "/dashboard", native: false },
+  { key: "search", label: "Tìm kiếm", group: "other", webPath: "/search", native: false },
+  { key: "settings", label: "Cài đặt", group: "other", webPath: "/settings", native: false },
+];
+
+/** Menu theo nhóm sau khi bỏ mục bị ẩn theo quyền (cùng luật với Web); nhóm không còn mục nào bị bỏ. */
+export function crmMenu(permissions: readonly SalesPermission[] | null): CrmMenuGroup[] {
+  const hidden = new Set(hiddenSalesTabs(permissions));
+  const visible = CRM_MENU_ITEMS.filter((item) => !hidden.has(item.webPath));
+  return CRM_MENU_GROUPS.map((g) => ({ key: g.key, label: g.label, items: visible.filter((i) => i.group === g.key) })).filter(
+    (g) => g.items.length > 0,
+  );
+}

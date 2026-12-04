@@ -4,7 +4,7 @@
  * Module thuần (không import db) — dùng được cả client lẫn server.
  */
 
-export const CREATABLE_SPACE_TYPES = ["SCRUM"] as const;
+export const CREATABLE_SPACE_TYPES = ["SCRUM", "CRM"] as const;
 
 export type CreatableSpaceType = (typeof CREATABLE_SPACE_TYPES)[number];
 

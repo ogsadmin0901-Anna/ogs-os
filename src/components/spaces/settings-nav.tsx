@@ -14,6 +14,21 @@ const NAV_BY_TYPE: Record<string, { href: string; label: string }[]> = {
     { href: "/menu", label: "Menu" },
     { href: "/enterprise", label: "Enterprise" },
   ],
+  CRM: [
+    { href: "", label: "General" },
+    { href: "/roles", label: "Vai trò & phân quyền" },
+    { href: "/work-types", label: "Work Types" },
+    { href: "/fields", label: "Fields" },
+    { href: "/layout", label: "Layout" },
+    { href: "/menu", label: "Menu" },
+    { href: "/pipeline-stages", label: "Pipeline Stages" },
+    { href: "/customer-stages", label: "Stage khách hàng" },
+    { href: "/lead-sources", label: "Nguồn lead" },
+    { href: "/customer-groups", label: "Nhóm khách hàng" },
+    { href: "/campaign-reasons", label: "Lý do thất bại (Chiến dịch)" },
+    { href: "/customer-fields", label: "Customer Fields" },
+    { href: "/enterprise", label: "Enterprise" },
+  ],
 };
 
 export function SettingsNav({ spaceId, spaceType }: { spaceId: string; spaceType: string }) {

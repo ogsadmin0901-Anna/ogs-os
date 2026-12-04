@@ -7,6 +7,7 @@ import { readableProjectWhere } from "@/lib/projects/project-access";
 import { db } from "@/lib/db";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { requireSpaceMember } from "@/lib/space-access";
+import { requireSales } from "@/lib/sales/access";
 
 // Nhãn breadcrumb cho segment id (thay chữ "Detail"): mã / tên thật của thực thể (src/components/breadcrumb.tsx).
 // Server action là endpoint public → loại thực thể theo WHITELIST, id 1–40 ký tự, và MỖI loại kiểm quyền như trang
@@ -14,7 +15,7 @@ import { requireSpaceMember } from "@/lib/space-access";
 
 /** Thực thể nằm trong 1 space — cần `spaceId` của URL, bản ghi phải thuộc đúng space đó (như trang). */
 const SPACE_KINDS = [
-  "workItem", "release", "project",
+  "customer", "campaign", "workItem", "sheet", "release", "project",
 ] as const;
 const GLOBAL_KINDS = ["space", "goal", "bug", "testCase"] as const;
 
@@ -34,7 +35,7 @@ const WORD_BACKOFF_MAX = 12;
 
 /**
  * Nhãn breadcrumb của 1 thực thể, hoặc null khi người xem không được xem / không tồn tại.
- * `spaceId` bắt buộc với thực thể trong space (work item, release, dự án).
+ * `spaceId` bắt buộc với thực thể trong space (khách hàng, chiến dịch, work item, sheet, release, dự án).
  */
 export async function getBreadcrumbLabel(kind: BreadcrumbKind, id: string, spaceId?: string): Promise<string | null> {
   if (!isValidId(id)) return null;
@@ -43,7 +44,7 @@ export async function getBreadcrumbLabel(kind: BreadcrumbKind, id: string, space
     if (isKind(GLOBAL_KINDS, kind)) return clean(await GLOBAL_RESOLVERS[kind](id));
     return null;
   } catch (err) {
-    // Chưa đăng nhập / không phải thành viên / thiếu quyền (ActionError) → không lộ nhãn.
+    // Chưa đăng nhập / không phải thành viên / thiếu quyền / space không phải CRM (ActionError) → không lộ nhãn.
     // Lỗi DB / lỗi lạ ném tiếp (Next ghi log server; client hiện nhãn trung tính).
     if (err instanceof ActionError) return null;
     throw err;
@@ -58,6 +59,11 @@ function memberDoc(find: SpaceResolver): SpaceResolver {
   };
 }
 
+/** Thực thể CRM (khách hàng, chiến dịch): requireSales như trang (thành viên space CRM), tìm trong đúng space đã kiểm. */
+function crmDoc(find: SpaceResolver): SpaceResolver {
+  return async (id, spaceId) => find(id, (await requireSales(spaceId)).spaceId);
+}
+
 /** Trang chỉ cần đăng nhập (bug, test case: tracker toàn công ty như getBug / getTestCase). */
 function signedIn(find: GlobalResolver): GlobalResolver {
   return async (id) => {
@@ -67,7 +73,15 @@ function signedIn(find: GlobalResolver): GlobalResolver {
 }
 
 const SPACE_RESOLVERS: Record<SpaceKind, SpaceResolver> = {
+  customer: crmDoc(async (id, spaceId) =>
+    (await db.crmCustomer.findFirst({ where: { id, spaceId }, select: { name: true } }))?.name),
+  campaign: crmDoc(async (id, spaceId) => {
+    const c = await db.crmCampaign.findFirst({ where: { id, spaceId }, select: { code: true, name: true } });
+    return c && `${c.code} ${c.name}`;
+  }),
   workItem: async (id, spaceId) => workItemLabel(await requireAuth(), id, spaceId),
+  sheet: memberDoc(async (id, spaceId) =>
+    (await db.spaceSheet.findFirst({ where: { id, spaceId }, select: { name: true } }))?.name),
   release: memberDoc(async (id, spaceId) =>
     (await db.release.findFirst({ where: { id, spaceId }, select: { name: true } }))?.name),
   // Dự án trong space (tab Dự án — docs/superpowers/specs/2026-11-05-space-projects-design.md): xem được space + luật Riêng tư

@@ -1,0 +1,25 @@
+// Nguồn lead mặc định của space CRM (theo field "Nguồn khách (Kênh)" trên Jira CRM) — THUẦN.
+
+/** Bảng màu phân loại 8 ô (thứ tự cố định, đã kiểm CVD) — màu nguồn lead trên biểu đồ đi theo NGUỒN, không theo hạng. */
+export const LEAD_SOURCE_PALETTE = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"] as const;
+
+/** Màu "Khác" / "Chưa gán" trên biểu đồ (trung tính, lùi về sau). */
+export const OTHER_COLOR = "#a3a3a3";
+export const UNASSIGNED_COLOR = "#d4d4d4";
+
+export const DEFAULT_LEAD_SOURCES = [
+  { name: "B2B / Cộng tác viên", color: LEAD_SOURCE_PALETTE[0] },
+  { name: "Facebook Ads", color: LEAD_SOURCE_PALETTE[1] },
+  { name: "Website", color: LEAD_SOURCE_PALETTE[2] },
+  { name: "Fanpage", color: LEAD_SOURCE_PALETTE[3] },
+  { name: "Khác", color: LEAD_SOURCE_PALETTE[4] },
+] as const;
+
+export function defaultLeadSources(spaceId: string) {
+  return DEFAULT_LEAD_SOURCES.map((s, order) => ({ ...s, order, spaceId }));
+}
+
+/** Màu người mang lead về: theo thứ tự cố định của thành viên (không theo hạng). */
+export function personColor(stableIndex: number): string {
+  return LEAD_SOURCE_PALETTE[((stableIndex % LEAD_SOURCE_PALETTE.length) + LEAD_SOURCE_PALETTE.length) % LEAD_SOURCE_PALETTE.length];
+}

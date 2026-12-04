@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { requireGoalViewer } from "@/lib/goal-access";
+import { requireSales } from "@/lib/sales/access";
 import { createNotification, createOrMergeNotification } from "@/lib/notify";
 import { COMMENT_MERGE_WINDOW_MS, commentMessage, commentSubject, mentionTitle, noticeRecipients, watcherTitle } from "@/lib/comment-notify-model";
 import { ActionError } from "@/lib/action-error";
@@ -19,20 +20,20 @@ import { isSilentBotCommentContent } from "@/lib/agent/pending";
 // Bình luận gắn với ĐÚNG 1 đối tượng cha. Quyền (docs/AUTHZ.md):
 //  - Xem: xem được đối tượng cha — work item / subtask: thành viên space + security level; bug / test case:
 //    thành viên space (bug / test case không thuộc space nào = QMS dùng chung, ai đăng nhập cũng xem); goal: RBAC
-//    goals.view.
+//    goals.view; khách hàng: thành viên space CRM (requireSales).
 //  - Viết: xem được cha + cha thuộc space → quyền "comment.create" của space (tự có khi được tạo / sửa work item —
 //    IMPLIED_SPACE_PERMISSIONS; vai trò chỉ xem thì không). Cha không thuộc space (goal, bug / test case dùng chung): như xem.
 //  - Sửa: chỉ tác giả (khi còn xem được cha). Xoá: tác giả, người có "comment.delete" trong space chứa cha (tự có với
 //    "Quản trị space"), hoặc ADMIN.
 //  - Thông báo (@mention, người theo dõi) chỉ gửi cho người xem được đối tượng cha.
-// Chỉ nhận các cột cha ở COMMENT_PARENT_KEYS; dealId / customerId (CRM đã gỡ) bị từ chối.
+// Chỉ nhận các cột cha ở COMMENT_PARENT_KEYS; dealId (CrmDeal ngừng dùng) vẫn còn trong kiểu nhưng bị từ chối.
 
-type CommentParentKey = "bugId" | "testCaseId" | "workItemId" | "subtaskId" | "goalId";
-/** `dealId` / `customerId` chỉ còn trong kiểu cho client cũ biên dịch được — server từ chối. */
-export type CommentParent = Partial<Record<CommentParentKey | "dealId" | "customerId", string>>;
+type CommentParentKey = "bugId" | "testCaseId" | "workItemId" | "subtaskId" | "goalId" | "customerId";
+/** `dealId` chỉ còn trong kiểu cho client cũ biên dịch được — server từ chối. */
+export type CommentParent = Partial<Record<CommentParentKey | "dealId", string>>;
 
-const COMMENT_PARENT_KEYS: readonly CommentParentKey[] = ["bugId", "testCaseId", "workItemId", "subtaskId", "goalId"];
-const RETIRED_PARENT_KEYS = ["dealId", "customerId"] as const;
+const COMMENT_PARENT_KEYS: readonly CommentParentKey[] = ["bugId", "testCaseId", "workItemId", "subtaskId", "goalId", "customerId"];
+const RETIRED_PARENT_KEYS = ["dealId"] as const;
 const COMMENT_NOT_FOUND = "Bình luận không tồn tại hoặc đã bị xoá";
 const PARENT_NOT_FOUND = "Đối tượng của bình luận không tồn tại hoặc bạn không có quyền xem";
 const DELETE_DENIED = "Chỉ người viết, người có quyền “Xoá bình luận của người khác” trong space hoặc ADMIN được xoá bình luận này";
@@ -147,7 +148,18 @@ async function resolveGoalParent(ref: ParentRef): Promise<ParentScope | null> {
   };
 }
 
-/** Đối tượng cha nếu người gọi xem được; null nếu không có / không xem được (goal: helper riêng ném lỗi). */
+/** Khách hàng: thành viên space CRM của khách (requireSales ném lỗi khi không phải). */
+async function resolveCustomerParent(ref: ParentRef): Promise<ParentScope | null> {
+  const customer = await db.crmCustomer.findUnique({ where: { id: ref.id }, select: { spaceId: true, name: true } });
+  if (!customer) return null;
+  await requireSales(customer.spaceId);
+  return {
+    ref, spaceId: customer.spaceId, workItemId: null, link: `/spaces/${customer.spaceId}/customers/${ref.id}`,
+    title: customer.name, code: null, watcherIds: [], notice: null,
+  };
+}
+
+/** Đối tượng cha nếu người gọi xem được; null nếu không có / không xem được (goal / khách: helper riêng ném lỗi). */
 async function resolveParent(session: AuthSession, ref: ParentRef): Promise<ParentScope | null> {
   switch (ref.key) {
     case "workItemId":
@@ -159,6 +171,8 @@ async function resolveParent(session: AuthSession, ref: ParentRef): Promise<Pare
       return resolveQmsParent(session, ref);
     case "goalId":
       return resolveGoalParent(ref);
+    case "customerId":
+      return resolveCustomerParent(ref);
   }
 }
 
@@ -324,7 +338,7 @@ export async function getCommentThread(params: CommentParent): Promise<CommentTh
 }
 
 const COMMENT_PARENT_SELECT = {
-  id: true, authorId: true, bugId: true, testCaseId: true, workItemId: true, subtaskId: true, goalId: true,
+  id: true, authorId: true, bugId: true, testCaseId: true, workItemId: true, subtaskId: true, goalId: true, customerId: true,
 } as const;
 
 export async function updateComment(id: string, content: string) {

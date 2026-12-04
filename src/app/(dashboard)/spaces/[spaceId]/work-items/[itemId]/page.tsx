@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import { getWorkItem } from "@/actions/work-items";
 import { getSpaceMembers, getWorkItemTypes, getSpace } from "@/actions/spaces";
 import { withAgentsLast } from "@/lib/system-users-server";
+import { humansOnly } from "@/lib/people-options";
 import { getEpics } from "@/actions/epics";
 import { getSprints } from "@/actions/sprints";
 import { getReleases } from "@/actions/releases";
+import { getPipelineStages, getCustomers } from "@/actions/crm";
 import { WorkItemDetailPanel } from "@/components/spaces/work-item-detail-panel";
 import { WorkItemSpec } from "@/components/spaces/work-item-spec";
 import { requireAuth } from "@/lib/require-auth";
@@ -13,7 +15,8 @@ import { myProjectItemIds } from "@/lib/projects/project-item-access";
 
 export default async function WorkItemDetailPage({ params }: { params: Promise<{ spaceId: string; itemId: string }> }) {
   const { spaceId, itemId } = await params;
-  const [item, members, epics, workItemTypes, space, sprints, releases] = await Promise.all([
+  // stages / customers cho item loại Deal (sys:stage, sys:customer) — space không phải CRM: danh sách rỗng.
+  const [item, members, epics, workItemTypes, space, sprints, releases, stages, customers] = await Promise.all([
     getWorkItem(itemId),
     getSpaceMembers(spaceId).then(withAgentsLast),
     // Ô chọn Epic của panel việc mở thẳng: gồm Epic PO đề xuất chưa duyệt (việc có thể đang nằm trong đó).
@@ -22,6 +25,8 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
     getSpace(spaceId),
     getSprints(spaceId),
     getReleases(spaceId),
+    getPipelineStages(spaceId).catch(() => []),
+    getCustomers(spaceId).catch(() => []),
   ]);
 
   if (!item) return notFound();
@@ -30,11 +35,13 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
   const projectEditor = (await myProjectItemIds(session.user.id, [{ id: item.id, parentId: item.parentId }])).has(item.id);
 
   const spaceKey = space?.key ?? "";
-  // Ô người làm có nhóm "Agent" (bot AI, isAgent) dưới người thật.
-  const memberList = members.map((m) => ({ id: m.id, name: m.name, avatarUrl: m.avatarUrl ?? null, isAgent: m.isAgent }));
+  // Ô người làm có nhóm "Agent" (bot AI, isAgent) dưới người thật — trừ space CRM (deal: chỉ người thật).
+  const memberList = (space?.type === "CRM" ? humansOnly(members) : members).map((m) => ({ id: m.id, name: m.name, avatarUrl: m.avatarUrl ?? null, isAgent: m.isAgent }));
   const epicList = epics.map((e: { id: string; title: string }) => ({ id: e.id, title: e.title }));
   const sprintList = sprints.map((s: { id: string; name: string }) => ({ id: s.id, name: s.name }));
   const releaseList = releases.map((r: { id: string; name: string }) => ({ id: r.id, name: r.name }));
+  const stageList = stages.map((s: { id: string; name: string; color: string }) => ({ id: s.id, name: s.name, color: s.color }));
+  const customerList = customers.map((c: { id: string; name: string; company: string | null }) => ({ id: c.id, name: c.name, company: c.company }));
   const specHtml = (item as unknown as { specHtml: string | null }).specHtml ?? null;
   const taskNumber = (item as unknown as { taskNumber: number | null }).taskNumber;
   const itemKey = taskNumber && spaceKey ? `${spaceKey}-${taskNumber}` : null;
@@ -67,6 +74,8 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
           workItemTypes={workItemTypes}
           sprints={sprintList}
           releases={releaseList}
+          stages={stageList}
+          customers={customerList}
           spaceId={spaceId}
           spaceKey={spaceKey}
           projectEditor={projectEditor}

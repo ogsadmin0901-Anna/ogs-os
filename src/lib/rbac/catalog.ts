@@ -53,7 +53,7 @@ export const PERMISSIONS = [
   { key: "chat.manage", module: "chat", label: "Quản lý Chat: xoá kênh / tin nhắn của người khác, thêm / gỡ thành viên mọi kênh" },
 
   // Spaces
-  { key: "spaces.create", module: "spaces", label: "Tạo space mới" },
+  { key: "spaces.create", module: "spaces", label: "Tạo space mới (Scrum / CRM)" },
 ] as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
