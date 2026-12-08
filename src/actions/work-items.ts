@@ -49,6 +49,7 @@ import { managerForCreate, managerForUpdate } from "@/lib/work-item-manager";
 import { RISK_FLAG_FIELD, RISK_FLAG_TYPE_DENIED, RISK_NOTE_FIELD, riskFlagHistoryValue, riskFlagPatch, usesRiskFlag, type RiskFlagWrite } from "@/lib/work-item-risk-model";
 import { currentAgentUserId } from "@/lib/agent/context";
 import { syncLeadMilestones } from "@/lib/crm/lead-stage";
+import { deadlineWrite, formatDeadlineFull } from "@/lib/crm/customer-work-model";
 import { vnDateFromYMD } from "@/lib/vn-time";
 import { vnToday } from "@/lib/calendar-time";
 import { approvingEditFields, botCreatedPlanState, planStateActivity, planStateOnParentChange, toPlanItemState, type PlanItemState } from "@/lib/projects/plan-item";
@@ -373,6 +374,8 @@ export async function createWorkItem(data: {
   sprintId?: string;
   estimate?: number;
   deadline?: string;
+  /** Hạn (ngày giờ) — OGS-61: Date / ISO; có thì ô deadline lấy theo ngày GMT+7. */
+  deadlineAt?: string | Date | null;
   startDate?: string;
   endDate?: string;
   productId?: string;
@@ -439,6 +442,8 @@ export async function createWorkItem(data: {
         sprintId: sprintId ?? null,
         estimate: input.estimate ?? null,
         deadline: input.deadline ?? null,
+        // OGS-61: "Hạn (ngày giờ)" ghi luôn ô ngày cũ (ngày GMT+7).
+        ...deadlineWrite(null, { deadline: input.deadline, deadlineAt: input.deadlineAt }),
         startDate: input.startDate ?? null,
         endDate: input.endDate ?? null,
         productId: productId ?? null,
@@ -720,9 +725,11 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
   // Giá trị cũ cho activity log + intake (đọc SAU khi đã kiểm quyền).
   const current = await db.workItem.findUnique({
     where: { id: target.id },
-    select: { intake: true, status: true, priority: true, assigneeId: true, reporterId: true, managerId: true, parentId: true, sprintId: true, estimate: true, deadline: true, points: true, title: true, stageId: true, rootCause: true, solution: true, expectedSolveDate: true, planState: true, discoveryProjectId: true, description: true, typeId: true, atRisk: true, riskNote: true },
+    select: { intake: true, status: true, priority: true, assigneeId: true, reporterId: true, managerId: true, parentId: true, sprintId: true, estimate: true, deadline: true, points: true, title: true, stageId: true, rootCause: true, solution: true, expectedSolveDate: true, planState: true, discoveryProjectId: true, description: true, typeId: true, atRisk: true, riskNote: true, deadlineAt: true },
   });
   if (!current) throw new ActionError(WORK_ITEM_NOT_FOUND);
+  // OGS-61: "Hạn (ngày giờ)" ↔ ô Hạn (ngày) cũ luôn cùng ngày GMT+7 (lib/crm/customer-work-model.ts deadlineWrite).
+  Object.assign(updateData, deadlineWrite(current, { deadline: patch.deadline, deadlineAt: patch.deadlineAt }));
   // Đổi cha (lib/projects/plan-item.ts planStateOnParentChange): bot chuyển việc người tạo VÀO Epic dự án → de-xuat (chờ duyệt), ghi cùng
   // câu update. Việc PO đề xuất RA khỏi mọi dự án (→ null) → ghi bằng luật rời dự án chung (releaseFromProject) trong cùng transaction
   // với câu update: việc chưa duyệt đang giao bot mà chưa ai làm thì bỏ trống người làm — trừ khi người sửa vừa chọn người làm khác.
@@ -800,6 +807,15 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
     if (oldVal === newVal) continue;
     await db.taskActivity.create({
       data: { workItemId: target.id, userId: session.user.id, field, oldValue: oldVal || null, newValue: newVal || null },
+    }).catch(() => {});
+  }
+  // Hạn (ngày giờ) — OGS-61: lịch sử ghi "dd/MM/yyyy HH:mm" GMT+7 (activityValue chỉ giữ ngày).
+  if (updateData.deadlineAt !== undefined && (current.deadlineAt?.getTime() ?? null) !== (item.deadlineAt?.getTime() ?? null)) {
+    await db.taskActivity.create({
+      data: {
+        workItemId: target.id, userId: session.user.id, field: "deadlineAt",
+        oldValue: formatDeadlineFull(current.deadlineAt) || null, newValue: formatDeadlineFull(item.deadlineAt) || null,
+      },
     }).catch(() => {});
   }
   // Cờ rủi ro: lịch sử ghi chữ "Có rủi ro" / "Không cờ" (nhãn "Cờ rủi ro" ở work-item-activity.tsx).

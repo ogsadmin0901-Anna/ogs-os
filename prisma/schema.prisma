@@ -1075,6 +1075,9 @@ model WorkItem {
   /// SQL 2026-11-27b-work-item-risk-note.sql.
   riskNote         String?   @map("risk_note")
   deadline         DateTime? @db.Date
+  /// Hạn có giờ (OGS-61) — thời điểm thật (timestamptz), nhập / hiện theo GMT+7. Không bắt buộc. Lưu ô này thì ô `deadline` (ngày) ghi
+  /// theo ngày GMT+7 của nó; việc chỉ có `deadline` thì hạn tính là 23:59 GMT+7 ngày đó. Luật: src/lib/crm/customer-work-model.ts.
+  deadlineAt       DateTime? @map("deadline_at") @db.Timestamptz(3)
   taskNumber       Int? // sequential per space: PROJ-123
   releaseId        String?   @db.VarChar(30)
   release          Release?  @relation("WorkItemFixVersion", fields: [releaseId], references: [id], onDelete: SetNull)
@@ -1218,6 +1221,8 @@ model WorkItem {
   customer     CrmCustomer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
   leadSource   CrmLeadSource?    @relation(fields: [leadSourceId], references: [id], onDelete: SetNull)
   campaignContacts CrmCampaignContact[]
+  /// Khách CRM gắn việc này (OGS-61) — bảng nối, khách được ở space khác.
+  crmCustomerLinks CrmCustomerWorkItem[]
   @@index([leadSourceId])
 }
 
@@ -1609,6 +1614,8 @@ model User {
   spaceProjectCheckIns SpaceProjectCheckIn[] @relation("SpaceProjectCheckInAuthor")
   spaceProjectNotes    SpaceProjectNote[]    @relation("SpaceProjectNoteAuthor")
   spaceProjectFiles    SpaceProjectFile[]    @relation("SpaceProjectFileCreator")
+  crmCustomerWorkItemLinks CrmCustomerWorkItem[] @relation("CrmCustomerWorkItemCreator")
+  crmCustomerProjectLinks  CrmCustomerProject[]  @relation("CrmCustomerProjectCreator")
   projectWeeklyCheckInsCreated ProjectWeeklyCheckIn[] @relation("ProjectWeeklyCheckInCreator")
   projectWeeklyCheckInsUpdated ProjectWeeklyCheckIn[] @relation("ProjectWeeklyCheckInUpdater")
   discoveryScored     WorkItem[]        @relation("WorkItemDiscoveryScorer")
@@ -3036,6 +3043,8 @@ model SpaceProject {
   planFile SpaceProjectPlanFile?
   /// Link Google Sheet ở tab "File dự án" (EXC-2061) — tách hẳn File plan, agent không đọc.
   files    SpaceProjectFile[]
+  /// Khách CRM gắn dự án này (OGS-61) — bảng nối, khách được ở space khác.
+  crmCustomerLinks CrmCustomerProject[]
   /// Mục Discovery chấm điểm cho dự án này.
   discoveryItems WorkItem[] @relation("WorkItemDiscoveryProject")
   /// Feedback (bảng Feedback của space) gắn dự án này — tab Discovery ở space có bảng Feedback (EXC-1563, Idea.projectId).
@@ -3730,6 +3739,9 @@ model CrmCustomer {
   customerGroup        CrmCustomerGroup?       @relation(fields: [customerGroupId], references: [id], onDelete: SetNull)
   /// Product line khách đã dùng (EXC-2176) — nhập tay, chọn nhiều; khác 3 ô sản phẩm cũ (soldProducts, usedProducts, SP từ đơn).
   productLines         CrmCustomerProductLine[]
+  /// Tab "Dự án & Việc" (OGS-61): task / dự án gắn khách — bảng nối, gắn được khác space.
+  workItemLinks        CrmCustomerWorkItem[]
+  projectLinks         CrmCustomerProject[]
   /// Link Facebook / Link Google Maps (EXC-2195) — link http(s) người dán, khác ô "Vị trí (Maps)" (latitude / longitude).
   facebookUrl          String?                 @db.VarChar(500)
   googleMapsUrl        String?                 @db.VarChar(500)
@@ -4266,6 +4278,40 @@ model EmployeeHistory {
 
   @@index([employeeId, createdAt])
   @@map("hr_employee_history")
+}
+
+/// Khách CRM ↔ Task (OGS-61, tab "Dự án & Việc" của hồ sơ khách). Task được ở space khác với khách; 1 task gắn được nhiều khách;
+/// mỗi cặp chỉ 1 dòng. Xoá khách / task → mất dòng. Quyền: src/actions/crm-customer-work.ts.
+model CrmCustomerWorkItem {
+  customerId  String      @db.VarChar(30)
+  customer    CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  workItemId  String      @db.VarChar(30)
+  workItem    WorkItem    @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  createdById String?     @db.VarChar(30)
+  createdBy   User?       @relation("CrmCustomerWorkItemCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime    @default(now()) @db.Timestamptz()
+
+  @@id([customerId, workItemId])
+  @@index([workItemId])
+  @@index([createdById])
+  @@map("crm_customer_work_item")
+}
+
+/// Khách CRM ↔ Dự án (SpaceProject) (OGS-61). Dự án được ở space khác; mỗi cặp chỉ 1 dòng. Task thuộc dự án tính qua Epic
+/// (SpaceProjectEpic) như hiện nay. Xoá khách / dự án → mất dòng.
+model CrmCustomerProject {
+  customerId  String       @db.VarChar(30)
+  customer    CrmCustomer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  projectId   String       @db.VarChar(30)
+  project     SpaceProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdById String?      @db.VarChar(30)
+  createdBy   User?        @relation("CrmCustomerProjectCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now()) @db.Timestamptz()
+
+  @@id([customerId, projectId])
+  @@index([projectId])
+  @@index([createdById])
+  @@map("crm_customer_project")
 }
 
 // ===== Lương nhân viên (OGS-68) — chỉ quyền hr.salary (role "HR" / "CEO"; Admin không tự có). Đọc / ghi DUY NHẤT ở

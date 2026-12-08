@@ -123,6 +123,8 @@ export const updateWorkItemSchema = z
     rootCause: optionalText(RICH_TEXT_MAX),
     solution: optionalText(RICH_TEXT_MAX),
     expectedSolveDate: instantDate,
+    /** Hạn (ngày giờ) — OGS-61. Action ghi luôn ô `deadline` theo ngày GMT+7 (src/lib/crm/customer-work-model.ts deadlineWrite). */
+    deadlineAt: instantDate,
   })
   .partial();
 export type UpdateWorkItemInput = z.infer<typeof updateWorkItemSchema>;
@@ -143,6 +145,8 @@ export const createWorkItemSchema = z.strictObject({
   sprintId: fkId.optional(),
   estimate: nonNegative.nullable().optional(),
   deadline: ymdDate.optional(),
+  /** Hạn (ngày giờ) — OGS-61; có thì ô `deadline` lấy theo ngày GMT+7 của nó. */
+  deadlineAt: instantDate.optional(),
   startDate: ymdDate.optional(),
   endDate: ymdDate.optional(),
   stageId: fkId.optional(),

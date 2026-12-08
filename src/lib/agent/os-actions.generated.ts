@@ -22,6 +22,7 @@ const m_crm_customer_profile = () => import("@/actions/crm-customer-profile") as
 const m_crm_customer_sheet = () => import("@/actions/crm-customer-sheet") as Promise<Record<string, unknown>>;
 const m_crm_customer_stages = () => import("@/actions/crm-customer-stages") as Promise<Record<string, unknown>>;
 const m_crm_customer_timeline = () => import("@/actions/crm-customer-timeline") as Promise<Record<string, unknown>>;
+const m_crm_customer_work = () => import("@/actions/crm-customer-work") as Promise<Record<string, unknown>>;
 const m_crm_deal_import = () => import("@/actions/crm-deal-import") as Promise<Record<string, unknown>>;
 const m_crm_lead_report = () => import("@/actions/crm-lead-report") as Promise<Record<string, unknown>>;
 const m_crm_leads = () => import("@/actions/crm-leads") as Promise<Record<string, unknown>>;
@@ -108,6 +109,7 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
   "crm-customer-sheet": m_crm_customer_sheet,
   "crm-customer-stages": m_crm_customer_stages,
   "crm-customer-timeline": m_crm_customer_timeline,
+  "crm-customer-work": m_crm_customer_work,
   "crm-deal-import": m_crm_deal_import,
   "crm-lead-report": m_crm_lead_report,
   "crm-leads": m_crm_leads,
@@ -195,6 +197,7 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "crm-customer-sheet": "Sheet khách hàng (EXC-2027, spec mục 8–11) — lưu nhiều ô của nhiều khách trong 1 lần gọi (gõ, dán, kéo điền, hoàn tác). Cùng luật với sửa từng khách: quyền \"của mình / của người khác\" kiểm THEO TỪNG khách (updateCustomer), đổi PIC cần \"cus…",
   "crm-customer-stages": "Stage khách hàng (outreach) — EXC-1953, EXC-2218 (stage gắn 1 trường Ngày của khách — đổi khách sang stage thì trường đang trống được điền ngày hôm nay, giờ VN). OGS-16: đã bỏ kiểu xem Kanban / Bản đồ của trang Khách hàng; stage vẫn đổi ở …",
   "crm-customer-timeline": "Dòng thời gian hợp nhất của 1 khách (mới nhất trước): deal (tạo / đổi trạng thái…), bình luận deal + khách, hoạt động chăm sóc, lịch sử đổi thông tin. Port từ arena src/actions/sales/orders-customer-timeline.ts — đơn hàng / phiếu thu / ghi…",
+  "crm-customer-work": "Tab \"Dự án & Việc\" của hồ sơ khách (OGS-61): gắn dự án / task CÓ SẴN (kể cả ở space khác) vào khách bằng bảng nối (crm_customer_project, crm_customer_work_item), gỡ, tạo task mới gắn khách, đổi trạng thái / hạn ngay trong tab. Đổi trạng th…",
   "crm-deal-import": "Import deal từ file Sale Funnel (Jira CRM export) / file mẫu QMS vào Pipeline của space CRM. 2 bước: xem trước (kiểm dòng + gợi ý ghép giá trị) → ghi (kiểm lại toàn bộ, không tin client). Mã Jira (Khóa issue) lưu ở WorkItem.externalKey: im…",
   "crm-lead-report": "Dashboard Khai thác khách hàng (Reports → Khai thác KH) — docs/specs/CRM-lead-dashboard.md 7.5. Xem: thành viên space CRM (global ADMIN luôn được). Chỉ tính deal người xem thấy được (security level, không bypass ADMIN). Sản phẩm = Product …",
   "crm-leads": "Khai thác lead (docs/specs/CRM-lead-dashboard.md): danh mục Nguồn lead của space CRM + danh mục chọn cho form khách / deal / bộ lọc dashboard. Sản phẩm = Product line (Product, dùng chung toàn hệ thống). Đọc: thành viên space CRM. Thêm / s…",
@@ -1029,6 +1032,94 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "read",
   "doc": "",
   "params": "spaceId: string, customerId: string, limit?: number, filter?: 'all' | 'activity' | 'comment' | 'deal' | 'change'"
+ },
+ {
+  "id": "crm-customer-work#getCustomerWork",
+  "module": "crm-customer-work",
+  "name": "getCustomerWork",
+  "kind": "read",
+  "doc": "Dữ liệu tab: dự án + task đã gắn khách mà người xem xem được.",
+  "params": "spaceId: string, customerId: string"
+ },
+ {
+  "id": "crm-customer-work#searchCustomerLinkableTasks",
+  "module": "crm-customer-work",
+  "name": "searchCustomerLinkableTasks",
+  "kind": "read",
+  "doc": "Tìm task theo mã (vd \"OGS-55\" — cả task ở Backlog) hoặc tiêu đề, trong các space người dùng xem được. Kết quả đánh dấu task đã gắn.",
+  "params": "spaceId: string, customerId: string, query: string"
+ },
+ {
+  "id": "crm-customer-work#linkCustomerTask",
+  "module": "crm-customer-work",
+  "name": "linkCustomerTask",
+  "kind": "write",
+  "doc": "Gắn task có sẵn vào khách. Đã gắn → { status: \"already\" } (không tạo dòng mới).",
+  "params": "spaceId: string, customerId: string, workItemId: string"
+ },
+ {
+  "id": "crm-customer-work#unlinkCustomerTask",
+  "module": "crm-customer-work",
+  "name": "unlinkCustomerTask",
+  "kind": "write",
+  "doc": "Gỡ liên kết khách ↔ task (task gốc giữ nguyên).",
+  "params": "spaceId: string, customerId: string, workItemId: string"
+ },
+ {
+  "id": "crm-customer-work#searchCustomerLinkableProjects",
+  "module": "crm-customer-work",
+  "name": "searchCustomerLinkableProjects",
+  "kind": "read",
+  "doc": "Tìm dự án theo tên trong các dự án người dùng xem được (mọi space).",
+  "params": "spaceId: string, customerId: string, query: string"
+ },
+ {
+  "id": "crm-customer-work#linkCustomerProject",
+  "module": "crm-customer-work",
+  "name": "linkCustomerProject",
+  "kind": "write",
+  "doc": "",
+  "params": "spaceId: string, customerId: string, projectId: string"
+ },
+ {
+  "id": "crm-customer-work#unlinkCustomerProject",
+  "module": "crm-customer-work",
+  "name": "unlinkCustomerProject",
+  "kind": "write",
+  "doc": "",
+  "params": "spaceId: string, customerId: string, projectId: string"
+ },
+ {
+  "id": "crm-customer-work#setCustomerTaskStatus",
+  "module": "crm-customer-work",
+  "name": "setCustomerTaskStatus",
+  "kind": "write",
+  "doc": "Đổi trạng thái task gốc — gọi updateWorkItem (kiểm quyền sửa ở space gốc, ghi lịch sử, Backlog thấy ngay).",
+  "params": "spaceId: string, customerId: string, workItemId: string, status: string"
+ },
+ {
+  "id": "crm-customer-work#setCustomerTaskDeadline",
+  "module": "crm-customer-work",
+  "name": "setCustomerTaskDeadline",
+  "kind": "write",
+  "doc": "Đổi \"Hạn (ngày giờ)\" của task gốc (ISO hoặc null = xoá) — updateWorkItem ghi luôn ô ngày cũ theo GMT+7.",
+  "params": "spaceId: string, customerId: string, workItemId: string, deadlineAt: null | string"
+ },
+ {
+  "id": "crm-customer-work#listCustomerProjectEpics",
+  "module": "crm-customer-work",
+  "name": "listCustomerProjectEpics",
+  "kind": "read",
+  "doc": "Nhóm việc (Epic) của 1 dự án đã gắn khách — để chọn khi \"Tạo task\" trong dự án.",
+  "params": "spaceId: string, customerId: string, projectId: string"
+ },
+ {
+  "id": "crm-customer-work#createCustomerTask",
+  "module": "crm-customer-work",
+  "name": "createCustomerTask",
+  "kind": "write",
+  "doc": "Tạo task (form chuẩn: loại User Story / Task, tên, mô tả, người làm, hạn ngày giờ) và gắn luôn khách. Không chọn dự án = task follow up chỉ gắn khách (không sinh dự án). Kiểm quyền tạo ở space gốc qua createWorkItem.",
+  "params": "spaceId: string, customerId: string, input: { typeId: string; title: string; description?: undefined | string; assigneeId?: undefined | string; projectId?: undefined | string; epicId?: undefined | string; targetSpaceId?: undefined | string; deadlineAt?: undefined | string }"
  },
  {
   "id": "crm-deal-import#previewDealImport",
@@ -3476,7 +3567,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "createWorkItem",
   "kind": "write",
   "doc": "Tạo việc: data = { title, spaceId, typeId (id loại việc — spaces#getWorkItemTypes), assigneeId, deadline, description… }.",
-  "params": "data: { title: string; description?: undefined | string; typeId?: undefined | string; status?: undefined | string; priority?: undefined | string; points?: undefined | number; parentId?: undefined | string; assigneeId?: undefined | string; managerId?: undefined | null | string; spaceId?: undefined | string; sprintId?: undefined | string; estimate?: undefined | number; deadline?: undefined | string; startDate?: undefined | string; endDate?: undefined | string; productId?: undefined | string; dealValue?: undefined | number; currency?: undefined | string; probability?: undefined | number; stageId?: undefined | string; customerId?: undefined | string; profit?: undefined | null | number; leadSourceId?: undefined | string; leadById?: undefined | string; referrerName?: undefined | null | string; leadDate?: undefined | string }"
+  "params": "data: { title: string; description?: undefined | string; typeId?: undefined | string; status?: undefined | string; priority?: undefined | string; points?: undefined | number; parentId?: undefined | string; assigneeId?: undefined | string; managerId?: undefined | null | string; spaceId?: undefined | string; sprintId?: undefined | string; estimate?: undefined | number; deadline?: undefined | string; deadlineAt?: undefined | null | string | Date; startDate?: undefined | string; endDate?: undefined | string; productId?: undefined | string; dealValue?: undefined | number; currency?: undefined | string; probability?: undefined | number; stageId?: undefined | string; customerId?: undefined | string; profit?: undefined | null | number; leadSourceId?: undefined | string; leadById?: undefined | string; referrerName?: undefined | null | string; leadDate?: undefined | string }"
  },
  {
   "id": "work-items#updateWorkItem",

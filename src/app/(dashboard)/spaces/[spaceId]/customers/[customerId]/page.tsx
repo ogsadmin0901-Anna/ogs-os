@@ -12,6 +12,7 @@ import { getCustomerCustomFields, getCustomerFieldValues } from "@/actions/custo
 import { getCustomerChangeLogs, getCustomerFollowUps } from "@/actions/crm-customer-activities";
 import { getCustomer360, getCustomerDeals } from "@/actions/crm-customer-360";
 import { getCustomerTimeline } from "@/actions/crm-customer-timeline";
+import { getCustomerWork } from "@/actions/crm-customer-work";
 import { getWorkItemTypes } from "@/actions/spaces";
 import { CommentsSection } from "@/components/comments-section";
 import { CrmAccessError } from "@/components/crm/crm-access-error";
@@ -33,6 +34,7 @@ import {
   type CustomerTab,
 } from "@/components/sales/customer/customer-tabs";
 import { CustomerTimelinePanel } from "@/components/sales/customer/customer-timeline-panel";
+import { CustomerLinkedWorkPanel } from "@/components/sales/customer/customer-linked-work-panel";
 import { vnDateOnly } from "@/lib/vn-time";
 
 // Thẻ khách hàng kiểu Bitrix24 — "khách hàng là trung tâm" (docs/crm-sales/DESIGN.md):
@@ -209,6 +211,23 @@ async function TabBody({ tab, spaceId, customerId, meId, members, summary, dealT
           }
         />
       );
+    case "work": {
+      // OGS-61: lỗi tải (mất quyền, lỗi máy chủ) hiện ngay trong tab, không làm hỏng cả trang khách.
+      let work: Awaited<ReturnType<typeof getCustomerWork>>;
+      try {
+        work = await getCustomerWork(spaceId, customerId);
+      } catch (err) {
+        unstable_rethrow(err);
+        return (
+          <p role="alert" className={`${CARD} px-4 py-6 text-[13px] text-red-700`}>
+            Không tải được dự án / task của khách: {actionErrorMessage(err)}
+          </p>
+        );
+      }
+      return (
+        <CustomerLinkedWorkPanel spaceId={spaceId} customerId={customerId} customerName={summary.customer.name} initial={work} nowIso={new Date().toISOString()} />
+      );
+    }
     case "activities": {
       const deals = await getCustomerDeals(spaceId, customerId);
       return (

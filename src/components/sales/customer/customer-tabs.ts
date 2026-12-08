@@ -4,6 +4,8 @@
 export const CUSTOMER_TABS = [
   { key: "overview", label: "Dòng thời gian" },
   { key: "deals", label: "Deal" },
+  // OGS-61: dự án + task gắn khách (bảng nối, gắn được khác space) — customer-linked-work-panel.tsx.
+  { key: "work", label: "Dự án & Việc" },
   { key: "activities", label: "Hoạt động" },
   { key: "comments", label: "Bình luận" },
   { key: "history", label: "Lịch sử thay đổi" },
