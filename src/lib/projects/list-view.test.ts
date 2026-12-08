@@ -246,3 +246,17 @@ test("AC15 — ?tab= của trang dự án: đúng giá trị → tab đó; thi�
   assert.equal(parseProjectTab(undefined), "overview");
   assert.equal(parseProjectTab("abc"), "overview");
 });
+
+test("OGS-63 — projectListCodec: URL ⇄ bộ lọc qua useUrlState, giữ tham số khác, id lạ bỏ qua", async () => {
+  const { projectListCodec, projectListFilterLabel } = await import("@/lib/projects/list-view");
+  const { canonicalSearch, mergeSearch } = await import("@/lib/url-state-model");
+  const codec = projectListCodec({ picIds: new Set(["a", "b"]), memberIds: new Set(["c"]), productIds: new Set(["x"]) }, "me");
+  const q = codec.parse(new URLSearchParams("pic=a,zz&product=x&groupBy=pic"));
+  assert.deepEqual(q, { pic: ["a"], member: [], product: ["x"], groupBy: "pic" });
+  assert.equal(mergeSearch("?tab=1&pic=b", codec, q), "?tab=1&pic=a&product=x&groupBy=pic");
+  assert.equal(canonicalSearch(codec, ""), "");
+  assert.equal(canonicalSearch(codec, "scope=all"), "scope=all");
+  assert.equal(projectListFilterLabel(new URLSearchParams("product=x")), "Đã lọc");
+  assert.equal(projectListFilterLabel(new URLSearchParams("scope=all")), "Tất cả");
+  assert.equal(projectListFilterLabel(new URLSearchParams("groupBy=pic")), null);
+});

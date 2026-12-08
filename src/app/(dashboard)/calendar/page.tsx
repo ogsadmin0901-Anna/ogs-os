@@ -16,6 +16,7 @@ import { loadWaiting } from "@/lib/waiting/waiting-load";
 import { WaitingSections } from "@/components/waiting/waiting-sections";
 import { WorkWeekBoard } from "@/components/calendar/work-week/work-week-board";
 import { MyTasksView } from "@/components/my-tasks/my-tasks-view";
+import { ScreenErrorRefresh } from "@/components/screen-state";
 import { getProductWeek } from "@/actions/product-week";
 import { ProductWeekBoard } from "@/components/calendar/product-week/product-week-board";
 import { getTeamWeek } from "@/actions/team-week";
@@ -39,7 +40,6 @@ type CalendarPageParams = CalendarSearchParams & { group?: string | string[]; pr
 
 const UNAVAILABLE_COPY = {
   calendar: { title: "Không tải được lịch", body: "Đã có lỗi khi tải lịch. Hãy tải lại trang sau ít phút." },
-  tasks: { title: "Không tải được việc của bạn", body: "Đã có lỗi khi tải danh sách việc. Hãy tải lại trang sau ít phút." },
 } as const;
 
 function CalendarUnavailable({ kind = "calendar" }: { kind?: keyof typeof UNAVAILABLE_COPY }) {
@@ -136,7 +136,7 @@ async function MyTasksTab({ group }: { group: CalendarPageParams["group"] }) {
     console.error("[calendar] tải My Tasks thất bại:", err);
     return null;
   });
-  if (!data) return <CalendarUnavailable kind="tasks" />;
+  if (!data) return <ScreenErrorRefresh title="Không tải được việc của bạn" message="Đã có lỗi khi tải danh sách việc. Kiểm tra mạng rồi bấm Thử lại." />;
   return <MyTasksView data={data} meId={session.user.id} initialGrouping={parseMyWorkGrouping(group)} />;
 }
 

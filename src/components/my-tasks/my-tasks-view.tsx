@@ -15,6 +15,7 @@ import { MyTaskDrawer } from "./my-task-drawer";
 import { MyTaskRow, type MyTaskRowContext } from "./my-task-row";
 import { MyTasksHeader } from "./my-tasks-header";
 import { RecentlyCompleted } from "./recently-completed";
+import { ScreenEmpty } from "@/components/screen-state";
 
 // Tab "My Tasks" của Calendar (?view=tasks, client): đầu tab + số liệu, nhóm Theo hạn / Theo space (?group=, ghi bằng replaceState — không
 // tải lại dữ liệu), danh sách việc + subtask, drawer chi tiết (Calendar), vừa hoàn thành. Dữ liệu: src/lib/my-work.ts.
@@ -90,16 +91,16 @@ function Section({ section, context }: { section: MyWorkSection; context: MyTask
 
 function EmptyState({ hasDone }: { hasDone: boolean }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
-      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 ring-1 ring-emerald-100">
-        <CheckCircle2 size={22} aria-hidden className="text-emerald-600" />
-      </span>
-      <p className="mt-3 text-[15px] font-semibold text-slate-900">Không còn việc nào đang mở</p>
-      <p className="mt-1 max-w-sm text-[13px] text-slate-500">
-        Việc và subtask được giao cho bạn ở các space sẽ hiện ở đây, kèm thời gian đã xếp trên Calendar.
-        {hasDone ? " Xem lại những việc vừa xong bên dưới." : ""}
-      </p>
-    </div>
+    <ScreenEmpty
+      icon={<CheckCircle2 size={22} className="text-emerald-600" />}
+      title="Không còn việc nào đang mở"
+      hint={
+        <>
+          Việc và subtask được giao cho bạn ở các space sẽ hiện ở đây, kèm thời gian đã xếp trên Calendar.
+          {hasDone ? " Xem lại những việc vừa xong bên dưới." : ""}
+        </>
+      }
+    />
   );
 }
 

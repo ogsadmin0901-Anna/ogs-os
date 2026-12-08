@@ -150,3 +150,83 @@ function isValidId(id: unknown): id is string {
 function isKind<K extends string>(kinds: readonly K[], kind: unknown): kind is K {
   return typeof kind === "string" && (kinds as readonly string[]).includes(kind);
 }
+
+// ── Bối cảnh "từ khách" (OGS-63): Khách → Dự án → Task khi mở từ hồ sơ khách (?from=<mã khách>) ─────────────────────────────
+
+export interface ContextCrumb {
+  label: string;
+  href: string;
+}
+
+export interface CustomerContextTrail {
+  /** null = mã khách không tồn tại / người xem không xem được khách → bỏ cấp Khách (không lộ tên). */
+  customer: ContextCrumb | null;
+  /** Dự án chứa task (chỉ với task) — null = task không thuộc dự án / không xem được dự án. */
+  project: ContextCrumb | null;
+}
+
+const NO_CONTEXT: CustomerContextTrail = { customer: null, project: null };
+
+/**
+ * Các cấp phía trên trang dự án / task khi mở từ hồ sơ khách. KIỂM QUYỀN TỪNG CẤP như breadcrumb thường (cùng resolver):
+ * khách — thành viên space CRM (requireSales); dự án — thành viên space + luật Riêng tư; task — loadVisibleWorkItem. Cấp không có quyền
+ * → null (client bỏ khỏi breadcrumb). Task không xem được → không trả gì (không lộ dự án / khách qua task).
+ */
+export async function getCustomerContextTrail(
+  from: string,
+  kind: "project" | "workItem",
+  id: string,
+  spaceId: string,
+): Promise<CustomerContextTrail> {
+  if (!isValidId(from) || !isValidId(id) || !isValidId(spaceId) || (kind !== "project" && kind !== "workItem")) return NO_CONTEXT;
+  try {
+    const session = await requireAuth();
+    let projectRef: { id: string; spaceId: string } | null = null;
+    if (kind === "workItem") {
+      const item = await loadVisibleWorkItem(session, id);
+      if (item.spaceId !== spaceId) return NO_CONTEXT;
+      // Dự án gắn ở epic: task / việc con có thể nằm dưới Story dưới Epic → đi lên tối đa MAX_PARENT_HOPS cấp cha, lấy dự án gần nhất.
+      const ids = await ancestorIds(id, item.parentId);
+      const links = await db.spaceProjectEpic.findMany({
+        where: { workItemId: { in: ids } },
+        select: { workItemId: true, project: { select: { id: true, spaceId: true } } },
+      });
+      const nearest = ids.map((wid) => links.find((l) => l.workItemId === wid)).find((l) => l !== undefined);
+      projectRef = nearest?.project ?? null;
+    }
+    const [customer, project] = await Promise.all([customerCrumb(from), projectRef ? projectCrumb(projectRef, from) : null]);
+    // Không thấy khách → không dựng chuỗi "từ khách" (breadcrumb đi theo space như thường).
+    return customer ? { customer, project } : NO_CONTEXT;
+  } catch (err) {
+    if (err instanceof ActionError) return NO_CONTEXT;
+    throw err;
+  }
+}
+
+/** Số cấp cha tối đa khi tìm dự án của task (Subtask → Story → Epic → …) — có giới hạn để không lặp vô hạn khi dữ liệu cha lỗi vòng. */
+const MAX_PARENT_HOPS = 3;
+
+/** [task, cha, ông, …] — gần nhất trước, tối đa MAX_PARENT_HOPS cấp cha, dừng khi gặp vòng. */
+async function ancestorIds(id: string, parentId: string | null): Promise<string[]> {
+  const ids = [id];
+  let next = parentId;
+  for (let hop = 0; next && hop < MAX_PARENT_HOPS && !ids.includes(next); hop++) {
+    ids.push(next);
+    if (hop + 1 >= MAX_PARENT_HOPS) break;
+    const row = await db.workItem.findUnique({ where: { id: next }, select: { parentId: true } });
+    next = row?.parentId ?? null;
+  }
+  return ids;
+}
+
+async function customerCrumb(customerId: string): Promise<ContextCrumb | null> {
+  const row = await db.crmCustomer.findUnique({ where: { id: customerId }, select: { spaceId: true } });
+  if (!row) return null;
+  const label = await getBreadcrumbLabel("customer", customerId, row.spaceId);
+  return label ? { label, href: `/spaces/${row.spaceId}/customers/${customerId}` } : null;
+}
+
+async function projectCrumb(ref: { id: string; spaceId: string }, from: string): Promise<ContextCrumb | null> {
+  const label = await getBreadcrumbLabel("project", ref.id, ref.spaceId);
+  return label ? { label, href: `/spaces/${ref.spaceId}/projects/${ref.id}?from=${encodeURIComponent(from)}` } : null;
+}

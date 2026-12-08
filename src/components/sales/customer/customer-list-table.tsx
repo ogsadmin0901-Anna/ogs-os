@@ -12,7 +12,22 @@ import { formatMoneyPlain } from "@/lib/sales/money";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import type { LeadOptions } from "@/actions/crm-leads";
 import { Popover } from "@/components/feedback/popover";
-import { parseCustomerPageView, type CustomerPageView } from "@/lib/crm/customer-profile";
+import type { CustomerPageView } from "@/lib/crm/customer-profile";
+import {
+  ALL,
+  CUSTOMER_FLAGS,
+  CUSTOMER_SORTS,
+  NONE,
+  SALES_FLAGS,
+  SALES_SORTS,
+  customerListCodec,
+  hasCustomerFilter,
+  type CustomerFlag,
+  type CustomerListQuery,
+  type CustomerSort,
+} from "@/lib/crm/customer-list-query";
+import { useUrlState } from "@/hooks/use-url-state";
+import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import {
   availableCustomerColumns,
   customFieldIdOfColumn,
@@ -34,7 +49,8 @@ import { openableLink } from "@/lib/crm/customer-links";
 
 // Danh sách khách hàng "khách là trung tâm": chỉ số từng khách (deal mở + doanh thu dự kiến, tương tác gần nhất) + SĐT +
 // lọc nhanh (có deal mở, lâu chưa tương tác) + lọc PIC / nguồn lead.
-// Bộ lọc giữ trên URL (?f=…&sort=…) bằng replaceState — không gọi lại server.
+// Bộ lọc giữ trên URL (?f=…&sort=…&pic=…&src=…&view=… — src/lib/crm/customer-list-query.ts) bằng useUrlState (replaceState, không gọi lại
+// server, Back / copy link giữ đúng danh sách — OGS-63).
 
 export interface CustomerListItem {
   id: string;
@@ -82,24 +98,10 @@ export interface CustomerSheetConfig {
   onSaved: () => void;
 }
 
-const ALL = "";
-const NONE = "__none";
-
-/** Lọc theo deal mở — chỉ khi người xem thấy cột Deal mở (khớp cột requiresSales). */
-const SALES_FLAGS: readonly string[] = ["open"];
-const SALES_SORTS: readonly string[] = [];
-
-const FLAGS = [
-  { key: "open", label: "Có deal mở" },
-  { key: "stale_touch", label: "Chưa tương tác > 30 ngày" },
-] as const;
-type Flag = (typeof FLAGS)[number]["key"];
-
-const SORTS = [
-  { value: "new", label: "Mới tạo" },
-  { value: "touch", label: "Tương tác gần nhất" },
-] as const;
-type Sort = (typeof SORTS)[number]["value"];
+const FLAGS = CUSTOMER_FLAGS;
+const SORTS = CUSTOMER_SORTS;
+type Flag = CustomerFlag;
+type Sort = CustomerSort;
 
 const STALE_DAYS = 30;
 const EMPTY: CustomerListMetric = { openDeals: 0, expectedOpen: 0, lastInteractionAt: null };
@@ -111,12 +113,6 @@ function lastTouch(m: CustomerListMetric): string | null {
   return m.lastInteractionAt ? vnYmdOf(m.lastInteractionAt) : null;
 }
 
-/** ?f=open,stale_touch&sort=touch → bộ lọc hợp lệ (trang server truyền vào → SSR và client khớp nhau). */
-export function parseCustomerListQuery(f: string | undefined, sortRaw: string | undefined): { flags: Flag[]; sort: Sort } {
-  const flags = (f ?? "").split(",").filter((x): x is Flag => FLAGS.some((y) => y.key === x));
-  return { flags, sort: SORTS.some((s) => s.value === sortRaw) ? (sortRaw as Sort) : "new" };
-}
-
 interface CustomerListTableProps {
   spaceId: string;
   customers: CustomerListItem[];
@@ -125,10 +121,12 @@ interface CustomerListTableProps {
   today: string;
   search: string;
   onOpen: (id: string) => void;
-  /** `view` = kiểu xem trên đường dẫn (?view=sheet → Sheet; thiếu / khác → Danh sách — OGS-16). */
-  initialQuery?: { f?: string; sort?: string; view?: string };
   /** Người xem thấy chỉ số deal — false: ẩn cột / lọc Deal mở (server đã không tính). */
   showSales?: boolean;
+  /** Nút Thêm khách cho màn "Chưa có dữ liệu" — chỉ truyền khi người xem có quyền tạo. */
+  emptyAction?: ReactNode;
+  /** Xoá ô tìm kiếm (nằm ở trang cha) khi bấm "Xóa bộ lọc". */
+  onClearSearch?: () => void;
   /** Nguồn lead + nhóm khách cho bộ lọc / cột. */
   leadOptions?: LeadOptions;
   /** Báo id các khách đang hiện (Export Excel theo bộ lọc). */
@@ -190,17 +188,22 @@ function subscribeDesktop(onChange: () => void) {
 const isDesktopNow = () => window.matchMedia(DESKTOP_QUERY).matches;
 const isDesktopServer = () => false;
 
-export function CustomerListTable({ spaceId, customers, metrics, today, search, onOpen, initialQuery, showSales = true, leadOptions, onVisibleChange, selection, customFields = NO_FIELDS, fieldValues = NO_VALUES, members, picPeople = NO_PEOPLE, meId = "", sheet }: CustomerListTableProps) {
-  // Như Nguồn lead: chỉ giữ trong trang, không lưu lên đường dẫn (spec EXC-1987 G3).
-  const [picFilter, setPicFilter] = useState(ALL);
-  const [sourceFilter, setSourceFilter] = useState(ALL);
-  const [flags, setFlags] = useState<Flag[]>(() =>
-    parseCustomerListQuery(initialQuery?.f, initialQuery?.sort).flags.filter((f) => showSales || !SALES_FLAGS.includes(f)),
+export function CustomerListTable({ spaceId, customers, metrics, today, search, onOpen, emptyAction, onClearSearch, showSales = true, leadOptions, onVisibleChange, selection, customFields = NO_FIELDS, fieldValues = NO_VALUES, members, picPeople = NO_PEOPLE, meId = "", sheet }: CustomerListTableProps) {
+  // Lọc nhanh, sắp xếp, PIC, Nguồn lead, kiểu xem: trên URL (OGS-63 — Back / copy link giữ đúng danh sách; trước đây PIC / Nguồn lead
+  // chỉ giữ trong trang theo EXC-1987 G3). Ô tìm kiếm không lên URL (có thể chứa tên / SĐT).
+  const picIdsKey = picPeople.map((p) => p.id).join(",");
+  const sourceIdsKey = (leadOptions?.sources ?? []).map((x) => x.id).join(",");
+  const codec = useMemo(
+    () => customerListCodec({ showSales, picIds: new Set(picIdsKey.split(",")), sourceIds: new Set(sourceIdsKey.split(",")) }),
+    [showSales, picIdsKey, sourceIdsKey],
   );
-  const [sort, setSort] = useState<Sort>(() => {
-    const parsed = parseCustomerListQuery(initialQuery?.f, initialQuery?.sort).sort;
-    return showSales || !SALES_SORTS.includes(parsed) ? parsed : "new";
-  });
+  const [query, setQuery] = useUrlState<CustomerListQuery>(codec);
+  const { flags, sort, view, pic: picFilter, source: sourceFilter } = query;
+  const setFlags = (next: (prev: Flag[]) => Flag[]) => setQuery((q) => ({ ...q, flags: next(q.flags) }));
+  const setSort = (next: Sort) => setQuery((q) => ({ ...q, sort: next }));
+  const setPicFilter = (pic: string) => setQuery((q) => ({ ...q, pic }));
+  const setSourceFilter = (source: string) => setQuery((q) => ({ ...q, source }));
+  const clearFilters = () => setQuery((q) => ({ ...q, flags: [], pic: ALL, source: ALL }));
   const flagOptions = showSales ? FLAGS : FLAGS.filter((f) => !SALES_FLAGS.includes(f.key));
   const sortOptions = showSales ? SORTS : SORTS.filter((s) => !SALES_SORTS.includes(s.value));
 
@@ -230,7 +233,6 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
     }
   };
   // Danh sách / Sheet (EXC-2027). OGS-16: không nhớ lựa chọn cũ — thiếu ?view=sheet thì luôn mở Danh sách.
-  const [view, setView] = useState<CustomerPageView>(() => parseCustomerPageView(initialQuery?.view));
   const isDesktop = useSyncExternalStore(subscribeDesktop, isDesktopNow, isDesktopServer);
   const sheetMode = !!sheet && view === "sheet" && isDesktop;
   const shownColumns = useMemo(() => visibleCustomerColumns(columns, colPrefs), [columns, colPrefs]);
@@ -246,15 +248,6 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
   }, [members]);
   const cols = shownColumns.length + (selection ? 1 : 0);
   const noRowsText = "Không có khách hàng nào khớp.";
-
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    if (flags.length) url.searchParams.set("f", flags.join(","));
-    else url.searchParams.delete("f");
-    if (sort !== "new") url.searchParams.set("sort", sort);
-    else url.searchParams.delete("sort");
-    if (url.href !== window.location.href) window.history.replaceState(null, "", url);
-  }, [flags, sort]);
 
   const staleBefore = addDaysYmd(today, -STALE_DAYS);
   const rows = useMemo(() => {
@@ -289,14 +282,10 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
     const added = rows.filter((c) => !known.has(c.id));
     return [...added, ...frozen.ids.map((id) => byId.get(id)).filter((c): c is CustomerListItem => !!c)];
   }, [sheetMode, frozen, rows, customers]);
-  // Ghi kiểu xem lên đường dẫn (tải lại vẫn ở Sheet); Danh sách là mặc định → bỏ ?view.
+  // Kiểu xem trên đường dẫn (tải lại vẫn ở Sheet); Danh sách là mặc định → bỏ ?view (useUrlState ghi).
   const switchView = (next: CustomerPageView) => {
-    setView(next);
+    setQuery((q) => ({ ...q, view: next }));
     setFrozen(null);
-    const url = new URL(window.location.href);
-    if (next === "sheet") url.searchParams.set("view", next);
-    else url.searchParams.delete("view");
-    window.history.replaceState(null, "", url);
   };
 
   // Export theo đúng các dòng đang hiện (cả khi ở Sheet).
@@ -387,8 +376,8 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
               options={[{ value: ALL, label: "Tất cả" }, ...leadOptions.sources.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: "Chưa gán" }]} />
           </>
         )}
-        {(flags.length > 0 || picFilter || sourceFilter) && (
-          <button type="button" onClick={() => { setFlags([]); setPicFilter(ALL); setSourceFilter(ALL); }} className="h-7 rounded-md px-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50">Xoá lọc</button>
+        {hasCustomerFilter(query) && (
+          <button type="button" onClick={clearFilters} className="h-7 rounded-md px-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50">Xoá lọc</button>
         )}
         <div className="ml-auto flex items-center gap-1.5">
           {/* Danh sách | Sheet (EXC-2027). Dưới 768px ẩn cả nhóm nút, luôn hiện Danh sách (EXC-2027 mục 7). */}
@@ -408,7 +397,21 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
       <p className="text-[12px] text-slate-500" aria-live="polite">
         {shownRows.length} / {customers.length} khách
       </p>
-      {sheetMode && sheet ? (
+      {customers.length === 0 ? (
+        <ScreenEmpty
+          title="Chưa có khách hàng nào"
+          hint="Thêm khách đầu tiên hoặc nhập danh sách từ Excel — khách sẽ hiện ở đây cùng deal mở và lần tương tác gần nhất."
+          action={emptyAction}
+        />
+      ) : rows.length === 0 && !sheetMode ? (
+        <ScreenNoResults
+          title="Không có khách hàng nào khớp bộ lọc"
+          onClear={() => {
+            clearFilters();
+            onClearSearch?.();
+          }}
+        />
+      ) : sheetMode && sheet ? (
         <CustomerSheet
           spaceId={spaceId}
           rows={sheetRows}

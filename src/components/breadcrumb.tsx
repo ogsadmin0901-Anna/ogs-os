@@ -1,9 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { getBreadcrumbLabel, type BreadcrumbKind } from "@/actions/breadcrumb";
+import { ArrowLeft } from "lucide-react";
+import { getBreadcrumbLabel, getCustomerContextTrail, type BreadcrumbKind, type CustomerContextTrail } from "@/actions/breadcrumb";
+import {
+  EMPTY_TRAIL,
+  backAction,
+  fromContextTarget,
+  originList,
+  parseFromParam,
+  rememberedList,
+  visitUrl,
+  type NavTrail,
+} from "@/lib/nav-trail-model";
+
+// OGS-63: breadcrumb theo ĐƯỜNG ĐI THẬT trong phiên (src/lib/nav-trail-model.ts):
+//  - Cấp danh sách (Khách hàng, Projects) trỏ về đúng URL đã lọc lần cuối + nhãn ngắn ("Khách hàng · Có deal mở").
+//  - Mở bản ghi từ 1 danh sách không phải cấp cha theo URL (vd Việc của tôi → task) → "Việc của tôi · … › Task".
+//  - ?from=<mã khách> trên trang dự án / task → "Khách › Dự án › Task" (máy chủ kiểm quyền từng cấp — getCustomerContextTrail).
+//  - Cấp không có quyền / không tồn tại → BỎ khỏi breadcrumb (không hiện "Chi tiết" thay tên).
+//  - Nút "Quay lại" trên trang chi tiết: có trang trước trong ứng dụng → quay lại; mở bằng link trực tiếp → danh sách mặc định của khu.
+//  - Back về danh sách → cố gắng trả vị trí cuộn cũ (khung <main>).
 
 // Map (không phải object) → segment kiểu "constructor" / "toString" không trúng thuộc tính prototype.
 const ROUTE_LABELS = new Map<string, string>(
@@ -57,9 +76,8 @@ const ROUTE_LABELS = new Map<string, string>(
   }),
 );
 
-/** Nhãn khi không lấy được tên thật (không có quyền / không tồn tại / lỗi mạng) — thay chữ "Detail" cũ. */
+/** Segment lạ dạng id (không có loại thực thể) — nhãn trung tính thay vì viết hoa chuỗi id. */
 const FALLBACK_LABEL = "Chi tiết";
-const SPACE_FALLBACK_LABEL = "Space";
 /** Server chỉ nhận id 1–40 ký tự (src/actions/breadcrumb.ts). */
 const MAX_ID_LENGTH = 40;
 /** Segment lạ dài hơn mức này coi là id → nhãn trung tính thay vì viết hoa chuỗi id. */
@@ -71,8 +89,11 @@ interface EntityRef {
   spaceId?: string;
 }
 
-/** 1 cấp đường dẫn — chữ cố định hoặc thực thể cần lấy nhãn. `href` null = cấp không có trang riêng (không làm link). */
-type Crumb = { path: string; href: string | null } & ({ text: string } | { ref: EntityRef });
+/**
+ * 1 cấp đường dẫn — chữ cố định, thực thể cần lấy nhãn, hoặc cấp bối cảnh đang chờ máy chủ (`pending`). `href` null = cấp không có trang
+ * riêng (không làm link).
+ */
+type Crumb = { path: string; href: string | null } & ({ text: string } | { ref: EntityRef } | { pending: true });
 
 /** Phạm vi đường dẫn (từ gốc, hoặc sau /spaces/[spaceId]): segment ngay sau `parents` là id thực thể loại tương ứng. */
 interface Scope {
@@ -149,6 +170,99 @@ function clearLabels(): void {
   labels.clear();
   inflight.clear();
   failed.clear();
+  contexts.clear();
+  contextInflight.clear();
+  trail = EMPTY_TRAIL;
+  scrollTops.clear();
+}
+
+// ── Bối cảnh "từ khách" (?from=) — cache theo khoá, như nhãn ─────────────────────────────────────────────────────────
+const contexts = new Map<string, CustomerContextTrail | null>();
+const contextInflight = new Set<string>();
+
+function requestContext(key: string, from: string, target: NonNullable<ReturnType<typeof fromContextTarget>>): void {
+  if (contexts.has(key) || contextInflight.has(key)) return;
+  const gen = generation;
+  contextInflight.add(key);
+  getCustomerContextTrail(from, target.kind, target.id, target.spaceId).then(
+    (ctx) => settleContext(gen, key, ctx),
+    () => settleContext(gen, key, null),
+  );
+}
+
+function settleContext(gen: number, key: string, ctx: CustomerContextTrail | null): void {
+  if (gen !== generation) return;
+  contextInflight.delete(key);
+  contexts.set(key, ctx);
+  version += 1;
+  listeners.forEach((notify) => notify());
+}
+
+// ── Đường đi trong phiên + vị trí cuộn (chỉ bộ nhớ trang, không lưu xuống máy) ────────────────────────────────────────
+let trail: NavTrail = EMPTY_TRAIL;
+const scrollTops = new Map<string, number>();
+let currentUrl = "";
+
+function scrollBox(): HTMLElement | null {
+  return document.querySelector("main");
+}
+
+/** URL hiện tại của trình duyệt, cùng dạng với URL ghi vào đường đi (search mã hoá như useSearchParams().toString()). */
+function locationUrl(): string {
+  const search = new URLSearchParams(window.location.search).toString();
+  return search ? `${window.location.pathname}?${search}` : window.location.pathname;
+}
+
+/** Ghi URL mới vào đường đi; Back về 1 trang đã nhớ vị trí cuộn → cuộn lại (chờ nội dung đủ cao, tối đa ~1,5 giây). */
+function recordVisit(url: string): void {
+  const result = visitUrl(trail, url);
+  currentUrl = url;
+  if (result.trail === trail) return;
+  trail = result.trail;
+  version += 1;
+  listeners.forEach((notify) => notify());
+  const saved = scrollTops.get(url);
+  if (result.move !== "pop" || saved === undefined || saved <= 0) return;
+  let frames = 0;
+  const restore = () => {
+    const box = scrollBox();
+    if (!box || currentUrl !== url) return;
+    if (box.scrollHeight - box.clientHeight >= saved || frames > 90) {
+      box.scrollTop = saved;
+      return;
+    }
+    frames += 1;
+    requestAnimationFrame(restore);
+  };
+  requestAnimationFrame(restore);
+}
+
+/** Theo dõi URL (cả đổi lọc bằng replaceState) + vị trí cuộn của khung <main>. */
+function useNavTrail(pathname: string, search: string): NavTrail {
+  useSyncExternalStore(subscribe, getVersion, getServerVersion);
+  const url = search ? `${pathname}?${search}` : pathname;
+  useEffect(() => {
+    recordVisit(url);
+  }, [url]);
+  useEffect(() => {
+    const box = scrollBox();
+    if (!box) return;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        // Trình duyệt đã sang URL mới mà đường đi chưa ghi (Next cuộn trang mới về đầu) → bỏ, không ghi đè vị trí của trang cũ.
+        if (currentUrl && locationUrl() === currentUrl) scrollTops.set(currentUrl, box.scrollTop);
+      });
+    };
+    box.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      box.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+  return trail;
 }
 
 let clearTimer: ReturnType<typeof setTimeout> | null = null;
@@ -247,36 +361,121 @@ function segmentText(seg: string): string {
   return seg.length > ID_LIKE_LENGTH ? FALLBACK_LABEL : seg.charAt(0).toUpperCase() + seg.slice(1);
 }
 
-/** undefined = đang tải nhãn thực thể. */
-function crumbLabel(crumb: Crumb, read: typeof readLabel): string | undefined {
-  if (!("ref" in crumb)) return crumb.text;
-  const label = read(crumb.ref);
-  if (label === undefined) return undefined;
-  return label ?? (crumb.ref.kind === "space" ? SPACE_FALLBACK_LABEL : FALLBACK_LABEL);
+/** undefined = đang tải nhãn; null = không có quyền / không tồn tại / lỗi → BỎ cấp này (OGS-63). */
+function crumbLabel(crumb: Crumb, read: typeof readLabel): string | null | undefined {
+  if ("pending" in crumb) return undefined;
+  if ("text" in crumb) return crumb.text;
+  return read(crumb.ref);
+}
+
+/** Trang chi tiết 1 bản ghi: cấp cuối theo URL là thực thể (không phải trang space). */
+function isRecordPage(crumbs: readonly Crumb[]): boolean {
+  const last = crumbs[crumbs.length - 1];
+  return !!last && "ref" in last && last.ref.kind !== "space";
+}
+
+/** Nút Quay lại khi mở bằng link trực tiếp: cấp có trang gần nhất phía trên theo URL — danh sách MẶC ĐỊNH của khu (không kèm lọc). */
+function defaultBackHref(crumbs: readonly Crumb[]): string | null {
+  if (!isRecordPage(crumbs)) return null;
+  for (let i = crumbs.length - 2; i >= 0; i -= 1) if (crumbs[i].href) return crumbs[i].href;
+  return null;
+}
+
+/** Cấp danh sách theo URL (Khách hàng, Projects) → URL đã lọc lần cuối trong phiên + nhãn ngắn. */
+function withRememberedLists(crumbs: readonly Crumb[], current: NavTrail): Crumb[] {
+  return crumbs.map((c) => {
+    if (!("text" in c) || !c.href) return c;
+    const list = rememberedList(current, c.path);
+    return list ? { path: c.path, href: list.href, text: list.label } : c;
+  });
+}
+
+/**
+ * Chuỗi cấp hiện ra: (1) ?from= khách hợp lệ → Khách › Dự án › trang này; (2) mở bản ghi từ 1 danh sách không phải cấp cha theo URL →
+ * Danh sách đã lọc › trang này; (3) còn lại theo URL, cấp danh sách mang URL đã lọc. `context` undefined = đang hỏi máy chủ.
+ */
+function trailCrumbs(
+  base: readonly Crumb[],
+  pathname: string,
+  current: NavTrail,
+  context: CustomerContextTrail | null | undefined,
+): Crumb[] {
+  const last = base[base.length - 1];
+  if (!last) return [];
+  if (context === undefined) return [{ path: "__context", href: null, pending: true }, last];
+  if (context?.customer) {
+    const { customer, project } = context;
+    const head: Crumb[] = [{ path: `__customer:${customer.href}`, href: customer.href, text: customer.label }];
+    if (project) head.push({ path: `__project:${project.href}`, href: project.href, text: project.label });
+    return [...head, last];
+  }
+  const origin = isRecordPage(base) ? originList(current, pathname) : null;
+  if (origin && !base.some((c) => c.path === origin.path)) {
+    return [{ path: `__origin:${origin.path}`, href: origin.href, text: origin.label }, last];
+  }
+  return withRememberedLists(base, current);
 }
 
 export function Breadcrumb() {
   const pathname = usePathname();
-  const crumbs = useMemo(
-    // Trang chủ + khu vực chat tự có header riêng → không hiển thị breadcrumb
-    // (chat từng kéo nội dung đè lên breadcrumb gây chữ chồng lệch).
-    () => (pathname === "/" || pathname.startsWith("/chat") ? [] : buildCrumbs(pathname)),
-    [pathname],
-  );
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const search = searchParams?.toString() ?? "";
+  const current = useNavTrail(pathname, search);
+  // Trang chủ + khu vực chat tự có header riêng → không hiển thị breadcrumb
+  // (chat từng kéo nội dung đè lên breadcrumb gây chữ chồng lệch).
+  const hidden = pathname === "/" || pathname.startsWith("/chat");
+  const base = useMemo(() => (hidden ? [] : buildCrumbs(pathname)), [hidden, pathname]);
+
+  const from = parseFromParam(searchParams?.get("from"));
+  const target = from ? fromContextTarget(pathname) : null;
+  const contextKey = from && target ? `${from}|${target.kind}|${target.spaceId}|${target.id}` : null;
+  useEffect(() => {
+    if (!contextKey) return;
+    const [f, kind, spaceId, id] = contextKey.split("|");
+    requestContext(contextKey, f, { kind: kind as "project" | "workItem", spaceId, id });
+  }, [contextKey]);
+  const context = contextKey ? (contexts.has(contextKey) ? (contexts.get(contextKey) ?? null) : undefined) : null;
+
+  const crumbs = useMemo(() => trailCrumbs(base, pathname, current, context), [base, pathname, current, context]);
   const refs = useMemo(() => crumbs.flatMap((c) => ("ref" in c ? [c.ref] : [])), [crumbs]);
   const read = useEntityLabels(refs);
   useGoalRenameSync();
   useClearLabelsOnUnmount();
 
-  if (crumbs.length === 0) return null;
+  const shown = crumbs.flatMap((crumb) => {
+    const label = crumbLabel(crumb, read);
+    return label === null ? [] : [{ crumb, label }];
+  });
+  const backHref = defaultBackHref(base);
+
+  if (shown.length === 0) return null;
+
+  const goBack = () => {
+    if (!backHref) return;
+    const action = backAction(trail, backHref);
+    if (action.kind === "back") router.back();
+    else router.push(action.href);
+  };
 
   return (
-    <nav aria-label="Breadcrumb" className="mb-4 text-[12px]">
-      <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-        {crumbs.map((crumb, i) => (
+    <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+      {backHref && (
+        <button
+          type="button"
+          data-breadcrumb-back
+          onClick={goBack}
+          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40"
+        >
+          <ArrowLeft size={13} aria-hidden />
+          Quay lại
+        </button>
+      )}
+      <ol className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+        {shown.map(({ crumb, label }, i) => (
           <li key={crumb.path} className="flex min-w-0 items-center gap-1.5">
             {i > 0 && <Chevron />}
-            <CrumbItem href={crumb.href} label={crumbLabel(crumb, read)} current={i === crumbs.length - 1} />
+            <CrumbItem href={crumb.href} label={label} current={i === shown.length - 1} />
           </li>
         ))}
       </ol>

@@ -1,10 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useState } from "react";
 import { Unlink } from "lucide-react";
 import { getProjectGroups, unlinkProjectEpic } from "@/actions/projects";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { actionErrorMessage } from "@/lib/action-error";
 import { vnToday } from "@/lib/calendar-time";
 import { countByType, progressPct } from "@/lib/projects/model";
 import { isPlanItemHeld, LEAVE_PROJECT_NOTE } from "@/lib/projects/plan-item";
@@ -14,6 +13,8 @@ import { FOCUS, KeyChip, ProgressBar } from "./project-ui";
 import { TaskQuickAdd } from "./plan/task-quick-add";
 import { TaskRow } from "./plan/task-row";
 import { useProjectAction } from "./use-project-action";
+import { ScreenError, ScreenForbidden, ScreenLoading, StaleDataNotice } from "@/components/screen-state";
+import { useSessionSync } from "@/hooks/use-session-sync";
 
 // Danh sách Projects: mở 1 dòng dự án → xem ngay các epic + MỌI US / Task (+ việc con) và tiến độ, không cần vào trang dự án
 // (owner 2026-11-05: "đâu thấy chỗ nào mở ra xem hết task"). Sửa PIC / hạn / trạng thái ngay trên dòng như trang dự án (owner:
@@ -22,8 +23,6 @@ import { useProjectAction } from "./use-project-action";
 
 /** Tăng mỗi lần sửa việc / đóng side panel ở danh sách → dòng đang mở nạp lại việc. */
 export const TasksReloadContext = createContext(0);
-
-type LoadState = { kind: "loading" } | { kind: "error"; message: string } | ({ kind: "ready" } & ProjectGroupsData);
 
 interface EpicBlockProps {
   group: ProjectEpicGroup;
@@ -125,50 +124,36 @@ export function ProjectRowTasks({ id, projectId, spaceId, people }: { id: string
   // Bỏ epic khỏi dự án ngay trên dòng → chỉ dòng này nạp lại (router.refresh của useProjectAction cập nhật số đếm của dòng).
   const [localVersion, setLocalVersion] = useState(0);
   const reload = useCallback(() => setLocalVersion((v) => v + 1), []);
-  const [state, setState] = useState<LoadState>({ kind: "loading" });
-
-  useEffect(() => {
-    let alive = true;
-    getProjectGroups({ projectId })
-      .then((data) => {
-        if (alive) setState({ kind: "ready", ...data });
-      })
-      .catch((err: unknown) => {
-        if (alive) setState({ kind: "error", message: actionErrorMessage(err, "Không tải được việc của dự án") });
-      });
-    return () => {
-      alive = false;
-    };
-  }, [projectId, version, localVersion]);
-
+  // Lỗi tải lại khi đã có việc → giữ danh sách cũ + cờ "Số liệu cũ" (OGS-63, chỉ trong phiên); máy chủ từ chối → không hiện việc.
+  const sync = useSessionSync(() => getProjectGroups({ projectId }), [projectId, version, localVersion], "Không tải được việc của dự án");
+  const data = sync.data;
   return (
     <div id={id} data-project-row-tasks={projectId} className="space-y-2.5">
-      {state.kind === "loading" && (
-        <p role="status" className="text-[13px] text-slate-500">
-          Đang tải việc…
-        </p>
+      {sync.forbidden !== null && <ScreenForbidden title="Không xem được việc của dự án" message={sync.forbidden} />}
+      {!data && sync.forbidden === null && (sync.failed && !sync.loading ? (
+        <ScreenError title="Không tải được việc của dự án" message={sync.errorMessage ?? undefined} onRetry={sync.retry} />
+      ) : (
+        <ScreenLoading rows={2} label="Đang tải việc…" />
+      ))}
+      {data && sync.failed && sync.lastSuccessAt !== null && (
+        <StaleDataNotice updatedAt={sync.lastSuccessAt} onRetry={sync.retry} retrying={sync.loading} />
       )}
-      {state.kind === "error" && (
-        <p role="alert" className="text-[13px] font-medium text-rose-700">
-          {state.message}
-        </p>
-      )}
-      {state.kind === "ready" && state.groups.length === 0 && <p className="text-[13px] text-slate-500">Dự án chưa có epic nào.</p>}
-      {state.kind === "ready" &&
-        state.groups.map((g) => (
+      {data && data.groups.length === 0 && <p className="text-[13px] text-slate-500">Dự án chưa có epic nào.</p>}
+      {data &&
+        data.groups.map((g) => (
           <EpicBlock
             key={g.id}
             group={g}
             spaceId={spaceId}
             people={people}
-            repoOptions={state.repoOptions}
-            quickAdd={state.canEdit ? { projectId, taskTypes: state.taskTypes } : null}
+            repoOptions={data.repoOptions}
+            quickAdd={data.canEdit ? { projectId, taskTypes: data.taskTypes } : null}
             onUnlinked={reload}
           />
         ))}
-      {state.kind === "ready" && state.canEdit && (
+      {data && data.canEdit && (
         <div className="flex justify-start">
-          <LinkEpicsButton projectId={projectId} epics={state.availableEpics} />
+          <LinkEpicsButton projectId={projectId} epics={data.availableEpics} />
         </div>
       )}
     </div>

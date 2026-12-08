@@ -2,7 +2,7 @@
 
 import { useCallback, useId, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderKanban, LayoutList, Lock, Package, SearchX, Target } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderKanban, LayoutList, Lock, Package, Target } from "lucide-react";
 import { GoalStatusLozenge } from "@/components/goals/goal-ui";
 import { GOAL_STATUS_META } from "@/lib/goal-status";
 import { CHECK_IN_STATUS_HINT, checkInDateLabel } from "@/lib/projects/check-in";
@@ -18,15 +18,19 @@ import {
   hasProjectFilter,
   isDefaultPic,
   NONE_KEY,
-  parseProjectListQuery,
   PROJECT_GROUP_BYS,
-  projectListSearch,
+  projectListCodec,
   type ProjectGroupBy,
   type ProjectListQuery,
 } from "@/lib/projects/list-view";
 import type { ProjectListData, ProjectPerson, ProjectProductRef, ProjectSummary, ProjectTarget } from "@/lib/projects/types";
 import { vnToday, type Ymd } from "@/lib/calendar-time";
 import { cn } from "@/lib/utils";
+import { RefreshButton, ScreenEmpty, ScreenError, ScreenNoResults, StaleDataNotice } from "@/components/screen-state";
+import { listProjects } from "@/actions/projects";
+import { useSeededSync } from "@/hooks/use-session-sync";
+import { useUrlState } from "@/hooks/use-url-state";
+import { ProjectsNotice } from "./projects-notice";
 import { PlanStatusChip } from "./plan-status-chip";
 import { CreateProjectButton } from "./project-create-dialog";
 import { TargetStatusBadge } from "./project-status";
@@ -415,52 +419,34 @@ function ProjectGroups({
   ));
 }
 
+// Chưa có dữ liệu / Không có kết quả: trạng thái dùng chung (OGS-63 — src/components/screen-state.tsx).
 function EmptyState({ data }: { data: ProjectListData }) {
   return (
-    <section data-project-empty className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center sm:px-10">
-      <span aria-hidden className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-        <FolderKanban size={22} />
-      </span>
-      <h2 className="mt-4 text-[16px] font-semibold text-slate-900">Chưa có dự án nào</h2>
-      <p className="mx-auto mt-2 max-w-[520px] text-[13px] leading-relaxed text-slate-600">
-        Mỗi dự án gom vài epic của một sự kiện hay chiến dịch (vd Chuẩn bị · Triển khai · Tổng kết) cùng các chỉ tiêu cần đạt vào một chỗ.
-        Epic và công việc vẫn nằm ở Backlog, Timeline, sprint và lịch như bình thường.
-      </p>
-      {data.canCreate && (
-        <div className="mt-5 flex justify-center">
+    <ScreenEmpty
+      icon={<FolderKanban size={22} />}
+      title="Chưa có dự án nào"
+      hint="Mỗi dự án gom vài epic của một sự kiện hay chiến dịch (vd Chuẩn bị · Triển khai · Tổng kết) cùng các chỉ tiêu cần đạt vào một chỗ. Epic và công việc vẫn nằm ở Backlog, Timeline, sprint và lịch như bình thường."
+      action={
+        data.canCreate ? (
           <CreateProjectButton spaceId={data.spaceId} currentUserId={data.currentUserId} members={data.members} products={data.products} primary />
-        </div>
-      )}
-    </section>
+        ) : undefined
+      }
+    />
   );
 }
 
 /** Ô PIC đang ở mặc định (chính mình) mà không có dự án nào: mình chưa phụ trách dự án nào trong space. */
 function MineEmpty({ onShowAll }: { onShowAll: () => void }) {
   return (
-    <section data-project-mine-empty className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
-      <span aria-hidden className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-        <FolderKanban size={20} />
-      </span>
-      <p className="mt-3 text-[14px] font-semibold text-slate-900">Bạn chưa phụ trách dự án nào.</p>
-      <button type="button" data-project-show-all onClick={onShowAll} className={cn(GHOST_BUTTON, "mt-3 text-blue-700")}>
-        Xem tất cả dự án
-      </button>
-    </section>
-  );
-}
-
-function NoMatch({ onClear }: { onClear: () => void }) {
-  return (
-    <section data-project-no-match className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
-      <span aria-hidden className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
-        <SearchX size={20} />
-      </span>
-      <p className="mt-3 text-[14px] font-semibold text-slate-900">Không có dự án khớp bộ lọc</p>
-      <button type="button" data-project-filter-clear onClick={onClear} className={cn(GHOST_BUTTON, "mt-3 text-blue-700")}>
-        Xoá lọc
-      </button>
-    </section>
+    <ScreenEmpty
+      icon={<FolderKanban size={20} />}
+      title="Bạn chưa phụ trách dự án nào."
+      action={
+        <button type="button" data-project-show-all onClick={onShowAll} className={cn(GHOST_BUTTON, "text-blue-700")}>
+          Xem tất cả dự án
+        </button>
+      }
+    />
   );
 }
 
@@ -564,47 +550,56 @@ function ProjectListToolbar({ query, owners, participants, products, onChange, f
   );
 }
 
-/** Lọc / nhóm của danh sách: đọc từ URL lúc mở trang (server truyền xuống), đổi thì cập nhật URL tại chỗ (không tải lại dữ liệu). */
+/**
+ * Lọc / nhóm của danh sách trên URL (useUrlState — OGS-63): đọc URL đang có (Back / Forward không lấy lại bộ lọc cũ của trang trong
+ * cache), đổi thì thay URL tại chỗ (không tải lại dữ liệu, không thêm bước lịch sử).
+ */
 function useListQuery(
-  initial: ListSearchParams,
   allowed: { picIds: ReadonlySet<string>; memberIds: ReadonlySet<string>; productIds: ReadonlySet<string> },
   currentUserId: string,
 ) {
-  const [query, setQuery] = useState<ProjectListQuery>(() => parseProjectListQuery(initial, allowed, currentUserId));
-  const update = useCallback((next: ProjectListQuery) => {
-    setQuery(next);
-    const url = new URL(window.location.href);
-    for (const key of ["scope", "pic", "member", "product", "groupBy"]) url.searchParams.delete(key);
-    const extra = url.searchParams.toString();
-    const own = projectListSearch(next, currentUserId);
-    const search = [extra, own].filter(Boolean).join("&");
-    window.history.replaceState(null, "", `${url.pathname}${search ? `?${search}` : ""}${url.hash}`);
-  }, [currentUserId]);
-  return [query, update] as const;
+  const { picIds, memberIds, productIds } = allowed;
+  const codec = useMemo(() => projectListCodec({ picIds, memberIds, productIds }, currentUserId), [picIds, memberIds, productIds, currentUserId]);
+  return useUrlState<ProjectListQuery>(codec);
 }
 
-/** Tham số URL của tab Projects (page.tsx đọc searchParams → truyền nguyên chuỗi). */
-export interface ListSearchParams {
-  scope?: string | string[];
-  pic?: string | string[];
-  member?: string | string[];
-  product?: string | string[];
-  groupBy?: string | string[];
+/** Làm mới danh sách ở client + cờ số liệu cũ khi tải lại lỗi (OGS-63). */
+interface ListSync {
+  /** Lần tải thành công cuối khi lần tải lại gần nhất lỗi; null = số đang hiện là mới. */
+  staleAt: number | null;
+  refreshing: boolean;
+  refresh: () => void;
 }
 
-export function ProjectList({
-  data,
-  searchParams = {},
-}: {
-  data: ProjectListData;
-  searchParams?: ListSearchParams;
-}) {
+/**
+ * Danh sách dựng sẵn ở máy chủ (`data`); nút Làm mới / Thử lại tải lại bằng server action ở client (useSeededSync): mất mạng → giữ số
+ * cũ + cờ "Số liệu cũ – cập nhật lúc hh:mm"; máy chủ từ chối → "Không có quyền" (không hiện tên dự án).
+ */
+export function ProjectList({ data: seed }: { data: ProjectListData }) {
+  const sync = useSeededSync(seed, () => listProjects({ spaceId: seed.spaceId }), "Không tải được danh sách dự án");
+  if (sync.forbidden !== null) return <ProjectsNotice title="Không mở được danh sách dự án" message={sync.forbidden} />;
+  if (!sync.data) {
+    return <ScreenError title="Không tải được danh sách dự án" message={sync.errorMessage ?? undefined} onRetry={sync.refresh} retrying={sync.loading} />;
+  }
+  const listSync: ListSync = { staleAt: sync.failed ? sync.lastSuccessAt : null, refreshing: sync.loading, refresh: sync.refresh };
+  return <ProjectListView data={sync.data} sync={listSync} />;
+}
+
+function ProjectListView({ data, sync }: { data: ProjectListData; sync: ListSync }) {
   const [openAll, setOpenAll] = useState(false);
   const [version, setVersion] = useState(0);
   const reloadTasks = useCallback(() => setVersion((v) => v + 1), []);
   const options = useFilterOptions(data.projects, data.members, data.currentUserId);
-  const [query, setQuery] = useListQuery(searchParams, options, data.currentUserId);
-  if (data.projects.length === 0) return <EmptyState data={data} />;
+  const [query, setQuery] = useListQuery(options, data.currentUserId);
+  const staleNotice = sync.staleAt !== null && <StaleDataNotice updatedAt={sync.staleAt} onRetry={sync.refresh} retrying={sync.refreshing} />;
+  if (data.projects.length === 0) {
+    return (
+      <div className="space-y-3">
+        {staleNotice}
+        <EmptyState data={data} />
+      </div>
+    );
+  }
   const today = vnToday();
   const shown = filterProjects(data.projects, query);
   const filtered = hasProjectFilter(query);
@@ -631,6 +626,7 @@ export function ProjectList({
                 <p className="mt-0.5 text-[13px] text-slate-600">Các sự kiện, chiến dịch của space — mỗi dự án gồm vài epic và chỉ tiêu cần đạt.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <RefreshButton onRefresh={sync.refresh} refreshing={sync.refreshing} />
                 <button type="button" data-project-tasks-all aria-pressed={openAll} onClick={() => setOpenAll((v) => !v)} className={GHOST_BUTTON}>
                   <OpenAllIcon size={14} aria-hidden />
                   {openAll ? "Thu gọn việc" : "Xem việc tất cả dự án"}
@@ -647,10 +643,11 @@ export function ProjectList({
               filtered={filtered}
               onClear={clearFilters}
             />
+            {staleNotice}
             {mineEmpty ? (
               <MineEmpty onShowAll={() => setQuery({ ...query, pic: [] })} />
             ) : shown.length === 0 ? (
-              <NoMatch onClear={clearFilters} />
+              <ScreenNoResults title="Không có dự án khớp bộ lọc" onClear={clearFilters} />
             ) : (
               <ProjectGroups projects={shown} groupBy={query.groupBy} people={data.assignees} openAll={openAll} today={today} />
             )}

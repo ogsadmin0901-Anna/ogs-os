@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, ExternalLink, LoaderCircle, RotateCw } from "lucide-react";
+import { CalendarDays, ExternalLink } from "lucide-react";
+import { ScreenError, ScreenLoading } from "@/components/screen-state";
 import { SidePanel } from "@/components/side-panel";
 import { FieldRow, PanelSection } from "@/components/panel/panel-kit";
 import { taskTimeMetrics } from "@/lib/calendar-task-metrics";
@@ -158,26 +159,13 @@ function DetailSections({ detail, pendingId, onChange }: {
 }
 
 function DetailPlaceholder({ error, onRetry }: { error: string | null; onRetry: () => void }) {
-  if (error) {
-    return (
-      <div role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[12px] text-red-700">
-        <p>{error}</p>
-        <button type="button" onClick={onRetry} className="mt-1.5 inline-flex items-center gap-1 rounded font-semibold hover:underline">
-          <RotateCw size={12} aria-hidden /> Thử lại
-        </button>
-      </div>
-    );
-  }
   return (
-    <div className="border-t border-slate-200/70 py-4" aria-busy="true">
-      <p className="flex items-center gap-2 px-1 text-[13px] text-slate-500">
-        <LoaderCircle size={14} aria-hidden className="animate-spin" /> Đang tải tiến độ, thời gian và nhật ký…
-      </p>
-      <div className="mt-3 space-y-2 px-1" aria-hidden>
-        <div className="h-8 animate-pulse rounded-lg bg-slate-100" />
-        <div className="h-16 animate-pulse rounded-lg bg-slate-100" />
-        <div className="h-24 animate-pulse rounded-lg bg-slate-100" />
-      </div>
+    <div className="border-t border-slate-200/70 py-4">
+      {error ? (
+        <ScreenError title="Không tải được chi tiết việc" message={error} onRetry={onRetry} className="px-4 py-6" />
+      ) : (
+        <ScreenLoading variant="list" rows={3} label="Đang tải tiến độ, thời gian và nhật ký…" />
+      )}
     </div>
   );
 }

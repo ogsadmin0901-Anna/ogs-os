@@ -9,6 +9,7 @@
 import type { Ymd } from "@/lib/calendar-time";
 import { compareProjects } from "@/lib/projects/model";
 import { projectPeopleIds } from "@/lib/projects/project-participation";
+import type { UrlCodec } from "@/lib/url-state-model";
 
 /** Giá trị lọc "Chưa có người phụ trách" / "Chưa có sản phẩm". */
 export const NONE_KEY = "none";
@@ -164,4 +165,35 @@ export function groupProjectsByOwner<
   return [...byKey.values()]
     .map((g) => ({ ...g, items: [...g.items].sort((a, b) => compareProjects(a, b, today)) }))
     .sort((a, b) => (a.owner === null ? 1 : b.owner === null ? -1 : a.owner.name.localeCompare(b.owner.name, "vi") || a.owner.id.localeCompare(b.owner.id)));
+}
+
+/** Tham số URL của danh sách dự án (OGS-63 — useUrlState). */
+export const PROJECT_LIST_KEYS = ["scope", "pic", "member", "product", "groupBy"] as const;
+
+/**
+ * Codec URL ⇄ bộ lọc danh sách dự án cho useUrlState (src/hooks/use-url-state.ts): đọc thẳng URL đang có (Back / Forward không dùng
+ * bộ lọc cũ của RSC trong cache), ghi bằng projectListSearch (bỏ phần mặc định).
+ */
+export function projectListCodec(
+  allowed: { picIds: ReadonlySet<string>; memberIds: ReadonlySet<string>; productIds: ReadonlySet<string> },
+  currentUserId: string,
+): UrlCodec<ProjectListQuery> {
+  return {
+    keys: PROJECT_LIST_KEYS,
+    parse: (p) =>
+      parseProjectListQuery(
+        { scope: p.getAll("scope"), pic: p.getAll("pic"), member: p.getAll("member"), product: p.getAll("product"), groupBy: p.getAll("groupBy") },
+        allowed,
+        currentUserId,
+      ),
+    write: (q) => new URLSearchParams(projectListSearch(q, currentUserId)),
+  };
+}
+
+/** Nhãn ngắn của danh sách dự án đã lọc cho breadcrumb (chỉ đọc URL): "Tất cả" / "Đã lọc"; null = mặc định (dự án của tôi). */
+export function projectListFilterLabel(params: URLSearchParams): string | null {
+  const has = (key: string) => (params.get(key) ?? "").trim() !== "";
+  if (has("pic") || has("member") || has("product")) return "Đã lọc";
+  if ((params.get("scope") ?? "").trim() === "all") return "Tất cả";
+  return null;
 }

@@ -9,14 +9,9 @@ import type { ProjectListData } from "@/lib/projects/types";
 // cách nhóm qua URL ?scope=&pic=&member=&product=&groupBy= (EXC-1401; ?scope EXC-1758; ?member EXC-1891 — mặc định ô PIC = người xem, ?scope=all = bỏ chọn — src/lib/projects/list-view.ts).
 // Layout space đã chặn người ngoài; action tự kiểm quyền (layout + page render song song).
 
-export default async function SpaceProjectsPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ spaceId: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const [{ spaceId }, sp] = await Promise.all([params, searchParams]);
+// OGS-63: bộ lọc do danh sách đọc thẳng từ URL đang có (useUrlState) → Back / Forward / copy link luôn đúng danh sách.
+export default async function SpaceProjectsPage({ params }: { params: Promise<{ spaceId: string }> }) {
+  const { spaceId } = await params;
   let data: ProjectListData;
   try {
     data = await listProjects({ spaceId });
@@ -27,7 +22,7 @@ export default async function SpaceProjectsPage({
   }
   return (
     <section aria-label="Projects">
-      <ProjectList data={data} searchParams={{ scope: sp.scope, pic: sp.pic, member: sp.member, product: sp.product, groupBy: sp.groupBy }} />
+      <ProjectList data={data} />
     </section>
   );
 }

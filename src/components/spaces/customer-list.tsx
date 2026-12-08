@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import { RefreshCw } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -14,8 +15,13 @@ import { Label } from "@/components/ui/label";
 import { SidePanel } from "@/components/side-panel";
 import { formatDate } from "@/lib/format-date";
 import { PanelSection as Section } from "@/components/panel/panel-kit";
-import type { CustomerListMetric } from "@/actions/crm-customer-metrics";
-import { CustomerListTable, type CustomerListCustomField, type CustomerSelection, type CustomerSheetConfig } from "@/components/sales/customer/customer-list-table";
+import type { CustomerListMetrics } from "@/actions/crm-customer-metrics";
+import { getCustomerListSnapshot, type CustomerListSnapshot } from "@/actions/crm-customer-list";
+import { effectiveStageId } from "@/lib/crm/customer-stage-model";
+import { nextPartState, type PartState } from "@/lib/screen-state-model";
+import { useSeededSync } from "@/hooks/use-session-sync";
+import { InlineLoadError, ScreenError, ScreenForbidden, StaleDataNotice } from "@/components/screen-state";
+import { CustomerListTable, type CustomerSelection, type CustomerSheetConfig } from "@/components/sales/customer/customer-list-table";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
 import type { LeadOptions } from "@/actions/crm-leads";
@@ -89,25 +95,33 @@ function canOnCustomer(can: CustomerListPermissions, customer: Customer): PanelC
   return { ...customerCan(has, can.meId, customer.owner?.id), editOwnKey: has("customer.edit_own") };
 }
 
-export function CustomerList({ customers, members, spaceId, metrics = {}, showSales = false, today, initialQuery, leadOptions = EMPTY_LEAD_OPTIONS, customFields = [], fieldValues = {}, excelMeta = null, spaceKey = "", can, picPeople, crmLookups = null }: {
-  customers: Customer[];
+const NO_METRICS: CustomerListMetrics = { salesVisible: false, byCustomer: {} };
+
+/**
+ * Phần chỉ số deal (OGS-63): tải lỗi riêng phần này thì giữ số cũ của lần trước + mốc giờ (cờ "Số liệu cũ"), chưa lần nào được thì báo
+ * lỗi + Thử lại — không lặng lẽ ẩn cột Deal mở như trước. Nhận mỗi bản dữ liệu mới (`snapshot` đổi) đúng 1 lần.
+ */
+function useMetricsPart(snapshot: CustomerListSnapshot, at: number | null): PartState<CustomerListMetrics> {
+  const [part, setPart] = useState(() => nextPartState<CustomerListMetrics>(null, snapshot.metrics, at ?? 0));
+  const [seen, setSeen] = useState(snapshot);
+  if (seen !== snapshot) {
+    setSeen(snapshot);
+    setPart((prev) => nextPartState(prev, snapshot.metrics, at ?? 0));
+  }
+  return part;
+}
+
+export function CustomerList({ snapshot, members, spaceId, today, leadOptions = EMPTY_LEAD_OPTIONS, excelMeta = null, spaceKey = "", can, picPeople, crmLookups = null }: {
+  /** Khách + chỉ số deal + trường tuỳ chỉnh do máy chủ dựng (getCustomerListSnapshot); nút Làm mới tải lại ở client. */
+  snapshot: CustomerListSnapshot;
   members: Member[];
   /** Người trong ô lọc PIC (thành viên + người đã rời space còn phụ trách khách, không bot / admin). */
   picPeople?: Member[];
   spaceId: string;
-  /** Chỉ số theo khách (getCustomerListMetrics: deal mở, tương tác gần nhất) — rỗng nếu không đọc được. */
-  metrics?: Record<string, CustomerListMetric>;
-  /** Người xem thấy chỉ số deal — false: ẩn cột Deal mở. */
-  showSales?: boolean;
   /** "YYYY-MM-DD" hôm nay giờ VN. */
   today: string;
-  /** `view` = kiểu xem trên đường dẫn (?view=list|sheet) — thiếu = Danh sách (OGS-16). */
-  initialQuery?: { f?: string; sort?: string; view?: string };
   /** Nguồn lead + nhóm khách — cột, bộ lọc, form khách. */
   leadOptions?: LeadOptions;
-  /** Trường tuỳ chỉnh của khách + giá trị theo khách (customerId → fieldId → giá trị) — cột ẩn / hiện. */
-  customFields?: CustomerListCustomField[];
-  fieldValues?: Record<string, Record<string, string>>;
   /** Quyền + danh mục Import / Export Excel; null = ẩn nút. */
   excelMeta?: CustomerExcelMeta | null;
   spaceKey?: string;
@@ -116,6 +130,23 @@ export function CustomerList({ customers, members, spaceId, metrics = {}, showSa
   crmLookups?: CustomerPageCrmLookups | null;
 }) {
   const router = useRouter();
+  // 5 trạng thái (OGS-63): Làm mới / Thử lại tải lại ở client; mất mạng → giữ danh sách cũ + cờ "Số liệu cũ – cập nhật lúc hh:mm".
+  const sync = useSeededSync(snapshot, () => getCustomerListSnapshot(spaceId), "Không tải được danh sách khách hàng");
+  const live = sync.data ?? snapshot;
+  const metricsPart = useMetricsPart(live, sync.lastSuccessAt);
+  const metricsData = metricsPart.value ?? NO_METRICS;
+  const metrics = metricsData.byCustomer;
+  const showSales = metricsData.salesVisible;
+  const customFields = live.fieldData.fields;
+  const fieldValues = live.fieldData.values;
+  // Cột Stage của Sheet: khách chưa xếp stage hiện ở stage đầu.
+  const customers = useMemo<Customer[]>(
+    () =>
+      crmLookups
+        ? live.customers.map((c) => ({ ...c, customerStageId: effectiveStageId(c.customerStageId, crmLookups.stages) }))
+        : live.customers,
+    [live.customers, crmLookups],
+  );
   const [search, setSearch] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [showImport, setShowImport] = useState(false);
@@ -197,6 +228,12 @@ export function CustomerList({ customers, members, spaceId, metrics = {}, showSa
     }
   }
 
+  // Máy chủ từ chối khi tải lại (mất quyền / space không còn) → không hiện danh sách cũ.
+  if (sync.forbidden !== null) return <ScreenForbidden title="Không xem được danh sách khách hàng" message={sync.forbidden} />;
+  if (!sync.data) {
+    return <ScreenError title="Không tải được danh sách khách hàng" message={sync.errorMessage ?? undefined} onRetry={sync.refresh} retrying={sync.loading} />;
+  }
+
   return (
     <div className="space-y-3">
       {/* Header */}
@@ -209,6 +246,11 @@ export function CustomerList({ customers, members, spaceId, metrics = {}, showSa
             className="h-8 w-full rounded-md border border-slate-200 pl-8 pr-3 text-[12px] focus:outline-none focus:ring-1 focus:ring-blue-400" />
         </div>
         <div className="flex-1" />
+        <button type="button" data-customer-refresh onClick={sync.refresh} disabled={sync.loading} title="Tải lại danh sách và số deal mở"
+          className="flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
+          <RefreshCw size={13} aria-hidden className={sync.loading ? "animate-spin motion-reduce:animate-none" : undefined} />
+          {sync.loading ? "Đang làm mới…" : "Làm mới"}
+        </button>
         {excelMeta?.canImport && (
           <button onClick={() => setShowImport(true)}
             className="flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">
@@ -243,6 +285,17 @@ export function CustomerList({ customers, members, spaceId, metrics = {}, showSa
         </div>
       )}
 
+      {/* Lỗi đồng bộ (OGS-63 mục 5): cả danh sách tải lại lỗi → giữ số cũ + cờ; chỉ phần số deal lỗi → cờ riêng cho phần đó. */}
+      {sync.failed && sync.lastSuccessAt !== null ? (
+        <StaleDataNotice updatedAt={sync.lastSuccessAt} onRetry={sync.refresh} retrying={sync.loading} />
+      ) : metricsPart.failed ? (
+        metricsPart.value && metricsPart.at !== null ? (
+          <StaleDataNotice updatedAt={metricsPart.at} detail="Không tải lại được số deal mở, đang hiện số của lần trước." onRetry={sync.refresh} retrying={sync.loading} />
+        ) : (
+          <InlineLoadError message="Không tải được số deal mở và tương tác gần nhất — tạm ẩn các cột đó." onRetry={sync.refresh} retrying={sync.loading} />
+        )
+      ) : null}
+
       {/* Bảng khách + chỉ số bán hàng + lọc nhanh */}
       <CustomerListTable
         spaceId={spaceId}
@@ -251,7 +304,13 @@ export function CustomerList({ customers, members, spaceId, metrics = {}, showSa
         showSales={showSales}
         today={today}
         search={search}
-        initialQuery={initialQuery}
+        onClearSearch={() => setSearch("")}
+        emptyAction={can.create ? (
+          <button type="button" onClick={() => setShowCreate(true)}
+            className="flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-[12px] font-semibold text-white hover:bg-blue-700">
+            Thêm khách hàng
+          </button>
+        ) : undefined}
         leadOptions={leadOptions}
         customFields={customFields}
         fieldValues={fieldValues}

@@ -1,7 +1,17 @@
 "use client";
 
+import { Suspense } from "react";
 import { usePathname } from "next/navigation";
-import { Breadcrumb } from "@/components/breadcrumb";
+import { Breadcrumb as BreadcrumbInner } from "@/components/breadcrumb";
+
+/** Breadcrumb đọc useSearchParams (?from=, bộ lọc danh sách — OGS-63) → bọc Suspense để trang tĩnh không bị kéo sang render ở client. */
+function Breadcrumb() {
+  return (
+    <Suspense fallback={null}>
+      <BreadcrumbInner />
+    </Suspense>
+  );
+}
 
 // Trang bảng rộng (tab Feedback của space): bỏ giới hạn max-w-7xl để bảng nhiều cột bung hết màn hình.
 const FULL_WIDTH = /^\/spaces\/[^/]+\/feedback\/?$/;
