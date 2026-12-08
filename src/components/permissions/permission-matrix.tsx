@@ -28,6 +28,8 @@ export interface MatrixRoleColumn {
   name: string;
   /** Vai trò toàn quyền (Owner / Admin): mọi ô bật, không sửa được. */
   locked: boolean;
+  /** Vai trò locked KHÔNG tự có các quyền này (vd lương — OGS-68): ô hiện tắt, khoá. */
+  lockedExcludes?: ReadonlySet<string>;
   /** Dòng phụ dưới tên, vd "3 thành viên" / "Mọi quyền". */
   subtitle: string;
   color: RoleColor;
@@ -80,7 +82,15 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
   const picked = roles.filter((role) => visibleKeys.includes(role.key));
   const shownRoles = picked.length > 0 ? picked : roles;
   const effective = new Map(
-    roles.map((role) => [role.key, role.locked ? allKeys : effectivePermissions(current(role.key), rules, candidates)] as const),
+    roles.map(
+      (role) =>
+        [
+          role.key,
+          role.locked
+            ? new Set([...allKeys].filter((key) => !role.lockedExcludes?.has(key)))
+            : effectivePermissions(current(role.key), rules, candidates),
+        ] as const,
+    ),
   );
 
   const normalizedQuery = normalizeSearch(query);
@@ -333,10 +343,13 @@ function MatrixCell({ role, row, effective, rules, current, saved, readOnly, bus
     );
   } else {
     const stored = ownSet.has(row.key);
-    const fixed = role.locked || rules.alwaysOn.includes(row.key);
+    const excluded = role.locked && !!role.lockedExcludes?.has(row.key);
+    const fixed = (role.locked && !excluded) || rules.alwaysOn.includes(row.key);
     const impliedFrom = fixed || stored ? [] : rules.impliedBy(row.key).filter((key) => effective.has(key));
     const state: CheckState = fixed ? "fixed" : stored ? "on" : impliedFrom.length > 0 ? "implied" : "off";
-    title = role.locked
+    title = excluded
+      ? `${role.name} không tự có quyền này — gán thêm role mang quyền này cho người cần`
+      : role.locked
       ? `${role.name} luôn có mọi quyền`
       : fixed
         ? "Luôn bật với mọi vai trò"
@@ -347,7 +360,7 @@ function MatrixCell({ role, row, effective, rules, current, saved, readOnly, bus
       <CheckCell
         label={label}
         state={state}
-        disabled={readOnly || busy}
+        disabled={excluded || readOnly || busy}
         onChange={(on) => onChange(role.key, toggleSingle(own, row.key, on, rules.alwaysOn))}
       />
     );

@@ -25,7 +25,7 @@ export const GLOBAL_MODULE_ICONS: Readonly<Record<string, GroupIcon>> = {
 export const GLOBAL_SUMMARY_HIGHLIGHTS: readonly SummaryHighlight[] = [{ key: "roles.manage", on: "Chỉnh phân quyền" }];
 
 export const GLOBAL_MATRIX_LEGEND =
-  "“Của mình” = goal mình là PIC hoặc người tạo · “Tất cả” = cả goal của người khác · Admin luôn có mọi quyền.";
+  "“Của mình” = goal mình là PIC hoặc người tạo · “Tất cả” = cả goal của người khác · Admin luôn có mọi quyền, trừ quyền lương (chỉ role HR / CEO hoặc role được tick).";
 
 const OWN_SUFFIX = "_own";
 const CATALOG_LABEL: ReadonlyMap<string, string> = new Map(PERMISSIONS.map((p) => [p.key, p.label]));

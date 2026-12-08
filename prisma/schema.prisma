@@ -1732,6 +1732,9 @@ model User {
   // Nhân sự (OGS-13): hồ sơ NV gắn với tài khoản này + các lần sửa hồ sơ do người này làm
   employee             Employee?         @relation("EmployeeUser")
   employeeHistoryEdits EmployeeHistory[] @relation("EmployeeHistoryActor")
+  employeeSalaryEdits  EmployeeSalary[]  @relation("EmployeeSalaryCreator")
+  employeeTaxEdits     EmployeeTaxInsurance[] @relation("EmployeeTaxInsuranceEditor")
+  hrAccessLogs         HrAccessLog[]     @relation("HrAccessLogActor")
   /// Lời mời vào cuộc họp riêng tư (Biên bản họp).
 
   @@index([menuProfileId])
@@ -4142,6 +4145,9 @@ model Employee {
   contracts         EmployeeContract[]
   assignments       HrChannelAssignment[]
   history           EmployeeHistory[]
+  /// Lương (OGS-68) — CHỈ đọc qua src/lib/hr/salary-server.ts sau khi kiểm quyền hr.salary. Không include ở truy vấn hồ sơ khác.
+  salaries          EmployeeSalary[]
+  taxInsurance      EmployeeTaxInsurance?
   secondaryDepartments EmployeeDepartment[]
   headOfDepartments    HrDepartment[]       @relation("HrDepartmentHead")
 
@@ -4260,4 +4266,79 @@ model EmployeeHistory {
 
   @@index([employeeId, createdAt])
   @@map("hr_employee_history")
+}
+
+// ===== Lương nhân viên (OGS-68) — chỉ quyền hr.salary (role "HR" / "CEO"; Admin không tự có). Đọc / ghi DUY NHẤT ở
+// src/lib/hr/salary-server.ts + src/actions/hr-salary.ts, mỗi lần đều ghi HrAccessLog. Không vào tìm kiếm, không mở API / MCP. =====
+
+/// Dòng lương theo hiệu lực — CHỈ THÊM, không sửa / xoá (trigger chặn UPDATE cột giá trị: prisma/sql/bootstrap.sql).
+/// Dòng hiện hành = effectiveFrom lớn nhất ≤ hôm nay (giờ VN); trùng ngày → dòng tạo sau. Tiền: VND, số nguyên ≥ 0.
+model EmployeeSalary {
+  id              String   @id @default(cuid(2)) @db.VarChar(30)
+  employeeId      String   @db.VarChar(30)
+  employee        Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  effectiveFrom   DateTime @db.Date
+  baseSalary      BigInt   @default(0)
+  phoneAllowance  BigInt   @default(0)
+  travelAllowance BigInt   @default(0)
+  mealAllowance   BigInt   @default(0)
+  /// = lương căn bản + 3 phụ cấp, server tính lúc thêm.
+  gross           BigInt
+  reason          String   @db.VarChar(500)
+  createdById     String?  @db.VarChar(30)
+  createdBy       User?    @relation("EmployeeSalaryCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now()) @db.Timestamptz()
+
+  @@index([employeeId, effectiveFrom])
+  @@map("hr_employee_salary")
+}
+
+/// Thuế / bảo hiểm cá nhân — giá trị hiện tại (không lịch sử). Bảng riêng, KHÔNG nằm trong EmployeePersonal.
+model EmployeeTaxInsurance {
+  employeeId            String   @id @db.VarChar(30)
+  employee              Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  /// MST cá nhân.
+  taxCode               String?  @db.VarChar(20)
+  dependents            Int      @default(0)
+  /// Số sổ BHXH.
+  socialInsuranceNumber String?  @db.VarChar(20)
+  /// Mức lương đóng BH (VND).
+  insuranceSalary       BigInt?
+  updatedById           String?  @db.VarChar(30)
+  updatedBy             User?    @relation("EmployeeTaxInsuranceEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt             DateTime @updatedAt @db.Timestamptz()
+
+  @@map("hr_employee_tax_insurance")
+}
+
+enum HrAccessAction {
+  VIEW
+  EDIT
+  EXPORT
+}
+
+enum HrAccessResult {
+  ALLOWED
+  DENIED
+}
+
+/// Nhật ký truy cập nhóm trường lương / thuế / BH. KHÔNG lưu giá trị lương / MST. employeeId không khoá ngoại (giữ log khi xoá NV).
+model HrAccessLog {
+  id          String         @id @default(cuid(2)) @db.VarChar(30)
+  createdAt   DateTime       @default(now()) @db.Timestamptz()
+  actorUserId String?        @db.VarChar(30)
+  actor       User?          @relation("HrAccessLogActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  action      HrAccessAction
+  /// SALARY | TAX_INSURANCE | EMPLOYEE_LIST — nhóm dữ liệu bị đụng (mã cố định trong code, không phải chữ tự do).
+  section     String         @db.VarChar(30)
+  /// Hồ sơ NV (VIEW / EDIT). EXPORT: null.
+  employeeId  String?        @db.VarChar(30)
+  /// EXPORT: số dòng đã xuất.
+  rowCount    Int?
+  result      HrAccessResult
+
+  @@index([createdAt])
+  @@index([employeeId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@map("hr_access_log")
 }

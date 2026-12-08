@@ -1,13 +1,14 @@
 import { cache } from "react";
 import { db } from "@/lib/db";
-import { PERMISSIONS, type PermissionKey } from "@/lib/rbac/catalog";
+import type { PermissionKey } from "@/lib/rbac/catalog";
+import { hasPermission, permissionKeysOf, type UserGrants } from "@/lib/rbac/permission-model";
 
 /**
- * Tính quyền hiệu lực của 1 user (server-only). ADMIN luôn full access:
- * enum User.role === "ADMIN" HOẶC được gán role có isAdmin → trả "ALL" (bypass).
- * Cache theo request (React cache) để tránh query N lần trong cùng 1 request.
+ * Quyền của 1 user (server-only): cờ admin + key quyền của mọi role được gán. Cache theo request (React cache) để tránh query N lần.
+ * ADMIN (enum User.role === "ADMIN" HOẶC role isAdmin) có mọi quyền THƯỜNG; quyền "chỉ gán" (EXPLICIT_ONLY_PERMISSIONS — lương,
+ * OGS-68) admin không tự có (luật ở permission-model.ts).
  */
-export const getEffectivePermissions = cache(async (userId: string): Promise<Set<string> | "ALL"> => {
+export const getUserGrants = cache(async (userId: string): Promise<UserGrants> => {
   const user = await db.user.findUnique({
     where: { id: userId },
     select: {
@@ -24,30 +25,37 @@ export const getEffectivePermissions = cache(async (userId: string): Promise<Set
       },
     },
   });
-  if (!user) return new Set();
-  if (user.role === "ADMIN" || user.roleAssignments.some((a) => a.role.isAdmin)) return "ALL";
-
-  const set = new Set<string>();
+  if (!user) return { isAdmin: false, isSystem: false, keys: new Set() };
+  const keys = new Set<string>();
   for (const a of user.roleAssignments) {
-    for (const rp of a.role.rolePermissions) set.add(rp.permission.key);
+    for (const rp of a.role.rolePermissions) keys.add(rp.permission.key);
   }
-  return set;
+  return {
+    isAdmin: user.role === "ADMIN" || user.roleAssignments.some((a) => a.role.isAdmin),
+    isSystem: user.role === "SYSTEM",
+    keys,
+  };
 });
 
-/** user có quyền `perm` không? (admin → luôn true). Pure, KHÔNG throw — dùng cho UI/điều kiện. */
+/**
+ * Quyền hiệu lực kiểu cũ: admin → "ALL", còn lại → tập key. CHÚ Ý: "ALL" KHÔNG gồm quyền lương — kiểm quyền lương luôn qua can().
+ */
+export const getEffectivePermissions = cache(async (userId: string): Promise<Set<string> | "ALL"> => {
+  const grants = await getUserGrants(userId);
+  return grants.isAdmin ? "ALL" : new Set(grants.keys);
+});
+
+/** user có quyền `perm` không? (admin → true, trừ quyền "chỉ gán" như lương). Pure, KHÔNG throw — dùng cho UI/điều kiện. */
 export async function can(userId: string, perm: PermissionKey): Promise<boolean> {
-  const eff = await getEffectivePermissions(userId);
-  return eff === "ALL" || eff.has(perm);
+  return hasPermission(await getUserGrants(userId), perm);
 }
 
-/** Danh sách key quyền hiệu lực để gate UI. admin → trả mọi key trong catalog. */
+/** Danh sách key quyền hiệu lực để gate UI (admin → mọi key thường trong catalog). */
 export async function getMyPermissionKeys(userId: string): Promise<PermissionKey[]> {
-  const eff = await getEffectivePermissions(userId);
-  if (eff === "ALL") return PERMISSIONS.map((p) => p.key);
-  return PERMISSIONS.map((p) => p.key).filter((k) => eff.has(k));
+  return permissionKeysOf(await getUserGrants(userId));
 }
 
 /** Admin hệ thống: enum User.role ADMIN hoặc được gán role có isAdmin (cùng luật bypass của `can`). Dùng cho việc CHỈ admin làm (Cài đặt giao diện — OGS-9). */
 export async function isAdminUser(userId: string): Promise<boolean> {
-  return (await getEffectivePermissions(userId)) === "ALL";
+  return (await getUserGrants(userId)).isAdmin;
 }

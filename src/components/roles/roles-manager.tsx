@@ -16,6 +16,7 @@ import { useLeaveGuard } from "@/components/permissions/use-leave-guard";
 import { useRoleDrafts } from "@/components/permissions/use-role-drafts";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
+import { EXPLICIT_ONLY_PERMISSIONS } from "@/lib/rbac/catalog";
 import { GLOBAL_MATRIX_LEGEND, GLOBAL_MODULE_ICONS, GLOBAL_SUMMARY_HIGHLIGHTS, globalMatrixGroups, globalMatrixRules, menuCountPhrase } from "./global-matrix-config";
 import { RoleCreateDialog } from "./role-create-dialog";
 import { UserRoleAssignment, type AssignableUser } from "./user-role-assignment";
@@ -79,6 +80,7 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
     key: role.id,
     name: role.name,
     locked: role.isAdmin,
+    lockedExcludes: role.isAdmin ? EXPLICIT_ONLY_PERMISSIONS : undefined,
     subtitle: `${role.userCount} người`,
     color: colors.get(role.id) ?? FALLBACK_ROLE_COLOR,
     badge: role.isSystem ? "Hệ thống" : undefined,

@@ -60,3 +60,17 @@ CREATE TRIGGER "work_item_sprint_track"
 -- Server đã kiểm (src/actions/hr-employees.ts); index này chặn nốt 2 lượt lưu cùng lúc. db push không tạo được index một phần.
 CREATE UNIQUE INDEX IF NOT EXISTS "hr_channel_assignment_owner_uq"
   ON "hr_channel_assignment" ("channelId", "industryId") WHERE "role" = 'OWNER';
+
+-- ── Lương nhân viên (OGS-68): dòng lương chỉ THÊM, không sửa ──────────────────
+-- App không có lệnh sửa dòng lương (src/actions/hr-salary.ts chỉ thêm dòng hiệu lực mới); trigger chặn nốt mọi lệnh UPDATE đổi
+-- giá trị. Chỉ bắt các cột giá trị — "createdById" vẫn được SetNull khi xoá User. Xoá NV vẫn xoá dòng theo cascade.
+CREATE OR REPLACE FUNCTION "hr_employee_salary_append_only"() RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION 'hr_employee_salary: dòng lương chỉ được thêm, không được sửa (OGS-68)';
+END $$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS "hr_employee_salary_append_only" ON "hr_employee_salary";
+CREATE TRIGGER "hr_employee_salary_append_only"
+  BEFORE UPDATE OF "employeeId", "effectiveFrom", "baseSalary", "phoneAllowance", "travelAllowance", "mealAllowance", "gross", "reason", "createdAt"
+  ON "hr_employee_salary"
+  FOR EACH ROW EXECUTE FUNCTION "hr_employee_salary_append_only"();

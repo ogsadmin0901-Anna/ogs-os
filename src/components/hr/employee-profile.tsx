@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { EmployeeAvatar, StatusBadge } from "@/components/hr/hr-ui";
 import { ContractsTab } from "@/components/hr/contracts-tab";
+import { SalaryTab } from "@/components/hr/salary-tab";
 import {
   ASSIGNMENT_ROLE_LABEL,
   formatDay,
@@ -18,9 +19,9 @@ import type { EmployeeDetail, PersonRef } from "@/lib/hr/queries";
 import { cn } from "@/lib/utils";
 
 // S2 — Hồ sơ nhân viên (OGS-13): 6 tab. Tab Cá nhân / Hợp đồng & tài liệu / Lịch sử chỉ có khi server trả dữ liệu đó (hr.manage hoặc
-// chính chủ) — không có quyền thì ẩn hẳn, không hiện tab rỗng. Chỉ hr.manage sửa được.
+// chính chủ) — không có quyền thì ẩn hẳn, không hiện tab rỗng. Chỉ hr.manage sửa được. Tab "Lương" (OGS-68): chỉ quyền hr.salary.
 
-type TabKey = "overview" | "work" | "assignments" | "personal" | "contracts" | "history";
+type TabKey = "overview" | "work" | "assignments" | "personal" | "contracts" | "history" | "salary";
 
 const day = (ymd: string | null | undefined) => (ymd ? formatDay(parseYmd(ymd)) : "—");
 
@@ -96,7 +97,18 @@ function personalValue(field: PersonalField, value: string | null): string {
   return value;
 }
 
-export function EmployeeProfile({ detail, canManage }: { detail: EmployeeDetail; canManage: boolean }) {
+export function EmployeeProfile({
+  detail,
+  canManage,
+  canSalary,
+  initialTab,
+}: {
+  detail: EmployeeDetail;
+  canManage: boolean;
+  /** Quyền lương hr.salary (OGS-68) — không có thì không có tab, không có tên trường. Server vẫn kiểm lại khi tải. */
+  canSalary: boolean;
+  initialTab?: "salary";
+}) {
   const tabs: { key: TabKey; label: string }[] = [
     { key: "overview", label: "Tổng quan" },
     { key: "work", label: "Công việc" },
@@ -104,8 +116,9 @@ export function EmployeeProfile({ detail, canManage }: { detail: EmployeeDetail;
     ...(detail.personal ? [{ key: "personal" as const, label: "Cá nhân" }] : []),
     ...(detail.contracts ? [{ key: "contracts" as const, label: "Hợp đồng & tài liệu" }] : []),
     ...(detail.history ? [{ key: "history" as const, label: "Lịch sử thay đổi" }] : []),
+    ...(canSalary ? [{ key: "salary" as const, label: "Lương" }] : []),
   ];
-  const [tab, setTab] = useState<TabKey>("overview");
+  const [tab, setTab] = useState<TabKey>(initialTab && canSalary ? initialTab : "overview");
   const ownersCount = detail.assignments.filter((a) => a.role === "OWNER").length;
 
   return (
@@ -288,6 +301,8 @@ export function EmployeeProfile({ detail, canManage }: { detail: EmployeeDetail;
         {tab === "contracts" && detail.contracts && (
           <ContractsTab employeeId={detail.id} contracts={detail.contracts} canManage={canManage} />
         )}
+
+        {tab === "salary" && canSalary && <SalaryTab employeeId={detail.id} />}
 
         {tab === "history" && detail.history && (
           <Section title="Lịch sử thay đổi">

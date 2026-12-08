@@ -24,9 +24,12 @@ import {
   type EmployeeListFilters,
 } from "@/lib/hr/hr-model";
 import type { CatalogOptions, EmployeeRow } from "@/lib/hr/queries";
+import { SALARY_FIELD_LABEL, TAX_FIELD_LABEL } from "@/lib/hr/salary-model";
+import type { SalaryExportColumns } from "@/lib/hr/salary-model";
 
-// S1 — Danh sách nhân viên (OGS-13). Server lọc theo quyền (listEmployees); nút Thêm / Xuất Excel / lọc loại HĐ / NV nghỉ việc
-// chỉ hiện cho hr.manage (server vẫn kiểm lại).
+// S1 — Danh sách nhân viên (OGS-13). Server lọc theo quyền (listEmployees); nút Thêm / lọc loại HĐ / NV nghỉ việc chỉ hiện cho
+// hr.manage, Xuất Excel cho hr.manage hoặc quyền lương (server vẫn kiểm lại). Lưới KHÔNG có cột lương; file xuất có cột lương chỉ khi
+// server trả kèm (người xuất có quyền lương — OGS-68).
 
 const ALL = "all";
 
@@ -67,11 +70,52 @@ function DepartmentCell({ row }: { row: EmployeeRow }) {
   );
 }
 
+const SALARY_EXPORT_HEADER = [
+  `${SALARY_FIELD_LABEL.effectiveFrom} (lương hiện hành)`,
+  SALARY_FIELD_LABEL.baseSalary,
+  SALARY_FIELD_LABEL.phoneAllowance,
+  SALARY_FIELD_LABEL.travelAllowance,
+  SALARY_FIELD_LABEL.mealAllowance,
+  SALARY_FIELD_LABEL.gross,
+  TAX_FIELD_LABEL.taxCode,
+  TAX_FIELD_LABEL.dependents,
+  TAX_FIELD_LABEL.socialInsuranceNumber,
+  TAX_FIELD_LABEL.insuranceSalary,
+];
+const SALARY_EXPORT_WIDTHS = [16, 16, 14, 14, 12, 16, 16, 10, 16, 16];
+
+/** Ô lương của 1 NV (số giữ dạng số để Excel cộng được; chưa có → ô trống). */
+function salaryExportCells(c: SalaryExportColumns | undefined): (string | number)[] {
+  if (!c) return SALARY_EXPORT_HEADER.map(() => "");
+  const n = (v: number | null) => (v == null ? "" : v);
+  return [
+    c.effectiveFrom ? formatDay(parseYmd(c.effectiveFrom)) : "",
+    n(c.baseSalary),
+    n(c.phoneAllowance),
+    n(c.travelAllowance),
+    n(c.mealAllowance),
+    n(c.gross),
+    c.taxCode ?? "",
+    n(c.dependents),
+    c.socialInsuranceNumber ?? "",
+    n(c.insuranceSalary),
+  ];
+}
+
 function channelText(row: EmployeeRow): string {
   return row.assignments.map((a) => `${a.channelName} × ${a.industryName} (${ASSIGNMENT_ROLE_LABEL[a.role]})`).join(", ");
 }
 
-export function EmployeeList({ canManage, catalogs }: { canManage: boolean; catalogs: CatalogOptions }) {
+export function EmployeeList({
+  canManage,
+  canExport,
+  catalogs,
+}: {
+  canManage: boolean;
+  /** hr.manage hoặc quyền lương (OGS-68) — server vẫn kiểm lại. */
+  canExport: boolean;
+  catalogs: CatalogOptions;
+}) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
@@ -160,7 +204,7 @@ export function EmployeeList({ canManage, catalogs }: { canManage: boolean; cata
   async function handleExport() {
     setExporting(true);
     try {
-      const rows = await exportEmployees(activeFilters);
+      const { rows, salary } = await exportEmployees(activeFilters);
       if (rows.length === 0) {
         toast.info("Không có nhân viên nào khớp bộ lọc");
         return;
@@ -178,6 +222,8 @@ export function EmployeeList({ canManage, catalogs }: { canManage: boolean; cata
         "Trạng thái",
         "Loại HĐ",
         "Ngày vào làm",
+        // Cột lương (OGS-68): chỉ khi server trả `salary` (người xuất có quyền lương).
+        ...(salary ? SALARY_EXPORT_HEADER : []),
       ];
       const body = rows.map((r) => [
         r.code ?? "",
@@ -192,11 +238,12 @@ export function EmployeeList({ canManage, catalogs }: { canManage: boolean; cata
         EMPLOYEE_STATUS_LABEL[r.status],
         r.contractType ? CONTRACT_TYPE_LABEL[r.contractType] : "",
         r.startDate ? formatDay(parseYmd(r.startDate)) : "",
+        ...(salary ? salaryExportCells(salary[r.id]) : []),
       ]);
       const d = new Date();
       const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
       await downloadXlsx(`nhan-vien_${stamp}.xlsx`, [
-        { name: "Nhân viên", rows: [header, ...body], widths: [10, 26, 28, 20, 14, 22, 28, 24, 40, 12, 14, 14] },
+        { name: "Nhân viên", rows: [header, ...body], widths: [10, 26, 28, 20, 14, 22, 28, 24, 40, 12, 14, 14, ...(salary ? SALARY_EXPORT_WIDTHS : [])] },
       ]);
       toast.success(`Đã xuất ${rows.length} nhân viên`);
     } catch (err) {
@@ -220,7 +267,7 @@ export function EmployeeList({ canManage, catalogs }: { canManage: boolean; cata
           />
         </div>
         <div className="ml-auto flex items-center gap-2">
-          {canManage && (
+          {canExport && (
             <Button variant="outline" size="sm" onClick={handleExport} disabled={exporting || loading}>
               <Download className="size-4" aria-hidden /> {exporting ? "Đang xuất…" : "Xuất Excel"}
             </Button>

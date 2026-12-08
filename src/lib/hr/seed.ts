@@ -4,15 +4,17 @@ import { humanUserWhere } from "@/lib/system-users";
 import { SEED_CHANNELS, SEED_INDUSTRIES, normalizeEmail, seedWorkEmail } from "@/lib/hr/hr-model";
 
 // Nạp dữ liệu Nhân sự lần đầu (OGS-13 mục 6). Chạy lại an toàn — không tạo trùng, không xoá, không đè chỉnh sửa của HR:
-//  1. Quyền hr.manage + vai trò "HR Admin" (như seedRbac — vai trò chưa có quyền nào thì cấp hr.manage).
+//  1. Quyền hr.manage / hr.salary + vai trò "HR Admin" / "HR" / "CEO" (như seedRbac — vai trò chưa có quyền nào thì cấp quyền
+//     mặc định ở DEFAULT_ROLE_GRANTS). Không gán vai trò cho ai.
 //  2. Ngành hàng FMCG / Beauty / Remaining và kênh Shopee / Tiktok / FB / Website / Zalo — CHỈ khi danh mục còn trống
 //     (HR xoá / đổi tên sau đó thì lần chạy sau không thêm lại).
 //  3. Hồ sơ NV cho mọi User người thật đang hoạt động (bỏ bot / tài khoản hệ thống / tài khoản bị khoá) chưa có hồ sơ:
 //     họ tên + email lấy từ User, trạng thái Đang làm, mã NV để trống. Email đã có hồ sơ khác (chưa gắn tài khoản) → gắn hồ sơ đó.
 // Không import db / "server-only": dùng được ở prisma/seed.ts (script) lẫn server (ensureHrSeeded — src/lib/hr/access.ts).
 
-const HR_PERMISSION = "hr.manage";
-const HR_ROLE_KEY = "hr_admin";
+/** Quyền + vai trò Nhân sự tự nạp: hr.manage + "HR Admin" (OGS-13), hr.salary + "HR" / "CEO" (OGS-68). */
+const HR_PERMISSIONS = ["hr.manage", "hr.salary"] as const;
+const HR_ROLE_KEYS = ["hr_admin", "hr", "ceo"] as const;
 
 export interface HrSeedResult {
   industries: number;
@@ -22,21 +24,31 @@ export interface HrSeedResult {
 }
 
 async function seedHrRbac(db: PrismaClient): Promise<void> {
-  const perm = PERMISSIONS.find((p) => p.key === HR_PERMISSION)!;
-  const permission = await db.permission.upsert({
-    where: { key: perm.key },
-    create: { key: perm.key, module: perm.module, label: perm.label },
-    update: {},
-  });
-  const def = SYSTEM_ROLES.find((r) => r.key === HR_ROLE_KEY)!;
-  const role = await db.role.upsert({
-    where: { key: def.key },
-    create: { key: def.key, name: def.name, description: def.description, isAdmin: false, isSystem: true, sortOrder: def.sortOrder },
-    update: {},
-  });
-  const has = await db.rolePermission.count({ where: { roleId: role.id } });
-  if (has === 0 && DEFAULT_ROLE_GRANTS[HR_ROLE_KEY]?.includes(HR_PERMISSION)) {
-    await db.rolePermission.createMany({ data: [{ roleId: role.id, permissionId: permission.id }], skipDuplicates: true });
+  const permIds = new Map<string, string>();
+  for (const key of HR_PERMISSIONS) {
+    const perm = PERMISSIONS.find((p) => p.key === key)!;
+    const permission = await db.permission.upsert({
+      where: { key: perm.key },
+      create: { key: perm.key, module: perm.module, label: perm.label },
+      update: {},
+    });
+    permIds.set(key, permission.id);
+  }
+  for (const roleKey of HR_ROLE_KEYS) {
+    const def = SYSTEM_ROLES.find((r) => r.key === roleKey)!;
+    const role = await db.role.upsert({
+      where: { key: def.key },
+      create: { key: def.key, name: def.name, description: def.description, isAdmin: false, isSystem: true, sortOrder: def.sortOrder },
+      update: {},
+    });
+    // Như seedRbac: chỉ cấp quyền mặc định khi vai trò chưa có quyền nào (không đè chỉnh sửa ở /roles). KHÔNG gán vai trò cho ai.
+    // Vai trò tự tạo trùng key (isSystem = false) không phải của seed → không tự cấp (tránh tự mở quyền lương cho role sẵn có).
+    if (!role.isSystem || (await db.rolePermission.count({ where: { roleId: role.id } })) > 0) continue;
+    const data = (DEFAULT_ROLE_GRANTS[roleKey] ?? [])
+      .map((key) => permIds.get(key))
+      .filter((id): id is string => !!id)
+      .map((permissionId) => ({ roleId: role.id, permissionId }));
+    if (data.length) await db.rolePermission.createMany({ data, skipDuplicates: true });
   }
 }
 

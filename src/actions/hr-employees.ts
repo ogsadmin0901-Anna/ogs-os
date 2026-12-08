@@ -48,6 +48,8 @@ import {
 import { loadDepartmentParents, loadEmployeeRows, type EmployeeRow } from "@/lib/hr/queries";
 import { departmentNamesText, normalizeSecondaryDepartments } from "@/lib/hr/org-model";
 import { syncEmployeeDepartments } from "@/lib/hr/org-server";
+import { canAccessSalary, loadSalaryExport, logHrAccess } from "@/lib/hr/salary-server";
+import type { SalaryExportColumns } from "@/lib/hr/salary-model";
 
 // Nhân sự (OGS-13): danh sách S1, xuất Excel, thêm / sửa NV (S3), hợp đồng. Mỗi hàm tự kiểm quyền (lib/hr/access):
 // xem danh sách = mọi người đăng nhập (NV nghỉ việc / loại HĐ chỉ hr.manage); còn lại cần hr.manage.
@@ -92,10 +94,22 @@ export async function listEmployees(input: { filters?: EmployeeListFilters; page
   };
 }
 
-/** Xuất Excel (hr.manage): ĐÚNG các dòng đang lọc (mọi trang). Client ghi file .xlsx. */
-export async function exportEmployees(filters: EmployeeListFilters): Promise<EmployeeRow[]> {
-  const { viewer } = await requireHrManage();
-  return filteredRows(cleanFilters(filters), viewer);
+/**
+ * Xuất Excel (hr.manage, hoặc quyền lương hr.salary): ĐÚNG các dòng đang lọc (mọi trang). Client ghi file .xlsx.
+ * `salary` (lương hiện hành + thuế / BH — OGS-68) CHỈ có khi người xuất có quyền lương, kèm 1 dòng log XUẤT (số dòng, không số tiền).
+ * Không có quyền lương: không có khoá `salary` → file không có cột lương.
+ */
+export async function exportEmployees(
+  filters: EmployeeListFilters,
+): Promise<{ rows: EmployeeRow[]; salary?: Record<string, SalaryExportColumns> }> {
+  const { session, viewer } = await requireHrViewer();
+  const withSalary = await canAccessSalary(session.user.id);
+  if (!viewer.canManage && !withSalary) throw new ActionError(HR_MSG.forbidden);
+  const rows = await filteredRows(cleanFilters(filters), viewer);
+  if (!withSalary) return { rows };
+  const salary = await loadSalaryExport(rows.map((r) => r.id));
+  await logHrAccess({ actorUserId: session.user.id, action: "EXPORT", section: "EMPLOYEE_LIST", rowCount: rows.length, result: "ALLOWED" });
+  return { rows, salary };
 }
 
 /** Kiểm trùng khi rời ô (bước 1 của form): mã NV / email công việc đã có ở hồ sơ khác → câu lỗi, không trùng → null. */

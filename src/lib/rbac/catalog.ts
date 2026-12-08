@@ -61,9 +61,21 @@ export const PERMISSIONS = [
     module: "hr",
     label: "Quản lý nhân sự: thêm / sửa hồ sơ NV, xem thông tin cá nhân & hợp đồng, NV nghỉ việc, xuất Excel, danh mục",
   },
+  // Lương (OGS-68) — KHÔNG đi theo luật "Admin có mọi quyền": chỉ ai được gán role có quyền này (mặc định "HR", "CEO").
+  {
+    key: "hr.salary",
+    module: "hr",
+    label: "Xem / sửa lương, phụ cấp, thuế & bảo hiểm của NV, xuất Excel kèm lương (Admin không tự có — phải gán role)",
+  },
 ] as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
+
+/**
+ * Quyền CHỈ có khi role được gán thật sự mang quyền đó — Admin (enum ADMIN / role isAdmin) KHÔNG tự có, tài khoản hệ thống (bot)
+ * không bao giờ có (OGS-68: lương chỉ HR / CEO, không mở cho API / MCP). Kiểm ở can() (src/lib/rbac/can.ts).
+ */
+export const EXPLICIT_ONLY_PERMISSIONS: ReadonlySet<PermissionKey> = new Set<PermissionKey>(["hr.salary"]);
 
 /** Thứ tự + nhãn module (= tên menu) để nhóm trong UI ma trận. */
 export const PERMISSION_MODULES: { key: string; label: string }[] = [
@@ -88,6 +100,9 @@ export const SYSTEM_ROLES: { key: string; name: string; description: string; isA
   { key: "operation", name: "Operation", description: "Vận hành", isAdmin: false, sortOrder: 4 },
   // Không map từ enum User.role — gán tay ở /roles (OGS-13).
   { key: "hr_admin", name: "HR Admin", description: "Quản lý hồ sơ nhân sự và danh mục", isAdmin: false, sortOrder: 5 },
+  // OGS-68: 2 role mang quyền lương (hr.salary). Không tự gán cho ai — gán tay ở /roles. Phòng ban độc lập với role.
+  { key: "hr", name: "HR", description: "Nhân sự: quản lý hồ sơ NV + xem / sửa lương, thuế & bảo hiểm", isAdmin: false, sortOrder: 6 },
+  { key: "ceo", name: "CEO", description: "Giám đốc: quản lý hồ sơ NV + xem / sửa lương, thuế & bảo hiểm", isAdmin: false, sortOrder: 7 },
 ];
 
 /** Map enum UserRole hiện tại → key system role (backfill UserRoleAssignment). */
@@ -126,6 +141,8 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "products.view",
   ],
   hr_admin: ["hr.manage"],
+  hr: ["hr.manage", "hr.salary"],
+  ceo: ["hr.manage", "hr.salary"],
   operation: [
     "spaces.create",
     "goals.edit_own",
