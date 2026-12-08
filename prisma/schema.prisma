@@ -354,6 +354,10 @@ model Space {
   leadSources     CrmLeadSource[]
   campaigns       CrmCampaign[]
   campaignReasons CrmCampaignReason[]
+  // OGS-57: danh mục Ngành, Trạng thái hồ sơ khách + bộ đếm mã CUS.
+  crmIndustries      CrmIndustry[]
+  crmProfileStatuses CrmProfileStatus[]
+  crmCodeCounters    CrmCodeCounter[]
   sheets SpaceSheet[]
 }
 
@@ -3695,8 +3699,22 @@ model CrmCustomer {
   space        Space          @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   ownerId      String?        @db.VarChar(30)
   owner        User?          @relation("CustomerOwner", fields: [ownerId], references: [id])
-  /// Mã khách KH000001 (SalesCounter key "customer"). Null chỉ với khách cũ chưa backfill.
+  /// Mã khách. OGS-57: khách mới nhận CUS001… từ bộ đếm crm_code_counter (key "CUS", chỉ tăng, không dùng lại);
+  /// khách cũ giữ mã KH000001… Không ai sửa được mã.
   code         String?        @db.VarChar(20)
+  /// Mã cũ (OGS-57) — nhập tự do (vd KH000123 từ hệ thống cũ), tìm được ở ô tìm kiếm. Không bắt buộc duy nhất.
+  legacyCode   String?        @db.VarChar(50)
+  /// Tên chuẩn hoá (OGS-57): bỏ khoảng trắng đầu / cuối, gộp khoảng trắng, chữ thường — src/lib/crm/customer-name.ts.
+  /// Dùng chặn trùng tên khi tạo / đổi tên / nhập file. KHÔNG unique (khách cũ có thể đã trùng). File SQL
+  /// prisma/sql/2026-12-08-ogs57-crm-customer-cus.sql điền cho khách cũ.
+  normalizedName String         @default("") @db.VarChar(200)
+  /// Ngành (OGS-57) — danh mục Cài đặt CRM → Ngành. Null = chưa chọn.
+  industryId   String?        @db.VarChar(30)
+  industry     CrmIndustry?   @relation(fields: [industryId], references: [id], onDelete: SetNull)
+  /// Trạng thái hồ sơ (OGS-57, Pipeline Stage): Pitching / Dealing contract / … — chọn tự do, không có luật chuyển.
+  /// Bắt buộc khi tạo mới (mặc định Pitching); khách cũ được null (hiện "—").
+  profileStatusId String?           @db.VarChar(30)
+  profileStatus   CrmProfileStatus? @relation(fields: [profileStatusId], references: [id], onDelete: SetNull)
   /// Nguồn lead gốc của khách.
   leadSourceId String?        @db.VarChar(30)
   leadSource   CrmLeadSource? @relation(fields: [leadSourceId], references: [id], onDelete: SetNull)
@@ -3750,6 +3768,10 @@ model CrmCustomer {
 
   @@unique([spaceId, code])
   @@index([spaceId])
+  @@index([spaceId, normalizedName])
+  @@index([spaceId, legacyCode])
+  @@index([industryId])
+  @@index([profileStatusId])
   @@index([customerStageId])
   @@index([customerGroupId])
   @@index([leadSourceId])
@@ -3774,6 +3796,54 @@ model CrmCustomerStage {
   @@unique([spaceId, name])
   @@index([spaceId, order])
   @@map("crm_customer_stage")
+}
+
+/// Danh mục Ngành của khách (OGS-57) — theo space CRM, làm theo Nhóm khách / Nguồn lead: tên, thứ tự, đang dùng / ẩn.
+model CrmIndustry {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  spaceId   String   @db.VarChar(30)
+  space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(100)
+  order     Int      @default(0)
+  /// false = ngừng dùng: ẩn khỏi ô chọn, khách cũ vẫn giữ.
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  customers CrmCustomer[]
+
+  @@unique([spaceId, name])
+  @@index([spaceId, order])
+  @@map("crm_industry")
+}
+
+/// Danh mục Trạng thái hồ sơ khách (OGS-57, Pipeline Stage) — khác Stage khách hàng (crm_customer_stage, giữ nguyên).
+model CrmProfileStatus {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  spaceId   String   @db.VarChar(30)
+  space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(100)
+  order     Int      @default(0)
+  /// false = ngừng dùng: ẩn khỏi ô chọn, khách cũ vẫn giữ.
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  customers CrmCustomer[]
+
+  @@unique([spaceId, name])
+  @@index([spaceId, order])
+  @@map("crm_profile_status")
+}
+
+/// Bộ đếm mã của space (OGS-57): key "CUS" → số CUS đã cấp gần nhất. Chỉ tăng; xoá khách không trả số về.
+model CrmCodeCounter {
+  spaceId   String   @db.VarChar(30)
+  space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  key       String   @db.VarChar(20)
+  value     Int      @default(0)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz()
+
+  @@id([spaceId, key])
+  @@map("crm_code_counter")
 }
 
 model CrmCustomerGroup {

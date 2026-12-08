@@ -10,6 +10,7 @@ import { assertSpaceAccess, canAccessSpace, securityLevelWhere } from "@/lib/aut
 import { parseInput } from "@/lib/validations/goal";
 import { requireSales } from "@/lib/sales/access";
 import type { LeadPhase } from "@/lib/crm/lead-phase";
+import { ensureCustomerCatalogs } from "@/lib/crm/customer-catalogs-db";
 
 // Khai thác lead (docs/specs/CRM-lead-dashboard.md): danh mục Nguồn lead của space CRM + danh mục chọn cho
 // form khách / deal / bộ lọc dashboard. Sản phẩm = Product line (Product, dùng chung toàn hệ thống).
@@ -35,9 +36,12 @@ export interface LeadOptions {
   stages: { id: string; name: string; color: string; phase: LeadPhase }[];
   /** Nhóm khách hàng (EXC-2176) — cả nhóm ngừng dùng (ô chọn chỉ hiện nhóm đang dùng + nhóm khách đang ở). */
   customerGroups: { id: string; name: string; active: boolean }[];
+  /** OGS-57: Ngành + Trạng thái hồ sơ — cả mục đã ẩn (ô chọn chỉ hiện mục đang dùng + mục khách đang giữ). */
+  industries: { id: string; name: string; active: boolean }[];
+  profileStatuses: { id: string; name: string; active: boolean }[];
 }
 
-const EMPTY_OPTIONS: LeadOptions = { sources: [], products: [], stages: [], customerGroups: [] };
+const EMPTY_OPTIONS: LeadOptions = { sources: [], products: [], stages: [], customerGroups: [], industries: [], profileStatuses: [] };
 const PRODUCT_OPTIONS_MAX = 2000;
 
 /** Danh mục chọn — thành viên space CRM; space khác / không phải thành viên → rỗng. */
@@ -46,7 +50,9 @@ export async function getLeadOptions(spaceId: string): Promise<LeadOptions> {
   if (!(await canAccessSpace(session, spaceId, "read"))) return EMPTY_OPTIONS;
   const space = await db.space.findUnique({ where: { id: spaceId }, select: { type: true } });
   if (space?.type !== "CRM") return EMPTY_OPTIONS;
-  const [sources, products, stages, customerGroups] = await Promise.all([
+  await ensureCustomerCatalogs(spaceId);
+  const catalogArgs = { where: { spaceId }, select: { id: true, name: true, active: true }, orderBy: [{ order: "asc" as const }, { name: "asc" as const }] };
+  const [sources, products, stages, customerGroups, industries, profileStatuses] = await Promise.all([
     db.crmLeadSource.findMany({
       where: { spaceId },
       select: { id: true, name: true, color: true, active: true },
@@ -59,8 +65,10 @@ export async function getLeadOptions(spaceId: string): Promise<LeadOptions> {
       orderBy: { order: "asc" },
     }),
     db.crmCustomerGroup.findMany({ where: { spaceId }, select: { id: true, name: true, active: true }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
+    db.crmIndustry.findMany(catalogArgs),
+    db.crmProfileStatus.findMany(catalogArgs),
   ]);
-  return { sources, products, stages, customerGroups };
+  return { sources, products, stages, customerGroups, industries, profileStatuses };
 }
 
 // ========== Nguồn lead (Settings) ==========

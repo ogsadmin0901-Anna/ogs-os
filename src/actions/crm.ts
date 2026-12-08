@@ -14,7 +14,11 @@ import {
   loadCustomerPolicy,
 } from "@/lib/crm/customer-access";
 import { customerDeniedMessage, defaultCustomerOwner } from "@/lib/crm/customer-permissions";
-import { nextCode } from "@/lib/crm/codes";
+import { nextCustomerCode } from "@/lib/crm/codes";
+import { duplicateNameMessage, nameKeyChanged, normalizeCustomerName } from "@/lib/crm/customer-name";
+import { findCustomerNameConflict, lockCustomerNames } from "@/lib/crm/customer-name-db";
+import { defaultProfileStatusFor } from "@/lib/crm/customer-catalogs-db";
+import { CATALOG_LABELS, CUSTOMER_INDUSTRY_FIELD, CUSTOMER_PROFILE_STATUS_FIELD, type CustomerCatalogKind } from "@/lib/crm/customer-catalog-model";
 import { parseInput } from "@/lib/validations/goal";
 import { asLogValue, CUSTOMER_FIELDS, customerCreateSchema, customerExtrasSchema, customerPatchSchema, toCustomerPatch } from "@/lib/crm/customer-patch";
 import {
@@ -121,15 +125,19 @@ async function canReadSpace(spaceId: unknown): Promise<AuthSession | null> {
   return (await canAccessSpace(session, spaceId, "read")) ? session : null;
 }
 
+/**
+ * Khách của space. `search` (OGS-57): tên, mã KH (CUS / KH), Mã cũ, công ty, email, SĐT — không phân biệt hoa thường.
+ * Trang Khách hàng nạp cả danh sách 1 lần rồi tìm / lọc / view ở trình duyệt (src/lib/crm/customer-list-filter.ts — cùng
+ * luật tìm); số deal mở, việc tới hạn, tương tác gần nhất gộp theo khách ở getCustomerListMetrics (không truy vấn từng dòng).
+ */
 export async function getCustomers(spaceId: string, filters?: { search?: string; tag?: string }) {
   const session = await canReadSpace(spaceId);
   if (!session) return [];
   const where: Record<string, unknown> = { spaceId };
-  if (filters?.search) where.OR = [
-    { name: { contains: filters.search, mode: "insensitive" } },
-    { email: { contains: filters.search, mode: "insensitive" } },
-    { company: { contains: filters.search, mode: "insensitive" } },
-  ];
+  const search = typeof filters?.search === "string" ? filters.search.trim().slice(0, 200) : "";
+  if (search) where.OR = (["name", "code", "legacyCode", "company", "email", "phone"] as const).map((field) => ({
+    [field]: { contains: search, mode: "insensitive" },
+  }));
   if (filters?.tag) where.tags = { contains: filters.tag };
 
   const rows = await db.crmCustomer.findMany({
@@ -154,24 +162,77 @@ async function assertCustomerRefs(spaceId: string, patch: { leadSourceId?: strin
   if (patch.leadSourceId) await assertOptionalSameSpaceFk(spaceId, "crmLeadSource", patch.leadSourceId);
 }
 
+/**
+ * Mục danh mục (Ngành / Trạng thái hồ sơ) chọn cho khách: phải thuộc space và đang dùng (mục đã ẩn chỉ còn giữ cho khách
+ * đang có). Trả id + tên để ghi lịch sử.
+ */
+async function loadActiveCatalogItem(kind: CustomerCatalogKind, spaceId: string, id: string): Promise<{ id: string; name: string }> {
+  const itemId = assertId(id, CATALOG_LABELS[kind].title);
+  const args = { where: { id: itemId, spaceId }, select: { id: true, name: true, active: true } };
+  const item = kind === "industry" ? await db.crmIndustry.findFirst(args) : await db.crmProfileStatus.findFirst(args);
+  if (!item || !item.active) throw new ActionError(`${CATALOG_LABELS[kind].title} không còn trong danh mục — tải lại trang rồi chọn lại`);
+  return item;
+}
+
+/**
+ * Đổi Ngành / Trạng thái hồ sơ (OGS-57): undefined / giữ nguyên → null (không đổi). Trạng thái hồ sơ: khách đã có trạng thái
+ * thì không bỏ trống được (khách cũ chưa có thì chưa bắt buộc chọn). Trả tên cũ / mới để ghi lịch sử.
+ */
+async function resolveCatalogChange(
+  kind: CustomerCatalogKind,
+  spaceId: string,
+  currentId: string | null,
+  nextId: string | null | undefined,
+): Promise<{ id: string | null; oldName: string | null; newName: string | null } | null> {
+  if (nextId === undefined || (nextId ?? null) === currentId) return null;
+  if (!nextId && kind === "profileStatus") throw new ActionError("Chọn trạng thái hồ sơ cho khách");
+  const findName = (id: string) =>
+    (kind === "industry"
+      ? db.crmIndustry.findUnique({ where: { id }, select: { name: true } })
+      : db.crmProfileStatus.findUnique({ where: { id }, select: { name: true } })
+    ).then((r) => r?.name ?? null);
+  const [next, oldName] = await Promise.all([
+    nextId ? loadActiveCatalogItem(kind, spaceId, nextId) : null,
+    currentId ? findName(currentId) : null,
+  ]);
+  return { id: next?.id ?? null, oldName, newName: next?.name ?? null };
+}
+
 export async function createCustomer(data: {
   name: string; email?: string; phone?: string; company?: string;
   address?: string; notes?: string; tags?: string; spaceId: string; ownerId?: string;
   leadSourceId?: string;
+  /** OGS-57: Mã cũ (tự do), Ngành, Trạng thái hồ sơ (không gửi → Pitching). Mã khách CUS### do hệ thống cấp. */
+  legacyCode?: string; industryId?: string; profileStatusId?: string;
 }) {
   const session = await requireAuth();
   // Thành viên space (người ngoài: SPACE_FORBIDDEN) + "customer.create" (mặc định Thành viên được tạo).
   const spaceId = await assertSpaceAccess(session, data?.spaceId, "customer.create");
   const d = parseInput(customerCreateSchema, data);
+  const extras = parseInput(customerExtrasSchema, data);
   if (d.ownerId) await assertSpaceMemberUser(spaceId, d.ownerId, "Người phụ trách");
   // Không chọn người phụ trách mà không có "customer.edit" → mình phụ trách (để còn sửa được khách mình vừa tạo).
   const policy = await loadCustomerPolicy(session, spaceId);
   const ownerId = defaultCustomerOwner(policy?.has ?? (() => false), session.user.id, d.ownerId);
   await assertCustomerRefs(spaceId, d);
-  const customer = await db.$transaction(async (tx) => tx.crmCustomer.create({
+  // Ngành tuỳ chọn; Trạng thái hồ sơ bắt buộc khi tạo — không gửi thì mặc định Pitching (danh mục trống → để trống).
+  const industry = extras.industryId ? await loadActiveCatalogItem("industry", spaceId, extras.industryId) : null;
+  const profileStatusId = extras.profileStatusId
+    ? (await loadActiveCatalogItem("profileStatus", spaceId, extras.profileStatusId)).id
+    : await defaultProfileStatusFor(spaceId);
+  // Mã CUS + kiểm trùng tên trong CÙNG transaction: 2 người tạo cùng lúc không trùng mã; cùng tên → người sau nhận lỗi.
+  const customer = await db.$transaction(async (tx) => {
+    await lockCustomerNames(tx, spaceId);
+    const dup = await findCustomerNameConflict(tx, spaceId, d.name);
+    if (dup) throw new ActionError(duplicateNameMessage(dup));
+    return tx.crmCustomer.create({
     data: {
       spaceId,
-      code: await nextCode(tx, spaceId, "KH"),
+      code: await nextCustomerCode(tx, spaceId),
+      normalizedName: normalizeCustomerName(d.name),
+      legacyCode: d.legacyCode ?? null,
+      industryId: industry?.id ?? null,
+      profileStatusId,
       leadSourceId: d.leadSourceId ?? null,
       name: d.name,
       email: d.email ?? null,
@@ -182,7 +243,8 @@ export async function createCustomer(data: {
       tags: d.tags ?? null,
       ownerId,
     },
-  }));
+    });
+  });
   await db.customerChangeLog
     .create({ data: { customerId: customer.id, field: "created", newValue: customer.name.slice(0, 1000), userId: session.user.id } })
     .catch(() => {});
@@ -206,22 +268,40 @@ export async function updateCustomer(id: string, data: Record<string, unknown>) 
     await assertSpaceMemberUser(before.spaceId, patch.ownerId, "Người phụ trách");
   }
   await assertCustomerRefs(before.spaceId, patch);
-  const [group, lines] = await Promise.all([
+  const [group, lines, industry, status] = await Promise.all([
     resolveGroupChange(before.spaceId, before.customerGroupId, extras.customerGroupId),
     resolveProductLineChange(customerId, extras.productLineIds),
+    resolveCatalogChange("industry", before.spaceId, before.industryId, extras.industryId),
+    resolveCatalogChange("profileStatus", before.spaceId, before.profileStatusId, extras.profileStatusId),
   ]);
+  // Đổi tên (OGS-57): luôn cập nhật tên chuẩn hoá; chỉ kiểm trùng khi tên chuẩn hoá đổi (đổi hoa thường / khoảng trắng
+  // của chính mình → cho phép).
+  const renamed = patch.name !== undefined && nameKeyChanged(before.name, patch.name);
   const changes = CUSTOMER_FIELDS.filter((f) => f in patch && asLogValue(before[f]) !== asLogValue(patch[f]));
   // Nhóm / Product line ghi lịch sử bằng TÊN lúc đổi (danh mục có thể đổi tên / xoá sau đó).
   const extraLogs = [
     ...(group ? [{ field: CUSTOMER_GROUP_FIELD, oldValue: group.oldName, newValue: group.newName }] : []),
     ...(lines ? [{ field: PRODUCT_LINES_FIELD, oldValue: namesLogValue(lines.oldNames), newValue: namesLogValue(lines.newNames) }] : []),
+    ...(industry ? [{ field: CUSTOMER_INDUSTRY_FIELD, oldValue: industry.oldName, newValue: industry.newName }] : []),
+    ...(status ? [{ field: CUSTOMER_PROFILE_STATUS_FIELD, oldValue: status.oldName, newValue: status.newName }] : []),
   ];
   let customer;
   try {
     customer = await db.$transaction(async (tx) => {
+      if (renamed) {
+        await lockCustomerNames(tx, before.spaceId);
+        const dup = await findCustomerNameConflict(tx, before.spaceId, patch.name!, customerId);
+        if (dup) throw new ActionError(duplicateNameMessage(dup));
+      }
       const updated = await tx.crmCustomer.update({
         where: { id: customerId },
-        data: { ...patch, ...(group ? { customerGroupId: group.id } : {}) },
+        data: {
+          ...patch,
+          ...(patch.name !== undefined ? { normalizedName: normalizeCustomerName(patch.name) } : {}),
+          ...(group ? { customerGroupId: group.id } : {}),
+          ...(industry ? { industryId: industry.id } : {}),
+          ...(status ? { profileStatusId: status.id } : {}),
+        },
       });
       if (lines) {
         await tx.crmCustomerProductLine.deleteMany({ where: { customerId, productId: { notIn: lines.ids } } });
@@ -241,7 +321,9 @@ export async function updateCustomer(id: string, data: Record<string, unknown>) 
     });
   } catch (err) {
     // Nhóm / Product line vừa bị xoá đúng lúc lưu → lỗi khoá ngoại (P2003): báo câu dễ hiểu thay cho lỗi chung.
-    if ((group || lines) && isForeignKeyError(err)) throw new ActionError(lines ? PRODUCT_LINE_NOT_FOUND : GROUP_NOT_FOUND);
+    if ((group || lines || industry || status) && isForeignKeyError(err)) {
+      throw new ActionError(lines ? PRODUCT_LINE_NOT_FOUND : group ? GROUP_NOT_FOUND : "Danh mục vừa bị xoá — tải lại trang rồi chọn lại");
+    }
     throw err;
   }
   revalidatePath(`/spaces/${before.spaceId}`);

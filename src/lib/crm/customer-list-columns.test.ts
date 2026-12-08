@@ -16,24 +16,24 @@ import {
 const FIELDS = [{ id: "f1", name: "Hạng khách" }, { id: "f2", name: "Ngày ký" }];
 const keys = (cols: { key: string }[]) => cols.map((c) => c.key);
 
-test("mặc định: cột chính + SĐT + Nhóm khách hiện, cột phụ và trường tuỳ chỉnh ẩn", () => {
+test("mặc định (OGS-57): Tên + mã, Ngành, PIC, Nguồn, Trạng thái, Deal mở, Việc tới hạn, Tương tác gần nhất; cột phụ và trường tuỳ chỉnh ẩn", () => {
   const all = availableCustomerColumns({ showSales: true, customFields: FIELDS });
   assert.deepEqual(keys(visibleCustomerColumns(all, {})), [
-    "name", "phone", "owner", "customerGroup",
-    "source", "openDeals", "lastTouch", "tags",
+    "name", "industry", "owner", "source", "profileStatus", "openDeals", "dueTasks", "lastTouch",
   ]);
+  assert.ok(all.some((c) => c.key === "legacyCode" && !c.defaultVisible), "Mã cũ bật được trong menu Cột");
   // OGS-16: bỏ cột Vị trí (Bản đồ) và Loại liên hệ (B2B) — không còn trong menu Cột.
   assert.ok(!all.some((c) => c.key === "location" || c.key === "contactType"));
   assert.ok(all.some((c) => c.key === "cf:f1" && c.group === "custom" && !c.defaultVisible));
   assert.equal(customerColumnsChanged(all, {}), false);
 });
 
-test("không có quyền \"sales.view\": không có cột Deal mở, kể cả khi đã lưu hiện; vẫn có SĐT", () => {
+test("không có quyền \"sales.view\": không có cột Deal mở, kể cả khi đã lưu hiện", () => {
   const all = availableCustomerColumns({ showSales: false, customFields: [] });
   assert.ok(!all.some((c) => c.key === "openDeals"));
   const prefs = { openDeals: true };
   assert.deepEqual(keys(visibleCustomerColumns(all, prefs)), [
-    "name", "phone", "owner", "customerGroup", "source", "lastTouch", "tags",
+    "name", "industry", "owner", "source", "profileStatus", "dueTasks", "lastTouch",
   ]);
   assert.equal(customerColumnsChanged(all, prefs), false, "lựa chọn cột không được thấy không tính là đã đổi");
 });
@@ -41,13 +41,13 @@ test("không có quyền \"sales.view\": không có cột Deal mở, kể cả k
 test("tick Email → hiện; bỏ tick Tags → ẩn; về mặc định thì xoá khỏi lựa chọn", () => {
   const all = availableCustomerColumns({ showSales: true, customFields: FIELDS });
   let prefs = setCustomerColumnVisible(all, {}, "email", true);
-  prefs = setCustomerColumnVisible(all, prefs, "tags", false);
+  prefs = setCustomerColumnVisible(all, prefs, "industry", false);
   prefs = setCustomerColumnVisible(all, prefs, "cf:f2", true);
-  assert.deepEqual(prefs, { email: true, tags: false, "cf:f2": true });
+  assert.deepEqual(prefs, { email: true, industry: false, "cf:f2": true });
   const shown = keys(visibleCustomerColumns(all, prefs));
-  assert.ok(shown.includes("email") && shown.includes("cf:f2") && !shown.includes("tags"));
+  assert.ok(shown.includes("email") && shown.includes("cf:f2") && !shown.includes("industry"));
   assert.equal(customerColumnsChanged(all, prefs), true);
-  assert.deepEqual(setCustomerColumnVisible(all, prefs, "email", false), { tags: false, "cf:f2": true });
+  assert.deepEqual(setCustomerColumnVisible(all, prefs, "email", false), { industry: false, "cf:f2": true });
 });
 
 test("cột Khách hàng không ẩn được", () => {
@@ -84,23 +84,24 @@ test("formatCustomFieldCell theo loại trường", () => {
   assert.equal(formatCustomFieldCell("USER", "Anh Bình kho"), "Anh Bình kho");
 });
 
-test("EXC-2191: cột Stage chỉ khi dùng được Stage khách hàng (mặc định hiện), Product line mặc định ẩn, Nhóm khách mặc định hiện", () => {
+test("EXC-2191: cột Stage chỉ khi dùng được Stage khách hàng; OGS-57: Stage, Nhóm khách, Product line mặc định ẩn", () => {
   const noStage = availableCustomerColumns({ showSales: true, customFields: [] });
   assert.ok(!noStage.some((c) => c.key === "stage"), "không phải thành viên space CRM → không có cột Stage, kể cả trong menu");
   assert.ok(!keys(visibleCustomerColumns(noStage, { stage: true })).includes("stage"));
   const all = availableCustomerColumns({ showSales: true, customFields: [], showStage: true });
   const shown = keys(visibleCustomerColumns(all, {}));
-  assert.deepEqual(shown.slice(0, 5), ["name", "phone", "owner", "customerGroup", "stage"]);
-  assert.ok(!shown.includes("productLines"));
+  assert.ok(all.some((c) => c.key === "stage"));
+  assert.ok(!shown.includes("stage") && !shown.includes("customerGroup") && !shown.includes("productLines"));
+  assert.ok(keys(visibleCustomerColumns(all, { stage: true })).includes("stage"));
 });
 
 test("EXC-2191 AC6: ẩn Stage + hiện Product line → lưu được, đọc lại vẫn giữ nguyên", () => {
   const all = availableCustomerColumns({ showSales: true, customFields: [], showStage: true });
-  let prefs = setCustomerColumnVisible(all, {}, "stage", false);
+  let prefs = setCustomerColumnVisible(all, {}, "stage", true);
   prefs = setCustomerColumnVisible(all, prefs, "productLines", true);
-  assert.deepEqual(prefs, { stage: false, productLines: true });
+  assert.deepEqual(prefs, { stage: true, productLines: true });
   const reread = parseCustomerColumnPrefs(JSON.stringify(prefs));
   const shown = keys(visibleCustomerColumns(all, reread));
-  assert.ok(shown.includes("productLines") && !shown.includes("stage"));
+  assert.ok(shown.includes("productLines") && shown.includes("stage"));
   assert.equal(customerColumnsChanged(all, reread), true);
 });

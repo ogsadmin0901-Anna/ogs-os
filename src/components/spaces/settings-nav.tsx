@@ -24,6 +24,9 @@ const NAV_BY_TYPE: Record<string, { href: string; label: string }[]> = {
     { href: "/pipeline-stages", label: "Pipeline Stages" },
     { href: "/customer-stages", label: "Stage khách hàng" },
     { href: "/lead-sources", label: "Nguồn lead" },
+    // OGS-57: danh mục khách — Ngành, Trạng thái hồ sơ (Pipeline Stage).
+    { href: "/industries", label: "Ngành" },
+    { href: "/profile-statuses", label: "Trạng thái hồ sơ" },
     { href: "/customer-groups", label: "Nhóm khách hàng" },
     { href: "/campaign-reasons", label: "Lý do thất bại (Chiến dịch)" },
     { href: "/customer-fields", label: "Customer Fields" },

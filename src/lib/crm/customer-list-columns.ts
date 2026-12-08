@@ -21,21 +21,28 @@ export interface CustomerColumnDef {
   requiresStage?: boolean;
 }
 
-/** Cột có sẵn — đúng thứ tự hiện trên bảng. Cột chính mặc định hiện; còn lại mặc định ẩn. */
+/**
+ * Cột có sẵn — đúng thứ tự hiện trên bảng. OGS-57 (CRM-01): mặc định hiện Tên + mã, Ngành, PIC, Nguồn, Trạng thái, Số deal
+ * mở, Việc tới hạn, Tương tác gần nhất; các cột cũ (SĐT, Nhóm khách, Stage, Tags…) mặc định ẩn — bật lại trong menu Cột.
+ * Cột "Dự án đang chạy" làm ở CRM-05.
+ */
 export const BUILTIN_CUSTOMER_COLUMNS = [
   { key: "name", label: "Khách hàng", group: "info", defaultVisible: true, locked: true },
-  { key: "phone", label: "SĐT", group: "info", defaultVisible: true },
+  { key: "industry", label: "Ngành", group: "info", defaultVisible: true },
   { key: "owner", label: "PIC", group: "info", defaultVisible: true },
-  // EXC-2191: xem / sửa ngay trên Sheet. Nhóm khách + Stage mặc định hiện; Product line (nhiều tên, ô dài)
-  // mặc định ẩn — bật trong menu Cột.
-  { key: "customerGroup", label: "Nhóm khách hàng", group: "info", defaultVisible: true },
-  { key: "productLines", label: "Product line", group: "info", defaultVisible: false },
-  { key: "stage", label: "Stage khách hàng", group: "info", defaultVisible: true, requiresStage: true },
-  { key: "source", label: "Nguồn lead", group: "info", defaultVisible: true },
+  { key: "source", label: "Nguồn", group: "info", defaultVisible: true },
+  { key: "profileStatus", label: "Trạng thái", group: "info", defaultVisible: true },
   { key: "openDeals", label: "Deal mở", group: "info", defaultVisible: true, requiresSales: true, numeric: true },
+  { key: "dueTasks", label: "Việc tới hạn", group: "info", defaultVisible: true, numeric: true },
   { key: "lastTouch", label: "Tương tác gần nhất", group: "info", defaultVisible: true },
-  { key: "tags", label: "Tags", group: "info", defaultVisible: true },
+  { key: "phone", label: "SĐT", group: "info", defaultVisible: false },
+  // EXC-2191: xem / sửa ngay trên Sheet. Product line (nhiều tên, ô dài) — bật trong menu Cột.
+  { key: "customerGroup", label: "Nhóm khách hàng", group: "info", defaultVisible: false },
+  { key: "productLines", label: "Product line", group: "info", defaultVisible: false },
+  { key: "stage", label: "Stage khách hàng", group: "info", defaultVisible: false, requiresStage: true },
+  { key: "tags", label: "Tags", group: "info", defaultVisible: false },
   { key: "code", label: "Mã KH", group: "info", defaultVisible: false },
+  { key: "legacyCode", label: "Mã cũ", group: "info", defaultVisible: false },
   { key: "email", label: "Email", group: "info", defaultVisible: false },
   { key: "company", label: "Công ty", group: "info", defaultVisible: false },
   { key: "address", label: "Địa chỉ", group: "info", defaultVisible: false },

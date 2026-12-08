@@ -7,7 +7,7 @@ import type { CustomerListMetric } from "@/actions/crm-customer-metrics";
 import { CustomSelect } from "@/components/custom-select";
 import { personOption } from "@/components/ui/person-option";
 import { matchesCustomerPic, type PicPerson } from "@/lib/crm/customer-pic-filter";
-import { MONEY_CELL, addDaysYmd, formatVnDate } from "@/components/sales/customer/customer-format";
+import { MONEY_CELL, formatVnDate } from "@/components/sales/customer/customer-format";
 import { formatMoneyPlain } from "@/lib/sales/money";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import type { LeadOptions } from "@/actions/crm-leads";
@@ -15,14 +15,11 @@ import { Popover } from "@/components/feedback/popover";
 import type { CustomerPageView } from "@/lib/crm/customer-profile";
 import {
   ALL,
-  CUSTOMER_FLAGS,
   CUSTOMER_SORTS,
   NONE,
-  SALES_FLAGS,
-  SALES_SORTS,
+  clearCustomerFilters,
   customerListCodec,
   hasCustomerFilter,
-  type CustomerFlag,
   type CustomerListQuery,
   type CustomerSort,
 } from "@/lib/crm/customer-list-query";
@@ -46,11 +43,25 @@ import { CustomerSheet } from "@/components/crm/customer-sheet/customer-sheet";
 import { CustomerViewSwitch } from "@/components/crm/customer-page-tabs";
 import { sortNamesVi } from "@/lib/crm/customer-group-model";
 import { openableLink } from "@/lib/crm/customer-links";
+import {
+  CUSTOMER_PRESETS,
+  DEAL_FILTER_OPTIONS,
+  TOUCH_FILTER_OPTIONS,
+  matchesCustomerPreset,
+  matchesCustomerSearch,
+  matchesDealFilter,
+  matchesRefFilter,
+  matchesTouchFilter,
+  presetSortsByOldestTouch,
+  type DealFilter,
+  type TouchFilter,
+} from "@/lib/crm/customer-list-filter";
 
-// Danh sách khách hàng "khách là trung tâm": chỉ số từng khách (deal mở + doanh thu dự kiến, tương tác gần nhất) + SĐT +
-// lọc nhanh (có deal mở, lâu chưa tương tác) + lọc PIC / nguồn lead.
-// Bộ lọc giữ trên URL (?f=…&sort=…&pic=…&src=…&view=… — src/lib/crm/customer-list-query.ts) bằng useUrlState (replaceState, không gọi lại
-// server, Back / copy link giữ đúng danh sách — OGS-63).
+// Danh sách khách hàng "khách là trung tâm": chỉ số từng khách (deal mở + doanh thu dự kiến, việc tới hạn, tương tác gần
+// nhất). OGS-57: view sẵn (Tất cả / Active / Pitching–Dealing contract cần follow up / Thiếu PIC), tìm theo tên, mã KH, Mã
+// cũ, công ty, email, SĐT; lọc PIC, Trạng thái hồ sơ, Ngành, Nguồn lead, Deal mở, Tương tác gần nhất.
+// View sẵn + bộ lọc + sắp xếp + kiểu xem giữ trên URL (?preset=…&f=…&sort=…&pic=…&src=…&st=…&ind=…&view=… —
+// src/lib/crm/customer-list-query.ts) bằng useUrlState (replaceState, không gọi lại server, Back / copy link giữ đúng danh sách — OGS-63).
 
 export interface CustomerListItem {
   id: string;
@@ -78,6 +89,10 @@ export interface CustomerListItem {
   /** EXC-2195 — Link Facebook / Link Google Maps. */
   facebookUrl?: string | null;
   googleMapsUrl?: string | null;
+  /** OGS-57 — Mã cũ, Ngành, Trạng thái hồ sơ (id danh mục; tên lấy từ leadOptions). */
+  legacyCode?: string | null;
+  industryId?: string | null;
+  profileStatusId?: string | null;
 }
 
 /** Trường tuỳ chỉnh của khách (định nghĩa) — 1 cột "cf:<id>" trong menu Cột. */
@@ -98,13 +113,10 @@ export interface CustomerSheetConfig {
   onSaved: () => void;
 }
 
-const FLAGS = CUSTOMER_FLAGS;
 const SORTS = CUSTOMER_SORTS;
-type Flag = CustomerFlag;
 type Sort = CustomerSort;
 
-const STALE_DAYS = 30;
-const EMPTY: CustomerListMetric = { openDeals: 0, expectedOpen: 0, lastInteractionAt: null };
+const EMPTY: CustomerListMetric = { openDeals: 0, expectedOpen: 0, lastInteractionAt: null, dueTasks: 0 };
 
 /** Ngày lịch VN "YYYY-MM-DD" của 1 thời điểm ISO. */
 const vnYmdOf = (iso: string) => new Date(new Date(iso).getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
@@ -189,23 +201,40 @@ const isDesktopNow = () => window.matchMedia(DESKTOP_QUERY).matches;
 const isDesktopServer = () => false;
 
 export function CustomerListTable({ spaceId, customers, metrics, today, search, onOpen, emptyAction, onClearSearch, showSales = true, leadOptions, onVisibleChange, selection, customFields = NO_FIELDS, fieldValues = NO_VALUES, members, picPeople = NO_PEOPLE, meId = "", sheet }: CustomerListTableProps) {
-  // Lọc nhanh, sắp xếp, PIC, Nguồn lead, kiểu xem: trên URL (OGS-63 — Back / copy link giữ đúng danh sách; trước đây PIC / Nguồn lead
-  // chỉ giữ trong trang theo EXC-1987 G3). Ô tìm kiếm không lên URL (có thể chứa tên / SĐT).
-  const picIdsKey = picPeople.map((p) => p.id).join(",");
-  const sourceIdsKey = (leadOptions?.sources ?? []).map((x) => x.id).join(",");
+  // View sẵn, bộ lọc, sắp xếp, kiểu xem: trên URL (OGS-63 — Back / copy link giữ đúng danh sách; trước đây PIC / Nguồn lead chỉ giữ
+  // trong trang theo EXC-1987 G3). Ô tìm kiếm không lên URL (có thể chứa tên / SĐT).
+  const idsKey = (xs: readonly { id: string }[] | undefined) => (xs ?? []).map((x) => x.id).join(",");
+  const picIdsKey = idsKey(picPeople);
+  const sourceIdsKey = idsKey(leadOptions?.sources);
+  const statusIdsKey = idsKey(leadOptions?.profileStatuses);
+  const industryIdsKey = idsKey(leadOptions?.industries);
   const codec = useMemo(
-    () => customerListCodec({ showSales, picIds: new Set(picIdsKey.split(",")), sourceIds: new Set(sourceIdsKey.split(",")) }),
-    [showSales, picIdsKey, sourceIdsKey],
+    () =>
+      customerListCodec({
+        showSales,
+        picIds: new Set(picIdsKey.split(",")),
+        sourceIds: new Set(sourceIdsKey.split(",")),
+        statusIds: new Set(statusIdsKey.split(",")),
+        industryIds: new Set(industryIdsKey.split(",")),
+      }),
+    [showSales, picIdsKey, sourceIdsKey, statusIdsKey, industryIdsKey],
   );
   const [query, setQuery] = useUrlState<CustomerListQuery>(codec);
-  const { flags, sort, view, pic: picFilter, source: sourceFilter } = query;
-  const setFlags = (next: (prev: Flag[]) => Flag[]) => setQuery((q) => ({ ...q, flags: next(q.flags) }));
+  const { preset, sort, view, pic: picFilter, source: sourceFilter, status: statusFilter, industry: industryFilter, deal: dealFilter, touch: touchFilter } = query;
+  const setPreset = (next: CustomerListQuery["preset"]) => setQuery((q) => ({ ...q, preset: next }));
   const setSort = (next: Sort) => setQuery((q) => ({ ...q, sort: next }));
   const setPicFilter = (pic: string) => setQuery((q) => ({ ...q, pic }));
   const setSourceFilter = (source: string) => setQuery((q) => ({ ...q, source }));
-  const clearFilters = () => setQuery((q) => ({ ...q, flags: [], pic: ALL, source: ALL }));
-  const flagOptions = showSales ? FLAGS : FLAGS.filter((f) => !SALES_FLAGS.includes(f.key));
-  const sortOptions = showSales ? SORTS : SORTS.filter((s) => !SALES_SORTS.includes(s.value));
+  const setStatusFilter = (status: string) => setQuery((q) => ({ ...q, status }));
+  const setIndustryFilter = (industry: string) => setQuery((q) => ({ ...q, industry }));
+  const setDealFilter = (deal: DealFilter) => setQuery((q) => ({ ...q, deal }));
+  const setTouchFilter = (touch: TouchFilter) => setQuery((q) => ({ ...q, touch }));
+  const clearFilters = () => setQuery(clearCustomerFilters);
+  const statusName = useMemo(() => {
+    const map = new Map((leadOptions?.profileStatuses ?? []).map((x) => [x.id, x.name]));
+    return (id: string) => map.get(id);
+  }, [leadOptions]);
+  const industryName = useMemo(() => new Map((leadOptions?.industries ?? []).map((x) => [x.id, x.name])), [leadOptions]);
 
   // Ẩn / hiện cột (EXC-1477): lựa chọn lưu trên trình duyệt theo space + người dùng — đọc sau mount để không lệch hydrate.
   // Cột Stage chỉ khi người xem dùng được Stage khách hàng (trang đã nạp danh sách stage — EXC-2191).
@@ -247,19 +276,19 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
     return (id: string) => map.get(id);
   }, [members]);
   const cols = shownColumns.length + (selection ? 1 : 0);
-  const noRowsText = "Không có khách hàng nào khớp.";
+  const noRowsText = "Không tìm thấy khách phù hợp";
 
-  const staleBefore = addDaysYmd(today, -STALE_DAYS);
   const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
     const list = customers.filter((c) => {
-      if (q && ![c.name, c.email, c.company, c.phone, c.code].some((v) => v?.toLowerCase().includes(q))) return false;
+      if (!matchesCustomerPreset(c, preset, statusName)) return false;
+      if (!matchesCustomerSearch(c, search)) return false;
       if (!matchesCustomerPic(c, picFilter)) return false;
-      if (sourceFilter && (sourceFilter === NONE ? c.leadSource : c.leadSource?.id !== sourceFilter)) return false;
+      if (!matchesRefFilter(c.leadSource?.id, sourceFilter)) return false;
+      if (!matchesRefFilter(c.profileStatusId, statusFilter)) return false;
+      if (!matchesRefFilter(c.industryId, industryFilter)) return false;
       const m = metrics[c.id] ?? EMPTY;
-      if (flags.includes("open") && m.openDeals <= 0) return false;
-      const touch = lastTouch(m);
-      if (flags.includes("stale_touch") && touch && touch >= staleBefore) return false;
+      if (!matchesDealFilter(m.openDeals, dealFilter)) return false;
+      if (!matchesTouchFilter(lastTouch(m), today, touchFilter)) return false;
       return true;
     });
     const metric = (c: CustomerListItem) => metrics[c.id] ?? EMPTY;
@@ -267,12 +296,14 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
       new: (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
       touch: (a, b) => (lastTouch(metric(b)) ?? "").localeCompare(lastTouch(metric(a)) ?? ""),
     };
-    return [...list].sort(sorters[sort]);
-  }, [customers, metrics, flags, sort, search, staleBefore, picFilter, sourceFilter]);
+    // View follow up: tương tác gần nhất cũ nhất lên trước (chưa tương tác lên đầu).
+    const oldestTouchFirst = (a: CustomerListItem, b: CustomerListItem) => (lastTouch(metric(a)) ?? "").localeCompare(lastTouch(metric(b)) ?? "");
+    return [...list].sort(presetSortsByOldestTouch(preset) ? oldestTouchFirst : sorters[sort]);
+  }, [customers, metrics, sort, search, picFilter, sourceFilter, statusFilter, industryFilter, dealFilter, touchFilter, preset, statusName, today]);
 
   // Sheet: dòng giữ nguyên chỗ sau khi sửa (vd đổi PIC khi đang lọc theo PIC) cho tới khi người dùng đổi lọc / tìm /
   // sắp xếp (spec mục 9). Khách mới thêm hiện ở đầu, khách đã xoá biến mất.
-  const filterKey = JSON.stringify([search, picFilter, sourceFilter, flags, sort]);
+  const filterKey = JSON.stringify([search, picFilter, sourceFilter, statusFilter, industryFilter, dealFilter, touchFilter, sort, preset]);
   const [frozen, setFrozen] = useState<{ key: string; ids: string[] } | null>(null);
   if (sheetMode && (!frozen || frozen.key !== filterKey)) setFrozen({ key: filterKey, ids: rows.map((c) => c.id) });
   const sheetRows = useMemo(() => {
@@ -308,8 +339,16 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
           return m.openDeals > 0 ? String(m.openDeals) : "";
         case "lastTouch":
           return m.lastInteractionAt ? formatVnDate(m.lastInteractionAt) : "";
+        case "dueTasks":
+          return m.dueTasks > 0 ? String(m.dueTasks) : "";
         case "code":
           return c.code ?? "";
+        case "legacyCode":
+          return c.legacyCode ?? "";
+        case "industry":
+          return c.industryId ? industryName.get(c.industryId) ?? "" : "";
+        case "profileStatus":
+          return c.profileStatusId ? statusName(c.profileStatusId) ?? "" : "";
         case "startDate":
           return dateOf(c.startDate);
         case "referrer":
@@ -320,7 +359,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
           return "";
       }
     },
-    [metrics],
+    [metrics, industryName, statusName],
   );
 
   // Chọn nhiều: chỉ trong các khách đang hiện (đổi lọc / tìm → bỏ chọn khách bị ẩn, tránh xoá nhầm khách không thấy).
@@ -343,39 +382,55 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
   const toggleAll = () => selection?.onChange(selectedCount === selectableIds.length ? new Set() : new Set(selectableIds));
 
   const hasLeadFilters = !!leadOptions && leadOptions.sources.length > 0;
-  const toggle = (f: Flag) => setFlags((prev) => (prev.includes(f) ? prev.filter((x) => x !== f) : [...prev, f]));
+  const statusOptions = leadOptions?.profileStatuses ?? [];
+  const industryOptions = leadOptions?.industries ?? [];
   const th = "px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500";
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc nhanh khách hàng">
-        {flagOptions.map((f) => {
-          const on = flags.includes(f.key);
+      {/* View sẵn (OGS-57) — tab trên đầu danh sách. */}
+      <div className="flex flex-wrap items-center gap-1 border-b border-slate-200" role="tablist" aria-label="View khách hàng">
+        {CUSTOMER_PRESETS.map((p) => {
+          const on = preset === p.value;
           return (
             <button
-              key={f.key}
+              key={p.value}
               type="button"
-              aria-pressed={on}
-              onClick={() => toggle(f.key)}
-              className={`h-7 rounded-full border px-2.5 text-[12px] font-medium transition-colors ${
-                on ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setPreset(p.value)}
+              className={`-mb-px border-b-2 px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                on ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-800"
               }`}
             >
-              {f.label}
+              {p.label}
             </button>
           );
         })}
-        {(picPeople.length > 0 || hasLeadFilters) && <span className="mx-1 h-5 w-px bg-slate-200" aria-hidden />}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc khách hàng">
         {picPeople.length > 0 && (
           <CustomSelect variant="filter" label="PIC" allValue={ALL} value={picFilter} onChange={setPicFilter} emptyText="Không tìm thấy người"
             options={[{ value: ALL, label: "Tất cả" }, ...picPeople.map((p) => personOption(p))]} />
         )}
-        {hasLeadFilters && (
-          <>
-            <CustomSelect variant="filter" label="Nguồn lead" allValue={ALL} value={sourceFilter} onChange={setSourceFilter}
-              options={[{ value: ALL, label: "Tất cả" }, ...leadOptions.sources.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: "Chưa gán" }]} />
-          </>
+        {statusOptions.length > 0 && (
+          <CustomSelect variant="filter" label="Trạng thái" allValue={ALL} value={statusFilter} onChange={setStatusFilter}
+            options={[{ value: ALL, label: "Tất cả" }, ...statusOptions.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: "Chưa có" }]} />
         )}
+        {industryOptions.length > 0 && (
+          <CustomSelect variant="filter" label="Ngành" allValue={ALL} value={industryFilter} onChange={setIndustryFilter}
+            options={[{ value: ALL, label: "Tất cả" }, ...industryOptions.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: "Chưa có" }]} />
+        )}
+        {hasLeadFilters && (
+          <CustomSelect variant="filter" label="Nguồn lead" allValue={ALL} value={sourceFilter} onChange={setSourceFilter}
+            options={[{ value: ALL, label: "Tất cả" }, ...leadOptions.sources.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: "Chưa gán" }]} />
+        )}
+        {showSales && (
+          <CustomSelect variant="filter" label="Deal mở" allValue="" value={dealFilter} onChange={(v) => setDealFilter(v as DealFilter)}
+            options={DEAL_FILTER_OPTIONS.map((o) => ({ value: o.value, label: o.label }))} />
+        )}
+        <CustomSelect variant="filter" label="Tương tác gần nhất" allValue="" value={touchFilter} onChange={(v) => setTouchFilter(v as TouchFilter)}
+          options={TOUCH_FILTER_OPTIONS.map((o) => ({ value: o.value, label: o.label }))} />
         {hasCustomerFilter(query) && (
           <button type="button" onClick={clearFilters} className="h-7 rounded-md px-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50">Xoá lọc</button>
         )}
@@ -384,7 +439,11 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
           <div className="mr-1 hidden md:block">
             <CustomerViewSwitch active={sheetMode ? "sheet" : "list"} hasSheet={!!sheet} onChange={switchView} />
           </div>
-          <CustomSelect variant="filter" label="Sắp xếp" allValue="new" value={sort} onChange={(v) => setSort(v as Sort)} options={sortOptions.map((s) => ({ value: s.value, label: s.label }))} />
+          {presetSortsByOldestTouch(preset) ? (
+            <span className="text-[12px] text-slate-500">Xếp: tương tác cũ nhất trước</span>
+          ) : (
+            <CustomSelect variant="filter" label="Sắp xếp" allValue="new" value={sort} onChange={(v) => setSort(v as Sort)} options={SORTS.map((s) => ({ value: s.value, label: s.label }))} />
+          )}
           <button ref={colBtnRef} type="button" onClick={() => setColMenuOpen((v) => !v)} aria-expanded={colMenuOpen} aria-haspopup="dialog"
             className={`flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium transition-colors ${
               columnsChanged ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
@@ -405,9 +464,10 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
         />
       ) : rows.length === 0 && !sheetMode ? (
         <ScreenNoResults
-          title="Không có khách hàng nào khớp bộ lọc"
+          title={noRowsText}
           onClear={() => {
-            clearFilters();
+            // Bỏ cả view sẵn — view Active / follow up / Thiếu PIC có thể không còn khách nào dù không bật ô lọc.
+            setQuery((q) => ({ ...clearCustomerFilters(q), preset: "all" }));
             onClearSearch?.();
           }}
         />
@@ -475,7 +535,10 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
                             className="block truncate font-semibold text-slate-800 hover:text-blue-700 hover:underline">
                             {c.name}
                           </Link>
-                          {c.code && !shownKeys.has("code") && <span className="mr-1.5 font-mono text-[11px] text-slate-400">{c.code}</span>}
+                          {c.code && !shownKeys.has("code") && <span className="mr-1.5 font-mono text-[11px] text-slate-500">{c.code}</span>}
+                          {c.legacyCode && !shownKeys.has("legacyCode") && (
+                            <span className="mr-1.5 font-mono text-[11px] text-slate-400" title="Mã cũ">cũ: {c.legacyCode}</span>
+                          )}
                           {sub && <span className="block truncate text-[12px] text-slate-500">{sub}</span>}
                         </>
                       );
@@ -510,6 +573,14 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
                       ) : DASH;
                     case "lastTouch":
                       return m.lastInteractionAt ? formatVnDate(m.lastInteractionAt) : <span className="text-slate-500">Chưa có</span>;
+                    case "dueTasks":
+                      return m.dueTasks > 0 ? <span className="font-medium text-amber-700">{m.dueTasks}</span> : DASH;
+                    case "industry":
+                      return textCell(c.industryId ? industryName.get(c.industryId) : null);
+                    case "profileStatus":
+                      return textCell(c.profileStatusId ? statusName(c.profileStatusId) : null);
+                    case "legacyCode":
+                      return c.legacyCode ? <span className="font-mono text-[12px]">{c.legacyCode}</span> : DASH;
                     case "tags":
                       return c.tags && c.tags.split(",").some((t) => t.trim())
                         ? c.tags.split(",").filter((t) => t.trim()).map((t) => (

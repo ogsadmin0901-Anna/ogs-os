@@ -170,7 +170,7 @@ export function CustomerActionsMenu({ spaceId, data, members }: { spaceId: strin
           )}
         </div>
       )}
-      {editing && <CustomerEditDialog customer={c} members={members} canReassign={perms.reassign} onClose={() => setEditing(false)} />}
+      {editing && <CustomerEditDialog spaceId={spaceId} customer={c} members={members} canReassign={perms.reassign} onClose={() => setEditing(false)} />}
       <ConfirmDialog
         open={confirmDelete}
         variant="danger"

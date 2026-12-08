@@ -23,6 +23,7 @@ import { LeadSourceQuickActions, ProfileFields } from "@/components/crm/customer
 import { CustomerInsightsCard } from "@/components/crm/customer-insights-section";
 import { CustomerCampaignsCard, type CustomerCampaignItem } from "@/components/crm/campaign/customer-campaigns-card";
 import { groupSelectOptions } from "@/lib/crm/customer-group-model";
+import { catalogSelectOptions } from "@/lib/crm/customer-catalog-model";
 
 // Cột trái thẻ khách hàng (kiểu Bitrix24): Tổng quan (chỉ số) · Thông tin khách hàng (sửa tại chỗ từng trường)
 // · Trường tuỳ chỉnh · Lịch sử thay đổi (5 dòng mới nhất). Mỗi khối gập / mở được, nhớ trong localStorage.
@@ -101,6 +102,12 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
     [leadOptions, c.leadSource?.id],
   );
   const groupOptions = useMemo(() => groupSelectOptions(leadOptions?.customerGroups ?? [], c.customerGroup?.id), [leadOptions, c.customerGroup?.id]);
+  // OGS-57: Ngành (bỏ chọn được), Trạng thái hồ sơ (khách đã có thì không bỏ trống được; khách cũ chưa có thì chưa bắt buộc).
+  const industryOptions = useMemo(() => catalogSelectOptions(leadOptions?.industries ?? [], c.industry?.id, "Chưa chọn"), [leadOptions, c.industry?.id]);
+  const statusOptions = useMemo(
+    () => catalogSelectOptions(leadOptions?.profileStatuses ?? [], c.profileStatus?.id, c.profileStatus ? null : "Chưa có"),
+    [leadOptions, c.profileStatus],
+  );
   async function save(patch: Record<string, string | null>) {
     try {
       await updateCustomer(c.id, patch);
@@ -123,7 +130,7 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
     }
   }
 
-  const field = (key: "name" | "phone" | "email" | "company" | "address" | "tags" | "notes") => ({
+  const field = (key: "name" | "phone" | "email" | "company" | "address" | "tags" | "notes" | "legacyCode") => ({
     value: (c[key] ?? "") as string,
     canEdit,
     onSave: (v: string) => save({ [key]: v || null }),
@@ -146,10 +153,32 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
       >
         <div className="space-y-0.5">
           {c.code && (
-            <div className="flex items-center justify-between py-1.5 text-[13px]">
+            <div className="flex items-center justify-between py-1.5 text-[13px]" title="Mã do hệ thống cấp, không sửa được">
               <span className="text-slate-500">Mã KH</span>
               <span className="font-mono text-slate-800">{c.code}</span>
             </div>
+          )}
+          <InlineField label="Mã cũ" emptyLabel="Thêm mã cũ" maxLength={50} placeholder="VD KH000123" {...field("legacyCode")}
+            renderValue={(v) => <span className="font-mono">{v}</span>} />
+          {leadOptions && (
+            <>
+              <InlineSelectField
+                label="Trạng thái hồ sơ"
+                emptyLabel="Chọn trạng thái"
+                value={c.profileStatus?.id ?? ""}
+                options={statusOptions}
+                canEdit={canEdit}
+                onSave={(v) => save({ profileStatusId: v || null })}
+              />
+              <InlineSelectField
+                label="Ngành"
+                emptyLabel="Chọn ngành"
+                value={c.industry?.id ?? ""}
+                options={industryOptions}
+                canEdit={canEdit}
+                onSave={(v) => save({ industryId: v || null })}
+              />
+            </>
           )}
           {customerStage && (
             <div className="flex items-center justify-between gap-3 py-1.5 text-[13px]" title="Đổi stage ở ô Stage trong Sheet của trang Khách hàng">

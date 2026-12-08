@@ -50,6 +50,8 @@ import { normalizeFieldValue } from "@/lib/custom-field-value";
 import { getSystemUserIds } from "@/lib/system-users-server";
 import { USER_NOT_SPACE_MEMBER } from "@/lib/work-item-access";
 import { parseInput } from "@/lib/validations/goal";
+import { duplicateNameMessage, nameKeyChanged, normalizeCustomerName } from "@/lib/crm/customer-name";
+import { findCustomerNameConflict, lockCustomerNames } from "@/lib/crm/customer-name-db";
 
 const cellsSchema = z
   .array(
@@ -223,6 +225,14 @@ export async function updateCustomerCells(spaceId: string, cells: SheetCellInput
           done(c, NO_SUCH_OPTION);
           continue;
         }
+        // Đổi tên thành tên của khách khác (OGS-57, tên chuẩn hoá) → ô báo lỗi; kiểm lại trong transaction lúc ghi.
+        if (field === "name" && next && nameKeyChanged(before.name, next)) {
+          const dup = await findCustomerNameConflict(db, sid, next, customerId);
+          if (dup) {
+            done(c, duplicateNameMessage(dup));
+            continue;
+          }
+        }
         if (field === "phone") {
           const other = phoneConflict(next, customerId, takenPhones, before.phone);
           if (other) {
@@ -332,6 +342,14 @@ export async function updateCustomerCells(spaceId: string, cells: SheetCellInput
 
     try {
       await db.$transaction(async (tx) => {
+        if (typeof patch.name === "string") {
+          if (nameKeyChanged(before.name, patch.name)) {
+            await lockCustomerNames(tx, sid);
+            const dup = await findCustomerNameConflict(tx, sid, patch.name, customerId);
+            if (dup) throw new ActionError(duplicateNameMessage(dup));
+          }
+          patch.normalizedName = normalizeCustomerName(patch.name);
+        }
         if (Object.keys(patch).length > 0) await tx.crmCustomer.update({ where: { id: customerId }, data: patch });
         if (lineWrite) {
           await tx.crmCustomerProductLine.deleteMany({ where: { customerId, productId: { notIn: lineWrite } } });
@@ -345,9 +363,11 @@ export async function updateCustomerCells(spaceId: string, cells: SheetCellInput
         }
         if (logs.length > 0) await tx.customerChangeLog.createMany({ data: logs.map((l) => ({ customerId, ...l, userId })) });
       });
-    } catch {
+    } catch (err) {
       // Khách vừa bị xoá / lỗi ghi (vd nhóm / stage vừa bị xoá ở Cài đặt) → ô của khách này báo lỗi, khách khác vẫn lưu.
-      accepted.forEach((c) => done(c, c.column === "stage" ? stageSaveFailed(before.name) : SHEET_RETRY));
+      // Tên vừa bị người khác dùng (kiểm trong transaction) → báo đúng câu trùng tên.
+      const reason = err instanceof ActionError ? err.message : null;
+      accepted.forEach((c) => done(c, reason ?? (c.column === "stage" ? stageSaveFailed(before.name) : SHEET_RETRY)));
       continue;
     }
     wrote = true;

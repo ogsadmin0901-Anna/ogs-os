@@ -4,8 +4,9 @@ import { z } from "zod";
 import { PRODUCT_LINES_PER_CUSTOMER_MAX } from "@/lib/crm/customer-group-model";
 
 // Trường khách hàng client được ghi (chặn spaceId / id / quan hệ lồng…); mỗi thay đổi ghi CustomerChangeLog.
-// leadSourceId: Nguồn lead gốc — docs/specs/CRM-lead-dashboard.md 6.4.
-export const CUSTOMER_FIELDS = ["name", "email", "phone", "company", "address", "notes", "tags", "ownerId", "leadSourceId"] as const;
+// leadSourceId: Nguồn lead gốc — docs/specs/CRM-lead-dashboard.md 6.4. legacyCode: Mã cũ (OGS-57, nhập tự do).
+// KHÔNG có "code": mã khách do hệ thống cấp (CUS###), không ai sửa được.
+export const CUSTOMER_FIELDS = ["name", "email", "phone", "company", "address", "notes", "tags", "ownerId", "leadSourceId", "legacyCode"] as const;
 export type CustomerField = (typeof CUSTOMER_FIELDS)[number];
 export type CustomerPatch = { name?: string } & { [K in Exclude<CustomerField, "name">]?: string | null };
 
@@ -32,6 +33,12 @@ export const customerPatchSchema = z.object(
     tags: optionalText(500, "Tag"),
     ownerId: optionalText(40, "Người phụ trách"),
     leadSourceId: optionalText(40, "Nguồn lead"),
+    legacyCode: z
+      .string({ error: "Mã cũ không hợp lệ" })
+      .trim()
+      .max(50, "Mã cũ tối đa 50 ký tự")
+      .nullish()
+      .transform((v) => (v === "" ? null : v)),
   },
   { error: "Dữ liệu khách hàng không hợp lệ" },
 );
@@ -40,10 +47,13 @@ export const customerCreateSchema = customerPatchSchema.extend({ name: customerN
 /**
  * Nhóm khách + Product line đã dùng (EXC-2176) — ghi riêng ngoài CUSTOMER_FIELDS (Sheet / nhập Excel chưa có 2 cột này, spec mục 2).
  * Không gửi → không đổi; customerGroupId "" / null → "Chưa có nhóm"; productLineIds = toàn bộ danh sách mới (rỗng = bỏ hết).
+ * OGS-57: Ngành + Trạng thái hồ sơ (danh mục) — cũng ghi riêng để lịch sử lưu TÊN lúc đổi (như Nhóm khách).
  */
 export const customerExtrasSchema = z.object(
   {
     customerGroupId: optionalText(40, "Nhóm khách"),
+    industryId: optionalText(40, "Ngành"),
+    profileStatusId: optionalText(40, "Trạng thái hồ sơ"),
     productLineIds: z
       .array(z.string({ error: "Product line không hợp lệ" }).min(1).max(40), { error: "Product line không hợp lệ" })
       .max(PRODUCT_LINES_PER_CUSTOMER_MAX, `Chọn tối đa ${PRODUCT_LINES_PER_CUSTOMER_MAX} Product line`)

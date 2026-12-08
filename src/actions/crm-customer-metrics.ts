@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { securityLevelWhere } from "@/lib/permissions";
 import { requireSales } from "@/lib/sales/access";
 import { dealOutcome } from "@/lib/crm/deal-outcome";
+import { vnDateOnly } from "@/lib/vn-time";
 
 // Chỉ số theo từng khách của space CRM (danh sách khách, xuất Excel): số deal đang mở + giá trị dự kiến,
 // tương tác gần nhất (hoạt động chăm sóc / bình luận). Port phần CRM của arena getCustomerListMetrics
@@ -16,6 +17,8 @@ export interface CustomerListMetric {
   expectedOpen: number;
   /** ISO — hoạt động chăm sóc / bình luận gần nhất; null = chưa có. */
   lastInteractionAt: string | null;
+  /** OGS-57 — Việc tới hạn: lịch hẹn follow-up chưa xong, có hạn ≤ hôm nay + 7 ngày (gồm cả việc đã quá hạn). */
+  dueTasks: number;
 }
 
 export interface CustomerListMetrics {
@@ -29,14 +32,24 @@ const laterIso = (current: string | null, at: Date | null | undefined): string |
   return !current || at.getTime() > Date.parse(current) ? at.toISOString() : current;
 };
 
+/** Việc tới hạn: hạn follow-up ≤ hôm nay + DUE_TASK_DAYS (ngày VN). */
+const DUE_TASK_DAYS = 7;
+
 /** Gộp theo customerId — 1 truy vấn mỗi loại cho cả space (không N+1). */
 export async function getCustomerListMetrics(spaceId: string): Promise<CustomerListMetrics> {
   const access = await requireSales(spaceId);
   const sid = access.spaceId;
-  const [stages, activityMax, commentMax] = await Promise.all([
+  const dueBy = vnDateOnly();
+  dueBy.setUTCDate(dueBy.getUTCDate() + DUE_TASK_DAYS);
+  const [stages, activityMax, commentMax, dueTasks] = await Promise.all([
     db.crmPipelineStage.findMany({ where: { spaceId: sid }, select: { id: true, name: true, phase: true } }),
     db.customerActivity.groupBy({ by: ["customerId"], where: { spaceId: sid }, _max: { occurredAt: true } }),
     db.comment.groupBy({ by: ["customerId"], where: { customer: { spaceId: sid } }, _max: { createdAt: true } }),
+    db.customerActivity.groupBy({
+      by: ["customerId"],
+      where: { spaceId: sid, followUpDone: false, followUpAt: { not: null, lte: dueBy } },
+      _count: { _all: true },
+    }),
   ]);
   const closedStageIds = stages.filter((s) => dealOutcome("TODO", s.name, s.phase) !== "OPEN").map((s) => s.id);
   const openDeals = await db.workItem.groupBy({
@@ -58,13 +71,14 @@ export async function getCustomerListMetrics(spaceId: string): Promise<CustomerL
   });
 
   const out: Record<string, CustomerListMetric> = {};
-  const get = (cid: string) => (out[cid] ??= { openDeals: 0, expectedOpen: 0, lastInteractionAt: null });
+  const get = (cid: string) => (out[cid] ??= { openDeals: 0, expectedOpen: 0, lastInteractionAt: null, dueTasks: 0 });
   for (const g of openDeals) {
     if (!g.customerId) continue;
     const m = get(g.customerId);
     m.openDeals = g._count._all;
     m.expectedOpen = Math.round(g._sum.dealValue ?? 0);
   }
+  for (const g of dueTasks) get(g.customerId).dueTasks = g._count._all;
   for (const g of activityMax) get(g.customerId).lastInteractionAt = laterIso(get(g.customerId).lastInteractionAt, g._max.occurredAt);
   for (const g of commentMax) {
     if (!g.customerId) continue;

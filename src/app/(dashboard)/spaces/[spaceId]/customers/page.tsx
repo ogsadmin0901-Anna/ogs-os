@@ -12,7 +12,7 @@ import { getCustomerPageCrmLookups } from "@/actions/crm-customer-stages";
 
 // Trang Khách hàng: kiểu xem Danh sách | Sheet (EXC-2027). OGS-16: bỏ tab B2B, Kanban, Bản đồ — mọi khách (cả khách B2B cũ)
 // hiện chung 1 danh sách; không có ?view=sheet (kể cả link cũ ?view=kanban / map, ?tab=b2b) → luôn mở Danh sách.
-// Bộ lọc (?f, sort, pic, src, view) do danh sách đọc thẳng từ URL (useUrlState — OGS-63) → Back / Forward luôn đúng URL đang có.
+// View sẵn + bộ lọc (?preset, f, sort, pic, src, st, ind, view) do danh sách đọc thẳng từ URL (useUrlState — OGS-63) → Back / Forward luôn đúng URL đang có.
 export default async function CustomersPage({ params }: { params: Promise<{ spaceId: string }> }) {
   const [{ spaceId }, session] = await Promise.all([params, requireAuth()]);
   const [snapshot, members, leadOptions, excelMeta, space, access, systemIds, crm] = await Promise.all([

@@ -13,6 +13,12 @@ export const DEFAULT_LEAD_SOURCES = [
   { name: "Website", color: LEAD_SOURCE_PALETTE[2] },
   { name: "Fanpage", color: LEAD_SOURCE_PALETTE[3] },
   { name: "Khác", color: LEAD_SOURCE_PALETTE[4] },
+  // OGS-57 — Nguồn theo spec CRM 10.3 (cùng danh sách với file SQL prisma/sql/2026-12-08-ogs57-crm-customer-cus.sql).
+  { name: "Giới thiệu", color: LEAD_SOURCE_PALETTE[5] },
+  { name: "Đối tác PMAX", color: LEAD_SOURCE_PALETTE[6] },
+  { name: "Chủ động tiếp cận", color: LEAD_SOURCE_PALETTE[7] },
+  { name: "Inbound", color: LEAD_SOURCE_PALETTE[0] },
+  { name: "Khách cũ tái ký", color: LEAD_SOURCE_PALETTE[1] },
 ] as const;
 
 export function defaultLeadSources(spaceId: string) {

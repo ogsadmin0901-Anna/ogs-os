@@ -14,6 +14,7 @@ const m_corp_memory = () => import("@/actions/corp-memory") as Promise<Record<st
 const m_crm_campaign = () => import("@/actions/crm-campaign") as Promise<Record<string, unknown>>;
 const m_crm_customer_360 = () => import("@/actions/crm-customer-360") as Promise<Record<string, unknown>>;
 const m_crm_customer_activities = () => import("@/actions/crm-customer-activities") as Promise<Record<string, unknown>>;
+const m_crm_customer_catalogs = () => import("@/actions/crm-customer-catalogs") as Promise<Record<string, unknown>>;
 const m_crm_customer_excel = () => import("@/actions/crm-customer-excel") as Promise<Record<string, unknown>>;
 const m_crm_customer_groups = () => import("@/actions/crm-customer-groups") as Promise<Record<string, unknown>>;
 const m_crm_customer_insights = () => import("@/actions/crm-customer-insights") as Promise<Record<string, unknown>>;
@@ -101,6 +102,7 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
   "crm-campaign": m_crm_campaign,
   "crm-customer-360": m_crm_customer_360,
   "crm-customer-activities": m_crm_customer_activities,
+  "crm-customer-catalogs": m_crm_customer_catalogs,
   "crm-customer-excel": m_crm_customer_excel,
   "crm-customer-groups": m_crm_customer_groups,
   "crm-customer-insights": m_crm_customer_insights,
@@ -189,6 +191,7 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "crm-campaign": "Chiến dịch tiếp thị (QMSDEV-20, docs/specs/CRM-campaign.md). Quyền (space CRM): xem = thành viên. Tạo = \"customer.create\". Sửa / xoá chiến dịch, thêm / bớt khách, đổi người thực hiện = người phụ trách hoặc người tạo chiến dịch, hoặc \"custo…",
   "crm-customer-360": "Khách hàng là trung tâm (customer 360): thông tin + chỉ số deal / tương tác của 1 khách, danh sách deal của khách. Port phần CRM của arena src/actions/sales/orders-customer.ts — doanh thu / đã thu / công nợ / đơn hàng đã bỏ cùng Bán hàng. …",
   "crm-customer-activities": "Hoạt động chăm sóc khách (gọi, gặp, email, nhắn, ghé thăm, ghi chú) + việc cần làm tiếp, và lịch sử đổi thông tin khách — phục vụ trang khách hàng (khách hàng là trung tâm). Bình luận khách: src/actions/comments.ts. Quyền (docs/crm-sales/D…",
+  "crm-customer-catalogs": "Danh mục Ngành + Trạng thái hồ sơ khách của space CRM (OGS-57) — làm theo mẫu Nhóm khách / Nguồn lead: theo space, đọc = thành viên space CRM, thêm / sửa / ẩn / sắp xếp / xoá = quản trị space CRM (\"pipeline.manage\", như Nguồn lead). Mục đa…",
   "crm-customer-excel": "Import / Export Excel khách hàng (docs/specs/CRM-lead-dashboard.md 6.8). File đọc / ghi ở client (thư viện xlsx); server nhận bảng chuỗi, kiểm lại TOÀN BỘ (không tin preview của client) rồi mới ghi. Quyền (vai trò trong space): import = \"c…",
   "crm-customer-groups": "Danh mục Nhóm khách hàng của space CRM (EXC-2176) — làm theo mẫu Nguồn lead (crm-leads.ts): theo space, quyền sửa \"pipeline.manage\", nhóm đang có khách thì không xoá được mà \"Ngừng dùng\". Luật thuần: src/lib/crm/customer-group-model.ts.",
   "crm-customer-insights": "Insight KH (EXC-2291): tạo từ nút Gửi phản hồi góc phải (mọi trang), xem ở thẻ \"Insight KH\" của trang khách. Insight thuộc space CRM của khách (không theo trang đang đứng) và không vào bảng Discovery. Quyền (spec mục 8): xem / tìm / tạo = …",
@@ -810,6 +813,46 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "params": "spaceId: string"
  },
  {
+  "id": "crm-customer-catalogs#listCustomerCatalog",
+  "module": "crm-customer-catalogs",
+  "name": "listCustomerCatalog",
+  "kind": "read",
+  "doc": "Danh sách mục kèm số khách (trang Cài đặt) — thành viên space CRM xem được. Space còn trống → nạp giá trị mặc định.",
+  "params": "kind: 'industry' | 'profileStatus', spaceId: string"
+ },
+ {
+  "id": "crm-customer-catalogs#createCustomerCatalogItem",
+  "module": "crm-customer-catalogs",
+  "name": "createCustomerCatalogItem",
+  "kind": "write",
+  "doc": "Thêm mục vào cuối danh sách; tên trùng trong space (không phân biệt hoa thường) bị chặn.",
+  "params": "kind: 'industry' | 'profileStatus', data: { spaceId: string; name: string }"
+ },
+ {
+  "id": "crm-customer-catalogs#updateCustomerCatalogItem",
+  "module": "crm-customer-catalogs",
+  "name": "updateCustomerCatalogItem",
+  "kind": "write",
+  "doc": "Đổi tên / Ngừng dùng (ẩn khỏi ô chọn, khách cũ vẫn giữ) / Dùng lại 1 mục.",
+  "params": "kind: 'industry' | 'profileStatus', id: string, data: { name?: undefined | string; active?: undefined | false | true }"
+ },
+ {
+  "id": "crm-customer-catalogs#deleteCustomerCatalogItem",
+  "module": "crm-customer-catalogs",
+  "name": "deleteCustomerCatalogItem",
+  "kind": "write",
+  "doc": "Xoá chỉ khi chưa khách nào dùng — đang có khách thì \"Ngừng dùng\". Khách gắn vào đúng lúc xoá: khoá ngoại SET NULL.",
+  "params": "kind: 'industry' | 'profileStatus', id: string"
+ },
+ {
+  "id": "crm-customer-catalogs#reorderCustomerCatalog",
+  "module": "crm-customer-catalogs",
+  "name": "reorderCustomerCatalog",
+  "kind": "write",
+  "doc": "Sắp xếp lại: `orderedIds` = toàn bộ mục của space theo thứ tự mới.",
+  "params": "kind: 'industry' | 'profileStatus', spaceId: string, orderedIds: string[]"
+ },
+ {
   "id": "crm-customer-excel#getCustomerExcelMeta",
   "module": "crm-customer-excel",
   "name": "getCustomerExcelMeta",
@@ -830,7 +873,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "module": "crm-customer-excel",
   "name": "commitCustomerImport",
   "kind": "write",
-  "doc": "Bước 2: kiểm lại từ đầu rồi ghi theo lô 500 dòng / transaction. Dòng lỗi không chặn dòng hợp lệ.",
+  "doc": "Bước 2: kiểm lại từ đầu rồi ghi theo lô 500 dòng / transaction. Dòng lỗi không chặn dòng hợp lệ. OGS-57: khách mới nhận mã CUS (bộ đếm dùng chung với form); tên trùng khách đã có / dòng trước → bỏ qua dòng, báo lỗi (kiểm lại trong transaction, khoá theo space — người khác vừa tạo cùng tên cũng bị bắt).",
   "params": "spaceId: string, table: string[][], mode: 'skip' | 'update'"
  },
  {
@@ -1238,7 +1281,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "module": "crm",
   "name": "getCustomers",
   "kind": "read",
-  "doc": "",
+  "doc": "Khách của space. `search` (OGS-57): tên, mã KH (CUS / KH), Mã cũ, công ty, email, SĐT — không phân biệt hoa thường. Trang Khách hàng nạp cả danh sách 1 lần rồi tìm / lọc / view ở trình duyệt (src/lib/crm/customer-list-filter.ts — cùng luật tìm); số deal mở, việc tới hạn, tương tác gần nhất gộp theo khách ở getCustomerListMetrics (không truy vấn từng dòng).",
   "params": "spaceId: string, filters?: undefined | { search?: undefined | string; tag?: undefined | string }"
  },
  {
@@ -1247,7 +1290,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "createCustomer",
   "kind": "write",
   "doc": "",
-  "params": "data: { name: string; email?: undefined | string; phone?: undefined | string; company?: undefined | string; address?: undefined | string; notes?: undefined | string; tags?: undefined | string; spaceId: string; ownerId?: undefined | string; leadSourceId?: undefined | string }"
+  "params": "data: { name: string; email?: undefined | string; phone?: undefined | string; company?: undefined | string; address?: undefined | string; notes?: undefined | string; tags?: undefined | string; spaceId: string; ownerId?: undefined | string; leadSourceId?: undefined | string; legacyCode?: undefined | string; industryId?: undefined | string; profileStatusId?: undefined | string }"
  },
  {
   "id": "crm#updateCustomer",

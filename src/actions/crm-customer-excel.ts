@@ -8,13 +8,17 @@ import { ActionError } from "@/lib/action-error";
 import { assertSpaceAccess } from "@/lib/authz";
 import { userHasPermission } from "@/lib/permissions";
 import { parseInput } from "@/lib/validations/goal";
-import { nextCode } from "@/lib/crm/codes";
+import { nextCustomerCode } from "@/lib/crm/codes";
+import { nameKeyChanged, normalizeCustomerName } from "@/lib/crm/customer-name";
+import { findCustomerNameConflict, lockCustomerNames } from "@/lib/crm/customer-name-db";
+import { defaultProfileStatusFor } from "@/lib/crm/customer-catalogs-db";
 import { getCustomerListMetrics } from "@/actions/crm-customer-metrics";
 import { loadCustomerPolicy, type SpaceCustomerPolicy } from "@/lib/crm/customer-access";
 import { humanUserWhere } from "@/lib/system-users";
 import { CUSTOMER_REASSIGN_DENIED, customerDeniedMessage, defaultCustomerOwner, isOwnerChange } from "@/lib/crm/customer-permissions";
 import {
   CUSTOMER_COLUMNS,
+  duplicateRowName,
   EXPORT_EXTRA_HEADERS,
   EXPORT_MAX_ROWS,
   guardExistingRows,
@@ -66,7 +70,7 @@ async function loadContext(spaceId: string): Promise<ImportContext> {
       select: { id: true, name: true, type: true, options: true, required: true },
       orderBy: { sortOrder: "asc" },
     }),
-    db.crmCustomer.findMany({ where: { spaceId }, select: { id: true, code: true, phone: true, email: true, ownerId: true } }),
+    db.crmCustomer.findMany({ where: { spaceId }, select: { id: true, code: true, name: true, phone: true, email: true, ownerId: true }, orderBy: { createdAt: "asc" } }),
   ]);
   return {
     sources,
@@ -176,7 +180,11 @@ export interface ImportResult {
   problems: { rowNumber: number; status: ImportStatus; message: string }[];
 }
 
-/** Bước 2: kiểm lại từ đầu rồi ghi theo lô 500 dòng / transaction. Dòng lỗi không chặn dòng hợp lệ. */
+/**
+ * Bước 2: kiểm lại từ đầu rồi ghi theo lô 500 dòng / transaction. Dòng lỗi không chặn dòng hợp lệ.
+ * OGS-57: khách mới nhận mã CUS (bộ đếm dùng chung với form); tên trùng khách đã có / dòng trước → bỏ qua dòng, báo lỗi
+ * (kiểm lại trong transaction, khoá theo space — người khác vừa tạo cùng tên cũng bị bắt).
+ */
 export async function commitCustomerImport(spaceId: string, table: string[][], mode: "skip" | "update"): Promise<ImportResult> {
   const session = await requireAuth();
   const sid = await assertSpaceAccess(session, spaceId, "customer.create");
@@ -202,13 +210,16 @@ export async function commitCustomerImport(spaceId: string, table: string[][], m
   }
 
   const userId = session.user.id;
+  // Khách mới từ file nhận Trạng thái hồ sơ mặc định (Pitching — OGS-57).
+  const profileStatusId = todo.some((t) => t.status === "create") ? await defaultProfileStatusFor(sid) : null;
   for (let i = 0; i < todo.length; i += BATCH) {
     const batch = todo.slice(i, i + BATCH);
     await db.$transaction(
       async (tx) => {
+        await lockCustomerNames(tx, sid);
         for (const { row, status } of batch) {
           const d = row.data;
-          const fields = { name: d.name, phone: d.phone, email: d.email, company: d.company, address: d.address, province: d.province, tags: d.tags, notes: d.notes, leadSourceId: d.leadSourceId, ownerId: d.ownerId };
+          const fields = { name: d.name, phone: d.phone, email: d.email, company: d.company, address: d.address, province: d.province, tags: d.tags, notes: d.notes, leadSourceId: d.leadSourceId, ownerId: d.ownerId, legacyCode: d.legacyCode };
           // Ô trống không ghi đè (undefined = giữ nguyên).
           const provided = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined && v !== null && v !== "")) as Record<string, string>;
           let customerId: string;
@@ -220,12 +231,17 @@ export async function commitCustomerImport(spaceId: string, table: string[][], m
               result.problems.push({ rowNumber: row.rowNumber, status: "skip", message: "Bỏ qua — SĐT vừa được thêm bởi người khác" });
               continue;
             }
+            // Trùng tên khách đã có (kể cả khách vừa tạo ở dòng trước / người khác vừa thêm) → bỏ qua dòng.
+            const dup = await findCustomerNameConflict(tx, sid, d.name!);
+            if (dup) {
+              result.failed++;
+              result.problems.push({ rowNumber: row.rowNumber, status: "error", message: duplicateRowName(dup) });
+              continue;
+            }
             // Không ghi người phụ trách mà người import không có "customer.edit" → người import phụ trách.
             const ownerId = defaultCustomerOwner(policy?.has ?? (() => false), userId, provided.ownerId);
-            // Mã do file đặt (nếu chưa ai dùng) — không thì mã KH tự sinh.
-            const wanted = d.code && !(await tx.crmCustomer.findFirst({ where: { spaceId: sid, code: d.code }, select: { id: true } })) ? d.code : null;
             const created = await tx.crmCustomer.create({
-              data: { spaceId: sid, code: wanted ?? (await nextCode(tx, sid, "KH")), name: d.name!, ...provided, ownerId },
+              data: { spaceId: sid, code: await nextCustomerCode(tx, sid), name: d.name!, normalizedName: normalizeCustomerName(d.name!), profileStatusId, ...provided, ownerId },
               select: { id: true, name: true },
             });
             customerId = created.id;
@@ -235,9 +251,20 @@ export async function commitCustomerImport(spaceId: string, table: string[][], m
             customerId = (row.match as { customerId: string }).customerId;
             const before = await tx.crmCustomer.findUnique({ where: { id: customerId } });
             if (!before) continue;
+            // Đổi tên thành tên của khách khác → không cập nhật dòng này.
+            if (provided.name && nameKeyChanged(before.name, provided.name)) {
+              const dup = await findCustomerNameConflict(tx, sid, provided.name, customerId);
+              if (dup) {
+                result.failed++;
+                result.problems.push({ rowNumber: row.rowNumber, status: "error", message: `Không đổi tên được — ${duplicateRowName(dup)}` });
+                continue;
+              }
+            }
             const changed = Object.keys(provided).filter((k) => String((before as Record<string, unknown>)[k] ?? "") !== provided[k]);
             if (changed.length > 0) {
-              await tx.crmCustomer.update({ where: { id: customerId }, data: Object.fromEntries(changed.map((k) => [k, provided[k]])) });
+              const data: Record<string, string> = Object.fromEntries(changed.map((k) => [k, provided[k]]));
+              if (data.name !== undefined) data.normalizedName = normalizeCustomerName(data.name);
+              await tx.crmCustomer.update({ where: { id: customerId }, data });
               await tx.customerChangeLog.createMany({
                 data: changed.map((field) => ({
                   customerId,
@@ -290,7 +317,7 @@ export async function exportCustomers(spaceId: string, customerIds: string[] | n
     db.crmCustomer.findMany({
       where: { spaceId: sid, ...(ids ? { id: { in: ids } } : {}) },
       select: {
-        id: true, code: true, name: true, phone: true, email: true, company: true, address: true, province: true, tags: true, notes: true, createdAt: true,
+        id: true, code: true, legacyCode: true, name: true, phone: true, email: true, company: true, address: true, province: true, tags: true, notes: true, createdAt: true,
         leadSource: { select: { name: true } },
         owner: { select: { username: true } },
         customFieldValues: { select: { customFieldId: true, value: true } },
@@ -314,7 +341,7 @@ export async function exportCustomers(spaceId: string, customerIds: string[] | n
     const m = metrics.byCustomer[c.id];
     const values = new Map(c.customFieldValues.map((v) => [v.customFieldId, v.value]));
     const std: Record<string, string> = {
-      code: c.code ?? "", name: c.name, phone: c.phone ?? "", email: c.email ?? "", company: c.company ?? "", address: c.address ?? "", province: c.province ?? "",
+      code: c.code ?? "", legacyCode: c.legacyCode ?? "", name: c.name, phone: c.phone ?? "", email: c.email ?? "", company: c.company ?? "", address: c.address ?? "", province: c.province ?? "",
       source: c.leadSource?.name ?? "", owner: c.owner?.username ?? "",
       tags: c.tags ?? "", notes: c.notes ?? "",
     };

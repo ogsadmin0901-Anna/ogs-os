@@ -6,6 +6,7 @@ import { contactTypeLabel } from "@/lib/crm/customer-profile";
 import { CUSTOMER_STAGE_FIELD } from "@/lib/crm/customer-stage-model";
 import { CUSTOMER_GROUP_FIELD, PRODUCT_LINES_FIELD } from "@/lib/crm/customer-group-model";
 import { CUSTOMER_LINK_LOG_LABEL } from "@/lib/crm/customer-links";
+import { CUSTOMER_INDUSTRY_FIELD, CUSTOMER_PROFILE_STATUS_FIELD } from "@/lib/crm/customer-catalog-model";
 
 const FIELD_LABEL: Record<string, string> = {
   name: "Tên",
@@ -31,6 +32,10 @@ const FIELD_LABEL: Record<string, string> = {
   // Nhóm khách + Product line đã dùng (EXC-2176) — giá trị lưu sẵn tên lúc đổi.
   [CUSTOMER_GROUP_FIELD]: "Nhóm khách",
   [PRODUCT_LINES_FIELD]: "Product line đã dùng",
+  // OGS-57 — Mã cũ; Ngành + Trạng thái hồ sơ lưu sẵn tên lúc đổi.
+  legacyCode: "Mã cũ",
+  [CUSTOMER_INDUSTRY_FIELD]: "Ngành",
+  [CUSTOMER_PROFILE_STATUS_FIELD]: "Trạng thái hồ sơ",
   // Link Facebook / Link Google Maps (EXC-2195).
   ...CUSTOMER_LINK_LOG_LABEL,
   created: "Tạo khách hàng",

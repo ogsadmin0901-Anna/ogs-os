@@ -10,7 +10,11 @@ import { securityLevelWhere, userHasPermission } from "@/lib/permissions";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { defaultCustomerOwner } from "@/lib/crm/customer-permissions";
 import { parseInput } from "@/lib/validations/goal";
-import { nextCode } from "@/lib/crm/codes";
+import { nextCustomerCode } from "@/lib/crm/codes";
+import { normalizeCustomerName } from "@/lib/crm/customer-name";
+import { findCustomerNameConflict, lockCustomerNames } from "@/lib/crm/customer-name-db";
+import { defaultProfileStatusFor } from "@/lib/crm/customer-catalogs-db";
+import { duplicateRowName } from "@/lib/crm/customer-excel";
 import { roundMoney } from "@/lib/sales/money";
 import { vnDateFromYMD } from "@/lib/vn-time";
 import { normalizeHeader, normalizePhone } from "@/lib/crm/customer-excel";
@@ -29,7 +33,8 @@ import {
 // Import deal từ file Sale Funnel (Jira CRM export) / file mẫu QMS vào Pipeline của space CRM.
 // 2 bước: xem trước (kiểm dòng + gợi ý ghép giá trị) → ghi (kiểm lại toàn bộ, không tin client).
 // Mã Jira (Khóa issue) lưu ở WorkItem.externalKey: import lại cùng file → cập nhật deal cũ (hoặc bỏ qua), không tạo trùng.
-// Khách: khớp SĐT (chuẩn hoá) → tên khách (bỏ dấu) → tạo mới (mã KH tự sinh).
+// Khách: khớp SĐT (chuẩn hoá) → tên khách (bỏ dấu) → tạo mới (mã CUS tự cấp — OGS-57). Khách sắp tạo mới mà trùng tên
+// (chuẩn hoá) khách đã có / khách vừa tạo ở dòng trước → bỏ qua dòng, báo lỗi (không tạo khách trùng, không tạo deal).
 // Quyền: "issue.create" + "customer.create"; cập nhật deal cũ (chế độ "Cập nhật theo file") cần thêm quyền sửa việc
 // ("issue.edit_own" — có sẵn khi có "issue.edit") và TỪNG deal theo luật "của mình / của người khác" (2026-10-23): deal
 // mình tạo / được giao / phụ trách, hoặc "issue.edit" cho deal của người khác — không được thì dòng lỗi, không ghi.
@@ -240,12 +245,16 @@ export async function commitDealImport(
   const existingByKey = existing.deals;
 
   const userId = session.user.id;
+  // Khách mới tạo từ file nhận Trạng thái hồ sơ mặc định (Pitching — OGS-57).
+  const profileStatusId = todo.length > 0 ? await defaultProfileStatusFor(sid) : null;
   for (let i = 0; i < todo.length; i += BATCH) {
     const batch = todo.slice(i, i + BATCH);
     await db.$transaction(
       async (tx: Tx) => {
         // Số deal (SALES-123) tăng dần — cùng khoá với createWorkItem.
         await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`task-number:${sid}`}))`;
+        // Kiểm trùng tên khách mới trong transaction (OGS-57) — cùng khoá với form Thêm khách / nhập Excel.
+        await lockCustomerNames(tx, sid);
         const [maxItem, maxSub, maxOrder] = await Promise.all([
           tx.workItem.aggregate({ where: { spaceId: sid }, _max: { taskNumber: true } }),
           tx.subtask.aggregate({ where: { workItem: { spaceId: sid } }, _max: { taskNumber: true } }),
@@ -270,9 +279,16 @@ export async function commitDealImport(
           const nameKey = r.customer ? normalizeHeader(r.customer) : "";
           customerId = (phoneKey && byPhone.get(phoneKey)) || (nameKey && byName.get(nameKey)) || null;
           if (!customerId && (r.customer || phoneKey)) {
+            const name = (r.customer || r.title).slice(0, 200);
+            const dup = await findCustomerNameConflict(tx, sid, name);
+            if (dup) {
+              result.failed++;
+              result.problems.push({ rowNumber: r.rowNumber, message: duplicateRowName(dup) });
+              continue;
+            }
             const c = await tx.crmCustomer.create({
               data: {
-                spaceId: sid, code: await nextCode(tx, sid, "KH"), name: (r.customer || r.title).slice(0, 200),
+                spaceId: sid, code: await nextCustomerCode(tx, sid), name, normalizedName: normalizeCustomerName(name), profileStatusId,
                 phone: r.phone, address: r.address, leadSourceId,
                 ownerId: defaultCustomerOwner(customerPolicy?.has ?? (() => false), userId, ownerId),
               },

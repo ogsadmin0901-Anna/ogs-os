@@ -18,3 +18,12 @@ test("codeNumber: đọc số thứ tự, mã khác tiền tố / không phải 
   assert.equal(codeNumber("KH", "KH"), null);
   assert.equal(codeNumber(null, "KH"), null);
 });
+
+test("formatCode CUS (OGS-57): đệm 3 chữ số, từ 1000 thành 4 chữ số", () => {
+  assert.equal(formatCode("CUS", 1), "CUS001");
+  assert.equal(formatCode("CUS", 6), "CUS006");
+  assert.equal(formatCode("CUS", 999), "CUS999");
+  assert.equal(formatCode("CUS", 1000), "CUS1000");
+  assert.equal(codeNumber("CUS007", "CUS"), 7);
+  assert.equal(codeNumber("KH000007", "CUS"), null);
+});

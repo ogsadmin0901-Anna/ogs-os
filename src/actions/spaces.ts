@@ -10,6 +10,7 @@ import { canDeleteSpace } from "@/lib/space-ownership";
 import { cached, invalidateCache } from "@/lib/cache";
 import { EPIC_TYPE_DEFAULTS } from "@/lib/epic-type";
 import { defaultLeadSources } from "@/lib/crm/lead-sources";
+import { ensureCustomerCatalogs } from "@/lib/crm/customer-catalogs-db";
 import { ActionError } from "@/lib/action-error";
 import { parseInput } from "@/lib/validations/goal";
 import { isCreatableSpaceType } from "@/lib/space-types";
@@ -175,6 +176,8 @@ export async function createSpace(data: { name: string; key: string; description
       data: stages.map((s, i) => ({ ...s, order: i, spaceId: space.id })),
     });
     await db.crmLeadSource.createMany({ data: defaultLeadSources(space.id) });
+    // OGS-57: danh mục Ngành + Trạng thái hồ sơ khách nạp sẵn (spec CRM 10.3).
+    await ensureCustomerCatalogs(space.id);
   } else {
     await db.workItemType.createMany({
       data: [

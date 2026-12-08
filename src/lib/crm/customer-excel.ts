@@ -2,6 +2,7 @@
 // Client đọc file .xlsx thành bảng chuỗi (string[][]); server kiểm từng dòng bằng parseCustomerImport rồi mới ghi.
 
 import { canonicalProvince } from "@/lib/crm/customer-profile";
+import { findDuplicateName, nameKeyChanged, normalizeCustomerName } from "@/lib/crm/customer-name";
 
 export const IMPORT_MAX_ROWS = 5000;
 export const EXPORT_MAX_ROWS = 20_000;
@@ -10,11 +11,13 @@ export const IMPORT_MAX_COLS = 80;
 export const IMPORT_CELL_MAX = 10_000;
 
 export type CustomerColumnKey =
-  | "code" | "name" | "phone" | "email" | "company" | "address" | "province" | "source" | "owner" | "tags" | "notes";
+  | "code" | "legacyCode" | "name" | "phone" | "email" | "company" | "address" | "province" | "source" | "owner" | "tags" | "notes";
 
 /** Cột chuẩn theo thứ tự file mẫu / file xuất. `importable: false` = chỉ có khi xuất. */
 export const CUSTOMER_COLUMNS: readonly { key: CustomerColumnKey; header: string; importable: boolean; hint?: string }[] = [
-  { key: "code", header: "Mã KH", importable: true, hint: "Để trống = khách mới, mã tự sinh; mã có sẵn trong space = cập nhật khách đó; mã chưa có = tạo khách mới với đúng mã này" },
+  { key: "code", header: "Mã KH", importable: true, hint: "Để trống = khách mới, mã CUS tự cấp; mã có sẵn trong space = cập nhật khách đó; mã chưa có = tạo khách mới mã CUS tự cấp, mã trong file lưu vào Mã cũ" },
+  // OGS-57: không bắt buộc có cột này.
+  { key: "legacyCode", header: "Mã cũ", importable: true, hint: "Mã khách ở hệ thống cũ (VD KH000123) — tìm được ở ô tìm kiếm. Không bắt buộc" },
   { key: "name", header: "Tên khách hàng", importable: true, hint: "Bắt buộc khi tạo khách mới (cột bắt buộc duy nhất)" },
   { key: "phone", header: "Số điện thoại", importable: true, hint: "Được để trống, không kiểm định dạng — nhập gì giữ nguyên nấy (tối đa 50 ký tự). Các cột còn lại: hợp lệ thì thêm, sai thì bỏ qua" },
   { key: "email", header: "Email", importable: true },
@@ -39,7 +42,7 @@ export const RETIRED_IMPORT_HEADERS: readonly string[] = ["Loại liên hệ"];
 export const IMPORT_ERROR_HEADER = "Lỗi";
 
 const LIMITS: Partial<Record<CustomerColumnKey, number>> = {
-  name: 200, phone: 50, email: 200, company: 200, address: 2000, province: 100, tags: 500, notes: 10_000, code: 20,
+  name: 200, phone: 50, email: 200, company: 200, address: 2000, province: 100, tags: 500, notes: 10_000, code: 20, legacyCode: 50,
 };
 
 /** So khớp tiêu đề: bỏ dấu, không phân biệt hoa thường, gộp khoảng trắng. */
@@ -150,8 +153,11 @@ export interface ImportContext {
   sources: { id: string; name: string; active: boolean }[];
   members: { id: string; username: string; name: string }[];
   customFields: ImportCustomField[];
-  /** Khách đang có trong space (để bắt trùng). `ownerId` = người phụ trách (luật "của mình" khi cập nhật). */
-  existing: { id: string; code: string | null; phone: string | null; email: string | null; ownerId?: string | null }[];
+  /**
+   * Khách đang có trong space (để bắt trùng). `ownerId` = người phụ trách (luật "của mình" khi cập nhật). `name` (OGS-57):
+   * chặn tạo khách trùng tên / đổi tên trùng khách khác.
+   */
+  existing: { id: string; code: string | null; name: string; phone: string | null; email: string | null; ownerId?: string | null }[];
 }
 
 export interface ImportRowData {
@@ -161,8 +167,8 @@ export interface ImportRowData {
   company?: string | null;
   address?: string | null;
   province?: string | null;
-  /** Mã KH do file đặt cho khách MỚI (mã chưa có trong space); không có → mã tự sinh. */
-  code?: string | null;
+  /** Mã cũ (OGS-57) — cột "Mã cũ", hoặc Mã KH lạ (chưa có trong space) của dòng tạo mới. Khách mới luôn nhận mã CUS tự cấp. */
+  legacyCode?: string | null;
   tags?: string | null;
   notes?: string | null;
   leadSourceId?: string | null;
@@ -277,6 +283,8 @@ export function parseCustomerImport(table: string[][], ctx: ImportContext): Pars
     if (e && !existingByEmail.has(e)) existingByEmail.set(e, c.id);
   }
   const seen = new Map<string, number>(); // khoá trùng trong file → dòng đầu
+  const seenNames = new Map<string, number>(); // tên chuẩn hoá của dòng tạo mới → dòng đầu (OGS-57)
+  const existingById = new Map(ctx.existing.map((c) => [c.id, c]));
 
   const rows: ImportRow[] = [];
   for (let i = 1; i < table.length; i++) {
@@ -288,7 +296,7 @@ export function parseCustomerImport(table: string[][], ctx: ImportContext): Pars
     const warnings: string[] = [];
     const data: ImportRowData = { custom: {} };
 
-    for (const k of ["name", "phone", "email", "company", "address", "province", "tags", "notes"] as const) {
+    for (const k of ["name", "phone", "email", "company", "address", "province", "tags", "notes", "legacyCode"] as const) {
       const v = get(k);
       if (v === undefined) continue;
       const label = CUSTOMER_COLUMNS.find((c) => c.key === k)!.header;
@@ -304,14 +312,16 @@ export function parseCustomerImport(table: string[][], ctx: ImportContext): Pars
       }
       if (v) data[k] = k === "province" ? canonicalProvince(v) : v;
     }
-    // Mã KH có trong space → cập nhật khách đó. Mã lạ (vd "CRM-2384" từ hệ thống khác) → xét tiếp SĐT / Email; không khớp
-    // khách nào thì tạo khách mới VỚI CHÍNH MÃ ĐÓ. Không có mã → mã KH tự sinh.
+    // Mã KH có trong space → cập nhật khách đó. Mã lạ (vd "KH000123" / "CRM-2384" từ hệ thống khác) → xét tiếp SĐT / Email;
+    // không khớp khách nào thì tạo khách mới mã CUS tự cấp (OGS-57 — không ai đặt mã tay), mã lạ lưu vào Mã cũ nếu dòng chưa
+    // có Mã cũ. Không có mã → mã CUS tự cấp.
     const codeRaw = get("code");
     const codeId = codeRaw ? existingByCode.get(codeRaw.toLowerCase()) : undefined;
     const code = codeId ? codeRaw : undefined;
+    let strayCode: string | null = null;
     if (codeRaw && !codeId) {
-      if (codeRaw.length > (LIMITS.code ?? 20)) warnings.push(`Mã KH "${codeRaw.slice(0, 20)}…" dài quá ${LIMITS.code} ký tự — dùng mã tự sinh`);
-      else data.code = codeRaw;
+      if (data.legacyCode || codeRaw.length > (LIMITS.legacyCode ?? 50)) warnings.push(`Mã KH "${codeRaw.slice(0, 20)}" chưa có trong space — bỏ qua, khách mới nhận mã CUS tự cấp`);
+      else strayCode = codeRaw;
     }
 
     // SĐT KHÔNG kiểm định dạng và giữ nguyên chuỗi nhập (đã trim). Chỉ khi nó đọc được thành SĐT 9–11 chữ số mới dùng làm
@@ -373,11 +383,31 @@ export function parseCustomerImport(table: string[][], ctx: ImportContext): Pars
       if (first !== undefined) match = { kind: "dupInFile", firstRow: first };
       else seen.set(fileKey, rowNumber);
     }
+    // Trùng tên (OGS-57, tên chuẩn hoá): dòng tạo mới trùng khách đã có / dòng trước trong file → bỏ qua dòng, báo lỗi.
+    // Dòng cập nhật đổi tên thành tên của khách khác → không được cập nhật (chế độ Cập nhật báo lỗi dòng).
+    if (match.kind === "new" && data.name && errors.length === 0) {
+      const dup = findDuplicateName(data.name, ctx.existing);
+      const firstRow = seenNames.get(normalizeCustomerName(data.name));
+      if (dup) errors.push(duplicateRowName(dup));
+      else if (firstRow !== undefined) errors.push(`Trùng tên với dòng ${firstRow}`);
+      else seenNames.set(normalizeCustomerName(data.name), rowNumber);
+    } else if (match.kind === "existing" && data.name) {
+      const self = existingById.get(match.customerId);
+      const dup = self && nameKeyChanged(self.name, data.name) ? findDuplicateName(data.name, ctx.existing, self.id) : null;
+      if (dup) match = { ...match, blocked: `đổi tên trùng khách đã có ${dup.code ? `${dup.code} – ` : ""}${dup.name}` };
+    }
+    if (match.kind === "new" && strayCode) {
+      data.legacyCode = strayCode;
+      warnings.push(`Mã KH "${strayCode}" chưa có trong space — khách mới nhận mã CUS tự cấp, mã này lưu vào Mã cũ`);
+    }
     rows.push({ rowNumber, data, errors: [...new Set(errors)], warnings: [...new Set(warnings)], match });
   }
   if (rows.length === 0) return { fileError: "File không có dòng dữ liệu nào", rows: [], ignoredHeaders };
   return { fileError: null, rows, ignoredHeaders };
 }
+
+/** Lỗi dòng tạo mới trùng tên khách đã có (OGS-57). */
+export const duplicateRowName = (c: { code: string | null; name: string }) => `Trùng tên khách đã có: ${c.code ? `${c.code} – ` : ""}${c.name.trim()}`;
 
 export type ImportStatus = "create" | "update" | "skip" | "error";
 

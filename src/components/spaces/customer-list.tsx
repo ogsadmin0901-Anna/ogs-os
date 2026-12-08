@@ -32,6 +32,8 @@ import { downloadXlsx, exportFileName } from "@/components/crm/customer-excel-cl
 import { customerCan, type CustomerCan } from "@/lib/crm/customer-permissions";
 import type { SpacePermission } from "@/lib/space-permissions";
 import { withCurrentPerson } from "@/lib/system-users";
+import { catalogSelectOptions, defaultProfileStatusId } from "@/lib/crm/customer-catalog-model";
+import { duplicateNameMessage, findDuplicateName } from "@/lib/crm/customer-name";
 
 function Row({ label, cellClass, children }: { label: string; cellClass: string; children: React.ReactNode }) {
   return (
@@ -61,6 +63,10 @@ interface Customer {
   referrer?: { id: string; name: string } | null;
   strengths?: string | null;
   weaknesses?: string | null;
+  // OGS-57 — Mã cũ, Ngành, Trạng thái hồ sơ (id danh mục).
+  legacyCode?: string | null;
+  industryId?: string | null;
+  profileStatusId?: string | null;
 }
 interface Member { id: string; name: string; avatarUrl?: string | null }
 
@@ -75,7 +81,7 @@ function Modal({ children, onClose }: { children: React.ReactNode; onClose: () =
   );
 }
 
-const EMPTY_LEAD_OPTIONS: LeadOptions = { sources: [], products: [], stages: [], customerGroups: [] };
+const EMPTY_LEAD_OPTIONS: LeadOptions = { sources: [], products: [], stages: [], customerGroups: [], industries: [], profileStatuses: [] };
 
 /**
  * Quyền của người xem — chỉ để ẩn nút, server kiểm lại. `create` = "customer.create"; sửa / xoá tính THEO TỪNG khách từ
@@ -242,7 +248,7 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
           <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
             <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
           </svg>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm tên, SĐT, email, công ty…" aria-label="Tìm khách hàng"
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm tên, mã KH, mã cũ, công ty, email, SĐT…" aria-label="Tìm khách hàng"
             className="h-8 w-full rounded-md border border-slate-200 pl-8 pr-3 text-[12px] focus:outline-none focus:ring-1 focus:ring-blue-400" />
         </div>
         <div className="flex-1" />
@@ -347,13 +353,17 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
             <CustomerPanelContent key={panelCustomer.id} customer={panelCustomer} members={members} spaceId={spaceId} leadOptions={leadOptions}
               can={panelCan} />
           ) : (
-            <CustomerQuickView key={panelCustomer.id} customer={panelCustomer} />
+            <CustomerQuickView key={panelCustomer.id} customer={panelCustomer} leadOptions={leadOptions} />
           )
         )}
       </SidePanel>
 
       {/* Create Modal */}
-      {showCreate && can.create && <CreateCustomerModal members={members} spaceId={spaceId} leadOptions={leadOptions} onClose={() => setShowCreate(false)} onSuccess={() => { setShowCreate(false); router.refresh(); }} />}
+      {showCreate && can.create && (
+        <CreateCustomerModal members={members} spaceId={spaceId} leadOptions={leadOptions} customers={customers}
+          onClose={() => setShowCreate(false)}
+          onSuccess={(id) => { setShowCreate(false); router.push(`/spaces/${spaceId}/customers/${id}`); }} />
+      )}
       {showImport && excelMeta && <CustomerImportDialog spaceId={spaceId} meta={excelMeta} onClose={() => setShowImport(false)} />}
       <ConfirmDialog
         open={confirmBulk}
@@ -387,7 +397,12 @@ function textOrDash(v: string | null | undefined): React.ReactNode {
   return v && v.trim() ? v : EMPTY_VALUE;
 }
 
-function CustomerQuickView({ customer }: { customer: Customer }) {
+/** Tên mục danh mục (Ngành / Trạng thái) theo id; không có → "—". */
+function catalogName(items: readonly { id: string; name: string }[], id: string | null | undefined): React.ReactNode {
+  return textOrDash(id ? items.find((x) => x.id === id)?.name : null);
+}
+
+function CustomerQuickView({ customer, leadOptions }: { customer: Customer; leadOptions: LeadOptions }) {
   const phone = customer.phone?.trim();
   const email = customer.email?.trim();
   return (
@@ -397,6 +412,9 @@ function CustomerQuickView({ customer }: { customer: Customer }) {
       </div>
       <dl className="m-0 border-t border-slate-200/70 px-1 pt-2">
         <ViewRow label="Mã KH">{customer.code?.trim() ? <span className="font-mono">{customer.code}</span> : EMPTY_VALUE}</ViewRow>
+        <ViewRow label="Mã cũ">{customer.legacyCode?.trim() ? <span className="font-mono">{customer.legacyCode}</span> : EMPTY_VALUE}</ViewRow>
+        <ViewRow label="Trạng thái">{catalogName(leadOptions.profileStatuses, customer.profileStatusId)}</ViewRow>
+        <ViewRow label="Ngành">{catalogName(leadOptions.industries, customer.industryId)}</ViewRow>
         <ViewRow label="Số điện thoại">
           {phone ? (
             <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} title="Gọi điện" className="font-medium text-blue-700 hover:underline">{phone}</a>
@@ -442,6 +460,10 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
   const [ownerId, setOwnerId] = useState(customer.owner?.id ?? "");
   const [notes, setNotes] = useState(customer.notes ?? "");
   const [leadSourceId, setLeadSourceId] = useState(customer.leadSource?.id ?? "");
+  const [legacyCode, setLegacyCode] = useState(customer.legacyCode ?? "");
+  const [industryId, setIndustryId] = useState(customer.industryId ?? "");
+  const [profileStatusId, setProfileStatusId] = useState(customer.profileStatusId ?? "");
+  const [nameError, setNameError] = useState<string | null>(null);
 
   // Custom fields
   const [customFields, setCustomFields] = useState<CustomFieldDef[]>([]);
@@ -470,7 +492,15 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
     try { await updateCustomer(customer.id, patch); router.refresh(); }
     catch (err) { toast.error(actionErrorMessage(err, "Failed")); }
   }
-  const onNameBlur   = () => { if (name !== customer.name) autoSave({ name }); };
+  // Tên trùng khách khác (OGS-57) → báo dưới ô tên, không lưu.
+  const onNameBlur = async () => {
+    if (name === customer.name) return setNameError(null);
+    try { await updateCustomer(customer.id, { name }); setNameError(null); router.refresh(); }
+    catch (err) { setNameError(actionErrorMessage(err, "Không lưu được tên khách")); }
+  };
+  const onLegacyCodeBlur = () => { if (legacyCode.trim() !== (customer.legacyCode ?? "")) autoSave({ legacyCode: legacyCode.trim() || null }); };
+  const onIndustryChange = (v: string) => { setIndustryId(v); autoSave({ industryId: v || null }); };
+  const onStatusChange = (v: string) => { setProfileStatusId(v); autoSave({ profileStatusId: v || null }); };
   const onEmailBlur  = () => autoSave({ email: email || null });
   const onPhoneBlur  = () => autoSave({ phone: phone || null });
   const onCompanyBlur = () => autoSave({ company: company || null });
@@ -500,8 +530,10 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
       <fieldset disabled={!can.edit} className="m-0 min-w-0 space-y-1 border-0 p-0">
       {/* === Card 1: Name + Notes === */}
       <Section>
-        <input value={name} onChange={(e) => setName(e.target.value)} onBlur={onNameBlur}
+        <input value={name} onChange={(e) => { setName(e.target.value); setNameError(null); }} onBlur={() => void onNameBlur()}
+          aria-label="Tên khách hàng" aria-invalid={!!nameError} aria-describedby={nameError ? "panel-name-error" : undefined}
           className="w-full text-[18px] font-bold text-slate-900 border-0 p-0 bg-transparent focus:outline-none focus:ring-0" />
+        {nameError && <p id="panel-name-error" role="alert" className="mt-1 text-[12px] text-red-600">{nameError}</p>}
         <div className="pt-3">
           <Label className="block mb-1.5 text-[12px] font-semibold text-slate-700">Notes</Label>
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={onNotesBlur} rows={3}
@@ -515,9 +547,22 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
         <div className="space-y-0.5">
           {customer.code && (
             <Row label="Mã KH" cellClass="">
-              <span className="px-2 font-mono text-[13px] text-slate-700">{customer.code}</span>
+              <span className="px-2 font-mono text-[13px] text-slate-700" title="Mã do hệ thống cấp, không sửa được">{customer.code}</span>
             </Row>
           )}
+          <Row label="Mã cũ" cellClass={ghostClass}>
+            <Input value={legacyCode} onChange={(e) => setLegacyCode(e.target.value)} onBlur={onLegacyCodeBlur} maxLength={50}
+              placeholder="VD KH000123" aria-label="Mã cũ" className="h-9 text-[13px] font-mono" />
+          </Row>
+          <Row label="Trạng thái" cellClass={ownerColor}>
+            {/* Khách cũ chưa có trạng thái: chưa bắt buộc chọn; đã có thì không bỏ trống được. */}
+            <CustomSelect value={profileStatusId} onChange={onStatusChange} placeholder="Chưa có" aria-label="Trạng thái hồ sơ"
+              options={catalogSelectOptions(leadOptions.profileStatuses, customer.profileStatusId, customer.profileStatusId ? null : "Chưa có")} />
+          </Row>
+          <Row label="Ngành" cellClass={ownerColor}>
+            <CustomSelect value={industryId} onChange={onIndustryChange} placeholder="Chưa chọn" aria-label="Ngành"
+              options={catalogSelectOptions(leadOptions.industries, customer.industryId, "Chưa chọn")} />
+          </Row>
           <Row label="Nguồn lead" cellClass={ownerColor}>
             <CustomSelect value={leadSourceId} onChange={onSourceChange} placeholder="Chưa gán"
               options={[{ value: "", label: "Chưa gán" }, ...sourceSelectOptions(leadOptions, leadSourceId)]} />
@@ -615,8 +660,22 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
   );
 }
 
-// ========== Create Customer Modal ==========
-function CreateCustomerModal({ members, spaceId, leadOptions, onClose, onSuccess }: { members: Member[]; spaceId: string; leadOptions: LeadOptions; onClose: () => void; onSuccess: () => void }) {
+// ========== Thêm khách (OGS-57) ==========
+// Mã tự cấp khi lưu (CUS###, không sửa); Ngành / Nguồn / Trạng thái chọn từ danh mục (chỉ mục đang dùng); Trạng thái mặc
+// định Pitching; Mã cũ nhập tự do. Tên trùng khách đã có (bỏ khoảng trắng thừa, không phân biệt hoa thường) → báo ngay dưới
+// ô Tên, không lưu — server kiểm lại trong transaction.
+const FORM_INPUT = "mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-blue-400";
+
+function CreateCustomerModal({ members, spaceId, leadOptions, customers, onClose, onSuccess }: {
+  members: Member[];
+  spaceId: string;
+  leadOptions: LeadOptions;
+  /** Khách đang có của space — báo trùng tên ngay khi gõ. */
+  customers: readonly { id: string; code?: string | null; name: string }[];
+  onClose: () => void;
+  /** Lưu xong → mở hồ sơ khách mới. */
+  onSuccess: (customerId: string) => void;
+}) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -624,72 +683,104 @@ function CreateCustomerModal({ members, spaceId, leadOptions, onClose, onSuccess
   const [tags, setTags] = useState("");
   const [ownerId, setOwnerId] = useState("");
   const [leadSourceId, setLeadSourceId] = useState("");
+  const [industryId, setIndustryId] = useState("");
+  const [profileStatusId, setProfileStatusId] = useState(() => defaultProfileStatusId(leadOptions.profileStatuses) ?? "");
+  const [legacyCode, setLegacyCode] = useState("");
+  const [serverNameError, setServerNameError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const localDup = useMemo(() => findDuplicateName(name, customers.map((c) => ({ id: c.id, code: c.code ?? null, name: c.name }))), [name, customers]);
+  const nameError = localDup ? duplicateNameMessage(localDup) : serverNameError;
+  const statusOptions = catalogSelectOptions(leadOptions.profileStatuses, null, leadOptions.profileStatuses.length ? null : "Chưa có");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || nameError) return;
     setSaving(true);
     try {
-      await createCustomer({ name: name.trim(), email: email || undefined, phone: phone || undefined, company: company || undefined, tags: tags || undefined, ownerId: ownerId || undefined, leadSourceId: leadSourceId || undefined, spaceId });
-      toast.success("Đã thêm khách hàng"); onSuccess();
-    } catch (err) { toast.error(actionErrorMessage(err, "Không thêm được khách hàng")); }
-    finally { setSaving(false); }
+      const created = await createCustomer({
+        name: name.trim(), email: email || undefined, phone: phone || undefined, company: company || undefined, tags: tags || undefined,
+        ownerId: ownerId || undefined, leadSourceId: leadSourceId || undefined, industryId: industryId || undefined,
+        profileStatusId: profileStatusId || undefined, legacyCode: legacyCode.trim() || undefined, spaceId,
+      });
+      toast.success(`Đã thêm khách hàng ${created.code ?? ""}`.trim());
+      onSuccess(created.id);
+    } catch (err) {
+      const msg = actionErrorMessage(err, "Không thêm được khách hàng");
+      if (msg.startsWith("Đã có khách tên này")) setServerNameError(msg);
+      else toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <Modal onClose={onClose}>
       <form onSubmit={handleSubmit}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
-          <h2 className="text-[16px] font-bold text-slate-900">Add customer</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded p-1 text-slate-400 hover:bg-slate-100">
+          <h2 className="text-[16px] font-bold text-slate-900">Thêm khách hàng</h2>
+          <button type="button" onClick={onClose} aria-label="Đóng" className="rounded p-1 text-slate-400 hover:bg-slate-100">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
           </button>
         </div>
-        <div className="px-6 py-5 space-y-4">
+        <div className="max-h-[70vh] space-y-4 overflow-y-auto px-6 py-5">
           <div>
-            <label className="text-[13px] font-medium text-slate-700">Name <span className="text-red-500">*</span></label>
-            <input value={name} onChange={(e) => setName(e.target.value)} required autoFocus
-              className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-blue-400" />
+            <label htmlFor="cc-name" className="text-[13px] font-medium text-slate-700">Tên khách hàng <span className="text-red-500">*</span></label>
+            <input id="cc-name" value={name} onChange={(e) => { setName(e.target.value); setServerNameError(null); }} required autoFocus maxLength={200}
+              aria-invalid={!!nameError} aria-describedby={nameError ? "cc-name-error" : undefined}
+              className={`mt-1 w-full rounded-md border px-3 py-2 text-[14px] focus:outline-none focus:ring-2 ${nameError ? "border-red-400 focus:ring-red-300" : "border-slate-200 focus:ring-blue-400"}`} />
+            {nameError && <p id="cc-name-error" role="alert" className="mt-1 text-[12px] text-red-600">{nameError}</p>}
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="text-[13px] font-medium text-slate-700">Email</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-blue-400" />
+              <label htmlFor="cc-code" className="text-[13px] font-medium text-slate-700">Mã khách hàng</label>
+              <input id="cc-code" value="Tự cấp khi lưu" disabled readOnly
+                className="mt-1 w-full cursor-not-allowed rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[13px] text-slate-500" />
             </div>
             <div>
-              <label className="text-[13px] font-medium text-slate-700">Phone</label>
-              <input value={phone} onChange={(e) => setPhone(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-blue-400" />
+              <label htmlFor="cc-legacy" className="text-[13px] font-medium text-slate-700">Mã cũ</label>
+              <input id="cc-legacy" value={legacyCode} onChange={(e) => setLegacyCode(e.target.value)} maxLength={50} placeholder="VD KH000123"
+                className={`${FORM_INPUT} font-mono`} />
             </div>
             <div>
-              <label className="text-[13px] font-medium text-slate-700">Company</label>
-              <input value={company} onChange={(e) => setCompany(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-blue-400" />
+              <span className="text-[13px] font-medium text-slate-700">Trạng thái <span className="text-red-500">*</span></span>
+              <div className="mt-1"><CustomSelect value={profileStatusId} onChange={setProfileStatusId} placeholder="Chọn trạng thái…" aria-label="Trạng thái hồ sơ" options={statusOptions} /></div>
             </div>
             <div>
-              <label className="text-[13px] font-medium text-slate-700">Owner</label>
-              <div className="mt-1"><CustomSelect value={ownerId} onChange={setOwnerId} placeholder="Select..." options={[{ value: "", label: "None", leading: <EmptyOptionAvatar /> }, ...members.map((m) => personOption(m))]} /></div>
+              <span className="text-[13px] font-medium text-slate-700">Ngành</span>
+              <div className="mt-1"><CustomSelect value={industryId} onChange={setIndustryId} placeholder="Chọn ngành…" aria-label="Ngành" options={catalogSelectOptions(leadOptions.industries, null, "Chưa chọn")} /></div>
             </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="text-[13px] font-medium text-slate-700">Nguồn lead</label>
-              <div className="mt-1"><CustomSelect value={leadSourceId} onChange={setLeadSourceId} placeholder="Chọn nguồn…" options={[{ value: "", label: "Chưa gán" }, ...sourceSelectOptions(leadOptions, "")]} /></div>
+              <span className="text-[13px] font-medium text-slate-700">Nguồn</span>
+              <div className="mt-1"><CustomSelect value={leadSourceId} onChange={setLeadSourceId} placeholder="Chọn nguồn…" aria-label="Nguồn lead" options={[{ value: "", label: "Chưa gán" }, ...sourceSelectOptions(leadOptions, "")]} /></div>
+            </div>
+            <div>
+              <span className="text-[13px] font-medium text-slate-700">PIC</span>
+              <div className="mt-1"><CustomSelect value={ownerId} onChange={setOwnerId} placeholder="Chọn người phụ trách…" aria-label="Người phụ trách" options={[{ value: "", label: "Chưa gán", leading: <EmptyOptionAvatar /> }, ...members.map((m) => personOption(m))]} /></div>
+            </div>
+            <div>
+              <label htmlFor="cc-phone" className="text-[13px] font-medium text-slate-700">Số điện thoại</label>
+              <input id="cc-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={50} className={FORM_INPUT} />
+            </div>
+            <div>
+              <label htmlFor="cc-email" className="text-[13px] font-medium text-slate-700">Email</label>
+              <input id="cc-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} className={FORM_INPUT} />
+            </div>
+            <div className="col-span-2">
+              <label htmlFor="cc-company" className="text-[13px] font-medium text-slate-700">Công ty</label>
+              <input id="cc-company" value={company} onChange={(e) => setCompany(e.target.value)} maxLength={200} className={FORM_INPUT} />
             </div>
           </div>
           <div>
-            <label className="text-[13px] font-medium text-slate-700">Tags</label>
-            <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="vip, enterprise"
-              className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-blue-400" />
+            <label htmlFor="cc-tags" className="text-[13px] font-medium text-slate-700">Tags</label>
+            <input id="cc-tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="vip, enterprise" maxLength={500} className={FORM_INPUT} />
           </div>
         </div>
         <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-100">
-          <button type="button" onClick={onClose} className="rounded-md px-4 py-2 text-[13px] font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
-          <button type="submit" disabled={saving}
+          <button type="button" onClick={onClose} className="rounded-md px-4 py-2 text-[13px] font-medium text-slate-600 hover:bg-slate-100">Huỷ</button>
+          <button type="submit" disabled={saving || !name.trim() || !!nameError}
             className="rounded-md bg-blue-600 px-5 py-2 text-[13px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-            {saving ? "Creating..." : "Create"}
+            {saving ? "Đang lưu…" : "Thêm khách"}
           </button>
         </div>
       </form>

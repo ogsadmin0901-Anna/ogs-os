@@ -22,7 +22,10 @@ const ctx: ImportContext = {
   customFields: [
     { id: "c1", name: "Tỉnh/Thành", type: "SELECT", options: JSON.stringify(["Hà Nội", "Cần Thơ"]), required: false },
   ],
-  existing: [{ id: "k1", code: "KH000001", phone: "0912 345 678", email: "old@x.vn" }],
+  existing: [
+    { id: "k1", code: "KH000001", name: "Khách cũ", phone: "0912 345 678", email: "old@x.vn" },
+    { id: "k2", code: "CUS005", name: "Công ty ABC", phone: null, email: null },
+  ],
 };
 const H = ["Mã KH", "Tên khách hàng", "Số điện thoại", "Email", "Công ty", "Nguồn lead", "Người phụ trách", "tinh/thanh"];
 
@@ -104,7 +107,7 @@ test("chỉ Tên bắt buộc; cột phụ sai bị bỏ qua, dòng vẫn tạo"
   assert.match(st.message ?? "", /bỏ qua/);
 });
 
-test("Mã KH lạ (từ hệ thống khác): khớp SĐT thì cập nhật khách đó, không thì tạo khách mới với đúng mã trong file", () => {
+test("Mã KH lạ (từ hệ thống khác): khớp SĐT thì cập nhật khách đó, không thì tạo khách mới mã CUS, mã trong file lưu vào Mã cũ", () => {
   const r = parseCustomerImport(
     [H, ["CRM-2384", "Cửa hàng Đạt", "0888610240", "", "", "", "", ""], ["CRM-2383", "Trùng SĐT cũ", "0912345678", "", "", "", "", ""], ["CRM-2382", "", "", "", "", "", "", ""]],
     ctx,
@@ -112,7 +115,8 @@ test("Mã KH lạ (từ hệ thống khác): khớp SĐT thì cập nhật khác
   const [fresh, dupPhone, noName] = r.rows;
   assert.deepEqual(fresh.errors, []);
   assert.deepEqual(fresh.match, { kind: "new" });
-  assert.equal(fresh.data.code, "CRM-2384", "khách mới dùng mã trong file");
+  assert.equal(fresh.data.legacyCode, "CRM-2384", "mã trong file lưu vào Mã cũ (OGS-57)");
+  assert.match(fresh.warnings?.join(";") ?? "", /Mã cũ/);
   assert.equal(importStatus(fresh, "skip").status, "create");
   assert.deepEqual(dupPhone.match, { kind: "existing", customerId: "k1", by: "phone" });
   assert.deepEqual(noName.errors, ["Thiếu Tên khách hàng"]);
@@ -144,9 +148,9 @@ test("cột Tỉnh thành: chuẩn hoá về tên chuẩn, tên lạ giữ nguy�
 
 test("Không có mã trong file → không đặt mã (tự sinh); mã có sẵn trong space → cập nhật khách đó, không đổi mã", () => {
   const r = parseCustomerImport([H, ["", "Khách không mã", "0911000009", "", "", "", "", ""], ["KH000001", "", "", "", "", "", "", ""]], ctx);
-  assert.equal(r.rows[0].data.code, undefined);
+  assert.equal(r.rows[0].data.legacyCode, undefined);
   assert.deepEqual(r.rows[1].match, { kind: "existing", customerId: "k1", by: "code" });
-  assert.equal(r.rows[1].data.code, undefined);
+  assert.equal(r.rows[1].data.legacyCode, undefined);
 });
 
 test("2 dòng cùng mã lạ trong file → dòng sau báo trùng", () => {
@@ -177,13 +181,13 @@ test("Người phụ trách gần đúng: ghép theo từ trong tên, không đo
 });
 
 test("file chỉ có cột Tên: dòng chỉ có tên hợp lệ, mã trống = tự sinh, không gộp các dòng trống SĐT; thiếu tên = lỗi", () => {
-  const r = parseCustomerImport([["Tên khách hàng"], ["Khách 1"], ["Khách 1"], [""], ["Khách 2"]], ctx);
+  const r = parseCustomerImport([["Tên khách hàng"], ["Khách 1"], ["Khách 3"], [""], ["Khách 2"]], ctx);
   assert.equal(r.fileError, null);
   assert.equal(r.rows.length, 3, "dòng trống bị bỏ qua");
   for (const row of r.rows) {
     assert.deepEqual(row.errors, []);
     assert.deepEqual(row.match, { kind: "new" }, "không SĐT / mã / email → khách mới, không trùng dòng");
-    assert.equal(row.data.code, undefined, "mã trống → server tự sinh");
+    assert.equal(row.data.legacyCode, undefined, "mã trống → server tự cấp CUS");
     assert.equal(row.data.phone, undefined);
     assert.equal(importStatus(row, "skip").status, "create");
   }
@@ -237,4 +241,28 @@ test("file cũ còn cột Loại liên hệ: không lỗi, không cảnh báo, k
     assert.ok(!("contactType" in row.data));
     assert.equal(importStatus(row, "skip").status, "create");
   }
+});
+
+test("OGS-57 trùng tên: dòng mới trùng khách đã có / dòng trước trong file → lỗi dòng; các dòng khác vẫn tạo", () => {
+  const r = parseCustomerImport(
+    [["Tên khách hàng", "Mã cũ"], ["  công ty   abc ", ""], ["Khách mới", "KH000123"], ["KHÁCH MỚI", ""], ["Khách khác", ""]],
+    ctx,
+  );
+  const [dupOld, fresh, dupFile, other] = r.rows;
+  assert.deepEqual(dupOld.errors, ["Trùng tên khách đã có: CUS005 – Công ty ABC"]);
+  assert.equal(importStatus(dupOld, "skip").status, "error");
+  assert.deepEqual(fresh.errors, []);
+  assert.equal(fresh.data.legacyCode, "KH000123", "cột Mã cũ ghi vào legacyCode");
+  assert.deepEqual(dupFile.errors, ["Trùng tên với dòng 3"]);
+  assert.equal(importStatus(other, "skip").status, "create");
+});
+
+test("OGS-57 cột Mã cũ không bắt buộc; dòng cập nhật đổi tên trùng khách khác → không cập nhật (chế độ Cập nhật = lỗi)", () => {
+  const r = parseCustomerImport([["Mã KH", "Tên khách hàng"], ["KH000001", "Công ty  ABC"], ["KH000001", "khách CŨ"]], ctx);
+  assert.equal(r.fileError, null);
+  const [rename] = r.rows;
+  assert.equal(importStatus(rename, "skip").status, "skip");
+  assert.deepEqual(importStatus(rename, "update"), { status: "error", message: "Trùng Mã KH — đổi tên trùng khách đã có CUS005 – Công ty ABC" });
+  const own = parseCustomerImport([["Mã KH", "Tên khách hàng"], ["KH000001", "khách CŨ"]], ctx).rows[0];
+  assert.equal(importStatus(own, "update").status, "update", "đổi hoa thường tên của chính mình → được");
 });

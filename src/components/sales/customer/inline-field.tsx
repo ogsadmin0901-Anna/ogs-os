@@ -5,6 +5,7 @@ import { CustomSelect, type CustomSelectOption } from "@/components/custom-selec
 import { FIELD_INPUT, SELECT_WRAP } from "@/components/sales/customer/customer-inputs";
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { FOCUS_RING } from "@/components/sales/customer/customer-ui";
+import { actionErrorMessage } from "@/lib/action-error";
 
 // Trường sửa tại chỗ kiểu Bitrix24: nhãn trên, giá trị dưới; bút chì hiện khi hover / focus; Enter lưu,
 // Esc huỷ (ô nhiều dòng: Ctrl/⌘+Enter lưu); rời ô cũng lưu. Trống → "Thêm …" mờ, bấm để nhập.
@@ -78,8 +79,9 @@ export function InlineField({ label, value, emptyLabel, canEdit, kind = "text", 
       await onSave(next);
       setShown(next);
       close(refocus);
-    } catch {
-      // onSave đã báo lỗi (toast) — giữ ô để sửa lại.
+    } catch (err) {
+      // onSave đã báo lỗi (toast) — giữ ô để sửa lại, hiện lý do ngay dưới ô (vd tên trùng khách khác — OGS-57).
+      setError(actionErrorMessage(err, "Không lưu được"));
     } finally {
       setSaving(false);
     }

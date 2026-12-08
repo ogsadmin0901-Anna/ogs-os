@@ -43,6 +43,9 @@ backup DB → `prisma db push` (đổi schema làm mất dữ liệu = **dừng*
 - Đổi biến môi trường: sửa `.env.production` trên máy rồi `OGS_SERVER=root@IP bash server/push-env.sh` — CI/CD không đụng file env.
 - Phát hành tay (dự phòng): `OGS_SERVER=root@IP bash deploy-prod.sh` — build trên máy, cùng đường phát hành với CI.
 - Xem log app: `ssh root@IP 'sudo -u ogsapp pm2 logs ogs-os'`.
+- File SQL chạy tay (không nằm trong đường phát hành, chạy lại an toàn — staging trước, rồi production):
+  - OGS-57 (CRM khách hàng: Ngành, Trạng thái hồ sơ, Nguồn lead 10.3, tên chuẩn hoá khách cũ, bộ đếm mã CUS):
+    `npx prisma db execute --file prisma/sql/2026-12-08-ogs57-crm-customer-cus.sql --schema prisma/schema.prisma`
 
 ## Deploy (1 server: nginx + Next + Postgres + Redis)
 

@@ -41,8 +41,12 @@ export interface Customer360 {
     tags: string | null;
     createdAt: string;
     owner: PersonRef | null;
-    /** Mã KH000001 (null = khách cũ chưa có mã). */
+    /** Mã CUS001 (OGS-57) / KH000001 (khách cũ); null = khách cũ chưa có mã. Không ai sửa được. */
     code: string | null;
+    /** OGS-57 — Mã cũ (tự do), Ngành, Trạng thái hồ sơ. */
+    legacyCode: string | null;
+    industry: { id: string; name: string } | null;
+    profileStatus: { id: string; name: string } | null;
     leadSource: { id: string; name: string } | null;
     /** Nhóm khách hàng (EXC-2176) — null = chưa có nhóm. */
     customerGroup: { id: string; name: string } | null;
@@ -114,6 +118,9 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
       createdAt: true,
       owner: { select: { id: true, name: true, avatarUrl: true } },
       code: true,
+      legacyCode: true,
+      industry: { select: { id: true, name: true } },
+      profileStatus: { select: { id: true, name: true } },
       leadSource: { select: { id: true, name: true } },
       customerGroup: { select: { id: true, name: true } },
     },

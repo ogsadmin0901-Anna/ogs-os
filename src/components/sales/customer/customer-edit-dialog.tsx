@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { updateCustomer } from "@/actions/crm";
@@ -9,13 +9,20 @@ import { CustomSelect } from "@/components/custom-select";
 import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
 import { BTN_PRIMARY, BTN_SECONDARY, GoalModal, MODAL_INPUT, MODAL_TEXTAREA, ModalField } from "@/components/goals/goal-modal";
 import { actionErrorMessage } from "@/lib/action-error";
+import { getLeadOptions, type LeadOptions } from "@/actions/crm-leads";
+import { catalogSelectOptions } from "@/lib/crm/customer-catalog-model";
 
 // Popup "Sửa thông tin" (menu •••): sửa mọi trường cơ bản cùng lúc — tiện trên mobile khi khối thông tin đang gập.
 // Chỉ gửi các trường đã đổi → updateCustomer ghi lịch sử thay đổi đúng từng trường.
+// OGS-57: mã khách chỉ xem; sửa được Mã cũ, Trạng thái hồ sơ, Ngành. Tên trùng khách khác → báo dưới ô Tên, không lưu.
 
-type Draft = { name: string; phone: string; email: string; company: string; address: string; tags: string; notes: string; ownerId: string };
+type Draft = {
+  name: string; phone: string; email: string; company: string; address: string; tags: string; notes: string; ownerId: string;
+  legacyCode: string; industryId: string; profileStatusId: string;
+};
 
-export function CustomerEditDialog({ customer, members, canReassign, onClose }: {
+export function CustomerEditDialog({ spaceId, customer, members, canReassign, onClose }: {
+  spaceId: string;
   customer: Customer360["customer"];
   members: { id: string; name: string; avatarUrl?: string | null }[];
   /** Đổi người phụ trách ("Sửa khách hàng của người khác") — không có thì ô bị khoá. */
@@ -32,9 +39,21 @@ export function CustomerEditDialog({ customer, members, canReassign, onClose }: 
     tags: customer.tags ?? "",
     notes: customer.notes ?? "",
     ownerId: customer.owner?.id ?? "",
+    legacyCode: customer.legacyCode ?? "",
+    industryId: customer.industry?.id ?? "",
+    profileStatusId: customer.profileStatus?.id ?? "",
   };
   const [d, setD] = useState<Draft>(initial);
   const [saving, setSaving] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [catalogs, setCatalogs] = useState<Pick<LeadOptions, "industries" | "profileStatuses"> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    getLeadOptions(spaceId)
+      .then((o) => { if (alive) setCatalogs({ industries: o.industries, profileStatuses: o.profileStatuses }); })
+      .catch(() => { if (alive) setCatalogs({ industries: [], profileStatuses: [] }); });
+    return () => { alive = false; };
+  }, [spaceId]);
   const set = (patch: Partial<Draft>) => setD((p) => ({ ...p, ...patch }));
   const ownerOptions = [
     { value: "", label: "Chưa gán", leading: <EmptyOptionAvatar /> },
@@ -58,7 +77,9 @@ export function CustomerEditDialog({ customer, members, canReassign, onClose }: 
       onClose();
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không lưu được thông tin khách"));
+      const msg = actionErrorMessage(err, "Không lưu được thông tin khách");
+      if (msg.startsWith("Đã có khách tên này")) setNameError(msg);
+      else toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -83,8 +104,28 @@ export function CustomerEditDialog({ customer, members, canReassign, onClose }: 
     >
       <form id="customer-edit-form" onSubmit={submit} className="space-y-3">
         <ModalField label="Tên khách hàng" htmlFor="ce-name" required>
-          <input id="ce-name" autoFocus value={d.name} onChange={(e) => set({ name: e.target.value })} maxLength={200} className={MODAL_INPUT} />
+          <input id="ce-name" autoFocus value={d.name} onChange={(e) => { set({ name: e.target.value }); setNameError(null); }} maxLength={200} className={MODAL_INPUT}
+            aria-invalid={!!nameError} aria-describedby={nameError ? "ce-name-error" : undefined} />
+          {nameError && <p id="ce-name-error" role="alert" className="mt-1 text-[12px] text-red-600">{nameError}</p>}
         </ModalField>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <ModalField label="Mã khách hàng" htmlFor="ce-code">
+            <input id="ce-code" value={customer.code ?? "—"} readOnly disabled title="Mã do hệ thống cấp, không sửa được" className={`${MODAL_INPUT} cursor-not-allowed font-mono opacity-70`} />
+          </ModalField>
+          <ModalField label="Mã cũ" htmlFor="ce-legacy">
+            <input id="ce-legacy" value={d.legacyCode} onChange={(e) => set({ legacyCode: e.target.value })} maxLength={50} placeholder="VD KH000123" className={`${MODAL_INPUT} font-mono`} />
+          </ModalField>
+          <ModalField label="Trạng thái hồ sơ">
+            <CustomSelect value={d.profileStatusId} onChange={(v) => set({ profileStatusId: v })} aria-label="Trạng thái hồ sơ" disabled={!catalogs}
+              placeholder={catalogs ? "Chưa có" : "Đang tải…"}
+              options={catalogSelectOptions(catalogs?.profileStatuses ?? [], customer.profileStatus?.id, customer.profileStatus ? null : "Chưa có")} />
+          </ModalField>
+          <ModalField label="Ngành">
+            <CustomSelect value={d.industryId} onChange={(v) => set({ industryId: v })} aria-label="Ngành" disabled={!catalogs}
+              placeholder={catalogs ? "Chưa chọn" : "Đang tải…"}
+              options={catalogSelectOptions(catalogs?.industries ?? [], customer.industry?.id, "Chưa chọn")} />
+          </ModalField>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <ModalField label="Số điện thoại" htmlFor="ce-phone">
             <input id="ce-phone" type="tel" inputMode="tel" value={d.phone} onChange={(e) => set({ phone: e.target.value })} maxLength={50} className={MODAL_INPUT} />
