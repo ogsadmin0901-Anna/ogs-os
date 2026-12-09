@@ -5,16 +5,19 @@ import type { GoalNoteKind } from "@prisma/client";
 import { BTN_PRIMARY, BTN_SECONDARY, MODAL_INPUT, MODAL_TEXTAREA, ModalField } from "@/components/goals/goal-modal";
 import { GOAL_NOTE_KIND_META, NOTE_BODY_MAX, NOTE_FOCUS_RING, NOTE_TITLE_MAX } from "@/components/goals/goal-note-kinds";
 import { cn } from "@/lib/utils";
+import { CustomSelect } from "@/components/custom-select";
+import { personOption } from "@/components/ui/person-option";
+import { useBizT } from "@/components/ceo/biz-locale";
+import type { NoteValues } from "@/components/goals/goal-note-kinds";
 
-export interface GoalNoteFormValues {
-  title: string;
-  body: string;
-}
+export type GoalNoteFormValues = NoteValues;
 
 interface GoalNoteFormProps {
   kind: GoalNoteKind;
   /** Có → form sửa (điền sẵn); không có → form thêm mới. */
   initial?: GoalNoteFormValues;
+  /** Danh sách người cho ô "Người quyết" — có (và kind = DECISION) thì hiện thêm người quyết / hạn / lý do (OGS-78). */
+  people?: { id: string; name: string; avatarUrl?: string | null }[];
   saving: boolean;
   onSubmit: (values: GoalNoteFormValues) => void;
   onCancel: () => void;
@@ -40,7 +43,12 @@ function initialRows(body: string | undefined): number {
  * Form inline thêm / sửa learning · rủi ro · quyết định.
  * Enter ở tiêu đề → xuống ô nội dung; Cmd/Ctrl+Enter lưu; Esc huỷ.
  */
-export function GoalNoteForm({ kind, initial, saving, onSubmit, onCancel }: GoalNoteFormProps) {
+export function GoalNoteForm({ kind, initial, people, saving, onSubmit, onCancel }: GoalNoteFormProps) {
+  const { t: bt } = useBizT();
+  const withDecision = kind === "DECISION" && people != null;
+  const [deciderId, setDeciderId] = useState(initial?.decision?.deciderId ?? "");
+  const [dueDate, setDueDate] = useState(initial?.decision?.dueDate ?? "");
+  const [reason, setReason] = useState(initial?.decision?.reason ?? "");
   const meta = GOAL_NOTE_KIND_META[kind];
   const uid = useId();
   const titleRef = useRef<HTMLInputElement>(null);
@@ -58,7 +66,11 @@ export function GoalNoteForm({ kind, initial, saving, onSubmit, onCancel }: Goal
       titleRef.current?.focus();
       return;
     }
-    onSubmit({ title: trimmed, body });
+    onSubmit({
+      title: trimmed,
+      body,
+      ...(withDecision ? { decision: { deciderId: deciderId || null, dueDate: dueDate || null, reason } } : {}),
+    });
   }
 
   function handleFormKeyDown(e: KeyboardEvent<HTMLFormElement>) {
@@ -129,6 +141,44 @@ export function GoalNoteForm({ kind, initial, saving, onSubmit, onCancel }: Goal
         />
         <CharCount length={body.length} max={NOTE_BODY_MAX} />
       </ModalField>
+
+      {withDecision && (
+        <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <ModalField label={bt.decisionForm.decider} labelId={`${uid}-decider`}>
+              <CustomSelect
+                aria-labelledby={`${uid}-decider`}
+                value={deciderId}
+                onChange={setDeciderId}
+                disabled={saving}
+                options={[{ value: "", label: bt.decisionForm.noDecider }, ...people.map((p) => personOption(p))]}
+              />
+            </ModalField>
+            <ModalField label={bt.decisionForm.due} htmlFor={`${uid}-due`}>
+              <input
+                id={`${uid}-due`}
+                type="date"
+                value={dueDate}
+                readOnly={saving}
+                onChange={(e) => setDueDate(e.target.value)}
+                className={MODAL_INPUT}
+              />
+            </ModalField>
+          </div>
+          <ModalField label={bt.decisionForm.reason} htmlFor={`${uid}-reason`}>
+            <textarea
+              id={`${uid}-reason`}
+              rows={2}
+              value={reason}
+              maxLength={NOTE_BODY_MAX}
+              readOnly={saving}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder={bt.decisionForm.reasonPlaceholder}
+              className={MODAL_TEXTAREA}
+            />
+          </ModalField>
+        </>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="hidden text-[12px] text-slate-500 sm:inline">⌘/Ctrl + Enter để lưu · Esc để huỷ</span>

@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import type { GoalNoteKind } from "@prisma/client";
+import type { GoalDecisionStatus, GoalNoteKind } from "@prisma/client";
 import { createGoalNote, deleteGoalNote, updateGoalNote } from "@/actions/goal-notes";
-import { GOAL_NOTE_KIND_META, type NoteApi, type NoteViewItem } from "@/components/goals/goal-note-kinds";
+import { GOAL_NOTE_KIND_META, type NoteApi, type NoteValues, type NoteViewItem } from "@/components/goals/goal-note-kinds";
+import { useBizT } from "@/components/ceo/biz-locale";
 import type { GoalNoteFormValues } from "@/components/goals/goal-note-form";
 import { actionErrorMessage } from "@/lib/action-error";
 
@@ -14,11 +15,17 @@ import { actionErrorMessage } from "@/lib/action-error";
 
 /** Server action Learnings / Risks / Decisions của 1 goal. */
 export function goalNoteApi(goalId: string, kind: GoalNoteKind): NoteApi {
+  // Decision (OGS-78): gửi kèm người quyết / hạn / lý do.
+  const decision = (values: NoteValues) =>
+    kind === "DECISION" && values.decision
+      ? { deciderId: values.decision.deciderId, dueDate: values.decision.dueDate, reason: values.decision.reason || null }
+      : {};
   return {
-    create: (values) => createGoalNote({ goalId, kind, title: values.title, body: values.body || null }),
-    update: (id, values) => updateGoalNote(id, { title: values.title, body: values.body || null }),
+    create: (values) => createGoalNote({ goalId, kind, title: values.title, body: values.body || null, ...decision(values) }),
+    update: (id, values) => updateGoalNote(id, { title: values.title, body: values.body || null, ...decision(values) }),
     remove: (id) => deleteGoalNote(id),
     setResolved: (id, resolved) => updateGoalNote(id, { resolved }),
+    ...(kind === "DECISION" ? { setDecisionStatus: (id: string, status: GoalDecisionStatus) => updateGoalNote(id, { status }) } : {}),
   };
 }
 
@@ -99,6 +106,7 @@ export function useEditNote(api: NoteApi) {
 /** Đánh dấu đã xử lý / mở lại rủi ro, và xoá mục (sau ConfirmDialog). */
 export function useNoteRowActions(api: NoteApi, kind: GoalNoteKind) {
   const run = useNoteMutation();
+  const { t } = useBizT();
   const noun = GOAL_NOTE_KIND_META[kind].noun;
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<NoteViewItem | null>(null);
@@ -113,6 +121,14 @@ export function useNoteRowActions(api: NoteApi, kind: GoalNoteKind) {
       resolve ? "Đã đánh dấu rủi ro đã xử lý" : "Đã mở lại rủi ro",
       "Không cập nhật được rủi ro",
     );
+    setBusyId(null);
+  }
+
+  async function setDecisionStatus(note: NoteViewItem, status: GoalDecisionStatus) {
+    const apply = api.setDecisionStatus;
+    if (!apply) return;
+    setBusyId(note.id);
+    await run(() => apply(note.id, status), t.decisionActions.changed, t.decisionActions.failed);
     setBusyId(null);
   }
 
@@ -131,6 +147,7 @@ export function useNoteRowActions(api: NoteApi, kind: GoalNoteKind) {
     askDelete: (note: NoteViewItem) => setDeleteTarget(note),
     cancelDelete: () => setDeleteTarget(null),
     toggleResolved,
+    setDecisionStatus,
     confirmDelete,
   };
 }

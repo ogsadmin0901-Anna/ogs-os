@@ -2356,7 +2356,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "createGoalNote",
   "kind": "write",
   "doc": "",
-  "params": "input: { goalId: string; kind: 'DECISION' | 'LEARNING' | 'RISK'; title: string; body?: undefined | null | string }"
+  "params": "input: { goalId: string; kind: 'DECISION' | 'LEARNING' | 'RISK'; title: string; body?: undefined | null | string; deciderId?: undefined | null | string; dueDate?: unknown; reason?: undefined | null | string }"
  },
  {
   "id": "goal-notes#updateGoalNote",
@@ -2364,7 +2364,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "updateGoalNote",
   "kind": "write",
   "doc": "",
-  "params": "id: string, input: { title?: undefined | string; body?: undefined | null | string; resolved?: undefined | false | true }"
+  "params": "id: string, input: { title?: undefined | string; body?: undefined | null | string; resolved?: undefined | false | true; deciderId?: undefined | null | string; dueDate?: unknown; reason?: undefined | null | string; status?: undefined | 'CANCELLED' | 'OPEN' | 'DECIDED' }"
  },
  {
   "id": "goal-notes#deleteGoalNote",
@@ -2460,7 +2460,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "createGoal",
   "kind": "write",
   "doc": "",
-  "params": "input: { title: string; description?: undefined | null | string; ownerId?: undefined | null | string; parentId?: undefined | null | string; productId?: undefined | null | string; startDate?: unknown; endDate?: unknown }"
+  "params": "input: { title: string; description?: undefined | null | string; ownerId?: undefined | null | string; parentId?: undefined | null | string; productId?: undefined | null | string; startDate?: unknown; endDate?: unknown; business?: unknown }"
  },
  {
   "id": "goals#updateGoal",

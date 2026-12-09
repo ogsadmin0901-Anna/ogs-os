@@ -1,4 +1,9 @@
+import { Suspense } from "react";
 import { vnToday } from "@/lib/calendar-time";
+import { parseCeoTab } from "@/lib/ceo/goal-business-model";
+import { bizMessages } from "@/lib/ceo/goal-business-i18n";
+import { getBizLocale } from "@/lib/ceo/goal-business-server";
+import { CeoGoalsTab, CeoGoalsTabSkeleton } from "@/components/ceo/ceo-goals-tab";
 import { ceoPageAccess } from "@/lib/ceo/ceo-access";
 import { parseCeoQuery, periodLabel, vnClock, type RawParams } from "@/lib/ceo/ceo-overview-model";
 import { loadFilterOptions, loadOverview, resolveFilters } from "@/lib/ceo/ceo-queries";
@@ -6,16 +11,34 @@ import { CeoBreadcrumb, CeoFilterError, CeoHeader, CeoNoAccess } from "@/compone
 import { CeoFilterBar } from "@/components/ceo/ceo-filter-bar";
 import { CeoCards } from "@/components/ceo/ceo-cards";
 
-// Tổng quan CEO – tab Điều hành (OGS-36, spec 03.1). Mục menu riêng theo quyền "Xem Tổng quan CEO" (trang chủ nhân viên giữ nguyên).
+// Tổng quan CEO – tab Điều hành (OGS-36, spec 03.1) + tab Mục tiêu kinh doanh (?tab=goals — OGS-78, spec 03.2). Mục menu riêng theo quyền "Xem Tổng quan CEO" (trang chủ nhân viên giữ nguyên).
 // Kỳ + Team + Khách đọc từ URL. Máy chủ kiểm quyền TRƯỚC khi nạp gì; không có quyền → màn "Không có quyền", không có dữ liệu.
 // Đang tải: loading.tsx · Lỗi + Thử lại: error.tsx.
 
 export default async function CeoOverviewPage({ searchParams }: { searchParams: Promise<RawParams> }) {
   const { session, allowed } = await ceoPageAccess();
+  // Cổng quyền chạy TRƯỚC khi đọc tab → gõ thẳng ?tab=goals mà không có quyền cũng chỉ thấy màn "Không có quyền" (OGS-78 AC4).
   if (!allowed) return <CeoNoAccess />;
 
   const today = vnToday();
-  const q = parseCeoQuery(await searchParams, today);
+  const params = await searchParams;
+  const locale = await getBizLocale();
+
+  // Tab "Mục tiêu kinh doanh" (OGS-78, spec 03.2). Thanh tab hiện ngay; phần số tải trong Suspense (khung chờ không có số).
+  if (parseCeoTab(params.tab) === "goals") {
+    const t = bizMessages(locale);
+    return (
+      <div className="space-y-5 animate-fade-in">
+        <CeoBreadcrumb items={[{ label: t.header.title, href: "/ceo" }, { label: t.tabs.goals }]} />
+        <CeoHeader subtitle={t.header.goalsSubtitle} active="goals" locale={locale} />
+        <Suspense fallback={<CeoGoalsTabSkeleton label={t.loading} />}>
+          <CeoGoalsTab session={session} today={today} locale={locale} />
+        </Suspense>
+      </div>
+    );
+  }
+
+  const q = parseCeoQuery(params, today);
   const [options, overview] = await Promise.all([
     loadFilterOptions(session),
     q.error ? null : resolveFilters(q).then((f) => loadOverview(session, f, today, vnClock(new Date()))),
@@ -26,7 +49,7 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
   return (
     <div className="space-y-5 animate-fade-in">
       <CeoBreadcrumb items={[{ label: "Tổng quan CEO" }]} />
-      <CeoHeader subtitle="Tình hình điều hành theo kỳ — số tự đếm từ dữ liệu có sẵn, chỉ gồm những gì bạn được xem." />
+      <CeoHeader subtitle="Tình hình điều hành theo kỳ — số tự đếm từ dữ liệu có sẵn, chỉ gồm những gì bạn được xem." locale={locale} />
       <CeoFilterBar
         key={`${q.from}|${q.to}`}
         from={q.from}

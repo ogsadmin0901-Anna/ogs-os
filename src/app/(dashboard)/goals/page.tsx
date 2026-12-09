@@ -3,24 +3,32 @@ import { auth } from "@/lib/auth";
 import { can } from "@/lib/rbac/can";
 import { getGoalFormOptions, getGoalOptions, getGoalTree } from "@/actions/goals";
 import { GoalList } from "@/components/goals/goal-list";
+import { requireAuth } from "@/lib/require-auth";
+import { getBizLocale, loadBizFormContext } from "@/lib/ceo/goal-business-server";
+import { BizLocaleProvider } from "@/components/ceo/biz-locale";
 
-type SearchParams = { create?: string; q?: string; owner?: string; status?: string; product?: string; quarter?: string };
+type SearchParams = { create?: string; business?: string; q?: string; owner?: string; status?: string; product?: string; quarter?: string };
 
 export default async function GoalsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   if (!(await can(session.user.id, "goals.view"))) redirect("/calendar");
 
-  const [sp, tree, goalOptions, { users, products }, canCreate, canEditOthers] = await Promise.all([
+  const authz = await requireAuth();
+  const [sp, tree, goalOptions, { users, products }, canCreate, canEditOthers, biz, locale] = await Promise.all([
     searchParams,
     getGoalTree(),
     getGoalOptions(),
     getGoalFormOptions(),
     can(session.user.id, "goals.create"),
     can(session.user.id, "goals.edit"),
+    // OGS-78: phần "Mục tiêu kinh doanh" của form tạo (chỉ người có "Xem Tổng quan CEO"; dự án chỉ nạp khi có quyền).
+    loadBizFormContext(authz),
+    getBizLocale(),
   ]);
 
   return (
+    <BizLocaleProvider locale={locale}>
     <div className="animate-fade-in">
       <GoalList
         nodes={tree}
@@ -33,6 +41,8 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
         canEditOthers={canEditOthers}
         canCreate={canCreate}
         openCreate={sp.create === "1"}
+        openCreateBusiness={sp.business === "1"}
+        biz={biz}
         initialFilters={{
           query: sp.q ?? "",
           // "me" = chính mình (link "Xem tất cả" từ Home)
@@ -43,5 +53,6 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
         }}
       />
     </div>
+    </BizLocaleProvider>
   );
 }

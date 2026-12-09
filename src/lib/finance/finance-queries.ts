@@ -166,6 +166,20 @@ export async function loadInvoiceRows(where: Prisma.FinInvoiceWhereInput = {}): 
   return rows.map((i) => toInvoiceRow(i, today));
 }
 
+/**
+ * Hóa đơn có ngày hóa đơn trong [from, to] (YYYY-MM-DD, gồm 2 đầu) — chỉ ngày + tiền trước VAT. Dùng cho mục tiêu doanh thu của
+ * Tổng quan CEO (OGS-78): cộng theo kỳ đo ở src/lib/ceo/goal-business-model.ts sumRevenue. Tự kiểm finance.view như mọi loader.
+ * Hóa đơn hiện chưa có trạng thái hủy → lấy hết.
+ */
+export async function loadInvoiceRevenueRows(from: string, to: string): Promise<{ issueDate: string | null; amountExVat: number }[]> {
+  await requireFinanceView();
+  const rows = await db.finInvoice.findMany({
+    where: { issueDate: { gte: new Date(`${from}T00:00:00.000Z`), lte: new Date(`${to}T00:00:00.000Z`) } },
+    select: { issueDate: true, amountExVat: true },
+  });
+  return rows.map((r) => ({ issueDate: ymd(r.issueDate), amountExVat: num(r.amountExVat) }));
+}
+
 const legInclude = { bankTransaction: { select: { code: true, direction: true } } } satisfies Prisma.FinInvoiceLegInclude;
 type LegSource = Prisma.FinInvoiceLegGetPayload<{ include: typeof legInclude }>;
 

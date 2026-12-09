@@ -17,6 +17,8 @@ import {
 import { plainTextToHtml } from "@/lib/plain-html";
 import type { GoalPickerOption } from "@/lib/goal-types";
 import { actionErrorMessage } from "@/lib/action-error";
+import type { BizFormContext, BizFormValue } from "@/lib/ceo/goal-business-types";
+import { EMPTY_BIZ_FORM, GoalBusinessFields, bizPayload, useBizFormError } from "@/components/goals/goal-business-fields";
 
 interface Option {
   id: string;
@@ -35,6 +37,10 @@ export interface GoalCreateDialogProps {
   defaultParentId?: string | null;
   /** true → tạo xong mở luôn trang goal mới (để thêm KR / gắn epic ngay). */
   openAfterCreate?: boolean;
+  /** OGS-78: quyền + dự án cho phần "Mục tiêu kinh doanh" (chỉ hiện khi canEditBusiness). */
+  biz?: BizFormContext;
+  /** Mở sẵn với cờ "Mục tiêu kinh doanh" bật (nút "Cập nhật mục tiêu" ở Tổng quan CEO). */
+  defaultBusiness?: boolean;
 }
 
 export function GoalCreateDialog({
@@ -45,6 +51,8 @@ export function GoalCreateDialog({
   currentUserId,
   defaultParentId,
   openAfterCreate = false,
+  biz,
+  defaultBusiness = false,
 }: GoalCreateDialogProps) {
   const router = useRouter();
   const [title, setTitle] = useState("");
@@ -55,6 +63,10 @@ export function GoalCreateDialog({
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [saving, setSaving] = useState(false);
+  const canBiz = biz?.canEditBusiness === true;
+  const [bizValue, setBizValue] = useState<BizFormValue>({ ...EMPTY_BIZ_FORM, isBusiness: canBiz && defaultBusiness });
+  const bizError = useBizFormError(bizValue, null, biz?.canViewMoney ?? false);
+  const [bizTried, setBizTried] = useState(false);
 
   const dateError = startDate && endDate && endDate < startDate ? "Ngày mục tiêu phải sau ngày bắt đầu" : null;
   const canSubmit = title.trim().length > 0 && !dateError && !saving;
@@ -63,6 +75,10 @@ export function GoalCreateDialog({
   async function handleSubmit(e?: FormEvent) {
     e?.preventDefault();
     if (!canSubmit) return;
+    if (canBiz && bizError) {
+      setBizTried(true);
+      return;
+    }
     setSaving(true);
     try {
       const goal = await createGoal({
@@ -73,6 +89,7 @@ export function GoalCreateDialog({
         productId: productId || null,
         startDate: startDate || null,
         endDate: endDate || null,
+        ...(canBiz && bizValue.isBusiness ? { business: bizPayload(bizValue) } : {}),
       });
       onClose();
       if (openAfterCreate) {
@@ -96,6 +113,7 @@ export function GoalCreateDialog({
       open
       onClose={onClose}
       title={defaultParentId ? "Tạo goal con" : "Tạo goal"}
+      width={canBiz && bizValue.isBusiness ? "max-w-2xl" : undefined}
       subtitle={parentTitle ? <>Thuộc goal: <span className="font-medium text-slate-700">{parentTitle}</span></> : undefined}
       footer={
         <>
@@ -173,6 +191,17 @@ export function GoalCreateDialog({
           </ModalField>
         </div>
         {dateError && <p className="-mt-2 text-[12px] font-medium text-red-600" role="alert">{dateError}</p>}
+
+        {canBiz && biz && (
+          <>
+            <GoalBusinessFields value={bizValue} onChange={setBizValue} ctx={biz} />
+            {bizTried && bizError && (
+              <p className="-mt-2 text-[12px] font-medium text-red-600" role="alert">
+                {bizError}
+              </p>
+            )}
+          </>
+        )}
       </form>
     </GoalModal>
   );

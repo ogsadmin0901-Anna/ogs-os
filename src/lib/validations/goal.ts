@@ -60,6 +60,8 @@ export const createGoalSchema = z
     productId: optionalId,
     startDate: optionalDate,
     endDate: optionalDate,
+    /** OGS-78: trường "Mục tiêu kinh doanh" (kiểm riêng ở src/lib/ceo/goal-business-model.ts resolveBizWrite + quyền CEO). */
+    business: z.unknown().optional(),
   })
   .refine(endNotBeforeStart, DATE_ORDER_ERROR);
 
@@ -140,15 +142,30 @@ export const goalNoteKindEnum = z.enum(["LEARNING", "RISK", "DECISION"]);
 const noteTitle = z.string().trim().min(1, "Nhập tiêu đề").max(GOAL_NOTE_TITLE_MAX);
 const noteBody = z.string().max(GOAL_NOTE_BODY_MAX, `Tối đa ${GOAL_NOTE_BODY_MAX} ký tự`);
 
+/** OGS-78: trường riêng của Decision — người quyết, hạn, lý do, trạng thái (Chờ quyết / Đã quyết / Hủy). Mục khác bỏ qua. */
+const decisionReason = z.string().max(GOAL_NOTE_BODY_MAX, `Tối đa ${GOAL_NOTE_BODY_MAX} ký tự`);
+export const decisionStatusEnum = z.enum(["OPEN", "DECIDED", "CANCELLED"]);
+
 export const createGoalNoteSchema = z.object({
   goalId: z.string().min(1),
   kind: goalNoteKindEnum,
   title: noteTitle,
   body: noteBody.nullish(),
+  deciderId: z.string().min(1).max(40).nullish(),
+  dueDate: optionalDate,
+  reason: decisionReason.nullish(),
 });
 
 export const updateGoalNoteSchema = z
-  .object({ title: noteTitle, body: noteBody.nullable(), resolved: z.boolean() })
+  .object({
+    title: noteTitle,
+    body: noteBody.nullable(),
+    resolved: z.boolean(),
+    deciderId: z.string().min(1).max(40).nullable(),
+    dueDate: goalDate.nullable(),
+    reason: decisionReason.nullable(),
+    status: decisionStatusEnum,
+  })
   .partial();
 
 // ==================== Meeting + action item ====================

@@ -11,6 +11,10 @@ import { getGoalUpdates } from "@/actions/goal-updates";
 import { getGoalEpics } from "@/actions/goal-epics";
 import { getGoalNotes } from "@/actions/goal-notes";
 import { GoalDetailView } from "@/components/goals/goal-detail-view";
+import { BizLocaleProvider } from "@/components/ceo/biz-locale";
+import { getBizLocale, loadGoalBizPanel } from "@/lib/ceo/goal-business-server";
+import { requireAuth } from "@/lib/require-auth";
+import { assertId } from "@/lib/ids";
 
 export default async function GoalDetailPage({
   params,
@@ -25,7 +29,8 @@ export default async function GoalDetailPage({
   if (!(await can(userId, "goals.view"))) redirect("/calendar");
 
   const [{ id }, { tab }] = await Promise.all([params, searchParams]);
-  const [goal, workspace, updates, epics, notes, { users, products }, goalOptions, canCreate, canEditOthers] =
+  const authz = await requireAuth();
+  const [goal, workspace, updates, epics, notes, { users, products }, goalOptions, canCreate, canEditOthers, business, locale] =
     await Promise.all([
       getGoalDetail(id),
       getGoalWorkspace(id),
@@ -36,11 +41,15 @@ export default async function GoalDetailPage({
       getGoalOptions(),
       can(userId, "goals.create"),
       can(userId, "goals.edit"),
+      // OGS-78: phần Mục tiêu kinh doanh — số VND theo finance.view, dự án theo quyền xem dự án.
+      loadGoalBizPanel(authz, assertId(id, "Mã goal")),
+      getBizLocale(),
     ]);
   if (!goal) notFound();
 
   // Sửa / xoá / ghi chú: cờ của NGƯỜI XEM trên goal này (getGoalDetail, goal-rules.ts — cùng luật với server action).
   return (
+    <BizLocaleProvider locale={locale}>
     <GoalDetailView
       goal={goal}
       meetings={workspace.meetings}
@@ -61,6 +70,8 @@ export default async function GoalDetailPage({
         canDelete: goal.canDelete,
         canWriteNotes: goal.canWriteNotes,
       }}
+      business={business}
     />
+    </BizLocaleProvider>
   );
 }

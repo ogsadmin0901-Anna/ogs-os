@@ -19,6 +19,8 @@ import type {
 } from "@/lib/goal-types";
 import { ActionError } from "@/lib/action-error";
 import { humanUserWhere } from "@/lib/system-users";
+import { prepareBizWrite, syncGoalProjects } from "@/lib/ceo/goal-business-server";
+import { CEO_PATH } from "@/lib/ceo/ceo-overview-model";
 
 // Goal NHẬP TAY (kiểu Jira): không engine tự tính, không rollup. Trạng thái/điểm đổi qua update (phần 2).
 
@@ -239,20 +241,30 @@ export async function createGoal(input: unknown) {
     const parent = await db.goal.findUnique({ where: { id: data.parentId }, select: { id: true } });
     if (!parent) throw new ActionError("Goal cha không tồn tại");
   }
-  const goal = await db.goal.create({
-    data: {
-      title: data.title,
-      description: data.description?.trim() ? data.description : null,
-      ownerId: data.ownerId ?? session.user.id,
-      createdById: session.user.id,
-      parentId: data.parentId ?? null,
-      productId: data.productId ?? null,
-      startDate: data.startDate ?? null,
-      endDate: data.endDate ?? null,
-    },
-    select: { id: true },
+  // OGS-78: bật "Mục tiêu kinh doanh" ngay khi tạo — kiểm quyền CEO + dữ liệu TRƯỚC khi tạo (lỗi thì không tạo goal nửa vời).
+  const business = data.business === undefined ? null : await prepareBizWrite(session, null, data.business);
+  const goal = await db.$transaction(async (tx) => {
+    const created = await tx.goal.create({
+      data: {
+        title: data.title,
+        description: data.description?.trim() ? data.description : null,
+        ownerId: data.ownerId ?? session.user.id,
+        createdById: session.user.id,
+        parentId: data.parentId ?? null,
+        productId: data.productId ?? null,
+        startDate: data.startDate ?? null,
+        endDate: data.endDate ?? null,
+      },
+      select: { id: true },
+    });
+    if (business) {
+      await tx.goal.update({ where: { id: created.id }, data: business.goal });
+      if (business.projectIds) await syncGoalProjects(tx, session, created.id, business.projectIds);
+    }
+    return created;
   });
   revalidateGoal();
+  if (business) revalidatePath(CEO_PATH);
   return goal;
 }
 

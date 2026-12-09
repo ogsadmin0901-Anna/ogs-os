@@ -14,6 +14,8 @@ import { GoalDescription } from "@/components/goals/goal-description";
 import { GoalDetailSidebar } from "@/components/goals/goal-detail-sidebar";
 import { ChildGoalsTab, KeyResultsTab } from "@/components/goals/goal-detail-sections";
 import { GoalUpdatesPanel } from "@/components/goals/goal-updates-panel";
+import { GoalBusinessPanel } from "@/components/goals/goal-business-panel";
+import type { GoalBizPanelData } from "@/lib/ceo/goal-business-types";
 
 import { GoalIcon, GoalScoreDots, GoalStatusLozenge, PersonAvatar } from "@/components/goals/goal-ui";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
@@ -75,6 +77,8 @@ export interface GoalDetailViewProps {
   goalOptions: GoalPickerOption[];
   permissions: GoalPermissions;
   initialTab?: string;
+  /** OGS-78: phần "Mục tiêu kinh doanh" (số theo quyền, dự án liên kết, quyền sửa). */
+  business?: GoalBizPanelData | null;
 }
 
 const TAB_KEYS = ["updates", "krs", "epics", "learnings", "risks", "decisions", "meetings", "discussion"] as const;
@@ -99,6 +103,7 @@ export function GoalDetailView({
   goalOptions,
   permissions,
   initialTab,
+  business,
 }: GoalDetailViewProps) {
   const [tab, setTab] = useState<TabKey>(isTabKey(initialTab) ? initialTab : "updates");
   // Lưu id (không lưu bản sao KR) → popup luôn đọc KR mới nhất sau router.refresh().
@@ -197,6 +202,7 @@ export function GoalDetailView({
                   canWrite={permissions.canWriteNotes}
                   canModerate={canEdit}
                   currentUserId={userId}
+                  people={users}
                 />
               )}
               {tab === "meetings" && (
@@ -222,6 +228,7 @@ export function GoalDetailView({
         </div>
 
         <div className="min-w-0 space-y-4 xl:sticky xl:top-4">
+          {business && <GoalBusinessPanel goalId={goal.id} data={business} />}
           <GoalDetailSidebar goal={goal} users={users} products={products} goalOptions={goalOptions} canEdit={canEdit} currentUserId={userId} canEditOthers={permissions.canEditOthers} />
           <section className="rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]" aria-label="Goal con">
             <h2 className="flex items-center gap-1.5 px-4 pb-1 pt-3 text-[13px] font-semibold text-slate-800">
@@ -256,6 +263,7 @@ export function GoalDetailView({
           goalOptions={goalOptions}
           currentUserId={userId}
           defaultParentId={goal.id}
+          biz={business ?? undefined}
         />
       )}
     </div>

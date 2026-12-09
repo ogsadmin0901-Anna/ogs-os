@@ -684,6 +684,34 @@ enum GoalActionItemStatus {
   CANCELLED
 }
 
+// OGS-78 (CEO-02): mục tiêu kinh doanh — đơn vị, hướng đo, nguồn số của Goal có cờ isBusiness. Luật: src/lib/ceo/goal-business-model.ts.
+enum GoalBusinessUnit {
+  VND
+  PERCENT
+  NUMBER
+}
+
+enum GoalBusinessDirection {
+  HIGHER_BETTER // càng cao càng tốt
+  LOWER_BETTER // càng thấp càng tốt
+}
+
+/// Nguồn kết quả tự động. NONE / NMV_* / SELLING_COST_RATIO hiện "Chưa có…" (chưa có số / công thức nguồn).
+enum GoalBusinessSource {
+  NONE
+  FINANCE_REVENUE // tổng hóa đơn trước VAT theo ngày hóa đơn trong kỳ đo
+  NMV_DIRECT
+  NMV_PMAX
+  SELLING_COST_RATIO
+}
+
+/// Trạng thái Decision của Goal (OGS-78): OPEN = Chờ quyết → DECIDED / CANCELLED (mở lại được).
+enum GoalDecisionStatus {
+  OPEN
+  DECIDED
+  CANCELLED
+}
+
 model Goal {
   id            String             @id @default(cuid(2)) @db.VarChar(30)
   title         String             @db.VarChar(200)
@@ -726,10 +754,24 @@ model Goal {
   updates     GoalUpdate[]
   notes       GoalNote[]
 
+  /// OGS-78 (CEO-02): cờ "Mục tiêu kinh doanh" — chỉ goal bật cờ hiện ở tab Mục tiêu kinh doanh của Tổng quan CEO. Goal cũ = false.
+  /// Bật cờ thì bắt buộc unit, targetValue (≥ 0), periodStart ≤ periodEnd (kiểm ở src/lib/ceo/goal-business-model.ts).
+  /// Mốc = endDate ("Ngày mục tiêu") sẵn có; người sở hữu = ownerId sẵn có. SQL prisma/sql/2026-12-10-ogs78-goal-business.sql.
+  isBusiness  Boolean               @default(false)
+  unit        GoalBusinessUnit?
+  direction   GoalBusinessDirection @default(HIGHER_BETTER)
+  targetValue Decimal?              @db.Decimal(20, 2)
+  periodStart DateTime?             @db.Date
+  periodEnd   DateTime?             @db.Date
+  source      GoalBusinessSource    @default(NONE)
+  /// Dự án liên kết (OGS-78) — xoá dự án thì tự bỏ liên kết.
+  projectLinks GoalProject[]
+
   @@index([productId])
   @@index([status])
   @@index([parentId])
   @@index([ownerId])
+  @@index([isBusiness])
   @@map("goal")
 }
 
@@ -811,8 +853,29 @@ model GoalNote {
   createdAt  DateTime     @default(now()) @db.Timestamptz()
   updatedAt  DateTime     @updatedAt @db.Timestamptz()
 
+  /// OGS-78: chỉ dùng cho DECISION — người quyết (không bắt buộc), hạn, lý do, trạng thái (Chờ quyết / Đã quyết / Hủy).
+  deciderId  String?            @db.VarChar(30)
+  decider    User?              @relation("GoalNoteDecider", fields: [deciderId], references: [id], onDelete: SetNull)
+  dueDate    DateTime?          @db.Date
+  reason     String?            @db.Text
+  status     GoalDecisionStatus @default(OPEN)
+
   @@index([goalId, kind, createdAt])
+  @@index([deciderId])
   @@map("goal_note")
+}
+
+/// Liên kết Goal ↔ Dự án (OGS-78). Khóa chính đôi; xoá goal hoặc dự án → tự bỏ liên kết.
+model GoalProject {
+  goalId    String       @db.VarChar(30)
+  goal      Goal         @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  projectId String       @db.VarChar(30)
+  project   SpaceProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now()) @db.Timestamptz()
+
+  @@id([goalId, projectId])
+  @@index([projectId])
+  @@map("goal_project")
 }
 
 // Review meeting for a goal at risk
@@ -1747,6 +1810,7 @@ model User {
   createdGoalActions     GoalActionItem[]      @relation("GoalActionCreatedBy")
   goalUpdates            GoalUpdate[]          @relation("GoalUpdateAuthor")
   goalNotes              GoalNote[]            @relation("GoalNoteAuthor")
+  goalDecisionsToMake    GoalNote[]            @relation("GoalNoteDecider")
   createdIdeas           Idea[]                @relation("IdeaCreator")
   assignedIdeas          Idea[]                @relation("IdeaAssignee")
   scoredIdeas            Idea[]                @relation("IdeaScorer")
@@ -3221,6 +3285,8 @@ model SpaceProject {
   templateApplications ProjectTemplateApplication[]
   /// Hợp đồng / phụ lục Finance của dự án (OGS-69).
   finContracts     FinContract[]
+  /// Goal liên kết dự án này (OGS-78).
+  goalLinks        GoalProject[]
   /// Mục Discovery chấm điểm cho dự án này.
   discoveryItems WorkItem[] @relation("WorkItemDiscoveryProject")
   /// Feedback (bảng Feedback của space) gắn dự án này — tab Discovery ở space có bảng Feedback (EXC-1563, Idea.projectId).

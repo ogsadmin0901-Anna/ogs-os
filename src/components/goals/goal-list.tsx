@@ -23,6 +23,7 @@ import {
   type GoalTreeFilters,
 } from "@/lib/goal-tree-filter";
 import type { GoalKrItem, GoalListNode, GoalPickerOption } from "@/lib/goal-types";
+import type { BizFormContext } from "@/lib/ceo/goal-business-types";
 
 interface Option {
   id: string;
@@ -49,6 +50,10 @@ export interface GoalListProps {
    * Quý mặc định luôn có trong ô quý dù chưa có goal. Các tham số khác trên URL (vd ?tab=okr) giữ nguyên.
    */
   defaultFilters?: Partial<GoalTreeFilters>;
+  /** OGS-78: phần "Mục tiêu kinh doanh" của form tạo goal (quyền + dự án xem được). */
+  biz?: BizFormContext;
+  /** Mở popup tạo với cờ Mục tiêu kinh doanh bật sẵn ("/goals?create=1&business=1" — nút Cập nhật mục tiêu ở Tổng quan CEO). */
+  openCreateBusiness?: boolean;
 }
 
 // Bộ lọc ↔ query string: giữ lọc khi bấm Back / chia sẻ link. owner = "me" cho chính mình.
@@ -83,6 +88,8 @@ export function GoalList({
   openCreate,
   initialFilters,
   defaultFilters,
+  biz,
+  openCreateBusiness = false,
 }: GoalListProps) {
   const baseline = useMemo<GoalTreeFilters>(() => ({ ...EMPTY_FILTERS, ...defaultFilters }), [defaultFilters]);
   const [filters, setFilters] = useState<GoalTreeFilters>(() => ({ ...baseline, ...initialFilters }));
@@ -102,6 +109,7 @@ export function GoalList({
       else url.searchParams.set(FILTER_PARAMS[key], key === "ownerId" && value === currentUserId ? "me" : value);
     }
     url.searchParams.delete("create");
+    url.searchParams.delete("business");
     if (url.href !== window.location.href) window.history.replaceState(null, "", url);
   }, [filters, currentUserId, baseline]);
 
@@ -270,6 +278,8 @@ export function GoalList({
           currentUserId={currentUserId}
           defaultParentId={createFor.parentId}
           openAfterCreate={createFor.parentId == null}
+          biz={biz}
+          defaultBusiness={openCreateBusiness && createFor.parentId == null}
         />
       )}
       {krDialog && (krDialog.krId == null || dialogKr) && (

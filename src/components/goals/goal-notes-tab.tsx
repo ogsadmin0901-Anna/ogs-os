@@ -30,9 +30,14 @@ export interface GoalNotesTabProps {
   canModerate?: boolean;
   /** Luật sửa / xoá riêng cho từng mục (thay canModifyGoalNote) — vd Learning dự án: tác giả hoặc admin space. */
   canModify?: (note: NoteViewItem) => boolean;
+  /** Người cho ô "Người quyết" của Decision (OGS-78). Không truyền → form Decision chỉ có tiêu đề + nội dung. */
+  people?: { id: string; name: string; avatarUrl?: string | null }[];
 }
 
-export function GoalNotesTab({ goalId, api, copy, kind, notes, canWrite, currentUserId, canModerate = false, canModify }: GoalNotesTabProps) {
+/** "YYYY-MM-DD" của cột @db.Date (UTC-midnight). */
+const dateYmd = (d: Date | null | undefined): string | null => (d ? new Date(d).toISOString().slice(0, 10) : null);
+
+export function GoalNotesTab({ goalId, api, copy, kind, notes, canWrite, currentUserId, canModerate = false, canModify, people }: GoalNotesTabProps) {
   const meta = GOAL_NOTE_KIND_META[kind];
   const noteApi = useMemo(() => api ?? goalNoteApi(goalId ?? "", kind), [api, goalId, kind]);
   const add = useAddNote(noteApi, kind);
@@ -49,7 +54,12 @@ export function GoalNotesTab({ goalId, api, copy, kind, notes, canWrite, current
       {edit.editingId === note.id ? (
         <GoalNoteForm
           kind={kind}
-          initial={{ title: note.title, body: note.body ?? "" }}
+          people={people}
+          initial={{
+            title: note.title,
+            body: note.body ?? "",
+            decision: { deciderId: note.decider?.id ?? null, dueDate: dateYmd(note.dueDate), reason: note.reason ?? "" },
+          }}
           saving={edit.savingId === note.id}
           onSubmit={(values) => edit.submit(note.id, values)}
           onCancel={() => edit.cancel(note.id)}
@@ -63,6 +73,7 @@ export function GoalNotesTab({ goalId, api, copy, kind, notes, canWrite, current
           onEdit={() => edit.start(note.id)}
           onDelete={() => rows.askDelete(note)}
           onToggleResolved={() => rows.toggleResolved(note)}
+          onDecisionStatus={noteApi.setDecisionStatus ? (status) => rows.setDecisionStatus(note, status) : undefined}
         />
       )}
     </li>
@@ -75,7 +86,7 @@ export function GoalNotesTab({ goalId, api, copy, kind, notes, canWrite, current
         {canWrite && !add.open && <AddNoteButton ref={add.buttonRef} noun={meta.noun} onClick={add.start} />}
       </div>
 
-      {add.open && <GoalNoteForm kind={kind} saving={add.saving} onSubmit={add.submit} onCancel={add.cancel} />}
+      {add.open && <GoalNoteForm kind={kind} people={people} saving={add.saving} onSubmit={add.submit} onCancel={add.cancel} />}
 
       {notes.length > 0 &&
         (kind === "RISK" ? (

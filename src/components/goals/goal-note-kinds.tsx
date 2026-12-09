@@ -1,5 +1,5 @@
 import { Lightbulb, Signpost, TriangleAlert, type LucideIcon } from "lucide-react";
-import type { GoalNoteKind } from "@prisma/client";
+import type { GoalDecisionStatus, GoalNoteKind } from "@prisma/client";
 import { GOAL_NOTE_BODY_MAX, GOAL_NOTE_TITLE_MAX } from "@/lib/goal-status";
 import type { GoalNoteItem } from "@/lib/goal-types";
 
@@ -55,12 +55,23 @@ export const NOTE_FOCUS_RING =
  * 1 mục hiển thị trong tab (GoalNoteItem của goal, hoặc Learning của dự án — src/lib/projects/types.ts ProjectNoteItem).
  * resolvedAt chỉ có nghĩa với Risk.
  */
-export type NoteViewItem = Pick<GoalNoteItem, "id" | "kind" | "title" | "body" | "createdAt" | "author"> & { resolvedAt?: Date | null };
+export type NoteViewItem = Pick<GoalNoteItem, "id" | "kind" | "title" | "body" | "createdAt" | "author"> & {
+  resolvedAt?: Date | null;
+} & Partial<Pick<GoalNoteItem, "decider" | "dueDate" | "reason" | "status">>;
+
+/** Trường riêng của Decision (OGS-78): người quyết, hạn "YYYY-MM-DD", lý do. */
+export interface DecisionValues {
+  deciderId: string | null;
+  dueDate: string | null;
+  reason: string;
+}
 
 /** Giá trị form thêm / sửa (khớp GoalNoteFormValues). */
 export interface NoteValues {
   title: string;
   body: string;
+  /** Chỉ Decision của goal. */
+  decision?: DecisionValues;
 }
 
 /**
@@ -73,6 +84,8 @@ export interface NoteApi {
   remove: (id: string) => Promise<unknown>;
   /** Chỉ Risk của goal. */
   setResolved?: (id: string, resolved: boolean) => Promise<unknown>;
+  /** Chỉ Decision của goal (OGS-78): Chờ quyết → Đã quyết / Hủy, mở lại về Chờ quyết. */
+  setDecisionStatus?: (id: string, status: GoalDecisionStatus) => Promise<unknown>;
 }
 
 /** Chữ riêng của nơi dùng tab (không truyền = chữ của goal). */

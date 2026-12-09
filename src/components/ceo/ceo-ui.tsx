@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { ShieldOff } from "lucide-react";
 import { CEO_DENIED } from "@/lib/ceo/ceo-overview-model";
+import { ceoTabHref, type CeoTab } from "@/lib/ceo/goal-business-model";
+import { bizMessages, type BizLocale } from "@/lib/ceo/goal-business-i18n";
+import { OsTabs } from "@/components/os/os-ui";
+import { BizLanguageSwitch } from "@/components/ceo/biz-locale";
 
 // Khung chung của Tổng quan CEO (OGS-36): breadcrumb riêng (giữ kỳ + bộ lọc trên link), tiêu đề + tab, màn "Không có quyền".
 
@@ -33,19 +37,30 @@ export function CeoBreadcrumb({ items }: { items: Crumb[] }) {
   );
 }
 
-/** Tiêu đề + thanh tab (hiện chỉ có tab Điều hành). */
-export function CeoHeader({ subtitle }: { subtitle: string }) {
+/**
+ * Tiêu đề + thanh tab Điều hành (mặc định) | Mục tiêu kinh doanh (?tab=goals — OGS-78), theo khung OGS-71 (OsTabs).
+ * Nút VI | EN tạm (OGS-73 chưa gộp) — đổi ngôn ngữ tiêu đề, tab và toàn bộ tab Mục tiêu kinh doanh.
+ */
+export function CeoHeader({ subtitle, active = "ops", locale = "vi" }: { subtitle: string; active?: CeoTab; locale?: BizLocale }) {
+  const t = bizMessages(locale);
   return (
     <div className="space-y-3">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Tổng quan CEO</h1>
-        <p className="mt-1 text-[13px] text-slate-500">{subtitle}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t.header.title}</h1>
+          <p className="mt-1 text-[13px] text-slate-500">{subtitle}</p>
+        </div>
+        <BizLanguageSwitch locale={locale} label={t.header.language} />
       </div>
-      <div role="tablist" aria-label="Tổng quan CEO" className="flex gap-1 border-b border-slate-200">
-        <span role="tab" aria-selected="true" className="-mb-px border-b-2 border-blue-600 px-3 pb-2 text-[13px] font-semibold text-blue-700">
-          Điều hành
-        </span>
-      </div>
+      <OsTabs
+        ariaLabel={t.tabs.aria}
+        active={active}
+        className="mb-0 border border-[#E5EAE6]"
+        tabs={[
+          { key: "ops", label: t.tabs.ops, href: ceoTabHref("ops") },
+          { key: "goals", label: t.tabs.goals, href: ceoTabHref("goals") },
+        ]}
+      />
     </div>
   );
 }

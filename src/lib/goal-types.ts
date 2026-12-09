@@ -1,4 +1,4 @@
-import type { GoalStatus, GoalIndicatorType, GoalDifficulty, GoalNoteKind, WorkItemStatus } from "@prisma/client";
+import type { GoalStatus, GoalIndicatorType, GoalDifficulty, GoalNoteKind, GoalDecisionStatus, WorkItemStatus } from "@prisma/client";
 
 // Kiểu dữ liệu Goal dùng chung server ↔ client. File THƯỜNG (không "use server") —
 // client component không được import (kể cả type) từ file "use server".
@@ -137,6 +137,11 @@ export interface GoalNoteItem {
   createdAt: Date;
   updatedAt: Date;
   author: GoalPerson;
+  /** OGS-78 — chỉ Decision: người quyết, hạn (@db.Date), lý do, trạng thái. */
+  decider: GoalPerson | null;
+  dueDate: Date | null;
+  reason: string | null;
+  status: GoalDecisionStatus;
 }
 
 /** Epic đang gắn với goal (tab Epic của goal). */
