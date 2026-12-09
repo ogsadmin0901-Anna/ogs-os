@@ -1,0 +1,613 @@
+"use client";
+
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { CheckCircle2, ClipboardList } from "lucide-react";
+import { GoalModal } from "@/components/goals/goal-modal";
+import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
+import { actionErrorMessage } from "@/lib/action-error";
+import { vnToday } from "@/lib/calendar-time";
+import { cn } from "@/lib/utils";
+import {
+  applyTemplate,
+  listProcessTemplates,
+  listTemplateCustomers,
+  listTemplateProjects,
+  previewTemplateApplication,
+} from "@/actions/process-templates";
+import {
+  ALL_CATEGORIES,
+  MSG,
+  PIC_EMPTY_LABEL,
+  appliedNotice,
+  canSubmitApply,
+  defaultEpicId,
+  filterTemplatesByCategory,
+  formatYmd,
+  groupSteps,
+  pendingStepIds,
+  stepDueDate,
+  submitLabel,
+} from "@/lib/process-templates/apply-model";
+import type {
+  ApplyTemplateResult,
+  TemplateCatalog,
+  TemplateCustomerOption,
+  TemplatePreview,
+  TemplatePreviewStep,
+  TemplateProjectOption,
+} from "@/lib/process-templates/types";
+import { FIELD_LABEL, SelectField } from "./project-fields";
+import { FOCUS, INPUT, projectHref, SECONDARY_BUTTON, SUBMIT_BUTTON } from "./project-ui";
+
+// Hộp "Áp mẫu quy trình" (OGS-67) ở trang danh sách Dự án: B1 chọn mẫu (lọc Service Category) → B2 chọn khách rồi dự án → B3 xem trước
+// (Epic, Ngày bắt đầu, bỏ tích việc) → "Tạo n việc". Hủy ở bước nào cũng chỉ đóng hộp, không ghi gì. Lỗi server hiện ngay trong hộp và giữ
+// nguyên lựa chọn. Luật (hạn, PIC, nút, dòng báo trùng): src/lib/process-templates/apply-model.ts.
+
+const NO_CUSTOMER = "__none__";
+const STEP_TITLES = ["Chọn mẫu", "Khách & dự án", "Xem trước"] as const;
+type Step = 1 | 2 | 3;
+
+const ALERT = "rounded-lg border px-3 py-2 text-[13px]";
+const ALERT_ERROR = cn(ALERT, "border-rose-200 bg-rose-50 text-rose-800");
+const ALERT_WARN = cn(ALERT, "border-amber-200 bg-amber-50 text-amber-900");
+const MUTED = "text-[13px] text-slate-500";
+
+function Stepper({ step }: { step: Step }) {
+  return (
+    <ol className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" aria-label="Các bước">
+      {STEP_TITLES.map((title, i) => {
+        const n = (i + 1) as Step;
+        const active = n === step;
+        const done = n < step;
+        return (
+          <li key={title} className="flex items-center gap-1.5" aria-current={active ? "step" : undefined}>
+            <span
+              className={cn(
+                "inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums",
+                active ? "bg-blue-600 text-white" : done ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-500",
+              )}
+            >
+              {n}
+            </span>
+            <span className={cn(active ? "font-semibold text-slate-900" : "text-slate-600")}>{title}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function TemplateStep({
+  catalog,
+  categoryId,
+  onCategory,
+  versionId,
+  onPick,
+}: {
+  catalog: TemplateCatalog;
+  categoryId: string;
+  onCategory: (v: string) => void;
+  versionId: string;
+  onPick: (v: string) => void;
+}) {
+  const shown = filterTemplatesByCategory(catalog.templates, categoryId);
+  const categoryOptions: CustomSelectOption[] = [
+    { value: ALL_CATEGORIES, label: "Tất cả" },
+    ...catalog.serviceCategories.map((c) => ({ value: c.id, label: c.name })),
+  ];
+  return (
+    <div className="space-y-4">
+      <SelectField label="Loại dịch vụ (Service Category)">
+        {(id) => <CustomSelect aria-labelledby={id} value={categoryId} onChange={onCategory} options={categoryOptions} emptyText="Không có giá trị khớp" />}
+      </SelectField>
+      <fieldset className="space-y-2">
+        <legend className={FIELD_LABEL}>Mẫu quy trình</legend>
+        {shown.length === 0 ? (
+          <p data-apply-template-empty className={cn(MUTED, "rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center")}>
+            {MSG.noTemplates}
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {shown.map((t) => {
+              const checked = t.versionId === versionId;
+              return (
+                <li key={t.versionId}>
+                  <label
+                    className={cn(
+                      "flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors",
+                      checked ? "border-blue-400 bg-blue-50/60" : "border-slate-200 hover:border-blue-300",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="process-template"
+                      value={t.versionId}
+                      checked={checked}
+                      onChange={() => onPick(t.versionId)}
+                      className="mt-0.5 h-4 w-4 accent-blue-600"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] font-semibold text-slate-900">
+                        {t.name} <span className="font-normal text-slate-500">v{t.version}</span>
+                      </span>
+                      <span className="mt-0.5 block text-[12px] text-slate-600">
+                        {t.stepCount} việc · {t.serviceCategoryName ?? "Chưa gắn loại dịch vụ"}
+                      </span>
+                      {t.description && <span className="mt-0.5 block text-[12px] text-slate-500">{t.description}</span>}
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </fieldset>
+    </div>
+  );
+}
+
+function projectOptions(projects: readonly TemplateProjectOption[], currentSpaceId: string): CustomSelectOption[] {
+  // Dự án của space đang xem đứng đầu, rồi theo tên space (nhóm liền nhau cho CustomSelect).
+  const sorted = [...projects].sort((a, b) => {
+    const ca = a.spaceId === currentSpaceId ? 0 : 1;
+    const cb = b.spaceId === currentSpaceId ? 0 : 1;
+    return ca - cb || a.spaceName.localeCompare(b.spaceName, "vi") || a.name.localeCompare(b.name, "vi");
+  });
+  return sorted.map((p) => ({ value: p.id, label: p.code ? `${p.code} · ${p.name}` : p.name, group: p.spaceName }));
+}
+
+function TargetStep({
+  customers,
+  customerId,
+  onCustomer,
+  projects,
+  projectId,
+  onProject,
+  currentSpaceId,
+}: {
+  customers: readonly TemplateCustomerOption[];
+  customerId: string;
+  onCustomer: (v: string) => void;
+  projects: readonly TemplateProjectOption[] | null;
+  projectId: string;
+  onProject: (v: string) => void;
+  currentSpaceId: string;
+}) {
+  const customerOptions: CustomSelectOption[] = [
+    { value: NO_CUSTOMER, label: "Không chọn khách" },
+    ...customers.map((c) => ({ value: c.id, label: c.code ? `${c.name} · ${c.code}` : c.name })),
+  ];
+  return (
+    <div className="space-y-4">
+      <SelectField label="Khách hàng" hint="Danh sách dự án lọc theo khách đã chọn.">
+        {(id) => <CustomSelect aria-labelledby={id} value={customerId} onChange={onCustomer} options={customerOptions} emptyText="Không tìm thấy khách" />}
+      </SelectField>
+      <SelectField label="Dự án">
+        {(id) =>
+          projects === null ? (
+            <p className={MUTED}>Đang tải dự án…</p>
+          ) : projects.length === 0 ? (
+            <p data-apply-template-no-project className={cn(MUTED, "rounded-lg border border-dashed border-slate-200 px-3 py-3 text-center")}>
+              {customerId === NO_CUSTOMER ? MSG.noProjectsAtAll : MSG.noProjects}
+            </p>
+          ) : (
+            <CustomSelect
+              aria-labelledby={id}
+              value={projectId}
+              onChange={onProject}
+              options={projectOptions(projects, currentSpaceId)}
+              placeholder="Chọn dự án"
+              emptyText="Không tìm thấy dự án"
+            />
+          )
+        }
+      </SelectField>
+    </div>
+  );
+}
+
+function StepRow({
+  step,
+  startDate,
+  checked,
+  onToggle,
+  disabled,
+}: {
+  step: TemplatePreviewStep;
+  startDate: string;
+  checked: boolean;
+  onToggle: () => void;
+  disabled: boolean;
+}) {
+  const exists = step.existing !== null;
+  const due = startDate ? formatYmd(stepDueDate(startDate, step.offsetDays)) : "—";
+  return (
+    <li data-apply-template-step={step.stepKey} className={cn("flex items-start gap-3 px-3 py-2", exists && "bg-slate-50")}>
+      <input
+        type="checkbox"
+        aria-label={step.title}
+        checked={exists || checked}
+        disabled={exists || disabled}
+        onChange={onToggle}
+        className="mt-0.5 h-4 w-4 accent-blue-600 disabled:cursor-not-allowed"
+      />
+      <div className="min-w-0 flex-1">
+        <p className={cn("text-[13px] font-medium", exists ? "text-slate-500" : "text-slate-900")}>{step.title}</p>
+        <p className="mt-0.5 text-[12px] text-slate-600">
+          <span className="tabular-nums">
+            Hạn {due} <span className="text-slate-500">(+{step.offsetDays} ngày)</span>
+          </span>
+          <span aria-hidden> · </span>
+          <span>PIC: {step.assignee?.name ?? <span className="text-slate-500">{PIC_EMPTY_LABEL}</span>}</span>
+        </p>
+      </div>
+      {step.existing && (
+        <span data-apply-template-existing className="shrink-0 rounded-md bg-emerald-50 px-2 py-0.5 text-[12px] font-medium text-emerald-700">
+          Đã có · {step.existing.code}
+        </span>
+      )}
+    </li>
+  );
+}
+
+function PreviewStep({
+  preview,
+  epicId,
+  onEpic,
+  startDate,
+  onStartDate,
+  selected,
+  onToggle,
+  disabled,
+}: {
+  preview: TemplatePreview;
+  epicId: string;
+  onEpic: (v: string) => void;
+  startDate: string;
+  onStartDate: (v: string) => void;
+  selected: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+  disabled: boolean;
+}) {
+  const startId = useId();
+  const notice = appliedNotice(preview.template.name, preview.template.version, preview.existingCount, preview.steps.length);
+  const groups = groupSteps(preview.steps);
+  return (
+    <div className="space-y-4">
+      <div className="text-[13px] text-slate-700">
+        <p>
+          Mẫu: <span className="font-semibold text-slate-900">{preview.template.name}</span> · phiên bản{" "}
+          <span className="font-semibold text-slate-900">v{preview.template.version}</span>
+        </p>
+        <p className="mt-0.5">
+          Dự án: <span className="font-semibold text-slate-900">{preview.project.code ? `${preview.project.code} · ` : ""}{preview.project.name}</span>
+          <span className="text-slate-500"> ({preview.project.spaceName})</span>
+        </p>
+      </div>
+      {notice && (
+        <p data-apply-template-notice className={ALERT_WARN}>
+          {notice}
+        </p>
+      )}
+      {preview.blocker && (
+        <p role="alert" className={ALERT_ERROR}>
+          {preview.blocker}
+        </p>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SelectField label="Nhóm việc (Epic)">
+          {(id) =>
+            preview.epics.length === 0 ? (
+              <p data-apply-template-no-epic role="alert" className={ALERT_ERROR}>
+                {MSG.noEpic}
+              </p>
+            ) : (
+              <CustomSelect
+                aria-labelledby={id}
+                value={epicId}
+                onChange={onEpic}
+                options={preview.epics.map((e) => ({ value: e.id, label: e.label }))}
+                disabled={disabled}
+              />
+            )
+          }
+        </SelectField>
+        <div className="min-w-0 space-y-1.5">
+          <label htmlFor={startId} className={FIELD_LABEL}>
+            Ngày bắt đầu
+          </label>
+          <input
+            id={startId}
+            type="date"
+            required
+            value={startDate}
+            disabled={disabled}
+            onChange={(e) => onStartDate(e.target.value)}
+            className={cn(INPUT, "tabular-nums")}
+          />
+        </div>
+      </div>
+      <div className="space-y-3">
+        {groups.map((g) => (
+          <section key={g.name} aria-label={g.name}>
+            <h3 className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-slate-500">{g.name}</h3>
+            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+              {g.steps.map((s) => (
+                <StepRow key={s.id} step={s} startDate={startDate} checked={selected.has(s.id)} onToggle={() => onToggle(s.id)} disabled={disabled} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ApplyTemplateDialog({ currentSpaceId, onClose }: { currentSpaceId: string; onClose: () => void }) {
+  const router = useRouter();
+  const [step, setStep] = useState<Step>(1);
+  const [catalog, setCatalog] = useState<TemplateCatalog | null>(null);
+  const [customers, setCustomers] = useState<TemplateCustomerOption[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [categoryId, setCategoryId] = useState(ALL_CATEGORIES);
+  const [versionId, setVersionId] = useState("");
+  const [customerId, setCustomerId] = useState(NO_CUSTOMER);
+  const [projects, setProjects] = useState<TemplateProjectOption[] | null>(null);
+  const [projectId, setProjectId] = useState("");
+  const [preview, setPreview] = useState<TemplatePreview | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [epicId, setEpicId] = useState("");
+  const [startDate, setStartDate] = useState(() => vnToday());
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<ApplyTemplateResult | null>(null);
+  /** Số lần đổi khách — để bỏ danh sách dự án về muộn của lần chọn cũ. */
+  const projectsRequest = useRef(0);
+
+  useEffect(() => {
+    let alive = true;
+    Promise.all([listProcessTemplates(), listTemplateCustomers(), listTemplateProjects(null)])
+      .then(([cat, cus, prj]) => {
+        if (!alive) return;
+        setCatalog(cat);
+        setCustomers(cus);
+        if (projectsRequest.current === 0) setProjects(prj);
+      })
+      .catch((err: unknown) => {
+        if (alive) setLoadError(actionErrorMessage(err, "Không tải được danh sách mẫu"));
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const shownTemplates = useMemo(() => (catalog ? filterTemplatesByCategory(catalog.templates, categoryId) : []), [catalog, categoryId]);
+  const pending = useMemo(() => (preview ? pendingStepIds(preview.steps, preview.steps.filter((s) => s.existing).map((s) => s.id)) : []), [preview]);
+  const selectedCount = pending.filter((id) => selected.has(id)).length;
+
+  const close = () => {
+    if (!submitting) onClose();
+  };
+
+  const changeCategory = (value: string) => {
+    setCategoryId(value);
+    // Mẫu đang chọn không còn trong bộ lọc → bỏ chọn.
+    if (catalog && !filterTemplatesByCategory(catalog.templates, value).some((t) => t.versionId === versionId)) setVersionId("");
+  };
+
+  const changeCustomer = (value: string) => {
+    const request = ++projectsRequest.current;
+    setCustomerId(value);
+    setProjectId("");
+    setProjects(null);
+    setError(null);
+    // Đổi khách nhanh: chỉ nhận kết quả của lần chọn mới nhất (danh sách của khách cũ về muộn thì bỏ).
+    listTemplateProjects(value === NO_CUSTOMER ? null : value)
+      .then((rows) => {
+        if (request === projectsRequest.current) setProjects(rows);
+      })
+      .catch((err: unknown) => {
+        if (request !== projectsRequest.current) return;
+        setProjects([]);
+        setError(actionErrorMessage(err, "Không tải được danh sách dự án"));
+      });
+  };
+
+  /** Tải xem trước; `keep` = tải lại sau lỗi (giữ Epic / việc đã tích nếu còn hợp lệ). */
+  const loadPreview = async (keep: boolean) => {
+    setLoadingPreview(true);
+    setError(null);
+    try {
+      const data = await previewTemplateApplication(versionId, projectId);
+      const open = pendingStepIds(data.steps, data.steps.filter((s) => s.existing).map((s) => s.id));
+      setPreview(data);
+      setEpicId((prev) => (keep && data.epics.some((e) => e.id === prev) ? prev : defaultEpicId(data.epics)));
+      setSelected((prev) => new Set(keep ? open.filter((id) => prev.has(id)) : open));
+      setStep(3);
+    } catch (err) {
+      setError(actionErrorMessage(err, "Không tải được xem trước"));
+    } finally {
+      setLoadingPreview(false);
+    }
+  };
+
+  const toggle = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const submit = async () => {
+    if (!preview) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await applyTemplate({
+        versionId: preview.template.versionId,
+        projectId: preview.project.id,
+        epicId,
+        customerId: customerId === NO_CUSTOMER ? null : customerId,
+        startDate,
+        stepIds: pending.filter((id) => selected.has(id)),
+      });
+      setResult(res);
+      toast.success(`Đã tạo ${res.created} việc`);
+      router.refresh();
+    } catch (err) {
+      setError(actionErrorMessage(err, "Không tạo được việc"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const back = () => {
+    setError(null);
+    setStep((s) => (s === 3 ? 2 : 1));
+  };
+
+  const blocked = !preview || !!preview.blocker || preview.epics.length === 0;
+  const canSubmit = canSubmitApply({ epicId, selectedCount, pendingCount: pending.length, startDate, blocked, submitting });
+
+  let body: ReactNode;
+  let primary: ReactNode = null;
+  if (result && preview) {
+    body = (
+      <div data-apply-template-done className="flex flex-col items-center gap-2 py-6 text-center">
+        <CheckCircle2 size={28} className="text-emerald-600" aria-hidden />
+        <p className="text-[15px] font-semibold text-slate-900">Đã tạo {result.created} việc</p>
+        <p className={MUTED}>{result.codes.filter(Boolean).join(", ")}</p>
+        <Link href={projectHref(result.spaceId, result.projectId)} onClick={onClose} className={cn(SUBMIT_BUTTON, "mt-2")}>
+          Mở dự án {preview.project.name}
+        </Link>
+      </div>
+    );
+  } else if (loadError) {
+    body = (
+      <p role="alert" className={ALERT_ERROR}>
+        {loadError}
+      </p>
+    );
+  } else if (!catalog || (step === 3 && !preview)) {
+    body = <p className={MUTED}>Đang tải…</p>;
+  } else if (step === 1) {
+    body = <TemplateStep catalog={catalog} categoryId={categoryId} onCategory={changeCategory} versionId={versionId} onPick={setVersionId} />;
+    primary = (
+      <button type="button" disabled={!versionId || !shownTemplates.some((t) => t.versionId === versionId)} onClick={() => setStep(2)} className={SUBMIT_BUTTON}>
+        Tiếp
+      </button>
+    );
+  } else if (step === 2) {
+    body = (
+      <TargetStep
+        customers={customers}
+        customerId={customerId}
+        onCustomer={changeCustomer}
+        projects={projects}
+        projectId={projectId}
+        onProject={(v) => {
+          setProjectId(v);
+          setError(null);
+        }}
+        currentSpaceId={currentSpaceId}
+      />
+    );
+    primary = (
+      <button type="button" disabled={!projectId || loadingPreview} onClick={() => void loadPreview(false)} className={SUBMIT_BUTTON}>
+        {loadingPreview ? "Đang tải…" : "Xem trước"}
+      </button>
+    );
+  } else if (preview) {
+    body = (
+      <PreviewStep
+        preview={preview}
+        epicId={epicId}
+        onEpic={setEpicId}
+        startDate={startDate}
+        onStartDate={setStartDate}
+        selected={selected}
+        onToggle={toggle}
+        disabled={submitting}
+      />
+    );
+    primary = (
+      <button type="button" data-apply-template-submit disabled={!canSubmit} onClick={() => void submit()} className={SUBMIT_BUTTON}>
+        {submitLabel(selectedCount, pending.length, submitting)}
+      </button>
+    );
+  }
+
+  return (
+    <GoalModal
+      open
+      title="Áp mẫu quy trình"
+      subtitle="Chọn mẫu, xem trước rồi tạo sẵn loạt việc vào dự án"
+      onClose={close}
+      width="max-w-2xl"
+      footer={
+        result ? (
+          <div className="ml-auto">
+            <button type="button" onClick={onClose} className={SECONDARY_BUTTON}>
+              Đóng
+            </button>
+          </div>
+        ) : (
+          <div className="ml-auto flex gap-2">
+            <button type="button" data-apply-template-cancel onClick={close} disabled={submitting} className={SECONDARY_BUTTON}>
+              Hủy
+            </button>
+            {step > 1 && (
+              <button type="button" onClick={back} disabled={submitting || loadingPreview} className={SECONDARY_BUTTON}>
+                Quay lại
+              </button>
+            )}
+            {primary}
+          </div>
+        )
+      }
+    >
+      <div data-apply-template className="space-y-4">
+        {!result && <Stepper step={step} />}
+        {body}
+        {error && (
+          <div role="alert" className={cn(ALERT_ERROR, "flex flex-wrap items-center justify-between gap-2")}>
+            <span>{error}</span>
+            {step === 3 && preview && (
+              <button type="button" onClick={() => void loadPreview(true)} disabled={loadingPreview} className={cn("text-[13px] font-medium text-blue-700 underline", FOCUS)}>
+                Tải lại xem trước
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </GoalModal>
+  );
+}
+
+/** Nút "Áp mẫu quy trình" + hộp thoại (chỉ ở trang danh sách Dự án). */
+export function ApplyTemplateButton({ currentSpaceId }: { currentSpaceId: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        data-apply-template-open
+        onClick={() => setOpen(true)}
+        className={cn(
+          "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-[13px] font-semibold text-slate-800 transition-colors hover:border-blue-300 hover:text-blue-700",
+          FOCUS,
+        )}
+      >
+        <ClipboardList size={15} aria-hidden />
+        Áp mẫu quy trình
+      </button>
+      {open && <ApplyTemplateDialog currentSpaceId={currentSpaceId} onClose={() => setOpen(false)} />}
+    </>
+  );
+}

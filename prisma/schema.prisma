@@ -1296,6 +1296,8 @@ model WorkItem {
   campaignContacts CrmCampaignContact[]
   /// Khách CRM gắn việc này (OGS-61) — bảng nối, khách được ở space khác.
   crmCustomerLinks CrmCustomerWorkItem[]
+  /// Bước mẫu quy trình đã sinh ra việc này (OGS-67) — xoá việc thì mất dòng.
+  templateApplication ProjectTemplateApplication?
   @@index([leadSourceId])
 }
 
@@ -1689,6 +1691,7 @@ model User {
   spaceProjectFiles    SpaceProjectFile[]    @relation("SpaceProjectFileCreator")
   crmCustomerWorkItemLinks CrmCustomerWorkItem[] @relation("CrmCustomerWorkItemCreator")
   crmCustomerProjectLinks  CrmCustomerProject[]  @relation("CrmCustomerProjectCreator")
+  projectTemplateApplications ProjectTemplateApplication[] @relation("ProjectTemplateApplicationCreator")
   projectWeeklyCheckInsCreated ProjectWeeklyCheckIn[] @relation("ProjectWeeklyCheckInCreator")
   projectWeeklyCheckInsUpdated ProjectWeeklyCheckIn[] @relation("ProjectWeeklyCheckInUpdater")
   discoveryScored     WorkItem[]        @relation("WorkItemDiscoveryScorer")
@@ -3132,6 +3135,8 @@ model SpaceProject {
   files    SpaceProjectFile[]
   /// Khách CRM gắn dự án này (OGS-61) — bảng nối, khách được ở space khác.
   crmCustomerLinks CrmCustomerProject[]
+  /// Việc đã tạo từ mẫu quy trình (OGS-67) — 1 dòng / bước mẫu.
+  templateApplications ProjectTemplateApplication[]
   /// Hợp đồng / phụ lục Finance của dự án (OGS-69).
   finContracts     FinContract[]
   /// Mục Discovery chấm điểm cho dự án này.
@@ -4072,6 +4077,8 @@ model CrmServiceCategory {
   deals WorkItem[]
   /// Dự án dùng dịch vụ này (OGS-35).
   projects SpaceProject[]
+  /// Mẫu quy trình của loại dịch vụ này (OGS-67).
+  processTemplates ProcessTemplate[]
 
   @@unique([spaceId, name])
   @@index([spaceId, order])
@@ -4608,6 +4615,84 @@ model CrmCustomerProject {
   @@index([projectId])
   @@index([createdById])
   @@map("crm_customer_project")
+}
+
+// ===== Mẫu quy trình (OGS-67) — áp vào dự án để tạo sẵn loạt việc. Mẫu → phiên bản (tạo xong không sửa) → bước.
+// Seed: src/lib/process-templates/seed.ts (UGC Booking v1). Phần db push không tạo được (CHECK, chặn sửa): prisma/sql/bootstrap.sql. =====
+
+/// Mẫu quy trình. Tên duy nhất (seed upsert theo tên + phiên bản). Chưa gắn Service Category → chỉ hiện khi lọc "Tất cả".
+model ProcessTemplate {
+  id                String              @id @default(cuid(2)) @db.VarChar(30)
+  name              String              @unique @db.VarChar(160)
+  description       String?             @db.Text
+  serviceCategoryId String?             @db.VarChar(30)
+  serviceCategory   CrmServiceCategory? @relation(fields: [serviceCategoryId], references: [id], onDelete: SetNull)
+  isActive          Boolean             @default(true)
+  createdAt         DateTime            @default(now()) @db.Timestamptz()
+
+  versions ProcessTemplateVersion[]
+
+  @@index([serviceCategoryId])
+  @@map("process_template")
+}
+
+/// Phiên bản của mẫu — tạo xong KHÔNG sửa (trigger chặn UPDATE ở bootstrap.sql); đổi nội dung thì lên phiên bản mới.
+model ProcessTemplateVersion {
+  id         String          @id @default(cuid(2)) @db.VarChar(30)
+  templateId String          @db.VarChar(30)
+  template   ProcessTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  version    Int
+  createdAt  DateTime        @default(now()) @db.Timestamptz()
+
+  steps        ProcessTemplateStep[]
+  applications ProjectTemplateApplication[]
+
+  @@unique([templateId, version])
+  @@map("process_template_version")
+}
+
+/// 1 bước của phiên bản mẫu = 1 việc sẽ tạo. Hạn = Ngày bắt đầu + offsetDays (≥ 0, ngày lịch giờ VN). picRole: null | PROJECT_LEAD.
+model ProcessTemplateStep {
+  id          String                 @id @default(cuid(2)) @db.VarChar(30)
+  versionId   String                 @db.VarChar(30)
+  version     ProcessTemplateVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  stepKey     String                 @db.VarChar(60)
+  title       String                 @db.VarChar(200)
+  /// Nhóm việc — chỉ hiện ở màn xem trước, không lưu thành Epic / nhãn.
+  groupName   String                 @db.VarChar(120)
+  order       Int
+  offsetDays  Int                    @default(0)
+  picRole     String?                @db.VarChar(30)
+  description String?                @db.Text
+
+  applications ProjectTemplateApplication[]
+
+  @@unique([versionId, stepKey])
+  @@index([versionId, order])
+  @@map("process_template_step")
+}
+
+/// Mỗi dòng = 1 việc đã tạo từ 1 bước mẫu trong 1 dự án. unique (dự án, bước) chống tạo trùng (bấm 2 lần / 2 người cùng bấm →
+/// giao dịch hoàn lại). Xoá việc / dự án → mất dòng; lần áp sau bước đó tính là chưa có.
+model ProjectTemplateApplication {
+  id          String                 @id @default(cuid(2)) @db.VarChar(30)
+  projectId   String                 @db.VarChar(30)
+  project     SpaceProject           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versionId   String                 @db.VarChar(30)
+  version     ProcessTemplateVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  stepId      String                 @db.VarChar(30)
+  step        ProcessTemplateStep    @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  workItemId  String                 @unique @db.VarChar(30)
+  workItem    WorkItem               @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  createdById String?                @db.VarChar(30)
+  createdBy   User?                  @relation("ProjectTemplateApplicationCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime               @default(now()) @db.Timestamptz()
+
+  @@unique([projectId, stepId])
+  @@index([versionId])
+  @@index([stepId])
+  @@index([createdById])
+  @@map("project_template_application")
 }
 
 // ===== Lương nhân viên (OGS-68) — chỉ quyền hr.salary (role "HR" / "CEO"; Admin không tự có). Đọc / ghi DUY NHẤT ở

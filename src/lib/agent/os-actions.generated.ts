@@ -58,6 +58,7 @@ const m_lookups = () => import("@/actions/lookups") as Promise<Record<string, un
 const m_menus = () => import("@/actions/menus") as Promise<Record<string, unknown>>;
 const m_my_tasks = () => import("@/actions/my-tasks") as Promise<Record<string, unknown>>;
 const m_notifications = () => import("@/actions/notifications") as Promise<Record<string, unknown>>;
+const m_process_templates = () => import("@/actions/process-templates") as Promise<Record<string, unknown>>;
 const m_product_roadmap = () => import("@/actions/product-roadmap") as Promise<Record<string, unknown>>;
 const m_product_week = () => import("@/actions/product-week") as Promise<Record<string, unknown>>;
 const m_products = () => import("@/actions/products") as Promise<Record<string, unknown>>;
@@ -155,6 +156,7 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
   "menus": m_menus,
   "my-tasks": m_my_tasks,
   "notifications": m_notifications,
+  "process-templates": m_process_templates,
   "product-roadmap": m_product_roadmap,
   "product-week": m_product_week,
   "products": m_products,
@@ -253,6 +255,7 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "menus": "Left Menu tuỳ chỉnh (QMSDEV-14, docs/specs/left-menu.md). - Menu cá nhân: ai đăng nhập cũng tự sửa được, trừ khi profile đang áp dụng bị khoá. - Profile: \"menus.manage\" (admin luôn pass). Gán người = đặt user.menuProfileId (mỗi người tối đ…",
   "my-tasks": "Tab My Tasks (Calendar ?view=tasks, OGS-56): tải lại danh sách theo phạm vi xem (Của tôi / Team / Toàn công ty). Quyền phạm vi kiểm ở server (src/lib/my-work-scope.ts) — phạm vi không được phép → ActionError.",
   "notifications": "Tạo thông báo từ server (sau khi action đã tự kiểm quyền): createNotification ở @/lib/notify (server-only).",
+  "process-templates": "Áp mẫu quy trình vào dự án (OGS-67): hộp thoại 3 bước ở trang danh sách Dự án — chọn mẫu (lọc Service Category) → chọn khách / dự án → xem trước (Epic, Ngày bắt đầu, bỏ tích việc) → tạo. Việc thuộc dự án qua Epic (SpaceProjectEpic) như Tạo…",
   "product-roadmap": "Tab Roadmap của space (dòng thời gian + bảng giai đoạn). Mọi hàm kiểm quyền TRƯỚC khi đọc / ghi (docs/AUTHZ.md): - getRoadmapPanelData: người xem ĐỌC được item → Epic mở EpicDetailPanel, việc khác mở WorkItemDetailPanel. `projectEditor` = …",
   "product-week": "Calendar → tab \"Theo sản phẩm\" (?view=product&product=<id>&date=<ngày>): mọi việc của 1 sản phẩm trong 1 tuần — ai làm, tiến độ, khối lịch. Server action = endpoint POST public → tự validate (zod) + kiểm quyền như Calendar (đăng nhập, chỉ …",
   "products": "",
@@ -2646,6 +2649,46 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "read",
   "doc": "",
   "params": ""
+ },
+ {
+  "id": "process-templates#listProcessTemplates",
+  "module": "process-templates",
+  "name": "listProcessTemplates",
+  "kind": "read",
+  "doc": "Bước 1: mẫu đang bật (phiên bản mới nhất) + giá trị lọc Service Category.",
+  "params": ""
+ },
+ {
+  "id": "process-templates#listTemplateCustomers",
+  "module": "process-templates",
+  "name": "listTemplateCustomers",
+  "kind": "read",
+  "doc": "Bước 2: khách (space CRM người xem đọc được) đã gắn ít nhất 1 dự án.",
+  "params": ""
+ },
+ {
+  "id": "process-templates#listTemplateProjects",
+  "module": "process-templates",
+  "name": "listTemplateProjects",
+  "kind": "read",
+  "doc": "Bước 2: dự án người gọi xem được; có khách → chỉ dự án đã gắn khách đó (CrmCustomerProject).",
+  "params": "customerId: null | string"
+ },
+ {
+  "id": "process-templates#previewTemplateApplication",
+  "module": "process-templates",
+  "name": "previewTemplateApplication",
+  "kind": "read",
+  "doc": "Bước 3: phiên bản mẫu, các bước (kèm việc đã có), Epic của dự án, người phụ trách, lý do không tạo được.",
+  "params": "versionId: string, projectId: string"
+ },
+ {
+  "id": "process-templates#applyTemplate",
+  "module": "process-templates",
+  "name": "applyTemplate",
+  "kind": "write",
+  "doc": "Tạo việc từ mẫu vào dự án. Kiểm như resolveProjectGroup (quick-create.ts): dự án đọc được, Epic thuộc dự án, quyền tạo việc ở space (planWorkItemCreate). Khách (nếu chọn) phải xem được và đã gắn dự án. Ghi hết trong 1 giao dịch; lỗi bước nào thì không lưu gì.",
+  "params": "input: { versionId: string; projectId: string; epicId: string; startDate: string; stepIds: string[]; customerId?: undefined | null | string }"
  },
  {
   "id": "product-roadmap#getRoadmapPanelData",

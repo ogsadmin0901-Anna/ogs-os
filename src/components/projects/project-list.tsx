@@ -33,6 +33,7 @@ import { useUrlState } from "@/hooks/use-url-state";
 import { ProjectsNotice } from "./projects-notice";
 import { PlanStatusChip } from "./plan-status-chip";
 import { CreateProjectButton } from "./project-create-dialog";
+import { ApplyTemplateButton } from "./apply-template-dialog";
 import { TargetStatusBadge } from "./project-status";
 import { CARD, FOCUS, GHOST_BUTTON, PersonAvatar, ProgressBar, projectHref } from "./project-ui";
 import { ProjectRowTasks, TasksReloadContext } from "./project-row-tasks";
@@ -643,6 +644,7 @@ function ProjectListView({ data, sync }: { data: ProjectListData; sync: ListSync
                   <OpenAllIcon size={14} aria-hidden />
                   {openAll ? "Thu gọn việc" : "Xem việc tất cả dự án"}
                 </button>
+                <ApplyTemplateButton currentSpaceId={data.spaceId} />
                 {data.canCreate && <CreateProjectButton spaceId={data.spaceId} currentUserId={data.currentUserId} members={data.members} products={data.products} serviceCategories={data.serviceCategories} />}
               </div>
             </div>

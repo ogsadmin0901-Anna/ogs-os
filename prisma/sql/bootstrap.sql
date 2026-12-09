@@ -123,3 +123,31 @@ CREATE TRIGGER "hr_employee_salary_append_only"
 -- Server đã giữ (src/actions/crm-customer-contacts.ts bỏ chính cũ trong cùng transaction); index này chặn nốt 2 lượt lưu cùng lúc.
 CREATE UNIQUE INDEX IF NOT EXISTS "crm_customer_contact_primary_uq"
   ON "crm_customer_contact" ("customerId") WHERE "isPrimary";
+
+-- ── Mẫu quy trình (OGS-67): phiên bản / bước mẫu tạo xong KHÔNG sửa; hạn tương đối ≥ 0 ──────────────────
+-- App không có màn sửa mẫu (seed src/lib/process-templates/seed.ts chỉ THÊM phiên bản chưa có). Trigger chặn mọi UPDATE đổi nội dung;
+-- đổi mẫu thì lên phiên bản mới. Xoá mẫu vẫn xoá phiên bản / bước theo cascade.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'process_template_step_offset_days_check') THEN
+    ALTER TABLE "process_template_step" ADD CONSTRAINT "process_template_step_offset_days_check" CHECK ("offsetDays" >= 0);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'process_template_step_pic_role_check') THEN
+    ALTER TABLE "process_template_step" ADD CONSTRAINT "process_template_step_pic_role_check"
+      CHECK ("picRole" IS NULL OR "picRole" IN ('PROJECT_LEAD'));
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION "process_template_version_immutable"() RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION '%: phiên bản mẫu quy trình tạo xong không được sửa — lên phiên bản mới (OGS-67)', TG_TABLE_NAME;
+END $$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS "process_template_version_immutable" ON "process_template_version";
+CREATE TRIGGER "process_template_version_immutable"
+  BEFORE UPDATE OF "templateId", "version" ON "process_template_version"
+  FOR EACH ROW EXECUTE FUNCTION "process_template_version_immutable"();
+
+DROP TRIGGER IF EXISTS "process_template_step_immutable" ON "process_template_step";
+CREATE TRIGGER "process_template_step_immutable"
+  BEFORE UPDATE OF "versionId", "stepKey", "title", "groupName", "order", "offsetDays", "picRole", "description" ON "process_template_step"
+  FOR EACH ROW EXECUTE FUNCTION "process_template_version_immutable"();
