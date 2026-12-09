@@ -218,8 +218,8 @@ async function loadAssignedItems(session: AuthzSession, botIds: string[]): Promi
   return flatAll(items, subs);
 }
 
-/** Mã việc (cả mã subtask) → việc người xem đọc được. Mã không tra được thì không có trong map. */
-async function resolveCodes(session: AuthzSession, codes: readonly string[]): Promise<Map<string, LiveTask>> {
+/** Mã việc (cả mã subtask) → việc người xem đọc được. Mã không tra được thì không có trong map. Dùng lại ở Data Hub → Agent Control (OGS-83). */
+export async function resolveCodes(session: AuthzSession, codes: readonly string[]): Promise<Map<string, LiveTask>> {
   const parsed = [...new Set(codes)].map(parseTaskCode).filter((p): p is { key: string; number: number } => p !== null);
   const out = new Map<string, LiveTask>();
   if (parsed.length === 0) return out;

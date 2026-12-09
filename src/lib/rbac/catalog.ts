@@ -79,6 +79,12 @@ export const PERMISSIONS = [
     module: "finance",
     label: "Quản lý Finance: tạo / sửa / xoá hợp đồng, hóa đơn, chặng thu, khoản chi, giao dịch NH, nhà cung cấp; chốt / mở kỳ (có luôn quyền Xem)",
   },
+
+  // Data Hub (OGS-83) — xem Data Hub: ai đăng nhập cũng xem (như trước). 3 quyền dưới cấp cho CEO (+ Admin qua bypass), không mở cho
+  // API / MCP của agent (bot không tự gỡ cờ Dừng / Chỉ đọc của mình).
+  { key: "datahub.agent.manage", module: "datahub", label: "Sửa Agent Control: hồ sơ vận hành bot, Dừng / Chạy lại, bật / tắt Chỉ đọc" },
+  { key: "datahub.kpi.manage", module: "datahub", label: "Từ điển KPI: tạo / sửa KPI, tạo phiên bản, chốt số theo kỳ, thêm / gỡ nơi dùng" },
+  { key: "datahub.formula.view", module: "datahub", label: "Xem công thức nội bộ (công thức KPI, công thức các trường tự tính)" },
 ] as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
@@ -103,6 +109,7 @@ export const PERMISSION_MODULES: { key: string; label: string }[] = [
   { key: "hr", label: "Nhân sự" },
   { key: "ceo", label: "Tổng quan CEO" },
   { key: "finance", label: "Tài chính" },
+  { key: "datahub", label: "Data Hub" },
 ];
 
 /** System role map từ enum UserRole (seed, không xoá được). admin.isAdmin = full bypass. */
@@ -158,7 +165,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
   ],
   hr_admin: ["hr.manage"],
   hr: ["hr.manage", "hr.salary"],
-  ceo: ["hr.manage", "hr.salary"],
+  ceo: ["hr.manage", "hr.salary", "datahub.agent.manage", "datahub.kpi.manage", "datahub.formula.view"],
   accountant: ["finance.view", "finance.manage"],
   operation: [
     "spaces.create",

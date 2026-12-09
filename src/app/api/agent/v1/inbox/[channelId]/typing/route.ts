@@ -7,4 +7,5 @@ import { setInboxTyping } from "@/lib/agent/inbox";
 export const POST = agentRoute<{ channelId: string }>(async ({ session, request, params }) => {
   const body = await readJson(request);
   return setInboxTyping(session, params.channelId, { status: body.status, label: body.label });
-});
+  // Chạy cả khi bot bật Chỉ đọc (OGS-83): chỉ báo "đang soạn", không ghi tin.
+}, { controlExempt: true });

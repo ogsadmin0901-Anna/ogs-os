@@ -43,3 +43,17 @@ test("catalog: chỉ role HR / CEO mặc định mang hr.salary, role admin khô
     ["CEO", false],
   ]);
 });
+
+test("Data Hub (OGS-83): quyền sửa Agent Control / KPI / xem công thức chỉ CEO (+ Admin qua bypass), không cho Kế toán", () => {
+  const keys = ["datahub.agent.manage", "datahub.kpi.manage", "datahub.formula.view"] as const;
+  const holders = (k: string) =>
+    Object.entries(DEFAULT_ROLE_GRANTS)
+      .filter(([, ks]) => (ks as readonly string[]).includes(k))
+      .map(([role]) => role);
+  for (const k of keys) {
+    assert.deepEqual(holders(k), ["ceo"], k);
+    assert.equal(hasPermission(grants({ isAdmin: true }), k), true, k);
+    assert.equal(hasPermission(grants({ keys: new Set(DEFAULT_ROLE_GRANTS.accountant) }), k), false, k);
+    assert.equal(hasPermission(grants({ keys: new Set(DEFAULT_ROLE_GRANTS.dev) }), k), false, k);
+  }
+});

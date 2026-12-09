@@ -5,6 +5,7 @@ import { hideUnreadableProjects } from "@/lib/projects/project-access";
 import { db } from "@/lib/db";
 import { readableWorkItemWhere, type AuthzSession } from "@/lib/authz";
 import { AgentApiError } from "@/lib/agent/api";
+import { isAgentStopped } from "@/lib/agent/control";
 import { htmlToText } from "@/lib/agent/markdown";
 import { COMMENT_LIMIT, COMMENT_SELECT, mediaCollector, spaceOwnersOf } from "@/lib/agent/task-detail-parts";
 import { checklistCompletesParent } from "@/lib/checklist-auto-done";
@@ -347,6 +348,8 @@ export async function listTasks(
 ) {
   const state = opts.state?.trim();
   if (state && state !== "*" && !isAiState(state)) throw new AgentApiError(400, `Trạng thái "${state}" không hợp lệ`);
+  // Bot ĐÃ DỪNG (Data Hub → Agent Control, OGS-83): không giao việc mới → danh sách rỗng. Việc dở vẫn đọc / cập nhật theo mã việc.
+  if (await isAgentStopped(session.user.id)) return [];
   const where: Prisma.WorkItemWhereInput[] = [readableWorkItemWhere(session)];
   where.push(
     !state || state === "*"
@@ -399,6 +402,8 @@ export async function listUnstartedTasks(
   session: AuthzSession,
   opts: { assignee: string; spaceKey?: string; sinceDays?: number; limit?: number; currentSprint?: boolean },
 ) {
+  // Bot ĐÃ DỪNG (OGS-83): không nhận việc mới.
+  if (await isAgentStopped(session.user.id)) return [];
   const days = Math.min(Math.max(opts.sinceDays ?? UNSTARTED_DEFAULT_DAYS, 1), 365);
   const since = new Date(Date.now() - days * 86_400_000);
   const assigneeId = (await db.user.findUnique({ where: { username: opts.assignee }, select: { id: true } }))?.id;

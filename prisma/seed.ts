@@ -4,6 +4,7 @@ import { seedRbac } from "../src/lib/rbac/sync";
 import { seedHr } from "../src/lib/hr/seed";
 import { seedProcessTemplates } from "../src/lib/process-templates/seed";
 import { seedFinance } from "../src/lib/finance/finance-seed";
+import { seedDataHub } from "../src/lib/data-hub/data-hub-seed";
 import { ensureAdminUser } from "./admin-user";
 import { assertDevDatabase } from "./db-guard";
 
@@ -48,6 +49,10 @@ async function main() {
   // Finance (OGS-69): quyền + vai trò Kế toán (không gán cho ai) + 4 Cost Center. Server cũng tự chạy 1 lần / lần khởi động.
   const fin = await seedFinance(prisma);
   console.log(`✅ Finance: ${fin.costCenters} Cost Center mới.`);
+
+  // Data Hub (OGS-83): 3 quyền datahub.* + cấp cho CEO lần đầu. Server cũng tự chạy 1 lần / lần khởi động.
+  await seedDataHub(prisma);
+  console.log("✅ Data Hub: quyền Agent Control / Từ điển KPI / Xem công thức nội bộ.");
 }
 
 main()

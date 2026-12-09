@@ -6,6 +6,8 @@ import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { runAsAgent } from "@/lib/agent/context";
 import { verifyAgentToken } from "@/lib/agent/token";
 import { resolveAsker, type Asker } from "@/lib/agent/asker";
+import { loadAgentControl, logWriteBlocked } from "@/lib/agent/control";
+import { agentWriteGate, type AgentControlFlags } from "@/lib/agent/control-model";
 
 // Khung chung cho route `/api/agent/v1/*` (PM-AI / DEV-AI đọc & ghi task). Xác thực token Bearer riêng của bot (middleware đã mở
 // đường /api/agent/v1/), giới hạn tần suất, bọc trong runAsAgent để dùng lại server action có sẵn, trả JSON { data } / { error }.
@@ -40,6 +42,8 @@ export interface AgentContext<P> {
   asker: Asker | null;
   /** Khi chạy thay người hỏi: id bot — số liệu còn phải nằm trong các space của bot. undefined khi bot tự gọi. */
   scopeUserId?: string;
+  /** Cờ Dừng / Chỉ đọc của bot gọi (Data Hub → Agent Control, OGS-83) lúc nhận request. Chưa có hồ sơ = cả 2 tắt. */
+  control: AgentControlFlags;
 }
 
 type RouteContext<P> = { params: Promise<P> };
@@ -50,6 +54,11 @@ export interface AgentRouteOptions {
    * được xem trên OS. Không bật cho route ghi (bình luận, đổi trạng thái, nhắn tin).
    */
   allowAsker?: boolean;
+  /**
+   * Route GHI nhưng không đổi dữ liệu nghiệp vụ (bộ chạy báo trạng thái / mức dùng / đang gõ) — vẫn chạy khi bot bật Chỉ đọc (OGS-83).
+   * Route ghi khác bị chặn 403 + log "đã chặn" (control-model.ts agentWriteGate).
+   */
+  controlExempt?: boolean;
 }
 
 export function agentRoute<P = Record<string, never>>(handler: (ctx: AgentContext<P>) => Promise<unknown>, opts: AgentRouteOptions = {}) {
@@ -59,6 +68,13 @@ export function agentRoute<P = Record<string, never>>(handler: (ctx: AgentContex
       if (!verified) throw new AgentApiError(401, "Token không hợp lệ, đã thu hồi hoặc hết hạn");
       const { success } = await rateLimit(`ratelimit:agent:${verified.tokenId}`, REQUESTS_PER_MINUTE, 60);
       if (!success) throw new AgentApiError(429, "Gọi quá nhiều — thử lại sau ít giây");
+      // Chỉ đọc (OGS-83): chặn lệnh ghi của đúng bot này, ghi log "đã chặn". Cờ tắt / chưa có hồ sơ → cho qua như cũ.
+      const control = await loadAgentControl(verified.userId);
+      const gate = agentWriteGate(control, request.method, { exempt: opts.controlExempt });
+      if (!gate.ok) {
+        await logWriteBlocked(verified.userId, request.method, request.nextUrl.pathname);
+        throw new AgentApiError(gate.status, gate.message);
+      }
       const params = await routeContext.params;
       const hasFor = request.nextUrl.searchParams.has("for");
       const forUsername = request.nextUrl.searchParams.get("for")?.trim();
@@ -80,6 +96,7 @@ export function agentRoute<P = Record<string, never>>(handler: (ctx: AgentContex
           canPlan: verified.canPlan,
           asker,
           ...(asker && { scopeUserId: verified.userId }),
+          control,
         });
       });
       return NextResponse.json({ data }, { headers: { "Cache-Control": "no-store" } });

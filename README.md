@@ -28,6 +28,9 @@ npm run dev
 Dữ liệu GIẢ cho Finance (OGS-69 — hợp đồng, hóa đơn, chặng thu, khoản chi, giao dịch NH trải 2026–2027; chỉ DB thử, không chạy
 khi `NODE_ENV=production` hay DB `ogs_os`): `node --import tsx scripts/seed-finance-fake.ts --confirm-fake-db`.
 
+Dữ liệu GIẢ cho Data Hub → Từ điển KPI (OGS-83 — KPI mẫu GMV / NMV / Cohort hoàn-hủy, v1 + v2, số chốt giả; cùng chốt chặn như Finance):
+`node --import tsx scripts/seed-data-hub-fake.ts --confirm-fake-db`.
+
 Lưu ý: Next.js bản này có thay đổi lớn so với bản cũ, đọc `AGENTS.md` trước khi code.
 
 ## Phát hành tự động (CI/CD)
@@ -49,6 +52,8 @@ backup DB → `prisma db push` (đổi schema làm mất dữ liệu = **dừng*
 - File SQL chạy tay (không nằm trong đường phát hành, chạy lại an toàn — staging trước, rồi production):
   - OGS-57 (CRM khách hàng: Ngành, Trạng thái hồ sơ, Nguồn lead 10.3, tên chuẩn hoá khách cũ, bộ đếm mã CUS):
     `npx prisma db execute --file prisma/sql/2026-12-08-ogs57-crm-customer-cus.sql --schema prisma/schema.prisma`
+  - OGS-83 (Data Hub: hồ sơ / nhật ký Agent Control, KPI + phiên bản + số đã chốt + nơi dùng, trigger chặn sửa phiên bản / số đã chốt):
+    `npx prisma db execute --file prisma/sql/2026-12-10-ogs83-data-hub.sql --schema prisma/schema.prisma`
 
 ## Deploy (1 server: nginx + Next + Postgres + Redis)
 

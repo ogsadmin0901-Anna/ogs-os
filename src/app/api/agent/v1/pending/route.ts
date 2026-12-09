@@ -2,6 +2,8 @@ import { agentRoute, AgentApiError } from "@/lib/agent/api";
 import { hasPendingWork, parsePendingRoles, parseWaitSeconds, type PendingKind } from "@/lib/agent/pending";
 import { parseMine, parseSprintScope } from "@/lib/agent/sprint-scope";
 import { pendingWork } from "@/lib/agent/questions";
+import { isAgentStopped } from "@/lib/agent/control";
+import { stoppedPendingWork } from "@/lib/agent/control-model";
 
 // GET /api/agent/v1/pending?assignee=<username>[&wait=45][&sprint=current][&mine=<bot>,<chủ bot>][&roles=review,uiux][&summary=1]
 // → { pm, dev, review, uiux, tester, research, plan, discovery, adopt, feedback, summary, summaryBackfill, unstarted, tasks } : số việc mỗi
@@ -30,6 +32,8 @@ import { pendingWork } from "@/lib/agent/questions";
 // là trả NGAY — máy chạy agent giữ sẵn 1 kết nối nên AI bắt tay làm sau vài giây, không phải đợi lượt hỏi kế tiếp. Mặc định trả ngay
 // khi BẤT KỲ loại nào (pm, dev, review, uiux, tester, plan) > 0; `roles=` → chỉ trả sớm khi các loại đó > 0 (agent chỉ làm 1 vai không bị
 // đánh thức liên tục vì việc của vai khác — vd task nằm ai:cho-review suốt lúc Agent Review đang đọc). Dữ liệu trả về vẫn đủ mọi loại.
+// Bot ĐÃ DỪNG (Data Hub → Agent Control, OGS-83): mọi số = 0, tasks rỗng, kèm agentStopped: true — vẫn giữ long-poll tới hết `wait`
+// (kiểm lại cờ mỗi ~2 s: bấm Chạy lại là trả việc ngay), bộ chạy không quay vòng gọi liên tục.
 const POLL_EVERY_MS = 2000;
 
 /** `?roles=` sai tên vai → 400 (gõ sai thì báo ngay, không âm thầm chờ đủ 45 s). */
@@ -50,6 +54,11 @@ export const GET = agentRoute(async ({ session, request, canPlan }) => {
   const summary = q.get("summary") === "1";
   const deadline = Date.now() + parseWaitSeconds(q.get("wait")) * 1000;
   for (;;) {
+    if (await isAgentStopped(session.user.id)) {
+      if (Date.now() + POLL_EVERY_MS > deadline || request.signal.aborted) return stoppedPendingWork();
+      await new Promise((resolve) => setTimeout(resolve, POLL_EVERY_MS));
+      continue;
+    }
     const work = await pendingWork(session, { assignee, currentSprint, mine, canPlan, summary });
     if (hasPendingWork(work, roles) || Date.now() + POLL_EVERY_MS > deadline || request.signal.aborted) return work;
     await new Promise((resolve) => setTimeout(resolve, POLL_EVERY_MS));

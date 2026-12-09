@@ -42,7 +42,7 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
   { key: "commerce", num: "04", label: "Commerce Operations", href: "/commerce", group: "Commerce", comingSoon: true },
   { key: "finance", num: "05", label: "Báo cáo & Tài chính", href: "/finance", group: "Tài chính", gate: "finance" },
   { key: "hr", num: "06", label: "Nhân sự & Phân quyền", href: "/hr/employees", group: "Nhân sự" },
-  { key: "data-hub", num: "07", label: "Data Hub", href: "/data-hub", group: "Dữ liệu", comingSoon: true },
+  { key: "data-hub", num: "07", label: "Data Hub", href: "/data-hub", group: "Dữ liệu" },
   { key: "company-hub", num: "08", label: "Company Hub", href: "/company-hub", group: "Công ty", comingSoon: true },
   { key: "chat", num: "09", label: "Chat", href: "/chat", group: "Trao đổi" },
 ];

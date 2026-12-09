@@ -167,3 +167,20 @@ DROP TRIGGER IF EXISTS "process_template_step_immutable" ON "process_template_st
 CREATE TRIGGER "process_template_step_immutable"
   BEFORE UPDATE OF "versionId", "stepKey", "title", "groupName", "order", "offsetDays", "picRole", "description" ON "process_template_step"
   FOR EACH ROW EXECUTE FUNCTION "process_template_version_immutable"();
+
+-- ── Data Hub · Từ điển KPI (OGS-83): phiên bản KPI và số đã chốt tạo xong KHÔNG sửa ─────────────────────────────────────
+-- Đổi định nghĩa / công thức = tạo phiên bản mới; số đã chốt giữ phiên bản lúc chốt (src/lib/data-hub/kpi-model.ts). Chỉ chặn cột nội dung:
+-- xoá KPI (cascade) và SET NULL người tạo / người chốt khi xoá user vẫn chạy. Cùng nội dung với prisma/sql/2026-12-10-ogs83-data-hub.sql.
+CREATE OR REPLACE FUNCTION ogs_kpi_immutable() RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION 'Bản ghi % đã tạo không sửa được (OGS-83: đổi định nghĩa = tạo phiên bản KPI mới; số đã chốt giữ nguyên)', TG_TABLE_NAME;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS kpi_version_no_update ON "kpi_version";
+CREATE TRIGGER kpi_version_no_update BEFORE UPDATE OF "kpiId", "versionNo", "definition", "formula", "effectiveFrom" ON "kpi_version"
+  FOR EACH ROW EXECUTE FUNCTION ogs_kpi_immutable();
+
+DROP TRIGGER IF EXISTS kpi_snapshot_no_update ON "kpi_snapshot";
+CREATE TRIGGER kpi_snapshot_no_update BEFORE UPDATE OF "kpiId", "period", "value", "versionId" ON "kpi_snapshot"
+  FOR EACH ROW EXECUTE FUNCTION ogs_kpi_immutable();

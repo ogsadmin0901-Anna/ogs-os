@@ -1880,6 +1880,17 @@ model User {
   finExpensesCreated    FinExpense[]         @relation("FinExpenseCreator")
   finBankTxnsCreated    FinBankTransaction[] @relation("FinBankTransactionCreator")
   finPeriodLocks        FinPeriodLock[]      @relation("FinPeriodLockBy")
+
+  // ── Data Hub (OGS-83) ──
+  agentControlProfile      AgentControlProfile?  @relation("AgentControlProfileBot")
+  agentControlProfilesPic  AgentControlProfile[] @relation("AgentControlProfilePic")
+  agentControlProfilesEdit AgentControlProfile[] @relation("AgentControlProfileUpdater")
+  agentControlLogsOfBot    AgentControlLog[]     @relation("AgentControlLogBot")
+  agentControlLogsActor    AgentControlLog[]     @relation("AgentControlLogActor")
+  kpiDefinitionsCreated    KpiDefinition[]       @relation("KpiDefinitionCreator")
+  kpiVersionsCreated       KpiVersion[]          @relation("KpiVersionCreator")
+  kpiSnapshotsLocked       KpiSnapshot[]         @relation("KpiSnapshotLocker")
+  kpiUsagesCreated         KpiUsage[]            @relation("KpiUsageCreator")
 }
 
 /// Ứng dụng đăng ký qua OAuth Dynamic Client Registration (vd Claude connector) — src/lib/mcp/oauth.ts. id = client_id.
@@ -5120,4 +5131,135 @@ model FinPeriodLock {
 
   @@index([lockedById])
   @@map("fin_period_lock")
+}
+
+// ==================== Data Hub (OGS-83) ====================
+// 07.3 Agent Control: hồ sơ vận hành + cờ Dừng / Chỉ đọc của bot có sẵn (Users → Agent AI) + nhật ký điều khiển.
+// 07.4 Từ điển KPI & Công thức: KPI → phiên bản (không sửa, đổi = tạo bản mới) → số đã chốt theo kỳ (ghi phiên bản lúc chốt) + nơi dùng.
+// SQL tay: prisma/sql/2026-12-10-ogs83-data-hub.sql. Luật thuần: src/lib/agent/control-model.ts, src/lib/data-hub/kpi-model.ts.
+
+/// Hồ sơ vận hành 1–1 với bot User. Bot chưa có dòng = Đang chạy, Chỉ đọc tắt. Lịch chạy / điều kiện dừng chỉ là hồ sơ (bộ chạy ngoài OS).
+model AgentControlProfile {
+  id             String   @id @default(cuid(2)) @db.VarChar(30)
+  botUserId      String   @unique @db.VarChar(30)
+  bot            User     @relation("AgentControlProfileBot", fields: [botUserId], references: [id], onDelete: Cascade)
+  goal           String?  @db.Text
+  scope          String?  @db.Text
+  /// Dữ liệu được đọc.
+  dataAllowed    String?  @db.Text
+  /// Việc cần người duyệt.
+  approvalNeeded String?  @db.Text
+  picUserId      String?  @db.VarChar(30)
+  pic            User?    @relation("AgentControlProfilePic", fields: [picUserId], references: [id], onDelete: SetNull)
+  /// Lịch chạy (chữ).
+  schedule       String?  @db.VarChar(500)
+  /// Điều kiện dừng (chữ).
+  stopCondition  String?  @db.VarChar(1000)
+  /// Đã dừng: API giao việc (pending / tasks / inbox) không trả việc mới; việc dở vẫn cập nhật được.
+  stopped        Boolean  @default(false)
+  /// Chỉ đọc: mọi lệnh ghi qua /api/agent/v1 bị từ chối + log WRITE_BLOCKED.
+  readOnly       Boolean  @default(false)
+  updatedById    String?  @db.VarChar(30)
+  updatedBy      User?    @relation("AgentControlProfileUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime @default(now()) @db.Timestamptz()
+  updatedAt      DateTime @updatedAt @db.Timestamptz()
+
+  @@index([picUserId])
+  @@map("agent_control_profile")
+}
+
+/// Nhật ký điều khiển bot. action: PROFILE | STOP | RESUME | READONLY_ON | READONLY_OFF | WRITE_BLOCKED (control-model.ts).
+model AgentControlLog {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  botUserId String   @db.VarChar(30)
+  bot       User     @relation("AgentControlLogBot", fields: [botUserId], references: [id], onDelete: Cascade)
+  action    String   @db.VarChar(30)
+  /// Người làm; null = OS tự ghi (chặn ghi).
+  actorId   String?  @db.VarChar(30)
+  actor     User?    @relation("AgentControlLogActor", fields: [actorId], references: [id], onDelete: SetNull)
+  reason    String?  @db.VarChar(1000)
+  /// Chi tiết: trường đã đổi / lệnh bị chặn (METHOD /api/agent/v1/…).
+  detail    String?  @db.Text
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  @@index([botUserId, createdAt])
+  @@index([actorId])
+  @@map("agent_control_log")
+}
+
+/// KPI trong từ điển. Phiên bản hiện hành = phiên bản số lớn nhất (KpiVersion).
+model KpiDefinition {
+  id          String   @id @default(cuid(2)) @db.VarChar(30)
+  /// Mã ngắn, viết hoa (GMV, NMV…), duy nhất.
+  code        String   @unique @db.VarChar(40)
+  name        String   @db.VarChar(200)
+  definition  String?  @db.Text
+  source      String?  @db.VarChar(500)
+  /// SHOP | SKU | ORDER.
+  grain       String   @db.VarChar(20)
+  timezone    String   @default("Asia/Ho_Chi_Minh") @db.VarChar(60)
+  createdById String?  @db.VarChar(30)
+  createdBy   User?    @relation("KpiDefinitionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now()) @db.Timestamptz()
+  updatedAt   DateTime @updatedAt @db.Timestamptz()
+
+  versions  KpiVersion[]
+  snapshots KpiSnapshot[]
+  usages    KpiUsage[]
+
+  @@map("kpi_definition")
+}
+
+/// Phiên bản KPI — tạo xong KHÔNG sửa / xoá; đổi định nghĩa = tạo bản mới (versionNo + 1). formula = công thức nội bộ (quyền datahub.formula.view).
+model KpiVersion {
+  id            String   @id @default(cuid(2)) @db.VarChar(30)
+  kpiId         String   @db.VarChar(30)
+  kpi           KpiDefinition @relation(fields: [kpiId], references: [id], onDelete: Cascade)
+  versionNo     Int
+  definition    String   @db.Text
+  formula       String?  @db.Text
+  /// Hiệu lực từ (ngày lịch VN, UTC-midnight). Kỳ chốt dùng bản có hiệu lực mới nhất ≤ ngày cuối kỳ.
+  effectiveFrom DateTime @db.Date
+  createdById   String?  @db.VarChar(30)
+  createdBy     User?    @relation("KpiVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now()) @db.Timestamptz()
+
+  snapshots KpiSnapshot[]
+
+  @@unique([kpiId, versionNo])
+  @@map("kpi_version")
+}
+
+/// Số KPI đã chốt theo kỳ (tháng "YYYY-MM") — lưu kèm phiên bản lúc chốt (bắt buộc). Không tự cập nhật khi KPI lên bản mới.
+model KpiSnapshot {
+  id         String   @id @default(cuid(2)) @db.VarChar(30)
+  kpiId      String   @db.VarChar(30)
+  kpi        KpiDefinition @relation(fields: [kpiId], references: [id], onDelete: Cascade)
+  period     String   @db.VarChar(7)
+  value      Decimal  @db.Decimal(20, 4)
+  versionId  String   @db.VarChar(30)
+  version    KpiVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  note       String?  @db.VarChar(500)
+  lockedById String?  @db.VarChar(30)
+  lockedBy   User?    @relation("KpiSnapshotLocker", fields: [lockedById], references: [id], onDelete: SetNull)
+  lockedAt   DateTime @default(now()) @db.Timestamptz()
+
+  @@unique([kpiId, period])
+  @@index([versionId])
+  @@map("kpi_snapshot")
+}
+
+/// Màn hình / báo cáo đang dùng KPI — khai sẵn (dữ liệu mẫu), người có quyền thêm / gỡ tay.
+model KpiUsage {
+  id          String   @id @default(cuid(2)) @db.VarChar(30)
+  kpiId       String   @db.VarChar(30)
+  kpi         KpiDefinition @relation(fields: [kpiId], references: [id], onDelete: Cascade)
+  name        String   @db.VarChar(200)
+  path        String   @db.VarChar(500)
+  createdById String?  @db.VarChar(30)
+  createdBy   User?    @relation("KpiUsageCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now()) @db.Timestamptz()
+
+  @@unique([kpiId, path])
+  @@map("kpi_usage")
 }
