@@ -23,6 +23,9 @@ const STATUS_META: Record<WorkItemStatus, { label: string; tone: string }> = {
   TODO: { label: "Cần làm", tone: "bg-slate-100 text-slate-700" },
   IN_PROGRESS: { label: "Đang thực hiện", tone: "bg-blue-100 text-blue-800" },
   DONE: { label: "Xong", tone: "bg-green-100 text-green-800" },
+  IN_REVIEW: { label: "Chờ duyệt", tone: "bg-violet-100 text-violet-800" },
+  BLOCKED: { label: "Bị chặn", tone: "bg-red-100 text-red-800" },
+  CANCELLED: { label: "Hủy", tone: "bg-slate-100 text-slate-500" },
 };
 
 export function StatusLozenge({ status, className }: { status: WorkItemStatus; className?: string }) {

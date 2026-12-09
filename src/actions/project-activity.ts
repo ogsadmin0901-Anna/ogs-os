@@ -66,6 +66,7 @@ import type {
   SaveProjectWeeklyCheckInInput,
   SaveProjectWeeklyCheckInResult,
 } from "@/lib/projects/types";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 // Trang 1 dự án — tab Check-in / Learnings / Discovery (EXC-1401). Quyền (docs/AUTHZ.md, như sửa dự án ở actions/projects.ts):
 //  - xem 3 tab: xem được space của dự án;
@@ -454,7 +455,7 @@ async function loadWeekly(session: AuthzSession, project: { id: string; spaceId:
     weekSprints: inWeek.sprints,
     weekTasks: inWeek.tasks.map((x) => toTask(x.task)),
     nextSprint: nextSprint ? { id: nextSprint.id, name: nextSprint.name } : null,
-    candidates: tasks.filter((t) => t.status !== "DONE" || planned.has(t.id)).map(toTask),
+    candidates: tasks.filter((t) => !isClosedStatus(t.status) || planned.has(t.id)).map(toTask),
     projectStatus: toProjectStatus(info?.status),
   };
 }
@@ -674,7 +675,7 @@ export async function saveProjectWeeklyCheckIn(input: SaveProjectWeeklyCheckInIn
   const failed: string[] = [];
   if (nextSprint) {
     for (const item of planItems) {
-      if (item.status === "DONE" || item.sprintId === nextSprint.id) continue;
+      if (isClosedStatus(item.status) || item.sprintId === nextSprint.id) continue;
       try {
         await moveToSprint(item.id, nextSprint.id);
         moved += 1;

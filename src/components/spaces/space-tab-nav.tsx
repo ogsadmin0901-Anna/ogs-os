@@ -12,6 +12,7 @@ import type { SpaceMenuItem } from "@/lib/space-menu-model";
 export const CRM_DEFAULT_TABS = {
   CRM: [
     { label: "Backlog", suffix: "" },
+    { label: "Board", suffix: "/board" },
     { label: "Khách hàng", suffix: "/customers" },
     { label: "Chiến dịch", suffix: "/campaigns" },
     { label: "Pipeline", suffix: "/pipeline" },

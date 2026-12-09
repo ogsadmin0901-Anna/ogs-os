@@ -16,6 +16,7 @@ import { isSystemAdmin, listReadableSpaceIds, readableWorkItemWhere } from "@/li
 import { readableProjectWhere } from "@/lib/projects/project-access";
 import { IN_DELIVERY } from "@/lib/intake";
 import { taskCode } from "@/lib/crm/customer-work-model";
+import { normalizeTaskCode } from "@/lib/work-item-task-code";
 import {
   canSearch,
   customerHref,
@@ -136,24 +137,41 @@ export async function searchGlobal(query: unknown): Promise<GlobalSearchResult> 
     };
 
     // ---------- Dự án ----------
-    const projectWhere: Prisma.SpaceProjectWhereInput = { AND: [await readableProjectWhere(session), { name: contains }] };
-    const projectSelect = { id: true, name: true, spaceId: true, space: { select: { name: true } } } satisfies Prisma.SpaceProjectSelect;
+    // Tên hoặc mã PRJ### (OGS-35 PRJ-01).
+    const projectScope = await readableProjectWhere(session);
+    const projectWhere: Prisma.SpaceProjectWhereInput = { AND: [projectScope, { OR: [{ name: contains }, { projectCode: equals }] }] };
+    const projectSelect = { id: true, name: true, projectCode: true, spaceId: true, space: { select: { name: true } } } satisfies Prisma.SpaceProjectSelect;
     type ProjectRow = Prisma.SpaceProjectGetPayload<{ select: typeof projectSelect }>;
     const projects: GroupQuery<ProjectRow> = {
       rows: () => db.spaceProject.findMany({ where: projectWhere, select: projectSelect, orderBy: { updatedAt: "desc" }, take: SEARCH_FETCH_LIMIT }),
-      exactRows: null,
+      exactRows: /^prj\d+$/i.test(q)
+        ? () => db.spaceProject.findMany({ where: { AND: [projectScope, { projectCode: equals }] }, select: projectSelect, take: SEARCH_GROUP_LIMIT })
+        : null,
       count: () => db.spaceProject.count({ where: projectWhere }),
-      toHit: (p) => ({ id: p.id, title: p.name, code: null, oldCode: null, meta: p.space.name, href: projectHref(p.spaceId, p.id), exact: false }),
+      toHit: (p) => ({
+        id: p.id,
+        title: p.name,
+        code: p.projectCode,
+        oldCode: null,
+        meta: p.space.name,
+        href: projectHref(p.spaceId, p.id),
+        exact: isExactCodeMatch(q, [p.projectCode]),
+      }),
     };
 
     // ---------- Task (mọi việc không phải Deal, đã vào làm) ----------
     const notDeal: Prisma.WorkItemWhereInput = { OR: [{ typeId: null }, { workItemType: { name: { not: DEAL_TYPE } } }] };
     const taskScope: Prisma.WorkItemWhereInput = { AND: [canWork, IN_DELIVERY, { spaceId: { not: null } }, notDeal] };
-    const taskWhere: Prisma.WorkItemWhereInput = { AND: [taskScope, { OR: [{ title: contains }, ...(keyMatch ? [keyMatch] : [])] }] };
+    // Mã TASK-#### (OGS-35): "task-7" / "TASK-0007" → đúng mã; mã cũ KEY-n vẫn tìm được (keyMatch).
+    const taskCodeQ = normalizeTaskCode(q);
+    const taskCodeMatch: Prisma.WorkItemWhereInput | null = taskCodeQ ? { taskCode: taskCodeQ } : null;
+    const taskExact = [...(keyMatch ? [keyMatch] : []), ...(taskCodeMatch ? [taskCodeMatch] : [])];
+    const taskWhere: Prisma.WorkItemWhereInput = { AND: [taskScope, { OR: [{ title: contains }, ...taskExact] }] };
     const taskSelect = {
       id: true,
       title: true,
       taskNumber: true,
+      taskCode: true,
       spaceId: true,
       space: { select: { key: true, name: true } },
       workItemType: { select: { name: true } },
@@ -161,18 +179,18 @@ export async function searchGlobal(query: unknown): Promise<GlobalSearchResult> 
     type TaskRow = Prisma.WorkItemGetPayload<{ select: typeof taskSelect }>;
     const tasks: GroupQuery<TaskRow> = {
       rows: () => db.workItem.findMany({ where: taskWhere, select: taskSelect, orderBy: { updatedAt: "desc" }, take: SEARCH_FETCH_LIMIT }),
-      exactRows: keyMatch ? () => db.workItem.findMany({ where: { AND: [taskScope, keyMatch] }, select: taskSelect, take: 1 }) : null,
+      exactRows: taskExact.length ? () => db.workItem.findMany({ where: { AND: [taskScope, { OR: taskExact }] }, select: taskSelect, take: 1 }) : null,
       count: () => db.workItem.count({ where: taskWhere }),
       toHit: (t) => {
         const oldCode = taskCode(t.space?.key, t.taskNumber) || null;
         return {
           id: t.id,
           title: t.title,
-          code: null,
+          code: t.taskCode,
           oldCode,
           meta: [t.workItemType?.name, t.space?.name].filter(Boolean).join(" · ") || null,
           href: workItemHref(t.spaceId ?? "", t.id),
-          exact: isExactCodeMatch(q, [oldCode]),
+          exact: isExactCodeMatch(q, [oldCode, t.taskCode]) || (!!taskCodeQ && taskCodeQ === t.taskCode),
         };
       },
     };

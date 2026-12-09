@@ -5,6 +5,7 @@ import { PersonAvatar, taskStatusLabel, taskStatusTone } from "@/components/proj
 import { TaskTitleLink } from "@/components/projects/tasks/task-panel";
 import { taskTypeLabel } from "@/lib/projects/model";
 import { cn } from "@/lib/utils";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 // Danh sách việc ngay trên thẻ sprint (owner 2026-11-05: "bấm phải xem được list công việc luôn ở giao diện này không cần bấm
 // chi tiết"): loại, mã, tên (bấm → side panel như Backlog), người làm, điểm, trạng thái. IN PROCESS → TO DO → DONE.
@@ -19,7 +20,7 @@ export interface SprintInlineItem {
   workItemType?: { id: string; name: string; icon: string; color: string } | null;
 }
 
-const STATUS_ORDER: Readonly<Record<string, number>> = { IN_PROGRESS: 0, TODO: 1, DONE: 2 };
+const STATUS_ORDER: Readonly<Record<string, number>> = { IN_PROGRESS: 0, IN_REVIEW: 0, BLOCKED: 0, TODO: 1, DONE: 2, CANCELLED: 3 };
 
 function sortItems(items: readonly SprintInlineItem[]): SprintInlineItem[] {
   return [...items].sort(
@@ -38,7 +39,7 @@ export function SprintItemsInline({ id, items, spaceId, spaceKey }: { id: string
   return (
     <ul id={id} data-sprint-items className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200">
       {sortItems(items).map((item) => {
-        const done = item.status === "DONE";
+        const done = isClosedStatus(item.status);
         return (
           <li key={item.id} data-sprint-item={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex-nowrap">
             <span className="flex min-w-0 basis-full items-center gap-2 sm:flex-1 sm:basis-auto">

@@ -1,3 +1,4 @@
+import { legacyCode, matchesWorkItemQuery } from "@/lib/work-item-task-code";
 // Bộ lọc Backlog của space (thuần, không React) — đọc/ghi URL + khớp từng work item.
 // Các bộ lọc kết hợp theo AND; trong một bộ lọc nhiều giá trị (người phụ trách, sản phẩm) là OR.
 
@@ -153,6 +154,9 @@ export function countActiveFilters(f: BacklogFilters): number {
 
 export interface FilterableItem {
   title: string;
+  /** Mã TASK-#### + số của mã cũ KEY-n (OGS-35) — ô tìm kiếm khớp cả hai mã. */
+  taskCode?: string | null;
+  taskNumber?: number | null;
   assignee: { id: string } | null;
   product?: Ref | null;
   parent: { id: string; product?: Ref | null } | null;
@@ -190,9 +194,9 @@ function managerKeys(item: Pick<FilterableItem, "manager" | "subtasks">): string
   return keys;
 }
 
-export function matchesBacklogFilters(item: FilterableItem, f: BacklogFilters): boolean {
-  const q = f.query.trim().toLowerCase();
-  if (q && !item.title.toLowerCase().includes(q)) return false;
+/** `spaceKey` (vd "OGS") để khớp mã cũ "OGS-35"; thiếu → chỉ khớp tên + mã TASK. */
+export function matchesBacklogFilters(item: FilterableItem, f: BacklogFilters, spaceKey?: string): boolean {
+  if (f.query.trim() && !matchesWorkItemQuery(item, legacyCode(spaceKey, item.taskNumber), f.query)) return false;
   if (f.epicId !== ALL && item.parent?.id !== f.epicId) return false;
   if (f.releaseId !== ALL && item.release?.id !== f.releaseId) return false;
   if (f.workTypeId !== ALL && item.workItemType?.id !== f.workTypeId) return false;

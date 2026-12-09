@@ -53,6 +53,17 @@ export const customerTaskSchema = z.strictObject({
   targetSpaceId: z.string().min(1).max(64).optional(),
   /** "Hạn (ngày giờ)" ISO. */
   deadlineAt: z.string().max(40).optional(),
+  // OGS-35 — mục "Thêm thông tin" (như hộp Tạo nhanh): planWorkItemCreate kiểm giá trị (trạng thái + PIC / lý do, link http(s), thành viên).
+  status: z.string().max(20).optional(),
+  priority: z.string().max(20).optional(),
+  estimate: z.number().optional(),
+  collaboratorIds: z.array(z.string().max(64)).max(60).optional(),
+  reviewerId: z.string().min(1).max(64).optional(),
+  inputLinks: z.array(z.string().max(2000)).max(40).optional(),
+  resultLinks: z.array(z.string().max(2000)).max(40).optional(),
+  blockedReason: z.string().max(2000).optional(),
+  remindUserIds: z.array(z.string().max(64)).max(60).optional(),
+  remindAt: z.string().max(40).optional(),
 });
 
 export const TYPE_DENIED = "Space này không có loại User Story / Task — chọn space khác";
@@ -120,6 +131,16 @@ export async function planCustomerTask(
     assigneeId: data.assigneeId,
     parentId,
     deadlineAt,
+    status: data.status,
+    priority: data.priority,
+    estimate: data.estimate,
+    collaboratorIds: data.collaboratorIds,
+    reviewerId: data.reviewerId,
+    inputLinks: data.inputLinks,
+    resultLinks: data.resultLinks,
+    blockedReason: data.blockedReason,
+    remindUserIds: data.remindUserIds,
+    remindAt: data.remindAt || undefined,
   });
   return { work, customerId, userId: session.user.id };
 }
@@ -135,7 +156,8 @@ export async function writeCustomerTask(tx: Tx, plan: CustomerTaskPlan): Promise
 export async function finishCustomerTask(plan: CustomerTaskPlan, item: WorkItem): Promise<{ id: string; code: string; spaceId: string }> {
   await finishWorkItemCreate(plan.work, item);
   const space = await db.space.findUnique({ where: { id: plan.work.spaceId }, select: { key: true } });
-  return { id: item.id, code: taskCode(space?.key, item.taskNumber), spaceId: plan.work.spaceId };
+  // Mã chính TASK-#### (OGS-35); DB chưa đánh số → mã cũ KEY-n.
+  return { id: item.id, code: item.taskCode ?? taskCode(space?.key, item.taskNumber), spaceId: plan.work.spaceId };
 }
 
 /** Gắn task có sẵn vào khách trong transaction — đã gắn thì giữ nguyên (không lỗi). */

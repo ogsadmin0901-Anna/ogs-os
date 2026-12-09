@@ -1,7 +1,8 @@
 "use client";
 
-// 3 hộp thoại của tab "Dự án & Việc" (OGS-61): Gắn dự án có sẵn · Gắn task có sẵn (tìm theo mã OGS-55 hoặc tiêu đề) · Tạo task
-// (form chuẩn như nút "Tạo việc": loại User Story / Task, tên, mô tả, người làm + điền sẵn khách / dự án + Hạn ngày giờ GMT+7).
+// 3 hộp thoại của tab "Dự án & Việc" (OGS-61): Gắn dự án có sẵn · Gắn task có sẵn (tìm theo mã TASK-0042, mã cũ OGS-55 hoặc tiêu đề) · Tạo task
+// (form chuẩn như nút "Tạo việc": loại User Story / Task, tên, mô tả, người làm + điền sẵn khách / dự án + Hạn ngày giờ GMT+7;
+// mục "Thêm thông tin" giống hộp Tạo nhanh — trạng thái, ưu tiên, phối hợp, người duyệt, link, nhắc việc — OGS-35).
 // Hộp thoại createPortal ra document.body, Esc / nút X đóng (không đóng khi đang lưu).
 
 import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
@@ -31,6 +32,7 @@ import {
 } from "@/actions/crm-customer-work";
 import { actionErrorMessage } from "@/lib/action-error";
 import { ALREADY_LINKED, LINK_NOT_FOUND } from "@/lib/crm/customer-work-model";
+import { LEGACY_CODE_LABEL } from "@/lib/work-item-task-code";
 import { cn } from "@/lib/utils";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -221,7 +223,7 @@ export function LinkTaskDialog({ spaceId, customerId, onClose, onLinked }: LinkD
 
   return (
     <DialogShell title="Gắn task có sẵn" onClose={onClose} busy={pendingId !== null} footer={<button type="button" onClick={onClose} className={BTN_OUTLINE}>Xong</button>}>
-      <SearchBox value={query} onChange={setQuery} placeholder="Nhập mã (vd OGS-55) hoặc tiêu đề task" label="Tìm task theo mã hoặc tiêu đề" />
+      <SearchBox value={query} onChange={setQuery} placeholder="Nhập mã (vd TASK-0042, OGS-55) hoặc tiêu đề task" label="Tìm task theo mã hoặc tiêu đề" />
       <div className="flex min-h-[200px] flex-col">
         <ResultList
           state={state}
@@ -231,7 +233,13 @@ export function LinkTaskDialog({ spaceId, customerId, onClose, onLinked }: LinkD
           render={(t) => (
             <>
               <p className="truncate text-[13px] text-slate-800">
-                <span className="font-semibold text-blue-700">{t.code}</span> {t.title}
+                <span
+                  className="font-semibold text-blue-700"
+                  title={t.legacyCode && t.legacyCode !== t.code ? `${LEGACY_CODE_LABEL}: ${t.legacyCode}` : undefined}
+                >
+                  {t.code}
+                </span>{" "}
+                {t.title}
               </p>
               <p className="mt-0.5 flex items-center gap-2 text-[12px] text-slate-500">
                 <span className="truncate">{t.spaceName}</span>

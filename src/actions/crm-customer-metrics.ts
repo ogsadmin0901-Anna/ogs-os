@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { securityLevelWhere } from "@/lib/permissions";
 import { requireSales } from "@/lib/sales/access";
 import { dealOutcome } from "@/lib/crm/deal-outcome";
+import { OPEN_STATUS } from "@/lib/work-item-status";
 import { vnDateOnly } from "@/lib/vn-time";
 
 // Chỉ số theo từng khách của space CRM (danh sách khách, xuất Excel): số deal đang mở + giá trị dự kiến,
@@ -60,7 +61,7 @@ export async function getCustomerListMetrics(spaceId: string): Promise<CustomerL
           spaceId: sid,
           customerId: { not: null },
           workItemType: { name: "Deal" },
-          status: { not: "DONE" },
+          status: OPEN_STATUS,
           OR: [{ stageId: null }, { stageId: { notIn: closedStageIds.length ? closedStageIds : ["-"] } }],
         },
         securityLevelWhere(access.userId),

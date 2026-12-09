@@ -190,7 +190,7 @@ const ITEM_SELECT = {
   id: true,
   title: true,
   status: true,
-  taskNumber: true,
+  taskNumber: true, taskCode: true,
   estimate: true,
   deadline: true,
   progress: true,
@@ -219,7 +219,7 @@ const SUBTASK_SELECT = {
     select: {
       id: true,
       title: true,
-      taskNumber: true,
+      taskNumber: true, taskCode: true,
       spaceId: true,
       space: SPACE_KEY,
       product: PRODUCT_REF,

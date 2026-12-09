@@ -3,6 +3,7 @@
 // (src/lib/projects/plan-coverage.test.ts).
 
 import type { PlanStatus } from "@/lib/projects/plan";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 /** Phần cần của 1 nhóm việc (Epic) — khớp ProjectEpicGroup. */
 export interface CoverageGroup {
@@ -60,7 +61,7 @@ export interface PlanTaskLike {
  */
 export function movesToAgentDev(task: PlanTaskLike): boolean {
   // "Cần người" có nhãn ai:* → markSpecReady bỏ qua dù giao bot.
-  return task.status !== "DONE" && task.assignee?.isAgent === true && task.needsHuman !== true;
+  return !isClosedStatus(task.status) && task.assignee?.isAgent === true && task.needsHuman !== true;
 }
 
 /**
@@ -74,7 +75,7 @@ export const PLAN_BOT_ASSIGNED_WHERE = { assignee: { is: { agentTokens: { some: 
  * người / chưa giao — giữ nguyên.
  */
 export function openTaskCounts(groups: readonly { tasks: readonly PlanTaskLike[] }[]): { agent: number; people: number; human: number } {
-  const open = groups.flatMap((g) => g.tasks).filter((t) => t.status !== "DONE");
+  const open = groups.flatMap((g) => g.tasks).filter((t) => !isClosedStatus(t.status));
   const agent = open.filter(movesToAgentDev).length;
   const human = open.filter((t) => t.needsHuman === true).length;
   return { agent, people: open.length - agent - human, human };

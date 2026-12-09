@@ -10,6 +10,7 @@ import { parseInput } from "@/lib/validations/goal";
 import { assertId, assertSpaceAccess, canAccessSpace, isId, readableWorkItemWhere, type AccessLevel } from "@/lib/authz";
 import { IN_DELIVERY, isWorkItemIntake } from "@/lib/intake";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
+import { WORK_ITEM_STATUSES } from "@/lib/work-item-status";
 
 /** Sheet deal tạo sẵn cho space CRM (cột như file Sale Funnel của Jira; cột deal vẽ ở src/components/crm/sheet-deal-cells.tsx). */
 const SALE_FUNNEL_NAME = "Sale Funnel";
@@ -97,7 +98,7 @@ const FIELD_MAP: Record<string, string> = {
 
 // Whitelist giá trị enum — filter JQL người dùng lưu có thể chứa giá trị rác.
 // Truyền giá trị không hợp lệ vào where enum → PrismaClientValidationError làm sập trang sheet.
-const VALID_STATUS = new Set(["TODO", "IN_PROGRESS", "DONE"]);
+const VALID_STATUS = new Set<string>(WORK_ITEM_STATUSES);
 const VALID_PRIORITY = new Set(["HIGH", "MEDIUM", "LOW", "CRITICAL"]);
 /** Field enum: giá trị viết được không cần ngoặc kép (`intake = PROPOSED`, `status in (TODO, DONE)`). */
 const BARE_VALUE_FIELDS = new Set(["status", "priority", "severity", "intake"]);

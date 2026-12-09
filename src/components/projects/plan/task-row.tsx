@@ -19,6 +19,8 @@ import { FOCUS, isOverdue, isTaskStatus, ProgressBar, TASK_STATUS_DOT, TASK_STAT
 import { useProjectAction } from "../use-project-action";
 import { PlanItemActions, PlanItemChips, PlanSelectBox } from "./plan-review-controls";
 import { TaskRepos } from "./task-repos";
+import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
+import { TaskCode } from "@/components/spaces/task-fields/task-code";
 
 // 1 việc trong nhóm: loại (US / Task…), mã, tên (bấm → side panel chi tiết), tiến độ việc con "x/y" (bấm để mở danh sách việc
 // con — owner 2026-11-05: "list US, task ra hết để xem process"), người làm + hạn (quá hạn tô đỏ) + trạng thái sửa ngay trên
@@ -49,6 +51,8 @@ function useTaskEdit(): (edit: TaskEdit) => Promise<boolean> {
 function TaskStatusControl({ task, onSave }: { task: ProjectTask; onSave: (edit: TaskEdit) => Promise<boolean> }) {
   const [status, setStatus] = useState(task.status);
   const [busy, setBusy] = useState(false);
+  // Bị chặn (OGS-35) → hỏi lý do trước khi lưu.
+  const [askBlocked, setAskBlocked] = useState(false);
   const pill = (
     <span
       className={cn(
@@ -61,15 +65,19 @@ function TaskStatusControl({ task, onSave }: { task: ProjectTask; onSave: (edit:
     </span>
   );
   if (!task.canEdit) return pill;
-  const change = async (value: string) => {
+  const change = async (value: string, blockedReason?: string) => {
     if (value === status || !isTaskStatus(value)) return;
+    if (value === "BLOCKED" && blockedReason === undefined) { setAskBlocked(true); return; }
     setStatus(value);
     setBusy(true);
-    const ok = await onSave(statusEdit(task.id, value));
+    const ok = await onSave(statusEdit(task.id, value, blockedReason));
     setBusy(false);
     if (!ok) setStatus(task.status);
   };
   return (
+    <>
+    <BlockedReasonDialog open={askBlocked} onCancel={() => setAskBlocked(false)}
+      onConfirm={(reason) => { setAskBlocked(false); void change("BLOCKED", reason); }} />
     <CustomSelect
       value={status}
       onChange={(v) => void change(v)}
@@ -80,6 +88,7 @@ function TaskStatusControl({ task, onSave }: { task: ProjectTask; onSave: (edit:
       triggerClassName={cn("inline-flex rounded-md", FOCUS)}
       triggerContent={pill}
     />
+    </>
   );
 }
 
@@ -204,7 +213,7 @@ export function TaskRow({
         <div className="flex min-w-0 basis-full items-center gap-2 sm:flex-1 sm:basis-auto">
           <PlanSelectBox item={planItem} />
           <TypeTag task={task} />
-          <span className="shrink-0 font-mono text-[12px] text-slate-500">{task.key}</span>
+          <TaskCode taskCode={task.taskCode} legacy={task.key || null} className="shrink-0 font-mono text-[12px] text-slate-500" />
           <RiskFlagBadge item={task} typeName={task.type?.name} />
           <TaskTitleLink
             taskId={task.id}

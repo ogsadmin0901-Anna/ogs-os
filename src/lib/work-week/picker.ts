@@ -1,5 +1,6 @@
 import type { CalendarTask } from "@/lib/time-block-types";
 import type { WeekTask } from "@/lib/work-week/types";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 // Ô "Công việc liên quan" của form sự kiện: chỉ việc CỦA TUẦN (owner 2026-10-27: "chỉ tìm công việc trong tuần đó thôi") —
 // cùng danh sách tab Công việc tuần (có lịch / hạn trong tuần / sprint đang chạy / xong trong tuần), bỏ việc đã xong,
@@ -32,7 +33,7 @@ export function weekTaskAsCalendarTask(task: WeekTask): CalendarTask {
 export function pickWeekTasks(tasks: readonly WeekTask[], query: string, limit: number): CalendarTask[] {
   const needle = normalizeSearch(query);
   return tasks
-    .filter((t) => t.status !== "DONE")
+    .filter((t) => !isClosedStatus(t.status))
     .filter((t) => !needle || normalizeSearch(`${t.key} ${t.title} ${t.parent?.title ?? ""}`).includes(needle))
     .slice(0, limit)
     .map(weekTaskAsCalendarTask);

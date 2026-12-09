@@ -8,6 +8,7 @@ import { WORK_ITEM_STATUS_BADGE } from "@/lib/constants";
 import type { ProductWeekPerson, ProductWeekTask } from "@/lib/product-week/types";
 import type { Ymd } from "@/lib/calendar-time";
 import { isWeekend, statusText, type TaskTone } from "./product-week-model";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 // Mảnh UI dùng chung của tab "Theo sản phẩm": thanh %, nhãn trạng thái, người làm, thẻ lỗi, trạng thái trống.
 
@@ -49,7 +50,7 @@ export function ProgressBar({ value, label, tone = "active", className = "h-1.5"
 
 /** Nhãn trạng thái (Cần làm / Đang làm / Hoàn thành) + "Quá hạn" khi trễ. */
 export function StatusLozenge({ task }: { task: Pick<ProductWeekTask, "status" | "overdue" | "progress"> }) {
-  const late = task.overdue && task.status !== "DONE" && task.progress < 100;
+  const late = task.overdue && !isClosedStatus(task.status) && task.progress < 100;
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       <span

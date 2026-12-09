@@ -26,8 +26,8 @@ export const deadlineEdit = (taskId: string, deadline: Ymd | null): TaskEdit => 
   fail: "Không đổi được hạn",
 });
 
-export const statusEdit = (taskId: string, status: TaskStatus): TaskEdit => ({
-  run: () => updateWorkItem(taskId, { status }),
+export const statusEdit = (taskId: string, status: TaskStatus, blockedReason?: string): TaskEdit => ({
+  run: () => updateWorkItem(taskId, status === "BLOCKED" ? { status, blockedReason: blockedReason ?? null } : { status }),
   ok: `Đã chuyển sang “${taskStatusLabel(status)}”`,
   fail: "Không đổi được trạng thái việc",
 });

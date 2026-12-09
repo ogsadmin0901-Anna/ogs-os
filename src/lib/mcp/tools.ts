@@ -114,6 +114,8 @@ type Row = Record<string, unknown>;
 
 const compactTask = (t: Row) => ({
   code: t.code,
+  // Mã hiển thị TASK-#### (OGS-35); công cụ vẫn nhận `code` (KEY-12).
+  task_code: t.taskCode ?? null,
   title: t.title,
   type: t.type,
   status: t.status,
@@ -271,7 +273,7 @@ const HANDLERS: Record<string, Handler> = {
     const spaceKey = optString(args, "space", 10);
     const rows = await browseTasks(session, {
       spaceKey: spaceKey ? (await spaceByKey(session, spaceKey, "read")).key : undefined,
-      statuses: optStatuses(args) ?? ["TODO", "IN_PROGRESS"],
+      statuses: optStatuses(args) ?? ["TODO", "IN_PROGRESS", "IN_REVIEW", "BLOCKED"],
       assignee: me.username,
       currentSprint: optBool(args, "current_sprint"),
       limit: optLimit(args, DEFAULT_LIMIT, MAX_LIMIT),

@@ -34,7 +34,6 @@ import { AiPipelineChip } from "@/components/spaces/ai-pipeline-chip";
 import { WorkItemRiskFlag } from "@/components/spaces/work-item-risk-flag";
 import { RISK_FLAG_FIELD, RISK_FLAG_FIELD_LABEL, RISK_NOTE_FIELD, RISK_NOTE_FIELD_LABEL, usesRiskFlag, type RiskFlagChange } from "@/lib/work-item-risk-model";
 
-const STATUS_LABEL: Record<string, string> = { TODO: "To do", IN_PROGRESS: "In progress", DONE: "Done" };
 const PRIORITY_LABEL: Record<string, string> = { CRITICAL: "Critical", HIGH: "High", MEDIUM: "Medium", LOW: "Low" };
 import { CommentsSection } from "@/components/comments-section";
 import { RichTextEditor } from "@/components/rich-text-editor";
@@ -61,12 +60,19 @@ import { AgentWorkflowRow } from "@/components/spaces/agent-workflow-field";
 import { usesManager } from "@/lib/work-item-manager-model";
 import { PROJECT_FIELD_LABEL, TARGETS_FIELD_LABEL, useWorkItemProjectFields } from "@/components/projects/work-item-project-fields";
 import { PROJECT_FIELD_KEY, TARGETS_FIELD_KEY, placeProjectFields } from "@/lib/projects/work-item-targets-model";
+import { STATUS_OPTIONS, statusBadge, statusDot, statusLabel } from "@/lib/work-item-status";
+import { legacyCode, LEGACY_CODE_LABEL } from "@/lib/work-item-task-code";
+import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
+import { TaskExtraSection, type TaskExtraValues } from "@/components/spaces/task-fields/task-extra-section";
+import { TaskCode } from "@/components/spaces/task-fields/task-code";
 
 interface TestCase { id: string; tcNumber: number; title: string; status: string; product: { name: string } | null }
 interface WorkItemType { id: string; name: string; icon: string; color: string }
 interface LinkedBug { id: string; status: string; severity: string; environment: string }
 
-interface Story {
+interface Story extends TaskExtraValues {
+  /** Mã hiển thị TASK-#### (OGS-35); null = chưa đánh số. */
+  taskCode?: string | null;
   id: string; title: string; description: string | null; status: string; priority: string;
   points: number; estimate: number | null; taskNumber: number | null; createdAt: Date;
   timeSpent?: number; timeRemaining?: number | null;
@@ -221,7 +227,16 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
     try { await updateWorkItem(item.id, patch); router.refresh(); }
     catch (err) { revert?.(); toastActionError(err); }
   }
-  const onStatusChange       = (v: string) => { const prev = status; setStatus(v); autoSave({ status: v }, () => setStatus(prev)); };
+  // Bị chặn (OGS-35): hỏi lý do trước (bắt buộc) rồi mới lưu cùng trạng thái.
+  const [blockedDialog, setBlockedDialog] = useState(false);
+  const onStatusChange       = (v: string) => {
+    if (v === "BLOCKED") { setBlockedDialog(true); return; }
+    const prev = status; setStatus(v); autoSave({ status: v }, () => setStatus(prev));
+  };
+  const saveBlocked = (reason: string) => {
+    setBlockedDialog(false);
+    const prev = status; setStatus("BLOCKED"); autoSave({ status: "BLOCKED", blockedReason: reason }, () => setStatus(prev));
+  };
   const onPriorityChange     = (v: string) => { const prev = priority; setPriority(v); autoSave({ priority: v }, () => setPriority(prev)); };
   const onAssigneeChange     = (v: string) => { const prev = assigneeId; setAssigneeId(v); autoSave({ assigneeId: v || null }, () => setAssigneeId(prev)); };
   const onReporterChange     = (v: string) => { const prev = reporterId; setReporterId(v); autoSave({ reporterId: v || null }, () => setReporterId(prev)); };
@@ -384,12 +399,16 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-50 px-2 py-1 ring-1 ring-inset ring-slate-200">
             <WorkItemTypeIcon type={item.workItemType} size={14} />
-            <span className="font-mono text-[11px] font-bold tracking-tight text-slate-600">{item.taskNumber ? `${spaceKey}-${item.taskNumber}` : "—"}</span>
+            <TaskCode taskCode={item.taskCode} legacy={legacyCode(spaceKey, item.taskNumber)} className="font-mono text-[11px] font-bold tracking-tight text-slate-600" />
+            {!item.taskCode && !item.taskNumber && <span className="font-mono text-[11px] text-slate-400">—</span>}
           </span>
+          {item.taskCode && item.taskNumber != null && spaceKey && (
+            <span className="text-[11px] text-slate-400">{LEGACY_CODE_LABEL}: <span className="font-mono">{legacyCode(spaceKey, item.taskNumber)}</span></span>
+          )}
           {inDelivery ? (
-            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${WORK_ITEM_STATUS_BADGE[status] ?? "border-slate-200 bg-slate-100 text-slate-600"}`}>
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusBadge(status)}`}>
               <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
-              {STATUS_LABEL[status] ?? status}
+              {statusLabel(status)}
             </span>
           ) : (
             <IntakeLozenge intake={intakeCtl.intake} />
@@ -469,6 +488,13 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
         {showPlan && <WorkItemAgentStartRow key={`start:${item.id}`} workItemId={item.id} />}
       </Section>
       </fieldset>
+
+      {/* === OGS-35: người phối hợp / người duyệt / link đầu vào – kết quả / nhắc việc / lý do bị chặn (Story / Task / Bug) === */}
+      {showPlan && (
+        <TaskExtraSection key={`extra:${item.id}`} item={item} status={status} members={humansOnly(members)} readOnly={!canEditItem}
+          autoSave={autoSave} onEditBlockedReason={() => setBlockedDialog(true)} />
+      )}
+      <BlockedReasonDialog open={blockedDialog} initialReason={item.blockedReason ?? ""} onCancel={() => setBlockedDialog(false)} onConfirm={saveBlocked} />
 
       {/* === Sprint: các sprint việc đã đi qua (việc dở bị kéo sang sprint sau vẫn giữ vết), gỡ được nếu ghi sai === */}
       {inDelivery && !isDealItem && (
@@ -664,7 +690,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
       label: "Status",
       render: () => {
         if (!inDelivery) return <IntakeStatusSelect ctl={intakeCtl} />;
-        const dot = status === "DONE" ? "bg-green-500" : status === "IN_PROGRESS" ? "bg-blue-500" : "bg-slate-300";
+        const dot = statusDot(status);
         // Item đã quyết định làm, đủ điều kiện (To do, chưa sprint / version / lịch) → thêm "Đưa về Discovery" cuối danh sách.
         const canSendBack = intakeCtl.actions.some((a) => a.decision === "SEND_BACK" && a.enabled);
         return (
@@ -674,7 +700,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
               <CustomSelect value={status}
                 onChange={(v) => (v === SEND_BACK_OPTION ? void intakeCtl.decide("SEND_BACK") : setStatus(v))}
                 options={[
-                  { value: "TODO", label: "Todo" }, { value: "IN_PROGRESS", label: "In Progress" }, { value: "DONE", label: "Done" },
+                  ...STATUS_OPTIONS,
                   ...(canSendBack ? [{ value: SEND_BACK_OPTION, label: `↩ ${INTAKE_DECISION_LABEL.SEND_BACK}` }] : []),
                 ]} />
             </div>
@@ -961,7 +987,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
     if (key === "sys:status" && !inDelivery) return INTAKE_STATUS_CLASS[intakeCtl.intake];
     if (key === "sys:status") {
       if (status === "DONE") return COLOR_CLASS.statusDone;
-      if (status === "IN_PROGRESS") return COLOR_CLASS.statusInProgress;
+      if (status === "IN_PROGRESS" || status === "IN_REVIEW") return COLOR_CLASS.statusInProgress;
       return COLOR_CLASS.statusTodo;
     }
     if (key === "sys:epic") return COLOR_CLASS.epic;

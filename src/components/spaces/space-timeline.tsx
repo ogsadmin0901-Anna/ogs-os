@@ -77,6 +77,7 @@ import { isSubmitEnter } from "@/lib/submit-enter";
 import { EDGE_HANDLE_PX, edgeDragLabel, edgeDragRange, edgeHandleLayout, edgeSaveErrorMessage, gridDayAt, passedDragThreshold } from "@/lib/timeline-edge-drag-model";
 import { managerIdForCreate, NewItemManagerPicker } from "@/components/spaces/work-item-manager-field";
 import { defaultManagerByHuman, MANAGER_LABEL, usesManager } from "@/lib/work-item-manager-model";
+import { isClosedStatus } from "@/lib/work-item-status";
 const WorkItemDetailPanel = lazy(() => import("@/components/spaces/work-item-detail-panel").then((m) => ({ default: m.WorkItemDetailPanel })));
 const EpicDetailPanel = lazy(() => import("@/components/spaces/epic-detail-panel").then((m) => ({ default: m.EpicDetailPanel })));
 
@@ -136,7 +137,7 @@ const OVERRUN_BAR = "bg-red-50 ring-1 ring-inset ring-red-400";
 
 function toDate(d: Date | string | null): Date | null { if (!d) return null; return typeof d === "string" ? new Date(d) : d; }
 function fmtDateShort(d: Date): string { return `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`; }
-const isDoneStatus = (s: string) => s === "DONE" || s === "COMPLETED";
+const isDoneStatus = (s: string) => isClosedStatus(s) || s === "COMPLETED";
 /** Kéo trên thanh: mép trái / mép phải / thân thanh. */
 type DragEdge = "left" | "right" | "move";
 const epicRowDomId = (id: string) => `timeline-epic-${id}`;

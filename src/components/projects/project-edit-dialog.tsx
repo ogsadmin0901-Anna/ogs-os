@@ -12,12 +12,14 @@ import { useProjectAction } from "./use-project-action";
 import { ParticipantsField, VisibilityField } from "./project-access-fields";
 import { lockedProjectMemberIds, type ProjectVisibility } from "@/lib/projects/project-visibility";
 import { PROJECT_BRIEF_FIELDS, PROJECT_BRIEF_MAX, type ProjectBriefField } from "@/lib/projects/project-brief";
+import { businessDraftOf, businessPatch, isBusinessDraftValid, ProjectBusinessFields } from "./project-business-fields";
 
 // Hộp "Sửa dự án": tên, thời gian, người phụ trách (người), sản phẩm, ai được xem + người tham gia (EXC-1788), "What we're doing" /
 // "Why we're doing it" (EXC-1827, ngay trên mục tiêu), mục tiêu (ghi chú) — không có team (owner 2026-11-18). Chỉ gửi ô đã đổi (đổi
-// sản phẩm = gắn lại sản phẩm cho các epic của dự án). Không chọn Agent lên plan ở đây.
+// sản phẩm = gắn lại sản phẩm cho các epic của dự án). Không chọn Agent lên plan ở đây. OGS-35 PRJ-01: thêm khối "Thông tin dự án"
+// (nội bộ, dịch vụ / kênh, KPI, NMV target / ngân sách / kỳ đo khi không có deal nguồn — project-business-fields.tsx).
 
-export type EditFocus = "name" | "goal" | ProjectBriefField;
+export type EditFocus = "name" | "goal" | "business" | ProjectBriefField;
 
 type Patch = Omit<UpdateProjectInput, "id">;
 
@@ -36,8 +38,11 @@ export function ProjectEditDialog({ detail, focus, onClose }: { detail: ProjectD
   const [visibility, setVisibility] = useState<ProjectVisibility>(detail.visibility);
   const initialMemberIds = detail.participants.map((p) => p.id);
   const [memberIds, setMemberIds] = useState<string[]>(initialMemberIds);
+  const [businessBase] = useState(() => businessDraftOf(detail.isInternal, detail.business));
+  const [business, setBusiness] = useState(businessBase);
+  const hasDeal = detail.business.sourceDeal !== null;
   const locked = lockedProjectMemberIds(ownerId || null, detail.createdById);
-  const canSave = name.trim().length > 0 && isValidRange(start, end) && !busy;
+  const canSave = name.trim().length > 0 && isValidRange(start, end) && isBusinessDraftValid(business) && !busy;
   const productChanged = productId !== (detail.product?.id ?? NO_VALUE);
   // Người đang phụ trách không còn trong danh sách chọn (rời space…) → vẫn hiện để không tự đổi thành "Chưa chọn".
   const humans = humansOnly(detail.members);
@@ -61,7 +66,7 @@ export function ProjectEditDialog({ detail, focus, onClose }: { detail: ProjectD
     // người tạo, và tự thêm PIC mới khi đổi PIC.
     const membersChanged = memberIds.length !== initialMemberIds.length || memberIds.some((id) => !initialMemberIds.includes(id));
     if (membersChanged) next.memberIds = memberIds;
-    return next;
+    return { ...next, ...businessPatch(business, businessBase, hasDeal) };
   };
 
   const close = () => {
@@ -139,6 +144,14 @@ export function ProjectEditDialog({ detail, focus, onClose }: { detail: ProjectD
             </SelectField>
           )}
         </div>
+        <ProjectBusinessFields
+          value={business}
+          onChange={setBusiness}
+          serviceCategories={detail.serviceCategories}
+          currentService={detail.business.serviceCategory}
+          sourceDealCode={hasDeal ? (detail.business.sourceDeal?.code ?? null) : undefined}
+          autoFocus={focus === "business"}
+        />
         <VisibilityField value={visibility} onChange={setVisibility} />
         <ParticipantsField people={humansOnly(detail.members)} known={detail.participants} selected={memberIds} locked={locked} onChange={setMemberIds} />
         {PROJECT_BRIEF_FIELDS.map((field) => (

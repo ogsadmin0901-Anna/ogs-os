@@ -166,7 +166,9 @@ export const calendarTaskDetailSchema = z.object({
 /** Đổi trạng thái (tiến độ) 1 việc / 1 mục checklist (subtask) từ Calendar. */
 export const calendarTaskStatusSchema = z.object({
   task: calendarTaskRefSchema,
-  status: z.enum(["TODO", "IN_PROGRESS", "DONE"], "Trạng thái không hợp lệ"),
+  status: z.enum(["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE", "BLOCKED", "CANCELLED"], "Trạng thái không hợp lệ"),
+  /** Lý do khi chuyển sang Bị chặn (OGS-35) — bắt buộc, kiểm ở updateWorkItem. */
+  blockedReason: z.string().max(2000).optional(),
   /** Việc đang mở trong popup (vd tick 1 subtask khi đang xem việc cha) — mặc định chính `task`. */
   view: calendarTaskRefSchema.optional(),
 }, "Thiếu thông tin trạng thái");

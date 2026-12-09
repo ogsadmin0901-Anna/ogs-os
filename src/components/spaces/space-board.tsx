@@ -15,6 +15,10 @@ import { personOption } from "@/components/ui/person-option";
 import { actionErrorMessage } from "@/lib/action-error";
 import { AssigneeWithManager } from "@/components/spaces/assignee-with-manager";
 import { assigneePairTitle } from "@/lib/assignee-manager-badge";
+import { STATUS_ACCENT, STATUS_LABEL, WORK_ITEM_STATUSES, type WorkStatus } from "@/lib/work-item-status";
+import { legacyCode, matchesWorkItemQuery } from "@/lib/work-item-task-code";
+import { TaskCode } from "@/components/spaces/task-fields/task-code";
+import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 
 interface Story {
   id: string;
@@ -23,6 +27,8 @@ interface Story {
   priority: string;
   points: number;
   taskNumber: number | null;
+  /** Mã hiển thị TASK-#### (OGS-35). */
+  taskCode?: string | null;
   epic: { id: string; title: string } | null;
   assignee: { id: string; name: string; avatarUrl?: string | null } | null;
   /** Người phụ trách — avatar nhỏ chồng góc avatar PIC khi khác người (AssigneeWithManager). */
@@ -37,11 +43,17 @@ interface Story {
 
 interface Member { id: string; name: string; role: string; avatarUrl?: string | null }
 
-const COLUMNS = [
-  { status: "TODO", label: "Todo", accent: "#64748b", accentLight: "#f8fafc", icon: "circle", wipLimit: 0 },
-  { status: "IN_PROGRESS", label: "In Progress", accent: "var(--brand-500)", accentLight: "var(--brand-50)", icon: "clock", wipLimit: 6 },
-  { status: "DONE", label: "Done", accent: "#22c55e", accentLight: "#f0fdf4", icon: "check", wipLimit: 0 },
-] as const;
+// 6 cột theo thứ tự trạng thái (OGS-35): Cần làm · Đang làm · Chờ duyệt · Xong · Bị chặn · Hủy (cuối).
+const COLUMN_ICON: Record<WorkStatus, string> = { TODO: "circle", IN_PROGRESS: "clock", IN_REVIEW: "review", DONE: "check", BLOCKED: "blocked", CANCELLED: "cancel" };
+const COLUMNS = WORK_ITEM_STATUSES.map((status) => ({
+  status: status as string,
+  label: STATUS_LABEL[status],
+  ...STATUS_ACCENT[status],
+  icon: COLUMN_ICON[status],
+  wipLimit: status === "IN_PROGRESS" ? 6 : 0,
+}));
+/** 6 cột: màn rộng xếp 1 hàng (cuộn ngang khi hẹp), điện thoại xếp dọc. */
+const BOARD_GRID = "grid grid-cols-1 gap-3 md:grid-flow-col md:auto-cols-[minmax(200px,1fr)] md:overflow-x-auto md:pb-1";
 
 /** Màu cột pha trong suốt — accent có thể là hex hoặc var(--brand-*) (cột theo màu chủ đạo, OGS-9) nên không ghép mã alpha hex được. */
 function tint(color: string, percent: number): string {
@@ -54,6 +66,9 @@ function StatusIcon({ type, size = 12 }: { type: string; size?: number }) {
     case "circle": return <svg {...p}><circle cx="8" cy="8" r="5" /></svg>;
     case "clock": return <svg {...p}><circle cx="8" cy="8" r="5" /><path d="M8 6v2.5l1.5 1" /></svg>;
     case "check": return <svg {...p}><circle cx="8" cy="8" r="5" /><path d="M6 8l1.5 1.5L10 6.5" /></svg>;
+    case "review": return <svg {...p}><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" /><circle cx="8" cy="8" r="1.8" /></svg>;
+    case "blocked": return <svg {...p}><circle cx="8" cy="8" r="5" /><path d="M4.5 11.5l7-7" /></svg>;
+    case "cancel": return <svg {...p}><circle cx="8" cy="8" r="5" /><path d="M6 6l4 4M10 6l-4 4" /></svg>;
     default: return null;
   }
 }
@@ -90,15 +105,17 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
   const rafId = useRef(0);
   const lastPointer = useRef({ x: 0, y: 0 });
   const handleDropRef = useRef<(status: string) => void>(() => {});
+  // Kéo sang "Bị chặn" (OGS-35) → hỏi lý do rồi mới lưu.
+  const [blockedDrop, setBlockedDrop] = useState<string | null>(null);
 
   if (initialStories !== stories && !draggingId && !updating) setStories(initialStories);
 
   // Filter stories once, and group by status — avoids re-filtering 3-6× per render
   // across columns/swimlanes. Keyed on the data + active filters.
   const { filtered, byStatus } = useMemo(() => {
-    const q = search.toLowerCase();
     const list = stories.filter((s) => {
-      if (q && !s.title.toLowerCase().includes(q)) return false;
+      // Tìm theo tên, mã TASK-#### hoặc mã cũ (OGS-35).
+      if (search && !matchesWorkItemQuery(s, legacyCode(spaceKey, s.taskNumber), search)) return false;
       if (filterAssignee !== "all" && s.assignee?.id !== filterAssignee) return false;
       if (filterPriority !== "all" && s.priority !== filterPriority) return false;
       return true;
@@ -110,7 +127,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
       if (bucket) bucket.push(s);
     }
     return { filtered: list, byStatus: map };
-  }, [stories, search, filterAssignee, filterPriority]);
+  }, [stories, search, filterAssignee, filterPriority, spaceKey]);
 
   // Drag logic (same rAF pattern)
   useEffect(() => {
@@ -155,24 +172,34 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
     requestAnimationFrame(() => { if (overlayRef.current) overlayRef.current.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -50%)`; });
   }, []);
 
+  const moveTo = useCallback(async (id: string, targetStatus: string, blockedReason?: string) => {
+    const prev = stories;
+    setStories((p) => p.map((s) => s.id === id ? { ...s, status: targetStatus } : s));
+    setDropping(targetStatus); setUpdating(true);
+    try {
+      await updateWorkItem(id, blockedReason ? { status: targetStatus, blockedReason } : { status: targetStatus });
+      toast.success(`Đã chuyển sang “${COLUMNS.find((c) => c.status === targetStatus)?.label}”`); router.refresh();
+    }
+    // Máy chủ chặn (thiếu PIC / lý do / minh chứng) → thẻ về cột cũ + báo lỗi tiếng Việt.
+    catch (err) { setStories(prev); toast.error(actionErrorMessage(err, "Không chuyển được trạng thái")); }
+    finally { setTimeout(() => setDropping(null), 400); setUpdating(false); }
+  }, [stories, router]);
+
   const handleDrop = useCallback(async (targetStatus: string) => {
     const id = draggingIdRef.current; if (!id) return;
     const story = stories.find((s) => s.id === id);
-    if (!story || story.status === targetStatus) { setDraggingId(null); setDragOverCol(null); dragSourceCol.current = null; return; }
-    const prev = stories;
-    setStories((p) => p.map((s) => s.id === id ? { ...s, status: targetStatus } : s));
-    setDropping(targetStatus); setDraggingId(null); setDragOverCol(null); setIsDragMoving(false); dragSourceCol.current = null; setUpdating(true);
-    try { await updateWorkItem(id, { status: targetStatus }); toast.success(`Moved to ${COLUMNS.find((c) => c.status === targetStatus)?.label}`); router.refresh(); }
-    catch (err) { setStories(prev); toast.error(actionErrorMessage(err, "Failed")); }
-    finally { setTimeout(() => setDropping(null), 400); setUpdating(false); }
-  }, [stories, router]);
+    setDraggingId(null); setDragOverCol(null); setIsDragMoving(false); dragSourceCol.current = null;
+    if (!story || story.status === targetStatus) return;
+    if (targetStatus === "BLOCKED") { setBlockedDrop(id); return; }
+    await moveTo(id, targetStatus);
+  }, [stories, moveTo]);
   handleDropRef.current = handleDrop;
 
   async function handleQuickCreate(status: string) {
     if (!quickCreateTitle.trim()) return;
     setCreating(true);
     try {
-      await createWorkItem({ title: quickCreateTitle.trim(), status: status as "TODO" | "IN_PROGRESS" | "DONE", spaceId, priority: "MEDIUM" });
+      await createWorkItem({ title: quickCreateTitle.trim(), status: status as WorkStatus, spaceId, priority: "MEDIUM" });
       setQuickCreateTitle(""); setQuickCreateCol(null); toast.success("Created"); router.refresh();
     } catch (err) { toast.error(actionErrorMessage(err, "Failed")); }
     finally { setCreating(false); }
@@ -181,7 +208,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
   const draggingStory = stories.find((s) => s.id === draggingId);
   const draggingCol = COLUMNS.find((c) => c.status === dragSourceCol.current);
 
-  function taskKey(s: Story) { return s.taskNumber ? `${spaceKey}-${s.taskNumber}` : null; }
+  function taskKey(s: Story) { return legacyCode(spaceKey, s.taskNumber); }
 
   return (
     <>
@@ -214,7 +241,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
         // Swimlane mode: group by assignee, each row = 1 person
         <div className="space-y-3" style={{ userSelect: draggingId ? "none" : undefined }}>
           {/* Column headers */}
-          <div className="hidden md:grid grid-cols-3 gap-3">
+          <div className={`hidden md:grid ${BOARD_GRID.replace("grid grid-cols-1 ", "")}`}>
             {COLUMNS.map((col) => (
               <div key={col.status} className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-100">
                 <span className="flex h-5 w-5 items-center justify-center rounded-md" style={{ background: tint(col.accent, 9), color: col.accent }}><StatusIcon type={col.icon} size={11} /></span>
@@ -244,14 +271,14 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
                   </UserCardTrigger>
                   <span className="inline-flex rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">{lane.workItems.length} tasks</span>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-px bg-slate-100">
+                <div className={`${BOARD_GRID.replace("gap-3", "gap-px")} bg-slate-100`}>
                   {COLUMNS.map((col) => {
                     const colStories = lane.workItems.filter((s) => s.status === col.status);
                     return (
                       <div key={col.status} className="bg-white p-2 min-h-[60px] space-y-1.5" ref={(el) => { colRefs.current[`${lane.id}-${col.status}`] = el; }}>
                         {colStories.map((story) => {
                           const isDraggedCard = draggingId === story.id;
-                          const key = story.taskNumber ? `${spaceKey}-${story.taskNumber}` : null;
+                          const key = taskKey(story);
                           return (
                             <div key={story.id} onPointerDown={(e) => handlePointerDown(e, story)} className="group touch-none"
                               style={{ opacity: isDraggedCard ? 0.25 : 1, transition: "opacity 0.15s" }}>
@@ -259,7 +286,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
                                 style={{ borderLeftColor: story.priority === "HIGH" ? "#ef4444" : story.priority === "MEDIUM" ? "#f59e0b" : "#94a3b8", borderLeftWidth: "3px" }}
                                 onClick={() => { if (!didDrag.current && !draggingId) router.push(`/spaces/${spaceId}/work-items/${story.id}`); }}>
                                 <div className="flex items-center gap-1 mb-0.5">
-                                  {key && <span className="text-[9px] text-slate-400 font-mono">{key}</span>}
+                                  <TaskCode taskCode={story.taskCode} legacy={key} className="text-[9px] text-slate-400 font-mono" />
                                   <RiskFlagBadge item={story} />
                                   <span className={`ml-auto inline-flex rounded-full border px-1.5 py-[1px] text-[9px] font-semibold ${PRIORITY_BADGE[story.priority] ?? ""}`}>{story.priority[0]}</span>
                                 </div>
@@ -277,7 +304,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
           })()}
         </div>
       ) : (
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3" style={{ userSelect: draggingId ? "none" : undefined }}>
+      <div className={BOARD_GRID} style={{ userSelect: draggingId ? "none" : undefined }}>
         {COLUMNS.map((col) => {
           const colStories = byStatus.get(col.status) ?? [];
           const isOver = dragOverCol === col.status;
@@ -326,7 +353,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
                           {/* role=link chỉ bọc phần tiêu đề — avatar (nút mở hồ sơ) không được lồng trong link */}
                           <div role="link" tabIndex={0}>
                             <div className="mb-1.5 flex items-center gap-1.5">
-                              {key && <span className="text-[10px] font-semibold text-slate-400">{key}</span>}
+                              <TaskCode taskCode={story.taskCode} legacy={key} className="text-[10px] font-semibold text-slate-400" />
                               <RiskFlagBadge item={story} />
                               <span className={`ml-auto inline-flex rounded-full border px-2 py-[2px] text-[10px] font-semibold ${PRIORITY_BADGE[story.priority] ?? "bg-slate-100 text-slate-500"}`}>{story.priority}</span>
                             </div>
@@ -360,14 +387,14 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
                     style={{ borderColor: isOver ? col.accent : tint(col.accent, 19), background: isOver ? tint(col.accent, 3) : "transparent", minHeight: isOver ? "56px" : "44px" }}>
                     <div className="flex items-center gap-1.5" style={{ color: isOver ? col.accent : tint(col.accent, 50) }}>
                       <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-                      <span className="text-[11px] font-semibold">{isOver ? `Drop to ${col.label}` : `Move to ${col.label}`}</span>
+                      <span className="text-[11px] font-semibold">{isOver ? `Thả vào “${col.label}”` : `Chuyển sang “${col.label}”`}</span>
                     </div>
                   </div>
                 )}
 
                 {colStories.length === 0 && !isDragging && (
                   <div className="flex h-[60px] items-center justify-center rounded-lg border border-dashed border-slate-200/60">
-                    <span className="text-[11px] text-slate-300">No tasks</span>
+                    <span className="text-[11px] text-slate-300">Chưa có việc</span>
                   </div>
                 )}
 
@@ -398,7 +425,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
             <div className="absolute left-0 top-0 h-full w-[3px] rounded-l-lg" style={{ background: draggingCol.accent }} />
             <div className="px-3 py-2.5 pl-4">
               <div className="mb-1.5 flex items-center gap-1.5">
-                {draggingStory.taskNumber && <span className="text-[10px] font-semibold text-slate-400">{taskKey(draggingStory)}</span>}
+                <TaskCode taskCode={draggingStory.taskCode} legacy={taskKey(draggingStory)} className="text-[10px] font-semibold text-slate-400" />
                 <span className={`ml-auto inline-flex rounded-full border px-1.5 py-[1px] text-[9px] font-semibold ${PRIORITY_BADGE[draggingStory.priority] ?? ""}`}>{draggingStory.priority}</span>
               </div>
               <p className="line-clamp-2 text-[12px] font-medium leading-[1.4] text-slate-800">{draggingStory.title}</p>
@@ -407,6 +434,8 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
         </div>,
         document.body,
       )}
+      <BlockedReasonDialog open={blockedDrop !== null} onCancel={() => setBlockedDrop(null)}
+        onConfirm={(reason) => { const id = blockedDrop; setBlockedDrop(null); if (id) void moveTo(id, "BLOCKED", reason); }} />
     </>
   );
 }

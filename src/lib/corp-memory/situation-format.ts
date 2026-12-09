@@ -9,6 +9,7 @@ import { GOAL_STATUS_META } from "@/lib/goal-status";
 import { vnYmd } from "@/lib/calendar-time";
 import { formatVnDateTime } from "@/lib/corp-memory/vn-format";
 import { truncateText, type MemorySource } from "@/lib/corp-memory/model";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 export const SITUATION_SOURCE: MemorySource = "situation";
 export const SITUATION_FILE_NAME = "Tình hình hiện tại.md";
@@ -121,7 +122,7 @@ export interface ItemGroups {
 }
 
 const isBug = (i: SituationItem): boolean => i.typeName?.trim().toLowerCase() === "bug";
-const isOpen = (i: SituationItem): boolean => i.status !== "DONE";
+const isOpen = (i: SituationItem): boolean => !isClosedStatus(i.status);
 export const waitingState = (i: Pick<SituationItem, "labels">): AiState | null =>
   WAITING_HUMAN_STATES.find((s) => i.labels.includes(s)) ?? null;
 

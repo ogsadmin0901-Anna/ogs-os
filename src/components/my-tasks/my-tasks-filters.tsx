@@ -1,5 +1,6 @@
 "use client";
 
+import { WORK_ITEM_STATUSES } from "@/lib/work-item-status";
 import { useMemo } from "react";
 import { X } from "lucide-react";
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
@@ -18,7 +19,7 @@ const DEADLINE_OPTIONS: CustomSelectOption[] = [
 
 const STATUS_OPTIONS: CustomSelectOption[] = [
   { value: ALL, label: "Mọi trạng thái" },
-  ...(["TODO", "IN_PROGRESS", "DONE"] as const).map((s) => ({ value: s, label: STATUS_LABEL[s] })),
+  ...WORK_ITEM_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] })),
 ];
 
 function namedOptions(

@@ -54,7 +54,7 @@ function parseJqlClauses(jql: string): Record<string, unknown> {
     const isNumeric = prismaField === "points" || prismaField === "estimate";
     const isString = prismaField === "title";
     const enumSets: Record<string, Set<string>> = {
-      status: new Set(["TODO", "IN_PROGRESS", "DONE"]),
+      status: new Set(["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE", "BLOCKED", "CANCELLED"]),
       priority: new Set(["HIGH", "MEDIUM", "LOW", "CRITICAL"]),
       intake: INTAKE_VALUES,
     };

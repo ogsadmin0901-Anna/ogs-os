@@ -1,4 +1,5 @@
 import { PERCENT_MAX, subtaskPercent } from "@/lib/work-week/progress";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 // Việc cha (US / task) tự chuyển Xong khi tiến độ lên 100% (owner 2026-11-03: "process lên 100% tự đổi trạng thái thành
 // done thay vì in progress"). THUẦN — có test. Chỉ chiều lên Xong: subtask mở lại không kéo việc cha về Đang làm.
@@ -10,7 +11,8 @@ export interface ChecklistEntry {
 
 /** Việc cha chưa Xong + có checklist + MỌI subtask 100% (Xong hoặc % tay = 100) → true. */
 export function checklistCompletesParent(parentStatus: string, subtasks: readonly ChecklistEntry[]): boolean {
-  if (parentStatus === "DONE" || subtasks.length === 0) return false;
+  // Việc đã đóng (Xong / Hủy) không tự chuyển (OGS-35: việc Hủy không bật lại thành Xong).
+  if (isClosedStatus(parentStatus) || subtasks.length === 0) return false;
   return subtasks.every((sub) => subtaskPercent(sub.status, sub.progress) === PERCENT_MAX);
 }
 

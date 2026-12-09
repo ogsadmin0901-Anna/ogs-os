@@ -1,0 +1,47 @@
+import { notFound } from "next/navigation";
+import { getWorkItems } from "@/actions/work-items";
+import { getSpace, getSpaceMembers } from "@/actions/spaces";
+import { withAgentsLast } from "@/lib/system-users-server";
+import { requireAuth } from "@/lib/require-auth";
+import { canAccessSpace } from "@/lib/authz";
+import { SpaceBoard } from "@/components/spaces/space-board";
+
+// Board 6 cột trạng thái (OGS-35): Cần làm · Đang làm · Chờ duyệt · Xong · Bị chặn · Hủy. Cùng bản ghi việc với Backlog / Calendar /
+// CRM — đổi trạng thái ở đâu cũng thấy ở đây. Kéo thẻ = updateWorkItem (máy chủ kiểm PIC / lý do bị chặn / minh chứng).
+export default async function SpaceBoardPage({ params }: { params: Promise<{ spaceId: string }> }) {
+  const { spaceId } = await params;
+  // Kiểm thành viên trước mọi lần đọc dữ liệu (như trang Backlog).
+  const session = await requireAuth();
+  if (!(await canAccessSpace(session, spaceId))) notFound();
+  const space = await getSpace(spaceId);
+  if (!space) notFound();
+  const [items, members] = await Promise.all([
+    getWorkItems({ spaceId, excludeEpics: true }),
+    getSpaceMembers(spaceId).then(withAgentsLast),
+  ]);
+  const workItems = items.map((w) => ({
+    id: w.id,
+    title: w.title,
+    status: w.status,
+    priority: w.priority,
+    points: w.points,
+    taskNumber: w.taskNumber,
+    taskCode: w.taskCode,
+    epic: w.parent ? { id: w.parent.id, title: w.parent.title } : null,
+    assignee: w.assignee,
+    manager: w.manager,
+    _count: w._count,
+    subtasks: w.subtasks.map((s) => ({ status: s.status })),
+    workItemType: w.workItemType ? { name: w.workItemType.name } : null,
+    atRisk: w.atRisk,
+    riskNote: w.riskNote,
+  }));
+  return (
+    <SpaceBoard
+      workItems={workItems}
+      members={members.map((m) => ({ id: m.id, name: m.name, role: m.role ?? "", avatarUrl: m.avatarUrl }))}
+      spaceId={spaceId}
+      spaceKey={space.key}
+    />
+  );
+}

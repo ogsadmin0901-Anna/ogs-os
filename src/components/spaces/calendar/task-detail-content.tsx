@@ -124,7 +124,8 @@ function DetailBody({ detail, pendingId, onChange, onProgress, schedule }: {
           disabledReason={detail.readOnlyReason}
           pending={pendingId === detail.ref.id}
           busy={pendingId !== null}
-          onChange={(status) => onChange({ task: detail.ref, status })}
+          kind={detail.ref.kind}
+          onChange={(status, blockedReason) => onChange({ task: detail.ref, status, blockedReason })}
         />
         {/* Không có checklist → % tự cập nhật (Calendar → Công việc tuần dùng chung số này). */}
         {!detailProgress(detail).usesChecklist && detail.canEdit && (

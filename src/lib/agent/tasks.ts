@@ -73,6 +73,8 @@ import { assignerOf } from "@/lib/agent/assignment-chain";
 import { devBotIdsAmong, loadAssignmentHistory } from "@/lib/agent/assignment-history";
 import { claimBlockReason } from "@/lib/agent/dev-takeover-model";
 import { checklistSync, isWorkingState, parentCompletesAfterSubtaskDone, stateMismatch, workStatusAfter } from "@/lib/agent/subtask-transition-model";
+import { OPEN_STATUS, isClosedStatus } from "@/lib/work-item-status";
+import { normalizeTaskCode } from "@/lib/work-item-task-code";
 
 // Đọc / đổi trạng thái task cho agent. Mọi truy vấn đi qua readableWorkItemWhere + assertWorkItemAccess (quyền như người thật).
 
@@ -86,6 +88,9 @@ const TASK_SELECT = {
   status: true,
   priority: true,
   taskNumber: true,
+  /** Mã hiển thị TASK-#### (OGS-35) — `code` (KEY-12) vẫn là khoá của API. */
+  taskCode: true,
+  blockedReason: true,
   deadline: true,
   createdAt: true,
   updatedAt: true,
@@ -143,11 +148,15 @@ export function serializeTask(row: TaskRow) {
   const project = row.projectGroup?.project ?? row.parent?.projectGroup?.project ?? null;
   return {
     code: taskCode(row),
+    /** Mã hiển thị chính trên màn hình (TASK-####, 1 dãy toàn hệ thống — OGS-35); null = DB chưa đánh số. API vẫn gọi theo `code`. */
+    taskCode: row.taskCode,
     id: row.id,
     title: row.title,
     space: row.space ? { key: row.space.key, name: row.space.name, type: row.space.type } : null,
     type: row.workItemType?.name ?? null,
     status: row.status,
+    /** Lý do bị chặn (status BLOCKED). */
+    blockedReason: row.blockedReason,
     priority: row.priority,
     assignee: row.assignee?.name ?? null,
     assigneeUsername: row.assignee?.username ?? null,
@@ -407,9 +416,9 @@ export async function listUnstartedTasks(
     // Hẹn "Agent bắt đầu từ" ở tương lai → bot chưa nhận (lib/agent/agent-start-model.ts).
     agentReadyWhere(new Date()),
     currentSprint
-      ? { AND: [currentSprintWhere(), { status: { not: "DONE" } }], assignee: { username: opts.assignee } }
+      ? { AND: [currentSprintWhere(), { status: OPEN_STATUS }], assignee: { username: opts.assignee } }
       : // Chưa Xong (cả "Đang làm": người hay kéo sang Đang làm rồi mới giao bot — EXC-1296 kẹt vì vậy 2026-11-17).
-        { assignee: { username: opts.assignee }, status: { not: "DONE" }, OR: recent },
+        { assignee: { username: opts.assignee }, status: OPEN_STATUS, OR: recent },
   ];
   const spaceKey = opts.spaceKey ? opts.spaceKey.trim().toUpperCase() : undefined;
   if (spaceKey) where.push({ space: { key: spaceKey } });
@@ -479,8 +488,14 @@ export async function browseTasks(session: AuthzSession, query: BrowseQuery) {
   if (query.currentSprint) where.push(currentSprintWhere());
   if (query.q) {
     const code = parseTaskCode(query.q);
+    const displayCode = normalizeTaskCode(query.q);
     const byTitle: Prisma.WorkItemWhereInput = { title: { contains: query.q, mode: "insensitive" } };
-    where.push(code ? { OR: [byTitle, { taskNumber: code.number, space: { key: code.key } }] } : byTitle);
+    // Tìm được bằng cả mã TASK-#### và mã cũ KEY-12 (OGS-35).
+    const byCode: Prisma.WorkItemWhereInput[] = [
+      ...(code ? [{ taskNumber: code.number, space: { key: code.key } }] : []),
+      ...(displayCode ? [{ taskCode: displayCode }] : []),
+    ];
+    where.push(byCode.length > 0 ? { OR: [byTitle, ...byCode] } : byTitle);
   }
   const rows = await db.workItem.findMany({
     where: { AND: where },
@@ -1011,7 +1026,7 @@ async function markDone(tx: Prisma.TransactionClient, ref: TaskRef, userId: stri
     return "DONE";
   }
   const row = await tx.workItem.findUnique({ where: { id: ref.id }, select: { status: true, linkedBug: { select: { status: true } } } });
-  if (!row || row.status === "DONE") return "unchanged";
+  if (!row || isClosedStatus(row.status)) return "unchanged";
   if (row.linkedBug && row.linkedBug.status !== "RESOLVED") return "bug-open";
   await tx.workItem.update({ where: { id: ref.id }, data: { status: "DONE" } });
   await logActivity(tx, ref, userId, "status", row.status, "DONE");

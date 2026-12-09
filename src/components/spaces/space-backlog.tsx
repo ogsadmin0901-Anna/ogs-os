@@ -35,6 +35,7 @@ import { openSprints } from "@/lib/backlog-sections";
 import { agentsLast, withAgentFlags } from "@/lib/people-options";
 import { managerIdForCreate, NewItemManagerPicker } from "@/components/spaces/work-item-manager-field";
 import { usesManager } from "@/lib/work-item-manager-model";
+import { WORK_ITEM_STATUSES, statusBadge, statusLabel } from "@/lib/work-item-status";
 
 interface WorkItemType { id: string; name: string; icon: string; color: string }
 interface Story extends ItemOwners {
@@ -74,11 +75,8 @@ interface Epic { id: string; title: string; status: string }
 interface Release { id: string; name: string; status: string; workItems: { id: string }[] }
 
 
-const STATUS_LABEL: Record<string, string> = {
-  TODO: "TO DO",
-  IN_PROGRESS: "IN PROCESS",
-  DONE: "DONE",
-};
+/** Đổi trạng thái hàng loạt: mọi trạng thái trừ Bị chặn (cần lý do từng việc). */
+const BULK_STATUSES = WORK_ITEM_STATUSES.filter((s) => s !== "BLOCKED");
 
 const PRIORITY_ICON: Record<string, { icon: string; color: string }> = {
   HIGH: { icon: "↑", color: "text-red-500" },
@@ -289,8 +287,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   }, []);
 
   const filterStories = useCallback((list: Story[]): Story[] =>
-    list.filter((s) => s.workItemType?.name.toLowerCase() !== "epic" && matchesBacklogFilters(s, filters)),
-  [filters]);
+    list.filter((s) => s.workItemType?.name.toLowerCase() !== "epic" && matchesBacklogFilters(s, filters, spaceKey)),
+  [filters, spaceKey]);
   // Việc đang hiện (qua bộ lọc, trong các section đang vẽ — kể cả section đang thu gọn).
   const visibleStories = useMemo(() => filterStories(sectionPool), [filterStories, sectionPool]);
   const estimateTotals = useMemo(() => {
@@ -713,9 +711,11 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
           <div className="hidden sm:block h-4 w-px bg-blue-200" />
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[10px] sm:text-[11px] text-blue-600">Status:</span>
-            <button onClick={() => bulkChangeStatus("TODO")} className="rounded bg-slate-100 px-2 py-1 sm:py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200 min-h-[28px] sm:min-h-0">TODO</button>
-            <button onClick={() => bulkChangeStatus("IN_PROGRESS")} className="rounded bg-blue-100 px-2 py-1 sm:py-0.5 text-[10px] font-semibold text-blue-700 hover:bg-blue-200 min-h-[28px] sm:min-h-0">IN PROG</button>
-            <button onClick={() => bulkChangeStatus("DONE")} className="rounded bg-green-100 px-2 py-1 sm:py-0.5 text-[10px] font-semibold text-green-700 hover:bg-green-200 min-h-[28px] sm:min-h-0">DONE</button>
+            {/* Bị chặn cần lý do từng việc → không có ở đổi hàng loạt (OGS-35). */}
+            {BULK_STATUSES.map((s) => (
+              <button key={s} onClick={() => bulkChangeStatus(s)}
+                className={`rounded border px-2 py-1 sm:py-0.5 text-[10px] font-semibold hover:opacity-80 min-h-[28px] sm:min-h-0 ${statusBadge(s)}`}>{statusLabel(s)}</button>
+            ))}
           </div>
           </>)}
           {canDeleteItems && (<>

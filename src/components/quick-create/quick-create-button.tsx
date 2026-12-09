@@ -49,6 +49,13 @@ import {
 } from "@/lib/quick-create/quick-create-menu-model";
 import { cn } from "@/lib/utils";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
+import { fromVnLocalInput } from "@/lib/vn-datetime-input";
+import {
+  EMPTY_QUICK_CREATE_EXTRA,
+  QuickCreateExtraFields,
+  quickCreateExtraBlocked,
+  type QuickCreateExtra,
+} from "@/components/quick-create/quick-create-extra-fields";
 
 const BUTTON_CLASS =
   "no-print inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-[#1E3A2B] px-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#2F5A3F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#377301]/50 focus-visible:ring-offset-1";
@@ -245,6 +252,8 @@ export function QuickCreateDialog({
   const [assigneeId, setAssigneeId] = useState("");
   const [sprintId, setSprintId] = useState("");
   const [startDate, setStartDate] = useState("");
+  const [showExtra, setShowExtra] = useState(false);
+  const [extra, setExtra] = useState<QuickCreateExtra>(EMPTY_QUICK_CREATE_EXTRA);
   const [optionsState, setOptionsState] = useState<OptionsState | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -330,6 +339,8 @@ export function QuickCreateDialog({
     setTypeId(initialQuickCreateTypeId(spaces.find((s) => s.id === next)));
     setAssigneeId("");
     setSprintId("");
+    // Người phối hợp / duyệt / nhắc thuộc space cũ → bỏ chọn.
+    setExtra((x) => ({ ...x, collaboratorIds: [], reviewerId: "", remindUserIds: [] }));
     setError(null);
   };
 
@@ -344,7 +355,7 @@ export function QuickCreateDialog({
     [options],
   );
   const pendingPlaceholder = (ready: string) => (!spaceId ? "Chọn space trước" : options?.status === "loading" ? "Đang tải…" : ready);
-  const canSubmit = canSubmitQuickCreate({ spaceId, typeId, title, saving }) && (!inProject || !!epicId);
+  const canSubmit = canSubmitQuickCreate({ spaceId, typeId, title, saving }) && (!inProject || !!epicId) && !quickCreateExtraBlocked(extra);
   const epicList = epicsState?.status === "ready" ? epicsState.epics : [];
 
   const submit = async (e: FormEvent) => {
@@ -363,6 +374,17 @@ export function QuickCreateDialog({
         startDate: startDate || undefined,
         projectId: inProject ? project?.id : undefined,
         epicId: inProject ? epicId : undefined,
+        status: extra.status,
+        priority: extra.priority,
+        deadline: extra.deadline || undefined,
+        estimate: extra.estimate.trim() ? Number(extra.estimate) : undefined,
+        collaboratorIds: extra.collaboratorIds.length ? extra.collaboratorIds : undefined,
+        reviewerId: extra.reviewerId || undefined,
+        inputLinks: extra.inputLinks.length ? extra.inputLinks : undefined,
+        resultLinks: extra.resultLinks.length ? extra.resultLinks : undefined,
+        blockedReason: extra.status === "BLOCKED" ? extra.blockedReason.trim() : undefined,
+        remindUserIds: extra.remindUserIds.length ? extra.remindUserIds : undefined,
+        remindAt: extra.remindAt ? fromVnLocalInput(extra.remindAt) : undefined,
       });
       onCreated(created);
       // Đang xem chính space đó (vd Backlog) → làm mới để thấy việc vừa tạo.
@@ -569,6 +591,28 @@ export function QuickCreateDialog({
                 Không tải được danh sách người làm / sprint — vẫn tạo được, chọn sau ở màn chi tiết.
               </p>
             )}
+
+            <div className="rounded-lg border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setShowExtra((v) => !v)}
+                aria-expanded={showExtra}
+                className="flex w-full items-center justify-between px-3 py-2 text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <span>Thêm thông tin (trạng thái, ưu tiên, hạn, phối hợp, link, nhắc việc)</span>
+                <span aria-hidden className="text-slate-400">{showExtra ? "−" : "+"}</span>
+              </button>
+              {showExtra && (
+                <div className="border-t border-slate-100 px-3 py-3">
+                  <QuickCreateExtraFields
+                    value={extra}
+                    onChange={setExtra}
+                    members={options?.members ?? []}
+                    disabled={saving || !spaceId}
+                  />
+                </div>
+              )}
+            </div>
 
             {error && (
               <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">

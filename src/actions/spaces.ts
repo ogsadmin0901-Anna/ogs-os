@@ -66,6 +66,8 @@ const workItemTypeFields = {
       }
     }, "Danh sách trạng thái không hợp lệ")
     .nullish(),
+  /** "Bắt buộc minh chứng" (OGS-35): bật thì việc loại này chỉ sang Xong khi có link kết quả / file đính kèm. */
+  requireEvidence: z.boolean().optional(),
 };
 const createWorkItemTypeSchema = z.object({ spaceId: z.string(), ...workItemTypeFields });
 const updateWorkItemTypeSchema = z
@@ -74,6 +76,7 @@ const updateWorkItemTypeSchema = z
     icon: workItemTypeFields.icon.optional(),
     color: workItemTypeFields.color.optional(),
     workflowStatuses: workItemTypeFields.workflowStatuses,
+    requireEvidence: workItemTypeFields.requireEvidence,
   })
   .strict();
 
@@ -296,7 +299,7 @@ export async function getWorkItemTypes(spaceId: string) {
   );
 }
 
-export async function createWorkItemType(data: { spaceId: string; name: string; icon: string; color: string; workflowStatuses?: string | null }) {
+export async function createWorkItemType(data: { spaceId: string; name: string; icon: string; color: string; workflowStatuses?: string | null; requireEvidence?: boolean }) {
   const input = parseInput(createWorkItemTypeSchema, data);
   await requireSpaceManager(input.spaceId);
   const max = await db.workItemType.findFirst({ where: { spaceId: input.spaceId }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
@@ -308,6 +311,7 @@ export async function createWorkItemType(data: { spaceId: string; name: string; 
         icon: input.icon,
         color: input.color,
         workflowStatuses: input.workflowStatuses ?? null,
+        requireEvidence: input.requireEvidence ?? false,
         sortOrder: (max?.sortOrder ?? 0) + 1,
       },
     })
@@ -320,7 +324,7 @@ export async function createWorkItemType(data: { spaceId: string; name: string; 
   return workItemType;
 }
 
-export async function updateWorkItemType(id: string, data: { name?: string; icon?: string; color?: string; workflowStatuses?: string | null }) {
+export async function updateWorkItemType(id: string, data: { name?: string; icon?: string; color?: string; workflowStatuses?: string | null; requireEvidence?: boolean }) {
   const input = parseInput(updateWorkItemTypeSchema, data);
   const existing = isId(id) ? await db.workItemType.findUnique({ where: { id }, select: { spaceId: true } }) : null;
   if (!existing) throw new ActionError("Loại work item không tồn tại");
@@ -333,6 +337,7 @@ export async function updateWorkItemType(id: string, data: { name?: string; icon
         ...(input.icon !== undefined && { icon: input.icon }),
         ...(input.color !== undefined && { color: input.color }),
         ...(input.workflowStatuses !== undefined && { workflowStatuses: input.workflowStatuses }),
+        ...(input.requireEvidence !== undefined && { requireEvidence: input.requireEvidence }),
       },
     })
     .catch((err: unknown) => {

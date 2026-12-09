@@ -4,6 +4,7 @@ import { WORK_ITEM_STATUS_BADGE } from "@/lib/constants";
 import type { Ymd } from "@/lib/calendar-time";
 import type { ProjectPerson, ProjectTask } from "@/lib/projects/types";
 import { cn } from "@/lib/utils";
+import { isClosedStatus, STATUS_BADGE, STATUS_DOT, STATUS_LABEL, WORK_ITEM_STATUSES } from "@/lib/work-item-status";
 
 // Tab Dự án: mảnh giao diện dùng chung danh sách + trang dự án (không state). Kiểu dáng theo kế hoạch chiến dịch cũ owner thích.
 
@@ -33,34 +34,22 @@ export const projectsHref = (spaceId: string) => `/spaces/${spaceId}/projects`;
 export const projectHref = (spaceId: string, id: string) => `/spaces/${spaceId}/projects/${id}`;
 export const workItemHref = (spaceId: string, id: string) => `/spaces/${spaceId}/work-items/${id}`;
 
-export const TASK_STATUSES = ["TODO", "IN_PROGRESS", "DONE"] as const;
+/** 6 trạng thái việc (OGS-35) — nhãn / màu chung ở lib/work-item-status.ts. */
+export const TASK_STATUSES = WORK_ITEM_STATUSES;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
-// Trạng thái việc giống hệt Backlog (owner 2026-11-05: "chưa đổi status như hình" — TO DO / IN PROCESS / DONE, chấm màu).
-const TASK_STATUS_LABEL: Readonly<Record<TaskStatus, string>> = {
-  TODO: "TO DO",
-  IN_PROGRESS: "IN PROCESS",
-  DONE: "DONE",
-};
-/** Viên trạng thái (nền + chữ + viền) — cùng màu WORK_ITEM_STATUS_BADGE của Backlog. */
-const TASK_STATUS_TONE: Readonly<Record<TaskStatus, string>> = {
-  TODO: WORK_ITEM_STATUS_BADGE.TODO,
-  IN_PROGRESS: WORK_ITEM_STATUS_BADGE.IN_PROGRESS,
-  DONE: WORK_ITEM_STATUS_BADGE.DONE,
-};
+const TASK_STATUS_LABEL: Readonly<Record<TaskStatus, string>> = STATUS_LABEL;
+/** Viên trạng thái (nền + chữ + viền) — cùng màu với Backlog. */
+const TASK_STATUS_TONE: Readonly<Record<TaskStatus, string>> = STATUS_BADGE;
 /** Chấm màu trong menu chọn trạng thái (như Backlog). */
-export const TASK_STATUS_DOT: Readonly<Record<TaskStatus, string>> = {
-  TODO: "bg-slate-400",
-  IN_PROGRESS: "bg-blue-500",
-  DONE: "bg-green-500",
-};
+export const TASK_STATUS_DOT: Readonly<Record<TaskStatus, string>> = STATUS_DOT;
 
 export const isTaskStatus = (value: string): value is TaskStatus => (TASK_STATUSES as readonly string[]).includes(value);
 export const taskStatusLabel = (status: string): string => (isTaskStatus(status) ? TASK_STATUS_LABEL[status] : status);
 export const taskStatusTone = (status: string): string => (isTaskStatus(status) ? TASK_STATUS_TONE[status] : "bg-slate-100 text-slate-700");
 
 export const isOverdue = (task: Pick<ProjectTask, "status" | "deadline">, today: Ymd): boolean =>
-  task.status !== "DONE" && task.deadline !== null && task.deadline < today;
+  !isClosedStatus(task.status) && task.deadline !== null && task.deadline < today;
 
 export function PersonAvatar({ person, size = "md" }: { person: ProjectPerson; size?: "sm" | "md" }) {
   return (

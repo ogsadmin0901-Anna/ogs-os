@@ -25,6 +25,7 @@ import {
   type OpenItemFlag,
   type Person,
 } from "@/lib/agent/brief-model";
+import { OPEN_STATUS, isClosedStatus } from "@/lib/work-item-status";
 
 // Số liệu cho bản tin quản lý (GET /api/agent/v1/brief — bot "Trợ lý" của anh Thắng, quản lý product): sprint tuần này, việc xong gần đây, quá hạn,
 // đứng im, chờ người trả lời, tải việc theo người, việc thiếu người làm / hạn. Chỉ ĐỌC. Chỉ space Scrum bot là thành viên (kể cả bot
@@ -126,7 +127,7 @@ async function loadMembers(spaceIds: string[]): Promise<Person[]> {
 
 async function loadRows(session: AuthzSession, spaceIds: string[], now: Date, today: Date, scopeUserId: string | undefined) {
   const base = itemWhere(session, spaceIds, scopeUserId);
-  const open: Prisma.WorkItemWhereInput[] = [...base, { status: { not: "DONE" } }];
+  const open: Prisma.WorkItemWhereInput[] = [...base, { status: OPEN_STATUS }];
   const sprintRows = await db.sprint.findMany({
     where: { spaceId: { in: spaceIds }, status: { not: "COMPLETED" } },
     orderBy: [{ startDate: "asc" }, { name: "asc" }],
@@ -177,7 +178,7 @@ export async function buildBrief(
   const spaceKeys = new Map(spaces.map((s) => [s.id, s.key]));
   const rows = await loadRows(session, spaces.map((s) => s.id), now, today, opts.scopeUserId);
 
-  const openSprintItems = rows.sprintItems.filter((i) => i.status !== "DONE");
+  const openSprintItems = rows.sprintItems.filter((i) => !isClosedStatus(i.status));
   const overdueByUsername = rows.overdue.reduce((acc, r) => (r.assignee ? acc.set(r.assignee.username, (acc.get(r.assignee.username) ?? 0) + 1) : acc), new Map<string, number>());
   const flagged = flagActive(rows.active, now);
   const done = [...new Map(rows.doneActivities.map((a) => [a.workItem.id, a.workItem])).values()];

@@ -6,12 +6,12 @@ import { FilterAvatar } from "@/components/filters/assignee-avatar-filter";
 import { EpicPickerMenu } from "@/components/spaces/epic-picker-menu";
 import { WORK_ITEM_STATUS_BADGE } from "@/lib/constants";
 import type { DiscoverySection, IntakeEpic, IntakeItem } from "./types";
+import { statusLabel } from "@/lib/work-item-status";
 
 // Ô của 1 dòng tab Discovery (work-item-intake-row.tsx). Bề rộng cột cố định, khớp lưới dòng Backlog (backlog-row.tsx):
 // epic 162px · trạng thái · ngữ cảnh 120px · điểm 26px · ưu tiên · người phụ trách 24px · thao tác nhanh 112px · •••.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const STATUS_LABEL: Record<string, string> = { TODO: "TO DO", IN_PROGRESS: "IN PROCESS", DONE: "DONE" };
 
 /** Ký hiệu + màu + nhãn của mức ưu tiên (dòng Discovery). */
 const PRIORITY_ICON: Record<string, { icon: string; color: string; label: string }> = {
@@ -82,11 +82,11 @@ export function AssigneeAvatar({ person }: { person: IntakeItem["assignee"] }) {
   );
 }
 
-/** Lozenge trạng thái việc (TO DO / IN PROCESS / DONE) — mục "Đã vào Backlog". */
+/** Lozenge trạng thái việc (6 trạng thái — OGS-35) — mục "Đã vào Backlog". */
 export function WorkStatusBadge({ status }: { status: string }) {
   return (
     <span className={`inline-flex w-[90px] justify-center whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${WORK_ITEM_STATUS_BADGE[status] ?? ""}`}>
-      {STATUS_LABEL[status] ?? status}
+      {statusLabel(status)}
     </span>
   );
 }

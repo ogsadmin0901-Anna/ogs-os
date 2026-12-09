@@ -36,6 +36,7 @@ import { CreateProjectButton } from "./project-create-dialog";
 import { TargetStatusBadge } from "./project-status";
 import { CARD, FOCUS, GHOST_BUTTON, PersonAvatar, ProgressBar, projectHref } from "./project-ui";
 import { ProjectRowTasks, TasksReloadContext } from "./project-row-tasks";
+import { ProjectCodeTag, ProjectCustomerText, ProjectNextMilestone, ProjectTaskCounts, ProjectTaskProgress } from "./project-prj-facts";
 import { TaskPanelProvider } from "./tasks/task-panel";
 import { TaskEditedContext } from "./plan/task-row";
 
@@ -251,11 +252,22 @@ function ProjectRow({ p, people, openAll }: { p: ProjectSummary; people: readonl
                   <span className="sr-only">Riêng tư: </span>
                 </span>
               )}
+              {p.projectCode && (
+                <>
+                  <ProjectCodeTag code={p.projectCode} className="inline-block -translate-y-px" />{" "}
+                </>
+              )}
               {p.name}
             </Link>
+            {/* OGS-35 PRJ-01: khách / Nội bộ · việc mở / xong / quá hạn · tiến độ theo task · mốc tiếp theo. */}
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-600">
+              <ProjectCustomerText p={p} />
+              <ProjectTaskCounts p={p} />
+              <ProjectTaskProgress p={p} />
+              <ProjectNextMilestone p={p} />
+            </p>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-600">
               <PlanStatusChip status={p.planStatus} pending={p.planPending} needsChanges={p.planNeedsChanges} className="-my-0.5" />
-              <span className="tabular-nums">{p.taskTotal === 0 ? "Chưa có việc" : `${p.taskDone}/${p.taskTotal} việc xong`}</span>
               <span>{p.groupCount === 0 ? "Chưa có epic" : `${p.groupCount} epic`}</span>
               <TasksToggle p={p} open={open} controls={panelId} onToggle={() => setOpen((v) => !v)} />
             </p>
@@ -428,7 +440,7 @@ function EmptyState({ data }: { data: ProjectListData }) {
       hint="Mỗi dự án gom vài epic của một sự kiện hay chiến dịch (vd Chuẩn bị · Triển khai · Tổng kết) cùng các chỉ tiêu cần đạt vào một chỗ. Epic và công việc vẫn nằm ở Backlog, Timeline, sprint và lịch như bình thường."
       action={
         data.canCreate ? (
-          <CreateProjectButton spaceId={data.spaceId} currentUserId={data.currentUserId} members={data.members} products={data.products} primary />
+          <CreateProjectButton spaceId={data.spaceId} currentUserId={data.currentUserId} members={data.members} products={data.products} serviceCategories={data.serviceCategories} primary />
         ) : undefined
       }
     />
@@ -631,7 +643,7 @@ function ProjectListView({ data, sync }: { data: ProjectListData; sync: ListSync
                   <OpenAllIcon size={14} aria-hidden />
                   {openAll ? "Thu gọn việc" : "Xem việc tất cả dự án"}
                 </button>
-                {data.canCreate && <CreateProjectButton spaceId={data.spaceId} currentUserId={data.currentUserId} members={data.members} products={data.products} />}
+                {data.canCreate && <CreateProjectButton spaceId={data.spaceId} currentUserId={data.currentUserId} members={data.members} products={data.products} serviceCategories={data.serviceCategories} />}
               </div>
             </div>
             <ProjectListToolbar

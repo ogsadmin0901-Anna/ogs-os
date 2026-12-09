@@ -70,7 +70,10 @@ export const EPIC_STATUS_BADGE: Record<string, string> = {
 export const WORK_ITEM_STATUS_BADGE: Record<string, string> = {
   TODO: "bg-slate-100 text-slate-600 border-slate-200",
   IN_PROGRESS: "bg-blue-50 text-blue-700 border-blue-200",
+  IN_REVIEW: "bg-violet-50 text-violet-700 border-violet-200",
   DONE: "bg-green-50 text-green-700 border-green-200",
+  BLOCKED: "bg-red-50 text-red-700 border-red-200",
+  CANCELLED: "bg-slate-50 text-slate-500 border-slate-200 line-through",
 };
 
 // Sprint Status

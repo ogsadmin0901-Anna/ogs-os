@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
+import { progressByTask } from "@/lib/work-item-status"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -20,6 +21,6 @@ export function isAbsoluteUrl(url: string | null | undefined): boolean {
 // Calculate epic progress: % of child work items DONE
 export function calculateEpicProgress(workItems: { status: string }[] | undefined | null) {
   if (!workItems || workItems.length === 0) return 0;
-  const done = workItems.filter((w) => w.status === "DONE").length;
-  return Math.round((done / workItems.length) * 100);
+  // Hủy không tính vào tiến độ (OGS-35).
+  return progressByTask(workItems.map((w) => w.status)).percent;
 }

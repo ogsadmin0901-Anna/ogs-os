@@ -19,6 +19,7 @@ import {
   TASK_READ_ONLY,
 } from "@/lib/calendar-task-detail";
 import type { CalendarTaskDetail, CalendarTaskPlan, CalendarTaskRef } from "@/lib/time-block-types";
+import { SUBTASK_STATUSES } from "@/lib/work-item-status";
 
 // Việc trên Calendar cá nhân: xem tiến độ / checklist / Ước lượng – Đã làm – Còn lại – Sắp tới, đổi
 // trạng thái việc và tick checklist (subtask). Server action = endpoint POST public → mọi hàm tự validate (zod) +
@@ -71,22 +72,26 @@ async function writeSubtaskStatus(
 export async function setCalendarTaskStatus(input: {
   task: CalendarTaskRef;
   status: WorkItemStatus;
+  /** Lý do bị chặn khi status = BLOCKED (OGS-35). */
+  blockedReason?: string;
   /** Việc đang mở trong popup (vd tick 1 subtask khi đang xem việc cha) — trả chi tiết của việc này. */
   view?: CalendarTaskRef;
 }): Promise<CalendarTaskDetail> {
-  const { task, status, view } = parseInput(calendarTaskStatusSchema, input);
+  const { task, status, view, blockedReason } = parseInput(calendarTaskStatusSchema, input);
   const access = await requireCalendarAccess();
   const loaded = await loadCalendarTask(access, task);
   if (!(await canEditCalendarTask(access, loaded))) throw new ActionError(TASK_READ_ONLY);
 
   if (loaded.subtask) {
+    // Checklist chỉ có 3 trạng thái gốc (OGS-35).
+    if (!(SUBTASK_STATUSES as readonly string[]).includes(status)) throw new ActionError("Checklist chỉ có Cần làm / Đang làm / Xong");
     if (loaded.subtask.status !== status) {
       await writeSubtaskStatus(loaded.subtask, status, access.actorId);
       // Tick mục checklist cuối cùng → việc cha tự Xong (owner 2026-11-03).
       await completeParentIfChecklistDone(loaded.item.id);
     }
-  } else if (loaded.item.status !== status) {
-    await updateWorkItem(loaded.item.id, { status });
+  } else if (loaded.item.status !== status || (status === "BLOCKED" && blockedReason !== undefined)) {
+    await updateWorkItem(loaded.item.id, status === "BLOCKED" ? { status, blockedReason: blockedReason ?? null } : { status });
   }
   revalidatePath(`/work-items/${loaded.item.id}`);
   revalidatePath(CALENDAR_PATH);

@@ -50,10 +50,15 @@ enum RoadmapStage {
   UNSCHEDULED // "Chưa lên lịch"
 }
 
+/// 6 trạng thái việc (OGS-35, lib/work-item-status.ts): Cần làm · Đang làm · Chờ duyệt · Xong · Bị chặn · Hủy.
+/// "Đã đóng" = DONE hoặc CANCELLED (isClosedStatus). Điều kiện từng trạng thái đích: lib/work-item-status-model.ts.
 enum WorkItemStatus {
   TODO
   IN_PROGRESS
   DONE
+  IN_REVIEW
+  BLOCKED
+  CANCELLED
 }
 
 model WorkItemType {
@@ -63,6 +68,8 @@ model WorkItemType {
   color            String  @default("#3b82f6") @db.VarChar(20)
   sortOrder        Int     @default(0)
   workflowStatuses String? @db.Text // JSON array of custom statuses per type, e.g. ["TODO","IN_PROGRESS","DONE"] or ["NEW","QUALIFIED","WON"]
+  /// "Bắt buộc minh chứng" (OGS-35): bật thì việc loại này chỉ sang Xong khi có link kết quả hoặc file đính kèm. Quản trị space bật.
+  requireEvidence  Boolean @default(false) @map("require_evidence")
 
   spaceId String @db.VarChar(30)
   space   Space  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
@@ -1087,6 +1094,29 @@ model WorkItem {
   /// theo ngày GMT+7 của nó; việc chỉ có `deadline` thì hạn tính là 23:59 GMT+7 ngày đó. Luật: src/lib/crm/customer-work-model.ts.
   deadlineAt       DateTime? @map("deadline_at") @db.Timestamptz(3)
   taskNumber       Int? // sequential per space: PROJ-123
+  /// Mã hiển thị chính TASK-#### (OGS-35) — 1 dãy toàn hệ thống: sequence work_item_task_code_seq + trigger BEFORE INSERT trong
+  /// prisma/sql/bootstrap.sql (mọi đường tạo việc đều nhận mã, không trùng). Việc cũ được đánh bù theo createdAt. Khoá KEY-n (taskNumber)
+  /// vẫn là khoá hệ thống (URL / API / agent) — màn hình ghi "Mã cũ". UNIQUE INDEX "work_item_task_code_uq" tạo ở bootstrap.sql (thêm
+  /// @unique ở đây thì db push báo "có thể mất dữ liệu" và quy trình phát hành dừng).
+  taskCode         String?   @map("task_code") @db.VarChar(20)
+  /// Người phối hợp (id người dùng, thành viên space) — OGS-35.
+  collaboratorIds  String[]  @default([]) @map("collaborator_ids") @db.VarChar(30)
+  /// Người duyệt (có thể trống) — OGS-35.
+  reviewerId       String?   @map("reviewer_id") @db.VarChar(30)
+  reviewer         User?     @relation("WorkItemReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  /// Link đầu vào / link kết quả (http/https). Link kết quả = minh chứng khi loại việc bật requireEvidence.
+  inputLinks       String[]  @default([]) @map("input_links")
+  resultLinks      String[]  @default([]) @map("result_links")
+  /// Lý do bị chặn — bắt buộc khi status = BLOCKED; rời BLOCKED thì xoá.
+  blockedReason    String?   @map("blocked_reason")
+  /// Nhắc việc: nhắc ai (id người dùng) + lúc nào. remindSentAt = đã gửi lần nhắc của remindAt hiện tại (đổi giờ nhắc → null).
+  /// Gửi: lib/work-item-reminder.ts (cùng cơ chế lần tải trang như waiting-reminder).
+  remindUserIds    String[]  @default([]) @map("remind_user_ids") @db.VarChar(30)
+  remindAt         DateTime? @map("remind_at") @db.Timestamptz(3)
+  remindSentAt     DateTime? @map("remind_sent_at") @db.Timestamptz(3)
+  /// Epic (OGS-35): đầu ra + mốc bàn giao. PIC của Epic = assigneeId.
+  epicOutput       String?   @map("epic_output")
+  deliveryDate     DateTime? @map("delivery_date") @db.Date
   releaseId        String?   @db.VarChar(30)
   release          Release?  @relation("WorkItemFixVersion", fields: [releaseId], references: [id], onDelete: SetNull)
   affectsVersionId String?   @db.VarChar(30)
@@ -1250,6 +1280,8 @@ model WorkItem {
   @@index([releaseId, backlogOrder])
   @@index([spaceId, intake, backlogOrder])
   @@index([discoveryProjectId])
+  @@index([remindAt])
+  @@index([taskCode])
   @@unique([spaceId, dealCode])
   @@index([serviceCategoryId])
   @@map("work_item")
@@ -1695,6 +1727,7 @@ model User {
   ownedDealItems    WorkItem[]     @relation("WorkItemDealOwner") // deal (WorkItem) mình là PIC — KPI cá nhân
   reportedWorkItems WorkItem[]     @relation("WorkItemReporter")
   managedWorkItems  WorkItem[]     @relation("WorkItemManager") // việc mình là Người phụ trách
+  reviewingWorkItems WorkItem[]    @relation("WorkItemReviewer") // việc mình là Người duyệt (OGS-35)
   resolvedWorkItems WorkItem[]     @relation("WorkItemResolver")
   intakeDecisions   WorkItem[]     @relation("WorkItemIntakeDecider") // Discovery: item mình đã quyết định làm / không làm
   planReviews       WorkItem[]     @relation("WorkItemPlanReviewer") // việc PO đề xuất mình đã duyệt / góp ý / bỏ
@@ -3108,13 +3141,27 @@ model SpaceProject {
   budgetCurrency String?   @db.VarChar(10)
   measureFrom    DateTime? @db.Date
   measureTo      DateTime? @db.Date
-  /// Deal đã bàn giao sang dự án này (tối đa 1).
+  /// Deal đã bàn giao sang dự án này (tối đa 1) — "Deal nguồn" ở Tổng quan dự án (OGS-35).
   handoverDeal   WorkItem? @relation("DealHandoverProject")
 
+  /// OGS-35 (PRJ-01): mã dự án PRJ### theo space — bộ đếm crm_code_counter (space, "PRJ"), chỉ tăng; dự án cũ đánh số bù theo
+  /// ngày tạo (prisma/sql/2026-12-09-ogs35-project-code.sql). Cấp ở src/lib/projects/project-code.ts.
+  projectCode       String?             @db.VarChar(20)
+  /// Dự án nội bộ — không gắn khách.
+  isInternal        Boolean             @default(false)
+  /// Dịch vụ / kênh (danh mục Service Category + Direct / PMAX của CRM). Bàn giao deal chép từ deal khi dự án chưa có.
+  serviceCategoryId String?             @db.VarChar(30)
+  serviceCategory   CrmServiceCategory? @relation(fields: [serviceCategoryId], references: [id], onDelete: SetNull)
+  channel           DealChannel?
+  /// Mục tiêu / KPI (chữ tự do).
+  goalKpi           String?             @db.Text
+
+  @@unique([spaceId, projectCode])
   @@index([spaceId])
   @@index([ownerId])
   @@index([plannerId])
   @@index([productId])
+  @@index([serviceCategoryId])
   @@map("space_project")
 }
 
@@ -4010,6 +4057,8 @@ model CrmServiceCategory {
   createdAt DateTime @default(now()) @db.Timestamptz()
 
   deals WorkItem[]
+  /// Dự án dùng dịch vụ này (OGS-35).
+  projects SpaceProject[]
 
   @@unique([spaceId, name])
   @@index([spaceId, order])

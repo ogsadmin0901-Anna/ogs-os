@@ -50,7 +50,7 @@ const PROJECT_OF = { select: { project: NAMED_SELECT } } as const;
 const LINKED_CUSTOMER = { select: { customer: NAMED_SELECT }, orderBy: { createdAt: "asc" }, take: 1 } as const;
 /** Việc cha (Epic) kèm dự án của nó. */
 const PARENT_SELECT = {
-  select: { id: true, title: true, taskNumber: true, space: { select: { key: true } }, projectGroup: PROJECT_OF },
+  select: { id: true, title: true, taskNumber: true, taskCode: true, space: { select: { key: true } }, projectGroup: PROJECT_OF },
 } as const;
 
 const ITEM_SELECT = {
@@ -58,7 +58,7 @@ const ITEM_SELECT = {
   title: true,
   status: true,
   priority: true,
-  taskNumber: true,
+  taskNumber: true, taskCode: true,
   estimate: true,
   deadline: true,
   space: SPACE_SELECT,
@@ -86,7 +86,7 @@ const SUBTASK_SELECT = {
     select: {
       id: true,
       title: true,
-      taskNumber: true,
+      taskNumber: true, taskCode: true,
       deadline: true,
       space: SPACE_SELECT,
       sprint: SPRINT_SELECT,
@@ -265,7 +265,7 @@ async function findRecentlyDone(session: AuthzSession): Promise<MyWorkDoneEntry[
   const [items, subtasks] = await Promise.all([
     db.workItem.findMany({
       where: { AND: [myReadableItemWhere(session), NOT_EPIC, { assigneeId: userId, status: "DONE" }] },
-      select: { id: true, title: true, taskNumber: true, updatedAt: true, space: SPACE_SELECT },
+      select: { id: true, title: true, taskNumber: true, taskCode: true, updatedAt: true, space: SPACE_SELECT },
       orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
       take: DONE_LIMIT,
     }),
@@ -276,7 +276,7 @@ async function findRecentlyDone(session: AuthzSession): Promise<MyWorkDoneEntry[
         title: true,
         taskNumber: true,
         updatedAt: true,
-        workItem: { select: { id: true, title: true, taskNumber: true, space: SPACE_SELECT } },
+        workItem: { select: { id: true, title: true, taskNumber: true, taskCode: true, space: SPACE_SELECT } },
       },
       orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
       take: DONE_LIMIT,

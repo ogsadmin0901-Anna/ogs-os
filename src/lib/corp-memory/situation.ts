@@ -35,7 +35,7 @@ import {
 export const SITUATION_TIMEOUT_MS = 5_000;
 const ITEMS_MAX = 1_500;
 const FEEDBACK_MAX = 50;
-const OPEN_STATUSES = ["TODO", "IN_PROGRESS"] as const;
+const OPEN_STATUSES = ["TODO", "IN_PROGRESS", "IN_REVIEW", "BLOCKED"] as const;
 
 export interface SituationTarget {
   projectId?: string | null;

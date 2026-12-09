@@ -15,6 +15,8 @@ import { errorMessage } from "./calendar-constants";
 export interface TaskStatusChange {
   task: CalendarTaskRef;
   status: WorkItemStatus;
+  /** Lý do khi chuyển sang Bị chặn (OGS-35). */
+  blockedReason?: string;
 }
 
 /** % mới của 1 việc sau khi đổi trong popup → chip hạn chót / khối trên lưới cập nhật ngay. */
@@ -98,7 +100,7 @@ export function useTaskDetail(
       setPendingId(change.task.id);
       setDetail(withStatus(before, change));
       try {
-        const next = await setCalendarTaskStatus({ task: change.task, status: change.status, view: before.ref });
+        const next = await setCalendarTaskStatus({ task: change.task, status: change.status, blockedReason: change.blockedReason, view: before.ref });
         setDetail(next);
         onChanged(change);
         onProgress?.(detailPercents(next));

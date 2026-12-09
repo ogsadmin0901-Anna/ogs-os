@@ -18,6 +18,7 @@ import {
 } from "@/lib/time-block-access";
 import type { CalendarDeadline, CalendarEpicRef, CalendarRangeData, TimeBlockItem, TimeBlockSubtask } from "@/lib/time-block-types";
 import { effectiveBlockProduct } from "@/lib/time-block-product";
+import { OPEN_STATUS } from "@/lib/work-item-status";
 
 // Truy vấn + chuẩn hoá dữ liệu cho Calendar cá nhân (khối thời gian, hạn chót; việc để xếp lịch:
 // src/lib/time-block-task-queries.ts). File THƯỜNG (không "use server") —
@@ -37,7 +38,8 @@ export const PERSON = { select: { id: true, name: true } } as const;
 export const PERSON_AVATAR = { select: { id: true, name: true, avatarUrl: true } } as const;
 export const ITEM_TYPE = { select: { name: true, icon: true, color: true } } as const;
 export const SPACE_KEY = { select: { key: true } } as const;
-export const OPEN = { not: "DONE" } as const;
+/** Còn mở = chưa Xong, chưa Hủy (OGS-35, lib/work-item-status.ts). */
+export const OPEN = OPEN_STATUS;
 /** Sản phẩm (id + tên) — sự kiện / việc gắn sản phẩm (src/lib/time-block-product.ts). */
 export const PRODUCT_REF = { select: { id: true, name: true } } as const;
 
@@ -51,7 +53,7 @@ export const PARENT_SELECT = {
   id: true,
   spaceId: true,
   title: true,
-  taskNumber: true,
+  taskNumber: true, taskCode: true,
   securityLevelId: true,
   space: SPACE_KEY,
   parent: EPIC_PARENT,
@@ -87,7 +89,7 @@ export const BLOCK_SELECT = {
       spaceId: true,
       title: true,
       status: true,
-      taskNumber: true,
+      taskNumber: true, taskCode: true,
       securityLevelId: true,
       space: SPACE_KEY,
       workItemType: ITEM_TYPE,
@@ -110,7 +112,7 @@ const DEADLINE_SELECT = {
   spaceId: true,
   title: true,
   status: true,
-  taskNumber: true,
+  taskNumber: true, taskCode: true,
   deadline: true,
   securityLevelId: true,
   space: SPACE_KEY,
@@ -143,7 +145,9 @@ export const NOT_EPIC: Prisma.WorkItemWhereInput = {
   OR: [{ typeId: null }, { workItemType: { name: { not: EPIC_TYPE_NAME } } }],
 };
 
-export function itemKey(item: { taskNumber: number | null; space: { key: string } | null }): string | null {
+/** Mã hiện trên Calendar / Việc của tôi: TASK-#### (OGS-35) khi có, không thì mã cũ KEY-n. Subtask không có TASK → luôn KEY-n. */
+export function itemKey(item: { taskNumber: number | null; taskCode?: string | null; space: { key: string } | null }): string | null {
+  if (item.taskCode) return item.taskCode;
   return item.space && item.taskNumber ? `${item.space.key}-${item.taskNumber}` : null;
 }
 

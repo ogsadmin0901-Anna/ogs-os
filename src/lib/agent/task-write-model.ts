@@ -8,7 +8,8 @@ import { isAiLabelName } from "@/lib/agent/pipeline";
 import { REPO_KEY_RE, REPO_LIMITS, REPO_KINDS, type AgentRepoRow, type RepoKind } from "@/lib/agent/repo-model";
 import { PROJECT_TARGETS_MAX } from "@/lib/projects/types";
 
-export const TASK_STATUSES = ["TODO", "IN_PROGRESS", "DONE"] as const;
+/** 6 trạng thái (OGS-35). Điều kiện trạng thái đích (PIC / lý do bị chặn / minh chứng) kiểm ở updateWorkItem. */
+export const TASK_STATUSES = ["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE", "BLOCKED", "CANCELLED"] as const;
 export const TASK_PRIORITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];

@@ -30,6 +30,7 @@ import {
   subtaskCode,
   type SubtaskCandidate,
 } from "@/lib/agent/subtask-read-model";
+import { OPEN_STATUS } from "@/lib/work-item-status";
 
 // Subtask giao thẳng cho bot = 1 việc như task (Luật nhận — subtask-read-model.ts): chi tiết GET /tasks/<mã subtask>, danh sách dây
 // chuyền / chưa nhận, /pending. Quyền xem subtask = quyền xem việc cha (readableWorkItemWhere trên cha). Cùng hình dạng serializeTask.
@@ -162,11 +163,11 @@ export async function listUnstartedSubtasks(
 ): Promise<SubtaskSummary[]> {
   const { botId, since } = opts;
   const own: Prisma.SubtaskWhereInput = opts.currentSprint
-    ? { assigneeId: botId, aiState: null, status: { not: "DONE" } }
+    ? { assigneeId: botId, aiState: null, status: OPEN_STATUS }
     : {
         assigneeId: botId,
         aiState: null,
-        status: { not: "DONE" },
+        status: OPEN_STATUS,
         OR: [{ createdAt: { gte: since } }, { activities: { some: { field: "assigneeId", newValue: botId, createdAt: { gte: since } } } }],
       };
   const parent: Prisma.WorkItemWhereInput[] = [
@@ -206,7 +207,7 @@ export async function pendingSubtaskWork(
         // bình luận trong 7 ngày — roleNeededFor, như work item).
         {
           OR: [
-            { status: { not: "DONE" } },
+            { status: OPEN_STATUS },
             {
               aiState: { in: [...DONE_READ_STATES] },
               comments: { some: { createdAt: { gte: new Date(Date.now() - DONE_COMMENT_DAYS * 86_400_000) }, author: { agentTokens: { none: {} } } } },

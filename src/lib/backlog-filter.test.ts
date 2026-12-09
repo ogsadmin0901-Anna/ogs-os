@@ -72,3 +72,13 @@ test("bộ lọc Giai đoạn: URL ?stage= ↔ bộ lọc, nhiều giá trị l�
   assert.equal(matchesBacklogFilters({ ...base, workStage: { key: "doing" } }, f), false);
   assert.equal(matchesBacklogFilters({ ...base, workStage: { key: "doing" } }, EMPTY_BACKLOG_FILTERS), true);
 });
+
+test("OGS-35: ô tìm kiếm khớp cả mã TASK-#### và mã cũ KEY-n", () => {
+  const item = { title: "Làm báo giá", taskCode: "TASK-0042", taskNumber: 35, assignee: null, parent: null, release: null, workItemType: null };
+  const q = (query: string) => ({ ...EMPTY_BACKLOG_FILTERS, query });
+  assert.equal(matchesBacklogFilters(item, q("TASK-0042"), "OGS"), true);
+  assert.equal(matchesBacklogFilters(item, q("task-42"), "OGS"), true);
+  assert.equal(matchesBacklogFilters(item, q("OGS-35"), "OGS"), true);
+  assert.equal(matchesBacklogFilters(item, q("báo giá"), "OGS"), true);
+  assert.equal(matchesBacklogFilters(item, q("OGS-36"), "OGS"), false);
+});

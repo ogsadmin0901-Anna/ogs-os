@@ -30,6 +30,7 @@ import { discoveryPath } from "@/lib/intake";
 import { withCurrentPerson } from "@/lib/system-users";
 import { withAgentGroup } from "@/lib/people-options";
 import { PROJECT_FIELD_LABEL, TARGETS_FIELD_LABEL, useWorkItemProjectFields } from "@/components/projects/work-item-project-fields";
+import { STATUS_OPTIONS } from "@/lib/work-item-status";
 
 interface ChildWorkItem {
   id: string; title: string; status: string; priority: string;
@@ -43,6 +44,8 @@ interface ChildWorkItem {
 interface Epic {
   id: string; title: string; description: string | null; status: string; priority: string;
   startDate: Date | string | null; endDate: Date | string | null; createdAt?: Date;
+  /** OGS-35: đầu ra + mốc bàn giao (PIC = assignee). */
+  epicOutput?: string | null; deliveryDate?: Date | string | null;
   product: { id: string; name: string } | null;
   goal: { id: string; title: string } | null;
   assignee: { id: string; name: string } | null;
@@ -75,11 +78,9 @@ const COLOR_CLASS = {
   product:          "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-amber-200 [&_button]:bg-amber-100 [&_button]:text-amber-800 [&_button]:font-semibold [&_button:hover]:bg-amber-200/70",
   goal:             "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-slate-200 [&_button]:bg-white [&_button]:text-slate-800 [&_button]:font-semibold [&_button:hover]:bg-slate-50",
 } as const;
-const CHILD_STATUS_OPTIONS = [
-  { value: "TODO", label: "To do" },
-  { value: "IN_PROGRESS", label: "In progress" },
-  { value: "DONE", label: "Done" },
-];
+// Việc con: chọn "Bị chặn" cần lý do → làm ở panel của việc con (OGS-35).
+const CHILD_STATUS_OPTIONS = STATUS_OPTIONS.filter((o) => o.value !== "BLOCKED");
+const EPIC_STATUS_OPTIONS = STATUS_OPTIONS.filter((o) => o.value !== "BLOCKED");
 const ghostClass = "[&_button]:h-8 [&_button]:border-transparent [&_button]:bg-transparent [&_button]:px-2 [&_button:hover]:bg-slate-100 [&_input]:h-8 [&_input]:border-transparent [&_input]:bg-transparent [&_input]:px-2 [&_input:hover]:bg-slate-100 [&_input:focus]:bg-white [&_input:focus]:border-blue-400";
 
 function Row({ label, cellClass, children }: { label: string; cellClass: string; children: React.ReactNode }) {
@@ -138,6 +139,10 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
   const onProductChange   = (v: string) => { setProductId(v);  autoSave({ productId: v || null }); };
   const onStartDateChange = (v: string) => { setStartDate(v);  autoSave({ startDate: v || null }); };
   const onEndDateChange   = (v: string) => { setEndDate(v);    autoSave({ endDate: v || null }); };
+  const [epicOutput, setEpicOutput] = useState(epic.epicOutput ?? "");
+  const [deliveryDate, setDeliveryDate] = useState(epic.deliveryDate ? new Date(epic.deliveryDate).toISOString().split("T")[0] : "");
+  const onDeliveryDateChange = (v: string) => { setDeliveryDate(v); autoSave({ deliveryDate: v || null }); };
+  const saveEpicOutput = () => { if (epicOutput.trim() !== (epic.epicOutput ?? "")) autoSave({ epicOutput: epicOutput.trim() || null }); };
 
   // Lỗi ném lên InlineTitle (giữ chế độ sửa + toast). router.refresh → dòng epic trên timeline đổi tên.
   async function saveTitle(title: string) {
@@ -219,12 +224,7 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
       <Section title="Details">
         <fieldset disabled={!canEditEpic} className="min-w-0 space-y-0.5">
           <Row label="Status" cellClass={statusColor(status)}>
-            <CustomSelect value={status} onChange={onStatusChange} options={[
-              { value: "TODO", label: "Todo" },
-              { value: "IN_PROGRESS", label: "In Progress" },
-              { value: "DONE", label: "Done" },
-              { value: "CANCELLED", label: "Cancelled" },
-            ]} />
+            <CustomSelect value={status} onChange={onStatusChange} options={EPIC_STATUS_OPTIONS} />
           </Row>
           <Row label="Priority" cellClass={ghostClass}>
             <CustomSelect value={priority} onChange={onPriorityChange} options={[
@@ -233,7 +233,7 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
               { value: "LOW", label: "Low" },
             ]} />
           </Row>
-          <Row label="Assignee" cellClass={COLOR_CLASS.assignee}>
+          <Row label="PIC" cellClass={COLOR_CLASS.assignee}>
             <CustomSelect value={assigneeId} onChange={onAssigneeChange} placeholder="Unassigned" options={[{ value: "", label: "Unassigned" }, ...withAgentGroup(withCurrentPerson(members, epic.assignee), (m) => ({ value: m.id, label: m.name, leading: <UserAvatar name={m.name} avatarUrl={m.avatarUrl} className="h-5 w-5 rounded-full bg-blue-500 text-[8px] font-bold text-white" /> }))]} />
           </Row>
           <Row label="Product" cellClass={COLOR_CLASS.product}>
@@ -255,6 +255,17 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
           <Row label="End Date" cellClass={ghostClass}>
             <Input type="date" value={endDate} onChange={(e) => onEndDateChange(e.target.value)} className="h-9 text-[13px]" />
           </Row>
+          {/* OGS-35: mốc bàn giao (mốc tiếp theo của dự án = mốc gần nhất của Epic chưa Xong) + đầu ra. */}
+          <Row label="Mốc bàn giao" cellClass={ghostClass}>
+            <Input type="date" value={deliveryDate} onChange={(e) => onDeliveryDateChange(e.target.value)} className="h-9 text-[13px]" aria-label="Mốc bàn giao" />
+          </Row>
+          <div className="flex items-start gap-3 py-0.5">
+            <Label htmlFor={`epic-output-${epic.id}`} className="w-[110px] shrink-0 pt-2 text-[12px] font-medium text-slate-500">Đầu ra</Label>
+            <textarea id={`epic-output-${epic.id}`} value={epicOutput} maxLength={5000} rows={2}
+              onChange={(e) => setEpicOutput(e.target.value)} onBlur={saveEpicOutput}
+              placeholder="Kết quả bàn giao của Epic"
+              className="min-w-0 flex-1 resize-y rounded-md border border-transparent bg-transparent px-2 py-1.5 text-[13px] hover:bg-slate-100 focus:border-blue-400 focus:bg-white focus:outline-none" />
+          </div>
         </fieldset>
       </Section>
 

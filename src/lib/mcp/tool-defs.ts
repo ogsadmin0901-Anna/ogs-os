@@ -9,7 +9,7 @@
 
 import { OVERVIEW_TOOL_DEFS } from "@/lib/mcp/overview-model";
 
-export const TASK_STATUS_VALUES = ["TODO", "IN_PROGRESS", "DONE"] as const;
+export const TASK_STATUS_VALUES = ["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE", "BLOCKED", "CANCELLED"] as const;
 export const TASK_PRIORITY_VALUES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const;
 
 export interface ToolDef {
@@ -31,7 +31,7 @@ const REF = str("Nhánh, tag hoặc commit (bỏ trống = nhánh mặc định 
 const STATUS_LIST = {
   type: "array",
   items: { type: "string", enum: TASK_STATUS_VALUES },
-  description: "Lọc trạng thái: TODO (chưa làm), IN_PROGRESS (đang làm), DONE (xong). Bỏ trống = mọi trạng thái",
+  description: "Lọc trạng thái: TODO (cần làm), IN_PROGRESS (đang làm), IN_REVIEW (chờ duyệt), DONE (xong), BLOCKED (bị chặn), CANCELLED (hủy). Bỏ trống = mọi trạng thái",
 };
 const LIMIT = { type: "integer", minimum: 1, maximum: 50, description: "Số việc tối đa (mặc định 20, tối đa 50)" };
 export const KNOWLEDGE_DEFAULT = 8;
@@ -97,7 +97,7 @@ export const TOOL_DEFS: readonly ToolDef[] = [
     name: "my_tasks",
     title: "Việc của tôi",
     description:
-      "Việc đang giao cho người dùng, mới cập nhật trước. Mặc định chỉ việc chưa xong (TODO + IN_PROGRESS). current_sprint = chỉ việc trong sprint tuần này.",
+      "Việc đang giao cho người dùng, mới cập nhật trước. Mặc định chỉ việc chưa đóng (TODO + IN_PROGRESS + IN_REVIEW + BLOCKED). current_sprint = chỉ việc trong sprint tuần này.",
     inputSchema: obj({
       space: SPACE,
       status: STATUS_LIST,

@@ -2,7 +2,8 @@
 
 // Các ô của form "Tạo task" gắn khách (OGS-61) — dùng chung cho hộp thoại Tạo task ở tab "Dự án & Việc" và task follow up của tương tác
 // (OGS-65, bắt buộc PIC + Hạn). Khách (chỉ đọc) · Dự án đã gắn khách (tuỳ chọn) → Nhóm việc (Epic) · hoặc Space (mặc định space CRM của
-// khách khi được tạo ở đó) · Loại (User Story / Task) · Tên · Mô tả · Người làm · Hạn ngày giờ GMT+7.
+// khách khi được tạo ở đó) · Loại (User Story / Task) · Tên · Mô tả · Người làm · Hạn ngày giờ GMT+7 · mục "Thêm thông tin" giống hộp
+// Tạo nhanh (trạng thái, ưu tiên, phối hợp, người duyệt, link, nhắc việc — OGS-35; máy chủ kiểm PIC / lý do bị chặn / minh chứng).
 // Dữ liệu form nằm ở nơi gọi (draft + setDraft) để nơi gọi gửi cùng thao tác lưu của mình.
 
 import { useEffect, useId, useMemo, useState, type Dispatch, type SetStateAction } from "react";
@@ -18,6 +19,13 @@ import { parseVnDateTimeInput } from "@/lib/crm/customer-work-model";
 import { initialQuickCreateTypeId, quickCreateDescription, type QuickCreateSpace } from "@/lib/quick-create/quick-create-model";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 import { cn } from "@/lib/utils";
+import { fromVnLocalInput } from "@/lib/vn-datetime-input";
+import {
+  EMPTY_QUICK_CREATE_EXTRA,
+  QuickCreateExtraFields,
+  quickCreateExtraBlocked,
+  type QuickCreateExtra,
+} from "@/components/quick-create/quick-create-extra-fields";
 
 export const TASK_INPUT =
   "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 placeholder:text-slate-500 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60";
@@ -44,10 +52,12 @@ export interface CustomerTaskDraft {
   assigneeId: string;
   /** "YYYY-MM-DDTHH:mm" GMT+7. */
   deadline: string;
+  /** Mục "Thêm thông tin" (OGS-35) — ô Hạn (ngày) của mục này không dùng (đã có Hạn ngày giờ). */
+  extra: QuickCreateExtra;
 }
 
 export function emptyCustomerTaskDraft(defaultSpaceId = "", title = ""): CustomerTaskDraft {
-  return { projectId: NO_PROJECT, epicId: "", pickedSpaceId: defaultSpaceId, typeId: "", title, description: "", assigneeId: "", deadline: "" };
+  return { projectId: NO_PROJECT, epicId: "", pickedSpaceId: defaultSpaceId, typeId: "", title, description: "", assigneeId: "", deadline: "", extra: EMPTY_QUICK_CREATE_EXTRA };
 }
 
 /** Bắt buộc PIC + Hạn (task follow up của tương tác). */
@@ -66,6 +76,7 @@ export function customerTaskDraftProblem(d: CustomerTaskDraft, req: TaskRequirem
   const due = parseVnDateTimeInput(d.deadline);
   if (due === undefined) return "Hạn chưa đúng dạng ngày giờ";
   if (req.deadline && !due) return "Chọn hạn";
+  if (quickCreateExtraBlocked(d.extra)) return "Nhập lý do bị chặn";
   return null;
 }
 
@@ -81,6 +92,17 @@ export function customerTaskDraftToInput(d: CustomerTaskDraft, projectSpaceId?: 
     epicId: d.projectId ? d.epicId : undefined,
     targetSpaceId: d.projectId ? undefined : (d.pickedSpaceId || projectSpaceId || undefined),
     deadlineAt: due ? due.toISOString() : undefined,
+    // OGS-35 — máy chủ kiểm điều kiện trạng thái (PIC / lý do bị chặn / minh chứng) và báo lỗi tiếng Việt.
+    status: d.extra.status,
+    priority: d.extra.priority,
+    estimate: d.extra.estimate.trim() ? Number(d.extra.estimate) : undefined,
+    collaboratorIds: d.extra.collaboratorIds.length ? d.extra.collaboratorIds : undefined,
+    reviewerId: d.extra.reviewerId || undefined,
+    inputLinks: d.extra.inputLinks.length ? d.extra.inputLinks : undefined,
+    resultLinks: d.extra.resultLinks.length ? d.extra.resultLinks : undefined,
+    blockedReason: d.extra.status === "BLOCKED" ? d.extra.blockedReason.trim() : undefined,
+    remindUserIds: d.extra.remindUserIds.length ? d.extra.remindUserIds : undefined,
+    remindAt: d.extra.remindAt ? fromVnLocalInput(d.extra.remindAt) : undefined,
   };
 }
 
@@ -118,6 +140,7 @@ export function CustomerTaskFields({
   const [spaces, setSpaces] = useState<Loadable<QuickCreateSpace[]>>({ status: "loading" });
   const [epics, setEpics] = useState<{ projectId: string; state: Loadable<CustomerProjectEpic[]> } | null>(null);
   const [options, setOptions] = useState<{ spaceId: string; state: Loadable<QuickCreateSpaceOptions> } | null>(null);
+  const [showExtra, setShowExtra] = useState(false);
   const set = (patch: Partial<CustomerTaskDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
   useEffect(() => {
@@ -140,7 +163,13 @@ export function CustomerTaskFields({
 
   // Đổi space đích → chọn lại loại mặc định, nạp người làm của space đó.
   useEffect(() => {
-    setDraft((d) => ({ ...d, typeId: initialQuickCreateTypeId(targetSpace), assigneeId: "" }));
+    // Người phối hợp / duyệt / nhắc là thành viên của space cũ → bỏ chọn.
+    setDraft((d) => ({
+      ...d,
+      typeId: initialQuickCreateTypeId(targetSpace),
+      assigneeId: "",
+      extra: { ...d.extra, collaboratorIds: [], reviewerId: "", remindUserIds: [] },
+    }));
     if (!targetSpace) return;
     let alive = true;
     const id = targetSpace.id;
@@ -355,6 +384,31 @@ export function CustomerTaskFields({
           />
           {deadlineInvalid && <p className="mt-1 text-[12px] text-red-700">Hạn chưa đúng dạng ngày giờ</p>}
         </div>
+      </div>
+
+      <div className="rounded-lg border border-slate-200">
+        <button
+          type="button"
+          onClick={() => setShowExtra((v) => !v)}
+          aria-expanded={showExtra}
+          className={cn("flex w-full items-center justify-between px-3 py-2 text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-50", FOCUS_RING)}
+        >
+          <span>Thêm thông tin (trạng thái, ưu tiên, phối hợp, link, nhắc việc)</span>
+          <span aria-hidden className="text-slate-400">
+            {showExtra ? "−" : "+"}
+          </span>
+        </button>
+        {showExtra && (
+          <div className="border-t border-slate-100 px-3 py-3">
+            <QuickCreateExtraFields
+              value={draft.extra}
+              onChange={(extra) => set({ extra })}
+              members={memberState?.status === "ready" ? memberState.value.members : []}
+              disabled={disabled || !targetSpace}
+              hideDeadline
+            />
+          </div>
+        )}
       </div>
     </div>
   );

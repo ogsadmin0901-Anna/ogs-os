@@ -6,6 +6,7 @@
 
 import { AI_STATES } from "./pipeline";
 import { REPO_KEY_RE } from "./repo-model";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 export const RELEASE_SOURCES = ["deploy", "manual"] as const;
 export type ReleaseSource = (typeof RELEASE_SOURCES)[number];
@@ -53,7 +54,7 @@ export function holdsForRelease(merges: readonly Pick<MergeRow, "releasedAt">[])
  * ai:xong (vd còn bước người "Deploy dev" sau gộp) → chưa Done; tới ai:xong sau thì Done ngay lúc đó (settleAiDone thấy đã phát hành).
  */
 export function doneAfterRelease(item: { status: string; aiState: string | null; merges: readonly Pick<MergeRow, "releasedAt">[] }): boolean {
-  return item.status !== "DONE" && item.aiState === "ai:xong" && allReleased(item.merges);
+  return !isClosedStatus(item.status) && item.aiState === "ai:xong" && allReleased(item.merges);
 }
 
 export interface ReleaseInput {

@@ -18,6 +18,7 @@ import { deadlineWrite } from "@/lib/crm/customer-work-model";
 import { vnDateFromYMD } from "@/lib/vn-time";
 import { vnToday } from "@/lib/calendar-time";
 import { botCreatedPlanState } from "@/lib/projects/plan-item";
+import { assertSpaceMemberIds, assertStatusGate } from "@/lib/work-item-status-gate";
 
 // Tạo work item tách 3 bước (OGS-65) để nơi gọi ghi thêm dữ liệu CÙNG MỘT GIAO DỊCH với task (vd tạo task follow up + dòng nối khách
 // ↔ task + tương tác khách — lỗi bước nào thì không lưu gì):
@@ -75,6 +76,16 @@ export interface CreateWorkItemData {
   approvedBudget?: number | null;
   measureFrom?: string | null;
   measureTo?: string | null;
+  // OGS-35: trường task mới
+  collaboratorIds?: string[];
+  reviewerId?: string | null;
+  inputLinks?: string[];
+  resultLinks?: string[];
+  blockedReason?: string | null;
+  remindUserIds?: string[];
+  remindAt?: string | null;
+  epicOutput?: string | null;
+  deliveryDate?: string | null;
 }
 
 /**
@@ -151,6 +162,32 @@ async function dealLeadDefaults(
   };
 }
 
+/** Trường task mới lúc tạo (OGS-35): người phối hợp / nhắc ai / người duyệt phải là thành viên space. */
+async function taskExtraFieldsForCreate(
+  spaceId: string,
+  input: {
+    collaboratorIds?: string[]; reviewerId?: string | null; inputLinks?: string[]; resultLinks?: string[];
+    blockedReason?: string | null; remindUserIds?: string[]; remindAt?: Date | null; epicOutput?: string | null; deliveryDate?: Date | null;
+  },
+) {
+  const [collaboratorIds, remindUserIds, reviewerId] = await Promise.all([
+    assertSpaceMemberIds(spaceId, input.collaboratorIds, "Người phối hợp"),
+    assertSpaceMemberIds(spaceId, input.remindUserIds, "Người được nhắc"),
+    assertOptionalSpaceMemberUser(spaceId, input.reviewerId, "Người duyệt"),
+  ]);
+  return {
+    collaboratorIds: collaboratorIds ?? [],
+    reviewerId: reviewerId ?? null,
+    inputLinks: input.inputLinks ?? [],
+    resultLinks: input.resultLinks ?? [],
+    blockedReason: input.blockedReason?.trim() || null,
+    remindUserIds: remindUserIds ?? [],
+    remindAt: input.remindAt ?? null,
+    epicOutput: input.epicOutput?.trim() || null,
+    deliveryDate: input.deliveryDate ?? null,
+  };
+}
+
 /** Kết quả bước kiểm — chỉ dùng trong server (truyền cho writeWorkItem / finishWorkItemCreate). */
 export interface WorkItemCreatePlan {
   readonly session: AuthSession;
@@ -179,6 +216,17 @@ export async function planWorkItemCreate(session: AuthSession, raw: CreateWorkIt
     assertOptionalSpaceMemberUser(spaceId, input.assigneeId, "Người được giao"),
   ]);
   const typeName = await typeNameOf(typeId);
+  const extra = await taskExtraFieldsForCreate(spaceId, input);
+  // Điều kiện trạng thái đích (OGS-35): Đang làm / Chờ duyệt / Xong cần PIC, Bị chặn cần lý do, Xong cần minh chứng nếu loại bắt buộc.
+  await assertStatusGate({
+    workItemId: null,
+    status: input.status ?? "TODO",
+    assigneeId: assigneeId ?? null,
+    blockedReason: extra.blockedReason,
+    typeId: typeId ?? null,
+    resultLinks: extra.resultLinks,
+    statusChanged: true,
+  });
   const managerId = await managerForCreate(session, {
     spaceId,
     typeName,
@@ -229,6 +277,8 @@ export async function planWorkItemCreate(session: AuthSession, raw: CreateWorkIt
       customerId: customerId ?? null,
       ...lead,
       ...(deal ? deal.data : {}),
+      ...extra,
+      blockedReason: input.status === "BLOCKED" ? extra.blockedReason : null,
       planState,
     },
   };

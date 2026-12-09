@@ -79,11 +79,18 @@ test("bộ lọc: Hôm nay / Quá hạn / Chưa giao / Đã xong theo GMT+7", ()
   // 23:30 GMT+7 ngày 08 (UTC vẫn là 08) không phải "hôm nay" của 09.
   assert.equal(matchesCustomerWorkFilter({ status: "TODO", assigneeId: null, deadlineAt: vn("2026-12-08T23:30:00") }, "today", now), false);
   assert.deepEqual(countCustomerWorkFilters([morning, tonight, done, none], now), { all: 4, today: 2, soon: 1, overdue: 1, unassigned: 2, done: 1 });
+  // OGS-35: Hủy là đã đóng — không quá hạn, không vào "Đã xong".
+  const cancelled = { status: "CANCELLED", assigneeId: "u1", deadlineAt: vn("2026-12-01T10:00:00") };
+  assert.equal(matchesCustomerWorkFilter(cancelled, "overdue", now), false);
+  assert.equal(matchesCustomerWorkFilter(cancelled, "done", now), false);
+  assert.equal(matchesCustomerWorkFilter({ ...cancelled, deadlineAt: vn("2026-12-09T18:00:00") }, "soon", now), false);
+  assert.equal(matchesCustomerWorkFilter({ ...cancelled, status: "BLOCKED" }, "overdue", now), true);
 });
 
 test("nearestOpenDeadline: sớm nhất trong task chưa xong", () => {
   const tasks = [
     { status: "DONE", assigneeId: null, deadlineAt: vn("2026-12-01T10:00:00") },
+    { status: "CANCELLED", assigneeId: null, deadlineAt: vn("2026-12-02T10:00:00") },
     { status: "TODO", assigneeId: null, deadline: day("2026-12-12") },
     { status: "IN_PROGRESS", assigneeId: null, deadlineAt: vn("2026-12-10T08:00:00") },
     { status: "TODO", assigneeId: null },

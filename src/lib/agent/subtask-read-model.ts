@@ -2,6 +2,7 @@ import type { AgentRole } from "./pending";
 import { isAiState, type AiState } from "./pipeline";
 import { isAgentSubtask } from "./task-ref-model";
 import { directTaskRole, type DirectComment } from "./direct-work-model";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 // Đọc subtask giao thẳng cho bot như 1 task (docs/superpowers/specs/2026-11-17-subtask-agent-task-design.md — Luật nhận). THUẦN — test
 // ở subtask-read-model.test.ts. Truy vấn DB (lọc thô: quyền xem việc cha, space / sprint / plan của cha) ở tasks.ts / direct-work.ts /
@@ -50,7 +51,7 @@ export function isPipelineSubtask(c: SubtaskCandidate): boolean {
 export function isUnstartedSubtaskFor(c: SubtaskCandidate, botId: string): boolean {
   if (!isAgentSubtask({ subAssigneeId: c.assigneeId, parentAssigneeId: c.parentAssigneeId, botId })) return false;
   if (c.aiState !== null && c.aiState !== "") return false;
-  return c.status !== "DONE";
+  return !isClosedStatus(c.status);
 }
 
 /**

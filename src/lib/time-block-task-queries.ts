@@ -49,7 +49,7 @@ const TASK_SELECT = {
   id: true,
   title: true,
   status: true,
-  taskNumber: true,
+  taskNumber: true, taskCode: true,
   estimate: true,
   deadline: true,
   space: SPACE_KEY,

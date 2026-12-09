@@ -139,6 +139,18 @@ const createSchema = z.strictObject({
   /** OGS-62: tạo trong dự án (điền sẵn khi đang ở trang dự án) → việc là con của nhóm việc (Epic) `epicId` của dự án. */
   projectId: z.string().min(1).max(64).optional(),
   epicId: z.string().min(1).max(64).optional(),
+  // OGS-35 — mục "Thêm thông tin": createWorkItem kiểm giá trị (trạng thái + điều kiện PIC / lý do, link http(s), người là thành viên).
+  status: z.string().max(20).optional(),
+  priority: z.string().max(20).optional(),
+  deadline: z.string().max(10).optional(),
+  estimate: z.number().optional(),
+  collaboratorIds: z.array(z.string().max(64)).max(60).optional(),
+  reviewerId: z.string().min(1).max(64).optional(),
+  inputLinks: z.array(z.string().max(2000)).max(40).optional(),
+  resultLinks: z.array(z.string().max(2000)).max(40).optional(),
+  blockedReason: z.string().max(2000).optional(),
+  remindUserIds: z.array(z.string().max(64)).max(60).optional(),
+  remindAt: z.string().max(40).optional(),
 });
 
 /** Tạo User Story / Task (không Epic; có Sprint thì vào sprint đó, không thì vào Backlog) rồi trả mã để báo "Đã tạo <mã>". */
@@ -165,9 +177,21 @@ export async function quickCreateWorkItem(input: unknown): Promise<QuickCreateRe
     startDate: data.startDate || undefined,
     parentId: inProject?.epicId,
     productId: inProject?.productId ?? undefined,
+    status: data.status,
+    priority: data.priority,
+    deadline: data.deadline || undefined,
+    estimate: data.estimate,
+    collaboratorIds: data.collaboratorIds,
+    reviewerId: data.reviewerId,
+    inputLinks: data.inputLinks,
+    resultLinks: data.resultLinks,
+    blockedReason: data.blockedReason,
+    remindUserIds: data.remindUserIds,
+    remindAt: data.remindAt || undefined,
   });
   const space = await db.space.findUnique({ where: { id: spaceId }, select: { key: true } });
-  return { id: item.id, spaceId, code: quickCreateCode(space?.key ?? "", item.taskNumber) };
+  // Mã chính TASK-#### (OGS-35); DB chưa đánh số → mã cũ KEY-n.
+  return { id: item.id, spaceId, code: item.taskCode ?? quickCreateCode(space?.key ?? "", item.taskNumber) };
 }
 
 // ---------- OGS-62: menu Khách / Deal / Task ----------

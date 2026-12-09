@@ -27,6 +27,7 @@ import { IN_DELIVERY, INTAKE_CONFLICT } from "@/lib/intake";
 import { writeWithEditApproval } from "@/lib/projects/plan-edit-approve";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
 import { assertInDelivery } from "@/lib/intake-guard";
+import { OPEN_STATUS } from "@/lib/work-item-status";
 
 // Quyền (docs/AUTHZ.md, vai trò của space — docs/SPACE-ROLES.md): đọc = thành viên space; tạo / sửa / bắt đầu / hoàn thành
 // sprint = "sprint.manage" (Thành viên mặc định có); đưa item vào sprint = "issue.edit" trên item; xoá sprint =
@@ -392,11 +393,11 @@ export async function completeSprint(id: string, targetSprintId?: string | null)
     // Item chưa xong → chuyển sang sprint kế (nếu chọn) hoặc trả về backlog. Item chưa quyết định làm (Discovery — chỉ có
     // khi dữ liệu cũ / ghi đua) không sang sprint kế: luôn về backlog.
     db.workItem.updateMany({
-      where: { AND: [{ sprintId: sprint.id, status: { not: "DONE" }, intake: { not: "ACCEPTED" } }, visibleWorkWhere()] },
+      where: { AND: [{ sprintId: sprint.id, status: OPEN_STATUS, intake: { not: "ACCEPTED" } }, visibleWorkWhere()] },
       data: { sprintId: null },
     }),
     db.workItem.updateMany({
-      where: { AND: [{ sprintId: sprint.id, status: { not: "DONE" }, ...IN_DELIVERY }, visibleWorkWhere()] },
+      where: { AND: [{ sprintId: sprint.id, status: OPEN_STATUS, ...IN_DELIVERY }, visibleWorkWhere()] },
       data: { sprintId: targetId ?? null },
     }),
     db.sprint.update({

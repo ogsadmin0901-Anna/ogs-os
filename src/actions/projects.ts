@@ -85,6 +85,17 @@ import {
 } from "@/lib/projects/types";
 import { normalizeBriefText, PROJECT_BRIEF_MAX } from "@/lib/projects/project-brief";
 import { AI_LABEL_PREFIX, AI_STATES, currentAiState } from "@/lib/agent/pipeline";
+import { progressByTask } from "@/lib/work-item-status";
+import { nextProjectCode } from "@/lib/projects/project-code";
+import {
+  customerRefOf,
+  loadProjectBusiness,
+  PROJECT_BUSINESS_SELECT,
+  projectBusinessData,
+  projectBusinessShape,
+  projectDeadlineFacts,
+  serviceCategoryOptions,
+} from "@/lib/projects/project-business";
 
 // Dự án trong space (owner 2026-11-05, thay mục Truyền thông): gom vài Epic (mỗi Epic = 1 nhóm việc) + chỉ tiêu số nhập tay.
 // Thiết kế: docs/superpowers/specs/2026-11-05-space-projects-design.md. Quyền (docs/AUTHZ.md): xem = xem được space; tạo =
@@ -296,7 +307,8 @@ async function taskCounts(session: AuthzSession, epicIds: readonly string[]): Pr
     if (!row.parentId) continue;
     const c = counts.get(row.parentId) ?? { done: 0, total: 0 };
     const n = row._count._all;
-    counts.set(row.parentId, { done: c.done + (row.status === "DONE" ? n : 0), total: c.total + n });
+    // Tiến độ theo task (OGS-35): Xong / (tổng − Hủy).
+    counts.set(row.parentId, { done: c.done + (row.status === "DONE" ? n : 0), total: c.total + (row.status === "CANCELLED" ? 0 : n) });
   }
   return counts;
 }
@@ -389,13 +401,20 @@ export async function listProjects(input: { spaceId: string }): Promise<ProjectL
         planStatus: true,
         status: true,
         statusUpdatedAt: true,
+        // OGS-35 PRJ-01: mã PRJ, nội bộ, khách chính.
+        ...PROJECT_BUSINESS_SELECT,
       },
     }),
     spaceMembers(spaceId),
     allProducts(),
   ]);
   const visible = await visibleIds(session, rows.flatMap((r) => r.epics.map((e) => e.workItemId)));
-  const [counts, review] = await Promise.all([taskCounts(session, [...visible]), planReviewTally(session, [...visible])]);
+  const epicIdsByProject = new Map(rows.map((r) => [r.id, r.epics.map((e) => e.workItemId).filter((id) => visible.has(id))]));
+  const [counts, review, deadlines] = await Promise.all([
+    taskCounts(session, [...visible]),
+    planReviewTally(session, [...visible]),
+    projectDeadlineFacts(epicIdsByProject, { AND: [readableWorkItemWhere(session), IN_DELIVERY] }),
+  ]);
   const projects: ProjectSummary[] = rows.map((r) => {
     const memberIds = r.members.map((m) => m.userId);
     const epicIds = r.epics.map((e) => e.workItemId).filter((id) => visible.has(id));
@@ -413,6 +432,12 @@ export async function listProjects(input: { spaceId: string }): Promise<ProjectL
     return {
       id: r.id,
       spaceId,
+      projectCode: r.projectCode,
+      isInternal: r.isInternal,
+      customer: customerRefOf(r),
+      taskOpen: tally.total - tally.done,
+      taskOverdue: deadlines.overdue.get(r.id) ?? 0,
+      nextMilestone: deadlines.milestones.get(r.id) ?? null,
       name: r.name,
       visibility: toProjectVisibility(r.visibility),
       startDate: ymdOf(r.startDate),
@@ -437,7 +462,11 @@ export async function listProjects(input: { spaceId: string }): Promise<ProjectL
   });
   const today = vnToday();
   projects.sort((a, b) => compareProjects(a, b, today));
-  return { spaceId, currentUserId: session.user.id, projects, canCreate: access.canCreate, members, assignees: await taskAssignees(session, members), products };
+  const [assignees, serviceCategories] = await Promise.all([
+    taskAssignees(session, members),
+    access.canCreate ? serviceCategoryOptions(session) : Promise.resolve([]),
+  ]);
+  return { spaceId, currentUserId: session.user.id, projects, canCreate: access.canCreate, members, assignees, products, serviceCategories };
 }
 
 /** Trang 1 dự án: mục tiêu, các nhóm (Epic) kèm việc, lựa chọn cho các ô sửa. */
@@ -469,6 +498,7 @@ export async function getProjectDetail(input: { spaceId: string; id: string }): 
         planFile: {
           select: { fileName: true, fileUrl: true, fileSize: true, sheets: true, sourceUrl: true, uploadedAt: true, uploadedBy: PERSON },
         },
+        ...PROJECT_BUSINESS_SELECT,
       },
     }),
     db.space.findUniqueOrThrow({ where: { id: spaceId }, select: { key: true } }),
@@ -482,16 +512,32 @@ export async function getProjectDetail(input: { spaceId: string; id: string }): 
     ctx.project.createdById ? db.user.findUnique({ where: { id: ctx.project.createdById }, ...PERSON }) : Promise.resolve(null),
   ]);
   const planStatus = toPlanStatus(row.planStatus);
-  const [groups, availableEpics, canChangeOwnerNow, assignees] = await Promise.all([
+  const [groups, availableEpics, canChangeOwnerNow, assignees, business, serviceCategories] = await Promise.all([
     loadGroups(session, ctx, row.epics, space.key, { repoOptions, reviewer: canReview }),
     canEdit ? loadAvailableEpics(session, ctx, space.key) : Promise.resolve([]),
     canEdit ? canChangeOwner(session, ctx.project) : Promise.resolve(false),
     taskAssignees(session, members),
+    loadProjectBusiness(ctx.project.id),
+    canEdit ? serviceCategoryOptions(session) : Promise.resolve([]),
   ]);
   const review = planReviewCounts(groups);
+  const taskDone = groups.reduce((sum, g) => sum + g.done, 0);
+  const taskTotal = groups.reduce((sum, g) => sum + g.total, 0);
+  const deadlines = await projectDeadlineFacts(
+    new Map([[ctx.project.id, groups.map((g) => g.id)]]),
+    { AND: [readableWorkItemWhere(session), IN_DELIVERY] },
+  );
   return {
     id: ctx.project.id,
     spaceId,
+    projectCode: row.projectCode,
+    isInternal: row.isInternal,
+    customer: customerRefOf(row),
+    taskOpen: taskTotal - taskDone,
+    taskOverdue: deadlines.overdue.get(ctx.project.id) ?? 0,
+    nextMilestone: deadlines.milestones.get(ctx.project.id) ?? null,
+    business,
+    serviceCategories,
     name: ctx.project.name,
     visibility: toProjectVisibility(ctx.project.visibility),
     participants: projectPeopleList(row.owner, creator, row.members.map((m) => m.user)),
@@ -504,8 +550,8 @@ export async function getProjectDetail(input: { spaceId: string; id: string }): 
     planner: row.planner,
     product: row.product,
     groupCount: groups.length,
-    taskDone: groups.reduce((sum, g) => sum + g.done, 0),
-    taskTotal: groups.reduce((sum, g) => sum + g.total, 0),
+    taskDone,
+    taskTotal,
     targets: row.targets.map(toTarget),
     planStatus,
     status: toProjectStatus(ctx.project.status),
@@ -603,6 +649,7 @@ async function loadGroups(
         status: true,
         deadline: true,
         taskNumber: true,
+        taskCode: true,
         parentId: true,
         reporterId: true,
         assigneeId: true,
@@ -641,6 +688,7 @@ async function loadGroups(
         return {
           id: i.id,
           key: keyOf(spaceKey, i.taskNumber),
+          taskCode: i.taskCode,
           title: i.title,
           status: i.status,
           deadline: ymdOf(i.deadline),
@@ -679,8 +727,8 @@ async function loadGroups(
         label: groupLabel(epic.title, ctx.project.name),
         status: epic.status,
         sortOrder: link.sortOrder,
-        done: tasks.filter((t) => t.status === "DONE").length,
-        total: tasks.length,
+        // Tiến độ theo task (OGS-35): Xong / (tổng − Hủy).
+        ...(({ done, total }) => ({ done, total }))(progressByTask(tasks.map((t) => t.status))),
         tasks,
         targetIds: link.targets.map((t) => t.targetId),
         planState: toPlanItemState(epic.planState),
@@ -754,6 +802,8 @@ const createSchema = z.strictObject({
   visibility: visibilitySchema.optional(),
   /** Người tham gia (EXC-1788) — PIC + người tạo luôn được thêm. */
   memberIds: memberIdsSchema.optional(),
+  // OGS-35 PRJ-01: nội bộ, dịch vụ / kênh, mục tiêu / KPI, NMV target / ngân sách / kỳ đo (dự án không có deal).
+  ...projectBusinessShape,
 });
 
 /**
@@ -771,12 +821,16 @@ export async function createProject(input: CreateProjectInput): Promise<{ id: st
   const ownerId = data.ownerId ? await assertProjectOwner(spaceId, data.ownerId) : null;
   await assertProduct(data.productId);
   const memberIds = await resolveProjectMembers(spaceId, data.memberIds ?? [], ownerId, session.user.id);
+  const business = await projectBusinessData(data, null);
   // Dự án + nhóm chat riêng của nó (EXC-1561) ghi trong cùng 1 transaction: tạo nhóm lỗi thì dự án cũng không được tạo.
   const row = await db.$transaction(async (tx) => {
     const project = await tx.spaceProject.create({
       data: {
+        ...(business as Prisma.SpaceProjectUncheckedCreateInput),
         spaceId,
         name: data.name,
+        // Mã PRJ### (OGS-35) — bộ đếm theo space, cùng transaction (tạo lỗi thì số vẫn tăng — chỉ tăng, không trả lại).
+        projectCode: await nextProjectCode(tx, spaceId),
         startDate: data.startDate ?? null,
         endDate: data.endDate ?? null,
         ownerId,
@@ -828,6 +882,8 @@ const updateSchema = z.strictObject({
   visibility: visibilitySchema.optional(),
   /** Danh sách người tham gia MỚI (thay hết) — thiếu = giữ nguyên (vẫn thêm PIC mới nếu đổi PIC). */
   memberIds: memberIdsSchema.optional(),
+  // OGS-35 PRJ-01 — NMV / ngân sách / kỳ đo chỉ nhận khi dự án không có deal nguồn.
+  ...projectBusinessShape,
 });
 
 /**
@@ -855,6 +911,11 @@ export async function updateProject(input: UpdateProjectInput): Promise<void> {
   const newProduct = data.productId !== undefined && data.productId !== project.productId ? { id: data.productId } : null;
   const workItemOps = newName || newProduct ? await epicSyncOps(session, ctx, newName, newProduct?.id ?? null, newProduct !== null) : [];
   const memberOps = await projectMemberOps(project, data.memberIds, ownerId === undefined ? project.ownerId : ownerId);
+  const current = await db.spaceProject.findUniqueOrThrow({
+    where: { id: project.id },
+    select: { serviceCategoryId: true, measureFrom: true, measureTo: true, handoverDeal: { select: { id: true } } },
+  });
+  const business = await projectBusinessData(data, { ...current, hasSourceDeal: !!current.handoverDeal });
   await db.$transaction([
     ...memberOps,
     db.spaceProject.update({
@@ -870,6 +931,7 @@ export async function updateProject(input: UpdateProjectInput): Promise<void> {
         whatWeDo: normalizeBriefText(data.whatWeDo),
         whyWeDo: normalizeBriefText(data.whyWeDo),
         visibility: data.visibility,
+        ...business,
       },
     }),
     ...workItemOps,

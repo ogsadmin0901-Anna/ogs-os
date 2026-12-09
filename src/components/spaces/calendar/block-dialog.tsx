@@ -38,6 +38,9 @@ const STATUS_BADGE: Record<WorkItemStatus, { label: string; className: string }>
   TODO: { label: "To do", className: "border-slate-200 bg-slate-100 text-slate-700" },
   IN_PROGRESS: { label: "In progress", className: "border-blue-200 bg-blue-50 text-blue-700" },
   DONE: { label: "Done", className: "border-green-200 bg-green-50 text-green-700" },
+  IN_REVIEW: { label: "Chờ duyệt", className: "border-violet-200 bg-violet-50 text-violet-700" },
+  BLOCKED: { label: "Bị chặn", className: "border-red-200 bg-red-50 text-red-700" },
+  CANCELLED: { label: "Hủy", className: "border-slate-200 bg-slate-50 text-slate-500" },
 };
 
 function DetailRow({ label, children }: { label: string; children: ReactNode }) {

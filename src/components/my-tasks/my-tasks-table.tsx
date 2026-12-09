@@ -1,5 +1,6 @@
 "use client";
 
+import { isClosedStatus } from "@/lib/work-item-status";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { WORK_ITEM_STATUS_BADGE } from "@/lib/constants";
 import type { Ymd } from "@/lib/calendar-time";
@@ -27,7 +28,7 @@ function Empty({ label }: { label: string }) {
 
 function DeadlineCell({ entry, today }: { entry: MyWorkEntry; today: Ymd }) {
   if (!entry.deadline) return <Empty label="Chưa có hạn" />;
-  const bucket = entry.status === "DONE" ? "done" : deadlineBucket(entry.deadline, today);
+  const bucket = isClosedStatus(entry.status) ? "done" : deadlineBucket(entry.deadline, today);
   const tone = bucket === "overdue" ? "font-semibold text-red-600" : bucket === "today" ? "font-semibold text-amber-700" : "text-slate-600";
   return (
     <span

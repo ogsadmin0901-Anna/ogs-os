@@ -25,6 +25,7 @@ import {
   readableWorkItemWhere,
   WORK_ITEM_NOT_FOUND,
 } from "@/lib/authz";
+import { WORK_ITEM_STATUSES } from "@/lib/work-item-status";
 
 /**
  * Epics are WorkItems with workItemType.name = "Epic".
@@ -33,7 +34,9 @@ import {
  * xoá epic của mình (tạo / được giao / phụ trách) chỉ cần quyền "của mình".
  */
 
-const EPIC_STATUSES = new Set(["TODO", "IN_PROGRESS", "DONE"]);
+/** Epic: mọi trạng thái trừ Bị chặn (Bị chặn cần lý do — dành cho task, OGS-35). */
+const EPIC_STATUSES = new Set<string>(WORK_ITEM_STATUSES.filter((s) => s !== "BLOCKED"));
+const EPIC_OUTPUT_MAX = 5000;
 const EPIC_PRIORITIES = new Set(["HIGH", "MEDIUM", "LOW", "CRITICAL"]);
 const DESCRIPTION_MAX = 200_000;
 
@@ -219,6 +222,14 @@ export async function updateEpic(id: string, data: Record<string, unknown>) {
   if (!isDateOrderValid(startDate, endDate)) throw new ActionError("Ngày kết thúc phải sau ngày bắt đầu");
   if (startDate !== undefined) updateData.startDate = startDate;
   if (endDate !== undefined) updateData.endDate = endDate;
+  // OGS-35: đầu ra + mốc bàn giao của Epic (PIC = assigneeId).
+  if ("epicOutput" in data) {
+    const output = data.epicOutput;
+    if (output !== null && (typeof output !== "string" || output.length > EPIC_OUTPUT_MAX)) throw new ActionError(`Đầu ra tối đa ${EPIC_OUTPUT_MAX} ký tự`);
+    updateData.epicOutput = output?.trim() || null;
+  }
+  const deliveryDate = epicDate(data.deliveryDate);
+  if (deliveryDate !== undefined) updateData.deliveryDate = deliveryDate;
 
   // Người duyệt sửa Epic PO đề xuất chờ duyệt (tiêu đề, mô tả, người làm, ưu tiên, trạng thái) = Duyệt (lib/projects/plan-edit-approve.ts).
   const updated = await writeWithEditApproval(await requireAuth(), [epic.id], updateData as Record<string, unknown>, (client) =>

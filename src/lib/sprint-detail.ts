@@ -3,6 +3,7 @@
 // (work_item_sprint — chỉ đủ từ 2026-11-03). HỢP ĐỒNG server ↔ UI + phần THUẦN chia nhóm (có test). Không import server.
 
 import type { SprintHistoryStatus } from "@/lib/sprint-history";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 export interface SprintDetailItem {
   id: string;
@@ -70,8 +71,9 @@ function byDoneAtDesc(a: SprintDetailItem, b: SprintDetailItem): number {
 export function groupSprintItems(items: readonly SprintDetailItem[], sprintId: string): SprintItemGroups {
   const inSprint = items.filter((item) => item.currentSprint?.id === sprintId);
   return {
-    done: inSprint.filter((item) => item.status === "DONE").sort(byDoneAtDesc),
-    open: inSprint.filter((item) => item.status !== "DONE").sort(byKey),
+    // Hủy = đã đóng (OGS-35) → nằm nhóm đã xong, không ở nhóm chưa xong.
+    done: inSprint.filter((item) => isClosedStatus(item.status)).sort(byDoneAtDesc),
+    open: inSprint.filter((item) => !isClosedStatus(item.status)).sort(byKey),
     moved: items.filter((item) => item.currentSprint?.id !== sprintId).sort(byKey),
   };
 }

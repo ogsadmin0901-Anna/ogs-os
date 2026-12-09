@@ -1,6 +1,7 @@
 "use client";
 
-import type { DragEvent as ReactDragEvent, ReactNode } from "react";
+import { useState, type DragEvent as ReactDragEvent, type ReactNode } from "react";
+import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 import { CalendarPlus, Check, GripVertical, LoaderCircle } from "lucide-react";
 import type { WorkItemStatus } from "@prisma/client";
 import { formatBlockRange } from "@/lib/calendar-time";
@@ -13,17 +14,23 @@ import { personColor } from "./calendar-colors";
 import { MetricsBar } from "./task-metrics-line";
 import { MiniPercent } from "@/components/calendar/work-week/mini-percent";
 import { checklistPercent, subtaskPercent } from "@/lib/work-week/progress";
+import { STATUS_LABEL, SUBTASK_STATUSES } from "@/lib/work-item-status";
 
 // Các phần của popup chi tiết việc (task-detail-dialog): trạng thái (tiến độ), thời gian, checklist, lịch đã xếp.
 // Chỉ hiển thị + gọi callback; ghi / quyền ở use-task-detail + server (src/actions/calendar-tasks.ts).
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 
+/** 6 trạng thái việc (OGS-35); checklist (subtask) chỉ 3 trạng thái gốc. */
 export const STATUS_OPTIONS: ReadonlyArray<{ value: WorkItemStatus; label: string; active: string }> = [
-  { value: "TODO", label: "Cần làm", active: "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200" },
-  { value: "IN_PROGRESS", label: "Đang làm", active: "bg-blue-600 text-white shadow-sm" },
-  { value: "DONE", label: "Hoàn thành", active: "bg-emerald-600 text-white shadow-sm" },
+  { value: "TODO", label: STATUS_LABEL.TODO, active: "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200" },
+  { value: "IN_PROGRESS", label: STATUS_LABEL.IN_PROGRESS, active: "bg-blue-600 text-white shadow-sm" },
+  { value: "IN_REVIEW", label: STATUS_LABEL.IN_REVIEW, active: "bg-violet-600 text-white shadow-sm" },
+  { value: "DONE", label: STATUS_LABEL.DONE, active: "bg-emerald-600 text-white shadow-sm" },
+  { value: "BLOCKED", label: STATUS_LABEL.BLOCKED, active: "bg-red-600 text-white shadow-sm" },
+  { value: "CANCELLED", label: STATUS_LABEL.CANCELLED, active: "bg-slate-500 text-white shadow-sm" },
 ];
+const SUBTASK_OPTIONS = STATUS_OPTIONS.filter((o) => (SUBTASK_STATUSES as readonly string[]).includes(o.value));
 
 export function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
@@ -45,14 +52,21 @@ interface StatusControlProps {
   pending: boolean;
   /** Có thay đổi khác đang gửi (vd tick checklist) → tạm khoá, không nuốt cú bấm. */
   busy: boolean;
-  onChange: (status: WorkItemStatus) => void;
+  /** Checklist (subtask) → 3 trạng thái gốc; việc → 6 trạng thái. */
+  kind?: "item" | "subtask";
+  /** blockedReason có khi chọn Bị chặn (đã nhập lý do ở hộp thoại). */
+  onChange: (status: WorkItemStatus, blockedReason?: string) => void;
 }
 
-/** 3 nút trạng thái (Cần làm · Đang làm · Hoàn thành) — nút đang chọn có aria-pressed. */
-export function StatusControl({ status, disabledReason, pending, busy, onChange }: StatusControlProps) {
+/** Nút trạng thái (việc: 6 nút 2 hàng; checklist: 3 nút) — nút đang chọn có aria-pressed. Bị chặn → hỏi lý do trước. */
+export function StatusControl({ status, disabledReason, pending, busy, kind = "item", onChange }: StatusControlProps) {
+  const [askBlocked, setAskBlocked] = useState(false);
+  const options = kind === "subtask" ? SUBTASK_OPTIONS : STATUS_OPTIONS;
   return (
     <div role="group" aria-label="Trạng thái" aria-busy={busy} className="grid grid-cols-3 gap-0.5 rounded-lg bg-slate-100 p-0.5">
-      {STATUS_OPTIONS.map((option) => {
+      <BlockedReasonDialog open={askBlocked} onCancel={() => setAskBlocked(false)}
+        onConfirm={(reason) => { setAskBlocked(false); onChange("BLOCKED", reason); }} />
+      {options.map((option) => {
         const selected = option.value === status;
         return (
           <button
@@ -62,7 +76,11 @@ export function StatusControl({ status, disabledReason, pending, busy, onChange 
             aria-disabled={disabledReason ? true : undefined}
             disabled={busy && !disabledReason}
             title={disabledReason ?? undefined}
-            onClick={() => !disabledReason && !selected && onChange(option.value)}
+            onClick={() => {
+              if (disabledReason || selected) return;
+              if (option.value === "BLOCKED") setAskBlocked(true);
+              else onChange(option.value);
+            }}
             className={`inline-flex h-8 items-center justify-center gap-1 rounded-md px-2 text-[12px] font-semibold transition-colors disabled:cursor-wait ${FOCUS_RING} ${
               selected ? option.active : "text-slate-600 hover:bg-white/70 hover:text-slate-900"
             } ${disabledReason ? "cursor-not-allowed" : ""}`}

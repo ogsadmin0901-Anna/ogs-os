@@ -99,6 +99,8 @@ export interface ProjectTask {
   id: string;
   /** Mã việc, vd "EXC-312". */
   key: string;
+  /** Mã hiển thị TASK-#### (OGS-35); null = chưa đánh số → hiện `key`. */
+  taskCode?: string | null;
   title: string;
   /** Trạng thái work item (TODO | IN_PROGRESS | IN_REVIEW | DONE …). */
   status: string;
@@ -150,9 +152,52 @@ export interface ProjectEpicGroup {
   planNote: string | null;
 }
 
+/** Khách chính của dự án (OGS-35 PRJ-01) — khách gắn sớm nhất qua bảng nối OGS-61; `more` = số khách gắn thêm. */
+export interface ProjectCustomerRef {
+  id: string;
+  name: string;
+  /** Mã khách CUS### (null khi chưa có). */
+  code: string | null;
+  spaceId: string;
+  more: number;
+}
+
+/** Mốc tiếp theo = mốc bàn giao gần nhất của Epic chưa đóng (OGS-35). */
+export interface ProjectMilestoneRef {
+  epicId: string;
+  title: string;
+  date: Ymd;
+}
+
+export type ProjectChannel = "DIRECT" | "PMAX";
+
+export interface ProjectServiceCategoryRef {
+  id: string;
+  name: string;
+}
+
+/** Deal nguồn (deal đã bàn giao sang dự án — OGS-60). */
+export interface ProjectSourceDeal {
+  id: string;
+  /** Mã DEAL### (null khi deal chưa có mã). */
+  code: string | null;
+  title: string;
+  spaceId: string;
+}
+
 export interface ProjectSummary {
   id: string;
   spaceId: string;
+  /** Mã dự án PRJ### (OGS-35); null = chưa đánh số (chưa chạy file SQL). */
+  projectCode: string | null;
+  /** Dự án nội bộ — không gắn khách. */
+  isInternal: boolean;
+  /** Khách chính; null = chưa gắn khách. */
+  customer: ProjectCustomerRef | null;
+  /** Việc chưa đóng (không Xong / Hủy) / chưa đóng mà quá hạn. */
+  taskOpen: number;
+  taskOverdue: number;
+  nextMilestone: ProjectMilestoneRef | null;
   name: string;
   /** Ai được xem (EXC-1788): PUBLIC = mọi thành viên space; PRIVATE = người liên quan (hiện biểu tượng khoá). */
   visibility: ProjectVisibility;
@@ -166,6 +211,7 @@ export interface ProjectSummary {
   groupCount: number;
   /** Id các epic xem được của dự án (chỉ danh sách dự án — Timeline nhóm theo dự án). */
   epicIds?: string[];
+  /** Tiến độ theo task (OGS-35): taskDone / taskTotal, taskTotal = tổng việc − Hủy. */
   taskDone: number;
   taskTotal: number;
   targets: ProjectTarget[];
@@ -203,6 +249,8 @@ export interface ProjectListData {
   /** Người giao được ở ô Người làm trên dòng việc — như Timeline: members + ADMIN đang xem mà không là thành viên. */
   assignees: ProjectPerson[];
   products: ProjectProductRef[];
+  /** Dịch vụ chọn được ở hộp "Tạo dự án" (OGS-35; [] khi không tạo được). */
+  serviceCategories: ProjectServiceCategoryRef[];
 }
 
 // ---------- Tab Check-in / Learnings / Discovery của trang dự án (EXC-1401) ----------
@@ -431,7 +479,38 @@ export interface AvailableEpic {
   title: string;
 }
 
+/** Thông tin kinh doanh của dự án (OGS-35 PRJ-01) — Tổng quan dự án. */
+export interface ProjectBusinessInfo {
+  sourceDeal: ProjectSourceDeal | null;
+  serviceCategory: ProjectServiceCategoryRef | null;
+  channel: ProjectChannel | null;
+  goalKpi: string | null;
+  /** Có deal nguồn → 4 trường dưới lấy từ deal lúc bàn giao (chỉ xem); không có deal → nhập trực tiếp. */
+  nmvTarget: number | null;
+  approvedBudget: number | null;
+  budgetCurrency: string | null;
+  measureFrom: Ymd | null;
+  measureTo: Ymd | null;
+}
+
+/** Trường dự án sửa được ở hộp Tạo / Sửa (OGS-35). Thiếu = giữ nguyên. */
+export interface ProjectBusinessInput {
+  isInternal?: boolean;
+  serviceCategoryId?: string | null;
+  channel?: ProjectChannel | null;
+  goalKpi?: string | null;
+  /** 5 trường dưới chỉ nhận khi dự án KHÔNG có deal nguồn. */
+  nmvTarget?: number | null;
+  approvedBudget?: number | null;
+  budgetCurrency?: string | null;
+  measureFrom?: Ymd | null;
+  measureTo?: Ymd | null;
+}
+
 export interface ProjectDetail extends ProjectSummary {
+  business: ProjectBusinessInfo;
+  /** Dịch vụ chọn được (danh mục Service Category đang dùng của các space CRM người xem thấy). */
+  serviceCategories: ProjectServiceCategoryRef[];
   /** Người trong dự án để hiện (EXC-1788): PIC, người tạo, rồi người tham gia đã lưu (cũ trước) — khớp hộp "Sửa". */
   participants: ProjectPerson[];
   goalNote: string;
@@ -474,7 +553,7 @@ export interface ProjectGroupsData {
 
 // ---------- Đầu vào server action (src/actions/projects.ts) ----------
 
-export interface CreateProjectInput {
+export interface CreateProjectInput extends ProjectBusinessInput {
   spaceId: string;
   name: string;
   startDate?: Ymd | null;
@@ -488,7 +567,7 @@ export interface CreateProjectInput {
   memberIds?: string[];
 }
 
-export interface UpdateProjectInput {
+export interface UpdateProjectInput extends ProjectBusinessInput {
   id: string;
   name?: string;
   startDate?: Ymd | null;

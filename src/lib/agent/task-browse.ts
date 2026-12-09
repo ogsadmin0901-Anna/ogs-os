@@ -2,7 +2,7 @@
 // gì", "việc của Huy đang làm", "tìm US có chữ QR". Quyền xem như người thật (readableWorkItemWhere): bot toàn quyền (ADMIN) thấy mọi
 // space, bot khác chỉ space mình là thành viên. THUẦN — có test (task-browse.test.ts).
 
-export const BROWSE_STATUSES = ["TODO", "IN_PROGRESS", "DONE"] as const;
+export const BROWSE_STATUSES = ["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE", "BLOCKED", "CANCELLED"] as const;
 export type BrowseStatus = (typeof BROWSE_STATUSES)[number];
 
 export const BROWSE_LIMIT_DEFAULT = 20;

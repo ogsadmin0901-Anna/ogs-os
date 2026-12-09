@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { dueWaitingReminderKey, runWaitingReminder } from "@/lib/waiting/waiting-reminder";
+import { claimReminderSweep, sendDueTaskReminders } from "@/lib/work-item-reminder";
 import { requireAuth } from "@/lib/require-auth";
 import { auth, signOut } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -57,6 +58,8 @@ export default async function DashboardLayout({
   if (!authzSession) redirect("/login");
   const reminderKey = await dueWaitingReminderKey(dbUser.id).catch(() => null);
   if (reminderKey) after(() => runWaitingReminder(authzSession, reminderKey));
+  // Nhắc việc tới giờ (OGS-35): lần tải trang bất kỳ quét chung (tối đa 1 lần / phút) — lib/work-item-reminder.ts.
+  if (claimReminderSweep()) after(() => sendDueTaskReminders());
 
   // Quyền theo PERMISSION (RBAC): mục built-in có `perm` chỉ hiện khi có quyền đó (admin có mọi key).
   const [permKeyList, isAdmin] = await Promise.all([getMyPermissionKeys(session.user.id!), isAdminUser(session.user.id!)]);

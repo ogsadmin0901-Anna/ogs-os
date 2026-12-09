@@ -429,7 +429,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "setCalendarTaskStatus",
   "kind": "write",
   "doc": "Đổi trạng thái (tiến độ) của việc hoặc tick / bỏ tick 1 mục checklist (subtask: DONE ↔ TODO). Work item đi qua updateWorkItem → giữ nguyên lịch sử thay đổi, đồng bộ Bug liên kết, automation, SLA, thông báo. Trả lại chi tiết mới của việc đang xem (`view`, mặc định chính việc vừa đổi).",
-  "params": "input: { task: { kind: 'item' | 'subtask'; id: string }; status: 'IN_PROGRESS' | 'TODO' | 'DONE'; view?: undefined | { kind: 'item' | 'subtask'; id: string } }"
+  "params": "input: { task: { kind: 'item' | 'subtask'; id: string }; status: 'IN_PROGRESS' | 'TODO' | 'DONE' | 'IN_REVIEW' | 'BLOCKED' | 'CANCELLED'; blockedReason?: undefined | string; view?: undefined | { kind: 'item' | 'subtask'; id: string } }"
  },
  {
   "id": "ceo-overview#getCeoOverview",
@@ -685,7 +685,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "createCampaign",
   "kind": "write",
   "doc": "",
-  "params": "data: { spaceId: string; } & { name: string; description?: string | null | undefined; status?: 'DONE' | 'PLANNED' | 'RUNNING' | 'CANCELLED' | undefined; startDate?: string | null | undefined; endDate?: string | null | undefined; ownerId?: string | null | undefined; }"
+  "params": "data: { spaceId: string; } & { name: string; description?: string | null | undefined; status?: 'DONE' | 'CANCELLED' | 'PLANNED' | 'RUNNING' | undefined; startDate?: string | null | undefined; endDate?: string | null | undefined; ownerId?: string | null | undefined; }"
  },
  {
   "id": "crm-campaign#updateCampaign",
@@ -693,7 +693,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "updateCampaign",
   "kind": "write",
   "doc": "",
-  "params": "campaignId: string, data: { name?: undefined | string; description?: undefined | null | string; status?: undefined | 'DONE' | 'PLANNED' | 'RUNNING' | 'CANCELLED'; startDate?: undefined | null | string; endDate?: undefined | null | string; ownerId?: undefined | null | string }"
+  "params": "campaignId: string, data: { name?: undefined | string; description?: undefined | null | string; status?: undefined | 'DONE' | 'CANCELLED' | 'PLANNED' | 'RUNNING'; startDate?: undefined | null | string; endDate?: undefined | null | string; ownerId?: undefined | null | string }"
  },
  {
   "id": "crm-campaign#deleteCampaign",
@@ -1005,7 +1005,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "createCustomerContact",
   "kind": "write",
   "doc": "Thêm đầu mối. Đặt làm chính → đầu mối chính cũ tự bỏ chính. Trả danh sách mới.",
-  "params": "customerId: string, data: { fullName: string; title?: undefined | null | string; company?: undefined | null | string; role?: undefined | null | '' | 'DECISION' | 'OPERATION' | 'ACCOUNTING'; email?: undefined | null | string; phone?: undefined | null | string; channel?: undefined | null | '' | 'EMAIL' | 'PHONE' | 'ZALO' | 'OTHER'; isPrimary?: undefined | false | true; isActive?: undefined | false | true }"
+  "params": "customerId: string, data: { fullName: string; title?: undefined | null | string; company?: undefined | null | string; role?: undefined | null | '' | 'DECISION' | 'OPERATION' | 'ACCOUNTING'; email?: undefined | null | string; phone?: undefined | null | string; channel?: undefined | null | '' | 'EMAIL' | 'OTHER' | 'PHONE' | 'ZALO'; isPrimary?: undefined | false | true; isActive?: undefined | false | true }"
  },
  {
   "id": "crm-customer-info#updateCustomerContact",
@@ -1013,7 +1013,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "updateCustomerContact",
   "kind": "write",
   "doc": "Sửa đầu mối (gửi đủ form). Đặt làm chính → đầu mối chính cũ tự bỏ chính.",
-  "params": "contactId: string, data: { fullName: string; title?: undefined | null | string; company?: undefined | null | string; role?: undefined | null | '' | 'DECISION' | 'OPERATION' | 'ACCOUNTING'; email?: undefined | null | string; phone?: undefined | null | string; channel?: undefined | null | '' | 'EMAIL' | 'PHONE' | 'ZALO' | 'OTHER'; isPrimary?: undefined | false | true; isActive?: undefined | false | true }"
+  "params": "contactId: string, data: { fullName: string; title?: undefined | null | string; company?: undefined | null | string; role?: undefined | null | '' | 'DECISION' | 'OPERATION' | 'ACCOUNTING'; email?: undefined | null | string; phone?: undefined | null | string; channel?: undefined | null | '' | 'EMAIL' | 'OTHER' | 'PHONE' | 'ZALO'; isPrimary?: undefined | false | true; isActive?: undefined | false | true }"
  },
  {
   "id": "crm-customer-info#deleteCustomerContact",
@@ -1204,7 +1204,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "module": "crm-customer-work",
   "name": "searchCustomerLinkableTasks",
   "kind": "read",
-  "doc": "Tìm task theo mã (vd \"OGS-55\" — cả task ở Backlog) hoặc tiêu đề, trong các space người dùng xem được. Kết quả đánh dấu task đã gắn.",
+  "doc": "Tìm task theo mã TASK-#### (vd \"TASK-0042\"), mã cũ (vd \"OGS-55\" — cả task ở Backlog) hoặc tiêu đề, trong các space người dùng xem được. Kết quả đánh dấu task đã gắn.",
   "params": "spaceId: string, customerId: string, query: string"
  },
  {
@@ -1252,8 +1252,8 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "module": "crm-customer-work",
   "name": "setCustomerTaskStatus",
   "kind": "write",
-  "doc": "Đổi trạng thái task gốc — gọi updateWorkItem (kiểm quyền sửa ở space gốc, ghi lịch sử, Backlog thấy ngay).",
-  "params": "spaceId: string, customerId: string, workItemId: string, status: string"
+  "doc": "Đổi trạng thái task gốc — gọi updateWorkItem (kiểm quyền sửa ở space gốc, ghi lịch sử, Board / Backlog thấy ngay). updateWorkItem kiểm điều kiện trạng thái đích (OGS-35): PIC, lý do khi Bị chặn (`blockedReason`), minh chứng khi Xong.",
+  "params": "spaceId: string, customerId: string, workItemId: string, status: string, blockedReason?: undefined | string"
  },
  {
   "id": "crm-customer-work#setCustomerTaskDeadline",
@@ -1277,7 +1277,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "createCustomerTask",
   "kind": "write",
   "doc": "Tạo task (form chuẩn: loại User Story / Task, tên, mô tả, người làm, hạn ngày giờ) và gắn luôn khách. Không chọn dự án = task follow up chỉ gắn khách (không sinh dự án). Kiểm quyền tạo ở space gốc trước (planCustomerTask); task + dòng nối ghi CÙNG MỘT GIAO DỊCH (OGS-65).",
-  "params": "spaceId: string, customerId: string, input: { typeId: string; title: string; description?: undefined | string; assigneeId?: undefined | string; projectId?: undefined | string; epicId?: undefined | string; targetSpaceId?: undefined | string; deadlineAt?: undefined | string }"
+  "params": "spaceId: string, customerId: string, input: { typeId: string; title: string; description?: undefined | string; assigneeId?: undefined | string; projectId?: undefined | string; epicId?: undefined | string; targetSpaceId?: undefined | string; deadlineAt?: undefined | string; status?: undefined | string; priority?: undefined | string; estimate?: undefined | number; collaboratorIds?: undefined | string[]; reviewerId?: undefined | string; inputLinks?: undefined | string[]; resultLinks?: undefined | string[]; blockedReason?: undefined | string; remindUserIds?: undefined | string[]; remindAt?: undefined | string }"
  },
  {
   "id": "crm-deal-import#previewDealImport",
@@ -1333,7 +1333,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "getLeadReport",
   "kind": "read",
   "doc": "",
-  "params": "spaceId: string, filters: { year: number; period: 'year' | 'q1' | 'q2' | 'q3' | 'q4' | 'm6' | 'm4' | 'm1' | 'm2' | 'm3' | 'm5' | 'm7' | 'm8' | 'm9' | 'm10' | 'm11' | 'm12'; granularity: 'week' | 'month'; productIds: string[]; sourceIds: string[]; leadByIds: string[] }"
+  "params": "spaceId: string, filters: { year: number; period: 'year' | 'q1' | 'q2' | 'q3' | 'q4' | 'm6' | 'm4' | 'm1' | 'm2' | 'm3' | 'm5' | 'm10' | 'm7' | 'm8' | 'm9' | 'm11' | 'm12'; granularity: 'week' | 'month'; productIds: string[]; sourceIds: string[]; leadByIds: string[] }"
  },
  {
   "id": "crm-lead-report#getLeadSegmentDeals",
@@ -1341,7 +1341,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "getLeadSegmentDeals",
   "kind": "read",
   "doc": "",
-  "params": "spaceId: string, filters: { year: number; period: 'year' | 'q1' | 'q2' | 'q3' | 'q4' | 'm6' | 'm4' | 'm1' | 'm2' | 'm3' | 'm5' | 'm7' | 'm8' | 'm9' | 'm10' | 'm11' | 'm12'; granularity: 'week' | 'month'; productIds: string[]; sourceIds: string[]; leadByIds: string[] }, segment: { bucket: string; kind: 'source' | 'phase' | 'person'; key: string; part?: undefined | 'open' | 'all' | 'won' }"
+  "params": "spaceId: string, filters: { year: number; period: 'year' | 'q1' | 'q2' | 'q3' | 'q4' | 'm6' | 'm4' | 'm1' | 'm2' | 'm3' | 'm5' | 'm10' | 'm7' | 'm8' | 'm9' | 'm11' | 'm12'; granularity: 'week' | 'month'; productIds: string[]; sourceIds: string[]; leadByIds: string[] }, segment: { bucket: string; kind: 'source' | 'phase' | 'person'; key: string; part?: undefined | 'open' | 'all' | 'won' }"
  },
  {
   "id": "crm-leads#getLeadOptions",
@@ -1981,7 +1981,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "updateFeedback",
   "kind": "write",
   "doc": "Cập nhật feedback. Chuyển sang APPROVED = tự đưa vào Backlog (tạo work item nếu chưa có). Trả về mã work item vừa tạo (nếu có) để UI báo.",
-  "params": "id: string, data: { title?: undefined | string; description?: undefined | null | string; feedbackType?: undefined | 'US' | 'BUG' | 'IDEA'; status?: undefined | 'NEW' | 'REVIEWING' | 'DISCOVERY' | 'APPROVED' | 'REJECTED'; reach?: undefined | number; impact?: undefined | number; effort?: undefined | number; assigneeId?: undefined | null | string; productId?: undefined | null | string; projectId?: undefined | null | string; epicId?: undefined | null | string; sprintId?: undefined | null | string; category?: undefined | null | string; targetMonth?: undefined | null | string }"
+  "params": "id: string, data: { title?: undefined | string; description?: undefined | null | string; feedbackType?: undefined | 'US' | 'BUG' | 'IDEA'; status?: undefined | 'NEW' | 'DISCOVERY' | 'REVIEWING' | 'APPROVED' | 'REJECTED'; reach?: undefined | number; impact?: undefined | number; effort?: undefined | number; assigneeId?: undefined | null | string; productId?: undefined | null | string; projectId?: undefined | null | string; epicId?: undefined | null | string; sprintId?: undefined | null | string; category?: undefined | null | string; targetMonth?: undefined | null | string }"
  },
  {
   "id": "feedback#getFeedbackEpics",
@@ -2293,7 +2293,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "setMeetingStatus",
   "kind": "write",
   "doc": "",
-  "params": "input: { meetingId: string; status: 'CANCELLED' | 'SCHEDULED' | 'COMPLETED'; conclusion?: undefined | string }"
+  "params": "input: { meetingId: string; status: 'CANCELLED' | 'COMPLETED' | 'SCHEDULED'; conclusion?: undefined | string }"
  },
  {
   "id": "goal-meetings#createActionItem",
@@ -2861,7 +2861,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "createProject",
   "kind": "write",
   "doc": "Tạo dự án TRỐNG (không mẫu, không tạo sẵn nhóm việc) — thêm nhóm việc sau bằng addProjectGroup / linkProjectEpic. Kèm 1 nhóm chat riêng của dự án (EXC-1561, actions/project-chat.ts).",
-  "params": "input: { spaceId: string; name: string; startDate?: undefined | null | string; endDate?: undefined | null | string; ownerId?: undefined | null | string; productId?: undefined | null | string; goalNote?: undefined | string; visibility?: undefined | 'PUBLIC' | 'PRIVATE'; memberIds?: undefined | string[] }"
+  "params": "input: { spaceId: string; name: string; startDate?: undefined | null | string; endDate?: undefined | null | string; ownerId?: undefined | null | string; productId?: undefined | null | string; goalNote?: undefined | string; visibility?: undefined | 'PUBLIC' | 'PRIVATE'; memberIds?: undefined | string[]; isInternal?: undefined | false | true; serviceCategoryId?: undefined | null | string; channel?: undefined | null | 'DIRECT' | 'PMAX'; goalKpi?: undefined | null | string; nmvTarget?: undefined | null | number; approvedBudget?: undefined | null | number; budgetCurrency?: undefined | null | string; measureFrom?: undefined | null | string; measureTo?: undefined | null | string }"
  },
  {
   "id": "projects#updateProject",
@@ -2869,7 +2869,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "updateProject",
   "kind": "write",
   "doc": "Sửa dự án. Đổi tên → epic nhóm còn đuôi tên cũ đổi theo; đổi sản phẩm → epic nhóm + việc đang theo sản phẩm cũ của dự án đổi sang sản phẩm mới. Chỉ đổi epic / việc người sửa SỬA được (quyền \"của người khác\", hoặc \"của mình\" + là chủ) — cùng 1 transaction với dự án.",
-  "params": "input: { id: string; name?: undefined | string; startDate?: undefined | null | string; endDate?: undefined | null | string; ownerId?: undefined | null | string; plannerId?: undefined | null | string; productId?: undefined | null | string; goalNote?: undefined | string; whatWeDo?: undefined | null | string; whyWeDo?: undefined | null | string; visibility?: undefined | 'PUBLIC' | 'PRIVATE'; memberIds?: undefined | string[] }"
+  "params": "input: { id: string; name?: undefined | string; startDate?: undefined | null | string; endDate?: undefined | null | string; ownerId?: undefined | null | string; plannerId?: undefined | null | string; productId?: undefined | null | string; goalNote?: undefined | string; whatWeDo?: undefined | null | string; whyWeDo?: undefined | null | string; visibility?: undefined | 'PUBLIC' | 'PRIVATE'; memberIds?: undefined | string[]; isInternal?: undefined | false | true; serviceCategoryId?: undefined | null | string; channel?: undefined | null | 'DIRECT' | 'PMAX'; goalKpi?: undefined | null | string; nmvTarget?: undefined | null | number; approvedBudget?: undefined | null | number; budgetCurrency?: undefined | null | string; measureFrom?: undefined | null | string; measureTo?: undefined | null | string }"
  },
  {
   "id": "projects#removeProjectMember",
@@ -2997,7 +2997,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "quickCreateWorkItem",
   "kind": "write",
   "doc": "Tạo User Story / Task (không Epic; có Sprint thì vào sprint đó, không thì vào Backlog) rồi trả mã để báo \"Đã tạo <mã>\".",
-  "params": "input: { spaceId: string; typeId: string; title: string; description?: undefined | string; assigneeId?: undefined | string; sprintId?: undefined | string; startDate?: undefined | string; projectId?: undefined | string; epicId?: undefined | string }"
+  "params": "input: { spaceId: string; typeId: string; title: string; description?: undefined | string; assigneeId?: undefined | string; sprintId?: undefined | string; startDate?: undefined | string; projectId?: undefined | string; epicId?: undefined | string; status?: undefined | string; priority?: undefined | string; deadline?: undefined | string; estimate?: undefined | number; collaboratorIds?: undefined | string[]; reviewerId?: undefined | string; inputLinks?: undefined | string[]; resultLinks?: undefined | string[]; blockedReason?: undefined | string; remindUserIds?: undefined | string[]; remindAt?: undefined | string }"
  },
  {
   "id": "quick-create#getQuickCreateMenu",
@@ -3229,7 +3229,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "updateSpaceMenu",
   "kind": "write",
   "doc": "Lưu cấu hình menu của space. Mã mục lạ / ẩn Settings → ActionError.",
-  "params": "spaceId: string, input: { order: 'settings' | 'search' | 'sprints' | 'releases' | 'projects' | 'customers' | 'campaigns' | 'sheets' | 'backlog' | 'discovery' | 'timeline' | 'roadmap' | 'feedback' | 'pipeline' | 'dashboard'[]; hidden: 'settings' | 'search' | 'sprints' | 'releases' | 'projects' | 'customers' | 'campaigns' | 'sheets' | 'backlog' | 'discovery' | 'timeline' | 'roadmap' | 'feedback' | 'pipeline' | 'dashboard'[] }"
+  "params": "spaceId: string, input: { order: 'search' | 'sprints' | 'releases' | 'projects' | 'customers' | 'campaigns' | 'sheets' | 'settings' | 'backlog' | 'board' | 'discovery' | 'timeline' | 'roadmap' | 'feedback' | 'pipeline' | 'dashboard'[]; hidden: 'search' | 'sprints' | 'releases' | 'projects' | 'customers' | 'campaigns' | 'sheets' | 'settings' | 'backlog' | 'board' | 'discovery' | 'timeline' | 'roadmap' | 'feedback' | 'pipeline' | 'dashboard'[] }"
  },
  {
   "id": "spaces#getSpaces",
@@ -3293,7 +3293,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "createWorkItemType",
   "kind": "write",
   "doc": "",
-  "params": "data: { spaceId: string; name: string; icon: string; color: string; workflowStatuses?: undefined | null | string }"
+  "params": "data: { spaceId: string; name: string; icon: string; color: string; workflowStatuses?: undefined | null | string; requireEvidence?: undefined | false | true }"
  },
  {
   "id": "spaces#updateWorkItemType",
@@ -3301,7 +3301,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "updateWorkItemType",
   "kind": "write",
   "doc": "",
-  "params": "id: string, data: { name?: undefined | string; icon?: undefined | string; color?: undefined | string; workflowStatuses?: undefined | null | string }"
+  "params": "id: string, data: { name?: undefined | string; icon?: undefined | string; color?: undefined | string; workflowStatuses?: undefined | null | string; requireEvidence?: undefined | false | true }"
  },
  {
   "id": "spaces#deleteWorkItemType",
@@ -3573,7 +3573,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "updateTimeBlock",
   "kind": "write",
   "doc": "Sửa 1 phần sự kiện (kéo / đổi giờ / sửa nội dung / màu / người tham gia / đổi việc gắn). Được sửa: chủ lịch, người tạo. Khoảng giờ kiểm sau khi ghép với giá trị hiện tại.",
-  "params": "id: string, patch: { title?: undefined | string; productId?: undefined | null | string; workItemId?: undefined | null | string; subtaskId?: undefined | null | string; notes?: undefined | null | string; attendeeIds?: undefined | string[]; color?: undefined | null | 'blue' | 'emerald' | 'violet' | 'rose' | 'cyan' | 'orange' | 'fuchsia' | 'teal' | 'indigo' | 'pink' | 'lime' | 'slate'; startAt?: undefined | string; endAt?: undefined | string; googleMeet?: undefined | false | true }"
+  "params": "id: string, patch: { title?: undefined | string; productId?: undefined | null | string; workItemId?: undefined | null | string; subtaskId?: undefined | null | string; color?: undefined | null | 'blue' | 'emerald' | 'violet' | 'rose' | 'cyan' | 'orange' | 'fuchsia' | 'teal' | 'indigo' | 'pink' | 'lime' | 'slate'; notes?: undefined | null | string; startAt?: undefined | string; endAt?: undefined | string; attendeeIds?: undefined | string[]; googleMeet?: undefined | false | true }"
  },
  {
   "id": "time-blocks#deleteTimeBlock",
@@ -3885,7 +3885,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "createWorkItem",
   "kind": "write",
   "doc": "Tạo việc: data = { title, spaceId, typeId (id loại việc — spaces#getWorkItemTypes), assigneeId, deadline, description… }.",
-  "params": "data: { title: string; description?: undefined | string; typeId?: undefined | string; status?: undefined | string; priority?: undefined | string; points?: undefined | number; parentId?: undefined | string; assigneeId?: undefined | string; managerId?: undefined | null | string; spaceId?: undefined | string; sprintId?: undefined | string; estimate?: undefined | number; deadline?: undefined | string; deadlineAt?: undefined | null | string | Date; startDate?: undefined | string; endDate?: undefined | string; productId?: undefined | string; dealValue?: undefined | number; currency?: undefined | string; probability?: undefined | number; stageId?: undefined | string; customerId?: undefined | string; profit?: undefined | null | number; leadSourceId?: undefined | string; leadById?: undefined | string; referrerName?: undefined | null | string; leadDate?: undefined | string; serviceCategoryId?: undefined | null | string; channel?: undefined | null | '' | 'DIRECT' | 'PMAX'; expectedCloseDate?: undefined | null | string; followUpDate?: undefined | null | string; nextAction?: undefined | null | string; quoteUrl?: undefined | null | string; quoteVersion?: undefined | null | string; lossReason?: undefined | null | string; nmvTarget?: undefined | null | number; approvedBudget?: undefined | null | number; measureFrom?: undefined | null | string; measureTo?: undefined | null | string }"
+  "params": "data: CreateWorkItemData"
  },
  {
   "id": "work-items#updateWorkItem",

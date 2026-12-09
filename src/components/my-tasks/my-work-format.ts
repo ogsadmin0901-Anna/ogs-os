@@ -30,6 +30,9 @@ export const STATUS_LABEL: Record<WorkItemStatus, string> = {
   TODO: "Cần làm",
   IN_PROGRESS: "Đang làm",
   DONE: "Hoàn thành",
+  IN_REVIEW: "Chờ duyệt",
+  BLOCKED: "Bị chặn",
+  CANCELLED: "Hủy",
 };
 
 /** Cùng nhãn với dòng Discovery / Backlog (PriorityGlyph). */

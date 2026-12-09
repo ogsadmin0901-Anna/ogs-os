@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import type { EditFocus } from "./project-edit-dialog";
 import { ProjectCheckInStatus } from "./project-status";
 import { useProjectAction } from "./use-project-action";
+import { ProjectCodeTag } from "./project-prj-facts";
 import { CARD, DANGER_GHOST_BUTTON, FOCUS, GHOST_BUTTON, PersonAvatar, ProgressBar, projectsHref } from "./project-ui";
 
 // Đầu trang dự án: quay lại danh sách, tên + viên trạng thái check-in kèm ngày check-in gần nhất (EXC-1401 — viên trạng thái plan của
@@ -99,7 +100,14 @@ export function ProjectHeader({ detail, onEdit }: { detail: ProjectDetail; onEdi
         )}
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <h2 className="min-w-0 break-words text-[20px] font-semibold leading-snug text-slate-900">{detail.name}</h2>
+        <h2 className="min-w-0 break-words text-[20px] font-semibold leading-snug text-slate-900">
+          {detail.projectCode && (
+            <>
+              <ProjectCodeTag code={detail.projectCode} className="inline-block -translate-y-0.5 text-[12px]" />{" "}
+            </>
+          )}
+          {detail.name}
+        </h2>
         {detail.visibility === "PRIVATE" && (
           <span
             data-project-private
@@ -189,7 +197,7 @@ export function ProjectHeader({ detail, onEdit }: { detail: ProjectDetail; onEdi
           ) : (
             <>
               <span className="font-semibold text-slate-900">{detail.taskDone}</span>/{detail.taskTotal} việc xong
-              <span className="text-slate-500"> · {pct}%</span>
+              <span className="text-slate-500"> · {pct}% theo task</span>
             </>
           )}
         </p>

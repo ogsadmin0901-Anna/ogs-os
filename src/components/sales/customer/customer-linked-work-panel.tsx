@@ -18,6 +18,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Avatar } from "@/components/sales/customer/customer-ui";
 import { BTN_OUTLINE, BTN_SOLID, CARD, FOCUS_RING } from "@/components/sales/customer/customer-styles";
 import { CreateCustomerTaskDialog, LinkProjectDialog, LinkTaskDialog } from "@/components/sales/customer/customer-linked-work-dialogs";
+import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 import { projectHref, TASK_STATUS_DOT, TASK_STATUSES, taskStatusLabel, taskStatusTone, workItemHref } from "@/components/projects/project-ui";
 import {
   getCustomerWork,
@@ -42,6 +43,8 @@ import {
   toVnDateTimeInput,
   type CustomerWorkFilter,
 } from "@/lib/crm/customer-work-model";
+import { isClosedStatus } from "@/lib/work-item-status";
+import { LEGACY_CODE_LABEL } from "@/lib/work-item-task-code";
 import { cn } from "@/lib/utils";
 
 /** Làm mới mốc "bây giờ" của bộ lọc / tô đỏ quá hạn mỗi phút. */
@@ -367,16 +370,23 @@ function TaskRow({
   onUnlink?: () => void;
 }) {
   const [savingStatus, setSavingStatus] = useState(false);
-  const overdue = task.due !== null && task.status !== "DONE" && new Date(task.due).getTime() < now.getTime();
+  const [askBlocked, setAskBlocked] = useState(false);
+  // Đã đóng (Xong / Hủy) thì không tính quá hạn (OGS-35).
+  const overdue = task.due !== null && !isClosedStatus(task.status) && new Date(task.due).getTime() < now.getTime();
   const href = workItemHref(task.spaceId, task.id);
 
-  const changeStatus = async (next: string) => {
+  const changeStatus = async (next: string, blockedReason?: string) => {
     if (next === task.status || savingStatus) return;
+    // Bị chặn: hỏi lý do (bắt buộc) trước khi lưu — máy chủ vẫn kiểm.
+    if (next === "BLOCKED" && blockedReason === undefined) {
+      setAskBlocked(true);
+      return;
+    }
     const prev = task.status;
     onPatch(task.id, { status: next as CustomerWorkTask["status"] });
     setSavingStatus(true);
     try {
-      const saved = await setCustomerTaskStatus(spaceId, customerId, task.id, next);
+      const saved = await setCustomerTaskStatus(spaceId, customerId, task.id, next, blockedReason);
       onPatch(task.id, { status: saved });
       toast.success(`${task.code || "Task"}: ${taskStatusLabel(saved)}`);
     } catch (err) {
@@ -390,7 +400,11 @@ function TaskRow({
   return (
     <tr className="hover:bg-slate-50/60">
       <td className={cn(TD, "whitespace-nowrap")}>
-        <Link href={href} title="Mở bản gốc" className={`font-semibold text-blue-700 hover:underline ${FOCUS_RING}`}>
+        <Link
+          href={href}
+          title={task.legacyCode && task.legacyCode !== task.code ? `Mở bản gốc · ${LEGACY_CODE_LABEL}: ${task.legacyCode}` : "Mở bản gốc"}
+          className={`font-semibold text-blue-700 hover:underline ${FOCUS_RING}`}
+        >
           {task.code || "Mở"}
         </Link>
       </td>
@@ -410,6 +424,14 @@ function TaskRow({
         <DeadlineCell task={task} overdue={overdue} spaceId={spaceId} customerId={customerId} onPatch={onPatch} />
       </td>
       <td className={TD}>
+        <BlockedReasonDialog
+          open={askBlocked}
+          onCancel={() => setAskBlocked(false)}
+          onConfirm={(reason) => {
+            setAskBlocked(false);
+            void changeStatus("BLOCKED", reason);
+          }}
+        />
         {task.canEdit ? (
           <CustomSelect
             value={task.status}

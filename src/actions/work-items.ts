@@ -75,6 +75,9 @@ import {
 } from "@/lib/projects/plan-edit-approve";
 // Số id tối đa của 1 thao tác backlog (bulk / kéo thả / sắp xếp) — dùng chung với xoá nhiều việc.
 import { BACKLOG_IDS_MAX } from "@/lib/backlog-limits";
+import { assertSpaceMemberIds, assertStatusGate, statusGateErrorOf } from "@/lib/work-item-status-gate";
+import { isClosedStatus } from "@/lib/work-item-status";
+import { nextBlockedReason, patchTouchesStatusGate } from "@/lib/work-item-status-model";
 
 // Quyền: docs/AUTHZ.md. Mọi action kiểm quyền bằng @/lib/authz ngay sau requireAuth(), input client đi qua whitelist
 // zod (@/lib/validations/work-item) — không spread input vào Prisma, mọi FK phải thuộc đúng space của item.
@@ -404,6 +407,13 @@ async function workItemUpdateData(
   const dealFields = await dealUpdatePatch(db, item.id, spaceId, patch, { stageId, assigneeId, typeId });
   const managerId = await managerOfPatch(session, item, patch, assigneeId);
   const riskFlag = await riskFlagData(item.id, patch);
+  const [collaboratorIds, remindUserIds, reviewerId] = await Promise.all([
+    assertSpaceMemberIds(spaceId, patch.collaboratorIds, "Người phối hợp"),
+    assertSpaceMemberIds(spaceId, patch.remindUserIds, "Người được nhắc"),
+    assertOptionalSpaceMemberUser(spaceId, patch.reviewerId, "Người duyệt"),
+  ]);
+  // Đổi giờ nhắc / người nhắc → nhắc lại theo giờ mới (lib/work-item-reminder.ts).
+  const remindReset = patch.remindAt !== undefined || patch.remindUserIds !== undefined ? { remindSentAt: null } : {};
   // Liệt kê TƯỜNG MINH (patch đã qua whitelist zod; FK / người đã kiểm cùng space ở trên).
   return {
     title: patch.title === undefined ? undefined : normalizeWorkItemTitle(patch.title),
@@ -421,6 +431,11 @@ async function workItemUpdateData(
     ...dealFields,
     severity: patch.severity, environment: patch.environment, stepsToReproduce: patch.stepsToReproduce,
     rootCause: patch.rootCause, solution: patch.solution, expectedSolveDate: patch.expectedSolveDate,
+    // OGS-35 — blockedReason ghi ở updateWorkItem (phụ thuộc trạng thái sau khi lưu).
+    collaboratorIds, remindUserIds, reviewerId, ...remindReset,
+    inputLinks: patch.inputLinks, resultLinks: patch.resultLinks, remindAt: patch.remindAt,
+    epicOutput: patch.epicOutput === undefined ? undefined : patch.epicOutput?.trim() || null,
+    deliveryDate: patch.deliveryDate,
   };
 }
 
@@ -497,9 +512,24 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
   // Giá trị cũ cho activity log + intake (đọc SAU khi đã kiểm quyền).
   const current = await db.workItem.findUnique({
     where: { id: target.id },
-    select: { intake: true, status: true, priority: true, assigneeId: true, reporterId: true, managerId: true, parentId: true, sprintId: true, estimate: true, deadline: true, points: true, title: true, stageId: true, rootCause: true, solution: true, expectedSolveDate: true, planState: true, discoveryProjectId: true, description: true, typeId: true, atRisk: true, riskNote: true, deadlineAt: true },
+    select: { intake: true, status: true, priority: true, assigneeId: true, reporterId: true, managerId: true, parentId: true, sprintId: true, estimate: true, deadline: true, points: true, title: true, stageId: true, rootCause: true, solution: true, expectedSolveDate: true, planState: true, discoveryProjectId: true, description: true, typeId: true, atRisk: true, riskNote: true, blockedReason: true, resultLinks: true, deadlineAt: true },
   });
   if (!current) throw new ActionError(WORK_ITEM_NOT_FOUND);
+  // OGS-35: lý do bị chặn theo trạng thái sau khi lưu + điều kiện trạng thái đích (PIC / lý do / minh chứng).
+  const nextStatus = patch.status ?? current.status;
+  const blockedReason = nextBlockedReason({ nextStatus, patchReason: patch.blockedReason, currentReason: current.blockedReason });
+  if (blockedReason !== undefined) updateData.blockedReason = blockedReason;
+  if (patchTouchesStatusGate(patch)) {
+    await assertStatusGate({
+      workItemId: target.id,
+      status: nextStatus,
+      assigneeId: updateData.assigneeId !== undefined ? (updateData.assigneeId as string | null) : current.assigneeId,
+      blockedReason: blockedReason !== undefined ? blockedReason : current.blockedReason,
+      typeId: updateData.typeId !== undefined ? (updateData.typeId as string | null) : current.typeId,
+      resultLinks: patch.resultLinks ?? current.resultLinks,
+      statusChanged: patch.status !== undefined && patch.status !== current.status,
+    });
+  }
   // OGS-61: "Hạn (ngày giờ)" ↔ ô Hạn (ngày) cũ luôn cùng ngày GMT+7 (lib/crm/customer-work-model.ts deadlineWrite).
   Object.assign(updateData, deadlineWrite(current, { deadline: patch.deadline, deadlineAt: patch.deadlineAt }));
   // Đổi cha (lib/projects/plan-item.ts planStateOnParentChange): bot chuyển việc người tạo VÀO Epic dự án → de-xuat (chờ duyệt), ghi cùng
@@ -607,7 +637,8 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
   }
 
   // Người chuyển sang Done → đóng dây chuyền agent (nhãn ai:* → ai:xong), agent không nhận lại việc.
-  if (patch.status === "DONE" && current.status !== "DONE") await closePipelineOnDone({ kind: "workItem", id: target.id, spaceId: item.spaceId }, session.user.id);
+  // Hủy cũng là đã đóng (OGS-35) → đóng dây chuyền như Xong.
+  if (patch.status && isClosedStatus(patch.status) && !isClosedStatus(current.status)) await closePipelineOnDone({ kind: "workItem", id: target.id, spaceId: item.spaceId }, session.user.id);
 
   // Đổi stage qua form sửa → mốc Qualified / Won / Lost như khi kéo thẻ.
   if (updateData.stageId !== undefined && current.stageId !== item.stageId) await syncLeadMilestones(target.id, item.stageId);
@@ -616,9 +647,10 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
   if (patch.status) {
     const linkedBug = await db.bug.findUnique({ where: { workItemId: target.id } });
     if (linkedBug) {
-      const statusMap = { TODO: "NEW", IN_PROGRESS: "IN_PROGRESS", DONE: "RESOLVED" } as const;
+      // Chờ duyệt / Bị chặn vẫn là đang xử lý; Hủy không đổi Bug (người QC tự đóng).
+      const statusMap = { TODO: "NEW", IN_PROGRESS: "IN_PROGRESS", IN_REVIEW: "IN_PROGRESS", BLOCKED: "IN_PROGRESS", DONE: "RESOLVED", CANCELLED: null } as const;
       const bugStatus = statusMap[patch.status];
-      if (bugStatus !== linkedBug.status) {
+      if (bugStatus && bugStatus !== linkedBug.status) {
         await db.bug.update({
           where: { id: linkedBug.id },
           data: bugStatus === "RESOLVED"
@@ -997,6 +1029,22 @@ export async function bulkMoveToSprintAction(ids: string[], sprintId: string | n
   revalidatePath("/spaces");
 }
 
+/** Đổi trạng thái hàng loạt (OGS-35): việc nào sai điều kiện trạng thái đích → báo lỗi, không đổi việc nào. */
+async function assertBulkStatusGate(itemIds: string[], nextStatus: string): Promise<void> {
+  const rows = await db.workItem.findMany({
+    where: { id: { in: itemIds } },
+    select: { id: true, status: true, assigneeId: true, blockedReason: true, typeId: true, resultLinks: true, taskCode: true, taskNumber: true, space: { select: { key: true } } },
+  });
+  for (const row of rows) {
+    if (row.status === nextStatus) continue;
+    const error = await statusGateErrorOf({ workItemId: row.id, status: nextStatus, assigneeId: row.assigneeId, blockedReason: row.blockedReason, typeId: row.typeId, resultLinks: row.resultLinks, statusChanged: true });
+    if (error) {
+      const code = row.taskCode ?? (row.space && row.taskNumber != null ? `${row.space.key}-${row.taskNumber}` : row.id);
+      throw new ActionError(`${code}: ${error}`);
+    }
+  }
+}
+
 export async function bulkUpdateStatusAction(ids: string[], status: string) {
   const session = await requireAuth();
   const itemIds = assertIdArray(ids, BACKLOG_IDS_MAX, "Danh sách work item");
@@ -1006,17 +1054,20 @@ export async function bulkUpdateStatusAction(ids: string[], status: string) {
   // Discovery: item chưa quyết định làm không rời TO DO (WHERE IN_DELIVERY chặn cả lần đua với "Đưa về Discovery";
   // item chưa ACCEPTED luôn ở TO DO nên bỏ qua chúng không làm sai kết quả).
   await assertInDelivery(itemIds, { status: nextStatus });
+  await assertBulkStatusGate(itemIds, nextStatus);
   // CHỦ ĐÍCH: bulk chỉ đổi status. KHÁC updateWorkItem (single) ở chỗ
   // KHÔNG sync linked Bug status, KHÔNG chạy SLA, KHÔNG emit notification — để tránh
   // N lần side-effect nặng/khó đảm bảo nhất quán trong 1 batch. Nếu cần các side-effect này
   // cho bulk, tách applyStatusSideEffects() dùng chung từ updateWorkItem rồi loop best-effort.
   // Goal nhập tay (Goal v2) → work item KHÔNG còn tác động tới goal.
   // Người duyệt đổi trạng thái việc PO đề xuất chờ duyệt = Duyệt (plan-edit-approve.ts).
+  // Rời Bị chặn → xoá lý do (như updateWorkItem).
+  const data = nextStatus === "BLOCKED" ? { status: nextStatus } : { status: nextStatus, blockedReason: null };
   await writeWithEditApproval(session, itemIds, { status: nextStatus }, (client) =>
-    client.workItem.updateMany({ where: { id: { in: itemIds }, ...IN_DELIVERY }, data: { status: nextStatus } }),
+    client.workItem.updateMany({ where: { id: { in: itemIds }, ...IN_DELIVERY }, data }),
   );
-  if (nextStatus === "DONE") {
-    const done = await db.workItem.findMany({ where: { id: { in: itemIds }, status: "DONE" }, select: { id: true, spaceId: true } });
+  if (isClosedStatus(nextStatus)) {
+    const done = await db.workItem.findMany({ where: { id: { in: itemIds }, status: nextStatus }, select: { id: true, spaceId: true } });
     await closePipelinesOnDone(done, session.user.id);
   }
   revalidatePath("/spaces");

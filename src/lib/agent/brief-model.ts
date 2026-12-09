@@ -2,6 +2,7 @@
 // trống việc". THUẦN — có test. Ngày (today, startDate, endDate, deadline) là Date 00:00 UTC theo ngày VN (vnToday, cột @db.Date).
 
 import { AI_STATES, type AiState } from "@/lib/agent/pipeline";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 /** Việc đang làm (IN PROGRESS) mà từng này ngày không ai cập nhật / bình luận / đụng việc con → "đứng im". */
 export const STALE_DAYS = 3;
@@ -76,7 +77,7 @@ export function sprintPace(sprint: { startDate: Date | null; endDate: Date | nul
 }
 
 export const isOverdueItem = (item: { status: string; deadline: Date | null }, today: Date): boolean =>
-  item.status !== "DONE" && item.deadline !== null && item.deadline.getTime() < today.getTime();
+  !isClosedStatus(item.status) && item.deadline !== null && item.deadline.getTime() < today.getTime();
 
 /** Lần cuối có người đụng vào việc: sửa việc, bình luận, sửa việc con (mỗi mảng chỉ cần phần tử mới nhất). */
 export function lastActivity(row: { updatedAt: Date; comments: readonly { createdAt: Date }[]; subtasks: readonly { updatedAt: Date }[] }): Date {
@@ -88,7 +89,7 @@ export type OpenItemFlag = { kind: "waiting" | "stale"; days: number };
 
 /** Việc chưa xong: chờ người (nhãn ai:* chờ người, ≥ WAITING_DAYS) hay đứng im (IN PROGRESS, ≥ STALE_DAYS) — không thì null. */
 export function classifyOpenItem(item: { status: string; aiState: AiState | null; lastActivityAt: Date }, now: Date): OpenItemFlag | null {
-  if (item.status === "DONE") return null;
+  if (isClosedStatus(item.status)) return null;
   const days = daysSince(item.lastActivityAt, now);
   if (item.aiState && WAITING_ON_PEOPLE.includes(item.aiState)) return days >= WAITING_DAYS ? { kind: "waiting", days } : null;
   if (item.status === "IN_PROGRESS" && days >= STALE_DAYS) return { kind: "stale", days };

@@ -32,9 +32,11 @@ import {
   LINK_NOT_FOUND,
   nearestOpenDeadline,
   parseTaskCode,
-  taskCode,
   type CustomerWorkStatus,
 } from "@/lib/crm/customer-work-model";
+import { OPEN_STATUS, WORK_ITEM_STATUSES } from "@/lib/work-item-status";
+import { BLOCKED_REASON_MAX } from "@/lib/work-item-status-model";
+import { displayCode, legacyCode, normalizeTaskCode } from "@/lib/work-item-task-code";
 
 export interface CustomerWorkPerson {
   id: string;
@@ -44,8 +46,10 @@ export interface CustomerWorkPerson {
 
 export interface CustomerWorkTask {
   id: string;
-  /** "OGS-55" ("" khi việc cũ chưa có số). */
+  /** Mã chính TASK-#### (OGS-35); DB chưa đánh số → mã cũ "OGS-55" ("" khi thiếu cả hai). */
   code: string;
+  /** Mã cũ theo space "OGS-55" — hiện khi rê chuột (null khi thiếu). */
+  legacyCode: string | null;
   title: string;
   spaceId: string;
   spaceName: string;
@@ -97,6 +101,7 @@ const TASK_SELECT = {
   id: true,
   title: true,
   taskNumber: true,
+  taskCode: true,
   status: true,
   deadline: true,
   deadlineAt: true,
@@ -170,9 +175,11 @@ async function editableTaskIds(session: AuthSession, rows: readonly TaskRow[]): 
 
 function toTask(row: TaskRow, readableProjects: Set<string>, editable: Set<string>): CustomerWorkTask {
   const project = row.parent?.projectGroup?.project ?? null;
+  const legacy = legacyCode(row.space?.key, row.taskNumber);
   return {
     id: row.id,
-    code: taskCode(row.space?.key, row.taskNumber),
+    code: displayCode(row, legacy),
+    legacyCode: legacy,
     title: row.title,
     spaceId: row.spaceId ?? "",
     spaceName: row.space?.name ?? "",
@@ -231,7 +238,7 @@ export async function getCustomerWork(spaceId: string, customerId: string): Prom
             AND: [
               readable,
               IN_DELIVERY,
-              { status: { not: "DONE" } },
+              { status: OPEN_STATUS },
               { parent: { projectGroup: { projectId: { in: projectIds } } } },
               { OR: [{ deadline: { not: null } }, { deadlineAt: { not: null } }] },
             ],
@@ -267,7 +274,9 @@ export async function getCustomerWork(spaceId: string, customerId: string): Prom
 
 export interface LinkableTask {
   id: string;
+  /** TASK-#### (hoặc mã cũ khi chưa đánh số). */
   code: string;
+  legacyCode: string | null;
   title: string;
   spaceName: string;
   status: CustomerWorkStatus;
@@ -278,16 +287,20 @@ export interface LinkableTask {
 const queryOf = (raw: unknown) => (typeof raw === "string" ? raw.trim().slice(0, QUERY_MAX) : "");
 
 /**
- * Tìm task theo mã (vd "OGS-55" — cả task ở Backlog) hoặc tiêu đề, trong các space người dùng xem được. Kết quả đánh dấu task đã gắn.
+ * Tìm task theo mã TASK-#### (vd "TASK-0042"), mã cũ (vd "OGS-55" — cả task ở Backlog) hoặc tiêu đề, trong các space người dùng xem được. Kết quả đánh dấu task đã gắn.
  */
 export async function searchCustomerLinkableTasks(spaceId: string, customerId: string, query: string): Promise<LinkableTask[]> {
   const scope = await loadCustomerScope(spaceId, customerId);
   const q = queryOf(query);
   if (!q) return [];
-  const code = parseTaskCode(q);
-  const match: Prisma.WorkItemWhereInput = code
-    ? { OR: [{ space: { key: { equals: code.key, mode: "insensitive" } }, taskNumber: code.number }, { title: { contains: q, mode: "insensitive" } }] }
-    : { title: { contains: q, mode: "insensitive" } };
+  const task = normalizeTaskCode(q);
+  const code = task ? null : parseTaskCode(q);
+  const byTitle: Prisma.WorkItemWhereInput = { title: { contains: q, mode: "insensitive" } };
+  const match: Prisma.WorkItemWhereInput = task
+    ? { OR: [{ taskCode: task }, byTitle] }
+    : code
+      ? { OR: [{ space: { key: { equals: code.key, mode: "insensitive" } }, taskNumber: code.number }, byTitle] }
+      : byTitle;
   const rows = await db.workItem.findMany({
     where: { AND: [readableWorkItemWhere(scope.session), IN_DELIVERY, { spaceId: { not: null } }, match] },
     orderBy: { updatedAt: "desc" },
@@ -296,23 +309,29 @@ export async function searchCustomerLinkableTasks(spaceId: string, customerId: s
       id: true,
       title: true,
       taskNumber: true,
+      taskCode: true,
       status: true,
       space: { select: { key: true, name: true } },
       crmCustomerLinks: { where: { customerId: scope.customer.id }, select: { customerId: true }, take: 1 },
     },
   });
   // Đúng mã đứng đầu.
-  const exact = (r: (typeof rows)[number]) => (code && r.taskNumber === code.number && r.space?.key.toUpperCase() === code.key ? 0 : 1);
+  const exact = (r: (typeof rows)[number]) =>
+    (task && r.taskCode === task) || (code && r.taskNumber === code.number && r.space?.key.toUpperCase() === code.key) ? 0 : 1;
   return rows
     .sort((a, b) => exact(a) - exact(b))
-    .map((r) => ({
-      id: r.id,
-      code: taskCode(r.space?.key, r.taskNumber),
-      title: r.title,
+    .map((r) => {
+      const legacy = legacyCode(r.space?.key, r.taskNumber);
+      return {
+        id: r.id,
+        code: displayCode(r, legacy),
+        legacyCode: legacy,
+        title: r.title,
       spaceName: r.space?.name ?? "",
-      status: r.status,
-      linked: r.crmCustomerLinks.length > 0,
-    }));
+        status: r.status,
+        linked: r.crmCustomerLinks.length > 0,
+      };
+    });
 }
 
 const isUniqueViolation = (err: unknown) => err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
@@ -409,14 +428,25 @@ async function linkedTaskId(scope: CustomerScope, workItemId: unknown): Promise<
   return id;
 }
 
-const statusSchema = z.enum(["TODO", "IN_PROGRESS", "DONE"]);
+const statusSchema = z.enum(WORK_ITEM_STATUSES);
+const blockedReasonSchema = z.string().max(BLOCKED_REASON_MAX).optional();
 
-/** Đổi trạng thái task gốc — gọi updateWorkItem (kiểm quyền sửa ở space gốc, ghi lịch sử, Backlog thấy ngay). */
-export async function setCustomerTaskStatus(spaceId: string, customerId: string, workItemId: string, status: string): Promise<CustomerWorkStatus> {
+/**
+ * Đổi trạng thái task gốc — gọi updateWorkItem (kiểm quyền sửa ở space gốc, ghi lịch sử, Board / Backlog thấy ngay). updateWorkItem kiểm
+ * điều kiện trạng thái đích (OGS-35): PIC, lý do khi Bị chặn (`blockedReason`), minh chứng khi Xong.
+ */
+export async function setCustomerTaskStatus(
+  spaceId: string,
+  customerId: string,
+  workItemId: string,
+  status: string,
+  blockedReason?: string,
+): Promise<CustomerWorkStatus> {
   const scope = await loadCustomerScope(spaceId, customerId);
   const id = await linkedTaskId(scope, workItemId);
   const next = parseInput(statusSchema, status);
-  const item = await updateWorkItem(id, { status: next });
+  const reason = parseInput(blockedReasonSchema, blockedReason);
+  const item = await updateWorkItem(id, next === "BLOCKED" && reason !== undefined ? { status: next, blockedReason: reason } : { status: next });
   revalidatePath(customerPath(scope));
   return item.status;
 }
@@ -451,9 +481,9 @@ export async function listCustomerProjectEpics(spaceId: string, customerId: stri
   const rows = await db.spaceProjectEpic.findMany({
     where: { projectId: project.id, workItem: { AND: [readableWorkItemWhere(scope.session), IN_DELIVERY] } },
     orderBy: { sortOrder: "asc" },
-    select: { workItem: { select: { id: true, title: true, taskNumber: true, space: { select: { key: true } } } } },
+    select: { workItem: { select: { id: true, title: true, taskNumber: true, taskCode: true, space: { select: { key: true } } } } },
   });
-  return rows.map(({ workItem: w }) => ({ id: w.id, code: taskCode(w.space?.key, w.taskNumber), title: w.title }));
+  return rows.map(({ workItem: w }) => ({ id: w.id, code: displayCode(w, legacyCode(w.space?.key, w.taskNumber)), title: w.title }));
 }
 
 /**

@@ -59,7 +59,8 @@ export function TaskQuickProgress({ task, onChanged, onProgress, onOpenFull }: T
         disabledReason={detail.readOnlyReason}
         pending={pendingId === detail.ref.id}
         busy={busy}
-        onChange={(status) => void changeStatus({ task: detail.ref, status })}
+        kind={detail.ref.kind}
+        onChange={(status, blockedReason) => void changeStatus({ task: detail.ref, status, blockedReason })}
       />
       {usesChecklist ? (
         <div>

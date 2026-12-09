@@ -7,6 +7,7 @@ import { AI_LABEL_PREFIX, AI_STATE_META, AI_STATES, currentAiState } from "@/lib
 import { isPlanStarted, STUCK_ACTIVITY_ARGS, stuckFromOf } from "@/lib/agent/direct-assign";
 import { planStateActivity, toPlanItemState, type BulkApproveItem, type PlanItemState, type PlanReviewAction } from "@/lib/projects/plan-item";
 import { PLAN_BOT_ASSIGNED_WHERE } from "@/lib/projects/plan-coverage";
+import { OPEN_STATUS } from "@/lib/work-item-status";
 
 // Ghi 1 lượt duyệt việc PO đề xuất (luật thuần ở plan-item.ts) — DÙNG CHUNG cho nút Duyệt / Góp ý / Bỏ / Khôi phục trên trang dự án
 // (src/actions/project-plan.ts reviewPlanItems) và "người duyệt sửa / giao việc chờ duyệt = Duyệt" (plan-edit-approve.ts). Mọi hàm chạy
@@ -43,7 +44,7 @@ function readyItemsWhere(session: AuthzSession, projectId: string): Prisma.WorkI
       },
       { planState: "da-duyet" },
       { NOT: { workItemType: { is: { name: EPIC_TYPE_NAME } } } },
-      { status: { not: "DONE" } },
+      { status: OPEN_STATUS },
       { labels: { none: { name: { startsWith: AI_LABEL_PREFIX } } } },
       PLAN_BOT_ASSIGNED_WHERE,
     ],

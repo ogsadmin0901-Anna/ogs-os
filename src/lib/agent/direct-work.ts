@@ -11,6 +11,7 @@ import { directRoleOf, directTaskRole, type DirectComment } from "@/lib/agent/di
 import { directSubtaskRole, subtaskCode, type SubtaskCandidate } from "@/lib/agent/subtask-read-model";
 import { assignedByOfRef } from "@/lib/agent/assignment-history";
 import { directWorkHoldReason, directWorkNotHeldWhere, toPlanItemState } from "@/lib/projects/plan-item";
+import { OPEN_STATUS } from "@/lib/work-item-status";
 
 // Việc giao thẳng cho bot PO / Review / UI/UX / Tester / Research (luật thuần: direct-work-model.ts). Đọc DB cho /pending và GET
 // /tasks/KEY-12. Agent Dev không đi luồng này (directRoleOf("dev") = null). Việc PO đề xuất chưa duyệt / cần sửa / đã bỏ (hoặc nằm trong
@@ -79,7 +80,7 @@ async function listDirectItems(session: AuthzSession, botId: string, role: Agent
     where: {
       AND: [
         readableWorkItemWhere(session),
-        { assigneeId: botId, status: { not: "DONE" } },
+        { assigneeId: botId, status: OPEN_STATUS },
         { labels: { none: { name: { startsWith: AI_LABEL_PREFIX } } } },
         // Lọc ngay ở DB (việc bị giữ không chiếm chỗ trong trần DIRECT_TASK_LIMIT); luật thuần kiểm lại bên dưới.
         directWorkNotHeldWhere(),
@@ -121,7 +122,7 @@ async function listDirectSubtasks(session: AuthzSession, botId: string, role: Ag
   const rows = await db.subtask.findMany({
     where: {
       AND: [
-        { assigneeId: botId, status: { not: "DONE" }, aiState: null },
+        { assigneeId: botId, status: OPEN_STATUS, aiState: null },
         { workItem: readableWorkItemWhere(session) },
         // Subtask theo giờ hẹn "Agent bắt đầu từ" của việc cha.
         { workItem: agentReadyWhere(new Date()) },

@@ -12,6 +12,7 @@ import { ProjectEditDialog, type EditFocus } from "./project-edit-dialog";
 import { ProjectGoals } from "./project-goals";
 import { ProjectHeader } from "./project-header";
 import { ProjectBrief } from "./project-brief";
+import { ProjectBusinessCard } from "./project-business-card";
 import type { PlanView } from "./plan/plan-view";
 import { ProjectPlan } from "./plan/project-plan";
 import { TaskPanelProvider } from "./tasks/task-panel";
@@ -22,7 +23,8 @@ import { DiscussionProposals } from "@/components/discussion/discussion-proposal
 
 // Trang 1 dự án: đầu trang (tên, viên trạng thái check-in, ngày, phụ trách, sản phẩm) luôn trên cùng → thanh tab giống trang Goal
 // (EXC-1401, ?tab= trên URL, mặc định Tổng quan):
-//  - Tổng quan: What we're doing → Why we're doing it (EXC-1827) → Mục tiêu (ghi chú + chỉ tiêu, kèm Epic phục vụ từng chỉ tiêu)
+//  - Tổng quan: Thông tin dự án (OGS-35 PRJ-01 — khách, deal nguồn, dịch vụ / kênh, KPI, NMV / ngân sách / kỳ đo, tiến độ theo task,
+//    mốc tiếp theo — project-business-card.tsx) → What we're doing → Why we're doing it (EXC-1827) → Mục tiêu (ghi chú + chỉ tiêu, kèm Epic phục vụ từng chỉ tiêu)
 //    → Kế hoạch (Timeline của dự án hoặc Danh sách theo epic). Khối Plan + File plan thôi hiện (EXC-1827, PO chốt G1: chỉ ẩn —
 //    dữ liệu + chức năng agent giữ nguyên, file project-plan-review / project-plan-file giữ lại); việc PO đề xuất duyệt ở Kế hoạch → Danh sách;
 //  - Check-in: check-in tuần 4 bước nối plan tuần sau (EXC-1758, người sửa được dự án) + "Check-in trước đây";
@@ -173,6 +175,7 @@ export function ProjectDetailView({
         <div role="tabpanel" id={`project-panel-${tab}`} aria-labelledby={`project-tab-${tab}`}>
           {tab === "overview" && (
             <div className="space-y-5">
+              <ProjectBusinessCard detail={detail} onEdit={setEditFocus} />
               <ProjectBrief detail={detail} onEdit={setEditFocus} />
               <ProjectGoals detail={detail} onEdit={setEditFocus} />
               <ProjectPlan detail={detail} today={today} view={view} filter={filter} timeline={timeline} />

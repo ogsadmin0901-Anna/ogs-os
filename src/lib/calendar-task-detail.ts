@@ -39,7 +39,7 @@ const ROOT_ITEM_SELECT = {
   id: true,
   title: true,
   status: true,
-  taskNumber: true,
+  taskNumber: true, taskCode: true,
   estimate: true,
   progress: true,
   deadline: true,

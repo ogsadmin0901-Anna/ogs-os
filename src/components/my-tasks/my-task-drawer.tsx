@@ -125,7 +125,8 @@ function DetailSections({ detail, pendingId, onChange }: {
             disabledReason={detail.readOnlyReason}
             pending={pendingId === detail.ref.id}
             busy={pendingId !== null}
-            onChange={(status) => onChange({ task: detail.ref, status })}
+            kind={detail.ref.kind}
+            onChange={(status, blockedReason) => onChange({ task: detail.ref, status, blockedReason })}
           />
           {detail.readOnlyReason && <p className="mt-1.5 text-[12px] text-slate-500">{detail.readOnlyReason}</p>}
         </div>

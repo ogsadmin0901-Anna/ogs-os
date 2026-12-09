@@ -61,6 +61,50 @@ CREATE TRIGGER "work_item_sprint_track"
 CREATE UNIQUE INDEX IF NOT EXISTS "hr_channel_assignment_owner_uq"
   ON "hr_channel_assignment" ("channelId", "industryId") WHERE "role" = 'OWNER';
 
+-- ── Mã việc TASK-#### (OGS-35): 1 dãy toàn hệ thống, chỉ tăng ─────────────────
+-- Cột "task_code" (unique) do db push tạo. Mọi đường tạo việc (form, Tạo nhanh, CRM, dự án, API agent, nhập file) đều nhận mã qua
+-- trigger BEFORE INSERT → 2 người tạo cùng lúc không trùng. Khoá KEY-n theo space (taskNumber) giữ nguyên làm "Mã cũ".
+-- Định dạng: "TASK-" + số đệm 4 chữ số; ≥ 10000 thì dài thêm (giống formatTaskCode ở src/lib/work-item-task-code.ts).
+CREATE SEQUENCE IF NOT EXISTS "work_item_task_code_seq" AS bigint START WITH 1 MINVALUE 1;
+
+CREATE OR REPLACE FUNCTION "work_item_task_code_format"(n bigint) RETURNS text
+  LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
+AS $$ SELECT 'TASK-' || CASE WHEN n < 10000 THEN lpad(n::text, 4, '0') ELSE n::text END $$;
+
+CREATE OR REPLACE FUNCTION "work_item_task_code_assign"() RETURNS trigger AS $$
+BEGIN
+  IF NEW."task_code" IS NULL THEN
+    NEW."task_code" := "work_item_task_code_format"(nextval('"work_item_task_code_seq"'));
+  END IF;
+  RETURN NEW;
+END $$ LANGUAGE plpgsql;
+
+-- Unique: db push không thêm được (báo "có thể mất dữ liệu" → phát hành dừng) nên tạo ở đây.
+CREATE UNIQUE INDEX IF NOT EXISTS "work_item_task_code_uq" ON "work_item" ("task_code");
+
+DROP TRIGGER IF EXISTS "work_item_task_code_assign" ON "work_item";
+CREATE TRIGGER "work_item_task_code_assign"
+  BEFORE INSERT ON "work_item"
+  FOR EACH ROW EXECUTE FUNCTION "work_item_task_code_assign"();
+
+-- Dãy không bao giờ lùi: đưa lên ≥ số TASK lớn nhất đang có (vd dữ liệu chép từ nơi khác) trước khi đánh bù.
+DO $$
+DECLARE mx bigint; cur bigint; called boolean;
+BEGIN
+  SELECT COALESCE(MAX(substring("task_code" FROM 6)::bigint), 0) INTO mx FROM "work_item" WHERE "task_code" ~ '^TASK-[0-9]+$';
+  SELECT last_value, is_called INTO cur, called FROM "work_item_task_code_seq";
+  IF mx > 0 AND (NOT called OR cur < mx) THEN PERFORM setval('"work_item_task_code_seq"', mx, true); END IF;
+END $$;
+
+-- Đánh bù việc chưa có mã theo createdAt tăng dần (lần đầu = mọi việc cũ; lần sau = không còn gì). Chạy lại an toàn.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT "id" FROM "work_item" WHERE "task_code" IS NULL ORDER BY "createdAt", "id" LOOP
+    UPDATE "work_item" SET "task_code" = "work_item_task_code_format"(nextval('"work_item_task_code_seq"')) WHERE "id" = r."id";
+  END LOOP;
+END $$;
+
 -- ── Lương nhân viên (OGS-68): dòng lương chỉ THÊM, không sửa ──────────────────
 -- App không có lệnh sửa dòng lương (src/actions/hr-salary.ts chỉ thêm dòng hiệu lực mới); trigger chặn nốt mọi lệnh UPDATE đổi
 -- giá trị. Chỉ bắt các cột giá trị — "createdById" vẫn được SetNull khi xoá User. Xoá NV vẫn xoá dòng theo cascade.

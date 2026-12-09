@@ -1,4 +1,5 @@
 import type { WorkItemStatus } from "@prisma/client";
+import { isClosedStatus, WORK_ITEM_STATUSES } from "@/lib/work-item-status";
 import { addDays, type Ymd } from "@/lib/calendar-time";
 import { isMyWorkScope, type MyWorkEntry, type MyWorkNamed, type MyWorkScope } from "@/lib/my-work-types";
 import { DEADLINE_BUCKETS, compareEntries, deadlineBucket, type DeadlineBucket } from "./my-work-groups";
@@ -34,7 +35,7 @@ export function uniqueEntries(entries: readonly MyWorkEntry[]): MyWorkEntry[] {
 /** Các thẻ 1 việc thuộc về. */
 export function entryCards(entry: MyWorkEntry, today: Ymd): MyWorkCard[] {
   const cards: MyWorkCard[] = [];
-  if (entry.status !== "DONE") {
+  if (!isClosedStatus(entry.status)) {
     const bucket = deadlineBucket(entry.deadline, today);
     if (bucket === "today") cards.push("today");
     if (bucket === "overdue") cards.push("overdue");
@@ -77,7 +78,7 @@ export interface MyWorkFilters {
 
 export const DEFAULT_FILTERS: MyWorkFilters = { deadline: ALL, project: ALL, customer: ALL, status: ALL };
 
-const STATUSES: readonly WorkItemStatus[] = ["TODO", "IN_PROGRESS", "DONE"];
+const STATUSES: readonly WorkItemStatus[] = WORK_ITEM_STATUSES;
 const ID_MAX = 40;
 
 const isIdFilter = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= ID_MAX;
@@ -132,7 +133,7 @@ export function filterChoices(entries: readonly MyWorkEntry[]) {
 export function upcomingDeadlines(entries: readonly MyWorkEntry[], today: Ymd, days = 7): MyWorkEntry[] {
   const last = addDays(today, days);
   return uniqueEntries(entries)
-    .filter((e) => e.status !== "DONE" && e.deadline !== null && e.deadline >= today && e.deadline <= last)
+    .filter((e) => !isClosedStatus(e.status) && e.deadline !== null && e.deadline >= today && e.deadline <= last)
     .sort(compareEntries);
 }
 

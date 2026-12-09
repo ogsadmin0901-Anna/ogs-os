@@ -23,6 +23,7 @@ import { RUN_CHECKS_SELECT, pickRunChecks } from "@/lib/agent/run-checks-model";
 import { configuredStepsOfItem, loadWorkflows } from "@/lib/agent/workflow";
 import { agentStepRole, pendingAllowed, pendingForBot, pendingRole } from "@/lib/agent/workflow-flow-model";
 import { WORKFLOW_CHOICE_SELECT, pickWorkflowChoice } from "@/lib/agent/workflow-choice-model";
+import { OPEN_STATUS } from "@/lib/work-item-status";
 
 // Bot đăng bộ câu hỏi CÓ LỰA CHỌN (người bấm chọn trên trang task — components/agent-question-card) + "có việc cho AI không?"
 // (máy chạy agent hỏi vài phút 1 lần, chỉ gọi Claude khi có việc). Người trả lời: actions/agent-questions.ts.
@@ -156,7 +157,7 @@ export async function pendingWork(
           ...scope,
           { labels: { some: { name: { startsWith: AI_LABEL_PREFIX } } } },
           // Việc người đã chuyển Done (nhãn còn sót) → agent không nhận lại (trừ PO đọc bình luận mới — nhóm `done` dưới).
-          { status: { not: "DONE" } },
+          { status: OPEN_STATUS },
         ],
       },
       take: 200,

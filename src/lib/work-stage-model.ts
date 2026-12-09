@@ -4,6 +4,7 @@
 // Chữ thường tiếng Việt kinh doanh — không bao giờ lộ "ai:*" cho người dùng.
 
 import { AI_STATE_META, AI_STATES, currentAiState, isAiState, type AiState } from "./agent/pipeline";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 export const WORK_STAGE_KEYS = [
   "waiting",
@@ -91,7 +92,7 @@ export function workStage(input: WorkStageInput): WorkStage | null {
     if (status !== "DONE" && releasePending) return stageOf("release");
     return stageOf(released && !releasePending ? "released" : "done");
   }
-  if (status === "DONE") return null;
+  if (isClosedStatus(status)) return null;
   return stageOf(STAGE_OF_STATE[aiState]);
 }
 

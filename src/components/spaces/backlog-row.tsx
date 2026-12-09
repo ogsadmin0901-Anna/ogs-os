@@ -21,8 +21,11 @@ import { INTAKE_DECISION_LABEL, isProposableTypeName } from "@/lib/intake";
 import { agentsLast, isFirstAgent } from "@/lib/people-options";
 import { AssigneeWithManager } from "@/components/spaces/assignee-with-manager";
 import { assigneePairTitle } from "@/lib/assignee-manager-badge";
+import { STATUS_OPTIONS, SUBTASK_STATUS_OPTIONS, statusBadge, statusDot, statusLabel } from "@/lib/work-item-status";
+import { legacyCode } from "@/lib/work-item-task-code";
+import { TaskCode } from "@/components/spaces/task-fields/task-code";
+import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 
-const STATUS_LABEL: Record<string, string> = { TODO: "TO DO", IN_PROGRESS: "IN PROCESS", DONE: "DONE" };
 const PRIORITY_ICON: Record<string, { icon: string; color: string }> = {
   HIGH: { icon: "↑", color: "text-red-500" },
   MEDIUM: { icon: "=", color: "text-amber-500" },
@@ -56,6 +59,8 @@ interface SubtaskData {
 interface Story extends ItemOwners {
   id: string; title: string; status: string; priority: string; points: number;
   taskNumber: number | null; sprintId: string | null; estimate: number | null;
+  /** Mã hiển thị TASK-#### + lý do bị chặn (OGS-35). */
+  taskCode?: string | null; blockedReason?: string | null;
   deadline: Date | string | null;
   workItemType: WorkItemType | null;
   parent: { id: string; title: string } | null;
@@ -140,7 +145,9 @@ export const BacklogRow = memo(function BacklogRow({
   const isEpic = (story.workItemType?.name ?? "").toLowerCase() === "epic";
   // Gợi ý ở dropdown trạng thái; server kiểm lại (space Scrum, quyền sửa, lịch Calendar, Bug liên kết).
   const canOfferSendBack = story.status === "TODO" && !story.sprintId && !story.release && isProposableTypeName(story.workItemType?.name);
-  const key = story.taskNumber ? `${spaceKey}-${story.taskNumber}` : null;
+  const key = legacyCode(spaceKey, story.taskNumber);
+  // Chọn "Bị chặn" (OGS-35) → hỏi lý do trước khi lưu.
+  const [blockedOpen, setBlockedOpen] = useState(false);
 
   async function handleSendBack() {
     setEditField(null);
@@ -178,7 +185,10 @@ export const BacklogRow = memo(function BacklogRow({
       const data: Record<string, unknown> = {};
       if (field === "points") data.points = value ? parseInt(value) : 0;
       else if (field === "estimate") data.estimate = value ? parseFloat(value) : null;
-      else if (field === "status") data.status = value;
+      else if (field === "status") {
+        if (value === "BLOCKED") { setBlockedOpen(true); return; }
+        data.status = value;
+      }
       else if (field === "parentId") data.parentId = value || null;
       else if (field === "assigneeId") data.assigneeId = value || null;
       else if (field === "priority") data.priority = value;
@@ -207,6 +217,11 @@ export const BacklogRow = memo(function BacklogRow({
 
   return (
     <div ref={rowRef} className="relative">
+      <BlockedReasonDialog open={blockedOpen} initialReason={story.blockedReason ?? ""} onCancel={() => setBlockedOpen(false)}
+        onConfirm={(reason) => {
+          setBlockedOpen(false);
+          void updateWorkItem(story.id, { status: "BLOCKED", blockedReason: reason }).then(() => router.refresh(), (err) => toastActionError(err));
+        }} />
       {dropPosition === "above" && <div className="pointer-events-none absolute inset-x-2 -top-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_color-mix(in_oklab,var(--brand-500)_50%,transparent)]" />}
       {dropPosition === "below" && <div className="pointer-events-none absolute inset-x-2 -bottom-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_color-mix(in_oklab,var(--brand-500)_50%,transparent)]" />}
       <div draggable={canEdit} onDragStart={(e) => onDragStart(e, story.id)} onDragEnd={onDragEnd}
@@ -245,7 +260,7 @@ export const BacklogRow = memo(function BacklogRow({
         </div>
 
         <button onClick={() => onOpenPanel(story.id)} className="shrink-0">
-          {key && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono font-medium text-blue-600 hover:text-blue-700">{key}</span>}
+          <TaskCode taskCode={story.taskCode} legacy={key} className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono font-medium text-blue-600 hover:text-blue-700" />
         </button>
 
         <RiskFlagBadge item={story} />
@@ -301,16 +316,17 @@ export const BacklogRow = memo(function BacklogRow({
         {/* Status */}
         <div className="relative shrink-0 w-[90px]">
           <button onClick={(e) => { e.stopPropagation(); setEditField(editField === "status" ? null : "status"); }}
-            className={`w-full inline-flex items-center justify-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold cursor-pointer hover:opacity-80 transition-opacity ${WORK_ITEM_STATUS_BADGE[story.status] ?? ""}`}>
-            {STATUS_LABEL[story.status] ?? story.status}
+            className={`w-full inline-flex items-center justify-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold cursor-pointer hover:opacity-80 transition-opacity ${statusBadge(story.status)}`}
+            title={story.status === "BLOCKED" && story.blockedReason ? `Lý do bị chặn: ${story.blockedReason}` : undefined}>
+            {statusLabel(story.status)}
             <svg width="8" height="8" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M4 6l4 4 4-4" /></svg>
           </button>
           {editField === "status" && (
-            <div className={`absolute right-0 top-full z-30 mt-1 ${canOfferSendBack ? "w-[160px]" : "w-[110px]"} rounded-lg border border-slate-200 bg-white py-1 shadow-lg`}>
-              {([["TODO", "TO DO"], ["IN_PROGRESS", "IN PROCESS"], ["DONE", "DONE"]] as const).map(([val, label]) => (
+            <div className={`absolute right-0 top-full z-30 mt-1 ${canOfferSendBack ? "w-[160px]" : "w-[130px]"} rounded-lg border border-slate-200 bg-white py-1 shadow-lg`}>
+              {STATUS_OPTIONS.map(({ value: val, label }) => (
                 <button key={val} onClick={(e) => { e.stopPropagation(); handleEdit("status", val); }}
                   className={`flex w-full items-center gap-2 px-3 py-1.5 text-[11px] font-medium ${story.status === val ? "bg-blue-50 text-blue-700" : "text-slate-700 hover:bg-slate-50"}`}>
-                  <span className={`h-2 w-2 rounded-full ${val === "TODO" ? "bg-slate-400" : val === "IN_PROGRESS" ? "bg-blue-500" : "bg-green-500"}`} />
+                  <span className={`h-2 w-2 rounded-full ${statusDot(val)}`} />
                   {label}
                 </button>
               ))}
@@ -499,16 +515,16 @@ export const BacklogRow = memo(function BacklogRow({
                 {/* Subtask status */}
                 <div className="relative shrink-0">
                   <button disabled={!canEditSub(sub)} onClick={(e) => { e.stopPropagation(); setSubEditField(sub, editField === `sub-${sub.id}-status` ? null : `sub-${sub.id}-status`); }}
-                    className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold cursor-pointer hover:opacity-80 ${WORK_ITEM_STATUS_BADGE[sub.status] ?? ""}`}>
-                    {STATUS_LABEL[sub.status] ?? sub.status}
+                    className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold cursor-pointer hover:opacity-80 ${statusBadge(sub.status)}`}>
+                    {statusLabel(sub.status)}
                     <svg width="8" height="8" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M4 6l4 4 4-4" /></svg>
                   </button>
                   {editField === `sub-${sub.id}-status` && (
                     <div className="absolute right-0 top-full z-30 mt-1 w-[110px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-                      {([["TODO", "TO DO"], ["IN_PROGRESS", "IN PROCESS"], ["DONE", "DONE"]] as const).map(([val, label]) => (
+                      {SUBTASK_STATUS_OPTIONS.map(({ value: val, label }) => (
                         <button key={val} onClick={(e) => { e.stopPropagation(); handleSubtaskEdit(sub.id, "status", val); }}
                           className={`flex w-full items-center gap-2 px-3 py-1.5 text-[11px] font-medium ${sub.status === val ? "bg-blue-50 text-blue-700" : "text-slate-700 hover:bg-slate-50"}`}>
-                          <span className={`h-2 w-2 rounded-full ${val === "TODO" ? "bg-slate-400" : val === "IN_PROGRESS" ? "bg-blue-500" : "bg-green-500"}`} />{label}
+                          <span className={`h-2 w-2 rounded-full ${statusDot(val)}`} />{label}
                         </button>
                       ))}
                     </div>

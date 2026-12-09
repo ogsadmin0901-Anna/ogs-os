@@ -8,6 +8,7 @@ import { updateSheet, deleteSheet, previewJQL, createSheet, updateUserView } fro
 import { updateWorkItem, getWorkItem } from "@/actions/work-items";
 import { WorkItemTypeIcon } from "@/components/spaces/work-item-type-icon";
 import { WORK_ITEM_STATUS_BADGE } from "@/lib/constants";
+import { STATUS_LABEL as WORK_STATUS_LABEL, STATUS_OPTIONS, WORK_ITEM_STATUSES, statusDot } from "@/lib/work-item-status";
 import { SidePanel } from "@/components/side-panel";
 import { useSpaceCan, useSpaceCanOn } from "@/components/spaces/space-permissions-context";
 import { ItemPanelBreadcrumb } from "@/components/spaces/item-panel-breadcrumb";
@@ -27,7 +28,9 @@ import { downloadCsv, toCsv } from "@/components/sales/reports/report-csv";
 // Lazy: panel kéo @tiptap (~250-300KB) — chỉ tải khi mở panel, không nạp vào First Load JS của sheet.
 const WorkItemDetailPanel = lazy(() => import("@/components/spaces/work-item-detail-panel").then((m) => ({ default: m.WorkItemDetailPanel })));
 
-const STATUS_LABEL: Record<string, string> = { TODO: "TO DO", IN_PROGRESS: "IN PROCESS", DONE: "DONE" };
+// Sheet không có hộp nhập lý do → không đổi sang Bị chặn ở đây (đổi ở panel / Backlog / Board).
+const statusText = (s: string): string => (WORK_STATUS_LABEL as Record<string, string>)[s] ?? s;
+const SHEET_STATUS_OPTIONS = STATUS_OPTIONS.filter((o) => o.value !== "BLOCKED");
 /** Giá trị lọc của cột Assignee khi chưa gán. */
 const UNASSIGNED_FILTER_VALUE = "Unassigned";
 
@@ -363,7 +366,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
       else if (field === "deadline") data.deadline = value || null;
       await updateWorkItem(workItemId, data);
       router.refresh();
-    } catch { toast.error("Failed"); }
+    } catch (err) { toast.error(actionErrorMessage(err, "Không lưu được")); }
   }
 
   // Cột deal: lưu patch thẳng (field đã whitelist ở updateWorkItem).
@@ -630,16 +633,16 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
       case "status": {
         const counts: Record<string, number> = {};
         for (const item of displayItems) counts[item.status ?? "Unknown"] = (counts[item.status ?? "Unknown"] ?? 0) + 1;
-        const statusOrder = ["TODO", "IN_PROGRESS", "DONE"];
+        const statusOrder: readonly string[] = WORK_ITEM_STATUSES;
         return (
           <div className="flex flex-col gap-1 max-w-full overflow-hidden">
             {statusOrder.filter((k) => counts[k]).map((k) => {
               const v = counts[k];
               const pct = Math.round((v / total) * 100);
               return (
-                <div key={k} className="flex items-center gap-1" title={`${v} ${(STATUS_LABEL[k] ?? k).toLowerCase()}`}>
-                  <div className={`h-2 w-2 shrink-0 rounded-full ${k === "DONE" ? "bg-green-500" : k === "IN_PROGRESS" ? "bg-blue-500" : "bg-slate-400"}`} />
-                  <span className="text-[10px] text-slate-500 truncate">{pct}% {STATUS_LABEL[k] ?? k}</span>
+                <div key={k} className="flex items-center gap-1" title={`${v} ${statusText(k).toLowerCase()}`}>
+                  <div className={`h-2 w-2 shrink-0 rounded-full ${statusDot(k)}`} />
+                  <span className="text-[10px] text-slate-500 truncate">{pct}% {statusText(k)}</span>
                 </div>
               );
             })}
@@ -709,7 +712,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
   // Group logic
   function getGroupValue(item: Item, field: string): string {
     switch (field) {
-      case "status": return STATUS_LABEL[item.status] ?? item.status;
+      case "status": return statusText(item.status);
       case "assignee": return item.assignee?.name ?? "Unassigned";
       case "priority": return item.priority;
       case "epic": return item.parent?.title ?? "No Epic";
@@ -800,10 +803,10 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
       case "reporter": return <td key={colKey} className={`${cell} bg-slate-50 text-[12px]`}>{item.reporter ? <UserCardTrigger userId={item.reporter.id} name={item.reporter.name} className="group/user flex min-w-0 max-w-full items-center gap-1.5"><UserAvatar name={item.reporter.name} avatarUrl={item.reporter.avatarUrl} className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-500 text-[7px] font-bold text-white" /><span className="truncate group-hover/user:underline">{item.reporter.name}</span></UserCardTrigger> : <span className="text-slate-300">—</span>}</td>;
       case "status": return (
         <td key={colKey} className={`${editCell} relative ${editingCell === `${item.id}-status` ? "z-30 !overflow-visible" : ""}`} onClick={startEdit("status")}>
-          <span className={`inline-flex rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${WORK_ITEM_STATUS_BADGE[item.status] ?? ""}`}>{STATUS_LABEL[item.status] ?? item.status}</span>
+          <span className={`inline-flex rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${WORK_ITEM_STATUS_BADGE[item.status] ?? ""}`}>{statusText(item.status)}</span>
           {editingCell === `${item.id}-status` && (
             <div className="absolute left-0 top-full z-40 mt-0.5 w-[140px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-              {[{ v: "TODO", l: "TO DO" }, { v: "IN_PROGRESS", l: "IN PROCESS" }, { v: "DONE", l: "DONE" }].map((s) => (
+              {SHEET_STATUS_OPTIONS.map((o) => ({ v: o.value, l: o.label })).map((s) => (
                 <button key={s.v} onClick={(e) => { e.stopPropagation(); handleEdit(item.id, "status", s.v); }}
                   className={`flex w-full items-center gap-2 px-3 py-1.5 text-[12px] hover:bg-slate-50 ${item.status === s.v ? "bg-blue-50 text-blue-700 font-medium" : "text-slate-700"}`}>
                   <span className={`inline-flex rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${WORK_ITEM_STATUS_BADGE[s.v] ?? ""}`}>{s.l}</span>

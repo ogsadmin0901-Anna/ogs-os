@@ -38,6 +38,7 @@ import type {
   PipelineColumnView,
   QueueItem,
 } from "@/lib/agent/live-types";
+import { OPEN_STATUS } from "@/lib/work-item-status";
 
 // Nạp dữ liệu màn "Agent đang làm gì" (/agents/live — docs/superpowers/specs/2026-11-17-agent-live-board-design.md). Làn agent: ai
 // đăng nhập cũng thấy. Việc (luồng việc, hàng việc, số hôm nay, tiêu đề việc đang làm): CHỈ việc người xem đọc được
@@ -202,13 +203,13 @@ async function loadAssignedItems(session: AuthzSession, botIds: string[]): Promi
   const readable = readableWorkItemWhere(session);
   const [items, subs] = await Promise.all([
     db.workItem.findMany({
-      where: { AND: [readable, { assigneeId: { in: botIds }, status: { not: "DONE" } }] },
+      where: { AND: [readable, { assigneeId: { in: botIds }, status: OPEN_STATUS }] },
       orderBy: { updatedAt: "desc" },
       take: ITEM_LIMIT,
       select: workItemSelect,
     }),
     db.subtask.findMany({
-      where: { workItem: readable, assigneeId: { in: botIds }, status: { not: "DONE" } },
+      where: { workItem: readable, assigneeId: { in: botIds }, status: OPEN_STATUS },
       orderBy: { updatedAt: "desc" },
       take: ITEM_LIMIT,
       select: subtaskSelect,

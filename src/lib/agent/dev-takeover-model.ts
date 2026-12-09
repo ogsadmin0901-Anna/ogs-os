@@ -31,6 +31,7 @@ export function takeoverBlockReason(f: TakeoverFacts, fromUsername: string): Tak
   if (f.from.id === f.callerId) return { status: 409, message: "Không nhận thay việc của chính mình" };
   if (f.assigneeId !== f.from.id) return { status: 409, message: `Việc không còn giao cho ${fromUsername} — nạp lại rồi thử tiếp` };
   if (f.status === "DONE") return { status: 409, message: "Việc đã Xong — không nhận thay được" };
+  if (f.status === "CANCELLED") return { status: 409, message: "Việc đã Hủy — không nhận thay được" };
   if (f.heldByPlan) return { status: 409, message: "Việc đang chờ duyệt (PO đề xuất) — chưa nhận thay được" };
   if (f.aiState !== null && f.aiState !== AI_STATES.SPEC_READY) {
     return { status: 409, message: "Việc đã bắt đầu trong dây chuyền AI — chỉ nhận thay việc chưa bắt đầu" };

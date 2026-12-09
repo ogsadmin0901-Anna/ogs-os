@@ -29,7 +29,9 @@ export const SPEC_HTML_MAX = 2 * 1024 * 1024;
 const NUMBER_MAX = 1_000_000;
 const MONEY_MAX = 1e15;
 
-const statusEnum = z.enum(["TODO", "IN_PROGRESS", "DONE"]);
+/** 6 trạng thái việc (OGS-35, lib/work-item-status.ts); checklist (subtask) chỉ 3 trạng thái gốc. */
+const statusEnum = z.enum(["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE", "BLOCKED", "CANCELLED"]);
+const subtaskStatusEnum = z.enum(["TODO", "IN_PROGRESS", "DONE"]);
 const priorityEnum = z.enum(["HIGH", "MEDIUM", "LOW", "CRITICAL"]);
 const severityEnum = z.enum(["CRITICAL", "MAJOR", "MINOR"]);
 const environmentEnum = z.enum(["BETA", "PRODUCTION"]);
@@ -71,6 +73,33 @@ const optionalText = (max: number) => z.string().max(max).nullable();
 
 /** Tiêu đề: chuẩn hoá (trim, 1–200) bằng normalizeWorkItemTitle ở action — ở đây chỉ chặn kiểu / độ dài thô. */
 const rawTitle = z.string().max(WORK_ITEM_TITLE_MAX * 4);
+
+/** Danh sách link (đầu vào / kết quả — OGS-35): http(s), tối đa 20 link × 2000 ký tự; dòng trống bị bỏ, link trùng gộp. */
+export const WORK_LINKS_MAX = 20;
+const workLinks = z
+  .array(z.string().max(2000))
+  .max(WORK_LINKS_MAX * 2)
+  .transform((links) => [...new Set(links.map((l) => l.trim()).filter(Boolean))])
+  .refine((links) => links.length <= WORK_LINKS_MAX, `Tối đa ${WORK_LINKS_MAX} link`)
+  .refine((links) => links.every(isHttpUrl), "Link phải bắt đầu bằng http:// hoặc https://");
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/** Danh sách người (người phối hợp / nhắc ai): id, tối đa 30 người, trùng gộp. Kiểm thành viên space ở action. */
+const userIdList = z
+  .array(z.string().min(1).max(ID_MAX_LENGTH))
+  .max(30, "Tối đa 30 người")
+  .transform((ids) => [...new Set(ids)]);
+
+/** Lý do bị chặn — luật bắt buộc khi Bị chặn ở lib/work-item-status-model.ts. */
+const blockedReasonText = z.string().max(2000, "Lý do bị chặn tối đa 2000 ký tự").nullable();
 
 /** Gross Profit (dự kiến) của deal — được âm (bán lỗ). */
 const grossProfit = z.number().min(-MONEY_MAX).max(MONEY_MAX).nullable();
@@ -168,6 +197,16 @@ export const updateWorkItemSchema = z
     rootCause: optionalText(RICH_TEXT_MAX),
     solution: optionalText(RICH_TEXT_MAX),
     expectedSolveDate: instantDate,
+    // OGS-35: trường task mới
+    collaboratorIds: userIdList,
+    reviewerId: fkId,
+    inputLinks: workLinks,
+    resultLinks: workLinks,
+    blockedReason: blockedReasonText,
+    remindUserIds: userIdList,
+    remindAt: instantDate,
+    epicOutput: optionalText(5000),
+    deliveryDate: ymdDate,
     ...dealFieldShape,
     /** Hạn (ngày giờ) — OGS-61. Action ghi luôn ô `deadline` theo ngày GMT+7 (src/lib/crm/customer-work-model.ts deadlineWrite). */
     deadlineAt: instantDate,
@@ -206,6 +245,16 @@ export const createWorkItemSchema = z.strictObject({
   referrerName: optionalText(200).optional(),
   leadDate: ymdDate.optional(),
   leadSourceId: fkId.optional(),
+  // OGS-35: trường task mới
+  collaboratorIds: userIdList.optional(),
+  reviewerId: fkId.optional(),
+  inputLinks: workLinks.optional(),
+  resultLinks: workLinks.optional(),
+  blockedReason: blockedReasonText.optional(),
+  remindUserIds: userIdList.optional(),
+  remindAt: instantDate.optional(),
+  epicOutput: optionalText(5000).optional(),
+  deliveryDate: ymdDate.optional(),
   ...z.object(dealFieldShape).partial().shape,
 });
 export type CreateWorkItemInput = z.input<typeof createWorkItemSchema>;
@@ -226,7 +275,7 @@ export const updateSubtaskSchema = z
   .strictObject({
     title: rawTitle,
     description: optionalText(RICH_TEXT_MAX),
-    status: statusEnum,
+    status: subtaskStatusEnum,
     priority: priorityEnum,
     estimate: nonNegative.nullable(),
     timeSpent: numberOrZero,

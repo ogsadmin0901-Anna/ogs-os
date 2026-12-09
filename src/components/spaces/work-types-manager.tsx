@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { createWorkItemType, updateWorkItemType, deleteWorkItemType } from "@/actions/spaces";
+import { actionErrorMessage } from "@/lib/action-error";
 
 const PRESET_COLORS = [
   "#3b82f6", "#6366f1", "#8b5cf6", "#a855f7",
@@ -24,6 +25,7 @@ interface WorkItemType {
   color: string;
   sortOrder: number;
   workflowStatuses?: string | null;
+  requireEvidence?: boolean;
 }
 
 export function WorkTypesManager({ workItemTypes, spaceId }: {
@@ -40,9 +42,10 @@ export function WorkTypesManager({ workItemTypes, spaceId }: {
   const [icon, setIcon] = useState("📋");
   const [color, setColor] = useState("#3b82f6");
   const [statuses, setStatuses] = useState("TODO, IN_PROGRESS, DONE");
+  const [requireEvidence, setRequireEvidence] = useState(false);
 
   function resetForm() {
-    setName(""); setIcon("📋"); setColor("#3b82f6"); setStatuses("TODO, IN_PROGRESS, DONE");
+    setName(""); setIcon("📋"); setColor("#3b82f6"); setStatuses("TODO, IN_PROGRESS, DONE"); setRequireEvidence(false);
   }
 
   function startEdit(wt: WorkItemType) {
@@ -52,6 +55,7 @@ export function WorkTypesManager({ workItemTypes, spaceId }: {
     setColor(wt.color);
     const parsed = wt.workflowStatuses ? (() => { try { return JSON.parse(wt.workflowStatuses); } catch { return null; } })() : null;
     setStatuses(Array.isArray(parsed) ? parsed.join(", ") : "TODO, IN_PROGRESS, DONE");
+    setRequireEvidence(wt.requireEvidence ?? false);
     setAdding(false);
   }
 
@@ -68,15 +72,15 @@ export function WorkTypesManager({ workItemTypes, spaceId }: {
 
     try {
       if (editingId) {
-        await updateWorkItemType(editingId, { name: name.trim(), icon, color, workflowStatuses });
+        await updateWorkItemType(editingId, { name: name.trim(), icon, color, workflowStatuses, requireEvidence });
         toast.success("Work type updated");
       } else {
-        await createWorkItemType({ spaceId, name: name.trim(), icon, color, workflowStatuses });
+        await createWorkItemType({ spaceId, name: name.trim(), icon, color, workflowStatuses, requireEvidence });
         toast.success("Work type created");
       }
       setAdding(false); setEditingId(null); resetForm();
       router.refresh();
-    } catch { toast.error("Failed to save"); }
+    } catch (err) { toast.error(actionErrorMessage(err, "Không lưu được loại việc")); }
   }
 
   async function handleDelete(id: string) {
@@ -154,6 +158,16 @@ export function WorkTypesManager({ workItemTypes, spaceId }: {
             <p className="mt-1 text-[10px] text-slate-400">Define transitions in order. Example Deal: LEAD, QUALIFIED, PROPOSAL, NEGOTIATION, WON, LOST</p>
           </div>
 
+          {/* Bắt buộc minh chứng (OGS-35) */}
+          <label className="flex items-start gap-2 text-[13px] text-slate-700">
+            <input type="checkbox" checked={requireEvidence} onChange={(e) => setRequireEvidence(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-blue-600" />
+            <span>
+              <span className="font-medium">Bắt buộc minh chứng</span>
+              <span className="block text-[11px] text-slate-500">Việc loại này chỉ chuyển sang “Xong” khi có link kết quả hoặc file đính kèm.</span>
+            </span>
+          </label>
+
           {/* Preview */}
           <div>
             <label className="text-[11px] font-medium text-slate-500 uppercase">Preview</label>
@@ -193,6 +207,7 @@ export function WorkTypesManager({ workItemTypes, spaceId }: {
                 <th className="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Type</th>
                 <th className="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Icon</th>
                 <th className="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Color</th>
+                <th className="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Minh chứng</th>
                 <th className="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Actions</th>
               </tr>
             </thead>
@@ -214,6 +229,11 @@ export function WorkTypesManager({ workItemTypes, spaceId }: {
                       <div className="h-5 w-5 rounded-full border border-slate-200" style={{ backgroundColor: wt.color }} />
                       <span className="text-[12px] text-slate-500 font-mono">{wt.color}</span>
                     </div>
+                  </td>
+                  <td className="px-4 py-3 text-[12px]">
+                    {wt.requireEvidence
+                      ? <span className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-700">Bắt buộc</span>
+                      : <span className="text-slate-400">Không</span>}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">

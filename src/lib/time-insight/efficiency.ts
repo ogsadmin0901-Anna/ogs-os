@@ -1,6 +1,7 @@
 import { formatDayMonth, type Ymd } from "@/lib/calendar-time";
 import { weekUnits } from "@/lib/work-week/burndown";
 import { MIN_JUDGED_DAYS, type DailyLoadReport } from "@/lib/time-insight/daily-load";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 // Hiệu quả làm việc của 1 người trong tháng (tab "Phân bổ thời gian"). THUẦN — test: efficiency.test.ts.
 // 5 chỉ số, mỗi chỉ số có công thức rõ ràng (UI hiện trong tooltip) + 1 dòng kết luận theo luật bên dưới. Không đủ dữ liệu
@@ -157,7 +158,7 @@ function estimateOf(scheduled: readonly EfficiencyTask[]): EfficiencyReport["est
 function overdueOf(tasks: readonly EfficiencyTask[], today: Ymd, month: { from: Ymd; to: Ymd }): EfficiencyReport["overdue"] {
   const due = tasks.filter((t) => t.assigned && t.deadline !== null && t.deadline >= month.from && t.deadline <= month.to);
   const late = due
-    .filter((t) => t.status !== "DONE" && (t.deadline ?? "") < today)
+    .filter((t) => !isClosedStatus(t.status) && (t.deadline ?? "") < today)
     .sort((a, b) => ((a.deadline ?? "") < (b.deadline ?? "") ? -1 : 1));
   return {
     dueInMonth: due.length,

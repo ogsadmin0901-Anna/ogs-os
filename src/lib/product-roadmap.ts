@@ -25,7 +25,7 @@ import {
 const NO_GOAL_TITLE = "Chưa gắn goal";
 const ALL_LANE_KEY = "all";
 const ALL_TITLE = "Tất cả epic";
-const STATUS_ORDER: Record<string, number> = { IN_PROGRESS: 0, TODO: 1, DONE: 2 };
+const STATUS_ORDER: Record<string, number> = { IN_PROGRESS: 0, IN_REVIEW: 0, BLOCKED: 0, TODO: 1, DONE: 2, CANCELLED: 3 };
 
 export const isDoneStatus = (status: string): boolean => status === "DONE";
 

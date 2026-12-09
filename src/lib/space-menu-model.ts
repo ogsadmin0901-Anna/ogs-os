@@ -7,6 +7,7 @@
 
 export const SPACE_MENU_CODES = [
   "backlog",
+  "board",
   "discovery",
   "timeline",
   "roadmap",
@@ -49,6 +50,8 @@ const SCRUM_TYPE = "SCRUM";
 // Space DISCOVERY cũ (đã ngừng — docs/discovery-removal.md) không có bộ tab riêng → dùng bộ SCRUM.
 const DEFAULT_ITEMS: readonly SpaceMenuItem[] = [
   { code: "backlog", label: "Backlog", suffix: "" },
+  // Board 6 cột trạng thái (OGS-35) — cùng bản ghi việc với Backlog / Calendar / CRM.
+  { code: "board", label: "Board", suffix: "/board" },
   // Đề xuất US — src/components/spaces/intake.
   { code: "discovery", label: "Discovery", suffix: "/discovery" },
   { code: "timeline", label: "Timeline", suffix: "/timeline" },
@@ -68,6 +71,7 @@ const DEFAULT_ITEMS: readonly SpaceMenuItem[] = [
 /** Menu space CRM: Khách hàng (Danh sách / Sheet), Chiến dịch, Pipeline + Sheets (cùng dữ liệu deal), Dashboard. */
 const CRM_ITEMS: readonly SpaceMenuItem[] = [
   { code: "backlog", label: "Backlog", suffix: "" },
+  { code: "board", label: "Board", suffix: "/board" },
   { code: "customers", label: "Khách hàng", suffix: "/customers" },
   { code: "campaigns", label: "Chiến dịch", suffix: "/campaigns" },
   { code: "pipeline", label: "Pipeline", suffix: "/pipeline" },

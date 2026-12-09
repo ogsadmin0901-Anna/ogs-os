@@ -6,12 +6,15 @@
 
 import { firstParam, type UrlCodec } from "@/lib/url-state-model";
 
+import { isClosedStatus, type WorkStatus } from "@/lib/work-item-status";
+
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** 23:59 — giờ coi là hạn của task chỉ có ngày. */
 const END_OF_DAY_MS = (23 * 60 + 59) * 60 * 1000;
 
-export type CustomerWorkStatus = "TODO" | "IN_PROGRESS" | "DONE";
+/** 6 trạng thái việc (OGS-35). */
+export type CustomerWorkStatus = WorkStatus;
 
 // ---------- Hạn ----------
 
@@ -133,8 +136,8 @@ export interface CustomerWorkTaskFacts {
 
 /**
  * Task có khớp bộ lọc không (GMT+7):
- *  - Hôm nay = hạn rơi vào ngày hôm nay; Quá hạn = hạn đã qua mà chưa xong; Chưa giao = chưa có người làm; Đã xong = trạng thái DONE.
- *  - Đến hạn = chưa xong, hạn chưa qua và rơi vào hôm nay … hôm nay + (DUE_SOON_DAYS − 1). Không trùng Quá hạn.
+ *  - Hôm nay = hạn rơi vào ngày hôm nay; Quá hạn = hạn đã qua mà chưa đóng (Xong / Hủy); Chưa giao = chưa có người làm; Đã xong = trạng thái DONE.
+ *  - Đến hạn = chưa đóng, hạn chưa qua và rơi vào hôm nay … hôm nay + (DUE_SOON_DAYS − 1). Không trùng Quá hạn.
  */
 export function matchesCustomerWorkFilter(task: CustomerWorkTaskFacts, filter: CustomerWorkFilter, now: Date = new Date()): boolean {
   switch (filter) {
@@ -150,11 +153,11 @@ export function matchesCustomerWorkFilter(task: CustomerWorkTaskFacts, filter: C
     }
     case "soon": {
       const due = effectiveDeadline(task);
-      return !!due && task.status !== "DONE" && due.getTime() >= now.getTime() && vnYmdOf(due) <= vnYmdOf(new Date(now.getTime() + (DUE_SOON_DAYS - 1) * DAY_MS));
+      return !!due && !isClosedStatus(task.status) && due.getTime() >= now.getTime() && vnYmdOf(due) <= vnYmdOf(new Date(now.getTime() + (DUE_SOON_DAYS - 1) * DAY_MS));
     }
     case "overdue": {
       const due = effectiveDeadline(task);
-      return !!due && task.status !== "DONE" && due.getTime() < now.getTime();
+      return !!due && !isClosedStatus(task.status) && due.getTime() < now.getTime();
     }
   }
 }
@@ -178,11 +181,11 @@ export const customerWorkFilterCodec: UrlCodec<CustomerWorkFilter> = {
   write: (filter) => new URLSearchParams(filter === "all" ? {} : { due: filter }),
 };
 
-/** Hạn gần nhất của dự án = hạn sớm nhất trong các task CHƯA XONG (null = không task nào có hạn). */
+/** Hạn gần nhất của dự án = hạn sớm nhất trong các task CHƯA ĐÓNG (chưa Xong / Hủy) (null = không task nào có hạn). */
 export function nearestOpenDeadline(tasks: readonly CustomerWorkTaskFacts[]): Date | null {
   let best: Date | null = null;
   for (const t of tasks) {
-    if (t.status === "DONE") continue;
+    if (isClosedStatus(t.status)) continue;
     const due = effectiveDeadline(t);
     if (due && (!best || due.getTime() < best.getTime())) best = due;
   }

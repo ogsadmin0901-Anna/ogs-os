@@ -42,7 +42,9 @@ export function clip(text: string, max: number, mark: string = CUT_MARK): string
   return `${(at > room / 2 ? cut.slice(0, at) : cut).trimEnd()}\n${mark}`;
 }
 
-const STATUS_LABEL: Readonly<Record<string, string>> = { TODO: "Chưa làm", IN_PROGRESS: "Đang làm", DONE: "Xong" };
+const STATUS_LABEL: Readonly<Record<string, string>> = {
+  TODO: "Chưa làm", IN_PROGRESS: "Đang làm", IN_REVIEW: "Chờ duyệt", DONE: "Xong", BLOCKED: "Bị chặn", CANCELLED: "Hủy",
+};
 
 function taskBlock(task: PackTask): string[] {
   const status = STATUS_LABEL[task.status] ?? task.status;

@@ -1,3 +1,4 @@
+import { isClosedStatus } from "@/lib/work-item-status";
 import { countCustomerWorkFilters, effectiveDeadline, type CustomerWorkTaskFacts } from "@/lib/crm/customer-work-model";
 
 // Hồ sơ khách (OGS-58) — THUẦN, dùng được cả server lẫn client. Test: customer-profile-model.test.ts.
@@ -141,7 +142,7 @@ export function summarizeCustomerWork<T extends WorkSummaryTask>(
   let next: T | null = null;
   let nextDue = Infinity;
   for (const t of work.tasks) {
-    if (t.status === "DONE") continue;
+    if (isClosedStatus(t.status)) continue;
     const due = effectiveDeadline(t)?.getTime();
     if (due !== undefined && due < nextDue) {
       next = t;

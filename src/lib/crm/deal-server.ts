@@ -14,6 +14,7 @@ import {
   type HandoverValues,
 } from "@/lib/crm/deal-model";
 import { projectChatMemberIds, projectChatName } from "@/lib/projects/project-chat-model";
+import { nextProjectCode } from "@/lib/projects/project-code";
 import { DEAL_FIELD_KEYS, type UpdateWorkItemInput } from "@/lib/validations/work-item";
 
 type DealFieldKey = (typeof DEAL_FIELD_KEYS)[number];
@@ -226,9 +227,20 @@ export async function runHandover(
         const p = await tx.spaceProject.findUnique({ where: { id: locked[0].handoverProjectId }, select: { name: true } });
         throw new ActionError(HANDOVER_DONE(p?.name ?? null));
       }
+      // Dịch vụ / kênh của deal (OGS-35 PRJ-01): dự án mới nhận luôn; dự án có sẵn chỉ nhận khi đang trống (không ghi đè).
+      const deal = await tx.workItem.findUnique({ where: { id: dealId }, select: { serviceCategoryId: true, channel: true } });
       let project: { id: string; name: string; spaceId: string };
       if (target.mode === "existing") {
-        project = await tx.spaceProject.update({ where: { id: target.projectId }, data: projectData, select: { id: true, name: true, spaceId: true } });
+        const current = await tx.spaceProject.findUnique({ where: { id: target.projectId }, select: { serviceCategoryId: true, channel: true } });
+        project = await tx.spaceProject.update({
+          where: { id: target.projectId },
+          data: {
+            ...projectData,
+            ...(current && !current.serviceCategoryId && deal?.serviceCategoryId ? { serviceCategoryId: deal.serviceCategoryId } : {}),
+            ...(current && !current.channel && deal?.channel ? { channel: deal.channel } : {}),
+          },
+          select: { id: true, name: true, spaceId: true },
+        });
       } else {
         await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`project-name:${target.spaceId}`}))`;
         const names = await tx.spaceProject.findMany({ where: { spaceId: target.spaceId }, select: { id: true, name: true } });
@@ -238,8 +250,12 @@ export async function runHandover(
           data: {
             spaceId: target.spaceId,
             name: target.name,
+            // Mã PRJ### (OGS-35) — cùng bộ đếm với "Tạo dự án".
+            projectCode: await nextProjectCode(tx, target.spaceId),
             createdById: me,
             visibility: "PUBLIC",
+            serviceCategoryId: deal?.serviceCategoryId ?? null,
+            channel: deal?.channel ?? null,
             ...projectData,
             members: { createMany: { data: [{ userId: me }] } },
           },

@@ -7,6 +7,7 @@ import { AI_STATES } from "@/lib/agent/pipeline";
 import { lockRef, logActivity, readAiState } from "@/lib/agent/task-ref";
 import { assigneeBotOf, finishAiDone } from "@/lib/agent/tasks";
 import { RELEASE_FIELD, doneAfterRelease, releasedHistoryText, type ReleaseSource } from "@/lib/agent/release-model";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 // Phát hành 1 repo lên production (docs/superpowers/specs/2026-11-20-work-stage-release-design.md mục 4.2): ghi repo_release, đánh dấu
 // mọi lần gộp repo đó có mergedAt ≤ mốc là đã phát hành, rồi việc nào đã ở ai:xong + phát hành hết → DONE + lịch sử + 1 thông báo cho người
@@ -77,7 +78,7 @@ async function settleReleasedItem(workItemId: string, spaceId: string | null, re
       tx.workItem.findUnique({ where: { id: workItemId }, select: { status: true, merges: { select: { releasedAt: true } } } }),
       readAiState(tx, ref),
     ]);
-    if (!item || item.status === "DONE") return "already-done";
+    if (!item || isClosedStatus(item.status)) return "already-done";
     if (!doneAfterRelease({ status: item.status, aiState, merges: item.merges })) return "waiting";
     const done = await finishAiDone(tx, ref, actorId, await finishingBotOf(tx, workItemId));
     return done.status === "DONE" ? "done" : "waiting";

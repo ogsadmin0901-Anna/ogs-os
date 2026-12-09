@@ -19,7 +19,10 @@ export const TONE_LABEL: Record<TaskTone, string> = {
 export const STATUS_LABEL: Record<string, string> = {
   TODO: "Cần làm",
   IN_PROGRESS: "Đang làm",
+  IN_REVIEW: "Chờ duyệt",
   DONE: "Hoàn thành",
+  BLOCKED: "Bị chặn",
+  CANCELLED: "Hủy",
 };
 
 export interface BlockChip {

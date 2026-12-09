@@ -36,7 +36,7 @@ const ITEM_SELECT = {
   id: true,
   title: true,
   status: true,
-  taskNumber: true,
+  taskNumber: true, taskCode: true,
   estimate: true,
   deadline: true,
   progress: true,
@@ -58,7 +58,7 @@ const SUBTASK_SELECT = {
   createdAt: true,
   updatedAt: true,
   assigneeId: true,
-  workItem: { select: { id: true, title: true, taskNumber: true, space: SPACE_KEY } },
+  workItem: { select: { id: true, title: true, taskNumber: true, taskCode: true, space: SPACE_KEY } },
 } satisfies Prisma.SubtaskSelect;
 
 type ItemRow = Prisma.WorkItemGetPayload<{ select: typeof ITEM_SELECT }>;

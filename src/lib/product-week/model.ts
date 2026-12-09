@@ -1,5 +1,6 @@
 import { MINUTES_PER_DAY, blockSpan, type Ymd } from "@/lib/calendar-time";
 import type { ProductWeekBlock, ProductWeekPerson, ProductWeekSummary, ProductWeekTask } from "@/lib/product-week/types";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 // Calendar → "Theo sản phẩm" — phần THUẦN (không import server): đặt khối lên lưới, cộng phút, tổng tuần, thứ tự việc.
 // Test: model.test.ts (npx tsx --tsconfig tsconfig.json --test src/lib/product-week/model.test.ts).
@@ -54,7 +55,7 @@ export function minutesByTask(blocks: readonly Pick<ProductWeekBlock, "task" | "
 
 /** Hạn chót đã qua (trước hôm nay) mà chưa xong. */
 export function isOverdue(deadline: Ymd | null, status: string, today: Ymd): boolean {
-  return deadline !== null && deadline < today && status !== "DONE";
+  return deadline !== null && deadline < today && !isClosedStatus(status);
 }
 
 /** Đơn vị tính % tuần: bỏ subtask khi việc cha cũng nằm trong danh sách (% việc cha đã là TB các subtask) — như weekUnits. */
