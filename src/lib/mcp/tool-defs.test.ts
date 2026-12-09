@@ -37,11 +37,25 @@ test("tool definitions are well-formed and unique", () => {
   }
 });
 
-test("no tool deletes anything; only the 7 write tools are not read-only", () => {
+test("no tool deletes anything; only the known write tools are not read-only", () => {
   assert.equal(TOOL_DEFS.some((t) => /delete|remove|xoa/i.test(t.name)), false);
   assert.equal(TOOL_DEFS.some((t) => t.annotations.destructiveHint), false);
   const writers = TOOL_DEFS.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort();
-  assert.deepEqual(writers, ["add_comment", "create_event", "create_task", "decide_stories", "save_discussion", "update_task", "write_memory"]);
+  assert.deepEqual(writers, [
+    "add_comment",
+    "add_customer_activity",
+    "add_customer_contact",
+    "create_customer",
+    "create_deal",
+    "create_event",
+    "create_task",
+    "decide_stories",
+    "save_discussion",
+    "update_customer",
+    "update_deal",
+    "update_task",
+    "write_memory",
+  ]);
 });
 
 test("assertKnownArgs rejects unknown and missing arguments", () => {

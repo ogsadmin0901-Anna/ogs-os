@@ -37,6 +37,7 @@ import { EPIC_TYPE_NAME } from "@/lib/epic-type";
 import { isEpicTypeName } from "@/lib/agent/task-write-model";
 import { PROJECT_EPICS_MAX } from "@/lib/agent/projects";
 import { OVERVIEW_HANDLERS } from "@/lib/mcp/tools-overview";
+import { CRM_HANDLERS } from "@/lib/mcp/tools-crm";
 import {
   DISCUSSION_LIST_MAX,
   KNOWLEDGE_DEFAULT,
@@ -674,7 +675,7 @@ function failure(err: unknown): string {
   return "Lỗi máy chủ, thử lại sau";
 }
 
-const ALL_HANDLERS: Record<string, Handler> = { ...HANDLERS, ...OVERVIEW_HANDLERS };
+const ALL_HANDLERS: Record<string, Handler> = { ...HANDLERS, ...OVERVIEW_HANDLERS, ...CRM_HANDLERS };
 
 export const hasTool = (name: string): boolean => Object.hasOwn(ALL_HANDLERS, name);
 

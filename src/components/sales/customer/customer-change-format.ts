@@ -8,6 +8,7 @@ import { CUSTOMER_GROUP_FIELD, PRODUCT_LINES_FIELD } from "@/lib/crm/customer-gr
 import { CUSTOMER_LINK_LOG_LABEL } from "@/lib/crm/customer-links";
 import { CUSTOMER_INDUSTRY_FIELD, CUSTOMER_PROFILE_STATUS_FIELD } from "@/lib/crm/customer-catalog-model";
 import { CUSTOMER_PARTNER_FIELD } from "@/lib/crm/customer-info-model";
+import { VIA_CLAUDE_FIELD } from "@/lib/mcp/via-claude";
 
 const FIELD_LABEL: Record<string, string> = {
   name: "Tên",
@@ -51,7 +52,15 @@ const FIELD_LABEL: Record<string, string> = {
   // Link Facebook / Link Google Maps (EXC-2195).
   ...CUSTOMER_LINK_LOG_LABEL,
   created: "Tạo khách hàng",
+  // OGS-77: thao tác qua connector MCP (src/lib/mcp/tools-crm.ts) — 1 dòng "Thao tác qua Claude/MCP: Sửa trạng thái hồ sơ".
+  [VIA_CLAUDE_FIELD]: "Thao tác qua Claude/MCP",
 };
+
+/** Dòng "thao tác qua Claude/MCP" (OGS-77) → chữ cả dòng (không có giá trị cũ → mới); dòng khác → null. */
+export function viaClaudeChangeText(field: string, newValue: string | null): string | null {
+  if (field !== VIA_CLAUDE_FIELD) return null;
+  return newValue ? `${FIELD_LABEL[VIA_CLAUDE_FIELD]}: ${newValue}` : FIELD_LABEL[VIA_CLAUDE_FIELD];
+}
 
 const CUSTOM_FIELD_PREFIX = "cf:";
 const DELETED_CUSTOM_FIELD = "Trường tuỳ chỉnh (đã xoá)";

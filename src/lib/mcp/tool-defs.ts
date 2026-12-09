@@ -5,9 +5,13 @@
 // Đợt 4 (2026-11-28): week_progress / list_projects / get_project / list_goals (chỉ đọc — overview-model.ts) + ô
 // `project` ở create_task / update_task (Epic trong dự án).
 // Đợt 5 (2026-12-01): list_repos / get_tree / read_file / search_code — đọc code GitHub chỉ đọc, quyền theo space / dự án (lib/github/).
-// KHÔNG có xoá, thu chi, CRM, nhân sự, chat.
+// Đợt 6 (OGS-77, 2026-12-10): CRM — tìm / xem / tạo / sửa khách, thêm đầu mối, ghi hoạt động, tạo / sửa deal (crm-model.ts, xử lý
+// tools-crm.ts). Chỉ gọi lại server action của Web; không xoá khách / deal, không hợp đồng / hoá đơn / số tài chính.
+// KHÔNG có xoá, thu chi, hợp đồng / hoá đơn, nhân sự, chat.
 
 import { OVERVIEW_TOOL_DEFS } from "@/lib/mcp/overview-model";
+import { CRM_TOOL_DEFS } from "@/lib/mcp/crm-model";
+import { ToolInputError } from "@/lib/mcp/tool-error";
 
 export const TASK_STATUS_VALUES = ["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE", "BLOCKED", "CANCELLED"] as const;
 export const TASK_PRIORITY_VALUES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const;
@@ -377,17 +381,13 @@ export const TOOL_DEFS: readonly ToolDef[] = [
     inputSchema: obj({ repo: REPO, q: str("Chữ cần tìm (2–200 ký tự)") }, ["repo", "q"]),
     annotations: READ,
   },
+  ...CRM_TOOL_DEFS,
 ];
 
 // ---------- Đọc tham số ----------
 
-/** Tham số sai → câu báo cho model (isError), không phải lỗi máy chủ. */
-export class ToolInputError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ToolInputError";
-  }
-}
+/** Tham số sai → câu báo cho model (isError), không phải lỗi máy chủ (lib/mcp/tool-error.ts). */
+export { ToolInputError };
 
 export type ToolArgs = Record<string, unknown>;
 

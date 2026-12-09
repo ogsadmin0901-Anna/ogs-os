@@ -11,7 +11,7 @@ import { formatVnDateTime } from "@/components/sales/customer/customer-format";
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { CollapsibleCard, FOCUS_RING } from "@/components/sales/customer/customer-ui";
 import { InlineField, InlineSelectField } from "@/components/sales/customer/inline-field";
-import { changeFieldLabel, changeValueLabel, type ChangeNameMaps } from "@/components/sales/customer/customer-change-format";
+import { changeFieldLabel, changeValueLabel, viaClaudeChangeText, type ChangeNameMaps } from "@/components/sales/customer/customer-change-format";
 import { actionErrorMessage } from "@/lib/action-error";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import type { LeadOptions } from "@/actions/crm-leads";
@@ -180,6 +180,8 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
 
 export function ChangeText({ log, maps }: { log: CustomerChangeLogItem; maps: ChangeNameMaps }) {
   if (log.field === "created") return <p className="font-medium text-slate-800">Tạo khách hàng</p>;
+  const viaClaude = viaClaudeChangeText(log.field, log.newValue);
+  if (viaClaude) return <p className="break-words font-medium text-violet-700">{viaClaude}</p>;
   const before = changeValueLabel(log.field, log.oldValue, maps);
   const after = changeValueLabel(log.field, log.newValue, maps);
   return (

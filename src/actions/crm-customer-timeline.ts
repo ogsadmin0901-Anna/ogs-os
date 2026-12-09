@@ -8,7 +8,7 @@ import { assertSalesId, requireSales } from "@/lib/sales/access";
 import { formatVnd } from "@/lib/sales/money";
 import { ActionError } from "@/lib/action-error";
 import { requireAuth } from "@/lib/require-auth";
-import { changeFieldLabel, type ChangeNameMaps } from "@/components/sales/customer/customer-change-format";
+import { changeFieldLabel, viaClaudeChangeText, type ChangeNameMaps } from "@/components/sales/customer/customer-change-format";
 import {
   activityTypeLabel,
   parseInteractionFilter,
@@ -241,7 +241,10 @@ export async function getCustomerTimeline(
   for (const c of changes) {
     const fieldName = c.field.startsWith("cf:") ? (nameOf.get(c.field.slice(3)) ?? "Trường tuỳ chỉnh") : changeFieldLabel(c.field, NO_NAME_MAPS);
     const valueOf = (v: string | null) => (c.field === "ownerId" ? label(v) : v);
-    const title = c.field === "created" ? "Tạo khách hàng" : `Đổi ${fieldName}: ${show(valueOf(c.oldValue))} → ${show(valueOf(c.newValue))}`;
+    const title =
+      c.field === "created"
+        ? "Tạo khách hàng"
+        : (viaClaudeChangeText(c.field, c.newValue) ?? `Đổi ${fieldName}: ${show(valueOf(c.oldValue))} → ${show(valueOf(c.newValue))}`);
     push({ key: `chg-${c.id}`, kind: "change", sub: c.field, at: c.createdAt.toISOString(), actor: c.user.name, actorAvatarUrl: c.user.avatarUrl, title });
   }
 
