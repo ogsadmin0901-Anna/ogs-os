@@ -84,7 +84,7 @@ type OptionsState = { spaceId: string; status: "loading" | "ready" | "error" } &
 const NO_OPTIONS: QuickCreateSpaceOptions = { members: [], sprints: [] };
 
 /** Hộp tạo nhanh — nạp lại danh sách space mỗi lần mở (quyền / space mới đổi đều thấy). */
-function QuickCreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (created: QuickCreateResult) => void }) {
+export function QuickCreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (created: QuickCreateResult) => void }) {
   const router = useRouter();
   const pathname = usePathname();
   const titleId = useId();

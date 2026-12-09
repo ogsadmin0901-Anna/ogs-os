@@ -2,8 +2,8 @@ import { redirect } from "next/navigation";
 import { CalendarX2 } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { requireAuth } from "@/lib/require-auth";
-import { loadMyWork } from "@/lib/my-work";
-import { parseMyWorkGrouping } from "@/lib/my-work-types";
+import { loadMyWorkForScope, myWorkScopes } from "@/lib/my-work-scope";
+import { loadMyWorkSide } from "@/lib/my-work-side";
 import { getCalendarContext, getCalendarRange } from "@/actions/time-blocks";
 import { getWorkWeek } from "@/actions/work-week";
 import { actionErrorMessage } from "@/lib/action-error";
@@ -27,8 +27,9 @@ import { parseTeamGroup } from "@/lib/team-week/model";
 // sự kiện của mình + được mời (QMSDEV-13) + hạn chót việc giao cho mình. ?date=YYYY-MM-DD = tuần đang xem,
 // ?person=<userId> = lịch người khác (cùng space / Admin xem được; Admin / OWNER xếp lịch hộ — như tab Calendar cũ).
 // ?view=week → tab "Tuần làm việc" (docs/calendar/WORK-WEEK.md): tiến độ việc + Daily Report.
-// ?view=tasks → tab "My Tasks" (trang /my-tasks cũ gộp vào, /my-tasks chuyển hướng tới đây): việc + subtask giao cho
-// tôi ở mọi space, ?group=space = nhóm theo space. Dữ liệu: src/lib/my-work.ts · UI: src/components/my-tasks.
+// ?view=tasks → tab "My Tasks" (trang /my-tasks cũ gộp vào, /my-tasks chuyển hướng tới đây): 3 thẻ Hôm nay / Quá hạn / Chờ tôi
+// duyệt + danh sách việc có lọc + cột phải; phạm vi Của tôi / Team / Toàn công ty theo tài khoản (OGS-56). Dữ liệu: src/lib/my-work.ts,
+// my-work-scope.ts, my-work-side.ts · UI: src/components/my-tasks.
 // ?view=team → tab "Toàn đội": công việc tuần của mọi người mình xem được, mỗi người 1 dòng (On track / Rủi ro / Off track);
 // &group=project = mỗi dự án 1 dòng (EXC-1840).
 // ?view=time (tab "Phân bổ thời gian" cũ, bỏ 2026-10-30) → Công việc tuần — biểu đồ giờ theo loại việc nằm ở đó.
@@ -65,7 +66,7 @@ const VIEW_DESCRIPTION: Record<PageView, string> = {
   calendar: "Lịch của bạn: sự kiện, lời mời và hạn chót công việc ở mọi space",
   week: "Cập nhật tiến độ công việc và báo cáo ngày ở một chỗ",
   team: "Tiến độ tuần của cả đội: ai đúng nhịp, ai có rủi ro, ai đang chậm",
-  tasks: "Việc và subtask được giao cho bạn ở các space bạn tham gia",
+  tasks: "Việc hạn hôm nay, việc quá hạn và việc đang chờ bạn duyệt ở các space bạn tham gia",
   product: "Tổng quan 1 sản phẩm trong tuần: việc gì, ai làm, tiến độ tới đâu",
   waiting: "Việc Agent đã làm xong phần mình và đang chờ bạn xử lý — việc chờ lâu nhất ở trên cùng",
 };
@@ -128,16 +129,26 @@ async function TeamWeekTab({ date, today, group }: { date: string; today: string
   );
 }
 
-/** Tab "My Tasks" — như trang /my-tasks cũ: phải đăng nhập (requireAuth đọc lại user từ DB, user khoá → chặn). */
-async function MyTasksTab({ group }: { group: CalendarPageParams["group"] }) {
+/**
+ * Tab "My Tasks" — phải đăng nhập (requireAuth đọc lại user từ DB, user khoá → chặn). Server tải phạm vi "Của tôi"; phạm vi đã lưu
+ * trong trình duyệt (Team / Toàn công ty) do client tải lại qua getMyTasks (server kiểm quyền).
+ */
+async function MyTasksTab({ today }: { today: string }) {
   if (!(await auth())?.user) redirect("/login");
   const session = await requireAuth();
-  const data = await loadMyWork(session).catch((err: unknown) => {
-    console.error("[calendar] tải My Tasks thất bại:", err);
-    return null;
-  });
+  const [data, scopes, side] = await Promise.all([
+    loadMyWorkForScope(session, "mine").catch((err: unknown) => {
+      console.error("[calendar] tải My Tasks thất bại:", err);
+      return null;
+    }),
+    myWorkScopes(session).catch((err: unknown) => {
+      console.error("[calendar] tải phạm vi My Tasks thất bại:", err);
+      return ["mine" as const];
+    }),
+    loadMyWorkSide(session, today),
+  ]);
   if (!data) return <ScreenErrorRefresh title="Không tải được việc của bạn" message="Đã có lỗi khi tải danh sách việc. Kiểm tra mạng rồi bấm Thử lại." />;
-  return <MyTasksView data={data} meId={session.user.id} initialGrouping={parseMyWorkGrouping(group)} />;
+  return <MyTasksView initialData={data} scopes={scopes} side={side} />;
 }
 
 /** Tab "Theo sản phẩm" — tải tuần đầu tiên trên server; lỗi → board tự hiện lỗi + thử lại. */
@@ -164,7 +175,7 @@ async function WaitingTab() {
 }
 
 function CalendarTabContent({ view, params, today }: { view: PageView; params: CalendarPageParams; today: string }) {
-  if (view === "tasks") return <MyTasksTab group={params.group} />;
+  if (view === "tasks") return <MyTasksTab today={today} />;
   if (view === "waiting") return <WaitingTab />;
   const state = parseCalendarParams(params, today);
   if (view === "product") {

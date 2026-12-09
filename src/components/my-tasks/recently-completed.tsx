@@ -46,11 +46,10 @@ export function RecentlyCompleted({ tasks }: { tasks: readonly MyWorkDoneEntry[]
                 className="flex items-center gap-2.5 px-4 py-2 text-[12px] transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40"
               >
                 <Check size={14} aria-hidden className="shrink-0 text-emerald-600" />
-                {task.key && <span className="shrink-0 font-mono text-[11px] text-slate-500">{task.key}</span>}
                 <span className="min-w-0 flex-1 truncate text-slate-600 line-through decoration-slate-300">{task.title}</span>
                 {task.kind === "subtask" && task.parent && (
                   <span className="hidden max-w-[180px] shrink-0 truncate text-slate-500 md:inline">
-                    thuộc {task.parent.key ?? task.parent.title}
+                    thuộc {task.parent.title}
                   </span>
                 )}
                 <span className="hidden shrink-0 text-slate-500 sm:inline">{task.space.name}</span>

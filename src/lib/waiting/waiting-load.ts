@@ -88,6 +88,8 @@ const subtaskSelect = {
 
 interface Candidate {
   row: WaitingRow;
+  /** Việc / subtask gốc (thẻ "Chờ tôi duyệt" của My Tasks — OGS-56). */
+  target: { kind: "item" | "subtask"; id: string };
   state: AiState;
   item: ItemFactsRow;
   sub: SubFactsRow | null;
@@ -107,7 +109,7 @@ function stuckFromOf(activities: readonly Activity[]): AiState | null {
 }
 
 function candidate(
-  base: { key: string; title: string; taskNumber: number | null; updatedAt: Date; activities: Activity[]; isSubtask: boolean },
+  base: { id: string; key: string; title: string; taskNumber: number | null; updatedAt: Date; activities: Activity[]; isSubtask: boolean },
   space: { id: string; key: string; name: string } | null,
   workItemId: string,
   state: AiState | null,
@@ -126,6 +128,7 @@ function candidate(
       since: stateSince(base.activities, state, base.updatedAt),
       isSubtask: base.isSubtask,
     },
+    target: { kind: base.isSubtask ? "subtask" : "item", id: base.id },
     state,
     item,
     sub,
@@ -199,6 +202,11 @@ function responsibleOf(c: Candidate): string | null {
   return needsHumanRecipient(needsHumanFactsOf(c.item, c.sub, null, c.stuckFrom));
 }
 
+/** Việc PO đề xuất chờ duyệt của các dự án `projectIds` mà người xem đọc được. */
+function proposalItemsWhere(session: AuthzSession, projectIds: readonly string[]): Prisma.WorkItemWhereInput {
+  return { AND: [readableWorkItemWhere(session), planProposalWhere(projectIds)] };
+}
+
 async function loadPlanProposals(session: AuthzSession): Promise<ProposalGroup[]> {
   const projects = await db.spaceProject.findMany({
     where: isSystemAdmin(session) ? {} : { ownerId: session.user.id },
@@ -206,7 +214,7 @@ async function loadPlanProposals(session: AuthzSession): Promise<ProposalGroup[]
   });
   if (projects.length === 0) return [];
   const items = await db.workItem.findMany({
-    where: { AND: [readableWorkItemWhere(session), planProposalWhere(projects.map((p) => p.id))] },
+    where: proposalItemsWhere(session, projects.map((p) => p.id)),
     select: { createdAt: true, projectGroup: { select: { projectId: true } }, parent: { select: { projectGroup: { select: { projectId: true } } } } },
   });
   return groupPlanProposals(
@@ -216,11 +224,19 @@ async function loadPlanProposals(session: AuthzSession): Promise<ProposalGroup[]
   );
 }
 
+/**
+ * Phần lọc "của tôi" của tab Chờ tôi: việc trong dây chuyền người xem phải xử lý (duyệt code, bước người, Cần người). Dùng chung cho
+ * tab Chờ tôi (loadWaiting) và thẻ "Chờ tôi duyệt" của My Tasks (loadWaitingTargets).
+ */
+async function loadMyPipelineCandidates(session: AuthzSession): Promise<Candidate[]> {
+  const candidates = await loadPipelineCandidates(session);
+  return candidates.filter((c) => responsibleOf(c) === session.user.id);
+}
+
 const oldestFirst = (a: WaitingRow, b: WaitingRow) => a.since.getTime() - b.since.getTime();
 
 export async function loadWaiting(session: AuthzSession): Promise<WaitingData> {
-  const [candidates, planProposals] = await Promise.all([loadPipelineCandidates(session), loadPlanProposals(session)]);
-  const mine = candidates.filter((c) => responsibleOf(c) === session.user.id);
+  const [mine, planProposals] = await Promise.all([loadMyPipelineCandidates(session), loadPlanProposals(session)]);
   const rowsOf = (state: AiState) => mine.filter((c) => c.state === state).map((c) => c.row).sort(oldestFirst);
   return {
     codeReview: rowsOf(AI_STATES.CODE_REVIEW),
@@ -238,4 +254,33 @@ export function waitingCountsOf(data: WaitingData): WaitingCounts {
     needsHuman: data.needsHuman.length,
     planProposals: data.planProposals.filter((g) => g.mine).reduce((n, g) => n + g.count, 0),
   };
+}
+
+/** Việc / subtask đang chờ người xem xử lý — cùng tập với số "Chờ tôi" (waitingCountsOf). */
+export interface WaitingTargets {
+  itemIds: string[];
+  subtaskIds: string[];
+}
+
+/**
+ * Tập việc tab "Chờ tôi" tính là của người xem, ở dạng id (thẻ "Chờ tôi duyệt" của My Tasks — OGS-56): việc trong dây chuyền người xem
+ * phải xử lý + việc PO đề xuất chờ duyệt của dự án người xem là PIC (như waitingCountsOf — admin xem dự án khác không tính).
+ */
+export async function loadWaitingTargets(session: AuthzSession): Promise<WaitingTargets> {
+  const [mine, ownedProjects] = await Promise.all([
+    loadMyPipelineCandidates(session),
+    db.spaceProject.findMany({ where: { ownerId: session.user.id }, select: { id: true } }),
+  ]);
+  const proposals =
+    ownedProjects.length === 0
+      ? []
+      : await db.workItem.findMany({
+          where: proposalItemsWhere(session, ownedProjects.map((p) => p.id)),
+          select: { id: true },
+          orderBy: { createdAt: "asc" },
+          take: ITEM_LIMIT,
+        });
+  const itemIds = new Set([...mine.flatMap((c) => (c.target.kind === "item" ? [c.target.id] : [])), ...proposals.map((p) => p.id)]);
+  const subtaskIds = new Set(mine.flatMap((c) => (c.target.kind === "subtask" ? [c.target.id] : [])));
+  return { itemIds: [...itemIds], subtaskIds: [...subtaskIds] };
 }

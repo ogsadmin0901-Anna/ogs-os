@@ -1,181 +1,210 @@
 "use client";
 
-import { useCallback, useMemo, useState, useTransition } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CalendarDays, CheckCircle2 } from "lucide-react";
-import { formatHm } from "@/lib/calendar-task-metrics";
-import { MY_WORK_OPEN_CAP, type MyWorkData, type MyWorkEntry, type MyWorkGrouping } from "@/lib/my-work-types";
-import { useNowMinute } from "@/components/spaces/calendar/calendar-hooks";
+import { CheckCircle2, Plus } from "lucide-react";
+import { getMyTasks } from "@/actions/my-tasks";
+import { actionErrorMessage } from "@/lib/action-error";
+import { MY_WORK_OPEN_CAP, type MyWorkData, type MyWorkEntry, type MyWorkScope, type MyWorkSide } from "@/lib/my-work-types";
 import type { TaskStatusChange } from "@/components/spaces/calendar/use-task-detail";
-import { buildSections, myWorkStats, type MyWorkSection, type SectionTone } from "./my-work-groups";
+import { QuickCreateDialog } from "@/components/quick-create/quick-create-button";
 import { STATUS_LABEL } from "./my-work-format";
+import {
+  DEFAULT_FILTERS,
+  MY_TASKS_PREFS_KEY,
+  cardCounts,
+  isFiltered,
+  parseMyTasksPrefs,
+  upcomingDeadlines,
+  visibleEntries,
+  type MyTasksPrefs,
+  type MyWorkCard,
+  type MyWorkFilters,
+} from "./my-work-cards-model";
 import { MyTaskDrawer } from "./my-task-drawer";
-import { MyTaskRow, type MyTaskRowContext } from "./my-task-row";
+import { MyTasksFilters } from "./my-tasks-filters";
 import { MyTasksHeader } from "./my-tasks-header";
+import { MyTasksSide } from "./my-tasks-side";
+import { MyTasksTable } from "./my-tasks-table";
 import { RecentlyCompleted } from "./recently-completed";
-import { ScreenEmpty } from "@/components/screen-state";
+import { ScreenEmpty, ScreenError, ScreenLoading, ScreenNoResults } from "@/components/screen-state";
 
-// Tab "My Tasks" của Calendar (?view=tasks, client): đầu tab + số liệu, nhóm Theo hạn / Theo space (?group=, ghi bằng replaceState — không
-// tải lại dữ liệu), danh sách việc + subtask, drawer chi tiết (Calendar), vừa hoàn thành. Dữ liệu: src/lib/my-work.ts.
+// Tab "My Tasks" của Calendar (?view=tasks, client — OGS-56): 3 thẻ đếm (bấm = lọc, bấm lại = bỏ lọc) · phạm vi xem (Của tôi / Team /
+// Toàn công ty — theo tài khoản, server kiểm quyền) · bộ lọc Hạn / Dự án / Khách hàng / Trạng thái · bảng việc xếp theo hạn · cột phải
+// (lịch hôm nay, hạn 7 ngày tới, thông báo mới) · drawer chi tiết. Phạm vi + bộ lọc lưu trong trình duyệt (localStorage).
+// Dữ liệu: src/lib/my-work.ts (+ my-work-scope.ts, my-work-side.ts) · đổi phạm vi: getMyTasks (src/actions/my-tasks.ts).
 
-const SECTION_DOT: Record<SectionTone, string> = {
-  danger: "bg-red-500",
-  warning: "bg-amber-500",
-  info: "bg-blue-500",
-  neutral: "bg-slate-400",
-  muted: "bg-slate-300",
-};
+const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
+const PRIMARY_BUTTON = `inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 ${FOCUS_RING}`;
 
-const SECTION_LABEL: Record<SectionTone, string> = {
-  danger: "text-red-700",
-  warning: "text-amber-800",
-  info: "text-slate-800",
-  neutral: "text-slate-800",
-  muted: "text-slate-700",
-};
+type LoadState = { status: "ready" } | { status: "loading" } | { status: "error"; message: string };
 
-/**
- * Ghi ?group= mà không tải lại dữ liệu. state = null: Next tự chép state nội bộ + cập nhật URL của router (truyền
- * history.state — có cờ __NA — thì Next coi là lệnh của chính nó, router giữ URL cũ và router.refresh() ghi đè lại).
- */
-function writeGroupingToUrl(grouping: MyWorkGrouping) {
-  const url = new URL(window.location.href);
-  if (grouping === "deadline") url.searchParams.delete("group");
-  else url.searchParams.set("group", grouping);
-  window.history.replaceState(null, "", url);
+function readPrefs(scopes: readonly MyWorkScope[]): MyTasksPrefs {
+  try {
+    return parseMyTasksPrefs(JSON.parse(window.localStorage.getItem(MY_TASKS_PREFS_KEY) ?? "null"), scopes);
+  } catch {
+    return parseMyTasksPrefs(null, scopes);
+  }
 }
 
-function SectionHeader({ section }: { section: MyWorkSection }) {
-  const headingId = `my-tasks-${section.id}`;
-  return (
-    <div className="flex min-w-0 items-center gap-2 px-1 pb-2">
-      {section.space ? (
-        <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600">{section.space.key}</span>
-      ) : (
-        <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${SECTION_DOT[section.tone]}`} />
-      )}
-      <h2 id={headingId} className={`truncate text-[13px] font-semibold ${SECTION_LABEL[section.tone]}`}>
-        {section.label}
-      </h2>
-      <span className="shrink-0 rounded-full bg-slate-100 px-1.5 text-[11px] font-semibold tabular-nums text-slate-600">{section.count}</span>
-      <span className="ml-auto flex shrink-0 items-center gap-3 text-[12px] text-slate-500">
-        {section.remainingMinutes > 0 && <span className="hidden tabular-nums sm:inline">Còn {formatHm(section.remainingMinutes)} theo ước lượng</span>}
-        {section.space && (
-          <Link
-            href={`/spaces/${section.space.id}/calendar`}
-            className="inline-flex items-center gap-1 rounded font-medium text-slate-600 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-          >
-            <CalendarDays size={13} aria-hidden />
-            Calendar
-          </Link>
-        )}
-      </span>
-    </div>
-  );
+function writePrefs(prefs: MyTasksPrefs) {
+  try {
+    window.localStorage.setItem(MY_TASKS_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // Chặn lưu (chế độ riêng tư…) → chỉ nhớ trong lần mở trang này.
+  }
 }
 
-function Section({ section, context }: { section: MyWorkSection; context: MyTaskRowContext }) {
-  return (
-    <section aria-labelledby={`my-tasks-${section.id}`} data-my-section={section.id}>
-      <SectionHeader section={section} />
-      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]">
-        {section.rows.map((row) => (
-          <MyTaskRow key={`${row.entry.kind}-${row.entry.id}`} entry={row.entry} childrenRows={row.children} context={context} />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function EmptyState({ hasDone }: { hasDone: boolean }) {
+function EmptyState({ onCreate }: { onCreate: () => void }) {
   return (
     <ScreenEmpty
       icon={<CheckCircle2 size={22} className="text-emerald-600" />}
-      title="Không còn việc nào đang mở"
-      hint={
-        <>
-          Việc và subtask được giao cho bạn ở các space sẽ hiện ở đây, kèm thời gian đã xếp trên Calendar.
-          {hasDone ? " Xem lại những việc vừa xong bên dưới." : ""}
-        </>
+      title="Chưa có việc nào"
+      hint="Việc được giao cho bạn và việc đang chờ bạn duyệt sẽ hiện ở đây, xếp theo hạn. Tạo việc mới để bắt đầu."
+      action={
+        <button type="button" onClick={onCreate} aria-haspopup="dialog" className={PRIMARY_BUTTON}>
+          <Plus size={15} aria-hidden />
+          Tạo việc
+        </button>
       }
     />
   );
 }
 
 interface MyTasksViewProps {
-  data: MyWorkData;
-  meId: string;
-  initialGrouping: MyWorkGrouping;
+  initialData: MyWorkData;
+  /** Phạm vi tài khoản được xem (server tính — Nhân viên chỉ "mine"). */
+  scopes: readonly MyWorkScope[];
+  side: MyWorkSide;
 }
 
-export function MyTasksView({ data, meId, initialGrouping }: MyTasksViewProps) {
-  const router = useRouter();
-  const [, startRefresh] = useTransition();
-  const [grouping, setGrouping] = useState<MyWorkGrouping>(initialGrouping);
+export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
+  const [data, setData] = useState<MyWorkData>(initialData);
+  const [scope, setScope] = useState<MyWorkScope>(initialData.scope);
+  const [filters, setFilters] = useState<MyWorkFilters>(DEFAULT_FILTERS);
+  const [card, setCard] = useState<MyWorkCard | null>(null);
+  const [load, setLoad] = useState<LoadState>({ status: "ready" });
   const [opened, setOpened] = useState<MyWorkEntry | null>(null);
-  const liveNow = useNowMinute();
-  const now = liveNow ?? Date.parse(data.loadedAt);
+  const [creating, setCreating] = useState(false);
+  const requestRef = useRef(0);
 
-  const stats = useMemo(() => myWorkStats(data.entries, data.today), [data.entries, data.today]);
-  const sections = useMemo(() => buildSections(data.entries, grouping, data.today), [data.entries, grouping, data.today]);
-
-  const changeGrouping = useCallback((next: MyWorkGrouping) => {
-    setGrouping(next);
-    writeGroupingToUrl(next);
+  /** Tải phạm vi `next`. quiet = giữ danh sách đang hiện trong lúc tải (sau khi đổi trạng thái / tạo việc). */
+  const fetchScope = useCallback((next: MyWorkScope, quiet = false) => {
+    const request = ++requestRef.current;
+    if (!quiet) setLoad({ status: "loading" });
+    getMyTasks({ scope: next })
+      .then((loaded) => {
+        if (request !== requestRef.current) return;
+        setData(loaded);
+        setLoad({ status: "ready" });
+      })
+      .catch((err: unknown) => {
+        if (request !== requestRef.current) return;
+        const message = actionErrorMessage(err, "Đã có lỗi khi tải danh sách việc. Hãy thử lại sau ít phút.");
+        if (quiet) toast.error(message);
+        else setLoad({ status: "error", message });
+      });
   }, []);
+
+  // Đọc lựa chọn đã lưu sau khi gắn vào trang (server không có localStorage → tránh lệch HTML lúc hydrate). Phạm vi đã lưu khác
+  // "Của tôi" (và còn được phép) → tải lại theo phạm vi đó.
+  useEffect(() => {
+    const prefs = readPrefs(scopes);
+    setFilters(prefs.filters);
+    if (prefs.scope !== initialData.scope) {
+      setScope(prefs.scope);
+      fetchScope(prefs.scope);
+    }
+  }, [scopes, initialData.scope, fetchScope]);
+
+  const changeScope = useCallback(
+    (next: MyWorkScope) => {
+      setScope(next);
+      writePrefs({ scope: next, filters });
+      fetchScope(next);
+    },
+    [filters, fetchScope],
+  );
+
+  const changeFilters = useCallback(
+    (next: MyWorkFilters) => {
+      setFilters(next);
+      writePrefs({ scope, filters: next });
+    },
+    [scope],
+  );
+
+  const toggleCard = useCallback((next: MyWorkCard) => setCard((current) => (current === next ? null : next)), []);
+
+  const clearAll = useCallback(() => {
+    setCard(null);
+    changeFilters(DEFAULT_FILTERS);
+  }, [changeFilters]);
+
+  const counts = useMemo(() => cardCounts(data.entries, data.today), [data.entries, data.today]);
+  const rows = useMemo(() => visibleEntries(data.entries, { card, filters }, data.today), [data.entries, card, filters, data.today]);
+  const upcoming = useMemo(() => upcomingDeadlines(data.entries, data.today), [data.entries, data.today]);
 
   const closeDrawer = useCallback(() => setOpened(null), []);
 
   const onChanged = useCallback(
     (entry: MyWorkEntry, change: TaskStatusChange) => {
-      if (change.task.kind === entry.kind && change.task.id === entry.id) {
-        toast.success(`${entry.key ?? entry.title}: ${STATUS_LABEL[change.status]}`);
-      }
-      startRefresh(() => router.refresh());
+      if (change.task.kind === entry.kind && change.task.id === entry.id) toast.success(`${entry.title}: ${STATUS_LABEL[change.status]}`);
+      fetchScope(scope, true);
     },
-    [router],
+    [fetchScope, scope],
   );
 
-  const context: MyTaskRowContext = {
-    today: data.today,
-    now,
-    meId,
-    showSpace: grouping === "deadline",
-    onOpen: setOpened,
-  };
+  const onCreated = useCallback(() => {
+    toast.success("Đã tạo việc");
+    fetchScope(scope, true);
+  }, [fetchScope, scope]);
+
+  let list;
+  if (load.status === "loading") list = <ScreenLoading variant="list" rows={6} label="Đang tải danh sách việc…" />;
+  else if (load.status === "error") list = <ScreenError title="Không tải được danh sách việc" message={load.message} onRetry={() => fetchScope(scope)} />;
+  else if (data.entries.length === 0) list = <EmptyState onCreate={() => setCreating(true)} />;
+  else if (rows.length === 0) list = <ScreenNoResults title="Không có việc nào khớp bộ lọc" hint="Bỏ chọn thẻ hoặc đổi bộ lọc để xem thêm việc." onClear={clearAll} />;
+  else list = <MyTasksTable entries={rows} today={data.today} showAssignee={data.scope !== "mine"} onOpen={setOpened} />;
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-5 animate-fade-in">
       <MyTasksHeader
         today={data.today}
-        weekStart={data.weekStart}
-        stats={stats}
-        weekSpentMinutes={data.weekSpentMinutes}
-        grouping={grouping}
-        onGroupingChange={changeGrouping}
+        scopes={scopes}
+        scope={scope}
+        onScopeChange={changeScope}
+        counts={counts}
+        card={card}
+        onCardToggle={toggleCard}
+        load={load.status}
       />
 
-      {sections.length === 0 ? (
-        <EmptyState hasDone={data.recentlyDone.length > 0} />
-      ) : (
-        <div className="space-y-6">
-          {sections.map((section) => (
-            <Section key={section.id} section={section} context={context} />
-          ))}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <MyTasksFilters entries={data.entries} filters={filters} onChange={changeFilters} />
+            {load.status === "ready" && data.entries.length > 0 && (
+              <p className="text-[12px] tabular-nums text-slate-500" aria-live="polite">
+                {rows.length} việc
+              </p>
+            )}
+          </div>
+          {list}
+          {load.status === "ready" && data.capped && (
+            <p role="note" className="text-[12px] text-slate-500">
+              Có rất nhiều việc đang mở — chỉ hiện {MY_WORK_OPEN_CAP} việc và {MY_WORK_OPEN_CAP} subtask có hạn sớm nhất.
+            </p>
+          )}
+          {load.status === "ready" && data.scope === "mine" && data.recentlyDone.length > 0 && !isFiltered(filters) && card === null && (
+            <RecentlyCompleted tasks={data.recentlyDone} />
+          )}
         </div>
-      )}
-
-      {data.capped && (
-        <p role="note" className="text-[12px] text-slate-500">
-          Bạn có rất nhiều việc đang mở — chỉ hiện {MY_WORK_OPEN_CAP} việc và {MY_WORK_OPEN_CAP} subtask có hạn sớm nhất.
-        </p>
-      )}
-
-      {data.recentlyDone.length > 0 && <RecentlyCompleted tasks={data.recentlyDone} />}
+        <MyTasksSide side={side} today={data.today} upcoming={upcoming} load={load.status} onOpen={setOpened} />
+      </div>
 
       <MyTaskDrawer entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} />
+      {creating && <QuickCreateDialog onClose={() => setCreating(false)} onCreated={onCreated} />}
     </div>
   );
 }

@@ -21,6 +21,26 @@ export interface MyWorkRef {
   title: string;
 }
 
+/** Tên gọn (dự án / khách hàng / người làm) — chỉ để hiện và lọc. */
+export interface MyWorkNamed {
+  id: string;
+  name: string;
+}
+
+/**
+ * Phạm vi xem của tab My Tasks (OGS-56): "mine" = việc giao cho tôi; "team" = thêm việc giao cho thành viên phòng tôi làm Trưởng
+ * phòng (+ phòng con); "company" = mọi việc tôi đọc được (admin hệ thống). Mọi phạm vi đều gồm việc chờ tôi duyệt. Server kiểm quyền.
+ */
+export type MyWorkScope = "mine" | "team" | "company";
+
+export const MY_WORK_SCOPES: readonly MyWorkScope[] = ["mine", "team", "company"];
+
+export const MY_WORK_SCOPE_LABEL: Record<MyWorkScope, string> = { mine: "Của tôi", team: "Team", company: "Toàn công ty" };
+
+export function isMyWorkScope(value: unknown): value is MyWorkScope {
+  return typeof value === "string" && (MY_WORK_SCOPES as readonly string[]).includes(value);
+}
+
 /** Khối kế tiếp trên Calendar (đang diễn ra hoặc sắp tới) của việc. */
 export interface MyWorkNextBlock {
   /** ISO instant. */
@@ -58,6 +78,14 @@ interface MyWorkBase {
   workItemId: string;
   /** Giai đoạn việc agent làm (chỉ work item); null / thiếu = việc thường. */
   workStage?: WorkStageView | null;
+  /** Dự án (qua Epic cha → SpaceProjectEpic; subtask: theo việc cha). null = việc không thuộc dự án. */
+  project: MyWorkNamed | null;
+  /** Khách hàng (WorkItem.customer; subtask: của việc cha). */
+  customer: MyWorkNamed | null;
+  /** Người được giao. */
+  assignee: MyWorkNamed | null;
+  /** Thuộc tập "Chờ tôi" (người xem phải duyệt / xử lý — src/lib/waiting/waiting-load.ts loadWaitingTargets). */
+  waitingForMe: boolean;
 }
 
 export interface MyWorkItemEntry extends MyWorkBase {
@@ -92,6 +120,8 @@ export interface MyWorkDoneEntry {
 }
 
 export interface MyWorkData {
+  /** Phạm vi đã tải. */
+  scope: MyWorkScope;
   /** Hôm nay theo giờ VN. */
   today: Ymd;
   /** Thứ Hai đầu tuần này (giờ VN). */
@@ -109,12 +139,29 @@ export interface MyWorkData {
 /** Trần số work item / subtask mở mỗi loại (loader cắt, UI báo). */
 export const MY_WORK_OPEN_CAP = 300;
 
-/** Cách nhóm danh sách — lưu trên URL `?group=`. */
-export type MyWorkGrouping = "deadline" | "space";
+/** Sự kiện hôm nay trên lịch của tôi (cột phải). */
+export interface MyWorkTodayEvent {
+  id: string;
+  title: string;
+  /** ISO instant. */
+  startAt: string;
+  /** ISO instant. */
+  endAt: string;
+  /** Mở trên Calendar. */
+  href: string;
+}
 
-export const MY_WORK_GROUPINGS: readonly MyWorkGrouping[] = ["deadline", "space"];
+/** Thông báo chưa đọc mới nhất (nguồn của chuông thông báo). */
+export interface MyWorkNotice {
+  id: string;
+  title: string;
+  link: string | null;
+  /** ISO instant. */
+  createdAt: string;
+}
 
-export function parseMyWorkGrouping(value: unknown): MyWorkGrouping {
-  const raw = Array.isArray(value) ? value[0] : value;
-  return raw === "space" ? "space" : "deadline";
+/** Cột phải của My Tasks: lịch hôm nay + thông báo mới (hạn 7 ngày tới tính từ danh sách việc ở client). null = khối không tải được. */
+export interface MyWorkSide {
+  events: MyWorkTodayEvent[] | null;
+  notices: MyWorkNotice[] | null;
 }
