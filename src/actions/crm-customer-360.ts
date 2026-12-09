@@ -65,7 +65,16 @@ export interface Customer360 {
    * + ghi hoạt động / việc cần làm (`edit`), xoá khách (`delete`), đổi người phụ trách (`reassign`), xoá hoạt động của
    * người khác ("customer.activity.delete"), tạo deal ("issue.create"), bình luận ("comment.create").
    */
-  customerPermissions: { edit: boolean; delete: boolean; reassign: boolean; deleteOthersActivity: boolean; createDeal: boolean; comment: boolean };
+  customerPermissions: {
+    edit: boolean;
+    delete: boolean;
+    reassign: boolean;
+    deleteOthersActivity: boolean;
+    createDeal: boolean;
+    comment: boolean;
+    /** OGS-58: "customer.finance.view" — thấy / mở tab Hợp đồng & Thanh toán (trang kiểm ở server khi render). */
+    financeView: boolean;
+  };
   permissions: SalesPermission[];
   me: PersonRef;
 }
@@ -162,6 +171,7 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
       deleteOthersActivity: access.hasSpace("customer.activity.delete"),
       createDeal: access.hasSpace("issue.create"),
       comment: access.hasSpace("comment.create"),
+      financeView: access.hasSpace("customer.finance.view"),
     },
     permissions: access.permissions,
     me: { id: access.userId, name: access.userName },

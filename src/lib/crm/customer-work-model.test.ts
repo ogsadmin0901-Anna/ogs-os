@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   countCustomerWorkFilters,
+  customerWorkFilterCodec,
   deadlineWrite,
   effectiveDeadline,
   formatDeadline,
@@ -77,7 +78,7 @@ test("bộ lọc: Hôm nay / Quá hạn / Chưa giao / Đã xong theo GMT+7", ()
   assert.equal(matchesCustomerWorkFilter(none, "unassigned", now), true);
   // 23:30 GMT+7 ngày 08 (UTC vẫn là 08) không phải "hôm nay" của 09.
   assert.equal(matchesCustomerWorkFilter({ status: "TODO", assigneeId: null, deadlineAt: vn("2026-12-08T23:30:00") }, "today", now), false);
-  assert.deepEqual(countCustomerWorkFilters([morning, tonight, done, none], now), { all: 4, today: 2, overdue: 1, unassigned: 2, done: 1 });
+  assert.deepEqual(countCustomerWorkFilters([morning, tonight, done, none], now), { all: 4, today: 2, soon: 1, overdue: 1, unassigned: 2, done: 1 });
 });
 
 test("nearestOpenDeadline: sớm nhất trong task chưa xong", () => {
@@ -99,4 +100,27 @@ test("parseTaskCode / taskCode", () => {
   assert.equal(parseTaskCode("OGS-0"), null);
   assert.equal(taskCode("OGS", 55), "OGS-55");
   assert.equal(taskCode("OGS", null), "");
+});
+
+test("bộ lọc Đến hạn (OGS-58): chưa xong, hạn chưa qua, trong 7 ngày tính cả hôm nay (GMT+7)", () => {
+  const now = vn("2026-12-09T12:00:00");
+  const at = (iso: string, status = "TODO") => ({ status, assigneeId: null, deadlineAt: vn(iso) });
+  assert.equal(matchesCustomerWorkFilter(at("2026-12-09T18:00:00"), "soon", now), true);
+  assert.equal(matchesCustomerWorkFilter(at("2026-12-15T23:00:00"), "soon", now), true);
+  assert.equal(matchesCustomerWorkFilter(at("2026-12-16T00:30:00"), "soon", now), false);
+  // Đã qua giờ → Quá hạn, không tính Đến hạn.
+  assert.equal(matchesCustomerWorkFilter(at("2026-12-09T10:00:00"), "soon", now), false);
+  assert.equal(matchesCustomerWorkFilter(at("2026-12-10T10:00:00", "DONE"), "soon", now), false);
+  assert.equal(matchesCustomerWorkFilter({ status: "TODO", assigneeId: null, deadline: day("2026-12-15") }, "soon", now), true);
+  assert.equal(matchesCustomerWorkFilter({ status: "TODO", assigneeId: null }, "soon", now), false);
+});
+
+test("customerWorkFilterCodec: ?due= ↔ bộ lọc; lạ / vắng → Tất cả", () => {
+  const parse = (qs: string) => customerWorkFilterCodec.parse(new URLSearchParams(qs));
+  assert.equal(parse("tab=work&due=overdue"), "overdue");
+  assert.equal(parse("due=soon"), "soon");
+  assert.equal(parse("due=xyz"), "all");
+  assert.equal(parse(""), "all");
+  assert.equal(customerWorkFilterCodec.write("all").toString(), "");
+  assert.equal(customerWorkFilterCodec.write("soon").toString(), "due=soon");
 });

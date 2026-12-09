@@ -47,18 +47,38 @@ export function CustomerTabSkeleton({ tab }: { tab: CustomerTab }) {
   return (
     <div className="space-y-3" aria-busy="true" aria-label="Đang tải">
       {tab === "overview" ? (
-        <>
-          <div className={`${CARD} space-y-3 p-4`}>
-            <div className="flex gap-2">
-              <Bone className="h-6 w-24" />
-              <Bone className="h-6 w-24" />
-              <Bone className="h-6 w-28" />
+        <div className="grid gap-3 xl:grid-cols-2">
+          {[false, false, true, true].map((wide, i) => (
+            <div key={i} className={`${CARD} space-y-3 p-4 ${wide ? "xl:col-span-2" : ""}`}>
+              <div className="flex justify-between">
+                <Bone className="h-4 w-28" />
+                <Bone className="h-4 w-24" />
+              </div>
+              <div className={`grid gap-2 ${wide ? "sm:grid-cols-2 lg:grid-cols-4" : ""}`}>
+                {Array.from({ length: wide ? 4 : 1 }, (_, j) => <Bone key={j} className="h-[86px] rounded-lg" />)}
+              </div>
             </div>
-            <Bone className="h-10 w-full" />
-          </div>
-          <Bone className="h-11 w-full rounded-xl" />
+          ))}
+        </div>
+      ) : tab === "activity" ? (
+        <>
+          <Bone className="h-10 w-full rounded-lg" />
           <FeedSkeleton />
         </>
+      ) : tab === "info" ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {Array.from({ length: 2 }, (_, i) => (
+            <div key={i} className={`${CARD} space-y-3 p-4`}>
+              <Bone className="h-4 w-40" />
+              {Array.from({ length: 5 }, (_, j) => (
+                <div key={j} className="space-y-1.5">
+                  <Bone className="h-3 w-20" />
+                  <Bone className="h-3.5 w-3/4" />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
       ) : (
         <>
           <div className="flex items-center justify-between">
@@ -88,28 +108,9 @@ export function CustomerPageSkeleton() {
           </div>
         </div>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
-        <div className="space-y-3">
-          <div className={`${CARD} space-y-3 p-4`}>
-            <Bone className="h-4 w-24" />
-            <div className="grid grid-cols-2 gap-2">
-              {Array.from({ length: 6 }, (_, i) => <Bone key={i} className="h-[70px] rounded-lg" />)}
-            </div>
-          </div>
-          <div className={`${CARD} space-y-3 p-4`}>
-            <Bone className="h-4 w-40" />
-            {Array.from({ length: 5 }, (_, i) => (
-              <div key={i} className="space-y-1.5">
-                <Bone className="h-3 w-20" />
-                <Bone className="h-3.5 w-3/4" />
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="min-w-0 space-y-3">
-          <Bone className="h-11 w-full rounded-xl" />
-          <CustomerTabSkeleton tab="overview" />
-        </div>
+      <div className="min-w-0 space-y-3">
+        <Bone className="h-11 w-full rounded-xl" />
+        <CustomerTabSkeleton tab="overview" />
       </div>
     </div>
   );

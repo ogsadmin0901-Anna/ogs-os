@@ -76,10 +76,14 @@ test("normalizeRolePermissions: luôn có space.view, bỏ key lạ / không áp
   assert.deepEqual(normalizeRolePermissions(["sales.view", "sprint.manage"], "CRM"), ["space.view", "sales.view"]);
 });
 
-test("ma trận mặc định: Quản lý = mọi quyền trừ Quản trị space; Thành viên sửa / xoá CHỈ của mình, không cấu hình; Người xem chỉ xem", () => {
+test("ma trận mặc định: Quản lý = mọi quyền trừ Quản trị space (+ Xem hợp đồng & thanh toán khách); Thành viên sửa / xoá CHỈ của mình, không cấu hình; Người xem chỉ xem", () => {
   const all = applicableSpacePermissions("CRM");
   assert.deepEqual(defaultRolePermissions("owner", "CRM"), all);
-  assert.deepEqual(defaultRolePermissions("manager", "CRM"), all.filter((k) => k !== "space.manage"));
+  // OGS-58: quyền Finance mặc định chỉ Owner (+ vai trò Kế toán, gán bằng SQL cho space cũ).
+  assert.deepEqual(defaultRolePermissions("manager", "CRM"), all.filter((k) => k !== "space.manage" && k !== "customer.finance.view"));
+  assert.ok(all.includes("customer.finance.view"));
+  assert.ok(!applicableSpacePermissions("SCRUM").includes("customer.finance.view"));
+  for (const role of ["member", "viewer"] as const) assert.ok(!defaultRolePermissions(role, "CRM").includes("customer.finance.view"), role);
   // Quản lý có cả cặp "của mình" lẫn "của người khác".
   for (const key of ["issue.edit", "issue.edit_own", "issue.delete", "issue.delete_own"] as const) {
     assert.ok(defaultRolePermissions("manager", "SCRUM").includes(key), key);

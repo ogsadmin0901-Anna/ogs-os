@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CARD } from "@/components/sales/customer/customer-styles";
 import { Icon } from "@/components/sales/customer/customer-icons";
-import { CUSTOMER_TABPANEL_ID, CUSTOMER_TABS, customerTabHref, customerTabId, type CustomerTab } from "@/components/sales/customer/customer-tabs";
+import { CUSTOMER_TABPANEL_ID, customerTabHref, customerTabId, type CustomerTab } from "@/components/sales/customer/customer-tabs";
 
-// Thanh tab cột phải (role=tablist): ←/→/Home/End chuyển focus, Enter/Space mở tab. Tab đổi qua URL (?tab=)
+// Thanh tab hồ sơ khách (role=tablist): ←/→/Home/End chuyển focus, Enter/Space mở tab. Tab đổi qua URL (?tab=)
 // → server render nội dung; tab vừa bấm được đánh dấu ngay (không chờ server).
 // Desktop (≥ lg): tab không đủ chỗ dồn vào nút "Thêm ▾" (kiểu Bitrix24), tab đang mở luôn hiện.
 // Mobile: cuộn ngang.
@@ -18,10 +18,11 @@ interface CustomerTabBarProps {
   counts: Partial<Record<CustomerTab, number>>;
   /** Số cần chú ý (VD việc quá hạn) — badge đỏ. */
   alerts?: Partial<Record<CustomerTab, number>>;
-  hidden?: readonly CustomerTab[];
+  /** Tab người xem được thấy (server lọc theo quyền — tab Hợp đồng & Thanh toán chỉ khi có quyền Finance). */
+  tabs: readonly TabDef[];
 }
 
-type TabDef = (typeof CUSTOMER_TABS)[number];
+type TabDef = { key: CustomerTab; label: string };
 
 const TAB_CLS =
   "relative flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/50";
@@ -45,9 +46,8 @@ function Badges({ count, alert, active }: { count?: number; alert?: number; acti
   );
 }
 
-export function CustomerTabBar({ base, active, counts, alerts = {}, hidden = [] }: CustomerTabBarProps) {
+export function CustomerTabBar({ base, active, counts, alerts = {}, tabs }: CustomerTabBarProps) {
   const router = useRouter();
-  const tabs = CUSTOMER_TABS.filter((t) => !hidden.includes(t.key));
   // Tab vừa bấm (gắn với tab đang active lúc bấm) → khi server trả về tab mới thì tự bỏ.
   const [clicked, setClicked] = useState<{ key: CustomerTab; from: CustomerTab } | null>(null);
   const current = clicked && clicked.from === active ? clicked.key : active;
@@ -81,7 +81,7 @@ export function CustomerTabBar({ base, active, counts, alerts = {}, hidden = [] 
   }, [tabsKey]);
 
   // Thanh hiện `fit` tab đầu; tab đang mở nằm trong phần dư → thay vào vị trí cuối.
-  let shown: TabDef[] = tabs;
+  let shown: readonly TabDef[] = tabs;
   let overflow: TabDef[] = [];
   if (fit != null && fit < tabs.length) {
     shown = tabs.slice(0, fit);

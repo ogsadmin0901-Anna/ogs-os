@@ -2,7 +2,9 @@
 // (customer-work-model.test.ts). Mọi mốc ngày / giờ tính theo GMT+7 (không phụ thuộc múi giờ của server / trình duyệt).
 //  - Hạn của task: ô "Hạn (ngày giờ)" (WorkItem.deadlineAt) nếu có; không thì ô Hạn (ngày) cũ (WorkItem.deadline) lúc 23:59 GMT+7.
 //  - Lưu "Hạn (ngày giờ)" → ghi luôn ô ngày cũ bằng ngày GMT+7 của nó; xoá → xoá cả hai.
-//  - Bộ lọc: Hôm nay · Quá hạn · Chưa giao · Đã xong.
+//  - Bộ lọc: Hôm nay · Đến hạn (7 ngày, OGS-58) · Quá hạn · Chưa giao · Đã xong — nằm trên URL (?due=), xem customerWorkFilterCodec.
+
+import { firstParam, type UrlCodec } from "@/lib/url-state-model";
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -108,9 +110,13 @@ export function parseVnDateTimeInput(value: string): Date | null | undefined {
 
 // ---------- Bộ lọc ----------
 
+/** "Đến hạn" (OGS-58) = hạn trong 7 ngày tới, tính cả hôm nay (GMT+7), chưa quá hạn. Đổi số ngày: chỉ sửa hằng số này. */
+export const DUE_SOON_DAYS = 7;
+
 export const CUSTOMER_WORK_FILTERS = [
   { key: "all", label: "Tất cả" },
   { key: "today", label: "Hôm nay" },
+  { key: "soon", label: `Đến hạn ${DUE_SOON_DAYS} ngày` },
   { key: "overdue", label: "Quá hạn" },
   { key: "unassigned", label: "Chưa giao" },
   { key: "done", label: "Đã xong" },
@@ -128,6 +134,7 @@ export interface CustomerWorkTaskFacts {
 /**
  * Task có khớp bộ lọc không (GMT+7):
  *  - Hôm nay = hạn rơi vào ngày hôm nay; Quá hạn = hạn đã qua mà chưa xong; Chưa giao = chưa có người làm; Đã xong = trạng thái DONE.
+ *  - Đến hạn = chưa xong, hạn chưa qua và rơi vào hôm nay … hôm nay + (DUE_SOON_DAYS − 1). Không trùng Quá hạn.
  */
 export function matchesCustomerWorkFilter(task: CustomerWorkTaskFacts, filter: CustomerWorkFilter, now: Date = new Date()): boolean {
   switch (filter) {
@@ -141,6 +148,10 @@ export function matchesCustomerWorkFilter(task: CustomerWorkTaskFacts, filter: C
       const due = effectiveDeadline(task);
       return !!due && vnYmdOf(due) === vnYmdOf(now);
     }
+    case "soon": {
+      const due = effectiveDeadline(task);
+      return !!due && task.status !== "DONE" && due.getTime() >= now.getTime() && vnYmdOf(due) <= vnYmdOf(new Date(now.getTime() + (DUE_SOON_DAYS - 1) * DAY_MS));
+    }
     case "overdue": {
       const due = effectiveDeadline(task);
       return !!due && task.status !== "DONE" && due.getTime() < now.getTime();
@@ -149,13 +160,23 @@ export function matchesCustomerWorkFilter(task: CustomerWorkTaskFacts, filter: C
 }
 
 export function countCustomerWorkFilters(tasks: readonly CustomerWorkTaskFacts[], now: Date = new Date()): Record<CustomerWorkFilter, number> {
-  const out = { all: 0, today: 0, overdue: 0, unassigned: 0, done: 0 } as Record<CustomerWorkFilter, number>;
+  const out = { all: 0, today: 0, soon: 0, overdue: 0, unassigned: 0, done: 0 } as Record<CustomerWorkFilter, number>;
   for (const t of tasks) for (const f of CUSTOMER_WORK_FILTERS) if (matchesCustomerWorkFilter(t, f.key, now)) out[f.key] += 1;
   return out;
 }
 
 export const isCustomerWorkFilter = (value: unknown): value is CustomerWorkFilter =>
   typeof value === "string" && CUSTOMER_WORK_FILTERS.some((f) => f.key === value);
+
+/** Bộ lọc task trên URL (?due=…; "Tất cả" = không có tham số) — thẻ Tổng quan dẫn tới ?tab=work&due=soon|overdue (OGS-58). */
+export const customerWorkFilterCodec: UrlCodec<CustomerWorkFilter> = {
+  keys: ["due"],
+  parse: (params) => {
+    const raw = firstParam(params, "due");
+    return isCustomerWorkFilter(raw) ? raw : "all";
+  },
+  write: (filter) => new URLSearchParams(filter === "all" ? {} : { due: filter }),
+};
 
 /** Hạn gần nhất của dự án = hạn sớm nhất trong các task CHƯA XONG (null = không task nào có hạn). */
 export function nearestOpenDeadline(tasks: readonly CustomerWorkTaskFacts[]): Date | null {

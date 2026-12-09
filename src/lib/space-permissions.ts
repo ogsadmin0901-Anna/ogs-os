@@ -98,6 +98,15 @@ export const SPACE_PERMISSION_DEFS = [
     hint: "Người tạo luôn sửa / xoá được hoạt động và ghi chú của mình",
   },
   { key: "pipeline.manage", group: "crm", scope: "crm", label: "Cấu hình pipeline", hint: "Thêm / sửa / xoá giai đoạn pipeline, nguồn lead" },
+  {
+    // OGS-58: tab "Hợp đồng & Thanh toán" ở hồ sơ khách (server chặn cả link ?tab=finance). Mặc định chỉ Owner (Admin space)
+    // và vai trò Kế toán (space cũ: prisma/sql/2026-12-08-ogs58-customer-finance-perm.sql).
+    key: "customer.finance.view",
+    group: "crm",
+    scope: "crm",
+    label: "Xem hợp đồng & thanh toán khách",
+    hint: "Thấy tab Hợp đồng & Thanh toán ở hồ sơ khách. Mặc định: Owner và vai trò Kế toán",
+  },
   // ---- Bán hàng (docs/crm-sales/DESIGN.md — Quyền). Nhãn giữ như khi còn là quyền toàn app.
   {
     key: "sales.view",
@@ -340,7 +349,8 @@ export function uniqueSpaceRoleKey(name: string, taken: ReadonlySet<string>): st
 /**
  * Ma trận mặc định của vai trò dựng sẵn (trước khi lọc theo loại space). Theo chính sách 2026-10-21 (docs/AUTHZ.md):
  *  - Owner: mọi quyền (không sửa được).
- *  - Quản lý: mọi quyền TRỪ "Quản trị space" (xoá, cấu hình pipeline, toàn bộ Bán hàng…).
+ *  - Quản lý: mọi quyền TRỪ "Quản trị space" (xoá, cấu hình pipeline, toàn bộ Bán hàng…) và "Xem hợp đồng & thanh toán
+ *    khách" (OGS-58 — chỉ Owner + Kế toán).
  *  - Thành viên (2026-10-23, owner chốt): sửa / xoá CHỈ đồ CỦA MÌNH (việc, khách hàng, đơn hàng — mình tạo hoặc được
  *    giao / phụ trách); tạo việc, sprint, release, sheet, khách hàng, quyết định Discovery, bình luận; không
  *    cấu hình, không xếp lịch cho người khác, không xoá bình luận / hoạt động của người khác;
@@ -352,7 +362,8 @@ export function uniqueSpaceRoleKey(name: string, taken: ReadonlySet<string>): st
  */
 const DEFAULT_ROLE_MATRIX: Record<BuiltInSpaceRoleKey, readonly SpacePermission[]> = {
   owner: ALL_SPACE_PERMISSIONS,
-  manager: ALL_SPACE_PERMISSIONS.filter((key) => key !== "space.manage"),
+  // OGS-58: "Xem hợp đồng & thanh toán khách" mặc định chỉ Owner + Kế toán — Quản lý không có.
+  manager: ALL_SPACE_PERMISSIONS.filter((key) => key !== "space.manage" && key !== "customer.finance.view"),
   member: [
     "space.view",
     "issue.create",

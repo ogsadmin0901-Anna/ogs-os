@@ -11,6 +11,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { getCustomerCustomFields, getCustomerFieldValues } from "@/actions/custom-fields";
 import { getCustomerChangeLogs, getCustomerFollowUps } from "@/actions/crm-customer-activities";
 import { getCustomer360, getCustomerDeals } from "@/actions/crm-customer-360";
+import { getCustomerLastInteraction } from "@/actions/crm-customer-overview";
 import { getCustomerTimeline } from "@/actions/crm-customer-timeline";
 import { getCustomerWork } from "@/actions/crm-customer-work";
 import { getWorkItemTypes } from "@/actions/spaces";
@@ -18,36 +19,41 @@ import { CommentsSection } from "@/components/comments-section";
 import { CrmAccessError } from "@/components/crm/crm-access-error";
 import { loadCrmPeople } from "@/components/crm/crm-people";
 import { CustomerActivities } from "@/components/sales/customer/customer-activities";
+import { CustomerActivitySections } from "@/components/sales/customer/customer-activity-sections";
 import { CustomerDealsTable } from "@/components/sales/customer/customer-deals-table";
 import { CustomerCardHeader } from "@/components/sales/customer/customer-card-header";
 import { CustomerChangeLog } from "@/components/sales/customer/customer-change-log";
+import { CustomerOverviewPanel, type Loaded } from "@/components/sales/customer/customer-overview-panel";
 import { CustomerSidebar } from "@/components/sales/customer/customer-sidebar";
 import { CustomerTabSkeleton } from "@/components/sales/customer/customer-skeletons";
 import { CARD } from "@/components/sales/customer/customer-styles";
 import { CustomerTabBar } from "@/components/sales/customer/customer-tab-bar";
-import {
-  CUSTOMER_TABPANEL_ID,
-  customerTabId,
-  parseComposerMode,
-  parseCustomerTab,
-  type ComposerMode,
-  type CustomerTab,
-} from "@/components/sales/customer/customer-tabs";
+import { TabEmpty, TabError, TabForbidden } from "@/components/sales/customer/customer-tab-states";
+import { CUSTOMER_TABPANEL_ID, customerTabId, parseComposerMode, type ComposerMode } from "@/components/sales/customer/customer-tabs";
 import { CustomerTimelinePanel } from "@/components/sales/customer/customer-timeline-panel";
 import { CustomerLinkedWorkPanel } from "@/components/sales/customer/customer-linked-work-panel";
+import {
+  parseCustomerProfileView,
+  pickProfileStatus,
+  visibleCustomerProfileTabs,
+  type CustomerProfileTab,
+  type CustomerProfileView,
+} from "@/lib/crm/customer-profile-model";
 import { vnDateOnly } from "@/lib/vn-time";
 
-// Thẻ khách hàng kiểu Bitrix24 — "khách hàng là trung tâm" (docs/crm-sales/DESIGN.md):
-// đầu thẻ (tên, liên hệ, thao tác) · cột trái dính (chỉ số, thông tin sửa tại chỗ, trường tuỳ chỉnh, lịch sử) ·
-// cột phải nhiều tab (URL ?tab=): Dòng thời gian (khung soạn + việc cần làm + lịch sử) · Deal · Hoạt động · Bình luận ·
-// Lịch sử thay đổi. Quyền: THÀNH VIÊN space CRM (server kiểm lại từng action).
+// Hồ sơ khách (OGS-58): đầu thẻ (tên, mã, PIC, trạng thái, liên hệ, thao tác — hiện ở mọi tab) + 5 tab cố định trên URL
+// (?tab=): Tổng quan (chỉ xem, thẻ số liệu dẫn tới danh sách đã lọc) · Thông tin & Đầu mối (khối thông tin cũ ở cột trái)
+// · Deal (?dealStatus=) · Dự án & Việc (OGS-61 — dự án / task gắn khách; bộ lọc ?due= đọc ở trình duyệt) · Hoạt động (?section= — Dòng thời gian, Hoạt động, Bình luận, Lịch sử
+// thay đổi). Tab 6 Hợp đồng & Thanh toán: chỉ quyền "customer.finance.view" — kiểm Ở SERVER khi render (mở thẳng
+// ?tab=finance không có quyền → "Không có quyền", HTML không có nội dung tab). Tab / bộ lọc lạ → Tổng quan / bỏ qua.
+// Quyền xem: THÀNH VIÊN space CRM (server kiểm lại từng action).
 
 type Params = Promise<{ spaceId: string; customerId: string }>;
-type SearchParams = Promise<{ tab?: string; new?: string; compose?: string }>;
+type SearchParams = Promise<{ tab?: string; section?: string; dealStatus?: string; new?: string; compose?: string }>;
 
 export default async function CustomerDetailPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const [{ spaceId, customerId }, sp] = await Promise.all([params, searchParams]);
-  const tab = parseCustomerTab(sp.tab);
+  const view = parseCustomerProfileView(sp);
   let shell: Awaited<ReturnType<typeof loadShell>>;
   try {
     shell = await loadShell(spaceId, customerId);
@@ -56,63 +62,58 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
     return <CrmAccessError title="Không mở được khách hàng" message={actionErrorMessage(err)} />;
   }
   if (!shell) notFound();
-  const { summary, people, dealTypeId, stages, customFields, fieldValues, recentChanges } = shell;
+  const { summary, people, dealTypeId, stages, customFields } = shell;
 
   const base = `/spaces/${spaceId}/customers/${customerId}`;
   const members = people.members.some((m) => m.id === people.me.id) ? people.members : [people.me, ...people.members];
-  const counts: Partial<Record<CustomerTab, number>> = {
+  const canViewFinance = summary.customerPermissions.financeView;
+  const tabs = visibleCustomerProfileTabs(canViewFinance);
+  const tabVisible = tabs.some((t) => t.key === view.tab);
+  const counts: Partial<Record<CustomerProfileTab, number>> = {
     deals: summary.metrics.deals.OPEN + summary.metrics.deals.WON + summary.metrics.deals.LOST,
-    activities: summary.counts.activities,
-    comments: summary.counts.comments,
-    history: summary.counts.changes,
+    activity: summary.counts.activities,
   };
 
   return (
     <div className="space-y-4">
-      <CustomerCardHeader spaceId={spaceId} data={summary} dealTypeId={dealTypeId} stages={stages} members={members} />
-      <div className="grid items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
-        <aside
-          aria-label="Tổng quan và thông tin khách hàng"
-          className="min-w-0 lg:sticky lg:top-4 lg:-m-1 lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto lg:overscroll-contain lg:p-1 lg:[scrollbar-width:thin]"
+      <CustomerCardHeader
+        spaceId={spaceId}
+        data={summary}
+        dealTypeId={dealTypeId}
+        stages={stages}
+        members={members}
+        status={pickProfileStatus(summary.customer)}
+      />
+      <section aria-label="Hồ sơ khách hàng" className="min-w-0 space-y-3">
+        <CustomerTabBar base={base} active={view.tab} tabs={tabs} counts={counts} alerts={{ activity: summary.counts.overdueFollowUps }} />
+        {/* relative + overflow-x-clip: phần tử absolute ẩn (sr-only trong bảng cuộn ngang của tab) không làm tràn ngang cả trang. */}
+        <div
+          id={CUSTOMER_TABPANEL_ID}
+          role="tabpanel"
+          {...(tabVisible ? { "aria-labelledby": customerTabId(view.tab) } : { "aria-label": "Nội dung" })}
+          className="relative min-w-0 overflow-x-clip [overflow-clip-margin:6px]"
         >
-          <CustomerSidebar
-            key={customerId}
-            base={base}
-            data={summary}
-            members={members}
-            customFields={customFields}
-            fieldValues={fieldValues}
-            recentChanges={recentChanges}
-            leadOptions={shell.leadOptions}
-            profile={shell.profile}
-            campaigns={shell.campaigns}
-            customerStage={shell.customerStage}
-            forceInfoOpen={sp.tab === "info"}
-          />
-        </aside>
-        <section aria-label="Tương tác với khách hàng" className="min-w-0 space-y-3">
-          <CustomerTabBar base={base} active={tab} counts={counts} alerts={{ overview: summary.counts.overdueFollowUps }} />
-          {/* relative + overflow-x-clip: phần tử absolute ẩn (sr-only trong bảng cuộn ngang của tab) không làm tràn ngang cả trang. */}
-          <div id={CUSTOMER_TABPANEL_ID} role="tabpanel" aria-labelledby={customerTabId(tab)} className="relative min-w-0 overflow-x-clip [overflow-clip-margin:6px]">
-            <Suspense key={`${customerId}:${tab}`} fallback={<CustomerTabSkeleton tab={tab} />}>
-              <TabBody
-                tab={tab}
-                spaceId={spaceId}
-                customerId={customerId}
-                meId={people.me.id}
-                members={members}
-                summary={summary}
-                dealTypeId={dealTypeId}
-                stages={stages}
-                customFields={customFields}
-                refNames={shell.leadOptions.sources.map((x) => ({ id: x.id, name: x.name }))}
-                openNew={sp.new === "1"}
-                composeMode={parseComposerMode(sp.compose)}
-              />
-            </Suspense>
-          </div>
-        </section>
-      </div>
+          <Suspense key={`${customerId}:${view.tab}:${view.section}`} fallback={<CustomerTabSkeleton tab={view.tab} />}>
+            <TabBody
+              view={view}
+              base={base}
+              spaceId={spaceId}
+              customerId={customerId}
+              meId={people.me.id}
+              members={members}
+              summary={summary}
+              shell={shell}
+              dealTypeId={dealTypeId}
+              stages={stages}
+              customFields={customFields}
+              canViewFinance={canViewFinance}
+              refNames={shell.leadOptions.sources.map((x) => ({ id: x.id, name: x.name }))}
+              openNew={sp.new === "1"}
+              composeMode={parseComposerMode(sp.compose)}
+            />
+          </Suspense>
+        </div>
+      </section>
     </div>
   );
 }
@@ -157,16 +158,20 @@ async function loadShell(spaceId: string, customerId: string) {
 type Shell = NonNullable<Awaited<ReturnType<typeof loadShell>>>;
 
 interface TabBodyProps {
-  tab: CustomerTab;
+  view: CustomerProfileView;
+  base: string;
   spaceId: string;
   customerId: string;
   meId: string;
   members: { id: string; name: string; avatarUrl?: string | null }[];
   summary: Shell["summary"];
+  shell: Shell;
   dealTypeId: string | null;
   stages: { id: string; name: string }[];
   customFields: Shell["customFields"];
-  /** Nguồn khách: id → tên cho tab Lịch sử thay đổi. */
+  /** Quyền "Xem hợp đồng & thanh toán khách" — kiểm ở server (getCustomer360). */
+  canViewFinance: boolean;
+  /** Nguồn khách: id → tên cho mục Lịch sử thay đổi. */
   refNames: { id: string; name: string }[];
   openNew: boolean;
   composeMode: ComposerMode | null;
@@ -174,10 +179,156 @@ interface TabBodyProps {
 
 const dealOptions = (deals: Awaited<ReturnType<typeof getCustomerDeals>>) => deals.map((d) => ({ id: d.id, label: d.key ? `${d.key} ${d.title}` : d.title }));
 
-async function TabBody({ tab, spaceId, customerId, meId, members, summary, dealTypeId, stages, customFields, refNames, openNew, composeMode }: TabBodyProps) {
+/** Promise → Loaded: lỗi chỉ làm khối dùng nguồn đó hiện "Không tải được dữ liệu". */
+async function settle<T>(p: Promise<T>): Promise<Loaded<T>> {
+  try {
+    return { ok: true, value: await p };
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error("[customer-profile] nguồn số liệu lỗi", err);
+    return { ok: false };
+  }
+}
+
+async function TabBody(props: TabBodyProps) {
+  try {
+    return await renderTab(props);
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error("[customer-profile] tab lỗi", err);
+    return <TabError />;
+  }
+}
+
+async function renderTab({
+  view,
+  base,
+  spaceId,
+  customerId,
+  meId,
+  members,
+  summary,
+  shell,
+  dealTypeId,
+  stages,
+  customFields,
+  canViewFinance,
+  refNames,
+  openNew,
+  composeMode,
+}: TabBodyProps) {
   const today = vnDateOnly().toISOString().slice(0, 10);
-  switch (tab) {
+  const nowIso = new Date().toISOString();
+  switch (view.tab) {
     case "overview": {
+      const [deals, work, last] = await Promise.all([
+        settle(getCustomerDeals(spaceId, customerId)),
+        settle(getCustomerWork(spaceId, customerId)),
+        settle(getCustomerLastInteraction(spaceId, customerId)),
+      ]);
+      return (
+        <CustomerOverviewPanel
+          base={base}
+          openDeals={deals.ok ? { ok: true, value: deals.value.filter((d) => d.outcome === "OPEN").length } : { ok: false }}
+          work={work}
+          lastInteraction={last}
+          nowIso={nowIso}
+        />
+      );
+    }
+    case "info":
+      return (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <CustomerSidebar
+            key={customerId}
+            base={base}
+            data={summary}
+            members={members}
+            customFields={customFields}
+            fieldValues={shell.fieldValues}
+            recentChanges={shell.recentChanges}
+            leadOptions={shell.leadOptions}
+            profile={shell.profile}
+            campaigns={shell.campaigns}
+            customerStage={shell.customerStage}
+            forceInfoOpen
+          />
+          {/* Đầu mối (nhiều người liên hệ) làm ở OGS-59. */}
+          <section className={`${CARD} p-4`} aria-labelledby="customer-contacts-title">
+            <h2 id="customer-contacts-title" className="text-[13px] font-semibold text-slate-800">
+              Đầu mối
+            </h2>
+            <TabEmpty label="Đầu mối của khách" icon="user" compact />
+          </section>
+        </div>
+      );
+    case "deals":
+      return (
+        <CustomerDealsTable
+          spaceId={spaceId}
+          base={base}
+          dealStatus={view.dealStatus}
+          deals={await getCustomerDeals(spaceId, customerId)}
+          createDeal={
+            summary.customerPermissions.createDeal
+              ? { customerId, customerName: summary.customer.name, dealTypeId, stages, members, meId }
+              : undefined
+          }
+        />
+      );
+    case "work":
+      // OGS-61: dự án + task gắn khách (bảng nối, gắn được khác space). Lỗi tải → TabBody hiện "Không tải được dữ liệu" + Thử lại.
+      return (
+        <CustomerLinkedWorkPanel
+          spaceId={spaceId}
+          customerId={customerId}
+          customerName={summary.customer.name}
+          initial={await getCustomerWork(spaceId, customerId)}
+          nowIso={nowIso}
+        />
+      );
+    case "activity":
+      return (
+        <div className="space-y-3">
+          <CustomerActivitySections
+            base={base}
+            active={view.section}
+            counts={{ activities: summary.counts.activities, comments: summary.counts.comments, history: summary.counts.changes }}
+          />
+          {await renderActivitySection({ section: view.section, spaceId, customerId, meId, members, summary, customFields, refNames, openNew, composeMode, today })}
+        </div>
+      );
+    case "finance":
+      // Không có quyền: không render gì của tab (kể cả tên) — chỉ báo không có quyền.
+      if (!canViewFinance) return <TabForbidden />;
+      return (
+        <section className={`${CARD} flex flex-col items-center gap-2 px-6 py-12 text-center`} aria-label="Hợp đồng & Thanh toán">
+          <p className="text-[13px] font-semibold text-slate-800">Hợp đồng & Thanh toán</p>
+          <p className="text-[12px] text-slate-500">Nội dung sẽ có ở bản sau.</p>
+        </section>
+      );
+  }
+}
+
+/** Gọi trực tiếp (không qua JSX) để lỗi tải dữ liệu rơi vào try/catch của TabBody → "Không tải được dữ liệu". */
+async function renderActivitySection({
+  section,
+  spaceId,
+  customerId,
+  meId,
+  members,
+  summary,
+  customFields,
+  refNames,
+  openNew,
+  composeMode,
+  today,
+}: Pick<TabBodyProps, "spaceId" | "customerId" | "meId" | "members" | "summary" | "customFields" | "refNames" | "openNew" | "composeMode"> & {
+  section: CustomerProfileView["section"];
+  today: string;
+}) {
+  switch (section) {
+    case "timeline": {
       const [timeline, followUps, deals] = await Promise.all([
         getCustomerTimeline(spaceId, customerId, 30),
         getCustomerFollowUps({ customerId }),
@@ -197,35 +348,6 @@ async function TabBody({ tab, spaceId, customerId, meId, members, summary, dealT
           initialFollowUps={followUps}
           initialMode={composeMode}
         />
-      );
-    }
-    case "deals":
-      return (
-        <CustomerDealsTable
-          spaceId={spaceId}
-          deals={await getCustomerDeals(spaceId, customerId)}
-          createDeal={
-            summary.customerPermissions.createDeal
-              ? { customerId, customerName: summary.customer.name, dealTypeId, stages, members, meId }
-              : undefined
-          }
-        />
-      );
-    case "work": {
-      // OGS-61: lỗi tải (mất quyền, lỗi máy chủ) hiện ngay trong tab, không làm hỏng cả trang khách.
-      let work: Awaited<ReturnType<typeof getCustomerWork>>;
-      try {
-        work = await getCustomerWork(spaceId, customerId);
-      } catch (err) {
-        unstable_rethrow(err);
-        return (
-          <p role="alert" className={`${CARD} px-4 py-6 text-[13px] text-red-700`}>
-            Không tải được dự án / task của khách: {actionErrorMessage(err)}
-          </p>
-        );
-      }
-      return (
-        <CustomerLinkedWorkPanel spaceId={spaceId} customerId={customerId} customerName={summary.customer.name} initial={work} nowIso={new Date().toISOString()} />
       );
     }
     case "activities": {

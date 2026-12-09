@@ -28,9 +28,11 @@ export interface CustomerCardHeaderProps {
   dealTypeId: string | null;
   stages: Option[];
   members: { id: string; name: string; avatarUrl?: string | null }[];
+  /** Trạng thái hồ sơ (Pipeline Stage — OGS-57); null = chưa có. */
+  status?: string | null;
 }
 
-export function CustomerCardHeader({ spaceId, data, dealTypeId, stages, members }: CustomerCardHeaderProps) {
+export function CustomerCardHeader({ spaceId, data, dealTypeId, stages, members, status = null }: CustomerCardHeaderProps) {
   const c = data.customer;
   const [dealOpen, setDealOpen] = useState(false);
   const tags = splitTags(c.tags);
@@ -81,6 +83,21 @@ export function CustomerCardHeader({ spaceId, data, dealTypeId, stages, members 
                 <Dot />
                 <span className="text-slate-500">Khách từ {formatVnDate(c.createdAt)}</span>
               </p>
+              {/* OGS-58: mã khách + trạng thái hiện ở mọi tab của hồ sơ. */}
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+                <span className="inline-flex items-center gap-1.5" title="Mã do hệ thống cấp">
+                  <span className="text-slate-500">Mã KH</span>
+                  {c.code ? <span className="font-mono font-semibold text-slate-800">{c.code}</span> : <span className="text-slate-400">Chưa có</span>}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="text-slate-500">Trạng thái</span>
+                  {status ? (
+                    <span className="inline-flex h-5 items-center rounded-full border border-blue-200 bg-blue-50 px-2 font-semibold text-blue-700">{status}</span>
+                  ) : (
+                    <span className="text-slate-400">Chưa có</span>
+                  )}
+                </span>
+              </p>
               <ContactChips phone={c.phone} email={c.email} address={c.address} />
             </div>
           </div>
@@ -119,7 +136,7 @@ const CHIP = "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full borde
 
 function ContactChips({ phone, email, address }: { phone: string | null; email: string | null; address: string | null }) {
   if (!phone && !email && !address) {
-    return <p className="mt-2.5 text-[12px] text-slate-500">Chưa có thông tin liên hệ — bổ sung ở khối “Thông tin khách hàng”.</p>;
+    return <p className="mt-2.5 text-[12px] text-slate-500">Chưa có thông tin liên hệ — bổ sung ở tab “Thông tin & Đầu mối”.</p>;
   }
   return (
     <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Liên hệ">

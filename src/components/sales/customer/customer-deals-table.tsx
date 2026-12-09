@@ -1,16 +1,17 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import type { CustomerDealRow, DealOutcome } from "@/actions/crm-customer-360";
 import { formatVnDate, formatYmd } from "@/components/sales/customer/customer-format";
 import { CreateDealButton } from "@/components/sales/customer/customer-quick-actions";
-import { Icon } from "@/components/sales/customer/customer-icons";
 import { Avatar, BTN_SOLID, CARD, FOCUS_RING } from "@/components/sales/customer/customer-ui";
+import { ActiveFilterChip, TabEmpty, TabNoResults } from "@/components/sales/customer/customer-tab-states";
+import { customerProfileHref, type DealStatusFilter } from "@/lib/crm/customer-profile-model";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { formatVnd } from "@/lib/sales/money";
 
-// Tab "Deal" của khách: lọc Đang mở / Thắng / Thua, mỗi deal 1 dòng — giai đoạn (chip màu), kết quả, doanh thu
+// Tab "Deal" của khách: lọc Đang mở / Thắng / Thua (OGS-58: bộ lọc trên URL ?dealStatus= — bấm chip = đổi URL, Quay lại
+// của trình duyệt giữ đúng bộ lọc), mỗi deal 1 dòng — giai đoạn (chip màu), kết quả, doanh thu
 // dự kiến, PIC, ngày tạo / hạn. Bố cục theo bề rộng khung.
 
 const OUTCOME: Record<DealOutcome, { label: string; badge: string }> = {
@@ -21,8 +22,15 @@ const OUTCOME: Record<DealOutcome, { label: string; badge: string }> = {
 
 type Filter = "ALL" | DealOutcome;
 
+const FILTER_PARAM: Record<Filter, DealStatusFilter | null> = { ALL: null, OPEN: "open", WON: "won", LOST: "lost" };
+const PARAM_FILTER: Record<DealStatusFilter, DealOutcome> = { open: "OPEN", won: "WON", lost: "LOST" };
+
 interface CustomerDealsTableProps {
   spaceId: string;
+  /** Đường dẫn hồ sơ khách (dựng link bộ lọc). */
+  base: string;
+  /** Bộ lọc từ URL (?dealStatus=); null = tất cả. */
+  dealStatus: DealStatusFilter | null;
   deals: CustomerDealRow[];
   createDeal?: {
     customerId: string;
@@ -34,8 +42,8 @@ interface CustomerDealsTableProps {
   };
 }
 
-export function CustomerDealsTable({ spaceId, deals, createDeal }: CustomerDealsTableProps) {
-  const [filter, setFilter] = useState<Filter>("ALL");
+export function CustomerDealsTable({ spaceId, base, dealStatus, deals, createDeal }: CustomerDealsTableProps) {
+  const filter: Filter = dealStatus ? PARAM_FILTER[dealStatus] : "ALL";
   const counts: Record<Filter, number> = { ALL: deals.length, OPEN: 0, WON: 0, LOST: 0 };
   let expectedOpen = 0;
   for (const d of deals) {
@@ -43,6 +51,7 @@ export function CustomerDealsTable({ spaceId, deals, createDeal }: CustomerDeals
     if (d.outcome === "OPEN") expectedOpen += d.expectedValue ?? 0;
   }
   const rows = filter === "ALL" ? deals : deals.filter((d) => d.outcome === filter);
+  const clearHref = customerProfileHref(base, "deals");
   const chips: { key: Filter; label: string }[] = [
     { key: "ALL", label: "Tất cả" },
     { key: "OPEN", label: "Đang mở" },
@@ -55,23 +64,24 @@ export function CustomerDealsTable({ spaceId, deals, createDeal }: CustomerDeals
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc deal">
           {chips.map((c) => (
-            <button
+            <Link
               key={c.key}
-              type="button"
-              aria-pressed={filter === c.key}
-              onClick={() => setFilter(c.key)}
+              href={customerProfileHref(base, "deals", { dealStatus: FILTER_PARAM[c.key] })}
+              scroll={false}
+              aria-current={filter === c.key ? "true" : undefined}
               className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
                 filter === c.key ? "border-slate-800 bg-slate-800 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
               }`}
             >
               {c.label}
               <span className={`tabular-nums ${filter === c.key ? "text-white/80" : "text-slate-500"}`}>{counts[c.key]}</span>
-            </button>
+            </Link>
           ))}
         </div>
         <span className="text-[12px] text-slate-600">
           Dự kiến (deal mở): <span className="font-semibold tabular-nums text-blue-700">{formatVnd(expectedOpen)}</span>
         </span>
+        {filter !== "ALL" && <ActiveFilterChip label={`Deal ${OUTCOME[filter].label.toLowerCase()}`} clearHref={clearHref} />}
         {createDeal && (
           <div className="ml-auto">
             <CreateDealButton spaceId={spaceId} {...createDeal} className={BTN_SOLID} />
@@ -79,12 +89,14 @@ export function CustomerDealsTable({ spaceId, deals, createDeal }: CustomerDeals
         )}
       </div>
 
-      {rows.length === 0 ? (
-        <div className={`${CARD} flex flex-col items-center gap-2 px-6 py-10 text-center`}>
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-50 text-indigo-600"><Icon name="deal" size={18} /></span>
-          <p className="text-[13px] text-slate-600">{deals.length === 0 ? "Khách chưa có deal nào." : "Không có deal nào khớp bộ lọc."}</p>
-          {deals.length === 0 && createDeal?.dealTypeId && <p className="text-[12px] text-slate-500">Bấm “Tạo deal” để bắt đầu theo dõi cơ hội bán hàng với khách.</p>}
-        </div>
+      {deals.length === 0 ? (
+        <TabEmpty
+          label="Deal của khách"
+          icon="deal"
+          hint={createDeal?.dealTypeId ? "Bấm “Tạo deal” để bắt đầu theo dõi cơ hội bán hàng với khách." : undefined}
+        />
+      ) : rows.length === 0 ? (
+        <TabNoResults clearHref={clearHref} />
       ) : (
         <ul className={`${CARD} @container divide-y divide-slate-100`} aria-label="Deal của khách hàng">
           {rows.map((d) => (

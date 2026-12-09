@@ -3,6 +3,8 @@
 // Tab "Dự án & Việc" của hồ sơ khách (OGS-61): bảng dự án + bảng task đã gắn khách (quan hệ dữ liệu thật, gắn được khác space),
 // 3 nút Gắn dự án có sẵn · Gắn task có sẵn · Tạo task, bộ lọc Hôm nay · Quá hạn · Chưa giao · Đã xong (GMT+7), đổi trạng thái / hạn
 // ngay trong bảng (sửa đúng task gốc — server gọi updateWorkItem). Người không có quyền sửa ở space gốc chỉ thấy chữ + link bản gốc.
+// OGS-58: bộ lọc nằm trên URL (?due=, useUrlState — đổi lọc không thêm bước lịch sử) để thẻ Tổng quan (?tab=work&due=soon|overdue)
+// mở đúng danh sách đã lọc và Quay lại / Tiến giữ bộ lọc; thêm lọc "Đến hạn 7 ngày", chip đang lọc + Xoá lọc.
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -10,6 +12,8 @@ import { useRouter } from "next/navigation";
 import { FolderPlus, Link2, LoaderCircle, Plus, Unlink } from "lucide-react";
 import { toast } from "sonner";
 import { CustomSelect } from "@/components/custom-select";
+import { useUrlState } from "@/hooks/use-url-state";
+import { ActiveFilterChip, TabEmpty, TabNoResults } from "@/components/sales/customer/customer-tab-states";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Avatar } from "@/components/sales/customer/customer-ui";
 import { BTN_OUTLINE, BTN_SOLID, CARD, FOCUS_RING } from "@/components/sales/customer/customer-styles";
@@ -31,6 +35,7 @@ import { GOAL_STATUS_META } from "@/lib/goal-status";
 import {
   countCustomerWorkFilters,
   CUSTOMER_WORK_FILTERS,
+  customerWorkFilterCodec,
   formatDeadline,
   matchesCustomerWorkFilter,
   parseVnDateTimeInput,
@@ -64,7 +69,8 @@ export function CustomerLinkedWorkPanel({
 }) {
   const router = useRouter();
   const [data, setData] = useState(initial);
-  const [filter, setFilter] = useState<CustomerWorkFilter>("all");
+  const [filter, setFilter] = useUrlState<CustomerWorkFilter>(customerWorkFilterCodec);
+  const filterLabel = CUSTOMER_WORK_FILTERS.find((f) => f.key === filter)?.label ?? "";
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [unlinking, setUnlinking] = useState<Unlinking | null>(null);
   const [unlinkBusy, setUnlinkBusy] = useState(false);
@@ -141,7 +147,8 @@ export function CustomerLinkedWorkPanel({
 
       {empty ? (
         <div className={`${CARD} flex flex-col items-center gap-3 px-4 py-10 text-center`}>
-          <p className="text-[14px] font-medium text-slate-700">Chưa có dự án / task nào</p>
+          <p className="text-[13px] font-semibold text-slate-800">Chưa có dữ liệu</p>
+          <p className="-mt-2 text-[12px] text-slate-600">Dự án / task gắn với khách</p>
           {actions ?? <p className="text-[13px] text-slate-500">Bạn chưa có quyền sửa khách này nên chưa gắn được dự án / task.</p>}
         </div>
       ) : (
@@ -201,9 +208,12 @@ export function CustomerLinkedWorkPanel({
 
           <section className={`${CARD} overflow-hidden`} aria-label="Task của khách">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
-              <h3 className="text-[13px] font-semibold text-slate-800">
-                Task <span className="font-normal text-slate-500">({data.tasks.length})</span>
-              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-[13px] font-semibold text-slate-800">
+                  Task <span className="font-normal text-slate-500">({data.tasks.length})</span>
+                </h3>
+                {filter !== "all" && <ActiveFilterChip label={filterLabel} onClear={() => setFilter("all")} />}
+              </div>
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc task">
                 {CUSTOMER_WORK_FILTERS.map((f) => {
                   const active = filter === f.key;
@@ -227,9 +237,9 @@ export function CustomerLinkedWorkPanel({
               </div>
             </div>
             {data.tasks.length === 0 ? (
-              <p className="px-4 py-8 text-center text-[13px] text-slate-500">Chưa có task nào gắn khách này.</p>
+              <TabEmpty label="Task gắn với khách" icon="todo" compact />
             ) : shownTasks.length === 0 ? (
-              <p className="px-4 py-8 text-center text-[13px] text-slate-500">Không có task nào khớp bộ lọc.</p>
+              <TabNoResults compact onClear={() => setFilter("all")} />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px]">

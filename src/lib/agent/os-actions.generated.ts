@@ -18,7 +18,9 @@ const m_crm_customer_catalogs = () => import("@/actions/crm-customer-catalogs") 
 const m_crm_customer_excel = () => import("@/actions/crm-customer-excel") as Promise<Record<string, unknown>>;
 const m_crm_customer_groups = () => import("@/actions/crm-customer-groups") as Promise<Record<string, unknown>>;
 const m_crm_customer_insights = () => import("@/actions/crm-customer-insights") as Promise<Record<string, unknown>>;
+const m_crm_customer_list = () => import("@/actions/crm-customer-list") as Promise<Record<string, unknown>>;
 const m_crm_customer_metrics = () => import("@/actions/crm-customer-metrics") as Promise<Record<string, unknown>>;
+const m_crm_customer_overview = () => import("@/actions/crm-customer-overview") as Promise<Record<string, unknown>>;
 const m_crm_customer_profile = () => import("@/actions/crm-customer-profile") as Promise<Record<string, unknown>>;
 const m_crm_customer_sheet = () => import("@/actions/crm-customer-sheet") as Promise<Record<string, unknown>>;
 const m_crm_customer_stages = () => import("@/actions/crm-customer-stages") as Promise<Record<string, unknown>>;
@@ -106,7 +108,9 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
   "crm-customer-excel": m_crm_customer_excel,
   "crm-customer-groups": m_crm_customer_groups,
   "crm-customer-insights": m_crm_customer_insights,
+  "crm-customer-list": m_crm_customer_list,
   "crm-customer-metrics": m_crm_customer_metrics,
+  "crm-customer-overview": m_crm_customer_overview,
   "crm-customer-profile": m_crm_customer_profile,
   "crm-customer-sheet": m_crm_customer_sheet,
   "crm-customer-stages": m_crm_customer_stages,
@@ -195,7 +199,9 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "crm-customer-excel": "Import / Export Excel khách hàng (docs/specs/CRM-lead-dashboard.md 6.8). File đọc / ghi ở client (thư viện xlsx); server nhận bảng chuỗi, kiểm lại TOÀN BỘ (không tin preview của client) rồi mới ghi. Quyền (vai trò trong space): import = \"c…",
   "crm-customer-groups": "Danh mục Nhóm khách hàng của space CRM (EXC-2176) — làm theo mẫu Nguồn lead (crm-leads.ts): theo space, quyền sửa \"pipeline.manage\", nhóm đang có khách thì không xoá được mà \"Ngừng dùng\". Luật thuần: src/lib/crm/customer-group-model.ts.",
   "crm-customer-insights": "Insight KH (EXC-2291): tạo từ nút Gửi phản hồi góc phải (mọi trang), xem ở thẻ \"Insight KH\" của trang khách. Insight thuộc space CRM của khách (không theo trang đang đứng) và không vào bảng Discovery. Quyền (spec mục 8): xem / tìm / tạo = …",
+  "crm-customer-list": "Dữ liệu đổi theo thời gian của danh sách Khách hàng (OGS-63): khách, chỉ số deal, giá trị trường tuỳ chỉnh. Trang dựng lần đầu ở máy chủ; nút Làm mới / Thử lại gọi lại action này ở client → mất mạng thì danh sách giữ số cũ + cờ \"Số liệu cũ…",
   "crm-customer-metrics": "Chỉ số theo từng khách của space CRM (danh sách khách, xuất Excel): số deal đang mở + giá trị dự kiến, tương tác gần nhất (hoạt động chăm sóc / bình luận). Port phần CRM của arena getCustomerListMetrics (src/actions/sales/orders-customer.t…",
+  "crm-customer-overview": "Hồ sơ khách (OGS-58): tương tác gần nhất (thẻ Tổng quan). Dự án / việc của khách lấy từ getCustomerWork (OGS-61). Quyền: THÀNH VIÊN space CRM (requireSales).",
   "crm-customer-profile": "Hồ sơ khách hàng (port phần chung của arena src/actions/crm-club.ts — đã bỏ club / bàn / bảng điểm / phần mềm / mặt bằng / giá giờ / sản phẩm đã bán / sản phẩm đã dùng): quốc gia, tỉnh thành, Start Date, người mang khách về, điểm mạnh / yế…",
   "crm-customer-sheet": "Sheet khách hàng (EXC-2027, spec mục 8–11) — lưu nhiều ô của nhiều khách trong 1 lần gọi (gõ, dán, kéo điền, hoàn tác). Cùng luật với sửa từng khách: quyền \"của mình / của người khác\" kiểm THEO TỪNG khách (updateCustomer), đổi PIC cần \"cus…",
   "crm-customer-stages": "Stage khách hàng (outreach) — EXC-1953, EXC-2218 (stage gắn 1 trường Ngày của khách — đổi khách sang stage thì trường đang trống được điền ngày hôm nay, giờ VN). OGS-16: đã bỏ kiểu xem Kanban / Bản đồ của trang Khách hàng; stage vẫn đổi ở …",
@@ -307,6 +313,14 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "read",
   "doc": "Nhãn breadcrumb của 1 thực thể, hoặc null khi người xem không được xem / không tồn tại. `spaceId` bắt buộc với thực thể trong space (khách hàng, chiến dịch, work item, sheet, release, dự án).",
   "params": "kind: 'customer' | 'campaign' | 'workItem' | 'sheet' | 'release' | 'project' | 'space' | 'goal' | 'bug' | 'testCase', id: string, spaceId?: undefined | string"
+ },
+ {
+  "id": "breadcrumb#getCustomerContextTrail",
+  "module": "breadcrumb",
+  "name": "getCustomerContextTrail",
+  "kind": "read",
+  "doc": "Các cấp phía trên trang dự án / task khi mở từ hồ sơ khách. KIỂM QUYỀN TỪNG CẤP như breadcrumb thường (cùng resolver): khách — thành viên space CRM (requireSales); dự án — thành viên space + luật Riêng tư; task — loadVisibleWorkItem. Cấp không có quyền → null (client bỏ khỏi breadcrumb). Task không xem được → không trả gì (không lộ dự án / khách qua task).",
+  "params": "from: string, kind: 'workItem' | 'project', id: string, spaceId: string"
  },
  {
   "id": "bugs#createBug",
@@ -957,12 +971,28 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "params": "customerId: string"
  },
  {
+  "id": "crm-customer-list#getCustomerListSnapshot",
+  "module": "crm-customer-list",
+  "name": "getCustomerListSnapshot",
+  "kind": "read",
+  "doc": "",
+  "params": "spaceId: string"
+ },
+ {
   "id": "crm-customer-metrics#getCustomerListMetrics",
   "module": "crm-customer-metrics",
   "name": "getCustomerListMetrics",
   "kind": "read",
   "doc": "Gộp theo customerId — 1 truy vấn mỗi loại cho cả space (không N+1).",
   "params": "spaceId: string"
+ },
+ {
+  "id": "crm-customer-overview#getCustomerLastInteraction",
+  "module": "crm-customer-overview",
+  "name": "getCustomerLastInteraction",
+  "kind": "read",
+  "doc": "Tương tác gần nhất với khách: hoạt động chăm sóc hoặc bình luận về khách (lấy cái mới hơn). null = chưa có.",
+  "params": "spaceId: string, customerId: string"
  },
  {
   "id": "crm-customer-profile#getCustomerProfile",

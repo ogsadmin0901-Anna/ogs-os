@@ -10,7 +10,6 @@ import type { CustomerChangeLogItem } from "@/actions/crm-customer-activities";
 import type { Customer360 } from "@/actions/crm-customer-360";
 import { formatVnDateTime } from "@/components/sales/customer/customer-format";
 import { Icon } from "@/components/sales/customer/customer-icons";
-import { CustomerMetricTiles } from "@/components/sales/customer/customer-metric-tiles";
 import { Avatar, CollapsibleCard, FOCUS_RING, TagChips, splitTags } from "@/components/sales/customer/customer-ui";
 import { InlineField, InlineSelectField } from "@/components/sales/customer/inline-field";
 import { changeFieldLabel, changeValueLabel, type ChangeNameMaps } from "@/components/sales/customer/customer-change-format";
@@ -138,10 +137,6 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
 
   return (
     <div className="space-y-3">
-      <CollapsibleCard id="overview" title="Tổng quan" icon={<Icon name="activity" size={14} />} bodyClassName="px-4 pb-4 pt-0.5">
-        <CustomerMetricTiles data={data} />
-      </CollapsibleCard>
-
       <CollapsibleCard
         id="info"
         title="Thông tin khách hàng"
