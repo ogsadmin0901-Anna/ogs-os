@@ -19,7 +19,7 @@ interface Activity {
 const FIELD_LABELS: Record<string, string> = {
   status: "Status", priority: "Priority", title: "Title", description: "Description",
   assigneeId: "Assignee", reporterId: "Reporter", managerId: "Người phụ trách", parentId: "Parent", epicId: "Epic", sprintId: "Sprint", estimate: "Estimate",
-  deadline: "Deadline", deadlineAt: "Hạn (ngày giờ)", points: "Points", goal: "Goal", team: "Team",
+  deadline: "Deadline", deadlineAt: "Hạn (ngày giờ)", deliveryDate: "Mốc bàn giao", points: "Points", goal: "Goal", team: "Team",
   // Nhãn dây chuyền AI (ai:*) — vd admin duyệt plan dự án → "ai:spec-san-sang" (src/actions/project-plan.ts).
   aiState: "AI",
   // Chạy / bỏ qua từng bước kiểm (src/lib/agent/run-checks-model.ts).

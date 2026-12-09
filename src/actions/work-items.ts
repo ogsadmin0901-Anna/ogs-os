@@ -78,6 +78,7 @@ import { BACKLOG_IDS_MAX } from "@/lib/backlog-limits";
 import { assertSpaceMemberIds, assertStatusGate, statusGateErrorOf } from "@/lib/work-item-status-gate";
 import { isClosedStatus } from "@/lib/work-item-status";
 import { nextBlockedReason, patchTouchesStatusGate } from "@/lib/work-item-status-model";
+import { inTransaction, patchTouchesReminder, syncWorkReminders, syncWorkRemindersMany } from "@/lib/work-reminder";
 
 // Quyền: docs/AUTHZ.md. Mọi action kiểm quyền bằng @/lib/authz ngay sau requireAuth(), input client đi qua whitelist
 // zod (@/lib/validations/work-item) — không spread input vào Prisma, mọi FK phải thuộc đúng space của item.
@@ -377,7 +378,8 @@ function activityValue(value: unknown): string {
   return String(value);
 }
 
-const TRACKED_FIELDS = ["status", "priority", "assigneeId", "reporterId", "managerId", "parentId", "sprintId", "estimate", "deadline", "points", "title", "stageId"] as const;
+// deliveryDate = Mốc bàn giao của Epic (log đổi hạn mốc — OGS-66).
+const TRACKED_FIELDS = ["status", "priority", "assigneeId", "reporterId", "managerId", "parentId", "sprintId", "estimate", "deadline", "deliveryDate", "points", "title", "stageId"] as const;
 
 /** Patch đã whitelist → data Prisma: FK phải thuộc đúng space của item, người được giao / báo cáo là thành viên space. */
 async function workItemUpdateData(
@@ -512,7 +514,7 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
   // Giá trị cũ cho activity log + intake (đọc SAU khi đã kiểm quyền).
   const current = await db.workItem.findUnique({
     where: { id: target.id },
-    select: { intake: true, status: true, priority: true, assigneeId: true, reporterId: true, managerId: true, parentId: true, sprintId: true, estimate: true, deadline: true, points: true, title: true, stageId: true, rootCause: true, solution: true, expectedSolveDate: true, planState: true, discoveryProjectId: true, description: true, typeId: true, atRisk: true, riskNote: true, blockedReason: true, resultLinks: true, deadlineAt: true },
+    select: { intake: true, status: true, priority: true, assigneeId: true, reporterId: true, managerId: true, parentId: true, sprintId: true, estimate: true, deadline: true, deliveryDate: true, points: true, title: true, stageId: true, rootCause: true, solution: true, expectedSolveDate: true, planState: true, discoveryProjectId: true, description: true, typeId: true, atRisk: true, riskNote: true, blockedReason: true, resultLinks: true, deadlineAt: true },
   });
   if (!current) throw new ActionError(WORK_ITEM_NOT_FOUND);
   // OGS-35: lý do bị chặn theo trạng thái sau khi lưu + điều kiện trạng thái đích (PIC / lý do / minh chứng).
@@ -563,8 +565,13 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
   // Goal chỉ gắn / gỡ qua setEpicGoal (Epic-only). Đổi loại khỏi Epic → gỡ goal luôn (ghi activity bên dưới).
   const unlinkGoalId = await goalToUnlinkOnTypeChange(target, updateData.typeId as string | null | undefined);
   if (unlinkGoalId) updateData.goalId = null;
-  const write = (client: Prisma.TransactionClient | typeof db) =>
-    client.workItem.update({ where: guardDelivery ? { id: target.id, ...IN_DELIVERY } : { id: target.id }, data: updateData });
+  // Nhắc hạn (OGS-66): đổi hạn / mốc bàn giao / PIC / trạng thái → hủy nhắc cũ + tạo nhắc mới trong CÙNG giao dịch với câu sửa.
+  const syncReminders = patchTouchesReminder(updateData as Record<string, unknown>);
+  const write = async (client: Prisma.TransactionClient | typeof db) => {
+    const row = await client.workItem.update({ where: guardDelivery ? { id: target.id, ...IN_DELIVERY } : { id: target.id }, data: updateData });
+    if (syncReminders) await syncWorkReminders(client, target.id);
+    return row;
+  };
   // Người duyệt sửa việc PO đề xuất đang chờ duyệt / cần sửa (tiêu đề, mô tả, người làm, sprint, điểm, hạn, ước lượng, ưu tiên, loại,
   // trạng thái) = bấm Duyệt, cùng transaction với câu sửa (lib/projects/plan-edit-approve.ts). Việc rời dự án thì không.
   const approvesProposal =
@@ -587,7 +594,9 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
           editApproval = await approveOnHumanEdit(tx, session, [target.id]);
           return row;
         })
-      : write(db)
+      : syncReminders
+        ? db.$transaction((tx) => write(tx))
+        : write(db)
   ).catch(rethrowIntakeConflict);
   const approval = editApproval as EditApprovalOutcome | null;
   const item = approval?.approvedIds.includes(target.id) ? { ...written, planState: "da-duyet" } : written;
@@ -1063,8 +1072,13 @@ export async function bulkUpdateStatusAction(ids: string[], status: string) {
   // Người duyệt đổi trạng thái việc PO đề xuất chờ duyệt = Duyệt (plan-edit-approve.ts).
   // Rời Bị chặn → xoá lý do (như updateWorkItem).
   const data = nextStatus === "BLOCKED" ? { status: nextStatus } : { status: nextStatus, blockedReason: null };
+  // Nhắc hạn (OGS-66): Xong / Hủy → hủy nhắc; mở lại → nhắc lại — cùng giao dịch với câu đổi trạng thái.
   await writeWithEditApproval(session, itemIds, { status: nextStatus }, (client) =>
-    client.workItem.updateMany({ where: { id: { in: itemIds }, ...IN_DELIVERY }, data }),
+    inTransaction(client, async (tx) => {
+      const result = await tx.workItem.updateMany({ where: { id: { in: itemIds }, ...IN_DELIVERY }, data });
+      await syncWorkRemindersMany(tx, itemIds, { allClosed: isClosedStatus(nextStatus) });
+      return result;
+    }),
   );
   if (isClosedStatus(nextStatus)) {
     const done = await db.workItem.findMany({ where: { id: { in: itemIds }, status: nextStatus }, select: { id: true, spaceId: true } });

@@ -6,6 +6,8 @@ import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { requireAuth } from "@/lib/require-auth";
 import { isAdminUser } from "@/lib/rbac/can";
+import { assertId } from "@/lib/ids";
+import { isHiddenSpaceType } from "@/lib/space-types";
 import { r2, R2_BUCKET, R2_PUBLIC_URL } from "@/lib/r2";
 import { APP_SETTING_ID, invalidateBranding } from "@/lib/branding";
 import {
@@ -99,4 +101,44 @@ export async function discardUploadedLogo(logoUrl: string): Promise<void> {
   await r2.send(new DeleteObjectCommand({ Bucket: R2_BUCKET, Key: key })).catch((err) => {
     console.error("[app-settings] xoá logo chưa lưu trên R2 thất bại:", key, err);
   });
+}
+
+// ---------- Space Finance (OGS-66) ----------
+// Nút "Tạo việc cho Finance" trên mốc dự án tạo việc ở space này. Chỉ admin hệ thống chọn; null = chưa chọn → nút mờ kèm chú thích.
+
+export interface FinanceSpaceSettings {
+  financeSpaceId: string | null;
+  spaces: { id: string; name: string }[];
+}
+
+/** Space Finance đang chọn + danh sách space để chọn (tab Cài đặt → Dự án). */
+export async function getFinanceSpaceSettings(): Promise<FinanceSpaceSettings> {
+  await requireAppearanceAdmin();
+  const [row, spaces] = await Promise.all([
+    db.appSetting.findUnique({ where: { id: APP_SETTING_ID }, select: { financeSpaceId: true } }),
+    db.space.findMany({ select: { id: true, name: true, type: true }, orderBy: { name: "asc" } }),
+  ]);
+  return {
+    financeSpaceId: row?.financeSpaceId ?? null,
+    spaces: spaces.filter((s) => !isHiddenSpaceType(s.type)).map(({ id, name }) => ({ id, name })),
+  };
+}
+
+/** Lưu Space Finance (null / "" = bỏ chọn). */
+export async function saveFinanceSpace(spaceId: string | null): Promise<{ financeSpaceId: string | null }> {
+  const session = await requireAppearanceAdmin();
+  let financeSpaceId: string | null = null;
+  if (spaceId !== null && spaceId !== "") {
+    const id = assertId(spaceId, "Space");
+    const space = await db.space.findUnique({ where: { id }, select: { id: true, type: true } });
+    if (!space || isHiddenSpaceType(space.type)) throw new ActionError("Space không tồn tại");
+    financeSpaceId = space.id;
+  }
+  await db.appSetting.upsert({
+    where: { id: APP_SETTING_ID },
+    create: { id: APP_SETTING_ID, financeSpaceId, updatedById: session.user.id },
+    update: { financeSpaceId, updatedById: session.user.id },
+  });
+  revalidatePath("/settings");
+  return { financeSpaceId };
 }

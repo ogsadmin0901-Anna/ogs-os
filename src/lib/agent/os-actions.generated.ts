@@ -56,6 +56,7 @@ const m_human_step = () => import("@/actions/human-step") as Promise<Record<stri
 const m_labels = () => import("@/actions/labels") as Promise<Record<string, unknown>>;
 const m_lookups = () => import("@/actions/lookups") as Promise<Record<string, unknown>>;
 const m_menus = () => import("@/actions/menus") as Promise<Record<string, unknown>>;
+const m_milestones = () => import("@/actions/milestones") as Promise<Record<string, unknown>>;
 const m_my_tasks = () => import("@/actions/my-tasks") as Promise<Record<string, unknown>>;
 const m_notifications = () => import("@/actions/notifications") as Promise<Record<string, unknown>>;
 const m_process_templates = () => import("@/actions/process-templates") as Promise<Record<string, unknown>>;
@@ -66,6 +67,7 @@ const m_project_activity = () => import("@/actions/project-activity") as Promise
 const m_project_files = () => import("@/actions/project-files") as Promise<Record<string, unknown>>;
 const m_project_plan_file = () => import("@/actions/project-plan-file") as Promise<Record<string, unknown>>;
 const m_project_plan = () => import("@/actions/project-plan") as Promise<Record<string, unknown>>;
+const m_project_progress = () => import("@/actions/project-progress") as Promise<Record<string, unknown>>;
 const m_projects = () => import("@/actions/projects") as Promise<Record<string, unknown>>;
 const m_quality = () => import("@/actions/quality") as Promise<Record<string, unknown>>;
 const m_quick_create = () => import("@/actions/quick-create") as Promise<Record<string, unknown>>;
@@ -97,6 +99,7 @@ const m_work_item_repos = () => import("@/actions/work-item-repos") as Promise<R
 const m_work_item_sprints = () => import("@/actions/work-item-sprints") as Promise<Record<string, unknown>>;
 const m_work_item_targets = () => import("@/actions/work-item-targets") as Promise<Record<string, unknown>>;
 const m_work_items = () => import("@/actions/work-items") as Promise<Record<string, unknown>>;
+const m_work_reminders = () => import("@/actions/work-reminders") as Promise<Record<string, unknown>>;
 const m_work_week = () => import("@/actions/work-week") as Promise<Record<string, unknown>>;
 
 /** Mã chức năng → nạp module. */
@@ -154,6 +157,7 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
   "labels": m_labels,
   "lookups": m_lookups,
   "menus": m_menus,
+  "milestones": m_milestones,
   "my-tasks": m_my_tasks,
   "notifications": m_notifications,
   "process-templates": m_process_templates,
@@ -164,6 +168,7 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
   "project-files": m_project_files,
   "project-plan-file": m_project_plan_file,
   "project-plan": m_project_plan,
+  "project-progress": m_project_progress,
   "projects": m_projects,
   "quality": m_quality,
   "quick-create": m_quick_create,
@@ -195,6 +200,7 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
   "work-item-sprints": m_work_item_sprints,
   "work-item-targets": m_work_item_targets,
   "work-items": m_work_items,
+  "work-reminders": m_work_reminders,
   "work-week": m_work_week,
 };
 
@@ -253,6 +259,7 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "labels": "Nhãn của space (docs/AUTHZ.md): xem = thành viên; tạo = quyền create; xoá nhãn = quyền delete; gắn / gỡ nhãn trên item = quyền SỬA item, và nhãn phải thuộc đúng space của item.",
   "lookups": "Danh mục dùng chung cho picker (sản phẩm, người dùng) — server action là endpoint public nên phải đăng nhập.",
   "menus": "Left Menu tuỳ chỉnh (QMSDEV-14, docs/specs/left-menu.md). - Menu cá nhân: ai đăng nhập cũng tự sửa được, trừ khi profile đang áp dụng bị khoá. - Profile: \"menus.manage\" (admin luôn pass). Gán người = đặt user.menuProfileId (mỗi người tối đ…",
+  "milestones": "Mốc dự án (= Epic của dự án — OGS-66): nhóm \"Bàn giao\" (ngày chốt thay đổi, người duyệt, phiên bản đầu ra, link bàn giao, ghi chú hoàn thành) + \"Khách nghiệm thu\" (ngày, người xác nhận phía khách, link BBNT) + nút \"Tạo việc cho Finance\". L…",
   "my-tasks": "Tab My Tasks (Calendar ?view=tasks, OGS-56): tải lại danh sách theo phạm vi xem (Của tôi / Team / Toàn công ty). Quyền phạm vi kiểm ở server (src/lib/my-work-scope.ts) — phạm vi không được phép → ActionError.",
   "notifications": "Tạo thông báo từ server (sau khi action đã tự kiểm quyền): createNotification ở @/lib/notify (server-only).",
   "process-templates": "Áp mẫu quy trình vào dự án (OGS-67): hộp thoại 3 bước ở trang danh sách Dự án — chọn mẫu (lọc Service Category) → chọn khách / dự án → xem trước (Epic, Ngày bắt đầu, bỏ tích việc) → tạo. Việc thuộc dự án qua Epic (SpaceProjectEpic) như Tạo…",
@@ -263,6 +270,7 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "project-files": "Tab \"File dự án\" (EXC-2061): danh sách link Google Sheet của dự án + thêm / đổi tên / xoá. Chỉ lưu link — không gọi Google API, agent không đọc. Quyền (spec mục 8): xem = ai xem được dự án (loadProjectAccess, giữ luật Riêng tư); thêm / đổi…",
   "project-plan-file": "Xoá File plan của dự án (tải lên ở /api/upload-project-plan-file). Quyền sửa dự án. Plan đã lên giữ nguyên. Bộ nhớ công ty: File plan.md ghi \"đã xoá\" (không xoá file trong bộ nhớ).",
   "project-plan": "Người duyệt (PIC dự án hoặc vai trò hệ thống ADMIN, người thật — isPlanReviewer; bot không bao giờ duyệt) duyệt TỪNG việc Agent PO đề xuất (docs/superpowers/specs/2026-11-17-project-per-item-approval-design.md, luật thuần ở src/lib/project…",
+  "project-progress": "Tab \"Tiến độ\" của trang dự án (OGS-66): việc còn mở của các Epic trong dự án chia Quá hạn / Hôm nay / Tuần này (giờ VN), khối Bị chặn kèm lý do, Mốc chưa có người phụ trách. Luật: lib/projects/project-progress-model.ts. Quyền: ai XEM được …",
   "projects": "",
   "quality": "Điểm chất lượng theo dev (bug được giao). Quyền: getQualityComparison (trang Quality) và getQualityScorecard đều cần RBAC \"quality.view\" (leaderboard Dashboard — dashboard.ts — chỉ hiện cho người có quyền này). Lọc theo space → phải là thà…",
   "quick-create": "Nút \"+ Tạo nhanh\" trên thanh trên (EXC-1731 → OGS-71 → OGS-62): danh sách space tạo được User Story / Task, thành viên + sprint của space để chọn người làm / sprint, và tạo việc — tạo thật bằng createWorkItem (kiểm quyền tạo + người làm là…",
@@ -294,6 +302,7 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "work-item-sprints": "Danh sách sprint 1 việc đã đi qua (bảng work_item_sprint — trigger DB ghi mỗi lần sprintId đổi, schema.prisma WorkItemSprint). Xem: quyền đọc việc. Gỡ (ghi sai): quyền sửa việc; gỡ đúng sprint hiện tại → việc về backlog qua updateWorkItem …",
   "work-item-targets": "Ô Dự án + Chỉ tiêu phục vụ trong khung chi tiết Epic / Story / Task (EXC-1791). Đổi dự án của Epic ở actions/projects.ts (setEpicProject); Story / Task không có cột dự án — dự án = dự án của Epic cha, đổi bằng ô Epic (updateWorkItem parent…",
   "work-items": "",
+  "work-reminders": "Dòng \"Nhắc hạn\" của panel việc / mốc (OGS-66): người nhận, giờ nhắc, trạng thái (Chờ gửi / Đã gửi · Đã đọc|Chưa đọc / Đã hủy). Đọc / chưa đọc lấy từ Chuông đã nối (Notification.read) — chưa SENT thì không bao giờ ghi \"Đã gửi\". Ai xem được …",
   "work-week": ""
 };
 
@@ -329,6 +338,22 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "write",
   "doc": "Logo vừa tải lên nhưng lưu cài đặt thất bại → xoá file khỏi R2 (best-effort). Chỉ xoá file app-logo/ do route tạo và không phải logo đang dùng.",
   "params": "logoUrl: string"
+ },
+ {
+  "id": "app-settings#getFinanceSpaceSettings",
+  "module": "app-settings",
+  "name": "getFinanceSpaceSettings",
+  "kind": "read",
+  "doc": "Space Finance đang chọn + danh sách space để chọn (tab Cài đặt → Dự án).",
+  "params": ""
+ },
+ {
+  "id": "app-settings#saveFinanceSpace",
+  "module": "app-settings",
+  "name": "saveFinanceSpace",
+  "kind": "write",
+  "doc": "Lưu Space Finance (null / \"\" = bỏ chọn).",
+  "params": "spaceId: null | string"
  },
  {
   "id": "breadcrumb#getBreadcrumbLabel",
@@ -1336,7 +1361,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "getLeadReport",
   "kind": "read",
   "doc": "",
-  "params": "spaceId: string, filters: { year: number; period: 'year' | 'q1' | 'q2' | 'q3' | 'q4' | 'm6' | 'm4' | 'm1' | 'm2' | 'm3' | 'm5' | 'm10' | 'm7' | 'm8' | 'm9' | 'm11' | 'm12'; granularity: 'week' | 'month'; productIds: string[]; sourceIds: string[]; leadByIds: string[] }"
+  "params": "spaceId: string, filters: { year: number; period: 'year' | 'q1' | 'q2' | 'q3' | 'q4' | 'm6' | 'm4' | 'm1' | 'm2' | 'm3' | 'm5' | 'm10' | 'm7' | 'm8' | 'm9' | 'm11' | 'm12'; granularity: 'month' | 'week'; productIds: string[]; sourceIds: string[]; leadByIds: string[] }"
  },
  {
   "id": "crm-lead-report#getLeadSegmentDeals",
@@ -1344,7 +1369,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "getLeadSegmentDeals",
   "kind": "read",
   "doc": "",
-  "params": "spaceId: string, filters: { year: number; period: 'year' | 'q1' | 'q2' | 'q3' | 'q4' | 'm6' | 'm4' | 'm1' | 'm2' | 'm3' | 'm5' | 'm10' | 'm7' | 'm8' | 'm9' | 'm11' | 'm12'; granularity: 'week' | 'month'; productIds: string[]; sourceIds: string[]; leadByIds: string[] }, segment: { bucket: string; kind: 'source' | 'phase' | 'person'; key: string; part?: undefined | 'open' | 'all' | 'won' }"
+  "params": "spaceId: string, filters: { year: number; period: 'year' | 'q1' | 'q2' | 'q3' | 'q4' | 'm6' | 'm4' | 'm1' | 'm2' | 'm3' | 'm5' | 'm10' | 'm7' | 'm8' | 'm9' | 'm11' | 'm12'; granularity: 'month' | 'week'; productIds: string[]; sourceIds: string[]; leadByIds: string[] }, segment: { bucket: string; kind: 'source' | 'phase' | 'person'; key: string; part?: undefined | 'open' | 'all' | 'won' }"
  },
  {
   "id": "crm-leads#getLeadOptions",
@@ -2587,6 +2612,30 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "params": "profileId: string"
  },
  {
+  "id": "milestones#getMilestone",
+  "module": "milestones",
+  "name": "getMilestone",
+  "kind": "read",
+  "doc": "Mục mốc của panel Epic: trường bàn giao / nghiệm thu, cờ sửa, trạng thái nút Finance.",
+  "params": "epicId: string"
+ },
+ {
+  "id": "milestones#updateMilestone",
+  "module": "milestones",
+  "name": "updateMilestone",
+  "kind": "write",
+  "doc": "Sửa trường bàn giao / nghiệm thu của mốc (chỉ key gửi lên). Người sửa được dự án.",
+  "params": "epicId: string, patch: Record<string, unknown>"
+ },
+ {
+  "id": "milestones#createFinanceTaskForMilestone",
+  "module": "milestones",
+  "name": "createFinanceTaskForMilestone",
+  "kind": "write",
+  "doc": "Nút \"Tạo việc cho Finance\" của mốc: đã có việc → trả việc đó (mở việc cũ); chưa có → kiểm quyền sửa dự án + đủ 3 trường nghiệm thu + admin đã chọn space Finance, rồi tạo việc ở space Finance và gắn vào mốc trong 1 giao dịch (khoá dòng Epic → 2 lượt bấm cùng lúc chỉ tạo 1 việc, lượt sau nhận việc vừa tạo).",
+  "params": "epicId: string"
+ },
+ {
   "id": "my-tasks#getMyTasks",
   "module": "my-tasks",
   "name": "getMyTasks",
@@ -2873,6 +2922,14 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "read",
   "doc": "Panel việc: người xem sửa / giao việc này thì việc được duyệt (gợi ý 1 dòng). Không xem được việc → false (không lộ gì).",
   "params": "workItemId: string"
+ },
+ {
+  "id": "project-progress#getProjectProgress",
+  "module": "project-progress",
+  "name": "getProjectProgress",
+  "kind": "read",
+  "doc": "",
+  "params": "projectId: string"
  },
  {
   "id": "projects#listProjects",
@@ -4065,6 +4122,14 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "write",
   "doc": "",
   "params": "ids: string[], status: string"
+ },
+ {
+  "id": "work-reminders#getWorkReminders",
+  "module": "work-reminders",
+  "name": "getWorkReminders",
+  "kind": "read",
+  "doc": "",
+  "params": "workItemId: string"
  },
  {
   "id": "work-week#searchWeekTasks",

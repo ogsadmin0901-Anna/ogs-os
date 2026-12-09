@@ -3,12 +3,13 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getMyPermissionKeys, isAdminUser } from "@/lib/rbac/can";
 import { sanitizeLayout } from "@/lib/menu/menu-layout";
-import { getAppearanceSettings } from "@/actions/app-settings";
+import { getAppearanceSettings, getFinanceSpaceSettings } from "@/actions/app-settings";
 import { resolveAppName } from "@/lib/branding-model";
 import { SETTINGS_TABPANEL_ID, allowedSettingsTabs, resolveSettingsTab, settingsTabId, type SettingsTabKey } from "@/lib/settings/settings-tabs-model";
 import { MenuProfilesAdmin } from "@/components/menu/menu-profiles-admin";
 import { AppearanceSettingsForm } from "@/components/branding/appearance-settings-form";
 import { SettingsTabBar } from "@/components/settings/settings-tab-bar";
+import { FinanceSpaceForm } from "@/components/settings/finance-space-form";
 
 // Trang Cài đặt (OGS-18): gom Left Menu (QMSDEV-14, cần "menus.manage") + Giao diện (OGS-9, chỉ admin hệ thống) thành tab (?tab=).
 // Chỉ hiện tab người xem được phép; xin tab không được phép → tab đầu tiên được phép; không tab nào → về Calendar như các trang quản trị.
@@ -47,6 +48,8 @@ async function TabBody({ tab }: { tab: SettingsTabKey }) {
       return <MenuTab />;
     case "appearance":
       return <AppearanceTab />;
+    case "projects":
+      return <ProjectsTab />;
   }
 }
 
@@ -95,4 +98,10 @@ async function AppearanceTab() {
       <AppearanceSettingsForm initial={settings} defaultName={resolveAppName(null, process.env.NEXT_PUBLIC_APP_NAME)} />
     </div>
   );
+}
+
+// Dự án (OGS-66): Space Finance — nơi tạo việc nghiệm thu mốc.
+async function ProjectsTab() {
+  const settings = await getFinanceSpaceSettings();
+  return <FinanceSpaceForm initial={settings} />;
 }

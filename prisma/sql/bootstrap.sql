@@ -124,6 +124,16 @@ CREATE TRIGGER "hr_employee_salary_append_only"
 CREATE UNIQUE INDEX IF NOT EXISTS "crm_customer_contact_primary_uq"
   ON "crm_customer_contact" ("customerId") WHERE "isPrimary";
 
+-- ── Mốc dự án & nhắc hạn (OGS-66) ──────────────────────────────────────────────
+-- Mỗi mốc (Epic) tối đa 1 việc Finance: 2 người bấm "Tạo việc cho Finance" cùng lúc → lượt sau vướng index này, mở lại việc đã có
+-- (src/actions/milestones.ts). db push không thêm được unique trên cột đã có (báo "có thể mất dữ liệu") nên tạo ở đây.
+CREATE UNIQUE INDEX IF NOT EXISTS "work_item_finance_work_item_uq"
+  ON "work_item" ("finance_work_item_id") WHERE "finance_work_item_id" IS NOT NULL;
+
+-- Nhắc hạn không trùng: cùng việc + người nhận + giờ nhắc chỉ có 1 dòng Chờ gửi / Đã gửi (dòng Đã hủy không tính → tạo lại được).
+CREATE UNIQUE INDEX IF NOT EXISTS "work_reminder_active_uq"
+  ON "work_reminder" ("work_item_id", "recipient_id", "remind_at") WHERE "status" IN ('PENDING', 'SENT');
+
 -- ── Import một lần dữ liệu cũ (OGS-70): 1 dòng nguồn chỉ có 1 bản ghi còn hiệu lực ─────────
 -- Chạy lại cùng file → dòng đã có liên kết ở lô chưa hoàn tác bị bỏ qua (src/lib/import/engine.ts); index này chặn nốt 2 lệnh
 -- chạy cùng lúc. Hoàn tác lô → rolledBackAt có giá trị → nhập lại được.

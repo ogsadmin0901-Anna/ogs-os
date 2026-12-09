@@ -300,6 +300,8 @@ model Space {
 
   // Dự án trong space (gom vài Epic + chỉ tiêu — SQL 2026-11-05a-space-projects.sql)
   projects SpaceProject[]
+  /// Space Finance trong Cài đặt (OGS-66) — nơi tạo việc nghiệm thu mốc cho Finance.
+  financeSettings AppSetting[] @relation("AppSettingFinanceSpace")
 
   // Labels
   labels Label[]
@@ -1117,6 +1119,26 @@ model WorkItem {
   /// Epic (OGS-35): đầu ra + mốc bàn giao. PIC của Epic = assigneeId.
   epicOutput       String?   @map("epic_output")
   deliveryDate     DateTime? @map("delivery_date") @db.Date
+  /// Mốc (= Epic của dự án — OGS-66): bàn giao + khách nghiệm thu. Đều không bắt buộc. Luật: src/lib/projects/milestone-model.ts.
+  changeFreezeDate  DateTime? @map("change_freeze_date") @db.Date
+  approverId        String?   @map("approver_id") @db.VarChar(30)
+  approver          User?     @relation("MilestoneApprover", fields: [approverId], references: [id], onDelete: SetNull)
+  /// Phiên bản đầu ra — chữ tự do (không nối Releases).
+  outputVersion     String?   @map("output_version") @db.VarChar(100)
+  handoverUrl       String?   @map("handover_url") @db.VarChar(2000)
+  completionNote    String?   @map("completion_note")
+  acceptanceDate    DateTime? @map("acceptance_date") @db.Date
+  /// Người xác nhận phía khách — chữ tự do (không nối Đầu mối CRM).
+  customerAcceptor  String?   @map("customer_acceptor") @db.VarChar(200)
+  /// Link biên bản nghiệm thu (BBNT).
+  acceptanceDocUrl  String?   @map("acceptance_doc_url") @db.VarChar(2000)
+  /// Việc Finance của mốc (tối đa 1 — UNIQUE INDEX "work_item_finance_work_item_uq" ở prisma/sql/bootstrap.sql; @unique ở đây thì
+  /// db push báo "có thể mất dữ liệu"). Việc Finance bị xoá → null → bấm lại tạo việc mới.
+  financeWorkItemId String?   @map("finance_work_item_id") @db.VarChar(30)
+  financeWorkItem   WorkItem? @relation("MilestoneFinanceTask", fields: [financeWorkItemId], references: [id], onDelete: SetNull)
+  financeOf         WorkItem[] @relation("MilestoneFinanceTask")
+  /// Nhắc hạn trong app của việc / mốc này (OGS-66).
+  workReminders     WorkReminder[]
   releaseId        String?   @db.VarChar(30)
   release          Release?  @relation("WorkItemFixVersion", fields: [releaseId], references: [id], onDelete: SetNull)
   affectsVersionId String?   @db.VarChar(30)
@@ -1282,6 +1304,11 @@ model WorkItem {
   @@index([discoveryProjectId])
   @@index([remindAt])
   @@index([taskCode])
+  @@index([approverId])
+  @@index([financeWorkItemId])
+  /// Lần quét nhắc hạn (OGS-66) tìm việc / mốc đến hạn hôm nay.
+  @@index([deadline])
+  @@index([deliveryDate])
   @@unique([spaceId, dealCode])
   @@index([serviceCategoryId])
   @@map("work_item")
@@ -1781,6 +1808,10 @@ model User {
   menuProfile         MenuProfile?  @relation("MenuProfileMembers", fields: [menuProfileId], references: [id], onDelete: SetNull)
   createdMenuProfiles MenuProfile[] @relation("MenuProfileCreatedBy")
   appSettingsUpdated  AppSetting[]  @relation("AppSettingUpdatedBy")
+  /// Người duyệt của mốc (Epic) — OGS-66.
+  milestonesApproved  WorkItem[]    @relation("MilestoneApprover")
+  /// Nhắc hạn trong app gửi cho người này (OGS-66).
+  workReminders       WorkReminder[] @relation("WorkReminderRecipient")
   personalMenu        UserMenu?
 
   // Token cho agent AI (PM-AI / DEV-AI) gọi /api/agent/v1 — docs/agent-pipeline/README.md
@@ -2378,6 +2409,38 @@ model MenuProfile {
 
 /// Cài đặt giao diện chung của cả web (OGS-9) — CHỈ 1 dòng, id = "app". Không có dòng / đọc lỗi → mặc định
 /// (tên: NEXT_PUBLIC_APP_NAME → "OGS OS", logo gốc /brand/ogs-mark.png, màu xanh lá). Đọc: src/lib/branding.ts; sửa: src/actions/app-settings.ts (admin).
+/// Trạng thái 1 lần nhắc hạn (OGS-66): PENDING → SENT (đã tạo Chuông) hoặc CANCELLED (đổi hạn / người nhận, Xong / Hủy, mất quyền).
+enum WorkReminderStatus {
+  PENDING
+  SENT
+  CANCELLED
+}
+
+/// Nhắc hạn trong app qua Chuông (OGS-66) — 09:00 giờ VN ngày đến hạn, việc → PIC, mốc (Epic) → PIC của Epic. Tạo / hủy ở
+/// src/lib/work-reminder.ts (cùng giao dịch với lần sửa việc); gửi ở lần quét của src/lib/work-item-reminder.ts. Đọc / chưa đọc lấy
+/// từ Notification đã nối. Không trùng: UNIQUE INDEX một phần "work_reminder_active_uq" (work_item_id, recipient_id, remind_at) WHERE
+/// status IN ('PENDING','SENT') ở prisma/sql/bootstrap.sql.
+model WorkReminder {
+  id             String             @id @default(cuid(2)) @db.VarChar(30)
+  workItemId     String             @map("work_item_id") @db.VarChar(30)
+  workItem       WorkItem           @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  recipientId    String             @map("recipient_id") @db.VarChar(30)
+  recipient      User               @relation("WorkReminderRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  remindAt       DateTime           @map("remind_at") @db.Timestamptz(3)
+  status         WorkReminderStatus @default(PENDING)
+  notificationId String?            @map("notification_id") @db.VarChar(30)
+  notification   Notification?      @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+  sentAt         DateTime?          @map("sent_at") @db.Timestamptz(3)
+  cancelledAt    DateTime?          @map("cancelled_at") @db.Timestamptz(3)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([status, remindAt])
+  @@index([workItemId])
+  @@index([recipientId])
+  @@index([notificationId])
+  @@map("work_reminder")
+}
+
 model AppSetting {
   id          String   @id @default("app") @db.VarChar(10)
   /// Tên ứng dụng hiển thị (≤ 40 ký tự). null = cấu hình máy chủ / "OGS OS".
@@ -2389,6 +2452,9 @@ model AppSetting {
   updatedAt   DateTime @updatedAt @db.Timestamptz()
   updatedById String?  @db.VarChar(30)
   updatedBy   User?    @relation("AppSettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  /// Space Finance (OGS-66): nút "Tạo việc cho Finance" trên mốc tạo việc ở space này. null = chưa chọn → nút mờ. Chỉ admin chọn.
+  financeSpaceId String? @map("finance_space_id") @db.VarChar(30)
+  financeSpace   Space?  @relation("AppSettingFinanceSpace", fields: [financeSpaceId], references: [id], onDelete: SetNull)
 
   @@map("app_setting")
 }
@@ -2863,6 +2929,8 @@ model Notification {
 
   userId String @db.VarChar(30)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Nhắc hạn đã gửi bằng thông báo này (OGS-66) — đọc / chưa đọc của nhắc lấy từ `read`.
+  workReminders WorkReminder[]
 
   @@index([userId, read])
   @@index([userId, createdAt])

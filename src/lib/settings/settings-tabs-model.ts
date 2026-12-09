@@ -1,7 +1,7 @@
 // Trang Cài đặt (/settings, OGS-18): các tab cài đặt chung của web. Logic thuần — test ở settings-tabs-model.test.ts.
 // Thêm cài đặt mới: thêm 1 dòng vào SETTINGS_TABS + quyền trong SettingsAccess + phần thân trong src/app/(dashboard)/settings/page.tsx.
 
-export type SettingsTabKey = "menu" | "appearance";
+export type SettingsTabKey = "menu" | "appearance" | "projects";
 
 export interface SettingsAccess {
   /** Quyền "Cấu hình Left Menu" (menus.manage). */
@@ -20,6 +20,8 @@ export interface SettingsTabDef {
 export const SETTINGS_TABS: readonly SettingsTabDef[] = [
   { key: "menu", label: "Left Menu", allowed: (a) => a.canManageMenus },
   { key: "appearance", label: "Giao diện", allowed: (a) => a.isAdmin },
+  // OGS-66: Space Finance (nơi tạo việc nghiệm thu mốc dự án).
+  { key: "projects", label: "Dự án", allowed: (a) => a.isAdmin },
 ];
 
 export const settingsTabHref = (key: SettingsTabKey) => `/settings?tab=${key}`;

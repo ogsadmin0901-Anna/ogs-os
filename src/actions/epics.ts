@@ -26,6 +26,10 @@ import {
   WORK_ITEM_NOT_FOUND,
 } from "@/lib/authz";
 import { WORK_ITEM_STATUSES } from "@/lib/work-item-status";
+import { inTransaction, patchTouchesReminder, syncWorkReminders } from "@/lib/work-reminder";
+
+/** Cột @db.Date → "YYYY-MM-DD" (như activityValue của work-items.ts). */
+const ymdOfDate = (value: Date) => value.toISOString().slice(0, 10);
 
 /**
  * Epics are WorkItems with workItemType.name = "Epic".
@@ -231,10 +235,30 @@ export async function updateEpic(id: string, data: Record<string, unknown>) {
   const deliveryDate = epicDate(data.deliveryDate);
   if (deliveryDate !== undefined) updateData.deliveryDate = deliveryDate;
 
+  // Log đổi hạn mốc (OGS-66): giá trị cũ đọc trước khi ghi.
+  const before = deliveryDate !== undefined
+    ? await db.workItem.findUnique({ where: { id: epic.id }, select: { deliveryDate: true } })
+    : null;
   // Người duyệt sửa Epic PO đề xuất chờ duyệt (tiêu đề, mô tả, người làm, ưu tiên, trạng thái) = Duyệt (lib/projects/plan-edit-approve.ts).
-  const updated = await writeWithEditApproval(await requireAuth(), [epic.id], updateData as Record<string, unknown>, (client) =>
-    client.workItem.update({ where: { id: epic.id }, data: updateData }),
+  // Nhắc hạn mốc (OGS-66): đổi mốc bàn giao / PIC / trạng thái → hủy nhắc cũ + tạo nhắc mới trong cùng giao dịch.
+  const session = await requireAuth();
+  const syncReminders = patchTouchesReminder(updateData as Record<string, unknown>);
+  const updated = await writeWithEditApproval(session, [epic.id], updateData as Record<string, unknown>, (client) =>
+    syncReminders
+      ? inTransaction(client, async (tx) => {
+          const row = await tx.workItem.update({ where: { id: epic.id }, data: updateData });
+          await syncWorkReminders(tx, epic.id);
+          return row;
+        })
+      : client.workItem.update({ where: { id: epic.id }, data: updateData }),
   );
+  const oldDay = before?.deliveryDate ? ymdOfDate(before.deliveryDate) : "";
+  const newDay = updated.deliveryDate ? ymdOfDate(updated.deliveryDate) : "";
+  if (before && oldDay !== newDay) {
+    await db.taskActivity
+      .create({ data: { workItemId: epic.id, userId: session.user.id, field: "deliveryDate", oldValue: oldDay || null, newValue: newDay || null } })
+      .catch(() => {});
+  }
   revalidatePath(`/spaces/${updated.spaceId}`);
   return updated;
 }

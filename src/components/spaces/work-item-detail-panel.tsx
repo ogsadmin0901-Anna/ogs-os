@@ -64,6 +64,8 @@ import { STATUS_OPTIONS, statusBadge, statusDot, statusLabel } from "@/lib/work-
 import { legacyCode, LEGACY_CODE_LABEL } from "@/lib/work-item-task-code";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 import { TaskExtraSection, type TaskExtraValues } from "@/components/spaces/task-fields/task-extra-section";
+import { WorkReminderRow } from "@/components/spaces/task-fields/work-reminder-row";
+import { MilestoneSections } from "@/components/projects/milestone-sections";
 import { TaskCode } from "@/components/spaces/task-fields/task-code";
 
 interface TestCase { id: string; tcNumber: number; title: string; status: string; product: { name: string } | null }
@@ -257,7 +259,8 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   const onAffectsVersionChange = (v: string) => { const prev = affectsVersionId; setAffectsVersionId(v); autoSave({ affectsVersionId: v || null }, () => setAffectsVersionId(prev)); };
   const isDealItem = item.workItemType?.name === "Deal";
   // Kế hoạch (mốc thời gian → Calendar) cho story / task / bug; Epic dùng khoảng ngày riêng, Deal không dùng.
-  const showPlan = !isDealItem && (item.workItemType?.name ?? "").toLowerCase() !== "epic";
+  const isEpicItem = (item.workItemType?.name ?? "").toLowerCase() === "epic";
+  const showPlan = !isDealItem && !isEpicItem;
   // Field khai thác lead (chỉ Deal): Gross Profit, Nguồn lead, Người mang lead về, Đối tác, Ngày cọc.
   const { renderers: leadRenderers } = useDealLeadFields({
     item: item as unknown as Parameters<typeof useDealLeadFields>[0]["item"],
@@ -486,8 +489,13 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
         {showPlan && <WorkItemDemoVideoRow key={`demo:${item.id}`} workItemId={item.id} />}
         {/* Hẹn giờ agent bắt đầu làm việc này (trống = làm ngay) — work-item-agent-start-row.tsx. */}
         {showPlan && <WorkItemAgentStartRow key={`start:${item.id}`} workItemId={item.id} />}
+        {/* OGS-66: nhắc hạn trong app (09:00 giờ VN ngày đến hạn, gửi PIC) — người nhận, giờ nhắc, trạng thái gửi / đọc. */}
+        {inDelivery && <WorkReminderRow key={`reminder:${item.id}`} workItemId={item.id} refreshKey={`${deadline}|${assigneeId}|${status}`} />}
       </Section>
       </fieldset>
+
+      {/* === OGS-66: mốc (Epic thuộc dự án) — Bàn giao + Khách nghiệm thu + nút Tạo việc cho Finance === */}
+      {isEpicItem && <MilestoneSections key={`milestone:${item.id}`} epicId={item.id} />}
 
       {/* === OGS-35: người phối hợp / người duyệt / link đầu vào – kết quả / nhắc việc / lý do bị chặn (Story / Task / Bug) === */}
       {showPlan && (

@@ -243,6 +243,7 @@ test("AC15 — ?tab= của trang dự án: đúng giá trị → tab đó; thi�
   assert.equal(parseProjectTab("memory"), "memory");
   assert.equal(parseProjectTab("chat"), "chat");
   assert.equal(parseProjectTab("files"), "files");
+  assert.equal(parseProjectTab("progress"), "progress", "tab Tiến độ (OGS-66)");
   assert.equal(parseProjectTab(undefined), "overview");
   assert.equal(parseProjectTab("abc"), "overview");
 });

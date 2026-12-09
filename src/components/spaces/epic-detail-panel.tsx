@@ -31,6 +31,8 @@ import { withCurrentPerson } from "@/lib/system-users";
 import { withAgentGroup } from "@/lib/people-options";
 import { PROJECT_FIELD_LABEL, TARGETS_FIELD_LABEL, useWorkItemProjectFields } from "@/components/projects/work-item-project-fields";
 import { STATUS_OPTIONS } from "@/lib/work-item-status";
+import { MilestoneSections } from "@/components/projects/milestone-sections";
+import { WorkReminderRow } from "@/components/spaces/task-fields/work-reminder-row";
 
 interface ChildWorkItem {
   id: string; title: string; status: string; priority: string;
@@ -267,7 +269,12 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
               className="min-w-0 flex-1 resize-y rounded-md border border-transparent bg-transparent px-2 py-1.5 text-[13px] hover:bg-slate-100 focus:border-blue-400 focus:bg-white focus:outline-none" />
           </div>
         </fieldset>
+        {/* OGS-66: nhắc hạn mốc qua Chuông (09:00 ngày Mốc bàn giao, gửi PIC). */}
+        <WorkReminderRow workItemId={epic.id} refreshKey={`${deliveryDate}|${assigneeId}|${status}`} />
       </Section>
+
+      {/* === OGS-66: Bàn giao + Khách nghiệm thu (chỉ Epic thuộc dự án) === */}
+      <MilestoneSections key={`milestone:${epic.id}`} epicId={epic.id} />
 
       {/* === Child work items === */}
       <Section title={`Child work items (${totalChildren})`}>

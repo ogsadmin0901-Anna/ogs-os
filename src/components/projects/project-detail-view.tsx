@@ -27,6 +27,7 @@ import { DiscussionProposals } from "@/components/discussion/discussion-proposal
 //    mốc tiếp theo — project-business-card.tsx) → What we're doing → Why we're doing it (EXC-1827) → Mục tiêu (ghi chú + chỉ tiêu, kèm Epic phục vụ từng chỉ tiêu)
 //    → Kế hoạch (Timeline của dự án hoặc Danh sách theo epic). Khối Plan + File plan thôi hiện (EXC-1827, PO chốt G1: chỉ ẩn —
 //    dữ liệu + chức năng agent giữ nguyên, file project-plan-review / project-plan-file giữ lại); việc PO đề xuất duyệt ở Kế hoạch → Danh sách;
+//  - Tiến độ (OGS-66): Quá hạn / Hôm nay / Tuần này (giờ VN), lọc PIC, Bị chặn kèm lý do, Mốc chưa có người phụ trách (project-progress-tab.tsx);
 //  - Check-in: check-in tuần 4 bước nối plan tuần sau (EXC-1758, người sửa được dự án) + "Check-in trước đây";
 //  - Learnings: như Learnings của Goal;
 //  - Discovery: space có bảng Feedback (vd Execution — EXC-1563) → bảng Feedback của space lọc theo dự án (đủ cột + thao tác, Add tự
@@ -49,10 +50,12 @@ const ProjectDiscoveryTab = dynamic(() => import("./project-discovery-tab").then
 const ProjectChatTab = dynamic(() => import("./project-chat-tab").then((m) => m.ProjectChatTab), { loading: TabLoading });
 const FeedbackBoard = dynamic(() => import("@/components/feedback/feedback-board").then((m) => m.FeedbackBoard), { loading: TabLoading });
 const ProjectFilesTab = dynamic(() => import("./project-files-tab").then((m) => m.ProjectFilesTab), { loading: TabLoading });
+const ProjectProgressTab = dynamic(() => import("./project-progress-tab").then((m) => m.ProjectProgressTab), { loading: TabLoading });
 const ProjectMemoryTab = dynamic(() => import("./project-memory-tab").then((m) => m.ProjectMemoryTab), { loading: TabLoading });
 
 const TAB_LABEL: Readonly<Record<ProjectTab, string>> = {
   overview: "Tổng quan",
+  progress: "Tiến độ",
   checkins: "Check-in",
   learnings: "Learnings",
   discovery: "Discovery",
@@ -181,12 +184,13 @@ export function ProjectDetailView({
               <ProjectPlan detail={detail} today={today} view={view} filter={filter} timeline={timeline} />
             </div>
           )}
+          {tab === "progress" && <ProjectProgressTab projectId={detail.id} />}
           {tab === "chat" && <ProjectChatTab projectId={detail.id} />}
           {tab === "files" && <ProjectFilesTab projectId={detail.id} />}
           {tab === "memory" && memoryRoot && <ProjectMemoryTab projectId={detail.id} initialRoot={memoryRoot} onRootChange={setMemoryRoot} />}
           {tab === "discovery" && <DiscussionProposals spaceId={detail.spaceId} projectId={detail.id} className="mb-4" />}
           {tab === "discovery" && feedbackBoard && <FeedbackBoard {...feedbackBoard} project={{ id: detail.id, name: detail.name }} />}
-          {tab !== "overview" && tab !== "chat" && tab !== "memory" && tab !== "files" && !(tab === "discovery" && feedbackBoard) && (
+          {tab !== "overview" && tab !== "progress" && tab !== "chat" && tab !== "memory" && tab !== "files" && !(tab === "discovery" && feedbackBoard) && (
             <section className={CARD}>
               {tab === "checkins" && (
                 <ProjectCheckInTab

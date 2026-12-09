@@ -4,10 +4,23 @@ import { createNotification } from "@/lib/notify";
 import { isClosedStatus } from "@/lib/work-item-status";
 import { displayCode, legacyCode } from "@/lib/work-item-task-code";
 import { REMINDER_BATCH, reminderNotification, reminderRecipients, sweepDue, TASK_REMINDER_TYPE } from "@/lib/work-item-reminder-model";
+import { vnToday } from "@/lib/calendar-time";
+import { EPIC_TYPE_NAME } from "@/lib/epic-type";
+import {
+  DEADLINE_REMINDER_BATCH,
+  DEADLINE_REMINDER_TYPE,
+  deadlineReminderNotification,
+  dueDayOf,
+  remindAtForDay,
+  shouldSendReminder,
+} from "@/lib/work-reminder-model";
+import { canReceiveReminder, CLOSED_PRISMA_STATUSES, REMINDER_ITEM_SELECT, reminderFacts, syncWorkReminders } from "@/lib/work-reminder";
 
 // Gửi nhắc việc (OGS-35) — luật ở lib/work-item-reminder-model.ts. Gọi trong after() của layout dashboard (cùng chỗ nhắc "Chờ tôi").
 // Mỗi việc gửi 1 lần cho remindAt hiện tại: giữ chỗ bằng UPDATE … WHERE remind_sent_at IS NULL (2 tiến trình / 2 tab không gửi trùng);
 // đổi giờ nhắc / người nhắc ở updateWorkItem → remind_sent_at = null → nhắc lại theo giờ mới. Việc đã đóng (Xong / Hủy) không nhắc.
+// OGS-66: cùng lần quét này gửi luôn NHẮC HẠN (bảng work_reminder — 09:00 giờ VN ngày đến hạn, PIC của việc / mốc): không có luồng
+// thứ hai, không khoá trong bộ nhớ — mỗi dòng Chờ gửi chỉ tiến trình giành được (UPDATE … WHERE status = 'PENDING') mới tạo Chuông.
 
 let lastSweepMs = 0;
 
@@ -20,6 +33,12 @@ export function claimReminderSweep(nowMs: number = Date.now()): boolean {
 
 /** Quét + gửi các nhắc việc đã tới giờ. Lỗi chỉ ghi log. */
 export async function sendDueTaskReminders(now: Date = new Date()): Promise<number> {
+  const deadline = await sendDueDeadlineReminders(now);
+  return deadline + (await sendDueManualReminders(now));
+}
+
+/** Nhắc việc tự chọn giờ (OGS-35: "Nhắc ai" + "Nhắc lúc"). */
+async function sendDueManualReminders(now: Date): Promise<number> {
   try {
     const due = await db.workItem.findMany({
       where: { remindAt: { lte: now }, remindSentAt: null },
@@ -45,6 +64,82 @@ export async function sendDueTaskReminders(now: Date = new Date()): Promise<numb
     return sent;
   } catch (err) {
     console.error("[task-reminder]", err);
+    return 0;
+  }
+}
+
+// ---------- Nhắc hạn (OGS-66) ----------
+
+/**
+ * Sau 09:00 VN: việc / mốc đến hạn hôm nay còn mở, có PIC mà chưa có dòng nhắc nào cho 09:00 hôm nay (hạn đặt qua đường không đồng bộ
+ * nhắc — API agent, nhập file…) → đồng bộ để có nhắc. Việc đã có dòng (kể cả Đã hủy) thì thôi — lần sửa việc đã quyết định rồi.
+ */
+async function backfillTodayReminders(now: Date): Promise<void> {
+  const today = vnToday(now);
+  const remindAt = remindAtForDay(today);
+  if (now.getTime() < remindAt.getTime()) return;
+  const day = new Date(`${today}T00:00:00.000Z`);
+  const rows = await db.workItem.findMany({
+    where: {
+      intake: "ACCEPTED",
+      status: { notIn: CLOSED_PRISMA_STATUSES },
+      assigneeId: { not: null },
+      OR: [
+        { workItemType: { name: EPIC_TYPE_NAME }, deliveryDate: day },
+        { OR: [{ typeId: null }, { workItemType: { name: { not: EPIC_TYPE_NAME } } }], deadline: day },
+      ],
+      workReminders: { none: { remindAt } },
+    },
+    take: DEADLINE_REMINDER_BATCH,
+    select: { id: true },
+  });
+  for (const row of rows) await syncWorkReminders(db, row.id, now);
+}
+
+/** Gửi Chuông cho các nhắc hạn Chờ gửi đã tới giờ. Nhắc không còn đúng (đổi hạn / PIC, Xong / Hủy, mất quyền) → hủy, không gửi. */
+async function sendDueDeadlineReminders(now: Date): Promise<number> {
+  try {
+    await backfillTodayReminders(now);
+    const due = await db.workReminder.findMany({
+      where: { status: "PENDING", remindAt: { lte: now } },
+      orderBy: { remindAt: "asc" },
+      take: DEADLINE_REMINDER_BATCH,
+      select: { id: true, workItemId: true, recipientId: true, remindAt: true },
+    });
+    let sent = 0;
+    for (const row of due) {
+      const item = await db.workItem.findUnique({
+        where: { id: row.workItemId },
+        select: { ...REMINDER_ITEM_SELECT, title: true, taskCode: true, taskNumber: true, space: { select: { key: true } } },
+      });
+      if (!item) continue;
+      const facts = reminderFacts(item);
+      const allowed = await canReceiveReminder(db, item, row.recipientId);
+      if (!shouldSendReminder(row, facts, allowed)) {
+        await db.workReminder.updateMany({ where: { id: row.id, status: "PENDING" }, data: { status: "CANCELLED", cancelledAt: now } });
+        await syncWorkReminders(db, item.id, now);
+        continue;
+      }
+      const code = displayCode(item, legacyCode(item.space?.key, item.taskNumber)) || item.title;
+      const { title, message } = deadlineReminderNotification({ isEpic: facts.isEpic, code, title: item.title, dueDay: dueDayOf(facts) as string });
+      const link = item.spaceId ? `/spaces/${item.spaceId}/work-items/${item.id}` : null;
+      // Giành dòng + tạo Chuông + nối Chuông trong 1 giao dịch: tạo Chuông lỗi → dòng về lại Chờ gửi (không bao giờ "Đã gửi" mà
+      // không có Chuông); tiến trình khác giành trước → count 0 → không tạo gì.
+      const delivered = await db.$transaction(async (tx) => {
+        const claimed = await tx.workReminder.updateMany({ where: { id: row.id, status: "PENDING" }, data: { status: "SENT", sentAt: now } });
+        if (claimed.count === 0) return false;
+        const notification = await tx.notification.create({
+          data: { userId: row.recipientId, type: DEADLINE_REMINDER_TYPE, title, message, link },
+          select: { id: true },
+        });
+        await tx.workReminder.update({ where: { id: row.id }, data: { notificationId: notification.id } });
+        return true;
+      });
+      if (delivered) sent++;
+    }
+    return sent;
+  } catch (err) {
+    console.error("[deadline-reminder]", err);
     return 0;
   }
 }

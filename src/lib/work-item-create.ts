@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import type { Prisma, WorkItem } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
+import { syncWorkReminders } from "@/lib/work-reminder";
 import { assertId, assertOptionalSameSpaceFk, assertOptionalSpaceMemberUser, assertSpaceAccess } from "@/lib/authz";
 import type { AuthSession } from "@/lib/require-auth";
 import { isBugWorkItemTypeName } from "@/lib/bug-rules";
@@ -298,6 +299,8 @@ export async function writeWorkItem(tx: Tx, plan: WorkItemCreatePlan): Promise<W
     },
   });
   if (item.typeId) await applyTypeDefaults(tx, plan, item);
+  // Nhắc hạn trong app (OGS-66): việc tạo sẵn hạn / mốc bàn giao + PIC → có nhắc 09:00 ngày đến hạn (cùng giao dịch).
+  if (item.assigneeId && (item.deadline || item.deadlineAt || item.deliveryDate)) await syncWorkReminders(tx, item.id);
   return item;
 }
 
