@@ -38,4 +38,65 @@ export const UGC_BOOKING_V1: SeedTemplate = {
   ],
 };
 
-export const PROCESS_TEMPLATE_SEEDS: readonly SeedTemplate[] = [UGC_BOOKING_V1];
+// ---------- Commerce Operations (OGS-80, spec mục 6.3 — PO soạn). Mỗi tab trang 04 = 1 mẫu; nút "Áp checklist" tìm mẫu theo TÊN
+// (COMMERCE_TEMPLATE_NAME — src/lib/commerce/commerce-catalog.ts). Mọi bước: PIC = Phụ trách dự án, hạn = ngày bắt đầu + N ngày.
+
+type StepRow = readonly [stepKey: string, title: string, groupName: string, offsetDays: number];
+const leadSteps = (rows: readonly StepRow[]): SeedStep[] =>
+  rows.map(([stepKey, title, groupName, offsetDays]) => ({ stepKey, title, groupName, offsetDays, picRole: LEAD, description: null }));
+
+export const ECOMMERCE_OPS_V1: SeedTemplate = {
+  name: "E-commerce · Vận hành tuần & sale",
+  description: "Vận hành shop trên sàn: việc hằng tuần, chuẩn bị trước đợt sale và đối soát sau sale.",
+  serviceCategoryMatch: null,
+  version: 1,
+  steps: leadSteps([
+    ["weekly-stock-price", "Kiểm tồn kho và giá SKU chính", "Vận hành tuần", 0],
+    ["weekly-voucher", "Kiểm voucher / khuyến mãi đang chạy", "Vận hành tuần", 0],
+    ["weekly-listing", "Cập nhật listing theo kế hoạch tuần", "Vận hành tuần", 2],
+    ["weekly-report", "Báo cáo tuần NMV / đơn theo shop", "Vận hành tuần", 6],
+    ["presale-sku-price", "Chốt SKU tham gia sale và giá sale", "Trước sale", 7],
+    ["presale-voucher", "Duyệt voucher / ưu đãi với khách", "Trước sale", 8],
+    ["presale-stock", "Kiểm tồn kho đủ cho sale", "Trước sale", 9],
+    ["presale-register", "Đăng ký / cài chương trình trên sàn", "Trước sale", 10],
+    ["postsale-reconcile", "Đối soát đơn, hoàn, huỷ sau sale", "Sau sale", 14],
+    ["postsale-report", "Báo cáo kết quả sale cho khách", "Sau sale", 16],
+  ]),
+};
+
+export const SOCIAL_DTC_OPS_V1: SeedTemplate = {
+  name: "Social Commerce / DTC · Tracking & đối soát",
+  description: "Kiểm tracking trước khi chạy, rồi chạy chiến dịch và đối soát đơn với website.",
+  serviceCategoryMatch: null,
+  version: 1,
+  steps: leadSteps([
+    ["tracking-pixel", "Kiểm pixel trên website / landing", "Tracking trước khi chạy", 0],
+    ["tracking-events", "Kiểm sự kiện xem trang / thêm giỏ / thanh toán / mua", "Tracking trước khi chạy", 1],
+    ["tracking-utm", "Kiểm UTM cho từng kênh", "Tracking trước khi chạy", 1],
+    ["tracking-window", "Chốt cửa sổ ghi nhận và ghi vào hồ sơ", "Tracking trước khi chạy", 1],
+    ["tracking-test-order", "Đặt 1 đơn thử, xác nhận được ghi nhận", "Tracking trước khi chạy", 2],
+    ["run-plan-approve", "Duyệt kế hoạch content và ngân sách với khách", "Chạy & đối soát", 2],
+    ["run-launch", "Bật chiến dịch", "Chạy & đối soát", 3],
+    ["run-reconcile", "Đối soát đơn: số đơn quảng cáo ghi nhận so với đơn thực trên web", "Chạy & đối soát", 10],
+    ["run-funnel-report", "Báo cáo funnel theo KPI", "Chạy & đối soát", 14],
+  ]),
+};
+
+export const CROSS_BORDER_OPS_V1: SeedTemplate = {
+  name: "Cross-border · Go/No-go",
+  description: "Chuẩn bị bán ra thị trường mới và họp quyết định go / no-go với khách.",
+  serviceCategoryMatch: null,
+  version: 1,
+  steps: leadSteps([
+    ["prep-market", "Xác nhận thị trường và nền tảng", "Chuẩn bị", 0],
+    ["prep-sku-price", "Chốt SKU và giá bán theo tiền tệ", "Chuẩn bị", 3],
+    ["prep-landed-cost", "Ước tính landed cost", "Chuẩn bị", 5],
+    ["prep-documents", "Kiểm giấy tờ và gắn link bằng chứng", "Chuẩn bị", 7],
+    ["prep-fulfillment", "Chốt kho / fulfillment", "Chuẩn bị", 7],
+    ["prep-distribution", "Kiểm điều kiện phân phối của nền tảng", "Chuẩn bị", 7],
+    ["gonogo-meeting", "Họp go/no-go với khách, ghi quyết định", "Go/No-go", 10],
+    ["gonogo-launch", "Mở bán nếu Go", "Go/No-go", 14],
+  ]),
+};
+
+export const PROCESS_TEMPLATE_SEEDS: readonly SeedTemplate[] = [UGC_BOOKING_V1, ECOMMERCE_OPS_V1, SOCIAL_DTC_OPS_V1, CROSS_BORDER_OPS_V1];

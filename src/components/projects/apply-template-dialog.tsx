@@ -255,6 +255,7 @@ function StepRow({
 
 function PreviewStep({
   preview,
+  customerLabel,
   epicId,
   onEpic,
   startDate,
@@ -264,6 +265,8 @@ function PreviewStep({
   disabled,
 }: {
   preview: TemplatePreview;
+  /** Khách sẽ gắn vào việc (áp từ hồ sơ Commerce — OGS-80); không truyền → không hiện dòng Khách. */
+  customerLabel?: string | null;
   epicId: string;
   onEpic: (v: string) => void;
   startDate: string;
@@ -286,6 +289,11 @@ function PreviewStep({
           Dự án: <span className="font-semibold text-slate-900">{preview.project.code ? `${preview.project.code} · ` : ""}{preview.project.name}</span>
           <span className="text-slate-500"> ({preview.project.spaceName})</span>
         </p>
+        {customerLabel && (
+          <p className="mt-0.5">
+            Khách: <span className="font-semibold text-slate-900">{customerLabel}</span>
+          </p>
+        )}
       </div>
       {notice && (
         <p data-apply-template-notice className={ALERT_WARN}>
@@ -346,17 +354,39 @@ function PreviewStep({
   );
 }
 
-function ApplyTemplateDialog({ currentSpaceId, onClose }: { currentSpaceId: string; onClose: () => void }) {
+/**
+ * Mở hộp đã chọn sẵn mẫu + khách + dự án (nút "Áp checklist" ở hồ sơ Commerce — OGS-80): vào thẳng bước Xem trước, không quay lại
+ * bước chọn được. Dự án chưa có Epic → nút tạo khoá như luật OGS-67.
+ */
+export interface ApplyTemplatePreset {
+  /** Tên mẫu trong thư viện (áp phiên bản mới nhất). */
+  templateName: string;
+  customer: { id: string; label: string } | null;
+  projectId: string;
+  /** Hồ sơ Commerce gốc — server cho áp khi khách chưa gắn dự án nếu hồ sơ khớp đúng khách + dự án. */
+  commerceRecordId?: string;
+}
+
+export function ApplyTemplateDialog({
+  currentSpaceId,
+  onClose,
+  preset,
+}: {
+  currentSpaceId: string;
+  onClose: () => void;
+  preset?: ApplyTemplatePreset;
+}) {
   const router = useRouter();
-  const [step, setStep] = useState<Step>(1);
+  // Mở sẵn từ hồ sơ: vào thẳng bước Xem trước ("Đang tải…" tới khi có xem trước), không hiện bước chọn mẫu.
+  const [step, setStep] = useState<Step>(preset ? 3 : 1);
   const [catalog, setCatalog] = useState<TemplateCatalog | null>(null);
   const [customers, setCustomers] = useState<TemplateCustomerOption[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState(ALL_CATEGORIES);
   const [versionId, setVersionId] = useState("");
-  const [customerId, setCustomerId] = useState(NO_CUSTOMER);
+  const [customerId, setCustomerId] = useState(preset?.customer?.id ?? NO_CUSTOMER);
   const [projects, setProjects] = useState<TemplateProjectOption[] | null>(null);
-  const [projectId, setProjectId] = useState("");
+  const [projectId, setProjectId] = useState(preset?.projectId ?? "");
   const [preview, setPreview] = useState<TemplatePreview | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [epicId, setEpicId] = useState("");
@@ -368,8 +398,49 @@ function ApplyTemplateDialog({ currentSpaceId, onClose }: { currentSpaceId: stri
   /** Số lần đổi khách — để bỏ danh sách dự án về muộn của lần chọn cũ. */
   const projectsRequest = useRef(0);
 
+  /** Tải xem trước; `keep` = tải lại sau lỗi (giữ Epic / việc đã tích nếu còn hợp lệ). */
+  const loadPreview = async (keep: boolean, ids: { versionId: string; projectId: string } = { versionId, projectId }) => {
+    setLoadingPreview(true);
+    setError(null);
+    try {
+      const data = await previewTemplateApplication(ids.versionId, ids.projectId);
+      const open = pendingStepIds(data.steps, data.steps.filter((s) => s.existing).map((s) => s.id));
+      setPreview(data);
+      setEpicId((prev) => (keep && data.epics.some((e) => e.id === prev) ? prev : defaultEpicId(data.epics)));
+      setSelected((prev) => new Set(keep ? open.filter((id) => prev.has(id)) : open));
+      setStep(3);
+    } catch (err) {
+      const message = actionErrorMessage(err, "Không tải được xem trước");
+      // Mở sẵn từ hồ sơ: chưa có màn chọn nào để quay lại → báo lỗi tải ở thân hộp.
+      if (preset && !keep) setLoadError(message);
+      else setError(message);
+    } finally {
+      setLoadingPreview(false);
+    }
+  };
+
   useEffect(() => {
     let alive = true;
+    if (preset) {
+      listProcessTemplates()
+        .then((cat) => {
+          if (!alive) return;
+          setCatalog(cat);
+          const template = cat.templates.find((t) => t.name === preset.templateName);
+          if (!template) {
+            setLoadError(`Chưa có mẫu "${preset.templateName}" trong thư viện`);
+            return;
+          }
+          setVersionId(template.versionId);
+          void loadPreview(false, { versionId: template.versionId, projectId: preset.projectId });
+        })
+        .catch((err: unknown) => {
+          if (alive) setLoadError(actionErrorMessage(err, "Không tải được danh sách mẫu"));
+        });
+      return () => {
+        alive = false;
+      };
+    }
     Promise.all([listProcessTemplates(), listTemplateCustomers(), listTemplateProjects(null)])
       .then(([cat, cus, prj]) => {
         if (!alive) return;
@@ -383,6 +454,8 @@ function ApplyTemplateDialog({ currentSpaceId, onClose }: { currentSpaceId: stri
     return () => {
       alive = false;
     };
+    // Chỉ chạy 1 lần khi mở hộp (preset cố định trong suốt lần mở).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const shownTemplates = useMemo(() => (catalog ? filterTemplatesByCategory(catalog.templates, categoryId) : []), [catalog, categoryId]);
@@ -417,24 +490,6 @@ function ApplyTemplateDialog({ currentSpaceId, onClose }: { currentSpaceId: stri
       });
   };
 
-  /** Tải xem trước; `keep` = tải lại sau lỗi (giữ Epic / việc đã tích nếu còn hợp lệ). */
-  const loadPreview = async (keep: boolean) => {
-    setLoadingPreview(true);
-    setError(null);
-    try {
-      const data = await previewTemplateApplication(versionId, projectId);
-      const open = pendingStepIds(data.steps, data.steps.filter((s) => s.existing).map((s) => s.id));
-      setPreview(data);
-      setEpicId((prev) => (keep && data.epics.some((e) => e.id === prev) ? prev : defaultEpicId(data.epics)));
-      setSelected((prev) => new Set(keep ? open.filter((id) => prev.has(id)) : open));
-      setStep(3);
-    } catch (err) {
-      setError(actionErrorMessage(err, "Không tải được xem trước"));
-    } finally {
-      setLoadingPreview(false);
-    }
-  };
-
   const toggle = (id: string) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -456,6 +511,7 @@ function ApplyTemplateDialog({ currentSpaceId, onClose }: { currentSpaceId: stri
         customerId: customerId === NO_CUSTOMER ? null : customerId,
         startDate,
         stepIds: pending.filter((id) => selected.has(id)),
+        commerceRecordId: preset?.commerceRecordId ?? null,
       });
       setResult(res);
       toast.success(`Đã tạo ${res.created} việc`);
@@ -527,6 +583,7 @@ function ApplyTemplateDialog({ currentSpaceId, onClose }: { currentSpaceId: stri
     body = (
       <PreviewStep
         preview={preview}
+        customerLabel={preset?.customer?.label ?? null}
         epicId={epicId}
         onEpic={setEpicId}
         startDate={startDate}
@@ -562,7 +619,7 @@ function ApplyTemplateDialog({ currentSpaceId, onClose }: { currentSpaceId: stri
             <button type="button" data-apply-template-cancel onClick={close} disabled={submitting} className={SECONDARY_BUTTON}>
               Hủy
             </button>
-            {step > 1 && (
+            {step > 1 && !preset && (
               <button type="button" onClick={back} disabled={submitting || loadingPreview} className={SECONDARY_BUTTON}>
                 Quay lại
               </button>

@@ -80,6 +80,14 @@ export const PERMISSIONS = [
     label: "Quản lý Finance: tạo / sửa / xoá hợp đồng, hóa đơn, chặng thu, khoản chi, giao dịch NH, nhà cung cấp; chốt / mở kỳ (có luôn quyền Xem)",
   },
 
+  // Commerce Operations (OGS-80 / OGS-81) — hồ sơ vận hành E-commerce, Social / DTC, Cross-border… Admin hệ thống có qua bypass.
+  // Không mở cho API / MCP của agent, không vào tìm kiếm toàn cục.
+  { key: "commerce.view", module: "commerce", label: "Xem Commerce Operations: thấy mục 04, mở /commerce, xem hồ sơ vận hành" },
+  {
+    key: "commerce.manage",
+    module: "commerce",
+    label: "Quản lý Commerce Operations: tạo / sửa / lưu trữ hồ sơ vận hành (có luôn quyền Xem)",
+  },
   // Data Hub (OGS-83) — xem Data Hub: ai đăng nhập cũng xem (như trước). 3 quyền dưới cấp cho CEO (+ Admin qua bypass), không mở cho
   // API / MCP của agent (bot không tự gỡ cờ Dừng / Chỉ đọc của mình).
   { key: "datahub.agent.manage", module: "datahub", label: "Sửa Agent Control: hồ sơ vận hành bot, Dừng / Chạy lại, bật / tắt Chỉ đọc" },
@@ -109,6 +117,7 @@ export const PERMISSION_MODULES: { key: string; label: string }[] = [
   { key: "hr", label: "Nhân sự" },
   { key: "ceo", label: "Tổng quan CEO" },
   { key: "finance", label: "Tài chính" },
+  { key: "commerce", label: "Commerce Operations" },
   { key: "datahub", label: "Data Hub" },
 ];
 
@@ -165,7 +174,15 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
   ],
   hr_admin: ["hr.manage"],
   hr: ["hr.manage", "hr.salary"],
-  ceo: ["hr.manage", "hr.salary", "datahub.agent.manage", "datahub.kpi.manage", "datahub.formula.view"],
+  ceo: [
+    "hr.manage",
+    "hr.salary",
+    "commerce.view",
+    "commerce.manage",
+    "datahub.agent.manage",
+    "datahub.kpi.manage",
+    "datahub.formula.view",
+  ],
   accountant: ["finance.view", "finance.manage"],
   operation: [
     "spaces.create",
@@ -174,5 +191,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "quality.view",
     "activity.view",
     "products.view",
+    "commerce.view",
+    "commerce.manage",
   ],
 };

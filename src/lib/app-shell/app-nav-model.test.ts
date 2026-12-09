@@ -27,13 +27,20 @@ test("sidebar: Việc của tôi rồi 01 → 09 đúng thứ tự", () => {
 });
 
 test("ẩn 03 khi thiếu ceo.view, 05 khi không phải Finance", () => {
-  const keys = (ceoView: boolean, financeView: boolean) => visibleAppNav({ ceoView, financeView }).map((i) => i.key);
+  const keys = (ceoView: boolean, financeView: boolean) => visibleAppNav({ ceoView, financeView, commerceView: true }).map((i) => i.key);
   assert.ok(!keys(false, false).includes("ceo"));
   assert.ok(!keys(false, false).includes("finance"));
   assert.ok(keys(true, false).includes("ceo"));
   assert.ok(!keys(true, false).includes("finance"));
   assert.ok(keys(false, true).includes("finance"));
   assert.equal(keys(true, true).length, 10);
+});
+
+test("ẩn 04 Commerce khi thiếu commerce.view (OGS-80)", () => {
+  const keys = (commerceView: boolean) => visibleAppNav({ ceoView: true, financeView: true, commerceView }).map((i) => i.key);
+  assert.ok(!keys(false).includes("commerce"));
+  assert.ok(keys(true).includes("commerce"));
+  assert.equal(APP_NAV_ITEMS.find((i) => i.key === "commerce")?.comingSoon, undefined);
 });
 
 test("01 / 02 mở space đầu tiên đúng loại theo thứ tự danh sách; không có space → trang trống", () => {

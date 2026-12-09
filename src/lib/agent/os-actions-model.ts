@@ -49,6 +49,8 @@ export const OS_BLOCKED_MODULES: readonly RegExp[] = [
   /^hr-/,
   // Finance (OGS-69): hợp đồng, hóa đơn, công nợ — không mở cho agent / MCP (spec mục 8).
   /^finance-/,
+  // Commerce Operations (OGS-80 / OGS-81): hồ sơ vận hành, chiến dịch Ads… — không mở cho agent / MCP (spec mục 11).
+  /^commerce-/,
   // Mục tiêu kinh doanh của Tổng quan CEO (OGS-78): không mở cho API / MCP (spec mục 2).
   /^goal-business$/,
   // Data Hub (OGS-83): bot không tự gỡ cờ Dừng / Chỉ đọc của mình, không sửa từ điển KPI.

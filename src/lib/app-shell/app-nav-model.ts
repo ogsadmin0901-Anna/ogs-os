@@ -17,8 +17,11 @@ export type AppNavKey =
   | "company-hub"
   | "chat";
 
-/** Điều kiện hiện mục: ceo = quyền "ceo.view"; finance = quyền hệ thống "finance.view" (hoặc "finance.manage") — OGS-69. */
-export type AppNavGate = "ceo" | "finance";
+/**
+ * Điều kiện hiện mục: ceo = quyền "ceo.view"; finance = quyền hệ thống "finance.view" (hoặc "finance.manage") — OGS-69;
+ * commerce = "commerce.view" (hoặc "commerce.manage") — OGS-80 / OGS-81.
+ */
+export type AppNavGate = "ceo" | "finance" | "commerce";
 
 export interface AppNavItem {
   key: AppNavKey;
@@ -39,7 +42,7 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
   { key: "crm", num: "01", label: "Khách hàng & CRM", href: "/crm", group: "Khách hàng" },
   { key: "projects", num: "02", label: "Dự án & Công việc", href: "/projects", group: "Dự án" },
   { key: "ceo", num: "03", label: "Tổng quan CEO", href: "/ceo", group: "Điều hành", gate: "ceo" },
-  { key: "commerce", num: "04", label: "Commerce Operations", href: "/commerce", group: "Commerce", comingSoon: true },
+  { key: "commerce", num: "04", label: "Commerce Operations", href: "/commerce", group: "Commerce", gate: "commerce" },
   { key: "finance", num: "05", label: "Báo cáo & Tài chính", href: "/finance", group: "Tài chính", gate: "finance" },
   { key: "hr", num: "06", label: "Nhân sự & Phân quyền", href: "/hr/employees", group: "Nhân sự" },
   { key: "data-hub", num: "07", label: "Data Hub", href: "/data-hub", group: "Dữ liệu" },
@@ -60,11 +63,13 @@ export function appNavTitle(item: Pick<AppNavItem, "num" | "label">): string {
 export interface AppNavAccess {
   ceoView: boolean;
   financeView: boolean;
+  commerceView: boolean;
 }
 
-/** Mục người xem được thấy (ẩn 03 khi thiếu ceo.view, 05 khi không phải Finance). */
+/** Mục người xem được thấy (ẩn 03 khi thiếu ceo.view, 04 khi thiếu commerce.view, 05 khi không phải Finance). */
 export function visibleAppNav(access: AppNavAccess): AppNavItem[] {
-  return APP_NAV_ITEMS.filter((i) => !i.gate || (i.gate === "ceo" ? access.ceoView : access.financeView));
+  const gateOpen: Record<AppNavGate, boolean> = { ceo: access.ceoView, finance: access.financeView, commerce: access.commerceView };
+  return APP_NAV_ITEMS.filter((i) => !i.gate || gateOpen[i.gate]);
 }
 
 // ---------- Space của 01 / 02 ----------

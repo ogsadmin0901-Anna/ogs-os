@@ -2740,7 +2740,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "applyTemplate",
   "kind": "write",
   "doc": "Tạo việc từ mẫu vào dự án. Kiểm như resolveProjectGroup (quick-create.ts): dự án đọc được, Epic thuộc dự án, quyền tạo việc ở space (planWorkItemCreate). Khách (nếu chọn) phải xem được và đã gắn dự án. Ghi hết trong 1 giao dịch; lỗi bước nào thì không lưu gì.",
-  "params": "input: { versionId: string; projectId: string; epicId: string; startDate: string; stepIds: string[]; customerId?: undefined | null | string }"
+  "params": "input: { versionId: string; projectId: string; epicId: string; startDate: string; stepIds: string[]; customerId?: undefined | null | string; commerceRecordId?: undefined | null | string }"
  },
  {
   "id": "product-roadmap#getRoadmapPanelData",

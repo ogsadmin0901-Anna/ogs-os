@@ -4,6 +4,7 @@ import { seedRbac } from "../src/lib/rbac/sync";
 import { seedHr } from "../src/lib/hr/seed";
 import { seedProcessTemplates } from "../src/lib/process-templates/seed";
 import { seedFinance } from "../src/lib/finance/finance-seed";
+import { seedCommerce } from "../src/lib/commerce/commerce-seed";
 import { seedDataHub } from "../src/lib/data-hub/data-hub-seed";
 import { ensureAdminUser } from "./admin-user";
 import { assertDevDatabase } from "./db-guard";
@@ -42,13 +43,17 @@ async function main() {
   const hr = await seedHr(prisma);
   console.log(`✅ Nhân sự: ${hr.industries} ngành, ${hr.channels} kênh, ${hr.employees} hồ sơ mới, ${hr.linked} hồ sơ gắn tài khoản.`);
 
-  // Mẫu quy trình (OGS-67): UGC Booking v1. Server cũng tự nạp khi mở hộp "Áp mẫu quy trình".
+  // Mẫu quy trình (OGS-67): UGC Booking v1 + 3 checklist Commerce (OGS-80). Server cũng tự nạp khi mở hộp "Áp mẫu quy trình".
   const templates = await seedProcessTemplates(prisma);
   console.log(`✅ Mẫu quy trình: ${templates.templates} mẫu mới, ${templates.versions} phiên bản mới.`);
 
   // Finance (OGS-69): quyền + vai trò Kế toán (không gán cho ai) + 4 Cost Center. Server cũng tự chạy 1 lần / lần khởi động.
   const fin = await seedFinance(prisma);
   console.log(`✅ Finance: ${fin.costCenters} Cost Center mới.`);
+
+  // Commerce Operations (OGS-80): quyền commerce.view / manage, cấp cho CEO / Operation lần đầu. Server cũng tự chạy 1 lần / lần khởi động.
+  await seedCommerce(prisma);
+  console.log("✅ Commerce: quyền commerce.view / commerce.manage.");
 
   // Data Hub (OGS-83): 3 quyền datahub.* + cấp cho CEO lần đầu. Server cũng tự chạy 1 lần / lần khởi động.
   await seedDataHub(prisma);

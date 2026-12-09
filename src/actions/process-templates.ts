@@ -23,6 +23,7 @@ import { displayCode, legacyCode } from "@/lib/work-item-task-code";
 import { quickCreateTypes } from "@/lib/quick-create/quick-create-model";
 import { finishWorkItemCreate, planWorkItemCreate, writeWorkItem, type WorkItemCreatePlan } from "@/lib/work-item-create";
 import { ensureProcessTemplatesSeeded } from "@/lib/process-templates/apply-server";
+import { requireCommerceView } from "@/lib/commerce/commerce-access";
 import { isYmd } from "@/lib/calendar-time";
 import {
   MSG,
@@ -236,7 +237,20 @@ const applySchema = z.strictObject({
   customerId: z.string().min(1).max(64).nullable().optional(),
   startDate: z.string().max(10),
   stepIds: z.array(z.string().min(1).max(64)).max(200),
+  /** Áp từ hồ sơ Commerce (OGS-80 "Áp checklist"): khách + dự án lấy từ hồ sơ, không bắt buộc đã gắn nhau (CrmCustomerProject). */
+  commerceRecordId: z.string().min(1).max(64).nullable().optional(),
 });
+
+/**
+ * Hồ sơ Commerce (OGS-80) khớp đúng khách + dự án đang áp — khi đó khách không cần đã gắn dự án (spec OGS-80 mục 12). Cần commerce.view;
+ * hồ sơ không có / lệch khách hoặc dự án → false (quay về luật gắn khách ↔ dự án của OGS-67).
+ */
+async function commerceRecordMatches(recordId: string | null | undefined, customerId: string, projectId: string): Promise<boolean> {
+  if (!recordId || !isId(recordId)) return false;
+  await requireCommerceView();
+  const record = await db.commerceOpsRecord.findUnique({ where: { id: recordId }, select: { customerId: true, projectId: true } });
+  return !!record && record.customerId === customerId && record.projectId === projectId;
+}
 
 /**
  * Tạo việc từ mẫu vào dự án. Kiểm như resolveProjectGroup (quick-create.ts): dự án đọc được, Epic thuộc dự án, quyền tạo việc ở space
@@ -258,10 +272,12 @@ export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult
     const access = await loadCustomerAccess(session, data.customerId, MSG.customerNotFound);
     assertCustomerCan(access, "edit");
     customerId = access.customer.id;
-    const linked = await db.crmCustomerProject.findUnique({
-      where: { customerId_projectId: { customerId, projectId: project.id } },
-      select: { projectId: true },
-    });
+    const linked =
+      (await commerceRecordMatches(data.commerceRecordId, customerId, project.id)) ||
+      (await db.crmCustomerProject.findUnique({
+        where: { customerId_projectId: { customerId, projectId: project.id } },
+        select: { projectId: true },
+      }));
     if (!linked) throw new ActionError(MSG.customerNotLinked);
   }
 

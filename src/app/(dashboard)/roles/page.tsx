@@ -5,15 +5,15 @@ import { getRolesWithMatrix, getUsersWithRoles, getMyPermissions } from "@/actio
 import { RolesManager } from "@/components/roles/roles-manager";
 import { requireAuth } from "@/lib/require-auth";
 import { ensureFinanceSeeded } from "@/lib/finance/finance-access";
+import { ensureCommerceSeeded } from "@/lib/commerce/commerce-access";
 import { ensureDataHubSeeded } from "@/lib/data-hub/data-hub-access";
 
 export default async function RolesPage() {
   const [perms, session] = await Promise.all([getMyPermissions(), requireAuth()]);
   if (!perms.includes("roles.view")) redirect("/calendar");
   // Quyền Finance + vai trò "Kế toán" (OGS-69) có sẵn trong ma trận trước khi ai mở /finance (chạy 1 lần / lần khởi động).
-  await ensureFinanceSeeded();
-  // Quyền Data Hub (OGS-83) có sẵn trong ma trận trước khi ai mở /data-hub.
-  await ensureDataHubSeeded();
+  // Quyền Commerce (OGS-80 / OGS-81) và Data Hub (OGS-83) có sẵn trong ma trận trước khi ai mở trang của chúng.
+  await Promise.all([ensureFinanceSeeded(), ensureCommerceSeeded(), ensureDataHubSeeded()]);
 
   // getUsersWithRoles cần users.view → chỉ gọi khi có quyền, tránh throw làm crash trang
   // cho role chỉ có roles.view (phần "gán role cho user" ẩn).

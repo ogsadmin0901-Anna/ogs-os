@@ -85,7 +85,9 @@ export default async function DashboardLayout({
   // 05 Báo cáo & Tài chính: quyền hệ thống "finance.view" (finance.manage có luôn quyền Xem) — OGS-69; admin có qua bypass.
   // 03 theo "ceo.view" (OGS-36).
   const financeView = permKeys.has("finance.view") || permKeys.has("finance.manage");
-  const navItems = visibleAppNav({ ceoView: permKeys.has("ceo.view"), financeView }).map((i) => ({
+  // 04 Commerce Operations: "commerce.view" (commerce.manage có luôn quyền Xem) — OGS-80 / OGS-81.
+  const commerceView = permKeys.has("commerce.view") || permKeys.has("commerce.manage");
+  const navItems = visibleAppNav({ ceoView: permKeys.has("ceo.view"), financeView, commerceView }).map((i) => ({
     key: i.key,
     num: i.num,
     label: i.label,
