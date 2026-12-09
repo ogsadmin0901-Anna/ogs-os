@@ -1951,6 +1951,13 @@ model User {
   // ── Commerce Operations — hồ sơ vận hành (OGS-80) ──
   commerceOpsPic        CommerceOpsRecord[]  @relation("CommerceOpsPic")
   commerceOpsCreated    CommerceOpsRecord[]  @relation("CommerceOpsCreator")
+  // ── Commerce Operations — Media Ads (OGS-81) ──
+  commerceAdsPic         CommerceAdsCampaign[] @relation("CommerceAdsPic")
+  commerceAdsApprover    CommerceAdsCampaign[] @relation("CommerceAdsApprover")
+  commerceAdsCreated     CommerceAdsCampaign[] @relation("CommerceAdsCreator")
+  commerceAdsMetricsBy   CommerceAdsMetric[]   @relation("CommerceAdsMetricUpdater")
+  commerceChangeLogs     CommerceChangeLog[]   @relation("CommerceChangeLogUser")
+
   // ── Data Hub (OGS-83) ──
   agentControlProfile      AgentControlProfile?  @relation("AgentControlProfileBot")
   agentControlProfilesPic  AgentControlProfile[] @relation("AgentControlProfilePic")
@@ -3292,6 +3299,8 @@ model SpaceProject {
   commerceOpsRecords CommerceOpsRecord[]
   /// Goal liên kết dự án này (OGS-78).
   goalLinks        GoalProject[]
+  /// Chiến dịch Media Ads của dự án (OGS-81).
+  commerceAdsCampaigns CommerceAdsCampaign[]
   /// Mục Discovery chấm điểm cho dự án này.
   discoveryItems WorkItem[] @relation("WorkItemDiscoveryProject")
   /// Feedback (bảng Feedback của space) gắn dự án này — tab Discovery ở space có bảng Feedback (EXC-1563, Idea.projectId).
@@ -4034,6 +4043,8 @@ model CrmCustomer {
   projectLinks         CrmCustomerProject[]
   /// Hồ sơ vận hành Commerce của khách (OGS-80).
   commerceOpsRecords   CommerceOpsRecord[]
+  /// Chiến dịch Media Ads của khách (OGS-81).
+  commerceAdsCampaigns CommerceAdsCampaign[]
   /// OGS-59 — Hồ sơ khách (tab "Thông tin & Đầu mối"). Mọi trường cho trống. Luật chuyển Active (pháp nhân + PIC + đầu mối
   /// chính còn hiệu lực hoặc lý do chưa xác định đầu mối): src/lib/crm/customer-info-model.ts.
   /// Pháp nhân ký HĐ — ô chữ tự do.
@@ -5244,6 +5255,93 @@ model CommerceOpsRecord {
   @@index([type, picUserId])
   @@index([createdById])
   @@map("commerce_ops_record")
+}
+
+// ===== Commerce Operations (OGS-81 — spec 04.4 Media Ads, 04.5 Livestream). Quyền hệ thống commerce.view / commerce.manage.
+// Số liệu Ads chỉ nhập tay / CSV (không nối API nền tảng). Luật thuần + zod: src/lib/commerce/. Bảng ca live (PR2) thêm khi OGS-64 vào develop. =====
+
+/// Chiến dịch Media Ads. Khách / dự án / PIC bắt buộc ở form (zod) nhưng cột cho NULL: xoá khách / dự án / người không bị chặn,
+/// chiến dịch vẫn giữ (hiện "—"). Tiền VND số nguyên. Đã tiêu / Chênh / CPA / ROAS tự tính từ CommerceAdsMetric (không lưu).
+model CommerceAdsCampaign {
+  id                String        @id @default(cuid(2)) @db.VarChar(30)
+  customerId        String?       @db.VarChar(30)
+  customer          CrmCustomer?  @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  projectId         String?       @db.VarChar(30)
+  project           SpaceProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  picUserId         String?       @db.VarChar(30)
+  pic               User?         @relation("CommerceAdsPic", fields: [picUserId], references: [id], onDelete: SetNull)
+  name              String        @db.VarChar(200)
+  /// Mục tiêu (chữ tự do).
+  objective         String        @db.VarChar(500)
+  approvedBudgetVnd Decimal       @default(0) @db.Decimal(18, 0)
+  startDate         DateTime      @db.Date
+  endDate           DateTime      @db.Date
+  /// Brief: chữ hoặc link.
+  brief             String?       @db.Text
+  /// SKU dạng chữ (chưa có danh mục SKU).
+  skuText           String?       @db.Text
+  cpaThresholdVnd   Decimal?      @db.Decimal(18, 0)
+  roasThreshold     Decimal?      @db.Decimal(10, 2)
+  /// Người duyệt thay đổi — chỉ lưu người + log, không có luồng chờ duyệt (spec Q3).
+  changeApproverId  String?       @db.VarChar(30)
+  changeApprover    User?         @relation("CommerceAdsApprover", fields: [changeApproverId], references: [id], onDelete: SetNull)
+  archived          Boolean       @default(false)
+  createdById       String?       @db.VarChar(30)
+  createdBy         User?         @relation("CommerceAdsCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt         DateTime      @default(now()) @db.Timestamptz()
+  updatedAt         DateTime      @updatedAt @db.Timestamptz()
+
+  metrics CommerceAdsMetric[]
+
+  @@index([customerId])
+  @@index([projectId])
+  @@index([picUserId])
+  @@index([changeApproverId])
+  @@index([createdById])
+  @@index([startDate, endDate])
+  @@map("commerce_ads_campaign")
+}
+
+/// Số liệu Ads theo ngày — 1 dòng / (chiến dịch, ngày). Nhập lại cùng ngày (tay / CSV) = ghi đè + log cũ → mới.
+/// source: MANUAL | CSV (lần ghi gần nhất). Doanh thu quy gán + đơn sau hoàn / huỷ là số nhập, chưa đối soát.
+model CommerceAdsMetric {
+  id                   String              @id @default(cuid(2)) @db.VarChar(30)
+  campaignId           String              @db.VarChar(30)
+  campaign             CommerceAdsCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  date                 DateTime            @db.Date
+  spendVnd             Decimal             @default(0) @db.Decimal(18, 0)
+  attributedRevenueVnd Decimal             @default(0) @db.Decimal(18, 0)
+  ordersSuccess        Int                 @default(0)
+  /// null = chưa nhập.
+  ordersNetAfterReturn Int?
+  source               String              @default("MANUAL") @db.VarChar(10)
+  updatedById          String?             @db.VarChar(30)
+  updatedBy            User?               @relation("CommerceAdsMetricUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt            DateTime            @default(now()) @db.Timestamptz()
+  updatedAt            DateTime            @updatedAt @db.Timestamptz()
+
+  @@unique([campaignId, date])
+  @@index([updatedById])
+  @@map("commerce_ads_metric")
+}
+
+/// Log thay đổi Commerce — 1 dòng / trường đổi. entityType: ADS_CAMPAIGN | ADS_METRIC | LIVE_SESSION; action: CREATE | UPDATE |
+/// STATUS | IMPORT. entityId không có khoá ngoại (nhiều loại bản ghi). Giá trị cũ / mới lưu dạng chữ đã đọc được (tên người, ngày…).
+model CommerceChangeLog {
+  id         String   @id @default(cuid(2)) @db.VarChar(30)
+  entityType String   @db.VarChar(20)
+  entityId   String   @db.VarChar(30)
+  userId     String?  @db.VarChar(30)
+  user       User?    @relation("CommerceChangeLogUser", fields: [userId], references: [id], onDelete: SetNull)
+  action     String   @db.VarChar(10)
+  field      String?  @db.VarChar(60)
+  oldValue   String?  @db.Text
+  newValue   String?  @db.Text
+  createdAt  DateTime @default(now()) @db.Timestamptz()
+
+  @@index([entityType, entityId, createdAt])
+  @@index([userId])
+  @@map("commerce_change_log")
 }
 
 // ==================== Data Hub (OGS-83) ====================

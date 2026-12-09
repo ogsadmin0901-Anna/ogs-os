@@ -36,7 +36,7 @@ test("ẩn 03 khi thiếu ceo.view, 05 khi không phải Finance", () => {
   assert.equal(keys(true, true).length, 10);
 });
 
-test("ẩn 04 Commerce khi thiếu commerce.view (OGS-80)", () => {
+test("ẩn 04 Commerce khi thiếu commerce.view (OGS-80 / OGS-81)", () => {
   const keys = (commerceView: boolean) => visibleAppNav({ ceoView: true, financeView: true, commerceView }).map((i) => i.key);
   assert.ok(!keys(false).includes("commerce"));
   assert.ok(keys(true).includes("commerce"));

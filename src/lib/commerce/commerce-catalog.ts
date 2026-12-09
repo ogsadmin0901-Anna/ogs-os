@@ -44,3 +44,36 @@ export const COMMERCE_TEMPLATE_NAME: Readonly<Record<CommerceOpsType, string>> =
 /** Trạng thái tự đánh dấu (tồn kho đủ / voucher đã duyệt). */
 export const TRI_STATES = ["YES", "NO", "UNCHECKED"] as const;
 export type TriState = (typeof TRI_STATES)[number];
+
+// ---------- Tab của trang /commerce (OGS-80 + OGS-81) ----------
+// 3 tab hồ sơ vận hành (CommerceTab — OGS-80) + Media Ads, Livestream (OGS-81). Tab lạ / trống → E-commerce.
+
+export const COMMERCE_PAGE_TAB_KEYS = [...COMMERCE_TAB_KEYS, "ads", "live"] as const;
+export type CommercePageTab = (typeof COMMERCE_PAGE_TAB_KEYS)[number];
+
+export const COMMERCE_PAGE_TABS: readonly { key: CommercePageTab; labelKey: CommerceMsgKey }[] = [
+  ...COMMERCE_TABS,
+  { key: "ads", labelKey: "tab.ads" },
+  { key: "live", labelKey: "tab.live" },
+];
+
+export function parseCommercePageTab(raw: string | string[] | undefined): CommercePageTab {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  return (COMMERCE_PAGE_TAB_KEYS as readonly string[]).includes(v ?? "") ? (v as CommercePageTab) : "ecommerce";
+}
+
+/** Tab hồ sơ vận hành (OGS-80) — không phải Ads / Livestream. */
+export function isOpsTab(tab: CommercePageTab): tab is CommerceTab {
+  return (COMMERCE_TAB_KEYS as readonly string[]).includes(tab);
+}
+
+// ---------- Log thay đổi (OGS-81) ----------
+
+export const CHANGE_ENTITY_TYPES = ["ADS_CAMPAIGN", "ADS_METRIC", "LIVE_SESSION"] as const;
+export type ChangeEntityType = (typeof CHANGE_ENTITY_TYPES)[number];
+
+export const CHANGE_ACTIONS = ["CREATE", "UPDATE", "STATUS", "IMPORT"] as const;
+export type ChangeAction = (typeof CHANGE_ACTIONS)[number];
+
+export const METRIC_SOURCES = ["MANUAL", "CSV"] as const;
+export type MetricSource = (typeof METRIC_SOURCES)[number];

@@ -77,6 +77,7 @@ const ROUTE_LABELS = new Map<string, string>(
     // Mục sidebar 01–09 (OGS-71) — trang trống / "Sắp có".
     crm: "Khách hàng & CRM",
     commerce: "Commerce Operations",
+    ads: "Media Ads",
     finance: "Báo cáo & Tài chính",
     "data-hub": "Data Hub",
     "company-hub": "Company Hub",

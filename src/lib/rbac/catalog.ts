@@ -80,13 +80,13 @@ export const PERMISSIONS = [
     label: "Quản lý Finance: tạo / sửa / xoá hợp đồng, hóa đơn, chặng thu, khoản chi, giao dịch NH, nhà cung cấp; chốt / mở kỳ (có luôn quyền Xem)",
   },
 
-  // Commerce Operations (OGS-80 / OGS-81) — hồ sơ vận hành E-commerce, Social / DTC, Cross-border… Admin hệ thống có qua bypass.
+  // Commerce Operations (OGS-80 / OGS-81) — hồ sơ vận hành E-commerce, Social / DTC, Cross-border, Media Ads, Livestream… Admin hệ thống có qua bypass.
   // Không mở cho API / MCP của agent, không vào tìm kiếm toàn cục.
-  { key: "commerce.view", module: "commerce", label: "Xem Commerce Operations: thấy mục 04, mở /commerce, xem hồ sơ vận hành" },
+  { key: "commerce.view", module: "commerce", label: "Xem Commerce Operations: thấy mục 04, mở /commerce, xem hồ sơ vận hành, chiến dịch Ads, số liệu, log thay đổi" },
   {
     key: "commerce.manage",
     module: "commerce",
-    label: "Quản lý Commerce Operations: tạo / sửa / lưu trữ hồ sơ vận hành (có luôn quyền Xem)",
+    label: "Quản lý Commerce Operations: tạo / sửa / lưu trữ hồ sơ vận hành và chiến dịch Ads, nhập số liệu tay / CSV, chuyển trạng thái (có luôn quyền Xem)",
   },
   // Data Hub (OGS-83) — xem Data Hub: ai đăng nhập cũng xem (như trước). 3 quyền dưới cấp cho CEO (+ Admin qua bypass), không mở cho
   // API / MCP của agent (bot không tự gỡ cờ Dừng / Chỉ đọc của mình).
