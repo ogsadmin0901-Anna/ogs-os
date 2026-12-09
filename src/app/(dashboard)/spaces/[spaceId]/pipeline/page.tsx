@@ -41,7 +41,7 @@ export default async function PipelinePage({ params }: { params: Promise<{ space
     deals: (workItems as Array<WI & { ownerId?: string | null; leadById?: string | null; leadSourceId?: string | null; dealValue?: number | null; currency?: string | null; probability?: number | null; stageId?: string | null; productId?: string | null; customer?: { id: string; name: string; company: string | null } | null }>)
       .filter((w) => w.stageId === s.id)
       .map((w) => ({
-        id: w.id, title: w.title, dealNumber: w.taskNumber, value: w.dealValue ?? 0, currency: w.currency ?? "VND",
+        id: w.id, title: w.title, dealNumber: w.taskNumber, dealCode: (w as { dealCode?: string | null }).dealCode ?? null, value: w.dealValue ?? 0, currency: w.currency ?? "VND",
         category: null, priority: w.priority, probability: w.probability ?? 50,
         status: w.status, dueDate: w.deadline as Date | null, closeDate: null, createdAt: w.createdAt as Date,
         customer: w.customer,

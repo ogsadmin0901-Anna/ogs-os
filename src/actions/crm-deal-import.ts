@@ -15,6 +15,9 @@ import { normalizeCustomerName } from "@/lib/crm/customer-name";
 import { findCustomerNameConflict, lockCustomerNames } from "@/lib/crm/customer-name-db";
 import { defaultProfileStatusFor } from "@/lib/crm/customer-catalogs-db";
 import { duplicateRowName } from "@/lib/crm/customer-excel";
+import { dealOutcome } from "@/lib/crm/deal-outcome";
+import { lossReasonError, LOSS_REASON_REQUIRED } from "@/lib/crm/deal-model";
+import { nextDealCode } from "@/lib/crm/deal-server";
 import { roundMoney } from "@/lib/sales/money";
 import { vnDateFromYMD } from "@/lib/vn-time";
 import { normalizeHeader, normalizePhone } from "@/lib/crm/customer-excel";
@@ -215,6 +218,8 @@ export async function commitDealImport(
   const valid = { stage: ids(options.stages), product: ids(options.products), source: ids(options.sources), member: ids(options.members) };
   const pick = (dict: Record<string, string>, v: string | null, ok: Set<string>) => (v && dict[v] && ok.has(dict[v]) ? dict[v] : null);
   const phaseOf = new Map(options.stages.map((s) => [s.id, s.phase as "LEAD" | "QUALIFIED" | "WON" | "LOST"]));
+  // Deal Status theo stage (OGS-60) — vào Cancel (Lost) cần lý do mất; file không có cột lý do nên chỉ deal đã có lý do mới qua.
+  const statusOf = new Map(options.stages.map((s) => [s.id, dealOutcome("TODO", s.name, s.phase)]));
   const firstStage = options.stages[0]?.id ?? null;
 
   const result: DealImportResult = { created: 0, updated: 0, skipped: 0, failed: 0, customersCreated: 0, problems: [] };
@@ -243,6 +248,11 @@ export async function commitDealImport(
   }
   // Chỉ deal xem được (existingKeys) — mã bị chặn đã bị loại khỏi `todo` ở trên.
   const existingByKey = existing.deals;
+  // Stage + lý do mất hiện tại của deal có sẵn (luật Lost, thời điểm đổi stage — OGS-60).
+  const prevState = new Map(
+    (await db.workItem.findMany({ where: { id: { in: [...existingByKey.values()] } }, select: { id: true, stageId: true, lossReason: true } }))
+      .map((w) => [w.id, w]),
+  );
 
   const userId = session.user.id;
   // Khách mới tạo từ file nhận Trạng thái hồ sơ mặc định (Pitching — OGS-57).
@@ -272,6 +282,14 @@ export async function commitDealImport(
           const productId = pick(map.products, r.product, valid.product);
           const leadSourceId = pick(map.sources, r.source, valid.source);
           const phase = stageId ? phaseOf.get(stageId) ?? null : null;
+          const existingId = r.key ? existingByKey.get(r.key) : undefined;
+          if (existingId && m === "skip") { result.skipped++; result.problems.push({ rowNumber: r.rowNumber, message: `Bỏ qua — đã có deal mã ${r.key}` }); continue; }
+          const prev = existingId ? prevState.get(existingId) : undefined;
+          if (lossReasonError(stageId ? statusOf.get(stageId) ?? "OPEN" : "OPEN", prev?.lossReason)) {
+            result.failed++;
+            result.problems.push({ rowNumber: r.rowNumber, message: `${LOSS_REASON_REQUIRED} — file không có lý do; nhập lý do trên Ogs OS rồi đổi stage` });
+            continue;
+          }
 
           // Khách hàng
           let customerId: string | null = null;
@@ -319,16 +337,16 @@ export async function commitDealImport(
             leadDate: vnDateFromYMD(r.leadDate),
             ...importMilestones(phase, r),
           };
-          const existingId = r.key ? existingByKey.get(r.key) : undefined;
+          const now = new Date();
           if (existingId) {
-            if (m === "skip") { result.skipped++; result.problems.push({ rowNumber: r.rowNumber, message: `Bỏ qua — đã có deal mã ${r.key}` }); continue; }
-            await tx.workItem.update({ where: { id: existingId }, data: fields });
+            await tx.workItem.update({ where: { id: existingId }, data: { ...fields, ...(prev && prev.stageId !== stageId ? { stageChangedAt: now } : {}) } });
             result.updated++;
           } else {
             const created = await tx.workItem.create({
               data: {
                 ...fields, spaceId: sid, typeId: dealTypeId, taskNumber: ++taskNumber, backlogOrder: ++backlogOrder,
                 reporterId: userId, intake: "ACCEPTED", currency: "VND", externalKey: r.key,
+                dealCode: await nextDealCode(tx, sid), stageChangedAt: stageId ? now : null,
               },
               select: { id: true },
             });

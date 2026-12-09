@@ -118,7 +118,7 @@ export function CreateDealDialog({
         <ModalField label="Tên deal" htmlFor="cd-title" required>
           <input id="cd-title" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} className={MODAL_INPUT} placeholder="VD: Gói triển khai 2027" />
         </ModalField>
-        <ModalField label="Doanh thu dự kiến (₫)" htmlFor="cd-value">
+        <ModalField label="Giá trị dự kiến (₫)" htmlFor="cd-value">
           <MoneyInput id="cd-value" value={value} onChange={setValue} className={MODAL_INPUT} />
         </ModalField>
         <div className="grid gap-3 sm:grid-cols-2">

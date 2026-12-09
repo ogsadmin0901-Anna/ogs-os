@@ -95,8 +95,11 @@ test("Deal cần chốt: Open + Hạn ≤ cuối kỳ (gồm quá hạn); không
   assert.equal(isDealToClose(deal({ deadline: "2026-10-01" }), DEC), true, "quá hạn vẫn đếm");
   assert.equal(isDealToClose(deal({ deadline: "2027-01-01" }), DEC), false);
   assert.equal(isDealToClose(deal({ deadline: null }), DEC), false);
-  assert.equal(isDealToClose(deal({ stagePhase: "WON" }), DEC), false);
-  assert.equal(isDealToClose(deal({ stagePhase: "LOST" }), DEC), false);
+  // OGS-60: tên stage trong bảng ánh xạ (8 Pipeline Stage) quyết định Deal Status trước phase.
+  assert.equal(isDealToClose(deal({ stageName: "Sign off", stagePhase: "WON" }), DEC), false);
+  assert.equal(isDealToClose(deal({ stageName: "Cancel", stagePhase: "LOST" }), DEC), false);
+  assert.equal(isDealToClose(deal({ stageName: "Active", stagePhase: null }), DEC), false, "Active = Won");
+  assert.equal(isDealToClose(deal({ stageName: "Stage tự thêm", stagePhase: "WON" }), DEC), false);
   assert.equal(isDealToClose(deal({ stagePhase: "LEAD" }), DEC), true, "không lọc theo stage cụ thể");
 });
 

@@ -2,6 +2,16 @@ import { z } from "zod";
 import { isYmd } from "@/lib/calendar-time";
 import { vnDateFromYMD } from "@/lib/vn-time";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
+import {
+  cleanText,
+  DEAL_CHANNELS,
+  isValidQuoteUrl,
+  LOSS_REASON_MAX,
+  NEXT_ACTION_MAX,
+  QUOTE_URL_ERROR,
+  QUOTE_URL_MAX,
+  QUOTE_VERSION_MAX,
+} from "@/lib/crm/deal-model";
 
 // Whitelist input của server action work item / subtask / field layout (src/actions/work-items.ts, field-layout.ts).
 // Server action là endpoint public: KHÔNG spread input client vào Prisma. Mọi schema là strictObject (key lạ → lỗi),
@@ -65,6 +75,41 @@ const rawTitle = z.string().max(WORK_ITEM_TITLE_MAX * 4);
 /** Gross Profit (dự kiến) của deal — được âm (bán lỗ). */
 const grossProfit = z.number().min(-MONEY_MAX).max(MONEY_MAX).nullable();
 
+// ---------- Deal (OGS-60) ----------
+
+/** Chữ tự do của deal: cắt khoảng trắng, rỗng → null. */
+const dealText = (max: number, label: string) =>
+  z.string().max(max, `${label} tối đa ${max} ký tự`).nullable().transform((v) => cleanText(v));
+
+/**
+ * Trường riêng của Deal (spec OGS-60 mục 6) — nhận ở createWorkItem / updateWorkItem; action chặn khi item không phải Deal.
+ * Luật cần dữ liệu khác (lý do mất khi stage Lost, kỳ đo Đến ≥ Từ, Service Category cùng space) kiểm ở action.
+ */
+const dealFieldShape = {
+  serviceCategoryId: fkId,
+  channel: z.union([z.enum(DEAL_CHANNELS), z.literal(""), z.null()]).transform((v) => v || null),
+  expectedCloseDate: ymdDate,
+  followUpDate: ymdDate,
+  nextAction: dealText(NEXT_ACTION_MAX, "Việc tiếp theo"),
+  quoteUrl: dealText(QUOTE_URL_MAX, "Link báo giá").refine((v) => v === null || isValidQuoteUrl(v), QUOTE_URL_ERROR),
+  quoteVersion: dealText(QUOTE_VERSION_MAX, "Phiên bản báo giá"),
+  lossReason: dealText(LOSS_REASON_MAX, "Lý do mất / tạm dừng"),
+  nmvTarget: z.number().min(0).max(MONEY_MAX).nullable(),
+  approvedBudget: z.number().min(0).max(MONEY_MAX).nullable(),
+  measureFrom: ymdDate,
+  measureTo: ymdDate,
+};
+
+/** Lý do mất gửi kèm khi kéo deal sang stage Lost (moveWorkItemToStage) — thiếu = dùng lý do deal đang có. */
+export const moveLossReasonSchema = z
+  .string()
+  .max(LOSS_REASON_MAX, `Lý do mất / tạm dừng tối đa ${LOSS_REASON_MAX} ký tự`)
+  .nullable()
+  .optional();
+
+/** Tên các trường riêng của Deal (để chặn khi item không phải Deal). */
+export const DEAL_FIELD_KEYS = Object.keys(dealFieldShape) as (keyof typeof dealFieldShape)[];
+
 // ---------- Work item ----------
 
 /**
@@ -123,6 +168,7 @@ export const updateWorkItemSchema = z
     rootCause: optionalText(RICH_TEXT_MAX),
     solution: optionalText(RICH_TEXT_MAX),
     expectedSolveDate: instantDate,
+    ...dealFieldShape,
     /** Hạn (ngày giờ) — OGS-61. Action ghi luôn ô `deadline` theo ngày GMT+7 (src/lib/crm/customer-work-model.ts deadlineWrite). */
     deadlineAt: instantDate,
   })
@@ -160,6 +206,7 @@ export const createWorkItemSchema = z.strictObject({
   referrerName: optionalText(200).optional(),
   leadDate: ymdDate.optional(),
   leadSourceId: fkId.optional(),
+  ...z.object(dealFieldShape).partial().shape,
 });
 export type CreateWorkItemInput = z.input<typeof createWorkItemSchema>;
 

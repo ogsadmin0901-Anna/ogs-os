@@ -15,12 +15,16 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { actionErrorMessage } from "@/lib/action-error";
 import { isSubmitEnter } from "@/lib/submit-enter";
+import { dealOutcome } from "@/lib/crm/deal-outcome";
+import { DealLossDialog } from "@/components/crm/deals/deal-loss-dialog";
 
 // Lazy: panel kéo @tiptap — chỉ tải khi mở 1 deal.
 const WorkItemDetailPanel = lazy(() => import("@/components/spaces/work-item-detail-panel").then((m) => ({ default: m.WorkItemDetailPanel })));
 
 interface Deal {
   id: string; title: string; dealNumber: number | null; value: number; currency: string;
+  /** Mã DEAL001 (OGS-60) — trống với deal cũ chưa chạy file SQL. */
+  dealCode?: string | null;
   category: string | null; priority: string; probability: number;
   status: string; dueDate: Date | null; closeDate: Date | null; createdAt: Date;
   customer: { id: string; name: string; company: string | null } | null;
@@ -101,6 +105,9 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
   const [quickAdd, setQuickAdd] = useState<string | null>(null);
   const [quickTitle, setQuickTitle] = useState("");
   const [creating, setCreating] = useState(false);
+  // Kéo deal sang stage nhóm Lost (Cancel) → hỏi lý do mất trước (OGS-60); Huỷ = deal giữ stage cũ.
+  const [lossFor, setLossFor] = useState<{ dealId: string; title: string; stageId: string; stageName: string } | null>(null);
+  const [lossSaving, setLossSaving] = useState(false);
 
   const dragSourceStage = useRef<string | null>(null);
   const colRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -121,7 +128,14 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
 
     handleDropRef.current = async (stageId: string) => {
       if (stageId === dragSourceStage.current) return;
-      try { await moveWorkItemToStage(draggingIdRef.current!, stageId); router.refresh(); }
+      const dealId = draggingIdRef.current!;
+      const target = stages.find((s) => s.id === stageId);
+      if (target && dealOutcome("TODO", target.name, target.phase) === "LOST") {
+        const deal = stages.flatMap((s) => s.deals).find((d) => d.id === dealId);
+        setLossFor({ dealId, title: deal?.title ?? "", stageId, stageName: target.name });
+        return;
+      }
+      try { await moveWorkItemToStage(dealId, stageId); router.refresh(); }
       catch (err) { toast.error(actionErrorMessage(err, "Failed to move deal")); }
     };
 
@@ -149,7 +163,15 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
 
     document.addEventListener("pointermove", onMove); document.addEventListener("pointerup", onUp);
     return () => { document.removeEventListener("pointermove", onMove); document.removeEventListener("pointerup", onUp); cancelAnimationFrame(rafId.current); };
-  }, [draggingId, router, openItemPanel]);
+  }, [draggingId, router, openItemPanel, stages]);
+
+  async function confirmLoss(reason: string) {
+    if (!lossFor) return;
+    setLossSaving(true);
+    try { await moveWorkItemToStage(lossFor.dealId, lossFor.stageId, reason); setLossFor(null); router.refresh(); }
+    catch (err) { toast.error(actionErrorMessage(err, "Failed to move deal")); }
+    finally { setLossSaving(false); }
+  }
 
   function handlePointerDown(e: React.PointerEvent, deal: Deal, stageId: string) {
     const dealId = deal.id;
@@ -220,8 +242,9 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
         <div><span className="text-[11px] text-slate-400">Won</span><p className="text-[16px] font-bold text-green-600">{stats.won}</p></div>
         <div><span className="text-[11px] text-slate-400">Lost</span><p className="text-[16px] font-bold text-red-500">{stats.lost}</p></div>
         <div className="h-8 w-px bg-slate-200" />
-        <div><span className="text-[11px] text-slate-400">Total Value</span><p className="text-[16px] font-bold text-slate-800">{nf.format(stats.total)}</p></div>
-        <div><span className="text-[11px] text-slate-400">Won Value</span><p className="text-[16px] font-bold text-green-600">{nf.format(stats.wonValue)}</p></div>
+        {/* Giá trị dự kiến của deal — KHÔNG phải doanh thu (OGS-60). */}
+        <div><span className="text-[11px] text-slate-400">Giá trị dự kiến</span><p className="text-[16px] font-bold text-slate-800">{nf.format(stats.total)}</p></div>
+        <div><span className="text-[11px] text-slate-400">Giá trị dự kiến (Won)</span><p className="text-[16px] font-bold text-green-600">{nf.format(stats.wonValue)}</p></div>
       </div>
 
       {/* Search + Filter bar */}
@@ -277,7 +300,7 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
                 {stage.deals.map((deal) => {
                   const isDrag = draggingId === deal.id;
                   const dateStr = fmtDate(deal.createdAt);
-                  const dealKey = deal.dealNumber ? `${keyPrefix}-${deal.dealNumber}` : null;
+                  const dealKey = deal.dealCode || (deal.dealNumber ? `${keyPrefix}-${deal.dealNumber}` : null);
 
                   return (
                     <div key={deal.id} onPointerDown={(e) => handlePointerDown(e, deal, stage.id)}
@@ -291,7 +314,7 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
                           <p className="text-[11px] text-slate-500 truncate">{deal.customer.name}{deal.customer.company ? ` - ${deal.customer.company}` : ""}</p>
                         )}
 
-                        {/* Doanh thu dự kiến (giá trị deal) */}
+                        {/* Giá trị dự kiến của deal (không phải doanh thu) */}
                         {deal.value > 0 && (
                           <p className="text-[11px] tabular-nums text-slate-500">Dự kiến {fmtValue(deal.value)}</p>
                         )}
@@ -378,6 +401,16 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
           </button>
         )}
       </div>
+
+      {lossFor && (
+        <DealLossDialog
+          dealTitle={lossFor.title}
+          stageName={lossFor.stageName}
+          saving={lossSaving}
+          onCancel={() => setLossFor(null)}
+          onConfirm={(reason) => void confirmLoss(reason)}
+        />
+      )}
 
       {/* Drag overlay */}
       {draggingId && draggingDeal && isDragMoving && createPortal(

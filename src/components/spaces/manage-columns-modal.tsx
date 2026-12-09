@@ -38,7 +38,7 @@ const COLUMN_DEFS: ColumnDef[] = [
   { key: "customer", label: "Khách hàng", description: "Khách hàng của deal.", icon: "👤", category: "deal" },
   { key: "product", label: "Sản phẩm", description: "Hàng hoá chính của deal.", icon: "▣", category: "deal" },
   { key: "productGroup", label: "Nhóm SP", description: "Nhóm hàng của sản phẩm.", icon: "▣", category: "deal" },
-  { key: "dealValue", label: "Doanh thu DK", description: "Doanh thu dự kiến của deal.", icon: "₫", category: "deal" },
+  { key: "dealValue", label: "Giá trị DK", description: "Giá trị dự kiến của deal (không phải doanh thu).", icon: "₫", category: "deal" },
   { key: "profit", label: "GP DK", description: "Gross Profit dự kiến của deal.", icon: "₫", category: "deal" },
   { key: "probability", label: "Win %", description: "Xác suất chốt.", icon: "%", category: "deal" },
   { key: "stage", label: "Stage", description: "Stage trên Pipeline.", icon: "⊞", category: "deal" },

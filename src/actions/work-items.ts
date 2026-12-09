@@ -36,6 +36,7 @@ import {
   bulkStatusSchema,
   createSubtaskSchema,
   createWorkItemSchema,
+  moveLossReasonSchema,
   specHtmlSchema,
   updateSubtaskSchema,
   updateWorkItemSchema,
@@ -49,6 +50,8 @@ import { managerForCreate, managerForUpdate } from "@/lib/work-item-manager";
 import { RISK_FLAG_FIELD, RISK_FLAG_TYPE_DENIED, RISK_NOTE_FIELD, riskFlagHistoryValue, riskFlagPatch, usesRiskFlag, type RiskFlagWrite } from "@/lib/work-item-risk-model";
 import { currentAgentUserId } from "@/lib/agent/context";
 import { syncLeadMilestones } from "@/lib/crm/lead-stage";
+import { assertDealLossReason, dealCreatePlan, dealUpdatePatch, isDealType, nextDealCode } from "@/lib/crm/deal-server";
+import { cleanText } from "@/lib/crm/deal-model";
 import { deadlineWrite, formatDeadlineFull } from "@/lib/crm/customer-work-model";
 import { vnDateFromYMD } from "@/lib/vn-time";
 import { vnToday } from "@/lib/calendar-time";
@@ -391,6 +394,19 @@ export async function createWorkItem(data: {
   leadById?: string;
   referrerName?: string | null;
   leadDate?: string;
+  // Deal (OGS-60) — chỉ loại Deal; lossReason bắt buộc khi stage thuộc nhóm Lost (Cancel).
+  serviceCategoryId?: string | null;
+  channel?: "DIRECT" | "PMAX" | "" | null;
+  expectedCloseDate?: string | null;
+  followUpDate?: string | null;
+  nextAction?: string | null;
+  quoteUrl?: string | null;
+  quoteVersion?: string | null;
+  lossReason?: string | null;
+  nmvTarget?: number | null;
+  approvedBudget?: number | null;
+  measureFrom?: string | null;
+  measureTo?: string | null;
 }) {
   const session = await requireAuth();
   // goalId KHÔNG nhận ở đây: goal chỉ gắn với Epic qua setEpicGoal (kiểm quyền + ghi activity). reporter = người gọi.
@@ -407,13 +423,17 @@ export async function createWorkItem(data: {
     assertProductId(input.productId),
     assertOptionalSpaceMemberUser(spaceId, input.assigneeId, "Người được giao"),
   ]);
+  const typeName = await typeNameOf(typeId);
   const managerId = await managerForCreate(session, {
     spaceId,
-    typeName: await typeNameOf(typeId),
+    typeName,
     assigneeId: assigneeId ?? null,
     parentId: parentId ?? null,
     explicit: input.managerId,
   });
+  // Deal (OGS-60): stage mặc định Pitching, luật lý do mất, người phụ trách deal; mã DEAL cấp trong transaction bên dưới.
+  const deal = await dealCreatePlan(db, { spaceId, isDeal: typeName === "Deal", input, stageId: stageId ?? null, assigneeId: assigneeId ?? null });
+  const itemStageId = deal ? deal.stageId : (stageId ?? null);
   const lead = await dealLeadDefaults(session, spaceId, typeId ?? null, customerId ?? null, input);
   // Bot (route agent) tạo việc con của Epic dự án → việc PO đề xuất, chờ người duyệt (lib/projects/plan-item.ts). Ghi cùng lúc tạo để
   // Agent Dev không kịp nhận việc chưa duyệt. Người tạo → null (việc người tạo không bao giờ bị plan chặn).
@@ -450,14 +470,15 @@ export async function createWorkItem(data: {
         dealValue: input.dealValue ?? null,
         currency: input.currency ?? null,
         probability: input.probability ?? null,
-        stageId: stageId ?? null,
+        stageId: itemStageId,
         customerId: customerId ?? null,
         ...lead,
+        ...(deal ? { ...deal.data, dealCode: await nextDealCode(tx, spaceId) } : {}),
         planState,
       },
     });
   });
-  if (lead.leadDate && stageId) await syncLeadMilestones(item.id, stageId);
+  if (lead.leadDate && itemStageId) await syncLeadMilestones(item.id, itemStageId);
 
   if (typeId) await applyTypeDefaults(session, item.id, spaceId, typeId, { title, description: input.description ?? null, assigneeId: assigneeId ?? null });
 
@@ -631,6 +652,8 @@ async function workItemUpdateData(
       assertOptionalSpaceMemberUser(spaceId, patch.leadById, "Người mang lead về"),
     ]);
   const dealDates = await dealDatePatch(item.id, patch);
+  // Deal (OGS-60): trường deal, luật Lost khi đổi stage, stageChangedAt, người phụ trách deal theo người được giao.
+  const dealFields = await dealUpdatePatch(db, item.id, spaceId, patch, { stageId, assigneeId, typeId });
   const managerId = await managerOfPatch(session, item, patch, assigneeId);
   const riskFlag = await riskFlagData(item.id, patch);
   // Liệt kê TƯỜNG MINH (patch đã qua whitelist zod; FK / người đã kiểm cùng space ở trên).
@@ -647,6 +670,7 @@ async function workItemUpdateData(
     referrerName: patch.referrerName === undefined ? undefined : patch.referrerName?.trim() || null,
     leadDate: patch.leadDate,
     ...dealDates,
+    ...dealFields,
     severity: patch.severity, environment: patch.environment, stepsToReproduce: patch.stepsToReproduce,
     rootCause: patch.rootCause, solution: patch.solution, expectedSolveDate: patch.expectedSolveDate,
   };
@@ -951,12 +975,24 @@ export async function reorderBacklog(orderedIds: string[]) {
 }
 
 // ========== CRM — move WorkItem to stage ==========
-export async function moveWorkItemToStage(id: string, stageId: string | null) {
+/**
+ * Kéo deal sang stage khác (Pipeline, kanban tab Deal của khách). Deal vào stage nhóm Lost (Cancel) phải có lý do mất — gửi kèm
+ * `lossReason` (hộp thoại lý do) hoặc deal đã có sẵn; thiếu → từ chối, deal giữ stage cũ (OGS-60). Đổi stage ghi stageChangedAt.
+ */
+export async function moveWorkItemToStage(id: string, stageId: string | null, lossReason?: string | null) {
   const session = await requireAuth();
   const target = await assertWorkItemAccess(session, id, "edit");
   const nextStageId = (await assertOptionalSameSpaceFk(target.spaceId, "crmPipelineStage", stageId)) ?? null;
-  const current = await db.workItem.findUnique({ where: { id: target.id }, select: { stageId: true } });
-  const item = await db.workItem.update({ where: { id: target.id }, data: { stageId: nextStageId } });
+  const reasonInput = parseInput(moveLossReasonSchema, lossReason);
+  const current = await db.workItem.findUnique({ where: { id: target.id }, select: { stageId: true, typeId: true, lossReason: true } });
+  const dealData: Prisma.WorkItemUncheckedUpdateInput = {};
+  if (current && current.stageId !== nextStageId && (await isDealType(db, current.typeId))) {
+    const reason = reasonInput === undefined ? current.lossReason : cleanText(reasonInput);
+    await assertDealLossReason(db, nextStageId, reason);
+    dealData.stageChangedAt = new Date();
+    if (reasonInput !== undefined && reason) dealData.lossReason = reason;
+  }
+  const item = await db.workItem.update({ where: { id: target.id }, data: { stageId: nextStageId, ...dealData } });
   // Ghi lịch sử đổi stage → hiện ở activity của deal và dòng thời gian trang khách hàng.
   if (current && current.stageId !== nextStageId) {
     await db.taskActivity

@@ -189,7 +189,7 @@ export async function getCustomerTimeline(
     events.push({ detail: null, amount: null, href: null, struck: false, ...e });
 
   for (const d of deals) {
-    push({ key: `deal-${d.id}`, kind: "deal_created", at: d.createdAt.toISOString(), actor: d.reporter?.name ?? null, actorAvatarUrl: d.reporter?.avatarUrl ?? null, title: `Tạo deal ${dealName(d)}`, detail: d.dealValue ? `Doanh thu dự kiến ${formatVnd(d.dealValue)}` : null, href: dealHref(d.id) });
+    push({ key: `deal-${d.id}`, kind: "deal_created", at: d.createdAt.toISOString(), actor: d.reporter?.name ?? null, actorAvatarUrl: d.reporter?.avatarUrl ?? null, title: `Tạo deal ${dealName(d)}`, detail: d.dealValue ? `Giá trị dự kiến ${formatVnd(d.dealValue)}` : null, href: dealHref(d.id) });
   }
   for (const a of dealActs) {
     const what =

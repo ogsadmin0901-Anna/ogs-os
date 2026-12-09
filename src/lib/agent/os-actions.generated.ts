@@ -27,8 +27,10 @@ const m_crm_customer_stages = () => import("@/actions/crm-customer-stages") as P
 const m_crm_customer_timeline = () => import("@/actions/crm-customer-timeline") as Promise<Record<string, unknown>>;
 const m_crm_customer_work = () => import("@/actions/crm-customer-work") as Promise<Record<string, unknown>>;
 const m_crm_deal_import = () => import("@/actions/crm-deal-import") as Promise<Record<string, unknown>>;
+const m_crm_deals = () => import("@/actions/crm-deals") as Promise<Record<string, unknown>>;
 const m_crm_lead_report = () => import("@/actions/crm-lead-report") as Promise<Record<string, unknown>>;
 const m_crm_leads = () => import("@/actions/crm-leads") as Promise<Record<string, unknown>>;
+const m_crm_service_categories = () => import("@/actions/crm-service-categories") as Promise<Record<string, unknown>>;
 const m_crm = () => import("@/actions/crm") as Promise<Record<string, unknown>>;
 const m_custom_fields = () => import("@/actions/custom-fields") as Promise<Record<string, unknown>>;
 const m_dashboard = () => import("@/actions/dashboard") as Promise<Record<string, unknown>>;
@@ -117,8 +119,10 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
   "crm-customer-timeline": m_crm_customer_timeline,
   "crm-customer-work": m_crm_customer_work,
   "crm-deal-import": m_crm_deal_import,
+  "crm-deals": m_crm_deals,
   "crm-lead-report": m_crm_lead_report,
   "crm-leads": m_crm_leads,
+  "crm-service-categories": m_crm_service_categories,
   "crm": m_crm,
   "custom-fields": m_custom_fields,
   "dashboard": m_dashboard,
@@ -208,8 +212,10 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "crm-customer-timeline": "Dòng thời gian hợp nhất của 1 khách (mới nhất trước): deal (tạo / đổi trạng thái…), bình luận deal + khách, hoạt động chăm sóc, lịch sử đổi thông tin. Port từ arena src/actions/sales/orders-customer-timeline.ts — đơn hàng / phiếu thu / ghi…",
   "crm-customer-work": "Tab \"Dự án & Việc\" của hồ sơ khách (OGS-61): gắn dự án / task CÓ SẴN (kể cả ở space khác) vào khách bằng bảng nối (crm_customer_project, crm_customer_work_item), gỡ, tạo task mới gắn khách, đổi trạng thái / hạn ngay trong tab. Đổi trạng th…",
   "crm-deal-import": "Import deal từ file Sale Funnel (Jira CRM export) / file mẫu QMS vào Pipeline của space CRM. 2 bước: xem trước (kiểm dòng + gợi ý ghép giá trị) → ghi (kiểm lại toàn bộ, không tin client). Mã Jira (Khóa issue) lưu ở WorkItem.externalKey: im…",
+  "crm-deals": "Tab Deal trong hồ sơ khách (OGS-60 · CRM-04): đọc deal của khách (bảng + kanban) và bàn giao deal Won sang dự án. Thêm / sửa / đổi stage deal đi qua createWorkItem / updateWorkItem / moveWorkItemToStage (src/actions/work-items.ts) — quyền …",
   "crm-lead-report": "Dashboard Khai thác khách hàng (Reports → Khai thác KH) — docs/specs/CRM-lead-dashboard.md 7.5. Xem: thành viên space CRM (global ADMIN luôn được). Chỉ tính deal người xem thấy được (security level, không bypass ADMIN). Sản phẩm = Product …",
   "crm-leads": "Khai thác lead (docs/specs/CRM-lead-dashboard.md): danh mục Nguồn lead của space CRM + danh mục chọn cho form khách / deal / bộ lọc dashboard. Sản phẩm = Product line (Product, dùng chung toàn hệ thống). Đọc: thành viên space CRM. Thêm / s…",
+  "crm-service-categories": "Danh mục Service Category của deal (OGS-60) — theo space CRM, như Nguồn lead: đọc = thành viên space CRM; thêm / sửa / sắp xếp / ngừng dùng / xoá = \"pipeline.manage\" (mặc định Owner / Quản lý). Đang có deal dùng thì chỉ ngừng dùng, không x…",
   "crm": "Quyền (docs/AUTHZ.md, docs/SPACE-ROLES.md): pipeline stage = \"pipeline.manage\" (mặc định Owner / Quản lý). Khách hàng: phải là thành viên space; tạo = \"customer.create\"; sửa / xoá THEO TỪNG KHÁCH (2026-10-23, src/lib/crm/customer-permissio…",
   "custom-fields": "Trường tuỳ chỉnh của work item / khách hàng. Server action = endpoint public → mỗi hàm tự kiểm quyền (docs/AUTHZ.md): - Cấu hình trường (tạo / sửa / xoá / sắp xếp): manage = OWNER space / ADMIN (requireSpaceManager). - Đọc định nghĩa / giá…",
   "dashboard": "",
@@ -1211,6 +1217,38 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "params": "spaceId: string, table: string[][], mapping: { statuses: Record<string, string>; products: Record<string, string>; sources: Record<string, string>; owners: Record<string, string> }, mode: 'skip' | 'update'"
  },
  {
+  "id": "crm-deals#getCustomerDealTab",
+  "module": "crm-deals",
+  "name": "getCustomerDealTab",
+  "kind": "read",
+  "doc": "Deal của khách mà người xem thấy (security level) + danh mục cho form. Tối đa 500 deal, mới nhất trước.",
+  "params": "spaceId: string, customerId: string"
+ },
+ {
+  "id": "crm-deals#getHandoverOptions",
+  "module": "crm-deals",
+  "name": "getHandoverOptions",
+  "kind": "read",
+  "doc": "Mở hộp thoại bàn giao: số liệu deal sẽ chép + space tạo được dự án.",
+  "params": "dealId: string"
+ },
+ {
+  "id": "crm-deals#searchHandoverProjects",
+  "module": "crm-deals",
+  "name": "searchHandoverProjects",
+  "kind": "read",
+  "doc": "Ô \"Chọn dự án có sẵn\": dự án người dùng xem được (mọi space công việc), chưa nhận bàn giao, tìm theo tên.",
+  "params": "dealId: string, query?: undefined | string"
+ },
+ {
+  "id": "crm-deals#handoverDeal",
+  "module": "crm-deals",
+  "name": "handoverDeal",
+  "kind": "write",
+  "doc": "Bàn giao deal Won sang dự án (chỉ 1 lần): chọn dự án có sẵn hoặc tạo dự án mới (kiểm trùng tên trong space đích), chép NMV target / ngân sách / kỳ đo của deal sang dự án (ghi đè trường deal có giá trị), lưu dự án vào deal. Hai người gửi cùng lúc: khoá dòng deal trong transaction — người sau nhận \"Deal đã bàn giao cho dự án X\".",
+  "params": "input: { dealId: string; mode: 'existing'; projectId: string } | { dealId: string; mode: 'new'; spaceId: string; name: string }"
+ },
+ {
   "id": "crm-lead-report#getLeadReport",
   "module": "crm-lead-report",
   "name": "getLeadReport",
@@ -1270,6 +1308,46 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "id": "crm-leads#reorderLeadSources",
   "module": "crm-leads",
   "name": "reorderLeadSources",
+  "kind": "write",
+  "doc": "",
+  "params": "spaceId: string, orderedIds: string[]"
+ },
+ {
+  "id": "crm-service-categories#listServiceCategories",
+  "module": "crm-service-categories",
+  "name": "listServiceCategories",
+  "kind": "read",
+  "doc": "Danh mục kèm số deal đang dùng (trang Cài đặt + ô chọn của form deal).",
+  "params": "spaceId: string"
+ },
+ {
+  "id": "crm-service-categories#createServiceCategory",
+  "module": "crm-service-categories",
+  "name": "createServiceCategory",
+  "kind": "write",
+  "doc": "",
+  "params": "data: { spaceId: string; name: string }"
+ },
+ {
+  "id": "crm-service-categories#updateServiceCategory",
+  "module": "crm-service-categories",
+  "name": "updateServiceCategory",
+  "kind": "write",
+  "doc": "",
+  "params": "id: string, data: { name?: undefined | string; active?: undefined | false | true }"
+ },
+ {
+  "id": "crm-service-categories#deleteServiceCategory",
+  "module": "crm-service-categories",
+  "name": "deleteServiceCategory",
+  "kind": "write",
+  "doc": "Xoá chỉ khi chưa deal nào dùng — đang dùng thì \"Ngừng dùng\".",
+  "params": "id: string"
+ },
+ {
+  "id": "crm-service-categories#reorderServiceCategories",
+  "module": "crm-service-categories",
+  "name": "reorderServiceCategories",
   "kind": "write",
   "doc": "",
   "params": "spaceId: string, orderedIds: string[]"
@@ -3640,7 +3718,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "createWorkItem",
   "kind": "write",
   "doc": "Tạo việc: data = { title, spaceId, typeId (id loại việc — spaces#getWorkItemTypes), assigneeId, deadline, description… }.",
-  "params": "data: { title: string; description?: undefined | string; typeId?: undefined | string; status?: undefined | string; priority?: undefined | string; points?: undefined | number; parentId?: undefined | string; assigneeId?: undefined | string; managerId?: undefined | null | string; spaceId?: undefined | string; sprintId?: undefined | string; estimate?: undefined | number; deadline?: undefined | string; deadlineAt?: undefined | null | string | Date; startDate?: undefined | string; endDate?: undefined | string; productId?: undefined | string; dealValue?: undefined | number; currency?: undefined | string; probability?: undefined | number; stageId?: undefined | string; customerId?: undefined | string; profit?: undefined | null | number; leadSourceId?: undefined | string; leadById?: undefined | string; referrerName?: undefined | null | string; leadDate?: undefined | string }"
+  "params": "data: { title: string; description?: undefined | string; typeId?: undefined | string; status?: undefined | string; priority?: undefined | string; points?: undefined | number; parentId?: undefined | string; assigneeId?: undefined | string; managerId?: undefined | null | string; spaceId?: undefined | string; sprintId?: undefined | string; estimate?: undefined | number; deadline?: undefined | string; deadlineAt?: undefined | null | string | Date; startDate?: undefined | string; endDate?: undefined | string; productId?: undefined | string; dealValue?: undefined | number; currency?: undefined | string; probability?: undefined | number; stageId?: undefined | string; customerId?: undefined | string; profit?: undefined | null | number; leadSourceId?: undefined | string; leadById?: undefined | string; referrerName?: undefined | null | string; leadDate?: undefined | string; serviceCategoryId?: undefined | null | string; channel?: undefined | null | '' | 'DIRECT' | 'PMAX'; expectedCloseDate?: undefined | null | string; followUpDate?: undefined | null | string; nextAction?: undefined | null | string; quoteUrl?: undefined | null | string; quoteVersion?: undefined | null | string; lossReason?: undefined | null | string; nmvTarget?: undefined | null | number; approvedBudget?: undefined | null | number; measureFrom?: undefined | null | string; measureTo?: undefined | null | string }"
  },
  {
   "id": "work-items#updateWorkItem",
@@ -3687,8 +3765,8 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "module": "work-items",
   "name": "moveWorkItemToStage",
   "kind": "write",
-  "doc": "",
-  "params": "id: string, stageId: null | string"
+  "doc": "Kéo deal sang stage khác (Pipeline, kanban tab Deal của khách). Deal vào stage nhóm Lost (Cancel) phải có lý do mất — gửi kèm `lossReason` (hộp thoại lý do) hoặc deal đã có sẵn; thiếu → từ chối, deal giữ stage cũ (OGS-60). Đổi stage ghi stageChangedAt.",
+  "params": "id: string, stageId: null | string, lossReason?: undefined | null | string"
  },
  {
   "id": "work-items#validateRequiredFields",

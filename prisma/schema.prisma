@@ -354,10 +354,12 @@ model Space {
   leadSources     CrmLeadSource[]
   campaigns       CrmCampaign[]
   campaignReasons CrmCampaignReason[]
-  // OGS-57: danh mục Ngành, Trạng thái hồ sơ khách + bộ đếm mã CUS.
-  crmIndustries      CrmIndustry[]
-  crmProfileStatuses CrmProfileStatus[]
-  crmCodeCounters    CrmCodeCounter[]
+  // OGS-57: danh mục Ngành, Trạng thái hồ sơ khách. OGS-60: danh mục Service Category của deal.
+  crmIndustries        CrmIndustry[]
+  crmProfileStatuses   CrmProfileStatus[]
+  crmServiceCategories CrmServiceCategory[]
+  // Bộ đếm mã: CUS (OGS-57), DEAL (OGS-60).
+  crmCodeCounters      CrmCodeCounter[]
   sheets SpaceSheet[]
 }
 
@@ -1134,6 +1136,37 @@ model WorkItem {
   lostAt       DateTime?         @db.Timestamptz()
   /// Mã nguồn ngoài khi import (vd khoá issue Jira "CRM-2384") — import lại cùng file thì cập nhật, không tạo trùng.
   externalKey  String?           @db.VarChar(60)
+  // ── OGS-60 (CRM-04): trường riêng của Deal — trống với loại khác. SQL prisma/sql/2026-12-09-ogs60-crm-deal.sql.
+  //    Luật: src/lib/crm/deal-model.ts (Deal Status theo stage, lý do mất, kỳ đo, tuổi deal, mã DEAL).
+  /// Mã deal DEAL001… (OS cấp từ bộ đếm crm_code_counter key "DEAL", theo space, chỉ tăng, không dùng lại). Không ai sửa.
+  dealCode          String?             @db.VarChar(20)
+  /// Service Category — danh mục Cài đặt CRM → Service Category.
+  serviceCategoryId String?             @db.VarChar(30)
+  serviceCategory   CrmServiceCategory? @relation(fields: [serviceCategoryId], references: [id], onDelete: SetNull)
+  /// Kênh: Direct / PMAX.
+  channel           DealChannel?
+  /// Ngày dự kiến chốt.
+  expectedCloseDate DateTime?           @db.Date
+  followUpDate      DateTime?           @db.Date
+  /// Việc tiếp theo (≤ 500 ký tự).
+  nextAction        String?             @db.VarChar(500)
+  /// Link báo giá + phiên bản báo giá.
+  quoteUrl          String?             @db.VarChar(2000)
+  quoteVersion      String?             @db.VarChar(50)
+  /// Lý do mất / tạm dừng — BẮT BUỘC khi deal ở stage nhóm Lost (Cancel); máy chủ chặn ở mọi đường đổi stage.
+  lossReason        String?             @db.VarChar(1000)
+  /// NMV target + ngân sách đã duyệt (cùng tiền tệ với deal) + kỳ đo (từ – đến) — chép sang dự án khi bàn giao.
+  /// Float như dealValue (Decimal của Prisma không truyền thẳng sang client component / kết quả server action được).
+  nmvTarget         Float?
+  approvedBudget    Float?
+  measureFrom       DateTime?           @db.Date
+  measureTo         DateTime?           @db.Date
+  /// Lần đổi Pipeline Stage gần nhất (máy ghi; tạo deal = lúc tạo).
+  stageChangedAt    DateTime?           @db.Timestamptz()
+  /// Dự án đã bàn giao khi Won lần đầu (unique: 1 dự án ↔ 1 deal). Đã có thì không đổi được, rời Won không xoá.
+  handoverProjectId String?             @unique @db.VarChar(30)
+  handoverProject   SpaceProject?       @relation("DealHandoverProject", fields: [handoverProjectId], references: [id], onDelete: SetNull)
+  handoverAt        DateTime?           @db.Timestamptz()
   /// Retail: club (QR) giới thiệu khách của deal — đơn tạo từ deal kế thừa (docs/retail/ARCHITECTURE.md).
 
   // Interactive spec: self-contained HTML with User Story / Flow / Simulation tabs
@@ -1215,6 +1248,8 @@ model WorkItem {
   @@index([releaseId, backlogOrder])
   @@index([spaceId, intake, backlogOrder])
   @@index([discoveryProjectId])
+  @@unique([spaceId, dealCode])
+  @@index([serviceCategoryId])
   @@map("work_item")
 
   // ── CRM (khôi phục từ arena-qms) ──
@@ -3063,6 +3098,15 @@ model SpaceProject {
   memoryFolder      MemoryFolder?
   /// Cuộc họp ghi từ trang dự án (Biên bản họp).
 
+  /// OGS-60: chép từ deal khi bàn giao (Won lần đầu) — NMV target, ngân sách đã duyệt (+ tiền tệ), kỳ đo (từ – đến).
+  nmvTarget      Float?
+  approvedBudget Float?
+  budgetCurrency String?   @db.VarChar(10)
+  measureFrom    DateTime? @db.Date
+  measureTo      DateTime? @db.Date
+  /// Deal đã bàn giao sang dự án này (tối đa 1).
+  handoverDeal   WorkItem? @relation("DealHandoverProject")
+
   @@index([spaceId])
   @@index([ownerId])
   @@index([plannerId])
@@ -3639,6 +3683,12 @@ enum DealStatus {
   LOST
 }
 
+/// Kênh của deal (OGS-60): Direct / PMAX.
+enum DealChannel {
+  DIRECT
+  PMAX
+}
+
 enum CustomerActivityType {
   CALL
   MEETING
@@ -3834,7 +3884,8 @@ model CrmProfileStatus {
   @@map("crm_profile_status")
 }
 
-/// Bộ đếm mã của space (OGS-57): key "CUS" → số CUS đã cấp gần nhất. Chỉ tăng; xoá khách không trả số về.
+/// Bộ đếm mã của space: key "CUS" (OGS-57) → số CUS đã cấp gần nhất; key "DEAL" (OGS-60) → số DEAL đã cấp gần nhất.
+/// Chỉ tăng; xoá khách / deal không trả số về.
 model CrmCodeCounter {
   spaceId   String   @db.VarChar(30)
   space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
@@ -3861,6 +3912,24 @@ model CrmCustomerGroup {
   @@unique([spaceId, name])
   @@index([spaceId, order])
   @@map("crm_customer_group")
+}
+
+/// Danh mục Service Category của deal (OGS-60) — theo space CRM: tên, thứ tự, đang dùng / ngừng dùng.
+model CrmServiceCategory {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  spaceId   String   @db.VarChar(30)
+  space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(100)
+  order     Int      @default(0)
+  /// false = ngừng dùng: ẩn khỏi ô chọn, deal cũ vẫn giữ.
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  deals WorkItem[]
+
+  @@unique([spaceId, name])
+  @@index([spaceId, order])
+  @@map("crm_service_category")
 }
 
 model CrmCustomerProductLine {

@@ -342,7 +342,7 @@ export const BacklogRow = memo(function BacklogRow({
 
         {/* Doanh thu dự kiến — chỉ Deal */}
         {isDeal && (
-          <span title="Doanh thu dự kiến của deal"
+          <span title="Giá trị dự kiến của deal"
             className="shrink-0 hidden sm:inline w-[80px] text-right text-[11px] font-semibold text-emerald-600">
             {story.dealValue != null ? new Intl.NumberFormat("vi-VN").format(story.dealValue) : "—"}
           </span>

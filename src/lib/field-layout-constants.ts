@@ -31,7 +31,7 @@ export const SYSTEM_FIELDS = [
   // ===== Details — Deal/CRM only =====
   // T.10-03: Deal bỏ Số lượng / Currency / Ngày thanh toán / Sản phẩm / Ngày nhận lead / Mốc lead (appliesTo: [] = không loại
   // nào; giữ key để layout đã lưu vẫn hợp lệ). Ngày của Deal chỉ còn Start Date, Ngày cọc, Ngày lắp đặt.
-  { key: "sys:dealValue", name: "Doanh thu dự kiến", type: "Number", section: "details", icon: "$", width: "half" as const, appliesTo: ["Deal"] },
+  { key: "sys:dealValue", name: "Giá trị dự kiến", type: "Number", section: "details", icon: "$", width: "half" as const, appliesTo: ["Deal"] },
   { key: "sys:quantity", name: "Số lượng", type: "Number", section: "details", icon: "#", width: "half" as const, appliesTo: [] as string[] },
   { key: "sys:currency", name: "Currency", type: "Select", section: "details", icon: "$", width: "half" as const, appliesTo: [] as string[] },
   { key: "sys:probability", name: "Win %", type: "Number", section: "details", icon: "%", width: "half" as const, appliesTo: ["Deal"] },

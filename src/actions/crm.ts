@@ -19,6 +19,7 @@ import { duplicateNameMessage, nameKeyChanged, normalizeCustomerName } from "@/l
 import { findCustomerNameConflict, lockCustomerNames } from "@/lib/crm/customer-name-db";
 import { defaultProfileStatusFor } from "@/lib/crm/customer-catalogs-db";
 import { CATALOG_LABELS, CUSTOMER_INDUSTRY_FIELD, CUSTOMER_PROFILE_STATUS_FIELD, type CustomerCatalogKind } from "@/lib/crm/customer-catalog-model";
+import { canonicalDealStage, stagePhaseError } from "@/lib/crm/deal-model";
 import { parseInput } from "@/lib/validations/goal";
 import { asLogValue, CUSTOMER_FIELDS, customerCreateSchema, customerExtrasSchema, customerPatchSchema, toCustomerPatch } from "@/lib/crm/customer-patch";
 import {
@@ -52,6 +53,12 @@ const stagePhase = z.enum(["LEAD", "QUALIFIED", "WON", "LOST"], { error: "Phase 
 const createStageSchema = z.object({ name: stageName, color: stageColor.optional(), phase: stagePhase.optional() });
 const updateStageSchema = z.object({ name: stageName.optional(), color: stageColor.optional(), phase: stagePhase.optional() });
 
+/** Deal Status theo bảng cố định (OGS-60): stage "Cancel" chỉ được phase Lost, "Sign off" chỉ Won… — sai nhóm thì chặn. */
+function assertStagePhase(name: string, phase: string): void {
+  const error = stagePhaseError(name, phase);
+  if (error) throw new ActionError(error);
+}
+
 /** Stage + quyền "pipeline.manage" trên space của nó. Người ngoài space nhận cùng câu với stage không tồn tại. */
 async function loadManagedStage(session: AuthSession, id: unknown): Promise<{ id: string; spaceId: string }> {
   const stageId = assertId(id, "Stage");
@@ -78,9 +85,12 @@ export async function createPipelineStage(data: { name: string; color?: string; 
   const session = await requireAuth();
   const spaceId = await assertSpaceAccess(session, data?.spaceId, "pipeline.manage");
   const d = parseInput(createStageSchema, data);
+  // Stage có tên trong bảng Deal Status cố định (OGS-60): không chọn phase → phase của nhóm; chọn sai nhóm → chặn.
+  const phase = d.phase ?? canonicalDealStage(d.name)?.phase;
+  assertStagePhase(d.name, phase ?? "LEAD");
   const maxOrder = await db.crmPipelineStage.findFirst({ where: { spaceId }, orderBy: { order: "desc" }, select: { order: true } });
   const stage = await db.crmPipelineStage.create({
-    data: { name: d.name, ...(d.color ? { color: d.color } : {}), ...(d.phase ? { phase: d.phase } : {}), spaceId, order: (maxOrder?.order ?? 0) + 1 },
+    data: { name: d.name, ...(d.color ? { color: d.color } : {}), ...(phase ? { phase } : {}), spaceId, order: (maxOrder?.order ?? 0) + 1 },
   });
   revalidatePath(`/spaces/${spaceId}`);
   return stage;
@@ -91,6 +101,10 @@ export async function updatePipelineStage(id: string, data: { name?: string; col
   const session = await requireAuth();
   const current = await loadManagedStage(session, id);
   const d = parseInput(updateStageSchema, data);
+  if (d.name !== undefined || d.phase !== undefined) {
+    const before = await db.crmPipelineStage.findUnique({ where: { id: current.id }, select: { name: true, phase: true } });
+    if (before) assertStagePhase(d.name ?? before.name, d.phase ?? before.phase);
+  }
   const stage = await db.crmPipelineStage.update({
     where: { id: current.id },
     data: {

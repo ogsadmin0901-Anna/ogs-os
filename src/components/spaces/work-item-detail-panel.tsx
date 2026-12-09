@@ -790,7 +790,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
       hasValue: () => true,
     },
     "sys:dealValue": {
-      label: "Doanh thu dự kiến",
+      label: "Giá trị dự kiến",
       render: () => <Input type="number" step="0.01" value={dealValue}
         onChange={(e) => setDealValue(e.target.value)}
         onBlur={(e) => onDealValueChange(e.target.value)}

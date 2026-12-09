@@ -14,13 +14,14 @@ import { getCustomer360, getCustomerDeals } from "@/actions/crm-customer-360";
 import { getCustomerLastInteraction } from "@/actions/crm-customer-overview";
 import { getCustomerTimeline } from "@/actions/crm-customer-timeline";
 import { getCustomerWork } from "@/actions/crm-customer-work";
+import { getCustomerDealTab } from "@/actions/crm-deals";
 import { getWorkItemTypes } from "@/actions/spaces";
 import { CommentsSection } from "@/components/comments-section";
 import { CrmAccessError } from "@/components/crm/crm-access-error";
 import { loadCrmPeople } from "@/components/crm/crm-people";
 import { CustomerActivities } from "@/components/sales/customer/customer-activities";
+import { CustomerDealsTab } from "@/components/crm/deals/customer-deals-tab";
 import { CustomerActivitySections } from "@/components/sales/customer/customer-activity-sections";
-import { CustomerDealsTable } from "@/components/sales/customer/customer-deals-table";
 import { CustomerCardHeader } from "@/components/sales/customer/customer-card-header";
 import { CustomerChangeLog } from "@/components/sales/customer/customer-change-log";
 import { CustomerOverviewPanel, type Loaded } from "@/components/sales/customer/customer-overview-panel";
@@ -103,8 +104,6 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
               members={members}
               summary={summary}
               shell={shell}
-              dealTypeId={dealTypeId}
-              stages={stages}
               customFields={customFields}
               canViewFinance={canViewFinance}
               refNames={shell.leadOptions.sources.map((x) => ({ id: x.id, name: x.name }))}
@@ -166,8 +165,6 @@ interface TabBodyProps {
   members: { id: string; name: string; avatarUrl?: string | null }[];
   summary: Shell["summary"];
   shell: Shell;
-  dealTypeId: string | null;
-  stages: { id: string; name: string }[];
   customFields: Shell["customFields"];
   /** Quyền "Xem hợp đồng & thanh toán khách" — kiểm ở server (getCustomer360). */
   canViewFinance: boolean;
@@ -209,8 +206,6 @@ async function renderTab({
   members,
   summary,
   shell,
-  dealTypeId,
-  stages,
   customFields,
   canViewFinance,
   refNames,
@@ -263,17 +258,18 @@ async function renderTab({
         </div>
       );
     case "deals":
+      // OGS-60: bảng + kanban theo Pipeline Stage, form đủ trường, lý do mất, bàn giao dự án. Lọc ?dealStatus= (OGS-58).
       return (
-        <CustomerDealsTable
+        <CustomerDealsTab
           spaceId={spaceId}
           base={base}
           dealStatus={view.dealStatus}
-          deals={await getCustomerDeals(spaceId, customerId)}
-          createDeal={
-            summary.customerPermissions.createDeal
-              ? { customerId, customerName: summary.customer.name, dealTypeId, stages, members, meId }
-              : undefined
-          }
+          customerId={customerId}
+          customerName={summary.customer.name}
+          data={await getCustomerDealTab(spaceId, customerId)}
+          members={members}
+          meId={meId}
+          today={today}
         />
       );
     case "work":

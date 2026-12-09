@@ -1,5 +1,6 @@
 "use server";
 
+import { DEAL_PIPELINE_STAGES } from "@/lib/crm/deal-model";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -162,18 +163,9 @@ export async function createSpace(data: { name: string; key: string; description
     });
     // Auto-create default pipeline stages
     // Phase: dashboard Khai thác KH tính Q-lead / Win rate theo đây (docs/specs/CRM-lead-dashboard.md mục 5).
-    const stages = [
-      { name: "To Do", color: "#94a3b8", phase: "LEAD" },
-      { name: "Follow up / Demo / Quotation", color: "#3b82f6", phase: "QUALIFIED" },
-      { name: "Deposit", color: "#8b5cf6", phase: "WON" },
-      { name: "Delivery & Installment", color: "#f59e0b", phase: "WON" },
-      { name: "Collection", color: "#ef4444", phase: "WON" },
-      { name: "Purchase Completed", color: "#22c55e", phase: "WON" },
-      { name: "Advisory", color: "#06b6d4", phase: "WON" },
-      { name: "Closed Lost", color: "#64748b", phase: "LOST" },
-    ] as const;
+    // OGS-60: 8 Pipeline Stage cố định của deal (Deal Status Open / Won / Lost theo bảng ánh xạ — src/lib/crm/deal-model.ts).
     await db.crmPipelineStage.createMany({
-      data: stages.map((s, i) => ({ ...s, order: i, spaceId: space.id })),
+      data: DEAL_PIPELINE_STAGES.map((s, i) => ({ name: s.name, color: s.color, phase: s.phase, order: i, spaceId: space.id })),
     });
     await db.crmLeadSource.createMany({ data: defaultLeadSources(space.id) });
     // OGS-57: danh mục Ngành + Trạng thái hồ sơ khách nạp sẵn (spec CRM 10.3).
