@@ -1,10 +1,12 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { LocaleProvider } from "@/components/locale-provider";
 import { MediaOriginProvider } from "@/components/rich-text/media-origin";
 import { BrandingProvider } from "@/components/branding/branding-provider";
 import { getBranding } from "@/lib/branding";
+import { PwaRegister } from "@/components/pwa/pwa-client";
+import { PWA_THEME_COLOR, iosSplashImages } from "@/lib/pwa/pwa-model";
 import "./globals.css";
 
 // Fonts are exposed as CSS variables on <html>; globals.css (@theme) maps them
@@ -31,11 +33,23 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: appName,
     description: "Business Operating System",
+    // PWA (OGS-74): manifest ở src/app/manifest.ts; iPhone đọc thêm các thẻ apple-* (tên app, splash nền xanh theo từng máy).
+    applicationName: appName,
+    appleWebApp: { capable: true, title: appName, statusBarStyle: "default", startupImage: iosSplashImages() },
+    formatDetection: { telephone: false },
     icons: logoUrl
       ? { icon: [{ url: logoUrl }] }
       : { icon: [{ url: "/favicon.ico", sizes: "any" }, { url: "/icon.png", type: "image/png" }] },
   };
 }
+
+// viewport-fit=cover: nội dung tràn tới mép màn iPhone, khung tự chừa vùng tai thỏ / thanh home (env(safe-area-inset-*)).
+export const viewport: Viewport = {
+  themeColor: PWA_THEME_COLOR,
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export default async function RootLayout({
   children,
@@ -60,6 +74,7 @@ export default async function RootLayout({
             </MediaOriginProvider>
           </BrandingProvider>
           <Toaster />
+          <PwaRegister />
         </LocaleProvider>
       </body>
     </html>

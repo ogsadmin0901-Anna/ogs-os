@@ -835,7 +835,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
       case "points": return (
         <td key={colKey} className={editCell} onClick={startEdit("pts")}>
           {editingCell === `${item.id}-pts` ? (
-            <input type="number" autoFocus defaultValue={item.points}
+            <input type="number" inputMode="decimal" autoFocus defaultValue={item.points}
               className="w-full h-6 rounded border border-blue-400 bg-white px-1.5 text-[12px] focus:outline-none focus:ring-1 focus:ring-blue-400"
               onBlur={(e) => handleEdit(item.id, "points", e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") handleEdit(item.id, "points", (e.target as HTMLInputElement).value); if (e.key === "Escape") setEditingCell(null); }} />
@@ -845,7 +845,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
       case "estimate": return (
         <td key={colKey} className={editCell} onClick={startEdit("est")}>
           {editingCell === `${item.id}-est` ? (
-            <input type="number" step="0.5" autoFocus defaultValue={item.estimate ?? ""}
+            <input type="number" inputMode="decimal" step="0.5" autoFocus defaultValue={item.estimate ?? ""}
               className="w-full h-6 rounded border border-blue-400 bg-white px-1.5 text-[12px] focus:outline-none focus:ring-1 focus:ring-blue-400"
               onBlur={(e) => handleEdit(item.id, "estimate", e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") handleEdit(item.id, "estimate", (e.target as HTMLInputElement).value); if (e.key === "Escape") setEditingCell(null); }} />

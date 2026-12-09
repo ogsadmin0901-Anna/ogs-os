@@ -7,6 +7,8 @@ import { useBranding } from "@/components/branding/branding-provider";
 import { PageFooter } from "@/components/os/os-ui";
 import { RouteBanner } from "@/components/os/route-banner";
 import { bannerFor, type ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { InstallAppCard } from "@/components/pwa/pwa-client";
+import { cn } from "@/lib/utils";
 
 /** Breadcrumb đọc useSearchParams (?from=, bộ lọc danh sách — OGS-63) → bọc Suspense để trang tĩnh không bị kéo sang render ở client. */
 function Breadcrumb() {
@@ -40,8 +42,12 @@ function StaticBanner({ eyebrow, title }: { eyebrow: string; title: string }) {
   );
 }
 
-// Trang bảng rộng (tab Feedback của space): bỏ giới hạn max-w-7xl để bảng nhiều cột bung hết màn hình.
+// Trang bảng rộng (tab Feedback của space): bỏ giới hạn chiều rộng để bảng nhiều cột bung hết màn hình.
 const FULL_WIDTH = /^\/spaces\/[^/]+\/feedback\/?$/;
+
+// Lề: điện thoại chừa đáy cho nút tạo nhanh tròn nổi (56px + 16px) để nút không đè nội dung cuối trang (OGS-74).
+// Chiều rộng tối đa --os-content-max (globals.css): màn ≥ 1600px nội dung không dàn trải hết ngang.
+const PAD = "px-4 pt-3 pb-24 md:px-6 md:pb-0";
 
 /**
  * Vùng nội dung của khung (Mockup V3 — OGS-71): nền xám xanh, lề 24px, breadcrumb "OGS OS › …" cách header 12px, banner xanh
@@ -61,7 +67,8 @@ export function MainContent({ children, spaces }: { children: React.ReactNode; s
     );
   }
   return (
-    <div className={FULL_WIDTH.test(pathname) ? "px-4 pt-3 md:px-6" : "mx-auto max-w-7xl px-4 pt-3 md:px-6"}>
+    <div className={cn(PAD, !FULL_WIDTH.test(pathname) && "mx-auto max-w-[var(--os-content-max)]")}>
+      <InstallAppCard />
       <Breadcrumb />
       <Banner spaces={spaces} />
       {children}

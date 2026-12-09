@@ -199,7 +199,7 @@ export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, 
                     {/* Estimate */}
                     <td className="px-2 py-2">
                       {editingField === `sub-${sub.id}-est` ? (
-                        <input type="number" step="0.5" autoFocus defaultValue={sub.estimate ?? ""}
+                        <input type="number" inputMode="decimal" step="0.5" autoFocus defaultValue={sub.estimate ?? ""}
                           className="w-full h-6 rounded border border-blue-400 bg-white px-1 text-[11px] focus:outline-none"
                           onBlur={(e) => handleEdit(sub.id, "estimate", e.target.value)}
                           onKeyDown={(e) => { if (e.key === "Enter") handleEdit(sub.id, "estimate", (e.target as HTMLInputElement).value); if (e.key === "Escape") setEditingField(null); }} />

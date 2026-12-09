@@ -755,7 +755,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
     },
     "sys:estimate": {
       label: "Estimate (hours)",
-      render: () => <Input type="number" step="0.5" value={estimate} onChange={(e) => setEstimate(e.target.value)} className="h-9 text-[13px]" placeholder="0" />,
+      render: () => <Input type="number" inputMode="decimal" step="0.5" value={estimate} onChange={(e) => setEstimate(e.target.value)} className="h-9 text-[13px]" placeholder="0" />,
       hasValue: () => !!estimate && estimate !== "0",
     },
     "sys:points": {
@@ -825,7 +825,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
     },
     "sys:dealValue": {
       label: "Giá trị dự kiến",
-      render: () => <Input type="number" step="0.01" value={dealValue}
+      render: () => <Input type="number" inputMode="decimal" step="0.01" value={dealValue}
         onChange={(e) => setDealValue(e.target.value)}
         onBlur={(e) => onDealValueChange(e.target.value)}
         className="h-9 text-[13px]" placeholder="0" />,
@@ -833,7 +833,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
     },
     "sys:probability": {
       label: "Win %",
-      render: () => <Input type="number" min="0" max="100" value={probability}
+      render: () => <Input type="number" inputMode="decimal" min="0" max="100" value={probability}
         onChange={(e) => setProbability(e.target.value)}
         onBlur={(e) => onProbabilityChange(e.target.value)}
         className="h-9 text-[13px]" placeholder="50" />,
@@ -899,7 +899,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div className="space-y-1">
                 <Label className="text-[12px] font-medium text-slate-500">Logged (hours)</Label>
-                <Input type="number" step="0.5" value={timeSpent} onChange={(e) => {
+                <Input type="number" inputMode="decimal" step="0.5" value={timeSpent} onChange={(e) => {
                   const v = e.target.value;
                   setTimeSpent(v);
                   const newSpent = parseFloat(v) || 0;
@@ -908,7 +908,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
               </div>
               <div className="space-y-1">
                 <Label className="text-[12px] font-medium text-slate-500">Remaining (hours)</Label>
-                <Input type="number" step="0.5" value={timeRemaining === "" ? rem.toString() : timeRemaining} onChange={(e) => setTimeRemaining(e.target.value)} className="h-9 text-[13px] !bg-white !border-slate-200" placeholder="0" />
+                <Input type="number" inputMode="decimal" step="0.5" value={timeRemaining === "" ? rem.toString() : timeRemaining} onChange={(e) => setTimeRemaining(e.target.value)} className="h-9 text-[13px] !bg-white !border-slate-200" placeholder="0" />
               </div>
             </div>
           </div>

@@ -49,5 +49,8 @@ export const config = {
   // icon-192.png: public app logo used as the desktop-notification icon (the OS may fetch it without the session).
   // agents/: ảnh đại diện tĩnh của các bot agent (public/agents/*.svg) — cũng có thể hiện trong thông báo máy, không cần phiên.
   // icon.png / apple-icon.png (src/app — icon tab / màn hình chính) + brand/ (logo Ogs OS, public/brand/): trang đăng nhập cần khi chưa có phiên.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|icon-192.png|agents/|brand/).*)"],
+  // PWA (OGS-74): manifest, service worker, trang "Không có kết nối", icon + splash cài app — trình duyệt tải không kèm phiên.
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|icon-192.png|agents/|brand/|manifest.webmanifest|sw.js|offline.html|pwa-192.png|pwa-512.png|pwa-maskable-512.png|pwa-splash).*)",
+  ],
 };

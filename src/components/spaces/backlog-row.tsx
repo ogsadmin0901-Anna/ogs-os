@@ -347,7 +347,7 @@ export const BacklogRow = memo(function BacklogRow({
         {/* Estimate — only for non-Deal types */}
         {!isDeal && (
           editField === "est" ? (
-            <input type="number" step="0.5" autoFocus defaultValue={story.estimate ?? ""} className="shrink-0 w-[40px] h-5 rounded border border-blue-400 bg-white px-1 text-right text-[11px] text-slate-700 focus:outline-none hidden sm:inline-flex"
+            <input type="number" inputMode="decimal" step="0.5" autoFocus defaultValue={story.estimate ?? ""} className="shrink-0 w-[40px] h-5 rounded border border-blue-400 bg-white px-1 text-right text-[11px] text-slate-700 focus:outline-none hidden sm:inline-flex"
               onBlur={(e) => handleEdit("estimate", e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") handleEdit("estimate", (e.target as HTMLInputElement).value); if (e.key === "Escape") setEditField(null); }} />
           ) : (
@@ -533,7 +533,7 @@ export const BacklogRow = memo(function BacklogRow({
 
                 {/* Subtask estimate */}
                 {editField === `sub-${sub.id}-est` ? (
-                  <input type="number" step="0.5" autoFocus defaultValue={sub.estimate ?? ""} className="shrink-0 w-[40px] h-5 rounded border border-blue-400 bg-white px-1 text-right text-[11px] focus:outline-none hidden sm:inline-flex"
+                  <input type="number" inputMode="decimal" step="0.5" autoFocus defaultValue={sub.estimate ?? ""} className="shrink-0 w-[40px] h-5 rounded border border-blue-400 bg-white px-1 text-right text-[11px] focus:outline-none hidden sm:inline-flex"
                     onBlur={(e) => handleSubtaskEdit(sub.id, "estimate", e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") handleSubtaskEdit(sub.id, "estimate", (e.target as HTMLInputElement).value); if (e.key === "Escape") setEditField(null); }} />
                 ) : (

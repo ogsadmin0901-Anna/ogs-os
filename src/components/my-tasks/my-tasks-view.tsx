@@ -10,6 +10,7 @@ import type { TaskStatusChange } from "@/components/spaces/calendar/use-task-det
 import { QuickCreateDialog } from "@/components/quick-create/quick-create-button";
 import { STATUS_LABEL } from "./my-work-format";
 import {
+  entryKey,
   DEFAULT_FILTERS,
   MY_TASKS_PREFS_KEY,
   cardCounts,
@@ -28,6 +29,8 @@ import { MyTasksSide } from "./my-tasks-side";
 import { MyTasksTable } from "./my-tasks-table";
 import { RecentlyCompleted } from "./recently-completed";
 import { ScreenEmpty, ScreenError, ScreenLoading, ScreenNoResults } from "@/components/screen-state";
+import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
+import { PULL_REFRESH_EVENT } from "@/lib/app-shell/shell-ux-model";
 
 // Tab "My Tasks" của Calendar (?view=tasks, client — OGS-56): 3 thẻ đếm (bấm = lọc, bấm lại = bỏ lọc) · phạm vi xem (Của tôi / Team /
 // Toàn công ty — theo tài khoản, server kiểm quyền) · bộ lọc Hạn / Dự án / Khách hàng / Trạng thái · bảng việc xếp theo hạn · cột phải
@@ -85,6 +88,10 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
   const [card, setCard] = useState<MyWorkCard | null>(null);
   const [load, setLoad] = useState<LoadState>({ status: "ready" });
   const [opened, setOpened] = useState<MyWorkEntry | null>(null);
+  /** Mở từ thao tác vuốt trái (điện thoại) → panel cuộn tới phần đổi trạng thái. */
+  const [focusStatus, setFocusStatus] = useState(false);
+  // Máy tính: panel chi tiết gắn bên phải (2 cột) → tạm ẩn cột phải (lịch hôm nay / hạn 7 ngày) cho bảng đủ rộng.
+  const wide = useMediaQuery("(min-width: 1024px)", false);
   const [creating, setCreating] = useState(false);
   const requestRef = useRef(0);
 
@@ -146,6 +153,21 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
   const upcoming = useMemo(() => upcomingDeadlines(data.entries, data.today), [data.entries, data.today]);
 
   const closeDrawer = useCallback(() => setOpened(null), []);
+  const openEntry = useCallback((entry: MyWorkEntry) => {
+    setFocusStatus(false);
+    setOpened(entry);
+  }, []);
+  const openStatus = useCallback((entry: MyWorkEntry) => {
+    setFocusStatus(true);
+    setOpened(entry);
+  }, []);
+
+  // Kéo xuống để làm mới (điện thoại — OGS-74): tải lại danh sách, giữ danh sách đang hiện trong lúc tải.
+  useEffect(() => {
+    const onPull = () => fetchScope(scope, true);
+    window.addEventListener(PULL_REFRESH_EVENT, onPull);
+    return () => window.removeEventListener(PULL_REFRESH_EVENT, onPull);
+  }, [fetchScope, scope]);
 
   const onChanged = useCallback(
     (entry: MyWorkEntry, change: TaskStatusChange) => {
@@ -165,7 +187,18 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
   else if (load.status === "error") list = <ScreenError title="Không tải được danh sách việc" message={load.message} onRetry={() => fetchScope(scope)} />;
   else if (data.entries.length === 0) list = <EmptyState onCreate={() => setCreating(true)} />;
   else if (rows.length === 0) list = <ScreenNoResults title="Không có việc nào khớp bộ lọc" hint="Bỏ chọn thẻ hoặc đổi bộ lọc để xem thêm việc." onClear={clearAll} />;
-  else list = <MyTasksTable entries={rows} today={data.today} showAssignee={data.scope !== "mine"} onOpen={setOpened} />;
+  else
+    list = (
+      <MyTasksTable
+        entries={rows}
+        today={data.today}
+        showAssignee={data.scope !== "mine"}
+        onOpen={openEntry}
+        onStatus={openStatus}
+        activeKey={opened ? entryKey(opened) : null}
+      />
+    );
+  const docked = wide && opened !== null;
 
   return (
     <div className="space-y-5 animate-fade-in">
@@ -180,7 +213,7 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
         load={load.status}
       />
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className={docked ? "grid grid-cols-1 gap-5" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]"}>
         <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <MyTasksFilters entries={data.entries} filters={filters} onChange={changeFilters} />
@@ -200,10 +233,10 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
             <RecentlyCompleted tasks={data.recentlyDone} />
           )}
         </div>
-        <MyTasksSide side={side} today={data.today} upcoming={upcoming} load={load.status} onOpen={setOpened} />
+        {!docked && <MyTasksSide side={side} today={data.today} upcoming={upcoming} load={load.status} onOpen={openEntry} />}
       </div>
 
-      <MyTaskDrawer entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} />
+      <MyTaskDrawer entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} focusStatus={focusStatus} />
       {creating && <QuickCreateDialog onClose={() => setCreating(false)} onCreated={onCreated} />}
     </div>
   );

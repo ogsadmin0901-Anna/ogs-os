@@ -26,7 +26,7 @@ test("isNetworkError: câu mất mạng của Chrome / Firefox / Safari → true
   assert.equal(isNetworkError(null), false);
 });
 
-test("actionErrorMessage: lỗi mạng → câu dự phòng tiếng Việt, không lộ 'Failed to fetch'", () => {
-  assert.equal(actionErrorMessage(new TypeError("Failed to fetch"), "Mất kết nối — thử lại"), "Mất kết nối — thử lại");
+test("actionErrorMessage: lỗi mạng → 'Không có kết nối, thử lại' (OGS-74), không lộ 'Failed to fetch'", () => {
+  assert.equal(actionErrorMessage(new TypeError("Failed to fetch"), "Mất kết nối — thử lại"), "Không có kết nối, thử lại");
   assert.equal(actionErrorMessage(new ActionError("Bạn không có quyền sửa khách này"), "x"), "Bạn không có quyền sửa khách này");
 });

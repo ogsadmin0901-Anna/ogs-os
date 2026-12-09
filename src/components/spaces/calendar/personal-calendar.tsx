@@ -51,7 +51,8 @@ interface PersonalCalendarProps {
  * tối thiểu → mở chi tiết thì khung cao thêm, trang cuộn, lưới KHÔNG bị ép (owner 2026-10-27: "mở hết ra
  * thì calendar còn có 1 xíu"). Ngoài khung: topbar + breadcrumb + tiêu đề trang + lề (mobile: + thanh điều hướng dưới).
  */
-const OUTSIDE_SHELL_PX = { mobile: 236, desktop: 196 } as const;
+// OGS-74: điện thoại bỏ dòng ô tìm dưới thanh trên (−48px) nhưng có thanh đáy 5 mục (+60px) → 248.
+const OUTSIDE_SHELL_PX = { mobile: 248, desktop: 196 } as const;
 /** Desktop luôn thấy ≥ 12 tiếng (owner 2026-10-27: "hiện 12 tiếng, 6 tiếng còn ít quá") + tiêu đề ngày + dòng hạn chót. */
 const VISIBLE_HOURS = 12;
 const GRID_HEADER_PX = 130;

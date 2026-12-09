@@ -49,6 +49,9 @@ export function isActionError(err: unknown): boolean {
   return typeof digest === "string" && digest.startsWith(PREFIX);
 }
 
+/** Câu báo mất mạng chung (OGS-74 / UX-05) — form giữ nguyên chữ đã nhập, bấm gửi lại là gửi 1 lần. */
+export const NETWORK_ERROR_MESSAGE = "Không có kết nối, thử lại";
+
 // Câu trình duyệt báo khi không gọi được server (mất mạng, server sập giữa chừng): Chrome / Edge, Firefox, Safari.
 const NETWORK_ERROR_HINTS = ["failed to fetch", "networkerror", "load failed", "network request failed", "fetch failed"];
 
@@ -68,8 +71,9 @@ export function isNetworkError(err: unknown): boolean {
 export function actionErrorMessage(err: unknown, fallback: string = DEFAULT_FALLBACK): string {
   if (typeof err === "string") return err || fallback;
   if (!err || typeof err !== "object") return fallback;
-  // Lỗi mạng: câu tiếng Anh của trình duyệt ("Failed to fetch") không lọt ra màn hình — dùng câu dự phòng tiếng Việt.
-  if (isNetworkError(err)) return fallback;
+  // Lỗi mạng: câu tiếng Anh của trình duyệt ("Failed to fetch") không lọt ra màn hình — câu chung "Không có kết nối, thử lại"
+  // (OGS-74 / UX-05) để mọi màn báo mất mạng giống nhau.
+  if (isNetworkError(err)) return NETWORK_ERROR_MESSAGE;
   const digest = (err as { digest?: unknown }).digest;
   if (typeof digest === "string" && digest.startsWith(PREFIX)) {
     try {

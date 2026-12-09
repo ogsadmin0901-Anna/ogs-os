@@ -1,7 +1,6 @@
 "use client";
 
 import { isClosedStatus } from "@/lib/work-item-status";
-import type { MouseEvent as ReactMouseEvent } from "react";
 import { WORK_ITEM_STATUS_BADGE } from "@/lib/constants";
 import type { Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry } from "@/lib/my-work-types";
@@ -11,6 +10,8 @@ import { WorkStageChip } from "@/components/spaces/work-stage-chip";
 import { deadlineBucket } from "./my-work-groups";
 import { PRIORITY_LABEL, STATUS_LABEL, deadlineHint, deadlineText } from "./my-work-format";
 import { entryKey } from "./my-work-cards-model";
+import { DataTable, type DataColumn } from "@/components/os/data-table";
+import { PRIORITY_ORDER } from "./my-work-format";
 
 // Bảng việc của tab My Tasks (OGS-56): Tên việc · Dự án · Khách hàng · Hạn · Ưu tiên · Trạng thái. Chỉ hiện TÊN — không hiện mã việc /
 // dự án / khách hàng. Ô trống hiện "—". Bấm tên (hoặc cả dòng) → drawer chi tiết việc như trước. Màn hẹp: bảng cuộn ngang.
@@ -84,78 +85,118 @@ interface TableProps {
   /** Phạm vi Team / Toàn công ty: nhắc người được giao dưới tên việc. */
   showAssignee: boolean;
   onOpen: (entry: MyWorkEntry) => void;
+  /** Việc đang mở trong panel chi tiết (tô dòng). */
+  activeKey?: string | null;
+  /** Vuốt thẻ sang trái (điện thoại): mở tới phần đổi trạng thái. */
+  onStatus?: (entry: MyWorkEntry) => void;
 }
 
-export function MyTasksTable({ entries, today, showAssignee, onOpen }: TableProps) {
-  // Bấm vào dòng (chuột) = mở drawer; nút bên trong tự xử lý.
-  const openFromRow = (e: ReactMouseEvent<HTMLTableRowElement>, entry: MyWorkEntry) => {
-    if (!(e.target as Element).closest("button, a")) onOpen(entry);
-  };
+function StatusCell({ entry }: { entry: MyWorkEntry }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]">
-      <table className="w-full min-w-[880px] table-fixed text-[13px]">
-        <colgroup>
-          <col />
-          <col className="w-[150px]" />
-          <col className="w-[150px]" />
-          <col className="w-[84px]" />
-          <col className="w-[112px]" />
-          <col className="w-[132px]" />
-        </colgroup>
-        <thead>
-          <tr className="border-b border-slate-200 bg-slate-50/70 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            <th scope="col" className="px-4 py-2">Tên việc</th>
-            <th scope="col" className="px-3 py-2">Dự án</th>
-            <th scope="col" className="px-3 py-2">Khách hàng</th>
-            <th scope="col" className="px-3 py-2">Hạn</th>
-            <th scope="col" className="px-3 py-2">Ưu tiên</th>
-            <th scope="col" className="px-3 py-2">Trạng thái</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {entries.map((entry) => (
-            <tr
-              key={entryKey(entry)}
-              data-my-task={entry.kind}
-              data-task-id={entry.id}
-              onClick={(e) => openFromRow(e, entry)}
-              className="group cursor-pointer align-top transition-colors hover:bg-slate-50/80"
-            >
-              <td className="px-4 py-2.5">
-                <NameCell entry={entry} showAssignee={showAssignee} onOpen={onOpen} />
-              </td>
-              <td className="truncate px-3 py-2.5 text-slate-600" title={entry.project?.name}>
-                {entry.project ? entry.project.name : <Empty label="Không thuộc dự án" />}
-              </td>
-              <td className="truncate px-3 py-2.5 text-slate-600" title={entry.customer?.name}>
-                {entry.customer ? entry.customer.name : <Empty label="Không có khách hàng" />}
-              </td>
-              <td className="px-3 py-2.5">
-                <DeadlineCell entry={entry} today={today} />
-              </td>
-              <td className="px-3 py-2.5">
-                <span className="inline-flex items-center gap-1.5" title={`Ưu tiên: ${PRIORITY_LABEL[entry.priority]}`}>
-                  <PriorityGlyph priority={entry.priority} />
-                  <span className="text-[12px] text-slate-600" aria-hidden>
-                    {PRIORITY_LABEL[entry.priority]}
-                  </span>
-                </span>
-              </td>
-              <td className="px-3 py-2.5">
-                <span className="flex flex-wrap items-center gap-1">
-                  <span
-                    data-my-task-status
-                    className={`inline-flex w-fit items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${WORK_ITEM_STATUS_BADGE[entry.status] ?? ""}`}
-                  >
-                    {STATUS_LABEL[entry.status]}
-                  </span>
-                  <WorkStageChip stage={entry.workStage} />
-                </span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <span className="flex flex-wrap items-center gap-1">
+      <span
+        data-my-task-status
+        className={`inline-flex w-fit items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${WORK_ITEM_STATUS_BADGE[entry.status] ?? ""}`}
+      >
+        {STATUS_LABEL[entry.status]}
+      </span>
+      <WorkStageChip stage={entry.workStage} />
+    </span>
+  );
+}
+
+/**
+ * Bảng việc (OGS-56) trên khung DataTable (OGS-74): bấm tiêu đề để sắp xếp (mặc định: theo hạn — thứ tự server), header + cột Tên
+ * cố định khi cuộn, chọn cột hiển thị, ↑ ↓ + Enter mở panel. Điện thoại: thẻ (tên đậm · dự án · khách · hạn · chip trạng thái),
+ * bấm thẻ mở chi tiết, vuốt trái = đổi trạng thái, vuốt phải = mở.
+ */
+export function MyTasksTable({ entries, today, showAssignee, onOpen, activeKey = null, onStatus }: TableProps) {
+  const columns: DataColumn<MyWorkEntry>[] = [
+    {
+      key: "name",
+      header: "Tên việc",
+      mobile: "title",
+      sortValue: (e) => e.title,
+      cell: (e) => <NameCell entry={e} showAssignee={showAssignee} onOpen={onOpen} />,
+      mobileCell: (e) => (
+        <span className="flex min-w-0 items-start gap-2">
+          <span className="mt-0.5 flex h-4 shrink-0 items-center">
+            <CalendarItemIcon kind={e.kind} type={e.kind === "item" ? e.type : null} size={15} />
+          </span>
+          <span className="min-w-0">
+            {e.title}
+            {e.waitingForMe && <span className="ml-1.5 align-middle text-[12px] font-semibold text-blue-700">· Chờ tôi duyệt</span>}
+            {showAssignee && <span className="block text-[13px] font-normal text-slate-600">{e.assignee ? `Giao cho ${e.assignee.name}` : "Chưa giao"}</span>}
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: "project",
+      header: "Dự án",
+      width: "w-[150px]",
+      className: "truncate",
+      sortValue: (e) => e.project?.name ?? null,
+      cell: (e) => (e.project ? <span title={e.project.name}>{e.project.name}</span> : <Empty label="Không thuộc dự án" />),
+      mobileCell: (e) => (e.project ? e.project.name : null),
+    },
+    {
+      key: "customer",
+      header: "Khách hàng",
+      width: "w-[150px]",
+      className: "truncate",
+      sortValue: (e) => e.customer?.name ?? null,
+      cell: (e) => (e.customer ? <span title={e.customer.name}>{e.customer.name}</span> : <Empty label="Không có khách hàng" />),
+      mobileCell: (e) => (e.customer ? e.customer.name : null),
+    },
+    {
+      key: "deadline",
+      header: "Hạn",
+      width: "w-[96px]",
+      sortValue: (e) => e.deadline ?? null,
+      cell: (e) => <DeadlineCell entry={e} today={today} />,
+    },
+    {
+      key: "priority",
+      header: "Ưu tiên",
+      width: "w-[112px]",
+      mobile: "hide",
+      sortValue: (e) => PRIORITY_ORDER[e.priority],
+      cell: (e) => (
+        <span className="inline-flex items-center gap-1.5" title={`Ưu tiên: ${PRIORITY_LABEL[e.priority]}`}>
+          <PriorityGlyph priority={e.priority} />
+          <span className="text-[12px] text-slate-600" aria-hidden>
+            {PRIORITY_LABEL[e.priority]}
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Trạng thái",
+      width: "w-[132px]",
+      mobile: "status",
+      sortValue: (e) => STATUS_LABEL[e.status],
+      cell: (e) => <StatusCell entry={e} />,
+    },
+  ];
+
+  return (
+    <DataTable
+      id="my-tasks"
+      ariaLabel="Danh sách việc"
+      columns={columns}
+      rows={entries}
+      rowKey={entryKey}
+      onOpen={onOpen}
+      activeKey={activeKey}
+      keyboard
+      columnPicker
+      minWidth="min-w-[760px] table-fixed"
+      openLabel="Mở chi tiết việc"
+      rowData={(e) => ({ "data-my-task": e.kind, "data-task-id": e.id })}
+      swipeLeft={onStatus ? { label: "Đổi trạng thái", onAction: onStatus, tone: "accent" } : undefined}
+      swipeRight={{ label: "Mở", onAction: onOpen }}
+    />
   );
 }

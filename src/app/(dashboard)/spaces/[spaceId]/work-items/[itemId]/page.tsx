@@ -48,10 +48,10 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-1.5 text-[13px] text-slate-500">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[14px] text-slate-600 md:text-[13px]">
         <Link
           href={`/spaces/${spaceId}`}
-          className="inline-flex items-center gap-1.5 font-medium text-slate-600 transition-colors hover:text-blue-600"
+          className="inline-flex min-h-11 items-center gap-1.5 font-medium text-slate-600 transition-colors hover:text-blue-600 md:min-h-0"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M19 12H5M12 19l-7-7 7-7" />
@@ -66,7 +66,7 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
           </>
         )}
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm">
         <WorkItemDetailPanel
           item={item as unknown as Parameters<typeof WorkItemDetailPanel>[0]["item"]}
           members={memberList}
@@ -82,7 +82,7 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
         />
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-5">
+      <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
         <WorkItemSpec workItemId={itemId} spaceId={spaceId} initialHtml={specHtml} />
       </div>
     </div>

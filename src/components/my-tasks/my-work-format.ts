@@ -43,6 +43,9 @@ export const PRIORITY_LABEL: Record<Priority, string> = {
   LOW: "Thấp",
 };
 
+/** Thứ tự ưu tiên khi sắp xếp cột (Khẩn cấp trước) — bảng việc (OGS-74). */
+export const PRIORITY_ORDER: Record<Priority, number> = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+
 const daysBetween = (from: Ymd, to: Ymd) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
 
 /** "còn 2 ngày" · "hôm nay" · "quá hạn 3 ngày". */

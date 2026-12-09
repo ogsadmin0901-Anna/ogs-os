@@ -1,22 +1,43 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronUp, LogOut, Plus, UserRound } from "lucide-react";
+import {
+  Building2,
+  ChevronUp,
+  Database,
+  FolderKanban,
+  LayoutDashboard,
+  ListChecks,
+  LogOut,
+  MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  ShoppingBag,
+  UserCog,
+  UserRound,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { BrandMark, useBranding } from "@/components/branding/branding-provider";
 import { useChatUnreadCounts } from "@/components/chat/realtime-chat-provider";
 import { MenuIcon } from "@/components/menu/menu-icon";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { activeAppNavKey, type AppNavKey, type ShellSpace } from "@/lib/app-shell/app-nav-model";
 import { activeMenuHref, type ResolvedMenuSection } from "@/lib/menu/menu-layout";
+import { SIDEBAR_COLLAPSED_KEY, parseSidebarCollapsed } from "@/lib/app-shell/shell-ux-model";
+import { OsTooltip } from "@/components/ui/os-tooltip";
 import { cn } from "@/lib/utils";
 
 // Sidebar chính theo Mockup V3 (OGS-71): logo + "ĐIỀU HƯỚNG" + Việc của tôi + 01–09 (cố định thứ tự, ẩn theo quyền), đáy là
 // avatar + tên + vai trò. Bấm avatar → menu người dùng chứa các trang cũ không nằm trong 01–09 (Calendar, Goals, Workflow,
 // Quality, Agent, Users, Roles, Cài đặt…) theo đúng quyền / bố cục menu cũ (QMSDEV-14), danh sách space, Hồ sơ, Đăng xuất.
 // Kênh chat + tin nhắn riêng đã chuyển vào trang 09 Chat (src/components/chat/chat-channel-nav.tsx).
-// Dùng chung cho desktop (cố định 240px) và menu ☰ trượt trên mobile (src/components/mobile-nav.tsx).
+// Dùng chung cho desktop (cố định 240px) và menu "Thêm" trượt trên điện thoại (src/components/mobile-nav.tsx).
+// OGS-74: máy tính (≥ 1024px) thu gọn được thành cột icon 64px (nhớ trên máy — localStorage); tablet (768–1023px) luôn là cột icon.
 
 export interface ShellNavItem {
   key: AppNavKey;
@@ -39,10 +60,84 @@ export interface AppShellProps {
   signOutAction: () => Promise<void>;
 }
 
+/**
+ * Cách hiện sidebar: "expanded" = đầy đủ 240px (menu Thêm trên điện thoại); "auto" = tablet cột icon, máy tính đầy đủ;
+ * "collapsed" = cột icon ở mọi cỡ màn (người dùng bấm thu gọn).
+ */
+export type SidebarMode = "expanded" | "auto" | "collapsed";
+
+type SidebarExtra = { onNavigate?: () => void; className?: string; mode?: SidebarMode; onToggleCollapsed?: () => void };
+
 /** Bản đọc ?view= trên URL (Việc của tôi = /calendar?view=tasks). Layout bọc Suspense, fallback là AppSidebar search="". */
-export function AppSidebarLive(props: AppShellProps & { onNavigate?: () => void; className?: string }) {
+export function AppSidebarLive(props: AppShellProps & SidebarExtra) {
   const search = useSearchParams()?.toString() ?? "";
   return <AppSidebar {...props} search={search} />;
+}
+
+const collapseListeners = new Set<() => void>();
+function subscribeCollapsed(cb: () => void) {
+  collapseListeners.add(cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    collapseListeners.delete(cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+function readCollapsed(): boolean {
+  try {
+    return parseSidebarCollapsed(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY));
+  } catch {
+    return false;
+  }
+}
+
+/** Sidebar cố định của máy tính / tablet: nhớ thu gọn trên máy này. */
+export function DesktopSidebar(shell: AppShellProps) {
+  const collapsed = useSyncExternalStore(subscribeCollapsed, readCollapsed, () => false);
+  const toggle = useCallback(() => {
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, readCollapsed() ? "0" : "1");
+    } catch {
+      // Chặn lưu (chế độ riêng tư) → bỏ qua.
+    }
+    collapseListeners.forEach((l) => l());
+  }, []);
+  const mode: SidebarMode = collapsed ? "collapsed" : "auto";
+  return (
+    <Suspense fallback={<AppSidebar {...shell} search="" mode={mode} onToggleCollapsed={toggle} />}>
+      <AppSidebarLive {...shell} mode={mode} onToggleCollapsed={toggle} />
+    </Suspense>
+  );
+}
+
+/** Class theo cách hiện: phần chỉ có khi đầy đủ (chữ) / chỉ khi là cột icon. */
+function modeClasses(mode: SidebarMode) {
+  if (mode === "expanded") return { full: "", width: "w-60" };
+  if (mode === "collapsed") return { full: "hidden", width: "w-16" };
+  return { full: "hidden lg:block", width: "w-16 lg:w-60" };
+}
+
+const NAV_ICON: Record<AppNavKey, LucideIcon> = {
+  "my-work": ListChecks,
+  crm: Users,
+  projects: FolderKanban,
+  ceo: LayoutDashboard,
+  commerce: ShoppingBag,
+  finance: Wallet,
+  hr: UserCog,
+  "data-hub": Database,
+  "company-hub": Building2,
+  chat: MessageSquare,
+};
+
+/** Chú thích khi rê chuột vào icon (chỉ khi đang là cột icon). */
+function IconTip({ label, children, mode }: { label: string; children: React.ReactElement<Record<string, unknown>>; mode: SidebarMode }) {
+  if (mode === "expanded") return children;
+  return (
+    <OsTooltip label={label} side="right" media={mode === "auto" ? "(max-width: 1023px)" : undefined}>
+      {children}
+    </OsTooltip>
+  );
 }
 
 export function AppSidebar({
@@ -56,52 +151,97 @@ export function AppSidebar({
   search,
   onNavigate,
   className,
-}: AppShellProps & { search: string; onNavigate?: () => void; className?: string }) {
+  mode = "expanded",
+  onToggleCollapsed,
+}: AppShellProps & SidebarExtra & { search: string }) {
   const pathname = usePathname();
   const branding = useBranding();
   const unread = useChatUnreadCounts(chatUnread);
   const totalUnread = Object.values(unread).reduce((s, n) => s + n, 0);
   const active = activeAppNavKey(pathname, search, spaces);
+  const mc = modeClasses(mode);
+  const collapsed = mode === "collapsed";
 
   return (
-    <aside className={cn("relative flex h-full w-60 shrink-0 flex-col bg-[#1E3A2B] text-white", className)}>
-      <Link href="/" onClick={onNavigate} className="flex items-center gap-2.5 px-4 pt-4">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white">
-          <BrandMark src={branding.logoUrl} size={26} priority />
-        </span>
-        <span className="min-w-0">
-          <span className="block truncate text-[15px] font-bold leading-tight text-white">{branding.appName}</span>
-          <span className="block truncate text-[11px] leading-tight text-white/60">Không gian làm việc</span>
-        </span>
-      </Link>
+    <aside
+      data-sidebar-mode={mode}
+      className={cn("relative flex h-full shrink-0 flex-col bg-[#1E3A2B] text-white transition-[width] duration-200", mc.width, className)}
+    >
+      <div className="flex items-center gap-1 px-3 pt-4">
+        <Link href="/" onClick={onNavigate} aria-label={branding.appName} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white">
+            <BrandMark src={branding.logoUrl} size={26} priority />
+          </span>
+          <span className={cn("min-w-0", mc.full)}>
+            <span className="block truncate text-[15px] font-bold leading-tight text-white">{branding.appName}</span>
+            <span className="block truncate text-[11px] leading-tight text-white/70">Không gian làm việc</span>
+          </span>
+        </Link>
+        {onToggleCollapsed && !collapsed && (
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-label="Thu gọn menu"
+            title="Thu gọn menu"
+            className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 lg:flex"
+          >
+            <PanelLeftClose size={16} aria-hidden />
+          </button>
+        )}
+      </div>
+      {onToggleCollapsed && collapsed && (
+        <div className="hidden justify-center pt-2 lg:flex">
+          <IconTip label="Mở rộng menu" mode="collapsed">
+            <button
+              type="button"
+              onClick={onToggleCollapsed}
+              aria-label="Mở rộng menu"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            >
+              <PanelLeftOpen size={16} aria-hidden />
+            </button>
+          </IconTip>
+        </div>
+      )}
 
       <nav aria-label="Điều hướng" className="mt-6 min-h-0 flex-1 overflow-y-auto px-3 pb-3 scrollbar-thin">
-        <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/50">Điều hướng</p>
+        <p className={cn("mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/60", mc.full)}>Điều hướng</p>
         <ul className="space-y-1">
           {navItems.map((item) => {
             const on = item.key === active;
             const badge = item.key === "chat" && totalUnread > 0 ? totalUnread : 0;
+            const Icon = NAV_ICON[item.key];
+            const title = item.num ? `${item.num} ${item.label}` : item.label;
             return (
               <li key={item.key}>
-                <Link
-                  href={item.href}
-                  onClick={onNavigate}
-                  aria-current={on ? "page" : undefined}
-                  className={cn(
-                    "relative flex h-8 items-center gap-2 rounded-md pl-5 pr-2 text-[13px] transition-colors",
-                    on ? "bg-[#2F5A3F] font-semibold text-white" : "text-white/70 hover:bg-white/5 hover:text-white",
-                  )}
-                >
-                  {on && <span aria-hidden className="absolute left-2 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-white" />}
-                  <span className="min-w-0 flex-1 truncate">
-                    {item.num ? `${item.num} ${item.label}` : item.label}
-                  </span>
-                  {badge > 0 && (
-                    <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
-                      {badge > 99 ? "99+" : badge}
-                    </span>
-                  )}
-                </Link>
+                <IconTip label={title} mode={mode}>
+                  <Link
+                    href={item.href}
+                    onClick={onNavigate}
+                    aria-current={on ? "page" : undefined}
+                    aria-label={mode === "expanded" ? undefined : title}
+                    className={cn(
+                      "relative flex h-9 w-full items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+                      mode === "auto" && "justify-center lg:justify-start",
+                      collapsed && "justify-center",
+                      on ? "bg-[#2F5A3F] font-semibold text-white" : "text-white/75 hover:bg-white/5 hover:text-white",
+                    )}
+                  >
+                    {Icon && <Icon size={17} className="shrink-0" aria-hidden />}
+                    <span className={cn("min-w-0 flex-1 truncate", mc.full)}>{title}</span>
+                    {badge > 0 && (
+                      <span
+                        className={cn(
+                          "flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold text-white",
+                          mode !== "expanded" && "absolute right-0.5 top-0.5",
+                          mode === "auto" && "lg:static",
+                        )}
+                      >
+                        {badge > 99 ? "99+" : badge}
+                      </span>
+                    )}
+                  </Link>
+                </IconTip>
               </li>
             );
           })}
@@ -115,6 +255,7 @@ export function AppSidebar({
         canCreateSpace={canCreateSpace}
         signOutAction={signOutAction}
         onNavigate={onNavigate}
+        mode={mode}
       />
     </aside>
   );
@@ -127,7 +268,9 @@ function UserFooter({
   canCreateSpace,
   signOutAction,
   onNavigate,
-}: Pick<AppShellProps, "user" | "userMenu" | "spaces" | "canCreateSpace" | "signOutAction"> & { onNavigate?: () => void }) {
+  mode,
+}: Pick<AppShellProps, "user" | "userMenu" | "spaces" | "canCreateSpace" | "signOutAction"> & { onNavigate?: () => void; mode: SidebarMode }) {
+  const mc = modeClasses(mode);
   const pathname = usePathname();
   // Menu mở gắn với đường dẫn lúc mở → đổi trang là tự đóng.
   const [openAt, setOpenAt] = useState<string | null>(null);
@@ -171,7 +314,13 @@ function UserFooter({
         <div
           role="menu"
           aria-label="Menu người dùng"
-          className="absolute bottom-full left-2 right-2 z-50 mb-2 max-h-[min(70vh,560px)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 text-slate-800 shadow-xl scrollbar-thin"
+          className={cn(
+            "absolute z-50 max-h-[min(70vh,560px)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 text-slate-800 shadow-xl scrollbar-thin",
+            mode === "expanded" && "bottom-full left-2 right-2 mb-2",
+            // Cột icon: menu bật sang phải, rộng như sidebar đầy đủ.
+            mode === "collapsed" && "bottom-2 left-full ml-2 w-64",
+            mode === "auto" && "bottom-2 left-full ml-2 w-64 lg:bottom-full lg:left-2 lg:right-2 lg:mb-2 lg:ml-0 lg:w-auto",
+          )}
         >
           {userMenu.map((section) => (
             <div key={section.id} className="mb-1 border-b border-slate-100 pb-1 last:border-b-0">
@@ -238,18 +387,24 @@ function UserFooter({
         onClick={() => setOpen(!open)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex w-full items-center gap-2 rounded-md px-1 py-1 text-left transition-colors hover:bg-white/5"
+        aria-label={mode === "expanded" ? undefined : `${user.name} — menu tài khoản`}
+        title={mode === "expanded" ? undefined : user.name}
+        className={cn(
+          "flex w-full items-center gap-2 rounded-md px-1 py-1 text-left transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+          mode === "collapsed" && "justify-center",
+          mode === "auto" && "justify-center lg:justify-start",
+        )}
       >
         <UserAvatar
           name={user.name}
           avatarUrl={user.avatarUrl}
-          className="h-7 w-7 rounded-full bg-[#377301] text-[10px] font-bold text-white"
+          className="h-7 w-7 shrink-0 rounded-full bg-[#377301] text-[10px] font-bold text-white"
         />
-        <span className="min-w-0 flex-1">
+        <span className={cn("min-w-0 flex-1", mc.full)}>
           <span className="block truncate text-[13px] font-semibold text-white">{user.name}</span>
-          <span className="block truncate text-[11px] text-white/60">{user.roleText}</span>
+          <span className="block truncate text-[11px] text-white/70">{user.roleText}</span>
         </span>
-        <ChevronUp size={14} className={cn("shrink-0 text-white/60 transition-transform", !open && "rotate-180")} aria-hidden />
+        <ChevronUp size={14} className={cn("shrink-0 text-white/60 transition-transform", !open && "rotate-180", mc.full)} aria-hidden />
       </button>
     </div>
   );

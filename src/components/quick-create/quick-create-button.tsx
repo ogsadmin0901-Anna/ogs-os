@@ -48,6 +48,7 @@ import {
   type QuickCreateMenuKind,
 } from "@/lib/quick-create/quick-create-menu-model";
 import { cn } from "@/lib/utils";
+import { OPEN_QUICK_CREATE_EVENT } from "@/components/os/shell-events";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 import { fromVnLocalInput } from "@/lib/vn-datetime-input";
 import {
@@ -57,8 +58,13 @@ import {
   type QuickCreateExtra,
 } from "@/components/quick-create/quick-create-extra-fields";
 
-const BUTTON_CLASS =
-  "no-print inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-[#1E3A2B] px-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#2F5A3F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#377301]/50 focus-visible:ring-offset-1";
+// Máy tính / tablet: nút "+ Tạo nhanh" trên thanh trên. Điện thoại (< 768px — OGS-74 / UX-05): nút tròn nổi 56px góc phải dưới, nằm
+// ngay trên thanh đáy (chừa safe-area iPhone); vùng nội dung có lề đáy (MainContent) để nút không đè nội dung cuối trang.
+const BUTTON_CLASS = cn(
+  "no-print shrink-0 items-center justify-center font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#377301]/50 focus-visible:ring-offset-1",
+  "fixed right-4 bottom-[calc(var(--os-tabbar-h)+env(safe-area-inset-bottom)+16px)] z-40 inline-flex h-14 w-14 rounded-full bg-[#1E3A2B] shadow-[0_6px_20px_-4px_rgba(16,40,24,0.45)] active:bg-[#152B1F]",
+  "md:static md:z-auto md:h-8 md:w-auto md:gap-1 md:rounded-md md:px-2.5 md:text-[13px] md:shadow-none md:hover:bg-[#2F5A3F]",
+);
 
 const INPUT =
   "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100";
@@ -99,6 +105,8 @@ function useQuickCreateMenu(initialMenu: QuickCreateMenu | null) {
 
 export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickCreateMenu | null }) {
   const { ctx, menu } = useQuickCreateMenu(initialMenu);
+  // 09 Chat trên điện thoại: ô soạn tin nằm sát đáy → không hiện nút tròn nổi (đè nút Gửi); tạo nhanh vẫn có ở trang khác.
+  const onChat = /^\/chat(\/|$)/.test(usePathname());
   const mode = quickCreateMenuMode(menu.kinds);
   const [menuOpen, setMenuOpen] = useState(false);
   const [flow, setFlow] = useState<QuickCreateMenuKind | null>(null);
@@ -142,6 +150,18 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
     setFlow(kind);
   };
 
+  // Phím tắt "C" (OGS-74): 1 loại → mở thẳng form; nhiều loại → mở menu (Enter / ↑ ↓ để chọn).
+  const kinds = menu.kinds;
+  useEffect(() => {
+    const onOpen = () => {
+      if (mode === "hidden" || flow) return;
+      if (mode === "direct") setFlow(kinds[0]);
+      else setMenuOpen(true);
+    };
+    window.addEventListener(OPEN_QUICK_CREATE_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_QUICK_CREATE_EVENT, onOpen);
+  }, [mode, kinds, flow]);
+
   const onMenuKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
@@ -162,11 +182,12 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
             aria-haspopup={mode === "direct" ? "dialog" : "menu"}
             aria-expanded={mode === "menu" ? menuOpen : undefined}
             aria-controls={mode === "menu" && menuOpen ? menuId : undefined}
-            className={BUTTON_CLASS}
+            aria-label="Tạo nhanh"
+            className={cn(BUTTON_CLASS, onChat && "max-md:hidden")}
           >
-            <Plus className="size-4" aria-hidden />
-            Tạo nhanh
-            {mode === "menu" && <ChevronDown className="size-3.5 opacity-80" aria-hidden />}
+            <Plus className="size-6 md:size-4" aria-hidden />
+            <span className="hidden md:inline">Tạo nhanh</span>
+            {mode === "menu" && <ChevronDown className="hidden size-3.5 opacity-80 md:block" aria-hidden />}
           </button>
           {mode === "menu" && menuOpen && (
             <div
@@ -174,7 +195,11 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
               role="menu"
               aria-label="Tạo nhanh"
               onKeyDown={onMenuKey}
-              className="absolute right-0 top-[calc(100%+6px)] z-50 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-[0_12px_40px_-8px_rgba(0,0,0,0.18)]"
+              className={cn(
+                "z-50 w-60 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-[0_12px_40px_-8px_rgba(0,0,0,0.18)]",
+                // Điện thoại: bật lên phía trên nút tròn nổi; máy tính: rơi xuống dưới nút trên thanh trên.
+                "fixed right-4 bottom-[calc(var(--os-tabbar-h)+env(safe-area-inset-bottom)+80px)] md:absolute md:bottom-auto md:right-0 md:top-[calc(100%+6px)] md:w-56",
+              )}
             >
               {menu.kinds.map((kind, i) => {
                 const Icon = KIND_ICON[kind];
@@ -185,12 +210,12 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
                     role="menuitem"
                     autoFocus={i === 0}
                     onClick={() => pick(kind)}
-                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 focus-visible:bg-slate-100 focus-visible:outline-none"
+                    className="flex min-h-11 w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 focus-visible:bg-slate-100 focus-visible:outline-none md:min-h-0"
                   >
                     <Icon size={16} className="shrink-0 text-[#1E3A2B]" aria-hidden />
                     <span className="min-w-0">
-                      <span className="block text-[13px] font-semibold text-slate-900">{QUICK_CREATE_MENU_LABEL[kind]}</span>
-                      <span className="block truncate text-[11px] text-slate-500">{KIND_HINT[kind]}</span>
+                      <span className="block text-[14px] font-semibold text-slate-900 md:text-[13px]">{QUICK_CREATE_MENU_LABEL[kind]}</span>
+                      <span className="block truncate text-[12px] text-slate-600 md:text-[11px]">{KIND_HINT[kind]}</span>
                     </span>
                   </button>
                 );

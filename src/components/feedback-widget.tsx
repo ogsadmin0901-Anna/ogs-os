@@ -218,7 +218,8 @@ export function FeedbackWidget() {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label="Gửi feedback"
-        className="fixed bottom-6 right-6 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg transition-all hover:scale-105 hover:bg-blue-700 active:scale-95"
+        // Điện thoại (OGS-74): ẩn — góc phải dưới là nút tạo nhanh; mở góp ý từ mục "Thêm" của thanh đáy (OPEN_FEEDBACK_EVENT).
+        className="no-print fixed bottom-6 right-6 z-50 hidden h-12 w-12 items-center justify-center rounded-full bg-blue-600 md:flex text-white shadow-lg transition-all hover:scale-105 hover:bg-blue-700 active:scale-95"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />

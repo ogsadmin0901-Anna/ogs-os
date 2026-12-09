@@ -60,6 +60,14 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       });
     }
+    // Service worker (OGS-74): trình duyệt phải luôn hỏi lại bản mới — không để luật "immutable" ở trên giữ bản cũ.
+    rules.push({
+      source: "/sw.js",
+      headers: [
+        { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+        { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+      ],
+    });
     return rules;
   },
 

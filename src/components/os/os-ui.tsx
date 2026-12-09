@@ -3,10 +3,12 @@ import type { ReactNode } from "react";
 import { Clock } from "lucide-react";
 import { ScreenEmpty } from "@/components/screen-state";
 import { cn } from "@/lib/utils";
+import { DataTable, type DataColumn } from "@/components/os/data-table";
 
 // Bộ component dùng chung theo Mockup V3 (OGS-71): banner, thanh tab, khối card, thẻ KPI, bảng + chip trạng thái, kanban, form,
-// chân trang, "Sắp có". Kích thước / màu theo mô tả mockup của CEO (bình luận OGS-71). Không dùng hook → dùng được ở server
-// lẫn client component. Màn nào đặt vào khung thì lấy từ đây, không tự vẽ lại.
+// chân trang, "Sắp có". Kích thước / màu theo mô tả mockup của CEO (bình luận OGS-71); màu gom ở design token --os-* (globals.css —
+// OGS-74). Không dùng hook → dùng được ở server lẫn client component, trừ OsTable (cột là hàm → client component; vỏ của DataTable).
+// Màn nào đặt vào khung thì lấy từ đây, không tự vẽ lại.
 
 /** Bảng màu OGS (Mockup V3). */
 export const OS_COLORS = {
@@ -218,7 +220,7 @@ export function statusTone(label: string): StatusTone {
 
 export function StatusChip({ label, tone }: { label: string; tone?: StatusTone }) {
   return (
-    <span className={cn("inline-flex max-w-full items-center truncate rounded-full px-2 py-0.5 text-[10px] font-semibold", TONE_CLASS[tone ?? statusTone(label)])}>
+    <span title={label} className={cn("inline-flex max-w-full items-center truncate rounded-full px-2 py-0.5 text-[11px] font-semibold", TONE_CLASS[tone ?? statusTone(label)])}>
       {label}
     </span>
   );
@@ -230,14 +232,19 @@ export interface OsColumn<T> {
   key: string;
   header: string;
   cell: (row: T) => ReactNode;
+  /** Nội dung riêng trên thẻ điện thoại. Thẻ có openHref được phủ link cả thẻ → cột có Link nên trả chữ thường ở đây. */
+  mobileCell?: (row: T) => ReactNode;
   className?: string;
   /** Vai trò trên thẻ mobile: title = dòng đậm, status = chip góc phải, meta = dòng phụ (mặc định), hide = không hiện. */
   mobile?: "title" | "status" | "meta" | "hide";
+  /** Có → bấm tiêu đề cột để sắp xếp (OGS-74). */
+  sortValue?: DataColumn<T>["sortValue"];
 }
 
 /**
- * Bảng desktop (header xanh nhạt, dòng 36px, kẻ dòng nhạt) — mobile tự chuyển thành danh sách thẻ: tên đậm, dòng phụ, chip,
- * nút "Mở việc →" rộng hết chiều ngang. Không cuộn ngang trang.
+ * Bảng OS — vỏ của DataTable (OGS-74 / UX-05): máy tính header + cột đầu cố định khi cuộn, sắp xếp cột có sortValue, bấm dòng mở
+ * openHref; điện thoại tự chuyển thành thẻ (tên đậm, dòng phụ, chip), bấm cả thẻ để mở. Không cuộn ngang trang. Cột là hàm → chỉ
+ * dùng trong client component. `id` → thêm nút "Cột" (chọn cột hiển thị, nhớ trên máy) + ↑ ↓ Enter.
  */
 export function OsTable<T>({
   columns,
@@ -247,91 +254,54 @@ export function OsTable<T>({
   openLabel = "Mở →",
   mobileOpenLabel = "Mở việc →",
   empty,
+  id,
 }: {
   columns: readonly OsColumn<T>[];
   rows: readonly T[];
   rowKey: (row: T) => string;
-  /** Link nút "Mở →" của dòng; không truyền → không có cột nút. */
+  /** Link mở dòng (bấm dòng / nút "Mở →"); không truyền → dòng không bấm được. */
   openHref?: (row: T) => string | null;
   openLabel?: string;
+  /** Chữ đọc cho người dùng trình đọc màn hình trên thẻ điện thoại. */
   mobileOpenLabel?: string;
   /** Hiện khi không có dòng. */
   empty?: ReactNode;
+  /** Khoá lưu cột hiển thị trên máy; có → nút "Cột" + phím ↑ ↓ Enter. */
+  id?: string;
 }) {
-  if (rows.length === 0) return <>{empty ?? <p className="py-6 text-center text-[12px] text-slate-500">Chưa có dữ liệu</p>}</>;
-  const titleCol = columns.find((c) => c.mobile === "title") ?? columns[0];
-  const statusCols = columns.filter((c) => c.mobile === "status");
-  const metaCols = columns.filter((c) => c !== titleCol && !statusCols.includes(c) && c.mobile !== "hide");
+  if (rows.length === 0) return <>{empty ?? <p className="py-6 text-center text-[13px] text-slate-600">Chưa có dữ liệu</p>}</>;
+  const cols: DataColumn<T>[] = columns.map((c) => ({ ...c }));
+  if (openHref) {
+    cols.push({
+      key: "__open",
+      header: "",
+      mobile: "hide",
+      hideable: false,
+      className: "w-16 text-right",
+      cell: (row) => {
+        const href = openHref(row);
+        return href ? (
+          <Link href={href} className="inline-flex h-7 items-center rounded bg-[#1E3A2B] px-2 text-[11px] font-semibold text-white hover:bg-[#2F5A3F]">
+            {openLabel}
+          </Link>
+        ) : null;
+      },
+    });
+  }
   return (
-    <>
-      <div className="hidden overflow-x-auto rounded-md md:block">
-        <table className="w-full border-collapse text-left text-[12px]">
-          <thead>
-            <tr className="bg-[#E8F0EA]">
-              {columns.map((c) => (
-                <th key={c.key} scope="col" className={cn("h-8 px-3 text-[11px] font-bold text-[#1A2B20]", c.className)}>
-                  {c.header}
-                </th>
-              ))}
-              {openHref && <th scope="col" className="h-8 w-16 px-3"><span className="sr-only">Mở</span></th>}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const href = openHref?.(row) ?? null;
-              return (
-                <tr key={rowKey(row)} className="h-9 border-b border-[#EEF2EF] bg-white last:border-b-0">
-                  {columns.map((c) => (
-                    <td key={c.key} className={cn("px-3 py-1.5 align-middle text-slate-700", c.className)}>
-                      {c.cell(row)}
-                    </td>
-                  ))}
-                  {openHref && (
-                    <td className="px-3 py-1.5 text-right">
-                      {href && (
-                        <Link href={href} className="inline-flex h-6 items-center rounded bg-[#1E3A2B] px-2 text-[10px] font-semibold text-white hover:bg-[#2F5A3F]">
-                          {openLabel}
-                        </Link>
-                      )}
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <ul className="space-y-2 md:hidden">
-        {rows.map((row) => {
-          const href = openHref?.(row) ?? null;
-          return (
-            <li key={rowKey(row)} className="rounded-lg border border-[#E5EAE6] bg-white p-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 break-words text-[13px] font-bold text-[#1A2B20]">{titleCol.cell(row)}</div>
-                {statusCols.map((c) => (
-                  <div key={c.key} className="shrink-0">{c.cell(row)}</div>
-                ))}
-              </div>
-              {metaCols.length > 0 && (
-                <div className="mt-1 space-y-0.5 text-[12px] text-slate-500">
-                  {metaCols.map((c) => (
-                    <div key={c.key} className="flex min-w-0 gap-1">
-                      <span className="shrink-0 text-slate-400">{c.header}:</span>
-                      <span className="min-w-0 break-words">{c.cell(row)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {href && (
-                <Link href={href} className="mt-2 flex h-9 w-full items-center justify-center rounded-md bg-[#1E3A2B] text-[12px] font-semibold text-white hover:bg-[#2F5A3F]">
-                  {mobileOpenLabel}
-                </Link>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </>
+    <DataTable
+      id={id ?? "os-table"}
+      ariaLabel="Bảng dữ liệu"
+      columns={cols}
+      rows={rows}
+      rowKey={rowKey}
+      rowHref={openHref}
+      keyboard={!!id}
+      columnPicker={!!id}
+      minWidth="min-w-[640px]"
+      openLabel={mobileOpenLabel}
+      mobileMetaLabels
+    />
   );
 }
 
@@ -349,15 +319,18 @@ export interface OsKanbanColumn {
   cards: readonly OsKanbanCard[];
 }
 
-/** Kanban: cột chia đều (mobile xếp dọc), tiêu đề cột kèm số đếm, nền cột xám xanh, thẻ trắng bo 6px. */
+/**
+ * Kanban: cột chia đều trên máy tính, tiêu đề cột kèm số đếm, nền cột xám xanh, thẻ trắng bo 6px. Điện thoại (OGS-74): các cột nằm
+ * ngang trong khung riêng, vuốt ngang để chuyển cột (bắt dính từng cột, cột rộng 85% màn) — trang không cuộn ngang.
+ */
 export function OsKanban({ columns }: { columns: readonly OsKanbanColumn[] }) {
   return (
     <div
-      className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:[grid-template-columns:repeat(var(--os-kanban-cols),minmax(0,1fr))]"
+      className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 scrollbar-thin sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:[grid-template-columns:repeat(var(--os-kanban-cols),minmax(0,1fr))]"
       style={{ ["--os-kanban-cols" as string]: String(Math.max(columns.length, 1)) }}
     >
       {columns.map((col) => (
-        <div key={col.key} className="min-w-0 rounded-lg bg-[#F3F6F4] p-2">
+        <div key={col.key} className="w-[85%] min-w-0 shrink-0 snap-start rounded-lg bg-[#F3F6F4] p-2 sm:w-auto">
           <p className="mb-2 px-1 text-[11px] font-bold text-[#1A2B20]">
             {col.title} <span className="font-semibold text-slate-500">{col.cards.length}</span>
           </p>
@@ -365,8 +338,8 @@ export function OsKanban({ columns }: { columns: readonly OsKanbanColumn[] }) {
             {col.cards.map((card) => {
               const body = (
                 <>
-                  <p className="break-words text-[12px] font-bold text-[#1A2B20]">{card.title}</p>
-                  {card.sub && <p className="mt-0.5 text-[10px] text-slate-500">{card.sub}</p>}
+                  <p className="break-words text-[14px] font-bold text-[#1A2B20] md:text-[12px]">{card.title}</p>
+                  {card.sub && <p className="mt-0.5 text-[13px] text-slate-600 md:text-[11px]">{card.sub}</p>}
                 </>
               );
               return card.href ? (

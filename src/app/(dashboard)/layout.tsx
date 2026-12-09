@@ -6,8 +6,12 @@ import { requireAuth } from "@/lib/require-auth";
 import { auth, signOut } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getMyPermissionKeys, isAdminUser } from "@/lib/rbac/can";
-import { Suspense } from "react";
-import { AppSidebar, AppSidebarLive, type AppShellProps } from "@/components/sidebar";
+import { DesktopSidebar, type AppShellProps } from "@/components/sidebar";
+import { MobileBottomNav } from "@/components/os/mobile-tab-bar";
+import { KeyboardShortcuts } from "@/components/os/keyboard-shortcuts";
+import { NetworkStatus } from "@/components/os/network-status";
+import { PullToRefresh } from "@/components/os/pull-to-refresh";
+import { DETAIL_SLOT_ID } from "@/lib/app-shell/shell-ux-model";
 import { AppHeader } from "@/components/os/app-header";
 import { getUnreadCounts } from "@/actions/chat";
 import { getSpaces } from "@/actions/spaces";
@@ -28,7 +32,9 @@ import { loadMyMenu } from "@/lib/menu/menu-server";
 import { ADMIN_ONLY_PERM, resolveMenu } from "@/lib/menu/menu-layout";
 
 // Khung app theo Mockup V3 (OGS-71): sidebar cố định "Việc của tôi" + 01–09 (src/lib/app-shell/app-nav-model.ts), thanh trên
-// (Trang chủ · ô tìm · + Tạo nhanh · chuông), vùng nội dung có breadcrumb + banner (MainContent). Các trang cũ không thuộc 01–09
+// (Trang chủ · ô tìm · + Tạo nhanh · chuông), vùng nội dung có breadcrumb + banner (MainContent).
+// OGS-74 / UX-05 — 2 bố cục: điện thoại (< 768px) thanh trên 1 hàng + thanh đáy 5 mục + nút tạo nhanh tròn nổi; tablet (768–1023px)
+// bố cục máy tính, sidebar cột icon; máy tính (≥ 1024px) sidebar thu gọn được, phím tắt (KeyboardShortcuts), báo mất mạng. Các trang cũ không thuộc 01–09
 // nằm trong menu người dùng (bấm avatar ở đáy sidebar) — vẫn theo bố cục menu theo profile / cá nhân + quyền cũ (QMSDEV-14).
 
 export default async function DashboardLayout({
@@ -118,19 +124,26 @@ export default async function DashboardLayout({
       {/* OS notifications (leader tab only) + "(N)" unread prefix on the tab title. Render nothing. */}
       <DesktopNotifier currentUserId={session.user.id!} currentUserName={dbUser.name || session.user.name || null} />
       <TabTitleBadge serverUnreadCounts={unreadCounts as Record<string, number>} />
-      {/* Sidebar 240px cố định khi cuộn (vùng nội dung cuộn riêng); mobile → menu ☰ trong AppHeader. */}
+      {/* Sidebar cố định khi cuộn (vùng nội dung cuộn riêng) — OGS-74: máy tính 240px thu gọn được thành cột icon (nhớ trên máy),
+          tablet 768–1023px luôn là cột icon; điện thoại → thanh đáy 5 mục (mục "Thêm" mở menu đầy đủ). */}
       <div className="hidden h-full md:flex">
-        <Suspense fallback={<AppSidebar {...shell} search="" />}>
-          <AppSidebarLive {...shell} />
-        </Suspense>
+        <DesktopSidebar {...shell} />
       </div>
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         <AppHeader shell={shell} quickCreate={quickCreate} />
         <DesktopNotifyBanner />
-        <main className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-          <MainContent spaces={spaces}>{children}</MainContent>
-        </main>
+        <NetworkStatus />
+        {/* Hàng nội dung: <main> cuộn riêng + chỗ gắn panel chi tiết 2 cột của máy tính (SidePanel dockKey — OGS-74). */}
+        <div className="relative flex min-h-0 flex-1">
+          <main id="app-main" className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain">
+            <PullToRefresh />
+            <MainContent spaces={spaces}>{children}</MainContent>
+          </main>
+          <div id={DETAIL_SLOT_ID} className="no-print hidden lg:contents" />
+        </div>
+        <MobileBottomNav shell={shell} />
         <FeedbackWidget />
+        <KeyboardShortcuts />
       </div>
     </div>
       </UserCardProvider>

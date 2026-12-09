@@ -139,7 +139,7 @@ export function ContractsTab({ rows, options, canManage }: { rows: ContractRow[]
   const [editing, setEditing] = useState<Editing<ContractRow>>(null);
   const filtered = rows.filter((r) => (!filter || r.status === filter) && matchSearch(search, r.code, r.title, r.project?.code, r.project?.name));
   const columns: OsColumn<ContractRow>[] = [
-    { key: "code", header: "Mã", mobile: "title", cell: (r) => <Link href={`/finance/contracts/${r.id}`} className="font-semibold text-[#1E3A2B] hover:underline">{r.code}</Link> },
+    { key: "code", header: "Mã", mobile: "title", cell: (r) => <Link href={`/finance/contracts/${r.id}`} className="font-semibold text-[#1E3A2B] hover:underline">{r.code}</Link>, mobileCell: (r) => r.code },
     { key: "project", header: "Dự án (PRJ)", cell: (r) => (r.project ? <span title={r.project.name}>{r.project.code ?? r.project.name}</span> : "—") },
     { key: "title", header: "Tên", cell: (r) => <span className="line-clamp-2">{r.title}</span> },
     { key: "kind", header: "Loại", cell: (r) => (r.kind === "ANNEX" ? `Phụ lục của ${r.parentCode ?? "—"}` : CONTRACT_KIND_LABEL[r.kind as ContractKind] ?? r.kind) },
@@ -183,8 +183,8 @@ export function InvoicesTab({ rows, options, canManage }: { rows: InvoiceRow[]; 
   const [adding, setAdding] = useState(false);
   const filtered = rows.filter((r) => (!filter || r.paymentStatus === filter) && matchSearch(search, r.code, r.contractCode, r.contractTitle, r.invoiceNo));
   const columns: OsColumn<InvoiceRow>[] = [
-    { key: "code", header: "Mã", mobile: "title", cell: (r) => <Link href={`/finance/invoices/${r.id}`} className="font-semibold text-[#1E3A2B] hover:underline">{r.code}</Link> },
-    { key: "con", header: "CON", cell: (r) => <Link href={`/finance/contracts/${r.contractId}`} className="hover:underline" title={r.contractTitle}>{r.contractCode}</Link> },
+    { key: "code", header: "Mã", mobile: "title", cell: (r) => <Link href={`/finance/invoices/${r.id}`} className="font-semibold text-[#1E3A2B] hover:underline">{r.code}</Link>, mobileCell: (r) => r.code },
+    { key: "con", header: "CON", cell: (r) => <Link href={`/finance/contracts/${r.contractId}`} className="hover:underline" title={r.contractTitle}>{r.contractCode}</Link>, mobileCell: (r) => r.contractCode },
     { key: "issue", header: "Ngày", cell: (r) => formatYmd(r.issueDate) },
     { key: "due", header: "Hạn", cell: (r) => formatYmd(r.dueDate) },
     { key: "gross", header: "Gồm VAT", className: "text-right", cell: (r) => money(r.gross) },
@@ -232,7 +232,7 @@ export function ExpensesTab({ rows, options, canManage }: { rows: ExpenseRow[]; 
     { key: "vendor", header: "Nhà cung cấp", cell: (r) => r.vendorName ?? "—" },
     { key: "desc", header: "Nội dung", cell: (r) => <span className="line-clamp-2">{r.description || "—"}</span> },
     { key: "cc", header: "Cost Center", mobile: "status", cell: (r) => <StatusChip label={r.costCenterCode} tone="gray" /> },
-    { key: "con", header: "CON", cell: (r) => (r.contractId ? <Link href={`/finance/contracts/${r.contractId}`} className="hover:underline">{r.contractCode}</Link> : "—") },
+    { key: "con", header: "CON", cell: (r) => (r.contractId ? <Link href={`/finance/contracts/${r.contractId}`} className="hover:underline">{r.contractCode}</Link> : "—"), mobileCell: (r) => r.contractCode ?? "—" },
     { key: "ex", header: "Trước VAT", className: "text-right", cell: (r) => money(r.amountExVat) },
     { key: "gross", header: "Gồm VAT", className: "text-right", cell: (r) => money(r.gross) },
     { key: "bnk", header: "BNK", cell: (r) => r.bankCode ?? "—" },

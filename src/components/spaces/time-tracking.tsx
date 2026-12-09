@@ -88,7 +88,7 @@ export function TimeTracking({ workItemId, timeLogs, estimate }: { workItemId: s
       {showForm && (
         <form onSubmit={handleLog} className="rounded-lg border border-blue-200 bg-blue-50/30 p-3 space-y-2.5">
           <div className="flex gap-2 items-center">
-            <Input type="number" step="0.25" min="0.25" placeholder="Hours" value={hours} onChange={(e) => setHours(e.target.value)} required className="h-8 w-20 text-[12px] font-semibold" />
+            <Input type="number" inputMode="decimal" step="0.25" min="0.25" placeholder="Hours" value={hours} onChange={(e) => setHours(e.target.value)} required className="h-8 w-20 text-[12px] font-semibold" />
             <Input placeholder="What did you work on?" value={desc} onChange={(e) => setDesc(e.target.value)} className="h-8 flex-1 text-[12px]" />
             <button type="submit" disabled={saving} className="rounded-md bg-blue-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-blue-700 transition-colors disabled:opacity-50 shrink-0">{saving ? "..." : "Log"}</button>
           </div>

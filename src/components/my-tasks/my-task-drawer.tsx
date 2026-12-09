@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { CalendarDays, ExternalLink } from "lucide-react";
 import { ScreenError, ScreenLoading } from "@/components/screen-state";
@@ -31,6 +32,8 @@ interface MyTaskDrawerProps {
   onClose: () => void;
   /** Đã đổi trạng thái / checklist → tải lại danh sách. */
   onChanged: (entry: MyWorkEntry, change: TaskStatusChange) => void;
+  /** Mở xong thì cuộn tới phần đổi trạng thái (vuốt thẻ sang trái trên điện thoại). */
+  focusStatus?: boolean;
 }
 
 /** Thanh tiêu đề kiểu Jira: icon + mã + loại (tên đầy đủ nằm ở thân drawer; trình đọc màn hình vẫn nghe tên). */
@@ -119,7 +122,7 @@ function DetailSections({ detail, pendingId, onChange }: {
   return (
     <>
       <PanelSection title="Tiến độ">
-        <div className="px-1">
+        <div className="px-1" data-drawer-section="status">
           <StatusControl
             status={detail.status}
             disabledReason={detail.readOnlyReason}
@@ -171,15 +174,24 @@ function DetailPlaceholder({ error, onRetry }: { error: string | null; onRetry: 
   );
 }
 
-function DrawerBody({ entry, today, onChanged }: Omit<MyTaskDrawerProps, "entry" | "onClose"> & { entry: MyWorkEntry }) {
+function DrawerBody({ entry, today, onChanged, focusStatus = false }: Omit<MyTaskDrawerProps, "entry" | "onClose"> & { entry: MyWorkEntry }) {
   // Chi tiết việc dùng chung với Calendar cá nhân (không còn theo space — quyền theo space của chính việc).
   const { detail, error, retry, pendingId, changeStatus } = useTaskDetail(
     { kind: entry.kind, id: entry.id },
     (change) => onChanged(entry, change),
   );
+  // Vuốt thẻ sang trái (điện thoại — OGS-74): mở thẳng tới phần đổi trạng thái.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const loaded = detail !== null;
+  useEffect(() => {
+    if (!focusStatus || !loaded) return;
+    const el = bodyRef.current?.querySelector<HTMLElement>('[data-drawer-section="status"]');
+    el?.scrollIntoView({ block: "center" });
+    el?.querySelector<HTMLElement>("button:not([disabled])")?.focus({ preventScroll: true });
+  }, [focusStatus, loaded]);
   const isSubtask = entry.kind === "subtask";
   return (
-    <div data-my-task-drawer className="px-5 pb-8 pt-4">
+    <div ref={bodyRef} data-my-task-drawer className="px-4 pb-8 pt-4 sm:px-5">
       {isSubtask && (
         <p className="mb-1 truncate text-[12px] text-slate-500">
           Subtask thuộc {entry.parent.key && <span className="font-mono text-[11px] text-slate-600">{entry.parent.key}</span>} {entry.parent.title}
@@ -206,15 +218,17 @@ function DrawerBody({ entry, today, onChanged }: Omit<MyTaskDrawerProps, "entry"
   );
 }
 
-export function MyTaskDrawer({ entry, today, onClose, onChanged }: MyTaskDrawerProps) {
+export function MyTaskDrawer({ entry, today, onClose, onChanged, focusStatus = false }: MyTaskDrawerProps) {
   return (
     <SidePanel
       open={entry !== null}
       onClose={onClose}
       title={entry ? <DrawerTitle entry={entry} /> : null}
       width="w-full sm:w-[560px]"
+      // Máy tính: panel 2 cột bên phải danh sách (OGS-74).
+      dockKey="my-tasks"
     >
-      {entry && <DrawerBody key={`${entry.kind}-${entry.id}`} entry={entry} today={today} onChanged={onChanged} />}
+      {entry && <DrawerBody key={`${entry.kind}-${entry.id}`} entry={entry} today={today} onChanged={onChanged} focusStatus={focusStatus} />}
     </SidePanel>
   );
 }

@@ -250,7 +250,7 @@ function SlaTab({ spaceId, slas, onChange }: { spaceId: string; slas: SlaDefinit
             </div>
             <div>
               <label className="text-[10px] text-slate-500 uppercase">Goal (hours)</label>
-              <input type="number" value={goalHours} onChange={(e) => setGoalHours(e.target.value)} className="mt-1 w-full rounded-md border border-slate-200 px-2 py-1.5 text-[12px]" />
+              <input type="number" inputMode="decimal" value={goalHours} onChange={(e) => setGoalHours(e.target.value)} className="mt-1 w-full rounded-md border border-slate-200 px-2 py-1.5 text-[12px]" />
             </div>
           </div>
           <div className="flex gap-2">

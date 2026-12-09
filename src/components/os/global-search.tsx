@@ -22,6 +22,7 @@ import {
   type SearchHit,
 } from "@/lib/search/global-search-model";
 import { cn } from "@/lib/utils";
+import { OPEN_SEARCH_EVENT } from "@/components/os/shell-events";
 
 const DEBOUNCE_MS = 250;
 
@@ -37,7 +38,17 @@ interface Box {
   width: number;
 }
 
-export function GlobalSearch({ className }: { className?: string }) {
+export function GlobalSearch({
+  className,
+  autoFocus = false,
+  listenShortcut = false,
+}: {
+  className?: string;
+  /** Ô tìm full màn trên điện thoại: con trỏ vào ô ngay khi mở. */
+  autoFocus?: boolean;
+  /** Ô trên thanh trên của máy tính: phím "/" hoặc Ctrl/Cmd+K (OPEN_SEARCH_EVENT) đưa con trỏ vào ô. */
+  listenShortcut?: boolean;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const listId = useId();
@@ -51,6 +62,19 @@ export function GlobalSearch({ className }: { className?: string }) {
   const [active, setActive] = useState(-1);
   const [box, setBox] = useState<Box | null>(null);
   const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    if (!listenShortcut) return;
+    const onOpen = () => {
+      const input = inputRef.current;
+      // Ô đang ẩn (điện thoại — thanh trên dùng nút kính lúp) → để chỗ khác xử lý.
+      if (!input || input.offsetParent === null) return;
+      input.focus();
+      input.select();
+    };
+    window.addEventListener(OPEN_SEARCH_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_SEARCH_EVENT, onOpen);
+  }, [listenShortcut]);
 
   const query = normalizeSearchQuery(value);
   const searchable = canSearch(query);
@@ -165,6 +189,8 @@ export function GlobalSearch({ className }: { className?: string }) {
         aria-activedescendant={showPanel ? activeId : undefined}
         aria-autocomplete="list"
         autoComplete="off"
+        autoFocus={autoFocus}
+        enterKeyHint="search"
         value={value}
         placeholder={SEARCH_PLACEHOLDER}
         onChange={(e) => {

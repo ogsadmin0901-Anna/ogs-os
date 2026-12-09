@@ -134,7 +134,7 @@ export function InlineField({ label, value, emptyLabel, canEdit, kind = "text", 
               id={inputId}
               autoFocus
               type={kind === "tel" ? "tel" : kind === "email" ? "email" : kind === "number" ? "number" : kind === "date" ? "date" : "text"}
-              inputMode={kind === "tel" ? "tel" : undefined}
+              inputMode={kind === "tel" ? "tel" : kind === "email" ? "email" : kind === "number" ? "decimal" : undefined}
               value={draft}
               maxLength={kind === "number" || kind === "date" ? undefined : maxLength}
               placeholder={placeholder}

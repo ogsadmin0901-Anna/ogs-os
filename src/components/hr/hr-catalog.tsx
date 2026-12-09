@@ -337,11 +337,11 @@ export function HrCatalog({
             <div className="grid grid-cols-2 gap-3">
               {kind === "level" && (
                 <Field label="Thứ hạng" htmlFor="catalog-rank" hint="Số nhỏ đứng trước">
-                  <input id="catalog-rank" type="number" className={inputClass} value={draft.rank} onChange={(e) => setDraft({ ...draft, rank: e.target.value })} />
+                  <input id="catalog-rank" type="number" inputMode="decimal" className={inputClass} value={draft.rank} onChange={(e) => setDraft({ ...draft, rank: e.target.value })} />
                 </Field>
               )}
               <Field label="Thứ tự hiển thị" htmlFor="catalog-order">
-                <input id="catalog-order" type="number" min={0} className={inputClass} value={draft.sortOrder} onChange={(e) => setDraft({ ...draft, sortOrder: e.target.value })} />
+                <input id="catalog-order" type="number" inputMode="decimal" min={0} className={inputClass} value={draft.sortOrder} onChange={(e) => setDraft({ ...draft, sortOrder: e.target.value })} />
               </Field>
             </div>
             {error && (

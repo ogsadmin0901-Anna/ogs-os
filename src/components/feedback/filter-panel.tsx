@@ -247,7 +247,7 @@ export function FilterPanel({ filters, items, focus, onChange }: Props) {
           <div className="flex items-center gap-2 px-2 py-1">
             <span className="text-[13px] text-slate-500">≥</span>
             <input
-              type="number"
+              type="number" inputMode="decimal"
               min={0}
               step={0.5}
               value={filters.scoreMin ?? ""}

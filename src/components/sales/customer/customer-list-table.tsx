@@ -43,6 +43,7 @@ import { CustomerSheet } from "@/components/crm/customer-sheet/customer-sheet";
 import { CustomerViewSwitch } from "@/components/crm/customer-page-tabs";
 import { sortNamesVi } from "@/lib/crm/customer-group-model";
 import { openableLink } from "@/lib/crm/customer-links";
+import { useRowCursor } from "@/components/os/use-row-cursor";
 import {
   CUSTOMER_PRESETS,
   DEAL_FILTER_OPTIONS,
@@ -156,6 +157,8 @@ interface CustomerListTableProps {
   meId?: string;
   /** Có → nút "Danh sách | Sheet" trên máy tính + chế độ Sheet sửa trên ô (EXC-2027). */
   sheet?: CustomerSheetConfig;
+  /** Khách đang mở trong panel chi tiết (tô dòng, ↑ ↓ đi tiếp từ đây — OGS-74). */
+  activeId?: string | null;
 }
 
 const NO_FIELDS: CustomerListCustomField[] = [];
@@ -200,7 +203,7 @@ function subscribeDesktop(onChange: () => void) {
 const isDesktopNow = () => window.matchMedia(DESKTOP_QUERY).matches;
 const isDesktopServer = () => false;
 
-export function CustomerListTable({ spaceId, customers, metrics, today, search, onOpen, emptyAction, onClearSearch, showSales = true, leadOptions, onVisibleChange, selection, customFields = NO_FIELDS, fieldValues = NO_VALUES, members, picPeople = NO_PEOPLE, meId = "", sheet }: CustomerListTableProps) {
+export function CustomerListTable({ spaceId, customers, metrics, today, search, onOpen, emptyAction, onClearSearch, showSales = true, leadOptions, onVisibleChange, selection, customFields = NO_FIELDS, fieldValues = NO_VALUES, members, picPeople = NO_PEOPLE, meId = "", sheet, activeId = null }: CustomerListTableProps) {
   // View sẵn, bộ lọc, sắp xếp, kiểu xem: trên URL (OGS-63 — Back / copy link giữ đúng danh sách; trước đây PIC / Nguồn lead chỉ giữ
   // trong trang theo EXC-1987 G3). Ô tìm kiếm không lên URL (có thể chứa tên / SĐT).
   const idsKey = (xs: readonly { id: string }[] | undefined) => (xs ?? []).map((x) => x.id).join(",");
@@ -381,6 +384,20 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
   };
   const toggleAll = () => selection?.onChange(selectedCount === selectableIds.length ? new Set() : new Set(selectableIds));
 
+  // ↑ ↓ chọn dòng + Enter mở panel khách (máy tính — OGS-74).
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const activeIndex = useMemo(() => (activeId ? rows.findIndex((c) => c.id === activeId) : -1), [rows, activeId]);
+  const [cursor, setCursor] = useRowCursor({
+    enabled: !sheetMode,
+    count: rows.length,
+    bodyRef,
+    activeIndex,
+    onEnter: (i) => {
+      const c = rows[i];
+      if (c) onOpen(c.id);
+    },
+  });
+
   const hasLeadFilters = !!leadOptions && leadOptions.sources.length > 0;
   const statusOptions = leadOptions?.profileStatuses ?? [];
   const industryOptions = leadOptions?.industries ?? [];
@@ -487,28 +504,37 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
           onSaved={sheet.onSaved}
         />
       ) : (
-      <div className="overflow-x-auto rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
-        {/* Bảng rộng hơn khung (nhiều cột) → cuộn ngang. */}
-        <table className="w-full text-[13px]" style={{ minWidth: Math.max(760, shownColumns.length * 130 + (selection ? 40 : 0)) }} aria-label="Danh sách khách hàng">
+      <>
+      <CustomerCards rows={rows} metrics={metrics} activeId={activeId} onOpen={onOpen} emptyText={noRowsText} stageName={(id) => stageName.get(id)} />
+      {/* Máy tính / tablet: bảng cuộn trong khung riêng — header + cột đầu (tên khách) cố định khi cuộn (OGS-74); trang không cuộn ngang. */}
+      <div className="hidden max-h-[calc(100dvh-220px)] min-h-[160px] overflow-auto rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] scrollbar-thin md:block">
+        <table className="w-full border-separate border-spacing-0 text-[13px]" style={{ minWidth: Math.max(760, shownColumns.length * 130 + (selection ? 40 : 0)) }} aria-label="Danh sách khách hàng">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/80 text-left">
+            <tr className="text-left">
               {selection && (
-                <th className="w-10 px-3 py-2.5">
+                <th className="sticky left-0 top-0 z-30 w-10 border-b border-slate-200 bg-slate-50 px-3 py-2.5">
                   <SelectAllBox total={selectableIds.length} checked={selectedCount} onToggle={toggleAll} />
                 </th>
               )}
-              {shownColumns.map((col) => (
-                <th key={col.key} className={`${th} whitespace-nowrap ${col.numeric ? "text-right" : ""}`}>{col.label}</th>
+              {shownColumns.map((col, i) => (
+                <th
+                  key={col.key}
+                  className={`${th} sticky top-0 whitespace-nowrap border-b border-slate-200 bg-slate-50 ${col.numeric ? "text-right" : ""} ${
+                    i === 0 ? `z-20 shadow-[1px_0_0_0_#e2e8f0] ${selection ? "left-10" : "left-0"}` : "z-10"
+                  }`}
+                >
+                  {col.label}
+                </th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={bodyRef}>
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={cols} className="px-4 py-10 text-center text-[13px] text-slate-500">{noRowsText}</td>
               </tr>
             ) : (
-              rows.map((c) => {
+              rows.map((c, rowIndex) => {
                 const m = metrics[c.id] ?? EMPTY;
                 const selectable = selection?.canSelect(c) ?? false;
                 const checked = selectable && (selection?.selected.has(c.id) ?? false);
@@ -628,21 +654,25 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
                       return DASH;
                   }
                 };
+                const active = c.id === activeId;
+                // Nền đặt ở từng ô (ô cố định khi cuộn ngang cần nền đặc).
+                const bg = active ? "bg-[#E8F0EA]" : rowIndex === cursor ? "bg-slate-100" : checked ? "bg-blue-50/60 group-hover:bg-blue-50" : "bg-white group-hover:bg-slate-50";
                 return (
-                  <tr key={c.id} onClick={() => onOpen(c.id)} aria-selected={selection ? checked : undefined}
-                    className={`cursor-pointer border-b border-slate-100 transition-colors last:border-0 ${checked ? "bg-blue-50/60 hover:bg-blue-50" : "hover:bg-slate-50"}`}>
+                  <tr key={c.id} data-row-index={rowIndex} onClick={() => { setCursor(rowIndex); onOpen(c.id); }} aria-selected={selection ? checked : undefined}
+                    aria-current={active ? "true" : undefined}
+                    className="group cursor-pointer">
                     {selection && (
                       // Bấm cả ô (không chỉ checkbox) để chọn — không mở panel khách.
-                      <td className="w-10 px-3 py-2.5" onClick={(e) => { e.stopPropagation(); if (selectable) toggleRow(c.id); }}>
+                      <td className={`sticky left-0 z-[5] w-10 border-b border-slate-100 px-3 py-2.5 ${bg}`} onClick={(e) => { e.stopPropagation(); if (selectable) toggleRow(c.id); }}>
                         <input type="checkbox" checked={checked} disabled={!selectable} onChange={() => toggleRow(c.id)} onClick={(e) => e.stopPropagation()}
                           aria-label={`Chọn ${c.name}`} title={selectable ? undefined : "Không có quyền xoá khách này"}
                           className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-blue-600 disabled:cursor-not-allowed disabled:opacity-40" />
                       </td>
                     )}
-                    {shownColumns.map((col) => (
-                      <td key={col.key} className={`px-3 py-2.5 text-slate-700 ${
+                    {shownColumns.map((col, i) => (
+                      <td key={col.key} className={`border-b border-slate-100 px-3 py-2.5 text-slate-700 transition-colors ${bg} ${
                         col.key === "name" ? "max-w-[260px]" : col.key === "source" ? "max-w-[200px]" : col.key === "tags" ? "" : "whitespace-nowrap"
-                      } ${col.numeric ? MONEY_CELL : ""}`}>
+                      } ${col.numeric ? MONEY_CELL : ""} ${i === 0 ? `sticky z-[5] shadow-[1px_0_0_0_#f1f5f9] ${selection ? "left-10" : "left-0"} ${active ? "shadow-[inset_3px_0_0_0_var(--os-accent),1px_0_0_0_#f1f5f9]" : ""}` : ""}`}>
                         {cell(col)}
                       </td>
                     ))}
@@ -653,6 +683,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
           </tbody>
         </table>
       </div>
+      </>
       )}
 
       {colMenuOpen && (
@@ -693,5 +724,62 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
         </Popover>
       )}
     </div>
+  );
+}
+
+/**
+ * Điện thoại (< 768px — OGS-74 / UX-05): mỗi khách 1 thẻ thay cho bảng — tên đậm, mã, SĐT · công ty, PIC, deal mở / việc tới hạn,
+ * chip giai đoạn. Bấm cả thẻ để mở panel khách (rộng hết màn, có nút Quay lại — bộ lọc giữ nguyên).
+ */
+function CustomerCards({
+  rows,
+  metrics,
+  activeId,
+  onOpen,
+  emptyText,
+  stageName,
+}: {
+  rows: readonly CustomerListItem[];
+  metrics: Record<string, CustomerListMetric>;
+  activeId: string | null;
+  onOpen: (id: string) => void;
+  emptyText: string;
+  stageName: (id: string) => string | undefined;
+}) {
+  if (rows.length === 0) return <p className="py-8 text-center text-[14px] text-slate-600 md:hidden">{emptyText}</p>;
+  return (
+    <ul className="space-y-2 md:hidden" aria-label="Danh sách khách hàng">
+      {rows.map((c) => {
+        const m = metrics[c.id] ?? EMPTY;
+        const stage = c.customerStageId ? stageName(c.customerStageId) : undefined;
+        const sub = [c.phone, c.company].filter(Boolean).join(" · ");
+        const facts = [
+          c.owner ? `PIC: ${c.owner.name}` : null,
+          m.openDeals > 0 ? `${m.openDeals} deal mở` : null,
+          m.dueTasks > 0 ? `${m.dueTasks} việc tới hạn` : null,
+        ].filter(Boolean);
+        return (
+          <li key={c.id}>
+            <button
+              type="button"
+              onClick={() => onOpen(c.id)}
+              className={`block w-full rounded-xl border bg-white p-3.5 text-left shadow-[0_1px_2px_rgba(16,40,24,0.06)] transition-colors active:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--os-accent)] ${
+                c.id === activeId ? "border-[var(--os-accent)]" : "border-[var(--os-line)]"
+              }`}
+            >
+              <span className="flex items-start justify-between gap-2">
+                <span className="min-w-0 break-words text-[15px] font-bold leading-snug text-[var(--os-ink)]">
+                  {c.name}
+                  {c.code && <span className="ml-1.5 font-mono text-[13px] font-semibold text-slate-600">{c.code}</span>}
+                </span>
+                {stage && <span className="shrink-0 rounded-full bg-[#E1EEDF] px-2 py-0.5 text-[12px] font-semibold text-[#1E3A2B]">{stage}</span>}
+              </span>
+              {sub && <span className="mt-0.5 block truncate text-[14px] text-slate-600">{sub}</span>}
+              {facts.length > 0 && <span className="mt-1 block text-[14px] text-slate-600">{facts.join(" · ")}</span>}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

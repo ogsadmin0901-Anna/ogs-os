@@ -416,3 +416,191 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ===== Bộ chuẩn chung Ogs OS (design token — OGS-74 / UX-05) =====
+   Màu, chữ, khoảng cách, bo góc của Mockup V3 (OGS-71) gom về 1 chỗ. Code mới dùng biến (var(--os-dark)) hoặc class Tailwind
+   tương ứng (bg-os-dark, text-os-ink, border-os-line…) thay cho mã màu viết tay. Bảng màu JS: OS_COLORS (src/components/os/os-ui.tsx).
+   Chữ phụ: --os-muted-strong (#56655B) đạt tương phản WCAG AA (≥ 4.5:1) trên cả nền trắng lẫn nền trang #EEF2EF. */
+:root {
+  --os-dark: #1E3A2B;
+  --os-dark-active: #2F5A3F;
+  --os-dark-pressed: #152B1F;
+  --os-accent: #377301;
+  --os-page: #EEF2EF;
+  --os-soft: #E8F0EA;
+  --os-input: #F3F6F4;
+  --os-line: #E5EAE6;
+  --os-muted: #6B7A70;
+  --os-muted-strong: #56655B;
+  --os-ink: #1A2B20;
+  --os-danger: #DC2626;
+
+  --os-radius-sm: 6px;
+  --os-radius: 8px;
+  --os-radius-lg: 10px;
+  --os-radius-xl: 14px;
+
+  --os-space-1: 4px;
+  --os-space-2: 8px;
+  --os-space-3: 12px;
+  --os-space-4: 16px;
+  --os-space-6: 24px;
+
+  --os-text-xs: 11px;
+  --os-text-sm: 12px;
+  --os-text-base: 13px;
+  --os-text-mobile: 14px;
+  --os-text-lg: 16px;
+
+  --os-shadow-card: 0 1px 2px rgba(16, 40, 24, 0.06);
+  --os-shadow-pop: 0 12px 40px -8px rgba(0, 0, 0, 0.18);
+
+  /* Khung app */
+  --os-header-h: 56px;
+  --os-tabbar-h: 60px;
+  --os-sidebar-w: 240px;
+  --os-sidebar-collapsed-w: 64px;
+  /* Màn ≥ 1600px: nội dung không dàn quá rộng. */
+  --os-content-max: 1480px;
+}
+
+@theme inline {
+  --color-os-dark: var(--os-dark);
+  --color-os-dark-active: var(--os-dark-active);
+  --color-os-accent: var(--os-accent);
+  --color-os-page: var(--os-page);
+  --color-os-soft: var(--os-soft);
+  --color-os-input: var(--os-input);
+  --color-os-line: var(--os-line);
+  --color-os-muted: var(--os-muted-strong);
+  --color-os-ink: var(--os-ink);
+}
+
+@layer components {
+  /* Chuẩn nút: thường / rê chuột / bấm / khoá (disabled) / đang tải (aria-busy="true"). */
+  .os-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: var(--os-radius);
+    border: 1px solid transparent;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.05s ease;
+  }
+  .os-btn:focus-visible {
+    outline: 2px solid var(--os-accent);
+    outline-offset: 2px;
+  }
+  .os-btn:active:not(:disabled):not([aria-disabled="true"]) {
+    transform: translateY(1px);
+  }
+  .os-btn:disabled,
+  .os-btn[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .os-btn[aria-busy="true"] {
+    cursor: progress;
+    pointer-events: none;
+    opacity: 0.8;
+  }
+  .os-btn-sm {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .os-btn-primary {
+    background: var(--os-dark);
+    color: #fff;
+  }
+  .os-btn-primary:hover:not(:disabled) {
+    background: var(--os-dark-active);
+  }
+  .os-btn-primary:active:not(:disabled) {
+    background: var(--os-dark-pressed);
+  }
+  .os-btn-secondary {
+    background: #fff;
+    border-color: var(--os-line);
+    color: var(--os-ink);
+  }
+  .os-btn-secondary:hover:not(:disabled) {
+    background: var(--os-input);
+  }
+  .os-btn-secondary:active:not(:disabled) {
+    background: var(--os-soft);
+  }
+  .os-btn-ghost {
+    background: transparent;
+    color: var(--os-muted-strong);
+  }
+  .os-btn-ghost:hover:not(:disabled) {
+    background: var(--os-input);
+    color: var(--os-ink);
+  }
+  .os-btn-ghost:active:not(:disabled) {
+    background: var(--os-soft);
+  }
+  /* Nút chỉ có icon — vùng bấm 40px (44px trên điện thoại). */
+  .os-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: var(--os-radius);
+    color: #475569;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .os-icon-btn:hover:not(:disabled) {
+    background: var(--os-input);
+    color: var(--os-ink);
+  }
+  .os-icon-btn:active:not(:disabled) {
+    background: var(--os-soft);
+  }
+  .os-icon-btn:focus-visible {
+    outline: 2px solid var(--os-accent);
+    outline-offset: 1px;
+  }
+  .os-icon-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  @media (max-width: 767px) {
+    .os-icon-btn {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  /* Khung xám khi đang tải (skeleton). */
+  .os-skeleton {
+    border-radius: var(--os-radius-sm);
+    background: linear-gradient(90deg, #e7ece8 25%, #f3f6f4 37%, #e7ece8 63%);
+    background-size: 400% 100%;
+    animation: os-skeleton 1.4s ease infinite;
+  }
+}
+
+@keyframes os-skeleton {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+/* Điện thoại: ô nhập chữ ≥ 16px để iPhone không tự phóng to trang khi chạm vào ô. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+}

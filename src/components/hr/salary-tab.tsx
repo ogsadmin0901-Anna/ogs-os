@@ -253,7 +253,7 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
               <Field label={TAX_FIELD_LABEL.dependents} htmlFor="tax-dependents">
                 <input
                   id="tax-dependents"
-                  type="number"
+                  type="number" inputMode="decimal"
                   min={0}
                   max={50}
                   step={1}

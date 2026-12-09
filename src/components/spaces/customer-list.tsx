@@ -328,10 +328,12 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
         selection={selection}
         sheet={sheet}
         onOpen={(id) => openPanel(id)}
+        activeId={panelCustomer?.id ?? null}
       />
 
       {/* Side Panel — mở ở chế độ xem nhanh; có quyền sửa thì bấm "Sửa" để ra form cũ */}
-      <SidePanel open={!!panelCustomer} onClose={() => openPanel(null)} title={panelCustomer?.name ?? "Khách hàng"}
+      {/* Máy tính: panel 2 cột bên phải bảng (dockKey — OGS-74); màn nhỏ: phủ lên trang, điện thoại rộng hết màn có nút Quay lại. */}
+      <SidePanel open={!!panelCustomer} onClose={() => openPanel(null)} title={panelCustomer?.name ?? "Khách hàng"} dockKey="crm-customers"
         headerExtra={panelCustomer ? (
           <>
             {panelCan?.edit && (panelEditing ? (

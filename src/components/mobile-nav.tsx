@@ -2,12 +2,19 @@
 
 import { Suspense, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { MessageSquarePlus, X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { AppSidebar, AppSidebarLive, type AppShellProps } from "@/components/sidebar";
+import { OPEN_FEEDBACK_EVENT } from "@/components/feedback-widget";
+import { InstallAppMenuItem } from "@/components/pwa/pwa-client";
 
-// Menu ☰ trên mobile (OGS-71, Mockup 00.4): sidebar trượt từ trái, phủ nền tối; bấm nền / ✕ / Esc / chọn mục / đổi trang → đóng.
-// Thay thanh điều hướng đáy màn hình cũ. Đổi trang thì header tự đóng (trạng thái mở gắn với đường dẫn lúc mở).
+// Menu đầy đủ trên điện thoại (OGS-71, Mockup 00.4) — mở từ mục "Thêm" của thanh đáy (OGS-74 / UX-05, thay nút ☰): sidebar 01–09
+// + menu tài khoản (hồ sơ, trang cũ, space, đăng xuất) trượt từ trái, phủ nền tối; bấm nền / ✕ / Esc / chọn mục / đổi trang → đóng.
+// Nút ✕ nằm TRONG khung menu (góc phải trên) — trước đây nằm ngoài mép phải nên đè nút "+ Tạo nhanh" của thanh trên.
+// Thêm 2 mục chỉ có trên điện thoại: Gửi góp ý (nút tròn góc màn hình bị ẩn để không trùng nút tạo nhanh) và Cài app.
+
+const EXTRA_ITEM =
+  "flex min-h-11 w-full items-center gap-2.5 rounded-md px-3 text-left text-[14px] text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60";
 
 export function MobileNavDrawer({ open, onClose, shell }: { open: boolean; onClose: () => void; shell: AppShellProps }) {
   const panelRef = useFocusTrap<HTMLDivElement>({ active: open });
@@ -27,19 +34,41 @@ export function MobileNavDrawer({ open, onClose, shell }: { open: boolean; onClo
   if (!open || typeof document === "undefined") return null;
   return createPortal(
     <div className="fixed inset-0 z-[60] md:hidden">
-      <button type="button" aria-label="Đóng menu" onClick={onClose} className="absolute inset-0 bg-black/40" />
-      <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Menu" className="absolute inset-y-0 left-0 flex max-w-[85vw] animate-in slide-in-from-left duration-200">
-        <Suspense fallback={<AppSidebar {...shell} search="" onNavigate={onClose} />}>
-          <AppSidebarLive {...shell} onNavigate={onClose} />
-        </Suspense>
+      <button type="button" aria-label="Đóng menu" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/40" />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menu"
+        className="absolute inset-y-0 left-0 flex w-[min(300px,85vw)] flex-col bg-[#1E3A2B] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-in slide-in-from-left duration-200"
+      >
         <button
           type="button"
           onClick={onClose}
           aria-label="Đóng menu"
-          className="absolute -right-11 top-3 flex h-8 w-8 items-center justify-center rounded-md bg-white/90 text-slate-700 shadow"
+          className="absolute right-2 top-[calc(env(safe-area-inset-top)+8px)] z-10 flex h-11 w-11 items-center justify-center rounded-md text-white/80 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
         >
-          <X size={16} aria-hidden />
+          <X size={20} aria-hidden />
         </button>
+        <div className="min-h-0 flex-1">
+          <Suspense fallback={<AppSidebar {...shell} search="" onNavigate={onClose} className="w-full [&>div:first-child]:pr-12" />}>
+            <AppSidebarLive {...shell} onNavigate={onClose} className="w-full [&>div:first-child]:pr-12" />
+          </Suspense>
+        </div>
+        <div className="shrink-0 space-y-0.5 border-t border-white/10 px-3 py-2">
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              window.dispatchEvent(new Event(OPEN_FEEDBACK_EVENT));
+            }}
+            className={EXTRA_ITEM}
+          >
+            <MessageSquarePlus size={16} className="shrink-0" aria-hidden />
+            Gửi góp ý
+          </button>
+          <InstallAppMenuItem className={EXTRA_ITEM} />
+        </div>
       </div>
     </div>,
     document.body,

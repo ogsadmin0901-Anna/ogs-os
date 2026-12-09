@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useId, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useLinkRowNav } from "@/components/os/use-row-cursor";
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderKanban, LayoutList, Lock, Package, Target } from "lucide-react";
 import { GoalStatusLozenge } from "@/components/goals/goal-ui";
 import { GOAL_STATUS_META } from "@/lib/goal-status";
@@ -244,6 +245,7 @@ function ProjectRow({ p, people, openAll }: { p: ProjectSummary; people: readonl
           <div className="min-w-0 flex-1">
             <Link
               href={projectHref(p.spaceId, p.id)}
+              data-row-link
               title={p.name}
               className={cn("line-clamp-2 rounded text-[14px] font-semibold leading-snug text-slate-900 hover:text-blue-700 hover:underline md:block md:truncate", FOCUS)}
             >
@@ -604,6 +606,9 @@ function ProjectListView({ data, sync }: { data: ProjectListData; sync: ListSync
   const reloadTasks = useCallback(() => setVersion((v) => v + 1), []);
   const options = useFilterOptions(data.projects, data.members, data.currentUserId);
   const [query, setQuery] = useListQuery(options, data.currentUserId);
+  // ↑ ↓ chuyển giữa các dự án (máy tính — OGS-74), Enter mở dự án.
+  const listRef = useRef<HTMLDivElement>(null);
+  useLinkRowNav(listRef);
   const staleNotice = sync.staleAt !== null && <StaleDataNotice updatedAt={sync.staleAt} onRetry={sync.refresh} retrying={sync.refreshing} />;
   if (data.projects.length === 0) {
     return (
@@ -627,7 +632,7 @@ function ProjectListView({ data, sync }: { data: ProjectListData; sync: ListSync
     <TaskPanelProvider onClose={reloadTasks}>
       <TasksReloadContext.Provider value={version}>
         <TaskEditedContext.Provider value={reloadTasks}>
-          <div data-project-list className="space-y-4">
+          <div ref={listRef} data-project-list className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-[16px] font-semibold text-slate-900">

@@ -222,7 +222,7 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
               emptyLabel={subtask.parentManager ? `Theo việc cha: ${subtask.parentManager.name}` : "Theo việc cha"} />
           </Row>
           <Row label="Estimate (hours)" cellClass={ghostClass}>
-            <Input type="number" step="0.5" value={estimate} onChange={(e) => onEstimateChange(e.target.value)} className="h-9 text-[13px]" placeholder="0" />
+            <Input type="number" inputMode="decimal" step="0.5" value={estimate} onChange={(e) => onEstimateChange(e.target.value)} className="h-9 text-[13px]" placeholder="0" />
           </Row>
           <Row label="Story Points" cellClass={ghostClass}>
             <CustomSelect value={points} onChange={onPointsChange} placeholder="—" options={[
@@ -275,7 +275,7 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
           <fieldset disabled={!canEdit} className="grid min-w-0 grid-cols-2 gap-3 pt-1">
             <div className="space-y-1">
               <Label className="text-[11px] font-medium text-slate-500">Logged (hours)</Label>
-              <Input type="number" step="0.5" value={timeSpent} onChange={(e) => {
+              <Input type="number" inputMode="decimal" step="0.5" value={timeSpent} onChange={(e) => {
                 const v = e.target.value;
                 onTimeSpentChange(v);
                 const newSpent = parseFloat(v) || 0;
@@ -284,7 +284,7 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
             </div>
             <div className="space-y-1">
               <Label className="text-[11px] font-medium text-slate-500">Remaining (hours)</Label>
-              <Input type="number" step="0.5" value={timeRemaining === "" ? rem.toString() : timeRemaining} onChange={(e) => onTimeRemainingChange(e.target.value)} className="h-9 text-[13px]" placeholder="0" />
+              <Input type="number" inputMode="decimal" step="0.5" value={timeRemaining === "" ? rem.toString() : timeRemaining} onChange={(e) => onTimeRemainingChange(e.target.value)} className="h-9 text-[13px]" placeholder="0" />
             </div>
           </fieldset>
         </div>

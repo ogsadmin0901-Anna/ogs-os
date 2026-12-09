@@ -79,7 +79,7 @@ export function useDealLeadFields(opts: {
     "sys:profit": {
       label: "Gross Profit (dự kiến)",
       render: () => (
-        <Input type="number" step="1" value={profit} placeholder="0" className="h-9 text-[13px]"
+        <Input type="number" inputMode="decimal" step="1" value={profit} placeholder="0" className="h-9 text-[13px]"
           onChange={(e) => setProfit(e.target.value)}
           onBlur={(e) => {
             const v = e.target.value;
