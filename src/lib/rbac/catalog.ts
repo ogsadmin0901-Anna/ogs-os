@@ -67,6 +67,9 @@ export const PERMISSIONS = [
     module: "hr",
     label: "Xem / sửa lương, phụ cấp, thuế & bảo hiểm của NV, xuất Excel kèm lương (Admin không tự có — phải gán role)",
   },
+
+  // Tổng quan CEO (OGS-36) — admin hệ thống luôn có (bypass); người khác gán qua Vai trò. Số chỉ đếm dữ liệu người xem được xem.
+  { key: "ceo.view", module: "ceo", label: "Xem Tổng quan CEO (thấy menu, mở trang, danh sách chung, Xuất CSV)" },
 ] as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
@@ -89,6 +92,7 @@ export const PERMISSION_MODULES: { key: string; label: string }[] = [
   { key: "chat", label: "Chat" },
   { key: "spaces", label: "Spaces" },
   { key: "hr", label: "Nhân sự" },
+  { key: "ceo", label: "Tổng quan CEO" },
 ];
 
 /** System role map từ enum UserRole (seed, không xoá được). admin.isAdmin = full bypass. */

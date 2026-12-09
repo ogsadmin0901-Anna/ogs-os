@@ -423,8 +423,9 @@ export function Breadcrumb() {
   const search = searchParams?.toString() ?? "";
   const current = useNavTrail(pathname, search);
   // Trang chủ + khu vực chat tự có header riêng → không hiển thị breadcrumb
-  // (chat từng kéo nội dung đè lên breadcrumb gây chữ chồng lệch).
-  const hidden = pathname === "/" || pathname.startsWith("/chat");
+  // (chat từng kéo nội dung đè lên breadcrumb gây chữ chồng lệch). Tổng quan CEO (OGS-36) tự vẽ breadcrumb mang kỳ + bộ lọc.
+  const hidden =
+    pathname === "/" || pathname.startsWith("/chat") || pathname === "/ceo" || pathname.startsWith("/ceo/");
   const base = useMemo(() => (hidden ? [] : buildCrumbs(pathname)), [hidden, pathname]);
 
   const from = parseFromParam(searchParams?.get("from"));

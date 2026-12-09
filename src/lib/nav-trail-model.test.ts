@@ -57,6 +57,14 @@ test("AC1 — Việc của tôi (đã lọc) → task: task nhớ danh sách đ�
   assert.equal(trail.stack.length, 1);
 });
 
+test("OGS-36 AC5 — danh sách CEO trang 2 có lọc Team → task: breadcrumb về đúng kỳ, bộ lọc, trang 2", () => {
+  const list = "/ceo/list?from=2026-12-01&to=2026-12-31&team=t1&card=overdue&page=2";
+  const trail = walk("/ceo?from=2026-12-01&to=2026-12-31&team=t1", "/ceo/list?from=2026-12-01&to=2026-12-31&team=t1&card=overdue", list, "/spaces/s2/work-items/w1");
+  assert.deepEqual(originList(trail, "/spaces/s2/work-items/w1"), { href: list, label: "Tổng quan CEO · Task quá hạn", path: "/ceo/list" });
+  assert.equal(listUrl(matchListRoute(list)!, `${list}&x=1`), list, "bỏ tham số lạ");
+  assert.equal(matchListRoute("/ceo"), null);
+});
+
 test("Nút Quay lại: mở bằng link trực tiếp → về danh sách mặc định của khu", () => {
   const trail = walk("/spaces/s1/customers/c1");
   assert.deepEqual(backAction(trail, "/spaces/s1/customers"), { kind: "go", href: "/spaces/s1/customers" });
