@@ -1,6 +1,6 @@
 // Menu (thanh tab) của space + cấu hình thứ tự / ẩn hiện theo space (OGS-1). THUẦN — layout space (server), trang
 // Cài đặt → Menu và server action lưu dùng chung; có test (space-menu-model.test.ts).
-// Thứ tự xử lý: luật loại space (Scrum mới có Discovery / Roadmap / Projects; space có bảng Feedback thì Discovery mở
+// Thứ tự xử lý: luật loại space (Scrum mới có Discovery / Roadmap / Projects / Workload; space có bảng Feedback thì Discovery mở
 // trang Feedback và bỏ tab Feedback riêng) chạy TRƯỚC, rồi mới áp cấu hình: bỏ mục ẩn, xếp theo `order`.
 // Settings luôn hiện, luôn cuối. Mục chưa có trong `order` (mục mới) hiện, nằm cuối — trước Settings.
 // Mã lạ / mã mà loại space không có → bỏ qua khi hiển thị.
@@ -12,6 +12,7 @@ export const SPACE_MENU_CODES = [
   "timeline",
   "roadmap",
   "projects",
+  "workload",
   "sprints",
   "releases",
   "search",
@@ -43,7 +44,7 @@ export interface SpaceMenuConfig {
 }
 
 /** Mục chỉ có ở space Scrum thật (DISCOVERY_SPACE_TYPE). */
-const SCRUM_ONLY_CODES: readonly SpaceMenuCode[] = ["discovery", "roadmap", "projects"];
+const SCRUM_ONLY_CODES: readonly SpaceMenuCode[] = ["discovery", "roadmap", "projects", "workload"];
 /** = DISCOVERY_SPACE_TYPE (src/lib/intake.ts) — chép lại để file này không kéo theo phụ thuộc của intake. */
 const SCRUM_TYPE = "SCRUM";
 
@@ -59,6 +60,8 @@ const DEFAULT_ITEMS: readonly SpaceMenuItem[] = [
   { code: "roadmap", label: "Roadmap", suffix: "/roadmap" },
   // Dự án = vài Epic + chỉ tiêu (docs/superpowers/specs/2026-11-05-space-projects-design.md).
   { code: "projects", label: "Projects", suffix: "/projects" },
+  // Tải việc theo PIC + năng lực tuần (OGS-79) — src/components/projects/workload.
+  { code: "workload", label: "Workload", suffix: "/workload" },
   // Calendar đã ra menu trái (/calendar — QMSDEV-1/7); /spaces/<id>/calendar chuyển hướng sang đó.
   { code: "sprints", label: "Sprints", suffix: "/sprints" },
   { code: "releases", label: "Releases", suffix: "/releases" },

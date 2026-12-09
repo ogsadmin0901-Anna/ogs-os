@@ -101,6 +101,7 @@ const m_work_item_targets = () => import("@/actions/work-item-targets") as Promi
 const m_work_items = () => import("@/actions/work-items") as Promise<Record<string, unknown>>;
 const m_work_reminders = () => import("@/actions/work-reminders") as Promise<Record<string, unknown>>;
 const m_work_week = () => import("@/actions/work-week") as Promise<Record<string, unknown>>;
+const m_workload = () => import("@/actions/workload") as Promise<Record<string, unknown>>;
 
 /** Mã chức năng → nạp module. */
 export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<string, unknown>>>> = {
@@ -202,6 +203,7 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
   "work-items": m_work_items,
   "work-reminders": m_work_reminders,
   "work-week": m_work_week,
+  "workload": m_workload,
 };
 
 /** Mô tả từng nhóm chức năng (chú thích đầu file action). */
@@ -303,7 +305,8 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "work-item-targets": "Ô Dự án + Chỉ tiêu phục vụ trong khung chi tiết Epic / Story / Task (EXC-1791). Đổi dự án của Epic ở actions/projects.ts (setEpicProject); Story / Task không có cột dự án — dự án = dự án của Epic cha, đổi bằng ô Epic (updateWorkItem parent…",
   "work-items": "",
   "work-reminders": "Dòng \"Nhắc hạn\" của panel việc / mốc (OGS-66): người nhận, giờ nhắc, trạng thái (Chờ gửi / Đã gửi · Đã đọc|Chưa đọc / Đã hủy). Đọc / chưa đọc lấy từ Chuông đã nối (Notification.read) — chưa SENT thì không bao giờ ghi \"Đã gửi\". Ai xem được …",
-  "work-week": ""
+  "work-week": "",
+  "workload": "Tab \"Workload\" của space (OGS-79, spec 02.4): tải việc theo PIC lấy thẳng từ việc gốc + năng lực tuần (User.weeklyCapacityHours). Luật: lib/projects/workload-model.ts. Quyền: - Xem: ai xem được tab Projects của space (thành viên space Scru…"
 };
 
 export const OS_ACTIONS: readonly OsActionMeta[] = [
@@ -3329,7 +3332,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "updateSpaceMenu",
   "kind": "write",
   "doc": "Lưu cấu hình menu của space. Mã mục lạ / ẩn Settings → ActionError.",
-  "params": "spaceId: string, input: { order: 'search' | 'sprints' | 'releases' | 'projects' | 'customers' | 'campaigns' | 'sheets' | 'settings' | 'backlog' | 'board' | 'discovery' | 'timeline' | 'roadmap' | 'feedback' | 'pipeline' | 'dashboard'[]; hidden: 'search' | 'sprints' | 'releases' | 'projects' | 'customers' | 'campaigns' | 'sheets' | 'settings' | 'backlog' | 'board' | 'discovery' | 'timeline' | 'roadmap' | 'feedback' | 'pipeline' | 'dashboard'[] }"
+  "params": "spaceId: string, input: { order: 'search' | 'sprints' | 'releases' | 'projects' | 'customers' | 'campaigns' | 'sheets' | 'settings' | 'backlog' | 'board' | 'discovery' | 'timeline' | 'roadmap' | 'workload' | 'feedback' | 'pipeline' | 'dashboard'[]; hidden: 'search' | 'sprints' | 'releases' | 'projects' | 'customers' | 'campaigns' | 'sheets' | 'settings' | 'backlog' | 'board' | 'discovery' | 'timeline' | 'roadmap' | 'workload' | 'feedback' | 'pipeline' | 'dashboard'[] }"
  },
  {
   "id": "spaces#getSpaces",
@@ -4186,5 +4189,29 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "read",
   "doc": "Báo cáo ngày của mọi người (đã nộp / chưa nộp) — mọi người xem được của nhau.",
   "params": "input: { date: string }"
+ },
+ {
+  "id": "workload#getWorkloadFilterOptions",
+  "module": "workload",
+  "name": "getWorkloadFilterOptions",
+  "kind": "read",
+  "doc": "Ô lọc của tab: dự án người xem xem được trong space, team = phòng ban đang hoạt động trên Sơ đồ tổ chức (HR).",
+  "params": "spaceId: string"
+ },
+ {
+  "id": "workload#getWorkload",
+  "module": "workload",
+  "name": "getWorkload",
+  "kind": "read",
+  "doc": "Bảng Workload của space theo tuần / dự án / team.",
+  "params": "input: { spaceId: string; weekStart?: undefined | null | string; projectId?: undefined | null | string; teamId?: undefined | null | string }"
+ },
+ {
+  "id": "workload#setWeeklyCapacity",
+  "module": "workload",
+  "name": "setWeeklyCapacity",
+  "kind": "write",
+  "doc": "Lưu năng lực tuần (giờ) của 1 người; null = xoá (về \"—\"). Trả số đã lưu.",
+  "params": "input: { spaceId: string; userId: string; hours: null | number }"
  }
 ];
