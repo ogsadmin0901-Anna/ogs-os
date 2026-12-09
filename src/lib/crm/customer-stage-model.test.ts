@@ -64,7 +64,7 @@ test("lịch sử / dòng thời gian: Nhóm khách, Product line đã dùng hi�
   const maps = { people: new Map<string, string>(), fields: new Map<string, string>() };
   assert.equal(changeFieldLabel("customerGroup", maps), "Nhóm khách");
   assert.equal(changeFieldLabel("productLines", maps), "Product line đã dùng");
-  assert.equal(changeFieldLabel("ownerId", maps), "Người phụ trách");
+  assert.equal(changeFieldLabel("ownerId", maps), "PIC");
 });
 
 test("foldText: bỏ dấu, chữ thường, gộp khoảng trắng", () => {

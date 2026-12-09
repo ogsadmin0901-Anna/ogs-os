@@ -1,6 +1,7 @@
 "use server";
 
 import type { Prisma } from "@prisma/client";
+import { changeLogWhere } from "@/lib/crm/customer-change-log-where";
 import { db } from "@/lib/db";
 import { securityLevelWhere } from "@/lib/permissions";
 import { assertSalesId, requireSales } from "@/lib/sales/access";
@@ -154,7 +155,8 @@ export async function getCustomerTimeline(
         take,
       }),
       !want("change") ? none : db.customerChangeLog.findMany({
-        where: { customerId: id },
+        // OGS-59: dòng đổi 3 trường hoá đơn chỉ người có "customer.billing.view" thấy.
+        where: changeLogWhere(id, access.hasSpace("customer.billing.view")),
         select: { id: true, field: true, oldValue: true, newValue: true, createdAt: true, user: { select: { name: true, avatarUrl: true } } },
         orderBy: { createdAt: "desc" },
         take,

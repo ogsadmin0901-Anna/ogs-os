@@ -241,7 +241,7 @@ export async function commitCustomerImport(spaceId: string, table: string[][], m
             // Không ghi người phụ trách mà người import không có "customer.edit" → người import phụ trách.
             const ownerId = defaultCustomerOwner(policy?.has ?? (() => false), userId, provided.ownerId);
             const created = await tx.crmCustomer.create({
-              data: { spaceId: sid, code: await nextCustomerCode(tx, sid), name: d.name!, normalizedName: normalizeCustomerName(d.name!), profileStatusId, ...provided, ownerId },
+              data: { spaceId: sid, code: await nextCustomerCode(tx, sid), name: d.name!, normalizedName: normalizeCustomerName(d.name!), profileStatusId, ...provided, ownerId, createdById: userId },
               select: { id: true, name: true },
             });
             customerId = created.id;

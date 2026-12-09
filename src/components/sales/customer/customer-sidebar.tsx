@@ -4,28 +4,23 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { updateCustomer } from "@/actions/crm";
 import { setCustomerFieldValue } from "@/actions/custom-fields";
 import type { CustomerChangeLogItem } from "@/actions/crm-customer-activities";
 import type { Customer360 } from "@/actions/crm-customer-360";
 import { formatVnDateTime } from "@/components/sales/customer/customer-format";
 import { Icon } from "@/components/sales/customer/customer-icons";
-import { Avatar, CollapsibleCard, FOCUS_RING, TagChips, splitTags } from "@/components/sales/customer/customer-ui";
+import { CollapsibleCard, FOCUS_RING } from "@/components/sales/customer/customer-ui";
 import { InlineField, InlineSelectField } from "@/components/sales/customer/inline-field";
 import { changeFieldLabel, changeValueLabel, type ChangeNameMaps } from "@/components/sales/customer/customer-change-format";
 import { actionErrorMessage } from "@/lib/action-error";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
-import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
 import type { LeadOptions } from "@/actions/crm-leads";
-import type { CustomerProfile } from "@/actions/crm-customer-profile";
-import { LeadSourceQuickActions, ProfileFields } from "@/components/crm/customer-profile-sections";
 import { CustomerInsightsCard } from "@/components/crm/customer-insights-section";
 import { CustomerCampaignsCard, type CustomerCampaignItem } from "@/components/crm/campaign/customer-campaigns-card";
-import { groupSelectOptions } from "@/lib/crm/customer-group-model";
-import { catalogSelectOptions } from "@/lib/crm/customer-catalog-model";
 
-// Cột trái thẻ khách hàng (kiểu Bitrix24): Tổng quan (chỉ số) · Thông tin khách hàng (sửa tại chỗ từng trường)
-// · Trường tuỳ chỉnh · Lịch sử thay đổi (5 dòng mới nhất). Mỗi khối gập / mở được, nhớ trong localStorage.
+// Các thẻ dưới phần Thông tin của tab "Thông tin & Đầu mối": Chiến dịch · Insight · Trường tuỳ chỉnh · Lịch sử thay đổi (5 dòng
+// mới nhất). Mỗi khối gập / mở được, nhớ trong localStorage. OGS-59: khối "Thông tin khách hàng" (sửa tại chỗ từng trường)
+// chuyển thành phần Thông tin xem / Sửa theo nhóm — src/components/sales/customer/customer-info-panel.tsx.
 
 export interface CustomFieldDef {
   id: string;
@@ -41,19 +36,12 @@ interface CustomerSidebarProps {
   customFields: CustomFieldDef[];
   fieldValues: Record<string, string>;
   recentChanges: CustomerChangeLogItem[];
-  /** ?tab=info (link cũ) → mở sẵn khối thông tin kể cả trên mobile. */
-  forceInfoOpen?: boolean;
-  /** Nguồn lead + nhóm khách cho các ô chọn. */
+  /** Nguồn lead — tên cho dòng lịch sử đổi nguồn. */
   leadOptions?: LeadOptions;
-  /**
-   * Hồ sơ khách (loại liên hệ, tỉnh thành, vị trí, người mang khách về…) — null = không đọc được (ẩn các khối hồ sơ).
-   * `canManageCatalog` = "pipeline.manage" (thêm nhanh nguồn lead).
-   */
-  profile?: { spaceId: string; profile: CustomerProfile; canManageCatalog: boolean } | null;
+  /** Hồ sơ khách đọc được (null = không đọc được → ẩn thẻ chiến dịch / insight). */
+  profile?: { spaceId: string } | null;
   /** Chiến dịch có khách này (QMSDEV-20). */
   campaigns?: CustomerCampaignItem[];
-  /** Stage khách hàng hiện tại (EXC-1953) — chỉ đọc, đổi ở ô Stage trong Sheet của trang Khách hàng. null = không đọc được. */
-  customerStage?: string | null;
 }
 
 function parseOptions(raw: string | null): string[] {
@@ -77,14 +65,10 @@ function safeUrl(value: string): string | null {
   }
 }
 
-export function CustomerSidebar({ base, data, members, customFields, fieldValues, recentChanges, forceInfoOpen = false, leadOptions, profile: prof, campaigns, customerStage }: CustomerSidebarProps) {
+export function CustomerSidebar({ base, data, members, customFields, fieldValues, recentChanges, leadOptions, profile: prof, campaigns }: CustomerSidebarProps) {
   const router = useRouter();
   const c = data.customer;
   const canEdit = data.customerPermissions.edit;
-  const memberOptions = useMemo(() => {
-    const list = c.owner && !members.some((m) => m.id === c.owner!.id) ? [c.owner, ...members] : members;
-    return [{ value: "", label: "Chưa gán", leading: <EmptyOptionAvatar /> }, ...list.map((m) => personOption(m))];
-  }, [members, c.owner]);
   const maps: ChangeNameMaps = useMemo(
     () => ({
       people: new Map([...members, ...(c.owner ? [c.owner] : [])].map((m) => [m.id, m.name])),
@@ -93,30 +77,6 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
     }),
     [members, customFields, c.owner, leadOptions],
   );
-  const sourceOptions = useMemo(
-    () => [
-      { value: "", label: "Chưa gán" },
-      ...(leadOptions?.sources ?? []).filter((s) => s.active || s.id === c.leadSource?.id).map((s) => ({ value: s.id, label: s.name })),
-    ],
-    [leadOptions, c.leadSource?.id],
-  );
-  const groupOptions = useMemo(() => groupSelectOptions(leadOptions?.customerGroups ?? [], c.customerGroup?.id), [leadOptions, c.customerGroup?.id]);
-  // OGS-57: Ngành (bỏ chọn được), Trạng thái hồ sơ (khách đã có thì không bỏ trống được; khách cũ chưa có thì chưa bắt buộc).
-  const industryOptions = useMemo(() => catalogSelectOptions(leadOptions?.industries ?? [], c.industry?.id, "Chưa chọn"), [leadOptions, c.industry?.id]);
-  const statusOptions = useMemo(
-    () => catalogSelectOptions(leadOptions?.profileStatuses ?? [], c.profileStatus?.id, c.profileStatus ? null : "Chưa có"),
-    [leadOptions, c.profileStatus],
-  );
-  async function save(patch: Record<string, string | null>) {
-    try {
-      await updateCustomer(c.id, patch);
-      toast.success("Đã lưu");
-      router.refresh();
-    } catch (err) {
-      toast.error(actionErrorMessage(err, "Không lưu được thông tin khách"));
-      throw err;
-    }
-  }
 
   async function saveCustom(fieldId: string, value: string) {
     try {
@@ -129,137 +89,8 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
     }
   }
 
-  const field = (key: "name" | "phone" | "email" | "company" | "address" | "tags" | "notes" | "legacyCode") => ({
-    value: (c[key] ?? "") as string,
-    canEdit,
-    onSave: (v: string) => save({ [key]: v || null }),
-  });
-
   return (
     <div className="space-y-3">
-      <CollapsibleCard
-        id="info"
-        title="Thông tin khách hàng"
-        icon={<Icon name="user" size={14} />}
-        mobileCollapsed
-        forceOpen={forceInfoOpen}
-        bodyClassName="px-4 pb-3 pt-0"
-        meta={canEdit ? undefined : "Chỉ xem"}
-      >
-        <div className="space-y-0.5">
-          {c.code && (
-            <div className="flex items-center justify-between py-1.5 text-[13px]" title="Mã do hệ thống cấp, không sửa được">
-              <span className="text-slate-500">Mã KH</span>
-              <span className="font-mono text-slate-800">{c.code}</span>
-            </div>
-          )}
-          <InlineField label="Mã cũ" emptyLabel="Thêm mã cũ" maxLength={50} placeholder="VD KH000123" {...field("legacyCode")}
-            renderValue={(v) => <span className="font-mono">{v}</span>} />
-          {leadOptions && (
-            <>
-              <InlineSelectField
-                label="Trạng thái hồ sơ"
-                emptyLabel="Chọn trạng thái"
-                value={c.profileStatus?.id ?? ""}
-                options={statusOptions}
-                canEdit={canEdit}
-                onSave={(v) => save({ profileStatusId: v || null })}
-              />
-              <InlineSelectField
-                label="Ngành"
-                emptyLabel="Chọn ngành"
-                value={c.industry?.id ?? ""}
-                options={industryOptions}
-                canEdit={canEdit}
-                onSave={(v) => save({ industryId: v || null })}
-              />
-            </>
-          )}
-          {customerStage && (
-            <div className="flex items-center justify-between gap-3 py-1.5 text-[13px]" title="Đổi stage ở ô Stage trong Sheet của trang Khách hàng">
-              <span className="text-slate-500">Stage khách hàng</span>
-              <span className="truncate font-medium text-slate-800">{customerStage}</span>
-            </div>
-          )}
-          <InlineField label="Tên khách hàng" emptyLabel="Thêm tên" required maxLength={200} {...field("name")} />
-          <InlineField
-            label="Số điện thoại"
-            emptyLabel="Thêm số điện thoại"
-            kind="tel"
-            maxLength={50}
-            {...field("phone")}
-            renderValue={(v) => <a href={`tel:${v.replace(/[^\d+]/g, "")}`} className={LINK}>{v}</a>}
-          />
-          <InlineField
-            label="Email"
-            emptyLabel="Thêm email"
-            kind="email"
-            maxLength={200}
-            {...field("email")}
-            renderValue={(v) => <a href={`mailto:${v}`} className={`${LINK} break-all`}>{v}</a>}
-          />
-          <InlineField label="Công ty" emptyLabel="Thêm công ty" maxLength={200} {...field("company")} />
-          <InlineField label="Địa chỉ" emptyLabel="Thêm địa chỉ" kind="textarea" maxLength={1000} {...field("address")} />
-          <InlineSelectField
-            label="Người phụ trách"
-            emptyLabel="Gán người phụ trách"
-            value={c.owner?.id ?? ""}
-            options={memberOptions}
-            // Đổi người phụ trách cần "Sửa khách hàng của người khác" (kể cả với khách của mình).
-            canEdit={canEdit && data.customerPermissions.reassign}
-            onSave={(v) => save({ ownerId: v || null })}
-            renderValue={(v) => {
-              const name = memberOptions.find((o) => o.value === v)?.label ?? "";
-              const person = members.find((m) => m.id === v) ?? (c.owner?.id === v ? c.owner : null);
-              return (
-                <UserCardTrigger userId={v} name={name} className="inline-flex min-w-0 items-center gap-2">
-                  <Avatar name={name} avatarUrl={person?.avatarUrl} size={22} />
-                  <span className="font-medium hover:underline">{name}</span>
-                </UserCardTrigger>
-              );
-            }}
-          />
-          {prof && <ProfileFields customerId={c.id} profile={prof.profile} members={members} canEdit={canEdit} />}
-          <InlineSelectField
-            label="Nguồn khách"
-            emptyLabel="Chọn nguồn khách"
-            value={c.leadSource?.id ?? ""}
-            options={sourceOptions}
-            canEdit={canEdit}
-            onSave={(v) => save({ leadSourceId: v || null })}
-          />
-          {prof?.canManageCatalog && canEdit && <LeadSourceQuickActions spaceId={prof.spaceId} />}
-          {/* Nhóm khách (EXC-2176) — cùng giá trị với cột Nhóm khách ở Sheet; danh mục ở Cài đặt → Nhóm khách hàng. */}
-          {leadOptions && (
-            <InlineSelectField
-              label="Nhóm khách"
-              emptyLabel="Chọn nhóm khách"
-              value={c.customerGroup?.id ?? ""}
-              options={groupOptions}
-              canEdit={canEdit}
-              onSave={(v) => save({ customerGroupId: v || null })}
-            />
-          )}
-          <InlineField
-            label="Tags"
-            emptyLabel="Thêm tag"
-            maxLength={500}
-            hint="Phân cách bằng dấu phẩy · Enter lưu"
-            placeholder="VD: vip, enterprise"
-            {...field("tags")}
-            renderValue={(v) => <TagChips tags={splitTags(v)} />}
-          />
-          <InlineField
-            label="Ghi chú"
-            emptyLabel="Thêm ghi chú"
-            kind="textarea"
-            maxLength={5000}
-            {...field("notes")}
-            renderValue={(v) => <span className="whitespace-pre-line">{v}</span>}
-          />
-        </div>
-      </CollapsibleCard>
-
       {prof && campaigns && <CustomerCampaignsCard spaceId={prof.spaceId} items={campaigns} />}
 
       {/* Insight KH (EXC-2291) — OGS-16: chuyển từ popup Kanban (đã bỏ) sang trang khách. */}

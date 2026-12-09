@@ -19,6 +19,15 @@ import { duplicateNameMessage, nameKeyChanged, normalizeCustomerName } from "@/l
 import { findCustomerNameConflict, lockCustomerNames } from "@/lib/crm/customer-name-db";
 import { defaultProfileStatusFor } from "@/lib/crm/customer-catalogs-db";
 import { CATALOG_LABELS, CUSTOMER_INDUSTRY_FIELD, CUSTOMER_PROFILE_STATUS_FIELD, type CustomerCatalogKind } from "@/lib/crm/customer-catalog-model";
+import {
+  BILLING_OMIT,
+  CUSTOMER_INFO_TEXT_FIELDS,
+  CUSTOMER_PARTNER_FIELD,
+  customerInfoSchema,
+  pickCustomerInfoPatch,
+  stripBillingFields,
+} from "@/lib/crm/customer-info-model";
+import { assertProfileStatusTransition } from "@/lib/crm/customer-active-db";
 import { canonicalDealStage, stagePhaseError } from "@/lib/crm/deal-model";
 import { parseInput } from "@/lib/validations/goal";
 import { asLogValue, CUSTOMER_FIELDS, customerCreateSchema, customerExtrasSchema, customerPatchSchema, toCustomerPatch } from "@/lib/crm/customer-patch";
@@ -38,6 +47,10 @@ import {
 // cần "customer.edit". Input client được zod whitelist — KHÔNG spread object client vào Prisma (nested write
 // `space.members.create` → tự cấp OWNER).
 // Số deal (theo stage, theo khách) chỉ đếm deal người xem thấy (security level, không bypass ADMIN).
+// OGS-59: trường hồ sơ mới (pháp nhân, thương hiệu, website, đối tác, lý do chưa xác định đầu mối, 3 trường hoá đơn) ghi
+// qua createCustomer / updateCustomer. 3 trường hoá đơn: chỉ "customer.billing.view" thấy / sửa — người khác gửi lên thì bỏ
+// qua, dữ liệu trả về bỏ 3 trường. Đổi trạng thái hồ sơ sang Active: assertProfileStatusTransition (hàm kiểm duy nhất).
+// Đổi PIC chỉ đổi ownerId của khách — không đụng người được giao trên task / deal.
 
 // ========== PIPELINE STAGES ==========
 
@@ -156,6 +169,8 @@ export async function getCustomers(spaceId: string, filters?: { search?: string;
 
   const rows = await db.crmCustomer.findMany({
     where,
+    // OGS-59: danh sách / Sheet không dùng 3 trường hoá đơn → không bao giờ trả ra (kể cả người có quyền).
+    omit: BILLING_OMIT,
     include: {
       owner: { select: { id: true, name: true } },
       leadSource: { select: { id: true, name: true, color: true } },
@@ -169,6 +184,30 @@ export async function getCustomers(spaceId: string, filters?: { search?: string;
     orderBy: { createdAt: "desc" },
   });
   return rows.map(({ _count, ...c }) => ({ ...c, _count: { deals: _count.workItems } }));
+}
+
+/** Đối tác giới thiệu (OGS-59) chọn cho khách: phải thuộc space. Trả id + tên để ghi lịch sử. */
+async function loadPartner(spaceId: string, id: string): Promise<{ id: string; name: string }> {
+  const partnerId = assertId(id, "Đối tác giới thiệu");
+  const partner = await db.crmPartner.findFirst({ where: { id: partnerId, spaceId }, select: { id: true, name: true } });
+  if (!partner) throw new ActionError(PARTNER_NOT_FOUND);
+  return partner;
+}
+
+const PARTNER_NOT_FOUND = "Đối tác không còn trong danh mục — tải lại trang rồi chọn lại";
+
+/** Đổi đối tác giới thiệu: undefined / giữ nguyên → null (không đổi). Trả tên cũ / mới để ghi lịch sử. */
+async function resolvePartnerChange(
+  spaceId: string,
+  currentId: string | null,
+  nextId: string | null | undefined,
+): Promise<{ id: string | null; oldName: string | null; newName: string | null } | null> {
+  if (nextId === undefined || (nextId ?? null) === currentId) return null;
+  const [next, current] = await Promise.all([
+    nextId ? loadPartner(spaceId, nextId) : null,
+    currentId ? db.crmPartner.findUnique({ where: { id: currentId }, select: { name: true } }) : null,
+  ]);
+  return { id: next?.id ?? null, oldName: current?.name ?? null, newName: next?.name ?? null };
 }
 
 /** Nguồn lead phải thuộc đúng space của khách (chặn gắn chéo space). */
@@ -218,29 +257,51 @@ export async function createCustomer(data: {
   leadSourceId?: string;
   /** OGS-57: Mã cũ (tự do), Ngành, Trạng thái hồ sơ (không gửi → Pitching). Mã khách CUS### do hệ thống cấp. */
   legacyCode?: string; industryId?: string; profileStatusId?: string;
+  /**
+   * OGS-59: pháp nhân ký HĐ, thương hiệu, website (http:// / https://), đối tác giới thiệu, lý do chưa xác định đầu mối; MST /
+   * tên xuất hoá đơn / địa chỉ thanh toán (cần "customer.billing.view" — thiếu thì bỏ qua). Chọn luôn Active khi tạo → phải
+   * có pháp nhân + PIC + lý do chưa xác định đầu mối (khách mới chưa có đầu mối).
+   */
+  legalEntity?: string; brand?: string; website?: string; partnerId?: string; contactUnknownReason?: string;
+  taxCode?: string; invoiceName?: string; billingAddress?: string;
 }) {
   const session = await requireAuth();
   // Thành viên space (người ngoài: SPACE_FORBIDDEN) + "customer.create" (mặc định Thành viên được tạo).
   const spaceId = await assertSpaceAccess(session, data?.spaceId, "customer.create");
   const d = parseInput(customerCreateSchema, data);
   const extras = parseInput(customerExtrasSchema, data);
+  const infoInput = parseInput(customerInfoSchema, data);
   if (d.ownerId) await assertSpaceMemberUser(spaceId, d.ownerId, "Người phụ trách");
   // Không chọn người phụ trách mà không có "customer.edit" → mình phụ trách (để còn sửa được khách mình vừa tạo).
   const policy = await loadCustomerPolicy(session, spaceId);
+  const canBilling = policy?.has("customer.billing.view") ?? false;
+  const info = pickCustomerInfoPatch(infoInput, canBilling);
   const ownerId = defaultCustomerOwner(policy?.has ?? (() => false), session.user.id, d.ownerId);
   await assertCustomerRefs(spaceId, d);
   // Ngành tuỳ chọn; Trạng thái hồ sơ bắt buộc khi tạo — không gửi thì mặc định Pitching (danh mục trống → để trống).
   const industry = extras.industryId ? await loadActiveCatalogItem("industry", spaceId, extras.industryId) : null;
-  const profileStatusId = extras.profileStatusId
-    ? (await loadActiveCatalogItem("profileStatus", spaceId, extras.profileStatusId)).id
-    : await defaultProfileStatusFor(spaceId);
+  const status = extras.profileStatusId ? await loadActiveCatalogItem("profileStatus", spaceId, extras.profileStatusId) : null;
+  const profileStatusId = status ? status.id : await defaultProfileStatusFor(spaceId);
+  const partner = infoInput.partnerId ? await loadPartner(spaceId, infoInput.partnerId) : null;
   // Mã CUS + kiểm trùng tên trong CÙNG transaction: 2 người tạo cùng lúc không trùng mã; cùng tên → người sau nhận lỗi.
   const customer = await db.$transaction(async (tx) => {
     await lockCustomerNames(tx, spaceId);
     const dup = await findCustomerNameConflict(tx, spaceId, d.name);
     if (dup) throw new ActionError(duplicateNameMessage(dup));
+    // Tạo mới chọn luôn Active → cùng luật như chuyển sang Active (khách mới chưa có đầu mối).
+    await assertProfileStatusTransition(tx, {
+      customerId: null,
+      currentStatusName: null,
+      nextStatusName: status?.name ?? null,
+      legalEntity: info.legalEntity,
+      ownerId,
+      contactUnknownReason: info.contactUnknownReason,
+    });
     return tx.crmCustomer.create({
     data: {
+      ...info,
+      partnerId: partner?.id ?? null,
+      createdById: session.user.id,
       spaceId,
       code: await nextCustomerCode(tx, spaceId),
       normalizedName: normalizeCustomerName(d.name),
@@ -263,7 +324,7 @@ export async function createCustomer(data: {
     .create({ data: { customerId: customer.id, field: "created", newValue: customer.name.slice(0, 1000), userId: session.user.id } })
     .catch(() => {});
   revalidatePath(`/spaces/${spaceId}`);
-  return customer;
+  return stripBillingFields(customer, canBilling);
 }
 
 export async function updateCustomer(id: string, data: Record<string, unknown>) {
@@ -275,6 +336,9 @@ export async function updateCustomer(id: string, data: Record<string, unknown>) 
   const customerId = access.customer.id;
   const patch = toCustomerPatch(parseInput(customerPatchSchema, data));
   const extras = parseInput(customerExtrasSchema, data);
+  const infoInput = parseInput(customerInfoSchema, data);
+  const canBilling = access.policy.has("customer.billing.view");
+  const info = pickCustomerInfoPatch(infoInput, canBilling);
   assertCustomerOwnerChange(access, patch.ownerId);
   const before = await db.crmCustomer.findUnique({ where: { id: customerId } });
   if (!before) throw new ActionError(CUSTOMER_NOT_FOUND);
@@ -282,22 +346,26 @@ export async function updateCustomer(id: string, data: Record<string, unknown>) 
     await assertSpaceMemberUser(before.spaceId, patch.ownerId, "Người phụ trách");
   }
   await assertCustomerRefs(before.spaceId, patch);
-  const [group, lines, industry, status] = await Promise.all([
+  const [group, lines, industry, status, partner] = await Promise.all([
     resolveGroupChange(before.spaceId, before.customerGroupId, extras.customerGroupId),
     resolveProductLineChange(customerId, extras.productLineIds),
     resolveCatalogChange("industry", before.spaceId, before.industryId, extras.industryId),
     resolveCatalogChange("profileStatus", before.spaceId, before.profileStatusId, extras.profileStatusId),
+    resolvePartnerChange(before.spaceId, before.partnerId, infoInput.partnerId),
   ]);
   // Đổi tên (OGS-57): luôn cập nhật tên chuẩn hoá; chỉ kiểm trùng khi tên chuẩn hoá đổi (đổi hoa thường / khoảng trắng
   // của chính mình → cho phép).
   const renamed = patch.name !== undefined && nameKeyChanged(before.name, patch.name);
   const changes = CUSTOMER_FIELDS.filter((f) => f in patch && asLogValue(before[f]) !== asLogValue(patch[f]));
+  const infoChanges = CUSTOMER_INFO_TEXT_FIELDS.filter((f) => f in info && asLogValue(before[f]) !== asLogValue(info[f]));
   // Nhóm / Product line ghi lịch sử bằng TÊN lúc đổi (danh mục có thể đổi tên / xoá sau đó).
   const extraLogs = [
     ...(group ? [{ field: CUSTOMER_GROUP_FIELD, oldValue: group.oldName, newValue: group.newName }] : []),
     ...(lines ? [{ field: PRODUCT_LINES_FIELD, oldValue: namesLogValue(lines.oldNames), newValue: namesLogValue(lines.newNames) }] : []),
     ...(industry ? [{ field: CUSTOMER_INDUSTRY_FIELD, oldValue: industry.oldName, newValue: industry.newName }] : []),
     ...(status ? [{ field: CUSTOMER_PROFILE_STATUS_FIELD, oldValue: status.oldName, newValue: status.newName }] : []),
+    ...(partner ? [{ field: CUSTOMER_PARTNER_FIELD, oldValue: partner.oldName, newValue: partner.newName }] : []),
+    ...infoChanges.map((field) => ({ field, oldValue: asLogValue(before[field]), newValue: asLogValue(info[field]) })),
   ];
   let customer;
   try {
@@ -307,10 +375,23 @@ export async function updateCustomer(id: string, data: Record<string, unknown>) 
         const dup = await findCustomerNameConflict(tx, before.spaceId, patch.name!, customerId);
         if (dup) throw new ActionError(duplicateNameMessage(dup));
       }
+      // Đổi trạng thái hồ sơ sang Active: kiểm theo giá trị SAU khi lưu (gộp cả trường đổi cùng lần lưu này).
+      if (status) {
+        await assertProfileStatusTransition(tx, {
+          customerId,
+          currentStatusName: status.oldName,
+          nextStatusName: status.newName,
+          legalEntity: info.legalEntity !== undefined ? info.legalEntity : before.legalEntity,
+          ownerId: patch.ownerId !== undefined ? patch.ownerId : before.ownerId,
+          contactUnknownReason: info.contactUnknownReason !== undefined ? info.contactUnknownReason : before.contactUnknownReason,
+        });
+      }
       const updated = await tx.crmCustomer.update({
         where: { id: customerId },
         data: {
           ...patch,
+          ...info,
+          ...(partner ? { partnerId: partner.id } : {}),
           ...(patch.name !== undefined ? { normalizedName: normalizeCustomerName(patch.name) } : {}),
           ...(group ? { customerGroupId: group.id } : {}),
           ...(industry ? { industryId: industry.id } : {}),
@@ -335,13 +416,15 @@ export async function updateCustomer(id: string, data: Record<string, unknown>) 
     });
   } catch (err) {
     // Nhóm / Product line vừa bị xoá đúng lúc lưu → lỗi khoá ngoại (P2003): báo câu dễ hiểu thay cho lỗi chung.
-    if ((group || lines || industry || status) && isForeignKeyError(err)) {
-      throw new ActionError(lines ? PRODUCT_LINE_NOT_FOUND : group ? GROUP_NOT_FOUND : "Danh mục vừa bị xoá — tải lại trang rồi chọn lại");
+    if ((group || lines || industry || status || partner) && isForeignKeyError(err)) {
+      throw new ActionError(
+        lines ? PRODUCT_LINE_NOT_FOUND : group ? GROUP_NOT_FOUND : partner ? PARTNER_NOT_FOUND : "Danh mục vừa bị xoá — tải lại trang rồi chọn lại",
+      );
     }
     throw err;
   }
   revalidatePath(`/spaces/${before.spaceId}`);
-  return customer;
+  return stripBillingFields(customer, canBilling);
 }
 
 /**

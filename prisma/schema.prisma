@@ -358,6 +358,8 @@ model Space {
   crmIndustries        CrmIndustry[]
   crmProfileStatuses   CrmProfileStatus[]
   crmServiceCategories CrmServiceCategory[]
+  /// Danh mục Đối tác giới thiệu khách (OGS-59).
+  crmPartners        CrmPartner[]
   // Bộ đếm mã: CUS (OGS-57), DEAL (OGS-60).
   crmCodeCounters      CrmCodeCounter[]
   sheets SpaceSheet[]
@@ -1789,6 +1791,8 @@ model User {
   // ── CRM (khôi phục từ arena-qms) ──
   ownedCustomers    CrmCustomer[]        @relation("CustomerOwner")
   referredCustomers CrmCustomer[]        @relation("CustomerReferrer")
+  /// Khách do người này tạo (OGS-59).
+  createdCustomers  CrmCustomer[]        @relation("CustomerCreatedBy")
   ownedCampaigns    CrmCampaign[]        @relation("CampaignOwner")
   createdCampaigns  CrmCampaign[]        @relation("CampaignCreatedBy")
   campaignContacts  CrmCampaignContact[] @relation("CampaignContactAssignee")
@@ -3810,6 +3814,28 @@ model CrmCustomer {
   /// Tab "Dự án & Việc" (OGS-61): task / dự án gắn khách — bảng nối, gắn được khác space.
   workItemLinks        CrmCustomerWorkItem[]
   projectLinks         CrmCustomerProject[]
+  /// OGS-59 — Hồ sơ khách (tab "Thông tin & Đầu mối"). Mọi trường cho trống. Luật chuyển Active (pháp nhân + PIC + đầu mối
+  /// chính còn hiệu lực hoặc lý do chưa xác định đầu mối): src/lib/crm/customer-info-model.ts.
+  /// Pháp nhân ký HĐ — ô chữ tự do.
+  legalEntity          String?                 @db.VarChar(300)
+  brand                String?                 @db.VarChar(200)
+  /// Bắt đầu bằng http:// hoặc https://.
+  website              String?                 @db.VarChar(500)
+  /// Đối tác giới thiệu (danh mục Cài đặt CRM → Đối tác). Xoá đối tác đang có khách dùng bị chặn.
+  partnerId            String?                 @db.VarChar(30)
+  partner              CrmPartner?             @relation(fields: [partnerId], references: [id], onDelete: NoAction)
+  /// Lý do chưa xác định đầu mối — thay cho đầu mối chính khi chuyển Active.
+  contactUnknownReason String?                 @db.VarChar(1000)
+  /// MST, tên xuất hoá đơn, địa chỉ thanh toán: chỉ người có quyền "customer.billing.view" thấy / sửa — server lọc khỏi mọi
+  /// dữ liệu trả về (src/lib/crm/customer-info-model.ts BILLING_FIELDS).
+  taxCode              String?                 @db.VarChar(50)
+  invoiceName          String?                 @db.VarChar(300)
+  billingAddress       String?                 @db.Text
+  /// Người tạo — tự ghi khi tạo (khách cũ: null).
+  createdById          String?                 @db.VarChar(30)
+  createdBy            User?                   @relation("CustomerCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  /// Đầu mối (nhiều người liên hệ) — xoá khách thì xoá theo.
+  contacts             CrmCustomerContact[]
   /// Link Facebook / Link Google Maps (EXC-2195) — link http(s) người dán, khác ô "Vị trí (Maps)" (latitude / longitude).
   facebookUrl          String?                 @db.VarChar(500)
   googleMapsUrl        String?                 @db.VarChar(500)
@@ -3826,7 +3852,65 @@ model CrmCustomer {
   @@index([customerGroupId])
   @@index([leadSourceId])
   @@index([referrerId])
+  @@index([partnerId])
+  @@index([createdById])
   @@map("crm_customer")
+}
+
+/// Vai trò của đầu mối (OGS-59): Quyết định / Vận hành / Kế toán.
+enum CrmContactRole {
+  DECISION
+  OPERATION
+  ACCOUNTING
+}
+
+/// Kênh liên hệ ưa dùng của đầu mối (OGS-59).
+enum CrmContactChannel {
+  PHONE
+  ZALO
+  EMAIL
+  OTHER
+}
+
+/// Đầu mối của khách (OGS-59) — nhiều người liên hệ / khách. Tối đa 1 đầu mối chính / khách (app giữ + index riêng phần
+/// trong prisma/sql/bootstrap.sql). Khách cũ: prisma/sql/2026-12-09-ogs59-customer-contacts.sql tạo 1 đầu mối từ email / SĐT / công ty.
+model CrmCustomerContact {
+  id         String             @id @default(cuid(2)) @db.VarChar(30)
+  customerId String             @db.VarChar(30)
+  customer   CrmCustomer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  fullName   String             @db.VarChar(200)
+  /// Chức danh.
+  title      String?            @db.VarChar(200)
+  company    String?            @db.VarChar(200)
+  role       CrmContactRole?
+  email      String?            @db.VarChar(200)
+  /// SĐT mới nhập được chuẩn hoá: bỏ khoảng trắng / dấu chấm / gạch; "+" ở đầu (tuỳ chọn) + 8–15 chữ số. Khách cũ chuyển sang giữ nguyên.
+  phone      String?            @db.VarChar(50)
+  channel    CrmContactChannel?
+  isPrimary  Boolean            @default(false)
+  /// false = hết hiệu lực — không tính là đầu mối chính hợp lệ khi chuyển Active.
+  isActive   Boolean            @default(true)
+  createdAt  DateTime           @default(now()) @db.Timestamptz()
+  updatedAt  DateTime           @updatedAt @db.Timestamptz()
+
+  @@index([customerId])
+  @@map("crm_customer_contact")
+}
+
+/// Danh mục Đối tác giới thiệu khách của space CRM (OGS-59) — chỉ tên + quan hệ, không có tài khoản đăng nhập.
+model CrmPartner {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  spaceId   String   @db.VarChar(30)
+  space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(200)
+  /// Quan hệ với công ty (tự do), vd "Agency", "Khách cũ".
+  relation  String?  @db.VarChar(200)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  customers CrmCustomer[]
+
+  @@index([spaceId])
+  @@map("crm_partner")
 }
 
 model CrmCustomerStage {

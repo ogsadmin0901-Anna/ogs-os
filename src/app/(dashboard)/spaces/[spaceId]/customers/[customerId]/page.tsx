@@ -26,10 +26,14 @@ import { CustomerCardHeader } from "@/components/sales/customer/customer-card-he
 import { CustomerChangeLog } from "@/components/sales/customer/customer-change-log";
 import { CustomerOverviewPanel, type Loaded } from "@/components/sales/customer/customer-overview-panel";
 import { CustomerSidebar } from "@/components/sales/customer/customer-sidebar";
+import { CustomerInfoPanel } from "@/components/sales/customer/customer-info-panel";
+import { CustomerContactsPanel } from "@/components/sales/customer/customer-contacts-panel";
+import { getCustomerContacts, getCustomerInfo } from "@/actions/crm-customer-info";
+import { listCrmPartners } from "@/actions/crm-partners";
 import { CustomerTabSkeleton } from "@/components/sales/customer/customer-skeletons";
 import { CARD } from "@/components/sales/customer/customer-styles";
 import { CustomerTabBar } from "@/components/sales/customer/customer-tab-bar";
-import { TabEmpty, TabError, TabForbidden } from "@/components/sales/customer/customer-tab-states";
+import { TabError, TabForbidden } from "@/components/sales/customer/customer-tab-states";
 import { CUSTOMER_TABPANEL_ID, customerTabId, parseComposerMode, type ComposerMode } from "@/components/sales/customer/customer-tabs";
 import { CustomerTimelinePanel } from "@/components/sales/customer/customer-timeline-panel";
 import { CustomerLinkedWorkPanel } from "@/components/sales/customer/customer-linked-work-panel";
@@ -43,7 +47,7 @@ import {
 import { vnDateOnly } from "@/lib/vn-time";
 
 // Hồ sơ khách (OGS-58): đầu thẻ (tên, mã, PIC, trạng thái, liên hệ, thao tác — hiện ở mọi tab) + 5 tab cố định trên URL
-// (?tab=): Tổng quan (chỉ xem, thẻ số liệu dẫn tới danh sách đã lọc) · Thông tin & Đầu mối (khối thông tin cũ ở cột trái)
+// (?tab=): Tổng quan (chỉ xem, thẻ số liệu dẫn tới danh sách đã lọc) · Thông tin & Đầu mối (OGS-59: phần Thông tin + Đầu mối)
 // · Deal (?dealStatus=) · Dự án & Việc (OGS-61 — dự án / task gắn khách; bộ lọc ?due= đọc ở trình duyệt) · Hoạt động (?section= — Dòng thời gian, Hoạt động, Bình luận, Lịch sử
 // thay đổi). Tab 6 Hợp đồng & Thanh toán: chỉ quyền "customer.finance.view" — kiểm Ở SERVER khi render (mở thẳng
 // ?tab=finance không có quyền → "Không có quyền", HTML không có nội dung tab). Tab / bộ lọc lạ → Tổng quan / bỏ qua.
@@ -231,32 +235,46 @@ async function renderTab({
         />
       );
     }
-    case "info":
+    case "info": {
+      // OGS-59: trái = phần Thông tin (xem / Sửa theo nhóm) + các thẻ cũ (chiến dịch, insight, trường tuỳ chỉnh, lịch sử);
+      // phải = phần Đầu mối. 3 trường hoá đơn: getCustomerInfo chỉ trả khi có quyền "Xem thông tin hoá đơn khách".
+      const [info, contacts, partners] = await Promise.all([
+        getCustomerInfo(spaceId, customerId),
+        getCustomerContacts(spaceId, customerId),
+        listCrmPartners(spaceId),
+      ]);
       return (
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          <CustomerSidebar
-            key={customerId}
-            base={base}
-            data={summary}
-            members={members}
-            customFields={customFields}
-            fieldValues={shell.fieldValues}
-            recentChanges={shell.recentChanges}
-            leadOptions={shell.leadOptions}
-            profile={shell.profile}
-            campaigns={shell.campaigns}
-            customerStage={shell.customerStage}
-            forceInfoOpen
-          />
-          {/* Đầu mối (nhiều người liên hệ) làm ở OGS-59. */}
-          <section className={`${CARD} p-4`} aria-labelledby="customer-contacts-title">
-            <h2 id="customer-contacts-title" className="text-[13px] font-semibold text-slate-800">
-              Đầu mối
-            </h2>
-            <TabEmpty label="Đầu mối của khách" icon="user" compact />
-          </section>
+          <div className="min-w-0 space-y-3">
+            <CustomerInfoPanel
+              key={`${customerId}:${info.updatedAt}`}
+              spaceId={spaceId}
+              data={summary}
+              info={info}
+              profile={shell.profile?.profile ?? null}
+              members={members}
+              leadOptions={shell.leadOptions}
+              partners={partners.map((p) => ({ id: p.id, name: p.name }))}
+              customerStage={shell.customerStage}
+              canManageCatalog={shell.profile?.canManageCatalog ?? false}
+            />
+            <CustomerSidebar
+              key={customerId}
+              base={base}
+              data={summary}
+              members={members}
+              customFields={customFields}
+              fieldValues={shell.fieldValues}
+              recentChanges={shell.recentChanges}
+              leadOptions={shell.leadOptions}
+              profile={shell.profile}
+              campaigns={shell.campaigns}
+            />
+          </div>
+          <CustomerContactsPanel key={customerId} customerId={customerId} initial={contacts} canEdit={summary.customerPermissions.edit} />
         </div>
       );
+    }
     case "deals":
       // OGS-60: bảng + kanban theo Pipeline Stage, form đủ trường, lý do mất, bàn giao dự án. Lọc ?dealStatus= (OGS-58).
       return (

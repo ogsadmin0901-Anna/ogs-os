@@ -29,6 +29,8 @@ const NAV_BY_TYPE: Record<string, { href: string; label: string }[]> = {
     { href: "/profile-statuses", label: "Trạng thái hồ sơ" },
     { href: "/service-categories", label: "Service Category" },
     { href: "/customer-groups", label: "Nhóm khách hàng" },
+    // OGS-59: đối tác giới thiệu khách.
+    { href: "/partners", label: "Đối tác" },
     { href: "/campaign-reasons", label: "Lý do thất bại (Chiến dịch)" },
     { href: "/customer-fields", label: "Customer Fields" },
     { href: "/enterprise", label: "Enterprise" },

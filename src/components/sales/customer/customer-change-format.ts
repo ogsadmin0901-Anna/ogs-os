@@ -7,6 +7,7 @@ import { CUSTOMER_STAGE_FIELD } from "@/lib/crm/customer-stage-model";
 import { CUSTOMER_GROUP_FIELD, PRODUCT_LINES_FIELD } from "@/lib/crm/customer-group-model";
 import { CUSTOMER_LINK_LOG_LABEL } from "@/lib/crm/customer-links";
 import { CUSTOMER_INDUSTRY_FIELD, CUSTOMER_PROFILE_STATUS_FIELD } from "@/lib/crm/customer-catalog-model";
+import { CUSTOMER_PARTNER_FIELD } from "@/lib/crm/customer-info-model";
 
 const FIELD_LABEL: Record<string, string> = {
   name: "Tên",
@@ -16,14 +17,15 @@ const FIELD_LABEL: Record<string, string> = {
   address: "Địa chỉ",
   notes: "Ghi chú",
   tags: "Tags",
-  ownerId: "Người phụ trách",
+  // OGS-59: lịch sử đổi PIC hiện "PIC: A → B".
+  ownerId: "PIC",
   leadSourceId: "Nguồn lead",
   // Hồ sơ khách (src/actions/crm-customer-profile.ts)
   contactType: "Loại liên hệ",
   country: "Quốc gia",
   province: "Tỉnh thành",
   location: "Vị trí (Maps)",
-  startDate: "Start Date",
+  startDate: "Ngày bắt đầu",
   referrerId: "Người mang khách về",
   strengths: "Điểm mạnh",
   weaknesses: "Điểm yếu",
@@ -36,6 +38,16 @@ const FIELD_LABEL: Record<string, string> = {
   legacyCode: "Mã cũ",
   [CUSTOMER_INDUSTRY_FIELD]: "Ngành",
   [CUSTOMER_PROFILE_STATUS_FIELD]: "Trạng thái hồ sơ",
+  // OGS-59 — hồ sơ khách; Đối tác + Đầu mối chính lưu sẵn tên lúc đổi. 3 trường hoá đơn: server chỉ trả dòng cho người có quyền.
+  legalEntity: "Pháp nhân ký HĐ",
+  brand: "Thương hiệu",
+  website: "Website",
+  contactUnknownReason: "Lý do chưa xác định đầu mối",
+  taxCode: "MST",
+  invoiceName: "Tên xuất hoá đơn",
+  billingAddress: "Địa chỉ thanh toán",
+  [CUSTOMER_PARTNER_FIELD]: "Đối tác giới thiệu",
+  primaryContact: "Đầu mối chính",
   // Link Facebook / Link Google Maps (EXC-2195).
   ...CUSTOMER_LINK_LOG_LABEL,
   created: "Tạo khách hàng",

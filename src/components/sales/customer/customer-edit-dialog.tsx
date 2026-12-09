@@ -11,6 +11,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, GoalModal, MODAL_INPUT, MODAL_TEXTAREA, Mod
 import { actionErrorMessage } from "@/lib/action-error";
 import { getLeadOptions, type LeadOptions } from "@/actions/crm-leads";
 import { catalogSelectOptions } from "@/lib/crm/customer-catalog-model";
+import { isActiveBlockedMessage } from "@/lib/crm/customer-info-model";
 
 // Popup "Sửa thông tin" (menu •••): sửa mọi trường cơ bản cùng lúc — tiện trên mobile khi khối thông tin đang gập.
 // Chỉ gửi các trường đã đổi → updateCustomer ghi lịch sử thay đổi đúng từng trường.
@@ -46,6 +47,8 @@ export function CustomerEditDialog({ spaceId, customer, members, canReassign, on
   const [d, setD] = useState<Draft>(initial);
   const [saving, setSaving] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
+  // OGS-59: chặn chuyển Active → báo ngay dưới ô Trạng thái hồ sơ.
+  const [statusError, setStatusError] = useState<string | null>(null);
   const [catalogs, setCatalogs] = useState<Pick<LeadOptions, "industries" | "profileStatuses"> | null>(null);
   useEffect(() => {
     let alive = true;
@@ -79,6 +82,7 @@ export function CustomerEditDialog({ spaceId, customer, members, canReassign, on
     } catch (err) {
       const msg = actionErrorMessage(err, "Không lưu được thông tin khách");
       if (msg.startsWith("Đã có khách tên này")) setNameError(msg);
+      else if (isActiveBlockedMessage(msg)) setStatusError(msg);
       else toast.error(msg);
     } finally {
       setSaving(false);
@@ -116,9 +120,10 @@ export function CustomerEditDialog({ spaceId, customer, members, canReassign, on
             <input id="ce-legacy" value={d.legacyCode} onChange={(e) => set({ legacyCode: e.target.value })} maxLength={50} placeholder="VD KH000123" className={`${MODAL_INPUT} font-mono`} />
           </ModalField>
           <ModalField label="Trạng thái hồ sơ">
-            <CustomSelect value={d.profileStatusId} onChange={(v) => set({ profileStatusId: v })} aria-label="Trạng thái hồ sơ" disabled={!catalogs}
+            <CustomSelect value={d.profileStatusId} onChange={(v) => { set({ profileStatusId: v }); setStatusError(null); }} aria-label="Trạng thái hồ sơ" disabled={!catalogs}
               placeholder={catalogs ? "Chưa có" : "Đang tải…"}
               options={catalogSelectOptions(catalogs?.profileStatuses ?? [], customer.profileStatus?.id, customer.profileStatus ? null : "Chưa có")} />
+            {statusError && <p role="alert" className="text-[12px] text-red-600">{statusError}</p>}
           </ModalField>
           <ModalField label="Ngành">
             <CustomSelect value={d.industryId} onChange={(v) => set({ industryId: v })} aria-label="Ngành" disabled={!catalogs}

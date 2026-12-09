@@ -309,6 +309,7 @@ export async function commitDealImport(
                 spaceId: sid, code: await nextCustomerCode(tx, sid), name, normalizedName: normalizeCustomerName(name), profileStatusId,
                 phone: r.phone, address: r.address, leadSourceId,
                 ownerId: defaultCustomerOwner(customerPolicy?.has ?? (() => false), userId, ownerId),
+                createdById: userId,
               },
               select: { id: true, name: true },
             });

@@ -80,10 +80,14 @@ test("ma trận mặc định: Quản lý = mọi quyền trừ Quản trị spa
   const all = applicableSpacePermissions("CRM");
   assert.deepEqual(defaultRolePermissions("owner", "CRM"), all);
   // OGS-58: quyền Finance mặc định chỉ Owner (+ vai trò Kế toán, gán bằng SQL cho space cũ).
-  assert.deepEqual(defaultRolePermissions("manager", "CRM"), all.filter((k) => k !== "space.manage" && k !== "customer.finance.view"));
-  assert.ok(all.includes("customer.finance.view"));
-  assert.ok(!applicableSpacePermissions("SCRUM").includes("customer.finance.view"));
-  for (const role of ["member", "viewer"] as const) assert.ok(!defaultRolePermissions(role, "CRM").includes("customer.finance.view"), role);
+  // OGS-59: "Xem thông tin hoá đơn khách" — quyền RIÊNG, cùng mặc định với quyền Finance (Owner + Kế toán).
+  const ownerOnly = ["space.manage", "customer.finance.view", "customer.billing.view"];
+  assert.deepEqual(defaultRolePermissions("manager", "CRM"), all.filter((k) => !ownerOnly.includes(k)));
+  for (const key of ["customer.finance.view", "customer.billing.view"] as const) {
+    assert.ok(all.includes(key), key);
+    assert.ok(!applicableSpacePermissions("SCRUM").includes(key), key);
+    for (const role of ["member", "viewer"] as const) assert.ok(!defaultRolePermissions(role, "CRM").includes(key), `${role} ${key}`);
+  }
   // Quản lý có cả cặp "của mình" lẫn "của người khác".
   for (const key of ["issue.edit", "issue.edit_own", "issue.delete", "issue.delete_own"] as const) {
     assert.ok(defaultRolePermissions("manager", "SCRUM").includes(key), key);

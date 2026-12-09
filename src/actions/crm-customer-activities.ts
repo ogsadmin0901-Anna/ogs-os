@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { CustomerActivityType } from "@prisma/client";
 import { db } from "@/lib/db";
+import { changeLogWhere } from "@/lib/crm/customer-change-log-where";
 import { assertSalesId, assertSpacePermission, requireSales, type SalesAccess } from "@/lib/sales/access";
 import { securityLevelWhere, spaceDeniedMessage } from "@/lib/permissions";
 import { parseInput } from "@/lib/validations/goal";
@@ -309,17 +310,19 @@ export async function deleteCustomerActivity(id: string): Promise<{ id: string }
 
 /** Lịch sử đổi thông tin khách (mới nhất trước). */
 export async function getCustomerChangeLogs(input: { customerId: string; page?: number }): Promise<{ items: CustomerChangeLogItem[]; total: number }> {
-  const { customerId } = await requireCustomer(input?.customerId);
+  const { customerId, access } = await requireCustomer(input?.customerId);
   const page = Math.max(1, Math.floor(Number(input.page) || 1));
+  // OGS-59: không có quyền "Xem thông tin hoá đơn khách" → không thấy dòng đổi MST / tên xuất hoá đơn / địa chỉ thanh toán.
+  const where = changeLogWhere(customerId, access.hasSpace("customer.billing.view"));
   const [rows, total] = await Promise.all([
     db.customerChangeLog.findMany({
-      where: { customerId },
+      where,
       select: { id: true, field: true, oldValue: true, newValue: true, createdAt: true, user: { select: { id: true, name: true, avatarUrl: true } } },
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
     }),
-    db.customerChangeLog.count({ where: { customerId } }),
+    db.customerChangeLog.count({ where }),
   ]);
   return { items: rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })), total };
 }

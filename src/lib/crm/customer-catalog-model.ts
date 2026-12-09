@@ -57,10 +57,13 @@ export function findCatalogByName<T extends { name: string }>(items: readonly T[
   return items.find((x) => catalogKey(x.name) === catalogKey(name));
 }
 
-/** Trạng thái mặc định của form Thêm khách: "Pitching" đang dùng, không có → mục đang dùng đầu tiên, danh mục trống → null. */
+/**
+ * Trạng thái mặc định của form Thêm khách / nhập file: "Pitching" đang dùng, không có → mục đang dùng đầu tiên (bỏ qua
+ * "Active" — OGS-59: vào Active phải đủ pháp nhân / PIC / đầu mối, không tự gán), danh mục trống → null.
+ */
 export function defaultProfileStatusId(statuses: readonly CatalogRef[]): string | null {
   const active = statuses.filter((s) => s.active);
-  return (findCatalogByName(active, DEFAULT_PROFILE_STATUS) ?? active[0])?.id ?? null;
+  return (findCatalogByName(active, DEFAULT_PROFILE_STATUS) ?? active.find((s) => catalogKey(s.name) !== "active"))?.id ?? null;
 }
 
 /**

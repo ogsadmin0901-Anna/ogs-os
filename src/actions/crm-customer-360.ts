@@ -7,6 +7,7 @@ import { vnDateOnly } from "@/lib/vn-time";
 import { ActionError } from "@/lib/action-error";
 import { securityLevelWhere } from "@/lib/permissions";
 import { customerCan } from "@/lib/crm/customer-permissions";
+import { changeLogWhere } from "@/lib/crm/customer-change-log-where";
 import { dealOutcome, type DealOutcome } from "@/lib/crm/deal-outcome";
 
 // Khách hàng là trung tâm (customer 360): thông tin + chỉ số deal / tương tác của 1 khách, danh sách deal của khách.
@@ -74,6 +75,8 @@ export interface Customer360 {
     comment: boolean;
     /** OGS-58: "customer.finance.view" — thấy / mở tab Hợp đồng & Thanh toán (trang kiểm ở server khi render). */
     financeView: boolean;
+    /** OGS-59: "customer.billing.view" — thấy / sửa MST, tên xuất hoá đơn, địa chỉ thanh toán (server lọc dữ liệu). */
+    billingView: boolean;
   };
   permissions: SalesPermission[];
   me: PersonRef;
@@ -146,7 +149,7 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
     Promise.all([
       db.customerActivity.count({ where: { customerId: id } }),
       db.comment.count({ where: { customerId: id } }),
-      db.customerChangeLog.count({ where: { customerId: id } }),
+      db.customerChangeLog.count({ where: changeLogWhere(id, access.hasSpace("customer.billing.view")) }),
       db.customerActivity.count({ where: { customerId: id, followUpDone: false, followUpAt: { not: null } } }),
       db.customerActivity.count({ where: { customerId: id, followUpDone: false, followUpAt: { lt: today } } }),
     ]),
@@ -172,6 +175,7 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
       createDeal: access.hasSpace("issue.create"),
       comment: access.hasSpace("comment.create"),
       financeView: access.hasSpace("customer.finance.view"),
+      billingView: access.hasSpace("customer.billing.view"),
     },
     permissions: access.permissions,
     me: { id: access.userId, name: access.userName },

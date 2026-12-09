@@ -33,6 +33,7 @@ import { customerCan, type CustomerCan } from "@/lib/crm/customer-permissions";
 import type { SpacePermission } from "@/lib/space-permissions";
 import { withCurrentPerson } from "@/lib/system-users";
 import { catalogSelectOptions, defaultProfileStatusId } from "@/lib/crm/customer-catalog-model";
+import { isActiveBlockedMessage } from "@/lib/crm/customer-info-model";
 import { duplicateNameMessage, findDuplicateName } from "@/lib/crm/customer-name";
 
 function Row({ label, cellClass, children }: { label: string; cellClass: string; children: React.ReactNode }) {
@@ -464,6 +465,8 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
   const [industryId, setIndustryId] = useState(customer.industryId ?? "");
   const [profileStatusId, setProfileStatusId] = useState(customer.profileStatusId ?? "");
   const [nameError, setNameError] = useState<string | null>(null);
+  // OGS-59: chặn chuyển Active (thiếu pháp nhân / PIC / đầu mối chính) → báo ngay dưới ô Trạng thái, ô quay về giá trị cũ.
+  const [statusError, setStatusError] = useState<string | null>(null);
 
   // Custom fields
   const [customFields, setCustomFields] = useState<CustomFieldDef[]>([]);
@@ -500,7 +503,18 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
   };
   const onLegacyCodeBlur = () => { if (legacyCode.trim() !== (customer.legacyCode ?? "")) autoSave({ legacyCode: legacyCode.trim() || null }); };
   const onIndustryChange = (v: string) => { setIndustryId(v); autoSave({ industryId: v || null }); };
-  const onStatusChange = (v: string) => { setProfileStatusId(v); autoSave({ profileStatusId: v || null }); };
+  const onStatusChange = async (v: string) => {
+    const prev = profileStatusId;
+    setProfileStatusId(v);
+    setStatusError(null);
+    try { await updateCustomer(customer.id, { profileStatusId: v || null }); router.refresh(); }
+    catch (err) {
+      const msg = actionErrorMessage(err, "Không đổi được trạng thái hồ sơ");
+      setProfileStatusId(prev);
+      if (isActiveBlockedMessage(msg)) setStatusError(msg);
+      else toast.error(msg);
+    }
+  };
   const onEmailBlur  = () => autoSave({ email: email || null });
   const onPhoneBlur  = () => autoSave({ phone: phone || null });
   const onCompanyBlur = () => autoSave({ company: company || null });
@@ -556,8 +570,9 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
           </Row>
           <Row label="Trạng thái" cellClass={ownerColor}>
             {/* Khách cũ chưa có trạng thái: chưa bắt buộc chọn; đã có thì không bỏ trống được. */}
-            <CustomSelect value={profileStatusId} onChange={onStatusChange} placeholder="Chưa có" aria-label="Trạng thái hồ sơ"
+            <CustomSelect value={profileStatusId} onChange={(v) => void onStatusChange(v)} placeholder="Chưa có" aria-label="Trạng thái hồ sơ"
               options={catalogSelectOptions(leadOptions.profileStatuses, customer.profileStatusId, customer.profileStatusId ? null : "Chưa có")} />
+            {statusError && <p role="alert" className="mt-1 text-[12px] text-red-600">{statusError}</p>}
           </Row>
           <Row label="Ngành" cellClass={ownerColor}>
             <CustomSelect value={industryId} onChange={onIndustryChange} placeholder="Chưa chọn" aria-label="Ngành"
@@ -692,6 +707,8 @@ function CreateCustomerModal({ members, spaceId, leadOptions, customers, onClose
   const localDup = useMemo(() => findDuplicateName(name, customers.map((c) => ({ id: c.id, code: c.code ?? null, name: c.name }))), [name, customers]);
   const nameError = localDup ? duplicateNameMessage(localDup) : serverNameError;
   const statusOptions = catalogSelectOptions(leadOptions.profileStatuses, null, leadOptions.profileStatuses.length ? null : "Chưa có");
+  // OGS-59: tạo mới chọn luôn Active mà thiếu pháp nhân / PIC / lý do chưa xác định đầu mối → báo dưới ô Trạng thái.
+  const [createStatusError, setCreateStatusError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -708,6 +725,7 @@ function CreateCustomerModal({ members, spaceId, leadOptions, customers, onClose
     } catch (err) {
       const msg = actionErrorMessage(err, "Không thêm được khách hàng");
       if (msg.startsWith("Đã có khách tên này")) setServerNameError(msg);
+      else if (isActiveBlockedMessage(msg)) setCreateStatusError(msg);
       else toast.error(msg);
     } finally {
       setSaving(false);
@@ -744,7 +762,8 @@ function CreateCustomerModal({ members, spaceId, leadOptions, customers, onClose
             </div>
             <div>
               <span className="text-[13px] font-medium text-slate-700">Trạng thái <span className="text-red-500">*</span></span>
-              <div className="mt-1"><CustomSelect value={profileStatusId} onChange={setProfileStatusId} placeholder="Chọn trạng thái…" aria-label="Trạng thái hồ sơ" options={statusOptions} /></div>
+              <div className="mt-1"><CustomSelect value={profileStatusId} onChange={(v) => { setProfileStatusId(v); setCreateStatusError(null); }} placeholder="Chọn trạng thái…" aria-label="Trạng thái hồ sơ" options={statusOptions} /></div>
+              {createStatusError && <p role="alert" className="mt-1 text-[12px] text-red-600">{createStatusError}</p>}
             </div>
             <div>
               <span className="text-[13px] font-medium text-slate-700">Ngành</span>

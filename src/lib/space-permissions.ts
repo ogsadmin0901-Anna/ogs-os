@@ -107,6 +107,16 @@ export const SPACE_PERMISSION_DEFS = [
     label: "Xem hợp đồng & thanh toán khách",
     hint: "Thấy tab Hợp đồng & Thanh toán ở hồ sơ khách. Mặc định: Owner và vai trò Kế toán",
   },
+  {
+    // OGS-59: MST, tên xuất hoá đơn, địa chỉ thanh toán của khách — server lọc khỏi mọi dữ liệu trả về (trang, action / API
+    // cho agent, file xuất) và bỏ qua giá trị gửi lên khi thiếu quyền. TÁCH khỏi customer.finance.view (CEO chốt Q7 = A).
+    // Mặc định chỉ Owner + vai trò Kế toán (space cũ: prisma/sql/2026-12-09-ogs59-customer-contacts.sql).
+    key: "customer.billing.view",
+    group: "crm",
+    scope: "crm",
+    label: "Xem thông tin hoá đơn khách",
+    hint: "Thấy và sửa MST, tên xuất hoá đơn, địa chỉ thanh toán ở hồ sơ khách. Mặc định: Owner và vai trò Kế toán",
+  },
   // ---- Bán hàng (docs/crm-sales/DESIGN.md — Quyền). Nhãn giữ như khi còn là quyền toàn app.
   {
     key: "sales.view",
@@ -349,8 +359,8 @@ export function uniqueSpaceRoleKey(name: string, taken: ReadonlySet<string>): st
 /**
  * Ma trận mặc định của vai trò dựng sẵn (trước khi lọc theo loại space). Theo chính sách 2026-10-21 (docs/AUTHZ.md):
  *  - Owner: mọi quyền (không sửa được).
- *  - Quản lý: mọi quyền TRỪ "Quản trị space" (xoá, cấu hình pipeline, toàn bộ Bán hàng…) và "Xem hợp đồng & thanh toán
- *    khách" (OGS-58 — chỉ Owner + Kế toán).
+ *  - Quản lý: mọi quyền TRỪ "Quản trị space" (xoá, cấu hình pipeline, toàn bộ Bán hàng…), "Xem hợp đồng & thanh toán
+ *    khách" (OGS-58) và "Xem thông tin hoá đơn khách" (OGS-59) — 2 quyền này chỉ Owner + Kế toán.
  *  - Thành viên (2026-10-23, owner chốt): sửa / xoá CHỈ đồ CỦA MÌNH (việc, khách hàng, đơn hàng — mình tạo hoặc được
  *    giao / phụ trách); tạo việc, sprint, release, sheet, khách hàng, quyết định Discovery, bình luận; không
  *    cấu hình, không xếp lịch cho người khác, không xoá bình luận / hoạt động của người khác;
@@ -360,10 +370,13 @@ export function uniqueSpaceRoleKey(name: string, taken: ReadonlySet<string>): st
  *    (prisma/migrate-space-perms-crm-2026-10-22.ts).
  *  - Người xem: chỉ xem (CRM: thấy tab đơn hàng / công nợ / kho, không thấy giá vốn / sổ quỹ).
  */
+/** Quyền Quản lý KHÔNG có mặc định: quản trị space + 2 quyền chỉ Owner / Kế toán (OGS-58, OGS-59). */
+const MANAGER_EXCLUDED: ReadonlySet<SpacePermission> = new Set<SpacePermission>(["space.manage", "customer.finance.view", "customer.billing.view"]);
+
 const DEFAULT_ROLE_MATRIX: Record<BuiltInSpaceRoleKey, readonly SpacePermission[]> = {
   owner: ALL_SPACE_PERMISSIONS,
-  // OGS-58: "Xem hợp đồng & thanh toán khách" mặc định chỉ Owner + Kế toán — Quản lý không có.
-  manager: ALL_SPACE_PERMISSIONS.filter((key) => key !== "space.manage" && key !== "customer.finance.view"),
+  // OGS-58 / OGS-59: "Xem hợp đồng & thanh toán khách", "Xem thông tin hoá đơn khách" mặc định chỉ Owner + Kế toán — Quản lý không có.
+  manager: ALL_SPACE_PERMISSIONS.filter((key) => !MANAGER_EXCLUDED.has(key)),
   member: [
     "space.view",
     "issue.create",

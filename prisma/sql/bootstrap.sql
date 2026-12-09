@@ -74,3 +74,8 @@ CREATE TRIGGER "hr_employee_salary_append_only"
   BEFORE UPDATE OF "employeeId", "effectiveFrom", "baseSalary", "phoneAllowance", "travelAllowance", "mealAllowance", "gross", "reason", "createdAt"
   ON "hr_employee_salary"
   FOR EACH ROW EXECUTE FUNCTION "hr_employee_salary_append_only"();
+
+-- ── Đầu mối khách CRM (OGS-59): mỗi khách tối đa 1 đầu mối chính ────────────────
+-- Server đã giữ (src/actions/crm-customer-contacts.ts bỏ chính cũ trong cùng transaction); index này chặn nốt 2 lượt lưu cùng lúc.
+CREATE UNIQUE INDEX IF NOT EXISTS "crm_customer_contact_primary_uq"
+  ON "crm_customer_contact" ("customerId") WHERE "isPrimary";
