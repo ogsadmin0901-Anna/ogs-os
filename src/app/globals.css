@@ -12,7 +12,7 @@
      fallbacks keep each stack valid if a variable is missing (an unset var()
      invalidates the whole font-family). Mono names Menlo/Consolas explicitly:
      Chrome ignores ui-monospace and its generic `monospace` is Courier (serif). */
-  --font-sans: var(--font-plus-jakarta-sans, "Plus Jakarta Sans"), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter, "Inter"), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono, "Geist Mono"), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);

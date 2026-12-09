@@ -19,13 +19,14 @@ const nextConfig: NextConfig = {
     minimumCacheTTL: 60 * 60 * 24, // 24 hours
   },
 
-  // Dashboard ("/") và "My Tasks" đã gộp vào Calendar: "/" → /calendar (trang chủ mới), /my-tasks → tab ?view=tasks.
+  // Trang chủ "/" → Việc của tôi (OGS-71, = tab ?view=tasks của Calendar — OGS-56; MY_WORK_HREF ở src/lib/app-shell/app-nav-model.ts);
+  // /my-tasks cũ → cùng chỗ.
   // Chuyển hướng ở tầng config (trước middleware, HTTP 307) để link / bookmark cũ vẫn chạy; query cũ (?group=space)
   // được Next tự nối vào đích. Không dùng redirect() trong page: layout đã stream → Next chuyển hướng phía client,
   // dev báo "Rendered more hooks…".
   async redirects() {
     return [
-      { source: "/", destination: "/calendar", permanent: false },
+      { source: "/", destination: "/calendar?view=tasks", permanent: false },
       { source: "/my-tasks", destination: "/calendar?view=tasks", permanent: false },
       // Calendar đã ra khỏi space (QMSDEV-1/7) → lịch cá nhân; ?date / ?week / ?who cũ được /calendar tự đọc
       // (parseCalendarParams). Trước đây là redirect() trong page — cùng lỗi "Rendered more hooks…" ở trên.

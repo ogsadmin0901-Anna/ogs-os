@@ -1,11 +1,9 @@
 "use client";
 
-// Nút nổi "Tạo việc" (EXC-1731) — mọi trang dashboard. Bấm →
+// Nút "+ Tạo nhanh" trên thanh trên (OGS-71 — thay nút nổi góc phải dưới của EXC-1731). Bấm →
 // hộp tạo nhanh User Story / Task: Space (chọn sẵn space đang mở), Loại, Tên, Mô tả (editor như màn chi tiết việc), Người làm,
 // Sprint, Ngày làm (2 ô sau theo góp ý binh.lt 2026-11-26). Không chọn sprint → vào Backlog (src/actions/quick-create.ts →
 // createWorkItem). Tạo xong: toast "Đã tạo <mã>" + "Mở việc" mở popup sửa việc ngay tại trang đang đứng (không chuyển trang).
-// Vị trí (đo từ đáy / mép phải màn hình): md+ 24–72px đáy, 84–132px mép phải; màn hẹp 140–180px đáy (thấp hơn sẽ đè
-// MobileNav, nút Gửi phản hồi và khung soạn tin /chat).
 
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
@@ -36,9 +34,8 @@ import {
 import { cn } from "@/lib/utils";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 
-const BUTTON_BASE =
-  "no-print fixed right-7 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg transition-all hover:scale-105 hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 active:scale-95 md:right-[5.25rem] md:h-12 md:w-12";
-const BUTTON_POSITION = "bottom-[8.75rem] md:bottom-6";
+const BUTTON_CLASS =
+  "no-print inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-[#1E3A2B] px-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#2F5A3F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#377301]/50 focus-visible:ring-offset-1";
 
 const INPUT =
   "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100";
@@ -66,12 +63,12 @@ export function QuickCreateButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Tạo việc"
-        title="Tạo việc"
+        title="Tạo việc nhanh"
         aria-haspopup="dialog"
-        className={cn(BUTTON_BASE, BUTTON_POSITION)}
+        className={BUTTON_CLASS}
       >
-        <Plus className="size-5 md:size-6" aria-hidden />
+        <Plus className="size-4" aria-hidden />
+        Tạo nhanh
       </button>
       {open && <QuickCreateDialog onClose={close} onCreated={onCreated} />}
       {editPanel}

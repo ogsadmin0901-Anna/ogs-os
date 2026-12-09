@@ -1,0 +1,197 @@
+// Khung app theo Mockup V3 (OGS-71): sidebar "Việc của tôi" + 01–09, banner tiêu đề trang, chip chọn space. THUẦN — dùng chung
+// server (layout tính link / quyền) + client (sidebar, banner); test: app-nav-model.test.ts.
+// Sidebar chính cố định thứ tự (menu theo profile — QMSDEV-14 — không áp dụng ở đây; các trang cũ nằm trong menu người dùng).
+
+/** "Việc của tôi" = tab tasks của /calendar (OGS-56). Trang chủ "/" và đăng nhập xong đều về đây. */
+export const MY_WORK_HREF = "/calendar?view=tasks";
+
+export type AppNavKey =
+  | "my-work"
+  | "crm"
+  | "projects"
+  | "ceo"
+  | "commerce"
+  | "finance"
+  | "hr"
+  | "data-hub"
+  | "company-hub"
+  | "chat";
+
+/** Điều kiện hiện mục: ceo = quyền "ceo.view"; finance = có quyền Finance (xem hợp đồng & thanh toán khách) ở ít nhất 1 space. */
+export type AppNavGate = "ceo" | "finance";
+
+export interface AppNavItem {
+  key: AppNavKey;
+  /** "01"…"09"; null = Việc của tôi (không đánh số). */
+  num: string | null;
+  label: string;
+  /** Link mặc định; 01 / 02 được layout thay bằng space đầu tiên người xem có (xem spaceEntryHref). */
+  href: string;
+  /** Dòng nhỏ trên banner: "OGS OS / <group>". */
+  group: string;
+  gate?: AppNavGate;
+  /** Chưa có màn hình: mở trang "Sắp có". */
+  comingSoon?: boolean;
+}
+
+export const APP_NAV_ITEMS: readonly AppNavItem[] = [
+  { key: "my-work", num: null, label: "Việc của tôi", href: MY_WORK_HREF, group: "Cá nhân" },
+  { key: "crm", num: "01", label: "Khách hàng & CRM", href: "/crm", group: "Khách hàng" },
+  { key: "projects", num: "02", label: "Dự án & Công việc", href: "/projects", group: "Dự án" },
+  { key: "ceo", num: "03", label: "Tổng quan CEO", href: "/ceo", group: "Điều hành", gate: "ceo" },
+  { key: "commerce", num: "04", label: "Commerce Operations", href: "/commerce", group: "Commerce", comingSoon: true },
+  { key: "finance", num: "05", label: "Báo cáo & Tài chính", href: "/finance", group: "Tài chính", gate: "finance", comingSoon: true },
+  { key: "hr", num: "06", label: "Nhân sự & Phân quyền", href: "/hr/employees", group: "Nhân sự" },
+  { key: "data-hub", num: "07", label: "Data Hub", href: "/data-hub", group: "Dữ liệu", comingSoon: true },
+  { key: "company-hub", num: "08", label: "Company Hub", href: "/company-hub", group: "Công ty", comingSoon: true },
+  { key: "chat", num: "09", label: "Chat", href: "/chat", group: "Trao đổi" },
+];
+
+const BY_KEY = new Map(APP_NAV_ITEMS.map((i) => [i.key, i]));
+export function appNavItem(key: AppNavKey): AppNavItem {
+  return BY_KEY.get(key)!;
+}
+
+/** Tên hiển thị kèm số: "01 · Khách hàng & CRM"; Việc của tôi không có số. */
+export function appNavTitle(item: Pick<AppNavItem, "num" | "label">): string {
+  return item.num ? `${item.num} · ${item.label}` : item.label;
+}
+
+export interface AppNavAccess {
+  ceoView: boolean;
+  financeView: boolean;
+}
+
+/** Mục người xem được thấy (ẩn 03 khi thiếu ceo.view, 05 khi không phải Finance). */
+export function visibleAppNav(access: AppNavAccess): AppNavItem[] {
+  return APP_NAV_ITEMS.filter((i) => !i.gate || (i.gate === "ceo" ? access.ceoView : access.financeView));
+}
+
+// ---------- Space của 01 / 02 ----------
+
+export interface ShellSpace {
+  id: string;
+  name: string;
+  type: string;
+}
+
+/** 01 = space CRM (có Khách hàng), 02 = space Scrum (có Dự án). Space loại khác không vào chip. */
+export function spaceTypeFor(key: "crm" | "projects"): string {
+  return key === "crm" ? "CRM" : "SCRUM";
+}
+
+/** Trang danh sách mở khi bấm 01 / 02 hoặc khi đổi space bằng chip. */
+const SPACE_ENTRY_SUFFIX: Record<"crm" | "projects", string> = { crm: "/customers", projects: "/projects" };
+
+/** Space của mục 01 / 02, giữ nguyên thứ tự danh sách space hiện có (getSpaces). */
+export function spacesFor(key: "crm" | "projects", spaces: readonly ShellSpace[]): ShellSpace[] {
+  const type = spaceTypeFor(key);
+  return spaces.filter((s) => s.type === type);
+}
+
+/** Link của 01 / 02: space đầu tiên người xem có (đúng loại); chưa có space nào → trang trạng thái trống (/crm, /projects). */
+export function spaceEntryHref(key: "crm" | "projects", spaces: readonly ShellSpace[]): string {
+  const first = spacesFor(key, spaces)[0];
+  return first ? `/spaces/${first.id}${SPACE_ENTRY_SUFFIX[key]}` : appNavItem(key).href;
+}
+
+const SPACE_PATH = /^\/spaces\/([^/]+)(\/[^/]+)?/;
+/** Trang chung của khu space, không phải 1 space (danh sách / tạo mới). */
+const NOT_A_SPACE_ID = new Set(["new"]);
+
+/** Id space trên URL (/spaces/<id>/…); null khi không phải trang trong 1 space. */
+export function spaceIdOfPath(pathname: string): string | null {
+  const m = SPACE_PATH.exec(pathname);
+  if (!m || NOT_A_SPACE_ID.has(m[1])) return null;
+  return m[1];
+}
+
+/**
+ * Đổi space bằng chip: giữ cấp danh sách đang xem (/customers, /projects…), bỏ phần chi tiết (bản ghi thuộc space cũ).
+ * Trang gốc của space (Backlog) → về trang danh sách mặc định của mục.
+ */
+export function switchSpaceHref(pathname: string, key: "crm" | "projects", spaceId: string): string {
+  const m = SPACE_PATH.exec(pathname);
+  const section = m?.[2] ?? SPACE_ENTRY_SUFFIX[key];
+  return `/spaces/${spaceId}${section}`;
+}
+
+// ---------- Mục đang mở ----------
+
+/** Trang trong khu CRM khi chưa biết loại space (đường dẫn chỉ có ở space CRM). */
+const CRM_SECTIONS = new Set(["customers", "customer-kanban", "pipeline", "campaigns", "sheets"]);
+
+function startsWith(pathname: string, base: string): boolean {
+  return pathname === base || pathname.startsWith(`${base}/`);
+}
+
+/**
+ * Mục sidebar đang mở theo URL. Trang trong 1 space: space CRM → 01, space khác → 02 (theo loại space trong danh sách của
+ * người xem; không có trong danh sách → đoán theo đường dẫn). Trang không thuộc 01–09 (Calendar, Goals, Users…) → null.
+ */
+export function activeAppNavKey(pathname: string, search: string, spaces: readonly ShellSpace[]): AppNavKey | null {
+  if (pathname === "/") return "my-work";
+  if (pathname === "/calendar" || pathname === "/calendar/") {
+    return new URLSearchParams(search).get("view") === "tasks" ? "my-work" : null;
+  }
+  if (startsWith(pathname, "/crm")) return "crm";
+  if (startsWith(pathname, "/projects")) return "projects";
+  const spaceId = spaceIdOfPath(pathname);
+  if (spaceId) {
+    const type = spaces.find((s) => s.id === spaceId)?.type;
+    if (type) return type === "CRM" ? "crm" : "projects";
+    const section = SPACE_PATH.exec(pathname)?.[2]?.slice(1);
+    return section && CRM_SECTIONS.has(section) ? "crm" : "projects";
+  }
+  if (startsWith(pathname, "/hr")) return "hr";
+  for (const item of APP_NAV_ITEMS) {
+    if (item.key === "my-work" || item.key === "hr") continue;
+    if (startsWith(pathname, item.href)) return item.key;
+  }
+  return null;
+}
+
+// ---------- Banner ----------
+
+/** Trang ngoài 01–09 (mở từ menu người dùng): tiêu đề banner theo đường dẫn — khớp dài nhất. */
+const OTHER_PAGE_TITLES: readonly (readonly [string, string])[] = [
+  ["/calendar", "Calendar / Tuần làm việc"],
+  ["/goals", "Goals"],
+  ["/workflow", "Workflow"],
+  ["/quality", "Quality"],
+  ["/agents", "Agent Control"],
+  ["/users/agents", "Agent AI"],
+  ["/users", "Users"],
+  ["/roles", "Roles"],
+  ["/activity", "Activity"],
+  ["/products", "Product line"],
+  ["/notifications", "Thông báo"],
+  ["/settings", "Cài đặt"],
+  ["/spaces", "Spaces"],
+  ["/profile", "Hồ sơ cá nhân"],
+  ["/bugs", "Bugs"],
+  ["/test-cases", "Test Cases"],
+  ["/feedback", "Phản hồi"],
+];
+
+export interface BannerInfo {
+  /** Dòng nhỏ phía trên (đã viết hoa ở giao diện): "OGS OS / KHÁCH HÀNG". */
+  eyebrow: string;
+  /** "01 · Khách hàng & CRM". */
+  title: string;
+  key: AppNavKey | null;
+}
+
+export function bannerFor(pathname: string, search: string, spaces: readonly ShellSpace[], appName: string): BannerInfo {
+  const key = activeAppNavKey(pathname, search, spaces);
+  if (key) {
+    const item = appNavItem(key);
+    return { key, eyebrow: `${appName} / ${item.group}`, title: appNavTitle(item) };
+  }
+  let best: readonly [string, string] | null = null;
+  for (const entry of OTHER_PAGE_TITLES) {
+    if (startsWith(pathname, entry[0]) && (!best || entry[0].length > best[0].length)) best = entry;
+  }
+  const title = best?.[1] ?? appName;
+  return { key: null, eyebrow: `${appName} / ${title}`, title };
+}

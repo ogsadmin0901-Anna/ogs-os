@@ -15,7 +15,7 @@ export default function DashboardNotFound() {
         Trang bạn tìm không tồn tại hoặc đã bị di chuyển.
       </p>
       <Link
-        href="/calendar"
+        href="/"
         className="mt-6 inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-5 text-[13px] font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

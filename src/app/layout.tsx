@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Geist_Mono, Inter } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { LocaleProvider } from "@/components/locale-provider";
 import { MediaOriginProvider } from "@/components/rich-text/media-origin";
@@ -9,9 +9,10 @@ import "./globals.css";
 
 // Fonts are exposed as CSS variables on <html>; globals.css (@theme) maps them
 // to Tailwind's `font-sans` / `font-mono`, each with a system fallback stack.
-const fontSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-plus-jakarta-sans",
+// Inter có đủ dấu tiếng Việt (subset "vietnamese") — font của Mockup V3 (OGS-71).
+const fontSans = Inter({
+  subsets: ["latin", "vietnamese"],
+  variable: "--font-inter",
 });
 
 // Codes such as DH000123, PT000001, APP-1. Secondary font → not preloaded, and

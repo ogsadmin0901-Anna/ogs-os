@@ -1,5 +1,6 @@
 "use client";
 
+import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -34,8 +35,8 @@ export default function LoginPage() {
         redirect: false,
       });
       if (result?.ok && !result.error) {
-        // Đang kết nối Claude (connector MCP) → quay lại trang Cho phép; còn lại vào Calendar.
-        router.push(safeNextPath(new URLSearchParams(window.location.search).get("next")) ?? "/calendar");
+        // Đang kết nối Claude (connector MCP) → quay lại trang Cho phép; còn lại vào Việc của tôi (OGS-71).
+        router.push(safeNextPath(new URLSearchParams(window.location.search).get("next")) ?? MY_WORK_HREF);
         router.refresh();
         return; // giữ "Signing in..." trong lúc chuyển trang
       }

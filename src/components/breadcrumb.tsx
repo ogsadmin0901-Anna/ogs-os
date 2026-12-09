@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { ArrowLeft } from "lucide-react";
+import { useBranding } from "@/components/branding/branding-provider";
 import { getBreadcrumbLabel, getCustomerContextTrail, type BreadcrumbKind, type CustomerContextTrail } from "@/actions/breadcrumb";
 import {
   EMPTY_TRAIL,
@@ -73,6 +74,12 @@ const ROUTE_LABELS = new Map<string, string>(
     feedback: "Discovery",
     // Màn Agent Control (/agents/live) — /agents không có trang riêng (GLOBAL_SCOPE.noPage).
     live: "Agent Control",
+    // Mục sidebar 01–09 (OGS-71) — trang trống / "Sắp có".
+    crm: "Khách hàng & CRM",
+    commerce: "Commerce Operations",
+    finance: "Báo cáo & Tài chính",
+    "data-hub": "Data Hub",
+    "company-hub": "Company Hub",
   }),
 );
 
@@ -420,6 +427,7 @@ export function Breadcrumb() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { appName } = useBranding();
   const search = searchParams?.toString() ?? "";
   const current = useNavTrail(pathname, search);
   // Trang chủ + khu vực chat tự có header riêng → không hiển thị breadcrumb
@@ -444,8 +452,10 @@ export function Breadcrumb() {
   useGoalRenameSync();
   useClearLabelsOnUnmount();
 
+  // Việc của tôi = /calendar?view=tasks (OGS-71): breadcrumb ghi đúng tên trang thay vì "Calendar".
+  const myWork = pathname === "/calendar" && searchParams?.get("view") === "tasks";
   const shown = crumbs.flatMap((crumb) => {
-    const label = crumbLabel(crumb, read);
+    const label = myWork && crumb.path === "/calendar" ? "Việc của tôi" : crumbLabel(crumb, read);
     return label === null ? [] : [{ crumb, label }];
   });
   const backHref = defaultBackHref(base);
@@ -460,7 +470,7 @@ export function Breadcrumb() {
   };
 
   return (
-    <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+    <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#6B7A70]">
       {backHref && (
         <button
           type="button"
@@ -473,9 +483,13 @@ export function Breadcrumb() {
         </button>
       )}
       <ol className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+        {/* Gốc "OGS OS ›" (Mockup V3 — OGS-71) → Trang chủ (Việc của tôi). */}
+        <li className="flex min-w-0 items-center">
+          <CrumbItem href="/" label={appName} current={false} />
+        </li>
         {shown.map(({ crumb, label }, i) => (
           <li key={crumb.path} className="flex min-w-0 items-center gap-1.5">
-            {i > 0 && <Chevron />}
+            <Chevron />
             <CrumbItem href={crumb.href} label={label} current={i === shown.length - 1} />
           </li>
         ))}
@@ -495,7 +509,7 @@ function CrumbItem({ href, label, current }: { href: string | null; label: strin
   }
   if (!href) {
     return (
-      <span title={label} className="block max-w-[180px] truncate text-slate-500 sm:max-w-[280px]">
+      <span title={label} className="block max-w-[180px] truncate text-[#6B7A70] sm:max-w-[280px]">
         {content}
       </span>
     );
@@ -504,7 +518,7 @@ function CrumbItem({ href, label, current }: { href: string | null; label: strin
     <Link
       href={href}
       title={label}
-      className="block max-w-[180px] truncate rounded-sm text-slate-500 transition-colors hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 sm:max-w-[280px]"
+      className="block max-w-[180px] truncate rounded-sm text-[#6B7A70] transition-colors hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 sm:max-w-[280px]"
     >
       {content}
     </Link>
@@ -523,7 +537,7 @@ function LabelSkeleton() {
 
 function Chevron() {
   return (
-    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" className="shrink-0 text-slate-300">
+    <svg aria-hidden="true" width="11" height="11" viewBox="0 0 16 16" fill="none" className="shrink-0 text-[#6B7A70]/60">
       <path d="M6 4L10 8L6 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );

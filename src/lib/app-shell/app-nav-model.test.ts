@@ -1,0 +1,89 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  APP_NAV_ITEMS,
+  MY_WORK_HREF,
+  activeAppNavKey,
+  bannerFor,
+  spaceEntryHref,
+  spaceIdOfPath,
+  spacesFor,
+  switchSpaceHref,
+  visibleAppNav,
+} from "./app-nav-model";
+
+const SPACES = [
+  { id: "s-scrum", name: "OGS OS", type: "SCRUM" },
+  { id: "c-1", name: "CRM Bắc", type: "CRM" },
+  { id: "c-2", name: "CRM Nam", type: "CRM" },
+];
+
+test("sidebar: Việc của tôi rồi 01 → 09 đúng thứ tự", () => {
+  assert.deepEqual(
+    APP_NAV_ITEMS.map((i) => i.num),
+    [null, "01", "02", "03", "04", "05", "06", "07", "08", "09"],
+  );
+  assert.equal(APP_NAV_ITEMS[0].href, MY_WORK_HREF);
+});
+
+test("ẩn 03 khi thiếu ceo.view, 05 khi không phải Finance", () => {
+  const keys = (ceoView: boolean, financeView: boolean) => visibleAppNav({ ceoView, financeView }).map((i) => i.key);
+  assert.ok(!keys(false, false).includes("ceo"));
+  assert.ok(!keys(false, false).includes("finance"));
+  assert.ok(keys(true, false).includes("ceo"));
+  assert.ok(!keys(true, false).includes("finance"));
+  assert.ok(keys(false, true).includes("finance"));
+  assert.equal(keys(true, true).length, 10);
+});
+
+test("01 / 02 mở space đầu tiên đúng loại theo thứ tự danh sách; không có space → trang trống", () => {
+  assert.equal(spaceEntryHref("crm", SPACES), "/spaces/c-1/customers");
+  assert.equal(spaceEntryHref("projects", SPACES), "/spaces/s-scrum/projects");
+  assert.equal(spaceEntryHref("crm", []), "/crm");
+  assert.equal(spaceEntryHref("projects", [{ id: "x", name: "X", type: "CRM" }]), "/projects");
+  assert.deepEqual(spacesFor("crm", SPACES).map((s) => s.id), ["c-1", "c-2"]);
+});
+
+test("đổi space giữ cấp danh sách, bỏ phần chi tiết", () => {
+  assert.equal(switchSpaceHref("/spaces/c-1/customers/abc", "crm", "c-2"), "/spaces/c-2/customers");
+  assert.equal(switchSpaceHref("/spaces/c-1/pipeline", "crm", "c-2"), "/spaces/c-2/pipeline");
+  assert.equal(switchSpaceHref("/spaces/c-1", "crm", "c-2"), "/spaces/c-2/customers");
+  assert.equal(switchSpaceHref("/spaces/s-1", "projects", "s-2"), "/spaces/s-2/projects");
+});
+
+test("mục đang mở theo URL", () => {
+  assert.equal(activeAppNavKey("/", "", SPACES), "my-work");
+  assert.equal(activeAppNavKey("/calendar", "view=tasks", SPACES), "my-work");
+  assert.equal(activeAppNavKey("/calendar", "view=week", SPACES), null);
+  assert.equal(activeAppNavKey("/spaces/c-2/customers/abc", "", SPACES), "crm");
+  assert.equal(activeAppNavKey("/spaces/s-scrum/projects/p1", "", SPACES), "projects");
+  assert.equal(activeAppNavKey("/spaces/s-scrum", "", SPACES), "projects");
+  assert.equal(activeAppNavKey("/spaces/unknown/customers", "", SPACES), "crm");
+  assert.equal(activeAppNavKey("/spaces", "", SPACES), null);
+  assert.equal(activeAppNavKey("/spaces/new", "", SPACES), null);
+  assert.equal(activeAppNavKey("/hr/employees/1", "", SPACES), "hr");
+  assert.equal(activeAppNavKey("/ceo/list", "", SPACES), "ceo");
+  assert.equal(activeAppNavKey("/chat/abc", "", SPACES), "chat");
+  assert.equal(activeAppNavKey("/data-hub", "", SPACES), "data-hub");
+  assert.equal(activeAppNavKey("/goals", "", SPACES), null);
+});
+
+test("id space trên URL", () => {
+  assert.equal(spaceIdOfPath("/spaces/abc/customers"), "abc");
+  assert.equal(spaceIdOfPath("/spaces/new"), null);
+  assert.equal(spaceIdOfPath("/spaces"), null);
+  assert.equal(spaceIdOfPath("/calendar"), null);
+});
+
+test("banner: mục 01–09 có số; trang cũ lấy tên trang", () => {
+  assert.deepEqual(bannerFor("/spaces/c-1/customers", "", SPACES, "OGS OS"), {
+    key: "crm",
+    eyebrow: "OGS OS / Khách hàng",
+    title: "01 · Khách hàng & CRM",
+  });
+  assert.equal(bannerFor("/calendar", "view=tasks", SPACES, "OGS OS").title, "Việc của tôi");
+  assert.equal(bannerFor("/users/agents/x", "", SPACES, "OGS OS").title, "Agent AI");
+  assert.equal(bannerFor("/users", "", SPACES, "OGS OS").title, "Users");
+  assert.equal(bannerFor("/calendar", "", SPACES, "OGS OS").title, "Calendar / Tuần làm việc");
+  assert.equal(bannerFor("/la-hoac", "", SPACES, "OGS OS").title, "OGS OS");
+});

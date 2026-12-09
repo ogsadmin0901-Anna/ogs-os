@@ -1,55 +1,47 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Suspense, useEffect } from "react";
+import { createPortal } from "react-dom";
+import { X } from "lucide-react";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { AppSidebar, AppSidebarLive, type AppShellProps } from "@/components/sidebar";
 
-const items = [
-  { href: "/spaces", label: "Spaces", icon: (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
-    </svg>
-  )},
-  { href: "/calendar", label: "Calendar", icon: (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" />
-    </svg>
-  )},
-  { href: "/quality", label: "Quality", icon: (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="8" r="6" /><path d="M15.5 13.5L17 22l-5-3-5 3 1.5-8.5" />
-    </svg>
-  )},
-  { href: "/chat", label: "Chat", icon: (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
-    </svg>
-  )},
-];
+// Menu ☰ trên mobile (OGS-71, Mockup 00.4): sidebar trượt từ trái, phủ nền tối; bấm nền / ✕ / Esc / chọn mục / đổi trang → đóng.
+// Thay thanh điều hướng đáy màn hình cũ. Đổi trang thì header tự đóng (trạng thái mở gắn với đường dẫn lúc mở).
 
-/** `allowedHrefs` = mục người xem được thấy (layout lọc theo cùng quyền `*.view` với sidebar). */
-export function MobileNav({ allowedHrefs }: { allowedHrefs: readonly string[] }) {
-  const pathname = usePathname();
-  const visible = items.filter((item) => allowedHrefs.includes(item.href));
+export function MobileNavDrawer({ open, onClose, shell }: { open: boolean; onClose: () => void; shell: AppShellProps }) {
+  const panelRef = useFocusTrap<HTMLDivElement>({ active: open });
 
-  return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white md:hidden no-print">
-      <div className="flex items-center justify-around py-1.5">
-        {visible.map((item) => {
-          const isActive = pathname.startsWith(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 py-1 ${
-                isActive ? "text-blue-600" : "text-slate-400"
-              }`}
-            >
-              {item.icon}
-              <span className="max-w-full truncate text-[9px] font-medium">{item.label}</span>
-            </Link>
-          );
-        })}
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [open, onClose]);
+
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[60] md:hidden">
+      <button type="button" aria-label="Đóng menu" onClick={onClose} className="absolute inset-0 bg-black/40" />
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Menu" className="absolute inset-y-0 left-0 flex max-w-[85vw] animate-in slide-in-from-left duration-200">
+        <Suspense fallback={<AppSidebar {...shell} search="" onNavigate={onClose} />}>
+          <AppSidebarLive {...shell} onNavigate={onClose} />
+        </Suspense>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Đóng menu"
+          className="absolute -right-11 top-3 flex h-8 w-8 items-center justify-center rounded-md bg-white/90 text-slate-700 shadow"
+        >
+          <X size={16} aria-hidden />
+        </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -136,12 +136,13 @@ export function NotificationBell() {
     <div ref={ref} className="relative">
       <button
         onClick={handleOpen}
-        aria-label="Notifications"
-        className={`relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-slate-100 ${
+        aria-label="Thông báo"
+        // Mockup V3 (OGS-71): nút vuông 32px viền mảnh trên thanh trên.
+        className={`relative flex h-8 w-8 items-center justify-center rounded-md border border-[#E5EAE6] transition-colors hover:bg-slate-100 ${
           count > 0 ? "text-slate-700" : "text-slate-500 hover:text-slate-700"
         }`}
       >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0" />
         </svg>
         {count > 0 && (
@@ -152,7 +153,7 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-[calc(100%+8px)] z-50 w-[360px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_40px_-8px_rgba(0,0,0,0.15)]">
+        <div className="absolute right-0 top-[calc(100%+8px)] z-50 w-[min(360px,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_40px_-8px_rgba(0,0,0,0.15)]">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <h3 className="text-[14px] font-semibold text-slate-900">Notifications</h3>
