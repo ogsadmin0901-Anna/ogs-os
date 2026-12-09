@@ -4,10 +4,13 @@ import { LayoutGrid } from "lucide-react";
 import { getRolesWithMatrix, getUsersWithRoles, getMyPermissions } from "@/actions/roles";
 import { RolesManager } from "@/components/roles/roles-manager";
 import { requireAuth } from "@/lib/require-auth";
+import { ensureFinanceSeeded } from "@/lib/finance/finance-access";
 
 export default async function RolesPage() {
   const [perms, session] = await Promise.all([getMyPermissions(), requireAuth()]);
   if (!perms.includes("roles.view")) redirect("/calendar");
+  // Quyền Finance + vai trò "Kế toán" (OGS-69) có sẵn trong ma trận trước khi ai mở /finance (chạy 1 lần / lần khởi động).
+  await ensureFinanceSeeded();
 
   // getUsersWithRoles cần users.view → chỉ gọi khi có quyền, tránh throw làm crash trang
   // cho role chỉ có roles.view (phần "gán role cho user" ẩn).

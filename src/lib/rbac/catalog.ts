@@ -70,6 +70,15 @@ export const PERMISSIONS = [
 
   // Tổng quan CEO (OGS-36) — admin hệ thống luôn có (bypass); người khác gán qua Vai trò. Số chỉ đếm dữ liệu người xem được xem.
   { key: "ceo.view", module: "ceo", label: "Xem Tổng quan CEO (thấy menu, mở trang, danh sách chung, Xuất CSV)" },
+
+  // Finance (OGS-69) — hợp đồng, hóa đơn, khoản chi, giao dịch NH, nhà cung cấp, công nợ. Admin hệ thống có qua bypass.
+  // Không mở cho API / MCP của agent, không vào tìm kiếm toàn cục.
+  { key: "finance.view", module: "finance", label: "Xem Finance: thấy mục 05, mở /finance, xem số tiền, công nợ, chi tiết" },
+  {
+    key: "finance.manage",
+    module: "finance",
+    label: "Quản lý Finance: tạo / sửa / xoá hợp đồng, hóa đơn, chặng thu, khoản chi, giao dịch NH, nhà cung cấp; chốt / mở kỳ (có luôn quyền Xem)",
+  },
 ] as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
@@ -93,6 +102,7 @@ export const PERMISSION_MODULES: { key: string; label: string }[] = [
   { key: "spaces", label: "Spaces" },
   { key: "hr", label: "Nhân sự" },
   { key: "ceo", label: "Tổng quan CEO" },
+  { key: "finance", label: "Tài chính" },
 ];
 
 /** System role map từ enum UserRole (seed, không xoá được). admin.isAdmin = full bypass. */
@@ -107,6 +117,8 @@ export const SYSTEM_ROLES: { key: string; name: string; description: string; isA
   // OGS-68: 2 role mang quyền lương (hr.salary). Không tự gán cho ai — gán tay ở /roles. Phòng ban độc lập với role.
   { key: "hr", name: "HR", description: "Nhân sự: quản lý hồ sơ NV + xem / sửa lương, thuế & bảo hiểm", isAdmin: false, sortOrder: 6 },
   { key: "ceo", name: "CEO", description: "Giám đốc: quản lý hồ sơ NV + xem / sửa lương, thuế & bảo hiểm", isAdmin: false, sortOrder: 7 },
+  // OGS-69: Kế toán — xem + quản lý Finance. Không tự gán cho ai (gán tay ở /roles).
+  { key: "accountant", name: "Kế toán", description: "Finance: hợp đồng, hóa đơn, khoản chi, giao dịch NH, công nợ, chốt kỳ", isAdmin: false, sortOrder: 8 },
 ];
 
 /** Map enum UserRole hiện tại → key system role (backfill UserRoleAssignment). */
@@ -147,6 +159,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
   hr_admin: ["hr.manage"],
   hr: ["hr.manage", "hr.salary"],
   ceo: ["hr.manage", "hr.salary"],
+  accountant: ["finance.view", "finance.manage"],
   operation: [
     "spaces.create",
     "goals.edit_own",

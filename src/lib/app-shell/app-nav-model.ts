@@ -17,7 +17,7 @@ export type AppNavKey =
   | "company-hub"
   | "chat";
 
-/** Điều kiện hiện mục: ceo = quyền "ceo.view"; finance = có quyền Finance (xem hợp đồng & thanh toán khách) ở ít nhất 1 space. */
+/** Điều kiện hiện mục: ceo = quyền "ceo.view"; finance = quyền hệ thống "finance.view" (hoặc "finance.manage") — OGS-69. */
 export type AppNavGate = "ceo" | "finance";
 
 export interface AppNavItem {
@@ -40,7 +40,7 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
   { key: "projects", num: "02", label: "Dự án & Công việc", href: "/projects", group: "Dự án" },
   { key: "ceo", num: "03", label: "Tổng quan CEO", href: "/ceo", group: "Điều hành", gate: "ceo" },
   { key: "commerce", num: "04", label: "Commerce Operations", href: "/commerce", group: "Commerce", comingSoon: true },
-  { key: "finance", num: "05", label: "Báo cáo & Tài chính", href: "/finance", group: "Tài chính", gate: "finance", comingSoon: true },
+  { key: "finance", num: "05", label: "Báo cáo & Tài chính", href: "/finance", group: "Tài chính", gate: "finance" },
   { key: "hr", num: "06", label: "Nhân sự & Phân quyền", href: "/hr/employees", group: "Nhân sự" },
   { key: "data-hub", num: "07", label: "Data Hub", href: "/data-hub", group: "Dữ liệu", comingSoon: true },
   { key: "company-hub", num: "08", label: "Company Hub", href: "/company-hub", group: "Công ty", comingSoon: true },

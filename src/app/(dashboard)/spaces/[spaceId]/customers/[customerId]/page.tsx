@@ -46,12 +46,14 @@ import {
   type CustomerProfileView,
 } from "@/lib/crm/customer-profile-model";
 import { vnDateOnly } from "@/lib/vn-time";
+import { CustomerFinanceTab } from "@/components/finance/customer-finance-tab";
+import { loadCustomerFinance } from "@/lib/finance/customer-finance";
 
 // Hồ sơ khách (OGS-58): đầu thẻ (tên, mã, PIC, trạng thái, liên hệ, thao tác — hiện ở mọi tab) + 5 tab cố định trên URL
 // (?tab=): Tổng quan (chỉ xem, thẻ số liệu dẫn tới danh sách đã lọc) · Thông tin & Đầu mối (OGS-59: phần Thông tin + Đầu mối)
 // · Deal (?dealStatus=) · Dự án & Việc (OGS-61 — dự án / task gắn khách; bộ lọc ?due= đọc ở trình duyệt) · Hoạt động (?section= — Dòng thời gian, Hoạt động, Bình luận, Lịch sử
 // thay đổi). Tab 6 Hợp đồng & Thanh toán: chỉ quyền "customer.finance.view" — kiểm Ở SERVER khi render (mở thẳng
-// ?tab=finance không có quyền → "Không có quyền", HTML không có nội dung tab). Tab / bộ lọc lạ → Tổng quan / bỏ qua.
+// ?tab=finance không có quyền → "Không có quyền", HTML không có nội dung tab). Nội dung tab: OGS-69 (customer-finance-tab.tsx). Tab / bộ lọc lạ → Tổng quan / bỏ qua.
 // Quyền xem: THÀNH VIÊN space CRM (server kiểm lại từng action).
 
 type Params = Promise<{ spaceId: string; customerId: string }>;
@@ -323,12 +325,8 @@ async function renderTab({
     case "finance":
       // Không có quyền: không render gì của tab (kể cả tên) — chỉ báo không có quyền.
       if (!canViewFinance) return <TabForbidden />;
-      return (
-        <section className={`${CARD} flex flex-col items-center gap-2 px-6 py-12 text-center`} aria-label="Hợp đồng & Thanh toán">
-          <p className="text-[13px] font-semibold text-slate-800">Hợp đồng & Thanh toán</p>
-          <p className="text-[12px] text-slate-500">Nội dung sẽ có ở bản sau.</p>
-        </section>
-      );
+      // OGS-69 FIN-02: hợp đồng của mọi dự án gắn khách + hóa đơn + chặng thu, chỉ đọc. Loader kiểm lại quyền ở server.
+      return <CustomerFinanceTab data={await loadCustomerFinance(spaceId, customerId)} />;
   }
 }
 

@@ -15,7 +15,6 @@ import { getQuickCreateMenu } from "@/actions/quick-create";
 import { isHiddenSpaceType } from "@/lib/space-types";
 import { FeedbackWidget } from "@/components/feedback-widget";
 import { MainContent } from "@/components/main-content";
-import { canAccessSpace } from "@/lib/authz";
 import { roleBadgeText } from "@/components/chat/role-badge";
 import { spaceEntryHref, visibleAppNav, type ShellSpace } from "@/lib/app-shell/app-nav-model";
 import { PresenceHeartbeat } from "@/components/presence-heartbeat";
@@ -77,15 +76,9 @@ export default async function DashboardLayout({
   // Space DISCOVERY cũ (đã ngừng — docs/discovery-removal.md) không hiện.
   const spaces: ShellSpace[] = userSpaces.filter((s) => !isHiddenSpaceType(s.type)).map((s) => ({ id: s.id, name: s.name, type: s.type }));
 
-  // 05 Báo cáo & Tài chính chỉ cho Finance = có quyền "Xem hợp đồng & thanh toán khách" (customer.finance.view) ở ít nhất 1 space
-  // CRM (quyền đang có — OGS-58); admin hệ thống luôn thấy. 03 theo "ceo.view" (OGS-36).
-  const financeView =
-    isAdmin ||
-    (
-      await Promise.all(
-        spaces.filter((s) => s.type === "CRM").map((s) => canAccessSpace(authzSession, s.id, "customer.finance.view").catch(() => false)),
-      )
-    ).some(Boolean);
+  // 05 Báo cáo & Tài chính: quyền hệ thống "finance.view" (finance.manage có luôn quyền Xem) — OGS-69; admin có qua bypass.
+  // 03 theo "ceo.view" (OGS-36).
+  const financeView = permKeys.has("finance.view") || permKeys.has("finance.manage");
   const navItems = visibleAppNav({ ceoView: permKeys.has("ceo.view"), financeView }).map((i) => ({
     key: i.key,
     num: i.num,

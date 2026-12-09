@@ -1835,6 +1835,17 @@ model User {
   customerInsights       CustomerInsight[]        @relation("CustomerInsightCreatedBy")
   customerFollowUps      CustomerActivity[]       @relation("CustomerActivityAssignee")
   customerChangeLogs     CustomerChangeLog[]      @relation("CustomerChangeLogUser")
+
+  // ── Finance (OGS-69) ──
+  finCostCentersCreated FinCostCenter[]      @relation("FinCostCenterCreator")
+  finVendorsCreated     FinVendor[]          @relation("FinVendorCreator")
+  finContractsCreated   FinContract[]        @relation("FinContractCreator")
+  finContractsOwned     FinContract[]        @relation("FinContractOwner")
+  finInvoicesCreated    FinInvoice[]         @relation("FinInvoiceCreator")
+  finInvoiceLegsCreated FinInvoiceLeg[]      @relation("FinInvoiceLegCreator")
+  finExpensesCreated    FinExpense[]         @relation("FinExpenseCreator")
+  finBankTxnsCreated    FinBankTransaction[] @relation("FinBankTransactionCreator")
+  finPeriodLocks        FinPeriodLock[]      @relation("FinPeriodLockBy")
 }
 
 /// Ứng dụng đăng ký qua OAuth Dynamic Client Registration (vd Claude connector) — src/lib/mcp/oauth.ts. id = client_id.
@@ -3121,6 +3132,8 @@ model SpaceProject {
   files    SpaceProjectFile[]
   /// Khách CRM gắn dự án này (OGS-61) — bảng nối, khách được ở space khác.
   crmCustomerLinks CrmCustomerProject[]
+  /// Hợp đồng / phụ lục Finance của dự án (OGS-69).
+  finContracts     FinContract[]
   /// Mục Discovery chấm điểm cho dự án này.
   discoveryItems WorkItem[] @relation("WorkItemDiscoveryProject")
   /// Feedback (bảng Feedback của space) gắn dự án này — tab Discovery ở space có bảng Feedback (EXC-1563, Idea.projectId).
@@ -4670,4 +4683,227 @@ model HrAccessLog {
   @@index([employeeId, createdAt])
   @@index([actorUserId, createdAt])
   @@map("hr_access_log")
+}
+
+// ===== Finance (OGS-69 FIN-01/02) — chỉ quyền hệ thống finance.view / finance.manage (src/lib/finance/finance-access.ts).
+// Không vào tìm kiếm toàn cục, không mở API / MCP cho agent. Tiền: VND số nguyên ≥ 0 (Decimal(18,0)); VAT% Decimal(5,2).
+// Mã chứng từ cấp bằng fin_code_counter trong cùng giao dịch tạo bản ghi (src/lib/finance/finance-codes.ts).
+// Công thức tự tính: src/lib/finance/finance-formulas.ts. Khóa kỳ theo tháng: src/lib/finance/period-lock.ts. =====
+
+/// Bộ đếm mã chứng từ Finance — 1 dòng / key (CON, VEN, INV, EXP, BNK), đếm chung toàn hệ thống, không reset theo năm.
+model FinCodeCounter {
+  key       String   @id @db.VarChar(10)
+  value     Int      @default(0)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz()
+
+  @@map("fin_code_counter")
+}
+
+/// Cost Center CC01–CC04 — hệ thống tự tạo (ensureFinanceSeeded), không có màn sửa.
+model FinCostCenter {
+  id          String   @id @default(cuid(2)) @db.VarChar(30)
+  code        String   @unique @db.VarChar(10)
+  name        String   @db.VarChar(120)
+  createdById String?  @db.VarChar(30)
+  createdBy   User?    @relation("FinCostCenterCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now()) @db.Timestamptz()
+  updatedAt   DateTime @updatedAt @db.Timestamptz()
+
+  contracts FinContract[]
+  expenses  FinExpense[]
+
+  @@index([createdById])
+  @@map("fin_cost_center")
+}
+
+/// Nhà cung cấp VEN### — cũng là "đối tác trung gian" khi hợp đồng thu Qua đối tác.
+model FinVendor {
+  id          String   @id @default(cuid(2)) @db.VarChar(30)
+  code        String   @unique @db.VarChar(20)
+  name        String   @db.VarChar(200)
+  taxCode     String?  @db.VarChar(30)
+  contactName String?  @db.VarChar(120)
+  phone       String?  @db.VarChar(30)
+  email       String?  @db.VarChar(200)
+  note        String?  @db.Text
+  active      Boolean  @default(true)
+  createdById String?  @db.VarChar(30)
+  createdBy   User?    @relation("FinVendorCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now()) @db.Timestamptz()
+  updatedAt   DateTime @updatedAt @db.Timestamptz()
+
+  expenses         FinExpense[]
+  partnerContracts FinContract[] @relation("FinContractPartner")
+
+  @@index([createdById])
+  @@map("fin_vendor")
+}
+
+/// Hợp đồng / Phụ lục CON### (kind CONTRACT | ANNEX). Phụ lục bắt buộc có hợp đồng gốc cùng dự án; không có phụ lục của phụ lục.
+/// status / billingFrequency / revenueRecognition = chữ đúng danh mục (src/lib/finance/finance-catalog.ts). Không bị khóa kỳ.
+model FinContract {
+  id                 String        @id @default(cuid(2)) @db.VarChar(30)
+  code               String        @unique @db.VarChar(20)
+  kind               String        @default("CONTRACT") @db.VarChar(10)
+  parentContractId   String?       @db.VarChar(30)
+  parentContract     FinContract?  @relation("FinContractAnnex", fields: [parentContractId], references: [id], onDelete: Restrict)
+  annexes            FinContract[] @relation("FinContractAnnex")
+  /// Dự án (PRJ). Form bắt buộc chọn; xoá dự án → NULL (hợp đồng vẫn giữ).
+  projectId          String?       @db.VarChar(30)
+  project            SpaceProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  title              String        @db.VarChar(300)
+  status             String        @db.VarChar(60)
+  billingFrequency   String        @db.VarChar(60)
+  revenueRecognition String?       @db.VarChar(60)
+  signedDate         DateTime?     @db.Date
+  startDate          DateTime?     @db.Date
+  endDate            DateTime?     @db.Date
+  valueExVat         Decimal       @default(0) @db.Decimal(18, 0)
+  vatRate            Decimal       @default(10) @db.Decimal(5, 2)
+  costCenterId       String        @db.VarChar(30)
+  costCenter         FinCostCenter @relation(fields: [costCenterId], references: [id], onDelete: Restrict)
+  /// DIRECT (Trực tiếp) | PARTNER (Qua đối tác — bắt buộc partnerVendorId).
+  collectionRoute    String        @default("DIRECT") @db.VarChar(10)
+  partnerVendorId    String?       @db.VarChar(30)
+  partnerVendor      FinVendor?    @relation("FinContractPartner", fields: [partnerVendorId], references: [id], onDelete: Restrict)
+  ownerId            String?       @db.VarChar(30)
+  owner              User?         @relation("FinContractOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  docUrl             String?       @db.VarChar(1000)
+  note               String?       @db.Text
+  createdById        String?       @db.VarChar(30)
+  createdBy          User?         @relation("FinContractCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt          DateTime      @default(now()) @db.Timestamptz()
+  updatedAt          DateTime      @updatedAt @db.Timestamptz()
+
+  invoices FinInvoice[]
+  expenses FinExpense[]
+
+  @@index([parentContractId])
+  @@index([projectId])
+  @@index([costCenterId])
+  @@index([partnerVendorId])
+  @@index([ownerId])
+  @@index([createdById])
+  @@map("fin_contract")
+}
+
+/// Hóa đơn INV-YYYY-### — đúng 1 hợp đồng (khóa ngoại không rỗng). Khóa kỳ theo issueDate.
+model FinInvoice {
+  id          String      @id @default(cuid(2)) @db.VarChar(30)
+  code        String      @unique @db.VarChar(20)
+  contractId  String      @db.VarChar(30)
+  contract    FinContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  invoiceNo   String?     @db.VarChar(60)
+  issueDate   DateTime?   @db.Date
+  dueDate     DateTime?   @db.Date
+  amountExVat Decimal     @default(0) @db.Decimal(18, 0)
+  vatRate     Decimal     @default(10) @db.Decimal(5, 2)
+  docUrl      String?     @db.VarChar(1000)
+  note        String?     @db.Text
+  createdById String?     @db.VarChar(30)
+  createdBy   User?       @relation("FinInvoiceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime    @default(now()) @db.Timestamptz()
+  updatedAt   DateTime    @updatedAt @db.Timestamptz()
+
+  legs FinInvoiceLeg[]
+
+  @@index([contractId])
+  @@index([issueDate])
+  @@index([createdById])
+  @@map("fin_invoice")
+}
+
+/// Chặng thu của hóa đơn (FIN-02): CLIENT_OGS | CLIENT_PARTNER | PARTNER_OGS. Chỉ chặng có đích OGS được nối BNK (chiều Vào);
+/// tổng các chặng nối 1 BNK ≤ số tiền BNK. Khóa kỳ theo date.
+model FinInvoiceLeg {
+  id                String              @id @default(cuid(2)) @db.VarChar(30)
+  invoiceId         String              @db.VarChar(30)
+  invoice           FinInvoice          @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  route             String              @db.VarChar(20)
+  amount            Decimal             @default(0) @db.Decimal(18, 0)
+  date              DateTime            @db.Date
+  bankTransactionId String?             @db.VarChar(30)
+  bankTransaction   FinBankTransaction? @relation(fields: [bankTransactionId], references: [id], onDelete: Restrict)
+  docUrl            String?             @db.VarChar(1000)
+  note              String?             @db.Text
+  createdById       String?             @db.VarChar(30)
+  createdBy         User?               @relation("FinInvoiceLegCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt         DateTime            @default(now()) @db.Timestamptz()
+  updatedAt         DateTime            @updatedAt @db.Timestamptz()
+
+  @@index([invoiceId])
+  @@index([bankTransactionId])
+  @@index([createdById])
+  @@map("fin_invoice_leg")
+}
+
+/// Khoản chi EXP-YYYY-#### — gắn hợp đồng (tùy chọn) thì tính vào COGS của hợp đồng đó. Khóa kỳ theo date.
+model FinExpense {
+  id                String              @id @default(cuid(2)) @db.VarChar(30)
+  code              String              @unique @db.VarChar(20)
+  date              DateTime            @db.Date
+  vendorId          String?             @db.VarChar(30)
+  vendor            FinVendor?          @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  costCenterId      String              @db.VarChar(30)
+  costCenter        FinCostCenter       @relation(fields: [costCenterId], references: [id], onDelete: Restrict)
+  contractId        String?             @db.VarChar(30)
+  contract          FinContract?        @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  description       String              @default("") @db.Text
+  amountExVat       Decimal             @default(0) @db.Decimal(18, 0)
+  vatRate           Decimal             @default(10) @db.Decimal(5, 2)
+  /// Giao dịch NH chiều Ra (tùy chọn).
+  bankTransactionId String?             @db.VarChar(30)
+  bankTransaction   FinBankTransaction? @relation(fields: [bankTransactionId], references: [id], onDelete: Restrict)
+  docUrl            String?             @db.VarChar(1000)
+  createdById       String?             @db.VarChar(30)
+  createdBy         User?               @relation("FinExpenseCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt         DateTime            @default(now()) @db.Timestamptz()
+  updatedAt         DateTime            @updatedAt @db.Timestamptz()
+
+  @@index([date])
+  @@index([vendorId])
+  @@index([costCenterId])
+  @@index([contractId])
+  @@index([bankTransactionId])
+  @@index([createdById])
+  @@map("fin_expense")
+}
+
+/// Giao dịch ngân hàng BNK-YYYY-#### — direction IN (Vào) | OUT (Ra). Khóa kỳ theo date.
+model FinBankTransaction {
+  id           String   @id @default(cuid(2)) @db.VarChar(30)
+  code         String   @unique @db.VarChar(20)
+  date         DateTime @db.Date
+  direction    String   @db.VarChar(3)
+  amount       Decimal  @default(0) @db.Decimal(18, 0)
+  account      String?  @db.VarChar(120)
+  counterparty String?  @db.VarChar(200)
+  content      String?  @db.Text
+  reference    String?  @db.VarChar(120)
+  createdById  String?  @db.VarChar(30)
+  createdBy    User?    @relation("FinBankTransactionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now()) @db.Timestamptz()
+  updatedAt    DateTime @updatedAt @db.Timestamptz()
+
+  legs     FinInvoiceLeg[]
+  expenses FinExpense[]
+
+  @@index([date])
+  @@index([createdById])
+  @@map("fin_bank_txn")
+}
+
+/// Kỳ đã chốt (FIN-02) — 1 dòng / tháng "YYYY-MM". Mở lại kỳ = xoá dòng.
+model FinPeriodLock {
+  id          String   @id @default(cuid(2)) @db.VarChar(30)
+  month       String   @unique @db.VarChar(7)
+  lockedById  String?  @db.VarChar(30)
+  lockedBy    User?    @relation("FinPeriodLockBy", fields: [lockedById], references: [id], onDelete: SetNull)
+  lockedAt    DateTime @default(now()) @db.Timestamptz()
+  createdById String?  @db.VarChar(30)
+  createdAt   DateTime @default(now()) @db.Timestamptz()
+  updatedAt   DateTime @updatedAt @db.Timestamptz()
+
+  @@index([lockedById])
+  @@map("fin_period_lock")
 }

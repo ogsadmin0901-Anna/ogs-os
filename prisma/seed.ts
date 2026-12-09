@@ -2,6 +2,7 @@ import { config } from "dotenv";
 import { PrismaClient } from "@prisma/client";
 import { seedRbac } from "../src/lib/rbac/sync";
 import { seedHr } from "../src/lib/hr/seed";
+import { seedFinance } from "../src/lib/finance/finance-seed";
 import { ensureAdminUser } from "./admin-user";
 import { assertDevDatabase } from "./db-guard";
 
@@ -38,6 +39,10 @@ async function main() {
   // Nhân sự (OGS-13): ngành / kênh mặc định + hồ sơ NV cho mọi User người thật. Server cũng tự chạy 1 lần / lần khởi động.
   const hr = await seedHr(prisma);
   console.log(`✅ Nhân sự: ${hr.industries} ngành, ${hr.channels} kênh, ${hr.employees} hồ sơ mới, ${hr.linked} hồ sơ gắn tài khoản.`);
+
+  // Finance (OGS-69): quyền + vai trò Kế toán (không gán cho ai) + 4 Cost Center. Server cũng tự chạy 1 lần / lần khởi động.
+  const fin = await seedFinance(prisma);
+  console.log(`✅ Finance: ${fin.costCenters} Cost Center mới.`);
 }
 
 main()

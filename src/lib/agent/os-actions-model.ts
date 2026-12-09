@@ -47,6 +47,8 @@ export const OS_BLOCKED_MODULES: readonly RegExp[] = [
   /(^|[-/])chat([-/]|$)/,
   // Nhân sự (OGS-13): dữ liệu cá nhân / hợp đồng — chưa mở cho agent / MCP (spec: làm US riêng).
   /^hr-/,
+  // Finance (OGS-69): hợp đồng, hóa đơn, công nợ — không mở cho agent / MCP (spec mục 8).
+  /^finance-/,
 ];
 
 /**

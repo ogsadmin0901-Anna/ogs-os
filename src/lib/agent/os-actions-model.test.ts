@@ -27,7 +27,7 @@ test("classifyOsAction: đọc theo tên; tên đọc mà có ghi → ghi; khôn
 });
 
 test("isBlockedOsAction: nhóm tự quản lý bot / quyền / tài khoản / chat; hàm ghi chạm quyền", () => {
-  for (const m of ["agents", "agent-training", "finance-agent", "roles", "space-roles", "users", "profile", "chat", "google-account"]) {
+  for (const m of ["agents", "agent-training", "finance-agent", "finance-contracts", "finance-invoices", "finance-periods", "roles", "space-roles", "users", "profile", "chat", "google-account"]) {
     assert.equal(isBlockedOsAction(m, "listX", "read"), true, m);
   }
   // Mọi module chat (kể cả module mới ghép tên: project-chat của EXC-1561) — không để bot qua cổng toàn quyền đụng nhóm chat.

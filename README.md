@@ -25,6 +25,9 @@ npx prisma db seed           # quyền + 1 tài khoản admin
 npm run dev
 ```
 
+Dữ liệu GIẢ cho Finance (OGS-69 — hợp đồng, hóa đơn, chặng thu, khoản chi, giao dịch NH trải 2026–2027; chỉ DB thử, không chạy
+khi `NODE_ENV=production` hay DB `ogs_os`): `node --import tsx scripts/seed-finance-fake.ts --confirm-fake-db`.
+
 Lưu ý: Next.js bản này có thay đổi lớn so với bản cũ, đọc `AGENTS.md` trước khi code.
 
 ## Phát hành tự động (CI/CD)
