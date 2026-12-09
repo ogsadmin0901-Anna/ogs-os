@@ -65,6 +65,12 @@ export function parseDealStatus(raw: Raw): DealStatusFilter | null {
   return v === "open" || v === "won" || v === "lost" ? v : null;
 }
 
+/** Deal mở sẵn ở tab Deal (?deal=<id> — OGS-62: kết quả tìm deal, deal vừa tạo từ "+ Tạo nhanh"). Không phải id hợp lệ → null. */
+export function parseOpenDealId(raw: Raw): string | null {
+  const v = first(raw);
+  return typeof v === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(v) ? v : null;
+}
+
 /**
  * searchParams → tab + bộ lọc. Link cũ ?tab=timeline|activities|comments|history → tab Hoạt động đúng mục; ?compose=
  * (khung soạn ở Dòng thời gian, không kèm tab) → Hoạt động / Dòng thời gian. Bộ lọc không thuộc tab đang mở bị bỏ.

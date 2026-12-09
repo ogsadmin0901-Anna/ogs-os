@@ -49,12 +49,16 @@ interface Props {
   meId: string;
   /** Hôm nay (YYYY-MM-DD giờ VN). */
   today: string;
+  /** Deal mở sẵn (?deal= — OGS-62: kết quả tìm deal, deal vừa tạo từ "+ Tạo nhanh"). Không còn / không xem được → báo "Không tìm thấy". */
+  openDealId?: string | null;
 }
 
-export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, customerName, data, members, meId, today }: Props) {
+export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, customerName, data, members, meId, today, openDealId = null }: Props) {
   const router = useRouter();
   const [view, setView] = useState<View>("table");
-  const [form, setForm] = useState<{ deal: DealTabRow | null } | null>(null);
+  const openDeal = openDealId ? (data.deals.find((d) => d.id === openDealId) ?? null) : null;
+  const [form, setForm] = useState<{ deal: DealTabRow | null } | null>(() => (openDeal ? { deal: openDeal } : null));
+  const [missingDeal, setMissingDeal] = useState(() => !!openDealId && !openDeal);
   const [loss, setLoss] = useState<{ deal: DealTabRow; stage: Stage } | null>(null);
   const [handover, setHandover] = useState<{ id: string; title: string } | null>(null);
   const [moving, setMoving] = useState(false);
@@ -122,6 +126,14 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
 
   return (
     <div className="space-y-3">
+      {missingDeal && (
+        <div role="alert" className="flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
+          <span className="min-w-0 flex-1">Không tìm thấy deal — deal đã bị xoá hoặc bạn không xem được.</span>
+          <button type="button" onClick={() => setMissingDeal(false)} className={`shrink-0 text-[12px] font-semibold hover:underline ${FOCUS_RING}`}>
+            Đóng
+          </button>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Kiểu xem deal" className="inline-flex overflow-hidden rounded-md border border-slate-200 divide-x divide-slate-200">
           {viewBtn("table", "Bảng")}

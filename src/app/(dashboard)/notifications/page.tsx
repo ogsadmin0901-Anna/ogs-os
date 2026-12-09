@@ -7,8 +7,8 @@ export default async function NotificationsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6 animate-fade-in">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Notifications</h1>
-        <p className="mt-1 text-[14px] text-slate-500">All your notifications</p>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Thông báo</h1>
+        <p className="mt-1 text-[14px] text-slate-500">Mọi thông báo của bạn</p>
       </div>
       <NotificationList notifications={notifications} />
     </div>

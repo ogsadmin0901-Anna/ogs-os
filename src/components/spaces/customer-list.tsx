@@ -681,7 +681,7 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
 // ô Tên, không lưu — server kiểm lại trong transaction.
 const FORM_INPUT = "mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-blue-400";
 
-function CreateCustomerModal({ members, spaceId, leadOptions, customers, onClose, onSuccess }: {
+export function CreateCustomerModal({ members, spaceId, leadOptions, customers, onClose, onSuccess }: {
   members: Member[];
   spaceId: string;
   leadOptions: LeadOptions;

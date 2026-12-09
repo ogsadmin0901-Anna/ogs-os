@@ -1,24 +1,31 @@
 "use client";
 
-// Nút "+ Tạo nhanh" trên thanh trên (OGS-71 — thay nút nổi góc phải dưới của EXC-1731). Bấm →
-// hộp tạo nhanh User Story / Task: Space (chọn sẵn space đang mở), Loại, Tên, Mô tả (editor như màn chi tiết việc), Người làm,
-// Sprint, Ngày làm (2 ô sau theo góp ý binh.lt 2026-11-26). Không chọn sprint → vào Backlog (src/actions/quick-create.ts →
-// createWorkItem). Tạo xong: toast "Đã tạo <mã>" + "Mở việc" mở popup sửa việc ngay tại trang đang đứng (không chuyển trang).
+// Nút "+ Tạo nhanh" trên thanh trên (OGS-71 — thay nút nổi góc phải dưới của EXC-1731). OGS-62: bấm → menu Khách / Deal / Task
+// (chỉ loại người dùng có quyền tạo — quyền tính ở server: getQuickCreateMenu; chỉ 1 loại → mở thẳng form; không loại nào → ẩn nút).
+// Ngữ cảnh đọc từ đường dẫn: hồ sơ khách → điền sẵn khách (Deal, Task); dự án → điền sẵn dự án (Task). Khách / Deal dùng lại form
+// của tab CRM (quick-create-flows.tsx), lưu xong mở hồ sơ vừa tạo. Task: hộp tạo nhanh User Story / Task: Space (chọn sẵn space đang
+// mở), Loại, Tên, Mô tả (editor như màn chi tiết việc), Người làm, Sprint, Ngày làm (2 ô sau theo góp ý binh.lt 2026-11-26). Không
+// chọn sprint → vào Backlog (src/actions/quick-create.ts → createWorkItem). Tạo xong: toast "Đã tạo <mã>" + "Mở việc" mở popup sửa
+// việc ngay tại trang đang đứng (không chuyển trang).
 
-import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
-import { LoaderCircle, Plus, X } from "lucide-react";
+import { Building2, ChevronDown, Handshake, ListTodo, LoaderCircle, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { CustomSelect } from "@/components/custom-select";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { EmptyOptionAvatar, personOptions } from "@/components/ui/person-option";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { useRoadmapPanel } from "@/components/roadmap/roadmap-panel-host";
+import { QuickCreateCustomerFlow, QuickCreateCustomerTaskFlow, QuickCreateDealFlow } from "@/components/quick-create/quick-create-flows";
 import {
+  getQuickCreateMenu,
+  listQuickCreateProjectEpics,
   listQuickCreateSpaceOptions,
   listQuickCreateSpaces,
   quickCreateWorkItem,
+  type QuickCreateEpicOption,
   type QuickCreateResult,
   type QuickCreateSpaceOptions,
 } from "@/actions/quick-create";
@@ -31,6 +38,15 @@ import {
   spaceIdFromPath,
   type QuickCreateSpace,
 } from "@/lib/quick-create/quick-create-model";
+import {
+  EMPTY_QUICK_CREATE_MENU,
+  QUICK_CREATE_MENU_LABEL,
+  quickCreateContextFromPath,
+  quickCreateContextKey,
+  quickCreateMenuMode,
+  type QuickCreateMenu,
+  type QuickCreateMenuKind,
+} from "@/lib/quick-create/quick-create-menu-model";
 import { cn } from "@/lib/utils";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 
@@ -41,10 +57,47 @@ const INPUT =
   "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100";
 const LABEL = "mb-1.5 block text-[13px] font-semibold text-slate-900";
 const EMPTY_SPACES = "Bạn chưa ở space nào tạo được US / Task";
+const NO_PROJECT = "";
 
-export function QuickCreateButton() {
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+const KIND_ICON: Record<QuickCreateMenuKind, typeof Building2> = { customer: Building2, deal: Handshake, task: ListTodo };
+const KIND_HINT: Record<QuickCreateMenuKind, string> = {
+  customer: "Thêm khách hàng mới",
+  deal: "Cơ hội bán với khách",
+  task: "User Story / Task",
+};
+
+/** Menu theo ngữ cảnh trang: trang thường dùng menu của layout; hồ sơ khách / dự án hỏi lại server (quyền + điền sẵn). */
+function useQuickCreateMenu(initialMenu: QuickCreateMenu | null) {
+  const pathname = usePathname();
+  const ctx = useMemo(() => quickCreateContextFromPath(pathname), [pathname]);
+  const key = quickCreateContextKey(ctx);
+  // Layout không tính được (lỗi) → tự hỏi server 1 lần với khoá "base".
+  const fetchKey = key || (initialMenu ? "" : "base");
+  const [loaded, setLoaded] = useState<{ key: string; menu: QuickCreateMenu } | null>(null);
+  useEffect(() => {
+    if (!fetchKey) return;
+    let alive = true;
+    getQuickCreateMenu(key ? ctx : undefined)
+      .then((menu) => alive && setLoaded({ key: fetchKey, menu }))
+      .catch((err: unknown) => console.error("[quick-create] không tải được menu", err));
+    return () => {
+      alive = false;
+    };
+    // ctx suy ra từ fetchKey/key — chỉ nạp lại khi đổi khoá.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchKey]);
+  const menu = (loaded && loaded.key === fetchKey ? loaded.menu : null) ?? initialMenu ?? EMPTY_QUICK_CREATE_MENU;
+  return { ctx, menu };
+}
+
+export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickCreateMenu | null }) {
+  const { ctx, menu } = useQuickCreateMenu(initialMenu);
+  const mode = quickCreateMenuMode(menu.kinds);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [flow, setFlow] = useState<QuickCreateMenuKind | null>(null);
+  const close = useCallback(() => setFlow(null), []);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
   // Popup sửa việc (panel chi tiết bên phải) — dùng chung với Roadmap: tự nạp đúng loại, thành viên, sprint của space chứa việc.
   // Đặt ở nút (luôn có trên trang) chứ không ở hộp, vì hộp đã đóng khi người dùng bấm "Mở việc".
   const { openItem, element: editPanel } = useRoadmapPanel();
@@ -58,19 +111,95 @@ export function QuickCreateButton() {
     [openItem],
   );
 
+  // Bấm ra ngoài / Esc → đóng menu.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMenuOpen(false);
+      wrapRef.current?.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.focus();
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
+  const pick = (kind: QuickCreateMenuKind) => {
+    setMenuOpen(false);
+    setFlow(kind);
+  };
+
+  const onMenuKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>("[role=menuitem]"));
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next = e.key === "ArrowDown" ? (at + 1) % items.length : (at - 1 + items.length) % items.length;
+    items[next]?.focus();
+  };
+
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        title="Tạo việc nhanh"
-        aria-haspopup="dialog"
-        className={BUTTON_CLASS}
-      >
-        <Plus className="size-4" aria-hidden />
-        Tạo nhanh
-      </button>
-      {open && <QuickCreateDialog onClose={close} onCreated={onCreated} />}
+      {mode !== "hidden" && (
+        <div ref={wrapRef} className="relative">
+          <button
+            type="button"
+            onClick={() => (mode === "direct" ? pick(menu.kinds[0]) : setMenuOpen((v) => !v))}
+            title={mode === "direct" ? `Tạo ${QUICK_CREATE_MENU_LABEL[menu.kinds[0]]}` : "Tạo nhanh khách, deal hoặc task"}
+            aria-haspopup={mode === "direct" ? "dialog" : "menu"}
+            aria-expanded={mode === "menu" ? menuOpen : undefined}
+            aria-controls={mode === "menu" && menuOpen ? menuId : undefined}
+            className={BUTTON_CLASS}
+          >
+            <Plus className="size-4" aria-hidden />
+            Tạo nhanh
+            {mode === "menu" && <ChevronDown className="size-3.5 opacity-80" aria-hidden />}
+          </button>
+          {mode === "menu" && menuOpen && (
+            <div
+              id={menuId}
+              role="menu"
+              aria-label="Tạo nhanh"
+              onKeyDown={onMenuKey}
+              className="absolute right-0 top-[calc(100%+6px)] z-50 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-[0_12px_40px_-8px_rgba(0,0,0,0.18)]"
+            >
+              {menu.kinds.map((kind, i) => {
+                const Icon = KIND_ICON[kind];
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    role="menuitem"
+                    autoFocus={i === 0}
+                    onClick={() => pick(kind)}
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 focus-visible:bg-slate-100 focus-visible:outline-none"
+                  >
+                    <Icon size={16} className="shrink-0 text-[#1E3A2B]" aria-hidden />
+                    <span className="min-w-0">
+                      <span className="block text-[13px] font-semibold text-slate-900">{QUICK_CREATE_MENU_LABEL[kind]}</span>
+                      <span className="block truncate text-[11px] text-slate-500">{KIND_HINT[kind]}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+      {flow === "customer" && <QuickCreateCustomerFlow spaces={menu.customerSpaces} currentSpaceId={ctx.spaceId} onClose={close} />}
+      {flow === "deal" && <QuickCreateDealFlow spaces={menu.dealSpaces} currentSpaceId={ctx.spaceId} customer={menu.customer} onClose={close} />}
+      {flow === "task" &&
+        (menu.customer?.canTask ? (
+          <QuickCreateCustomerTaskFlow customer={menu.customer} onClose={close} onCreated={onCreated} />
+        ) : (
+          <QuickCreateDialog onClose={close} onCreated={onCreated} project={menu.project} />
+        ))}
       {editPanel}
     </>
   );
@@ -80,8 +209,21 @@ type SpacesState = { status: "loading" } | { status: "error"; message: string } 
 type OptionsState = { spaceId: string; status: "loading" | "ready" | "error" } & QuickCreateSpaceOptions;
 const NO_OPTIONS: QuickCreateSpaceOptions = { members: [], sprints: [] };
 
-/** Hộp tạo nhanh — nạp lại danh sách space mỗi lần mở (quyền / space mới đổi đều thấy). */
-export function QuickCreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (created: QuickCreateResult) => void }) {
+type EpicsState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; epics: QuickCreateEpicOption[] };
+
+/**
+ * Hộp tạo nhanh — nạp lại danh sách space mỗi lần mở (quyền / space mới đổi đều thấy). `project` (OGS-62, đang ở trang dự án) →
+ * điền sẵn dự án: space khoá theo dự án, chọn nhóm việc (Epic) của dự án; chọn "Không gắn dự án" để tạo như bình thường.
+ */
+export function QuickCreateDialog({
+  onClose,
+  onCreated,
+  project = null,
+}: {
+  onClose: () => void;
+  onCreated: (created: QuickCreateResult) => void;
+  project?: QuickCreateMenu["project"];
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const titleId = useId();
@@ -91,6 +233,8 @@ export function QuickCreateDialog({ onClose, onCreated }: { onClose: () => void;
   const assigneeLabelId = useId();
   const sprintLabelId = useId();
   const startDateId = useId();
+  const projectLabelId = useId();
+  const epicLabelId = useId();
   const panelRef = useFocusTrap<HTMLDivElement>({ active: true });
 
   const [spacesState, setSpacesState] = useState<SpacesState>({ status: "loading" });
@@ -104,6 +248,10 @@ export function QuickCreateDialog({ onClose, onCreated }: { onClose: () => void;
   const [optionsState, setOptionsState] = useState<OptionsState | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [projectId, setProjectId] = useState(project?.id ?? NO_PROJECT);
+  const [epicsState, setEpicsState] = useState<EpicsState | null>(null);
+  const [epicId, setEpicId] = useState("");
+  const inProject = !!project && projectId === project.id;
 
   const spaces = useMemo(() => (spacesState.status === "ready" ? spacesState.spaces : []), [spacesState]);
   const space = spaces.find((s) => s.id === spaceId) ?? null;
@@ -114,7 +262,7 @@ export function QuickCreateDialog({ onClose, onCreated }: { onClose: () => void;
       .then((list) => {
         if (!alive) return;
         setSpacesState({ status: "ready", spaces: list });
-        const initial = initialQuickCreateSpaceId(list, spaceIdFromPath(pathname));
+        const initial = initialQuickCreateSpaceId(list, project?.spaceId ?? spaceIdFromPath(pathname));
         setSpaceId(initial);
         setTypeId(initialQuickCreateTypeId(list.find((s) => s.id === initial)));
       })
@@ -127,6 +275,30 @@ export function QuickCreateDialog({ onClose, onCreated }: { onClose: () => void;
     // Chỉ nạp 1 lần khi mở hộp; chuyển trang trong lúc mở không đổi space đã chọn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Điền sẵn dự án → nạp nhóm việc (Epic) của dự án 1 lần; chỉ 1 nhóm thì chọn luôn.
+  useEffect(() => {
+    if (!project) return;
+    let alive = true;
+    setEpicsState({ status: "loading" });
+    listQuickCreateProjectEpics(project.id)
+      .then((epics) => {
+        if (!alive) return;
+        setEpicsState({ status: "ready", epics });
+        if (epics.length === 1) setEpicId(epics[0].id);
+      })
+      .catch((err: unknown) => alive && setEpicsState({ status: "error", message: actionErrorMessage(err, "Không tải được nhóm việc của dự án") }));
+    return () => {
+      alive = false;
+    };
+  }, [project]);
+
+  const onProjectChange = (next: string) => {
+    setProjectId(next);
+    setError(null);
+    // Gắn lại dự án → space về đúng space của dự án.
+    if (project && next === project.id && spaceId !== project.spaceId) onSpaceChange(project.spaceId);
+  };
 
   // Đổi space → nạp lại người làm + sprint của space đó (lựa chọn cũ đã bị xoá ở onSpaceChange).
   useEffect(() => {
@@ -172,7 +344,8 @@ export function QuickCreateDialog({ onClose, onCreated }: { onClose: () => void;
     [options],
   );
   const pendingPlaceholder = (ready: string) => (!spaceId ? "Chọn space trước" : options?.status === "loading" ? "Đang tải…" : ready);
-  const canSubmit = canSubmitQuickCreate({ spaceId, typeId, title, saving });
+  const canSubmit = canSubmitQuickCreate({ spaceId, typeId, title, saving }) && (!inProject || !!epicId);
+  const epicList = epicsState?.status === "ready" ? epicsState.epics : [];
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -188,6 +361,8 @@ export function QuickCreateDialog({ onClose, onCreated }: { onClose: () => void;
         assigneeId: assigneeId || undefined,
         sprintId: sprintId || undefined,
         startDate: startDate || undefined,
+        projectId: inProject ? project?.id : undefined,
+        epicId: inProject ? epicId : undefined,
       });
       onCreated(created);
       // Đang xem chính space đó (vd Backlog) → làm mới để thấy việc vừa tạo.
@@ -239,6 +414,46 @@ export function QuickCreateDialog({ onClose, onCreated }: { onClose: () => void;
           <p className="px-5 py-8 text-[13px] text-slate-600">{EMPTY_SPACES}</p>
         ) : (
           <form id={`${titleId}-form`} onSubmit={submit} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+            {project && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <span id={projectLabelId} className={LABEL}>
+                    Dự án
+                  </span>
+                  <CustomSelect
+                    value={projectId}
+                    onChange={onProjectChange}
+                    options={[
+                      { value: project.id, label: project.name },
+                      { value: NO_PROJECT, label: "Không gắn dự án" },
+                    ]}
+                    aria-labelledby={projectLabelId}
+                    disabled={saving}
+                  />
+                </div>
+                {inProject && (
+                  <div className="min-w-0">
+                    <span id={epicLabelId} className={LABEL}>
+                      Nhóm việc (Epic) <span className="text-red-600">*</span>
+                    </span>
+                    <CustomSelect
+                      value={epicId}
+                      onChange={setEpicId}
+                      options={epicList.map((ep) => ({ value: ep.id, label: ep.label }))}
+                      placeholder={epicsState?.status === "loading" ? "Đang tải…" : "Chọn nhóm việc"}
+                      aria-labelledby={epicLabelId}
+                      alwaysSearchable
+                      emptyText="Không có nhóm việc nào khớp"
+                      disabled={saving || epicsState?.status !== "ready" || epicList.length === 0}
+                    />
+                    {epicsState?.status === "ready" && epicList.length === 0 && (
+                      <p className="mt-1 text-[12px] text-amber-700">Dự án chưa có nhóm việc (Epic) — thêm ở trang dự án, hoặc chọn &quot;Không gắn dự án&quot;.</p>
+                    )}
+                    {epicsState?.status === "error" && <p className="mt-1 text-[12px] text-red-700">{epicsState.message}</p>}
+                  </div>
+                )}
+              </div>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="min-w-0">
                 <span id={spaceLabelId} className={LABEL}>
@@ -251,7 +466,8 @@ export function QuickCreateDialog({ onClose, onCreated }: { onClose: () => void;
                   placeholder="Chọn space"
                   aria-labelledby={spaceLabelId}
                   emptyText="Không có space nào khớp"
-                  disabled={saving}
+                  // Đang gắn dự án → space theo dự án (bỏ gắn để chọn space khác).
+                  disabled={saving || inProject}
                 />
               </div>
               <div className="min-w-0">

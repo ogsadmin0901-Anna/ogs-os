@@ -10,6 +10,7 @@ import { AppSidebar, AppSidebarLive, type AppShellProps } from "@/components/sid
 import { AppHeader } from "@/components/os/app-header";
 import { getUnreadCounts } from "@/actions/chat";
 import { getSpaces } from "@/actions/spaces";
+import { getQuickCreateMenu } from "@/actions/quick-create";
 import { isHiddenSpaceType } from "@/lib/space-types";
 import { FeedbackWidget } from "@/components/feedback-widget";
 import { MainContent } from "@/components/main-content";
@@ -64,7 +65,12 @@ export default async function DashboardLayout({
   const canSee = (perm: string) => (perm === ADMIN_ONLY_PERM ? isAdmin : permKeys.has(perm));
   const myMenu = await loadMyMenu(session.user.id!);
 
-  const [unreadCounts, userSpaces] = await Promise.all([getUnreadCounts().catch(() => ({})), getSpaces().catch(() => [])]);
+  // Menu "+ Tạo nhanh" (OGS-62): loại tạo được tính ở server; lỗi → nút tự hỏi lại ở trình duyệt.
+  const [unreadCounts, userSpaces, quickCreate] = await Promise.all([
+    getUnreadCounts().catch(() => ({})),
+    getSpaces().catch(() => []),
+    getQuickCreateMenu().catch(() => null),
+  ]);
   // Space DISCOVERY cũ (đã ngừng — docs/discovery-removal.md) không hiện.
   const spaces: ShellSpace[] = userSpaces.filter((s) => !isHiddenSpaceType(s.type)).map((s) => ({ id: s.id, name: s.name, type: s.type }));
 
@@ -123,7 +129,7 @@ export default async function DashboardLayout({
         </Suspense>
       </div>
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-        <AppHeader shell={shell} />
+        <AppHeader shell={shell} quickCreate={quickCreate} />
         <DesktopNotifyBanner />
         <main className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
           <MainContent spaces={spaces}>{children}</MainContent>

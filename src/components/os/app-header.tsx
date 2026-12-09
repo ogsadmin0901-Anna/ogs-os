@@ -3,16 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Menu, Search } from "lucide-react";
+import { Home, Menu } from "lucide-react";
 import { MobileNavDrawer } from "@/components/mobile-nav";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { QuickCreateButton } from "@/components/quick-create/quick-create-button";
+import { GlobalSearch } from "@/components/os/global-search";
 import type { AppShellProps } from "@/components/sidebar";
+import type { QuickCreateMenu } from "@/lib/quick-create/quick-create-menu-model";
 
 // Thanh trên theo Mockup V3 (OGS-71): [☰ mobile] · Trang chủ (về Việc của tôi) · ô tìm · + Tạo nhanh · chuông.
-// Ô tìm chung (OGS-62) chưa có → hiện đúng chỗ nhưng khoá, rê chuột thấy "Sắp có". Mobile: ô tìm xuống dòng, rộng hết ngang.
+// Ô tìm chung + menu "+ Tạo nhanh" Khách / Deal / Task theo quyền (OGS-62). Mobile: ô tìm xuống dòng, rộng hết ngang; + Tạo nhanh
+// và chuông giữ trên dòng đầu.
 
-export function AppHeader({ shell }: { shell: AppShellProps }) {
+export function AppHeader({ shell, quickCreate = null }: { shell: AppShellProps; quickCreate?: QuickCreateMenu | null }) {
   const pathname = usePathname();
   // Menu ☰ mở gắn với trang lúc mở → chuyển trang là tự đóng.
   const [openAt, setOpenAt] = useState<string | null>(null);
@@ -37,38 +40,16 @@ export function AppHeader({ shell }: { shell: AppShellProps }) {
           <Home size={14} aria-hidden />
           Trang chủ
         </Link>
-        <SearchBox className="hidden w-80 md:flex" />
+        <GlobalSearch className="hidden w-80 md:flex" />
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <QuickCreateButton />
+          <QuickCreateButton initialMenu={quickCreate} />
           <NotificationBell />
         </div>
       </div>
       <div className="px-3 pb-2 md:hidden">
-        <SearchBox className="flex w-full" />
+        <GlobalSearch className="flex w-full" />
       </div>
       <MobileNavDrawer open={drawerOpen} onClose={() => setOpenAt(null)} shell={shell} />
     </header>
-  );
-}
-
-/** Ô tìm "Tìm khách, dự án hoặc việc" — khoá tới khi có tìm kiếm chung (OGS-62). */
-function SearchBox({ className }: { className?: string }) {
-  return (
-    <div title="Sắp có" className={`group relative h-8 min-w-0 cursor-not-allowed items-center gap-2 rounded-md bg-[#F3F6F4] px-2.5 ${className ?? ""}`}>
-      <Search size={14} className="shrink-0 text-slate-400" aria-hidden />
-      <input
-        type="search"
-        disabled
-        aria-label="Tìm khách, dự án hoặc việc (sắp có)"
-        placeholder="Tìm khách, dự án hoặc việc"
-        className="pointer-events-none min-w-0 flex-1 bg-transparent text-[13px] text-slate-500 placeholder:text-slate-400 focus:outline-none"
-      />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute left-1/2 top-full z-30 mt-1 -translate-x-1/2 whitespace-nowrap rounded bg-slate-800 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow transition-opacity group-hover:opacity-100"
-      >
-        Sắp có
-      </span>
-    </div>
   );
 }

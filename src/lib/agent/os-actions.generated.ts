@@ -43,6 +43,7 @@ const m_enterprise = () => import("@/actions/enterprise") as Promise<Record<stri
 const m_epics = () => import("@/actions/epics") as Promise<Record<string, unknown>>;
 const m_feedback = () => import("@/actions/feedback") as Promise<Record<string, unknown>>;
 const m_field_layout = () => import("@/actions/field-layout") as Promise<Record<string, unknown>>;
+const m_global_search = () => import("@/actions/global-search") as Promise<Record<string, unknown>>;
 const m_goal_attachments = () => import("@/actions/goal-attachments") as Promise<Record<string, unknown>>;
 const m_goal_epics = () => import("@/actions/goal-epics") as Promise<Record<string, unknown>>;
 const m_goal_key_results = () => import("@/actions/goal-key-results") as Promise<Record<string, unknown>>;
@@ -139,6 +140,7 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
   "epics": m_epics,
   "feedback": m_feedback,
   "field-layout": m_field_layout,
+  "global-search": m_global_search,
   "goal-attachments": m_goal_attachments,
   "goal-epics": m_goal_epics,
   "goal-key-results": m_goal_key_results,
@@ -236,6 +238,7 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "epics": "",
   "feedback": "",
   "field-layout": "Field layout theo loại work item. Đọc: thành viên space của loại đó (space lấy từ workItemType, KHÔNG tin spaceId client gửi). Lưu: cấu hình space → \"manage\" (OWNER / ADMIN). Chính sách: docs/AUTHZ.md.",
+  "global-search": "Tìm chung trên thanh trên (OGS-62): khách (tên, mã CUS, Mã cũ KH…), deal (tên, mã DEAL, khoá OGS-…), dự án (tên), task (tên, khoá theo space OGS-…). LỌC QUYỀN Ở SERVER cho cả dòng gợi ý lẫn số đếm — mỗi nhóm đếm bằng ĐÚNG điều kiện dùng để…",
   "goal-attachments": "",
   "goal-epics": "Goal ↔ Epic: 1 epic gắn tối đa 1 goal (WorkItem.goalId), CHỈ epic. Gắn/gỡ = sửa epic → ai sửa được epic (thành viên space có \"Sửa việc của người khác\", hoặc \"Sửa việc của mình\" khi mình tạo / được giao / phụ trách epic; xem được security l…",
   "goal-key-results": "Key Result NHẬP TAY — như goal nhưng là lá (không KR con). Trạng thái/điểm/ngày mục tiêu/Current đổi qua update (goal-updates.ts); Target sửa trực tiếp ở đây. Quyền (goal-rules.ts): thêm / xoá KR = sửa goal; sửa KR = sửa được goal, hoặc PI…",
@@ -259,7 +262,7 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "project-plan": "Người duyệt (PIC dự án hoặc vai trò hệ thống ADMIN, người thật — isPlanReviewer; bot không bao giờ duyệt) duyệt TỪNG việc Agent PO đề xuất (docs/superpowers/specs/2026-11-17-project-per-item-approval-design.md, luật thuần ở src/lib/project…",
   "projects": "",
   "quality": "Điểm chất lượng theo dev (bug được giao). Quyền: getQualityComparison (trang Quality) và getQualityScorecard đều cần RBAC \"quality.view\" (leaderboard Dashboard — dashboard.ts — chỉ hiện cho người có quyền này). Lọc theo space → phải là thà…",
-  "quick-create": "Nút \"Tạo việc\" nhanh ở góc dưới bên phải (EXC-1731): danh sách space tạo được User Story / Task, thành viên + sprint của space để chọn người làm / sprint, và tạo việc — tạo thật bằng createWorkItem (kiểm quyền tạo + người làm là thành viên…",
+  "quick-create": "Nút \"+ Tạo nhanh\" trên thanh trên (EXC-1731 → OGS-71 → OGS-62): danh sách space tạo được User Story / Task, thành viên + sprint của space để chọn người làm / sprint, và tạo việc — tạo thật bằng createWorkItem (kiểm quyền tạo + người làm là…",
   "release-pending": "Users → Agent AI → Chờ phát hành (/users/agents/releases — docs/superpowers/specs/2026-11-20-work-stage-release-design.md mục 4.2): việc agent đã gộp code nhưng chưa lên production, nhóm theo repo; mỗi nhóm có nút \"Đã phát hành bản này\" (m…",
   "releases": "Quyền (docs/AUTHZ.md, vai trò của space — docs/SPACE-ROLES.md): đọc = thành viên space; tạo / sửa / phát hành release = \"release.manage\" (Thành viên mặc định có); gán item vào release = \"issue.edit\" trên item; xoá / gộp release (gộp xoá re…",
   "sheets": "Quyền (docs/AUTHZ.md, vai trò của space — docs/SPACE-ROLES.md): xem sheet + kết quả = thành viên space (item lọc thêm theo security level); tạo sheet / sửa template sheet dùng chung = \"sheet.manage\"; xoá sheet = người tạo sheet (khi còn là…",
@@ -2157,6 +2160,14 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "params": "spaceId: string, workItemTypeId: string, items: { fieldKey: string; section: string; sortOrder: number; width: string }[]"
  },
  {
+  "id": "global-search#searchGlobal",
+  "module": "global-search",
+  "name": "searchGlobal",
+  "kind": "read",
+  "doc": "Tìm khách / deal / dự án / task người gọi xem được. Từ khoá dưới 2 ký tự → không tìm (groups rỗng). Kết quả: mỗi nhóm tối đa 5 dòng (đúng mã đứng đầu) + tổng đã lọc quyền; nhóm không có dòng nào bị bỏ; nhóm có dòng đúng mã đứng đầu.",
+  "params": "query: unknown"
+ },
+ {
   "id": "goal-attachments#attachGoalFile",
   "module": "goal-attachments",
   "name": "attachGoalFile",
@@ -2986,7 +2997,47 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "quickCreateWorkItem",
   "kind": "write",
   "doc": "Tạo User Story / Task (không Epic; có Sprint thì vào sprint đó, không thì vào Backlog) rồi trả mã để báo \"Đã tạo <mã>\".",
-  "params": "input: { spaceId: string; typeId: string; title: string; description?: undefined | string; assigneeId?: undefined | string; sprintId?: undefined | string; startDate?: undefined | string }"
+  "params": "input: { spaceId: string; typeId: string; title: string; description?: undefined | string; assigneeId?: undefined | string; sprintId?: undefined | string; startDate?: undefined | string; projectId?: undefined | string; epicId?: undefined | string }"
+ },
+ {
+  "id": "quick-create#getQuickCreateMenu",
+  "module": "quick-create",
+  "name": "getQuickCreateMenu",
+  "kind": "write",
+  "doc": "Menu \"+ Tạo nhanh\" của người gọi (spec OGS-62 mục 7, 8, 9) — quyền tính ở server: - Khách: space CRM có \"customer.create\" (như nút Thêm khách của tab CRM). - Deal: space CRM có loại Deal + \"issue.create\" (như nút Thêm deal của tab Deal). Đang ở hồ sơ khách → theo space của khách. - Task: space tạo được User Story / Task (listQuickCreateSpaces — như hộp tạo nhanh). `input` (tuỳ chọn) = ngữ cảnh tr…",
+  "params": "input?: unknown"
+ },
+ {
+  "id": "quick-create#getQuickCreateCustomerForm",
+  "module": "quick-create",
+  "name": "getQuickCreateCustomerForm",
+  "kind": "write",
+  "doc": "Dữ liệu cho form Thêm khách (OGS-57) mở từ thanh trên: PIC chọn được (thành viên, không bot) + danh mục nguồn / ngành / trạng thái.",
+  "params": "spaceId: string"
+ },
+ {
+  "id": "quick-create#searchQuickCreateCustomers",
+  "module": "quick-create",
+  "name": "searchQuickCreateCustomers",
+  "kind": "write",
+  "doc": "Chọn khách cho deal (khi không đứng ở hồ sơ khách): tìm theo tên / mã CUS / Mã cũ trong 1 space CRM, đúng mã đứng đầu, tối đa 20.",
+  "params": "spaceId: string, query: string"
+ },
+ {
+  "id": "quick-create#getQuickCreateDealForm",
+  "module": "quick-create",
+  "name": "getQuickCreateDealForm",
+  "kind": "write",
+  "doc": "Dữ liệu cho form Thêm deal (OGS-60) của 1 khách mở từ thanh trên: stage / danh mục / loại Deal (getCustomerDealTab — kiểm thành viên space CRM + khách thuộc space), người phụ trách chọn được. Không có quyền tạo deal → báo lỗi.",
+  "params": "spaceId: string, customerId: string"
+ },
+ {
+  "id": "quick-create#listQuickCreateProjectEpics",
+  "module": "quick-create",
+  "name": "listQuickCreateProjectEpics",
+  "kind": "write",
+  "doc": "Nhóm việc (Epic) của dự án người gọi xem được — chọn khi tạo Task trong dự án.",
+  "params": "projectId: string"
  },
  {
   "id": "release-pending#listPendingReleases",

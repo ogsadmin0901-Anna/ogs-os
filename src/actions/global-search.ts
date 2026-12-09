@@ -1,0 +1,191 @@
+"use server";
+
+// Tìm chung trên thanh trên (OGS-62): khách (tên, mã CUS, Mã cũ KH…), deal (tên, mã DEAL, khoá OGS-…), dự án (tên), task (tên,
+// khoá theo space OGS-…). LỌC QUYỀN Ở SERVER cho cả dòng gợi ý lẫn số đếm — mỗi nhóm đếm bằng ĐÚNG điều kiện dùng để lấy dòng:
+//  - Khách / Deal: chỉ space CRM người xem là thành viên (ADMIN: mọi space CRM) — cùng luật tab CRM (getCustomers / requireSales);
+//    deal còn qua security level (readableWorkItemWhere) như tab Deal.
+//  - Dự án: readableProjectWhere (thành viên space + luật Riêng tư / Công khai) — như trang dự án.
+//  - Task: readableWorkItemWhere (thành viên space + security level) — như trang việc; chỉ việc đã vào làm (IN_DELIVERY).
+// Không tìm theo mã TASK / PRJ (OGS-35 bổ sung). Logic thuần: src/lib/search/global-search-model.ts.
+
+import type { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { requireAuth } from "@/lib/require-auth";
+import { ActionError } from "@/lib/action-error";
+import { isSystemAdmin, listReadableSpaceIds, readableWorkItemWhere } from "@/lib/authz";
+import { readableProjectWhere } from "@/lib/projects/project-access";
+import { IN_DELIVERY } from "@/lib/intake";
+import { taskCode } from "@/lib/crm/customer-work-model";
+import {
+  canSearch,
+  customerHref,
+  dealHref,
+  isExactCodeMatch,
+  normalizeSearchQuery,
+  orderSearchGroups,
+  parseSearchTaskKey,
+  projectHref,
+  rankSearchHits,
+  SEARCH_ERROR,
+  SEARCH_FETCH_LIMIT,
+  SEARCH_GROUP_LABEL,
+  SEARCH_GROUP_LIMIT,
+  workItemHref,
+  type GlobalSearchResult,
+  type SearchGroup,
+  type SearchGroupKey,
+  type SearchHit,
+} from "@/lib/search/global-search-model";
+
+const DEAL_TYPE = "Deal";
+const insensitive = "insensitive" as const;
+
+/** Nạp dòng khớp + dòng đúng mã (có thể nằm ngoài SEARCH_FETCH_LIMIT dòng đầu) + tổng, cùng 1 điều kiện quyền. */
+interface GroupQuery<Row> {
+  rows: () => Promise<Row[]>;
+  exactRows: (() => Promise<Row[]>) | null;
+  count: () => Promise<number>;
+  toHit: (row: Row) => SearchHit;
+}
+
+async function runGroup<Row>(key: SearchGroupKey, q: string, query: GroupQuery<Row>): Promise<SearchGroup> {
+  const [rows, exact, total] = await Promise.all([query.rows(), query.exactRows ? query.exactRows() : [], query.count()]);
+  const hits = rankSearchHits([...exact, ...rows].map(query.toHit), q, SEARCH_GROUP_LIMIT);
+  return { key, label: SEARCH_GROUP_LABEL[key], total, hits };
+}
+
+/**
+ * Tìm khách / deal / dự án / task người gọi xem được. Từ khoá dưới 2 ký tự → không tìm (groups rỗng). Kết quả: mỗi nhóm tối đa
+ * 5 dòng (đúng mã đứng đầu) + tổng đã lọc quyền; nhóm không có dòng nào bị bỏ; nhóm có dòng đúng mã đứng đầu.
+ */
+export async function searchGlobal(query: unknown): Promise<GlobalSearchResult> {
+  const session = await requireAuth();
+  const q = normalizeSearchQuery(query);
+  if (!canSearch(q)) return { query: q, groups: [] };
+
+  try {
+    const contains = { contains: q, mode: insensitive };
+    const equals = { equals: q, mode: insensitive };
+    const key = parseSearchTaskKey(q);
+    const keyMatch: Prisma.WorkItemWhereInput | null = key ? { space: { key: { equals: key.key, mode: insensitive } }, taskNumber: key.number } : null;
+
+    // Space CRM người gọi xem được (thành viên; ADMIN: mọi space CRM).
+    const readable = await listReadableSpaceIds(session);
+    const crmSpaces = await db.space.findMany({
+      where: { type: "CRM", ...(readable === "ALL" ? {} : { id: { in: readable } }) },
+      select: { id: true },
+    });
+    const crmSpaceIds = crmSpaces.map((s) => s.id);
+    const canWork = readableWorkItemWhere(session);
+
+    // ---------- Khách ----------
+    const customerScope: Prisma.CrmCustomerWhereInput = { spaceId: { in: crmSpaceIds } };
+    const customerWhere: Prisma.CrmCustomerWhereInput = { AND: [customerScope, { OR: [{ name: contains }, { code: contains }, { legacyCode: contains }] }] };
+    const customerSelect = { id: true, name: true, code: true, legacyCode: true, spaceId: true, space: { select: { name: true } } } satisfies Prisma.CrmCustomerSelect;
+    type CustomerRow = Prisma.CrmCustomerGetPayload<{ select: typeof customerSelect }>;
+    const customers: GroupQuery<CustomerRow> = {
+      rows: () => (crmSpaceIds.length ? db.crmCustomer.findMany({ where: customerWhere, select: customerSelect, orderBy: { name: "asc" }, take: SEARCH_FETCH_LIMIT }) : Promise.resolve([])),
+      exactRows: crmSpaceIds.length
+        ? () => db.crmCustomer.findMany({ where: { AND: [customerScope, { OR: [{ code: equals }, { legacyCode: equals }] }] }, select: customerSelect, take: SEARCH_GROUP_LIMIT })
+        : null,
+      count: () => (crmSpaceIds.length ? db.crmCustomer.count({ where: customerWhere }) : Promise.resolve(0)),
+      toHit: (c) => ({
+        id: c.id,
+        title: c.name,
+        code: c.code,
+        oldCode: c.legacyCode,
+        meta: c.space.name,
+        href: customerHref(c.spaceId, c.id),
+        exact: isExactCodeMatch(q, [c.code, c.legacyCode]),
+      }),
+    };
+
+    // ---------- Deal (việc loại Deal ở space CRM) ----------
+    const dealScope: Prisma.WorkItemWhereInput = { AND: [canWork, { spaceId: { in: crmSpaceIds } }, { workItemType: { name: DEAL_TYPE } }] };
+    const dealMatch: Prisma.WorkItemWhereInput[] = [{ title: contains }, { dealCode: contains }, ...(keyMatch ? [keyMatch] : [])];
+    const dealWhere: Prisma.WorkItemWhereInput = { AND: [dealScope, { OR: dealMatch }] };
+    const dealSelect = {
+      id: true,
+      title: true,
+      dealCode: true,
+      taskNumber: true,
+      spaceId: true,
+      customerId: true,
+      customer: { select: { name: true } },
+      space: { select: { key: true, name: true } },
+    } satisfies Prisma.WorkItemSelect;
+    type DealRow = Prisma.WorkItemGetPayload<{ select: typeof dealSelect }>;
+    const deals: GroupQuery<DealRow> = {
+      rows: () => (crmSpaceIds.length ? db.workItem.findMany({ where: dealWhere, select: dealSelect, orderBy: { updatedAt: "desc" }, take: SEARCH_FETCH_LIMIT }) : Promise.resolve([])),
+      exactRows: crmSpaceIds.length
+        ? () => db.workItem.findMany({ where: { AND: [dealScope, { OR: [{ dealCode: equals }, ...(keyMatch ? [keyMatch] : [])] }] }, select: dealSelect, take: SEARCH_GROUP_LIMIT })
+        : null,
+      count: () => (crmSpaceIds.length ? db.workItem.count({ where: dealWhere }) : Promise.resolve(0)),
+      toHit: (d) => {
+        const oldCode = taskCode(d.space?.key, d.taskNumber) || null;
+        return {
+          id: d.id,
+          title: d.title,
+          code: d.dealCode,
+          oldCode,
+          meta: [d.customer?.name, d.space?.name].filter(Boolean).join(" · ") || null,
+          href: dealHref(d.spaceId ?? "", d.id, d.customerId),
+          exact: isExactCodeMatch(q, [d.dealCode, oldCode]),
+        };
+      },
+    };
+
+    // ---------- Dự án ----------
+    const projectWhere: Prisma.SpaceProjectWhereInput = { AND: [await readableProjectWhere(session), { name: contains }] };
+    const projectSelect = { id: true, name: true, spaceId: true, space: { select: { name: true } } } satisfies Prisma.SpaceProjectSelect;
+    type ProjectRow = Prisma.SpaceProjectGetPayload<{ select: typeof projectSelect }>;
+    const projects: GroupQuery<ProjectRow> = {
+      rows: () => db.spaceProject.findMany({ where: projectWhere, select: projectSelect, orderBy: { updatedAt: "desc" }, take: SEARCH_FETCH_LIMIT }),
+      exactRows: null,
+      count: () => db.spaceProject.count({ where: projectWhere }),
+      toHit: (p) => ({ id: p.id, title: p.name, code: null, oldCode: null, meta: p.space.name, href: projectHref(p.spaceId, p.id), exact: false }),
+    };
+
+    // ---------- Task (mọi việc không phải Deal, đã vào làm) ----------
+    const notDeal: Prisma.WorkItemWhereInput = { OR: [{ typeId: null }, { workItemType: { name: { not: DEAL_TYPE } } }] };
+    const taskScope: Prisma.WorkItemWhereInput = { AND: [canWork, IN_DELIVERY, { spaceId: { not: null } }, notDeal] };
+    const taskWhere: Prisma.WorkItemWhereInput = { AND: [taskScope, { OR: [{ title: contains }, ...(keyMatch ? [keyMatch] : [])] }] };
+    const taskSelect = {
+      id: true,
+      title: true,
+      taskNumber: true,
+      spaceId: true,
+      space: { select: { key: true, name: true } },
+      workItemType: { select: { name: true } },
+    } satisfies Prisma.WorkItemSelect;
+    type TaskRow = Prisma.WorkItemGetPayload<{ select: typeof taskSelect }>;
+    const tasks: GroupQuery<TaskRow> = {
+      rows: () => db.workItem.findMany({ where: taskWhere, select: taskSelect, orderBy: { updatedAt: "desc" }, take: SEARCH_FETCH_LIMIT }),
+      exactRows: keyMatch ? () => db.workItem.findMany({ where: { AND: [taskScope, keyMatch] }, select: taskSelect, take: 1 }) : null,
+      count: () => db.workItem.count({ where: taskWhere }),
+      toHit: (t) => {
+        const oldCode = taskCode(t.space?.key, t.taskNumber) || null;
+        return {
+          id: t.id,
+          title: t.title,
+          code: null,
+          oldCode,
+          meta: [t.workItemType?.name, t.space?.name].filter(Boolean).join(" · ") || null,
+          href: workItemHref(t.spaceId ?? "", t.id),
+          exact: isExactCodeMatch(q, [oldCode]),
+        };
+      },
+    };
+
+    const groups = await Promise.all([
+      runGroup("customer", q, customers),
+      runGroup("deal", q, deals),
+      runGroup("project", q, projects),
+      runGroup("task", q, tasks),
+    ]);
+    return { query: q, groups: orderSearchGroups(groups) };
+  } catch (err) {
+    console.error("[global-search] lỗi tìm", { admin: isSystemAdmin(session), err });
+    throw new ActionError(SEARCH_ERROR);
+  }
+}

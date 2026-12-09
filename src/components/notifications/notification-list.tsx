@@ -48,13 +48,18 @@ export function NotificationList({ notifications }: { notifications: Notificatio
   }
 
   async function handleMarkAll() {
-    await markAllAsRead();
-    router.refresh();
+    try {
+      await markAllAsRead();
+      router.refresh();
+    } catch (err) {
+      toast.error(actionErrorMessage(err, "Không đánh dấu được — thử lại"));
+    }
   }
 
+  // Bấm: chuyển Đã đọc rồi mở trang gốc (OGS-62) — đánh dấu lỗi vẫn mở trang.
   async function handleClick(notif: Notification) {
     if (!notif.read) {
-      await markAsRead(notif.id);
+      await markAsRead(notif.id).catch((err: unknown) => console.error("[notifications] mark read failed:", err));
     }
     if (notif.link) {
       if (isAbsoluteUrl(notif.link)) {
@@ -87,7 +92,7 @@ export function NotificationList({ notifications }: { notifications: Notificatio
             onClick={handleMarkAll}
             className="h-8 border-slate-200 text-[12px] font-medium text-slate-600 hover:bg-slate-50"
           >
-            Mark all as read
+            Đánh dấu đã đọc
           </Button>
           )}
         </div>
@@ -99,8 +104,8 @@ export function NotificationList({ notifications }: { notifications: Notificatio
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" className="mb-3 text-slate-300" strokeLinecap="round">
               <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0" />
             </svg>
-            <p className="text-[14px] font-medium text-slate-500">No notifications yet</p>
-            <p className="mt-1 text-[12px] text-slate-400">You&apos;re all caught up!</p>
+            <p className="text-[14px] font-medium text-slate-500">Chưa có thông báo</p>
+            <p className="mt-1 text-[12px] text-slate-500">Bạn đã xem hết thông báo.</p>
           </div>
         </div>
       ) : (

@@ -84,10 +84,14 @@ export function NotificationBell() {
   }
 
   async function handleMarkAllRead() {
-    await markAllAsRead();
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-    setCount(0);
-    router.refresh();
+    try {
+      await markAllAsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      setCount(0);
+      router.refresh();
+    } catch (err) {
+      toast.error(actionErrorMessage(err, "Không đánh dấu được — thử lại"));
+    }
   }
 
   // Xoá 1 dòng / mọi dòng đã đọc — lạc quan, lỗi thì trả lại. Số chưa đọc: SSE tự đếm lại khi có dòng bị xoá.
@@ -116,11 +120,17 @@ export function NotificationBell() {
     }
   }
 
+  // Bấm thông báo (OGS-62): chuyển Đã đọc rồi mở đúng trang gốc (task: /spaces/<space>/work-items/<id>). Đánh dấu lỗi vẫn mở trang
+  // (dòng giữ Chưa đọc, lần sau bấm lại); việc đã bị xoá → trang việc báo "Không tìm thấy".
   async function handleClick(notif: Notification) {
     if (!notif.read) {
-      await markAsRead(notif.id);
-      setNotifications((prev) => prev.map((n) => n.id === notif.id ? { ...n, read: true } : n));
-      setCount((c) => Math.max(0, c - 1));
+      try {
+        await markAsRead(notif.id);
+        setNotifications((prev) => prev.map((n) => n.id === notif.id ? { ...n, read: true } : n));
+        setCount((c) => Math.max(0, c - 1));
+      } catch (err) {
+        console.error("[notifications] mark read failed:", err);
+      }
     }
     setOpen(false);
     if (notif.link) {
@@ -136,7 +146,8 @@ export function NotificationBell() {
     <div ref={ref} className="relative">
       <button
         onClick={handleOpen}
-        aria-label="Thông báo"
+        aria-label={count > 0 ? `Thông báo — ${count} chưa đọc` : "Thông báo"}
+        aria-expanded={open}
         // Mockup V3 (OGS-71): nút vuông 32px viền mảnh trên thanh trên.
         className={`relative flex h-8 w-8 items-center justify-center rounded-md border border-[#E5EAE6] transition-colors hover:bg-slate-100 ${
           count > 0 ? "text-slate-700" : "text-slate-500 hover:text-slate-700"
@@ -156,14 +167,14 @@ export function NotificationBell() {
         <div className="absolute right-0 top-[calc(100%+8px)] z-50 w-[min(360px,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_40px_-8px_rgba(0,0,0,0.15)]">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-            <h3 className="text-[14px] font-semibold text-slate-900">Notifications</h3>
+            <h3 className="text-[14px] font-semibold text-slate-900">Thông báo</h3>
             <div className="flex items-center gap-2">
               {count > 0 && (
                 <button
                   onClick={handleMarkAllRead}
                   className="text-[11px] font-medium text-blue-600 hover:text-blue-800"
                 >
-                  Mark all read
+                  Đánh dấu đã đọc
                 </button>
               )}
               {notifications.some((n) => n.read) && (
@@ -179,7 +190,7 @@ export function NotificationBell() {
                 onClick={() => setOpen(false)}
                 className="text-[11px] font-medium text-slate-500 hover:text-slate-700"
               >
-                View all
+                Xem tất cả
               </Link>
             </div>
           </div>
@@ -191,7 +202,7 @@ export function NotificationBell() {
                 <div className="h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
               </div>
             ) : notifications.length === 0 ? (
-              <div className="py-8 text-center text-[13px] text-slate-400">No notifications</div>
+              <div className="py-8 text-center text-[13px] text-slate-500">Chưa có thông báo</div>
             ) : (
               notifications.slice(0, 10).map((notif) => (
                 <div key={notif.id} className={`group relative ${!notif.read ? "bg-blue-50/30" : ""}`} data-notification={notif.id}>
@@ -212,7 +223,7 @@ export function NotificationBell() {
                     <p className="mt-1 text-[10px] text-slate-400">{formatDate(notif.createdAt)}</p>
                   </div>
                   {!notif.read && (
-                    <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-500" />
+                    <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-500" aria-label="Chưa đọc" role="img" />
                   )}
                 </button>
                 <button

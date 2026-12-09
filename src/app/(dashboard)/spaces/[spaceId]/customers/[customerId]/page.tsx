@@ -39,6 +39,7 @@ import { CustomerTimelinePanel } from "@/components/sales/customer/customer-time
 import { CustomerLinkedWorkPanel } from "@/components/sales/customer/customer-linked-work-panel";
 import {
   parseCustomerProfileView,
+  parseOpenDealId,
   pickProfileStatus,
   visibleCustomerProfileTabs,
   type CustomerProfileTab,
@@ -54,7 +55,7 @@ import { vnDateOnly } from "@/lib/vn-time";
 // Quyền xem: THÀNH VIÊN space CRM (server kiểm lại từng action).
 
 type Params = Promise<{ spaceId: string; customerId: string }>;
-type SearchParams = Promise<{ tab?: string; section?: string; dealStatus?: string; new?: string; compose?: string }>;
+type SearchParams = Promise<{ tab?: string; section?: string; dealStatus?: string; new?: string; compose?: string; deal?: string }>;
 
 export default async function CustomerDetailPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const [{ spaceId, customerId }, sp] = await Promise.all([params, searchParams]);
@@ -113,6 +114,7 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
               refNames={shell.leadOptions.sources.map((x) => ({ id: x.id, name: x.name }))}
               openNew={sp.new === "1"}
               composeMode={parseComposerMode(sp.compose)}
+              openDealId={view.tab === "deals" ? parseOpenDealId(sp.deal) : null}
             />
           </Suspense>
         </div>
@@ -176,6 +178,8 @@ interface TabBodyProps {
   refNames: { id: string; name: string }[];
   openNew: boolean;
   composeMode: ComposerMode | null;
+  /** Deal mở sẵn ở tab Deal (?deal= — OGS-62). */
+  openDealId?: string | null;
 }
 
 const dealOptions = (deals: Awaited<ReturnType<typeof getCustomerDeals>>) => deals.map((d) => ({ id: d.id, label: d.key ? `${d.key} ${d.title}` : d.title }));
@@ -215,6 +219,7 @@ async function renderTab({
   refNames,
   openNew,
   composeMode,
+  openDealId = null,
 }: TabBodyProps) {
   const today = vnDateOnly().toISOString().slice(0, 10);
   const nowIso = new Date().toISOString();
@@ -279,6 +284,9 @@ async function renderTab({
       // OGS-60: bảng + kanban theo Pipeline Stage, form đủ trường, lý do mất, bàn giao dự án. Lọc ?dealStatus= (OGS-58).
       return (
         <CustomerDealsTab
+          // Đổi ?deal= (vd bấm kết quả tìm khác khi đang ở tab Deal) → mở deal mới.
+          key={openDealId ?? ""}
+          openDealId={openDealId}
           spaceId={spaceId}
           base={base}
           dealStatus={view.dealStatus}

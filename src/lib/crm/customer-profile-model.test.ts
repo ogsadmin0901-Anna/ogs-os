@@ -94,3 +94,13 @@ test("pickProfileStatus: tên Trạng thái hồ sơ (dạng getCustomer360 củ
   assert.equal(pickProfileStatus({ id: "c1", profileStatus: { name: " Dealing contract " } }), "Dealing contract");
   assert.equal(pickProfileStatus({ id: "c1", profileStatus: { name: "  " } }), null);
 });
+
+test("parseOpenDealId: id hợp lệ mới nhận (OGS-62 ?deal=)", async () => {
+  const { parseOpenDealId } = await import("./customer-profile-model");
+  assert.equal(parseOpenDealId("ckdeal123"), "ckdeal123");
+  assert.equal(parseOpenDealId(["d1", "d2"]), "d1");
+  assert.equal(parseOpenDealId(undefined), null);
+  assert.equal(parseOpenDealId(""), null);
+  assert.equal(parseOpenDealId("a/b"), null);
+  assert.equal(parseOpenDealId("x".repeat(41)), null);
+});
