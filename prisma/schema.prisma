@@ -4770,6 +4770,67 @@ model HrAccessLog {
   @@map("hr_access_log")
 }
 
+// ==================== Import một lần dữ liệu cũ từ Google Sheet (OGS-70 DATA-02) ====================
+// Lệnh: npm run import:legacy / import:rollback — code src/lib/import/ (README: src/lib/import/README.md). Không có màn hình.
+// Mỗi lượt chạy = 1 lô (mã IMP-YYYYMMDD-NNN). Mỗi bản ghi OS do lô tạo có 1 dòng ImportRecord trỏ về dòng nguồn trên Sheet →
+// chạy lại bỏ qua dòng đã nhập, hoàn tác xoá đúng những gì lô đã tạo.
+
+enum ImportBatchStatus {
+  RUNNING // Đang chạy
+  DONE // Xong
+  FAILED // Lỗi
+  ROLLED_BACK // Đã hoàn tác
+}
+
+model ImportBatch {
+  id           String            @id @default(cuid(2)) @db.VarChar(30)
+  /// Mã lô IMP-YYYYMMDD-NNN (ngày giờ VN) — tên file báo cáo đối soát <mã lô>.xlsx.
+  code         String            @unique @db.VarChar(30)
+  /// Nguồn đã chạy trong lô: SALES, HR (sau OGS-69: FIN_OPS, FIN_MODEL).
+  sources      String[]          @db.VarChar(30)
+  status       ImportBatchStatus @default(RUNNING)
+  startedAt    DateTime          @default(now()) @db.Timestamptz()
+  finishedAt   DateTime?         @db.Timestamptz()
+  rolledBackAt DateTime?         @db.Timestamptz()
+  /// Số liệu đối soát (theo nguồn / sheet, tổng tiền theo tháng, lỗi giữa chừng) — src/lib/import/types.ts BatchSummary.
+  summary      Json?
+  /// Tên người chạy lệnh (chữ tự do, không phải tài khoản OS).
+  createdBy    String            @db.VarChar(120)
+
+  records ImportRecord[]
+
+  @@index([startedAt])
+  @@map("import_batch")
+}
+
+/// Liên kết dòng nguồn ↔ bản ghi OS. Duy nhất (source, sheet, sourceKey, entityType) trên các dòng chưa hoàn tác
+/// (rolledBackAt IS NULL) — index một phần "import_record_active_uq" ở prisma/sql/bootstrap.sql.
+model ImportRecord {
+  id           String      @id @default(cuid(2)) @db.VarChar(30)
+  batchId      String      @db.VarChar(30)
+  batch        ImportBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  /// SALES | HR
+  source       String      @db.VarChar(30)
+  /// Tên sheet trên file nguồn (theo file cấu hình src/lib/import/mapping.ts).
+  sheet        String      @db.VarChar(100)
+  /// Mã trên Sheet (vd CUS012, DEAL007, NV003) — cũng là mã chính thức trong OS.
+  sourceKey    String      @db.VarChar(100)
+  /// CUSTOMER | DEAL | EMPLOYEE | EMPLOYEE_CONTRACT
+  entityType   String      @db.VarChar(30)
+  /// id bản ghi OS (không khoá ngoại — trỏ nhiều bảng).
+  entityId     String      @db.VarChar(30)
+  importedAt   DateTime    @default(now()) @db.Timestamptz()
+  /// md5 nội dung dòng OS ngay sau khi nhập — hoàn tác so lại để biết bản ghi đã bị sửa sau import.
+  rowHash      String?     @db.VarChar(32)
+  /// Lô đã hoàn tác → dòng này hết hiệu lực (chạy import lại được nhập lại).
+  rolledBackAt DateTime?   @db.Timestamptz()
+
+  @@index([batchId])
+  @@index([source, sheet, entityType])
+  @@index([entityType, entityId])
+  @@map("import_record")
+}
+
 // ===== Finance (OGS-69 FIN-01/02) — chỉ quyền hệ thống finance.view / finance.manage (src/lib/finance/finance-access.ts).
 // Không vào tìm kiếm toàn cục, không mở API / MCP cho agent. Tiền: VND số nguyên ≥ 0 (Decimal(18,0)); VAT% Decimal(5,2).
 // Mã chứng từ cấp bằng fin_code_counter trong cùng giao dịch tạo bản ghi (src/lib/finance/finance-codes.ts).

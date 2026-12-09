@@ -1,0 +1,14 @@
+Mã NV,Họ tên,Email công ty,Phòng ban,Chức vụ,Loại nhân sự,Trạng thái,Ngày vào làm,Số HĐ,Ngày bắt đầu HĐ,Ngày kết thúc HĐ
+NV001,Nguyễn Văn An,an@ogs.vn,Ban điều hành,Giám đốc,Full-time,Active,2023-01-01,HD-001,2023-01-01,
+NV002,Trần Thị Bình,binh@ogs.vn,Kế toán,Kế toán viên,Full-time,Leave,01/03/2022,HD-002,01/03/2022,30/06/2025
+NV003,Lê Minh Châu,chau@ogs.vn,Kinh doanh,Internship,Freelancer,Active,2026-06-01,,2026-06-01,2026-09-01
+NV004,Phạm Dũng,dung@ogs.vn,Kinh doanh,Sales Executive,Freelancer,Active,2025-05-01,HD-004,,
+NV005,Hoàng Em,em@ogs.vn,Marketing,Content,Probation,Probation,2026-10-01,HD-005,2026-10-01,2026-12-01
+NV006,Vũ Giang,giang@ogs.vn,Phòng R&D,Kỹ sư,Full-time,Active,2024-01-01,HD-006,2024-01-01,
+nv-007,Đỗ Hà,ha@ogs.vn,Kế toán,Kế toán viên,Full-time,Active,2024-02-01,HD-007,2024-02-01,
+NV008,Bùi Khánh,khanh@ogs.vn,Kế toán,Kế toán viên,Full-time,Active,2024-03-01,HD-008,2024-03-01,
+NV008,Ngô Lâm,lam@ogs.vn,Kinh doanh,Sales Executive,Full-time,Active,2024-04-01,HD-009,2024-04-01,
+NV009,Người Trùng Mã OS,nv9@ogs.vn,Kế toán,Kế toán viên,Full-time,Active,2024-05-01,HD-010,2024-05-01,
+NV010,Mai Linh,co.san@ogs.vn,Kế toán,Kế toán viên,Full-time,Active,2024-06-01,HD-011,2024-06-01,
+NV011,Đặng Long,long@ogs.vn,Ban điều hành,Internship,Freelancer,Leave,2025-01-01,HD-012,2025-01-01,2025-04-01
+NV012,Trịnh Mơ,mo@ogs.vn,Kế toán,Kế toán viên,Full-time,Sabbatical,2024-07-01,HD-013,2024-07-01,

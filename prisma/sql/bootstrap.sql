@@ -124,6 +124,12 @@ CREATE TRIGGER "hr_employee_salary_append_only"
 CREATE UNIQUE INDEX IF NOT EXISTS "crm_customer_contact_primary_uq"
   ON "crm_customer_contact" ("customerId") WHERE "isPrimary";
 
+-- ── Import một lần dữ liệu cũ (OGS-70): 1 dòng nguồn chỉ có 1 bản ghi còn hiệu lực ─────────
+-- Chạy lại cùng file → dòng đã có liên kết ở lô chưa hoàn tác bị bỏ qua (src/lib/import/engine.ts); index này chặn nốt 2 lệnh
+-- chạy cùng lúc. Hoàn tác lô → rolledBackAt có giá trị → nhập lại được.
+CREATE UNIQUE INDEX IF NOT EXISTS "import_record_active_uq"
+  ON "import_record" ("source", "sheet", "sourceKey", "entityType") WHERE "rolledBackAt" IS NULL;
+
 -- ── Mẫu quy trình (OGS-67): phiên bản / bước mẫu tạo xong KHÔNG sửa; hạn tương đối ≥ 0 ──────────────────
 -- App không có màn sửa mẫu (seed src/lib/process-templates/seed.ts chỉ THÊM phiên bản chưa có). Trigger chặn mọi UPDATE đổi nội dung;
 -- đổi mẫu thì lên phiên bản mới. Xoá mẫu vẫn xoá phiên bản / bước theo cascade.

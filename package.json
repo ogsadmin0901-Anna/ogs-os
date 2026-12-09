@@ -12,6 +12,8 @@
     "start:prod": "node --env-file=.env.production .next/standalone/server.js",
     "lint": "eslint",
     "bootstrap:admin": "tsx prisma/bootstrap-admin.ts",
+    "import:legacy": "tsx scripts/import-legacy.ts",
+    "import:rollback": "tsx scripts/import-rollback.ts",
     "test:e2e": "playwright test",
     "db:bootstrap": "prisma db execute --file prisma/sql/bootstrap.sql --schema prisma/schema.prisma && prisma db execute --file prisma/sql/agent-workflows.sql --schema prisma/schema.prisma"
   },

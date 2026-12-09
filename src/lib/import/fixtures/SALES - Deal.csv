@@ -1,0 +1,18 @@
+Mã deal,Tên deal,Mã KH,Giá trị (VND),Ngày nhận lead,Trạng thái,Người phụ trách,Lý do mất,Ghi chú
+DEAL001,Lắp 10 bàn Ánh Sao,CUS001,50000000,2026-01-05,Sign off,lan.nguyen,,Khách cũ
+DEAL002,Bảng điểm Hoàng Gia,CUS002,30.000.000,15/01/2026,Pitching,minh.tran,,
+DEAL003,Phần mềm 247,CUS003,12000000,2026-02-03,Dealing contract,,,
+DEAL004,Thay nỉ Ánh Sao,CUS001,8000000,2026-02-20,Pending/ Cancel,,,Chưa rõ hủy hay chờ
+DEAL005,Bàn mới Cơ Thủ Việt,CUS004,20000000,2026-02-25,Cancel,,Khách chọn bên khác,
+DEAL006,Gói CRM Tân Bình,CUS005,15000000,2026-03-01,Cancel,,,
+DEAL007,Deal khách không có,CUS999,9000000,2026-03-10,Pitching,,,
+DEAL008,Deal khách bị loại,CUS007,7000000,2026-03-12,Pitching,,,
+DEAL-09,Deal mã lệch chuẩn,CUS150,5000000,2026-03-15,Pitching,,,
+DEAL010,Khai trương Phú Mỹ Hưng,CUS150,25000000,2026-03-18,Active,,,
+DEAL011,Deal trùng mã A,CUS150,1000000,2026-03-19,Pitching,,,
+DEAL011,Deal trùng mã B,CUS150,2000000,2026-03-20,Pitching,,,
+DEAL020,Deal trùng mã trong OS,CUS009,3000000,2026-03-21,Pitching,,,
+DEAL013,Giá trị không phải số,CUS002,abc,2026-03-22,Pitching,,,
+DEAL014,Deal pending viết khác,CUS003,4500000,2026-04-01,pending /cancel,,,
+DEAL015,Trạng thái lạ,CUS150,4000000,2026-04-02,Won,,,
+DEAL016,Bảo trì Hoàng Gia,CUS002,6000000,2026-04-05,Inactive/ Closed,minh.tran,,

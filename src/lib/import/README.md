@@ -1,0 +1,63 @@
+# Công cụ import một lần dữ liệu cũ (OGS-70 · DATA-02)
+
+Nhập dữ liệu cũ từ Google Sheet **tải về** (xlsx / csv) vào Ogs OS **một lần**, có kiểm soát: mỗi lượt chạy là 1 **lô** (mã
+`IMP-YYYYMMDD-NNN`), có báo cáo đối soát Excel, chạy lại không trùng, hoàn tác cả lô. Không có màn hình — chạy bằng lệnh.
+
+Lượt này: nguồn **SALES** (khách / deal CRM) và **HR** (nhân sự + hợp đồng). FIN Operations / Financial Model làm sau OGS-69.
+
+> ⚠️ Chỉ chạy trên **DB dữ liệu giả**. Lệnh từ chối khi thiếu cờ `--confirm-fake-db`, khi `NODE_ENV=production`, hoặc khi
+> `DATABASE_URL` trỏ DB production `ogs_os`.
+
+## Chạy
+
+```bash
+# DATABASE_URL trỏ DB giả (đặt trong môi trường hoặc .env.local)
+npm run import:legacy -- --dir ./du-lieu-cu --sources sales,hr --confirm-fake-db [--crm-space CRM] [--out ./bao-cao] [--by "Tên người chạy"]
+npm run import:rollback -- --batch IMP-20261209-001 --confirm-fake-db
+```
+
+- `--dir`: thư mục chứa file. Mỗi nguồn: `SALES.xlsx` (mỗi tab 1 sheet) **hoặc** CSV kiểu Google Sheets `SALES - Khách hàng.csv`,
+  `SALES - Deal.csv`, `HR - Nhân sự.csv`.
+- `--crm-space`: key / id space CRM nhận khách + deal (bỏ trống khi chỉ có 1 space CRM).
+- Báo cáo `<mã lô>.xlsx` ghi vào `--out` (mặc định = `--dir`).
+
+Trước khi chạy, DB giả phải có sẵn: space CRM có loại work item "Deal" + Pipeline Stage (Pitching … Cancel), thành viên space
+(ghép cột "Người phụ trách" theo username / tên), phòng ban **BOD / FIN / Commercial Operation** (công cụ không tự tạo phòng ban).
+
+## Luật
+
+| Tình huống | Xử lý |
+|---|---|
+| Thiếu file / sheet / cột bắt buộc | Dừng trước khi tạo lô, không ghi gì |
+| Mã trùng (trong file hoặc với OS), mã lệch chuẩn, quan hệ thiếu, dữ liệu sai | Không nhập dòng đó, ghi vào báo cáo kèm lý do. Không tự sửa, không tự ghép, không tự tạo bản ghi cha |
+| Deal trạng thái "Pending/ Cancel" | Không nhập deal, liệt kê ở sheet "Chờ OGS duyệt" (khách của dòng đó vẫn nhập nếu hợp lệ) |
+| Chạy lại cùng file | Dòng đã nhập ở lô chưa hoàn tác → bỏ qua ("đã có từ lô trước"), không cập nhật đè |
+| Lỗi giữa chừng | 1 transaction / nguồn: huỷ phần đã ghi của nguồn đang chạy, lô sang "Lỗi" |
+| Hoàn tác | Cả lô hoặc không xoá gì. Bản ghi đã bị sửa sau import (so md5 nội dung) hoặc đang bị dữ liệu ngoài lô trỏ tới (mọi khoá ngoại) → dừng, in danh sách. Lô "Xong" và lô "Lỗi" hoàn tác được |
+| Bộ đếm mã | Giữ mã Sheet làm mã chính thức; bộ đếm CUS / DEAL lên số lớn nhất đã nhập; hoàn tác không kéo lùi |
+
+## Trước khi import thật
+
+1. Sửa tên cột / bảng đổi giá trị / chuẩn mã trong `mapping.ts` cho khớp Sheet thật (tên cột hiện là **tên giả**).
+   Sheet thật gộp nhiều trường vào 1 cột → phải sửa bộ nhập (`sales.ts`, `hr.ts`).
+2. Chạy thử trên bản sao DB, xem báo cáo, hoàn tác, sửa Sheet, chạy lại.
+3. Bỏ / đổi điều kiện chặn trong `importRefusal` (`import-model.ts`) — việc riêng, cần người duyệt.
+
+## Code
+
+| File | Việc |
+|---|---|
+| `mapping.ts` | File cấu hình ghép cột + bảng đổi giá trị cũ + chuẩn mã |
+| `import-model.ts` | Luật chung thuần: chặn DB thật, ghép cột, mã lô, số liệu đối soát |
+| `table-reader.ts` | Đọc xlsx / csv |
+| `sales.ts`, `hr.ts` | Bộ nhập từng nguồn (planSales / planHr thuần + ghi) |
+| `engine.ts` | Khung: kiểm cột → lô → từng nguồn → báo cáo; hoàn tác |
+| `report.ts` | Báo cáo Excel 7 sheet |
+| `store.ts` | Giao diện ghi DB; `prisma-store.ts` (DB thật), `memory-store.ts` (test) |
+| `cli.ts` | 2 lệnh (script: `scripts/import-legacy.ts`, `scripts/import-rollback.ts`) |
+| `fixtures/`, `test-fixtures.ts` | Bộ dữ liệu giả có cài sẵn ca lỗi |
+
+Thêm nguồn mới: sheet vào `mapping.ts` (`IMPORT_SOURCES`) + 1 bộ nhập + 1 mục `SOURCE_RUNNERS` trong `engine.ts`; bảng mới cần
+hoàn tác thì thêm vào `ENTITY_TABLE` (`prisma-store.ts`) và `ROLLBACK_ORDER` (`store.ts`).
+
+DB: bảng `import_batch`, `import_record` (prisma/schema.prisma) + index một phần `import_record_active_uq` (prisma/sql/bootstrap.sql).
