@@ -18,25 +18,27 @@ import type { ComposerMode } from "@/components/sales/customer/customer-tabs";
 import { TODO_TITLE } from "@/components/sales/customer/timeline-meta";
 import { actionErrorMessage } from "@/lib/action-error";
 
-// Khung soạn đầu Dòng thời gian (kiểu Bitrix24): Bình luận (soạn rich text, @Tên để nhắc) · Hoạt động (gọi, gặp,
-// email, nhắn, ghé thăm, ghi chú + việc tiếp theo) · Việc cần làm (hạn, người làm, nội dung).
+// Khung soạn đầu Dòng thời gian (kiểu Bitrix24): Bình luận (soạn rich text, @Tên để nhắc) · Tương tác (OGS-65: họp, gọi,
+// email, ghi chú + người tham gia, cam kết, tài liệu, follow up = task chuẩn) · Việc cần làm (hạn, người làm, nội dung).
 
 const MODES: { key: ComposerMode; label: string; icon: IconName; placeholder: string }[] = [
   { key: "comment", label: "Bình luận", icon: "comment", placeholder: "Viết bình luận về khách… gõ @Tên để nhắc đồng nghiệp" },
-  { key: "activity", label: "Hoạt động", icon: "phone", placeholder: "Ghi lại cuộc gọi, buổi gặp, email, tin nhắn…" },
+  { key: "activity", label: "Tương tác", icon: "phone", placeholder: "Ghi lại buổi họp, cuộc gọi, email, ghi chú…" },
   { key: "todo", label: "Việc cần làm", icon: "todo", placeholder: "Hẹn việc cần làm tiếp với khách…" },
 ];
 
 interface TimelineComposerProps {
   /** Loại ghi nhận người xem được dùng (theo quyền: bình luận "comment.create", hoạt động / việc quyền sửa khách này — của mình / của người khác). */
   modes: readonly ComposerMode[];
+  spaceId: string;
   customerId: string;
   meId: string;
   today: string;
   members: { id: string; name: string; avatarUrl?: string | null }[];
   deals: { id: string; label: string }[];
   initialMode?: ComposerMode | null;
-  onPosted: (kind: ComposerMode) => void;
+  /** `type`: loại tương tác vừa ghi (để giữ bộ lọc đang chọn nếu khớp). */
+  onPosted: (kind: ComposerMode, type?: string) => void;
 }
 
 const isEmptyHtml = (html: string) => !html || html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim() === "";
@@ -51,7 +53,7 @@ function appendMention(html: string, name: string): string {
   return idx >= 0 ? `${html.slice(0, idx)} ${token}${html.slice(idx)}` : `${html} ${token}`;
 }
 
-export function TimelineComposer({ modes: allowed, customerId, meId, today, members, deals, initialMode, onPosted }: TimelineComposerProps) {
+export function TimelineComposer({ modes: allowed, spaceId, customerId, meId, today, members, deals, initialMode, onPosted }: TimelineComposerProps) {
   const modes = MODES.filter((m) => allowed.includes(m.key));
   const startMode = initialMode && allowed.includes(initialMode) ? initialMode : null;
   const [mode, setMode] = useState<ComposerMode>(startMode ?? modes[0]?.key ?? "comment");
@@ -75,10 +77,10 @@ export function TimelineComposer({ modes: allowed, customerId, meId, today, memb
   }, [startMode]);
 
   const current = modes.find((m) => m.key === mode) ?? modes[0];
-  const done = (kind: ComposerMode) => {
+  const done = (kind: ComposerMode, type?: string) => {
     setExpanded(false);
     setFormKey((k) => k + 1);
-    onPosted(kind);
+    onPosted(kind, type);
   };
 
   function onTabKey(e: KeyboardEvent<HTMLDivElement>) {
@@ -133,7 +135,7 @@ export function TimelineComposer({ modes: allowed, customerId, meId, today, memb
         ) : mode === "comment" ? (
           <CommentForm key={`c-${formKey}`} customerId={customerId} members={members} onCancel={() => setExpanded(false)} onDone={() => done("comment")} />
         ) : mode === "activity" ? (
-          <ActivityComposer key={`a-${formKey}`} customerId={customerId} meId={meId} members={members} deals={deals} onCancel={() => setExpanded(false)} onDone={() => done("activity")} />
+          <ActivityComposer key={`a-${formKey}`} spaceId={spaceId} customerId={customerId} meId={meId} members={members} deals={deals} onCancel={() => setExpanded(false)} onDone={(type) => done("activity", type)} />
         ) : (
           <TodoForm key={`t-${formKey}`} customerId={customerId} meId={meId} today={today} members={members} onCancel={() => setExpanded(false)} onDone={() => done("todo")} />
         )}
@@ -267,6 +269,7 @@ function MentionPicker({ members, onPick }: { members: { id: string; name: strin
 }
 
 function ActivityComposer({
+  spaceId,
   customerId,
   meId,
   members,
@@ -274,27 +277,29 @@ function ActivityComposer({
   onCancel,
   onDone,
 }: {
+  spaceId: string;
   customerId: string;
   meId: string;
   members: { id: string; name: string; avatarUrl?: string | null }[];
   deals: { id: string; label: string }[];
   onCancel: () => void;
-  onDone: () => void;
+  onDone: (type: string) => void;
 }) {
   const [saving, setSaving] = useState(false);
+  const [initial] = useState(() => draftFrom(null, meId, spaceId));
   async function create(d: ActivityDraft) {
     setSaving(true);
     try {
-      await createCustomerActivity({ customerId, ...draftToInput(d) });
-      toast.success("Đã ghi hoạt động");
-      onDone();
+      const item = await createCustomerActivity({ customerId, ...draftToInput(d) });
+      toast.success("Đã lưu tương tác", { description: item.task?.state === "ok" ? `Task follow up ${item.task.code || item.task.title}` : undefined });
+      onDone(item.type);
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không lưu được hoạt động"));
+      toast.error(actionErrorMessage(err, "Chưa lưu được tương tác — thử lại"));
     } finally {
       setSaving(false);
     }
   }
-  return <ActivityForm initial={draftFrom(null, meId)} deals={deals} members={members} submitLabel="Lưu hoạt động" saving={saving} onSubmit={create} onCancel={onCancel} autoFocus />;
+  return <ActivityForm spaceId={spaceId} customerId={customerId} initial={initial} deals={deals} members={members} submitLabel="Lưu tương tác" saving={saving} onSubmit={create} onCancel={onCancel} autoFocus />;
 }
 
 function TodoForm({

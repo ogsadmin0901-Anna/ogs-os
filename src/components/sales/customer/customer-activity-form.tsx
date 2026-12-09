@@ -1,24 +1,47 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode, type SetStateAction } from "react";
 import type { CustomerActivityType } from "@prisma/client";
 import type { CustomerActivityItem } from "@/actions/crm-customer-activities";
+import { getCustomerContacts } from "@/actions/crm-customer-info";
+import { getCustomerWork } from "@/actions/crm-customer-work";
 import { CustomSelect } from "@/components/custom-select";
 import { personOption } from "@/components/ui/person-option";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/goals/goal-modal";
 import { Field } from "@/components/sales/customer/customer-inputs";
 import { FIELD_INPUT, SELECT_WRAP } from "@/components/sales/customer/customer-inputs";
+import {
+  DocumentsEditor,
+  FollowUpTaskSection,
+  documentFieldError,
+  isBlankDocument,
+  newDocumentDraft,
+  ParticipantPicker,
+  type DocumentDraft,
+  type FollowUpMode,
+  type ParticipantDraft,
+  type PickedTask,
+} from "@/components/sales/customer/customer-activity-inputs";
+import {
+  customerTaskDraftProblem,
+  customerTaskDraftToInput,
+  emptyCustomerTaskDraft,
+  type CustomerTaskDraft,
+  type CustomerTaskProject,
+} from "@/components/sales/customer/customer-task-fields";
+import { activityTypeLabel, formActivityTypes, hiddenDocumentsLabel } from "@/lib/crm/customer-activity-model";
 
-// Form ghi / sửa hoạt động chăm sóc khách: loại (chip có icon), tiêu đề, nội dung, thời điểm, deal liên quan,
-// việc tiếp theo (ngày + nội dung + người làm).
+// Form ghi / sửa tương tác với khách (OGS-65): loại (Họp / Gọi / Email / Ghi chú — tương tác cũ giữ loại cũ), tiêu đề, ngày giờ, người
+// tham gia, tóm tắt, cam kết, link tài liệu (cờ "Hạn chế"), deal liên quan, follow up = task chuẩn của OS (tạo mới — bắt buộc PIC và Hạn —
+// hoặc gắn task có sẵn). Tương tác cũ có "Việc tiếp theo" kiểu cũ vẫn sửa được khối đó (không chuyển sang task).
 
 export const ACTIVITY_TYPES: { value: CustomerActivityType; label: string; icon: ReactNode }[] = [
-  { value: "CALL", label: "Gọi điện", icon: <path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.4 1.8.7 2.7a2 2 0 01-.5 2.1L8 9.8a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.7.7a2 2 0 011.7 2z" /> },
-  { value: "MEETING", label: "Gặp mặt", icon: <><circle cx="9" cy="7" r="4" /><path d="M3 21v-2a4 4 0 014-4h4a4 4 0 014 4v2M16 3.1a4 4 0 010 7.8M21 21v-2a4 4 0 00-3-3.9" /></> },
-  { value: "EMAIL", label: "Email", icon: <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="M22 7l-10 6L2 7" /></> },
-  { value: "MESSAGE", label: "Nhắn tin", icon: <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" /> },
-  { value: "VISIT", label: "Ghé thăm", icon: <><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0118 0z" /><circle cx="12" cy="10" r="3" /></> },
-  { value: "NOTE", label: "Ghi chú", icon: <><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6M16 13H8M16 17H8" /></> },
+  { value: "MEETING", label: activityTypeLabel("MEETING"), icon: <><circle cx="9" cy="7" r="4" /><path d="M3 21v-2a4 4 0 014-4h4a4 4 0 014 4v2M16 3.1a4 4 0 010 7.8M21 21v-2a4 4 0 00-3-3.9" /></> },
+  { value: "CALL", label: activityTypeLabel("CALL"), icon: <path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.4 1.8.7 2.7a2 2 0 01-.5 2.1L8 9.8a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.7.7a2 2 0 011.7 2z" /> },
+  { value: "EMAIL", label: activityTypeLabel("EMAIL"), icon: <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="M22 7l-10 6L2 7" /></> },
+  { value: "NOTE", label: activityTypeLabel("NOTE"), icon: <><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6M16 13H8M16 17H8" /></> },
+  { value: "MESSAGE", label: activityTypeLabel("MESSAGE"), icon: <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" /> },
+  { value: "VISIT", label: activityTypeLabel("VISIT"), icon: <><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0118 0z" /><circle cx="12" cy="10" r="3" /></> },
 ];
 
 export function ActivityIcon({ type, size = 14 }: { type: CustomerActivityType; size?: number }) {
@@ -40,6 +63,14 @@ export interface ActivityDraft {
   followUpAt: string;
   followUpNote: string;
   followUpById: string;
+  participants: ParticipantDraft[];
+  commitment: string;
+  documents: DocumentDraft[];
+  /** Số tài liệu hạn chế người xem không thấy — > 0 thì không sửa / không gửi danh sách tài liệu (tránh xoá mất). */
+  hiddenDocuments: number;
+  followUpMode: FollowUpMode;
+  task: CustomerTaskDraft;
+  linkTask: PickedTask | null;
 }
 
 function localInputValue(date: Date): string {
@@ -47,9 +78,10 @@ function localInputValue(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function draftFrom(item: CustomerActivityItem | null, meId: string): ActivityDraft {
+/** `crmSpaceId`: space CRM của khách — task follow up mặc định lưu ở đây. */
+export function draftFrom(item: CustomerActivityItem | null, meId: string, crmSpaceId = ""): ActivityDraft {
   return {
-    type: item?.type ?? "CALL",
+    type: item?.type ?? "MEETING",
     title: item?.title ?? "",
     note: item?.note ?? "",
     // Hoạt động mới: để trống ở lần render đầu (SSR / client khác múi giờ) → ActivityForm điền "bây giờ" sau khi mount.
@@ -58,11 +90,24 @@ export function draftFrom(item: CustomerActivityItem | null, meId: string): Acti
     followUpAt: item?.followUpAt ?? "",
     followUpNote: item?.followUpNote ?? "",
     followUpById: item?.followUpBy?.id ?? meId,
+    participants: (item?.participants ?? []).map((p) => ({ kind: p.kind, id: p.id, name: p.name })),
+    commitment: item?.commitment ?? "",
+    documents: (item?.documents ?? []).map((d) => newDocumentDraft(d)),
+    hiddenDocuments: item?.hiddenDocuments ?? 0,
+    followUpMode: "none",
+    task: emptyCustomerTaskDraft(crmSpaceId),
+    linkTask: null,
   };
 }
 
 /** Draft → input của createCustomerActivity / updateCustomerActivity. */
 export function draftToInput(d: ActivityDraft) {
+  const followUpTask =
+    d.followUpMode === "create"
+      ? { mode: "create" as const, task: customerTaskDraftToInput(d.task) }
+      : d.followUpMode === "link" && d.linkTask
+        ? { mode: "link" as const, workItemId: d.linkTask.id }
+        : null;
   return {
     type: d.type,
     title: d.title.trim() || null,
@@ -72,10 +117,34 @@ export function draftToInput(d: ActivityDraft) {
     followUpAt: d.followUpAt || null,
     followUpNote: d.followUpAt ? d.followUpNote.trim() || null : null,
     followUpById: d.followUpAt ? d.followUpById || null : null,
+    participants: d.participants.map((p) => (p.kind === "text" ? { kind: "text" as const, name: p.name } : { kind: p.kind, id: p.id ?? "" })),
+    commitment: d.commitment.trim() || null,
+    ...(d.hiddenDocuments > 0
+      ? {}
+      : {
+          documents: d.documents
+            .filter((x) => !isBlankDocument(x))
+            .map((x) => ({ kind: x.kind, name: x.name.trim(), url: x.url.trim(), restricted: x.restricted })),
+        }),
+    ...(followUpTask ? { followUpTask } : {}),
   };
 }
 
+/** Lý do chưa lưu được (null = đủ) — nút Lưu tắt + hiện lý do. */
+export function activityDraftProblem(d: ActivityDraft): string | null {
+  if (!d.title.trim() && !d.note.trim()) return "Nhập tiêu đề hoặc tóm tắt";
+  if (d.hiddenDocuments === 0 && d.documents.some((x) => documentFieldError(x, true))) return "Sửa link tài liệu chưa đúng";
+  if (d.followUpMode === "create") {
+    const p = customerTaskDraftProblem(d.task, { assignee: true, deadline: true });
+    if (p) return `Task follow up: ${p.charAt(0).toLowerCase()}${p.slice(1)}`;
+  }
+  if (d.followUpMode === "link" && !d.linkTask) return "Chọn task có sẵn để gắn";
+  return null;
+}
+
 interface ActivityFormProps {
+  spaceId: string;
+  customerId: string;
   initial: ActivityDraft;
   deals: { id: string; label: string }[];
   members: { id: string; name: string; avatarUrl?: string | null }[];
@@ -84,29 +153,74 @@ interface ActivityFormProps {
   onSubmit: (draft: ActivityDraft) => void;
   onCancel?: () => void;
   autoFocus?: boolean;
+  /** Sửa tương tác đã có task follow up → không thêm task nữa. */
+  hasTask?: boolean;
+  /** id cho <form> (nút Lưu nằm ở chân hộp thoại). Có → không vẽ hàng nút trong form. */
+  formId?: string;
+  /** Báo lý do chưa lưu được + đã bấm Lưu chưa (nút ở chân hộp thoại). */
+  onProblem?: (problem: string | null, submitted: boolean) => void;
 }
 
-export function ActivityForm({ initial, deals, members, submitLabel, saving, onSubmit, onCancel, autoFocus }: ActivityFormProps) {
+export function ActivityForm({ spaceId, customerId, initial, deals, members, submitLabel, saving, onSubmit, onCancel, autoFocus, hasTask, formId, onProblem }: ActivityFormProps) {
   const [d, setD] = useState(initial);
-  const [showFollowUp, setShowFollowUp] = useState(!!initial.followUpAt);
+  const [submitted, setSubmitted] = useState(false);
+  const [contacts, setContacts] = useState<{ id: string; name: string; title?: string | null }[] | null>(null);
+  const [projects, setProjects] = useState<CustomerTaskProject[] | null>(null);
+  const showLegacyFollowUp = !!initial.followUpAt;
   const set = (patch: Partial<ActivityDraft>) => setD((prev) => ({ ...prev, ...patch }));
+  const setTask = useCallback(
+    (u: SetStateAction<CustomerTaskDraft>) => setD((prev) => ({ ...prev, task: typeof u === "function" ? u(prev.task) : u })),
+    [],
+  );
+  const setDocuments = useCallback(
+    (u: SetStateAction<DocumentDraft[]>) => setD((prev) => ({ ...prev, documents: typeof u === "function" ? u(prev.documents) : u })),
+    [],
+  );
+
   useEffect(() => {
     setD((prev) => (prev.occurredAt ? prev : { ...prev, occurredAt: localInputValue(new Date()) }));
   }, []);
-  const canSave = !!(d.title.trim() || d.note.trim());
+  // Đầu mối của khách (OGS-59) cho ô Người tham gia — lỗi tải thì vẫn chọn được nhân viên / gõ tên.
+  useEffect(() => {
+    let alive = true;
+    getCustomerContacts(spaceId, customerId)
+      .then((list) => alive && setContacts(list.map((c) => ({ id: c.id, name: c.fullName, title: c.title }))))
+      .catch(() => alive && setContacts([]));
+    return () => {
+      alive = false;
+    };
+  }, [spaceId, customerId]);
+  // Dự án đã gắn khách — chỉ nạp khi chọn "Tạo task mới".
+  const wantProjects = d.followUpMode === "create";
+  useEffect(() => {
+    if (!wantProjects || projects !== null) return;
+    let alive = true;
+    getCustomerWork(spaceId, customerId)
+      .then((w) => alive && setProjects(w.projects.map((p) => ({ id: p.id, name: p.name, spaceId: p.spaceId, spaceName: p.spaceName }))))
+      .catch(() => alive && setProjects([]));
+    return () => {
+      alive = false;
+    };
+  }, [wantProjects, projects, spaceId, customerId]);
 
-  // Bố cục theo bề rộng KHUNG chứa (container query) — form nằm trong cột phải hẹp lẫn tab rộng.
+  const problem = activityDraftProblem(d);
+  useEffect(() => onProblem?.(problem, submitted), [problem, submitted, onProblem]);
+  const types = formActivityTypes(initial.type);
+
+  // Bố cục theo bề rộng KHUNG chứa (container query) — form nằm trong cột phải hẹp lẫn tab rộng / hộp thoại.
   return (
     <form
+      id={formId}
       onSubmit={(e) => {
         e.preventDefault();
-        if (canSave) onSubmit(showFollowUp ? d : { ...d, followUpAt: "", followUpNote: "" });
+        setSubmitted(true);
+        if (!problem && !saving) onSubmit(showLegacyFollowUp ? d : { ...d, followUpAt: "", followUpNote: "" });
       }}
       className="@container space-y-3"
-      aria-label="Ghi hoạt động"
+      aria-label="Ghi tương tác"
     >
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Loại hoạt động">
-        {ACTIVITY_TYPES.map((t) => {
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Loại tương tác">
+        {ACTIVITY_TYPES.filter((t) => types.includes(t.value)).map((t) => {
           const active = d.type === t.value;
           return (
             <button
@@ -127,26 +241,39 @@ export function ActivityForm({ initial, deals, members, submitLabel, saving, onS
       </div>
       <div className="grid gap-3 @lg:grid-cols-[minmax(0,1fr)_190px]">
         <Field label="Tiêu đề" htmlFor="act-title">
-          <input id="act-title" autoFocus={autoFocus} value={d.title} onChange={(e) => set({ title: e.target.value })} maxLength={200} className={FIELD_INPUT} placeholder="VD: Gọi tư vấn sản phẩm" />
+          <input id="act-title" autoFocus={autoFocus} value={d.title} onChange={(e) => set({ title: e.target.value })} maxLength={200} className={FIELD_INPUT} placeholder="VD: Họp chốt phạm vi dự án" />
         </Field>
-        <Field label="Thời điểm" htmlFor="act-at">
+        <Field label="Ngày giờ" htmlFor="act-at">
           <input id="act-at" type="datetime-local" value={d.occurredAt} onChange={(e) => set({ occurredAt: e.target.value })} className={FIELD_INPUT} />
         </Field>
       </div>
-      <Field label="Nội dung" htmlFor="act-note">
-        <textarea id="act-note" value={d.note} onChange={(e) => set({ note: e.target.value })} rows={3} maxLength={5000} className={`${FIELD_INPUT} h-auto py-2`} placeholder="Khách nói gì, cần gì, đã thống nhất gì…" />
+      <Field label="Người tham gia" htmlFor="act-participants">
+        <ParticipantPicker value={d.participants} onChange={(participants) => set({ participants })} members={members} contacts={contacts} disabled={saving} />
       </Field>
+      <Field label="Tóm tắt" htmlFor="act-note">
+        <textarea id="act-note" value={d.note} onChange={(e) => set({ note: e.target.value })} rows={3} maxLength={5000} className={`${FIELD_INPUT} h-auto py-2`} placeholder="Khách nói gì, cần gì, đã trao đổi gì…" />
+      </Field>
+      <Field label="Cam kết" htmlFor="act-commitment">
+        <textarea id="act-commitment" value={d.commitment} onChange={(e) => set({ commitment: e.target.value })} rows={2} maxLength={2000} className={`${FIELD_INPUT} h-auto py-2`} placeholder="Hai bên đã thống nhất / hứa gì (vd gửi báo giá trước thứ 6)" />
+      </Field>
+      <div>
+        <p className="mb-1.5 text-[12px] font-medium text-slate-600">Tài liệu (Biên bản / Brief / Báo giá…)</p>
+        {d.hiddenDocuments > 0 ? (
+          <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[12px] text-slate-600">
+            Có {hiddenDocumentsLabel(d.hiddenDocuments)} bạn không xem được — giữ nguyên danh sách tài liệu.
+          </p>
+        ) : (
+          <DocumentsEditor value={d.documents} onChange={setDocuments} submitted={submitted} disabled={saving} />
+        )}
+      </div>
       {deals.length > 0 && (
         <Field label="Deal liên quan" htmlFor="act-deal">
           <div className={SELECT_WRAP}><CustomSelect id="act-deal" value={d.dealId} onChange={(v) => set({ dealId: v })} options={[{ value: "", label: "— Không gắn deal —" }, ...deals.map((x) => ({ value: x.id, label: x.label }))]} aria-label="Deal liên quan" /></div>
         </Field>
       )}
-      {showFollowUp ? (
+      {showLegacyFollowUp && (
         <fieldset className="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
-          <legend className="flex items-center gap-2 px-1 text-[12px] font-medium text-slate-600">
-            Việc tiếp theo
-            <button type="button" onClick={() => setShowFollowUp(false)} className="rounded px-1 text-[12px] font-medium text-slate-500 hover:text-red-600">Bỏ</button>
-          </legend>
+          <legend className="px-1 text-[12px] font-medium text-slate-600">Việc tiếp theo (kiểu cũ)</legend>
           <div className="grid gap-3 @xl:grid-cols-[150px_minmax(0,1fr)_170px]">
             <Field label="Ngày" htmlFor="act-fu-date">
               <input id="act-fu-date" type="date" value={d.followUpAt} onChange={(e) => set({ followUpAt: e.target.value })} className={FIELD_INPUT} />
@@ -158,18 +285,29 @@ export function ActivityForm({ initial, deals, members, submitLabel, saving, onS
               <div className={SELECT_WRAP}><CustomSelect id="act-fu-by" value={d.followUpById} onChange={(v) => set({ followUpById: v })} options={members.map((m) => personOption(m))} aria-label="Người làm việc tiếp theo" /></div>
             </Field>
           </div>
-          {!d.followUpAt && <p className="mt-2 text-[12px] text-slate-500">Chọn ngày để hẹn việc tiếp theo.</p>}
         </fieldset>
-      ) : (
-        <button type="button" onClick={() => setShowFollowUp(true)} className="inline-flex items-center gap-1.5 rounded-md px-1 text-[12px] font-semibold text-blue-700 hover:text-blue-800 hover:underline">
-          <span aria-hidden>+</span> Hẹn việc tiếp theo
-        </button>
       )}
-      <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-        <button type="submit" className={BTN_PRIMARY} disabled={saving || !canSave}>{saving ? "Đang lưu…" : submitLabel}</button>
-        {onCancel && <button type="button" className={BTN_SECONDARY} onClick={onCancel}>Huỷ</button>}
-        {!canSave && <span className="text-[12px] text-slate-500">Nhập tiêu đề hoặc nội dung</span>}
-      </div>
+      {!hasTask && (
+        <FollowUpTaskSection
+          spaceId={spaceId}
+          customerId={customerId}
+          mode={d.followUpMode}
+          onMode={(followUpMode) => set({ followUpMode })}
+          task={d.task}
+          setTask={setTask}
+          picked={d.linkTask}
+          onPick={(linkTask) => set({ linkTask })}
+          projects={projects}
+          disabled={saving}
+        />
+      )}
+      {!formId && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+          <button type="submit" className={BTN_PRIMARY} disabled={saving}>{saving ? "Đang lưu…" : submitLabel}</button>
+          {onCancel && <button type="button" className={BTN_SECONDARY} onClick={onCancel}>Huỷ</button>}
+          {problem && <span className={`text-[12px] ${submitted ? "text-red-700" : "text-slate-500"}`} role={submitted ? "alert" : undefined}>{problem}</span>}
+        </div>
+      )}
     </form>
   );
 }

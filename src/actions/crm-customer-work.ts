@@ -2,7 +2,7 @@
 
 // Tab "Dự án & Việc" của hồ sơ khách (OGS-61): gắn dự án / task CÓ SẴN (kể cả ở space khác) vào khách bằng bảng nối
 // (crm_customer_project, crm_customer_work_item), gỡ, tạo task mới gắn khách, đổi trạng thái / hạn ngay trong tab.
-// Đổi trạng thái / hạn / tạo task đi qua hàm có sẵn (updateWorkItem / createWorkItem) → sửa đúng bản ghi gốc, lịch sử task ghi lại.
+// Đổi trạng thái / hạn / tạo task đi qua hàm có sẵn (updateWorkItem / planWorkItemCreate — src/lib/crm/customer-task-server.ts) → sửa đúng bản ghi gốc, lịch sử task ghi lại.
 // Quyền (spec mục 8):
 //  - Xem tab: thành viên space CRM của khách; task / dự án ở space (hoặc dự án Riêng tư) người xem không xem được thì không hiện.
 //  - Gắn / gỡ: sửa được khách (customerCan.edit) VÀ xem được task / dự án đó.
@@ -17,15 +17,15 @@ import { ActionError } from "@/lib/action-error";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { assertSalesId, requireSales } from "@/lib/sales/access";
 import { customerCan, customerDeniedMessage, type CustomerCan, type HasSpacePermission } from "@/lib/crm/customer-permissions";
-import { getSpaceMembership, isId, isSystemAdmin, loadVisibleWorkItem, readableWorkItemWhere, type SpaceMembership } from "@/lib/authz";
+import { getSpaceMembership, isSystemAdmin, readableWorkItemWhere, type SpaceMembership } from "@/lib/authz";
 import { decideOwnedAccess, isOwnedBy } from "@/lib/space-decision";
 import { myProjectItemIds } from "@/lib/projects/project-item-access";
 import { IN_DELIVERY } from "@/lib/intake";
 import { parseInput } from "@/lib/validations/goal";
-import { loadProjectAccess, readableProjectIds, readableProjectWhere } from "@/lib/projects/project-access";
+import { readableProjectIds, readableProjectWhere } from "@/lib/projects/project-access";
 import { toProjectStatus, type ProjectStatus } from "@/lib/projects/check-in";
-import { createWorkItem, updateWorkItem } from "@/actions/work-items";
-import { quickCreateDescription, quickCreateTypes } from "@/lib/quick-create/quick-create-model";
+import { updateWorkItem } from "@/actions/work-items";
+import { finishCustomerTask, planCustomerTask, visibleProject, visibleTaskId, writeCustomerTask } from "@/lib/crm/customer-task-server";
 import {
   ALREADY_LINKED,
   effectiveDeadline,
@@ -315,19 +315,6 @@ export async function searchCustomerLinkableTasks(spaceId: string, customerId: s
     }));
 }
 
-/** Task người gọi xem được — không có / không xem được → "Không tìm thấy" (không lộ task có thật). */
-async function visibleTaskId(session: AuthSession, workItemId: unknown): Promise<string> {
-  if (!isId(workItemId)) throw new ActionError(LINK_NOT_FOUND);
-  try {
-    const item = await loadVisibleWorkItem(session, workItemId);
-    if (!item.spaceId) throw new ActionError(LINK_NOT_FOUND);
-    return item.id;
-  } catch (err) {
-    if (err instanceof ActionError) throw new ActionError(LINK_NOT_FOUND);
-    throw err;
-  }
-}
-
 const isUniqueViolation = (err: unknown) => err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 
 /** Gắn task có sẵn vào khách. Đã gắn → { status: "already" } (không tạo dòng mới). */
@@ -383,17 +370,6 @@ export async function searchCustomerLinkableProjects(spaceId: string, customerId
     },
   });
   return rows.map((r) => ({ id: r.id, name: r.name, spaceName: r.space.name, service: r.product?.name ?? null, linked: r.crmCustomerLinks.length > 0 }));
-}
-
-/** Dự án người gọi xem được — không có / không xem được → "Không tìm thấy". */
-async function visibleProject(session: AuthSession, projectId: unknown) {
-  if (!isId(projectId)) throw new ActionError(LINK_NOT_FOUND);
-  try {
-    return await loadProjectAccess(session, projectId);
-  } catch (err) {
-    if (err instanceof ActionError) throw new ActionError(LINK_NOT_FOUND);
-    throw err;
-  }
 }
 
 export async function linkCustomerProject(spaceId: string, customerId: string, projectId: string): Promise<LinkResult> {
@@ -480,74 +456,16 @@ export async function listCustomerProjectEpics(spaceId: string, customerId: stri
   return rows.map(({ workItem: w }) => ({ id: w.id, code: taskCode(w.space?.key, w.taskNumber), title: w.title }));
 }
 
-const createSchema = z.strictObject({
-  typeId: z.string().min(1).max(64),
-  title: z.string().trim().min(1, "nhập tên task"),
-  description: z.string().max(1_000_000).optional(),
-  assigneeId: z.string().min(1).max(64).optional(),
-  /** Có dự án → task vào space của dự án, dưới Epic `epicId` (bắt buộc). Không có → `targetSpaceId` (người chọn). */
-  projectId: z.string().min(1).max(64).optional(),
-  epicId: z.string().min(1).max(64).optional(),
-  targetSpaceId: z.string().min(1).max(64).optional(),
-  /** "Hạn (ngày giờ)" ISO. */
-  deadlineAt: z.string().max(40).optional(),
-});
-
-const TYPE_DENIED = "Space này không có loại User Story / Task — chọn space khác";
-const PROJECT_NOT_LINKED = "Dự án chưa gắn khách này — gắn dự án trước rồi tạo task";
-const EPIC_REQUIRED = "Chọn nhóm việc (Epic) của dự án";
-const EPIC_NOT_IN_PROJECT = "Nhóm việc (Epic) không thuộc dự án đã chọn";
-const SPACE_REQUIRED = "Chọn space để lưu task";
-
 /**
  * Tạo task (form chuẩn: loại User Story / Task, tên, mô tả, người làm, hạn ngày giờ) và gắn luôn khách. Không chọn dự án = task follow up
- * chỉ gắn khách (không sinh dự án). Kiểm quyền tạo ở space gốc qua createWorkItem.
+ * chỉ gắn khách (không sinh dự án). Kiểm quyền tạo ở space gốc trước (planCustomerTask); task + dòng nối ghi CÙNG MỘT GIAO DỊCH (OGS-65).
  */
 export async function createCustomerTask(spaceId: string, customerId: string, input: unknown): Promise<{ id: string; code: string; spaceId: string }> {
   const scope = await loadCustomerScope(spaceId, customerId);
   assertCanLink(scope);
-  const data = parseInput(createSchema, input);
-
-  let targetSpaceId: string;
-  let parentId: string | undefined;
-  if (data.projectId) {
-    const { project } = await visibleProject(scope.session, data.projectId);
-    const linked = await db.crmCustomerProject.findUnique({
-      where: { customerId_projectId: { customerId: scope.customer.id, projectId: project.id } },
-      select: { projectId: true },
-    });
-    if (!linked) throw new ActionError(PROJECT_NOT_LINKED);
-    if (!data.epicId) throw new ActionError(EPIC_REQUIRED);
-    const epic = await db.spaceProjectEpic.findFirst({ where: { workItemId: data.epicId, projectId: project.id }, select: { workItemId: true } });
-    if (!epic) throw new ActionError(EPIC_NOT_IN_PROJECT);
-    targetSpaceId = project.spaceId;
-    parentId = epic.workItemId;
-  } else {
-    if (!data.targetSpaceId) throw new ActionError(SPACE_REQUIRED);
-    targetSpaceId = data.targetSpaceId;
-  }
-
-  const type = await db.workItemType.findFirst({ where: { id: data.typeId, spaceId: targetSpaceId }, select: { name: true } });
-  if (!type || quickCreateTypes([{ id: data.typeId, name: type.name }]).length === 0) throw new ActionError(TYPE_DENIED);
-
-  let deadlineAt: Date | undefined;
-  if (data.deadlineAt) {
-    deadlineAt = new Date(data.deadlineAt);
-    if (Number.isNaN(deadlineAt.getTime())) throw new ActionError("Hạn không hợp lệ");
-  }
-
-  // createWorkItem: kiểm quyền tạo ở space gốc, Epic cùng space + xem được, người làm là thành viên.
-  const item = await createWorkItem({
-    spaceId: targetSpaceId,
-    typeId: data.typeId,
-    title: data.title,
-    description: quickCreateDescription(data.description),
-    assigneeId: data.assigneeId,
-    parentId,
-    deadlineAt,
-  });
-  await db.crmCustomerWorkItem.create({ data: { customerId: scope.customer.id, workItemId: item.id, createdById: scope.session.user.id } });
-  const space = await db.space.findUnique({ where: { id: targetSpaceId }, select: { key: true } });
+  const plan = await planCustomerTask(scope.session, scope.customer.id, input);
+  const item = await db.$transaction((tx) => writeCustomerTask(tx, plan));
+  const created = await finishCustomerTask(plan, item);
   revalidatePath(customerPath(scope));
-  return { id: item.id, code: taskCode(space?.key, item.taskNumber), spaceId: targetSpaceId };
+  return created;
 }

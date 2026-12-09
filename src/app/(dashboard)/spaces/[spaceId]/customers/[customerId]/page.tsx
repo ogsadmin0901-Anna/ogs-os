@@ -376,6 +376,7 @@ async function renderActivitySection({
       const deals = await getCustomerDeals(spaceId, customerId);
       return (
         <CustomerActivities
+          spaceId={spaceId}
           customerId={customerId}
           deals={dealOptions(deals)}
           members={members}

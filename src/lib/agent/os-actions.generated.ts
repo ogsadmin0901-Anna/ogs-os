@@ -836,16 +836,16 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "module": "crm-customer-activities",
   "name": "createCustomerActivity",
   "kind": "write",
-  "doc": "Ghi hoạt động / việc cần làm: quyền sửa KHÁCH ĐÓ — khách mình phụ trách (\"customer.edit_own\") hoặc \"customer.edit\" (Người xem không ghi được; Thành viên không ghi lên khách của người khác).",
-  "params": "input: { type: 'CALL' | 'MEETING' | 'EMAIL' | 'MESSAGE' | 'VISIT' | 'NOTE'; customerId: string; title?: undefined | null | string; note?: undefined | null | string; occurredAt?: undefined | string; dealId?: undefined | null | string; followUpAt?: undefined | null | string; followUpNote?: undefined | null | string; followUpById?: undefined | null | string }"
+  "doc": "Ghi hoạt động / việc cần làm: quyền sửa KHÁCH ĐÓ — khách mình phụ trách (\"customer.edit_own\") hoặc \"customer.edit\" (Người xem không ghi được; Thành viên không ghi lên khách của người khác). Có follow up → tạo / gắn task + dòng nối khách ↔ task + tương tác trong CÙNG MỘT GIAO DỊCH (AC5: lỗi thì không có tương tác, task hay dòng nối nào).",
+  "params": "input: { customerId: string; type: 'CALL' | 'MEETING' | 'EMAIL' | 'NOTE'; title?: undefined | null | string; note?: undefined | null | string; occurredAt?: undefined | string; dealId?: undefined | null | string; followUpAt?: undefined | null | string; followUpNote?: undefined | null | string; followUpById?: undefined | null | string; participants?: undefined | { kind: 'user'; id: string; } | { kind: 'contact'; id: string; } | { kind: 'text'; name: string; }[]; commitment?: undefined | null | string; documents?: undefined | { kind: 'MINUTES' | 'BRIEF' | 'QUOTE' | 'OTHER'; url: string; name?: string | undefined; restricted?: boolean | undefined; }[]; followUpTask?: undefined | null | { mode: 'create'; task: unknown } | { mode: 'link'; workItemId: string } }"
  },
  {
   "id": "crm-customer-activities#updateCustomerActivity",
   "module": "crm-customer-activities",
   "name": "updateCustomerActivity",
   "kind": "write",
-  "doc": "Sửa: người tạo có \"customer.edit_own\" (hoặc ADMIN) — hoạt động của người khác không ai sửa được. Đánh dấu \"đã làm\" việc tiếp theo (chỉ gửi `followUpDone`): thêm người được giao (kể cả khi không có quyền sửa khách).",
-  "params": "id: string, input: { type?: undefined | 'CALL' | 'MEETING' | 'EMAIL' | 'MESSAGE' | 'VISIT' | 'NOTE'; title?: undefined | null | string; note?: undefined | null | string; occurredAt?: undefined | string; dealId?: undefined | null | string; followUpAt?: undefined | null | string; followUpNote?: undefined | null | string; followUpById?: undefined | null | string; followUpDone?: undefined | false | true }"
+  "doc": "Sửa: người tạo có \"customer.edit_own\" (hoặc ADMIN) — hoạt động của người khác không ai sửa được. Đánh dấu \"đã làm\" việc tiếp theo (chỉ gửi `followUpDone`): thêm người được giao (kể cả khi không có quyền sửa khách). Chưa có task follow up thì thêm được (tạo / gắn) — cùng giao dịch như lúc tạo.",
+  "params": "id: string, input: { type?: undefined | 'CALL' | 'MEETING' | 'EMAIL' | 'MESSAGE' | 'VISIT' | 'NOTE'; title?: undefined | null | string; note?: undefined | null | string; occurredAt?: undefined | string; dealId?: undefined | null | string; followUpAt?: undefined | null | string; followUpNote?: undefined | null | string; followUpById?: undefined | null | string; participants?: undefined | { kind: 'user'; id: string; } | { kind: 'contact'; id: string; } | { kind: 'text'; name: string; }[]; commitment?: undefined | null | string; documents?: undefined | { kind: 'MINUTES' | 'BRIEF' | 'QUOTE' | 'OTHER'; url: string; name?: string | undefined; restricted?: boolean | undefined; }[]; followUpTask?: undefined | null | { mode: 'create'; task: unknown } | { mode: 'link'; workItemId: string }; followUpDone?: undefined | false | true }"
  },
  {
   "id": "crm-customer-activities#deleteCustomerActivity",
@@ -1189,7 +1189,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "getCustomerTimeline",
   "kind": "read",
   "doc": "",
-  "params": "spaceId: string, customerId: string, limit?: number, filter?: 'all' | 'activity' | 'comment' | 'deal' | 'change'"
+  "params": "spaceId: string, customerId: string, limit?: number, filter?: 'CALL' | 'MEETING' | 'EMAIL' | 'NOTE' | 'all' | 'system'"
  },
  {
   "id": "crm-customer-work#getCustomerWork",
@@ -1276,7 +1276,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "module": "crm-customer-work",
   "name": "createCustomerTask",
   "kind": "write",
-  "doc": "Tạo task (form chuẩn: loại User Story / Task, tên, mô tả, người làm, hạn ngày giờ) và gắn luôn khách. Không chọn dự án = task follow up chỉ gắn khách (không sinh dự án). Kiểm quyền tạo ở space gốc qua createWorkItem.",
+  "doc": "Tạo task (form chuẩn: loại User Story / Task, tên, mô tả, người làm, hạn ngày giờ) và gắn luôn khách. Không chọn dự án = task follow up chỉ gắn khách (không sinh dự án). Kiểm quyền tạo ở space gốc trước (planCustomerTask); task + dòng nối ghi CÙNG MỘT GIAO DỊCH (OGS-65).",
   "params": "spaceId: string, customerId: string, input: { typeId: string; title: string; description?: undefined | string; assigneeId?: undefined | string; projectId?: undefined | string; epicId?: undefined | string; targetSpaceId?: undefined | string; deadlineAt?: undefined | string }"
  },
  {

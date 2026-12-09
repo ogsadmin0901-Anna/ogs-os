@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { completeParentIfChecklistDone } from "@/lib/work-item-auto-done";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
-import { assertResolveGate, BUG_TYPE_NAME_FILTER, isBugWorkItemTypeName } from "@/lib/bug-rules";
+import { assertResolveGate, BUG_TYPE_NAME_FILTER } from "@/lib/bug-rules";
 import { ActionError } from "@/lib/action-error";
 import { normalizeWorkItemTitle } from "@/lib/work-item-title";
 import {
@@ -19,7 +19,6 @@ import {
   assertOptionalSpaceMemberUser,
   assertOwnedBulkAccess,
   assertSameSpaceFk,
-  assertSpaceAccess,
   assertSubtaskAccess,
   assertWorkItemAccess,
   canAccessSpace,
@@ -35,14 +34,23 @@ import { parseInput } from "@/lib/validations/goal";
 import {
   bulkStatusSchema,
   createSubtaskSchema,
-  createWorkItemSchema,
   moveLossReasonSchema,
   specHtmlSchema,
   updateSubtaskSchema,
   updateWorkItemSchema,
   type UpdateWorkItemInput,
 } from "@/lib/validations/work-item";
-import { deliveryWriteBlocker, IN_DELIVERY, INTAKE_FIELDS, type DeliveryPatch } from "@/lib/intake";
+import { deliveryWriteBlocker, IN_DELIVERY, type DeliveryPatch } from "@/lib/intake";
+import {
+  assertProductId,
+  finishWorkItemCreate,
+  nextTaskNumber,
+  planWorkItemCreate,
+  typeNameOf,
+  withoutIntakeFields,
+  writeWorkItem,
+  type CreateWorkItemData,
+} from "@/lib/work-item-create";
 import { assertInDelivery, rethrowIntakeConflict } from "@/lib/intake-guard";
 import { assertApprovalOwnershipChange } from "@/lib/agent/code-review";
 import { logSubtaskChanges } from "@/lib/subtask-activity";
@@ -50,12 +58,10 @@ import { managerForCreate, managerForUpdate } from "@/lib/work-item-manager";
 import { RISK_FLAG_FIELD, RISK_FLAG_TYPE_DENIED, RISK_NOTE_FIELD, riskFlagHistoryValue, riskFlagPatch, usesRiskFlag, type RiskFlagWrite } from "@/lib/work-item-risk-model";
 import { currentAgentUserId } from "@/lib/agent/context";
 import { syncLeadMilestones } from "@/lib/crm/lead-stage";
-import { assertDealLossReason, dealCreatePlan, dealUpdatePatch, isDealType, nextDealCode } from "@/lib/crm/deal-server";
+import { assertDealLossReason, dealUpdatePatch, isDealType } from "@/lib/crm/deal-server";
 import { cleanText } from "@/lib/crm/deal-model";
 import { deadlineWrite, formatDeadlineFull } from "@/lib/crm/customer-work-model";
-import { vnDateFromYMD } from "@/lib/vn-time";
-import { vnToday } from "@/lib/calendar-time";
-import { approvingEditFields, botCreatedPlanState, planStateActivity, planStateOnParentChange, toPlanItemState, type PlanItemState } from "@/lib/projects/plan-item";
+import { approvingEditFields, planStateActivity, planStateOnParentChange, toPlanItemState, type PlanItemState } from "@/lib/projects/plan-item";
 import { releaseFromProject } from "@/lib/projects/plan-leave";
 import { dropItemTargetsOutside, projectIdOfEpic } from "@/lib/projects/work-item-targets";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
@@ -78,19 +84,6 @@ const SUBTASK_REORDER_MAX = 500;
 const SPRINT_COMPLETED = "Sprint đã hoàn thành — không chuyển việc vào được";
 
 type Tx = Prisma.TransactionClient;
-
-/**
- * Số KEY-n tiếp theo của space (WorkItem và Subtask dùng chung 1 dãy). Khoá advisory theo space trong transaction
- * của lần tạo → 2 lần tạo đồng thời không lấy trùng số (Subtask không có unique (space, taskNumber) để bắt P2002).
- */
-async function nextTaskNumber(tx: Tx, spaceId: string): Promise<number> {
-  await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`task-number:${spaceId}`}))`;
-  const [items, subtasks] = [
-    await tx.workItem.aggregate({ where: { spaceId }, _max: { taskNumber: true } }),
-    await tx.subtask.aggregate({ where: { workItem: { spaceId } }, _max: { taskNumber: true } }),
-  ];
-  return Math.max(items._max.taskNumber ?? 0, subtasks._max.taskNumber ?? 0) + 1;
-}
 
 const BULK_ITEM_SELECT = {
   id: true,
@@ -170,17 +163,6 @@ async function assertOpenSprint(spaceId: string | null, sprintId: string): Promi
   return id;
 }
 
-const INTAKE_FIELD_SET: ReadonlySet<string> = new Set(INTAKE_FIELDS);
-
-/**
- * Cột Discovery (intake, intakeNote…) chỉ ghi qua src/actions/work-item-intake.ts → create / update chung bỏ các key này
- * của client TRƯỚC whitelist zod. Giá trị không phải object để nguyên (parseInput báo lỗi).
- */
-function withoutIntakeFields<T>(data: T): T {
-  if (!data || typeof data !== "object" || Array.isArray(data)) return data;
-  return Object.fromEntries(Object.entries(data).filter(([key]) => !INTAKE_FIELD_SET.has(key))) as T;
-}
-
 /**
  * Luật Discovery của 1 lần updateWorkItem: item chưa ACCEPTED không được xếp sprint / gắn version / rời TO DO / đổi sang
  * loại không ở Discovery được → ActionError. Trả true khi patch ghi các trường đó (item ACCEPTED): câu UPDATE phải kèm
@@ -194,13 +176,6 @@ async function assertDeliveryPatch(current: { intake: WorkItemIntake }, patch: U
   const blocker = deliveryWriteBlocker(current, delivery, nextType?.name);
   if (blocker) throw new ActionError(blocker);
   return deliveryWriteBlocker({ intake: "PROPOSED" }, delivery, nextType?.name) !== null;
-}
-
-async function assertProductId(productId: string | null | undefined): Promise<string | null | undefined> {
-  if (!productId) return productId;
-  const product = await db.product.findUnique({ where: { id: assertId(productId, "Sản phẩm") }, select: { id: true } });
-  if (!product) throw new ActionError("Sản phẩm không tồn tại");
-  return product.id;
 }
 
 export async function getWorkItems(filters?: {
@@ -361,146 +336,12 @@ async function logGoalUnlinked(workItemId: string, userId: string, goalId: strin
   revalidatePath(`/goals/${goalId}`);
 }
 
-export async function createWorkItem(data: {
-  title: string;
-  description?: string;
-  typeId?: string;
-  status?: string;
-  priority?: string;
-  points?: number;
-  parentId?: string;
-  assigneeId?: string;
-  /** Người phụ trách: không gửi → tự điền (src/lib/work-item-manager-model.ts), null → để trống. */
-  managerId?: string | null;
-  /** Bắt buộc (kiểm lúc chạy): item không thuộc space nào chỉ ADMIN xem được nên không cho tạo. */
-  spaceId?: string;
-  sprintId?: string;
-  estimate?: number;
-  deadline?: string;
-  /** Hạn (ngày giờ) — OGS-61: Date / ISO; có thì ô deadline lấy theo ngày GMT+7. */
-  deadlineAt?: string | Date | null;
-  startDate?: string;
-  endDate?: string;
-  productId?: string;
-  // CRM/Deal fields
-  dealValue?: number;
-  currency?: string;
-  probability?: number;
-  stageId?: string;
-  customerId?: string;
-  // Khai thác lead (Deal)
-  profit?: number | null;
-  leadSourceId?: string;
-  leadById?: string;
-  referrerName?: string | null;
-  leadDate?: string;
-  // Deal (OGS-60) — chỉ loại Deal; lossReason bắt buộc khi stage thuộc nhóm Lost (Cancel).
-  serviceCategoryId?: string | null;
-  channel?: "DIRECT" | "PMAX" | "" | null;
-  expectedCloseDate?: string | null;
-  followUpDate?: string | null;
-  nextAction?: string | null;
-  quoteUrl?: string | null;
-  quoteVersion?: string | null;
-  lossReason?: string | null;
-  nmvTarget?: number | null;
-  approvedBudget?: number | null;
-  measureFrom?: string | null;
-  measureTo?: string | null;
-}) {
+export async function createWorkItem(data: CreateWorkItemData) {
   const session = await requireAuth();
-  // goalId KHÔNG nhận ở đây: goal chỉ gắn với Epic qua setEpicGoal (kiểm quyền + ghi activity). reporter = người gọi.
-  // Luôn tạo thẳng vào Backlog (intake ACCEPTED); đề xuất ở Discovery đi qua proposeWorkItem.
-  const input = parseInput(createWorkItemSchema, withoutIntakeFields(data));
-  const spaceId = await assertSpaceAccess(session, input.spaceId, "create");
-  const title = normalizeWorkItemTitle(input.title);
-  const [typeId, parentId, sprintId, stageId, customerId, productId, assigneeId] = await Promise.all([
-    assertOptionalSameSpaceFk(spaceId, "workItemType", input.typeId),
-    assertOptionalSameSpaceFk(spaceId, "workItem", input.parentId, { visibleTo: session.user.id, label: "Item cha" }),
-    assertOptionalSameSpaceFk(spaceId, "sprint", input.sprintId),
-    assertOptionalSameSpaceFk(spaceId, "crmPipelineStage", input.stageId),
-    assertOptionalSameSpaceFk(spaceId, "crmCustomer", input.customerId),
-    assertProductId(input.productId),
-    assertOptionalSpaceMemberUser(spaceId, input.assigneeId, "Người được giao"),
-  ]);
-  const typeName = await typeNameOf(typeId);
-  const managerId = await managerForCreate(session, {
-    spaceId,
-    typeName,
-    assigneeId: assigneeId ?? null,
-    parentId: parentId ?? null,
-    explicit: input.managerId,
-  });
-  // Deal (OGS-60): stage mặc định Pitching, luật lý do mất, người phụ trách deal; mã DEAL cấp trong transaction bên dưới.
-  const deal = await dealCreatePlan(db, { spaceId, isDeal: typeName === "Deal", input, stageId: stageId ?? null, assigneeId: assigneeId ?? null });
-  const itemStageId = deal ? deal.stageId : (stageId ?? null);
-  const lead = await dealLeadDefaults(session, spaceId, typeId ?? null, customerId ?? null, input);
-  // Bot (route agent) tạo việc con của Epic dự án → việc PO đề xuất, chờ người duyệt (lib/projects/plan-item.ts). Ghi cùng lúc tạo để
-  // Agent Dev không kịp nhận việc chưa duyệt. Người tạo → null (việc người tạo không bao giờ bị plan chặn).
-  const planState = currentAgentUserId() !== undefined && parentId ? await botPlanStateUnder(parentId) : null;
-
-  const item = await db.$transaction(async (tx) => {
-    const taskNumber = await nextTaskNumber(tx, spaceId);
-    // backlogOrder không có unique → đọc 1 lần là đủ.
-    const maxOrder = await tx.workItem.aggregate({ _max: { backlogOrder: true } });
-    return tx.workItem.create({
-      data: {
-        title,
-        spaceId,
-        taskNumber,
-        backlogOrder: (maxOrder._max.backlogOrder ?? 0) + 1,
-        reporterId: session.user.id,
-        intake: "ACCEPTED",
-        description: input.description ?? null,
-        typeId: typeId ?? null,
-        status: input.status,
-        priority: input.priority,
-        points: input.points,
-        parentId: parentId ?? null,
-        assigneeId: assigneeId ?? null,
-        managerId,
-        sprintId: sprintId ?? null,
-        estimate: input.estimate ?? null,
-        deadline: input.deadline ?? null,
-        // OGS-61: "Hạn (ngày giờ)" ghi luôn ô ngày cũ (ngày GMT+7).
-        ...deadlineWrite(null, { deadline: input.deadline, deadlineAt: input.deadlineAt }),
-        startDate: input.startDate ?? null,
-        endDate: input.endDate ?? null,
-        productId: productId ?? null,
-        dealValue: input.dealValue ?? null,
-        currency: input.currency ?? null,
-        probability: input.probability ?? null,
-        stageId: itemStageId,
-        customerId: customerId ?? null,
-        ...lead,
-        ...(deal ? { ...deal.data, dealCode: await nextDealCode(tx, spaceId) } : {}),
-        planState,
-      },
-    });
-  });
-  if (lead.leadDate && itemStageId) await syncLeadMilestones(item.id, itemStageId);
-
-  if (typeId) await applyTypeDefaults(session, item.id, spaceId, typeId, { title, description: input.description ?? null, assigneeId: assigneeId ?? null });
-
-  // Fire events for new work item
-  const enterprise = await import("@/lib/enterprise-engine");
-  await Promise.all([
-    enterprise.runAutomation("work_item_created", spaceId, item.id, {
-      status: item.status, priority: item.priority, typeId: item.typeId,
-    }).catch(() => {}),
-    enterprise.handleSlaStatusChange(item.id, item.status, spaceId, item.typeId, item.priority).catch(() => {}),
-    enterprise.emitNotifications("item_created", spaceId, item.id, {
-      actorId: session.user.id,
-      assigneeId: item.assigneeId,
-      reporterId: item.reporterId,
-      title: `New work item: ${item.title}`,
-      summary: item.title,
-    }).catch(() => {}),
-  ]);
-
-  revalidatePath("/backlog");
-  if (parentId) revalidatePath(`/work-items/${parentId}`);
-  revalidatePath(`/spaces/${spaceId}`);
+  // Kiểm (chỉ đọc) → ghi trong 1 transaction → automation / thông báo. Tách bước: src/lib/work-item-create.ts (OGS-65).
+  const plan = await planWorkItemCreate(session, data);
+  const item = await db.$transaction((tx) => writeWorkItem(tx, plan));
+  await finishWorkItemCreate(plan, item);
   return item;
 }
 
@@ -526,99 +367,6 @@ async function planStateForMove(
 }
 
 /** plan_state cho việc bot tạo dưới `parentId`: de-xuat khi cha là Epic gắn dự án, còn lại null. */
-async function botPlanStateUnder(parentId: string): Promise<string | null> {
-  return botCreatedPlanState((await db.spaceProjectEpic.count({ where: { workItemId: parentId } })) > 0);
-}
-
-async function typeNameOf(typeId: string | null | undefined): Promise<string | null> {
-  if (!typeId) return null;
-  return (await db.workItemType.findUnique({ where: { id: typeId }, select: { name: true } }))?.name ?? null;
-}
-
-type DealLeadFields = Partial<{
-  profit: number | null; leadSourceId: string | null; leadById: string;
-  referrerName: string | null; leadDate: Date; startDate: Date;
-}>;
-
-/**
- * Deal (loại "Deal"): field khai thác lead — mặc định Start Date = Ngày nhận lead = hôm nay, Người mang lead về = người tạo,
- * Nguồn lead lấy từ khách (docs/specs/CRM-lead-dashboard.md 6.5). Loại khác → không ghi gì.
- */
-async function dealLeadDefaults(
-  session: AuthSession,
-  spaceId: string,
-  typeId: string | null,
-  customerId: string | null,
-  input: { profit?: number | null; leadSourceId?: string | null; leadById?: string | null; referrerName?: string | null; leadDate?: Date | null; startDate?: Date | null },
-): Promise<DealLeadFields> {
-  if (!typeId) return {};
-  const type = await db.workItemType.findUnique({ where: { id: typeId }, select: { name: true } });
-  if (type?.name !== "Deal") return {};
-  const [leadSourceId, leadById, customer] = await Promise.all([
-    assertOptionalSameSpaceFk(spaceId, "crmLeadSource", input.leadSourceId),
-    assertOptionalSpaceMemberUser(spaceId, input.leadById, "Người mang lead về"),
-    customerId ? db.crmCustomer.findUnique({ where: { id: customerId }, select: { leadSourceId: true } }) : null,
-  ]);
-  // Start Date thay "Ngày nhận lead" (T.10-03): 2 cột luôn cùng ngày, mặc định hôm nay.
-  const startDate = input.startDate ?? input.leadDate ?? vnDateFromYMD(vnToday());
-  return {
-    profit: input.profit ?? null,
-    leadSourceId: leadSourceId ?? customer?.leadSourceId ?? null,
-    leadById: leadById ?? session.user.id,
-    referrerName: input.referrerName?.trim() || null,
-    leadDate: startDate,
-    startDate,
-  };
-}
-
-/** Sau khi tạo: giá trị mặc định của custom field theo loại + bản ghi Bug cho item loại Bug. */
-async function applyTypeDefaults(
-  session: AuthSession,
-  workItemId: string,
-  spaceId: string,
-  typeId: string,
-  fields: { title: string; description: string | null; assigneeId: string | null },
-) {
-  const applicableCustomFields = await db.customField.findMany({
-    where: {
-      spaceId,
-      entity: "work_item",
-      defaultValue: { not: null },
-      OR: [
-        { workItemTypes: { none: {} } },
-        { workItemTypes: { some: { workItemTypeId: typeId } } },
-      ],
-    },
-    select: { id: true, defaultValue: true },
-  });
-  if (applicableCustomFields.length > 0) {
-    await db.customFieldValue.createMany({
-      data: applicableCustomFields
-        .filter((f) => f.defaultValue != null)
-        .map((f) => ({ customFieldId: f.id, workItemId, value: f.defaultValue as string })),
-      skipDuplicates: true,
-    });
-  }
-
-  // If type is "Bug", auto-create a linked Bug record
-  const workItemType = await db.workItemType.findUnique({ where: { id: typeId }, select: { name: true } });
-  if (!isBugWorkItemTypeName(workItemType?.name)) return;
-  await db.bug.create({
-    data: {
-      title: fields.title,
-      description: fields.description ?? "",
-      environment: "BETA",
-      severity: "MAJOR",
-      status: "NEW",
-      spaceId,
-      workItemId,
-      reporterId: session.user.id,
-      assigneeId: fields.assigneeId,
-    },
-  });
-  revalidatePath(`/spaces/${spaceId}/bugs`);
-}
-
 /** Cột @db.Date → "YYYY-MM-DD" cho activity log (so sánh / hiển thị ổn định); giá trị khác → chuỗi. */
 function activityValue(value: unknown): string {
   if (value === null || value === undefined) return "";

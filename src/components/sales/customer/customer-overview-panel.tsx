@@ -20,8 +20,8 @@ import { DUE_SOON_DAYS, formatDeadline } from "@/lib/crm/customer-work-model";
 export type Loaded<T> = { ok: true; value: T } | { ok: false };
 
 const INTERACTION_LABEL: Record<string, string> = {
-  CALL: "Gọi điện",
-  MEETING: "Gặp mặt",
+  CALL: "Gọi",
+  MEETING: "Họp",
   EMAIL: "Email",
   MESSAGE: "Nhắn tin",
   VISIT: "Ghé thăm",

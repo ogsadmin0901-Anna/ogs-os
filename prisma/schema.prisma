@@ -4046,6 +4046,16 @@ model CustomerActivity {
   followUpById String?              @db.VarChar(30)
   followUpBy   User?                @relation("CustomerActivityAssignee", fields: [followUpById], references: [id], onDelete: SetNull)
   followUpDone Boolean              @default(false)
+  /// OGS-65: người tham gia — Json [{ kind: "user" | "contact" | "text", id?, name? }] (src/lib/crm/customer-activity-model.ts).
+  participants Json?
+  /// OGS-65: cam kết với khách.
+  commitment   String?              @db.VarChar(2000)
+  /// OGS-65: link tài liệu — Json [{ kind: MINUTES | BRIEF | QUOTE | OTHER, name, url, restricted }]. Tài liệu hạn chế che ở máy chủ
+  /// (chỉ người nhập, người tham gia là nhân viên OS, PIC của khách, quản trị space CRM xem được tên / link).
+  documents    Json?
+  /// OGS-65: task follow up (WorkItem.id, task chuẩn của OS — tạo mới hoặc gắn task có sẵn). Không khoá ngoại: task bị xoá thì tương
+  /// tác vẫn còn, màn hình ghi "Task không còn".
+  workItemId   String?              @db.VarChar(30)
   createdById  String               @db.VarChar(30)
   createdBy    User                 @relation("CustomerActivityCreatedBy", fields: [createdById], references: [id])
   createdAt    DateTime             @default(now()) @db.Timestamptz()
@@ -4053,6 +4063,7 @@ model CustomerActivity {
 
   @@index([customerId, occurredAt])
   @@index([spaceId, followUpAt])
+  @@index([workItemId])
   @@map("crm_customer_activity")
 }
 

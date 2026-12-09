@@ -7,13 +7,25 @@ import { securityLevelWhere } from "@/lib/permissions";
 import { assertSalesId, requireSales } from "@/lib/sales/access";
 import { formatVnd } from "@/lib/sales/money";
 import { ActionError } from "@/lib/action-error";
+import { requireAuth } from "@/lib/require-auth";
 import { changeFieldLabel, type ChangeNameMaps } from "@/components/sales/customer/customer-change-format";
+import {
+  activityTypeLabel,
+  parseInteractionFilter,
+  timelineQueryPlan,
+  timelineSource,
+  type InteractionFilter,
+  type TimelineSource,
+} from "@/lib/crm/customer-activity-model";
+import { ACTIVITY_EXTRA_SELECT, loadActivityExtras, type ActivityExtras } from "@/lib/crm/customer-activity-server";
 
 // Dòng thời gian hợp nhất của 1 khách (mới nhất trước): deal (tạo / đổi trạng thái…), bình luận deal + khách, hoạt động
 // chăm sóc, lịch sử đổi thông tin. Port từ arena src/actions/sales/orders-customer-timeline.ts — đơn hàng / phiếu thu /
 // ghi chú thu nợ đã bỏ cùng Bán hàng.
 // Mỗi nguồn lấy `limit + 1` dòng mới nhất → gộp, sắp xếp, cắt `limit` (đúng thứ tự, "Xem thêm" = tăng limit).
 // Deal (tạo, đổi trường, bình luận deal) theo security level — deal bị ẩn không lộ trên dòng thời gian.
+// OGS-65: lọc Tất cả / Họp / Gọi / Email / Ghi chú / Hệ thống (customer-activity-model.ts — chỉ truy vấn nguồn cần), nhãn nguồn
+// "Ghi tay" / "Hệ thống"; tương tác kèm người tham gia, cam kết, tài liệu (tài liệu hạn chế ĐÃ CHE ở máy chủ), task follow up.
 
 export type CustomerEventKind =
   | "deal_created"
@@ -24,9 +36,7 @@ export type CustomerEventKind =
   | "change";
 
 /** Bộ lọc dòng thời gian (chip trên trang khách) — lọc ở server, chỉ truy vấn nguồn cần thiết. */
-export type CustomerTimelineFilter = "all" | "activity" | "comment" | "deal" | "change";
-
-const TIMELINE_FILTERS: readonly CustomerTimelineFilter[] = ["all", "activity", "comment", "deal", "change"];
+export type CustomerTimelineFilter = InteractionFilter;
 
 export interface CustomerEventFollowUp {
   /** "YYYY-MM-DD" */
@@ -55,19 +65,15 @@ export interface CustomerEvent {
   href: string | null;
   /** Mục đã huỷ → gạch ngang (giữ cho UI; CRM lõi không có mục nào huỷ). */
   struck: boolean;
+  /** Ghi tay (tương tác, bình luận) / Hệ thống (deal, đổi thông tin). */
+  source: TimelineSource;
+  /** Tương tác: người tham gia, cam kết, tài liệu (đã che), task follow up. */
+  extras?: ActivityExtras | null;
 }
 
 const MAX_LIMIT = 300;
 const DEAL_TRACKED_FIELDS = ["status", "stageId", "assigneeId", "title", "deadline"];
 const STATUS_LABEL: Record<string, string> = { TODO: "Đang mở", IN_PROGRESS: "Đang xử lý", DONE: "Thắng" };
-const ACTIVITY_LABEL: Record<string, string> = {
-  CALL: "Gọi điện",
-  MEETING: "Gặp mặt",
-  EMAIL: "Email",
-  MESSAGE: "Nhắn tin",
-  VISIT: "Ghé thăm",
-  NOTE: "Ghi chú",
-};
 // Nhãn trường dùng chung với tab lịch sử của trang khách (customer-change-format) — tránh 2 bảng nhãn lệch nhau,
 // trường mới (Stage, Nhóm khách, Product line…) không bị lộ tên kỹ thuật trên dòng thời gian.
 const NO_NAME_MAPS: ChangeNameMaps = { people: new Map(), fields: new Map() };
@@ -106,40 +112,40 @@ export async function getCustomerTimeline(
   const dealWhere: Prisma.WorkItemWhereInput = {
     AND: [{ spaceId: sid, customerId: id, workItemType: { name: "Deal" } }, securityLevelWhere(access.userId)],
   };
-  const f: CustomerTimelineFilter = TIMELINE_FILTERS.includes(filter) ? filter : "all";
-  const want = (...groups: CustomerTimelineFilter[]) => f === "all" || groups.includes(f);
+  const plan = timelineQueryPlan(parseInteractionFilter(filter));
   const none = Promise.resolve([] as never[]);
   const dealSel = { id: true, title: true, taskNumber: true, space: { select: { key: true } } } as const;
 
   const [deals, dealActs, dealComments, custComments, activities, changes] =
     await Promise.all([
-      !want("deal") ? none : db.workItem.findMany({
+      !plan.deals ? none : db.workItem.findMany({
         where: dealWhere,
         select: { ...dealSel, dealValue: true, createdAt: true, reporter: { select: { name: true, avatarUrl: true } } },
         orderBy: { createdAt: "desc" },
         take,
       }),
-      !want("deal") ? none : db.taskActivity.findMany({
+      !plan.deals ? none : db.taskActivity.findMany({
         where: { workItem: dealWhere, field: { in: DEAL_TRACKED_FIELDS } },
         select: { id: true, field: true, oldValue: true, newValue: true, createdAt: true, user: { select: { name: true, avatarUrl: true } }, workItem: { select: dealSel } },
         orderBy: { createdAt: "desc" },
         take,
       }),
-      !want("deal", "comment") ? none : db.comment.findMany({
+      !plan.dealComments ? none : db.comment.findMany({
         where: { workItem: dealWhere },
         select: { id: true, content: true, createdAt: true, author: { select: { name: true, avatarUrl: true } }, workItem: { select: dealSel } },
         orderBy: { createdAt: "desc" },
         take,
       }),
-      !want("comment") ? none : db.comment.findMany({
+      !plan.comments ? none : db.comment.findMany({
         where: { customerId: id },
         select: { id: true, content: true, createdAt: true, author: { select: { name: true, avatarUrl: true } } },
         orderBy: { createdAt: "desc" },
         take,
       }),
-      !want("activity") ? none : db.customerActivity.findMany({
-        where: { customerId: id },
+      !plan.activityTypes ? none : db.customerActivity.findMany({
+        where: { customerId: id, ...(plan.activityTypes.length ? { type: { in: plan.activityTypes } } : {}) },
         select: {
+          ...ACTIVITY_EXTRA_SELECT,
           id: true,
           type: true,
           title: true,
@@ -154,7 +160,7 @@ export async function getCustomerTimeline(
         orderBy: { occurredAt: "desc" },
         take,
       }),
-      !want("change") ? none : db.customerChangeLog.findMany({
+      !plan.changes ? none : db.customerChangeLog.findMany({
         // OGS-59: dòng đổi 3 trường hoá đơn chỉ người có "customer.billing.view" thấy.
         where: changeLogWhere(id, access.hasSpace("customer.billing.view")),
         select: { id: true, field: true, oldValue: true, newValue: true, createdAt: true, user: { select: { name: true, avatarUrl: true } } },
@@ -187,8 +193,11 @@ export async function getCustomerTimeline(
   const dealName = (d: { id: string; title: string; taskNumber: number | null; space: { key: string } | null }) =>
     d.taskNumber && d.space ? `${d.space.key}-${d.taskNumber} ${d.title}` : d.title;
   const events: CustomerEvent[] = [];
-  const push = (e: Omit<CustomerEvent, "detail" | "amount" | "href" | "struck"> & Partial<CustomerEvent>) =>
-    events.push({ detail: null, amount: null, href: null, struck: false, ...e });
+  const push = (e: Omit<CustomerEvent, "detail" | "amount" | "href" | "struck" | "source"> & Partial<CustomerEvent>) =>
+    events.push({ detail: null, amount: null, href: null, struck: false, source: timelineSource(e.kind), ...e });
+  const extras = activities.length
+    ? await loadActivityExtras({ session: await requireAuth(), userId: access.userId, isSpaceAdmin: access.hasSpace("space.manage") }, activities)
+    : new Map<string, ActivityExtras>();
 
   for (const d of deals) {
     push({ key: `deal-${d.id}`, kind: "deal_created", at: d.createdAt.toISOString(), actor: d.reporter?.name ?? null, actorAvatarUrl: d.reporter?.avatarUrl ?? null, title: `Tạo deal ${dealName(d)}`, detail: d.dealValue ? `Giá trị dự kiến ${formatVnd(d.dealValue)}` : null, href: dealHref(d.id) });
@@ -221,11 +230,12 @@ export async function getCustomerTimeline(
       at: a.occurredAt.toISOString(),
       actor: a.createdBy.name,
       actorAvatarUrl: a.createdBy.avatarUrl,
-      title: `${ACTIVITY_LABEL[a.type] ?? a.type}${a.title ? `: ${a.title}` : ""}`,
+      title: `${activityTypeLabel(a.type)}${a.title ? `: ${a.title}` : ""}`,
       detail: a.note,
       followUp: a.followUpAt
         ? { at: a.followUpAt.toISOString().slice(0, 10), note: a.followUpNote, by: a.followUpBy?.name ?? null, done: a.followUpDone }
         : null,
+      extras: extras.get(a.id) ?? null,
     });
   }
   for (const c of changes) {

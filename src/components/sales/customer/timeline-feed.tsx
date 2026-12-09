@@ -5,11 +5,13 @@ import Link from "next/link";
 import type { CustomerEvent } from "@/actions/crm-customer-timeline";
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { Avatar } from "@/components/sales/customer/customer-ui";
+import { ActivityExtrasView, SourceBadge } from "@/components/sales/customer/customer-activity-extras";
 import { dayLabel, dueState, eventMeta, isTodoEvent, timeOf, vnYmd, type EventMeta } from "@/components/sales/customer/timeline-meta";
 
 // Lịch sử trên Dòng thời gian (kiểu Bitrix24): đường dọc + icon tròn màu theo loại, nhóm theo ngày ("Hôm nay",
 // "Hôm qua", "Thứ 3, 14/10/2026"); mỗi sự kiện 1 thẻ gọn (người làm, giờ, nội dung, link chứng từ, số tiền bên phải).
-// Đổi thông tin / đổi trạng thái deal: dòng gọn không thẻ (đỡ nhiễu).
+// Đổi thông tin / đổi trạng thái deal: dòng gọn không thẻ (đỡ nhiễu). OGS-65: mỗi dòng có nhãn "Ghi tay" / "Hệ thống"; tương tác hiện
+// người tham gia, cam kết, link tài liệu (đã che tài liệu hạn chế ở máy chủ), task follow up.
 
 interface TimelineFeedProps {
   items: CustomerEvent[];
@@ -25,7 +27,7 @@ const DUE_TONE = {
   later: "border-slate-200 bg-slate-50 text-slate-700",
 } as const;
 
-/** Bỏ tiền tố trùng nhãn loại: "Gọi điện: Hỏi thăm" → "Hỏi thăm"; "Bình luận deal SALES-1 …" → "SALES-1 …". */
+/** Bỏ tiền tố trùng nhãn loại: "Gọi: Hỏi thăm" → "Hỏi thăm"; "Bình luận deal SALES-1 …" → "SALES-1 …". */
 function shortTitle(e: CustomerEvent, meta: EventMeta): string | null {
   const t = e.title;
   if (t === meta.label || (e.kind === "comment" && t === "Bình luận")) return null;
@@ -106,6 +108,7 @@ function FeedItem({ event: e, today, mentionRe }: { event: CustomerEvent; today:
           <Icon name={meta.icon} size={11} strokeWidth={2} />
         </span>
         <p className="min-w-0 flex-1 pl-1.5 pt-0.5 text-[12px] leading-5 text-slate-600">
+          <SourceBadge source={e.source} />{" "}
           {e.kind === "deal_change" ? (
             <>
               {e.href ? <Link href={e.href} className={`font-semibold text-slate-700 ${linkCls}`}>{e.title.replace(/^Deal /, "")}</Link> : <span className="font-semibold text-slate-700">{e.title}</span>}
@@ -130,6 +133,7 @@ function FeedItem({ event: e, today, mentionRe }: { event: CustomerEvent; today:
         <header className="flex items-center gap-2 text-[12px]">
           <span className={`font-semibold uppercase tracking-wide ${meta.text} text-[11px]`}>{meta.label}</span>
           <span className="text-slate-500">· {timeOf(e.at)}</span>
+          <SourceBadge source={e.source} />
           {e.actor && (
             <span className="ml-auto flex min-w-0 items-center gap-1.5 text-slate-600">
               <Avatar name={e.actor} avatarUrl={e.actorAvatarUrl} size={18} />
@@ -147,6 +151,7 @@ function FeedItem({ event: e, today, mentionRe }: { event: CustomerEvent; today:
             {isComment ? withMentions(e.detail, mentionRe) : e.detail}
           </p>
         )}
+        <ActivityExtrasView extras={e.extras} />
         {e.followUp && <FollowUpChip followUp={e.followUp} today={today} todo={todo} />}
       </article>
     </li>

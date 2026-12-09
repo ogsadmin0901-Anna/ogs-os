@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { CustomerActivityType } from "@prisma/client";
 import {
-  createCustomerActivity,
   deleteCustomerActivity,
   getCustomerActivities,
   updateCustomerActivity,
@@ -14,7 +13,10 @@ import {
 } from "@/actions/crm-customer-activities";
 import { CustomSelect } from "@/components/custom-select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { ACTIVITY_TYPES, ActivityForm, ActivityIcon, draftFrom, draftToInput, type ActivityDraft } from "@/components/sales/customer/customer-activity-form";
+import { ACTIVITY_TYPES, ActivityForm, ActivityIcon, draftFrom, draftToInput } from "@/components/sales/customer/customer-activity-form";
+import { ActivityExtrasView } from "@/components/sales/customer/customer-activity-extras";
+import { InteractionDialog } from "@/components/sales/customer/customer-interaction-dialog";
+import { isInteractionType } from "@/lib/crm/customer-activity-model";
 import { formatVnDate } from "@/components/sales/customer/customer-format";
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { Avatar, BTN_OUTLINE, BTN_SOLID, CARD, FOCUS_RING } from "@/components/sales/customer/customer-ui";
@@ -22,11 +24,12 @@ import { TODO_TITLE, activityMeta, dueState, timeOf } from "@/components/sales/c
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { actionErrorMessage } from "@/lib/action-error";
 
-// Tab "Hoạt động" của khách: lọc theo loại (gọi, gặp, email…) + trạng thái việc tiếp theo (còn mở / quá hạn /
-// đã xong) — lọc ở server; ghi hoạt động mới; danh sách theo ngày, sửa / xoá (người tạo hoặc Admin), tick việc
-// tiếp theo (thêm người được giao).
+// Tab "Hoạt động" của khách: lọc theo loại (họp, gọi, email, ghi chú) + trạng thái việc tiếp theo (còn mở / quá hạn /
+// đã xong) — lọc ở server; "Thêm tương tác" (hộp thoại — OGS-65); danh sách theo ngày, sửa / xoá (người tạo hoặc Admin), tick việc
+// tiếp theo (thêm người được giao). Mỗi dòng hiện người tham gia, cam kết, tài liệu (đã che ở máy chủ), task follow up.
 
 interface CustomerActivitiesProps {
+  spaceId: string;
   customerId: string;
   deals: { id: string; label: string }[];
   members: { id: string; name: string; avatarUrl?: string | null }[];
@@ -49,7 +52,7 @@ const FOLLOW_UP_OPTIONS: { value: "" | CustomerFollowUpFilter; label: string }[]
 
 const isTodoOnly = (it: CustomerActivityItem) => it.type === "NOTE" && it.title === TODO_TITLE && !it.note;
 
-export function CustomerActivities({ customerId, deals, members, meId, today, openNew, canWrite }: CustomerActivitiesProps) {
+export function CustomerActivities({ spaceId, customerId, deals, members, meId, today, openNew, canWrite }: CustomerActivitiesProps) {
   const router = useRouter();
   const [items, setItems] = useState<CustomerActivityItem[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -58,7 +61,6 @@ export function CustomerActivities({ customerId, deals, members, meId, today, op
   const [followUp, setFollowUp] = useState<"" | CustomerFollowUpFilter>("");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(!!openNew && canWrite);
-  const [formKey, setFormKey] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<CustomerActivityItem | null>(null);
   const [saving, setSaving] = useState(false);
@@ -89,22 +91,12 @@ export function CustomerActivities({ customerId, deals, members, meId, today, op
     }
   }
 
-  async function create(d: ActivityDraft) {
-    setSaving(true);
-    try {
-      const created = await createCustomerActivity({ customerId, ...draftToInput(d) });
-      const matches = (!type || created.type === type) && !followUp;
-      if (matches) setItems((prev) => [created, ...(prev ?? [])].sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1)));
-      if (matches) setTotal((t) => t + 1);
-      setFormKey((k) => k + 1);
-      setShowForm(false);
-      toast.success("Đã ghi hoạt động");
-      router.refresh();
-    } catch (e) {
-      toast.error(err(e, "Không lưu được hoạt động"));
-    } finally {
-      setSaving(false);
-    }
+  function onCreated(created: CustomerActivityItem) {
+    const matches = (!type || created.type === type) && !followUp;
+    if (matches) setItems((prev) => [created, ...(prev ?? [])].sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1)));
+    if (matches) setTotal((t) => t + 1);
+    setShowForm(false);
+    router.refresh();
   }
 
   async function update(id: string, patch: Record<string, unknown>, ok?: string) {
@@ -149,7 +141,7 @@ export function CustomerActivities({ customerId, deals, members, meId, today, op
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo loại hoạt động">
           <FilterChip active={!type} onClick={() => setType("")}>Tất cả</FilterChip>
-          {ACTIVITY_TYPES.map((t) => (
+          {ACTIVITY_TYPES.filter((t) => isInteractionType(t.value)).map((t) => (
             <FilterChip key={t.value} active={type === t.value} onClick={() => setType(type === t.value ? "" : t.value)}>
               <ActivityIcon type={t.value} size={12} />
               {t.label}
@@ -161,26 +153,13 @@ export function CustomerActivities({ customerId, deals, members, meId, today, op
         </div>
         {!showForm && canWrite && (
           <button type="button" onClick={() => setShowForm(true)} className={`${BTN_SOLID} ml-auto`}>
-            <Icon name="plus" size={14} strokeWidth={2.2} /> Ghi hoạt động
+            <Icon name="plus" size={14} strokeWidth={2.2} /> Thêm tương tác
           </button>
         )}
       </div>
 
       {showForm && (
-        <section className={`${CARD} p-4`}>
-          <h2 className="mb-3 text-[13px] font-semibold text-slate-800">Ghi hoạt động</h2>
-          <ActivityForm
-            key={formKey}
-            initial={draftFrom(null, meId)}
-            deals={deals}
-            members={members}
-            submitLabel="Lưu hoạt động"
-            saving={saving}
-            onSubmit={create}
-            onCancel={() => setShowForm(false)}
-            autoFocus
-          />
-        </section>
+        <InteractionDialog spaceId={spaceId} customerId={customerId} meId={meId} members={members} deals={deals} onClose={() => setShowForm(false)} onSaved={onCreated} />
       )}
 
       {loadError ? (
@@ -196,7 +175,7 @@ export function CustomerActivities({ customerId, deals, members, meId, today, op
           {filtered ? (
             <button type="button" className={BTN_OUTLINE} onClick={() => { setType(""); setFollowUp(""); }}>Xoá bộ lọc</button>
           ) : (
-            !showForm && canWrite && <button type="button" className={BTN_OUTLINE} onClick={() => setShowForm(true)}>Ghi hoạt động đầu tiên</button>
+            !showForm && canWrite && <button type="button" className={BTN_OUTLINE} onClick={() => setShowForm(true)}>Thêm tương tác đầu tiên</button>
           )}
         </div>
       ) : (
@@ -209,7 +188,10 @@ export function CustomerActivities({ customerId, deals, members, meId, today, op
                   editingId === it.id ? (
                     <li key={it.id} className="p-4">
                       <ActivityForm
-                        initial={draftFrom(it, meId)}
+                        spaceId={spaceId}
+                        customerId={customerId}
+                        hasTask={!!it.task && it.task.state !== "gone"}
+                        initial={draftFrom(it, meId, spaceId)}
                         deals={deals}
                         members={members}
                         submitLabel="Lưu thay đổi"
@@ -312,6 +294,7 @@ function ActivityRow({
           {item.title && !todoOnly && <span className="font-semibold">: {item.title}</span>}
         </p>
         {item.note && <p className="mt-0.5 whitespace-pre-line break-words text-[13px] text-slate-700">{item.note}</p>}
+        <ActivityExtrasView extras={item} />
         <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12px] text-slate-500">
           <UserCardTrigger userId={item.createdBy.id} name={item.createdBy.name} className="inline-flex min-w-0 items-center gap-1.5">
             <Avatar name={item.createdBy.name} avatarUrl={item.createdBy.avatarUrl} size={16} />

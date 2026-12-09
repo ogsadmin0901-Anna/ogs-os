@@ -1,0 +1,144 @@
+import "server-only";
+import type { Prisma, WorkItem } from "@prisma/client";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { ActionError } from "@/lib/action-error";
+import { isId, loadVisibleWorkItem } from "@/lib/authz";
+import type { AuthSession } from "@/lib/require-auth";
+import { parseInput } from "@/lib/validations/goal";
+import { loadProjectAccess } from "@/lib/projects/project-access";
+import { quickCreateDescription, quickCreateTypes } from "@/lib/quick-create/quick-create-model";
+import { LINK_NOT_FOUND, taskCode } from "@/lib/crm/customer-work-model";
+import { finishWorkItemCreate, planWorkItemCreate, writeWorkItem, type WorkItemCreatePlan } from "@/lib/work-item-create";
+
+// Tạo / gắn task chuẩn cho 1 khách CRM (OGS-61, OGS-65) — dùng chung cho tab "Dự án & Việc" (createCustomerTask) và follow up của
+// tương tác (createCustomerActivity). Tách 3 bước như src/lib/work-item-create.ts để tạo task + dòng nối khách ↔ task (+ tương tác)
+// nằm CÙNG MỘT GIAO DỊCH: kiểm quyền (space gốc, loại việc, Epic thuộc dự án đã gắn khách, người làm là thành viên) xong mới ghi.
+// Server-only, KHÔNG "use server".
+
+type Tx = Prisma.TransactionClient;
+
+/** Task người gọi xem được — không có / không xem được → "Không tìm thấy" (không lộ task có thật). */
+export async function visibleTaskId(session: AuthSession, workItemId: unknown): Promise<string> {
+  if (!isId(workItemId)) throw new ActionError(LINK_NOT_FOUND);
+  try {
+    const item = await loadVisibleWorkItem(session, workItemId);
+    if (!item.spaceId) throw new ActionError(LINK_NOT_FOUND);
+    return item.id;
+  } catch (err) {
+    if (err instanceof ActionError) throw new ActionError(LINK_NOT_FOUND);
+    throw err;
+  }
+}
+
+/** Dự án người gọi xem được — không có / không xem được → "Không tìm thấy". */
+export async function visibleProject(session: AuthSession, projectId: unknown) {
+  if (!isId(projectId)) throw new ActionError(LINK_NOT_FOUND);
+  try {
+    return await loadProjectAccess(session, projectId);
+  } catch (err) {
+    if (err instanceof ActionError) throw new ActionError(LINK_NOT_FOUND);
+    throw err;
+  }
+}
+
+export const customerTaskSchema = z.strictObject({
+  typeId: z.string().min(1).max(64),
+  title: z.string().trim().min(1, "nhập tên task"),
+  description: z.string().max(1_000_000).optional(),
+  assigneeId: z.string().min(1).max(64).optional(),
+  /** Có dự án → task vào space của dự án, dưới Epic `epicId` (bắt buộc). Không có → `targetSpaceId` (người chọn). */
+  projectId: z.string().min(1).max(64).optional(),
+  epicId: z.string().min(1).max(64).optional(),
+  targetSpaceId: z.string().min(1).max(64).optional(),
+  /** "Hạn (ngày giờ)" ISO. */
+  deadlineAt: z.string().max(40).optional(),
+});
+
+export const TYPE_DENIED = "Space này không có loại User Story / Task — chọn space khác";
+export const PROJECT_NOT_LINKED = "Dự án chưa gắn khách này — gắn dự án trước rồi tạo task";
+export const EPIC_REQUIRED = "Chọn nhóm việc (Epic) của dự án";
+export const EPIC_NOT_IN_PROJECT = "Nhóm việc (Epic) không thuộc dự án đã chọn";
+export const SPACE_REQUIRED = "Chọn space để lưu task";
+export const FOLLOW_UP_ASSIGNEE_REQUIRED = "Chọn PIC (người làm) cho task follow up";
+export const FOLLOW_UP_DEADLINE_REQUIRED = "Chọn hạn cho task follow up";
+
+export interface CustomerTaskPlan {
+  readonly work: WorkItemCreatePlan;
+  readonly customerId: string;
+  readonly userId: string;
+}
+
+/**
+ * Bước kiểm (chỉ đọc DB): dự án phải đã gắn khách, Epic thuộc dự án, space có loại User Story / Task, quyền tạo ở space gốc,
+ * người làm là thành viên space đó (planWorkItemCreate). `followUp` = task follow up của tương tác: bắt buộc PIC và Hạn.
+ */
+export async function planCustomerTask(
+  session: AuthSession,
+  customerId: string,
+  input: unknown,
+  opts: { followUp?: boolean } = {},
+): Promise<CustomerTaskPlan> {
+  const data = parseInput(customerTaskSchema, input);
+  if (opts.followUp && !data.assigneeId) throw new ActionError(FOLLOW_UP_ASSIGNEE_REQUIRED);
+  if (opts.followUp && !data.deadlineAt) throw new ActionError(FOLLOW_UP_DEADLINE_REQUIRED);
+
+  let targetSpaceId: string;
+  let parentId: string | undefined;
+  if (data.projectId) {
+    const { project } = await visibleProject(session, data.projectId);
+    const linked = await db.crmCustomerProject.findUnique({
+      where: { customerId_projectId: { customerId, projectId: project.id } },
+      select: { projectId: true },
+    });
+    if (!linked) throw new ActionError(PROJECT_NOT_LINKED);
+    if (!data.epicId) throw new ActionError(EPIC_REQUIRED);
+    const epic = await db.spaceProjectEpic.findFirst({ where: { workItemId: data.epicId, projectId: project.id }, select: { workItemId: true } });
+    if (!epic) throw new ActionError(EPIC_NOT_IN_PROJECT);
+    targetSpaceId = project.spaceId;
+    parentId = epic.workItemId;
+  } else {
+    if (!data.targetSpaceId) throw new ActionError(SPACE_REQUIRED);
+    targetSpaceId = data.targetSpaceId;
+  }
+
+  const type = await db.workItemType.findFirst({ where: { id: data.typeId, spaceId: targetSpaceId }, select: { name: true } });
+  if (!type || quickCreateTypes([{ id: data.typeId, name: type.name }]).length === 0) throw new ActionError(TYPE_DENIED);
+
+  let deadlineAt: Date | undefined;
+  if (data.deadlineAt) {
+    deadlineAt = new Date(data.deadlineAt);
+    if (Number.isNaN(deadlineAt.getTime())) throw new ActionError("Hạn không hợp lệ");
+  }
+
+  // planWorkItemCreate: kiểm quyền tạo ở space gốc, Epic cùng space + xem được, người làm là thành viên.
+  const work = await planWorkItemCreate(session, {
+    spaceId: targetSpaceId,
+    typeId: data.typeId,
+    title: data.title,
+    description: quickCreateDescription(data.description),
+    assigneeId: data.assigneeId,
+    parentId,
+    deadlineAt,
+  });
+  return { work, customerId, userId: session.user.id };
+}
+
+/** Bước ghi (trong transaction của nơi gọi): task + dòng nối khách ↔ task. */
+export async function writeCustomerTask(tx: Tx, plan: CustomerTaskPlan): Promise<WorkItem> {
+  const item = await writeWorkItem(tx, plan.work);
+  await tx.crmCustomerWorkItem.create({ data: { customerId: plan.customerId, workItemId: item.id, createdById: plan.userId } });
+  return item;
+}
+
+/** Sau khi giao dịch xong: automation / thông báo trong OS của task, trả mã task. */
+export async function finishCustomerTask(plan: CustomerTaskPlan, item: WorkItem): Promise<{ id: string; code: string; spaceId: string }> {
+  await finishWorkItemCreate(plan.work, item);
+  const space = await db.space.findUnique({ where: { id: plan.work.spaceId }, select: { key: true } });
+  return { id: item.id, code: taskCode(space?.key, item.taskNumber), spaceId: plan.work.spaceId };
+}
+
+/** Gắn task có sẵn vào khách trong transaction — đã gắn thì giữ nguyên (không lỗi). */
+export async function linkCustomerTaskTx(tx: Tx, customerId: string, workItemId: string, userId: string): Promise<void> {
+  await tx.crmCustomerWorkItem.createMany({ data: [{ customerId, workItemId, createdById: userId }], skipDuplicates: true });
+}

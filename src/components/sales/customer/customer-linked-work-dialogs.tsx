@@ -4,43 +4,40 @@
 // (form chuẩn như nút "Tạo việc": loại User Story / Task, tên, mô tả, người làm + điền sẵn khách / dự án + Hạn ngày giờ GMT+7).
 // Hộp thoại createPortal ra document.body, Esc / nút X đóng (không đóng khi đang lưu).
 
-import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { LoaderCircle, Search, X } from "lucide-react";
 import { toast } from "sonner";
-import { CustomSelect } from "@/components/custom-select";
-import { RichTextEditor } from "@/components/rich-text-editor";
-import { EmptyOptionAvatar, personOptions } from "@/components/ui/person-option";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { BTN_OUTLINE, BTN_SOLID, FOCUS_RING } from "@/components/sales/customer/customer-styles";
+import {
+  CustomerTaskFields,
+  customerTaskDraftProblem,
+  customerTaskDraftToInput,
+  emptyCustomerTaskDraft,
+  TASK_INPUT as INPUT,
+  type CustomerTaskDraft,
+} from "@/components/sales/customer/customer-task-fields";
 import { taskStatusLabel, taskStatusTone } from "@/components/projects/project-ui";
 import {
   createCustomerTask,
   linkCustomerProject,
   linkCustomerTask,
-  listCustomerProjectEpics,
   searchCustomerLinkableProjects,
   searchCustomerLinkableTasks,
-  type CustomerProjectEpic,
   type CustomerWorkProject,
   type LinkableProject,
   type LinkableTask,
 } from "@/actions/crm-customer-work";
-import { listQuickCreateSpaceOptions, listQuickCreateSpaces, type QuickCreateSpaceOptions } from "@/actions/quick-create";
 import { actionErrorMessage } from "@/lib/action-error";
-import { ALREADY_LINKED, LINK_NOT_FOUND, parseVnDateTimeInput } from "@/lib/crm/customer-work-model";
-import { initialQuickCreateTypeId, quickCreateDescription, type QuickCreateSpace } from "@/lib/quick-create/quick-create-model";
-import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
+import { ALREADY_LINKED, LINK_NOT_FOUND } from "@/lib/crm/customer-work-model";
 import { cn } from "@/lib/utils";
 
-const INPUT =
-  "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 placeholder:text-slate-500 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60";
-const LABEL = "mb-1.5 block text-[13px] font-semibold text-slate-900";
 const SEARCH_DEBOUNCE_MS = 300;
 
 // ---------- Khung hộp thoại ----------
 
-function DialogShell({
+export function DialogShell({
   title,
   onClose,
   busy = false,
@@ -295,9 +292,6 @@ export function LinkProjectDialog({ spaceId, customerId, onClose, onLinked }: Li
 
 // ---------- Tạo task ----------
 
-const NO_PROJECT = "";
-type Loadable<T> = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; value: T };
-
 export function CreateCustomerTaskDialog({
   spaceId,
   customerId,
@@ -314,90 +308,11 @@ export function CreateCustomerTaskDialog({
   onClose: () => void;
   onCreated: (created: { id: string; code: string; spaceId: string }) => void;
 }) {
-  const nameId = useId();
-  const deadlineId = useId();
-  const projectLabelId = useId();
-  const epicLabelId = useId();
-  const spaceLabelId = useId();
-  const typeLabelId = useId();
-  const assigneeLabelId = useId();
-
-  const [spaces, setSpaces] = useState<Loadable<QuickCreateSpace[]>>({ status: "loading" });
-  const [projectId, setProjectId] = useState(NO_PROJECT);
-  const [epics, setEpics] = useState<{ projectId: string; state: Loadable<CustomerProjectEpic[]> } | null>(null);
-  const [epicId, setEpicId] = useState("");
-  const [pickedSpaceId, setPickedSpaceId] = useState("");
-  const [typeId, setTypeId] = useState("");
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [assigneeId, setAssigneeId] = useState("");
-  const [deadline, setDeadline] = useState("");
-  const [options, setOptions] = useState<{ spaceId: string; state: Loadable<QuickCreateSpaceOptions> } | null>(null);
+  const formId = `${useId()}-form`;
+  const [draft, setDraft] = useState<CustomerTaskDraft>(() => emptyCustomerTaskDraft());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    listQuickCreateSpaces()
-      .then((list) => alive && setSpaces({ status: "ready", value: list }))
-      .catch((err: unknown) => alive && setSpaces({ status: "error", message: actionErrorMessage(err, "Không tải được danh sách space — đóng hộp và thử lại") }));
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const project = projects.find((p) => p.id === projectId) ?? null;
-  const spaceList = useMemo(() => (spaces.status === "ready" ? spaces.value : []), [spaces]);
-  // Có dự án → task vào space của dự án; không → người dùng chọn space.
-  const targetSpaceId = project ? project.spaceId : pickedSpaceId;
-  const targetSpace = spaceList.find((s) => s.id === targetSpaceId) ?? null;
-  const projectSpaceDenied = !!project && spaces.status === "ready" && !targetSpace;
-
-  // Đổi space đích → chọn lại loại mặc định, nạp người làm của space đó.
-  useEffect(() => {
-    setTypeId(initialQuickCreateTypeId(targetSpace));
-    setAssigneeId("");
-    if (!targetSpace) return;
-    let alive = true;
-    const id = targetSpace.id;
-    setOptions({ spaceId: id, state: { status: "loading" } });
-    listQuickCreateSpaceOptions(id)
-      .then((value) => alive && setOptions({ spaceId: id, state: { status: "ready", value } }))
-      .catch((err: unknown) => alive && setOptions({ spaceId: id, state: { status: "error", message: actionErrorMessage(err) } }));
-    return () => {
-      alive = false;
-    };
-  }, [targetSpace]);
-
-  // Chọn dự án → nạp nhóm việc (Epic) của dự án.
-  useEffect(() => {
-    setEpicId("");
-    if (!projectId) return;
-    let alive = true;
-    setEpics({ projectId, state: { status: "loading" } });
-    listCustomerProjectEpics(spaceId, customerId, projectId)
-      .then((value) => {
-        if (!alive) return;
-        setEpics({ projectId, state: { status: "ready", value } });
-        if (value.length === 1) setEpicId(value[0].id);
-      })
-      .catch((err: unknown) => alive && setEpics({ projectId, state: { status: "error", message: actionErrorMessage(err) } }));
-    return () => {
-      alive = false;
-    };
-  }, [projectId, spaceId, customerId]);
-
-  const epicState = epics?.projectId === projectId ? epics.state : null;
-  const epicList = epicState?.status === "ready" ? epicState.value : [];
-  const memberState = options?.spaceId === targetSpaceId ? options.state : null;
-  const assigneeOptions = useMemo(
-    () => [{ value: "", label: "Chưa giao", leading: <EmptyOptionAvatar /> }, ...personOptions(memberState?.status === "ready" ? memberState.value.members : [])],
-    [memberState],
-  );
-  const deadlineValue = parseVnDateTimeInput(deadline);
-  const deadlineInvalid = deadlineValue === undefined;
-  const canSubmit =
-    !saving && !!targetSpace && !!typeId && !!title.trim() && !deadlineInvalid && (!project || !!epicId);
+  const canSubmit = !saving && customerTaskDraftProblem(draft) === null;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -405,24 +320,13 @@ export function CreateCustomerTaskDialog({
     setSaving(true);
     setError(null);
     try {
-      const created = await createCustomerTask(spaceId, customerId, {
-        typeId,
-        title: title.trim(),
-        description: quickCreateDescription(description),
-        assigneeId: assigneeId || undefined,
-        projectId: project?.id,
-        epicId: project ? epicId : undefined,
-        targetSpaceId: project ? undefined : targetSpaceId,
-        deadlineAt: deadlineValue ? deadlineValue.toISOString() : undefined,
-      });
-      onCreated(created);
+      onCreated(await createCustomerTask(spaceId, customerId, customerTaskDraftToInput(draft)));
     } catch (err) {
       setError(actionErrorMessage(err, "Chưa tạo được task — thử lại"));
       setSaving(false);
     }
   };
 
-  const formId = `${nameId}-form`;
   return (
     <DialogShell
       title="Tạo task"
@@ -441,176 +345,23 @@ export function CreateCustomerTaskDialog({
         </>
       }
     >
-      {spaces.status === "loading" ? (
-        <p className="flex items-center gap-2 px-5 py-8 text-[13px] text-slate-500" role="status">
-          <LoaderCircle size={14} className="animate-spin" aria-hidden /> Đang tải…
-        </p>
-      ) : spaces.status === "error" ? (
-        <p role="alert" className="px-5 py-8 text-[13px] text-red-700">
-          {spaces.message}
-        </p>
-      ) : (
-        <form id={formId} onSubmit={submit} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="min-w-0">
-              <span className={LABEL}>Khách hàng</span>
-              <p className="flex h-10 items-center truncate rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700">{customerName}</p>
-            </div>
-            <div className="min-w-0">
-              <span id={projectLabelId} className={LABEL}>
-                Dự án
-              </span>
-              <CustomSelect
-                value={projectId}
-                onChange={setProjectId}
-                options={[
-                  { value: NO_PROJECT, label: "Không chọn (task follow up)" },
-                  ...projects.map((p) => ({ value: p.id, label: `${p.name} · ${p.spaceName}` })),
-                ]}
-                placeholder="Không chọn (task follow up)"
-                aria-labelledby={projectLabelId}
-                emptyText="Không có dự án nào khớp"
-                disabled={saving}
-              />
-            </div>
-          </div>
-
-          {project ? (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="min-w-0">
-                <span className={LABEL}>Space</span>
-                <p className="flex h-10 items-center truncate rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700">{project.spaceName}</p>
-              </div>
-              <div className="min-w-0">
-                <span id={epicLabelId} className={LABEL}>
-                  Nhóm việc (Epic) <span className="text-red-600">*</span>
-                </span>
-                <CustomSelect
-                  value={epicId}
-                  onChange={setEpicId}
-                  options={epicList.map((ep) => ({ value: ep.id, label: ep.code ? `${ep.code} ${ep.title}` : ep.title }))}
-                  placeholder={epicState?.status === "loading" ? "Đang tải…" : "Chọn nhóm việc"}
-                  aria-labelledby={epicLabelId}
-                  alwaysSearchable
-                  emptyText="Không có nhóm việc nào khớp"
-                  disabled={saving || epicState?.status !== "ready" || epicList.length === 0}
-                />
-                {epicState?.status === "ready" && epicList.length === 0 && (
-                  <p className="mt-1 text-[12px] text-amber-700">Dự án chưa có nhóm việc (Epic) — thêm ở trang dự án, hoặc bỏ chọn dự án.</p>
-                )}
-                {epicState?.status === "error" && <p className="mt-1 text-[12px] text-red-700">{epicState.message}</p>}
-              </div>
-            </div>
-          ) : (
-            <div className="min-w-0">
-              <span id={spaceLabelId} className={LABEL}>
-                Space <span className="text-red-600">*</span>
-              </span>
-              <CustomSelect
-                value={pickedSpaceId}
-                onChange={setPickedSpaceId}
-                options={spaceList.map((s) => ({ value: s.id, label: `${s.name} (${s.key})` }))}
-                placeholder="Chọn space lưu task"
-                aria-labelledby={spaceLabelId}
-                emptyText="Không có space nào khớp"
-                disabled={saving}
-              />
-            </div>
-          )}
-          {projectSpaceDenied && (
-            <p role="alert" className="-mt-2 text-[12px] text-red-700">
-              Bạn không có quyền tạo việc ở space của dự án này.
-            </p>
-          )}
-
-          <div>
-            <span id={typeLabelId} className={LABEL}>
-              Loại <span className="text-red-600">*</span>
-            </span>
-            <div role="radiogroup" aria-labelledby={typeLabelId} className="flex h-10 gap-2 sm:max-w-sm">
-              {(targetSpace?.types ?? []).map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={typeId === t.id}
-                  onClick={() => setTypeId(t.id)}
-                  disabled={saving}
-                  className={cn(
-                    "flex-1 rounded-lg border px-3 text-[13px] font-semibold transition-colors disabled:opacity-60",
-                    FOCUS_RING,
-                    typeId === t.id ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600 hover:border-slate-300",
-                  )}
-                >
-                  {t.label}
-                </button>
-              ))}
-              {!targetSpace && <p className="self-center text-[13px] text-slate-500">{project ? "—" : "Chọn space trước"}</p>}
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor={nameId} className={LABEL}>
-              Tên <span className="text-red-600">*</span>
-            </label>
-            <input
-              id={nameId}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              maxLength={WORK_ITEM_TITLE_MAX}
-              required
-              autoFocus
-              placeholder="Tên task cần làm"
-              className={INPUT}
-              autoComplete="off"
-            />
-          </div>
-
-          <div>
-            <span className={LABEL}>Mô tả</span>
-            <RichTextEditor value={description} onChange={setDescription} placeholder="Mô tả task…" upload={null} />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="min-w-0">
-              <span id={assigneeLabelId} className={LABEL}>
-                Người làm
-              </span>
-              <CustomSelect
-                value={assigneeId}
-                onChange={setAssigneeId}
-                options={assigneeOptions}
-                placeholder={!targetSpace ? "Chọn space trước" : memberState?.status === "loading" ? "Đang tải…" : "Chưa giao"}
-                aria-labelledby={assigneeLabelId}
-                alwaysSearchable
-                emptyText="Không có ai khớp"
-                disabled={!targetSpace || saving || memberState?.status !== "ready"}
-              />
-            </div>
-            <div className="min-w-0">
-              <label htmlFor={deadlineId} className={LABEL}>
-                Hạn (ngày giờ) <span className="font-normal text-slate-500">GMT+7</span>
-              </label>
-              <input
-                id={deadlineId}
-                type="datetime-local"
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
-                disabled={saving}
-                aria-invalid={deadlineInvalid}
-                className={cn(INPUT, deadlineInvalid && "border-red-400")}
-              />
-              {deadlineInvalid && <p className="mt-1 text-[12px] text-red-700">Hạn chưa đúng dạng ngày giờ</p>}
-            </div>
-          </div>
-
-          {error && (
-            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">
-              {error}
-            </p>
-          )}
-        </form>
-      )}
+      <form id={formId} onSubmit={submit} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <CustomerTaskFields
+          spaceId={spaceId}
+          customerId={customerId}
+          customerName={customerName}
+          projects={projects}
+          draft={draft}
+          setDraft={setDraft}
+          disabled={saving}
+          autoFocusTitle
+        />
+        {error && (
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">
+            {error}
+          </p>
+        )}
+      </form>
     </DialogShell>
   );
 }

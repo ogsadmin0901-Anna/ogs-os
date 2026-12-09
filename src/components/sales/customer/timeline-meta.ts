@@ -1,4 +1,5 @@
-import type { CustomerEvent, CustomerTimelineFilter } from "@/actions/crm-customer-timeline";
+import type { CustomerEvent } from "@/actions/crm-customer-timeline";
+import { activityTypeLabel, INTERACTION_FILTERS } from "@/lib/crm/customer-activity-model";
 import type { IconName } from "@/components/sales/customer/customer-icons";
 import { vnParts } from "@/lib/vn-time";
 
@@ -20,8 +21,8 @@ export interface EventMeta {
 }
 
 const ACTIVITY_META: Record<string, EventMeta> = {
-  CALL: { label: "Gọi điện", icon: "phone", dot: "bg-emerald-500", text: "text-emerald-700" },
-  MEETING: { label: "Gặp mặt", icon: "meeting", dot: "bg-violet-500", text: "text-violet-700" },
+  CALL: { label: activityTypeLabel("CALL"), icon: "phone", dot: "bg-emerald-500", text: "text-emerald-700" },
+  MEETING: { label: activityTypeLabel("MEETING"), icon: "meeting", dot: "bg-violet-500", text: "text-violet-700" },
   EMAIL: { label: "Email", icon: "mail", dot: "bg-sky-500", text: "text-sky-700" },
   MESSAGE: { label: "Nhắn tin", icon: "message", dot: "bg-cyan-600", text: "text-cyan-700" },
   VISIT: { label: "Ghé thăm", icon: "visit", dot: "bg-orange-500", text: "text-orange-700" },
@@ -52,13 +53,8 @@ export function activityMeta(type: string): EventMeta {
   return ACTIVITY_META[type] ?? ACTIVITY_META.NOTE;
 }
 
-export const TIMELINE_FILTERS: { key: CustomerTimelineFilter; label: string }[] = [
-  { key: "all", label: "Tất cả" },
-  { key: "activity", label: "Hoạt động" },
-  { key: "comment", label: "Bình luận" },
-  { key: "deal", label: "Deal" },
-  { key: "change", label: "Thay đổi" },
-];
+/** OGS-65: Tất cả / Họp / Gọi / Email / Ghi chú / Hệ thống. */
+export const TIMELINE_FILTERS = INTERACTION_FILTERS;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const WEEKDAY = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
