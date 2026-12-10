@@ -100,10 +100,66 @@ as_psql() { as_app PGPASSFILE="$WORK/.pgpass" PGHOST="$PG_HOST" PGPORT="$PG_PORT
 END \$\$;" )
 # Không --accept-data-loss: đổi schema làm mất dữ liệu → Prisma dừng → lượt phát hành dừng, bản đang chạy giữ nguyên.
 # Dừng thì PHẢI dựng lại cột search vừa bỏ ở trên (chạy prisma/sql) — không thì bot mất tìm kiếm bộ nhớ tới lượt phát hành sau.
-if ! ( cd "$WORK" && as_app "$PRISMA_DIR/node_modules/.bin/prisma" db push --schema schema.prisma --skip-generate ); then
+prisma_cli() { ( cd "$WORK" && as_app "$PRISMA_DIR/node_modules/.bin/prisma" "$@" ); }
+db_push() { prisma_cli db push --schema schema.prisma --skip-generate; }
+stop_push() {
   echo "⚠️  db push dừng — dựng lại cột tìm kiếm bộ nhớ agent rồi mới thoát"
   cat "$SNAP/_release/sql/bootstrap.sql" | ( cd "$WORK" && as_psql -f - ) || echo "❌ Dựng lại cột search lỗi — chạy tay prisma/sql/bootstrap.sql"
-  die "prisma db push dừng (đổi schema có thể mất dữ liệu?) — bản đang chạy giữ nguyên. Xem cảnh báo ở trên, chạy SQL tay đã duyệt rồi phát hành lại"
+  die "$1"
+}
+
+# Prisma cũng dừng ở thay đổi CHỈ THÊM mà nó coi là rủi ro (vd unique index trên cột mới, toàn NULL) — 9–10/12 kẹt 2 lần, task đứng
+# "Chờ phát hành" cả buổi. Nên: dừng → sinh SQL (prisma migrate diff, chỉ đọc) → nếu MỌI lệnh đều thuộc danh sách CHỈ THÊM (tạo enum /
+# bảng / index, thêm giá trị enum, ALTER TABLE chỉ gồm ADD …) thì áp trong 1 transaction rồi push lại. Có lệnh khác (DROP, ALTER COLUMN,
+# RENAME, …) → vẫn dừng chờ người như cũ. Dữ liệu cũ vi phạm (trùng giá trị unique, cột NOT NULL không mặc định) → transaction lỗi,
+# Postgres huỷ hết, DB giữ nguyên, lượt phát hành dừng.
+additive_only() {
+  python3 - "$1" <<'PY'
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+# Bỏ chú thích + dòng thông báo của Prisma (nếu lẫn vào stdout).
+NOISE = re.compile(r"^(--|Environment variables loaded|Prisma schema loaded|Datasource )")
+body = "\n".join(l for l in text.splitlines() if l.strip() and not NOISE.match(l.lstrip()))
+if re.search(r"^\s*\\", body, re.M):
+    sys.exit("có lệnh psql (dòng bắt đầu bằng \\)")
+stmts = [s.strip() for s in re.split(r";\s*$", body, flags=re.M) if s.strip()]
+if not stmts:
+    sys.exit("SQL rỗng")
+NAME = r'"[A-Za-z0-9_]+"'
+ok_single = [
+    re.compile(rf"^CREATE TYPE {NAME} AS ENUM \(.*\)$", re.S),
+    re.compile(rf"^CREATE TABLE {NAME} \(.*\)$", re.S),
+    re.compile(rf"^CREATE (UNIQUE )?INDEX {NAME} ON {NAME}", re.S),
+    re.compile(rf"^ALTER TYPE {NAME} ADD VALUE '[^']*'$"),
+]
+for s in stmts:
+    if re.search(r"\b(DROP|RENAME|TRUNCATE)\b|ALTER COLUMN", s):
+        sys.exit(f"lệnh không chỉ thêm: {s[:160]}")
+    if any(p.match(s) for p in ok_single):
+        continue
+    m = re.match(rf"^ALTER TABLE {NAME}\s+(.*)$", s, re.S)
+    if m and all(c.strip().startswith("ADD ") for c in re.split(r",\s*\n", m.group(1))):
+        continue
+    sys.exit(f"lệnh không chỉ thêm: {s[:160]}")
+print(f"{len(stmts)} lệnh, tất cả chỉ thêm")
+PY
+}
+
+if ! db_push; then
+  # File của root ngoài $WORK (thư mục của ogsapp — root không ghi vào chỗ ogsapp tráo được symlink); psql đọc qua stdin.
+  DIFF_SQL="$(mktemp)"
+  trap 'rm -rf "$WORK" "$DIFF_SQL"' EXIT
+  prisma_cli migrate diff --from-schema-datasource schema.prisma --to-schema-datamodel schema.prisma --script > "$DIFF_SQL" \
+    || stop_push "prisma db push dừng và không sinh được SQL để so — bản đang chạy giữ nguyên"
+  echo "── SQL Prisma muốn chạy ──"
+  cat "$DIFF_SQL"
+  if ! additive_only "$DIFF_SQL"; then
+    stop_push "prisma db push dừng: có thay đổi không chỉ thêm (xem SQL ở trên) — bản đang chạy giữ nguyên. Chạy SQL tay đã duyệt rồi phát hành lại"
+  fi
+  echo "🧩 Thay đổi chỉ thêm — áp trong 1 transaction rồi db push lại"
+  ( cd "$WORK" && as_psql --single-transaction -f - ) < "$DIFF_SQL" \
+    || stop_push "Áp SQL chỉ thêm lỗi (dữ liệu cũ không hợp ràng buộc mới?) — Postgres đã huỷ, DB giữ nguyên, bản đang chạy giữ nguyên"
+  db_push || stop_push "Đã áp SQL chỉ thêm nhưng db push vẫn dừng — bản đang chạy giữ nguyên, xem cảnh báo ở trên"
 fi
 
 step "4/7 SQL bootstrap (prisma/sql) — chạy bằng role ${PG_USER}, không superuser"
