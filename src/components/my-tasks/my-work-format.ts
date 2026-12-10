@@ -35,6 +35,16 @@ export const STATUS_LABEL: Record<WorkItemStatus, string> = {
   CANCELLED: "Hủy",
 };
 
+/** Màu chip trạng thái (bản điện thoại — OGS-64). */
+export const STATUS_CHIP: Record<WorkItemStatus, string> = {
+  TODO: "bg-slate-100 text-slate-700",
+  IN_PROGRESS: "bg-blue-50 text-blue-700",
+  DONE: "bg-emerald-50 text-emerald-700",
+  IN_REVIEW: "bg-violet-50 text-violet-700",
+  BLOCKED: "bg-red-50 text-red-700",
+  CANCELLED: "bg-slate-50 text-slate-500 line-through",
+};
+
 /** Cùng nhãn với dòng Discovery / Backlog (PriorityGlyph). */
 export const PRIORITY_LABEL: Record<Priority, string> = {
   CRITICAL: "Khẩn cấp",

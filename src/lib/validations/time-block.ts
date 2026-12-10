@@ -196,6 +196,8 @@ export const createTimeBlockSchema = z
     productId: calendarIdSchema.nullish(),
     /** true = tạo Google Meet trên Google Calendar của người tạo (cần đã kết nối Google). */
     googleMeet: z.boolean("Tuỳ chọn Google Meet không hợp lệ").optional(),
+    /** Ca live (OGS-64) — chỉ bật được khi gắn việc (kiểm sau khi ghép việc ở server action). */
+    isLiveShift: z.boolean("Tuỳ chọn Ca live không hợp lệ").optional(),
   }, "Thiếu thông tin khối thời gian")
   .superRefine((data, ctx) => {
     // zod v4 vẫn chạy refine của object khi 1 field sai định dạng (giá trị còn là chuỗi gốc) → chỉ kiểm khi đã là Date.
@@ -228,6 +230,8 @@ export const timeBlockPatchSchema = z.object({
   productId: calendarIdSchema.nullish(),
   /** true = thêm Google Meet (chưa có) · false = bỏ Meet + xoá sự kiện Google · bỏ qua = giữ nguyên. */
   googleMeet: z.boolean("Tuỳ chọn Google Meet không hợp lệ").optional(),
+  /** Ca live (OGS-64): true = đánh dấu (phải gắn việc) · false = bỏ · bỏ qua = giữ nguyên (gỡ việc → tự bỏ). */
+  isLiveShift: z.boolean("Tuỳ chọn Ca live không hợp lệ").optional(),
 }, "Thiếu thông tin cần sửa");
 
 export type CalendarTaskSearchQuery = z.infer<typeof calendarTaskSearchSchema>;

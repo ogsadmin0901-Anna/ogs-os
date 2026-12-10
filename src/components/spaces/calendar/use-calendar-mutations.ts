@@ -52,6 +52,8 @@ export function blockFormFields(values: BlockFormValues) {
     // Google Meet: bật = tạo / giữ + đồng bộ · tắt = bỏ (src/lib/google/time-block-sync.ts). Không rõ (form không
     // biết khối có Meet chưa) → không gửi, server giữ nguyên.
     ...(values.googleMeet !== undefined ? { googleMeet: values.googleMeet } : {}),
+    // Ca live (OGS-64): chỉ khi gắn việc — gỡ việc thì gửi false (server cũng tự bỏ). Form không biết (dữ liệu cũ) → không gửi.
+    ...(values.isLiveShift !== undefined ? { isLiveShift: values.task ? values.isLiveShift : false } : {}),
   };
 }
 

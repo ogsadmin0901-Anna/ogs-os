@@ -34,6 +34,7 @@ import {
   type CalendarAccess,
 } from "@/lib/time-block-access";
 import { storedBlockProductId } from "@/lib/time-block-product";
+import { resolveLiveShiftFlag } from "@/lib/live-shift/live-shift-model";
 import { humanOrSelfWhere } from "@/lib/system-users";
 import { BLOCK_SELECT, BUSY_TITLE, canSeeBlock, loadCalendarRange, shapeBlock, type BlockRow } from "@/lib/time-block-queries";
 import { findCalendarTasks } from "@/lib/time-block-task-queries";
@@ -154,6 +155,8 @@ export interface TimeBlockInput {
   productId?: string | null;
   /** Google Meet: true = tạo / giữ · false = bỏ · bỏ qua = giữ nguyên. */
   googleMeet?: boolean;
+  /** Ca live (OGS-64): true = đánh dấu (phải gắn việc) · false = bỏ · bỏ qua = giữ nguyên (gỡ việc → tự bỏ). */
+  isLiveShift?: boolean;
 }
 
 export type TimeBlockPatch = Partial<Omit<TimeBlockInput, "userId">>;
@@ -294,6 +297,8 @@ export async function createTimeBlock(input: TimeBlockInput): Promise<TimeBlockI
   if (userId === access.actorId) assertCanWriteOwn(access, link.spaceId);
   const title = data.title || link.linkedTitle?.trim().slice(0, TIME_BLOCK_TITLE_MAX);
   if (!title) throw new ActionError("Dữ liệu không hợp lệ: Nhập tiêu đề cho sự kiện");
+  const liveShift = resolveLiveShiftFlag(data.isLiveShift, false, link.workItemId !== null);
+  if (liveShift.error !== null) throw new ActionError(liveShift.error);
 
   const created = await guardWrite(() =>
     db.timeBlock.create({
@@ -306,6 +311,7 @@ export async function createTimeBlock(input: TimeBlockInput): Promise<TimeBlockI
         title,
         notes: data.notes ?? null,
         color: data.color ?? null,
+        isLiveShift: liveShift.value,
         startAt: data.startAt,
         endAt: data.endAt,
         createdById: access.actorId,
@@ -482,6 +488,9 @@ export async function updateTimeBlock(id: string, patch: TimeBlockPatch): Promis
   // Đổi việc gắn kèm trên lịch của mình → space mới cũng phải có "Sửa việc của mình".
   if (block.userId === access.actorId && link.spaceId !== block.spaceId) assertCanWriteOwn(access, link.spaceId);
   const title = patchedTitle(data.title, link.linkedTitle);
+  // Ca live: ai sửa được sự kiện thì đánh dấu được; phải còn gắn việc (gỡ việc → tự bỏ đánh dấu).
+  const liveShift = resolveLiveShiftFlag(data.isLiveShift, block.isLiveShift, link.workItemId !== null);
+  if (liveShift.error !== null) throw new ActionError(liveShift.error);
   const nextProductId = storedBlockProductId(link.workItemId !== null, data.productId, block.productId);
   const productId = nextProductId === block.productId ? nextProductId : await resolveBlockProduct(nextProductId);
 
@@ -507,6 +516,7 @@ export async function updateTimeBlock(id: string, patch: TimeBlockPatch): Promis
     ...(link.subtaskId !== block.subtaskId ? { subtaskId: link.subtaskId } : {}),
     ...(link.spaceId !== block.spaceId ? { spaceId: link.spaceId } : {}),
     ...(productId !== block.productId ? { productId } : {}),
+    ...(liveShift.value !== block.isLiveShift ? { isLiveShift: liveShift.value } : {}),
     ...(attendeeIds !== undefined
       ? { attendees: { deleteMany: {}, create: attendeeIds.map((userId) => ({ userId })) } }
       : {}),

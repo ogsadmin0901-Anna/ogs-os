@@ -1621,6 +1621,12 @@ model TimeBlock {
   createdAt   DateTime @default(now()) @db.Timestamptz()
   updatedAt   DateTime @updatedAt @db.Timestamptz()
 
+  /// Ca live (OGS-64): sự kiện là 1 ca live — người làm (userId) check-in trên điện thoại (src/lib/live-shift/). Chỉ bật được khi
+  /// sự kiện gắn việc (workItemId); gỡ việc → tự tắt. SQL 2026-12-09-ogs64-live-shift.sql.
+  isLiveShift Boolean @default(false)
+  /// Các lần check-in ca live (mỗi người 1 lần / ca).
+  liveCheckIns LiveShiftCheckIn[]
+
   /// Người tham gia — sự kiện hiện cả trên lịch của họ (chỉ xem).
   attendees TimeBlockAttendee[]
   /// Bình luận của chính sự kiện (chỉ dùng khi sự kiện không gắn công việc — gắn việc thì bình luận ở việc đó).
@@ -1694,6 +1700,24 @@ model TimeBlockAttendee {
   @@id([blockId, userId])
   @@index([userId])
   @@map("time_block_attendee")
+}
+
+/// Check-in ca live (OGS-64, src/actions/live-shifts.ts): người làm của sự kiện bấm Check-in trong khung từ 30 phút trước giờ bắt
+/// đầu tới hết ca (src/lib/live-shift/live-shift-model.ts). Khoá (ca, người) → bấm lại / thử lại sau rớt mạng trả bản ghi cũ.
+/// checkedInAt = giờ máy chủ. SQL 2026-12-09-ogs64-live-shift.sql.
+model LiveShiftCheckIn {
+  id          String    @id @default(cuid(2)) @db.VarChar(30)
+  timeBlockId String    @db.VarChar(30)
+  timeBlock   TimeBlock @relation(fields: [timeBlockId], references: [id], onDelete: Cascade)
+  userId      String    @db.VarChar(30)
+  user        User      @relation("LiveShiftCheckInUser", fields: [userId], references: [id], onDelete: Cascade)
+  checkedInAt DateTime  @db.Timestamptz()
+  note        String?   @db.VarChar(500)
+  createdAt   DateTime  @default(now()) @db.Timestamptz()
+
+  @@unique([timeBlockId, userId])
+  @@index([userId])
+  @@map("live_shift_check_in")
 }
 
 /// Bình luận trên 1 sự kiện Calendar KHÔNG gắn công việc (src/actions/time-block-comments.ts). Xem / viết: chủ lịch,
@@ -1862,6 +1886,8 @@ model User {
   createdTimeBlocks   TimeBlock[]         @relation("TimeBlockCreatedBy")
   attendingTimeBlocks TimeBlockAttendee[] @relation("TimeBlockAttendee")
   timeBlockComments   TimeBlockComment[]  @relation("TimeBlockCommentAuthor")
+  /// Check-in ca live (OGS-64).
+  liveShiftCheckIns   LiveShiftCheckIn[]  @relation("LiveShiftCheckInUser")
   /// Tài khoản Google đã kết nối (tự tạo Google Meet cho sự kiện Calendar — src/lib/google/).
   googleAccount       GoogleAccount?
   // Calendar → Tuần làm việc: báo cáo ngày

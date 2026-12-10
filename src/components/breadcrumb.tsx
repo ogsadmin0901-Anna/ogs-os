@@ -454,9 +454,11 @@ export function Breadcrumb() {
   useClearLabelsOnUnmount();
 
   // Việc của tôi = /calendar?view=tasks (OGS-71): breadcrumb ghi đúng tên trang thay vì "Calendar".
-  const myWork = pathname === "/calendar" && searchParams?.get("view") === "tasks";
+  // "Ca live của tôi" = /calendar?view=live (OGS-64).
+  const calendarView = pathname === "/calendar" ? searchParams?.get("view") : null;
+  const calendarLabel = calendarView === "tasks" ? "Việc của tôi" : calendarView === "live" ? "Ca live của tôi" : null;
   const shown = crumbs.flatMap((crumb) => {
-    const label = myWork && crumb.path === "/calendar" ? "Việc của tôi" : crumbLabel(crumb, read);
+    const label = calendarLabel && crumb.path === "/calendar" ? calendarLabel : crumbLabel(crumb, read);
     return label === null ? [] : [{ crumb, label }];
   });
   const backHref = defaultBackHref(base);

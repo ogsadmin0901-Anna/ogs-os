@@ -38,6 +38,7 @@ import { AttendeePicker } from "./attendee-picker";
 import { EventColorField } from "./event-color-field";
 import { personColor } from "./calendar-colors";
 import { GoogleMeetField } from "./google-meet-field";
+import { LiveShiftField } from "./live-shift-field";
 
 export interface BlockFormValues {
   title: string;
@@ -59,6 +60,8 @@ export interface BlockFormValues {
   googleMeet?: boolean;
   /** Link Meet đang có (form sửa) — chỉ để hiển thị. */
   meetUrl?: string | null;
+  /** Ca live (OGS-64) — chỉ bật được khi gắn công việc. Thiếu = form không biết (không gửi, server giữ nguyên). */
+  isLiveShift?: boolean;
 }
 
 /** Giá trị form sửa của 1 khối (Lịch + tab "Theo sản phẩm" dùng chung). */
@@ -78,6 +81,7 @@ export function blockEditValues(block: TimeBlockItem): BlockFormValues {
     productId: task ? null : (block.product?.id ?? null),
     taskProduct: task && block.product !== undefined ? { taskId: linkedTaskKey(task), product: block.product } : null,
     ...(block.meetUrl !== undefined ? { googleMeet: block.meetUrl !== null, meetUrl: block.meetUrl } : {}),
+    ...(block.isLiveShift !== undefined ? { isLiveShift: block.isLiveShift } : {}),
   };
 }
 
@@ -313,6 +317,12 @@ export function BlockForm({ mode, initial, context, owners, onCancel, onSubmit, 
           checked={values.googleMeet ?? false}
           onChange={setGoogleMeet}
           meetUrl={values.meetUrl ?? null}
+        />
+
+        <LiveShiftField
+          hasTask={values.task !== null}
+          checked={values.task !== null && (values.isLiveShift ?? false)}
+          onChange={(isLiveShift) => set("isLiveShift", isLiveShift)}
         />
 
         <ModalField label="Màu" labelId={ids.color}>

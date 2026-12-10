@@ -1,0 +1,328 @@
+"use client";
+
+import { useCallback, useId, useState, type FormEvent, type ReactNode } from "react";
+import { toast } from "sonner";
+import { Check, FilePlus2, LoaderCircle, RefreshCw } from "lucide-react";
+import type { WorkItemStatus } from "@prisma/client";
+import { addWorkEvidence } from "@/actions/work-evidence";
+import { actionErrorMessage, isActionError } from "@/lib/action-error";
+import { hasDescription } from "@/lib/calendar-discussion";
+import type { Ymd } from "@/lib/calendar-time";
+import type { MyWorkEntry } from "@/lib/my-work-types";
+import {
+  EVIDENCE_LINK_MAX,
+  EVIDENCE_NOTE_MAX,
+  evidenceErrors,
+  hasEvidenceErrors,
+  type EvidenceErrors,
+} from "@/lib/work-evidence-model";
+import { SUBTASK_STATUSES, WORK_ITEM_STATUSES, isClosedStatus } from "@/lib/work-item-status";
+import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
+import { RichTextView } from "@/components/spaces/calendar/calendar-discussion-comments";
+import { useCalendarDiscussion } from "@/components/spaces/calendar/use-calendar-discussion";
+import { useTaskDetail, type TaskStatusChange } from "@/components/spaces/calendar/use-task-detail";
+import { M_BTN_PRIMARY, M_BTN_SECONDARY, M_INPUT, M_TEXTAREA, MobileScreen, MobileSheet } from "@/components/mobile/mobile-ui";
+import { STATUS_CHIP, STATUS_LABEL, deadlineRelative, deadlineText } from "./my-work-format";
+
+// Chi tiết việc trên điện thoại (OGS-64) — màn toàn khung mở từ nút "Mở việc" của thẻ việc: tên, mã, khách · dự án, hạn (giờ VN),
+// trạng thái, người được giao, nội dung cần làm. Thanh đáy:
+//  - "Đổi trạng thái" (chỉ khi có quyền — setCalendarTaskStatus: "Sửa việc" của space, như drawer máy tính; không quyền → ẩn nút).
+//    Việc: 6 trạng thái (OGS-35 — "Bị chặn" hỏi lý do); subtask: 3 trạng thái gốc.
+//  - "Thêm bằng chứng" (ghi chú hoặc link → bình luận có nhãn "Bằng chứng"; chỉ khi bình luận được trên việc). Link còn ghi thêm vào
+//    "Link kết quả" của việc khi người dùng sửa được việc (src/actions/work-evidence.ts).
+// Màn này KHÔNG có thao tác tạo / sửa / xoá lịch.
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-3 py-2.5">
+      <dt className="w-24 shrink-0 text-[13px] text-slate-500">{label}</dt>
+      <dd className="min-w-0 flex-1 break-words text-[14px] text-slate-800">{children}</dd>
+    </div>
+  );
+}
+
+function StatusSheet({ current, kind, onPick, onClose }: {
+  current: WorkItemStatus;
+  kind: "item" | "subtask";
+  onPick: (status: WorkItemStatus, blockedReason?: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [sending, setSending] = useState<WorkItemStatus | null>(null);
+  const [askBlocked, setAskBlocked] = useState(false);
+  const statuses: readonly WorkItemStatus[] = kind === "subtask" ? SUBTASK_STATUSES : WORK_ITEM_STATUSES;
+  const send = async (status: WorkItemStatus, blockedReason?: string) => {
+    setSending(status);
+    await onPick(status, blockedReason);
+    setSending(null);
+    onClose();
+  };
+  const pick = (status: WorkItemStatus) => {
+    if (sending) return;
+    if (status === current) return onClose();
+    if (status === "BLOCKED") return setAskBlocked(true);
+    void send(status);
+  };
+  return (
+    <MobileSheet title="Đổi trạng thái" onClose={onClose} busy={sending !== null}>
+      <BlockedReasonDialog
+        open={askBlocked}
+        onCancel={() => setAskBlocked(false)}
+        onConfirm={(reason) => {
+          setAskBlocked(false);
+          void send("BLOCKED", reason);
+        }}
+      />
+      <ul className="space-y-2 pb-1" role="list">
+        {statuses.map((status) => {
+          const active = status === current;
+          return (
+            <li key={status}>
+              <button
+                type="button"
+                onClick={() => pick(status)}
+                disabled={sending !== null}
+                aria-pressed={active}
+                data-status-option={status}
+                className={`flex h-12 w-full items-center gap-3 rounded-lg border px-3 text-left text-[15px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:opacity-70 ${
+                  active ? "border-blue-300 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
+                }`}
+              >
+                <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${STATUS_CHIP[status]}`}>{STATUS_LABEL[status]}</span>
+                <span className="flex-1" />
+                {sending === status ? (
+                  <LoaderCircle size={18} aria-hidden className="animate-spin text-blue-600" />
+                ) : (
+                  active && <Check size={18} aria-hidden className="text-blue-600" />
+                )}
+                {active && <span className="sr-only">(đang chọn)</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </MobileSheet>
+  );
+}
+
+function EvidenceSheet({ entry, onClose, onSaved }: { entry: MyWorkEntry; onClose: () => void; onSaved: () => void }) {
+  const ids = { note: useId(), link: useId(), noteErr: useId(), linkErr: useId() };
+  const [note, setNote] = useState("");
+  const [link, setLink] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const errors: EvidenceErrors = submitted ? evidenceErrors({ note, link }) : {};
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setSubmitted(true);
+    if (saving || hasEvidenceErrors(evidenceErrors({ note, link }))) return;
+    setSaving(true);
+    setSendError(null);
+    try {
+      const saved = await addWorkEvidence({ task: { kind: entry.kind, id: entry.id }, note, link });
+      toast.success(saved.resultLinkSaved ? "Đã thêm bằng chứng và ghi link vào Link kết quả" : "Đã thêm bằng chứng");
+      onSaved();
+    } catch (err) {
+      // Lỗi mạng / lỗi lạ → giữ nội dung để gửi lại; server từ chối → câu của server.
+      setSendError(isActionError(err) ? actionErrorMessage(err) : "Chưa gửi được – Thử lại");
+      setSaving(false);
+    }
+  };
+
+  return (
+    <MobileSheet title="Thêm bằng chứng" onClose={onClose} busy={saving}>
+      <form onSubmit={submit} noValidate className="space-y-3 pb-1">
+        <p className="text-[13px] text-slate-600">Lưu thành bình luận có nhãn “Bằng chứng” trên việc. Nhập ghi chú, link hoặc cả hai.</p>
+        <div>
+          <label htmlFor={ids.note} className="mb-1 block text-[13px] font-medium text-slate-700">
+            Ghi chú
+          </label>
+          <textarea
+            id={ids.note}
+            rows={4}
+            value={note}
+            maxLength={EVIDENCE_NOTE_MAX}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Đã làm gì, kết quả ra sao…"
+            aria-invalid={errors.note ? true : undefined}
+            aria-describedby={errors.note ? ids.noteErr : undefined}
+            className={M_TEXTAREA}
+          />
+          {errors.note && <p id={ids.noteErr} className="mt-1 text-[13px] text-red-600">{errors.note}</p>}
+        </div>
+        <div>
+          <label htmlFor={ids.link} className="mb-1 block text-[13px] font-medium text-slate-700">
+            Link
+          </label>
+          <input
+            id={ids.link}
+            type="url"
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+            value={link}
+            maxLength={EVIDENCE_LINK_MAX}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="https://…"
+            aria-invalid={errors.link ? true : undefined}
+            aria-describedby={errors.link ? ids.linkErr : undefined}
+            className={M_INPUT}
+          />
+          {errors.link && <p id={ids.linkErr} className="mt-1 text-[13px] text-red-600">{errors.link}</p>}
+        </div>
+        {(errors.form || sendError) && (
+          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-[13px] font-medium text-red-700">
+            {errors.form ?? sendError}
+          </p>
+        )}
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onClick={onClose} disabled={saving} className={M_BTN_SECONDARY}>
+            Huỷ
+          </button>
+          <button type="submit" disabled={saving} className={M_BTN_PRIMARY}>
+            {saving && <LoaderCircle size={16} aria-hidden className="animate-spin" />}
+            {saving ? "Đang lưu…" : "Lưu"}
+          </button>
+        </div>
+      </form>
+    </MobileSheet>
+  );
+}
+
+function Content({ discussion }: { discussion: ReturnType<typeof useCalendarDiscussion> }) {
+  if (discussion.error) {
+    return (
+      <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] text-red-700">
+        <p>{discussion.error}</p>
+        <button type="button" onClick={discussion.retry} className="mt-1 inline-flex h-11 items-center gap-1.5 font-semibold">
+          <RefreshCw size={14} aria-hidden /> Thử lại
+        </button>
+      </div>
+    );
+  }
+  if (!discussion.data) {
+    return (
+      <div aria-busy className="space-y-2">
+        <span className="sr-only">Đang tải nội dung…</span>
+        <div className="h-3.5 w-3/4 animate-pulse rounded bg-slate-100" />
+        <div className="h-3.5 w-1/2 animate-pulse rounded bg-slate-100" />
+      </div>
+    );
+  }
+  const description = discussion.data.kind === "work" ? discussion.data.work.description : null;
+  if (!hasDescription(description, "html")) return <p className="text-[14px] text-slate-500">Chưa có nội dung.</p>;
+  return (
+    <div className="break-words text-[14px] text-slate-700 [&_img]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto">
+      <RichTextView value={description} />
+    </div>
+  );
+}
+
+interface MyTaskMobileDetailProps {
+  entry: MyWorkEntry;
+  today: Ymd;
+  onClose: () => void;
+  onChanged: (entry: MyWorkEntry, change: TaskStatusChange) => void;
+}
+
+export function MyTaskMobileDetail({ entry, today, onClose, onChanged }: MyTaskMobileDetailProps) {
+  const changed = useCallback((change: TaskStatusChange) => onChanged(entry, change), [entry, onChanged]);
+  const { detail, error, retry, changeStatus } = useTaskDetail({ kind: entry.kind, id: entry.id }, changed);
+  // Nội dung cần làm + quyền bình luận (= quyền thêm bằng chứng) — 1 lần tải.
+  const discussion = useCalendarDiscussion({ task: { kind: entry.kind, id: entry.id } });
+  const canComment = discussion.data?.kind === "work" && discussion.data.thread.canComment;
+  const [sheet, setSheet] = useState<"status" | "evidence" | null>(null);
+  const closeSheet = useCallback(() => setSheet(null), []);
+
+  const status = detail?.status ?? entry.status;
+  const overdue = entry.deadline !== null && entry.deadline < today && !isClosedStatus(status);
+  const kindLabel = entry.kind === "subtask" ? "Subtask" : (entry.type?.name ?? "Công việc");
+  const canEdit = detail?.canEdit === true;
+
+  const footer =
+    canEdit || canComment ? (
+      <div className={`grid gap-2 ${canEdit && canComment ? "grid-cols-2" : "grid-cols-1"}`}>
+        {canEdit && (
+          <button type="button" onClick={() => setSheet("status")} aria-haspopup="dialog" className={M_BTN_SECONDARY} data-mobile-change-status>
+            Đổi trạng thái
+          </button>
+        )}
+        {canComment && (
+          <button type="button" onClick={() => setSheet("evidence")} aria-haspopup="dialog" className={M_BTN_PRIMARY} data-mobile-add-evidence>
+            <FilePlus2 size={16} aria-hidden />
+            Thêm bằng chứng
+          </button>
+        )}
+      </div>
+    ) : undefined;
+
+  return (
+    <MobileScreen
+      onClose={onClose}
+      footer={footer}
+      title={
+        <span>
+          {entry.key && <span className="font-mono">{entry.key}</span>}
+          {entry.key ? " · " : ""}
+          {kindLabel}
+          <span className="sr-only">: {entry.title}</span>
+        </span>
+      }
+    >
+      <div className="space-y-4 px-4 py-4" data-my-task-mobile-detail>
+        <section className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+          {entry.kind === "subtask" && (
+            <p className="mb-1 break-words text-[12px] text-slate-500">
+              Subtask thuộc {entry.parent.key && <span className="font-mono">{entry.parent.key}</span>} {entry.parent.title}
+            </p>
+          )}
+          <h2 className="break-words text-[18px] font-semibold leading-snug text-slate-900">{entry.title}</h2>
+          <dl className="mt-1 divide-y divide-slate-100">
+            <Field label="Mã">{entry.key ? <span className="font-mono">{entry.key}</span> : "—"}</Field>
+            <Field label="Khách · Dự án">
+              {entry.customer?.name ?? "Chưa có khách"} · {entry.project?.name ?? "Không thuộc dự án"}
+            </Field>
+            <Field label="Hạn">
+              {entry.deadline ? (
+                <span className={overdue ? "font-semibold text-red-600" : ""}>
+                  {deadlineText(entry.deadline, today)} · {deadlineRelative(entry.deadline, today)}
+                  {entry.deadlineFromParent && <span className="font-normal text-slate-500"> · theo việc cha</span>}
+                </span>
+              ) : (
+                <span className="text-slate-500">Chưa có hạn</span>
+              )}
+            </Field>
+            <Field label="Trạng thái">
+              <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${STATUS_CHIP[status]}`} data-mobile-status={status}>
+                {STATUS_LABEL[status]}
+              </span>
+            </Field>
+            <Field label="Giao cho">{detail ? (detail.assignee?.name ?? "Chưa giao") : (entry.assignee?.name ?? "—")}</Field>
+          </dl>
+          {error && (
+            <div role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-[13px] text-red-700">
+              {error}
+              <button type="button" onClick={retry} className="ml-2 inline-flex h-11 items-center gap-1 font-semibold">
+                <RefreshCw size={14} aria-hidden /> Thử lại
+              </button>
+            </div>
+          )}
+        </section>
+        <section className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-slate-500">Nội dung cần làm</h3>
+          <Content discussion={discussion} />
+        </section>
+      </div>
+      {sheet === "status" && detail && (
+        <StatusSheet
+          current={status}
+          kind={detail.ref.kind}
+          onClose={closeSheet}
+          onPick={(next, blockedReason) => changeStatus({ task: detail.ref, status: next, blockedReason })}
+        />
+      )}
+      {sheet === "evidence" && <EvidenceSheet entry={entry} onClose={closeSheet} onSaved={closeSheet} />}
+    </MobileScreen>
+  );
+}

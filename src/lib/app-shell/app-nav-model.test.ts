@@ -72,6 +72,7 @@ test("đổi space giữ cấp danh sách, bỏ phần chi tiết", () => {
 test("mục đang mở theo URL", () => {
   assert.equal(activeAppNavKey("/", "", SPACES), "my-work");
   assert.equal(activeAppNavKey("/calendar", "view=tasks", SPACES), "my-work");
+  assert.equal(activeAppNavKey("/calendar", "view=live", SPACES), "my-work");
   assert.equal(activeAppNavKey("/calendar", "view=week", SPACES), null);
   assert.equal(activeAppNavKey("/spaces/c-2/customers/abc", "", SPACES), "crm");
   assert.equal(activeAppNavKey("/spaces/s-scrum/projects/p1", "", SPACES), "projects");

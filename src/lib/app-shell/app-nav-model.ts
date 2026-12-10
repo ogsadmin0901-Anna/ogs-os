@@ -147,7 +147,9 @@ function startsWith(pathname: string, base: string): boolean {
 export function activeAppNavKey(pathname: string, search: string, spaces: readonly ShellSpace[]): AppNavKey | null {
   if (pathname === "/") return "my-work";
   if (pathname === "/calendar" || pathname === "/calendar/") {
-    return new URLSearchParams(search).get("view") === "tasks" ? "my-work" : null;
+    // "Ca live của tôi" (?view=live — OGS-64) mở từ Việc của tôi → cùng mục.
+    const view = new URLSearchParams(search).get("view");
+    return view === "tasks" || view === "live" ? "my-work" : null;
   }
   if (startsWith(pathname, "/crm")) return "crm";
   if (startsWith(pathname, "/projects")) return "projects";

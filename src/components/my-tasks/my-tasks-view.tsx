@@ -23,6 +23,8 @@ import {
   type MyWorkFilters,
 } from "./my-work-cards-model";
 import { MyTaskDrawer } from "./my-task-drawer";
+import { MyTaskMobileDetail } from "./my-task-mobile-detail";
+import { MyTasksMobile } from "./my-tasks-mobile";
 import { MyTasksFilters } from "./my-tasks-filters";
 import { MyTasksHeader } from "./my-tasks-header";
 import { MyTasksSide } from "./my-tasks-side";
@@ -36,6 +38,10 @@ import { PULL_REFRESH_EVENT } from "@/lib/app-shell/shell-ux-model";
 // Toàn công ty — theo tài khoản, server kiểm quyền) · bộ lọc Hạn / Dự án / Khách hàng / Trạng thái · bảng việc xếp theo hạn · cột phải
 // (lịch hôm nay, hạn 7 ngày tới, thông báo mới) · drawer chi tiết. Phạm vi + bộ lọc lưu trong trình duyệt (localStorage).
 // Dữ liệu: src/lib/my-work.ts (+ my-work-scope.ts, my-work-side.ts) · đổi phạm vi: getMyTasks (src/actions/my-tasks.ts).
+// Điện thoại (< md, OGS-64): MyTasksMobile — 3 tab, mỗi lần 1 tab, thẻ việc + "Mở việc" → Chi tiết việc toàn khung
+// (MyTaskMobileDetail) thay cho drawer. Bản máy tính ẩn ở khung hẹp (và ngược lại) — chung dữ liệu / tải lại / phạm vi.
+
+const MOBILE_QUERY = "(max-width: 767px)";
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 const PRIMARY_BUTTON = `inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 ${FOCUS_RING}`;
@@ -153,6 +159,7 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
   const upcoming = useMemo(() => upcomingDeadlines(data.entries, data.today), [data.entries, data.today]);
 
   const closeDrawer = useCallback(() => setOpened(null), []);
+  const isMobile = useMediaQuery(MOBILE_QUERY, false);
   const openEntry = useCallback((entry: MyWorkEntry) => {
     setFocusStatus(false);
     setOpened(entry);
@@ -201,43 +208,68 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
   const docked = wide && opened !== null;
 
   return (
-    <div className="space-y-5 animate-fade-in">
-      <MyTasksHeader
-        today={data.today}
-        scopes={scopes}
-        scope={scope}
-        onScopeChange={changeScope}
-        counts={counts}
-        card={card}
-        onCardToggle={toggleCard}
-        load={load.status}
-      />
+    <>
+      <div className="md:hidden">
+        {scope !== "mine" && (
+          <p className="mb-3 flex flex-wrap items-center gap-x-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
+            Đang xem việc của {scope === "team" ? "cả team" : "toàn công ty"}.
+            <button type="button" onClick={() => changeScope("mine")} className="inline-flex h-11 items-center font-semibold underline">
+              Chỉ việc của tôi
+            </button>
+          </p>
+        )}
+        <MyTasksMobile
+          entries={data.entries}
+          today={data.today}
+          counts={counts}
+          load={load.status}
+          errorMessage={load.status === "error" ? load.message : null}
+          onRetry={() => fetchScope(scope)}
+          onOpen={openEntry}
+        />
+      </div>
+      <div className="hidden space-y-5 animate-fade-in md:block">
+        <MyTasksHeader
+          today={data.today}
+          scopes={scopes}
+          scope={scope}
+          onScopeChange={changeScope}
+          counts={counts}
+          card={card}
+          onCardToggle={toggleCard}
+          load={load.status}
+        />
 
-      <div className={docked ? "grid grid-cols-1 gap-5" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]"}>
-        <div className="min-w-0 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <MyTasksFilters entries={data.entries} filters={filters} onChange={changeFilters} />
-            {load.status === "ready" && data.entries.length > 0 && (
-              <p className="text-[12px] tabular-nums text-slate-500" aria-live="polite">
-                {rows.length} việc
+        <div className={docked ? "grid grid-cols-1 gap-5" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]"}>
+          <div className="min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <MyTasksFilters entries={data.entries} filters={filters} onChange={changeFilters} />
+              {load.status === "ready" && data.entries.length > 0 && (
+                <p className="text-[12px] tabular-nums text-slate-500" aria-live="polite">
+                  {rows.length} việc
+                </p>
+              )}
+            </div>
+            {list}
+            {load.status === "ready" && data.capped && (
+              <p role="note" className="text-[12px] text-slate-500">
+                Có rất nhiều việc đang mở — chỉ hiện {MY_WORK_OPEN_CAP} việc và {MY_WORK_OPEN_CAP} subtask có hạn sớm nhất.
               </p>
             )}
+            {load.status === "ready" && data.scope === "mine" && data.recentlyDone.length > 0 && !isFiltered(filters) && card === null && (
+              <RecentlyCompleted tasks={data.recentlyDone} />
+            )}
           </div>
-          {list}
-          {load.status === "ready" && data.capped && (
-            <p role="note" className="text-[12px] text-slate-500">
-              Có rất nhiều việc đang mở — chỉ hiện {MY_WORK_OPEN_CAP} việc và {MY_WORK_OPEN_CAP} subtask có hạn sớm nhất.
-            </p>
-          )}
-          {load.status === "ready" && data.scope === "mine" && data.recentlyDone.length > 0 && !isFiltered(filters) && card === null && (
-            <RecentlyCompleted tasks={data.recentlyDone} />
-          )}
+          {!docked && <MyTasksSide side={side} today={data.today} upcoming={upcoming} load={load.status} onOpen={openEntry} />}
         </div>
-        {!docked && <MyTasksSide side={side} today={data.today} upcoming={upcoming} load={load.status} onOpen={openEntry} />}
-      </div>
 
-      <MyTaskDrawer entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} focusStatus={focusStatus} />
-      {creating && <QuickCreateDialog onClose={() => setCreating(false)} onCreated={onCreated} />}
-    </div>
+        {creating && <QuickCreateDialog onClose={() => setCreating(false)} onCreated={onCreated} />}
+      </div>
+      {isMobile && opened ? (
+        <MyTaskMobileDetail key={`${opened.kind}-${opened.id}`} entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} />
+      ) : (
+        <MyTaskDrawer entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} focusStatus={focusStatus} />
+      )}
+    </>
   );
 }

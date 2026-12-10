@@ -79,6 +79,7 @@ export const BLOCK_SELECT = {
   meetUrl: true,
   googleEventId: true,
   googleOwnerId: true,
+  isLiveShift: true,
   product: PRODUCT_REF,
   user: PERSON_AVATAR,
   createdBy: PERSON,
@@ -304,6 +305,7 @@ function toBlockItem(
     // Block "Bận" chỉ đọc: người xem không biết nội dung nên không được sửa / kéo / xoá.
     canEdit: !hidden && canEditBlock(access, row),
     meetUrl: hidden ? null : row.meetUrl,
+    isLiveShift: row.isLiveShift,
   };
 }
 

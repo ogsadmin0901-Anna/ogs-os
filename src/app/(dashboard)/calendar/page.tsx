@@ -22,6 +22,8 @@ import { ProductWeekBoard } from "@/components/calendar/product-week/product-wee
 import { getTeamWeek } from "@/actions/team-week";
 import { TeamWeekBoard } from "@/components/calendar/team-week/team-week-board";
 import { parseTeamGroup } from "@/lib/team-week/model";
+import { listMyLiveShifts } from "@/actions/live-shifts";
+import { LiveShiftView } from "@/components/live-shift/live-shift-view";
 
 // Calendar cá nhân (menu trái, QMSDEV-1/7) — 1 lịch cho mọi space, mỗi người thấy lịch của chính mình:
 // sự kiện của mình + được mời (QMSDEV-13) + hạn chót việc giao cho mình. ?date=YYYY-MM-DD = tuần đang xem,
@@ -32,6 +34,7 @@ import { parseTeamGroup } from "@/lib/team-week/model";
 // my-work-scope.ts, my-work-side.ts · UI: src/components/my-tasks.
 // ?view=team → tab "Toàn đội": công việc tuần của mọi người mình xem được, mỗi người 1 dòng (On track / Rủi ro / Off track);
 // &group=project = mỗi dự án 1 dòng (EXC-1840).
+// ?view=live → "Ca live của tôi" (OGS-64, dùng trên điện thoại): ca live giao cho mình + Check-in (src/components/live-shift/).
 // ?view=time (tab "Phân bổ thời gian" cũ, bỏ 2026-10-30) → Công việc tuần — biểu đồ giờ theo loại việc nằm ở đó.
 
 /** Tab của trang (KPI tuần đã bỏ cùng module KPI). */
@@ -59,7 +62,7 @@ function CalendarUnavailable({ kind = "calendar" }: { kind?: keyof typeof UNAVAI
 function pageView(params: CalendarSearchParams): PageView {
   const raw = Array.isArray(params.view) ? params.view[0] : params.view;
   if (raw === "time") return "week";
-  return raw === "week" || raw === "team" || raw === "tasks" || raw === "product" || raw === "waiting" ? raw : "calendar";
+  return raw === "week" || raw === "team" || raw === "tasks" || raw === "product" || raw === "waiting" || raw === "live" ? raw : "calendar";
 }
 
 const VIEW_DESCRIPTION: Record<PageView, string> = {
@@ -69,6 +72,7 @@ const VIEW_DESCRIPTION: Record<PageView, string> = {
   tasks: "Việc hạn hôm nay, việc quá hạn và việc đang chờ bạn duyệt ở các space bạn tham gia",
   product: "Tổng quan 1 sản phẩm trong tuần: việc gì, ai làm, tiến độ tới đâu",
   waiting: "Việc Agent đã làm xong phần mình và đang chờ bạn xử lý — việc chờ lâu nhất ở trên cùng",
+  live: "Ca live được giao cho bạn hôm nay và sắp tới — bấm Check-in khi tới ca",
 };
 
 /** Tab "Lịch" — như cũ. */
@@ -174,8 +178,17 @@ async function WaitingTab() {
   return <WaitingSections data={await loadWaiting(session)} now={new Date()} />;
 }
 
+/** Tab "Ca live của tôi" (OGS-64) — tải trên server; lỗi → màn tự hiện lỗi + Thử lại. */
+async function LiveShiftTab() {
+  const loaded = await listMyLiveShifts()
+    .then((list) => ({ list, error: null }))
+    .catch((err: unknown) => ({ list: null, error: actionErrorMessage(err, "Không tải được ca live. Kiểm tra mạng rồi bấm Thử lại.") }));
+  return <LiveShiftView initial={loaded.list} initialError={loaded.error} />;
+}
+
 function CalendarTabContent({ view, params, today }: { view: PageView; params: CalendarPageParams; today: string }) {
   if (view === "tasks") return <MyTasksTab today={today} />;
+  if (view === "live") return <LiveShiftTab />;
   if (view === "waiting") return <WaitingTab />;
   const state = parseCalendarParams(params, today);
   if (view === "product") {

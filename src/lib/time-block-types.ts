@@ -85,6 +85,8 @@ export interface TimeBlockItem {
   canEdit: boolean;
   /** Link Google Meet tự tạo (src/lib/google/time-block-sync.ts); null / thiếu = không họp online. Khối "Bận" → null. */
   meetUrl?: string | null;
+  /** Ca live (OGS-64) — người làm check-in trên điện thoại. Thiếu = dữ liệu cũ (không phải ca live). */
+  isLiveShift?: boolean;
 }
 
 /** Kết nối Google của người xem: `configured` = máy chủ có Google OAuth; `email` = tài khoản đã kết nối (null = chưa). */

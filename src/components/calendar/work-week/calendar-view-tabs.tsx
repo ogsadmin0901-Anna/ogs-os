@@ -17,7 +17,8 @@ import { CalendarDays, Users } from "lucide-react";
 // "Chờ tôi" (?view=waiting — src/lib/waiting): việc Agent làm xong phần mình, đang chờ người xem xử lý (owner 2026-11-18: không để ngoài menu).
 // OGS-4: thanh tab chỉ còn Calendar · Toàn đội. "Chờ tôi" (?view=waiting — thông báo "Bạn có N việc đang chờ" trỏ tới) và
 // "Chi tiết công việc" (?view=product) ẩn khỏi thanh tab nhưng URL vẫn mở được như cũ.
-export type CalendarPageView = "calendar" | "week" | "team" | "tasks" | "product" | "waiting";
+// OGS-64: "Ca live của tôi" (?view=live) — check-in trên điện thoại; ẩn khỏi thanh tab, mở từ Việc của tôi (điện thoại).
+export type CalendarPageView = "calendar" | "week" | "team" | "tasks" | "product" | "waiting" | "live";
 
 const TABS: { key: CalendarPageView; label: string; icon: typeof CalendarDays }[] = [
   { key: "calendar", label: "Calendar", icon: CalendarDays },
