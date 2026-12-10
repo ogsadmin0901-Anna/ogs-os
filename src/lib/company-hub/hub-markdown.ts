@@ -85,3 +85,43 @@ export function parseMarkdown(src: string | null | undefined): MdBlock[] {
   flushList();
   return blocks;
 }
+
+// ---------- Markdown cũ → HTML cho trình soạn thảo (OGS-99) ----------
+// Bài cũ / bài mẫu viết markdown: mở form Sửa thì chuyển sang HTML (đã escape) để RichTextEditor sửa tiếp; lưu lại thì theo HTML.
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function inlineHtml(parts: MdInline[]): string {
+  return parts
+    .map((p) => {
+      const text = escapeHtml(p.text);
+      switch (p.type) {
+        case "strong":
+          return `<strong>${text}</strong>`;
+        case "em":
+          return `<em>${text}</em>`;
+        case "code":
+          return `<code>${text}</code>`;
+        case "link":
+          return `<a href="${escapeHtml(p.href)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+        default:
+          return text;
+      }
+    })
+    .join("");
+}
+
+export function markdownToHtml(src: string | null | undefined): string {
+  return parseMarkdown(src)
+    .map((b) => {
+      if (b.type === "heading") return `<h${b.level}>${inlineHtml(b.inline)}</h${b.level}>`;
+      if (b.type === "list") {
+        const tag = b.ordered ? "ol" : "ul";
+        return `<${tag}>${b.items.map((item) => `<li><p>${inlineHtml(item)}</p></li>`).join("")}</${tag}>`;
+      }
+      return `<p>${inlineHtml(b.inline)}</p>`;
+    })
+    .join("");
+}

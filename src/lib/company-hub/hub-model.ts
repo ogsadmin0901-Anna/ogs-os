@@ -2,9 +2,12 @@ import { z } from "zod";
 import type { UserGrants } from "@/lib/rbac/permission-model";
 import { hasPermission } from "@/lib/rbac/permission-model";
 import { DEFAULT_SHARING_LEVEL, SHARING_LEVELS, sharingLevelWhere, type SharingLevelCode, type SharingViewer } from "@/lib/sharing-level";
+import { isRichHtml } from "@/lib/feedback-description";
+import { hasRichContent } from "@/lib/rich-media";
 
-// Company Hub (OGS-34) — luật THUẦN: danh mục, người xem, điều kiện lọc DB, kiểm link, link /copy của Google, nhóm dữ liệu,
-// kiểm dữ liệu nhập. Test: hub-model.test.ts. Chữ hiển thị KHÔNG nằm ở đây (mã → chữ qua bộ dịch hub-i18n.ts).
+// Company Hub (OGS-34, OGS-99) — luật THUẦN: danh mục, người xem, điều kiện lọc DB, kiểm link, loại link (icon), link /copy của
+// Google, nhóm dữ liệu, kiểm dữ liệu nhập (nội dung + nhiều link + file). Test: hub-model.test.ts. Chữ hiển thị KHÔNG nằm ở đây
+// (mã → chữ qua bộ dịch hub-i18n.ts).
 
 // ---------- Tab ----------
 
@@ -19,6 +22,11 @@ export function parseHubTab(value: unknown): HubTab {
 /** Từ khoá ô tìm (?q=): cắt khoảng trắng, tối đa 100 ký tự; trống → "". */
 export function normalizeHubQuery(value: unknown): string {
   return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, 100) : "";
+}
+
+/** Trang chi tiết của 1 dòng (link chia sẻ được). */
+export function hubDetailHref(tab: HubTab, id: string): string {
+  return `/company-hub/${tab}/${encodeURIComponent(id)}`;
 }
 
 export function hubTabHref(tab: HubTab, q?: string): string {
@@ -102,10 +110,7 @@ function noAccessGuard(viewer: HubViewer) {
 }
 
 // ---------- Link ----------
-
-/** Tên miền cho phép (kèm tên miền con, vd ogs.notion.site, www.notion.so). */
-export const HUB_LINK_DOMAINS = ["docs.google.com", "drive.google.com", "notion.so", "notion.site"] as const;
-const NOTION_DOMAINS = ["notion.so", "notion.site"] as const;
+// OGS-99: nhận MỌI link http/https (Drive, Docs, Sheets, Slides, web sàn, Notion…) — bỏ luật chỉ Google / Notion.
 
 function parseHttpUrl(url: string): URL | null {
   try {
@@ -118,21 +123,49 @@ function parseHttpUrl(url: string): URL | null {
 
 const onDomain = (host: string, domains: readonly string[]) => domains.some((d) => host === d || host.endsWith(`.${d}`));
 
-/** "ok" | "invalid" (không phải link http(s)) | "domain" (khác tên miền cho phép). Không gọi ra mạng. */
-export type HubLinkCheck = "ok" | "invalid" | "domain";
+/** "ok" | "invalid" (không phải link http(s) — chỉ còn ở dữ liệu cũ, máy chủ không nhận nữa). Không gọi ra mạng. */
+export type HubLinkCheck = "ok" | "invalid";
 
 export function checkHubLink(url: string | null | undefined): HubLinkCheck {
-  if (!url) return "invalid";
-  const u = parseHttpUrl(url);
-  if (!u) return "invalid";
-  return onDomain(u.hostname.toLowerCase(), HUB_LINK_DOMAINS) ? "ok" : "domain";
+  return url && parseHttpUrl(url) ? "ok" : "invalid";
 }
 
-/** Link page Notion (bắt buộc cho Market Update). */
-export function isNotionUrl(url: string | null | undefined): boolean {
-  if (!url) return false;
-  const u = parseHttpUrl(url);
-  return !!u && onDomain(u.hostname.toLowerCase(), NOTION_DOMAINS);
+export function isHttpUrl(url: string | null | undefined): boolean {
+  return checkHubLink(url) === "ok";
+}
+
+/** Loại link → icon: Google Drive / Docs / Sheets / Slides, Notion, còn lại là web. */
+export const HUB_LINK_KINDS = ["drive", "docs", "sheets", "slides", "notion", "web"] as const;
+export type HubLinkKind = (typeof HUB_LINK_KINDS)[number];
+
+export function hubLinkKind(url: string | null | undefined): HubLinkKind {
+  const u = url ? parseHttpUrl(url) : null;
+  if (!u) return "web";
+  const host = u.hostname.toLowerCase();
+  if (onDomain(host, ["notion.so", "notion.site"])) return "notion";
+  if (host === "drive.google.com") return "drive";
+  if (host === "sheets.google.com") return "sheets";
+  if (host === "slides.google.com") return "slides";
+  if (host === "docs.google.com") {
+    const kind = /^\/(?:u\/\d+\/)?(document|spreadsheets|presentation)\//.exec(u.pathname)?.[1];
+    if (kind === "spreadsheets") return "sheets";
+    if (kind === "presentation") return "slides";
+    if (kind === "document") return "docs";
+    return "drive";
+  }
+  return "web";
+}
+
+/** Chữ hiện cho 1 link khi không có nhãn: tên miền (bỏ "www."), link hỏng thì chính chuỗi đó. */
+export function hubLinkText(link: { url: string; label?: string | null }): string {
+  if (link.label?.trim()) return link.label.trim();
+  const u = parseHttpUrl(link.url);
+  return u ? u.hostname.replace(/^www\./, "") : link.url;
+}
+
+/** Link chính = link đầu tiên (nút "Mở nguồn"; Templates: ghi lịch sử phiên bản + "Tạo bản sao"). */
+export function primaryLinkUrl(links: readonly { url: string }[] | null | undefined): string | null {
+  return links?.[0]?.url ?? null;
 }
 
 /** Link mở được trên giao diện: chỉ http(s) (link "javascript:"… lưu được nhưng KHÔNG thành nút mở). */
@@ -161,13 +194,18 @@ export function googleCopyUrl(url: string | null | undefined): string | null {
 
 const normLabel = (v: string | null | undefined) => (v ?? "").trim();
 
-/** Có cần thêm dòng phiên bản không: tạo mới, hoặc link / nhãn phiên bản đổi. */
+/**
+ * Có cần thêm dòng phiên bản không (theo LINK CHÍNH = link đầu tiên — OGS-99): mẫu không có link → không; tạo mới, hoặc link chính /
+ * nhãn phiên bản đổi → có.
+ */
 export function shouldAddTemplateVersion(
-  before: { url: string; versionLabel: string | null } | null,
-  after: { url: string; versionLabel: string | null },
+  before: { url: string | null; versionLabel: string | null } | null,
+  after: { url: string | null; versionLabel: string | null },
 ): boolean {
+  const afterUrl = (after.url ?? "").trim();
+  if (!afterUrl) return false;
   if (!before) return true;
-  return before.url.trim() !== after.url.trim() || normLabel(before.versionLabel) !== normLabel(after.versionLabel);
+  return (before.url ?? "").trim() !== afterUrl || normLabel(before.versionLabel) !== normLabel(after.versionLabel);
 }
 
 // ---------- Nhóm dữ liệu ----------
@@ -244,7 +282,6 @@ const optText = (max: number, tooLong: string) =>
     .max(max, tooLong)
     .nullish()
     .transform((v) => (v ? v : null));
-const link = (required: string) => z.string({ error: required }).trim().min(1, required).max(1000, "linkTooLong");
 const ymd = (error: string) => z.string({ error }).regex(/^\d{4}-\d{2}-\d{2}$/, error).refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), error);
 const optYmd = (error: string) =>
   z
@@ -253,29 +290,99 @@ const optYmd = (error: string) =>
     .transform((v) => (v ? v : null));
 const sharing = z.enum(SHARING_LEVELS, { error: "sharingInvalid" }).default(DEFAULT_SHARING_LEVEL);
 
-export const companyInfoInput = z.strictObject({
-  id: id.optional(),
-  kind: z.enum(INFO_KINDS, { error: "kindRequired" }),
-  name: text(200, "nameRequired", "nameTooLong"),
-  ownerId: z.string({ error: "ownerRequired" }).min(1, "ownerRequired").max(40, "ownerRequired"),
-  url: link("linkRequired"),
-  versionLabel: optText(60, "versionTooLong"),
-  sharingLevel: sharing,
+// ----- Nội dung + link + file (OGS-99, chung 4 tab) -----
+
+/** Nội dung tối đa (ký tự HTML) — như mô tả phản hồi; chặn gửi thẳng chuỗi khổng lồ. */
+export const HUB_CONTENT_MAX = 100_000;
+export const HUB_LINKS_MAX = 20;
+export const HUB_FILES_MAX = 20;
+/** Giới hạn file như đính kèm task (lib/upload-guard MAX_UPLOAD_BYTES, route kiểm lại). */
+export const HUB_FILE_MAX_BYTES = 25 * 1024 * 1024;
+/** Đuôi file nhận — khớp ATTACHMENT_TYPES của đính kèm task (lib/upload-route); route kiểm lại. */
+export const HUB_FILE_EXTENSIONS = [
+  "png", "jpg", "jpeg", "gif", "webp", "avif", "heic", "heif",
+  "pdf", "txt", "log", "csv", "md", "json", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp",
+  "zip", "7z", "rar", "gz",
+  "mp4", "mov", "webm",
+] as const;
+
+/** Lỗi chọn file phía trình duyệt (route kiểm lại): "fileTooLarge" | "fileType" | null. */
+export function checkHubFile(file: { name: string; size: number }): "fileTooLarge" | "fileType" | null {
+  const dot = file.name.lastIndexOf(".");
+  const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase() : "";
+  if (!(HUB_FILE_EXTENSIONS as readonly string[]).includes(ext)) return "fileType";
+  if (file.size > HUB_FILE_MAX_BYTES) return "fileTooLarge";
+  return null;
+}
+
+/** File xem được ngay trên trình duyệt (ảnh / PDF — route tải lên đã kiểm đúng định dạng); còn lại chỉ "Tải về". */
+export function isHubFileViewable(mimeType: string): boolean {
+  return ["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "application/pdf"].includes(mimeType);
+}
+
+/** Nội dung gửi lên → giá trị lưu: trống / HTML rỗng của trình soạn thảo ("<p></p>") → null. */
+export function cleanHubContent(raw: string | null | undefined): string | null {
+  const text = raw?.trim() ?? "";
+  if (!text) return null;
+  if (isRichHtml(text) && !hasRichContent(text)) return null;
+  return text;
+}
+
+const content = z
+  .string()
+  .max(HUB_CONTENT_MAX, "contentTooLong")
+  .nullish()
+  .transform((v) => cleanHubContent(v));
+
+const linkItem = z.strictObject({
+  url: z.string({ error: "linkRequired" }).trim().min(1, "linkRequired").max(1000, "linkTooLong").refine((v) => isHttpUrl(v), { message: "linkInvalid" }),
+  label: optText(200, "linkLabelTooLong"),
 });
+const links = z.array(linkItem).max(HUB_LINKS_MAX, "tooManyLinks").default([]);
+/** File đã gắn dòng này muốn GIỮ (id). File gắn trước đó mà không có trong danh sách → bị gỡ. */
+const fileIds = z.array(id).max(HUB_FILES_MAX, "tooManyFiles").default([]);
+/** File vừa tải lên (/api/upload-company-hub trả `key`) — chỉ người tải gắn được, máy chủ kiểm. */
+const newFileKeys = z.array(z.string().min(1).max(500)).max(HUB_FILES_MAX, "tooManyFiles").default([]);
+const body = { content, links, fileIds, newFileKeys };
+
+type BodyShape = { content: string | null; links: unknown[]; fileIds: string[]; newFileKeys: string[] };
+
+/** Mỗi dòng cần ít nhất 1 trong 3: nội dung / link / file (OGS-99 mục 6). */
+export function hasHubBody(v: BodyShape): boolean {
+  return !!v.content || v.links.length > 0 || v.fileIds.length + v.newFileKeys.length > 0;
+}
+const bodyRefine = [(v: BodyShape) => hasHubBody(v), { message: "bodyRequired" }] as const;
+const filesRefine = [(v: BodyShape) => v.fileIds.length + v.newFileKeys.length <= HUB_FILES_MAX, { message: "tooManyFiles" }] as const;
+
+export const companyInfoInput = z
+  .strictObject({
+    id: id.optional(),
+    kind: z.enum(INFO_KINDS, { error: "kindRequired" }),
+    name: text(200, "nameRequired", "nameTooLong"),
+    ownerId: z.string({ error: "ownerRequired" }).min(1, "ownerRequired").max(40, "ownerRequired"),
+    versionLabel: optText(60, "versionTooLong"),
+    sharingLevel: sharing,
+    ...body,
+  })
+  .refine(...filesRefine)
+  .refine(...bodyRefine);
 export type CompanyInfoInput = z.input<typeof companyInfoInput>;
 
-export const templateInput = z.strictObject({
-  id: id.optional(),
-  name: text(200, "nameRequired", "nameTooLong"),
-  kind: z.enum(TEMPLATE_KINDS, { error: "kindRequired" }),
-  serviceGroup: text(100, "serviceGroupRequired", "serviceGroupTooLong"),
-  ownerId: z.string({ error: "ownerRequired" }).min(1, "ownerRequired").max(40, "ownerRequired"),
-  lastReviewedAt: optYmd("dateInvalid"),
-  status: z.enum(TEMPLATE_STATUSES, { error: "statusInvalid" }).default("DRAFT"),
-  url: link("linkRequired"),
-  versionLabel: optText(60, "versionTooLong"),
-  sharingLevel: sharing,
-});
+export const templateInput = z
+  .strictObject({
+    id: id.optional(),
+    name: text(200, "nameRequired", "nameTooLong"),
+    kind: z.enum(TEMPLATE_KINDS, { error: "kindRequired" }),
+    serviceGroup: text(100, "serviceGroupRequired", "serviceGroupTooLong"),
+    ownerId: z.string({ error: "ownerRequired" }).min(1, "ownerRequired").max(40, "ownerRequired"),
+    lastReviewedAt: optYmd("dateInvalid"),
+    status: z.enum(TEMPLATE_STATUSES, { error: "statusInvalid" }).default("DRAFT"),
+    versionLabel: optText(60, "versionTooLong"),
+    sharingLevel: sharing,
+    ...body,
+  })
+  .refine(...filesRefine)
+  .refine(...bodyRefine);
 export type TemplateInput = z.input<typeof templateInput>;
 
 export const trainingInput = z
@@ -284,18 +391,13 @@ export const trainingInput = z
     topic: text(200, "topicRequired", "topicTooLong"),
     kind: z.enum(TRAINING_KINDS, { error: "kindRequired" }).default("DOC"),
     roleIds: z.array(id).max(50).default([]),
-    url: z
-      .string()
-      .trim()
-      .max(1000, "linkTooLong")
-      .nullish()
-      .transform((v) => (v ? v : null)),
-    content: optText(20000, "contentTooLong"),
     inOnboarding: z.boolean().default(false),
     onboardingOrder: z.number().int("orderInvalid").min(0, "orderInvalid").max(9999, "orderInvalid").nullish().transform((v) => v ?? null),
     sharingLevel: sharing,
+    ...body,
   })
-  .refine((v) => !!v.url || !!v.content, { message: "linkOrContentRequired" });
+  .refine(...filesRefine)
+  .refine(...bodyRefine);
 export type TrainingInput = z.input<typeof trainingInput>;
 
 export const marketUpdateInput = z
@@ -308,10 +410,11 @@ export const marketUpdateInput = z
     effectiveDate: optYmd("dateInvalid"),
     impact: optText(5000, "textTooLong"),
     followUp: optText(5000, "textTooLong"),
-    notionUrl: link("notionRequired"),
     sharingLevel: sharing,
+    ...body,
   })
-  .refine((v) => isNotionUrl(v.notionUrl), { message: "notionRequired" });
+  .refine(...filesRefine)
+  .refine(...bodyRefine);
 export type MarketUpdateInput = z.input<typeof marketUpdateInput>;
 
 /** Mã lỗi đầu tiên của zod (khoá companyHub.errors.*); lỗi lạ → "invalid". */

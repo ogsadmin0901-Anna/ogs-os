@@ -2,6 +2,8 @@ import "server-only";
 import { db } from "@/lib/db";
 import type { HubTab, HubViewer } from "@/lib/company-hub/hub-model";
 import {
+  getCompanyInfo,
+  getMarketUpdate,
   getTemplateWithVersions,
   getTraining,
   listCompanyInfo,
@@ -26,7 +28,7 @@ export type HubTabData =
 
 export async function loadHubTab(viewer: HubViewer, tab: HubTab, q: string): Promise<{ data: HubTabData; options: HubFormOptions | null }> {
   if (!viewer.canView) throw new Error("company-hub: thiếu quyền xem");
-  const options = viewer.canManage && tab !== "market" ? loadFormOptions(db, viewer) : Promise.resolve(null);
+  const options = loadOptions(viewer, tab);
   const data: Promise<HubTabData> = (async () => {
     switch (tab) {
       case "info":
@@ -41,6 +43,19 @@ export async function loadHubTab(viewer: HubViewer, tab: HubTab, q: string): Pro
   })();
   const [d, o] = await Promise.all([data, options]);
   return { data: d, options: o };
+}
+
+/** Lựa chọn của form Sửa (người quản lý; Market Update không cần). */
+export function loadOptions(viewer: HubViewer, tab: HubTab): Promise<HubFormOptions | null> {
+  return viewer.canManage && tab !== "market" ? loadFormOptions(db, viewer) : Promise.resolve(null);
+}
+
+export function loadInfoDetail(viewer: HubViewer, id: string) {
+  return viewer.canView ? getCompanyInfo(db, viewer, id) : Promise.resolve(null);
+}
+
+export function loadMarketDetail(viewer: HubViewer, id: string) {
+  return viewer.canView ? getMarketUpdate(db, viewer, id) : Promise.resolve(null);
 }
 
 export function loadTemplateDetail(viewer: HubViewer, id: string) {

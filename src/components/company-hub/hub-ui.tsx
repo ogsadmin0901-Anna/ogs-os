@@ -4,7 +4,25 @@ import { createContext, useContext, useEffect, useId, useMemo, useRef, useState,
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Copy, ExternalLink, Inbox, Lock, Plus, RefreshCw, Search, SearchX, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Copy,
+  ExternalLink,
+  FileText,
+  Globe,
+  HardDrive,
+  Inbox,
+  Lock,
+  NotebookText,
+  Plus,
+  Presentation,
+  RefreshCw,
+  Search,
+  SearchX,
+  Sheet,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
@@ -17,13 +35,14 @@ import {
   type HubLocale,
   type HubTranslator,
 } from "@/lib/company-hub/hub-i18n";
-import { checkHubLink, googleCopyUrl, hubTabHref, safeHref, type HubTab } from "@/lib/company-hub/hub-model";
+import { checkHubLink, googleCopyUrl, hubLinkKind, hubTabHref, primaryLinkUrl, safeHref, type HubLinkKind, type HubTab } from "@/lib/company-hub/hub-model";
 import { SHARING_LEVELS, canAssignSharingLevel, type SharingLevelCode } from "@/lib/sharing-level";
 import { SAFE_PAGE } from "@/lib/screen-state-model";
 import { cn } from "@/lib/utils";
 
-// Mảnh giao diện dùng chung của Company Hub (OGS-34): bộ dịch VI / EN (ngôn ngữ chung OGS-73), chip mức chia sẻ / cảnh báo link, nút
-// Tạo bản sao / Mở xem, ô tìm (ghi ?q= → máy chủ lọc), danh sách bảng (desktop) / thẻ (mobile), hộp thoại, ô form, 4 trạng thái.
+// Mảnh giao diện dùng chung của Company Hub (OGS-34, OGS-99): bộ dịch VI / EN (ngôn ngữ chung OGS-73), chip mức chia sẻ / cảnh báo link,
+// icon theo loại link, nút Mở nguồn / Tạo bản sao / Mở xem, ô tìm (ghi ?q= → máy chủ lọc), danh sách bảng (desktop) / thẻ (mobile),
+// hộp thoại, ô form, 4 trạng thái.
 
 // ---------- Bộ dịch ----------
 
@@ -52,7 +71,7 @@ export function SharingChip({ level }: { level: SharingLevelCode }) {
   return <StatusChip label={t(`sharing.${level}`)} tone={SHARING_TONE[level]} />;
 }
 
-/** "Link có thể hỏng" khi link sai định dạng hoặc khác tên miền cho phép (chỉ kiểm định dạng, không gọi ra mạng). */
+/** "Link có thể hỏng" khi link không phải http(s) — chỉ còn ở dữ liệu cũ (chỉ kiểm định dạng, không gọi ra mạng). */
 export function LinkWarning({ url }: { url: string | null | undefined }) {
   const { t } = useHubT();
   if (!url || checkHubLink(url) === "ok") return null;
@@ -70,23 +89,50 @@ export const BTN_GHOST =
 export const BTN_DANGER =
   "inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md border border-red-200 bg-white px-2.5 text-[11px] font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60";
 
+const LINK_ICONS: Record<HubLinkKind, LucideIcon> = { drive: HardDrive, docs: FileText, sheets: Sheet, slides: Presentation, notion: NotebookText, web: Globe };
+
+/** Icon theo loại link: Google Drive / Docs / Sheets / Slides, Notion, còn lại icon web. */
+export function LinkKindIcon({ url, size = 12, className }: { url: string | null | undefined; size?: number; className?: string }) {
+  const Icon = LINK_ICONS[hubLinkKind(url)];
+  return <Icon size={size} aria-hidden className={className} />;
+}
+
 /** Link ra ngoài (tab mới). Link không phải http(s) → không có nút. */
-export function ExternalButton({ url, label, primary, icon = "open" }: { url: string | null | undefined; label: string; primary?: boolean; icon?: "open" | "copy" }) {
+export function ExternalButton({
+  url,
+  label,
+  primary,
+  icon = "open",
+  title,
+}: {
+  url: string | null | undefined;
+  label: string;
+  primary?: boolean;
+  icon?: "open" | "copy" | "kind";
+  title?: string;
+}) {
   const href = safeHref(url);
   if (!href) return null;
   const Icon = icon === "copy" ? Copy : ExternalLink;
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={primary ? OS_ACTION_CLASS : BTN_GHOST}>
-      <Icon size={12} aria-hidden /> {label}
+    <a href={href} target="_blank" rel="noopener noreferrer" title={title} className={primary ? OS_ACTION_CLASS : BTN_GHOST}>
+      {icon === "kind" ? <LinkKindIcon url={href} /> : <Icon size={12} aria-hidden />} {label}
     </a>
   );
 }
 
-/** Mẫu: Google Docs / Sheets / Slides → "Tạo bản sao" (link /copy, link gốc trong OS không đổi); link khác → "Mở xem". */
-export function TemplateOpenButton({ url }: { url: string }) {
+/** "Mở nguồn": mở link đầu tiên ở tab mới, icon theo loại link. Dòng không có link (hoặc link cũ không phải http/https) → ẩn. */
+export function OpenSourceButton({ links, primary }: { links: readonly { url: string }[]; primary?: boolean }) {
+  const { t } = useHubT();
+  const url = primaryLinkUrl(links);
+  return <ExternalButton url={url} label={t("common.openSource")} primary={primary} icon="kind" title={t(`linkKind.${hubLinkKind(url)}`)} />;
+}
+
+/** Mẫu: link chính là Google Docs / Sheets / Slides → "Tạo bản sao" (link /copy, link gốc trong OS không đổi); link khác → không có nút. */
+export function TemplateCopyButton({ url }: { url: string | null | undefined }) {
   const { t } = useHubT();
   const copy = googleCopyUrl(url);
-  return copy ? <ExternalButton url={copy} label={t("common.makeCopy")} primary icon="copy" /> : <ExternalButton url={url} label={t("common.openView")} />;
+  return copy ? <ExternalButton url={copy} label={t("common.makeCopy")} icon="copy" /> : null;
 }
 
 export function AddButton({ onClick }: { onClick: () => void }) {
@@ -394,14 +440,15 @@ export function HubModal({ open, title, onClose, busy, children, footer }: { ope
   );
 }
 
-export function ModalFooter({ busy, onClose, onSave }: { busy: boolean; onClose: () => void; onSave: () => void }) {
+/** `uploading`: còn file đang tải lên → khoá nút Lưu (lưu lúc này sẽ thiếu file). */
+export function ModalFooter({ busy, onClose, onSave, uploading }: { busy: boolean; onClose: () => void; onSave: () => void; uploading?: boolean }) {
   const { t } = useHubT();
   return (
     <>
       <button type="button" onClick={onClose} disabled={busy} className={BTN_GHOST}>
         {t("common.cancel")}
       </button>
-      <button type="button" onClick={onSave} disabled={busy} className={OS_ACTION_CLASS}>
+      <button type="button" onClick={onSave} disabled={busy || uploading} className={OS_ACTION_CLASS}>
         {busy ? t("common.saving") : t("common.save")}
       </button>
     </>
@@ -519,8 +566,7 @@ export interface HubToast {
   warn?: boolean;
 }
 
-/** Câu báo sau khi lưu: có cảnh báo link thì báo vàng "Link có thể hỏng". */
-export function savedMessage(t: HubTranslator, r: { linkWarning: boolean } | null): HubToast | null {
-  if (!r) return null;
-  return r.linkWarning ? { text: t("common.savedWithWarning"), warn: true } : { text: t("common.saved") };
+/** Câu báo sau khi lưu. */
+export function savedMessage(t: HubTranslator, r: { id: string } | null): HubToast | null {
+  return r ? { text: t("common.saved") } : null;
 }

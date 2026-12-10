@@ -2016,6 +2016,7 @@ model User {
   hubTrainingsUpdated     HubTraining[]        @relation("HubTrainingUpdatedBy")
   hubMarketUpdatesUpdated HubMarketUpdate[]    @relation("HubMarketUpdateUpdatedBy")
   hubMarketUpdatesApproved HubMarketUpdate[]   @relation("HubMarketUpdateApprovedBy")
+  hubFilesUploaded        HubFile[]            @relation("HubFileUploadedBy")
 }
 
 /// Ứng dụng đăng ký qua OAuth Dynamic Client Registration (vd Claude connector) — src/lib/mcp/oauth.ts. id = client_id.
@@ -5364,7 +5365,9 @@ model FinPeriodLock {
 }
 
 // ==================== Company Hub (OGS-34) ====================
-// 4 tab: Company Info · Templates & SOP · Training & Reference · Market Update. OS chỉ lưu LINK (Drive / Notion), không lưu file.
+// 4 tab: Company Info · Templates & SOP · Training & Reference · Market Update. OGS-99: mỗi dòng có nội dung (HTML của trình soạn
+// thảo; bài cũ markdown vẫn đọc được), nhiều link nguồn (HubLink, mọi link http/https) và file đính kèm R2 (HubFile). Cột link cũ
+// (url / notion_url) GIỮ, máy chủ ghi = link đầu tiên; dữ liệu cũ chép sang hub_link bằng prisma/sql/2026-12-10-ogs99-hub-links.sql.
 // Mọi bản ghi có mức chia sẻ; lọc ở máy chủ bằng canSeeSharingLevel (src/lib/sharing-level.ts) — bản Nội bộ cốt lõi chỉ người có
 // companyHub.core.view thấy. Loại / trạng thái / nhóm lưu mã (chữ hoa) — danh mục ở src/lib/company-hub/hub-model.ts.
 
@@ -5384,13 +5387,18 @@ model HubCompanyInfo {
   /// Bắt buộc khi nhập; người bị xoá → để trống.
   ownerId      String?      @map("owner_id") @db.VarChar(30)
   owner        User?        @relation("HubCompanyInfoOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  url          String       @db.VarChar(1000)
+  /// Cột cũ (OGS-34) — OGS-99 giữ lại, máy chủ ghi = link đầu tiên của `links` (trống khi không có link).
+  url          String?      @db.VarChar(1000)
   versionLabel String?      @map("version_label") @db.VarChar(60)
+  /// Nội dung đọc ngay trong OS (HTML của RichTextEditor) — OGS-99.
+  content      String?      @db.Text
   sharingLevel SharingLevel @default(INTERNAL) @map("sharing_level")
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
   updatedById  String?      @map("updated_by_id") @db.VarChar(30)
   updatedBy    User?        @relation("HubCompanyInfoUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  links        HubLink[]
+  files        HubFile[]
 
   @@index([sharingLevel])
   @@index([ownerId])
@@ -5411,14 +5419,19 @@ model HubTemplate {
   lastReviewedAt DateTime?            @map("last_reviewed_at") @db.Date
   /// DRAFT | ACTIVE | RETIRED — người quản lý đổi tự do.
   status         String               @default("DRAFT") @db.VarChar(20)
-  url            String               @db.VarChar(1000)
+  /// Link chính = link đầu tiên của `links` (OGS-99) — cột cũ giữ lại, ghi theo link chính; lịch sử phiên bản ghi theo link này.
+  url            String?              @db.VarChar(1000)
   versionLabel   String?              @map("version_label") @db.VarChar(60)
+  /// Nội dung đọc ngay trong OS (HTML của RichTextEditor) — OGS-99.
+  content        String?              @db.Text
   sharingLevel   SharingLevel         @default(INTERNAL) @map("sharing_level")
   createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz()
   updatedById    String?              @map("updated_by_id") @db.VarChar(30)
   updatedBy      User?                @relation("HubTemplateUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   versions       HubTemplateVersion[]
+  links          HubLink[]
+  files          HubFile[]
 
   @@index([sharingLevel])
   @@index([ownerId])
@@ -5448,9 +5461,9 @@ model HubTraining {
   topic           String            @db.VarChar(200)
   /// DOC | TEST
   kind            String            @default("DOC") @db.VarChar(10)
-  /// Không bắt buộc nếu có nội dung ngắn.
+  /// Cột cũ — OGS-99 giữ lại, máy chủ ghi = link đầu tiên của `links`.
   url             String?           @db.VarChar(1000)
-  /// Nội dung ngắn (markdown) — mở ngay trong OS.
+  /// Nội dung đọc ngay trong OS: HTML của RichTextEditor (OGS-99); bài cũ / bài mẫu là markdown — vẫn hiển thị đúng.
   content         String?           @db.Text
   inOnboarding    Boolean           @default(false) @map("in_onboarding")
   onboardingOrder Int?              @map("onboarding_order")
@@ -5462,6 +5475,8 @@ model HubTraining {
   updatedById     String?           @map("updated_by_id") @db.VarChar(30)
   updatedBy       User?             @relation("HubTrainingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   roles           HubTrainingRole[]
+  links           HubLink[]
+  files           HubFile[]
 
   @@index([sharingLevel])
   @@index([updatedById])
@@ -5479,7 +5494,7 @@ model HubTrainingRole {
   @@map("hub_training_role")
 }
 
-/// Market Update: dẫn link về page Notion có ngày, không chép nội dung. PENDING (Chờ duyệt) chỉ người quản lý thấy.
+/// Market Update: bản tin có nội dung + link nguồn + file (OGS-99). PENDING (Chờ duyệt) chỉ người quản lý thấy (cả file).
 model HubMarketUpdate {
   id            String       @id @default(cuid(2)) @db.VarChar(30)
   issueDate     DateTime     @map("issue_date") @db.Date
@@ -5490,8 +5505,10 @@ model HubMarketUpdate {
   effectiveDate DateTime?    @map("effective_date") @db.Date
   impact        String?      @db.Text
   followUp      String?      @map("follow_up") @db.Text
-  /// Bắt buộc, tên miền notion.so / notion.site.
-  notionUrl     String       @map("notion_url") @db.VarChar(1000)
+  /// Cột cũ (link Notion bắt buộc ở OGS-34) — OGS-99 giữ lại, máy chủ ghi = link đầu tiên của `links` (mọi link http/https).
+  notionUrl     String?      @map("notion_url") @db.VarChar(1000)
+  /// Nội dung đọc ngay trong OS (HTML của RichTextEditor) — OGS-99.
+  content       String?      @db.Text
   /// PENDING | APPROVED
   status        String       @default("PENDING") @db.VarChar(20)
   approvedById  String?      @map("approved_by_id") @db.VarChar(30)
@@ -5502,12 +5519,68 @@ model HubMarketUpdate {
   updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
   updatedById   String?      @map("updated_by_id") @db.VarChar(30)
   updatedBy     User?        @relation("HubMarketUpdateUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  links         HubLink[]
+  files         HubFile[]
 
   @@index([sharingLevel, status])
   @@index([category, issueDate])
   @@index([approvedById])
   @@index([updatedById])
   @@map("hub_market_update")
+}
+
+/// Link nguồn của 1 dòng Company Hub (OGS-99) — đúng 1 trong 4 cột cha có giá trị (CHECK trong prisma/sql/2026-12-10-ogs99-hub-links.sql).
+/// Thứ tự theo sortOrder; link đầu tiên = nút "Mở nguồn" (Templates: link chính, ghi lịch sử phiên bản). Xoá dòng cha → xoá theo.
+model HubLink {
+  id             String           @id @default(cuid(2)) @db.VarChar(30)
+  companyInfoId  String?          @map("company_info_id") @db.VarChar(30)
+  companyInfo    HubCompanyInfo?  @relation(fields: [companyInfoId], references: [id], onDelete: Cascade)
+  templateId     String?          @map("template_id") @db.VarChar(30)
+  template       HubTemplate?     @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  trainingId     String?          @map("training_id") @db.VarChar(30)
+  training       HubTraining?     @relation(fields: [trainingId], references: [id], onDelete: Cascade)
+  marketUpdateId String?          @map("market_update_id") @db.VarChar(30)
+  marketUpdate   HubMarketUpdate? @relation(fields: [marketUpdateId], references: [id], onDelete: Cascade)
+  /// http / https (máy chủ kiểm). Link cũ chép từ cột cũ giữ nguyên chữ.
+  url            String           @db.VarChar(1000)
+  label          String?          @db.VarChar(200)
+  sortOrder      Int              @default(0) @map("sort_order")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([companyInfoId, sortOrder])
+  @@index([templateId, sortOrder])
+  @@index([trainingId, sortOrder])
+  @@index([marketUpdateId, sortOrder])
+  @@map("hub_link")
+}
+
+/// File đính kèm của 1 dòng Company Hub (OGS-99), lưu R2 khoá `company-hub/<người tải>/<ms>-<32 hex>-<tên>` (không lộ URL công khai —
+/// xem / tải qua /api/company-hub/files/<id>, kiểm quyền xem dòng cha rồi ký link 5 phút). Tối đa 1 cột cha có giá trị; cả 4 trống =
+/// vừa tải lên, chưa lưu form (chỉ người tải gắn được). Xoá dòng cha → xoá theo (máy chủ xoá luôn object R2).
+model HubFile {
+  id             String           @id @default(cuid(2)) @db.VarChar(30)
+  companyInfoId  String?          @map("company_info_id") @db.VarChar(30)
+  companyInfo    HubCompanyInfo?  @relation(fields: [companyInfoId], references: [id], onDelete: Cascade)
+  templateId     String?          @map("template_id") @db.VarChar(30)
+  template       HubTemplate?     @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  trainingId     String?          @map("training_id") @db.VarChar(30)
+  training       HubTraining?     @relation(fields: [trainingId], references: [id], onDelete: Cascade)
+  marketUpdateId String?          @map("market_update_id") @db.VarChar(30)
+  marketUpdate   HubMarketUpdate? @relation(fields: [marketUpdateId], references: [id], onDelete: Cascade)
+  fileKey        String           @unique @map("file_key") @db.VarChar(500)
+  fileName       String           @map("file_name") @db.VarChar(255)
+  fileSize       Int              @map("file_size")
+  mimeType       String           @map("mime_type") @db.VarChar(255)
+  uploadedById   String?          @map("uploaded_by_id") @db.VarChar(30)
+  uploadedBy     User?            @relation("HubFileUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([companyInfoId])
+  @@index([templateId])
+  @@index([trainingId])
+  @@index([marketUpdateId])
+  @@index([uploadedById, createdAt])
+  @@map("hub_file")
 }
 
 /// Nhật ký chốt / mở kỳ Finance (OGS-85) — CHỈ THÊM dòng (trigger fin_period_lock_log_append_only trong prisma/sql/bootstrap.sql chặn sửa / xoá).

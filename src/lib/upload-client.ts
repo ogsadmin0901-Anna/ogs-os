@@ -23,6 +23,8 @@ const UPLOAD_ROUTES = {
   marketingLibrary: { url: "/api/upload-marketing-library", field: "libraryId" },
   // File đính kèm hợp đồng NV (Nhân sự — OGS-13, chỉ hr.manage): route lưu luôn vào hợp đồng.
   hrContract: { url: "/api/upload-hr-contract", field: "contractId" },
+  // File đính kèm Company Hub (OGS-99, chỉ companyHub.manage): entityId = "draft" — tải được khi dòng chưa tạo, lưu form mới gắn.
+  companyHub: { url: "/api/upload-company-hub", field: "draft" },
 } as const;
 
 export type UploadTargetKind = keyof typeof UPLOAD_ROUTES;

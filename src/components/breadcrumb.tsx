@@ -134,7 +134,15 @@ const GLOBAL_SCOPE: Scope = {
     ["test-cases", "testCase"],
     ["test-cases/files", "testCase"],
   ]),
-  noPage: new Set(["test-cases/files", "agents"]),
+  // Company Hub (OGS-99): /company-hub/<tab>/<id> — cấp <tab> không có trang riêng (danh sách là /company-hub?tab=…); tên tab giữ như
+  // nhãn tab của Hub (cùng chữ ở 2 ngôn ngữ). i18n-ignore
+  noPage: new Set(["test-cases/files", "agents", "company-hub/info", "company-hub/templates", "company-hub/training", "company-hub/market"]),
+  texts: new Map([
+    ["company-hub/info", "Company Info"],
+    ["company-hub/templates", "Templates & SOP"],
+    ["company-hub/training", "Training & Reference"],
+    ["company-hub/market", "Market Update"],
+  ]),
 };
 
 // ── Cache nhãn phía client theo id, sống suốt phiên đăng nhập ─────────────────────────────────────────────

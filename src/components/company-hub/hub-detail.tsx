@@ -1,25 +1,53 @@
 "use client";
 
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { Check, Download, Eye, Paperclip, Pencil } from "lucide-react";
+import { RichTextEditor } from "@/components/rich-text-editor";
 import { SectionCard, StatusChip } from "@/components/os/os-ui";
-import { googleCopyUrl } from "@/lib/company-hub/hub-model";
+import { approveHubMarketUpdate } from "@/actions/company-hub";
+import { isRichHtml } from "@/lib/feedback-description";
+import { googleCopyUrl, hubLinkKind, hubLinkText, hubTabHref, isHubFileViewable, primaryLinkUrl, type HubTab } from "@/lib/company-hub/hub-model";
 import { parseMarkdown, type MdInline } from "@/lib/company-hub/hub-markdown";
-import type { TemplateRow, TrainingRow, VersionRow } from "@/lib/company-hub/hub-store";
-import { ExternalButton, HubList, LinkWarning, SharingChip, TemplateOpenButton, useHubT, type HubColumn } from "@/components/company-hub/hub-ui";
+import type { HubBody, HubFileRow, HubFormOptions, HubLinkRow, InfoRow, MarketRow, TemplateRow, TrainingRow, VersionRow } from "@/lib/company-hub/hub-store";
+import { formatFileSize } from "@/lib/rich-media";
+import { CompanyInfoForm, MarketUpdateForm, TemplateForm, TrainingForm } from "@/components/company-hub/hub-forms";
+import {
+  BTN_GHOST,
+  ExternalButton,
+  HubList,
+  LinkKindIcon,
+  LinkWarning,
+  OpenSourceButton,
+  SharingChip,
+  TemplateCopyButton,
+  useHubAction,
+  useHubT,
+  type HubColumn,
+} from "@/components/company-hub/hub-ui";
 
-// Trang chi tiết của Company Hub (OGS-34): danh sách phiên bản của mẫu, bài đào tạo đọc ngay trong OS. Máy chủ đã kiểm quyền +
-// mức chia sẻ (không thấy → 404) trước khi gửi dữ liệu xuống đây.
+// Trang chi tiết của 4 tab Company Hub (OGS-34, OGS-99): tiêu đề, ô riêng của tab, nội dung (đọc ngay trong OS), link nguồn (icon theo
+// loại), file đính kèm (xem / tải qua /api/company-hub/files/<id>); Templates thêm danh sách phiên bản. Máy chủ đã kiểm quyền + mức chia
+// sẻ (không thấy → 404) trước khi gửi dữ liệu xuống đây. Nút Sửa / Duyệt chỉ khi có quyền quản lý (action kiểm lại).
 
-function BackLink() {
+/** Quyền + lựa chọn form cho nút Sửa trên trang chi tiết. */
+export interface DetailManage {
+  canManage: boolean;
+  canViewCore: boolean;
+  /** Lựa chọn của form — chỉ có khi canManage (Market Update không cần). */
+  options: HubFormOptions | null;
+}
+
+function BackLink({ tab }: { tab: HubTab }) {
   const { t } = useHubT();
   return (
-    <Link href="/company-hub?tab=templates" className="mb-3 inline-flex text-[12px] font-medium text-[#377301] hover:underline">
+    <Link href={hubTabHref(tab)} className="mb-3 inline-flex text-[12px] font-medium text-[#377301] hover:underline">
       {t("common.back")}
     </Link>
   );
 }
 
-function Facts({ items }: { items: { label: string; value: React.ReactNode }[] }) {
+function Facts({ items }: { items: { label: string; value: ReactNode }[] }) {
   return (
     <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-[12px] sm:grid-cols-2 lg:grid-cols-3">
       {items.map((it) => (
@@ -32,67 +60,20 @@ function Facts({ items }: { items: { label: string; value: React.ReactNode }[] }
   );
 }
 
-export function TemplateDetail({ template, versions }: { template: TemplateRow; versions: VersionRow[] }) {
-  const { t, date, dateTime } = useHubT();
-  const columns: HubColumn<VersionRow>[] = [
-    {
-      key: "label",
-      header: t("common.version"),
-      mobile: "title",
-      cell: (v) => (
-        <span className="flex flex-wrap items-center gap-1.5">
-          <span className="font-semibold">{v.versionLabel ?? t("templates.noVersionLabel")}</span>
-          {v.id === versions[0]?.id && <StatusChip label={t("templates.versionCurrent")} tone="green" />}
-          <LinkWarning url={v.url} />
-        </span>
-      ),
-    },
-    { key: "by", header: t("templates.versionBy"), cell: (v) => v.createdBy ?? t("common.empty") },
-    { key: "at", header: t("templates.versionAt"), cell: (v) => dateTime(v.createdAt), className: "whitespace-nowrap" },
-    { key: "url", header: t("common.link"), mobile: "hide", cell: (v) => <span className="line-clamp-1 max-w-[320px] break-all text-slate-500">{v.url}</span> },
-  ];
+function EditButton({ onClick }: { onClick: () => void }) {
+  const { t } = useHubT();
   return (
-    <div className="min-w-0">
-      <BackLink />
-      <SectionCard
-        title={template.name}
-        subtitle={
-          <span className="flex flex-wrap items-center gap-1.5">
-            <SharingChip level={template.sharingLevel} />
-            <StatusChip label={t(`templateStatus.${template.status}`)} tone={template.status === "ACTIVE" ? "green" : template.status === "RETIRED" ? "red" : "gray"} />
-            <LinkWarning url={template.url} />
-          </span>
-        }
-        action={<TemplateOpenButton url={template.url} />}
-      >
-        <Facts
-          items={[
-            { label: t("templates.kind"), value: t(`templateKind.${template.kind}`) },
-            { label: t("templates.serviceGroup"), value: template.serviceGroup },
-            { label: t("common.owner"), value: template.owner?.name ?? t("common.empty") },
-            { label: t("templates.lastReviewedAt"), value: date(template.lastReviewedAt) },
-            { label: t("common.version"), value: template.versionLabel ?? t("common.empty") },
-            { label: t("common.updatedAt"), value: date(template.updatedAt) },
-          ]}
-        />
-      </SectionCard>
-      <SectionCard title={t("templates.versionsTitle")} subtitle={t("templates.versionNote")}>
-        {versions.length === 0 ? (
-          <p className="py-6 text-center text-[12px] text-slate-500">{t("templates.versionsEmpty")}</p>
-        ) : (
-          <HubList
-            columns={columns}
-            rows={versions}
-            rowKey={(v) => v.id}
-            actions={(v) =>
-              googleCopyUrl(v.url) ? <ExternalButton url={googleCopyUrl(v.url)} label={t("common.makeCopy")} icon="copy" /> : <ExternalButton url={v.url} label={t("common.openView")} />
-            }
-          />
-        )}
-      </SectionCard>
-    </div>
+    <button type="button" onClick={onClick} className={BTN_GHOST}>
+      <Pencil size={12} aria-hidden /> {t("common.edit")}
+    </button>
   );
 }
+
+function HeaderActions({ children }: { children: ReactNode }) {
+  return <div className="flex flex-wrap items-center justify-end gap-1.5">{children}</div>;
+}
+
+// ---------- Nội dung / link / file ----------
 
 function Inline({ parts }: { parts: MdInline[] }) {
   return (
@@ -123,7 +104,7 @@ function Inline({ parts }: { parts: MdInline[] }) {
   );
 }
 
-/** Nội dung ngắn (markdown tối giản) — dựng bằng React, không chèn HTML. */
+/** Nội dung markdown cũ (bài Training cũ, bài mẫu) — dựng bằng React, không chèn HTML. */
 export function HubMarkdown({ source }: { source: string }) {
   const blocks = parseMarkdown(source);
   return (
@@ -160,13 +141,206 @@ export function HubMarkdown({ source }: { source: string }) {
   );
 }
 
-export function TrainingDetail({ row }: { row: TrainingRow }) {
+/** Nội dung: HTML của trình soạn thảo (RichTextEditor chỉ đọc = bộ lọc thẻ / ảnh như mô tả task); chữ cũ markdown → HubMarkdown. */
+function HubContent({ content }: { content: string | null }) {
+  const { t } = useHubT();
+  if (!content?.trim()) return <p className="py-2 text-[13px] text-slate-500">{t("common.contentEmpty")}</p>;
+  return isRichHtml(content) ? <RichTextEditor value={content} readOnly /> : <HubMarkdown source={content} />;
+}
+
+function HubLinks({ links }: { links: HubLinkRow[] }) {
+  const { t } = useHubT();
+  if (links.length === 0) return <p className="py-2 text-[13px] text-slate-500">{t("common.linksEmpty")}</p>;
+  return (
+    <ul className="divide-y divide-[#EEF2EF]">
+      {links.map((l, i) => (
+        <li key={l.id} className="flex flex-wrap items-center gap-2 py-2 text-[13px]">
+          <span className="text-slate-500" title={t(`linkKind.${hubLinkKind(l.url)}`)}>
+            <LinkKindIcon url={l.url} size={16} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium text-slate-800">{hubLinkText(l)}</span>
+            <span className="block truncate text-[11px] text-slate-500">{l.url}</span>
+          </span>
+          {i === 0 && <StatusChip label={t("common.primaryLink")} tone="green" />}
+          <LinkWarning url={l.url} />
+          <ExternalButton url={l.url} label={t("common.openSource")} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const fileHref = (id: string, download: boolean) => `/api/company-hub/files/${encodeURIComponent(id)}${download ? "?download=1" : ""}`;
+
+function HubFiles({ files }: { files: HubFileRow[] }) {
   const { t, date } = useHubT();
+  if (files.length === 0) return <p className="py-2 text-[13px] text-slate-500">{t("common.filesEmpty")}</p>;
+  return (
+    <ul className="divide-y divide-[#EEF2EF]">
+      {files.map((f) => (
+        <li key={f.id} className="flex flex-wrap items-center gap-2 py-2 text-[13px]">
+          <Paperclip size={14} aria-hidden className="text-slate-400" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium text-slate-800">{f.fileName}</span>
+            <span className="block text-[11px] text-slate-500">
+              {t("common.fileMeta", { size: formatFileSize(f.fileSize), by: f.uploadedBy ?? t("common.empty"), date: date(f.createdAt) })}
+            </span>
+          </span>
+          {isHubFileViewable(f.mimeType) && (
+            <a href={fileHref(f.id, false)} target="_blank" rel="noopener noreferrer" className={BTN_GHOST}>
+              <Eye size={12} aria-hidden /> {t("common.viewFile")}
+            </a>
+          )}
+          <a href={fileHref(f.id, true)} className={BTN_GHOST}>
+            <Download size={12} aria-hidden /> {t("common.downloadFile")}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 3 khối chung của mọi tab: nội dung, link nguồn, file đính kèm. */
+function BodySections({ body }: { body: HubBody }) {
+  const { t } = useHubT();
+  return (
+    <>
+      <SectionCard title={t("common.content")}>
+        <HubContent content={body.content} />
+      </SectionCard>
+      <SectionCard title={t("common.links")} subtitle={body.links.length ? String(body.links.length) : undefined}>
+        <HubLinks links={body.links} />
+      </SectionCard>
+      <SectionCard title={t("common.files")} subtitle={body.files.length ? String(body.files.length) : undefined}>
+        <HubFiles files={body.files} />
+      </SectionCard>
+    </>
+  );
+}
+
+// ---------- Company Info ----------
+
+export function InfoDetail({ row, manage }: { row: InfoRow; manage: DetailManage }) {
+  const { t, date } = useHubT();
+  const [editing, setEditing] = useState(false);
   return (
     <div className="min-w-0">
-      <Link href="/company-hub?tab=training" className="mb-3 inline-flex text-[12px] font-medium text-[#377301] hover:underline">
-        {t("common.back")}
-      </Link>
+      <BackLink tab="info" />
+      <SectionCard
+        title={row.name}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-1.5">
+            <SharingChip level={row.sharingLevel} />
+            <StatusChip label={t(`infoKind.${row.kind}`)} tone="gray" />
+          </span>
+        }
+        action={
+          <HeaderActions>
+            <OpenSourceButton links={row.links} primary />
+            {manage.canManage && manage.options && <EditButton onClick={() => setEditing(true)} />}
+          </HeaderActions>
+        }
+      >
+        <Facts
+          items={[
+            { label: t("info.kind"), value: t(`infoKind.${row.kind}`) },
+            { label: t("common.owner"), value: row.owner?.name ?? t("common.empty") },
+            { label: t("common.version"), value: row.versionLabel ?? t("common.empty") },
+            { label: t("common.updatedAt"), value: date(row.updatedAt) },
+          ]}
+        />
+      </SectionCard>
+      <BodySections body={row} />
+      {editing && manage.options && (
+        <CompanyInfoForm open onClose={() => setEditing(false)} row={row} options={manage.options} canViewCore={manage.canViewCore} />
+      )}
+    </div>
+  );
+}
+
+// ---------- Templates & SOP ----------
+
+export function TemplateDetail({ template, versions, manage }: { template: TemplateRow; versions: VersionRow[]; manage: DetailManage }) {
+  const { t, date, dateTime } = useHubT();
+  const [editing, setEditing] = useState(false);
+  const columns: HubColumn<VersionRow>[] = [
+    {
+      key: "label",
+      header: t("common.version"),
+      mobile: "title",
+      cell: (v) => (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="font-semibold">{v.versionLabel ?? t("templates.noVersionLabel")}</span>
+          {v.id === versions[0]?.id && <StatusChip label={t("templates.versionCurrent")} tone="green" />}
+          <LinkWarning url={v.url} />
+        </span>
+      ),
+    },
+    { key: "by", header: t("templates.versionBy"), cell: (v) => v.createdBy ?? t("common.empty") },
+    { key: "at", header: t("templates.versionAt"), cell: (v) => dateTime(v.createdAt), className: "whitespace-nowrap" },
+    { key: "url", header: t("common.link"), mobile: "hide", cell: (v) => <span className="line-clamp-1 max-w-[320px] break-all text-slate-500">{v.url}</span> },
+  ];
+  return (
+    <div className="min-w-0">
+      <BackLink tab="templates" />
+      <SectionCard
+        title={template.name}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-1.5">
+            <SharingChip level={template.sharingLevel} />
+            <StatusChip label={t(`templateStatus.${template.status}`)} tone={template.status === "ACTIVE" ? "green" : template.status === "RETIRED" ? "red" : "gray"} />
+          </span>
+        }
+        action={
+          <HeaderActions>
+            <TemplateCopyButton url={primaryLinkUrl(template.links)} />
+            <OpenSourceButton links={template.links} primary />
+            {manage.canManage && manage.options && <EditButton onClick={() => setEditing(true)} />}
+          </HeaderActions>
+        }
+      >
+        <Facts
+          items={[
+            { label: t("templates.kind"), value: t(`templateKind.${template.kind}`) },
+            { label: t("templates.serviceGroup"), value: template.serviceGroup },
+            { label: t("common.owner"), value: template.owner?.name ?? t("common.empty") },
+            { label: t("templates.lastReviewedAt"), value: date(template.lastReviewedAt) },
+            { label: t("common.version"), value: template.versionLabel ?? t("common.empty") },
+            { label: t("common.updatedAt"), value: date(template.updatedAt) },
+          ]}
+        />
+      </SectionCard>
+      <BodySections body={template} />
+      <SectionCard title={t("templates.versionsTitle")} subtitle={t("templates.versionNote")}>
+        {versions.length === 0 ? (
+          <p className="py-6 text-center text-[12px] text-slate-500">{t("templates.versionsEmpty")}</p>
+        ) : (
+          <HubList
+            columns={columns}
+            rows={versions}
+            rowKey={(v) => v.id}
+            actions={(v) =>
+              googleCopyUrl(v.url) ? <ExternalButton url={googleCopyUrl(v.url)} label={t("common.makeCopy")} icon="copy" /> : <ExternalButton url={v.url} label={t("common.openView")} />
+            }
+          />
+        )}
+      </SectionCard>
+      {editing && manage.options && (
+        <TemplateForm open onClose={() => setEditing(false)} row={template} options={manage.options} canViewCore={manage.canViewCore} />
+      )}
+    </div>
+  );
+}
+
+// ---------- Training & Reference ----------
+
+export function TrainingDetail({ row, manage }: { row: TrainingRow; manage: DetailManage }) {
+  const { t, date } = useHubT();
+  const [editing, setEditing] = useState(false);
+  return (
+    <div className="min-w-0">
+      <BackLink tab="training" />
       <SectionCard
         title={row.topic}
         subtitle={
@@ -183,10 +357,82 @@ export function TrainingDetail({ row }: { row: TrainingRow }) {
             </span>
           </span>
         }
-        action={row.url ? <ExternalButton url={row.url} label={t("common.openView")} /> : undefined}
+        action={
+          <HeaderActions>
+            <OpenSourceButton links={row.links} primary />
+            {manage.canManage && manage.options && <EditButton onClick={() => setEditing(true)} />}
+          </HeaderActions>
+        }
       >
-        {row.content ? <HubMarkdown source={row.content} /> : <p className="text-[13px] text-slate-500">{t("common.empty")}</p>}
+        <HubContent content={row.content} />
       </SectionCard>
+      <SectionCard title={t("common.links")} subtitle={row.links.length ? String(row.links.length) : undefined}>
+        <HubLinks links={row.links} />
+      </SectionCard>
+      <SectionCard title={t("common.files")} subtitle={row.files.length ? String(row.files.length) : undefined}>
+        <HubFiles files={row.files} />
+      </SectionCard>
+      {editing && manage.options && <TrainingForm open onClose={() => setEditing(false)} row={row} options={manage.options} canViewCore={manage.canViewCore} />}
+    </div>
+  );
+}
+
+// ---------- Market Update ----------
+
+export function ApproveButton({ id }: { id: string }) {
+  const { t } = useHubT();
+  const { run, busy } = useHubAction();
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => run(() => approveHubMarketUpdate(id), () => ({ text: t("market.approvedToast") }))}
+      className="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md bg-amber-500 px-2.5 text-[11px] font-semibold text-white hover:bg-amber-600 disabled:opacity-60"
+    >
+      <Check size={12} aria-hidden /> {busy ? t("market.approving") : t("market.approve")}
+    </button>
+  );
+}
+
+export function MarketDetail({ row, manage }: { row: MarketRow; manage: DetailManage }) {
+  const { t, date } = useHubT();
+  const [editing, setEditing] = useState(false);
+  const multiline = (v: string | null) => (v ? <span className="whitespace-pre-line">{v}</span> : t("common.empty"));
+  return (
+    <div className="min-w-0">
+      <BackLink tab="market" />
+      <SectionCard
+        title={row.topic}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-1.5">
+            <SharingChip level={row.sharingLevel} />
+            <StatusChip label={t(`marketStatus.${row.status}`)} tone={row.status === "APPROVED" ? "green" : "yellow"} />
+            <StatusChip label={t(`marketCategory.${row.category}`)} tone="gray" />
+          </span>
+        }
+        action={
+          <HeaderActions>
+            {manage.canManage && row.status === "PENDING" && <ApproveButton id={row.id} />}
+            <OpenSourceButton links={row.links} primary />
+            {manage.canManage && <EditButton onClick={() => setEditing(true)} />}
+          </HeaderActions>
+        }
+      >
+        <Facts
+          items={[
+            { label: t("market.status"), value: t(`marketStatus.${row.status}`) },
+            { label: t("market.issueDate"), value: date(row.issueDate) },
+            { label: t("market.category"), value: t(`marketCategory.${row.category}`) },
+            { label: t("market.source"), value: row.source ?? t("common.empty") },
+            { label: t("market.effectiveDate"), value: date(row.effectiveDate) },
+            { label: t("market.approvedByLabel"), value: row.approvedBy ? `${row.approvedBy} · ${date(row.approvedAt)}` : t("common.empty") },
+            { label: t("market.impact"), value: multiline(row.impact) },
+            { label: t("market.followUp"), value: multiline(row.followUp) },
+          ]}
+        />
+      </SectionCard>
+      <BodySections body={row} />
+      {editing && <MarketUpdateForm open onClose={() => setEditing(false)} row={row} canViewCore={manage.canViewCore} />}
     </div>
   );
 }

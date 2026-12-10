@@ -46,6 +46,12 @@ async function main() {
   const owner2 = others[0]?.id ?? ownerId;
   const me: HubViewer = { userId: ownerId, canView: true, canManage: true, canViewCore: true };
 
+  // OGS-99: ô link cũ (url / notionUrl) → danh sách link nguồn (link đầu = "Mở nguồn").
+  const withLinks = ({ url, notionUrl, ...rest }: { url?: unknown; notionUrl?: unknown } & Record<string, unknown>) => {
+    const first = (url ?? notionUrl) as string | undefined;
+    return { ...rest, links: first ? [{ url: first }] : [] };
+  };
+
   // Company Info
   const infos = [
     { kind: "PROFILE", name: MARKER, url: doc("presentation", "PROFILE"), versionLabel: "v2026.1" },
@@ -55,7 +61,7 @@ async function main() {
     { kind: "MASTER_QUOTATION", name: "Master quotation 2026 — bảng giá gốc (giả)", url: doc("spreadsheets", "MQ"), versionLabel: "v3", sharingLevel: "CORE_INTERNAL" },
     { kind: "OTHER", name: "Brand guideline bản cũ (giả)", url: "https://dropbox.com/s/fake-guideline.pdf" },
   ];
-  for (const i of infos) await saveCompanyInfo(db, me, { ownerId, ...i });
+  for (const i of infos) await saveCompanyInfo(db, me, withLinks({ ownerId, ...i }));
 
   // Templates & SOP
   const templates = [
@@ -68,11 +74,11 @@ async function main() {
     { name: "Báo giá cũ 2024 (giả)", kind: "QUOTE", serviceGroup: "Livestream", status: "RETIRED", url: "https://example.com/old-quote.xlsx" },
   ];
   for (const tpl of templates) {
-    const { id } = await saveTemplate(db, me, { ownerId, ...tpl });
+    const { id } = await saveTemplate(db, me, withLinks({ ownerId, ...tpl }));
     // 1 mẫu có thêm 2 phiên bản để xem danh sách phiên bản.
     if (tpl.versionLabel === "v4") {
-      await saveTemplate(db, me, { id, ownerId, ...tpl, versionLabel: "v5", url: doc("document", "HD2") });
-      await saveTemplate(db, me, { id, ownerId, ...tpl, versionLabel: "v6", url: doc("document", "HD3") });
+      await saveTemplate(db, me, withLinks({ id, ownerId, ...tpl, versionLabel: "v5", url: doc("document", "HD2") }));
+      await saveTemplate(db, me, withLinks({ id, ownerId, ...tpl, versionLabel: "v6", url: doc("document", "HD3") }));
     }
   }
 
@@ -87,7 +93,7 @@ async function main() {
     { topic: "Văn hoá OGS (giả)", kind: "DOC", roleIds: [], url: doc("presentation", "CULTURE"), inOnboarding: true, onboardingOrder: 4 },
     { topic: "Cách tính hoa hồng nội bộ (giả)", kind: "DOC", roleIds: roleId("sale"), content: "# Bí mật\nChỉ cấp quản lý.", sharingLevel: "CORE_INTERNAL" },
   ];
-  for (const tr of trainings) await saveTraining(db, me, tr);
+  for (const tr of trainings) await saveTraining(db, me, withLinks(tr));
 
   // Market Update
   const notion = (slug: string) => `https://www.notion.so/ogs/${slug}`;
@@ -103,9 +109,24 @@ async function main() {
     { approve: true, data: { issueDate: "2026-11-03", topic: "Đối thủ mở studio live (giả)", category: "MICRO", notionUrl: notion("2026-11-03-micro") } },
     { approve: false, data: { issueDate: "2026-12-09", topic: "TikTok thử nghiệm phí mới (giả, chờ duyệt)", category: "TIKTOK", source: "Tin đồn", notionUrl: notion("2026-12-09-tiktok") } },
     { approve: true, data: { issueDate: "2026-12-07", topic: "Giá chốt với đối tác lớn (giả)", category: "MICRO", notionUrl: notion("2026-12-07-core"), sharingLevel: "CORE_INTERNAL" } },
+    // OGS-99: bản tin có nội dung đọc ngay trên OS + nhiều link (Drive, web sàn).
+    {
+      approve: true,
+      data: {
+        issueDate: "2026-12-10",
+        topic: "Shopee đổi biểu phí vận chuyển (giả)",
+        category: "SHOPEE",
+        source: "Shopee Seller Center",
+        content: "<h2>Tóm tắt</h2><p>Phí vận chuyển tăng <strong>2%</strong> từ 01/01.</p><ul><li><p>Cập nhật báo giá</p></li><li><p>Báo khách</p></li></ul>",
+        links: [
+          { url: "https://drive.google.com/drive/folders/1FAKEMARKET", label: "Thư mục tài liệu" },
+          { url: "https://banhang.shopee.vn/edu/article/fake", label: "Thông báo của Shopee" },
+        ],
+      },
+    },
   ];
   for (const u of updates) {
-    const { id } = await saveMarketUpdate(db, me, u.data);
+    const { id } = await saveMarketUpdate(db, me, withLinks(u.data));
     if (u.approve) await approveMarketUpdate(db, me, id);
   }
   console.log(`✅ Company Hub (giả): ${infos.length} tài liệu công ty, ${templates.length} mẫu, ${trainings.length} bài đào tạo, ${updates.length} bản tin.`);

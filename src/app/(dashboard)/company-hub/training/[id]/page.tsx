@@ -3,10 +3,11 @@ import { HubForbidden, HubI18nProvider } from "@/components/company-hub/hub-ui";
 import { TrainingDetail } from "@/components/company-hub/hub-detail";
 import { hubViewerOf } from "@/lib/company-hub/hub-access";
 import { getHubLocale } from "@/lib/company-hub/hub-locale";
-import { loadTrainingDetail } from "@/lib/company-hub/hub-queries";
+import { loadTrainingDetail, loadOptions } from "@/lib/company-hub/hub-queries";
 import { requireAuth } from "@/lib/require-auth";
 
-// Bài đào tạo đọc ngay trong OS (OGS-34). Không có / Nội bộ cốt lõi mà người xem không có quyền → 404.
+// Bài đào tạo đọc ngay trong OS (OGS-34, OGS-99): nội dung (HTML mới hoặc markdown cũ), link nguồn, file. Không có / Nội bộ cốt lõi mà
+// người xem không có quyền → 404.
 
 export default async function HubTrainingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -19,11 +20,12 @@ export default async function HubTrainingPage({ params }: { params: Promise<{ id
       </HubI18nProvider>
     );
   }
-  const row = await loadTrainingDetail(viewer, id.slice(0, 40));
-  if (!row) notFound();
+  const [data, options] = await Promise.all([loadTrainingDetail(viewer, id.slice(0, 40)), loadOptions(viewer, "training")]);
+  if (!data) notFound();
+  const manage = { canManage: viewer.canManage, canViewCore: viewer.canViewCore, options };
   return (
     <HubI18nProvider locale={locale}>
-      <TrainingDetail row={row} />
+      <TrainingDetail row={data} manage={manage} />
     </HubI18nProvider>
   );
 }

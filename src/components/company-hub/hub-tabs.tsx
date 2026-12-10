@@ -3,11 +3,10 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookOpen, Check, History } from "lucide-react";
+import { History } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SectionCard, StatusChip, type StatusTone } from "@/components/os/os-ui";
 import {
-  approveHubMarketUpdate,
   deleteHubCompanyInfo,
   deleteHubMarketUpdate,
   deleteHubTemplate,
@@ -20,32 +19,36 @@ import {
   groupByKey,
   groupMarketUpdates,
   groupTrainingByRole,
+  hubDetailHref,
   hubTabHref,
   onboardingPack,
+  primaryLinkUrl,
   type HubTab,
 } from "@/lib/company-hub/hub-model";
 import type { HubFormOptions, InfoRow, MarketRow, TemplateRow, TrainingRow } from "@/lib/company-hub/hub-store";
 import { CompanyInfoForm, MarketUpdateForm, TemplateForm, TrainingForm } from "@/components/company-hub/hub-forms";
+import { ApproveButton } from "@/components/company-hub/hub-detail";
 import {
   AddButton,
   BTN_DANGER,
   BTN_GHOST,
-  ExternalButton,
   FilterSelect,
   HubEmpty,
   HubList,
   HubNoResults,
   HubSearchBar,
   LinkWarning,
+  OpenSourceButton,
   SharingChip,
-  TemplateOpenButton,
+  TemplateCopyButton,
   useHubAction,
   useHubT,
   type HubColumn,
 } from "@/components/company-hub/hub-ui";
 
-// 4 tab của /company-hub (OGS-34). Dữ liệu đến từ máy chủ ĐÃ lọc theo quyền + mức chia sẻ + từ khoá (?q=). Ở đây chỉ nhóm, lọc thêm
-// theo Loại / Nhóm dịch vụ / Trạng thái (Templates) và mở form. Nút Thêm / Sửa / Xoá / Duyệt chỉ khi canManage (action kiểm lại).
+// 4 tab của /company-hub (OGS-34, OGS-99). Dữ liệu đến từ máy chủ ĐÃ lọc theo quyền + mức chia sẻ + từ khoá (?q=). Ở đây chỉ nhóm, lọc
+// thêm theo Loại / Nhóm dịch vụ / Trạng thái (Templates) và mở form. Bấm dòng → trang chi tiết /company-hub/<tab>/<id>; "Mở nguồn" mở
+// link đầu tiên (ẩn khi không có link). Nút Thêm / Sửa / Xoá / Duyệt chỉ khi canManage (action kiểm lại).
 
 interface TabProps<T> {
   rows: T[];
@@ -64,7 +67,7 @@ function useClearSearch(tab: HubTab) {
   return () => router.replace(hubTabHref(tab), { scroll: false });
 }
 
-/** Tên + chip mức chia sẻ + cảnh báo link. */
+/** Tên (link trang chi tiết) + chip mức chia sẻ + cảnh báo link. */
 function NameCell({ name, level, url, href }: { name: string; level: TemplateRow["sharingLevel"]; url?: string | null; href?: string }) {
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -133,9 +136,11 @@ export function InfoTab({ rows, q, canManage, canViewCore, options }: TabProps<I
   const clear = useClearSearch("info");
   const [editing, setEditing] = useState<Editing<InfoRow>>(null);
   const [deleting, setDeleting] = useState<InfoRow | null>(null);
+  const router = useRouter();
   const add = canManage ? <AddButton onClick={() => setEditing({ row: null })} /> : undefined;
+  const detailHref = (r: InfoRow) => hubDetailHref("info", r.id);
   const columns: HubColumn<InfoRow>[] = [
-    { key: "name", header: t("info.name"), mobile: "title", cell: (r) => <NameCell name={r.name} level={r.sharingLevel} url={r.url} /> },
+    { key: "name", header: t("info.name"), mobile: "title", cell: (r) => <NameCell name={r.name} level={r.sharingLevel} url={primaryLinkUrl(r.links)} href={detailHref(r)} /> },
     { key: "owner", header: t("common.owner"), cell: (r) => r.owner?.name ?? t("common.empty") },
     { key: "updated", header: t("common.updatedAt"), cell: (r) => date(r.updatedAt), className: "whitespace-nowrap" },
     { key: "version", header: t("common.version"), cell: (r) => r.versionLabel ?? t("common.empty") },
@@ -157,9 +162,10 @@ export function InfoTab({ rows, q, canManage, canViewCore, options }: TabProps<I
                   columns={columns}
                   rows={g.rows}
                   rowKey={(r) => r.id}
+                  onRowClick={(r) => router.push(detailHref(r))}
                   actions={(r) => (
                     <RowActions onEdit={canManage ? () => setEditing({ row: r }) : undefined} onDelete={canManage ? () => setDeleting(r) : undefined}>
-                      <ExternalButton url={r.url} label={t("common.openMaster")} primary />
+                      <OpenSourceButton links={r.links} primary />
                     </RowActions>
                   )}
                 />
@@ -192,9 +198,9 @@ export function TemplatesTab({ rows, q, canManage, canViewCore, options }: TabPr
   const add = canManage ? <AddButton onClick={() => setEditing({ row: null })} /> : undefined;
   const groupOptions = useMemo(() => [...new Set(rows.map((r) => r.serviceGroup))].sort((a, b) => a.localeCompare(b, "vi")).map((g) => ({ value: g, label: g })), [rows]);
   const filtered = rows.filter((r) => (!kind || r.kind === kind) && (!group || r.serviceGroup === group) && (!status || r.status === status));
-  const detailHref = (r: TemplateRow) => `/company-hub/templates/${r.id}`;
+  const detailHref = (r: TemplateRow) => hubDetailHref("templates", r.id);
   const columns: HubColumn<TemplateRow>[] = [
-    { key: "name", header: t("templates.name"), mobile: "title", cell: (r) => <NameCell name={r.name} level={r.sharingLevel} url={r.url} href={detailHref(r)} /> },
+    { key: "name", header: t("templates.name"), mobile: "title", cell: (r) => <NameCell name={r.name} level={r.sharingLevel} url={primaryLinkUrl(r.links)} href={detailHref(r)} /> },
     { key: "status", header: t("templates.status"), mobile: "status", cell: (r) => <StatusChip label={t(`templateStatus.${r.status}`)} tone={TEMPLATE_STATUS_TONE[r.status] ?? "gray"} /> },
     { key: "kind", header: t("templates.kind"), cell: (r) => t(`templateKind.${r.kind}`) },
     { key: "group", header: t("templates.serviceGroup"), cell: (r) => r.serviceGroup },
@@ -229,7 +235,8 @@ export function TemplatesTab({ rows, q, canManage, canViewCore, options }: TabPr
               onRowClick={(r) => router.push(detailHref(r))}
               actions={(r) => (
                 <RowActions onEdit={canManage ? () => setEditing({ row: r }) : undefined} onDelete={canManage ? () => setDeleting(r) : undefined}>
-                  <TemplateOpenButton url={r.url} />
+                  <TemplateCopyButton url={primaryLinkUrl(r.links)} />
+                  <OpenSourceButton links={r.links} primary />
                   <Link href={detailHref(r)} className={BTN_GHOST}>
                     <History size={12} aria-hidden /> {t("templates.openVersions")} · {r.versionCount}
                   </Link>
@@ -252,22 +259,18 @@ export function TrainingTab({ rows, q, canManage, canViewCore, options }: TabPro
   const clear = useClearSearch("training");
   const [editing, setEditing] = useState<Editing<TrainingRow>>(null);
   const [deleting, setDeleting] = useState<TrainingRow | null>(null);
+  const router = useRouter();
   const add = canManage ? <AddButton onClick={() => setEditing({ row: null })} /> : undefined;
   const pack = onboardingPack(rows);
   const groups = groupTrainingByRole(rows);
-  const readHref = (r: TrainingRow) => `/company-hub/training/${r.id}`;
+  const readHref = (r: TrainingRow) => hubDetailHref("training", r.id);
   const actions = (r: TrainingRow) => (
     <RowActions onEdit={canManage ? () => setEditing({ row: r }) : undefined} onDelete={canManage ? () => setDeleting({ ...r }) : undefined}>
-      {r.content && (
-        <Link href={readHref(r)} className={BTN_GHOST}>
-          <BookOpen size={12} aria-hidden /> {t("training.read")}
-        </Link>
-      )}
-      <ExternalButton url={r.url} label={t("common.openView")} />
+      <OpenSourceButton links={r.links} />
     </RowActions>
   );
   const columns: HubColumn<TrainingRow>[] = [
-    { key: "topic", header: t("training.topic"), mobile: "title", cell: (r) => <NameCell name={r.topic} level={r.sharingLevel} url={r.url} href={r.content ? readHref(r) : undefined} /> },
+    { key: "topic", header: t("training.topic"), mobile: "title", cell: (r) => <NameCell name={r.topic} level={r.sharingLevel} url={primaryLinkUrl(r.links)} href={readHref(r)} /> },
     { key: "kind", header: t("training.kind"), mobile: "status", cell: (r) => <StatusChip label={t(`trainingKind.${r.kind}`)} tone={r.kind === "TEST" ? "yellow" : "blue"} /> },
     { key: "by", header: t("common.updatedBy"), cell: (r) => r.updatedBy ?? t("common.empty") },
     { key: "updated", header: t("common.updatedAt"), cell: (r) => date(r.updatedAt), className: "whitespace-nowrap" },
@@ -292,7 +295,7 @@ export function TrainingTab({ rows, q, canManage, canViewCore, options }: TabPro
                           <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#1E3A2B] text-[11px] font-bold text-white" aria-label={t("training.step", { n: i + 1 })}>
                             {i + 1}
                           </span>
-                          <NameCell name={r.topic} level={r.sharingLevel} url={r.url} href={r.content ? readHref(r) : undefined} />
+                          <NameCell name={r.topic} level={r.sharingLevel} url={primaryLinkUrl(r.links)} href={readHref(r)} />
                         </div>
                         <div className="flex flex-wrap gap-1.5 max-sm:[&>*]:h-9 max-sm:[&>*]:flex-1">{actions(r)}</div>
                       </li>
@@ -302,7 +305,7 @@ export function TrainingTab({ rows, q, canManage, canViewCore, options }: TabPro
               )}
               {groups.map((g) => (
                 <SectionCard key={g.role?.id ?? "general"} title={g.role?.name ?? t("training.generalGroup")} subtitle={t("common.rows", { shown: g.rows.length, total: g.rows.length })}>
-                  <HubList columns={columns} rows={g.rows} rowKey={(r) => r.id} actions={actions} />
+                  <HubList columns={columns} rows={g.rows} rowKey={(r) => r.id} onRowClick={(r) => router.push(readHref(r))} actions={actions} />
                 </SectionCard>
               ))}
             </>
@@ -317,32 +320,19 @@ export function TrainingTab({ rows, q, canManage, canViewCore, options }: TabPro
 
 // ---------- Market Update ----------
 
-function ApproveButton({ id }: { id: string }) {
-  const { t } = useHubT();
-  const { run, busy } = useHubAction();
-  return (
-    <button
-      type="button"
-      disabled={busy}
-      onClick={() => run(() => approveHubMarketUpdate(id), () => ({ text: t("market.approvedToast") }))}
-      className="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md bg-amber-500 px-2.5 text-[11px] font-semibold text-white hover:bg-amber-600 disabled:opacity-60"
-    >
-      <Check size={12} aria-hidden /> {busy ? t("market.approving") : t("market.approve")}
-    </button>
-  );
-}
-
 export function MarketTab({ rows, q, canManage, canViewCore }: Omit<TabProps<MarketRow>, "options">) {
   const { t, date } = useHubT();
   const clear = useClearSearch("market");
   const [editing, setEditing] = useState<Editing<MarketRow>>(null);
   const [deleting, setDeleting] = useState<MarketRow | null>(null);
+  const router = useRouter();
   const add = canManage ? <AddButton onClick={() => setEditing({ row: null })} /> : undefined;
   const groups = groupMarketUpdates(rows);
+  const detailHref = (r: MarketRow) => hubDetailHref("market", r.id);
   const pending = rows.filter((r) => r.status === "PENDING").length;
   const multiline = (v: string | null) => (v ? <span className="whitespace-pre-line">{v}</span> : t("common.empty"));
   const columns: HubColumn<MarketRow>[] = [
-    { key: "topic", header: t("market.topic"), mobile: "title", cell: (r) => <NameCell name={r.topic} level={r.sharingLevel} url={r.notionUrl} /> },
+    { key: "topic", header: t("market.topic"), mobile: "title", cell: (r) => <NameCell name={r.topic} level={r.sharingLevel} url={primaryLinkUrl(r.links)} href={detailHref(r)} /> },
     {
       key: "status",
       header: t("market.status"),
@@ -377,10 +367,11 @@ export function MarketTab({ rows, q, canManage, canViewCore }: Omit<TabProps<Mar
                   columns={columns}
                   rows={g.rows}
                   rowKey={(r) => r.id}
+                  onRowClick={(r) => router.push(detailHref(r))}
                   actions={(r) => (
                     <RowActions onEdit={canManage ? () => setEditing({ row: r }) : undefined} onDelete={canManage ? () => setDeleting(r) : undefined}>
                       {canManage && r.status === "PENDING" && <ApproveButton id={r.id} />}
-                      <ExternalButton url={r.notionUrl} label={t("common.openNotion")} primary />
+                      <OpenSourceButton links={r.links} primary />
                     </RowActions>
                   )}
                 />

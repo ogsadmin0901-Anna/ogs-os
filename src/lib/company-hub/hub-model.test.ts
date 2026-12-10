@@ -12,7 +12,15 @@ import {
   hubTabHref,
   hubTopicWhere,
   hubViewerFromGrants,
-  isNotionUrl,
+  isHttpUrl,
+  hubLinkKind,
+  hubLinkText,
+  primaryLinkUrl,
+  hubDetailHref,
+  checkHubFile,
+  isHubFileViewable,
+  cleanHubContent,
+  HUB_LINKS_MAX,
   marketUpdateInput,
   normalizeHubQuery,
   onboardingPack,
@@ -78,22 +86,35 @@ test("AC5: Market Update — người không quản lý chỉ thấy bản Đã 
   assert.ok(!hubMarketWhere(manager).AND.some((c) => "status" in c));
 });
 
-test("kiểm link: http(s) + tên miền Google Docs / Drive / Notion; khác → cảnh báo", () => {
+test("OGS-99 kiểm link: mọi link http(s) đều hợp lệ (bỏ luật chỉ Google / Notion); không phải http(s) → invalid", () => {
   assert.equal(checkHubLink("https://docs.google.com/document/d/abc/edit"), "ok");
-  assert.equal(checkHubLink("https://drive.google.com/file/d/abc/view"), "ok");
   assert.equal(checkHubLink("https://www.notion.so/ogs/Page-123"), "ok");
-  assert.equal(checkHubLink("https://ogs.notion.site/Page-123"), "ok");
-  assert.equal(checkHubLink("https://dropbox.com/x"), "domain");
-  assert.equal(checkHubLink("https://evil-notion.so/x"), "domain");
+  assert.equal(checkHubLink("https://dropbox.com/x"), "ok");
+  assert.equal(checkHubLink("http://banhang.shopee.vn/portal"), "ok");
   assert.equal(checkHubLink("docs.google.com/document/d/abc"), "invalid");
   assert.equal(checkHubLink("javascript:alert(1)"), "invalid");
+  assert.equal(checkHubLink("ftp://x.com/a"), "invalid");
   assert.equal(checkHubLink(""), "invalid");
+  assert.equal(isHttpUrl("https://x.com"), true);
   assert.equal(safeHref("javascript:alert(1)"), null);
   assert.equal(safeHref("https://x.com/a"), "https://x.com/a");
-  assert.equal(isNotionUrl("https://www.notion.so/abc"), true);
-  assert.equal(isNotionUrl("https://ogs.notion.site/abc"), true);
-  assert.equal(isNotionUrl("https://docs.google.com/x"), false);
-  assert.equal(isNotionUrl("notion.so/abc"), false);
+});
+
+test("OGS-99 icon theo loại link: Drive / Docs / Sheets / Slides / Notion / web", () => {
+  assert.equal(hubLinkKind("https://drive.google.com/drive/folders/1abc"), "drive");
+  assert.equal(hubLinkKind("https://docs.google.com/document/d/abc/edit"), "docs");
+  assert.equal(hubLinkKind("https://docs.google.com/u/1/spreadsheets/d/abc/edit"), "sheets");
+  assert.equal(hubLinkKind("https://docs.google.com/presentation/d/abc/edit"), "slides");
+  assert.equal(hubLinkKind("https://www.notion.so/ogs/Page-1"), "notion");
+  assert.equal(hubLinkKind("https://ogs.notion.site/Page-1"), "notion");
+  assert.equal(hubLinkKind("https://evil-notion.so/x"), "web");
+  assert.equal(hubLinkKind("https://seller.tiktok.com/x"), "web");
+  assert.equal(hubLinkKind("not a link"), "web");
+  assert.equal(hubLinkText({ url: "https://www.notion.so/ogs/a", label: null }), "notion.so");
+  assert.equal(hubLinkText({ url: "https://x.com", label: " Bảng giá " }), "Bảng giá");
+  assert.equal(primaryLinkUrl([{ url: "https://a" }, { url: "https://b" }]), "https://a");
+  assert.equal(primaryLinkUrl([]), null);
+  assert.equal(hubDetailHref("market", "abc"), "/company-hub/market/abc");
 });
 
 test("AC3: link Google Docs / Sheets / Slides → /copy; link khác hoặc không nhận dạng → null (chỉ Mở xem)", () => {
@@ -108,51 +129,89 @@ test("AC3: link Google Docs / Sheets / Slides → /copy; link khác hoặc khôn
   assert.equal(googleCopyUrl("not a url"), null);
 });
 
-test("AC4: thêm dòng phiên bản khi tạo mới, đổi link hoặc đổi nhãn; không đổi gì thì không thêm", () => {
+test("AC4 (OGS-34) / AC7 (OGS-99): phiên bản theo link chính — tạo mới, đổi link chính hoặc nhãn thì thêm; mẫu không link thì không", () => {
   const before = { url: "https://docs.google.com/document/d/a/edit", versionLabel: "v1" };
   assert.equal(shouldAddTemplateVersion(null, before), true);
   assert.equal(shouldAddTemplateVersion(before, { ...before }), false);
   assert.equal(shouldAddTemplateVersion(before, { ...before, url: "https://docs.google.com/document/d/b/edit" }), true);
   assert.equal(shouldAddTemplateVersion(before, { ...before, versionLabel: "v2" }), true);
   assert.equal(shouldAddTemplateVersion({ url: "x", versionLabel: null }, { url: "x", versionLabel: "" }), false);
+  assert.equal(shouldAddTemplateVersion(null, { url: null, versionLabel: "v1" }), false);
+  assert.equal(shouldAddTemplateVersion(before, { url: null, versionLabel: "v1" }), false);
+  assert.equal(shouldAddTemplateVersion({ url: null, versionLabel: "v1" }, before), true);
 });
 
-test("nhập liệu: bắt buộc đủ ô, mặc định Nội bộ; link khác tên miền vẫn hợp lệ (chỉ cảnh báo)", () => {
-  const ok = companyInfoInput.safeParse({ kind: "LOGO", name: " Logo ", ownerId: "u1", url: "https://dropbox.com/logo.png" });
+const docLink = [{ url: "https://drive.google.com/drive/folders/1abc" }];
+
+test("nhập liệu: bắt buộc đủ ô, mặc định Nội bộ; mọi link http(s) hợp lệ", () => {
+  const ok = companyInfoInput.safeParse({ kind: "LOGO", name: " Logo ", ownerId: "u1", links: [{ url: " https://dropbox.com/logo.png ", label: "" }] });
   assert.ok(ok.success);
   assert.equal(ok.data.sharingLevel, "INTERNAL");
   assert.equal(ok.data.name, "Logo");
-  const missing = companyInfoInput.safeParse({ kind: "LOGO", name: "", ownerId: "u1", url: "x" });
+  assert.deepEqual(ok.data.links, [{ url: "https://dropbox.com/logo.png", label: null }]);
+  const missing = companyInfoInput.safeParse({ kind: "LOGO", name: "", ownerId: "u1", links: docLink });
   assert.ok(!missing.success);
   assert.equal(firstIssueCode(missing.error), "nameRequired");
-  const noOwner = templateInput.safeParse({ name: "A", kind: "SOP", serviceGroup: "Live", url: "https://x" });
+  const noOwner = templateInput.safeParse({ name: "A", kind: "SOP", serviceGroup: "Live", links: docLink });
   assert.ok(!noOwner.success);
   assert.equal(firstIssueCode(noOwner.error), "ownerRequired");
-  const badLevel = templateInput.safeParse({ name: "A", kind: "SOP", serviceGroup: "Live", ownerId: "u", url: "https://x", sharingLevel: "PUBLIC" });
+  const badLevel = templateInput.safeParse({ name: "A", kind: "SOP", serviceGroup: "Live", ownerId: "u", links: docLink, sharingLevel: "PUBLIC" });
   assert.ok(!badLevel.success);
+  // Ô cũ (url / notionUrl) không còn nhận.
+  assert.ok(!companyInfoInput.safeParse({ kind: "LOGO", name: "A", ownerId: "u1", url: "https://x.com" }).success);
 });
 
-test("AC6: Market Update không có link Notion → lỗi notionRequired", () => {
+test("AC4 (OGS-99): link không phải http/https → linkInvalid; thiếu cả nội dung / link / file → bodyRequired", () => {
   const base = { issueDate: "2026-12-01", topic: "Phí sàn", category: "SHOPEE" };
-  const noLink = marketUpdateInput.safeParse(base);
-  assert.ok(!noLink.success);
-  assert.equal(firstIssueCode(noLink.error), "notionRequired");
-  const drive = marketUpdateInput.safeParse({ ...base, notionUrl: "https://docs.google.com/document/d/abc" });
-  assert.ok(!drive.success);
-  assert.equal(firstIssueCode(drive.error), "notionRequired");
-  assert.ok(marketUpdateInput.safeParse({ ...base, notionUrl: "https://www.notion.so/ogs/2026-12-01" }).success);
-  const badCat = marketUpdateInput.safeParse({ ...base, category: "FACEBOOK", notionUrl: "https://notion.so/x" });
+  const none = marketUpdateInput.safeParse(base);
+  assert.ok(!none.success);
+  assert.equal(firstIssueCode(none.error), "bodyRequired");
+  // Nội dung rỗng của trình soạn thảo ("<p></p>") coi như không có.
+  const emptyHtml = marketUpdateInput.safeParse({ ...base, content: "<p></p>", links: [] });
+  assert.ok(!emptyHtml.success);
+  assert.equal(firstIssueCode(emptyHtml.error), "bodyRequired");
+  for (const url of ["drive.google.com/x", "javascript:alert(1)", "ftp://x.com/a"]) {
+    const bad = marketUpdateInput.safeParse({ ...base, links: [{ url }] });
+    assert.ok(!bad.success, url);
+    assert.equal(firstIssueCode(bad.error), "linkInvalid");
+  }
+  const noUrl = marketUpdateInput.safeParse({ ...base, links: [{ url: "", label: "Drive" }] });
+  assert.equal(!noUrl.success && firstIssueCode(noUrl.error), "linkRequired");
+  // Market Update nhận mọi link http/https (Drive, Notion, web sàn) — không còn bắt buộc Notion.
+  assert.ok(marketUpdateInput.safeParse({ ...base, links: docLink }).success);
+  assert.ok(marketUpdateInput.safeParse({ ...base, links: [{ url: "https://www.notion.so/ogs/2026-12-01" }] }).success);
+  assert.ok(marketUpdateInput.safeParse({ ...base, content: "<p>Shopee tăng phí</p>" }).success);
+  assert.ok(marketUpdateInput.safeParse({ ...base, newFileKeys: ["company-hub/u/1-abc-a.pdf"] }).success);
+  const badCat = marketUpdateInput.safeParse({ ...base, category: "FACEBOOK", links: docLink });
   assert.ok(!badCat.success);
+  const tooMany = marketUpdateInput.safeParse({ ...base, links: Array.from({ length: HUB_LINKS_MAX + 1 }, () => docLink[0]) });
+  assert.equal(!tooMany.success && firstIssueCode(tooMany.error), "tooManyLinks");
+  const tooManyFiles = marketUpdateInput.safeParse({ ...base, fileIds: Array.from({ length: 15 }, (_, i) => `f${i}`), newFileKeys: Array.from({ length: 6 }, (_, i) => `k${i}`) });
+  assert.equal(!tooManyFiles.success && firstIssueCode(tooManyFiles.error), "tooManyFiles");
 });
 
-test("Training: cần link hoặc nội dung; ngày / thứ tự sai bị chặn", () => {
+test("Training: cần nội dung / link / file; ngày / thứ tự sai bị chặn", () => {
   const none = trainingInput.safeParse({ topic: "A" });
   assert.ok(!none.success);
-  assert.equal(firstIssueCode(none.error), "linkOrContentRequired");
+  assert.equal(firstIssueCode(none.error), "bodyRequired");
   assert.ok(trainingInput.safeParse({ topic: "A", content: "# Hi" }).success);
-  assert.ok(trainingInput.safeParse({ topic: "A", url: "https://notion.so/x" }).success);
+  assert.ok(trainingInput.safeParse({ topic: "A", links: [{ url: "https://notion.so/x" }] }).success);
   assert.ok(!trainingInput.safeParse({ topic: "A", content: "x", onboardingOrder: -1 }).success);
-  assert.ok(!templateInput.safeParse({ name: "A", kind: "SOP", serviceGroup: "L", ownerId: "u", url: "x", lastReviewedAt: "2026-13-45" }).success);
+  assert.ok(!templateInput.safeParse({ name: "A", kind: "SOP", serviceGroup: "L", ownerId: "u", links: docLink, lastReviewedAt: "2026-13-45" }).success);
+});
+
+test("file: đuôi / cỡ như đính kèm task; chỉ ảnh / PDF mở xem ngay", () => {
+  assert.equal(checkHubFile({ name: "bao-cao.PDF", size: 1000 }), null);
+  assert.equal(checkHubFile({ name: "a.exe", size: 10 }), "fileType");
+  assert.equal(checkHubFile({ name: "khong-duoi", size: 10 }), "fileType");
+  assert.equal(checkHubFile({ name: "clip.mp4", size: 26 * 1024 * 1024 }), "fileTooLarge");
+  assert.equal(isHubFileViewable("application/pdf"), true);
+  assert.equal(isHubFileViewable("image/png"), true);
+  assert.equal(isHubFileViewable("application/vnd.openxmlformats-officedocument.wordprocessingml.document"), false);
+  assert.equal(cleanHubContent("  "), null);
+  assert.equal(cleanHubContent("<p><br></p>"), null);
+  assert.equal(cleanHubContent("<p>Hi</p>"), "<p>Hi</p>");
+  assert.equal(cleanHubContent("# markdown cũ"), "# markdown cũ");
 });
 
 const role = (id: string, sortOrder: number) => ({ id, name: id.toUpperCase(), sortOrder });

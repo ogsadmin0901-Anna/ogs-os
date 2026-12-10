@@ -7,6 +7,10 @@ import {
   approveMarketUpdate,
   deleteCompanyInfo,
   deleteTemplate,
+  createPendingHubFile,
+  getCompanyInfo,
+  getHubFileForViewer,
+  getMarketUpdate,
   getTemplateWithVersions,
   getTraining,
   HubStoreError,
@@ -42,6 +46,7 @@ const ids: Record<string, string> = {};
 const isNotFound = (err: unknown) => err instanceof HubStoreError && err.code === "notFound";
 
 async function cleanup() {
+  await db.hubFile.deleteMany({ where: { fileKey: { startsWith: "company-hub/" }, uploadedBy: { username: { startsWith: "zztest-hub" } } } });
   await db.hubCompanyInfo.deleteMany({ where: { name: { startsWith: P } } });
   await db.hubTemplate.deleteMany({ where: { name: { startsWith: P } } });
   await db.hubTraining.deleteMany({ where: { topic: { startsWith: P } } });
@@ -60,14 +65,14 @@ before(async () => {
   staff = { userId: owner.id, canView: true, canManage: false, canViewCore: false };
 
   const gdoc = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrSt/edit";
-  ids.infoCore = (await saveCompanyInfo(db, ceo, { kind: "MASTER_QUOTATION", name: `${P} Bảng giá gốc bí mật`, ownerId, url: gdoc, sharingLevel: "CORE_INTERNAL" })).id;
-  ids.infoNormal = (await saveCompanyInfo(db, ceo, { kind: "PROFILE", name: `${P} Hồ sơ công ty`, ownerId, url: gdoc })).id;
-  ids.tplCore = (await saveTemplate(db, ceo, { name: `${P} Báo giá bí mật`, kind: "QUOTE", serviceGroup: "Live", ownerId, url: gdoc, versionLabel: "v1", sharingLevel: "CORE_INTERNAL" })).id;
-  ids.tplNormal = (await saveTemplate(db, ceo, { name: `${P} SOP nhận việc`, kind: "SOP", serviceGroup: "Live", ownerId, url: gdoc, versionLabel: "v1" })).id;
+  ids.infoCore = (await saveCompanyInfo(db, ceo, { kind: "MASTER_QUOTATION", name: `${P} Bảng giá gốc bí mật`, ownerId, links: [{ url: gdoc }], sharingLevel: "CORE_INTERNAL" })).id;
+  ids.infoNormal = (await saveCompanyInfo(db, ceo, { kind: "PROFILE", name: `${P} Hồ sơ công ty`, ownerId, links: [{ url: gdoc }] })).id;
+  ids.tplCore = (await saveTemplate(db, ceo, { name: `${P} Báo giá bí mật`, kind: "QUOTE", serviceGroup: "Live", ownerId, links: [{ url: gdoc }], versionLabel: "v1", sharingLevel: "CORE_INTERNAL" })).id;
+  ids.tplNormal = (await saveTemplate(db, ceo, { name: `${P} SOP nhận việc`, kind: "SOP", serviceGroup: "Live", ownerId, links: [{ url: gdoc }], versionLabel: "v1" })).id;
   ids.trCore = (await saveTraining(db, ceo, { topic: `${P} Cách tính giá bí mật`, content: "# x", sharingLevel: "CORE_INTERNAL" })).id;
   ids.trNormal = (await saveTraining(db, ceo, { topic: `${P} Nhập liệu`, content: "# y" })).id;
-  ids.mkCore = (await saveMarketUpdate(db, ceo, { issueDate: "2026-12-01", topic: `${P} Tin cốt lõi`, category: "SHOPEE", notionUrl: "https://www.notion.so/a", sharingLevel: "CORE_INTERNAL" })).id;
-  ids.mkPending = (await saveMarketUpdate(db, ceo, { issueDate: "2026-12-02", topic: `${P} Phí sàn TikTok`, category: "TIKTOK", notionUrl: "https://ogs.notion.site/b" })).id;
+  ids.mkCore = (await saveMarketUpdate(db, ceo, { issueDate: "2026-12-01", topic: `${P} Tin cốt lõi`, category: "SHOPEE", links: [{ url: "https://www.notion.so/a" }], sharingLevel: "CORE_INTERNAL" })).id;
+  ids.mkPending = (await saveMarketUpdate(db, ceo, { issueDate: "2026-12-02", topic: `${P} Phí sàn TikTok`, category: "TIKTOK", links: [{ url: "https://ogs.notion.site/b" }] })).id;
 });
 
 after(async () => {
@@ -102,8 +107,8 @@ test("AC2: biết id bản cốt lõi — chi tiết / phiên bản trả null, 
   assert.equal(await getTraining(db, staff, ids.trCore), null);
   assert.ok(await getTemplateWithVersions(db, ceo, ids.tplCore));
   const gdoc = "https://docs.google.com/document/d/zzz/edit";
-  await assert.rejects(saveCompanyInfo(db, manager, { id: ids.infoCore, kind: "OTHER", name: `${P} đè`, ownerId, url: gdoc }), isNotFound);
-  await assert.rejects(saveTemplate(db, manager, { id: ids.tplCore, name: `${P} đè`, kind: "SOP", serviceGroup: "x", ownerId, url: gdoc }), isNotFound);
+  await assert.rejects(saveCompanyInfo(db, manager, { id: ids.infoCore, kind: "OTHER", name: `${P} đè`, ownerId, links: [{ url: gdoc }] }), isNotFound);
+  await assert.rejects(saveTemplate(db, manager, { id: ids.tplCore, name: `${P} đè`, kind: "SOP", serviceGroup: "x", ownerId, links: [{ url: gdoc }] }), isNotFound);
   await assert.rejects(saveTraining(db, manager, { id: ids.trCore, topic: `${P} đè`, content: "x" }), isNotFound);
   await assert.rejects(approveMarketUpdate(db, manager, ids.mkCore), isNotFound);
   await assert.rejects(deleteCompanyInfo(db, manager, ids.infoCore), isNotFound);
@@ -112,31 +117,35 @@ test("AC2: biết id bản cốt lõi — chi tiết / phiên bản trả null, 
   assert.equal((await db.hubTemplate.findUnique({ where: { id: ids.tplCore } }))?.name, `${P} Báo giá bí mật`);
   // Người quản lý không có quyền cốt lõi không đặt được mức Nội bộ cốt lõi.
   await assert.rejects(
-    saveCompanyInfo(db, manager, { kind: "OTHER", name: `${P} thử`, ownerId, url: gdoc, sharingLevel: "CORE_INTERNAL" }),
+    saveCompanyInfo(db, manager, { kind: "OTHER", name: `${P} thử`, ownerId, links: [{ url: gdoc }], sharingLevel: "CORE_INTERNAL" }),
     (err: unknown) => err instanceof HubStoreError && err.code === "coreForbidden",
   );
   // Người không quản lý không ghi được.
-  await assert.rejects(saveCompanyInfo(db, staff, { kind: "OTHER", name: `${P} thử`, ownerId, url: gdoc }), (err: unknown) => err instanceof HubStoreError && err.code === "forbidden");
+  await assert.rejects(saveCompanyInfo(db, staff, { kind: "OTHER", name: `${P} thử`, ownerId, links: [{ url: gdoc }] }), (err: unknown) => err instanceof HubStoreError && err.code === "forbidden");
 });
 
 test("ngoại lệ: hạ bản ghi xuống Nội bộ cốt lõi → người thường mất bản ghi ở lần tải sau", { skip }, async () => {
   assert.ok((await listCompanyInfo(db, staff, P)).some((r) => r.id === ids.infoNormal));
-  await saveCompanyInfo(db, ceo, { id: ids.infoNormal, kind: "PROFILE", name: `${P} Hồ sơ công ty`, ownerId, url: "https://docs.google.com/document/d/q/edit", sharingLevel: "CORE_INTERNAL" });
+  await saveCompanyInfo(db, ceo, { id: ids.infoNormal, kind: "PROFILE", name: `${P} Hồ sơ công ty`, ownerId, links: [{ url: "https://docs.google.com/document/d/q/edit" }], sharingLevel: "CORE_INTERNAL" });
   assert.ok(!(await listCompanyInfo(db, staff, P)).some((r) => r.id === ids.infoNormal));
-  await saveCompanyInfo(db, ceo, { id: ids.infoNormal, kind: "PROFILE", name: `${P} Hồ sơ công ty`, ownerId, url: "https://docs.google.com/document/d/q/edit" });
+  await saveCompanyInfo(db, ceo, { id: ids.infoNormal, kind: "PROFILE", name: `${P} Hồ sơ công ty`, ownerId, links: [{ url: "https://docs.google.com/document/d/q/edit" }] });
 });
 
 test("AC4: đổi link mẫu → thêm 1 dòng phiên bản, bản cũ còn; lưu không đổi link / nhãn → không thêm; xoá mẫu xoá luôn phiên bản", { skip }, async () => {
   const base = { id: ids.tplNormal, name: `${P} SOP nhận việc`, kind: "SOP", serviceGroup: "Live", ownerId, versionLabel: "v1" };
   const v0 = (await listTemplateVersions(db, staff, ids.tplNormal))!;
   assert.equal(v0.length, 1);
-  await saveTemplate(db, manager, { ...base, url: "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrSt/edit", status: "ACTIVE" });
+  await saveTemplate(db, manager, { ...base, links: [{ url: "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrSt/edit" }], status: "ACTIVE" });
   assert.equal((await listTemplateVersions(db, staff, ids.tplNormal))!.length, 1);
-  await saveTemplate(db, manager, { ...base, url: "https://docs.google.com/document/d/NEW2NEW2NEW2NEW2/edit", versionLabel: "v2" });
+  await saveTemplate(db, manager, { ...base, links: [{ url: "https://docs.google.com/document/d/NEW2NEW2NEW2NEW2/edit" }], versionLabel: "v2" });
   const v2 = (await listTemplateVersions(db, staff, ids.tplNormal))!;
   assert.equal(v2.length, 2);
   assert.equal(v2[0].versionLabel, "v2");
   assert.equal(v2[1].url, "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrSt/edit");
+  // OGS-99: thêm link phụ (link chính giữ nguyên) → không thêm phiên bản; link chính = link đầu.
+  await saveTemplate(db, manager, { ...base, links: [{ url: "https://docs.google.com/document/d/NEW2NEW2NEW2NEW2/edit" }, { url: "https://example.com/huong-dan" }], versionLabel: "v2" });
+  assert.equal((await listTemplateVersions(db, staff, ids.tplNormal))!.length, 2);
+  assert.equal((await db.hubTemplate.findUnique({ where: { id: ids.tplNormal } }))?.url, "https://docs.google.com/document/d/NEW2NEW2NEW2NEW2/edit");
   await deleteTemplate(db, manager, ids.tplNormal);
   assert.equal(await db.hubTemplateVersion.count({ where: { templateId: ids.tplNormal } }), 0);
 });
@@ -152,15 +161,56 @@ test("AC5: bản Chờ duyệt — người thường không thấy; Duyệt xon
   assert.equal(row.approvedBy, `${P} Owner`);
 });
 
-test("AC6: link khác tên miền vẫn lưu; Market Update thiếu link Notion → lỗi, không lưu", { skip }, async () => {
-  const r = await saveCompanyInfo(db, manager, { kind: "LOGO", name: `${P} Logo`, ownerId, url: "https://dropbox.com/logo.png" });
-  assert.ok(await db.hubCompanyInfo.findUnique({ where: { id: r.id } }));
+test("OGS-99 AC1: bản tin có nội dung + link Drive + file → đọc được; link đầu ghi vào cột cũ; thiếu cả 3 / link sai → lỗi, không lưu", { skip }, async () => {
+  const drive = "https://drive.google.com/drive/folders/1FAKE";
+  const key = `company-hub/${ownerId}/1700000000000-${"a".repeat(32)}-ban-tin.pdf`;
+  await createPendingHubFile(db, manager, { key, fileName: "Bản tin.pdf", fileSize: 1234, mimeType: "application/pdf" });
+  const r = await saveMarketUpdate(db, manager, {
+    issueDate: "2026-12-03",
+    topic: `${P} Bản tin Drive`,
+    category: "AI",
+    content: "<p>Shopee <strong>tăng phí</strong></p>",
+    links: [{ url: drive, label: "Thư mục Drive" }, { url: "https://www.notion.so/ogs/x" }],
+    newFileKeys: [key],
+  });
+  const row = await getMarketUpdate(db, manager, r.id);
+  assert.ok(row);
+  assert.equal(row.content, "<p>Shopee <strong>tăng phí</strong></p>");
+  assert.deepEqual(row.links.map((l) => l.url), [drive, "https://www.notion.so/ogs/x"]);
+  assert.equal(row.files.length, 1);
+  assert.equal(row.files[0].fileName, "Bản tin.pdf");
+  assert.ok(!JSON.stringify(row).includes(key), "lộ khoá R2 xuống trình duyệt");
+  assert.equal((await db.hubMarketUpdate.findUnique({ where: { id: r.id } }))?.notionUrl, drive);
+  // Chờ duyệt: người thường không thấy bản tin, không tải được file.
+  assert.equal(await getMarketUpdate(db, staff, r.id), null);
+  assert.equal(await getHubFileForViewer(db, staff, row.files[0].id), null);
+  assert.equal((await getHubFileForViewer(db, manager, row.files[0].id))?.fileKey, key);
+  await approveMarketUpdate(db, manager, r.id);
+  assert.equal((await getHubFileForViewer(db, staff, row.files[0].id))?.fileKey, key);
+  // Bỏ file khi sửa → trả khoá để xoá R2; file đã bỏ không còn tải được.
+  const edited = await saveMarketUpdate(db, manager, { id: r.id, issueDate: "2026-12-03", topic: `${P} Bản tin Drive`, category: "AI", links: [{ url: drive }], fileIds: [] });
+  assert.deepEqual(edited.removedKeys, [key]);
+  assert.equal(await getHubFileForViewer(db, staff, row.files[0].id), null);
+  assert.equal((await getMarketUpdate(db, staff, r.id))?.status, "APPROVED");
+
   const before = await db.hubMarketUpdate.count({ where: { topic: { startsWith: P } } });
-  await assert.rejects(
-    saveMarketUpdate(db, manager, { issueDate: "2026-12-03", topic: `${P} Không link`, category: "AI", notionUrl: "https://docs.google.com/x" }),
-    (err: unknown) => err instanceof HubStoreError && err.code === "notionRequired",
-  );
+  const code = (c: string) => (err: unknown) => err instanceof HubStoreError && err.code === c;
+  await assert.rejects(saveMarketUpdate(db, manager, { issueDate: "2026-12-03", topic: `${P} Trống`, category: "AI" }), code("bodyRequired"));
+  await assert.rejects(saveMarketUpdate(db, manager, { issueDate: "2026-12-03", topic: `${P} Link sai`, category: "AI", links: [{ url: "drive.google.com/x" }] }), code("linkInvalid"));
+  // File của người khác / không tồn tại → không gắn được.
+  await assert.rejects(saveMarketUpdate(db, manager, { issueDate: "2026-12-03", topic: `${P} File lạ`, category: "AI", newFileKeys: ["company-hub/x/1-b-c.pdf"] }), code("fileInvalid"));
   assert.equal(await db.hubMarketUpdate.count({ where: { topic: { startsWith: P } } }), before);
+});
+
+test("OGS-99: xoá dòng → file xoá theo (trả khoá R2), không còn tải được", { skip }, async () => {
+  const key = `company-hub/${ownerId}/1700000000001-${"b".repeat(32)}-logo.png`;
+  await createPendingHubFile(db, manager, { key, fileName: "logo.png", fileSize: 10, mimeType: "image/png" });
+  const r = await saveCompanyInfo(db, manager, { kind: "LOGO", name: `${P} Logo`, ownerId, newFileKeys: [key] });
+  const fileId = (await getCompanyInfo(db, staff, r.id))!.files[0].id;
+  assert.ok(await getHubFileForViewer(db, staff, fileId));
+  assert.deepEqual((await deleteCompanyInfo(db, manager, r.id)).removedKeys, [key]);
+  assert.equal(await getHubFileForViewer(db, staff, fileId), null);
+  assert.equal(await db.hubFile.count({ where: { fileKey: key } }), 0);
 });
 
 // Quyền Hub cấp 1 lần (hub-seed.ts): chỉ chạy trên DB thử tạm (tên bắt đầu "agt_") vì bước này xoá / tạo lại 3 dòng quyền Hub.

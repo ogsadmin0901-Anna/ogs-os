@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { requireHubManage, requireHubView } from "@/lib/company-hub/hub-access";
 import { getHubT } from "@/lib/company-hub/hub-locale";
-import { checkHubLink, type HubViewer } from "@/lib/company-hub/hub-model";
+import { deleteHubObjects } from "@/lib/company-hub/hub-files";
+import type { HubViewer } from "@/lib/company-hub/hub-model";
 import {
   approveMarketUpdate,
   deleteCompanyInfo,
@@ -18,18 +19,18 @@ import {
   saveMarketUpdate,
   saveTemplate,
   saveTraining,
+  type DeleteResult,
   type SaveResult,
   type VersionRow,
 } from "@/lib/company-hub/hub-store";
 
-// Company Hub (OGS-34) — server action. Đọc: companyHub.view; ghi / duyệt: companyHub.manage (requireHub*). Mức chia sẻ lọc trong
-// hub-store: bản ghi Nội bộ cốt lõi với người không có quyền trả "Không tìm thấy bản ghi" như id không tồn tại.
-// Không mở cho agent / MCP (OS_BLOCKED_MODULES /^company-hub/).
+// Company Hub (OGS-34, OGS-99) — server action. Đọc: companyHub.view; ghi / duyệt: companyHub.manage (requireHub*). Mức chia sẻ lọc
+// trong hub-store: bản ghi Nội bộ cốt lõi với người không có quyền trả "Không tìm thấy bản ghi" như id không tồn tại.
+// Lưu nhận nội dung + danh sách link (http/https) + file (giữ theo id, gắn file vừa tải theo khoá); file bị bỏ / xoá theo dòng → xoá
+// object R2 sau khi DB đã ghi xong. Không mở cho agent / MCP (OS_BLOCKED_MODULES /^company-hub/).
 
 export interface HubSaveResult {
   id: string;
-  /** Link sai định dạng / khác tên miền cho phép — vẫn lưu, màn hình báo "Link có thể hỏng". */
-  linkWarning: boolean;
 }
 
 async function hubFail(err: unknown): Promise<never> {
@@ -37,16 +38,17 @@ async function hubFail(err: unknown): Promise<never> {
   throw err;
 }
 
-async function write(fn: (viewer: HubViewer) => Promise<SaveResult | void>): Promise<HubSaveResult | null> {
+async function write(fn: (viewer: HubViewer) => Promise<SaveResult | DeleteResult | void>): Promise<HubSaveResult | null> {
   const { viewer } = await requireHubManage();
-  let result: SaveResult | void;
+  let result: SaveResult | DeleteResult | void;
   try {
     result = await fn(viewer);
   } catch (err) {
     return hubFail(err);
   }
+  if (result?.removedKeys.length) await deleteHubObjects(result.removedKeys);
   revalidatePath("/company-hub", "layout");
-  return result ? { id: result.id, linkWarning: !!result.url && checkHubLink(result.url) !== "ok" } : null;
+  return result && "id" in result ? { id: result.id } : null;
 }
 
 const idOf = (v: unknown) => (typeof v === "string" ? v.slice(0, 40) : "");

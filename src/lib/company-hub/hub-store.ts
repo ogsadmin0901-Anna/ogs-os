@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { humanUserWhere } from "@/lib/system-users";
 import { canAssignSharingLevel, type SharingLevelCode } from "@/lib/sharing-level";
 import {
@@ -9,6 +9,7 @@ import {
   hubNamedWhere,
   hubTopicWhere,
   marketUpdateInput,
+  primaryLinkUrl,
   shouldAddTemplateVersion,
   templateInput,
   toYmd,
@@ -16,12 +17,16 @@ import {
   type HubViewer,
 } from "@/lib/company-hub/hub-model";
 
-// Đọc / ghi Company Hub (OGS-34). Nhận `db` (không import db / "server-only") để test được trên Postgres thật (hub-store.db.test.ts);
-// trang / action gọi qua hub-queries.ts + src/actions/company-hub.ts (đã kiểm quyền).
+// Đọc / ghi Company Hub (OGS-34, OGS-99). Nhận `db` (không import db / "server-only") để test được trên Postgres thật
+// (hub-store.db.test.ts); trang / action gọi qua hub-queries.ts + src/actions/company-hub.ts (đã kiểm quyền).
 // LUẬT: mọi truy vấn trả dữ liệu đều gộp điều kiện mức chia sẻ (hubNamedWhere / hubTopicWhere / hubMarketWhere) — bản ghi Nội bộ
-// cốt lõi với người không có quyền giống hệt "không tồn tại" (HubStoreError "notFound"), kể cả sửa / xoá / duyệt / xem phiên bản.
+// cốt lõi với người không có quyền giống hệt "không tồn tại" (HubStoreError "notFound"), kể cả sửa / xoá / duyệt / xem phiên bản /
+// tải file đính kèm.
+// OGS-99: mỗi dòng có nội dung + danh sách link (HubLink, ghi lại trọn danh sách mỗi lần lưu) + file (HubFile). Cột link cũ ghi =
+// link đầu tiên. Hàm ghi trả `removedKeys` = khoá R2 của file vừa bỏ / xoá theo dòng — action xoá object trên R2 (ở đây chỉ DB).
 
 export type HubDb = PrismaClient;
+type Tx = Prisma.TransactionClient;
 
 /** Lỗi nghiệp vụ — `code` là khoá companyHub.errors.* (action dịch rồi ném ActionError). */
 export class HubStoreError extends Error {
@@ -32,6 +37,8 @@ export class HubStoreError extends Error {
 }
 
 const LIST_LIMIT = 500;
+/** File tải lên mà không lưu form quá thời gian này → dọn ở lần lưu sau của chính người tải. */
+const PENDING_FILE_TTL_MS = 24 * 60 * 60 * 1000;
 
 // ---------- Kiểu dòng gửi xuống trình duyệt (chỉ chuỗi / số / boolean) ----------
 
@@ -40,18 +47,40 @@ export interface HubPerson {
   name: string;
 }
 
-export interface InfoRow {
+export interface HubLinkRow {
+  id: string;
+  url: string;
+  label: string | null;
+}
+
+/** File đính kèm — KHÔNG gửi khoá R2 xuống trình duyệt (xem / tải qua /api/company-hub/files/<id>). */
+export interface HubFileRow {
+  id: string;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  uploadedBy: string | null;
+  createdAt: string;
+}
+
+/** Phần chung của dòng 4 tab (OGS-99). */
+export interface HubBody {
+  content: string | null;
+  links: HubLinkRow[];
+  files: HubFileRow[];
+}
+
+export interface InfoRow extends HubBody {
   id: string;
   kind: string;
   name: string;
   owner: HubPerson | null;
-  url: string;
   versionLabel: string | null;
   sharingLevel: SharingLevelCode;
   updatedAt: string;
 }
 
-export interface TemplateRow {
+export interface TemplateRow extends HubBody {
   id: string;
   name: string;
   kind: string;
@@ -59,7 +88,6 @@ export interface TemplateRow {
   owner: HubPerson | null;
   lastReviewedAt: string | null;
   status: string;
-  url: string;
   versionLabel: string | null;
   sharingLevel: SharingLevelCode;
   updatedAt: string;
@@ -80,12 +108,10 @@ export interface TrainingRoleRef {
   sortOrder: number;
 }
 
-export interface TrainingRow {
+export interface TrainingRow extends HubBody {
   id: string;
   topic: string;
   kind: string;
-  url: string | null;
-  content: string | null;
   roles: TrainingRoleRef[];
   inOnboarding: boolean;
   onboardingOrder: number | null;
@@ -94,7 +120,7 @@ export interface TrainingRow {
   updatedBy: string | null;
 }
 
-export interface MarketRow {
+export interface MarketRow extends HubBody {
   id: string;
   issueDate: string;
   topic: string;
@@ -103,7 +129,6 @@ export interface MarketRow {
   effectiveDate: string | null;
   impact: string | null;
   followUp: string | null;
-  notionUrl: string;
   status: string;
   approvedBy: string | null;
   approvedAt: string | null;
@@ -120,32 +145,158 @@ export interface HubFormOptions {
 
 const person = (u: { id: string; name: string } | null): HubPerson | null => (u ? { id: u.id, name: u.name } : null);
 
+// ---------- Link + file (chung 4 tab) ----------
+
+const LINKS_INCLUDE = { select: { id: true, url: true, label: true }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] } satisfies Prisma.HubLinkFindManyArgs;
+const FILES_INCLUDE = {
+  select: { id: true, fileName: true, fileSize: true, mimeType: true, createdAt: true, uploadedBy: { select: { name: true } } },
+  orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+} satisfies Prisma.HubFileFindManyArgs;
+const BODY_INCLUDE = { links: LINKS_INCLUDE, files: FILES_INCLUDE } as const;
+
+type LinkRecord = { id: string; url: string; label: string | null };
+type FileRecord = { id: string; fileName: string; fileSize: number; mimeType: string; createdAt: Date; uploadedBy: { name: string } | null };
+
+function bodyOf(r: { content: string | null; links: LinkRecord[]; files: FileRecord[] }): HubBody {
+  return {
+    content: r.content,
+    links: r.links.map((l) => ({ id: l.id, url: l.url, label: l.label })),
+    files: r.files.map((f) => ({
+      id: f.id,
+      fileName: f.fileName,
+      fileSize: f.fileSize,
+      mimeType: f.mimeType,
+      uploadedBy: f.uploadedBy?.name ?? null,
+      createdAt: f.createdAt.toISOString(),
+    })),
+  };
+}
+
+/** Cột khoá ngoại của từng loại dòng trong hub_link / hub_file. */
+export type HubParent = "companyInfo" | "template" | "training" | "marketUpdate";
+const FK = { companyInfo: "companyInfoId", template: "templateId", training: "trainingId", marketUpdate: "marketUpdateId" } as const;
+const NO_PARENT = { companyInfoId: null, templateId: null, trainingId: null, marketUpdateId: null } as const;
+
+interface BodyInput {
+  links: { url: string; label: string | null }[];
+  fileIds: string[];
+  newFileKeys: string[];
+}
+
+/** Ghi lại trọn danh sách link theo thứ tự gửi lên. */
+async function syncLinks(tx: Tx, parent: HubParent, id: string, links: BodyInput["links"]) {
+  const fk = FK[parent];
+  await tx.hubLink.deleteMany({ where: { [fk]: id } });
+  if (links.length) await tx.hubLink.createMany({ data: links.map((l, i) => ({ [fk]: id, url: l.url, label: l.label, sortOrder: i })) });
+}
+
+/**
+ * File của dòng: giữ file trong `fileIds` (phải đang gắn ĐÚNG dòng này), gắn file vừa tải (`newFileKeys` — phải do CHÍNH người lưu tải
+ * lên và chưa gắn dòng nào), bỏ file còn lại. Sai → "fileInvalid". Dọn luôn file người này tải mà bỏ dở > 24 giờ. Trả khoá R2 cần xoá.
+ */
+async function syncFiles(tx: Tx, viewer: HubViewer, parent: HubParent, id: string, input: BodyInput, isNew: boolean): Promise<string[]> {
+  const fk = FK[parent];
+  const keepIds = [...new Set(input.fileIds)];
+  const newKeys = [...new Set(input.newFileKeys)];
+  if (isNew && keepIds.length) throw new HubStoreError("fileInvalid");
+  const current = isNew ? [] : await tx.hubFile.findMany({ where: { [fk]: id }, select: { id: true, fileKey: true } });
+  if (keepIds.some((fid) => !current.some((f) => f.id === fid))) throw new HubStoreError("fileInvalid");
+  const removed = current.filter((f) => !keepIds.includes(f.id));
+  if (removed.length) await tx.hubFile.deleteMany({ where: { id: { in: removed.map((f) => f.id) } } });
+  if (newKeys.length) {
+    const { count } = await tx.hubFile.updateMany({
+      where: { fileKey: { in: newKeys }, uploadedById: viewer.userId, ...NO_PARENT },
+      data: { [fk]: id },
+    });
+    if (count !== newKeys.length) throw new HubStoreError("fileInvalid");
+  }
+  const stale = await tx.hubFile.findMany({
+    where: { uploadedById: viewer.userId, ...NO_PARENT, createdAt: { lt: new Date(Date.now() - PENDING_FILE_TTL_MS) } },
+    select: { id: true, fileKey: true },
+  });
+  if (stale.length) await tx.hubFile.deleteMany({ where: { id: { in: stale.map((f) => f.id) } } });
+  return [...removed, ...stale].map((f) => f.fileKey);
+}
+
+async function syncBody(tx: Tx, viewer: HubViewer, parent: HubParent, id: string, input: BodyInput, isNew: boolean): Promise<string[]> {
+  await syncLinks(tx, parent, id, input.links);
+  return syncFiles(tx, viewer, parent, id, input, isNew);
+}
+
+/** Điều kiện "file thuộc dòng người xem thấy được" (mức chia sẻ; Market Update Chờ duyệt chỉ người quản lý). */
+function visibleFileWhere(viewer: HubViewer) {
+  return {
+    OR: [
+      { companyInfo: hubNamedWhere(viewer) },
+      { template: hubNamedWhere(viewer) },
+      { training: hubTopicWhere(viewer) },
+      { marketUpdate: hubMarketWhere(viewer) },
+    ],
+  };
+}
+
+/**
+ * File để xem / tải (route /api/company-hub/files/<id>) — chỉ khi dòng cha người xem thấy được. File vừa tải chưa gắn dòng nào: chỉ
+ * người tải (còn quyền quản lý) thấy. Không thấy → null (route trả 404).
+ */
+export async function getHubFileForViewer(db: HubDb, viewer: HubViewer, fileId: string): Promise<{ fileKey: string; fileName: string; mimeType: string } | null> {
+  if (!viewer.canView) return null;
+  const pending = viewer.canManage ? [{ uploadedById: viewer.userId, ...NO_PARENT }] : [];
+  return db.hubFile.findFirst({
+    where: { AND: [{ id: fileId }, { OR: [...visibleFileWhere(viewer).OR, ...pending] }] },
+    select: { fileKey: true, fileName: true, mimeType: true },
+  });
+}
+
+/** Ghi file vừa tải lên R2 (chưa gắn dòng nào) — route tải lên gọi sau khi lưu R2 thành công. */
+export async function createPendingHubFile(db: HubDb, viewer: HubViewer, file: { key: string; fileName: string; fileSize: number; mimeType: string }) {
+  assertManager(viewer);
+  await db.hubFile.create({
+    data: { fileKey: file.key, fileName: file.fileName.slice(0, 255), fileSize: file.fileSize, mimeType: file.mimeType.slice(0, 255), uploadedById: viewer.userId },
+  });
+}
+
 // ---------- Đọc ----------
 
-export async function listCompanyInfo(db: HubDb, viewer: HubViewer, q = ""): Promise<InfoRow[]> {
-  const rows = await db.hubCompanyInfo.findMany({
-    where: hubNamedWhere(viewer, q),
-    include: { owner: { select: { id: true, name: true } } },
-    orderBy: [{ name: "asc" }],
-    take: LIST_LIMIT,
-  });
-  return rows.map((r) => ({
+const INFO_INCLUDE = { owner: { select: { id: true, name: true } }, ...BODY_INCLUDE } as const;
+
+type InfoRecord = Awaited<ReturnType<HubDb["hubCompanyInfo"]["findFirstOrThrow"]>> & {
+  owner: { id: string; name: string } | null;
+  links: LinkRecord[];
+  files: FileRecord[];
+};
+
+function infoRow(r: InfoRecord): InfoRow {
+  return {
     id: r.id,
     kind: r.kind,
     name: r.name,
     owner: person(r.owner),
-    url: r.url,
     versionLabel: r.versionLabel,
     sharingLevel: r.sharingLevel,
     updatedAt: r.updatedAt.toISOString(),
-  }));
+    ...bodyOf(r),
+  };
 }
 
-const TEMPLATE_INCLUDE = { owner: { select: { id: true, name: true } }, _count: { select: { versions: true } } } as const;
+export async function listCompanyInfo(db: HubDb, viewer: HubViewer, q = ""): Promise<InfoRow[]> {
+  const rows = await db.hubCompanyInfo.findMany({ where: hubNamedWhere(viewer, q), include: INFO_INCLUDE, orderBy: [{ name: "asc" }], take: LIST_LIMIT });
+  return rows.map(infoRow);
+}
+
+/** Không thấy (không có / cốt lõi mà không có quyền) → null (trang trả 404). */
+export async function getCompanyInfo(db: HubDb, viewer: HubViewer, id: string): Promise<InfoRow | null> {
+  const row = await db.hubCompanyInfo.findFirst({ where: { AND: [{ id }, hubNamedWhere(viewer)] }, include: INFO_INCLUDE });
+  return row ? infoRow(row) : null;
+}
+
+const TEMPLATE_INCLUDE = { owner: { select: { id: true, name: true } }, _count: { select: { versions: true } }, ...BODY_INCLUDE } as const;
 
 type TemplateRecord = Awaited<ReturnType<HubDb["hubTemplate"]["findFirstOrThrow"]>> & {
   owner: { id: string; name: string } | null;
   _count: { versions: number };
+  links: LinkRecord[];
+  files: FileRecord[];
 };
 
 function templateRow(r: TemplateRecord): TemplateRow {
@@ -157,11 +308,11 @@ function templateRow(r: TemplateRecord): TemplateRow {
     owner: person(r.owner),
     lastReviewedAt: toYmd(r.lastReviewedAt),
     status: r.status,
-    url: r.url,
     versionLabel: r.versionLabel,
     sharingLevel: r.sharingLevel,
     updatedAt: r.updatedAt.toISOString(),
     versionCount: r._count.versions,
+    ...bodyOf(r),
   };
 }
 
@@ -195,11 +346,14 @@ export async function listTemplateVersions(db: HubDb, viewer: HubViewer, templat
 const TRAINING_INCLUDE = {
   updatedBy: { select: { name: true } },
   roles: { include: { role: { select: { id: true, name: true, sortOrder: true } } } },
+  ...BODY_INCLUDE,
 } as const;
 
 type TrainingRecord = Awaited<ReturnType<HubDb["hubTraining"]["findFirstOrThrow"]>> & {
   updatedBy: { name: string } | null;
   roles: { role: { id: string; name: string; sortOrder: number } }[];
+  links: LinkRecord[];
+  files: FileRecord[];
 };
 
 function trainingRow(r: TrainingRecord): TrainingRow {
@@ -207,14 +361,13 @@ function trainingRow(r: TrainingRecord): TrainingRow {
     id: r.id,
     topic: r.topic,
     kind: r.kind,
-    url: r.url,
-    content: r.content,
     roles: r.roles.map((x) => x.role),
     inOnboarding: r.inOnboarding,
     onboardingOrder: r.onboardingOrder,
     sharingLevel: r.sharingLevel,
     updatedAt: r.updatedAt.toISOString(),
     updatedBy: r.updatedBy?.name ?? null,
+    ...bodyOf(r),
   };
 }
 
@@ -228,14 +381,16 @@ export async function getTraining(db: HubDb, viewer: HubViewer, id: string): Pro
   return row ? trainingRow(row) : null;
 }
 
-export async function listMarketUpdates(db: HubDb, viewer: HubViewer, q = ""): Promise<MarketRow[]> {
-  const rows = await db.hubMarketUpdate.findMany({
-    where: hubMarketWhere(viewer, q),
-    include: { approvedBy: { select: { name: true } } },
-    orderBy: [{ issueDate: "desc" }, { createdAt: "desc" }],
-    take: LIST_LIMIT,
-  });
-  return rows.map((r) => ({
+const MARKET_INCLUDE = { approvedBy: { select: { name: true } }, ...BODY_INCLUDE } as const;
+
+type MarketRecord = Awaited<ReturnType<HubDb["hubMarketUpdate"]["findFirstOrThrow"]>> & {
+  approvedBy: { name: string } | null;
+  links: LinkRecord[];
+  files: FileRecord[];
+};
+
+function marketRow(r: MarketRecord): MarketRow {
+  return {
     id: r.id,
     issueDate: toYmd(r.issueDate)!,
     topic: r.topic,
@@ -244,14 +399,30 @@ export async function listMarketUpdates(db: HubDb, viewer: HubViewer, q = ""): P
     effectiveDate: toYmd(r.effectiveDate),
     impact: r.impact,
     followUp: r.followUp,
-    notionUrl: r.notionUrl,
     status: r.status,
     approvedBy: r.approvedBy?.name ?? null,
     approvedAt: r.approvedAt?.toISOString() ?? null,
     sharingLevel: r.sharingLevel,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
-  }));
+    ...bodyOf(r),
+  };
+}
+
+export async function listMarketUpdates(db: HubDb, viewer: HubViewer, q = ""): Promise<MarketRow[]> {
+  const rows = await db.hubMarketUpdate.findMany({
+    where: hubMarketWhere(viewer, q),
+    include: MARKET_INCLUDE,
+    orderBy: [{ issueDate: "desc" }, { createdAt: "desc" }],
+    take: LIST_LIMIT,
+  });
+  return rows.map(marketRow);
+}
+
+/** Bản tin Chờ duyệt: người không quản lý → null như không tồn tại. */
+export async function getMarketUpdate(db: HubDb, viewer: HubViewer, id: string): Promise<MarketRow | null> {
+  const row = await db.hubMarketUpdate.findFirst({ where: { AND: [{ id }, hubMarketWhere(viewer)] }, include: MARKET_INCLUDE });
+  return row ? marketRow(row) : null;
 }
 
 /** Lựa chọn cho form (chỉ người quản lý): người thật đang hoạt động, vai trò hệ thống, nhóm dịch vụ đã dùng (trong mẫu người xem thấy). */
@@ -287,8 +458,12 @@ async function assertOwner(db: HubDb, ownerId: string) {
 
 export interface SaveResult {
   id: string;
-  /** Link (để màn hình báo "Link có thể hỏng" nếu cần). */
-  url: string | null;
+  /** Khoá R2 của file vừa bỏ — action xoá object (lỗi chỉ ghi log). */
+  removedKeys: string[];
+}
+
+export interface DeleteResult {
+  removedKeys: string[];
 }
 
 export async function saveCompanyInfo(db: HubDb, viewer: HubViewer, raw: unknown): Promise<SaveResult> {
@@ -300,32 +475,42 @@ export async function saveCompanyInfo(db: HubDb, viewer: HubViewer, raw: unknown
     kind: input.kind,
     name: input.name,
     ownerId: input.ownerId,
-    url: input.url,
+    url: primaryLinkUrl(input.links),
     versionLabel: input.versionLabel,
+    content: input.content,
     sharingLevel: input.sharingLevel,
     updatedById: viewer.userId,
   };
-  if (!input.id) {
-    const row = await db.hubCompanyInfo.create({ data, select: { id: true } });
-    return { id: row.id, url: input.url };
-  }
-  const { count } = await db.hubCompanyInfo.updateMany({ where: { AND: [{ id: input.id }, hubNamedWhere(viewer)] }, data });
-  if (count === 0) throw new HubStoreError("notFound");
-  return { id: input.id, url: input.url };
+  return db.$transaction(async (tx) => {
+    let id = input.id;
+    if (!id) {
+      id = (await tx.hubCompanyInfo.create({ data, select: { id: true } })).id;
+    } else {
+      const { count } = await tx.hubCompanyInfo.updateMany({ where: { AND: [{ id }, hubNamedWhere(viewer)] }, data });
+      if (count === 0) throw new HubStoreError("notFound");
+    }
+    return { id, removedKeys: await syncBody(tx, viewer, "companyInfo", id, input, !input.id) };
+  });
 }
 
-export async function deleteCompanyInfo(db: HubDb, viewer: HubViewer, id: string): Promise<void> {
+/** Xoá dòng — link / file xoá theo (Cascade); trả khoá R2 của file để action xoá object. */
+export async function deleteCompanyInfo(db: HubDb, viewer: HubViewer, id: string): Promise<DeleteResult> {
   assertManager(viewer);
-  const { count } = await db.hubCompanyInfo.deleteMany({ where: { AND: [{ id }, hubNamedWhere(viewer)] } });
-  if (count === 0) throw new HubStoreError("notFound");
+  return db.$transaction(async (tx) => {
+    const files = await tx.hubFile.findMany({ where: { companyInfo: { AND: [{ id }, hubNamedWhere(viewer)] } }, select: { fileKey: true } });
+    const { count } = await tx.hubCompanyInfo.deleteMany({ where: { AND: [{ id }, hubNamedWhere(viewer)] } });
+    if (count === 0) throw new HubStoreError("notFound");
+    return { removedKeys: files.map((f) => f.fileKey) };
+  });
 }
 
-/** Lưu mẫu; tạo mới / đổi link / đổi nhãn phiên bản → thêm 1 dòng phiên bản (cùng giao dịch, khoá dòng mẫu). */
+/** Lưu mẫu; tạo mới / đổi LINK CHÍNH (link đầu tiên) / đổi nhãn phiên bản → thêm 1 dòng phiên bản (cùng giao dịch, khoá dòng mẫu). */
 export async function saveTemplate(db: HubDb, viewer: HubViewer, raw: unknown): Promise<SaveResult> {
   assertManager(viewer);
   const input = parse(templateInput, raw);
   assertLevel(viewer, input.sharingLevel);
   await assertOwner(db, input.ownerId);
+  const url = primaryLinkUrl(input.links);
   const data = {
     name: input.name,
     kind: input.kind,
@@ -333,34 +518,41 @@ export async function saveTemplate(db: HubDb, viewer: HubViewer, raw: unknown): 
     ownerId: input.ownerId,
     lastReviewedAt: input.lastReviewedAt ? dateOnly(input.lastReviewedAt) : null,
     status: input.status,
-    url: input.url,
+    url,
     versionLabel: input.versionLabel,
+    content: input.content,
     sharingLevel: input.sharingLevel,
     updatedById: viewer.userId,
   };
-  const version = { versionLabel: input.versionLabel, url: input.url, createdById: viewer.userId };
+  const after = { url, versionLabel: input.versionLabel };
   return db.$transaction(async (tx) => {
-    if (!input.id) {
-      const row = await tx.hubTemplate.create({ data: { ...data, versions: { create: version } }, select: { id: true } });
-      return { id: row.id, url: input.url };
+    let id = input.id;
+    let before: { url: string | null; versionLabel: string | null } | null = null;
+    if (!id) {
+      id = (await tx.hubTemplate.create({ data, select: { id: true } })).id;
+    } else {
+      // Khoá dòng mẫu: 2 người lưu cùng lúc không bỏ sót / trùng dòng phiên bản.
+      await tx.$queryRaw`SELECT id FROM hub_template WHERE id = ${id} FOR UPDATE`;
+      before = await tx.hubTemplate.findFirst({ where: { AND: [{ id }, hubNamedWhere(viewer)] }, select: { url: true, versionLabel: true } });
+      if (!before) throw new HubStoreError("notFound");
+      await tx.hubTemplate.update({ where: { id }, data });
     }
-    // Khoá dòng mẫu: 2 người lưu cùng lúc không bỏ sót / trùng dòng phiên bản.
-    await tx.$queryRaw`SELECT id FROM hub_template WHERE id = ${input.id} FOR UPDATE`;
-    const before = await tx.hubTemplate.findFirst({ where: { AND: [{ id: input.id }, hubNamedWhere(viewer)] }, select: { url: true, versionLabel: true } });
-    if (!before) throw new HubStoreError("notFound");
-    await tx.hubTemplate.update({ where: { id: input.id }, data });
-    if (shouldAddTemplateVersion(before, { url: input.url, versionLabel: input.versionLabel })) {
-      await tx.hubTemplateVersion.create({ data: { templateId: input.id, ...version } });
+    if (url && shouldAddTemplateVersion(before, after)) {
+      await tx.hubTemplateVersion.create({ data: { templateId: id, versionLabel: input.versionLabel, url, createdById: viewer.userId } });
     }
-    return { id: input.id, url: input.url };
+    return { id, removedKeys: await syncBody(tx, viewer, "template", id, input, !input.id) };
   });
 }
 
-/** Xoá mẫu — các dòng phiên bản xoá theo (onDelete Cascade). */
-export async function deleteTemplate(db: HubDb, viewer: HubViewer, id: string): Promise<void> {
+/** Xoá mẫu — phiên bản / link / file xoá theo (onDelete Cascade). */
+export async function deleteTemplate(db: HubDb, viewer: HubViewer, id: string): Promise<DeleteResult> {
   assertManager(viewer);
-  const { count } = await db.hubTemplate.deleteMany({ where: { AND: [{ id }, hubNamedWhere(viewer)] } });
-  if (count === 0) throw new HubStoreError("notFound");
+  return db.$transaction(async (tx) => {
+    const files = await tx.hubFile.findMany({ where: { template: { AND: [{ id }, hubNamedWhere(viewer)] } }, select: { fileKey: true } });
+    const { count } = await tx.hubTemplate.deleteMany({ where: { AND: [{ id }, hubNamedWhere(viewer)] } });
+    if (count === 0) throw new HubStoreError("notFound");
+    return { removedKeys: files.map((f) => f.fileKey) };
+  });
 }
 
 export async function saveTraining(db: HubDb, viewer: HubViewer, raw: unknown): Promise<SaveResult> {
@@ -372,7 +564,7 @@ export async function saveTraining(db: HubDb, viewer: HubViewer, raw: unknown): 
   const data = {
     topic: input.topic,
     kind: input.kind,
-    url: input.url,
+    url: primaryLinkUrl(input.links),
     content: input.content,
     inOnboarding: input.inOnboarding,
     onboardingOrder: input.inOnboarding ? input.onboardingOrder : null,
@@ -389,14 +581,18 @@ export async function saveTraining(db: HubDb, viewer: HubViewer, raw: unknown): 
       await tx.hubTrainingRole.deleteMany({ where: { trainingId: id } });
     }
     if (roleIds.length) await tx.hubTrainingRole.createMany({ data: roleIds.map((roleId) => ({ trainingId: id!, roleId })), skipDuplicates: true });
-    return { id, url: input.url };
+    return { id, removedKeys: await syncBody(tx, viewer, "training", id, input, !input.id) };
   });
 }
 
-export async function deleteTraining(db: HubDb, viewer: HubViewer, id: string): Promise<void> {
+export async function deleteTraining(db: HubDb, viewer: HubViewer, id: string): Promise<DeleteResult> {
   assertManager(viewer);
-  const { count } = await db.hubTraining.deleteMany({ where: { AND: [{ id }, hubTopicWhere(viewer)] } });
-  if (count === 0) throw new HubStoreError("notFound");
+  return db.$transaction(async (tx) => {
+    const files = await tx.hubFile.findMany({ where: { training: { AND: [{ id }, hubTopicWhere(viewer)] } }, select: { fileKey: true } });
+    const { count } = await tx.hubTraining.deleteMany({ where: { AND: [{ id }, hubTopicWhere(viewer)] } });
+    if (count === 0) throw new HubStoreError("notFound");
+    return { removedKeys: files.map((f) => f.fileKey) };
+  });
 }
 
 /** Bản tin mới luôn Chờ duyệt. Sửa bản tin giữ nguyên trạng thái duyệt. */
@@ -412,17 +608,21 @@ export async function saveMarketUpdate(db: HubDb, viewer: HubViewer, raw: unknow
     effectiveDate: input.effectiveDate ? dateOnly(input.effectiveDate) : null,
     impact: input.impact,
     followUp: input.followUp,
-    notionUrl: input.notionUrl,
+    notionUrl: primaryLinkUrl(input.links),
+    content: input.content,
     sharingLevel: input.sharingLevel,
     updatedById: viewer.userId,
   };
-  if (!input.id) {
-    const row = await db.hubMarketUpdate.create({ data: { ...data, status: "PENDING" }, select: { id: true } });
-    return { id: row.id, url: input.notionUrl };
-  }
-  const { count } = await db.hubMarketUpdate.updateMany({ where: { AND: [{ id: input.id }, hubMarketWhere(viewer)] }, data });
-  if (count === 0) throw new HubStoreError("notFound");
-  return { id: input.id, url: input.notionUrl };
+  return db.$transaction(async (tx) => {
+    let id = input.id;
+    if (!id) {
+      id = (await tx.hubMarketUpdate.create({ data: { ...data, status: "PENDING" }, select: { id: true } })).id;
+    } else {
+      const { count } = await tx.hubMarketUpdate.updateMany({ where: { AND: [{ id }, hubMarketWhere(viewer)] }, data });
+      if (count === 0) throw new HubStoreError("notFound");
+    }
+    return { id, removedKeys: await syncBody(tx, viewer, "marketUpdate", id, input, !input.id) };
+  });
 }
 
 export async function approveMarketUpdate(db: HubDb, viewer: HubViewer, id: string): Promise<void> {
@@ -436,8 +636,12 @@ export async function approveMarketUpdate(db: HubDb, viewer: HubViewer, id: stri
   });
 }
 
-export async function deleteMarketUpdate(db: HubDb, viewer: HubViewer, id: string): Promise<void> {
+export async function deleteMarketUpdate(db: HubDb, viewer: HubViewer, id: string): Promise<DeleteResult> {
   assertManager(viewer);
-  const { count } = await db.hubMarketUpdate.deleteMany({ where: { AND: [{ id }, hubMarketWhere(viewer)] } });
-  if (count === 0) throw new HubStoreError("notFound");
+  return db.$transaction(async (tx) => {
+    const files = await tx.hubFile.findMany({ where: { marketUpdate: { AND: [{ id }, hubMarketWhere(viewer)] } }, select: { fileKey: true } });
+    const { count } = await tx.hubMarketUpdate.deleteMany({ where: { AND: [{ id }, hubMarketWhere(viewer)] } });
+    if (count === 0) throw new HubStoreError("notFound");
+    return { removedKeys: files.map((f) => f.fileKey) };
+  });
 }
