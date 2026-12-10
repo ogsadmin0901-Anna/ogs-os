@@ -3044,7 +3044,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "addProjectTask",
   "kind": "write",
   "doc": "Thêm 1 việc (con trực tiếp của Epic nhóm, sản phẩm của dự án) qua createWorkItem — kiểm quyền tạo / người được giao ở đó.",
-  "params": "input: { projectId: string; epicId: string; title: string; typeId?: undefined | null | string; assigneeId?: undefined | null | string; deadline?: undefined | null | string }"
+  "params": "input: { projectId: string; epicId: string; title: string; typeId?: undefined | null | string; assigneeId?: undefined | null | string; deadline?: undefined | null | string; status?: undefined | string; priority?: undefined | string; estimate?: undefined | number; collaboratorIds?: undefined | string[]; reviewerId?: undefined | string; inputLinks?: undefined | string[]; resultLinks?: undefined | string[]; blockedReason?: undefined | string; remindUserIds?: undefined | string[]; remindAt?: undefined | string }"
  },
  {
   "id": "projects#saveProjectTargets",
@@ -3100,7 +3100,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "quickCreateWorkItem",
   "kind": "write",
   "doc": "Tạo User Story / Task (không Epic; có Sprint thì vào sprint đó, không thì vào Backlog) rồi trả mã để báo \"Đã tạo <mã>\".",
-  "params": "input: { spaceId: string; typeId: string; title: string; description?: undefined | string; assigneeId?: undefined | string; sprintId?: undefined | string; startDate?: undefined | string; projectId?: undefined | string; epicId?: undefined | string; status?: undefined | string; priority?: undefined | string; deadline?: undefined | string; estimate?: undefined | number; collaboratorIds?: undefined | string[]; reviewerId?: undefined | string; inputLinks?: undefined | string[]; resultLinks?: undefined | string[]; blockedReason?: undefined | string; remindUserIds?: undefined | string[]; remindAt?: undefined | string }"
+  "params": "input: { spaceId: string; typeId: string; title: string; deadline?: undefined | string; status?: undefined | string; priority?: undefined | string; estimate?: undefined | number; collaboratorIds?: undefined | string[]; reviewerId?: undefined | string; inputLinks?: undefined | string[]; resultLinks?: undefined | string[]; blockedReason?: undefined | string; remindUserIds?: undefined | string[]; remindAt?: undefined | string; description?: undefined | string; assigneeId?: undefined | string; sprintId?: undefined | string; startDate?: undefined | string; projectId?: undefined | string; epicId?: undefined | string }"
  },
  {
   "id": "quick-create#getQuickCreateMenu",

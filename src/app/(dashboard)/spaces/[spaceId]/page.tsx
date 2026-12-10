@@ -6,6 +6,7 @@ import { getReleases } from "@/actions/releases";
 import { getSpace, getSpaceMembers, getWorkItemTypes } from "@/actions/spaces";
 import { withAgentsLast, withoutSystemUsers } from "@/lib/system-users-server";
 import { getPipelineStages, getCustomers } from "@/actions/crm";
+import { sortDealStages } from "@/lib/crm/deal-model";
 import { requireAuth } from "@/lib/require-auth";
 import { canAccessSpace } from "@/lib/authz";
 import { parseBacklogFilters } from "@/lib/backlog-filter";
@@ -39,7 +40,7 @@ export default async function SpaceDefaultPage({
     isCrm ? Promise.resolve([]) : getEpics({ spaceId }),
     isCrm ? Promise.resolve([]) : getReleases(spaceId),
     getWorkItemTypes(spaceId),
-    isCrm ? getPipelineStages(spaceId) : Promise.resolve([]),
+    isCrm ? getPipelineStages(spaceId).then((s) => sortDealStages(s)) : Promise.resolve([]),
     isCrm ? getCustomers(spaceId) : Promise.resolve([]),
   ]);
 

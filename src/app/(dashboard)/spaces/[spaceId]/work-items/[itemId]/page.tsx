@@ -8,6 +8,7 @@ import { getEpics } from "@/actions/epics";
 import { getSprints } from "@/actions/sprints";
 import { getReleases } from "@/actions/releases";
 import { getPipelineStages, getCustomers } from "@/actions/crm";
+import { sortDealStages } from "@/lib/crm/deal-model";
 import { WorkItemDetailPanel } from "@/components/spaces/work-item-detail-panel";
 import { WorkItemSpec } from "@/components/spaces/work-item-spec";
 import { requireAuth } from "@/lib/require-auth";
@@ -25,7 +26,7 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
     getSpace(spaceId),
     getSprints(spaceId),
     getReleases(spaceId),
-    getPipelineStages(spaceId).catch(() => []),
+    getPipelineStages(spaceId).then((s) => sortDealStages(s)).catch(() => []),
     getCustomers(spaceId).catch(() => []),
   ]);
 

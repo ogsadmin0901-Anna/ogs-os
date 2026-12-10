@@ -26,7 +26,7 @@ import { currentVnMonth, loadAdsFormOptions, loadAdsList, parseCommerceFilter } 
 import type { CommerceFilter } from "@/lib/commerce/commerce-types";
 import { requireAuth } from "@/lib/require-auth";
 
-// 04 · Commerce Operations: 5 tab trên URL (?tab=…)
+// 04 · Commerce Operations: 7 tab trên URL (?tab=…)
 //  - OGS-80: thư viện quy trình E-commerce / Social Commerce-DTC / Cross-border — lọc Khách · Dự án · PIC (?customer=&project=&pic=&archived=1).
 //  - OGS-81: Media Ads (?tab=ads) và Livestream (?tab=live) — lọc Khách · PIC · Kỳ tháng (?month=&customer=&pic=&archived=1).
 //  - OGS-82: Affiliate / KOL / UGC (?tab=kol, kanban) và Video Booking (?tab=video) — lọc Khách · Dự án · PIC · Trạng thái

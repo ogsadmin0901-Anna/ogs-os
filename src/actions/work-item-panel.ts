@@ -8,6 +8,7 @@ import { getEpics } from "@/actions/epics";
 import { getSprints } from "@/actions/sprints";
 import { getReleases } from "@/actions/releases";
 import { getPipelineStages, getCustomers } from "@/actions/crm";
+import { sortDealStages } from "@/lib/crm/deal-model";
 import { ActionError } from "@/lib/action-error";
 import { requireAuth } from "@/lib/require-auth";
 import { assertWorkItemAccess, WORK_ITEM_NOT_FOUND } from "@/lib/authz";
@@ -42,7 +43,7 @@ export async function getWorkItemPanelData(workItemId: string) {
     getWorkItemTypes(spaceId),
     isCrm ? Promise.resolve([]) : getSprints(spaceId),
     isCrm ? Promise.resolve([]) : getReleases(spaceId),
-    isCrm ? getPipelineStages(spaceId) : Promise.resolve([]),
+    isCrm ? getPipelineStages(spaceId).then((s) => sortDealStages(s)) : Promise.resolve([]),
     isCrm ? getCustomers(spaceId) : Promise.resolve([]),
   ]);
 

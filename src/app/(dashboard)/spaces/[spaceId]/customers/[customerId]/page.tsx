@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { getPipelineStages } from "@/actions/crm";
+import { sortDealStages } from "@/lib/crm/deal-model";
 import { getLeadOptions } from "@/actions/crm-leads";
 import { getCustomerProfile } from "@/actions/crm-customer-profile";
 import { getCustomerCampaigns } from "@/actions/crm-campaign";
@@ -131,7 +132,7 @@ async function loadShell(spaceId: string, customerId: string) {
     getCustomer360(spaceId, customerId),
     loadCrmPeople(spaceId),
     getWorkItemTypes(spaceId),
-    getPipelineStages(spaceId),
+    getPipelineStages(spaceId).then((s) => sortDealStages(s)),
   ]);
   if (!summary) return null;
   // Bước 2 (đã qua kiểm quyền): trường tuỳ chỉnh + lịch sử thay đổi + hồ sơ cho cột trái.

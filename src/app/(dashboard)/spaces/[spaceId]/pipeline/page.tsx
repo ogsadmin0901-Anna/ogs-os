@@ -7,12 +7,14 @@ import { PipelineBoard } from "@/components/spaces/pipeline-board";
 import { getSpaceAccess, isOwnedBy } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
 import { db } from "@/lib/db";
+import { sortDealStages } from "@/lib/crm/deal-model";
 
 export default async function PipelinePage({ params }: { params: Promise<{ spaceId: string }> }) {
   const { spaceId } = await params;
   const session = await requireAuth();
   const [stagesRaw, workItems, members, space, epics, workItemTypes, customers, access, leadSources, products] = await Promise.all([
-    getPipelineStages(spaceId),
+    // 7 cột deal cố định theo đặc tả (Pending, Cancel đứng cuối) như kanban Deal trong hồ sơ khách (OGS-84) — DB cũ lưu Pending ở vị trí 3.
+    getPipelineStages(spaceId).then((stages) => sortDealStages(stages)),
     getWorkItems({ spaceId, excludeEpics: true }),
     getSpaceMembers(spaceId).then(withoutSystemUsers),
     getSpace(spaceId),
