@@ -434,6 +434,13 @@
   --os-muted-strong: #56655B;
   --os-ink: #1A2B20;
   --os-danger: #DC2626;
+  --os-danger-hover: #B91C1C;
+  --os-danger-soft: #FEF2F2;
+
+  /* Nút (OGS-100): chính = xanh logo #377301, phụ = trắng viền mảnh, nguy hiểm = đỏ. Màu đậm #1E3A2B dùng cho banner / sidebar. */
+  --os-primary: #377301;
+  --os-primary-hover: #2E6101;
+  --os-primary-pressed: #254E01;
 
   --os-radius-sm: 6px;
   --os-radius: 8px;

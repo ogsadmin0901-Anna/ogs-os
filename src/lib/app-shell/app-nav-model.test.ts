@@ -6,6 +6,7 @@ import {
   activeAppNavKey,
   appNavTitle,
   bannerFor,
+  isCalendarPage,
   spaceEntryHref,
   spaceIdOfPath,
   spacesFor,
@@ -122,4 +123,12 @@ test("banner: mục 01–09 chỉ hiện tên, không số; trang cũ lấy tên
   assert.equal(bannerFor("/users", "", SPACES, "OGS OS").title, "Users");
   assert.equal(bannerFor("/calendar", "", SPACES, "OGS OS").title, "Calendar / Tuần làm việc");
   assert.equal(bannerFor("/la-hoac", "", SPACES, "OGS OS").title, "OGS OS");
+});
+
+test("isCalendarPage (OGS-113): /calendar (tuần làm việc) → mục Lịch sáng; tab Việc của tôi / Ca live cùng đường dẫn thì không", () => {
+  assert.equal(isCalendarPage("/calendar", ""), true);
+  assert.equal(isCalendarPage("/calendar", "view=waiting"), true);
+  assert.equal(isCalendarPage("/calendar", "view=tasks"), false);
+  assert.equal(isCalendarPage("/calendar", "view=live"), false);
+  assert.equal(isCalendarPage("/chat", ""), false);
 });

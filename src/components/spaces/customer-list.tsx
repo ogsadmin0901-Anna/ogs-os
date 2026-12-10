@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { RefreshCw } from "lucide-react";
+import { Download, Plus, Search, Upload } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -28,11 +28,12 @@ import type { LeadOptions } from "@/actions/crm-leads";
 import type { CustomerPageCrmLookups } from "@/actions/crm-customer-stages";
 import { exportCustomers, type CustomerExcelMeta } from "@/actions/crm-customer-excel";
 import { CustomerImportDialog } from "@/components/crm/customer-import-dialog";
+import { OverflowMenu } from "@/components/os/overflow-menu";
 import { downloadXlsx, exportFileName } from "@/components/crm/customer-excel-client";
 import { customerCan, type CustomerCan } from "@/lib/crm/customer-permissions";
 import type { SpacePermission } from "@/lib/space-permissions";
 import { withCurrentPerson } from "@/lib/system-users";
-import { catalogSelectOptions, defaultProfileStatusId } from "@/lib/crm/customer-catalog-model";
+import { catalogSelectOptions, defaultProfileStatusId, profileStatusLabelKey } from "@/lib/crm/customer-catalog-model";
 import { isActiveBlockedMessage } from "@/lib/crm/customer-info-model";
 import { duplicateNameMessage, findDuplicateName } from "@/lib/crm/customer-name";
 import { useTranslations } from "next-intl";
@@ -121,7 +122,7 @@ function useMetricsPart(snapshot: CustomerListSnapshot, at: number | null): Part
 }
 
 export function CustomerList({ snapshot, members, spaceId, today, leadOptions = EMPTY_LEAD_OPTIONS, excelMeta = null, spaceKey = "", can, picPeople, crmLookups = null, customerImportHref = null }: {
-  /** Khách + chỉ số deal + trường tuỳ chỉnh do máy chủ dựng (getCustomerListSnapshot); nút Làm mới tải lại ở client. */
+  /** Khách + chỉ số deal + trường tuỳ chỉnh do máy chủ dựng (getCustomerListSnapshot); kéo xuống / Thử lại → bản mới. */
   snapshot: CustomerListSnapshot;
   members: Member[];
   /** Người trong ô lọc PIC (thành viên + người đã rời space còn phụ trách khách, không bot / admin). */
@@ -137,12 +138,12 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
   can: CustomerListPermissions;
   /** Stage + Product line cho cột Sheet (EXC-2191); null = ẩn cột Stage, Product line chỉ xem. */
   crmLookups?: CustomerPageCrmLookups | null;
-  /** Nút "Nhập khách" → Cài đặt CRM → Nhập khách (OGS-92) — chỉ Admin hệ thống ở space CRM; null = ẩn (máy chủ kiểm lại). */
+  /** Có → mục "Nhập khách" mở Cài đặt CRM → Nhập khách (OGS-92) — chỉ Admin hệ thống ở space CRM; null = hộp nhập Excel nếu có quyền (máy chủ kiểm lại). */
   customerImportHref?: string | null;
 }) {
   const t = useTranslations("components.spaces.customerList");
   const router = useRouter();
-  // 5 trạng thái (OGS-63): Làm mới / Thử lại tải lại ở client; mất mạng → giữ danh sách cũ + cờ "Số liệu cũ – cập nhật lúc hh:mm".
+  // 5 trạng thái (OGS-63): Thử lại tải lại ở client (nút Làm mới bỏ ở OGS-113 — kéo xuống để tải lại); mất mạng → giữ danh sách cũ + cờ "Số liệu cũ – cập nhật lúc hh:mm".
   const sync = useSeededSync(snapshot, () => getCustomerListSnapshot(spaceId), t("khongTaiDuocDanhSach"));
   const live = sync.data ?? snapshot;
   const metricsPart = useMetricsPart(live, sync.lastSuccessAt);
@@ -240,6 +241,14 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
     }
   }
 
+  // 1 mục "Nhập khách" (OGS-113 Q2-A — gộp 2 nút cũ, không ai mất chức năng): Admin hệ thống ở space CRM → Cài đặt CRM → Nhập khách
+  // (OGS-91/92, giữ mã KH, hoàn tác); người khác có quyền nhập → hộp nhập Excel; không có quyền → ẩn.
+  const importAction: { href?: string; onSelect?: () => void } | null = customerImportHref
+    ? { href: customerImportHref }
+    : excelMeta?.canImport
+      ? { onSelect: () => setShowImport(true) }
+      : null;
+
   // Máy chủ từ chối khi tải lại (mất quyền / space không còn) → không hiện danh sách cũ.
   if (sync.forbidden !== null) return <ScreenForbidden title={t("khongXemDuocDanhSach")} message={sync.forbidden} />;
   if (!sync.data) {
@@ -248,44 +257,53 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
 
   return (
     <div className="space-y-3">
-      {/* Header */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full sm:w-[260px]">
-          <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-            <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
-          </svg>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("timTenMaKHMa")} aria-label={t("timKhachHang")}
-            className="h-8 w-full rounded-md border border-slate-200 pl-8 pr-3 text-[12px] focus:outline-none focus:ring-1 focus:ring-blue-400" />
+      {/* Thanh nút (OGS-113). Điện thoại: ô tìm + nút "⋯" (Nhập khách, Xuất Excel) cùng 1 hàng — tải lại bằng kéo xuống (PullToRefresh của
+          layout gọi router.refresh → trang gửi bản dữ liệu mới, useSeededSync nhận), thêm khách bằng nút "+" nổi (Tạo nhanh → Khách).
+          Máy tính: ô tìm bên trái, 1 hàng nút căn phải Nhập khách · Xuất Excel · Thêm khách hàng (nút chính). */}
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1 md:max-w-[320px]">
+          <Search size={14} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("timTenMaKHMa")} aria-label={t("timKhachHang")}
+            className="h-11 w-full rounded-[var(--os-radius)] border border-[var(--os-line)] bg-white pl-9 pr-3 text-[14px] focus:outline-none focus:ring-1 focus:ring-blue-400 md:h-8 md:text-[13px]" />
         </div>
-        <div className="flex-1" />
-        <button type="button" data-customer-refresh onClick={sync.refresh} disabled={sync.loading} title={t("taiLaiDanhSachVa")}
-          className="flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
-          <RefreshCw size={13} aria-hidden className={sync.loading ? "animate-spin motion-reduce:animate-none" : undefined} />
-          {sync.loading ? t("dangLamMoi") : t("lamMoi")}
-        </button>
-        {excelMeta?.canImport && (
-          <button onClick={() => setShowImport(true)}
-            className="flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">
-            {t("importExcel")}
-          </button>
-        )}
-        {customerImportHref && (
-          <Link href={customerImportHref} title={t("nhapKhachHint")}
-            className="flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">
-            {t("nhapKhach")}
-          </Link>
-        )}
-        {excelMeta?.canExport && (
-          <button onClick={handleExport} disabled={exporting}
-            className="flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-            {exporting ? t("dangXuat") : t("exportExcel")}
-          </button>
-        )}
-        {can.create && <button onClick={() => setShowCreate(true)}
-          className="flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-[12px] font-semibold text-white hover:bg-blue-700">
-          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M8 3v10M3 8h10" /></svg>
-          {t("themKhachHang")}
-        </button>}
+        {/* Máy tính */}
+        <div className="ml-auto hidden shrink-0 items-center gap-2 md:flex">
+          {importAction?.href ? (
+            <Link href={importAction.href} title={t("nhapKhachHint")} className="os-btn os-btn-sm os-btn-secondary">
+              <Upload size={14} aria-hidden />
+              {t("nhapKhach")}
+            </Link>
+          ) : importAction ? (
+            <button type="button" onClick={importAction.onSelect} className="os-btn os-btn-sm os-btn-secondary">
+              <Upload size={14} aria-hidden />
+              {t("nhapKhach")}
+            </button>
+          ) : null}
+          {excelMeta?.canExport && (
+            <button type="button" onClick={handleExport} disabled={exporting} aria-busy={exporting || undefined} className="os-btn os-btn-sm os-btn-secondary">
+              <Download size={14} aria-hidden />
+              {exporting ? t("dangXuat") : t("exportExcel")}
+            </button>
+          )}
+          {can.create && (
+            <button type="button" onClick={() => setShowCreate(true)} className="os-btn os-btn-sm os-btn-primary">
+              <Plus size={14} aria-hidden />
+              {t("themKhachHang")}
+            </button>
+          )}
+        </div>
+        {/* Điện thoại */}
+        <div className="shrink-0 md:hidden">
+          <OverflowMenu
+            label={t("thaoTacKhac")}
+            items={[
+              importAction
+                ? { key: "import", label: t("nhapKhach"), icon: <Upload size={16} />, href: importAction.href, onSelect: importAction.onSelect }
+                : { key: "import", label: t("nhapKhach"), hidden: true },
+              { key: "export", label: exporting ? t("dangXuat") : t("exportExcel"), icon: <Download size={16} />, onSelect: () => void handleExport(), disabled: exporting, hidden: !excelMeta?.canExport },
+            ]}
+          />
+        </div>
       </div>
 
       {/* Thanh thao tác hàng loạt — hiện khi đã chọn khách */}
@@ -324,8 +342,8 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
         search={search}
         onClearSearch={() => setSearch("")}
         emptyAction={can.create ? (
-          <button type="button" onClick={() => setShowCreate(true)}
-            className="flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-[12px] font-semibold text-white hover:bg-blue-700">
+          <button type="button" onClick={() => setShowCreate(true)} className="os-btn os-btn-sm os-btn-primary">
+            <Plus size={14} aria-hidden />
             {t("themKhachHang")}
           </button>
         ) : undefined}
@@ -411,13 +429,20 @@ function textOrDash(v: string | null | undefined): React.ReactNode {
   return v && v.trim() ? v : EMPTY_VALUE;
 }
 
-/** Tên mục danh mục (Ngành / Trạng thái) theo id; không có → "—". */
-function catalogName(items: readonly { id: string; name: string }[], id: string | null | undefined): React.ReactNode {
-  return textOrDash(id ? items.find((x) => x.id === id)?.name : null);
+/** Tên mục danh mục (Ngành / Trạng thái) theo id; không có → "—". `label` đổi tên gốc ra chữ hiển thị (vd trạng thái theo ngôn ngữ). */
+function catalogName(items: readonly { id: string; name: string }[], id: string | null | undefined, label?: (name: string) => string): React.ReactNode {
+  const name = id ? items.find((x) => x.id === id)?.name : null;
+  return textOrDash(name && label ? label(name) : name);
 }
 
 function CustomerQuickView({ customer, leadOptions }: { customer: Customer; leadOptions: LeadOptions }) {
   const t = useTranslations("components.spaces.customerList");
+  // Trạng thái chuẩn theo ngôn ngữ — cùng chữ với chip trên thẻ khách (OGS-113).
+  const tlProfileStatus = useTranslations("common.profileStatusName");
+  const profileStatusText = (name: string) => {
+    const key = profileStatusLabelKey(name);
+    return key ? tlProfileStatus(key) : name;
+  };
   const phone = customer.phone?.trim();
   const email = customer.email?.trim();
   return (
@@ -427,7 +452,7 @@ function CustomerQuickView({ customer, leadOptions }: { customer: Customer; lead
       </div>
       <dl className="m-0 border-t border-slate-200/70 px-1 pt-2">
         <ViewRow label={t("maKH")}>{customer.code?.trim() ? <span className="font-mono">{customer.code}</span> : EMPTY_VALUE}</ViewRow>
-        <ViewRow label={t("trangThai")}>{catalogName(leadOptions.profileStatuses, customer.profileStatusId)}</ViewRow>
+        <ViewRow label={t("trangThai")}>{catalogName(leadOptions.profileStatuses, customer.profileStatusId, profileStatusText)}</ViewRow>
         <ViewRow label={t("nganh")}>{catalogName(leadOptions.industries, customer.industryId)}</ViewRow>
         <ViewRow label={t("soDienThoai")}>
           {phone ? (

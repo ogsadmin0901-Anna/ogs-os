@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   Building2,
+  CalendarDays,
   ChevronUp,
   Database,
   FolderKanban,
@@ -28,7 +29,7 @@ import { useChatUnreadCounts } from "@/components/chat/realtime-chat-provider";
 import { LanguageSwitch } from "@/components/i18n/language-switch";
 import { MenuIcon } from "@/components/menu/menu-icon";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { activeAppNavKey, type AppNavKey, type ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { CALENDAR_HREF, activeAppNavKey, isCalendarPage, type AppNavKey, type ShellSpace } from "@/lib/app-shell/app-nav-model";
 import { activeMenuHref, type ResolvedMenuSection } from "@/lib/menu/menu-layout";
 import { SIDEBAR_COLLAPSED_KEY, parseSidebarCollapsed } from "@/lib/app-shell/shell-ux-model";
 import { OsTooltip } from "@/components/ui/os-tooltip";
@@ -69,7 +70,14 @@ export interface AppShellProps {
  */
 export type SidebarMode = "expanded" | "auto" | "collapsed";
 
-type SidebarExtra = { onNavigate?: () => void; className?: string; mode?: SidebarMode; onToggleCollapsed?: () => void };
+type SidebarExtra = {
+  onNavigate?: () => void;
+  className?: string;
+  mode?: SidebarMode;
+  onToggleCollapsed?: () => void;
+  /** Thêm mục "Lịch" ngay sau "Việc của tôi" — menu chính trên điện thoại (OGS-113); sidebar máy tính không có. */
+  showCalendar?: boolean;
+};
 
 /** Bản đọc ?view= trên URL (Việc của tôi = /calendar?view=tasks). Layout bọc Suspense, fallback là AppSidebar search="". */
 export function AppSidebarLive(props: AppShellProps & SidebarExtra) {
@@ -156,6 +164,7 @@ export function AppSidebar({
   className,
   mode = "expanded",
   onToggleCollapsed,
+  showCalendar = false,
 }: AppShellProps & SidebarExtra & { search: string }) {
   const t = useTranslations("components.sidebar");
   const pathname = usePathname();
@@ -163,6 +172,7 @@ export function AppSidebar({
   const unread = useChatUnreadCounts(chatUnread);
   const totalUnread = Object.values(unread).reduce((s, n) => s + n, 0);
   const active = activeAppNavKey(pathname, search, spaces);
+  const calendarOn = showCalendar && isCalendarPage(pathname, search);
   const mc = modeClasses(mode);
   const collapsed = mode === "collapsed";
 
@@ -216,7 +226,23 @@ export function AppSidebar({
             const badge = item.key === "chat" && totalUnread > 0 ? totalUnread : 0;
             const Icon = NAV_ICON[item.key];
             const title = item.label; // OGS-88: chỉ hiện chữ, số mục (num) dùng nội bộ
-            return (
+            const calendarItem = showCalendar && item.key === "my-work" && (
+              <li key="calendar">
+                <Link
+                  href={CALENDAR_HREF}
+                  onClick={onNavigate}
+                  aria-current={calendarOn ? "page" : undefined}
+                  className={cn(
+                    "relative flex h-9 w-full items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+                    calendarOn ? "bg-[#2F5A3F] font-semibold text-white" : "text-white/75 hover:bg-white/5 hover:text-white",
+                  )}
+                >
+                  <CalendarDays size={17} className="shrink-0" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">{t("lich")}</span>
+                </Link>
+              </li>
+            );
+            return [
               <li key={item.key}>
                 <IconTip label={title} mode={mode}>
                   <Link
@@ -246,8 +272,9 @@ export function AppSidebar({
                     )}
                   </Link>
                 </IconTip>
-              </li>
-            );
+              </li>,
+              calendarItem,
+            ];
           })}
         </ul>
       </nav>

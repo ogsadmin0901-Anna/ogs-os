@@ -1,13 +1,14 @@
 "use client";
 
-// Thanh đáy điện thoại (< 768px — OGS-74 / UX-05): 5 mục Việc của tôi · Khách hàng · Dự án · Thông báo · Thêm. "Thêm" mở menu đầy đủ
-// (sidebar 01–09 + hồ sơ + menu người dùng — MobileNavDrawer). Vùng bấm ≥ 44px, chừa vùng thanh home của iPhone (safe-area).
+// Thanh đáy điện thoại (< 768px — OGS-74 / UX-05; thứ tự OGS-113): 5 mục Trang chủ · Việc của tôi · Dự án · Khách hàng · Thông báo.
+// "Trang chủ" (thay "Thêm") mở menu chính (sidebar 01–09 theo quyền + Lịch + hồ sơ + menu người dùng — MobileNavDrawer), không đi tới
+// trang nào. Vùng bấm ≥ 44px, chừa vùng thanh home của iPhone (safe-area).
 // Nằm cuối cột nội dung (không đè trang): vùng nội dung cuộn riêng phía trên.
 
 import { Suspense, useCallback, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Bell, Ellipsis, FolderKanban, ListChecks, Users, type LucideIcon } from "lucide-react";
+import { Bell, FolderKanban, House, ListChecks, Users, type LucideIcon } from "lucide-react";
 import { useRealtimeEvents } from "@/hooks/use-realtime-events";
 import type { RealtimeEvent } from "@/lib/realtime-events";
 import { activeAppNavKey, type ShellSpace } from "@/lib/app-shell/app-nav-model";
@@ -18,11 +19,11 @@ import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
 const ICON: Record<MobileTabKey, LucideIcon> = {
+  home: House,
   "my-work": ListChecks,
-  crm: Users,
   projects: FolderKanban,
+  crm: Users,
   notifications: Bell,
-  more: Ellipsis,
 };
 
 interface Props {
@@ -32,7 +33,7 @@ interface Props {
   onMore: () => void;
 }
 
-/** Thanh đáy + menu "Thêm" (đặt ở layout, dưới vùng nội dung). Menu mở gắn với trang lúc mở → chuyển trang là tự đóng. */
+/** Thanh đáy + menu chính của "Trang chủ" (đặt ở layout, dưới vùng nội dung). Menu mở gắn với trang lúc mở → chuyển trang là tự đóng. */
 export function MobileBottomNav({ shell }: { shell: AppShellProps }) {
   const pathname = usePathname();
   const [openAt, setOpenAt] = useState<string | null>(null);

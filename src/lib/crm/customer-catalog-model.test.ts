@@ -8,6 +8,7 @@ import {
   catalogSelectOptions,
   defaultProfileStatusId,
   isDuplicateCatalogName,
+  profileStatusLabelKey,
 } from "@/lib/crm/customer-catalog-model";
 import { DEFAULT_LEAD_SOURCES } from "@/lib/crm/lead-sources";
 
@@ -48,4 +49,14 @@ test("trùng tên trong danh mục: không phân biệt hoa thường / khoảng
   assert.equal(isDuplicateCatalogName("  pet   care ", items), true);
   assert.equal(isDuplicateCatalogName("Pet Care", items, "a"), false);
   assert.equal(isDuplicateCatalogName("Fashion", items), false);
+});
+
+test("profileStatusLabelKey (OGS-113): 7 trạng thái chuẩn có khoá dịch, không phân biệt hoa thường / khoảng trắng; tên lạ → null", () => {
+  const keys = DEFAULT_PROFILE_STATUSES.map((n) => profileStatusLabelKey(n));
+  assert.deepEqual(keys, ["pitching", "dealingContract", "signOff", "active", "inactiveClosed", "pending", "cancel"]);
+  assert.equal(profileStatusLabelKey("  pitching "), "pitching");
+  assert.equal(profileStatusLabelKey("Inactive / Closed"), "inactiveClosed");
+  assert.equal(profileStatusLabelKey("inactive/closed"), "inactiveClosed");
+  assert.equal(profileStatusLabelKey("Khách VIP"), null);
+  assert.equal(profileStatusLabelKey("New"), null);
 });

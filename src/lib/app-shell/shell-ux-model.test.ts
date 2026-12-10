@@ -26,23 +26,39 @@ const NAV = [
   { key: "chat" as const, href: "/chat" },
 ];
 
-test("mobileTabs: đủ 5 mục theo thứ tự, Khách hàng / Dự án dùng link của sidebar", () => {
+test("mobileTabs (OGS-113): đủ 5 mục theo thứ tự Trang chủ · Việc của tôi · Dự án · Khách hàng · Thông báo", () => {
   const tabs = mobileTabs(NAV, "crm", "/spaces/s1/customers");
-  assert.deepEqual(tabs.map((t) => t.key), ["my-work", "crm", "projects", "notifications", "more"]);
-  assert.equal(tabs[1].href, "/spaces/s1/customers");
-  assert.equal(tabs[4].href, null);
+  assert.deepEqual(tabs.map((t) => t.key), ["home", "my-work", "projects", "crm", "notifications"]);
+  assert.equal(tabs[0].href, null);
+  assert.equal(tabs[2].href, "/spaces/s2/projects");
+  assert.equal(tabs[3].href, "/spaces/s1/customers");
   assert.deepEqual(tabs.filter((t) => t.active).map((t) => t.key), ["crm"]);
 });
 
-test("mobileTabs: trang thông báo sáng mục Thông báo; trang khác (09 Chat) sáng Thêm; menu Thêm mở → chỉ Thêm sáng", () => {
+test("mobileTabs: trang thông báo sáng Thông báo; trang khác (09 Chat) sáng Trang chủ; menu chính mở → chỉ Trang chủ sáng", () => {
   assert.deepEqual(mobileTabs(NAV, null, "/notifications").filter((t) => t.active).map((t) => t.key), ["notifications"]);
-  assert.deepEqual(mobileTabs(NAV, "chat", "/chat").filter((t) => t.active).map((t) => t.key), ["more"]);
-  assert.deepEqual(mobileTabs(NAV, "my-work", "/calendar", true).filter((t) => t.active).map((t) => t.key), ["more"]);
+  assert.deepEqual(mobileTabs(NAV, "chat", "/chat").filter((t) => t.active).map((t) => t.key), ["home"]);
+  assert.deepEqual(mobileTabs(NAV, null, "/calendar").filter((t) => t.active).map((t) => t.key), ["home"]);
+  assert.deepEqual(mobileTabs(NAV, "my-work", "/calendar", true).filter((t) => t.active).map((t) => t.key), ["home"]);
+  assert.deepEqual(mobileTabs(NAV, "projects", "/spaces/s2/projects").filter((t) => t.active).map((t) => t.key), ["projects"]);
+});
+
+test("mobileTabs: Khách hàng luôn mở danh sách khách — trong space CRM khác thì danh sách của space đó; Pipeline không làm sáng", () => {
+  const onPipeline = mobileTabs(NAV, "crm", "/spaces/s9/pipeline");
+  const crm = onPipeline.find((t) => t.key === "crm")!;
+  assert.equal(crm.href, "/spaces/s9/customers");
+  assert.equal(crm.active, false);
+  assert.deepEqual(onPipeline.filter((t) => t.active).map((t) => t.key), ["home"]);
+  const onProfile = mobileTabs(NAV, "crm", "/spaces/s9/customers/c1");
+  assert.equal(onProfile.find((t) => t.key === "crm")!.active, true);
+  assert.equal(mobileTabs(NAV, "crm", "/crm").find((t) => t.key === "crm")!.active, true);
+  // Trang ngoài CRM → link mặc định của sidebar.
+  assert.equal(mobileTabs(NAV, "projects", "/spaces/s2/board").find((t) => t.key === "crm")!.href, "/spaces/s1/customers");
 });
 
 test("mobileTabs: không thấy 01 / 02 trên sidebar → thanh đáy cũng không có", () => {
   const tabs = mobileTabs([{ key: "my-work", href: "/calendar?view=tasks" }], "my-work", "/calendar");
-  assert.deepEqual(tabs.map((t) => t.key), ["my-work", "notifications", "more"]);
+  assert.deepEqual(tabs.map((t) => t.key), ["home", "my-work", "notifications"]);
 });
 
 const k = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({

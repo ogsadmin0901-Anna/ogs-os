@@ -178,6 +178,16 @@ export function activeAppNavKey(pathname: string, search: string, spaces: readon
   return null;
 }
 
+// ---------- Mục "Lịch" của menu chính trên điện thoại (OGS-113) ----------
+
+/** Lịch tuần làm việc — mục riêng trong menu chính mở từ "Trang chủ" của thanh đáy (không có trên sidebar máy tính). */
+export const CALENDAR_HREF = "/calendar";
+
+/** Đang ở trang Lịch (không phải tab "Việc của tôi" / "Ca live của tôi" cùng đường dẫn /calendar) → mục Lịch sáng. */
+export function isCalendarPage(pathname: string, search: string): boolean {
+  return startsWith(pathname, CALENDAR_HREF) && activeAppNavKey(pathname, search, []) !== "my-work";
+}
+
 // ---------- Banner ----------
 
 /** Trang ngoài 01–09 (mở từ menu người dùng): tiêu đề banner theo đường dẫn — khớp dài nhất. */

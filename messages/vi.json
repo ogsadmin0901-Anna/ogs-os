@@ -266,7 +266,7 @@
     "breadcrumb": {
       "stageKhachHang": "Giai đoạn khách hàng",
       "nhomKhachHang": "Nhóm khách hàng",
-      "nguonLead": "Nguồn khách tiềm năng",
+      "nguonLead": "Nguồn lead",
       "khachHang": "Khách hàng",
       "chienDich": "Chiến dịch",
       "lyDoThatBai": "Lý do thất bại",
@@ -1117,7 +1117,7 @@
       "dealLeadFields": {
         "ngungDung": "{name} (ngừng dùng)",
         "grossProfitDuKien": "Lợi nhuận gộp (dự kiến)",
-        "nguonLead": "Nguồn khách tiềm năng",
+        "nguonLead": "Nguồn lead",
         "chonNguon": "— Chọn nguồn —",
         "chuaGan": "— Chưa gán —",
         "nguoiMangLeadVe": "Người mang khách tiềm năng về",
@@ -2738,11 +2738,11 @@
         "dieuHuongChinh": "Điều hướng chính",
         "chuaDoc": ", {count} chưa đọc",
         "tabs": {
+          "home": "Trang chủ",
           "my-work": "Việc của tôi",
           "crm": "Khách hàng",
           "projects": "Dự án",
-          "notifications": "Thông báo",
-          "more": "Thêm"
+          "notifications": "Thông báo"
         }
       },
       "networkStatus": {
@@ -2751,6 +2751,15 @@
       },
       "pullToRefresh": {
         "dangLamMoi": "Đang làm mới"
+      },
+      "overflowMenu": {
+        "thaoTacKhac": "Thao tác khác"
+      },
+      "filterPanel": {
+        "boLoc": "Bộ lọc",
+        "dangBat": "{count} bộ lọc đang bật",
+        "xoaLoc": "Xóa lọc",
+        "dong": "Đóng"
       }
     },
     "pagination": {
@@ -4041,7 +4050,7 @@
           "congTy": "Công ty",
           "diaChi": "Địa chỉ",
           "ghiChu": "Ghi chú",
-          "nguonLead": "Nguồn khách tiềm năng",
+          "nguonLead": "Nguồn lead",
           "loaiLienHe": "Loại liên hệ",
           "quocGia": "Quốc gia",
           "tinhThanh": "Tỉnh thành",
@@ -4190,7 +4199,7 @@
           "lyDoChuaXacDinh": "Lý do chưa xác định đầu mối",
           "dienKhiKhachChuaCo": "Điền khi khách chưa có đầu mối chính",
           "nguon": "Nguồn",
-          "nguonLead": "Nguồn khách tiềm năng",
+          "nguonLead": "Nguồn lead",
           "doiTacGioiThieu": "Đối tác giới thiệu",
           "chuaCoDoiTacThem": "Chưa có đối tác — thêm ở Cài đặt → Đối tác",
           "chuaCoDoiTacTrong": "Chưa có đối tác trong danh mục",
@@ -4318,9 +4327,10 @@
           "trangThai": "Trạng thái",
           "chuaCo": "Chưa có",
           "nganh": "Ngành",
-          "nguonLead": "Nguồn khách tiềm năng",
+          "nguonLead": "Nguồn lead",
           "chuaGan": "Chưa gán",
-          "dealMo": "{count} cơ hội mở",
+          "dealMo": "{count} deal đang mở",
+          "dealDangMo": "Deal đang mở",
           "tuongTacGanNhat": "Tương tác gần nhất",
           "xoaLoc": "Xoá lọc",
           "xepTuongTacCuNhat": "Xếp: tương tác cũ nhất trước",
@@ -4328,7 +4338,7 @@
           "cot": "Cột",
           "khach": "{length} / {length2} khách",
           "chuaCoKhachHangNao": "Chưa có khách hàng nào",
-          "themKhachDauTienHoac": "Thêm khách đầu tiên hoặc nhập danh sách từ Excel — khách sẽ hiện ở đây cùng cơ hội mở và lần tương tác gần nhất.",
+          "themKhachDauTienHoac": "Thêm khách đầu tiên hoặc nhập danh sách từ Excel — khách sẽ hiện ở đây cùng deal đang mở và lần tương tác gần nhất.",
           "danhSachKhachHang": "Danh sách khách hàng",
           "maCu": "Mã cũ",
           "cu": "cũ: {legacyCode}",
@@ -4643,7 +4653,8 @@
       "ngonNgu": "Ngôn ngữ",
       "thuGonMenu": "Thu gọn menu",
       "moRongMenu": "Mở rộng menu",
-      "menuTaiKhoanCua": "{name} — menu tài khoản"
+      "menuTaiKhoanCua": "{name} — menu tài khoản",
+      "lich": "Lịch"
     },
     "spaces": {
       "agentChecksField": {
@@ -5094,10 +5105,6 @@
         "khongXemDuocDanhSach": "Không xem được danh sách khách hàng",
         "timTenMaKHMa": "Tìm tên, mã KH, công ty, email, SĐT…",
         "timKhachHang": "Tìm khách hàng",
-        "taiLaiDanhSachVa": "Tải lại danh sách và số cơ hội mở",
-        "dangLamMoi": "Đang làm mới…",
-        "lamMoi": "Làm mới",
-        "importExcel": "Nhập từ Excel",
         "dangXuat": "Đang xuất…",
         "exportExcel": "Xuất Excel",
         "themKhachHang": "Thêm khách hàng",
@@ -5105,8 +5112,8 @@
         "daChonKhach": "Đã chọn {size} khách",
         "boChon": "Bỏ chọn",
         "xoaKhach": "Xoá {size} khách",
-        "khongTaiLaiDuocSo": "Không tải lại được số cơ hội mở, đang hiện số của lần trước.",
-        "khongTaiDuocSoDeal": "Không tải được số cơ hội mở và tương tác gần nhất — tạm ẩn các cột đó.",
+        "khongTaiLaiDuocSo": "Không tải lại được số deal đang mở, đang hiện số của lần trước.",
+        "khongTaiDuocSoDeal": "Không tải được số deal đang mở và tương tác gần nhất — tạm ẩn các cột đó.",
         "khachHang": "Khách hàng",
         "xong": "Xong",
         "sua": "Sửa",
@@ -5124,7 +5131,7 @@
         "congTy": "Công ty",
         "diaChi": "Địa chỉ",
         "nguoiPhuTrach": "Người phụ trách",
-        "nguonLead": "Nguồn khách tiềm năng",
+        "nguonLead": "Nguồn lead",
         "ghiChu": "Ghi chú",
         "ngungDung": "{name} (ngừng dùng)",
         "chiXemKhachCuaNguoi": "Chỉ xem — khách của người khác (cần quyền “Sửa khách hàng của người khác”).",
@@ -5171,7 +5178,8 @@
         "themKhach": "Thêm khách",
         "nhapKhachHint": "Nhập khách từ bảng tính SALES (Cài đặt CRM → Nhập khách): xem trước, xác nhận, hoàn tác được",
         "nhapKhach": "Nhập khách",
-        "tuCapKhiLuu": "Tự cấp khi lưu"
+        "tuCapKhiLuu": "Tự cấp khi lưu",
+        "thaoTacKhac": "Thao tác khác"
       },
       "epicDetailPanel": {
         "khongCapNhatDuoc": "Không cập nhật được",
@@ -6663,7 +6671,7 @@
       "owner": "PIC",
       "source": "Nguồn",
       "profileStatus": "Trạng thái",
-      "openDeals": "Cơ hội mở",
+      "openDeals": "Deal đang mở",
       "dueTasks": "Việc tới hạn",
       "lastTouch": "Tương tác gần nhất",
       "phone": "SĐT",
@@ -6945,9 +6953,18 @@
     },
     "customerPreset": {
       "all": "Tất cả",
-      "active": "Active",
-      "followup": "Pitching/Dealing contract cần liên hệ lại",
+      "active": "Đang hợp tác",
+      "followup": "Cần liên hệ lại",
       "nopic": "Thiếu PIC"
+    },
+    "profileStatusName": {
+      "pitching": "Pitching",
+      "dealingContract": "Dealing contract",
+      "signOff": "Sign off",
+      "active": "Đang hợp tác",
+      "inactiveClosed": "Ngừng hợp tác",
+      "pending": "Tạm hoãn",
+      "cancel": "Đã hủy"
     },
     "customerSort": {
       "new": "Mới tạo",

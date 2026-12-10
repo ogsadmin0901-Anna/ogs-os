@@ -19,7 +19,7 @@ export default async function CustomersPage({ params }: { params: Promise<{ spac
   const [{ spaceId }, session] = await Promise.all([params, requireAuth()]);
   const [snapshot, members, leadOptions, excelMeta, space, access, systemIds, crm] = await Promise.all([
     // Khách + chỉ số (deal mở, tương tác gần nhất — chỉ space CRM; lỗi máy chủ → null, danh sách gắn cờ thay vì ẩn cột) + giá trị
-    // trường tuỳ chỉnh (cột ẩn / hiện). Nút Làm mới của danh sách gọi lại đúng action này ở client (OGS-63).
+    // trường tuỳ chỉnh (cột ẩn / hiện). Kéo xuống để làm mới (OGS-113) chạy lại trang → bản mới; Thử lại gọi lại action này ở client.
     getCustomerListSnapshot(spaceId),
     getSpaceMembers(spaceId).then(withoutSystemUsers),
     // Nguồn lead + nhóm khách cho cột, bộ lọc, form khách.
@@ -49,8 +49,8 @@ export default async function CustomersPage({ params }: { params: Promise<{ spac
       spaceKey={space?.key}
       today={vnDateOnly().toISOString().slice(0, 10)}
       crmLookups={crm}
-      // Nút "Nhập khách" → Cài đặt CRM → Nhập khách (OGS-92) — chỉ Admin hệ thống, chỉ space CRM (trang + action kiểm lại ở máy chủ).
-      // Màn "Nhập từ SALES Sheet" riêng của OGS-91 đã bỏ (10/12) — 1 chỗ nhập duy nhất, có hoàn tác.
+      // Mục "Nhập khách" (OGS-113 gộp 2 nút): Admin hệ thống ở space CRM → Cài đặt CRM → Nhập khách (OGS-92, trang + action kiểm lại ở
+      // máy chủ); người khác có quyền nhập → hộp nhập Excel (excelMeta.canImport). Màn "Nhập từ SALES Sheet" của OGS-91 đã bỏ (10/12).
       customerImportHref={isSystemAdmin(session) && space?.type === "CRM" ? customerImportHref(spaceId) : null}
       can={{ create: perms.includes("customer.create"), permissions: perms.filter((p) => p.startsWith("customer.")), meId: session.user.id }}
     />

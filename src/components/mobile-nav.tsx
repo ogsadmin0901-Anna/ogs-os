@@ -9,8 +9,9 @@ import { useTranslations } from "next-intl";
 import { OPEN_FEEDBACK_EVENT } from "@/components/feedback-widget";
 import { InstallAppMenuItem } from "@/components/pwa/pwa-client";
 
-// Menu đầy đủ trên điện thoại (OGS-71, Mockup 00.4) — mở từ mục "Thêm" của thanh đáy (OGS-74 / UX-05, thay nút ☰): sidebar 01–09
-// + menu tài khoản (hồ sơ, trang cũ, space, đăng xuất) trượt từ trái, phủ nền tối; bấm nền / ✕ / Esc / chọn mục / đổi trang → đóng.
+// Menu chính trên điện thoại (OGS-71, Mockup 00.4) — mở từ mục "Trang chủ" của thanh đáy (OGS-113; trước là "Thêm" — OGS-74): sidebar
+// 01–09 (hiện theo quyền) + mục Lịch riêng + menu tài khoản (hồ sơ, đổi ngôn ngữ, trang cũ, space, đăng xuất) trượt từ trái, phủ nền
+// tối; bấm nền / ✕ / Esc / chọn mục / đổi trang → đóng.
 // Nút ✕ nằm TRONG khung menu (góc phải trên) — trước đây nằm ngoài mép phải nên đè nút "+ Tạo nhanh" của thanh trên.
 // Thêm 2 mục chỉ có trên điện thoại: Gửi góp ý (nút tròn góc màn hình bị ẩn để không trùng nút tạo nhanh) và Cài app.
 
@@ -53,8 +54,8 @@ export function MobileNavDrawer({ open, onClose, shell }: { open: boolean; onClo
           <X size={20} aria-hidden />
         </button>
         <div className="min-h-0 flex-1">
-          <Suspense fallback={<AppSidebar {...shell} search="" onNavigate={onClose} className="w-full [&>div:first-child]:pr-12" />}>
-            <AppSidebarLive {...shell} onNavigate={onClose} className="w-full [&>div:first-child]:pr-12" />
+          <Suspense fallback={<AppSidebar {...shell} search="" onNavigate={onClose} showCalendar className="w-full [&>div:first-child]:pr-12" />}>
+            <AppSidebarLive {...shell} onNavigate={onClose} showCalendar className="w-full [&>div:first-child]:pr-12" />
           </Suspense>
         </div>
         <div className="shrink-0 space-y-0.5 border-t border-white/10 px-3 py-2">

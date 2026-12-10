@@ -19,7 +19,7 @@ export function CustomerViewSwitch({ active, hasSheet, onChange }: {
   if (views.length < 2) return null;
 
   return (
-    <div role="group" aria-label={t("kieuXem")} className="inline-flex h-7 items-center rounded-md border border-slate-200 bg-white p-0.5">
+    <div role="group" aria-label={t("kieuXem")} className="inline-flex h-8 items-center rounded-md border border-slate-200 bg-white p-0.5">
       {views.map(({ value, label }) => {
         const on = value === active;
         const Icon = VIEW_ICON[value];

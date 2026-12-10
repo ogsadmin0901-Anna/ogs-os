@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, Columns3 } from "lucide-react";
 import type { CustomerListMetric } from "@/actions/crm-customer-metrics";
@@ -18,6 +18,7 @@ import {
   CUSTOMER_SORTS,
   NONE,
   clearCustomerFilters,
+  customerFilterCount,
   customerListCodec,
   hasCustomerFilter,
   type CustomerListQuery,
@@ -44,6 +45,8 @@ import { CustomerViewSwitch } from "@/components/crm/customer-page-tabs";
 import { sortNamesVi } from "@/lib/crm/customer-group-model";
 import { openableLink } from "@/lib/crm/customer-links";
 import { useRowCursor } from "@/components/os/use-row-cursor";
+import { FilterButton, FilterPanel } from "@/components/os/filter-panel";
+import { profileStatusLabelKey } from "@/lib/crm/customer-catalog-model";
 import {
   CUSTOMER_PRESETS,
   DEAL_FILTER_OPTIONS,
@@ -210,6 +213,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
   const tlCustomerPreset = useTranslations("common.customerPreset");
   const tlDealFilter = useTranslations("common.dealFilter");
   const tlTouchFilter = useTranslations("common.touchFilter");
+  const tlProfileStatus = useTranslations("common.profileStatusName");
   const locale = useAppLocale();
   const tr = useTranslations("components.sales.customer.customerListTable");
   // View sẵn, bộ lọc, sắp xếp, kiểu xem: trên URL (OGS-63 — Back / copy link giữ đúng danh sách; trước đây PIC / Nguồn lead chỉ giữ
@@ -245,6 +249,16 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
     const map = new Map((leadOptions?.profileStatuses ?? []).map((x) => [x.id, x.name]));
     return (id: string) => map.get(id);
   }, [leadOptions]);
+  // Chữ hiển thị của trạng thái hồ sơ theo ngôn ngữ (OGS-113): 7 trạng thái chuẩn lấy theo khoá dịch, tên space tự thêm giữ nguyên.
+  // `statusName` (tên gốc) vẫn dùng để so view sẵn.
+  const statusLabel = useCallback((name: string) => {
+    const key = profileStatusLabelKey(name);
+    return key ? tlProfileStatus(key) : name;
+  }, [tlProfileStatus]);
+  const statusLabelOf = useCallback((id: string | null | undefined) => {
+    const name = id ? statusName(id) : undefined;
+    return name ? statusLabel(name) : undefined;
+  }, [statusName, statusLabel]);
   const industryName = useMemo(() => new Map((leadOptions?.industries ?? []).map((x) => [x.id, x.name])), [leadOptions]);
 
   // Ẩn / hiện cột (EXC-1477): lựa chọn lưu trên trình duyệt theo space + người dùng — đọc sau mount để không lệch hydrate.
@@ -357,7 +371,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
         case "industry":
           return c.industryId ? industryName.get(c.industryId) ?? "" : "";
         case "profileStatus":
-          return c.profileStatusId ? statusName(c.profileStatusId) ?? "" : "";
+          return statusLabelOf(c.profileStatusId) ?? "";
         case "startDate":
           return dateOf(c.startDate);
         case "referrer":
@@ -368,7 +382,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
           return "";
       }
     },
-    [metrics, industryName, statusName],
+    [metrics, industryName, statusLabelOf],
   );
 
   // Chọn nhiều: chỉ trong các khách đang hiện (đổi lọc / tìm → bỏ chọn khách bị ẩn, tránh xoá nhầm khách không thấy).
@@ -409,10 +423,50 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
   const industryOptions = leadOptions?.industries ?? [];
   const th = "px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500";
 
+  // 6 ô lọc (OGS-113): máy tính nằm 1 hàng; điện thoại gom vào nút "Bộ lọc (n)" → ngăn lọc.
+  const filterPanelId = useId();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterCount = customerFilterCount(query);
+  const filterControls = (
+    <>
+      {picPeople.length > 0 && (
+        <CustomSelect variant="filter" label="PIC" allValue={ALL} value={picFilter} onChange={setPicFilter} emptyText={tr("khongTimThayNguoi")}
+          options={[{ value: ALL, label: tr("tatCa") }, ...picPeople.map((p) => personOption(p))]} />
+      )}
+      {statusOptions.length > 0 && (
+        <CustomSelect variant="filter" label={tr("trangThai")} allValue={ALL} value={statusFilter} onChange={setStatusFilter}
+          options={[{ value: ALL, label: tr("tatCa") }, ...statusOptions.map((s) => ({ value: s.id, label: statusLabel(s.name) })), { value: NONE, label: tr("chuaCo") }]} />
+      )}
+      {industryOptions.length > 0 && (
+        <CustomSelect variant="filter" label={tr("nganh")} allValue={ALL} value={industryFilter} onChange={setIndustryFilter}
+          options={[{ value: ALL, label: tr("tatCa") }, ...industryOptions.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: tr("chuaCo") }]} />
+      )}
+      {hasLeadFilters && (
+        <CustomSelect variant="filter" label={tr("nguonLead")} allValue={ALL} value={sourceFilter} onChange={setSourceFilter}
+          options={[{ value: ALL, label: tr("tatCa") }, ...leadOptions.sources.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: tr("chuaGan") }]} />
+      )}
+      {showSales && (
+        <CustomSelect variant="filter" label={tr("dealDangMo")} allValue="" value={dealFilter} onChange={(v) => setDealFilter(v as DealFilter)}
+          options={DEAL_FILTER_OPTIONS.map((o) => ({ value: o.value, label: tlDealFilter(o.value || "none") }))} />
+      )}
+      <CustomSelect variant="filter" label={tr("tuongTacGanNhat")} allValue="" value={touchFilter} onChange={(v) => setTouchFilter(v as TouchFilter)}
+        options={TOUCH_FILTER_OPTIONS.map((o) => ({ value: o.value, label: tlTouchFilter(o.value || "none") }))} />
+    </>
+  );
+  const sortControl = presetSortsByOldestTouch(preset) ? (
+    <span className="block truncate text-[13px] text-slate-500">{tr("xepTuongTacCuNhat")}</span>
+  ) : (
+    <CustomSelect variant="filter" label={tr("sapXep")} allValue="new" value={sort} onChange={(v) => setSort(v as Sort)} options={SORTS.map((s) => ({ value: s.value, label: tlCustomerSort(s.value) }))} />
+  );
+
   return (
     <div className="space-y-3">
-      {/* View sẵn (OGS-57) — tab trên đầu danh sách. */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-slate-200" role="tablist" aria-label={tr("viewKhachHang")}>
+      {/* View sẵn (OGS-57) — tab lọc nhanh 1 hàng, tràn thì cuộn ngang (OGS-113). */}
+      <div
+        className="flex items-center gap-1 overflow-x-auto border-b border-slate-200 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        role="tablist"
+        aria-label={tr("viewKhachHang")}
+      >
         {CUSTOMER_PRESETS.map((o) => ({ ...o, label: tlCustomerPreset(o.value || "none") })).map((p) => {
           const on = preset === p.value;
           return (
@@ -422,7 +476,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
               role="tab"
               aria-selected={on}
               onClick={() => setPreset(p.value)}
-              className={`-mb-px border-b-2 px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+              className={`-mb-px flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-3 text-[14px] font-semibold transition-colors md:min-h-8 md:text-[13px] ${
                 on ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-800"
               }`}
             >
@@ -431,48 +485,42 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
           );
         })}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={tr("locKhachHang")}>
-        {picPeople.length > 0 && (
-          <CustomSelect variant="filter" label="PIC" allValue={ALL} value={picFilter} onChange={setPicFilter} emptyText={tr("khongTimThayNguoi")}
-            options={[{ value: ALL, label: tr("tatCa") }, ...picPeople.map((p) => personOption(p))]} />
-        )}
-        {statusOptions.length > 0 && (
-          <CustomSelect variant="filter" label={tr("trangThai")} allValue={ALL} value={statusFilter} onChange={setStatusFilter}
-            options={[{ value: ALL, label: tr("tatCa") }, ...statusOptions.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: tr("chuaCo") }]} />
-        )}
-        {industryOptions.length > 0 && (
-          <CustomSelect variant="filter" label={tr("nganh")} allValue={ALL} value={industryFilter} onChange={setIndustryFilter}
-            options={[{ value: ALL, label: tr("tatCa") }, ...industryOptions.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: tr("chuaCo") }]} />
-        )}
-        {hasLeadFilters && (
-          <CustomSelect variant="filter" label={tr("nguonLead")} allValue={ALL} value={sourceFilter} onChange={setSourceFilter}
-            options={[{ value: ALL, label: tr("tatCa") }, ...leadOptions.sources.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: tr("chuaGan") }]} />
-        )}
-        {showSales && (
-          <CustomSelect variant="filter" label={tr("dealMo")} allValue="" value={dealFilter} onChange={(v) => setDealFilter(v as DealFilter)}
-            options={DEAL_FILTER_OPTIONS.map((o) => ({ ...o, label: tlDealFilter(o.value || "none") })).map((o) => ({ value: o.value, label: o.label }))} />
-        )}
-        <CustomSelect variant="filter" label={tr("tuongTacGanNhat")} allValue="" value={touchFilter} onChange={(v) => setTouchFilter(v as TouchFilter)}
-          options={TOUCH_FILTER_OPTIONS.map((o) => ({ ...o, label: tlTouchFilter(o.value || "none") })).map((o) => ({ value: o.value, label: o.label }))} />
-        {hasCustomerFilter(query) && (
-          <button type="button" onClick={clearFilters} className="h-7 rounded-md px-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50">{tr("xoaLoc")}</button>
-        )}
-        <div className="ml-auto flex items-center gap-1.5">
-          {/* Danh sách | Sheet (EXC-2027). Dưới 768px ẩn cả nhóm nút, luôn hiện Danh sách (EXC-2027 mục 7). */}
-          <div className="mr-1 hidden md:block">
-            <CustomerViewSwitch active={sheetMode ? "sheet" : "list"} hasSheet={!!sheet} onChange={switchView} />
+
+      {/* Điện thoại: "Bộ lọc (n)" + "Sắp xếp" cùng hàng; Bộ lọc mở ngăn ngay dưới chứa 6 ô lọc. Không có nút Cột / Sheet. */}
+      <div className="flex items-center gap-2 md:hidden">
+        <FilterButton open={filtersOpen} count={filterCount} onToggle={() => setFiltersOpen((v) => !v)} controls={filterPanelId} />
+        <div className="ml-auto min-w-0">{sortControl}</div>
+      </div>
+      <div className="md:hidden">
+        <FilterPanel id={filterPanelId} open={filtersOpen} count={filterCount} onClear={clearFilters} onClose={() => setFiltersOpen(false)}>
+          <div className="grid grid-cols-1 gap-2 [&>button]:h-11 [&>button]:w-full [&>button]:max-w-none [&>button]:justify-between [&>button]:text-[14px]">
+            {filterControls}
           </div>
-          {presetSortsByOldestTouch(preset) ? (
-            <span className="text-[12px] text-slate-500">{tr("xepTuongTacCuNhat")}</span>
-          ) : (
-            <CustomSelect variant="filter" label={tr("sapXep")} allValue="new" value={sort} onChange={(v) => setSort(v as Sort)} options={SORTS.map((s) => ({ value: s.value, label: tlCustomerSort(s.value) }))} />
+        </FilterPanel>
+      </div>
+
+      {/* Máy tính: ô lọc cùng cỡ (cao 32px, cách 8px) trên 1 hàng, tràn thì cuộn ngang; Danh sách | Sheet, Sắp xếp, Cột căn phải. */}
+      <div className="hidden items-center gap-2 md:flex">
+        <div
+          className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>button]:shrink-0"
+          role="group"
+          aria-label={tr("locKhachHang")}
+        >
+          {filterControls}
+          {hasCustomerFilter(query) && (
+            <button type="button" onClick={clearFilters} className="h-8 shrink-0 whitespace-nowrap rounded-md px-2 text-[13px] font-medium text-blue-600 hover:bg-blue-50">{tr("xoaLoc")}</button>
           )}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Danh sách | Sheet (EXC-2027) — chỉ máy tính (EXC-2027 mục 7). */}
+          <CustomerViewSwitch active={sheetMode ? "sheet" : "list"} hasSheet={!!sheet} onChange={switchView} />
+          {sortControl}
           <button ref={colBtnRef} type="button" onClick={() => setColMenuOpen((v) => !v)} aria-expanded={colMenuOpen} aria-haspopup="dialog"
-            className={`flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium transition-colors ${
+            className={`flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-[13px] font-medium transition-colors ${
               columnsChanged ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             }`}>
-            <Columns3 size={13} aria-hidden /> {tr("cot")}
-            {columnsChanged && <span className="text-[11px] opacity-80">({shownColumns.length}/{columns.length})</span>}
+            <Columns3 size={14} aria-hidden /> {tr("cot")}
+            {columnsChanged && <span className="text-[12px] opacity-80">({shownColumns.length}/{columns.length})</span>}
           </button>
         </div>
       </div>
@@ -511,7 +559,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
         />
       ) : (
       <>
-      <CustomerCards rows={rows} metrics={metrics} activeId={activeId} onOpen={onOpen} emptyText={noRowsText} stageName={(id) => stageName.get(id)} />
+      <CustomerCards rows={rows} metrics={metrics} activeId={activeId} onOpen={onOpen} emptyText={noRowsText} statusLabel={statusLabelOf} />
       {/* Máy tính / tablet: bảng cuộn trong khung riêng — header + cột đầu (tên khách) cố định khi cuộn (OGS-74); trang không cuộn ngang. */}
       <div className="hidden max-h-[calc(100dvh-220px)] min-h-[160px] overflow-auto rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] scrollbar-thin md:block">
         <table className="w-full border-separate border-spacing-0 text-[13px]" style={{ minWidth: Math.max(760, shownColumns.length * 130 + (selection ? 40 : 0)) }} aria-label={tr("danhSachKhachHang")}>
@@ -607,7 +655,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
                     case "industry":
                       return textCell(c.industryId ? industryName.get(c.industryId) : null);
                     case "profileStatus":
-                      return textCell(c.profileStatusId ? statusName(c.profileStatusId) : null);
+                      return textCell(statusLabelOf(c.profileStatusId));
                     case "tags":
                       return c.tags && c.tags.split(",").some((t) => t.trim())
                         ? c.tags.split(",").filter((t) => t.trim()).map((t) => (
@@ -729,8 +777,9 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
 }
 
 /**
- * Điện thoại (< 768px — OGS-74 / UX-05): mỗi khách 1 thẻ thay cho bảng — tên đậm, mã, SĐT · công ty, PIC, deal mở / việc tới hạn,
- * chip giai đoạn. Bấm cả thẻ để mở panel khách (rộng hết màn, có nút Quay lại — bộ lọc giữ nguyên).
+ * Điện thoại (< 768px — OGS-74 / UX-05): mỗi khách 1 thẻ thay cho bảng — tên đậm, mã, SĐT · công ty, PIC, deal đang mở / việc tới
+ * hạn, chip Trạng thái hồ sơ (OGS-113: trước là Giai đoạn khách hàng nên khách Pitching vẫn hiện "New"; chữ theo ngôn ngữ). Bấm cả thẻ
+ * để mở panel khách (rộng hết màn, có nút Quay lại — bộ lọc giữ nguyên).
  */
 function CustomerCards({
   rows,
@@ -738,14 +787,15 @@ function CustomerCards({
   activeId,
   onOpen,
   emptyText,
-  stageName,
+  statusLabel,
 }: {
   rows: readonly CustomerListItem[];
   metrics: Record<string, CustomerListMetric>;
   activeId: string | null;
   onOpen: (id: string) => void;
   emptyText: string;
-  stageName: (id: string) => string | undefined;
+  /** Id trạng thái hồ sơ → chữ hiển thị (theo ngôn ngữ); không có → undefined. */
+  statusLabel: (id: string | null | undefined) => string | undefined;
 }) {
   const tr = useTranslations("components.sales.customer.customerListTable");
   if (rows.length === 0) return <p className="py-8 text-center text-[14px] text-slate-600 md:hidden">{emptyText}</p>;
@@ -753,7 +803,7 @@ function CustomerCards({
     <ul className="space-y-2 md:hidden" aria-label={tr("danhSachKhachHang")}>
       {rows.map((c) => {
         const m = metrics[c.id] ?? EMPTY;
-        const stage = c.customerStageId ? stageName(c.customerStageId) : undefined;
+        const status = statusLabel(c.profileStatusId);
         const sub = [c.phone, c.company].filter(Boolean).join(" · ");
         const facts = [
           c.owner ? tr("picValue", { name: c.owner.name }) : null,
@@ -774,7 +824,7 @@ function CustomerCards({
                   {c.name}
                   {c.code && <span className="ml-1.5 font-mono text-[13px] font-semibold text-slate-600">{c.code}</span>}
                 </span>
-                {stage && <span className="shrink-0 rounded-full bg-[#E1EEDF] px-2 py-0.5 text-[12px] font-semibold text-[#1E3A2B]">{stage}</span>}
+                {status && <span className="shrink-0 rounded-full bg-[#E1EEDF] px-2 py-0.5 text-[12px] font-semibold text-[#1E3A2B]">{status}</span>}
               </span>
               {sub && <span className="mt-0.5 block truncate text-[14px] text-slate-600">{sub}</span>}
               {facts.length > 0 && <span className="mt-1 block text-[14px] text-slate-600">{facts.join(" · ")}</span>}

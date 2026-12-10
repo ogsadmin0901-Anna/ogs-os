@@ -82,6 +82,10 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "Gross",
   "Net",
   "PMAX",
+  // Thuật ngữ CRM anh Thiên An chốt 10/12 (OGS-113): "Deal" thay "Cơ hội", "Pipeline" thay "Phễu bán hàng", "Nguồn lead"
+  "Deal",
+  "Pipeline",
+  "lead",
   // Pipeline Stage / Ngành (danh mục chuẩn 10.3)
   "Pitching",
   "Dealing contract",

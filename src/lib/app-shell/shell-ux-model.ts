@@ -1,42 +1,52 @@
 // Logic thuần của 2 bố cục điện thoại / máy tính (OGS-74 / UX-05): thanh đáy 5 mục, phím tắt, sidebar thu gọn, panel chi tiết
 // kéo đổi độ rộng, sắp xếp / ẩn cột bảng. Giao diện: src/components/os/* — test: shell-ux-model.test.ts.
 
-import { MY_WORK_HREF, type AppNavKey } from "@/lib/app-shell/app-nav-model";
+import { MY_WORK_HREF, spaceIdOfPath, type AppNavKey } from "@/lib/app-shell/app-nav-model";
 
 // ---------- Thanh đáy điện thoại ----------
 
-export type MobileTabKey = "my-work" | "crm" | "projects" | "notifications" | "more";
+export type MobileTabKey = "home" | "my-work" | "projects" | "crm" | "notifications";
 
 export interface MobileTab {
   key: MobileTabKey;
   label: string;
-  /** null = nút (mục "Thêm" mở menu đầy đủ). */
+  /** null = nút (mục "Trang chủ" mở menu chính). */
   href: string | null;
   active: boolean;
 }
 
+/** Trang danh sách / hồ sơ khách của 1 space (/spaces/<id>/customers…) — chỉ những trang này làm sáng mục "Khách hàng". */
+const CUSTOMER_PAGE = /^\/spaces\/[^/]+\/customers(\/|$)/;
+
 /**
- * 5 mục: Việc của tôi · Khách hàng · Dự án · Thông báo · Thêm. Khách hàng / Dự án dùng link đã chốt của sidebar (space đầu tiên);
- * người không thấy mục đó trên sidebar thì thanh đáy cũng không có. "Thêm" sáng khi trang đang mở không thuộc 4 mục kia.
+ * 5 mục (OGS-113): Trang chủ · Việc của tôi · Dự án · Khách hàng · Thông báo. "Trang chủ" (thay "Thêm") là nút mở menu chính, sáng khi
+ * menu đang mở hoặc trang đang mở không thuộc 4 mục kia. Khách hàng / Dự án dùng link đã chốt của sidebar (space đầu tiên); người
+ * không thấy mục đó trên sidebar thì thanh đáy cũng không có.
+ * Khách hàng luôn mở DANH SÁCH khách (không mở Pipeline): đang ở 1 space CRM → danh sách khách của chính space đó; chỉ sáng ở trang
+ * danh sách / hồ sơ khách (Pipeline, Bảng… của space CRM không làm sáng — trước đây sáng cả ở Pipeline nên trông như "tab Khách hàng
+ * mở kanban").
  */
 export function mobileTabs(
   navItems: readonly { key: AppNavKey; href: string }[],
   activeKey: AppNavKey | null,
   pathname: string,
-  moreOpen = false,
+  menuOpen = false,
 ): MobileTab[] {
   const href = (key: AppNavKey) => navItems.find((i) => i.key === key)?.href ?? null;
   const onNotifications = pathname === "/notifications" || pathname.startsWith("/notifications/");
   const tabs: MobileTab[] = [];
-  tabs.push({ key: "my-work", label: "Việc của tôi", href: href("my-work") ?? MY_WORK_HREF, active: !moreOpen && activeKey === "my-work" });
-  const crm = href("crm");
-  if (crm) tabs.push({ key: "crm", label: "Khách hàng", href: crm, active: !moreOpen && activeKey === "crm" });
+  tabs.push({ key: "my-work", label: "Việc của tôi", href: href("my-work") ?? MY_WORK_HREF, active: !menuOpen && activeKey === "my-work" });
   const projects = href("projects");
-  if (projects) tabs.push({ key: "projects", label: "Dự án", href: projects, active: !moreOpen && activeKey === "projects" });
-  tabs.push({ key: "notifications", label: "Thông báo", href: "/notifications", active: !moreOpen && onNotifications });
+  if (projects) tabs.push({ key: "projects", label: "Dự án", href: projects, active: !menuOpen && activeKey === "projects" });
+  const crm = href("crm");
+  if (crm) {
+    const spaceId = activeKey === "crm" ? spaceIdOfPath(pathname) : null;
+    const onCustomers = activeKey === "crm" && (CUSTOMER_PAGE.test(pathname) || pathname === "/crm" || pathname.startsWith("/crm/"));
+    tabs.push({ key: "crm", label: "Khách hàng", href: spaceId ? `/spaces/${spaceId}/customers` : crm, active: !menuOpen && onCustomers });
+  }
+  tabs.push({ key: "notifications", label: "Thông báo", href: "/notifications", active: !menuOpen && onNotifications });
   const someActive = tabs.some((t) => t.active);
-  tabs.push({ key: "more", label: "Thêm", href: null, active: moreOpen || !someActive });
-  return tabs;
+  return [{ key: "home", label: "Trang chủ", href: null, active: menuOpen || !someActive }, ...tabs];
 }
 
 // ---------- Phím tắt ----------

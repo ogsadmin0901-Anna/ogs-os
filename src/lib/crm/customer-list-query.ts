@@ -112,6 +112,10 @@ export function customerListCodec({ showSales, picIds, sourceIds, statusIds = EM
 export const hasCustomerFilter = (q: Pick<CustomerListQuery, "deal" | "touch" | "pic" | "source" | "status" | "industry">): boolean =>
   !!(q.deal || q.touch || q.pic || q.source || q.status || q.industry);
 
+/** Số ô lọc đang bật — nút "Bộ lọc (n)" trên điện thoại (OGS-113). Không tính view sẵn, sắp xếp, kiểu xem. */
+export const customerFilterCount = (q: Pick<CustomerListQuery, "deal" | "touch" | "pic" | "source" | "status" | "industry">): number =>
+  [q.pic, q.status, q.industry, q.source, q.deal, q.touch].filter(Boolean).length;
+
 /** Bỏ mọi ô lọc, giữ view sẵn / sắp xếp / kiểu xem. */
 export const clearCustomerFilters = (q: CustomerListQuery): CustomerListQuery => ({ ...q, deal: "", touch: "", pic: ALL, source: ALL, status: ALL, industry: ALL });
 

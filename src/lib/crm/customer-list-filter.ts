@@ -33,8 +33,9 @@ export function matchesCustomerSearch(c: FilterableCustomer, query: string): boo
 
 export const CUSTOMER_PRESETS = [
   { value: "all", label: "Tất cả" },
-  { value: "active", label: "Active" },
-  { value: "followup", label: "Pitching/Dealing contract cần follow up" },
+  // OGS-113: tên ngắn — Đang hợp tác (trạng thái Active), Cần liên hệ lại (Pitching / Dealing contract).
+  { value: "active", label: "Đang hợp tác" },
+  { value: "followup", label: "Cần liên hệ lại" },
   { value: "nopic", label: "Thiếu PIC" },
 ] as const;
 export type CustomerPreset = (typeof CUSTOMER_PRESETS)[number]["value"];

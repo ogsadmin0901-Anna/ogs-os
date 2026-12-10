@@ -1,7 +1,7 @@
 // node:test — chạy: npx tsx --test src/lib/crm/customer-list-query.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALL, NONE, clearCustomerFilters, customerListCodec, customerListFilterLabel, hasCustomerFilter } from "@/lib/crm/customer-list-query";
+import { ALL, NONE, clearCustomerFilters, customerFilterCount, customerListCodec, customerListFilterLabel, hasCustomerFilter } from "@/lib/crm/customer-list-query";
 import { canonicalSearch, mergeSearch } from "@/lib/url-state-model";
 
 const codec = customerListCodec({
@@ -59,8 +59,16 @@ test("customerListFilterLabel: nhãn ngắn cho breadcrumb", () => {
   assert.equal(customerListFilterLabel(new URLSearchParams("f=open")), "Có deal mở");
   assert.equal(customerListFilterLabel(new URLSearchParams("pic=u1")), "Đã lọc");
   assert.equal(customerListFilterLabel(new URLSearchParams("f=open&src=s1")), "Có deal mở +");
-  assert.equal(customerListFilterLabel(new URLSearchParams("preset=active")), "Active");
+  assert.equal(customerListFilterLabel(new URLSearchParams("preset=active")), "Đang hợp tác");
+  assert.equal(customerListFilterLabel(new URLSearchParams("preset=followup")), "Cần liên hệ lại");
   assert.equal(customerListFilterLabel(new URLSearchParams("preset=nopic&st=st1")), "Thiếu PIC +");
   assert.equal(customerListFilterLabel(new URLSearchParams("f=touch_7")), "Tương tác ≤ 7 ngày");
   assert.equal(customerListFilterLabel(new URLSearchParams("sort=touch")), null);
+});
+
+test("customerFilterCount (OGS-113): đếm ô lọc đang bật cho nút Bộ lọc (n) — không tính view sẵn / sắp xếp", () => {
+  const base = { deal: "" as const, touch: "" as const, pic: ALL, source: ALL, status: ALL, industry: ALL };
+  assert.equal(customerFilterCount(base), 0);
+  assert.equal(customerFilterCount({ ...base, pic: "u1", status: NONE }), 2);
+  assert.equal(customerFilterCount({ ...base, deal: "open", touch: "touch_7", source: "s1", industry: "i1" }), 4);
 });

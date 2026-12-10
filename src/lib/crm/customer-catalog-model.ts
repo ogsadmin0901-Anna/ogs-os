@@ -41,6 +41,29 @@ export const CRM_LEAD_SOURCES_10_3 = ["Giới thiệu", "PMAX", "Chủ động t
 /** So tên danh mục: không phân biệt hoa thường / khoảng trắng thừa. */
 export const catalogKey = (name: string) => name.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
 
+/**
+ * Khoá dịch của 7 trạng thái hồ sơ chuẩn (OGS-113): chip trên thẻ khách, ô lọc / cột Trạng thái của trang Khách hàng hiện chữ theo
+ * ngôn ngữ (messages common.profileStatusName.<khoá>). Tên space tự thêm / đã đổi → null: hiện đúng tên trong danh mục.
+ */
+const PROFILE_STATUS_LABEL_KEYS: ReadonlyMap<string, string> = new Map(
+  (
+    [
+      ["Pitching", "pitching"],
+      ["Dealing contract", "dealingContract"],
+      ["Sign off", "signOff"],
+      ["Active", "active"],
+      ["Inactive/ Closed", "inactiveClosed"],
+      ["Pending", "pending"],
+      ["Cancel", "cancel"],
+    ] as const
+  ).map(([name, key]) => [catalogKey(name), key]),
+);
+
+/** Khoá dịch của 1 trạng thái hồ sơ theo tên trong danh mục ("Inactive / Closed", "inactive/closed" vẫn khớp); không phải trạng thái chuẩn → null. */
+export function profileStatusLabelKey(name: string): string | null {
+  return PROFILE_STATUS_LABEL_KEYS.get(catalogKey(name).replace(/\s*\/\s*/g, "/ ")) ?? null;
+}
+
 export interface CatalogRef {
   id: string;
   name: string;

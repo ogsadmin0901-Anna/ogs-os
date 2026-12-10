@@ -2738,11 +2738,11 @@
         "dieuHuongChinh": "Main navigation",
         "chuaDoc": ", {count} unread",
         "tabs": {
+          "home": "Home",
           "my-work": "My work",
           "crm": "Customers",
           "projects": "Projects",
-          "notifications": "Notifications",
-          "more": "More"
+          "notifications": "Notifications"
         }
       },
       "networkStatus": {
@@ -2751,6 +2751,15 @@
       },
       "pullToRefresh": {
         "dangLamMoi": "Refreshing"
+      },
+      "overflowMenu": {
+        "thaoTacKhac": "More actions"
+      },
+      "filterPanel": {
+        "boLoc": "Filters",
+        "dangBat": "{count, plural, one {# filter on} other {# filters on}}",
+        "xoaLoc": "Clear filters",
+        "dong": "Close"
       }
     },
     "pagination": {
@@ -4320,7 +4329,8 @@
           "nganh": "Industry",
           "nguonLead": "Lead source",
           "chuaGan": "Unassigned",
-          "dealMo": "{count} open deals",
+          "dealMo": "{count, plural, one {# open deal} other {# open deals}}",
+          "dealDangMo": "Open deals",
           "tuongTacGanNhat": "Latest interaction",
           "xoaLoc": "Clear filters",
           "xepTuongTacCuNhat": "Sort: oldest interaction first",
@@ -4643,7 +4653,8 @@
       "ngonNgu": "Language",
       "thuGonMenu": "Collapse menu",
       "moRongMenu": "Expand menu",
-      "menuTaiKhoanCua": "{name} — account menu"
+      "menuTaiKhoanCua": "{name} — account menu",
+      "lich": "Calendar"
     },
     "spaces": {
       "agentChecksField": {
@@ -5094,10 +5105,6 @@
         "khongXemDuocDanhSach": "Can't view the customer list",
         "timTenMaKHMa": "Search name, customer code, company, email, phone…",
         "timKhachHang": "Search customers",
-        "taiLaiDanhSachVa": "Reload the list and open deal counts",
-        "dangLamMoi": "Refreshing…",
-        "lamMoi": "Refresh",
-        "importExcel": "Import Excel",
         "dangXuat": "Exporting…",
         "exportExcel": "Export Excel",
         "themKhachHang": "Add customer",
@@ -5171,7 +5178,8 @@
         "themKhach": "Add customer",
         "nhapKhachHint": "Import customers from the SALES Sheet (CRM settings → Import customers): preview, confirm, undo",
         "nhapKhach": "Import customers",
-        "tuCapKhiLuu": "Assigned on save"
+        "tuCapKhiLuu": "Assigned on save",
+        "thaoTacKhac": "More actions"
       },
       "epicDetailPanel": {
         "khongCapNhatDuoc": "Couldn't update",
@@ -6946,8 +6954,17 @@
     "customerPreset": {
       "all": "All",
       "active": "Active",
-      "followup": "Pitching/Dealing contract needing follow-up",
+      "followup": "Needs follow-up",
       "nopic": "Missing PIC"
+    },
+    "profileStatusName": {
+      "pitching": "Pitching",
+      "dealingContract": "Dealing contract",
+      "signOff": "Sign off",
+      "active": "Active",
+      "inactiveClosed": "Inactive / Closed",
+      "pending": "Pending",
+      "cancel": "Cancelled"
     },
     "customerSort": {
       "new": "Newest",
