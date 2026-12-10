@@ -12,11 +12,14 @@ import { CEO_PERMISSION, CEO_PATH } from "@/lib/ceo/ceo-overview-model";
 const root = process.cwd();
 const read = (rel: string) => readFileSync(join(root, rel), "utf8");
 
-test("quyền 'Xem Tổng quan CEO' có trong catalog, không gán mặc định cho vai trò thường (admin bypass)", () => {
+test("quyền 'Xem Tổng quan CEO' có trong catalog, mặc định CHỈ vai trò CEO có (OGS-87; admin bypass), vai trò thường không có", () => {
   const perm = PERMISSIONS.find((p) => p.key === CEO_PERMISSION);
   assert.ok(perm);
   assert.ok(PERMISSION_MODULES.some((m) => m.key === perm.module));
-  for (const grants of Object.values(DEFAULT_ROLE_GRANTS)) assert.equal((grants as readonly string[]).includes(CEO_PERMISSION), false);
+  const holders = Object.entries(DEFAULT_ROLE_GRANTS)
+    .filter(([, grants]) => (grants as readonly string[]).includes(CEO_PERMISSION))
+    .map(([role]) => role);
+  assert.deepEqual(holders, ["ceo"]);
 });
 
 test("menu Tổng quan CEO: có quyền mới thấy, không có quyền thì ẩn", () => {

@@ -1,28 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LayoutGrid } from "lucide-react";
-import { getRolesWithMatrix, getUsersWithRoles, getMyPermissions } from "@/actions/roles";
 import { RolesManager } from "@/components/roles/roles-manager";
 import { requireAuth } from "@/lib/require-auth";
-import { ensureFinanceSeeded } from "@/lib/finance/finance-access";
-import { ensureCommerceSeeded } from "@/lib/commerce/commerce-access";
-import { ensureDataHubSeeded } from "@/lib/data-hub/data-hub-access";
+import { loadRolesPageData } from "@/lib/rbac/roles-page-data";
 
+// Lối vào cũ ở menu người dùng — cùng dữ liệu / quyền với tab Phân quyền ở 06 Nhân sự (/hr/roles, OGS-87).
 export default async function RolesPage() {
-  const [perms, session] = await Promise.all([getMyPermissions(), requireAuth()]);
-  if (!perms.includes("roles.view")) redirect("/calendar");
-  // Quyền Finance + vai trò "Kế toán" (OGS-69) có sẵn trong ma trận trước khi ai mở /finance (chạy 1 lần / lần khởi động).
-  // Quyền Commerce (OGS-80 / OGS-81) và Data Hub (OGS-83) có sẵn trong ma trận trước khi ai mở trang của chúng.
-  await Promise.all([ensureFinanceSeeded(), ensureCommerceSeeded(), ensureDataHubSeeded()]);
-
-  // getUsersWithRoles cần users.view → chỉ gọi khi có quyền, tránh throw làm crash trang
-  // cho role chỉ có roles.view (phần "gán role cho user" ẩn).
-  const canViewUsers = perms.includes("users.view");
-  const [data, users] = await Promise.all([
-    getRolesWithMatrix(),
-    canViewUsers ? getUsersWithRoles() : Promise.resolve([]),
-  ]);
-  const canManage = perms.includes("roles.manage");
+  const data = await loadRolesPageData(await requireAuth());
+  if (!data) redirect("/calendar");
 
   return (
     <div className="max-w-6xl space-y-4">
@@ -48,15 +34,7 @@ export default async function RolesPage() {
           Mở danh sách space
         </Link>
       </aside>
-      <RolesManager
-        roles={data.roles}
-        permissions={data.permissions}
-        users={users}
-        canManage={canManage}
-        canViewUsers={canViewUsers}
-        currentUserId={session.user.id}
-        isAdmin={session.user.role === "ADMIN"}
-      />
+      <RolesManager {...data} />
     </div>
   );
 }

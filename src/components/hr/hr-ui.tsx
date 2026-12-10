@@ -12,13 +12,17 @@ import { cn } from "@/lib/utils";
 
 // Mảnh giao diện dùng chung của phân hệ Nhân sự (OGS-13).
 
-/** Thanh tab đầu trang: Nhân viên / Sơ đồ tổ chức (OGS-21) / Danh mục (Danh mục chỉ hiện cho hr.manage). */
-export function HrNav({ canManage }: { canManage: boolean }) {
+/**
+ * Thanh tab đầu trang: Nhân viên / Sơ đồ tổ chức (OGS-21) / Danh mục (chỉ hr.manage) / Phân quyền (OGS-87 — chỉ roles.view:
+ * Admin, CEO, HR; trang /hr/roles tự kiểm lại ở máy chủ).
+ */
+export function HrNav({ canManage, canViewRoles }: { canManage: boolean; canViewRoles: boolean }) {
   const pathname = usePathname();
   const tabs = [
     { href: "/hr/employees", label: "Nhân viên" },
     { href: "/hr/org", label: "Sơ đồ tổ chức" },
     ...(canManage ? [{ href: "/hr/catalog", label: "Danh mục" }] : []),
+    ...(canViewRoles ? [{ href: "/hr/roles", label: "Phân quyền" }] : []),
   ];
   return (
     <nav className="flex gap-1 border-b border-slate-200" aria-label="Nhân sự">

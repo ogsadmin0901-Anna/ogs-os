@@ -56,6 +56,9 @@ backup DB → `prisma db push` (đổi schema làm mất dữ liệu = **dừng*
     `npx prisma db execute --file prisma/sql/2026-12-08-ogs57-crm-customer-cus.sql --schema prisma/schema.prisma`
   - OGS-83 (Data Hub: hồ sơ / nhật ký Agent Control, KPI + phiên bản + số đã chốt + nơi dùng, trigger chặn sửa phiên bản / số đã chốt):
     `npx prisma db execute --file prisma/sql/2026-12-10-ogs83-data-hub.sql --schema prisma/schema.prisma`
+  - OGS-87 (vai trò CEO: mọi quyền Xem + Quản lý vai trò; vai trò HR: Xem Finance + Xem phân quyền — chỉ chèn; quyền Admin đã gỡ
+    khỏi CEO / HR sẽ được cấp lại):
+    `npx prisma db execute --file prisma/sql/2026-12-10-ogs87-ceo-hr-perms.sql --schema prisma/schema.prisma`
 
 ## Deploy (1 server: nginx + Next + Postgres + Redis)
 
