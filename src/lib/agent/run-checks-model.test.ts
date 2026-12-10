@@ -123,3 +123,11 @@ test("skipsTester: chỉ khi đã chọn Bỏ qua (false)", () => {
   assert.equal(skipsTester(null), false);
   assert.equal(skipsTester(true), false);
 });
+
+test("pickRunChecks: Ogs chưa có bot UI/UX / Tester → luôn Bỏ qua + khoá, kể cả khi người đã bật Chạy", async () => {
+  const { pickRunChecks, CHECK_AGENTS_ENABLED } = await import("./run-checks-model");
+  const turnedOn = { runUiux: true, runUiuxLocked: true, runTester: true, runTesterLocked: false };
+  assert.equal(CHECK_AGENTS_ENABLED, false);
+  assert.deepEqual(pickRunChecks(turnedOn), { runUiux: false, runUiuxLocked: true, runTester: false, runTesterLocked: true });
+  assert.deepEqual(pickRunChecks(turnedOn, true), turnedOn);
+});

@@ -27,6 +27,7 @@ import { withCurrentPerson } from "@/lib/system-users";
 import { humansOnly, withAgentGroup } from "@/lib/people-options";
 import { ManagerSelect } from "@/components/spaces/work-item-manager-field";
 import { AgentChecksRows } from "@/components/spaces/agent-checks-field";
+import { CHECK_AGENTS_ENABLED } from "@/lib/agent/run-checks-model";
 import { AgentWorkflowRow } from "@/components/spaces/agent-workflow-field";
 import { MANAGER_LABEL } from "@/lib/work-item-manager-model";
 
@@ -247,7 +248,7 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
           </Row>
           {/* Quy trình agent của subtask + chạy / bỏ qua Agent UI/UX + Agent Tester cho subtask này. */}
           <AgentWorkflowRow key={`wf:${subtask.id}`} target={{ subtaskId: subtask.id }} />
-          <AgentChecksRows key={subtask.id} target={{ subtaskId: subtask.id }} />
+          {CHECK_AGENTS_ENABLED && <AgentChecksRows key={subtask.id} target={{ subtaskId: subtask.id }} />}
         </fieldset>
       </Section>
 

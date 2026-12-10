@@ -48,7 +48,17 @@ export function checkValueOf(checks: RunChecks, key: CheckKey): CheckValue {
 }
 
 /** Chỉ 4 khoá của RunChecks (bỏ các trường khác của bản ghi). */
-export function pickRunChecks(row: RunChecks): RunChecks {
+/**
+ * Ogs OS CHƯA có bot Agent UI/UX / Agent Tester (owner 10/12): ai bật 2 ô này là việc đứng chờ bot không tồn tại (OGS-35, 64, 73 kẹt
+ * ở "Chờ Agent UI/UX"). Nên khi tắt: mọi chỗ đọc (bộ chạy agent, server chuyển bước, panel) thấy 2 bước luôn BỎ QUA + khoá, panel
+ * ẩn 2 ô. Có bot thì đổi thành true — giá trị đã lưu trong DB vẫn còn nguyên.
+ */
+export const CHECK_AGENTS_ENABLED = false;
+
+const CHECKS_OFF: RunChecks = { runUiux: false, runUiuxLocked: true, runTester: false, runTesterLocked: true };
+
+export function pickRunChecks(row: RunChecks, enabled: boolean = CHECK_AGENTS_ENABLED): RunChecks {
+  if (!enabled) return CHECKS_OFF;
   return { runUiux: row.runUiux, runUiuxLocked: row.runUiuxLocked, runTester: row.runTester, runTesterLocked: row.runTesterLocked };
 }
 

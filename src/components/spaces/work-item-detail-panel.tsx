@@ -54,6 +54,7 @@ import { withCurrentPerson } from "@/lib/system-users";
 import { humansOnly, withAgentGroup } from "@/lib/people-options";
 import { MANAGER_FIELD_KEY, useManagerFieldRenderer, type FieldRenderer } from "@/components/spaces/work-item-manager-field";
 import { AgentChecksRows } from "@/components/spaces/agent-checks-field";
+import { CHECK_AGENTS_ENABLED } from "@/lib/agent/run-checks-model";
 import { WorkItemDemoVideoRow } from "@/components/spaces/work-item-demo-video-row";
 import { WorkItemAgentStartRow } from "@/components/spaces/work-item-agent-start-row";
 import { AgentWorkflowRow } from "@/components/spaces/agent-workflow-field";
@@ -484,7 +485,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
         {!isDealItem && <WorkItemReposRow key={item.id} workItemId={item.id} />}
         {/* Quy trình agent của việc + chạy / bỏ qua Agent UI/UX + Agent Tester (US / Task / Bug — không Epic). */}
         {showPlan && <AgentWorkflowRow key={`wf:${item.id}`} target={{ workItemId: item.id }} />}
-        {showPlan && <AgentChecksRows key={`checks:${item.id}`} target={{ workItemId: item.id }} />}
+        {showPlan && CHECK_AGENTS_ENABLED && <AgentChecksRows key={`checks:${item.id}`} target={{ workItemId: item.id }} />}
         {/* Có cho agent quay video demo việc này không (mặc định không) — work-item-demo-video-row.tsx. */}
         {showPlan && <WorkItemDemoVideoRow key={`demo:${item.id}`} workItemId={item.id} />}
         {/* Hẹn giờ agent bắt đầu làm việc này (trống = làm ngay) — work-item-agent-start-row.tsx. */}
