@@ -63,3 +63,27 @@ Thêm nguồn mới: sheet vào `mapping.ts` (`IMPORT_SOURCES`) + 1 bộ nhập 
 hoàn tác thì thêm vào `ENTITY_TABLE` (`prisma-store.ts`) và `ROLLBACK_ORDER` (`store.ts`).
 
 DB: bảng `import_batch`, `import_record` (prisma/schema.prisma) + index một phần `import_record_active_uq` (prisma/sql/bootstrap.sql).
+
+## Nhập khách từ SALES Sheet trên màn OS (OGS-91 · DATA-03)
+
+Khác lệnh ở trên: chạy **trên dữ liệu thật**, qua màn **Khách hàng → "Nhập từ SALES Sheet"** của space CRM
+(`/spaces/<id>/customers/import-sales-sheet`). Chỉ **Admin hệ thống** (`isSystemAdmin`) — trang và mọi action đều kiểm.
+Lệnh `import:legacy` vẫn giữ luật chặn DB thật.
+
+- Đọc tab **"Customer & Deal Reference"** (.xlsx), 6 cột: Customer_ID, Tên khách hàng, Ngành / Industry, Phụ trách / Account Owner,
+  Đầu mối KH / Client contact, Nguồn deal / Deal Source (cột hai thứ tiếng khớp cả từng nửa). Gom dòng theo Customer_ID.
+- Kết quả mỗi khách: **Tạo mới** · **Đã có, bỏ qua** (OS có khách cùng mã + cùng tên) · **Xung đột** (mã sai dạng, cùng mã khác tên,
+  cùng tên khác mã, các dòng lệch Ngành / Phụ trách / Đầu mối, trùng mã / tên với OS — không nhập, không sửa hồ sơ OS).
+- Xem trước: chỉ đọc. Xác nhận: đọc lại file + tính lại, 1 transaction — thêm "Giới thiệu" / "Chủ động tiếp cận" vào Nguồn lead nếu chưa có,
+  tạo khách (Mã KH = Customer_ID, "Mã cũ" trống) + 1 đầu mối chính (chỉ tên), lô `ImportBatch` (summary `kind = CRM_SALES_REFERENCE`),
+  liên kết `ImportRecord` (sheet = `Customer & Deal Reference · <spaceId>`), bộ đếm CUS = max(mã đã nhập, hiện tại).
+- Phụ trách / Ngành / Nguồn không khớp danh mục → vẫn nhập, để trống ô đó, ghi cảnh báo. "Đối tác PMAX" → PMAX.
+
+| File | Việc |
+|---|---|
+| `sales-reference-model.ts` | Đọc tab, ghép cột, gom theo mã, phân loại (thuần) |
+| `sales-reference-view.ts` | Nhãn, tổng số, file Excel đối soát (thuần, dùng cả ở trình duyệt) |
+| `sales-reference.ts` | Xem trước / xác nhận qua `ReferenceStore` |
+| `sales-reference-db.ts` | `ReferenceStore` trên Prisma |
+| `sales-reference-fixtures.ts` | Bộ mẫu giả 21 dòng / 16 khách + bộ lỗi |
+| `src/actions/crm-sales-sheet-import.ts` | Server actions (kiểm Admin hệ thống) |

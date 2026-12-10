@@ -117,7 +117,7 @@ function useMetricsPart(snapshot: CustomerListSnapshot, at: number | null): Part
   return part;
 }
 
-export function CustomerList({ snapshot, members, spaceId, today, leadOptions = EMPTY_LEAD_OPTIONS, excelMeta = null, spaceKey = "", can, picPeople, crmLookups = null }: {
+export function CustomerList({ snapshot, members, spaceId, today, leadOptions = EMPTY_LEAD_OPTIONS, excelMeta = null, spaceKey = "", can, picPeople, crmLookups = null, salesSheetImportHref = null }: {
   /** Khách + chỉ số deal + trường tuỳ chỉnh do máy chủ dựng (getCustomerListSnapshot); nút Làm mới tải lại ở client. */
   snapshot: CustomerListSnapshot;
   members: Member[];
@@ -134,6 +134,8 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
   can: CustomerListPermissions;
   /** Stage + Product line cho cột Sheet (EXC-2191); null = ẩn cột Stage, Product line chỉ xem. */
   crmLookups?: CustomerPageCrmLookups | null;
+  /** Nút "Nhập từ SALES Sheet" (OGS-91) — chỉ Admin hệ thống ở space CRM; null = ẩn (máy chủ kiểm lại). */
+  salesSheetImportHref?: string | null;
 }) {
   const router = useRouter();
   // 5 trạng thái (OGS-63): Làm mới / Thử lại tải lại ở client; mất mạng → giữ danh sách cũ + cờ "Số liệu cũ – cập nhật lúc hh:mm".
@@ -262,6 +264,12 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
             className="flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">
             Import Excel
           </button>
+        )}
+        {salesSheetImportHref && (
+          <Link href={salesSheetImportHref} title="Nhập khách từ SALES Sheet, giữ nguyên Customer_ID làm Mã KH"
+            className="flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">
+            Nhập từ SALES Sheet
+          </Link>
         )}
         {excelMeta?.canExport && (
           <button onClick={handleExport} disabled={exporting}
