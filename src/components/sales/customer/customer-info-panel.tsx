@@ -11,6 +11,7 @@ import type { CustomerInfo } from "@/actions/crm-customer-info";
 import type { LeadOptions } from "@/actions/crm-leads";
 import { CustomSelect } from "@/components/custom-select";
 import { MODAL_INPUT, MODAL_TEXTAREA } from "@/components/goals/goal-modal";
+import { CustomerCodeDialog } from "@/components/sales/customer/customer-code-dialog";
 import { formatVnDateTime } from "@/components/sales/customer/customer-format";
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { BTN_OUTLINE, BTN_SOLID, CARD, FOCUS_RING, TagChips, splitTags } from "@/components/sales/customer/customer-ui";
@@ -46,7 +47,7 @@ interface Props {
 }
 
 const CUSTOMER_KEYS = [
-  "name", "legacyCode", "brand", "industryId", "website", "phone", "email", "company", "address", "profileStatusId", "ownerId",
+  "name", "brand", "industryId", "website", "phone", "email", "company", "address", "profileStatusId", "ownerId",
   "customerGroupId", "contactUnknownReason", "leadSourceId", "partnerId", "legalEntity", "taxCode", "invoiceName", "billingAddress",
   "tags", "notes",
 ] as const;
@@ -57,7 +58,6 @@ type Draft = Record<DraftKey, string>;
 function initialDraft(c: Customer360["customer"], info: CustomerInfo, p: CustomerProfile | null): Draft {
   return {
     name: c.name,
-    legacyCode: c.legacyCode ?? "",
     brand: info.brand ?? "",
     industryId: c.industry?.id ?? "",
     website: info.website ?? "",
@@ -145,6 +145,9 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
   const canEdit = data.customerPermissions.edit;
   const canReassign = data.customerPermissions.reassign;
   const canBilling = info.canViewBilling;
+  // OGS-93: chỉ Admin hệ thống thấy nút "Đổi mã" (server kiểm lại).
+  const canChangeCode = data.customerPermissions.changeCode;
+  const [codeOpen, setCodeOpen] = useState(false);
   const initial = useMemo(() => initialDraft(c, info, profile), [c, info, profile]);
   const [editing, setEditing] = useState(false);
   const [d, setD] = useState<Draft>(initial);
@@ -289,7 +292,6 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
               {input("website", 500, { type: "url", placeholder: "https://", invalid: !!errors.website })}
             </Field>
             <Field label="Ngày bắt đầu" htmlFor={f("startDate")}>{input("startDate", 10, { type: "date" })}</Field>
-            <Field label="Mã cũ" htmlFor={f("legacyCode")}>{input("legacyCode", 50, { placeholder: "VD KH000123" })}</Field>
 
             {groupTitle("Liên hệ chung")}
             <Field label="Số điện thoại" htmlFor={f("phone")}>{input("phone", 50, { type: "tel" })}</Field>
@@ -351,7 +353,16 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
       {header}
       <div className="space-y-2 px-4 pb-3">
         <Group title="Cơ bản">
-          {c.code && <Row label="Mã KH" hint="Mã do hệ thống cấp, không sửa được"><span className="font-mono">{c.code}</span></Row>}
+          {(c.code || canChangeCode) && (
+            <Row label="Mã KH" hint={canChangeCode ? undefined : "Mã do hệ thống cấp, không sửa được"}>
+              <span className="font-mono">{c.code ?? "—"}</span>
+              {canChangeCode && (
+                <button type="button" onClick={() => setCodeOpen(true)} className={`ml-2 rounded text-[12px] font-medium text-blue-700 hover:text-blue-800 hover:underline ${FOCUS_RING}`}>
+                  Đổi mã
+                </button>
+              )}
+            </Row>
+          )}
           <Row label="Tên hiển thị"><span className="font-medium">{c.name}</span></Row>
           <Row label="Thương hiệu">{textOrDash(info.brand)}</Row>
           <Row label="Ngành">{textOrDash(c.industry?.name)}</Row>
@@ -360,8 +371,8 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
             {website ? <a href={website} target="_blank" rel="noopener noreferrer" className={`${LINK} break-all`}>{website}</a> : EMPTY}
           </Row>
           <Row label="Ngày bắt đầu">{profile?.startDate ? profile.startDate.split("-").reverse().join("/") : EMPTY}</Row>
-          {c.legacyCode && <Row label="Mã cũ"><span className="font-mono">{c.legacyCode}</span></Row>}
         </Group>
+        {codeOpen && <CustomerCodeDialog customer={c} onClose={() => setCodeOpen(false)} />}
         <Group title="Liên hệ chung">
           <Row label="Số điện thoại">{phone ? <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={LINK}>{phone}</a> : EMPTY}</Row>
           <Row label="Email">{email ? <a href={`mailto:${email}`} className={`${LINK} break-all`}>{email}</a> : EMPTY}</Row>

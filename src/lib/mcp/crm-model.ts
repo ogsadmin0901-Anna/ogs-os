@@ -32,7 +32,7 @@ export const CHOICES_SHOWN = 30;
 export const VIA_MCP = "qua Claude/MCP";
 
 const SPACE = str("Mã space CRM, vd CRM. Bỏ trống khi người dùng chỉ ở 1 space CRM; ở nhiều space thì công cụ báo danh sách mã để hỏi lại");
-const CUSTOMER = str("Khách: mã khách (vd CUS012), Mã cũ (vd KH000123) hoặc id");
+const CUSTOMER = str("Khách: mã khách (vd CUS012) hoặc id");
 const DEAL = str("Deal: mã DEAL (vd DEAL007), mã việc (vd CRM-12) hoặc id");
 const YMD = (description: string) => ({ type: ["string", "null"], description: `${description} (YYYY-MM-DD); null = xoá` });
 const MONEY = { type: ["number", "null"], minimum: 0, description: "Giá trị dự kiến (số, không dấu chấm); null = xoá" };
@@ -52,7 +52,6 @@ const CUSTOMER_FIELDS = {
   country: strOrNull("Quốc gia"),
   tags: { type: ["array", "string", "null"], items: { type: "string" }, description: "Tags (danh sách hoặc chuỗi cách nhau dấu phẩy); null = xoá" },
   notes: strOrNull("Ghi chú"),
-  legacy_code: strOrNull("Mã cũ (vd KH000123 từ hệ thống cũ)"),
   company: strOrNull("Công ty"),
   email: strOrNull("Email"),
   phone: strOrNull("SĐT"),
@@ -81,7 +80,7 @@ export const CRM_TOOL_DEFS: readonly ToolDef[] = [
     name: "search_customers",
     title: "Tìm khách hàng",
     description:
-      "Tìm khách hàng CRM người dùng xem được: q = chữ trong tên, mã khách (CUS…), Mã cũ (KH…), công ty, email hoặc SĐT; lọc trạng thái hồ sơ " +
+      "Tìm khách hàng CRM người dùng xem được: q = chữ trong tên, mã khách (CUS…), công ty, email hoặc SĐT; lọc trạng thái hồ sơ " +
       "(profile_status) và PIC (username; \"none\" = chưa có PIC). Trả mã, tên, PIC, trạng thái hồ sơ, ngành, nguồn, link. Mới tạo trước. " +
       "Chi tiết 1 khách: get_customer.",
     inputSchema: obj({
@@ -97,7 +96,7 @@ export const CRM_TOOL_DEFS: readonly ToolDef[] = [
     name: "get_customer",
     title: "Chi tiết khách hàng",
     description:
-      "Chi tiết 1 khách theo mã CUS / Mã cũ / id: thông tin hồ sơ, đầu mối, deal đang mở, dự án, việc tới hạn, hoạt động gần nhất, link. " +
+      "Chi tiết 1 khách theo mã CUS / id: thông tin hồ sơ, đầu mối, deal đang mở, dự án, việc tới hạn, hoạt động gần nhất, link. " +
       "MST / tên xuất hoá đơn / địa chỉ thanh toán chỉ có khi người dùng có quyền \"Xem thông tin hoá đơn khách\".",
     inputSchema: obj({ customer: CUSTOMER, space: SPACE }, ["customer"]),
     annotations: READ,
@@ -116,7 +115,7 @@ export const CRM_TOOL_DEFS: readonly ToolDef[] = [
     name: "update_customer",
     title: "Sửa khách hàng",
     description:
-      `${WRITE_MARK} Sửa 1 khách theo mã CUS / Mã cũ / id — chỉ gửi trường cần đổi (cần quyền sửa khách đó). Đổi profile_status sang Active ` +
+      `${WRITE_MARK} Sửa 1 khách theo mã CUS / id — chỉ gửi trường cần đổi (cần quyền sửa khách đó). Đổi profile_status sang Active ` +
       "khi thiếu Pháp nhân ký HĐ / PIC / đầu mối chính (hoặc lý do chưa xác định đầu mối) → lỗi liệt kê trường thiếu, khách giữ nguyên. " +
       "Có thể gửi kèm legal_entity / pic trong cùng lần sửa.",
     inputSchema: obj({ customer: CUSTOMER, space: SPACE, name: str("Tên hiển thị mới"), ...CUSTOMER_FIELDS }, ["customer"]),
@@ -330,7 +329,7 @@ export function tagsOrNull(args: ToolArgs): string | null | undefined {
 /** Mã / id khách model gửi: cắt khoảng trắng, ≤ 50 ký tự, không rỗng. */
 export function customerRefArg(args: ToolArgs): string {
   const v = args.customer;
-  if (typeof v !== "string" || !v.trim()) throw new ToolInputError(`Thiếu "customer" (mã CUS, Mã cũ hoặc id)`);
+  if (typeof v !== "string" || !v.trim()) throw new ToolInputError(`Thiếu "customer" (mã CUS hoặc id)`);
   const s = v.trim();
   if (s.length > 50) throw new ToolInputError(`"customer" dài quá 50 ký tự`);
   return s;
@@ -364,7 +363,6 @@ const CUSTOMER_TEXT_KEYS = {
   brand: ["brand", 200],
   website: ["website", 500],
   notes: ["notes", 10_000],
-  legacy_code: ["legacyCode", 50],
   company: ["company", 200],
   email: ["email", 200],
   phone: ["phone", 50],
@@ -474,7 +472,6 @@ const FIELD_VI: Record<string, string> = {
   country: "quốc gia",
   tags: "tags",
   notes: "ghi chú",
-  legacy_code: "mã cũ",
   company: "công ty",
   email: "email",
   phone: "SĐT",

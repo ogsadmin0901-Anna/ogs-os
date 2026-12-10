@@ -15,11 +15,11 @@ import { isActiveBlockedMessage } from "@/lib/crm/customer-info-model";
 
 // Popup "Sửa thông tin" (menu •••): sửa mọi trường cơ bản cùng lúc — tiện trên mobile khi khối thông tin đang gập.
 // Chỉ gửi các trường đã đổi → updateCustomer ghi lịch sử thay đổi đúng từng trường.
-// OGS-57: mã khách chỉ xem; sửa được Mã cũ, Trạng thái hồ sơ, Ngành. Tên trùng khách khác → báo dưới ô Tên, không lưu.
+// OGS-57: mã khách chỉ xem (Admin hệ thống đổi ở hồ sơ khách — OGS-93); sửa được Trạng thái hồ sơ, Ngành (Mã cũ bỏ — OGS-93). Tên trùng khách khác → báo dưới ô Tên, không lưu.
 
 type Draft = {
   name: string; phone: string; email: string; company: string; address: string; tags: string; notes: string; ownerId: string;
-  legacyCode: string; industryId: string; profileStatusId: string;
+  industryId: string; profileStatusId: string;
 };
 
 export function CustomerEditDialog({ spaceId, customer, members, canReassign, onClose }: {
@@ -40,7 +40,6 @@ export function CustomerEditDialog({ spaceId, customer, members, canReassign, on
     tags: customer.tags ?? "",
     notes: customer.notes ?? "",
     ownerId: customer.owner?.id ?? "",
-    legacyCode: customer.legacyCode ?? "",
     industryId: customer.industry?.id ?? "",
     profileStatusId: customer.profileStatus?.id ?? "",
   };
@@ -115,9 +114,6 @@ export function CustomerEditDialog({ spaceId, customer, members, canReassign, on
         <div className="grid gap-3 sm:grid-cols-2">
           <ModalField label="Mã khách hàng" htmlFor="ce-code">
             <input id="ce-code" value={customer.code ?? "—"} readOnly disabled title="Mã do hệ thống cấp, không sửa được" className={`${MODAL_INPUT} cursor-not-allowed font-mono opacity-70`} />
-          </ModalField>
-          <ModalField label="Mã cũ" htmlFor="ce-legacy">
-            <input id="ce-legacy" value={d.legacyCode} onChange={(e) => set({ legacyCode: e.target.value })} maxLength={50} placeholder="VD KH000123" className={`${MODAL_INPUT} font-mono`} />
           </ModalField>
           <ModalField label="Trạng thái hồ sơ">
             <CustomSelect value={d.profileStatusId} onChange={(v) => { set({ profileStatusId: v }); setStatusError(null); }} aria-label="Trạng thái hồ sơ" disabled={!catalogs}

@@ -313,10 +313,9 @@ export interface QuickCreateCustomerOption {
   id: string;
   name: string;
   code: string | null;
-  legacyCode: string | null;
 }
 
-/** Chọn khách cho deal (khi không đứng ở hồ sơ khách): tìm theo tên / mã CUS / Mã cũ trong 1 space CRM, đúng mã đứng đầu, tối đa 20. */
+/** Chọn khách cho deal (khi không đứng ở hồ sơ khách): tìm theo tên / mã CUS (OGS-93: bỏ tìm theo Mã cũ) trong 1 space CRM, đúng mã đứng đầu, tối đa 20. */
 export async function searchQuickCreateCustomers(spaceId: string, query: string): Promise<QuickCreateCustomerOption[]> {
   const session = await requireAuth();
   const id = await assertSpaceAccess(session, spaceId, "read");
@@ -324,12 +323,12 @@ export async function searchQuickCreateCustomers(spaceId: string, query: string)
   const q = normalizeSearchQuery(query);
   const contains = { contains: q, mode: "insensitive" as const };
   const rows = await db.crmCustomer.findMany({
-    where: { spaceId: id, ...(q ? { OR: [{ name: contains }, { code: contains }, { legacyCode: contains }] } : {}) },
-    select: { id: true, name: true, code: true, legacyCode: true },
+    where: { spaceId: id, ...(q ? { OR: [{ name: contains }, { code: contains }] } : {}) },
+    select: { id: true, name: true, code: true },
     orderBy: { name: "asc" },
     take: CUSTOMER_PICK_LIMIT,
   });
-  const exact = (r: QuickCreateCustomerOption) => (q && isExactCodeMatch(q, [r.code, r.legacyCode]) ? 0 : 1);
+  const exact = (r: QuickCreateCustomerOption) => (q && isExactCodeMatch(q, [r.code]) ? 0 : 1);
   return rows.map((r, i) => ({ r, i })).sort((a, b) => exact(a.r) - exact(b.r) || a.i - b.i).map(({ r }) => r);
 }
 

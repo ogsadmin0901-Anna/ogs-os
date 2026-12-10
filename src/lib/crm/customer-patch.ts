@@ -4,9 +4,10 @@ import { z } from "zod";
 import { PRODUCT_LINES_PER_CUSTOMER_MAX } from "@/lib/crm/customer-group-model";
 
 // Trường khách hàng client được ghi (chặn spaceId / id / quan hệ lồng…); mỗi thay đổi ghi CustomerChangeLog.
-// leadSourceId: Nguồn lead gốc — docs/specs/CRM-lead-dashboard.md 6.4. legacyCode: Mã cũ (OGS-57, nhập tự do).
-// KHÔNG có "code": mã khách do hệ thống cấp (CUS###), không ai sửa được.
-export const CUSTOMER_FIELDS = ["name", "email", "phone", "company", "address", "notes", "tags", "ownerId", "leadSourceId", "legacyCode"] as const;
+// leadSourceId: Nguồn lead gốc — docs/specs/CRM-lead-dashboard.md 6.4.
+// KHÔNG có "code": mã khách do hệ thống cấp (CUS###) — chỉ Admin hệ thống đổi được qua changeCustomerCode (OGS-93).
+// OGS-93: bỏ "legacyCode" (Mã cũ) — cột DB còn giữ dữ liệu cũ nhưng không ai ghi nữa (client gửi lên thì zod bỏ qua).
+export const CUSTOMER_FIELDS = ["name", "email", "phone", "company", "address", "notes", "tags", "ownerId", "leadSourceId"] as const;
 export type CustomerField = (typeof CUSTOMER_FIELDS)[number];
 export type CustomerPatch = { name?: string } & { [K in Exclude<CustomerField, "name">]?: string | null };
 
@@ -33,12 +34,6 @@ export const customerPatchSchema = z.object(
     tags: optionalText(500, "Tag"),
     ownerId: optionalText(40, "Người phụ trách"),
     leadSourceId: optionalText(40, "Nguồn lead"),
-    legacyCode: z
-      .string({ error: "Mã cũ không hợp lệ" })
-      .trim()
-      .max(50, "Mã cũ tối đa 50 ký tự")
-      .nullish()
-      .transform((v) => (v === "" ? null : v)),
   },
   { error: "Dữ liệu khách hàng không hợp lệ" },
 );

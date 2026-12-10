@@ -16,11 +16,14 @@ import {
 
 const c = { name: "Công ty ABC", code: "CUS006", legacyCode: "KH000123", company: "ABC Corp", email: "hi@abc.vn", phone: "090 123 4567" };
 
-test("AC3 tìm kiếm: tên, mã CUS / KH, Mã cũ, công ty, email, SĐT — không phân biệt hoa thường", () => {
-  for (const q of ["công ty", "cus006", "KH000123", "kh000123", "abc corp", "HI@ABC", "090 123", "0901234567", "  "]) {
+test("AC3 tìm kiếm: tên, mã CUS / KH, công ty, email, SĐT — không phân biệt hoa thường", () => {
+  for (const q of ["công ty", "cus006", "abc corp", "HI@ABC", "090 123", "0901234567", "  "]) {
     assert.ok(matchesCustomerSearch(c, q), q);
   }
-  assert.equal(matchesCustomerSearch(c, "KH000124"), false);
+  assert.ok(matchesCustomerSearch({ name: "Khách cũ", code: "KH000777" }, "kh000777"), "mã KH… (Mã KH của khách cũ) vẫn tìm được");
+  // OGS-93 AC1: gõ Mã cũ không ra khách (dữ liệu Mã cũ còn trong DB nhưng không tìm theo nữa).
+  assert.equal(matchesCustomerSearch(c, "KH000123"), false);
+  assert.equal(matchesCustomerSearch(c, "kh000123"), false);
   assert.equal(matchesCustomerSearch({ name: "X", phone: null }, "0901"), false);
 });
 

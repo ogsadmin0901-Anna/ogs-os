@@ -11,13 +11,11 @@ export const IMPORT_MAX_COLS = 80;
 export const IMPORT_CELL_MAX = 10_000;
 
 export type CustomerColumnKey =
-  | "code" | "legacyCode" | "name" | "phone" | "email" | "company" | "address" | "province" | "source" | "owner" | "tags" | "notes";
+  | "code" | "name" | "phone" | "email" | "company" | "address" | "province" | "source" | "owner" | "tags" | "notes";
 
 /** Cột chuẩn theo thứ tự file mẫu / file xuất. `importable: false` = chỉ có khi xuất. */
 export const CUSTOMER_COLUMNS: readonly { key: CustomerColumnKey; header: string; importable: boolean; hint?: string }[] = [
-  { key: "code", header: "Mã KH", importable: true, hint: "Để trống = khách mới, mã CUS tự cấp; mã có sẵn trong space = cập nhật khách đó; mã chưa có = tạo khách mới mã CUS tự cấp, mã trong file lưu vào Mã cũ" },
-  // OGS-57: không bắt buộc có cột này.
-  { key: "legacyCode", header: "Mã cũ", importable: true, hint: "Mã khách ở hệ thống cũ (VD KH000123) — tìm được ở ô tìm kiếm. Không bắt buộc" },
+  { key: "code", header: "Mã KH", importable: true, hint: "Để trống = khách mới, mã CUS tự cấp; mã có sẵn trong space = cập nhật khách đó; mã chưa có = tạo khách mới mã CUS tự cấp (mã trong file bỏ qua)" },
   { key: "name", header: "Tên khách hàng", importable: true, hint: "Bắt buộc khi tạo khách mới (cột bắt buộc duy nhất)" },
   { key: "phone", header: "Số điện thoại", importable: true, hint: "Được để trống, không kiểm định dạng — nhập gì giữ nguyên nấy (tối đa 50 ký tự). Các cột còn lại: hợp lệ thì thêm, sai thì bỏ qua" },
   { key: "email", header: "Email", importable: true },
@@ -36,13 +34,14 @@ export const EXPORT_EXTRA_HEADERS = { createdAt: "Ngày tạo", openDeals: "Số
 /**
  * Cột đã bỏ — file cũ còn cột này vẫn nhập được, cột bị bỏ qua lặng lẽ (không báo "cột không nhận ra").
  * OGS-16: "Loại liên hệ" (Khách hàng / B2B) — không đổi loại liên hệ đang lưu của khách.
+ * OGS-93: "Mã cũ" — không còn ghi vào Mã cũ (dữ liệu cũ trong DB giữ nguyên).
  */
-export const RETIRED_IMPORT_HEADERS: readonly string[] = ["Loại liên hệ"];
+export const RETIRED_IMPORT_HEADERS: readonly string[] = ["Loại liên hệ", "Mã cũ"];
 
 export const IMPORT_ERROR_HEADER = "Lỗi";
 
 const LIMITS: Partial<Record<CustomerColumnKey, number>> = {
-  name: 200, phone: 50, email: 200, company: 200, address: 2000, province: 100, tags: 500, notes: 10_000, code: 20, legacyCode: 50,
+  name: 200, phone: 50, email: 200, company: 200, address: 2000, province: 100, tags: 500, notes: 10_000, code: 20,
 };
 
 /** So khớp tiêu đề: bỏ dấu, không phân biệt hoa thường, gộp khoảng trắng. */
@@ -167,8 +166,6 @@ export interface ImportRowData {
   company?: string | null;
   address?: string | null;
   province?: string | null;
-  /** Mã cũ (OGS-57) — cột "Mã cũ", hoặc Mã KH lạ (chưa có trong space) của dòng tạo mới. Khách mới luôn nhận mã CUS tự cấp. */
-  legacyCode?: string | null;
   tags?: string | null;
   notes?: string | null;
   leadSourceId?: string | null;
@@ -296,7 +293,7 @@ export function parseCustomerImport(table: string[][], ctx: ImportContext): Pars
     const warnings: string[] = [];
     const data: ImportRowData = { custom: {} };
 
-    for (const k of ["name", "phone", "email", "company", "address", "province", "tags", "notes", "legacyCode"] as const) {
+    for (const k of ["name", "phone", "email", "company", "address", "province", "tags", "notes"] as const) {
       const v = get(k);
       if (v === undefined) continue;
       const label = CUSTOMER_COLUMNS.find((c) => c.key === k)!.header;
@@ -313,16 +310,12 @@ export function parseCustomerImport(table: string[][], ctx: ImportContext): Pars
       if (v) data[k] = k === "province" ? canonicalProvince(v) : v;
     }
     // Mã KH có trong space → cập nhật khách đó. Mã lạ (vd "KH000123" / "CRM-2384" từ hệ thống khác) → xét tiếp SĐT / Email;
-    // không khớp khách nào thì tạo khách mới mã CUS tự cấp (OGS-57 — không ai đặt mã tay), mã lạ lưu vào Mã cũ nếu dòng chưa
-    // có Mã cũ. Không có mã → mã CUS tự cấp.
+    // không khớp khách nào thì tạo khách mới mã CUS tự cấp (OGS-57 — không ai đặt mã tay); OGS-93: mã lạ chỉ báo cảnh báo,
+    // không còn lưu vào Mã cũ. Không có mã → mã CUS tự cấp.
     const codeRaw = get("code");
     const codeId = codeRaw ? existingByCode.get(codeRaw.toLowerCase()) : undefined;
     const code = codeId ? codeRaw : undefined;
-    let strayCode: string | null = null;
-    if (codeRaw && !codeId) {
-      if (data.legacyCode || codeRaw.length > (LIMITS.legacyCode ?? 50)) warnings.push(`Mã KH "${codeRaw.slice(0, 20)}" chưa có trong space — bỏ qua, khách mới nhận mã CUS tự cấp`);
-      else strayCode = codeRaw;
-    }
+    const strayCode = codeRaw && !codeId ? codeRaw.slice(0, 20) : null;
 
     // SĐT KHÔNG kiểm định dạng và giữ nguyên chuỗi nhập (đã trim). Chỉ khi nó đọc được thành SĐT 9–11 chữ số mới dùng làm
     // khoá so trùng; SĐT lạ (chữ, ký tự đặc biệt…) không có khoá → không bao giờ gộp / báo trùng.
@@ -396,10 +389,7 @@ export function parseCustomerImport(table: string[][], ctx: ImportContext): Pars
       const dup = self && nameKeyChanged(self.name, data.name) ? findDuplicateName(data.name, ctx.existing, self.id) : null;
       if (dup) match = { ...match, blocked: `đổi tên trùng khách đã có ${dup.code ? `${dup.code} – ` : ""}${dup.name}` };
     }
-    if (match.kind === "new" && strayCode) {
-      data.legacyCode = strayCode;
-      warnings.push(`Mã KH "${strayCode}" chưa có trong space — khách mới nhận mã CUS tự cấp, mã này lưu vào Mã cũ`);
-    }
+    if (match.kind === "new" && strayCode) warnings.push(`Mã KH "${strayCode}" chưa có trong space — bỏ qua, khách mới nhận mã CUS tự cấp`);
     rows.push({ rowNumber, data, errors: [...new Set(errors)], warnings: [...new Set(warnings)], match });
   }
   if (rows.length === 0) return { fileError: "File không có dòng dữ liệu nào", rows: [], ignoredHeaders };

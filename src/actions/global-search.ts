@@ -1,6 +1,6 @@
 "use server";
 
-// Tìm chung trên thanh trên (OGS-62): khách (tên, mã CUS, Mã cũ KH…), deal (tên, mã DEAL, khoá OGS-…), dự án (tên), task (tên,
+// Tìm chung trên thanh trên (OGS-62): khách (tên, mã CUS / KH… — OGS-93: bỏ tìm theo Mã cũ), deal (tên, mã DEAL, khoá OGS-…), dự án (tên), task (tên,
 // khoá theo space OGS-…). LỌC QUYỀN Ở SERVER cho cả dòng gợi ý lẫn số đếm — mỗi nhóm đếm bằng ĐÚNG điều kiện dùng để lấy dòng:
 //  - Khách / Deal: chỉ space CRM người xem là thành viên (ADMIN: mọi space CRM) — cùng luật tab CRM (getCustomers / requireSales);
 //    deal còn qua security level (readableWorkItemWhere) như tab Deal.
@@ -81,23 +81,23 @@ export async function searchGlobal(query: unknown): Promise<GlobalSearchResult> 
 
     // ---------- Khách ----------
     const customerScope: Prisma.CrmCustomerWhereInput = { spaceId: { in: crmSpaceIds } };
-    const customerWhere: Prisma.CrmCustomerWhereInput = { AND: [customerScope, { OR: [{ name: contains }, { code: contains }, { legacyCode: contains }] }] };
-    const customerSelect = { id: true, name: true, code: true, legacyCode: true, spaceId: true, space: { select: { name: true } } } satisfies Prisma.CrmCustomerSelect;
+    const customerWhere: Prisma.CrmCustomerWhereInput = { AND: [customerScope, { OR: [{ name: contains }, { code: contains }] }] };
+    const customerSelect = { id: true, name: true, code: true, spaceId: true, space: { select: { name: true } } } satisfies Prisma.CrmCustomerSelect;
     type CustomerRow = Prisma.CrmCustomerGetPayload<{ select: typeof customerSelect }>;
     const customers: GroupQuery<CustomerRow> = {
       rows: () => (crmSpaceIds.length ? db.crmCustomer.findMany({ where: customerWhere, select: customerSelect, orderBy: { name: "asc" }, take: SEARCH_FETCH_LIMIT }) : Promise.resolve([])),
       exactRows: crmSpaceIds.length
-        ? () => db.crmCustomer.findMany({ where: { AND: [customerScope, { OR: [{ code: equals }, { legacyCode: equals }] }] }, select: customerSelect, take: SEARCH_GROUP_LIMIT })
+        ? () => db.crmCustomer.findMany({ where: { AND: [customerScope, { code: equals }] }, select: customerSelect, take: SEARCH_GROUP_LIMIT })
         : null,
       count: () => (crmSpaceIds.length ? db.crmCustomer.count({ where: customerWhere }) : Promise.resolve(0)),
       toHit: (c) => ({
         id: c.id,
         title: c.name,
         code: c.code,
-        oldCode: c.legacyCode,
+        oldCode: null,
         meta: c.space.name,
         href: customerHref(c.spaceId, c.id),
-        exact: isExactCodeMatch(q, [c.code, c.legacyCode]),
+        exact: isExactCodeMatch(q, [c.code]),
       }),
     };
 

@@ -90,8 +90,7 @@ export interface CustomerListItem {
   /** EXC-2195 — Link Facebook / Link Google Maps. */
   facebookUrl?: string | null;
   googleMapsUrl?: string | null;
-  /** OGS-57 — Mã cũ, Ngành, Trạng thái hồ sơ (id danh mục; tên lấy từ leadOptions). */
-  legacyCode?: string | null;
+  /** OGS-57 — Ngành, Trạng thái hồ sơ (id danh mục; tên lấy từ leadOptions). OGS-93: Mã cũ không còn hiện. */
   industryId?: string | null;
   profileStatusId?: string | null;
 }
@@ -346,8 +345,6 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
           return m.dueTasks > 0 ? String(m.dueTasks) : "";
         case "code":
           return c.code ?? "";
-        case "legacyCode":
-          return c.legacyCode ?? "";
         case "industry":
           return c.industryId ? industryName.get(c.industryId) ?? "" : "";
         case "profileStatus":
@@ -563,9 +560,6 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
                             {c.name}
                           </Link>
                           {c.code && !shownKeys.has("code") && <span className="mr-1.5 font-mono text-[11px] text-slate-500">{c.code}</span>}
-                          {c.legacyCode && !shownKeys.has("legacyCode") && (
-                            <span className="mr-1.5 font-mono text-[11px] text-slate-400" title="Mã cũ">cũ: {c.legacyCode}</span>
-                          )}
                           {sub && <span className="block truncate text-[12px] text-slate-500">{sub}</span>}
                         </>
                       );
@@ -606,8 +600,6 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
                       return textCell(c.industryId ? industryName.get(c.industryId) : null);
                     case "profileStatus":
                       return textCell(c.profileStatusId ? statusName(c.profileStatusId) : null);
-                    case "legacyCode":
-                      return c.legacyCode ? <span className="font-mono text-[12px]">{c.legacyCode}</span> : DASH;
                     case "tags":
                       return c.tags && c.tags.split(",").some((t) => t.trim())
                         ? c.tags.split(",").filter((t) => t.trim()).map((t) => (

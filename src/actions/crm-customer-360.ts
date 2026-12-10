@@ -42,10 +42,9 @@ export interface Customer360 {
     tags: string | null;
     createdAt: string;
     owner: PersonRef | null;
-    /** Mã CUS001 (OGS-57) / KH000001 (khách cũ); null = khách cũ chưa có mã. Không ai sửa được. */
+    /** Mã CUS001 (OGS-57) / KH000001 (khách cũ); null = khách cũ chưa có mã. Chỉ Admin hệ thống đổi được (OGS-93). */
     code: string | null;
-    /** OGS-57 — Mã cũ (tự do), Ngành, Trạng thái hồ sơ. */
-    legacyCode: string | null;
+    /** OGS-57 — Ngành, Trạng thái hồ sơ (OGS-93: Mã cũ không còn hiện). */
     industry: { id: string; name: string } | null;
     profileStatus: { id: string; name: string } | null;
     leadSource: { id: string; name: string } | null;
@@ -77,6 +76,8 @@ export interface Customer360 {
     financeView: boolean;
     /** OGS-59: "customer.billing.view" — thấy / sửa MST, tên xuất hoá đơn, địa chỉ thanh toán (server lọc dữ liệu). */
     billingView: boolean;
+    /** OGS-93: Admin hệ thống — thấy nút đổi Mã KH (server kiểm lại ở changeCustomerCode). */
+    changeCode: boolean;
   };
   permissions: SalesPermission[];
   me: PersonRef;
@@ -130,7 +131,6 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
       createdAt: true,
       owner: { select: { id: true, name: true, avatarUrl: true } },
       code: true,
-      legacyCode: true,
       industry: { select: { id: true, name: true } },
       profileStatus: { select: { id: true, name: true } },
       leadSource: { select: { id: true, name: true } },
@@ -176,6 +176,7 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
       comment: access.hasSpace("comment.create"),
       financeView: access.hasSpace("customer.finance.view"),
       billingView: access.hasSpace("customer.billing.view"),
+      changeCode: access.isSystemAdmin,
     },
     permissions: access.permissions,
     me: { id: access.userId, name: access.userName },

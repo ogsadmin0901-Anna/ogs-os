@@ -7,7 +7,6 @@ import { catalogKey } from "@/lib/crm/customer-catalog-model";
 export interface FilterableCustomer {
   name: string;
   code?: string | null;
-  legacyCode?: string | null;
   company?: string | null;
   email?: string | null;
   phone?: string | null;
@@ -18,13 +17,13 @@ export interface FilterableCustomer {
 const digitsOf = (s: string) => s.replace(/\D/g, "");
 
 /**
- * Ô tìm kiếm: tên, mã KH (CUS / KH), Mã cũ, công ty, email, SĐT — không phân biệt hoa thường. SĐT so cả theo chữ số
+ * Ô tìm kiếm: tên, mã KH (CUS / KH), công ty, email, SĐT — không phân biệt hoa thường (OGS-93: bỏ tìm theo Mã cũ). SĐT so cả theo chữ số
  * (gõ "0901234" ra "090 123 4567").
  */
 export function matchesCustomerSearch(c: FilterableCustomer, query: string): boolean {
   const q = query.normalize("NFC").trim().toLowerCase();
   if (!q) return true;
-  const hit = [c.name, c.code, c.legacyCode, c.company, c.email, c.phone].some((v) => v?.normalize("NFC").toLowerCase().includes(q));
+  const hit = [c.name, c.code, c.company, c.email, c.phone].some((v) => v?.normalize("NFC").toLowerCase().includes(q));
   if (hit) return true;
   const qd = digitsOf(q);
   return qd.length >= 3 && qd.length === q.replace(/[\s.\-()+]/g, "").length && !!c.phone && digitsOf(c.phone).includes(qd);

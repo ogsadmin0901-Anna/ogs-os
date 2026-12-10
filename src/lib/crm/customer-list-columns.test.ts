@@ -21,7 +21,7 @@ test("mặc định (OGS-57): Tên + mã, Ngành, PIC, Nguồn, Trạng thái, D
   assert.deepEqual(keys(visibleCustomerColumns(all, {})), [
     "name", "industry", "owner", "source", "profileStatus", "openDeals", "dueTasks", "lastTouch",
   ]);
-  assert.ok(all.some((c) => c.key === "legacyCode" && !c.defaultVisible), "Mã cũ bật được trong menu Cột");
+  assert.ok(!all.some((c) => (c.key as string) === "legacyCode"), "OGS-93: không còn cột Mã cũ trong menu Cột");
   // OGS-16: bỏ cột Vị trí (Bản đồ) và Loại liên hệ (B2B) — không còn trong menu Cột.
   assert.ok(!all.some((c) => c.key === "location" || c.key === "contactType"));
   assert.ok(all.some((c) => c.key === "cf:f1" && c.group === "custom" && !c.defaultVisible));

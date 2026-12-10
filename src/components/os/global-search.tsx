@@ -1,7 +1,7 @@
 "use client";
 
 // Ô tìm chung trên thanh trên (OGS-62) — "Tìm khách, dự án hoặc việc". Gõ từ 2 ký tự → gợi ý gom nhóm Khách · Deal · Dự án · Task
-// (mỗi nhóm ≤ 5 dòng + số đếm, đã lọc quyền ở server — searchGlobal). Mã gõ đủ (CUS / DEAL / Mã cũ KH… / OGS-…) đứng đầu. Bấm dòng
+// (mỗi nhóm ≤ 5 dòng + số đếm, đã lọc quyền ở server — searchGlobal). Mã gõ đủ (CUS / KH… / DEAL / OGS-…) đứng đầu. Bấm dòng
 // (hoặc ↑ ↓ + Enter) mở bản ghi gốc. Hộp gợi ý portal ra document.body, bám ngay dưới ô (mobile: ô rộng hết ngang → hộp cũng vậy).
 
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";

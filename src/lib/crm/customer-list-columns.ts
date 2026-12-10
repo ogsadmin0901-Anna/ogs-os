@@ -42,7 +42,7 @@ export const BUILTIN_CUSTOMER_COLUMNS = [
   { key: "stage", label: "Stage khách hàng", group: "info", defaultVisible: false, requiresStage: true },
   { key: "tags", label: "Tags", group: "info", defaultVisible: false },
   { key: "code", label: "Mã KH", group: "info", defaultVisible: false },
-  { key: "legacyCode", label: "Mã cũ", group: "info", defaultVisible: false },
+  // OGS-93: bỏ cột Mã cũ (dữ liệu DB còn giữ, không hiện). Bản lưu cột cũ có "legacyCode" → bị bỏ qua như cột không còn.
   { key: "email", label: "Email", group: "info", defaultVisible: false },
   { key: "company", label: "Công ty", group: "info", defaultVisible: false },
   { key: "address", label: "Địa chỉ", group: "info", defaultVisible: false },

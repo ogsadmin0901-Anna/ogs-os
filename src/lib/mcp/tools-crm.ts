@@ -129,22 +129,18 @@ async function findCustomer(session: AuthSession, args: ToolArgs): Promise<Custo
   const rows = await db.crmCustomer.findMany({
     where: {
       spaceId: { in: spaces.map((s) => s.id) },
-      OR: [{ id: ref }, { code: { equals: ref, mode: "insensitive" } }, { legacyCode: { equals: ref, mode: "insensitive" } }],
+      // OGS-93: chỉ id / mã khách (bỏ tìm theo Mã cũ).
+      OR: [{ id: ref }, { code: { equals: ref, mode: "insensitive" } }],
     },
     select: { id: true, spaceId: true, code: true, name: true },
     take: 20,
   });
-  // Đúng id / mã khách thắng Mã cũ (Mã cũ không bắt buộc duy nhất).
-  const strong = rows.filter((r) => r.id === ref || r.code?.toLowerCase() === ref.toLowerCase());
-  const hits = strong.length > 0 ? strong : rows;
+  const hits = rows;
   const where = spaces.length === 1 ? ` ở space ${spaces[0].key}` : "";
   if (hits.length === 0) throw new ToolInputError(`Không có khách "${ref}"${where} (tìm bằng search_customers)`);
   const hitSpaces = [...new Set(hits.map((h) => h.spaceId))];
   if (hitSpaces.length > 1) {
     throw new ToolInputError(`Có khách "${ref}" ở nhiều space CRM: ${spaces.filter((s) => hitSpaces.includes(s.id)).map((s) => s.key).join(", ")}. Hỏi người dùng rồi gọi lại với space.`);
-  }
-  if (hits.length > 1) {
-    throw new ToolInputError(`Có ${hits.length} khách cùng Mã cũ "${ref}": ${hits.map((h) => `${h.code ?? h.id} – ${h.name}`).join("; ")}. Gọi lại bằng mã khách (CUS…).`);
   }
   const hit = hits[0];
   const space = spaces.find((s) => s.id === hit.spaceId)!;
@@ -313,7 +309,6 @@ async function customerBrief(id: string) {
       spaceId: true,
       code: true,
       name: true,
-      legacyCode: true,
       legalEntity: true,
       owner: { select: { name: true, username: true } },
       profileStatus: { select: { name: true } },
@@ -325,7 +320,6 @@ async function customerBrief(id: string) {
   return {
     code: c.code,
     name: c.name,
-    legacy_code: c.legacyCode,
     pic: c.owner ? { username: c.owner.username, name: c.owner.name } : null,
     profile_status: c.profileStatus?.name ?? null,
     industry: c.industry?.name ?? null,
@@ -385,7 +379,6 @@ export const CRM_HANDLERS: Record<string, Handler> = {
       shown: Math.min(limit, filtered.length),
       customers: filtered.slice(0, limit).map((c) => ({
         code: c.code,
-        legacy_code: c.legacyCode,
         name: c.name,
         company: c.company,
         pic: c.owner?.name ?? null,
@@ -414,7 +407,6 @@ export const CRM_HANDLERS: Record<string, Handler> = {
     return {
       space: c.space.key,
       code: s.code,
-      legacy_code: s.legacyCode,
       name: s.name,
       url: customerUrl(c.spaceId, c.id),
       pic: s.owner?.name ?? null,

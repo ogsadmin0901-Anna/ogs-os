@@ -35,12 +35,12 @@ export interface SearchHit {
   title: string;
   /** Mã hiện chính: CUS… (khách), DEAL… (deal). Dự án / task chưa có mã mới → null. */
   code: string | null;
-  /** Mã cũ: KH… (khách), khoá theo space OGS-… (task, deal) — hiện kèm nhãn "Mã cũ". */
+  /** Mã cũ: khoá theo space OGS-… (task, deal) — hiện kèm nhãn "Mã cũ". Khách: luôn null (OGS-93 bỏ Mã cũ của khách). */
   oldCode: string | null;
   /** Dòng phụ: space, khách của deal, loại việc… */
   meta: string | null;
   href: string;
-  /** Gõ đúng mã (CUS / DEAL / Mã cũ / OGS-…) của dòng này. */
+  /** Gõ đúng mã (CUS / KH / DEAL / OGS-…) của dòng này. */
   exact: boolean;
 }
 

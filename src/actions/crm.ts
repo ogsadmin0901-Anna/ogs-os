@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
-import { assertId, assertOptionalSameSpaceFk, assertSpaceAccess, assertSpaceMemberUser, canAccessSpace, securityLevelWhere } from "@/lib/authz";
+import { assertId, assertOptionalSameSpaceFk, assertSpaceAccess, assertSpaceMemberUser, canAccessSpace, isSystemAdmin, securityLevelWhere } from "@/lib/authz";
 import {
   assertCustomerCan,
   assertCustomerOwnerChange,
@@ -15,6 +15,9 @@ import {
 } from "@/lib/crm/customer-access";
 import { customerDeniedMessage, defaultCustomerOwner } from "@/lib/crm/customer-permissions";
 import { nextCustomerCode } from "@/lib/crm/codes";
+import { changeCustomerCodeWith } from "@/lib/crm/customer-code-change";
+import { prismaCustomerCodeStore } from "@/lib/crm/customer-code-db";
+import { CUSTOMER_CODE_ADMIN_ONLY } from "@/lib/crm/customer-code-model";
 import { duplicateNameMessage, nameKeyChanged, normalizeCustomerName } from "@/lib/crm/customer-name";
 import { findCustomerNameConflict, lockCustomerNames } from "@/lib/crm/customer-name-db";
 import { defaultProfileStatusFor } from "@/lib/crm/customer-catalogs-db";
@@ -153,7 +156,8 @@ async function canReadSpace(spaceId: unknown): Promise<AuthSession | null> {
 }
 
 /**
- * Khách của space. `search` (OGS-57): tên, mã KH (CUS / KH), Mã cũ, công ty, email, SĐT — không phân biệt hoa thường.
+ * Khách của space. `search` (OGS-57): tên, mã KH (CUS / KH), công ty, email, SĐT — không phân biệt hoa thường (OGS-93: bỏ
+ * tìm theo Mã cũ).
  * Trang Khách hàng nạp cả danh sách 1 lần rồi tìm / lọc / view ở trình duyệt (src/lib/crm/customer-list-filter.ts — cùng
  * luật tìm); số deal mở, việc tới hạn, tương tác gần nhất gộp theo khách ở getCustomerListMetrics (không truy vấn từng dòng).
  */
@@ -162,7 +166,7 @@ export async function getCustomers(spaceId: string, filters?: { search?: string;
   if (!session) return [];
   const where: Record<string, unknown> = { spaceId };
   const search = typeof filters?.search === "string" ? filters.search.trim().slice(0, 200) : "";
-  if (search) where.OR = (["name", "code", "legacyCode", "company", "email", "phone"] as const).map((field) => ({
+  if (search) where.OR = (["name", "code", "company", "email", "phone"] as const).map((field) => ({
     [field]: { contains: search, mode: "insensitive" },
   }));
   if (filters?.tag) where.tags = { contains: filters.tag };
@@ -170,7 +174,8 @@ export async function getCustomers(spaceId: string, filters?: { search?: string;
   const rows = await db.crmCustomer.findMany({
     where,
     // OGS-59: danh sách / Sheet không dùng 3 trường hoá đơn → không bao giờ trả ra (kể cả người có quyền).
-    omit: BILLING_OMIT,
+    // OGS-93: Mã cũ không hiện ở đâu nữa → không gửi xuống trình duyệt.
+    omit: { ...BILLING_OMIT, legacyCode: true },
     include: {
       owner: { select: { id: true, name: true } },
       leadSource: { select: { id: true, name: true, color: true } },
@@ -255,8 +260,8 @@ export async function createCustomer(data: {
   name: string; email?: string; phone?: string; company?: string;
   address?: string; notes?: string; tags?: string; spaceId: string; ownerId?: string;
   leadSourceId?: string;
-  /** OGS-57: Mã cũ (tự do), Ngành, Trạng thái hồ sơ (không gửi → Pitching). Mã khách CUS### do hệ thống cấp. */
-  legacyCode?: string; industryId?: string; profileStatusId?: string;
+  /** OGS-57: Ngành, Trạng thái hồ sơ (không gửi → Pitching). Mã khách CUS### do hệ thống cấp. OGS-93: bỏ Mã cũ. */
+  industryId?: string; profileStatusId?: string;
   /**
    * OGS-59: pháp nhân ký HĐ, thương hiệu, website (http:// / https://), đối tác giới thiệu, lý do chưa xác định đầu mối; MST /
    * tên xuất hoá đơn / địa chỉ thanh toán (cần "customer.billing.view" — thiếu thì bỏ qua). Chọn luôn Active khi tạo → phải
@@ -305,7 +310,6 @@ export async function createCustomer(data: {
       spaceId,
       code: await nextCustomerCode(tx, spaceId),
       normalizedName: normalizeCustomerName(d.name),
-      legacyCode: d.legacyCode ?? null,
       industryId: industry?.id ?? null,
       profileStatusId,
       leadSourceId: d.leadSourceId ?? null,
@@ -425,6 +429,27 @@ export async function updateCustomer(id: string, data: Record<string, unknown>) 
   }
   revalidatePath(`/spaces/${before.spaceId}`);
   return stripBillingFields(customer, canBilling);
+}
+
+/**
+ * Đổi Mã KH (OGS-93) — CHỈ Admin hệ thống (User.role ADMIN), kiểm ở dòng đầu. Mã mới đúng dạng CUS + 3 chữ số, không trùng
+ * khách nào trong space (trùng → nêu tên khách đang giữ). 1 transaction: cập nhật mã + nâng bộ đếm CUS bằng GREATEST (không
+ * lùi) + ghi Lịch sử thay đổi "Mã KH: X → Y". Lỗi → không ghi gì. Deal / dự án / việc / hoạt động nối theo id → không đổi.
+ */
+export async function changeCustomerCode(customerId: string, newCode: string): Promise<{ code: string }> {
+  const session = await requireAuth();
+  if (!isSystemAdmin(session)) throw new ActionError(CUSTOMER_CODE_ADMIN_ONLY);
+  const id = assertId(customerId, "Khách hàng");
+  let result;
+  try {
+    result = await db.$transaction((tx) => changeCustomerCodeWith(prismaCustomerCodeStore(tx), { customerId: id, newCode, userId: session.user.id }));
+  } catch (err) {
+    // Khách khác vừa nhận đúng mã này cùng lúc (unique spaceId + code).
+    if ((err as { code?: unknown })?.code === "P2002") throw new ActionError("Mã này vừa có khách khác dùng — tải lại trang rồi thử lại");
+    throw err;
+  }
+  revalidatePath(`/spaces/${result.spaceId}`);
+  return { code: result.newCode };
 }
 
 /**

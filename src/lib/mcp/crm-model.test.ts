@@ -133,7 +133,8 @@ test("customerWritePlan maps tool keys to web action fields; create ignores null
     { name: " Khách Test MCP ", brand: "LSOUL", legacy_code: "KH000123", province: "Hà Nội", pic: "an.thien", industry: null, tags: ["a"] },
     "create",
   );
-  assert.deepEqual(create.text, { name: "Khách Test MCP", brand: "LSOUL", legacyCode: "KH000123", tags: "a" });
+  // OGS-93: legacy_code (Mã cũ) không còn nhận — bỏ qua, không ghi.
+  assert.deepEqual(create.text, { name: "Khách Test MCP", brand: "LSOUL", tags: "a" });
   assert.deepEqual(create.profile, { province: "Hà Nội" });
   assert.deepEqual(create.refs, { pic: "an.thien" });
   const update = customerWritePlan({ customer: "CUS001", website: null, profile_status: "Active", legal_entity: "Cty A" }, "update");

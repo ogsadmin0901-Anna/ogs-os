@@ -8,6 +8,7 @@ import { CUSTOMER_GROUP_FIELD, PRODUCT_LINES_FIELD } from "@/lib/crm/customer-gr
 import { CUSTOMER_LINK_LOG_LABEL } from "@/lib/crm/customer-links";
 import { CUSTOMER_INDUSTRY_FIELD, CUSTOMER_PROFILE_STATUS_FIELD } from "@/lib/crm/customer-catalog-model";
 import { CUSTOMER_PARTNER_FIELD } from "@/lib/crm/customer-info-model";
+import { CUSTOMER_CODE_FIELD } from "@/lib/crm/customer-code-model";
 import { VIA_CLAUDE_FIELD } from "@/lib/mcp/via-claude";
 
 const FIELD_LABEL: Record<string, string> = {
@@ -35,8 +36,10 @@ const FIELD_LABEL: Record<string, string> = {
   // Nhóm khách + Product line đã dùng (EXC-2176) — giá trị lưu sẵn tên lúc đổi.
   [CUSTOMER_GROUP_FIELD]: "Nhóm khách",
   [PRODUCT_LINES_FIELD]: "Product line đã dùng",
-  // OGS-57 — Mã cũ; Ngành + Trạng thái hồ sơ lưu sẵn tên lúc đổi.
-  legacyCode: "Mã cũ",
+  // OGS-93 — Admin hệ thống đổi Mã KH: "Mã KH: CUS004 → CUS001". Dòng "Mã cũ" (legacyCode) cũ bị lọc khi đọc
+  // (customer-change-log-where.ts) nên không có nhãn ở đây.
+  [CUSTOMER_CODE_FIELD]: "Mã KH",
+  // OGS-57 — Ngành + Trạng thái hồ sơ lưu sẵn tên lúc đổi.
   [CUSTOMER_INDUSTRY_FIELD]: "Ngành",
   [CUSTOMER_PROFILE_STATUS_FIELD]: "Trạng thái hồ sơ",
   // OGS-59 — hồ sơ khách; Đối tác + Đầu mối chính lưu sẵn tên lúc đổi. 3 trường hoá đơn: server chỉ trả dòng cho người có quyền.

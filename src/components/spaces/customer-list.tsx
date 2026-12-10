@@ -64,8 +64,7 @@ interface Customer {
   referrer?: { id: string; name: string } | null;
   strengths?: string | null;
   weaknesses?: string | null;
-  // OGS-57 — Mã cũ, Ngành, Trạng thái hồ sơ (id danh mục).
-  legacyCode?: string | null;
+  // OGS-57 — Ngành, Trạng thái hồ sơ (id danh mục). OGS-93: Mã cũ không còn hiện.
   industryId?: string | null;
   profileStatusId?: string | null;
 }
@@ -249,7 +248,7 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
           <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
             <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
           </svg>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm tên, mã KH, mã cũ, công ty, email, SĐT…" aria-label="Tìm khách hàng"
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm tên, mã KH, công ty, email, SĐT…" aria-label="Tìm khách hàng"
             className="h-8 w-full rounded-md border border-slate-200 pl-8 pr-3 text-[12px] focus:outline-none focus:ring-1 focus:ring-blue-400" />
         </div>
         <div className="flex-1" />
@@ -415,7 +414,6 @@ function CustomerQuickView({ customer, leadOptions }: { customer: Customer; lead
       </div>
       <dl className="m-0 border-t border-slate-200/70 px-1 pt-2">
         <ViewRow label="Mã KH">{customer.code?.trim() ? <span className="font-mono">{customer.code}</span> : EMPTY_VALUE}</ViewRow>
-        <ViewRow label="Mã cũ">{customer.legacyCode?.trim() ? <span className="font-mono">{customer.legacyCode}</span> : EMPTY_VALUE}</ViewRow>
         <ViewRow label="Trạng thái">{catalogName(leadOptions.profileStatuses, customer.profileStatusId)}</ViewRow>
         <ViewRow label="Ngành">{catalogName(leadOptions.industries, customer.industryId)}</ViewRow>
         <ViewRow label="Số điện thoại">
@@ -463,7 +461,6 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
   const [ownerId, setOwnerId] = useState(customer.owner?.id ?? "");
   const [notes, setNotes] = useState(customer.notes ?? "");
   const [leadSourceId, setLeadSourceId] = useState(customer.leadSource?.id ?? "");
-  const [legacyCode, setLegacyCode] = useState(customer.legacyCode ?? "");
   const [industryId, setIndustryId] = useState(customer.industryId ?? "");
   const [profileStatusId, setProfileStatusId] = useState(customer.profileStatusId ?? "");
   const [nameError, setNameError] = useState<string | null>(null);
@@ -503,7 +500,6 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
     try { await updateCustomer(customer.id, { name }); setNameError(null); router.refresh(); }
     catch (err) { setNameError(actionErrorMessage(err, "Không lưu được tên khách")); }
   };
-  const onLegacyCodeBlur = () => { if (legacyCode.trim() !== (customer.legacyCode ?? "")) autoSave({ legacyCode: legacyCode.trim() || null }); };
   const onIndustryChange = (v: string) => { setIndustryId(v); autoSave({ industryId: v || null }); };
   const onStatusChange = async (v: string) => {
     const prev = profileStatusId;
@@ -566,10 +562,6 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
               <span className="px-2 font-mono text-[13px] text-slate-700" title="Mã do hệ thống cấp, không sửa được">{customer.code}</span>
             </Row>
           )}
-          <Row label="Mã cũ" cellClass={ghostClass}>
-            <Input value={legacyCode} onChange={(e) => setLegacyCode(e.target.value)} onBlur={onLegacyCodeBlur} maxLength={50}
-              placeholder="VD KH000123" aria-label="Mã cũ" className="h-9 text-[13px] font-mono" />
-          </Row>
           <Row label="Trạng thái" cellClass={ownerColor}>
             {/* Khách cũ chưa có trạng thái: chưa bắt buộc chọn; đã có thì không bỏ trống được. */}
             <CustomSelect value={profileStatusId} onChange={(v) => void onStatusChange(v)} placeholder="Chưa có" aria-label="Trạng thái hồ sơ"
@@ -679,7 +671,7 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
 
 // ========== Thêm khách (OGS-57) ==========
 // Mã tự cấp khi lưu (CUS###, không sửa); Ngành / Nguồn / Trạng thái chọn từ danh mục (chỉ mục đang dùng); Trạng thái mặc
-// định Pitching; Mã cũ nhập tự do. Tên trùng khách đã có (bỏ khoảng trắng thừa, không phân biệt hoa thường) → báo ngay dưới
+// định Pitching (OGS-93: bỏ ô Mã cũ). Tên trùng khách đã có (bỏ khoảng trắng thừa, không phân biệt hoa thường) → báo ngay dưới
 // ô Tên, không lưu — server kiểm lại trong transaction.
 const FORM_INPUT = "mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-blue-400";
 
@@ -702,7 +694,6 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
   const [leadSourceId, setLeadSourceId] = useState("");
   const [industryId, setIndustryId] = useState("");
   const [profileStatusId, setProfileStatusId] = useState(() => defaultProfileStatusId(leadOptions.profileStatuses) ?? "");
-  const [legacyCode, setLegacyCode] = useState("");
   const [serverNameError, setServerNameError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -720,7 +711,7 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
       const created = await createCustomer({
         name: name.trim(), email: email || undefined, phone: phone || undefined, company: company || undefined, tags: tags || undefined,
         ownerId: ownerId || undefined, leadSourceId: leadSourceId || undefined, industryId: industryId || undefined,
-        profileStatusId: profileStatusId || undefined, legacyCode: legacyCode.trim() || undefined, spaceId,
+        profileStatusId: profileStatusId || undefined, spaceId,
       });
       toast.success(`Đã thêm khách hàng ${created.code ?? ""}`.trim());
       onSuccess(created.id);
@@ -756,11 +747,6 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
               <label htmlFor="cc-code" className="text-[13px] font-medium text-slate-700">Mã khách hàng</label>
               <input id="cc-code" value="Tự cấp khi lưu" disabled readOnly
                 className="mt-1 w-full cursor-not-allowed rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[13px] text-slate-500" />
-            </div>
-            <div>
-              <label htmlFor="cc-legacy" className="text-[13px] font-medium text-slate-700">Mã cũ</label>
-              <input id="cc-legacy" value={legacyCode} onChange={(e) => setLegacyCode(e.target.value)} maxLength={50} placeholder="VD KH000123"
-                className={`${FORM_INPUT} font-mono`} />
             </div>
             <div>
               <span className="text-[13px] font-medium text-slate-700">Trạng thái <span className="text-red-500">*</span></span>

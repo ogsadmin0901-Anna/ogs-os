@@ -140,7 +140,7 @@ export function QuickCreateCustomerFlow({ spaces, currentSpaceId, onClose }: { s
 
 // ---------- Deal ----------
 
-/** Chọn khách cho deal: space CRM (nếu nhiều) + tìm theo tên / mã CUS / Mã cũ. */
+/** Chọn khách cho deal: space CRM (nếu nhiều) + tìm theo tên / mã khách. */
 function CustomerPickerDialog({
   spaces,
   currentSpaceId,
@@ -205,7 +205,7 @@ function CustomerPickerDialog({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               disabled={!spaceId}
-              placeholder={spaceId ? "Tìm theo tên, mã khách hoặc Mã cũ" : "Chọn space trước"}
+              placeholder={spaceId ? "Tìm theo tên hoặc mã khách" : "Chọn space trước"}
               className={cn(MODAL_INPUT, "pl-8")}
               autoComplete="off"
             />
@@ -234,7 +234,6 @@ function CustomerPickerDialog({
                     >
                       <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{c.name}</span>
                       {c.code && <span className="shrink-0 font-mono text-[11px] text-slate-500">{c.code}</span>}
-                      {c.legacyCode && <span className="shrink-0 font-mono text-[11px] text-slate-400">Mã cũ {c.legacyCode}</span>}
                     </button>
                   </li>
                 ))}

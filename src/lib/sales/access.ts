@@ -34,6 +34,8 @@ export interface SalesAccess {
   userName: string;
   /** Global ADMIN (enum ADMIN hoặc role RBAC isAdmin) — có mọi quyền. */
   isAdmin: boolean;
+  /** Admin hệ thống (chỉ enum User.role ADMIN — như isSystemAdmin) — OGS-93: đổi Mã KH. */
+  isSystemAdmin: boolean;
   /** Quyền sales.* hiệu lực của người dùng (ADMIN = tất cả). Truyền xuống client để ẩn / hiện nút. */
   permissions: SalesPermission[];
   can: (permission: SalesPermission) => boolean;
@@ -86,6 +88,7 @@ export async function requireSales(spaceId: unknown, permission?: SalesPermissio
     userId,
     userName: session.user.name ?? "",
     isAdmin,
+    isSystemAdmin: session.user.role === "ADMIN",
     permissions,
     can: (p) => granted.has(p),
     hasSpace,

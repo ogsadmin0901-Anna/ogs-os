@@ -79,7 +79,7 @@ Gọi lại với `"name": "khách test mcp"` → lỗi `Đã có khách tên n�
 ```
 ```json
 { "space": "CRM", "count": 1, "shown": 1,
-  "customers": [{ "code": "CUS012", "legacy_code": null, "name": "Nexhub", "company": null, "pic": "Thiên An",
+  "customers": [{ "code": "CUS012", "name": "Nexhub", "company": null, "pic": "Thiên An",
     "profile_status": "Pitching", "industry": "Công nghệ", "lead_source": "Inbound", "url": "https://os.ogs.vn/spaces/…/customers/…" }] }
 ```
 

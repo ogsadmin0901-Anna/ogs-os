@@ -219,7 +219,7 @@ export async function commitCustomerImport(spaceId: string, table: string[][], m
         await lockCustomerNames(tx, sid);
         for (const { row, status } of batch) {
           const d = row.data;
-          const fields = { name: d.name, phone: d.phone, email: d.email, company: d.company, address: d.address, province: d.province, tags: d.tags, notes: d.notes, leadSourceId: d.leadSourceId, ownerId: d.ownerId, legacyCode: d.legacyCode };
+          const fields = { name: d.name, phone: d.phone, email: d.email, company: d.company, address: d.address, province: d.province, tags: d.tags, notes: d.notes, leadSourceId: d.leadSourceId, ownerId: d.ownerId };
           // Ô trống không ghi đè (undefined = giữ nguyên).
           const provided = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined && v !== null && v !== "")) as Record<string, string>;
           let customerId: string;
@@ -317,7 +317,7 @@ export async function exportCustomers(spaceId: string, customerIds: string[] | n
     db.crmCustomer.findMany({
       where: { spaceId: sid, ...(ids ? { id: { in: ids } } : {}) },
       select: {
-        id: true, code: true, legacyCode: true, name: true, phone: true, email: true, company: true, address: true, province: true, tags: true, notes: true, createdAt: true,
+        id: true, code: true, name: true, phone: true, email: true, company: true, address: true, province: true, tags: true, notes: true, createdAt: true,
         leadSource: { select: { name: true } },
         owner: { select: { username: true } },
         customFieldValues: { select: { customFieldId: true, value: true } },
@@ -341,7 +341,7 @@ export async function exportCustomers(spaceId: string, customerIds: string[] | n
     const m = metrics.byCustomer[c.id];
     const values = new Map(c.customFieldValues.map((v) => [v.customFieldId, v.value]));
     const std: Record<string, string> = {
-      code: c.code ?? "", legacyCode: c.legacyCode ?? "", name: c.name, phone: c.phone ?? "", email: c.email ?? "", company: c.company ?? "", address: c.address ?? "", province: c.province ?? "",
+      code: c.code ?? "", name: c.name, phone: c.phone ?? "", email: c.email ?? "", company: c.company ?? "", address: c.address ?? "", province: c.province ?? "",
       source: c.leadSource?.name ?? "", owner: c.owner?.username ?? "",
       tags: c.tags ?? "", notes: c.notes ?? "",
     };
