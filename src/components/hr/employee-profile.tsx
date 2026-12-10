@@ -15,6 +15,7 @@ import {
   type GenderValue,
   type PersonalField,
 } from "@/lib/hr/hr-model";
+import { employeeTypeLabel, hrText, type HrLocale } from "@/lib/hr/hr-i18n";
 import type { EmployeeDetail, PersonRef } from "@/lib/hr/queries";
 import { cn } from "@/lib/utils";
 
@@ -102,13 +103,18 @@ export function EmployeeProfile({
   canManage,
   canSalary,
   initialTab,
+  locale = "vi",
 }: {
   detail: EmployeeDetail;
   canManage: boolean;
   /** Quyền lương hr.salary (OGS-68) — không có thì không có tab, không có tên trường. Server vẫn kiểm lại khi tải. */
   canSalary: boolean;
   initialTab?: "salary";
+  /** Ngôn ngữ của phần chữ mới OGS-89 (Loại nhân sự). */
+  locale?: HrLocale;
 }) {
+  const t = hrText(locale);
+  const employeeType = detail.employeeType ? employeeTypeLabel(detail.employeeType.name, locale) : null;
   const tabs: { key: TabKey; label: string }[] = [
     { key: "overview", label: "Tổng quan" },
     { key: "work", label: "Công việc" },
@@ -191,6 +197,7 @@ export function EmployeeProfile({
                 </Row>
                 <Row label="Chức danh">{detail.jobTitle?.name}</Row>
                 <Row label="Cấp bậc">{detail.level?.name}</Row>
+                <Row label={t("employeeType")}>{employeeType}</Row>
                 <Row label="Quản lý trực tiếp">{detail.manager?.fullName}</Row>
                 <Row label="Cấp dưới trực tiếp">{detail.reports.length ? `${detail.reports.length} người` : ""}</Row>
                 <Row label="Kênh phụ trách">
@@ -218,6 +225,7 @@ export function EmployeeProfile({
                 <Row label="Trưởng phòng của">{detail.headOf.map((d) => d.name).join(", ")}</Row>
                 <Row label="Chức danh">{detail.jobTitle?.name}</Row>
                 <Row label="Cấp bậc">{detail.level?.name}</Row>
+                <Row label={t("employeeType")}>{employeeType}</Row>
                 <Row label="Quản lý trực tiếp">{detail.manager && <PersonLink person={detail.manager} />}</Row>
                 <Row label="Báo cáo phụ">
                   {detail.secondaryManagers.length > 0 && (

@@ -1,13 +1,29 @@
 import type { PrismaClient } from "@prisma/client";
 import { DEFAULT_ROLE_GRANTS, PERMISSIONS, SYSTEM_ROLES } from "@/lib/rbac/catalog";
 import { humanUserWhere } from "@/lib/system-users";
-import { SEED_CHANNELS, SEED_INDUSTRIES, normalizeEmail, seedWorkEmail } from "@/lib/hr/hr-model";
+import {
+  catalogNameKey,
+  idByNameKey,
+  missingSeedNames,
+  normalizeEmail,
+  SEED_CHANNELS,
+  SEED_DEPARTMENTS,
+  SEED_EMPLOYEE_TYPES,
+  SEED_INDUSTRIES,
+  SEED_JOB_TITLES,
+  SEED_LEVELS,
+  seedWorkEmail,
+} from "@/lib/hr/hr-model";
 
 // Nạp dữ liệu Nhân sự lần đầu (OGS-13 mục 6). Chạy lại an toàn — không tạo trùng, không xoá, không đè chỉnh sửa của HR:
 //  1. Quyền hr.manage / hr.salary + vai trò "HR Admin" / "HR" / "CEO" (như seedRbac — vai trò chưa có quyền nào thì cấp quyền
 //     mặc định ở DEFAULT_ROLE_GRANTS). Không gán vai trò cho ai.
 //  2. Ngành hàng FMCG / Beauty / Remaining và kênh Shopee / Tiktok / FB / Website / Zalo — CHỈ khi danh mục còn trống
 //     (HR xoá / đổi tên sau đó thì lần chạy sau không thêm lại).
+//  2b. (OGS-89) Danh mục chuẩn: 7 phòng ban, 8 cấp bậc, 20 chức danh gắn phòng, 4 loại nhân sự. Chạy ĐÚNG 1 LẦN / DB (mốc
+//     hr_seed_mark "ogs89-catalog"): chỉ thêm giá trị còn thiếu (so tên không phân biệt hoa thường), không sửa tên / thứ tự / trạng
+//     thái mục đã có; chức danh cùng tên đã có mà CHƯA gắn phòng → gắn phòng theo bảng chuẩn. HR đổi tên / xoá sau đó thì lần khởi
+//     động sau không thêm lại. Mốc + dữ liệu ghi cùng transaction → 2 tiến trình chạy cùng lúc không tạo bản trùng.
 //  3. Hồ sơ NV cho mọi User người thật đang hoạt động (bỏ bot / tài khoản hệ thống / tài khoản bị khoá) chưa có hồ sơ:
 //     họ tên + email lấy từ User, trạng thái Đang làm, mã NV để trống. Email đã có hồ sơ khác (chưa gắn tài khoản) → gắn hồ sơ đó.
 // Không import db / "server-only": dùng được ở prisma/seed.ts (script) lẫn server (ensureHrSeeded — src/lib/hr/access.ts).
@@ -19,6 +35,10 @@ const HR_ROLE_KEYS = ["hr_admin", "hr", "ceo"] as const;
 export interface HrSeedResult {
   industries: number;
   channels: number;
+  departments: number;
+  levels: number;
+  jobTitles: number;
+  employeeTypes: number;
   employees: number;
   linked: number;
 }
@@ -66,6 +86,65 @@ async function seedCatalog(db: PrismaClient): Promise<{ industries: number; chan
   return { industries, channels };
 }
 
+/** Mốc của đợt nạp danh mục chuẩn OGS-89. */
+export const STANDARD_CATALOG_SEED_KEY = "ogs89-catalog";
+
+type StandardCatalogResult = Pick<HrSeedResult, "departments" | "levels" | "jobTitles" | "employeeTypes">;
+
+async function seedStandardCatalog(db: PrismaClient): Promise<StandardCatalogResult> {
+  return db.$transaction(
+    async (tx) => {
+      const result: StandardCatalogResult = { departments: 0, levels: 0, jobTitles: 0, employeeTypes: 0 };
+      // Ghi mốc trước (khoá chính): lượt chạy song song chờ transaction này xong rồi bỏ qua; lỗi giữa chừng → rollback cả mốc.
+      const mark = await tx.hrSeedMark.createMany({ data: [{ key: STANDARD_CATALOG_SEED_KEY }], skipDuplicates: true });
+      if (mark.count === 0) return result;
+
+      const sel = { select: { id: true, name: true, isActive: true } } as const;
+      const departments = await tx.hrDepartment.findMany(sel);
+      const newDepartments = missingSeedNames(departments.map((d) => d.name), SEED_DEPARTMENTS);
+      if (newDepartments.length) {
+        result.departments = (await tx.hrDepartment.createMany({ data: newDepartments.map((d) => ({ name: d.name, sortOrder: d.index })) })).count;
+      }
+
+      const levels = await tx.hrJobLevel.findMany(sel);
+      const newLevels = missingSeedNames(levels.map((l) => l.name), SEED_LEVELS);
+      if (newLevels.length) {
+        result.levels = (
+          await tx.hrJobLevel.createMany({ data: newLevels.map((l) => ({ name: l.name, rank: l.index + 1, sortOrder: l.index })) })
+        ).count;
+      }
+
+      const types = await tx.hrEmployeeType.findMany(sel);
+      const newTypes = missingSeedNames(types.map((t) => t.name), SEED_EMPLOYEE_TYPES);
+      if (newTypes.length) {
+        result.employeeTypes = (await tx.hrEmployeeType.createMany({ data: newTypes.map((t) => ({ name: t.name, sortOrder: t.index })) })).count;
+      }
+
+      const deptIdByName = idByNameKey(await tx.hrDepartment.findMany(sel));
+      const wanted = Object.entries(SEED_JOB_TITLES).flatMap(([department, names]) => names.map((name) => ({ name, department })));
+      const departmentOf = (i: number) => deptIdByName.get(catalogNameKey(wanted[i].department)) ?? null;
+      const titles = await tx.hrJobTitle.findMany({ select: { id: true, name: true, departmentId: true } });
+      const newTitles = missingSeedNames(titles.map((t) => t.name), wanted.map((w) => w.name));
+      if (newTitles.length) {
+        result.jobTitles = (
+          await tx.hrJobTitle.createMany({
+            data: newTitles.map((t) => ({ name: t.name, sortOrder: t.index, departmentId: departmentOf(t.index) })),
+          })
+        ).count;
+      }
+      // Chức danh HR tạo trước (cùng tên, chưa gắn phòng): chỉ điền phòng còn trống, không đổi tên / phòng đã gắn.
+      for (const [index, w] of wanted.entries()) {
+        const departmentId = departmentOf(index);
+        if (!departmentId) continue;
+        const ids = titles.filter((t) => !t.departmentId && catalogNameKey(t.name) === catalogNameKey(w.name)).map((t) => t.id);
+        if (ids.length) await tx.hrJobTitle.updateMany({ where: { id: { in: ids }, departmentId: null }, data: { departmentId } });
+      }
+      return result;
+    },
+    { timeout: 20_000, maxWait: 10_000 },
+  );
+}
+
 async function seedEmployees(db: PrismaClient): Promise<{ employees: number; linked: number }> {
   const users = await db.user.findMany({
     where: { ...humanUserWhere(), locked: false, employee: { is: null } },
@@ -105,6 +184,7 @@ async function seedEmployees(db: PrismaClient): Promise<{ employees: number; lin
 export async function seedHr(db: PrismaClient): Promise<HrSeedResult> {
   await seedHrRbac(db);
   const catalog = await seedCatalog(db);
+  const standard = await seedStandardCatalog(db);
   const people = await seedEmployees(db);
-  return { ...catalog, ...people };
+  return { ...catalog, ...standard, ...people };
 }

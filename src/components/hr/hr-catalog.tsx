@@ -13,12 +13,14 @@ import { createCatalogItem, deleteCatalogItem, setCatalogItemActive, updateCatal
 import { actionErrorMessage } from "@/lib/action-error";
 import { CATALOG_KINDS, CATALOG_LABEL, flattenTree, HR_MSG, withDescendants, type CatalogKind } from "@/lib/hr/hr-model";
 import { headLabel } from "@/lib/hr/org-model";
+import { employeeTypeLabel, hrText, type HrLocale } from "@/lib/hr/hr-i18n";
 import type { CatalogOption, CatalogOptions, EmployeePickOption } from "@/lib/hr/queries";
 import { cn } from "@/lib/utils";
 
 // S6 — Danh mục Nhân sự (OGS-13, chỉ hr.manage). Thêm / sửa / bật-tắt "Ngừng sử dụng"; nút Xoá chỉ bật khi mục chưa được dùng
 // (server từ chối lại nếu gọi thẳng). Phòng ban có ô Trưởng phòng (OGS-21): chỉ chọn mới NV chưa nghỉ việc, cho phép bỏ trống;
-// người chưa thuộc phòng được server tự thêm vào phòng dạng kiêm nhiệm.
+// người chưa thuộc phòng được server tự thêm vào phòng dạng kiêm nhiệm. Chức danh có ô Phòng ban (OGS-89, không bắt buộc); thẻ
+// Loại nhân sự (OGS-89) — 4 tên nạp sẵn hiện theo ngôn ngữ, kèm tên gốc khi khác.
 
 interface Draft {
   id: string | null;
@@ -27,6 +29,8 @@ interface Draft {
   parentId: string;
   rank: string;
   headEmployeeId: string;
+  /** Chức danh: phòng ban (OGS-89). */
+  departmentId: string;
 }
 
 const NONE = "";
@@ -35,12 +39,17 @@ export function HrCatalog({
   catalogs,
   usage,
   people,
+  locale = "vi",
 }: {
   catalogs: CatalogOptions;
   usage: Record<CatalogKind, Record<string, number>>;
   people: EmployeePickOption[];
+  locale?: HrLocale;
 }) {
   const router = useRouter();
+  const t = useMemo(() => hrText(locale), [locale]);
+  const kindLabel = (k: CatalogKind) => (k === "employeeType" ? t("employeeType") : CATALOG_LABEL[k]);
+  const itemLabel = (k: CatalogKind, name: string) => (k === "employeeType" ? employeeTypeLabel(name, locale) : name);
   const [kind, setKind] = useState<CatalogKind>("department");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -54,6 +63,21 @@ export function HrCatalog({
     [items, kind],
   );
   const parentName = (id: string | null) => (id ? (catalogs.department.find((d) => d.id === id)?.name ?? null) : null);
+
+  // Phòng ban của chức danh (OGS-89): phòng đang dùng; phòng đã ngừng chỉ hiện khi chức danh đang gắn sẵn.
+  const titleDepartmentOptions = useMemo(() => {
+    if (kind !== "jobTitle" || !draft) return [];
+    const keep = draft.id ? (catalogs.jobTitle.find((j) => j.id === draft.id)?.departmentId ?? null) : null;
+    const allowed = catalogs.department.filter((d) => d.isActive || d.id === keep);
+    return [
+      { value: NONE, label: t("titleDepartmentNone") },
+      ...flattenTree(allowed.map((d) => ({ ...d, parentId: d.parentId ?? null }))).map((d) => ({
+        value: d.id,
+        label: d.isActive ? d.name : `${d.name} (ngừng sử dụng)`,
+        depth: d.depth || undefined,
+      })),
+    ];
+  }, [catalogs.department, catalogs.jobTitle, draft, kind, t]);
   const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
 
   // Trưởng phòng chọn được: NV chưa nghỉ việc; người đang giữ chức (kể cả đã nghỉ) vẫn hiện để giữ nguyên.
@@ -86,7 +110,15 @@ export function HrCatalog({
 
   function openCreate() {
     setError(null);
-    setDraft({ id: null, name: "", sortOrder: String(items.length), parentId: NONE, rank: String(items.length + 1), headEmployeeId: NONE });
+    setDraft({
+      id: null,
+      name: "",
+      sortOrder: String(items.length),
+      parentId: NONE,
+      rank: String(items.length + 1),
+      headEmployeeId: NONE,
+      departmentId: NONE,
+    });
   }
   function openEdit(item: CatalogOption) {
     setError(null);
@@ -97,6 +129,7 @@ export function HrCatalog({
       parentId: item.parentId ?? NONE,
       rank: String(item.rank ?? 0),
       headEmployeeId: item.headEmployeeId ?? NONE,
+      departmentId: item.departmentId ?? NONE,
     });
   }
 
@@ -121,13 +154,14 @@ export function HrCatalog({
       sortOrder,
       ...(kind === "department" ? { parentId: draft.parentId || null, headEmployeeId: draft.headEmployeeId || null } : {}),
       ...(kind === "level" ? { rank } : {}),
+      ...(kind === "jobTitle" ? { departmentId: draft.departmentId || null } : {}),
     };
     setSaving(true);
     setError(null);
     try {
       if (draft.id) await updateCatalogItem(kind, draft.id, input);
       else await createCatalogItem(kind, input);
-      toast.success(draft.id ? "Đã lưu" : `Đã thêm ${CATALOG_LABEL[kind].toLowerCase()}`);
+      toast.success(draft.id ? "Đã lưu" : `Đã thêm ${kindLabel(kind).toLowerCase()}`);
       setDraft(null);
       router.refresh();
     } catch (err) {
@@ -141,7 +175,8 @@ export function HrCatalog({
     setBusyId(item.id);
     try {
       await setCatalogItemActive(kind, item.id, !item.isActive);
-      toast.success(item.isActive ? `Đã ngừng sử dụng "${item.name}"` : `Đã dùng lại "${item.name}"`);
+      const name = itemLabel(kind, item.name);
+      toast.success(item.isActive ? `Đã ngừng sử dụng "${name}"` : `Đã dùng lại "${name}"`);
       router.refresh();
     } catch (err) {
       toast.error(actionErrorMessage(err, "Không đổi được trạng thái"));
@@ -181,7 +216,7 @@ export function HrCatalog({
               kind === k ? "bg-blue-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50",
             )}
           >
-            {CATALOG_LABEL[k]}
+            {kindLabel(k)}
             <span className={cn("ml-1.5 text-[11px]", kind === k ? "text-blue-100" : "text-slate-400")}>{catalogs[k].length}</span>
           </button>
         ))}
@@ -190,7 +225,7 @@ export function HrCatalog({
       <div className="rounded-xl border border-slate-200/70 bg-white">
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
           <div>
-            <h2 className="text-[14px] font-semibold text-slate-900">{CATALOG_LABEL[kind]}</h2>
+            <h2 className="text-[14px] font-semibold text-slate-900">{kindLabel(kind)}</h2>
             <p className="text-[12px] text-slate-500">
               {kind === "department"
                 ? "Dạng cây — chọn phòng cha khi thêm / sửa. "
@@ -198,7 +233,11 @@ export function HrCatalog({
                   ? "Thứ hạng nhỏ đứng trước. "
                   : kind === "scope"
                     ? "Phạm vi việc trong phân công (vd Vận hành, Quảng cáo, CSKH). "
-                    : ""}
+                    : kind === "jobTitle"
+                      ? t("jobTitleCatalogHint")
+                      : kind === "employeeType"
+                        ? `${t("employeeTypeCatalogHint")} `
+                        : ""}
               Mục đã ngừng không hiện khi chọn mới; hồ sơ đang dùng vẫn hiển thị bình thường.
             </p>
           </div>
@@ -209,7 +248,7 @@ export function HrCatalog({
 
         {rows.length === 0 ? (
           <div className="px-4 py-10 text-center text-[13px] text-slate-500">
-            Chưa có {CATALOG_LABEL[kind].toLowerCase()} nào.{" "}
+            Chưa có {kindLabel(kind).toLowerCase()} nào.{" "}
             <button type="button" onClick={openCreate} className="text-blue-600 hover:underline">
               Thêm mục đầu tiên
             </button>
@@ -222,6 +261,7 @@ export function HrCatalog({
                   <th className="px-4 py-2">Tên</th>
                   {kind === "department" && <th className="px-3 py-2">Phòng cha</th>}
                   {kind === "department" && <th className="px-3 py-2">Trưởng phòng</th>}
+                  {kind === "jobTitle" && <th className="px-3 py-2">{t("titleDepartment")}</th>}
                   {kind === "level" && <th className="px-3 py-2">Thứ hạng</th>}
                   <th className="px-3 py-2">Đang dùng ở</th>
                   <th className="px-3 py-2">Sử dụng</th>
@@ -236,7 +276,8 @@ export function HrCatalog({
                       <td className="px-4 py-2">
                         <span style={{ paddingLeft: item.depth * 18 }} className={cn("inline-flex items-center gap-1.5", !item.isActive && "text-slate-400")}>
                           {item.depth > 0 && <span className="text-slate-300">└</span>}
-                          <span className="font-medium">{item.name}</span>
+                          <span className="font-medium">{itemLabel(kind, item.name)}</span>
+                          {itemLabel(kind, item.name) !== item.name && <span className="text-[12px] text-slate-400">({item.name})</span>}
                           {!item.isActive && <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Ngừng sử dụng</span>}
                         </span>
                       </td>
@@ -246,6 +287,7 @@ export function HrCatalog({
                           {item.headEmployeeId ? headLabel(peopleById.get(item.headEmployeeId) ?? { fullName: "?", status: "ACTIVE" }) : "—"}
                         </td>
                       )}
+                      {kind === "jobTitle" && <td className="px-3 py-2 text-slate-600">{parentName(item.departmentId) ?? "—"}</td>}
                       {kind === "level" && <td className="px-3 py-2 text-slate-600">{item.rank ?? 0}</td>}
                       <td className="px-3 py-2 text-slate-600">{used > 0 ? `${used} chỗ` : "Chưa dùng"}</td>
                       <td className="px-3 py-2">
@@ -288,7 +330,7 @@ export function HrCatalog({
 
       <HrModal
         open={!!draft}
-        title={`${draft?.id ? "Sửa" : "Thêm"} ${CATALOG_LABEL[kind].toLowerCase()}`}
+        title={`${draft?.id ? "Sửa" : "Thêm"} ${kindLabel(kind).toLowerCase()}`}
         onClose={() => setDraft(null)}
         busy={saving}
         footer={
@@ -317,6 +359,18 @@ export function HrCatalog({
                 }}
               />
             </Field>
+            {kind === "jobTitle" && (
+              <Field label={t("titleDepartment")} hint={t("titleDepartmentHint")}>
+                <CustomSelect
+                  value={draft.departmentId}
+                  onChange={(v) => setDraft({ ...draft, departmentId: v })}
+                  options={titleDepartmentOptions}
+                  alwaysSearchable
+                  emptyText="Không tìm thấy phòng ban"
+                  aria-label={t("titleDepartment")}
+                />
+              </Field>
+            )}
             {kind === "department" && (
               <Field label="Phòng cha">
                 <CustomSelect value={draft.parentId} onChange={(v) => setDraft({ ...draft, parentId: v })} options={parentOptions} aria-label="Phòng cha" />

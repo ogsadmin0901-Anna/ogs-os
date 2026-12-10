@@ -4577,13 +4577,33 @@ model HrDepartment {
 
   employees   Employee[]           @relation("EmployeePrimaryDepartment")
   memberships EmployeeDepartment[]
+  jobTitles   HrJobTitle[]
 
   @@index([parentId])
   @@index([headEmployeeId])
   @@map("hr_department")
 }
 
+/// Chức danh. departmentId (OGS-89, không bắt buộc): phòng ban của chức danh — ô Chức danh ở Bước 2 ưu tiên chức danh của phòng
+/// đang chọn. Xoá phòng → chức danh thành "chưa gắn phòng" (SetNull).
 model HrJobTitle {
+  id           String        @id @default(cuid(2)) @db.VarChar(30)
+  name         String        @db.VarChar(120)
+  departmentId String?       @db.VarChar(30)
+  department   HrDepartment? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  isActive     Boolean       @default(true)
+  sortOrder    Int           @default(0)
+  createdAt    DateTime      @default(now()) @db.Timestamptz()
+  updatedAt    DateTime      @updatedAt @db.Timestamptz()
+
+  employees Employee[]
+
+  @@index([departmentId])
+  @@map("hr_job_title")
+}
+
+/// Loại nhân sự (OGS-89: Full time, Founder, Freelancer, Internship) — danh mục riêng, KHÁC loại hợp đồng (EmployeeContract.type).
+model HrEmployeeType {
   id        String   @id @default(cuid(2)) @db.VarChar(30)
   name      String   @db.VarChar(120)
   isActive  Boolean  @default(true)
@@ -4593,7 +4613,16 @@ model HrJobTitle {
 
   employees Employee[]
 
-  @@map("hr_job_title")
+  @@map("hr_employee_type")
+}
+
+/// Mốc nạp sẵn dữ liệu Nhân sự đã chạy (OGS-89): mỗi đợt nạp danh mục chạy đúng 1 lần — HR đổi tên / xoá giá trị nạp sẵn thì lần
+/// khởi động sau không thêm lại. Khoá = tên đợt (vd "ogs89-catalog").
+model HrSeedMark {
+  key       String   @id @db.VarChar(60)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  @@map("hr_seed_mark")
 }
 
 /// Cấp bậc — rank để sắp xếp (nhỏ → lớn).
@@ -4669,6 +4698,9 @@ model Employee {
   jobTitle    HrJobTitle?    @relation(fields: [jobTitleId], references: [id], onDelete: Restrict)
   levelId     String?        @db.VarChar(30)
   level       HrJobLevel?    @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  /// Loại nhân sự (OGS-89, không bắt buộc).
+  employeeTypeId String?         @db.VarChar(30)
+  employeeType   HrEmployeeType? @relation(fields: [employeeTypeId], references: [id], onDelete: Restrict)
   /// Quản lý trực tiếp — không được tạo vòng lặp (kiểm ở server).
   managerId   String?        @db.VarChar(30)
   manager     Employee?      @relation("EmployeeManager", fields: [managerId], references: [id], onDelete: SetNull)
@@ -4693,6 +4725,7 @@ model Employee {
   @@index([departmentId])
   @@index([managerId])
   @@index([status])
+  @@index([employeeTypeId])
   @@map("hr_employee")
 }
 

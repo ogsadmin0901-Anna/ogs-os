@@ -27,12 +27,13 @@ export const ASSIGNMENT_ROLES = ["OWNER", "SUPPORT"] as const;
 export type AssignmentRoleValue = (typeof ASSIGNMENT_ROLES)[number];
 export const ASSIGNMENT_ROLE_LABEL: Record<AssignmentRoleValue, string> = { OWNER: "Owner", SUPPORT: "Support" };
 
-export const CATALOG_KINDS = ["department", "jobTitle", "level", "industry", "channel", "scope"] as const;
+export const CATALOG_KINDS = ["department", "jobTitle", "level", "employeeType", "industry", "channel", "scope"] as const;
 export type CatalogKind = (typeof CATALOG_KINDS)[number];
 export const CATALOG_LABEL: Record<CatalogKind, string> = {
   department: "Phòng ban",
   jobTitle: "Chức danh",
   level: "Cấp bậc",
+  employeeType: "Loại nhân sự",
   industry: "Ngành hàng",
   channel: "Kênh",
   scope: "Scope",
@@ -43,6 +44,95 @@ export const isCatalogKind = (value: unknown): value is CatalogKind =>
 /** Nạp sẵn (spec mục 6). */
 export const SEED_INDUSTRIES = ["FMCG", "Beauty", "Remaining"] as const;
 export const SEED_CHANNELS = ["Shopee", "Tiktok", "FB", "Website", "Zalo"] as const;
+
+// Danh mục chuẩn OGS-89 (CEO chốt 10/12) — tên giữ tiếng Anh ở cả VI / EN. Nạp 1 lần, chỉ thêm giá trị còn thiếu (src/lib/hr/seed.ts).
+export const SEED_DEPARTMENTS = [
+  "BOD",
+  "FIN",
+  "HR & Admin",
+  "Business Development",
+  "Commercial Operation",
+  "Growth Solution",
+  "Global Commerce",
+] as const;
+/** Cấp bậc theo thứ tự (thứ hạng 1 = C-level đứng đầu). */
+export const SEED_LEVELS = ["C-level", "Head", "Manager", "Lead", "Senior", "Executive", "Junior", "Intern"] as const;
+/** Chức danh theo phòng (khoá = tên phòng trong SEED_DEPARTMENTS). */
+export const SEED_JOB_TITLES: Record<(typeof SEED_DEPARTMENTS)[number], readonly string[]> = {
+  BOD: ["CEO", "Founder"],
+  FIN: ["Finance Manager", "Accountant"],
+  "HR & Admin": ["HR Manager", "HR & Admin Executive"],
+  "Business Development": ["Business Development Manager", "Business Development Executive"],
+  "Commercial Operation": [
+    "Head of Commercial",
+    "Senior Commercial Manager",
+    "Commercial Manager",
+    "Account Manager",
+    "E-commerce Executive",
+    "Livestream Executive",
+    "Affiliate/KOL Executive",
+  ],
+  "Growth Solution": ["Performance Media Executive", "Content/Creative Executive", "Data Analyst"],
+  "Global Commerce": ["Cross-border Manager", "Cross-border Executive"],
+};
+export const SEED_EMPLOYEE_TYPES = ["Full time", "Founder", "Freelancer", "Internship"] as const;
+
+/**
+ * Giá trị nạp sẵn còn thiếu: so tên không phân biệt hoa thường / khoảng trắng thừa (catalogNameKey). Giữ thứ tự của `wanted`,
+ * kèm vị trí gốc (làm thứ tự hiển thị). Trùng trong chính `wanted` chỉ lấy 1 lần.
+ */
+export function missingSeedNames(
+  existingNames: readonly string[],
+  wanted: readonly string[],
+): { name: string; index: number }[] {
+  const have = new Set(existingNames.map(catalogNameKey));
+  const out: { name: string; index: number }[] = [];
+  wanted.forEach((name, index) => {
+    const key = catalogNameKey(name);
+    if (have.has(key)) return;
+    have.add(key);
+    out.push({ name, index });
+  });
+  return out;
+}
+
+/** Id của mục theo tên (không phân biệt hoa thường); trùng tên thì ưu tiên mục đang dùng, rồi mục đứng trước. */
+export function idByNameKey<T extends { id: string; name: string; isActive?: boolean }>(rows: readonly T[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const active = new Set<string>();
+  for (const r of rows) {
+    const key = catalogNameKey(r.name);
+    const isActive = r.isActive !== false;
+    if (!out.has(key) || (isActive && !active.has(key))) {
+      out.set(key, r.id);
+      if (isActive) active.add(key);
+    }
+  }
+  return out;
+}
+
+// ---------- Ô Chức danh ở Bước 2 (OGS-89) ----------
+
+export interface JobTitlePickItem {
+  id: string;
+  isActive: boolean;
+  departmentId: string | null;
+}
+
+/**
+ * Chức danh hiện trong ô chọn. Mục đã ngừng chỉ hiện khi hồ sơ đang giữ (`keepId`). Đã chọn phòng (và chưa bấm "Xem tất cả")
+ * → chỉ chức danh của phòng đó + chức danh đang chọn (để ô vẫn hiện đúng giá trị). Chưa chọn phòng / "Xem tất cả" → mọi chức danh
+ * (chức danh chưa gắn phòng chỉ hiện ở đây). `hiddenCount` = số chức danh bị ẩn do lọc theo phòng.
+ */
+export function jobTitleChoices<T extends JobTitlePickItem>(
+  titles: readonly T[],
+  options: { departmentId: string | null; showAll: boolean; keepId: string | null; selectedId: string | null },
+): { items: T[]; filtered: boolean; hiddenCount: number } {
+  const visible = titles.filter((t) => t.isActive || (!!options.keepId && t.id === options.keepId));
+  if (!options.departmentId || options.showAll) return { items: visible, filtered: false, hiddenCount: 0 };
+  const items = visible.filter((t) => t.departmentId === options.departmentId || (!!options.selectedId && t.id === options.selectedId));
+  return { items, filtered: true, hiddenCount: visible.length - items.length };
+}
 
 // ---------- Câu báo lỗi (dùng chung server + giao diện) ----------
 
@@ -292,6 +382,7 @@ export const EMPLOYEE_FIELD_LABEL: Record<string, string> = {
   headOf: "Trưởng phòng",
   jobTitle: "Chức danh",
   level: "Cấp bậc",
+  employeeType: "Loại nhân sự",
   manager: "Quản lý trực tiếp",
   secondaryManagers: "Báo cáo phụ",
   account: "Tài khoản đăng nhập",

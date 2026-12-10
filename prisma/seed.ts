@@ -47,7 +47,10 @@ async function main() {
 
   // Nhân sự (OGS-13): ngành / kênh mặc định + hồ sơ NV cho mọi User người thật. Server cũng tự chạy 1 lần / lần khởi động.
   const hr = await seedHr(prisma);
-  console.log(`✅ Nhân sự: ${hr.industries} ngành, ${hr.channels} kênh, ${hr.employees} hồ sơ mới, ${hr.linked} hồ sơ gắn tài khoản.`);
+  console.log(
+    `✅ Nhân sự: ${hr.industries} ngành, ${hr.channels} kênh, ${hr.departments} phòng ban, ${hr.levels} cấp bậc, ${hr.jobTitles} chức danh, ` +
+      `${hr.employeeTypes} loại nhân sự, ${hr.employees} hồ sơ mới, ${hr.linked} hồ sơ gắn tài khoản.`,
+  );
 
   // Mẫu quy trình (OGS-67): UGC Booking v1 + 3 checklist Commerce (OGS-80). Server cũng tự nạp khi mở hộp "Áp mẫu quy trình".
   const templates = await seedProcessTemplates(prisma);

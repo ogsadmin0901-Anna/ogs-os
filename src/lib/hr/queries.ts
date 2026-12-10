@@ -33,6 +33,8 @@ export interface CatalogOption {
   rank: number | null;
   /** Phòng ban: Trưởng phòng (OGS-21). */
   headEmployeeId: string | null;
+  /** Chức danh: phòng ban của chức danh (OGS-89), null = chưa gắn phòng. */
+  departmentId: string | null;
 }
 
 export type CatalogOptions = Record<CatalogKind, CatalogOption[]>;
@@ -40,27 +42,36 @@ export type CatalogOptions = Record<CatalogKind, CatalogOption[]>;
 const CATALOG_SELECT = { id: true, name: true, isActive: true, sortOrder: true } as const;
 const byOrder = { orderBy: [{ sortOrder: "asc" as const }, { name: "asc" as const }] };
 
-/** Mọi mục của 6 danh mục (kể cả đã ngừng — ô chọn tự bỏ mục ngừng trừ giá trị đang dùng). */
+/** Mọi mục của 7 danh mục (kể cả đã ngừng — ô chọn tự bỏ mục ngừng trừ giá trị đang dùng). */
 export async function loadCatalogOptions(): Promise<CatalogOptions> {
-  const [department, jobTitle, level, industry, channel, scope] = await Promise.all([
+  const [department, jobTitle, level, employeeType, industry, channel, scope] = await Promise.all([
     db.hrDepartment.findMany({ select: { ...CATALOG_SELECT, parentId: true, headEmployeeId: true }, ...byOrder }),
-    db.hrJobTitle.findMany({ select: CATALOG_SELECT, ...byOrder }),
+    db.hrJobTitle.findMany({ select: { ...CATALOG_SELECT, departmentId: true }, ...byOrder }),
     db.hrJobLevel.findMany({ select: { ...CATALOG_SELECT, rank: true }, orderBy: [{ rank: "asc" }, { sortOrder: "asc" }, { name: "asc" }] }),
+    db.hrEmployeeType.findMany({ select: CATALOG_SELECT, ...byOrder }),
     db.hrIndustry.findMany({ select: CATALOG_SELECT, ...byOrder }),
     db.hrChannel.findMany({ select: CATALOG_SELECT, ...byOrder }),
     db.hrScope.findMany({ select: CATALOG_SELECT, ...byOrder }),
   ]);
-  type Raw = Omit<CatalogOption, "parentId" | "rank" | "headEmployeeId"> & {
+  type Raw = Omit<CatalogOption, "parentId" | "rank" | "headEmployeeId" | "departmentId"> & {
     parentId?: string | null;
     rank?: number | null;
     headEmployeeId?: string | null;
+    departmentId?: string | null;
   };
   const plain = (rows: Raw[]): CatalogOption[] =>
-    rows.map((r) => ({ ...r, parentId: r.parentId ?? null, rank: r.rank ?? null, headEmployeeId: r.headEmployeeId ?? null }));
+    rows.map((r) => ({
+      ...r,
+      parentId: r.parentId ?? null,
+      rank: r.rank ?? null,
+      headEmployeeId: r.headEmployeeId ?? null,
+      departmentId: r.departmentId ?? null,
+    }));
   return {
     department: plain(department),
     jobTitle: plain(jobTitle),
     level: plain(level),
+    employeeType: plain(employeeType),
     industry: plain(industry),
     channel: plain(channel),
     scope: plain(scope),
@@ -69,12 +80,13 @@ export async function loadCatalogOptions(): Promise<CatalogOptions> {
 
 /** Số chỗ đang dùng từng mục (để khoá nút Xoá ở S6). Phòng ban: NV (chính + kiêm nhiệm) + phòng con. */
 export async function loadCatalogUsage(): Promise<Record<CatalogKind, Record<string, number>>> {
-  const [dept, deptSecondary, deptChildren, title, level, channel, industry, scope] = await Promise.all([
+  const [dept, deptSecondary, deptChildren, title, level, employeeType, channel, industry, scope] = await Promise.all([
     db.employee.groupBy({ by: ["departmentId"], _count: { _all: true }, where: { departmentId: { not: null } } }),
     db.employeeDepartment.groupBy({ by: ["departmentId"], _count: { _all: true } }),
     db.hrDepartment.groupBy({ by: ["parentId"], _count: { _all: true }, where: { parentId: { not: null } } }),
     db.employee.groupBy({ by: ["jobTitleId"], _count: { _all: true }, where: { jobTitleId: { not: null } } }),
     db.employee.groupBy({ by: ["levelId"], _count: { _all: true }, where: { levelId: { not: null } } }),
+    db.employee.groupBy({ by: ["employeeTypeId"], _count: { _all: true }, where: { employeeTypeId: { not: null } } }),
     db.hrChannelAssignment.groupBy({ by: ["channelId"], _count: { _all: true } }),
     db.hrChannelAssignment.groupBy({ by: ["industryId"], _count: { _all: true } }),
     db.hrChannelAssignment.groupBy({ by: ["scopeId"], _count: { _all: true }, where: { scopeId: { not: null } } }),
@@ -94,6 +106,7 @@ export async function loadCatalogUsage(): Promise<Record<CatalogKind, Record<str
     department,
     jobTitle: toMap(title, "jobTitleId"),
     level: toMap(level, "levelId"),
+    employeeType: toMap(employeeType, "employeeTypeId"),
     channel: toMap(channel, "channelId"),
     industry: toMap(industry, "industryId"),
     scope: toMap(scope, "scopeId"),
@@ -259,6 +272,8 @@ export interface EmployeeDetailBase {
   headOf: { id: string; name: string }[];
   jobTitle: { id: string; name: string } | null;
   level: { id: string; name: string } | null;
+  /** Loại nhân sự (OGS-89). */
+  employeeType: { id: string; name: string } | null;
   manager: PersonRef | null;
   secondaryManagers: PersonRef[];
   reports: PersonRef[];
@@ -316,6 +331,7 @@ export async function loadEmployeeDetail(viewer: HrViewer, id: string): Promise<
       headOfDepartments: { select: { id: true, name: true }, orderBy: { name: "asc" } },
       jobTitle: { select: { id: true, name: true } },
       level: { select: { id: true, name: true } },
+      employeeType: { select: { id: true, name: true } },
       manager: { select: PERSON_SELECT },
       secondaryManagers: { select: { manager: { select: PERSON_SELECT } } },
       reports: { select: PERSON_SELECT, orderBy: { fullName: "asc" } },
@@ -352,6 +368,7 @@ export async function loadEmployeeDetail(viewer: HrViewer, id: string): Promise<
     headOf: emp.headOfDepartments,
     jobTitle: emp.jobTitle,
     level: emp.level,
+    employeeType: emp.employeeType,
     manager: emp.manager ? personRef(emp.manager) : null,
     secondaryManagers: emp.secondaryManagers.map((s) => personRef(s.manager)),
     // Cấp dưới nghỉ việc: chỉ hr.manage thấy (như S1).
@@ -439,6 +456,8 @@ export interface EmployeeFormValues {
   secondaryDepartmentIds: string[];
   jobTitleId: string;
   levelId: string;
+  /** Loại nhân sự (OGS-89), "" = chưa chọn. */
+  employeeTypeId: string;
   managerId: string;
   secondaryManagerIds: string[];
   assignments: { channelId: string; industryId: string; role: AssignmentRoleValue; scopeId: string }[];
@@ -487,6 +506,7 @@ export async function loadEmployeeFormValues(id: string): Promise<EmployeeFormVa
       secondaryDepartments: { select: { departmentId: true }, orderBy: { createdAt: "asc" } },
       jobTitleId: true,
       levelId: true,
+      employeeTypeId: true,
       managerId: true,
       user: { select: { username: true } },
       secondaryManagers: { select: { managerId: true } },
@@ -506,6 +526,7 @@ export async function loadEmployeeFormValues(id: string): Promise<EmployeeFormVa
     secondaryDepartmentIds: emp.secondaryDepartments.map((d) => d.departmentId),
     jobTitleId: emp.jobTitleId ?? "",
     levelId: emp.levelId ?? "",
+    employeeTypeId: emp.employeeTypeId ?? "",
     managerId: emp.managerId ?? "",
     secondaryManagerIds: emp.secondaryManagers.map((s) => s.managerId),
     assignments: emp.assignments.map((a) => ({ ...a, scopeId: a.scopeId ?? "" })),

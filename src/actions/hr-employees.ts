@@ -170,6 +170,7 @@ const CURRENT_SELECT = {
   departmentId: true,
   jobTitleId: true,
   levelId: true,
+  employeeTypeId: true,
   managerId: true,
   personal: true,
   secondaryManagers: { select: { managerId: true } },
@@ -186,10 +187,11 @@ interface NamedItem {
 
 async function loadCatalogMaps(tx: Tx) {
   const sel = { select: { id: true, name: true, isActive: true } };
-  const [department, jobTitle, level, channel, industry, scope] = await Promise.all([
+  const [department, jobTitle, level, employeeType, channel, industry, scope] = await Promise.all([
     tx.hrDepartment.findMany(sel),
     tx.hrJobTitle.findMany(sel),
     tx.hrJobLevel.findMany(sel),
+    tx.hrEmployeeType.findMany(sel),
     tx.hrChannel.findMany(sel),
     tx.hrIndustry.findMany(sel),
     tx.hrScope.findMany(sel),
@@ -199,6 +201,7 @@ async function loadCatalogMaps(tx: Tx) {
     department: toMap(department),
     jobTitle: toMap(jobTitle),
     level: toMap(level),
+    employeeType: toMap(employeeType),
     channel: toMap(channel),
     industry: toMap(industry),
     scope: toMap(scope),
@@ -235,6 +238,7 @@ interface SnapshotInput {
   secondaryDepartmentIds: string[];
   jobTitleId: string | null;
   levelId: string | null;
+  employeeTypeId: string | null;
   managerId: string | null;
   secondaryManagerIds: string[];
 }
@@ -256,6 +260,7 @@ function mainSnapshot(
     secondaryDepartments: departmentNamesText(e.secondaryDepartmentIds, (id) => maps.department.get(id)?.name),
     jobTitle: name(maps.jobTitle, e.jobTitleId),
     level: name(maps.level, e.levelId),
+    employeeType: name(maps.employeeType, e.employeeTypeId),
     manager: e.managerId ? (people.get(e.managerId)?.fullName ?? null) : null,
     secondaryManagers:
       e.secondaryManagerIds
@@ -306,6 +311,7 @@ async function validateAndSave(tx: Tx, data: EmployeeSaveData, actorId: string, 
   }
   assertCatalogPick(maps.jobTitle, data.jobTitleId, current?.jobTitleId, "Chức danh");
   assertCatalogPick(maps.level, data.levelId, current?.levelId, "Cấp bậc");
+  assertCatalogPick(maps.employeeType, data.employeeTypeId, current?.employeeTypeId, "Loại nhân sự");
 
   // Quản lý: không phải chính mình, không vòng lặp, NV nghỉ việc không được chọn mới.
   const people = await tx.employee.findMany({ select: { id: true, fullName: true, status: true, managerId: true } });
@@ -410,6 +416,7 @@ async function validateAndSave(tx: Tx, data: EmployeeSaveData, actorId: string, 
     departmentId: data.departmentId,
     jobTitleId: data.jobTitleId,
     levelId: data.levelId,
+    employeeTypeId: data.employeeTypeId,
     managerId: data.managerId,
   };
   let id: string;

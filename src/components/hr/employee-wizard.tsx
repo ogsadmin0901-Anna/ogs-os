@@ -22,20 +22,26 @@ import {
   GENDERS,
   HR_MSG,
   isValidEmail,
+  jobTitleChoices,
   normalizeEmail,
   PERSONAL_FIELD_LABEL,
   type AssignmentRoleValue,
   type EmployeeStatusValue,
   type PersonalField,
 } from "@/lib/hr/hr-model";
+import { employeeTypeLabel, hrText, type HrLocale } from "@/lib/hr/hr-i18n";
 import type { CatalogOption, CatalogOptions, EmployeeFormValues, EmployeePickOption } from "@/lib/hr/queries";
 import { cn } from "@/lib/utils";
 
 // S3 — Thêm / sửa nhân viên (OGS-13): form 5 bước, đi lùi được, CHỈ ghi khi bấm "Lưu" ở bước cuối. Trùng mã / email báo ngay ở
 // bước 1 khi rời ô (server kiểm lại khi lưu). Mục danh mục đã ngừng và NV nghỉ việc không hiện trong ô chọn (trừ giá trị đang có).
+// Bước 2 (OGS-89): ô Chức danh chỉ hiện chức danh của phòng đang chọn, có lựa chọn "Xem tất cả chức danh"; thêm ô Loại nhân sự.
 
 const STEPS = ["Cơ bản", "Công việc", "Phân công kênh", "Cá nhân", "Tài khoản đăng nhập"] as const;
 const NONE = "";
+/** Lựa chọn đặc biệt trong ô Chức danh (không phải giá trị): bật / tắt "Xem tất cả chức danh". */
+const SHOW_ALL_TITLES = "__show_all_titles__";
+const ONLY_DEPARTMENT_TITLES = "__only_department_titles__";
 
 type Values = Omit<EmployeeFormValues, "id" | "accountUsername">;
 type FieldErrors = Partial<Record<"code" | "fullName" | "workEmail" | "password", string | null>>;
@@ -67,6 +73,7 @@ const emptyValues = (): Values => ({
   secondaryDepartmentIds: [],
   jobTitleId: NONE,
   levelId: NONE,
+  employeeTypeId: NONE,
   managerId: NONE,
   secondaryManagerIds: [],
   assignments: [],
@@ -74,14 +81,24 @@ const emptyValues = (): Values => ({
 });
 
 /** Ô chọn danh mục: mục đang dùng + mục đã ngừng nhưng hồ sơ đang giữ (ghi chú "ngừng sử dụng"). */
-function catalogSelectOptions(items: CatalogOption[], keep: string, noneLabel: string, tree = false): CustomSelectOption[] {
+function catalogSelectOptions(
+  items: CatalogOption[],
+  keep: string,
+  noneLabel: string,
+  tree = false,
+  labelOf: (name: string) => string = (name) => name,
+): CustomSelectOption[] {
   const visible = items.filter((i) => i.isActive || i.id === keep);
   const rows = tree
     ? flattenTree(visible.map((i) => ({ ...i, parentId: i.parentId ?? null })))
     : visible.map((i) => ({ ...i, depth: 0 }));
   return [
     { value: NONE, label: noneLabel },
-    ...rows.map((i) => ({ value: i.id, label: i.isActive ? i.name : `${i.name} (ngừng sử dụng)`, depth: i.depth || undefined })),
+    ...rows.map((i) => ({
+      value: i.id,
+      label: i.isActive ? labelOf(i.name) : `${labelOf(i.name)} (ngừng sử dụng)`,
+      depth: i.depth || undefined,
+    })),
   ];
 }
 
@@ -89,7 +106,7 @@ function catalogSelectOptions(items: CatalogOption[], keep: string, noneLabel: s
 function stepOfError(message: string): number {
   const step1: string[] = [HR_MSG.codeTaken, HR_MSG.codeRequired, HR_MSG.emailTaken, HR_MSG.emailRequired, HR_MSG.emailInvalid, HR_MSG.fullNameRequired];
   if (step1.includes(message) || message.startsWith("Ngày vào làm") || message.startsWith("Mã NV") || message.startsWith("Họ tên")) return 0;
-  if (/quản lý|báo cáo phụ|Phòng ban|Phòng kiêm nhiệm|Chức danh|Cấp bậc/i.test(message)) return 1;
+  if (/quản lý|báo cáo phụ|Phòng ban|Phòng kiêm nhiệm|Chức danh|Cấp bậc|Loại nhân sự/i.test(message)) return 1;
   if (/owner|Ô |Kênh|Ngành hàng|Scope|phân công|ô kênh/i.test(message)) return 2;
   if (/Mật khẩu|tài khoản|tên đăng nhập/i.test(message)) return 4;
   if (Object.values(PERSONAL_FIELD_LABEL).some((l) => message.includes(l)) || /CCCD|Giới tính|Email cá nhân|SĐT|người liên hệ|ngân hàng|Địa chỉ|Nơi cấp|Quan hệ/i.test(message)) return 3;
@@ -101,12 +118,16 @@ export function EmployeeWizard({
   catalogs,
   people,
   cellOwners,
+  locale = "vi",
 }: {
   initial: EmployeeFormValues | null;
   catalogs: CatalogOptions;
   people: EmployeePickOption[];
   cellOwners: { channelId: string; industryId: string; employeeId: string; fullName: string }[];
+  /** Ngôn ngữ của phần chữ mới OGS-89 (cookie ogs_locale). */
+  locale?: HrLocale;
 }) {
+  const t = useMemo(() => hrText(locale), [locale]);
   const router = useRouter();
   const employeeId = initial?.id ?? null;
   const [values, setValues] = useState<Values>(() => (initial ? { ...initial } : emptyValues()));
@@ -204,6 +225,68 @@ export function EmployeeWizard({
       .map((d) => ({ value: d.id, label: d.isActive ? d.name : `${d.name} (ngừng sử dụng)`, depth: d.depth || undefined }));
   }, [catalogs.department, initial?.secondaryDepartmentIds, values.departmentId, values.secondaryDepartmentIds]);
   const departmentName = (id: string) => catalogs.department.find((d) => d.id === id)?.name ?? "?";
+
+  // Chức danh (OGS-89): đã chọn phòng → chỉ chức danh của phòng + "Xem tất cả chức danh"; chưa chọn phòng / xem tất cả → mọi chức
+  // danh đang dùng, nhóm theo phòng (chức danh chưa gắn phòng ở nhóm cuối). Bấm "Xem tất cả" thì danh sách mở lại ngay.
+  const [showAllTitles, setShowAllTitles] = useState(false);
+  const [titleMenu, setTitleMenu] = useState({ key: 0, reopen: false });
+  const titlePick = useMemo(
+    () =>
+      jobTitleChoices(catalogs.jobTitle, {
+        departmentId: values.departmentId || null,
+        showAll: showAllTitles,
+        keepId: initial?.jobTitleId || null,
+        selectedId: values.jobTitleId || null,
+      }),
+    [catalogs.jobTitle, values.departmentId, values.jobTitleId, showAllTitles, initial?.jobTitleId],
+  );
+  const jobTitleOptions = useMemo<CustomSelectOption[]>(() => {
+    const label = (i: CatalogOption) => (i.isActive ? i.name : `${i.name} (ngừng sử dụng)`);
+    const none: CustomSelectOption = { value: NONE, label: "— Chưa chọn —" };
+    const nameOf = (id: string) => catalogs.department.find((d) => d.id === id)?.name ?? "?";
+    if (titlePick.filtered) {
+      return [
+        none,
+        ...titlePick.items.map((i) => ({ value: i.id, label: label(i) })),
+        {
+          value: SHOW_ALL_TITLES,
+          label: titlePick.hiddenCount > 0 ? t("showAllTitlesCount", { count: titlePick.hiddenCount }) : t("showAllTitles"),
+        },
+      ];
+    }
+    // Nhóm theo phòng, phòng theo thứ tự cây; chức danh chưa gắn phòng (hoặc phòng không còn) ở nhóm cuối.
+    const deptOrder = flattenTree(catalogs.department.map((d) => ({ ...d, parentId: d.parentId ?? null }))).map((d) => d.id);
+    const deptIndex = new Map(deptOrder.map((id, index) => [id, index]));
+    const groupOf = (i: CatalogOption) =>
+      i.departmentId && deptIndex.has(i.departmentId) ? nameOf(i.departmentId) : t("titleNoDepartmentGroup");
+    const rank = (i: CatalogOption) => (i.departmentId ? (deptIndex.get(i.departmentId) ?? Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER);
+    const sorted = titlePick.items
+      .map((item, index) => ({ item, index }))
+      .sort((a, b) => rank(a.item) - rank(b.item) || a.index - b.index)
+      .map((x) => x.item);
+    return [
+      none,
+      ...(values.departmentId ? [{ value: ONLY_DEPARTMENT_TITLES, label: t("onlyDepartmentTitles", { department: nameOf(values.departmentId) }) }] : []),
+      ...sorted.map((i) => ({ value: i.id, label: label(i), group: groupOf(i) })),
+    ];
+  }, [titlePick, catalogs.department, values.departmentId, t]);
+  const titleHint = !titlePick.filtered
+    ? values.departmentId
+      ? t("allTitlesHint")
+      : undefined
+    : titlePick.items.length === 0
+      ? t("noTitleInDepartment")
+      : t("departmentTitlesHint", { department: departmentName(values.departmentId) });
+
+  function pickJobTitle(value: string) {
+    if (value === SHOW_ALL_TITLES || value === ONLY_DEPARTMENT_TITLES) {
+      setShowAllTitles(value === SHOW_ALL_TITLES);
+      setTitleMenu((m) => ({ key: m.key + 1, reopen: true }));
+      return;
+    }
+    setTitleMenu((m) => (m.reopen ? { ...m, reopen: false } : m));
+    set("jobTitleId", value);
+  }
 
   // ---------- Bước 3: phân công ----------
 
@@ -368,6 +451,7 @@ export function EmployeeWizard({
             onChange={(v) => {
               // Đổi phòng chính sang 1 phòng đang kiêm nhiệm → bỏ phòng đó khỏi kiêm nhiệm.
               setValues((cur) => ({ ...cur, departmentId: v, secondaryDepartmentIds: cur.secondaryDepartmentIds.filter((id) => id !== v) }));
+              setShowAllTitles(false);
             }}
             options={catalogSelectOptions(catalogs.department, initial?.departmentId ?? NONE, "— Chưa chọn —", true)}
             alwaysSearchable
@@ -404,11 +488,16 @@ export function EmployeeWizard({
             />
           </div>
         </Field>
-        <Field label="Chức danh">
+        <Field label="Chức danh" hint={titleHint}>
           <CustomSelect
+            key={titleMenu.key}
+            defaultOpen={titleMenu.reopen}
+            onDismiss={() => setTitleMenu((m) => (m.reopen ? { ...m, reopen: false } : m))}
             value={values.jobTitleId}
-            onChange={(v) => set("jobTitleId", v)}
-            options={catalogSelectOptions(catalogs.jobTitle, initial?.jobTitleId ?? NONE, "— Chưa chọn —")}
+            onChange={pickJobTitle}
+            options={jobTitleOptions}
+            alwaysSearchable
+            emptyText="Không tìm thấy chức danh"
             aria-label="Chức danh"
           />
         </Field>
@@ -418,6 +507,16 @@ export function EmployeeWizard({
             onChange={(v) => set("levelId", v)}
             options={catalogSelectOptions(catalogs.level, initial?.levelId ?? NONE, "— Chưa chọn —")}
             aria-label="Cấp bậc"
+          />
+        </Field>
+        <Field label={t("employeeType")}>
+          <CustomSelect
+            value={values.employeeTypeId}
+            onChange={(v) => set("employeeTypeId", v)}
+            options={catalogSelectOptions(catalogs.employeeType, initial?.employeeTypeId ?? NONE, t("employeeTypeNone"), false, (name) =>
+              employeeTypeLabel(name, locale),
+            )}
+            aria-label={t("employeeType")}
           />
         </Field>
         <Field label="Quản lý trực tiếp" hint="Không chọn được cấp dưới của nhân viên này (vòng lặp)">

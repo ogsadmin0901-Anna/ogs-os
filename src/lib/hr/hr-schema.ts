@@ -97,6 +97,8 @@ export const employeeSaveSchema = z.object({
   secondaryDepartmentIds: z.array(requiredId).max(MAX_SECONDARY_DEPARTMENTS, `Tối đa ${MAX_SECONDARY_DEPARTMENTS} phòng kiêm nhiệm`).default([]),
   jobTitleId: optionalId,
   levelId: optionalId,
+  /** Loại nhân sự (OGS-89), không bắt buộc. */
+  employeeTypeId: optionalId,
   managerId: optionalId,
   secondaryManagerIds: z.array(requiredId).max(20, "Tối đa 20 báo cáo phụ"),
   assignments: z.array(assignmentSchema).max(100, "Tối đa 100 dòng phân công"),
@@ -138,5 +140,7 @@ export const catalogItemSchema = z.object({
   rank: z.number().int().min(-1000).max(1000).optional(),
   /** Phòng ban: Trưởng phòng (OGS-21) — null = bỏ trống, không gửi = giữ nguyên. */
   headEmployeeId: optionalId.optional(),
+  /** Chức danh: phòng ban (OGS-89) — null = chưa gắn phòng, không gửi = giữ nguyên. */
+  departmentId: optionalId.optional(),
 });
 export type CatalogItemInput = z.input<typeof catalogItemSchema>;
