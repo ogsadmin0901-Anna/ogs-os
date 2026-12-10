@@ -207,6 +207,7 @@ function DockedPanel({ dockKey, titleId, header, children }: { dockKey: string; 
       role="region"
       aria-labelledby={titleId}
       data-docked-panel
+      data-fab-avoid
       style={{ width }}
       className="relative flex h-full min-h-0 shrink-0 flex-col border-l border-[var(--os-line)] bg-white shadow-[-8px_0_24px_-16px_rgba(15,23,42,0.25)] animate-in slide-in-from-right duration-200"
     >

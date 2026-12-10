@@ -11,7 +11,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       position="bottom-right"
       closeButton
       gap={10}
-      offset={20}
+      // Đáy theo --os-toast-bottom (globals.css): ≥ 768px nằm trên nút Gửi phản hồi, không đè nhau (OGS-96).
+      offset={{ top: 20, right: 20, left: 20, bottom: "var(--os-toast-bottom, 20px)" }}
       visibleToasts={4}
       icons={{
         success: (

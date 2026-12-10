@@ -133,6 +133,24 @@ export function parsePanelWidth(raw: string | null): number {
   return Number.isFinite(n) && n > 0 ? n : PANEL_DEFAULT_WIDTH;
 }
 
+// ---------- Nút nổi Gửi phản hồi (máy tính ≥ 768px — OGS-96) ----------
+
+/** Nút tròn cách mép phải / dưới màn hình (px) — khớp `bottom-6 right-6` cũ. */
+export const FAB_EDGE = 24;
+/** Đường kính nút (h-12). Toast đặt trên nút: --os-toast-bottom (globals.css) = FAB_EDGE + FAB_SIZE + 16px. */
+export const FAB_SIZE = 48;
+/** Thuộc tính đánh dấu ngăn / panel sát mép phải mà nút nổi phải né (panel chi tiết ghim, ngăn chi tiết feedback…). */
+export const FAB_AVOID_ATTR = "data-fab-avoid";
+
+/**
+ * Khoảng cách mép phải của nút nổi: không có ngăn nào sát mép phải đang mở → 24px như cũ; có → dời sang trái, ra ngoài mép ngăn
+ * rộng nhất (cách 24px). Ngăn ẩn (rộng 0) bỏ qua.
+ */
+export function feedbackFabRight(avoidWidths: readonly number[]): number {
+  const widest = avoidWidths.reduce((max, w) => (Number.isFinite(w) && w > max ? w : max), 0);
+  return Math.round(widest) + FAB_EDGE;
+}
+
 // ---------- Bảng: sắp xếp, cột hiển thị ----------
 
 export type SortDir = "asc" | "desc";

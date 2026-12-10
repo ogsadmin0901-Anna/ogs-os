@@ -46,8 +46,10 @@ function StaticBanner({ eyebrow, title }: { eyebrow: string; title: string }) {
 const FULL_WIDTH = /^\/spaces\/[^/]+\/feedback\/?$/;
 
 // Lề: điện thoại chừa đáy cho nút tạo nhanh tròn nổi (56px + 16px) để nút không đè nội dung cuối trang (OGS-74).
+// Máy tính / tablet (≥ 768px): chừa đáy 48px để nút Gửi phản hồi nổi (cao 72px tính từ đáy) không che thao tác ở hàng cuối khi
+// cuộn hết trang (OGS-96).
 // Chiều rộng tối đa --os-content-max (globals.css): màn ≥ 1600px nội dung không dàn trải hết ngang.
-const PAD = "px-4 pt-3 pb-24 md:px-6 md:pb-0";
+const PAD = "px-4 pt-3 pb-24 md:px-6 md:pb-12";
 
 /**
  * Vùng nội dung của khung (Mockup V3 — OGS-71): nền xám xanh, lề 24px, breadcrumb "OGS OS › …" cách header 12px, banner xanh

@@ -464,6 +464,17 @@
   --os-content-max: 1480px;
 }
 
+/* Toast (Sonner, góc phải dưới) — OGS-96: từ 768px có nút tròn Gửi phản hồi (cách đáy 24px, cao 48px) → toast nằm trên nút,
+   cách 16px. Dưới 768px nút ẩn, toast giữ như cũ. Hằng FAB_EDGE / FAB_SIZE: src/lib/app-shell/shell-ux-model.ts. */
+:root {
+  --os-toast-bottom: 20px;
+}
+@media (min-width: 768px) {
+  :root {
+    --os-toast-bottom: 88px;
+  }
+}
+
 @theme inline {
   --color-os-dark: var(--os-dark);
   --color-os-dark-active: var(--os-dark-active);

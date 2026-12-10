@@ -1,9 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  FAB_EDGE,
+  FAB_SIZE,
   PANEL_DEFAULT_WIDTH,
   PANEL_MIN_WIDTH,
   clampPanelWidth,
+  feedbackFabRight,
   isTypingTarget,
   mobileTabs,
   nextRowIndex,
@@ -141,4 +144,20 @@ test("pullDistance: kéo lên → 0; giảm lực 1/2; tối đa 96px", () => {
   assert.equal(pullDistance(-20), 0);
   assert.equal(pullDistance(100), 50);
   assert.equal(pullDistance(1000), 96);
+});
+
+test("feedbackFabRight (OGS-96): không có ngăn → 24px; có ngăn ghim → ra ngoài mép ngăn rộng nhất", () => {
+  assert.equal(feedbackFabRight([]), FAB_EDGE);
+  assert.equal(feedbackFabRight([0]), FAB_EDGE);
+  assert.equal(feedbackFabRight([480]), 504);
+  assert.equal(feedbackFabRight([440, 640.4]), 664);
+  assert.equal(feedbackFabRight([Number.NaN, 360]), 384);
+});
+
+test("toast nằm trên nút nổi, cách ≥ 12px (--os-toast-bottom trong globals.css)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+  const m = css.match(/@media \(min-width: 768px\)\s*\{\s*:root\s*\{\s*--os-toast-bottom:\s*(\d+)px/);
+  assert.ok(m, "thiếu --os-toast-bottom cho ≥ 768px");
+  assert.ok(Number(m[1]) - (FAB_EDGE + FAB_SIZE) >= 12);
 });

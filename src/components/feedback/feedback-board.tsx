@@ -766,6 +766,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
         <Portal>
         <aside
           aria-label="Feedback detail"
+          data-fab-avoid
           className={`fixed bottom-0 right-0 top-14 z-30 flex w-full flex-col border-l border-slate-200 bg-white shadow-[-12px_0_32px_-16px_rgba(15,23,42,0.25)] ${DRAWER_W}`}
         >
           <div className="flex shrink-0 items-center justify-between gap-3 px-8 pb-2 pt-5">

@@ -8,6 +8,7 @@ import { CustomSelect } from "@/components/custom-select";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { actionErrorMessage } from "@/lib/action-error";
 import { FEEDBACK_UPLOAD_TARGET, hasRichContent } from "@/lib/rich-media";
+import { FAB_AVOID_ATTR, FAB_EDGE, feedbackFabRight } from "@/lib/app-shell/shell-ux-model";
 
 export const OPEN_FEEDBACK_EVENT = "open-feedback-widget";
 
@@ -41,13 +42,15 @@ interface FeedbackFormPanelProps {
   products?: { id: string; name: string }[];
   /** Có → feedback mới tự gắn dự án này (nút Add ở tab Discovery của trang dự án — EXC-1563). */
   projectId?: string;
+  /** Khung mở từ nút góc màn hình: cách mép phải bằng nút (nút dời sang trái khi có panel ghim — OGS-96). */
+  cornerRight?: number;
 }
 
 /**
  * Khung nhập feedback (loại — chỉ nút Add, tiêu đề, mô tả có định dạng + dán ảnh). Mỗi nơi dùng một bản riêng, mỗi bản ghi vào space của
  * nó. Ảnh tải lên ngay khi dán / kéo thả (/api/upload-feedback); còn ảnh đang tải → khoá nút Gửi.
  */
-export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "Gửi phản hồi", successMessage = "Đã gửi feedback, cảm ơn bạn!", products, projectId }: FeedbackFormPanelProps) {
+export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "Gửi phản hồi", successMessage = "Đã gửi feedback, cảm ơn bạn!", products, projectId, cornerRight = FAB_EDGE }: FeedbackFormPanelProps) {
   const [type, setType] = useState<FeedbackType>("US");
   const [title, setTitle] = useState("");
   const [titleError, setTitleError] = useState(false);
@@ -108,6 +111,7 @@ export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "G�
             ? "left-1/2 top-1/2 max-h-[calc(100vh-3rem)] -translate-x-1/2 -translate-y-1/2"
             : "bottom-20 right-6 max-h-[calc(100vh-7rem)]"
         }`}
+        style={spaceId || cornerRight === FAB_EDGE ? undefined : { right: cornerRight, maxWidth: `calc(100vw - ${cornerRight + FAB_EDGE}px)` }}
       >
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <span className="text-[16px] font-semibold text-slate-900">{heading}</span>
@@ -203,9 +207,43 @@ export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "G�
   );
 }
 
+/**
+ * Khoảng cách mép phải của nút nổi (OGS-96): panel chi tiết ghim bên phải / ngăn sát mép phải đang mở (đánh dấu FAB_AVOID_ATTR) → dời
+ * nút sang trái, ra ngoài mép ngăn (menu máy tính chưa có mục Gửi phản hồi nên không ẩn nút). Theo dõi ngăn mở / đóng / kéo đổi rộng.
+ */
+function useFabRight(): number {
+  const [right, setRight] = useState(FAB_EDGE);
+  useEffect(() => {
+    let watched: HTMLElement[] = [];
+    // offsetWidth không tính transform → không lệch lúc ngăn đang trượt vào.
+    const measure = () => setRight(feedbackFabRight(watched.map((el) => el.offsetWidth)));
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    const sync = () => {
+      const now = Array.from(document.querySelectorAll<HTMLElement>(`[${FAB_AVOID_ATTR}]`));
+      if (now.length !== watched.length || now.some((el, i) => el !== watched[i])) {
+        watched.forEach((el) => resize?.unobserve(el));
+        now.forEach((el) => resize?.observe(el));
+        watched = now;
+      }
+      measure();
+    };
+    sync();
+    const mutations = new MutationObserver(sync);
+    mutations.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      mutations.disconnect();
+      resize?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+  return right;
+}
+
 /** Nút chat góc màn hình — phản hồi luôn vào Discovery của dự án nhận phản hồi (FEEDBACK_PROJECT_ID — OGS-8), loại User Story. */
 export function FeedbackWidget() {
   const [open, setOpen] = useState(false);
+  const right = useFabRight();
 
   useEffect(() => {
     const onOpen = () => setOpen(true);
@@ -218,6 +256,7 @@ export function FeedbackWidget() {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label="Gửi feedback"
+        style={right === FAB_EDGE ? undefined : { right }}
         // Điện thoại (OGS-74): ẩn — góc phải dưới là nút tạo nhanh; mở góp ý từ mục "Thêm" của thanh đáy (OPEN_FEEDBACK_EVENT).
         className="no-print fixed bottom-6 right-6 z-50 hidden h-12 w-12 items-center justify-center rounded-full bg-blue-600 md:flex text-white shadow-lg transition-all hover:scale-105 hover:bg-blue-700 active:scale-95"
       >
@@ -225,7 +264,7 @@ export function FeedbackWidget() {
           <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
         </svg>
       </button>
-      <FeedbackFormPanel open={open} onClose={() => setOpen(false)} />
+      <FeedbackFormPanel open={open} onClose={() => setOpen(false)} cornerRight={right} />
     </>
   );
 }
