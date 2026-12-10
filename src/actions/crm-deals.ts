@@ -14,6 +14,7 @@ import { dealOutcome } from "@/lib/crm/deal-outcome";
 import {
   dealAgeDays,
   findSameNameProject,
+  sortDealStages,
   type DealChannel,
   type DealStatus,
   type HandoverValues,
@@ -156,7 +157,7 @@ export async function getCustomerDealTab(spaceId: string, customerId: string): P
   });
   return {
     deals,
-    stages: stages.map((s) => ({ id: s.id, name: s.name, color: s.color, status: dealOutcome("TODO", s.name, s.phase) })),
+    stages: sortDealStages(stages).map((s) => ({ id: s.id, name: s.name, color: s.color, status: dealOutcome("TODO", s.name, s.phase) })),
     serviceCategories: categories,
     leadSources: sources,
     customerCode: customer.code,

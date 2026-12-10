@@ -666,7 +666,7 @@ function ProjectListView({ data, sync }: { data: ProjectListData; sync: ListSync
             {mineEmpty ? (
               <MineEmpty onShowAll={() => setQuery({ ...query, pic: [] })} />
             ) : shown.length === 0 ? (
-              <ScreenNoResults title="Không có dự án khớp bộ lọc" onClear={clearFilters} />
+              <ScreenNoResults hint="Không có dự án nào khớp bộ lọc." onClear={clearFilters} />
             ) : (
               <ProjectGroups projects={shown} groupBy={query.groupBy} people={data.assignees} openAll={openAll} today={today} />
             )}

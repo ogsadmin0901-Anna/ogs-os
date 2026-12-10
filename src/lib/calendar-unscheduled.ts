@@ -1,4 +1,5 @@
 import { addDays, vnYmd, type Ymd } from "@/lib/calendar-time";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 // "Chưa xếp lịch" (owner 2026-10-28: "US hay Task nào chưa sắp xếp fill vào calendar sẽ có báo hiệu") — quy tắc THUẦN,
 // dùng chung cho Lịch cá nhân (chip hạn chót, panel "Việc cần làm", bộ đếm trên thanh công cụ) và tab "Công việc tuần".
@@ -134,8 +135,8 @@ export interface WeekTaskLike {
   reasons: readonly string[];
 }
 
-/** Xong theo cách tab Công việc tuần hiểu (DONE hoặc đạt 100%). */
-const isWeekTaskDone = (task: Pick<WeekTaskLike, "status" | "progress">) => task.status === "DONE" || task.progress >= 100;
+/** Xong theo cách tab Công việc tuần hiểu (Xong / Hủy hoặc đạt 100%) — việc Hủy không còn phải lên lịch (OGS-84). */
+const isWeekTaskDone = (task: Pick<WeekTaskLike, "status" | "progress">) => isClosedStatus(task.status) || task.progress >= 100;
 
 /** Kế hoạch tuần từ danh sách Công việc tuần: chưa xong + có mặt vì hạn chót trong tuần / sprint đang chạy. */
 export function planFromWeekTasks(tasks: readonly WeekTaskLike[]): PlanTaskRef[] {

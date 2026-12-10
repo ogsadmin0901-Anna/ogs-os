@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { quickCreateExtraShape } from "@/lib/quick-create-extra";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
@@ -1247,6 +1248,8 @@ const taskSchema = z.strictObject({
   typeId: idSchema.nullish(),
   assigneeId: idSchema.nullish(),
   deadline: ymdSchema.nullish(),
+  // OGS-84 — mục "Thêm thông tin" như hộp Tạo nhanh; createWorkItem kiểm giá trị (trạng thái + PIC / lý do, link, thành viên).
+  ...quickCreateExtraShape,
 });
 
 /** Thêm 1 việc (con trực tiếp của Epic nhóm, sản phẩm của dự án) qua createWorkItem — kiểm quyền tạo / người được giao ở đó. */
@@ -1273,6 +1276,16 @@ export async function addProjectTask(input: AddProjectTaskInput): Promise<{ id: 
     assigneeId: data.assigneeId ?? undefined,
     deadline: data.deadline ?? undefined,
     productId: project.productId ?? undefined,
+    status: data.status,
+    priority: data.priority,
+    estimate: data.estimate,
+    collaboratorIds: data.collaboratorIds,
+    reviewerId: data.reviewerId,
+    inputLinks: data.inputLinks,
+    resultLinks: data.resultLinks,
+    blockedReason: data.blockedReason,
+    remindUserIds: data.remindUserIds,
+    remindAt: data.remindAt || undefined,
   });
   changed(project.spaceId, true);
   return { id: item.id };

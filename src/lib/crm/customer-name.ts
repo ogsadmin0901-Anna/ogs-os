@@ -39,3 +39,17 @@ export function findDuplicateName<T extends NamedCustomer>(name: string, list: I
 export function nameKeyChanged(before: string, after: string): boolean {
   return normalizeCustomerName(before) !== normalizeCustomerName(after);
 }
+
+/** Độ dài tối đa cột normalizedName (VarChar(200)). */
+export const NORMALIZED_NAME_MAX = 200;
+
+/**
+ * Tên chuẩn hoá cần ghi lại cho 1 khách cũ (script scripts/backfill-customer-normalized-name.ts — OGS-84): DB locale C làm lower()
+ * của Postgres không hạ chữ hoa tiếng Việt ("CÔNG TY" → "cÔng ty") nên khác normalizeCustomerName. Trả null khi không cần ghi:
+ * tên rỗng (bỏ qua) hoặc đã đúng (chạy lại nhiều lần không ghi gì thêm).
+ */
+export function normalizedNameFix(row: { name: string; normalizedName: string }): string | null {
+  const next = normalizeCustomerName(row.name).slice(0, NORMALIZED_NAME_MAX);
+  if (!next) return null;
+  return next === row.normalizedName ? null : next;
+}

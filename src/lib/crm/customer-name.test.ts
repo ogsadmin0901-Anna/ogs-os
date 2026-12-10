@@ -1,7 +1,7 @@
 // node:test — chạy: node --import tsx --test src/lib/crm/customer-name.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { duplicateNameMessage, findDuplicateName, nameKeyChanged, normalizeCustomerName } from "@/lib/crm/customer-name";
+import { duplicateNameMessage, findDuplicateName, nameKeyChanged, normalizeCustomerName, normalizedNameFix } from "@/lib/crm/customer-name";
 
 test("chuẩn hoá tên: cắt khoảng trắng đầu / cuối, gộp khoảng trắng, chữ thường, giữ dấu", () => {
   assert.equal(normalizeCustomerName("  công ty   abc "), "công ty abc");
@@ -24,4 +24,15 @@ test("AC2: đã có \"Công ty ABC\" → \"  công ty   abc \" bị báo trùng 
 test("đổi tên chỉ khác hoa thường / khoảng trắng của chính mình → không kiểm trùng", () => {
   assert.equal(nameKeyChanged("Công ty ABC", " công TY  abc"), false);
   assert.equal(nameKeyChanged("Công ty ABC", "Công ty XYZ"), true);
+});
+
+test("normalizedNameFix: sửa tên chuẩn hoá lower() locale C để lại chữ hoa tiếng Việt; đã đúng / tên rỗng → bỏ qua (OGS-84)", () => {
+  assert.equal(normalizedNameFix({ name: "CÔNG TY ABC", normalizedName: "cÔng ty abc" }), "công ty abc");
+  assert.equal(normalizedNameFix({ name: "Công ty  ABC ", normalizedName: "" }), "công ty abc");
+  assert.equal(normalizedNameFix({ name: "Công ty ABC", normalizedName: "công ty abc" }), null);
+  assert.equal(normalizedNameFix({ name: "   ", normalizedName: "" }), null);
+  // Chạy lại sau khi đã ghi → không còn gì để sửa.
+  const fixed = normalizedNameFix({ name: "ĐẠI LÝ Ánh Dương", normalizedName: "ĐẠi lÝ Ánh dương" });
+  assert.equal(fixed, "đại lý ánh dương");
+  assert.equal(normalizedNameFix({ name: "ĐẠI LÝ Ánh Dương", normalizedName: fixed! }), null);
 });

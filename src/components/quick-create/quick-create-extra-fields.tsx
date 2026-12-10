@@ -1,35 +1,18 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { CustomSelect } from "@/components/custom-select";
 import { PeopleMultiField } from "@/components/spaces/task-fields/people-multi-field";
 import { LinksField } from "@/components/spaces/task-fields/links-field";
 import { STATUS_DOT, STATUS_OPTIONS } from "@/lib/work-item-status";
 import { BLOCKED_REASON_MAX } from "@/lib/work-item-status-model";
+import type { QuickCreateExtra } from "@/lib/quick-create-extra";
 import { cn } from "@/lib/utils";
 
 // Mục "Thêm thông tin" của hộp Tạo nhanh (OGS-35): trạng thái (Bị chặn → ô lý do bắt buộc), ưu tiên, hạn, giờ công dự kiến,
 // người phối hợp, người duyệt, link đầu vào / kết quả, nhắc ai / lúc nào (GMT+7). Máy chủ kiểm lại mọi điều kiện (createWorkItem).
 
-export interface QuickCreateExtra {
-  status: string;
-  priority: string;
-  deadline: string;
-  estimate: string;
-  collaboratorIds: string[];
-  reviewerId: string;
-  inputLinks: string[];
-  resultLinks: string[];
-  blockedReason: string;
-  remindUserIds: string[];
-  /** "YYYY-MM-DDTHH:mm" giờ VN. */
-  remindAt: string;
-}
-
-export const EMPTY_QUICK_CREATE_EXTRA: QuickCreateExtra = {
-  status: "TODO", priority: "MEDIUM", deadline: "", estimate: "", collaboratorIds: [], reviewerId: "",
-  inputLinks: [], resultLinks: [], blockedReason: "", remindUserIds: [], remindAt: "",
-};
+export { EMPTY_QUICK_CREATE_EXTRA, quickCreateExtraBlocked, type QuickCreateExtra } from "@/lib/quick-create-extra";
 
 const PRIORITY_OPTIONS = [
   { value: "CRITICAL", label: "Khẩn cấp" },
@@ -41,11 +24,6 @@ const PRIORITY_OPTIONS = [
 const INPUT =
   "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60";
 const LABEL = "mb-1.5 block text-[13px] font-semibold text-slate-900";
-
-/** Bị chặn mà chưa nhập lý do → chưa cho bấm Tạo. */
-export function quickCreateExtraBlocked(extra: QuickCreateExtra): boolean {
-  return extra.status === "BLOCKED" && !extra.blockedReason.trim();
-}
 
 export function QuickCreateExtraFields({ value, onChange, members, disabled, hideDeadline = false }: {
   value: QuickCreateExtra;
@@ -133,6 +111,34 @@ export function QuickCreateExtraFields({ value, onChange, members, disabled, hid
           <input id={ids.remindAt} type="datetime-local" value={value.remindAt} onChange={(e) => set("remindAt", e.target.value)} disabled={disabled} className={INPUT} />
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Khối gập "Thêm thông tin" (OGS-84) cho ô tạo nhanh ở Backlog / dự án — cùng các ô với hộp Tạo nhanh. Mặc định đóng để ô tạo nhanh
+ * vẫn gọn; mở ra thì nhập được trạng thái, người duyệt, link, hạn, giờ công… ngay lúc tạo.
+ */
+export function QuickCreateExtraSection({ className, ...fields }: Parameters<typeof QuickCreateExtraFields>[0] & { className?: string }) {
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
+  return (
+    <div className={cn("rounded-lg border border-slate-200 bg-white", className)}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls={bodyId}
+        className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-50"
+      >
+        <span>Thêm thông tin (trạng thái, ưu tiên, {fields.hideDeadline ? "" : "hạn, "}người duyệt, link, nhắc việc)</span>
+        <span aria-hidden className="text-slate-400">{open ? "−" : "+"}</span>
+      </button>
+      {open && (
+        <div id={bodyId} className="border-t border-slate-100 px-3 py-3">
+          <QuickCreateExtraFields {...fields} />
+        </div>
+      )}
     </div>
   );
 }

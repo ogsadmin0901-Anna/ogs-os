@@ -14,6 +14,7 @@ import {
   LOSS_REASON_REQUIRED,
   measureRangeError,
   normalizeProjectName,
+  sortDealStages,
   stagePhaseError,
   statusOfPhase,
 } from "@/lib/crm/deal-model";
@@ -127,4 +128,20 @@ test("báo trước trường dự án bị ghi đè", () => {
   const deal = { nmvTarget: 1, approvedBudget: null, currency: "VND", measureFrom: "2027-01-01", measureTo: null };
   assert.deepEqual(handoverOverwrites({ nmvTarget: 9, approvedBudget: 9, measureFrom: "2026-01-01", measureTo: null }, deal), ["NMV target", "Kỳ đo"]);
   assert.deepEqual(handoverOverwrites({ nmvTarget: null, approvedBudget: null, measureFrom: null, measureTo: null }, deal), []);
+});
+
+test("OGS-84: kanban deal 7 cột theo đặc tả 10.3, Pending → Open, Cancel → Lost", () => {
+  assert.deepEqual(
+    DEAL_PIPELINE_STAGES.map((s) => s.name),
+    ["Pitching", "Dealing contract", "Sign off", "Active", "Inactive/ Closed", "Pending", "Cancel"],
+  );
+  assert.equal(dealOutcome("TODO", "Pending", "QUALIFIED"), "OPEN");
+  assert.equal(dealOutcome("TODO", "Cancel", "LOST"), "LOST");
+  // Thứ tự cũ trong DB (Pending đứng thứ 3) + stage tự thêm → sắp lại, stage tự thêm ra sau, không đổi mảng gốc.
+  const db = ["Pitching", "Dealing contract", "Pending", "Stage riêng", "Sign off", "Active", "inactive /closed", "Cancel"].map((name) => ({ name }));
+  assert.deepEqual(
+    sortDealStages(db).map((s) => s.name),
+    ["Pitching", "Dealing contract", "Sign off", "Active", "inactive /closed", "Pending", "Cancel", "Stage riêng"],
+  );
+  assert.equal(db[2].name, "Pending");
 });

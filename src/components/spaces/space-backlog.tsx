@@ -35,7 +35,9 @@ import { openSprints } from "@/lib/backlog-sections";
 import { agentsLast, withAgentFlags } from "@/lib/people-options";
 import { managerIdForCreate, NewItemManagerPicker } from "@/components/spaces/work-item-manager-field";
 import { usesManager } from "@/lib/work-item-manager-model";
-import { WORK_ITEM_STATUSES, statusBadge, statusLabel } from "@/lib/work-item-status";
+import { WORK_ITEM_STATUSES, isClosedStatus, statusBadge, statusLabel } from "@/lib/work-item-status";
+import { QuickCreateExtraSection } from "@/components/quick-create/quick-create-extra-fields";
+import { EMPTY_QUICK_CREATE_EXTRA, quickCreateExtraBlocked, quickCreateExtraInput, type QuickCreateExtra } from "@/lib/quick-create-extra";
 
 interface WorkItemType { id: string; name: string; icon: string; color: string }
 interface Story extends ItemOwners {
@@ -131,6 +133,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   const [createTypeId, setCreateTypeId] = useState<string>(workItemTypes[0]?.id ?? "");
   // Người phụ trách của việc tạo nhanh (chưa giao ai → mặc định người tạo). undefined = chưa đụng → server tự điền.
   const [createManager, setCreateManager] = useState<string | undefined>(undefined);
+  // Mục "Thêm thông tin" của ô tạo nhanh (OGS-84) — cùng các ô với hộp Tạo nhanh.
+  const [createExtra, setCreateExtra] = useState<QuickCreateExtra>(EMPTY_QUICK_CREATE_EXTRA);
   const createUsesManager = stages.length === 0 && usesManager(workItemTypes.find((t) => t.id === createTypeId)?.name);
   const [creating, setCreating] = useState(false);
 
@@ -377,7 +381,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   }, [draggingId, dropTarget, workItems, selectedIds, router]);
 
   async function handleCreate(sectionId: string | null) {
-    if (!createTitle.trim()) return;
+    if (!createTitle.trim() || quickCreateExtraBlocked(createExtra)) return;
     setCreating(true);
     try {
       // CRM: mục "stage-<id>" / "stage-null" → stageId; loại mặc định = Deal (nếu có).
@@ -401,8 +405,9 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
         // Đang lọc đúng 1 sản phẩm → việc mới gắn sản phẩm đó (không thì vừa tạo đã bị bộ lọc ẩn).
         productId: filters.products.length === 1 && filters.products[0] !== NO_PRODUCT ? filters.products[0] : undefined,
         ...(createUsesManager && createManager !== undefined && { managerId: managerIdForCreate(createManager) }),
+        ...quickCreateExtraInput(createExtra),
       });
-      setCreateTitle(""); setCreateManager(undefined); setCreateSection(null); toast.success("Created"); router.refresh();
+      setCreateTitle(""); setCreateManager(undefined); setCreateExtra(EMPTY_QUICK_CREATE_EXTRA); setCreateSection(null); toast.success("Created"); router.refresh();
     } catch (err) { toastActionError(err); }
     finally { setCreating(false); }
   }
@@ -671,9 +676,13 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
                     <NewItemManagerPicker value={createManager} defaultId={currentUserId} onChange={setCreateManager} members={members} />
                   )}
                 </div>
+                <QuickCreateExtraSection className="mt-2" value={createExtra} onChange={setCreateExtra} members={members} disabled={creating} />
+                {createExtra.status === "BLOCKED" && !createExtra.blockedReason.trim() ? (
+                  <p className="mt-1.5 text-[11px] text-amber-700">Trạng thái Bị chặn cần lý do — nhập lý do rồi bấm Enter ở ô tên việc để tạo.</p>
+                ) : null}
               </form>
             ) : canCreateItems && (
-              <button onClick={() => { setCreateSection(sectionId); setCreateTitle(""); setCreateTypeId(workItemTypes[0]?.id ?? ""); }}
+              <button onClick={() => { setCreateSection(sectionId); setCreateTitle(""); setCreateExtra(EMPTY_QUICK_CREATE_EXTRA); setCreateTypeId(workItemTypes[0]?.id ?? ""); }}
                 className="flex w-full items-center gap-2 border-t border-dashed border-slate-200 px-4 py-2.5 text-[12px] font-medium text-slate-400 hover:bg-blue-50/40 hover:text-blue-600 transition-colors">
                 <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
                 Create
@@ -866,11 +875,11 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
           prev.workItems += 1;
           prev.subtasks += s._count.subtasks;
           prev.totalEst += s.estimate ?? 0;
-          if (s.status !== "DONE") prev.remainEst += s.estimate ?? 0;
+          if (!isClosedStatus(s.status)) prev.remainEst += s.estimate ?? 0;
           if (includeSubtasks) {
             for (const sub of s.subtasks) {
               prev.totalEst += sub.estimate ?? 0;
-              if (sub.status !== "DONE") prev.remainEst += sub.estimate ?? 0;
+              if (!isClosedStatus(sub.status)) prev.remainEst += sub.estimate ?? 0;
             }
           }
           assigneeMap.set(aId, prev);

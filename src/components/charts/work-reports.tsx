@@ -51,6 +51,8 @@ export async function WorkReports({
     const d = new Date(today.getTime() - i * 86400000);
     const counts: Record<string, number> = { TODO: 0, IN_PROGRESS: 0, DONE: 0 };
     for (const w of workItems) {
+      // Việc Hủy không thuộc dòng chảy công việc — không tính là To Do (OGS-84).
+      if (w.status === "CANCELLED") continue;
       const created = new Date(w.createdAt);
       if (created <= d) {
         const status = w.status === "DONE" ? "DONE" : w.status === "IN_PROGRESS" ? "IN_PROGRESS" : "TODO";

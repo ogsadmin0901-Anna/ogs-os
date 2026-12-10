@@ -25,6 +25,7 @@ import {
 } from "@/lib/authz";
 import { readableQmsWhere } from "@/lib/qms-access";
 import { IN_DELIVERY } from "@/lib/intake";
+import { statusGateErrorOf } from "@/lib/work-item-status-gate";
 
 // Bug QMS (model Bug, khác work item loại Bug). Đọc (readableQmsWhere): bug thuộc space → thành viên space đó / ADMIN;
 // bug không thuộc space nào → mọi người đã đăng nhập (tracker QMS dùng chung).
@@ -35,6 +36,38 @@ import { IN_DELIVERY } from "@/lib/intake";
 
 const BUG_NOT_FOUND = "Bug không tồn tại";
 const BUG_LEAVE_SPACE = "Không thể đưa bug ra khỏi space — chỉ chuyển được sang space khác";
+
+const STORY_STATUS_OF_BUG: Record<string, "TODO" | "IN_PROGRESS" | "DONE"> = { NEW: "TODO", IN_PROGRESS: "IN_PROGRESS", RESOLVED: "DONE" };
+
+/**
+ * Đổi trạng thái việc liên kết theo bug. Đi qua bước kiểm trạng thái như mọi đường đổi khác (OGS-84 — PIC, minh chứng…):
+ * việc không đạt → giữ nguyên trạng thái việc, ghi log; bug vẫn lưu / đóng bình thường.
+ */
+async function syncLinkedItemStatus(workItemId: string, bugStatus: string, bugId: string): Promise<void> {
+  const storyStatus = STORY_STATUS_OF_BUG[bugStatus];
+  if (!storyStatus) return;
+  const row = await db.workItem.findUnique({
+    where: { id: workItemId },
+    select: { id: true, status: true, assigneeId: true, blockedReason: true, typeId: true, resultLinks: true },
+  });
+  if (!row || row.status === storyStatus) return;
+  const gateError = await statusGateErrorOf({
+    workItemId: row.id,
+    status: storyStatus,
+    assigneeId: row.assigneeId,
+    blockedReason: row.blockedReason,
+    typeId: row.typeId,
+    resultLinks: row.resultLinks,
+    statusChanged: true,
+  });
+  if (gateError) {
+    console.warn(`[bugs] Bug ${bugId} → ${bugStatus}: không đổi việc liên kết ${row.id} sang ${storyStatus} — ${gateError}`);
+    return;
+  }
+  // Discovery: item chưa quyết định làm không đổi trạng thái theo bug (thực tế không xảy ra — có Bug liên kết thì
+  // không đưa về Discovery được).
+  await db.workItem.updateMany({ where: { id: row.id, ...IN_DELIVERY }, data: { status: storyStatus } });
+}
 
 /** Id bug nếu người gọi xem được, ngược lại null (đọc: trả rỗng / null thay vì báo lỗi). */
 async function readableBugId(session: AuthSession, bugId: unknown): Promise<string | null> {
@@ -228,17 +261,6 @@ export async function updateBug(id: string, data: Record<string, unknown>) {
     }
   }
 
-  // Sync linked story status when bug status changes (quyền sửa work item đã kiểm ở trên).
-  if (linkedItem && validated.status) {
-    const storyStatusMap: Record<string, "TODO" | "IN_PROGRESS" | "DONE"> = { NEW: "TODO", IN_PROGRESS: "IN_PROGRESS", RESOLVED: "DONE" };
-    const storyStatus = storyStatusMap[validated.status];
-    // Discovery: item chưa quyết định làm không đổi trạng thái theo bug (thực tế không xảy ra — có Bug liên kết thì
-    // không đưa về Discovery được).
-    if (storyStatus) {
-      await db.workItem.updateMany({ where: { id: linkedItem.id, ...IN_DELIVERY }, data: { status: storyStatus } });
-    }
-  }
-
   // Sync assignee — chỉ khi người được giao là thành viên space của work item (hoặc ADMIN); không thì giữ nguyên
   // người được giao của work item (tracker bug toàn công ty có thể giao cho người ngoài space).
   if (linkedItem && validated.assigneeId !== undefined) {
@@ -246,6 +268,10 @@ export async function updateBug(id: string, data: Record<string, unknown>) {
     const canAssign = !assigneeId || (linkedItem.spaceId !== null && (await userHasPermission(assigneeId, linkedItem.spaceId, "read")));
     if (canAssign) await db.workItem.update({ where: { id: linkedItem.id }, data: { assigneeId } });
   }
+
+  // Sync linked story status when bug status changes (quyền sửa work item đã kiểm ở trên). Chạy SAU đồng bộ người được giao để
+  // bước kiểm thấy PIC mới.
+  if (linkedItem && validated.status) await syncLinkedItemStatus(linkedItem.id, validated.status, id);
 
   revalidatePath("/bugs");
   revalidatePath(`/bugs/${id}`);

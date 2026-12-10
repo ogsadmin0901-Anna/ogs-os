@@ -3,6 +3,7 @@
 
 import { MobileApiError } from "@/lib/mobile/api-error";
 import type { MobileChecklistItem, MobileProgress, WorkItemStatus } from "@/lib/mobile/work-item-model";
+import { toMobileStatus, toMobileStatusDetail, type MobileStatusDetail } from "@/lib/mobile/status-model";
 import type { CalendarTaskDetail } from "@/lib/time-block-types";
 import { panelProgress } from "@/lib/work-week/panel-progress";
 
@@ -15,6 +16,8 @@ export type MobileCalendarTask = {
   key: string | null;
   title: string;
   status: WorkItemStatus;
+  /** Đủ 6 trạng thái (Cần làm · Đang làm · Chờ duyệt · Xong · Bị chặn · Hủy). */
+  statusDetail: MobileStatusDetail;
   deadline: string | null;
   parent: { id: string; key: string | null; title: string } | null;
   workItemId: string;
@@ -35,29 +38,26 @@ export function parseCalendarTaskRef(kind: string, id: string): MobileCalendarTa
   return { kind, id };
 }
 
-function toStatus(status: string): WorkItemStatus {
-  return status === "IN_PROGRESS" || status === "DONE" ? status : "TODO";
-}
-
 export function toMobileCalendarTask(detail: CalendarTaskDetail, extra: MobileCalendarTaskExtra): MobileCalendarTask {
-  const status = toStatus(detail.status);
   return {
     ref: { kind: detail.ref.kind, id: detail.ref.id },
     key: detail.key,
     title: detail.title,
-    status,
+    status: toMobileStatus(detail.status),
+    statusDetail: toMobileStatusDetail(detail.status),
     deadline: detail.deadline,
     parent: detail.parent,
     workItemId: detail.workItemId,
     space: extra.space,
     isDeal: extra.isDeal,
     stageName: extra.stageName,
-    progress: panelProgress({ kind: detail.ref.kind, status, progress: detail.progress, subtasks: detail.checklist }),
+    progress: panelProgress({ kind: detail.ref.kind, status: detail.status, progress: detail.progress, subtasks: detail.checklist }),
     checklist: detail.checklist.map((sub) => ({
       id: sub.id,
       key: sub.key,
       title: sub.title,
-      status: toStatus(sub.status),
+      status: toMobileStatus(sub.status),
+      statusDetail: toMobileStatusDetail(sub.status),
       percent: panelProgress({ kind: "item", status: sub.status, progress: sub.progress, subtasks: [] }).percent,
       assignee: sub.assignee ? { id: sub.assignee.id, name: sub.assignee.name, avatarUrl: sub.assignee.avatarUrl ?? null } : null,
       canEdit: detail.canEdit,

@@ -9,6 +9,7 @@ import {
 } from "@/lib/goal-plan";
 import type { TimelineScale } from "@/lib/timeline-scale";
 import { isTimelineYear } from "@/lib/timeline-month";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 // Goal là BỘ LỌC của Timeline space: chọn 1 goal (URL ?goal=) → chỉ còn epic của goal + việc trong epic,
 // thang thời gian vừa khít goal, vạch ngày mục tiêu, thanh vượt mốc tô đỏ. THUẦN (không React) → dễ kiểm.
@@ -230,9 +231,9 @@ export function itemSchedule(
   return { kind: "none", start: null, end: null };
 }
 
-/** Việc chưa xong, không hạn, không sprint → chip "Chưa lên lịch" (cùng định nghĩa với analyzeGoalPlan). */
+/** Việc chưa đóng (chưa Xong / Hủy), không hạn, không sprint → chip "Chưa lên lịch" (cùng định nghĩa với analyzeGoalPlan). */
 export function isUnscheduled(item: { status: string; deadline: DateLike; sprintId: string | null }): boolean {
-  return item.status !== "DONE" && !item.deadline && !item.sprintId;
+  return !isClosedStatus(item.status) && !item.deadline && !item.sprintId;
 }
 
 // ── Xếp hạng goal "đáng xem nhất lúc này" ──

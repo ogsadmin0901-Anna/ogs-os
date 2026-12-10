@@ -54,6 +54,7 @@ test("backlog: sprint đang chạy / sắp tới rồi Backlog; mã việc theo 
     key: "EXC-12",
     title: "Việc 1",
     status: "IN_PROGRESS",
+    statusDetail: "IN_PROGRESS",
     type: { name: "Task", color: "#4bade8" },
     assignee: { id: "u1", name: "An", avatarUrl: null },
     manager: null,
@@ -80,4 +81,13 @@ test("backlog: người phụ trách (managerId) đi kèm để app lọc \"Củ
   const row = { id: "9", title: "V", status: "TODO", taskNumber: 9, sprintId: null, workItemType: null, assignee: null };
   assert.deepEqual(toMobileBacklogItem({ ...row, manager: { id: "u2", name: "Bình" } }, "EXC").manager, { id: "u2", name: "Bình", avatarUrl: null });
   assert.equal(toMobileBacklogItem(row, "EXC").manager, null);
+});
+
+test("backlog: Chờ duyệt / Bị chặn / Hủy → statusDetail đúng; status cũ của việc Hủy là DONE (OGS-84)", async () => {
+  const { toMobileBacklogItem } = await import("./spaces-model");
+  const row = (status: string) => toMobileBacklogItem({ id: status, title: "V", status, taskNumber: 1, sprintId: null, workItemType: null, assignee: null }, "EXC");
+  assert.deepEqual(
+    ["IN_REVIEW", "BLOCKED", "CANCELLED"].map((s) => [row(s).status, row(s).statusDetail]),
+    [["TODO", "IN_REVIEW"], ["TODO", "BLOCKED"], ["DONE", "CANCELLED"]],
+  );
 });

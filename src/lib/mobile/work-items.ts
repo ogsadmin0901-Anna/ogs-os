@@ -15,6 +15,7 @@ import { usesManager } from "@/lib/work-item-manager-model";
 import { db } from "@/lib/db";
 import { MobileApiError } from "@/lib/mobile/api";
 import { dateOnlyString } from "@/lib/mobile/spaces-model";
+import { toMobileStatus, toMobileStatusDetail } from "@/lib/mobile/status-model";
 import {
   commentHtmlFromText,
   doneBlockedMessage,
@@ -88,10 +89,6 @@ function toPerson(row: PersonRow | null): MobilePerson | null {
   return row ? { id: row.id, name: row.name, avatarUrl: row.avatarUrl ?? null } : null;
 }
 
-function toStatus(status: string): WorkItemStatus {
-  return status === "IN_PROGRESS" || status === "DONE" ? status : "TODO";
-}
-
 function itemKey(spaceKey: string | null | undefined, taskNumber: number | null): string | null {
   return taskNumber && spaceKey ? `${spaceKey}-${taskNumber}` : null;
 }
@@ -128,7 +125,8 @@ export async function getMobileWorkItem(session: AuthSession, id: string): Promi
       id: sub.id,
       key: itemKey(spaceKey, sub.taskNumber),
       title: sub.title,
-      status: toStatus(sub.status),
+      status: toMobileStatus(sub.status),
+      statusDetail: toMobileStatusDetail(sub.status),
       percent: panelProgress({ kind: "item", status: sub.status, progress: sub.progress, subtasks: [] }).percent,
       assignee: toPerson(sub.assignee),
       canEdit:
@@ -141,7 +139,8 @@ export async function getMobileWorkItem(session: AuthSession, id: string): Promi
     id: item.id,
     key: itemKey(spaceKey, item.taskNumber),
     title: item.title,
-    status: toStatus(item.status),
+    status: toMobileStatus(item.status),
+    statusDetail: toMobileStatusDetail(item.status),
     stage: toMobileStage(stageOfRow(item)),
     priority: item.priority,
     type: item.workItemType ? { name: item.workItemType.name, color: item.workItemType.color } : null,

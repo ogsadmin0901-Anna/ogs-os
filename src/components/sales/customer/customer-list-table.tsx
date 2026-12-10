@@ -279,7 +279,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
     return (id: string) => map.get(id);
   }, [members]);
   const cols = shownColumns.length + (selection ? 1 : 0);
-  const noRowsText = "Không tìm thấy khách phù hợp";
+  const noRowsText = "Không có khách nào khớp bộ lọc / ô tìm kiếm.";
 
   const rows = useMemo(() => {
     const list = customers.filter((c) => {
@@ -481,7 +481,8 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
         />
       ) : rows.length === 0 && !sheetMode ? (
         <ScreenNoResults
-          title={noRowsText}
+          title="Không có kết quả"
+          hint={noRowsText}
           onClear={() => {
             // Bỏ cả view sẵn — view Active / follow up / Thiếu PIC có thể không còn khách nào dù không bật ô lọc.
             setQuery((q) => ({ ...clearCustomerFilters(q), preset: "all" }));

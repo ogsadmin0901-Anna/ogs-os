@@ -3,9 +3,11 @@
 
 import { MobileApiError } from "@/lib/mobile/api-error";
 import type { MobileWorkStage } from "@/lib/mobile/spaces-model";
+import type { MobileLegacyStatus, MobileStatusDetail } from "@/lib/mobile/status-model";
 import { usesManager } from "@/lib/work-item-manager-model";
 
-export type WorkItemStatus = "TODO" | "IN_PROGRESS" | "DONE";
+/** 3 giá trị cũ (app cũ) — Hủy gửi DONE. Đủ 6 trạng thái ở `statusDetail` (OGS-84, lib/mobile/status-model.ts). */
+export type WorkItemStatus = MobileLegacyStatus;
 
 export type MobilePerson = { id: string; name: string; avatarUrl: string | null };
 
@@ -19,6 +21,7 @@ export type MobileChecklistItem = {
   key: string | null;
   title: string;
   status: WorkItemStatus;
+  statusDetail: MobileStatusDetail;
   percent: number;
   assignee: MobilePerson | null;
   canEdit: boolean;
@@ -30,6 +33,8 @@ export type MobileWorkItemDetail = {
   key: string | null;
   title: string;
   status: WorkItemStatus;
+  /** Đủ 6 trạng thái (Cần làm · Đang làm · Chờ duyệt · Xong · Bị chặn · Hủy). */
+  statusDetail: MobileStatusDetail;
   /** Giai đoạn việc agent làm (Chờ duyệt / Chờ phát hành…); null = việc thường (chỉ hiện status). */
   stage: MobileWorkStage | null;
   priority: string;

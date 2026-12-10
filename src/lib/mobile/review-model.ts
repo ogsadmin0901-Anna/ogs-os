@@ -7,6 +7,7 @@ import { checkHeader, reviewBlockOf, type CheckRole, type CodeBlockAction, type 
 import { HUMAN_STEP_NOTE_MAX, RETURN_LABEL, type HumanStepReturnTo, type HumanStepView } from "@/lib/agent/human-step-model";
 import { MERGE_CONFLICT_NOTICE } from "@/lib/agent/pipeline-chip";
 import { MobileApiError } from "@/lib/mobile/api-error";
+import type { MobileStatusDetail } from "@/lib/mobile/status-model";
 import type { WorkItemStatus } from "@/lib/mobile/work-item-model";
 
 /** Như NOTE_MAX của actions/code-review.ts (server action kiểm lại). */
@@ -63,6 +64,8 @@ export type MobileHumanStep = {
 export type MobileReviewPayload = {
   /** Trạng thái việc sau thao tác (Yêu cầu sửa tiếp: Xong → Đang làm; duyệt khi quy trình tắt bước gộp: → Xong). */
   status: WorkItemStatus;
+  /** Đủ 6 trạng thái (OGS-84). */
+  statusDetail: MobileStatusDetail;
   codeReview: MobileCodeReview | null;
   humanStep: MobileHumanStep | null;
 };

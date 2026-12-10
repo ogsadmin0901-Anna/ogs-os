@@ -110,6 +110,7 @@ test("planFromWeekTasks: chỉ việc chưa xong có hạn chót / sprint trong 
     weekTask({ id: "sprint", reasons: ["sprint", "scheduled"] }),
     weekTask({ id: "only-scheduled", reasons: ["scheduled"] }),
     weekTask({ id: "done", status: "DONE", reasons: ["deadline", "done"] }),
+    weekTask({ id: "cancelled", status: "CANCELLED", reasons: ["deadline"] }),
     weekTask({ id: "full", progress: 100 }),
     weekTask({ id: "s1", kind: "subtask", parent: { id: "deadline" } }),
   ]);

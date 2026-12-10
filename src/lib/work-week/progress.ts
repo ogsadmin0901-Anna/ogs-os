@@ -1,4 +1,5 @@
 import type { Ymd } from "@/lib/calendar-time";
+import { isClosedStatus } from "@/lib/work-item-status";
 import type { ProgressSource, WeekProgressPoint, WeekTask, WeekTaskKind, WorkWeekView } from "@/lib/work-week/types";
 
 // Calendar → "Tuần làm việc" (docs/calendar/WORK-WEEK.md) — phần THUẦN: % tiến độ, lý do việc có trong tuần, đường tiến độ
@@ -128,7 +129,7 @@ export function weekReasons(input: WeekReasonInput, weekStart: Ymd, weekEnd: Ymd
   const reasons: WeekReason[] = [];
   if (input.scheduled) reasons.push("scheduled");
   if (input.deadline !== null && input.deadline >= weekStart && input.deadline <= weekEnd) reasons.push("deadline");
-  if (input.inSprint && input.status !== "DONE") reasons.push("sprint");
+  if (input.inSprint && !isClosedStatus(input.status)) reasons.push("sprint");
   if (input.doneInWeek && input.status === "DONE") reasons.push("done");
   return reasons;
 }

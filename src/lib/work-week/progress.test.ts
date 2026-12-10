@@ -61,6 +61,8 @@ test("chọn việc của tuần: lịch / hạn chót / sprint / xong trong tu�
   assert.deepEqual(weekReasons({ ...base, inSprint: true }, WEEK, WEEK_END), ["sprint"]);
   // Sprint đang chạy nhưng việc đã xong (không xong trong tuần) → không tính.
   assert.deepEqual(weekReasons({ ...base, inSprint: true, status: "DONE" }, WEEK, WEEK_END), []);
+  // Việc Hủy trong sprint cũng không còn mở (OGS-84).
+  assert.deepEqual(weekReasons({ ...base, inSprint: true, status: "CANCELLED" }, WEEK, WEEK_END), []);
   assert.deepEqual(weekReasons({ ...base, status: "DONE", doneInWeek: true }, WEEK, WEEK_END), ["done"]);
   // Đã mở lại (không còn DONE) → không còn lý do "xong".
   assert.deepEqual(weekReasons({ ...base, status: "IN_PROGRESS", doneInWeek: true }, WEEK, WEEK_END), []);

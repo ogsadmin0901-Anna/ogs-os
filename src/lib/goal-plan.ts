@@ -1,4 +1,5 @@
 import type { GoalStatus } from "@prisma/client";
+import { isClosedStatus } from "@/lib/work-item-status";
 
 // Phân tích KẾ HOẠCH của 1 goal trên Timeline space (chế độ "xem theo goal"): goal → các epic → công việc.
 // THUẦN (không DB) — HỢP ĐỒNG giữa timeline (space-timeline.tsx) và khối tóm tắt (timeline-goal-plan-summary.tsx).
@@ -174,7 +175,7 @@ function epicFacts(epics: readonly PlanEpicInput[], target: Date | null): EpicFa
     if (start) facts.days.push(start);
     if (end) facts.days.push(end);
     if (start || end) facts.withAnyDate++;
-    else if (!isDone) facts.withoutDates.push({ id: epic.id, title: epic.title });
+    else if (!isClosedStatus(epic.status)) facts.withoutDates.push({ id: epic.id, title: epic.title });
     if (target && end && end > target) facts.afterTarget.push({ id: epic.id, title: epic.title, endDate: end });
   }
   facts.afterTarget.sort((a, b) => b.endDate.getTime() - a.endDate.getTime());
@@ -202,6 +203,7 @@ function itemFacts(items: readonly PlanItemInput[], target: Date | null, today: 
   };
   for (const item of items) {
     const isDone = item.status === DONE;
+    const isClosed = isClosedStatus(item.status);
     const win = itemWindow(item);
     const deadline = toDay(item.deadline);
     const estimate = Number.isFinite(item.estimate) ? Math.max(0, item.estimate ?? 0) : 0;
@@ -211,9 +213,10 @@ function itemFacts(items: readonly PlanItemInput[], target: Date | null, today: 
       facts.scheduled++;
       facts.days.push(win.start, win.end);
       if (target && win.end > target) facts.afterTarget++;
-    } else if (!isDone) facts.unscheduled++;
-    if (!isDone && !item.assignee) facts.unassigned++;
-    if (!isDone && deadline && deadline < today) facts.overdue++;
+    } else if (!isClosed) facts.unscheduled++;
+    // Đếm "còn mở" bỏ cả việc Hủy (OGS-84); đếm "đã Xong" giữ nguyên.
+    if (!isClosed && !item.assignee) facts.unassigned++;
+    if (!isClosed && deadline && deadline < today) facts.overdue++;
     facts.estimateTotal += estimate;
     if (isDone) facts.estimateDone += estimate;
   }

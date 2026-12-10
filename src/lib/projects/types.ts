@@ -3,6 +3,7 @@
 // Calendar). Thiết kế: docs/superpowers/specs/2026-11-05-space-projects-design.md. Hợp đồng chung server ↔ giao diện.
 
 import type { Ymd } from "@/lib/calendar-time";
+import type { QuickCreateExtraInput } from "@/lib/quick-create-extra";
 import type { ProjectStatus } from "@/lib/projects/check-in";
 import type { PlanStatus } from "@/lib/projects/plan";
 import type { PlanItemState } from "@/lib/projects/plan-item";
@@ -607,7 +608,8 @@ export interface AddProjectGroupInput {
   endDate?: Ymd | null;
 }
 
-export interface AddProjectTaskInput {
+/** Thêm việc ở dự án. Trường của mục "Thêm thông tin" (OGS-84) giống hộp Tạo nhanh (lib/quick-create-extra.ts), trừ Hạn (đã có ô riêng). */
+export interface AddProjectTaskInput extends Partial<Omit<QuickCreateExtraInput, "deadline">> {
   projectId: string;
   epicId: string;
   title: string;

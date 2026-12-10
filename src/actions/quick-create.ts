@@ -6,6 +6,7 @@
 // Khách (OGS-57) / Deal (OGS-60) dùng lại ở thanh trên, điền sẵn dự án cho Task (projectId + nhóm việc Epic).
 
 import { z } from "zod";
+import { quickCreateExtraShape } from "@/lib/quick-create-extra";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
@@ -140,17 +141,8 @@ const createSchema = z.strictObject({
   projectId: z.string().min(1).max(64).optional(),
   epicId: z.string().min(1).max(64).optional(),
   // OGS-35 — mục "Thêm thông tin": createWorkItem kiểm giá trị (trạng thái + điều kiện PIC / lý do, link http(s), người là thành viên).
-  status: z.string().max(20).optional(),
-  priority: z.string().max(20).optional(),
+  ...quickCreateExtraShape,
   deadline: z.string().max(10).optional(),
-  estimate: z.number().optional(),
-  collaboratorIds: z.array(z.string().max(64)).max(60).optional(),
-  reviewerId: z.string().min(1).max(64).optional(),
-  inputLinks: z.array(z.string().max(2000)).max(40).optional(),
-  resultLinks: z.array(z.string().max(2000)).max(40).optional(),
-  blockedReason: z.string().max(2000).optional(),
-  remindUserIds: z.array(z.string().max(64)).max(60).optional(),
-  remindAt: z.string().max(40).optional(),
 });
 
 /** Tạo User Story / Task (không Epic; có Sprint thì vào sprint đó, không thì vào Backlog) rồi trả mã để báo "Đã tạo <mã>". */

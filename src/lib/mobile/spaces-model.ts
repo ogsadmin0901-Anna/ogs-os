@@ -3,9 +3,11 @@
 // với tab Backlog trên Web.
 
 import { buildBacklogSections } from "@/lib/backlog-sections";
+import { toMobileStatus, toMobileStatusDetail, type MobileLegacyStatus, type MobileStatusDetail } from "@/lib/mobile/status-model";
 import type { WorkStageKey, WorkStageTone } from "@/lib/work-stage-model";
 
-export type MobileWorkItemStatus = "TODO" | "IN_PROGRESS" | "DONE";
+/** 3 giá trị cũ (app cũ) — Hủy gửi DONE. Đủ 6 trạng thái ở `statusDetail` (OGS-84). */
+export type MobileWorkItemStatus = MobileLegacyStatus;
 export type MobileSprintStatus = "ACTIVE" | "PLANNING";
 
 export interface MobileSpace {
@@ -21,6 +23,8 @@ export interface MobileBacklogItem {
   key: string | null;
   title: string;
   status: MobileWorkItemStatus;
+  /** Đủ 6 trạng thái (Cần làm · Đang làm · Chờ duyệt · Xong · Bị chặn · Hủy). */
+  statusDetail: MobileStatusDetail;
   type: { name: string; color: string } | null;
   assignee: { id: string; name: string; avatarUrl: string | null } | null;
   /** Người phụ trách (managerId) — app tính "Của tôi" = PIC hoặc người phụ trách là mình. */
@@ -70,10 +74,6 @@ export function dateOnlyString(value: Date | string | null | undefined): string 
   return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
 }
 
-function toStatus(status: string): MobileWorkItemStatus {
-  return status === "IN_PROGRESS" || status === "DONE" ? status : "TODO";
-}
-
 export interface BacklogSprintRow {
   id: string;
   name: string;
@@ -105,7 +105,8 @@ export function toMobileBacklogItem(item: BacklogItemRow, spaceKey: string): Mob
     id: item.id,
     key: item.taskNumber ? `${spaceKey}-${item.taskNumber}` : null,
     title: item.title,
-    status: toStatus(item.status),
+    status: toMobileStatus(item.status),
+    statusDetail: toMobileStatusDetail(item.status),
     type: item.workItemType ? { name: item.workItemType.name, color: item.workItemType.color } : null,
     assignee: toPerson(item.assignee),
     manager: toPerson(item.manager),

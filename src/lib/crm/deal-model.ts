@@ -1,5 +1,5 @@
 // Deal của CRM (OGS-60 · CRM-04) — luật THUẦN dùng chung server + client + test (deal-model.test.ts):
-// 8 Pipeline Stage (7 giá trị — "Inactive/ Closed" là 1 stage) → Deal Status cố định, mã DEAL###, lý do mất bắt buộc khi Lost,
+// 7 Pipeline Stage ("Inactive/ Closed" là 1 stage) → Deal Status cố định, mã DEAL###, lý do mất bắt buộc khi Lost,
 // kỳ đo, tuổi deal, chuẩn hoá tên dự án khi bàn giao, các trường chép sang dự án.
 
 import { vnYmd } from "@/lib/calendar-time";
@@ -25,16 +25,18 @@ export interface DealStageDef {
 }
 
 /**
- * Pipeline Stage của deal (spec OGS-60 mục 5) — thứ tự cột kanban: nhóm Open → Won → Lost.
- * Cùng danh sách với prisma/sql/2026-12-09-ogs60-crm-deal.sql và space CRM mới (src/actions/spaces.ts).
+ * Pipeline Stage của deal — 7 cột kanban riêng (không gộp "Pending/ Cancel"), thứ tự theo đặc tả 10.3 (OGS-84):
+ * Pitching · Dealing contract · Sign off · Active · Inactive/ Closed · Pending · Cancel. Pending → Open, Cancel → Lost.
+ * Cùng tên / nhóm với prisma/sql/2026-12-09-ogs60-crm-deal.sql (file đó đã chạy, giữ nguyên — thứ tự cột hồ sơ khách sắp
+ * lại bằng sortDealStages) và space CRM mới (src/actions/spaces.ts).
  */
 export const DEAL_PIPELINE_STAGES: readonly DealStageDef[] = [
   { name: "Pitching", status: "OPEN", phase: "LEAD", color: "#94a3b8" },
   { name: "Dealing contract", status: "OPEN", phase: "QUALIFIED", color: "#3b82f6" },
-  { name: "Pending", status: "OPEN", phase: "QUALIFIED", color: "#f59e0b" },
   { name: "Sign off", status: "WON", phase: "WON", color: "#8b5cf6" },
   { name: "Active", status: "WON", phase: "WON", color: "#22c55e" },
   { name: "Inactive/ Closed", status: "WON", phase: "WON", color: "#64748b" },
+  { name: "Pending", status: "OPEN", phase: "QUALIFIED", color: "#f59e0b" },
   { name: "Cancel", status: "LOST", phase: "LOST", color: "#ef4444" },
 ];
 
@@ -48,6 +50,18 @@ const CANONICAL = new Map(DEAL_PIPELINE_STAGES.map((s) => [stageKey(s.name), s])
 /** Stage có trong bảng ánh xạ cố định (theo tên) → định nghĩa; stage tự thêm → null. */
 export function canonicalDealStage(name: string | null | undefined): DealStageDef | null {
   return name ? CANONICAL.get(stageKey(name)) ?? null : null;
+}
+
+/**
+ * Sắp cột kanban deal: 7 stage cố định theo thứ tự DEAL_PIPELINE_STAGES (dù thứ tự lưu trong DB cũ khác), stage tự thêm xếp
+ * sau theo thứ tự đang có. Không đổi mảng gốc.
+ */
+export function sortDealStages<T extends { name: string }>(stages: readonly T[]): T[] {
+  const rank = (s: T) => {
+    const def = canonicalDealStage(s.name);
+    return def ? DEAL_PIPELINE_STAGES.indexOf(def) : DEAL_PIPELINE_STAGES.length;
+  };
+  return stages.map((s, i) => ({ s, i, r: rank(s) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.s);
 }
 
 /** Nhóm Status của 1 phase (LEAD / QUALIFIED = Open). */

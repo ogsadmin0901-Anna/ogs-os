@@ -10,11 +10,13 @@ import type { ProjectDetail, ProjectEpicGroup } from "@/lib/projects/types";
 import { TaskEditedContext } from "./task-row";
 import { cn } from "@/lib/utils";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
+import { QuickCreateExtraSection } from "@/components/quick-create/quick-create-extra-fields";
+import { EMPTY_QUICK_CREATE_EXTRA, quickCreateExtraBlocked, quickCreateExtraInput, type QuickCreateExtra } from "@/lib/quick-create-extra";
 import { NO_VALUE, PersonSelect } from "../project-fields";
 import { FOCUS, INPUT, SECONDARY_BUTTON, SUBMIT_BUTTON } from "../project-ui";
 import { useProjectAction } from "../use-project-action";
 
-// Dòng "Thêm việc" cuối mỗi epic: tên, loại, người làm, hạn → việc mới là con của epic này, gắn sản phẩm của dự án. Dùng ở trang
+// Dòng "Thêm việc" cuối mỗi epic: tên, loại, người làm, hạn (+ mục "Thêm thông tin" như hộp Tạo nhanh — OGS-84) → việc mới là con của epic này, gắn sản phẩm của dự án. Dùng ở trang
 // dự án và ở dòng dự án đang mở trên danh sách Projects (TaskEditedContext → nạp lại việc của dòng).
 
 /** Đủ để thêm việc: id dự án, loại việc chọn được, người giao được. */
@@ -30,6 +32,8 @@ export function TaskQuickAdd({ detail, group }: { detail: QuickAddSource; group:
   const [typeId, setTypeId] = useState(() => defaultTaskTypeId(types) ?? NO_VALUE);
   const [assigneeId, setAssigneeId] = useState(NO_VALUE);
   const [deadline, setDeadline] = useState("");
+  const [extra, setExtra] = useState<QuickCreateExtra>(EMPTY_QUICK_CREATE_EXTRA);
+  const blocked = quickCreateExtraBlocked(extra);
 
   if (!open) {
     return (
@@ -51,7 +55,7 @@ export function TaskQuickAdd({ detail, group }: { detail: QuickAddSource; group:
 
   const add = async () => {
     const name = title.trim();
-    if (!name || busy) return;
+    if (!name || busy || blocked) return;
     const ok = await run(
       () =>
         addProjectTask({
@@ -61,13 +65,16 @@ export function TaskQuickAdd({ detail, group }: { detail: QuickAddSource; group:
           typeId: typeId || null,
           assigneeId: assigneeId || null,
           deadline: deadline || null,
+          // Dòng đã có ô Hạn riêng → mục Thêm thông tin ẩn ô Hạn.
+          ...quickCreateExtraInput(extra, { withDeadline: false }),
         }),
       { ok: "Đã thêm việc", fail: "Không thêm được việc" },
     );
     if (ok) {
       onAdded();
-      // Giữ loại / người làm / hạn để thêm liền nhiều việc giống nhau.
+      // Giữ loại / người làm / hạn để thêm liền nhiều việc giống nhau; thông tin thêm (link, người duyệt…) là của từng việc → xoá.
       setTitle("");
+      setExtra(EMPTY_QUICK_CREATE_EXTRA);
       titleRef.current?.focus();
     }
   };
@@ -123,10 +130,11 @@ export function TaskQuickAdd({ detail, group }: { detail: QuickAddSource; group:
         <button type="button" onClick={() => setOpen(false)} disabled={busy} className={cn(SECONDARY_BUTTON, "h-8 px-3")}>
           Huỷ
         </button>
-        <button type="submit" disabled={busy || !title.trim()} className={cn(SUBMIT_BUTTON, "h-8 px-3.5")}>
+        <button type="submit" disabled={busy || !title.trim() || blocked} className={cn(SUBMIT_BUTTON, "h-8 px-3.5")}>
           {busy ? "Đang thêm…" : "Thêm"}
         </button>
       </div>
+      <QuickCreateExtraSection className="basis-full" value={extra} onChange={setExtra} members={detail.members} disabled={busy} hideDeadline />
     </form>
   );
 }

@@ -132,7 +132,7 @@ export function ScreenEmpty({
 
 /** Không có kết quả (đang lọc mà rỗng): nút "Xóa bộ lọc". */
 export function ScreenNoResults({
-  title = "Không có kết quả khớp bộ lọc",
+  title = "Không có kết quả",
   hint,
   onClear,
   className,

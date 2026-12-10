@@ -186,7 +186,7 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
   if (load.status === "loading") list = <ScreenLoading variant="list" rows={6} label="Đang tải danh sách việc…" />;
   else if (load.status === "error") list = <ScreenError title="Không tải được danh sách việc" message={load.message} onRetry={() => fetchScope(scope)} />;
   else if (data.entries.length === 0) list = <EmptyState onCreate={() => setCreating(true)} />;
-  else if (rows.length === 0) list = <ScreenNoResults title="Không có việc nào khớp bộ lọc" hint="Bỏ chọn thẻ hoặc đổi bộ lọc để xem thêm việc." onClear={clearAll} />;
+  else if (rows.length === 0) list = <ScreenNoResults hint="Không có việc nào khớp bộ lọc. Bỏ chọn thẻ hoặc đổi bộ lọc để xem thêm việc." onClear={clearAll} />;
   else
     list = (
       <MyTasksTable

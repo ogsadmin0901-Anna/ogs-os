@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { getWorkload, setWeeklyCapacity, type WorkloadData, type WorkloadFilterOptions } from "@/actions/workload";
 import { CustomSelect } from "@/components/custom-select";
 import { OS_ACTION_CLASS, OsTable, SectionCard, type OsColumn } from "@/components/os/os-ui";
-import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/screen-state";
+import { ScreenEmpty, ScreenError, ScreenLoading, ScreenNoResults } from "@/components/screen-state";
 import { actionErrorMessage } from "@/lib/action-error";
 import { calendarWeekStart, formatWeekTitle, vnToday, type Ymd } from "@/lib/calendar-time";
 import {
@@ -274,7 +274,17 @@ export function WorkloadView({ spaceId, options }: { spaceId: string; options: W
     const rows = data.unassigned ? [...data.rows, data.unassigned] : data.rows;
     body =
       rows.length === 0 ? (
-        <ScreenEmpty title="Không có việc mở trong bộ lọc này" hint="Thử đổi tuần, dự án hoặc team." />
+        projectId !== ALL || teamId !== ALL ? (
+          <ScreenNoResults
+            hint="Không có việc mở của dự án / team đã chọn trong tuần này."
+            onClear={() => {
+              setProjectId(ALL);
+              setTeamId(ALL);
+            }}
+          />
+        ) : (
+          <ScreenEmpty title="Chưa có việc mở trong tuần này" hint="Thử đổi tuần khác." />
+        )
       ) : (
         <>
           <OsTable columns={columns} rows={rows} rowKey={(r) => r.personId ?? "__unassigned__"} />
