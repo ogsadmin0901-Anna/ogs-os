@@ -4,6 +4,7 @@ import { useState, useRef, useCallback, useEffect, lazy, Suspense } from "react"
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { MultiSelectFilter } from "@/components/filters/multi-select-filter";
+import { matchesServiceCategory, serviceCategoryFilterOptions, type ServiceCategoryLike } from "@/lib/crm/service-category-filter-model";
 import { toast } from "sonner";
 import { createPipelineStage } from "@/actions/crm";
 import { moveWorkItemToStage, createWorkItem, getWorkItem } from "@/actions/work-items";
@@ -37,6 +38,8 @@ interface Deal {
   canMove: boolean;
   /** Dữ liệu cho bộ lọc (QMSDEV-67). */
   picId: string | null; leadById: string | null; leadSourceId: string | null; productLineIds: string[];
+  /** Service Category của deal (OGS-98) — chỉ để lọc, không hiện trên thẻ. */
+  serviceCategoryId: string | null;
 }
 interface Stage { id: string; name: string; color: string; order: number; phase: string; deals: Deal[] }
 interface Member { id: string; name: string; avatarUrl?: string | null }
@@ -50,7 +53,7 @@ function fmtDate(d: Date | null) {
   return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 }
 
-export function PipelineBoard({ stages, members, epics = [], workItemTypes = [], stageList = [], customers = [], customersCount = 0, leadSources = [], productLines = [], spaceId, spaceKey, canManageStages, canCreateDeal }: {
+export function PipelineBoard({ stages, members, epics = [], workItemTypes = [], stageList = [], customers = [], customersCount = 0, leadSources = [], productLines = [], serviceCategories = [], spaceId, spaceKey, canManageStages, canCreateDeal }: {
   stages: Stage[]; members: Member[];
   epics?: { id: string; title: string }[];
   workItemTypes?: { id: string; name: string; icon: string; color: string }[];
@@ -59,6 +62,8 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
   customersCount?: number;
   leadSources?: { id: string; name: string }[];
   productLines?: { id: string; name: string }[];
+  /** Danh mục Service Category của space (OGS-98) — kể cả mục ngừng dùng (bộ lọc chỉ giữ mục còn deal gắn). */
+  serviceCategories?: ServiceCategoryLike[];
   spaceId: string; spaceKey?: string;
   /** Quản lý pipeline stage = quyền "manage" của space (OWNER / ADMIN) — thành viên thường không thấy nút thêm stage. */
   canManageStages: boolean;
@@ -67,25 +72,27 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
 }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
-  // Bộ lọc (QMSDEV-67) lưu trên URL: ?lb=&pic=&src=&pl= (id cách nhau dấu phẩy).
+  // Bộ lọc (QMSDEV-67) lưu trên URL: ?lb=&pic=&src=&pl=&sc= (id cách nhau dấu phẩy; sc = Service Category, OGS-98).
   const searchParams = useSearchParams();
   const readParam = (k: string) => (searchParams.get(k) ?? "").split(",").filter(Boolean);
   const [fLead, setFLead] = useState<string[]>(() => readParam("lb"));
   const [fPic, setFPic] = useState<string[]>(() => readParam("pic"));
   const [fSrc, setFSrc] = useState<string[]>(() => readParam("src"));
   const [fLine, setFLine] = useState<string[]>(() => readParam("pl"));
+  const [fCat, setFCat] = useState<string[]>(() => readParam("sc"));
   useEffect(() => {
     const url = new URL(window.location.href);
-    for (const [k, v] of [["lb", fLead], ["pic", fPic], ["src", fSrc], ["pl", fLine]] as const) {
+    for (const [k, v] of [["lb", fLead], ["pic", fPic], ["src", fSrc], ["pl", fLine], ["sc", fCat]] as const) {
       if (v.length) url.searchParams.set(k, v.join(",")); else url.searchParams.delete(k);
     }
     window.history.replaceState(window.history.state, "", url.toString());
-  }, [fLead, fPic, fSrc, fLine]);
-  const filtering = fLead.length + fPic.length + fSrc.length + fLine.length > 0;
+  }, [fLead, fPic, fSrc, fLine, fCat]);
+  const filtering = fLead.length + fPic.length + fSrc.length + fLine.length + fCat.length > 0;
   const NONE = "__none";
   const memberOptions = [{ value: NONE, label: "(Chưa có)" }, ...members.map((m) => ({ value: m.id, label: m.name }))];
   const sourceOptions = [{ value: NONE, label: "(Chưa có)" }, ...leadSources.map((o) => ({ value: o.id, label: o.name }))];
   const lineOptions = [{ value: NONE, label: "(Chưa có)" }, ...productLines.map((o) => ({ value: o.id, label: o.name }))];
+  const categoryOptions = serviceCategoryFilterOptions(serviceCategories, stages.flatMap((s) => s.deals.map((d) => d.serviceCategoryId)));
   const pick = (sel: string[], v: string | null) => sel.length === 0 || sel.includes(v ?? NONE);
   // Side panel xem nhanh deal (click key → mở; card chỉ kéo-thả).
   const [panelItem, setPanelItem] = useState<Awaited<ReturnType<typeof getWorkItem>> | null>(null);
@@ -211,7 +218,7 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
   const q = search.toLowerCase();
   const matches = (d: Deal) =>
     (!search || d.title.toLowerCase().includes(q) || !!d.customer?.name.toLowerCase().includes(q)) &&
-    pick(fLead, d.leadById) && pick(fPic, d.picId) && pick(fSrc, d.leadSourceId) &&
+    pick(fLead, d.leadById) && pick(fPic, d.picId) && pick(fSrc, d.leadSourceId) && matchesServiceCategory(fCat, d.serviceCategoryId) &&
     (fLine.length === 0 || (d.productLineIds.length ? d.productLineIds.some((l) => fLine.includes(l)) : fLine.includes(NONE)));
   const filteredStages = stages.map((s) => ({ ...s, deals: s.deals.filter(matches) }));
 
@@ -260,8 +267,9 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
         <MultiSelectFilter label="PIC" options={memberOptions} selected={fPic} onChange={setFPic} searchPlaceholder="Tìm người…" />
         <MultiSelectFilter label="Nguồn khách" options={sourceOptions} selected={fSrc} onChange={setFSrc} />
         <MultiSelectFilter label="Product line" options={lineOptions} selected={fLine} onChange={setFLine} />
+        <MultiSelectFilter label="Nhóm dịch vụ" options={categoryOptions} selected={fCat} onChange={setFCat} searchPlaceholder="Tìm dịch vụ…" />
         {filtering && (
-          <button type="button" onClick={() => { setFLead([]); setFPic([]); setFSrc([]); setFLine([]); }}
+          <button type="button" onClick={() => { setFLead([]); setFPic([]); setFSrc([]); setFLine([]); setFCat([]); }}
             className="rounded-md px-2 py-1.5 text-[12px] text-slate-500 hover:bg-slate-100">Xoá lọc</button>
         )}
         <div className="flex-1" />

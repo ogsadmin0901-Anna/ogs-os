@@ -1161,7 +1161,10 @@
           "duAn": "Dự án: {value}",
           "daBanGiao": "đã bàn giao",
           "quaHan": "(quá hạn)",
-          "ngay": "{ageDays} ngày"
+          "ngay": "{ageDays} ngày",
+          "chuaCoDichVu": "(Chưa có)",
+          "dichVuNgungDung": "{name} (ngừng dùng)",
+          "timDichVu": "Tìm dịch vụ…"
         },
         "dealFormDialog": {
           "nhapTenDeal": "Nhập tên cơ hội",
@@ -1219,7 +1222,8 @@
           "luc": " lúc {value}",
           "taoNgay": "Tạo ngày {value}.",
           "capKhiLuu": "Cấp khi lưu",
-          "soNgay": "{count} ngày"
+          "soNgay": "{count} ngày",
+          "khongCoDichVuPhuHop": "Không có dịch vụ phù hợp"
         },
         "dealHandoverDialog": {
           "khongMoDuocBuocBan": "Không mở được bước bàn giao",

@@ -11,6 +11,7 @@ import { Avatar, BTN_OUTLINE, BTN_SOLID, CARD, FOCUS_RING } from "@/components/s
 import { formatYmd, PlusIcon } from "@/components/sales/customer/customer-format";
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { ActiveFilterChip, TabNoResults } from "@/components/sales/customer/customer-tab-states";
+import { MultiSelectFilter } from "@/components/filters/multi-select-filter";
 import { DealStatusBadge, formatDealMoney, StageChip } from "@/components/crm/deals/deal-format";
 import { DealFormDialog, type DealSaved } from "@/components/crm/deals/deal-form-dialog";
 import { DealHandoverDialog } from "@/components/crm/deals/deal-handover-dialog";
@@ -18,6 +19,7 @@ import { DealKanban } from "@/components/crm/deals/deal-kanban";
 import { DealLossDialog } from "@/components/crm/deals/deal-loss-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
 import { customerProfileHref, type DealStatusFilter } from "@/lib/crm/customer-profile-model";
+import { matchesServiceCategory, serviceCategoryFilterOptions } from "@/lib/crm/service-category-filter-model";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 import { useAppLocale } from "@/components/i18n/use-format";
@@ -26,6 +28,8 @@ import { useAppLocale } from "@/components/i18n/use-format";
 // đọc (tự tính theo stage). Kéo thẻ sang Cancel → hộp thoại lý do mất (Huỷ = thẻ về cột cũ). Vào nhóm Won lần đầu khi deal chưa
 // bàn giao → hộp thoại bàn giao ("Để sau" → nút "Bàn giao dự án" trên deal). Giá trị dự kiến KHÔNG phải doanh thu.
 // Lọc theo Deal Status trên URL (?dealStatus= — OGS-58: thẻ "Deal mở" ở Tổng quan dẫn tới) — áp cho cả Bảng lẫn Kanban.
+// Lọc theo Service Category (OGS-98, chọn nhiều, giữ trong trang): cùng danh mục với form deal; số trên nút Deal Status đếm theo
+// dịch vụ đang lọc.
 
 type View = "table" | "kanban";
 type Stage = DealTabData["stages"][number];
@@ -65,6 +69,7 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
   const [loss, setLoss] = useState<{ deal: DealTabRow; stage: Stage } | null>(null);
   const [handover, setHandover] = useState<{ id: string; title: string } | null>(null);
   const [moving, setMoving] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
   // Stage đang chuyển (hiện ngay ở cột mới) — bỏ khi dữ liệu mới từ máy chủ về / chuyển lỗi.
   const [pending, setPending] = useState<{ src: DealTabData; map: Record<string, string> }>({ src: data, map: {} });
   const overrides = pending.src === data ? pending.map : {};
@@ -76,10 +81,19 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
     return s ? { ...d, stage: { id: s.id, name: s.name, color: s.color }, status: s.status } : d;
   });
   const active = FILTERS(t).find((f) => f.key === dealStatus) ?? FILTERS(t)[0];
-  const counts = new Map<Status | null, number>([[null, allDeals.length]]);
-  for (const d of allDeals) counts.set(d.status, (counts.get(d.status) ?? 0) + 1);
-  const deals = active.status ? allDeals.filter((d) => d.status === active.status) : allDeals;
+  const categoryOptions = serviceCategoryFilterOptions(data.serviceCategories, data.deals.map((d) => d.serviceCategory?.id), {
+    none: t("chuaCoDichVu"),
+    inactive: (name) => t("dichVuNgungDung", { name }),
+  });
+  const inCategory = allDeals.filter((d) => matchesServiceCategory(categoryFilter, d.serviceCategory?.id));
+  const counts = new Map<Status | null, number>([[null, inCategory.length]]);
+  for (const d of inCategory) counts.set(d.status, (counts.get(d.status) ?? 0) + 1);
+  const deals = active.status ? inCategory.filter((d) => d.status === active.status) : inCategory;
   const clearHref = customerProfileHref(base, "deals");
+  const clearAll = () => {
+    setCategoryFilter([]);
+    if (active.key) router.replace(clearHref, { scroll: false });
+  };
   const canCreate = data.canCreate && !!data.dealTypeId;
 
   function setOverride(dealId: string, stageId: string | null) {
@@ -161,6 +175,9 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
             );
           })}
         </div>
+        {allDeals.length > 0 && (
+          <MultiSelectFilter label={t("serviceCategory")} options={categoryOptions} selected={categoryFilter} onChange={setCategoryFilter} searchPlaceholder={t("timDichVu")} />
+        )}
         {active.key && <ActiveFilterChip label={t("deal", { value: active.label.toLowerCase() })} clearHref={clearHref} />}
         {moving && <span className="text-[12px] text-slate-500" role="status">{t("dangLuu")}</span>}
         {canCreate && (
@@ -177,7 +194,7 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
           {canCreate && <p className="text-[12px] text-slate-500">{t("bamThemDealDeTheo")}</p>}
         </div>
       ) : deals.length === 0 ? (
-        <TabNoResults clearHref={clearHref} />
+        <TabNoResults onClear={clearAll} />
       ) : view === "table" ? (
         <DealTable deals={deals} today={today} onOpen={(d) => setForm({ deal: d })} onHandover={(d) => setHandover({ id: d.id, title: d.title })} />
       ) : (

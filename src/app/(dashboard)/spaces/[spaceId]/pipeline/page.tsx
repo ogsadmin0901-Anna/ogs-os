@@ -12,7 +12,7 @@ import { sortDealStages } from "@/lib/crm/deal-model";
 export default async function PipelinePage({ params }: { params: Promise<{ spaceId: string }> }) {
   const { spaceId } = await params;
   const session = await requireAuth();
-  const [stagesRaw, workItems, members, space, epics, workItemTypes, customers, access, leadSources, products] = await Promise.all([
+  const [stagesRaw, workItems, members, space, epics, workItemTypes, customers, access, leadSources, products, serviceCategories] = await Promise.all([
     // 7 cột deal cố định theo đặc tả (Pending, Cancel đứng cuối) như kanban Deal trong hồ sơ khách (OGS-84) — DB cũ lưu Pending ở vị trí 3.
     getPipelineStages(spaceId).then((stages) => sortDealStages(stages)),
     getWorkItems({ spaceId, excludeEpics: true }),
@@ -26,6 +26,8 @@ export default async function PipelinePage({ params }: { params: Promise<{ space
     // Dữ liệu cho bộ lọc (QMSDEV-67): Nguồn khách của space, Product line (sản phẩm gắn trên deal).
     db.crmLeadSource.findMany({ where: { spaceId }, orderBy: [{ order: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     db.product.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    // Lọc theo Service Category (OGS-98): cùng danh mục với form deal (Cài đặt space CRM → Service Category).
+    db.crmServiceCategory.findMany({ where: { spaceId }, orderBy: [{ order: "asc" }, { name: "asc" }], select: { id: true, name: true, active: true } }),
   ]);
 
   // Kéo deal sang stage khác = sửa deal: "Sửa việc của người khác" (issue.edit), hoặc "Sửa việc của mình" (issue.edit_own)
@@ -40,7 +42,7 @@ export default async function PipelinePage({ params }: { params: Promise<{ space
   // Thanh số liệu Won / Lost theo PHASE của stage (Settings → Pipeline stages) tính ở client (đổi theo bộ lọc, QMSDEV-67).
   const mappedStages = stagesRaw.map((s) => ({
     id: s.id, name: s.name, color: s.color, order: s.order, phase: s.phase as string,
-    deals: (workItems as Array<WI & { ownerId?: string | null; leadById?: string | null; leadSourceId?: string | null; dealValue?: number | null; currency?: string | null; probability?: number | null; stageId?: string | null; productId?: string | null; customer?: { id: string; name: string; company: string | null } | null }>)
+    deals: (workItems as Array<WI & { ownerId?: string | null; leadById?: string | null; leadSourceId?: string | null; serviceCategoryId?: string | null; dealValue?: number | null; currency?: string | null; probability?: number | null; stageId?: string | null; productId?: string | null; customer?: { id: string; name: string; company: string | null } | null }>)
       .filter((w) => w.stageId === s.id)
       .map((w) => ({
         id: w.id, title: w.title, dealNumber: w.taskNumber, dealCode: (w as { dealCode?: string | null }).dealCode ?? null, value: w.dealValue ?? 0, currency: w.currency ?? "VND",
@@ -53,6 +55,7 @@ export default async function PipelinePage({ params }: { params: Promise<{ space
         picId: w.ownerId ?? w.assigneeId ?? null,
         leadById: w.leadById ?? null,
         leadSourceId: w.leadSourceId ?? null,
+        serviceCategoryId: w.serviceCategoryId ?? null,
         productLineIds: w.productId ? [w.productId] : [],
       })),
   }));
@@ -68,6 +71,7 @@ export default async function PipelinePage({ params }: { params: Promise<{ space
         customers={customers.map((c: { id: string; name: string; company: string | null }) => ({ id: c.id, name: c.name, company: c.company }))}
         customersCount={customers.length}
         leadSources={leadSources}
+        serviceCategories={serviceCategories}
         productLines={products}
         spaceId={spaceId}
         spaceKey={space?.key}

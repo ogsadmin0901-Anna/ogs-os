@@ -8,77 +8,22 @@ import {
   type CSSProperties,
   type RefObject,
 } from "react";
+import {
+  ANCHOR_GAP,
+  computeDropdownLayout,
+  MENU_Z_INDEX,
+  type AnchorRect,
+  type BoxSize,
+  type DropdownOptions,
+  type ViewportBox,
+  visibleViewport,
+} from "@/lib/ui/dropdown-layout-model";
 
-/** Khoảng cách giữa trigger và menu (px). */
-const ANCHOR_GAP = 4;
-/** Lề tối thiểu giữa menu và mép viewport (px). */
-const VIEWPORT_MARGIN = 8;
-/** Chiều cao tối thiểu của menu khi trigger đã sát / khuất mép (tránh menu bẹp còn 0px). */
-const MIN_MENU_HEIGHT = 120;
-const MENU_Z_INDEX = 9999;
-
-export interface AnchorRect {
-  top: number;
-  bottom: number;
-  left: number;
-  width: number;
-}
-
-export interface BoxSize {
-  width: number;
-  height: number;
-}
-
-export interface DropdownLayout {
-  placement: "below" | "above";
-  /** Có khi mở xuống. */
-  top?: number;
-  /** Có khi lật lên: neo đáy menu ngay trên trigger → menu co/giãn (lọc) vẫn dính trigger. */
-  bottom?: number;
-  left: number;
-  /** Chỗ còn lại ở phía đã chọn — menu cuộn bên trong khi dài hơn. */
-  maxHeight: number;
-}
-
-export interface DropdownOptions {
-  /**
-   * Lật ngang: menu canh mép TRÁI trigger khi bên phải đủ chỗ, không thì canh mép PHẢI trigger
-   * (thay vì chỉ đẩy sát mép viewport). Sau đó vẫn kẹp trong viewport.
-   */
-  flipX?: boolean;
-}
-
-function horizontalLeft(anchor: AnchorRect, menu: BoxSize, viewport: BoxSize, flipX: boolean): number {
-  const maxLeft = viewport.width - menu.width - VIEWPORT_MARGIN;
-  const fitsRight = anchor.left + menu.width <= viewport.width - VIEWPORT_MARGIN;
-  const preferred = flipX && !fitsRight ? anchor.left + anchor.width - menu.width : anchor.left;
-  return Math.max(VIEWPORT_MARGIN, Math.min(preferred, maxLeft));
-}
-
-/**
- * Chọn vị trí cho menu `position: fixed` để KHÔNG tràn viewport: mở xuống nếu đủ chỗ,
- * không thì sang phía còn nhiều chỗ hơn (lật lên); giới hạn chiều cao theo chỗ còn lại
- * và kẹp ngang trong viewport (tuỳ chọn lật ngang `flipX`). Hàm thuần (dễ test).
- */
-export function computeDropdownLayout(anchor: AnchorRect, menu: BoxSize, viewport: BoxSize, options: DropdownOptions = {}): DropdownLayout {
-  const spaceBelow = viewport.height - anchor.bottom - ANCHOR_GAP - VIEWPORT_MARGIN;
-  const spaceAbove = anchor.top - ANCHOR_GAP - VIEWPORT_MARGIN;
-  const left = horizontalLeft(anchor, menu, viewport, options.flipX ?? false);
-
-  if (menu.height <= spaceBelow || spaceBelow >= spaceAbove) {
-    return { placement: "below", top: anchor.bottom + ANCHOR_GAP, left, maxHeight: Math.max(spaceBelow, MIN_MENU_HEIGHT) };
-  }
-  return {
-    placement: "above",
-    bottom: viewport.height - anchor.top + ANCHOR_GAP,
-    left,
-    maxHeight: Math.max(spaceAbove, MIN_MENU_HEIGHT),
-  };
-}
+export { computeDropdownLayout, type AnchorRect, type BoxSize, type DropdownLayout, type DropdownOptions, type ViewportBox } from "@/lib/ui/dropdown-layout-model";
 
 interface Geometry {
   anchor: AnchorRect;
-  viewport: BoxSize;
+  viewport: ViewportBox;
   /** Kích thước tự nhiên của menu (chưa bị giới hạn) — null = chưa đo. */
   menu: BoxSize | null;
 }
@@ -88,10 +33,14 @@ function readAnchor(el: HTMLElement): AnchorRect {
   return { top: rect.top, bottom: rect.bottom, left: rect.left, width: rect.width };
 }
 
-/** Kích thước khối chứa của phần tử `position: fixed` (không tính thanh cuộn). */
-function readViewport(): BoxSize {
+/**
+ * Kích thước khối chứa của phần tử `position: fixed` (không tính thanh cuộn) + vùng đang nhìn thấy (visual viewport) — bàn phím
+ * ảo trên điện thoại chỉ thu nhỏ vùng nhìn thấy (OGS-98).
+ */
+function readViewport(): ViewportBox {
   const root = document.documentElement;
-  return { width: root.clientWidth, height: root.clientHeight };
+  const visual = window.visualViewport;
+  return visibleViewport({ width: root.clientWidth, height: root.clientHeight }, visual ? { offsetTop: visual.offsetTop, height: visual.height } : null);
 }
 
 function toStyle(geometry: Geometry | null, options: DropdownOptions): CSSProperties {
@@ -171,12 +120,19 @@ export function useDropdownPosition(
       schedule(false);
     };
     const onResize = () => schedule(true);
+    // Bàn phím ảo bật / tắt, trình duyệt đẩy trang lên → vùng nhìn thấy đổi, khung trang không đổi (không có "resize" của window).
+    const onVisualChange = () => schedule(false);
+    const visual = window.visualViewport;
     window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", onResize);
+    visual?.addEventListener("resize", onVisualChange);
+    visual?.addEventListener("scroll", onVisualChange);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onResize);
+      visual?.removeEventListener("resize", onVisualChange);
+      visual?.removeEventListener("scroll", onVisualChange);
     };
   }, [open, measure, menuRef]);
 

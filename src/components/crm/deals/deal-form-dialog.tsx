@@ -209,7 +209,7 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
           </ModalField>
         </div>
         <ModalField label={t("serviceCategory")} labelId={f("cat")}>
-          <CustomSelect value={serviceCategoryId} onChange={setServiceCategoryId} options={categoryOptions} aria-labelledby={f("cat")} emptyText={t("khongCo")} />
+          <CustomSelect value={serviceCategoryId} onChange={setServiceCategoryId} options={categoryOptions} aria-labelledby={f("cat")} emptyText={t("khongCoDichVuPhuHop")} alwaysSearchable />
         </ModalField>
         <ModalField label={t("kenh")} labelId={f("channel")}>
           <CustomSelect

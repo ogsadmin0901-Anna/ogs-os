@@ -1161,7 +1161,10 @@
           "duAn": "Project: {value}",
           "daBanGiao": "handed over",
           "quaHan": "(overdue)",
-          "ngay": "{ageDays} days"
+          "ngay": "{ageDays} days",
+          "chuaCoDichVu": "(None)",
+          "dichVuNgungDung": "{name} (inactive)",
+          "timDichVu": "Search services…"
         },
         "dealFormDialog": {
           "nhapTenDeal": "Enter a deal name",
@@ -1219,7 +1222,8 @@
           "luc": " at {value}",
           "taoNgay": "Created on {value}.",
           "capKhiLuu": "Assigned on save",
-          "soNgay": "{count, plural, one {# day} other {# days}}"
+          "soNgay": "{count, plural, one {# day} other {# days}}",
+          "khongCoDichVuPhuHop": "No matching services"
         },
         "dealHandoverDialog": {
           "khongMoDuocBuocBan": "Couldn't open the handover step",
