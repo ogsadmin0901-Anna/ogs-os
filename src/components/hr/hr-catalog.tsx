@@ -12,14 +12,13 @@ import { Field, HrModal, inputClass } from "@/components/hr/hr-ui";
 import { createCatalogItem, deleteCatalogItem, setCatalogItemActive, updateCatalogItem } from "@/actions/hr-catalog";
 import { actionErrorMessage } from "@/lib/action-error";
 import { CATALOG_KINDS, CATALOG_LABEL, flattenTree, HR_MSG, withDescendants, type CatalogKind } from "@/lib/hr/hr-model";
-import { headLabel } from "@/lib/hr/org-model";
 import { employeeTypeLabel, hrText, type HrLocale } from "@/lib/hr/hr-i18n";
-import type { CatalogOption, CatalogOptions, EmployeePickOption } from "@/lib/hr/queries";
+import type { CatalogOption, CatalogOptions } from "@/lib/hr/queries";
 import { cn } from "@/lib/utils";
 
 // S6 — Danh mục Nhân sự (OGS-13, chỉ hr.manage). Thêm / sửa / bật-tắt "Ngừng sử dụng"; nút Xoá chỉ bật khi mục chưa được dùng
-// (server từ chối lại nếu gọi thẳng). Phòng ban có ô Trưởng phòng (OGS-21): chỉ chọn mới NV chưa nghỉ việc, cho phép bỏ trống;
-// người chưa thuộc phòng được server tự thêm vào phòng dạng kiêm nhiệm. Chức danh có ô Phòng ban (OGS-89, không bắt buộc); thẻ
+// (server từ chối lại nếu gọi thẳng). Phòng ban KHÔNG hiện / không gửi trưởng phòng (OGS-95, CEO bỏ chữ "Trưởng phòng" trên giao
+// diện): lưu form giữ nguyên headEmployeeId trong DB; đổi người thì sửa dữ liệu. Chức danh có ô Phòng ban (OGS-89, không bắt buộc); thẻ
 // Loại nhân sự (OGS-89) — 4 tên nạp sẵn hiện theo ngôn ngữ, kèm tên gốc khi khác.
 
 interface Draft {
@@ -28,7 +27,6 @@ interface Draft {
   sortOrder: string;
   parentId: string;
   rank: string;
-  headEmployeeId: string;
   /** Chức danh: phòng ban (OGS-89). */
   departmentId: string;
 }
@@ -38,12 +36,10 @@ const NONE = "";
 export function HrCatalog({
   catalogs,
   usage,
-  people,
   locale = "vi",
 }: {
   catalogs: CatalogOptions;
   usage: Record<CatalogKind, Record<string, number>>;
-  people: EmployeePickOption[];
   locale?: HrLocale;
 }) {
   const router = useRouter();
@@ -78,19 +74,6 @@ export function HrCatalog({
       })),
     ];
   }, [catalogs.department, catalogs.jobTitle, draft, kind, t]);
-  const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
-
-  // Trưởng phòng chọn được: NV chưa nghỉ việc; người đang giữ chức (kể cả đã nghỉ) vẫn hiện để giữ nguyên.
-  const headOptions = useMemo(() => {
-    if (kind !== "department" || !draft) return [];
-    const keep = draft.id ? (catalogs.department.find((d) => d.id === draft.id)?.headEmployeeId ?? null) : null;
-    return [
-      { value: NONE, label: "— Chưa có trưởng phòng —" },
-      ...people
-        .filter((p) => p.status !== "RESIGNED" || p.id === keep)
-        .map((p) => ({ value: p.id, label: headLabel(p) + (p.code ? ` (${p.code})` : "") })),
-    ];
-  }, [catalogs.department, draft, kind, people]);
 
   // Phòng cha chọn được: không phải chính nó / phòng con của nó; phòng ngừng chỉ hiện khi đang là cha hiện tại.
   const parentOptions = useMemo(() => {
@@ -116,7 +99,6 @@ export function HrCatalog({
       sortOrder: String(items.length),
       parentId: NONE,
       rank: String(items.length + 1),
-      headEmployeeId: NONE,
       departmentId: NONE,
     });
   }
@@ -128,7 +110,6 @@ export function HrCatalog({
       sortOrder: String(item.sortOrder),
       parentId: item.parentId ?? NONE,
       rank: String(item.rank ?? 0),
-      headEmployeeId: item.headEmployeeId ?? NONE,
       departmentId: item.departmentId ?? NONE,
     });
   }
@@ -152,7 +133,7 @@ export function HrCatalog({
     const input = {
       name: draft.name,
       sortOrder,
-      ...(kind === "department" ? { parentId: draft.parentId || null, headEmployeeId: draft.headEmployeeId || null } : {}),
+      ...(kind === "department" ? { parentId: draft.parentId || null } : {}),
       ...(kind === "level" ? { rank } : {}),
       ...(kind === "jobTitle" ? { departmentId: draft.departmentId || null } : {}),
     };
@@ -260,7 +241,6 @@ export function HrCatalog({
                 <tr className="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                   <th className="px-4 py-2">Tên</th>
                   {kind === "department" && <th className="px-3 py-2">Phòng cha</th>}
-                  {kind === "department" && <th className="px-3 py-2">Trưởng phòng</th>}
                   {kind === "jobTitle" && <th className="px-3 py-2">{t("titleDepartment")}</th>}
                   {kind === "level" && <th className="px-3 py-2">Thứ hạng</th>}
                   <th className="px-3 py-2">Đang dùng ở</th>
@@ -282,11 +262,6 @@ export function HrCatalog({
                         </span>
                       </td>
                       {kind === "department" && <td className="px-3 py-2 text-slate-600">{parentName(item.parentId) ?? "—"}</td>}
-                      {kind === "department" && (
-                        <td className="px-3 py-2 text-slate-600">
-                          {item.headEmployeeId ? headLabel(peopleById.get(item.headEmployeeId) ?? { fullName: "?", status: "ACTIVE" }) : "—"}
-                        </td>
-                      )}
                       {kind === "jobTitle" && <td className="px-3 py-2 text-slate-600">{parentName(item.departmentId) ?? "—"}</td>}
                       {kind === "level" && <td className="px-3 py-2 text-slate-600">{item.rank ?? 0}</td>}
                       <td className="px-3 py-2 text-slate-600">{used > 0 ? `${used} chỗ` : "Chưa dùng"}</td>
@@ -374,18 +349,6 @@ export function HrCatalog({
             {kind === "department" && (
               <Field label="Phòng cha">
                 <CustomSelect value={draft.parentId} onChange={(v) => setDraft({ ...draft, parentId: v })} options={parentOptions} aria-label="Phòng cha" />
-              </Field>
-            )}
-            {kind === "department" && (
-              <Field label="Trưởng phòng" hint="Người chưa thuộc phòng sẽ được thêm vào phòng dạng kiêm nhiệm">
-                <CustomSelect
-                  value={draft.headEmployeeId}
-                  onChange={(v) => setDraft({ ...draft, headEmployeeId: v })}
-                  options={headOptions}
-                  alwaysSearchable
-                  emptyText="Không tìm thấy nhân viên"
-                  aria-label="Trưởng phòng"
-                />
               </Field>
             )}
             <div className="grid grid-cols-2 gap-3">

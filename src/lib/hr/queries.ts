@@ -6,6 +6,7 @@ import {
   canViewSensitive,
   CONTRACT_TYPE_LABEL,
   filterSensitive,
+  HIDDEN_HISTORY_FIELDS,
   latestContract,
   toYmd,
   type AssignmentRoleValue,
@@ -389,7 +390,7 @@ export async function loadEmployeeDetail(viewer: HrViewer, id: string): Promise<
     db.employeePersonal.findUnique({ where: { employeeId: emp.id } }),
     db.employeeContract.findMany({ where: { employeeId: emp.id }, orderBy: [{ startDate: "desc" }, { createdAt: "desc" }] }),
     db.employeeHistory.findMany({
-      where: { employeeId: emp.id },
+      where: { employeeId: emp.id, field: { notIn: [...HIDDEN_HISTORY_FIELDS] } },
       orderBy: { createdAt: "desc" },
       take: 500,
       select: { id: true, createdAt: true, field: true, oldValue: true, newValue: true, isSensitive: true, actor: { select: { name: true } } },

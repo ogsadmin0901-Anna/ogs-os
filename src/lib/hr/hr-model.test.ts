@@ -5,6 +5,8 @@ import {
   canViewSensitive,
   clampPage,
   diffSnapshots,
+  EMPLOYEE_FIELD_LABEL,
+  HIDDEN_HISTORY_FIELDS,
   duplicateCell,
   filterEmployees,
   filterSensitive,
@@ -218,4 +220,10 @@ test("clampPage", () => {
   assert.equal(clampPage(5, 30, 20), 2);
   assert.equal(clampPage(0, 30, 20), 1);
   assert.equal(clampPage(1, 0, 20), 1);
+});
+
+test("HIDDEN_HISTORY_FIELDS: ẩn dòng lịch sử Trưởng phòng, các trường khác vẫn hiện (OGS-95)", () => {
+  assert.deepEqual([...HIDDEN_HISTORY_FIELDS], [EMPLOYEE_FIELD_LABEL.headOf]);
+  assert.ok(!HIDDEN_HISTORY_FIELDS.includes(EMPLOYEE_FIELD_LABEL.department));
+  assert.ok(!HIDDEN_HISTORY_FIELDS.includes(EMPLOYEE_FIELD_LABEL.secondaryDepartments));
 });

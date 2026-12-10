@@ -55,9 +55,8 @@ function PersonLink({ person }: { person: PersonRef }) {
   );
 }
 
-/** Phòng chính + phòng kiêm nhiệm (OGS-21); phòng NV đang làm Trưởng phòng có nhãn. */
+/** Phòng chính + phòng kiêm nhiệm (OGS-21). Không hiện nhãn trưởng phòng (OGS-95). */
 function DepartmentsValue({ detail }: { detail: EmployeeDetail }) {
-  const headIds = new Set(detail.headOf.map((d) => d.id));
   const rows = [
     ...(detail.department ? [{ ...detail.department, secondary: false }] : []),
     ...detail.secondaryDepartments.map((d) => ({ ...d, secondary: true })),
@@ -76,7 +75,6 @@ function DepartmentsValue({ detail }: { detail: EmployeeDetail }) {
           >
             {d.secondary ? "Kiêm nhiệm" : "Chính"}
           </span>
-          {headIds.has(d.id) && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700">Trưởng phòng</span>}
         </li>
       ))}
     </ul>
@@ -222,7 +220,6 @@ export function EmployeeProfile({
                     </ul>
                   )}
                 </Row>
-                <Row label="Trưởng phòng của">{detail.headOf.map((d) => d.name).join(", ")}</Row>
                 <Row label="Chức danh">{detail.jobTitle?.name}</Row>
                 <Row label="Cấp bậc">{detail.level?.name}</Row>
                 <Row label={t("employeeType")}>{employeeType}</Row>

@@ -388,6 +388,9 @@ export const EMPLOYEE_FIELD_LABEL: Record<string, string> = {
   account: "Tài khoản đăng nhập",
 };
 
+/** Dòng lịch sử KHÔNG hiện ở tab Lịch sử (OGS-95: bỏ chữ "Trưởng phòng" trên giao diện) — dữ liệu vẫn ghi / giữ trong DB. */
+export const HIDDEN_HISTORY_FIELDS: readonly string[] = [EMPLOYEE_FIELD_LABEL.headOf];
+
 export const PERSONAL_FIELDS = [
   "birthDate",
   "gender",

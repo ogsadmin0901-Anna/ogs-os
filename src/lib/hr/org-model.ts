@@ -36,9 +36,9 @@ export function departmentNamesText(ids: readonly string[], nameOf: (id: string)
   return names.length ? names.join(", ") : null;
 }
 
-/** Tên Trưởng phòng trên nút cây: "Chưa có trưởng phòng", NV nghỉ việc ghi kèm "(đã nghỉ)". */
+/** Tên trưởng phòng trên nút cây (chỉ tên, không kèm chữ "Trưởng phòng" — OGS-95): chưa có → "", NV nghỉ việc ghi kèm "(đã nghỉ)". */
 export function headLabel(head: { fullName: string; status: string } | null | undefined): string {
-  if (!head) return "Chưa có trưởng phòng";
+  if (!head) return "";
   return head.status === "RESIGNED" ? `${head.fullName} (đã nghỉ)` : head.fullName;
 }
 

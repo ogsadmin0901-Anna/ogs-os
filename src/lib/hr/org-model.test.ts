@@ -36,7 +36,7 @@ test("departmentNamesText + headLabel", () => {
   ]);
   assert.equal(departmentNamesText(["a", "b"], (id) => names.get(id)), "Bán hàng, Kế toán");
   assert.equal(departmentNamesText([], (id) => names.get(id)), null);
-  assert.equal(headLabel(null), "Chưa có trưởng phòng");
+  assert.equal(headLabel(null), "");
   assert.equal(headLabel({ fullName: "X", status: "ACTIVE" }), "X");
   assert.equal(headLabel({ fullName: "X", status: "RESIGNED" }), "X (đã nghỉ)");
 });

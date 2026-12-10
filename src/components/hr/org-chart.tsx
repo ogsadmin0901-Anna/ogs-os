@@ -8,8 +8,9 @@ import { buildForest, departmentMembers, departmentPathOf, headLabel, MEMBER_ROL
 import type { OrgDepartment, OrgMember } from "@/lib/hr/queries";
 import { cn } from "@/lib/utils";
 
-// Sơ đồ tổ chức (OGS-21) — /hr/org. Cây phòng ban mở / gập (mặc định mở cấp 1), mỗi nút: tên, Trưởng phòng, số người. Bấm phòng →
-// danh sách thành viên (Trưởng phòng đứng đầu, nhãn Chính / Kiêm nhiệm). Chỉ xem — sửa ở Danh mục / hồ sơ NV (hr.manage).
+// Sơ đồ tổ chức (OGS-21) — /hr/org. Cây phòng ban mở / gập (mặc định mở cấp 1), mỗi nút: tên, tên trưởng phòng, số người. Bấm phòng →
+// danh sách thành viên (trưởng phòng đứng đầu, nhãn Chính / Kiêm nhiệm). Chỉ xem — sửa ở Danh mục / hồ sơ NV (hr.manage).
+// OGS-95: không hiện chữ "Trưởng phòng" — chỉ tên người (icon vương miện); phòng chưa có trưởng phòng thì không hiện dòng tên.
 
 type Node = ForestNode<OrgDepartment>;
 
@@ -102,10 +103,12 @@ export function OrgChart({
                   <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Ngừng sử dụng</span>
                 )}
               </span>
-              <span className={cn("mt-0.5 flex items-center gap-1 text-[12px]", node.head ? "text-slate-600" : "text-slate-400")}>
-                <Crown className={cn("size-3 shrink-0", node.head ? "text-amber-500" : "text-slate-300")} aria-hidden />
-                <span className="truncate">{headLabel(node.head)}</span>
-              </span>
+              {node.head && (
+                <span className="mt-0.5 flex items-center gap-1 text-[12px] text-slate-600">
+                  <Crown className="size-3 shrink-0 text-amber-500" aria-hidden />
+                  <span className="truncate">{headLabel(node.head)}</span>
+                </span>
+              )}
             </span>
             <span
               className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600"
@@ -155,10 +158,12 @@ export function OrgChart({
               <h2 className="text-[15px] font-semibold text-slate-900">{selected.name}</h2>
               {selected.parentId && <p className="text-[12px] text-slate-400">{departmentPathOf(selected.id, nodesById)}</p>}
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-600">
-                <span className="inline-flex items-center gap-1">
-                  <Crown className={cn("size-3", selected.head ? "text-amber-500" : "text-slate-300")} aria-hidden />
-                  {selected.head ? `Trưởng phòng: ${headLabel(selected.head)}` : headLabel(null)}
-                </span>
+                {selected.head && (
+                  <span className="inline-flex items-center gap-1">
+                    <Crown className="size-3 text-amber-500" aria-hidden />
+                    {headLabel(selected.head)}
+                  </span>
+                )}
                 <span className="inline-flex items-center gap-1">
                   <Users className="size-3 text-slate-400" aria-hidden /> {selectedMembers.length} người
                 </span>
@@ -178,9 +183,6 @@ export function OrgChart({
                       <p className="truncate text-[12px] text-slate-500">{m.jobTitleName ?? "Chưa có chức danh"}</p>
                     </div>
                     <div className="flex shrink-0 flex-wrap justify-end gap-1">
-                      {m.isHead && (
-                        <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700">Trưởng phòng</span>
-                      )}
                       <span
                         className={cn(
                           "rounded px-1.5 py-0.5 text-[11px]",
