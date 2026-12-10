@@ -3,7 +3,7 @@ import en from "./messages/en.json";
 
 // Chữ song ngữ của Commerce Operations (OGS-80 / OGS-81). Chưa có bộ song ngữ chung (OGS-73) → để riêng ở messages/{vi,en}.json; khi OGS-73
 // gộp thì chuyển sang chỗ chung. THUẦN — dùng được ở server lẫn client. Test quét khoá: commerce-i18n.test.ts.
-// Mặc định tiếng Việt; nút VI | EN tạm của trang 04 (OGS-80) chọn `locale` — commerce-locale.ts.
+// Mặc định tiếng Việt; `locale` = ngôn ngữ chung VI | EN của người dùng (OGS-73) — commerce-locale.ts.
 
 export type CommerceLocale = "vi" | "en";
 export type CommerceMsgKey = keyof typeof vi;

@@ -1,5 +1,5 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { getLocale } from "next-intl/server";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
@@ -9,7 +9,7 @@ import { financeViewerOf } from "@/lib/finance/finance-access";
 import { loadInvoiceRevenueRows } from "@/lib/finance/finance-queries";
 import { readableProjectIds, readableProjectWhere } from "@/lib/projects/project-access";
 import { CEO_PERMISSION } from "@/lib/ceo/ceo-overview-model";
-import { BIZ_LOCALE_COOKIE, bizMessages, toBizLocale, type BizLocale, type BizMessages } from "@/lib/ceo/goal-business-i18n";
+import { bizMessages, toBizLocale, type BizLocale, type BizMessages } from "@/lib/ceo/goal-business-i18n";
 import {
   amountHidden,
   attainmentFor,
@@ -41,10 +41,9 @@ import type { Ymd } from "@/lib/calendar-time";
 // Quyền: xem tab / sửa trường kinh doanh = "Xem Tổng quan CEO" (ceo.view); số tiền VND = finance.view (đọc qua loader Finance
 // loadInvoiceRevenueRows — tự kiểm finance.view). Người không có finance.view: dữ liệu trả về KHÔNG chứa số tiền nào.
 
-/** Ngôn ngữ của người xem (cookie `ogs_locale`, mặc định VI). */
+/** Ngôn ngữ chung của người xem (OGS-73: hồ sơ → cookie → VI). */
 export async function getBizLocale(): Promise<BizLocale> {
-  const store = await cookies();
-  return toBizLocale(store.get(BIZ_LOCALE_COOKIE)?.value);
+  return toBizLocale(await getLocale());
 }
 
 export async function getBizT(): Promise<BizMessages> {

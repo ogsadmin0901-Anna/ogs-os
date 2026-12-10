@@ -6,6 +6,8 @@ import type { CalendarPerson } from "@/lib/time-block-types";
 import type { WorkWeekView } from "@/lib/work-week/types";
 import { WeekPersonPicker } from "./week-person-picker";
 import { weekLabel } from "./work-week-format";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Đầu tab "Tuần làm việc": ◀ Tuần 45 · 2/11 – 8/11 ▶ · Tuần này · Tuần của ▾ + chip tóm tắt (số việc, xong, % TB, giờ).
 
@@ -36,18 +38,21 @@ function SummaryChip({ label, value, tone = "slate" }: { label: string; value: s
 }
 
 export function WorkWeekHeader(props: WorkWeekHeaderProps) {
+  const locale = useAppLocale();
+  const tWorkWeekFormat = useTranslations("components.calendar.workWeek.workWeekFormat");
+  const t = useTranslations("components.calendar.workWeek.workWeekHeader");
   const { weekStart, isCurrentWeek, loading, onShift, onToday, me, people, person, onPerson, summary } = props;
   return (
     <header className="flex flex-col gap-2.5 rounded-lg border border-slate-200 bg-white p-2.5 sm:p-3">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
         <div className="flex items-center">
-          <button type="button" onClick={() => onShift(-1)} aria-label="Tuần trước" className={NAV_BTN}>
+          <button type="button" onClick={() => onShift(-1)} aria-label={t("tuanTruoc")} className={NAV_BTN}>
             <ChevronLeft size={18} aria-hidden />
           </button>
           <h2 aria-live="polite" className="min-w-[10.5rem] px-1 text-center text-[15px] font-semibold tabular-nums text-slate-900">
-            {weekLabel(weekStart)}
+            {weekLabel(tWorkWeekFormat, weekStart, locale)}
           </h2>
-          <button type="button" onClick={() => onShift(1)} aria-label="Tuần sau" className={NAV_BTN}>
+          <button type="button" onClick={() => onShift(1)} aria-label={t("tuanSau")} className={NAV_BTN}>
             <ChevronRight size={18} aria-hidden />
           </button>
         </div>
@@ -57,21 +62,21 @@ export function WorkWeekHeader(props: WorkWeekHeaderProps) {
           disabled={isCurrentWeek}
           className="h-8 rounded-md border border-slate-300 bg-white px-3 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 disabled:cursor-default disabled:border-slate-200 disabled:text-slate-500 disabled:hover:bg-white"
         >
-          Tuần này
+          {t("tuanNay")}
         </button>
-        {loading && <Loader2 size={16} aria-label="Đang tải" className="animate-spin text-slate-500 motion-reduce:animate-none" />}
+        {loading && <Loader2 size={16} aria-label={t("dangTai")} className="animate-spin text-slate-500 motion-reduce:animate-none" />}
         <div className="ml-auto min-w-0">
           <WeekPersonPicker me={me} people={people} value={person} onChange={onPerson} />
         </div>
       </div>
       {summary && (
-        <ul aria-label="Tóm tắt tuần" className="flex flex-wrap gap-1.5">
-          <SummaryChip value={String(summary.tasks)} label="việc" />
-          <SummaryChip value={String(summary.done)} label="xong" tone="emerald" />
-          <SummaryChip value={summary.avgProgress === null ? "—" : `${summary.avgProgress}%`} label="cả tuần" tone="blue" />
+        <ul aria-label={t("tomTatTuan")} className="flex flex-wrap gap-1.5">
+          <SummaryChip value={String(summary.tasks)} label={t("viec")} />
+          <SummaryChip value={String(summary.done)} label={t("xong")} tone="emerald" />
+          <SummaryChip value={summary.avgProgress === null ? "—" : `${summary.avgProgress}%`} label={t("caTuan")} tone="blue" />
           <SummaryChip
             value={`${formatHm(summary.spentMinutes)} / ${summary.estimateMinutes > 0 ? formatHm(summary.estimateMinutes) : "—"}`}
-            label="đã làm / ước lượng"
+            label={t("daLamUocLuong")}
           />
         </ul>
       )}

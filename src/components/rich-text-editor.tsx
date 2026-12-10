@@ -24,6 +24,7 @@ import { SAFE_REL, SafeLink, createSafeImage, createVideo } from "@/components/r
 import { UploadPlaceholder } from "@/components/rich-text/upload-placeholder";
 import { editorUploadState, insertEditorFiles, pastedFiles } from "@/components/rich-text/editor-uploads";
 import { InsertMediaButton } from "@/components/rich-text/insert-media-button";
+import { useTranslations } from "next-intl";
 
 interface Props {
   value: string;
@@ -205,6 +206,7 @@ const HIGHLIGHT_COLORS = [
 ];
 
 function Toolbar({ editor, upload, track }: { editor: Editor; upload: EditorUploadTarget | null | undefined; track: (delta: 1 | -1) => void }) {
+  const t = useTranslations("components.richTextEditor");
   const Btn = ({ active, disabled, onClick, title, children }: { active?: boolean; disabled?: boolean; onClick: () => void; title: string; children: React.ReactNode }) => (
     <button type="button" onClick={onClick} title={title} disabled={disabled}
       className={`flex h-7 min-w-[28px] items-center justify-center rounded px-1.5 text-[12px] font-semibold transition-colors ${active ? "bg-blue-100 text-blue-700" : "text-slate-600 hover:bg-slate-100"} ${disabled ? "opacity-30 cursor-not-allowed" : ""}`}>
@@ -225,21 +227,21 @@ function Toolbar({ editor, upload, track }: { editor: Editor; upload: EditorUplo
   return (
     <div className="flex items-center gap-0.5 border-b border-slate-200 px-2 py-1.5 flex-wrap bg-slate-50/50">
       {/* Text style */}
-      <Btn title="Heading 1" active={editor.isActive("heading", { level: 1 })} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}>H1</Btn>
-      <Btn title="Heading 2" active={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>H2</Btn>
-      <Btn title="Heading 3" active={editor.isActive("heading", { level: 3 })} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>H3</Btn>
+      <Btn title={t("heading1")} active={editor.isActive("heading", { level: 1 })} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}>H1</Btn>
+      <Btn title={t("heading2")} active={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>H2</Btn>
+      <Btn title={t("heading3")} active={editor.isActive("heading", { level: 3 })} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>H3</Btn>
       <Sep />
 
       {/* Marks */}
-      <Btn title="Bold (⌘B)" active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}><span className="font-bold">B</span></Btn>
-      <Btn title="Italic (⌘I)" active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}><span className="italic">I</span></Btn>
-      <Btn title="Underline (⌘U)" active={editor.isActive("underline")} onClick={() => editor.chain().focus().toggleUnderline().run()}><span className="underline">U</span></Btn>
-      <Btn title="Strike" active={editor.isActive("strike")} onClick={() => editor.chain().focus().toggleStrike().run()}><span className="line-through">S</span></Btn>
-      <Btn title="Inline code" active={editor.isActive("code")} onClick={() => editor.chain().focus().toggleCode().run()}>{`</>`}</Btn>
+      <Btn title={t("boldB")} active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}><span className="font-bold">B</span></Btn>
+      <Btn title={t("italicI")} active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}><span className="italic">I</span></Btn>
+      <Btn title={t("underlineU")} active={editor.isActive("underline")} onClick={() => editor.chain().focus().toggleUnderline().run()}><span className="underline">U</span></Btn>
+      <Btn title={t("strike")} active={editor.isActive("strike")} onClick={() => editor.chain().focus().toggleStrike().run()}><span className="line-through">S</span></Btn>
+      <Btn title={t("inlineCode")} active={editor.isActive("code")} onClick={() => editor.chain().focus().toggleCode().run()}>{`</>`}</Btn>
 
       {/* Color */}
       <div className="relative group">
-        <Btn title="Text color" onClick={() => {}}><span style={{ borderBottom: `2px solid ${editor.getAttributes("textStyle").color || "#475569"}` }}>A</span></Btn>
+        <Btn title={t("textColor")} onClick={() => {}}><span style={{ borderBottom: `2px solid ${editor.getAttributes("textStyle").color || "#475569"}` }}>A</span></Btn>
         <div className="hidden group-hover:flex absolute left-0 top-full z-50 mt-1 gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
           {TEXT_COLORS.map((c) => (
             <button key={c.value || "default"} type="button" onClick={() => c.value ? editor.chain().focus().setColor(c.value).run() : editor.chain().focus().unsetColor().run()}
@@ -253,7 +255,7 @@ function Toolbar({ editor, upload, track }: { editor: Editor; upload: EditorUplo
 
       {/* Highlight */}
       <div className="relative group">
-        <Btn title="Highlight" active={editor.isActive("highlight")} onClick={() => {}}>🖍</Btn>
+        <Btn title={t("highlight")} active={editor.isActive("highlight")} onClick={() => {}}>🖍</Btn>
         <div className="hidden group-hover:flex absolute left-0 top-full z-50 mt-1 gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
           {HIGHLIGHT_COLORS.map((c) => (
             <button key={c.value || "none"} type="button" onClick={() => c.value ? editor.chain().focus().toggleHighlight({ color: c.value }).run() : editor.chain().focus().unsetHighlight().run()}
@@ -267,29 +269,29 @@ function Toolbar({ editor, upload, track }: { editor: Editor; upload: EditorUplo
       <Sep />
 
       {/* Lists */}
-      <Btn title="Bullet list" active={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}>•</Btn>
-      <Btn title="Ordered list" active={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}>1.</Btn>
-      <Btn title="Task list" active={editor.isActive("taskList")} onClick={() => editor.chain().focus().toggleTaskList().run()}>☑</Btn>
-      <Btn title="Quote" active={editor.isActive("blockquote")} onClick={() => editor.chain().focus().toggleBlockquote().run()}>&ldquo;</Btn>
-      <Btn title="Code block" active={editor.isActive("codeBlock")} onClick={() => editor.chain().focus().toggleCodeBlock().run()}>{"{}"}</Btn>
+      <Btn title={t("bulletList")} active={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}>•</Btn>
+      <Btn title={t("orderedList")} active={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}>1.</Btn>
+      <Btn title={t("taskList")} active={editor.isActive("taskList")} onClick={() => editor.chain().focus().toggleTaskList().run()}>☑</Btn>
+      <Btn title={t("quote")} active={editor.isActive("blockquote")} onClick={() => editor.chain().focus().toggleBlockquote().run()}>{t("text")}</Btn>
+      <Btn title={t("codeBlock")} active={editor.isActive("codeBlock")} onClick={() => editor.chain().focus().toggleCodeBlock().run()}>{"{}"}</Btn>
       <Sep />
 
       {/* Align */}
-      <Btn title="Align left" active={editor.isActive({ textAlign: "left" })} onClick={() => editor.chain().focus().setTextAlign("left").run()}>⇤</Btn>
-      <Btn title="Align center" active={editor.isActive({ textAlign: "center" })} onClick={() => editor.chain().focus().setTextAlign("center").run()}>↔</Btn>
-      <Btn title="Align right" active={editor.isActive({ textAlign: "right" })} onClick={() => editor.chain().focus().setTextAlign("right").run()}>⇥</Btn>
+      <Btn title={t("alignLeft")} active={editor.isActive({ textAlign: "left" })} onClick={() => editor.chain().focus().setTextAlign("left").run()}>⇤</Btn>
+      <Btn title={t("alignCenter")} active={editor.isActive({ textAlign: "center" })} onClick={() => editor.chain().focus().setTextAlign("center").run()}>↔</Btn>
+      <Btn title={t("alignRight")} active={editor.isActive({ textAlign: "right" })} onClick={() => editor.chain().focus().setTextAlign("right").run()}>⇥</Btn>
       <Sep />
 
       {/* Insert */}
-      <Btn title="Link" active={editor.isActive("link")} onClick={setLink}>🔗</Btn>
+      <Btn title={t("link")} active={editor.isActive("link")} onClick={setLink}>🔗</Btn>
       <InsertMediaButton state={editorUploadState(upload)} onFiles={(files) => insertEditorFiles(editor, upload, files, editor.state.selection.from, track)} />
-      <Btn title="Insert table" onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>▦</Btn>
-      <Btn title="Horizontal rule" onClick={() => editor.chain().focus().setHorizontalRule().run()}>―</Btn>
+      <Btn title={t("insertTable")} onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>▦</Btn>
+      <Btn title={t("horizontalRule")} onClick={() => editor.chain().focus().setHorizontalRule().run()}>―</Btn>
       <Sep />
 
       {/* History */}
-      <Btn title="Undo (⌘Z)" disabled={!editor.can().undo()} onClick={() => editor.chain().focus().undo().run()}>↶</Btn>
-      <Btn title="Redo (⌘⇧Z)" disabled={!editor.can().redo()} onClick={() => editor.chain().focus().redo().run()}>↷</Btn>
+      <Btn title={t("undoZ")} disabled={!editor.can().undo()} onClick={() => editor.chain().focus().undo().run()}>↶</Btn>
+      <Btn title={t("redoZ")} disabled={!editor.can().redo()} onClick={() => editor.chain().focus().redo().run()}>↷</Btn>
     </div>
   );
 }

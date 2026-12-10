@@ -16,6 +16,7 @@ import {
   type ColumnKey,
   type Filters,
 } from "./feedback-view";
+import { useTranslations } from "next-intl";
 
 export type FilterSection = Extract<
   ColumnKey,
@@ -52,6 +53,7 @@ function Section({ id, title, focus, children }: { id: FilterSection; title: str
 }
 
 function SearchBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const t = useTranslations("components.feedback.filterPanel");
   return (
     <div className="relative mb-1 px-2">
       <Search size={13} aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -59,7 +61,7 @@ function SearchBox({ value, onChange }: { value: string; onChange: (v: string) =
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Search"
+        placeholder={t("search")}
         className="h-7 w-full rounded-md border border-slate-200 pl-7 pr-2 text-[12px] outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
       />
     </div>
@@ -78,6 +80,7 @@ function OptionList({ options, selected, emptyLabel, emptyLeading, emptyCount, o
   emptyCount?: number;
   onToggle: (v: string) => void;
 }) {
+  const t = useTranslations("components.feedback.filterPanel");
   const [q, setQ] = useState("");
   const needle = normalize(q);
   const shown = needle ? options.filter((o) => normalize(o.label).includes(needle)) : options;
@@ -96,7 +99,7 @@ function OptionList({ options, selected, emptyLabel, emptyLeading, emptyCount, o
       {shown.map((o) => (
         <CheckRow key={o.value} checked={selected.includes(o.value)} label={o.label} leading={o.leading} hint={String(o.count)} onClick={() => onToggle(o.value)} />
       ))}
-      {shown.length === 0 && options.length > 0 && <p className="px-2 py-1.5 text-[12px] text-slate-400">Không có kết quả</p>}
+      {shown.length === 0 && options.length > 0 && <p className="px-2 py-1.5 text-[12px] text-slate-400">{t("khongCoKetQua")}</p>}
     </>
   );
 }
@@ -127,6 +130,8 @@ interface Props {
 }
 
 export function FilterPanel({ filters, items, focus, onChange }: Props) {
+  const tFeedbackView = useTranslations("components.feedback.feedbackView");
+  const t = useTranslations("components.feedback.filterPanel");
   const bodyRef = useRef<HTMLDivElement>(null);
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
   const count = (pred: (i: FeedbackItem) => boolean) => items.filter(pred).length;
@@ -141,19 +146,19 @@ export function FilterPanel({ filters, items, focus, onChange }: Props) {
   return (
     <>
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
-        <span className="text-[13px] font-semibold text-slate-900">Filter</span>
+        <span className="text-[13px] font-semibold text-slate-900">{t("filter")}</span>
         <button
           type="button"
           onClick={() => onChange({ ...EMPTY_FILTERS, q: filters.q })}
           disabled={activeFilterCount(filters) === 0}
           className="text-[12px] font-medium text-blue-600 hover:underline disabled:text-slate-300 disabled:no-underline"
         >
-          Clear all
+          {t("clearAll")}
         </button>
       </div>
       <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto">
-        <Section id="kind" title="Type" focus={focus}>
-          {Object.entries(KIND).map(([value, k]) => (
+        <Section id="kind" title={t("type")} focus={focus}>
+          {Object.entries(KIND(tFeedbackView)).map(([value, k]) => (
             <CheckRow
               key={value}
               checked={filters.kinds.includes(value)}
@@ -164,8 +169,8 @@ export function FilterPanel({ filters, items, focus, onChange }: Props) {
           ))}
         </Section>
 
-        <Section id="status" title="Status" focus={focus}>
-          {STATUS.map((s) => (
+        <Section id="status" title={t("status")} focus={focus}>
+          {STATUS(tFeedbackView).map((s) => (
             <CheckRow
               key={s.value}
               checked={filters.statuses.includes(s.value)}
@@ -176,54 +181,54 @@ export function FilterPanel({ filters, items, focus, onChange }: Props) {
           ))}
         </Section>
 
-        <Section id="product" title="Product" focus={focus}>
+        <Section id="product" title={t("product")} focus={focus}>
           <OptionList
             options={optionsFrom(items, (i) => (i.product ? { value: i.product.id, label: i.product.name } : null))}
             selected={filters.products}
-            emptyLabel="No product"
+            emptyLabel={t("noProduct")}
             emptyCount={count((i) => !i.product)}
             onToggle={(v) => set({ products: toggle(filters.products, v) })}
           />
         </Section>
 
-        <Section id="theme" title="Theme" focus={focus}>
+        <Section id="theme" title={t("theme")} focus={focus}>
           <OptionList
             options={optionsFrom(items, (i) => (i.category ? { value: i.category, label: i.category } : null))}
             selected={filters.themes}
-            emptyLabel="No theme"
+            emptyLabel={t("noTheme")}
             emptyCount={count((i) => !i.category)}
             onToggle={(v) => set({ themes: toggle(filters.themes, v) })}
           />
         </Section>
 
-        <Section id="epic" title="Epic" focus={focus}>
+        <Section id="epic" title={t("epic")} focus={focus}>
           <OptionList
             options={optionsFrom(items, (i) => (i.epic ? { value: i.epic.id, label: i.epic.title } : null))}
             selected={filters.epics}
-            emptyLabel="No epic"
+            emptyLabel={t("noEpic")}
             emptyCount={count((i) => !i.epic)}
             onToggle={(v) => set({ epics: toggle(filters.epics, v) })}
           />
         </Section>
 
         {(["insights", "comments"] as const).map((key) => (
-          <Section key={key} id={key} title={key === "insights" ? "Insights" : "Comments"} focus={focus}>
+          <Section key={key} id={key} title={key === "insights" ? t("insights") : t("comments")} focus={focus}>
             <CheckRow
               checked={filters[key].includes("has")}
-              label={key === "insights" ? "Có insight" : "Có bình luận"}
+              label={key === "insights" ? t("coInsight") : t("coBinhLuan")}
               hint={String(count((i) => i._count[key] > 0))}
               onClick={() => set({ [key]: toggle(filters[key], "has") })}
             />
             <CheckRow
               checked={filters[key].includes("none")}
-              label={key === "insights" ? "Chưa có insight" : "Chưa có bình luận"}
+              label={key === "insights" ? t("chuaCoInsight") : t("chuaCoBinhLuan")}
               hint={String(count((i) => i._count[key] === 0))}
               onClick={() => set({ [key]: toggle(filters[key], "none") })}
             />
           </Section>
         ))}
 
-        {SCORE_FIELDS.map(({ field, label }) => (
+        {SCORE_FIELDS(tFeedbackView).map(({ field, label }) => (
           <Section key={field} id={field} title={label} focus={focus}>
             <div className="flex flex-wrap gap-1.5 px-2 py-1">
               {[0, 1, 2, 3, 4, 5].map((n) => {
@@ -235,7 +240,7 @@ export function FilterPanel({ filters, items, focus, onChange }: Props) {
                     onClick={() => set({ [field]: toggle(filters[field], n) })}
                     className={`rounded-md border px-2.5 py-1 text-[12px] font-medium ${on ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 text-slate-600 hover:border-slate-300"}`}
                   >
-                    {n === 0 ? "Chưa chấm" : n}
+                    {n === 0 ? t("chuaCham") : n}
                   </button>
                 );
               })}
@@ -243,7 +248,7 @@ export function FilterPanel({ filters, items, focus, onChange }: Props) {
           </Section>
         ))}
 
-        <Section id="score" title="Score tối thiểu" focus={focus}>
+        <Section id="score" title={t("scoreToiThieu")} focus={focus}>
           <div className="flex items-center gap-2 px-2 py-1">
             <span className="text-[13px] text-slate-500">≥</span>
             <input
@@ -252,34 +257,34 @@ export function FilterPanel({ filters, items, focus, onChange }: Props) {
               step={0.5}
               value={filters.scoreMin ?? ""}
               onChange={(e) => set({ scoreMin: e.target.value === "" ? null : Number(e.target.value) })}
-              placeholder="vd 5"
+              placeholder={t("vd5")}
               className="h-8 w-24 rounded-md border border-slate-300 px-2 text-[13px] outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
             />
           </div>
         </Section>
 
-        <Section id="sprint" title="Sprint" focus={focus}>
+        <Section id="sprint" title={t("sprint")} focus={focus}>
           <OptionList
             options={sprints}
             selected={filters.sprints}
-            emptyLabel="No sprint"
+            emptyLabel={t("noSprint")}
             emptyCount={count((i) => !i.sprint)}
             onToggle={(v) => set({ sprints: toggle(filters.sprints, v) })}
           />
         </Section>
 
-        <Section id="assignee" title="Assignee" focus={focus}>
+        <Section id="assignee" title={t("assignee")} focus={focus}>
           <OptionList
             options={optionsFrom(items, (i) => (i.assignee ? personFilterOption(i.assignee) : null))}
             selected={filters.assignees}
-            emptyLabel="Unassigned"
+            emptyLabel={t("unassigned")}
             emptyLeading={<EmptyOptionAvatar />}
             emptyCount={count((i) => !i.assignee)}
             onToggle={(v) => set({ assignees: toggle(filters.assignees, v) })}
           />
         </Section>
 
-        <Section id="created" title="Created" focus={focus}>
+        <Section id="created" title={t("created")} focus={focus}>
           <div className="flex flex-wrap gap-1.5 px-2 py-1">
             {[1, 7, 30, 90].map((d) => {
               const on = filters.createdWithin === d;
@@ -290,14 +295,14 @@ export function FilterPanel({ filters, items, focus, onChange }: Props) {
                   onClick={() => set({ createdWithin: on ? null : d })}
                   className={`rounded-md border px-2.5 py-1 text-[12px] font-medium ${on ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 text-slate-600 hover:border-slate-300"}`}
                 >
-                  {d === 1 ? "Hôm nay" : `${d} ngày`}
+                  {d === 1 ? t("homNay") : t("ngay", { d })}
                 </button>
               );
             })}
           </div>
         </Section>
 
-        <Section id="reporter" title="Reporter" focus={focus}>
+        <Section id="reporter" title={t("reporter")} focus={focus}>
           <OptionList
             options={optionsFrom(items, (i) => personFilterOption(i.createdBy))}
             selected={filters.reporters}

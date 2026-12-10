@@ -5,6 +5,7 @@ import { GoalNotesTab } from "@/components/goals/goal-notes-tab";
 import type { NoteApi } from "@/components/goals/goal-note-kinds";
 import { createProjectNote, deleteProjectNote, updateProjectNote } from "@/actions/project-activity";
 import type { ProjectNoteItem } from "@/lib/projects/types";
+import { useTranslations } from "next-intl";
 
 // Tab Learnings của trang dự án (EXC-1401): dùng lại nguyên giao diện Learnings của Goal (goal-notes-tab.tsx — danh sách mới nhất
 // trước, ô thêm, sửa / xoá tại chỗ) với server action của dự án. Thêm: PIC / người tạo / admin space; sửa / xoá: tác giả hoặc admin
@@ -23,6 +24,7 @@ export function ProjectLearningsTab({
   canModerate: boolean;
   currentUserId: string;
 }) {
+  const t = useTranslations("components.projects.projectLearningsTab");
   const api = useMemo<NoteApi>(
     () => ({
       create: (values) => createProjectNote({ projectId, title: values.title, body: values.body || null }),
@@ -43,9 +45,9 @@ export function ProjectLearningsTab({
         canModify={(note) => canModerate || note.author.id === currentUserId}
         currentUserId={currentUserId}
         copy={{
-          description: "Bài học rút ra khi làm dự án — điều nên lặp lại hoặc tránh.",
-          emptyTitle: "Chưa có Learning nào",
-          noWriteHint: "PIC, người tạo dự án hoặc admin space mới thêm được.",
+          description: t("baiHocRutRaKhi"),
+          emptyTitle: t("chuaCoLearningNao"),
+          noWriteHint: t("pICNguoiTaoDuAn"),
         }}
       />
     </div>

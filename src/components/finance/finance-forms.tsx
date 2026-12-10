@@ -9,18 +9,14 @@ import { createFinInvoice, createFinInvoiceLeg, updateFinInvoice, updateFinInvoi
 import { createFinExpense, updateFinExpense } from "@/actions/finance-expenses";
 import { createFinBankTransaction, updateFinBankTransaction } from "@/actions/finance-bank";
 import {
-  BANK_DIRECTION_LABEL,
   BANK_DIRECTIONS,
   BILLING_FREQUENCIES,
-  COLLECTION_ROUTE_LABEL,
   COLLECTION_ROUTES,
-  CONTRACT_KIND_LABEL,
   CONTRACT_KINDS,
   CONTRACT_STATUSES,
   DEFAULT_BILLING_FREQUENCY,
   DEFAULT_CONTRACT_STATUS,
   DEFAULT_VAT_RATE,
-  LEG_ROUTE_LABEL,
   LEG_ROUTES,
   REVENUE_RECOGNITIONS,
   legReachesOgs,
@@ -36,15 +32,16 @@ import {
   SelectField,
   TextAreaField,
   TextField,
-  formatVnd,
+  useFinFmt,
+  useFinValueLabels,
   parsePercent,
   useFinanceAction,
 } from "@/components/finance/finance-ui";
+import { useTranslations } from "next-intl";
 
 // Form thêm / sửa bản ghi Finance (OGS-69) — hộp thoại FormGrid. Server kiểm lại mọi thứ (quyền, danh mục, khóa kỳ, BNK…).
 
-const list = (values: readonly string[]) => values.map((v) => ({ value: v, label: v }));
-const labelled = <T extends string>(values: readonly T[], labels: Record<T, string>) => values.map((v) => ({ value: v, label: labels[v] }));
+const labelled = <T extends string>(values: readonly T[], labelOf: (v: T) => string) => values.map((v) => ({ value: v, label: labelOf(v) }));
 const vatText = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
 
 interface DialogProps<T> {
@@ -57,6 +54,7 @@ interface DialogProps<T> {
 // ---------- Nhà cung cấp ----------
 
 export function VendorFormDialog({ open, onClose, initial }: DialogProps<VendorRow>) {
+  const t = useTranslations("components.finance.financeForms");
   const { run, busy } = useFinanceAction();
   const [f, setF] = useState({
     name: initial?.name ?? "",
@@ -70,28 +68,28 @@ export function VendorFormDialog({ open, onClose, initial }: DialogProps<VendorR
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
   async function save() {
     const ok = initial
-      ? await run(() => updateFinVendor(initial.id, f), "Đã lưu nhà cung cấp")
-      : await run(() => createFinVendor(f), (r) => `Đã thêm ${r.code}`);
+      ? await run(() => updateFinVendor(initial.id, f), t("daLuuNhaCungCap"))
+      : await run(() => createFinVendor(f), (r) => t("daThem", { code: r.code }));
     if (ok !== null) onClose();
   }
   return (
-    <FinModal open={open} title={initial ? `Sửa ${initial.code}` : "Thêm nhà cung cấp"} onClose={onClose} busy={busy} footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}>
+    <FinModal open={open} title={initial ? t("sua", { code: initial.code }) : t("themNhaCungCap")} onClose={onClose} busy={busy} footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}>
       <FormGrid>
-        <TextField label="Tên nhà cung cấp *" value={f.name} onChange={(v) => set("name", v)} className="sm:col-span-2" />
-        <TextField label="Mã số thuế" value={f.taxCode} onChange={(v) => set("taxCode", v)} />
-        <TextField label="Người liên hệ" value={f.contactName} onChange={(v) => set("contactName", v)} />
-        <TextField label="Điện thoại" type="tel" value={f.phone} onChange={(v) => set("phone", v)} />
-        <TextField label="Email" type="email" value={f.email} onChange={(v) => set("email", v)} />
+        <TextField label={t("tenNhaCungCap")} value={f.name} onChange={(v) => set("name", v)} className="sm:col-span-2" />
+        <TextField label={t("maSoThue")} value={f.taxCode} onChange={(v) => set("taxCode", v)} />
+        <TextField label={t("nguoiLienHe")} value={f.contactName} onChange={(v) => set("contactName", v)} />
+        <TextField label={t("dienThoai")} type="tel" value={f.phone} onChange={(v) => set("phone", v)} />
+        <TextField label={t("email")} type="email" value={f.email} onChange={(v) => set("email", v)} />
         <SelectField
-          label="Trạng thái"
+          label={t("trangThai")}
           value={f.active ? "1" : "0"}
           onChange={(v) => set("active", v === "1")}
           options={[
-            { value: "1", label: "Đang dùng" },
-            { value: "0", label: "Ngừng dùng" },
+            { value: "1", label: t("dangDung") },
+            { value: "0", label: t("ngungDung") },
           ]}
         />
-        <TextAreaField label="Ghi chú" value={f.note} onChange={(v) => set("note", v)} className="sm:col-span-2 lg:col-span-4" />
+        <TextAreaField label={t("ghiChu")} value={f.note} onChange={(v) => set("note", v)} className="sm:col-span-2 lg:col-span-4" />
       </FormGrid>
     </FinModal>
   );
@@ -100,6 +98,11 @@ export function VendorFormDialog({ open, onClose, initial }: DialogProps<VendorR
 // ---------- Hợp đồng / Phụ lục ----------
 
 export function ContractFormDialog({ open, onClose, initial, options }: DialogProps<ContractRow> & { options: FinanceOptions }) {
+  const t = useTranslations("components.finance.financeForms");
+  const fmt = useFinFmt();
+  const tlContractKind = useTranslations("common.contractKind");
+  const tlCollectionRoute = useTranslations("common.collectionRoute");
+  const vl = useFinValueLabels();
   const { run, busy } = useFinanceAction();
   const [f, setF] = useState({
     kind: initial?.kind ?? "CONTRACT",
@@ -132,42 +135,42 @@ export function ContractFormDialog({ open, onClose, initial, options }: DialogPr
   async function save() {
     const input = { ...f, vatRate: vat ?? DEFAULT_VAT_RATE, valueExVat: f.valueExVat ?? 0 };
     const ok = initial
-      ? await run(() => updateFinContract(initial.id, input), "Đã lưu hợp đồng")
-      : await run(() => createFinContract(input), (r) => `Đã tạo ${r.code}`);
+      ? await run(() => updateFinContract(initial.id, input), t("daLuuHopDong"))
+      : await run(() => createFinContract(input), (r) => t("daTao", { code: r.code }));
     if (ok !== null) onClose();
   }
   return (
     <FinModal
       open={open}
-      title={initial ? `Sửa ${initial.code}` : "Thêm hợp đồng / phụ lục"}
+      title={initial ? t("sua", { code: initial.code }) : t("themHopDongPhuLuc")}
       onClose={onClose}
       busy={busy}
       footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}
     >
       <FormGrid>
-        <SelectField label="Loại HĐ *" value={f.kind} onChange={(v) => set("kind", v)} options={labelled(CONTRACT_KINDS, CONTRACT_KIND_LABEL)} />
+        <SelectField label={t("loaiHD")} value={f.kind} onChange={(v) => set("kind", v)} options={labelled(CONTRACT_KINDS, (v) => tlContractKind(v))} />
         {f.kind === "ANNEX" && (
-          <SelectField label="Hợp đồng gốc *" value={f.parentContractId} onChange={pickParent} options={parents} className="sm:col-span-1 lg:col-span-3" />
+          <SelectField label={t("hopDongGoc")} value={f.parentContractId} onChange={pickParent} options={parents} className="sm:col-span-1 lg:col-span-3" />
         )}
-        <SelectField label="Dự án (PRJ) *" value={f.projectId} onChange={(v) => set("projectId", v)} options={options.projects} className="sm:col-span-2" />
-        <TextField label="Tên hợp đồng *" value={f.title} onChange={(v) => set("title", v)} className="sm:col-span-2" />
-        <SelectField label="Contract Status *" value={f.status} onChange={(v) => set("status", v)} options={list(CONTRACT_STATUSES)} />
-        <SelectField label="Billing Frequency *" value={f.billingFrequency} onChange={(v) => set("billingFrequency", v)} options={list(BILLING_FREQUENCIES)} />
-        <SelectField label="Revenue Recognition" value={f.revenueRecognition} onChange={(v) => set("revenueRecognition", v)} options={list(REVENUE_RECOGNITIONS)} allowEmpty />
-        <SelectField label="Người phụ trách" value={f.ownerId} onChange={(v) => set("ownerId", v)} options={options.users} allowEmpty />
-        <TextField label="Ngày ký" type="date" value={f.signedDate} onChange={(v) => set("signedDate", v)} />
-        <TextField label="Ngày bắt đầu" type="date" value={f.startDate} onChange={(v) => set("startDate", v)} />
-        <TextField label="Ngày kết thúc" type="date" value={f.endDate} onChange={(v) => set("endDate", v)} />
-        <SelectField label="Cost Center *" value={f.costCenterId} onChange={(v) => set("costCenterId", v)} options={options.costCenters} />
-        <MoneyField label="Giá trị trước VAT" value={f.valueExVat} onChange={(v) => set("valueExVat", v)} />
+        <SelectField label={t("duAnPRJ")} value={f.projectId} onChange={(v) => set("projectId", v)} options={options.projects} className="sm:col-span-2" />
+        <TextField label={t("tenHopDong")} value={f.title} onChange={(v) => set("title", v)} className="sm:col-span-2" />
+        <SelectField label={t("contractStatus")} value={f.status} onChange={(v) => set("status", v)} options={CONTRACT_STATUSES.map((v) => ({ value: v, label: vl.contractStatus(v) }))} />
+        <SelectField label={t("billingFrequency")} value={f.billingFrequency} onChange={(v) => set("billingFrequency", v)} options={BILLING_FREQUENCIES.map((v) => ({ value: v, label: vl.billingFrequency(v) }))} />
+        <SelectField label={t("revenueRecognition")} value={f.revenueRecognition} onChange={(v) => set("revenueRecognition", v)} options={REVENUE_RECOGNITIONS.map((v) => ({ value: v, label: vl.revenueRecognition(v) }))} allowEmpty />
+        <SelectField label={t("nguoiPhuTrach")} value={f.ownerId} onChange={(v) => set("ownerId", v)} options={options.users} allowEmpty />
+        <TextField label={t("ngayKy")} type="date" value={f.signedDate} onChange={(v) => set("signedDate", v)} />
+        <TextField label={t("ngayBatDau")} type="date" value={f.startDate} onChange={(v) => set("startDate", v)} />
+        <TextField label={t("ngayKetThuc")} type="date" value={f.endDate} onChange={(v) => set("endDate", v)} />
+        <SelectField label={t("costCenter")} value={f.costCenterId} onChange={(v) => set("costCenterId", v)} options={options.costCenters} />
+        <MoneyField label={t("giaTriTruocVAT")} value={f.valueExVat} onChange={(v) => set("valueExVat", v)} />
         <PercentField label="VAT%" value={f.vatRate} onChange={(v) => set("vatRate", v)} />
-        <ReadonlyField label="Giá trị gồm VAT (tự tính)" value={`${formatVnd(withVat(f.valueExVat ?? 0, vat ?? 0))} đ`} />
-        <SelectField label="Đường thu *" value={f.collectionRoute} onChange={(v) => set("collectionRoute", v)} options={labelled(COLLECTION_ROUTES, COLLECTION_ROUTE_LABEL)} />
+        <ReadonlyField label={t("giaTriGomVATTu")} value={t("tienD", { value: fmt.vnd(withVat(f.valueExVat ?? 0, vat ?? 0)) })} />
+        <SelectField label={t("duongThu")} value={f.collectionRoute} onChange={(v) => set("collectionRoute", v)} options={labelled(COLLECTION_ROUTES, (v) => tlCollectionRoute(v))} />
         {f.collectionRoute === "PARTNER" && (
-          <SelectField label="Đối tác (nhà cung cấp) *" value={f.partnerVendorId} onChange={(v) => set("partnerVendorId", v)} options={options.vendors} className="sm:col-span-2" />
+          <SelectField label={t("doiTacNhaCungCap")} value={f.partnerVendorId} onChange={(v) => set("partnerVendorId", v)} options={options.vendors} className="sm:col-span-2" />
         )}
-        <TextField label="Link chứng từ (hợp đồng scan)" type="url" value={f.docUrl} onChange={(v) => set("docUrl", v)} placeholder="https://…" className="sm:col-span-2" />
-        <TextAreaField label="Ghi chú" value={f.note} onChange={(v) => set("note", v)} className="sm:col-span-2 lg:col-span-4" />
+        <TextField label={t("linkChungTuHopDong")} type="url" value={f.docUrl} onChange={(v) => set("docUrl", v)} placeholder={t("https")} className="sm:col-span-2" />
+        <TextAreaField label={t("ghiChu")} value={f.note} onChange={(v) => set("note", v)} className="sm:col-span-2 lg:col-span-4" />
       </FormGrid>
     </FinModal>
   );
@@ -176,6 +179,8 @@ export function ContractFormDialog({ open, onClose, initial, options }: DialogPr
 // ---------- Hóa đơn ----------
 
 export function InvoiceFormDialog({ open, onClose, initial, options, contractId }: DialogProps<InvoiceRow> & { options: FinanceOptions; contractId?: string }) {
+  const t = useTranslations("components.finance.financeForms");
+  const fmt = useFinFmt();
   const { run, busy } = useFinanceAction();
   const startContract = initial?.contractId ?? contractId ?? "";
   const [f, setF] = useState({
@@ -198,22 +203,22 @@ export function InvoiceFormDialog({ open, onClose, initial, options, contractId 
   async function save() {
     const input = { ...f, amountExVat: f.amountExVat ?? 0, vatRate: vat };
     const ok = initial
-      ? await run(() => updateFinInvoice(initial.id, input), "Đã lưu hóa đơn")
-      : await run(() => createFinInvoice(input), (r) => `Đã tạo ${r.code}`);
+      ? await run(() => updateFinInvoice(initial.id, input), t("daLuuHoaDon"))
+      : await run(() => createFinInvoice(input), (r) => t("daTao", { code: r.code }));
     if (ok !== null) onClose();
   }
   return (
-    <FinModal open={open} title={initial ? `Sửa ${initial.code}` : "Thêm hóa đơn"} onClose={onClose} busy={busy} footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}>
+    <FinModal open={open} title={initial ? t("sua", { code: initial.code }) : t("themHoaDon")} onClose={onClose} busy={busy} footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}>
       <FormGrid>
-        <SelectField label="Hợp đồng (CON) *" value={f.contractId} onChange={pickContract} options={options.contracts} className="sm:col-span-2" />
-        <TextField label="Số hóa đơn" value={f.invoiceNo} onChange={(v) => set("invoiceNo", v)} />
-        <TextField label="Ngày xuất" type="date" value={f.issueDate} onChange={(v) => set("issueDate", v)} />
-        <TextField label="Hạn thanh toán" type="date" value={f.dueDate} onChange={(v) => set("dueDate", v)} />
-        <MoneyField label="Tiền trước VAT" value={f.amountExVat} onChange={(v) => set("amountExVat", v)} />
-        <PercentField label="VAT%" value={f.vatRate} onChange={(v) => set("vatRate", v)} placeholder="Theo hợp đồng" />
-        <ReadonlyField label="Gồm VAT (tự tính)" value={`${formatVnd(withVat(f.amountExVat ?? 0, vat ?? 0))} đ`} />
-        <TextField label="Link chứng từ (hóa đơn)" type="url" value={f.docUrl} onChange={(v) => set("docUrl", v)} placeholder="https://…" className="sm:col-span-2" />
-        <TextAreaField label="Ghi chú" value={f.note} onChange={(v) => set("note", v)} className="sm:col-span-2" />
+        <SelectField label={t("hopDongCON")} value={f.contractId} onChange={pickContract} options={options.contracts} className="sm:col-span-2" />
+        <TextField label={t("soHoaDon")} value={f.invoiceNo} onChange={(v) => set("invoiceNo", v)} />
+        <TextField label={t("ngayXuat")} type="date" value={f.issueDate} onChange={(v) => set("issueDate", v)} />
+        <TextField label={t("hanThanhToan")} type="date" value={f.dueDate} onChange={(v) => set("dueDate", v)} />
+        <MoneyField label={t("tienTruocVAT")} value={f.amountExVat} onChange={(v) => set("amountExVat", v)} />
+        <PercentField label="VAT%" value={f.vatRate} onChange={(v) => set("vatRate", v)} placeholder={t("theoHopDong")} />
+        <ReadonlyField label={t("gomVATTuTinh")} value={t("tienD", { value: fmt.vnd(withVat(f.amountExVat ?? 0, vat ?? 0)) })} />
+        <TextField label={t("linkChungTuHoaDon")} type="url" value={f.docUrl} onChange={(v) => set("docUrl", v)} placeholder={t("https")} className="sm:col-span-2" />
+        <TextAreaField label={t("ghiChu")} value={f.note} onChange={(v) => set("note", v)} className="sm:col-span-2" />
       </FormGrid>
     </FinModal>
   );
@@ -222,6 +227,9 @@ export function InvoiceFormDialog({ open, onClose, initial, options, contractId 
 // ---------- Chặng thu ----------
 
 export function LegFormDialog({ open, onClose, initial, options, invoiceId }: DialogProps<LegRow> & { options: FinanceOptions; invoiceId: string }) {
+  const t = useTranslations("components.finance.financeForms");
+  const fmt = useFinFmt();
+  const tlLegRoute = useTranslations("common.legRoute");
   const { run, busy } = useFinanceAction();
   const [f, setF] = useState({
     route: initial?.route ?? "CLIENT_OGS",
@@ -238,30 +246,30 @@ export function LegFormDialog({ open, onClose, initial, options, invoiceId }: Di
     .filter((b) => b.direction === "IN")
     .map((b) => {
       const own = initial && initial.bankTransactionId === b.value ? initial.amount : 0;
-      return { value: b.value, label: `${b.label} · còn ${formatVnd(b.amount - b.legAmount + own)} đ` };
+      return { value: b.value, label: t("conD", { label: b.label, value: fmt.vnd(b.amount - b.legAmount + own) }) };
     });
   async function save() {
     const input = { ...f, amount: f.amount ?? 0, bankTransactionId: canLinkBank ? f.bankTransactionId : "" };
     const res = initial ? await run(() => updateFinInvoiceLeg(initial.id, input)) : await run(() => createFinInvoiceLeg(invoiceId, input));
     if (res === null) return;
     if (res.warning) toast.warning(res.warning);
-    else toast.success("Đã lưu chặng thu");
+    else toast.success(t("daLuuChangThu"));
     onClose();
   }
   return (
-    <FinModal open={open} title={initial ? "Sửa chặng thu" : "Thêm chặng thu"} onClose={onClose} busy={busy} width={720} footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}>
+    <FinModal open={open} title={initial ? t("suaChangThu") : t("themChangThu")} onClose={onClose} busy={busy} width={720} footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}>
       <FormGrid>
-        <SelectField label="Chặng *" value={f.route} onChange={(v) => set("route", v)} options={labelled(LEG_ROUTES, LEG_ROUTE_LABEL)} />
-        <MoneyField label="Số tiền *" value={f.amount} onChange={(v) => set("amount", v)} />
-        <TextField label="Ngày *" type="date" value={f.date} onChange={(v) => set("date", v)} />
+        <SelectField label={t("chang")} value={f.route} onChange={(v) => set("route", v)} options={labelled(LEG_ROUTES, (v) => tlLegRoute(v))} />
+        <MoneyField label={t("soTien")} value={f.amount} onChange={(v) => set("amount", v)} />
+        <TextField label={t("ngay")} type="date" value={f.date} onChange={(v) => set("date", v)} />
         <div />
         {canLinkBank ? (
-          <SelectField label="Giao dịch NH (chiều Vào)" value={f.bankTransactionId} onChange={(v) => set("bankTransactionId", v)} options={banks} allowEmpty className="sm:col-span-2 lg:col-span-4" />
+          <SelectField label={t("giaoDichNHChieuVao")} value={f.bankTransactionId} onChange={(v) => set("bankTransactionId", v)} options={banks} allowEmpty className="sm:col-span-2 lg:col-span-4" />
         ) : (
-          <p className="text-[11px] text-slate-500 sm:col-span-2 lg:col-span-4">Chặng Client → Đối tác chưa về OGS — không nối giao dịch ngân hàng.</p>
+          <p className="text-[11px] text-slate-500 sm:col-span-2 lg:col-span-4">{t("changClientDoiTacChua")}</p>
         )}
-        <TextField label="Link chứng từ" type="url" value={f.docUrl} onChange={(v) => set("docUrl", v)} placeholder="https://…" className="sm:col-span-2" />
-        <TextAreaField label="Ghi chú" value={f.note} onChange={(v) => set("note", v)} className="sm:col-span-2" />
+        <TextField label={t("linkChungTu")} type="url" value={f.docUrl} onChange={(v) => set("docUrl", v)} placeholder={t("https")} className="sm:col-span-2" />
+        <TextAreaField label={t("ghiChu")} value={f.note} onChange={(v) => set("note", v)} className="sm:col-span-2" />
       </FormGrid>
     </FinModal>
   );
@@ -270,6 +278,8 @@ export function LegFormDialog({ open, onClose, initial, options, invoiceId }: Di
 // ---------- Khoản chi ----------
 
 export function ExpenseFormDialog({ open, onClose, initial, options }: DialogProps<ExpenseRow> & { options: FinanceOptions }) {
+  const t = useTranslations("components.finance.financeForms");
+  const fmt = useFinFmt();
   const { run, busy } = useFinanceAction();
   const [f, setF] = useState({
     date: initial?.date ?? "",
@@ -289,24 +299,24 @@ export function ExpenseFormDialog({ open, onClose, initial, options }: DialogPro
   async function save() {
     const input = { ...f, amountExVat: f.amountExVat ?? 0, vatRate: vat ?? DEFAULT_VAT_RATE };
     const ok = initial
-      ? await run(() => updateFinExpense(initial.id, input), "Đã lưu khoản chi")
-      : await run(() => createFinExpense(input), (r) => `Đã tạo ${r.code}`);
+      ? await run(() => updateFinExpense(initial.id, input), t("daLuuKhoanChi"))
+      : await run(() => createFinExpense(input), (r) => t("daTao", { code: r.code }));
     if (ok !== null) onClose();
   }
   return (
-    <FinModal open={open} title={initial ? `Sửa ${initial.code}` : "Thêm khoản chi"} onClose={onClose} busy={busy} footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}>
+    <FinModal open={open} title={initial ? t("sua", { code: initial.code }) : t("themKhoanChi")} onClose={onClose} busy={busy} footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}>
       <FormGrid>
-        <TextField label="Ngày chi *" type="date" value={f.date} onChange={(v) => set("date", v)} />
-        <SelectField label="Nhà cung cấp" value={f.vendorId} onChange={(v) => set("vendorId", v)} options={options.vendors} allowEmpty />
-        <SelectField label="Cost Center *" value={f.costCenterId} onChange={(v) => set("costCenterId", v)} options={options.costCenters} />
-        <SelectField label="Hợp đồng (tính COGS)" value={f.contractId} onChange={(v) => set("contractId", v)} options={options.contracts} allowEmpty />
-        <TextField label="Nội dung" value={f.description} onChange={(v) => set("description", v)} className="sm:col-span-2 lg:col-span-4" />
-        <MoneyField label="Tiền trước VAT" value={f.amountExVat} onChange={(v) => set("amountExVat", v)} />
+        <TextField label={t("ngayChi")} type="date" value={f.date} onChange={(v) => set("date", v)} />
+        <SelectField label={t("nhaCungCap")} value={f.vendorId} onChange={(v) => set("vendorId", v)} options={options.vendors} allowEmpty />
+        <SelectField label={t("costCenter")} value={f.costCenterId} onChange={(v) => set("costCenterId", v)} options={options.costCenters} />
+        <SelectField label={t("hopDongTinhCOGS")} value={f.contractId} onChange={(v) => set("contractId", v)} options={options.contracts} allowEmpty />
+        <TextField label={t("noiDung")} value={f.description} onChange={(v) => set("description", v)} className="sm:col-span-2 lg:col-span-4" />
+        <MoneyField label={t("tienTruocVAT")} value={f.amountExVat} onChange={(v) => set("amountExVat", v)} />
         <PercentField label="VAT%" value={f.vatRate} onChange={(v) => set("vatRate", v)} />
-        <ReadonlyField label="Gồm VAT (tự tính)" value={`${formatVnd(withVat(f.amountExVat ?? 0, vat ?? 0))} đ`} />
+        <ReadonlyField label={t("gomVATTuTinh")} value={t("tienD", { value: fmt.vnd(withVat(f.amountExVat ?? 0, vat ?? 0)) })} />
         <div />
-        <SelectField label="Giao dịch NH (chiều Ra)" value={f.bankTransactionId} onChange={(v) => set("bankTransactionId", v)} options={banks} allowEmpty className="sm:col-span-2" />
-        <TextField label="Link chứng từ" type="url" value={f.docUrl} onChange={(v) => set("docUrl", v)} placeholder="https://…" className="sm:col-span-2" />
+        <SelectField label={t("giaoDichNHChieuRa")} value={f.bankTransactionId} onChange={(v) => set("bankTransactionId", v)} options={banks} allowEmpty className="sm:col-span-2" />
+        <TextField label={t("linkChungTu")} type="url" value={f.docUrl} onChange={(v) => set("docUrl", v)} placeholder={t("https")} className="sm:col-span-2" />
       </FormGrid>
     </FinModal>
   );
@@ -315,6 +325,8 @@ export function ExpenseFormDialog({ open, onClose, initial, options }: DialogPro
 // ---------- Giao dịch NH ----------
 
 export function BankFormDialog({ open, onClose, initial }: DialogProps<BankRow>) {
+  const t = useTranslations("components.finance.financeForms");
+  const tlBankDirection = useTranslations("common.bankDirection");
   const { run, busy } = useFinanceAction();
   const [f, setF] = useState({
     date: initial?.date ?? "",
@@ -329,21 +341,21 @@ export function BankFormDialog({ open, onClose, initial }: DialogProps<BankRow>)
   async function save() {
     const input = { ...f, amount: f.amount ?? 0 };
     const ok = initial
-      ? await run(() => updateFinBankTransaction(initial.id, input), "Đã lưu giao dịch")
-      : await run(() => createFinBankTransaction(input), (r) => `Đã tạo ${r.code}`);
+      ? await run(() => updateFinBankTransaction(initial.id, input), t("daLuuGiaoDich"))
+      : await run(() => createFinBankTransaction(input), (r) => t("daTao", { code: r.code }));
     if (ok !== null) onClose();
   }
   return (
-    <FinModal open={open} title={initial ? `Sửa ${initial.code}` : "Thêm giao dịch ngân hàng"} onClose={onClose} busy={busy} footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}>
+    <FinModal open={open} title={initial ? t("sua", { code: initial.code }) : t("themGiaoDichNganHang")} onClose={onClose} busy={busy} footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}>
       <FormGrid>
-        <TextField label="Ngày *" type="date" value={f.date} onChange={(v) => set("date", v)} />
-        <SelectField label="Chiều *" value={f.direction} onChange={(v) => set("direction", v)} options={labelled(BANK_DIRECTIONS, BANK_DIRECTION_LABEL)} />
-        <MoneyField label="Số tiền *" value={f.amount} onChange={(v) => set("amount", v)} />
-        <TextField label="Tài khoản" value={f.account} onChange={(v) => set("account", v)} />
-        <TextField label="Đối tác giao dịch" value={f.counterparty} onChange={(v) => set("counterparty", v)} className="sm:col-span-2" />
-        <TextField label="Mã tham chiếu" value={f.reference} onChange={(v) => set("reference", v)} />
+        <TextField label={t("ngay")} type="date" value={f.date} onChange={(v) => set("date", v)} />
+        <SelectField label={t("chieu")} value={f.direction} onChange={(v) => set("direction", v)} options={labelled(BANK_DIRECTIONS, (v) => tlBankDirection(v))} />
+        <MoneyField label={t("soTien")} value={f.amount} onChange={(v) => set("amount", v)} />
+        <TextField label={t("taiKhoan")} value={f.account} onChange={(v) => set("account", v)} />
+        <TextField label={t("doiTacGiaoDich")} value={f.counterparty} onChange={(v) => set("counterparty", v)} className="sm:col-span-2" />
+        <TextField label={t("maThamChieu")} value={f.reference} onChange={(v) => set("reference", v)} />
         <div />
-        <TextAreaField label="Nội dung" value={f.content} onChange={(v) => set("content", v)} className="sm:col-span-2 lg:col-span-4" />
+        <TextAreaField label={t("noiDung")} value={f.content} onChange={(v) => set("content", v)} className="sm:col-span-2 lg:col-span-4" />
       </FormGrid>
     </FinModal>
   );

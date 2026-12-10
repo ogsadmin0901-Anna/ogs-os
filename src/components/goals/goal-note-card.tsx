@@ -9,6 +9,7 @@ import { GOAL_NOTE_KIND_META, NOTE_FOCUS_RING, type NoteViewItem } from "@/compo
 import { fmtDateVN } from "@/lib/date-range";
 import { vnDateOnly, vnTimeString } from "@/lib/vn-time";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 import type { GoalDecisionStatus } from "@prisma/client";
 import { useBizT } from "@/components/ceo/biz-locale";
 import { formatYmdShort, isOverdue } from "@/lib/ceo/goal-business-model";
@@ -95,6 +96,7 @@ function vnDate(d: Date): string {
 }
 
 function RiskChip({ resolved }: { resolved: boolean }) {
+  const t = useTranslations("components.goals.goalNoteCard");
   return (
     <span
       className={cn(
@@ -102,7 +104,7 @@ function RiskChip({ resolved }: { resolved: boolean }) {
         resolved ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800",
       )}
     >
-      {resolved ? "Đã xử lý" : "Đang mở"}
+      {resolved ? t("daXuLy") : t("dangMo")}
     </span>
   );
 }
@@ -142,6 +144,7 @@ function IconButton({
 }
 
 function ResolveButton({ resolved, busy, onClick }: { resolved: boolean; busy: boolean; onClick: () => void }) {
+  const t = useTranslations("components.goals.goalNoteCard");
   return (
     <button
       type="button"
@@ -154,7 +157,7 @@ function ResolveButton({ resolved, busy, onClick }: { resolved: boolean; busy: b
       )}
     >
       {resolved ? <RotateCcw size={13} aria-hidden /> : <CircleCheck size={14} aria-hidden />}
-      {resolved ? "Mở lại" : "Đánh dấu đã xử lý"}
+      {resolved ? t("moLai") : t("danhDauDaXuLy")}
     </button>
   );
 }
@@ -170,9 +173,11 @@ export function GoalNoteCard({
   onToggleResolved,
   onDecisionStatus,
 }: GoalNoteCardProps) {
+  const tGoalNoteKinds = useTranslations("components.goals.goalNoteKinds");
+  const t = useTranslations("components.goals.goalNoteCard");
   const { t: bt } = useBizT();
   const isDecision = note.kind === "DECISION" && note.status != null;
-  const meta = GOAL_NOTE_KIND_META[note.kind];
+  const meta = GOAL_NOTE_KIND_META(tGoalNoteKinds)[note.kind];
   const isRisk = note.kind === "RISK";
   const resolvedAt = isRisk ? (note.resolvedAt ?? null) : null;
   const resolved = resolvedAt != null;
@@ -215,10 +220,10 @@ export function GoalNoteCard({
         )}
         {canWrite && (
           <div className="-mr-1.5 flex shrink-0 items-center">
-            <IconButton ref={editRef} label={`Sửa ${meta.noun}`} disabled={busy} onClick={onEdit}>
+            <IconButton ref={editRef} label={t("sua", { noun: meta.noun })} disabled={busy} onClick={onEdit}>
               <Pencil size={14} aria-hidden />
             </IconButton>
-            <IconButton label={`Xoá ${meta.noun}`} danger disabled={busy} onClick={onDelete}>
+            <IconButton label={t("xoa", { noun: meta.noun })} danger disabled={busy} onClick={onDelete}>
               <Trash2 size={14} aria-hidden />
             </IconButton>
           </div>
@@ -234,13 +239,13 @@ export function GoalNoteCard({
           <span className="font-medium text-slate-700 hover:underline">{note.author.name}</span>
         </UserCardTrigger>
         <span aria-hidden>·</span>
-        <time dateTime={created.toISOString()} title={`${createdLabel} lúc ${vnTimeString(created)}`}>
+        <time dateTime={created.toISOString()} title={t("luc", { createdLabel, value: vnTimeString(created) })}>
           {createdLabel}
         </time>
         {resolvedAt && (
           <>
             <span aria-hidden>·</span>
-            <span>xử lý {vnDate(resolvedAt)}</span>
+            <span>{t("xuLy", { value: vnDate(resolvedAt) })}</span>
           </>
         )}
         {isRisk && canWrite && <ResolveButton resolved={resolved} busy={busy} onClick={onToggleResolved} />}

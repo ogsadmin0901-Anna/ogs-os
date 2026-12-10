@@ -9,6 +9,7 @@ import type { ProductWeekPerson, ProductWeekTask } from "@/lib/product-week/type
 import type { Ymd } from "@/lib/calendar-time";
 import { isWeekend, statusText, type TaskTone } from "./product-week-model";
 import { isClosedStatus } from "@/lib/work-item-status";
+import { useTranslations } from "next-intl";
 
 // Mảnh UI dùng chung của tab "Theo sản phẩm": thanh %, nhãn trạng thái, người làm, thẻ lỗi, trạng thái trống.
 
@@ -29,6 +30,7 @@ interface ProgressBarProps {
 
 /** Thanh % mảnh (role=progressbar) — null = chưa có số. */
 export function ProgressBar({ value, label, tone = "active", className = "h-1.5" }: ProgressBarProps) {
+  const t = useTranslations("components.calendar.productWeek.productWeekUi");
   const percent = value ?? 0;
   return (
     <div
@@ -37,7 +39,7 @@ export function ProgressBar({ value, label, tone = "active", className = "h-1.5"
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={value ?? undefined}
-      aria-valuetext={value === null ? "Chưa có số" : `${value}%`}
+      aria-valuetext={value === null ? t("chuaCoSo") : `${value}%`}
       className={`overflow-hidden rounded-full bg-slate-100 ${className}`}
     >
       <div
@@ -50,6 +52,8 @@ export function ProgressBar({ value, label, tone = "active", className = "h-1.5"
 
 /** Nhãn trạng thái (Cần làm / Đang làm / Hoàn thành) + "Quá hạn" khi trễ. */
 export function StatusLozenge({ task }: { task: Pick<ProductWeekTask, "status" | "overdue" | "progress"> }) {
+  const tProductWeekModel = useTranslations("components.calendar.productWeek.productWeekModel");
+  const t = useTranslations("components.calendar.productWeek.productWeekUi");
   const late = task.overdue && !isClosedStatus(task.status) && task.progress < 100;
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
@@ -58,11 +62,11 @@ export function StatusLozenge({ task }: { task: Pick<ProductWeekTask, "status" |
           WORK_ITEM_STATUS_BADGE[task.status] ?? "border-slate-200 bg-slate-100 text-slate-600"
         }`}
       >
-        {statusText(task)}
+        {statusText(tProductWeekModel, task)}
       </span>
       {late && (
         <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700">
-          <AlertTriangle size={11} aria-hidden /> Quá hạn
+          <AlertTriangle size={11} aria-hidden /> {t("quaHan")}
         </span>
       )}
     </span>
@@ -71,13 +75,14 @@ export function StatusLozenge({ task }: { task: Pick<ProductWeekTask, "status" |
 
 /** Avatar + tên (mở thẻ hồ sơ); null → "Chưa giao". */
 export function PersonLabel({ person, compact = false }: { person: ProductWeekPerson | null; compact?: boolean }) {
+  const t = useTranslations("components.calendar.productWeek.productWeekUi");
   if (!person) {
     return (
       <span className="inline-flex items-center gap-1.5 text-[12px] italic text-slate-500">
         <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 text-slate-400">
           <UserX size={12} />
         </span>
-        Chưa giao
+        {t("chuaGiao")}
       </span>
     );
   }
@@ -90,6 +95,7 @@ export function PersonLabel({ person, compact = false }: { person: ProductWeekPe
 }
 
 export function ErrorCard({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const t = useTranslations("components.calendar.productWeek.productWeekUi");
   return (
     <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] text-red-700">
       <AlertTriangle size={16} aria-hidden className="shrink-0" />
@@ -99,7 +105,7 @@ export function ErrorCard({ message, onRetry }: { message: string; onRetry: () =
         onClick={onRetry}
         className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2.5 py-1 text-[12px] font-medium text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40"
       >
-        <RotateCw size={13} aria-hidden /> Thử lại
+        <RotateCw size={13} aria-hidden /> {t("thuLai")}
       </button>
     </div>
   );

@@ -5,6 +5,8 @@ import { WORK_ITEM_STATUS_BADGE } from "@/lib/constants";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { withAgentGroup } from "@/lib/people-options";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Ô chọn PIC / Status trong bảng Subtasks của panel work item: trigger giữ nguyên avatar tròn / badge
 // (hàng bảng không cao thêm), menu là CustomSelect chung của app (portal, tự lật, tìm không dấu, bàn phím).
@@ -23,11 +25,11 @@ const UNASSIGNED_LABEL = "Unassigned";
 const PIC_MENU_MIN_WIDTH = 220;
 const STATUS_MENU_MIN_WIDTH = 160;
 
-const SUBTASK_STATUSES = [
+const SUBTASK_STATUSES = (t: Translate) => ([
   { value: "TODO", label: "TODO", dot: "bg-slate-400" },
-  { value: "IN_PROGRESS", label: "IN PROGRESS", dot: "bg-blue-500" },
+  { value: "IN_PROGRESS", label: t("iNPROGRESS"), dot: "bg-blue-500" },
   { value: "DONE", label: "DONE", dot: "bg-green-500" },
-] as const;
+] as const);
 
 function PersonAvatar({ name, avatarUrl, size }: { name: string; avatarUrl?: string | null; size: "sm" | "md" }) {
   const box = size === "md" ? "h-6 w-6 text-[8px]" : "h-5 w-5 text-[7px]";
@@ -97,8 +99,9 @@ interface SubtaskStatusSelectProps {
 }
 
 export function SubtaskStatusSelect({ status, onChange, disabled }: SubtaskStatusSelectProps) {
+  const t = useTranslations("components.spaces.subtaskCellSelects");
   const label = status.replace(/_/g, " ");
-  const options: CustomSelectOption[] = SUBTASK_STATUSES.map((s) => ({
+  const options: CustomSelectOption[] = SUBTASK_STATUSES(t).map((s) => ({
     value: s.value,
     label: s.label,
     leading: <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${s.dot}`} />,
@@ -109,7 +112,7 @@ export function SubtaskStatusSelect({ status, onChange, disabled }: SubtaskStatu
       onChange={(next) => { if (next !== status) onChange(next); }}
       options={options}
       disabled={disabled}
-      aria-label={`Status: ${label}`}
+      aria-label={t("status", { label })}
       menuMinWidth={STATUS_MENU_MIN_WIDTH}
       triggerClassName={`inline-flex items-center gap-0.5 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[10px] font-semibold hover:opacity-80 ${WORK_ITEM_STATUS_BADGE[status] ?? ""} ${FOCUS_RING}`}
       triggerContent={

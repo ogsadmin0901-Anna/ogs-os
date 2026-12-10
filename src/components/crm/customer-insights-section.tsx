@@ -8,16 +8,14 @@ import { useCallback, useEffect, useState } from "react";
 import { listCustomerInsights, type CustomerInsightItem } from "@/actions/crm-customer-insights";
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { CollapsibleCard } from "@/components/sales/customer/customer-ui";
-import {
-  CUSTOMER_INSIGHT_CREATED_EVENT,
-  INSIGHT_EMPTY,
-  INSIGHT_LOAD_FAILED,
-  formatInsightDate,
-} from "@/lib/crm/customer-insight-model";
+import { CUSTOMER_INSIGHT_CREATED_EVENT, INSIGHT_EMPTY, formatInsightDate } from "@/lib/crm/customer-insight-model";
+import { useTranslations } from "next-intl";
 
 type State = { status: "loading" } | { status: "error" } | { status: "ready"; items: CustomerInsightItem[] };
 
 export function CustomerInsightsCard({ customerId }: { customerId: string }) {
+  const tlLibText = useTranslations("common.libText");
+  const t = useTranslations("components.crm.customerInsightsSection");
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
@@ -42,9 +40,9 @@ export function CustomerInsightsCard({ customerId }: { customerId: string }) {
   const count = state.status === "ready" && state.items.length > 0 ? state.items.length : null;
 
   return (
-    <CollapsibleCard id="insights" title="Insight KH" icon={<Icon name="note" size={14} />} meta={count} mobileCollapsed bodyClassName="px-4 pb-3 pt-0">
+    <CollapsibleCard id="insights" title={t("insightKH")} icon={<Icon name="note" size={14} />} meta={count} mobileCollapsed bodyClassName="px-4 pb-3 pt-0">
       {state.status === "loading" ? (
-        <div className="space-y-2 px-1" aria-busy="true" aria-label="Đang tải insight">
+        <div className="space-y-2 px-1" aria-busy="true" aria-label={t("dangTaiInsight")}>
           {Array.from({ length: 2 }, (_, i) => (
             <div key={i} className="space-y-1.5 rounded-md border border-slate-100 p-2.5">
               <div className="h-4 w-1/2 animate-pulse rounded bg-slate-100" />
@@ -55,11 +53,11 @@ export function CustomerInsightsCard({ customerId }: { customerId: string }) {
       ) : state.status === "error" ? (
         <p role="alert" className="px-1 py-1 text-[13px] text-slate-700">
           <button type="button" onClick={() => { setState({ status: "loading" }); reload(); }} className="font-medium text-blue-600 hover:underline">
-            {INSIGHT_LOAD_FAILED}
+            {tlLibText("INSIGHT_LOAD_FAILED")}
           </button>
         </p>
       ) : state.items.length === 0 ? (
-        <p className="px-1 py-1 text-[13px] text-slate-500">{INSIGHT_EMPTY}</p>
+        <p className="px-1 py-1 text-[13px] text-slate-500">{tlLibText("INSIGHT_EMPTY")}</p>
       ) : (
         <ul className="space-y-2 px-1">
           {state.items.map((it) => (

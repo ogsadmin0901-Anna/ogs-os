@@ -14,6 +14,7 @@ import { TimeInsightHeader } from "./time-insight-header";
 import { VERDICT_TONE, fmtHours, fmtPercent, share } from "./time-insight-format";
 import { useSlotCreate } from "./use-slot-create";
 import { useTimeInsight } from "./use-time-insight";
+import { useTranslations } from "next-intl";
 
 // Calendar → tab "Phân bổ thời gian" (owner 2026-10-28): 1 người × 1 tháng, từ dữ liệu Lịch — thời gian cho việc gì, có
 // hiệu quả không, còn trống lúc nào. URL: ?view=time&person=<id>&month=YYYY-MM (bỏ person khi là tôi, bỏ month khi là

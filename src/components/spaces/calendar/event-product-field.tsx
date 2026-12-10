@@ -8,6 +8,7 @@ import type { BlockProductRef } from "@/lib/time-block-product";
 import type { CalendarProductOption } from "@/lib/time-block-types";
 import { errorMessage } from "./calendar-constants";
 import type { LinkedTask } from "./task-picker";
+import { useTranslations } from "next-intl";
 
 // Ô "Sản phẩm" của form sự kiện (owner 2026-10-28 — tab "Theo sản phẩm" hiện cả sự kiện của sản phẩm). 1 nguồn sự thật
 // (src/lib/time-block-product.ts): sự kiện GẮN VIỆC → sản phẩm theo việc (chỉ hiện, không chọn được — đổi ở việc);
@@ -36,6 +37,7 @@ type TaskProductState =
 export const linkedTaskKey = (task: Pick<LinkedTask, "kind" | "id">) => `${task.kind}:${task.id}`;
 
 function useTaskProduct(task: LinkedTask | null, initial: EventProductFieldProps["initialTaskProduct"]): TaskProductState | null {
+  const t = useTranslations("components.spaces.calendar.eventProductField");
   const key = task ? linkedTaskKey(task) : null;
   // Kết quả theo việc (đổi qua lại giữa các việc không tải lại); chỉ ghi trong callback của lần tải.
   const [loaded, setLoaded] = useState<ReadonlyMap<string, TaskProductState>>(() =>
@@ -50,16 +52,17 @@ function useTaskProduct(task: LinkedTask | null, initial: EventProductFieldProps
     };
     getCalendarTaskProduct({ kind: task.kind, id: task.id })
       .then((product) => save({ taskId: key, status: "ready", product }))
-      .catch((err: unknown) => save({ taskId: key, status: "error", message: errorMessage(err, "Không tải được sản phẩm của công việc") }));
+      .catch((err: unknown) => save({ taskId: key, status: "error", message: errorMessage(err, t("khongTaiDuocSanPham")) }));
     return () => {
       cancelled = true;
     };
-  }, [task, key, current]);
+  }, [task, key, current, t]);
   if (!key) return null;
   return current ?? { taskId: key, status: "loading" };
 }
 
 export function EventProductField({ inputId, products, task, value, onChange, initialTaskProduct }: EventProductFieldProps) {
+  const t = useTranslations("components.spaces.calendar.eventProductField");
   const derived = useTaskProduct(task, initialTaskProduct);
 
   if (task) {
@@ -78,18 +81,18 @@ export function EventProductField({ inputId, products, task, value, onChange, in
           derived.product ? (
             <span className="truncate font-medium">{derived.product.name}</span>
           ) : (
-            <span className="truncate text-slate-500">Công việc chưa gắn sản phẩm</span>
+            <span className="truncate text-slate-500">{t("congViecChuaGanSan")}</span>
           )
         ) : derived?.status === "error" ? (
           <span className="truncate text-red-600">{derived.message}</span>
         ) : (
-          <span className="text-slate-500">Đang tải…</span>
+          <span className="text-slate-500">{t("dangTai")}</span>
         )}
       </div>
     );
   }
 
-  const options = [{ value: NONE, label: "Không gắn sản phẩm" }, ...products.map((p) => ({ value: p.id, label: p.name }))];
+  const options = [{ value: NONE, label: t("khongGanSanPham") }, ...products.map((p) => ({ value: p.id, label: p.name }))];
   // Sản phẩm đã gắn nhưng không còn trong danh sách (vừa bị xoá) → vẫn hiện để không đổi ngầm.
   const known = value === null || products.some((p) => p.id === value);
   return (
@@ -97,8 +100,8 @@ export function EventProductField({ inputId, products, task, value, onChange, in
       id={inputId}
       value={value ?? NONE}
       onChange={(next) => onChange(next === NONE ? null : next)}
-      options={known ? options : [...options, { value: value ?? NONE, label: "Sản phẩm không còn tồn tại" }]}
-      placeholder="Không gắn sản phẩm"
+      options={known ? options : [...options, { value: value ?? NONE, label: t("sanPhamKhongConTon") }]}
+      placeholder={t("khongGanSanPham")}
     />
   );
 }

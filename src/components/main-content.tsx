@@ -7,6 +7,7 @@ import { useBranding } from "@/components/branding/branding-provider";
 import { PageFooter } from "@/components/os/os-ui";
 import { RouteBanner } from "@/components/os/route-banner";
 import { bannerFor, type ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { useTranslations } from "next-intl";
 import { InstallAppCard } from "@/components/pwa/pwa-client";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +24,8 @@ function Breadcrumb() {
 function Banner({ spaces }: { spaces: readonly ShellSpace[] }) {
   const pathname = usePathname();
   const { appName } = useBranding();
-  const info = bannerFor(pathname, "", spaces, appName);
+  const tNav = useTranslations("common.nav");
+  const info = bannerFor(pathname, "", spaces, appName, tNav);
   return (
     <Suspense fallback={<StaticBanner eyebrow={info.eyebrow} title={info.title} />}>
       <RouteBanner spaces={spaces} />
@@ -81,9 +83,10 @@ export function MainContent({ children, spaces }: { children: React.ReactNode; s
 
 /** Chat: breadcrumb tĩnh (breadcrumb theo đường đi ẩn ở /chat — tên kênh đã có trên đầu khung chat). */
 function ChatCrumb({ appName }: { appName: string }) {
+  const t = useTranslations("components.mainContent");
   return (
-    <nav aria-label="Breadcrumb" className="mb-3 text-[11px] text-[#6B7A70]">
-      {appName} <span aria-hidden>›</span> <span className="font-medium text-slate-700">Chat</span>
+    <nav aria-label={t("breadcrumb")} className="mb-3 text-[11px] text-[#6B7A70]">
+      {appName} <span aria-hidden>›</span> <span className="font-medium text-slate-700">{t("chat")}</span>
     </nav>
   );
 }

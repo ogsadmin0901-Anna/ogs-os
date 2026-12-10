@@ -8,6 +8,7 @@ import { PLAN_NOTE_MAX } from "@/lib/projects/plan";
 import { FIELD_LABEL } from "./project-fields";
 import { SECONDARY_BUTTON, SUBMIT_BUTTON, TEXTAREA } from "./project-ui";
 import { useProjectAction } from "./use-project-action";
+import { useTranslations } from "next-intl";
 
 // Hộp ghi góp ý cho Agent PO (bắt buộc nhập): "Góp ý" 1 việc PO đề xuất (plan/plan-review-controls.tsx) và "Nhờ PO đề xuất thêm / sửa" cả
 // dự án (PlanChangesDialog). Mở qua GoalModal (createPortal ra document.body).
@@ -24,6 +25,7 @@ export interface PlanNoteDialogProps {
 }
 
 export function PlanNoteDialog({ title, subtitle, placeholder, submitLabel, onSubmit, busy, onClose }: PlanNoteDialogProps) {
+  const t = useTranslations("components.projects.planChangesDialog");
   const formId = useId();
   const noteId = useId();
   const errorId = useId();
@@ -52,10 +54,10 @@ export function PlanNoteDialog({ title, subtitle, placeholder, submitLabel, onSu
       footer={
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={close} className={SECONDARY_BUTTON}>
-            Huỷ
+            {t("huy")}
           </button>
           <button type="submit" form={formId} disabled={busy} className={SUBMIT_BUTTON}>
-            {busy ? "Đang gửi…" : submitLabel}
+            {busy ? t("dangGui") : submitLabel}
           </button>
         </div>
       }
@@ -70,7 +72,7 @@ export function PlanNoteDialog({ title, subtitle, placeholder, submitLabel, onSu
         }}
       >
         <label htmlFor={noteId} className={FIELD_LABEL}>
-          Góp ý cho Agent PO
+          {t("gopYChoAgentPO")}
         </label>
         <AutoGrowTextarea
           id={noteId}
@@ -89,7 +91,7 @@ export function PlanNoteDialog({ title, subtitle, placeholder, submitLabel, onSu
         />
         {showError && empty && (
           <p id={errorId} role="alert" className="text-[12px] font-medium text-rose-700">
-            Nhập góp ý để Agent PO biết cần sửa gì
+            {t("nhapGopYDeAgent")}
           </p>
         )}
       </form>
@@ -99,19 +101,20 @@ export function PlanNoteDialog({ title, subtitle, placeholder, submitLabel, onSu
 
 /** "Nhờ PO đề xuất thêm / sửa": góp ý cho cả dự án → Agent PO lên lượt đề xuất mới (việc đã có giữ nguyên). */
 export function PlanChangesDialog({ projectId, onClose }: { projectId: string; onClose: () => void }) {
+  const t = useTranslations("components.projects.planChangesDialog");
   const { busy, run } = useProjectAction();
   return (
     <PlanNoteDialog
-      title="Nhờ PO đề xuất thêm / sửa"
-      subtitle="Agent PO đọc góp ý rồi đề xuất thêm việc — các việc đang có giữ nguyên"
-      placeholder="VD: Chỉ tiêu Doanh thu chưa có epic nào. Đề xuất thêm việc chốt danh sách đối tác."
-      submitLabel="Gửi cho Agent PO"
+      title={t("nhoPODeXuatThem")}
+      subtitle={t("agentPODocGopY")}
+      placeholder={t("vDChiTieuDoanhThu")}
+      submitLabel={t("guiChoAgentPO")}
       busy={busy}
       onClose={onClose}
       onSubmit={(note) =>
         run(() => requestProjectPlanChanges({ projectId, note }), {
-          ok: "Đã gửi góp ý cho Agent PO",
-          fail: "Không gửi được góp ý",
+          ok: t("daGuiGopYCho"),
+          fail: t("khongGuiDuocGopY"),
         })
       }
     />

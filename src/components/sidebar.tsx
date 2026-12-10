@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Database,
   FolderKanban,
+  Languages,
   LayoutDashboard,
   ListChecks,
   LogOut,
@@ -24,6 +25,7 @@ import {
 } from "lucide-react";
 import { BrandMark, useBranding } from "@/components/branding/branding-provider";
 import { useChatUnreadCounts } from "@/components/chat/realtime-chat-provider";
+import { LanguageSwitch } from "@/components/i18n/language-switch";
 import { MenuIcon } from "@/components/menu/menu-icon";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { activeAppNavKey, type AppNavKey, type ShellSpace } from "@/lib/app-shell/app-nav-model";
@@ -31,6 +33,7 @@ import { activeMenuHref, type ResolvedMenuSection } from "@/lib/menu/menu-layout
 import { SIDEBAR_COLLAPSED_KEY, parseSidebarCollapsed } from "@/lib/app-shell/shell-ux-model";
 import { OsTooltip } from "@/components/ui/os-tooltip";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Sidebar chính theo Mockup V3 (OGS-71): logo + "ĐIỀU HƯỚNG" + Việc của tôi + 01–09 (cố định thứ tự, ẩn theo quyền), đáy là
 // avatar + tên + vai trò. Bấm avatar → menu người dùng chứa các trang cũ không nằm trong 01–09 (Calendar, Goals, Workflow,
@@ -154,6 +157,7 @@ export function AppSidebar({
   mode = "expanded",
   onToggleCollapsed,
 }: AppShellProps & SidebarExtra & { search: string }) {
+  const t = useTranslations("components.sidebar");
   const pathname = usePathname();
   const branding = useBranding();
   const unread = useChatUnreadCounts(chatUnread);
@@ -174,15 +178,15 @@ export function AppSidebar({
           </span>
           <span className={cn("min-w-0", mc.full)}>
             <span className="block truncate text-[15px] font-bold leading-tight text-white">{branding.appName}</span>
-            <span className="block truncate text-[11px] leading-tight text-white/70">Không gian làm việc</span>
+            <span className="block truncate text-[11px] leading-tight text-white/70">{t("khongGianLamViec")}</span>
           </span>
         </Link>
         {onToggleCollapsed && !collapsed && (
           <button
             type="button"
             onClick={onToggleCollapsed}
-            aria-label="Thu gọn menu"
-            title="Thu gọn menu"
+            aria-label={t("thuGonMenu")}
+            title={t("thuGonMenu")}
             className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 lg:flex"
           >
             <PanelLeftClose size={16} aria-hidden />
@@ -191,11 +195,11 @@ export function AppSidebar({
       </div>
       {onToggleCollapsed && collapsed && (
         <div className="hidden justify-center pt-2 lg:flex">
-          <IconTip label="Mở rộng menu" mode="collapsed">
+          <IconTip label={t("moRongMenu")} mode="collapsed">
             <button
               type="button"
               onClick={onToggleCollapsed}
-              aria-label="Mở rộng menu"
+              aria-label={t("moRongMenu")}
               className="flex h-8 w-8 items-center justify-center rounded-md text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <PanelLeftOpen size={16} aria-hidden />
@@ -204,8 +208,8 @@ export function AppSidebar({
         </div>
       )}
 
-      <nav aria-label="Điều hướng" className="mt-6 min-h-0 flex-1 overflow-y-auto px-3 pb-3 scrollbar-thin">
-        <p className={cn("mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/60", mc.full)}>Điều hướng</p>
+      <nav aria-label={t("dieuHuong")} className="mt-6 min-h-0 flex-1 overflow-y-auto px-3 pb-3 scrollbar-thin">
+        <p className={cn("mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/60", mc.full)}>{t("dieuHuong")}</p>
         <ul className="space-y-1">
           {navItems.map((item) => {
             const on = item.key === active;
@@ -270,6 +274,7 @@ function UserFooter({
   onNavigate,
   mode,
 }: Pick<AppShellProps, "user" | "userMenu" | "spaces" | "canCreateSpace" | "signOutAction"> & { onNavigate?: () => void; mode: SidebarMode }) {
+  const t = useTranslations("components.sidebar");
   const mc = modeClasses(mode);
   const pathname = usePathname();
   // Menu mở gắn với đường dẫn lúc mở → đổi trang là tự đóng.
@@ -313,7 +318,7 @@ function UserFooter({
       {open && (
         <div
           role="menu"
-          aria-label="Menu người dùng"
+          aria-label={t("menuNguoiDung")}
           className={cn(
             "absolute z-50 max-h-[min(70vh,560px)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 text-slate-800 shadow-xl scrollbar-thin",
             mode === "expanded" && "bottom-full left-2 right-2 mb-2",
@@ -349,9 +354,9 @@ function UserFooter({
 
           <div className="mb-1 border-b border-slate-100 pb-1">
             <div className="flex items-center px-2 pb-1 pt-1.5">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Spaces</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{t("spaces")}</p>
               {canCreateSpace && (
-                <Link href="/spaces/new" onClick={close} title="Tạo space" aria-label="Tạo space" className="ml-auto flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                <Link href="/spaces/new" onClick={close} title={t("taoSpace")} aria-label={t("taoSpace")} className="ml-auto flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700">
                   <Plus size={12} aria-hidden />
                 </Link>
               )}
@@ -366,18 +371,23 @@ function UserFooter({
             ))}
             <Link href="/spaces" onClick={close} className={itemClass(pathname === "/spaces")}>
               <MenuIcon name="layers" className="h-4 w-4 shrink-0 text-slate-400" />
-              <span className="truncate">Tất cả space</span>
+              <span className="truncate">{t("tatCaSpace")}</span>
             </Link>
           </div>
 
+          <div className="flex h-9 items-center gap-2 px-2 text-[12px] text-slate-700">
+            <Languages size={16} className="shrink-0 text-slate-400" aria-hidden />
+            <span className="flex-1 truncate">{t("ngonNgu")}</span>
+            <LanguageSwitch />
+          </div>
           <Link href="/profile" onClick={close} className={itemClass(pathname.startsWith("/profile"))}>
             <UserRound size={16} className="shrink-0 text-slate-400" aria-hidden />
-            Hồ sơ cá nhân
+            {t("hoSoCaNhan")}
           </Link>
           <form action={signOutAction}>
             <button type="submit" className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-[12px] font-medium text-red-600 hover:bg-red-50">
               <LogOut size={16} className="shrink-0" aria-hidden />
-              Đăng xuất
+              {t("dangXuat")}
             </button>
           </form>
         </div>
@@ -387,7 +397,7 @@ function UserFooter({
         onClick={() => setOpen(!open)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={mode === "expanded" ? undefined : `${user.name} — menu tài khoản`}
+        aria-label={mode === "expanded" ? undefined : t("menuTaiKhoanCua", { name: user.name })}
         title={mode === "expanded" ? undefined : user.name}
         className={cn(
           "flex w-full items-center gap-2 rounded-md px-1 py-1 text-left transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",

@@ -2,6 +2,7 @@
 
 import { overlapsScale } from "@/lib/timeline-goal-focus";
 import { diffDays, type TimelineScale } from "@/lib/timeline-scale";
+import { useTranslations } from "next-intl";
 
 // Lane SPRINTS + RELEASES đầu lưới Timeline space (tách khỏi space-timeline.tsx) + công thức vị trí thanh dùng chung.
 
@@ -69,6 +70,7 @@ interface TimelineLanesProps {
 }
 
 export function TimelineLanes({ sprints, releases, scale, leftW, planView }: TimelineLanesProps) {
+  const t = useTranslations("components.spaces.timelineLanes");
   // Chỉ sprint / release nằm (một phần) trong thang — thang theo goal, hoặc cửa sổ cột ngày quanh tháng đang xem khi dữ
   // liệu trải nhiều năm. Xem thường: sprint chưa có ngày vẫn hiện như cũ (mép trái).
   const laneSprints = sprints.filter((sp) => (!planView && !sp.startDate && !sp.endDate) || overlapsScale(sp.startDate, sp.endDate, scale));
@@ -78,7 +80,7 @@ export function TimelineLanes({ sprints, releases, scale, leftW, planView }: Tim
     <>
       {laneSprints.length > 0 && (
         <div className="grid border-b border-slate-100" style={grid}>
-          <div className="sticky left-0 z-30 border-r border-slate-100 bg-white px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Sprints</div>
+          <div className="sticky left-0 z-30 border-r border-slate-100 bg-white px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("sprints")}</div>
           <div className="relative py-1.5">
             {laneSprints.map((sp) => {
               const pos = barPosition(toDate(sp.startDate), toDate(sp.endDate), scale);
@@ -94,7 +96,7 @@ export function TimelineLanes({ sprints, releases, scale, leftW, planView }: Tim
 
       {laneReleases.length > 0 && (
         <div className="grid border-b border-slate-100" style={grid}>
-          <div className={`sticky left-0 z-30 border-r border-slate-100 bg-white px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 ${planView ? "py-1" : "py-1.5"}`}>Releases</div>
+          <div className={`sticky left-0 z-30 border-r border-slate-100 bg-white px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 ${planView ? "py-1" : "py-1.5"}`}>{t("releases")}</div>
           <div className={`relative ${planView ? "py-1" : "py-1.5"}`}>
             {laneReleases.map((r) => {
               const d = toDate(r.releaseDate);

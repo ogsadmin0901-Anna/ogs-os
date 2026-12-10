@@ -1,10 +1,9 @@
 // Chữ VI / EN của tab "Mục tiêu kinh doanh" (OGS-78) + phần kinh doanh ở trang Goals + trường Decision mới. THUẦN — dùng được ở
-// server lẫn client. OGS-73 (i18n chung) chưa gộp → chữ nằm riêng ở đây, ngôn ngữ theo cookie `ogs_locale` (cùng quy ước OGS-34 / 37).
-// Khi gộp OGS-73: chép cây này sang messages/{vi,en}.json (khoá `ceoGoals.*`), bỏ BizLanguageSwitch.
+// server lẫn client. Ngôn ngữ = lựa chọn chung VI | EN của người dùng (OGS-73, next-intl getLocale). Đợt 2 OGS-73: chuyển cây
+// này sang messages/{vi,en}.json.
 
 export const BIZ_LOCALES = ["vi", "en"] as const;
 export type BizLocale = (typeof BIZ_LOCALES)[number];
-export const BIZ_LOCALE_COOKIE = "ogs_locale";
 
 /** Giá trị cookie → ngôn ngữ (mặc định tiếng Việt). */
 export function toBizLocale(value: unknown): BizLocale {

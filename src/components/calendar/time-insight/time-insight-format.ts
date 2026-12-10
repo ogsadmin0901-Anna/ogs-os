@@ -2,21 +2,22 @@ import { formatHm } from "@/lib/calendar-task-metrics";
 import { monthLabel, rangeLabel } from "@/lib/calendar-periods";
 import type { MonthWeek, TimeKind } from "@/lib/time-insight/types";
 import type { VerdictLevel } from "@/lib/time-insight/efficiency";
+import type { Translate } from "@/i18n/translate";
 
 // Nhãn + màu của tab "Phân bổ thời gian". Màu loại thời gian = bảng phân loại cố định (thứ tự TIME_KINDS — đã chạy bộ kiểm
 // màu: tách biệt cho người mù màu ở các cặp kề nhau; vài màu dưới 3:1 trên nền trắng → luôn có nhãn chữ + chế độ Bảng).
 // "Bận" = xám trung tính (không phải 1 loại thật — chỉ là phần không xem được).
 
-export const KIND_META: Record<TimeKind, { label: string; short: string; color: string }> = {
-  story: { label: "User Story", short: "US", color: "#2a78d6" },
-  task: { label: "Task", short: "Task", color: "#eb6834" },
-  bug: { label: "Bug", short: "Bug", color: "#1baf7a" },
-  subtask: { label: "Subtask", short: "Subtask", color: "#eda100" },
-  other: { label: "Việc loại khác", short: "Khác", color: "#e87ba4" },
-  logged: { label: "Việc tự log (không task)", short: "Tự log", color: "#7c5cd6" },
-  event: { label: "Họp (có người tham gia)", short: "Họp", color: "#008300" },
-  busy: { label: "Bận (không xem được)", short: "Bận", color: "#a8a29e" },
-};
+export const KIND_META = (t: Translate): Record<TimeKind, { label: string; short: string; color: string }> => ({
+  story: { label: t("userStory"), short: "US", color: "#2a78d6" },
+  task: { label: t("task"), short: t("viecNgan"), color: "#eb6834" },
+  bug: { label: t("bug"), short: t("loiNgan"), color: "#1baf7a" },
+  subtask: { label: t("subtask"), short: t("viecConNgan"), color: "#eda100" },
+  other: { label: t("viecLoaiKhac"), short: t("khac"), color: "#e87ba4" },
+  logged: { label: t("viecTuLogKhongTask"), short: t("tuLog"), color: "#7c5cd6" },
+  event: { label: t("hopCoNguoiThamGia"), short: t("hop"), color: "#008300" },
+  busy: { label: t("banKhongXemDuoc"), short: t("ban"), color: "#a8a29e" },
+});
 
 /** Màu theo mức kết luận hiệu quả — nhãn đặc (như kết luận trang KPI) + chữ màu cho số tóm tắt. */
 export const VERDICT_TONE: Record<VerdictLevel, { pill: string; text: string }> = {
@@ -39,7 +40,7 @@ export const fmtPercent = (value: number | null) => (value === null ? "—" : `$
 export const share = (part: number, whole: number) => (whole > 0 ? part / whole : 0);
 
 /** "Tuần 44 · 1–4/10". */
-export const weekLabel = (week: MonthWeek) => `Tuần ${week.number} · ${rangeLabel(week.from, week.to)}`;
+export const weekLabel = (t: Translate, week: MonthWeek) => t("tuan", { number: week.number, value: rangeLabel(week.from, week.to) });
 
 /** Nhãn trục ngắn: "T44". */
 export const weekShort = (week: MonthWeek) => `T${week.number}`;

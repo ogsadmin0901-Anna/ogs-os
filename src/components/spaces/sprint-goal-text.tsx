@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 
 /**
  * Sprint goal text — clamped to 2 lines, wraps (even long unbroken tokens), never widens its
@@ -11,6 +12,7 @@ export function SprintGoalText({ goal, className = "", textClassName = "text-[12
   className?: string;
   textClassName?: string;
 }) {
+  const tr = useTranslations("components.spaces.sprintGoalText");
   const textRef = useRef<HTMLParagraphElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
@@ -38,7 +40,7 @@ export function SprintGoalText({ goal, className = "", textClassName = "text-[12
       {(overflowing || expanded) && (
         <button type="button" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}
           className="mt-0.5 rounded-sm text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300">
-          {expanded ? "Thu gọn" : "Xem thêm"}
+          {expanded ? tr("showLess") : tr("showMore")}
         </button>
       )}
     </div>

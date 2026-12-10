@@ -1,7 +1,9 @@
+import { useTranslations } from "next-intl";
 // Tổng quan CEO — đang tải (OGS-36): khung thanh lọc + 4 thẻ.
 export default function Loading() {
+  const t = useTranslations("app.dashboard.ceo.loading");
   return (
-    <div className="space-y-5" aria-busy="true" aria-label="Đang tải Tổng quan CEO">
+    <div className="space-y-5" aria-busy="true" aria-label={t("dangTaiTongQuanCEO")}>
       <div className="space-y-2">
         <div className="h-7 w-48 animate-pulse rounded bg-slate-200" />
         <div className="h-4 w-80 animate-pulse rounded bg-slate-100" />

@@ -19,8 +19,10 @@ import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
 import { actionErrorMessage } from "@/lib/action-error";
 import { catalogSelectOptions } from "@/lib/crm/customer-catalog-model";
 import { groupSelectOptions } from "@/lib/crm/customer-group-model";
-import { isActiveBlockedMessage, isValidWebsite, WEBSITE_INVALID } from "@/lib/crm/customer-info-model";
+import { isActiveBlockedMessage, isValidWebsite } from "@/lib/crm/customer-info-model";
 import { DEFAULT_COUNTRY, VN_PROVINCES } from "@/lib/crm/customer-profile";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Phần "Thông tin" của tab Thông tin & Đầu mối (OGS-59). Mặc định CHỈ XEM, chia nhóm: Cơ bản · Liên hệ chung · Trạng thái &
 // PIC · Nguồn · Pháp nhân & hoá đơn · Tags & ghi chú; cuối phần: người tạo, ngày tạo, ngày sửa. Bấm "Sửa" → form cùng nhóm,
@@ -87,9 +89,9 @@ function initialDraft(c: Customer360["customer"], info: CustomerInfo, p: Custome
 }
 
 /** Ô chọn người: "Chưa gán" + thành viên (người đang giữ mà không còn trong space vẫn hiện). */
-function peopleOptions(members: Member[], current: Member | null | undefined) {
+function peopleOptions(tr: Translate, members: Member[], current: Member | null | undefined) {
   const list = current && !members.some((m) => m.id === current.id) ? [current, ...members] : members;
-  return [{ value: "", label: "Chưa gán", leading: <EmptyOptionAvatar /> }, ...list.map((m) => personOption(m))];
+  return [{ value: "", label: tr("chuaGan"), leading: <EmptyOptionAvatar /> }, ...list.map((m) => personOption(m))];
 }
 
 const EMPTY = <span className="text-slate-400">—</span>;
@@ -139,6 +141,8 @@ function Field({ label, htmlFor, error, errorId, hint, children, wide }: {
 }
 
 export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadOptions, partners, customerStage, canManageCatalog }: Props) {
+  const tlLibText = useTranslations("common.libText");
+  const tr = useTranslations("components.sales.customer.customerInfoPanel");
   const router = useRouter();
   const uid = useId();
   const c = data.customer;
@@ -166,32 +170,32 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
     });
   };
 
-  const ownerOptions = useMemo(() => peopleOptions(members, c.owner), [members, c.owner]);
+  const ownerOptions = useMemo(() => peopleOptions(tr, members, c.owner), [tr, members, c.owner]);
   const referrer = profile?.referrer ?? null;
-  const referrerOptions = useMemo(() => peopleOptions(members, referrer), [members, referrer]);
+  const referrerOptions = useMemo(() => peopleOptions(tr, members, referrer), [members, referrer, tr]);
   const statusOptions = useMemo(
-    () => catalogSelectOptions(leadOptions?.profileStatuses ?? [], c.profileStatus?.id, c.profileStatus ? null : "Chưa có"),
-    [leadOptions, c.profileStatus],
+    () => catalogSelectOptions(leadOptions?.profileStatuses ?? [], c.profileStatus?.id, c.profileStatus ? null : tr("chuaCo")),
+    [leadOptions?.profileStatuses, c.profileStatus, tr],
   );
-  const industryOptions = useMemo(() => catalogSelectOptions(leadOptions?.industries ?? [], c.industry?.id, "Chưa chọn"), [leadOptions, c.industry?.id]);
+  const industryOptions = useMemo(() => catalogSelectOptions(leadOptions?.industries ?? [], c.industry?.id, tr("chuaChon")), [leadOptions?.industries, c.industry?.id, tr]);
   const groupOptions = useMemo(() => groupSelectOptions(leadOptions?.customerGroups ?? [], c.customerGroup?.id), [leadOptions, c.customerGroup?.id]);
   const sourceOptions = useMemo(
     () => [
-      { value: "", label: "Chưa gán" },
+      { value: "", label: tr("chuaGan") },
       ...(leadOptions?.sources ?? []).filter((s) => s.active || s.id === c.leadSource?.id).map((s) => ({ value: s.id, label: s.name })),
     ],
-    [leadOptions, c.leadSource?.id],
+    [tr, leadOptions?.sources, c.leadSource?.id],
   );
   const partnerOptions = useMemo(() => {
     const list = info.partner && !partners.some((p) => p.id === info.partner!.id) ? [info.partner, ...partners] : partners;
-    return [{ value: "", label: "Không có" }, ...list.map((p) => ({ value: p.id, label: p.name }))];
-  }, [partners, info.partner]);
+    return [{ value: "", label: tr("khongCo") }, ...list.map((p) => ({ value: p.id, label: p.name }))];
+  }, [info.partner, partners, tr]);
   const isVn = !d.country.trim() || d.country.trim() === DEFAULT_COUNTRY;
   const provinceOptions = useMemo(() => {
     const list: string[] = [...VN_PROVINCES];
     if (d.province && !list.includes(d.province)) list.unshift(d.province);
-    return [{ value: "", label: "Chưa chọn" }, ...list.map((p) => ({ value: p, label: p }))];
-  }, [d.province]);
+    return [{ value: "", label: tr("chuaChon") }, ...list.map((p) => ({ value: p, label: p }))];
+  }, [d.province, tr]);
 
   function startEdit() {
     setD(initial);
@@ -203,8 +207,8 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
     e.preventDefault();
     if (saving) return;
     const nextErrors: typeof errors = {};
-    if (!d.name.trim()) nextErrors.name = "Nhập tên khách hàng";
-    if (d.website.trim() && !isValidWebsite(d.website)) nextErrors.website = WEBSITE_INVALID;
+    if (!d.name.trim()) nextErrors.name = tr("nhapTenKhachHang");
+    if (d.website.trim() && !isValidWebsite(d.website)) nextErrors.website = tlLibText("WEBSITE_INVALID");
     if (Object.keys(nextErrors).length > 0) return setErrors(nextErrors);
 
     const changed = (k: DraftKey) => d[k].trim() !== initial[k].trim();
@@ -221,11 +225,11 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
     try {
       if (Object.keys(customerPatch).length > 0) await updateCustomer(c.id, customerPatch);
       if (Object.keys(profilePatch).length > 0) await updateCustomerProfile(c.id, profilePatch);
-      toast.success("Đã lưu thông tin khách hàng");
+      toast.success(tr("daLuuThongTinKhach"));
       setEditing(false);
       router.refresh();
     } catch (err) {
-      const msg = actionErrorMessage(err, "Không lưu được thông tin khách");
+      const msg = actionErrorMessage(err, tr("khongLuuDuocThongTin"));
       if (isActiveBlockedMessage(msg)) setErrors({ profileStatusId: msg });
       else if (msg.startsWith("Đã có khách tên này")) setErrors({ name: msg });
       else if (msg.startsWith("Website")) setErrors({ website: msg });
@@ -240,12 +244,12 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
     <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-3">
       <h2 id={titleId} className="flex items-center gap-2 text-[13px] font-semibold text-slate-800">
         <Icon name="user" size={14} />
-        Thông tin khách hàng
+        {tr("thongTinKhachHang")}
       </h2>
       {!editing && (canEdit ? (
-        <button type="button" onClick={startEdit} className={`${BTN_OUTLINE} h-8`}>Sửa</button>
+        <button type="button" onClick={startEdit} className={`${BTN_OUTLINE} h-8`}>{tr("sua")}</button>
       ) : (
-        <span className="text-[12px] text-slate-500">Chỉ xem</span>
+        <span className="text-[12px] text-slate-500">{tr("chiXem")}</span>
       ))}
     </div>
   );
@@ -278,67 +282,67 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
         {header}
         <form onSubmit={submit} className="space-y-4 px-4 pb-4" noValidate>
           <div className="grid gap-3 sm:grid-cols-2">
-            {groupTitle("Cơ bản")}
-            <Field label="Tên hiển thị *" htmlFor={f("name")} error={errors.name} errorId={`${f("name")}-error`} wide>
+            {groupTitle(tr("coBan"))}
+            <Field label={tr("tenHienThi")} htmlFor={f("name")} error={errors.name} errorId={`${f("name")}-error`} wide>
               {input("name", 200, { invalid: !!errors.name })}
             </Field>
-            <Field label="Thương hiệu" htmlFor={f("brand")}>{input("brand", 200)}</Field>
-            <Field label="Ngành">{select("industryId", "Ngành", industryOptions)}</Field>
-            <Field label="Quốc gia" htmlFor={f("country")}>{input("country", 100, { placeholder: DEFAULT_COUNTRY })}</Field>
-            <Field label="Tỉnh / thành" htmlFor={isVn ? undefined : f("province")}>
-              {isVn ? select("province", "Tỉnh / thành", provinceOptions) : input("province", 100)}
+            <Field label={tr("thuongHieu")} htmlFor={f("brand")}>{input("brand", 200)}</Field>
+            <Field label={tr("nganh")}>{select("industryId", tr("nganh"), industryOptions)}</Field>
+            <Field label={tr("quocGia")} htmlFor={f("country")}>{input("country", 100, { placeholder: DEFAULT_COUNTRY })}</Field>
+            <Field label={tr("tinhThanh")} htmlFor={isVn ? undefined : f("province")}>
+              {isVn ? select("province", tr("tinhThanh"), provinceOptions) : input("province", 100)}
             </Field>
-            <Field label="Website" htmlFor={f("website")} error={errors.website} errorId={`${f("website")}-error`} hint="Bắt đầu bằng http:// hoặc https://">
-              {input("website", 500, { type: "url", placeholder: "https://", invalid: !!errors.website })}
+            <Field label={tr("website")} htmlFor={f("website")} error={errors.website} errorId={`${f("website")}-error`} hint={tr("batDauBangHttpHoac")}>
+              {input("website", 500, { type: "url", placeholder: tr("https"), invalid: !!errors.website })}
             </Field>
-            <Field label="Ngày bắt đầu" htmlFor={f("startDate")}>{input("startDate", 10, { type: "date" })}</Field>
+            <Field label={tr("ngayBatDau")} htmlFor={f("startDate")}>{input("startDate", 10, { type: "date" })}</Field>
 
-            {groupTitle("Liên hệ chung")}
-            <Field label="Số điện thoại" htmlFor={f("phone")}>{input("phone", 50, { type: "tel" })}</Field>
-            <Field label="Email" htmlFor={f("email")}>{input("email", 200, { type: "email" })}</Field>
-            <Field label="Công ty" htmlFor={f("company")}>{input("company", 200)}</Field>
-            <Field label="Địa chỉ" htmlFor={f("address")}>{input("address", 1000)}</Field>
+            {groupTitle(tr("lienHeChung"))}
+            <Field label={tr("soDienThoai")} htmlFor={f("phone")}>{input("phone", 50, { type: "tel" })}</Field>
+            <Field label={tr("email")} htmlFor={f("email")}>{input("email", 200, { type: "email" })}</Field>
+            <Field label={tr("congTy")} htmlFor={f("company")}>{input("company", 200)}</Field>
+            <Field label={tr("diaChi")} htmlFor={f("address")}>{input("address", 1000)}</Field>
 
-            {groupTitle("Trạng thái & PIC")}
-            <Field label="Trạng thái hồ sơ" error={errors.profileStatusId} errorId={`${f("profileStatusId")}-error`}
-              hint="Chuyển sang Active cần: Pháp nhân ký HĐ, PIC và Đầu mối chính (hoặc Lý do chưa xác định đầu mối)">
-              <div className={errors.profileStatusId ? "rounded-lg ring-1 ring-red-400" : ""}>{select("profileStatusId", "Trạng thái hồ sơ", statusOptions)}</div>
+            {groupTitle(tr("trangThaiPIC"))}
+            <Field label={tr("trangThaiHoSo")} error={errors.profileStatusId} errorId={`${f("profileStatusId")}-error`}
+              hint={tr("chuyenSangActiveCanPhap")}>
+              <div className={errors.profileStatusId ? "rounded-lg ring-1 ring-red-400" : ""}>{select("profileStatusId", tr("trangThaiHoSo"), statusOptions)}</div>
             </Field>
-            <Field label="PIC (người phụ trách)" hint={canReassign ? undefined : "Đổi PIC cần quyền “Sửa khách hàng của người khác”"}>
+            <Field label={tr("pICNguoiPhuTrach")} hint={canReassign ? undefined : tr("doiPICCanQuyenSua")}>
               {select("ownerId", "PIC", ownerOptions, !canReassign)}
             </Field>
-            <Field label="Nhóm khách">{select("customerGroupId", "Nhóm khách", groupOptions)}</Field>
-            <Field label="Lý do chưa xác định đầu mối" htmlFor={f("contactUnknownReason")} wide hint="Điền khi khách chưa có đầu mối chính">
+            <Field label={tr("nhomKhach")}>{select("customerGroupId", tr("nhomKhach"), groupOptions)}</Field>
+            <Field label={tr("lyDoChuaXacDinh")} htmlFor={f("contactUnknownReason")} wide hint={tr("dienKhiKhachChuaCo")}>
               {textarea("contactUnknownReason", 1000)}
             </Field>
 
-            {groupTitle("Nguồn")}
-            <Field label="Nguồn lead">{select("leadSourceId", "Nguồn lead", sourceOptions)}</Field>
-            <Field label="Đối tác giới thiệu"
-              hint={partners.length === 0 ? (canManageCatalog ? "Chưa có đối tác — thêm ở Cài đặt → Đối tác" : "Chưa có đối tác trong danh mục") : undefined}>
-              {select("partnerId", "Đối tác giới thiệu", partnerOptions)}
+            {groupTitle(tr("nguon"))}
+            <Field label={tr("nguonLead")}>{select("leadSourceId", tr("nguonLead"), sourceOptions)}</Field>
+            <Field label={tr("doiTacGioiThieu")}
+              hint={partners.length === 0 ? (canManageCatalog ? tr("chuaCoDoiTacThem") : tr("chuaCoDoiTacTrong")) : undefined}>
+              {select("partnerId", tr("doiTacGioiThieu"), partnerOptions)}
             </Field>
-            <Field label="Người đưa khách về">{select("referrerId", "Người đưa khách về", referrerOptions)}</Field>
+            <Field label={tr("nguoiDuaKhachVe")}>{select("referrerId", tr("nguoiDuaKhachVe"), referrerOptions)}</Field>
 
-            {groupTitle(canBilling ? "Pháp nhân & hoá đơn" : "Pháp nhân")}
-            <Field label="Pháp nhân ký HĐ" htmlFor={f("legalEntity")} wide>{input("legalEntity", 300, { placeholder: "VD Công ty TNHH ABC" })}</Field>
+            {groupTitle(canBilling ? tr("phapNhanHoaDon") : tr("phapNhan"))}
+            <Field label={tr("phapNhanKyHD")} htmlFor={f("legalEntity")} wide>{input("legalEntity", 300, { placeholder: tr("vDCongTyTNHHABC") })}</Field>
             {canBilling && (
               <>
                 <Field label="MST" htmlFor={f("taxCode")}>{input("taxCode", 50)}</Field>
-                <Field label="Tên xuất hoá đơn" htmlFor={f("invoiceName")}>{input("invoiceName", 300)}</Field>
-                <Field label="Địa chỉ thanh toán" htmlFor={f("billingAddress")} wide>{textarea("billingAddress", 2000)}</Field>
+                <Field label={tr("tenXuatHoaDon")} htmlFor={f("invoiceName")}>{input("invoiceName", 300)}</Field>
+                <Field label={tr("diaChiThanhToan")} htmlFor={f("billingAddress")} wide>{textarea("billingAddress", 2000)}</Field>
               </>
             )}
 
-            {groupTitle("Tags & ghi chú")}
-            <Field label="Tags" htmlFor={f("tags")} wide hint="Phân cách bằng dấu phẩy, VD: vip, enterprise">{input("tags", 500)}</Field>
-            <Field label="Ghi chú" htmlFor={f("notes")} wide>{textarea("notes", 5000, 3)}</Field>
-            <Field label="Điểm mạnh" htmlFor={f("strengths")}>{textarea("strengths", 5000)}</Field>
-            <Field label="Điểm yếu" htmlFor={f("weaknesses")}>{textarea("weaknesses", 5000)}</Field>
+            {groupTitle(tr("tagsGhiChu"))}
+            <Field label={tr("tags")} htmlFor={f("tags")} wide hint={tr("phanCachBangDauPhay")}>{input("tags", 500)}</Field>
+            <Field label={tr("ghiChu")} htmlFor={f("notes")} wide>{textarea("notes", 5000, 3)}</Field>
+            <Field label={tr("diemManh")} htmlFor={f("strengths")}>{textarea("strengths", 5000)}</Field>
+            <Field label={tr("diemYeu")} htmlFor={f("weaknesses")}>{textarea("weaknesses", 5000)}</Field>
           </div>
           <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-            <button type="button" onClick={() => setEditing(false)} className={`${BTN_OUTLINE}`} disabled={saving}>Huỷ</button>
-            <button type="submit" className={BTN_SOLID} disabled={saving}>{saving ? "Đang lưu…" : "Lưu"}</button>
+            <button type="button" onClick={() => setEditing(false)} className={`${BTN_OUTLINE}`} disabled={saving}>{tr("huy")}</button>
+            <button type="submit" className={BTN_SOLID} disabled={saving}>{saving ? tr("dangLuu") : tr("luu")}</button>
           </div>
         </form>
       </section>
@@ -352,73 +356,73 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
     <section className={CARD} aria-labelledby={titleId}>
       {header}
       <div className="space-y-2 px-4 pb-3">
-        <Group title="Cơ bản">
+        <Group title={tr("coBan")}>
           {(c.code || canChangeCode) && (
-            <Row label="Mã KH" hint={canChangeCode ? undefined : "Mã do hệ thống cấp, không sửa được"}>
+            <Row label={tr("maKH")} hint={canChangeCode ? undefined : tr("maDoHeThongCap")}>
               <span className="font-mono">{c.code ?? "—"}</span>
               {canChangeCode && (
                 <button type="button" onClick={() => setCodeOpen(true)} className={`ml-2 rounded text-[12px] font-medium text-blue-700 hover:text-blue-800 hover:underline ${FOCUS_RING}`}>
-                  Đổi mã
+                  {tr("doiMa")}
                 </button>
               )}
             </Row>
           )}
-          <Row label="Tên hiển thị"><span className="font-medium">{c.name}</span></Row>
-          <Row label="Thương hiệu">{textOrDash(info.brand)}</Row>
-          <Row label="Ngành">{textOrDash(c.industry?.name)}</Row>
-          <Row label="Tỉnh / quốc gia">{textOrDash([profile?.province, profile?.country].filter(Boolean).join(", "))}</Row>
-          <Row label="Website">
+          <Row label={tr("tenHienThi2")}><span className="font-medium">{c.name}</span></Row>
+          <Row label={tr("thuongHieu")}>{textOrDash(info.brand)}</Row>
+          <Row label={tr("nganh")}>{textOrDash(c.industry?.name)}</Row>
+          <Row label={tr("tinhQuocGia")}>{textOrDash([profile?.province, profile?.country].filter(Boolean).join(", "))}</Row>
+          <Row label={tr("website")}>
             {website ? <a href={website} target="_blank" rel="noopener noreferrer" className={`${LINK} break-all`}>{website}</a> : EMPTY}
           </Row>
-          <Row label="Ngày bắt đầu">{profile?.startDate ? profile.startDate.split("-").reverse().join("/") : EMPTY}</Row>
+          <Row label={tr("ngayBatDau")}>{profile?.startDate ? profile.startDate.split("-").reverse().join("/") : EMPTY}</Row>
         </Group>
         {codeOpen && <CustomerCodeDialog customer={c} onClose={() => setCodeOpen(false)} />}
-        <Group title="Liên hệ chung">
-          <Row label="Số điện thoại">{phone ? <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={LINK}>{phone}</a> : EMPTY}</Row>
-          <Row label="Email">{email ? <a href={`mailto:${email}`} className={`${LINK} break-all`}>{email}</a> : EMPTY}</Row>
-          <Row label="Công ty">{textOrDash(c.company)}</Row>
-          <Row label="Địa chỉ">{textOrDash(c.address)}</Row>
+        <Group title={tr("lienHeChung")}>
+          <Row label={tr("soDienThoai")}>{phone ? <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={LINK}>{phone}</a> : EMPTY}</Row>
+          <Row label={tr("email")}>{email ? <a href={`mailto:${email}`} className={`${LINK} break-all`}>{email}</a> : EMPTY}</Row>
+          <Row label={tr("congTy")}>{textOrDash(c.company)}</Row>
+          <Row label={tr("diaChi")}>{textOrDash(c.address)}</Row>
         </Group>
-        <Group title="Trạng thái & PIC">
-          <Row label="Trạng thái hồ sơ">{textOrDash(c.profileStatus?.name)}</Row>
+        <Group title={tr("trangThaiPIC")}>
+          <Row label={tr("trangThaiHoSo")}>{textOrDash(c.profileStatus?.name)}</Row>
           <Row label="PIC">{textOrDash(c.owner?.name)}</Row>
-          <Row label="Nhóm khách">{textOrDash(c.customerGroup?.name)}</Row>
-          {customerStage && <Row label="Stage khách hàng" hint="Đổi stage ở ô Stage trong Sheet của trang Khách hàng">{customerStage}</Row>}
-          <Row label="Lý do chưa xác định đầu mối"><span className="whitespace-pre-line">{textOrDash(info.contactUnknownReason)}</span></Row>
+          <Row label={tr("nhomKhach")}>{textOrDash(c.customerGroup?.name)}</Row>
+          {customerStage && <Row label={tr("stageKhachHang")} hint={tr("doiStageOOStage")}>{customerStage}</Row>}
+          <Row label={tr("lyDoChuaXacDinh")}><span className="whitespace-pre-line">{textOrDash(info.contactUnknownReason)}</span></Row>
         </Group>
-        <Group title="Nguồn">
-          <Row label="Nguồn lead">{textOrDash(c.leadSource?.name)}</Row>
-          <Row label="Đối tác giới thiệu">{textOrDash(info.partner?.name)}</Row>
-          <Row label="Người đưa khách về">{textOrDash(profile?.referrer?.name)}</Row>
+        <Group title={tr("nguon")}>
+          <Row label={tr("nguonLead")}>{textOrDash(c.leadSource?.name)}</Row>
+          <Row label={tr("doiTacGioiThieu")}>{textOrDash(info.partner?.name)}</Row>
+          <Row label={tr("nguoiDuaKhachVe")}>{textOrDash(profile?.referrer?.name)}</Row>
         </Group>
-        <Group title={canBilling ? "Pháp nhân & hoá đơn" : "Pháp nhân"}>
-          <Row label="Pháp nhân ký HĐ">{textOrDash(info.legalEntity)}</Row>
+        <Group title={canBilling ? tr("phapNhanHoaDon") : tr("phapNhan")}>
+          <Row label={tr("phapNhanKyHD")}>{textOrDash(info.legalEntity)}</Row>
           {canBilling && info.billing && (
             <>
               <Row label="MST"><span className="font-mono">{textOrDash(info.billing.taxCode)}</span></Row>
-              <Row label="Tên xuất hoá đơn">{textOrDash(info.billing.invoiceName)}</Row>
-              <Row label="Địa chỉ thanh toán"><span className="whitespace-pre-line">{textOrDash(info.billing.billingAddress)}</span></Row>
+              <Row label={tr("tenXuatHoaDon")}>{textOrDash(info.billing.invoiceName)}</Row>
+              <Row label={tr("diaChiThanhToan")}><span className="whitespace-pre-line">{textOrDash(info.billing.billingAddress)}</span></Row>
             </>
           )}
         </Group>
-        <Group title="Tags & ghi chú">
-          <Row label="Tags">{c.tags?.trim() ? <TagChips tags={splitTags(c.tags)} /> : EMPTY}</Row>
-          <Row label="Ghi chú"><span className="whitespace-pre-line">{textOrDash(c.notes)}</span></Row>
+        <Group title={tr("tagsGhiChu")}>
+          <Row label={tr("tags")}>{c.tags?.trim() ? <TagChips tags={splitTags(c.tags)} /> : EMPTY}</Row>
+          <Row label={tr("ghiChu")}><span className="whitespace-pre-line">{textOrDash(c.notes)}</span></Row>
           {(profile?.strengths || profile?.weaknesses) && (
             <>
-              <Row label="Điểm mạnh"><span className="whitespace-pre-line">{textOrDash(profile?.strengths)}</span></Row>
-              <Row label="Điểm yếu"><span className="whitespace-pre-line">{textOrDash(profile?.weaknesses)}</span></Row>
+              <Row label={tr("diemManh")}><span className="whitespace-pre-line">{textOrDash(profile?.strengths)}</span></Row>
+              <Row label={tr("diemYeu")}><span className="whitespace-pre-line">{textOrDash(profile?.weaknesses)}</span></Row>
             </>
           )}
         </Group>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 px-4 py-2.5 text-[12px] text-slate-500">
-        <span>Người tạo: <span className="text-slate-700">{info.createdBy?.name ?? "—"}</span></span>
-        <span>Ngày tạo: <span className="text-slate-700">{formatVnDateTime(info.createdAt)}</span></span>
-        <span>Ngày sửa: <span className="text-slate-700">{formatVnDateTime(info.updatedAt)}</span></span>
+        <span>{tr("nguoiTao")} <span className="text-slate-700">{info.createdBy?.name ?? "—"}</span></span>
+        <span>{tr("ngayTao")} <span className="text-slate-700">{formatVnDateTime(info.createdAt)}</span></span>
+        <span>{tr("ngaySua")} <span className="text-slate-700">{formatVnDateTime(info.updatedAt)}</span></span>
         {canManageCatalog && (
           <Link href={`/spaces/${spaceId}/settings/partners`} className={`ml-auto rounded font-medium text-slate-500 hover:text-blue-700 ${FOCUS_RING}`}>
-            Danh mục đối tác
+            {tr("danhMucDoiTac")}
           </Link>
         )}
       </div>

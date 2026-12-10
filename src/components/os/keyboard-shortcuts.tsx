@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { SHORTCUT_HELP, isTypingTarget, shortcutAction } from "@/lib/app-shell/shell-ux-model";
 import { OPEN_QUICK_CREATE_EVENT, OPEN_SEARCH_EVENT, OPEN_SHORTCUTS_EVENT, fireShellEvent } from "@/components/os/shell-events";
@@ -49,6 +50,7 @@ function Kbd({ children }: { children: string }) {
 }
 
 function ShortcutHelpDialog({ onClose }: { onClose: () => void }) {
+  const t = useTranslations("components.os.keyboardShortcuts");
   const ref = useFocusTrap<HTMLDivElement>({ active: true });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -66,16 +68,16 @@ function ShortcutHelpDialog({ onClose }: { onClose: () => void }) {
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="shortcut-help-title" className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
         <div className="flex items-center justify-between gap-3">
           <h2 id="shortcut-help-title" className="text-[16px] font-bold text-[var(--os-ink)]">
-            Phím tắt
+            {t("title")}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="os-icon-btn -mr-2">
+          <button type="button" onClick={onClose} aria-label={t("dong")} className="os-icon-btn -mr-2">
             <X size={18} aria-hidden />
           </button>
         </div>
         <ul className="mt-3 divide-y divide-[var(--os-line)]">
           {SHORTCUT_HELP.map((s) => (
-            <li key={s.label} className="flex items-center justify-between gap-4 py-2.5 text-[14px] text-slate-700">
-              <span>{s.label}</span>
+            <li key={s.labelKey} className="flex items-center justify-between gap-4 py-2.5 text-[14px] text-slate-700">
+              <span>{t(`help.${s.labelKey}`)}</span>
               <span className="flex shrink-0 items-center gap-1">
                 {s.keys.map((k) => (
                   <Kbd key={k}>{k}</Kbd>
@@ -84,7 +86,7 @@ function ShortcutHelpDialog({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-[13px] text-[var(--os-muted-strong)]">Phím tắt không chạy khi bạn đang gõ trong ô nhập.</p>
+        <p className="mt-3 text-[13px] text-[var(--os-muted-strong)]">{t("khongChayKhiGo")}</p>
       </div>
     </div>,
     document.body,

@@ -1,6 +1,7 @@
 import type { Priority } from "@prisma/client";
 import { addDays, calendarWeekStart, type Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry } from "@/lib/my-work-types";
+import type { Translate } from "@/i18n/translate";
 
 // Nhóm theo hạn của "Việc của tôi" — THUẦN (không React), dùng ở client: Quá hạn / Hôm nay / Tuần này / Sau đó / Chưa có hạn
 // (hạn của subtask chưa đặt = hạn việc cha; hạn là NGÀY theo giờ VN). Thẻ đếm + bộ lọc: my-work-cards-model.ts.
@@ -9,13 +10,16 @@ export type DeadlineBucket = "overdue" | "today" | "week" | "later" | "none";
 
 export type SectionTone = "danger" | "warning" | "info" | "neutral" | "muted";
 
-export const DEADLINE_BUCKETS: ReadonlyArray<{ id: DeadlineBucket; label: string; tone: SectionTone }> = [
-  { id: "overdue", label: "Quá hạn", tone: "danger" },
-  { id: "today", label: "Hôm nay", tone: "warning" },
-  { id: "week", label: "Tuần này", tone: "info" },
-  { id: "later", label: "Sau đó", tone: "neutral" },
-  { id: "none", label: "Chưa có hạn", tone: "muted" },
-];
+/** Thứ tự nhóm hạn (không kèm nhãn). */
+export const DEADLINE_BUCKET_IDS: readonly DeadlineBucket[] = ["overdue", "today", "week", "later", "none"];
+
+export const DEADLINE_BUCKETS = (t: Translate): ReadonlyArray<{ id: DeadlineBucket; label: string; tone: SectionTone }> => ([
+  { id: "overdue", label: t("quaHan"), tone: "danger" },
+  { id: "today", label: t("homNay"), tone: "warning" },
+  { id: "week", label: t("tuanNay"), tone: "info" },
+  { id: "later", label: t("sauDo"), tone: "neutral" },
+  { id: "none", label: t("chuaCoHan"), tone: "muted" },
+]);
 
 const PRIORITY_RANK: Record<Priority, number> = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
 const collator = new Intl.Collator("vi", { sensitivity: "base", numeric: true });

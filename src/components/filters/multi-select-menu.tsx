@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useDropdownPosition } from "@/hooks/use-dropdown-position";
+import { useTranslations } from "next-intl";
 
 export interface MultiSelectOption {
   value: string;
@@ -56,6 +57,7 @@ export function MultiSelectMenu(props: MultiSelectMenuProps) {
 }
 
 function MenuBody({ anchorRef, options, selected, onToggle, onClear, onClose, label, searchPlaceholder, onSelectAll, minWidth, flipX, emptyText }: MultiSelectMenuProps) {
+  const t = useTranslations("components.filters.multiSelectMenu");
   const menuRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -131,14 +133,14 @@ function MenuBody({ anchorRef, options, selected, onToggle, onClear, onClose, la
       className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_40px_-8px_rgba(15,23,42,0.22)]">
       <div className="shrink-0 border-b border-slate-100 p-2">
         <input ref={inputRef} value={query} onChange={(e) => { setQuery(e.target.value); setActive(0); }}
-          placeholder={searchPlaceholder ?? "Tìm…"} role="combobox" aria-expanded aria-controls={listId}
-          aria-activedescendant={activeDescendant} aria-autocomplete="list" aria-label={`Tìm ${label.toLowerCase()}`}
+          placeholder={searchPlaceholder ?? t("tim")} role="combobox" aria-expanded aria-controls={listId}
+          aria-activedescendant={activeDescendant} aria-autocomplete="list" aria-label={t("tim2", { value: label.toLowerCase() })}
           className="w-full rounded-md border border-transparent bg-slate-50 px-2.5 py-1.5 text-[13px] text-slate-700 outline-none placeholder:text-slate-400 focus:border-blue-300 focus:bg-white" />
       </div>
       <div id={listId} role="listbox" aria-multiselectable aria-label={label}
         className="min-h-0 max-h-[280px] overflow-y-auto overscroll-contain py-1">
         {visible.length === 0 ? (
-          <div className="px-3 py-4 text-center text-[12px] text-slate-500">{options.length === 0 && emptyText ? emptyText : "Không tìm thấy"}</div>
+          <div className="px-3 py-4 text-center text-[12px] text-slate-500">{options.length === 0 && emptyText ? emptyText : t("khongTimThay")}</div>
         ) : visible.map((option, i) => {
           const isSelected = selectedSet.has(option.value);
           return (
@@ -162,13 +164,13 @@ function MenuBody({ anchorRef, options, selected, onToggle, onClear, onClose, la
             <button type="button" data-menu-action disabled={selectedHere === options.length}
               onClick={() => { inputRef.current?.focus({ preventScroll: true }); onSelectAll(); }}
               className="rounded-md px-2 py-1 text-[12px] font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:cursor-default disabled:text-slate-400 disabled:hover:bg-transparent">
-              Chọn tất cả
+              {t("chonTatCa")}
             </button>
             {onClear && (
               <button type="button" data-menu-action disabled={selectedHere === 0}
                 onClick={() => { inputRef.current?.focus({ preventScroll: true }); onClear(); }}
                 className="rounded-md px-2 py-1 text-[12px] font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:cursor-default disabled:text-slate-400 disabled:hover:bg-transparent">
-                Bỏ chọn{selectedHere > 0 ? ` (${selectedHere})` : ""}
+                {t("boChon", { value: selectedHere > 0 ? ` (${selectedHere})` : "" })}
               </button>
             )}
             <span className="ml-auto pr-1 text-[12px] tabular-nums text-slate-500">{selectedHere}/{options.length}</span>
@@ -179,7 +181,7 @@ function MenuBody({ anchorRef, options, selected, onToggle, onClear, onClose, la
           {/* Bỏ hết lựa chọn → nút biến mất: đưa focus về ô tìm kiếm TRƯỚC, để Esc / mũi tên vẫn tới được menu. */}
           <button type="button" data-menu-action onClick={() => { inputRef.current?.focus({ preventScroll: true }); onClear(); }}
             className="w-full rounded-md px-2 py-1 text-left text-[12px] font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-500">
-            Bỏ chọn ({selectedHere})
+            {t("boChon2", { selectedHere })}
           </button>
         </div>
       )}

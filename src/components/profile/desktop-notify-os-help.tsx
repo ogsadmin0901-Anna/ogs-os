@@ -3,9 +3,11 @@
 import { useSyncExternalStore } from "react";
 import { ExternalLink } from "lucide-react";
 import { detectBrowserName, detectOs, osNotificationSettingsUrl, osNotificationSteps } from "@/lib/desktop-notify-os";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 const noopSubscribe = () => () => {};
-const OS_LABEL = { mac: "macOS", windows: "Windows", other: "máy này" } as const;
+const OS_LABEL = (t: Translate) => ({ mac: "macOS", windows: "Windows", other: t("mayNay") } as const);
 
 /**
  * "Không thấy popup?" — trình duyệt đã cho phép nhưng hệ điều hành chưa cho trình duyệt hiện thông báo.
@@ -13,6 +15,7 @@ const OS_LABEL = { mac: "macOS", windows: "Windows", other: "máy này" } as con
  * Snapshot của useSyncExternalStore phải là giá trị ổn định (chuỗi) — trả object mới mỗi lần = vòng render vô hạn.
  */
 export function DesktopNotifyOsHelp() {
+  const t = useTranslations("components.profile.desktopNotifyOsHelp");
   const os = useSyncExternalStore(noopSubscribe, detectOs, () => null);
   const browser = useSyncExternalStore(noopSubscribe, detectBrowserName, () => null);
   const settingsUrl = useSyncExternalStore(noopSubscribe, osNotificationSettingsUrl, () => null);
@@ -21,9 +24,9 @@ export function DesktopNotifyOsHelp() {
 
   return (
     <div className="rounded-lg border border-amber-200/70 bg-amber-50/50 p-3">
-      <p className="text-[12px] font-semibold text-slate-800">Có âm báo nhưng không thấy popup ngoài màn hình?</p>
+      <p className="text-[12px] font-semibold text-slate-800">{t("coAmBaoNhungKhong")}</p>
       <p className="mt-0.5 text-[12px] text-slate-600">
-        {OS_LABEL[os]} đang chưa cho {browser} hiện thông báo. Trang web không tự bật được chỗ này — bật một lần là xong:
+        {t("dangChuaChoHienThong", { value: OS_LABEL(t)[os], browser })}
       </p>
       {settingsUrl && (
         <a
@@ -31,7 +34,7 @@ export function DesktopNotifyOsHelp() {
           className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-[12px] font-semibold text-white shadow-sm transition-colors hover:bg-slate-700 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-1"
         >
           <ExternalLink size={13} aria-hidden="true" />
-          Mở Cài đặt Thông báo của {OS_LABEL[os]}
+          {t("moCaiDatThongBao", { value: OS_LABEL(t)[os] })}
         </a>
       )}
       <ol className="mt-2 list-decimal space-y-0.5 pl-4 text-[12px] text-slate-600">

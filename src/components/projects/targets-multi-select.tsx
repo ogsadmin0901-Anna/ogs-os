@@ -6,6 +6,7 @@
 import { useCallback, useRef, useState } from "react";
 import { MultiSelectMenu } from "@/components/filters/multi-select-menu";
 import { toggleId } from "@/lib/projects/work-item-targets-model";
+import { useTranslations } from "next-intl";
 
 /** Trigger hiện tên các chỉ tiêu đã chọn; khoá → chữ hướng dẫn (`hint`). Menu giữ mở để tick liền tay. */
 export function TargetsMultiSelect({
@@ -15,8 +16,8 @@ export function TargetsMultiSelect({
   disabled,
   onChange,
   label,
-  emptyText = "Dự án này chưa có chỉ tiêu",
-  placeholder = "Chưa chọn chỉ tiêu",
+  emptyText: emptyTextProp,
+  placeholder: placeholderProp,
 }: {
   options: { value: string; label: string }[];
   selected: string[];
@@ -30,6 +31,9 @@ export function TargetsMultiSelect({
   /** Chữ trên ô khi chưa chọn chỉ tiêu nào. */
   placeholder?: string;
 }) {
+  const t = useTranslations("components.projects.targetsMultiSelect");
+  const emptyText = emptyTextProp ?? t("duAnNayChuaCo");
+  const placeholder = placeholderProp ?? t("chuaChonChiTieu");
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const labels = options.filter((o) => selected.includes(o.value)).map((o) => o.label);
@@ -53,7 +57,7 @@ export function TargetsMultiSelect({
       </button>
       <MultiSelectMenu open={open && !disabled} anchorRef={triggerRef} options={options} selected={selected}
         onToggle={(v) => onChange(toggleId(selected, v))} onClear={() => onChange([])} onClose={close}
-        label={label} searchPlaceholder="Tìm chỉ tiêu…" emptyText={emptyText} minWidth={240} />
+        label={label} searchPlaceholder={t("timChiTieu")} emptyText={emptyText} minWidth={240} />
     </>
   );
 }

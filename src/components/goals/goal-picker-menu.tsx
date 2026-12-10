@@ -8,6 +8,8 @@ import { isClosedGoalStatus } from "@/lib/goal-status";
 import type { GoalPickerOption } from "@/lib/goal-types";
 import { cn } from "@/lib/utils";
 import { actionErrorMessage } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 interface GoalPickerMenuProps {
   /** Goal đang gắn: được đánh dấu ✓ và luôn có trong danh sách (kể cả goal đã khép lại). */
@@ -26,7 +28,7 @@ interface PickerEntry {
   isParent: boolean;
 }
 
-const NO_GOAL_LABEL = "Không gắn goal";
+const NO_GOAL_LABEL = (t: Translate) => (t("khongGanGoal"));
 
 /** Bỏ dấu tiếng Việt: gõ "hoan thien" vẫn ra "Hoàn thiện". */
 function fold(text: string): string {
@@ -35,20 +37,21 @@ function fold(text: string): string {
 
 /** Tải danh sách goal mỗi lần mở menu (luôn mới, không cache). */
 function useGoalOptions(): { options: GoalPickerOption[] | null; error: string | null } {
+  const t = useTranslations("components.goals.goalPickerMenu");
   const [state, setState] = useState<{ options: GoalPickerOption[] | null; error: string | null }>({ options: null, error: null });
   useEffect(() => {
     let alive = true;
     getGoalOptions()
       .then((options) => { if (alive) setState({ options, error: null }); })
       .catch((err: unknown) => {
-        if (alive) setState({ options: [], error: actionErrorMessage(err, "Không tải được danh sách goal") });
+        if (alive) setState({ options: [], error: actionErrorMessage(err, t("khongTaiDuocDanhSach")) });
       });
     return () => { alive = false; };
-  }, []);
+  }, [t]);
   return state;
 }
 
-function buildEntries(options: GoalPickerOption[], query: string, currentId: string | null): PickerEntry[] {
+function buildEntries(t: Translate, options: GoalPickerOption[], query: string, currentId: string | null): PickerEntry[] {
   const parentIds = new Set(options.map((o) => o.parentId).filter(Boolean));
   const q = fold(query.trim());
   const goals = options
@@ -56,7 +59,7 @@ function buildEntries(options: GoalPickerOption[], query: string, currentId: str
     .filter((o) => !q || fold(o.title).includes(q))
     .map((o) => ({ id: o.id, title: o.title, isParent: parentIds.has(o.id) }));
   // Khi đang tìm thì ẩn "Không gắn goal" để Enter không vô tình gỡ goal.
-  return q ? goals : [{ id: null, title: NO_GOAL_LABEL, isParent: false }, ...goals];
+  return q ? goals : [{ id: null, title: NO_GOAL_LABEL(t), isParent: false }, ...goals];
 }
 
 /**
@@ -65,13 +68,14 @@ function buildEntries(options: GoalPickerOption[], query: string, currentId: str
  * ↑/↓ di chuyển, Enter chọn, Esc đóng.
  */
 export function GoalPickerMenu({ currentId = null, onPick, onClose, disabled = false }: GoalPickerMenuProps) {
+  const t = useTranslations("components.goals.goalPickerMenu");
   const { options, error } = useGoalOptions();
   const [query, setQuery] = useState("");
   // null = vị trí mặc định (goal hiện tại khi chưa gõ, kết quả đầu khi đang tìm).
   const [active, setActive] = useState<number | null>(null);
   const listId = useId();
 
-  const entries = useMemo(() => (options ? buildEntries(options, query, currentId) : []), [options, query, currentId]);
+  const entries = useMemo(() => (options ? buildEntries(t, options, query, currentId) : []), [options, t, query, currentId]);
   const defaultIndex = query.trim() ? 0 : Math.max(0, entries.findIndex((e) => e.id === currentId));
   const activeIndex = entries.length === 0 ? -1 : Math.min(active ?? defaultIndex, entries.length - 1);
   const optionId = (i: number) => `${listId}-opt-${i}`;
@@ -108,22 +112,22 @@ export function GoalPickerMenu({ currentId = null, onPick, onClose, disabled = f
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={activeIndex >= 0 ? optionId(activeIndex) : undefined}
-          aria-label="Tìm goal"
+          aria-label={t("timGoal")}
           value={query}
           onChange={(e) => { setQuery(e.target.value); setActive(null); }}
           onKeyDown={onKeyDown}
           onClick={(e) => e.stopPropagation()}
-          placeholder="Tìm goal…"
+          placeholder={t("timGoal2")}
           className="h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-[13px] text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
         />
       </div>
-      <div id={listId} role="listbox" aria-label="Danh sách goal" aria-busy={options === null} className="max-h-[280px] overflow-y-auto py-1">
+      <div id={listId} role="listbox" aria-label={t("danhSachGoal")} aria-busy={options === null} className="max-h-[280px] overflow-y-auto py-1">
         {options === null ? (
-          <p className="px-3 py-4 text-center text-[12px] text-slate-500">Đang tải goal…</p>
+          <p className="px-3 py-4 text-center text-[12px] text-slate-500">{t("dangTaiGoal")}</p>
         ) : error ? (
           <p role="alert" className="px-3 py-4 text-center text-[12px] text-red-600">{error}</p>
         ) : entries.length === 0 ? (
-          <p className="px-3 py-4 text-center text-[12px] text-slate-500">Không có goal phù hợp</p>
+          <p className="px-3 py-4 text-center text-[12px] text-slate-500">{t("khongCoGoalPhuHop")}</p>
         ) : (
           entries.map((entry, i) => {
             const selected = entry.id === currentId;

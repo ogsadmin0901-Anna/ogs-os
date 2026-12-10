@@ -4,6 +4,7 @@ import { Fragment, useState, useRef, useEffect, useCallback, useId, type CSSProp
 import { createPortal } from "react-dom";
 import { useDropdownPosition } from "@/hooks/use-dropdown-position";
 import { groupRuns, OPTION_GROUP_DIVIDER_CLASS, OPTION_GROUP_HEADER_CLASS } from "@/lib/people-options";
+import { useTranslations } from "next-intl";
 
 export interface CustomSelectOption {
   value: string;
@@ -106,6 +107,7 @@ export function CustomSelect({
   defaultOpen = false,
   onDismiss,
 }: CustomSelectProps) {
+  const t = useTranslations("components.customSelect");
   const [open, setOpen] = useState(defaultOpen);
   // Bản mới nhất cho listener gắn document (mousedown ra ngoài).
   const dismissRef = useRef({ open, onDismiss });
@@ -417,13 +419,13 @@ export function CustomSelect({
                 ref={inputRef}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Tìm…"
+                placeholder={t("tim")}
                 role="combobox"
                 aria-expanded={true}
                 aria-controls={listboxId}
                 aria-activedescendant={activeDescendant}
                 aria-autocomplete="list"
-                aria-label="Tìm trong danh sách"
+                aria-label={t("timTrongDanhSach")}
                 className="w-full rounded-md border-0 bg-slate-50 px-3 py-1.5 text-[13px] text-slate-700 outline-none placeholder:text-slate-500"
               />
             </div>

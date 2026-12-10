@@ -2,7 +2,8 @@ import type { WorkItemStatus } from "@prisma/client";
 import { isClosedStatus, WORK_ITEM_STATUSES } from "@/lib/work-item-status";
 import { addDays, type Ymd } from "@/lib/calendar-time";
 import { isMyWorkScope, type MyWorkEntry, type MyWorkNamed, type MyWorkScope } from "@/lib/my-work-types";
-import { DEADLINE_BUCKETS, compareEntries, deadlineBucket, type DeadlineBucket } from "./my-work-groups";
+import { DEADLINE_BUCKET_IDS, compareEntries, deadlineBucket, type DeadlineBucket } from "./my-work-groups";
+import type { Translate } from "@/i18n/translate";
 
 // 3 thẻ đếm + bộ lọc của tab My Tasks (OGS-56) — THUẦN, có test (my-work-cards-model.test.ts).
 //  - Hôm nay: việc chưa Hoàn thành, hạn = hôm nay theo giờ VN (`today` từ vnToday — @/lib/calendar-time).
@@ -12,11 +13,11 @@ import { DEADLINE_BUCKETS, compareEntries, deadlineBucket, type DeadlineBucket }
 
 export type MyWorkCard = "today" | "overdue" | "waiting";
 
-export const MY_WORK_CARDS: ReadonlyArray<{ id: MyWorkCard; label: string }> = [
-  { id: "today", label: "Hôm nay" },
-  { id: "overdue", label: "Quá hạn" },
-  { id: "waiting", label: "Chờ tôi duyệt" },
-];
+export const MY_WORK_CARDS = (t: Translate): ReadonlyArray<{ id: MyWorkCard; label: string }> => ([
+  { id: "today", label: t("homNay") },
+  { id: "overdue", label: t("quaHan") },
+  { id: "waiting", label: t("choToiDuyet") },
+]);
 
 /** Khoá không trùng của 1 dòng (work item và subtask có thể trùng id ở 2 bảng). */
 export const entryKey = (entry: MyWorkEntry): string => `${entry.kind}:${entry.id}`;
@@ -150,7 +151,7 @@ export interface MyTasksPrefs {
 export function parseMyTasksPrefs(raw: unknown, allowed: readonly MyWorkScope[]): MyTasksPrefs {
   const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const f = obj.filters && typeof obj.filters === "object" ? (obj.filters as Record<string, unknown>) : {};
-  const deadlineIds: readonly string[] = [ALL, ...DEADLINE_BUCKETS.map((b) => b.id)];
+  const deadlineIds: readonly string[] = [ALL, ...DEADLINE_BUCKET_IDS];
   return {
     scope: isMyWorkScope(obj.scope) && allowed.includes(obj.scope) ? obj.scope : "mine",
     filters: {

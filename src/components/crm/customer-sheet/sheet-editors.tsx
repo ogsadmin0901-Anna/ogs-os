@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { Check, Plus } from "lucide-react";
 import { CustomSelect } from "@/components/custom-select";
 import { isSubmitEnter } from "@/lib/submit-enter";
+import { useTranslations } from "next-intl";
 
 /** Cách kết thúc sửa ô: Enter / Tab (± Shift) đi tiếp, mũi tên khi đang gõ đè, bấm ra ngoài. */
 export type EditorExit = "enter" | "shift-enter" | "tab" | "shift-tab" | "up" | "down" | "left" | "right" | "blur";
@@ -108,6 +109,7 @@ export function SelectCellEditor({ value, label, options, onPick, onCancel }: {
   onPick: (value: string) => void;
   onCancel: () => void;
 }) {
+  const tr = useTranslations("components.crm.customerSheet.sheetEditors");
   const current = options.find((o) => o.value === value);
   return (
     <CustomSelect
@@ -118,7 +120,7 @@ export function SelectCellEditor({ value, label, options, onPick, onCancel }: {
       defaultOpen
       alwaysSearchable
       menuMinWidth={240}
-      emptyText="Không có lựa chọn này"
+      emptyText={tr("khongCoLuaChonNay")}
       aria-label={label}
       triggerContent={<span className="block truncate">{current?.label ?? ""}</span>}
       triggerClassName="absolute inset-0 z-[5] flex items-center bg-white px-2 text-left text-[13px] text-slate-900 shadow-[inset_0_0_0_2px_#2563eb] outline-none"
@@ -142,6 +144,7 @@ export function MultiCellEditor({ anchorRef, label, options, selected, allowNew,
   onCommit: (values: string[]) => void;
   onCancel: () => void;
 }) {
+  const tr = useTranslations("components.crm.customerSheet.sheetEditors");
   const [picked, setPicked] = useState<string[]>(() => [...selected]);
   const [search, setSearch] = useState("");
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -205,17 +208,17 @@ export function MultiCellEditor({ anchorRef, label, options, selected, allowNew,
       className="fixed z-[9999] flex max-h-[300px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_40px_-8px_rgba(0,0,0,0.15)]">
       <div className="shrink-0 border-b border-slate-100 p-2">
         <input ref={inputRef} value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={onKeyDown}
-          placeholder={allowNew ? "Tìm hoặc thêm tag…" : "Tìm…"} aria-label="Tìm trong danh sách"
+          placeholder={allowNew ? tr("timHoacThemTag") : tr("tim")} aria-label={tr("timTrongDanhSach")}
           className="w-full rounded-md border-0 bg-slate-50 px-3 py-1.5 text-[13px] text-slate-700 outline-none placeholder:text-slate-500" />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto py-1">
         {allowNew && needle && !exact && (
           <button type="button" onClick={() => { setPicked((prev) => [...prev, search.trim()]); setSearch(""); }}
             className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-blue-700 hover:bg-slate-50">
-            <Plus size={13} aria-hidden /> Thêm “{search.trim()}”
+            <Plus size={13} aria-hidden /> {tr("them", { search: search.trim() })}
           </button>
         )}
-        {shown.length === 0 && !(allowNew && needle) && <p className="px-3 py-3 text-center text-[12px] text-slate-500">Không có lựa chọn này</p>}
+        {shown.length === 0 && !(allowNew && needle) && <p className="px-3 py-3 text-center text-[12px] text-slate-500">{tr("khongCoLuaChonNay")}</p>}
         {shown.map((o) => {
           const on = has(o);
           return (
@@ -230,8 +233,8 @@ export function MultiCellEditor({ anchorRef, label, options, selected, allowNew,
         })}
       </div>
       <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-100 px-3 py-2">
-        <button type="button" onClick={onCancel} className="h-7 rounded-md px-2.5 text-[12px] font-medium text-slate-600 hover:bg-slate-100">Huỷ</button>
-        <button type="button" onClick={() => onCommit(picked)} className="h-7 rounded-md bg-blue-600 px-3 text-[12px] font-semibold text-white hover:bg-blue-700">Xong</button>
+        <button type="button" onClick={onCancel} className="h-7 rounded-md px-2.5 text-[12px] font-medium text-slate-600 hover:bg-slate-100">{tr("huy")}</button>
+        <button type="button" onClick={() => onCommit(picked)} className="h-7 rounded-md bg-blue-600 px-3 text-[12px] font-semibold text-white hover:bg-blue-700">{tr("xong")}</button>
       </div>
     </div>,
     document.body,

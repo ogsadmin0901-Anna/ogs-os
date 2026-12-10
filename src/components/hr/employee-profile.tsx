@@ -6,25 +6,22 @@ import { ArrowLeft, Pencil } from "lucide-react";
 import { EmployeeAvatar, StatusBadge } from "@/components/hr/hr-ui";
 import { ContractsTab } from "@/components/hr/contracts-tab";
 import { SalaryTab } from "@/components/hr/salary-tab";
-import {
-  ASSIGNMENT_ROLE_LABEL,
-  formatDay,
-  GENDER_LABEL,
-  parseYmd,
-  PERSONAL_FIELD_LABEL,
-  type GenderValue,
-  type PersonalField,
-} from "@/lib/hr/hr-model";
-import { employeeTypeLabel, hrText, type HrLocale } from "@/lib/hr/hr-i18n";
+import { GENDERS, parseYmd, type GenderValue, type PersonalField } from "@/lib/hr/hr-model";
+import { employeeTypeLabel, toHrLocale } from "@/lib/hr/hr-i18n";
 import type { EmployeeDetail, PersonRef } from "@/lib/hr/queries";
 import { cn } from "@/lib/utils";
+import { useLocale, useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
+import { useFormat } from "@/components/i18n/use-format";
+import type { BoundFormat } from "@/lib/locale-format";
+
+const isGender = (value: string): value is GenderValue => (GENDERS as readonly string[]).includes(value);
 
 // S2 — Hồ sơ nhân viên (OGS-13): 6 tab. Tab Cá nhân / Hợp đồng & tài liệu / Lịch sử chỉ có khi server trả dữ liệu đó (hr.manage hoặc
 // chính chủ) — không có quyền thì ẩn hẳn, không hiện tab rỗng. Chỉ hr.manage sửa được. Tab "Lương" (OGS-68): chỉ quyền hr.salary.
 
 type TabKey = "overview" | "work" | "assignments" | "personal" | "contracts" | "history" | "salary";
 
-const day = (ymd: string | null | undefined) => (ymd ? formatDay(parseYmd(ymd)) : "—");
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -57,6 +54,7 @@ function PersonLink({ person }: { person: PersonRef }) {
 
 /** Phòng chính + phòng kiêm nhiệm (OGS-21). Không hiện nhãn trưởng phòng (OGS-95). */
 function DepartmentsValue({ detail }: { detail: EmployeeDetail }) {
+  const tr = useTranslations("components.hr.employeeProfile");
   const rows = [
     ...(detail.department ? [{ ...detail.department, secondary: false }] : []),
     ...detail.secondaryDepartments.map((d) => ({ ...d, secondary: true })),
@@ -73,7 +71,7 @@ function DepartmentsValue({ detail }: { detail: EmployeeDetail }) {
               d.secondary ? "bg-slate-100 text-slate-600" : "bg-blue-50 text-blue-700",
             )}
           >
-            {d.secondary ? "Kiêm nhiệm" : "Chính"}
+            {d.secondary ? tr("kiemNhiem") : tr("chinh")}
           </span>
         </li>
       ))}
@@ -81,18 +79,18 @@ function DepartmentsValue({ detail }: { detail: EmployeeDetail }) {
   );
 }
 
-const PERSONAL_GROUPS: { title: string; fields: PersonalField[] }[] = [
-  { title: "Thông tin chung", fields: ["birthDate", "gender", "address"] },
-  { title: "CCCD", fields: ["idNumber", "idIssuedDate", "idIssuedPlace"] },
-  { title: "Liên hệ cá nhân", fields: ["personalPhone", "personalEmail"] },
-  { title: "Liên hệ khẩn cấp", fields: ["emergencyName", "emergencyRelation", "emergencyPhone"] },
-  { title: "Ngân hàng", fields: ["bankName", "bankAccount", "bankHolder"] },
-];
+const PERSONAL_GROUPS = (tr: Translate): { title: string; fields: PersonalField[] }[] => ([
+  { title: tr("thongTinChung"), fields: ["birthDate", "gender", "address"] },
+  { title: tr("canCuocCongDan"), fields: ["idNumber", "idIssuedDate", "idIssuedPlace"] },
+  { title: tr("lienHeCaNhan"), fields: ["personalPhone", "personalEmail"] },
+  { title: tr("lienHeKhanCap"), fields: ["emergencyName", "emergencyRelation", "emergencyPhone"] },
+  { title: tr("nganHang"), fields: ["bankName", "bankAccount", "bankHolder"] },
+]);
 
-function personalValue(field: PersonalField, value: string | null): string {
+function personalValue(field: PersonalField, value: string | null, fmt: BoundFormat, tlGender: Translate): string {
   if (!value) return "";
-  if (field === "birthDate" || field === "idIssuedDate") return day(value);
-  if (field === "gender") return GENDER_LABEL[value as GenderValue] ?? value;
+  if (field === "birthDate" || field === "idIssuedDate") return parseYmd(value) ? fmt.date(value) : value;
+  if (field === "gender") return isGender(value) ? tlGender(value) : value;
   return value;
 }
 
@@ -101,26 +99,29 @@ export function EmployeeProfile({
   canManage,
   canSalary,
   initialTab,
-  locale = "vi",
 }: {
   detail: EmployeeDetail;
   canManage: boolean;
   /** Quyền lương hr.salary (OGS-68) — không có thì không có tab, không có tên trường. Server vẫn kiểm lại khi tải. */
   canSalary: boolean;
   initialTab?: "salary";
-  /** Ngôn ngữ của phần chữ mới OGS-89 (Loại nhân sự). */
-  locale?: HrLocale;
 }) {
-  const t = hrText(locale);
+  const tlAssignmentRole = useTranslations("common.assignmentRole");
+  const fmt = useFormat();
+  const tlGender = useTranslations("common.gender");
+  const tlPersonalField = useTranslations("common.personalField");
+  const tr = useTranslations("components.hr.employeeProfile");
+  const th = useTranslations("common.hrText");
+  const locale = toHrLocale(useLocale());
   const employeeType = detail.employeeType ? employeeTypeLabel(detail.employeeType.name, locale) : null;
   const tabs: { key: TabKey; label: string }[] = [
-    { key: "overview", label: "Tổng quan" },
-    { key: "work", label: "Công việc" },
-    { key: "assignments", label: "Phân công kênh & ngành hàng" },
-    ...(detail.personal ? [{ key: "personal" as const, label: "Cá nhân" }] : []),
-    ...(detail.contracts ? [{ key: "contracts" as const, label: "Hợp đồng & tài liệu" }] : []),
-    ...(detail.history ? [{ key: "history" as const, label: "Lịch sử thay đổi" }] : []),
-    ...(canSalary ? [{ key: "salary" as const, label: "Lương" }] : []),
+    { key: "overview", label: tr("tongQuan") },
+    { key: "work", label: tr("congViec") },
+    { key: "assignments", label: tr("phanCongKenhNganhHang") },
+    ...(detail.personal ? [{ key: "personal" as const, label: tr("caNhan") }] : []),
+    ...(detail.contracts ? [{ key: "contracts" as const, label: tr("hopDongTaiLieu") }] : []),
+    ...(detail.history ? [{ key: "history" as const, label: tr("lichSuThayDoi") }] : []),
+    ...(canSalary ? [{ key: "salary" as const, label: tr("luong") }] : []),
   ];
   const [tab, setTab] = useState<TabKey>(initialTab && canSalary ? initialTab : "overview");
   const ownersCount = detail.assignments.filter((a) => a.role === "OWNER").length;
@@ -128,7 +129,7 @@ export function EmployeeProfile({
   return (
     <div className="space-y-5">
       <Link href="/hr/employees" className="inline-flex items-center gap-1 text-[12px] text-slate-500 hover:text-slate-800">
-        <ArrowLeft className="size-3.5" aria-hidden /> Danh sách nhân viên
+        <ArrowLeft className="size-3.5" aria-hidden /> {tr("danhSachNhanVien")}
       </Link>
 
       <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200/70 bg-white p-5">
@@ -137,13 +138,13 @@ export function EmployeeProfile({
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-slate-900">{detail.fullName}</h1>
             <StatusBadge status={detail.status} />
-            {detail.isSelf && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">Hồ sơ của bạn</span>}
+            {detail.isSelf && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">{tr("hoSoCuaBan")}</span>}
           </div>
           <p className="mt-1 text-[13px] text-slate-500">
-            {[detail.jobTitle?.name, detail.department?.name].filter(Boolean).join(" · ") || "Chưa có chức danh / phòng ban"}
+            {[detail.jobTitle?.name, detail.department?.name].filter(Boolean).join(" · ") || tr("chuaCoChucDanhPhong")}
           </p>
           <p className="mt-0.5 text-[12px] text-slate-400">
-            Mã NV: <span className="font-mono">{detail.code ?? "—"}</span>
+            {tr("maNV")} <span className="font-mono">{detail.code ?? "—"}</span>
             {detail.workEmail && <> · {detail.workEmail}</>}
           </p>
         </div>
@@ -152,12 +153,12 @@ export function EmployeeProfile({
             href={`/hr/employees/${detail.id}/edit`}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50"
           >
-            <Pencil className="size-3.5" aria-hidden /> Sửa
+            <Pencil className="size-3.5" aria-hidden /> {tr("sua")}
           </Link>
         )}
       </div>
 
-      <div role="tablist" aria-label="Hồ sơ nhân viên" className="flex flex-wrap gap-1 border-b border-slate-200">
+      <div role="tablist" aria-label={tr("hoSoNhanVien")} className="flex flex-wrap gap-1 border-b border-slate-200">
         {tabs.map((t) => (
           <button
             key={t.key}
@@ -178,28 +179,28 @@ export function EmployeeProfile({
       <div role="tabpanel">
         {tab === "overview" && (
           <div className="grid gap-4 lg:grid-cols-2">
-            <Section title="Thông tin cơ bản">
+            <Section title={tr("thongTinCoBan")}>
               <dl>
-                <Row label="Họ tên">{detail.fullName}</Row>
-                <Row label="Mã NV">{detail.code}</Row>
-                <Row label="Email công việc">{detail.workEmail}</Row>
-                <Row label="Trạng thái"><StatusBadge status={detail.status} /></Row>
-                <Row label="Ngày vào làm">{day(detail.startDate)}</Row>
-                <Row label="Tài khoản đăng nhập">{detail.hasAccount ? "Đã có" : "Chưa có"}</Row>
+                <Row label={tr("hoTen")}>{detail.fullName}</Row>
+                <Row label={tr("maNV2")}>{detail.code}</Row>
+                <Row label={tr("emailCongViec")}>{detail.workEmail}</Row>
+                <Row label={tr("trangThai")}><StatusBadge status={detail.status} /></Row>
+                <Row label={tr("ngayVaoLam")}>{fmt.date(detail.startDate)}</Row>
+                <Row label={tr("taiKhoanDangNhap")}>{detail.hasAccount ? tr("daCo") : tr("chuaCo")}</Row>
               </dl>
             </Section>
-            <Section title="Tóm tắt công việc">
+            <Section title={tr("tomTatCongViec")}>
               <dl>
-                <Row label="Phòng ban">
+                <Row label={tr("phongBan")}>
                   {(detail.department || detail.secondaryDepartments.length > 0) && <DepartmentsValue detail={detail} />}
                 </Row>
-                <Row label="Chức danh">{detail.jobTitle?.name}</Row>
-                <Row label="Cấp bậc">{detail.level?.name}</Row>
-                <Row label={t("employeeType")}>{employeeType}</Row>
-                <Row label="Quản lý trực tiếp">{detail.manager?.fullName}</Row>
-                <Row label="Cấp dưới trực tiếp">{detail.reports.length ? `${detail.reports.length} người` : ""}</Row>
-                <Row label="Kênh phụ trách">
-                  {detail.assignments.length ? `${detail.assignments.length} ô (${ownersCount} owner)` : ""}
+                <Row label={tr("chucDanh")}>{detail.jobTitle?.name}</Row>
+                <Row label={tr("capBac")}>{detail.level?.name}</Row>
+                <Row label={th("employeeType")}>{employeeType}</Row>
+                <Row label={tr("quanLyTrucTiep")}>{detail.manager?.fullName}</Row>
+                <Row label={tr("capDuoiTrucTiep")}>{detail.reports.length ? tr("nguoi", { length: detail.reports.length }) : ""}</Row>
+                <Row label={tr("kenhPhuTrach")}>
+                  {detail.assignments.length ? tr("oOwner", { length: detail.assignments.length, ownersCount }) : ""}
                 </Row>
               </dl>
             </Section>
@@ -208,10 +209,10 @@ export function EmployeeProfile({
 
         {tab === "work" && (
           <div className="grid gap-4 lg:grid-cols-2">
-            <Section title="Vị trí">
+            <Section title={tr("viTri")}>
               <dl>
-                <Row label="Phòng chính">{detail.department?.path}</Row>
-                <Row label="Phòng kiêm nhiệm">
+                <Row label={tr("phongChinh")}>{detail.department?.path}</Row>
+                <Row label={tr("phongKiemNhiem")}>
                   {detail.secondaryDepartments.length > 0 && (
                     <ul className="space-y-0.5">
                       {detail.secondaryDepartments.map((d) => (
@@ -220,11 +221,11 @@ export function EmployeeProfile({
                     </ul>
                   )}
                 </Row>
-                <Row label="Chức danh">{detail.jobTitle?.name}</Row>
-                <Row label="Cấp bậc">{detail.level?.name}</Row>
-                <Row label={t("employeeType")}>{employeeType}</Row>
-                <Row label="Quản lý trực tiếp">{detail.manager && <PersonLink person={detail.manager} />}</Row>
-                <Row label="Báo cáo phụ">
+                <Row label={tr("chucDanh")}>{detail.jobTitle?.name}</Row>
+                <Row label={tr("capBac")}>{detail.level?.name}</Row>
+                <Row label={th("employeeType")}>{employeeType}</Row>
+                <Row label={tr("quanLyTrucTiep")}>{detail.manager && <PersonLink person={detail.manager} />}</Row>
+                <Row label={tr("baoCaoPhu")}>
                   {detail.secondaryManagers.length > 0 && (
                     <div className="flex flex-col">
                       {detail.secondaryManagers.map((p) => (
@@ -235,9 +236,9 @@ export function EmployeeProfile({
                 </Row>
               </dl>
             </Section>
-            <Section title={`Cấp dưới trực tiếp (${detail.reports.length})`}>
+            <Section title={tr("capDuoiTrucTiep2", { length: detail.reports.length })}>
               {detail.reports.length === 0 ? (
-                <p className="py-2 text-[13px] text-slate-400">Chưa có cấp dưới trực tiếp</p>
+                <p className="py-2 text-[13px] text-slate-400">{tr("chuaCoCapDuoiTruc")}</p>
               ) : (
                 <ul className="flex flex-col">
                   {detail.reports.map((p) => (
@@ -252,16 +253,16 @@ export function EmployeeProfile({
         )}
 
         {tab === "assignments" && (
-          <Section title="Phân công kênh & ngành hàng">
+          <Section title={tr("phanCongKenhNganhHang")}>
             {detail.assignments.length === 0 ? (
-              <p className="py-2 text-[13px] text-slate-400">Chưa phụ trách kênh nào</p>
+              <p className="py-2 text-[13px] text-slate-400">{tr("chuaPhuTrachKenhNao")}</p>
             ) : (
               <table className="w-full text-[13px]">
                 <thead>
                   <tr className="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                    <th className="py-2 pr-3">Kênh</th>
-                    <th className="py-2 pr-3">Ngành hàng</th>
-                    <th className="py-2">Vai trò</th>
+                    <th className="py-2 pr-3">{tr("kenh")}</th>
+                    <th className="py-2 pr-3">{tr("nganhHang")}</th>
+                    <th className="py-2">{tr("vaiTro")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -271,7 +272,7 @@ export function EmployeeProfile({
                       <td className="py-2 pr-3 text-slate-700">{a.industryName}</td>
                       <td className="py-2">
                         <span className={`rounded px-1.5 py-0.5 text-[11px] ${a.role === "OWNER" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"}`}>
-                          {ASSIGNMENT_ROLE_LABEL[a.role]}
+                          {tlAssignmentRole(a.role)}
                         </span>
                       </td>
                     </tr>
@@ -284,14 +285,14 @@ export function EmployeeProfile({
 
         {tab === "personal" && detail.personal && (
           <div className="space-y-3">
-            {!canManage && <p className="text-[12px] text-slate-500">Chỉ HR sửa được thông tin này. Cần đổi thì báo HR.</p>}
+            {!canManage && <p className="text-[12px] text-slate-500">{tr("chiHRSuaDuocThong")}</p>}
             <div className="grid gap-4 lg:grid-cols-2">
-              {PERSONAL_GROUPS.map((g) => (
+              {PERSONAL_GROUPS(tr).map((g) => (
                 <Section key={g.title} title={g.title}>
                   <dl>
                     {g.fields.map((f) => (
-                      <Row key={f} label={PERSONAL_FIELD_LABEL[f]}>
-                        {personalValue(f, detail.personal![f])}
+                      <Row key={f} label={tlPersonalField(f)}>
+                        {personalValue(f, detail.personal![f], fmt, tlGender)}
                       </Row>
                     ))}
                   </dl>
@@ -308,27 +309,27 @@ export function EmployeeProfile({
         {tab === "salary" && canSalary && <SalaryTab employeeId={detail.id} />}
 
         {tab === "history" && detail.history && (
-          <Section title="Lịch sử thay đổi">
+          <Section title={tr("lichSuThayDoi")}>
             {detail.history.length === 0 ? (
-              <p className="py-2 text-[13px] text-slate-400">Chưa có thay đổi nào</p>
+              <p className="py-2 text-[13px] text-slate-400">{tr("chuaCoThayDoiNao")}</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-[13px]">
                   <thead>
                     <tr className="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                      <th className="py-2 pr-3">Thời gian</th>
-                      <th className="py-2 pr-3">Người sửa</th>
-                      <th className="py-2 pr-3">Trường</th>
-                      <th className="py-2">Giá trị cũ → mới</th>
+                      <th className="py-2 pr-3">{tr("thoiGian")}</th>
+                      <th className="py-2 pr-3">{tr("nguoiSua")}</th>
+                      <th className="py-2 pr-3">{tr("truong")}</th>
+                      <th className="py-2">{tr("giaTriCuMoi")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {detail.history.map((h) => (
                       <tr key={h.id} className="border-b border-slate-50 align-top last:border-0">
                         <td className="whitespace-nowrap py-2 pr-3 text-slate-500">
-                          {new Date(h.createdAt).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })}
+                          {fmt.dateTime(h.createdAt)}
                         </td>
-                        <td className="py-2 pr-3 text-slate-700">{h.actorName ?? "Hệ thống"}</td>
+                        <td className="py-2 pr-3 text-slate-700">{h.actorName ?? tr("heThong")}</td>
                         <td className="py-2 pr-3 font-medium text-slate-800">{h.field}</td>
                         <td className="py-2 text-slate-700">
                           <span className="text-slate-400 line-through decoration-slate-300">{h.oldValue ?? "—"}</span>

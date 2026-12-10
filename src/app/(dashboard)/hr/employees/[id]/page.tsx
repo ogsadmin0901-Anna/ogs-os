@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { EmployeeProfile } from "@/components/hr/employee-profile";
 import { requireHrViewer } from "@/lib/hr/access";
-import { getHrLocale } from "@/lib/hr/hr-locale";
 import { isId } from "@/lib/ids";
 import { loadEmployeeDetail } from "@/lib/hr/queries";
 import { canAccessSalary, logHrAccess } from "@/lib/hr/salary-server";
@@ -20,7 +19,7 @@ export default async function HrEmployeePage({
   const { session, viewer } = await requireHrViewer();
   const detail = isId(id) ? await loadEmployeeDetail(viewer, id) : null;
   if (!detail) notFound();
-  const [canSalary, locale] = await Promise.all([canAccessSalary(session.user.id), getHrLocale()]);
+  const canSalary = await canAccessSalary(session.user.id);
   const wantSalary = sp.tab === "salary";
   if (wantSalary && !canSalary) {
     await logHrAccess({ actorUserId: session.user.id, action: "VIEW", section: "SALARY", employeeId: detail.id, result: "DENIED" });
@@ -31,7 +30,7 @@ export default async function HrEmployeePage({
       canManage={viewer.canManage}
       canSalary={canSalary}
       initialTab={wantSalary && canSalary ? "salary" : undefined}
-      locale={locale}
+     
     />
   );
 }

@@ -6,10 +6,12 @@ import { avatarColor } from "@/components/goals/goal-ui";
 import { MultiSelectMenu, type MultiSelectOption } from "@/components/filters/multi-select-menu";
 import { MultiSelectFilter } from "@/components/filters/multi-select-filter";
 import { NO_ASSIGNEE, type Ref } from "@/lib/backlog-filter";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 /** Số avatar hiện thẳng trên thanh lọc; còn lại nằm trong chip "+N". */
 const DEFAULT_MAX_VISIBLE = 5;
-const UNASSIGNED_LABEL = "Chưa gán";
+const UNASSIGNED_LABEL = (t: Translate) => (t("chuaGan"));
 /** Ô chọn PIC (tìm theo tên, chọn nhiều) đứng cạnh hàng avatar — owner 2026-11-17: thêm, không thay avatar. */
 const PIC_LABEL = "PIC";
 
@@ -46,6 +48,7 @@ interface AssigneeAvatarFilterProps {
  * Kèm ô chọn "PIC" (đủ mọi người + Chưa gán, tìm theo tên) và nút nhanh "Chỉ việc của tôi".
  */
 export function AssigneeAvatarFilter({ people, selected, onChange, currentUserId, maxVisible = DEFAULT_MAX_VISIBLE }: AssigneeAvatarFilterProps) {
+  const t = useTranslations("components.filters.assigneeAvatarFilter");
   const [open, setOpen] = useState(false);
   const chipRef = useRef<HTMLButtonElement>(null);
   const [shown, hidden] = useMemo(() => [people.slice(0, maxVisible), people.slice(maxVisible)], [people, maxVisible]);
@@ -59,14 +62,14 @@ export function AssigneeAvatarFilter({ people, selected, onChange, currentUserId
   }, [selected, onChange]);
 
   const overflowOptions = useMemo<MultiSelectOption[]>(() => [
-    { value: NO_ASSIGNEE, label: UNASSIGNED_LABEL, leading: <FilterAvatar person={null} size={22} /> },
-    ...hidden.map((p) => ({ value: p.id, label: p.id === currentUserId ? `${p.name} (tôi)` : p.name, leading: <FilterAvatar person={p} size={22} /> })),
-  ], [hidden, currentUserId]);
+    { value: NO_ASSIGNEE, label: UNASSIGNED_LABEL(t), leading: <FilterAvatar person={null} size={22} /> },
+    ...hidden.map((p) => ({ value: p.id, label: p.id === currentUserId ? t("toi", { name: p.name }) : p.name, leading: <FilterAvatar person={p} size={22} /> })),
+  ], [t, hidden, currentUserId]);
 
   const allOptions = useMemo<MultiSelectOption[]>(() => [
-    { value: NO_ASSIGNEE, label: UNASSIGNED_LABEL, leading: <FilterAvatar person={null} size={20} /> },
-    ...people.map((p) => ({ value: p.id, label: p.id === currentUserId ? `${p.name} (tôi)` : p.name, leading: <FilterAvatar person={p} size={20} /> })),
-  ], [people, currentUserId]);
+    { value: NO_ASSIGNEE, label: UNASSIGNED_LABEL(t), leading: <FilterAvatar person={null} size={20} /> },
+    ...people.map((p) => ({ value: p.id, label: p.id === currentUserId ? t("toi", { name: p.name }) : p.name, leading: <FilterAvatar person={p} size={20} /> })),
+  ], [t, people, currentUserId]);
 
   const closeMenu = useCallback((returnFocus: boolean) => {
     setOpen(false);
@@ -80,12 +83,12 @@ export function AssigneeAvatarFilter({ people, selected, onChange, currentUserId
 
   return (
     <div className="flex items-center gap-2">
-      <MultiSelectFilter label={PIC_LABEL} options={allOptions} selected={selected} onChange={onChange} searchPlaceholder="Tìm người…" />
-      <div role="group" aria-label="Lọc theo PIC" className="flex items-center -space-x-1">
+      <MultiSelectFilter label={PIC_LABEL} options={allOptions} selected={selected} onChange={onChange} searchPlaceholder={t("timNguoi")} />
+      <div role="group" aria-label={t("locTheoPIC")} className="flex items-center -space-x-1">
         {shown.map((p) => {
           const isOn = selectedSet.has(p.id);
           return (
-            <button key={p.id} type="button" aria-pressed={isOn} title={p.name} aria-label={`Lọc theo ${p.name}`}
+            <button key={p.id} type="button" aria-pressed={isOn} title={p.name} aria-label={t("locTheo", { name: p.name })}
               onClick={() => toggle(p.id)}
               className={`relative rounded-full border-2 border-white transition-transform duration-150 hover:z-10 hover:-translate-y-0.5 ${isOn ? ring : ""} ${focus}`}>
               <FilterAvatar person={p} />
@@ -93,15 +96,15 @@ export function AssigneeAvatarFilter({ people, selected, onChange, currentUserId
           );
         })}
         {hidden.length === 0 ? (
-          <button type="button" aria-pressed={selectedSet.has(NO_ASSIGNEE)} title={UNASSIGNED_LABEL} aria-label={`Lọc việc ${UNASSIGNED_LABEL.toLowerCase()}`}
+          <button type="button" aria-pressed={selectedSet.has(NO_ASSIGNEE)} title={UNASSIGNED_LABEL(t)} aria-label={t("locViec", { value: UNASSIGNED_LABEL(t).toLowerCase() })}
             onClick={() => toggle(NO_ASSIGNEE)}
             className={`relative rounded-full border-2 border-white transition-transform duration-150 hover:z-10 hover:-translate-y-0.5 ${selectedSet.has(NO_ASSIGNEE) ? ring : ""} ${focus}`}>
             <FilterAvatar person={null} />
           </button>
         ) : (
           <button ref={chipRef} type="button" aria-haspopup="listbox" aria-expanded={open}
-            aria-label={`Thêm ${hidden.length} người khác${hiddenSelected > 0 ? ` (đang chọn ${hiddenSelected})` : ""}`}
-            title="Người khác & Chưa gán" onClick={() => setOpen((o) => !o)}
+            aria-label={t("themNguoiKhac", { length: hidden.length, value: hiddenSelected > 0 ? t("dangChon", { hiddenSelected }) : "" })}
+            title={t("nguoiKhacChuaGan")} onClick={() => setOpen((o) => !o)}
             className={`relative flex h-7 min-w-7 items-center justify-center rounded-full border-2 border-white px-1 text-[10px] font-semibold transition-colors ${
               hiddenSelected > 0 ? `bg-blue-50 text-blue-700 ${ring}` : open ? "bg-slate-300 text-slate-800" : "bg-slate-200 text-slate-600 hover:bg-slate-300"
             } ${focus}`}>
@@ -117,11 +120,11 @@ export function AssigneeAvatarFilter({ people, selected, onChange, currentUserId
       {me && (
         <button type="button" aria-pressed={onlyMine} onClick={() => onChange(onlyMine ? [] : [me.id])}
           className={`h-7 whitespace-nowrap rounded-md px-2 text-[12px] font-medium transition-colors ${onlyMine ? "bg-blue-600 text-white hover:bg-blue-700" : "text-slate-600 hover:bg-slate-100"} focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500`}>
-          Chỉ việc của tôi
+          {t("chiViecCuaToi")}
         </button>
       )}
       <MultiSelectMenu open={open} anchorRef={chipRef} options={overflowOptions} selected={selected}
-        onToggle={toggle} onClose={closeMenu} label={PIC_LABEL} searchPlaceholder="Tìm người…"
+        onToggle={toggle} onClose={closeMenu} label={PIC_LABEL} searchPlaceholder={t("timNguoi")}
         onClear={() => onChange(selected.filter((v) => v !== NO_ASSIGNEE && !hidden.some((p) => p.id === v)))} />
     </div>
   );

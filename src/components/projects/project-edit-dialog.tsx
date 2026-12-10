@@ -13,6 +13,7 @@ import { ParticipantsField, VisibilityField } from "./project-access-fields";
 import { lockedProjectMemberIds, type ProjectVisibility } from "@/lib/projects/project-visibility";
 import { PROJECT_BRIEF_FIELDS, PROJECT_BRIEF_MAX, type ProjectBriefField } from "@/lib/projects/project-brief";
 import { businessDraftOf, businessPatch, isBusinessDraftValid, ProjectBusinessFields } from "./project-business-fields";
+import { useTranslations } from "next-intl";
 
 // Hộp "Sửa dự án": tên, thời gian, người phụ trách (người), sản phẩm, ai được xem + người tham gia (EXC-1788), "What we're doing" /
 // "Why we're doing it" (EXC-1827, ngay trên mục tiêu), mục tiêu (ghi chú) — không có team (owner 2026-11-18). Chỉ gửi ô đã đổi (đổi
@@ -24,6 +25,7 @@ export type EditFocus = "name" | "goal" | "business" | ProjectBriefField;
 type Patch = Omit<UpdateProjectInput, "id">;
 
 export function ProjectEditDialog({ detail, focus, onClose }: { detail: ProjectDetail; focus: EditFocus; onClose: () => void }) {
+  const t = useTranslations("components.projects.projectEditDialog");
   const formId = useId();
   const nameId = useId();
   const goalId = useId();
@@ -79,23 +81,23 @@ export function ProjectEditDialog({ detail, focus, onClose }: { detail: ProjectD
       onClose();
       return;
     }
-    const ok = await run(() => updateProject({ id: detail.id, ...changes }), { ok: "Đã lưu dự án", fail: "Không lưu được dự án" });
+    const ok = await run(() => updateProject({ id: detail.id, ...changes }), { ok: t("daLuuDuAn"), fail: t("khongLuuDuocDuAn") });
     if (ok) onClose();
   };
 
   return (
     <GoalModal
       open
-      title="Sửa dự án"
+      title={t("suaDuAn")}
       onClose={close}
       width="max-w-xl"
       footer={
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={close} className={SECONDARY_BUTTON}>
-            Huỷ
+            {t("huy")}
           </button>
           <button type="submit" form={formId} disabled={!canSave} className={SUBMIT_BUTTON}>
-            {busy ? "Đang lưu…" : "Lưu"}
+            {busy ? t("dangLuu") : t("luu")}
           </button>
         </div>
       }
@@ -111,7 +113,7 @@ export function ProjectEditDialog({ detail, focus, onClose }: { detail: ProjectD
       >
         <div className="space-y-1.5">
           <label htmlFor={nameId} className={FIELD_LABEL}>
-            Tên dự án
+            {t("tenDuAn")}
           </label>
           <input
             id={nameId}
@@ -123,15 +125,15 @@ export function ProjectEditDialog({ detail, focus, onClose }: { detail: ProjectD
             className={MODAL_INPUT}
           />
         </div>
-        <DateRangeFields label="Thời gian" start={start} end={end} onStart={setStart} onEnd={setEnd} />
+        <DateRangeFields label={t("thoiGian")} start={start} end={end} onStart={setStart} onEnd={setEnd} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <SelectField label="Người phụ trách" hint={detail.canChangeOwner ? undefined : "Dự án đã có plan — chỉ PIC hiện tại hoặc admin đổi được."}>
-            {(id) => <PersonSelect labelId={id} members={members} value={ownerId} onChange={setOwnerId} emptyLabel="Chưa chọn" disabled={!detail.canChangeOwner} />}
+          <SelectField label={t("nguoiPhuTrach")} hint={detail.canChangeOwner ? undefined : t("duAnDaCoPlan")}>
+            {(id) => <PersonSelect labelId={id} members={members} value={ownerId} onChange={setOwnerId} emptyLabel={t("chuaChon")} disabled={!detail.canChangeOwner} />}
           </SelectField>
           {(detail.products.length > 0 || detail.product) && (
             <SelectField
-              label="Sản phẩm"
-              hint={productChanged && detail.groups.length > 0 ? "Các epic của dự án sẽ chuyển sang sản phẩm này." : undefined}
+              label={t("sanPham")}
+              hint={productChanged && detail.groups.length > 0 ? t("cacEpicCuaDuAn") : undefined}
             >
               {(id) => (
                 <ProductSelect
@@ -157,7 +159,7 @@ export function ProjectEditDialog({ detail, focus, onClose }: { detail: ProjectD
         {PROJECT_BRIEF_FIELDS.map((field) => (
           <div key={field.key} className="space-y-1.5">
             <label htmlFor={`${formId}-${field.key}`} className={FIELD_LABEL}>
-              {field.title} <span className="font-normal text-slate-500">(không bắt buộc)</span>
+              {field.title} <span className="font-normal text-slate-500">{t("khongBatBuoc")}</span>
             </label>
             <AutoGrowTextarea
               id={`${formId}-${field.key}`}
@@ -177,7 +179,7 @@ export function ProjectEditDialog({ detail, focus, onClose }: { detail: ProjectD
         ))}
         <div className="space-y-1.5">
           <label htmlFor={goalId} className={FIELD_LABEL}>
-            Mục tiêu <span className="font-normal text-slate-500">(không bắt buộc)</span>
+            {t("mucTieu")} <span className="font-normal text-slate-500">{t("khongBatBuoc")}</span>
           </label>
           <AutoGrowTextarea
             id={goalId}
@@ -186,7 +188,7 @@ export function ProjectEditDialog({ detail, focus, onClose }: { detail: ProjectD
             maxLength={GOAL_NOTE_MAX}
             value={goalNote}
             onChange={(e) => setGoalNote(e.target.value)}
-            placeholder="VD: 300 người đăng ký, doanh thu 200 triệu, 5 đối tác tài trợ"
+            placeholder={t("vD300NguoiDangKy")}
             className={TEXTAREA}
           />
         </div>

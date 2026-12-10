@@ -17,6 +17,7 @@ import {
 } from "@/lib/crm/customer-code-model";
 import { changeLogWhere } from "@/lib/crm/customer-change-log-where";
 import { changeFieldLabel } from "@/components/sales/customer/customer-change-format";
+import { testTranslator } from "@/i18n/test-translator";
 
 interface State {
   customers: { id: string; spaceId: string; name: string; code: string | null }[];
@@ -126,7 +127,7 @@ test("AC2: đổi CUS004 → CUS001 — mã mới, lịch sử 'Mã KH' kèm ng�
   const s = state.current;
   assert.equal(s.customers.find((c) => c.id === "c-couple")!.code, "CUS001");
   assert.deepEqual(s.logs, [{ customerId: "c-couple", field: CUSTOMER_CODE_FIELD, oldValue: "CUS004", newValue: "CUS001", userId: "u-admin" }]);
-  assert.equal(changeFieldLabel(CUSTOMER_CODE_FIELD, { people: new Map(), fields: new Map() }), "Mã KH", "hiện 'Mã KH: CUS004 → CUS001'");
+  assert.equal(changeFieldLabel(testTranslator("components.sales.customer.customerChangeFormat"), CUSTOMER_CODE_FIELD, { people: new Map(), fields: new Map() }), "Mã KH", "hiện 'Mã KH: CUS004 → CUS001'");
   // Liên kết nối theo id khách → không đổi gì.
   assert.deepEqual(s.links, before);
   assert.deepEqual(s.links.filter((l) => l.customerId === "c-couple").map((l) => l.kind).sort(), ["activity", "deal", "project", "task"]);

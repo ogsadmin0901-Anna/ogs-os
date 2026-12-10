@@ -5,13 +5,14 @@ import Link from "next/link";
 import { Lightbulb } from "lucide-react";
 import { PersonAvatar } from "@/components/goals/goal-ui";
 import { priorityText, UNSCORED_LABEL } from "@/components/spaces/intake/discovery-score-parts";
-import { discoveryPath, INTAKE_BADGE, INTAKE_HINT, INTAKE_LABEL, isWorkItemIntake } from "@/lib/intake";
+import { discoveryPath, INTAKE_BADGE, isWorkItemIntake } from "@/lib/intake";
 import { fmtDateVN } from "@/lib/date-range";
 import { vnDateOnly } from "@/lib/vn-time";
 import type { ProjectDiscoveryItem } from "@/lib/projects/types";
 import { cn } from "@/lib/utils";
 import { useOpenItem } from "./tasks/task-panel";
 import { FOCUS, workItemHref } from "./project-ui";
+import { useTranslations } from "next-intl";
 
 // Tab Discovery của trang dự án (EXC-1401, CHỈ ĐỌC): các mục Discovery đang gắn dự án (WorkItem.discoveryProjectId) mà người xem
 // đọc được. Cột: Mã · Tiêu đề · Điểm (Ưu tiên PO = Impact × Reach ÷ Effort, như tab Discovery của space) · Trạng thái quyết định ·
@@ -19,23 +20,27 @@ import { FOCUS, workItemHref } from "./project-ui";
 // < lg: danh sách thẻ (Tiêu đề trên, Mã · Điểm · quyết định dưới); ≥ lg: bảng (cột Người tạo từ xl).
 
 function IntakeChip({ intake }: { intake: string }) {
+  const tlIntakeHint = useTranslations("common.intake.hint");
+  const tlIntakeLabel = useTranslations("common.intake.label");
   if (!isWorkItemIntake(intake)) return <span className="text-[12px] text-slate-500">{intake}</span>;
   return (
     <span
-      title={INTAKE_HINT[intake]}
+      title={tlIntakeHint(intake)}
       className={cn("inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full border px-2 text-[11px] font-semibold", INTAKE_BADGE[intake])}
     >
-      {INTAKE_LABEL[intake]}
+      {tlIntakeLabel(intake)}
     </span>
   );
 }
 
 function Score({ item }: { item: ProjectDiscoveryItem }) {
-  if (item.priority === null) return <span className="text-[12px] text-slate-400">{UNSCORED_LABEL}</span>;
+  const tDiscoveryScoreParts = useTranslations("components.spaces.intake.discoveryScoreParts");
+  const t = useTranslations("components.projects.projectDiscoveryTab");
+  if (item.priority === null) return <span className="text-[12px] text-slate-400">{UNSCORED_LABEL(tDiscoveryScoreParts)}</span>;
   return (
     <span
       className="whitespace-nowrap text-[12px] tabular-nums text-slate-500"
-      title={`Ưu tiên ${priorityText(item.priority)} = Impact ${item.impact} × Reach ${item.reach} ÷ Effort ${item.effort}`}
+      title={t("uuTienImpactReachEffort", { value: priorityText(item.priority), impact: item.impact ?? "", reach: item.reach ?? "", effort: item.effort ?? "" })}
     >
       <span className="font-semibold text-slate-900">{priorityText(item.priority)}</span>
       <span className="hidden xl:inline"> · I{item.impact} R{item.reach} E{item.effort}</span>
@@ -62,6 +67,7 @@ function createdLabel(item: ProjectDiscoveryItem): string {
  * "Người tạo · Ngày tạo". Bảng 6 cột ở màn hẹp ép cột Tiêu đề về ~0px (UI/UX trả về EXC-1401).
  */
 function DiscoveryCard({ item, spaceId }: { item: ProjectDiscoveryItem; spaceId: string }) {
+  const t = useTranslations("components.projects.projectDiscoveryTab");
   const onClick = useOpenOnClick(item.id);
   return (
     <li data-project-discovery-card={item.id} className="relative px-3 py-3 hover:bg-slate-50">
@@ -89,10 +95,10 @@ function DiscoveryCard({ item, spaceId }: { item: ProjectDiscoveryItem; spaceId:
             <span className="min-w-0 truncate text-slate-700">{item.reporter.name}</span>
           </>
         ) : (
-          <span>Không rõ người tạo</span>
+          <span>{t("khongRoNguoiTao")}</span>
         )}
         <span aria-hidden className="text-slate-300">·</span>
-        <span className="shrink-0 tabular-nums">Tạo {createdLabel(item)}</span>
+        <span className="shrink-0 tabular-nums">{t("tao", { value: createdLabel(item) })}</span>
       </div>
     </li>
   );
@@ -147,16 +153,17 @@ export function ProjectDiscoveryTab({
   items: readonly ProjectDiscoveryItem[];
   hasSpaceDiscovery: boolean;
 }) {
+  const t = useTranslations("components.projects.projectDiscoveryTab");
   if (items.length === 0) {
     return (
       <div data-project-discovery-empty className="flex flex-col items-center px-4 py-10 text-center">
         <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">
           <Lightbulb size={18} />
         </span>
-        <p className="mt-3 text-[13px] font-semibold text-slate-800">Chưa có mục Discovery nào gắn dự án này</p>
+        <p className="mt-3 text-[13px] font-semibold text-slate-800">{t("chuaCoMucDiscoveryNao")}</p>
         {hasSpaceDiscovery && (
           <Link href={discoveryPath(spaceId)} className={cn("mt-2 rounded text-[13px] font-medium text-blue-700 hover:underline", FOCUS)}>
-            Mở Discovery của space
+            {t("moDiscoveryCuaSpace")}
           </Link>
         )}
       </div>
@@ -180,12 +187,12 @@ export function ProjectDiscoveryTab({
         </colgroup>
         <thead>
           <tr className="border-b border-slate-200 text-[12px] font-semibold text-slate-600">
-            <th scope="col" className="px-3 py-2">Mã</th>
-            <th scope="col" className="px-3 py-2">Tiêu đề</th>
-            <th scope="col" className="px-3 py-2">Điểm</th>
-            <th scope="col" className="px-3 py-2">Trạng thái quyết định</th>
-            <th scope="col" className="hidden px-3 py-2 xl:table-cell">Người tạo</th>
-            <th scope="col" className="px-3 py-2">Ngày tạo</th>
+            <th scope="col" className="px-3 py-2">{t("ma")}</th>
+            <th scope="col" className="px-3 py-2">{t("tieuDe")}</th>
+            <th scope="col" className="px-3 py-2">{t("diem")}</th>
+            <th scope="col" className="px-3 py-2">{t("trangThaiQuyetDinh")}</th>
+            <th scope="col" className="hidden px-3 py-2 xl:table-cell">{t("nguoiTao")}</th>
+            <th scope="col" className="px-3 py-2">{t("ngayTao")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">

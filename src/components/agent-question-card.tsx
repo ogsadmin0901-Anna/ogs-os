@@ -6,6 +6,8 @@ import { answerAgentQuestion } from "@/actions/agent-questions";
 import { actionErrorMessage } from "@/lib/action-error";
 import { formatDate } from "@/lib/format-date";
 import { answerLabel, readStoredPayload, type QuestionAnswers } from "@/lib/agent/question-format";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Bộ câu hỏi có lựa chọn của bot AI trong danh sách bình luận (thay cho nội dung chữ của bình luận đó). Người được hỏi bấm chọn
 // 1 phương án mỗi câu (phương án AI đề xuất được chọn sẵn) hoặc ghi "Khác", rồi "Gửi trả lời" → actions/agent-questions.
@@ -31,6 +33,8 @@ interface Props {
 }
 
 export function AgentQuestionCard({ question, canAnswer, onAnswered, fallback }: Props) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.agentQuestionCard");
   const payload = useMemo(() => readStoredPayload(question.payload), [question.payload]);
   const saved = (question.answers ?? null) as QuestionAnswers | null;
   const [choice, setChoice] = useState<Record<string, string>>(() =>
@@ -52,10 +56,10 @@ export function AgentQuestionCard({ question, canAnswer, onAnswered, fallback }:
         payload.items.map((q) => [q.id, choice[q.id] === OTHER ? { option: null, other: other[q.id] ?? "" } : { option: choice[q.id] || null, other: null }]),
       );
       await answerAgentQuestion(question.id, answers);
-      toast.success("Đã gửi trả lời — AI sẽ làm tiếp");
+      toast.success(t("daGuiTraLoiAI"));
       onAnswered();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không gửi được câu trả lời"));
+      toast.error(actionErrorMessage(err, t("khongGuiDuocCauTra")));
     } finally {
       setSubmitting(false);
     }
@@ -64,7 +68,7 @@ export function AgentQuestionCard({ question, canAnswer, onAnswered, fallback }:
   return (
     <div className="space-y-3">
       <p className="text-[13px] text-slate-700">
-        <span className="font-semibold">🤖 AI cần chốt {payload.items.length} điểm</span>
+        <span className="font-semibold">{t("aICanChotDiem", { length: payload.items.length })}</span>
         {payload.intro ? ` — ${payload.intro}` : ""}
       </p>
       {payload.items.map((q) => (
@@ -73,7 +77,7 @@ export function AgentQuestionCard({ question, canAnswer, onAnswered, fallback }:
           <p className="text-[13px] font-semibold text-slate-800">
             {q.id}. {q.title}
           </p>
-          {q.context && <p className="mt-0.5 text-[12px] text-slate-500">Hiện trạng: {q.context}</p>}
+          {q.context && <p className="mt-0.5 text-[12px] text-slate-500">{t("hienTrang", { context: q.context })}</p>}
 
           {answered ? (
             <p className="mt-2 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[13px] font-medium text-emerald-800">
@@ -81,7 +85,7 @@ export function AgentQuestionCard({ question, canAnswer, onAnswered, fallback }:
             </p>
           ) : (
             <div className="mt-2 space-y-1.5">
-              {[...q.options, ...(q.allowOther ? [{ key: OTHER, label: "Khác (ghi rõ)" }] : [])].map((o) => {
+              {[...q.options, ...(q.allowOther ? [{ key: OTHER, label: t("khacGhiRo") }] : [])].map((o) => {
                 const selected = choice[q.id] === o.key;
                 return (
                   <label
@@ -103,7 +107,7 @@ export function AgentQuestionCard({ question, canAnswer, onAnswered, fallback }:
                       {o.key !== OTHER && <span className="font-semibold">{o.key}. </span>}
                       {o.label}
                       {o.key === q.recommended && (
-                        <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">AI đề xuất</span>
+                        <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">{t("aIDeXuat")}</span>
                       )}
                     </span>
                   </label>
@@ -115,8 +119,8 @@ export function AgentQuestionCard({ question, canAnswer, onAnswered, fallback }:
                   onChange={(e) => setOther((v) => ({ ...v, [q.id]: e.target.value }))}
                   maxLength={1000}
                   rows={2}
-                  placeholder="Ghi ý của bạn…"
-                  aria-label={`Ý khác cho ${q.id}`}
+                  placeholder={t("ghiYCuaBan")}
+                  aria-label={t("yKhacCho", { id: q.id })}
                   className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[13px] focus:border-blue-500 focus:outline-none"
                 />
               )}
@@ -127,7 +131,7 @@ export function AgentQuestionCard({ question, canAnswer, onAnswered, fallback }:
 
       {answered ? (
         <p className="text-[12px] text-slate-500">
-          {question.answeredBy?.name ?? "Đã"} trả lời lúc {formatDate(new Date(question.answeredAt as string | Date))}. Muốn đổi ý thì viết bình luận.
+          {t("traLoiLucMuonDoi", { value: question.answeredBy?.name ?? t("da"), value2: formatDate(new Date(question.answeredAt as string | Date), locale) })}
         </p>
       ) : editable ? (
         <div className="flex flex-wrap items-center gap-3">
@@ -137,14 +141,14 @@ export function AgentQuestionCard({ question, canAnswer, onAnswered, fallback }:
             disabled={submitting || missing > 0}
             className="rounded-md bg-blue-600 px-3 py-1.5 text-[12px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-40"
           >
-            {submitting ? "Đang gửi…" : "Gửi trả lời"}
+            {submitting ? t("dangGui") : t("guiTraLoi")}
           </button>
           <span className="text-[12px] text-slate-500">
-            {missing > 0 ? `Còn ${missing} câu chưa chọn` : "Đã chọn sẵn theo đề xuất của AI — chỉ cần đổi câu bạn không đồng ý."}
+            {missing > 0 ? t("conCauChuaChon", { missing }) : t("daChonSanTheoDe")}
           </span>
         </div>
       ) : (
-        <p className="text-[12px] text-slate-500">Đang chờ người liên quan trả lời.</p>
+        <p className="text-[12px] text-slate-500">{t("dangChoNguoiLienQuan")}</p>
       )}
     </div>
   );

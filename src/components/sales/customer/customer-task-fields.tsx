@@ -26,6 +26,8 @@ import {
   quickCreateExtraBlocked,
   type QuickCreateExtra,
 } from "@/components/quick-create/quick-create-extra-fields";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 export const TASK_INPUT =
   "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 placeholder:text-slate-500 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60";
@@ -67,16 +69,16 @@ export interface TaskRequirements {
 }
 
 /** Lý do chưa lưu được (null = đủ). typeId rỗng = chưa có space đích hợp lệ (space không có quyền tạo → không có loại). */
-export function customerTaskDraftProblem(d: CustomerTaskDraft, req: TaskRequirements = {}): string | null {
-  if (d.projectId && !d.epicId) return "Chọn nhóm việc (Epic) của dự án";
+export function customerTaskDraftProblem(tr: Translate, d: CustomerTaskDraft, req: TaskRequirements = {}): string | null {
+  if (d.projectId && !d.epicId) return tr("chonNhomViecEpicCua");
   // Loại tự chọn khi space đích hợp lệ → chưa có loại = chưa chọn space (hoặc không có quyền tạo ở space của dự án).
-  if (!d.typeId) return d.projectId ? "Bạn không có quyền tạo việc ở space của dự án này" : "Chọn space lưu task";
-  if (!d.title.trim()) return "Nhập tên task";
-  if (req.assignee && !d.assigneeId) return "Chọn PIC (người làm)";
+  if (!d.typeId) return d.projectId ? tr("banKhongCoQuyenTao") : tr("chonSpaceLuuTask");
+  if (!d.title.trim()) return tr("nhapTenTask");
+  if (req.assignee && !d.assigneeId) return tr("chonPICNguoiLam");
   const due = parseVnDateTimeInput(d.deadline);
-  if (due === undefined) return "Hạn chưa đúng dạng ngày giờ";
-  if (req.deadline && !due) return "Chọn hạn";
-  if (quickCreateExtraBlocked(d.extra)) return "Nhập lý do bị chặn";
+  if (due === undefined) return tr("hanChuaDungDangNgay");
+  if (req.deadline && !due) return tr("chonHan");
+  if (quickCreateExtraBlocked(d.extra)) return tr("nhapLyDoBiChan");
   return null;
 }
 
@@ -129,6 +131,7 @@ export function CustomerTaskFields({
   required?: TaskRequirements;
   autoFocusTitle?: boolean;
 }) {
+  const tr = useTranslations("components.sales.customer.customerTaskFields");
   const nameId = useId();
   const deadlineId = useId();
   const projectLabelId = useId();
@@ -147,11 +150,11 @@ export function CustomerTaskFields({
     let alive = true;
     listQuickCreateSpaces()
       .then((list) => alive && setSpaces({ status: "ready", value: list }))
-      .catch((err: unknown) => alive && setSpaces({ status: "error", message: actionErrorMessage(err, "Không tải được danh sách space — đóng hộp và thử lại") }));
+      .catch((err: unknown) => alive && setSpaces({ status: "error", message: actionErrorMessage(err, tr("khongTaiDuocDanhSach")) }));
     return () => {
       alive = false;
     };
-  }, []);
+  }, [tr]);
 
   const projectList = projects ?? [];
   const project = projectList.find((p) => p.id === draft.projectId) ?? null;
@@ -206,10 +209,10 @@ export function CustomerTaskFields({
   const memberState = options?.spaceId === targetSpaceId ? options.state : null;
   const assigneeOptions = useMemo(
     () => [
-      ...(required.assignee ? [] : [{ value: "", label: "Chưa giao", leading: <EmptyOptionAvatar /> }]),
+      ...(required.assignee ? [] : [{ value: "", label: tr("chuaGiao"), leading: <EmptyOptionAvatar /> }]),
       ...personOptions(memberState?.status === "ready" ? memberState.value.members : []),
     ],
-    [memberState, required.assignee],
+    [memberState, required.assignee, tr],
   );
   const deadlineInvalid = parseVnDateTimeInput(draft.deadline) === undefined;
   const star = <span className="text-red-600">*</span>;
@@ -217,7 +220,7 @@ export function CustomerTaskFields({
   if (spaces.status === "loading")
     return (
       <p className="flex items-center gap-2 py-4 text-[13px] text-slate-500" role="status">
-        <LoaderCircle size={14} className="animate-spin" aria-hidden /> Đang tải…
+        <LoaderCircle size={14} className="animate-spin" aria-hidden /> {tr("dangTai")}
       </p>
     );
   if (spaces.status === "error")
@@ -232,24 +235,24 @@ export function CustomerTaskFields({
       <div className={cn("grid gap-4", customerName !== undefined && "sm:grid-cols-2")}>
         {customerName !== undefined && (
           <div className="min-w-0">
-            <span className={TASK_LABEL}>Khách hàng</span>
+            <span className={TASK_LABEL}>{tr("khachHang")}</span>
             <p className="flex h-10 items-center truncate rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700">{customerName}</p>
           </div>
         )}
         <div className="min-w-0">
           <span id={projectLabelId} className={TASK_LABEL}>
-            Dự án
+            {tr("duAn")}
           </span>
           <CustomSelect
             value={draft.projectId}
             onChange={(v) => set({ projectId: v })}
             options={[
-              { value: NO_PROJECT, label: "Không chọn (task follow up)" },
+              { value: NO_PROJECT, label: tr("khongChonTaskFollowUp") },
               ...projectList.map((p) => ({ value: p.id, label: `${p.name} · ${p.spaceName}` })),
             ]}
-            placeholder={projects === null ? "Đang tải…" : "Không chọn (task follow up)"}
+            placeholder={projects === null ? tr("dangTai") : tr("khongChonTaskFollowUp")}
             aria-labelledby={projectLabelId}
-            emptyText="Không có dự án nào khớp"
+            emptyText={tr("khongCoDuAnNao")}
             disabled={disabled || projects === null}
           />
         </div>
@@ -258,25 +261,25 @@ export function CustomerTaskFields({
       {project ? (
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="min-w-0">
-            <span className={TASK_LABEL}>Space</span>
+            <span className={TASK_LABEL}>{tr("space")}</span>
             <p className="flex h-10 items-center truncate rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700">{project.spaceName}</p>
           </div>
           <div className="min-w-0">
             <span id={epicLabelId} className={TASK_LABEL}>
-              Nhóm việc (Epic) {star}
+              {tr("nhomViecEpic")} {star}
             </span>
             <CustomSelect
               value={draft.epicId}
               onChange={(v) => set({ epicId: v })}
               options={epicList.map((ep) => ({ value: ep.id, label: ep.code ? `${ep.code} ${ep.title}` : ep.title }))}
-              placeholder={epicState?.status === "loading" ? "Đang tải…" : "Chọn nhóm việc"}
+              placeholder={epicState?.status === "loading" ? tr("dangTai") : tr("chonNhomViec")}
               aria-labelledby={epicLabelId}
               alwaysSearchable
-              emptyText="Không có nhóm việc nào khớp"
+              emptyText={tr("khongCoNhomViecNao")}
               disabled={disabled || epicState?.status !== "ready" || epicList.length === 0}
             />
             {epicState?.status === "ready" && epicList.length === 0 && (
-              <p className="mt-1 text-[12px] text-amber-700">Dự án chưa có nhóm việc (Epic) — thêm ở trang dự án, hoặc bỏ chọn dự án.</p>
+              <p className="mt-1 text-[12px] text-amber-700">{tr("duAnChuaCoNhom")}</p>
             )}
             {epicState?.status === "error" && <p className="mt-1 text-[12px] text-red-700">{epicState.message}</p>}
           </div>
@@ -284,28 +287,28 @@ export function CustomerTaskFields({
       ) : (
         <div className="min-w-0">
           <span id={spaceLabelId} className={TASK_LABEL}>
-            Space {star}
+            {tr("space2")} {star}
           </span>
           <CustomSelect
             value={targetSpace ? draft.pickedSpaceId : ""}
             onChange={(v) => set({ pickedSpaceId: v })}
             options={spaceList.map((s) => ({ value: s.id, label: `${s.name} (${s.key})` }))}
-            placeholder="Chọn space lưu task"
+            placeholder={tr("chonSpaceLuuTask")}
             aria-labelledby={spaceLabelId}
-            emptyText="Không có space nào khớp"
+            emptyText={tr("khongCoSpaceNaoKhop")}
             disabled={disabled}
           />
         </div>
       )}
       {projectSpaceDenied && (
         <p role="alert" className="-mt-2 text-[12px] text-red-700">
-          Bạn không có quyền tạo việc ở space của dự án này.
+          {tr("banKhongCoQuyenTao2")}
         </p>
       )}
 
       <div>
         <span id={typeLabelId} className={TASK_LABEL}>
-          Loại {star}
+          {tr("loai")} {star}
         </span>
         <div role="radiogroup" aria-labelledby={typeLabelId} className="flex h-10 gap-2 sm:max-w-sm">
           {(targetSpace?.types ?? []).map((t) => (
@@ -325,13 +328,13 @@ export function CustomerTaskFields({
               {t.label}
             </button>
           ))}
-          {!targetSpace && <p className="self-center text-[13px] text-slate-500">{project ? "—" : "Chọn space trước"}</p>}
+          {!targetSpace && <p className="self-center text-[13px] text-slate-500">{project ? "—" : tr("chonSpaceTruoc")}</p>}
         </div>
       </div>
 
       <div>
         <label htmlFor={nameId} className={TASK_LABEL}>
-          Tên {star}
+          {tr("ten")} {star}
         </label>
         <input
           id={nameId}
@@ -340,7 +343,7 @@ export function CustomerTaskFields({
           maxLength={WORK_ITEM_TITLE_MAX}
           required
           autoFocus={autoFocusTitle}
-          placeholder="Tên task cần làm"
+          placeholder={tr("tenTaskCanLam")}
           className={TASK_INPUT}
           autoComplete="off"
           disabled={disabled}
@@ -348,29 +351,29 @@ export function CustomerTaskFields({
       </div>
 
       <div>
-        <span className={TASK_LABEL}>Mô tả</span>
-        <RichTextEditor value={draft.description} onChange={(v) => set({ description: v })} placeholder="Mô tả task…" upload={null} />
+        <span className={TASK_LABEL}>{tr("moTa")}</span>
+        <RichTextEditor value={draft.description} onChange={(v) => set({ description: v })} placeholder={tr("moTaTask")} upload={null} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="min-w-0">
           <span id={assigneeLabelId} className={TASK_LABEL}>
-            {required.assignee ? <>PIC (người làm) {star}</> : "Người làm"}
+            {required.assignee ? <>{tr("pICNguoiLam")} {star}</> : tr("nguoiLam")}
           </span>
           <CustomSelect
             value={draft.assigneeId}
             onChange={(v) => set({ assigneeId: v })}
             options={assigneeOptions}
-            placeholder={!targetSpace ? "Chọn space trước" : memberState?.status === "loading" ? "Đang tải…" : required.assignee ? "Chọn PIC" : "Chưa giao"}
+            placeholder={!targetSpace ? tr("chonSpaceTruoc") : memberState?.status === "loading" ? tr("dangTai") : required.assignee ? tr("chonPIC") : tr("chuaGiao")}
             aria-labelledby={assigneeLabelId}
             alwaysSearchable
-            emptyText="Không có ai khớp"
+            emptyText={tr("khongCoAiKhop")}
             disabled={!targetSpace || disabled || memberState?.status !== "ready"}
           />
         </div>
         <div className="min-w-0">
           <label htmlFor={deadlineId} className={TASK_LABEL}>
-            Hạn (ngày giờ) {required.deadline && star} <span className="font-normal text-slate-500">GMT+7</span>
+            {tr("hanNgayGio")} {required.deadline && star} <span className="font-normal text-slate-500">GMT+7</span>
           </label>
           <input
             id={deadlineId}
@@ -382,7 +385,7 @@ export function CustomerTaskFields({
             aria-invalid={deadlineInvalid}
             className={cn(TASK_INPUT, deadlineInvalid && "border-red-400")}
           />
-          {deadlineInvalid && <p className="mt-1 text-[12px] text-red-700">Hạn chưa đúng dạng ngày giờ</p>}
+          {deadlineInvalid && <p className="mt-1 text-[12px] text-red-700">{tr("hanChuaDungDangNgay")}</p>}
         </div>
       </div>
 
@@ -393,7 +396,7 @@ export function CustomerTaskFields({
           aria-expanded={showExtra}
           className={cn("flex w-full items-center justify-between px-3 py-2 text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-50", FOCUS_RING)}
         >
-          <span>Thêm thông tin (trạng thái, ưu tiên, phối hợp, link, nhắc việc)</span>
+          <span>{tr("themThongTinTrangThai")}</span>
           <span aria-hidden className="text-slate-400">
             {showExtra ? "−" : "+"}
           </span>

@@ -3,7 +3,6 @@
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Download, Filter, TriangleAlert } from "lucide-react";
-import { BizLanguageSwitch } from "@/components/ceo/biz-locale";
 import { CustomSelect } from "@/components/custom-select";
 import { OsTable, SectionCard, StatusChip, type OsColumn } from "@/components/os/os-ui";
 import { ScreenLoading } from "@/components/screen-state";
@@ -34,7 +33,7 @@ import { cn } from "@/lib/utils";
 
 // Tab "Doanh thu / Chi phí / Lợi nhuận" (OGS-85 mục 7). Kỳ + bộ lọc nằm trên URL (?tab=pnl&period=…) — đổi thì tải lại số từ máy chủ
 // (khung chờ trong lúc tải). Bảng: cột tên dòng cố định, cuộn ngang trên điện thoại; bộ lọc gom vào nút "Bộ lọc" trên điện thoại.
-// Xuất CSV / Excel = link tới /api/finance/pnl-export (máy chủ tự kiểm quyền). Chữ VI / EN theo cookie ogs_locale.
+// Xuất CSV / Excel = link tới /api/finance/pnl-export (máy chủ tự kiểm quyền). Chữ VI / EN theo ngôn ngữ chung của người dùng.
 
 const KINDS: PeriodKind[] = ["month", "quarter", "year"];
 const STRONG_ROWS = new Set(["GROSS", "PROFIT"]);
@@ -64,7 +63,6 @@ export function PnlTab({ view, locale, nowIso }: { view: PnlView; locale: FinLoc
         subtitle={t.subtitle}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <BizLanguageSwitch locale={locale} label={t.language} />
             <a href={exportHref("csv")} download className={BTN_GHOST} aria-label={t.export.csv}>
               <Download size={12} aria-hidden /> CSV
             </a>

@@ -6,15 +6,17 @@ import { CustomSelect, type CustomSelectOption } from "@/components/custom-selec
 import { EmptyOptionAvatar, personOptions } from "@/components/ui/person-option";
 import { FOCUS, PersonAvatar } from "@/components/projects/project-ui";
 import { AssigneeWithManager } from "@/components/spaces/assignee-with-manager";
-import { assigneePairTitle } from "@/lib/assignee-manager-badge";
+import { useAssigneePairTitle } from "@/components/spaces/assignee-with-manager";
 import type { ProjectPerson } from "@/lib/projects/types";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Người làm của 1 việc ngay trên dòng việc (avatar + tên). Bấm → chọn người ("Chưa giao" đầu danh sách). Đổi ngay trên dòng (lạc
 // quan), lưu lỗi → trả lại người cũ. Không có quyền sửa → chỉ hiện chữ.
 
 const UNASSIGNED = "";
-const UNASSIGNED_LABEL = "Chưa giao";
+const UNASSIGNED_LABEL = (t: Translate) => (t("chuaGiao"));
 
 interface TaskAssigneePickerProps {
   taskTitle: string;
@@ -33,14 +35,15 @@ interface TaskAssigneePickerProps {
  * "Chưa giao" + người giao được, bot AI (`isAgent`) ở nhóm "Agent" phía dưới. Người đang làm mà không còn trong danh sách (rời
  * space, tài khoản hệ thống) vẫn hiện trên nút, nhưng không có trong menu để chọn lại.
  */
-function assigneeOptions(people: readonly ProjectPerson[]): CustomSelectOption[] {
-  return [{ value: UNASSIGNED, label: UNASSIGNED_LABEL, leading: <EmptyOptionAvatar /> }, ...personOptions(people)];
+function assigneeOptions(t: Translate, people: readonly ProjectPerson[]): CustomSelectOption[] {
+  return [{ value: UNASSIGNED, label: UNASSIGNED_LABEL(t), leading: <EmptyOptionAvatar /> }, ...personOptions(people)];
 }
 
 /** Cỡ PersonAvatar "sm" (px). */
 const AVATAR_SM = 20;
 
 function AssigneeFace({ person, manager }: { person: ProjectPerson | null; manager: ProjectPerson | null }) {
+  const t = useTranslations("components.projects.tasks.taskAssigneePicker");
   return (
     <>
       {person ? (
@@ -51,12 +54,14 @@ function AssigneeFace({ person, manager }: { person: ProjectPerson | null; manag
       ) : (
         <EmptyOptionAvatar />
       )}
-      <span className={cn("min-w-0 truncate text-[13px]", person ? "text-slate-700" : "text-slate-500")}>{person?.name ?? UNASSIGNED_LABEL}</span>
+      <span className={cn("min-w-0 truncate text-[13px]", person ? "text-slate-700" : "text-slate-500")}>{person?.name ?? UNASSIGNED_LABEL(t)}</span>
     </>
   );
 }
 
 export function TaskAssigneePicker({ taskTitle, assignee, manager = null, people, canEdit, onSave, className }: TaskAssigneePickerProps) {
+  const t = useTranslations("components.projects.tasks.taskAssigneePicker");
+  const pairTitleOf = useAssigneePairTitle();
   const [current, setCurrent] = useState<ProjectPerson | null>(assignee);
   const [busy, setBusy] = useState(false);
   // Dữ liệu mới từ server (tải lại trang dự án / nạp lại việc ở danh sách Projects) → hiện đúng người đã lưu, không giữ người chọn
@@ -66,8 +71,8 @@ export function TaskAssigneePicker({ taskTitle, assignee, manager = null, people
     setShown(assignee);
     setCurrent(assignee);
   }
-  const name = current?.name ?? UNASSIGNED_LABEL;
-  const pairTitle = assigneePairTitle({ assignee: current, manager, assigneeIsBot: current?.isAgent });
+  const name = current?.name ?? UNASSIGNED_LABEL(t);
+  const pairTitle = pairTitleOf({ assignee: current, manager, assigneeIsBot: current?.isAgent });
 
   if (!canEdit) {
     return (
@@ -88,14 +93,14 @@ export function TaskAssigneePicker({ taskTitle, assignee, manager = null, people
   };
 
   return (
-    <span data-task-assignee title={current ? (pairTitle && pairTitle !== name ? pairTitle : `Người làm: ${name}`) : "Chưa giao — bấm để giao việc"} className={cn("flex min-w-0", className)}>
+    <span data-task-assignee title={current ? (pairTitle && pairTitle !== name ? pairTitle : t("nguoiLam", { name })) : t("chuaGiaoBamDeGiao")} className={cn("flex min-w-0", className)}>
       <CustomSelect
         value={current?.id ?? UNASSIGNED}
         onChange={(v) => void change(v)}
         disabled={busy}
-        aria-label={`Giao việc “${taskTitle}” — đang: ${name}`}
+        aria-label={t("giaoViecDang", { taskTitle, name })}
         menuMinWidth={220}
-        options={assigneeOptions(people)}
+        options={assigneeOptions(t, people)}
         triggerClassName={cn(
           "group/assignee -mx-1 inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-md px-1 transition-colors hover:bg-slate-100 aria-expanded:bg-slate-100 disabled:opacity-60",
           FOCUS,

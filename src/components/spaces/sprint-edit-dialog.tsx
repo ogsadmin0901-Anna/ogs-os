@@ -11,6 +11,7 @@ import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { actionErrorMessage } from "@/lib/action-error";
 import { draftsToGoals, SPRINT_PRODUCT_GOAL_MAX_LENGTH, type SprintProductGoalDraft } from "@/lib/sprint-product-goals";
 import { CustomSelect } from "@/components/custom-select";
+import { useTranslations } from "next-intl";
 
 // Backlog → "Edit Sprint": tên, ngày, goal chung + "Goal theo sản phẩm" (owner 2026-10-28: "Sprint quản lý goal theo từng
 // sản phẩm") — goal của từng sản phẩm hiện ở Calendar → "Theo sản phẩm" những tuần sprint chạy (src/lib/sprint-product-goals.ts).
@@ -30,6 +31,7 @@ const FIELD_CLASS =
   "w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-700 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-200";
 
 export function SprintEditDialog({ sprint, onClose, onSaved }: { sprint: EditableSprint; onClose: () => void; onSaved: () => void }) {
+  const tr = useTranslations("components.spaces.sprintEditDialog");
   const titleId = useId();
   const panelRef = useFocusTrap<HTMLDivElement>({ active: true });
   const [name, setName] = useState(sprint.name);
@@ -62,7 +64,8 @@ export function SprintEditDialog({ sprint, onClose, onSaved }: { sprint: Editabl
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const { goals, error } = draftsToGoals(drafts);
+  const { goals, errorCode } = draftsToGoals(drafts);
+  const error = errorCode ? tr(`error.${errorCode}`) : null;
   const used = new Set(drafts.map((d) => d.productId).filter(Boolean));
   const canAdd = products !== null && used.size < products.length;
 
@@ -86,10 +89,10 @@ export function SprintEditDialog({ sprint, onClose, onSaved }: { sprint: Editabl
         // Chưa tải được danh sách sản phẩm → không đụng goal theo sản phẩm (tránh xoá nhầm).
         ...(products !== null && { productGoals: goals }),
       });
-      toast.success("Sprint updated");
+      toast.success(tr("saved"));
       onSaved();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không lưu được sprint"));
+      toast.error(actionErrorMessage(err, tr("saveFailed")));
     } finally {
       setSaving(false);
     }
@@ -106,11 +109,11 @@ export function SprintEditDialog({ sprint, onClose, onSaved }: { sprint: Editabl
         className="relative flex max-h-[90vh] w-full max-w-[560px] flex-col rounded-xl border border-slate-200 bg-white shadow-2xl"
       >
         <div className="flex items-center justify-between px-6 pb-3 pt-5">
-          <h2 id={titleId} className="text-[16px] font-bold text-slate-900">Edit Sprint</h2>
+          <h2 id={titleId} className="text-[16px] font-bold text-slate-900">{tr("title")}</h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng"
+            aria-label={tr("close")}
             className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
           >
             <X size={16} aria-hidden />
@@ -118,35 +121,35 @@ export function SprintEditDialog({ sprint, onClose, onSaved }: { sprint: Editabl
         </div>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 pb-4">
           <div className="space-y-1">
-            <label htmlFor={`${titleId}-name`} className="text-[11px] font-medium text-slate-500">Name</label>
+            <label htmlFor={`${titleId}-name`} className="text-[11px] font-medium text-slate-500">{tr("name")}</label>
             <Input id={`${titleId}-name`} value={name} onChange={(e) => setName(e.target.value)} className="h-9 text-[13px]" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label htmlFor={`${titleId}-start`} className="text-[11px] font-medium text-slate-500">Start Date</label>
+              <label htmlFor={`${titleId}-start`} className="text-[11px] font-medium text-slate-500">{tr("startDate")}</label>
               <Input id={`${titleId}-start`} type="date" value={start} onChange={(e) => setStart(e.target.value)} className="h-9 text-[13px]" />
             </div>
             <div className="space-y-1">
-              <label htmlFor={`${titleId}-end`} className="text-[11px] font-medium text-slate-500">End Date</label>
+              <label htmlFor={`${titleId}-end`} className="text-[11px] font-medium text-slate-500">{tr("endDate")}</label>
               <Input id={`${titleId}-end`} type="date" value={end} onChange={(e) => setEnd(e.target.value)} className="h-9 text-[13px]" />
             </div>
           </div>
           <div className="space-y-1">
-            <label htmlFor={`${titleId}-goal`} className="text-[11px] font-medium text-slate-500">Goal chung</label>
+            <label htmlFor={`${titleId}-goal`} className="text-[11px] font-medium text-slate-500">{tr("sharedGoal")}</label>
             <textarea
               id={`${titleId}-goal`}
               value={goal}
               onChange={(e) => setGoal(e.target.value)}
-              placeholder="What is the sprint goal?"
+              placeholder={tr("goalPlaceholder")}
               rows={4}
               className={`${FIELD_CLASS} resize-y`}
             />
           </div>
 
           <section aria-labelledby={`${titleId}-products`} className="space-y-2 border-t border-slate-100 pt-3">
-            <h3 id={`${titleId}-products`} className="text-[12px] font-semibold text-slate-700">Goal theo sản phẩm</h3>
-            {productsError && <p role="alert" className="text-[12px] text-red-600">Không tải được danh sách sản phẩm — goal theo sản phẩm giữ nguyên.</p>}
-            {drafts.length === 0 && !productsError && <p className="text-[12px] text-slate-500">Chưa có goal cho sản phẩm nào.</p>}
+            <h3 id={`${titleId}-products`} className="text-[12px] font-semibold text-slate-700">{tr("productGoals")}</h3>
+            {productsError && <p role="alert" className="text-[12px] text-red-600">{tr("productsLoadFailed")}</p>}
+            {drafts.length === 0 && !productsError && <p className="text-[12px] text-slate-500">{tr("noProductGoals")}</p>}
             <ul className="space-y-2">
               {drafts.map((row, i) => (
                 <li key={row.key} className="space-y-1.5 rounded-lg border border-slate-200 p-2.5" data-sprint-product-goal={row.productId || "new"}>
@@ -157,9 +160,9 @@ export function SprintEditDialog({ sprint, onClose, onSaved }: { sprint: Editabl
                         size="sm"
                         value={row.productId}
                         onChange={(productId) => patchRow(row.key, { productId })}
-                        aria-label={`Sản phẩm của goal ${i + 1}`}
+                        aria-label={tr("goalProduct", { n: i + 1 })}
                         disabled={products === null}
-                        placeholder="Chọn sản phẩm…"
+                        placeholder={tr("chooseProduct")}
                         options={(products ?? [])
                           .filter((p) => p.id === row.productId || !used.has(p.id))
                           .map((p) => ({ value: p.id, label: p.name }))}
@@ -168,7 +171,7 @@ export function SprintEditDialog({ sprint, onClose, onSaved }: { sprint: Editabl
                     <button
                       type="button"
                       onClick={() => setDrafts((d) => d.filter((x) => x.key !== row.key))}
-                      aria-label={`Xoá goal ${i + 1}`}
+                      aria-label={tr("removeGoal", { n: i + 1 })}
                       className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50"
                     >
                       <Trash2 size={15} aria-hidden />
@@ -177,8 +180,8 @@ export function SprintEditDialog({ sprint, onClose, onSaved }: { sprint: Editabl
                   <textarea
                     value={row.goal}
                     onChange={(e) => patchRow(row.key, { goal: e.target.value })}
-                    aria-label={`Goal của sản phẩm ${i + 1}`}
-                    placeholder={"- Kết quả cần đạt trong sprint\n- …"}
+                    aria-label={tr("productGoalText", { n: i + 1 })}
+                    placeholder={tr("productGoalPlaceholder")}
                     rows={3}
                     maxLength={SPRINT_PRODUCT_GOAL_MAX_LENGTH}
                     className={`${FIELD_CLASS} resize-y`}
@@ -193,14 +196,14 @@ export function SprintEditDialog({ sprint, onClose, onSaved }: { sprint: Editabl
               className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[12px] font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Plus size={14} aria-hidden />
-              Thêm goal sản phẩm
+              {tr("addProductGoal")}
             </button>
           </section>
         </div>
         <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-6 py-3">
           {error && <span role="alert" className="mr-auto text-[12px] font-medium text-rose-700">{error}</span>}
           <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2 text-[13px] font-medium text-slate-600 transition-colors hover:bg-slate-50">
-            Cancel
+            {tr("cancel")}
           </button>
           <button
             type="button"
@@ -208,7 +211,7 @@ export function SprintEditDialog({ sprint, onClose, onSaved }: { sprint: Editabl
             disabled={saving || !!error}
             className="rounded-lg bg-blue-600 px-5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {saving ? "Đang lưu…" : "Save"}
+            {saving ? tr("saving") : tr("save")}
           </button>
         </div>
       </div>

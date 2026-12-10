@@ -19,6 +19,7 @@ import {
   type MenuLayout,
 } from "@/lib/menu/menu-layout";
 import { CustomSelect } from "@/components/custom-select";
+import { useTranslations } from "next-intl";
 
 // Sửa bố cục Left Menu (QMSDEV-14): kéo thả mục / nhóm (HTML5 native, như roadmap), phím ↑ ↓ trên tay nắm,
 // đổi tên tại chỗ, chọn icon, ẩn / hiện, dán link để thêm mục. Controlled: cha giữ `value`, lưu khi bấm Lưu.
@@ -39,6 +40,7 @@ export function MenuLayoutEditor({ value, onChange, compact = false }: {
   /** Trong sidebar (hẹp): ẩn chữ phụ. */
   compact?: boolean;
 }) {
+  const t = useTranslations("components.menu.menuLayoutEditor");
   const [armed, setArmed] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
@@ -114,9 +116,9 @@ export function MenuLayoutEditor({ value, onChange, compact = false }: {
     onChange(next.filter((_, i) => i !== si));
   }
   function addSection() {
-    if (value.length >= MENU_LIMITS.sections) return toast.error(`Tối đa ${MENU_LIMITS.sections} nhóm`);
+    if (value.length >= MENU_LIMITS.sections) return toast.error(t("toiDaNhom", { sections: MENU_LIMITS.sections }));
     const id = newMenuId("s");
-    onChange([...value, { id, label: "Nhóm mới", items: [] }]);
+    onChange([...value, { id, label: t("nhomMoi"), items: [] }]);
     focusLater(`[data-label="${id}"]`, true);
   }
 
@@ -130,16 +132,16 @@ export function MenuLayoutEditor({ value, onChange, compact = false }: {
         if (ii < 0) continue;
         const it = value[si].items[ii];
         if (it.hidden) updateItem(si, ii, { hidden: false });
-        toast.success(`"${builtinDef(r.builtinKey)?.label}" đã có trong menu${it.hidden ? " — đã bật hiện lại" : ""}`);
+        toast.success(t("daCoTrongMenu", { label: builtinDef(r.builtinKey)?.label ?? "", value: it.hidden ? t("daBatHienLai") : "" }));
         setLink("");
         focusLater(`[data-label="${it.id}"]`);
         return;
       }
-      return toast.error("Bạn không có quyền vào trang này");
+      return toast.error(t("banKhongCoQuyenVao"));
     }
     const sec = value[targetIndex];
     if (!sec) return;
-    if (sec.items.length >= MENU_LIMITS.itemsPerSection) return toast.error(`Mỗi nhóm tối đa ${MENU_LIMITS.itemsPerSection} mục`);
+    if (sec.items.length >= MENU_LIMITS.itemsPerSection) return toast.error(t("moiNhomToiDaMuc", { itemsPerSection: MENU_LIMITS.itemsPerSection }));
     const id = newMenuId("i");
     onChange(value.map((s, i) => (i === targetIndex ? { ...s, items: [...s.items, { id, kind: "link", url: r.url, label: guessLinkLabel(r.url) }] } : s)));
     setLink("");
@@ -167,16 +169,16 @@ export function MenuLayoutEditor({ value, onChange, compact = false }: {
               }}
               className="flex items-center gap-1 border-b border-slate-100 px-1 py-1"
             >
-              <button type="button" data-grip={section.id} aria-label={`Sắp xếp nhóm ${section.label || "không tên"} (kéo, hoặc phím ↑ ↓)`}
+              <button type="button" data-grip={section.id} aria-label={t("sapXepNhomKeoHoac", { value: section.label || t("khongTen") })}
                 onMouseDown={() => setArmed(section.id)} onMouseUp={() => setArmed(null)} onKeyDown={(e) => onSectionKey(e, si, section.id)}
                 className="flex h-7 w-5 shrink-0 cursor-grab items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-600 active:cursor-grabbing">
                 <GripVertical className="h-4 w-4" />
               </button>
               <input data-label={section.id} value={section.label} maxLength={MENU_LIMITS.label}
-                onChange={(e) => updateSection(si, e.target.value)} placeholder="(Nhóm không tiêu đề)" aria-label="Tên nhóm"
+                onChange={(e) => updateSection(si, e.target.value)} placeholder={t("nhomKhongTieuDe")} aria-label={t("tenNhom")}
                 className="h-7 min-w-0 flex-1 rounded bg-transparent px-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600 outline-none placeholder:normal-case placeholder:tracking-normal placeholder:font-normal placeholder:text-slate-400 hover:bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500/30" />
               <button type="button" onClick={() => removeSection(si)} disabled={value.length <= 1}
-                aria-label={`Xoá nhóm ${section.label || "không tên"} (mục dồn sang nhóm bên cạnh)`} title="Xoá nhóm — các mục dồn sang nhóm bên cạnh"
+                aria-label={t("xoaNhomMucDonSang", { value: section.label || t("khongTen") })} title={t("xoaNhomCacMucDon")}
                 className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:invisible">
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -202,31 +204,31 @@ export function MenuLayoutEditor({ value, onChange, compact = false }: {
                       }}
                       className={`group flex items-center gap-0.5 rounded-md px-0.5 hover:bg-slate-50 ${dragging ? "opacity-40" : ""} ${it.hidden ? "opacity-60" : ""}`}
                     >
-                      <button type="button" data-grip={it.id} aria-label={`Sắp xếp ${name} (kéo, hoặc phím ↑ ↓)`}
+                      <button type="button" data-grip={it.id} aria-label={t("sapXepKeoHoacPhim", { name })}
                         onMouseDown={() => setArmed(it.id)} onMouseUp={() => setArmed(null)} onKeyDown={(e) => onItemKey(e, si, ii, it.id)}
                         className="flex h-7 w-5 shrink-0 cursor-grab items-center justify-center rounded text-slate-300 hover:bg-slate-100 hover:text-slate-600 active:cursor-grabbing group-hover:text-slate-400">
                         <GripVertical className="h-4 w-4" />
                       </button>
-                      <IconPicker value={it.icon} fallback={fallbackIcon} label={`Chọn icon cho ${name}`}
+                      <IconPicker value={it.icon} fallback={fallbackIcon} label={t("chonIconCho", { name })}
                         onChange={(icon) => updateItem(si, ii, { icon })} />
                       <input data-label={it.id} value={it.label ?? ""} maxLength={MENU_LIMITS.label}
-                        placeholder={def?.label ?? "Tên mục"} aria-label={def ? `Tên hiển thị của ${def.label}` : "Tên mục"}
+                        placeholder={def?.label ?? t("tenMuc")} aria-label={def ? t("tenHienThiCua", { label: def.label }) : t("tenMuc")}
                         title={it.kind === "link" ? it.url : def?.href}
                         onChange={(e) => updateItem(si, ii, { label: e.target.value })}
                         onBlur={(e) => { if (it.kind === "link" && !e.target.value.trim()) updateItem(si, ii, { label: guessLinkLabel(it.url) }); }}
                         className={`h-7 min-w-0 flex-1 rounded bg-transparent px-1.5 text-[13px] text-slate-800 outline-none placeholder:text-slate-700 hover:bg-white focus:bg-white focus:ring-2 focus:ring-blue-500/30 ${it.hidden ? "line-through" : ""}`} />
                       <button type="button" onClick={() => updateItem(si, ii, { newTab: !newTab })} aria-pressed={newTab}
-                        aria-label={`${name}: mở tab mới`} title={newTab ? "Mở tab mới — bấm để mở ngay tại trang" : "Mở ngay tại trang — bấm để mở tab mới"}
+                        aria-label={t("moTabMoi", { name })} title={newTab ? t("moTabMoiBamDe") : t("moNgayTaiTrangBam")}
                         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded hover:bg-slate-200/70 ${newTab ? "text-blue-600" : "text-slate-400 hover:text-slate-700"}`}>
                         {newTab ? <ExternalLink className="h-3.5 w-3.5" /> : <AppWindow className="h-3.5 w-3.5" />}
                       </button>
                       <button type="button" onClick={() => updateItem(si, ii, { hidden: !it.hidden })} aria-pressed={!!it.hidden}
-                        aria-label={it.hidden ? `Hiện ${name}` : `Ẩn ${name}`} title={it.hidden ? "Đang ẩn — bấm để hiện" : "Ẩn khỏi menu"}
+                        aria-label={it.hidden ? t("hien", { name }) : t("an", { name })} title={it.hidden ? t("dangAnBamDeHien") : t("anKhoiMenu")}
                         className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-slate-200/70 hover:text-slate-700">
                         {it.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                       </button>
                       {it.kind === "link" ? (
-                        <button type="button" onClick={() => removeItem(si, ii)} aria-label={`Xoá ${name}`} title="Xoá link"
+                        <button type="button" onClick={() => removeItem(si, ii)} aria-label={t("xoa", { name })} title={t("xoaLink")}
                           className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-red-50 hover:text-red-600">
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -238,7 +240,7 @@ export function MenuLayoutEditor({ value, onChange, compact = false }: {
                 );
               })}
               {drop?.type === "item" && drop.to.section === si && drop.to.index === section.items.length && indicator}
-              {section.items.length === 0 && <li className="px-2 py-1.5 text-[12px] text-slate-400">Kéo mục vào đây</li>}
+              {section.items.length === 0 && <li className="px-2 py-1.5 text-[12px] text-slate-400">{t("keoMucVaoDay")}</li>}
             </ul>
           </div>
           {si === value.length - 1 && drop?.type === "section" && drop.to === value.length && indicator}
@@ -247,25 +249,25 @@ export function MenuLayoutEditor({ value, onChange, compact = false }: {
 
       <button type="button" onClick={addSection}
         className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 py-1.5 text-[12px] font-medium text-slate-500 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-700">
-        <Plus className="h-3.5 w-3.5" /> Thêm nhóm
+        <Plus className="h-3.5 w-3.5" /> {t("themNhom")}
       </button>
 
       <form onSubmit={(e) => { e.preventDefault(); addLink(); }} className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/60 p-2">
-        <label htmlFor="menu-add-link" className="block text-[12px] font-medium text-slate-600">Thêm link</label>
-        <input id="menu-add-link" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Dán link trang QMS hoặc link ngoài…"
+        <label htmlFor="menu-add-link" className="block text-[12px] font-medium text-slate-600">{t("themLink")}</label>
+        <input id="menu-add-link" value={link} onChange={(e) => setLink(e.target.value)} placeholder={t("danLinkTrangQMSHoac")}
           className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-[13px] outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15" />
         <div className="flex items-center gap-1.5">
-          <label htmlFor="menu-add-target" className="sr-only">Thêm vào nhóm</label>
+          <label htmlFor="menu-add-target" className="sr-only">{t("themVaoNhom")}</label>
           <div className="min-w-0 flex-1">
             <CustomSelect id="menu-add-target" size="sm" value={value[targetIndex]?.id ?? ""} onChange={setTarget}
-              options={value.map((s) => ({ value: s.id, label: s.label || "(Nhóm không tiêu đề)" }))} />
+              options={value.map((s) => ({ value: s.id, label: s.label || t("nhomKhongTieuDe") }))} />
           </div>
           <button type="submit" disabled={!link.trim()}
             className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-blue-600 px-2.5 text-[12px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-            <Plus className="h-3.5 w-3.5" /> Thêm
+            <Plus className="h-3.5 w-3.5" /> {t("them")}
           </button>
         </div>
-        {!compact && <p className="text-[11px] text-slate-500">Mặc định link trong QMS mở ngay tại trang, link ngoài mở tab mới — đổi từng mục bằng nút ↗. Dán link trang có sẵn (vd /goals) sẽ bật lại mục đó thay vì thêm bản trùng.</p>}
+        {!compact && <p className="text-[11px] text-slate-500">{t("macDinhLinkTrongQMS")}</p>}
       </form>
     </div>
   );

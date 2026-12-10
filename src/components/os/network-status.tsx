@@ -6,7 +6,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw, WifiOff } from "lucide-react";
-import { NETWORK_ERROR_MESSAGE } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
 
 function subscribe(cb: () => void) {
   window.addEventListener("online", cb);
@@ -18,6 +18,7 @@ function subscribe(cb: () => void) {
 }
 
 export function NetworkStatus() {
+  const t = useTranslations("components.os.networkStatus");
   const router = useRouter();
   const online = useSyncExternalStore(subscribe, () => navigator.onLine, () => true);
   const [wasOffline, setWasOffline] = useState(false);
@@ -34,10 +35,10 @@ export function NetworkStatus() {
   return (
     <div role="alert" className="no-print flex shrink-0 items-center gap-3 bg-amber-50 px-4 py-2 text-[14px] text-amber-900 md:px-6">
       <WifiOff size={16} className="shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">{NETWORK_ERROR_MESSAGE}</span>
+      <span className="min-w-0 flex-1">{t("matKetNoi")}</span>
       <button type="button" onClick={() => router.refresh()} className="os-btn os-btn-secondary os-btn-sm shrink-0">
         <RefreshCw size={14} aria-hidden />
-        Thử lại
+        {t("thuLai")}
       </button>
     </div>
   );

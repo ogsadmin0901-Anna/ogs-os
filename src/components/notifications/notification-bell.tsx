@@ -11,6 +11,8 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { useRealtimeEvents } from "@/hooks/use-realtime-events";
 import type { RealtimeEvent } from "@/lib/realtime-events";
 import { DesktopNotifyQuickToggle } from "@/components/notifications/desktop-notify-quick-toggle";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 interface Notification {
   id: string;
@@ -38,6 +40,8 @@ const TYPE_ICON: Record<string, string> = {
 };
 
 export function NotificationBell() {
+  const locale = useAppLocale();
+  const t = useTranslations("components.notifications.notificationBell");
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(0);
@@ -90,7 +94,7 @@ export function NotificationBell() {
       setCount(0);
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không đánh dấu được — thử lại"));
+      toast.error(actionErrorMessage(err, t("khongDanhDauDuocThu")));
     }
   }
 
@@ -104,7 +108,7 @@ export function NotificationBell() {
     } catch (err) {
       setNotifications(prev);
       if (!notif.read) setCount((c) => c + 1);
-      toast.error(actionErrorMessage(err, "Không xoá được thông báo"));
+      toast.error(actionErrorMessage(err, t("khongXoaDuocThongBao")));
     }
   }
 
@@ -116,7 +120,7 @@ export function NotificationBell() {
       router.refresh();
     } catch (err) {
       setNotifications(prev);
-      toast.error(actionErrorMessage(err, "Không xoá được thông báo"));
+      toast.error(actionErrorMessage(err, t("khongXoaDuocThongBao")));
     }
   }
 
@@ -146,7 +150,7 @@ export function NotificationBell() {
     <div ref={ref} className="relative">
       <button
         onClick={handleOpen}
-        aria-label={count > 0 ? `Thông báo — ${count} chưa đọc` : "Thông báo"}
+        aria-label={count > 0 ? t("thongBaoChuaDoc", { count }) : t("thongBao")}
         aria-expanded={open}
         // Mockup V3 (OGS-71): nút vuông 32px viền mảnh trên thanh trên.
         className={`relative flex h-8 w-8 items-center justify-center rounded-md border border-[#E5EAE6] transition-colors hover:bg-slate-100 ${
@@ -167,14 +171,14 @@ export function NotificationBell() {
         <div className="absolute right-0 top-[calc(100%+8px)] z-50 w-[min(360px,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_40px_-8px_rgba(0,0,0,0.15)]">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-            <h3 className="text-[14px] font-semibold text-slate-900">Thông báo</h3>
+            <h3 className="text-[14px] font-semibold text-slate-900">{t("thongBao")}</h3>
             <div className="flex items-center gap-2">
               {count > 0 && (
                 <button
                   onClick={handleMarkAllRead}
                   className="text-[11px] font-medium text-blue-600 hover:text-blue-800"
                 >
-                  Đánh dấu đã đọc
+                  {t("danhDauDaDoc")}
                 </button>
               )}
               {notifications.some((n) => n.read) && (
@@ -182,7 +186,7 @@ export function NotificationBell() {
                   onClick={() => void handleDeleteRead()}
                   className="text-[11px] font-medium text-slate-500 hover:text-rose-700"
                 >
-                  Xoá đã đọc
+                  {t("xoaDaDoc")}
                 </button>
               )}
               <Link
@@ -190,7 +194,7 @@ export function NotificationBell() {
                 onClick={() => setOpen(false)}
                 className="text-[11px] font-medium text-slate-500 hover:text-slate-700"
               >
-                Xem tất cả
+                {t("xemTatCa")}
               </Link>
             </div>
           </div>
@@ -202,7 +206,7 @@ export function NotificationBell() {
                 <div className="h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
               </div>
             ) : notifications.length === 0 ? (
-              <div className="py-8 text-center text-[13px] text-slate-500">Chưa có thông báo</div>
+              <div className="py-8 text-center text-[13px] text-slate-500">{t("chuaCoThongBao")}</div>
             ) : (
               notifications.slice(0, 10).map((notif) => (
                 <div key={notif.id} className={`group relative ${!notif.read ? "bg-blue-50/30" : ""}`} data-notification={notif.id}>
@@ -220,17 +224,17 @@ export function NotificationBell() {
                       {notif.title}
                     </p>
                     <p className="mt-0.5 truncate text-[11px] text-slate-500">{notif.message}</p>
-                    <p className="mt-1 text-[10px] text-slate-400">{formatDate(notif.createdAt)}</p>
+                    <p className="mt-1 text-[10px] text-slate-400">{formatDate(notif.createdAt, locale)}</p>
                   </div>
                   {!notif.read && (
-                    <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-500" aria-label="Chưa đọc" role="img" />
+                    <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-500" aria-label={t("chuaDoc")} role="img" />
                   )}
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleDelete(notif)}
-                  aria-label={`Xoá thông báo: ${notif.title}`}
-                  title="Xoá"
+                  aria-label={t("xoaThongBao", { title: notif.title })}
+                  title={t("xoa")}
                   className="absolute right-2 top-2.5 flex h-6 w-6 items-center justify-center rounded-md text-slate-400 opacity-100 transition-opacity hover:bg-rose-50 hover:text-rose-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 sm:opacity-0 sm:group-hover:opacity-100"
                 >
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden>

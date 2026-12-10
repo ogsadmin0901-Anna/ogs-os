@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { OsTabs } from "@/components/os/os-ui";
-import { HubError, HubForbidden, HubI18nProvider, HubLanguageSwitch } from "@/components/company-hub/hub-ui";
+import { HubError, HubForbidden, HubI18nProvider } from "@/components/company-hub/hub-ui";
 import { InfoTab, MarketTab, TemplatesTab, TrainingTab } from "@/components/company-hub/hub-tabs";
 import { hubViewerOf } from "@/lib/company-hub/hub-access";
 import { getHubT } from "@/lib/company-hub/hub-locale";
@@ -12,7 +12,7 @@ import { requireAuth } from "@/lib/require-auth";
 // 08 · Company Hub (OGS-34 HUB-01..04): 4 tab trên URL (?tab=) — Company Info · Templates & SOP · Training & Reference · Market Update;
 // ô tìm ghi ?q=. Máy chủ kiểm companyHub.view TRƯỚC khi đọc gì, rồi chỉ trả bản ghi người xem được thấy (mức chia sẻ — bản Nội bộ cốt
 // lõi chỉ người có companyHub.core.view). Nút Thêm / Sửa / Xoá / Duyệt chỉ khi có companyHub.manage (action kiểm lại).
-// 5 trạng thái: tải (loading.tsx) · trống · lỗi (Thử lại) · có dữ liệu · không có quyền. Chữ VI / EN theo cookie ogs_locale.
+// 5 trạng thái: tải (loading.tsx) · trống · lỗi (Thử lại) · có dữ liệu · không có quyền. Chữ VI / EN theo lựa chọn chung của người dùng (OGS-73).
 
 type SearchParams = Promise<{ tab?: string; q?: string }>;
 
@@ -41,12 +41,7 @@ export default async function CompanyHubPage({ searchParams }: { searchParams: S
   return (
     <HubI18nProvider locale={locale}>
       <div className="min-w-0">
-        <div className="flex items-start gap-2">
-          <OsTabs tabs={tabs} active={tab} ariaLabel={t("tabsAria")} className="min-w-0 flex-1" />
-          <div className="flex h-10 shrink-0 items-center">
-            <HubLanguageSwitch />
-          </div>
-        </div>
+        <OsTabs tabs={tabs} active={tab} ariaLabel={t("tabsAria")} className="min-w-0" />
         {body}
       </div>
     </HubI18nProvider>

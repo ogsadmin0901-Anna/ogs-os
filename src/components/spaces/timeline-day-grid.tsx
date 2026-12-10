@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useMemo, type RefObject } from "react";
-import { VN_WEEKDAY_LONG, VN_WEEKDAY_SHORT } from "@/lib/calendar-time";
+import { weekdayShort, weekdayLong } from "@/lib/calendar-time";
 import { nextMonth, pctOf, type TimelineScale } from "@/lib/timeline-scale";
 import {
   monthEndDate,
@@ -14,6 +14,8 @@ import {
   type MonthKey,
 } from "@/lib/timeline-month";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Lưới Timeline khi xem theo TUẦN / THÁNG (cột ngày): header 2 tầng THÁNG / NGÀY, đường chia ngày (Thứ Hai đậm hơn,
 // đầu tháng đậm nhất), cột T7 + CN tô nhạt. Kèm dải tô tháng đang chọn (dùng cho mọi mức thu phóng).
@@ -83,11 +85,13 @@ interface TimelineDayHeaderProps {
 
 /** Header 2 tầng: THÁNG (nhãn dính trái) + NGÀY ("T2 / 19" khi xem tháng, "Thứ 2, 19/10" khi xem tuần). */
 export const TimelineDayHeader = memo(function TimelineDayHeader({ scale, leftW, zoom, activeMonth }: TimelineDayHeaderProps) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.spaces.timelineDayGrid");
   const days = useMemo(() => scaleDays(scale), [scale]);
   const today = new Date();
   return (
     <div className="grid border-b border-slate-200" style={{ gridTemplateColumns: `${leftW}px 1fr` }}>
-      <div className="sticky left-0 z-30 flex items-end border-r border-slate-200 bg-white px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Work</div>
+      <div className="sticky left-0 z-30 flex items-end border-r border-slate-200 bg-white px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("work")}</div>
       <div className="relative">
         <div className="relative h-6 border-b border-slate-100">
           {scale.months.map((m) => {
@@ -121,17 +125,17 @@ export const TimelineDayHeader = memo(function TimelineDayHeader({ scale, leftW,
             return (
               <div
                 key={d.getTime()}
-                title={`${VN_WEEKDAY_LONG[d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}${isToday ? " (hôm nay)" : ""}`}
+                title={`${weekdayLong(d.getDay(), locale)}, ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}${isToday ? t("homNay") : ""}`}
                 className={cn("absolute top-0 flex h-full flex-col items-center justify-center overflow-hidden leading-tight tabular-nums", tone)}
                 style={dayBox(d, scale)}
               >
                 {zoom === "week" ? (
                   <span className={cn("whitespace-nowrap text-[11px]", isToday ? "font-bold" : "font-semibold")}>
-                    {VN_WEEKDAY_LONG[d.getDay()]}, {d.getDate()}/{d.getMonth() + 1}
+                    {weekdayLong(d.getDay(), locale)}, {d.getDate()}/{d.getMonth() + 1}
                   </span>
                 ) : (
                   <>
-                    <span className="text-[10px] font-medium">{VN_WEEKDAY_SHORT[d.getDay()]}</span>
+                    <span className="text-[10px] font-medium">{weekdayShort(d.getDay(), locale)}</span>
                     <span className={cn("text-[11px] font-bold", isToday && "flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-0.5 text-white")}>{d.getDate()}</span>
                   </>
                 )}

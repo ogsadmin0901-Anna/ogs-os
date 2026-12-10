@@ -6,9 +6,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { PULL_REFRESH_EVENT, PULL_REFRESH_THRESHOLD, pullDistance } from "@/lib/app-shell/shell-ux-model";
 
 export function PullToRefresh() {
+  const t = useTranslations("components.os.pullToRefresh");
   const router = useRouter();
   const [dist, setDist] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -68,7 +70,7 @@ export function PullToRefresh() {
               className={busy ? "animate-spin" : undefined}
               style={busy ? undefined : { transform: `rotate(${(shown / PULL_REFRESH_THRESHOLD) * 270}deg)`, opacity: Math.min(1, shown / PULL_REFRESH_THRESHOLD) }}
             />
-            {busy && <span className="sr-only">Đang làm mới</span>}
+            {busy && <span className="sr-only">{t("dangLamMoi")}</span>}
           </span>
         </div>
       )}

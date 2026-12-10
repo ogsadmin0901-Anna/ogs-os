@@ -7,11 +7,13 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { FIELD_INPUT_CLASS } from "@/components/profile/profile-types";
 import { changePassword } from "@/actions/profile";
 import { actionErrorMessage } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
 
 const MIN_PASSWORD = 6;
 
 /** Thẻ "Đổi mật khẩu" của trang hồ sơ. */
 export function ChangePasswordCard() {
+  const t = useTranslations("components.profile.changePasswordCard");
   const id = useId();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -26,12 +28,12 @@ export function ChangePasswordCard() {
     setSaving(true);
     try {
       await changePassword({ currentPassword: current, newPassword: next });
-      toast.success("Đã đổi mật khẩu");
+      toast.success(t("daDoiMatKhau"));
       setCurrent("");
       setNext("");
       setConfirm("");
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không đổi được mật khẩu"));
+      toast.error(actionErrorMessage(err, t("khongDoiDuocMatKhau")));
     } finally {
       setSaving(false);
     }
@@ -41,30 +43,30 @@ export function ChangePasswordCard() {
   return (
     <section aria-labelledby={`${id}-title`} className="rounded-xl border border-slate-200/60 bg-white">
       <header className="border-b border-slate-100 px-5 py-3.5">
-        <h2 id={`${id}-title`} className="text-[13px] font-semibold text-slate-800">Đổi mật khẩu</h2>
-        <p className="mt-0.5 text-[12px] text-slate-500">Tối thiểu {MIN_PASSWORD} ký tự.</p>
+        <h2 id={`${id}-title`} className="text-[13px] font-semibold text-slate-800">{t("doiMatKhau")}</h2>
+        <p className="mt-0.5 text-[12px] text-slate-500">{t("toiThieuKyTu", { MIN_PASSWORD })}</p>
       </header>
       <form onSubmit={onSubmit} className="space-y-4 px-5 py-5">
         <div className="space-y-1.5">
-          <label htmlFor={`${id}-current`} className={label}>Mật khẩu hiện tại</label>
+          <label htmlFor={`${id}-current`} className={label}>{t("matKhauHienTai")}</label>
           <PasswordInput id={`${id}-current`} autoComplete="current-password" value={current}
             onChange={(e) => setCurrent(e.target.value)} className={FIELD_INPUT_CLASS} />
         </div>
         <div className="space-y-1.5">
-          <label htmlFor={`${id}-new`} className={label}>Mật khẩu mới</label>
+          <label htmlFor={`${id}-new`} className={label}>{t("matKhauMoi")}</label>
           <PasswordInput id={`${id}-new`} autoComplete="new-password" minLength={MIN_PASSWORD} value={next}
             onChange={(e) => setNext(e.target.value)} className={FIELD_INPUT_CLASS} />
         </div>
         <div className="space-y-1.5">
-          <label htmlFor={`${id}-confirm`} className={label}>Nhập lại mật khẩu mới</label>
+          <label htmlFor={`${id}-confirm`} className={label}>{t("nhapLaiMatKhauMoi")}</label>
           <PasswordInput id={`${id}-confirm`} autoComplete="new-password" value={confirm}
             onChange={(e) => setConfirm(e.target.value)} aria-invalid={mismatch || undefined}
             aria-describedby={mismatch ? `${id}-mismatch` : undefined} className={FIELD_INPUT_CLASS} />
-          {mismatch && <p id={`${id}-mismatch`} role="alert" className="text-[12px] text-red-600">Mật khẩu nhập lại không khớp</p>}
+          {mismatch && <p id={`${id}-mismatch`} role="alert" className="text-[12px] text-red-600">{t("matKhauNhapLaiKhong")}</p>}
         </div>
         <Button type="submit" size="sm" disabled={!canSubmit} aria-busy={saving || undefined}
           className="w-full bg-slate-900 text-white hover:bg-slate-800">
-          {saving ? "Đang đổi…" : "Đổi mật khẩu"}
+          {saving ? t("dangDoi") : t("doiMatKhau")}
         </Button>
       </form>
     </section>

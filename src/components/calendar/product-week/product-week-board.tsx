@@ -14,6 +14,7 @@ import { ProductWeekSummaryStrip } from "./product-week-summary";
 import { ProductWeekGantt } from "./product-week-gantt";
 import { EmptyState, ErrorCard, LoadingSkeleton } from "./product-week-ui";
 import { useProductWeek } from "./use-product-week";
+import { useTranslations } from "next-intl";
 
 // Calendar → tab "Theo sản phẩm" (owner 2026-10-27): tổng quan 1 sản phẩm trong 1 tuần — tiến độ chung (% TB, xong / quá
 // hạn) + 1 bảng duy nhất: nhóm theo người làm, mỗi việc 1 dòng (%, trạng thái, hạn) với lịch đã xếp theo 7 ngày. Bấm chip giờ xem / sửa; bấm chỗ trống trong ô ngày để tạo khối.
@@ -30,6 +31,7 @@ export interface ProductWeekBoardProps {
 }
 
 export function ProductWeekBoard({ initialView, initialError = null, initialProductId = null, initialWeekStart, initialPerson = null }: ProductWeekBoardProps) {
+  const t = useTranslations("components.calendar.productWeek.productWeekBoard");
   const [fallbackToday] = useState<Ymd>(() => initialView?.today ?? vnToday());
   const [chosenProduct, setChosenProduct] = useState<string | null>(initialView?.product?.id ?? initialProductId);
   const [weekStart, setWeekStart] = useState<Ymd>(initialView?.weekStart ?? initialWeekStart ?? calendarWeekStart(fallbackToday));
@@ -61,7 +63,7 @@ export function ProductWeekBoard({ initialView, initialError = null, initialProd
   const rows = useMemo(() => (shownView ? buildPersonRows(shownView) : []), [shownView]);
   const groups = useMemo(() => (shownView ? buildGanttGroups(shownView) : []), [shownView]);
   const events = useMemo(() => (shownView ? buildEventLines({ ...shownView, people }) : []), [shownView, people]);
-  const filtered = person === ALL_PEOPLE ? null : (people.find((p) => p.id === person) ?? { id: person, name: "Người đã chọn" });
+  const filtered = person === ALL_PEOPLE ? null : (people.find((p) => p.id === person) ?? { id: person, name: t("nguoiDaChon") });
   // Đang tải tuần / sản phẩm khác: vẫn hiện bản cũ (mờ) tới khi có số mới.
   const stale = !!view && (view.weekStart !== weekStart || (productId !== null && view.product?.id !== productId));
   const allProducts = view?.product?.id === ALL_PRODUCTS;
@@ -128,24 +130,25 @@ interface BoardBodyProps {
 }
 
 function BoardBody({ view, shown, rows, groups, events, today, filtered, onOpenBlock, onOpenItem, onCreate }: BoardBodyProps) {
+  const t = useTranslations("components.calendar.productWeek.productWeekBoard");
   if (view.products.length === 0) {
     return (
-      <EmptyState icon={<PackageOpen size={22} />} title="Chưa có sản phẩm nào">
-        Tạo sản phẩm và gắn việc vào sản phẩm để xem ai đang làm gì theo từng tuần.
+      <EmptyState icon={<PackageOpen size={22} />} title={t("chuaCoSanPhamNao")}>
+        {t("taoSanPhamVaGan")}
       </EmptyState>
     );
   }
   if (!view.product) {
     return (
-      <EmptyState icon={<PackageOpen size={22} />} title="Chọn một sản phẩm">
-        Chọn sản phẩm ở góc trên để xem công việc, người làm và tiến độ trong tuần.
+      <EmptyState icon={<PackageOpen size={22} />} title={t("chonMotSanPham")}>
+        {t("chonSanPhamOGoc")}
       </EmptyState>
     );
   }
   if (!hasWeekContent(view)) {
     return (
-      <EmptyState icon={<CalendarRange size={22} />} title="Tuần này sản phẩm chưa có việc nào">
-        Tuần này sản phẩm chưa có việc nào trong sprint — chỉ việc thuộc sprint của tuần mới hiện ở đây. Thử chuyển sang tuần khác.
+      <EmptyState icon={<CalendarRange size={22} />} title={t("tuanNaySanPhamChua")}>
+        {t("tuanNaySanPhamChua2")}
       </EmptyState>
     );
   }

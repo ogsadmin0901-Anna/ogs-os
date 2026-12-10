@@ -5,6 +5,7 @@ import { getDailyReport, listDailyReports } from "@/actions/work-week";
 import { actionErrorMessage } from "@/lib/action-error";
 import type { Ymd } from "@/lib/calendar-time";
 import type { DailyReport, DailyReportListItem } from "@/lib/work-week/types";
+import { useTranslations } from "next-intl";
 
 // Tải dữ liệu Daily Report. Kết quả gắn "khoá" (người + ngày + lần tải) → đổi ngày không hiện nhầm số của ngày cũ.
 
@@ -52,22 +53,24 @@ function useKeyedLoad<T>(key: string, enabled: boolean, load: () => Promise<T>, 
 
 /** Báo cáo ngày của 1 người (chưa nộp → bản tự tổng hợp). */
 export function useDailyReport(personId: string, date: Ymd, enabled = true) {
+  const t = useTranslations("components.calendar.workWeek.daily.useDailyReport");
   const { data, error, loading, reload, replace } = useKeyedLoad<DailyReport>(
     `${personId}|${date}`,
     enabled,
     () => getDailyReport({ person: personId, date }),
-    "Không tải được báo cáo ngày",
+    t("khongTaiDuocBaoCao"),
   );
   return { report: data, error, loading, reload, replace };
 }
 
 /** Báo cáo ngày của mọi người. `refreshKey` đổi → tải lại (sau khi tôi nộp). */
 export function useDailyReportList(date: Ymd, refreshKey: number) {
+  const t = useTranslations("components.calendar.workWeek.daily.useDailyReport");
   const { data, error, loading, reload } = useKeyedLoad<DailyReportListItem[]>(
     `${date}|${refreshKey}`,
     true,
     () => listDailyReports({ date }),
-    "Không tải được báo cáo của mọi người",
+    t("khongTaiDuocBaoCao2"),
   );
   return { items: data, error, loading, reload };
 }

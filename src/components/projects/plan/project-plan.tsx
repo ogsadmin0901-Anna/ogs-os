@@ -17,6 +17,7 @@ import { PlanListFilterBar } from "./plan-list-filter-bar";
 import { PlanReviewProvider } from "./plan-review-controls";
 import { SubtasksOpenContext } from "./task-row";
 import { LIST_VIEW, PLAN_VIEW_PARAM, type PlanView } from "./plan-view";
+import { useTranslations } from "next-intl";
 
 // Khối "Kế hoạch" của trang dự án, 2 cách xem (nhớ trên URL ?view=list):
 // - Timeline (mặc định): Timeline của space chỉ gồm các epic của dự án + việc con; tạo epic trên đó → epic tự vào dự án.
@@ -52,6 +53,7 @@ function useSubtasksOpen(): [boolean, () => void] {
 }
 
 function SubtasksButton({ open, onToggle, count }: { open: boolean; onToggle: () => void; count: number }) {
+  const tr = useTranslations("components.projects.plan.projectPlan");
   if (count === 0) return null;
   return (
     <button
@@ -65,7 +67,7 @@ function SubtasksButton({ open, onToggle, count }: { open: boolean; onToggle: ()
       )}
     >
       <ListTree size={14} aria-hidden />
-      {open ? "Ẩn việc con" : `Hiện việc con (${count})`}
+      {open ? tr("anViecCon") : tr("hienViecCon", { count })}
     </button>
   );
 }
@@ -74,12 +76,13 @@ const viewHref = (detail: ProjectDetail, view: PlanView) =>
   view === "list" ? `${projectHref(detail.spaceId, detail.id)}?${PLAN_VIEW_PARAM}=${LIST_VIEW}` : projectHref(detail.spaceId, detail.id);
 
 function ViewSwitch({ detail, view }: { detail: ProjectDetail; view: PlanView }) {
+  const tr = useTranslations("components.projects.plan.projectPlan");
   const options: { value: PlanView; label: string; icon: ReactNode }[] = [
-    { value: "timeline", label: "Timeline", icon: <ChartGantt size={14} aria-hidden /> },
-    { value: "list", label: "Danh sách", icon: <List size={14} aria-hidden /> },
+    { value: "timeline", label: tr("timeline"), icon: <ChartGantt size={14} aria-hidden /> },
+    { value: "list", label: tr("danhSach"), icon: <List size={14} aria-hidden /> },
   ];
   return (
-    <nav aria-label="Cách xem kế hoạch" className="inline-flex rounded-lg bg-slate-100 p-0.5">
+    <nav aria-label={tr("cachXemKeHoach")} className="inline-flex rounded-lg bg-slate-100 p-0.5">
       {options.map((o) => {
         const on = o.value === view;
         return (
@@ -105,14 +108,14 @@ function ViewSwitch({ detail, view }: { detail: ProjectDetail; view: PlanView })
 }
 
 function PlanSummary({ detail }: { detail: ProjectDetail }) {
+  const tr = useTranslations("components.projects.plan.projectPlan");
   const epics = detail.groups.length;
   return (
     <p className="mt-0.5 text-[13px] text-slate-600">
-      {epics === 0 ? "Chưa có epic nào" : `${epics} epic`}
+      {epics === 0 ? tr("chuaCoEpicNao") : tr("epic", { epics })}
       {detail.taskTotal > 0 && (
         <span className="tabular-nums">
-          {" "}
-          · {detail.taskDone}/{detail.taskTotal} việc xong
+          {tr("viecXong", { taskDone: detail.taskDone, taskTotal: detail.taskTotal })}
         </span>
       )}
     </p>
@@ -120,12 +123,13 @@ function PlanSummary({ detail }: { detail: ProjectDetail }) {
 }
 
 function EmptyList({ detail }: { detail: ProjectDetail }) {
+  const tr = useTranslations("components.projects.plan.projectPlan");
   return (
     <div data-plan-empty className="space-y-3 p-4 sm:p-5">
       <p className="text-[13px] leading-relaxed text-slate-600">
         {detail.canEdit
-          ? "Dự án chưa có epic nào. Tạo epic để chia việc theo từng phần (vd Chuẩn bị, Triển khai, Tổng kết), rồi thêm việc vào từng epic."
-          : "Dự án chưa có epic nào."}
+          ? tr("duAnChuaCoEpic")
+          : tr("duAnChuaCoEpic2")}
       </p>
       {detail.canEdit && <GroupAdd detail={detail} primary />}
     </div>
@@ -133,6 +137,7 @@ function EmptyList({ detail }: { detail: ProjectDetail }) {
 }
 
 function ListView({ detail, today, filter }: { detail: ProjectDetail; today: Ymd; filter: PlanListFilter }) {
+  const tr = useTranslations("components.projects.plan.projectPlan");
   const [subtasksOpen, toggleSubtasks] = useSubtasksOpen();
   if (detail.groups.length === 0) {
     return (
@@ -158,7 +163,7 @@ function ListView({ detail, today, filter }: { detail: ProjectDetail; today: Ymd
             </div>
             {groups.length === 0 && (
               <p data-plan-filter-empty className="rounded-xl border border-dashed border-slate-300 px-4 py-3 text-[13px] text-slate-600">
-                Không có epic hay việc nào khớp bộ lọc.
+                {tr("khongCoEpicHayViec")}
               </p>
             )}
             {groups.map((g, i) => (
@@ -188,12 +193,13 @@ export function ProjectPlan({
   /** Timeline của dự án (server dựng sẵn, chỉ khi view = "timeline"). */
   timeline: ReactNode;
 }) {
+  const tr = useTranslations("components.projects.plan.projectPlan");
   return (
     <section data-project-plan={view} aria-labelledby="project-plan-title" className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h3 id="project-plan-title" className={BLOCK_TITLE}>
-            Kế hoạch
+            {tr("keHoach")}
           </h3>
           <PlanSummary detail={detail} />
         </div>
@@ -209,8 +215,8 @@ export function ProjectPlan({
           {detail.groups.length === 0 && (
             <p data-plan-empty className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 text-[13px] leading-relaxed text-slate-600">
               {detail.canEdit
-                ? "Dự án chưa có epic nào. Tạo epic ngay trên timeline dưới đây, hoặc bấm “Thêm epic có sẵn” để lấy epic đang có trong space — epic vẫn hiện ở Timeline chung."
-                : "Dự án chưa có epic nào."}
+                ? tr("duAnChuaCoEpic3")
+                : tr("duAnChuaCoEpic2")}
             </p>
           )}
           <div data-project-timeline className="min-w-0">

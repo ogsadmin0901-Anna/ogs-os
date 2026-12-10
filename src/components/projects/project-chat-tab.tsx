@@ -795,7 +795,7 @@ function ExternalLinkForm({
           inputMode="url"
           value={url}
           onChange={(e) => onUrlChange(e.target.value)}
-          placeholder="https://zalo.me/g/…"
+          placeholder="https://zalo.me/g/…" // i18n-ignore — link mẫu, không dịch
           maxLength={EXTERNAL_URL_MAX + 20}
           aria-invalid={error === t("errors.urlInvalid") ? true : undefined}
           className={cn(INPUT, "mt-1.5")}

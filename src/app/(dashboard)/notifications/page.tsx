@@ -1,14 +1,16 @@
 import { getNotifications } from "@/actions/notifications";
 import { NotificationList } from "@/components/notifications/notification-list";
+import { getTranslations } from "next-intl/server";
 
 export default async function NotificationsPage() {
+  const t = await getTranslations("app.dashboard.notifications.page");
   const notifications = await getNotifications();
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 animate-fade-in">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Thông báo</h1>
-        <p className="mt-1 text-[14px] text-slate-500">Mọi thông báo của bạn</p>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t("thongBao")}</h1>
+        <p className="mt-1 text-[14px] text-slate-500">{t("moiThongBaoCuaBan")}</p>
       </div>
       <NotificationList notifications={notifications} />
     </div>

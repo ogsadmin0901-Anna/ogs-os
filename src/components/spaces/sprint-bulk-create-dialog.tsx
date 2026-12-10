@@ -7,7 +7,10 @@ import { toast } from "sonner";
 import { bulkCreateSprints } from "@/actions/sprints";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { toastActionError } from "@/lib/toast-helpers";
-import { dayOfWeek, formatDayMonth, VN_WEEKDAY_LONG, VN_WEEKDAY_SHORT, vnToday, type Ymd } from "@/lib/calendar-time";
+import { dayOfWeek, vnToday, type Ymd } from "@/lib/calendar-time";
+import { weekdayName, type BoundFormat } from "@/lib/locale-format";
+import { useFormat } from "@/components/i18n/use-format";
+import { useTranslations } from "next-intl";
 import type { SprintLike } from "@/lib/sprint-naming";
 import {
   BULK_SPRINT_MAX,
@@ -54,11 +57,17 @@ const EVERY_WEEKS = Array.from({ length: MAX_EVERY_WEEKS }, (_, i) => i + 1);
 const LABEL = "text-[12px] font-medium text-slate-500";
 const CONTROL = "h-8 rounded-md border border-slate-200 bg-white px-2 text-[13px] text-slate-700 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100";
 
-const rangeLabel = (start: Ymd, end: Ymd) =>
-  `${VN_WEEKDAY_SHORT[dayOfWeek(start)]} ${formatDayMonth(start)} → ${VN_WEEKDAY_SHORT[dayOfWeek(end)]} ${formatDayMonth(end)}`;
+/** Cú pháp mẫu tên sprint (lib/sprint-plan.ts đọc đúng các chữ này) — giữ nguyên ở mọi ngôn ngữ. */
+const PATTERN_TOKENS = ["{tháng}", "{số}", "{năm}", "{quý}"]; // i18n-ignore
+
+/** "T2 09/12 → CN 15/12" (VI) · "Mon Dec 9 → Sun Dec 15" (EN). */
+const rangeLabel = (start: Ymd, end: Ymd, fmt: BoundFormat) =>
+  `${weekdayName(dayOfWeek(start), fmt.locale)} ${fmt.dayMonth(start)} → ${weekdayName(dayOfWeek(end), fmt.locale)} ${fmt.dayMonth(end)}`;
 
 /** Hộp "Tạo sprint hàng loạt": chọn tháng / quý + nhịp + mẫu tên → xem trước, sửa tên / bỏ chọn từng dòng → tạo. */
 export function SprintBulkCreateDialog({ spaceId, sprints, onClose, onCreated }: SprintBulkCreateDialogProps) {
+  const tr = useTranslations("components.spaces.sprintBulkCreateDialog");
+  const fmt = useFormat();
   // Mặc định chốt lúc mở (nhịp + kỳ theo sprint cuối, xem lib/sprint-plan.ts).
   const [defaults] = useState(() => defaultPlanSettings(sprints, vnToday()));
   const [form, setForm] = useState<BulkForm>(() => ({
@@ -125,10 +134,10 @@ export function SprintBulkCreateDialog({ spaceId, sprints, onClose, onCreated }:
         spaceId,
         sprints: selected.map((r) => ({ name: r.name.trim(), startDate: r.startDate, endDate: r.endDate })),
       });
-      toast.success(`Đã tạo ${count} sprint`);
+      toast.success(tr("createdN", { count }));
       onCreated();
     } catch (err) {
-      toastActionError(err, "Không tạo được sprint");
+      toastActionError(err, tr("createFailed"));
     } finally {
       setBusy(false);
     }
@@ -143,8 +152,8 @@ export function SprintBulkCreateDialog({ spaceId, sprints, onClose, onCreated }:
         className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-xl border border-slate-200 bg-white shadow-2xl">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
-            <h2 id={titleId} className="text-[15px] font-semibold text-slate-900">Tạo sprint hàng loạt</h2>
-            <button type="button" onClick={onClose} disabled={busy} aria-label="Đóng"
+            <h2 id={titleId} className="text-[15px] font-semibold text-slate-900">{tr("title")}</h2>
+            <button type="button" onClick={onClose} disabled={busy} aria-label={tr("close")}
               className="flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
               <X size={16} strokeWidth={2} />
             </button>
@@ -154,28 +163,28 @@ export function SprintBulkCreateDialog({ spaceId, sprints, onClose, onCreated }:
             {/* Kỳ: tháng / quý + năm */}
             <div className="flex flex-wrap items-end gap-3">
               <div className="space-y-1">
-                <span className={`block ${LABEL}`}>Theo</span>
-                <div role="group" aria-label="Tạo theo" className="flex h-8 rounded-md border border-slate-200 p-0.5">
+                <span className={`block ${LABEL}`}>{tr("by")}</span>
+                <div role="group" aria-label={tr("createBy")} className="flex h-8 rounded-md border border-slate-200 p-0.5">
                   {(["month", "quarter"] as const).map((kind) => (
                     <button key={kind} type="button" aria-pressed={form.kind === kind} onClick={() => update({ kind })}
                       className={`rounded px-3 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${form.kind === kind ? "bg-blue-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}>
-                      {kind === "month" ? "Tháng" : "Quý"}
+                      {kind === "month" ? tr("month") : tr("quarter")}
                     </button>
                   ))}
                 </div>
               </div>
               <label className="space-y-1">
-                <span className={`block ${LABEL}`}>{form.kind === "month" ? "Tháng" : "Quý"}</span>
+                <span className={`block ${LABEL}`}>{form.kind === "month" ? tr("month") : tr("quarter")}</span>
                 {form.kind === "month" ? (
-                  <CustomSelect size="sm" aria-label="Tháng" value={String(form.month)} onChange={(v) => update({ month: Number(v) })}
-                    options={MONTHS.map((m) => ({ value: String(m), label: `Tháng ${m}` }))} />
+                  <CustomSelect size="sm" aria-label={tr("month")} value={String(form.month)} onChange={(v) => update({ month: Number(v) })}
+                    options={MONTHS.map((m) => ({ value: String(m), label: tr("monthN", { m }) }))} />
                 ) : (
-                  <CustomSelect size="sm" aria-label="Quý" value={String(form.quarter)} onChange={(v) => update({ quarter: Number(v) })}
-                    options={QUARTERS.map((q) => ({ value: String(q), label: `Quý ${q} (T${q * 3 - 2}–T${q * 3})` }))} />
+                  <CustomSelect size="sm" aria-label={tr("quarter")} value={String(form.quarter)} onChange={(v) => update({ quarter: Number(v) })}
+                    options={QUARTERS.map((q) => ({ value: String(q), label: tr("quarterN", { q, from: q * 3 - 2, to: q * 3 }) }))} />
                 )}
               </label>
               <label className="space-y-1">
-                <span className={`block ${LABEL}`}>Năm</span>
+                <span className={`block ${LABEL}`}>{tr("year")}</span>
                 <input type="number" inputMode="numeric" min={2000} max={2100} value={form.year}
                   onChange={(e) => update({ year: e.target.value })} className={`${CONTROL} w-24 tabular-nums`} />
               </label>
@@ -184,38 +193,40 @@ export function SprintBulkCreateDialog({ spaceId, sprints, onClose, onCreated }:
             {/* Nhịp sprint */}
             <div className="flex flex-wrap items-end gap-3">
               <label className="space-y-1">
-                <span className={`block ${LABEL}`}>Bắt đầu vào</span>
-                <CustomSelect size="sm" aria-label="Bắt đầu vào" value={String(form.weekday)} onChange={(v) => update({ weekday: Number(v) })}
-                  options={WEEKDAY_ORDER.map((d) => ({ value: String(d), label: VN_WEEKDAY_LONG[d] }))} />
+                <span className={`block ${LABEL}`}>{tr("startsOn")}</span>
+                <CustomSelect size="sm" aria-label={tr("startsOn")} value={String(form.weekday)} onChange={(v) => update({ weekday: Number(v) })}
+                  options={WEEKDAY_ORDER.map((d) => ({ value: String(d), label: weekdayName(d, fmt.locale, true) }))} />
               </label>
               <label className="space-y-1">
-                <span className={`block ${LABEL}`}>Dài (ngày)</span>
+                <span className={`block ${LABEL}`}>{tr("lengthDays")}</span>
                 <input type="number" inputMode="numeric" min={1} max={maxLength} value={form.lengthDays}
                   onChange={(e) => update({ lengthDays: e.target.value })}
                   onBlur={() => { if (form.lengthDays !== String(cadence.lengthDays)) update({ lengthDays: String(cadence.lengthDays) }); }}
                   className={`${CONTROL} w-20 tabular-nums`} />
               </label>
               <label className="space-y-1">
-                <span className={`block ${LABEL}`}>Lặp lại</span>
-                <CustomSelect size="sm" aria-label="Lặp lại" value={String(form.everyWeeks)}
+                <span className={`block ${LABEL}`}>{tr("repeat")}</span>
+                <CustomSelect size="sm" aria-label={tr("repeat")} value={String(form.everyWeeks)}
                   onChange={(v) => {
                     const everyWeeks = Number(v);
                     update({ everyWeeks, lengthDays: String(Math.min(cadence.lengthDays, everyWeeks * 7)) });
                   }}
-                  options={EVERY_WEEKS.map((w) => ({ value: String(w), label: `Mỗi ${w} tuần` }))} />
+                  options={EVERY_WEEKS.map((w) => ({ value: String(w), label: tr("everyNWeeks", { w }) }))} />
               </label>
             </div>
 
             <div className="space-y-1">
               <label className="block space-y-1">
-                <span className={`block ${LABEL}`}>Mẫu tên</span>
+                <span className={`block ${LABEL}`}>{tr("namePattern")}</span>
                 <input value={form.pattern} maxLength={100} onChange={(e) => update({ pattern: e.target.value })}
                   aria-describedby={patternHintId} className={`${CONTROL} w-full`} />
               </label>
               <p id={patternHintId} className="text-[12px] text-slate-500">
-                Dùng <code className="font-mono text-[11px] text-slate-600">{"{tháng}"}</code> <code className="font-mono text-[11px] text-slate-600">{"{số}"}</code>{" "}
-                <code className="font-mono text-[11px] text-slate-600">{"{năm}"}</code> <code className="font-mono text-[11px] text-slate-600">{"{quý}"}</code>.
-                Sprint thuộc tháng chứa ngày giữa của nó; số đánh lại từ 1 mỗi tháng.
+                {tr("patternUse")}{" "}
+                {PATTERN_TOKENS.map((tok, i) => (
+                  <span key={tok}>{i > 0 && " "}<code className="font-mono text-[11px] text-slate-600">{tok}</code></span>
+                ))}
+                . {tr("patternRule")}
               </p>
             </div>
 
@@ -226,18 +237,18 @@ export function SprintBulkCreateDialog({ spaceId, sprints, onClose, onCreated }:
 
           <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-3">
             <span className={`text-[12px] ${tooMany || hasEmptyName ? "text-red-600" : "text-slate-500"}`}>
-              {tooMany ? `Tối đa ${BULK_SPRINT_MAX} sprint mỗi lần`
-                : hasEmptyName ? "Có sprint chưa đặt tên"
-                : `Đã chọn ${selected.length}/${rows.length}`}
+              {tooMany ? tr("tooMany", { max: BULK_SPRINT_MAX })
+                : hasEmptyName ? tr("emptyName")
+                : tr("selectedOf", { n: selected.length, total: rows.length })}
             </span>
             <div className="flex items-center gap-2">
               <button type="button" onClick={onClose} disabled={busy}
                 className="h-8 rounded-md border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50">
-                Huỷ
+                {tr("cancel")}
               </button>
               <button type="submit" disabled={!canSubmit}
                 className="h-8 rounded-md bg-blue-600 px-3 text-[13px] font-semibold text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50">
-                {busy ? "Đang tạo…" : `Tạo ${selected.length} sprint`}
+                {busy ? tr("creating") : tr("createN", { count: selected.length })}
               </button>
             </div>
           </div>
@@ -257,35 +268,37 @@ interface BulkPreviewProps {
 
 /** Danh sách xem trước, nhóm theo tháng; dòng trùng / trước sprint cuối có nhãn và mặc định không chọn. */
 function BulkPreview({ rows, periodValid, onToggle, onRename }: BulkPreviewProps) {
-  if (!periodValid) return <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-[13px] text-slate-500">Năm không hợp lệ (2000–2100).</p>;
-  if (rows.length === 0) return <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-[13px] text-slate-500">Không có sprint nào trong kỳ này.</p>;
+  const tr = useTranslations("components.spaces.sprintBulkCreateDialog");
+  const fmt = useFormat();
+  if (!periodValid) return <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-[13px] text-slate-500">{tr("invalidYear")}</p>;
+  if (rows.length === 0) return <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-[13px] text-slate-500">{tr("noSprints")}</p>;
 
   return (
-    <section aria-label="Xem trước" className="space-y-1">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Xem trước</h3>
+    <section aria-label={tr("preview")} className="space-y-1">
+      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{tr("preview")}</h3>
       <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
         {rows.map((row) => (
           <li key={row.startDate}>
             {row.seq === 1 && (
-              <div className="bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-500">Tháng {row.month}/{row.year}</div>
+              <div className="bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-500">{fmt.monthYear(`${row.year}-${String(row.month).padStart(2, "0")}-15`, true)}</div>
             )}
             <div className={`grid grid-cols-[auto_minmax(0,1fr)_8rem] items-center gap-x-2 gap-y-1 px-3 py-1.5 ${row.checked ? "" : "bg-slate-50/60"}`}>
               <input type="checkbox" checked={row.checked} onChange={(e) => onToggle(row.startDate, e.target.checked)}
-                aria-label={`Chọn sprint ${row.name || rangeLabel(row.startDate, row.endDate)}`}
+                aria-label={tr("selectSprint", { name: row.name || rangeLabel(row.startDate, row.endDate, fmt) })}
                 className="h-4 w-4 accent-blue-600" />
               <input value={row.name} maxLength={100} onChange={(e) => onRename(row.startDate, e.target.value)}
-                aria-label={`Tên sprint ${rangeLabel(row.startDate, row.endDate)}`}
+                aria-label={tr("sprintName", { range: rangeLabel(row.startDate, row.endDate, fmt) })}
                 className={`h-7 w-full rounded-md border px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-blue-100 ${row.checked && !row.name.trim() ? "border-red-300" : "border-slate-200 focus:border-blue-400"} ${row.checked ? "text-slate-800" : "text-slate-500"}`} />
-              <span className="whitespace-nowrap text-[12px] tabular-nums text-slate-500">{rangeLabel(row.startDate, row.endDate)}</span>
+              <span className="whitespace-nowrap text-[12px] tabular-nums text-slate-500">{rangeLabel(row.startDate, row.endDate, fmt)}</span>
               {(row.overlapWith || row.beforeLatest) && (
                 <span className="col-span-2 col-start-2 flex min-w-0">
                   {row.overlapWith ? (
-                    <span title="Trùng ngày với sprint đã có" className="truncate rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
-                      Trùng “{row.overlapWith}”
+                    <span title={tr("overlapHint")} className="truncate rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+                      {tr("overlap", { name: row.overlapWith })}
                     </span>
                   ) : (
-                    <span title="Nằm trước sprint cuối đã có" className="rounded-full border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                      Trước sprint cuối
+                    <span title={tr("beforeLatestHint")} className="rounded-full border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                      {tr("beforeLatest")}
                     </span>
                   )}
                 </span>

@@ -4,6 +4,7 @@
 // Kanban và Bản đồ — 2 kiểu còn lại đổi ngay trên trình duyệt, không nạp lại trang.
 import { List, Sheet } from "lucide-react";
 import { customerPageViews, type CustomerPageView } from "@/lib/crm/customer-profile";
+import { useTranslations } from "next-intl";
 
 const VIEW_ICON = { list: List, sheet: Sheet } as const;
 
@@ -13,11 +14,12 @@ export function CustomerViewSwitch({ active, hasSheet, onChange }: {
   hasSheet: boolean;
   onChange: (view: CustomerPageView) => void;
 }) {
+  const t = useTranslations("components.crm.customerPageTabs");
   const views = customerPageViews({ hasSheet });
   if (views.length < 2) return null;
 
   return (
-    <div role="group" aria-label="Kiểu xem" className="inline-flex h-7 items-center rounded-md border border-slate-200 bg-white p-0.5">
+    <div role="group" aria-label={t("kieuXem")} className="inline-flex h-7 items-center rounded-md border border-slate-200 bg-white p-0.5">
       {views.map(({ value, label }) => {
         const on = value === active;
         const Icon = VIEW_ICON[value];

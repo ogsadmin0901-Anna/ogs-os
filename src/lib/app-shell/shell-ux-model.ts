@@ -50,15 +50,15 @@ export interface KeyLike {
   altKey: boolean;
 }
 
-/** Bảng phím tắt (phím "?") — cùng thứ tự hiển thị. */
-export const SHORTCUT_HELP: readonly { keys: readonly string[]; label: string }[] = [
-  { keys: ["/"], label: "Mở ô tìm kiếm" },
-  { keys: ["Ctrl", "K"], label: "Mở ô tìm kiếm (Mac: ⌘ K)" },
-  { keys: ["C"], label: "Tạo nhanh khách, deal hoặc việc" },
-  { keys: ["↑", "↓"], label: "Chọn dòng trước / sau trong bảng" },
-  { keys: ["Enter"], label: "Mở dòng đang chọn" },
-  { keys: ["Esc"], label: "Đóng panel chi tiết / hộp đang mở" },
-  { keys: ["?"], label: "Mở bảng phím tắt này" },
+/** Bảng phím tắt (phím "?") — cùng thứ tự hiển thị. Chữ: messages components.os.keyboardShortcuts.help.<labelKey> (OGS-73). */
+export const SHORTCUT_HELP: readonly { keys: readonly string[]; labelKey: string }[] = [
+  { keys: ["/"], labelKey: "search" },
+  { keys: ["Ctrl", "K"], labelKey: "searchCtrlK" },
+  { keys: ["C"], labelKey: "quickCreate" },
+  { keys: ["↑", "↓"], labelKey: "rowPrevNext" },
+  { keys: ["Enter"], labelKey: "openRow" },
+  { keys: ["Esc"], labelKey: "close" },
+  { keys: ["?"], labelKey: "help" },
 ];
 
 /** Phím tắt toàn app. `typing` = con trỏ đang ở ô nhập → không bắt phím nào (kể cả Ctrl K — ô soạn thảo dùng để chèn link). */

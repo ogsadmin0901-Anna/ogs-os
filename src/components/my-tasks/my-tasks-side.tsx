@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type { AppLocale } from "@/i18n/locale";
 import Link from "next/link";
 import { Bell, CalendarClock, CalendarDays } from "lucide-react";
 import { formatDayMonth, formatMinutes, vnMinuteOfDay, vnYmd, type Ymd } from "@/lib/calendar-time";
@@ -9,6 +10,8 @@ import { isAbsoluteUrl } from "@/lib/utils";
 import { deadlineText } from "./my-work-format";
 import { entryKey } from "./my-work-cards-model";
 import type { MyTasksLoad } from "./my-tasks-header";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Cột phải của tab My Tasks (OGS-56): Lịch hôm nay (Calendar của tôi) · Hạn 7 ngày tới (từ danh sách việc đang xem) · Thông báo mới
 // (chưa đọc — nguồn của chuông). Khối rỗng → 1 câu hướng dẫn; khối lỗi → câu báo lỗi riêng khối đó.
@@ -30,32 +33,36 @@ function Block({ title, icon, action, children }: { title: string; icon: ReactNo
 }
 
 const Hint = ({ children }: { children: ReactNode }) => <p className="py-1 text-[12px] leading-relaxed text-slate-500">{children}</p>;
-const Failed = ({ what }: { what: string }) => (
+const Failed = ({ what }: { what: string }) => {
+  const t = useTranslations("components.myTasks.myTasksSide");
+  return (
   <p role="alert" className="py-1 text-[12px] text-red-600">
-    Không tải được {what}. Hãy tải lại trang sau ít phút.
+    {t("khongTaiDuocHayTai", { what })}
   </p>
 );
+};
 
 const hm = (iso: string) => formatMinutes(vnMinuteOfDay(new Date(iso)));
 
 function TodayEvents({ events, today }: { events: MyWorkSide["events"]; today: Ymd }) {
+  const t = useTranslations("components.myTasks.myTasksSide");
   const calendarLink = (
     <Link href={`/calendar?date=${today}`} className={LINK_CLASS}>
-      Mở lịch
+      {t("moLich")}
     </Link>
   );
   return (
-    <Block title="Lịch hôm nay" icon={<CalendarDays size={14} aria-hidden className="text-blue-500" />} action={calendarLink}>
+    <Block title={t("lichHomNay")} icon={<CalendarDays size={14} aria-hidden className="text-blue-500" />} action={calendarLink}>
       {events === null ? (
-        <Failed what="lịch hôm nay" />
+        <Failed what={t("lichHomNay2")} />
       ) : events.length === 0 ? (
-        <Hint>Hôm nay bạn chưa có lịch nào. Mở Calendar để xếp giờ làm việc hoặc tạo cuộc họp.</Hint>
+        <Hint>{t("homNayBanChuaCo")}</Hint>
       ) : (
         <ul className="space-y-1.5">
           {events.map((event) => (
             <li key={event.id} className="flex min-w-0 items-baseline gap-2 text-[12px]">
               <span className="w-[76px] shrink-0 tabular-nums text-slate-500">
-                {vnYmd(new Date(event.startAt)) === today ? hm(event.startAt) : "Từ hôm qua"}–{hm(event.endAt)}
+                {vnYmd(new Date(event.startAt)) === today ? hm(event.startAt) : t("tuHomQua")}–{hm(event.endAt)}
               </span>
               <span className="min-w-0 truncate text-slate-800" title={event.title}>
                 {event.title}
@@ -69,17 +76,20 @@ function TodayEvents({ events, today }: { events: MyWorkSide["events"]; today: Y
 }
 
 function UpcomingDeadlines({ entries, today, onOpen }: { entries: readonly MyWorkEntry[]; today: Ymd; onOpen: (entry: MyWorkEntry) => void }) {
+  const locale = useAppLocale();
+  const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
+  const t = useTranslations("components.myTasks.myTasksSide");
   const shown = entries.slice(0, UPCOMING_LIMIT);
   return (
-    <Block title="Hạn trong 7 ngày tới" icon={<CalendarClock size={14} aria-hidden className="text-amber-600" />}>
+    <Block title={t("hanTrong7NgayToi")} icon={<CalendarClock size={14} aria-hidden className="text-amber-600" />}>
       {entries.length === 0 ? (
-        <Hint>Không có việc nào đến hạn trong 7 ngày tới. Đặt hạn cho việc để theo dõi ở đây.</Hint>
+        <Hint>{t("khongCoViecNaoDen")}</Hint>
       ) : (
         <ul className="space-y-1.5">
           {shown.map((entry) => (
             <li key={entryKey(entry)} className="flex min-w-0 items-baseline gap-2 text-[12px]">
               <span className={`w-[64px] shrink-0 tabular-nums ${entry.deadline === today ? "font-semibold text-amber-700" : "text-slate-500"}`}>
-                {entry.deadline ? deadlineText(entry.deadline, today) : ""}
+                {entry.deadline ? deadlineText(tMyWorkFormat, entry.deadline, today, locale) : ""}
               </span>
               <button
                 type="button"
@@ -92,37 +102,39 @@ function UpcomingDeadlines({ entries, today, onOpen }: { entries: readonly MyWor
               </button>
             </li>
           ))}
-          {entries.length > shown.length && <li className="text-[12px] text-slate-500">và {entries.length - shown.length} việc khác</li>}
+          {entries.length > shown.length && <li className="text-[12px] text-slate-500">{t("vaViecKhac", { value: entries.length - shown.length })}</li>}
         </ul>
       )}
     </Block>
   );
 }
 
-function noticeTime(iso: string, today: Ymd): string {
+function noticeTime(iso: string, today: Ymd, locale: AppLocale): string {
   const instant = new Date(iso);
   const day = vnYmd(instant);
-  return day === today ? formatMinutes(vnMinuteOfDay(instant)) : formatDayMonth(day);
+  return day === today ? formatMinutes(vnMinuteOfDay(instant)) : formatDayMonth(day, locale);
 }
 
 function Notices({ notices, today }: { notices: MyWorkSide["notices"]; today: Ymd }) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.myTasks.myTasksSide");
   const allLink = (
     <Link href="/notifications" className={LINK_CLASS}>
-      Xem tất cả
+      {t("xemTatCa")}
     </Link>
   );
   return (
-    <Block title="Thông báo mới" icon={<Bell size={14} aria-hidden className="text-violet-500" />} action={allLink}>
+    <Block title={t("thongBaoMoi")} icon={<Bell size={14} aria-hidden className="text-violet-500" />} action={allLink}>
       {notices === null ? (
-        <Failed what="thông báo" />
+        <Failed what={t("thongBao")} />
       ) : notices.length === 0 ? (
-        <Hint>Bạn đã đọc hết thông báo. Thông báo mới (được giao việc, nhắc tên, chờ duyệt…) sẽ hiện ở đây.</Hint>
+        <Hint>{t("banDaDocHetThong")}</Hint>
       ) : (
         <ul className="space-y-1.5">
           {notices.map((notice) => {
             const body = (
               <>
-                <span className="w-[40px] shrink-0 tabular-nums text-slate-500">{noticeTime(notice.createdAt, today)}</span>
+                <span className="w-[40px] shrink-0 tabular-nums text-slate-500">{noticeTime(notice.createdAt, today, locale)}</span>
                 <span className="min-w-0 truncate text-slate-800" title={notice.title}>
                   {notice.title}
                 </span>
@@ -162,15 +174,16 @@ interface SideProps {
 }
 
 export function MyTasksSide({ side, today, upcoming, load, onOpen }: SideProps) {
+  const t = useTranslations("components.myTasks.myTasksSide");
   return (
-    <aside aria-label="Hôm nay của bạn" className="space-y-3">
+    <aside aria-label={t("homNayCuaBan")} className="space-y-3">
       <TodayEvents events={side.events} today={today} />
       {load === "error" ? (
-        <Block title="Hạn trong 7 ngày tới" icon={<CalendarClock size={14} aria-hidden className="text-amber-600" />}>
-          <Hint>Chưa tải được danh sách việc — bấm “Thử lại” ở danh sách.</Hint>
+        <Block title={t("hanTrong7NgayToi")} icon={<CalendarClock size={14} aria-hidden className="text-amber-600" />}>
+          <Hint>{t("chuaTaiDuocDanhSach")}</Hint>
         </Block>
       ) : load === "loading" ? (
-        <Block title="Hạn trong 7 ngày tới" icon={<CalendarClock size={14} aria-hidden className="text-amber-600" />}>
+        <Block title={t("hanTrong7NgayToi")} icon={<CalendarClock size={14} aria-hidden className="text-amber-600" />}>
           <div aria-busy="true" className="space-y-2 py-1">
             <div className="h-3 w-3/4 animate-pulse rounded bg-slate-100" />
             <div className="h-3 w-1/2 animate-pulse rounded bg-slate-100" />

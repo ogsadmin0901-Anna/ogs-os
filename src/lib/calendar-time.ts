@@ -3,6 +3,7 @@
 // không lệch tuần khi máy người xem đặt múi giờ khác. Ngày lịch dạng "YYYY-MM-DD" (Ymd).
 // Quy tắc block: nằm trong MỘT ngày (giờ VN) — bắt đầu ≥ 00:00, kết thúc ≤ 24:00 cùng ngày; tối thiểu 15 phút.
 
+import type { AppLocale } from "@/i18n/locale";
 export type Ymd = string;
 
 export const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -19,6 +20,19 @@ export const DEFAULT_BLOCK_MINUTES = 60;
 
 export const VN_WEEKDAY_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"] as const;
 export const VN_WEEKDAY_LONG = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"] as const;
+const EN_WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const EN_WEEKDAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+const EN_MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+/** Thứ ngắn theo ngôn ngữ giao diện (OGS-73): VI "T2" · EN "Mon" (0 = CN). */
+export function weekdayShort(index: number, locale: AppLocale = "vi"): string {
+  return (locale === "en" ? EN_WEEKDAY_SHORT : VN_WEEKDAY_SHORT)[index] ?? "";
+}
+
+/** Thứ đầy đủ: VI "Thứ 2" · EN "Monday" (0 = CN). */
+export function weekdayLong(index: number, locale: AppLocale = "vi"): string {
+  return (locale === "en" ? EN_WEEKDAY_LONG : VN_WEEKDAY_LONG)[index] ?? "";
+}
 
 const YMD_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -127,16 +141,24 @@ export function formatDuration(minutes: number): string {
 }
 
 /** "2026-10-14" → "14/10". */
-export function formatDayMonth(ymd: Ymd): string {
+export function formatDayMonth(ymd: Ymd, locale: AppLocale = "vi"): string {
   const [, m, d] = ymd.split("-").map(Number);
+  if (locale === "en") return `${EN_MONTH_SHORT[m - 1]} ${d}`;
   return `${d}/${m}`;
 }
 
 /** Tiêu đề tuần: "13 – 19 tháng 10, 2026" · khác tháng "27/10 – 2/11/2026" · khác năm "29/12/2025 – 4/1/2026". */
-export function formatWeekTitle(weekStart: Ymd): string {
+export function formatWeekTitle(weekStart: Ymd, locale: AppLocale = "vi"): string {
   const end = addDays(weekStart, 6);
   const [y1, m1, d1] = weekStart.split("-").map(Number);
   const [y2, m2, d2] = end.split("-").map(Number);
+  if (locale === "en") {
+    // "Oct 13 – 19, 2026" · "Oct 27 – Nov 2, 2026" · "Dec 29, 2025 – Jan 4, 2026"
+    const mon = (m: number) => EN_MONTH_SHORT[m - 1];
+    if (y1 !== y2) return `${mon(m1)} ${d1}, ${y1} – ${mon(m2)} ${d2}, ${y2}`;
+    if (m1 !== m2) return `${mon(m1)} ${d1} – ${mon(m2)} ${d2}, ${y2}`;
+    return `${mon(m1)} ${d1} – ${d2}, ${y1}`;
+  }
   if (y1 !== y2) return `${d1}/${m1}/${y1} – ${d2}/${m2}/${y2}`;
   if (m1 !== m2) return `${d1}/${m1} – ${d2}/${m2}/${y2}`;
   return `${d1} – ${d2} tháng ${m1}, ${y1}`;
@@ -148,7 +170,7 @@ export function formatMinuteRange(startMin: number, endMin: number): string {
 }
 
 /** "Thứ 3, 14/10 · 09:00 – 10:30". */
-export function formatBlockRange(startAt: Date, endAt: Date): string {
+export function formatBlockRange(startAt: Date, endAt: Date, locale: AppLocale = "vi"): string {
   const { day, startMin, endMin } = blockSpan(startAt, endAt);
-  return `${VN_WEEKDAY_LONG[dayOfWeek(day)]}, ${formatDayMonth(day)} · ${formatMinuteRange(startMin, endMin)}`;
+  return `${weekdayLong(dayOfWeek(day), locale)}, ${formatDayMonth(day, locale)} · ${formatMinuteRange(startMin, endMin)}`;
 }

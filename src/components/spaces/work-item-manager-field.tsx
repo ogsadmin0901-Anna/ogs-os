@@ -5,7 +5,8 @@ import { CustomSelect } from "@/components/custom-select";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { humansOnly, type MaybeAgent } from "@/lib/people-options";
 import { withCurrentPerson } from "@/lib/system-users";
-import { MANAGER_LABEL } from "@/lib/work-item-manager-model";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Ô "Người phụ trách" (managerId) — chọn 1 người THẬT (bỏ bot) chịu trách nhiệm việc: duyệt spec, trả lời agent, nhận lại việc, duyệt
 // code. Dùng ở panel việc (dưới Assignee), panel subtask và form tạo việc / subtask. Server kiểm lại (src/lib/work-item-manager.ts).
@@ -29,7 +30,7 @@ export interface ManagerPerson extends MaybeAgent {
   avatarUrl?: string | null;
 }
 
-const NONE_LABEL = "Chưa chọn";
+const NONE_LABEL = (t: Translate) => (t("chuaChon"));
 
 interface ManagerSelectProps {
   /** id đang chọn; "" = chưa chọn. */
@@ -44,7 +45,9 @@ interface ManagerSelectProps {
 }
 
 /** CustomSelect người thật (humansOnly) cho ô Người phụ trách. */
-export function ManagerSelect({ value, onChange, members, current, emptyLabel = NONE_LABEL, disabled }: ManagerSelectProps) {
+export function ManagerSelect({ value, onChange, members, current, emptyLabel: emptyLabelProp, disabled }: ManagerSelectProps) {
+  const t = useTranslations("components.spaces.workItemManagerField");
+  const emptyLabel = emptyLabelProp ?? NONE_LABEL(t);
   const people = withCurrentPerson(humansOnly(members), current ?? null);
   return (
     <CustomSelect
@@ -74,6 +77,7 @@ export function useManagerFieldRenderer(opts: {
   members: readonly ManagerPerson[];
   autoSave: (patch: Record<string, unknown>, revert?: () => void) => Promise<void>;
 }): Record<string, FieldRenderer> {
+  const tlWorkItem = useTranslations("common.workItem");
   const [managerId, setManagerId] = useState(opts.manager?.id ?? "");
   if (!opts.enabled) return {};
   const onChange = (v: string) => {
@@ -83,7 +87,7 @@ export function useManagerFieldRenderer(opts: {
   };
   return {
     [MANAGER_FIELD_KEY]: {
-      label: MANAGER_LABEL,
+      label: tlWorkItem("MANAGER_LABEL"),
       render: () => <ManagerSelect value={managerId} onChange={onChange} members={opts.members} current={opts.manager} />,
       hasValue: () => !!managerId,
     },
@@ -103,9 +107,11 @@ export function NewItemManagerPicker({ value, defaultId, onChange, members, empt
   emptyLabel?: string;
   className?: string;
 }) {
+  const tlWorkItem = useTranslations("common.workItem");
+  const t = useTranslations("components.spaces.workItemManagerField");
   return (
-    <div className={`shrink-0 ${className}`} title={MANAGER_LABEL}>
-      <ManagerSelect value={value ?? defaultId ?? ""} onChange={onChange} members={members} emptyLabel={emptyLabel ?? `${MANAGER_LABEL}: chưa chọn`} />
+    <div className={`shrink-0 ${className}`} title={tlWorkItem("MANAGER_LABEL")}>
+      <ManagerSelect value={value ?? defaultId ?? ""} onChange={onChange} members={members} emptyLabel={emptyLabel ?? t("chuaChon2", { MANAGER_LABEL: tlWorkItem("MANAGER_LABEL") })} />
     </div>
   );
 }

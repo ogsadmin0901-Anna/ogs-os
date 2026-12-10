@@ -2,9 +2,12 @@
 
 import type { KeyboardEvent } from "react";
 import { AlarmClock, CalendarCheck2, ClipboardCheck } from "lucide-react";
-import { dayOfWeek, formatDayMonth, VN_WEEKDAY_LONG, type Ymd } from "@/lib/calendar-time";
-import { MY_WORK_SCOPE_LABEL, type MyWorkScope } from "@/lib/my-work-types";
+import { dayOfWeek, formatDayMonth, type Ymd, weekdayLong } from "@/lib/calendar-time";
+import { type MyWorkScope } from "@/lib/my-work-types";
 import { MY_WORK_CARDS, type MyWorkCard, type MyWorkCardCounts } from "./my-work-cards-model";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Đầu tab "My Tasks" (Calendar ?view=tasks, OGS-56): ngày hôm nay (giờ VN) + chọn phạm vi xem (chỉ hiện khi tài khoản có hơn 1 phạm
 // vi — Trưởng phòng: Team, admin: Toàn công ty) + 3 thẻ đếm Hôm nay / Quá hạn / Chờ tôi duyệt. Bấm thẻ = lọc danh sách, bấm lại = bỏ lọc.
@@ -18,6 +21,8 @@ interface ScopeToggleProps {
 
 /** Nhóm nút chọn 1 (radiogroup): ←/→ đổi lựa chọn, chỉ nút đang chọn nhận Tab. */
 function ScopeToggle({ scopes, value, disabled, onChange }: ScopeToggleProps) {
+  const tlMyWorkScope = useTranslations("common.myWorkScope");
+  const t = useTranslations("components.myTasks.myTasksHeader");
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (disabled || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
     e.preventDefault();
@@ -30,7 +35,7 @@ function ScopeToggle({ scopes, value, disabled, onChange }: ScopeToggleProps) {
   return (
     <div
       role="radiogroup"
-      aria-label="Phạm vi xem"
+      aria-label={t("phamViXem")}
       onKeyDown={onKeyDown}
       className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
@@ -50,7 +55,7 @@ function ScopeToggle({ scopes, value, disabled, onChange }: ScopeToggleProps) {
               selected ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
-            {MY_WORK_SCOPE_LABEL[option]}
+            {tlMyWorkScope(option)}
           </button>
         );
       })}
@@ -58,26 +63,26 @@ function ScopeToggle({ scopes, value, disabled, onChange }: ScopeToggleProps) {
   );
 }
 
-const CARD_META: Record<MyWorkCard, { icon: typeof AlarmClock; tone: string; active: string; hint: (n: number) => string }> = {
+const CARD_META = (t: Translate): Record<MyWorkCard, { icon: typeof AlarmClock; tone: string; active: string; hint: (n: number) => string }> => ({
   today: {
     icon: CalendarCheck2,
     tone: "text-amber-700",
     active: "border-amber-400 bg-amber-50 ring-2 ring-amber-200",
-    hint: (n) => (n > 0 ? "Hạn trong hôm nay" : "Không có việc hạn hôm nay"),
+    hint: (n) => (n > 0 ? t("hanTrongHomNay") : t("khongCoViecHanHom")),
   },
   overdue: {
     icon: AlarmClock,
     tone: "text-red-600",
     active: "border-red-400 bg-red-50 ring-2 ring-red-200",
-    hint: (n) => (n > 0 ? "Cần xử lý trước" : "Không có việc trễ"),
+    hint: (n) => (n > 0 ? t("canXuLyTruoc") : t("khongCoViecTre")),
   },
   waiting: {
     icon: ClipboardCheck,
     tone: "text-blue-700",
     active: "border-blue-400 bg-blue-50 ring-2 ring-blue-200",
-    hint: (n) => (n > 0 ? "Bạn là người duyệt / xử lý" : "Không có việc chờ bạn"),
+    hint: (n) => (n > 0 ? t("banLaNguoiDuyetXu") : t("khongCoViecChoBan")),
   },
-};
+});
 
 /** Trạng thái danh sách: đang tải → khung chờ; lỗi → "—". */
 export type MyTasksLoad = "ready" | "loading" | "error";
@@ -90,7 +95,8 @@ function CountCard({ card, label, count, active, load, onToggle }: {
   load: MyTasksLoad;
   onToggle: (card: MyWorkCard) => void;
 }) {
-  const meta = CARD_META[card];
+  const t = useTranslations("components.myTasks.myTasksHeader");
+  const meta = CARD_META(t)[card];
   const Icon = meta.icon;
   return (
     <button
@@ -98,7 +104,7 @@ function CountCard({ card, label, count, active, load, onToggle }: {
       aria-pressed={active}
       data-my-card={card}
       onClick={() => onToggle(card)}
-      title={active ? "Bấm lại để bỏ lọc" : `Chỉ xem việc ${label.toLowerCase()}`}
+      title={active ? t("bamLaiDeBoLoc") : t("chiXemViec", { value: label.toLowerCase() })}
       className={`flex min-w-0 flex-col rounded-xl border px-4 py-3 text-left shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 sm:px-5 ${
         active ? meta.active : "border-slate-200/70 bg-white hover:border-slate-300 hover:bg-slate-50"
       }`}
@@ -111,12 +117,12 @@ function CountCard({ card, label, count, active, load, onToggle }: {
         {load === "loading" ? (
           <>
             <span className="inline-block h-6 w-8 animate-pulse rounded bg-slate-100 align-middle" aria-hidden />
-            <span className="sr-only">Đang tải</span>
+            <span className="sr-only">{t("dangTai")}</span>
           </>
         ) : load === "error" ? (
           <>
             <span aria-hidden>—</span>
-            <span className="sr-only">Chưa tải được</span>
+            <span className="sr-only">{t("chuaTaiDuoc")}</span>
           </>
         ) : (
           count
@@ -139,19 +145,22 @@ interface HeaderProps {
 }
 
 export function MyTasksHeader({ today, scopes, scope, onScopeChange, counts, card, onCardToggle, load }: HeaderProps) {
+  const locale = useAppLocale();
+  const tMyWorkCardsModel = useTranslations("components.myTasks.myWorkCardsModel");
+  const t = useTranslations("components.myTasks.myTasksHeader");
   return (
     <header className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="min-w-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-          {VN_WEEKDAY_LONG[dayOfWeek(today)]}, {formatDayMonth(today)}
+          {weekdayLong(dayOfWeek(today), locale)}, {formatDayMonth(today, locale)}
           {load === "ready" && counts.total > 0 && (
-            <span className="ml-2 normal-case tracking-normal text-slate-500">· {counts.total} việc cần chú ý</span>
+            <span className="ml-2 normal-case tracking-normal text-slate-500">{t("viecCanChuY", { total: counts.total })}</span>
           )}
         </p>
         {scopes.length > 1 && <ScopeToggle scopes={scopes} value={scope} disabled={load === "loading"} onChange={onScopeChange} />}
       </div>
-      <div role="group" aria-label="Lọc nhanh theo nhóm việc" className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3 sm:gap-3">
-        {MY_WORK_CARDS.map((meta) => (
+      <div role="group" aria-label={t("locNhanhTheoNhomViec")} className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3 sm:gap-3">
+        {MY_WORK_CARDS(tMyWorkCardsModel).map((meta) => (
           <CountCard
             key={meta.id}
             card={meta.id}

@@ -18,7 +18,9 @@ import { DealKanban } from "@/components/crm/deals/deal-kanban";
 import { DealLossDialog } from "@/components/crm/deals/deal-loss-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
 import { customerProfileHref, type DealStatusFilter } from "@/lib/crm/customer-profile-model";
-import { DEAL_CHANNEL_LABEL } from "@/lib/crm/deal-model";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Tab "Deal" của hồ sơ khách (OGS-60 · CRM-04): Bảng (mặc định) / Kanban theo Pipeline Stage — cùng 1 tập deal. Deal Status chỉ
 // đọc (tự tính theo stage). Kéo thẻ sang Cancel → hộp thoại lý do mất (Huỷ = thẻ về cột cũ). Vào nhóm Won lần đầu khi deal chưa
@@ -29,12 +31,12 @@ type View = "table" | "kanban";
 type Stage = DealTabData["stages"][number];
 type Status = DealTabRow["status"];
 
-const FILTERS: { key: DealStatusFilter | null; status: Status | null; label: string }[] = [
-  { key: null, status: null, label: "Tất cả" },
-  { key: "open", status: "OPEN", label: "Đang mở" },
-  { key: "won", status: "WON", label: "Thắng" },
-  { key: "lost", status: "LOST", label: "Thua" },
-];
+const FILTERS = (t: Translate): { key: DealStatusFilter | null; status: Status | null; label: string }[] => ([
+  { key: null, status: null, label: t("tatCa") },
+  { key: "open", status: "OPEN", label: t("dangMo") },
+  { key: "won", status: "WON", label: t("thang") },
+  { key: "lost", status: "LOST", label: t("thua") },
+]);
 
 interface Props {
   spaceId: string;
@@ -54,6 +56,7 @@ interface Props {
 }
 
 export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, customerName, data, members, meId, today, openDealId = null }: Props) {
+  const t = useTranslations("components.crm.deals.customerDealsTab");
   const router = useRouter();
   const [view, setView] = useState<View>("table");
   const openDeal = openDealId ? (data.deals.find((d) => d.id === openDealId) ?? null) : null;
@@ -72,7 +75,7 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
     const s = sid ? stageById.get(sid) : undefined;
     return s ? { ...d, stage: { id: s.id, name: s.name, color: s.color }, status: s.status } : d;
   });
-  const active = FILTERS.find((f) => f.key === dealStatus) ?? FILTERS[0];
+  const active = FILTERS(t).find((f) => f.key === dealStatus) ?? FILTERS(t)[0];
   const counts = new Map<Status | null, number>([[null, allDeals.length]]);
   for (const d of allDeals) counts.set(d.status, (counts.get(d.status) ?? 0) + 1);
   const deals = active.status ? allDeals.filter((d) => d.status === active.status) : allDeals;
@@ -90,13 +93,13 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
     setOverride(deal.id, stage.id);
     try {
       await moveWorkItemToStage(deal.id, stage.id, lossReason);
-      toast.success(`Đã chuyển “${deal.title}” sang ${stage.name}`);
+      toast.success(t("daChuyenSang", { title: deal.title, name: stage.name }));
       setLoss(null);
       if (stage.status === "WON" && deal.status !== "WON" && !deal.handover) setHandover({ id: deal.id, title: deal.title });
       router.refresh();
     } catch (err) {
       setOverride(deal.id, null);
-      toast.error(actionErrorMessage(err, "Không chuyển được stage"));
+      toast.error(actionErrorMessage(err, t("khongChuyenDuocStage")));
     } finally {
       setMoving(false);
     }
@@ -128,19 +131,19 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
     <div className="space-y-3">
       {missingDeal && (
         <div role="alert" className="flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
-          <span className="min-w-0 flex-1">Không tìm thấy deal — deal đã bị xoá hoặc bạn không xem được.</span>
+          <span className="min-w-0 flex-1">{t("khongTimThayDealDeal")}</span>
           <button type="button" onClick={() => setMissingDeal(false)} className={`shrink-0 text-[12px] font-semibold hover:underline ${FOCUS_RING}`}>
-            Đóng
+            {t("dong")}
           </button>
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Kiểu xem deal" className="inline-flex overflow-hidden rounded-md border border-slate-200 divide-x divide-slate-200">
-          {viewBtn("table", "Bảng")}
+        <div role="group" aria-label={t("kieuXemDeal")} className="inline-flex overflow-hidden rounded-md border border-slate-200 divide-x divide-slate-200">
+          {viewBtn("table", t("bang"))}
           {viewBtn("kanban", "Kanban")}
         </div>
-        <div role="group" aria-label="Lọc theo Deal Status" className="flex flex-wrap items-center gap-1.5">
-          {FILTERS.map((f) => {
+        <div role="group" aria-label={t("locTheoDealStatus")} className="flex flex-wrap items-center gap-1.5">
+          {FILTERS(t).map((f) => {
             const on = f.key === active.key;
             return (
               <Link
@@ -158,11 +161,11 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
             );
           })}
         </div>
-        {active.key && <ActiveFilterChip label={`Deal ${active.label.toLowerCase()}`} clearHref={clearHref} />}
-        {moving && <span className="text-[12px] text-slate-500" role="status">Đang lưu…</span>}
+        {active.key && <ActiveFilterChip label={t("deal", { value: active.label.toLowerCase() })} clearHref={clearHref} />}
+        {moving && <span className="text-[12px] text-slate-500" role="status">{t("dangLuu")}</span>}
         {canCreate && (
           <button type="button" className={`ml-auto ${BTN_SOLID}`} onClick={() => setForm({ deal: null })}>
-            <PlusIcon /> Thêm deal
+            <PlusIcon /> {t("themDeal")}
           </button>
         )}
       </div>
@@ -170,8 +173,8 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
       {allDeals.length === 0 ? (
         <div className={`${CARD} flex flex-col items-center gap-2 px-6 py-10 text-center`}>
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-50 text-indigo-600"><Icon name="deal" size={18} /></span>
-          <p className="text-[13px] font-medium text-slate-700">Khách chưa có deal</p>
-          {canCreate && <p className="text-[12px] text-slate-500">Bấm “Thêm deal” để theo dõi cơ hội bán với khách.</p>}
+          <p className="text-[13px] font-medium text-slate-700">{t("khachChuaCoDeal")}</p>
+          {canCreate && <p className="text-[12px] text-slate-500">{t("bamThemDealDeTheo")}</p>}
         </div>
       ) : deals.length === 0 ? (
         <TabNoResults clearHref={clearHref} />
@@ -220,23 +223,26 @@ const TH = "whitespace-nowrap px-3 py-2.5 text-left text-[11px] font-semibold up
 const TD = "px-3 py-2.5 align-middle text-[13px] text-slate-700";
 
 function DealTable({ deals, today, onOpen, onHandover }: { deals: DealTabRow[]; today: string; onOpen: (d: DealTabRow) => void; onHandover: (d: DealTabRow) => void }) {
+  const tlDealChannel = useTranslations("common.dealChannel");
+  const locale = useAppLocale();
+  const t = useTranslations("components.crm.deals.customerDealsTab");
   return (
     <div className={`${CARD} overflow-x-auto`}>
       <table className="w-full min-w-[1100px]">
-        <caption className="sr-only">Deal của khách hàng</caption>
+        <caption className="sr-only">{t("dealCuaKhachHang")}</caption>
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50/80">
-            <th scope="col" className={TH}>Mã</th>
-            <th scope="col" className={TH}>Tên</th>
-            <th scope="col" className={TH}>Service Category</th>
-            <th scope="col" className={TH}>Kênh</th>
-            <th scope="col" className={TH}>Pipeline Stage</th>
-            <th scope="col" className={TH}>Deal Status</th>
-            <th scope="col" className={`${TH} text-right`}>Giá trị dự kiến</th>
-            <th scope="col" className={TH}>Người phụ trách</th>
-            <th scope="col" className={TH}>Dự kiến chốt</th>
-            <th scope="col" className={TH}>Follow up</th>
-            <th scope="col" className={`${TH} text-right`}>Tuổi deal</th>
+            <th scope="col" className={TH}>{t("ma")}</th>
+            <th scope="col" className={TH}>{t("ten")}</th>
+            <th scope="col" className={TH}>{t("serviceCategory")}</th>
+            <th scope="col" className={TH}>{t("kenh")}</th>
+            <th scope="col" className={TH}>{t("pipelineStage")}</th>
+            <th scope="col" className={TH}>{t("dealStatus")}</th>
+            <th scope="col" className={`${TH} text-right`}>{t("giaTriDuKien")}</th>
+            <th scope="col" className={TH}>{t("nguoiPhuTrach")}</th>
+            <th scope="col" className={TH}>{t("duKienChot")}</th>
+            <th scope="col" className={TH}>{t("followUp")}</th>
+            <th scope="col" className={`${TH} text-right`}>{t("tuoiDeal")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -250,15 +256,15 @@ function DealTable({ deals, today, onOpen, onHandover }: { deals: DealTabRow[]; 
                     {d.title}
                   </button>
                   {d.status === "WON" && !d.handover && d.canEdit && (
-                    <button type="button" onClick={() => onHandover(d)} className={`mt-1 ${BTN_OUTLINE} h-7 px-2 text-[12px]`}>Bàn giao dự án</button>
+                    <button type="button" onClick={() => onHandover(d)} className={`mt-1 ${BTN_OUTLINE} h-7 px-2 text-[12px]`}>{t("banGiaoDuAn")}</button>
                   )}
-                  {d.handover && <span className="mt-0.5 block truncate text-[12px] text-slate-500">Dự án: {d.handover.name ?? "đã bàn giao"}</span>}
+                  {d.handover && <span className="mt-0.5 block truncate text-[12px] text-slate-500">{t("duAn", { value: d.handover.name ?? t("daBanGiao") })}</span>}
                 </td>
                 <td className={TD}>{d.serviceCategory?.name ?? "—"}</td>
-                <td className={TD}>{d.channel ? DEAL_CHANNEL_LABEL[d.channel] : "—"}</td>
+                <td className={TD}>{d.channel ? tlDealChannel(d.channel) : "—"}</td>
                 <td className={TD}><StageChip stage={d.stage} /></td>
                 <td className={TD}><DealStatusBadge status={d.status} /></td>
-                <td className={`${TD} whitespace-nowrap text-right tabular-nums`}>{formatDealMoney(d.value, d.currency)}</td>
+                <td className={`${TD} whitespace-nowrap text-right tabular-nums`}>{formatDealMoney(d.value, d.currency, locale)}</td>
                 <td className={TD}>
                   {d.owner ? (
                     <span className="inline-flex max-w-[160px] items-center gap-1.5">
@@ -269,9 +275,9 @@ function DealTable({ deals, today, onOpen, onHandover }: { deals: DealTabRow[]; 
                 </td>
                 <td className={`${TD} whitespace-nowrap tabular-nums`}>{formatYmd(d.expectedCloseDate)}</td>
                 <td className={`${TD} whitespace-nowrap tabular-nums ${overdue ? "font-semibold text-red-600" : ""}`}>
-                  {formatYmd(d.followUpDate)}{overdue && <span className="sr-only"> (quá hạn)</span>}
+                  {formatYmd(d.followUpDate)}{overdue && <span className="sr-only"> {t("quaHan")}</span>}
                 </td>
-                <td className={`${TD} whitespace-nowrap text-right tabular-nums`}>{d.ageDays} ngày</td>
+                <td className={`${TD} whitespace-nowrap text-right tabular-nums`}>{t("ngay", { ageDays: d.ageDays })}</td>
               </tr>
             );
           })}

@@ -6,7 +6,7 @@ import { useLinkRowNav } from "@/components/os/use-row-cursor";
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderKanban, LayoutList, Lock, Package, Target } from "lucide-react";
 import { GoalStatusLozenge } from "@/components/goals/goal-ui";
 import { GOAL_STATUS_META } from "@/lib/goal-status";
-import { CHECK_IN_STATUS_HINT, checkInDateLabel } from "@/lib/projects/check-in";
+import { checkInDateLabel } from "@/lib/projects/check-in";
 import { CustomSelect } from "@/components/custom-select";
 import { MultiSelectFilter } from "@/components/filters/multi-select-filter";
 import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
@@ -14,7 +14,6 @@ import { EMPTY_VALUE, formatAmount, formatCompact, formatCompactAmount, formatNu
 import { compareProjects, groupProjectsByProduct, progressPct, targetPct } from "@/lib/projects/model";
 import {
   filterProjects,
-  GROUP_BY_LABEL,
   groupProjectsByOwner,
   hasProjectFilter,
   isDefaultPic,
@@ -41,6 +40,8 @@ import { ProjectRowTasks, TasksReloadContext } from "./project-row-tasks";
 import { ProjectCodeTag, ProjectCustomerText, ProjectNextMilestone, ProjectTaskCounts, ProjectTaskProgress } from "./project-prj-facts";
 import { TaskPanelProvider } from "./tasks/task-panel";
 import { TaskEditedContext } from "./plan/task-row";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Tab Projects của space. Thanh công cụ (EXC-1401): lọc Người phụ trách + Sản phẩm (chọn nhiều, kết hợp VÀ) + "Nhóm theo" Sản phẩm
 // (mặc định — owner 2026-11-05: A→Z, "Chưa gắn sản phẩm" cuối) / Người phụ trách (A→Z, "Chưa có người phụ trách" cuối) / Không nhóm;
@@ -62,19 +63,20 @@ const CELL_LABEL = "text-[12px] font-medium text-slate-600 lg:hidden";
 const ROW_X = "px-4 sm:px-5";
 
 export function TasksCell({ p }: { p: ProjectSummary }) {
+  const tr = useTranslations("components.projects.projectList");
   const pct = progressPct(p.taskDone, p.taskTotal);
   return (
     <div className="min-w-0">
-      <p className={CELL_LABEL}>Công việc</p>
+      <p className={CELL_LABEL}>{tr("congViec")}</p>
       {p.taskTotal === 0 ? (
-        <p className="text-[13px] text-slate-600">Chưa có việc</p>
+        <p className="text-[13px] text-slate-600">{tr("chuaCoViec")}</p>
       ) : (
         <>
           <p className="text-[13px] tabular-nums text-slate-800">
             <span className="font-semibold">{p.taskDone}</span>
-            <span className="text-slate-600">/{p.taskTotal} việc xong</span>
+            <span className="text-slate-600">{tr("viecXong", { taskTotal: p.taskTotal })}</span>
           </p>
-          <ProgressBar pct={pct} label={`Đã xong ${pct}% việc`} className="mt-1.5 max-w-[150px]" />
+          <ProgressBar pct={pct} label={tr("daXongViec", { pct })} className="mt-1.5 max-w-[150px]" />
         </>
       )}
     </div>
@@ -83,30 +85,33 @@ export function TasksCell({ p }: { p: ProjectSummary }) {
 
 // Mọi chỉ tiêu, chữ nhỏ (owner 2026-11-05: "show hết ra, nhỏ cũng được để thấy được số"): tên · thực tế / chỉ tiêu · %.
 function TargetLine({ t }: { t: ProjectTarget }) {
+  const locale = useAppLocale();
+  const tr = useTranslations("components.projects.projectList");
   const pct = targetPct(t.actual, t.target);
   const met = pct !== null && pct >= 100;
   return (
-    <li data-project-target={t.name} className="min-w-0" title={`${t.name}: ${formatAmount(t.actual, t.unit)} / ${formatAmount(t.target, t.unit)}`}>
+    <li data-project-target={t.name} className="min-w-0" title={`${t.name}: ${formatAmount(t.actual, t.unit, locale)} / ${formatAmount(t.target, t.unit, locale)}`}>
       <p className="flex items-baseline gap-2 text-[12px] leading-4">
         <span className="min-w-0 flex-1 truncate text-slate-700">{t.name}</span>
         <span className="shrink-0 tabular-nums text-slate-500">
-          <span className="font-semibold text-slate-900">{formatCompact(t.actual)}</span>/{formatCompactAmount(t.target, t.unit)}
+          <span className="font-semibold text-slate-900">{formatCompact(t.actual, locale)}</span>/{formatCompactAmount(t.target, t.unit, locale)}
         </span>
         <span className={cn("w-12 shrink-0 text-right font-semibold tabular-nums", pct === null ? "text-slate-400" : met ? "text-emerald-700" : "text-slate-800")}>
-          {pct === null ? EMPTY_VALUE : formatPct(pct)}
+          {pct === null ? EMPTY_VALUE : formatPct(pct, locale)}
         </span>
       </p>
-      <ProgressBar pct={pct} tone="goal" label={pct === null ? `${t.name}: chưa nhập số thực tế` : `${t.name}: đạt ${formatPct(pct)}`} className="mt-1 h-1" />
+      <ProgressBar pct={pct} tone="goal" label={pct === null ? tr("chuaNhapSoThucTe", { name: t.name }) : tr("dat", { name: t.name, value: formatPct(pct, locale) })} className="mt-1 h-1" />
     </li>
   );
 }
 
 export function TargetsCell({ p }: { p: ProjectSummary }) {
+  const tr = useTranslations("components.projects.projectList");
   return (
     <div className="min-w-0">
-      <p className={CELL_LABEL}>Chỉ tiêu</p>
+      <p className={CELL_LABEL}>{tr("chiTieu")}</p>
       {p.targets.length === 0 ? (
-        <p className="text-[13px] text-slate-600">Chưa đặt chỉ tiêu</p>
+        <p className="text-[13px] text-slate-600">{tr("chuaDatChiTieu")}</p>
       ) : (
         <ul className="space-y-2">
           {p.targets.map((t) => (
@@ -131,25 +136,27 @@ const CELLS = "mt-1.5 flex items-center gap-3 md:mt-0";
 
 /** Hàng tiêu đề cột của bảng (ẩn ở màn hẹp như trang Goals). */
 function ColumnHeader() {
+  const tr = useTranslations("components.projects.projectList");
   return (
     <div
       aria-hidden
       className="hidden items-center gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 md:flex"
     >
-      <span className="min-w-0 flex-1">Tên</span>
-      <span className={cn("shrink-0", COL_STATUS)}>Trạng thái</span>
-      <span className={cn("shrink-0", COL_DATE)}>Ngày</span>
+      <span className="min-w-0 flex-1">{tr("ten")}</span>
+      <span className={cn("shrink-0", COL_STATUS)}>{tr("trangThai")}</span>
+      <span className={cn("shrink-0", COL_DATE)}>{tr("ngay")}</span>
       <span className={cn("shrink-0", COL_OWNER)}>
         <span className="lg:hidden">PIC</span>
-        <span className="hidden lg:inline">Người phụ trách</span>
+        <span className="hidden lg:inline">{tr("nguoiPhuTrach")}</span>
       </span>
-      <span className={cn("shrink-0", COL_UPDATED)}>Cập nhật</span>
+      <span className={cn("shrink-0", COL_UPDATED)}>{tr("capNhat")}</span>
     </div>
   );
 }
 
 /** Ô Người phụ trách: ảnh + tên (màn md chỉ còn ảnh — rê chuột thấy tên — cho đủ chỗ cột Tên). */
 function OwnerCell({ owner }: { owner: ProjectPerson | null }) {
+  const tr = useTranslations("components.projects.projectList");
   return (
     <div className={cn("ml-auto flex min-w-0 shrink-0 items-center gap-1.5 md:ml-0", COL_OWNER)}>
       {owner ? (
@@ -161,10 +168,10 @@ function OwnerCell({ owner }: { owner: ProjectPerson | null }) {
         </>
       ) : (
         <>
-          <span title="Chưa có người phụ trách" className="hidden shrink-0 md:inline-flex lg:hidden">
+          <span title={tr("chuaCoNguoiPhuTrach")} className="hidden shrink-0 md:inline-flex lg:hidden">
             <EmptyOptionAvatar className="h-5 w-5" />
           </span>
-          <span className="text-[12px] text-slate-500 md:sr-only lg:not-sr-only">Chưa có người phụ trách</span>
+          <span className="text-[12px] text-slate-500 md:sr-only lg:not-sr-only">{tr("chuaCoNguoiPhuTrach")}</span>
         </>
       )}
     </div>
@@ -173,6 +180,8 @@ function OwnerCell({ owner }: { owner: ProjectPerson | null }) {
 
 /** Dòng chỉ tiêu (lùi vào dưới dòng dự án): tên · thanh % · thực tế / mục tiêu · nhãn trạng thái (giống dòng Key Result). */
 function TargetTableRow({ t }: { t: ProjectTarget }) {
+  const locale = useAppLocale();
+  const tr = useTranslations("components.projects.projectList");
   const pct = targetPct(t.actual, t.target);
   const met = pct !== null && pct >= 100;
   return (
@@ -187,14 +196,14 @@ function TargetTableRow({ t }: { t: ProjectTarget }) {
             <ProgressBar
               pct={pct}
               tone="goal"
-              label={pct === null ? `${t.name}: chưa nhập số thực tế` : `${t.name}: đạt ${formatPct(pct)}`}
+              label={pct === null ? tr("chuaNhapSoThucTe", { name: t.name }) : tr("dat", { name: t.name, value: formatPct(pct, locale) })}
               className="h-1.5 w-full max-w-[160px] shrink"
             />
             <span className="shrink-0 text-[12px] tabular-nums text-slate-600">
-              <span className="font-semibold text-slate-900">{formatNumber(t.actual)}</span> / {formatAmount(t.target, t.unit)}
+              <span className="font-semibold text-slate-900">{formatNumber(t.actual, locale)}</span> / {formatAmount(t.target, t.unit, locale)}
             </span>
             <span className={cn("shrink-0 text-[12px] font-semibold tabular-nums", pct === null ? "text-slate-500" : met ? "text-emerald-700" : "text-slate-800")}>
-              {pct === null ? EMPTY_VALUE : formatPct(pct)}
+              {pct === null ? EMPTY_VALUE : formatPct(pct, locale)}
             </span>
           </div>
         </div>
@@ -214,6 +223,7 @@ function TargetTableRow({ t }: { t: ProjectTarget }) {
 
 /** "Xem N việc" trên dòng dự án — mở epic + US / Task ngay dưới dòng. */
 function TasksToggle({ p, open, controls, onToggle }: { p: ProjectSummary; open: boolean; controls: string; onToggle: () => void }) {
+  const tr = useTranslations("components.projects.projectList");
   // Chưa có epic: người sửa được vẫn mở được dòng để "Thêm epic có sẵn".
   if (p.groupCount === 0 && !p.canEdit) return null;
   return (
@@ -226,17 +236,20 @@ function TasksToggle({ p, open, controls, onToggle }: { p: ProjectSummary; open:
       className={cn("-mx-1.5 inline-flex h-6 items-center gap-1 rounded-md px-1.5 font-semibold text-blue-700 transition-colors hover:bg-blue-50", FOCUS)}
     >
       <ChevronRight size={14} aria-hidden className={cn("transition-transform duration-150 motion-reduce:transition-none", open && "rotate-90")} />
-      {open ? "Ẩn việc" : p.taskTotal > 0 ? `Xem ${p.taskTotal} việc` : p.groupCount > 0 ? "Xem epic" : "Thêm epic"}
+      {open ? tr("anViec") : p.taskTotal > 0 ? tr("xemViec", { taskTotal: p.taskTotal }) : p.groupCount > 0 ? tr("xemEpic") : tr("themEpic")}
     </button>
   );
 }
 
 /** 1 dự án: dòng dự án (tên + việc · epic · plan, trạng thái check-in, ngày, PIC, lần check-in) rồi các dòng chỉ tiêu luôn hiện (G4). */
 function ProjectRow({ p, people, openAll }: { p: ProjectSummary; people: readonly ProjectPerson[]; openAll: boolean }) {
-  const range = formatRange(p.startDate, p.endDate);
+  const locale = useAppLocale();
+  const tlCheckInStatus = useTranslations("common.checkInStatus");
+  const tr = useTranslations("components.projects.projectList");
+  const range = formatRange(p.startDate, p.endDate, locale);
   const [open, setOpen] = useState(openAll && p.groupCount > 0);
   const panelId = useId();
-  const statusLabel = CHECK_IN_STATUS_HINT[p.status];
+  const statusLabel = tlCheckInStatus(p.status);
   return (
     <li data-project-row={p.id} className="border-b border-slate-200 last:border-b-0">
       <div className={cn(TABLE_ROW, "hover:bg-slate-50")}>
@@ -250,9 +263,9 @@ function ProjectRow({ p, people, openAll }: { p: ProjectSummary; people: readonl
               className={cn("line-clamp-2 rounded text-[14px] font-semibold leading-snug text-slate-900 hover:text-blue-700 hover:underline md:block md:truncate", FOCUS)}
             >
               {p.visibility === "PRIVATE" && (
-                <span data-project-private title="Riêng tư — chỉ người tham gia thấy" className="mr-1.5 inline-block -translate-y-px text-slate-500">
+                <span data-project-private title={tr("riengTuChiNguoiTham")} className="mr-1.5 inline-block -translate-y-px text-slate-500">
                   <Lock size={13} aria-hidden className="inline-block" />
-                  <span className="sr-only">Riêng tư: </span>
+                  <span className="sr-only">{tr("riengTu")} </span>
                 </span>
               )}
               {p.projectCode && (
@@ -271,25 +284,25 @@ function ProjectRow({ p, people, openAll }: { p: ProjectSummary; people: readonl
             </p>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-600">
               <PlanStatusChip status={p.planStatus} pending={p.planPending} needsChanges={p.planNeedsChanges} className="-my-0.5" />
-              <span>{p.groupCount === 0 ? "Chưa có epic" : `${p.groupCount} epic`}</span>
+              <span>{p.groupCount === 0 ? tr("chuaCoEpic") : tr("epic", { groupCount: p.groupCount })}</span>
               <TasksToggle p={p} open={open} controls={panelId} onToggle={() => setOpen((v) => !v)} />
             </p>
           </div>
         </div>
         <div className={cn(CELLS, "pl-6 md:pl-0")}>
           <div data-project-status={p.status} className={cn("shrink-0", COL_STATUS)}>
-            <GoalStatusLozenge status={p.status} title={`Trạng thái check-in: ${statusLabel}`} />
-            <span className="sr-only">Trạng thái check-in: {statusLabel}.</span>
+            <GoalStatusLozenge status={p.status} title={tr("trangThaiCheckIn", { statusLabel })} />
+            <span className="sr-only">{tr("trangThaiCheckIn2", { statusLabel })}</span>
           </div>
           <div className={cn("shrink-0 text-[12px] tabular-nums text-slate-600", COL_DATE)}>
-            {range ?? <span className="text-slate-500">Chưa có ngày</span>}
+            {range ?? <span className="text-slate-500">{tr("chuaCoNgay")}</span>}
           </div>
           <OwnerCell owner={p.owner} />
           <div className={cn("shrink-0 text-[12px] tabular-nums text-slate-500", COL_UPDATED)}>{checkInDateLabel(p.statusUpdatedAt)}</div>
         </div>
       </div>
       {p.targets.length > 0 && (
-        <ul aria-label={`Chỉ tiêu của ${p.name}`} className="border-t border-slate-100">
+        <ul aria-label={tr("chiTieuCua", { name: p.name })} className="border-t border-slate-100">
           {p.targets.map((t) => (
             <TargetTableRow key={t.id} t={t} />
           ))}
@@ -319,6 +332,7 @@ function ProjectGroupSection({
   people: readonly ProjectPerson[];
   openAll: boolean;
 }) {
+  const tr = useTranslations("components.projects.projectList");
   const [collapsed, setCollapsed] = useState(false);
   const bodyId = useId();
   const headingId = useId();
@@ -346,7 +360,7 @@ function ProjectGroupSection({
       {!collapsed && (
         <div id={bodyId}>
           <ColumnHeader />
-          <ul aria-label="Danh sách dự án">
+          <ul aria-label={tr("danhSachDuAn")}>
             {items.map((p) => (
               <ProjectRow key={`${p.id}:${openAll}`} p={p} people={people} openAll={openAll} />
             ))}
@@ -358,15 +372,17 @@ function ProjectGroupSection({
 }
 
 function ProductHeading({ product }: { product: ProjectProductRef | null }) {
+  const tr = useTranslations("components.projects.projectList");
   return (
     <>
       <Package size={15} aria-hidden className={cn("shrink-0", product ? "text-slate-600" : "text-slate-400")} />
-      <span className={cn("truncate", !product && "text-slate-600")}>{product?.name ?? "Chưa gắn sản phẩm"}</span>
+      <span className={cn("truncate", !product && "text-slate-600")}>{product?.name ?? tr("chuaGanSanPham")}</span>
     </>
   );
 }
 
 function OwnerHeading({ owner }: { owner: ProjectPerson | null }) {
+  const tr = useTranslations("components.projects.projectList");
   return owner ? (
     <>
       <PersonAvatar person={owner} size="sm" />
@@ -375,7 +391,7 @@ function OwnerHeading({ owner }: { owner: ProjectPerson | null }) {
   ) : (
     <>
       <EmptyOptionAvatar className="h-5 w-5" />
-      <span className="truncate text-slate-600">Chưa có người phụ trách</span>
+      <span className="truncate text-slate-600">{tr("chuaCoNguoiPhuTrach")}</span>
     </>
   );
 }
@@ -394,6 +410,7 @@ function ProjectGroups({
   openAll: boolean;
   today: Ymd;
 }) {
+  const tr = useTranslations("components.projects.projectList");
   if (groupBy === "pic") {
     return groupProjectsByOwner(projects, today).map((g) => (
       <ProjectGroupSection
@@ -413,7 +430,7 @@ function ProjectGroups({
         heading={
           <>
             <LayoutList size={15} aria-hidden className="shrink-0 text-slate-600" />
-            <span className="truncate">Tất cả dự án</span>
+            <span className="truncate">{tr("tatCaDuAn")}</span>
           </>
         }
         items={[...projects].sort((a, b) => compareProjects(a, b, today))}
@@ -436,11 +453,12 @@ function ProjectGroups({
 
 // Chưa có dữ liệu / Không có kết quả: trạng thái dùng chung (OGS-63 — src/components/screen-state.tsx).
 function EmptyState({ data }: { data: ProjectListData }) {
+  const tr = useTranslations("components.projects.projectList");
   return (
     <ScreenEmpty
       icon={<FolderKanban size={22} />}
-      title="Chưa có dự án nào"
-      hint="Mỗi dự án gom vài epic của một sự kiện hay chiến dịch (vd Chuẩn bị · Triển khai · Tổng kết) cùng các chỉ tiêu cần đạt vào một chỗ. Epic và công việc vẫn nằm ở Backlog, Timeline, sprint và lịch như bình thường."
+      title={tr("chuaCoDuAnNao")}
+      hint={tr("moiDuAnGomVai")}
       action={
         data.canCreate ? (
           <CreateProjectButton spaceId={data.spaceId} currentUserId={data.currentUserId} members={data.members} products={data.products} serviceCategories={data.serviceCategories} primary />
@@ -452,13 +470,14 @@ function EmptyState({ data }: { data: ProjectListData }) {
 
 /** Ô PIC đang ở mặc định (chính mình) mà không có dự án nào: mình chưa phụ trách dự án nào trong space. */
 function MineEmpty({ onShowAll }: { onShowAll: () => void }) {
+  const tr = useTranslations("components.projects.projectList");
   return (
     <ScreenEmpty
       icon={<FolderKanban size={20} />}
-      title="Bạn chưa phụ trách dự án nào."
+      title={tr("banChuaPhuTrachDu")}
       action={
         <button type="button" data-project-show-all onClick={onShowAll} className={cn(GHOST_BUTTON, "text-blue-700")}>
-          Xem tất cả dự án
+          {tr("xemTatCaDuAn")}
         </button>
       }
     />
@@ -512,34 +531,36 @@ interface ProjectListToolbarProps {
 }
 
 function ProjectListToolbar({ query, owners, participants, products, onChange, filtered, onClear }: ProjectListToolbarProps) {
+  const tlProjectGroupBy = useTranslations("common.projectGroupBy");
+  const tr = useTranslations("components.projects.projectList");
   const groupLabelId = useId();
   return (
     <div data-project-toolbar className="flex flex-wrap items-center gap-2">
       <MultiSelectFilter
         label="PIC"
-        searchPlaceholder="Tìm người…"
+        searchPlaceholder={tr("timNguoi")}
         selected={query.pic}
         onChange={(pic) => onChange({ ...query, pic })}
-        options={[...owners.map((o) => personOption(o)), { value: NONE_KEY, label: "Chưa có người phụ trách", leading: <EmptyOptionAvatar /> }]}
+        options={[...owners.map((o) => personOption(o)), { value: NONE_KEY, label: tr("chuaCoNguoiPhuTrach"), leading: <EmptyOptionAvatar /> }]}
       />
       <MultiSelectFilter
-        label="Tham gia"
-        searchPlaceholder="Tìm người…"
+        label={tr("thamGia")}
+        searchPlaceholder={tr("timNguoi")}
         selected={query.member}
         onChange={(member) => onChange({ ...query, member })}
         options={participants.map((o) => personOption(o))}
       />
       <MultiSelectFilter
-        label="Sản phẩm"
-        searchPlaceholder="Tìm sản phẩm…"
+        label={tr("sanPham")}
+        searchPlaceholder={tr("timSanPham")}
         selected={query.product}
         onChange={(product) => onChange({ ...query, product })}
-        options={[...products.map((p) => ({ value: p.id, label: p.name })), { value: NONE_KEY, label: "Chưa có sản phẩm" }]}
+        options={[...products.map((p) => ({ value: p.id, label: p.name })), { value: NONE_KEY, label: tr("chuaCoSanPham") }]}
       />
       <span className="mx-0.5 hidden h-5 w-px bg-slate-200 sm:block" aria-hidden />
       <span className="inline-flex items-center gap-1.5">
         <span id={groupLabelId} className="text-[13px] font-medium text-slate-600">
-          Nhóm theo
+          {tr("nhomTheo")}
         </span>
         <span className="w-[170px]">
           <CustomSelect
@@ -547,7 +568,7 @@ function ProjectListToolbar({ query, owners, participants, products, onChange, f
             aria-labelledby={groupLabelId}
             value={query.groupBy}
             onChange={(v) => onChange({ ...query, groupBy: PROJECT_GROUP_BYS.find((g) => g === v) ?? "product" })}
-            options={PROJECT_GROUP_BYS.map((g) => ({ value: g, label: GROUP_BY_LABEL[g] }))}
+            options={PROJECT_GROUP_BYS.map((g) => ({ value: g, label: tlProjectGroupBy(g) }))}
           />
         </span>
       </span>
@@ -558,7 +579,7 @@ function ProjectListToolbar({ query, owners, participants, products, onChange, f
           onClick={onClear}
           className="h-8 rounded-md px-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50"
         >
-          Xoá lọc
+          {tr("xoaLoc")}
         </button>
       )}
     </div>
@@ -591,16 +612,18 @@ interface ListSync {
  * cũ + cờ "Số liệu cũ – cập nhật lúc hh:mm"; máy chủ từ chối → "Không có quyền" (không hiện tên dự án).
  */
 export function ProjectList({ data: seed }: { data: ProjectListData }) {
-  const sync = useSeededSync(seed, () => listProjects({ spaceId: seed.spaceId }), "Không tải được danh sách dự án");
-  if (sync.forbidden !== null) return <ProjectsNotice title="Không mở được danh sách dự án" message={sync.forbidden} />;
+  const tr = useTranslations("components.projects.projectList");
+  const sync = useSeededSync(seed, () => listProjects({ spaceId: seed.spaceId }), tr("khongTaiDuocDanhSach"));
+  if (sync.forbidden !== null) return <ProjectsNotice title={tr("khongMoDuocDanhSach")} message={sync.forbidden} />;
   if (!sync.data) {
-    return <ScreenError title="Không tải được danh sách dự án" message={sync.errorMessage ?? undefined} onRetry={sync.refresh} retrying={sync.loading} />;
+    return <ScreenError title={tr("khongTaiDuocDanhSach")} message={sync.errorMessage ?? undefined} onRetry={sync.refresh} retrying={sync.loading} />;
   }
   const listSync: ListSync = { staleAt: sync.failed ? sync.lastSuccessAt : null, refreshing: sync.loading, refresh: sync.refresh };
   return <ProjectListView data={sync.data} sync={listSync} />;
 }
 
 function ProjectListView({ data, sync }: { data: ProjectListData; sync: ListSync }) {
+  const tr = useTranslations("components.projects.projectList");
   const [openAll, setOpenAll] = useState(false);
   const [version, setVersion] = useState(0);
   const reloadTasks = useCallback(() => setVersion((v) => v + 1), []);
@@ -636,18 +659,18 @@ function ProjectListView({ data, sync }: { data: ProjectListData; sync: ListSync
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-[16px] font-semibold text-slate-900">
-                  Projects{" "}
+                  {tr("projects")}
                   <span className="font-normal tabular-nums text-slate-500">
                     · {filtered ? `${shown.length}/${data.projects.length}` : data.projects.length}
                   </span>
                 </h2>
-                <p className="mt-0.5 text-[13px] text-slate-600">Các sự kiện, chiến dịch của space — mỗi dự án gồm vài epic và chỉ tiêu cần đạt.</p>
+                <p className="mt-0.5 text-[13px] text-slate-600">{tr("cacSuKienChienDich")}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <RefreshButton onRefresh={sync.refresh} refreshing={sync.refreshing} />
                 <button type="button" data-project-tasks-all aria-pressed={openAll} onClick={() => setOpenAll((v) => !v)} className={GHOST_BUTTON}>
                   <OpenAllIcon size={14} aria-hidden />
-                  {openAll ? "Thu gọn việc" : "Xem việc tất cả dự án"}
+                  {openAll ? tr("thuGonViec") : tr("xemViecTatCaDu")}
                 </button>
                 <ApplyTemplateButton currentSpaceId={data.spaceId} />
                 {data.canCreate && <CreateProjectButton spaceId={data.spaceId} currentUserId={data.currentUserId} members={data.members} products={data.products} serviceCategories={data.serviceCategories} />}
@@ -666,7 +689,7 @@ function ProjectListView({ data, sync }: { data: ProjectListData; sync: ListSync
             {mineEmpty ? (
               <MineEmpty onShowAll={() => setQuery({ ...query, pic: [] })} />
             ) : shown.length === 0 ? (
-              <ScreenNoResults hint="Không có dự án nào khớp bộ lọc." onClear={clearFilters} />
+              <ScreenNoResults hint={tr("khongCoDuAnKhop")} onClear={clearFilters} />
             ) : (
               <ProjectGroups projects={shown} groupBy={query.groupBy} people={data.assignees} openAll={openAll} today={today} />
             )}

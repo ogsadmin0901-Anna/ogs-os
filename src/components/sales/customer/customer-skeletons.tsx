@@ -1,4 +1,5 @@
 import type { CustomerTab } from "@/components/sales/customer/customer-tabs";
+import { useTranslations } from "next-intl";
 
 // Khung xương khi tải: cả trang (loading.tsx) và nội dung từng tab (Suspense theo ?tab=). Không "use client".
 
@@ -44,8 +45,9 @@ function ListSkeleton({ rows = 6 }: { rows?: number }) {
 
 /** Nội dung tab đang tải. */
 export function CustomerTabSkeleton({ tab }: { tab: CustomerTab }) {
+  const t = useTranslations("components.sales.customer.customerSkeletons");
   return (
-    <div className="space-y-3" aria-busy="true" aria-label="Đang tải">
+    <div className="space-y-3" aria-busy="true" aria-label={t("dangTai")}>
       {tab === "overview" ? (
         <div className="grid gap-3 xl:grid-cols-2">
           {[false, false, true, true].map((wide, i) => (
@@ -94,8 +96,9 @@ export function CustomerTabSkeleton({ tab }: { tab: CustomerTab }) {
 
 /** Cả trang khách (loading.tsx). */
 export function CustomerPageSkeleton() {
+  const t = useTranslations("components.sales.customer.customerSkeletons");
   return (
-    <div className="space-y-4" aria-busy="true" aria-label="Đang tải khách hàng">
+    <div className="space-y-4" aria-busy="true" aria-label={t("dangTaiKhachHang")}>
       <Bone className="h-4 w-40" />
       <div className={`${CARD} flex gap-4 p-5`}>
         <Bone className="h-14 w-14 shrink-0 rounded-2xl" />

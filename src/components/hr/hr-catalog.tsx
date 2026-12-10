@@ -11,10 +11,11 @@ import { CustomSelect } from "@/components/custom-select";
 import { Field, HrModal, inputClass } from "@/components/hr/hr-ui";
 import { createCatalogItem, deleteCatalogItem, setCatalogItemActive, updateCatalogItem } from "@/actions/hr-catalog";
 import { actionErrorMessage } from "@/lib/action-error";
-import { CATALOG_LABEL, flattenTree, HR_MSG, withDescendants, VISIBLE_CATALOG_KINDS, type CatalogKind } from "@/lib/hr/hr-model";
-import { employeeTypeLabel, hrText, type HrLocale } from "@/lib/hr/hr-i18n";
+import { flattenTree, VISIBLE_CATALOG_KINDS, withDescendants, type CatalogKind } from "@/lib/hr/hr-model";
+import { employeeTypeLabel, toHrLocale } from "@/lib/hr/hr-i18n";
 import type { CatalogOption, CatalogOptions } from "@/lib/hr/queries";
 import { cn } from "@/lib/utils";
+import { useLocale, useTranslations } from "next-intl";
 
 // S6 — Danh mục Nhân sự (OGS-13, chỉ hr.manage). Thêm / sửa / bật-tắt "Ngừng sử dụng"; nút Xoá chỉ bật khi mục chưa được dùng
 // (server từ chối lại nếu gọi thẳng). Phòng ban KHÔNG hiện / không gửi trưởng phòng (OGS-95, CEO bỏ chữ "Trưởng phòng" trên giao
@@ -36,15 +37,17 @@ const NONE = "";
 export function HrCatalog({
   catalogs,
   usage,
-  locale = "vi",
 }: {
   catalogs: CatalogOptions;
   usage: Record<CatalogKind, Record<string, number>>;
-  locale?: HrLocale;
 }) {
+  const tlHrMsg = useTranslations("common.hrMsg");
+  const tlHrCatalog = useTranslations("common.hrCatalog");
+  const t = useTranslations("components.hr.hrCatalog");
+  const th = useTranslations("common.hrText");
+  const locale = toHrLocale(useLocale());
   const router = useRouter();
-  const t = useMemo(() => hrText(locale), [locale]);
-  const kindLabel = (k: CatalogKind) => (k === "employeeType" ? t("employeeType") : CATALOG_LABEL[k]);
+  const kindLabel = (k: CatalogKind) => tlHrCatalog(k);
   const itemLabel = (k: CatalogKind, name: string) => (k === "employeeType" ? employeeTypeLabel(name, locale) : name);
   const [kind, setKind] = useState<CatalogKind>("department");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -66,14 +69,14 @@ export function HrCatalog({
     const keep = draft.id ? (catalogs.jobTitle.find((j) => j.id === draft.id)?.departmentId ?? null) : null;
     const allowed = catalogs.department.filter((d) => d.isActive || d.id === keep);
     return [
-      { value: NONE, label: t("titleDepartmentNone") },
+      { value: NONE, label: th("titleDepartmentNone") },
       ...flattenTree(allowed.map((d) => ({ ...d, parentId: d.parentId ?? null }))).map((d) => ({
         value: d.id,
-        label: d.isActive ? d.name : `${d.name} (ngừng sử dụng)`,
+        label: d.isActive ? d.name : t("ngungSuDung", { name: d.name }),
         depth: d.depth || undefined,
       })),
     ];
-  }, [catalogs.department, catalogs.jobTitle, draft, kind, t]);
+  }, [catalogs.department, catalogs.jobTitle, draft, kind, t, th]);
 
   // Phòng cha chọn được: không phải chính nó / phòng con của nó; phòng ngừng chỉ hiện khi đang là cha hiện tại.
   const parentOptions = useMemo(() => {
@@ -82,14 +85,14 @@ export function HrCatalog({
     const blocked = draft.id ? withDescendants([draft.id], parentOf) : new Set<string>();
     const allowed = catalogs.department.filter((d) => !blocked.has(d.id) && (d.isActive || d.id === draft.parentId));
     return [
-      { value: NONE, label: "— Không có (phòng gốc) —" },
+      { value: NONE, label: t("khongCoPhongGoc") },
       ...flattenTree(allowed.map((d) => ({ ...d, parentId: d.parentId ?? null }))).map((d) => ({
         value: d.id,
-        label: d.isActive ? d.name : `${d.name} (ngừng sử dụng)`,
+        label: d.isActive ? d.name : t("ngungSuDung", { name: d.name }),
         depth: d.depth || undefined,
       })),
     ];
-  }, [catalogs.department, draft, kind]);
+  }, [catalogs.department, draft, kind, t]);
 
   function openCreate() {
     setError(null);
@@ -117,17 +120,17 @@ export function HrCatalog({
   async function handleSave() {
     if (!draft) return;
     if (!draft.name.trim()) {
-      setError("Nhập tên");
+      setError(t("nhapTen"));
       return;
     }
     const sortOrder = Number.parseInt(draft.sortOrder || "0", 10);
     const rank = Number.parseInt(draft.rank || "0", 10);
     if (!Number.isFinite(sortOrder) || sortOrder < 0) {
-      setError("Thứ tự phải là số từ 0 trở lên");
+      setError(t("thuTuPhaiLaSo"));
       return;
     }
     if (kind === "level" && !Number.isFinite(rank)) {
-      setError("Thứ hạng phải là số");
+      setError(t("thuHangPhaiLaSo"));
       return;
     }
     const input = {
@@ -142,11 +145,11 @@ export function HrCatalog({
     try {
       if (draft.id) await updateCatalogItem(kind, draft.id, input);
       else await createCatalogItem(kind, input);
-      toast.success(draft.id ? "Đã lưu" : `Đã thêm ${kindLabel(kind).toLowerCase()}`);
+      toast.success(draft.id ? t("daLuu") : t("daThem", { value: kindLabel(kind).toLowerCase() }));
       setDraft(null);
       router.refresh();
     } catch (err) {
-      setError(actionErrorMessage(err, "Không lưu được"));
+      setError(actionErrorMessage(err, t("khongLuuDuoc")));
     } finally {
       setSaving(false);
     }
@@ -157,10 +160,10 @@ export function HrCatalog({
     try {
       await setCatalogItemActive(kind, item.id, !item.isActive);
       const name = itemLabel(kind, item.name);
-      toast.success(item.isActive ? `Đã ngừng sử dụng "${name}"` : `Đã dùng lại "${name}"`);
+      toast.success(item.isActive ? t("daNgungSuDung", { name }) : t("daDungLai", { name }));
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không đổi được trạng thái"));
+      toast.error(actionErrorMessage(err, t("khongDoiDuocTrangThai")));
     } finally {
       setBusyId(null);
     }
@@ -171,11 +174,11 @@ export function HrCatalog({
     setBusyId(deleting.id);
     try {
       await deleteCatalogItem(kind, deleting.id);
-      toast.success(`Đã xoá "${deleting.name}"`);
+      toast.success(t("daXoa", { name: deleting.name }));
       setDeleting(null);
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không xoá được"));
+      toast.error(actionErrorMessage(err, t("khongXoaDuoc")));
       setDeleting(null);
     } finally {
       setBusyId(null);
@@ -184,7 +187,7 @@ export function HrCatalog({
 
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label="Danh mục" className="flex flex-wrap gap-1">
+      <div role="tablist" aria-label={t("danhMuc")} className="flex flex-wrap gap-1">
         {VISIBLE_CATALOG_KINDS.map((k) => (
           <button
             key={k}
@@ -208,28 +211,27 @@ export function HrCatalog({
           <div>
             <h2 className="text-[14px] font-semibold text-slate-900">{kindLabel(kind)}</h2>
             <p className="text-[12px] text-slate-500">
-              {kind === "department"
-                ? "Dạng cây — chọn phòng cha khi thêm / sửa. "
+              {t("mucDaNgungKhongHien", { value: kind === "department"
+                ? t("dangCayChonPhongCha")
                 : kind === "level"
-                  ? "Thứ hạng nhỏ đứng trước. "
+                  ? t("thuHangNhoDungTruoc")
                   : kind === "jobTitle"
-                    ? t("jobTitleCatalogHint")
+                    ? th("jobTitleCatalogHint")
                     : kind === "employeeType"
-                      ? `${t("employeeTypeCatalogHint")} `
-                      : ""}
-              Mục đã ngừng không hiện khi chọn mới; hồ sơ đang dùng vẫn hiển thị bình thường.
+                      ? `${th("employeeTypeCatalogHint")} `
+                      : "" })}
             </p>
           </div>
           <Button size="sm" onClick={openCreate}>
-            <Plus className="size-3.5" aria-hidden /> Thêm
+            <Plus className="size-3.5" aria-hidden /> {t("them")}
           </Button>
         </div>
 
         {rows.length === 0 ? (
           <div className="px-4 py-10 text-center text-[13px] text-slate-500">
-            Chưa có {kindLabel(kind).toLowerCase()} nào.{" "}
+            {t("chuaCoNao", { value: kindLabel(kind).toLowerCase() })}
             <button type="button" onClick={openCreate} className="text-blue-600 hover:underline">
-              Thêm mục đầu tiên
+              {t("themMucDauTien")}
             </button>
           </div>
         ) : (
@@ -237,13 +239,13 @@ export function HrCatalog({
             <table className="w-full min-w-[640px] text-[13px]">
               <thead>
                 <tr className="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  <th className="px-4 py-2">Tên</th>
-                  {kind === "department" && <th className="px-3 py-2">Phòng cha</th>}
-                  {kind === "jobTitle" && <th className="px-3 py-2">{t("titleDepartment")}</th>}
-                  {kind === "level" && <th className="px-3 py-2">Thứ hạng</th>}
-                  <th className="px-3 py-2">Đang dùng ở</th>
-                  <th className="px-3 py-2">Sử dụng</th>
-                  <th className="px-3 py-2 text-right" aria-label="Thao tác" />
+                  <th className="px-4 py-2">{t("ten")}</th>
+                  {kind === "department" && <th className="px-3 py-2">{t("phongCha")}</th>}
+                  {kind === "jobTitle" && <th className="px-3 py-2">{th("titleDepartment")}</th>}
+                  {kind === "level" && <th className="px-3 py-2">{t("thuHang")}</th>}
+                  <th className="px-3 py-2">{t("dangDungO")}</th>
+                  <th className="px-3 py-2">{t("suDung")}</th>
+                  <th className="px-3 py-2 text-right" aria-label={t("thaoTac")} />
                 </tr>
               </thead>
               <tbody>
@@ -256,19 +258,19 @@ export function HrCatalog({
                           {item.depth > 0 && <span className="text-slate-300">└</span>}
                           <span className="font-medium">{itemLabel(kind, item.name)}</span>
                           {itemLabel(kind, item.name) !== item.name && <span className="text-[12px] text-slate-400">({item.name})</span>}
-                          {!item.isActive && <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Ngừng sử dụng</span>}
+                          {!item.isActive && <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">{t("ngungSuDung2")}</span>}
                         </span>
                       </td>
                       {kind === "department" && <td className="px-3 py-2 text-slate-600">{parentName(item.parentId) ?? "—"}</td>}
                       {kind === "jobTitle" && <td className="px-3 py-2 text-slate-600">{parentName(item.departmentId) ?? "—"}</td>}
                       {kind === "level" && <td className="px-3 py-2 text-slate-600">{item.rank ?? 0}</td>}
-                      <td className="px-3 py-2 text-slate-600">{used > 0 ? `${used} chỗ` : "Chưa dùng"}</td>
+                      <td className="px-3 py-2 text-slate-600">{used > 0 ? t("cho", { used }) : t("chuaDung")}</td>
                       <td className="px-3 py-2">
                         <Switch
                           checked={item.isActive}
                           onChange={() => void toggleActive(item)}
                           disabled={busyId === item.id}
-                          aria-label={item.isActive ? `Ngừng sử dụng ${item.name}` : `Dùng lại ${item.name}`}
+                          aria-label={item.isActive ? t("ngungSuDung3", { name: item.name }) : t("dungLai", { name: item.name })}
                         />
                       </td>
                       <td className="whitespace-nowrap px-3 py-1.5 text-right">
@@ -276,7 +278,7 @@ export function HrCatalog({
                           type="button"
                           onClick={() => openEdit(item)}
                           className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                          aria-label={`Sửa ${item.name}`}
+                          aria-label={t("sua", { name: item.name })}
                         >
                           <Pencil className="size-3.5" />
                         </button>
@@ -284,13 +286,13 @@ export function HrCatalog({
                           type="button"
                           onClick={() => setDeleting(item)}
                           disabled={used > 0 || busyId === item.id}
-                          title={used > 0 ? HR_MSG.itemInUse : `Xoá ${item.name}`}
+                          title={used > 0 ? tlHrMsg("itemInUse") : t("xoa", { name: item.name })}
                           className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400"
-                          aria-label={`Xoá ${item.name}`}
+                          aria-label={t("xoa", { name: item.name })}
                         >
                           <Trash2 className="size-3.5" />
                         </button>
-                        {used > 0 && <div className="text-[11px] text-slate-400">{HR_MSG.itemInUse}</div>}
+                        {used > 0 && <div className="text-[11px] text-slate-400">{tlHrMsg("itemInUse")}</div>}
                       </td>
                     </tr>
                   );
@@ -303,23 +305,23 @@ export function HrCatalog({
 
       <HrModal
         open={!!draft}
-        title={`${draft?.id ? "Sửa" : "Thêm"} ${kindLabel(kind).toLowerCase()}`}
+        title={`${draft?.id ? t("sua2") : t("them")} ${kindLabel(kind).toLowerCase()}`}
         onClose={() => setDraft(null)}
         busy={saving}
         footer={
           <>
             <Button variant="ghost" size="sm" onClick={() => setDraft(null)} disabled={saving}>
-              Huỷ
+              {t("huy")}
             </Button>
             <Button size="sm" onClick={handleSave} disabled={saving}>
-              {saving ? "Đang lưu…" : "Lưu"}
+              {saving ? t("dangLuu") : t("luu")}
             </Button>
           </>
         }
       >
         {draft && (
           <div className="space-y-3">
-            <Field label="Tên" required htmlFor="catalog-name">
+            <Field label={t("ten")} required htmlFor="catalog-name">
               <input
                 id="catalog-name"
                 className={inputClass}
@@ -333,29 +335,29 @@ export function HrCatalog({
               />
             </Field>
             {kind === "jobTitle" && (
-              <Field label={t("titleDepartment")} hint={t("titleDepartmentHint")}>
+              <Field label={th("titleDepartment")} hint={th("titleDepartmentHint")}>
                 <CustomSelect
                   value={draft.departmentId}
                   onChange={(v) => setDraft({ ...draft, departmentId: v })}
                   options={titleDepartmentOptions}
                   alwaysSearchable
-                  emptyText="Không tìm thấy phòng ban"
-                  aria-label={t("titleDepartment")}
+                  emptyText={th("noDepartmentFound")}
+                  aria-label={th("titleDepartment")}
                 />
               </Field>
             )}
             {kind === "department" && (
-              <Field label="Phòng cha">
-                <CustomSelect value={draft.parentId} onChange={(v) => setDraft({ ...draft, parentId: v })} options={parentOptions} aria-label="Phòng cha" />
+              <Field label={t("phongCha")}>
+                <CustomSelect value={draft.parentId} onChange={(v) => setDraft({ ...draft, parentId: v })} options={parentOptions} aria-label={t("phongCha")} />
               </Field>
             )}
             <div className="grid grid-cols-2 gap-3">
               {kind === "level" && (
-                <Field label="Thứ hạng" htmlFor="catalog-rank" hint="Số nhỏ đứng trước">
+                <Field label={t("thuHang")} htmlFor="catalog-rank" hint={t("soNhoDungTruoc")}>
                   <input id="catalog-rank" type="number" inputMode="decimal" className={inputClass} value={draft.rank} onChange={(e) => setDraft({ ...draft, rank: e.target.value })} />
                 </Field>
               )}
-              <Field label="Thứ tự hiển thị" htmlFor="catalog-order">
+              <Field label={t("thuTuHienThi")} htmlFor="catalog-order">
                 <input id="catalog-order" type="number" inputMode="decimal" min={0} className={inputClass} value={draft.sortOrder} onChange={(e) => setDraft({ ...draft, sortOrder: e.target.value })} />
               </Field>
             </div>
@@ -370,13 +372,13 @@ export function HrCatalog({
 
       <ConfirmDialog
         open={!!deleting}
-        title={`Xoá "${deleting?.name ?? ""}"?`}
-        description="Mục chưa được dùng ở hồ sơ hay phân công nào. Xoá xong không khôi phục được."
-        confirmLabel="Xoá"
-        cancelLabel="Huỷ"
+        title={t("xoa2", { value: deleting?.name ?? "" })}
+        description={t("mucChuaDuocDungO")}
+        confirmLabel={t("xoa3")}
+        cancelLabel={t("huy")}
         variant="danger"
         busy={!!deleting && busyId === deleting.id}
-        busyLabel="Đang xoá…"
+        busyLabel={t("dangXoa")}
         onConfirm={handleDelete}
         onCancel={() => setDeleting(null)}
       />

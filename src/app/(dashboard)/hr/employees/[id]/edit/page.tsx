@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { EmployeeWizard } from "@/components/hr/employee-wizard";
 import { requireHrViewer } from "@/lib/hr/access";
-import { getHrLocale } from "@/lib/hr/hr-locale";
 import { isId } from "@/lib/ids";
 import { loadCatalogOptions, loadCellOwners, loadEmployeeFormValues, loadEmployeePickOptions } from "@/lib/hr/queries";
 
@@ -12,11 +11,10 @@ export default async function HrEmployeeEditPage({ params }: { params: Promise<{
   if (!viewer.canManage) redirect(isId(id) ? `/hr/employees/${id}` : "/hr/employees");
   const initial = isId(id) ? await loadEmployeeFormValues(id) : null;
   if (!initial) notFound();
-  const [catalogs, people, cellOwners, locale] = await Promise.all([
+  const [catalogs, people, cellOwners] = await Promise.all([
     loadCatalogOptions(),
     loadEmployeePickOptions(),
     loadCellOwners(),
-    getHrLocale(),
   ]);
-  return <EmployeeWizard initial={initial} catalogs={catalogs} people={people} cellOwners={cellOwners} locale={locale} />;
+  return <EmployeeWizard initial={initial} catalogs={catalogs} people={people} cellOwners={cellOwners} />;
 }

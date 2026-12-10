@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState, type DragEvent as ReactDragEvent, type ReactNode } from "react";
+import type { AppLocale } from "@/i18n/locale";
 import { CalendarX, Check, ChevronRight, ChevronUp } from "lucide-react";
-import { VN_WEEKDAY_LONG, dayOfWeek, formatDayMonth, type Ymd } from "@/lib/calendar-time";
+import { dayOfWeek, formatDayMonth, type Ymd, weekdayLong } from "@/lib/calendar-time";
 import type { CalendarDeadline } from "@/lib/time-block-types";
 import { isUnscheduled } from "@/lib/calendar-unscheduled";
 import { GUTTER_EDGE_CLASS, GUTTER_WIDTH, TIMEZONE_LABEL, WEEKDAY_CAPS, dayColumnBorder, isWeekend, subtaskAsDeadline } from "./calendar-constants";
@@ -11,7 +12,10 @@ import { useCalendarColorMode } from "./calendar-color-mode";
 import { TaskMarker, useTaskMarker } from "./calendar-task-colors";
 import type { CalendarSprint } from "./calendar-sprints";
 import { CalendarItemIcon } from "./calendar-type-icon";
-import { UNSCHEDULED_HINT, useUnscheduled } from "./calendar-unscheduled";
+import { useUnscheduled } from "./calendar-unscheduled";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 /** Số hạn chót hiện mỗi ngày khi thu gọn. */
 const DEADLINES_COLLAPSED = 3;
@@ -46,6 +50,8 @@ interface DayHeaderProps {
 
 /** Hàng tên thứ ("THỨ 2") + số ngày lớn; hôm nay = vòng tròn xanh đặc; ngày ngoài sprint nhạt hơn. */
 export function CalendarDayHeader({ days, today, sprint, boundaries }: DayHeaderProps) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.spaces.calendar.calendarGridHeader");
   return (
     <div className="flex border-b border-slate-200">
       <GutterCell>
@@ -77,9 +83,9 @@ export function CalendarDayHeader({ days, today, sprint, boundaries }: DayHeader
             >
               <span aria-hidden>{Number(day.slice(8))}</span>
               <span className="sr-only">
-                {VN_WEEKDAY_LONG[dow]}, {formatDayMonth(day)}
-                {isToday ? " (hôm nay)" : ""}
-                {outside ? " (ngoài sprint)" : ""}
+                {weekdayLong(dow, locale)}, {formatDayMonth(day, locale)}
+                {isToday ? t("homNay") : ""}
+                {outside ? t("ngoaiSprint") : ""}
               </span>
             </span>
           </div>
@@ -90,27 +96,27 @@ export function CalendarDayHeader({ days, today, sprint, boundaries }: DayHeader
 }
 
 /** Hạn chót của subtask → "thuộc APP-241 Tên việc cha". */
-function parentLabel(item: CalendarDeadline): string | null {
+function parentLabel(t: Translate, item: CalendarDeadline): string | null {
   if (item.kind !== "subtask" || !item.parent) return null;
-  return `thuộc ${[item.parent.key, item.parent.title].filter(Boolean).join(" ")}`;
+  return t("thuoc", { value: [item.parent.key, item.parent.title].filter(Boolean).join(" ") });
 }
 
-function deadlineLabel(item: CalendarDeadline, unscheduled: boolean): string {
+function deadlineLabel(t: Translate, item: CalendarDeadline, unscheduled: boolean, locale: AppLocale): string {
   const kind = item.kind === "subtask" ? "subtask" : null;
-  const parts = [`Hạn chót ${formatDayMonth(item.deadline)}`, kind, item.key, item.title, parentLabel(item)];
-  parts.push(item.status === "DONE" ? "đã xong" : `hoàn thành ${item.progress}%`);
-  if (unscheduled) parts.push("chưa xếp lịch tuần này");
+  const parts = [t("hanChot", { value: formatDayMonth(item.deadline, locale) }), kind, item.key, item.title, parentLabel(t, item)];
+  parts.push(item.status === "DONE" ? t("daXong") : t("hoanThanh", { progress: item.progress }));
+  if (unscheduled) parts.push(t("chuaXepLichTuanNay"));
   return parts.filter(Boolean).join(", ");
 }
 
-function deadlineTooltip(item: CalendarDeadline, unscheduled: boolean): string {
+function deadlineTooltip(t: Translate, item: CalendarDeadline, unscheduled: boolean): string {
   const head = `${item.key ? `${item.key} · ` : ""}${item.title}`;
-  const parent = parentLabel(item);
+  const parent = parentLabel(t, item);
   const lines = [
     head,
     parent ? `Subtask ${parent}` : null,
-    item.status === "DONE" ? "Đã xong" : `Hoàn thành ${item.progress}%`,
-    unscheduled ? `⚠ ${UNSCHEDULED_HINT}` : null,
+    item.status === "DONE" ? t("daXong2") : t("hoanThanh2", { progress: item.progress }),
+    unscheduled ? `⚠ ${t("chuaXepLichTuanNay")}` : null,
   ];
   return lines.filter(Boolean).join("\n");
 }
@@ -148,6 +154,8 @@ export function DeadlineChip({ item, onOpen, onDrag }: {
   /** Có (lịch tạo được khối, việc chưa xong) → kéo chip xuống lưới để xếp lịch làm việc đó. null = kết thúc kéo. */
   onDrag?: (item: CalendarDeadline | null, e: ReactDragEvent<HTMLButtonElement>) => void;
 }) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.spaces.calendar.calendarGridHeader");
   const done = item.status === "DONE";
   const mode = useCalendarColorMode();
   const unscheduledState = useUnscheduled();
@@ -165,8 +173,8 @@ export function DeadlineChip({ item, onOpen, onDrag }: {
       onDragStart={draggable ? (e) => onDrag(item, e) : undefined}
       onDragEnd={draggable ? (e) => onDrag(null, e) : undefined}
       aria-haspopup="dialog"
-      aria-label={deadlineLabel(item, unscheduled)}
-      title={deadlineTooltip(item, unscheduled)}
+      aria-label={deadlineLabel(t, item, unscheduled, locale)}
+      title={deadlineTooltip(t, item, unscheduled)}
       onClick={(e) => {
         // Safari không focus nút khi bấm chuột → focus tay để đóng popup trả focus về chip.
         e.currentTarget.focus();
@@ -200,6 +208,7 @@ function SubtaskChip({ item, onOpen, onDrag }: {
   onOpen: (item: CalendarDeadline) => void;
   onDrag?: (item: CalendarDeadline | null, e: ReactDragEvent<HTMLButtonElement>) => void;
 }) {
+  const t = useTranslations("components.spaces.calendar.calendarGridHeader");
   const done = item.status === "DONE";
   const draggable = !!onDrag && !done;
   const marker = useTaskMarker(item.parent?.id, item.id);
@@ -211,8 +220,8 @@ function SubtaskChip({ item, onOpen, onDrag }: {
       onDragStart={draggable ? (e) => onDrag(item, e) : undefined}
       onDragEnd={draggable ? (e) => onDrag(null, e) : undefined}
       aria-haspopup="dialog"
-      aria-label={`Subtask ${item.key ? `${item.key}, ` : ""}${item.title}, ${done ? "đã xong" : `hoàn thành ${item.progress}%`}${draggable ? " — kéo xuống lịch để xếp lịch" : ""}`}
-      title={`${item.key ? `${item.key} · ` : ""}${item.title}${draggable ? "\nKéo xuống lịch để xếp lịch" : ""}`}
+      aria-label={t("subtask", { value: item.key ? `${item.key}, ` : "", title: item.title, value2: done ? t("daXong") : t("hoanThanh", { progress: item.progress }), value3: draggable ? t("keoXuongLichDeXep") : "" })}
+      title={`${item.key ? `${item.key} · ` : ""}${item.title}${draggable ? t("keoXuongLichDeXep2") : ""}`}
       onClick={(e) => {
         e.currentTarget.focus();
         onOpen(item);
@@ -235,6 +244,7 @@ function DeadlineGroup({ item, open, onToggle, onOpen, onDrag }: {
   onOpen: (item: CalendarDeadline) => void;
   onDrag?: (item: CalendarDeadline | null, e: ReactDragEvent<HTMLButtonElement>) => void;
 }) {
+  const t = useTranslations("components.spaces.calendar.calendarGridHeader");
   const subtasks = item.subtasks ?? [];
   if (subtasks.length === 0) return <DeadlineChip item={item} onOpen={onOpen} onDrag={onDrag} />;
   const done = subtasks.filter((s) => s.status === "DONE").length;
@@ -248,8 +258,8 @@ function DeadlineGroup({ item, open, onToggle, onOpen, onDrag }: {
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          aria-label={`${open ? "Thu gọn" : "Xem"} ${subtasks.length} subtask của ${item.title}`}
-          title={open ? "Thu gọn subtask" : "Xem subtask để kéo xuống lịch"}
+          aria-label={t("subtaskCua", { value: open ? t("thuGon") : "Xem", length: subtasks.length, title: item.title })}
+          title={open ? t("thuGonSubtask") : t("xemSubtaskDeKeoXuong")}
           className={`inline-flex shrink-0 items-center gap-0.5 rounded-[5px] border border-slate-200 bg-white px-1 text-[10px] font-semibold tabular-nums text-slate-600 hover:border-blue-300 hover:text-blue-700 ${FOCUS_RING}`}
         >
           <ChevronRight size={11} aria-hidden className={`transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`} />
@@ -257,7 +267,7 @@ function DeadlineGroup({ item, open, onToggle, onOpen, onDrag }: {
         </button>
       </div>
       {open && (
-        <ul aria-label={`Subtask của ${item.title}`} className="ml-2 space-y-0.5 border-l-2 border-slate-200 pl-1">
+        <ul aria-label={t("subtaskCua2", { title: item.title })} className="ml-2 space-y-0.5 border-l-2 border-slate-200 pl-1">
           {subtasks.map((sub) => (
             <li key={sub.id}>
               <SubtaskChip item={subtaskAsDeadline(item, sub)} onOpen={onOpen} onDrag={onDrag} />
@@ -285,6 +295,8 @@ export function CalendarDeadlineRow({
   /** Kéo chip xuống lưới (lịch tạo được khối). */
   onDragDeadline?: (item: CalendarDeadline | null, e: ReactDragEvent<HTMLButtonElement>) => void;
 }) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.spaces.calendar.calendarGridHeader");
   const [expanded, setExpanded] = useState(false);
   // Việc đang mở danh sách subtask ngay dưới chip.
   const [openSubtasks, setOpenSubtasks] = useState<ReadonlySet<string>>(() => new Set());
@@ -305,12 +317,12 @@ export function CalendarDeadlineRow({
   return (
     <div className="flex border-b border-slate-200">
       <GutterCell>
-        <GutterLabel>Hạn chót</GutterLabel>
+        <GutterLabel>{t("hanChot2")}</GutterLabel>
         {canCollapse && (
           <button
             type="button"
             onClick={() => setExpanded(false)}
-            aria-label="Thu gọn hạn chót"
+            aria-label={t("thuGonHanChot")}
             className={`rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 ${FOCUS_RING}`}
           >
             <ChevronUp size={14} aria-hidden />
@@ -340,7 +352,7 @@ export function CalendarDeadlineRow({
               <button
                 type="button"
                 onClick={() => setExpanded(true)}
-                aria-label={`Xem thêm ${hidden} hạn chót ngày ${formatDayMonth(day)}`}
+                aria-label={t("xemThemHanChotNgay", { hidden, value: formatDayMonth(day, locale) })}
                 className={`w-full rounded px-1 text-left text-[11px] font-semibold leading-4 text-slate-600 hover:bg-slate-100 hover:text-slate-800 ${FOCUS_RING}`}
               >
                 +{hidden}

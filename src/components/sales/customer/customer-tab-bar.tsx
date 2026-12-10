@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CARD } from "@/components/sales/customer/customer-styles";
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { CUSTOMER_TABPANEL_ID, customerTabHref, customerTabId, type CustomerTab } from "@/components/sales/customer/customer-tabs";
+import { useTranslations } from "next-intl";
 
 // Thanh tab hồ sơ khách (role=tablist): ←/→/Home/End chuyển focus, Enter/Space mở tab. Tab đổi qua URL (?tab=)
 // → server render nội dung; tab vừa bấm được đánh dấu ngay (không chờ server).
@@ -30,6 +31,7 @@ const MORE_WIDTH = 92;
 const DESKTOP_QUERY = "(min-width: 1024px)";
 
 function Badges({ count, alert, active }: { count?: number; alert?: number; active: boolean }) {
+  const tr = useTranslations("components.sales.customer.customerTabBar");
   return (
     <>
       {count != null && count > 0 && (
@@ -38,7 +40,7 @@ function Badges({ count, alert, active }: { count?: number; alert?: number; acti
         </span>
       )}
       {alert != null && alert > 0 && (
-        <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-semibold tabular-nums text-white" title={`${alert} việc quá hạn`}>
+        <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-semibold tabular-nums text-white" title={tr("viecQuaHan", { alert })}>
           {alert}
         </span>
       )}
@@ -47,6 +49,7 @@ function Badges({ count, alert, active }: { count?: number; alert?: number; acti
 }
 
 export function CustomerTabBar({ base, active, counts, alerts = {}, tabs }: CustomerTabBarProps) {
+  const tr = useTranslations("components.sales.customer.customerTabBar");
   const router = useRouter();
   // Tab vừa bấm (gắn với tab đang active lúc bấm) → khi server trả về tab mới thì tự bỏ.
   const [clicked, setClicked] = useState<{ key: CustomerTab; from: CustomerTab } | null>(null);
@@ -162,7 +165,7 @@ export function CustomerTabBar({ base, active, counts, alerts = {}, tabs }: Cust
         ))}
       </div>
       <div ref={listRef} className={`flex px-2 ${fit == null ? "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : ""}`}>
-        <div role="tablist" aria-label="Thông tin khách hàng theo mục" onKeyDown={onKeyDown} className="flex shrink-0">
+        <div role="tablist" aria-label={tr("thongTinKhachHangTheo")} onKeyDown={onKeyDown} className="flex shrink-0">
         {shown.map((t) => {
           const isActive = t.key === current;
           return (
@@ -195,12 +198,12 @@ export function CustomerTabBar({ base, active, counts, alerts = {}, tabs }: Cust
               aria-expanded={moreOpen}
               className={`${TAB_CLS} ${overflowActive ? "text-blue-700" : "text-slate-600 hover:text-slate-900"}`}
             >
-              Thêm
-              {overflowAlert > 0 && <span className="h-2 w-2 rounded-full bg-red-600" aria-label={`${overflowAlert} cần chú ý`} />}
+              {tr("them")}
+              {overflowAlert > 0 && <span className="h-2 w-2 rounded-full bg-red-600" aria-label={tr("canChuY", { overflowAlert })} />}
               <Icon name="chevron" size={13} strokeWidth={2.2} className={`transition-transform ${moreOpen ? "rotate-180" : ""}`} />
             </button>
             {moreOpen && (
-              <div role="menu" aria-label="Mục khác" onKeyDown={onMenuKey} className="absolute right-0 top-full z-40 mt-1 w-60 rounded-lg border border-slate-200 bg-white p-1 shadow-lg shadow-slate-900/10">
+              <div role="menu" aria-label={tr("mucKhac")} onKeyDown={onMenuKey} className="absolute right-0 top-full z-40 mt-1 w-60 rounded-lg border border-slate-200 bg-white p-1 shadow-lg shadow-slate-900/10">
                 {overflow.map((t) => (
                   <button
                     key={t.key}

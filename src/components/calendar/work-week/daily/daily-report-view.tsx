@@ -5,6 +5,7 @@ import type { DailyReport } from "@/lib/work-week/types";
 import { DailyAttachmentGallery } from "./daily-attachments";
 import { DailyAutoSummary } from "./daily-auto-summary";
 import { legacySections } from "./daily-report-format";
+import { useTranslations } from "next-intl";
 
 // Báo cáo ngày CHỈ XEM (của người khác / quá hạn sửa): nội dung báo cáo + file đính kèm + phần tự tổng hợp (chụp lúc nộp;
 // chưa nộp = số trực tiếp). Báo cáo cũ (thời 3 ô) còn "Ngày mai" / "Vướng mắc" → hiện thành mục nhỏ dưới nội dung.
@@ -26,9 +27,11 @@ function LegacySection({ label, text, warn }: { label: string; text: string; war
 }
 
 export function DailyReportView({ report, note }: { report: DailyReport; note?: string }) {
+  const tDailyReportFormat = useTranslations("components.calendar.workWeek.daily.dailyReportFormat");
+  const t = useTranslations("components.calendar.workWeek.daily.dailyReportView");
   const submitted = report.submittedAt !== null;
   const text = report.report.trim();
-  const legacy = legacySections(report.legacy);
+  const legacy = legacySections(tDailyReportFormat, report.legacy);
   return (
     <div className="space-y-3">
       {submitted ? (
@@ -36,7 +39,7 @@ export function DailyReportView({ report, note }: { report: DailyReport; note?: 
           {text ? (
             <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-slate-700">{text}</p>
           ) : (
-            report.attachments.length === 0 && legacy.length === 0 && <p className="text-[13px] italic text-slate-500">Không có nội dung</p>
+            report.attachments.length === 0 && legacy.length === 0 && <p className="text-[13px] italic text-slate-500">{t("khongCoNoiDung")}</p>
           )}
           {legacy.map((s) => (
             <LegacySection key={s.label} label={s.label} text={s.text} warn={s.warn} />
@@ -45,10 +48,10 @@ export function DailyReportView({ report, note }: { report: DailyReport; note?: 
         </div>
       ) : (
         <p className="rounded-md border border-dashed border-slate-300 px-3 py-2 text-[13px] text-slate-600">
-          {note ?? "Chưa nộp báo cáo — dưới đây là phần tự tổng hợp từ lịch và tiến độ trong ngày."}
+          {note ?? t("chuaNopBaoCaoDuoi")}
         </p>
       )}
-      <DailyAutoSummary auto={report.auto} title={submitted ? "Tự tổng hợp (lúc nộp)" : "Tự tổng hợp"} />
+      <DailyAutoSummary auto={report.auto} title={submitted ? t("tuTongHopLucNop") : t("tuTongHop")} />
     </div>
   );
 }

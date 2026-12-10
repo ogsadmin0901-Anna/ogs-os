@@ -14,7 +14,8 @@ import { toastActionError } from "@/lib/toast-helpers";
 import { cn, safeHttpUrl } from "@/lib/utils";
 import { waitingAgeLabel } from "@/lib/waiting/waiting-model";
 import type { ReviewTarget } from "@/lib/agent/code-review-view";
-import { HUMAN_STEP_NOTE_MAX, RETURN_LABEL, type HumanStepReturnTo, type HumanStepView } from "@/lib/agent/human-step-model";
+import { HUMAN_STEP_NOTE_MAX, type HumanStepReturnTo, type HumanStepView } from "@/lib/agent/human-step-model";
+import { useTranslations } from "next-intl";
 
 // Khung bước NGƯỜI tự thêm của quy trình trên panel việc / subtask (cùng chỗ khung "Duyệt code" — docs/superpowers/specs/2026-11-20-
 // workflow-flexible-steps-design.md mục 8): "Bước: Người test tay — chờ Bình (từ 2 giờ)", hướng dẫn bước, link PR. Nút Xong (ghi chú tuỳ
@@ -27,6 +28,8 @@ type StepInput = Parameters<typeof getHumanStep>[0];
 type Dialog = { kind: "done" } | { kind: "return" } | null;
 
 export function WorkItemHumanStep({ target }: { target: ReviewTarget }) {
+  const tlHumanStepReturn = useTranslations("common.humanStepReturn");
+  const t = useTranslations("components.spaces.workItemHumanStep");
   const router = useRouter();
   const workItemId = "workItemId" in target ? target.workItemId : null;
   const subtaskId = "subtaskId" in target ? target.subtaskId : null;
@@ -87,19 +90,19 @@ export function WorkItemHumanStep({ target }: { target: ReviewTarget }) {
 
   if (!view) return null;
   const since = view.since ? waitingAgeLabel(new Date(view.since)) : null;
-  const notAllowed = `Chỉ ${view.designatedUnavailable ? "người phụ trách việc" : view.doerName} (hoặc admin) bấm được`;
+  const notAllowed = t("chiHoacAdminBamDuoc", { value: view.designatedUnavailable ? t("nguoiPhuTrachViec") : view.doerName });
 
   return (
-    <PanelSection title={`Bước: ${view.title}`}>
-      <FieldRow label="Chờ">
+    <PanelSection title={t("buoc", { title: view.title })}>
+      <FieldRow label={t("cho")}>
         <span className="text-[13px] text-slate-700">
           {view.doerName}
-          {since && <span className="text-slate-500"> · {since === "vừa xong" ? "vừa chuyển tới" : `đã chờ ${since}`}</span>}
+          {since && <span className="text-slate-500"> · {since === "vừa xong" ? t("vuaChuyenToi") : t("daCho", { since })}</span>}
         </span>
       </FieldRow>
       {view.designatedUnavailable && (
         <p role="note" className="mx-1 my-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-[12px] text-red-700">
-          Người được chọn cho bước này đã khoá tài khoản — người phụ trách việc làm thay.
+          {t("nguoiDuocChonChoBuoc")}
         </p>
       )}
       {view.instructions && <p className="whitespace-pre-wrap break-words px-1 py-1.5 text-[12px] leading-relaxed text-slate-700">{view.instructions}</p>}
@@ -116,8 +119,8 @@ export function WorkItemHumanStep({ target }: { target: ReviewTarget }) {
         </ul>
       )}
       <div className="flex items-center gap-2 px-1 pt-2">
-        <Button size="sm" disabled={busy || !view.canAct} onClick={() => setDialog({ kind: "done" })}>Xong</Button>
-        <Button size="sm" variant="outline" disabled={busy || !view.canAct} onClick={() => setDialog({ kind: "return" })}>Trả lại</Button>
+        <Button size="sm" disabled={busy || !view.canAct} onClick={() => setDialog({ kind: "done" })}>{t("xong")}</Button>
+        <Button size="sm" variant="outline" disabled={busy || !view.canAct} onClick={() => setDialog({ kind: "return" })}>{t("traLai")}</Button>
       </div>
       {!view.canAct && <p className="px-1 pt-1.5 text-[12px] text-slate-500">{notAllowed}</p>}
 
@@ -130,8 +133,8 @@ export function WorkItemHumanStep({ target }: { target: ReviewTarget }) {
         onCancel={() => setDialog(null)}
         onSubmit={(note, to) =>
           dialog?.kind === "return"
-            ? run(() => returnHumanStep({ ...input, step: view.stepId, to, note }), `Đã trả lại — ${RETURN_LABEL[to]}`, "Không trả lại được")
-            : run(() => completeHumanStep({ ...input, step: view.stepId, note: note || null }), "Đã xong bước — việc sang bước kế", "Không lưu được")
+            ? run(() => returnHumanStep({ ...input, step: view.stepId, to, note }), t("daTraLai", { value: tlHumanStepReturn(to) }), t("khongTraLaiDuoc"))
+            : run(() => completeHumanStep({ ...input, step: view.stepId, note: note || null }), t("daXongBuocViecSang"), t("khongLuuDuoc"))
         }
       />
     </PanelSection>
@@ -150,6 +153,8 @@ interface StepDialogProps {
 
 /** Hộp Xong (ghi chú tuỳ chọn) / Trả lại (chọn Dev / PO + ghi chú bắt buộc). */
 function StepDialog({ open, mode, title, canReturnToDev, busy, onCancel, onSubmit }: StepDialogProps) {
+  const tlHumanStepReturn = useTranslations("common.humanStepReturn");
+  const t = useTranslations("components.spaces.workItemHumanStep");
   const titleId = useId();
   const [note, setNote] = useState("");
   const [to, setTo] = useState<HumanStepReturnTo>(canReturnToDev ? "dev" : "po");
@@ -173,7 +178,7 @@ function StepDialog({ open, mode, title, canReturnToDev, busy, onCancel, onSubmi
   if (!open) return null;
   const returning = mode === "return";
   const blocked = returning && note.trim().length === 0;
-  const heading = returning ? `Trả lại — ${title}` : `Xong bước — ${title}`;
+  const heading = returning ? t("traLai2", { title }) : t("xongBuoc", { title });
 
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center">
@@ -191,10 +196,10 @@ function StepDialog({ open, mode, title, canReturnToDev, busy, onCancel, onSubmi
       >
         <h3 id={titleId} className="text-[15px] font-semibold text-slate-900">{heading}</h3>
         <p className="mt-1 text-[13px] text-slate-500">
-          {returning ? "Việc quay về để sửa, sửa xong đi lại các bước như thường. Ghi rõ cần sửa gì." : "Việc sang bước kế của quy trình. Ghi chú nếu cần."}
+          {returning ? t("viecQuayVeDeSua") : t("viecSangBuocKeCua")}
         </p>
         {returning && (
-          <div role="radiogroup" aria-label="Trả về cho" className="mt-3 inline-flex rounded-lg border border-slate-200 bg-slate-100/70 p-0.5">
+          <div role="radiogroup" aria-label={t("traVeCho")} className="mt-3 inline-flex rounded-lg border border-slate-200 bg-slate-100/70 p-0.5">
             {(["dev", "po"] as const).map((v) => (
               <button
                 key={v}
@@ -208,7 +213,7 @@ function StepDialog({ open, mode, title, canReturnToDev, busy, onCancel, onSubmi
                   to === v ? "bg-white text-blue-700 shadow-sm" : "text-slate-600 hover:text-slate-900",
                 )}
               >
-                {RETURN_LABEL[v]}
+                {tlHumanStepReturn(v)}
               </button>
             ))}
           </div>
@@ -220,14 +225,14 @@ function StepDialog({ open, mode, title, canReturnToDev, busy, onCancel, onSubmi
           rows={4}
           required={returning}
           disabled={busy}
-          aria-label={returning ? "Cần sửa gì" : "Ghi chú"}
-          placeholder={returning ? "Cần sửa gì?" : "Ghi chú (không bắt buộc)"}
+          aria-label={returning ? t("canSuaGi") : t("ghiChu")}
+          placeholder={returning ? t("canSuaGi2") : t("ghiChuKhongBatBuoc")}
           className="mt-3 text-[13px]"
         />
         <div className="mt-4 flex items-center justify-end gap-2">
-          <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={busy}>Huỷ</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={busy}>{t("huy")}</Button>
           <Button type="submit" size="sm" disabled={blocked || busy} aria-busy={busy || undefined}>
-            {busy ? "Đang lưu…" : returning ? "Trả lại" : "Xong"}
+            {busy ? t("dangLuu") : returning ? t("traLai") : t("xong")}
           </Button>
         </div>
       </form>

@@ -32,9 +32,9 @@ import { WorkItemCodeReview } from "@/components/spaces/work-item-code-review";
 import { WorkItemHumanStep } from "@/components/spaces/work-item-human-step";
 import { AiPipelineChip } from "@/components/spaces/ai-pipeline-chip";
 import { WorkItemRiskFlag } from "@/components/spaces/work-item-risk-flag";
-import { RISK_FLAG_FIELD, RISK_FLAG_FIELD_LABEL, RISK_NOTE_FIELD, RISK_NOTE_FIELD_LABEL, usesRiskFlag, type RiskFlagChange } from "@/lib/work-item-risk-model";
+import { RISK_FLAG_FIELD, RISK_NOTE_FIELD, usesRiskFlag, type RiskFlagChange } from "@/lib/work-item-risk-model";
 
-const PRIORITY_LABEL: Record<string, string> = { CRITICAL: "Critical", HIGH: "High", MEDIUM: "Medium", LOW: "Low" };
+const PRIORITY_LABEL = (tr: Translate): Record<string, string> => ({ CRITICAL: tr("critical"), HIGH: tr("high"), MEDIUM: tr("medium"), LOW: tr("low") });
 import { CommentsSection } from "@/components/comments-section";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { DEAL_DATE_FIELDS, DEAL_HIDDEN_COMMON_FIELDS, SYSTEM_FIELDS, type FieldLayoutItem } from "@/lib/field-layout-constants";
@@ -49,7 +49,7 @@ import { DEAL_LEAD_FIELD_KEYS, useDealLeadFields } from "@/components/crm/deal-l
 import { WorkItemActionsMenu } from "@/components/spaces/work-item-actions-menu";
 import { useSpaceCanOn } from "@/components/spaces/space-permissions-context";
 import { IntakeLozenge, useWorkItemIntakeDecision, WorkItemIntakeBar, type WorkItemIntakeController } from "@/components/spaces/intake/work-item-intake-bar";
-import { INTAKE_DECISION_LABEL, INTAKE_HINT, INTAKE_LABEL, INTAKE_LOZENGE, INTAKE_NO_PERMISSION_HINT, isIntakeDecision, isWorkItemIntake, type IntakeDecision, type WorkItemIntake } from "@/lib/intake";
+import { INTAKE_DECISION_LABEL, INTAKE_LABEL, isIntakeDecision, isWorkItemIntake, type IntakeDecision, type WorkItemIntake } from "@/lib/intake";
 import { withCurrentPerson } from "@/lib/system-users";
 import { humansOnly, withAgentGroup } from "@/lib/people-options";
 import { MANAGER_FIELD_KEY, useManagerFieldRenderer, type FieldRenderer } from "@/components/spaces/work-item-manager-field";
@@ -61,13 +61,16 @@ import { AgentWorkflowRow } from "@/components/spaces/agent-workflow-field";
 import { usesManager } from "@/lib/work-item-manager-model";
 import { PROJECT_FIELD_LABEL, TARGETS_FIELD_LABEL, useWorkItemProjectFields } from "@/components/projects/work-item-project-fields";
 import { PROJECT_FIELD_KEY, TARGETS_FIELD_KEY, placeProjectFields } from "@/lib/projects/work-item-targets-model";
-import { STATUS_OPTIONS, statusBadge, statusDot, statusLabel } from "@/lib/work-item-status";
-import { legacyCode, LEGACY_CODE_LABEL } from "@/lib/work-item-task-code";
+import { STATUS_OPTIONS, statusBadge, statusDot, } from "@/lib/work-item-status";
+import { legacyCode } from "@/lib/work-item-task-code";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 import { TaskExtraSection, type TaskExtraValues } from "@/components/spaces/task-fields/task-extra-section";
 import { WorkReminderRow } from "@/components/spaces/task-fields/work-reminder-row";
 import { MilestoneSections } from "@/components/projects/milestone-sections";
 import { TaskCode } from "@/components/spaces/task-fields/task-code";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 interface TestCase { id: string; tcNumber: number; title: string; status: string; product: { name: string } | null }
 interface WorkItemType { id: string; name: string; icon: string; color: string }
@@ -147,6 +150,11 @@ interface Props {
 }
 
 export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprints = [], releases = [], stages = [], customers = [], spaceId, spaceKey = "", fieldLayout: fieldLayoutProp, projectEditor = false, onOpenItem, onOpenSubtask, onDeleted, onRiskFlagChange }: Props) {
+  const tlLibText = useTranslations("common.libText");
+  const locale = useAppLocale();
+  const tlWorkStatus = useTranslations("common.workStatus");
+  const tWorkItemProjectFields = useTranslations("components.projects.workItemProjectFields");
+  const tr = useTranslations("components.spaces.workItemDetailPanel");
   const router = useRouter();
   const pathname = usePathname();
   const canOn = useSpaceCanOn(spaceId);
@@ -274,10 +282,10 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
     ...leadRenderers,
     ...managerRenderers,
     ...(projectFields.enabled ? {
-      [PROJECT_FIELD_KEY]: { label: PROJECT_FIELD_LABEL, render: () => projectFields.projectField, hasValue: () => true },
-      [TARGETS_FIELD_KEY]: { label: TARGETS_FIELD_LABEL, render: () => projectFields.targetsField, hasValue: () => true },
+      [PROJECT_FIELD_KEY]: { label: PROJECT_FIELD_LABEL(tWorkItemProjectFields), render: () => projectFields.projectField, hasValue: () => true },
+      [TARGETS_FIELD_KEY]: { label: TARGETS_FIELD_LABEL(tWorkItemProjectFields), render: () => projectFields.targetsField, hasValue: () => true },
     } : {}),
-  }), [leadRenderers, managerRenderers, projectFields.enabled, projectFields.projectField, projectFields.targetsField]);
+  }), [leadRenderers, managerRenderers, projectFields.enabled, projectFields.projectField, projectFields.targetsField, tWorkItemProjectFields]);
 
   // Required field validation — block DONE transition if missing
   const [missingRequired, setMissingRequired] = useState<string[]>([]);
@@ -286,7 +294,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   }, [item.id]);
   const guardedStatusChange = (v: string) => {
     if (v === "DONE" && missingRequired.length > 0) {
-      toast.error(`Required fields missing: ${missingRequired.join(", ")}`);
+      toast.error(tr("requiredFieldsMissing", { value: missingRequired.join(", ") }));
       return;
     }
     onStatusChange(v);
@@ -306,7 +314,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
       await updateWorkItem(item.id, { description: description || null });
       setSavedDescription(description);
       setEditingDescription(false);
-      toast.success("Description saved"); router.refresh();
+      toast.success(tr("descriptionSaved")); router.refresh();
     } catch (err) { toastActionError(err); }
     finally { setSaving(false); }
   }
@@ -319,7 +327,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
     setTypeMenuOpen(false);
     try {
       await updateWorkItem(item.id, { typeId });
-      toast.success("Type changed"); router.refresh();
+      toast.success(tr("typeChanged")); router.refresh();
     } catch (err) { toastActionError(err); }
   }
 
@@ -330,7 +338,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
     setEpicId(newEpicId);
     try {
       await updateWorkItem(item.id, { parentId: newEpicId || null });
-      toast.success(newEpicId ? "Epic set" : "Epic removed"); router.refresh();
+      toast.success(newEpicId ? tr("epicSet") : tr("epicRemoved")); router.refresh();
     } catch (err) { toastActionError(err); }
   }
 
@@ -369,8 +377,8 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
           <RichTextEditor value={description} onChange={setDescription} autoFocus upload={{ kind: "workItem", entityId: item.id }} />
           {/* Sticky: mô tả dài vẫn thấy nút Save trong side panel (không phải cuộn tìm). */}
           <div className="sticky bottom-0 z-10 -mx-1 mt-2 flex items-center gap-2 bg-white px-1 py-2">
-            <Button onClick={saveDescription} disabled={saving || !descriptionDirty} className="h-8 bg-blue-600 px-3 text-[12px] font-medium hover:bg-blue-700 disabled:opacity-50">{saving ? "Saving..." : "Save"}</Button>
-            <button onClick={cancelDescription} className="text-[12px] text-slate-500 hover:text-slate-700">Cancel</button>
+            <Button onClick={saveDescription} disabled={saving || !descriptionDirty} className="h-8 bg-blue-600 px-3 text-[12px] font-medium hover:bg-blue-700 disabled:opacity-50">{saving ? tr("saving") : tr("save")}</Button>
+            <button onClick={cancelDescription} className="text-[12px] text-slate-500 hover:text-slate-700">{tr("cancel")}</button>
           </div>
         </>
       ) : (
@@ -378,7 +386,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
           className="-mx-1 block w-[calc(100%+0.5rem)] rounded-lg border border-transparent px-2 py-2 text-left text-[13px] text-slate-700 transition-colors hover:border-slate-200 hover:bg-slate-50 min-h-[56px]">
           {savedDescription
             ? <RichTextEditor value={savedDescription} readOnly />
-            : <span className="text-slate-400">Add a description...</span>}
+            : <span className="text-slate-400">{tr("addADescription")}</span>}
         </button>
       )}
     </>
@@ -387,8 +395,8 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   if (deletedKey) {
     return (
       <div className="flex flex-col items-center justify-center gap-1 bg-white px-4 py-16 text-center">
-        <p className="text-[14px] font-semibold text-slate-700">Đã xoá {deletedKey}</p>
-        <p className="text-[12px] text-slate-500">Mục này không còn tồn tại.</p>
+        <p className="text-[14px] font-semibold text-slate-700">{tr("daXoa", { deletedKey })}</p>
+        <p className="text-[12px] text-slate-500">{tr("mucNayKhongConTon")}</p>
       </div>
     );
   }
@@ -407,24 +415,24 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
             {!item.taskCode && !item.taskNumber && <span className="font-mono text-[11px] text-slate-400">—</span>}
           </span>
           {item.taskCode && item.taskNumber != null && spaceKey && (
-            <span className="text-[11px] text-slate-400">{LEGACY_CODE_LABEL}: <span className="font-mono">{legacyCode(spaceKey, item.taskNumber)}</span></span>
+            <span className="text-[11px] text-slate-400">{tlLibText("LEGACY_CODE_LABEL")}: <span className="font-mono">{legacyCode(spaceKey, item.taskNumber)}</span></span>
           )}
           {inDelivery ? (
             <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusBadge(status)}`}>
               <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
-              {statusLabel(status)}
+              {tlWorkStatus(status)}
             </span>
           ) : (
             <IntakeLozenge intake={intakeCtl.intake} />
           )}
           {/* Giai đoạn việc agent làm (Chờ duyệt / Chờ phát hành… — tooltip = bước AI chi tiết), ngay cạnh status. */}
           {!isDealItem && <AiPipelineChip key={item.id} target={{ workItemId: item.id }} />}
-          {priority && PRIORITY_LABEL[priority] && (
-            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${PRIORITY_BADGE[priority] ?? "border-slate-200 bg-slate-100 text-slate-500"}`}>{PRIORITY_LABEL[priority]}</span>
+          {priority && PRIORITY_LABEL(tr)[priority] && (
+            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${PRIORITY_BADGE[priority] ?? "border-slate-200 bg-slate-100 text-slate-500"}`}>{PRIORITY_LABEL(tr)[priority]}</span>
           )}
-          <a href={`/spaces/${spaceId}/work-items/${item.id}`} target="_blank" rel="noopener noreferrer" title="Mở trang chi tiết"
+          <a href={`/spaces/${spaceId}/work-items/${item.id}`} target="_blank" rel="noopener noreferrer" title={tr("moTrangChiTiet")}
             className="ml-auto inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700">
-            Mở trang
+            {tr("moTrang")}
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17L17 7M9 7h8v8" /></svg>
           </a>
           <WorkItemActionsMenu workItemId={item.id} spaceId={spaceId} onDeleted={handleDeleted}
@@ -460,21 +468,21 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
         <WorkItemRiskFlag key={item.id} workItemId={item.id} initialAtRisk={item.atRisk ?? false} initialRiskNote={item.riskNote ?? null}
           readOnly={!canEditItem} onSaved={(saved) => { onRiskFlagChange?.({ workItemId: item.id, ...saved }); router.refresh(); }}>
           {({ aside, block }) => (
-            <Section title="Description" aside={aside}>
+            <Section title={tr("description")} aside={aside}>
               {block}
               {descriptionBody}
             </Section>
           )}
         </WorkItemRiskFlag>
       ) : (
-        <Section title="Description">{descriptionBody}</Section>
+        <Section title={tr("description")}>{descriptionBody}</Section>
       )}
 
       {/* === Hướng dẫn chi tiết cho Agent (dưới Mô tả): người giao viết cách làm, bot đọc nguyên văn — work-item-agent-guide.tsx === */}
       {!isDealItem && <WorkItemAgentGuide key={`guide:${item.id}`} workItemId={item.id} />}
 
       {/* === Card 2: Item details (everything except description + time tracking) === */}
-      <Section title="Details">
+      <Section title={tr("details")}>
         <LayoutFields {...layoutFieldsCommon} excludeKeys={["sys:description", "sys:timeSpent"]} />
         {/* % tiến độ (như Công việc tuần: không Epic / Discovery): có subtask → theo checklist, không → nhập tay. */}
         {showPlan && inDelivery && (
@@ -517,7 +525,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
           startDate={startDate}
           deadline={deadline}
           estimate={parseFloat(estimate) || null}
-          blockedReason={inDelivery ? null : intakeCtl.intake === "DECLINED" ? "Việc đã bị Không làm — không xếp lịch được" : "Việc đang ở Discovery — bấm Làm ngay trước khi xếp lịch"}
+          blockedReason={inDelivery ? null : intakeCtl.intake === "DECLINED" ? tr("viecDaBiKhongLam") : tr("viecDangODiscoveryBam")}
         />
       )}
 
@@ -538,7 +546,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
 
       {/* === Card 3: Time tracking (Deal không dùng) === */}
       {!isDealItem && (
-        <Section title="Time tracking">
+        <Section title={tr("timeTracking")}>
           <fieldset disabled={!canEditItem} className="min-w-0">
           <LayoutFields {...layoutFieldsCommon} onlyKeys={["sys:timeSpent"]} />
           </fieldset>
@@ -547,12 +555,12 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
 
       {/* === Child work items (parentId = item này; vd story/task/bug dưới 1 epic) === */}
       {(item.children?.length ?? 0) > 0 && (
-        <Section title={`Child work items (${item.children!.length})`}>
+        <Section title={tr("childWorkItems", { length: item.children!.length })}>
           <div className="space-y-1">
             {item.children!.map((c) => (
               // Avatar PIC là nút hồ sơ riêng, đứng cạnh link của hàng (không lồng nút trong <a>).
               <div key={c.id} className="flex w-full items-center rounded-lg border border-slate-100 transition-colors hover:bg-slate-50">
-                <ChildItemLink spaceId={spaceId} itemId={c.id} onOpen={onOpenItem} title={`Mở ${c.title}`}
+                <ChildItemLink spaceId={spaceId} itemId={c.id} onOpen={onOpenItem} title={tr("mo", { title: c.title })}
                   className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg py-2 pl-3 text-left ${c.assignee ? "pr-2" : "pr-3"}`}>
                   <WorkItemTypeIcon type={c.workItemType} size={14} />
                   {c.taskNumber != null && <span className="shrink-0 font-mono text-[10px] text-slate-400">{spaceKey}-{c.taskNumber}</span>}
@@ -581,17 +589,17 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
       {/* === Card 6 + 6b: Linked work, Test cases (gắn có sẵn + tạo mới ngay trên work item) === */}
       {!isDealItem && (
         <>
-          <Section title="Linked work">
+          <Section title={tr("linkedWork")}>
             <LinkedItemsSection item={item} spaceId={spaceId} router={router} onOpenItem={onOpenItem} />
           </Section>
-          <Section title="Test Cases">
+          <Section title={tr("testCases")}>
             <WorkItemTestCases workItemId={item.id} spaceId={spaceId} linked={item.testCases} />
           </Section>
         </>
       )}
 
       {/* === Card 7: Comments === */}
-      <Section title="Activity">
+      <Section title={tr("activity")}>
         <ActivityTabs item={item} />
       </Section>
 
@@ -599,11 +607,11 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
       <Section>
         <div className="grid grid-cols-2 gap-2 text-[12px] text-slate-500">
           {item.reporter && (
-            <div>Reporter:{" "}
+            <div>{tr("reporter")}
               <UserCardTrigger userId={item.reporter.id} name={item.reporter.name}><strong className="text-slate-700 hover:underline">{item.reporter.name}</strong></UserCardTrigger>
             </div>
           )}
-          <div>Created: <strong className="text-slate-700">{formatDate(item.createdAt)}</strong></div>
+          <div>{tr("created")} <strong className="text-slate-700">{formatDate(item.createdAt, locale)}</strong></div>
         </div>
       </Section>
     </div>
@@ -615,23 +623,28 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
 const SEND_BACK_OPTION = "__intake:SEND_BACK";
 const INTAKE_OPTION_PREFIX = "__intake:";
 const INTAKE_CURRENT_OPTION = "__intake:current";
-const NOT_IN_DELIVERY_HINT = "Có sau khi Làm ngay";
+const NOT_IN_DELIVERY_HINT = (tr: Translate) => (tr("coSauKhiLamNgay"));
 /** Chip ô Status khi chưa vào Backlog (chuỗi literal đầy đủ để Tailwind JIT thấy). */
-const INTAKE_STATUS_CLASS: Record<WorkItemIntake, string> = {
+const INTAKE_STATUS_CLASS = (tr: Translate): Record<WorkItemIntake, string> => ({
   PROPOSED: "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-violet-200 [&_button]:bg-violet-50 [&_button]:text-violet-700 [&_button]:font-semibold [&_button:hover]:bg-violet-100",
   NEXT: "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-teal-200 [&_button]:bg-teal-50 [&_button]:text-teal-700 [&_button]:font-semibold [&_button:hover]:bg-teal-100",
   LATER: "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-amber-200 [&_button]:bg-amber-50 [&_button]:text-amber-800 [&_button]:font-semibold [&_button:hover]:bg-amber-100",
   ACCEPTED: "",
   DECLINED: "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-slate-200 [&_button]:bg-slate-100 [&_button]:text-slate-600 [&_button]:font-semibold [&_button:hover]:bg-slate-200/70",
-};
+});
 const INTAKE_STATUS_OPTION_LABEL: Partial<Record<IntakeDecision, string>> = {
   DECLINE: `${INTAKE_DECISION_LABEL.DECLINE}…`,
 };
 
 /** Ô Status của item chưa vào Backlog: trạng thái Discovery hiện tại + các quyết định người xem bấm được. */
 function IntakeStatusSelect({ ctl }: { ctl: WorkItemIntakeController }) {
+  const tlIntakeLozenge = useTranslations("common.intake.lozenge");
+  const tlIntake = useTranslations("common.intake");
+  const tlIntakeHint = useTranslations("common.intake.hint");
+  const tlIntakeLabel = useTranslations("common.intake.label");
+  const tr = useTranslations("components.spaces.workItemDetailPanel");
   const options = [
-    { value: INTAKE_CURRENT_OPTION, label: INTAKE_LOZENGE[ctl.intake] },
+    { value: INTAKE_CURRENT_OPTION, label: tlIntakeLozenge(ctl.intake) },
     ...ctl.actions
       .filter((a) => a.enabled)
       .map((a) => ({ value: `${INTAKE_OPTION_PREFIX}${a.decision}`, label: INTAKE_STATUS_OPTION_LABEL[a.decision] ?? a.label })),
@@ -643,9 +656,9 @@ function IntakeStatusSelect({ ctl }: { ctl: WorkItemIntakeController }) {
   }
   const noPermission = ctl.info !== null && !ctl.info.canEdit;
   return (
-    <div title={noPermission ? INTAKE_NO_PERMISSION_HINT : INTAKE_HINT[ctl.intake]}>
+    <div title={noPermission ? tlIntake("INTAKE_NO_PERMISSION_HINT") : tlIntakeHint(ctl.intake)}>
       <CustomSelect value={INTAKE_CURRENT_OPTION} onChange={onChange} options={options}
-        disabled={options.length === 1 || ctl.busy !== null} aria-label={`Status: ${INTAKE_LABEL[ctl.intake]}`} />
+        disabled={options.length === 1 || ctl.busy !== null} aria-label={tr("status", { value: tlIntakeLabel(ctl.intake) })} />
     </div>
   );
 }
@@ -692,11 +705,14 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
   item: Story;
   intakeCtl: WorkItemIntakeController;
 }) {
+  const tlIntakeDecision = useTranslations("common.intake.decision");
+  const tlWorkStatus = useTranslations("common.workStatus");
+  const tr = useTranslations("components.spaces.workItemDetailPanel");
   const inDelivery = intakeCtl.intake === "ACCEPTED";
   // Build field renderer map
   const fieldRenderers: Record<string, FieldRenderer> = {
     "sys:status": {
-      label: "Status",
+      label: tr("status2"),
       render: () => {
         if (!inDelivery) return <IntakeStatusSelect ctl={intakeCtl} />;
         const dot = statusDot(status);
@@ -709,8 +725,8 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
               <CustomSelect value={status}
                 onChange={(v) => (v === SEND_BACK_OPTION ? void intakeCtl.decide("SEND_BACK") : setStatus(v))}
                 options={[
-                  ...STATUS_OPTIONS,
-                  ...(canSendBack ? [{ value: SEND_BACK_OPTION, label: `↩ ${INTAKE_DECISION_LABEL.SEND_BACK}` }] : []),
+                  ...STATUS_OPTIONS.map((o) => ({ ...o, label: tlWorkStatus(o.value || "none") })).map((o) => ({ ...o, label: tlWorkStatus(o.value || "none") })),
+                  ...(canSendBack ? [{ value: SEND_BACK_OPTION, label: `↩ ${tlIntakeDecision("SEND_BACK")}` }] : []),
                 ]} />
             </div>
           </div>
@@ -719,7 +735,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
       hasValue: () => true,
     },
     "sys:priority": {
-      label: "Priority",
+      label: tr("priority"),
       render: () => {
         const icon = priority === "HIGH" ? { ch: "↑", color: "text-red-500" } : priority === "LOW" ? { ch: "↓", color: "text-blue-400" } : { ch: "=", color: "text-amber-500" };
         return (
@@ -727,7 +743,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
             <span className={`absolute left-2.5 top-1/2 -translate-y-1/2 z-10 text-[14px] font-bold ${icon.color} pointer-events-none leading-none`}>{icon.ch}</span>
             <div className="[&_button]:pl-6">
               <CustomSelect value={priority} onChange={setPriority} options={[
-                { value: "HIGH", label: "High" }, { value: "MEDIUM", label: "Medium" }, { value: "LOW", label: "Low" },
+                { value: "HIGH", label: tr("high") }, { value: "MEDIUM", label: tr("medium") }, { value: "LOW", label: tr("low") },
               ]} />
             </div>
           </div>
@@ -736,31 +752,31 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
       hasValue: () => true,
     },
     "sys:assignee": {
-      label: "Assignee",
+      label: tr("assignee"),
       // Người đang giao không còn trong danh sách chọn (tài khoản hệ thống / đã rời space) → vẫn hiện đúng tên.
-      render: () => <CustomSelect value={assigneeId} onChange={setAssigneeId} placeholder="Unassigned"
-        options={[{ value: "", label: "Unassigned" }, ...withAgentGroup(withCurrentPerson(members, item.assignee), (m) => ({ value: m.id, label: m.name, leading: <UserAvatar name={m.name} avatarUrl={m.avatarUrl} className="h-5 w-5 rounded-full bg-blue-500 text-[8px] font-bold text-white" /> }))]} />,
+      render: () => <CustomSelect value={assigneeId} onChange={setAssigneeId} placeholder={tr("unassigned")}
+        options={[{ value: "", label: tr("unassigned") }, ...withAgentGroup(withCurrentPerson(members, item.assignee), (m) => ({ value: m.id, label: m.name, leading: <UserAvatar name={m.name} avatarUrl={m.avatarUrl} className="h-5 w-5 rounded-full bg-blue-500 text-[8px] font-bold text-white" /> }))]} />,
       hasValue: () => !!assigneeId,
     },
     "sys:epic": {
-      label: "Epic",
-      render: () => <CustomSelect value={epicId} onChange={setEpicId} placeholder="None"
-        options={[{ value: "", label: "No Epic" }, ...epics.map((e) => ({ value: e.id, label: e.title }))]} />,
+      label: tr("epic"),
+      render: () => <CustomSelect value={epicId} onChange={setEpicId} placeholder={tr("none")}
+        options={[{ value: "", label: tr("noEpic") }, ...epics.map((e) => ({ value: e.id, label: e.title }))]} />,
       hasValue: () => !!epicId,
     },
     // Goal v2: chỉ Epic — tự tải goal đang mở + lưu qua setEpicGoal (không qua updateWorkItem).
     "sys:goal": {
-      label: "Goal",
+      label: tr("goal"),
       render: () => <EpicGoalPicker key={item.id} epicId={item.id} goal={item.goal} />,
       hasValue: () => !!item.goal,
     },
     "sys:estimate": {
-      label: "Estimate (hours)",
+      label: tr("estimateHours"),
       render: () => <Input type="number" inputMode="decimal" step="0.5" value={estimate} onChange={(e) => setEstimate(e.target.value)} className="h-9 text-[13px]" placeholder="0" />,
       hasValue: () => !!estimate && estimate !== "0",
     },
     "sys:points": {
-      label: "Story Points",
+      label: tr("storyPoints"),
       render: () => <CustomSelect value={points} onChange={setPoints} placeholder="—" options={[
         { value: "0", label: "—" },
         { value: "1", label: "1" }, { value: "2", label: "2" }, { value: "3", label: "3" },
@@ -769,19 +785,19 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
       hasValue: () => !!points && points !== "0",
     },
     "sys:description": {
-      label: "Description",
-      render: () => <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder="Add a description..." className="text-[13px]" />,
+      label: tr("description"),
+      render: () => <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder={tr("addADescription")} className="text-[13px]" />,
       hasValue: () => !!description,
       defaultWidth: "full",
     },
     "sys:reporter": {
-      label: "Reporter",
-      render: () => <CustomSelect value={reporterId} onChange={setReporterId} placeholder="Unassigned"
-        options={[{ value: "", label: "Unassigned" }, ...withCurrentPerson(humansOnly(members), item.reporter).map((m) => ({ value: m.id, label: m.name, leading: <UserAvatar name={m.name} avatarUrl={m.avatarUrl} className="h-5 w-5 rounded-full bg-blue-500 text-[8px] font-bold text-white" /> }))]} />,
+      label: tr("reporter2"),
+      render: () => <CustomSelect value={reporterId} onChange={setReporterId} placeholder={tr("unassigned")}
+        options={[{ value: "", label: tr("unassigned") }, ...withCurrentPerson(humansOnly(members), item.reporter).map((m) => ({ value: m.id, label: m.name, leading: <UserAvatar name={m.name} avatarUrl={m.avatarUrl} className="h-5 w-5 rounded-full bg-blue-500 text-[8px] font-bold text-white" /> }))]} />,
       hasValue: () => !!reporterId,
     },
     "sys:startDate": {
-      label: "Start Date",
+      label: tr("startDate"),
       render: () => (
         <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
           className="h-9 text-[13px]" />
@@ -789,7 +805,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
       hasValue: () => !!startDate,
     },
     "sys:deadline": {
-      label: "Due Date",
+      label: tr("dueDate"),
       render: () => (
         <Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)}
           className="h-9 text-[13px]" />
@@ -797,26 +813,26 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
       hasValue: () => !!deadline,
     },
     "sys:release": {
-      label: "Fix Versions",
+      label: tr("fixVersions"),
       // Chưa quyết định làm → chưa gắn version được (server cũng chặn).
       render: () => inDelivery
-        ? <CustomSelect value={releaseId} onChange={setReleaseId} placeholder="No release"
-            options={[{ value: "", label: "No release" }, ...releases.map((r) => ({ value: r.id, label: r.name }))]} />
-        : <span className="block px-2 py-1.5 text-[12px] text-slate-500">{NOT_IN_DELIVERY_HINT}</span>,
+        ? <CustomSelect value={releaseId} onChange={setReleaseId} placeholder={tr("noRelease")}
+            options={[{ value: "", label: tr("noRelease") }, ...releases.map((r) => ({ value: r.id, label: r.name }))]} />
+        : <span className="block px-2 py-1.5 text-[12px] text-slate-500">{NOT_IN_DELIVERY_HINT(tr)}</span>,
       hasValue: () => !!releaseId,
     },
     "sys:labels": {
-      label: "Labels",
+      label: tr("labels"),
       render: () => <div className="text-[13px] text-slate-500 py-1.5">—</div>,
       hasValue: () => false,
     },
     // Story / Task / Bug (không phải Epic): sản phẩm riêng của việc — chưa gắn thì theo Epic cha (owner 2026-10-30:
     // việc không thuộc epic nào vẫn phải hiện ở Calendar → Theo sản phẩm).
     "sys:itemProduct": {
-      label: "Product",
+      label: tr("product"),
       render: () => {
         const inherited = epicId && epicId === item.parent?.id ? item.parent.product : null;
-        const none = inherited ? `Theo Epic: ${inherited.name}` : epicId ? "Theo Epic" : "— Không gắn —";
+        const none = inherited ? `Theo Epic: ${inherited.name}` : epicId ? "Theo Epic" : tr("khongGan");
         return (
           <CustomSelect value={productId} onChange={onProductChange} placeholder={none}
             options={[{ value: "", label: none }, ...productOptions.map((p) => ({ value: p.id, label: p.name }))]} />
@@ -825,7 +841,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
       hasValue: () => true,
     },
     "sys:dealValue": {
-      label: "Giá trị dự kiến",
+      label: tr("giaTriDuKien"),
       render: () => <Input type="number" inputMode="decimal" step="0.01" value={dealValue}
         onChange={(e) => setDealValue(e.target.value)}
         onBlur={(e) => onDealValueChange(e.target.value)}
@@ -833,7 +849,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
       hasValue: () => !!dealValue && dealValue !== "0",
     },
     "sys:probability": {
-      label: "Win %",
+      label: tr("win"),
       render: () => <Input type="number" inputMode="decimal" min="0" max="100" value={probability}
         onChange={(e) => setProbability(e.target.value)}
         onBlur={(e) => onProbabilityChange(e.target.value)}
@@ -841,25 +857,25 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
       hasValue: () => !!probability,
     },
     "sys:stage": {
-      label: "Stage",
-      render: () => <CustomSelect value={stageId} onChange={onStageChange} placeholder="No stage"
-        options={[{ value: "", label: "No stage" }, ...stages.map((s) => ({ value: s.id, label: s.name }))]} />,
+      label: tr("stage"),
+      render: () => <CustomSelect value={stageId} onChange={onStageChange} placeholder={tr("noStage")}
+        options={[{ value: "", label: tr("noStage") }, ...stages.map((s) => ({ value: s.id, label: s.name }))]} />,
       hasValue: () => !!stageId,
     },
     "sys:customer": {
-      label: "Customer",
+      label: tr("customer"),
       // Bấm "Xem" → mở trang khách hàng ở tab mới.
       render: () => (
         <div className="flex min-w-0 items-center gap-1">
           <div className="min-w-0 flex-1">
-            <CustomSelect value={customerId} onChange={onCustomerChange} placeholder="No customer"
-              options={[{ value: "", label: "No customer" }, ...customers.map((c) => ({ value: c.id, label: c.company ? `${c.name} (${c.company})` : c.name }))]} />
+            <CustomSelect value={customerId} onChange={onCustomerChange} placeholder={tr("noCustomer")}
+              options={[{ value: "", label: tr("noCustomer") }, ...customers.map((c) => ({ value: c.id, label: c.company ? `${c.name} (${c.company})` : c.name }))]} />
           </div>
           {customerId && spaceId && (
             <Link href={`/spaces/${spaceId}/customers/${customerId}`} target="_blank" rel="noopener noreferrer"
-              title="Mở trang khách hàng ở tab mới" aria-label="Mở trang khách hàng ở tab mới"
+              title={tr("moTrangKhachHangO")} aria-label={tr("moTrangKhachHangO")}
               className="flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-cyan-700 hover:bg-cyan-50 hover:underline">
-              Xem
+              {tr("xem")}
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M7 17 17 7M8 7h9v9" />
               </svg>
@@ -870,12 +886,12 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
       hasValue: () => !!customerId,
     },
     "sys:installDate": {
-      label: "Ngày lắp đặt",
+      label: tr("ngayLapDat"),
       render: () => <Input type="date" value={installDate} onChange={(e) => onInstallDateChange(e.target.value)} className="h-9 text-[13px]" />,
       hasValue: () => !!installDate,
     },
     "sys:affectsVersion": {
-      label: "Affects Version",
+      label: tr("affectsVersion"),
       render: () => <CustomSelect value={affectsVersionId} onChange={onAffectsVersionChange} placeholder="—"
         options={[{ value: "", label: "—" }, ...releases.map((r) => ({ value: r.id, label: r.name }))]} />,
       hasValue: () => !!affectsVersionId,
@@ -894,12 +910,12 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
               <div className="h-full w-full bg-blue-500 transition-transform" style={{ transform: `scaleX(${pct / 100})`, transformOrigin: "left" }} />
             </div>
             <div className="flex items-center justify-between text-[11px] text-slate-500">
-              <span>{spent}h logged</span>
-              <span>{rem}h remaining</span>
+              <span>{tr("hLogged", { spent })}</span>
+              <span>{tr("hRemaining", { rem })}</span>
             </div>
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div className="space-y-1">
-                <Label className="text-[12px] font-medium text-slate-500">Logged (hours)</Label>
+                <Label className="text-[12px] font-medium text-slate-500">{tr("loggedHours")}</Label>
                 <Input type="number" inputMode="decimal" step="0.5" value={timeSpent} onChange={(e) => {
                   const v = e.target.value;
                   setTimeSpent(v);
@@ -908,7 +924,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
                 }} className="h-9 text-[13px] !bg-white !border-slate-200" placeholder="0" />
               </div>
               <div className="space-y-1">
-                <Label className="text-[12px] font-medium text-slate-500">Remaining (hours)</Label>
+                <Label className="text-[12px] font-medium text-slate-500">{tr("remainingHours")}</Label>
                 <Input type="number" inputMode="decimal" step="0.5" value={timeRemaining === "" ? rem.toString() : timeRemaining} onChange={(e) => setTimeRemaining(e.target.value)} className="h-9 text-[13px] !bg-white !border-slate-200" placeholder="0" />
               </div>
             </div>
@@ -993,7 +1009,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
     customer:         "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-cyan-200 [&_button]:bg-cyan-50 [&_button]:text-cyan-800 [&_button]:font-semibold [&_button:hover]:bg-cyan-100",
   } as const;
   function colorClassFor(key: string): string | null {
-    if (key === "sys:status" && !inDelivery) return INTAKE_STATUS_CLASS[intakeCtl.intake];
+    if (key === "sys:status" && !inDelivery) return INTAKE_STATUS_CLASS(tr)[intakeCtl.intake];
     if (key === "sys:status") {
       if (status === "DONE") return COLOR_CLASS.statusDone;
       if (status === "IN_PROGRESS" || status === "IN_REVIEW") return COLOR_CLASS.statusInProgress;
@@ -1049,45 +1065,47 @@ function dealFieldOrder<T extends { fieldKey: string; isFullWidth: boolean }>(fi
 }
 
 // ========== Linked Items Section ==========
-const LINK_TYPE_LABELS: Record<string, string> = {
-  RELATES_TO: "relates to",
-  BLOCKS: "blocks",
-  BLOCKED_BY: "is blocked by",
-  DUPLICATES: "duplicates",
-  DUPLICATED_BY: "is duplicated by",
-};
+const LINK_TYPE_LABELS = (tr: Translate): Record<string, string> => ({
+  RELATES_TO: tr("relatesTo2"),
+  BLOCKS: tr("blocks2"),
+  BLOCKED_BY: tr("isBlockedBy"),
+  DUPLICATES: tr("trungVoi"),
+  DUPLICATED_BY: tr("isDuplicatedBy"),
+});
 /** Loại liên kết chọn được khi thêm link (form "Linked work items"). */
-const LINK_TYPE_OPTIONS = [
-  { value: "RELATES_TO", label: "Relates to" },
-  { value: "BLOCKS", label: "Blocks" },
-  { value: "BLOCKED_BY", label: "Blocked by" },
-  { value: "DUPLICATES", label: "Duplicates" },
-  { value: "DUPLICATED_BY", label: "Duplicated by" },
-  { value: "CLONES", label: "Clones" },
-  { value: "CLONED_BY", label: "Cloned by" },
-  { value: "CAUSES", label: "Causes" },
-  { value: "CAUSED_BY", label: "Caused by" },
-];
+const LINK_TYPE_OPTIONS = (tr: Translate) => ([
+  { value: "RELATES_TO", label: tr("relatesTo") },
+  { value: "BLOCKS", label: tr("blocks") },
+  { value: "BLOCKED_BY", label: tr("blockedBy") },
+  { value: "DUPLICATES", label: tr("duplicates") },
+  { value: "DUPLICATED_BY", label: tr("duplicatedBy") },
+  { value: "CLONES", label: tr("clones") },
+  { value: "CLONED_BY", label: tr("clonedBy") },
+  { value: "CAUSES", label: tr("causes") },
+  { value: "CAUSED_BY", label: tr("causedBy") },
+]);
 
 // ========== Activity Tabs (Comments + History merged) ==========
 
 /** Tên hiển thị của field trong History (field không có ở đây → giữ nguyên tên cột). */
-const HISTORY_FIELD_LABEL: Record<string, string> = {
-  intake: "Discovery",
-  intakeNote: "Lý do / ghi chú Discovery",
-  discoveryProject: "Dự án (Discovery)",
-  adoptEpic: "Epic Agent PO tạo cho mục",
-  repoKeys: "Repo",
+const HISTORY_FIELD_LABEL = (tr: Translate): Record<string, string> => ({
+  intake: tr("khamPha"),
+  intakeNote: tr("lyDoGhiChuDiscovery"),
+  discoveryProject: tr("duAnDiscovery"),
+  adoptEpic: tr("epicAgentPOTaoCho"),
+  repoKeys: tr("khoMa"),
   // Cờ rủi ro + mô tả (EXC-1786, lib/work-item-risk-model.ts).
-  [RISK_FLAG_FIELD]: RISK_FLAG_FIELD_LABEL,
-  [RISK_NOTE_FIELD]: RISK_NOTE_FIELD_LABEL,
-};
+  [RISK_FLAG_FIELD]: tr("coRuiRo"),
+  [RISK_NOTE_FIELD]: tr("moTaRuiRo"),
+});
 
 /** Giá trị History dễ đọc: intake (mã enum) → "Cần quyết định" / "Tiếp theo" / "Để sau" / "Làm ngay" / "Không làm". */
 function historyValue(field: string, value: string): string {
   return field === "intake" && isWorkItemIntake(value) ? INTAKE_LABEL[value] : value;
 }
 function ActivityTabs({ item }: { item: Story }) {
+  const locale = useAppLocale();
+  const tr = useTranslations("components.spaces.workItemDetailPanel");
   const [tab, setTab] = useState<"comments" | "history" | "all">("comments");
   const activities = (item as unknown as { activities?: Array<{ id: string; field: string; oldValue: string | null; newValue: string | null; createdAt: Date; user: { id: string; name: string; avatarUrl?: string | null } }> }).activities ?? [];
   return (
@@ -1096,14 +1114,14 @@ function ActivityTabs({ item }: { item: Story }) {
         {(["comments", "history", "all"] as const).map((t) => (
           <button key={t} onClick={() => setTab(t)}
             className={`border-b-2 px-3 py-2 text-[12px] font-semibold transition-colors ${tab === t ? "border-blue-500 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
-            {t === "comments" ? "Comments" : t === "history" ? `History (${activities.length})` : "All"}
+            {t === "comments" ? tr("comments") : t === "history" ? tr("history", { length: activities.length }) : tr("all")}
           </button>
         ))}
       </div>
       {(tab === "comments" || tab === "all") && <CommentsSection workItemId={item.id} />}
       {(tab === "history" || tab === "all") && (
         <div className="space-y-2 mt-3">
-          {activities.length === 0 && <p className="py-6 text-center text-[13px] text-slate-400">No activity yet</p>}
+          {activities.length === 0 && <p className="py-6 text-center text-[13px] text-slate-400">{tr("noActivityYet")}</p>}
           {activities.map((a) => (
             <div key={a.id} className="flex items-start gap-2 py-1.5 text-[12px]">
               <UserCardTrigger userId={a.user.id} name={a.user.name} className="shrink-0">
@@ -1111,11 +1129,11 @@ function ActivityTabs({ item }: { item: Story }) {
               </UserCardTrigger>
               <div className="flex-1 min-w-0">
                 <UserCardTrigger userId={a.user.id} name={a.user.name}><span className="font-medium text-slate-700 hover:underline">{a.user.name}</span></UserCardTrigger>
-                <span className="text-slate-500"> changed </span>
-                <span className="font-medium text-slate-700">{HISTORY_FIELD_LABEL[a.field] ?? a.field}</span>
-                {a.oldValue && <span className="text-slate-500"> from <span className="rounded bg-slate-100 px-1 text-slate-700 font-mono text-[11px]">{historyValue(a.field, a.oldValue)}</span></span>}
-                {a.newValue && <span className="text-slate-500"> to <span className="rounded bg-blue-50 text-blue-700 px-1 font-mono text-[11px]">{historyValue(a.field, a.newValue)}</span></span>}
-                <div className="text-[11px] text-slate-500 mt-0.5">{formatDate(a.createdAt)}</div>
+                <span className="text-slate-500"> {tr("changed")} </span>
+                <span className="font-medium text-slate-700">{HISTORY_FIELD_LABEL(tr)[a.field] ?? a.field}</span>
+                {a.oldValue && <span className="text-slate-500"> {tr("from")} <span className="rounded bg-slate-100 px-1 text-slate-700 font-mono text-[11px]">{historyValue(a.field, a.oldValue)}</span></span>}
+                {a.newValue && <span className="text-slate-500"> {tr("to")} <span className="rounded bg-blue-50 text-blue-700 px-1 font-mono text-[11px]">{historyValue(a.field, a.newValue)}</span></span>}
+                <div className="text-[11px] text-slate-500 mt-0.5">{formatDate(a.createdAt, locale)}</div>
               </div>
             </div>
           ))}
@@ -1131,6 +1149,7 @@ function LinkedItemsSection({ item, spaceId, router }: {
   router: ReturnType<typeof useRouter>;
   onOpenItem?: (id: string) => void;
 }) {
+  const tr = useTranslations("components.spaces.workItemDetailPanel");
   const [adding, setAdding] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Awaited<ReturnType<typeof searchLinkableItems>> | null>(null);
@@ -1162,21 +1181,21 @@ function LinkedItemsSection({ item, spaceId, router }: {
         ...(targetType === "bug" ? { targetBugId: targetId } : {}),
         ...(targetType === "testcase" ? { targetTestCaseId: targetId } : {}),
       });
-      toast.success("Linked"); setAdding(false); setSearchQuery(""); setSearchResults(null); router.refresh();
+      toast.success(tr("linked")); setAdding(false); setSearchQuery(""); setSearchResults(null); router.refresh();
     } catch (err) { toastActionError(err); }
   }
 
   async function handleUnlink(linkId: string) {
-    try { await deleteWorkItemLink(linkId); toast.success("Unlinked"); router.refresh(); }
+    try { await deleteWorkItemLink(linkId); toast.success(tr("unlinked")); router.refresh(); }
     catch { /* ignore */ }
   }
 
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <Label className="text-[11px] font-medium text-slate-500">Linked work items</Label>
+        <Label className="text-[11px] font-medium text-slate-500">{tr("linkedWorkItems")}</Label>
         <button onClick={() => setAdding(!adding)}
-          className="flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors" title="Add linked item">
+          className="flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors" title={tr("addLinkedItem")}>
           <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
         </button>
       </div>
@@ -1186,18 +1205,18 @@ function LinkedItemsSection({ item, spaceId, router }: {
         <div className="mb-3 rounded-lg border border-blue-200 bg-blue-50/30 p-3 space-y-2">
           <div className="flex items-center gap-2">
             <div className="w-[140px] shrink-0">
-              <CustomSelect size="sm" value={linkType} onChange={setLinkType} options={LINK_TYPE_OPTIONS} aria-label="Link type" />
+              <CustomSelect size="sm" value={linkType} onChange={setLinkType} options={LINK_TYPE_OPTIONS(tr)} aria-label={tr("linkType")} />
             </div>
-            <input placeholder="Search items across all spaces..." value={searchQuery} onChange={(e) => handleSearch(e.target.value)}
+            <input placeholder={tr("searchItemsAcrossAllSpaces")} value={searchQuery} onChange={(e) => handleSearch(e.target.value)}
               className="flex-1 h-8 rounded border border-slate-200 bg-white px-2 text-[12px] placeholder:text-slate-400 focus:border-blue-400 focus:outline-none" autoFocus />
             <button onClick={() => { setAdding(false); setSearchQuery(""); setSearchResults(null); }}
-              className="text-[11px] text-slate-400 hover:text-slate-600">Cancel</button>
+              className="text-[11px] text-slate-400 hover:text-slate-600">{tr("cancel")}</button>
           </div>
           {/* Search results */}
           {searchResults && (
             <div className="max-h-[200px] overflow-auto rounded-lg border border-slate-200 bg-white">
               {searchResults?.workItems.length === 0 && searchResults.bugs.length === 0 && (
-                <p className="py-4 text-center text-[12px] text-slate-400">No items found</p>
+                <p className="py-4 text-center text-[12px] text-slate-400">{tr("noItemsFound")}</p>
               )}
               {searchResults?.workItems.map((s) => (
                 <button key={s.id} onClick={() => handleLink("story", s.id)}
@@ -1233,19 +1252,19 @@ function LinkedItemsSection({ item, spaceId, router }: {
           const spaceName = (link.targetWorkItem?.space ?? link.targetBug?.space ?? link.targetTestCase?.space)?.name;
           return (
             <div key={link.id} className="group flex items-center gap-2 rounded-lg border border-slate-100 px-3 py-2 hover:bg-slate-50 transition-colors">
-              <span className="text-[11px] text-slate-500 shrink-0">{LINK_TYPE_LABELS[link.linkType] ?? link.linkType}</span>
+              <span className="text-[11px] text-slate-500 shrink-0">{LINK_TYPE_LABELS(tr)[link.linkType] ?? link.linkType}</span>
               {isStory && <WorkItemTypeIcon type={link.targetWorkItem?.workItemType ? { id: "", ...link.targetWorkItem.workItemType, icon: "" } : null} size={14} />}
               {isBug && <WorkItemTypeIcon type={{ id: "", name: "Bug", icon: "", color: "#ef4444" }} size={14} />}
               {!isStory && !isBug && <svg width="14" height="14" viewBox="0 0 16 16" className="shrink-0"><rect x="1" y="1" width="14" height="14" rx="2" fill="#8b5cf6" /><path d="M4.5 8l2.5 2.5 4.5-5" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg>}
               {isStory && link.targetWorkItem?.space ? (
-                <a href={`/spaces/${link.targetWorkItem.space.id}/work-items/${link.targetWorkItem.id}`} target="_blank" rel="noopener noreferrer" title="Mở tab mới"
+                <a href={`/spaces/${link.targetWorkItem.space.id}/work-items/${link.targetWorkItem.id}`} target="_blank" rel="noopener noreferrer" title={tr("moTabMoi")}
                   className="flex-1 text-[12px] text-blue-600 truncate text-left hover:underline">{target.title}</a>
               ) : (
                 <span className="flex-1 text-[12px] text-slate-600 truncate text-left">{target.title}</span>
               )}
               {spaceName && <span className="text-[11px] text-slate-500 shrink-0">{spaceName}</span>}
               <button onClick={() => handleUnlink(link.id)}
-                className="opacity-0 group-hover:opacity-100 flex h-4 w-4 items-center justify-center rounded text-slate-400 hover:text-red-500 transition-all" title="Remove link">
+                className="opacity-0 group-hover:opacity-100 flex h-4 w-4 items-center justify-center rounded text-slate-400 hover:text-red-500 transition-all" title={tr("removeLink")}>
                 <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
               </button>
             </div>
@@ -1255,13 +1274,13 @@ function LinkedItemsSection({ item, spaceId, router }: {
         {/* Incoming links */}
         {incoming.map((link) => (
           <div key={link.id} className="group flex items-center gap-2 rounded-lg border border-slate-100 px-3 py-2 hover:bg-slate-50 transition-colors">
-            <span className="text-[11px] text-slate-500 shrink-0">{link.linkType === "BLOCKS" ? "blocked by" : link.linkType === "BLOCKED_BY" ? "blocks" : LINK_TYPE_LABELS[link.linkType]}</span>
+            <span className="text-[11px] text-slate-500 shrink-0">{link.linkType === "BLOCKS" ? tr("blockedBy2") : link.linkType === "BLOCKED_BY" ? tr("blocks2") : LINK_TYPE_LABELS(tr)[link.linkType]}</span>
             <WorkItemTypeIcon type={link.source.workItemType ? { id: "", ...link.source.workItemType, icon: "" } : null} size={14} />
-            <a href={link.source.space ? `/spaces/${link.source.space.id}/work-items/${link.source.id}` : "#"} target="_blank" rel="noopener noreferrer" title="Mở tab mới"
+            <a href={link.source.space ? `/spaces/${link.source.space.id}/work-items/${link.source.id}` : "#"} target="_blank" rel="noopener noreferrer" title={tr("moTabMoi")}
               className="flex-1 text-[12px] text-blue-600 truncate text-left hover:underline">{link.source.title}</a>
             {link.source.space && <span className="text-[11px] text-slate-500 shrink-0">{link.source.space.name}</span>}
             <button onClick={() => handleUnlink(link.id)}
-              className="opacity-0 group-hover:opacity-100 flex h-4 w-4 items-center justify-center rounded text-slate-400 hover:text-red-500 transition-all" title="Remove link">
+              className="opacity-0 group-hover:opacity-100 flex h-4 w-4 items-center justify-center rounded text-slate-400 hover:text-red-500 transition-all" title={tr("removeLink")}>
               <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
             </button>
           </div>
@@ -1272,7 +1291,7 @@ function LinkedItemsSection({ item, spaceId, router }: {
         {/* Legacy linked bug */}
         {item.linkedBug && (
           <Link href={`/bugs/${item.linkedBug.id}`} className="flex items-center gap-2 rounded-lg border border-red-100 bg-red-50/50 px-3 py-2 hover:bg-red-50 transition-colors">
-            <span className="text-[10px] text-red-400 shrink-0">linked bug</span>
+            <span className="text-[10px] text-red-400 shrink-0">{tr("linkedBug")}</span>
             <WorkItemTypeIcon type={{ id: "", name: "Bug", icon: "", color: "#ef4444" }} size={14} />
             <span className="flex-1 text-[12px] text-red-600">{item.linkedBug.severity} · {item.linkedBug.environment}</span>
             <span className="inline-flex rounded-full border border-red-200 bg-red-100 px-1.5 py-0.5 text-[9px] font-semibold text-red-700">{item.linkedBug.status.replace(/_/g, " ")}</span>
@@ -1283,7 +1302,7 @@ function LinkedItemsSection({ item, spaceId, router }: {
           <button onClick={() => setAdding(true)}
             className="flex w-full flex-col items-center gap-1.5 rounded-lg py-6 text-[13px] text-slate-400 transition-colors duration-150 hover:bg-slate-50/70 hover:text-blue-600">
             <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" className="opacity-40"><path d="M8 3v10M3 8h10" /></svg>
-            Add linked work item
+            {tr("addLinkedWorkItem")}
           </button>
         )}
       </div>
@@ -1299,6 +1318,7 @@ function CustomFieldInput({ workItemId, customFieldId, type, options, value }: {
   options?: string[];
   value: string;
 }) {
+  const tr = useTranslations("components.spaces.workItemDetailPanel");
   const router = useRouter();
   const [local, setLocal] = useState(value);
   const [pending, startTransition] = React.useTransition();
@@ -1313,7 +1333,7 @@ function CustomFieldInput({ workItemId, customFieldId, type, options, value }: {
         await setCustomFieldValue(workItemId, customFieldId, next);
         router.refresh();
       } catch {
-        toast.error("Failed");
+        toast.error(tr("failed"));
         setLocal(value); // revert
       }
     });

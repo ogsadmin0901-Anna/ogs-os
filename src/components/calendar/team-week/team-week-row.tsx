@@ -2,43 +2,37 @@
 
 import Link from "next/link";
 import { AlertTriangle, ArrowUpRight, ChevronDown, Flag, Target } from "lucide-react";
-import { formatDayMonth, VN_WEEKDAY_SHORT, dayOfWeek, type Ymd } from "@/lib/calendar-time";
+import { formatDayMonth, dayOfWeek, type Ymd, weekdayShort } from "@/lib/calendar-time";
 import type { BurndownPoint } from "@/lib/work-week/burndown";
-import {
-  groupUnitsByProject,
-  isUnitDone,
-  isUnitOverdue,
-  NO_PROJECT_LABEL,
-  sortUnits,
-  unitItemId,
-  type TeamRow,
-  type TeamStatus,
-  type TeamWeekTask,
-} from "@/lib/team-week/model";
+import { groupUnitsByProject, isUnitDone, isUnitOverdue, sortUnits, unitItemId, type TeamRow, type TeamStatus, type TeamWeekTask } from "@/lib/team-week/model";
 import { projectGoalLine, type TeamGoalProject, type TeamWeekGoals } from "@/lib/team-week/weekly-goal-model";
 import { OptionAvatar } from "@/components/ui/person-option";
 import { RiskFlagBadge } from "@/components/spaces/risk-flag-badge";
 import { projectHref } from "@/components/projects/project-ui";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // 1 dòng của tab "Toàn đội": người · trạng thái · % tuần so với nhịp (vạch) · burndown 7 ngày thu nhỏ · số việc. Bấm dòng →
 // % từng việc (như "% hoàn thành từng việc" của Công việc tuần); bấm tên việc → side panel chi tiết.
 // EXC-1840: chế độ "Theo người phụ trách" → việc chia nhóm theo dự án ("Không thuộc dự án" cuối); trong 1 dự án (chế độ "Theo dự
 // án") → % chỉ tính việc trong dự án, có dòng chữ nhỏ nói rõ.
 
-export const TEAM_STATUS: Record<TeamStatus, { label: string; color: string; chip: string }> = {
-  off: { label: "Off track", color: "#f43f5e", chip: "border-rose-200 bg-rose-50 text-rose-700" },
-  risk: { label: "Rủi ro", color: "#f59e0b", chip: "border-amber-200 bg-amber-50 text-amber-800" },
-  on: { label: "On track", color: "#10b981", chip: "border-emerald-200 bg-emerald-50 text-emerald-700" },
-  upcoming: { label: "Chưa tới tuần", color: "#94a3b8", chip: "border-slate-200 bg-slate-50 text-slate-600" },
-  idle: { label: "Không có việc", color: "#cbd5e1", chip: "border-slate-200 bg-slate-50 text-slate-500" },
-};
+export const TEAM_STATUS = (tr: Translate): Record<TeamStatus, { label: string; color: string; chip: string }> => ({
+  off: { label: tr("offTrack"), color: "#f43f5e", chip: "border-rose-200 bg-rose-50 text-rose-700" },
+  risk: { label: tr("ruiRo"), color: "#f59e0b", chip: "border-amber-200 bg-amber-50 text-amber-800" },
+  on: { label: tr("onTrack"), color: "#10b981", chip: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  upcoming: { label: tr("chuaToiTuan"), color: "#94a3b8", chip: "border-slate-200 bg-slate-50 text-slate-600" },
+  idle: { label: tr("khongCoViec"), color: "#cbd5e1", chip: "border-slate-200 bg-slate-50 text-slate-500" },
+});
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50";
 const SPARK_W = 112;
 const SPARK_H = 30;
 
 export function StatusChip({ status }: { status: TeamStatus }) {
-  const s = TEAM_STATUS[status];
+  const tr = useTranslations("components.calendar.teamWeek.teamWeekRow");
+  const s = TEAM_STATUS(tr)[status];
   return (
     <span className={`inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${s.chip}`}>
       <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: s.color }} />
@@ -65,6 +59,7 @@ export function Sparkline({ points, color, today }: { points: readonly BurndownP
 
 /** Thanh % tuần + vạch "nên xong tới hôm nay". */
 export function PaceBar({ percent, expected, color, label }: { percent: number | null; expected: number | null; color: string; label: string }) {
+  const tr = useTranslations("components.calendar.teamWeek.teamWeekRow");
   return (
     <div
       role="progressbar"
@@ -72,7 +67,7 @@ export function PaceBar({ percent, expected, color, label }: { percent: number |
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent ?? undefined}
-      aria-valuetext={percent === null ? "Không có việc" : `${percent}%${expected !== null ? `, theo nhịp nên xong ${expected}%` : ""}`}
+      aria-valuetext={percent === null ? tr("khongCoViec") : `${percent}%${expected !== null ? tr("theoNhipNenXong", { expected }) : ""}`}
       className="relative h-2 w-full rounded-full bg-slate-100"
     >
       <div
@@ -80,13 +75,15 @@ export function PaceBar({ percent, expected, color, label }: { percent: number |
         style={{ transform: `scaleX(${(percent ?? 0) / 100})`, background: color }}
       />
       {expected !== null && (
-        <span aria-hidden className="absolute -top-1 h-4 w-0.5 -translate-x-1/2 rounded bg-slate-700" style={{ left: `${expected}%` }} title={`Nhịp: ${expected}%`} />
+        <span aria-hidden className="absolute -top-1 h-4 w-0.5 -translate-x-1/2 rounded bg-slate-700" style={{ left: `${expected}%` }} title={tr("nhip", { expected })} />
       )}
     </div>
   );
 }
 
 function UnitLine({ task, today, onOpenItem }: { task: TeamWeekTask; today: Ymd; onOpenItem: (id: string) => void }) {
+  const locale = useAppLocale();
+  const tr = useTranslations("components.calendar.teamWeek.teamWeekRow");
   const done = isUnitDone(task);
   const overdue = isUnitOverdue(task, today);
   const bar = done ? "bg-emerald-500" : overdue ? "bg-rose-500" : "bg-blue-600";
@@ -111,8 +108,8 @@ function UnitLine({ task, today, onOpenItem }: { task: TeamWeekTask; today: Ymd;
           {task.deadline && (
             <span className={`inline-flex items-center gap-0.5 tabular-nums ${overdue ? "font-semibold text-rose-700" : ""}`}>
               {overdue ? <AlertTriangle size={11} aria-hidden /> : <Flag size={10} aria-hidden />}
-              {formatDayMonth(task.deadline)}
-              {overdue && <span className="sr-only"> (quá hạn)</span>}
+              {formatDayMonth(task.deadline, locale)}
+              {overdue && <span className="sr-only"> {tr("quaHan")}</span>}
             </span>
           )}
         </p>
@@ -137,6 +134,7 @@ function UnitList({ units, today, onOpenItem }: { units: readonly TeamWeekTask[]
 
 /** EXC-1877: "Định hướng: …" (1 dòng, cắt …) ở đầu nhóm dự án — bấm mở Goal tuần của dự án; chưa có Goal tuần thì chỉ ghi chữ. */
 function ProjectGoalLine({ project, onOpen }: { project: TeamGoalProject; onOpen: (project: TeamGoalProject) => void }) {
+  const tr = useTranslations("components.calendar.teamWeek.teamWeekRow");
   const line = projectGoalLine(project);
   if (!line.clickable) {
     return (
@@ -151,7 +149,7 @@ function ProjectGoalLine({ project, onOpen }: { project: TeamGoalProject; onOpen
       onClick={() => onOpen(project)}
       aria-haspopup="dialog"
       title={project.direction ?? line.text}
-      aria-label={`Goal tuần của dự án ${project.name}: ${line.text}`}
+      aria-label={tr("goalTuanCuaDuAn", { name: project.name, text: line.text })}
       className={`mb-1 flex w-full min-w-0 items-center gap-1 rounded text-left text-[11px] text-slate-600 hover:text-blue-700 ${FOCUS}`}
       data-team-project-goal={project.id}
     >
@@ -181,11 +179,14 @@ interface TeamWeekRowProps {
 }
 
 export function TeamWeekRow({ row, today, weekStart, open, onToggle, onOpenItem, onOpenGoal, onOpenProjectGoal, groupKey, goals, scopeNote }: TeamWeekRowProps) {
+  const locale = useAppLocale();
+  const tlTeamWeek = useTranslations("common.teamWeek");
+  const tr = useTranslations("components.calendar.teamWeek.teamWeekRow");
   const { person, tasks } = row.member;
   const s = row.stats;
-  const style = TEAM_STATUS[s.status];
+  const style = TEAM_STATUS(tr)[s.status];
   const panelId = `team-row-${groupKey ? `${groupKey}-` : ""}${person.id}`;
-  const gapText = s.gap === null || s.gap === 0 ? null : s.gap > 0 ? `vượt ${s.gap}` : `thiếu ${-s.gap}`;
+  const gapText = s.gap === null || s.gap === 0 ? null : s.gap > 0 ? tr("vuot", { gap: s.gap }) : tr("thieu", { value: -s.gap });
   const weekHref = `/calendar?view=week&person=${person.id}&date=${weekStart}`;
   return (
     <li className="border-b border-slate-100 last:border-b-0" data-team-person={person.id} data-team-status={s.status}>
@@ -208,16 +209,16 @@ export function TeamWeekRow({ row, today, weekStart, open, onToggle, onOpenItem,
         <span className="col-span-2 flex min-w-0 items-center gap-2 md:col-span-1">
           <span className="w-10 shrink-0 text-right text-[14px] font-semibold tabular-nums text-slate-900">{s.percent === null ? "—" : `${s.percent}%`}</span>
           <span className="min-w-0 flex-1">
-            <PaceBar percent={s.percent} expected={s.expected} color={style.color} label={`Tiến độ tuần của ${person.name}`} />
+            <PaceBar percent={s.percent} expected={s.expected} color={style.color} label={tr("tienDoTuanCua", { name: person.name })} />
             <span className="mt-1 block truncate text-[11px] text-slate-500">
               {tasks === null ? (
-                <span className="text-rose-700">Không tải được</span>
+                <span className="text-rose-700">{tr("khongTaiDuoc")}</span>
               ) : s.expected === null ? (
-                s.units.length ? "Tuần chưa bắt đầu" : "Không có việc trong tuần"
+                s.units.length ? tr("tuanChuaBatDau") : tr("khongCoViecTrongTuan")
               ) : (
                 <>
-                  Nhịp <span className="font-semibold tabular-nums text-slate-700">{s.expected}%</span>
-                  {gapText && <span className={s.gap! > 0 ? "text-emerald-700" : "text-rose-700"}> · {gapText} điểm %</span>}
+                  {tr("nhip2")} <span className="font-semibold tabular-nums text-slate-700">{s.expected}%</span>
+                  {gapText && <span className={s.gap! > 0 ? "text-emerald-700" : "text-rose-700"}> {tr("diem", { gapText })}</span>}
                 </>
               )}
             </span>
@@ -227,13 +228,13 @@ export function TeamWeekRow({ row, today, weekStart, open, onToggle, onOpenItem,
         <span className="hidden md:block">{s.units.length > 0 && <Sparkline points={s.points} color={style.color} today={today} />}</span>
         <span className="col-span-2 flex flex-wrap items-center gap-x-2 text-[12px] text-slate-600 md:col-span-1">
           <span className="tabular-nums">
-            <span className="font-semibold text-slate-800">{s.units.length}</span> việc
+            <span className="font-semibold text-slate-800">{s.units.length}</span> {tr("viec")}
           </span>
-          <span className="tabular-nums">· xong {s.doneCount}</span>
+          <span className="tabular-nums">{tr("xong", { doneCount: s.doneCount })}</span>
           {s.overdueCount > 0 && (
             <span className="inline-flex items-center gap-0.5 font-semibold tabular-nums text-rose-700">
               <AlertTriangle size={12} aria-hidden />
-              {s.overdueCount} quá hạn
+              {tr("quaHan2", { overdueCount: s.overdueCount })}
             </span>
           )}
         </span>
@@ -248,37 +249,37 @@ export function TeamWeekRow({ row, today, weekStart, open, onToggle, onOpenItem,
           type="button"
           onClick={onOpenGoal}
           aria-haspopup="dialog"
-          aria-label={`Goal tuần của ${person.name}`}
-          title={`Goal tuần của ${person.name}`}
+          aria-label={tr("goalTuanCua", { name: person.name })}
+          title={tr("goalTuanCua", { name: person.name })}
           className={`my-2 mr-2 inline-flex shrink-0 items-center gap-1 self-start rounded-md border border-slate-200 px-2 py-1 text-[12px] font-medium text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 md:self-center ${FOCUS}`}
           data-team-goal={person.id}
         >
           <Target size={13} aria-hidden className="text-blue-600" />
-          <span className="hidden sm:inline">Goal tuần</span>
+          <span className="hidden sm:inline">{tr("goalTuan")}</span>
         </button>
       )}
       </div>
       {open && s.units.length > 0 && (
         <div id={panelId} className="border-t border-slate-100 bg-slate-50/60 px-3 pb-3 pt-2 md:pl-12">
           <div className="mb-1 flex items-center justify-between gap-2">
-            <p className="text-[12px] font-semibold text-slate-700">% hoàn thành từng việc</p>
+            <p className="text-[12px] font-semibold text-slate-700">{tr("hoanThanhTungViec")}</p>
             <Link href={weekHref} className={`inline-flex items-center gap-0.5 rounded text-[12px] font-medium text-blue-700 hover:underline ${FOCUS}`}>
-              Công việc tuần của {person.name.split(" ").slice(-1)[0]} <ArrowUpRight size={13} aria-hidden />
+              {tr("congViecTuanCua", { value: person.name.split(" ").slice(-1)[0] })} <ArrowUpRight size={13} aria-hidden />
             </Link>
           </div>
           {goals ? (
             <div className="space-y-2">
               {groupUnitsByProject(s.units, goals).map((g) => (
-                <section key={g.project?.id ?? "none"} aria-label={g.project?.name ?? NO_PROJECT_LABEL} data-team-unit-group={g.project?.id ?? "none"}>
+                <section key={g.project?.id ?? "none"} aria-label={g.project?.name ?? tlTeamWeek("NO_PROJECT_LABEL")} data-team-unit-group={g.project?.id ?? "none"}>
                   <h5 className="mb-0.5 flex items-baseline gap-1.5 text-[12px] font-semibold text-slate-700">
                     {g.project ? (
                       <Link href={projectHref(g.project.spaceId, g.project.id)} className={`min-w-0 truncate rounded hover:text-blue-700 hover:underline ${FOCUS}`}>
                         {g.project.name}
                       </Link>
                     ) : (
-                      <span className="text-slate-500">{NO_PROJECT_LABEL}</span>
+                      <span className="text-slate-500">{tlTeamWeek("NO_PROJECT_LABEL")}</span>
                     )}
-                    <span className="shrink-0 font-normal tabular-nums text-slate-500">{g.items.length} việc</span>
+                    <span className="shrink-0 font-normal tabular-nums text-slate-500">{tr("viec2", { length: g.items.length })}</span>
                   </h5>
                   {g.project && onOpenProjectGoal && <ProjectGoalLine project={g.project} onOpen={onOpenProjectGoal} />}
                   <UnitList units={g.items} today={today} onOpenItem={onOpenItem} />
@@ -289,7 +290,7 @@ export function TeamWeekRow({ row, today, weekStart, open, onToggle, onOpenItem,
             <UnitList units={sortUnits(s.units)} today={today} onOpenItem={onOpenItem} />
           )}
           <p className="mt-1.5 text-[11px] text-slate-500">
-            Đã xong cuối ngày: {s.points.map((p) => `${VN_WEEKDAY_SHORT[dayOfWeek(p.date)]} ${p.remaining === null ? "—" : `${100 - p.remaining}%`}`).join(" · ")}
+            {tr("daXongCuoiNgay", { value: s.points.map((p) => `${weekdayShort(dayOfWeek(p.date), locale)} ${p.remaining === null ? "—" : `${100 - p.remaining}%`}`).join(" · ") })}
           </p>
         </div>
       )}

@@ -17,6 +17,7 @@ import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger"
 import type { LeadOptions } from "@/actions/crm-leads";
 import { CustomerInsightsCard } from "@/components/crm/customer-insights-section";
 import { CustomerCampaignsCard, type CustomerCampaignItem } from "@/components/crm/campaign/customer-campaigns-card";
+import { useTranslations } from "next-intl";
 
 // Các thẻ dưới phần Thông tin của tab "Thông tin & Đầu mối": Chiến dịch · Insight · Trường tuỳ chỉnh · Lịch sử thay đổi (5 dòng
 // mới nhất). Mỗi khối gập / mở được, nhớ trong localStorage. OGS-59: khối "Thông tin khách hàng" (sửa tại chỗ từng trường)
@@ -66,6 +67,7 @@ function safeUrl(value: string): string | null {
 }
 
 export function CustomerSidebar({ base, data, members, customFields, fieldValues, recentChanges, leadOptions, profile: prof, campaigns }: CustomerSidebarProps) {
+  const t = useTranslations("components.sales.customer.customerSidebar");
   const router = useRouter();
   const c = data.customer;
   const canEdit = data.customerPermissions.edit;
@@ -81,10 +83,10 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
   async function saveCustom(fieldId: string, value: string) {
     try {
       await setCustomerFieldValue(c.id, fieldId, value);
-      toast.success("Đã lưu");
+      toast.success(t("daLuu"));
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không lưu được trường tuỳ chỉnh"));
+      toast.error(actionErrorMessage(err, t("khongLuuDuocTruongTuy")));
       throw err;
     }
   }
@@ -97,7 +99,7 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
       {prof && <CustomerInsightsCard customerId={c.id} />}
 
       {customFields.length > 0 && (
-        <CollapsibleCard id="custom" title="Trường tuỳ chỉnh" icon={<Icon name="note" size={14} />} mobileCollapsed bodyClassName="px-4 pb-3 pt-0" meta={customFields.length}>
+        <CollapsibleCard id="custom" title={t("truongTuyChinh")} icon={<Icon name="note" size={14} />} mobileCollapsed bodyClassName="px-4 pb-3 pt-0" meta={customFields.length}>
           <div className="space-y-0.5">
             {customFields.map((f) => {
               const val = fieldValues[f.id] ?? "";
@@ -106,10 +108,10 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
                   <InlineSelectField
                     key={f.id}
                     label={f.name}
-                    emptyLabel={`Chọn ${f.name.toLowerCase()}`}
+                    emptyLabel={t("chon", { value: f.name.toLowerCase() })}
                     value={val}
                     canEdit={canEdit}
-                    options={[{ value: "", label: "— Trống —" }, ...parseOptions(f.options).map((o) => ({ value: o, label: o }))]}
+                    options={[{ value: "", label: t("trong") }, ...parseOptions(f.options).map((o) => ({ value: o, label: o }))]}
                     onSave={(v) => saveCustom(f.id, v)}
                   />
                 );
@@ -121,7 +123,7 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
                 <InlineField
                   key={f.id}
                   label={f.name}
-                  emptyLabel={`Thêm ${f.name.toLowerCase()}`}
+                  emptyLabel={t("them", { value: f.name.toLowerCase() })}
                   value={val}
                   canEdit={canEdit}
                   kind={f.type === "TEXTAREA" ? "textarea" : f.type === "NUMBER" ? "number" : f.type === "DATE" ? "date" : "text"}
@@ -144,14 +146,14 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
 
       <CollapsibleCard
         id="changes"
-        title="Lịch sử thay đổi"
+        title={t("lichSuThayDoi")}
         icon={<Icon name="history" size={14} />}
         defaultOpen={false}
         meta={data.counts.changes || undefined}
         bodyClassName="px-4 pb-3 pt-0"
       >
         {recentChanges.length === 0 ? (
-          <p className="py-1 text-[12px] text-slate-500">Chưa có thay đổi nào được ghi lại.</p>
+          <p className="py-1 text-[12px] text-slate-500">{t("chuaCoThayDoiNao")}</p>
         ) : (
           <>
             <ol className="space-y-2.5 border-l border-slate-200 pl-3">
@@ -169,7 +171,7 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
               ))}
             </ol>
             <Link href={`${base}?tab=history`} scroll={false} className={`mt-3 inline-flex items-center gap-1 rounded text-[12px] font-semibold text-blue-700 hover:underline ${FOCUS_RING}`}>
-              Xem tất cả {data.counts.changes} thay đổi
+              {t("xemTatCaThayDoi", { changes: data.counts.changes })}
             </Link>
           </>
         )}
@@ -179,18 +181,20 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
 }
 
 export function ChangeText({ log, maps }: { log: CustomerChangeLogItem; maps: ChangeNameMaps }) {
-  if (log.field === "created") return <p className="font-medium text-slate-800">Tạo khách hàng</p>;
-  const viaClaude = viaClaudeChangeText(log.field, log.newValue);
+  const tCustomerChangeFormat = useTranslations("components.sales.customer.customerChangeFormat");
+  const t = useTranslations("components.sales.customer.customerSidebar");
+  if (log.field === "created") return <p className="font-medium text-slate-800">{t("taoKhachHang")}</p>;
+  const viaClaude = viaClaudeChangeText(tCustomerChangeFormat, log.field, log.newValue);
   if (viaClaude) return <p className="break-words font-medium text-violet-700">{viaClaude}</p>;
-  const before = changeValueLabel(log.field, log.oldValue, maps);
-  const after = changeValueLabel(log.field, log.newValue, maps);
+  const before = changeValueLabel(tCustomerChangeFormat, log.field, log.oldValue, maps);
+  const after = changeValueLabel(tCustomerChangeFormat, log.field, log.newValue, maps);
   return (
     <p className="break-words text-slate-700">
-      <span className="font-semibold text-slate-800">{changeFieldLabel(log.field, maps)}</span>
+      <span className="font-semibold text-slate-800">{changeFieldLabel(tCustomerChangeFormat, log.field, maps)}</span>
       {": "}
-      {before ? <span className="text-slate-500 line-through decoration-slate-400">{before}</span> : <span className="italic text-slate-500">trống</span>}
-      <span className="mx-1 text-slate-500" aria-label="đổi thành">→</span>
-      {after ? <span className="font-medium text-slate-900">{after}</span> : <span className="italic text-slate-500">trống</span>}
+      {before ? <span className="text-slate-500 line-through decoration-slate-400">{before}</span> : <span className="italic text-slate-500">{t("trong2")}</span>}
+      <span className="mx-1 text-slate-500" aria-label={t("doiThanh")}>→</span>
+      {after ? <span className="font-medium text-slate-900">{after}</span> : <span className="italic text-slate-500">{t("trong2")}</span>}
     </p>
   );
 }

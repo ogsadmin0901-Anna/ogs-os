@@ -4,6 +4,7 @@ import * as React from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 type PasswordInputProps = Omit<React.ComponentProps<"input">, "type">;
 
@@ -12,9 +13,10 @@ type PasswordInputProps = Omit<React.ComponentProps<"input">, "type">;
  * Ẩn nút "reveal" riêng của Edge để không hiện 2 con mắt.
  */
 export function PasswordInput({ className, disabled, ...props }: PasswordInputProps) {
+  const t = useTranslations("components.ui.passwordInput");
   const [visible, setVisible] = React.useState(false);
   const Icon = visible ? EyeOff : Eye;
-  const label = visible ? "Ẩn mật khẩu" : "Hiện mật khẩu";
+  const label = visible ? t("anMatKhau") : t("hienMatKhau");
   return (
     <div className="relative">
       <Input

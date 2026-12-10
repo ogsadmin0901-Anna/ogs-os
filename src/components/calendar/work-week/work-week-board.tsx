@@ -11,6 +11,7 @@ import { WeekTasksSection } from "./week-tasks-section";
 import { WeekTimeByKind } from "./week-time-by-kind";
 import { WorkWeekHeader } from "./work-week-header";
 import { liveSummary } from "./work-week-format";
+import { useTranslations } from "next-intl";
 
 // Calendar → tab "Tuần làm việc" (docs/calendar/WORK-WEEK.md): 1 chỗ cập nhật hết trong tuần — tiến độ từng việc (% tay / checklist / giờ đã làm + đường theo ngày), Daily Report (cột phải; mobile ở dưới).
 // URL: ?view=week&date=<T2 của tuần>&person=<id> (bỏ date khi là tuần này, bỏ person khi là tôi).
@@ -25,6 +26,7 @@ interface WorkWeekBoardProps {
 }
 
 function ErrorCard({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const t = useTranslations("components.calendar.workWeek.workWeekBoard");
   return (
     <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] text-red-700">
       <AlertTriangle size={16} aria-hidden className="shrink-0" />
@@ -34,7 +36,7 @@ function ErrorCard({ message, onRetry }: { message: string; onRetry: () => void 
         onClick={onRetry}
         className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2.5 py-1 text-[12px] font-medium text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40"
       >
-        <RotateCw size={13} aria-hidden /> Thử lại
+        <RotateCw size={13} aria-hidden /> {t("thuLai")}
       </button>
     </div>
   );
@@ -51,6 +53,7 @@ function LoadingSkeleton() {
 }
 
 export function WorkWeekBoard({ context, initialPerson, initialWeekStart, initialView, initialError, initialToday }: WorkWeekBoardProps) {
+  const t = useTranslations("components.calendar.workWeek.workWeekBoard");
   const meId = context.me.id;
   const [person, setPerson] = useState(initialPerson);
   const [weekStart, setWeekStart] = useState<Ymd>(initialWeekStart);
@@ -119,7 +122,7 @@ export function WorkWeekBoard({ context, initialPerson, initialWeekStart, initia
             <LoadingSkeleton />
           ) : null}
         </div>
-        <aside className="min-w-0 lg:sticky lg:top-3 lg:self-start" aria-label={`Daily Report của ${personName}`}>
+        <aside className="min-w-0 lg:sticky lg:top-3 lg:self-start" aria-label={t("dailyReportCua", { personName })}>
           <DailyReportPanel
             key={viewed.id}
             person={{ id: viewed.id, name: viewed.name, avatarUrl: viewed.avatarUrl ?? null }}

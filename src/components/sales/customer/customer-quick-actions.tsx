@@ -10,6 +10,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, GoalModal, MODAL_INPUT, ModalField } from "
 import { MoneyInput } from "@/components/sales/customer/customer-inputs";
 import { PlusIcon } from "@/components/sales/customer/customer-format";
 import { actionErrorMessage } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
 
 // Tạo deal gắn sẵn khách (đầu thẻ khách hàng + tab Deal + chiến dịch). Giá trị deal là doanh thu dự kiến.
 
@@ -36,7 +37,9 @@ export interface CreateDealDialogProps {
 }
 
 /** Nút "Tạo deal" + popup (dùng ở tab Deal). Không có loại Deal trong space → không hiện. */
-export function CreateDealButton({ className, label = "Tạo deal", ...props }: Omit<CreateDealDialogProps, "dealTypeId" | "onClose"> & { dealTypeId: string | null; className: string; label?: string }) {
+export function CreateDealButton({ className, label: labelProp, ...props }: Omit<CreateDealDialogProps, "dealTypeId" | "onClose"> & { dealTypeId: string | null; className: string; label?: string }) {
+  const t = useTranslations("components.sales.customer.customerQuickActions");
+  const label = labelProp ?? t("taoDeal");
   const [open, setOpen] = useState(false);
   if (!props.dealTypeId) return null;
   return (
@@ -62,6 +65,7 @@ export function CreateDealDialog({
   defaultAssigneeId,
   onCreated,
 }: CreateDealDialogProps) {
+  const t = useTranslations("components.sales.customer.customerQuickActions");
   const router = useRouter();
   const [title, setTitle] = useState(defaultTitle ?? "");
   const [value, setValue] = useState(0);
@@ -83,7 +87,7 @@ export function CreateDealDialog({
         dealValue: value || undefined,
         currency: "VND",
       });
-      toast.success("Đã tạo deal");
+      toast.success(t("daTaoDeal"));
       if (onCreated) {
         await onCreated(deal.id);
         onClose();
@@ -94,7 +98,7 @@ export function CreateDealDialog({
       router.push(`/spaces/${spaceId}/customers/${customerId}?tab=deals`, { scroll: false });
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không tạo được deal"));
+      toast.error(actionErrorMessage(err, t("khongTaoDuocDeal")));
     } finally {
       setSaving(false);
     }
@@ -103,36 +107,36 @@ export function CreateDealDialog({
   return (
     <GoalModal
       open
-      title="Tạo deal"
-      subtitle={`Khách hàng: ${customerName}`}
+      title={t("taoDeal")}
+      subtitle={t("khachHang", { customerName })}
       onClose={onClose}
       footer={
         <>
           <div className="flex-1" />
-          <button type="button" className={BTN_SECONDARY} onClick={onClose}>Huỷ</button>
-          <button type="button" className={BTN_PRIMARY} onClick={submit} disabled={saving || !title.trim()}>{saving ? "Đang tạo…" : "Tạo deal"}</button>
+          <button type="button" className={BTN_SECONDARY} onClick={onClose}>{t("huy")}</button>
+          <button type="button" className={BTN_PRIMARY} onClick={submit} disabled={saving || !title.trim()}>{saving ? t("dangTao") : t("taoDeal")}</button>
         </>
       }
     >
       <div className="space-y-3">
-        <ModalField label="Tên deal" htmlFor="cd-title" required>
-          <input id="cd-title" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} className={MODAL_INPUT} placeholder="VD: Gói triển khai 2027" />
+        <ModalField label={t("tenDeal")} htmlFor="cd-title" required>
+          <input id="cd-title" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} className={MODAL_INPUT} placeholder={t("vDGoiTrienKhai2027")} />
         </ModalField>
-        <ModalField label="Giá trị dự kiến (₫)" htmlFor="cd-value">
+        <ModalField label={t("giaTriDuKien")} htmlFor="cd-value">
           <MoneyInput id="cd-value" value={value} onChange={setValue} className={MODAL_INPUT} />
         </ModalField>
         <div className="grid gap-3 sm:grid-cols-2">
           {stages.length > 0 && (
-            <ModalField label="Giai đoạn">
-              <CustomSelect value={stageId} onChange={setStageId} options={stages.map((s) => ({ value: s.id, label: s.name }))} aria-label="Giai đoạn" />
+            <ModalField label={t("giaiDoan")}>
+              <CustomSelect value={stageId} onChange={setStageId} options={stages.map((s) => ({ value: s.id, label: s.name }))} aria-label={t("giaiDoan")} />
             </ModalField>
           )}
-          <ModalField label="Người phụ trách">
+          <ModalField label={t("nguoiPhuTrach")}>
             <CustomSelect
               value={assigneeId}
               onChange={setAssigneeId}
-              options={[{ value: "", label: "— Chưa gán —", leading: <EmptyOptionAvatar /> }, ...members.map((m) => personOption(m))]}
-              aria-label="Người phụ trách deal"
+              options={[{ value: "", label: t("chuaGan"), leading: <EmptyOptionAvatar /> }, ...members.map((m) => personOption(m))]}
+              aria-label={t("nguoiPhuTrachDeal")}
             />
           </ModalField>
         </div>

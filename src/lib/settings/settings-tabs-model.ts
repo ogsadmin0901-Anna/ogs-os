@@ -10,18 +10,18 @@ export interface SettingsAccess {
   isAdmin: boolean;
 }
 
+/** Tên tab hiển thị lấy theo ngôn ngữ ở SettingsTabBar (messages: components.settings.settingsTabBar.tabs.<key>), không viết ở đây. */
 export interface SettingsTabDef {
   key: SettingsTabKey;
-  label: string;
   allowed: (a: SettingsAccess) => boolean;
 }
 
 /** Thứ tự = thứ tự trên thanh tab; tab đầu được phép là tab mặc định. */
 export const SETTINGS_TABS: readonly SettingsTabDef[] = [
-  { key: "menu", label: "Left Menu", allowed: (a) => a.canManageMenus },
-  { key: "appearance", label: "Giao diện", allowed: (a) => a.isAdmin },
+  { key: "menu", allowed: (a) => a.canManageMenus },
+  { key: "appearance", allowed: (a) => a.isAdmin },
   // OGS-66: Space Finance (nơi tạo việc nghiệm thu mốc dự án).
-  { key: "projects", label: "Dự án", allowed: (a) => a.isAdmin },
+  { key: "projects", allowed: (a) => a.isAdmin },
 ];
 
 export const settingsTabHref = (key: SettingsTabKey) => `/settings?tab=${key}`;

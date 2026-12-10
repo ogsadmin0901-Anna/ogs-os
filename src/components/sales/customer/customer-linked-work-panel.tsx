@@ -31,7 +31,6 @@ import {
   type CustomerWorkTask,
 } from "@/actions/crm-customer-work";
 import { actionErrorMessage } from "@/lib/action-error";
-import { CHECK_IN_STATUS_HINT } from "@/lib/projects/check-in";
 import { GOAL_STATUS_META } from "@/lib/goal-status";
 import {
   countCustomerWorkFilters,
@@ -44,8 +43,9 @@ import {
   type CustomerWorkFilter,
 } from "@/lib/crm/customer-work-model";
 import { isClosedStatus } from "@/lib/work-item-status";
-import { LEGACY_CODE_LABEL } from "@/lib/work-item-task-code";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 /** Làm mới mốc "bây giờ" của bộ lọc / tô đỏ quá hạn mỗi phút. */
 const NOW_TICK_MS = 60_000;
@@ -70,10 +70,13 @@ export function CustomerLinkedWorkPanel({
   /** "Bây giờ" của lần render ở server — render đầu ở trình duyệt dùng cùng mốc (không lệch hydrate). */
   nowIso: string;
 }) {
+  const tlCustomerWorkFilter = useTranslations("common.customerWorkFilter");
+  const tlCheckInStatus = useTranslations("common.checkInStatus");
+  const tr = useTranslations("components.sales.customer.customerLinkedWorkPanel");
   const router = useRouter();
   const [data, setData] = useState(initial);
   const [filter, setFilter] = useUrlState<CustomerWorkFilter>(customerWorkFilterCodec);
-  const filterLabel = CUSTOMER_WORK_FILTERS.find((f) => f.key === filter)?.label ?? "";
+  const filterLabel = CUSTOMER_WORK_FILTERS.map((o) => ({ ...o, label: tlCustomerWorkFilter(o.key) })).find((f) => f.key === filter)?.label ?? "";
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [unlinking, setUnlinking] = useState<Unlinking | null>(null);
   const [unlinkBusy, setUnlinkBusy] = useState(false);
@@ -92,11 +95,11 @@ export function CustomerLinkedWorkPanel({
     try {
       setData(await getCustomerWork(spaceId, customerId));
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không tải lại được danh sách — thử tải lại trang"));
+      toast.error(actionErrorMessage(err, tr("khongTaiLaiDuocDanh")));
     } finally {
       setReloading(false);
     }
-  }, [spaceId, customerId]);
+  }, [spaceId, customerId, tr]);
 
   const patchTask = useCallback((id: string, patch: Partial<CustomerWorkTask>) => {
     setData((d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
@@ -115,10 +118,10 @@ export function CustomerLinkedWorkPanel({
       setData((d) =>
         unlinking.kind === "task" ? { ...d, tasks: d.tasks.filter((t) => t.id !== unlinking.id) } : { ...d, projects: d.projects.filter((p) => p.id !== unlinking.id) },
       );
-      toast.success(`Đã gỡ ${unlinking.label}`);
+      toast.success(tr("daGo", { label: unlinking.label }));
       setUnlinking(null);
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Chưa gỡ được — thử lại"));
+      toast.error(actionErrorMessage(err, tr("chuaGoDuocThuLai")));
     } finally {
       setUnlinkBusy(false);
     }
@@ -127,13 +130,13 @@ export function CustomerLinkedWorkPanel({
   const actions = data.canLink ? (
     <div className="flex flex-wrap gap-2">
       <button type="button" onClick={() => setDialog("project")} className={BTN_OUTLINE}>
-        <FolderPlus size={15} aria-hidden /> Gắn dự án có sẵn
+        <FolderPlus size={15} aria-hidden /> {tr("ganDuAnCoSan")}
       </button>
       <button type="button" onClick={() => setDialog("task")} className={BTN_OUTLINE}>
-        <Link2 size={15} aria-hidden /> Gắn task có sẵn
+        <Link2 size={15} aria-hidden /> {tr("ganTaskCoSan")}
       </button>
       <button type="button" onClick={() => setDialog("create")} className={BTN_SOLID}>
-        <Plus size={15} aria-hidden /> Tạo task
+        <Plus size={15} aria-hidden /> {tr("taoTask")}
       </button>
     </div>
   ) : null;
@@ -142,35 +145,35 @@ export function CustomerLinkedWorkPanel({
     <div className="space-y-3">
       <div className={`${CARD} flex flex-wrap items-center justify-between gap-3 px-4 py-3`}>
         <div className="flex items-center gap-2">
-          <h2 className="text-[14px] font-semibold text-slate-900">Dự án & Việc</h2>
-          {reloading && <LoaderCircle size={14} className="animate-spin text-slate-400" aria-label="Đang tải lại" />}
+          <h2 className="text-[14px] font-semibold text-slate-900">{tr("duAnViec")}</h2>
+          {reloading && <LoaderCircle size={14} className="animate-spin text-slate-400" aria-label={tr("dangTaiLai")} />}
         </div>
         {!empty && actions}
       </div>
 
       {empty ? (
         <div className={`${CARD} flex flex-col items-center gap-3 px-4 py-10 text-center`}>
-          <p className="text-[13px] font-semibold text-slate-800">Chưa có dữ liệu</p>
-          <p className="-mt-2 text-[12px] text-slate-600">Dự án / task gắn với khách</p>
-          {actions ?? <p className="text-[13px] text-slate-500">Bạn chưa có quyền sửa khách này nên chưa gắn được dự án / task.</p>}
+          <p className="text-[13px] font-semibold text-slate-800">{tr("chuaCoDuLieu")}</p>
+          <p className="-mt-2 text-[12px] text-slate-600">{tr("duAnTaskGanVoi")}</p>
+          {actions ?? <p className="text-[13px] text-slate-500">{tr("banChuaCoQuyenSua")}</p>}
         </div>
       ) : (
         <>
           {data.projects.length > 0 && (
-            <section className={`${CARD} overflow-hidden`} aria-label="Dự án của khách">
+            <section className={`${CARD} overflow-hidden`} aria-label={tr("duAnCuaKhach")}>
               <h3 className="border-b border-slate-100 px-4 py-2.5 text-[13px] font-semibold text-slate-800">
-                Dự án <span className="font-normal text-slate-500">({data.projects.length})</span>
+                {tr("duAn")} <span className="font-normal text-slate-500">({data.projects.length})</span>
               </h3>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px]">
                   <thead className="bg-slate-50/70">
                     <tr>
-                      <th className={TH}>Dự án</th>
-                      <th className={TH}>Dịch vụ</th>
+                      <th className={TH}>{tr("duAn")}</th>
+                      <th className={TH}>{tr("dichVu")}</th>
                       <th className={TH}>PIC</th>
-                      <th className={TH}>Tình trạng</th>
-                      <th className={TH}>Hạn gần nhất</th>
-                      {data.canLink && <th className={cn(TH, "w-10")}><span className="sr-only">Gỡ</span></th>}
+                      <th className={TH}>{tr("tinhTrang")}</th>
+                      <th className={TH}>{tr("hanGanNhat")}</th>
+                      {data.canLink && <th className={cn(TH, "w-10")}><span className="sr-only">{tr("go")}</span></th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -190,14 +193,14 @@ export function CustomerLinkedWorkPanel({
                             <Person person={p.owner} />
                           </td>
                           <td className={TD}>
-                            <span className={cn("inline-flex rounded px-1.5 py-0.5 text-[12px] font-semibold", meta.lozenge)}>{CHECK_IN_STATUS_HINT[p.status]}</span>
+                            <span className={cn("inline-flex rounded px-1.5 py-0.5 text-[12px] font-semibold", meta.lozenge)}>{tlCheckInStatus(p.status)}</span>
                           </td>
                           <td className={cn(TD, "whitespace-nowrap tabular-nums", overdue && "font-semibold text-red-700")}>
                             {p.nearestDue ? formatDeadline(p.nearestDue) : <Dash />}
                           </td>
                           {data.canLink && (
                             <td className={TD}>
-                              <UnlinkButton label={`Gỡ dự án ${p.name} khỏi khách`} onClick={() => setUnlinking({ kind: "project", id: p.id, label: `dự án ${p.name}` })} />
+                              <UnlinkButton label={tr("goDuAnKhoiKhach", { name: p.name })} onClick={() => setUnlinking({ kind: "project", id: p.id, label: tr("duAn2", { name: p.name }) })} />
                             </td>
                           )}
                         </tr>
@@ -209,16 +212,16 @@ export function CustomerLinkedWorkPanel({
             </section>
           )}
 
-          <section className={`${CARD} overflow-hidden`} aria-label="Task của khách">
+          <section className={`${CARD} overflow-hidden`} aria-label={tr("taskCuaKhach")}>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-[13px] font-semibold text-slate-800">
-                  Task <span className="font-normal text-slate-500">({data.tasks.length})</span>
+                  {tr("task")} <span className="font-normal text-slate-500">({data.tasks.length})</span>
                 </h3>
                 {filter !== "all" && <ActiveFilterChip label={filterLabel} onClear={() => setFilter("all")} />}
               </div>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc task">
-                {CUSTOMER_WORK_FILTERS.map((f) => {
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("locTask")}>
+                {CUSTOMER_WORK_FILTERS.map((o) => ({ ...o, label: tlCustomerWorkFilter(o.key) })).map((f) => {
                   const active = filter === f.key;
                   return (
                     <button
@@ -240,7 +243,7 @@ export function CustomerLinkedWorkPanel({
               </div>
             </div>
             {data.tasks.length === 0 ? (
-              <TabEmpty label="Task gắn với khách" icon="todo" compact />
+              <TabEmpty label={tr("taskGanVoiKhach")} icon="todo" compact />
             ) : shownTasks.length === 0 ? (
               <TabNoResults compact onClear={() => setFilter("all")} />
             ) : (
@@ -248,12 +251,12 @@ export function CustomerLinkedWorkPanel({
                 <table className="w-full min-w-[720px]">
                   <thead className="bg-slate-50/70">
                     <tr>
-                      <th className={cn(TH, "w-[96px]")}>Mã</th>
-                      <th className={TH}>Tiêu đề</th>
+                      <th className={cn(TH, "w-[96px]")}>{tr("ma")}</th>
+                      <th className={TH}>{tr("tieuDe")}</th>
                       <th className={cn(TH, "w-[150px]")}>PIC</th>
-                      <th className={cn(TH, "w-[130px]")}>Hạn</th>
-                      <th className={cn(TH, "w-[140px]")}>Trạng thái</th>
-                      {data.canLink && <th className={cn(TH, "w-10")}><span className="sr-only">Gỡ</span></th>}
+                      <th className={cn(TH, "w-[130px]")}>{tr("han")}</th>
+                      <th className={cn(TH, "w-[140px]")}>{tr("trangThai")}</th>
+                      {data.canLink && <th className={cn(TH, "w-10")}><span className="sr-only">{tr("go")}</span></th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -287,9 +290,9 @@ export function CustomerLinkedWorkPanel({
           onClose={() => setDialog(null)}
           onCreated={(created) => {
             setDialog(null);
-            toast.success(`Đã tạo ${created.code}`, {
+            toast.success(tr("daTao", { code: created.code }), {
               duration: 10_000,
-              action: { label: "Mở task", onClick: () => router.push(workItemHref(created.spaceId, created.id)) },
+              action: { label: tr("moTask"), onClick: () => router.push(workItemHref(created.spaceId, created.id)) },
             });
             void reload();
           }}
@@ -297,13 +300,13 @@ export function CustomerLinkedWorkPanel({
       )}
       <ConfirmDialog
         open={unlinking !== null}
-        title={unlinking ? `Gỡ ${unlinking.label} khỏi khách?` : ""}
-        description="Chỉ gỡ liên kết với khách này — bản ghi gốc giữ nguyên."
-        confirmLabel="Gỡ"
-        cancelLabel="Huỷ"
+        title={unlinking ? tr("goKhoiKhach", { label: unlinking.label }) : ""}
+        description={tr("chiGoLienKetVoi")}
+        confirmLabel={tr("go")}
+        cancelLabel={tr("huy")}
         variant="danger"
         busy={unlinkBusy}
-        busyLabel="Đang gỡ…"
+        busyLabel={tr("dangGo")}
         onConfirm={confirmUnlink}
         onCancel={() => setUnlinking(null)}
       />
@@ -316,7 +319,8 @@ function Dash() {
 }
 
 function Person({ person }: { person: CustomerWorkPerson | null }) {
-  if (!person) return <span className="text-[12px] text-slate-500">Chưa giao</span>;
+  const tr = useTranslations("components.sales.customer.customerLinkedWorkPanel");
+  if (!person) return <span className="text-[12px] text-slate-500">{tr("chuaGiao")}</span>;
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <Avatar name={person.name} avatarUrl={person.avatarUrl} size={20} />
@@ -326,12 +330,13 @@ function Person({ person }: { person: CustomerWorkPerson | null }) {
 }
 
 function UnlinkButton({ label, onClick }: { label: string; onClick: () => void }) {
+  const tr = useTranslations("components.sales.customer.customerLinkedWorkPanel");
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
-      title="Gỡ liên kết"
+      title={tr("goLienKet")}
       className={`inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-700 ${FOCUS_RING}`}
     >
       <Unlink size={15} aria-hidden />
@@ -339,16 +344,17 @@ function UnlinkButton({ label, onClick }: { label: string; onClick: () => void }
   );
 }
 
-const STATUS_OPTIONS = TASK_STATUSES.map((s) => ({
+const STATUS_OPTIONS = (tStatus: Translate) => TASK_STATUSES.map((s) => ({
   value: s,
-  label: taskStatusLabel(s),
+  label: taskStatusLabel(tStatus, s),
   leading: <span aria-hidden className={cn("h-2 w-2 rounded-full", TASK_STATUS_DOT[s])} />,
 }));
 
 function StatusBadge({ status, children }: { status: string; children?: ReactNode }) {
+  const tWorkStatus = useTranslations("common.workStatus");
   return (
     <span className={cn("inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold", taskStatusTone(status))}>
-      {taskStatusLabel(status)}
+      {taskStatusLabel(tWorkStatus, status)}
       {children}
     </span>
   );
@@ -369,6 +375,9 @@ function TaskRow({
   onPatch: (id: string, patch: Partial<CustomerWorkTask>) => void;
   onUnlink?: () => void;
 }) {
+  const tlLibText = useTranslations("common.libText");
+  const tWorkStatus = useTranslations("common.workStatus");
+  const tr = useTranslations("components.sales.customer.customerLinkedWorkPanel");
   const [savingStatus, setSavingStatus] = useState(false);
   const [askBlocked, setAskBlocked] = useState(false);
   // Đã đóng (Xong / Hủy) thì không tính quá hạn (OGS-35).
@@ -388,10 +397,10 @@ function TaskRow({
     try {
       const saved = await setCustomerTaskStatus(spaceId, customerId, task.id, next, blockedReason);
       onPatch(task.id, { status: saved });
-      toast.success(`${task.code || "Task"}: ${taskStatusLabel(saved)}`);
+      toast.success(`${task.code || "Task"}: ${taskStatusLabel(tWorkStatus, saved)}`);
     } catch (err) {
       onPatch(task.id, { status: prev });
-      toast.error(actionErrorMessage(err, "Chưa đổi được trạng thái — thử lại"));
+      toast.error(actionErrorMessage(err, tr("chuaDoiDuocTrangThai")));
     } finally {
       setSavingStatus(false);
     }
@@ -402,10 +411,10 @@ function TaskRow({
       <td className={cn(TD, "whitespace-nowrap")}>
         <Link
           href={href}
-          title={task.legacyCode && task.legacyCode !== task.code ? `Mở bản gốc · ${LEGACY_CODE_LABEL}: ${task.legacyCode}` : "Mở bản gốc"}
+          title={task.legacyCode && task.legacyCode !== task.code ? tr("moBanGoc", { LEGACY_CODE_LABEL: tlLibText("LEGACY_CODE_LABEL"), legacyCode: task.legacyCode }) : tr("moBanGoc2")}
           className={`font-semibold text-blue-700 hover:underline ${FOCUS_RING}`}
         >
-          {task.code || "Mở"}
+          {task.code || tr("mo")}
         </Link>
       </td>
       <td className={cn(TD, "min-w-0")}>
@@ -436,8 +445,8 @@ function TaskRow({
           <CustomSelect
             value={task.status}
             onChange={(v) => void changeStatus(v)}
-            options={STATUS_OPTIONS}
-            aria-label={`Trạng thái ${task.code || task.title}`}
+            options={STATUS_OPTIONS(tWorkStatus)}
+            aria-label={tr("trangThai2", { value: task.code || task.title })}
             disabled={savingStatus}
             menuMinWidth={160}
             triggerClassName={cn("inline-flex items-center rounded disabled:opacity-60", FOCUS_RING)}
@@ -448,14 +457,14 @@ function TaskRow({
             }
           />
         ) : (
-          <span title="Bạn không có quyền sửa task này ở space gốc">
+          <span title={tr("banKhongCoQuyenSua")}>
             <StatusBadge status={task.status} />
           </span>
         )}
       </td>
       {onUnlink && (
         <td className={TD}>
-          <UnlinkButton label={`Gỡ ${task.code || task.title} khỏi khách`} onClick={onUnlink} />
+          <UnlinkButton label={tr("goKhoiKhach2", { value: task.code || task.title })} onClick={onUnlink} />
         </td>
       )}
     </tr>
@@ -476,6 +485,7 @@ function DeadlineCell({
   customerId: string;
   onPatch: (id: string, patch: Partial<CustomerWorkTask>) => void;
 }) {
+  const tr = useTranslations("components.sales.customer.customerLinkedWorkPanel");
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const [saving, setSaving] = useState(false);
@@ -491,11 +501,11 @@ function DeadlineCell({
           setValue(toVnDateTimeInput(task.due));
           setEditing(true);
         }}
-        title="Đổi hạn (ngày giờ, GMT+7)"
-        aria-label={`Hạn ${task.code || task.title}: ${text ?? "chưa có"} — bấm để đổi`}
+        title={tr("doiHanNgayGioGMT")}
+        aria-label={tr("hanBamDeDoi", { value: task.code || task.title, value2: text ?? tr("chuaCo") })}
         className={`-mx-1 rounded px-1 py-0.5 hover:bg-slate-100 ${FOCUS_RING}`}
       >
-        {text ? label : <span className="text-[12px] text-slate-500">Đặt hạn</span>}
+        {text ? label : <span className="text-[12px] text-slate-500">{tr("datHan")}</span>}
       </button>
     );
   }
@@ -508,7 +518,7 @@ function DeadlineCell({
       onPatch(task.id, saved);
       setEditing(false);
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Chưa lưu được hạn — thử lại"));
+      toast.error(actionErrorMessage(err, tr("chuaLuuDuocHanThu")));
     } finally {
       setSaving(false);
     }
@@ -520,7 +530,7 @@ function DeadlineCell({
         type="datetime-local"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        aria-label={`Hạn (ngày giờ, GMT+7) của ${task.code || task.title}`}
+        aria-label={tr("hanNgayGioGMT7", { value: task.code || task.title })}
         autoFocus
         disabled={saving}
         onKeyDown={(e) => {
@@ -533,15 +543,15 @@ function DeadlineCell({
       />
       <div className="flex gap-1">
         <button type="button" disabled={saving || parsed === undefined || parsed === null} onClick={() => parsed && void save(parsed)} className={cn(BTN_SOLID, "h-7 px-2 text-[12px]")}>
-          Lưu
+          {tr("luu")}
         </button>
         {task.due && (
           <button type="button" disabled={saving} onClick={() => void save(null)} className={cn(BTN_OUTLINE, "h-7 px-2 text-[12px]")}>
-            Xoá
+            {tr("xoa")}
           </button>
         )}
         <button type="button" disabled={saving} onClick={() => setEditing(false)} className={cn(BTN_OUTLINE, "h-7 px-2 text-[12px]")}>
-          Huỷ
+          {tr("huy")}
         </button>
       </div>
     </div>

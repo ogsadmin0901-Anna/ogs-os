@@ -25,8 +25,9 @@ import {
   type DocumentKind,
   type ParticipantKind,
 } from "@/lib/crm/customer-activity-model";
-import { LINK_NOT_FOUND } from "@/lib/crm/customer-work-model";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // ---------- Người tham gia ----------
 
@@ -57,6 +58,7 @@ export function ParticipantPicker({
   contacts: { id: string; name: string; title?: string | null }[] | null;
   disabled?: boolean;
 }) {
+  const tr = useTranslations("components.sales.customer.customerActivityInputs");
   const inputId = useId();
   const listId = useId();
   const [query, setQuery] = useState("");
@@ -69,14 +71,14 @@ export function ParticipantPicker({
   const suggestions = useMemo<Suggestion[]>(() => {
     const q = query.trim().toLocaleLowerCase("vi");
     const all: Suggestion[] = [
-      ...members.map((m) => ({ kind: "user" as const, id: m.id, name: m.name, hint: "Nhân viên", avatarUrl: m.avatarUrl })),
-      ...(contacts ?? []).map((c) => ({ kind: "contact" as const, id: c.id, name: c.name, hint: c.title ? `Đầu mối · ${c.title}` : "Đầu mối của khách" })),
+      ...members.map((m) => ({ kind: "user" as const, id: m.id, name: m.name, hint: tr("nhanVien"), avatarUrl: m.avatarUrl })),
+      ...(contacts ?? []).map((c) => ({ kind: "contact" as const, id: c.id, name: c.name, hint: c.title ? tr("dauMoi", { title: c.title }) : tr("dauMoiCuaKhach") })),
     ];
     return all.filter((s) => !taken.has(participantKey(s)) && (!q || s.name.toLocaleLowerCase("vi").includes(q))).slice(0, 8);
-  }, [members, contacts, query, taken]);
+  }, [query, members, contacts, tr, taken]);
   const freeText = query.trim().replace(/\s+/g, " ").slice(0, PARTICIPANT_NAME_MAX);
   const canAddText = !!freeText && !taken.has(`text:${freeText.toLocaleLowerCase("vi")}`);
-  const options: Suggestion[] = [...suggestions, ...(canAddText ? [{ kind: "text" as const, name: freeText, hint: "Tên ngoài danh sách" }] : [])];
+  const options: Suggestion[] = [...suggestions, ...(canAddText ? [{ kind: "text" as const, name: freeText, hint: tr("tenNgoaiDanhSach") }] : [])];
 
   useEffect(() => {
     if (!open) return;
@@ -117,12 +119,12 @@ export function ParticipantPicker({
         {value.map((p) => (
           <span key={participantKey(p)} className="inline-flex max-w-full items-center gap-1 rounded-full border border-slate-200 bg-slate-50 py-0.5 pl-2 pr-1 text-[12px] text-slate-700">
             <span className="truncate">{p.name}</span>
-            {p.kind !== "user" && <span className="text-slate-500">· {p.kind === "contact" ? "đầu mối" : "ngoài"}</span>}
+            {p.kind !== "user" && <span className="text-slate-500">· {p.kind === "contact" ? tr("dauMoi2") : tr("ngoai")}</span>}
             <button
               type="button"
               onClick={() => onChange(value.filter((x) => participantKey(x) !== participantKey(p)))}
               disabled={disabled}
-              aria-label={`Bỏ ${p.name}`}
+              aria-label={tr("bo", { name: p.name })}
               className={`flex h-4 w-4 items-center justify-center rounded-full text-slate-500 hover:bg-slate-200 hover:text-slate-800 ${FOCUS_RING}`}
             >
               <X size={11} aria-hidden />
@@ -140,21 +142,21 @@ export function ParticipantPicker({
           onFocus={() => setOpen(true)}
           onKeyDown={onKey}
           disabled={disabled || full}
-          placeholder={full ? `Tối đa ${PARTICIPANTS_MAX} người` : value.length ? "Thêm người…" : "Gõ tên nhân viên, đầu mối khách hoặc tên khác…"}
+          placeholder={full ? tr("toiDaNguoi", { PARTICIPANTS_MAX }) : value.length ? tr("themNguoi") : tr("goTenNhanVienDau")}
           role="combobox"
           aria-expanded={open}
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-label="Thêm người tham gia"
+          aria-label={tr("themNguoiThamGia")}
           autoComplete="off"
           className="h-7 min-w-[140px] flex-1 bg-transparent text-[13px] text-slate-800 outline-none placeholder:text-slate-500"
         />
       </div>
       {open && !full && (
-        <ul id={listId} role="listbox" aria-label="Gợi ý người tham gia" className="absolute left-0 right-0 top-full z-40 mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg shadow-slate-900/10">
-          {contacts === null && <li className="px-2 py-1.5 text-[12px] text-slate-500">Đang tải đầu mối…</li>}
+        <ul id={listId} role="listbox" aria-label={tr("goiYNguoiThamGia")} className="absolute left-0 right-0 top-full z-40 mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg shadow-slate-900/10">
+          {contacts === null && <li className="px-2 py-1.5 text-[12px] text-slate-500">{tr("dangTaiDauMoi")}</li>}
           {options.length === 0 ? (
-            <li className="px-2 py-2 text-[12px] text-slate-500">{query.trim() ? "Không có ai khớp" : "Gõ để tìm hoặc nhập tên"}</li>
+            <li className="px-2 py-2 text-[12px] text-slate-500">{query.trim() ? tr("khongCoAiKhop") : tr("goDeTimHoacNhap")}</li>
           ) : (
             options.map((o, i) => (
               <li key={participantKey(o)} role="option" aria-selected={i === active}>
@@ -170,7 +172,7 @@ export function ParticipantPicker({
                   ) : (
                     <Avatar name={o.name} avatarUrl={o.avatarUrl} size={22} />
                   )}
-                  <span className="min-w-0 flex-1 truncate">{o.kind === "text" ? `Thêm “${o.name}”` : o.name}</span>
+                  <span className="min-w-0 flex-1 truncate">{o.kind === "text" ? tr("them", { name: o.name }) : o.name}</span>
                   <span className="shrink-0 text-[11px] text-slate-500">{o.hint}</span>
                 </button>
               </li>
@@ -226,6 +228,8 @@ export function DocumentsEditor({
   submitted: boolean;
   disabled?: boolean;
 }) {
+  const tlDocumentKind = useTranslations("common.documentKind");
+  const tr = useTranslations("components.sales.customer.customerActivityInputs");
   const baseId = useId();
   const patch = (key: string, p: Partial<DocumentDraft>) => onChange((list) => list.map((d) => (d.key === key ? { ...d, ...p } : d)));
   return (
@@ -238,14 +242,14 @@ export function DocumentsEditor({
           <div key={d.key} className="rounded-lg border border-slate-200 bg-slate-50/50 p-2.5">
             <div className="grid gap-2 @lg:grid-cols-[130px_minmax(0,1fr)_minmax(0,1.4fr)]">
               <div className={SELECT_WRAP}>
-                <CustomSelect value={d.kind} onChange={(v) => patch(d.key, { kind: v as DocumentKind })} options={KIND_OPTIONS} aria-label={`Loại tài liệu ${i + 1}`} disabled={disabled} />
+                <CustomSelect value={d.kind} onChange={(v) => patch(d.key, { kind: v as DocumentKind })} options={KIND_OPTIONS.map((o) => ({ ...o, label: tlDocumentKind(o.value) }))} aria-label={tr("loaiTaiLieu", { value: i + 1 })} disabled={disabled} />
               </div>
               <input
                 value={d.name}
                 onChange={(e) => patch(d.key, { name: e.target.value })}
                 maxLength={DOCUMENT_NAME_MAX}
-                placeholder="Tên (vd Báo giá v2)"
-                aria-label={`Tên tài liệu ${i + 1}`}
+                placeholder={tr("tenVdBaoGiaV2")}
+                aria-label={tr("tenTaiLieu", { value: i + 1 })}
                 className={FIELD_INPUT}
                 disabled={disabled}
               />
@@ -256,8 +260,8 @@ export function DocumentsEditor({
                   onChange={(e) => patch(d.key, { url: e.target.value })}
                   maxLength={DOCUMENT_URL_MAX + 10}
                   inputMode="url"
-                  placeholder="https://…"
-                  aria-label={`Link tài liệu ${i + 1}`}
+                  placeholder={tr("https")}
+                  aria-label={tr("linkTaiLieu", { value: i + 1 })}
                   aria-invalid={!!err}
                   aria-describedby={err ? errId : undefined}
                   className={cn(FIELD_INPUT, err && "border-red-400 focus:border-red-500 focus:ring-red-500/15")}
@@ -279,8 +283,8 @@ export function DocumentsEditor({
                   disabled={disabled}
                   className="h-3.5 w-3.5 rounded border-slate-300 accent-blue-600"
                 />
-                Hạn chế
-                <span className="text-slate-500">— chỉ người nhập, người tham gia, PIC khách và quản trị space thấy</span>
+                {tr("hanChe")}
+                <span className="text-slate-500">{tr("chiNguoiNhapNguoiTham")}</span>
               </label>
               <button
                 type="button"
@@ -288,7 +292,7 @@ export function DocumentsEditor({
                 disabled={disabled}
                 className={`rounded px-1.5 text-[12px] font-medium text-slate-500 hover:text-red-600 ${FOCUS_RING}`}
               >
-                Bỏ
+                {tr("bo2")}
               </button>
             </div>
           </div>
@@ -301,7 +305,7 @@ export function DocumentsEditor({
           disabled={disabled}
           className="inline-flex items-center gap-1.5 rounded-md px-1 text-[12px] font-semibold text-blue-700 hover:text-blue-800 hover:underline"
         >
-          <span aria-hidden>+</span> Thêm link tài liệu
+          <span aria-hidden>+</span> {tr("themLinkTaiLieu")}
         </button>
       )}
     </div>
@@ -318,11 +322,11 @@ export interface PickedTask {
   title: string;
 }
 
-const FOLLOW_UP_MODES: { key: FollowUpMode; label: string }[] = [
-  { key: "none", label: "Không" },
-  { key: "create", label: "Tạo task mới" },
-  { key: "link", label: "Gắn task có sẵn" },
-];
+const FOLLOW_UP_MODES = (tr: Translate): { key: FollowUpMode; label: string }[] => ([
+  { key: "none", label: tr("khong") },
+  { key: "create", label: tr("taoTaskMoi") },
+  { key: "link", label: tr("ganTaskCoSan") },
+]);
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -350,14 +354,15 @@ export function FollowUpTaskSection({
   projects: readonly CustomerTaskProject[] | null;
   disabled?: boolean;
 }) {
+  const tr = useTranslations("components.sales.customer.customerActivityInputs");
   const labelId = useId();
   return (
     <fieldset className="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
       <legend id={labelId} className="px-1 text-[12px] font-medium text-slate-600">
-        Follow up — việc cần làm tiếp thành task chuẩn của OS
+        {tr("followUpViecCanLam")}
       </legend>
       <div role="radiogroup" aria-labelledby={labelId} className="flex flex-wrap gap-1.5">
-        {FOLLOW_UP_MODES.map((m) => (
+        {FOLLOW_UP_MODES(tr).map((m) => (
           <button
             key={m.key}
             type="button"
@@ -378,7 +383,7 @@ export function FollowUpTaskSection({
       {mode === "create" && (
         <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3">
           <CustomerTaskFields spaceId={spaceId} customerId={customerId} projects={projects} draft={task} setDraft={setTask} disabled={disabled} required={{ assignee: true, deadline: true }} />
-          <p className="mt-3 text-[12px] text-slate-500">Task hiện ở tab Dự án & Việc của khách và trong Việc của tôi của PIC. Không gửi email ra ngoài.</p>
+          <p className="mt-3 text-[12px] text-slate-500">{tr("taskHienOTabDu")}</p>
         </div>
       )}
       {mode === "link" && (
@@ -389,7 +394,7 @@ export function FollowUpTaskSection({
                 <span className="font-semibold text-blue-700">{picked.code}</span> {picked.title}
               </span>
               <button type="button" onClick={() => onPick(null)} disabled={disabled} className={`shrink-0 rounded px-1.5 text-[12px] font-medium text-slate-600 hover:text-blue-700 ${FOCUS_RING}`}>
-                Đổi
+                {tr("doi")}
               </button>
             </div>
           ) : (
@@ -404,6 +409,9 @@ export function FollowUpTaskSection({
 type SearchState = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "ready"; items: LinkableTask[] };
 
 function TaskSearch({ spaceId, customerId, onPick, disabled }: { spaceId: string; customerId: string; onPick: (task: PickedTask) => void; disabled?: boolean }) {
+  const tlLibText = useTranslations("common.libText");
+  const tWorkStatus = useTranslations("common.workStatus");
+  const tr = useTranslations("components.sales.customer.customerActivityInputs");
   const [query, setQuery] = useState("");
   const [state, setState] = useState<SearchState>({ status: "idle" });
   const search = useCallback((q: string) => searchCustomerLinkableTasks(spaceId, customerId, q), [spaceId, customerId]);
@@ -418,13 +426,13 @@ function TaskSearch({ spaceId, customerId, onPick, disabled }: { spaceId: string
     const timer = setTimeout(() => {
       search(q)
         .then((items) => alive && setState({ status: "ready", items }))
-        .catch((err: unknown) => alive && setState({ status: "error", message: actionErrorMessage(err, "Không tìm được — thử lại") }));
+        .catch((err: unknown) => alive && setState({ status: "error", message: actionErrorMessage(err, tr("khongTimDuocThuLai")) }));
     }, SEARCH_DEBOUNCE_MS);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [query, search]);
+  }, [query, search, tr]);
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white">
@@ -433,27 +441,27 @@ function TaskSearch({ spaceId, customerId, onPick, disabled }: { spaceId: string
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Nhập mã (vd OGS-55) hoặc tiêu đề task"
-          aria-label="Tìm task theo mã hoặc tiêu đề"
+          placeholder={tr("nhapMaVdOGS55")}
+          aria-label={tr("timTaskTheoMaHoac")}
           autoComplete="off"
           disabled={disabled}
           className={cn(FIELD_INPUT, "pl-8")}
         />
       </div>
       {state.status === "idle" ? (
-        <p className="px-3 py-3 text-[12px] text-slate-500">Tìm trong mọi space bạn xem được, kể cả task ở Backlog.</p>
+        <p className="px-3 py-3 text-[12px] text-slate-500">{tr("timTrongMoiSpaceBan")}</p>
       ) : state.status === "loading" ? (
         <p className="flex items-center gap-2 px-3 py-3 text-[12px] text-slate-500" role="status">
-          <LoaderCircle size={13} className="animate-spin" aria-hidden /> Đang tìm…
+          <LoaderCircle size={13} className="animate-spin" aria-hidden /> {tr("dangTim")}
         </p>
       ) : state.status === "error" ? (
         <p role="alert" className="px-3 py-3 text-[12px] text-red-700">
           {state.message}
         </p>
       ) : state.items.length === 0 ? (
-        <p className="px-3 py-3 text-[12px] font-medium text-slate-600">{LINK_NOT_FOUND}</p>
+        <p className="px-3 py-3 text-[12px] font-medium text-slate-600">{tlLibText("LINK_NOT_FOUND")}</p>
       ) : (
-        <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto" aria-label="Kết quả tìm task">
+        <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto" aria-label={tr("ketQuaTimTask")}>
           {state.items.map((t) => (
             <li key={t.id} className="flex items-center gap-3 px-3 py-2 hover:bg-slate-50">
               <div className="min-w-0 flex-1">
@@ -462,8 +470,8 @@ function TaskSearch({ spaceId, customerId, onPick, disabled }: { spaceId: string
                 </p>
                 <p className="mt-0.5 flex items-center gap-2 text-[12px] text-slate-500">
                   <span className="truncate">{t.spaceName}</span>
-                  <span className={cn("rounded px-1.5 py-px text-[11px] font-semibold", taskStatusTone(t.status))}>{taskStatusLabel(t.status)}</span>
-                  {t.linked && <span className="text-emerald-700">· Đã gắn khách</span>}
+                  <span className={cn("rounded px-1.5 py-px text-[11px] font-semibold", taskStatusTone(t.status))}>{taskStatusLabel(tWorkStatus, t.status)}</span>
+                  {t.linked && <span className="text-emerald-700">{tr("daGanKhach")}</span>}
                 </p>
               </div>
               <button
@@ -472,7 +480,7 @@ function TaskSearch({ spaceId, customerId, onPick, disabled }: { spaceId: string
                 disabled={disabled}
                 className={`h-8 shrink-0 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:border-slate-300 ${FOCUS_RING}`}
               >
-                Chọn
+                {tr("chon")}
               </button>
             </li>
           ))}

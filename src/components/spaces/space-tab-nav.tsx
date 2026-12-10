@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { SpaceMenuItem } from "@/lib/space-menu-model";
+import { useTranslations } from "next-intl";
 
 /**
  * Bộ tab mặc định của space CRM (trước cấu hình Cài đặt → Menu) — bản đối chiếu với menu CRM của app: src/lib/crm/crm-tabs.test.ts
  * đọc khối này. Thanh tab hiển thị lấy từ src/lib/space-menu-model.ts (baseSpaceMenu); space-menu-model.test.ts kiểm hai
  * bản luôn khớp. Kanban khách hàng không có tab riêng (OGS-16: đã bỏ hẳn, /customer-kanban chuyển về /customers).
  */
+// i18n-ignore — bản đối chiếu cho menu app (khớp baseSpaceMenu, test space-menu-model.test.ts), không hiển thị.
 export const CRM_DEFAULT_TABS = {
   CRM: [
     { label: "Backlog", suffix: "" },
@@ -36,6 +38,8 @@ interface SpaceTabNavProps {
 }
 
 export function SpaceTabNav({ spaceId, tabs, badges = {} }: SpaceTabNavProps) {
+  const tr = useTranslations("components.spaces.spaceTabNav");
+  const tm = useTranslations("common.spaceMenu");
   const pathname = usePathname();
   const base = `/spaces/${spaceId}`;
 
@@ -53,13 +57,13 @@ export function SpaceTabNav({ spaceId, tabs, badges = {} }: SpaceTabNavProps) {
             className={`shrink-0 rounded-md px-3 py-1.5 min-h-[40px] sm:min-h-0 flex items-center text-[13px] font-medium transition-all ${
               isActive ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-700 hover:bg-white/50"
             }`}>
-            {tab.label}
+            {tm.has(tab.code) ? tm(tab.code) : tab.label}
             {(badges[tab.suffix] ?? 0) > 0 && (
               <>
                 <span aria-hidden className="ml-1.5 rounded-full bg-violet-100 px-1.5 text-[10px] font-bold leading-4 tabular-nums text-violet-700">
                   {badges[tab.suffix]}
                 </span>
-                <span className="sr-only"> ({badges[tab.suffix]} đang chờ quyết định)</span>
+                <span className="sr-only"> {tr("dangChoQuyetDinh", { value: badges[tab.suffix] })}</span>
               </>
             )}
           </Link>

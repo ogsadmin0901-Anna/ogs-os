@@ -16,6 +16,7 @@ import {
 } from "@/lib/calendar-discussion";
 import { personColor } from "./calendar-colors";
 import { BTN_PRIMARY, BTN_SECONDARY, TEXTAREA_CLASS } from "./calendar-modal";
+import { useTranslations } from "next-intl";
 
 // Bình luận trong popup Calendar: ô nhập (văn bản thuần, Ctrl/⌘ + Enter để gửi) + danh sách mới nhất trước.
 // Bình luận việc (HTML rich text) hiển thị chỉ đọc qua editor tiptap (schema của editor lọc thẻ / thuộc tính lạ);
@@ -47,6 +48,7 @@ function submitOnShortcut(e: KeyboardEvent<HTMLTextAreaElement>, submit: () => v
 }
 
 function Composer({ onSubmit }: { onSubmit: (body: string) => Promise<boolean> }) {
+  const t = useTranslations("components.spaces.calendar.calendarDiscussionComments");
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const inputId = useId();
@@ -64,7 +66,7 @@ function Composer({ onSubmit }: { onSubmit: (body: string) => Promise<boolean> }
   return (
     <div className="space-y-1.5">
       <label htmlFor={inputId} className="sr-only">
-        Viết bình luận
+        {t("vietBinhLuan")}
       </label>
       <textarea
         id={inputId}
@@ -73,11 +75,11 @@ function Composer({ onSubmit }: { onSubmit: (body: string) => Promise<boolean> }
         onKeyDown={(e) => submitOnShortcut(e, () => void submit())}
         rows={2}
         maxLength={CALENDAR_COMMENT_MAX}
-        placeholder="Viết bình luận…"
+        placeholder={t("vietBinhLuan2")}
         className={TEXTAREA_CLASS}
       />
       <div className="flex items-center gap-2">
-        <span className="hidden text-[11px] text-slate-500 sm:inline">Ctrl / ⌘ + Enter để gửi</span>
+        <span className="hidden text-[11px] text-slate-500 sm:inline">{t("ctrlEnterDeGui")}</span>
         {text.length > CALENDAR_COMMENT_MAX - 500 && (
           <span className="text-[11px] tabular-nums text-slate-500">
             {text.length}/{CALENDAR_COMMENT_MAX}
@@ -85,7 +87,7 @@ function Composer({ onSubmit }: { onSubmit: (body: string) => Promise<boolean> }
         )}
         <button type="button" onClick={() => void submit()} disabled={empty || sending} className={`ml-auto ${BTN_PRIMARY} h-8 px-3`}>
           {sending ? <LoaderCircle size={13} aria-hidden className="animate-spin" /> : <Send size={13} aria-hidden />}
-          Gửi
+          {t("gui")}
         </button>
       </div>
     </div>
@@ -101,6 +103,7 @@ interface CommentItemProps {
 }
 
 function CommentItem({ comment, canEdit, canDelete, onEdit, onDelete }: CommentItemProps) {
+  const t = useTranslations("components.spaces.calendar.calendarDiscussionComments");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(comment.body);
   const [confirming, setConfirming] = useState(false);
@@ -134,17 +137,17 @@ function CommentItem({ comment, canEdit, canDelete, onEdit, onDelete }: CommentI
           <UserCardTrigger userId={comment.author.id} name={comment.author.name} className="min-w-0">
             <span className="truncate text-[12px] font-semibold text-slate-800 hover:underline">{comment.author.name}</span>
           </UserCardTrigger>
-          <span className="text-[11px] tabular-nums text-slate-500">{pending ? "Đang gửi…" : formatCommentTime(comment)}</span>
+          <span className="text-[11px] tabular-nums text-slate-500">{pending ? t("dangGui") : formatCommentTime(comment)}</span>
           {!pending && !editing && (canEdit || canDelete) && (
             <span className="ml-auto flex items-center gap-1">
               {canEdit && (
                 <button type="button" onClick={() => setEditing(true)} className={SMALL_ACTION}>
-                  Sửa
+                  {t("sua")}
                 </button>
               )}
               {canDelete && (
                 <button type="button" onClick={() => setConfirming(true)} className={`${SMALL_ACTION} hover:text-red-600`}>
-                  Xoá
+                  {t("xoa")}
                 </button>
               )}
             </span>
@@ -153,7 +156,7 @@ function CommentItem({ comment, canEdit, canDelete, onEdit, onDelete }: CommentI
         {editing ? (
           <div className="mt-1 space-y-1.5">
             <label htmlFor={editId} className="sr-only">
-              Sửa bình luận
+              {t("suaBinhLuan")}
             </label>
             <textarea
               id={editId}
@@ -167,10 +170,10 @@ function CommentItem({ comment, canEdit, canDelete, onEdit, onDelete }: CommentI
             />
             <div className="flex justify-end gap-1.5">
               <button type="button" onClick={cancel} className={`${BTN_SECONDARY} h-8`}>
-                Huỷ
+                {t("huy")}
               </button>
               <button type="button" onClick={() => void save()} disabled={!draft.trim()} className={`${BTN_PRIMARY} h-8 px-3`}>
-                Lưu
+                {t("luu")}
               </button>
             </div>
           </div>
@@ -184,10 +187,10 @@ function CommentItem({ comment, canEdit, canDelete, onEdit, onDelete }: CommentI
       </div>
       <ConfirmDialog
         open={confirming}
-        title="Xoá bình luận?"
-        description="Bình luận sẽ bị xoá vĩnh viễn."
-        confirmLabel="Xoá"
-        cancelLabel="Huỷ"
+        title={t("xoaBinhLuan")}
+        description={t("binhLuanSeBiXoa")}
+        confirmLabel={t("xoa")}
+        cancelLabel={t("huy")}
         variant="danger"
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
@@ -208,18 +211,19 @@ interface DiscussionCommentsProps {
 }
 
 export function DiscussionComments({ thread, comments, onAdd, onEdit, onDelete }: DiscussionCommentsProps) {
+  const t = useTranslations("components.spaces.calendar.calendarDiscussionComments");
   const viewer = { id: thread.viewerId, canModerate: thread.canModerate };
   return (
     <div className="space-y-2">
       {thread.canComment ? (
         <Composer onSubmit={onAdd} />
       ) : (
-        <p className="text-[12px] text-slate-500">Bạn chỉ xem được bình luận — không có quyền viết bình luận ở đây.</p>
+        <p className="text-[12px] text-slate-500">{t("banChiXemDuocBinh")}</p>
       )}
       {comments.length === 0 ? (
-        <p className="py-1 text-[12px] text-slate-500">Chưa có bình luận nào.</p>
+        <p className="py-1 text-[12px] text-slate-500">{t("chuaCoBinhLuanNao")}</p>
       ) : (
-        <ul aria-label="Danh sách bình luận" className="divide-y divide-slate-100">
+        <ul aria-label={t("danhSachBinhLuan")} className="divide-y divide-slate-100">
           {comments.map((comment) => (
             <CommentItem
               key={comment.id}

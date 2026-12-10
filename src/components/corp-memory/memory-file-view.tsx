@@ -5,6 +5,7 @@ import type { MemoryFileDetail } from "@/lib/corp-memory/types";
 import { cn } from "@/lib/utils";
 import { MemoryMarkdown } from "./memory-markdown";
 import { DANGER_GHOST_BUTTON, FOCUS, formatWhen, GHOST_BUTTON, PRIMARY_BUTTON, SourceBadge } from "./memory-ui";
+import { useTranslations } from "next-intl";
 
 // Xem 1 file: nội dung md đã định dạng + Sửa / Đổi tên / Lịch sử / Tải xuống / Xoá. File tự nạp: không Sửa / Đổi tên (ghi rõ lý do).
 
@@ -28,6 +29,7 @@ function download(file: MemoryFileDetail) {
 }
 
 export function MemoryFileView({ file, backLabel, onBack, onEdit, onRename, onHistory, onDelete }: MemoryFileViewProps) {
+  const t = useTranslations("components.corpMemory.memoryFileView");
   return (
     <article>
       <button type="button" onClick={onBack} className={cn("mb-2 inline-flex items-center gap-1 rounded text-[12px] font-medium text-slate-500 hover:text-slate-800", FOCUS)}>
@@ -44,40 +46,39 @@ export function MemoryFileView({ file, backLabel, onBack, onEdit, onRename, onHi
           </h2>
           <p className="mt-0.5 break-words text-[11px] text-slate-500">{file.path}</p>
           <p className="mt-0.5 text-[12px] text-slate-500">
-            Sửa {formatWhen(file.updatedAt)} · {file.updatedByName ?? (file.readOnly ? "Tự nạp" : "Agent")}
+            {t("sua", { value: formatWhen(file.updatedAt), value2: file.updatedByName ?? (file.readOnly ? t("tuNap") : t("agent")) })}
           </p>
         </div>
         {!file.readOnly && (
           <button type="button" className={PRIMARY_BUTTON} onClick={onEdit}>
-            Sửa
+            {t("sua2")}
           </button>
         )}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1 border-b border-slate-200/70 pb-2">
         {!file.readOnly && (
           <button type="button" className={GHOST_BUTTON} onClick={onRename}>
-            Đổi tên
+            {t("doiTen")}
           </button>
         )}
         <button type="button" className={GHOST_BUTTON} onClick={onHistory}>
-          Lịch sử
+          {t("lichSu")}
         </button>
         <button type="button" className={GHOST_BUTTON} onClick={() => download(file)}>
-          Tải xuống
+          {t("taiXuong")}
         </button>
         <button type="button" className={DANGER_GHOST_BUTTON} onClick={onDelete}>
-          Xoá
+          {t("xoa")}
         </button>
       </div>
       {file.readOnly && (
         <p className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-[12px] text-slate-600">
-          File tự nạp từ {sourceLabel(file.source)} — mỗi lần dữ liệu gốc đổi, hệ thống viết lại file này nên không sửa ở đây. Muốn ghi thêm thì
-          tạo file riêng trong cùng thư mục.
+          {t("fileTuNapTuMoi", { value: sourceLabel(file.source) })}
         </p>
       )}
       {file.source === "agent" && (
         <p className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-[12px] text-slate-600">
-          Agent ghi file này khi làm việc — mỗi việc 1 mục. Sửa tay được: lần sau agent chỉ thay mục của đúng việc đó.
+          {t("agentGhiFileNayKhi")}
         </p>
       )}
       {file.summary && <p className="mt-3 text-[13px] text-slate-600">{file.summary}</p>}

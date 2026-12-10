@@ -1,6 +1,7 @@
 import { CALENDAR_EVENT_COLORS, DEFAULT_EVENT_COLOR, type CalendarEventColor } from "@/lib/calendar-event-colors";
 import { hashString } from "@/lib/calendar-task-colors";
 import type { CalendarEpicRef, CalendarWorkItemType } from "@/lib/time-block-types";
+import type { Translate } from "@/i18n/translate";
 
 // Màu khối lịch — kiểu Google Calendar: mặc định mọi khối 1 màu (xanh dương), người tạo / sửa tự chọn màu riêng cho từng
 // khối ("Màu sự kiện"); người xem đổi được sang tô theo Epic / Loại việc / Người. KIỂU KHỐI trả lời "đang ở trạng thái
@@ -117,17 +118,17 @@ export const EVENT_COLOR_CHOICES: readonly { key: CalendarEventColor; color: Cal
 
 export type CalendarColorMode = "event" | "epic" | "type" | "person";
 
-export const COLOR_MODES: readonly { value: CalendarColorMode; label: string; hint: string }[] = [
-  { value: "event", label: "Màu sự kiện", hint: "Màu chọn khi tạo / sửa từng khối — chưa chọn thì xanh dương" },
-  { value: "epic", label: "Epic", hint: "Mỗi Epic một màu — khối không thuộc Epic màu xám" },
-  { value: "type", label: "Loại việc", hint: "Story, Task, Bug… theo màu của loại việc" },
-  { value: "person", label: "Người", hint: "Mỗi người một màu" },
-];
+export const COLOR_MODES = (t: Translate): readonly { value: CalendarColorMode; label: string; hint: string }[] => ([
+  { value: "event", label: t("mauSuKien"), hint: t("mauChonKhiTaoSua") },
+  { value: "epic", label: t("epic"), hint: t("moiEpicMotMauKhoi") },
+  { value: "type", label: t("loaiViec"), hint: t("storyTaskBugTheoMau") },
+  { value: "person", label: t("nguoi"), hint: t("moiNguoiMotMau") },
+]);
 
 export const DEFAULT_COLOR_MODE: CalendarColorMode = "event";
 
 export function isColorMode(value: unknown): value is CalendarColorMode {
-  return COLOR_MODES.some((mode) => mode.value === value);
+  return value === "event" || value === "epic" || value === "type" || value === "person";
 }
 
 /** Thứ cần để tô 1 khối / chip hạn chót. */

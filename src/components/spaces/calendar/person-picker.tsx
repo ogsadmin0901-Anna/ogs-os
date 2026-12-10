@@ -6,6 +6,7 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import type { CalendarPerson } from "@/lib/time-block-types";
 import { personColor } from "./calendar-colors";
 import { CalendarPopover } from "./calendar-popover";
+import { useTranslations } from "next-intl";
 
 // Chọn lịch của AI (chỉ 1 người) trên thanh công cụ: nút "Lịch của: [avatar] Tôi ▾" mở popup — tìm người (bỏ dấu),
 // "Tôi (tên)" luôn đứng đầu rồi tới thành viên; bấm 1 người → xem lịch người đó và đóng popup.
@@ -74,14 +75,15 @@ function moveFocus(e: KeyboardEvent<HTMLElement>, root: HTMLElement | null) {
 }
 
 function PeopleList({ me, people, value, onChange }: PersonPickerProps) {
+  const t = useTranslations("components.spaces.calendar.personPicker");
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
   const needle = normalizeName(query);
   const matches = (person: CalendarPerson) => !needle || normalizeName(person.name).includes(needle);
   const others = people.filter((person) => person.id !== me.id);
   const shownOthers = others.filter(matches);
-  const meLabel = `Tôi (${me.name})`;
-  const showMe = !needle || matches(me) || normalizeName("Tôi").includes(needle);
+  const meLabel = t("toi", { name: me.name });
+  const showMe = !needle || matches(me) || normalizeName(t("toi2")).includes(needle);
   const firstMatch = showMe ? me : shownOthers[0];
 
   return (
@@ -97,8 +99,8 @@ function PeopleList({ me, people, value, onChange }: PersonPickerProps) {
             e.preventDefault();
             onChange(firstMatch.id);
           }}
-          aria-label="Tìm người"
-          placeholder="Tìm người"
+          aria-label={t("timNguoi")}
+          placeholder={t("timNguoi")}
           className="h-8 w-full rounded-md border border-slate-300 bg-white pl-8 pr-2 text-[13px] text-slate-800 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
         />
       </div>
@@ -111,7 +113,7 @@ function PeopleList({ me, people, value, onChange }: PersonPickerProps) {
         {shownOthers.length > 0 && (
           <div>
             <h3 className={SECTION_TITLE}>
-              Thành viên <span className="tabular-nums">({others.length})</span>
+              {t("thanhVien")} <span className="tabular-nums">({others.length})</span>
             </h3>
             <ul>
               {shownOthers.map((person) => (
@@ -126,21 +128,22 @@ function PeopleList({ me, people, value, onChange }: PersonPickerProps) {
             </ul>
           </div>
         )}
-        {!showMe && shownOthers.length === 0 && <p className="px-3 py-4 text-center text-[12px] text-slate-500">Không tìm thấy người nào.</p>}
+        {!showMe && shownOthers.length === 0 && <p className="px-3 py-4 text-center text-[12px] text-slate-500">{t("khongTimThayNguoiNao")}</p>}
       </div>
     </div>
   );
 }
 
 export function PersonPicker({ me, people, value, onChange }: PersonPickerProps) {
+  const t = useTranslations("components.spaces.calendar.personPicker");
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
   const current = people.find((person) => person.id === value) ?? me;
   const isMe = current.id === me.id;
-  const name = isMe ? "Tôi" : current.name;
+  const name = isMe ? t("toi2") : current.name;
   // Khung hẹp: chỉ tên gọi (từ cuối của tên tiếng Việt) → chừa chỗ cho chip sprint.
-  const shortName = isMe ? "Tôi" : (current.name.trim().split(/\s+/).pop() ?? current.name);
+  const shortName = isMe ? t("toi2") : (current.name.trim().split(/\s+/).pop() ?? current.name);
 
   return (
     <>
@@ -150,15 +153,15 @@ export function PersonPicker({ me, people, value, onChange }: PersonPickerProps)
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Lịch của: ${name}`}
-        title={isMe ? "Đang xem lịch của tôi — bấm để xem lịch người khác" : `Đang xem lịch của ${current.name}`}
+        aria-label={t("lichCua", { name })}
+        title={isMe ? t("dangXemLichCuaToi") : t("dangXemLichCua", { name: current.name })}
         className={`inline-flex h-9 min-w-0 items-center gap-1.5 rounded-full border pl-1.5 pr-2.5 text-[13px] transition-colors @max-[40rem]:gap-1 @max-[40rem]:pr-2 ${FOCUS_RING} focus-visible:ring-offset-1 ${
           open || !isMe ? "border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100" : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
         }`}
       >
         <Avatar person={current} />
         <span aria-hidden className="-mr-0.5 font-medium @max-3xl:hidden">
-          Lịch của:
+          {t("lichCua2")}
         </span>
         <span aria-hidden className="min-w-0 max-w-[10rem] truncate font-semibold @max-[40rem]:hidden">
           {name}
@@ -169,7 +172,7 @@ export function PersonPicker({ me, people, value, onChange }: PersonPickerProps)
         <ChevronDown size={14} aria-hidden className={`shrink-0 opacity-70 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <CalendarPopover anchorRef={buttonRef} label="Chọn lịch của" initialFocus="input[type=search]" onClose={close} className="w-[280px] max-w-[calc(100vw-16px)]">
+        <CalendarPopover anchorRef={buttonRef} label={t("chonLichCua")} initialFocus="input[type=search]" onClose={close} className="w-[280px] max-w-[calc(100vw-16px)]">
           <PeopleList
             me={me}
             people={people}

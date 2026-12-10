@@ -10,6 +10,7 @@ import { goalNoteApi, useAddNote, useEditNote, useNoteRowActions } from "@/compo
 import { GOAL_NOTE_KIND_META, NOTE_FOCUS_RING, type NoteApi, type NoteCopy, type NoteViewItem } from "@/components/goals/goal-note-kinds";
 import { cn } from "@/lib/utils";
 import { canModifyGoalNote } from "@/lib/goal-rules";
+import { useTranslations } from "next-intl";
 
 // Tab Learnings / Risks / Decisions ở trang chi tiết goal (như Atlassian Goals). Trang dự án dùng lại cho tab Learnings
 // (EXC-1401): truyền `api` (server action của dự án) + `copy` (chữ của dự án) thay cho goalId.
@@ -38,7 +39,9 @@ export interface GoalNotesTabProps {
 const dateYmd = (d: Date | null | undefined): string | null => (d ? new Date(d).toISOString().slice(0, 10) : null);
 
 export function GoalNotesTab({ goalId, api, copy, kind, notes, canWrite, currentUserId, canModerate = false, canModify, people }: GoalNotesTabProps) {
-  const meta = GOAL_NOTE_KIND_META[kind];
+  const tGoalNoteKinds = useTranslations("components.goals.goalNoteKinds");
+  const t = useTranslations("components.goals.goalNotesTab");
+  const meta = GOAL_NOTE_KIND_META(tGoalNoteKinds)[kind];
   const noteApi = useMemo(() => api ?? goalNoteApi(goalId ?? "", kind), [api, goalId, kind]);
   const add = useAddNote(noteApi, kind);
   const edit = useEditNote(noteApi);
@@ -92,17 +95,17 @@ export function GoalNotesTab({ goalId, api, copy, kind, notes, canWrite, current
         (kind === "RISK" ? (
           <RiskGroups notes={notes} renderNote={renderNote} />
         ) : (
-          <ul aria-label={`Danh sách ${meta.noun}`} className="space-y-2">
+          <ul aria-label={t("danhSach", { noun: meta.noun })} className="space-y-2">
             {notes.map(renderNote)}
           </ul>
         ))}
 
       <ConfirmDialog
         open={rows.deleteTarget != null}
-        title={`Xoá ${meta.noun} này?`}
-        description={rows.deleteTarget ? `“${rows.deleteTarget.title}” sẽ bị xoá vĩnh viễn.` : undefined}
-        confirmLabel="Xoá"
-        cancelLabel="Huỷ"
+        title={t("xoaNay", { noun: meta.noun })}
+        description={rows.deleteTarget ? t("seBiXoaVinhVien", { title: rows.deleteTarget.title }) : undefined}
+        confirmLabel={t("xoa")}
+        cancelLabel={t("huy")}
         variant="danger"
         onConfirm={rows.confirmDelete}
         onCancel={rows.cancelDelete}
@@ -124,6 +127,7 @@ function AddNoteButton({
   className?: string;
   onClick: () => void;
 }) {
+  const t = useTranslations("components.goals.goalNotesTab");
   return (
     <button
       ref={ref}
@@ -139,7 +143,7 @@ function AddNoteButton({
       )}
     >
       <Plus size={14} strokeWidth={2.4} aria-hidden />
-      Thêm {noun}
+      {t("them", { noun })}
     </button>
   );
 }
@@ -157,7 +161,9 @@ function NotesEmpty({
   addRef: Ref<HTMLButtonElement>;
   onAdd: () => void;
 }) {
-  const meta = GOAL_NOTE_KIND_META[kind];
+  const tGoalNoteKinds = useTranslations("components.goals.goalNoteKinds");
+  const t = useTranslations("components.goals.goalNotesTab");
+  const meta = GOAL_NOTE_KIND_META(tGoalNoteKinds)[kind];
   const Icon = meta.Icon;
   return (
     <div className="flex flex-col items-center px-4 py-10 text-center">
@@ -169,7 +175,7 @@ function NotesEmpty({
       {canWrite ? (
         <AddNoteButton ref={addRef} noun={meta.noun} primary className="mt-4" onClick={onAdd} />
       ) : (
-        <p className="mt-3 text-[12px] text-slate-500">{copy?.noWriteHint ?? "Admin, PIC goal hoặc PIC Key Result của goal mới thêm được."}</p>
+        <p className="mt-3 text-[12px] text-slate-500">{copy?.noWriteHint ?? t("adminPICGoalHoacPIC")}</p>
       )}
     </div>
   );
@@ -177,12 +183,13 @@ function NotesEmpty({
 
 /** Rủi ro đang mở trước; đã xử lý xếp sau (làm mờ). Mỗi nhóm giữ thứ tự mới nhất trước. */
 function RiskGroups({ notes, renderNote }: { notes: NoteViewItem[]; renderNote: (note: NoteViewItem) => ReactNode }) {
+  const t = useTranslations("components.goals.goalNotesTab");
   const headingId = useId();
   const open = notes.filter((n) => n.resolvedAt == null);
   const resolved = notes.filter((n) => n.resolvedAt != null);
   if (resolved.length === 0) {
     return (
-      <ul aria-label="Rủi ro đang mở" className="space-y-2">
+      <ul aria-label={t("ruiRoDangMo")} className="space-y-2">
         {open.map(renderNote)}
       </ul>
     );
@@ -191,19 +198,19 @@ function RiskGroups({ notes, renderNote }: { notes: NoteViewItem[]; renderNote: 
     <div className="space-y-4">
       <section aria-labelledby={`${headingId}-open`} className="space-y-2">
         <h3 id={`${headingId}-open`} className="text-[12px] font-medium text-slate-500">
-          Đang mở ({open.length})
+          {t("dangMo", { length: open.length })}
         </h3>
         {open.length > 0 ? (
           <ul className="space-y-2">{open.map(renderNote)}</ul>
         ) : (
           <p className="rounded-lg border border-dashed border-slate-200 px-4 py-3 text-[13px] text-slate-600">
-            Không còn rủi ro nào đang mở.
+            {t("khongConRuiRoNao")}
           </p>
         )}
       </section>
       <section aria-labelledby={`${headingId}-resolved`} className="space-y-2">
         <h3 id={`${headingId}-resolved`} className="text-[12px] font-medium text-slate-500">
-          Đã xử lý ({resolved.length})
+          {t("daXuLy", { length: resolved.length })}
         </h3>
         <ul className="space-y-2">{resolved.map(renderNote)}</ul>
       </section>

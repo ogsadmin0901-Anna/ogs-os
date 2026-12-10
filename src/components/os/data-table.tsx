@@ -10,6 +10,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExtern
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, Columns3 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useRowCursor } from "@/components/os/use-row-cursor";
 import {
   nextSort,
@@ -140,10 +141,12 @@ export function DataTable<T>({
   toolbar,
   swipeLeft,
   swipeRight,
-  openLabel = "Mở",
+  openLabel: openLabelProp,
   rowData,
   mobileMetaLabels = false,
 }: Props<T>) {
+  const t = useTranslations("components.os.dataTable");
+  const openLabel = openLabelProp ?? t("mo");
   const router = useRouter();
   const baseId = useId();
   const [sort, setSort] = useState<{ key: string; dir: SortDir } | null>(null);
@@ -221,7 +224,7 @@ export function DataTable<T>({
               {selection && (
                 <th scope="col" className="sticky left-0 top-0 z-30 w-10 border-b border-slate-200 bg-slate-50 px-3 py-2">
                   <SelectBox
-                    label="Chọn tất cả dòng đang hiện"
+                    label={t("chonTatCaDong")}
                     checked={selectableKeys.length > 0 && selectedCount === selectableKeys.length}
                     indeterminate={selectedCount > 0 && selectedCount < selectableKeys.length}
                     disabled={selectableKeys.length === 0}
@@ -249,7 +252,7 @@ export function DataTable<T>({
                         type="button"
                         onClick={() => setSort((s) => nextSort(s, c.key))}
                         className="-mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 uppercase tracking-wider hover:bg-slate-200/60 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--os-accent)]"
-                        title={dir === "asc" ? "Đang xếp tăng dần — bấm để xếp giảm dần" : dir === "desc" ? "Đang xếp giảm dần — bấm để bỏ sắp xếp" : "Bấm để sắp xếp"}
+                        title={dir === "asc" ? t("dangXepTang") : dir === "desc" ? t("dangXepGiam") : t("bamDeSapXep")}
                       >
                         {c.header}
                         {dir === "asc" ? <ArrowUp size={12} aria-hidden /> : dir === "desc" ? <ArrowDown size={12} aria-hidden /> : <ArrowUpDown size={12} className="opacity-40" aria-hidden />}
@@ -284,7 +287,7 @@ export function DataTable<T>({
                   {selection && (
                     <td className={cn("sticky left-0 z-[5] w-10 border-b border-slate-100 px-3 py-2.5", bg)}>
                       <SelectBox
-                        label="Chọn dòng"
+                        label={t("chonDong")}
                         checked={checked}
                         disabled={selection.canSelect ? !selection.canSelect(k) : false}
                         onChange={() => toggleOne(k)}
@@ -417,6 +420,7 @@ function SelectBox({ label, checked, indeterminate = false, disabled = false, on
 
 /** Nút "Cột": chọn cột hiển thị (nhớ trên máy). */
 function ColumnPicker<T>({ columns, hideable, hidden, onChange }: { columns: readonly DataColumn<T>[]; hideable: readonly string[]; hidden: readonly string[]; onChange: (next: string[]) => void }) {
+  const t = useTranslations("components.os.dataTable");
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -446,7 +450,7 @@ function ColumnPicker<T>({ columns, hideable, hidden, onChange }: { columns: rea
         className={cn("os-btn os-btn-secondary os-btn-sm", changed && "border-blue-300 bg-blue-50 text-blue-800")}
       >
         <Columns3 size={14} aria-hidden />
-        Cột
+        {t("cot")}
         {changed && (
           <span className="text-[12px] opacity-80">
             ({columns.length - hidden.length}/{columns.length})
@@ -455,7 +459,7 @@ function ColumnPicker<T>({ columns, hideable, hidden, onChange }: { columns: rea
       </button>
       {open && (
         <div className="absolute right-0 top-[calc(100%+6px)] z-40 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-[var(--os-shadow-pop)]">
-          <p className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Cột hiển thị</p>
+          <p className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t("cotHienThi")}</p>
           {columns.map((c) => {
             const can = hideable.includes(c.key);
             const on = !hidden.includes(c.key);
@@ -475,7 +479,7 @@ function ColumnPicker<T>({ columns, hideable, hidden, onChange }: { columns: rea
           })}
           {changed && (
             <button type="button" onClick={() => onChange([])} className="mt-1 w-full border-t border-slate-100 px-3 py-2 text-left text-[13px] font-medium text-blue-700 hover:bg-slate-50">
-              Hiện lại tất cả cột
+              {t("hienLaiTatCaCot")}
             </button>
           )}
         </div>

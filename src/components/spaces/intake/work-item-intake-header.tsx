@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { DISCOVERY_SECTION_LABEL, DISCOVERY_SECTIONS, type IntakeCounts } from "@/lib/intake";
+import { DISCOVERY_SECTIONS, type IntakeCounts } from "@/lib/intake";
 import { WorkItemIntakeHelp } from "./work-item-intake-help";
 import type { DiscoverySection } from "./types";
+import { useTranslations } from "next-intl";
 
 export interface IntakeSelectAll {
   /** Mục cho chọn (không phải "Đã vào Backlog") + có dòng + có quyền. */
@@ -61,6 +62,7 @@ type SectionTabsProps = Pick<WorkItemIntakeHeaderProps, "section" | "counts" | "
 
 /** 5 mục của tab (tablist; ← / → / Home / End chuyển mục). Màn hẹp: cuộn ngang trong chính nó, không đẩy trang. */
 function SectionTabs({ section, counts, shown, panelId, onChange }: SectionTabsProps) {
+  const tlIntakeSection = useTranslations("common.intake.section");
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   // Link sâu (?state=declined) trên màn hẹp: đưa mục đang chọn vào tầm nhìn của dải cuộn ngang.
@@ -100,7 +102,7 @@ function SectionTabs({ section, counts, shown, panelId, onChange }: SectionTabsP
             className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${active
               ? "bg-white text-blue-700 shadow-[0_1px_2px_rgba(15,23,42,0.08)]"
               : "text-slate-600 hover:bg-white/60 hover:text-slate-900"}`}>
-            {DISCOVERY_SECTION_LABEL[key]}
+            {tlIntakeSection(key)}
             <span className={`min-w-[18px] rounded-full px-1.5 text-center text-[10px] font-bold leading-4 tabular-nums ${badge}`}>
               {count}
             </span>

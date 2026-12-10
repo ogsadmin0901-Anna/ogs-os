@@ -18,6 +18,7 @@ import {
 import { FieldRow, PanelSection as Section } from "@/components/panel/panel-kit";
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useTranslations } from "next-intl";
 
 // Mục "Sprint" trong panel work item / subtask (owner 2026-11-03): mọi sprint việc đã đi qua, cũ → mới — việc chưa xong bị
 // kéo sang sprint sau vẫn thấy sprint trước. Ghi sai → gỡ (gỡ sprint hiện tại = việc về backlog). Subtask: xem sprint của
@@ -41,6 +42,7 @@ interface Props {
 }
 
 export function WorkItemSprintHistory({ workItemId, currentSprintId, canEdit, inheritedFrom = null }: Props) {
+  const t = useTranslations("components.spaces.workItemSprintHistory");
   const router = useRouter();
   const [entries, setEntries] = useState<SprintHistoryEntry[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -65,14 +67,14 @@ export function WorkItemSprintHistory({ workItemId, currentSprintId, canEdit, in
   const currentId = entries ? currentEntry?.sprintId ?? null : currentSprintId;
   const options = useMemo<CustomSelectOption[]>(
     () => [
-      { value: BACKLOG_CHOICE, label: "Backlog" },
+      { value: BACKLOG_CHOICE, label: t("backlog") },
       ...(choices ?? []).map((choice) => ({ value: choice.id, label: `${choice.name} · ${sprintStatusLabel(choice.status)}` })),
     ],
-    [choices],
+    [choices, t],
   );
   const selectValue = currentId ?? BACKLOG_CHOICE;
   // Việc còn nằm ở sprint đã xong: sprint đó không có trong ô chọn → hiện tên làm chữ mờ, chọn sprint khác để chuyển.
-  const selectPlaceholder = currentEntry ? `${currentEntry.name} · ${sprintStatusLabel(currentEntry.status)}` : "Chọn sprint";
+  const selectPlaceholder = currentEntry ? `${currentEntry.name} · ${sprintStatusLabel(currentEntry.status)}` : t("chonSprint");
 
   async function changeSprint(value: string) {
     const targetId = value === BACKLOG_CHOICE ? null : value;
@@ -81,10 +83,10 @@ export function WorkItemSprintHistory({ workItemId, currentSprintId, canEdit, in
     setMoving(true);
     try {
       setEntries(await changeWorkItemSprint(workItemId, targetId));
-      toast.success(targetName ? `Đã chuyển việc vào ${targetName}` : "Đã đưa việc về Backlog");
+      toast.success(targetName ? t("daChuyenViecVao", { targetName }) : t("daDuaViecVeBacklog"));
       router.refresh();
     } catch (err) {
-      toastActionError(err, "Không đổi được sprint — thử lại sau");
+      toastActionError(err, t("khongDoiDuocSprintThu"));
     } finally {
       setMoving(false);
     }
@@ -94,32 +96,32 @@ export function WorkItemSprintHistory({ workItemId, currentSprintId, canEdit, in
     let cancelled = false;
     getWorkItemSprints(workItemId)
       .then((rows) => { if (!cancelled) { setEntries(rows); setLoadError(null); } })
-      .catch((err) => { if (!cancelled) setLoadError(actionErrorMessage(err, "Không tải được danh sách sprint")); });
+      .catch((err) => { if (!cancelled) setLoadError(actionErrorMessage(err, t("khongTaiDuocDanhSach"))); });
     return () => { cancelled = true; };
-  }, [workItemId, currentSprintId]);
+  }, [workItemId, currentSprintId, t]);
 
   async function confirmRemove() {
     if (!pending) return;
     setBusy(true);
     try {
       setEntries(await removeWorkItemFromSprint(workItemId, pending.sprintId));
-      toast.success(pending.current ? `Đã gỡ khỏi ${pending.name} — việc về backlog` : `Đã gỡ ${pending.name} khỏi danh sách`);
+      toast.success(pending.current ? t("daGoKhoiViecVe", { name: pending.name }) : t("daGoKhoiDanhSach", { name: pending.name }));
       setPending(null);
       if (pending.current) router.refresh();
     } catch (err) {
-      toastActionError(err, "Không gỡ được sprint");
+      toastActionError(err, t("khongGoDuocSprint"));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Section title="Sprint" action={entries && entries.length > 0 ? `${entries.length} sprint` : undefined}>
+    <Section title={t("sprint")} action={entries && entries.length > 0 ? `${entries.length} sprint` : undefined}>
       <div data-sprint-history className="px-1">
-        {inheritedFrom && <p className="pb-1.5 text-[11px] text-slate-500">Theo việc cha · {inheritedFrom}</p>}
+        {inheritedFrom && <p className="pb-1.5 text-[11px] text-slate-500">{t("theoViecCha", { inheritedFrom })}</p>}
         {removable && (
           <div data-sprint-picker className="-mx-1 pb-1">
-            <FieldRow label="Sprint sẽ làm">
+            <FieldRow label={t("sprintSeLam")}>
               <CustomSelect
                 value={selectValue}
                 onChange={changeSprint}
@@ -127,19 +129,19 @@ export function WorkItemSprintHistory({ workItemId, currentSprintId, canEdit, in
                 placeholder={selectPlaceholder}
                 size="sm"
                 disabled={moving || choices === null || entries === null}
-                aria-label="Sprint sẽ làm"
-                emptyText="Không có sprint nào"
+                aria-label={t("sprintSeLam")}
+                emptyText={t("khongCoSprintNao")}
               />
             </FieldRow>
-            {choicesError && <p className="px-1 text-[11px] text-red-600">Không tải được danh sách sprint để chọn — tải lại trang.</p>}
+            {choicesError && <p className="px-1 text-[11px] text-red-600">{t("khongTaiDuocDanhSach2")}</p>}
           </div>
         )}
         {loadError ? (
           <p className="text-[12px] text-red-600">{loadError}</p>
         ) : entries === null ? (
-          <p className="text-[12px] text-slate-400">Đang tải…</p>
+          <p className="text-[12px] text-slate-400">{t("dangTai")}</p>
         ) : entries.length === 0 ? (
-          <p className="text-[12px] text-slate-500">Chưa vào sprint nào</p>
+          <p className="text-[12px] text-slate-500">{t("chuaVaoSprintNao")}</p>
         ) : (
           <ol className="divide-y divide-slate-100">
             {entries.map((entry) => (
@@ -148,14 +150,14 @@ export function WorkItemSprintHistory({ workItemId, currentSprintId, canEdit, in
                 <span className={`rounded px-1.5 py-px text-[10.5px] font-medium ring-1 ring-inset ${STATUS_CHIP[entry.status]}`}>
                   {sprintStatusLabel(entry.status)}
                 </span>
-                {entry.current && <span className="text-[10.5px] font-medium uppercase tracking-wide text-blue-600">Hiện tại</span>}
+                {entry.current && <span className="text-[10.5px] font-medium uppercase tracking-wide text-blue-600">{t("hienTai")}</span>}
                 <span className="ml-auto text-[11.5px] tabular-nums text-slate-500">{sprintRangeLabel(entry.startDate, entry.endDate)}</span>
                 {removable && (
                   <button
                     type="button"
                     onClick={() => setPending(entry)}
-                    aria-label={`Gỡ khỏi ${entry.name}`}
-                    title={`Gỡ khỏi ${entry.name}`}
+                    aria-label={t("goKhoi", { name: entry.name })}
+                    title={t("goKhoi", { name: entry.name })}
                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 active:bg-red-100"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden />
@@ -168,17 +170,17 @@ export function WorkItemSprintHistory({ workItemId, currentSprintId, canEdit, in
       </div>
       <ConfirmDialog
         open={pending !== null}
-        title={pending ? `Gỡ khỏi ${pending.name}?` : ""}
+        title={pending ? t("goKhoi2", { name: pending.name }) : ""}
         description={
           pending?.current
-            ? "Đây là sprint hiện tại — việc sẽ về backlog."
-            : "Chỉ xoá dòng này khỏi danh sách sprint đã qua; việc vẫn ở sprint hiện tại."
+            ? t("dayLaSprintHienTai")
+            : t("chiXoaDongNayKhoi")
         }
-        confirmLabel="Gỡ"
-        cancelLabel="Huỷ"
+        confirmLabel={t("go")}
+        cancelLabel={t("huy")}
         variant="danger"
         busy={busy}
-        busyLabel="Đang gỡ…"
+        busyLabel={t("dangGo")}
         onConfirm={confirmRemove}
         onCancel={() => setPending(null)}
       />

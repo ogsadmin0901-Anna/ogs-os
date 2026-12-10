@@ -10,6 +10,7 @@ import { ChangeText } from "@/components/sales/customer/customer-sidebar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import type { ChangeNameMaps } from "@/components/sales/customer/customer-change-format";
 import { actionErrorMessage } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
 
 // Tab "Lịch sử thay đổi": toàn bộ lịch sử đổi thông tin khách (tên, liên hệ, PIC, tags, trường tuỳ chỉnh…),
 // mới nhất trước, "Xem thêm" nạp trang kế (30 dòng / trang).
@@ -24,6 +25,7 @@ interface CustomerChangeLogProps {
 }
 
 export function CustomerChangeLog({ customerId, initial, members, customFields, refs }: CustomerChangeLogProps) {
+  const t = useTranslations("components.sales.customer.customerChangeLog");
   const [items, setItems] = useState(initial.items);
   const [total, setTotal] = useState(initial.total);
   const [page, setPage] = useState(1);
@@ -45,7 +47,7 @@ export function CustomerChangeLog({ customerId, initial, members, customFields, 
       setTotal(res.total);
       setPage((p) => p + 1);
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không tải thêm được"));
+      toast.error(actionErrorMessage(err, t("khongTaiThemDuoc")));
     } finally {
       setLoading(false);
     }
@@ -55,15 +57,15 @@ export function CustomerChangeLog({ customerId, initial, members, customFields, 
     return (
       <div className={`${CARD} flex flex-col items-center gap-2 px-6 py-10 text-center`}>
         <span className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500"><Icon name="history" size={18} /></span>
-        <p className="text-[13px] text-slate-600">Chưa có thay đổi nào được ghi lại. Mỗi lần sửa thông tin khách sẽ hiện ở đây.</p>
+        <p className="text-[13px] text-slate-600">{t("chuaCoThayDoiNao")}</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-3">
-      <p className="text-[12px] text-slate-600">{total} thay đổi · mới nhất trước</p>
-      <ol className={`${CARD} divide-y divide-slate-100`} aria-label="Lịch sử thay đổi thông tin khách">
+      <p className="text-[12px] text-slate-600">{t("thayDoiMoiNhatTruoc", { total })}</p>
+      <ol className={`${CARD} divide-y divide-slate-100`} aria-label={t("lichSuThayDoiThong")}>
         {items.map((l) => (
           <li key={l.id} className="flex items-start gap-3 px-4 py-3 text-[13px]">
             <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500">
@@ -85,7 +87,7 @@ export function CustomerChangeLog({ customerId, initial, members, customFields, 
       {items.length < total && (
         <div className="flex justify-center">
           <button type="button" onClick={() => void more()} disabled={loading} className={BTN_OUTLINE}>
-            {loading ? "Đang tải…" : `Xem thêm (${total - items.length})`}
+            {loading ? t("dangTai") : t("xemThem", { value: total - items.length })}
           </button>
         </div>
       )}

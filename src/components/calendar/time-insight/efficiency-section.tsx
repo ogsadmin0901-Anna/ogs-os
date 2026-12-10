@@ -17,6 +17,7 @@ import {
 import { DAILY_OK_MAX_MINUTES, DAILY_OK_MIN_MINUTES, MIN_JUDGED_DAYS, type DailyLoadReport } from "@/lib/time-insight/daily-load";
 import { VERDICT_TONE, fmtHours, fmtPercent } from "./time-insight-format";
 import { FormulaHint, Panel, Section } from "./time-insight-ui";
+import { useTranslations } from "next-intl";
 
 // Mục 2 — "Hiệu quả": 1 dòng kết luận (mức + lý do) + 6 chỉ số, mỗi chỉ số có nút ⓘ hiện công thức. Luật kết luận nằm ở
 // src/lib/time-insight/efficiency.ts (có test); UI chỉ hiển thị.

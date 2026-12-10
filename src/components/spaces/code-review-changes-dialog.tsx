@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Hộp "Góp ý" (chờ duyệt code) / "Yêu cầu sửa tiếp" (đã xong) của khối Duyệt code: ô bắt buộc (1–2000 ký tự, server kiểm lại); gửi →
 // Agent Dev sửa tiếp trên cùng nhánh. Chữ của hộp theo `copy` (mặc định = Góp ý).
@@ -18,19 +20,19 @@ export interface CodeChangesCopy {
   submit: string;
 }
 
-export const CHANGES_COPY: CodeChangesCopy = {
-  title: "Góp ý cho Agent Dev",
-  hint: "Ghi rõ cần sửa gì — Agent Dev sửa tiếp trên cùng nhánh rồi đi lại vòng kiểm.",
-  placeholder: "Cần sửa gì?",
-  submit: "Gửi góp ý",
-};
+export const CHANGES_COPY = (t: Translate): CodeChangesCopy => ({
+  title: t("gopYChoAgentDev"),
+  hint: t("ghiRoCanSuaGi"),
+  placeholder: t("canSuaGi"),
+  submit: t("guiGopY"),
+});
 
-export const FOLLOW_UP_COPY: CodeChangesCopy = {
-  title: "Yêu cầu Agent Dev sửa tiếp",
-  hint: "Việc đã xong và code đã gộp. Ghi rõ cần sửa hoặc làm thêm gì — Agent Dev làm tiếp trên cùng nhánh, mở PR mới rồi đi lại vòng kiểm và duyệt code.",
-  placeholder: "Cần sửa / làm thêm gì?",
-  submit: "Gửi yêu cầu",
-};
+export const FOLLOW_UP_COPY = (t: Translate): CodeChangesCopy => ({
+  title: t("yeuCauAgentDevSua"),
+  hint: t("viecDaXongVaCode"),
+  placeholder: t("canSuaLamThemGi"),
+  submit: t("guiYeuCau"),
+});
 
 interface CodeChangesDialogProps {
   open: boolean;
@@ -40,7 +42,9 @@ interface CodeChangesDialogProps {
   onSubmit: (note: string) => void | Promise<void>;
 }
 
-export function CodeChangesDialog({ open, busy, copy = CHANGES_COPY, onCancel, onSubmit }: CodeChangesDialogProps) {
+export function CodeChangesDialog({ open, busy, copy: copyProp, onCancel, onSubmit }: CodeChangesDialogProps) {
+  const t = useTranslations("components.spaces.codeReviewChangesDialog");
+  const copy = copyProp ?? CHANGES_COPY(t);
   const titleId = useId();
   const [note, setNote] = useState("");
   const panelRef = useFocusTrap<HTMLFormElement>({ active: open });
@@ -79,8 +83,8 @@ export function CodeChangesDialog({ open, busy, copy = CHANGES_COPY, onCancel, o
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={NOTE_MAX} rows={5} required disabled={busy}
           aria-label={copy.title} placeholder={copy.placeholder} className="mt-3 text-[13px]" />
         <div className="mt-4 flex items-center justify-end gap-2">
-          <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={busy}>Huỷ</Button>
-          <Button type="submit" size="sm" disabled={empty || busy} aria-busy={busy || undefined}>{busy ? "Đang gửi…" : copy.submit}</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={busy}>{t("huy")}</Button>
+          <Button type="submit" size="sm" disabled={empty || busy} aria-busy={busy || undefined}>{busy ? t("dangGui") : copy.submit}</Button>
         </div>
       </form>
     </div>,

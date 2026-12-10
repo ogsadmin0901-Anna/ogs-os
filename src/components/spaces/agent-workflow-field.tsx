@@ -5,8 +5,9 @@ import { getItemWorkflow, setItemWorkflow, type ItemWorkflowView } from "@/actio
 import type { AgentItemTarget } from "@/lib/agent/item-target";
 import { CustomSelect } from "@/components/custom-select";
 import { FieldRow } from "@/components/panel/panel-kit";
-import { AGENT_PICKS, AGENT_PICKS_LABEL } from "@/lib/agent/workflow-choice-model";
+import { AGENT_PICKS } from "@/lib/agent/workflow-choice-model";
 import { toastActionError } from "@/lib/toast-helpers";
+import { useTranslations } from "next-intl";
 
 // Ô "Quy trình" trong Details của panel việc + panel subtask: việc này agent làm theo quy trình nào (Users → Agent AI → Quy trình).
 // Chọn 1 quy trình = người khoá (agent không đổi nữa); "Để agent chọn" = bỏ khoá — ô hiện quy trình agent đã chọn ("Bug gấp · Agent PO
@@ -18,6 +19,8 @@ interface AgentWorkflowRowProps {
 }
 
 export function AgentWorkflowRow({ target }: AgentWorkflowRowProps) {
+  const tlLibText = useTranslations("common.libText");
+  const t = useTranslations("components.spaces.agentWorkflowField");
   const workItemId = "workItemId" in target ? target.workItemId : null;
   const subtaskId = "subtaskId" in target ? target.subtaskId : null;
   const [view, setView] = useState<ItemWorkflowView | null>(null);
@@ -45,13 +48,13 @@ export function AgentWorkflowRow({ target }: AgentWorkflowRowProps) {
     if (!view || value === "" || value === view.value) return;
     const before = view;
     const label = view.options.find((o) => o.value === value)?.label ?? "";
-    setView(value === AGENT_PICKS ? { ...view, value: "", display: AGENT_PICKS_LABEL } : { ...view, value, display: label });
+    setView(value === AGENT_PICKS ? { ...view, value: "", display: tlLibText("AGENT_PICKS_LABEL") } : { ...view, value, display: label });
     setPending(true);
     try {
       setView(await setItemWorkflow(subtaskId !== null ? { subtaskId } : { workItemId: workItemId ?? "" }, value));
     } catch (err) {
       setView(before);
-      toastActionError(err, "Không lưu được quy trình");
+      toastActionError(err, t("khongLuuDuocQuyTrinh"));
     } finally {
       setPending(false);
     }
@@ -59,7 +62,7 @@ export function AgentWorkflowRow({ target }: AgentWorkflowRowProps) {
 
   const current = view.value ? (view.options.find((o) => o.value === view.value)?.label ?? view.display) : view.display;
   return (
-    <FieldRow label="Quy trình">
+    <FieldRow label={t("quyTrinh")}>
       <CustomSelect
         size="sm"
         value={view.value}
@@ -67,7 +70,7 @@ export function AgentWorkflowRow({ target }: AgentWorkflowRowProps) {
         onChange={(v) => void choose(v)}
         options={view.options}
         disabled={pending}
-        aria-label={`Quy trình: ${current}`}
+        aria-label={t("quyTrinh2", { current })}
       />
     </FieldRow>
   );

@@ -11,6 +11,8 @@ import { groupCalendarTasks, parentLabel, type CalendarTaskParent } from "./cale
 import { CalendarItemIcon } from "./calendar-type-icon";
 import { UnscheduledBadge, useUnscheduled } from "./calendar-unscheduled";
 import { ChecklistPill, MetricsBar, MetricsText, UpcomingNote, metricsOf } from "./task-metrics-line";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Danh sách của panel "Việc cần làm": SUBTASK ưu tiên — subtask gom dưới việc cha (dòng cha là tiêu đề, không kéo được,
 // "x/y subtask" = số subtask đã xếp lịch / số subtask chưa xong, ô checklist = subtask đã xong / tổng), mỗi subtask là
@@ -44,6 +46,8 @@ type TaskRowProps = Omit<TaskListProps, "tasks" | "onSchedule" | "onDragStart" |
 const taskRef = (task: CalendarTask): CalendarTaskRef => ({ kind: task.kind === "subtask" ? "subtask" : "item", id: task.id });
 
 function TaskRow({ task, today, meId, disabledReason, onSchedule, onDragStart, onDragEnd, onOpen }: TaskRowProps) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.spaces.calendar.calendarTaskList");
   const overdue = task.deadline !== null && task.deadline < today;
   const metrics = metricsOf(task);
   // Chính việc này là 1 việc của tuần chưa có khối (subtask của việc cha chưa xếp → nhãn nằm ở dòng việc cha).
@@ -76,7 +80,7 @@ function TaskRow({ task, today, meId, disabledReason, onSchedule, onDragStart, o
           {unscheduled && <UnscheduledBadge />}
           {task.deadline && (
             <span className={`ml-auto shrink-0 text-[11px] font-medium ${overdue ? "text-red-600" : "text-slate-500"}`}>
-              {overdue ? "Quá hạn" : "Hạn"} {formatDayMonth(task.deadline)}
+              {overdue ? t("quaHan") : t("han")} {formatDayMonth(task.deadline, locale)}
             </span>
           )}
         </div>
@@ -87,7 +91,7 @@ function TaskRow({ task, today, meId, disabledReason, onSchedule, onDragStart, o
             type="button"
             onClick={onOpen}
             aria-haspopup="dialog"
-            title="Xem tiến độ, checklist, thời gian"
+            title={t("xemTienDoChecklistThoi")}
             className={`line-clamp-2 min-w-0 flex-1 break-words rounded text-left text-[13px] leading-snug text-slate-800 hover:text-blue-700 ${FOCUS_RING}`}
           >
             {task.title}
@@ -97,13 +101,13 @@ function TaskRow({ task, today, meId, disabledReason, onSchedule, onDragStart, o
           <p data-task-assignee className="mt-0.5 truncate text-[11px] text-slate-500">
             {task.assignee ? (
               <>
-                Giao:{" "}
+                {t("giao")}
                 <UserCardTrigger userId={task.assignee.id} name={task.assignee.name}>
                   <span className="hover:underline">{task.assignee.name}</span>
                 </UserCardTrigger>
               </>
             ) : (
-              "Chưa giao cho ai"
+              t("chuaGiaoChoAi")
             )}
           </p>
         )}
@@ -118,13 +122,13 @@ function TaskRow({ task, today, meId, disabledReason, onSchedule, onDragStart, o
             onClick={() => !disabledReason && onSchedule()}
             aria-disabled={disabledReason ? true : undefined}
             title={disabledReason ?? undefined}
-            aria-label={`Xếp lịch: ${task.key ? `${task.key} ` : ""}${task.title}`}
+            aria-label={t("xepLich", { value: task.key ? `${task.key} ` : "", title: task.title })}
             className={`ml-auto inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-medium transition-colors ${FOCUS_RING} ${
               disabledReason ? "cursor-not-allowed text-slate-400" : "text-blue-700 hover:bg-blue-50 active:bg-blue-100"
             }`}
           >
             <CalendarPlus size={13} aria-hidden />
-            Xếp lịch
+            {t("xepLich2")}
           </button>
         </div>
         <MetricsBar metrics={metrics} className="mt-1.5" />
@@ -139,17 +143,18 @@ function ParentGroup({
   subtasks,
   ...rowProps
 }: Omit<TaskListProps, "tasks"> & { parent: CalendarTaskParent; subtasks: readonly CalendarTask[] }) {
+  const t = useTranslations("components.spaces.calendar.calendarTaskList");
   const scheduled = subtasks.filter((task) => task.scheduledMinutes > 0).length;
   const unscheduled = isOwnUnitUnscheduled(useUnscheduled(), { kind: "item", id: parent.id });
   return (
-    <li role="group" aria-label={`Việc cha ${parentLabel(parent)}`} data-parent-id={parent.id} data-unscheduled={unscheduled || undefined}>
+    <li role="group" aria-label={t("viecCha", { value: parentLabel(parent) })} data-parent-id={parent.id} data-unscheduled={unscheduled || undefined}>
       <div className="flex min-w-0 items-center gap-1.5 px-0.5 pb-1 text-[12px]">
         <button
           type="button"
           onClick={() => rowProps.onOpen({ kind: "item", id: parent.id }, parent.title)}
           aria-haspopup="dialog"
-          aria-label={`Chi tiết việc cha ${parentLabel(parent)}`}
-          title={`${parent.title} — xem tiến độ, checklist, thời gian`}
+          aria-label={t("chiTietViecCha", { value: parentLabel(parent) })}
+          title={t("xemTienDoChecklistThoi2", { title: parent.title })}
           className={`flex min-w-0 items-center gap-1.5 rounded text-left hover:text-blue-700 ${FOCUS_RING}`}
         >
           {parent.key && <span className="shrink-0 font-mono text-[11px] font-semibold text-slate-500">{parent.key}</span>}
@@ -159,10 +164,10 @@ function ParentGroup({
         <ChecklistPill count={parent.checklist} />
         {unscheduled && <UnscheduledBadge />}
         <span
-          title={`Đã xếp lịch ${scheduled} / ${subtasks.length} subtask chưa xong`}
+          title={t("daXepLichSubtaskChua", { scheduled, length: subtasks.length })}
           className="ml-auto shrink-0 rounded-full bg-slate-100 px-1.5 text-[11px] font-medium tabular-nums text-slate-600"
         >
-          {scheduled}/{subtasks.length} subtask
+          {t("subtask", { scheduled, length: subtasks.length })}
         </span>
       </div>
       <ul className="ml-1 space-y-1.5 border-l-2 border-blue-200 pl-2">

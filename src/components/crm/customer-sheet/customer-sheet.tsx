@@ -64,6 +64,8 @@ import {
   type Selection,
 } from "@/lib/sheet/sheet-selection";
 import { MultiCellEditor, SelectCellEditor, TextCellEditor, type EditorExit } from "./sheet-editors";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 export interface CustomerSheetProps {
   spaceId: string;
@@ -112,10 +114,12 @@ function posFromEvent(target: EventTarget | null): CellPos | null {
   return cell ? { r: Number(cell.dataset.r), c: Number(cell.dataset.c) } : null;
 }
 
-const NO_MATCH_TEXT = "Không có khách hàng nào khớp.";
+const NO_MATCH_TEXT = (t: Translate) => (t("khongCoKhachHangNao"));
 
 export function CustomerSheet(props: CustomerSheetProps) {
-  const { spaceId, rows, columns, fieldValues, lookups, people, tagChoices, canOn, readonlyText, onOpen, onSaved, emptyText = NO_MATCH_TEXT } = props;
+  const tlLibText = useTranslations("common.libText");
+  const t = useTranslations("components.crm.customerSheet.customerSheet");
+  const { spaceId, rows, columns, fieldValues, lookups, people, tagChoices, canOn, readonlyText, onOpen, onSaved, emptyText = NO_MATCH_TEXT(t) } = props;
   const gridRef = useRef<HTMLTableElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [rawSelection, setSelection] = useState<Selection | null>(null);
@@ -258,7 +262,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
           ({ results } = await updateCustomerCells(spaceId, chunk.map((w) => ({ customerId: w.customer.id, column: w.col.key, value: w.value }))));
         } catch (err) {
           // Mất mạng / server từ chối cả lô → các ô của lô báo lỗi, giữ giá trị đã nhập (spec mục 9).
-          const message = isActionError(err) ? actionErrorMessage(err, SHEET_RETRY) : SHEET_RETRY;
+          const message = isActionError(err) ? actionErrorMessage(err, tlLibText("SHEET_RETRY")) : tlLibText("SHEET_RETRY");
           // Ô Stage báo đúng câu của spec EXC-2191 mục 7 ("Chưa đổi được stage của <tên khách>, thử lại").
           results = chunk.map((w) => ({
             customerId: w.customer.id,
@@ -274,7 +278,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
             saved++;
           } else {
             failedKeys.push(keyOf(w.customer.id, w.col.key));
-            firstError ||= r?.error ?? SHEET_RETRY;
+            firstError ||= r?.error ?? tlLibText("SHEET_RETRY");
           }
         }
         setCells((prev) => {
@@ -285,7 +289,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
             // Người dùng đã sửa lại ô này trong lúc đang lưu → giữ lần sửa mới.
             if (!cur || cur.status !== "saving" || cur.raw !== w.raw || cur.value !== w.value) continue;
             const r = byKey.get(key);
-            next[key] = r?.ok ? { value: w.value, raw: w.raw, status: "saved" } : { value: w.value, raw: w.raw, status: "error", error: r?.error ?? SHEET_RETRY };
+            next[key] = r?.ok ? { value: w.value, raw: w.raw, status: "saved" } : { value: w.value, raw: w.raw, status: "error", error: r?.error ?? tlLibText("SHEET_RETRY") };
           }
           return next;
         });
@@ -293,8 +297,8 @@ export function CustomerSheet(props: CustomerSheetProps) {
       step.errorKeys.push(...failedKeys);
       const failed = failedKeys.length + localErrors.length;
       if (opts.doneLabel) {
-        if (failed === 0) toast.success(`${opts.doneLabel} ${saved} ô`);
-        else toast.warning(`${opts.doneLabel} ${saved} ô, ${failed} ô lỗi — xem ô tô đỏ`);
+        if (failed === 0) toast.success(t("o", { doneLabel: opts.doneLabel, saved }));
+        else toast.warning(t("oOLoiXemO", { doneLabel: opts.doneLabel, saved, failed }));
       } else if (opts.summary && saved + failed > 0) {
         if (failed === 0) toast.success(saveSummary(saved, failed));
         else toast.warning(saveSummary(saved, failed));
@@ -303,7 +307,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
       }
       if (saved > 0) onSaved();
     },
-    [effective, spaceId, onSaved],
+    [onSaved, effective, spaceId, tlLibText, t],
   );
 
   /** Kiểm quyền + đọc từng ô rồi lưu. `multi` = dán / kéo điền / xoá vùng (có câu tổng kết). */
@@ -363,28 +367,28 @@ export function CustomerSheet(props: CustomerSheetProps) {
       if (!multi && localErrors.length > 0) toast.error(localErrors[0].error);
       if (warnings.length > 0) {
         toast.warning(warnings[0], {
-          description: warnings.length > 1 ? `và ${warnings.length - 1} ô khác có tên bị bỏ qua` : undefined,
+          description: warnings.length > 1 ? t("vaOKhacCoTen", { value: warnings.length - 1 }) : undefined,
           duration: 8000,
         });
       }
       if (denied > 0) {
-        if (multi) toast.info(`Bỏ qua ${denied} ô của khách bạn chưa có quyền sửa — nhờ Quản lý space`, { id: TOAST_LOCK });
+        if (multi) toast.info(t("boQuaOCuaKhach", { denied }), { id: TOAST_LOCK });
         else toast.info(lockMessage, { id: TOAST_LOCK });
       }
-      if (extra?.outside) toast.info("Bỏ qua phần vượt ra ngoài bảng");
+      if (extra?.outside) toast.info(t("boQuaPhanVuotRa"));
       if (writes.length === 0 && localErrors.length === 0) {
         // Hoàn tác vẫn trả được ô đỏ trước đó nếu lần này không đổi gì.
         return;
       }
       void commit(writes, { summary: multi, undoable: true, localErrorKeys: localErrors.map((e) => e.key) });
     },
-    [rows, columns, canOn, effective, lookups, cells, commit],
+    [t, commit, rows, columns, canOn, effective, lookups, cells],
   );
 
   const undo = useCallback(() => {
     const step = undoRef.current;
     if (!step) {
-      toast.info("Chưa có lần sửa nào để hoàn tác", { duration: 1500 });
+      toast.info(t("chuaCoLanSuaNao"), { duration: 1500 });
       return;
     }
     undoRef.current = null;
@@ -399,9 +403,9 @@ export function CustomerSheet(props: CustomerSheetProps) {
     const writes = step.cells
       .filter((c) => !errorKeys.has(keyOf(c.customer.id, c.col.key)))
       .map((c) => ({ customer: c.customer, col: c.col, value: c.old, raw: displayValue(c.col, c.old, lookups, c.customer) }));
-    if (writes.length > 0) void commit(writes, { summary: true, undoable: false, doneLabel: "Đã hoàn tác" });
-    else toast.success("Đã hoàn tác");
-  }, [commit, lookups]);
+    if (writes.length > 0) void commit(writes, { summary: true, undoable: false, doneLabel: t("daHoanTac") });
+    else toast.success(t("daHoanTac"));
+  }, [commit, lookups, t]);
 
   // ---------- Sửa ô ----------
   const lockAt = useCallback(
@@ -548,7 +552,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
       e.clipboardData.setData("text/plain", toTsvText(rangeMatrix(range, get)));
       const n = (range.r1 - range.r0 + 1) * (range.c1 - range.c0 + 1);
       if (e.type === "cut") latest.current.clearRange(range);
-      else toast.success(`Đã chép ${n} ô`, { id: "customer-sheet-copy", duration: 1500 });
+      else toast.success(t("daChepO", { n }), { id: "customer-sheet-copy", duration: 1500 });
     }
     function onPaste(e: ClipboardEvent) {
       if (document.activeElement !== gridRef.current) return;
@@ -564,7 +568,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
       document.removeEventListener("cut", onCopy);
       document.removeEventListener("paste", onPaste);
     };
-  }, []);
+  }, [t]);
 
   // Thả chuột ở đâu cũng kết thúc kéo.
   useEffect(() => {
@@ -703,7 +707,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
       if (col?.key === "name") {
         // Ô Tên chỉ sửa khi nhấp đúp / F2 (spec mục 7) — tránh gõ nhầm đè tên khách.
         e.preventDefault();
-        toast.info("Nhấp đúp hoặc bấm F2 để sửa tên khách", { id: TOAST_LOCK, duration: 2000 });
+        toast.info(t("nhapDupHoacBamF2"), { id: TOAST_LOCK, duration: 2000 });
         return;
       }
       if (key.length === 1) {
@@ -792,7 +796,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
           ref={gridRef}
           role="grid"
           tabIndex={0}
-          aria-label="Sheet khách hàng"
+          aria-label={t("sheetKhachHang")}
           aria-rowcount={rows.length + 1}
           aria-colcount={columns.length}
           aria-multiselectable
@@ -812,7 +816,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
                 const colSelected = range ? c >= range.c0 && c <= range.c1 : false;
                 return (
                   <th key={col.key} role="columnheader" aria-colindex={c + 1} scope="col"
-                    title={col.kind === "readonly" ? `${col.label} — chỉ xem` : col.label}
+                    title={col.kind === "readonly" ? t("chiXem", { label: col.label }) : col.label}
                     style={{ height: HEAD_H }}
                     className={`sticky top-0 truncate border-b border-r border-slate-200 px-2 text-left text-[11px] font-semibold uppercase tracking-wide ${
                       c === 0 ? "left-0 z-[4]" : "z-[3]"
@@ -853,15 +857,15 @@ export function CustomerSheet(props: CustomerSheetProps) {
         {rows.length === 0 && <p className="px-4 py-10 text-center text-[13px] text-slate-500">{emptyText}</p>}
       </div>
       <p className="text-[11px] text-slate-500">
-        Nhấp đúp hoặc F2 để sửa · Enter / Tab lưu, Esc huỷ · Ctrl+C / Ctrl+V chép, dán (cả từ Excel, Google Sheet) · kéo chấm xanh ở góc ô để điền xuống · Ctrl+Z hoàn tác lần vừa sửa
+        {t("nhapDupHoacF2De")}
       </p>
       <ConfirmDialog
         open={pendingClear !== null}
         variant="danger"
-        title={`Xoá trắng ${pendingClear?.cells ?? 0} ô?`}
-        description={`Thông tin của ${pendingClear?.customers ?? 0} khách sẽ bị xoá. Ctrl+Z chỉ hoàn tác được lần sửa gần nhất.`}
-        confirmLabel="Xoá trắng"
-        cancelLabel="Huỷ"
+        title={t("xoaTrangO", { value: pendingClear?.cells ?? 0 })}
+        description={t("thongTinCuaKhachSe", { value: pendingClear?.customers ?? 0 })}
+        confirmLabel={t("xoaTrang")}
+        cancelLabel={t("huy")}
         onConfirm={confirmClear}
         onCancel={cancelClear}
       />
@@ -884,6 +888,7 @@ function SheetCell({ r, c, col, text, state, locked, inSel, active, handle, inPr
   renderEditor: (td: RefObject<HTMLTableCellElement | null>) => ReactNode;
   onOpen: (e: ReactMouseEvent) => void;
 }) {
+  const t = useTranslations("components.crm.customerSheet.customerSheet");
   const td = useRef<HTMLTableCellElement>(null);
   const error = state?.status === "error" ? state.error : undefined;
   const bg = inPreview ? "bg-sky-50" : inSel ? "bg-blue-50" : error ? "bg-red-50" : locked ? "bg-slate-50" : "bg-white";
@@ -911,7 +916,7 @@ function SheetCell({ r, c, col, text, state, locked, inSel, active, handle, inPr
         <span className={`block truncate ${state?.status === "saving" ? "pr-4" : ""}`}>{text.replace(/\n/g, " ")}</span>
       )}
       {state?.status === "saving" && (
-        <Loader2 size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 animate-spin text-slate-500" aria-label="Đang lưu" />
+        <Loader2 size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 animate-spin text-slate-500" aria-label={t("dangLuu")} />
       )}
       {handle && <span data-fill-handle="" aria-hidden className="absolute bottom-0 right-0 z-[3] h-[7px] w-[7px] cursor-crosshair border border-white bg-blue-600" />}
       {editing && renderEditor(td)}

@@ -57,6 +57,8 @@ import {
   type DealFilter,
   type TouchFilter,
 } from "@/lib/crm/customer-list-filter";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Danh sách khách hàng "khách là trung tâm": chỉ số từng khách (deal mở + doanh thu dự kiến, việc tới hạn, tương tác gần
 // nhất). OGS-57: view sẵn (Tất cả / Active / Pitching–Dealing contract cần follow up / Thiếu PIC), tìm theo tên, mã KH, Mã
@@ -181,13 +183,14 @@ export interface CustomerSelection {
 
 /** Ô "chọn tất cả": tick khi mọi khách chọn được đang hiện đều đã chọn, gạch ngang khi chọn 1 phần. */
 function SelectAllBox({ total, checked, onToggle }: { total: number; checked: number; onToggle: () => void }) {
+  const tr = useTranslations("components.sales.customer.customerListTable");
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = checked > 0 && checked < total;
   }, [checked, total]);
   return (
     <input ref={ref} type="checkbox" checked={total > 0 && checked === total} disabled={total === 0} onChange={onToggle}
-      aria-label={checked === total && total > 0 ? "Bỏ chọn tất cả khách đang hiện" : "Chọn tất cả khách đang hiện"}
+      aria-label={checked === total && total > 0 ? tr("boChonTatCaKhach") : tr("chonTatCaKhachDang")}
       className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-blue-600 disabled:cursor-not-allowed" />
   );
 }
@@ -203,6 +206,12 @@ const isDesktopNow = () => window.matchMedia(DESKTOP_QUERY).matches;
 const isDesktopServer = () => false;
 
 export function CustomerListTable({ spaceId, customers, metrics, today, search, onOpen, emptyAction, onClearSearch, showSales = true, leadOptions, onVisibleChange, selection, customFields = NO_FIELDS, fieldValues = NO_VALUES, members, picPeople = NO_PEOPLE, meId = "", sheet, activeId = null }: CustomerListTableProps) {
+  const tlCustomerSort = useTranslations("common.customerSort");
+  const tlCustomerPreset = useTranslations("common.customerPreset");
+  const tlDealFilter = useTranslations("common.dealFilter");
+  const tlTouchFilter = useTranslations("common.touchFilter");
+  const locale = useAppLocale();
+  const tr = useTranslations("components.sales.customer.customerListTable");
   // View sẵn, bộ lọc, sắp xếp, kiểu xem: trên URL (OGS-63 — Back / copy link giữ đúng danh sách; trước đây PIC / Nguồn lead chỉ giữ
   // trong trang theo EXC-1987 G3). Ô tìm kiếm không lên URL (có thể chứa tên / SĐT).
   const idsKey = (xs: readonly { id: string }[] | undefined) => (xs ?? []).map((x) => x.id).join(",");
@@ -278,7 +287,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
     return (id: string) => map.get(id);
   }, [members]);
   const cols = shownColumns.length + (selection ? 1 : 0);
-  const noRowsText = "Không có khách nào khớp bộ lọc / ô tìm kiếm.";
+  const noRowsText = tr("khongCoKhachKhop");
 
   const rows = useMemo(() => {
     const list = customers.filter((c) => {
@@ -403,8 +412,8 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
   return (
     <div className="space-y-3">
       {/* View sẵn (OGS-57) — tab trên đầu danh sách. */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-slate-200" role="tablist" aria-label="View khách hàng">
-        {CUSTOMER_PRESETS.map((p) => {
+      <div className="flex flex-wrap items-center gap-1 border-b border-slate-200" role="tablist" aria-label={tr("viewKhachHang")}>
+        {CUSTOMER_PRESETS.map((o) => ({ ...o, label: tlCustomerPreset(o.value || "none") })).map((p) => {
           const on = preset === p.value;
           return (
             <button
@@ -422,31 +431,31 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
           );
         })}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc khách hàng">
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={tr("locKhachHang")}>
         {picPeople.length > 0 && (
-          <CustomSelect variant="filter" label="PIC" allValue={ALL} value={picFilter} onChange={setPicFilter} emptyText="Không tìm thấy người"
-            options={[{ value: ALL, label: "Tất cả" }, ...picPeople.map((p) => personOption(p))]} />
+          <CustomSelect variant="filter" label="PIC" allValue={ALL} value={picFilter} onChange={setPicFilter} emptyText={tr("khongTimThayNguoi")}
+            options={[{ value: ALL, label: tr("tatCa") }, ...picPeople.map((p) => personOption(p))]} />
         )}
         {statusOptions.length > 0 && (
-          <CustomSelect variant="filter" label="Trạng thái" allValue={ALL} value={statusFilter} onChange={setStatusFilter}
-            options={[{ value: ALL, label: "Tất cả" }, ...statusOptions.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: "Chưa có" }]} />
+          <CustomSelect variant="filter" label={tr("trangThai")} allValue={ALL} value={statusFilter} onChange={setStatusFilter}
+            options={[{ value: ALL, label: tr("tatCa") }, ...statusOptions.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: tr("chuaCo") }]} />
         )}
         {industryOptions.length > 0 && (
-          <CustomSelect variant="filter" label="Ngành" allValue={ALL} value={industryFilter} onChange={setIndustryFilter}
-            options={[{ value: ALL, label: "Tất cả" }, ...industryOptions.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: "Chưa có" }]} />
+          <CustomSelect variant="filter" label={tr("nganh")} allValue={ALL} value={industryFilter} onChange={setIndustryFilter}
+            options={[{ value: ALL, label: tr("tatCa") }, ...industryOptions.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: tr("chuaCo") }]} />
         )}
         {hasLeadFilters && (
-          <CustomSelect variant="filter" label="Nguồn lead" allValue={ALL} value={sourceFilter} onChange={setSourceFilter}
-            options={[{ value: ALL, label: "Tất cả" }, ...leadOptions.sources.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: "Chưa gán" }]} />
+          <CustomSelect variant="filter" label={tr("nguonLead")} allValue={ALL} value={sourceFilter} onChange={setSourceFilter}
+            options={[{ value: ALL, label: tr("tatCa") }, ...leadOptions.sources.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: tr("chuaGan") }]} />
         )}
         {showSales && (
-          <CustomSelect variant="filter" label="Deal mở" allValue="" value={dealFilter} onChange={(v) => setDealFilter(v as DealFilter)}
-            options={DEAL_FILTER_OPTIONS.map((o) => ({ value: o.value, label: o.label }))} />
+          <CustomSelect variant="filter" label={tr("dealMo")} allValue="" value={dealFilter} onChange={(v) => setDealFilter(v as DealFilter)}
+            options={DEAL_FILTER_OPTIONS.map((o) => ({ ...o, label: tlDealFilter(o.value || "none") })).map((o) => ({ value: o.value, label: o.label }))} />
         )}
-        <CustomSelect variant="filter" label="Tương tác gần nhất" allValue="" value={touchFilter} onChange={(v) => setTouchFilter(v as TouchFilter)}
-          options={TOUCH_FILTER_OPTIONS.map((o) => ({ value: o.value, label: o.label }))} />
+        <CustomSelect variant="filter" label={tr("tuongTacGanNhat")} allValue="" value={touchFilter} onChange={(v) => setTouchFilter(v as TouchFilter)}
+          options={TOUCH_FILTER_OPTIONS.map((o) => ({ ...o, label: tlTouchFilter(o.value || "none") })).map((o) => ({ value: o.value, label: o.label }))} />
         {hasCustomerFilter(query) && (
-          <button type="button" onClick={clearFilters} className="h-7 rounded-md px-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50">Xoá lọc</button>
+          <button type="button" onClick={clearFilters} className="h-7 rounded-md px-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50">{tr("xoaLoc")}</button>
         )}
         <div className="ml-auto flex items-center gap-1.5">
           {/* Danh sách | Sheet (EXC-2027). Dưới 768px ẩn cả nhóm nút, luôn hiện Danh sách (EXC-2027 mục 7). */}
@@ -454,31 +463,30 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
             <CustomerViewSwitch active={sheetMode ? "sheet" : "list"} hasSheet={!!sheet} onChange={switchView} />
           </div>
           {presetSortsByOldestTouch(preset) ? (
-            <span className="text-[12px] text-slate-500">Xếp: tương tác cũ nhất trước</span>
+            <span className="text-[12px] text-slate-500">{tr("xepTuongTacCuNhat")}</span>
           ) : (
-            <CustomSelect variant="filter" label="Sắp xếp" allValue="new" value={sort} onChange={(v) => setSort(v as Sort)} options={SORTS.map((s) => ({ value: s.value, label: s.label }))} />
+            <CustomSelect variant="filter" label={tr("sapXep")} allValue="new" value={sort} onChange={(v) => setSort(v as Sort)} options={SORTS.map((s) => ({ value: s.value, label: tlCustomerSort(s.value) }))} />
           )}
           <button ref={colBtnRef} type="button" onClick={() => setColMenuOpen((v) => !v)} aria-expanded={colMenuOpen} aria-haspopup="dialog"
             className={`flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium transition-colors ${
               columnsChanged ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             }`}>
-            <Columns3 size={13} aria-hidden /> Cột
+            <Columns3 size={13} aria-hidden /> {tr("cot")}
             {columnsChanged && <span className="text-[11px] opacity-80">({shownColumns.length}/{columns.length})</span>}
           </button>
         </div>
       </div>
       <p className="text-[12px] text-slate-500" aria-live="polite">
-        {shownRows.length} / {customers.length} khách
+        {tr("khach", { length: shownRows.length, length2: customers.length })}
       </p>
       {customers.length === 0 ? (
         <ScreenEmpty
-          title="Chưa có khách hàng nào"
-          hint="Thêm khách đầu tiên hoặc nhập danh sách từ Excel — khách sẽ hiện ở đây cùng deal mở và lần tương tác gần nhất."
+          title={tr("chuaCoKhachHangNao")}
+          hint={tr("themKhachDauTienHoac")}
           action={emptyAction}
         />
       ) : rows.length === 0 && !sheetMode ? (
         <ScreenNoResults
-          title="Không có kết quả"
           hint={noRowsText}
           onClear={() => {
             // Bỏ cả view sẵn — view Active / follow up / Thiếu PIC có thể không còn khách nào dù không bật ô lọc.
@@ -506,7 +514,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
       <CustomerCards rows={rows} metrics={metrics} activeId={activeId} onOpen={onOpen} emptyText={noRowsText} stageName={(id) => stageName.get(id)} />
       {/* Máy tính / tablet: bảng cuộn trong khung riêng — header + cột đầu (tên khách) cố định khi cuộn (OGS-74); trang không cuộn ngang. */}
       <div className="hidden max-h-[calc(100dvh-220px)] min-h-[160px] overflow-auto rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] scrollbar-thin md:block">
-        <table className="w-full border-separate border-spacing-0 text-[13px]" style={{ minWidth: Math.max(760, shownColumns.length * 130 + (selection ? 40 : 0)) }} aria-label="Danh sách khách hàng">
+        <table className="w-full border-separate border-spacing-0 text-[13px]" style={{ minWidth: Math.max(760, shownColumns.length * 130 + (selection ? 40 : 0)) }} aria-label={tr("danhSachKhachHang")}>
           <thead>
             <tr className="text-left">
               {selection && (
@@ -589,11 +597,11 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
                       return m.openDeals > 0 ? (
                         <>
                           <span className="font-medium text-slate-800">{m.openDeals}</span>
-                          {m.expectedOpen > 0 && <span className="block text-[11px] text-blue-700">dự kiến {formatMoneyPlain(m.expectedOpen)}</span>}
+                          {m.expectedOpen > 0 && <span className="block text-[11px] text-blue-700">{tr("duKien", { value: formatMoneyPlain(m.expectedOpen, locale) })}</span>}
                         </>
                       ) : DASH;
                     case "lastTouch":
-                      return m.lastInteractionAt ? formatVnDate(m.lastInteractionAt) : <span className="text-slate-500">Chưa có</span>;
+                      return m.lastInteractionAt ? formatVnDate(m.lastInteractionAt) : <span className="text-slate-500">{tr("chuaCo")}</span>;
                     case "dueTasks":
                       return m.dueTasks > 0 ? <span className="font-medium text-amber-700">{m.dueTasks}</span> : DASH;
                     case "industry":
@@ -658,7 +666,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
                       // Bấm cả ô (không chỉ checkbox) để chọn — không mở panel khách.
                       <td className={`sticky left-0 z-[5] w-10 border-b border-slate-100 px-3 py-2.5 ${bg}`} onClick={(e) => { e.stopPropagation(); if (selectable) toggleRow(c.id); }}>
                         <input type="checkbox" checked={checked} disabled={!selectable} onChange={() => toggleRow(c.id)} onClick={(e) => e.stopPropagation()}
-                          aria-label={`Chọn ${c.name}`} title={selectable ? undefined : "Không có quyền xoá khách này"}
+                          aria-label={tr("chon", { name: c.name })} title={selectable ? undefined : tr("khongCoQuyenXoaKhach")}
                           className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-blue-600 disabled:cursor-not-allowed disabled:opacity-40" />
                       </td>
                     )}
@@ -682,31 +690,31 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
       {colMenuOpen && (
         <Popover anchorRef={colBtnRef} onClose={closeColMenu} width={280} maxHeight={480} align="right">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
-            <span className="text-[13px] font-semibold text-slate-900">Cột hiển thị</span>
+            <span className="text-[13px] font-semibold text-slate-900">{tr("cotHienThi")}</span>
             <button type="button" disabled={!columnsChanged} onClick={() => saveColPrefs({})}
               className="text-[12px] font-medium text-blue-600 hover:underline disabled:text-slate-300 disabled:no-underline">
-              Về mặc định
+              {tr("veMacDinh")}
             </button>
           </div>
           <div className="min-h-0 overflow-y-auto py-1">
-            {([["info", "Thông tin khách"], ["custom", "Trường tuỳ chỉnh"]] as const).map(([group, title]) => {
+            {([["info", tr("nhomThongTinKhach")], ["custom", tr("nhomTruongTuyChinh")]] as const).map(([group, title]) => {
               const list = columns.filter((col) => col.group === group);
               return (
                 <div key={group} role="group" aria-label={title}>
                   <div className="px-4 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{title}</div>
-                  {list.length === 0 && <p className="px-4 py-1.5 text-[12px] text-slate-400">Space chưa có trường tuỳ chỉnh cho khách.</p>}
+                  {list.length === 0 && <p className="px-4 py-1.5 text-[12px] text-slate-400">{tr("spaceChuaCoTruongTuy")}</p>}
                   {list.map((col) => {
                     const shown = shownKeys.has(col.key);
                     return (
                       <button key={col.key} type="button" role="menuitemcheckbox" aria-checked={shown} disabled={col.locked}
-                        title={col.locked ? "Cột này luôn hiện" : undefined}
+                        title={col.locked ? tr("cotNayLuonHien") : undefined}
                         onClick={() => saveColPrefs(setCustomerColumnVisible(columns, colPrefs, col.key, !shown))}
                         className="flex w-full items-center gap-2.5 px-4 py-1.5 text-left text-[13px] text-slate-700 hover:bg-slate-100 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent">
                         <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${shown ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white"}`}>
                           {shown && <Check size={11} strokeWidth={3} />}
                         </span>
                         <span className="truncate">{col.label}</span>
-                        {col.locked && <span className="ml-auto text-[11px] text-slate-400">Luôn hiện</span>}
+                        {col.locked && <span className="ml-auto text-[11px] text-slate-400">{tr("luonHien")}</span>}
                       </button>
                     );
                   })}
@@ -739,17 +747,18 @@ function CustomerCards({
   emptyText: string;
   stageName: (id: string) => string | undefined;
 }) {
+  const tr = useTranslations("components.sales.customer.customerListTable");
   if (rows.length === 0) return <p className="py-8 text-center text-[14px] text-slate-600 md:hidden">{emptyText}</p>;
   return (
-    <ul className="space-y-2 md:hidden" aria-label="Danh sách khách hàng">
+    <ul className="space-y-2 md:hidden" aria-label={tr("danhSachKhachHang")}>
       {rows.map((c) => {
         const m = metrics[c.id] ?? EMPTY;
         const stage = c.customerStageId ? stageName(c.customerStageId) : undefined;
         const sub = [c.phone, c.company].filter(Boolean).join(" · ");
         const facts = [
-          c.owner ? `PIC: ${c.owner.name}` : null,
-          m.openDeals > 0 ? `${m.openDeals} deal mở` : null,
-          m.dueTasks > 0 ? `${m.dueTasks} việc tới hạn` : null,
+          c.owner ? tr("picValue", { name: c.owner.name }) : null,
+          m.openDeals > 0 ? tr("dealMo", { count: m.openDeals }) : null,
+          m.dueTasks > 0 ? tr("viecToiHan", { count: m.dueTasks }) : null,
         ].filter(Boolean);
         return (
           <li key={c.id}>

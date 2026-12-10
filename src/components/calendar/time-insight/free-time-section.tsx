@@ -9,6 +9,7 @@ import { formatWorkHours, sessionsOn, type WorkHours } from "@/lib/time-insight/
 import type { SlotRange } from "./use-slot-create";
 import { fmtHours, fmtHoursShort, fmtPercent, share, weekLabel } from "./time-insight-format";
 import { FOCUS, FormulaHint, Panel, Section } from "./time-insight-ui";
+import { useTranslations } from "next-intl";
 
 // Mục 3 — "Thời gian trống": tổng trống còn lại / cả tháng + theo tuần, lưới tháng (mỗi ngày tô đậm theo giờ trống — ngày đã
 // qua mờ, ngày nghỉ gạch chéo), bấm 1 ngày → dải bận / trống trong ngày + danh sách khoảng trống ≥ 30 phút. Bấm 1 khoảng
@@ -75,6 +76,7 @@ function Summary({ free, hours }: { free: FreeTime; hours: WorkHours }) {
 }
 
 function WeekStrip({ free, weeks }: { free: FreeTime; weeks: readonly MonthWeek[] }) {
+  const tTimeInsightFormat = useTranslations("components.calendar.timeInsight.timeInsightFormat");
   return (
     <ul aria-label="Trống theo tuần" className="flex gap-2 overflow-x-auto pb-1">
       {weeks.map((week, i) => {
@@ -82,7 +84,7 @@ function WeekStrip({ free, weeks }: { free: FreeTime; weeks: readonly MonthWeek[
         const ratio = share(row?.freeMinutes ?? 0, row?.capacityMinutes ?? 0);
         return (
           <li key={week.key} className="min-w-[132px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2" data-time-free-week={week.key}>
-            <span className="block truncate text-[11px] text-slate-500">{weekLabel(week)}</span>
+            <span className="block truncate text-[11px] text-slate-500">{weekLabel(tTimeInsightFormat, week)}</span>
             <span className="text-[13px] font-semibold tabular-nums text-slate-900">{fmtHours(row?.freeMinutes ?? 0)}</span>
             <span className="text-[11px] tabular-nums text-slate-500"> / {fmtHours(row?.capacityMinutes ?? 0)}</span>
             <span aria-hidden className="mt-1 block h-1 overflow-hidden rounded-full bg-slate-100">

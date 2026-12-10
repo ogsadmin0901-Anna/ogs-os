@@ -1,4 +1,9 @@
-export function formatDate(date: Date | string): string {
+import type { AppLocale } from "@/i18n/locale";
+import { formatDateTime } from "@/lib/locale-format";
+
+export function formatDate(date: Date | string, locale: AppLocale = "vi"): string {
+  // EN (OGS-73): "Dec 9, 2026, 14:05:09" — giờ GMT+7.
+  if (locale !== "vi") return formatDateTime(date, locale, true);
   const d = new Date(date);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;

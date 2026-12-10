@@ -263,8 +263,15 @@ export interface ResolvedMenuSection {
   items: ResolvedMenuItem[];
 }
 
-/** Bố cục → thứ sidebar vẽ: bỏ mục ẩn, mục built-in người xem không có quyền, nhóm rỗng. */
-export function resolveMenu(layout: MenuLayout, canSee: (perm: string) => boolean): ResolvedMenuSection[] {
+/**
+ * Bố cục → thứ sidebar vẽ: bỏ mục ẩn, mục built-in người xem không có quyền, nhóm rỗng.
+ * `builtinLabel` (OGS-73): nhãn mặc định của trang có sẵn theo ngôn ngữ giao diện; tên người setup tự đặt giữ nguyên.
+ */
+export function resolveMenu(
+  layout: MenuLayout,
+  canSee: (perm: string) => boolean,
+  builtinLabel?: (key: string) => string | undefined,
+): ResolvedMenuSection[] {
   const out: ResolvedMenuSection[] = [];
   for (const s of layout) {
     const items: ResolvedMenuItem[] = [];
@@ -273,7 +280,7 @@ export function resolveMenu(layout: MenuLayout, canSee: (perm: string) => boolea
       if (it.kind === "builtin") {
         const b = BUILTIN_BY_KEY.get(it.key);
         if (!b || !canSeeBuiltin(b, canSee)) continue;
-        items.push({ id: it.id, href: b.href, label: it.label?.trim() || b.label, icon: it.icon ?? b.icon, external: false, newTab: opensInNewTab(it) });
+        items.push({ id: it.id, href: b.href, label: it.label?.trim() || builtinLabel?.(b.key) || b.label, icon: it.icon ?? b.icon, external: false, newTab: opensInNewTab(it) });
       } else {
         const external = isExternalItem(it);
         items.push({ id: it.id, href: it.url, label: it.label, icon: it.icon ?? (external ? "external-link" : "link"), external, newTab: opensInNewTab(it) });

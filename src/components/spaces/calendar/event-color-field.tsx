@@ -2,8 +2,9 @@
 
 import { useRef, type KeyboardEvent } from "react";
 import { Check } from "lucide-react";
-import { CALENDAR_EVENT_COLOR_LABELS, DEFAULT_EVENT_COLOR, type CalendarEventColor } from "@/lib/calendar-event-colors";
+import { DEFAULT_EVENT_COLOR, type CalendarEventColor } from "@/lib/calendar-event-colors";
 import { EVENT_COLOR_CHOICES } from "./calendar-colors";
+import { useTranslations } from "next-intl";
 
 // Ô chọn màu của khối lịch (như Google Calendar): 12 chấm màu, chọn 1. Xanh dương = màu mặc định (lưu null).
 // Radio group đúng chuẩn bàn phím: Tab vào ô đang chọn, ← → ↑ ↓ / Home / End đổi màu.
@@ -15,6 +16,8 @@ interface EventColorFieldProps {
 }
 
 export function EventColorField({ labelId, value, onChange }: EventColorFieldProps) {
+  const tlCalendarEventColor = useTranslations("common.calendarEventColor");
+  const t = useTranslations("components.spaces.calendar.eventColorField");
   const current = value ?? DEFAULT_EVENT_COLOR;
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -39,7 +42,7 @@ export function EventColorField({ labelId, value, onChange }: EventColorFieldPro
     <div role="radiogroup" aria-labelledby={labelId} onKeyDown={onKeyDown} className="flex flex-wrap items-center gap-1.5">
       {EVENT_COLOR_CHOICES.map((choice, index) => {
         const selected = choice.key === current;
-        const label = CALENDAR_EVENT_COLOR_LABELS[choice.key] + (choice.key === DEFAULT_EVENT_COLOR ? " (mặc định)" : "");
+        const label = tlCalendarEventColor(choice.key) + (choice.key === DEFAULT_EVENT_COLOR ? t("macDinh") : "");
         return (
           <button
             key={choice.key}

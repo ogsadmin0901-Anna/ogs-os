@@ -8,6 +8,7 @@ import { WorkItemTypeIcon } from "@/components/spaces/work-item-type-icon";
 import { getRoadmapPanelData } from "@/actions/product-roadmap";
 import { actionErrorMessage } from "@/lib/action-error";
 import type { RiskFlagChange } from "@/lib/work-item-risk-model";
+import { useTranslations } from "next-intl";
 
 // Side panel của Roadmap: epic → EpicDetailPanel (Start / End), việc khác → WorkItemDetailPanel kèm sprint / version của
 // ĐÚNG space chứa việc. Không bao giờ mở epic bằng WorkItemDetailPanel (ô "Due Date" của nó ghi deadline — timeline không đọc).
@@ -50,6 +51,7 @@ export function useRoadmapPanel({ onClose, onRiskFlagChange }: {
   /** Cờ rủi ro vừa lưu trong panel → danh sách bên dưới vá dòng ngay, không đợi đóng panel (EXC-1885). */
   onRiskFlagChange?: (change: RiskFlagChange) => void;
 } = {}) {
+  const t = useTranslations("components.roadmap.roadmapPanelHost");
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<PanelData | null>(null);
   const requestRef = useRef(0);
@@ -70,13 +72,13 @@ export function useRoadmapPanel({ onClose, onRiskFlagChange }: {
       if (request === requestRef.current) setData(next);
     } catch (err) {
       if (request !== requestRef.current) return;
-      toast.error(actionErrorMessage(err, "Không mở được mục này"));
+      toast.error(actionErrorMessage(err, t("khongMoDuocMucNay")));
       setOpen(false);
     }
-  }, []);
+  }, [t]);
 
   const element = (
-    <SidePanel open={open} onClose={close} title={data ? <PanelTitle data={data} /> : "Đang tải…"}>
+    <SidePanel open={open} onClose={close} title={data ? <PanelTitle data={data} /> : t("dangTai")}>
       {!data ? (
         <PanelSkeleton />
       ) : data.kind === "epic" ? (

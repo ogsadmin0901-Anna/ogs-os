@@ -30,6 +30,7 @@ import { CalendarDayHeader, CalendarDeadlineRow } from "./calendar-grid-header";
 import { DraftOverlay, NowLine } from "./calendar-overlays";
 import type { DraftRange, DraftStore } from "./draft-store";
 import { startBlockGesture, startCreateGesture, type BlockRange } from "./grid-gestures";
+import { useTranslations } from "next-intl";
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const NO_BLOCKS: BlockPlacement[] = [];
@@ -116,6 +117,7 @@ export function CalendarWeekGrid({
   onMoveBlock,
   onDropTask,
 }: CalendarWeekGridProps) {
+  const t = useTranslations("components.spaces.calendar.calendarWeekGrid");
   const boundaries = NO_BOUNDARIES;
   const scrollRef = useRef<HTMLDivElement>(null);
   const columnsRef = useRef<HTMLDivElement>(null);
@@ -238,7 +240,7 @@ export function CalendarWeekGrid({
     <div
       ref={scrollRef}
       role="region"
-      aria-label="Lưới lịch tuần"
+      aria-label={t("luoiLichTuan")}
       aria-busy={loading}
       tabIndex={0}
       className="@container relative h-full min-h-0 select-none overflow-auto bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40"

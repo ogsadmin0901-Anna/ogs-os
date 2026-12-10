@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Goal as GoalGlyph } from "lucide-react";
 import type { TimelineGoal } from "@/lib/goal-types";
 import { LEGACY_GOALS_PARAM, NO_GOAL_KEY, goalSelectionSearch, readGoalParam } from "@/lib/timeline-goal-focus";
+import { useTranslations } from "next-intl";
 
 // Bộ lọc Goal của Timeline space (1 goal, lưu ở URL ?goal=) và mục "Gắn goal…" của epic.
 
@@ -56,10 +57,11 @@ export function useGoalSelection(goals: readonly TimelineGoal[], enabled: boolea
 
 /** Mục "Gắn goal…" trong menu "…" của dòng epic. */
 export function TimelineGoalMenuItem({ onClick }: { onClick: () => void }) {
+  const t = useTranslations("components.spaces.timelineGoalOptions");
   return (
     <button type="button" onClick={onClick} className="flex w-full items-center gap-2 px-3 py-1.5 text-[12px] text-slate-700 hover:bg-slate-50">
       <GoalGlyph size={12} strokeWidth={2} aria-hidden className="shrink-0" />
-      Gắn goal…
+      {t("ganGoal")}
     </button>
   );
 }

@@ -9,19 +9,9 @@ import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { LoaderCircle, Search, X } from "lucide-react";
 import { searchGlobal } from "@/actions/global-search";
-import {
-  canSearch,
-  flattenSearchHits,
-  normalizeSearchQuery,
-  searchGroupCountText,
-  SEARCH_EMPTY,
-  SEARCH_ERROR,
-  SEARCH_MIN_CHARS,
-  SEARCH_PLACEHOLDER,
-  type SearchGroup,
-  type SearchHit,
-} from "@/lib/search/global-search-model";
+import { canSearch, flattenSearchHits, normalizeSearchQuery, searchGroupCountText, SEARCH_EMPTY, SEARCH_ERROR, SEARCH_MIN_CHARS, type SearchGroup, type SearchHit } from "@/lib/search/global-search-model";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 import { OPEN_SEARCH_EVENT } from "@/components/os/shell-events";
 
 const DEBOUNCE_MS = 250;
@@ -49,6 +39,8 @@ export function GlobalSearch({
   /** Ô trên thanh trên của máy tính: phím "/" hoặc Ctrl/Cmd+K (OPEN_SEARCH_EVENT) đưa con trỏ vào ô. */
   listenShortcut?: boolean;
 }) {
+  const tlLibText = useTranslations("common.libText");
+  const tr = useTranslations("components.os.globalSearch");
   const router = useRouter();
   const pathname = usePathname();
   const listId = useId();
@@ -183,16 +175,16 @@ export function GlobalSearch({
         ref={inputRef}
         type="search"
         role="combobox"
-        aria-label={SEARCH_PLACEHOLDER}
+        aria-label={tlLibText("SEARCH_PLACEHOLDER")}
         aria-expanded={showPanel}
         aria-controls={showPanel ? listId : undefined}
         aria-activedescendant={showPanel ? activeId : undefined}
         aria-autocomplete="list"
         autoComplete="off"
         autoFocus={autoFocus}
-        enterKeyHint="search"
+        enterKeyHint="search" // i18n-ignore — mã phím Enter của bàn phím ảo
         value={value}
-        placeholder={SEARCH_PLACEHOLDER}
+        placeholder={tlLibText("SEARCH_PLACEHOLDER")}
         onChange={(e) => {
           setValue(e.target.value);
           setOpen(true);
@@ -209,7 +201,7 @@ export function GlobalSearch({
             setValue("");
             inputRef.current?.focus();
           }}
-          aria-label="Xoá từ khoá"
+          aria-label={tr("xoaTuKhoa")}
           className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-slate-200 hover:text-slate-600"
         >
           <X size={12} aria-hidden />
@@ -260,15 +252,17 @@ function SearchPanel({
   onPick: (hit: SearchHit) => void;
   onRetry: () => void;
 }) {
+  const tlLibText = useTranslations("common.libText");
+  const tr = useTranslations("components.os.globalSearch");
   if (!searchable) {
-    return <p className="px-3 py-2.5 text-[12px] text-slate-500">Gõ ít nhất {SEARCH_MIN_CHARS} ký tự để tìm</p>;
+    return <p className="px-3 py-2.5 text-[12px] text-slate-500">{tr("goItNhatKyTu", { SEARCH_MIN_CHARS })}</p>;
   }
   if (state.status === "error") {
     return (
       <div role="alert" className="flex items-center gap-3 px-3 py-2.5 text-[13px] text-red-700">
-        <span className="min-w-0 flex-1">{SEARCH_ERROR}</span>
+        <span className="min-w-0 flex-1">{tlLibText("SEARCH_ERROR")}</span>
         <button type="button" onClick={onRetry} className="shrink-0 rounded-md border border-red-200 px-2 py-0.5 text-[12px] font-semibold hover:bg-red-50">
-          Thử lại
+          {tr("thuLai")}
         </button>
       </div>
     );
@@ -276,19 +270,19 @@ function SearchPanel({
   if (groups.length === 0) {
     return state.status === "ready" ? (
       <p role="status" className="px-3 py-2.5 text-[13px] text-slate-500">
-        {SEARCH_EMPTY}
+        {tlLibText("SEARCH_EMPTY")}
       </p>
     ) : (
       <p role="status" className="flex items-center gap-2 px-3 py-2.5 text-[13px] text-slate-500">
-        <LoaderCircle size={14} className="animate-spin" aria-hidden /> Đang tìm…
+        <LoaderCircle size={14} className="animate-spin" aria-hidden /> {tr("dangTim")}
       </p>
     );
   }
   let index = -1;
   return (
-    <div id={listId} role="listbox" aria-label="Kết quả tìm kiếm" aria-busy={state.status === "loading"}>
+    <div id={listId} role="listbox" aria-label={tr("ketQuaTimKiem")} aria-busy={state.status === "loading"}>
       {groups.map((group) => (
-        <div key={group.key} role="group" aria-label={`${group.label}: ${searchGroupCountText(group)} kết quả`} className="py-1">
+        <div key={group.key} role="group" aria-label={tr("ketQua", { label: group.label, value: searchGroupCountText(group) })} className="py-1">
           <div className="flex items-center justify-between px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
             <span>{group.label}</span>
             <span className="tabular-nums">{searchGroupCountText(group)}</span>
@@ -315,7 +309,7 @@ function SearchPanel({
                   {hit.code && <span className="font-mono text-[11px] font-semibold text-slate-700">{hit.code}</span>}
                   {hit.oldCode && (
                     <span className="text-[10px] text-slate-500">
-                      Mã cũ <span className="font-mono">{hit.oldCode}</span>
+                      {tr("maCu")} <span className="font-mono">{hit.oldCode}</span>
                     </span>
                   )}
                 </div>

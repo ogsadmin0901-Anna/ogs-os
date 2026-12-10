@@ -4,13 +4,16 @@ import { useId, useState } from "react";
 import { toast } from "sonner";
 import { disconnectMcpConnection, type McpConnectionView } from "@/actions/mcp-oauth";
 import { toastActionError } from "@/lib/toast-helpers";
+import { useTranslations } from "next-intl";
+import { useFormat } from "@/components/i18n/use-format";
 
 // Thẻ "Ứng dụng đã kết nối" của trang hồ sơ: ứng dụng (vd Claude) đang được phép làm việc trên Ogs OS dưới tên mình qua connector
 // MCP (docs/MCP.md) — ngắt là ứng dụng mất quyền ngay.
 
-const dateText = (iso: string) => new Date(iso).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" });
 
 export function ConnectedAppsCard({ initial }: { initial: McpConnectionView[] }) {
+  const fmt = useFormat();
+  const t = useTranslations("components.profile.connectedAppsCard");
   const id = useId();
   const [rows, setRows] = useState(initial);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -20,9 +23,9 @@ export function ConnectedAppsCard({ initial }: { initial: McpConnectionView[] })
     try {
       await disconnectMcpConnection(row.id);
       setRows((list) => list.filter((r) => r.id !== row.id));
-      toast.success(`Đã ngắt kết nối ${row.app}`);
+      toast.success(t("daNgatKetNoi", { app: row.app }));
     } catch (err) {
-      toastActionError(err, "Không ngắt được kết nối");
+      toastActionError(err, t("khongNgatDuocKetNoi"));
     } finally {
       setBusyId(null);
     }
@@ -31,15 +34,14 @@ export function ConnectedAppsCard({ initial }: { initial: McpConnectionView[] })
   return (
     <section id="ung-dung-da-ket-noi" aria-labelledby={`${id}-title`} className="rounded-xl border border-slate-200/60 bg-white">
       <header className="border-b border-slate-100 px-5 py-3.5">
-        <h2 id={`${id}-title`} className="text-[13px] font-semibold text-slate-800">Ứng dụng đã kết nối</h2>
+        <h2 id={`${id}-title`} className="text-[13px] font-semibold text-slate-800">{t("ungDungDaKetNoi")}</h2>
         <p className="mt-0.5 text-[12px] text-slate-500">
-          Ứng dụng được phép làm việc trên Ogs OS dưới tên bạn (xem, tạo, sửa việc; lịch; đọc + ghi Bộ nhớ công ty), đúng theo quyền của bạn. Ngắt
-          là ứng dụng mất quyền ngay.
+          {t("ungDungDuocPhepLam")}
         </p>
       </header>
       {rows.length === 0 ? (
         <p className="px-5 py-4 text-[13px] text-slate-500">
-          Chưa kết nối ứng dụng nào. Trong Claude: mở phần kết nối công cụ, chọn Ogs OS rồi bấm Kết nối.
+          {t("chuaKetNoiUngDung")}
         </p>
       ) : (
         <ul className="divide-y divide-slate-100">
@@ -51,14 +53,14 @@ export function ConnectedAppsCard({ initial }: { initial: McpConnectionView[] })
                   {row.host && <span className="ml-1.5 font-normal text-slate-500">({row.host})</span>}
                 </p>
                 <p className="text-[12px] text-slate-500">
-                  Kết nối <span className="tabular-nums">{dateText(row.connectedAt)}</span>
+                  {t("ketNoi")} <span className="tabular-nums">{fmt.date(row.connectedAt)}</span>
                   {" · "}
                   {row.lastUsedAt ? (
                     <>
-                      dùng gần nhất <span className="tabular-nums">{dateText(row.lastUsedAt)}</span>
+                      {t("dungGanNhat")} <span className="tabular-nums">{fmt.date(row.lastUsedAt)}</span>
                     </>
                   ) : (
-                    "chưa dùng"
+                    t("chuaDung")
                   )}
                 </p>
               </div>
@@ -69,7 +71,7 @@ export function ConnectedAppsCard({ initial }: { initial: McpConnectionView[] })
                 aria-busy={busyId === row.id || undefined}
                 className="h-8 shrink-0 rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-red-600 transition-colors hover:border-red-200 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30 disabled:opacity-60"
               >
-                {busyId === row.id ? "Đang ngắt…" : "Ngắt kết nối"}
+                {busyId === row.id ? t("dangNgat") : t("ngatKetNoi")}
               </button>
             </li>
           ))}

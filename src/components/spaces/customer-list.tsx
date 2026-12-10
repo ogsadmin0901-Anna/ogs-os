@@ -35,6 +35,9 @@ import { withCurrentPerson } from "@/lib/system-users";
 import { catalogSelectOptions, defaultProfileStatusId } from "@/lib/crm/customer-catalog-model";
 import { isActiveBlockedMessage } from "@/lib/crm/customer-info-model";
 import { duplicateNameMessage, findDuplicateName } from "@/lib/crm/customer-name";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 function Row({ label, cellClass, children }: { label: string; cellClass: string; children: React.ReactNode }) {
   return (
@@ -137,9 +140,10 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
   /** Nút "Nhập khách" → Cài đặt CRM → Nhập khách (OGS-92) — chỉ Admin hệ thống ở space CRM; null = ẩn (máy chủ kiểm lại). */
   customerImportHref?: string | null;
 }) {
+  const t = useTranslations("components.spaces.customerList");
   const router = useRouter();
   // 5 trạng thái (OGS-63): Làm mới / Thử lại tải lại ở client; mất mạng → giữ danh sách cũ + cờ "Số liệu cũ – cập nhật lúc hh:mm".
-  const sync = useSeededSync(snapshot, () => getCustomerListSnapshot(spaceId), "Không tải được danh sách khách hàng");
+  const sync = useSeededSync(snapshot, () => getCustomerListSnapshot(spaceId), t("khongTaiDuocDanhSach"));
   const live = sync.data ?? snapshot;
   const metricsPart = useMetricsPart(live, sync.lastSuccessAt);
   const metricsData = metricsPart.value ?? NO_METRICS;
@@ -207,15 +211,15 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
       const result = await deleteCustomers(spaceId, [...selected]);
       setConfirmBulk(false);
       setSelected(new Set(result.skipped.map((s) => s.id).filter((id) => selected.has(id))));
-      if (result.deleted > 0) toast.success(`Đã xoá ${result.deleted} khách hàng`);
+      if (result.deleted > 0) toast.success(t("daXoaKhachHang", { deleted: result.deleted }));
       if (result.skipped.length > 0) {
         const lines = result.skipped.slice(0, 5).map((s) => `${s.name}: ${s.reason}`);
-        if (result.skipped.length > 5) lines.push(`… và ${result.skipped.length - 5} khách khác`);
-        toast.warning(`${result.skipped.length} khách không xoá được (vẫn đang được chọn)`, { description: lines.join(" · "), duration: 10000 });
+        if (result.skipped.length > 5) lines.push(t("vaKhachKhac", { value: result.skipped.length - 5 }));
+        toast.warning(t("khachKhongXoaDuocVan", { length: result.skipped.length }), { description: lines.join(" · "), duration: 10000 });
       }
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không xoá được khách hàng"));
+      toast.error(actionErrorMessage(err, t("khongXoaDuocKhachHang")));
     } finally {
       setBulkDeleting(false);
     }
@@ -227,19 +231,19 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
     try {
       const data = await exportCustomers(spaceId, visibleIds);
       await downloadXlsx(exportFileName(spaceKey), [{ name: "Khách hàng", rows: [data.headers, ...data.rows], widths: data.headers.map((h) => Math.max(12, h.length + 4)) }]);
-      toast.success(`Đã xuất ${data.rows.length} khách`);
-      if (data.truncated) toast.warning("Chỉ xuất 20.000 khách đầu — hãy thu hẹp bộ lọc");
+      toast.success(t("daXuatKhach", { length: data.rows.length }));
+      if (data.truncated) toast.warning(t("chiXuat20000Khach"));
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Xuất Excel không thành công"));
+      toast.error(actionErrorMessage(err, t("xuatExcelKhongThanhCong")));
     } finally {
       setExporting(false);
     }
   }
 
   // Máy chủ từ chối khi tải lại (mất quyền / space không còn) → không hiện danh sách cũ.
-  if (sync.forbidden !== null) return <ScreenForbidden title="Không xem được danh sách khách hàng" message={sync.forbidden} />;
+  if (sync.forbidden !== null) return <ScreenForbidden title={t("khongXemDuocDanhSach")} message={sync.forbidden} />;
   if (!sync.data) {
-    return <ScreenError title="Không tải được danh sách khách hàng" message={sync.errorMessage ?? undefined} onRetry={sync.refresh} retrying={sync.loading} />;
+    return <ScreenError title={t("khongTaiDuocDanhSach")} message={sync.errorMessage ?? undefined} onRetry={sync.refresh} retrying={sync.loading} />;
   }
 
   return (
@@ -250,51 +254,51 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
           <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
             <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
           </svg>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm tên, mã KH, công ty, email, SĐT…" aria-label="Tìm khách hàng"
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("timTenMaKHMa")} aria-label={t("timKhachHang")}
             className="h-8 w-full rounded-md border border-slate-200 pl-8 pr-3 text-[12px] focus:outline-none focus:ring-1 focus:ring-blue-400" />
         </div>
         <div className="flex-1" />
-        <button type="button" data-customer-refresh onClick={sync.refresh} disabled={sync.loading} title="Tải lại danh sách và số deal mở"
+        <button type="button" data-customer-refresh onClick={sync.refresh} disabled={sync.loading} title={t("taiLaiDanhSachVa")}
           className="flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
           <RefreshCw size={13} aria-hidden className={sync.loading ? "animate-spin motion-reduce:animate-none" : undefined} />
-          {sync.loading ? "Đang làm mới…" : "Làm mới"}
+          {sync.loading ? t("dangLamMoi") : t("lamMoi")}
         </button>
         {excelMeta?.canImport && (
           <button onClick={() => setShowImport(true)}
             className="flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">
-            Import Excel
+            {t("importExcel")}
           </button>
         )}
         {customerImportHref && (
-          <Link href={customerImportHref} title="Nhập khách từ SALES Sheet (Cài đặt CRM → Nhập khách): xem trước, xác nhận, hoàn tác được"
+          <Link href={customerImportHref} title={t("nhapKhachHint")}
             className="flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">
-            Nhập khách
+            {t("nhapKhach")}
           </Link>
         )}
         {excelMeta?.canExport && (
           <button onClick={handleExport} disabled={exporting}
             className="flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-            {exporting ? "Đang xuất…" : "Export Excel"}
+            {exporting ? t("dangXuat") : t("exportExcel")}
           </button>
         )}
         {can.create && <button onClick={() => setShowCreate(true)}
           className="flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-[12px] font-semibold text-white hover:bg-blue-700">
           <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M8 3v10M3 8h10" /></svg>
-          Thêm khách hàng
+          {t("themKhachHang")}
         </button>}
       </div>
 
       {/* Thanh thao tác hàng loạt — hiện khi đã chọn khách */}
       {selected.size > 0 && (
-        <div role="region" aria-label="Thao tác với khách đã chọn"
+        <div role="region" aria-label={t("thaoTacVoiKhachDa")}
           className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2">
-          <span className="text-[12px] font-semibold text-blue-800">Đã chọn {selected.size} khách</span>
-          <button type="button" onClick={() => setSelected(new Set())} className="text-[12px] font-medium text-blue-700 hover:underline">Bỏ chọn</button>
+          <span className="text-[12px] font-semibold text-blue-800">{t("daChonKhach", { size: selected.size })}</span>
+          <button type="button" onClick={() => setSelected(new Set())} className="text-[12px] font-medium text-blue-700 hover:underline">{t("boChon")}</button>
           <div className="flex-1" />
           <button type="button" onClick={() => setConfirmBulk(true)}
             className="flex h-8 items-center gap-1.5 rounded-md bg-red-600 px-3 text-[12px] font-semibold text-white hover:bg-red-700">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
-            Xoá {selected.size} khách
+            {t("xoaKhach", { size: selected.size })}
           </button>
         </div>
       )}
@@ -304,9 +308,9 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
         <StaleDataNotice updatedAt={sync.lastSuccessAt} onRetry={sync.refresh} retrying={sync.loading} />
       ) : metricsPart.failed ? (
         metricsPart.value && metricsPart.at !== null ? (
-          <StaleDataNotice updatedAt={metricsPart.at} detail="Không tải lại được số deal mở, đang hiện số của lần trước." onRetry={sync.refresh} retrying={sync.loading} />
+          <StaleDataNotice updatedAt={metricsPart.at} detail={t("khongTaiLaiDuocSo")} onRetry={sync.refresh} retrying={sync.loading} />
         ) : (
-          <InlineLoadError message="Không tải được số deal mở và tương tác gần nhất — tạm ẩn các cột đó." onRetry={sync.refresh} retrying={sync.loading} />
+          <InlineLoadError message={t("khongTaiDuocSoDeal")} onRetry={sync.refresh} retrying={sync.loading} />
         )
       ) : null}
 
@@ -322,7 +326,7 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
         emptyAction={can.create ? (
           <button type="button" onClick={() => setShowCreate(true)}
             className="flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-[12px] font-semibold text-white hover:bg-blue-700">
-            Thêm khách hàng
+            {t("themKhachHang")}
           </button>
         ) : undefined}
         leadOptions={leadOptions}
@@ -340,22 +344,22 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
 
       {/* Side Panel — mở ở chế độ xem nhanh; có quyền sửa thì bấm "Sửa" để ra form cũ */}
       {/* Máy tính: panel 2 cột bên phải bảng (dockKey — OGS-74); màn nhỏ: phủ lên trang, điện thoại rộng hết màn có nút Quay lại. */}
-      <SidePanel open={!!panelCustomer} onClose={() => openPanel(null)} title={panelCustomer?.name ?? "Khách hàng"} dockKey="crm-customers"
+      <SidePanel open={!!panelCustomer} onClose={() => openPanel(null)} title={panelCustomer?.name ?? t("khachHang")} dockKey="crm-customers"
         headerExtra={panelCustomer ? (
           <>
             {panelCan?.edit && (panelEditing ? (
               <button type="button" onClick={() => setPanelEditing(false)}
                 className="flex h-7 items-center rounded-md border border-slate-200 bg-white px-2.5 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">
-                Xong
+                {t("xong")}
               </button>
             ) : (
               <button type="button" onClick={() => setPanelEditing(true)}
                 className="flex h-7 items-center gap-1 rounded-md bg-blue-600 px-2.5 text-[12px] font-semibold text-white hover:bg-blue-700">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></svg>
-                Sửa
+                {t("sua")}
               </button>
             ))}
-            <Link href={`/spaces/${spaceId}/customers/${panelCustomer.id}`} className="whitespace-nowrap text-[12px] font-medium text-blue-600 hover:underline">Mở trang khách hàng →</Link>
+            <Link href={`/spaces/${spaceId}/customers/${panelCustomer.id}`} className="whitespace-nowrap text-[12px] font-medium text-blue-600 hover:underline">{t("moTrangKhachHang")}</Link>
           </>
         ) : undefined}>
         {panelCustomer && panelCan && (
@@ -378,12 +382,12 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
       <ConfirmDialog
         open={confirmBulk}
         variant="danger"
-        title={`Xoá ${selected.size} khách hàng?`}
-        description="Khách bị xoá kèm hoạt động, bình luận, lịch sử thay đổi; deal của khách được giữ lại (bỏ liên kết khách). Khách bạn không có quyền xoá sẽ được bỏ qua. Không hoàn tác được."
-        confirmLabel={`Xoá ${selected.size} khách`}
-        cancelLabel="Huỷ"
+        title={t("xoaKhachHang", { size: selected.size })}
+        description={t("khachBiXoaKemHoat")}
+        confirmLabel={t("xoaKhach", { size: selected.size })}
+        cancelLabel={t("huy")}
         busy={bulkDeleting}
-        busyLabel="Đang xoá…"
+        busyLabel={t("dangXoa")}
         onConfirm={handleBulkDelete}
         onCancel={() => setConfirmBulk(false)}
       />
@@ -413,6 +417,7 @@ function catalogName(items: readonly { id: string; name: string }[], id: string 
 }
 
 function CustomerQuickView({ customer, leadOptions }: { customer: Customer; leadOptions: LeadOptions }) {
+  const t = useTranslations("components.spaces.customerList");
   const phone = customer.phone?.trim();
   const email = customer.email?.trim();
   return (
@@ -421,22 +426,22 @@ function CustomerQuickView({ customer, leadOptions }: { customer: Customer; lead
         <div className="break-words text-[18px] font-bold text-slate-900">{customer.name}</div>
       </div>
       <dl className="m-0 border-t border-slate-200/70 px-1 pt-2">
-        <ViewRow label="Mã KH">{customer.code?.trim() ? <span className="font-mono">{customer.code}</span> : EMPTY_VALUE}</ViewRow>
-        <ViewRow label="Trạng thái">{catalogName(leadOptions.profileStatuses, customer.profileStatusId)}</ViewRow>
-        <ViewRow label="Ngành">{catalogName(leadOptions.industries, customer.industryId)}</ViewRow>
-        <ViewRow label="Số điện thoại">
+        <ViewRow label={t("maKH")}>{customer.code?.trim() ? <span className="font-mono">{customer.code}</span> : EMPTY_VALUE}</ViewRow>
+        <ViewRow label={t("trangThai")}>{catalogName(leadOptions.profileStatuses, customer.profileStatusId)}</ViewRow>
+        <ViewRow label={t("nganh")}>{catalogName(leadOptions.industries, customer.industryId)}</ViewRow>
+        <ViewRow label={t("soDienThoai")}>
           {phone ? (
-            <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} title="Gọi điện" className="font-medium text-blue-700 hover:underline">{phone}</a>
+            <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} title={t("goiDien")} className="font-medium text-blue-700 hover:underline">{phone}</a>
           ) : EMPTY_VALUE}
         </ViewRow>
-        <ViewRow label="Email">
+        <ViewRow label={t("email")}>
           {email ? <a href={`mailto:${email}`} className="text-blue-700 hover:underline">{email}</a> : EMPTY_VALUE}
         </ViewRow>
-        <ViewRow label="Công ty">{textOrDash(customer.company)}</ViewRow>
-        <ViewRow label="Địa chỉ">{textOrDash(customer.address)}</ViewRow>
-        <ViewRow label="Người phụ trách">{textOrDash(customer.owner?.name)}</ViewRow>
-        <ViewRow label="Nguồn lead">{textOrDash(customer.leadSource?.name)}</ViewRow>
-        <ViewRow label="Ghi chú">
+        <ViewRow label={t("congTy")}>{textOrDash(customer.company)}</ViewRow>
+        <ViewRow label={t("diaChi")}>{textOrDash(customer.address)}</ViewRow>
+        <ViewRow label={t("nguoiPhuTrach")}>{textOrDash(customer.owner?.name)}</ViewRow>
+        <ViewRow label={t("nguonLead")}>{textOrDash(customer.leadSource?.name)}</ViewRow>
+        <ViewRow label={t("ghiChu")}>
           {customer.notes?.trim() ? <span className="whitespace-pre-wrap">{customer.notes}</span> : EMPTY_VALUE}
         </ViewRow>
       </dl>
@@ -448,18 +453,20 @@ function CustomerQuickView({ customer, leadOptions }: { customer: Customer; lead
 interface CustomFieldDef { id: string; name: string; type: string; options: string | null }
 interface CustomFieldVal { customField: CustomFieldDef; value: string }
 
-function sourceSelectOptions(options: LeadOptions, current: string) {
+function sourceSelectOptions(t: Translate, options: LeadOptions, current: string) {
   return options.sources
     .filter((s) => s.active || s.id === current)
-    .map((s) => ({ value: s.id, label: s.active ? s.name : `${s.name} (ngừng dùng)` }));
+    .map((s) => ({ value: s.id, label: s.active ? s.name : t("ngungDung", { name: s.name }) }));
 }
 
 function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: { customer: Customer; members: Member[]; spaceId: string; leadOptions: LeadOptions; can: PanelCan }) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.spaces.customerList");
   const router = useRouter();
   // Khách của người khác (có quyền sửa khách của mình) → nói rõ lý do; không có quyền sửa nào → câu cũ.
   const readOnlyNote = can.editOwnKey
-    ? "Chỉ xem — khách của người khác (cần quyền “Sửa khách hàng của người khác”)."
-    : "Chỉ xem — cần quyền “Sửa khách hàng” để chỉnh sửa.";
+    ? t("chiXemKhachCuaNguoi")
+    : t("chiXemCanQuyenSua");
   const [name, setName] = useState(customer.name);
   const [email, setEmail] = useState(customer.email ?? "");
   const [phone, setPhone] = useState(customer.phone ?? "");
@@ -506,7 +513,7 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
   const onNameBlur = async () => {
     if (name === customer.name) return setNameError(null);
     try { await updateCustomer(customer.id, { name }); setNameError(null); router.refresh(); }
-    catch (err) { setNameError(actionErrorMessage(err, "Không lưu được tên khách")); }
+    catch (err) { setNameError(actionErrorMessage(err, t("khongLuuDuocTenKhach"))); }
   };
   const onIndustryChange = (v: string) => { setIndustryId(v); autoSave({ industryId: v || null }); };
   const onStatusChange = async (v: string) => {
@@ -515,7 +522,7 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
     setStatusError(null);
     try { await updateCustomer(customer.id, { profileStatusId: v || null }); router.refresh(); }
     catch (err) {
-      const msg = actionErrorMessage(err, "Không đổi được trạng thái hồ sơ");
+      const msg = actionErrorMessage(err, t("khongDoiDuocTrangThai"));
       setProfileStatusId(prev);
       if (isActiveBlockedMessage(msg)) setStatusError(msg);
       else toast.error(msg);
@@ -534,13 +541,13 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
   async function saveCustomField(fieldId: string, value: string) {
     setFieldValues((prev) => ({ ...prev, [fieldId]: value }));
     try { await setCustomerFieldValue(customer.id, fieldId, value); router.refresh(); }
-    catch { toast.error("Failed"); }
+    catch { toast.error(t("failed")); }
   }
 
   async function handleDelete() {
-    if (!confirm(`Delete customer "${customer.name}"? All deals will be unlinked.`)) return;
-    try { await deleteCustomer(customer.id); toast.success("Deleted"); router.refresh(); }
-    catch { toast.error("Failed"); }
+    if (!confirm(t("deleteCustomerAllDealsWill", { name: customer.name }))) return;
+    try { await deleteCustomer(customer.id); toast.success(t("deleted")); router.refresh(); }
+    catch { toast.error(t("failed")); }
   }
 
   return (
@@ -551,69 +558,69 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
       {/* === Card 1: Name + Notes === */}
       <Section>
         <input value={name} onChange={(e) => { setName(e.target.value); setNameError(null); }} onBlur={() => void onNameBlur()}
-          aria-label="Tên khách hàng" aria-invalid={!!nameError} aria-describedby={nameError ? "panel-name-error" : undefined}
+          aria-label={t("tenKhachHang")} aria-invalid={!!nameError} aria-describedby={nameError ? "panel-name-error" : undefined}
           className="w-full text-[18px] font-bold text-slate-900 border-0 p-0 bg-transparent focus:outline-none focus:ring-0" />
         {nameError && <p id="panel-name-error" role="alert" className="mt-1 text-[12px] text-red-600">{nameError}</p>}
         <div className="pt-3">
-          <Label className="block mb-1.5 text-[12px] font-semibold text-slate-700">Notes</Label>
+          <Label className="block mb-1.5 text-[12px] font-semibold text-slate-700">{t("notes")}</Label>
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={onNotesBlur} rows={3}
-            placeholder="Add notes..."
+            placeholder={t("addNotes")}
             className="w-full rounded-md border border-slate-200 px-3 py-2 text-[13px] focus:outline-none focus:ring-1 focus:ring-blue-400 resize-none" />
         </div>
       </Section>
 
       {/* === Card 2: Details === */}
-      <Section title="Details">
+      <Section title={t("details")}>
         <div className="space-y-0.5">
           {customer.code && (
-            <Row label="Mã KH" cellClass="">
-              <span className="px-2 font-mono text-[13px] text-slate-700" title="Mã do hệ thống cấp, không sửa được">{customer.code}</span>
+            <Row label={t("maKH")} cellClass="">
+              <span className="px-2 font-mono text-[13px] text-slate-700" title={t("maDoHeThongCap")}>{customer.code}</span>
             </Row>
           )}
-          <Row label="Trạng thái" cellClass={ownerColor}>
+          <Row label={t("trangThai")} cellClass={ownerColor}>
             {/* Khách cũ chưa có trạng thái: chưa bắt buộc chọn; đã có thì không bỏ trống được. */}
-            <CustomSelect value={profileStatusId} onChange={(v) => void onStatusChange(v)} placeholder="Chưa có" aria-label="Trạng thái hồ sơ"
-              options={catalogSelectOptions(leadOptions.profileStatuses, customer.profileStatusId, customer.profileStatusId ? null : "Chưa có")} />
+            <CustomSelect value={profileStatusId} onChange={(v) => void onStatusChange(v)} placeholder={t("chuaCo")} aria-label={t("trangThaiHoSo")}
+              options={catalogSelectOptions(leadOptions.profileStatuses, customer.profileStatusId, customer.profileStatusId ? null : t("chuaCo"))} />
             {statusError && <p role="alert" className="mt-1 text-[12px] text-red-600">{statusError}</p>}
           </Row>
-          <Row label="Ngành" cellClass={ownerColor}>
-            <CustomSelect value={industryId} onChange={onIndustryChange} placeholder="Chưa chọn" aria-label="Ngành"
-              options={catalogSelectOptions(leadOptions.industries, customer.industryId, "Chưa chọn")} />
+          <Row label={t("nganh")} cellClass={ownerColor}>
+            <CustomSelect value={industryId} onChange={onIndustryChange} placeholder={t("chuaChon")} aria-label={t("nganh")}
+              options={catalogSelectOptions(leadOptions.industries, customer.industryId, t("chuaChon"))} />
           </Row>
-          <Row label="Nguồn lead" cellClass={ownerColor}>
-            <CustomSelect value={leadSourceId} onChange={onSourceChange} placeholder="Chưa gán"
-              options={[{ value: "", label: "Chưa gán" }, ...sourceSelectOptions(leadOptions, leadSourceId)]} />
+          <Row label={t("nguonLead")} cellClass={ownerColor}>
+            <CustomSelect value={leadSourceId} onChange={onSourceChange} placeholder={t("chuaGan")}
+              options={[{ value: "", label: t("chuaGan") }, ...sourceSelectOptions(t, leadOptions, leadSourceId)]} />
           </Row>
-          <Row label="Email" cellClass={ghostClass}>
+          <Row label={t("email")} cellClass={ghostClass}>
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} onBlur={onEmailBlur}
-              placeholder="email@example.com" className="h-9 text-[13px]" />
+              placeholder={t("emailExampleCom")} className="h-9 text-[13px]" />
           </Row>
-          <Row label="Số điện thoại" cellClass={ghostClass}>
+          <Row label={t("phone")} cellClass={ghostClass}>
             <Input value={phone} onChange={(e) => setPhone(e.target.value)} onBlur={onPhoneBlur}
-              placeholder="090-xxx-xxxx" className="h-9 text-[13px]" />
+              placeholder={"090-xxx-xxxx"} className="h-9 text-[13px]" />
           </Row>
-          <Row label="Công ty" cellClass={ghostClass}>
+          <Row label={t("company")} cellClass={ghostClass}>
             <Input value={company} onChange={(e) => setCompany(e.target.value)} onBlur={onCompanyBlur} className="h-9 text-[13px]" />
           </Row>
-          <Row label="Người phụ trách (PIC)" cellClass={ownerColor}>
+          <Row label={t("owner")} cellClass={ownerColor}>
             {/* Đổi người phụ trách cần "Sửa khách hàng của người khác" (kể cả với khách của mình). */}
-            <CustomSelect value={ownerId} onChange={onOwnerChange} placeholder="Chưa gán" disabled={!can.reassign}
-              options={[{ value: "", label: "Chưa gán", leading: <EmptyOptionAvatar /> }, ...withCurrentPerson(members, customer.owner).map((m) => personOption(m))]} />
+            <CustomSelect value={ownerId} onChange={onOwnerChange} placeholder={t("chuaGan")} disabled={!can.reassign}
+              options={[{ value: "", label: t("chuaGan"), leading: <EmptyOptionAvatar /> }, ...withCurrentPerson(members, customer.owner).map((m) => personOption(m))]} />
           </Row>
-          <Row label="Địa chỉ" cellClass={ghostClass}>
+          <Row label={t("address")} cellClass={ghostClass}>
             <Input value={address} onChange={(e) => setAddress(e.target.value)} onBlur={onAddressBlur}
-              placeholder="Địa chỉ…" className="h-9 text-[13px]" />
+              placeholder={t("address2")} className="h-9 text-[13px]" />
           </Row>
-          <Row label="Thẻ" cellClass={ghostClass}>
+          <Row label={t("tags")} cellClass={ghostClass}>
             <Input value={tags} onChange={(e) => setTags(e.target.value)} onBlur={onTagsBlur}
-              placeholder="vip, enterprise" className="h-9 text-[13px]" />
+              placeholder={t("vipEnterprise")} className="h-9 text-[13px]" />
           </Row>
         </div>
       </Section>
 
       {/* === Card 3: Custom fields === */}
       {fieldsLoaded && customFields.length > 0 && (
-        <Section title="Custom fields">
+        <Section title={t("customFields")}>
           <div className="space-y-0.5">
             {customFields.map((field) => {
               const val = fieldValues[field.id] ?? "";
@@ -623,8 +630,8 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
                 <Row key={field.id} label={field.name} cellClass={ghostClass}>
                   {field.type === "SELECT" ? (
                     <CustomSelect value={val} onChange={(v) => saveCustomField(field.id, v)}
-                      placeholder="None"
-                      options={[{ value: "", label: "None" }, ...opts.map((o) => ({ value: o, label: o }))]} />
+                      placeholder={t("none")}
+                      options={[{ value: "", label: t("none") }, ...opts.map((o) => ({ value: o, label: o }))]} />
                   ) : isTextarea ? (
                     <textarea value={val}
                       onChange={(e) => setFieldValues({ ...fieldValues, [field.id]: e.target.value })}
@@ -650,15 +657,15 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
       )}
 
       {/* === Card 4: Stats === */}
-      <Section title="Stats">
+      <Section title={t("stats")}>
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
-            <div className="text-[10px] font-medium text-slate-400 uppercase">Deals</div>
+            <div className="text-[10px] font-medium text-slate-400 uppercase">{t("deals")}</div>
             <div className="mt-0.5 text-[16px] font-bold text-blue-600">{customer._count.deals}</div>
           </div>
           <div className="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
-            <div className="text-[10px] font-medium text-slate-400 uppercase">Created</div>
-            <div className="mt-0.5 text-[13px] font-semibold text-slate-800">{formatDate(customer.createdAt)}</div>
+            <div className="text-[10px] font-medium text-slate-400 uppercase">{t("created")}</div>
+            <div className="mt-0.5 text-[13px] font-semibold text-slate-800">{formatDate(customer.createdAt, locale)}</div>
           </div>
         </div>
       </Section>
@@ -670,7 +677,7 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
         <button onClick={handleDelete}
           className="flex items-center gap-2 text-[12px] font-medium text-red-600 hover:text-red-700">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
-          Delete this customer
+          {t("deleteThisCustomer")}
         </button>
       </Section>}
     </div>
@@ -693,6 +700,7 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
   /** Lưu xong → mở hồ sơ khách mới. */
   onSuccess: (customerId: string) => void;
 }) {
+  const t = useTranslations("components.spaces.customerList");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -707,7 +715,7 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
 
   const localDup = useMemo(() => findDuplicateName(name, customers.map((c) => ({ id: c.id, code: c.code ?? null, name: c.name }))), [name, customers]);
   const nameError = localDup ? duplicateNameMessage(localDup) : serverNameError;
-  const statusOptions = catalogSelectOptions(leadOptions.profileStatuses, null, leadOptions.profileStatuses.length ? null : "Chưa có");
+  const statusOptions = catalogSelectOptions(leadOptions.profileStatuses, null, leadOptions.profileStatuses.length ? null : t("chuaCo"));
   // OGS-59: tạo mới chọn luôn Active mà thiếu pháp nhân / PIC / lý do chưa xác định đầu mối → báo dưới ô Trạng thái.
   const [createStatusError, setCreateStatusError] = useState<string | null>(null);
 
@@ -721,10 +729,10 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
         ownerId: ownerId || undefined, leadSourceId: leadSourceId || undefined, industryId: industryId || undefined,
         profileStatusId: profileStatusId || undefined, spaceId,
       });
-      toast.success(`Đã thêm khách hàng ${created.code ?? ""}`.trim());
+      toast.success(t("daThemKhachHang", { value: created.code ?? "" }).trim());
       onSuccess(created.id);
     } catch (err) {
-      const msg = actionErrorMessage(err, "Không thêm được khách hàng");
+      const msg = actionErrorMessage(err, t("khongThemDuocKhachHang"));
       if (msg.startsWith("Đã có khách tên này")) setServerNameError(msg);
       else if (isActiveBlockedMessage(msg)) setCreateStatusError(msg);
       else toast.error(msg);
@@ -737,14 +745,14 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
     <Modal onClose={onClose}>
       <form onSubmit={handleSubmit}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
-          <h2 className="text-[16px] font-bold text-slate-900">Thêm khách hàng</h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="rounded p-1 text-slate-400 hover:bg-slate-100">
+          <h2 className="text-[16px] font-bold text-slate-900">{t("themKhachHang")}</h2>
+          <button type="button" onClick={onClose} aria-label={t("dong")} className="rounded p-1 text-slate-400 hover:bg-slate-100">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
           </button>
         </div>
         <div className="max-h-[70vh] space-y-4 overflow-y-auto px-6 py-5">
           <div>
-            <label htmlFor="cc-name" className="text-[13px] font-medium text-slate-700">Tên khách hàng <span className="text-red-500">*</span></label>
+            <label htmlFor="cc-name" className="text-[13px] font-medium text-slate-700">{t("tenKhachHang")} <span className="text-red-500">*</span></label>
             <input id="cc-name" value={name} onChange={(e) => { setName(e.target.value); setServerNameError(null); }} required autoFocus maxLength={200}
               aria-invalid={!!nameError} aria-describedby={nameError ? "cc-name-error" : undefined}
               className={`mt-1 w-full rounded-md border px-3 py-2 text-[14px] focus:outline-none focus:ring-2 ${nameError ? "border-red-400 focus:ring-red-300" : "border-slate-200 focus:ring-blue-400"}`} />
@@ -752,50 +760,50 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="cc-code" className="text-[13px] font-medium text-slate-700">Mã khách hàng</label>
-              <input id="cc-code" value="Tự cấp khi lưu" disabled readOnly
+              <label htmlFor="cc-code" className="text-[13px] font-medium text-slate-700">{t("maKhachHang")}</label>
+              <input id="cc-code" value={t("tuCapKhiLuu")} disabled readOnly
                 className="mt-1 w-full cursor-not-allowed rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[13px] text-slate-500" />
             </div>
             <div>
-              <span className="text-[13px] font-medium text-slate-700">Trạng thái <span className="text-red-500">*</span></span>
-              <div className="mt-1"><CustomSelect value={profileStatusId} onChange={(v) => { setProfileStatusId(v); setCreateStatusError(null); }} placeholder="Chọn trạng thái…" aria-label="Trạng thái hồ sơ" options={statusOptions} /></div>
+              <span className="text-[13px] font-medium text-slate-700">{t("trangThai")} <span className="text-red-500">*</span></span>
+              <div className="mt-1"><CustomSelect value={profileStatusId} onChange={(v) => { setProfileStatusId(v); setCreateStatusError(null); }} placeholder={t("chonTrangThai")} aria-label={t("trangThaiHoSo")} options={statusOptions} /></div>
               {createStatusError && <p role="alert" className="mt-1 text-[12px] text-red-600">{createStatusError}</p>}
             </div>
             <div>
-              <span className="text-[13px] font-medium text-slate-700">Ngành</span>
-              <div className="mt-1"><CustomSelect value={industryId} onChange={setIndustryId} placeholder="Chọn ngành…" aria-label="Ngành" options={catalogSelectOptions(leadOptions.industries, null, "Chưa chọn")} /></div>
+              <span className="text-[13px] font-medium text-slate-700">{t("nganh")}</span>
+              <div className="mt-1"><CustomSelect value={industryId} onChange={setIndustryId} placeholder={t("chonNganh")} aria-label={t("nganh")} options={catalogSelectOptions(leadOptions.industries, null, t("chuaChon"))} /></div>
             </div>
             <div>
-              <span className="text-[13px] font-medium text-slate-700">Nguồn</span>
-              <div className="mt-1"><CustomSelect value={leadSourceId} onChange={setLeadSourceId} placeholder="Chọn nguồn…" aria-label="Nguồn lead" options={[{ value: "", label: "Chưa gán" }, ...sourceSelectOptions(leadOptions, "")]} /></div>
+              <span className="text-[13px] font-medium text-slate-700">{t("nguon")}</span>
+              <div className="mt-1"><CustomSelect value={leadSourceId} onChange={setLeadSourceId} placeholder={t("chonNguon")} aria-label={t("nguonLead")} options={[{ value: "", label: t("chuaGan") }, ...sourceSelectOptions(t, leadOptions, "")]} /></div>
             </div>
             <div>
               <span className="text-[13px] font-medium text-slate-700">PIC</span>
-              <div className="mt-1"><CustomSelect value={ownerId} onChange={setOwnerId} placeholder="Chọn người phụ trách…" aria-label="Người phụ trách" options={[{ value: "", label: "Chưa gán", leading: <EmptyOptionAvatar /> }, ...members.map((m) => personOption(m))]} /></div>
+              <div className="mt-1"><CustomSelect value={ownerId} onChange={setOwnerId} placeholder={t("chonNguoiPhuTrach")} aria-label={t("nguoiPhuTrach")} options={[{ value: "", label: t("chuaGan"), leading: <EmptyOptionAvatar /> }, ...members.map((m) => personOption(m))]} /></div>
             </div>
             <div>
-              <label htmlFor="cc-phone" className="text-[13px] font-medium text-slate-700">Số điện thoại</label>
+              <label htmlFor="cc-phone" className="text-[13px] font-medium text-slate-700">{t("soDienThoai")}</label>
               <input id="cc-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={50} className={FORM_INPUT} />
             </div>
             <div>
-              <label htmlFor="cc-email" className="text-[13px] font-medium text-slate-700">Email</label>
+              <label htmlFor="cc-email" className="text-[13px] font-medium text-slate-700">{t("email")}</label>
               <input id="cc-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} className={FORM_INPUT} />
             </div>
             <div className="col-span-2">
-              <label htmlFor="cc-company" className="text-[13px] font-medium text-slate-700">Công ty</label>
+              <label htmlFor="cc-company" className="text-[13px] font-medium text-slate-700">{t("congTy")}</label>
               <input id="cc-company" value={company} onChange={(e) => setCompany(e.target.value)} maxLength={200} className={FORM_INPUT} />
             </div>
           </div>
           <div>
-            <label htmlFor="cc-tags" className="text-[13px] font-medium text-slate-700">Tags</label>
-            <input id="cc-tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="vip, enterprise" maxLength={500} className={FORM_INPUT} />
+            <label htmlFor="cc-tags" className="text-[13px] font-medium text-slate-700">{t("tags")}</label>
+            <input id="cc-tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("vipEnterprise")} maxLength={500} className={FORM_INPUT} />
           </div>
         </div>
         <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-100">
-          <button type="button" onClick={onClose} className="rounded-md px-4 py-2 text-[13px] font-medium text-slate-600 hover:bg-slate-100">Huỷ</button>
+          <button type="button" onClick={onClose} className="rounded-md px-4 py-2 text-[13px] font-medium text-slate-600 hover:bg-slate-100">{t("huy")}</button>
           <button type="submit" disabled={saving || !name.trim() || !!nameError}
             className="rounded-md bg-blue-600 px-5 py-2 text-[13px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-            {saving ? "Đang lưu…" : "Thêm khách"}
+            {saving ? t("dangLuu") : t("themKhach")}
           </button>
         </div>
       </form>

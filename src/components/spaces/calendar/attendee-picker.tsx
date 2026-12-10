@@ -7,6 +7,7 @@ import type { CalendarPerson } from "@/lib/time-block-types";
 import { CALENDAR_ATTENDEES_MAX } from "@/lib/validations/time-block";
 import { personColor } from "./calendar-colors";
 import { INPUT_CLASS } from "./calendar-modal";
+import { useTranslations } from "next-intl";
 
 // Người tham gia sự kiện (QMSDEV-13): chip người đã mời + ô tìm (bỏ dấu). Danh sách gợi ý nằm TRONG luồng form
 // (không nổi) → không bị khung popup cắt. Enter = mời người khớp đầu tiên; Backspace ở ô trống = bỏ người cuối.
@@ -41,6 +42,7 @@ function Avatar({ person, size = "h-5 w-5 text-[9px]" }: { person: CalendarPerso
 }
 
 export function AttendeePicker({ inputId, people, ownerId, value, onChange }: AttendeePickerProps) {
+  const t = useTranslations("components.spaces.calendar.attendeePicker");
   const listId = useId();
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
@@ -87,12 +89,12 @@ export function AttendeePicker({ inputId, people, ownerId, value, onChange }: At
               onClick={addAll}
               title={
                 value.length + invitable.length > CALENDAR_ATTENDEES_MAX
-                  ? `Tối đa ${CALENDAR_ATTENDEES_MAX} người — chỉ mời ${CALENDAR_ATTENDEES_MAX - value.length} người đầu danh sách`
+                  ? t("toiDaNguoiChiMoi", { CALENDAR_ATTENDEES_MAX, value: CALENDAR_ATTENDEES_MAX - value.length })
                   : undefined
               }
               className="rounded-md border border-slate-200 bg-white px-2 py-1 font-medium text-blue-700 transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
             >
-              Mời tất cả ({Math.min(invitable.length, CALENDAR_ATTENDEES_MAX - value.length)})
+              {t("moiTatCa", { value: Math.min(invitable.length, CALENDAR_ATTENDEES_MAX - value.length) })}
             </button>
           )}
           {value.length > 0 && (
@@ -101,14 +103,14 @@ export function AttendeePicker({ inputId, people, ownerId, value, onChange }: At
               onClick={() => onChange([])}
               className="rounded-md px-2 py-1 font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
             >
-              Bỏ hết
+              {t("boHet")}
             </button>
           )}
-          {value.length > 0 && <span className="text-slate-500">Đã mời {value.length} người</span>}
+          {value.length > 0 && <span className="text-slate-500">{t("daMoiNguoi", { length: value.length })}</span>}
         </div>
       ) : null}
       {value.length > 0 && (
-        <ul aria-label="Người tham gia đã mời" className="flex flex-wrap gap-1.5">
+        <ul aria-label={t("nguoiThamGiaDaMoi")} className="flex flex-wrap gap-1.5">
           {value.map((person) => (
             <li key={person.id} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-0.5 pl-0.5 pr-1 text-[12px] text-slate-800">
               {/* Người mời từ sự kiện đã lưu không kèm ảnh → lấy ảnh theo danh sách người mời được. */}
@@ -117,7 +119,7 @@ export function AttendeePicker({ inputId, people, ownerId, value, onChange }: At
               <button
                 type="button"
                 onClick={() => remove(person.id)}
-                aria-label={`Bỏ ${person.name} khỏi người tham gia`}
+                aria-label={t("boKhoiNguoiThamGia", { name: person.name })}
                 className="rounded-full p-0.5 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
               >
                 <X size={12} aria-hidden />
@@ -138,7 +140,7 @@ export function AttendeePicker({ inputId, people, ownerId, value, onChange }: At
           autoComplete="off"
           value={query}
           disabled={full}
-          placeholder={full ? `Đã đủ ${CALENDAR_ATTENDEES_MAX} người` : "Thêm người tham gia"}
+          placeholder={full ? t("daDuNguoi", { CALENDAR_ATTENDEES_MAX }) : t("themNguoiThamGia")}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
@@ -147,9 +149,9 @@ export function AttendeePicker({ inputId, people, ownerId, value, onChange }: At
         />
       </div>
       {showList && (
-        <ul id={listId} role="listbox" aria-label="Gợi ý người tham gia" className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-sm">
+        <ul id={listId} role="listbox" aria-label={t("goiYNguoiThamGia")} className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-sm">
           {suggestions.length === 0 ? (
-            <li className="px-3 py-2 text-[12px] text-slate-500">Không tìm thấy người nào.</li>
+            <li className="px-3 py-2 text-[12px] text-slate-500">{t("khongTimThayNguoiNao")}</li>
           ) : (
             suggestions.map((person) => (
               <li

@@ -9,6 +9,7 @@ import { GOAL_NOTE_KIND_META, type NoteApi, type NoteValues, type NoteViewItem }
 import { useBizT } from "@/components/ceo/biz-locale";
 import type { GoalNoteFormValues } from "@/components/goals/goal-note-form";
 import { actionErrorMessage } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
 
 // State + thao tác của tab Learnings / Risks / Decisions: server action → toast → router.refresh()
 // (danh sách mục đến từ server props của trang goal).
@@ -48,8 +49,10 @@ function useNoteMutation(): RunMutation {
 
 /** Form thêm mới ở đầu tab. Đóng (lưu / huỷ / Esc) → trả focus về nút "Thêm". */
 export function useAddNote(api: NoteApi, kind: GoalNoteKind) {
+  const tGoalNoteKinds = useTranslations("components.goals.goalNoteKinds");
+  const t = useTranslations("components.goals.goalNoteHooks");
   const run = useNoteMutation();
-  const noun = GOAL_NOTE_KIND_META[kind].noun;
+  const noun = GOAL_NOTE_KIND_META(tGoalNoteKinds)[kind].noun;
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -64,8 +67,8 @@ export function useAddNote(api: NoteApi, kind: GoalNoteKind) {
     setSaving(true);
     const ok = await run(
       () => api.create(values),
-      `Đã thêm ${noun}`,
-      `Không thêm được ${noun}`,
+      t("daThem", { noun }),
+      t("khongThemDuoc", { noun }),
     );
     setSaving(false);
     if (ok) setOpen(false);
@@ -79,6 +82,7 @@ export function useAddNote(api: NoteApi, kind: GoalNoteKind) {
  * rồi trả focus về nút "Sửa" của mục đó.
  */
 export function useEditNote(api: NoteApi) {
+  const t = useTranslations("components.goals.goalNoteHooks");
   const run = useNoteMutation();
   const [state, setState] = useState<{ id: string | null; restoreFocusId: string | null }>({
     id: null,
@@ -93,8 +97,8 @@ export function useEditNote(api: NoteApi) {
     setSavingId(id);
     const ok = await run(
       () => api.update(id, values),
-      "Đã lưu thay đổi",
-      "Không lưu được thay đổi",
+      t("daLuuThayDoi"),
+      t("khongLuuDuocThayDoi"),
     );
     setSavingId(null);
     if (ok) close(id);
@@ -105,9 +109,11 @@ export function useEditNote(api: NoteApi) {
 
 /** Đánh dấu đã xử lý / mở lại rủi ro, và xoá mục (sau ConfirmDialog). */
 export function useNoteRowActions(api: NoteApi, kind: GoalNoteKind) {
+  const tGoalNoteKinds = useTranslations("components.goals.goalNoteKinds");
+  const t = useTranslations("components.goals.goalNoteHooks");
   const run = useNoteMutation();
-  const { t } = useBizT();
-  const noun = GOAL_NOTE_KIND_META[kind].noun;
+  const { t: bt } = useBizT();
+  const noun = GOAL_NOTE_KIND_META(tGoalNoteKinds)[kind].noun;
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<NoteViewItem | null>(null);
 
@@ -118,8 +124,8 @@ export function useNoteRowActions(api: NoteApi, kind: GoalNoteKind) {
     setBusyId(note.id);
     await run(
       () => setResolved(note.id, resolve),
-      resolve ? "Đã đánh dấu rủi ro đã xử lý" : "Đã mở lại rủi ro",
-      "Không cập nhật được rủi ro",
+      resolve ? t("daDanhDauRuiRo") : t("daMoLaiRuiRo"),
+      t("khongCapNhatDuocRui"),
     );
     setBusyId(null);
   }
@@ -128,7 +134,7 @@ export function useNoteRowActions(api: NoteApi, kind: GoalNoteKind) {
     const apply = api.setDecisionStatus;
     if (!apply) return;
     setBusyId(note.id);
-    await run(() => apply(note.id, status), t.decisionActions.changed, t.decisionActions.failed);
+    await run(() => apply(note.id, status), bt.decisionActions.changed, bt.decisionActions.failed);
     setBusyId(null);
   }
 
@@ -137,7 +143,7 @@ export function useNoteRowActions(api: NoteApi, kind: GoalNoteKind) {
     if (!target) return;
     setDeleteTarget(null);
     setBusyId(target.id);
-    await run(() => api.remove(target.id), `Đã xoá ${noun}`, `Không xoá được ${noun}`);
+    await run(() => api.remove(target.id), t("daXoa", { noun }), t("khongXoaDuoc", { noun }));
     setBusyId(null);
   }
 

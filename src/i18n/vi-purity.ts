@@ -1,0 +1,197 @@
+// Kiểm bản VI không lẫn chữ tiếng Anh (OGS-73 AC2). THUẦN — test: vi-purity.test.ts chạy trên messages/vi.json.
+//
+// Cách nhận diện 1 từ là tiếng Anh: từ toàn chữ cái ASCII, không phải mã / viết tắt (toàn chữ HOA, có số), không thuộc danh sách
+// giữ nguyên (thương hiệu, thuật ngữ bảng thuật ngữ giữ tiếng Anh, giá trị danh mục chuẩn), và KHÔNG ghép được thành một âm tiết
+// tiếng Việt viết không dấu (vd "cho", "theo", "nhanh" là tiếng Việt; "Backlog", "Description", "High" thì không).
+// Chữ có dấu tiếng Việt luôn coi là tiếng Việt.
+
+import { VI_CHARS } from "./hardcoded-scan";
+
+/**
+ * Từ / cụm giữ nguyên tiếng Anh trong bản VI: thương hiệu, sản phẩm, đơn vị, thuật ngữ bảng thuật ngữ giữ nguyên
+ * (Data Hub, Company Hub, Commerce Operations, Chat), giá trị danh mục chuẩn 10.3, định dạng file. So không phân biệt hoa thường.
+ */
+export const VI_KEEP_PHRASES: readonly string[] = [
+  // Thương hiệu / sản phẩm / tên riêng
+  "Ogs OS",
+  "OGS OS",
+  "Ogs",
+  "Data Hub",
+  "Company Hub",
+  "Commerce Operations",
+  "Agent Hub",
+  "Agent Dev",
+  "Agent PO",
+  "Agent Review",
+  "Agent Tester",
+  "Google Maps",
+  "Meet",
+  "Word",
+  "Edge",
+  "Arena Open",
+  "Claude",
+  "Google Sheet",
+  "Google Drive",
+  "Google Calendar",
+  "Google Meet",
+  "Google",
+  "GitHub",
+  "Excel",
+  "Markdown",
+  "Cloudflare",
+  "Android",
+  "Safari",
+  "Chrome",
+  "Zalo",
+  "Facebook",
+  "TikTok",
+  "Shopee",
+  "Lazada",
+  "Telegram",
+  "Slack",
+  "Gmail",
+  "YouTube",
+  "Instagram",
+  "Finance",
+  // Từ mượn quen dùng trong tiếng Việt công sở (bảng thuật ngữ giữ "Chat"; Agent / AI là tên tính năng)
+  "Chat",
+  "Agent",
+  "Bot",
+  "Email",
+  "Website",
+  "web",
+  "Link",
+  "File",
+  "Online",
+  "Offline",
+  "Check-in",
+  "Sprint",
+  "Prompt",
+  "Token",
+  "Video",
+  "Logo",
+  "Demo",
+  "Livestream",
+  "Booking",
+  // Giá trị danh mục chuẩn 10.3 / thuật ngữ thương mại điện tử giữ nguyên
+  "Seller",
+  "Brand",
+  "Affiliate",
+  "Creator",
+  "Ads",
+  "Gross",
+  "Net",
+  "PMAX",
+  // Pipeline Stage / Ngành (danh mục chuẩn 10.3)
+  "Pitching",
+  "Dealing contract",
+  "Sign off",
+  "Pet Care",
+  "Fashion",
+  "Active",
+  "Inactive",
+  // Contract Status mặc định do PO chốt (OGS-69) — giá trị danh mục lưu trong DB, giữ nguyên chữ
+  "Đang review HD",
+  // Phím / trình duyệt / thiết bị / định dạng file
+  "Ctrl",
+  "Cmd",
+  "Shift",
+  "Enter",
+  "Esc",
+  "Tab",
+  "Menu",
+  "iPhone",
+  "iPad",
+  "Firefox",
+  "Firebase",
+  "Arena",
+  "xlsx",
+  "csv",
+  "pdf",
+  "docx",
+  "md",
+  "zip",
+  "WebP",
+  "png",
+  "jpg",
+  "jpeg",
+  "html",
+  // Ký hiệu kiểu trường chữ (Aa) / viết tắt tiếng Việt
+  "Aa",
+  "vd",
+];
+
+/** Từ ASCII có thể là âm tiết tiếng Việt không dấu. Âm đầu + vần (vần đã bỏ dấu, ư→u, ơ→o, â/ă→a, ê→e, ô→o). */
+const ONSET = "(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|b|c|d|g|h|k|l|m|n|p|r|s|t|v|x)?";
+const RHYME =
+  "(?:a|ac|ach|ai|am|an|ang|anh|ao|ap|at|au|ay|e|ec|em|en|eng|eo|ep|et|eu|i|ia|ich|iec|iem|ien|iep|iet|ieu|im|in|inh|ip|it|iu|" +
+  "o|oa|oac|oach|oai|oam|oan|oang|oanh|oao|oap|oat|oay|oc|oe|oen|oeo|oet|oi|om|on|ong|ooc|oong|op|ot|ou|" +
+  "u|ua|uan|uang|uat|uay|uc|ue|uech|uen|uenh|uet|ui|um|un|ung|uo|uoc|uoi|uom|uon|uong|uop|uot|uou|up|ut|uu|uy|uya|uych|uyen|uyet|uynh|uyt|uyu|" +
+  "y|yen|yet|yeu)";
+const VI_SYLLABLE = new RegExp(`^${ONSET}${RHYME}$`);
+
+/** Từ ASCII này ghép được thành âm tiết tiếng Việt không dấu (vd "cho", "theo", "nhanh"). */
+export function isVietnameseAsciiSyllable(word: string): boolean {
+  return VI_SYLLABLE.test(word.toLowerCase());
+}
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const KEEP_RE = new RegExp(
+  `(^|[^\\p{L}])(${[...VI_KEEP_PHRASES].sort((a, b) => b.length - a.length).map(escapeRe).join("|")})(?:s|es)?(?=$|[^\\p{L}])`,
+  "giu",
+);
+
+/** Bỏ cú pháp ICU (tên biến, plural / select, thẻ <b>) — chỉ giữ chữ hiển thị. */
+export function stripIcu(text: string): string {
+  return (
+    text
+      // địa chỉ web / tên miền / đường dẫn ví dụ
+      .replace(/https?:\/\/\S*/g, " ")
+      .replace(/\b[\w-]+(?:\.[\w-]+)*\.(?:vn|com|net|io|org|app)\b\S*/g, " ")
+      // đường dẫn trang trong app (vd /goals)
+      .replace(/(^|\s)\/[a-z][\w/-]*/g, "$1 ")
+      // thẻ rich text <b>…</b>
+      .replace(/<\/?[A-Za-z][\w-]*\s*\/?>/g, " ")
+      // {count, plural, …} / {kind, select, …} → giữ phần chữ trong các nhánh
+      .replace(/\{\s*\w+\s*,\s*(?:plural|select|selectordinal)\s*,/g, "{")
+      .replace(/(?:=\d+|\b(?:zero|one|two|few|many|other|true|false))\s*\{/g, "{")
+      // {name} / {n, number} / {d, date, short}
+      .replace(/\{\s*\w+\s*(?:,\s*\w+\s*(?:,\s*[^{}]*)?)?\}/g, " ")
+      .replace(/[{}#]/g, " ")
+  );
+}
+
+/** Các từ tiếng Anh còn trong 1 câu của bản VI (đã bỏ cụm giữ nguyên, mã, viết tắt). */
+export function englishWordsInVi(text: string): string[] {
+  const s = stripIcu(text).replace(KEEP_RE, "$1 ");
+  const out: string[] = [];
+  for (const token of s.split(/[^\p{L}\p{N}'’-]+/u)) {
+    for (const word of token.split(/[-'’]/)) {
+      if (word.length < 2) continue;
+      if (VI_CHARS.test(word) || /[^A-Za-z]/.test(word)) continue; // có dấu / số / ký tự khác → không phải từ tiếng Anh
+      if (/^[A-Z]{2,}s?$/.test(word)) continue; // mã / viết tắt: PIC, CUS, KPI, URLs
+      if (/^[A-Z][a-z]?[A-Z]/.test(word)) continue; // dạng mã hỗn hợp: PDFs, iOS
+      if (isVietnameseAsciiSyllable(word)) continue;
+      out.push(word);
+    }
+  }
+  return out;
+}
+
+export type MessageTree = { [k: string]: string | MessageTree };
+
+/** Duyệt cây message → các khoá có giá trị VI còn từ tiếng Anh. */
+export function findEnglishInVi(tree: MessageTree, prefix = ""): { key: string; value: string; words: string[] }[] {
+  const out: { key: string; value: string; words: string[] }[] = [];
+  for (const [k, v] of Object.entries(tree)) {
+    const key = prefix ? `${prefix}.${k}` : k;
+    if (typeof v === "string") {
+      const words = englishWordsInVi(v);
+      if (words.length) out.push({ key, value: v, words });
+    } else out.push(...findEnglishInVi(v, key));
+  }
+  return out;
+}

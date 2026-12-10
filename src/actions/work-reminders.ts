@@ -17,6 +17,8 @@ export interface WorkReminderView {
   /** ISO — panel hiện theo giờ VN. */
   remindAt: string;
   status: ReminderStatus;
+  /** Đã gửi và người nhận đã đọc Chuông — màn hình dựng nhãn theo ngôn ngữ người xem (OGS-73). */
+  read: boolean;
   label: string;
 }
 
@@ -40,6 +42,7 @@ export async function getWorkReminders(workItemId: string): Promise<WorkReminder
     recipientName: r.recipient.name,
     remindAt: r.remindAt.toISOString(),
     status: r.status,
+    read: r.notification?.read ?? false,
     label: reminderStatusLabel(r.status, r.notification?.read ?? false),
   }));
 }

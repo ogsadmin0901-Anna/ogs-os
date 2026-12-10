@@ -8,6 +8,7 @@ import type { MemoryVersionDetail, MemoryVersionItem } from "@/lib/corp-memory/t
 import { cn } from "@/lib/utils";
 import { MemoryMarkdown } from "./memory-markdown";
 import { FOCUS, formatWhen, MemoryDialog, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./memory-ui";
+import { useTranslations } from "next-intl";
 
 // Lịch sử 1 file: danh sách các lần lưu (mới nhất trước) → bấm xem bản đó → "Khôi phục bản này" (lưu thành bản mới). File tự nạp chỉ xem.
 
@@ -20,6 +21,7 @@ interface MemoryHistoryDialogProps {
 }
 
 export function MemoryHistoryDialog({ fileId, fileName, canRestore, onClose, onRestored }: MemoryHistoryDialogProps) {
+  const t = useTranslations("components.corpMemory.memoryHistoryDialog");
   const [versions, setVersions] = useState<MemoryVersionItem[] | null>(null);
   const [selected, setSelected] = useState<MemoryVersionDetail | null>(null);
   const [busy, setBusy] = useState(false);
@@ -29,19 +31,19 @@ export function MemoryHistoryDialog({ fileId, fileName, canRestore, onClose, onR
     listMemoryFileVersions(fileId)
       .then((rows) => alive && setVersions(rows))
       .catch((err) => {
-        toast.error(actionErrorMessage(err, "Không tải được lịch sử"));
+        toast.error(actionErrorMessage(err, t("khongTaiDuocLichSu")));
         if (alive) setVersions([]);
       });
     return () => {
       alive = false;
     };
-  }, [fileId]);
+  }, [fileId, t]);
 
   async function open(id: string) {
     try {
       setSelected(await getMemoryFileVersion(id));
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không mở được bản này"));
+      toast.error(actionErrorMessage(err, t("khongMoDuocBanNay")));
     }
   }
 
@@ -50,10 +52,10 @@ export function MemoryHistoryDialog({ fileId, fileName, canRestore, onClose, onR
     setBusy(true);
     try {
       await restoreMemoryFileVersion({ versionId: selected.id });
-      toast.success("Đã khôi phục — bản hiện tại vẫn còn trong lịch sử");
+      toast.success(t("daKhoiPhucBanHien"));
       onRestored();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không khôi phục được"));
+      toast.error(actionErrorMessage(err, t("khongKhoiPhucDuoc")));
       setBusy(false);
     }
   }
@@ -62,27 +64,27 @@ export function MemoryHistoryDialog({ fileId, fileName, canRestore, onClose, onR
 
   return (
     <MemoryDialog
-      title={`Lịch sử — ${fileName}`}
+      title={t("lichSu", { fileName })}
       size="xl"
       busy={busy}
       onClose={onClose}
       footer={
         <>
           <button type="button" className={SECONDARY_BUTTON} onClick={onClose} disabled={busy}>
-            Đóng
+            {t("dong")}
           </button>
           {canRestore && selected && selected.id !== latestId && (
             <button type="button" className={PRIMARY_BUTTON} onClick={restore} disabled={busy}>
-              {busy ? "Đang khôi phục…" : "Khôi phục bản này"}
+              {busy ? t("dangKhoiPhuc") : t("khoiPhucBanNay")}
             </button>
           )}
         </>
       }
     >
       {versions === null ? (
-        <p className="text-[13px] text-slate-500">Đang tải…</p>
+        <p className="text-[13px] text-slate-500">{t("dangTai")}</p>
       ) : versions.length === 0 ? (
-        <p className="text-[13px] text-slate-500">Chưa có lịch sử.</p>
+        <p className="text-[13px] text-slate-500">{t("chuaCoLichSu")}</p>
       ) : (
         <div className="grid gap-4 md:grid-cols-[240px_1fr]">
           <ol className="space-y-1 md:max-h-[60dvh] md:overflow-y-auto">
@@ -96,9 +98,9 @@ export function MemoryHistoryDialog({ fileId, fileName, canRestore, onClose, onR
                 >
                   <span className="block text-[12px] font-semibold text-slate-800">
                     {formatWhen(v.createdAt)}
-                    {i === 0 && <span className="ml-1.5 font-normal text-slate-500">· bản hiện tại</span>}
+                    {i === 0 && <span className="ml-1.5 font-normal text-slate-500">{t("banHienTai")}</span>}
                   </span>
-                  <span className="block text-[12px] text-slate-500">{v.createdByName ?? "Tự nạp"}</span>
+                  <span className="block text-[12px] text-slate-500">{v.createdByName ?? t("tuNap")}</span>
                   {v.note && <span className="mt-0.5 block truncate text-[12px] text-slate-600">{v.note}</span>}
                 </button>
               </li>
@@ -113,7 +115,7 @@ export function MemoryHistoryDialog({ fileId, fileName, canRestore, onClose, onR
                 <MemoryMarkdown content={selected.contentMd} />
               </>
             ) : (
-              <p className="text-[13px] text-slate-500">Chọn 1 lần lưu để xem nội dung lúc đó.</p>
+              <p className="text-[13px] text-slate-500">{t("chon1LanLuuDe")}</p>
             )}
           </div>
         </div>

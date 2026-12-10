@@ -31,9 +31,13 @@ export function shortPersonName(name: string | null | undefined): string {
   return words[words.length - 1] ?? "";
 }
 
+/** Ghép chữ cặp người làm + người phụ trách. Màn hình truyền bản theo ngôn ngữ (useAssigneePairTitle, OGS-73); mặc định = VI. */
+export type PairTitleLabel = (assignee: string, manager: string) => string;
+const VI_PAIR_TITLE: PairTitleLabel = (assignee, manager) => `Người làm: ${assignee} · Người phụ trách: ${manager}`;
+
 /** Chữ khi rê chuột lên cặp avatar: có người phụ trách → "Người làm: … · Người phụ trách: …"; không → tên PIC (như cũ). */
-export function assigneePairTitle(facts: ManagerBadgeFacts): string | undefined {
+export function assigneePairTitle(facts: ManagerBadgeFacts, label: PairTitleLabel = VI_PAIR_TITLE): string | undefined {
   const manager = managerBadge(facts);
   if (!manager) return facts.assignee?.name;
-  return `Người làm: ${facts.assignee?.name ?? ""} · Người phụ trách: ${manager.name}`;
+  return label(facts.assignee?.name ?? "", manager.name);
 }

@@ -3,13 +3,14 @@
 import { useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CustomSelect } from "@/components/custom-select";
-import { ct } from "@/lib/commerce/commerce-i18n";
+import { useCommerceT } from "@/components/commerce/commerce-locale";
 import type { AdsFilterOptions, CommerceFilter } from "@/lib/commerce/commerce-types";
 
 // Bộ lọc chung của Commerce (OGS-81 mục 7): Khách · PIC · Kỳ (tháng, mặc định tháng hiện tại) + "Hiện đã lưu trữ". Giữ trên URL
 // (?month=&customer=&pic=&archived=1) — máy chủ lọc, F5 / gửi link giữ nguyên bộ lọc.
 
 export function CommerceFilterBar({ filter, options, defaultMonth }: { filter: CommerceFilter; options: AdsFilterOptions; defaultMonth: string }) {
+  const { t: ct } = useCommerceT();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();

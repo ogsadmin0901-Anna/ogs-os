@@ -12,11 +12,14 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { PAYMENT_STATUS } from "@/lib/finance/finance-formulas";
 import { formatPercent, formatVnd, formatYmd, matchSearch } from "@/lib/finance/finance-format";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Mảnh giao diện dùng chung của Finance (OGS-69): định dạng tiền / ngày, chip trạng thái, hộp thoại (portal ra body), ô form,
 // thanh tìm + lọc, chạy action (toast + làm mới dữ liệu server).
 
 export { formatPercent, formatVnd, formatYmd, matchSearch };
+export { useFinValueLabels, type FinValueLabels } from "@/components/finance/fin-labels";
 
 const PAYMENT_TONE: Record<string, StatusTone> = {
   [PAYMENT_STATUS.PAID]: "green",
@@ -26,20 +29,43 @@ const PAYMENT_TONE: Record<string, StatusTone> = {
   [PAYMENT_STATUS.NO_INVOICE]: "gray",
 };
 
+/** Mã của trạng thái thanh toán (giá trị máy chủ trả là câu tiếng Việt — PAYMENT_STATUS) → khoá dịch common.paymentStatus. */
+const PAYMENT_CODE: Record<string, string> = Object.fromEntries(Object.entries(PAYMENT_STATUS).map(([code, value]) => [value, code]));
+
+/** Tên trạng thái thanh toán theo ngôn ngữ giao diện (OGS-73); giá trị lạ → giữ nguyên. */
+export function usePaymentStatusLabel(): (status: string) => string {
+  const t = useTranslations("common.paymentStatus");
+  return (status) => (PAYMENT_CODE[status] ? t(PAYMENT_CODE[status]) : status);
+}
+
 export function PaymentChip({ status }: { status: string }) {
-  return <StatusChip label={status} tone={PAYMENT_TONE[status] ?? "gray"} />;
+  const label = usePaymentStatusLabel();
+  return <StatusChip label={label(status)} tone={PAYMENT_TONE[status] ?? "gray"} />;
+}
+
+/** Định dạng tiền / ngày của Finance theo ngôn ngữ giao diện (OGS-73). */
+export interface FinFmt {
+  vnd: (n: number | null | undefined) => string;
+  ymd: (ymd: string | null | undefined) => string;
+}
+
+export function useFinFmt(): FinFmt {
+  const locale = useAppLocale();
+  return { vnd: (n) => formatVnd(n, locale), ymd: (v) => formatYmd(v, locale) };
 }
 
 /** Cost Center của khoản chi; thiếu (dữ liệu giả / import — OGS-85) → chip vàng "Thiếu CC". */
 export function CostCenterChip({ code }: { code: string | null }) {
-  return code ? <StatusChip label={code} tone="gray" /> : <StatusChip label="Thiếu CC" tone="yellow" />;
+  const t = useTranslations("components.finance.financeUi");
+  return code ? <StatusChip label={code} tone="gray" /> : <StatusChip label={t("thieuCc")} tone="yellow" />;
 }
 
 /** Giá trị lọc "Thiếu Cost Center" ở tab Khoản chi. */
 export const NO_COST_CENTER = "__none";
 
 export function UnverifiedChip() {
-  return <StatusChip label="Chưa xác minh" tone="yellow" />;
+  const t = useTranslations("components.finance.financeUi");
+  return <StatusChip label={t("chuaXacMinh")} tone="yellow" />;
 }
 
 export const BTN_GHOST =
@@ -66,6 +92,7 @@ export function FinModal({
   footer: ReactNode;
   width?: number;
 }) {
+  const t = useTranslations("components.finance.financeUi");
   const titleId = useId();
   const panelRef = useFocusTrap<HTMLDivElement>({ active: open });
   useEffect(() => {
@@ -96,7 +123,7 @@ export function FinModal({
             type="button"
             onClick={onClose}
             disabled={busy}
-            aria-label="Đóng"
+            aria-label={t("dong")}
             className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-40"
           >
             <X className="size-4" />
@@ -111,14 +138,16 @@ export function FinModal({
 }
 
 /** Nút Hủy + Lưu ở chân hộp thoại. */
-export function ModalFooter({ busy, onClose, onSave, saveLabel = "Lưu" }: { busy: boolean; onClose: () => void; onSave: () => void; saveLabel?: string }) {
+export function ModalFooter({ busy, onClose, onSave, saveLabel: saveLabelProp }: { busy: boolean; onClose: () => void; onSave: () => void; saveLabel?: string }) {
+  const t = useTranslations("components.finance.financeUi");
+  const saveLabel = saveLabelProp ?? t("luu");
   return (
     <>
       <button type="button" onClick={onClose} disabled={busy} className={BTN_GHOST}>
-        Hủy
+        {t("huy")}
       </button>
       <button type="button" onClick={onSave} disabled={busy} className={OS_ACTION_CLASS}>
-        {busy ? "Đang lưu…" : saveLabel}
+        {busy ? t("dangLuu") : saveLabel}
       </button>
     </>
   );
@@ -160,6 +189,8 @@ export function TextAreaField({ label, value, onChange, className }: { label: st
 
 /** Ô tiền VND: gõ số, hiện dấu chấm phân cách nghìn. Rỗng → null. */
 export function MoneyField({ label, value, onChange, className }: { label: string; value: number | null; onChange: (v: number | null) => void; className?: string }) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.finance.financeUi");
   const id = useId();
   return (
     <FormField label={label} htmlFor={id} className={className}>
@@ -167,14 +198,14 @@ export function MoneyField({ label, value, onChange, className }: { label: strin
         <input
           id={id}
           inputMode="numeric"
-          value={value === null ? "" : formatVnd(value)}
+          value={value === null ? "" : formatVnd(value, locale)}
           onChange={(e) => {
             const digits = e.target.value.replace(/\D/g, "").slice(0, 16);
             onChange(digits ? Number(digits) : null);
           }}
           className={cn(OS_INPUT_CLASS, "pr-7 text-right tabular-nums")}
         />
-        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">đ</span>
+        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">{t("d")}</span>
       </div>
     </FormField>
   );
@@ -211,7 +242,7 @@ export function SelectField({
   value,
   onChange,
   options,
-  placeholder = "Chọn…",
+  placeholder: placeholderProp,
   className,
   allowEmpty,
 }: {
@@ -224,11 +255,13 @@ export function SelectField({
   /** Thêm lựa chọn "— Không chọn —". */
   allowEmpty?: boolean;
 }) {
+  const t = useTranslations("components.finance.financeUi");
+  const placeholder = placeholderProp ?? t("chon");
   const id = useId();
-  const opts = allowEmpty ? [{ value: "", label: "— Không chọn —" }, ...options] : [...options];
+  const opts = allowEmpty ? [{ value: "", label: t("khongChon") }, ...options] : [...options];
   return (
     <FormField label={label} htmlFor={id} className={className}>
-      <CustomSelect id={id} size="sm" value={value} onChange={onChange} options={opts} placeholder={placeholder} emptyText="Không có lựa chọn" />
+      <CustomSelect id={id} size="sm" value={value} onChange={onChange} options={opts} placeholder={placeholder} emptyText={t("khongCoLuaChon")} />
     </FormField>
   );
 }
@@ -264,10 +297,11 @@ export function ListToolbar({
   filterOptions?: readonly CustomSelectOption[];
   action?: ReactNode;
 }) {
+  const t = useTranslations("components.finance.financeUi");
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2">
       <label className="relative min-w-[200px] flex-1 sm:max-w-xs">
-        <span className="sr-only">Tìm</span>
+        <span className="sr-only">{t("tim")}</span>
         <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
         <input value={search} onChange={(e) => onSearch(e.target.value)} placeholder={searchPlaceholder} className={cn(OS_INPUT_CLASS, "pl-8")} />
       </label>
@@ -278,7 +312,7 @@ export function ListToolbar({
           allValue=""
           value={filter ?? ""}
           onChange={onFilter}
-          options={[{ value: "", label: "Tất cả" }, ...filterOptions]}
+          options={[{ value: "", label: t("tatCa") }, ...filterOptions]}
           aria-label={filterLabel}
         />
       )}
@@ -291,6 +325,7 @@ export function ListToolbar({
 
 /** Chạy action ghi: báo lỗi bằng toast (câu của server), xong thì làm mới dữ liệu trang. */
 export function useFinanceAction() {
+  const t = useTranslations("components.finance.financeUi");
   const router = useRouter();
   const [busy, startTransition] = useTransition();
   const [running, setRunning] = useState(false);
@@ -303,7 +338,7 @@ export function useFinanceAction() {
       startTransition(() => router.refresh());
       return result;
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không lưu được, thử lại"));
+      toast.error(actionErrorMessage(err, t("khongLuuDuocThuLai")));
       return null;
     } finally {
       setRunning(false);
@@ -327,10 +362,11 @@ export function InfoGrid({ items }: { items: readonly { label: string; value: Re
 }
 
 export function DocLink({ url }: { url: string | null }) {
+  const t = useTranslations("components.finance.financeUi");
   if (!url) return <span className="text-slate-400">—</span>;
   return (
     <a href={url} target="_blank" rel="noopener noreferrer" className="text-[#377301] underline underline-offset-2 hover:text-[#1E3A2B]">
-      Mở chứng từ
+      {t("moChungTu")}
     </a>
   );
 }

@@ -4,6 +4,8 @@ import { CustomSelect } from "@/components/custom-select";
 import { flattenTree, type MemoryTreeNode } from "@/lib/corp-memory/model";
 import { cn } from "@/lib/utils";
 import { FOCUS, FolderIcon } from "./memory-ui";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Cây thư mục (máy tính: cột trái, mở / thu gọn, đếm file cả cây con) và ô chọn thư mục (điện thoại: cây thu thành danh sách thụt lề).
 
@@ -15,9 +17,10 @@ interface MemoryTreeProps {
   onSelect: (id: string) => void;
 }
 
-const KIND_HINT: Readonly<Record<string, string>> = { product: "Sản phẩm", project: "Dự án" };
+const KIND_HINT = (t: Translate): Readonly<Record<string, string>> => ({ product: t("sanPham"), project: t("duAn") });
 
 function TreeRow({ node, selectedId, expanded, onToggle, onSelect }: MemoryTreeProps & { node: MemoryTreeNode }) {
+  const t = useTranslations("components.corpMemory.memoryTree");
   const open = expanded.has(node.id);
   const selected = node.id === selectedId;
   const hasChildren = node.children.length > 0;
@@ -30,7 +33,7 @@ function TreeRow({ node, selectedId, expanded, onToggle, onSelect }: MemoryTreeP
         <button
           type="button"
           onClick={() => onToggle(node.id)}
-          aria-label={open ? `Thu gọn ${node.name}` : `Mở ${node.name}`}
+          aria-label={open ? t("thuGon", { name: node.name }) : t("mo", { name: node.name })}
           tabIndex={hasChildren ? 0 : -1}
           className={cn("flex h-7 w-6 shrink-0 items-center justify-center rounded text-slate-400 hover:text-slate-700", FOCUS, !hasChildren && "invisible")}
         >
@@ -41,7 +44,7 @@ function TreeRow({ node, selectedId, expanded, onToggle, onSelect }: MemoryTreeP
         <button
           type="button"
           onClick={() => onSelect(node.id)}
-          title={KIND_HINT[node.kind] ? `${KIND_HINT[node.kind]}: ${node.name}` : node.name}
+          title={KIND_HINT(t)[node.kind] ? `${KIND_HINT(t)[node.kind]}: ${node.name}` : node.name}
           className={cn("flex min-w-0 flex-1 items-center gap-1.5 rounded py-1.5 pl-0.5 text-left text-[13px]", FOCUS, selected ? "font-semibold text-blue-700" : "text-slate-700")}
         >
           <FolderIcon className={cn("shrink-0", node.kind === "product" ? "text-amber-500" : node.kind === "project" ? "text-emerald-600" : selected ? "text-blue-600" : "text-slate-400")} />
@@ -61,8 +64,9 @@ function TreeRow({ node, selectedId, expanded, onToggle, onSelect }: MemoryTreeP
 }
 
 export function MemoryTree(props: MemoryTreeProps) {
+  const t = useTranslations("components.corpMemory.memoryTree");
   return (
-    <ul role="tree" aria-label="Thư mục bộ nhớ" className="space-y-px">
+    <ul role="tree" aria-label={t("thuMucBoNho")} className="space-y-px">
       {props.tree.map((node) => (
         <TreeRow key={node.id} node={node} {...props} />
       ))}
@@ -72,6 +76,7 @@ export function MemoryTree(props: MemoryTreeProps) {
 
 /** Điện thoại: chọn thư mục bằng ô chọn (thụt lề theo cấp, có số file). */
 export function MemoryFolderSelect({ tree, selectedId, onSelect }: Pick<MemoryTreeProps, "tree" | "selectedId" | "onSelect">) {
+  const t = useTranslations("components.corpMemory.memoryTree");
   const options = flattenTree(tree).map((n) => ({ value: n.id, label: n.totalCount > 0 ? `${n.name} (${n.totalCount})` : n.name, depth: n.depth }));
-  return <CustomSelect value={selectedId ?? ""} onChange={onSelect} options={options} placeholder="Chọn thư mục" aria-label="Thư mục" />;
+  return <CustomSelect value={selectedId ?? ""} onChange={onSelect} options={options} placeholder={t("chonThuMuc")} aria-label={t("thuMuc")} />;
 }

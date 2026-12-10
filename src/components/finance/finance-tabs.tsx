@@ -5,14 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { BizLanguageSwitch } from "@/components/ceo/biz-locale";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { OS_ACTION_CLASS, OS_INPUT_CLASS, OsTable, SectionCard, StatusChip, type OsColumn } from "@/components/os/os-ui";
 import { deleteFinExpense } from "@/actions/finance-expenses";
 import { deleteFinBankTransaction } from "@/actions/finance-bank";
 import { deleteFinVendor } from "@/actions/finance-vendors";
 import { lockFinPeriod, unlockFinPeriod } from "@/actions/finance-periods";
-import { BANK_DIRECTION_LABEL, CONTRACT_KIND_LABEL, CONTRACT_STATUSES, type BankDirection, type ContractKind } from "@/lib/finance/finance-catalog";
+import { CONTRACT_STATUSES, type BankDirection, type ContractKind } from "@/lib/finance/finance-catalog";
 import { PAYMENT_STATUS } from "@/lib/finance/finance-formulas";
 import { monthLabel, normalizeUnlockReason, UNLOCK_REASON_MAX } from "@/lib/finance/period-lock";
 import { finMessages, fmt, type FinLocale } from "@/lib/finance/pnl-i18n";
@@ -27,17 +26,19 @@ import {
   ListToolbar,
   NO_COST_CENTER,
   PaymentChip,
-  formatVnd,
-  formatYmd,
   matchSearch,
   useFinanceAction,
+  useFinFmt,
+  useFinValueLabels,
+  usePaymentStatusLabel,
+  type FinFmt,
 } from "@/components/finance/finance-ui";
+import { useTranslations } from "next-intl";
 
 // 6 tab của /finance (OGS-69): bảng OsTable + tìm theo mã / tên + lọc theo trạng thái chính + nút Thêm (chỉ finance.manage).
 // Bảng trống → "Chưa có …" + nút Thêm; đang lọc mà rỗng → "Không có kết quả" + Xóa bộ lọc. Lỗi tải: trang (page.tsx) hiện Thử lại.
 
-const money = (n: number) => <span className="tabular-nums">{formatVnd(n)}</span>;
-const PAYMENT_FILTER = Object.values(PAYMENT_STATUS).map((v) => ({ value: v, label: v }));
+const money = (f: FinFmt, n: number) => <span className="tabular-nums">{f.vnd(n)}</span>;
 
 function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -86,10 +87,11 @@ function ListFrame<T>({
   setFilter?: (v: string) => void;
   filterOptions?: readonly { value: string; label: string }[];
 }) {
+  const tr = useTranslations("components.finance.financeTabs");
   const add = onAdd ? <AddButton label={addLabel} onClick={onAdd} /> : null;
   if (rows.length === 0) return <ScreenEmpty title={emptyTitle} hint={emptyHint} action={add ?? undefined} />;
   return (
-    <SectionCard title={title} subtitle={`${filtered.length} / ${rows.length} dòng`}>
+    <SectionCard title={title} subtitle={tr("dong", { length: filtered.length, length2: rows.length })}>
       <ListToolbar
         search={search}
         onSearch={setSearch}
@@ -108,7 +110,7 @@ function ListFrame<T>({
           }}
         />
       ) : (
-        <OsTable columns={columns} rows={filtered} rowKey={rowKey} openHref={openHref} mobileOpenLabel="Mở →" />
+        <OsTable columns={columns} rows={filtered} rowKey={rowKey} openHref={openHref} mobileOpenLabel={tr("mo")} />
       )}
     </SectionCard>
   );
@@ -116,28 +118,29 @@ function ListFrame<T>({
 
 /** Nút Sửa / Xóa trên dòng + hộp xác nhận xóa. */
 function RowActions({ onEdit, onDelete, label }: { onEdit: () => void; onDelete: () => Promise<unknown>; label: string }) {
+  const tr = useTranslations("components.finance.financeTabs");
   const [confirming, setConfirming] = useState(false);
   const { run, busy } = useFinanceAction();
   return (
     <div className="flex justify-end gap-1">
       <button type="button" onClick={onEdit} className={BTN_GHOST}>
-        Sửa
+        {tr("sua")}
       </button>
       <button type="button" onClick={() => setConfirming(true)} className={BTN_DANGER}>
-        Xóa
+        {tr("xoa")}
       </button>
       <ConfirmDialog
         open={confirming}
-        title={`Xóa ${label}?`}
-        description="Không hoàn tác được."
-        confirmLabel="Xóa"
-        cancelLabel="Hủy"
+        title={tr("xoa2", { label })}
+        description={tr("khongHoanTacDuoc")}
+        confirmLabel={tr("xoa")}
+        cancelLabel={tr("huy")}
         variant="danger"
         busy={busy}
-        busyLabel="Đang xóa…"
+        busyLabel={tr("dangXoa")}
         onCancel={() => setConfirming(false)}
         onConfirm={async () => {
-          await run(onDelete, `Đã xóa ${label}`);
+          await run(onDelete, tr("daXoa", { label }));
           setConfirming(false);
         }}
       />
@@ -150,28 +153,32 @@ type Editing<T> = { row: T | null } | null;
 // ---------- Hợp đồng ----------
 
 export function ContractsTab({ rows, options, canManage }: { rows: ContractRow[]; options: FinanceOptions | null; canManage: boolean }) {
+  const tr = useTranslations("components.finance.financeTabs");
+  const f = useFinFmt();
+  const tlContractKind = useTranslations("common.contractKind");
+  const vl = useFinValueLabels();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
   const [editing, setEditing] = useState<Editing<ContractRow>>(null);
   const filtered = rows.filter((r) => (!filter || r.status === filter) && matchSearch(search, r.code, r.title, r.project?.code, r.project?.name));
   const columns: OsColumn<ContractRow>[] = [
-    { key: "code", header: "Mã", mobile: "title", cell: (r) => <Link href={`/finance/contracts/${r.id}`} className="font-semibold text-[#1E3A2B] hover:underline">{r.code}</Link>, mobileCell: (r) => r.code },
-    { key: "project", header: "Dự án (PRJ)", cell: (r) => (r.project ? <span title={r.project.name}>{r.project.code ?? r.project.name}</span> : "—") },
-    { key: "title", header: "Tên", cell: (r) => <span className="line-clamp-2">{r.title}</span> },
-    { key: "kind", header: "Loại", cell: (r) => (r.kind === "ANNEX" ? `Phụ lục của ${r.parentCode ?? "—"}` : CONTRACT_KIND_LABEL[r.kind as ContractKind] ?? r.kind) },
-    { key: "status", header: "Status", cell: (r) => <StatusChip label={r.status} tone="blue" /> },
-    { key: "gross", header: "Giá trị gồm VAT", className: "text-right", cell: (r) => money(r.gross) },
-    { key: "outstanding", header: "Outstanding", className: "text-right", cell: (r) => money(r.outstanding) },
-    { key: "pay", header: "Payment Status", mobile: "status", cell: (r) => <PaymentChip status={r.paymentStatus} /> },
-    { key: "overdue", header: "Days Overdue", className: "text-right", cell: (r) => (r.daysOverdue > 0 ? <span className="font-semibold text-red-600">{r.daysOverdue}</span> : "0") },
+    { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <Link href={`/finance/contracts/${r.id}`} className="font-semibold text-[#1E3A2B] hover:underline">{r.code}</Link>, mobileCell: (r) => r.code },
+    { key: "project", header: tr("duAnPRJ"), cell: (r) => (r.project ? <span title={r.project.name}>{r.project.code ?? r.project.name}</span> : "—") },
+    { key: "title", header: tr("ten"), cell: (r) => <span className="line-clamp-2">{r.title}</span> },
+    { key: "kind", header: tr("loai"), cell: (r) => (r.kind === "ANNEX" ? tr("phuLucCua", { value: r.parentCode ?? "—" }) : tlContractKind(r.kind as ContractKind)) },
+    { key: "status", header: tr("status"), cell: (r) => <StatusChip label={vl.contractStatus(r.status)} tone="blue" /> },
+    { key: "gross", header: tr("giaTriGomVAT"), className: "text-right", cell: (r) => money(f, r.gross) },
+    { key: "outstanding", header: tr("outstanding"), className: "text-right", cell: (r) => money(f, r.outstanding) },
+    { key: "pay", header: tr("paymentStatus"), mobile: "status", cell: (r) => <PaymentChip status={r.paymentStatus} /> },
+    { key: "overdue", header: tr("daysOverdue"), className: "text-right", cell: (r) => (r.daysOverdue > 0 ? <span className="font-semibold text-red-600">{r.daysOverdue}</span> : "0") },
   ];
   return (
     <>
       <ListFrame
-        title="Hợp đồng & Phụ lục"
-        emptyTitle="Chưa có hợp đồng"
-        emptyHint="Thêm hợp đồng đầu tiên và chọn dự án (PRJ) của hợp đồng."
-        addLabel="Thêm"
+        title={tr("hopDongPhuLuc")}
+        emptyTitle={tr("chuaCoHopDong")}
+        emptyHint={tr("themHopDongDauTien")}
+        addLabel={tr("them")}
         onAdd={canManage && options ? () => setEditing({ row: null }) : null}
         rows={rows}
         filtered={filtered}
@@ -180,11 +187,11 @@ export function ContractsTab({ rows, options, canManage }: { rows: ContractRow[]
         openHref={(r) => `/finance/contracts/${r.id}`}
         search={search}
         setSearch={setSearch}
-        searchPlaceholder="Tìm mã CON, tên, dự án…"
-        filterLabel="Status"
+        searchPlaceholder={tr("timMaCONTenDu")}
+        filterLabel={tr("status")}
         filter={filter}
         setFilter={setFilter}
-        filterOptions={CONTRACT_STATUSES.map((s) => ({ value: s, label: s }))}
+        filterOptions={CONTRACT_STATUSES.map((s) => ({ value: s, label: vl.contractStatus(s) }))}
       />
       {editing && options && <ContractFormDialog open initial={editing.row} options={options} onClose={() => setEditing(null)} />}
     </>
@@ -194,27 +201,30 @@ export function ContractsTab({ rows, options, canManage }: { rows: ContractRow[]
 // ---------- Hóa đơn ----------
 
 export function InvoicesTab({ rows, options, canManage }: { rows: InvoiceRow[]; options: FinanceOptions | null; canManage: boolean }) {
+  const tr = useTranslations("components.finance.financeTabs");
+  const f = useFinFmt();
+  const paymentLabel = usePaymentStatusLabel();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
   const [adding, setAdding] = useState(false);
   const filtered = rows.filter((r) => (!filter || r.paymentStatus === filter) && matchSearch(search, r.code, r.contractCode, r.contractTitle, r.invoiceNo));
   const columns: OsColumn<InvoiceRow>[] = [
-    { key: "code", header: "Mã", mobile: "title", cell: (r) => <Link href={`/finance/invoices/${r.id}`} className="font-semibold text-[#1E3A2B] hover:underline">{r.code}</Link>, mobileCell: (r) => r.code },
+    { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <Link href={`/finance/invoices/${r.id}`} className="font-semibold text-[#1E3A2B] hover:underline">{r.code}</Link>, mobileCell: (r) => r.code },
     { key: "con", header: "CON", cell: (r) => <Link href={`/finance/contracts/${r.contractId}`} className="hover:underline" title={r.contractTitle}>{r.contractCode}</Link>, mobileCell: (r) => r.contractCode },
-    { key: "issue", header: "Ngày", cell: (r) => formatYmd(r.issueDate) },
-    { key: "due", header: "Hạn", cell: (r) => formatYmd(r.dueDate) },
-    { key: "gross", header: "Gồm VAT", className: "text-right", cell: (r) => money(r.gross) },
-    { key: "received", header: "Đã về OGS", className: "text-right", cell: (r) => money(r.received) },
-    { key: "outstanding", header: "Outstanding", className: "text-right", cell: (r) => money(r.outstanding) },
-    { key: "pay", header: "Payment Status", mobile: "status", cell: (r) => <PaymentChip status={r.paymentStatus} /> },
+    { key: "issue", header: tr("ngay"), cell: (r) => f.ymd(r.issueDate) },
+    { key: "due", header: tr("han"), cell: (r) => f.ymd(r.dueDate) },
+    { key: "gross", header: tr("gomVAT"), className: "text-right", cell: (r) => money(f, r.gross) },
+    { key: "received", header: tr("daVeOGS"), className: "text-right", cell: (r) => money(f, r.received) },
+    { key: "outstanding", header: tr("outstanding"), className: "text-right", cell: (r) => money(f, r.outstanding) },
+    { key: "pay", header: tr("paymentStatus"), mobile: "status", cell: (r) => <PaymentChip status={r.paymentStatus} /> },
   ];
   return (
     <>
       <ListFrame
-        title="Hóa đơn"
-        emptyTitle="Chưa có hóa đơn"
-        emptyHint="Mỗi hóa đơn gắn đúng 1 hợp đồng."
-        addLabel="Thêm"
+        title={tr("hoaDon")}
+        emptyTitle={tr("chuaCoHoaDon")}
+        emptyHint={tr("moiHoaDonGanDung")}
+        addLabel={tr("them")}
         onAdd={canManage && options ? () => setAdding(true) : null}
         rows={rows}
         filtered={filtered}
@@ -223,11 +233,11 @@ export function InvoicesTab({ rows, options, canManage }: { rows: InvoiceRow[]; 
         openHref={(r) => `/finance/invoices/${r.id}`}
         search={search}
         setSearch={setSearch}
-        searchPlaceholder="Tìm mã INV, CON, số hóa đơn…"
-        filterLabel="Payment Status"
+        searchPlaceholder={tr("timMaINVCONSo")}
+        filterLabel={tr("paymentStatus")}
         filter={filter}
         setFilter={setFilter}
-        filterOptions={PAYMENT_FILTER.filter((o) => o.value !== PAYMENT_STATUS.NO_INVOICE)}
+        filterOptions={Object.values(PAYMENT_STATUS).filter((v) => v !== PAYMENT_STATUS.NO_INVOICE).map((v) => ({ value: v, label: paymentLabel(v) }))}
       />
       {adding && options && <InvoiceFormDialog open initial={null} options={options} onClose={() => setAdding(false)} />}
     </>
@@ -241,13 +251,15 @@ export function InvoicesTab({ rows, options, canManage }: { rows: InvoiceRow[]; 
  * Đóng form → bỏ ?edit= khỏi URL.
  */
 export function ExpensesTab({ rows, options, canManage, editId }: { rows: ExpenseRow[]; options: FinanceOptions | null; canManage: boolean; editId?: string | null }) {
+  const tr = useTranslations("components.finance.financeTabs");
+  const f = useFinFmt();
   const router = useRouter();
   const [search, setSearch] = useState("");
   const editRow = editId && canManage && options ? (rows.find((r) => r.id === editId) ?? null) : null;
   const [filter, setFilter] = useState(editRow && !editRow.costCenterCode ? NO_COST_CENTER : "");
   const [editing, setEditing] = useState<Editing<ExpenseRow>>(editRow ? { row: editRow } : null);
   const codes = [...new Set(rows.map((r) => r.costCenterCode).filter((c): c is string => !!c))].sort().map((c) => ({ value: c, label: c }));
-  const costCenters = rows.some((r) => !r.costCenterCode) ? [...codes, { value: NO_COST_CENTER, label: "Thiếu CC" }] : codes;
+  const costCenters = rows.some((r) => !r.costCenterCode) ? [...codes, { value: NO_COST_CENTER, label: tr("thieuCC") }] : codes;
   const ccMatches = (r: ExpenseRow) => !filter || (filter === NO_COST_CENTER ? !r.costCenterCode : r.costCenterCode === filter);
   const filtered = rows.filter((r) => ccMatches(r) && matchSearch(search, r.code, r.description, r.vendorName, r.contractCode));
   const closeEditor = () => {
@@ -255,26 +267,26 @@ export function ExpensesTab({ rows, options, canManage, editId }: { rows: Expens
     if (editId) router.replace("/finance?tab=expenses", { scroll: false });
   };
   const columns: OsColumn<ExpenseRow>[] = [
-    { key: "code", header: "Mã", mobile: "title", cell: (r) => <span className="font-semibold text-[#1E3A2B]">{r.code}</span> },
-    { key: "date", header: "Ngày", cell: (r) => formatYmd(r.date) },
-    { key: "vendor", header: "Nhà cung cấp", cell: (r) => r.vendorName ?? "—" },
-    { key: "desc", header: "Nội dung", cell: (r) => <span className="line-clamp-2">{r.description || "—"}</span> },
-    { key: "cc", header: "Cost Center", mobile: "status", cell: (r) => <CostCenterChip code={r.costCenterCode} /> },
+    { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <span className="font-semibold text-[#1E3A2B]">{r.code}</span> },
+    { key: "date", header: tr("ngay"), cell: (r) => f.ymd(r.date) },
+    { key: "vendor", header: tr("nhaCungCap"), cell: (r) => r.vendorName ?? "—" },
+    { key: "desc", header: tr("noiDung"), cell: (r) => <span className="line-clamp-2">{r.description || "—"}</span> },
+    { key: "cc", header: tr("costCenter"), mobile: "status", cell: (r) => <CostCenterChip code={r.costCenterCode} /> },
     { key: "con", header: "CON", cell: (r) => (r.contractId ? <Link href={`/finance/contracts/${r.contractId}`} className="hover:underline">{r.contractCode}</Link> : "—"), mobileCell: (r) => r.contractCode ?? "—" },
-    { key: "ex", header: "Trước VAT", className: "text-right", cell: (r) => money(r.amountExVat) },
-    { key: "gross", header: "Gồm VAT", className: "text-right", cell: (r) => money(r.gross) },
+    { key: "ex", header: tr("truocVAT"), className: "text-right", cell: (r) => money(f, r.amountExVat) },
+    { key: "gross", header: tr("gomVAT"), className: "text-right", cell: (r) => money(f, r.gross) },
     { key: "bnk", header: "BNK", cell: (r) => r.bankCode ?? "—" },
     ...(canManage && options
-      ? [{ key: "act", header: "Thao tác", mobile: "meta" as const, cell: (r: ExpenseRow) => <RowActions label={r.code} onEdit={() => setEditing({ row: r })} onDelete={() => deleteFinExpense(r.id)} /> }]
+      ? [{ key: "act", header: tr("thaoTac"), mobile: "meta" as const, cell: (r: ExpenseRow) => <RowActions label={r.code} onEdit={() => setEditing({ row: r })} onDelete={() => deleteFinExpense(r.id)} /> }]
       : []),
   ];
   return (
     <>
       <ListFrame
-        title="Khoản chi"
-        emptyTitle="Chưa có khoản chi"
-        emptyHint="Khoản chi gắn hợp đồng được tính vào COGS của hợp đồng đó."
-        addLabel="Thêm"
+        title={tr("khoanChi")}
+        emptyTitle={tr("chuaCoKhoanChi")}
+        emptyHint={tr("khoanChiGanHopDong")}
+        addLabel={tr("them")}
         onAdd={canManage && options ? () => setEditing({ row: null }) : null}
         rows={rows}
         filtered={filtered}
@@ -282,8 +294,8 @@ export function ExpensesTab({ rows, options, canManage, editId }: { rows: Expens
         rowKey={(r) => r.id}
         search={search}
         setSearch={setSearch}
-        searchPlaceholder="Tìm mã EXP, nội dung, nhà cung cấp…"
-        filterLabel="Cost Center"
+        searchPlaceholder={tr("timMaEXPNoiDung")}
+        filterLabel={tr("costCenter")}
         filter={filter}
         setFilter={setFilter}
         filterOptions={costCenters}
@@ -296,34 +308,37 @@ export function ExpensesTab({ rows, options, canManage, editId }: { rows: Expens
 // ---------- Giao dịch NH ----------
 
 export function BankTab({ rows, canManage }: { rows: BankRow[]; canManage: boolean }) {
+  const tr = useTranslations("components.finance.financeTabs");
+  const f = useFinFmt();
+  const tlBankDirection = useTranslations("common.bankDirection");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
   const [editing, setEditing] = useState<Editing<BankRow>>(null);
   const filtered = rows.filter((r) => (!filter || r.direction === filter) && matchSearch(search, r.code, r.counterparty, r.content, r.reference, r.account));
   const columns: OsColumn<BankRow>[] = [
-    { key: "code", header: "Mã", mobile: "title", cell: (r) => <span className="font-semibold text-[#1E3A2B]">{r.code}</span> },
-    { key: "date", header: "Ngày", cell: (r) => formatYmd(r.date) },
+    { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <span className="font-semibold text-[#1E3A2B]">{r.code}</span> },
+    { key: "date", header: tr("ngay"), cell: (r) => f.ymd(r.date) },
     {
       key: "dir",
-      header: "Chiều",
+      header: tr("chieu"),
       mobile: "status",
-      cell: (r) => <StatusChip label={BANK_DIRECTION_LABEL[r.direction as BankDirection] ?? r.direction} tone={r.direction === "IN" ? "green" : "yellow"} />,
+      cell: (r) => <StatusChip label={tlBankDirection(r.direction as BankDirection)} tone={r.direction === "IN" ? "green" : "yellow"} />,
     },
-    { key: "amount", header: "Số tiền", className: "text-right", cell: (r) => money(r.amount) },
-    { key: "linked", header: "Đã nối chặng thu", className: "text-right", cell: (r) => (r.direction === "IN" ? money(r.legAmount) : "—") },
-    { key: "cp", header: "Đối tác giao dịch", cell: (r) => r.counterparty ?? "—" },
-    { key: "content", header: "Nội dung", cell: (r) => <span className="line-clamp-2">{r.content ?? "—"}</span> },
+    { key: "amount", header: tr("soTien"), className: "text-right", cell: (r) => money(f, r.amount) },
+    { key: "linked", header: tr("daNoiChangThu"), className: "text-right", cell: (r) => (r.direction === "IN" ? money(f, r.legAmount) : "—") },
+    { key: "cp", header: tr("doiTacGiaoDich"), cell: (r) => r.counterparty ?? "—" },
+    { key: "content", header: tr("noiDung"), cell: (r) => <span className="line-clamp-2">{r.content ?? "—"}</span> },
     ...(canManage
-      ? [{ key: "act", header: "Thao tác", mobile: "meta" as const, cell: (r: BankRow) => <RowActions label={r.code} onEdit={() => setEditing({ row: r })} onDelete={() => deleteFinBankTransaction(r.id)} /> }]
+      ? [{ key: "act", header: tr("thaoTac"), mobile: "meta" as const, cell: (r: BankRow) => <RowActions label={r.code} onEdit={() => setEditing({ row: r })} onDelete={() => deleteFinBankTransaction(r.id)} /> }]
       : []),
   ];
   return (
     <>
       <ListFrame
-        title="Giao dịch ngân hàng"
-        emptyTitle="Chưa có giao dịch ngân hàng"
-        emptyHint="Tạo giao dịch khi tiền vào / ra tài khoản, rồi nối với chặng thu hoặc khoản chi."
-        addLabel="Thêm"
+        title={tr("giaoDichNganHang")}
+        emptyTitle={tr("chuaCoGiaoDichNgan")}
+        emptyHint={tr("taoGiaoDichKhiTien")}
+        addLabel={tr("them")}
         onAdd={canManage ? () => setEditing({ row: null }) : null}
         rows={rows}
         filtered={filtered}
@@ -331,13 +346,13 @@ export function BankTab({ rows, canManage }: { rows: BankRow[]; canManage: boole
         rowKey={(r) => r.id}
         search={search}
         setSearch={setSearch}
-        searchPlaceholder="Tìm mã BNK, đối tác, nội dung…"
-        filterLabel="Chiều"
+        searchPlaceholder={tr("timMaBNKDoiTac")}
+        filterLabel={tr("chieu")}
         filter={filter}
         setFilter={setFilter}
         filterOptions={[
-          { value: "IN", label: "Vào" },
-          { value: "OUT", label: "Ra" },
+          { value: "IN", label: tr("vao") },
+          { value: "OUT", label: tr("ra") },
         ]}
       />
       {editing && <BankFormDialog open initial={editing.row} onClose={() => setEditing(null)} />}
@@ -348,28 +363,29 @@ export function BankTab({ rows, canManage }: { rows: BankRow[]; canManage: boole
 // ---------- Nhà cung cấp ----------
 
 export function VendorsTab({ rows, canManage }: { rows: VendorRow[]; canManage: boolean }) {
+  const tr = useTranslations("components.finance.financeTabs");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
   const [editing, setEditing] = useState<Editing<VendorRow>>(null);
   const filtered = rows.filter((r) => (!filter || (filter === "1") === r.active) && matchSearch(search, r.code, r.name, r.taxCode, r.contactName));
   const columns: OsColumn<VendorRow>[] = [
-    { key: "code", header: "Mã", cell: (r) => <span className="font-semibold text-[#1E3A2B]">{r.code}</span> },
-    { key: "name", header: "Tên", mobile: "title", cell: (r) => r.name },
-    { key: "tax", header: "Mã số thuế", cell: (r) => r.taxCode ?? "—" },
-    { key: "contact", header: "Liên hệ", cell: (r) => [r.contactName, r.phone, r.email].filter(Boolean).join(" · ") || "—" },
-    { key: "count", header: "Khoản chi", className: "text-right", cell: (r) => r.expenseCount },
-    { key: "active", header: "Trạng thái", mobile: "status", cell: (r) => <StatusChip label={r.active ? "Đang dùng" : "Ngừng dùng"} tone={r.active ? "green" : "gray"} /> },
+    { key: "code", header: tr("ma"), cell: (r) => <span className="font-semibold text-[#1E3A2B]">{r.code}</span> },
+    { key: "name", header: tr("ten"), mobile: "title", cell: (r) => r.name },
+    { key: "tax", header: tr("maSoThue"), cell: (r) => r.taxCode ?? "—" },
+    { key: "contact", header: tr("lienHe"), cell: (r) => [r.contactName, r.phone, r.email].filter(Boolean).join(" · ") || "—" },
+    { key: "count", header: tr("khoanChi"), className: "text-right", cell: (r) => r.expenseCount },
+    { key: "active", header: tr("trangThai"), mobile: "status", cell: (r) => <StatusChip label={r.active ? tr("dangDung") : tr("ngungDung")} tone={r.active ? "green" : "gray"} /> },
     ...(canManage
-      ? [{ key: "act", header: "Thao tác", mobile: "meta" as const, cell: (r: VendorRow) => <RowActions label={r.code} onEdit={() => setEditing({ row: r })} onDelete={() => deleteFinVendor(r.id)} /> }]
+      ? [{ key: "act", header: tr("thaoTac"), mobile: "meta" as const, cell: (r: VendorRow) => <RowActions label={r.code} onEdit={() => setEditing({ row: r })} onDelete={() => deleteFinVendor(r.id)} /> }]
       : []),
   ];
   return (
     <>
       <ListFrame
-        title="Nhà cung cấp"
-        emptyTitle="Chưa có nhà cung cấp"
-        emptyHint="Nhà cung cấp dùng cho khoản chi và làm đối tác thu hộ của hợp đồng."
-        addLabel="Thêm"
+        title={tr("nhaCungCap")}
+        emptyTitle={tr("chuaCoNhaCungCap")}
+        emptyHint={tr("nhaCungCapDungCho")}
+        addLabel={tr("them")}
         onAdd={canManage ? () => setEditing({ row: null }) : null}
         rows={rows}
         filtered={filtered}
@@ -377,13 +393,13 @@ export function VendorsTab({ rows, canManage }: { rows: VendorRow[]; canManage: 
         rowKey={(r) => r.id}
         search={search}
         setSearch={setSearch}
-        searchPlaceholder="Tìm mã VEN, tên, mã số thuế…"
-        filterLabel="Trạng thái"
+        searchPlaceholder={tr("timMaVENTenMa")}
+        filterLabel={tr("trangThai")}
         filter={filter}
         setFilter={setFilter}
         filterOptions={[
-          { value: "1", label: "Đang dùng" },
-          { value: "0", label: "Ngừng dùng" },
+          { value: "1", label: tr("dangDung") },
+          { value: "0", label: tr("ngungDung") },
         ]}
       />
       {editing && <VendorFormDialog open initial={editing.row} onClose={() => setEditing(null)} />}
@@ -438,7 +454,7 @@ export function LocksTab({ rows, canManage, logs, locale }: { rows: PeriodRow[];
   ];
   return (
     <>
-      <SectionCard title={t.title} subtitle={t.subtitle} action={<BizLanguageSwitch locale={locale} label={finMessages(locale).language} />}>
+      <SectionCard title={t.title} subtitle={t.subtitle}>
         <OsTable columns={columns} rows={rows} rowKey={(r) => r.month} />
         {confirm && (
           <ConfirmDialog

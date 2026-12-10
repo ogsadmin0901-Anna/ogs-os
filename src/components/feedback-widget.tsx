@@ -8,25 +8,27 @@ import { CustomSelect } from "@/components/custom-select";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { actionErrorMessage } from "@/lib/action-error";
 import { FEEDBACK_UPLOAD_TARGET, hasRichContent } from "@/lib/rich-media";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import { FAB_AVOID_ATTR, FAB_EDGE, feedbackFabRight } from "@/lib/app-shell/shell-ux-model";
 
 export const OPEN_FEEDBACK_EVENT = "open-feedback-widget";
 
-const TYPES: { value: FeedbackType; label: string; hint: string; active: string }[] = [
-  { value: "US", label: "User Story", hint: "Tính năng / cải tiến bạn cần", active: "border-blue-500 bg-blue-50 text-blue-700" },
-  { value: "BUG", label: "Bug", hint: "Phần mềm bị lỗi, chạy sai", active: "border-red-500 bg-red-50 text-red-700" },
-  { value: "IDEA", label: "Idea", hint: "Ý tưởng, góp ý chung", active: "border-amber-500 bg-amber-50 text-amber-700" },
-];
+const TYPES = (tr: Translate): { value: FeedbackType; label: string; hint: string; active: string }[] => ([
+  { value: "US", label: tr("userStory"), hint: tr("tinhNangCaiTienBan"), active: "border-blue-500 bg-blue-50 text-blue-700" },
+  { value: "BUG", label: tr("bug"), hint: tr("phanMemBiLoiChay"), active: "border-red-500 bg-red-50 text-red-700" },
+  { value: "IDEA", label: tr("idea"), hint: tr("yTuongGopYChung"), active: "border-amber-500 bg-amber-50 text-amber-700" },
+]);
 
 /** Nút góc màn hình không chọn loại (OGS-8) — server luôn lưu User Story. */
-const CORNER_PLACEHOLDER = "Mô tả chi tiết… Dán (Ctrl+V) hoặc kéo thả ảnh chụp màn hình vào đây";
-const TITLE_REQUIRED = "Nhập tiêu đề";
+const CORNER_PLACEHOLDER = (tr: Translate) => (tr("moTaChiTietDan"));
+const TITLE_REQUIRED = (tr: Translate) => (tr("nhapTieuDe"));
 
-const PLACEHOLDER: Record<FeedbackType, string> = {
-  US: "Mô tả bạn muốn làm được gì, vì sao cần, đang làm thủ công thế nào…",
-  BUG: "Bạn đang làm gì thì lỗi? Các bước để lặp lại, kết quả mong đợi và kết quả thực tế…",
-  IDEA: "Chia sẻ ý tưởng hoặc góp ý của bạn…",
-};
+const PLACEHOLDER = (tr: Translate): Record<FeedbackType, string> => ({
+  US: tr("moTaBanMuonLam"),
+  BUG: tr("banDangLamGiThi"),
+  IDEA: tr("chiaSeYTuongHoac"),
+});
 
 interface FeedbackFormPanelProps {
   open: boolean;
@@ -50,7 +52,10 @@ interface FeedbackFormPanelProps {
  * Khung nhập feedback (loại — chỉ nút Add, tiêu đề, mô tả có định dạng + dán ảnh). Mỗi nơi dùng một bản riêng, mỗi bản ghi vào space của
  * nó. Ảnh tải lên ngay khi dán / kéo thả (/api/upload-feedback); còn ảnh đang tải → khoá nút Gửi.
  */
-export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "Gửi phản hồi", successMessage = "Đã gửi feedback, cảm ơn bạn!", products, projectId, cornerRight = FAB_EDGE }: FeedbackFormPanelProps) {
+export function FeedbackFormPanel({ open, onClose, spaceId, title: headingProp, successMessage: successMessageProp, products, projectId, cornerRight = FAB_EDGE }: FeedbackFormPanelProps) {
+  const tr = useTranslations("components.feedbackWidget");
+  const heading = headingProp ?? tr("guiPhanHoi");
+  const successMessage = successMessageProp ?? tr("daGuiFeedbackCamOn");
   const [type, setType] = useState<FeedbackType>("US");
   const [title, setTitle] = useState("");
   const [titleError, setTitleError] = useState(false);
@@ -92,7 +97,7 @@ export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "G�
         handleClose();
       } catch (err) {
         // Giữ nguyên nội dung đã nhập để gửi lại.
-        toast.error(actionErrorMessage(err, "Gửi thất bại, thử lại"));
+        toast.error(actionErrorMessage(err, tr("guiThatBaiThuLai")));
       }
     });
   }
@@ -117,7 +122,7 @@ export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "G�
           <span className="text-[16px] font-semibold text-slate-900">{heading}</span>
           <button
             onClick={handleClose}
-            aria-label="Đóng"
+            aria-label={tr("dong")}
             className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
           >
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M1 1l12 12M13 1L1 13" /></svg>
@@ -127,7 +132,7 @@ export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "G�
         <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
           {showTypes && (
             <div className="grid grid-cols-3 gap-2">
-              {TYPES.map((t) => (
+              {TYPES(tr).map((t) => (
                 <button
                   key={t.value}
                   type="button"
@@ -150,7 +155,7 @@ export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "G�
                 setTitle(e.target.value);
                 if (e.target.value.trim()) setTitleError(false);
               }}
-              placeholder="Tiêu đề *"
+              placeholder={tr("tieuDe")}
               maxLength={200}
               autoFocus
               aria-invalid={titleError}
@@ -161,7 +166,7 @@ export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "G�
             />
             {titleError && (
               <p id="feedback-title-error" className="mt-1 text-[12px] text-red-600">
-                {TITLE_REQUIRED}
+                {TITLE_REQUIRED(tr)}
               </p>
             )}
           </div>
@@ -170,16 +175,16 @@ export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "G�
             <CustomSelect
               value={productId}
               onChange={setProductId}
-              options={[{ value: "", label: "Chưa chọn Product" }, ...products.map((p) => ({ value: p.id, label: p.name }))]}
-              placeholder="Product (tuỳ chọn)"
-              aria-label="Product"
+              options={[{ value: "", label: tr("chuaChonProduct") }, ...products.map((p) => ({ value: p.id, label: p.name }))]}
+              placeholder={tr("productTuyChon")}
+              aria-label={tr("product")}
             />
           )}
 
           <RichTextEditor
             value={description}
             onChange={setDescription}
-            placeholder={showTypes ? PLACEHOLDER[type] : CORNER_PLACEHOLDER}
+            placeholder={showTypes ? PLACEHOLDER(tr)[type] : CORNER_PLACEHOLDER(tr)}
             upload={FEEDBACK_UPLOAD_TARGET}
             onUploadingChange={setUploading}
           />
@@ -190,15 +195,15 @@ export function FeedbackFormPanel({ open, onClose, spaceId, title: heading = "G�
               onClick={handleClose}
               className="flex-1 rounded-lg border border-slate-200 py-2.5 text-[14px] font-medium text-slate-600 transition-colors hover:bg-slate-50"
             >
-              Hủy
+              {tr("huy")}
             </button>
             <button
               type="submit"
               disabled={isPending || uploading}
-              title={uploading ? "Đợi ảnh tải lên xong" : undefined}
+              title={uploading ? tr("doiAnhTaiLenXong") : undefined}
               className="flex-1 rounded-lg bg-blue-600 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
             >
-              {isPending ? "Đang gửi…" : uploading ? "Đang tải ảnh…" : "Gửi"}
+              {isPending ? tr("dangGui") : uploading ? tr("dangTaiAnh") : tr("gui")}
             </button>
           </div>
         </form>
@@ -242,6 +247,7 @@ function useFabRight(): number {
 
 /** Nút chat góc màn hình — phản hồi luôn vào Discovery của dự án nhận phản hồi (FEEDBACK_PROJECT_ID — OGS-8), loại User Story. */
 export function FeedbackWidget() {
+  const tr = useTranslations("components.feedbackWidget");
   const [open, setOpen] = useState(false);
   const right = useFabRight();
 
@@ -255,7 +261,7 @@ export function FeedbackWidget() {
     <>
       <button
         onClick={() => setOpen((v) => !v)}
-        aria-label="Gửi feedback"
+        aria-label={tr("guiFeedback")}
         style={right === FAB_EDGE ? undefined : { right }}
         // Điện thoại (OGS-74): ẩn — góc phải dưới là nút tạo nhanh; mở góp ý từ mục "Thêm" của thanh đáy (OPEN_FEEDBACK_EVENT).
         className="no-print fixed bottom-6 right-6 z-50 hidden h-12 w-12 items-center justify-center rounded-full bg-blue-600 md:flex text-white shadow-lg transition-all hover:scale-105 hover:bg-blue-700 active:scale-95"

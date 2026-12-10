@@ -17,20 +17,7 @@ import {
   listTemplateProjects,
   previewTemplateApplication,
 } from "@/actions/process-templates";
-import {
-  ALL_CATEGORIES,
-  MSG,
-  PIC_EMPTY_LABEL,
-  appliedNotice,
-  canSubmitApply,
-  defaultEpicId,
-  filterTemplatesByCategory,
-  formatYmd,
-  groupSteps,
-  pendingStepIds,
-  stepDueDate,
-  submitLabel,
-} from "@/lib/process-templates/apply-model";
+import { ALL_CATEGORIES, MSG, appliedNotice, canSubmitApply, defaultEpicId, filterTemplatesByCategory, formatYmd, groupSteps, pendingStepIds, stepDueDate, submitLabel } from "@/lib/process-templates/apply-model";
 import type {
   ApplyTemplateResult,
   TemplateCatalog,
@@ -41,13 +28,14 @@ import type {
 } from "@/lib/process-templates/types";
 import { FIELD_LABEL, SelectField } from "./project-fields";
 import { FOCUS, INPUT, projectHref, SECONDARY_BUTTON, SUBMIT_BUTTON } from "./project-ui";
+import { useTranslations } from "next-intl";
 
 // Hộp "Áp mẫu quy trình" (OGS-67) ở trang danh sách Dự án: B1 chọn mẫu (lọc Service Category) → B2 chọn khách rồi dự án → B3 xem trước
 // (Epic, Ngày bắt đầu, bỏ tích việc) → "Tạo n việc". Hủy ở bước nào cũng chỉ đóng hộp, không ghi gì. Lỗi server hiện ngay trong hộp và giữ
 // nguyên lựa chọn. Luật (hạn, PIC, nút, dòng báo trùng): src/lib/process-templates/apply-model.ts.
 
 const NO_CUSTOMER = "__none__";
-const STEP_TITLES = ["Chọn mẫu", "Khách & dự án", "Xem trước"] as const;
+const STEP_TITLES = ["stepPickTemplate", "stepCustomerProject", "stepPreview"] as const;
 type Step = 1 | 2 | 3;
 
 const ALERT = "rounded-lg border px-3 py-2 text-[13px]";
@@ -56,14 +44,15 @@ const ALERT_WARN = cn(ALERT, "border-amber-200 bg-amber-50 text-amber-900");
 const MUTED = "text-[13px] text-slate-500";
 
 function Stepper({ step }: { step: Step }) {
+  const tr = useTranslations("components.projects.applyTemplateDialog");
   return (
-    <ol className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" aria-label="Các bước">
-      {STEP_TITLES.map((title, i) => {
+    <ol className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" aria-label={tr("cacBuoc")}>
+      {STEP_TITLES.map((titleKey, i) => {
         const n = (i + 1) as Step;
         const active = n === step;
         const done = n < step;
         return (
-          <li key={title} className="flex items-center gap-1.5" aria-current={active ? "step" : undefined}>
+          <li key={titleKey} className="flex items-center gap-1.5" aria-current={active ? "step" : undefined}>
             <span
               className={cn(
                 "inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums",
@@ -72,7 +61,7 @@ function Stepper({ step }: { step: Step }) {
             >
               {n}
             </span>
-            <span className={cn(active ? "font-semibold text-slate-900" : "text-slate-600")}>{title}</span>
+            <span className={cn(active ? "font-semibold text-slate-900" : "text-slate-600")}>{tr(titleKey)}</span>
           </li>
         );
       })}
@@ -93,18 +82,19 @@ function TemplateStep({
   versionId: string;
   onPick: (v: string) => void;
 }) {
+  const tr = useTranslations("components.projects.applyTemplateDialog");
   const shown = filterTemplatesByCategory(catalog.templates, categoryId);
   const categoryOptions: CustomSelectOption[] = [
-    { value: ALL_CATEGORIES, label: "Tất cả" },
+    { value: ALL_CATEGORIES, label: tr("tatCa") },
     ...catalog.serviceCategories.map((c) => ({ value: c.id, label: c.name })),
   ];
   return (
     <div className="space-y-4">
-      <SelectField label="Loại dịch vụ (Service Category)">
-        {(id) => <CustomSelect aria-labelledby={id} value={categoryId} onChange={onCategory} options={categoryOptions} emptyText="Không có giá trị khớp" />}
+      <SelectField label={tr("loaiDichVuServiceCategory")}>
+        {(id) => <CustomSelect aria-labelledby={id} value={categoryId} onChange={onCategory} options={categoryOptions} emptyText={tr("khongCoGiaTriKhop")} />}
       </SelectField>
       <fieldset className="space-y-2">
-        <legend className={FIELD_LABEL}>Mẫu quy trình</legend>
+        <legend className={FIELD_LABEL}>{tr("mauQuyTrinh")}</legend>
         {shown.length === 0 ? (
           <p data-apply-template-empty className={cn(MUTED, "rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center")}>
             {MSG.noTemplates}
@@ -134,7 +124,7 @@ function TemplateStep({
                         {t.name} <span className="font-normal text-slate-500">v{t.version}</span>
                       </span>
                       <span className="mt-0.5 block text-[12px] text-slate-600">
-                        {t.stepCount} việc · {t.serviceCategoryName ?? "Chưa gắn loại dịch vụ"}
+                        {tr("viec", { stepCount: t.stepCount, value: t.serviceCategoryName ?? tr("chuaGanLoaiDichVu") })}
                       </span>
                       {t.description && <span className="mt-0.5 block text-[12px] text-slate-500">{t.description}</span>}
                     </span>
@@ -176,19 +166,20 @@ function TargetStep({
   onProject: (v: string) => void;
   currentSpaceId: string;
 }) {
+  const tr = useTranslations("components.projects.applyTemplateDialog");
   const customerOptions: CustomSelectOption[] = [
-    { value: NO_CUSTOMER, label: "Không chọn khách" },
+    { value: NO_CUSTOMER, label: tr("khongChonKhach") },
     ...customers.map((c) => ({ value: c.id, label: c.code ? `${c.name} · ${c.code}` : c.name })),
   ];
   return (
     <div className="space-y-4">
-      <SelectField label="Khách hàng" hint="Danh sách dự án lọc theo khách đã chọn.">
-        {(id) => <CustomSelect aria-labelledby={id} value={customerId} onChange={onCustomer} options={customerOptions} emptyText="Không tìm thấy khách" />}
+      <SelectField label={tr("khachHang")} hint={tr("danhSachDuAnLoc")}>
+        {(id) => <CustomSelect aria-labelledby={id} value={customerId} onChange={onCustomer} options={customerOptions} emptyText={tr("khongTimThayKhach")} />}
       </SelectField>
-      <SelectField label="Dự án">
+      <SelectField label={tr("duAn")}>
         {(id) =>
           projects === null ? (
-            <p className={MUTED}>Đang tải dự án…</p>
+            <p className={MUTED}>{tr("dangTaiDuAn")}</p>
           ) : projects.length === 0 ? (
             <p data-apply-template-no-project className={cn(MUTED, "rounded-lg border border-dashed border-slate-200 px-3 py-3 text-center")}>
               {customerId === NO_CUSTOMER ? MSG.noProjectsAtAll : MSG.noProjects}
@@ -199,8 +190,8 @@ function TargetStep({
               value={projectId}
               onChange={onProject}
               options={projectOptions(projects, currentSpaceId)}
-              placeholder="Chọn dự án"
-              emptyText="Không tìm thấy dự án"
+              placeholder={tr("chonDuAn")}
+              emptyText={tr("khongTimThayDuAn")}
             />
           )
         }
@@ -222,6 +213,8 @@ function StepRow({
   onToggle: () => void;
   disabled: boolean;
 }) {
+  const tlLibText = useTranslations("common.libText");
+  const tr = useTranslations("components.projects.applyTemplateDialog");
   const exists = step.existing !== null;
   const due = startDate ? formatYmd(stepDueDate(startDate, step.offsetDays)) : "—";
   return (
@@ -238,15 +231,15 @@ function StepRow({
         <p className={cn("text-[13px] font-medium", exists ? "text-slate-500" : "text-slate-900")}>{step.title}</p>
         <p className="mt-0.5 text-[12px] text-slate-600">
           <span className="tabular-nums">
-            Hạn {due} <span className="text-slate-500">(+{step.offsetDays} ngày)</span>
+            {tr("han", { due })} <span className="text-slate-500">{tr("ngay", { offsetDays: step.offsetDays })}</span>
           </span>
           <span aria-hidden> · </span>
-          <span>PIC: {step.assignee?.name ?? <span className="text-slate-500">{PIC_EMPTY_LABEL}</span>}</span>
+          <span>PIC: {step.assignee?.name ?? <span className="text-slate-500">{tlLibText("PIC_EMPTY_LABEL")}</span>}</span>
         </p>
       </div>
       {step.existing && (
         <span data-apply-template-existing className="shrink-0 rounded-md bg-emerald-50 px-2 py-0.5 text-[12px] font-medium text-emerald-700">
-          Đã có · {step.existing.code}
+          {tr("daCo", { code: step.existing.code })}
         </span>
       )}
     </li>
@@ -275,6 +268,7 @@ function PreviewStep({
   onToggle: (id: string) => void;
   disabled: boolean;
 }) {
+  const tr = useTranslations("components.projects.applyTemplateDialog");
   const startId = useId();
   const notice = appliedNotice(preview.template.name, preview.template.version, preview.existingCount, preview.steps.length);
   const groups = groupSteps(preview.steps);
@@ -282,16 +276,16 @@ function PreviewStep({
     <div className="space-y-4">
       <div className="text-[13px] text-slate-700">
         <p>
-          Mẫu: <span className="font-semibold text-slate-900">{preview.template.name}</span> · phiên bản{" "}
+          {tr("mau")} <span className="font-semibold text-slate-900">{preview.template.name}</span> {tr("phienBan")}
           <span className="font-semibold text-slate-900">v{preview.template.version}</span>
         </p>
         <p className="mt-0.5">
-          Dự án: <span className="font-semibold text-slate-900">{preview.project.code ? `${preview.project.code} · ` : ""}{preview.project.name}</span>
+          {tr("duAn2")} <span className="font-semibold text-slate-900">{preview.project.code ? `${preview.project.code} · ` : ""}{preview.project.name}</span>
           <span className="text-slate-500"> ({preview.project.spaceName})</span>
         </p>
         {customerLabel && (
           <p className="mt-0.5">
-            Khách: <span className="font-semibold text-slate-900">{customerLabel}</span>
+            {tr("khach2")} <span className="font-semibold text-slate-900">{customerLabel}</span>
           </p>
         )}
       </div>
@@ -306,7 +300,7 @@ function PreviewStep({
         </p>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField label="Nhóm việc (Epic)">
+        <SelectField label={tr("nhomViecEpic")}>
           {(id) =>
             preview.epics.length === 0 ? (
               <p data-apply-template-no-epic role="alert" className={ALERT_ERROR}>
@@ -325,7 +319,7 @@ function PreviewStep({
         </SelectField>
         <div className="min-w-0 space-y-1.5">
           <label htmlFor={startId} className={FIELD_LABEL}>
-            Ngày bắt đầu
+            {tr("ngayBatDau")}
           </label>
           <input
             id={startId}
@@ -376,6 +370,7 @@ export function ApplyTemplateDialog({
   onClose: () => void;
   preset?: ApplyTemplatePreset;
 }) {
+  const tr = useTranslations("components.projects.applyTemplateDialog");
   const router = useRouter();
   // Mở sẵn từ hồ sơ: vào thẳng bước Xem trước ("Đang tải…" tới khi có xem trước), không hiện bước chọn mẫu.
   const [step, setStep] = useState<Step>(preset ? 3 : 1);
@@ -410,7 +405,7 @@ export function ApplyTemplateDialog({
       setSelected((prev) => new Set(keep ? open.filter((id) => prev.has(id)) : open));
       setStep(3);
     } catch (err) {
-      const message = actionErrorMessage(err, "Không tải được xem trước");
+      const message = actionErrorMessage(err, tr("khongTaiDuocXemTruoc"));
       // Mở sẵn từ hồ sơ: chưa có màn chọn nào để quay lại → báo lỗi tải ở thân hộp.
       if (preset && !keep) setLoadError(message);
       else setError(message);
@@ -428,14 +423,14 @@ export function ApplyTemplateDialog({
           setCatalog(cat);
           const template = cat.templates.find((t) => t.name === preset.templateName);
           if (!template) {
-            setLoadError(`Chưa có mẫu "${preset.templateName}" trong thư viện`);
+            setLoadError(tr("chuaCoMauTrongThuVien", { name: preset.templateName }));
             return;
           }
           setVersionId(template.versionId);
           void loadPreview(false, { versionId: template.versionId, projectId: preset.projectId });
         })
         .catch((err: unknown) => {
-          if (alive) setLoadError(actionErrorMessage(err, "Không tải được danh sách mẫu"));
+          if (alive) setLoadError(actionErrorMessage(err, tr("khongTaiDuocDanhSach")));
         });
       return () => {
         alive = false;
@@ -449,7 +444,7 @@ export function ApplyTemplateDialog({
         if (projectsRequest.current === 0) setProjects(prj);
       })
       .catch((err: unknown) => {
-        if (alive) setLoadError(actionErrorMessage(err, "Không tải được danh sách mẫu"));
+        if (alive) setLoadError(actionErrorMessage(err, tr("khongTaiDuocDanhSach")));
       });
     return () => {
       alive = false;
@@ -486,7 +481,7 @@ export function ApplyTemplateDialog({
       .catch((err: unknown) => {
         if (request !== projectsRequest.current) return;
         setProjects([]);
-        setError(actionErrorMessage(err, "Không tải được danh sách dự án"));
+        setError(actionErrorMessage(err, tr("khongTaiDuocDanhSach2")));
       });
   };
 
@@ -514,10 +509,10 @@ export function ApplyTemplateDialog({
         commerceRecordId: preset?.commerceRecordId ?? null,
       });
       setResult(res);
-      toast.success(`Đã tạo ${res.created} việc`);
+      toast.success(tr("daTaoViec", { created: res.created }));
       router.refresh();
     } catch (err) {
-      setError(actionErrorMessage(err, "Không tạo được việc"));
+      setError(actionErrorMessage(err, tr("khongTaoDuocViec")));
     } finally {
       setSubmitting(false);
     }
@@ -537,10 +532,10 @@ export function ApplyTemplateDialog({
     body = (
       <div data-apply-template-done className="flex flex-col items-center gap-2 py-6 text-center">
         <CheckCircle2 size={28} className="text-emerald-600" aria-hidden />
-        <p className="text-[15px] font-semibold text-slate-900">Đã tạo {result.created} việc</p>
+        <p className="text-[15px] font-semibold text-slate-900">{tr("daTaoViec", { created: result.created })}</p>
         <p className={MUTED}>{result.codes.filter(Boolean).join(", ")}</p>
         <Link href={projectHref(result.spaceId, result.projectId)} onClick={onClose} className={cn(SUBMIT_BUTTON, "mt-2")}>
-          Mở dự án {preview.project.name}
+          {tr("moDuAn", { name: preview.project.name })}
         </Link>
       </div>
     );
@@ -551,12 +546,12 @@ export function ApplyTemplateDialog({
       </p>
     );
   } else if (!catalog || (step === 3 && !preview)) {
-    body = <p className={MUTED}>Đang tải…</p>;
+    body = <p className={MUTED}>{tr("dangTai")}</p>;
   } else if (step === 1) {
     body = <TemplateStep catalog={catalog} categoryId={categoryId} onCategory={changeCategory} versionId={versionId} onPick={setVersionId} />;
     primary = (
       <button type="button" disabled={!versionId || !shownTemplates.some((t) => t.versionId === versionId)} onClick={() => setStep(2)} className={SUBMIT_BUTTON}>
-        Tiếp
+        {tr("tiep")}
       </button>
     );
   } else if (step === 2) {
@@ -576,7 +571,7 @@ export function ApplyTemplateDialog({
     );
     primary = (
       <button type="button" disabled={!projectId || loadingPreview} onClick={() => void loadPreview(false)} className={SUBMIT_BUTTON}>
-        {loadingPreview ? "Đang tải…" : "Xem trước"}
+        {loadingPreview ? tr("dangTai") : tr("xemTruoc")}
       </button>
     );
   } else if (preview) {
@@ -603,25 +598,25 @@ export function ApplyTemplateDialog({
   return (
     <GoalModal
       open
-      title="Áp mẫu quy trình"
-      subtitle="Chọn mẫu, xem trước rồi tạo sẵn loạt việc vào dự án"
+      title={tr("apMauQuyTrinh")}
+      subtitle={tr("chonMauXemTruocRoi")}
       onClose={close}
       width="max-w-2xl"
       footer={
         result ? (
           <div className="ml-auto">
             <button type="button" onClick={onClose} className={SECONDARY_BUTTON}>
-              Đóng
+              {tr("dong")}
             </button>
           </div>
         ) : (
           <div className="ml-auto flex gap-2">
             <button type="button" data-apply-template-cancel onClick={close} disabled={submitting} className={SECONDARY_BUTTON}>
-              Hủy
+              {tr("huy")}
             </button>
             {step > 1 && !preset && (
               <button type="button" onClick={back} disabled={submitting || loadingPreview} className={SECONDARY_BUTTON}>
-                Quay lại
+                {tr("quayLai")}
               </button>
             )}
             {primary}
@@ -637,7 +632,7 @@ export function ApplyTemplateDialog({
             <span>{error}</span>
             {step === 3 && preview && (
               <button type="button" onClick={() => void loadPreview(true)} disabled={loadingPreview} className={cn("text-[13px] font-medium text-blue-700 underline", FOCUS)}>
-                Tải lại xem trước
+                {tr("taiLaiXemTruoc")}
               </button>
             )}
           </div>
@@ -649,6 +644,7 @@ export function ApplyTemplateDialog({
 
 /** Nút "Áp mẫu quy trình" + hộp thoại (chỉ ở trang danh sách Dự án). */
 export function ApplyTemplateButton({ currentSpaceId }: { currentSpaceId: string }) {
+  const tr = useTranslations("components.projects.applyTemplateDialog");
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -662,7 +658,7 @@ export function ApplyTemplateButton({ currentSpaceId }: { currentSpaceId: string
         )}
       >
         <ClipboardList size={15} aria-hidden />
-        Áp mẫu quy trình
+        {tr("apMauQuyTrinh")}
       </button>
       {open && <ApplyTemplateDialog currentSpaceId={currentSpaceId} onClose={() => setOpen(false)} />}
     </>

@@ -4,6 +4,7 @@ import { useId } from "react";
 import { MessagesSquare } from "lucide-react";
 import type { DiscussionSessionSummary } from "@/lib/discussion/types";
 import { formatDiscussionDate } from "@/lib/discussion/ui-helpers";
+import { useTranslations } from "next-intl";
 
 interface DiscussionSessionListProps {
   sessions: readonly DiscussionSessionSummary[];
@@ -23,14 +24,15 @@ function Chip({ children }: { children: string }) {
 
 /** Khung "Đề xuất từ trao đổi với Claude": mỗi phiên còn US chờ duyệt là 1 dòng bấm được (mở hộp duyệt). */
 export function DiscussionSessionList({ sessions, hideProject, onOpen, className = "" }: DiscussionSessionListProps) {
+  const t = useTranslations("components.discussion.discussionSessionList");
   const headingId = useId();
   return (
     <section aria-labelledby={headingId}
       className={`rounded-xl border border-slate-200 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.06)] ${className}`}>
       <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5">
         <MessagesSquare size={15} strokeWidth={2} aria-hidden className="text-slate-500" />
-        <h2 id={headingId} className="text-[13px] font-semibold text-slate-800">Đề xuất từ trao đổi với Claude</h2>
-        <span className="text-[12px] text-slate-500">· {sessions.length} phiên chờ duyệt</span>
+        <h2 id={headingId} className="text-[13px] font-semibold text-slate-800">{t("deXuatTuTraoDoi")}</h2>
+        <span className="text-[12px] text-slate-500">{t("phienChoDuyet", { length: sessions.length })}</span>
       </div>
       <ul className="divide-y divide-slate-100">
         {sessions.map((s) => {
@@ -50,7 +52,7 @@ export function DiscussionSessionList({ sessions, hideProject, onOpen, className
                   </span>
                 </span>
                 <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[12px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
-                  {s.pendingCount} US chờ duyệt
+                  {t("uSChoDuyet", { pendingCount: s.pendingCount })}
                 </span>
               </button>
             </li>

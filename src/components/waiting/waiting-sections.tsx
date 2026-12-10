@@ -6,6 +6,7 @@ import { vnParts } from "@/lib/vn-time";
 import { waitingAgeLabel, type ProposalGroup } from "@/lib/waiting/waiting-model";
 import { planReviewHref } from "@/lib/waiting/waiting-where";
 import type { WaitingData, WaitingRow } from "@/lib/waiting/waiting-load";
+import { useTranslations } from "next-intl";
 
 // Tab "Chờ tôi" của Calendar (/calendar?view=waiting): 4 nhóm việc đang chờ chính người xem — phẳng như các danh sách khác (khung trắng viền slate, dòng bấm
 // được mở việc). Việc chờ lâu nhất ở trên; chờ từ 1 ngày → chữ vàng, từ 3 ngày → chữ đỏ.
@@ -26,11 +27,12 @@ function ageTone(since: Date, now: Date): string {
 }
 
 function WaitingSince({ since, now }: { since: Date; now: Date }) {
+  const t = useTranslations("components.waiting.waitingSections");
   return (
     <div className="shrink-0 text-right">
-      <p className={cn("text-[12px] font-semibold tabular-nums", ageTone(since, now))}>Chờ {waitingAgeLabel(since, now)}</p>
+      <p className={cn("text-[12px] font-semibold tabular-nums", ageTone(since, now))}>{t("cho", { value: waitingAgeLabel(since, now) })}</p>
       <p className="text-[12px] tabular-nums text-slate-500">
-        từ <time dateTime={since.toISOString()}>{vnDateTime(since)}</time>
+        {t("tu")} <time dateTime={since.toISOString()}>{vnDateTime(since)}</time>
       </p>
     </div>
   );
@@ -40,6 +42,7 @@ const ROW_LINK =
   "flex items-start gap-3 px-4 py-2.5 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 active:bg-slate-100";
 
 function ItemRow({ row, now }: { row: WaitingRow; now: Date }) {
+  const t = useTranslations("components.waiting.waitingSections");
   return (
     <li>
       <Link href={row.href} className={ROW_LINK}>
@@ -47,7 +50,7 @@ function ItemRow({ row, now }: { row: WaitingRow; now: Date }) {
           <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="font-mono text-[11px] font-semibold text-slate-600">{row.code}</span>
             {row.isSubtask && (
-              <span className="rounded-full border border-slate-200 bg-slate-50 px-1.5 text-[10px] font-semibold text-slate-600">Subtask</span>
+              <span className="rounded-full border border-slate-200 bg-slate-50 px-1.5 text-[10px] font-semibold text-slate-600">{t("subtask")}</span>
             )}
             <span className="text-[12px] text-slate-500">{row.spaceName}</span>
           </p>
@@ -55,7 +58,7 @@ function ItemRow({ row, now }: { row: WaitingRow; now: Date }) {
             <p className="line-clamp-2 min-w-0 text-[13px] font-medium text-slate-800">{row.title}</p>
             {!row.isSubtask && <RiskFlagBadge item={{ atRisk: row.atRisk, riskNote: row.riskNote }} typeName={row.typeName} />}
           </div>
-          {row.stepTitle && <p className="mt-0.5 text-[12px] text-slate-600">Bước: <span className="font-medium text-amber-800">{row.stepTitle}</span></p>}
+          {row.stepTitle && <p className="mt-0.5 text-[12px] text-slate-600">{t("buoc")} <span className="font-medium text-amber-800">{row.stepTitle}</span></p>}
         </div>
         <WaitingSince since={row.since} now={now} />
       </Link>
@@ -64,6 +67,7 @@ function ItemRow({ row, now }: { row: WaitingRow; now: Date }) {
 }
 
 function ProposalRow({ group, now }: { group: ProposalGroup; now: Date }) {
+  const t = useTranslations("components.waiting.waitingSections");
   return (
     <li>
       <Link href={planReviewHref(group.spaceId, group.projectId)} className={ROW_LINK}>
@@ -72,13 +76,13 @@ function ProposalRow({ group, now }: { group: ProposalGroup; now: Date }) {
             <span className="text-[12px] text-slate-500">{group.spaceName}</span>
             {!group.mine && (
               <span className="rounded-full border border-slate-200 bg-slate-50 px-1.5 text-[10px] font-semibold text-slate-600">
-                Dự án người khác phụ trách
+                {t("duAnNguoiKhacPhu")}
               </span>
             )}
           </p>
           <p className="mt-0.5 line-clamp-2 text-[13px] font-medium text-slate-800">{group.projectName}</p>
           <p className="mt-0.5 text-[12px] text-slate-600">
-            <span className="font-semibold tabular-nums text-amber-800">{group.count}</span> việc chờ duyệt · mở danh sách chờ duyệt
+            <span className="font-semibold tabular-nums text-amber-800">{group.count}</span> {t("viecChoDuyetMoDanh")}
           </p>
         </div>
         <WaitingSince since={group.since} now={now} />
@@ -121,16 +125,17 @@ function Section({ id, icon: Icon, title, hint, count, empty, children }: Sectio
 }
 
 export function WaitingSections({ data, now }: { data: WaitingData; now: Date }) {
+  const t = useTranslations("components.waiting.waitingSections");
   const proposalCount = data.planProposals.reduce((n, g) => n + g.count, 0);
   return (
     <div className="space-y-4">
       <Section
         id="cho-duyet-code"
         icon={GitPullRequestArrow}
-        title="Chờ duyệt code"
-        hint="Agent đã code xong, các bước kiểm đã đạt. Mở việc, xem thay đổi rồi bấm “Duyệt code” hoặc “Góp ý”."
+        title={t("choDuyetCode")}
+        hint={t("agentDaCodeXongCac")}
         count={data.codeReview.length}
-        empty="Không có việc nào chờ bạn duyệt code."
+        empty={t("khongCoViecNaoCho")}
       >
         {data.codeReview.map((row) => (
           <ItemRow key={row.key} row={row} now={now} />
@@ -139,10 +144,10 @@ export function WaitingSections({ data, now }: { data: WaitingData; now: Date })
       <Section
         id="buoc-cho-ban"
         icon={UserCheck}
-        title="Bước chờ bạn"
-        hint="Quy trình có bước do bạn làm (vd test tay, deploy). Mở việc, làm xong bấm “Xong”, chưa đạt bấm “Trả lại”."
+        title={t("buocChoBan")}
+        hint={t("quyTrinhCoBuocDo")}
         count={data.humanSteps.length}
-        empty="Không có bước nào chờ bạn."
+        empty={t("khongCoBuocNaoCho")}
       >
         {data.humanSteps.map((row) => (
           <ItemRow key={row.key} row={row} now={now} />
@@ -151,10 +156,10 @@ export function WaitingSections({ data, now }: { data: WaitingData; now: Date })
       <Section
         id="can-nguoi"
         icon={Hand}
-        title="Cần người"
-        hint="Agent dừng lại vì việc quá sức hoặc bị kẹt. Đọc lý do trong bình luận của bot, xử lý rồi bình luận “làm tiếp”."
+        title={t("canNguoi")}
+        hint={t("agentDungLaiViViec")}
         count={data.needsHuman.length}
-        empty="Không có việc nào cần bạn xử lý."
+        empty={t("khongCoViecNaoCan")}
       >
         {data.needsHuman.map((row) => (
           <ItemRow key={row.key} row={row} now={now} />
@@ -163,10 +168,10 @@ export function WaitingSections({ data, now }: { data: WaitingData; now: Date })
       <Section
         id="po-de-xuat"
         icon={ClipboardCheck}
-        title="Việc PO đề xuất chờ duyệt"
-        hint="Agent PO đề xuất việc cho dự án bạn phụ trách. Việc chưa duyệt thì Agent chưa làm."
+        title={t("viecPODeXuatCho")}
+        hint={t("agentPODeXuatViec")}
         count={proposalCount}
-        empty="Không có việc PO đề xuất nào chờ bạn duyệt."
+        empty={t("khongCoViecPODe")}
       >
         {data.planProposals.map((group) => (
           <ProposalRow key={group.projectId} group={group} now={now} />

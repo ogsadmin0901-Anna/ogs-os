@@ -11,17 +11,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { saveMyMenu, resetMyMenu } from "@/actions/menus";
 import { actionErrorMessage } from "@/lib/action-error";
 import { activeMenuHref, type MenuLayout, type MenuSource, type ResolvedMenuSection } from "@/lib/menu/menu-layout";
-import { useLocale } from "@/components/locale-provider";
-import type { TranslationKey } from "@/lib/i18n";
 
 // Khối menu chính của sidebar (QMSDEV-14): vẽ bố cục đã ghép + chế độ "Tuỳ chỉnh menu" ngay trong sidebar.
-
-const NAV_I18N_MAP: Record<string, TranslationKey> = {
-  Dashboard: "dashboard",
-  Quality: "quality",
-  Users: "users",
-  Products: "products",
-};
 
 export interface SidebarMenuData {
   sections: ResolvedMenuSection[];
@@ -39,7 +30,6 @@ export function SidebarMenu({ menu, collapsed, onEditingChange }: {
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { t } = useLocale();
   const [draft, setDraft] = useState<MenuLayout | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -120,8 +110,7 @@ export function SidebarMenu({ menu, collapsed, onEditingChange }: {
           <div className="space-y-0.5">
             {section.items.map((item) => {
               const isActive = !item.external && item.href === active;
-              const i18nKey = NAV_I18N_MAP[item.label];
-              const label = i18nKey ? t(i18nKey) : item.label;
+              const label = item.label;
               const cls = `group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors duration-200 ${
                 isActive ? "bg-blue-50 text-blue-700 font-semibold" : "text-slate-700 hover:bg-slate-100/70 hover:text-slate-900"
               } ${collapsed ? "justify-center px-0" : ""}`;

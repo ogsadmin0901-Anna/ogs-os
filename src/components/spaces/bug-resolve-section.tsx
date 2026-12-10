@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PanelSection as Section } from "@/components/panel/panel-kit";
 import { getMissingResolveFields } from "@/lib/bug-rules";
+import { useTranslations } from "next-intl";
 
 // Panel chi tiết việc — work item loại Bug: Root Cause / Solution / Expected Solve Date. Bug có bản ghi bên module Bugs
 // (QC) phải đủ 3 trường mới chuyển Done được → điền ngay tại đây (lưu khi rời ô, server đồng bộ sang Bug liên kết).
@@ -20,6 +21,7 @@ export function BugResolveSection({ workItemId, canEdit, onSave }: {
   /** Lưu 1 trường (updateWorkItem) — reject khi server từ chối. */
   onSave: (patch: Partial<Record<Key, string | null>>) => Promise<void>;
 }) {
+  const t = useTranslations("components.spaces.bugResolveSection");
   const [saved, setSaved] = useState<WorkItemBugFields | null>(null);
   const [draft, setDraft] = useState<Record<Key, string>>({ rootCause: "", solution: "", expectedSolveDate: "" });
 
@@ -52,15 +54,15 @@ export function BugResolveSection({ workItemId, canEdit, onSave }: {
   };
 
   const hint = (key: Key) =>
-    saved.gated && missing.has(LABEL[key]) ? <span className="ml-1 text-[11px] font-normal text-rose-600">· cần để chuyển Done</span> : null;
+    saved.gated && missing.has(LABEL[key]) ? <span className="ml-1 text-[11px] font-normal text-rose-600">{t("canDeChuyenDone")}</span> : null;
   const ring = (key: Key) => (saved.gated && missing.has(LABEL[key]) ? "border-rose-300" : "");
 
   return (
-    <Section title="Xử lý bug">
+    <Section title={t("xuLyBug")}>
       <fieldset disabled={!canEdit} className="min-w-0 space-y-3" data-bug-resolve>
         {saved.gated && missing.size > 0 && (
           <p className="rounded-md bg-rose-50 px-2.5 py-1.5 text-[12px] text-rose-700">
-            Điền đủ 3 trường dưới đây trước khi chuyển bug sang Done.
+            {t("dienDu3TruongDuoi")}
           </p>
         )}
         {(["rootCause", "solution"] as const).map((key) => (
@@ -74,7 +76,7 @@ export function BugResolveSection({ workItemId, canEdit, onSave }: {
               onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
               onBlur={() => void commit(key)}
               rows={2}
-              placeholder={key === "rootCause" ? "Nguyên nhân gốc của bug…" : "Đã sửa thế nào…"}
+              placeholder={key === "rootCause" ? t("nguyenNhanGocCuaBug") : t("daSuaTheNao")}
               className={`text-[13px] ${ring(key)}`}
             />
           </label>

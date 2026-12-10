@@ -10,6 +10,8 @@ import { WorkStageChip } from "@/components/spaces/work-stage-chip";
 import { deadlineBucket } from "./my-work-groups";
 import { PRIORITY_LABEL, STATUS_LABEL, deadlineHint, deadlineText } from "./my-work-format";
 import { entryKey } from "./my-work-cards-model";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 import { DataTable, type DataColumn } from "@/components/os/data-table";
 import { PRIORITY_ORDER } from "./my-work-format";
 
@@ -28,26 +30,30 @@ function Empty({ label }: { label: string }) {
 }
 
 function DeadlineCell({ entry, today }: { entry: MyWorkEntry; today: Ymd }) {
-  if (!entry.deadline) return <Empty label="Chưa có hạn" />;
+  const locale = useAppLocale();
+  const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
+  const t = useTranslations("components.myTasks.myTasksTable");
+  if (!entry.deadline) return <Empty label={t("chuaCoHan")} />;
   const bucket = isClosedStatus(entry.status) ? "done" : deadlineBucket(entry.deadline, today);
   const tone = bucket === "overdue" ? "font-semibold text-red-600" : bucket === "today" ? "font-semibold text-amber-700" : "text-slate-600";
   return (
     <span
       data-my-task-deadline
       data-overdue={bucket === "overdue" ? "true" : undefined}
-      title={deadlineHint(entry, today)}
+      title={deadlineHint(tMyWorkFormat, entry, today, locale)}
       className={`whitespace-nowrap tabular-nums ${tone} ${entry.deadlineFromParent ? "underline decoration-dotted underline-offset-2" : ""}`}
     >
-      {bucket === "overdue" && <span className="sr-only">Quá hạn </span>}
-      {deadlineText(entry.deadline, today)}
+      {bucket === "overdue" && <span className="sr-only">{t("quaHan")} </span>}
+      {deadlineText(tMyWorkFormat, entry.deadline, today, locale)}
     </span>
   );
 }
 
 function NameCell({ entry, showAssignee, onOpen }: { entry: MyWorkEntry; showAssignee: boolean; onOpen: (entry: MyWorkEntry) => void }) {
+  const t = useTranslations("components.myTasks.myTasksTable");
   const context: string[] = [];
-  if (entry.kind === "subtask") context.push(`Subtask · thuộc ${entry.parent.title}`);
-  if (showAssignee) context.push(entry.assignee ? `Giao cho ${entry.assignee.name}` : "Chưa giao");
+  if (entry.kind === "subtask") context.push(t("subtaskThuoc", { title: entry.parent.title }));
+  if (showAssignee) context.push(entry.assignee ? t("giaoCho", { name: entry.assignee.name }) : t("chuaGiao"));
   return (
     <div className="flex min-w-0 items-start gap-2.5">
       <span className="mt-0.5 flex h-4 shrink-0 items-center">
@@ -68,7 +74,7 @@ function NameCell({ entry, showAssignee, onOpen }: { entry: MyWorkEntry; showAss
           <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-slate-500">
             {entry.waitingForMe && (
               <span className="shrink-0 rounded bg-blue-50 px-1 text-[10px] font-semibold leading-4 text-blue-700 ring-1 ring-inset ring-blue-100">
-                Chờ tôi duyệt
+                {t("choToiDuyet")}
               </span>
             )}
             {context.length > 0 && <span className="min-w-0 truncate">{context.join(" · ")}</span>}
@@ -92,13 +98,14 @@ interface TableProps {
 }
 
 function StatusCell({ entry }: { entry: MyWorkEntry }) {
+  const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
   return (
     <span className="flex flex-wrap items-center gap-1">
       <span
         data-my-task-status
         className={`inline-flex w-fit items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${WORK_ITEM_STATUS_BADGE[entry.status] ?? ""}`}
       >
-        {STATUS_LABEL[entry.status]}
+        {STATUS_LABEL(tMyWorkFormat)[entry.status]}
       </span>
       <WorkStageChip stage={entry.workStage} />
     </span>
@@ -111,10 +118,14 @@ function StatusCell({ entry }: { entry: MyWorkEntry }) {
  * bấm thẻ mở chi tiết, vuốt trái = đổi trạng thái, vuốt phải = mở.
  */
 export function MyTasksTable({ entries, today, showAssignee, onOpen, activeKey = null, onStatus }: TableProps) {
+  const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
+  const t = useTranslations("components.myTasks.myTasksTable");
+  const priorityLabel = PRIORITY_LABEL(tMyWorkFormat);
+  const statusLabel = STATUS_LABEL(tMyWorkFormat);
   const columns: DataColumn<MyWorkEntry>[] = [
     {
       key: "name",
-      header: "Tên việc",
+      header: t("tenViec"),
       mobile: "title",
       sortValue: (e) => e.title,
       cell: (e) => <NameCell entry={e} showAssignee={showAssignee} onOpen={onOpen} />,
@@ -125,58 +136,58 @@ export function MyTasksTable({ entries, today, showAssignee, onOpen, activeKey =
           </span>
           <span className="min-w-0">
             {e.title}
-            {e.waitingForMe && <span className="ml-1.5 align-middle text-[12px] font-semibold text-blue-700">· Chờ tôi duyệt</span>}
-            {showAssignee && <span className="block text-[13px] font-normal text-slate-600">{e.assignee ? `Giao cho ${e.assignee.name}` : "Chưa giao"}</span>}
+            {e.waitingForMe && <span className="ml-1.5 align-middle text-[12px] font-semibold text-blue-700">· {t("choToiDuyet")}</span>}
+            {showAssignee && <span className="block text-[13px] font-normal text-slate-600">{e.assignee ? t("giaoCho", { name: e.assignee.name }) : t("chuaGiao")}</span>}
           </span>
         </span>
       ),
     },
     {
       key: "project",
-      header: "Dự án",
+      header: t("duAn"),
       width: "w-[150px]",
       className: "truncate",
       sortValue: (e) => e.project?.name ?? null,
-      cell: (e) => (e.project ? <span title={e.project.name}>{e.project.name}</span> : <Empty label="Không thuộc dự án" />),
+      cell: (e) => (e.project ? <span title={e.project.name}>{e.project.name}</span> : <Empty label={t("khongThuocDuAn")} />),
       mobileCell: (e) => (e.project ? e.project.name : null),
     },
     {
       key: "customer",
-      header: "Khách hàng",
+      header: t("khachHang"),
       width: "w-[150px]",
       className: "truncate",
       sortValue: (e) => e.customer?.name ?? null,
-      cell: (e) => (e.customer ? <span title={e.customer.name}>{e.customer.name}</span> : <Empty label="Không có khách hàng" />),
+      cell: (e) => (e.customer ? <span title={e.customer.name}>{e.customer.name}</span> : <Empty label={t("khongCoKhachHang")} />),
       mobileCell: (e) => (e.customer ? e.customer.name : null),
     },
     {
       key: "deadline",
-      header: "Hạn",
+      header: t("han"),
       width: "w-[96px]",
       sortValue: (e) => e.deadline ?? null,
       cell: (e) => <DeadlineCell entry={e} today={today} />,
     },
     {
       key: "priority",
-      header: "Ưu tiên",
+      header: t("uuTien"),
       width: "w-[112px]",
       mobile: "hide",
       sortValue: (e) => PRIORITY_ORDER[e.priority],
       cell: (e) => (
-        <span className="inline-flex items-center gap-1.5" title={`Ưu tiên: ${PRIORITY_LABEL[e.priority]}`}>
+        <span className="inline-flex items-center gap-1.5" title={t("uuTien2", { value: priorityLabel[e.priority] })}>
           <PriorityGlyph priority={e.priority} />
           <span className="text-[12px] text-slate-600" aria-hidden>
-            {PRIORITY_LABEL[e.priority]}
+            {priorityLabel[e.priority]}
           </span>
         </span>
       ),
     },
     {
       key: "status",
-      header: "Trạng thái",
+      header: t("trangThai"),
       width: "w-[132px]",
       mobile: "status",
-      sortValue: (e) => STATUS_LABEL[e.status],
+      sortValue: (e) => statusLabel[e.status],
       cell: (e) => <StatusCell entry={e} />,
     },
   ];
@@ -184,7 +195,7 @@ export function MyTasksTable({ entries, today, showAssignee, onOpen, activeKey =
   return (
     <DataTable
       id="my-tasks"
-      ariaLabel="Danh sách việc"
+      ariaLabel={t("danhSachViec")}
       columns={columns}
       rows={entries}
       rowKey={entryKey}
@@ -193,10 +204,10 @@ export function MyTasksTable({ entries, today, showAssignee, onOpen, activeKey =
       keyboard
       columnPicker
       minWidth="min-w-[760px] table-fixed"
-      openLabel="Mở chi tiết việc"
+      openLabel={t("moChiTietViec")}
       rowData={(e) => ({ "data-my-task": e.kind, "data-task-id": e.id })}
-      swipeLeft={onStatus ? { label: "Đổi trạng thái", onAction: onStatus, tone: "accent" } : undefined}
-      swipeRight={{ label: "Mở", onAction: onOpen }}
+      swipeLeft={onStatus ? { label: t("doiTrangThai"), onAction: onStatus, tone: "accent" } : undefined}
+      swipeRight={{ label: t("mo"), onAction: onOpen }}
     />
   );
 }

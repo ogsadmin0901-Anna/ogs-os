@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { MultiSelectMenu, type MultiSelectOption } from "@/components/filters/multi-select-menu";
+import { useTranslations } from "next-intl";
 
 interface MultiSelectFilterProps {
   /** Nhãn nút, vd "Sản phẩm". */
@@ -17,6 +18,7 @@ interface MultiSelectFilterProps {
  * "Nhãn: A" / "Nhãn: A +2" + tô xanh khi đang lọc. Menu giữ mở để tick liền nhiều mục.
  */
 export function MultiSelectFilter({ label, options, selected, onChange, searchPlaceholder }: MultiSelectFilterProps) {
+  const t = useTranslations("components.filters.multiSelectFilter");
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const active = selected.length > 0;
@@ -33,7 +35,7 @@ export function MultiSelectFilter({ label, options, selected, onChange, searchPl
   return (
     <>
       <button ref={triggerRef} type="button" aria-haspopup="listbox" aria-expanded={open}
-        aria-label={active ? `${label}: đang chọn ${selected.length}` : label}
+        aria-label={active ? t("dangChon", { label, length: selected.length }) : label}
         onClick={() => setOpen((o) => !o)}
         className={`inline-flex h-8 max-w-[220px] items-center gap-1 rounded-md border px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 ${
           active

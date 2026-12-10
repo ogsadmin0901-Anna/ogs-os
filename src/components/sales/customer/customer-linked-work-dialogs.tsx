@@ -31,9 +31,8 @@ import {
   type LinkableTask,
 } from "@/actions/crm-customer-work";
 import { actionErrorMessage } from "@/lib/action-error";
-import { ALREADY_LINKED, LINK_NOT_FOUND } from "@/lib/crm/customer-work-model";
-import { LEGACY_CODE_LABEL } from "@/lib/work-item-task-code";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -54,6 +53,7 @@ export function DialogShell({
   footer?: ReactNode;
   children: ReactNode;
 }) {
+  const tr = useTranslations("components.sales.customer.customerLinkedWorkDialogs");
   const titleId = useId();
   const panelRef = useFocusTrap<HTMLDivElement>({ active: true });
   useEffect(() => {
@@ -85,7 +85,7 @@ export function DialogShell({
             type="button"
             onClick={onClose}
             disabled={busy}
-            aria-label="Đóng"
+            aria-label={tr("dong")}
             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50 ${FOCUS_RING}`}
           >
             <X size={16} aria-hidden />
@@ -104,6 +104,7 @@ export function DialogShell({
 type SearchState<T> = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "ready"; items: T[] };
 
 function useDebouncedSearch<T>(query: string, search: (q: string) => Promise<T[]>, allowEmpty: boolean): [SearchState<T>, (fn: (items: T[]) => T[]) => void] {
+  const tr = useTranslations("components.sales.customer.customerLinkedWorkDialogs");
   const [state, setState] = useState<SearchState<T>>(allowEmpty ? { status: "loading" } : { status: "idle" });
   useEffect(() => {
     const q = query.trim();
@@ -116,13 +117,13 @@ function useDebouncedSearch<T>(query: string, search: (q: string) => Promise<T[]
     const timer = setTimeout(() => {
       search(q)
         .then((items) => alive && setState({ status: "ready", items }))
-        .catch((err: unknown) => alive && setState({ status: "error", message: actionErrorMessage(err, "Không tìm được — thử lại") }));
+        .catch((err: unknown) => alive && setState({ status: "error", message: actionErrorMessage(err, tr("khongTimDuocThuLai")) }));
     }, q ? SEARCH_DEBOUNCE_MS : 0);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [query, search, allowEmpty]);
+  }, [query, search, allowEmpty, tr]);
   const update = useCallback((fn: (items: T[]) => T[]) => setState((s) => (s.status === "ready" ? { status: "ready", items: fn(s.items) } : s)), []);
   return [state, update];
 }
@@ -140,11 +141,13 @@ function ResultList<T extends { id: string; linked: boolean }>({
   onLink: (item: T) => void;
   render: (item: T) => ReactNode;
 }) {
+  const tlLibText = useTranslations("common.libText");
+  const tr = useTranslations("components.sales.customer.customerLinkedWorkDialogs");
   if (state.status === "idle") return <p className="px-5 py-6 text-[13px] text-slate-500">{hint}</p>;
   if (state.status === "loading")
     return (
       <p className="flex items-center gap-2 px-5 py-6 text-[13px] text-slate-500" role="status">
-        <LoaderCircle size={14} className="animate-spin" aria-hidden /> Đang tìm…
+        <LoaderCircle size={14} className="animate-spin" aria-hidden /> {tr("dangTim")}
       </p>
     );
   if (state.status === "error")
@@ -153,18 +156,18 @@ function ResultList<T extends { id: string; linked: boolean }>({
         {state.message}
       </p>
     );
-  if (state.items.length === 0) return <p className="px-5 py-6 text-[13px] font-medium text-slate-600">{LINK_NOT_FOUND}</p>;
+  if (state.items.length === 0) return <p className="px-5 py-6 text-[13px] font-medium text-slate-600">{tlLibText("LINK_NOT_FOUND")}</p>;
   return (
-    <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto px-2 py-1" aria-label="Kết quả tìm">
+    <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto px-2 py-1" aria-label={tr("ketQuaTim")}>
       {state.items.map((item) => (
         <li key={item.id} className="flex items-center gap-3 rounded-md px-3 py-2.5 hover:bg-slate-50">
           <div className="min-w-0 flex-1">{render(item)}</div>
           {item.linked ? (
-            <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-1 text-[12px] font-semibold text-emerald-700">{ALREADY_LINKED}</span>
+            <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-1 text-[12px] font-semibold text-emerald-700">{tlLibText("ALREADY_LINKED")}</span>
           ) : (
             <button type="button" onClick={() => onLink(item)} disabled={pendingId !== null} className={cn(BTN_OUTLINE, "h-8 shrink-0")}>
               {pendingId === item.id && <LoaderCircle size={13} className="animate-spin" aria-hidden />}
-              Gắn
+              {tr("gan")}
             </button>
           )}
         </li>
@@ -201,6 +204,9 @@ interface LinkDialogProps {
 }
 
 export function LinkTaskDialog({ spaceId, customerId, onClose, onLinked }: LinkDialogProps) {
+  const tlLibText = useTranslations("common.libText");
+  const tWorkStatus = useTranslations("common.workStatus");
+  const tr = useTranslations("components.sales.customer.customerLinkedWorkDialogs");
   const [query, setQuery] = useState("");
   const [pendingId, setPendingId] = useState<string | null>(null);
   const search = useCallback((q: string) => searchCustomerLinkableTasks(spaceId, customerId, q), [spaceId, customerId]);
@@ -211,23 +217,23 @@ export function LinkTaskDialog({ spaceId, customerId, onClose, onLinked }: LinkD
     try {
       const res = await linkCustomerTask(spaceId, customerId, item.id);
       if (res.status === "already") toast.info(`${item.code || item.title}: ${res.message}`);
-      else toast.success(`Đã gắn ${item.code || item.title}`);
+      else toast.success(tr("daGan", { value: item.code || item.title }));
       update((items) => items.map((x) => (x.id === item.id ? { ...x, linked: true } : x)));
       onLinked();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Chưa gắn được task — thử lại"));
+      toast.error(actionErrorMessage(err, tr("chuaGanDuocTaskThu")));
     } finally {
       setPendingId(null);
     }
   };
 
   return (
-    <DialogShell title="Gắn task có sẵn" onClose={onClose} busy={pendingId !== null} footer={<button type="button" onClick={onClose} className={BTN_OUTLINE}>Xong</button>}>
-      <SearchBox value={query} onChange={setQuery} placeholder="Nhập mã (vd TASK-0042, OGS-55) hoặc tiêu đề task" label="Tìm task theo mã hoặc tiêu đề" />
+    <DialogShell title={tr("ganTaskCoSan")} onClose={onClose} busy={pendingId !== null} footer={<button type="button" onClick={onClose} className={BTN_OUTLINE}>{tr("xong")}</button>}>
+      <SearchBox value={query} onChange={setQuery} placeholder={tr("nhapMaVdTASK0042")} label={tr("timTaskTheoMaHoac")} />
       <div className="flex min-h-[200px] flex-col">
         <ResultList
           state={state}
-          hint="Tìm trong mọi space bạn xem được, kể cả task ở Backlog."
+          hint={tr("timTrongMoiSpaceBan")}
           pendingId={pendingId}
           onLink={link}
           render={(t) => (
@@ -235,7 +241,7 @@ export function LinkTaskDialog({ spaceId, customerId, onClose, onLinked }: LinkD
               <p className="truncate text-[13px] text-slate-800">
                 <span
                   className="font-semibold text-blue-700"
-                  title={t.legacyCode && t.legacyCode !== t.code ? `${LEGACY_CODE_LABEL}: ${t.legacyCode}` : undefined}
+                  title={t.legacyCode && t.legacyCode !== t.code ? `${tlLibText("LEGACY_CODE_LABEL")}: ${t.legacyCode}` : undefined}
                 >
                   {t.code}
                 </span>{" "}
@@ -243,7 +249,7 @@ export function LinkTaskDialog({ spaceId, customerId, onClose, onLinked }: LinkD
               </p>
               <p className="mt-0.5 flex items-center gap-2 text-[12px] text-slate-500">
                 <span className="truncate">{t.spaceName}</span>
-                <span className={cn("rounded px-1.5 py-px text-[11px] font-semibold", taskStatusTone(t.status))}>{taskStatusLabel(t.status)}</span>
+                <span className={cn("rounded px-1.5 py-px text-[11px] font-semibold", taskStatusTone(t.status))}>{taskStatusLabel(tWorkStatus, t.status)}</span>
               </p>
             </>
           )}
@@ -254,6 +260,7 @@ export function LinkTaskDialog({ spaceId, customerId, onClose, onLinked }: LinkD
 }
 
 export function LinkProjectDialog({ spaceId, customerId, onClose, onLinked }: LinkDialogProps) {
+  const tr = useTranslations("components.sales.customer.customerLinkedWorkDialogs");
   const [query, setQuery] = useState("");
   const [pendingId, setPendingId] = useState<string | null>(null);
   const search = useCallback((q: string) => searchCustomerLinkableProjects(spaceId, customerId, q), [spaceId, customerId]);
@@ -264,19 +271,19 @@ export function LinkProjectDialog({ spaceId, customerId, onClose, onLinked }: Li
     try {
       const res = await linkCustomerProject(spaceId, customerId, item.id);
       if (res.status === "already") toast.info(`${item.name}: ${res.message}`);
-      else toast.success(`Đã gắn dự án ${item.name}`);
+      else toast.success(tr("daGanDuAn", { name: item.name }));
       update((items) => items.map((x) => (x.id === item.id ? { ...x, linked: true } : x)));
       onLinked();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Chưa gắn được dự án — thử lại"));
+      toast.error(actionErrorMessage(err, tr("chuaGanDuocDuAn")));
     } finally {
       setPendingId(null);
     }
   };
 
   return (
-    <DialogShell title="Gắn dự án có sẵn" onClose={onClose} busy={pendingId !== null} footer={<button type="button" onClick={onClose} className={BTN_OUTLINE}>Xong</button>}>
-      <SearchBox value={query} onChange={setQuery} placeholder="Tìm theo tên dự án" label="Tìm dự án theo tên" />
+    <DialogShell title={tr("ganDuAnCoSan")} onClose={onClose} busy={pendingId !== null} footer={<button type="button" onClick={onClose} className={BTN_OUTLINE}>{tr("xong")}</button>}>
+      <SearchBox value={query} onChange={setQuery} placeholder={tr("timTheoTenDuAn")} label={tr("timDuAnTheoTen")} />
       <div className="flex min-h-[200px] flex-col">
         <ResultList
           state={state}
@@ -316,11 +323,13 @@ export function CreateCustomerTaskDialog({
   onClose: () => void;
   onCreated: (created: { id: string; code: string; spaceId: string }) => void;
 }) {
+  const tCustomerTaskFields = useTranslations("components.sales.customer.customerTaskFields");
+  const tr = useTranslations("components.sales.customer.customerLinkedWorkDialogs");
   const formId = `${useId()}-form`;
   const [draft, setDraft] = useState<CustomerTaskDraft>(() => emptyCustomerTaskDraft());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const canSubmit = !saving && customerTaskDraftProblem(draft) === null;
+  const canSubmit = !saving && customerTaskDraftProblem(tCustomerTaskFields, draft) === null;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -330,25 +339,25 @@ export function CreateCustomerTaskDialog({
     try {
       onCreated(await createCustomerTask(spaceId, customerId, customerTaskDraftToInput(draft)));
     } catch (err) {
-      setError(actionErrorMessage(err, "Chưa tạo được task — thử lại"));
+      setError(actionErrorMessage(err, tr("chuaTaoDuocTaskThu")));
       setSaving(false);
     }
   };
 
   return (
     <DialogShell
-      title="Tạo task"
+      title={tr("taoTask")}
       onClose={onClose}
       busy={saving}
       wide
       footer={
         <>
           <button type="button" onClick={onClose} disabled={saving} className={BTN_OUTLINE}>
-            Huỷ
+            {tr("huy")}
           </button>
           <button type="submit" form={formId} disabled={!canSubmit} className={cn(BTN_SOLID, "min-w-[88px]")}>
             {saving && <LoaderCircle size={14} className="animate-spin" aria-hidden />}
-            {saving ? "Đang tạo…" : "Tạo"}
+            {saving ? tr("dangTao") : tr("tao")}
           </button>
         </>
       }

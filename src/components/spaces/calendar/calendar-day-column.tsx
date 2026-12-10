@@ -1,10 +1,11 @@
 "use client";
 
 import { memo, useMemo, type PointerEvent as ReactPointerEvent } from "react";
-import { VN_WEEKDAY_LONG, dayOfWeek, formatDayMonth, type Ymd } from "@/lib/calendar-time";
+import { dayOfWeek, formatDayMonth, type Ymd, weekdayLong } from "@/lib/calendar-time";
 import { layoutDayBlocks } from "@/lib/calendar-layout";
 import { GRID_LINES_STYLE, MIN_BLOCK_VISUAL_MINUTES, dayColumnBorder, isWeekend, type BlockPlacement } from "./calendar-constants";
 import { CalendarBlock, type BlockDragMode } from "./calendar-block";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 interface CalendarDayColumnProps {
   day: Ymd;
@@ -25,6 +26,7 @@ export const CalendarDayColumn = memo(function CalendarDayColumn({
   onBlockDragStart,
   onColumnPointerDown,
 }: CalendarDayColumnProps) {
+  const locale = useAppLocale();
   const slots = useMemo(
     () =>
       layoutDayBlocks(
@@ -37,7 +39,7 @@ export const CalendarDayColumn = memo(function CalendarDayColumn({
   return (
     <div
       role="group"
-      aria-label={`${VN_WEEKDAY_LONG[dayOfWeek(day)]}, ${formatDayMonth(day)}`}
+      aria-label={`${weekdayLong(dayOfWeek(day), locale)}, ${formatDayMonth(day, locale)}`}
       data-day={day}
       data-day-col=""
       onPointerDown={(e) => onColumnPointerDown(e, day)}

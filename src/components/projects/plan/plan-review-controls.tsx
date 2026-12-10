@@ -5,11 +5,13 @@ import { toast } from "sonner";
 import { Check, MessageSquareText, RotateCcw, X } from "lucide-react";
 import { reviewPlanItems, type ReviewPlanItemsResult } from "@/actions/project-plan";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { isPlanItemHeld, PLAN_ITEM_STATE_TITLE, type PlanItemState, type PlanReviewAction } from "@/lib/projects/plan-item";
+import { isPlanItemHeld, type PlanItemState, type PlanReviewAction } from "@/lib/projects/plan-item";
 import { cn } from "@/lib/utils";
 import { PlanNoteDialog } from "../plan-changes-dialog";
 import { FOCUS } from "../project-ui";
 import { useProjectAction } from "../use-project-action";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Duyệt TỪNG việc Agent PO đề xuất trên danh sách Kế hoạch (src/lib/projects/plan-item.ts): chip "PO đề xuất" + trạng thái; người duyệt
 // (PIC dự án / admin) thấy trên dòng: Duyệt · Góp ý (hộp ghi chú) · Bỏ, hoặc Khôi phục ở mục "Đã bỏ"; ô tick chọn nhiều + thanh nổi
@@ -28,34 +30,35 @@ const PlanReviewContext = createContext<PlanReviewApi | null>(null);
 
 const usePlanReview = (): PlanReviewApi | null => useContext(PlanReviewContext);
 
-const DONE_TEXT: Record<PlanReviewAction, string> = {
-  approve: "Đã duyệt",
-  changes: "Đã gửi góp ý cho Agent PO",
-  drop: "Đã bỏ",
-  restore: "Đã khôi phục — chờ duyệt lại",
-};
+const DONE_TEXT = (t: Translate): Record<PlanReviewAction, string> => ({
+  approve: t("daDuyet"),
+  changes: t("daGuiGopYCho"),
+  drop: t("daBo"),
+  restore: t("daKhoiPhucChoDuyet"),
+});
 
-const FAIL_TEXT: Record<PlanReviewAction, string> = {
-  approve: "Không duyệt được",
-  changes: "Không gửi được góp ý",
-  drop: "Không bỏ được",
-  restore: "Không khôi phục được",
-};
+const FAIL_TEXT = (t: Translate): Record<PlanReviewAction, string> => ({
+  approve: t("khongDuyetDuoc"),
+  changes: t("khongGuiDuocGopY"),
+  drop: t("khongBoDuoc"),
+  restore: t("khongKhoiPhucDuoc"),
+});
 
 /** Báo kết quả 1 lượt: số việc đã đổi, số việc chuyển Agent Dev, số việc "Cần người" vừa báo người xử lý, việc bị bỏ qua (kèm lý do). */
-function report(action: PlanReviewAction, r: ReviewPlanItemsResult): void {
+function report(t: Translate, action: PlanReviewAction, r: ReviewPlanItemsResult): void {
   const skipped = r.skipped.map((s) => `${s.label}: ${s.reason}`).join("\n");
   if (r.done === 0) {
-    toast.error(r.skipped[0]?.reason ?? FAIL_TEXT[action], skipped && r.skipped.length > 1 ? { description: skipped } : undefined);
+    toast.error(r.skipped[0]?.reason ?? FAIL_TEXT(t)[action], skipped && r.skipped.length > 1 ? { description: skipped } : undefined);
     return;
   }
-  const count = r.done > 1 ? ` ${r.done} việc` : "";
-  const dev = r.toAgentDev > 0 ? ` — ${r.toAgentDev} việc chuyển cho Agent Dev` : "";
-  const human = r.needsHuman > 0 ? ` — ${r.needsHuman} việc cần người làm (PO đánh giá Agent khó làm nổi), đã báo người phụ trách` : "";
-  toast.success(`${DONE_TEXT[action]}${count}${dev}${human}`, skipped ? { description: `Bỏ qua:\n${skipped}` } : undefined);
+  const count = r.done > 1 ? t("viec", { done: r.done }) : "";
+  const dev = r.toAgentDev > 0 ? t("viecChuyenChoAgentDev", { toAgentDev: r.toAgentDev }) : "";
+  const human = r.needsHuman > 0 ? t("viecCanNguoiLamPO", { needsHuman: r.needsHuman }) : "";
+  toast.success(`${DONE_TEXT(t)[action]}${count}${dev}${human}`, skipped ? { description: t("boQua", { skipped }) } : undefined);
 }
 
 export function PlanReviewProvider({ projectId, enabled, children }: { projectId: string; enabled: boolean; children: ReactNode }) {
+  const t = useTranslations("components.projects.plan.planReviewControls");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const { busy, run: runAction } = useProjectAction();
   const toggle = useCallback((id: string) => {
@@ -73,15 +76,15 @@ export function PlanReviewProvider({ projectId, enabled, children }: { projectId
         async () => {
           box.result = await reviewPlanItems({ projectId, action, ids, note });
         },
-        { fail: FAIL_TEXT[action] },
+        { fail: FAIL_TEXT(t)[action] },
       );
       if (ok && box.result) {
-        report(action, box.result);
+        report(t, action, box.result);
         setSelected((prev) => new Set([...prev].filter((id) => !ids.includes(id))));
       }
       return ok;
     },
-    [projectId, runAction],
+    [projectId, runAction, t],
   );
   const api = useMemo(() => ({ selected, toggle, busy, run }), [selected, toggle, busy, run]);
   if (!enabled) return <>{children}</>;
@@ -106,22 +109,24 @@ const CHIP_SIZE_COMPACT = "h-[18px] px-1.5 text-[10px]";
 
 /** "PO đề xuất" + trạng thái duyệt. Việc người tạo (null) → không có chip. Góp ý gần nhất hiện khi rê chuột. */
 export function PlanItemChips({ state, note, compact = false }: { state: PlanItemState | null; note?: string | null; compact?: boolean }) {
+  const tlPlanItemState = useTranslations("common.planItemState");
+  const t = useTranslations("components.projects.plan.planReviewControls");
   if (state === null) return null;
-  const hint = note?.trim() ? `Góp ý gần nhất: ${note.trim()}` : undefined;
+  const hint = note?.trim() ? t("gopYGanNhat", { note: note.trim() }) : undefined;
   const size = compact ? CHIP_SIZE_COMPACT : CHIP_SIZE;
   // Dòng hẹp (Timeline): 1 chip trạng thái, "PO đề xuất" nằm ở tooltip — giữ dòng 1 hàng (owner 2026-11-18).
   if (compact) {
     return (
-      <span data-plan-item={state} className={cn(CHIP, size, STATE_TONE[state])} title={[`PO đề xuất — ${PLAN_ITEM_STATE_TITLE[state]}`, hint].filter(Boolean).join("\n")}>
-        {PLAN_ITEM_STATE_TITLE[state]}
+      <span data-plan-item={state} className={cn(CHIP, size, STATE_TONE[state])} title={[t("pODeXuat", { value: tlPlanItemState(state) }), hint].filter(Boolean).join("\n")}>
+        {tlPlanItemState(state)}
       </span>
     );
   }
   return (
     <span data-plan-item={state} className="inline-flex shrink-0 items-center gap-1">
-      <span className={cn(CHIP, size, "bg-violet-50 text-violet-700 ring-violet-200")}>PO đề xuất</span>
+      <span className={cn(CHIP, size, "bg-violet-50 text-violet-700 ring-violet-200")}>{t("pODeXuat2")}</span>
       <span className={cn(CHIP, size, STATE_TONE[state])} title={hint}>
-        {PLAN_ITEM_STATE_TITLE[state]}
+        {tlPlanItemState(state)}
       </span>
     </span>
   );
@@ -190,6 +195,7 @@ const approvable = (s: PlanItemState | null) => s === "de-xuat" || s === "can-su
 
 /** Ô tick chọn nhiều — chỉ việc chờ duyệt / cần sửa, chỉ người duyệt. */
 export function PlanSelectBox({ item }: { item: PlanItemRef }) {
+  const t = useTranslations("components.projects.plan.planReviewControls");
   const review = usePlanReview();
   if (!review || !approvable(item.state)) return null;
   return (
@@ -198,7 +204,7 @@ export function PlanSelectBox({ item }: { item: PlanItemRef }) {
       data-plan-select={item.id}
       checked={review.selected.has(item.id)}
       onChange={() => review.toggle(item.id)}
-      aria-label={`Chọn ${item.label} để duyệt`}
+      aria-label={t("chonDeDuyet", { label: item.label })}
       className="h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 text-blue-600 accent-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
     />
   );
@@ -206,6 +212,7 @@ export function PlanSelectBox({ item }: { item: PlanItemRef }) {
 
 /** Nút trên dòng cho người duyệt: chờ duyệt / cần sửa → Duyệt · Góp ý · Bỏ; đã duyệt chưa vào làm → Góp ý · Bỏ; đã bỏ → Khôi phục. */
 export function PlanItemActions({ item, compact = false }: { item: PlanItemRef; compact?: boolean }) {
+  const t = useTranslations("components.projects.plan.planReviewControls");
   const review = usePlanReview();
   const [asking, setAsking] = useState(false);
   const [dropping, setDropping] = useState(false);
@@ -221,7 +228,7 @@ export function PlanItemActions({ item, compact = false }: { item: PlanItemRef; 
       <ActionButton
         {...common}
         action="restore"
-        label="Khôi phục"
+        label={t("khoiPhuc")}
         icon={<RotateCcw size={13} aria-hidden />}
         tone="text-slate-700 hover:bg-slate-100"
         disabled={busy}
@@ -236,11 +243,11 @@ export function PlanItemActions({ item, compact = false }: { item: PlanItemRef; 
         <ActionButton
           {...common}
           action="approve"
-          label="Duyệt"
+          label={t("duyet")}
           icon={<Check size={13} aria-hidden />}
           tone="text-emerald-700 hover:bg-emerald-50"
           disabled={busy || parentHeld}
-          title={parentHeld ? "Duyệt Epic chứa việc này trước" : undefined}
+          title={parentHeld ? t("duyetEpicChuaViecNay") : undefined}
           onClick={() => void run("approve", [item.id])}
         />
       )}
@@ -248,7 +255,7 @@ export function PlanItemActions({ item, compact = false }: { item: PlanItemRef; 
         <ActionButton
           {...common}
           action="changes"
-          label="Góp ý"
+          label={t("gopY")}
           icon={<MessageSquareText size={13} aria-hidden />}
           tone="text-slate-700 hover:bg-slate-100"
           disabled={busy}
@@ -259,7 +266,7 @@ export function PlanItemActions({ item, compact = false }: { item: PlanItemRef; 
         <ActionButton
           {...common}
           action="drop"
-          label="Bỏ"
+          label={t("bo")}
           icon={<X size={13} aria-hidden />}
           tone="text-rose-700 hover:bg-rose-50"
           disabled={busy}
@@ -268,10 +275,10 @@ export function PlanItemActions({ item, compact = false }: { item: PlanItemRef; 
       )}
       {asking && (
         <PlanNoteDialog
-          title={`Góp ý cho ${item.label}`}
-          subtitle="Agent PO sửa đúng việc này theo góp ý rồi gửi duyệt lại"
-          placeholder="VD: Tách phần thanh toán thành việc riêng, ghi rõ màn hình nào cần sửa."
-          submitLabel="Gửi góp ý"
+          title={t("gopYCho", { label: item.label })}
+          subtitle={t("agentPOSuaDungViec")}
+          placeholder={t("vDTachPhanThanhToan")}
+          submitLabel={t("guiGopY")}
           busy={busy}
           onClose={() => setAsking(false)}
           onSubmit={(note) => run("changes", [item.id], note)}
@@ -280,16 +287,16 @@ export function PlanItemActions({ item, compact = false }: { item: PlanItemRef; 
       <ConfirmDialog
         open={dropping}
         variant="danger"
-        title={`Bỏ ${item.label}?`}
+        title={t("bo2", { label: item.label })}
         description={
           item.isEpic
-            ? "Epic chuyển xuống mục “Đã bỏ” — không xoá. Việc PO đề xuất bên trong sẽ không chạy; việc người tạo và việc đang làm vẫn tiếp tục. Khôi phục lại được."
-            : "Việc chuyển xuống mục “Đã bỏ” — không xoá, Agent không bắt đầu việc này (việc đang làm dở thì không dừng). Khôi phục lại được."
+            ? t("epicChuyenXuongMucDa")
+            : t("viecChuyenXuongMucDa")
         }
-        confirmLabel="Bỏ"
-        cancelLabel="Huỷ"
+        confirmLabel={t("bo")}
+        cancelLabel={t("huy")}
         busy={busy}
-        busyLabel="Đang bỏ…"
+        busyLabel={t("dangBo")}
         onConfirm={() => void run("drop", [item.id]).then((ok) => ok && setDropping(false))}
         onCancel={() => setDropping(false)}
       />
@@ -299,6 +306,7 @@ export function PlanItemActions({ item, compact = false }: { item: PlanItemRef; 
 
 /** Thanh nổi cuối màn hình khi đã tick: "Duyệt N việc đã chọn" (xác nhận trước) · Bỏ chọn. */
 function SelectionBar() {
+  const t = useTranslations("components.projects.plan.planReviewControls");
   const review = usePlanReview();
   const [confirming, setConfirming] = useState(false);
   if (!review || review.selected.size === 0) return null;
@@ -309,13 +317,13 @@ function SelectionBar() {
     <div
       data-plan-selection
       role="region"
-      aria-label="Việc đã chọn"
+      aria-label={t("viecDaChon")}
       className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-md flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-lg shadow-slate-900/10 sm:inset-x-0"
     >
-      <span className="text-[13px] font-medium tabular-nums text-slate-700">Đã chọn {n} việc</span>
+      <span className="text-[13px] font-medium tabular-nums text-slate-700">{t("daChonViec", { n })}</span>
       <span className="flex items-center gap-1.5">
         <button type="button" onClick={clear} disabled={review.busy} className={cn(ACTION_BUTTON, "h-8 text-slate-600 hover:bg-slate-100")}>
-          Bỏ chọn
+          {t("boChon")}
         </button>
         <button
           type="button"
@@ -325,17 +333,17 @@ function SelectionBar() {
           className={cn(ACTION_BUTTON, "h-8 bg-blue-600 px-3 font-semibold text-white hover:bg-blue-700")}
         >
           <Check size={14} aria-hidden />
-          Duyệt {n} việc đã chọn
+          {t("duyetViecDaChon", { n })}
         </button>
       </span>
       <ConfirmDialog
         open={confirming}
-        title={`Duyệt ${n} việc đã chọn?`}
-        description="Việc giao cho Agent sẽ chuyển cho Agent Dev làm ngay; việc giao người giữ nguyên. Việc không duyệt được (vd Epic chứa nó chưa duyệt) sẽ được bỏ qua và báo lại."
-        confirmLabel={`Duyệt ${n} việc`}
-        cancelLabel="Huỷ"
+        title={t("duyetViecDaChon2", { n })}
+        description={t("viecGiaoChoAgentSe")}
+        confirmLabel={t("duyetViec", { n })}
+        cancelLabel={t("huy")}
         busy={review.busy}
-        busyLabel="Đang duyệt…"
+        busyLabel={t("dangDuyet")}
         onConfirm={() => void review.run("approve", ids).then((ok) => ok && setConfirming(false))}
         onCancel={() => setConfirming(false)}
       />

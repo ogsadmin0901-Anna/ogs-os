@@ -6,6 +6,7 @@ import type { FeedbackItem } from "@/actions/feedback";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { Popover } from "./popover";
 import { NONE, normalize } from "./feedback-view";
+import { useTranslations } from "next-intl";
 
 const COLORS = ["bg-blue-600", "bg-emerald-600", "bg-violet-600", "bg-amber-600", "bg-rose-600", "bg-cyan-600", "bg-indigo-600", "bg-orange-600"];
 const MAX_SHOWN = 5;
@@ -43,6 +44,7 @@ interface Props {
 
 /** Dãy avatar người được giao (kiểu Jira): bấm để lọc, "+N" mở danh sách có tìm kiếm. */
 export function AssigneeAvatars({ items, selected, onChange }: Props) {
+  const t = useTranslations("components.feedback.assigneeAvatars");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -79,7 +81,7 @@ export function AssigneeAvatars({ items, selected, onChange }: Props) {
               key={p.id}
               type="button"
               onClick={() => toggle(p.id)}
-              title={`${p.name} · ${p.count} feedback`}
+              title={t("feedback", { name: p.name ?? "", count: p.count })}
               aria-pressed={on}
               className={`relative rounded-full ring-2 transition-transform hover:z-10 hover:-translate-y-0.5 ${on ? "z-10 ring-blue-500" : "ring-white"}`}
             >
@@ -94,7 +96,7 @@ export function AssigneeAvatars({ items, selected, onChange }: Props) {
             setQuery("");
             setOpen((v) => !v);
           }}
-          title="Tất cả người được giao"
+          title={t("tatCaNguoiDuocGiao")}
           className={`relative flex h-8 min-w-[32px] items-center justify-center rounded-full bg-slate-100 px-1.5 text-[12px] font-semibold ring-2 hover:bg-slate-200 ${
             hiddenSelected || open ? "text-blue-700 ring-blue-500" : "text-slate-600 ring-white"
           }`}
@@ -106,10 +108,10 @@ export function AssigneeAvatars({ items, selected, onChange }: Props) {
       {open && (
         <Popover anchorRef={moreRef} onClose={close} width={300} maxHeight={420} align="right">
           <div className="flex items-center justify-between px-4 pb-1 pt-3">
-            <span className="text-[14px] font-semibold text-slate-900">Assignees ({people.length})</span>
+            <span className="text-[14px] font-semibold text-slate-900">{t("assignees", { length: people.length })}</span>
             {selected.length > 0 && (
               <button type="button" onClick={() => onChange([])} className="text-[12px] font-medium text-blue-600 hover:underline">
-                Clear
+                {t("clear")}
               </button>
             )}
           </div>
@@ -126,15 +128,15 @@ export function AssigneeAvatars({ items, selected, onChange }: Props) {
                   toggle(listed[0].id);
                 }
               }}
-              placeholder="Search people"
-              aria-label="Search assignees"
+              placeholder={t("searchPeople")}
+              aria-label={t("searchAssignees")}
               className="h-8 w-full rounded-md border border-slate-300 pl-8 pr-2 text-[13px] outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
             />
           </div>
           <ul className="min-h-0 flex-1 overflow-y-auto pb-2">
             {!needle && unassigned > 0 && (
               <PersonRow
-                label="Unassigned"
+                label={t("unassigned")}
                 count={unassigned}
                 checked={selected.includes(NONE)}
                 avatar={<span className="h-7 w-7 shrink-0 rounded-full border border-dashed border-slate-300" />}
@@ -151,7 +153,7 @@ export function AssigneeAvatars({ items, selected, onChange }: Props) {
                 onClick={() => toggle(p.id)}
               />
             ))}
-            {listed.length === 0 && needle && <li className="px-4 py-4 text-center text-[12px] text-slate-400">No people found</li>}
+            {listed.length === 0 && needle && <li className="px-4 py-4 text-center text-[12px] text-slate-400">{t("noPeopleFound")}</li>}
           </ul>
         </Popover>
       )}

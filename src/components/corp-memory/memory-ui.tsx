@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { sourceLabel } from "@/lib/corp-memory/model";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Mảnh giao diện dùng chung của tab Bộ nhớ (Users → Agent AI → Bộ nhớ): nút, ô nhập, nhãn nguồn, ngày, khung hộp thoại (createPortal).
 
@@ -85,6 +86,7 @@ interface DialogProps {
 
 /** Khung hộp thoại: portal ra body, nền mờ bấm để đóng, Esc đóng, giữ focus bên trong. */
 export function MemoryDialog({ title, onClose, busy = false, size = "md", footer, children }: DialogProps) {
+  const t = useTranslations("components.corpMemory.memoryUi");
   const titleId = useId();
   const panelRef = useFocusTrap<HTMLDivElement>({ active: true });
 
@@ -113,7 +115,7 @@ export function MemoryDialog({ title, onClose, busy = false, size = "md", footer
           <h2 id={titleId} className="min-w-0 flex-1 truncate text-[15px] font-semibold text-slate-900">
             {title}
           </h2>
-          <button type="button" onClick={onClose} disabled={busy} aria-label="Đóng" className={cn("rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800", FOCUS)}>
+          <button type="button" onClick={onClose} disabled={busy} aria-label={t("dong")} className={cn("rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800", FOCUS)}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>

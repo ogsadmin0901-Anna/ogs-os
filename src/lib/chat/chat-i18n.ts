@@ -3,17 +3,11 @@ import en from "./messages/en.json";
 
 // Chữ song ngữ VI / EN của phần Chat mới (OGS-37: nhóm kênh, kênh dự án, kênh ngoài, mã việc). THUẦN — dùng chung server (action báo
 // lỗi theo ngôn ngữ) + client (useChatT). Test: chat-i18n.test.ts (khoá vi ↔ en khớp, mọi khoá code dùng đều có).
-// Bộ chữ chung OGS-73 (messages/*.json + next-intl) CHƯA vào develop khi làm việc này → dùng bộ chữ riêng cùng dạng cây
-// `chatChannels.*` và cùng cookie ngôn ngữ `ogs_locale` (như Company Hub — OGS-34). Khi OGS-73 vào develop: chép cây `chatChannels`
-// vào messages/vi.json / en.json, đổi chatTranslator → useTranslations / getTranslations("chatChannels"), getChatLocale → getAppLocale,
-// bỏ ChatLanguageSwitch.
+// Ngôn ngữ = lựa chọn chung VI | EN của người dùng (OGS-73 — getChatLocale đọc next-intl getLocale; nút VI | EN chung ở menu
+// người dùng / Hồ sơ). Bộ chữ riêng `chatChannels.*` này đợt 2 của OGS-73 chép vào messages/*.json.
 
 export const CHAT_LOCALES = ["vi", "en"] as const;
 export type ChatLocale = (typeof CHAT_LOCALES)[number];
-
-/** Cookie ngôn ngữ — trùng tên với OGS-73 (src/i18n/locale.ts LOCALE_COOKIE) và Company Hub. */
-export const CHAT_LOCALE_COOKIE = "ogs_locale";
-export const CHAT_LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 export function normalizeChatLocale(value: unknown): ChatLocale {
   return value === "en" ? "en" : "vi";

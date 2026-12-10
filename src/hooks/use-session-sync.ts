@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { actionErrorMessage, isActionError } from "@/lib/action-error";
 import { classifyLoadFailure, initialSyncState, syncReducer, type SyncAction, type SyncState } from "@/lib/screen-state-model";
+import { useTranslations } from "next-intl";
 
 /** Gọi hàm tải, báo kết quả vào reducer (bỏ qua nếu `alive()` = false — người xem đã đổi sang lần tải khác). */
 function runLoad<T>(load: () => Promise<T>, dispatch: (a: SyncAction<T>) => void, fallbackMessage: string, alive: () => boolean) {
@@ -28,8 +29,10 @@ function runLoad<T>(load: () => Promise<T>, dispatch: (a: SyncAction<T>) => void
 export function useSessionSync<T>(
   load: () => Promise<T>,
   deps: readonly unknown[],
-  fallbackMessage = "Không tải được dữ liệu",
+  fallbackMessageArg?: string,
 ): SyncState<T> & { retry: () => void } {
+  const t = useTranslations("hooks.useSessionSync");
+  const fallbackMessage = fallbackMessageArg ?? t("khongTaiDuocDuLieu");
   const [state, dispatch] = useReducer(syncReducer<T>, undefined, () => initialSyncState<T>());
   const loadRef = useRef(load);
   const [attempt, bump] = useReducer((n: number) => n + 1, 0);
@@ -60,8 +63,10 @@ export function useSessionSync<T>(
 export function useSeededSync<T>(
   seed: T,
   load: () => Promise<T>,
-  fallbackMessage = "Không tải được dữ liệu",
+  fallbackMessageArg?: string,
 ): SyncState<T> & { refresh: () => void } {
+  const t = useTranslations("hooks.useSessionSync");
+  const fallbackMessage = fallbackMessageArg ?? t("khongTaiDuocDuLieu");
   // Mốc của dữ liệu máy chủ dựng: lúc trang mở trên máy người xem (chỉ hiện khi có lỗi tải lại, nên không lệch khi hydrate).
   const [state, dispatch] = useReducer(syncReducer<T>, undefined, () => initialSyncState<T>(seed, Date.now()));
   const loadRef = useRef(load);

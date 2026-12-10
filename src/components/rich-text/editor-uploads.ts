@@ -1,7 +1,7 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import { toast } from "sonner";
 import { actionErrorMessage } from "@/lib/action-error";
-import { UPLOAD_FAILED_MESSAGE, uploadEntityFileWithProgress, type UploadedFile } from "@/lib/upload-client";
+import { uploadEntityFileWithProgress, type UploadedFile } from "@/lib/upload-client";
 import {
   FILE_CHIP_CLASS,
   UPLOAD_NEEDS_SAVE_HINT,
@@ -14,6 +14,7 @@ import {
   type EditorUploadTarget,
 } from "@/lib/rich-media";
 import { addPlaceholder, createPlaceholderElement, findPlaceholder, removePlaceholder } from "@/components/rich-text/upload-placeholder";
+import { getTranslations } from "next-intl/server";
 
 // Dán / kéo thả / chọn file trong RichTextEditor → tải lên route của thực thể đang sửa (kiểm quyền SỬA + thư mục R2
 // riêng: tasks/ bugs/ test-cases/ goals/ feedback/) → chèn ảnh / video / chip tệp vào đúng chỗ.
@@ -72,6 +73,8 @@ function placeUploaded(editor: Editor, id: string, type: EditorMediaType, file: 
 }
 
 async function uploadOne(editor: Editor, target: EditorUploadTarget, file: File, pos: number, track?: UploadTracker): Promise<void> {
+  const tlLibText = await getTranslations("common.libText");
+  const tUploadPlaceholder = await getTranslations("components.richText.uploadPlaceholder");
   const limit = editorUploadLimit(target.kind, file.name);
   if (file.size > limit) {
     toast.error(tooLargeMessage(file.name, limit));
@@ -79,7 +82,7 @@ async function uploadOne(editor: Editor, target: EditorUploadTarget, file: File,
   }
   const type = editorMediaType(file.name);
   const id = `upload-${Date.now()}-${++placeholderSeq}`;
-  const { element, setProgress } = createPlaceholderElement(file.name, type);
+  const { element, setProgress } = createPlaceholderElement(tUploadPlaceholder, file.name, type);
   editor.view.dispatch(addPlaceholder(editor.state.tr, id, pos, element));
   track?.(1);
   try {
@@ -87,7 +90,7 @@ async function uploadOne(editor: Editor, target: EditorUploadTarget, file: File,
     placeUploaded(editor, id, type, uploaded);
   } catch (err) {
     dropPlaceholder(editor, id);
-    toast.error(`${file.name}: ${actionErrorMessage(err, UPLOAD_FAILED_MESSAGE)}`);
+    toast.error(`${file.name}: ${actionErrorMessage(err, tlLibText("UPLOAD_FAILED_MESSAGE"))}`);
   } finally {
     track?.(-1);
   }

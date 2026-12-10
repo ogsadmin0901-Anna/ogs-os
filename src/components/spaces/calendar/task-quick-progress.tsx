@@ -8,6 +8,7 @@ import type { CalendarTaskDetail, CalendarTaskRef } from "@/lib/time-block-types
 import { Checklist, checklistAside, StatusControl } from "./task-detail-sections";
 import { MetricsBar, MetricsText } from "./task-metrics-line";
 import { useTaskDetail, type TaskProgressUpdate, type TaskStatusChange } from "./use-task-detail";
+import { useTranslations } from "next-intl";
 
 // Cập nhật NHANH ngay trong popup 1 khối trên lịch (owner: "nhấn vào task cũng có thể cập nhật tiến độ và trạng thái trên đó
 // luôn"): trạng thái · checklist (tick được) hoặc % tự cập nhật (việc / subtask không có checklist) · giờ ước lượng / đã làm.
@@ -29,21 +30,22 @@ interface TaskQuickProgressProps {
 }
 
 export function TaskQuickProgress({ task, onChanged, onProgress, onOpenFull }: TaskQuickProgressProps) {
+  const t = useTranslations("components.spaces.calendar.taskQuickProgress");
   const { detail, loading, error, retry, pendingId, changeStatus, changeProgress } = useTaskDetail(task, onChanged, onProgress);
 
   if (loading && !detail) {
     return (
       <p className="flex items-center gap-1.5 text-[12px] text-slate-500">
-        <LoaderCircle size={13} aria-hidden className="animate-spin" /> Đang tải tiến độ…
+        <LoaderCircle size={13} aria-hidden className="animate-spin" /> {t("dangTaiTienDo")}
       </p>
     );
   }
   if (error || !detail) {
     return (
       <p className="text-[12px] text-red-600">
-        {error ?? "Không tải được tiến độ"}{" "}
+        {error ?? t("khongTaiDuocTienDo")}{" "}
         <button type="button" onClick={retry} className="font-medium text-blue-700 hover:underline">
-          Thử lại
+          {t("thuLai")}
         </button>
       </p>
     );
@@ -65,7 +67,7 @@ export function TaskQuickProgress({ task, onChanged, onProgress, onOpenFull }: T
       {usesChecklist ? (
         <div>
           <p className="mb-1 text-[12px] font-medium text-slate-500">
-            Checklist {checklistAside(detail.checklist) ? `· ${checklistAside(detail.checklist)}` : ""}
+            {t("checklist", { value: checklistAside(detail.checklist) ? `· ${checklistAside(detail.checklist)}` : "" })}
           </p>
           <Checklist
             items={detail.checklist}
@@ -78,12 +80,12 @@ export function TaskQuickProgress({ task, onChanged, onProgress, onOpenFull }: T
         </div>
       ) : detail.canEdit ? (
         <div>
-          <p className="mb-1 text-[12px] font-medium text-slate-500">% đã hoàn thành</p>
-          <WeekProgressControl value={percent} label={`% hoàn thành ${detail.title}`} onCommit={(next) => void changeProgress(next)} />
+          <p className="mb-1 text-[12px] font-medium text-slate-500">{t("daHoanThanh")}</p>
+          <WeekProgressControl value={percent} label={t("hoanThanh", { title: detail.title })} onCommit={(next) => void changeProgress(next)} />
         </div>
       ) : (
         <p className="text-[12px] text-slate-600" title={detail.readOnlyReason ?? undefined}>
-          Đã hoàn thành <span className="font-semibold tabular-nums text-slate-800">{percent}%</span> · chỉ xem
+          {t("daHoanThanh2")} <span className="font-semibold tabular-nums text-slate-800">{percent}%</span> {t("chiXem")}
         </p>
       )}
       <div className="space-y-1">
@@ -92,7 +94,7 @@ export function TaskQuickProgress({ task, onChanged, onProgress, onOpenFull }: T
       </div>
       <button type="button" onClick={onOpenFull} aria-haspopup="dialog" className="inline-flex items-center gap-1 text-[12px] font-medium text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50">
         <ListChecks size={13} aria-hidden />
-        Xem chi tiết (lịch đã xếp, thời gian subtask…)
+        {t("xemChiTietLichDa")}
       </button>
     </div>
   );

@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { AlertTriangle, Inbox, Lock, RefreshCw, SearchX } from "lucide-react";
 import { SAFE_PAGE, staleLabel } from "@/lib/screen-state-model";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // 5 trạng thái màn hình dùng chung (OGS-63 mục 5) cho CRM, Việc của tôi, Dự án (và Tổng quan CEO khi có):
 //  - ScreenLoading: khung chờ — KHÔNG hiện số (không ai đọc nhầm số 0 lúc đang tải).
@@ -46,7 +47,7 @@ export type ScreenLoadingVariant = "list" | "table" | "cards" | "page";
 export function ScreenLoading({
   variant = "list",
   rows = 5,
-  label = "Đang tải…",
+  label: labelProp,
   className,
 }: {
   variant?: ScreenLoadingVariant;
@@ -54,6 +55,8 @@ export function ScreenLoading({
   label?: string;
   className?: string;
 }) {
+  const t = useTranslations("components.screenState");
+  const label = labelProp ?? t("dangTai");
   return (
     <div role="status" aria-busy="true" aria-live="polite" data-screen-state="loading" className={cn("space-y-3", className)}>
       <span className="sr-only">{label}</span>
@@ -132,7 +135,7 @@ export function ScreenEmpty({
 
 /** Không có kết quả (đang lọc mà rỗng): nút "Xóa bộ lọc". */
 export function ScreenNoResults({
-  title = "Không có kết quả",
+  title: titleProp,
   hint,
   onClear,
   className,
@@ -142,6 +145,8 @@ export function ScreenNoResults({
   onClear?: () => void;
   className?: string;
 }) {
+  const t = useTranslations("components.screenState");
+  const title = titleProp ?? t("khongCoKetQua");
   return (
     <section data-screen-state="no-results" className={cn(FRAME, className)}>
       <StateIcon tone="slate">
@@ -151,7 +156,7 @@ export function ScreenNoResults({
       {hint && <p className="mx-auto mt-1.5 max-w-[480px] text-[13px] text-slate-600">{hint}</p>}
       {onClear && (
         <button type="button" data-screen-clear-filters onClick={onClear} className={cn(GHOST, "mt-3")}>
-          Xóa bộ lọc
+          {t("xoaBoLoc")}
         </button>
       )}
     </section>
@@ -159,18 +164,19 @@ export function ScreenNoResults({
 }
 
 function RetryButton({ onRetry, retrying, solid }: { onRetry: () => void; retrying?: boolean; solid?: boolean }) {
+  const t = useTranslations("components.screenState");
   return (
     <button type="button" data-screen-retry onClick={onRetry} disabled={retrying} className={solid ? SOLID : GHOST}>
       <RefreshCw size={14} aria-hidden className={cn(retrying && "animate-spin motion-reduce:animate-none")} />
-      {retrying ? "Đang thử lại…" : "Thử lại"}
+      {retrying ? t("dangThuLai") : t("thuLai")}
     </button>
   );
 }
 
 /** Lỗi tải lần đầu (chưa có số nào trong phiên): báo lỗi + Thử lại. */
 export function ScreenError({
-  title = "Không tải được dữ liệu",
-  message = "Kết nối tới máy chủ bị gián đoạn. Kiểm tra mạng rồi bấm Thử lại.",
+  title: titleProp,
+  message: messageProp,
   onRetry,
   retrying,
   className,
@@ -181,6 +187,9 @@ export function ScreenError({
   retrying?: boolean;
   className?: string;
 }) {
+  const t = useTranslations("components.screenState");
+  const title = titleProp ?? t("khongTaiDuocDuLieu");
+  const message = messageProp ?? t("ketNoiToiMayChu");
   return (
     <section role="alert" data-screen-state="error" className={cn(FRAME, "border-solid border-rose-200", className)}>
       <StateIcon tone="red">
@@ -207,7 +216,7 @@ export function ScreenErrorRefresh(props: { title?: string; message?: ReactNode;
 /** Lỗi đồng bộ khi đã có số cũ trong phiên: giữ số, gắn cờ "Số liệu cũ – cập nhật lúc hh:mm" + Thử lại. Đặt ngay trên phần số liệu. */
 export function StaleDataNotice({
   updatedAt,
-  detail = "Không tải lại được, đang hiện số của lần trước.",
+  detail: detailProp,
   onRetry,
   retrying,
   className,
@@ -220,6 +229,8 @@ export function StaleDataNotice({
   retrying?: boolean;
   className?: string;
 }) {
+  const t = useTranslations("components.screenState");
+  const detail = detailProp ?? t("khongTaiLaiDuocDang");
   return (
     <div
       role="status"
@@ -269,18 +280,19 @@ export function InlineLoadError({
 
 /** Nút "Làm mới" của màn dựng sẵn ở máy chủ: tải lại số liệu ở client (useSeededSync) — lỗi thì giữ số cũ + cờ. */
 export function RefreshButton({ onRefresh, refreshing, className }: { onRefresh: () => void; refreshing?: boolean; className?: string }) {
+  const t = useTranslations("components.screenState");
   return (
     <button type="button" data-screen-refresh onClick={onRefresh} disabled={refreshing} className={cn(GHOST, "text-slate-700 hover:bg-slate-100", className)}>
       <RefreshCw size={14} aria-hidden className={cn(refreshing && "animate-spin motion-reduce:animate-none")} />
-      {refreshing ? "Đang làm mới…" : "Làm mới"}
+      {refreshing ? t("dangLamMoi") : t("lamMoi")}
     </button>
   );
 }
 
 /** Không có quyền: không hiện nội dung hay tên bản ghi; nút về trang an toàn (Việc của tôi). */
 export function ScreenForbidden({
-  title = "Bạn không có quyền xem nội dung này",
-  message = "Nếu cần xem, hãy nhờ người quản lý thêm quyền cho bạn.",
+  title: titleProp,
+  message: messageProp,
   className,
 }: {
   title?: string;
@@ -288,6 +300,9 @@ export function ScreenForbidden({
   message?: ReactNode;
   className?: string;
 }) {
+  const t = useTranslations("components.screenState");
+  const title = titleProp ?? t("banKhongCoQuyenXem");
+  const message = messageProp ?? t("neuCanXemHayNho");
   return (
     <section role="status" data-screen-state="forbidden" className={cn(FRAME, "border-solid border-slate-200", className)}>
       <StateIcon tone="amber">

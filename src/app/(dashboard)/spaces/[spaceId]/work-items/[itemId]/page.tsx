@@ -13,8 +13,10 @@ import { WorkItemDetailPanel } from "@/components/spaces/work-item-detail-panel"
 import { WorkItemSpec } from "@/components/spaces/work-item-spec";
 import { requireAuth } from "@/lib/require-auth";
 import { myProjectItemIds } from "@/lib/projects/project-item-access";
+import { getTranslations } from "next-intl/server";
 
 export default async function WorkItemDetailPage({ params }: { params: Promise<{ spaceId: string; itemId: string }> }) {
+  const t = await getTranslations("app.dashboard.spaces.spaceId.workItems.itemId.page");
   const { spaceId, itemId } = await params;
   // stages / customers cho item loại Deal (sys:stage, sys:customer) — space không phải CRM: danh sách rỗng.
   const [item, members, epics, workItemTypes, space, sprints, releases, stages, customers] = await Promise.all([
@@ -57,7 +59,7 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M19 12H5M12 19l-7-7 7-7" />
           </svg>
-          <span>{space?.name ?? "Space"}</span>
+          <span>{space?.name ?? t("space")}</span>
           {spaceKey && <span className="font-mono text-[11px] font-semibold text-slate-400">{spaceKey}</span>}
         </Link>
         {itemKey && (

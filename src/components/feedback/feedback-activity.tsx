@@ -16,17 +16,19 @@ import {
 import type { FeedbackPermissions } from "@/lib/feedback-space";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { PersonAvatar } from "./assignee-avatars";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 type Me = { id: string; isAdmin: boolean };
 /** canComment = "comment.create" (viết); canModerate = "comment.delete" (xoá của người khác). Người viết luôn sửa / xoá được của mình. */
 type ActivityPerms = Pick<FeedbackPermissions, "canComment" | "canModerate">;
 
-function timeAgo(d: Date) {
+function timeAgo(t: Translate, d: Date) {
   const s = Math.round((Date.now() - new Date(d).getTime()) / 1000);
-  if (s < 60) return "vừa xong";
-  if (s < 3600) return `${Math.floor(s / 60)} phút trước`;
-  if (s < 86400) return `${Math.floor(s / 3600)} giờ trước`;
-  if (s < 7 * 86400) return `${Math.floor(s / 86400)} ngày trước`;
+  if (s < 60) return t("vuaXong");
+  if (s < 3600) return t("phutTruoc", { value: Math.floor(s / 60) });
+  if (s < 86400) return t("gioTruoc", { value: Math.floor(s / 3600) });
+  if (s < 7 * 86400) return t("ngayTruoc", { value: Math.floor(s / 86400) });
   return new Date(d).toLocaleDateString("vi-VN");
 }
 
@@ -34,6 +36,7 @@ const inputCls =
   "block w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 text-[14px] leading-relaxed outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
 
 function SaveCancel({ onSave, onCancel, saving, disabled, saveLabel = "Save" }: { onSave: () => void; onCancel: () => void; saving: boolean; disabled?: boolean; saveLabel?: string }) {
+  const t = useTranslations("components.feedback.feedbackActivity");
   return (
     <div className="flex gap-2">
       <button
@@ -42,10 +45,10 @@ function SaveCancel({ onSave, onCancel, saving, disabled, saveLabel = "Save" }: 
         disabled={saving || disabled}
         className="rounded-md bg-blue-600 px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-blue-700 disabled:bg-slate-100 disabled:text-slate-400"
       >
-        {saving ? "Đang lưu…" : saveLabel}
+        {saving ? t("dangLuu") : saveLabel}
       </button>
       <button type="button" onClick={onCancel} className="rounded-md px-3 py-1.5 text-[13px] text-slate-600 hover:bg-slate-100">
-        Cancel
+        {t("cancel")}
       </button>
     </div>
   );
@@ -53,22 +56,23 @@ function SaveCancel({ onSave, onCancel, saving, disabled, saveLabel = "Save" }: 
 
 /** Dòng "Edit · Delete" dưới mỗi mục (kiểu Jira). */
 function ItemActions({ canEdit, canDelete, onEdit, onDelete }: { canEdit: boolean; canDelete: boolean; onEdit: () => void; onDelete: () => void }) {
+  const t = useTranslations("components.feedback.feedbackActivity");
   if (!canEdit && !canDelete) return null;
   return (
     <div className="mt-1.5 flex items-center gap-1 text-[12px] font-medium text-slate-500">
       {canEdit && (
         <button type="button" onClick={onEdit} className="rounded px-1 hover:bg-slate-100 hover:text-slate-800">
-          Edit
+          {t("edit")}
         </button>
       )}
       {canEdit && canDelete && <span className="text-slate-300">·</span>}
       {canDelete && (
         <button
           type="button"
-          onClick={() => confirm("Xoá mục này? Không thể hoàn tác.") && onDelete()}
+          onClick={() => confirm(t("xoaMucNayKhongThe")) && onDelete()}
           className="rounded px-1 hover:bg-red-50 hover:text-red-600"
         >
-          Delete
+          {t("delete")}
         </button>
       )}
     </div>
@@ -76,6 +80,7 @@ function ItemActions({ canEdit, canDelete, onEdit, onDelete }: { canEdit: boolea
 }
 
 function useAction(onChanged: () => void) {
+  const t = useTranslations("components.feedback.feedbackActivity");
   const [isPending, start] = useTransition();
   const run = (fn: () => Promise<unknown>, after?: () => void) =>
     start(async () => {
@@ -84,7 +89,7 @@ function useAction(onChanged: () => void) {
         after?.();
         onChanged();
       } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Thao tác thất bại");
+        toast.error(e instanceof Error ? e.message : t("thaoTacThatBai"));
       }
     });
   return { isPending, run };
@@ -93,6 +98,7 @@ function useAction(onChanged: () => void) {
 // ── Comments ──────────────────────────────────────────────────────────────────
 
 function CommentItem({ c, me, perms, onChanged }: { c: FeedbackComment; me: Me; perms: ActivityPerms; onChanged: () => void }) {
+  const t = useTranslations("components.feedback.feedbackActivity");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(c.content);
   const { isPending, run } = useAction(onChanged);
@@ -108,7 +114,7 @@ function CommentItem({ c, me, perms, onChanged }: { c: FeedbackComment; me: Me; 
           <UserCardTrigger userId={c.author.id} name={c.author.name} className="rounded">
             <span className="font-semibold text-slate-800 hover:underline">{c.author.name}</span>
           </UserCardTrigger>
-          <span className="text-slate-400">{timeAgo(c.createdAt)}</span>
+          <span className="text-slate-400">{timeAgo(t, c.createdAt)}</span>
         </div>
         {editing ? (
           <div className="mt-1.5 space-y-2">
@@ -148,6 +154,7 @@ interface CommentsTabProps {
 }
 
 export function CommentsTab({ feedbackId, comments, me, perms, onChanged }: CommentsTabProps) {
+  const t = useTranslations("components.feedback.feedbackActivity");
   const [text, setText] = useState("");
   const { isPending, run } = useAction(onChanged);
   const submit = () => text.trim() && run(() => addFeedbackComment(feedbackId, text), () => setText(""));
@@ -163,7 +170,7 @@ export function CommentsTab({ feedbackId, comments, me, perms, onChanged }: Comm
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
           }}
           rows={3}
-          placeholder="Add a comment… (Ctrl/⌘ + Enter để gửi)"
+          placeholder={t("addACommentCtrlEnter")}
           className={inputCls}
         />
         {text.trim() && <SaveCancel saving={isPending} onSave={submit} onCancel={() => setText("")} />}
@@ -171,7 +178,7 @@ export function CommentsTab({ feedbackId, comments, me, perms, onChanged }: Comm
       )}
 
       {comments.length === 0 ? (
-        <p className="text-[13px] text-slate-400">Chưa có bình luận nào.</p>
+        <p className="text-[13px] text-slate-400">{t("chuaCoBinhLuanNao")}</p>
       ) : (
         <ul className="space-y-5">
           {comments.map((c) => (
@@ -192,6 +199,7 @@ function InsightForm({ initial, saveLabel, onSubmit, onCancel, saving }: {
   onCancel?: () => void;
   saving: boolean;
 }) {
+  const t = useTranslations("components.feedback.feedbackActivity");
   const [content, setContent] = useState(initial?.content ?? "");
   const [link, setLink] = useState(initial?.link ?? "");
   const dirty = content.trim() !== "" || link.trim() !== "";
@@ -202,7 +210,7 @@ function InsightForm({ initial, saveLabel, onSubmit, onCancel, saving }: {
         value={content}
         onChange={(e) => setContent(e.target.value)}
         rows={4}
-        placeholder="Add a description — bằng chứng, số liệu, phản hồi khách hàng…"
+        placeholder={t("addADescriptionBangChung")}
         className={inputCls}
       />
       <div className="relative">
@@ -210,7 +218,7 @@ function InsightForm({ initial, saveLabel, onSubmit, onCancel, saving }: {
         <input
           value={link}
           onChange={(e) => setLink(e.target.value)}
-          placeholder="Paste a link"
+          placeholder={t("pasteALink")}
           className="h-10 w-full rounded-lg border border-slate-300 pl-9 pr-3 text-[14px] outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
         />
       </div>
@@ -232,6 +240,7 @@ function InsightForm({ initial, saveLabel, onSubmit, onCancel, saving }: {
 }
 
 function InsightItem({ ins, me, perms, onChanged }: { ins: FeedbackInsight; me: Me; perms: ActivityPerms; onChanged: () => void }) {
+  const t = useTranslations("components.feedback.feedbackActivity");
   const [editing, setEditing] = useState(false);
   const { isPending, run } = useAction(onChanged);
   const mine = ins.author.id === me.id;
@@ -244,13 +253,13 @@ function InsightItem({ ins, me, perms, onChanged }: { ins: FeedbackInsight; me: 
           <span className="font-medium text-slate-700 hover:underline">{ins.author.name}</span>
         </UserCardTrigger>
         <span>·</span>
-        <span>{timeAgo(ins.createdAt)}</span>
+        <span>{timeAgo(t, ins.createdAt)}</span>
       </div>
       {editing ? (
         <div className="mt-3">
           <InsightForm
             initial={{ content: ins.content, link: ins.link ?? "" }}
-            saveLabel="Save"
+            saveLabel={t("save")}
             saving={isPending}
             onSubmit={(v) => run(() => updateFeedbackInsight(ins.id, v), () => setEditing(false))}
             onCancel={() => setEditing(false)}
@@ -291,6 +300,7 @@ interface InsightsTabProps {
 }
 
 export function InsightsTab({ feedbackId, insights, me, perms, onChanged }: InsightsTabProps) {
+  const t = useTranslations("components.feedback.feedbackActivity");
   const { isPending, run } = useAction(onChanged);
   // Đổi key sau khi tạo để form trống lại.
   const [formKey, setFormKey] = useState(0);
@@ -300,13 +310,13 @@ export function InsightsTab({ feedbackId, insights, me, perms, onChanged }: Insi
       {perms.canComment && (
         <InsightForm
           key={formKey}
-          saveLabel="Create"
+          saveLabel={t("create")}
           saving={isPending}
           onSubmit={(v) => run(() => addFeedbackInsight(feedbackId, v), () => setFormKey((k) => k + 1))}
         />
       )}
       {insights.length === 0 ? (
-        <p className="text-[13px] text-slate-400">Chưa có insight nào.</p>
+        <p className="text-[13px] text-slate-400">{t("chuaCoInsightNao")}</p>
       ) : (
         <ul className="space-y-3">
           {insights.map((ins) => (

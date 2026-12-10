@@ -16,11 +16,14 @@ import { UnscheduledBadge } from "@/components/spaces/calendar/calendar-unschedu
 import { RiskFlagBadge } from "@/components/spaces/risk-flag-badge";
 import { MiniPercent } from "./mini-percent";
 import { REASON_LABEL, isTaskDone, isTaskOverdue, progressSourceText } from "./work-week-format";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // 1 việc trong tuần: mã + tên (mở việc), space / việc cha, lý do có trong tuần, hạn chót, thanh % + nguồn %,
 // cập nhật % tay (không có checklist) hoặc tick checklist, giờ Est / Đã làm / Còn, đường tiến độ 7 ngày.
 
-const NO_EDIT_REASON = "Bạn không có quyền sửa việc này (cần quyền sửa việc trong space)";
+const NO_EDIT_REASON = (t: Translate) => (t("banKhongCoQuyenSua"));
 
 /** Server có thể gửi thêm loại việc (tuỳ chọn) để vẽ icon đúng loại. */
 type WeekTaskMaybeTyped = WeekTask & { type?: CalendarWorkItemType | null };
@@ -47,6 +50,8 @@ function progressBarClass(task: WeekTask, today: Ymd): string {
 }
 
 function DeadlineChip({ task, today }: { task: WeekTask; today: Ymd }) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.calendar.workWeek.weekTaskCard");
   if (!task.deadline) return null;
   const overdue = isTaskOverdue(task, today);
   const dueToday = task.deadline === today && !isTaskDone(task);
@@ -54,13 +59,14 @@ function DeadlineChip({ task, today }: { task: WeekTask; today: Ymd }) {
   return (
     <span className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 text-[12px] font-medium leading-5 tabular-nums ${tone}`} data-deadline>
       <CalendarClock size={12} aria-hidden />
-      {overdue ? "Quá hạn " : dueToday ? "Hạn hôm nay " : "Hạn "}
-      {formatDayMonth(task.deadline)}
+      {overdue ? t("quaHan") : dueToday ? t("hanHomNay") : t("han")}
+      {formatDayMonth(task.deadline, locale)}
     </span>
   );
 }
 
 function ChecklistList({ task, onChecklist, onChecklistProgress }: Pick<WeekTaskCardProps, "task" | "onChecklist" | "onChecklistProgress">) {
+  const t = useTranslations("components.calendar.workWeek.weekTaskCard");
   const [open, setOpen] = useState(false);
   const listId = useId();
   if (!task.checklist || task.checklistItems.length === 0) return null;
@@ -74,7 +80,7 @@ function ChecklistList({ task, onChecklist, onChecklistProgress }: Pick<WeekTask
         className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[12px] font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50"
       >
         <ListChecks size={14} aria-hidden />
-        {open ? "Ẩn checklist" : `Checklist ${task.checklist.done}/${task.checklist.total}`}
+        {open ? t("anChecklist") : t("checklist", { done: task.checklist.done, total: task.checklist.total })}
         <ChevronDown size={13} aria-hidden className={`transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
@@ -82,7 +88,7 @@ function ChecklistList({ task, onChecklist, onChecklistProgress }: Pick<WeekTask
           {task.checklistItems.map((c) => (
             <li key={c.id} className="flex items-center gap-2 pr-1">
               <label
-                title={c.canEdit ? undefined : NO_EDIT_REASON}
+                title={c.canEdit ? undefined : NO_EDIT_REASON(t)}
                 className={`flex min-w-0 flex-1 items-start gap-2 rounded px-1.5 py-1 text-[13px] ${c.canEdit ? "cursor-pointer hover:bg-white" : "cursor-not-allowed"}`}
               >
                 <input
@@ -96,7 +102,7 @@ function ChecklistList({ task, onChecklist, onChecklistProgress }: Pick<WeekTask
                 <span className={c.done ? "text-slate-500 line-through" : "text-slate-700"}>{c.title}</span>
               </label>
               {/* % của subtask (đang làm dở cũng tính vào % việc cha). */}
-              <MiniPercent value={c.progress} label={`% hoàn thành ${c.title}`} editable={c.canEdit && !c.done} onCommit={(p) => onChecklistProgress(c, p)} />
+              <MiniPercent value={c.progress} label={t("hoanThanh", { title: c.title })} editable={c.canEdit && !c.done} onCommit={(p) => onChecklistProgress(c, p)} />
             </li>
           ))}
         </ul>
@@ -106,6 +112,8 @@ function ChecklistList({ task, onChecklist, onChecklistProgress }: Pick<WeekTask
 }
 
 export function WeekTaskCard({ task, today, unscheduled = false, onProgress, onChecklist, onChecklistProgress }: WeekTaskCardProps) {
+  const tWorkWeekFormat = useTranslations("components.calendar.workWeek.workWeekFormat");
+  const t = useTranslations("components.calendar.workWeek.weekTaskCard");
   const metrics = taskTimeMetrics({
     estimateHours: task.estimateMinutes === null ? null : task.estimateMinutes / 60,
     spentMinutes: task.spentMinutes,
@@ -143,14 +151,14 @@ export function WeekTaskCard({ task, today, unscheduled = false, onProgress, onC
           <>
             <span aria-hidden>·</span>
             <span className="min-w-0 truncate" title={[task.parent.key, task.parent.title].filter(Boolean).join(" · ")}>
-              Việc cha {task.parent.title}
+              {t("viecCha", { title: task.parent.title })}
             </span>
           </>
         )}
         {unscheduled && <UnscheduledBadge />}
         {task.reasons.map((r) => (
           <span key={r} className="rounded bg-slate-100 px-1.5 text-[11px] font-medium leading-[18px] text-slate-600">
-            {REASON_LABEL[r]}
+            {REASON_LABEL(tWorkWeekFormat)[r]}
           </span>
         ))}
       </div>
@@ -160,7 +168,7 @@ export function WeekTaskCard({ task, today, unscheduled = false, onProgress, onC
           <div className="flex items-center gap-2">
             <div
               role="progressbar"
-              aria-label={`Tiến độ ${task.key}`}
+              aria-label={t("tienDo", { key: task.key })}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={task.progress}
@@ -176,14 +184,14 @@ export function WeekTaskCard({ task, today, unscheduled = false, onProgress, onC
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-slate-500">
-            <span data-progress-source>{progressSourceText(task)}</span>
+            <span data-progress-source>{progressSourceText(tWorkWeekFormat, task)}</span>
             {!task.canEdit && (
-              <span title={NO_EDIT_REASON} className="inline-flex items-center gap-1">
-                <Lock size={11} aria-hidden /> Chỉ xem<span className="sr-only"> — {NO_EDIT_REASON}</span>
+              <span title={NO_EDIT_REASON(t)} className="inline-flex items-center gap-1">
+                <Lock size={11} aria-hidden /> {t("chiXem")}<span className="sr-only"> — {NO_EDIT_REASON(t)}</span>
               </span>
             )}
           </div>
-          {manualEditable && <WeekProgressControl value={task.progress} label={`Cập nhật % hoàn thành ${task.key}`} onCommit={(p) => onProgress(task, p)} />}
+          {manualEditable && <WeekProgressControl value={task.progress} label={t("capNhatHoanThanh", { key: task.key })} onCommit={(p) => onProgress(task, p)} />}
           <ChecklistList task={task} onChecklist={onChecklist} onChecklistProgress={onChecklistProgress} />
           <div className="space-y-1">
             <p className="flex flex-wrap items-center gap-x-2 text-[12px] text-slate-600">

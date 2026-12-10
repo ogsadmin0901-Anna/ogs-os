@@ -3,11 +3,12 @@
 import { useMemo, useRef, useState } from "react";
 import { MultiSelectMenu, type MultiSelectOption } from "@/components/filters/multi-select-menu";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { useTranslations } from "next-intl";
 
 type Person = { id: string; name: string; avatarUrl?: string | null };
 
 /** Chọn nhiều người (người phối hợp / nhắc ai — OGS-35). Đóng menu mới lưu (1 lần gọi máy chủ). */
-export function PeopleMultiField({ label, value, members, onSave, disabled = false, placeholder = "Chưa chọn" }: {
+export function PeopleMultiField({ label, value, members, onSave, disabled = false, placeholder: placeholderProp }: {
   label: string;
   value: readonly string[];
   members: readonly Person[];
@@ -15,6 +16,8 @@ export function PeopleMultiField({ label, value, members, onSave, disabled = fal
   disabled?: boolean;
   placeholder?: string;
 }) {
+  const t = useTranslations("components.spaces.taskFields.peopleMultiField");
+  const placeholder = placeholderProp ?? t("chuaChon");
   const anchorRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string[]>([...value]);
@@ -48,7 +51,7 @@ export function PeopleMultiField({ label, value, members, onSave, disabled = fal
         ))}
       </button>
       <MultiSelectMenu open={open} anchorRef={anchorRef} options={options} selected={draft} label={label}
-        searchPlaceholder="Tìm người…" emptyText="Space chưa có thành viên"
+        searchPlaceholder={t("timNguoi")} emptyText={t("spaceChuaCoThanhVien")}
         onToggle={(id) => setDraft((d) => (d.includes(id) ? d.filter((x) => x !== id) : [...d, id]))}
         onClear={() => setDraft([])}
         onClose={close} />

@@ -9,6 +9,7 @@ import { FIELD_INPUT_CLASS, type ProfileData } from "@/components/profile/profil
 import { updateProfile } from "@/actions/profile";
 import { actionErrorMessage } from "@/lib/action-error";
 import { profileFieldErrors, profileUpdateSchema, type ProfileField, type ProfileUpdateInput } from "@/lib/user-profile";
+import { useTranslations } from "next-intl";
 
 type Values = Required<ProfileUpdateInput>;
 type Errors = Partial<Record<ProfileField, string>>;
@@ -53,6 +54,7 @@ function Field({ field, label, hint, required, value, error, onValue, ...input }
 
 /** Form "Thông tin cá nhân": họ tên, chức danh, số điện thoại (VN), email liên hệ — lưu khi có thay đổi. */
 export function ProfileInfoForm({ profile }: { profile: ProfileData }) {
+  const t = useTranslations("components.profile.profileInfoForm");
   const router = useRouter();
   const [saved, setSaved] = useState<Values>(() => toValues(profile));
   const [values, setValues] = useState<Values>(saved);
@@ -83,7 +85,7 @@ export function ProfileInfoForm({ profile }: { profile: ProfileData }) {
     const result = profileUpdateSchema.safeParse(values);
     if (!result.success) {
       setErrors(profileFieldErrors(result.error));
-      toast.error("Vui lòng kiểm tra lại các ô được đánh dấu");
+      toast.error(t("vuiLongKiemTraLai"));
       return;
     }
     setErrors({});
@@ -93,10 +95,10 @@ export function ProfileInfoForm({ profile }: { profile: ProfileData }) {
       const next = toValues(user); // giá trị đã chuẩn hoá (vd 0912.345.678 → 0912345678)
       setSaved(next);
       setValues(next);
-      toast.success("Đã lưu thông tin cá nhân");
+      toast.success(t("daLuuThongTinCa"));
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không lưu được thông tin cá nhân"));
+      toast.error(actionErrorMessage(err, t("khongLuuDuocThongTin")));
     } finally {
       setSaving(false);
     }
@@ -105,30 +107,30 @@ export function ProfileInfoForm({ profile }: { profile: ProfileData }) {
   return (
     <section aria-labelledby="profile-info-title" className="rounded-xl border border-slate-200/60 bg-white">
       <header className="border-b border-slate-100 px-5 py-3.5">
-        <h2 id="profile-info-title" className="text-[13px] font-semibold text-slate-800">Thông tin cá nhân</h2>
-        <p className="mt-0.5 text-[12px] text-slate-500">Hiển thị cho đồng nghiệp trong danh sách thành viên.</p>
+        <h2 id="profile-info-title" className="text-[13px] font-semibold text-slate-800">{t("thongTinCaNhan")}</h2>
+        <p className="mt-0.5 text-[12px] text-slate-500">{t("hienThiChoDongNghiep")}</p>
       </header>
       <form onSubmit={onSubmit} noValidate>
         <div className="grid gap-4 px-5 py-5 md:grid-cols-2">
-          <Field field="name" label="Họ tên" required value={values.name} error={errors.name} onValue={onValue}
+          <Field field="name" label={t("hoTen")} required value={values.name} error={errors.name} onValue={onValue}
             autoComplete="name" maxLength={100} />
-          <Field field="jobTitle" label="Chức danh" value={values.jobTitle} error={errors.jobTitle} onValue={onValue}
-            placeholder="VD: QA Lead" autoComplete="organization-title" maxLength={100} />
-          <Field field="phone" label="Số điện thoại" value={values.phone} error={errors.phone} onValue={onValue}
+          <Field field="jobTitle" label={t("chucDanh")} value={values.jobTitle} error={errors.jobTitle} onValue={onValue}
+            placeholder={t("vDQALead")} autoComplete="organization-title" maxLength={100} />
+          <Field field="phone" label={t("soDienThoai")} value={values.phone} error={errors.phone} onValue={onValue}
             type="tel" inputMode="tel" autoComplete="tel" placeholder="0912 345 678" maxLength={30}
-            hint="Dạng 0912 345 678 hoặc +84 912 345 678" />
-          <Field field="contactEmail" label="Email liên hệ" value={values.contactEmail} error={errors.contactEmail} onValue={onValue}
-            type="email" inputMode="email" autoComplete="email" placeholder="ten@congty.vn" maxLength={255} />
+            hint={t("dang0912345678Hoac")} />
+          <Field field="contactEmail" label={t("emailLienHe")} value={values.contactEmail} error={errors.contactEmail} onValue={onValue}
+            type="email" inputMode="email" autoComplete="email" placeholder={t("tenCongtyVn")} maxLength={255} />
         </div>
         <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
-          {dirty && <span className="mr-auto text-[12px] text-amber-700">Có thay đổi chưa lưu</span>}
+          {dirty && <span className="mr-auto text-[12px] text-amber-700">{t("coThayDoiChuaLuu")}</span>}
           <Button type="button" variant="ghost" size="sm" disabled={!dirty || saving}
             onClick={() => { setValues(saved); setErrors({}); }}>
-            Huỷ thay đổi
+            {t("huyThayDoi")}
           </Button>
           <Button type="submit" size="sm" disabled={!dirty || saving} aria-busy={saving || undefined}
             className="bg-blue-600 text-white hover:bg-blue-700">
-            {saving ? "Đang lưu…" : "Lưu thay đổi"}
+            {saving ? t("dangLuu") : t("luuThayDoi")}
           </Button>
         </div>
       </form>

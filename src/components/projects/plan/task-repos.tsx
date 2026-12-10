@@ -9,6 +9,7 @@ import type { ProjectTask } from "@/lib/projects/types";
 import { cn } from "@/lib/utils";
 import { reposEdit, type TaskEdit } from "../tasks/task-edits";
 import { FOCUS } from "../project-ui";
+import { useTranslations } from "next-intl";
 
 // Dòng "Repo" dưới 1 việc trong Kế hoạch: repo (mã nguồn) Agent Dev sẽ mở cho việc này. Repo dùng chung cho mọi space — Agent PO
 // đề xuất cho từng US, người duyệt plan xem / chọn / sửa ngay tại đây trước khi bấm Duyệt (lưu ngay khi thêm / bỏ, như ô Repo trong
@@ -27,6 +28,8 @@ interface TaskReposProps {
 }
 
 export function TaskRepos({ task, options, onSave }: TaskReposProps) {
+  const tTaskEdits = useTranslations("components.projects.tasks.taskEdits");
+  const t = useTranslations("components.projects.plan.taskRepos");
   const [selected, setSelected] = useState<RepoRef[]>(task.repos);
   const [busy, setBusy] = useState(false);
   if (options.length === 0) return null;
@@ -40,18 +43,18 @@ export function TaskRepos({ task, options, onSave }: TaskReposProps) {
     const before = selected;
     setSelected(next);
     setBusy(true);
-    const saved = await onSave(reposEdit(task.id, next.map((r) => r.key), ok));
+    const saved = await onSave(reposEdit(tTaskEdits, task.id, next.map((r) => r.key), ok));
     setBusy(false);
     if (!saved) setSelected(before);
   };
   const add = (key: string) => {
     const repo = options.find((o) => o.key === key);
-    if (repo && !selected.some((s) => s.key === key)) void save([...selected, repo], `Đã chọn repo ${repo.name}`);
+    if (repo && !selected.some((s) => s.key === key)) void save([...selected, repo], t("daChonRepo", { name: repo.name }));
   };
 
   return (
     <div data-task-repos className="mt-1.5 flex flex-wrap items-center gap-1.5 sm:ml-[68px]" aria-busy={busy}>
-      <span className="text-[11px] font-medium text-slate-500">Repo</span>
+      <span className="text-[11px] font-medium text-slate-500">{t("repo")}</span>
       {selected.map((repo) => (
         <span key={repo.key} data-task-repo={repo.key} className={cn(CHIP, "border-slate-200 bg-white text-slate-700", task.canEditRepos && "pr-0.5")}>
           <span className="truncate font-medium">{repo.name}</span>
@@ -60,9 +63,9 @@ export function TaskRepos({ task, options, onSave }: TaskReposProps) {
             <button
               type="button"
               disabled={busy}
-              onClick={() => void save(selected.filter((s) => s.key !== repo.key), `Đã bỏ repo ${repo.name}`)}
-              aria-label={`Bỏ repo ${repo.name} khỏi “${task.title}”`}
-              title={`Bỏ repo ${repo.name}`}
+              onClick={() => void save(selected.filter((s) => s.key !== repo.key), t("daBoRepo", { name: repo.name }))}
+              aria-label={t("boRepoKhoi", { name: repo.name, title: task.title })}
+              title={t("boRepo", { name: repo.name })}
               className={cn(
                 "flex h-5 w-5 shrink-0 items-center justify-center rounded text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-50",
                 FOCUS,
@@ -76,11 +79,11 @@ export function TaskRepos({ task, options, onSave }: TaskReposProps) {
       {missing && (
         <span
           data-task-repo-missing
-          title="Agent Dev sẽ hỏi Agent PO chọn repo trước khi làm"
+          title={t("agentDevSeHoiAgent")}
           className={cn(CHIP, "border-amber-300 bg-amber-50 font-semibold text-amber-800")}
         >
           <CircleAlert size={12} aria-hidden className="shrink-0 text-amber-600" />
-          Chưa chọn repo
+          {t("chuaChonRepo")}
         </span>
       )}
       {canAdd && (
@@ -89,13 +92,13 @@ export function TaskRepos({ task, options, onSave }: TaskReposProps) {
           onChange={add}
           options={remaining.map((o) => ({ value: o.key, label: `${o.name} (${o.key})` }))}
           disabled={busy}
-          aria-label={`Chọn repo cho “${task.title}”`}
+          aria-label={t("chonRepoCho", { title: task.title })}
           menuMinWidth={240}
           triggerClassName={cn(ADD_TRIGGER, FOCUS)}
           triggerContent={
             <>
               <Plus size={12} aria-hidden />
-              {selected.length === 0 ? "Chọn repo" : "Thêm repo"}
+              {selected.length === 0 ? t("chonRepo") : t("themRepo")}
             </>
           }
         />

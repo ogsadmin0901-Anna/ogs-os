@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { unlinkProjectEpic } from "@/actions/projects";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toastActionError } from "@/lib/toast-helpers";
+import { useTranslations } from "next-intl";
 
 // Hộp "Bỏ epic khỏi dự án?" dùng chung cho chỗ không có sẵn ProjectDetail (menu ⋯ của epic trên Timeline dự án — owner 2026-11-27).
 // Cùng câu với Kế hoạch / danh sách Projects (plan/group-section.tsx, project-row-tasks.tsx). Server vẫn kiểm quyền (unlinkProjectEpic).
@@ -16,6 +17,7 @@ interface UnlinkTarget {
 
 /** request(epic) mở hộp xác nhận; `dialog` đặt 1 lần trong cây. Bỏ xong → onDone (vd router.refresh). */
 export function useUnlinkEpicDialog(projectId: string | null, onDone: () => void) {
+  const t = useTranslations("components.projects.useUnlinkEpicDialog");
   const [target, setTarget] = useState<UnlinkTarget | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -24,11 +26,11 @@ export function useUnlinkEpicDialog(projectId: string | null, onDone: () => void
     setBusy(true);
     try {
       await unlinkProjectEpic({ projectId, epicId: target.id });
-      toast.success(`Đã bỏ epic “${target.title}” khỏi dự án`);
+      toast.success(t("daBoEpicKhoiDu", { title: target.title }));
       setTarget(null);
       onDone();
     } catch (err) {
-      toastActionError(err, "Không bỏ được epic khỏi dự án");
+      toastActionError(err, t("khongBoDuocEpicKhoi"));
     } finally {
       setBusy(false);
     }
@@ -38,12 +40,12 @@ export function useUnlinkEpicDialog(projectId: string | null, onDone: () => void
     <ConfirmDialog
       open={target !== null}
       variant="danger"
-      title={`Bỏ epic “${target?.title ?? ""}” khỏi dự án?`}
-      description="Epic và các việc bên trong vẫn giữ nguyên ở Backlog và Timeline, chỉ không còn hiện trong dự án này."
-      confirmLabel="Bỏ khỏi dự án"
-      cancelLabel="Huỷ"
+      title={t("boEpicKhoiDuAn", { value: target?.title ?? "" })}
+      description={t("epicVaCacViecBen")}
+      confirmLabel={t("boKhoiDuAn")}
+      cancelLabel={t("huy")}
       busy={busy}
-      busyLabel="Đang bỏ…"
+      busyLabel={t("dangBo")}
       onConfirm={() => void confirm()}
       onCancel={() => setTarget(null)}
     />

@@ -153,4 +153,6 @@ test("formatHours: dấu phẩy thập phân, dấu trừ", () => {
   assert.equal(formatHours(7.5), "7,5");
   assert.equal(formatHours(-3), "−3");
   assert.equal(formatHours(0.1 + 0.2), "0,3");
+  assert.equal(formatHours(7.5, "en"), "7.5");
+  assert.equal(formatHours(-2.25, "en"), "−2.25");
 });

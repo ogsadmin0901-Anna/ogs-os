@@ -16,6 +16,8 @@ import { TIMELINE_FILTERS } from "@/components/sales/customer/timeline-meta";
 import { TimelineTodos } from "@/components/sales/customer/timeline-todos";
 import { InteractionDialog } from "@/components/sales/customer/customer-interaction-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Tab "Dòng thời gian" (mặc định): khung soạn → việc cần làm (ghim) → chip lọc + nút "Thêm tương tác" → lịch sử. Lọc ở server
 // (getCustomerTimeline(filter) — OGS-65: Tất cả / Họp / Gọi / Email / Ghi chú / Hệ thống); "Xem thêm" nạp thêm 30. Ghi xong → nạp lại
@@ -38,16 +40,17 @@ interface CustomerTimelinePanelProps {
   initialMode?: ComposerMode | null;
 }
 
-const EMPTY_TEXT: Record<CustomerTimelineFilter, { text: string; add?: boolean }> = {
-  all: { text: "Chưa có tương tác nào với khách này.", add: true },
-  MEETING: { text: "Chưa ghi buổi họp nào với khách này.", add: true },
-  CALL: { text: "Chưa ghi cuộc gọi nào với khách này.", add: true },
-  EMAIL: { text: "Chưa ghi email nào với khách này.", add: true },
-  NOTE: { text: "Chưa có ghi chú nào về khách này.", add: true },
-  system: { text: "Chưa có lịch sử hệ thống (deal, đổi thông tin khách)." },
-};
+const EMPTY_TEXT = (t: Translate): Record<CustomerTimelineFilter, { text: string; add?: boolean }> => ({
+  all: { text: t("chuaCoTuongTacNao"), add: true },
+  MEETING: { text: t("chuaGhiBuoiHopNao"), add: true },
+  CALL: { text: t("chuaGhiCuocGoiNao"), add: true },
+  EMAIL: { text: t("chuaGhiEmailNaoVoi"), add: true },
+  NOTE: { text: t("chuaCoGhiChuNao"), add: true },
+  system: { text: t("chuaCoLichSuHe") },
+});
 
 export function CustomerTimelinePanel({ spaceId, customerId, today, meId, members, deals, canWrite, canComment, initialTimeline, initialFollowUps, initialMode }: CustomerTimelinePanelProps) {
+  const t = useTranslations("components.sales.customer.customerTimelinePanel");
   const router = useRouter();
   const [filter, setFilter] = useState<CustomerTimelineFilter>("all");
   const [feed, setFeed] = useState(initialTimeline);
@@ -58,7 +61,8 @@ export function CustomerTimelinePanel({ spaceId, customerId, today, meId, member
   const [completing, setCompleting] = useState<ReadonlySet<string>>(() => new Set());
   const reqRef = useRef(0);
   const mentionNames = members.map((m) => m.name);
-  const filters = TIMELINE_FILTERS;
+  const tlInteractionFilter = useTranslations("common.interactionFilter");
+  const filters = TIMELINE_FILTERS.map((f) => ({ ...f, label: tlInteractionFilter(f.key) }));
   const modes: ComposerMode[] = [...(canComment ? (["comment"] as const) : []), ...(canWrite ? (["activity", "todo"] as const) : [])];
 
   async function loadFeed(nextFilter: CustomerTimelineFilter, limit: number, mode: "filter" | "more") {
@@ -71,7 +75,7 @@ export function CustomerTimelinePanel({ spaceId, customerId, today, meId, member
         setLoadError(null);
       }
     } catch (err) {
-      const message = actionErrorMessage(err, "Không tải được dòng thời gian");
+      const message = actionErrorMessage(err, t("khongTaiDuocDongThoi"));
       if (req === reqRef.current) {
         if (mode === "filter") setFeed({ items: [], hasMore: false });
         setLoadError(message);
@@ -86,7 +90,7 @@ export function CustomerTimelinePanel({ spaceId, customerId, today, meId, member
     try {
       setFollowUps(await getCustomerFollowUps({ customerId }));
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không tải được việc cần làm"));
+      toast.error(actionErrorMessage(err, t("khongTaiDuocViecCan")));
     }
   }
 
@@ -112,11 +116,11 @@ export function CustomerTimelinePanel({ spaceId, customerId, today, meId, member
     try {
       await updateCustomerActivity(item.id, { followUpDone: true });
       setFollowUps((list) => list.filter((i) => i.id !== item.id));
-      toast.success("Đã xong việc", { description: item.followUpNote ?? undefined });
+      toast.success(t("daXongViec"), { description: item.followUpNote ?? undefined });
       router.refresh();
       if (filter === "all" || filter === "NOTE") void loadFeed(filter, Math.max(STEP, feed.items.length), "filter");
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không đánh dấu xong được"));
+      toast.error(actionErrorMessage(err, t("khongDanhDauXongDuoc")));
     } finally {
       setCompleting((ids) => {
         const next = new Set(ids);
@@ -126,13 +130,13 @@ export function CustomerTimelinePanel({ spaceId, customerId, today, meId, member
     }
   }
 
-  const empty = EMPTY_TEXT[filter];
+  const empty = EMPTY_TEXT(t)[filter];
   return (
     <div className="space-y-3">
       <TimelineComposer modes={modes} spaceId={spaceId} customerId={customerId} meId={meId} today={today} members={members} deals={deals} initialMode={initialMode} onPosted={onPosted} />
       <TimelineTodos items={followUps} completing={completing} today={today} meId={meId} onToggle={toggleTodo} onAdd={canWrite ? () => requestCompose("todo") : undefined} />
 
-      <div className="flex flex-wrap items-center gap-1.5 pt-1" role="group" aria-label="Lọc dòng thời gian theo loại">
+      <div className="flex flex-wrap items-center gap-1.5 pt-1" role="group" aria-label={t("locDongThoiGianTheo")}>
         {filters.map((f) => {
           const active = f.key === filter;
           return (
@@ -149,10 +153,10 @@ export function CustomerTimelinePanel({ spaceId, customerId, today, meId, member
             </button>
           );
         })}
-        {loading === "filter" && <span className="ml-1 text-[12px] text-slate-600" role="status">Đang tải…</span>}
+        {loading === "filter" && <span className="ml-1 text-[12px] text-slate-600" role="status">{t("dangTai")}</span>}
         {canWrite && (
           <button type="button" onClick={() => setAdding(true)} className={`${BTN_SOLID} ml-auto`}>
-            <Icon name="plus" size={14} strokeWidth={2.2} /> Thêm tương tác
+            <Icon name="plus" size={14} strokeWidth={2.2} /> {t("themTuongTac")}
           </button>
         )}
       </div>
@@ -165,7 +169,7 @@ export function CustomerTimelinePanel({ spaceId, customerId, today, meId, member
             <div role="alert" className={`${CARD} flex flex-col items-center gap-2 px-6 py-10 text-center`}>
               <p className="text-[13px] font-medium text-red-700">{loadError}</p>
               <button type="button" onClick={() => void loadFeed(filter, STEP, "filter")} className={BTN_OUTLINE}>
-                Thử lại
+                {t("thuLai")}
               </button>
             </div>
           ) : (
@@ -176,7 +180,7 @@ export function CustomerTimelinePanel({ spaceId, customerId, today, meId, member
               <p className="text-[13px] text-slate-600">{empty.text}</p>
               {empty.add && canWrite && (
                 <button type="button" onClick={() => setAdding(true)} className={BTN_OUTLINE}>
-                  Thêm tương tác
+                  {t("themTuongTac")}
                 </button>
               )}
             </div>
@@ -189,7 +193,7 @@ export function CustomerTimelinePanel({ spaceId, customerId, today, meId, member
       {feed.hasMore && (
         <div className="flex justify-center pl-11 pt-1">
           <button type="button" onClick={() => void loadFeed(filter, feed.items.length + STEP, "more")} disabled={loading !== null} className={BTN_OUTLINE}>
-            {loading === "more" ? "Đang tải…" : "Xem thêm hoạt động cũ hơn"}
+            {loading === "more" ? t("dangTai") : t("xemThemHoatDongCu")}
           </button>
         </div>
       )}

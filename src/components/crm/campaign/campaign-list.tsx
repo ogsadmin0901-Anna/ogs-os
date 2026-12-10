@@ -8,6 +8,7 @@ import { Avatar } from "@/components/sales/customer/customer-ui";
 import { CampaignFormDialog } from "@/components/crm/campaign/campaign-form-dialog";
 import { CampaignStatusBadge, ProgressBar, dateRange } from "@/components/crm/campaign/campaign-ui";
 import { CAMPAIGN_STATUSES, formatPercent } from "@/lib/crm/campaign";
+import { useTranslations } from "next-intl";
 
 // Danh sách chiến dịch: tên, trạng thái, người phụ trách, thời gian, tiến độ (đã thực hiện / tổng), không liên hệ được,
 // chuyển deal, tỉ lệ thành công, lý do thất bại nhiều nhất.
@@ -23,6 +24,7 @@ export function CampaignList({ spaceId, campaigns, members, meId, canCreate }: {
   meId: string;
   canCreate: boolean;
 }) {
+  const tCampaignUi = useTranslations("components.crm.campaign.campaignUi");
   const [creating, setCreating] = useState(false);
   const [status, setStatus] = useState(ALL);
   const [q, setQ] = useState("");
@@ -88,7 +90,7 @@ export function CampaignList({ spaceId, campaigns, members, meId, canCreate }: {
                 <tr key={c.id} className="hover:bg-slate-50/60">
                   <td className={TD}>
                     <Link href={`/spaces/${spaceId}/campaigns/${c.id}`} className="font-semibold text-blue-700 hover:underline">{c.name}</Link>
-                    <div className="text-[12px] text-slate-500">{[c.code, dateRange(c.startDate, c.endDate)].filter(Boolean).join(" · ")}</div>
+                    <div className="text-[12px] text-slate-500">{[c.code, dateRange(tCampaignUi, c.startDate, c.endDate)].filter(Boolean).join(" · ")}</div>
                   </td>
                   <td className={TD}><CampaignStatusBadge status={c.status} /></td>
                   <td className={TD}>

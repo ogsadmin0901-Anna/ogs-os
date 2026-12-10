@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, ExternalLink } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 // Xem ảnh to khi bấm ảnh trong mô tả / bình luận (chế độ xem). Nền tối phủ cả màn hình; bấm nền, nút X hoặc Esc để đóng.
 
@@ -13,6 +14,7 @@ interface ImageLightboxProps {
 }
 
 export function ImageLightbox({ src, alt, onClose }: ImageLightboxProps) {
+  const t = useTranslations("components.richText.imageLightbox");
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -30,7 +32,7 @@ export function ImageLightbox({ src, alt, onClose }: ImageLightboxProps) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={alt || "Xem ảnh"}
+      aria-label={alt || t("xemAnh")}
       className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/85 p-4"
       onClick={onClose}
     >
@@ -42,11 +44,11 @@ export function ImageLightbox({ src, alt, onClose }: ImageLightboxProps) {
           onClick={(event) => event.stopPropagation()}
           className="flex h-9 items-center gap-1.5 rounded-md bg-white/10 px-3 text-[13px] text-white hover:bg-white/20"
         >
-          <ExternalLink className="h-4 w-4" /> Mở ảnh gốc
+          <ExternalLink className="h-4 w-4" /> {t("moAnhGoc")}
         </a>
         <button
           type="button"
-          aria-label="Đóng"
+          aria-label={t("dong")}
           onClick={onClose}
           className="flex h-9 w-9 items-center justify-center rounded-md bg-white/10 text-white hover:bg-white/20"
         >

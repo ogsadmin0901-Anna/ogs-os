@@ -1,6 +1,8 @@
-import { VN_WEEKDAY_SHORT, dayOfWeek, formatDayMonth, formatMinutes, type Ymd } from "@/lib/calendar-time";
+import { dayOfWeek, formatDayMonth, formatMinutes, type Ymd, weekdayShort } from "@/lib/calendar-time";
 import type { ProductWeekBlock, ProductWeekPerson, ProductWeekTask, ProductWeekView } from "@/lib/product-week/types";
 import { collectPeople, summarizeProductWeek } from "@/lib/product-week/model";
+import type { Translate } from "@/i18n/translate";
+import type { AppLocale } from "@/i18n/locale";
 
 // Tab "Theo sản phẩm" — hàm THUẦN cho UI: gom việc / khối lịch theo người × ngày, sắp việc, lồng subtask dưới việc cha,
 // nhãn chip. Test: product-week-model.test.ts.
@@ -10,20 +12,20 @@ export const UNASSIGNED_ROW = "unassigned";
 
 export type TaskTone = "done" | "overdue" | "active";
 
-export const TONE_LABEL: Record<TaskTone, string> = {
-  done: "Đã xong",
-  overdue: "Quá hạn",
-  active: "Đang thực hiện",
-};
+export const TONE_LABEL = (tr: Translate): Record<TaskTone, string> => ({
+  done: tr("daXong"),
+  overdue: tr("quaHan"),
+  active: tr("dangThucHien"),
+});
 
-export const STATUS_LABEL: Record<string, string> = {
-  TODO: "Cần làm",
-  IN_PROGRESS: "Đang làm",
-  IN_REVIEW: "Chờ duyệt",
-  DONE: "Hoàn thành",
-  BLOCKED: "Bị chặn",
-  CANCELLED: "Hủy",
-};
+export const STATUS_LABEL = (tr: Translate): Record<string, string> => ({
+  TODO: tr("canLam"),
+  IN_PROGRESS: tr("dangLam"),
+  IN_REVIEW: tr("choDuyet"),
+  DONE: tr("hoanThanh"),
+  BLOCKED: tr("biChan"),
+  CANCELLED: tr("huy"),
+});
 
 export interface BlockChip {
   block: ProductWeekBlock;
@@ -66,8 +68,8 @@ export function taskTone(task: Pick<ProductWeekTask, "status" | "progress" | "ov
   return task.overdue ? "overdue" : "active";
 }
 
-export function statusText(task: Pick<ProductWeekTask, "status">): string {
-  return STATUS_LABEL[task.status] ?? task.status;
+export function statusText(tr: Translate, task: Pick<ProductWeekTask, "status">): string {
+  return STATUS_LABEL(tr)[task.status] ?? task.status;
 }
 
 /** Trung bình % (làm tròn) — subtask có việc cha trong danh sách không tính lại (như summary của server). */
@@ -175,9 +177,9 @@ export function buildPersonRows(view: Pick<ProductWeekView, "people" | "tasks" |
 }
 
 /** "T2 27/10". */
-export function dayHeading(day: Ymd): { weekday: string; date: string; long: string } {
-  const weekday = VN_WEEKDAY_SHORT[dayOfWeek(day)];
-  return { weekday, date: formatDayMonth(day), long: `${weekday} ${formatDayMonth(day)}` };
+export function dayHeading(day: Ymd, locale: AppLocale): { weekday: string; date: string; long: string } {
+  const weekday = weekdayShort(dayOfWeek(day), locale);
+  return { weekday, date: formatDayMonth(day, locale), long: `${weekday} ${formatDayMonth(day, locale)}` };
 }
 
 export function isWeekend(day: Ymd): boolean {
@@ -203,17 +205,17 @@ export function blockChipLabel(chip: BlockChip): string {
 }
 
 /** Mô tả đầy đủ cho tooltip / trình đọc màn hình. */
-export function blockChipDescription(chip: BlockChip): string {
+export function blockChipDescription(tr: Translate, chip: BlockChip): string {
   const base = blockChipLabel(chip);
-  if (!chip.task || !chip.tone) return `${base} · Khối lịch không gắn việc`;
+  if (!chip.task || !chip.tone) return tr("khoiLichKhongGanViec", { base });
   const key = chip.task.key ? `${chip.task.key} · ` : "";
-  return `${key}${base} · ${TONE_LABEL[chip.tone]} (${statusText(chip.task)})`;
+  return `${key}${base} · ${TONE_LABEL(tr)[chip.tone]} (${statusText(tr, chip.task)})`;
 }
 
 /** "Hạn APP-12 Tên việc · Quá hạn". */
-export function deadlineDescription(task: ProductWeekTask): string {
+export function deadlineDescription(tr: Translate, task: ProductWeekTask): string {
   const key = task.key ? `${task.key} ` : "";
-  return `Hạn ${key}${task.title} · ${TONE_LABEL[taskTone(task)]} · ${task.progress}%`;
+  return tr("han", { key, title: task.title, value: TONE_LABEL(tr)[taskTone(task)], progress: task.progress });
 }
 
 /** Work item mở trong side panel khi bấm tên việc (subtask → việc cha) — null khi thiếu space. */
@@ -377,9 +379,9 @@ function collectAttendees(blocks: readonly ProductWeekBlock[], ownerId: string):
 }
 
 /** "09:30–10:30 · Họp sprint · Lan + 2 người" — tooltip / trình đọc màn hình của chip sự kiện. */
-export function eventChipDescription(block: ProductWeekBlock, owner: ProductWeekPerson | null): string {
-  const who = owner ? ` · ${owner.name}${block.attendees.length ? ` + ${block.attendees.length} người` : ""}` : "";
-  return `${compactRange(block.startMin, block.endMin)} · ${block.title}${who} · Bấm để xem sự kiện`;
+export function eventChipDescription(tr: Translate, block: ProductWeekBlock, owner: ProductWeekPerson | null): string {
+  const who = owner ? ` · ${owner.name}${block.attendees.length ? tr("nguoi", { length: block.attendees.length }) : ""}` : "";
+  return tr("bamDeXemSuKien", { value: compactRange(block.startMin, block.endMin), title: block.title, who });
 }
 
 // ---------- Tạo khối từ ô ngày (QMSDEV-46) ----------

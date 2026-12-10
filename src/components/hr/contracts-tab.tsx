@@ -10,14 +10,15 @@ import { CustomSelect } from "@/components/custom-select";
 import { Field, HrModal, inputClass } from "@/components/hr/hr-ui";
 import { deleteContract, saveContract } from "@/actions/hr-employees";
 import { actionErrorMessage } from "@/lib/action-error";
-import { uploadEntityFile, UPLOAD_FAILED_MESSAGE } from "@/lib/upload-client";
-import { CONTRACT_TYPE_LABEL, CONTRACT_TYPES, formatDay, parseYmd, type ContractTypeValue } from "@/lib/hr/hr-model";
+import { uploadEntityFile } from "@/lib/upload-client";
+import { CONTRACT_TYPES, type ContractTypeValue } from "@/lib/hr/hr-model";
 import type { ContractView } from "@/lib/hr/queries";
+import { useTranslations } from "next-intl";
+import { useFormat } from "@/components/i18n/use-format";
 
 // Tab "Hợp đồng & tài liệu" của hồ sơ NV (OGS-13). Xem: hr.manage + chính chủ; thêm / sửa / xoá / tải file: chỉ hr.manage.
 // File mở qua /api/hr/contracts/<id>/file (server kiểm quyền rồi mới cho tải).
 
-const day = (ymd: string | null) => (ymd ? formatDay(parseYmd(ymd)) : "—");
 const ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip";
 
 interface Draft {
@@ -51,6 +52,10 @@ export function ContractsTab({
   contracts: ContractView[];
   canManage: boolean;
 }) {
+  const tlLibText = useTranslations("common.libText");
+  const tlContractType = useTranslations("common.contractType");
+  const tr = useTranslations("components.hr.contractsTab");
+  const fmt = useFormat();
   const router = useRouter();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -76,7 +81,7 @@ export function ContractsTab({
   async function handleSave() {
     if (!draft) return;
     if (!draft.startDate) {
-      setError("Nhập ngày bắt đầu");
+      setError(tr("nhapNgayBatDau"));
       return;
     }
     setSaving(true);
@@ -95,14 +100,14 @@ export function ContractsTab({
         try {
           await uploadEntityFile("hrContract", id, draft.file);
         } catch (err) {
-          toast.error(`Đã lưu hợp đồng nhưng chưa tải được file: ${actionErrorMessage(err, UPLOAD_FAILED_MESSAGE)}`);
+          toast.error(tr("daLuuHopDongNhung", { value: actionErrorMessage(err, tlLibText("UPLOAD_FAILED_MESSAGE")) }));
         }
       }
-      toast.success("Đã lưu hợp đồng");
+      toast.success(tr("daLuuHopDong"));
       setDraft(null);
       router.refresh();
     } catch (err) {
-      setError(actionErrorMessage(err, "Không lưu được hợp đồng"));
+      setError(actionErrorMessage(err, tr("khongLuuDuocHopDong")));
     } finally {
       setSaving(false);
     }
@@ -113,11 +118,11 @@ export function ContractsTab({
     setDeleteBusy(true);
     try {
       await deleteContract(deleting.id);
-      toast.success("Đã xoá hợp đồng");
+      toast.success(tr("daXoaHopDong"));
       setDeleting(null);
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không xoá được hợp đồng"));
+      toast.error(actionErrorMessage(err, tr("khongXoaDuocHopDong")));
     } finally {
       setDeleteBusy(false);
     }
@@ -127,15 +132,15 @@ export function ContractsTab({
     <section className="rounded-xl border border-slate-200/70 bg-white p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div>
-          <h3 className="text-[13px] font-semibold text-slate-900">Hợp đồng & tài liệu</h3>
-          <p className="text-[12px] text-slate-500">Loại hợp đồng hiện tại = hợp đồng có ngày bắt đầu mới nhất.</p>
+          <h3 className="text-[13px] font-semibold text-slate-900">{tr("hopDongTaiLieu")}</h3>
+          <p className="text-[12px] text-slate-500">{tr("loaiHopDongHienTai")}</p>
         </div>
         {canManage && (
           <Button size="sm" onClick={() => {
               setError(null);
               setDraft(emptyDraft());
             }}>
-            <Plus className="size-3.5" aria-hidden /> Thêm hợp đồng
+            <Plus className="size-3.5" aria-hidden /> {tr("themHopDong")}
           </Button>
         )}
       </div>
@@ -143,20 +148,20 @@ export function ContractsTab({
       {contracts.length === 0 ? (
         <div className="flex flex-col items-center gap-1 py-8 text-center">
           <FileText className="size-7 text-slate-300" aria-hidden />
-          <p className="text-[13px] text-slate-500">Chưa có hợp đồng nào</p>
+          <p className="text-[13px] text-slate-500">{tr("chuaCoHopDongNao")}</p>
         </div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-[13px]">
             <thead>
               <tr className="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                <th className="py-2 pr-3">Loại</th>
-                <th className="py-2 pr-3">Số HĐ</th>
-                <th className="py-2 pr-3">Bắt đầu</th>
-                <th className="py-2 pr-3">Kết thúc</th>
-                <th className="py-2 pr-3">Ghi chú</th>
-                <th className="py-2 pr-3">File</th>
-                {canManage && <th className="py-2" aria-label="Thao tác" />}
+                <th className="py-2 pr-3">{tr("loai")}</th>
+                <th className="py-2 pr-3">{tr("soHD")}</th>
+                <th className="py-2 pr-3">{tr("batDau")}</th>
+                <th className="py-2 pr-3">{tr("ketThuc")}</th>
+                <th className="py-2 pr-3">{tr("ghiChu")}</th>
+                <th className="py-2 pr-3">{tr("file")}</th>
+                {canManage && <th className="py-2" aria-label={tr("thaoTac")} />}
               </tr>
             </thead>
             <tbody>
@@ -165,12 +170,12 @@ export function ContractsTab({
                   <td className="py-2 pr-3 font-medium text-slate-800">
                     {c.typeLabel}
                     {c.id === latestId && (
-                      <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">Hiện tại</span>
+                      <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">{tr("hienTai")}</span>
                     )}
                   </td>
                   <td className="py-2 pr-3 text-slate-700">{c.number ?? "—"}</td>
-                  <td className="py-2 pr-3 text-slate-700">{day(c.startDate)}</td>
-                  <td className="py-2 pr-3 text-slate-700">{c.endDate ? day(c.endDate) : "Không thời hạn"}</td>
+                  <td className="py-2 pr-3 text-slate-700">{fmt.date(c.startDate)}</td>
+                  <td className="py-2 pr-3 text-slate-700">{c.endDate ? fmt.date(c.endDate) : tr("khongThoiHan")}</td>
                   <td className="max-w-[220px] py-2 pr-3 text-slate-600">{c.note ?? "—"}</td>
                   <td className="py-2 pr-3">
                     {c.hasFile ? (
@@ -180,7 +185,7 @@ export function ContractsTab({
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-blue-600 hover:underline"
                       >
-                        <Paperclip className="size-3.5" aria-hidden /> {c.fileName ?? "Tải file"}
+                        <Paperclip className="size-3.5" aria-hidden /> {c.fileName ?? tr("taiFile")}
                       </a>
                     ) : (
                       <span className="text-slate-400">—</span>
@@ -192,7 +197,7 @@ export function ContractsTab({
                         type="button"
                         onClick={() => openEdit(c)}
                         className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                        aria-label="Sửa hợp đồng"
+                        aria-label={tr("suaHopDong")}
                       >
                         <Pencil className="size-3.5" />
                       </button>
@@ -200,7 +205,7 @@ export function ContractsTab({
                         type="button"
                         onClick={() => setDeleting(c)}
                         className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                        aria-label="Xoá hợp đồng"
+                        aria-label={tr("xoaHopDong")}
                       >
                         <Trash2 className="size-3.5" />
                       </button>
@@ -215,40 +220,40 @@ export function ContractsTab({
 
       <HrModal
         open={!!draft}
-        title={draft?.id ? "Sửa hợp đồng" : "Thêm hợp đồng"}
+        title={draft?.id ? tr("suaHopDong") : tr("themHopDong")}
         onClose={() => setDraft(null)}
         busy={saving}
         footer={
           <>
             <Button variant="ghost" size="sm" onClick={() => setDraft(null)} disabled={saving}>
-              Huỷ
+              {tr("huy")}
             </Button>
             <Button size="sm" onClick={handleSave} disabled={saving}>
-              {saving ? "Đang lưu…" : "Lưu"}
+              {saving ? tr("dangLuu") : tr("luu")}
             </Button>
           </>
         }
       >
         {draft && (
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Loại hợp đồng" required>
+            <Field label={tr("loaiHopDong")} required>
               <CustomSelect
                 value={draft.type}
                 onChange={(v) => setDraft({ ...draft, type: v as ContractTypeValue })}
-                options={CONTRACT_TYPES.map((t) => ({ value: t, label: CONTRACT_TYPE_LABEL[t] }))}
-                aria-label="Loại hợp đồng"
+                options={CONTRACT_TYPES.map((t) => ({ value: t, label: tlContractType(t) }))}
+                aria-label={tr("loaiHopDong")}
               />
             </Field>
-            <Field label="Số hợp đồng" htmlFor="contract-number">
+            <Field label={tr("soHopDong")} htmlFor="contract-number">
               <input id="contract-number" className={inputClass} value={draft.number} maxLength={60} onChange={(e) => setDraft({ ...draft, number: e.target.value })} />
             </Field>
-            <Field label="Ngày bắt đầu" required htmlFor="contract-start">
+            <Field label={tr("ngayBatDau")} required htmlFor="contract-start">
               <input id="contract-start" type="date" className={inputClass} value={draft.startDate} onChange={(e) => setDraft({ ...draft, startDate: e.target.value })} />
             </Field>
-            <Field label="Ngày kết thúc" htmlFor="contract-end" hint="Để trống nếu không thời hạn">
+            <Field label={tr("ngayKetThuc")} htmlFor="contract-end" hint={tr("deTrongNeuKhongThoi")}>
               <input id="contract-end" type="date" className={inputClass} value={draft.endDate} onChange={(e) => setDraft({ ...draft, endDate: e.target.value })} />
             </Field>
-            <Field label="Ghi chú" htmlFor="contract-note" className="sm:col-span-2">
+            <Field label={tr("ghiChu")} htmlFor="contract-note" className="sm:col-span-2">
               <textarea
                 id="contract-note"
                 rows={2}
@@ -259,10 +264,10 @@ export function ContractsTab({
               />
             </Field>
             <Field
-              label="File đính kèm"
+              label={tr("fileDinhKem")}
               htmlFor="contract-file"
               className="sm:col-span-2"
-              hint={draft.currentFileName ? `File hiện tại: ${draft.currentFileName} — chọn file mới để thay` : "PDF, ảnh scan, Word, Excel… tối đa theo giới hạn tải lên"}
+              hint={draft.currentFileName ? tr("fileHienTaiChonFile", { currentFileName: draft.currentFileName }) : tr("pDFAnhScanWordExcel")}
             >
               <input
                 id="contract-file"
@@ -283,13 +288,13 @@ export function ContractsTab({
 
       <ConfirmDialog
         open={!!deleting}
-        title="Xoá hợp đồng?"
-        description={deleting ? `${deleting.typeLabel}${deleting.number ? ` số ${deleting.number}` : ""} và file đính kèm sẽ bị xoá. Lịch sử vẫn ghi lại.` : ""}
-        confirmLabel="Xoá"
-        cancelLabel="Huỷ"
+        title={tr("xoaHopDong2")}
+        description={deleting ? tr("vaFileDinhKemSe", { typeLabel: deleting.typeLabel, value: deleting.number ? tr("so", { number: deleting.number }) : "" }) : ""}
+        confirmLabel={tr("xoa")}
+        cancelLabel={tr("huy")}
         variant="danger"
         busy={deleteBusy}
-        busyLabel="Đang xoá…"
+        busyLabel={tr("dangXoa")}
         onConfirm={handleDelete}
         onCancel={() => setDeleting(null)}
       />

@@ -21,27 +21,30 @@ import {
   loadVendorRows,
 } from "@/lib/finance/finance-queries";
 import { requireAuth } from "@/lib/require-auth";
+import { getTranslations } from "next-intl/server";
 
 // 05 · Báo cáo & Tài chính (OGS-69 FIN-01/02): 6 tab trên URL (?tab=) — Hợp đồng · Hóa đơn · Khoản chi · Giao dịch NH · Nhà cung cấp
 // · Khóa kỳ. Máy chủ kiểm finance.view TRƯỚC khi đọc gì; không có quyền → "Không có quyền", HTML không có con số nào.
 // Nút Thêm / Sửa / Xóa / Chốt kỳ chỉ khi có finance.manage (action kiểm lại). Lỗi tải → thông báo + Thử lại.
 // OGS-85: tab "Doanh thu / Chi phí / Lợi nhuận" (?tab=pnl&period=&customer=&project=&service=&channel=&cc=) và nhật ký Khóa kỳ; 2 tab này
-// song ngữ VI / EN theo cookie ogs_locale. ?tab=expenses&edit=<id> mở sẵn form sửa khoản chi (link từ khối Chưa phân loại).
+// song ngữ VI / EN theo ngôn ngữ chung của người dùng (OGS-73). ?tab=expenses&edit=<id> mở sẵn form sửa khoản chi (link từ khối Chưa phân loại).
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function FinancePage({ searchParams }: { searchParams: SearchParams }) {
+  const tr = await getTranslations("app.dashboard.finance.page");
   const raw = await searchParams;
   const params = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
   const tab = parseFinanceTab(params.tab);
   const session = await requireAuth();
   const viewer = await financeViewerOf(session.user.id);
   if (!viewer.canView) {
-    return <ScreenForbidden title="Bạn không có quyền xem Finance" message="Cần quyền Xem Finance. Nếu cần, hãy nhờ quản trị viên gán vai trò Kế toán." />;
+    return <ScreenForbidden title={tr("banKhongCoQuyenXem")} message={tr("canQuyenXemFinanceNeu")} />;
   }
   const locale = await getFinLocale();
   const t = finMessages(locale);
-  const tabs = FINANCE_TABS.map((x) => ({ key: x.key, label: x.key === "pnl" ? t.tabLabel : x.label, href: `/finance?tab=${x.key}` }));
+  const tTab = await getTranslations("common.financeTab");
+  const tabs = FINANCE_TABS.map((x) => ({ key: x.key, label: tTab(x.key), href: `/finance?tab=${x.key}` }));
   let body: ReactNode;
   try {
     body = await renderTab(tab, viewer, params, locale);
@@ -52,12 +55,12 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
       tab === "pnl" ? (
         <ScreenErrorRefresh title={t.errorTitle} message={t.errorMessage} />
       ) : (
-        <ScreenErrorRefresh message="Có lỗi khi đọc dữ liệu Finance. Bấm Thử lại — nếu vẫn lỗi, hãy báo quản trị viên." />
+        <ScreenErrorRefresh message={tr("coLoiKhiDocDu")} />
       );
   }
   return (
     <div className="min-w-0">
-      <OsTabs tabs={tabs} active={tab} ariaLabel="Finance" />
+      <OsTabs tabs={tabs} active={tab} ariaLabel={tr("finance")} />
       {body}
     </div>
   );

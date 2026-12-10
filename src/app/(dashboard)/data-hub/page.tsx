@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { cookies } from "next/headers";
+import { getLocale } from "next-intl/server";
 import { unstable_rethrow } from "next/navigation";
 import { OsTabs } from "@/components/os/os-ui";
 import { ScreenErrorRefresh, ScreenForbidden } from "@/components/screen-state";
-import { DataHubLocaleProvider, DataHubLocaleToggle } from "@/components/data-hub/data-hub-locale";
+import { DataHubLocaleProvider } from "@/components/data-hub/data-hub-locale";
 import { AgentDetailPanel, AgentListPanel, AgentNotFound, AgentRuleBanner } from "@/components/data-hub/agent-control";
 import { ComputedFieldsCard, KpiDetailPanel, KpiListPanel, KpiNotFound } from "@/components/data-hub/kpi-dictionary";
 import { ActionError, actionErrorMessage } from "@/lib/action-error";
@@ -11,21 +11,21 @@ import { isId } from "@/lib/ids";
 import { requireDataHubView, type DataHubViewer } from "@/lib/data-hub/data-hub-access";
 import { loadAgentDetail, loadAgentList, loadPicOptions } from "@/lib/data-hub/agent-control-queries";
 import { computedFieldsFor, loadKpiDetail, loadKpiList } from "@/lib/data-hub/kpi-queries";
-import { DATA_HUB_LOCALE_COOKIE, dt, parseDataHubLocale } from "@/lib/data-hub/data-hub-i18n";
+import { dt, parseDataHubLocale } from "@/lib/data-hub/data-hub-i18n";
 import { DATA_HUB_TABS, parseDataHubTab } from "@/lib/data-hub/data-hub-types";
 import type { AuthSession } from "@/lib/require-auth";
 
 // 07 · Data Hub (OGS-83 · DATA-03/04): 2 tab trên URL — ?tab=agents (Agent Control, &bot=<id> mở 1 bot) · ?tab=kpi (Từ điển KPI &
 // Công thức, &kpi=<id> mở 1 KPI). Xem: mọi người dùng đăng nhập (như trước); sửa theo quyền datahub.* (CEO / Admin) — action kiểm lại.
-// Công thức nội bộ không gửi xuống khi thiếu datahub.formula.view. Song ngữ tạm: cookie + nút VI | EN (data-hub-i18n.ts).
+// Công thức nội bộ không gửi xuống khi thiếu datahub.formula.view. Ngôn ngữ: lựa chọn chung VI | EN của người dùng (OGS-73).
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function DataHubPage({ searchParams }: { searchParams: SearchParams }) {
-  const [params, cookieStore] = await Promise.all([searchParams, cookies()]);
-  const locale = parseDataHubLocale(cookieStore.get(DATA_HUB_LOCALE_COOKIE)?.value);
+  const [params, appLocale] = await Promise.all([searchParams, getLocale()]);
+  const locale = parseDataHubLocale(appLocale);
   let access: { session: AuthSession; viewer: DataHubViewer };
   try {
     access = await requireDataHubView();
@@ -52,7 +52,6 @@ export default async function DataHubPage({ searchParams }: { searchParams: Sear
       <div className="min-w-0" data-data-hub-page={tab}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-[12px] text-slate-500">{dt("page.note", undefined, locale)}</p>
-          <DataHubLocaleToggle />
         </div>
         <OsTabs tabs={tabs} active={tab} ariaLabel={dt("page.title", undefined, locale)} />
         {body}

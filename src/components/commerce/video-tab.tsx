@@ -31,7 +31,7 @@ export function VideoTab({
   filtered: boolean;
   clearFiltersHref: string;
 }) {
-  const { t } = useCommerceT();
+  const { t, locale } = useCommerceT();
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -47,7 +47,7 @@ export function VideoTab({
     <StatRow
       items={[
         ...VIDEO_STATUSES.map((s) => ({ key: s, label: t(videoStatusKey(s)), value: summary.byStatus[s] })),
-        { key: "next", label: t("video.kpi.next"), value: summary.nextDueDate ? formatYmd(summary.nextDueDate) : "—", hint: t("video.kpi.nextHint") },
+        { key: "next", label: t("video.kpi.next"), value: summary.nextDueDate ? formatYmd(summary.nextDueDate, locale) : "—", hint: t("video.kpi.nextHint") },
       ]}
     />
   );
@@ -104,7 +104,7 @@ export function VideoTab({
           <span className="text-slate-300">—</span>
         ),
     },
-    { key: "due", header: t("video.col.due"), className: "tabular-nums", cell: (r) => formatYmd(r.dueDate) },
+    { key: "due", header: t("video.col.due"), className: "tabular-nums", cell: (r) => formatYmd(r.dueDate, locale) },
     { key: "reviewer", header: t("video.col.reviewer"), cell: (r) => r.reviewer?.name ?? "—" },
     { key: "customer", header: t("col.customer"), cell: (r) => r.customer?.name ?? "—" },
     { key: "pic", header: t("col.pic"), cell: (r) => r.pic?.name ?? "—" },

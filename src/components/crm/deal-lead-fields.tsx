@@ -5,6 +5,7 @@ import { getLeadOptions, type LeadOptions } from "@/actions/crm-leads";
 import { CustomSelect } from "@/components/custom-select";
 import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
 import { Input } from "@/components/ui/input";
+import { useTranslations } from "next-intl";
 
 // Field khai thác lead trên panel Deal (docs/specs/CRM-lead-dashboard.md 7.4): Gross Profit dự kiến, Nguồn lead,
 // Người mang lead về, Tên CTV / đối tác, Ngày cọc. Doanh thu dự kiến là ô "sys:dealValue" chung của panel.
@@ -47,6 +48,7 @@ export function useDealLeadFields(opts: {
   members: { id: string; name: string; avatarUrl?: string | null }[];
   autoSave: (patch: Record<string, unknown>, revert?: () => void) => void;
 }): DealLeadFields {
+  const t = useTranslations("components.crm.dealLeadFields");
   const { item, spaceId, isDeal, members, autoSave } = opts;
   const [options, setOptions] = useState<LeadOptions | null>(null);
   useEffect(() => {
@@ -73,11 +75,11 @@ export function useDealLeadFields(opts: {
 
   const sourceOptions = (options?.sources ?? [])
     .filter((s) => s.active || s.id === leadSourceId)
-    .map((s) => ({ value: s.id, label: s.active ? s.name : `${s.name} (ngừng dùng)` }));
+    .map((s) => ({ value: s.id, label: s.active ? s.name : t("ngungDung", { name: s.name }) }));
 
   const renderers: Record<string, FieldRenderer> = {
     "sys:profit": {
-      label: "Gross Profit (dự kiến)",
+      label: t("grossProfitDuKien"),
       render: () => (
         <Input type="number" inputMode="decimal" step="1" value={profit} placeholder="0" className="h-9 text-[13px]"
           onChange={(e) => setProfit(e.target.value)}
@@ -90,25 +92,25 @@ export function useDealLeadFields(opts: {
       hasValue: () => !!profit && profit !== "0",
     },
     "sys:leadSource": {
-      label: "Nguồn lead",
+      label: t("nguonLead"),
       render: () => (
-        <CustomSelect value={leadSourceId} onChange={select(leadSourceId, setLeadSourceId, "leadSourceId")} placeholder="— Chọn nguồn —"
-          options={[{ value: "", label: "— Chưa gán —" }, ...sourceOptions]} />
+        <CustomSelect value={leadSourceId} onChange={select(leadSourceId, setLeadSourceId, "leadSourceId")} placeholder={t("chonNguon")}
+          options={[{ value: "", label: t("chuaGan") }, ...sourceOptions]} />
       ),
       hasValue: () => !!leadSourceId,
     },
     "sys:leadBy": {
-      label: "Người mang lead về",
+      label: t("nguoiMangLeadVe"),
       render: () => (
-        <CustomSelect value={leadById} onChange={select(leadById, setLeadById, "leadById")} placeholder="— Chưa gán —"
-          options={[{ value: "", label: "— Chưa gán —", leading: <EmptyOptionAvatar /> }, ...members.map((m) => personOption(m))]} />
+        <CustomSelect value={leadById} onChange={select(leadById, setLeadById, "leadById")} placeholder={t("chuaGan")}
+          options={[{ value: "", label: t("chuaGan"), leading: <EmptyOptionAvatar /> }, ...members.map((m) => personOption(m))]} />
       ),
       hasValue: () => !!leadById,
     },
     "sys:referrerName": {
-      label: "Đối tác",
+      label: t("doiTac"),
       render: () => (
-        <Input value={referrerName} maxLength={200} placeholder="Tên CTV / đối tác giới thiệu" className="h-9 text-[13px]"
+        <Input value={referrerName} maxLength={200} placeholder={t("tenCTVDoiTacGioi")} className="h-9 text-[13px]"
           onChange={(e) => setReferrerName(e.target.value)}
           onBlur={(e) => {
             const v = e.target.value.trim();
@@ -121,7 +123,7 @@ export function useDealLeadFields(opts: {
     // Ngày cọc = mốc Won: hệ thống ghi khi deal chuyển sang stage Won (Deposit); nhập / sửa tay được khi stage hiện tại
     // có phase Won — kể cả deal đã nằm sẵn ở stage vừa được đổi phase sang Won (chưa có mốc).
     "sys:depositDate": {
-      label: "Ngày cọc",
+      label: t("ngayCoc"),
       render: () => item.wonAt || item.stage?.phase === "WON" ? (
         <Input type="date" value={depositDate} className="h-9 text-[13px]"
           onChange={(e) => {
@@ -132,7 +134,7 @@ export function useDealLeadFields(opts: {
             autoSave({ wonAt: v }, () => setDepositDate(prev));
           }} />
       ) : (
-        <p className="px-2 py-1.5 text-[12px] text-slate-400" title="Nhập được khi deal ở stage có phase Won (đã cọc)">— chưa cọc</p>
+        <p className="px-2 py-1.5 text-[12px] text-slate-400" title={t("nhapDuocKhiDealO")}>{t("chuaCoc")}</p>
       ),
       hasValue: () => !!item.wonAt,
     },

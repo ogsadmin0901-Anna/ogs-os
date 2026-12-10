@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { CheckCircle2, CircleDashed, ClipboardList, LoaderCircle, RotateCw } from "lucide-react";
-import { formatDayMonth, VN_WEEKDAY_LONG, dayOfWeek, type Ymd } from "@/lib/calendar-time";
+import { formatDayMonth, dayOfWeek, type Ymd, weekdayLong } from "@/lib/calendar-time";
 import type { DailyReport } from "@/lib/work-week/types";
 import { DailyDayPicker } from "./daily-day-picker";
 import { DailyReportEditor } from "./daily-report-editor";
@@ -11,6 +11,8 @@ import { defaultReportDay, statusLabel } from "./daily-report-format";
 import { DailyReportView } from "./daily-report-view";
 import { DailyTeamReports } from "./daily-team-reports";
 import { useDailyReport } from "./use-daily-report";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Calendar → "Tuần làm việc" → Daily Report (docs/calendar/WORK-WEEK.md): chọn ngày trong tuần, báo cáo của người đang xem
 // (chính chủ + còn hạn → form nộp / sửa; còn lại → chỉ xem), và "Báo cáo của mọi người" trong ngày đó.
@@ -25,6 +27,8 @@ export interface DailyReportPanelProps {
 }
 
 function StatusChip({ report }: { report: DailyReport | null }) {
+  const locale = useAppLocale();
+  const tDailyReportFormat = useTranslations("components.calendar.workWeek.daily.dailyReportFormat");
   if (!report) return null;
   const submitted = report.submittedAt !== null;
   return (
@@ -35,12 +39,14 @@ function StatusChip({ report }: { report: DailyReport | null }) {
       data-testid="daily-status"
     >
       {submitted ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> : <CircleDashed className="h-3.5 w-3.5" aria-hidden />}
-      {statusLabel(report.submittedAt, report.date)}
+      {statusLabel(tDailyReportFormat, report.submittedAt, report.date, locale)}
     </span>
   );
 }
 
 export function DailyReportPanel({ person, isSelf, today, weekStart }: DailyReportPanelProps) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.calendar.workWeek.daily.dailyReportPanel");
   // Ngày chọn gắn với tuần: đổi tuần → về ngày mặc định của tuần mới (không cần effect).
   const [picked, setPicked] = useState<{ week: Ymd; day: Ymd } | null>(null);
   const day = picked?.week === weekStart ? picked.day : defaultReportDay(today, weekStart);
@@ -61,12 +67,12 @@ export function DailyReportPanel({ person, isSelf, today, weekStart }: DailyRepo
         <ClipboardList className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" aria-hidden />
         <div className="min-w-0 flex-1">
           <h2 id={titleId} className="text-[13px] font-semibold text-slate-800">
-            Daily Report
+            {t("dailyReport")}
           </h2>
           <p className="truncate text-[12px] text-slate-500">
             {isSelf ? "" : `${person.name} · `}
-            {VN_WEEKDAY_LONG[dayOfWeek(day)]}, {formatDayMonth(day)}
-            {day === today ? " (hôm nay)" : ""}
+            {weekdayLong(dayOfWeek(day), locale)}, {formatDayMonth(day, locale)}
+            {day === today ? t("homNay") : ""}
           </p>
         </div>
         {!future && !loading && <StatusChip report={report} />}
@@ -76,17 +82,17 @@ export function DailyReportPanel({ person, isSelf, today, weekStart }: DailyRepo
 
       {future ? (
         <p className="rounded-md border border-dashed border-slate-300 px-3 py-2 text-[13px] text-slate-600">
-          Tuần này chưa bắt đầu — chưa có báo cáo ngày.
+          {t("tuanNayChuaBatDau")}
         </p>
       ) : loading ? (
         <p className="flex items-center gap-2 py-3 text-[13px] text-slate-600" role="status">
-          <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> Đang tải báo cáo…
+          <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> {t("dangTaiBaoCao")}
         </p>
       ) : error ? (
         <div className="rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-700" role="alert">
           {error}{" "}
           <button type="button" onClick={reload} className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline">
-            <RotateCw className="h-3 w-3" aria-hidden /> Thử lại
+            <RotateCw className="h-3 w-3" aria-hidden /> {t("thuLai")}
           </button>
         </div>
       ) : report ? (
@@ -97,7 +103,7 @@ export function DailyReportPanel({ person, isSelf, today, weekStart }: DailyRepo
             report={report}
             note={
               report.submittedAt === null && report.date < today && !canEditReportDate(report.date, new Date())
-                ? "Chưa nộp — đã quá hạn nộp (12:00 hôm sau). Dưới đây là phần tự tổng hợp."
+                ? t("chuaNopDaQuaHan")
                 : undefined
             }
           />

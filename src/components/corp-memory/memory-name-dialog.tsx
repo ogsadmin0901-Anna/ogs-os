@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { FIELD, MemoryDialog, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./memory-ui";
+import { useTranslations } from "next-intl";
 
 // Hộp nhập 1 tên: thêm thư mục con, đổi tên thư mục, đổi tên file.
 
@@ -17,6 +18,7 @@ interface MemoryNameDialogProps {
 }
 
 export function MemoryNameDialog({ title, label, initial, maxLength, submitLabel, onClose, onSubmit }: MemoryNameDialogProps) {
+  const t = useTranslations("components.corpMemory.memoryNameDialog");
   const [name, setName] = useState(initial);
   const [busy, setBusy] = useState(false);
 
@@ -39,10 +41,10 @@ export function MemoryNameDialog({ title, label, initial, maxLength, submitLabel
       footer={
         <>
           <button type="button" className={SECONDARY_BUTTON} onClick={onClose} disabled={busy}>
-            Huỷ
+            {t("huy")}
           </button>
           <button type="button" className={PRIMARY_BUTTON} onClick={() => submit()} disabled={busy || !name.trim()}>
-            {busy ? "Đang lưu…" : submitLabel}
+            {busy ? t("dangLuu") : submitLabel}
           </button>
         </>
       }

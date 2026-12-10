@@ -4,6 +4,7 @@ import { useContext, useState } from "react";
 import { RealtimeUserContext } from "@/hooks/use-realtime-events";
 import { useBannerSnoozed, useDesktopPermission, useEnableDesktopNotify } from "@/hooks/use-desktop-notify";
 import { snoozeBanner } from "@/lib/desktop-notify-settings";
+import { useTranslations } from "next-intl";
 
 /**
  * App-shell strip inviting the user to allow OS notifications. Shown only while
@@ -12,6 +13,7 @@ import { snoozeBanner } from "@/lib/desktop-notify-settings";
  * from the click (browsers ignore permission prompts without a gesture).
  */
 export function DesktopNotifyBanner() {
+  const t = useTranslations("components.notifications.desktopNotifyBanner");
   const userId = useContext(RealtimeUserContext);
   const permission = useDesktopPermission();
   const snoozed = useBannerSnoozed(userId);
@@ -46,10 +48,10 @@ export function DesktopNotifyBanner() {
       </span>
       <div className="min-w-0 flex-1">
         <h2 id="desktop-notify-banner-title" className="text-[13px] font-semibold text-slate-900">
-          Bật thông báo để không bỏ lỡ tin nhắn
+          {t("batThongBaoDeKhong")}
         </h2>
         <p className="text-[12px] text-slate-600">
-          Hiện thông báo trên máy khi có tin nhắn hoặc thông báo mới — kể cả khi bạn đang mở ứng dụng khác.
+          {t("hienThongBaoTrenMay")}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
@@ -58,7 +60,7 @@ export function DesktopNotifyBanner() {
           onClick={() => snoozeBanner(userId)}
           className="h-8 rounded-lg px-3 text-[12px] font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
         >
-          Để sau
+          {t("deSau")}
         </button>
         <button
           type="button"
@@ -67,7 +69,7 @@ export function DesktopNotifyBanner() {
           aria-busy={asking || undefined}
           className="h-8 rounded-lg bg-blue-600 px-4 text-[12px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-1 disabled:opacity-60"
         >
-          {asking ? "Đang hỏi…" : "Bật"}
+          {asking ? t("dangHoi") : t("bat")}
         </button>
       </div>
     </section>

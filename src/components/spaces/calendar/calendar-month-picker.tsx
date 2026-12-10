@@ -7,6 +7,7 @@ import { formatWeekHeading, formatWeekHeadingShort, type DayRange } from "@/lib/
 import type { CalendarSprint } from "./calendar-sprints";
 import { CalendarPopover } from "./calendar-popover";
 import { MiniMonth } from "./mini-month";
+import { useTranslations } from "next-intl";
 
 // Tiêu đề tuần trên thanh công cụ = nút mở lịch tháng nhỏ (như Google Calendar bản hẹp): "Tháng 10, 2026 ▾".
 // Popup: tuần đang xem tô xanh, khoảng sprint tô tím, ngày có khối = chấm; bấm ngày → nhảy tới tuần đó + đóng.
@@ -23,6 +24,7 @@ interface CalendarMonthPickerProps {
 }
 
 export function CalendarMonthPicker({ date, today, week, sprint, busyDays, onPick }: CalendarMonthPickerProps) {
+  const t = useTranslations("components.spaces.calendar.calendarMonthPicker");
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -35,7 +37,7 @@ export function CalendarMonthPicker({ date, today, week, sprint, busyDays, onPic
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="Chọn tuần trên lịch tháng"
+        title={t("chonTuanTrenLichThang")}
         className={`inline-flex h-9 min-w-0 max-w-full items-center gap-1 rounded-md pl-2 pr-1.5 text-[20px] font-medium tracking-tight text-slate-900 transition-colors hover:bg-slate-100 active:bg-slate-200 @max-md:text-[18px] @max-xs:pl-1 @max-xs:pr-0.5 ${open ? "bg-slate-100" : ""} ${FOCUS_RING}`}
       >
         <span className="truncate @max-md:hidden">{formatWeekHeading(date)}</span>
@@ -43,7 +45,7 @@ export function CalendarMonthPicker({ date, today, week, sprint, busyDays, onPic
         <ChevronDown size={18} aria-hidden className={`shrink-0 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <CalendarPopover anchorRef={buttonRef} label="Chọn tuần" initialFocus="button[data-day][tabindex='0']" onClose={close} className="w-[264px] p-3">
+        <CalendarPopover anchorRef={buttonRef} label={t("chonTuan")} initialFocus="button[data-day][tabindex='0']" onClose={close} className="w-[264px] p-3">
           <MiniMonth
             date={date}
             today={today}

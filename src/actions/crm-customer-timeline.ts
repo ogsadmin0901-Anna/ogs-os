@@ -18,6 +18,7 @@ import {
   type TimelineSource,
 } from "@/lib/crm/customer-activity-model";
 import { ACTIVITY_EXTRA_SELECT, loadActivityExtras, type ActivityExtras } from "@/lib/crm/customer-activity-server";
+import { getTranslations } from "next-intl/server";
 
 // Dòng thời gian hợp nhất của 1 khách (mới nhất trước): deal (tạo / đổi trạng thái…), bình luận deal + khách, hoạt động
 // chăm sóc, lịch sử đổi thông tin. Port từ arena src/actions/sales/orders-customer-timeline.ts — đơn hàng / phiếu thu /
@@ -102,6 +103,7 @@ export async function getCustomerTimeline(
   limit = 30,
   filter: CustomerTimelineFilter = "all",
 ): Promise<{ items: CustomerEvent[]; hasMore: boolean }> {
+  const tCustomerChangeFormat = await getTranslations("components.sales.customer.customerChangeFormat");
   const access = await requireSales(spaceId);
   const id = assertSalesId(customerId, "customerId");
   const customer = await db.crmCustomer.findFirst({ where: { id, spaceId: access.spaceId }, select: { id: true } });
@@ -239,12 +241,12 @@ export async function getCustomerTimeline(
     });
   }
   for (const c of changes) {
-    const fieldName = c.field.startsWith("cf:") ? (nameOf.get(c.field.slice(3)) ?? "Trường tuỳ chỉnh") : changeFieldLabel(c.field, NO_NAME_MAPS);
+    const fieldName = c.field.startsWith("cf:") ? (nameOf.get(c.field.slice(3)) ?? "Trường tuỳ chỉnh") : changeFieldLabel(tCustomerChangeFormat, c.field, NO_NAME_MAPS);
     const valueOf = (v: string | null) => (c.field === "ownerId" ? label(v) : v);
     const title =
       c.field === "created"
         ? "Tạo khách hàng"
-        : (viaClaudeChangeText(c.field, c.newValue) ?? `Đổi ${fieldName}: ${show(valueOf(c.oldValue))} → ${show(valueOf(c.newValue))}`);
+        : (viaClaudeChangeText(tCustomerChangeFormat, c.field, c.newValue) ?? `Đổi ${fieldName}: ${show(valueOf(c.oldValue))} → ${show(valueOf(c.newValue))}`);
     push({ key: `chg-${c.id}`, kind: "change", sub: c.field, at: c.createdAt.toISOString(), actor: c.user.name, actorAvatarUrl: c.user.avatarUrl, title });
   }
 

@@ -6,6 +6,7 @@ import { PanelSection as Section } from "@/components/panel/panel-kit";
 import { PeopleMultiField } from "@/components/spaces/task-fields/people-multi-field";
 import { LinksField } from "@/components/spaces/task-fields/links-field";
 import { fromVnLocalInput, toVnLocalInput } from "@/lib/vn-datetime-input";
+import { useTranslations } from "next-intl";
 
 type Person = { id: string; name: string; avatarUrl?: string | null };
 
@@ -42,6 +43,7 @@ export function TaskExtraSection({ item, status, members, readOnly, autoSave, on
   /** Sửa lý do bị chặn (mở hộp nhập lý do của panel). */
   onEditBlockedReason: () => void;
 }) {
+  const t = useTranslations("components.spaces.taskFields.taskExtraSection");
   const [collaboratorIds, setCollaboratorIds] = useState<string[]>(item.collaboratorIds ?? []);
   const [reviewerId, setReviewerId] = useState(item.reviewerId ?? "");
   const [inputLinks, setInputLinks] = useState<string[]>(item.inputLinks ?? []);
@@ -55,39 +57,39 @@ export function TaskExtraSection({ item, status, members, readOnly, autoSave, on
   }
 
   return (
-    <Section title="Phối hợp & kết quả">
+    <Section title={t("phoiHopKetQua")}>
       <fieldset disabled={readOnly} className="min-w-0">
         {status === "BLOCKED" && (
-          <Row label="Lý do bị chặn">
+          <Row label={t("lyDoBiChan")}>
             <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-[12px] text-red-800">
               <span className="min-w-0 flex-1 whitespace-pre-line">{item.blockedReason || "—"}</span>
-              {!readOnly && <button type="button" onClick={onEditBlockedReason} className="shrink-0 font-medium text-red-700 hover:underline">Sửa</button>}
+              {!readOnly && <button type="button" onClick={onEditBlockedReason} className="shrink-0 font-medium text-red-700 hover:underline">{t("sua")}</button>}
             </div>
           </Row>
         )}
-        <Row label="Người phối hợp">
-          <PeopleMultiField label="Người phối hợp" value={collaboratorIds} members={members} disabled={readOnly}
+        <Row label={t("nguoiPhoiHop")}>
+          <PeopleMultiField label={t("nguoiPhoiHop")} value={collaboratorIds} members={members} disabled={readOnly}
             onSave={(ids) => save(ids, collaboratorIds, setCollaboratorIds, { collaboratorIds: ids })} />
         </Row>
-        <Row label="Người duyệt">
-          <CustomSelect value={reviewerId} placeholder="Chưa chọn" size="sm"
+        <Row label={t("nguoiDuyet")}>
+          <CustomSelect value={reviewerId} placeholder={t("chuaChon")} size="sm"
             onChange={(v) => save(v, reviewerId, setReviewerId, { reviewerId: v || null })}
-            options={[{ value: "", label: "Chưa chọn" }, ...members.map((m) => ({ value: m.id, label: m.name }))]} />
+            options={[{ value: "", label: t("chuaChon") }, ...members.map((m) => ({ value: m.id, label: m.name }))]} />
         </Row>
-        <Row label="Link đầu vào">
-          <LinksField label="Link đầu vào" value={inputLinks} disabled={readOnly}
+        <Row label={t("linkDauVao")}>
+          <LinksField label={t("linkDauVao")} value={inputLinks} disabled={readOnly}
             onSave={(links) => save(links, inputLinks, setInputLinks, { inputLinks: links })} />
         </Row>
-        <Row label="Link kết quả">
-          <LinksField label="Link kết quả" value={resultLinks} disabled={readOnly}
+        <Row label={t("linkKetQua")}>
+          <LinksField label={t("linkKetQua")} value={resultLinks} disabled={readOnly}
             onSave={(links) => save(links, resultLinks, setResultLinks, { resultLinks: links })} />
         </Row>
-        <Row label="Nhắc ai">
-          <PeopleMultiField label="Nhắc ai" value={remindUserIds} members={members} disabled={readOnly}
+        <Row label={t("nhacAi")}>
+          <PeopleMultiField label={t("nhacAi")} value={remindUserIds} members={members} disabled={readOnly}
             onSave={(ids) => save(ids, remindUserIds, setRemindUserIds, { remindUserIds: ids })} />
         </Row>
-        <Row label="Nhắc lúc (GMT+7)">
-          <input type="datetime-local" value={remindAt} aria-label="Nhắc lúc (giờ Việt Nam)"
+        <Row label={t("nhacLucGMT7")}>
+          <input type="datetime-local" value={remindAt} aria-label={t("nhacLucGioVietNam")}
             onChange={(e) => setRemindAt(e.target.value)}
             onBlur={(e) => {
               const next = e.target.value;
@@ -96,7 +98,7 @@ export function TaskExtraSection({ item, status, members, readOnly, autoSave, on
               save(next, prev, setRemindAt, { remindAt: next ? fromVnLocalInput(next) : null });
             }}
             className="h-9 w-full rounded-md border border-slate-200 px-2 text-[12px] focus:outline-none focus:ring-1 focus:ring-blue-400" />
-          {remindAt && remindUserIds.length === 0 && <p className="mt-1 text-[11px] text-amber-700">Chọn người cần nhắc ở ô “Nhắc ai”.</p>}
+          {remindAt && remindUserIds.length === 0 && <p className="mt-1 text-[11px] text-amber-700">{t("chonNguoiCanNhacO")}</p>}
         </Row>
       </fieldset>
     </Section>

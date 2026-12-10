@@ -36,6 +36,7 @@ test("định dạng: giờ VN cố định, ngày, thời lượng", () => {
   assert.equal(formatDateTime("2026-12-10T02:05:00Z"), "09:05 10/12/2026");
   assert.equal(formatDateTime(null), "—");
   assert.equal(formatDay("2026-12-01"), "01/12/2026");
+  assert.equal(formatDay("2026-12-01", "en"), "Dec 1, 2026");
   assert.equal(formatDuration(61_234), "1 phút 1 giây");
   assert.equal(formatDuration(5_000, "en"), "5s");
 });

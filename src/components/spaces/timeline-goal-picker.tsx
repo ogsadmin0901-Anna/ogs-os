@@ -10,6 +10,8 @@ import type { GoalPlanHealth } from "@/lib/goal-plan";
 import type { TimelineGoal } from "@/lib/goal-types";
 import { GOAL_RELEVANCE_LABELS, NO_GOAL_KEY, goalRelevanceGroup, rankGoalsByRelevance, shortDay } from "@/lib/timeline-goal-focus";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Bộ lọc Goal — điều khiển ĐẦU TIÊN của thanh lọc Timeline: tìm kiếm, chọn ĐÚNG 1 goal (hoặc "Chưa gắn goal").
 // Chọn → timeline chỉ còn epic của goal + kế hoạch; menu đóng ngay. Nút × trên ô lọc → bỏ lọc.
@@ -17,7 +19,7 @@ import { cn } from "@/lib/utils";
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 focus-visible:ring-offset-1";
 const MENU_WIDTH = "min(420px, calc(100vw - 16px))";
-const NO_GOAL_LABEL = "Chưa gắn goal";
+const NO_GOAL_LABEL = (tr: Translate) => (tr("chuaGanGoal"));
 
 interface Option {
   key: string;
@@ -41,13 +43,14 @@ interface TimelineGoalPickerProps {
   today: Date;
 }
 
-function selectedLabel(selected: string | null, goals: readonly TimelineGoal[]): string | null {
+function selectedLabel(tr: Translate, selected: string | null, goals: readonly TimelineGoal[]): string | null {
   if (selected === null) return null;
-  if (selected === NO_GOAL_KEY) return NO_GOAL_LABEL;
+  if (selected === NO_GOAL_KEY) return NO_GOAL_LABEL(tr);
   return goals.find((g) => g.id === selected)?.title ?? null;
 }
 
 export function TimelineGoalPicker({ goals, selected, onChange, open, onOpenChange, epicCounts, health, today }: TimelineGoalPickerProps) {
+  const tr = useTranslations("components.spaces.timelineGoalPicker");
   const baseId = useId();
   const listId = `${baseId}-list`;
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -63,9 +66,9 @@ export function TimelineGoalPicker({ goals, selected, onChange, open, onOpenChan
     const q = query.trim().toLowerCase();
     const hit = (g: TimelineGoal) => !q || g.title.toLowerCase().includes(q) || (g.owner?.name.toLowerCase().includes(q) ?? false);
     const list: Option[] = ranked.filter(hit).map((g) => ({ key: g.id, goal: g, group: goalRelevanceGroup(g, today) }));
-    if (!q || NO_GOAL_LABEL.toLowerCase().includes(q)) list.push({ key: NO_GOAL_KEY, goal: null, group: GOAL_RELEVANCE_LABELS.length });
+    if (!q || NO_GOAL_LABEL(tr).toLowerCase().includes(q)) list.push({ key: NO_GOAL_KEY, goal: null, group: GOAL_RELEVANCE_LABELS.length });
     return list;
-  }, [ranked, query, today]);
+  }, [query, ranked, tr, today]);
 
   // Mở: focus ô tìm (không kéo trang cuộn).
   useEffect(() => {
@@ -131,7 +134,7 @@ export function TimelineGoalPicker({ goals, selected, onChange, open, onOpenChan
     close();
   };
 
-  const label = selectedLabel(selected, goals);
+  const label = selectedLabel(tr, selected, goals);
   const isActive = label !== null;
 
   return (
@@ -153,7 +156,7 @@ export function TimelineGoalPicker({ goals, selected, onChange, open, onOpenChan
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
-          aria-label={label ? `Goal: ${label}` : "Goal"}
+          aria-label={label ? tr("goal", { label }) : tr("goal2")}
           title={label ?? undefined}
           onClick={toggleOpen}
           className={cn(
@@ -164,7 +167,7 @@ export function TimelineGoalPicker({ goals, selected, onChange, open, onOpenChan
         >
           <GoalGlyph size={14} strokeWidth={2} aria-hidden className={cn("shrink-0", isActive ? "text-blue-600" : "text-slate-500")} />
           <span className="truncate">
-            Goal{label && <span className="font-semibold">: {label}</span>}
+            {tr("goal2")}{label && <span className="font-semibold">: {label}</span>}
           </span>
           <ChevronDown size={14} aria-hidden className={cn("shrink-0 transition-transform", open && "rotate-180", isActive ? "text-blue-500" : "text-slate-500")} />
         </button>
@@ -172,8 +175,8 @@ export function TimelineGoalPicker({ goals, selected, onChange, open, onOpenChan
           <button
             type="button"
             onClick={clear}
-            aria-label="Bỏ chọn goal"
-            title="Bỏ chọn goal"
+            aria-label={tr("boChonGoal")}
+            title={tr("boChonGoal")}
             className={cn(
               "flex w-7 shrink-0 items-center justify-center rounded-r-[5px] border-l border-blue-200 text-blue-600 transition-colors hover:bg-blue-100 hover:text-blue-800",
               FOCUS_RING,
@@ -197,24 +200,24 @@ export function TimelineGoalPicker({ goals, selected, onChange, open, onOpenChan
               value={query}
               onChange={(e) => { setQuery(e.target.value); setActive(0); }}
               onKeyDown={onSearchKey}
-              placeholder="Tìm goal hoặc PIC…"
+              placeholder={tr("timGoalHoacPIC")}
               role="combobox"
               aria-expanded
               aria-controls={listId}
               aria-activedescendant={options[active] ? `${baseId}-opt-${active}` : undefined}
-              aria-label="Tìm goal"
+              aria-label={tr("timGoal")}
               className="h-8 w-full rounded-md border border-slate-200 bg-slate-50/60 px-2.5 text-[13px] text-slate-800 outline-none transition-colors placeholder:text-slate-500 focus:border-blue-500 focus:bg-white"
             />
           </div>
-          <div id={listId} role="listbox" aria-label="Goal" className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1">
-            {options.length === 0 && <p className="px-3 py-4 text-center text-[13px] text-slate-500">Không thấy goal nào</p>}
+          <div id={listId} role="listbox" aria-label={tr("goal2")} className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1">
+            {options.length === 0 && <p className="px-3 py-4 text-center text-[13px] text-slate-500">{tr("khongThayGoalNao")}</p>}
             {options.map((opt, i) => {
               const showHeading = i === 0 || options[i - 1].group !== opt.group;
               return (
                 <div key={opt.key} role="presentation">
                   {showHeading && (
                     <p role="presentation" className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      {GOAL_RELEVANCE_LABELS[opt.group] ?? "Khác"}
+                      {GOAL_RELEVANCE_LABELS[opt.group] ?? tr("khac")}
                     </p>
                   )}
                   <PickerOption
@@ -252,6 +255,7 @@ interface PickerOptionProps {
 }
 
 function PickerOption({ id, index, option, selected, active, epicCount, health, onChoose, onHover }: PickerOptionProps) {
+  const tr = useTranslations("components.spaces.timelineGoalPicker");
   const { goal } = option;
   return (
     <button
@@ -282,23 +286,23 @@ function PickerOption({ id, index, option, selected, active, epicCount, health, 
       </span>
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate text-[13px] font-medium leading-5", selected ? "text-blue-700" : "text-slate-800")}>
-          {goal ? goal.title : NO_GOAL_LABEL}
+          {goal ? goal.title : NO_GOAL_LABEL(tr)}
         </span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] leading-4 text-slate-500">
           {goal ? (
             <>
               <GoalStatusLozenge status={goal.status} score={goal.score} />
               {health && <GoalPlanHealthBadge health={health} className="py-0 leading-4" />}
-              <span className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums" title="Ngày mục tiêu">
+              <span className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums" title={tr("ngayMucTieu")}>
                 <Flag size={11} strokeWidth={2.2} aria-hidden className="text-slate-500" />
-                <span className="sr-only">Mục tiêu </span>
-                {goal.endDate ? `${shortDay(goal.endDate)}/${new Date(goal.endDate).getUTCFullYear()}` : "Chưa có"}
+                <span className="sr-only">{tr("mucTieu")} </span>
+                {goal.endDate ? `${shortDay(goal.endDate)}/${new Date(goal.endDate).getUTCFullYear()}` : tr("chuaCo")}
               </span>
             </>
           ) : (
-            <span>Epic chưa gắn goal nào</span>
+            <span>{tr("epicChuaGanGoalNao")}</span>
           )}
-          <span className="whitespace-nowrap tabular-nums">{epicCount} epic</span>
+          <span className="whitespace-nowrap tabular-nums">{tr("epic", { epicCount })}</span>
         </span>
       </span>
       {goal && <PersonAvatar person={goal.owner} size={20} className="mt-0.5" />}

@@ -4,9 +4,10 @@ import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Crown, Network, Users } from "lucide-react";
 import { EmployeeAvatar } from "@/components/hr/hr-ui";
-import { buildForest, departmentMembers, departmentPathOf, headLabel, MEMBER_ROLE_LABEL, type ForestNode } from "@/lib/hr/org-model";
+import { buildForest, departmentMembers, departmentPathOf, type ForestNode } from "@/lib/hr/org-model";
 import type { OrgDepartment, OrgMember } from "@/lib/hr/queries";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Sơ đồ tổ chức (OGS-21) — /hr/org. Cây phòng ban mở / gập (mặc định mở cấp 1), mỗi nút: tên, tên trưởng phòng, số người. Bấm phòng →
 // danh sách thành viên (trưởng phòng đứng đầu, nhãn Chính / Kiêm nhiệm). Chỉ xem — sửa ở Danh mục / hồ sơ NV (hr.manage).
@@ -23,6 +24,11 @@ export function OrgChart({
   members: OrgMember[];
   canManage: boolean;
 }) {
+  const tlOrgMemberRole = useTranslations("common.orgMemberRole");
+  const t = useTranslations("components.hr.orgChart");
+  // Tên trưởng phòng theo ngôn ngữ (OGS-95: chỉ tên, không kèm chữ "Trưởng phòng"); NV nghỉ việc ghi kèm "(đã nghỉ)".
+  const headName = (head: { fullName: string; status: string }) =>
+    head.status === "RESIGNED" ? t("daNghi", { name: head.fullName }) : head.fullName;
   const forest = useMemo(() => buildForest(departments), [departments]);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(forest.filter((n) => n.children.length).map((n) => n.id)));
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -57,10 +63,10 @@ export function OrgChart({
     return (
       <div className="flex flex-col items-center gap-2 rounded-xl border border-slate-200/70 bg-white px-4 py-14 text-center">
         <Network className="size-8 text-slate-300" aria-hidden />
-        <p className="text-[13px] font-medium text-slate-600">Chưa có phòng ban</p>
+        <p className="text-[13px] font-medium text-slate-600">{t("chuaCoPhongBan")}</p>
         {canManage && (
           <Link href="/hr/catalog" className="text-[12px] text-blue-600 hover:underline">
-            Thêm phòng ban ở Danh mục
+            {t("themPhongBanODanh")}
           </Link>
         )}
       </div>
@@ -79,7 +85,7 @@ export function OrgChart({
               type="button"
               onClick={() => toggle(node.id)}
               aria-expanded={isOpen}
-              aria-label={`${isOpen ? "Gập" : "Mở"} ${node.name}`}
+              aria-label={`${isOpen ? t("gap") : t("mo")} ${node.name}`}
               className="mt-2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             >
               <ChevronRight className={cn("size-4 transition-transform", isOpen && "rotate-90")} aria-hidden />
@@ -100,19 +106,19 @@ export function OrgChart({
               <span className="flex flex-wrap items-center gap-1.5">
                 <span className={cn("text-[13px] font-semibold", node.isActive ? "text-slate-900" : "text-slate-400")}>{node.name}</span>
                 {!node.isActive && (
-                  <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Ngừng sử dụng</span>
+                  <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">{t("ngungSuDung")}</span>
                 )}
               </span>
               {node.head && (
                 <span className="mt-0.5 flex items-center gap-1 text-[12px] text-slate-600">
                   <Crown className="size-3 shrink-0 text-amber-500" aria-hidden />
-                  <span className="truncate">{headLabel(node.head)}</span>
+                  <span className="truncate">{headName(node.head)}</span>
                 </span>
               )}
             </span>
             <span
               className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600"
-              aria-label={`${node.memberCount} người`}
+              aria-label={t("nguoi", { memberCount: node.memberCount })}
             >
               <Users className="size-3" aria-hidden /> {node.memberCount}
             </span>
@@ -127,18 +133,18 @@ export function OrgChart({
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <section className="rounded-xl border border-slate-200/70 bg-white p-4" aria-label="Cây phòng ban">
+      <section className="rounded-xl border border-slate-200/70 bg-white p-4" aria-label={t("cayPhongBan")}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[14px] font-semibold text-slate-900">
-            Phòng ban <span className="text-[12px] font-normal text-slate-400">{departments.length}</span>
+            {t("phongBan")} <span className="text-[12px] font-normal text-slate-400">{departments.length}</span>
           </h2>
           {allParentIds.length > 0 && (
             <div className="flex gap-1 text-[12px]">
               <button type="button" onClick={() => setExpanded(new Set(allParentIds))} className="rounded px-2 py-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800">
-                Mở tất cả
+                {t("moTatCa")}
               </button>
               <button type="button" onClick={() => setExpanded(new Set())} className="rounded px-2 py-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800">
-                Gập tất cả
+                {t("gapTatCa")}
               </button>
             </div>
           )}
@@ -146,11 +152,11 @@ export function OrgChart({
         <ul className="space-y-1.5">{forest.map(renderNode)}</ul>
       </section>
 
-      <section ref={panelRef} className="scroll-mt-4 rounded-xl border border-slate-200/70 bg-white p-4 lg:sticky lg:top-4" aria-label="Thành viên của phòng">
+      <section ref={panelRef} className="scroll-mt-4 rounded-xl border border-slate-200/70 bg-white p-4 lg:sticky lg:top-4" aria-label={t("thanhVienCuaPhong")}>
         {!selected ? (
           <div className="flex flex-col items-center gap-2 py-10 text-center">
             <Users className="size-8 text-slate-300" aria-hidden />
-            <p className="text-[13px] text-slate-500">Bấm vào một phòng để xem thành viên</p>
+            <p className="text-[13px] text-slate-500">{t("bamVaoMotPhongDe")}</p>
           </div>
         ) : (
           <>
@@ -161,16 +167,16 @@ export function OrgChart({
                 {selected.head && (
                   <span className="inline-flex items-center gap-1">
                     <Crown className="size-3 text-amber-500" aria-hidden />
-                    {headLabel(selected.head)}
+                    {headName(selected.head)}
                   </span>
                 )}
                 <span className="inline-flex items-center gap-1">
-                  <Users className="size-3 text-slate-400" aria-hidden /> {selectedMembers.length} người
+                  <Users className="size-3 text-slate-400" aria-hidden /> {t("nguoi2", { length: selectedMembers.length })}
                 </span>
               </p>
             </div>
             {selectedMembers.length === 0 ? (
-              <p className="py-6 text-center text-[13px] text-slate-400">Phòng chưa có thành viên</p>
+              <p className="py-6 text-center text-[13px] text-slate-400">{t("phongChuaCoThanhVien")}</p>
             ) : (
               <ul className="divide-y divide-slate-50">
                 {selectedMembers.map((m) => (
@@ -180,7 +186,7 @@ export function OrgChart({
                       <Link href={`/hr/employees/${m.id}`} className="block truncate text-[13px] font-medium text-slate-900 hover:text-blue-700">
                         {m.fullName}
                       </Link>
-                      <p className="truncate text-[12px] text-slate-500">{m.jobTitleName ?? "Chưa có chức danh"}</p>
+                      <p className="truncate text-[12px] text-slate-500">{m.jobTitleName ?? t("chuaCoChucDanh")}</p>
                     </div>
                     <div className="flex shrink-0 flex-wrap justify-end gap-1">
                       <span
@@ -189,7 +195,7 @@ export function OrgChart({
                           m.role === "PRIMARY" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600",
                         )}
                       >
-                        {MEMBER_ROLE_LABEL[m.role]}
+                        {tlOrgMemberRole(m.role)}
                       </span>
                     </div>
                   </li>

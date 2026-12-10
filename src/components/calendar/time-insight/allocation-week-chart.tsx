@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { CHART_INK } from "@/components/calendar/chart-ink";
 import { TIME_KINDS, type Allocation, type MonthWeek, type TimeKind } from "@/lib/time-insight/types";
 import { KIND_META, fmtHours, weekLabel, weekShort } from "./time-insight-format";
+import { useTranslations } from "next-intl";
 
 // Giờ theo tuần của tháng, xếp chồng theo loại thời gian (recharts — nạp động ssr:false). 1 trục (giờ), thứ tự loại cố
 // định (TIME_KINDS), khe 2px màu nền giữa các đoạn; hover 1 cột → tooltip từng loại + tổng. Chú thích ở thẻ cha.
@@ -15,6 +16,8 @@ const SURFACE = "#ffffff";
 type Row = { label: string; week: MonthWeek; total: number } & Record<TimeKind, number>;
 
 export function AllocationWeekChart({ allocation, weeks, kinds }: { allocation: Allocation; weeks: readonly MonthWeek[]; kinds: readonly TimeKind[] }) {
+  const tTimeInsightFormat = useTranslations("components.calendar.timeInsight.timeInsightFormat");
+  const t = useTranslations("components.calendar.timeInsight.allocationWeekChart");
   const data: Row[] = weeks.map((week, i) => {
     const row = allocation.byWeek[i];
     // Giờ (số thực) cho trục; tooltip đọc phút gốc.
@@ -36,20 +39,20 @@ export function AllocationWeekChart({ allocation, weeks, kinds }: { allocation: 
             const byKind = allocation.byWeek[index]?.byKind;
             return (
               <div className="min-w-[180px] rounded-md border border-slate-200 bg-white px-3 py-2 text-[12px] shadow-[0_8px_24px_-8px_rgba(15,23,42,0.25)]">
-                <p className="font-semibold text-slate-800">{weekLabel(row.week)}</p>
-                {row.total === 0 && <p className="mt-1 text-slate-500">Chưa có sự kiện</p>}
+                <p className="font-semibold text-slate-800">{weekLabel(tTimeInsightFormat, row.week)}</p>
+                {row.total === 0 && <p className="mt-1 text-slate-500">{t("chuaCoSuKien")}</p>}
                 {kinds
                   .filter((k) => (byKind?.[k] ?? 0) > 0)
                   .map((k) => (
                     <p key={k} className="mt-1 flex items-center gap-2">
-                      <span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: KIND_META[k].color }} />
-                      <span className="text-slate-600">{KIND_META[k].label}</span>
+                      <span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: KIND_META(tTimeInsightFormat)[k].color }} />
+                      <span className="text-slate-600">{KIND_META(tTimeInsightFormat)[k].label}</span>
                       <span className="ml-auto pl-3 font-semibold tabular-nums text-slate-900">{fmtHours(byKind?.[k] ?? 0)}</span>
                     </p>
                   ))}
                 {row.total > 0 && (
                   <p className="mt-1.5 flex border-t border-slate-100 pt-1.5 text-slate-600">
-                    Tổng <span className="ml-auto font-semibold tabular-nums text-slate-900">{fmtHours(row.total)}</span>
+                    {t("tong")} <span className="ml-auto font-semibold tabular-nums text-slate-900">{fmtHours(row.total)}</span>
                   </p>
                 )}
               </div>
@@ -57,7 +60,7 @@ export function AllocationWeekChart({ allocation, weeks, kinds }: { allocation: 
           }}
         />
         {kinds.map((k) => (
-          <Bar key={k} dataKey={k} stackId="time" fill={KIND_META[k].color} stroke={SURFACE} strokeWidth={2} isAnimationActive={false} maxBarSize={56} />
+          <Bar key={k} dataKey={k} stackId="time" fill={KIND_META(tTimeInsightFormat)[k].color} stroke={SURFACE} strokeWidth={2} isAnimationActive={false} maxBarSize={56} />
         ))}
       </BarChart>
     </ResponsiveContainer>

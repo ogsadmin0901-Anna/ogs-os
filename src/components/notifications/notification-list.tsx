@@ -7,6 +7,8 @@ import { formatDate } from "@/lib/format-date";
 import { isAbsoluteUrl } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { markAsRead, markAllAsRead, deleteNotification, deleteReadNotifications } from "@/actions/notifications";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 interface Notification {
   id: string;
@@ -34,6 +36,8 @@ const TYPE_ICON: Record<string, string> = {
 };
 
 export function NotificationList({ notifications }: { notifications: Notification[] }) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.notifications.notificationList");
   const router = useRouter();
   const hasUnread = notifications.some((n) => !n.read);
   const hasRead = notifications.some((n) => n.read);
@@ -43,7 +47,7 @@ export function NotificationList({ notifications }: { notifications: Notificatio
       await task();
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không xoá được thông báo"));
+      toast.error(actionErrorMessage(err, t("khongXoaDuocThongBao")));
     }
   }
 
@@ -52,7 +56,7 @@ export function NotificationList({ notifications }: { notifications: Notificatio
       await markAllAsRead();
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không đánh dấu được — thử lại"));
+      toast.error(actionErrorMessage(err, t("khongDanhDauDuocThu")));
     }
   }
 
@@ -83,7 +87,7 @@ export function NotificationList({ notifications }: { notifications: Notificatio
               onClick={() => void run(deleteReadNotifications)}
               className="h-8 border-slate-200 text-[12px] font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-700"
             >
-              Xoá đã đọc
+              {t("xoaDaDoc")}
             </Button>
           )}
           {hasUnread && (
@@ -92,7 +96,7 @@ export function NotificationList({ notifications }: { notifications: Notificatio
             onClick={handleMarkAll}
             className="h-8 border-slate-200 text-[12px] font-medium text-slate-600 hover:bg-slate-50"
           >
-            Đánh dấu đã đọc
+            {t("danhDauDaDoc")}
           </Button>
           )}
         </div>
@@ -104,8 +108,8 @@ export function NotificationList({ notifications }: { notifications: Notificatio
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" className="mb-3 text-slate-300" strokeLinecap="round">
               <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0" />
             </svg>
-            <p className="text-[14px] font-medium text-slate-500">Chưa có thông báo</p>
-            <p className="mt-1 text-[12px] text-slate-500">Bạn đã xem hết thông báo.</p>
+            <p className="text-[14px] font-medium text-slate-500">{t("chuaCoThongBao")}</p>
+            <p className="mt-1 text-[12px] text-slate-500">{t("banDaXemHetThong")}</p>
           </div>
         </div>
       ) : (
@@ -126,7 +130,7 @@ export function NotificationList({ notifications }: { notifications: Notificatio
                   {notif.title}
                 </p>
                 <p className="mt-0.5 text-[12px] text-slate-500">{notif.message}</p>
-                <p className="mt-1 text-[11px] text-slate-400">{formatDate(notif.createdAt)}</p>
+                <p className="mt-1 text-[11px] text-slate-400">{formatDate(notif.createdAt, locale)}</p>
               </div>
               {!notif.read && (
                 <div className="mt-2 h-2 w-2 shrink-0 rounded-full bg-blue-500" />
@@ -135,8 +139,8 @@ export function NotificationList({ notifications }: { notifications: Notificatio
             <button
               type="button"
               onClick={() => void run(() => deleteNotification(notif.id))}
-              aria-label={`Xoá thông báo: ${notif.title}`}
-              title="Xoá"
+              aria-label={t("xoaThongBao", { title: notif.title })}
+              title={t("xoa")}
               className="absolute right-3 top-3.5 flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-opacity hover:bg-rose-50 hover:text-rose-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 sm:opacity-0 sm:group-hover:opacity-100"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden>

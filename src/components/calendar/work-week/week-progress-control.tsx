@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { QUICK_PERCENTS, clampPercent } from "./work-week-format";
+import { useTranslations } from "next-intl";
 
 // Cập nhật % hoàn thành tay (việc KHÔNG có checklist): thanh kéo (bàn phím ← → / PageUp / Home…) + ô số + nút nhanh
 // 0/25/50/75/100. Kéo → lưu sau khi dừng tay; ô số → lưu khi Enter / rời ô; nút nhanh → lưu ngay.
@@ -15,6 +16,7 @@ interface WeekProgressControlProps {
 }
 
 export function WeekProgressControl({ value, label, onCommit }: WeekProgressControlProps) {
+  const t = useTranslations("components.calendar.workWeek.weekProgressControl");
   const [draft, setDraft] = useState<number | null>(null);
   const [text, setText] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -60,7 +62,7 @@ export function WeekProgressControl({ value, label, onCommit }: WeekProgressCont
         className="h-5 min-w-[8rem] flex-1 cursor-pointer accent-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50"
       />
       <label className="inline-flex items-center gap-1 text-[12px] text-slate-500">
-        <span className="sr-only">{label} (số %)</span>
+        <span className="sr-only">{t("so", { label })}</span>
         <input
           type="text"
           inputMode="numeric"
@@ -82,7 +84,7 @@ export function WeekProgressControl({ value, label, onCommit }: WeekProgressCont
         />
         %
       </label>
-      <div role="group" aria-label="Chọn nhanh %" className="flex gap-1">
+      <div role="group" aria-label={t("chonNhanh")} className="flex gap-1">
         {QUICK_PERCENTS.map((p) => (
           <button
             key={p}

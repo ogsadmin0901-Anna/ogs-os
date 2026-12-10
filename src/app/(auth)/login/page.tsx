@@ -13,8 +13,11 @@ import { LOGIN_UNAVAILABLE_MESSAGE, loginErrorMessage } from "./login-error-mess
 import { BrandMark, useBranding } from "@/components/branding/branding-provider";
 import { DEFAULT_LOGO_WIDE } from "@/lib/branding-model";
 import { safeNextPath } from "@/lib/mcp/next-path";
+import { useTranslations } from "next-intl";
 
 export default function LoginPage() {
+  const tLoginErrorMessage = useTranslations("app.auth.login.loginErrorMessage");
+  const t = useTranslations("app.auth.login.page");
   const router = useRouter();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -40,10 +43,10 @@ export default function LoginPage() {
         router.refresh();
         return; // giữ "Signing in..." trong lúc chuyển trang
       }
-      setError(loginErrorMessage(result?.error, result?.code));
+      setError(loginErrorMessage(tLoginErrorMessage, result?.error, result?.code));
     } catch {
       // signIn() ném khi mất mạng / server trả về không phải JSON
-      setError(LOGIN_UNAVAILABLE_MESSAGE);
+      setError(LOGIN_UNAVAILABLE_MESSAGE(tLoginErrorMessage));
     }
     setLoading(false);
   }
@@ -58,14 +61,14 @@ export default function LoginPage() {
           <Image src={DEFAULT_LOGO_WIDE} alt="" width={960} height={424} priority className="mb-4 h-auto w-52" />
         )}
         <h1 className="text-center text-[20px] font-bold tracking-tight text-slate-900">{appName}</h1>
-        <p className="mt-1 text-[13px] font-medium text-slate-500">Business Operating System</p>
-        <p className="mt-3 text-sm text-slate-500">Sign in to continue</p>
+        <p className="mt-1 text-[13px] font-medium text-slate-500">{t("businessOperatingSystem")}</p>
+        <p className="mt-3 text-sm text-slate-500">{t("signInToContinue")}</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="username" className="text-[13px] font-medium text-slate-700">
-            Username
+            {t("username")}
           </Label>
           <div className="relative">
             <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
@@ -78,7 +81,7 @@ export default function LoginPage() {
               id="username"
               name="username"
               type="text"
-              placeholder="admin"
+              placeholder={t("admin")}
               autoComplete="username"
               required
               className="h-10 rounded-lg border-slate-200 bg-slate-50/50 pl-9 text-sm transition-colors focus:border-blue-500 focus:bg-white focus:ring-blue-500/20"
@@ -87,7 +90,7 @@ export default function LoginPage() {
         </div>
         <div className="space-y-2">
           <Label htmlFor="password" className="text-[13px] font-medium text-slate-700">
-            Password
+            {t("password")}
           </Label>
           <div className="relative">
             <span className="pointer-events-none absolute inset-y-0 left-3 z-10 flex items-center text-slate-400">
@@ -119,7 +122,7 @@ export default function LoginPage() {
           className="h-10 w-full rounded-lg bg-blue-600 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-blue-700 hover:shadow-md"
           disabled={loading}
         >
-          {loading ? "Signing in..." : "Sign in"}
+          {loading ? t("signingIn") : t("signIn")}
         </Button>
       </form>
     </div>

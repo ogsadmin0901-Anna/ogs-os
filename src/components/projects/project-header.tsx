@@ -10,7 +10,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
 import { formatRange } from "@/lib/projects/format";
 import { progressPct } from "@/lib/projects/model";
-import { isPlanItemHeld, LEAVE_PROJECT_NOTE } from "@/lib/projects/plan-item";
+import { isPlanItemHeld } from "@/lib/projects/plan-item";
 import { lockedProjectMemberIds } from "@/lib/projects/project-visibility";
 import type { ProjectDetail, ProjectPerson } from "@/lib/projects/types";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,8 @@ import { ProjectCheckInStatus } from "./project-status";
 import { useProjectAction } from "./use-project-action";
 import { ProjectCodeTag } from "./project-prj-facts";
 import { CARD, DANGER_GHOST_BUTTON, FOCUS, GHOST_BUTTON, PersonAvatar, ProgressBar, projectsHref } from "./project-ui";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Đầu trang dự án: quay lại danh sách, tên + viên trạng thái check-in kèm ngày check-in gần nhất (EXC-1401 — viên trạng thái plan của
 // Agent PO vẫn ở khối Plan), nhãn "Riêng tư" (EXC-1788), sản phẩm, thời gian, người phụ trách, Agent lên plan (nếu có), người tham gia,
@@ -34,13 +36,16 @@ function MetaItem({ icon, children }: { icon?: ReactNode; children: ReactNode })
 }
 
 export function ProjectHeader({ detail, onEdit }: { detail: ProjectDetail; onEdit: (focus: EditFocus) => void }) {
+  const tlLibText = useTranslations("common.libText");
+  const locale = useAppLocale();
+  const tr = useTranslations("components.projects.projectHeader");
   const router = useRouter();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<ProjectPerson | null>(null);
   const member = useProjectAction();
   const lockedMembers = lockedProjectMemberIds(detail.owner?.id ?? null, detail.createdById);
-  const range = formatRange(detail.startDate, detail.endDate);
+  const range = formatRange(detail.startDate, detail.endDate, locale);
   const pct = progressPct(detail.taskDone, detail.taskTotal);
   // Dự án còn Epic / việc PO đề xuất chưa duyệt (hoặc đã bỏ) → hộp xoá nói rõ chuyện gì xảy ra với chúng.
   const hasPoItems = detail.groups.some((g) => isPlanItemHeld(g.planState) || g.tasks.some((t) => isPlanItemHeld(t.planState)));
@@ -49,18 +54,18 @@ export function ProjectHeader({ detail, onEdit }: { detail: ProjectDetail; onEdi
     setDeleting(true);
     try {
       await deleteProject({ id: detail.id });
-      toast.success("Đã xoá dự án");
+      toast.success(tr("daXoaDuAn"));
       router.push(projectsHref(detail.spaceId));
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không xoá được dự án"));
+      toast.error(actionErrorMessage(err, tr("khongXoaDuocDuAn")));
       setDeleting(false);
     }
   };
 
   const removeMember = async (person: ProjectPerson) => {
     const ok = await member.run(() => removeProjectMember({ projectId: detail.id, userId: person.id }), {
-      ok: `Đã gỡ ${person.name} khỏi dự án`,
-      fail: "Không gỡ được người tham gia",
+      ok: tr("daGoKhoiDuAn", { name: person.name }),
+      fail: tr("khongGoDuocNguoiTham"),
     });
     if (ok) setConfirmRemove(null);
   };
@@ -80,20 +85,20 @@ export function ProjectHeader({ detail, onEdit }: { detail: ProjectDetail; onEdi
           className={cn("inline-flex items-center gap-0.5 rounded text-[13px] font-medium text-slate-600 hover:text-blue-700", FOCUS)}
         >
           <ChevronLeft size={15} aria-hidden />
-          Projects
+          {tr("projects")}
         </Link>
         {(detail.canEdit || detail.canDelete) && (
           <div className="-my-1 flex shrink-0 items-center gap-1">
             {detail.canEdit && (
               <button type="button" data-project-edit-open onClick={() => onEdit("name")} className={GHOST_BUTTON}>
                 <Pencil size={14} aria-hidden />
-                Sửa
+                {tr("sua")}
               </button>
             )}
             {detail.canDelete && (
               <button type="button" data-project-delete onClick={() => setConfirmDelete(true)} className={DANGER_GHOST_BUTTON}>
                 <Trash2 size={14} aria-hidden />
-                Xoá
+                {tr("xoa")}
               </button>
             )}
           </div>
@@ -114,7 +119,7 @@ export function ProjectHeader({ detail, onEdit }: { detail: ProjectDetail; onEdi
             className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[12px] font-medium text-slate-700"
           >
             <Lock size={12} aria-hidden className="text-slate-500" />
-            Riêng tư
+            {tr("riengTu")}
           </span>
         )}
         <ProjectCheckInStatus status={detail.status} updatedAt={detail.statusUpdatedAt} />
@@ -123,35 +128,35 @@ export function ProjectHeader({ detail, onEdit }: { detail: ProjectDetail; onEdi
         <MetaItem icon={<Package size={14} aria-hidden className="shrink-0 text-slate-500" />}>
           {detail.product ? (
             <span className="truncate font-medium text-slate-800">
-              <span className="sr-only">Sản phẩm: </span>
+              <span className="sr-only">{tr("sanPham")} </span>
               {detail.product.name}
             </span>
           ) : (
-            <span className="text-slate-500">Chưa gắn sản phẩm</span>
+            <span className="text-slate-500">{tr("chuaGanSanPham")}</span>
           )}
         </MetaItem>
         <MetaItem icon={<CalendarDays size={14} aria-hidden className="shrink-0 text-slate-500" />}>
-          {range ? <span className="tabular-nums">{range}</span> : <span className="text-slate-500">Chưa có ngày</span>}
+          {range ? <span className="tabular-nums">{range}</span> : <span className="text-slate-500">{tr("chuaCoNgay")}</span>}
         </MetaItem>
         <MetaItem>
           {detail.owner ? (
             <>
               <PersonAvatar person={detail.owner} size="sm" />
               <span className="truncate">
-                <span className="sr-only">Người phụ trách: </span>
+                <span className="sr-only">{tr("nguoiPhuTrach")} </span>
                 <span className="font-medium text-slate-800">{detail.owner.name}</span>
               </span>
             </>
           ) : (
-            <span className="text-slate-500">Chưa có người phụ trách</span>
+            <span className="text-slate-500">{tr("chuaCoNguoiPhuTrach")}</span>
           )}
         </MetaItem>
         {detail.planner && (
           <MetaItem icon={<Bot size={14} aria-hidden className="shrink-0 text-slate-500" />}>
             <span className="truncate">
-              <span className="sr-only">Agent lên plan: </span>
+              <span className="sr-only">{tr("agentLenPlan")} </span>
               <span className="font-medium text-slate-800">{detail.planner.name}</span>
-              <span className="text-slate-500"> lên plan</span>
+              <span className="text-slate-500"> {tr("lenPlan")}</span>
             </span>
           </MetaItem>
         )}
@@ -159,10 +164,10 @@ export function ProjectHeader({ detail, onEdit }: { detail: ProjectDetail; onEdi
       <div data-project-members className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-slate-700">
         <span className="inline-flex shrink-0 items-center gap-1.5 text-slate-600">
           <Users size={14} aria-hidden className="text-slate-500" />
-          Người tham gia:
+          {tr("nguoiThamGia")}
         </span>
         {detail.participants.length === 0 ? (
-          <span className="text-slate-500">Chưa có người tham gia</span>
+          <span className="text-slate-500">{tr("chuaCoNguoiThamGia")}</span>
         ) : (
           <ul className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
             {detail.participants.map((p) => (
@@ -175,8 +180,8 @@ export function ProjectHeader({ detail, onEdit }: { detail: ProjectDetail; onEdi
                     data-project-member-remove
                     onClick={() => requestRemove(p)}
                     disabled={member.busy}
-                    aria-label={`Gỡ ${p.name} khỏi dự án`}
-                    title="Gỡ khỏi dự án"
+                    aria-label={tr("goKhoiDuAn", { name: p.name })}
+                    title={tr("goKhoiDuAn2")}
                     className={cn(
                       "-my-1 -ml-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50",
                       FOCUS,
@@ -193,39 +198,37 @@ export function ProjectHeader({ detail, onEdit }: { detail: ProjectDetail; onEdi
       <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <p className="text-[13px] tabular-nums text-slate-700">
           {detail.taskTotal === 0 ? (
-            "Chưa có việc nào"
+            tr("chuaCoViecNao")
           ) : (
             <>
-              <span className="font-semibold text-slate-900">{detail.taskDone}</span>/{detail.taskTotal} việc xong
-              <span className="text-slate-500"> · {pct}% theo task</span>
+              <span className="font-semibold text-slate-900">{detail.taskDone}</span>{tr("viecXong", { taskTotal: detail.taskTotal })}
+              <span className="text-slate-500"> {tr("theoTask", { pct })}</span>
             </>
           )}
         </p>
-        {detail.taskTotal > 0 && <ProgressBar pct={pct} label={`Đã xong ${pct}% việc của dự án`} className="w-full max-w-xs" />}
+        {detail.taskTotal > 0 && <ProgressBar pct={pct} label={tr("daXongViecCuaDu", { pct })} className="w-full max-w-xs" />}
       </div>
       <ConfirmDialog
         open={confirmDelete}
         variant="danger"
-        title={`Xoá dự án “${detail.name}”?`}
-        description={`Chỉ tiêu và mục tiêu của dự án sẽ bị xoá. Các epic và công việc vẫn giữ nguyên ở Backlog và Timeline.${
-          hasPoItems ? ` ${LEAVE_PROJECT_NOTE}` : ""
-        }`}
-        confirmLabel="Xoá dự án"
-        cancelLabel="Huỷ"
+        title={tr("xoaDuAn", { name: detail.name })}
+        description={tr("chiTieuVaMucTieu", { value: hasPoItems ? ` ${tlLibText("LEAVE_PROJECT_NOTE")}` : "" })}
+        confirmLabel={tr("xoaDuAn2")}
+        cancelLabel={tr("huy")}
         busy={deleting}
-        busyLabel="Đang xoá…"
+        busyLabel={tr("dangXoa")}
         onConfirm={() => void remove()}
         onCancel={() => setConfirmDelete(false)}
       />
       <ConfirmDialog
         open={confirmRemove !== null}
         variant="danger"
-        title="Gỡ người tham gia"
-        description={confirmRemove ? `${confirmRemove.name} sẽ không còn xem được dự án này. Gỡ khỏi dự án?` : undefined}
-        confirmLabel="Gỡ"
-        cancelLabel="Huỷ"
+        title={tr("goNguoiThamGia")}
+        description={confirmRemove ? tr("seKhongConXemDuoc", { name: confirmRemove.name }) : undefined}
+        confirmLabel={tr("go")}
+        cancelLabel={tr("huy")}
         busy={member.busy}
-        busyLabel="Đang gỡ…"
+        busyLabel={tr("dangGo")}
         onConfirm={() => confirmRemove && void removeMember(confirmRemove)}
         onCancel={() => setConfirmRemove(null)}
       />

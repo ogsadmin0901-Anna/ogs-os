@@ -13,6 +13,7 @@ import { managerIdForCreate, NewItemManagerPicker } from "@/components/spaces/wo
 import { SubtaskActionsMenu, subtaskKey, useSubtaskDeleteDialog, type SubtaskDeleteTarget } from "@/components/spaces/subtask-actions-menu";
 import { isSubmitEnter } from "@/lib/submit-enter";
 import { AiStateChip } from "@/components/spaces/ai-state-chip";
+import { useTranslations } from "next-intl";
 
 // Bảng Subtasks trong panel / trang chi tiết work item: sửa nhanh Est. / PIC / Status, thêm, xoá ("•••" + chuột phải),
 // mở subtask trong panel (host tự mở qua onOpenSubtask, hoặc panel lồng của chính section này).
@@ -65,6 +66,7 @@ interface SubtasksSectionProps {
 const ROW_MENU_CELL_CLASS = "opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100";
 
 export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, onOpenSubtask, parentEditable = false }: SubtasksSectionProps) {
+  const t = useTranslations("components.spaces.subtasksSection");
   // Subtask là checklist của việc cha (docs/AUTHZ.md — assertSubtaskAccess): thêm subtask = sửa được việc cha; sửa / xoá
   // 1 subtask = "Sửa việc của người khác", hoặc "Sửa việc của mình" khi subtask do mình tạo / được giao HOẶC việc cha là
   // của mình. Chỉ để ẩn / khoá nút — server kiểm lại.
@@ -108,7 +110,7 @@ export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, 
       router.refresh();
     } catch (err) {
       setRows(before);
-      toastActionError(err, "Không cập nhật được subtask");
+      toastActionError(err, t("khongCapNhatDuocSubtask"));
     }
   }
 
@@ -123,7 +125,7 @@ export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, 
       setNewTitle(""); setNewManager(undefined); setAddingSubtask(false);
       router.refresh(); // dòng backlog ("1/3"), tiến độ ở host lấy từ server
     } catch (err) {
-      toastActionError(err, "Không tạo được subtask");
+      toastActionError(err, t("khongTaoDuocSubtask"));
     } finally { setCreating(false); }
   }
 
@@ -135,10 +137,10 @@ export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, 
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <Label className="text-[11px] font-medium text-slate-500">Subtasks ({rows.length})</Label>
+        <Label className="text-[11px] font-medium text-slate-500">{t("subtasks", { length: rows.length })}</Label>
         {canAddSubtask && (
           <button onClick={() => setAddingSubtask(true)}
-            className="flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors" title="Add subtask">
+            className="flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors" title={t("addSubtask")}>
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
           </button>
         )}
@@ -151,7 +153,7 @@ export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, 
             <div className="h-2 flex-1 rounded-full bg-slate-100 overflow-hidden mr-3">
               <div className="h-full w-full rounded-full bg-green-500 transition-transform duration-300" style={{ transform: `scaleX(${progress / 100})`, transformOrigin: "left" }} />
             </div>
-            <span className="text-[11px] font-medium text-slate-500 shrink-0">{progress}% Done</span>
+            <span className="text-[11px] font-medium text-slate-500 shrink-0">{t("done", { progress })}</span>
           </div>
         </div>
       )}
@@ -162,11 +164,11 @@ export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, 
           <table className="w-full">
             <thead>
               <tr className="bg-slate-50 text-left">
-                <th className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Title</th>
-                <th className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 w-14">Est.</th>
+                <th className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("title")}</th>
+                <th className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 w-14">{t("est")}</th>
                 <th className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 w-10">PIC</th>
-                <th className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 w-24">Status</th>
-                <th className="w-8 py-1.5 pr-1.5"><span className="sr-only">Thao tác</span></th>
+                <th className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 w-24">{t("status")}</th>
+                <th className="w-8 py-1.5 pr-1.5"><span className="sr-only">{t("thaoTac")}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -222,7 +224,7 @@ export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, 
                     {/* More actions (•••) */}
                     <td className="py-2 pr-1.5">
                       <div className={ctxPoint ? "opacity-100" : ROW_MENU_CELL_CLASS}>
-                        <SubtaskActionsMenu variant="row" label={`Thao tác cho ${key ?? sub.title}`}
+                        <SubtaskActionsMenu variant="row" label={t("thaoTacCho", { value: key ?? sub.title })}
                           contextPoint={ctxPoint} onContextClose={closeCtxMenu}
                           onDelete={editable ? () => requestDelete({ id: sub.id, key, title: sub.title }) : undefined} />
                       </div>
@@ -238,22 +240,22 @@ export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, 
       {/* Add subtask */}
       {addingSubtask ? (
         <div className="mt-2 flex items-center gap-2">
-          <input autoFocus placeholder="Subtask title..." value={newTitle} onChange={(e) => setNewTitle(e.target.value)}
+          <input autoFocus placeholder={t("subtaskTitle")} value={newTitle} onChange={(e) => setNewTitle(e.target.value)}
             onKeyDown={(e) => { if (isSubmitEnter(e)) handleCreate(); if (e.key === "Escape") setAddingSubtask(false); }}
             disabled={creating}
             className="flex-1 h-8 rounded-md border border-slate-200 bg-white px-3 text-[12px] placeholder:text-slate-400 focus:border-blue-400 focus:outline-none" />
           <NewItemManagerPicker value={newManager} defaultId={viewerId} onChange={setNewManager} members={members}
-            emptyLabel={parent.manager ? `Theo việc cha: ${parent.manager.name}` : "Theo việc cha"} />
+            emptyLabel={parent.manager ? t("theoViecCha", { name: parent.manager.name }) : t("theoViecCha2")} />
           <button onClick={handleCreate} disabled={!newTitle.trim() || creating}
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-blue-700 disabled:opacity-40 transition-colors">Add</button>
+            className="rounded-md bg-blue-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-blue-700 disabled:opacity-40 transition-colors">{t("add")}</button>
           <button onClick={() => setAddingSubtask(false)}
-            className="text-[11px] text-slate-500 hover:text-slate-700">Cancel</button>
+            className="text-[11px] text-slate-500 hover:text-slate-700">{t("cancel")}</button>
         </div>
       ) : rows.length === 0 && canAddSubtask ? (
         <button onClick={() => setAddingSubtask(true)}
           className="flex w-full flex-col items-center gap-1.5 rounded-lg py-6 text-[13px] text-slate-400 transition-colors duration-150 hover:bg-slate-50/70 hover:text-blue-600">
           <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" className="opacity-40"><path d="M8 3v10M3 8h10" /></svg>
-          Add subtask
+          {t("addSubtask")}
         </button>
       ) : null}
 

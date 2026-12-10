@@ -11,6 +11,10 @@ import { useCalendarColorMode } from "./calendar-color-mode";
 import { useNowMinute } from "./calendar-hooks";
 import { TaskMarker, useTaskMarker } from "./calendar-task-colors";
 import { CalendarTypeIcon } from "./calendar-type-icon";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
+import type { Translate } from "@/i18n/translate";
+import type { AppLocale } from "@/i18n/locale";
 
 export type BlockDragMode = "move" | "resize";
 
@@ -41,16 +45,16 @@ function headline(block: TimeBlockItem): string {
 }
 
 /** "APP-312 · thuộc APP-241 Tên việc cha" — tooltip / aria-label của khối subtask (đủ mã). */
-function subtaskContext(block: TimeBlockItem): string | null {
+function subtaskContext(t: Translate, block: TimeBlockItem): string | null {
   if (!block.subtask) return null;
   const parent = block.workItem ? [block.workItem.key, block.workItem.title].filter(Boolean).join(" ") : null;
-  return [block.subtask.key, parent ? `thuộc ${parent}` : null].filter(Boolean).join(" · ") || null;
+  return [block.subtask.key, parent ? t("thuoc", { parent }) : null].filter(Boolean).join(" · ") || null;
 }
 
 /** "thuộc Tên việc cha" — dòng phụ hiện trên khối subtask: bỏ mã cho đỡ tốn chỗ (mã vẫn ở tooltip / aria-label). */
-function subtaskContextShort(block: TimeBlockItem): string | null {
+function subtaskContextShort(t: Translate, block: TimeBlockItem): string | null {
   if (!block.subtask || !block.workItem) return null;
-  return `thuộc ${block.workItem.title}`;
+  return t("thuoc2", { title: block.workItem.title });
 }
 
 /** % hoàn thành của việc gắn khối (subtask ưu tiên); khối riêng / dữ liệu cũ → null. */
@@ -68,35 +72,36 @@ function isTodo(block: TimeBlockItem): boolean {
   return (block.subtask ?? block.workItem)?.status === "TODO";
 }
 
-function blockAriaLabel(placement: BlockPlacement, done: boolean): string {
+function blockAriaLabel(t: Translate, placement: BlockPlacement, done: boolean, locale: AppLocale): string {
   const { block } = placement;
   const parts = [
     headline(block),
-    formatBlockRange(new Date(block.startAt), new Date(block.endAt)),
-    block.subtask ? `subtask ${subtaskContext(block)}` : block.workItem?.key ? `công việc ${block.workItem.key}` : null,
+    formatBlockRange(new Date(block.startAt), new Date(block.endAt), locale),
+    block.subtask ? `subtask ${subtaskContext(t, block)}` : block.workItem?.key ? t("congViec", { key: block.workItem.key }) : null,
     block.subtask && block.title !== block.subtask.title ? block.title : null,
-    block.attendees.length > 0 ? `${block.attendees.length + 1} người tham gia` : null,
-    block.meetUrl ? "có Google Meet" : null,
-    !done && blockProgress(block) !== null ? `hoàn thành ${blockProgress(block)}%` : null,
-    done ? "đã xong" : null,
-    block.canEdit ? null : "chỉ xem",
+    block.attendees.length > 0 ? t("nguoiThamGia", { value: block.attendees.length + 1 }) : null,
+    block.meetUrl ? t("coGoogleMeet") : null,
+    !done && blockProgress(block) !== null ? t("hoanThanh", { value: blockProgress(block) ?? "" }) : null,
+    done ? t("daXong") : null,
+    block.canEdit ? null : t("chiXem"),
   ];
   return parts.filter(Boolean).join(", ");
 }
 
 /** Tooltip: tiêu đề · (subtask: mã + việc cha) · giờ. */
-function blockTooltip(block: TimeBlockItem): string {
-  const lines = [headline(block), subtaskContext(block), formatBlockRange(new Date(block.startAt), new Date(block.endAt))];
+function blockTooltip(t: Translate, block: TimeBlockItem, locale: AppLocale): string {
+  const lines = [headline(block), subtaskContext(t, block), formatBlockRange(new Date(block.startAt), new Date(block.endAt), locale)];
   if (block.subtask && block.title !== block.subtask.title) lines.push(block.title);
   const percent = blockProgress(block);
-  if (percent !== null && !isDone(block)) lines.push(`Hoàn thành ${percent}%`);
-  if (block.attendees.length > 0) lines.push(`Tham gia: ${[block.user, ...block.attendees].map((p) => p.name).join(", ")}`);
-  if (block.meetUrl) lines.push("Có Google Meet — mở sự kiện để tham gia");
+  if (percent !== null && !isDone(block)) lines.push(t("hoanThanh2", { percent }));
+  if (block.attendees.length > 0) lines.push(t("thamGia", { value: [block.user, ...block.attendees].map((p) => p.name).join(", ") }));
+  if (block.meetUrl) lines.push(t("coGoogleMeetMoSu"));
   return lines.filter(Boolean).join("\n");
 }
 
 /** Dòng việc của khối cao: icon loại + % hoàn thành (không hiện mã việc — mã ở tooltip / aria-label). */
 function WorkItemLine({ block, done }: { block: TimeBlockItem; done: boolean }) {
+  const t = useTranslations("components.spaces.calendar.calendarBlock");
   const item = block.workItem;
   if (!item) return null;
   const percent = blockProgress(block);
@@ -106,7 +111,7 @@ function WorkItemLine({ block, done }: { block: TimeBlockItem; done: boolean }) 
         <CalendarTypeIcon type={item.type} size={11} />
       </span>
       <span data-block-progress className="truncate font-semibold tabular-nums">
-        {done ? "Đã xong" : percent !== null ? `${percent}%` : item.title}
+        {done ? t("daXong2") : percent !== null ? `${percent}%` : item.title}
       </span>
     </span>
   );
@@ -153,6 +158,7 @@ function Title({ text, done, clamp, meet = false }: { text: string; done: boolea
 }
 
 function BlockContent({ placement, height, done }: { placement: BlockPlacement; height: number; done: boolean }) {
+  const t = useTranslations("components.spaces.calendar.calendarBlock");
   const { block, startMin, endMin } = placement;
   if (height < COMPACT_HEIGHT_PX) {
     return (
@@ -167,7 +173,7 @@ function BlockContent({ placement, height, done }: { placement: BlockPlacement; 
       </span>
     );
   }
-  const context = subtaskContextShort(block);
+  const context = subtaskContextShort(t, block);
   if (context) {
     return (
       <>
@@ -189,6 +195,8 @@ function BlockContent({ placement, height, done }: { placement: BlockPlacement; 
 }
 
 export const CalendarBlock = memo(function CalendarBlock({ placement, slot, onOpen, onDragStart }: CalendarBlockProps) {
+  const t = useTranslations("components.spaces.calendar.calendarBlock");
+  const locale = useAppLocale();
   const { block, startMin, endMin } = placement;
   const height = blockHeightPx(endMin - startMin);
   // Màu theo "Tô màu theo" của người xem (mặc định màu riêng của khối); kiểu khối theo trạng thái việc.
@@ -212,8 +220,8 @@ export const CalendarBlock = memo(function CalendarBlock({ placement, slot, onOp
       type="button"
       data-cal-block=""
       data-block-id={block.id}
-      aria-label={blockAriaLabel(placement, done)}
-      title={blockTooltip(block)}
+      aria-label={blockAriaLabel(t, placement, done, locale)}
+      title={blockTooltip(t, block, locale)}
       onClick={(e) => {
         // Vừa kéo xong → trình duyệt vẫn bắn click: bỏ qua (grid-gestures đánh dấu).
         if (e.currentTarget.dataset.suppressClick) return;

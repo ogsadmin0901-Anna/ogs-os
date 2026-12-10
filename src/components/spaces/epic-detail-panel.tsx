@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { WORK_ITEM_STATUS_BADGE, EPIC_STATUS_BADGE } from "@/lib/constants";
+import { WORK_ITEM_STATUS_BADGE } from "@/lib/constants";
 import { formatDate } from "@/lib/format-date";
 import { calculateEpicProgress } from "@/lib/utils";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -31,6 +31,8 @@ import { withCurrentPerson } from "@/lib/system-users";
 import { withAgentGroup } from "@/lib/people-options";
 import { PROJECT_FIELD_LABEL, TARGETS_FIELD_LABEL, useWorkItemProjectFields } from "@/components/projects/work-item-project-fields";
 import { STATUS_OPTIONS } from "@/lib/work-item-status";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 import { MilestoneSections } from "@/components/projects/milestone-sections";
 import { WorkReminderRow } from "@/components/spaces/task-fields/work-reminder-row";
 
@@ -95,6 +97,12 @@ function Row({ label, cellClass, children }: { label: string; cellClass: string;
 }
 
 export function EpicDetailPanel({ epic, members, products, spaceId, projectEditor = false, onOpenItem, onDeleted }: Props) {
+  const locale = useAppLocale();
+  const tWorkItemProjectFields = useTranslations("components.projects.workItemProjectFields");
+  const t = useTranslations("components.spaces.epicDetailPanel");
+  const tlWorkStatus = useTranslations("common.workStatus");
+  const epicStatusOptions = EPIC_STATUS_OPTIONS.map((o) => ({ ...o, label: tlWorkStatus(o.value) }));
+  const childStatusOptions = CHILD_STATUS_OPTIONS.map((o) => ({ ...o, label: tlWorkStatus(o.value) }));
   const router = useRouter();
   const canOn = useSpaceCanOn(spaceId);
   const [saving, setSaving] = useState(false);
@@ -123,7 +131,7 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
     try { await updateWorkItem(id, data); router.refresh(); }
     catch (err) {
       setChildPatch((p) => ({ ...p, [id]: prev ?? {} }));
-      toast.error(actionErrorMessage(err, "Không cập nhật được"));
+      toast.error(actionErrorMessage(err, t("khongCapNhatDuoc")));
     }
   }
   const progress = calculateEpicProgress(children);
@@ -159,7 +167,7 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
       await updateEpic(epic.id, { description: description || null });
       setSavedDescription(description);
       setEditingDescription(false);
-      toast.success("Description saved"); router.refresh();
+      toast.success(t("descriptionSaved")); router.refresh();
     } catch (err) { toast.error(actionErrorMessage(err, "Failed")); }
     finally { setSaving(false); }
   }
@@ -182,14 +190,14 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
             <InlineTitle title={epic.title} tone="violet" onSave={saveTitle} readOnly={!canEditEpic} />
           </div>
           {spaceId && (
-            <a href={`/spaces/${spaceId}/work-items/${epic.id}`} target="_blank" rel="noopener noreferrer" title="Mở trang chi tiết"
+            <a href={`/spaces/${spaceId}/work-items/${epic.id}`} target="_blank" rel="noopener noreferrer" title={t("moTrangChiTiet")}
               className="ml-auto shrink-0 inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700">
-              Mở trang
+              {t("moTrang")}
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17L17 7M9 7h8v8" /></svg>
             </a>
           )}
           {spaceId && (
-            <WorkItemActionsMenu workItemId={epic.id} spaceId={spaceId} label="Thao tác khác cho epic"
+            <WorkItemActionsMenu workItemId={epic.id} spaceId={spaceId} label={t("thaoTacKhacChoEpic")}
               onDeleted={() => { onDeleted?.(); router.refresh(); }} />
           )}
         </div>
@@ -201,14 +209,14 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
         </div>
         {/* Không sửa được epic này → fieldset khoá nút sửa mô tả; server vẫn kiểm. */}
         <fieldset disabled={!canEditEpic} className="min-w-0 pt-3">
-          <Label className="block mb-1.5 text-[12px] font-semibold text-slate-700">Description</Label>
+          <Label className="block mb-1.5 text-[12px] font-semibold text-slate-700">{t("description")}</Label>
           {editingDescription ? (
             <>
-              <RichTextEditor value={description} onChange={setDescription} placeholder="Epic description..." autoFocus upload={{ kind: "workItem", entityId: epic.id }} />
+              <RichTextEditor value={description} onChange={setDescription} placeholder={t("epicDescription")} autoFocus upload={{ kind: "workItem", entityId: epic.id }} />
               {/* Sticky: mô tả dài vẫn thấy nút Save trong side panel (không phải cuộn tìm). */}
               <div className="sticky bottom-0 z-10 -mx-1 mt-2 flex items-center gap-2 bg-white px-1 py-2">
-                <Button onClick={saveDescription} disabled={saving || !descriptionDirty} className="h-8 bg-violet-600 px-3 text-[12px] font-medium hover:bg-violet-700 disabled:opacity-50">{saving ? "Saving..." : "Save"}</Button>
-                <button onClick={cancelDescription} className="text-[12px] text-slate-500 hover:text-slate-700">Cancel</button>
+                <Button onClick={saveDescription} disabled={saving || !descriptionDirty} className="h-8 bg-violet-600 px-3 text-[12px] font-medium hover:bg-violet-700 disabled:opacity-50">{saving ? t("saving") : t("save")}</Button>
+                <button onClick={cancelDescription} className="text-[12px] text-slate-500 hover:text-slate-700">{t("cancel")}</button>
               </div>
             </>
           ) : (
@@ -216,56 +224,56 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
               className="block w-full rounded-md border border-transparent px-2 py-1.5 text-left text-[13px] text-slate-700 hover:bg-slate-100 hover:border-slate-200 transition-colors">
               {savedDescription
                 ? <RichTextEditor value={savedDescription} readOnly />
-                : <span className="text-slate-400">Add a description...</span>}
+                : <span className="text-slate-400">{t("addADescription")}</span>}
             </button>
           )}
         </fieldset>
       </div>
 
       {/* === Details === */}
-      <Section title="Details">
+      <Section title={t("details")}>
         <fieldset disabled={!canEditEpic} className="min-w-0 space-y-0.5">
-          <Row label="Status" cellClass={statusColor(status)}>
-            <CustomSelect value={status} onChange={onStatusChange} options={EPIC_STATUS_OPTIONS} />
+          <Row label={t("status")} cellClass={statusColor(status)}>
+            <CustomSelect value={status} onChange={onStatusChange} options={epicStatusOptions} />
           </Row>
-          <Row label="Priority" cellClass={ghostClass}>
+          <Row label={t("priority")} cellClass={ghostClass}>
             <CustomSelect value={priority} onChange={onPriorityChange} options={[
-              { value: "HIGH", label: "High" },
-              { value: "MEDIUM", label: "Medium" },
-              { value: "LOW", label: "Low" },
+              { value: "HIGH", label: t("high") },
+              { value: "MEDIUM", label: t("medium") },
+              { value: "LOW", label: t("low") },
             ]} />
           </Row>
           <Row label="PIC" cellClass={COLOR_CLASS.assignee}>
-            <CustomSelect value={assigneeId} onChange={onAssigneeChange} placeholder="Unassigned" options={[{ value: "", label: "Unassigned" }, ...withAgentGroup(withCurrentPerson(members, epic.assignee), (m) => ({ value: m.id, label: m.name, leading: <UserAvatar name={m.name} avatarUrl={m.avatarUrl} className="h-5 w-5 rounded-full bg-blue-500 text-[8px] font-bold text-white" /> }))]} />
+            <CustomSelect value={assigneeId} onChange={onAssigneeChange} placeholder={t("unassigned")} options={[{ value: "", label: t("unassigned") }, ...withAgentGroup(withCurrentPerson(members, epic.assignee), (m) => ({ value: m.id, label: m.name, leading: <UserAvatar name={m.name} avatarUrl={m.avatarUrl} className="h-5 w-5 rounded-full bg-blue-500 text-[8px] font-bold text-white" /> }))]} />
           </Row>
-          <Row label="Product" cellClass={COLOR_CLASS.product}>
-            <CustomSelect value={productId} onChange={onProductChange} placeholder="None" options={[{ value: "", label: "None" }, ...products.map((p) => ({ value: p.id, label: p.name }))]} />
+          <Row label={t("product")} cellClass={COLOR_CLASS.product}>
+            <CustomSelect value={productId} onChange={onProductChange} placeholder={t("none")} options={[{ value: "", label: t("none") }, ...products.map((p) => ({ value: p.id, label: p.name }))]} />
           </Row>
           {/* Goal v2: epic gắn tối đa 1 goal — đổi tại đây (lưu ngay, server kiểm quyền sửa epic). */}
-          <Row label="Goal" cellClass={COLOR_CLASS.goal}>
+          <Row label={t("goal")} cellClass={COLOR_CLASS.goal}>
             <EpicGoalPicker key={epic.id} epicId={epic.id} goal={epic.goal} />
           </Row>
           {projectFields.enabled && (
             <>
-              <Row label={PROJECT_FIELD_LABEL} cellClass={ghostClass}>{projectFields.projectField}</Row>
-              <Row label={TARGETS_FIELD_LABEL} cellClass="">{projectFields.targetsField}</Row>
+              <Row label={PROJECT_FIELD_LABEL(tWorkItemProjectFields)} cellClass={ghostClass}>{projectFields.projectField}</Row>
+              <Row label={TARGETS_FIELD_LABEL(tWorkItemProjectFields)} cellClass="">{projectFields.targetsField}</Row>
             </>
           )}
-          <Row label="Start Date" cellClass={ghostClass}>
+          <Row label={t("startDate")} cellClass={ghostClass}>
             <Input type="date" value={startDate} onChange={(e) => onStartDateChange(e.target.value)} className="h-9 text-[13px]" />
           </Row>
-          <Row label="End Date" cellClass={ghostClass}>
+          <Row label={t("endDate")} cellClass={ghostClass}>
             <Input type="date" value={endDate} onChange={(e) => onEndDateChange(e.target.value)} className="h-9 text-[13px]" />
           </Row>
           {/* OGS-35: mốc bàn giao (mốc tiếp theo của dự án = mốc gần nhất của Epic chưa Xong) + đầu ra. */}
-          <Row label="Mốc bàn giao" cellClass={ghostClass}>
-            <Input type="date" value={deliveryDate} onChange={(e) => onDeliveryDateChange(e.target.value)} className="h-9 text-[13px]" aria-label="Mốc bàn giao" />
+          <Row label={t("mocBanGiao")} cellClass={ghostClass}>
+            <Input type="date" value={deliveryDate} onChange={(e) => onDeliveryDateChange(e.target.value)} className="h-9 text-[13px]" aria-label={t("mocBanGiao")} />
           </Row>
           <div className="flex items-start gap-3 py-0.5">
-            <Label htmlFor={`epic-output-${epic.id}`} className="w-[110px] shrink-0 pt-2 text-[12px] font-medium text-slate-500">Đầu ra</Label>
+            <Label htmlFor={`epic-output-${epic.id}`} className="w-[110px] shrink-0 pt-2 text-[12px] font-medium text-slate-500">{t("dauRa")}</Label>
             <textarea id={`epic-output-${epic.id}`} value={epicOutput} maxLength={5000} rows={2}
               onChange={(e) => setEpicOutput(e.target.value)} onBlur={saveEpicOutput}
-              placeholder="Kết quả bàn giao của Epic"
+              placeholder={t("ketQuaBanGiaoCua")}
               className="min-w-0 flex-1 resize-y rounded-md border border-transparent bg-transparent px-2 py-1.5 text-[13px] hover:bg-slate-100 focus:border-blue-400 focus:bg-white focus:outline-none" />
           </div>
         </fieldset>
@@ -277,16 +285,16 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
       <MilestoneSections key={`milestone:${epic.id}`} epicId={epic.id} />
 
       {/* === Child work items === */}
-      <Section title={`Child work items (${totalChildren})`}>
+      <Section title={t("childWorkItems", { totalChildren })}>
         {spaceId && proposedCount > 0 && (
           <Link href={discoveryPath(spaceId, { epicId: epic.id })}
             className="group mb-2 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[12px] font-medium text-violet-700 transition-colors hover:bg-violet-50 hover:text-violet-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
-            +{proposedCount} trong Discovery
+            {t("trongDiscovery", { proposedCount })}
             <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
           </Link>
         )}
         {totalChildren === 0 ? (
-          <p className="text-[12px] text-slate-400 py-2">No child work items</p>
+          <p className="text-[12px] text-slate-400 py-2">{t("noChildWorkItems")}</p>
         ) : (
           <div className="space-y-1">
             {children.map((item) => {
@@ -295,18 +303,18 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
               return (
               <div key={item.id} className="flex w-full items-center gap-2 rounded-lg border border-slate-100 px-3 py-1.5 transition-colors hover:bg-slate-50">
                 <span className={`h-2 w-2 shrink-0 rounded-full ${item.status === "DONE" ? "bg-green-500" : item.status === "IN_PROGRESS" ? "bg-blue-500" : "bg-slate-300"}`} />
-                <ChildItemLink spaceId={spaceId} itemId={item.id} onOpen={onOpenItem} title={`Mở ${item.title}`}
+                <ChildItemLink spaceId={spaceId} itemId={item.id} onOpen={onOpenItem} title={t("mo", { title: item.title })}
                   className={`min-w-0 flex-1 truncate text-left text-[12px] font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 rounded ${item.status === "DONE" ? "text-blue-400 line-through" : "text-blue-600"}`}>
                   {item.title}
                 </ChildItemLink>
-                <CustomSelect aria-label="Trạng thái" value={item.status} disabled={!canEditChild}
+                <CustomSelect aria-label={t("trangThai")} value={item.status} disabled={!canEditChild}
                   onChange={(status) => patchChild(item.id, { status }, { status })}
-                  options={CHILD_STATUS_OPTIONS}
+                  options={childStatusOptions}
                   menuMinWidth={140}
-                  triggerContent={CHILD_STATUS_OPTIONS.find((o) => o.value === item.status)?.label ?? item.status}
+                  triggerContent={childStatusOptions.find((o) => o.value === item.status)?.label ?? item.status}
                   triggerClassName={`inline-flex h-6 shrink-0 items-center rounded-full border px-2 text-[10px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-default ${WORK_ITEM_STATUS_BADGE[item.status] ?? "border-slate-200 bg-slate-100 text-slate-600"}`} />
                 <div className="w-[130px] shrink-0">
-                  <AssigneePicker aria-label="Phụ trách" value={item.assignee?.id ?? null} disabled={!canEditChild} unassignedLabel="Chưa giao"
+                  <AssigneePicker aria-label={t("phuTrach")} value={item.assignee?.id ?? null} disabled={!canEditChild} unassignedLabel={t("chuaGiao")}
                     users={withCurrentPerson(members, item.assignee)}
                     onChange={(id) => {
                       const m = members.find((x) => x.id === id);
@@ -322,7 +330,7 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
       </Section>
 
       {/* === Comments === */}
-      <Section title="Comments">
+      <Section title={t("comments")}>
         <CommentsSection workItemId={epic.id} />
       </Section>
 
@@ -330,11 +338,11 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
       <Section>
         <div className="grid grid-cols-2 gap-2 text-[12px] text-slate-500">
           {epic.assignee && (
-            <div>Owner:{" "}
+            <div>{t("owner")}
               <UserCardTrigger userId={epic.assignee.id} name={epic.assignee.name}><strong className="text-slate-700 hover:underline">{epic.assignee.name}</strong></UserCardTrigger>
             </div>
           )}
-          {epic.createdAt && <div>Created: <strong className="text-slate-700">{formatDate(epic.createdAt)}</strong></div>}
+          {epic.createdAt && <div>{t("created")} <strong className="text-slate-700">{formatDate(epic.createdAt, locale)}</strong></div>}
         </div>
       </Section>
     </div>

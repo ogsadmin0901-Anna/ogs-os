@@ -7,10 +7,8 @@ import { AssigneeAvatarFilter, FilterAvatar } from "@/components/filters/assigne
 import { MultiSelectFilter } from "@/components/filters/multi-select-filter";
 import type { MultiSelectOption } from "@/components/filters/multi-select-menu";
 import { ALL, NO_ASSIGNEE, NO_PRODUCT, NO_STAGE, countActiveFilters, type Ref } from "@/lib/backlog-filter";
-import { MANAGER_LABEL } from "@/lib/work-item-manager-model";
 import type { BacklogFilterState } from "@/hooks/use-backlog-filters";
-
-const NO_PRODUCT_LABEL = "Không có sản phẩm";
+import { useTranslations } from "next-intl";
 
 function ProductGlyph({ muted = false }: { muted?: boolean }) {
   return (
@@ -49,27 +47,31 @@ export function BacklogFilterBar({
   filters, setFilter, clearFilters, people, managers, currentUserId, products, workTypes, releases, epics,
   scrum, groupByEpic, onToggleGroupByEpic, hasProjects = false, groupByProject = false, onToggleGroupByProject, estimate, workStages = [],
 }: BacklogFilterBarProps) {
+  const tlWorkItem = useTranslations("common.workItem");
+  const tlWorkStage = useTranslations("common.workStage");
+  const tr = useTranslations("components.spaces.backlogFilterBar");
   const activeCount = countActiveFilters(filters);
   const productOptions = useMemo<MultiSelectOption[]>(() => [
-    { value: NO_PRODUCT, label: NO_PRODUCT_LABEL, leading: <ProductGlyph muted /> },
+    { value: NO_PRODUCT, label: tr("noProduct"), leading: <ProductGlyph muted /> },
     ...products.map((p) => ({ value: p.id, label: p.name, leading: <ProductGlyph /> })),
-  ], [products]);
+  ], [products, tr]);
   const managerOptions = useMemo<MultiSelectOption[]>(() => [
-    { value: NO_ASSIGNEE, label: "Chưa chọn" },
-    ...(managers ?? []).map((p) => ({ value: p.id, label: p.id === currentUserId ? `${p.name} (tôi)` : p.name, leading: <FilterAvatar person={p} size={20} /> })),
-  ], [managers, currentUserId]);
+    { value: NO_ASSIGNEE, label: tr("notSet") },
+    ...(managers ?? []).map((p) => ({ value: p.id, label: p.id === currentUserId ? tr("me", { name: p.name }) : p.name, leading: <FilterAvatar person={p} size={20} /> })),
+  ], [managers, currentUserId, tr]);
   const stageOptions = useMemo<MultiSelectOption[]>(
-    () => [...workStages.map((st) => ({ value: st.key, label: st.label })), { value: NO_STAGE, label: "Việc thường (không agent)" }],
-    [workStages],
+    // Tên giai đoạn theo ngôn ngữ người xem (common.workStage), không dùng nhãn tiếng Việt của lib.
+    () => [...workStages.map((st) => ({ value: st.key, label: tlWorkStage(`${st.key}.label`) })), { value: NO_STAGE, label: tr("noAgentStage") }],
+    [workStages, tlWorkStage, tr],
   );
   const onlyMineManaged = currentUserId !== null && filters.managers.length === 1 && filters.managers[0] === currentUserId;
 
   return (
-    <div role="search" aria-label="Lọc backlog"
+    <div role="search" aria-label={tr("filterBacklog")}
       className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 rounded-lg border border-slate-200/60 bg-white px-3 py-2 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
       <div className="relative min-w-0 sm:min-w-[140px] sm:max-w-[200px]">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" className="absolute left-2 top-1/2 -translate-y-1/2" aria-hidden><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
-        <Input placeholder="Tìm trong backlog" aria-label="Tìm trong backlog" value={filters.query}
+        <Input placeholder={tr("searchBacklog")} aria-label={tr("searchBacklog")} value={filters.query}
           onChange={(e) => setFilter("query", e.target.value)} className="h-8 pl-7 text-[12px]" />
       </div>
 
@@ -77,12 +79,12 @@ export function BacklogFilterBar({
 
       {managers && (
         <div className="flex items-center gap-1">
-          <MultiSelectFilter label={MANAGER_LABEL} options={managerOptions} selected={filters.managers}
-            onChange={(v) => setFilter("managers", v)} searchPlaceholder="Tìm người…" />
+          <MultiSelectFilter label={tlWorkItem("MANAGER_LABEL")} options={managerOptions} selected={filters.managers}
+            onChange={(v) => setFilter("managers", v)} searchPlaceholder={tr("searchPeople")} />
           {currentUserId && (
             <button type="button" aria-pressed={onlyMineManaged} onClick={() => setFilter("managers", onlyMineManaged ? [] : [currentUserId])}
               className={`h-7 whitespace-nowrap rounded-md px-2 text-[12px] font-medium transition-colors ${onlyMineManaged ? "bg-blue-600 text-white hover:bg-blue-700" : "text-slate-600 hover:bg-slate-100"} focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500`}>
-              Việc tôi phụ trách
+              {tr("myManaged")}
             </button>
           )}
         </div>
@@ -90,33 +92,33 @@ export function BacklogFilterBar({
 
       <div className="flex flex-wrap items-center gap-2">
         {products.length > 0 && (
-          <MultiSelectFilter label="Sản phẩm" options={productOptions} selected={filters.products}
-            onChange={(v) => setFilter("products", v)} searchPlaceholder="Tìm sản phẩm…" />
+          <MultiSelectFilter label={tr("product")} options={productOptions} selected={filters.products}
+            onChange={(v) => setFilter("products", v)} searchPlaceholder={tr("searchProduct")} />
         )}
         {(workStages.length > 0 || filters.stages.length > 0) && (
-          <MultiSelectFilter label="Giai đoạn" options={stageOptions} selected={filters.stages}
-            onChange={(v) => setFilter("stages", v)} searchPlaceholder="Tìm giai đoạn…" />
+          <MultiSelectFilter label={tr("stage")} options={stageOptions} selected={filters.stages}
+            onChange={(v) => setFilter("stages", v)} searchPlaceholder={tr("searchStage")} />
         )}
         {workTypes.length > 0 && (
-          <CustomSelect variant="filter" label="Loại CV" value={filters.workTypeId} onChange={(v) => setFilter("workTypeId", v)}
-            options={[{ value: ALL, label: "Tất cả loại" }, ...workTypes.map((w) => ({ value: w.id, label: w.name }))]} />
+          <CustomSelect variant="filter" label={tr("workType")} value={filters.workTypeId} onChange={(v) => setFilter("workTypeId", v)}
+            options={[{ value: ALL, label: tr("allTypes") }, ...workTypes.map((w) => ({ value: w.id, label: w.name }))]} />
         )}
         {scrum && (
           <>
-            <CustomSelect variant="filter" label="Version" value={filters.releaseId} onChange={(v) => setFilter("releaseId", v)}
-              options={[{ value: ALL, label: "Tất cả version" }, ...releases.map((r) => ({ value: r.id, label: r.name }))]} />
-            <CustomSelect variant="filter" label="Epic" value={filters.epicId} onChange={(v) => setFilter("epicId", v)}
-              options={[{ value: ALL, label: "Tất cả epic" }, ...epics.map((e) => ({ value: e.id, label: e.title }))]} />
-            <button type="button" onClick={onToggleGroupByEpic} aria-pressed={groupByEpic} title="Nhóm theo epic"
+            <CustomSelect variant="filter" label={tr("version")} value={filters.releaseId} onChange={(v) => setFilter("releaseId", v)}
+              options={[{ value: ALL, label: tr("allVersions") }, ...releases.map((r) => ({ value: r.id, label: r.name }))]} />
+            <CustomSelect variant="filter" label={tr("epic")} value={filters.epicId} onChange={(v) => setFilter("epicId", v)}
+              options={[{ value: ALL, label: tr("allEpics") }, ...epics.map((e) => ({ value: e.id, label: e.title }))]} />
+            <button type="button" onClick={onToggleGroupByEpic} aria-pressed={groupByEpic} title={tr("groupByEpic")}
               className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${groupByEpic ? "bg-violet-100 text-violet-700" : "text-slate-500 hover:bg-slate-100"}`}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden><path d="M3 6h18M3 12h12M3 18h6" /></svg>
-              Epic
+              {tr("epic")}
             </button>
             {hasProjects && (
-              <button type="button" onClick={onToggleGroupByProject} aria-pressed={groupByProject} title="Nhóm theo dự án"
+              <button type="button" onClick={onToggleGroupByProject} aria-pressed={groupByProject} title={tr("groupByProject")}
                 className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${groupByProject ? "bg-sky-100 text-sky-700" : "text-slate-500 hover:bg-slate-100"}`}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden><path d="M3 6h18M3 12h12M3 18h6" /></svg>
-                Dự án
+                {tr("project")}
               </button>
             )}
           </>
@@ -124,14 +126,18 @@ export function BacklogFilterBar({
         {activeCount > 0 && (
           <button type="button" onClick={clearFilters}
             className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-500">
-            Xoá bộ lọc
+            {tr("clearFilters")}
             <span className="rounded-full bg-blue-600 px-1.5 text-[10px] font-bold leading-4 text-white">{activeCount}</span>
           </button>
         )}
       </div>
 
       <span className="hidden sm:inline ml-auto text-[11px] text-slate-400">
-        Estimate: <strong className="text-slate-600">{estimate.shown}</strong> of <strong className="text-slate-600">{estimate.total}</strong>
+        {tr.rich("estimateOf", {
+          shown: estimate.shown,
+          total: estimate.total,
+          b: (chunks) => <strong className="text-slate-600">{chunks}</strong>,
+        })}
       </span>
     </div>
   );

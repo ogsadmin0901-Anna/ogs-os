@@ -12,6 +12,7 @@ import {
   AssigneeAvatar, CommentCount, ContextCell, DecidedMeta, EpicChip, PointsPill, PriorityGlyph, WorkStatusBadge, ageLabel,
 } from "./work-item-intake-row-parts";
 import type { DiscoverySection, IntakeEpic, IntakeItem } from "./types";
+import { useTranslations } from "next-intl";
 
 /** Kéo thả xếp hạng (mục Cần quyết định / Tiếp theo / Để sau, người có quyền sửa). */
 export interface IntakeRowDrag {
@@ -59,6 +60,7 @@ const QUICK_BUTTON = "inline-flex h-6 items-center whitespace-nowrap rounded-md 
 
 /** Dòng phụ dưới tiêu đề: lý do / ai quyết định — và (màn hẹp) thông tin của cột ngữ cảnh đang bị ẩn. */
 function SubLine({ item, section }: { item: IntakeItem; section: DiscoverySection }) {
+  const tWorkItemIntakeRowParts = useTranslations("components.spaces.intake.workItemIntakeRowParts");
   if (section === "declined") {
     return (
       <p className="truncate text-[12px] text-slate-500" title={item.intakeNote ?? undefined}>
@@ -87,7 +89,7 @@ function SubLine({ item, section }: { item: IntakeItem; section: DiscoverySectio
   }
   return (
     <p className="truncate text-[11px] text-slate-500 md:hidden" suppressHydrationWarning>
-      {item.reporter?.name ?? "Không rõ"} · {ageLabel(item.createdAt)}
+      {item.reporter?.name ?? "Không rõ"} · {ageLabel(tWorkItemIntakeRowParts, item.createdAt)}
     </p>
   );
 }

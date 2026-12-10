@@ -15,6 +15,7 @@ import { mobileTabs, type MobileTabKey } from "@/lib/app-shell/shell-ux-model";
 import type { AppShellProps, ShellNavItem } from "@/components/sidebar";
 import { MobileNavDrawer } from "@/components/mobile-nav";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 const ICON: Record<MobileTabKey, LucideIcon> = {
   "my-work": ListChecks,
@@ -72,13 +73,14 @@ function useUnreadNotifications(): number {
 }
 
 function TabBar({ navItems, spaces, moreOpen, onMore, search }: Props & { search: string }) {
+  const t = useTranslations("components.os.mobileTabBar");
   const pathname = usePathname();
   const unread = useUnreadNotifications();
   const tabs = mobileTabs(navItems, activeAppNavKey(pathname, search, spaces), pathname, moreOpen);
 
   return (
     <nav
-      aria-label="Điều hướng chính"
+      aria-label={t("dieuHuongChinh")}
       className="no-print relative z-30 shrink-0 border-t border-[var(--os-line)] bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="flex h-[var(--os-tabbar-h)] items-stretch">
@@ -95,8 +97,8 @@ function TabBar({ navItems, spaces, moreOpen, onMore, search }: Props & { search
                   </span>
                 )}
               </span>
-              <span className="max-w-full truncate text-[12px] leading-tight">{tab.label}</span>
-              {badge && <span className="sr-only">, {badge} chưa đọc</span>}
+              <span className="max-w-full truncate text-[12px] leading-tight">{t(`tabs.${tab.key}`)}</span>
+              {badge && <span className="sr-only">{t("chuaDoc", { count: badge })}</span>}
             </>
           );
           const cls = cn(

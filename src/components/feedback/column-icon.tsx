@@ -13,13 +13,15 @@ import {
   Zap,
 } from "lucide-react";
 import type { ColumnKey } from "./feedback-view";
+import { useTranslations } from "next-intl";
 
 /** Icon trước tên cột — theo kiểu field của Jira Product Discovery. */
 export function ColumnIcon({ column, size = 14 }: { column: ColumnKey; size?: number }) {
+  const t = useTranslations("components.feedback.columnIcon");
   const p = { size, strokeWidth: 2, "aria-hidden": true as const, className: "shrink-0 text-slate-500" };
   switch (column) {
     case "title":
-      return <span aria-hidden className="shrink-0 text-[12px] font-semibold tracking-tight text-slate-500">Aa</span>;
+      return <span aria-hidden className="shrink-0 text-[12px] font-semibold tracking-tight text-slate-500">{t("aa")}</span>;
     case "kind":
     case "product":
     case "theme":

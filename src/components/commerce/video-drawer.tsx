@@ -26,6 +26,7 @@ import type { FieldErrors } from "@/lib/commerce/booking-form";
 import type { VideoRow, VideoVersionRow } from "@/lib/commerce/booking-types";
 import type { OpsFormOptions } from "@/lib/commerce/commerce-ops-types";
 import { canSubmitVersion, nextVersionNo, type VideoReviewStatus, type VideoStatus } from "@/lib/commerce/video-booking-model";
+import { useTranslations } from "next-intl";
 
 // Ngăn kéo video (OGS-82 mục 7): form tạo / sửa, nút theo trạng thái (Bắt đầu sản xuất, Gửi bản mới, Đánh dấu đã bàn giao) và bảng
 // phiên bản: vN · link · người gửi / lúc gửi · kết quả · người duyệt / lúc duyệt · ghi chú. Bản đã duyệt: biểu tượng khoá, không có nút
@@ -392,6 +393,7 @@ export function VideoDrawer({
 
 /** Hộp gửi bản mới / sửa bản / duyệt (kèm ghi chú). Lỗi link → báo ngay dưới ô. */
 function VersionDialogView({ video, dialog, onClose }: { video: VideoRow; dialog: VersionDialog; onClose: () => void }) {
+  const tr = useTranslations("components.commerce.videoDrawer");
   const { t } = useCommerceT();
   const router = useRouter();
   const editing = dialog.mode === "edit" ? dialog.version : null;
@@ -453,7 +455,7 @@ function VersionDialogView({ video, dialog, onClose }: { video: VideoRow; dialog
     >
       <div className="grid grid-cols-1 gap-3">
         {willOverQuota && <p className="rounded-md bg-red-50 px-3 py-2 text-[11px] text-red-700">{t("video.overQuotaNote", { quota: video.revisionQuota })}</p>}
-        {dialog.mode !== "review" && <TextInput label={t("field.fileUrl")} required type="url" placeholder="https://" value={fileUrl} onChange={setFileUrl} error={errors.fileUrl ? t(errors.fileUrl) : undefined} />}
+        {dialog.mode !== "review" && <TextInput label={t("field.fileUrl")} required type="url" placeholder={tr("https")} value={fileUrl} onChange={setFileUrl} error={errors.fileUrl ? t(errors.fileUrl) : undefined} />}
         <TextArea label={dialog.mode === "review" ? t("video.v.reviewNote") : t("field.note")} value={note} onChange={setNote} error={errors.note ? t(errors.note) : undefined} />
       </div>
     </FinModal>

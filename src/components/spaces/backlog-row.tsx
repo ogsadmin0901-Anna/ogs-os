@@ -16,15 +16,15 @@ import { EpicPickerMenu } from "@/components/spaces/epic-picker-menu";
 import { WorkItemActionsMenu } from "@/components/spaces/work-item-actions-menu";
 import { useSpaceCanOn, type ItemOwners } from "@/components/spaces/space-permissions-context";
 import { sendWorkItemBackToDiscovery } from "@/components/spaces/intake/work-item-intake-bar";
-import { WORK_ITEM_STATUS_BADGE } from "@/lib/constants";
-import { INTAKE_DECISION_LABEL, isProposableTypeName } from "@/lib/intake";
+import { isProposableTypeName } from "@/lib/intake";
 import { agentsLast, isFirstAgent } from "@/lib/people-options";
-import { AssigneeWithManager } from "@/components/spaces/assignee-with-manager";
-import { assigneePairTitle } from "@/lib/assignee-manager-badge";
-import { STATUS_OPTIONS, SUBTASK_STATUS_OPTIONS, statusBadge, statusDot, statusLabel } from "@/lib/work-item-status";
+import { AssigneeWithManager, useAssigneePairTitle } from "@/components/spaces/assignee-with-manager";
+import { STATUS_OPTIONS, SUBTASK_STATUS_OPTIONS, statusBadge, statusDot, } from "@/lib/work-item-status";
 import { legacyCode } from "@/lib/work-item-task-code";
 import { TaskCode } from "@/components/spaces/task-fields/task-code";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
+import { useTranslations } from "next-intl";
+import { useFormat } from "@/components/i18n/use-format";
 
 const PRIORITY_ICON: Record<string, { icon: string; color: string }> = {
   HIGH: { icon: "↑", color: "text-red-500" },
@@ -38,12 +38,6 @@ function formatEstimate(hours: number | null): string {
   return `${hours}h`;
 }
 
-function formatDueDate(d: Date | string | null): string | null {
-  if (!d) return null;
-  const date = new Date(d);
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  return `${months[date.getMonth()]} ${date.getDate()}`;
-}
 
 interface WorkItemType { id: string; name: string; icon: string; color: string }
 interface Person { id: string; name: string; avatarUrl?: string | null }
@@ -111,6 +105,13 @@ export const BacklogRow = memo(function BacklogRow({
   selected, dragging, dropPosition, onSelect, onDragStart, onDragEnd, onDragOverRow, onDropRow, onOpenPanel,
   onOpenSubtask, expanded, onToggleExpand,
 }: BacklogRowProps) {
+  const tlIntakeDecision = useTranslations("common.intake.decision");
+  const tlWorkStatus = useTranslations("common.workStatus");
+  const tWorkItemIntakeBar = useTranslations("components.spaces.intake.workItemIntakeBar");
+  const tr = useTranslations("components.spaces.backlogRow");
+  const assigneePairTitle = useAssigneePairTitle();
+  const tlPriority = useTranslations("common.priority");
+  const fmt = useFormat();
   const router = useRouter();
   // Menu người làm (việc + subtask): người thật trước, bot AI dưới tiêu đề "Agent".
   const assignable = useMemo(() => agentsLast(members), [members]);
@@ -151,7 +152,7 @@ export const BacklogRow = memo(function BacklogRow({
 
   async function handleSendBack() {
     setEditField(null);
-    if (await sendWorkItemBackToDiscovery(story.id, key ?? story.title)) onIntakeChanged();
+    if (await sendWorkItemBackToDiscovery(tWorkItemIntakeBar, story.id, key ?? story.title)) onIntakeChanged();
   }
 
   async function handleSubtaskDrop(targetId: string) {
@@ -210,7 +211,7 @@ export const BacklogRow = memo(function BacklogRow({
       else if (field === "assigneeId") data.assigneeId = value || null;
       await updateSubtask(subtaskId, data);
       router.refresh();
-    } catch (err) { toastActionError(err, "Không cập nhật được subtask"); }
+    } catch (err) { toastActionError(err, tr("subtaskUpdateFailed")); }
   }
 
   if (sentBack) return null;
@@ -235,7 +236,7 @@ export const BacklogRow = memo(function BacklogRow({
         }}
         className={`group/row flex items-center gap-1.5 sm:gap-2 border-b border-slate-100 px-2 sm:px-3 py-2 transition-[transform,opacity,background-color] ${canEdit ? "cursor-grab active:cursor-grabbing" : ""} hover:bg-slate-50/80 ${dragging ? "opacity-25 scale-[0.98]" : ""} ${selected ? "bg-blue-50/60" : ""}`}>
         <input type="checkbox" checked={selected} onChange={() => onSelect(story.id)} disabled={!canSelect}
-          title={canSelect ? undefined : "Việc của người khác — cần quyền “Sửa việc của người khác”"}
+          title={canSelect ? undefined : tr("othersItemHint")}
           className="h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40" />
 
         <button onClick={() => hasChildren && onToggleExpand(story.id)} className={`flex h-4 w-4 shrink-0 items-center justify-center ${hasChildren ? "text-slate-400 hover:text-slate-600" : "invisible"}`}>
@@ -296,7 +297,7 @@ export const BacklogRow = memo(function BacklogRow({
             <button onClick={(e) => { e.stopPropagation(); setEditField(editField === "epic" ? null : "epic"); }}
               className="flex w-full items-center justify-center gap-0.5 rounded border border-dashed border-transparent px-1.5 py-0.5 text-[10px] font-medium text-slate-400 opacity-0 group-hover/row:opacity-100 hover:!opacity-100 hover:border-slate-300 hover:text-slate-600 transition-[opacity,color,border-color]">
               <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-              Epic
+              {tr("epic")}
             </button>
           )}
           {editField === "epic" && (
@@ -317,13 +318,13 @@ export const BacklogRow = memo(function BacklogRow({
         <div className="relative shrink-0 w-[90px]">
           <button onClick={(e) => { e.stopPropagation(); setEditField(editField === "status" ? null : "status"); }}
             className={`w-full inline-flex items-center justify-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold cursor-pointer hover:opacity-80 transition-opacity ${statusBadge(story.status)}`}
-            title={story.status === "BLOCKED" && story.blockedReason ? `Lý do bị chặn: ${story.blockedReason}` : undefined}>
-            {statusLabel(story.status)}
+            title={story.status === "BLOCKED" && story.blockedReason ? tr("blockedReason", { reason: story.blockedReason }) : undefined}>
+            {tlWorkStatus(story.status)}
             <svg width="8" height="8" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M4 6l4 4 4-4" /></svg>
           </button>
           {editField === "status" && (
             <div className={`absolute right-0 top-full z-30 mt-1 ${canOfferSendBack ? "w-[160px]" : "w-[130px]"} rounded-lg border border-slate-200 bg-white py-1 shadow-lg`}>
-              {STATUS_OPTIONS.map(({ value: val, label }) => (
+              {STATUS_OPTIONS.map((o) => ({ ...o, label: tlWorkStatus(o.value || "none") })).map(({ value: val, label }) => (
                 <button key={val} onClick={(e) => { e.stopPropagation(); handleEdit("status", val); }}
                   className={`flex w-full items-center gap-2 px-3 py-1.5 text-[11px] font-medium ${story.status === val ? "bg-blue-50 text-blue-700" : "text-slate-700 hover:bg-slate-50"}`}>
                   <span className={`h-2 w-2 rounded-full ${statusDot(val)}`} />
@@ -336,7 +337,7 @@ export const BacklogRow = memo(function BacklogRow({
                   <button onClick={(e) => { e.stopPropagation(); void handleSendBack(); }}
                     className="flex w-full items-center gap-2 px-3 py-1.5 text-[11px] font-medium text-violet-700 hover:bg-violet-50">
                     <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M6 4L2 8l4 4M2 8h8a4 4 0 010 8" /></svg>
-                    {INTAKE_DECISION_LABEL.SEND_BACK}
+                    {tlIntakeDecision("SEND_BACK")}
                   </button>
                 </>
               )}
@@ -358,9 +359,9 @@ export const BacklogRow = memo(function BacklogRow({
 
         {/* Doanh thu dự kiến — chỉ Deal */}
         {isDeal && (
-          <span title="Giá trị dự kiến của deal"
+          <span title={tr("dealValueHint")}
             className="shrink-0 hidden sm:inline w-[80px] text-right text-[11px] font-semibold text-emerald-600">
-            {story.dealValue != null ? new Intl.NumberFormat("vi-VN").format(story.dealValue) : "—"}
+            {story.dealValue != null ? fmt.number(story.dealValue) : "—"}
           </span>
         )}
 
@@ -381,7 +382,7 @@ export const BacklogRow = memo(function BacklogRow({
                   <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" className="text-slate-400 shrink-0">
                     <rect x="2" y="3" width="12" height="11" rx="1.5" /><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" strokeLinecap="round" />
                   </svg>
-                  <span>{formatDueDate(story.deadline)}</span>
+                  <span>{fmt.dayMonth(story.deadline)}</span>
                 </>
               ) : <span className="text-slate-300">—</span>}
             </button>
@@ -423,10 +424,10 @@ export const BacklogRow = memo(function BacklogRow({
             className={`text-[14px] font-bold cursor-pointer hover:scale-110 transition-transform ${pi?.color ?? "text-slate-300"}`}>{pi?.icon ?? "—"}</button>
           {editField === "pri" && (
             <div className="absolute right-0 top-full z-30 mt-1 w-[110px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-              {([["HIGH", "↑", "High", "text-red-500"], ["MEDIUM", "=", "Medium", "text-amber-500"], ["LOW", "↓", "Low", "text-blue-400"]] as const).map(([val, icon, label, color]) => (
+              {([["HIGH", "↑", "text-red-500"], ["MEDIUM", "=", "text-amber-500"], ["LOW", "↓", "text-blue-400"]] as const).map(([val, icon, color]) => (
                 <button key={val} onClick={(e) => { e.stopPropagation(); handleEdit("priority", val); }}
                   className={`flex w-full items-center gap-2 px-3 py-1.5 text-[11px] font-medium ${story.priority === val ? "bg-blue-50 text-blue-700" : "text-slate-700 hover:bg-slate-50"}`}>
-                  <span className={`text-[14px] font-bold ${color}`}>{icon}</span>{label}
+                  <span className={`text-[14px] font-bold ${color}`}>{icon}</span>{tlPriority(val)}
                 </button>
               ))}
             </div>
@@ -444,7 +445,7 @@ export const BacklogRow = memo(function BacklogRow({
               </AssigneeWithManager>
             </UserCardTrigger>
           ) : (
-          <button onClick={(e) => { e.stopPropagation(); setEditField(editField === "assignee" ? null : "assignee"); }} title={assigneePairTitle(storyPair) ?? "Unassigned"}>
+          <button onClick={(e) => { e.stopPropagation(); setEditField(editField === "assignee" ? null : "assignee"); }} title={assigneePairTitle(storyPair) ?? tr("unassigned")}>
             {story.assignee ? (
               <AssigneeWithManager {...storyPair} size={24}>
                 <UserAvatar name={story.assignee.name} avatarUrl={story.assignee.avatarUrl}
@@ -461,7 +462,7 @@ export const BacklogRow = memo(function BacklogRow({
             <div className="absolute right-0 top-full z-30 mt-1 w-[160px] max-h-[200px] overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
               <button onClick={(e) => { e.stopPropagation(); handleEdit("assigneeId", ""); }}
                 className={`flex w-full items-center gap-2 px-3 py-1.5 text-[11px] ${!story.assignee ? "bg-blue-50 text-blue-700 font-semibold" : "text-slate-500 hover:bg-slate-50"}`}>
-                <div className="flex h-5 w-5 items-center justify-center rounded-full border border-dashed border-slate-300 text-[8px] text-slate-400">—</div>Unassigned
+                <div className="flex h-5 w-5 items-center justify-center rounded-full border border-dashed border-slate-300 text-[8px] text-slate-400">—</div>{tr("unassigned")}
               </button>
               {assignable.map((m, i) => (
                 <Fragment key={m.id}>
@@ -481,7 +482,7 @@ export const BacklogRow = memo(function BacklogRow({
         <div className={`shrink-0 transition-opacity ${ctxMenu ? "opacity-100" : "opacity-0 group-hover/row:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100"}`}>
           <WorkItemActionsMenu workItemId={story.id} spaceId={spaceId} onDeleted={onRowDeleted} onIntakeChanged={onIntakeChanged}
             contextPoint={ctxMenu} onContextClose={closeCtxMenu}
-            label={`Thao tác khác cho ${key ?? story.title}`}
+            label={tr("moreActionsFor", { name: key ?? story.title })}
             triggerClassName="flex h-6 w-6 items-center justify-center rounded text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 aria-expanded:bg-slate-200/70 aria-expanded:text-slate-800" />
         </div>
       </div>
@@ -516,12 +517,12 @@ export const BacklogRow = memo(function BacklogRow({
                 <div className="relative shrink-0">
                   <button disabled={!canEditSub(sub)} onClick={(e) => { e.stopPropagation(); setSubEditField(sub, editField === `sub-${sub.id}-status` ? null : `sub-${sub.id}-status`); }}
                     className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold cursor-pointer hover:opacity-80 ${statusBadge(sub.status)}`}>
-                    {statusLabel(sub.status)}
+                    {tlWorkStatus(sub.status)}
                     <svg width="8" height="8" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M4 6l4 4 4-4" /></svg>
                   </button>
                   {editField === `sub-${sub.id}-status` && (
                     <div className="absolute right-0 top-full z-30 mt-1 w-[110px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-                      {SUBTASK_STATUS_OPTIONS.map(({ value: val, label }) => (
+                      {SUBTASK_STATUS_OPTIONS.map((o) => ({ ...o, label: tlWorkStatus(o.value || "none") })).map(({ value: val, label }) => (
                         <button key={val} onClick={(e) => { e.stopPropagation(); handleSubtaskEdit(sub.id, "status", val); }}
                           className={`flex w-full items-center gap-2 px-3 py-1.5 text-[11px] font-medium ${sub.status === val ? "bg-blue-50 text-blue-700" : "text-slate-700 hover:bg-slate-50"}`}>
                           <span className={`h-2 w-2 rounded-full ${statusDot(val)}`} />{label}
@@ -551,7 +552,7 @@ export const BacklogRow = memo(function BacklogRow({
                       </AssigneeWithManager>
                     </UserCardTrigger>
                   ) : (
-                  <button disabled={!canEditSub(sub)} onClick={(e) => { e.stopPropagation(); setSubEditField(sub, editField === `sub-${sub.id}-assignee` ? null : `sub-${sub.id}-assignee`); }} title={assigneePairTitle(subPairOf(sub)) ?? "Unassigned"}>
+                  <button disabled={!canEditSub(sub)} onClick={(e) => { e.stopPropagation(); setSubEditField(sub, editField === `sub-${sub.id}-assignee` ? null : `sub-${sub.id}-assignee`); }} title={assigneePairTitle(subPairOf(sub)) ?? tr("unassigned")}>
                     {sub.assignee ? (
                       <AssigneeWithManager {...subPairOf(sub)} size={20}>
                         <UserAvatar name={sub.assignee.name} avatarUrl={sub.assignee.avatarUrl}
@@ -567,7 +568,7 @@ export const BacklogRow = memo(function BacklogRow({
                   {editField === `sub-${sub.id}-assignee` && (
                     <div className="absolute right-0 top-full z-30 mt-1 w-[150px] max-h-[180px] overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
                       <button onClick={(e) => { e.stopPropagation(); handleSubtaskEdit(sub.id, "assigneeId", ""); }}
-                        className={`flex w-full items-center gap-2 px-3 py-1.5 text-[11px] ${!sub.assignee ? "bg-blue-50 text-blue-700 font-semibold" : "text-slate-500 hover:bg-slate-50"}`}>Unassigned</button>
+                        className={`flex w-full items-center gap-2 px-3 py-1.5 text-[11px] ${!sub.assignee ? "bg-blue-50 text-blue-700 font-semibold" : "text-slate-500 hover:bg-slate-50"}`}>{tr("unassigned")}</button>
                       {assignable.map((m, i) => (
                         <Fragment key={m.id}>
                           {isFirstAgent(assignable, i) && <AgentGroupHeader />}

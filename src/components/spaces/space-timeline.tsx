@@ -76,8 +76,9 @@ import { WorkItemDeleteMenuItem, useWorkItemDeleteDialog } from "@/components/sp
 import { isSubmitEnter } from "@/lib/submit-enter";
 import { EDGE_HANDLE_PX, edgeDragLabel, edgeDragRange, edgeHandleLayout, edgeSaveErrorMessage, gridDayAt, passedDragThreshold } from "@/lib/timeline-edge-drag-model";
 import { managerIdForCreate, NewItemManagerPicker } from "@/components/spaces/work-item-manager-field";
-import { defaultManagerByHuman, MANAGER_LABEL, usesManager } from "@/lib/work-item-manager-model";
+import { defaultManagerByHuman, usesManager } from "@/lib/work-item-manager-model";
 import { isClosedStatus } from "@/lib/work-item-status";
+import { useTranslations } from "next-intl";
 const WorkItemDetailPanel = lazy(() => import("@/components/spaces/work-item-detail-panel").then((m) => ({ default: m.WorkItemDetailPanel })));
 const EpicDetailPanel = lazy(() => import("@/components/spaces/epic-detail-panel").then((m) => ({ default: m.EpicDetailPanel })));
 
@@ -199,6 +200,8 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
   /** Timeline dự án: người xem sửa được dự án → menu ⋯ của epic có "Bỏ khỏi dự án" (owner 2026-11-27). Server vẫn kiểm. */
   canEditProject?: boolean;
 }) {
+  const tlWorkItem = useTranslations("common.workItem");
+  const tr = useTranslations("components.spaces.spaceTimeline");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -361,10 +364,10 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
     if (ids.length === 0) return;
     try {
       await Promise.all(ids.map((id) => updateWorkItem(id, { parentId: newParentId })));
-      toast.success(`${newParentId ? "Đã chuyển" : "Đã gỡ khỏi epic"} ${ids.length} việc`);
+      toast.success(tr("viec", { value: newParentId ? tr("daChuyen") : tr("daGoKhoiEpic"), length: ids.length }));
       setSelectedItemIds(new Set());
       router.refresh();
-    } catch (err) { toast.error(actionErrorMessage(err, "Có lỗi xảy ra, vui lòng thử lại")); }
+    } catch (err) { toast.error(actionErrorMessage(err, tr("coLoiXayRaVui"))); }
   }
 
   async function handleItemReorder(targetId: string, pos: "above" | "below") {
@@ -389,7 +392,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
     if (mixed && primary.parentId !== target.parentId) {
       // Restrict to items whose parent matches the primary — prevents silent mis-parent
       ids = ids.filter((id) => (workItems.find((s) => s.id === id)?.parentId ?? null) === primary.parentId);
-      toast.info("Chỉ chuyển các việc cùng epic với việc đang kéo");
+      toast.info(tr("chiChuyenCacViecCung"));
     }
     if (ids.length === 0) return;
 
@@ -409,10 +412,10 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
         ...siblings.slice(insertAt),
       ].map((s) => s.id);
       await reorderBacklog(ordered);
-      toast.success(`Đã sắp lại ${ids.length} việc`);
+      toast.success(tr("daSapLaiViec", { length: ids.length }));
       setSelectedItemIds(new Set());
       router.refresh();
-    } catch (err) { toast.error(actionErrorMessage(err, "Có lỗi xảy ra, vui lòng thử lại")); }
+    } catch (err) { toast.error(actionErrorMessage(err, tr("coLoiXayRaVui"))); }
   }
 
   async function handleEpicReorder(targetId: string, pos: "above" | "below") {
@@ -423,13 +426,13 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
       // Use full epics list (not filtered) — otherwise hidden epics get reindexed incorrectly
       const others = epics.filter((e) => e.id !== draggedId).map((e) => e.id);
       const targetIdx = others.indexOf(targetId);
-      if (targetIdx === -1) { toast.error("Không tìm thấy epic đích"); return; }
+      if (targetIdx === -1) { toast.error(tr("khongTimThayEpicDich")); return; }
       const insertAt = pos === "above" ? targetIdx : targetIdx + 1;
       const ordered = [...others.slice(0, insertAt), draggedId, ...others.slice(insertAt)];
       await reorderBacklog(ordered);
-      toast.success("Đã sắp lại thứ tự epic");
+      toast.success(tr("daSapLaiThuTu"));
       router.refresh();
-    } catch (err) { toast.error(actionErrorMessage(err, "Có lỗi xảy ra, vui lòng thử lại")); }
+    } catch (err) { toast.error(actionErrorMessage(err, tr("coLoiXayRaVui"))); }
   }
 
   // Epic / việc vừa tạo ở đây luôn hiện dù chưa có ngày khi bật "Chỉ việc trong tháng".
@@ -454,8 +457,8 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
         ? await addProjectGroup({ projectId, title: newEpicTitle.trim(), productId, assigneeId: filterAssignee })
         : await createEpic({ title: newEpicTitle.trim(), spaceId, goalId, productId, assigneeId: filterAssignee });
       keepVisible(epic.id);
-      toast.success("Đã tạo epic"); setNewEpicTitle(""); setCreatingEpic(false); router.refresh();
-    } catch (err) { toast.error(actionErrorMessage(err, "Không tạo được epic")); }
+      toast.success(tr("daTaoEpic")); setNewEpicTitle(""); setCreatingEpic(false); router.refresh();
+    } catch (err) { toast.error(actionErrorMessage(err, tr("khongTaoDuocEpic"))); }
     finally { createInFlight.current = false; }
   }
 
@@ -491,7 +494,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
   // kéo/đặt lịch sau. parentId = epic → vào itemsByParent.get(epicId).
   async function handleCreateChild(epicId: string) {
     if (!newChildTitle.trim() || createInFlight.current) return;
-    if (!spaceId) { toast.error("Thiếu spaceId — không tạo được sub"); return; }
+    if (!spaceId) { toast.error(tr("thieuSpaceIdKhongTaoDuoc")); return; }
     const typeId =
       newChildTypeId ||
       workItemTypes.find((t) => t.name.toLowerCase() === "story")?.id ||
@@ -508,13 +511,13 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
         ...(managerId !== undefined && { managerId }),
       });
       keepVisible(item.id);
-      toast.success("Đã tạo sub");
+      toast.success(tr("daTaoSub"));
       setNewChildTitle("");
       setNewChildManager(undefined);
       setCreatingChildEpicId(null);
       setExpandedEpics((prev) => new Set(prev).add(epicId)); // giữ epic mở để thấy item mới
       router.refresh();
-    } catch (err) { toast.error(actionErrorMessage(err, "Có lỗi xảy ra, vui lòng thử lại")); }
+    } catch (err) { toast.error(actionErrorMessage(err, tr("coLoiXayRaVui"))); }
     finally { createInFlight.current = false; }
   }
 
@@ -578,7 +581,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
   // 1 lựa chọn của bộ lọc PIC / Người phụ trách (người xem có hậu tố "(tôi)").
   const assigneeFilterOption = (m: Member) => ({
     value: m.id,
-    label: m.id === currentUserId ? `${m.name} (tôi)` : m.name,
+    label: m.id === currentUserId ? tr("toi", { name: m.name }) : m.name,
     leading: <UserAvatar name={m.name} avatarUrl={m.avatarUrl} className={`flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-bold text-white ${avatarColor(m.name)}`} />,
   });
 
@@ -668,7 +671,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
 
   // Bấm epic trong khối tóm tắt goal → mở epic, cuộn tới, tô sáng một lúc.
   function focusEpicRow(epicId: string) {
-    if (!filteredEpics.some((e) => e.id === epicId)) { toast.info("Epic này đang bị bộ lọc ẩn"); return; }
+    if (!filteredEpics.some((e) => e.id === epicId)) { toast.info(tr("epicNayDangBiBo")); return; }
     setCollapsedInFocus((prev) => { if (!prev.has(epicId)) return prev; const n = new Set(prev); n.delete(epicId); return n; });
     setFlashEpicId(epicId);
     window.clearTimeout(flashTimerRef.current);
@@ -798,12 +801,12 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
           await updateEpic(drag.id, drag.edge === "left" && drag.noEnd ? { startDate: startYmd } : { startDate: startYmd, endDate: endYmd });
         } else await updateWorkItem(drag.id, { deadline: endYmd });
         setPendingDates((prev) => (prev[drag.id]?.seq === seq ? { ...prev, [drag.id]: { ...prev[drag.id], saved: true } } : prev));
-        toast.success(drag.type === "epic" ? "Đã lưu ngày" : "Đã đổi hạn"); router.refresh();
+        toast.success(drag.type === "epic" ? tr("daLuuNgay") : tr("daDoiHan")); router.refresh();
       } catch (err) {
         // Lỗi → thanh về ngày cũ (chỉ khi chưa có lượt kéo mới hơn trên thanh này).
         setPendingDates((prev) => { if (prev[drag.id]?.seq !== seq) return prev; const next = { ...prev }; delete next[drag.id]; return next; });
-        if (drag.type === "epic" && drag.edge !== "move") toast.error(edgeSaveErrorMessage(drag.edge, actionErrorMessage(err, "Có lỗi xảy ra, vui lòng thử lại")));
-        else toast.error(actionErrorMessage(err, "Không đổi được hạn"));
+        if (drag.type === "epic" && drag.edge !== "move") toast.error(edgeSaveErrorMessage(drag.edge, actionErrorMessage(err, tr("coLoiXayRaVui"))));
+        else toast.error(actionErrorMessage(err, tr("khongDoiDuocHan")));
       }
     };
 
@@ -814,14 +817,14 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
   // Sprint assignment
   async function handleAssignSprint(workItemId: string, sprintId: string | null) {
     setSprintMenuId(null);
-    try { await moveToSprint(workItemId, sprintId); toast.success("Đã đổi sprint"); router.refresh(); }
-    catch (err) { toast.error(actionErrorMessage(err, "Không đổi được sprint")); }
+    try { await moveToSprint(workItemId, sprintId); toast.success(tr("daDoiSprint")); router.refresh(); }
+    catch (err) { toast.error(actionErrorMessage(err, tr("khongDoiDuocSprint"))); }
   }
 
   async function handleAssignPic(workItemId: string, userId: string | null) {
     setAssigneeMenuId(null);
-    try { await updateWorkItem(workItemId, { assigneeId: userId }); toast.success("Đã đổi phụ trách"); router.refresh(); }
-    catch (err) { toast.error(actionErrorMessage(err, "Không đổi được phụ trách")); }
+    try { await updateWorkItem(workItemId, { assigneeId: userId }); toast.success(tr("daDoiPhuTrach")); router.refresh(); }
+    catch (err) { toast.error(actionErrorMessage(err, tr("khongDoiDuocPhuTrach"))); }
   }
 
   // Avatar PIC bấm được → mở picker chọn/đổi người (dùng chung cho epic + story).
@@ -848,7 +851,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
           type="button"
           onClick={(e) => { e.stopPropagation(); const willOpen = !open; setAssigneeMenuId(willOpen ? workItemId : null); if (willOpen) { setPicSearch(""); setEpicMenuId(null); setSprintMenuId(null); } }}
           disabled={!editable}
-          title={!editable ? (assignee?.name ?? "Chưa gán phụ trách") : assignee ? `${assignee.name} — đổi phụ trách` : "Gán phụ trách"}
+          title={!editable ? (assignee?.name ?? tr("chuaGanPhuTrach")) : assignee ? tr("doiPhuTrach", { name: assignee.name }) : tr("ganPhuTrach")}
         >
           {assignee ? (
             <UserAvatar name={assignee.name} avatarUrl={assignee.avatarUrl} className={`flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-bold text-white ring-1 ring-white transition-transform hover:scale-110 ${avatarColor(assignee.name)}`} />
@@ -866,17 +869,17 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
                 value={picSearch}
                 onChange={(e) => setPicSearch(e.target.value)}
                 onClick={(e) => e.stopPropagation()}
-                placeholder="Tìm người…"
+                placeholder={tr("timNguoi")}
                 className="h-7 w-full rounded-md border border-slate-200 bg-slate-50/50 px-2 text-[12px] text-slate-700 outline-none transition-colors focus:border-blue-500 focus:bg-white"
               />
             </div>
             <div className="max-h-56 overflow-y-auto py-1">
               <button onClick={(e) => { e.stopPropagation(); handleAssignPic(workItemId, null); }} className="flex w-full items-center gap-2 px-3 py-1.5 text-[12px] text-slate-500 hover:bg-slate-50">
                 <span className="flex h-5 w-5 items-center justify-center rounded-full border border-dashed border-slate-300 text-slate-400"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg></span>
-                Bỏ gán
+                {tr("boGan")}
               </button>
               {filtered.length === 0 ? (
-                <p className="px-3 py-2 text-center text-[11px] text-slate-500">Không thấy ai</p>
+                <p className="px-3 py-2 text-center text-[11px] text-slate-500">{tr("khongThayAi")}</p>
               ) : (
                 filtered.map((m, i) => (
                   <Fragment key={m.id}>
@@ -937,9 +940,9 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
         if (matchingSprint) data.sprintId = matchingSprint.id;
         await updateWorkItem(itemId, data);
       }
-      toast.success(matchingSprint ? `Đã xếp vào ${matchingSprint.name}` : "Đã đặt lịch");
+      toast.success(matchingSprint ? tr("daXepVao", { name: matchingSprint.name }) : tr("daDatLich"));
       router.refresh();
-    } catch (err) { toast.error(actionErrorMessage(err, "Không đặt được lịch")); }
+    } catch (err) { toast.error(actionErrorMessage(err, tr("khongDatDuocLich"))); }
   }
 
   // Tuần (snap) tại vị trí chuột trên 1 vùng timeline của dòng.
@@ -1012,12 +1015,12 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
       `absolute top-0.5 bottom-0.5 w-0.5 -translate-x-1/2 rounded-full bg-slate-700 transition-opacity ${active ? "opacity-100" : "opacity-0 group-hover/bar:opacity-100"}`;
     // z-20: nằm TRÊN thân thanh (chữ % trong thân có z-10) → bắt được trọn 12px.
     const handleClass = "absolute top-0 z-20 h-full cursor-ew-resize";
-    const handleLabel = (edge: "left" | "right") => (type === "item" ? "Kéo để đổi hạn" : edge === "left" ? "Kéo để đổi ngày bắt đầu" : "Kéo để đổi ngày kết thúc");
+    const handleLabel = (edge: "left" | "right") => (type === "item" ? tr("keoDeDoiHan") : edge === "left" ? tr("keoDeDoiNgayBat") : tr("keoDeDoiNgayKet"));
 
     let dragLabel: ReactNode = null;
     if (isDragging) {
       const text = type === "item"
-        ? `Hạn ${fmtDateShort(dragDates.end)}`
+        ? tr("han", { value: fmtDateShort(dragDates.end) })
         : dragEdge === "left" || dragEdge === "right"
           ? edgeDragLabel(dragEdge, gridDayYmd(dragEdge === "left" ? dragDates.start : dragDates.end))
           : `${fmtDateShort(dragDates.start)} → ${fmtDateShort(dragDates.end)}`;
@@ -1053,7 +1056,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
 
         {/* Bar body — epic: kéo để dời cả thanh; việc: kéo để đổi hạn */}
         <div className={`${className} isolate ${!editable ? "cursor-default" : type === "item" ? "cursor-ew-resize" : "cursor-grab active:cursor-grabbing"} select-none ${isDragging ? "ring-2 ring-blue-400 opacity-90" : ""}`}
-          title={title ?? (type === "item" && editable ? "Kéo để đổi hạn" : undefined)}
+          title={title ?? (type === "item" && editable ? tr("keoDeDoiHan") : undefined)}
           onMouseDown={(ev) => onDragStart(ev, id, type, "move", s, e)}>
           {children}
         </div>
@@ -1083,13 +1086,13 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
         onMouseMove={(e) => { e.stopPropagation(); setHoverWeek(null); }} onClick={(e) => e.stopPropagation()}>
         <span
           role="img"
-          aria-label={over ? `Hạn ${fmtDateShort(day)} — ${overrunTitle(over)}` : `Hạn ${fmtDateShort(day)}`}
-          title={over ? `Hạn ${fmtDateShort(day)} — ${overrunTitle(over)}` : editable ? `Hạn ${fmtDateShort(day)} — kéo để đổi hạn` : `Hạn ${fmtDateShort(day)}`}
+          aria-label={over ? tr("han2", { value: fmtDateShort(day), value2: overrunTitle(over) }) : tr("han", { value: fmtDateShort(day) })}
+          title={over ? tr("han2", { value: fmtDateShort(day), value2: overrunTitle(over) }) : editable ? tr("hanKeoDeDoiHan", { value: fmtDateShort(day) }) : tr("han", { value: fmtDateShort(day) })}
           onMouseDown={(ev) => onDragStart(ev, itemId, "item", "move", deadline, deadline)}
           className={`-ml-1.5 h-3 w-3 shrink-0 rotate-45 rounded-[2px] ring-2 ring-white ${editable ? "cursor-grab active:cursor-grabbing" : ""} ${over ? "bg-red-500" : done ? "bg-green-500/70" : "bg-slate-500"} ${isDragging ? "ring-blue-400" : ""}`}
         />
         <span className={`pointer-events-none ml-1.5 whitespace-nowrap text-[10px] font-medium tabular-nums ${over ? "text-red-600" : "text-slate-500"}`}>
-          Hạn {day.getDate()}/{day.getMonth() + 1}
+          {tr("han3", { value: day.getDate(), value2: day.getMonth() + 1 })}
         </span>
       </div>
     );
@@ -1167,16 +1170,16 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
           <input type="checkbox" checked={isSelected}
             onClick={(e) => e.stopPropagation()}
             onChange={() => toggleSelect(item.id)}
-            aria-label={`Chọn ${item.title}`}
+            aria-label={tr("chon", { title: item.title })}
             className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer" />
           <WorkItemTypeIcon type={item.workItemType} size={14} />
-          {!planRef && item.taskNumber && leftW >= LEFT_W_SHOW_KEY && <button onClick={() => openItemPanel(item.id)} title="Mở side panel" className="text-[9px] font-mono text-slate-500 shrink-0 hover:text-blue-600">{spaceKey}-{item.taskNumber}</button>}
-          {focus && done && <CircleCheck size={13} strokeWidth={2.2} aria-label="Đã xong" className="shrink-0 text-green-600" />}
+          {!planRef && item.taskNumber && leftW >= LEFT_W_SHOW_KEY && <button onClick={() => openItemPanel(item.id)} title={tr("moSidePanel")} className="text-[9px] font-mono text-slate-500 shrink-0 hover:text-blue-600">{spaceKey}-{item.taskNumber}</button>}
+          {focus && done && <CircleCheck size={13} strokeWidth={2.2} aria-label={tr("daXong")} className="shrink-0 text-green-600" />}
           {planRef ? (
             // Việc PO đề xuất: hàng trên = mã + tên, hàng dưới = chip trạng thái + nút duyệt.
             <div className="min-w-0 flex-1">
               <div className="flex min-w-0 items-center gap-2">
-                {item.taskNumber && leftW >= LEFT_W_SHOW_KEY && <button onClick={() => openItemPanel(item.id)} title="Mở side panel" className="text-[9px] font-mono text-slate-500 shrink-0 hover:text-blue-600">{spaceKey}-{item.taskNumber}</button>}
+                {item.taskNumber && leftW >= LEFT_W_SHOW_KEY && <button onClick={() => openItemPanel(item.id)} title={tr("moSidePanel")} className="text-[9px] font-mono text-slate-500 shrink-0 hover:text-blue-600">{spaceKey}-{item.taskNumber}</button>}
                 <RiskFlagBadge item={item} />
                 <button onClick={() => openItemPanel(item.id)} className={`min-w-0 truncate text-left text-[12px] font-medium hover:text-blue-600 ${focus && done ? "text-slate-500" : "text-slate-700"}`}>{item.title}</button>
               </div>
@@ -1192,15 +1195,15 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
           <div className="relative shrink-0">
             <button onClick={() => { const willOpen = sprintMenuId !== item.id; setSprintMenuId(willOpen ? item.id : null); if (willOpen) { setAssigneeMenuId(null); setEpicMenuId(null); } }}
               disabled={!editable}
-              title={unscheduled && editable ? "Chưa có hạn và chưa vào sprint — bấm để chọn sprint" : undefined}
+              title={unscheduled && editable ? tr("chuaCoHanVaChua") : undefined}
               className={`max-w-[96px] truncate rounded px-1.5 py-0.5 text-[9px] font-semibold transition-colors ${sprint ? "bg-blue-50 text-blue-600 hover:bg-blue-100" : unscheduled ? "bg-slate-100 text-[10px] text-slate-600 hover:bg-slate-200" : "text-slate-500 hover:bg-slate-100"}`}>
-              {sprint?.name ?? (unscheduled ? "Chưa lên lịch" : "Sprint")}
+              {sprint?.name ?? (unscheduled ? tr("chuaLenLich") : tr("sprint"))}
             </button>
             {sprintMenuId === item.id && (
               <div className="absolute right-0 top-full z-50 mt-1 w-[140px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
                 <button onClick={() => handleAssignSprint(item.id, null)}
                   className={`flex w-full items-center px-3 py-1.5 text-[11px] ${!item.sprintId ? "bg-blue-50 text-blue-700 font-semibold" : "text-slate-500 hover:bg-slate-50"}`}>
-                  No sprint
+                  {tr("noSprint")}
                 </button>
                 {/* Chỉ sprint đang chạy + sắp tới (theo ngày bắt đầu); sprint đã xong chỉ hiện khi việc đang ở đó (owner 2026-11-18). */}
                 {pickableSprints(sprints, item.sprintId).map((sp) => (
@@ -1218,7 +1221,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
           <HoverCell id={item.id} />
           {bar ?? (editable && (
             <div className="absolute inset-0 flex items-center opacity-0 hover:opacity-100 transition-opacity">
-              <div className="mx-auto rounded bg-slate-200/60 px-3 py-0.5 text-[9px] text-slate-500">Bấm để đặt lịch</div>
+              <div className="mx-auto rounded bg-slate-200/60 px-3 py-0.5 text-[9px] text-slate-500">{tr("bamDeDatLich")}</div>
             </div>
           ))}
         </div>
@@ -1280,14 +1283,14 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
           {epicReorderPos === "below" && <div className="pointer-events-none absolute inset-x-0 -bottom-[1px] h-[3px] bg-violet-500 rounded-full z-10 shadow-[0_0_8px_rgba(139,92,246,0.5)]" />}
           {!epicReorderPos && dragOverEpicId === epic.id && <div className="pointer-events-none absolute inset-x-0 -bottom-[1px] h-[3px] bg-violet-500 rounded-full z-10 shadow-[0_0_8px_rgba(139,92,246,0.5)]" />}
           <div className={`group/epic relative sticky left-0 flex ${planRef ? "items-start" : "items-center"} gap-2.5 border-r border-slate-100 px-3 py-2 transition-colors ${isFlash ? "bg-amber-50 shadow-[inset_3px_0_0_0_var(--color-amber-500)]" : "bg-white"} ${epicMenuId === epic.id || assigneeMenuId === epic.id ? "z-40" : "z-30"}`}>
-            <button onClick={() => toggleEpic(epic.id)} className="shrink-0" aria-expanded={isExpanded} aria-label={isExpanded ? "Thu gọn epic" : "Mở epic"}>
+            <button onClick={() => toggleEpic(epic.id)} className="shrink-0" aria-expanded={isExpanded} aria-label={isExpanded ? tr("thuGonEpic") : tr("moEpic")}>
               <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={`text-slate-500 transition-transform ${isExpanded ? "rotate-90" : ""}`}><path d="M6 4L10 8L6 12" /></svg>
             </button>
             {/* Icon epic kiểu Jira: ô vuông tím + tia trắng */}
-            <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] bg-violet-500 ${focus && epicDone ? "opacity-60" : ""}`} title="Epic">
+            <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] bg-violet-500 ${focus && epicDone ? "opacity-60" : ""}`} title={tr("epic")}>
               <svg width="10" height="10" viewBox="0 0 24 24" fill="white" stroke="none"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" /></svg>
             </span>
-            {focus && epicDone && <CircleCheck size={13} strokeWidth={2.2} aria-label="Epic đã xong" className="shrink-0 text-green-600" />}
+            {focus && epicDone && <CircleCheck size={13} strokeWidth={2.2} aria-label={tr("epicDaXong")} className="shrink-0 text-green-600" />}
             {planRef ? (
               // Epic PO đề xuất: hàng trên = tên, hàng dưới = chip trạng thái + nút duyệt.
               <div className="min-w-0 flex-1">
@@ -1300,20 +1303,20 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
                 className={`min-w-0 flex-1 truncate text-left text-[13px] font-medium hover:text-violet-600 ${focus && epicDone ? "text-slate-500" : "text-slate-800"}`}>{epic.title}</button>
             )}
             {focus ? (
-              <span className="shrink-0 text-[12px] tabular-nums text-slate-500" title={`${childDone}/${epic.children.length} việc đã xong`}>{childDone}/{epic.children.length} việc</span>
+              <span className="shrink-0 text-[12px] tabular-nums text-slate-500" title={tr("viecDaXong", { childDone, length: epic.children.length })}>{tr("viec2", { childDone, length: epic.children.length })}</span>
             ) : (
-              <span className="shrink-0 text-[11px] tabular-nums text-slate-500" title={`${epicItems.length} items`}>{epicItems.length}</span>
+              <span className="shrink-0 text-[11px] tabular-nums text-slate-500" title={tr("items", { length: epicItems.length })}>{epicItems.length}</span>
             )}
             {renderPic(epic.id, epic.assignee)}
             {/* Nút +/… trong FLOW (hover đẩy nội dung qua trái, KHÔNG đè avatar PIC) */}
             <div className={`shrink-0 items-center gap-0.5 ${epicMenuId === epic.id ? "flex" : "hidden group-hover/epic:flex"}`}>
-              {canCreateItems && <button onClick={(e) => { e.stopPropagation(); startCreateChild(epic.id); }} title="Tạo sub"
+              {canCreateItems && <button onClick={(e) => { e.stopPropagation(); startCreateChild(epic.id); }} title={tr("taoSub")}
                 className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-500 transition-colors hover:bg-violet-50 hover:text-violet-600">
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
               </button>}
               <div className="relative shrink-0">
                 <button onClick={() => { const willOpen = epicMenuId !== epic.id; setEpicMenuId(willOpen ? epic.id : null); if (willOpen) { setAssigneeMenuId(null); setSprintMenuId(null); } }}
-                  aria-label="Thao tác epic" aria-expanded={epicMenuId === epic.id}
+                  aria-label={tr("thaoTacEpic")} aria-expanded={epicMenuId === epic.id}
                   className="flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-700">
                   <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.5" /><circle cx="8" cy="8" r="1.5" /><circle cx="13" cy="8" r="1.5" /></svg>
                 </button>
@@ -1321,18 +1324,18 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
                   <div className="absolute right-0 top-full z-50 mt-1 w-[140px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
                     {canCreateItems && <button onClick={() => { startCreateChild(epic.id); setEpicMenuId(null); }} className="flex w-full items-center gap-2 px-3 py-1.5 text-[12px] text-slate-700 hover:bg-slate-50">
                       <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-                      Tạo sub
+                      {tr("taoSub")}
                     </button>}
                     <button onClick={() => { openEpicPanel(epic.id); setEpicMenuId(null); }} className="flex w-full items-center gap-2 px-3 py-1.5 text-[12px] text-slate-700 hover:bg-slate-50">
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
-                      Edit epic
+                      {tr("editEpic")}
                     </button>
                     {canViewGoals && <TimelineGoalMenuItem onClick={() => { setGoalLinkEpic(epic); setEpicMenuId(null); }} />}
                     {projectId && canEditProject && (
                       <button onClick={() => { setEpicMenuId(null); requestUnlinkEpic({ id: epic.id, title: epic.title }); }}
                         className="flex w-full items-center gap-2 px-3 py-1.5 text-[12px] text-slate-700 hover:bg-slate-50">
                         <Unlink size={12} aria-hidden />
-                        Bỏ khỏi dự án
+                        {tr("boKhoiDuAn")}
                       </button>
                     )}
                     <WorkItemDeleteMenuItem workItemId={epic.id} size="sm" onPick={(info) => { setEpicMenuId(null); requestDeleteEpic(info); }} />
@@ -1347,7 +1350,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
               // Xem theo goal: epic chưa có ngày → KHÔNG vẽ thanh giả ở mép trái; gợi ý đặt lịch tại đầu goal.
               <span className="pointer-events-none absolute whitespace-nowrap rounded border border-dashed border-slate-300 bg-white/80 px-2 py-0.5 text-[11px] text-slate-500"
                 style={{ left: `calc(${undatedHintPct(epic)}% + 4px)` }}>
-                {editable ? "Chưa có ngày — bấm vào tuần để đặt lịch" : "Chưa có ngày"}
+                {editable ? tr("chuaCoNgayBamVao") : tr("chuaCoNgay")}
               </span>
             ) : (
               // Epic chưa có ngày bắt đầu: vẽ thanh 1 ngày tại ngày kết thúc — kéo mép trái chỉ ghi startDate, endDate giữ nguyên.
@@ -1357,7 +1360,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
                 children: (
                   <>
                     <div className={`absolute left-0 top-0 h-full w-full ${colors.bar} transition-transform`} style={{ transform: `scaleX(${progress / 100})`, transformOrigin: "left", opacity: 0.3 }} />
-                    <span className={`relative z-10 truncate px-2 text-[10px] font-semibold ${over ? "text-red-700" : colors.text}`}>{progress}%{over ? ` · vượt ${over} ngày` : ""}</span>
+                    <span className={`relative z-10 truncate px-2 text-[10px] font-semibold ${over ? "text-red-700" : colors.text}`}>{progress}%{over ? tr("vuotNgay", { over }) : ""}</span>
                   </>
                 ),
               })
@@ -1376,7 +1379,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
                   hàng 1 = tên + Tạo / ✕, hàng 2 = loại việc + Người phụ trách. */}
               <div className="sticky left-0 z-30 flex min-w-0 flex-col gap-1.5 border-r border-slate-100 bg-white py-1.5 pl-6 pr-3">
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <input autoFocus placeholder="What needs to be done?" value={newChildTitle} aria-label="Tên việc con"
+                  <input autoFocus placeholder={tr("whatNeedsToBeDone")} value={newChildTitle} aria-label={tr("tenViecCon")}
                     onChange={(e) => setNewChildTitle(e.target.value)}
                     onKeyDown={(e) => {
                       if (isSubmitEnter(e)) handleCreateChild(epic.id);
@@ -1384,8 +1387,8 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
                     }}
                     className="min-w-0 flex-1 rounded border border-blue-400 px-2 py-1 text-[12px] text-slate-700 outline-none" />
                   <button onClick={() => handleCreateChild(epic.id)} disabled={!newChildTitle.trim()}
-                    className="shrink-0 rounded-md bg-blue-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-blue-700 disabled:opacity-40">Tạo</button>
-                  <button onClick={() => { setCreatingChildEpicId(null); setNewChildTitle(""); }} aria-label="Huỷ tạo việc con"
+                    className="shrink-0 rounded-md bg-blue-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-blue-700 disabled:opacity-40">{tr("tao")}</button>
+                  <button onClick={() => { setCreatingChildEpicId(null); setNewChildTitle(""); }} aria-label={tr("huyTaoViecCon")}
                     className="shrink-0 rounded-md px-1 py-1 text-[11px] text-slate-500 hover:text-slate-700">✕</button>
                 </div>
                 {/* flex-wrap: cột trái hẹp (điện thoại) → ô Người phụ trách tự xuống hàng riêng, vẫn đọc được tên. */}
@@ -1404,7 +1407,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
               <button onClick={() => startCreateChild(epic.id)}
                 className="sticky left-0 z-30 flex items-center gap-1.5 border-r border-slate-100 bg-white px-3 py-1.5 pl-6 text-left text-[11px] font-medium text-slate-500 transition-colors hover:text-blue-600">
                 <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="shrink-0"><path d="M8 3v10M3 8h10" /></svg>
-                Tạo sub
+                {tr("taoSub")}
               </button>
               <div />
             </div>
@@ -1436,16 +1439,16 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
         <div key={`proj-${s.key}`} data-timeline-project-group={s.key}>
           <div className="sticky left-0 z-30 flex flex-wrap items-start gap-x-6 gap-y-2 border-b border-slate-200 bg-slate-50 px-3 py-2" style={{ width: viewportW ?? undefined }}>
             <div className="flex min-w-[200px] max-w-[320px] items-center gap-1.5">
-              <button type="button" onClick={toggle} aria-expanded={!collapsed} aria-label={collapsed ? "Mở các epic của dự án" : "Thu gọn các epic của dự án"}
+              <button type="button" onClick={toggle} aria-expanded={!collapsed} aria-label={collapsed ? tr("moCacEpicCuaDu") : tr("thuGonCacEpicCua")}
                 className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-200">
                 <ChevronDown size={15} aria-hidden className={collapsed ? "-rotate-90" : ""} />
               </button>
               {s.project ? (
                 <Link href={projectHref(spaceId ?? s.project.spaceId, s.project.id)} title={s.project.name} className="line-clamp-2 text-[13px] font-semibold text-slate-900 hover:text-blue-700">{s.project.name}</Link>
               ) : (
-                <span className="text-[13px] font-semibold text-slate-600">Chưa thuộc dự án</span>
+                <span className="text-[13px] font-semibold text-slate-600">{tr("chuaThuocDuAn")}</span>
               )}
-              <span className="shrink-0 text-[11px] tabular-nums text-slate-500">· {s.epics.length} epic</span>
+              <span className="shrink-0 text-[11px] tabular-nums text-slate-500">{tr("epic2", { length: s.epics.length })}</span>
             </div>
             {s.project && (
               <>
@@ -1465,12 +1468,12 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
       {/* Filters — Goal là điều khiển chính, đứng đầu */}
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/60 bg-white p-3 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
         {projectPicker && (
-          <CustomSelect variant="filter" label="Dự án" value={projectPicker.selectedId ?? "all"} onChange={setProjectParam} options={[{ value: "all", label: "Tất cả dự án" }, ...projectPicker.projects.map((p) => ({ value: p.id, label: p.name }))]} />
+          <CustomSelect variant="filter" label={tr("duAn")} value={projectPicker.selectedId ?? "all"} onChange={setProjectParam} options={[{ value: "all", label: tr("tatCaDuAn") }, ...projectPicker.projects.map((p) => ({ value: p.id, label: p.name }))]} />
         )}
         {canGroup && (
           <button type="button" onClick={toggleGroupByProject} aria-pressed={groupByProject} data-timeline-group-by-project
             className={`h-8 rounded-lg border px-3 text-[12px] font-medium transition-colors ${groupByProject ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
-            Nhóm theo dự án
+            {tr("nhomTheoDuAn")}
           </button>
         )}
         {canViewGoals && (hasGoals || focusOn) && (
@@ -1478,18 +1481,18 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
         )}
         <div className="relative min-w-[140px] max-w-[200px]">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" className="absolute left-2 top-1/2 -translate-y-1/2" aria-hidden><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-          <Input placeholder="Search timeline" aria-label="Tìm trên timeline" value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-7 text-[12px]" />
+          <Input placeholder={tr("searchTimeline")} aria-label={tr("timTrenTimeline")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-7 text-[12px]" />
         </div>
-        <CustomSelect variant="filter" label="Epic" value={epicFilter} onChange={setEpicFilter} options={[{ value: "all", label: "Tất cả epic" }, ...epics.map((e) => ({ value: e.id, label: e.title }))]} />
-        <CustomSelect variant="filter" label="PIC" value={assigneeFilter} onChange={setAssigneeFilter} options={[{ value: "all", label: "Tất cả mọi người" }, ...people.humans.map(assigneeFilterOption), { value: NO_ASSIGNEE, label: "Chưa giao" }, ...withAgentGroup(people.agents, assigneeFilterOption)]} />
-        <CustomSelect variant="filter" label={MANAGER_LABEL} value={managerFilter} onChange={setManagerFilter} options={[{ value: "all", label: "Tất cả mọi người" }, ...managerPeople.map(assigneeFilterOption), { value: NO_MANAGER, label: "Chưa chọn" }]} />
+        <CustomSelect variant="filter" label={tr("epic")} value={epicFilter} onChange={setEpicFilter} options={[{ value: "all", label: tr("tatCaEpic") }, ...epics.map((e) => ({ value: e.id, label: e.title }))]} />
+        <CustomSelect variant="filter" label="PIC" value={assigneeFilter} onChange={setAssigneeFilter} options={[{ value: "all", label: tr("tatCaMoiNguoi") }, ...people.humans.map(assigneeFilterOption), { value: NO_ASSIGNEE, label: tr("chuaGiao") }, ...withAgentGroup(people.agents, assigneeFilterOption)]} />
+        <CustomSelect variant="filter" label={tlWorkItem("MANAGER_LABEL")} value={managerFilter} onChange={setManagerFilter} options={[{ value: "all", label: tr("tatCaMoiNguoi") }, ...managerPeople.map(assigneeFilterOption), { value: NO_MANAGER, label: tr("chuaChon") }]} />
         {products.length > 0 && (
-          <CustomSelect variant="filter" label="Sản phẩm" value={productFilter} onChange={setProductFilter} options={[{ value: "all", label: "Tất cả sản phẩm" }, ...products.map((p) => ({ value: p.id, label: p.name }))]} />
+          <CustomSelect variant="filter" label={tr("sanPham")} value={productFilter} onChange={setProductFilter} options={[{ value: "all", label: tr("tatCaSanPham") }, ...products.map((p) => ({ value: p.id, label: p.name }))]} />
         )}
         {workItemTypes.some((w) => w.name !== "Subtask" && w.name !== "Epic") && (
-          <CustomSelect variant="filter" label="Loại CV" value={workTypeFilter} onChange={setWorkTypeFilter} options={[{ value: "all", label: "Tất cả loại" }, ...workItemTypes.filter((w) => w.name !== "Subtask" && w.name !== "Epic").map((w) => ({ value: w.id, label: w.name }))]} />
+          <CustomSelect variant="filter" label={tr("loaiCV")} value={workTypeFilter} onChange={setWorkTypeFilter} options={[{ value: "all", label: tr("tatCaLoai") }, ...workItemTypes.filter((w) => w.name !== "Subtask" && w.name !== "Epic").map((w) => ({ value: w.id, label: w.name }))]} />
         )}
-        <span className="ml-auto text-[12px] text-slate-500">{filteredEpics.length} epics · {filteredItems.length} items</span>
+        <span className="ml-auto text-[12px] text-slate-500">{tr("epicsItems", { length: filteredEpics.length, length2: filteredItems.length })}</span>
         <TimelineSettingsMenu
           showCompleted={showCompleted}
           onShowCompletedChange={setShowCompleted}
@@ -1520,7 +1523,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
         {/* Tay kéo đổi độ rộng cột "Work" — nằm NGOÀI vùng cuộn ngang nên luôn dính ở mép cột */}
         <div
           onMouseDown={onLeftResizeDown}
-          title="Kéo để đổi độ rộng cột Work"
+          title={tr("keoDeDoiDoRong")}
           className="group absolute top-0 bottom-0 z-40 w-3 -translate-x-1/2 cursor-col-resize"
           style={{ left: `${leftW}px` }}
         >
@@ -1571,7 +1574,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
                       onDragLeave={() => { if (dragOverEpicId === "__none__") setDragOverEpicId(null); }}
                       onDrop={(e) => { if (draggingItemId) { e.preventDefault(); handleReparent(draggingItemId, null); } }}
                       style={{ gridTemplateColumns: `${leftW}px 1fr` }}>
-                      <div className="sticky left-0 z-30 border-r border-slate-100 bg-white px-3 py-2 text-[11px] font-medium text-slate-500">Thả vào đây để bỏ khỏi epic</div>
+                      <div className="sticky left-0 z-30 border-r border-slate-100 bg-white px-3 py-2 text-[11px] font-medium text-slate-500">{tr("thaVaoDayDeBo")}</div>
                       <div />
                     </div>
                   )}
@@ -1580,7 +1583,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
               )}
 
               {!focus && filteredEpics.length === 0 && orphanItems.length === 0 && (
-                <div className="flex h-[200px] items-center justify-center text-[13px] text-slate-500">{nav.onlyInMonth ? `Không có epic / việc nào trong ${monthTitle(nav.month)}` : "No items with dates found"}</div>
+                <div className="flex h-[200px] items-center justify-center text-[13px] text-slate-500">{nav.onlyInMonth ? tr("khongCoEpicViecNao", { value: monthTitle(nav.month) }) : tr("noItemsWithDatesFound")}</div>
               )}
             </div>
 
@@ -1588,18 +1591,18 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
             {!canCreateItems ? null : creatingEpic ? (
               <div className="sticky left-0 z-30 flex items-center gap-2 border-t border-slate-200 bg-white px-3 py-2.5" style={{ width: viewportW ?? undefined }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8b5cf6" strokeWidth="2" strokeLinecap="round" className="shrink-0"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" /></svg>
-                <input autoFocus placeholder="Epic title..." value={newEpicTitle} onChange={(e) => setNewEpicTitle(e.target.value)}
+                <input autoFocus placeholder={tr("epicTitle")} value={newEpicTitle} onChange={(e) => setNewEpicTitle(e.target.value)}
                   onKeyDown={(e) => { if (isSubmitEnter(e)) handleCreateEpic(); if (e.key === "Escape") setCreatingEpic(false); }}
                   className="flex-1 h-8 rounded-md border border-slate-200 bg-white px-3 text-[13px] placeholder:text-slate-500 focus:border-violet-400 focus:outline-none" />
-                <button onClick={handleCreateEpic} disabled={!newEpicTitle.trim()} className="rounded-md bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-700 disabled:opacity-40">Create</button>
-                <button onClick={() => setCreatingEpic(false)} className="text-[11px] text-slate-500 hover:text-slate-700">Cancel</button>
+                <button onClick={handleCreateEpic} disabled={!newEpicTitle.trim()} className="rounded-md bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-700 disabled:opacity-40">{tr("create")}</button>
+                <button onClick={() => setCreatingEpic(false)} className="text-[11px] text-slate-500 hover:text-slate-700">{tr("cancel")}</button>
               </div>
             ) : (
               <button onClick={() => { setCreatingEpic(true); setNewEpicTitle(""); }} style={{ width: viewportW ?? undefined }}
                 className="sticky left-0 z-30 flex items-center gap-2 border-t border-dashed border-slate-200 bg-white px-3 py-2.5 text-[12px] font-medium text-slate-500 hover:text-violet-600 hover:bg-violet-50 transition-colors w-full">
                 <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-                Create Epic
-                {focus?.goal && <span className="font-normal text-slate-500">· gắn goal đang xem</span>}
+                {tr("createEpic")}
+                {focus?.goal && <span className="font-normal text-slate-500">{tr("ganGoalDangXem")}</span>}
               </button>
             )}
           </div>
@@ -1639,7 +1642,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
                   <div className="relative">
                     <button onClick={() => setEpicPickerOpen((p) => !p)} className="flex items-center gap-1.5 rounded px-1.5 py-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
-                      <span className="font-medium">Add parent</span>
+                      <span className="font-medium">{tr("addParent")}</span>
                     </button>
                     {epicPickerOpen && (
                       <>
@@ -1670,7 +1673,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
               </div>
             </div>
           );
-        })() : "Detail"}
+        })() : tr("detail")}
         width="w-full sm:w-[45vw] sm:min-w-[480px]">
         {panelLoading ? (
           <div className="p-5 space-y-4"><div className="h-6 w-2/3 animate-pulse rounded bg-slate-100" /><div className="h-32 animate-pulse rounded-lg bg-slate-100" /></div>
@@ -1687,18 +1690,18 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
       {/* Thanh hàng loạt nổi (không đẩy lưới khi tick / kéo): điện thoại nằm TRÊN thanh điều hướng dưới (mobile-nav ~56px). */}
       {selectedItemIds.size > 0 && !draggingItemId && !panelOpen && (
         <div className="pointer-events-none fixed inset-x-0 bottom-[76px] z-50 flex justify-center px-3 md:bottom-6">
-          <div role="toolbar" aria-label="Thao tác với các việc đã chọn" data-timeline-bulk-bar
+          <div role="toolbar" aria-label={tr("thaoTacVoiCacViec")} data-timeline-bulk-bar
             className="pointer-events-auto flex max-w-full flex-wrap items-center gap-2 rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 shadow-[0_4px_16px_-4px_color-mix(in_oklab,var(--brand-500)_35%,transparent)]">
-            <span className="text-[12px] font-semibold text-blue-700">Đã chọn {selectedItemIds.size} việc</span>
+            <span className="text-[12px] font-semibold text-blue-700">{tr("daChonViec", { size: selectedItemIds.size })}</span>
             {canDeleteItems && (
               <button type="button" disabled={bulkDeleting} onClick={() => requestBulkDelete(Array.from(selectedItemIds))}
                 className="min-h-[32px] rounded-md bg-red-600 px-3 text-[12px] font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60">
-                {bulkDeleting ? "Đang xoá…" : "Xoá"}
+                {bulkDeleting ? tr("dangXoa") : tr("xoa")}
               </button>
             )}
             <button type="button" disabled={bulkDeleting} onClick={() => setSelectedItemIds(new Set())}
               className="min-h-[32px] rounded-md border border-slate-200 bg-white px-3 text-[12px] font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60">
-              Bỏ chọn
+              {tr("boChon")}
             </button>
           </div>
         </div>

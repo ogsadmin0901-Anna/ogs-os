@@ -23,6 +23,8 @@ import {
   DEFAULT_DESKTOP_NOTIFY_SETTINGS,
   type DesktopNotifySettings,
 } from "@/lib/desktop-notify-rules";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 /** Browser permission for OS notifications; "unsupported" on the server render and where the API is missing. */
 export function useDesktopPermission(): DesktopPermission {
@@ -53,43 +55,44 @@ export function useDesktopNotifySettings(
  * when granted, and tell the user what happened.
  */
 export function useEnableDesktopNotify(userId: string | null): () => Promise<DesktopPermission> {
+  const t = useTranslations("hooks.useDesktopNotify");
   const [, update] = useDesktopNotifySettings(userId);
   return useCallback(async () => {
     const result = await requestDesktopPermission();
     if (result === "granted") {
       update({ enabled: true });
-      toast.success("Đã bật thông báo trên máy");
+      toast.success(t("daBatThongBaoTren"));
     } else if (result === "denied") {
       // Đã chặn thì trang web không được tự mở lại (chính sách trình duyệt) — chỉ ra đúng chỗ bấm.
-      toast.error("Trình duyệt đang chặn thông báo của trang này", {
-        description: "Bấm biểu tượng ổ khoá bên trái thanh địa chỉ → Thông báo → Cho phép, rồi tải lại trang.",
+      toast.error(t("trinhDuyetDangChanThong"), {
+        description: t("bamBieuTuongOKhoa"),
         duration: 15000,
       });
     } else if (result === "default") {
       // Chrome "chế độ yên lặng" tự ẩn hộp hỏi quyền → chỉ còn biểu tượng chuông gạch chéo trên thanh địa chỉ.
-      toast.warning("Trình duyệt đã ẩn hộp hỏi quyền", {
-        description: "Bấm biểu tượng chuông/ổ khoá trên thanh địa chỉ → Cho phép thông báo.",
+      toast.warning(t("trinhDuyetDaAnHop"), {
+        description: t("bamBieuTuongChuongO"),
         duration: 15000,
       });
     } else if (result === "unsupported") {
-      toast.error("Trình duyệt này không hỗ trợ thông báo trên máy");
+      toast.error(t("trinhDuyetNayKhongHo"));
     }
     return result;
-  }, [update]);
+  }, [t, update]);
 }
 
 /** "Gửi thử": a sample popup from this tab (user gesture → the ping may play). `title` = tên app đang hiển thị (useBranding). */
-export function sendTestDesktopNotification(settings: DesktopNotifySettings, title: string = APP_NAME): boolean {
+export function sendTestDesktopNotification(t: Translate, settings: DesktopNotifySettings, title: string = APP_NAME): boolean {
   const shown = showDesktopNotification({
     title,
-    body: "Thông báo thử — tin nhắn mới sẽ hiện như thế này.",
+    body: t("thongBaoThuTinNhan"),
     icon: APP_NOTIFY_ICON,
     tag: "arena-test",
     renotify: true,
     silent: true,
   });
   if (!shown) {
-    toast.error("Không hiện được thông báo thử — trình duyệt đang chặn hoặc không hỗ trợ");
+    toast.error(t("khongHienDuocThongBao"));
     return false;
   }
   if (settings.sound) playNotifySound();
@@ -103,14 +106,14 @@ export function sendTestDesktopNotification(settings: DesktopNotifySettings, tit
     return true;
   };
   const timer = window.setTimeout(() => {
-    if (settle()) toast.warning("Trình duyệt đã gửi nhưng không thấy popup hiện ra", osHelpToast());
+    if (settle()) toast.warning(t("trinhDuyetDaGuiNhung"), osHelpToast(t));
   }, OS_SHOW_TIMEOUT_MS);
   shown.addEventListener("show", () => {
     // "show" chỉ nghĩa là trình duyệt đã chuyển cho hệ điều hành — máy vẫn có thể giấu popup.
-    if (settle()) toast.success("Đã gửi thông báo thử ra máy", { ...osHelpToast(), description: "Không thấy popup ở góc màn hình? " + osNotificationHint() });
+    if (settle()) toast.success(t("daGuiThongBaoThu"), { ...osHelpToast(t), description: t("khongThayPopupOGoc") + osNotificationHint() });
   });
   shown.addEventListener("error", () => {
-    if (settle()) toast.error("Hệ điều hành từ chối hiện thông báo", osHelpToast());
+    if (settle()) toast.error(t("heDieuHanhTuChoi"), osHelpToast(t));
   });
   return true;
 }
@@ -119,10 +122,10 @@ export function sendTestDesktopNotification(settings: DesktopNotifySettings, tit
 const OS_SHOW_TIMEOUT_MS = 4000;
 
 /** Toast kèm các bước bật ở cấp hệ điều hành + nút mở thẳng Cài đặt Thông báo của máy. */
-function osHelpToast(): { description: string; duration: number; action?: { label: string; onClick: () => void } } {
+function osHelpToast(t: Translate): { description: string; duration: number; action?: { label: string; onClick: () => void } } {
   const base = { description: osNotificationHint(), duration: 15000 };
   if (!osNotificationSettingsUrl()) return base;
-  return { ...base, action: { label: "Mở Cài đặt", onClick: () => void openOsNotificationSettings() } };
+  return { ...base, action: { label: t("moCaiDat"), onClick: () => void openOsNotificationSettings() } };
 }
 
 /** The "turn on notifications" banner was put off ("Để sau") within the last 7 days. Server render: snoozed (hidden). */

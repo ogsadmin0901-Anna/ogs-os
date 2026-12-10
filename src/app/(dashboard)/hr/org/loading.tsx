@@ -1,6 +1,8 @@
+import { useTranslations } from "next-intl";
 export default function Loading() {
+  const t = useTranslations("app.dashboard.hr.org.loading");
   return (
-    <div className="space-y-5" aria-busy="true" aria-label="Đang tải sơ đồ tổ chức">
+    <div className="space-y-5" aria-busy="true" aria-label={t("dangTaiSoDoTo")}>
       <div className="space-y-2">
         <div className="h-7 w-32 animate-pulse rounded bg-slate-200" />
         <div className="h-4 w-72 animate-pulse rounded bg-slate-100" />

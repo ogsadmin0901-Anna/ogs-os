@@ -5,6 +5,7 @@ import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { CalendarPopover } from "@/components/spaces/calendar/calendar-popover";
 import { monthKey, monthParts, monthTitle, shiftMonth, type MonthKey } from "@/lib/timeline-month";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Nút tiêu đề tháng trên thanh điều hướng Timeline ("Tháng 10/2026 ▾") → popup chọn tháng: ‹ năm › + lưới 12 tháng.
 // Tháng đang xem = nền xanh đậm, tháng hiện tại = viền xanh, tháng có kế hoạch (thanh epic / việc đi qua) = chấm nhỏ.
@@ -28,6 +29,7 @@ interface TimelineMonthPickerProps {
 }
 
 export function TimelineMonthPicker({ month, currentMonth, busyMonths, onPick }: TimelineMonthPickerProps) {
+  const t = useTranslations("components.spaces.timelineMonthPicker");
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -39,7 +41,7 @@ export function TimelineMonthPicker({ month, currentMonth, busyMonths, onPick }:
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="Chọn tháng"
+        title={t("chonThang")}
         className={cn(
           "inline-flex h-8 min-w-0 items-center gap-1 rounded-md pl-2 pr-1.5 text-[15px] font-semibold tabular-nums text-slate-900 transition-colors hover:bg-slate-100 active:bg-slate-200",
           open && "bg-slate-100",
@@ -50,7 +52,7 @@ export function TimelineMonthPicker({ month, currentMonth, busyMonths, onPick }:
         <ChevronDown size={16} aria-hidden className={cn("shrink-0 text-slate-500 transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <CalendarPopover anchorRef={buttonRef} label="Chọn tháng" initialFocus="button[data-month][tabindex='0']" onClose={close} className="w-[256px] p-3">
+        <CalendarPopover anchorRef={buttonRef} label={t("chonThang")} initialFocus="button[data-month][tabindex='0']" onClose={close} className="w-[256px] p-3">
           <MonthGrid
             month={month}
             currentMonth={currentMonth}
@@ -73,6 +75,7 @@ function monthClass(key: MonthKey, month: MonthKey, currentMonth: MonthKey): str
 }
 
 function MonthGrid({ month, currentMonth, busyMonths, onPick }: TimelineMonthPickerProps) {
+  const t = useTranslations("components.spaces.timelineMonthPicker");
   const [focusKey, setFocusKey] = useState(month);
   const year = monthParts(focusKey).year;
   const gridRef = useRef<HTMLDivElement>(null);
@@ -98,19 +101,19 @@ function MonthGrid({ month, currentMonth, busyMonths, onPick }: TimelineMonthPic
   };
 
   return (
-    <section aria-label="Chọn tháng" className="select-none">
+    <section aria-label={t("chonThang")} className="select-none">
       <div className="flex items-center gap-1">
-        <button type="button" onClick={() => moveFocus(shiftMonth(focusKey, -12), false)} aria-label="Năm trước" className={YEAR_BTN}>
+        <button type="button" onClick={() => moveFocus(shiftMonth(focusKey, -12), false)} aria-label={t("namTruoc")} className={YEAR_BTN}>
           <ChevronLeft size={16} aria-hidden />
         </button>
         <p aria-live="polite" className="flex-1 text-center text-[13px] font-semibold tabular-nums text-slate-800">
-          Năm {year}
+          {t("nam", { year })}
         </p>
-        <button type="button" onClick={() => moveFocus(shiftMonth(focusKey, 12), false)} aria-label="Năm sau" className={YEAR_BTN}>
+        <button type="button" onClick={() => moveFocus(shiftMonth(focusKey, 12), false)} aria-label={t("namSau")} className={YEAR_BTN}>
           <ChevronRight size={16} aria-hidden />
         </button>
       </div>
-      <div ref={gridRef} role="group" aria-label={`Các tháng năm ${year}`} onKeyDown={onKeyDown} className="mt-2 grid grid-cols-3 gap-1">
+      <div ref={gridRef} role="group" aria-label={t("cacThangNam", { year })} onKeyDown={onKeyDown} className="mt-2 grid grid-cols-3 gap-1">
         {Array.from({ length: 12 }, (_, i) => {
           const key = monthKey(year, i + 1);
           const busy = busyMonths.has(key);
@@ -121,12 +124,12 @@ function MonthGrid({ month, currentMonth, busyMonths, onPick }: TimelineMonthPic
               data-month={key}
               tabIndex={key === focusKey ? 0 : -1}
               onClick={() => onPick(key)}
-              aria-label={`${monthTitle(key)}${busy ? ", có kế hoạch" : ""}`}
+              aria-label={`${monthTitle(key)}${busy ? t("coKeHoach") : ""}`}
               aria-pressed={key === month}
               aria-current={key === currentMonth ? "date" : undefined}
               className={cn("relative flex h-9 items-center justify-center rounded-md text-[12px] transition-colors", monthClass(key, month, currentMonth), FOCUS_RING)}
             >
-              Tháng {i + 1}
+              {t("thang", { value: i + 1 })}
               {busy && (
                 <span aria-hidden className={cn("absolute bottom-1 h-1 w-1 rounded-full", key === month ? "bg-white" : "bg-blue-600")} />
               )}
@@ -136,7 +139,7 @@ function MonthGrid({ month, currentMonth, busyMonths, onPick }: TimelineMonthPic
       </div>
       <p className="mt-2 flex items-center gap-1.5 text-[12px] text-slate-500">
         <span aria-hidden className="h-1 w-1 shrink-0 rounded-full bg-blue-600" />
-        Tháng có epic / việc trên timeline
+        {t("thangCoEpicViecTren")}
       </p>
     </section>
   );

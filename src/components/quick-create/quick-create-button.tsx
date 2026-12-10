@@ -40,7 +40,6 @@ import {
 } from "@/lib/quick-create/quick-create-model";
 import {
   EMPTY_QUICK_CREATE_MENU,
-  QUICK_CREATE_MENU_LABEL,
   quickCreateContextFromPath,
   quickCreateContextKey,
   quickCreateMenuMode,
@@ -57,6 +56,8 @@ import {
   quickCreateExtraBlocked,
   type QuickCreateExtra,
 } from "@/components/quick-create/quick-create-extra-fields";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Máy tính / tablet: nút "+ Tạo nhanh" trên thanh trên. Điện thoại (< 768px — OGS-74 / UX-05): nút tròn nổi 56px góc phải dưới, nằm
 // ngay trên thanh đáy (chừa safe-area iPhone); vùng nội dung có lề đáy (MainContent) để nút không đè nội dung cuối trang.
@@ -69,15 +70,15 @@ const BUTTON_CLASS = cn(
 const INPUT =
   "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100";
 const LABEL = "mb-1.5 block text-[13px] font-semibold text-slate-900";
-const EMPTY_SPACES = "Bạn chưa ở space nào tạo được US / Task";
+const EMPTY_SPACES = (tr: Translate) => (tr("banChuaOSpaceNao"));
 const NO_PROJECT = "";
 
 const KIND_ICON: Record<QuickCreateMenuKind, typeof Building2> = { customer: Building2, deal: Handshake, task: ListTodo };
-const KIND_HINT: Record<QuickCreateMenuKind, string> = {
-  customer: "Thêm khách hàng mới",
-  deal: "Cơ hội bán với khách",
-  task: "User Story / Task",
-};
+const KIND_HINT = (tr: Translate): Record<QuickCreateMenuKind, string> => ({
+  customer: tr("themKhachHangMoi"),
+  deal: tr("coHoiBanVoiKhach"),
+  task: tr("yeuCauNguoiDungViec"),
+});
 
 /** Menu theo ngữ cảnh trang: trang thường dùng menu của layout; hồ sơ khách / dự án hỏi lại server (quyền + điền sẵn). */
 function useQuickCreateMenu(initialMenu: QuickCreateMenu | null) {
@@ -104,6 +105,8 @@ function useQuickCreateMenu(initialMenu: QuickCreateMenu | null) {
 }
 
 export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickCreateMenu | null }) {
+  const tlQuickCreateKind = useTranslations("common.quickCreateKind");
+  const tr = useTranslations("components.quickCreate.quickCreateButton");
   const { ctx, menu } = useQuickCreateMenu(initialMenu);
   // 09 Chat trên điện thoại: ô soạn tin nằm sát đáy → không hiện nút tròn nổi (đè nút Gửi); tạo nhanh vẫn có ở trang khác.
   const onChat = /^\/chat(\/|$)/.test(usePathname());
@@ -118,12 +121,12 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
   const { openItem, element: editPanel } = useRoadmapPanel();
   const onCreated = useCallback(
     (created: QuickCreateResult) => {
-      toast.success(`Đã tạo ${created.code}`, {
+      toast.success(tr("daTao", { code: created.code }), {
         duration: 10_000,
-        action: { label: "Mở việc", onClick: () => void openItem(created.id) },
+        action: { label: tr("moViec"), onClick: () => void openItem(created.id) },
       });
     },
-    [openItem],
+    [openItem, tr],
   );
 
   // Bấm ra ngoài / Esc → đóng menu.
@@ -178,22 +181,22 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
           <button
             type="button"
             onClick={() => (mode === "direct" ? pick(menu.kinds[0]) : setMenuOpen((v) => !v))}
-            title={mode === "direct" ? `Tạo ${QUICK_CREATE_MENU_LABEL[menu.kinds[0]]}` : "Tạo nhanh khách, deal hoặc task"}
+            title={mode === "direct" ? tr("tao", { value: tlQuickCreateKind(menu.kinds[0]) }) : tr("taoNhanhKhachDealHoac")}
             aria-haspopup={mode === "direct" ? "dialog" : "menu"}
             aria-expanded={mode === "menu" ? menuOpen : undefined}
             aria-controls={mode === "menu" && menuOpen ? menuId : undefined}
-            aria-label="Tạo nhanh"
+            aria-label={tr("taoNhanh")}
             className={cn(BUTTON_CLASS, onChat && "max-md:hidden")}
           >
             <Plus className="size-6 md:size-4" aria-hidden />
-            <span className="hidden md:inline">Tạo nhanh</span>
+            <span className="hidden md:inline">{tr("taoNhanh")}</span>
             {mode === "menu" && <ChevronDown className="hidden size-3.5 opacity-80 md:block" aria-hidden />}
           </button>
           {mode === "menu" && menuOpen && (
             <div
               id={menuId}
               role="menu"
-              aria-label="Tạo nhanh"
+              aria-label={tr("taoNhanh")}
               onKeyDown={onMenuKey}
               className={cn(
                 "z-50 w-60 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-[0_12px_40px_-8px_rgba(0,0,0,0.18)]",
@@ -214,8 +217,8 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
                   >
                     <Icon size={16} className="shrink-0 text-[#1E3A2B]" aria-hidden />
                     <span className="min-w-0">
-                      <span className="block text-[14px] font-semibold text-slate-900 md:text-[13px]">{QUICK_CREATE_MENU_LABEL[kind]}</span>
-                      <span className="block truncate text-[12px] text-slate-600 md:text-[11px]">{KIND_HINT[kind]}</span>
+                      <span className="block text-[14px] font-semibold text-slate-900 md:text-[13px]">{tlQuickCreateKind(kind)}</span>
+                      <span className="block truncate text-[12px] text-slate-600 md:text-[11px]">{KIND_HINT(tr)[kind]}</span>
                     </span>
                   </button>
                 );
@@ -256,6 +259,7 @@ export function QuickCreateDialog({
   onCreated: (created: QuickCreateResult) => void;
   project?: QuickCreateMenu["project"];
 }) {
+  const tr = useTranslations("components.quickCreate.quickCreateButton");
   const router = useRouter();
   const pathname = usePathname();
   const titleId = useId();
@@ -301,7 +305,7 @@ export function QuickCreateDialog({
         setTypeId(initialQuickCreateTypeId(list.find((s) => s.id === initial)));
       })
       .catch((err: unknown) => {
-        if (alive) setSpacesState({ status: "error", message: actionErrorMessage(err, "Không tải được danh sách space — đóng hộp và thử lại") });
+        if (alive) setSpacesState({ status: "error", message: actionErrorMessage(err, tr("khongTaiDuocDanhSach")) });
       });
     return () => {
       alive = false;
@@ -321,11 +325,11 @@ export function QuickCreateDialog({
         setEpicsState({ status: "ready", epics });
         if (epics.length === 1) setEpicId(epics[0].id);
       })
-      .catch((err: unknown) => alive && setEpicsState({ status: "error", message: actionErrorMessage(err, "Không tải được nhóm việc của dự án") }));
+      .catch((err: unknown) => alive && setEpicsState({ status: "error", message: actionErrorMessage(err, tr("khongTaiDuocNhomViec")) }));
     return () => {
       alive = false;
     };
-  }, [project]);
+  }, [project, tr]);
 
   const onProjectChange = (next: string) => {
     setProjectId(next);
@@ -372,14 +376,14 @@ export function QuickCreateDialog({
   const options = optionsState?.spaceId === spaceId ? optionsState : null;
   const optionsReady = options?.status === "ready";
   const assigneeOptions = useMemo(
-    () => [{ value: "", label: "Chưa giao", leading: <EmptyOptionAvatar /> }, ...personOptions(options?.members ?? [])],
-    [options],
+    () => [{ value: "", label: tr("chuaGiao"), leading: <EmptyOptionAvatar /> }, ...personOptions(options?.members ?? [])],
+    [options?.members, tr],
   );
   const sprintOptions = useMemo(
-    () => [{ value: "", label: "Chưa xếp sprint (Backlog)" }, ...(options?.sprints ?? []).map((sp) => ({ value: sp.id, label: sp.label }))],
-    [options],
+    () => [{ value: "", label: tr("chuaXepSprintBacklog") }, ...(options?.sprints ?? []).map((sp) => ({ value: sp.id, label: sp.label }))],
+    [options?.sprints, tr],
   );
-  const pendingPlaceholder = (ready: string) => (!spaceId ? "Chọn space trước" : options?.status === "loading" ? "Đang tải…" : ready);
+  const pendingPlaceholder = (ready: string) => (!spaceId ? tr("chonSpaceTruoc") : options?.status === "loading" ? tr("dangTai") : ready);
   const canSubmit = canSubmitQuickCreate({ spaceId, typeId, title, saving }) && (!inProject || !!epicId) && !quickCreateExtraBlocked(extra);
   const epicList = epicsState?.status === "ready" ? epicsState.epics : [];
 
@@ -417,7 +421,7 @@ export function QuickCreateDialog({
       onClose();
     } catch (err) {
       // Giữ nguyên dữ liệu đã nhập để sửa rồi bấm lại.
-      setError(actionErrorMessage(err, "Chưa tạo được việc — thử lại"));
+      setError(actionErrorMessage(err, tr("chuaTaoDuocViecThu")));
       setSaving(false);
     }
   };
@@ -436,13 +440,13 @@ export function QuickCreateDialog({
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
           <h2 id={titleId} className="text-[16px] font-semibold text-slate-900">
-            Tạo việc
+            {tr("taoViec")}
           </h2>
           <button
             type="button"
             onClick={onClose}
             disabled={saving}
-            aria-label="Đóng"
+            aria-label={tr("dong")}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50"
           >
             <X size={16} aria-hidden />
@@ -451,28 +455,28 @@ export function QuickCreateDialog({
 
         {spacesState.status === "loading" ? (
           <p className="flex items-center gap-2 px-5 py-8 text-[13px] text-slate-500">
-            <LoaderCircle size={14} className="animate-spin" aria-hidden /> Đang tải danh sách space…
+            <LoaderCircle size={14} className="animate-spin" aria-hidden /> {tr("dangTaiDanhSachSpace")}
           </p>
         ) : spacesState.status === "error" ? (
           <p role="alert" className="px-5 py-8 text-[13px] text-red-700">
             {spacesState.message}
           </p>
         ) : spaces.length === 0 ? (
-          <p className="px-5 py-8 text-[13px] text-slate-600">{EMPTY_SPACES}</p>
+          <p className="px-5 py-8 text-[13px] text-slate-600">{EMPTY_SPACES(tr)}</p>
         ) : (
           <form id={`${titleId}-form`} onSubmit={submit} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
             {project && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="min-w-0">
                   <span id={projectLabelId} className={LABEL}>
-                    Dự án
+                    {tr("duAn")}
                   </span>
                   <CustomSelect
                     value={projectId}
                     onChange={onProjectChange}
                     options={[
                       { value: project.id, label: project.name },
-                      { value: NO_PROJECT, label: "Không gắn dự án" },
+                      { value: NO_PROJECT, label: tr("khongGanDuAn") },
                     ]}
                     aria-labelledby={projectLabelId}
                     disabled={saving}
@@ -481,20 +485,20 @@ export function QuickCreateDialog({
                 {inProject && (
                   <div className="min-w-0">
                     <span id={epicLabelId} className={LABEL}>
-                      Nhóm việc (Epic) <span className="text-red-600">*</span>
+                      {tr("nhomViecEpic")} <span className="text-red-600">*</span>
                     </span>
                     <CustomSelect
                       value={epicId}
                       onChange={setEpicId}
                       options={epicList.map((ep) => ({ value: ep.id, label: ep.label }))}
-                      placeholder={epicsState?.status === "loading" ? "Đang tải…" : "Chọn nhóm việc"}
+                      placeholder={epicsState?.status === "loading" ? tr("dangTai") : tr("chonNhomViec")}
                       aria-labelledby={epicLabelId}
                       alwaysSearchable
-                      emptyText="Không có nhóm việc nào khớp"
+                      emptyText={tr("khongCoNhomViecNao")}
                       disabled={saving || epicsState?.status !== "ready" || epicList.length === 0}
                     />
                     {epicsState?.status === "ready" && epicList.length === 0 && (
-                      <p className="mt-1 text-[12px] text-amber-700">Dự án chưa có nhóm việc (Epic) — thêm ở trang dự án, hoặc chọn &quot;Không gắn dự án&quot;.</p>
+                      <p className="mt-1 text-[12px] text-amber-700">{tr("duAnChuaCoNhom")}</p>
                     )}
                     {epicsState?.status === "error" && <p className="mt-1 text-[12px] text-red-700">{epicsState.message}</p>}
                   </div>
@@ -504,22 +508,22 @@ export function QuickCreateDialog({
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="min-w-0">
                 <span id={spaceLabelId} className={LABEL}>
-                  Space <span className="text-red-600">*</span>
+                  {tr("space")} <span className="text-red-600">*</span>
                 </span>
                 <CustomSelect
                   value={spaceId}
                   onChange={onSpaceChange}
                   options={spaces.map((s) => ({ value: s.id, label: `${s.name} (${s.key})` }))}
-                  placeholder="Chọn space"
+                  placeholder={tr("chonSpace")}
                   aria-labelledby={spaceLabelId}
-                  emptyText="Không có space nào khớp"
+                  emptyText={tr("khongCoSpaceNaoKhop")}
                   // Đang gắn dự án → space theo dự án (bỏ gắn để chọn space khác).
                   disabled={saving || inProject}
                 />
               </div>
               <div className="min-w-0">
                 <span id={typeLabelId} className={LABEL}>
-                  Loại <span className="text-red-600">*</span>
+                  {tr("loai")} <span className="text-red-600">*</span>
                 </span>
                 <div role="radiogroup" aria-labelledby={typeLabelId} className="flex h-10 gap-2">
                   {(space?.types ?? []).map((t) => (
@@ -538,14 +542,14 @@ export function QuickCreateDialog({
                       {t.label}
                     </button>
                   ))}
-                  {!space && <p className="self-center text-[13px] text-slate-500">Chọn space trước</p>}
+                  {!space && <p className="self-center text-[13px] text-slate-500">{tr("chonSpaceTruoc")}</p>}
                 </div>
               </div>
             </div>
 
             <div>
               <label htmlFor={nameId} className={LABEL}>
-                Tên <span className="text-red-600">*</span>
+                {tr("ten")} <span className="text-red-600">*</span>
               </label>
               <input
                 id={nameId}
@@ -554,52 +558,52 @@ export function QuickCreateDialog({
                 maxLength={WORK_ITEM_TITLE_MAX}
                 required
                 autoFocus
-                placeholder="Tên việc cần làm"
+                placeholder={tr("tenViecCanLam")}
                 className={INPUT}
                 autoComplete="off"
               />
             </div>
 
             <div>
-              <span className={LABEL}>Mô tả</span>
+              <span className={LABEL}>{tr("moTa")}</span>
               {/* Việc chưa có nên chưa dán / tải ảnh được — editor tự nhắc tạo việc trước (upload = null). */}
-              <RichTextEditor value={description} onChange={setDescription} placeholder="Mô tả việc cần làm…" upload={null} />
+              <RichTextEditor value={description} onChange={setDescription} placeholder={tr("moTaViecCanLam")} upload={null} />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="min-w-0">
                 <span id={assigneeLabelId} className={LABEL}>
-                  Người làm
+                  {tr("nguoiLam")}
                 </span>
                 <CustomSelect
                   value={assigneeId}
                   onChange={setAssigneeId}
                   options={assigneeOptions}
-                  placeholder={pendingPlaceholder("Chưa giao")}
+                  placeholder={pendingPlaceholder(tr("chuaGiao"))}
                   aria-labelledby={assigneeLabelId}
                   alwaysSearchable
-                  emptyText="Không có ai khớp"
+                  emptyText={tr("khongCoAiKhop")}
                   disabled={!spaceId || saving || !optionsReady}
                 />
               </div>
               <div className="min-w-0">
                 <span id={sprintLabelId} className={LABEL}>
-                  Sprint
+                  {tr("sprint")}
                 </span>
                 <CustomSelect
                   value={sprintId}
                   onChange={setSprintId}
                   options={sprintOptions}
-                  placeholder={pendingPlaceholder("Chưa xếp sprint (Backlog)")}
+                  placeholder={pendingPlaceholder(tr("chuaXepSprintBacklog"))}
                   aria-labelledby={sprintLabelId}
                   alwaysSearchable
-                  emptyText="Không có sprint nào khớp"
+                  emptyText={tr("khongCoSprintNaoKhop")}
                   disabled={!spaceId || saving || !optionsReady}
                 />
               </div>
               <div className="min-w-0">
                 <label htmlFor={startDateId} className={LABEL}>
-                  Ngày làm
+                  {tr("ngayLam")}
                 </label>
                 <input
                   id={startDateId}
@@ -613,7 +617,7 @@ export function QuickCreateDialog({
             </div>
             {options?.status === "error" && (
               <p className="-mt-2 text-[12px] text-red-700">
-                Không tải được danh sách người làm / sprint — vẫn tạo được, chọn sau ở màn chi tiết.
+                {tr("khongTaiDuocDanhSach2")}
               </p>
             )}
 
@@ -624,7 +628,7 @@ export function QuickCreateDialog({
                 aria-expanded={showExtra}
                 className="flex w-full items-center justify-between px-3 py-2 text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-50"
               >
-                <span>Thêm thông tin (trạng thái, ưu tiên, hạn, phối hợp, link, nhắc việc)</span>
+                <span>{tr("themThongTinTrangThai")}</span>
                 <span aria-hidden className="text-slate-400">{showExtra ? "−" : "+"}</span>
               </button>
               {showExtra && (
@@ -654,7 +658,7 @@ export function QuickCreateDialog({
             disabled={saving}
             className="h-9 rounded-lg border border-slate-200 px-4 text-[14px] font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
           >
-            Huỷ
+            {tr("huy")}
           </button>
           {spaces.length > 0 && (
             <button
@@ -664,7 +668,7 @@ export function QuickCreateDialog({
               className="inline-flex h-9 min-w-[88px] items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 text-[14px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving && <LoaderCircle size={14} className="animate-spin" aria-hidden />}
-              {saving ? "Đang tạo…" : "Tạo"}
+              {saving ? tr("dangTao") : tr("tao2")}
             </button>
           )}
         </div>

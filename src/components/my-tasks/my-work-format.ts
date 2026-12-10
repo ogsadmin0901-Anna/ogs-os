@@ -1,15 +1,9 @@
 import type { Priority, WorkItemStatus } from "@prisma/client";
-import {
-  addDays,
-  blockSpan,
-  dayOfWeek,
-  formatDayMonth,
-  formatMinutes,
-  VN_WEEKDAY_SHORT,
-  type Ymd,
-} from "@/lib/calendar-time";
+import { addDays, blockSpan, dayOfWeek, formatDayMonth, formatMinutes, type Ymd, weekdayShort } from "@/lib/calendar-time";
 import { formatHm } from "@/lib/calendar-task-metrics";
 import type { MyWorkEntry, MyWorkNextBlock } from "@/lib/my-work-types";
+import type { Translate } from "@/i18n/translate";
+import type { AppLocale } from "@/i18n/locale";
 
 // Câu chữ gọn cho dòng "Việc của tôi" — THUẦN, giờ VN (src/lib/calendar-time.ts) nên server / client ra cùng chữ.
 
@@ -26,14 +20,14 @@ export const ROW_GRID =
 /** Từ ngưỡng này (đã làm / ước lượng) thanh thời gian chuyển hổ phách — sắp hết ước lượng. */
 export const NEAR_ESTIMATE_RATIO = 0.85;
 
-export const STATUS_LABEL: Record<WorkItemStatus, string> = {
-  TODO: "Cần làm",
-  IN_PROGRESS: "Đang làm",
-  DONE: "Hoàn thành",
-  IN_REVIEW: "Chờ duyệt",
-  BLOCKED: "Bị chặn",
-  CANCELLED: "Hủy",
-};
+export const STATUS_LABEL = (t: Translate): Record<WorkItemStatus, string> => ({
+  TODO: t("canLam"),
+  IN_PROGRESS: t("dangLam"),
+  DONE: t("hoanThanh"),
+  IN_REVIEW: t("choDuyet"),
+  BLOCKED: t("biChan"),
+  CANCELLED: t("huy"),
+});
 
 /** Màu chip trạng thái (bản điện thoại — OGS-64). */
 export const STATUS_CHIP: Record<WorkItemStatus, string> = {
@@ -46,12 +40,12 @@ export const STATUS_CHIP: Record<WorkItemStatus, string> = {
 };
 
 /** Cùng nhãn với dòng Discovery / Backlog (PriorityGlyph). */
-export const PRIORITY_LABEL: Record<Priority, string> = {
-  CRITICAL: "Khẩn cấp",
-  HIGH: "Cao",
-  MEDIUM: "Trung bình",
-  LOW: "Thấp",
-};
+export const PRIORITY_LABEL = (t: Translate): Record<Priority, string> => ({
+  CRITICAL: t("khanCap"),
+  HIGH: t("cao"),
+  MEDIUM: t("trungBinh"),
+  LOW: t("thap"),
+});
 
 /** Thứ tự ưu tiên khi sắp xếp cột (Khẩn cấp trước) — bảng việc (OGS-74). */
 export const PRIORITY_ORDER: Record<Priority, number> = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
@@ -59,42 +53,47 @@ export const PRIORITY_ORDER: Record<Priority, number> = { CRITICAL: 0, HIGH: 1, 
 const daysBetween = (from: Ymd, to: Ymd) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
 
 /** "còn 2 ngày" · "hôm nay" · "quá hạn 3 ngày". */
-export function deadlineRelative(deadline: Ymd, today: Ymd): string {
+export function deadlineRelative(t: Translate, deadline: Ymd, today: Ymd): string {
   const days = daysBetween(today, deadline);
-  return days === 0 ? "hôm nay" : days > 0 ? `còn ${days} ngày` : `quá hạn ${-days} ngày`;
+  return days === 0 ? t("homNay") : days > 0 ? t("conNgay", { days }) : t("quaHanNgay", { value: -days });
 }
 
 /** "Hôm nay" · "Ngày mai" · "Hôm qua" · "24/10". */
-export function deadlineText(deadline: Ymd, today: Ymd): string {
-  if (deadline === today) return "Hôm nay";
-  if (deadline === addDays(today, 1)) return "Ngày mai";
-  if (deadline === addDays(today, -1)) return "Hôm qua";
-  return formatDayMonth(deadline);
+export function deadlineText(t: Translate, deadline: Ymd, today: Ymd, locale: AppLocale): string {
+  if (deadline === today) return t("homNay2");
+  if (deadline === addDays(today, 1)) return t("ngayMai");
+  if (deadline === addDays(today, -1)) return t("homQua");
+  return formatDayMonth(deadline, locale);
 }
 
 /** Tooltip của hạn: "Hạn 24/10 · còn 2 ngày" / "Hạn 20/10 · quá hạn 2 ngày" (+ "của việc cha"). */
-export function deadlineHint(entry: Pick<MyWorkEntry, "deadline" | "deadlineFromParent">, today: Ymd): string {
-  if (!entry.deadline) return "Chưa có hạn";
-  const owner = entry.deadlineFromParent ? " (của việc cha)" : "";
-  return `Hạn ${formatDayMonth(entry.deadline)}${owner} · ${deadlineRelative(entry.deadline, today)}`;
+export function deadlineHint(
+  t: Translate,
+  entry: Pick<MyWorkEntry, "deadline" | "deadlineFromParent">,
+  today: Ymd,
+  locale: AppLocale,
+): string {
+  if (!entry.deadline) return t("chuaCoHan");
+  const owner = entry.deadlineFromParent ? t("cuaViecCha") : "";
+  return t("han", { value: formatDayMonth(entry.deadline, locale), owner, value2: deadlineRelative(t, entry.deadline, today) });
 }
 
 /** Ngày của khối: "Hôm nay" · "Mai" · "T5" (≤ 6 ngày tới) · "T5 30/10". */
-function blockDayText(day: Ymd, today: Ymd): string {
-  if (day === today) return "Hôm nay";
-  if (day === addDays(today, 1)) return "Mai";
-  const weekday = VN_WEEKDAY_SHORT[dayOfWeek(day)];
+function blockDayText(t: Translate, day: Ymd, today: Ymd, locale: AppLocale): string {
+  if (day === today) return t("homNay2");
+  if (day === addDays(today, 1)) return t("mai");
+  const weekday = weekdayShort(dayOfWeek(day), locale);
   const ahead = daysBetween(today, day);
-  return ahead > 0 && ahead <= 6 ? weekday : `${weekday} ${formatDayMonth(day)}`;
+  return ahead > 0 && ahead <= 6 ? weekday : `${weekday} ${formatDayMonth(day, locale)}`;
 }
 
 /** "T5 09:00–11:00" · "Đang diễn ra · đến 11:00" (khối đã bắt đầu). */
-export function nextBlockText(block: MyWorkNextBlock, today: Ymd, now: number): string {
+export function nextBlockText(t: Translate, block: MyWorkNextBlock, today: Ymd, now: number, locale: AppLocale): string {
   const start = new Date(block.startAt);
   const end = new Date(block.endAt);
   const { day, startMin, endMin } = blockSpan(start, end);
-  if (start.getTime() <= now) return `Đang diễn ra · đến ${formatMinutes(endMin)}`;
-  return `${blockDayText(day, today)} ${formatMinutes(startMin)}–${formatMinutes(endMin)}`;
+  if (start.getTime() <= now) return t("dangDienRaDen", { value: formatMinutes(endMin) });
+  return `${blockDayText(t, day, today, locale)} ${formatMinutes(startMin)}–${formatMinutes(endMin)}`;
 }
 
 /** Ngày (VN) của khối — để mở đúng tuần trên Calendar. */
@@ -110,11 +109,11 @@ export function timeTone(entry: Pick<MyWorkEntry, "estimate" | "spentMinutes" | 
 }
 
 /** "Ước lượng 8h · Đã làm 3h · Còn 5h" — câu đầy đủ cho trình đọc màn hình / tooltip. */
-export function timeSummary(entry: MyWorkEntry): string {
-  const estimate = entry.estimate === null ? "Chưa ước lượng" : `Ước lượng ${formatHm(entry.estimate * 60)}`;
-  const parts = [estimate, `Đã làm ${formatHm(entry.spentMinutes)}`];
-  if (entry.overrunMinutes > 0) parts.push(`Vượt ${formatHm(entry.overrunMinutes)}`);
-  else if (entry.remainingMinutes !== null) parts.push(`Còn ${formatHm(entry.remainingMinutes)}`);
-  if (entry.upcomingMinutes > 0) parts.push(`Sắp tới ${formatHm(entry.upcomingMinutes)}`);
+export function timeSummary(t: Translate, entry: MyWorkEntry): string {
+  const estimate = entry.estimate === null ? t("chuaUocLuong") : t("uocLuong", { value: formatHm(entry.estimate * 60) });
+  const parts = [estimate, t("daLam", { value: formatHm(entry.spentMinutes) })];
+  if (entry.overrunMinutes > 0) parts.push(t("vuot", { value: formatHm(entry.overrunMinutes) }));
+  else if (entry.remainingMinutes !== null) parts.push(t("con", { value: formatHm(entry.remainingMinutes) }));
+  if (entry.upcomingMinutes > 0) parts.push(t("sapToi", { value: formatHm(entry.upcomingMinutes) }));
   return parts.join(" · ");
 }

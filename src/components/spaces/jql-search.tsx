@@ -4,9 +4,10 @@ import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { runJqlSearch, createSavedQuery, getSavedQueries, deleteSavedQuery } from "@/actions/enterprise";
 import { actionErrorMessage } from "@/lib/action-error";
-import { INTAKE_BADGE, INTAKE_HINT, INTAKE_LOZENGE, type WorkItemIntake } from "@/lib/intake";
+import { INTAKE_BADGE, type WorkItemIntake } from "@/lib/intake";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { RiskFlagBadge } from "@/components/spaces/risk-flag-badge";
+import { useTranslations } from "next-intl";
 
 interface SearchResult {
   id: string;
@@ -28,6 +29,8 @@ interface SearchResult {
 interface SavedQuery { id: string; name: string; query: string; shared: boolean }
 
 export function JqlSearch({ spaceId, spaceKey }: { spaceId: string; spaceKey: string }) {
+  const tlIntakeHint = useTranslations("common.intake.hint");
+  const tlIntakeLozenge = useTranslations("common.intake.lozenge");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [saved, setSaved] = useState<SavedQuery[]>([]);
@@ -136,8 +139,8 @@ export function JqlSearch({ spaceId, spaceKey }: { spaceId: string; spaceKey: st
                     <RiskFlagBadge item={r} />
                     <span className="min-w-0 flex-1 text-[13px] text-slate-700 truncate">{r.title}</span>
                     {r.intake && r.intake !== "ACCEPTED" && (
-                      <span title={INTAKE_HINT[r.intake]} className={`rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${INTAKE_BADGE[r.intake]}`}>
-                        {INTAKE_LOZENGE[r.intake]}
+                      <span title={tlIntakeHint(r.intake)} className={`rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${INTAKE_BADGE[r.intake]}`}>
+                        {tlIntakeLozenge(r.intake)}
                       </span>
                     )}
                     <span className="rounded-full border px-1.5 py-0.5 text-[9px] font-semibold bg-slate-100 text-slate-600">{r.status}</span>

@@ -26,6 +26,8 @@ import {
   summaryToBullets,
   takeWithinLimit,
 } from "./daily-report-format";
+import { testTranslator } from "@/i18n/test-translator";
+const tDailyReportFormat = testTranslator("components.calendar.workWeek.daily.dailyReportFormat");
 
 const EMPTY: DailyAutoSummary = { blocks: [], totalMinutes: 0, progressed: [], checklistDone: [] };
 
@@ -60,14 +62,14 @@ test("formatSubmittedAt / statusLabel: giờ VN, khác ngày báo cáo kèm ngà
   assert.equal(formatSubmittedAt("2026-10-23T18:00:00.000Z", "2026-10-23"), "01:00 24/10");
   assert.equal(formatSubmittedAt(null), "");
   assert.equal(formatSubmittedAt("hỏng"), "");
-  assert.equal(statusLabel(null), "Chưa nộp");
-  assert.equal(statusLabel("2026-10-23T10:32:00.000Z", "2026-10-23"), "Đã nộp 17:32");
-  assert.equal(statusLabel("x"), "Đã nộp");
+  assert.equal(statusLabel(tDailyReportFormat, null, undefined, "vi"), "Chưa nộp");
+  assert.equal(statusLabel(tDailyReportFormat, "2026-10-23T10:32:00.000Z", "2026-10-23", "vi"), "Đã nộp 17:32");
+  assert.equal(statusLabel(tDailyReportFormat, "x", undefined, "vi"), "Đã nộp");
 });
 
 test("editWindowLabel: tới 12:00 hôm sau, qua tháng", () => {
-  assert.equal(editWindowLabel("2026-10-23"), "Sửa được tới 12:00 24/10");
-  assert.equal(editWindowLabel("2026-10-31"), "Sửa được tới 12:00 1/11");
+  assert.equal(editWindowLabel(tDailyReportFormat, "2026-10-23", "vi"), "Sửa được tới 12:00 24/10");
+  assert.equal(editWindowLabel(tDailyReportFormat, "2026-10-31", "vi"), "Sửa được tới 12:00 1/11");
 });
 
 test("progressLine", () => {
@@ -86,20 +88,20 @@ test("summaryToBullets: tiến độ, checklist, khối chưa nhắc, tổng gi�
     progressed: [{ key: "APP-12", title: "Làm API", from: 30, to: 60 }],
     checklistDone: [{ key: "APP-13", title: "Viết test" }],
   };
-  assert.deepEqual(summaryLines(auto), [
+  assert.deepEqual(summaryLines(tDailyReportFormat, auto), [
     "APP-12 Làm API: 30% → 60%",
     "Xong checklist APP-13 Viết test",
     "Họp team (30p)",
     "APP-15 Fix bug (1h)",
     "Tổng thời gian làm: 3h",
   ]);
-  assert.equal(summaryToBullets(auto).split("\n")[0], "- APP-12 Làm API: 30% → 60%");
-  assert.equal(summaryToBullets(EMPTY), "");
+  assert.equal(summaryToBullets(tDailyReportFormat, auto).split("\n")[0], "- APP-12 Làm API: 30% → 60%");
+  assert.equal(summaryToBullets(tDailyReportFormat, EMPTY), "");
 });
 
 test("summaryLines: % đầu ngày null → chỉ % cuối", () => {
   const auto = { ...EMPTY, progressed: [{ key: "A-1", title: "T", from: null, to: 40 }] };
-  assert.deepEqual(summaryLines(auto), ["A-1 T: 40%"]);
+  assert.deepEqual(summaryLines(tDailyReportFormat, auto), ["A-1 T: 40%"]);
 });
 
 test("appendBullets", () => {
@@ -118,27 +120,27 @@ const PNG: DailyAttachment = { url: "https://cdn.x/daily-reports/u1/2026-10-27/1
 const PDF: DailyAttachment = { url: "https://cdn.x/daily-reports/u1/2026-10-27/2-b.pdf", name: "b.pdf", size: 20, mimeType: "application/pdf" };
 
 test("mergeLegacyText: gộp Ngày mai / Vướng mắc (chỉ phần có chữ) vào 1 ô", () => {
-  assert.equal(mergeLegacyText("Xong A", { tomorrow: "", blockers: "" }), "Xong A");
-  assert.equal(mergeLegacyText("Xong A", { tomorrow: "Làm B", blockers: "" }), "Xong A\n\nNgày mai:\nLàm B");
-  assert.equal(mergeLegacyText("Xong A", { tomorrow: "", blockers: " Cần C \n" }), "Xong A\n\nVướng mắc:\nCần C");
+  assert.equal(mergeLegacyText(tDailyReportFormat, "Xong A", { tomorrow: "", blockers: "" }), "Xong A");
+  assert.equal(mergeLegacyText(tDailyReportFormat, "Xong A", { tomorrow: "Làm B", blockers: "" }), "Xong A\n\nNgày mai:\nLàm B");
+  assert.equal(mergeLegacyText(tDailyReportFormat, "Xong A", { tomorrow: "", blockers: " Cần C \n" }), "Xong A\n\nVướng mắc:\nCần C");
   assert.equal(
-    mergeLegacyText("Xong A\n", { tomorrow: "Làm B", blockers: "Cần C" }),
+    mergeLegacyText(tDailyReportFormat, "Xong A\n", { tomorrow: "Làm B", blockers: "Cần C" }),
     "Xong A\n\nNgày mai:\nLàm B\n\nVướng mắc:\nCần C",
   );
-  assert.equal(mergeLegacyText("", { tomorrow: "Làm B", blockers: "" }), "Ngày mai:\nLàm B");
-  assert.equal(mergeLegacyText("giữ  nguyên ", { tomorrow: "  ", blockers: "\n" }), "giữ  nguyên ");
+  assert.equal(mergeLegacyText(tDailyReportFormat, "", { tomorrow: "Làm B", blockers: "" }), "Ngày mai:\nLàm B");
+  assert.equal(mergeLegacyText(tDailyReportFormat, "giữ  nguyên ", { tomorrow: "  ", blockers: "\n" }), "giữ  nguyên ");
 });
 
 test("legacySections: chỉ mục có chữ, Vướng mắc được đánh dấu", () => {
-  assert.deepEqual(legacySections({ tomorrow: "", blockers: "" }), []);
-  assert.deepEqual(legacySections({ tomorrow: " Làm B ", blockers: "Cần C" }), [
+  assert.deepEqual(legacySections(tDailyReportFormat, { tomorrow: "", blockers: "" }), []);
+  assert.deepEqual(legacySections(tDailyReportFormat, { tomorrow: " Làm B ", blockers: "Cần C" }), [
     { label: "Ngày mai", text: "Làm B", warn: false },
     { label: "Vướng mắc", text: "Cần C", warn: true },
   ]);
 });
 
 test("draftFromReport: báo cáo cũ gộp chữ, giữ file", () => {
-  assert.deepEqual(draftFromReport({ report: "A", legacy: { tomorrow: "B", blockers: "" }, attachments: [PNG] }), {
+  assert.deepEqual(draftFromReport(tDailyReportFormat, { report: "A", legacy: { tomorrow: "B", blockers: "" }, attachments: [PNG] }), {
     report: "A\n\nNgày mai:\nB",
     attachments: [PNG],
   });
@@ -157,18 +159,18 @@ test("isImageAttachment + takeWithinLimit", () => {
 test("nháp: khoá theo người + ngày, đọc an toàn, nháp cũ 3 ô được gộp", () => {
   assert.equal(draftKey("u1", "2026-10-23"), "ww-daily-draft:v1:u1:2026-10-23");
   assert.notEqual(draftKey("u1", "2026-10-23"), draftKey("u2", "2026-10-23"));
-  assert.deepEqual(parseDraft(JSON.stringify({ report: "a", attachments: [PNG] })), { report: "a", attachments: [PNG] });
+  assert.deepEqual(parseDraft(tDailyReportFormat, JSON.stringify({ report: "a", attachments: [PNG] })), { report: "a", attachments: [PNG] });
   // nháp cũ (trước khi gộp 1 ô)
-  assert.deepEqual(parseDraft(JSON.stringify({ results: "a", tomorrow: "b", blockers: "" })), {
+  assert.deepEqual(parseDraft(tDailyReportFormat, JSON.stringify({ results: "a", tomorrow: "b", blockers: "" })), {
     report: "a\n\nNgày mai:\nb",
     attachments: [],
   });
-  assert.equal(parseDraft(null), null);
-  assert.equal(parseDraft("{hỏng"), null);
-  assert.equal(parseDraft(JSON.stringify({ results: 1, tomorrow: "", blockers: "" })), null);
-  assert.equal(parseDraft(JSON.stringify({ report: "a", attachments: [{ url: "x" }] })), null);
-  assert.equal(parseDraft(JSON.stringify({ report: "a" })), null);
-  assert.equal(parseDraft("null"), null);
+  assert.equal(parseDraft(tDailyReportFormat, null), null);
+  assert.equal(parseDraft(tDailyReportFormat, "{hỏng"), null);
+  assert.equal(parseDraft(tDailyReportFormat, JSON.stringify({ results: 1, tomorrow: "", blockers: "" })), null);
+  assert.equal(parseDraft(tDailyReportFormat, JSON.stringify({ report: "a", attachments: [{ url: "x" }] })), null);
+  assert.equal(parseDraft(tDailyReportFormat, JSON.stringify({ report: "a" })), null);
+  assert.equal(parseDraft(tDailyReportFormat, "null"), null);
   assert.equal(sameDraft({ report: "a", attachments: [PNG] }, { report: "a", attachments: [PNG] }), true);
   assert.equal(sameDraft({ report: "a", attachments: [] }, { report: "a ", attachments: [] }), false);
   assert.equal(sameDraft({ report: "a", attachments: [PNG] }, { report: "a", attachments: [] }), false);
@@ -188,8 +190,8 @@ const row = (name: string, submittedAt: string | null): DailyReportListItem => (
 
 test("submittedCounter + sortReportList (không đổi mảng gốc)", () => {
   const items = [row("Bình", null), row("An", "2026-10-23T11:00:00.000Z"), row("Chi", "2026-10-23T09:00:00.000Z"), row("Ánh", null)];
-  assert.equal(submittedCounter(items), "2/4 đã nộp");
-  assert.equal(submittedCounter([]), "0/0 đã nộp");
+  assert.equal(submittedCounter(tDailyReportFormat, items), "2/4 đã nộp");
+  assert.equal(submittedCounter(tDailyReportFormat, []), "0/0 đã nộp");
   const sorted = sortReportList(items);
   assert.deepEqual(sorted.map((r) => r.user.name), ["Chi", "An", "Ánh", "Bình"]);
   assert.equal(items[0].user.name, "Bình");

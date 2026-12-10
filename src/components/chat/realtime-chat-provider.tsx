@@ -7,6 +7,7 @@ import { RealtimeUserContext, useRealtimeEvents } from "@/hooks/use-realtime-eve
 import { UNREAD_AS_OF_KEY, type RealtimeEvent } from "@/lib/realtime-events";
 import { toast } from "sonner";
 import { wasChannelDeletedHere } from "@/components/chat/deleted-channels";
+import { useTranslations } from "next-intl";
 
 /**
  * RealtimeChatProvider — turns the shared realtime stream (one EventSource per
@@ -127,6 +128,7 @@ function mergeUnread(snapshot: UnreadSnapshot, state: UnreadState, activeChannel
 }
 
 export function RealtimeChatProvider({ currentUserId, children }: { currentUserId: string; children: React.ReactNode }) {
+  const t = useTranslations("components.chat.realtimeChatProvider");
   const router = useRouter();
   const pathname = usePathname();
   const activeChannelId = activeChannelIdFromPath(pathname);
@@ -204,7 +206,7 @@ export function RealtimeChatProvider({ currentUserId, children }: { currentUserI
       if (event.type === "channel_deleted") {
         // Đang mở nhóm vừa bị xoá → về /chat (không để trang làm mới vào kênh không còn → màn lỗi).
         if (event.channelId === activeChannelRef.current) {
-          if (!wasChannelDeletedHere(event.channelId)) toast.info("Nhóm đã bị xoá");
+          if (!wasChannelDeletedHere(event.channelId)) toast.info(t("nhomDaBiXoa"));
           activeChannelRef.current = null;
           router.replace("/chat");
         }
@@ -227,7 +229,7 @@ export function RealtimeChatProvider({ currentUserId, children }: { currentUserI
       });
       if (flushTimerRef.current === null) flushTimerRef.current = setTimeout(flushPending, FLUSH_DELAY_MS);
     },
-    [currentUserId, flushPending, refreshSnapshot, scheduleRefresh, router],
+    [scheduleRefresh, currentUserId, flushPending, t, router, refreshSnapshot],
   );
   useRealtimeEvents(onEvent, currentUserId);
 

@@ -501,6 +501,18 @@ export function duplicateCellMessage(channel: string, industry: string): string 
 
 export const ASSIGNMENT_NO_INDUSTRY = "Chọn ít nhất 1 ngành hàng";
 
+export interface AssignmentIssueMessages {
+  noIndustry: string;
+  duplicateCell: (channel: string, industry: string) => string;
+  ownerTaken: (channel: string, industry: string, ownerName: string) => string;
+}
+
+const VI_ASSIGNMENT_ISSUE_MESSAGES: AssignmentIssueMessages = {
+  noIndustry: ASSIGNMENT_NO_INDUSTRY,
+  duplicateCell: duplicateCellMessage,
+  ownerTaken: ownerTakenMessage,
+};
+
 export interface AssignmentOwner {
   channelId: string;
   industryId: string;
@@ -520,22 +532,24 @@ export function assignmentRowIssues(
   owners: readonly AssignmentOwner[],
   employeeId: string | null,
   names: { channel: (id: string) => string; industry: (id: string) => string },
+  /** Chữ lỗi theo ngôn ngữ người xem (form, OGS-73); bỏ trống = câu tiếng Việt (server). */
+  messages: AssignmentIssueMessages = VI_ASSIGNMENT_ISSUE_MESSAGES,
 ): string[][] {
   const ownerByCell = new Map(owners.map((o) => [cellKey(o.channelId, o.industryId), o]));
   const seen = new Set<string>();
   return rows.map((row) => {
     const issues: string[] = [];
-    if (row.industryIds.length === 0) issues.push(ASSIGNMENT_NO_INDUSTRY);
+    if (row.industryIds.length === 0) issues.push(messages.noIndustry);
     for (const industryId of row.industryIds) {
       const key = cellKey(row.channelId, industryId);
       if (seen.has(key)) {
-        issues.push(duplicateCellMessage(names.channel(row.channelId), names.industry(industryId)));
+        issues.push(messages.duplicateCell(names.channel(row.channelId), names.industry(industryId)));
         continue;
       }
       seen.add(key);
       const owner = ownerByCell.get(key);
       if (row.role === "OWNER" && owner && owner.employeeId !== employeeId) {
-        issues.push(ownerTakenMessage(names.channel(row.channelId), names.industry(industryId), owner.fullName));
+        issues.push(messages.ownerTaken(names.channel(row.channelId), names.industry(industryId), owner.fullName));
       }
     }
     return issues;

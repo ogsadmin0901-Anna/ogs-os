@@ -11,6 +11,7 @@ import { CustomerEditDialog } from "@/components/sales/customer/customer-edit-di
 import { requestCompose } from "@/components/sales/customer/composer-bus";
 import type { ComposerMode } from "@/components/sales/customer/customer-tabs";
 import { actionErrorMessage } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
 
 // Menu "•••" ở đầu thẻ khách: ghi hoạt động / việc cần làm / bình luận (mở khung soạn), sửa thông tin (popup),
 // sao chép liên kết, xoá khách (theo quyền trên KHÁCH NÀY — của mình / của người khác).
@@ -26,6 +27,7 @@ interface MenuItem {
 }
 
 export function CustomerActionsMenu({ spaceId, data, members }: { spaceId: string; data: Customer360; members: { id: string; name: string; avatarUrl?: string | null }[] }) {
+  const t = useTranslations("components.sales.customer.customerActionsMenu");
   const router = useRouter();
   const c = data.customer;
   const base = `/spaces/${spaceId}/customers/${c.id}`;
@@ -46,25 +48,25 @@ export function CustomerActionsMenu({ spaceId, data, members }: { spaceId: strin
   const composeItems: MenuItem[] = [
     ...(perms.edit
       ? [
-          { key: "activity", label: "Ghi hoạt động", icon: "phone" as const, onSelect: compose("activity") },
-          { key: "todo", label: "Thêm việc cần làm", icon: "todo" as const, onSelect: compose("todo") },
+          { key: "activity", label: t("ghiHoatDong"), icon: "phone" as const, onSelect: compose("activity") },
+          { key: "todo", label: t("themViecCanLam"), icon: "todo" as const, onSelect: compose("todo") },
         ]
       : []),
-    ...(perms.comment ? [{ key: "comment", label: "Viết bình luận", icon: "comment" as const, onSelect: compose("comment") }] : []),
+    ...(perms.comment ? [{ key: "comment", label: t("vietBinhLuan"), icon: "comment" as const, onSelect: compose("comment") }] : []),
   ];
   const items: (MenuItem | "sep")[] = [
     ...composeItems,
     ...(composeItems.length > 0 ? ["sep" as const] : []),
-    ...(data.customerPermissions.edit ? [{ key: "edit", label: "Sửa thông tin", icon: "pencil" as const, onSelect: () => setEditing(true) }] : []),
+    ...(data.customerPermissions.edit ? [{ key: "edit", label: t("suaThongTin"), icon: "pencil" as const, onSelect: () => setEditing(true) }] : []),
     {
       key: "link",
-      label: "Sao chép liên kết",
+      label: t("saoChepLienKet"),
       icon: "link",
       onSelect: () => {
         navigator.clipboard
           .writeText(`${window.location.origin}${base}`)
-          .then(() => toast.success("Đã sao chép liên kết khách hàng"))
-          .catch(() => toast.error("Trình duyệt không cho sao chép"));
+          .then(() => toast.success(t("daSaoChepLienKet")))
+          .catch(() => toast.error(t("trinhDuyetKhongChoSao")));
       },
     },
     ...(data.customerPermissions.delete
@@ -72,7 +74,7 @@ export function CustomerActionsMenu({ spaceId, data, members }: { spaceId: strin
           "sep" as const,
           {
             key: "delete",
-            label: "Xoá khách hàng",
+            label: t("xoaKhachHang"),
             icon: "trash" as const,
             danger: true,
             onSelect: () => setConfirmDelete(true),
@@ -122,11 +124,11 @@ export function CustomerActionsMenu({ spaceId, data, members }: { spaceId: strin
     setDeleting(true);
     try {
       await deleteCustomer(c.id);
-      toast.success(`Đã xoá khách ${c.name}`);
+      toast.success(t("daXoaKhach", { name: c.name }));
       router.push(`/spaces/${spaceId}/customers`);
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không xoá được khách hàng (khách còn dữ liệu liên quan?)"));
+      toast.error(actionErrorMessage(err, t("khongXoaDuocKhachHang")));
       setDeleting(false);
       setConfirmDelete(false);
     }
@@ -140,8 +142,8 @@ export function CustomerActionsMenu({ spaceId, data, members }: { spaceId: strin
         onClick={toggle}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Thao tác khác"
-        title="Thao tác khác"
+        aria-label={t("thaoTacKhac")}
+        title={t("thaoTacKhac")}
         className={`inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 shadow-[0_1px_1px_rgba(15,23,42,0.04)] transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${open ? "border-slate-300 bg-slate-50 text-slate-900" : ""}`}
       >
         <Icon name="more" size={16} strokeWidth={2.4} />
@@ -150,7 +152,7 @@ export function CustomerActionsMenu({ spaceId, data, members }: { spaceId: strin
         <div
           ref={menuRef}
           role="menu"
-          aria-label="Thao tác với khách hàng"
+          aria-label={t("thaoTacVoiKhachHang")}
           onKeyDown={onMenuKey}
           className={`absolute top-full z-40 mt-1.5 w-56 origin-top rounded-lg border border-slate-200 bg-white p-1 shadow-lg shadow-slate-900/10 ${alignLeft ? "left-0" : "right-0"}`}
         >
@@ -174,10 +176,10 @@ export function CustomerActionsMenu({ spaceId, data, members }: { spaceId: strin
       <ConfirmDialog
         open={confirmDelete}
         variant="danger"
-        title={`Xoá khách hàng ${c.name}?`}
-        description="Bình luận, hoạt động và lịch sử của khách sẽ bị xoá; deal được giữ lại nhưng bỏ liên kết khách. Không thể hoàn tác."
-        confirmLabel={deleting ? "Đang xoá…" : "Xoá khách hàng"}
-        cancelLabel="Không xoá"
+        title={t("xoaKhachHang2", { name: c.name })}
+        description={t("binhLuanHoatDongVa")}
+        confirmLabel={deleting ? t("dangXoa") : t("xoaKhachHang")}
+        cancelLabel={t("khongXoa")}
         onConfirm={() => void remove()}
         onCancel={() => setConfirmDelete(false)}
       />

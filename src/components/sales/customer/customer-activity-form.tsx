@@ -30,6 +30,8 @@ import {
   type CustomerTaskProject,
 } from "@/components/sales/customer/customer-task-fields";
 import { activityTypeLabel, formActivityTypes, hiddenDocumentsLabel } from "@/lib/crm/customer-activity-model";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Form ghi / sửa tương tác với khách (OGS-65): loại (Họp / Gọi / Email / Ghi chú — tương tác cũ giữ loại cũ), tiêu đề, ngày giờ, người
 // tham gia, tóm tắt, cam kết, link tài liệu (cờ "Hạn chế"), deal liên quan, follow up = task chuẩn của OS (tạo mới — bắt buộc PIC và Hạn —
@@ -131,14 +133,14 @@ export function draftToInput(d: ActivityDraft) {
 }
 
 /** Lý do chưa lưu được (null = đủ) — nút Lưu tắt + hiện lý do. */
-export function activityDraftProblem(d: ActivityDraft): string | null {
-  if (!d.title.trim() && !d.note.trim()) return "Nhập tiêu đề hoặc tóm tắt";
-  if (d.hiddenDocuments === 0 && d.documents.some((x) => documentFieldError(x, true))) return "Sửa link tài liệu chưa đúng";
+export function activityDraftProblem(tr: Translate, d: ActivityDraft, tTask: Translate): string | null {
+  if (!d.title.trim() && !d.note.trim()) return tr("nhapTieuDeHoacTom");
+  if (d.hiddenDocuments === 0 && d.documents.some((x) => documentFieldError(x, true))) return tr("suaLinkTaiLieuChua");
   if (d.followUpMode === "create") {
-    const p = customerTaskDraftProblem(d.task, { assignee: true, deadline: true });
+    const p = customerTaskDraftProblem(tTask, d.task, { assignee: true, deadline: true });
     if (p) return `Task follow up: ${p.charAt(0).toLowerCase()}${p.slice(1)}`;
   }
-  if (d.followUpMode === "link" && !d.linkTask) return "Chọn task có sẵn để gắn";
+  if (d.followUpMode === "link" && !d.linkTask) return tr("chonTaskCoSanDe");
   return null;
 }
 
@@ -162,6 +164,9 @@ interface ActivityFormProps {
 }
 
 export function ActivityForm({ spaceId, customerId, initial, deals, members, submitLabel, saving, onSubmit, onCancel, autoFocus, hasTask, formId, onProblem }: ActivityFormProps) {
+  const tlActivityType = useTranslations("common.activityType");
+  const tr = useTranslations("components.sales.customer.customerActivityForm");
+  const tCustomerTaskFields = useTranslations("components.sales.customer.customerTaskFields");
   const [d, setD] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
   const [contacts, setContacts] = useState<{ id: string; name: string; title?: string | null }[] | null>(null);
@@ -203,7 +208,7 @@ export function ActivityForm({ spaceId, customerId, initial, deals, members, sub
     };
   }, [wantProjects, projects, spaceId, customerId]);
 
-  const problem = activityDraftProblem(d);
+  const problem = activityDraftProblem(tr, d, tCustomerTaskFields);
   useEffect(() => onProblem?.(problem, submitted), [problem, submitted, onProblem]);
   const types = formActivityTypes(initial.type);
 
@@ -217,9 +222,9 @@ export function ActivityForm({ spaceId, customerId, initial, deals, members, sub
         if (!problem && !saving) onSubmit(showLegacyFollowUp ? d : { ...d, followUpAt: "", followUpNote: "" });
       }}
       className="@container space-y-3"
-      aria-label="Ghi tương tác"
+      aria-label={tr("ghiTuongTac")}
     >
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Loại tương tác">
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={tr("loaiTuongTac")}>
         {ACTIVITY_TYPES.filter((t) => types.includes(t.value)).map((t) => {
           const active = d.type === t.value;
           return (
@@ -234,55 +239,55 @@ export function ActivityForm({ spaceId, customerId, initial, deals, members, sub
               }`}
             >
               <ActivityIcon type={t.value} size={13} />
-              {t.label}
+              {tlActivityType(t.value)}
             </button>
           );
         })}
       </div>
       <div className="grid gap-3 @lg:grid-cols-[minmax(0,1fr)_190px]">
-        <Field label="Tiêu đề" htmlFor="act-title">
-          <input id="act-title" autoFocus={autoFocus} value={d.title} onChange={(e) => set({ title: e.target.value })} maxLength={200} className={FIELD_INPUT} placeholder="VD: Họp chốt phạm vi dự án" />
+        <Field label={tr("tieuDe")} htmlFor="act-title">
+          <input id="act-title" autoFocus={autoFocus} value={d.title} onChange={(e) => set({ title: e.target.value })} maxLength={200} className={FIELD_INPUT} placeholder={tr("vDHopChotPhamVi")} />
         </Field>
-        <Field label="Ngày giờ" htmlFor="act-at">
+        <Field label={tr("ngayGio")} htmlFor="act-at">
           <input id="act-at" type="datetime-local" value={d.occurredAt} onChange={(e) => set({ occurredAt: e.target.value })} className={FIELD_INPUT} />
         </Field>
       </div>
-      <Field label="Người tham gia" htmlFor="act-participants">
+      <Field label={tr("nguoiThamGia")} htmlFor="act-participants">
         <ParticipantPicker value={d.participants} onChange={(participants) => set({ participants })} members={members} contacts={contacts} disabled={saving} />
       </Field>
-      <Field label="Tóm tắt" htmlFor="act-note">
-        <textarea id="act-note" value={d.note} onChange={(e) => set({ note: e.target.value })} rows={3} maxLength={5000} className={`${FIELD_INPUT} h-auto py-2`} placeholder="Khách nói gì, cần gì, đã trao đổi gì…" />
+      <Field label={tr("tomTat")} htmlFor="act-note">
+        <textarea id="act-note" value={d.note} onChange={(e) => set({ note: e.target.value })} rows={3} maxLength={5000} className={`${FIELD_INPUT} h-auto py-2`} placeholder={tr("khachNoiGiCanGi")} />
       </Field>
-      <Field label="Cam kết" htmlFor="act-commitment">
-        <textarea id="act-commitment" value={d.commitment} onChange={(e) => set({ commitment: e.target.value })} rows={2} maxLength={2000} className={`${FIELD_INPUT} h-auto py-2`} placeholder="Hai bên đã thống nhất / hứa gì (vd gửi báo giá trước thứ 6)" />
+      <Field label={tr("camKet")} htmlFor="act-commitment">
+        <textarea id="act-commitment" value={d.commitment} onChange={(e) => set({ commitment: e.target.value })} rows={2} maxLength={2000} className={`${FIELD_INPUT} h-auto py-2`} placeholder={tr("haiBenDaThongNhat")} />
       </Field>
       <div>
-        <p className="mb-1.5 text-[12px] font-medium text-slate-600">Tài liệu (Biên bản / Brief / Báo giá…)</p>
+        <p className="mb-1.5 text-[12px] font-medium text-slate-600">{tr("taiLieuBienBanBrief")}</p>
         {d.hiddenDocuments > 0 ? (
           <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[12px] text-slate-600">
-            Có {hiddenDocumentsLabel(d.hiddenDocuments)} bạn không xem được — giữ nguyên danh sách tài liệu.
+            {tr("coBanKhongXemDuoc", { value: hiddenDocumentsLabel(d.hiddenDocuments) })}
           </p>
         ) : (
           <DocumentsEditor value={d.documents} onChange={setDocuments} submitted={submitted} disabled={saving} />
         )}
       </div>
       {deals.length > 0 && (
-        <Field label="Deal liên quan" htmlFor="act-deal">
-          <div className={SELECT_WRAP}><CustomSelect id="act-deal" value={d.dealId} onChange={(v) => set({ dealId: v })} options={[{ value: "", label: "— Không gắn deal —" }, ...deals.map((x) => ({ value: x.id, label: x.label }))]} aria-label="Deal liên quan" /></div>
+        <Field label={tr("dealLienQuan")} htmlFor="act-deal">
+          <div className={SELECT_WRAP}><CustomSelect id="act-deal" value={d.dealId} onChange={(v) => set({ dealId: v })} options={[{ value: "", label: tr("khongGanDeal") }, ...deals.map((x) => ({ value: x.id, label: x.label }))]} aria-label={tr("dealLienQuan")} /></div>
         </Field>
       )}
       {showLegacyFollowUp && (
         <fieldset className="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
-          <legend className="px-1 text-[12px] font-medium text-slate-600">Việc tiếp theo (kiểu cũ)</legend>
+          <legend className="px-1 text-[12px] font-medium text-slate-600">{tr("viecTiepTheoKieuCu")}</legend>
           <div className="grid gap-3 @xl:grid-cols-[150px_minmax(0,1fr)_170px]">
-            <Field label="Ngày" htmlFor="act-fu-date">
+            <Field label={tr("ngay")} htmlFor="act-fu-date">
               <input id="act-fu-date" type="date" value={d.followUpAt} onChange={(e) => set({ followUpAt: e.target.value })} className={FIELD_INPUT} />
             </Field>
-            <Field label="Việc cần làm" htmlFor="act-fu-note">
-              <input id="act-fu-note" value={d.followUpNote} onChange={(e) => set({ followUpNote: e.target.value })} maxLength={500} className={FIELD_INPUT} placeholder="VD: Gửi báo giá" />
+            <Field label={tr("viecCanLam")} htmlFor="act-fu-note">
+              <input id="act-fu-note" value={d.followUpNote} onChange={(e) => set({ followUpNote: e.target.value })} maxLength={500} className={FIELD_INPUT} placeholder={tr("vDGuiBaoGia")} />
             </Field>
-            <Field label="Người làm" htmlFor="act-fu-by">
-              <div className={SELECT_WRAP}><CustomSelect id="act-fu-by" value={d.followUpById} onChange={(v) => set({ followUpById: v })} options={members.map((m) => personOption(m))} aria-label="Người làm việc tiếp theo" /></div>
+            <Field label={tr("nguoiLam")} htmlFor="act-fu-by">
+              <div className={SELECT_WRAP}><CustomSelect id="act-fu-by" value={d.followUpById} onChange={(v) => set({ followUpById: v })} options={members.map((m) => personOption(m))} aria-label={tr("nguoiLamViecTiepTheo")} /></div>
             </Field>
           </div>
         </fieldset>
@@ -303,8 +308,8 @@ export function ActivityForm({ spaceId, customerId, initial, deals, members, sub
       )}
       {!formId && (
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-          <button type="submit" className={BTN_PRIMARY} disabled={saving}>{saving ? "Đang lưu…" : submitLabel}</button>
-          {onCancel && <button type="button" className={BTN_SECONDARY} onClick={onCancel}>Huỷ</button>}
+          <button type="submit" className={BTN_PRIMARY} disabled={saving}>{saving ? tr("dangLuu") : submitLabel}</button>
+          {onCancel && <button type="button" className={BTN_SECONDARY} onClick={onCancel}>{tr("huy")}</button>}
           {problem && <span className={`text-[12px] ${submitted ? "text-red-700" : "text-slate-500"}`} role={submitted ? "alert" : undefined}>{problem}</span>}
         </div>
       )}

@@ -11,22 +11,25 @@ import { OptionAvatar, personOption } from "@/components/ui/person-option";
 import type { ProjectPerson } from "@/lib/projects/types";
 import type { ProjectVisibility } from "@/lib/projects/project-visibility";
 import { SelectField } from "./project-fields";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
-const VISIBILITY_OPTIONS: { value: ProjectVisibility; label: string }[] = [
-  { value: "PUBLIC", label: "Công khai — mọi người trong space đều thấy" },
-  { value: "PRIVATE", label: "Riêng tư — chỉ người tham gia thấy" },
-];
+const VISIBILITY_OPTIONS = (t: Translate): { value: ProjectVisibility; label: string }[] => ([
+  { value: "PUBLIC", label: t("congKhaiMoiNguoiTrong") },
+  { value: "PRIVATE", label: t("riengTuChiNguoiTham") },
+]);
 
 export function VisibilityField({ value, onChange }: { value: ProjectVisibility; onChange: (v: ProjectVisibility) => void }) {
+  const t = useTranslations("components.projects.projectAccessFields");
   return (
-    <SelectField label="Ai được xem">
+    <SelectField label={t("aiDuocXem")}>
       {(id) => (
         <CustomSelect
           size="sm"
           aria-labelledby={id}
           value={value}
           onChange={(v) => onChange(v === "PRIVATE" ? "PRIVATE" : "PUBLIC")}
-          options={VISIBILITY_OPTIONS.map((o) => ({
+          options={VISIBILITY_OPTIONS(t).map((o) => ({
             ...o,
             leading: o.value === "PRIVATE" ? <Lock size={13} aria-hidden className="text-slate-500" /> : undefined,
           }))}
@@ -55,6 +58,7 @@ export function ParticipantsField({
   known?: readonly ProjectPerson[];
   onChange: (ids: string[]) => void;
 }) {
+  const t = useTranslations("components.projects.projectAccessFields");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const byId = useMemo(() => new Map([...known, ...people].map((p) => [p.id, p])), [people, known]);
@@ -72,7 +76,7 @@ export function ParticipantsField({
   const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
 
   return (
-    <SelectField label="Người tham gia" hint="PIC và người tạo luôn được xem">
+    <SelectField label={t("nguoiThamGia")} hint={t("pICVaNguoiTaoLuon")}>
       {(labelId) => (
         <div className="min-w-0 space-y-2" aria-labelledby={labelId} role="group">
           {shown.length > 0 && (
@@ -90,7 +94,7 @@ export function ParticipantsField({
                     <button
                       type="button"
                       onClick={() => onChange(selected.filter((x) => x !== p.id))}
-                      aria-label={`Gỡ ${p.name}`}
+                      aria-label={t("go", { name: p.name })}
                       className="rounded-full p-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
                     >
                       <X size={12} aria-hidden />
@@ -110,16 +114,16 @@ export function ParticipantsField({
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[12px] font-medium text-slate-700 hover:border-blue-300 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           >
             <UserPlus size={14} aria-hidden />
-            Thêm người
+            {t("themNguoi")}
           </button>
           <MultiSelectMenu
             open={open}
             anchorRef={triggerRef}
             options={options}
             selected={selected}
-            label="Người tham gia"
-            searchPlaceholder="Tìm người…"
-            emptyText="Không còn ai để thêm"
+            label={t("nguoiThamGia")}
+            searchPlaceholder={t("timNguoi")}
+            emptyText={t("khongConAiDeThem")}
             onToggle={toggle}
             onClear={() => onChange([])}
             onClose={(ret) => {

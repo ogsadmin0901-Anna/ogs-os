@@ -2,6 +2,7 @@ import { Lightbulb, Signpost, TriangleAlert, type LucideIcon } from "lucide-reac
 import type { GoalDecisionStatus, GoalNoteKind } from "@prisma/client";
 import { GOAL_NOTE_BODY_MAX, GOAL_NOTE_TITLE_MAX } from "@/lib/goal-status";
 import type { GoalNoteItem } from "@/lib/goal-types";
+import type { Translate } from "@/i18n/translate";
 
 // Từ vựng dùng chung cho 3 tab Learnings / Risks / Decisions của goal (tab, form, thẻ).
 
@@ -16,32 +17,32 @@ export interface GoalNoteKindMeta {
   Icon: LucideIcon;
 }
 
-export const GOAL_NOTE_KIND_META: Record<GoalNoteKind, GoalNoteKindMeta> = {
+export const GOAL_NOTE_KIND_META = (t: Translate): Record<GoalNoteKind, GoalNoteKindMeta> => ({
   LEARNING: {
-    noun: "learning",
-    description: "Bài học rút ra khi làm goal — điều nên lặp lại hoặc tránh.",
-    emptyTitle: "Chưa có learning nào",
-    titlePlaceholder: "VD: Chốt phạm vi sớm giúp tránh làm lại",
-    bodyPlaceholder: "Chuyện gì đã xảy ra, rút ra điều gì, lần sau làm khác thế nào…",
+    noun: t("baiHocDanhTu"),
+    description: t("baiHocRutRaKhi"),
+    emptyTitle: t("chuaCoLearningNao"),
+    titlePlaceholder: t("vDChotPhamViSom"),
+    bodyPlaceholder: t("chuyenGiDaXayRa"),
     Icon: Lightbulb,
   },
   RISK: {
-    noun: "rủi ro",
-    description: "Rủi ro có thể làm goal trượt. Đánh dấu “đã xử lý” khi không còn là rủi ro.",
-    emptyTitle: "Chưa ghi nhận rủi ro nào",
-    titlePlaceholder: "VD: Thiếu dev backend trong tháng 7",
-    bodyPlaceholder: "Ảnh hưởng tới goal, khả năng xảy ra, cách giảm thiểu…",
+    noun: t("ruiRo"),
+    description: t("ruiRoCoTheLam"),
+    emptyTitle: t("chuaGhiNhanRuiRo"),
+    titlePlaceholder: t("vDThieuDevBackendTrong"),
+    bodyPlaceholder: t("anhHuongToiGoalKha"),
     Icon: TriangleAlert,
   },
   DECISION: {
-    noun: "quyết định",
-    description: "Quyết định quan trọng và lý do — để cả team hiểu vì sao.",
-    emptyTitle: "Chưa có quyết định nào",
-    titlePlaceholder: "VD: Dùng Firebase cho push notification",
-    bodyPlaceholder: "Bối cảnh, các phương án đã cân nhắc, lý do chọn…",
+    noun: t("quyetDinh"),
+    description: t("quyetDinhQuanTrongVa"),
+    emptyTitle: t("chuaCoQuyetDinhNao"),
+    titlePlaceholder: t("vDDungFirebaseChoPush"),
+    bodyPlaceholder: t("boiCanhCacPhuongAn"),
     Icon: Signpost,
   },
-};
+});
 
 /** Khớp createGoalNoteSchema / updateGoalNoteSchema (src/lib/validations/goal.ts). */
 export const NOTE_TITLE_MAX = GOAL_NOTE_TITLE_MAX;

@@ -6,6 +6,7 @@ import { EmptyOptionAvatar, personOptions } from "@/components/ui/person-option"
 import type { ProjectPerson, ProjectProductRef } from "@/lib/projects/types";
 import { cn } from "@/lib/utils";
 import { INPUT } from "./project-ui";
+import { useTranslations } from "next-intl";
 
 // Ô nhập dùng chung của các hộp Tạo / Sửa dự án, chỉ tiêu, thêm việc.
 
@@ -32,7 +33,7 @@ export function PersonSelect({
   value,
   onChange,
   labelId,
-  emptyLabel = "Chưa giao",
+  emptyLabel: emptyLabelProp,
   size = "sm",
   disabled,
   "aria-label": ariaLabel,
@@ -46,6 +47,8 @@ export function PersonSelect({
   disabled?: boolean;
   "aria-label"?: string;
 }) {
+  const t = useTranslations("components.projects.projectFields");
+  const emptyLabel = emptyLabelProp ?? t("chuaGiao");
   return (
     <CustomSelect
       size={size}
@@ -73,13 +76,14 @@ export function ProductSelect({
   onChange: (v: string) => void;
   labelId: string;
 }) {
+  const t = useTranslations("components.projects.projectFields");
   return (
     <CustomSelect
       size="sm"
       aria-labelledby={labelId}
       value={value}
       onChange={onChange}
-      options={[{ value: NO_VALUE, label: "Không gắn sản phẩm" }, ...products.map((p) => ({ value: p.id, label: p.name }))]}
+      options={[{ value: NO_VALUE, label: t("khongGanSanPham") }, ...products.map((p) => ({ value: p.id, label: p.name }))]}
     />
   );
 }
@@ -103,6 +107,7 @@ export function DateRangeFields({
   onEnd: (v: string) => void;
   hint?: ReactNode;
 }) {
+  const t = useTranslations("components.projects.projectFields");
   const startId = useId();
   const endId = useId();
   const invalid = !isValidRange(start, end);
@@ -112,13 +117,13 @@ export function DateRangeFields({
       <div className="grid grid-cols-2 gap-2">
         <div className="min-w-0">
           <label htmlFor={startId} className="mb-1 block text-[12px] text-slate-600">
-            Bắt đầu
+            {t("batDau")}
           </label>
           <input id={startId} type="date" value={start} onChange={(e) => onStart(e.target.value)} className={cn(INPUT, "tabular-nums")} />
         </div>
         <div className="min-w-0">
           <label htmlFor={endId} className="mb-1 block text-[12px] text-slate-600">
-            Kết thúc
+            {t("ketThuc")}
           </label>
           <input
             id={endId}
@@ -133,7 +138,7 @@ export function DateRangeFields({
       </div>
       {invalid && (
         <p role="alert" className="text-[12px] font-medium text-rose-700">
-          Ngày kết thúc phải từ ngày bắt đầu trở đi
+          {t("ngayKetThucPhaiTu")}
         </p>
       )}
       {hint && !invalid && <div className="text-[12px] text-slate-500">{hint}</div>}

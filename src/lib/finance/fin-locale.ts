@@ -1,12 +1,16 @@
 import "server-only";
-import { cookies } from "next/headers";
-import { FIN_LOCALE_COOKIE, finMessages, toFinLocale, type FinLocale, type FinMessages } from "@/lib/finance/pnl-i18n";
+import { getLocale } from "next-intl/server";
+import { finMessages, toFinLocale, type FinLocale, type FinMessages } from "@/lib/finance/pnl-i18n";
 
-// Ngôn ngữ của người xem cho phần Finance song ngữ (OGS-85): cookie `ogs_locale` (mặc định VI). Khi gộp OGS-73: đổi sang getAppLocale.
+// Ngôn ngữ của người xem cho phần Finance song ngữ (OGS-85) = lựa chọn chung VI | EN của người dùng (OGS-73, next-intl getLocale).
+// Chạy ngoài request (không có ngữ cảnh next-intl) → VI.
 
 export async function getFinLocale(): Promise<FinLocale> {
-  const store = await cookies();
-  return toFinLocale(store.get(FIN_LOCALE_COOKIE)?.value);
+  try {
+    return toFinLocale(await getLocale());
+  } catch {
+    return "vi";
+  }
 }
 
 export async function getFinMessages(): Promise<FinMessages> {

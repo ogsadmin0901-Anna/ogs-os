@@ -1,18 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  availableIntakeActions,
-  INTAKE_BADGE,
-  INTAKE_DOT,
-  INTAKE_HINT,
-  INTAKE_LOZENGE,
-  INTAKE_NO_PERMISSION_HINT,
-  INTAKE_TRANSITIONS,
-  type IntakeAction,
-  type IntakeDecision,
-} from "@/lib/intake";
+import { availableIntakeActions, INTAKE_BADGE, INTAKE_DOT, INTAKE_TRANSITIONS, type IntakeAction, type IntakeDecision } from "@/lib/intake";
 import type { IntakeItem } from "./types";
+import { useTranslations } from "next-intl";
 
 const TONE_CLASS: Record<IntakeAction["tone"], string> = {
   primary: "text-blue-700 hover:bg-blue-50 focus-visible:bg-blue-50",
@@ -52,6 +43,9 @@ interface WorkItemIntakeMenuProps {
  * có quyết định nào) → lozenge chỉ-đọc kèm tooltip.
  */
 export function WorkItemIntakeMenu({ item, spaceType, canEdit, busy = false, itemLabel, onPick }: WorkItemIntakeMenuProps) {
+  const tlIntakeHint = useTranslations("common.intake.hint");
+  const tlIntake = useTranslations("common.intake");
+  const tlIntakeLozenge = useTranslations("common.intake.lozenge");
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -92,8 +86,8 @@ export function WorkItemIntakeMenu({ item, spaceType, canEdit, busy = false, ite
 
   if (actions.length === 0) {
     return (
-      <span className={lozengeClass} title={canEdit ? INTAKE_HINT[item.intake] : INTAKE_NO_PERMISSION_HINT}>
-        {INTAKE_LOZENGE[item.intake]}
+      <span className={lozengeClass} title={canEdit ? tlIntakeHint(item.intake) : tlIntake("INTAKE_NO_PERMISSION_HINT")}>
+        {tlIntakeLozenge(item.intake)}
       </span>
     );
   }
@@ -102,11 +96,11 @@ export function WorkItemIntakeMenu({ item, spaceType, canEdit, busy = false, ite
     <div ref={rootRef} className="relative">
       <button ref={triggerRef} type="button" disabled={busy}
         aria-haspopup="menu" aria-expanded={open}
-        aria-label={`${INTAKE_LOZENGE[item.intake]} — đổi quyết định cho ${itemLabel}`}
-        title={INTAKE_HINT[item.intake]}
+        aria-label={`${tlIntakeLozenge(item.intake)} — đổi quyết định cho ${itemLabel}`}
+        title={tlIntakeHint(item.intake)}
         onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
         className={`${lozengeClass} cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-wait disabled:opacity-60`}>
-        {INTAKE_LOZENGE[item.intake]}
+        {tlIntakeLozenge(item.intake)}
         <svg width="8" height="8" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden><path d="M4 6l4 4 4-4" /></svg>
       </button>
       {open && (

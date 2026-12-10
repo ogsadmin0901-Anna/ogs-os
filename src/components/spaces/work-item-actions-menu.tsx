@@ -9,9 +9,10 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
 import { deleteWorkItemWithRelations, getWorkItemDeleteInfo, type WorkItemDeleteInfo } from "@/actions/work-item-delete";
 import { getIntakeDecisionInfo } from "@/actions/work-item-intake";
-import { INTAKE_DECISION_LABEL, type IntakeAction, type IntakeDecisionInfo, type WorkItemIntake } from "@/lib/intake";
-import { LEAVE_PROJECT_NOTE } from "@/lib/projects/plan-item";
+import { type IntakeAction, type IntakeDecisionInfo, type WorkItemIntake } from "@/lib/intake";
 import { sendWorkItemBackToDiscovery } from "@/components/spaces/intake/work-item-intake-bar";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 /*
  * "•••" (More actions) kiểu Jira cho work item: Sao chép liên kết · Đưa về Discovery · ─── · Xoá (đỏ, cuối menu).
@@ -26,26 +27,27 @@ const VIEWPORT_GAP = 8;
 
 export type { WorkItemDeleteInfo };
 
-function deleteTitle(info: WorkItemDeleteInfo): string {
-  return `Xoá ${info.key ?? `"${info.title}"`}?`;
+function deleteTitle(t: Translate, info: WorkItemDeleteInfo): string {
+  return t("xoa", { value: info.key ?? `"${info.title}"` });
 }
 
-function deleteDescription(info: WorkItemDeleteInfo): string {
-  const name = info.key ?? "Mục này";
+function deleteDescription(t: Translate, info: WorkItemDeleteInfo): string {
+  const name = info.key ?? t("mucNay");
   if (info.isEpic) {
-    const children = info.childCount > 0 ? `${info.childCount} work item con` : "Các work item con (nếu có)";
-    const po = info.poChildCount > 0 ? ` ${LEAVE_PROJECT_NOTE}` : "";
-    return `Epic ${name} sẽ bị xoá vĩnh viễn cùng bình luận, tệp đính kèm và lịch sử. ${children} KHÔNG bị xoá — chỉ bị gỡ khỏi epic.${po} Không thể hoàn tác.`;
+    const children = info.childCount > 0 ? `${info.childCount} work item con` : t("cacWorkItemConNeu");
+    const po = info.poChildCount > 0 ? ` ${t("leaveProjectNote")}` : "";
+    return t("epicSeBiXoaVinh", { name, children, po });
   }
   const subtasks = info.subtaskCount > 0
-    ? `${info.subtaskCount} subtask của nó cũng bị xoá theo.`
-    : "Subtask của nó (nếu có) cũng bị xoá theo.";
-  const children = info.childCount > 0 ? ` ${info.childCount} work item con không bị xoá — chỉ bị gỡ liên kết.` : "";
-  return `${name} sẽ bị xoá vĩnh viễn cùng bình luận, tệp đính kèm và lịch sử. ${subtasks}${children} Không thể hoàn tác.`;
+    ? t("subtaskCuaNoCungBi", { subtaskCount: info.subtaskCount })
+    : t("subtaskCuaNoNeuCo");
+  const children = info.childCount > 0 ? t("workItemConKhongBi", { childCount: info.childCount }) : "";
+  return t("seBiXoaVinhVien", { name, subtasks, children });
 }
 
 /** Hộp xác nhận + gọi xoá. `request(info)` mở hộp; `dialog` render ở đâu cũng được (portal). */
 export function useWorkItemDeleteDialog(onDeleted: (info: WorkItemDeleteInfo) => void) {
+  const t = useTranslations("components.spaces.workItemActionsMenu");
   const [target, setTarget] = useState<WorkItemDeleteInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -58,11 +60,11 @@ export function useWorkItemDeleteDialog(onDeleted: (info: WorkItemDeleteInfo) =>
     setBusy(true);
     try {
       await deleteWorkItemWithRelations(target.id);
-      toast.success(`Đã xoá ${target.key ?? target.title}`);
+      toast.success(t("daXoa", { value: target.key ?? target.title }));
       setTarget(null);
       onDeleted(target);
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không xoá được, vui lòng thử lại"));
+      toast.error(actionErrorMessage(err, t("khongXoaDuocVuiLong")));
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -72,12 +74,12 @@ export function useWorkItemDeleteDialog(onDeleted: (info: WorkItemDeleteInfo) =>
   const dialog = (
     <ConfirmDialog
       open={!!target}
-      title={target ? deleteTitle(target) : ""}
-      description={target ? deleteDescription(target) : undefined}
-      confirmLabel="Xoá"
-      cancelLabel="Huỷ"
+      title={target ? deleteTitle(t, target) : ""}
+      description={target ? deleteDescription(t, target) : undefined}
+      confirmLabel={t("xoa2")}
+      cancelLabel={t("huy")}
       busy={busy}
-      busyLabel="Đang xoá…"
+      busyLabel={t("dangXoa")}
       variant="danger"
       onConfirm={confirm}
       onCancel={cancel}
@@ -95,6 +97,7 @@ export function WorkItemDeleteMenuItem({ workItemId, onPick, size = "md" }: {
   /** "sm" = cỡ chữ 12px cho menu nhỏ có sẵn (vd menu epic trên timeline). */
   size?: "sm" | "md";
 }) {
+  const t = useTranslations("components.spaces.workItemActionsMenu");
   const [info, setInfo] = useState<WorkItemDeleteInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -102,9 +105,9 @@ export function WorkItemDeleteMenuItem({ workItemId, onPick, size = "md" }: {
     let alive = true;
     getWorkItemDeleteInfo(workItemId)
       .then((r) => { if (alive) setInfo(r); })
-      .catch((err) => { if (alive) setError(actionErrorMessage(err, "Không kiểm tra được quyền xoá")); });
+      .catch((err) => { if (alive) setError(actionErrorMessage(err, t("khongKiemTraDuocQuyen"))); });
     return () => { alive = false; };
-  }, [workItemId]);
+  }, [t, workItemId]);
 
   const reason = error ?? (info && !info.canDelete ? info.deniedReason : null);
   const enabled = !!info?.canDelete;
@@ -124,8 +127,8 @@ export function WorkItemDeleteMenuItem({ workItemId, onPick, size = "md" }: {
       >
         <Trash2 size={14} strokeWidth={2} className="shrink-0" />
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">Xoá</span>
-          {!info && !error && <span className="block text-[11px] text-slate-400">Đang kiểm tra quyền…</span>}
+          <span className="block font-medium">{t("xoa2")}</span>
+          {!info && !error && <span className="block text-[11px] text-slate-400">{t("dangKiemTraQuyen")}</span>}
           {reason && <span className="block text-[11px] leading-snug text-slate-400">{reason}</span>}
         </span>
       </button>
@@ -141,6 +144,8 @@ function WorkItemSendBackMenuItem({ workItemId, onPick }: {
   workItemId: string;
   onPick: (info: IntakeDecisionInfo) => void;
 }) {
+  const tlIntakeDecision = useTranslations("common.intake.decision");
+  const t = useTranslations("components.spaces.workItemActionsMenu");
   const [info, setInfo] = useState<IntakeDecisionInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -148,9 +153,9 @@ function WorkItemSendBackMenuItem({ workItemId, onPick }: {
     let alive = true;
     getIntakeDecisionInfo(workItemId)
       .then((r) => { if (alive) setInfo(r); })
-      .catch((err) => { if (alive) setError(actionErrorMessage(err, "Không kiểm tra được Discovery")); });
+      .catch((err) => { if (alive) setError(actionErrorMessage(err, t("khongKiemTraDuocDiscovery"))); });
     return () => { alive = false; };
-  }, [workItemId]);
+  }, [t, workItemId]);
 
   const action: IntakeAction | undefined = info?.actions.find((a) => a.decision === "SEND_BACK");
   // Chưa tải xong → chưa hiện (đa số item không áp dụng: tránh nháy). Lỗi tải chỉ hiện khi không biết gì hơn.
@@ -171,7 +176,7 @@ function WorkItemSendBackMenuItem({ workItemId, onPick }: {
     >
       <Undo2 size={14} strokeWidth={2} className={`shrink-0 ${enabled ? "text-violet-500" : ""}`} />
       <span className="min-w-0 flex-1">
-        <span className="block font-medium">{INTAKE_DECISION_LABEL.SEND_BACK}</span>
+        <span className="block font-medium">{tlIntakeDecision("SEND_BACK")}</span>
         {reason && <span className="block text-[11px] leading-snug text-slate-500">{reason}</span>}
       </span>
     </button>
@@ -195,8 +200,11 @@ interface WorkItemActionsMenuProps {
 }
 
 export function WorkItemActionsMenu({
-  workItemId, spaceId, onDeleted, onIntakeChanged, contextPoint = null, onContextClose, triggerClassName, label = "Thao tác khác",
+  workItemId, spaceId, onDeleted, onIntakeChanged, contextPoint = null, onContextClose, triggerClassName, label: labelProp,
 }: WorkItemActionsMenuProps) {
+  const tWorkItemIntakeBar = useTranslations("components.spaces.intake.workItemIntakeBar");
+  const t = useTranslations("components.spaces.workItemActionsMenu");
+  const label = labelProp ?? t("thaoTacKhac");
   const router = useRouter();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [buttonOpen, setButtonOpen] = useState(false);
@@ -215,7 +223,7 @@ export function WorkItemActionsMenu({
     if (sendingBackRef.current) return;
     sendingBackRef.current = true;
     try {
-      const ok = await sendWorkItemBackToDiscovery(workItemId, info.key ?? "mục này");
+      const ok = await sendWorkItemBackToDiscovery(tWorkItemIntakeBar, workItemId, info.key ?? t("mucNay2"));
       if (!ok) return;
       if (onIntakeChanged) onIntakeChanged("PROPOSED");
       else router.refresh();
@@ -228,9 +236,9 @@ export function WorkItemActionsMenu({
     close(false);
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/spaces/${spaceId}/work-items/${workItemId}`);
-      toast.success("Đã sao chép liên kết");
+      toast.success(t("daSaoChepLienKet"));
     } catch {
-      toast.error("Không sao chép được liên kết");
+      toast.error(t("khongSaoChepDuocLien"));
     }
   }
 
@@ -253,7 +261,7 @@ export function WorkItemActionsMenu({
           <button type="button" role="menuitem" data-menu-item onClick={copyLink}
             className={`${ITEM_CLASS} text-[13px] text-slate-700 hover:bg-slate-50 focus-visible:bg-slate-50`}>
             <Link2 size={14} strokeWidth={2} className="shrink-0 text-slate-400" />
-            Sao chép liên kết
+            {t("saoChepLienKet")}
           </button>
           <WorkItemSendBackMenuItem workItemId={workItemId} onPick={sendBack} />
           <WorkItemDeleteMenuItem workItemId={workItemId} onPick={(info) => { close(false); request(info); }} />

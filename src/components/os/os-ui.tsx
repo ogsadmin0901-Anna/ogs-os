@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Clock } from "lucide-react";
 import { ScreenEmpty } from "@/components/screen-state";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 import { DataTable, type DataColumn } from "@/components/os/data-table";
 
 // Bộ component dùng chung theo Mockup V3 (OGS-71): banner, thanh tab, khối card, thẻ KPI, bảng + chip trạng thái, kanban, form,
@@ -251,8 +252,8 @@ export function OsTable<T>({
   rows,
   rowKey,
   openHref,
-  openLabel = "Mở →",
-  mobileOpenLabel = "Mở việc →",
+  openLabel: openLabelProp,
+  mobileOpenLabel: mobileOpenLabelProp,
   empty,
   id,
 }: {
@@ -269,7 +270,10 @@ export function OsTable<T>({
   /** Khoá lưu cột hiển thị trên máy; có → nút "Cột" + phím ↑ ↓ Enter. */
   id?: string;
 }) {
-  if (rows.length === 0) return <>{empty ?? <p className="py-6 text-center text-[13px] text-slate-600">Chưa có dữ liệu</p>}</>;
+  const tr = useTranslations("components.os.osUi");
+  const openLabel = openLabelProp ?? tr("mo2");
+  const mobileOpenLabel = mobileOpenLabelProp ?? tr("moViec");
+  if (rows.length === 0) return <>{empty ?? <p className="py-6 text-center text-[13px] text-slate-600">{tr("chuaCoDuLieu")}</p>}</>;
   const cols: DataColumn<T>[] = columns.map((c) => ({ ...c }));
   if (openHref) {
     cols.push({
@@ -291,7 +295,7 @@ export function OsTable<T>({
   return (
     <DataTable
       id={id ?? "os-table"}
-      ariaLabel="Bảng dữ liệu"
+      ariaLabel={tr("bangDuLieu")}
       columns={cols}
       rows={rows}
       rowKey={rowKey}
@@ -389,11 +393,12 @@ export function PageFooter({ appName }: { appName: string }) {
 
 /** Màn chưa có tính năng (04, 05, 07, 08): trạng thái "Sắp có" (component trạng thái của UX-03). */
 export function ComingSoon({ label }: { label: string }) {
+  const tr = useTranslations("components.os.osUi");
   return (
     <ScreenEmpty
       icon={<Clock size={22} />}
-      title="Sắp có"
-      hint={`Màn hình "${label}" đang được xây dựng. Chưa có dữ liệu để hiển thị.`}
+      title={tr("sapCo")}
+      hint={tr("manHinhDangDuocXay", { label })}
     />
   );
 }

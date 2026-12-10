@@ -15,6 +15,7 @@ import {
   stageDateFieldOptions,
   showStageDateFieldHint,
 } from "./customer-stage-model";
+import { testTranslator } from "@/i18n/test-translator";
 
 const stages = [
   { id: "s1", name: "Chưa tiếp cận" },
@@ -52,19 +53,21 @@ test("tên stage trùng không phân biệt hoa thường / dấu cách thừa; 
   assert.equal(isDuplicateStageName("Đã mua", stages), false);
 });
 
-test("lịch sử đổi thông tin hiện nhãn Stage khách hàng, giá trị là tên stage lúc đổi", async () => {
+test("lịch sử đổi thông tin hiện nhãn Giai đoạn khách hàng, giá trị là tên stage lúc đổi", async () => {
   const { changeFieldLabel, changeValueLabel } = await import("@/components/sales/customer/customer-change-format");
   const maps = { people: new Map<string, string>(), fields: new Map<string, string>() };
-  assert.equal(changeFieldLabel("customerStage", maps), "Stage khách hàng");
-  assert.equal(changeValueLabel("customerStage", "Quan tâm", maps), "Quan tâm");
+  const tc = testTranslator("components.sales.customer.customerChangeFormat");
+  assert.equal(changeFieldLabel(tc, "customerStage", maps), "Giai đoạn khách hàng");
+  assert.equal(changeValueLabel(tc, "customerStage", "Quan tâm", maps), "Quan tâm");
 });
 
-test("lịch sử / dòng thời gian: Nhóm khách, Product line đã dùng hiện nhãn tiếng Việt, không lộ tên kỹ thuật", async () => {
+test("lịch sử / dòng thời gian: Nhóm khách, Dòng sản phẩm đã dùng hiện nhãn tiếng Việt, không lộ tên kỹ thuật", async () => {
   const { changeFieldLabel } = await import("@/components/sales/customer/customer-change-format");
   const maps = { people: new Map<string, string>(), fields: new Map<string, string>() };
-  assert.equal(changeFieldLabel("customerGroup", maps), "Nhóm khách");
-  assert.equal(changeFieldLabel("productLines", maps), "Product line đã dùng");
-  assert.equal(changeFieldLabel("ownerId", maps), "PIC");
+  const tc = testTranslator("components.sales.customer.customerChangeFormat");
+  assert.equal(changeFieldLabel(tc, "customerGroup", maps), "Nhóm khách");
+  assert.equal(changeFieldLabel(tc, "productLines", maps), "Dòng sản phẩm đã dùng");
+  assert.equal(changeFieldLabel(tc, "ownerId", maps), "PIC");
 });
 
 test("foldText: bỏ dấu, chữ thường, gộp khoảng trắng", () => {

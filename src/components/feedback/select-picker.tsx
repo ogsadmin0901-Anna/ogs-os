@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { Check, ChevronDown, Plus, Search, X } from "lucide-react";
 import { Popover } from "./popover";
 import { normalize } from "./feedback-view";
+import { useTranslations } from "next-intl";
 
 export type PickerOption = { value: string; label: string; prefix?: string };
 
@@ -23,6 +24,7 @@ interface Props {
 
 /** Ô chọn có tìm kiếm (không dấu), popup `fixed` để không bị bảng cắt. */
 export function SelectPicker({ value, options, placeholder, disabled, allowCreate, clearable = true, compact, width = 260, onChange }: Props) {
+  const t = useTranslations("components.feedback.selectPicker");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -78,12 +80,12 @@ export function SelectPicker({ value, options, placeholder, disabled, allowCreat
                 if (shown[0]) pick(shown[0].value);
                 else if (canCreate) pick(query.trim());
               }}
-              placeholder={allowCreate ? "Search or create" : "Search"}
+              placeholder={allowCreate ? t("searchOrCreate") : t("search")}
               className="h-8 w-full rounded-md border border-slate-300 pl-8 pr-2 text-[13px] outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
             />
           </div>
           <ul className="min-h-0 flex-1 overflow-y-auto py-1">
-            {needle && <li className="px-3 pb-1 pt-1.5 text-[11px] font-semibold text-slate-500">Search results ({shown.length} of {options.length})</li>}
+            {needle && <li className="px-3 pb-1 pt-1.5 text-[11px] font-semibold text-slate-500">{t("searchResultsOf", { length: shown.length, length2: options.length })}</li>}
             {shown.map((o) => (
               <li key={o.value}>
                 <button
@@ -100,15 +102,15 @@ export function SelectPicker({ value, options, placeholder, disabled, allowCreat
             {canCreate && (
               <li>
                 <button type="button" onClick={() => pick(query.trim())} className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-blue-700 hover:bg-blue-50">
-                  <Plus size={14} /> Create “{query.trim()}”
+                  <Plus size={14} /> {t("create", { query: query.trim() })}
                 </button>
               </li>
             )}
-            {shown.length === 0 && !canCreate && <li className="px-3 py-3 text-center text-[12px] text-slate-400">Không có kết quả</li>}
+            {shown.length === 0 && !canCreate && <li className="px-3 py-3 text-center text-[12px] text-slate-400">{t("khongCoKetQua")}</li>}
           </ul>
           {clearable && value && (
             <button type="button" onClick={() => pick(null)} className="flex items-center gap-2 border-t border-slate-100 px-3 py-2 text-left text-[12px] text-slate-500 hover:bg-slate-50">
-              <X size={13} /> Clear
+              <X size={13} /> {t("clear")}
             </button>
           )}
         </Popover>

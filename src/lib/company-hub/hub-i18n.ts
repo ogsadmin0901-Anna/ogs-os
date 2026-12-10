@@ -3,16 +3,11 @@ import en from "./messages/en.json";
 
 // Chữ song ngữ VI / EN của Company Hub (OGS-34). THUẦN — dùng chung server + client; test: hub-i18n.test.ts (khoá vi ↔ en khớp,
 // mọi khoá code dùng đều có).
-// Bộ chữ chung OGS-73 (messages/*.json + next-intl) CHƯA gộp vào develop khi làm việc này → Hub dùng bộ chữ riêng, cùng dạng cây
-// `companyHub.*` và cùng cookie ngôn ngữ `ogs_locale`. Khi OGS-73 vào develop: chép cây `companyHub` vào messages/vi.json / en.json,
-// đổi hubT → useTranslations / getTranslations("companyHub") và getHubLocale → getAppLocale.
+// Ngôn ngữ = lựa chọn chung VI | EN của người dùng (OGS-73 — getHubLocale đọc next-intl getLocale; nút VI | EN chung ở menu
+// người dùng / Hồ sơ). Bộ chữ riêng `companyHub.*` này đợt 2 của OGS-73 chép vào messages/*.json.
 
 export const HUB_LOCALES = ["vi", "en"] as const;
 export type HubLocale = (typeof HUB_LOCALES)[number];
-
-/** Cookie ngôn ngữ — trùng tên với OGS-73 (src/i18n/locale.ts LOCALE_COOKIE). */
-export const HUB_LOCALE_COOKIE = "ogs_locale";
-export const HUB_LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 export function normalizeHubLocale(value: unknown): HubLocale {
   return value === "en" ? "en" : "vi";

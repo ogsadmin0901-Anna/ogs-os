@@ -12,15 +12,11 @@ import { Field, inputClass } from "@/components/hr/hr-ui";
 import { checkEmployeeDuplicate, saveEmployee } from "@/actions/hr-employees";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
-  ASSIGNMENT_NO_INDUSTRY,
-  ASSIGNMENT_ROLE_LABEL,
   ASSIGNMENT_ROLES,
   assignmentRowIssues,
   cellKey,
-  EMPLOYEE_STATUS_LABEL,
   EMPLOYEE_STATUSES,
   flattenTree,
-  GENDER_LABEL,
   GENDERS,
   HR_MSG,
   isValidEmail,
@@ -32,15 +28,17 @@ import {
   type EmployeeStatusValue,
   type PersonalField,
 } from "@/lib/hr/hr-model";
-import { employeeTypeLabel, hrText, type HrLocale } from "@/lib/hr/hr-i18n";
+import { employeeTypeLabel, toHrLocale } from "@/lib/hr/hr-i18n";
 import type { CatalogOption, CatalogOptions, EmployeeFormValues, EmployeePickOption } from "@/lib/hr/queries";
 import { cn } from "@/lib/utils";
+import { useLocale, useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // S3 — Thêm / sửa nhân viên (OGS-13): form 5 bước, đi lùi được, CHỈ ghi khi bấm "Lưu" ở bước cuối. Trùng mã / email báo ngay ở
 // bước 1 khi rời ô (server kiểm lại khi lưu). Mục danh mục đã ngừng và NV nghỉ việc không hiện trong ô chọn (trừ giá trị đang có).
 // Bước 2 (OGS-89): ô Chức danh chỉ hiện chức danh của phòng đang chọn, có lựa chọn "Xem tất cả chức danh"; thêm ô Loại nhân sự.
 
-const STEPS = ["Cơ bản", "Công việc", "Phân công kênh", "Cá nhân", "Tài khoản đăng nhập"] as const;
+const STEPS = ["stepBasic", "stepJob", "stepChannels", "stepPersonal", "stepAccount"] as const;
 const NONE = "";
 /** Lựa chọn đặc biệt trong ô Chức danh (không phải giá trị): bật / tắt "Xem tất cả chức danh". */
 const SHOW_ALL_TITLES = "__show_all_titles__";
@@ -85,6 +83,7 @@ const emptyValues = (): Values => ({
 
 /** Ô chọn danh mục: mục đang dùng + mục đã ngừng nhưng hồ sơ đang giữ (ghi chú "ngừng sử dụng"). */
 function catalogSelectOptions(
+  t: Translate,
   items: CatalogOption[],
   keep: string,
   noneLabel: string,
@@ -99,7 +98,7 @@ function catalogSelectOptions(
     { value: NONE, label: noneLabel },
     ...rows.map((i) => ({
       value: i.id,
-      label: i.isActive ? labelOf(i.name) : `${labelOf(i.name)} (ngừng sử dụng)`,
+      label: i.isActive ? labelOf(i.name) : t("ngungSuDung", { name: labelOf(i.name) }),
       depth: i.depth || undefined,
     })),
   ];
@@ -121,16 +120,20 @@ export function EmployeeWizard({
   catalogs,
   people,
   cellOwners,
-  locale = "vi",
 }: {
   initial: EmployeeFormValues | null;
   catalogs: CatalogOptions;
   people: EmployeePickOption[];
   cellOwners: { channelId: string; industryId: string; employeeId: string; fullName: string }[];
-  /** Ngôn ngữ của phần chữ mới OGS-89 (cookie ogs_locale). */
-  locale?: HrLocale;
 }) {
-  const t = useMemo(() => hrText(locale), [locale]);
+  const tlAssignmentRole = useTranslations("common.assignmentRole");
+  const tlHrMsg = useTranslations("common.hrMsg");
+  const tlPersonalField = useTranslations("common.personalField");
+  const tlEmployeeStatus = useTranslations("common.employeeStatus");
+  const tlGender = useTranslations("common.gender");
+  const t = useTranslations("components.hr.employeeWizard");
+  const th = useTranslations("common.hrText");
+  const locale = toHrLocale(useLocale());
   const router = useRouter();
   const employeeId = initial?.id ?? null;
   const [values, setValues] = useState<Values>(() => (initial ? { ...initial } : emptyValues()));
@@ -152,7 +155,7 @@ export function EmployeeWizard({
     const value = field === "code" ? values.code.trim() : normalizeEmail(values.workEmail);
     if (!value) return;
     if (field === "workEmail" && !isValidEmail(value)) {
-      setErrors((e) => ({ ...e, workEmail: HR_MSG.emailInvalid }));
+      setErrors((e) => ({ ...e, workEmail: tlHrMsg("emailInvalid") }));
       return;
     }
     setChecking((c) => ({ ...c, [field]: true }));
@@ -160,7 +163,7 @@ export function EmployeeWizard({
       const res = await checkEmployeeDuplicate({ field, value, employeeId });
       setErrors((e) => ({ ...e, [field]: res.error }));
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không kiểm tra trùng được"));
+      toast.error(actionErrorMessage(err, t("khongKiemTraTrungDuoc")));
     } finally {
       setChecking((c) => ({ ...c, [field]: false }));
     }
@@ -168,13 +171,13 @@ export function EmployeeWizard({
 
   function validateStep1(): boolean {
     const next: FieldErrors = {
-      code: values.code.trim() ? (errors.code === HR_MSG.codeTaken ? errors.code : null) : HR_MSG.codeRequired,
-      fullName: values.fullName.trim() ? null : HR_MSG.fullNameRequired,
+      code: values.code.trim() ? (errors.code === tlHrMsg("codeTaken") ? errors.code : null) : tlHrMsg("codeRequired"),
+      fullName: values.fullName.trim() ? null : tlHrMsg("fullNameRequired"),
       workEmail: !values.workEmail.trim()
-        ? HR_MSG.emailRequired
+        ? tlHrMsg("emailRequired")
         : !isValidEmail(normalizeEmail(values.workEmail))
-          ? HR_MSG.emailInvalid
-          : errors.workEmail === HR_MSG.emailTaken
+          ? tlHrMsg("emailInvalid")
+          : errors.workEmail === tlHrMsg("emailTaken")
             ? errors.workEmail
             : null,
     };
@@ -197,12 +200,12 @@ export function EmployeeWizard({
   const managerOptions = useMemo<CustomSelectOption[]>(() => {
     const keep = initial?.managerId ?? NONE;
     return [
-      { value: NONE, label: "— Không có —" },
+      { value: NONE, label: t("khongCo") },
       ...people
         .filter((p) => p.id !== employeeId && (p.status !== "RESIGNED" || p.id === keep))
         .map((p) => ({ value: p.id, label: p.code ? `${p.fullName} (${p.code})` : p.fullName })),
     ];
-  }, [people, employeeId, initial?.managerId]);
+  }, [initial?.managerId, t, people, employeeId]);
 
   const secondaryOptions = useMemo<CustomSelectOption[]>(() => {
     const keep = new Set(initial?.secondaryManagerIds ?? []);
@@ -225,8 +228,8 @@ export function EmployeeWizard({
     const visible = catalogs.department.filter((d) => d.isActive || keep.has(d.id));
     return flattenTree(visible.map((d) => ({ ...d, parentId: d.parentId ?? null })))
       .filter((d) => !taken.has(d.id))
-      .map((d) => ({ value: d.id, label: d.isActive ? d.name : `${d.name} (ngừng sử dụng)`, depth: d.depth || undefined }));
-  }, [catalogs.department, initial?.secondaryDepartmentIds, values.departmentId, values.secondaryDepartmentIds]);
+      .map((d) => ({ value: d.id, label: d.isActive ? d.name : t("ngungSuDung", { name: d.name }), depth: d.depth || undefined }));
+  }, [catalogs.department, initial?.secondaryDepartmentIds, t, values.departmentId, values.secondaryDepartmentIds]);
   const departmentName = (id: string) => catalogs.department.find((d) => d.id === id)?.name ?? "?";
 
   // Chức danh (OGS-89): đã chọn phòng → chỉ chức danh của phòng + "Xem tất cả chức danh"; chưa chọn phòng / xem tất cả → mọi chức
@@ -244,8 +247,8 @@ export function EmployeeWizard({
     [catalogs.jobTitle, values.departmentId, values.jobTitleId, showAllTitles, initial?.jobTitleId],
   );
   const jobTitleOptions = useMemo<CustomSelectOption[]>(() => {
-    const label = (i: CatalogOption) => (i.isActive ? i.name : `${i.name} (ngừng sử dụng)`);
-    const none: CustomSelectOption = { value: NONE, label: "— Chưa chọn —" };
+    const label = (i: CatalogOption) => (i.isActive ? i.name : t("ngungSuDung", { name: i.name }));
+    const none: CustomSelectOption = { value: NONE, label: t("chuaChon") };
     const nameOf = (id: string) => catalogs.department.find((d) => d.id === id)?.name ?? "?";
     if (titlePick.filtered) {
       return [
@@ -253,7 +256,7 @@ export function EmployeeWizard({
         ...titlePick.items.map((i) => ({ value: i.id, label: label(i) })),
         {
           value: SHOW_ALL_TITLES,
-          label: titlePick.hiddenCount > 0 ? t("showAllTitlesCount", { count: titlePick.hiddenCount }) : t("showAllTitles"),
+          label: titlePick.hiddenCount > 0 ? th("showAllTitlesCount", { count: titlePick.hiddenCount }) : th("showAllTitles"),
         },
       ];
     }
@@ -261,7 +264,7 @@ export function EmployeeWizard({
     const deptOrder = flattenTree(catalogs.department.map((d) => ({ ...d, parentId: d.parentId ?? null }))).map((d) => d.id);
     const deptIndex = new Map(deptOrder.map((id, index) => [id, index]));
     const groupOf = (i: CatalogOption) =>
-      i.departmentId && deptIndex.has(i.departmentId) ? nameOf(i.departmentId) : t("titleNoDepartmentGroup");
+      i.departmentId && deptIndex.has(i.departmentId) ? nameOf(i.departmentId) : th("titleNoDepartmentGroup");
     const rank = (i: CatalogOption) => (i.departmentId ? (deptIndex.get(i.departmentId) ?? Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER);
     const sorted = titlePick.items
       .map((item, index) => ({ item, index }))
@@ -269,17 +272,17 @@ export function EmployeeWizard({
       .map((x) => x.item);
     return [
       none,
-      ...(values.departmentId ? [{ value: ONLY_DEPARTMENT_TITLES, label: t("onlyDepartmentTitles", { department: nameOf(values.departmentId) }) }] : []),
+      ...(values.departmentId ? [{ value: ONLY_DEPARTMENT_TITLES, label: th("onlyDepartmentTitles", { department: nameOf(values.departmentId) }) }] : []),
       ...sorted.map((i) => ({ value: i.id, label: label(i), group: groupOf(i) })),
     ];
-  }, [titlePick, catalogs.department, values.departmentId, t]);
+  }, [titlePick, catalogs.department, values.departmentId, t, th]);
   const titleHint = !titlePick.filtered
     ? values.departmentId
-      ? t("allTitlesHint")
+      ? th("allTitlesHint")
       : undefined
     : titlePick.items.length === 0
-      ? t("noTitleInDepartment")
-      : t("departmentTitlesHint", { department: departmentName(values.departmentId) });
+      ? th("noTitleInDepartment")
+      : th("departmentTitlesHint", { department: departmentName(values.departmentId) });
 
   function pickJobTitle(value: string) {
     if (value === SHOW_ALL_TITLES || value === ONLY_DEPARTMENT_TITLES) {
@@ -306,7 +309,7 @@ export function EmployeeWizard({
   function addAssignment() {
     const channel = catalogs.channel.find((c) => c.isActive);
     if (!channel || !catalogs.industry.some((i) => i.isActive)) {
-      toast.error("Chưa có kênh / ngành hàng nào đang dùng — thêm ở Danh mục trước");
+      toast.error(t("chuaCoKenhNganhHang"));
       return;
     }
     set("assignments", [...values.assignments, { channelId: channel.id, industryIds: [], role: "SUPPORT" }]);
@@ -319,13 +322,24 @@ export function EmployeeWizard({
   }
 
   const industryById = useMemo(() => new Map(catalogs.industry.map((i) => [i.id, i])), [catalogs.industry]);
+  const noIndustryText = t("chonItNhat1Nganh");
   const assignmentIssues = useMemo(
     () =>
-      assignmentRowIssues(values.assignments, cellOwners, employeeId, {
-        channel: (id) => catalogs.channel.find((c) => c.id === id)?.name ?? "?",
-        industry: (id) => industryById.get(id)?.name ?? "?",
-      }),
-    [values.assignments, cellOwners, employeeId, catalogs.channel, industryById],
+      assignmentRowIssues(
+        values.assignments,
+        cellOwners,
+        employeeId,
+        {
+          channel: (id) => catalogs.channel.find((c) => c.id === id)?.name ?? "?",
+          industry: (id) => industryById.get(id)?.name ?? "?",
+        },
+        {
+          noIndustry: noIndustryText,
+          duplicateCell: (channel, industry) => t("nganhDaCoODongKhac", { channel, industry }),
+          ownerTaken: (channel, industry, owner) => t("nganhDaCoOwner", { channel, industry, owner }),
+        },
+      ),
+    [values.assignments, cellOwners, employeeId, catalogs.channel, industryById, noIndustryText, t],
   );
   const hasAssignmentIssues = assignmentIssues.some((list) => list.length > 0);
 
@@ -338,12 +352,12 @@ export function EmployeeWizard({
     }
     if (hasAssignmentIssues) {
       setShowAssignmentErrors(true);
-      setFormError(t("assignmentRowErrors"));
+      setFormError(th("assignmentRowErrors"));
       setStep(2);
       return;
     }
     if (createAccount && !initial?.accountUsername && password && password.length < 6) {
-      setErrors((e) => ({ ...e, password: "Mật khẩu tối thiểu 6 ký tự" }));
+      setErrors((e) => ({ ...e, password: t("matKhauToiThieu6") }));
       return;
     }
     setSaving(true);
@@ -355,14 +369,14 @@ export function EmployeeWizard({
         startDate: values.startDate || null,
         account: { create: createAccount && !initial?.accountUsername, password: createAccount ? password : undefined },
       });
-      toast.success(employeeId ? "Đã lưu hồ sơ" : "Đã thêm nhân viên");
+      toast.success(employeeId ? t("daLuuHoSo") : t("daThemNhanVien"));
       router.push(`/hr/employees/${id}`);
       router.refresh();
     } catch (err) {
-      const message = actionErrorMessage(err, "Không lưu được hồ sơ");
+      const message = actionErrorMessage(err, t("khongLuuDuocHoSo"));
       const target = stepOfError(message);
-      if (message === HR_MSG.codeTaken || message === HR_MSG.codeRequired) setErrors((e) => ({ ...e, code: message }));
-      else if (message === HR_MSG.emailTaken || message === HR_MSG.emailRequired || message === HR_MSG.emailInvalid) {
+      if (message === tlHrMsg("codeTaken") || message === tlHrMsg("codeRequired")) setErrors((e) => ({ ...e, code: message }));
+      else if (message === tlHrMsg("emailTaken") || message === tlHrMsg("emailRequired") || message === tlHrMsg("emailInvalid")) {
         setErrors((e) => ({ ...e, workEmail: message }));
       } else setFormError(message);
       if (target >= 0) setStep(target);
@@ -379,7 +393,7 @@ export function EmployeeWizard({
   // ---------- Giao diện ----------
 
   const personalInput = (field: PersonalField, type: "text" | "date" | "email" | "tel" = "text", max = 200, className?: string) => (
-    <Field label={PERSONAL_FIELD_LABEL[field]} htmlFor={`p-${field}`} className={className}>
+    <Field label={tlPersonalField(field)} htmlFor={`p-${field}`} className={className}>
       <input
         id={`p-${field}`}
         type={type}
@@ -395,7 +409,7 @@ export function EmployeeWizard({
   if (step === 0) {
     body = (
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Mã nhân viên" required htmlFor="code" error={errors.code} hint={checking.code ? "Đang kiểm tra…" : undefined}>
+        <Field label={t("maNhanVien")} required htmlFor="code" error={errors.code} hint={checking.code ? t("dangKiemTra") : undefined}>
           <input
             id="code"
             className={inputClass}
@@ -410,7 +424,7 @@ export function EmployeeWizard({
             placeholder="VD: NV001"
           />
         </Field>
-        <Field label="Họ tên" required htmlFor="fullName" error={errors.fullName}>
+        <Field label={t("hoTen")} required htmlFor="fullName" error={errors.fullName}>
           <input
             id="fullName"
             className={inputClass}
@@ -424,11 +438,11 @@ export function EmployeeWizard({
           />
         </Field>
         <Field
-          label="Email công việc"
+          label={t("emailCongViec")}
           required
           htmlFor="workEmail"
           error={errors.workEmail}
-          hint={checking.workEmail ? "Đang kiểm tra…" : "Dùng làm tên đăng nhập nếu tạo tài khoản"}
+          hint={checking.workEmail ? t("dangKiemTra") : t("dungLamTenDangNhap")}
         >
           <input
             id="workEmail"
@@ -442,18 +456,18 @@ export function EmployeeWizard({
               setErrors((er) => ({ ...er, workEmail: null }));
             }}
             onBlur={() => void checkDuplicate("workEmail")}
-            placeholder="ten@congty.vn"
+            placeholder={t("tenCongtyVn")}
           />
         </Field>
-        <Field label="Trạng thái" required>
+        <Field label={t("trangThai")} required>
           <CustomSelect
             value={values.status}
             onChange={(v) => set("status", v as EmployeeStatusValue)}
-            options={EMPLOYEE_STATUSES.map((s) => ({ value: s, label: EMPLOYEE_STATUS_LABEL[s] }))}
-            aria-label="Trạng thái"
+            options={EMPLOYEE_STATUSES.map((s) => ({ value: s, label: tlEmployeeStatus(s) }))}
+            aria-label={t("trangThai")}
           />
         </Field>
-        <Field label="Ngày vào làm" htmlFor="startDate">
+        <Field label={t("ngayVaoLam")} htmlFor="startDate">
           <input id="startDate" type="date" className={inputClass} value={values.startDate} onChange={(e) => set("startDate", e.target.value)} />
         </Field>
       </div>
@@ -461,7 +475,7 @@ export function EmployeeWizard({
   } else if (step === 1) {
     body = (
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Phòng ban" hint="Phòng chính — hiện ở danh sách nhân viên">
+        <Field label={t("phongBan")} hint={t("phongChinhHienODanh")}>
           <CustomSelect
             value={values.departmentId}
             onChange={(v) => {
@@ -469,12 +483,12 @@ export function EmployeeWizard({
               setValues((cur) => ({ ...cur, departmentId: v, secondaryDepartmentIds: cur.secondaryDepartmentIds.filter((id) => id !== v) }));
               setShowAllTitles(false);
             }}
-            options={catalogSelectOptions(catalogs.department, initial?.departmentId ?? NONE, "— Chưa chọn —", true)}
+            options={catalogSelectOptions(t, catalogs.department, initial?.departmentId ?? NONE, t("chuaChon"), true)}
             alwaysSearchable
-            aria-label="Phòng ban"
+            aria-label={t("phongBan")}
           />
         </Field>
-        <Field label="Phòng kiêm nhiệm" hint="Có thể chọn nhiều phòng, không trùng phòng chính">
+        <Field label={t("phongKiemNhiem")} hint={t("coTheChonNhieuPhong")}>
           <div className="space-y-2">
             {values.secondaryDepartmentIds.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
@@ -485,7 +499,7 @@ export function EmployeeWizard({
                       type="button"
                       onClick={() => set("secondaryDepartmentIds", values.secondaryDepartmentIds.filter((x) => x !== id))}
                       className="rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
-                      aria-label={`Bỏ phòng kiêm nhiệm ${departmentName(id)}`}
+                      aria-label={t("boPhongKiemNhiem", { value: departmentName(id) })}
                     >
                       <X className="size-3" />
                     </button>
@@ -497,14 +511,14 @@ export function EmployeeWizard({
               value=""
               onChange={(v) => v && set("secondaryDepartmentIds", [...values.secondaryDepartmentIds, v])}
               options={secondaryDeptOptions}
-              placeholder="+ Thêm phòng kiêm nhiệm"
+              placeholder={t("themPhongKiemNhiem")}
               alwaysSearchable
-              emptyText="Không còn phòng nào để chọn"
-              aria-label="Thêm phòng kiêm nhiệm"
+              emptyText={t("khongConPhongNaoDe")}
+              aria-label={t("themPhongKiemNhiem2")}
             />
           </div>
         </Field>
-        <Field label="Chức danh" hint={titleHint}>
+        <Field label={t("chucDanh")} hint={titleHint}>
           <CustomSelect
             key={titleMenu.key}
             defaultOpen={titleMenu.reopen}
@@ -513,29 +527,29 @@ export function EmployeeWizard({
             onChange={pickJobTitle}
             options={jobTitleOptions}
             alwaysSearchable
-            emptyText="Không tìm thấy chức danh"
-            aria-label="Chức danh"
+            emptyText={th("noJobTitleFound")}
+            aria-label={t("chucDanh")}
           />
         </Field>
-        <Field label="Cấp bậc">
+        <Field label={t("capBac")}>
           <CustomSelect
             value={values.levelId}
             onChange={(v) => set("levelId", v)}
-            options={catalogSelectOptions(catalogs.level, initial?.levelId ?? NONE, "— Chưa chọn —")}
-            aria-label="Cấp bậc"
+            options={catalogSelectOptions(t, catalogs.level, initial?.levelId ?? NONE, t("chuaChon"))}
+            aria-label={t("capBac")}
           />
         </Field>
-        <Field label={t("employeeType")}>
+        <Field label={th("employeeType")}>
           <CustomSelect
             value={values.employeeTypeId}
             onChange={(v) => set("employeeTypeId", v)}
-            options={catalogSelectOptions(catalogs.employeeType, initial?.employeeTypeId ?? NONE, t("employeeTypeNone"), false, (name) =>
+            options={catalogSelectOptions(t, catalogs.employeeType, initial?.employeeTypeId ?? NONE, th("employeeTypeNone"), false, (name) =>
               employeeTypeLabel(name, locale),
             )}
-            aria-label={t("employeeType")}
+            aria-label={th("employeeType")}
           />
         </Field>
-        <Field label="Quản lý trực tiếp" hint="Không chọn được cấp dưới của nhân viên này (vòng lặp)">
+        <Field label={t("quanLyTrucTiep")} hint={t("khongChonDuocCapDuoi")}>
           <CustomSelect
             value={values.managerId}
             onChange={(v) => {
@@ -543,10 +557,10 @@ export function EmployeeWizard({
             }}
             options={managerOptions}
             alwaysSearchable
-            aria-label="Quản lý trực tiếp"
+            aria-label={t("quanLyTrucTiep")}
           />
         </Field>
-        <Field label="Báo cáo phụ" className="sm:col-span-2" hint="Có thể chọn nhiều người, không trùng quản lý trực tiếp">
+        <Field label={t("baoCaoPhu")} className="sm:col-span-2" hint={t("coTheChonNhieuNguoi")}>
           <div className="space-y-2">
             {values.secondaryManagerIds.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
@@ -557,7 +571,7 @@ export function EmployeeWizard({
                       type="button"
                       onClick={() => set("secondaryManagerIds", values.secondaryManagerIds.filter((x) => x !== id))}
                       className="rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
-                      aria-label={`Bỏ ${personName(id)}`}
+                      aria-label={t("bo", { value: personName(id) })}
                     >
                       <X className="size-3" />
                     </button>
@@ -570,10 +584,10 @@ export function EmployeeWizard({
                 value=""
                 onChange={(v) => v && set("secondaryManagerIds", [...values.secondaryManagerIds, v])}
                 options={secondaryOptions}
-                placeholder="+ Thêm người báo cáo phụ"
+                placeholder={t("themNguoiBaoCaoPhu")}
                 alwaysSearchable
-                emptyText="Không còn ai để chọn"
-                aria-label="Thêm người báo cáo phụ"
+                emptyText={t("khongConAiDeChon")}
+                aria-label={t("themNguoiBaoCaoPhu2")}
               />
             </div>
           </div>
@@ -581,9 +595,9 @@ export function EmployeeWizard({
       </div>
     );
   } else if (step === 2) {
-    const inactive = (name: string) => `${name} ${t("inactiveSuffix")}`;
+    const inactive = (name: string) => `${name} ${th("inactiveSuffix")}`;
     const channelOpts = (keep: string) =>
-      catalogSelectOptions(catalogs.channel, keep, "", false, (name) => name).filter((o) => o.value !== NONE);
+      catalogSelectOptions(t, catalogs.channel, keep, "", false, (name) => name).filter((o) => o.value !== NONE);
     const industryLabel = (id: string) => {
       const item = industryById.get(id);
       if (!item) return "?";
@@ -596,25 +610,25 @@ export function EmployeeWizard({
         .map((i) => ({ value: i.id, label: i.isActive ? i.name : inactive(i.name) }));
     body = (
       <div className="space-y-3">
-        <p className="text-[12px] text-slate-500">{t("assignmentHint")}</p>
+        <p className="text-[12px] text-slate-500">{th("assignmentHint")}</p>
         {values.assignments.length === 0 && (
-          <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-[13px] text-slate-500">{t("assignmentEmpty")}</p>
+          <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-[13px] text-slate-500">{th("assignmentEmpty")}</p>
         )}
         {values.assignments.map((a, index) => {
-          const issues = assignmentIssues[index].filter((msg) => showAssignmentErrors || msg !== ASSIGNMENT_NO_INDUSTRY);
+          const issues = assignmentIssues[index].filter((msg) => showAssignmentErrors || msg !== noIndustryText);
           return (
             <div key={index} className={cn("rounded-lg border p-3", issues.length ? "border-red-200" : "border-slate-200")}>
               <div className="grid gap-2 sm:grid-cols-[180px_1fr_140px_auto] sm:items-start">
-                <Field label={t("assignmentChannel")}>
+                <Field label={th("assignmentChannel")}>
                   <CustomSelect
                     size="sm"
                     value={a.channelId}
                     onChange={(v) => updateAssignment(index, { channelId: v })}
                     options={channelOpts(initialChannels.has(a.channelId) ? a.channelId : NONE)}
-                    aria-label={t("assignmentChannel")}
+                    aria-label={th("assignmentChannel")}
                   />
                 </Field>
-                <Field label={t("assignmentIndustries")}>
+                <Field label={th("assignmentIndustries")}>
                   <div className="space-y-1.5">
                     {a.industryIds.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
@@ -628,7 +642,7 @@ export function EmployeeWizard({
                               type="button"
                               onClick={() => updateAssignment(index, { industryIds: a.industryIds.filter((x) => x !== id) })}
                               className="rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
-                              aria-label={t("removeIndustry", { name: industryLabel(id) })}
+                              aria-label={th("removeIndustry", { name: industryLabel(id) })}
                             >
                               <X className="size-3" />
                             </button>
@@ -641,27 +655,27 @@ export function EmployeeWizard({
                       value=""
                       onChange={(v) => v && updateAssignment(index, { industryIds: [...a.industryIds, v] })}
                       options={industryAddOpts(a)}
-                      placeholder={t("addIndustry")}
+                      placeholder={th("addIndustry")}
                       alwaysSearchable
-                      emptyText={t("noMoreIndustries")}
-                      aria-label={t("addIndustry")}
+                      emptyText={th("noMoreIndustries")}
+                      aria-label={th("addIndustry")}
                     />
                   </div>
                 </Field>
-                <Field label={t("assignmentRole")}>
+                <Field label={th("assignmentRole")}>
                   <CustomSelect
                     size="sm"
                     value={a.role}
                     onChange={(v) => updateAssignment(index, { role: v as AssignmentRoleValue })}
-                    options={ASSIGNMENT_ROLES.map((r) => ({ value: r, label: ASSIGNMENT_ROLE_LABEL[r] }))}
-                    aria-label={t("assignmentRole")}
+                    options={ASSIGNMENT_ROLES.map((r) => ({ value: r, label: tlAssignmentRole(r) }))}
+                    aria-label={th("assignmentRole")}
                   />
                 </Field>
                 <button
                   type="button"
                   onClick={() => set("assignments", values.assignments.filter((_, i) => i !== index))}
                   className="h-8 self-end rounded-md px-2 text-slate-400 hover:bg-red-50 hover:text-red-600 sm:mt-[22px] sm:self-start"
-                  aria-label={t("removeAssignmentRow")}
+                  aria-label={th("removeAssignmentRow")}
                 >
                   <Trash2 className="size-4" />
                 </button>
@@ -679,23 +693,23 @@ export function EmployeeWizard({
           );
         })}
         <Button variant="outline" size="sm" onClick={addAssignment} disabled={values.status === "RESIGNED"}>
-          <Plus className="size-3.5" aria-hidden /> {t("addAssignmentRow")}
+          <Plus className="size-3.5" aria-hidden /> {th("addAssignmentRow")}
         </Button>
-        {values.status === "RESIGNED" && <p className="text-[12px] text-slate-500">{HR_MSG.resignedAssignment}.</p>}
+        {values.status === "RESIGNED" && <p className="text-[12px] text-slate-500">{tlHrMsg("resignedAssignment")}.</p>}
       </div>
     );
   } else if (step === 3) {
     body = (
       <div className="space-y-5">
-        <p className="text-[12px] text-slate-500">Thông tin nhạy cảm — chỉ HR và chính nhân viên xem được.</p>
+        <p className="text-[12px] text-slate-500">{t("thongTinNhayCamChi")}</p>
         <div className="grid gap-4 sm:grid-cols-3">
           {personalInput("birthDate", "date")}
-          <Field label={PERSONAL_FIELD_LABEL.gender}>
+          <Field label={tlPersonalField("gender")}>
             <CustomSelect
               value={values.personal.gender ?? NONE}
               onChange={(v) => setPersonal("gender", v)}
-              options={[{ value: NONE, label: "— Chưa chọn —" }, ...GENDERS.map((g) => ({ value: g, label: GENDER_LABEL[g] }))]}
-              aria-label="Giới tính"
+              options={[{ value: NONE, label: t("chuaChon") }, ...GENDERS.map((g) => ({ value: g, label: tlGender(g) }))]}
+              aria-label={t("gioiTinh")}
             />
           </Field>
           {personalInput("address", "text", 500)}
@@ -724,7 +738,7 @@ export function EmployeeWizard({
   } else {
     body = initial?.accountUsername ? (
       <div className="rounded-lg bg-emerald-50 px-4 py-3 text-[13px] text-emerald-800">
-        Hồ sơ đã gắn tài khoản đăng nhập <span className="font-semibold">{initial.accountUsername}</span>.
+        {t("hoSoDaGanTai")} <span className="font-semibold">{initial.accountUsername}</span>.
       </div>
     ) : (
       <div className="space-y-4">
@@ -736,19 +750,18 @@ export function EmployeeWizard({
             onChange={(e) => setCreateAccount(e.target.checked)}
           />
           <span>
-            <span className="block text-[13px] font-medium text-slate-800">Tạo tài khoản đăng nhập</span>
+            <span className="block text-[13px] font-medium text-slate-800">{t("taoTaiKhoanDangNhap")}</span>
             <span className="block text-[12px] text-slate-500">
-              Tên đăng nhập = email công việc ({normalizeEmail(values.workEmail) || "chưa nhập"}). Email đã có tài khoản thì gắn tài khoản đó,
-              không tạo mới.
+              {t("tenDangNhapEmailCong", { value: normalizeEmail(values.workEmail) || t("chuaNhap") })}
             </span>
           </span>
         </label>
         {createAccount && (
           <Field
-            label="Mật khẩu ban đầu"
+            label={t("matKhauBanDau")}
             htmlFor="password"
             error={errors.password}
-            hint="Tối thiểu 6 ký tự. Bỏ trống nếu email đã có tài khoản."
+            hint={t("toiThieu6KyTu")}
             className="sm:w-1/2"
           >
             <PasswordInput
@@ -770,16 +783,16 @@ export function EmployeeWizard({
   return (
     <div className="space-y-5">
       <Link href={employeeId ? `/hr/employees/${employeeId}` : "/hr/employees"} className="inline-flex items-center gap-1 text-[12px] text-slate-500 hover:text-slate-800">
-        <ArrowLeft className="size-3.5" aria-hidden /> {employeeId ? "Về hồ sơ" : "Danh sách nhân viên"}
+        <ArrowLeft className="size-3.5" aria-hidden /> {employeeId ? t("veHoSo") : t("danhSachNhanVien")}
       </Link>
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">{employeeId ? `Sửa hồ sơ — ${initial?.fullName}` : "Thêm nhân viên"}</h1>
-        <p className="text-[13px] text-slate-500">Điền lần lượt 5 bước. Dữ liệu chỉ được lưu khi bấm “Lưu” ở bước cuối.</p>
+        <h1 className="text-2xl font-bold text-slate-900">{employeeId ? t("suaHoSo", { fullName: initial?.fullName ?? "" }) : t("themNhanVien")}</h1>
+        <p className="text-[13px] text-slate-500">{t("dienLanLuot5Buoc")}</p>
       </div>
 
-      <ol className="flex flex-wrap gap-2" aria-label="Các bước">
-        {STEPS.map((label, index) => (
-          <li key={label}>
+      <ol className="flex flex-wrap gap-2" aria-label={t("cacBuoc")}>
+        {STEPS.map((stepKey, index) => (
+          <li key={stepKey}>
             <button
               type="button"
               onClick={() => goTo(index)}
@@ -801,7 +814,7 @@ export function EmployeeWizard({
               >
                 {index < step ? <Check className="size-3" aria-hidden /> : index + 1}
               </span>
-              {label}
+              {t(stepKey)}
             </button>
           </li>
         ))}
@@ -809,7 +822,7 @@ export function EmployeeWizard({
 
       <div className="rounded-xl border border-slate-200/70 bg-white p-5">
         <h2 className="mb-4 text-[15px] font-semibold text-slate-900">
-          Bước {step + 1}. {STEPS[step]}
+          {t("buoc", { value: step + 1, value2: t(STEPS[step]) })}
         </h2>
         {formError && (
           <div className="mb-4 flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2.5 text-[13px] text-red-700" role="alert">
@@ -821,15 +834,15 @@ export function EmployeeWizard({
 
       <div className="flex items-center justify-between">
         <Button variant="ghost" size="sm" onClick={() => goTo(step - 1)} disabled={step === 0 || saving}>
-          Quay lại
+          {t("quayLai")}
         </Button>
         {last ? (
           <Button size="sm" onClick={handleSave} disabled={saving}>
-            {saving ? "Đang lưu…" : "Lưu"}
+            {saving ? t("dangLuu") : t("luu")}
           </Button>
         ) : (
           <Button size="sm" onClick={() => goTo(step + 1)}>
-            Tiếp
+            {t("tiep")}
           </Button>
         )}
       </div>

@@ -2,6 +2,8 @@ import { formatHm } from "@/lib/calendar-task-metrics";
 import type { Ymd } from "@/lib/calendar-time";
 import type { WeekProgressPoint } from "@/lib/work-week/types";
 import { dailySpentMinutes } from "./work-week-format";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Đường tiến độ 7 ngày (T2 → CN) của 1 việc: đường % (đậm) tới hôm nay, phần tương lai nét chấm giữ mức hiện tại,
 // vạch "hôm nay", cột mờ = giờ làm trong ngày. SVG thuần (không thư viện biểu đồ).
@@ -17,16 +19,17 @@ const PLOT_H = H - TOP - BOTTOM;
 const xAt = (i: number) => PAD_X + (i * (W - PAD_X * 2)) / 6;
 const yAt = (percent: number) => TOP + PLOT_H - (Math.max(0, Math.min(100, percent)) / 100) * PLOT_H;
 
-function describe(history: readonly WeekProgressPoint[], spent: (number | null)[]): string {
+function describe(t: Translate, history: readonly WeekProgressPoint[], spent: (number | null)[]): string {
   const parts = history.map((p, i) => {
     const pct = p.percent === null ? "—" : `${p.percent}%`;
-    const hours = spent[i] ? `, làm ${formatHm(spent[i] ?? 0)}` : "";
+    const hours = spent[i] ? t("lam", { value: formatHm(spent[i] ?? 0) }) : "";
     return `${DAY_SHORT[i]} ${pct}${hours}`;
   });
-  return `Tiến độ theo ngày: ${parts.join("; ")}`;
+  return t("tienDoTheoNgay", { value: parts.join("; ") });
 }
 
 export function WeekTaskSparkline({ history, today }: { history: readonly WeekProgressPoint[]; today: Ymd }) {
+  const t = useTranslations("components.calendar.workWeek.weekTaskSparkline");
   const spent = dailySpentMinutes(history);
   const maxSpent = Math.max(0, ...spent.map((m) => m ?? 0));
   const known = history.map((p, i) => ({ i, p })).filter(({ p }) => p.percent !== null && p.date <= today);
@@ -41,7 +44,7 @@ export function WeekTaskSparkline({ history, today }: { history: readonly WeekPr
       width={W}
       height={H}
       role="img"
-      aria-label={describe(history, spent)}
+      aria-label={describe(t, history, spent)}
       className="h-11 w-[168px] shrink-0 overflow-visible"
       data-task-sparkline
     >
@@ -61,7 +64,7 @@ export function WeekTaskSparkline({ history, today }: { history: readonly WeekPr
               rx={1.5}
               className="fill-sky-200/70"
             >
-              <title>{`${DAY_SHORT[i]}: làm ${formatHm(m)}`}</title>
+              <title>{t("lam2", { value: DAY_SHORT[i], value2: formatHm(m) })}</title>
             </rect>
           ) : null,
         )}

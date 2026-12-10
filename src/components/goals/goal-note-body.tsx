@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { NOTE_FOCUS_RING } from "@/components/goals/goal-note-kinds";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 /** Khớp class `line-clamp-4` bên dưới. */
 const CLAMP_LINES = 4;
@@ -13,6 +14,7 @@ const CLAMP_LINES = 4;
  * Đo tràn thật bằng ResizeObserver → chỉ hiện nút khi chữ thực sự bị cắt ở độ rộng hiện tại.
  */
 export function GoalNoteBody({ text, muted = false }: { text: string; muted?: boolean }) {
+  const t = useTranslations("components.goals.goalNoteBody");
   const bodyId = useId();
   const ref = useRef<HTMLParagraphElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -51,7 +53,7 @@ export function GoalNoteBody({ text, muted = false }: { text: string; muted?: bo
           onClick={() => setExpanded((v) => !v)}
           className={cn("mt-1 rounded-sm text-[12px] font-medium text-blue-600 hover:text-blue-700 hover:underline", NOTE_FOCUS_RING)}
         >
-          {expanded ? "Thu gọn" : "Xem thêm"}
+          {expanded ? t("thuGon") : t("xemThem")}
         </button>
       )}
     </div>

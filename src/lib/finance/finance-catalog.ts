@@ -19,6 +19,21 @@ export const CONTRACT_STATUSES = [
 export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
 export const DEFAULT_CONTRACT_STATUS: ContractStatus = "Đang review HD";
 
+/**
+ * Mã dịch của các giá trị danh mục tiếng Việt (OGS-73): DB vẫn lưu đúng chữ tiếng Việt; giao diện EN đổi chữ qua
+ * messages common.finContractStatus / finBillingFrequency / finRevenueRecognition theo mã này. Giá trị lạ → hiện nguyên chữ.
+ */
+export const CONTRACT_STATUS_CODE: Record<ContractStatus, string> = {
+  "Đang review HD": "REVIEW",
+  "Chờ ký": "AWAITING_SIGNATURE",
+  "Đã ký": "SIGNED",
+  "Đang thực hiện": "IN_PROGRESS",
+  "Tạm dừng": "PAUSED",
+  "Hoàn thành": "COMPLETED",
+  "Đã thanh lý": "LIQUIDATED",
+  "Hủy": "CANCELLED",
+};
+
 /** Loại HĐ — 2 giá trị. */
 export const CONTRACT_KINDS = ["CONTRACT", "ANNEX"] as const;
 export type ContractKind = (typeof CONTRACT_KINDS)[number];
@@ -32,6 +47,20 @@ export const DEFAULT_BILLING_FREQUENCY: BillingFrequency = "Chưa nhập";
 /** Revenue Recognition — 3 giá trị (không bắt buộc). */
 export const REVENUE_RECOGNITIONS = ["Một lần", "Theo tháng", "Theo mốc nghiệm thu"] as const;
 export type RevenueRecognition = (typeof REVENUE_RECOGNITIONS)[number];
+
+export const BILLING_FREQUENCY_CODE: Record<BillingFrequency, string> = {
+  "Chưa nhập": "NOT_SET",
+  "Một lần": "ONCE",
+  "Hàng tháng": "MONTHLY",
+  "Hàng quý": "QUARTERLY",
+  "Theo mốc": "MILESTONE",
+};
+
+export const REVENUE_RECOGNITION_CODE: Record<RevenueRecognition, string> = {
+  "Một lần": "ONCE",
+  "Theo tháng": "MONTHLY",
+  "Theo mốc nghiệm thu": "ACCEPTANCE_MILESTONE",
+};
 
 /** Đường thu tiền của hợp đồng. */
 export const COLLECTION_ROUTES = ["DIRECT", "PARTNER"] as const;

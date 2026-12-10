@@ -9,6 +9,7 @@
 //  - Năng lực tuần (giờ): 1 số cho mọi tuần, lưu ở User.weeklyCapacityHours — 0–168, bước 0,5; ô trống = chưa nhập.
 // Dữ liệu: src/actions/workload.ts · Giao diện: src/components/projects/workload/workload-view.tsx.
 
+import type { AppLocale } from "@/i18n/locale";
 import { addDays, calendarWeekStart, isYmd, vnToday, weekRange, type Ymd } from "@/lib/calendar-time";
 import { effectiveDeadline } from "@/lib/crm/customer-work-model";
 import { isClosedStatus } from "@/lib/work-item-status";
@@ -196,8 +197,8 @@ export function validateCapacity(value: number | null): { ok: true; value: numbe
   return { ok: true, value: Math.round(value / CAPACITY_STEP) * CAPACITY_STEP };
 }
 
-/** 8 → "8" · 7.5 → "7,5" · −2.25 → "−2,25" (dấu phẩy thập phân kiểu Việt). */
-export function formatHours(value: number): string {
-  const rounded = Math.round(value * 100) / 100;
-  return String(rounded).replace(".", ",").replace("-", "−");
+/** 8 → "8" · 7.5 → "7,5" · −2.25 → "−2,25" (VI: dấu phẩy thập phân; EN: "7.5", "−2.25" — OGS-73). */
+export function formatHours(value: number, locale: AppLocale = "vi"): string {
+  const rounded = String(Math.round(value * 100) / 100).replace("-", "−");
+  return locale === "en" ? rounded : rounded.replace(".", ",");
 }

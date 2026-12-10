@@ -2,7 +2,6 @@ import { CustomSelect } from "@/components/custom-select";
 import { GoalStatusLozenge } from "@/components/goals/goal-ui";
 import { GOAL_STATUS_META } from "@/lib/goal-status";
 import {
-  CHECK_IN_STATUS_HINT,
   checkInDateLabel,
   TARGET_STATUS_OPTIONS,
   TARGET_STATUS_UNSET,
@@ -10,6 +9,7 @@ import {
   type ProjectStatus,
 } from "@/lib/projects/check-in";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Viên trạng thái check-in của dự án (EXC-1401) — đúng viên / nhãn / màu của Goal (GOAL_STATUS_META) + chữ nhỏ "Check-in dd/MM"
 // (giờ VN) hoặc "Chưa check-in". Dòng danh sách Projects + đầu trang dự án. Tách riêng với viên trạng thái plan của Agent PO.
@@ -25,11 +25,13 @@ export function ProjectCheckInStatus({
   updatedAt: string | null;
   className?: string;
 }) {
-  const viLabel = CHECK_IN_STATUS_HINT[status];
+  const tlCheckInStatus = useTranslations("common.checkInStatus");
+  const t = useTranslations("components.projects.projectStatus");
+  const viLabel = tlCheckInStatus(status);
   return (
     <span data-project-status={status} className={cn("inline-flex shrink-0 items-center gap-1.5", className)}>
-      <GoalStatusLozenge status={status} title={`Trạng thái check-in: ${viLabel}`} />
-      <span className="sr-only">Trạng thái check-in: {viLabel}.</span>
+      <GoalStatusLozenge status={status} title={t("trangThaiCheckIn", { viLabel })} />
+      <span className="sr-only">{t("trangThaiCheckIn2", { viLabel })}</span>
       <span className="text-[12px] tabular-nums text-slate-600">{checkInDateLabel(updatedAt)}</span>
     </span>
   );
@@ -40,11 +42,13 @@ export function ProjectCheckInStatus({
  * ("Đúng tiến độ", "Có rủi ro"… — chỉ tiêu chưa chọn lần nào hiện "Chưa cập nhật"). Danh sách Projects, khối Mục tiêu, check-in tuần.
  */
 export function TargetStatusBadge({ status, className }: { status: ProjectStatus; className?: string }) {
-  const label = CHECK_IN_STATUS_HINT[status];
+  const tlCheckInStatus = useTranslations("common.checkInStatus");
+  const t = useTranslations("components.projects.projectStatus");
+  const label = tlCheckInStatus(status);
   return (
     <span
       data-target-status={status}
-      title={`Trạng thái chỉ tiêu: ${label}`}
+      title={t("trangThaiChiTieu", { label })}
       className={cn(
         "inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded px-1.5 py-px text-[11px] font-semibold leading-4",
         GOAL_STATUS_META[status].lozenge,
@@ -52,7 +56,7 @@ export function TargetStatusBadge({ status, className }: { status: ProjectStatus
       )}
     >
       <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", GOAL_STATUS_META[status].dot)} />
-      <span className="sr-only">Trạng thái: </span>
+      <span className="sr-only">{t("trangThai")} </span>
       {label}
     </span>
   );
@@ -75,16 +79,19 @@ export function TargetStatusSelect({
   disabled?: boolean;
   id?: string;
 }) {
+  const tlTargetStatusOption = useTranslations("common.targetStatusOption");
+  const tlCheckInStatus = useTranslations("common.checkInStatus");
+  const t = useTranslations("components.projects.projectStatus");
   return (
     <CustomSelect
       id={id}
       size="sm"
-      aria-label={`Trạng thái: ${targetName}`}
+      aria-label={t("trangThai2", { targetName })}
       value={value ?? TARGET_STATUS_UNSET}
       onChange={(v) => onChange(toCheckInStatus(v))}
       disabled={disabled}
-      emptyText="Không có trạng thái khớp"
-      options={TARGET_STATUS_OPTIONS.map((o) => {
+      emptyText={t("khongCoTrangThaiKhop")}
+      options={TARGET_STATUS_OPTIONS.map((o) => ({ ...o, label: tlTargetStatusOption(o.value || "none") })).map((o) => ({ ...o, label: tlCheckInStatus(o.value || "none") })).map((o) => ({ ...o, label: tlCheckInStatus(o.value || "none") })).map((o) => {
         const status = toCheckInStatus(o.value);
         return {
           ...o,

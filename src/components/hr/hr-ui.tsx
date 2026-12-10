@@ -7,8 +7,9 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { EMPLOYEE_STATUS_LABEL, type EmployeeStatusValue } from "@/lib/hr/hr-model";
+import { type EmployeeStatusValue } from "@/lib/hr/hr-model";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Mảnh giao diện dùng chung của phân hệ Nhân sự (OGS-13).
 
@@ -17,15 +18,16 @@ import { cn } from "@/lib/utils";
  * Admin, CEO, HR; trang /hr/roles tự kiểm lại ở máy chủ).
  */
 export function HrNav({ canManage, canViewRoles }: { canManage: boolean; canViewRoles: boolean }) {
+  const t = useTranslations("components.hr.hrUi");
   const pathname = usePathname();
   const tabs = [
-    { href: "/hr/employees", label: "Nhân viên" },
-    { href: "/hr/org", label: "Sơ đồ tổ chức" },
-    ...(canManage ? [{ href: "/hr/catalog", label: "Danh mục" }] : []),
-    ...(canViewRoles ? [{ href: "/hr/roles", label: "Phân quyền" }] : []),
+    { href: "/hr/employees", label: t("nhanVien") },
+    { href: "/hr/org", label: t("soDoToChuc") },
+    ...(canManage ? [{ href: "/hr/catalog", label: t("danhMuc") }] : []),
+    ...(canViewRoles ? [{ href: "/hr/roles", label: t("phanQuyen") }] : []),
   ];
   return (
-    <nav className="flex gap-1 border-b border-slate-200" aria-label="Nhân sự">
+    <nav className="flex gap-1 border-b border-slate-200" aria-label={t("nhanSu")}>
       {tabs.map((tab) => {
         const active = pathname.startsWith(tab.href);
         return (
@@ -53,9 +55,10 @@ const STATUS_CLASS: Record<EmployeeStatusValue, string> = {
 };
 
 export function StatusBadge({ status }: { status: EmployeeStatusValue }) {
+  const tlEmployeeStatus = useTranslations("common.employeeStatus");
   return (
     <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset", STATUS_CLASS[status])}>
-      {EMPLOYEE_STATUS_LABEL[status]}
+      {tlEmployeeStatus(status)}
     </span>
   );
 }
@@ -132,6 +135,7 @@ export function HrModal({
   footer: ReactNode;
   width?: number;
 }) {
+  const t = useTranslations("components.hr.hrUi");
   const titleId = useId();
   const panelRef = useFocusTrap<HTMLDivElement>({ active: open });
   useEffect(() => {
@@ -162,7 +166,7 @@ export function HrModal({
             type="button"
             onClick={onClose}
             disabled={busy}
-            aria-label="Đóng"
+            aria-label={t("dong")}
             className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-40"
           >
             <X className="size-4" />

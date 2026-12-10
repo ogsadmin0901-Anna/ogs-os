@@ -3,17 +3,19 @@ import { isoWeekKey, isoWeekNumber } from "@/lib/calendar-periods";
 import { weekPercent } from "@/lib/work-week/burndown";
 import type { ProgressSource, WeekChecklistItem, WeekTask, WorkWeekView } from "@/lib/work-week/types";
 import { EMPTY_UNSCHEDULED, isUnscheduled, type UnscheduledState } from "@/lib/calendar-unscheduled";
+import type { Translate } from "@/i18n/translate";
+import type { AppLocale } from "@/i18n/locale";
 
 // Tab "Tuần làm việc" — hàm THUẦN cho UI (sắp xếp, lọc, cập nhật lạc quan, nhãn tuần). Test: work-week-format.test.ts.
 
 export type WeekTaskFilter = "all" | "open" | "overdue" | "unscheduled";
 
-export const WEEK_TASK_FILTERS: { key: WeekTaskFilter; label: string }[] = [
-  { key: "all", label: "Tất cả" },
-  { key: "open", label: "Chưa xong" },
-  { key: "overdue", label: "Quá hạn" },
-  { key: "unscheduled", label: "Chưa xếp lịch" },
-];
+export const WEEK_TASK_FILTERS = (tr: Translate): { key: WeekTaskFilter; label: string }[] => ([
+  { key: "all", label: tr("tatCa") },
+  { key: "open", label: tr("chuaXong") },
+  { key: "overdue", label: tr("quaHan") },
+  { key: "unscheduled", label: tr("chuaXepLich") },
+]);
 
 /** Thẻ việc thuộc 1 việc của tuần chưa có khối nào (src/lib/calendar-unscheduled.ts — subtask tính qua việc cha). */
 export function isWeekTaskUnscheduled(task: WeekTask, state: UnscheduledState): boolean {
@@ -63,28 +65,32 @@ export function filterWeekTasks(
   return [...tasks];
 }
 
-export const PROGRESS_SOURCE_LABEL: Record<ProgressSource, string> = {
-  checklist: "Checklist",
-  manual: "Tự cập nhật",
-  status: "Theo trạng thái",
-};
+export const PROGRESS_SOURCE_LABEL = (tr: Translate): Record<ProgressSource, string> => ({
+  checklist: tr("danhSachKiemTra"),
+  manual: tr("tuCapNhat"),
+  status: tr("theoTrangThai"),
+});
 
 /** "Checklist 3/5" · "Tự cập nhật" · "Theo trạng thái". */
-export function progressSourceText(task: Pick<WeekTask, "progressSource" | "checklist">): string {
+export function progressSourceText(tr: Translate, task: Pick<WeekTask, "progressSource" | "checklist">): string {
   if (task.progressSource === "checklist" && task.checklist) return `Checklist ${task.checklist.done}/${task.checklist.total}`;
-  return PROGRESS_SOURCE_LABEL[task.progressSource];
+  return PROGRESS_SOURCE_LABEL(tr)[task.progressSource];
 }
 
-export const REASON_LABEL: Record<WeekTask["reasons"][number], string> = {
-  scheduled: "Có lịch",
-  deadline: "Hạn trong tuần",
-  sprint: "Sprint đang chạy",
-  done: "Xong trong tuần",
-};
+export const REASON_LABEL = (tr: Translate): Record<WeekTask["reasons"][number], string> => ({
+  scheduled: tr("coLich"),
+  deadline: tr("hanTrongTuan"),
+  sprint: tr("sprintDangChay"),
+  done: tr("xongTrongTuan"),
+});
 
 /** "Tuần 45 · 3/11 – 9/11". */
-export function weekLabel(weekStart: Ymd): string {
-  return `Tuần ${isoWeekNumber(isoWeekKey(weekStart))} · ${formatDayMonth(weekStart)} – ${formatDayMonth(addDays(weekStart, 6))}`;
+export function weekLabel(tr: Translate, weekStart: Ymd, locale: AppLocale): string {
+  return tr("tuan", {
+    value: isoWeekNumber(isoWeekKey(weekStart)),
+    value2: formatDayMonth(weekStart, locale),
+    value3: formatDayMonth(addDays(weekStart, 6), locale),
+  });
 }
 
 /** Ghi % của hôm nay vào đường tiến độ (chỉ khi hôm nay thuộc tuần). */

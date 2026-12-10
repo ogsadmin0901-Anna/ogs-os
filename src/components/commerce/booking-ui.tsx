@@ -9,6 +9,7 @@ import { OS_INPUT_CLASS } from "@/components/os/os-ui";
 import { useCommerceT } from "@/components/commerce/commerce-locale";
 import { formatVnd } from "@/lib/finance/finance-format";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Mảnh giao diện dùng chung của tab KOL / UGC và Video Booking (OGS-82): ô form có lỗi THEO Ô, ngăn kéo chi tiết (portal ra
 // document.body, mobile rộng hết màn), hàng thẻ số. Chữ qua useCommerceT (VI | EN).
@@ -107,6 +108,8 @@ export function IntInput({ value, onChange, ...rest }: Common & { value: string;
 
 /** Ô tiền VND: chấm phân cách nghìn, rỗng → null. */
 export function MoneyInput({ value, onChange, ...rest }: Common & { value: number | null; onChange: (v: number | null) => void }) {
+  const tr = useTranslations("components.commerce.bookingUi");
+  const { locale } = useCommerceT();
   const id = useId();
   return (
     <FieldShell {...rest} htmlFor={id}>
@@ -114,7 +117,7 @@ export function MoneyInput({ value, onChange, ...rest }: Common & { value: numbe
         <input
           id={id}
           inputMode="numeric"
-          value={value === null ? "" : formatVnd(value)}
+          value={value === null ? "" : formatVnd(value, locale)}
           disabled={rest.disabled}
           aria-invalid={!!rest.error || undefined}
           onChange={(e) => {
@@ -123,7 +126,7 @@ export function MoneyInput({ value, onChange, ...rest }: Common & { value: numbe
           }}
           className={cn(inputClass(rest.error), "pr-7 text-right tabular-nums")}
         />
-        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">đ</span>
+        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">{tr("d")}</span>
       </div>
     </FieldShell>
   );

@@ -11,6 +11,11 @@ import type { UserCard } from "@/actions/user-card";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { actionErrorMessage } from "@/lib/action-error";
 import { loadUserCard, peekUserCard } from "@/components/users/user-card/user-card-cache";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
+import { formatDate } from "@/lib/locale-format";
+import type { AppLocale } from "@/i18n/locale";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 const CARD_WIDTH = 320;
 const GAP = 8;
@@ -18,17 +23,17 @@ const EDGE = 8;
 const COPIED_MS = 1500;
 
 /** "Hoạt động 5 phút trước" — trạng thái dưới tên. */
-function lastSeenLabel(card: UserCard): string {
-  if (card.locked) return "Tài khoản đã khoá";
-  if (card.online) return "Đang hoạt động";
-  if (!card.lastSeen) return "Chưa hoạt động";
+function lastSeenLabel(t: Translate, card: UserCard, locale: AppLocale): string {
+  if (card.locked) return t("taiKhoanDaKhoa");
+  if (card.online) return t("dangHoatDong");
+  if (!card.lastSeen) return t("chuaHoatDong");
   const min = Math.max(1, Math.floor((Date.now() - new Date(card.lastSeen).getTime()) / 60_000));
-  if (min < 60) return `Hoạt động ${min} phút trước`;
+  if (min < 60) return t("hoatDongPhutTruoc", { min });
   const hours = Math.floor(min / 60);
-  if (hours < 24) return `Hoạt động ${hours} giờ trước`;
+  if (hours < 24) return t("hoatDongGioTruoc", { hours });
   const days = Math.floor(hours / 24);
-  if (days < 30) return `Hoạt động ${days} ngày trước`;
-  return `Hoạt động lần cuối ${new Date(card.lastSeen).toLocaleDateString("vi-VN")}`;
+  if (days < 30) return t("hoatDongNgayTruoc", { days });
+  return t("hoatDongLanCuoi", { value: formatDate(card.lastSeen, locale) });
 }
 
 /** Đặt thẻ dưới phần tử được bấm (không đủ chỗ → phía trên), luôn nằm trong màn hình. Ghi thẳng style, không setState. */
@@ -48,6 +53,7 @@ function place(card: HTMLElement, anchor: HTMLElement) {
 }
 
 export function UserCardPopover({ userId, anchor, onClose }: { userId: string; anchor: HTMLElement; onClose: () => void }) {
+  const t = useTranslations("components.users.userCard.userCardPopover");
   const cardRef = useRef<HTMLDivElement>(null);
   const [card, setCard] = useState<UserCard | null>(() => peekUserCard(userId));
   const [error, setError] = useState<string | null>(null);
@@ -56,10 +62,10 @@ export function UserCardPopover({ userId, anchor, onClose }: { userId: string; a
     let alive = true;
     loadUserCard(userId).then(
       (data) => { if (alive) setCard(data); },
-      (err: unknown) => { if (alive) setError(actionErrorMessage(err, "Không tải được hồ sơ")); },
+      (err: unknown) => { if (alive) setError(actionErrorMessage(err, t("khongTaiDuocHoSo"))); },
     );
     return () => { alive = false; };
-  }, [userId]);
+  }, [t, userId]);
 
   // Vị trí: lúc mở, khi nội dung đổi chiều cao (tải xong), khi cuộn / đổi cỡ cửa sổ.
   useLayoutEffect(() => {
@@ -116,7 +122,7 @@ export function UserCardPopover({ userId, anchor, onClose }: { userId: string; a
       ref={cardRef}
       role="dialog"
       aria-labelledby={card ? titleId : undefined}
-      aria-label={card ? undefined : "Hồ sơ người dùng"}
+      aria-label={card ? undefined : t("hoSoNguoiDung")}
       tabIndex={-1}
       data-user-card=""
       style={{ visibility: "hidden", top: 0, left: 0, width: CARD_WIDTH }}
@@ -125,7 +131,7 @@ export function UserCardPopover({ userId, anchor, onClose }: { userId: string; a
       <button
         type="button"
         onClick={closeAndRefocus}
-        aria-label="Đóng"
+        aria-label={t("dong")}
         className="absolute right-2 top-2 z-10 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
       >
         <X className="h-4 w-4" aria-hidden />
@@ -161,6 +167,8 @@ function CardSkeleton() {
 }
 
 function CardBody({ card, titleId, onDone }: { card: UserCard; titleId: string; onDone: () => void }) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.users.userCard.userCardPopover");
   const router = useRouter();
   const [opening, setOpening] = useState(false);
 
@@ -171,7 +179,7 @@ function CardBody({ card, titleId, onDone }: { card: UserCard; titleId: string; 
       onDone();
       router.push(`/chat/${channel.id}`);
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không mở được tin nhắn"));
+      toast.error(actionErrorMessage(err, t("khongMoDuocTinNhan")));
       setOpening(false);
     }
   }
@@ -190,24 +198,24 @@ function CardBody({ card, titleId, onDone }: { card: UserCard; titleId: string; 
         <div className="min-w-0 flex-1">
           <h2 id={titleId} className="truncate text-[15px] font-semibold text-slate-900" title={card.name}>{card.name}</h2>
           <p className={`truncate text-[13px] ${card.jobTitle ? "text-slate-700" : "text-slate-500 italic"}`}>
-            {card.jobTitle ?? "Chưa có chức danh"}
+            {card.jobTitle ?? t("chuaCoChucDanh")}
           </p>
-          <p className={`mt-0.5 text-[12px] ${card.online ? "font-medium text-emerald-700" : "text-slate-500"}`}>{lastSeenLabel(card)}</p>
+          <p className={`mt-0.5 text-[12px] ${card.online ? "font-medium text-emerald-700" : "text-slate-500"}`}>{lastSeenLabel(t, card, locale)}</p>
         </div>
       </div>
 
       <dl className="space-y-0.5 border-t border-slate-100 px-2 py-2">
-        <InfoRow icon={<Phone className="h-4 w-4" aria-hidden />} label="Điện thoại" copyValue={card.phone}>
+        <InfoRow icon={<Phone className="h-4 w-4" aria-hidden />} label={t("dienThoai")} copyValue={card.phone}>
           {card.phone ? (
             <a href={`tel:${card.phone}`} className="text-blue-700 hover:underline">{card.phone}</a>
           ) : null}
         </InfoRow>
-        <InfoRow icon={<Mail className="h-4 w-4" aria-hidden />} label="Email" copyValue={card.email}>
+        <InfoRow icon={<Mail className="h-4 w-4" aria-hidden />} label={t("email")} copyValue={card.email}>
           {card.email ? (
             <a href={`mailto:${card.email}`} className="break-all text-blue-700 hover:underline">{card.email}</a>
           ) : null}
         </InfoRow>
-        <InfoRow icon={<ShieldCheck className="h-4 w-4" aria-hidden />} label="Vai trò">
+        <InfoRow icon={<ShieldCheck className="h-4 w-4" aria-hidden />} label={t("vaiTro")}>
           {card.roles.length ? (
             <span className="flex flex-wrap gap-1">
               {card.roles.map((r) => (
@@ -225,7 +233,7 @@ function CardBody({ card, titleId, onDone }: { card: UserCard; titleId: string; 
             onClick={onDone}
             className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           >
-            <Pencil className="h-3.5 w-3.5" aria-hidden /> Sửa hồ sơ của tôi
+            <Pencil className="h-3.5 w-3.5" aria-hidden /> {t("suaHoSoCuaToi")}
           </Link>
         ) : (
           <button
@@ -234,7 +242,7 @@ function CardBody({ card, titleId, onDone }: { card: UserCard; titleId: string; 
             disabled={opening || card.locked}
             className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-600 text-[13px] font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <MessageCircle className="h-3.5 w-3.5" aria-hidden /> {opening ? "Đang mở…" : "Nhắn tin"}
+            <MessageCircle className="h-3.5 w-3.5" aria-hidden /> {opening ? t("dangMo") : t("nhanTin")}
           </button>
         )}
       </div>
@@ -243,6 +251,7 @@ function CardBody({ card, titleId, onDone }: { card: UserCard; titleId: string; 
 }
 
 function InfoRow({ icon, label, copyValue, children }: { icon: ReactNode; label: string; copyValue?: string | null; children: ReactNode }) {
+  const t = useTranslations("components.users.userCard.userCardPopover");
   const [copied, setCopied] = useState(false);
   async function copy() {
     if (!copyValue) return;
@@ -251,7 +260,7 @@ function InfoRow({ icon, label, copyValue, children }: { icon: ReactNode; label:
       setCopied(true);
       setTimeout(() => setCopied(false), COPIED_MS);
     } catch {
-      toast.error("Không sao chép được — hãy chọn và sao chép thủ công");
+      toast.error(t("khongSaoChepDuocHay"));
     }
   }
   return (
@@ -259,14 +268,14 @@ function InfoRow({ icon, label, copyValue, children }: { icon: ReactNode; label:
       <span className="mt-0.5 shrink-0 text-slate-400">{icon}</span>
       <div className="min-w-0 flex-1">
         <dt className="text-[11px] font-medium text-slate-500">{label}</dt>
-        <dd className="text-[13px] text-slate-800">{children ?? <span className="text-slate-500 italic">Chưa cập nhật</span>}</dd>
+        <dd className="text-[13px] text-slate-800">{children ?? <span className="text-slate-500 italic">{t("chuaCapNhat")}</span>}</dd>
       </div>
       {copyValue && (
         <button
           type="button"
           onClick={copy}
-          aria-label={copied ? `Đã sao chép ${label.toLowerCase()}` : `Sao chép ${label.toLowerCase()}`}
-          title={copied ? "Đã sao chép" : "Sao chép"}
+          aria-label={copied ? t("daSaoChep", { value: label.toLowerCase() }) : t("saoChep", { value: label.toLowerCase() })}
+          title={copied ? t("daSaoChep2") : t("saoChep2")}
           className="mt-1 shrink-0 rounded-md p-1 text-slate-400 transition hover:bg-white hover:text-slate-700 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 sm:opacity-0 sm:group-hover:opacity-100"
         >
           {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}

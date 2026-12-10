@@ -6,6 +6,7 @@ import { FIELD_INPUT, SELECT_WRAP } from "@/components/sales/customer/customer-i
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { FOCUS_RING } from "@/components/sales/customer/customer-ui";
 import { actionErrorMessage } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
 
 // Trường sửa tại chỗ kiểu Bitrix24: nhãn trên, giá trị dưới; bút chì hiện khi hover / focus; Enter lưu,
 // Esc huỷ (ô nhiều dòng: Ctrl/⌘+Enter lưu); rời ô cũng lưu. Trống → "Thêm …" mờ, bấm để nhập.
@@ -43,6 +44,7 @@ function useShownValue(value: string) {
 }
 
 export function InlineField({ label, value, emptyLabel, canEdit, kind = "text", maxLength = 200, required, hint, placeholder, renderValue, onSave }: InlineFieldProps) {
+  const t = useTranslations("components.sales.customer.inlineField");
   const [shown, setShown] = useShownValue(value);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -71,7 +73,7 @@ export function InlineField({ label, value, emptyLabel, canEdit, kind = "text", 
     const next = draft.trim();
     if (next === shown.trim()) return close(refocus);
     if (required && !next) {
-      setError(`${label} không được để trống`);
+      setError(t("khongDuocDeTrong", { label }));
       return;
     }
     setSaving(true);
@@ -81,7 +83,7 @@ export function InlineField({ label, value, emptyLabel, canEdit, kind = "text", 
       close(refocus);
     } catch (err) {
       // onSave đã báo lỗi (toast) — giữ ô để sửa lại, hiện lý do ngay dưới ô (vd tên trùng khách khác — OGS-57).
-      setError(actionErrorMessage(err, "Không lưu được"));
+      setError(actionErrorMessage(err, t("khongLuuDuoc")));
     } finally {
       setSaving(false);
     }
@@ -109,7 +111,7 @@ export function InlineField({ label, value, emptyLabel, canEdit, kind = "text", 
       <div className="flex min-h-6 items-center justify-between gap-2">
         <label htmlFor={editing ? inputId : undefined} className="text-[12px] font-medium text-slate-500">{label}</label>
         {canEdit && !editing && shown && (
-          <button ref={pencilRef} type="button" onClick={start} aria-label={`Sửa ${label.toLowerCase()}`} title={`Sửa ${label.toLowerCase()}`} className={PENCIL_BTN}>
+          <button ref={pencilRef} type="button" onClick={start} aria-label={t("sua", { value: label.toLowerCase() })} title={t("sua", { value: label.toLowerCase() })} className={PENCIL_BTN}>
             <Icon name="pencil" size={13} />
           </button>
         )}
@@ -147,10 +149,10 @@ export function InlineField({ label, value, emptyLabel, canEdit, kind = "text", 
           {error && <p className="text-[12px] font-medium text-red-600">{error}</p>}
           <div className="flex items-center gap-1.5">
             <button type="button" className={SMALL_PRIMARY} disabled={saving} onMouseDown={(e) => e.preventDefault()} onClick={() => void commit()}>
-              {saving ? "Đang lưu…" : "Lưu"}
+              {saving ? t("dangLuu") : t("luu")}
             </button>
-            <button type="button" className={SMALL_GHOST} onMouseDown={(e) => e.preventDefault()} onClick={cancel}>Huỷ</button>
-            <span className="ml-auto hidden text-[11px] text-slate-500 sm:inline">{kind === "textarea" ? "Ctrl+Enter lưu · Esc huỷ" : hint ?? "Enter lưu · Esc huỷ"}</span>
+            <button type="button" className={SMALL_GHOST} onMouseDown={(e) => e.preventDefault()} onClick={cancel}>{t("huy")}</button>
+            <span className="ml-auto hidden text-[11px] text-slate-500 sm:inline">{kind === "textarea" ? t("ctrlEnterLuuEscHuy") : hint ?? t("enterLuuEscHuy")}</span>
           </div>
         </div>
       ) : shown ? (
@@ -161,7 +163,7 @@ export function InlineField({ label, value, emptyLabel, canEdit, kind = "text", 
           {emptyLabel}
         </button>
       ) : (
-        <p className="mt-0.5 text-[13px] text-slate-500">Chưa có</p>
+        <p className="mt-0.5 text-[13px] text-slate-500">{t("chuaCo")}</p>
       )}
     </div>
   );
@@ -180,6 +182,7 @@ interface InlineSelectFieldProps {
 
 /** Trường chọn (người phụ trách, trường tuỳ chỉnh dạng chọn): chọn là lưu ngay. */
 export function InlineSelectField({ label, value, options, emptyLabel, canEdit, renderValue, onSave }: InlineSelectFieldProps) {
+  const t = useTranslations("components.sales.customer.inlineField");
   const [shown, setShown] = useShownValue(value);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -205,7 +208,7 @@ export function InlineSelectField({ label, value, options, emptyLabel, canEdit, 
       <div className="flex min-h-6 items-center justify-between gap-2">
         <span id={`${selectId}-label`} className="text-[12px] font-medium text-slate-500">{label}</span>
         {canEdit && !editing && current && shown && (
-          <button type="button" onClick={() => setEditing(true)} aria-label={`Sửa ${label.toLowerCase()}`} title={`Sửa ${label.toLowerCase()}`} className={PENCIL_BTN}>
+          <button type="button" onClick={() => setEditing(true)} aria-label={t("sua", { value: label.toLowerCase() })} title={t("sua", { value: label.toLowerCase() })} className={PENCIL_BTN}>
             <Icon name="pencil" size={13} />
           </button>
         )}
@@ -220,7 +223,7 @@ export function InlineSelectField({ label, value, options, emptyLabel, canEdit, 
           <div className={`min-w-0 flex-1 ${SELECT_WRAP}`}>
             <CustomSelect id={selectId} value={shown} onChange={(v) => void pick(v)} options={options} disabled={saving} aria-labelledby={`${selectId}-label`} />
           </div>
-          <button type="button" className={SMALL_GHOST} onClick={() => setEditing(false)}>Huỷ</button>
+          <button type="button" className={SMALL_GHOST} onClick={() => setEditing(false)}>{t("huy")}</button>
         </div>
       ) : shown && current ? (
         <div className="mt-0.5 min-w-0 text-[13px] leading-5 text-slate-800">{renderValue ? renderValue(shown) : current.label}</div>
@@ -230,7 +233,7 @@ export function InlineSelectField({ label, value, options, emptyLabel, canEdit, 
           {emptyLabel}
         </button>
       ) : (
-        <p className="mt-0.5 text-[13px] text-slate-500">Chưa có</p>
+        <p className="mt-0.5 text-[13px] text-slate-500">{t("chuaCo")}</p>
       )}
     </div>
   );

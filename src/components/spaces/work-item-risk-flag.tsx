@@ -8,16 +8,11 @@ import { Flag } from "lucide-react";
 import { updateWorkItem } from "@/actions/work-items";
 import { toastActionError } from "@/lib/toast-helpers";
 import { AutoGrowTextarea } from "@/components/ui/auto-grow-textarea";
-import {
-  isValidRiskNote,
-  RISK_FLAG_OFF_LABEL,
-  RISK_FLAG_ON_LABEL,
-  RISK_NOTE_EMPTY_LABEL,
-  RISK_NOTE_MAX,
-  riskNoteLength,
-} from "@/lib/work-item-risk-model";
+import { isValidRiskNote, RISK_FLAG_OFF_LABEL, RISK_FLAG_ON_LABEL, RISK_NOTE_MAX, riskNoteLength } from "@/lib/work-item-risk-model";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
-const SAVE_FAILED = "Chưa lưu được cờ rủi ro — thử lại";
+const SAVE_FAILED = (t: Translate) => (t("chuaLuuDuocCoRui"));
 
 /**
  * Render-prop: `aside` = nút / nhãn cờ ở đầu mục Mô tả, `block` = mô tả rủi ro hoặc ô nhập (đặt trên nội dung Mô tả).
@@ -32,6 +27,8 @@ export function WorkItemRiskFlag({ workItemId, initialAtRisk, initialRiskNote, r
   onSaved?: (saved: { atRisk: boolean; riskNote: string | null }) => void;
   children: (parts: { aside: ReactNode; block: ReactNode }) => ReactNode;
 }) {
+  const tlWorkItem = useTranslations("common.workItem");
+  const t = useTranslations("components.spaces.workItemRiskFlag");
   const [atRisk, setAtRisk] = useState(initialAtRisk);
   const [note, setNote] = useState(initialRiskNote);
   const [editing, setEditing] = useState(false);
@@ -55,7 +52,7 @@ export function WorkItemRiskFlag({ workItemId, initialAtRisk, initialRiskNote, r
       setEditing(false);
       onSaved?.({ atRisk: true, riskNote: draft.trim() });
     } catch (err) {
-      toastActionError(err, SAVE_FAILED);
+      toastActionError(err, SAVE_FAILED(t));
     } finally {
       setSaving(false);
     }
@@ -71,7 +68,7 @@ export function WorkItemRiskFlag({ workItemId, initialAtRisk, initialRiskNote, r
       setEditing(false);
       onSaved?.({ atRisk: false, riskNote: null });
     } catch (err) {
-      toastActionError(err, SAVE_FAILED);
+      toastActionError(err, SAVE_FAILED(t));
     } finally {
       setSaving(false);
     }
@@ -80,17 +77,17 @@ export function WorkItemRiskFlag({ workItemId, initialAtRisk, initialRiskNote, r
   const aside: ReactNode = atRisk ? (
     <span className="inline-flex h-7 items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-2 text-[12px] font-medium text-red-700">
       <Flag size={13} strokeWidth={2.2} className="fill-red-500 text-red-600" aria-hidden />
-      {RISK_FLAG_ON_LABEL}
+      {tlWorkItem("RISK_FLAG_ON_LABEL")}
     </span>
   ) : readOnly || editing ? null : (
     <button
       type="button"
       onClick={startEdit}
-      title="Đánh dấu việc này đang có rủi ro"
+      title={t("danhDauViecNayDang")}
       className="inline-flex h-7 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-[12px] font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700"
     >
       <Flag size={13} strokeWidth={2.2} aria-hidden />
-      {RISK_FLAG_OFF_LABEL}
+      {tlWorkItem("RISK_FLAG_OFF_LABEL")}
     </button>
   );
 
@@ -100,7 +97,7 @@ export function WorkItemRiskFlag({ workItemId, initialAtRisk, initialRiskNote, r
     const tooLong = length > RISK_NOTE_MAX;
     block = (
       <div className="mb-3 space-y-1.5">
-        <label htmlFor={`risk-note-${workItemId}`} className="block text-[12px] font-medium text-slate-700">Rủi ro là gì?</label>
+        <label htmlFor={`risk-note-${workItemId}`} className="block text-[12px] font-medium text-slate-700">{t("ruiRoLaGi")}</label>
         <AutoGrowTextarea
           id={`risk-note-${workItemId}`}
           value={draft}
@@ -109,7 +106,7 @@ export function WorkItemRiskFlag({ workItemId, initialAtRisk, initialRiskNote, r
           minRows={2}
           autoFocus
           disabled={saving}
-          placeholder="Vd: Chờ đối tác gửi tài liệu, có thể trễ hạn 1 tuần"
+          placeholder={t("vdChoDoiTacGui")}
           className="w-full resize-none rounded-md border border-slate-300 px-2.5 py-2 text-[13px] text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
         />
         <div className="flex items-center gap-2">
@@ -119,10 +116,10 @@ export function WorkItemRiskFlag({ workItemId, initialAtRisk, initialRiskNote, r
             disabled={saving || !isValidRiskNote(draft)}
             className="h-8 rounded-md bg-blue-600 px-3 text-[12px] font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {saving ? "Đang lưu…" : "Lưu"}
+            {saving ? t("dangLuu") : t("luu")}
           </button>
           <button type="button" onClick={() => setEditing(false)} disabled={saving} className="text-[12px] text-slate-500 hover:text-slate-700">
-            Huỷ
+            {t("huy")}
           </button>
           <span className={`ml-auto text-[11px] tabular-nums ${tooLong ? "font-medium text-red-600" : "text-slate-400"}`} aria-live="polite">
             {length}/{RISK_NOTE_MAX}
@@ -134,13 +131,13 @@ export function WorkItemRiskFlag({ workItemId, initialAtRisk, initialRiskNote, r
     block = (
       <div className="mb-3 border-l-2 border-red-300 pl-3">
         <p className={`whitespace-pre-wrap break-words text-[13px] ${note ? "text-slate-700" : "italic text-slate-400"}`}>
-          {note || RISK_NOTE_EMPTY_LABEL}
+          {note || tlWorkItem("RISK_NOTE_EMPTY_LABEL")}
         </p>
         {!readOnly && (
           <div className="mt-1 flex items-center gap-3 text-[12px]">
-            <button type="button" onClick={startEdit} disabled={saving} className="font-medium text-blue-600 hover:text-blue-700 disabled:opacity-50">Sửa</button>
+            <button type="button" onClick={startEdit} disabled={saving} className="font-medium text-blue-600 hover:text-blue-700 disabled:opacity-50">{t("sua")}</button>
             <button type="button" onClick={removeFlag} disabled={saving} className="font-medium text-red-600 hover:text-red-700 disabled:opacity-50">
-              {saving ? "Đang gỡ…" : "Gỡ cờ"}
+              {saving ? t("dangGo") : t("goCo")}
             </button>
           </div>
         )}

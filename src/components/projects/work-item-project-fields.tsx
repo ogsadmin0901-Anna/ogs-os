@@ -12,18 +12,12 @@ import { setEpicProject } from "@/actions/projects";
 import { actionErrorMessage } from "@/lib/action-error";
 import { CustomSelect } from "@/components/custom-select";
 import { TargetsMultiSelect } from "@/components/projects/targets-multi-select";
-import {
-  NO_PROJECT_LABEL,
-  epicAfterProjectChange,
-  epicsForProject,
-  projectOfEpic,
-  targetFieldState,
-  targetOptionLabel,
-  type WorkItemProjectFieldsData,
-} from "@/lib/projects/work-item-targets-model";
+import { epicAfterProjectChange, epicsForProject, projectOfEpic, targetFieldState, targetOptionLabel, type WorkItemProjectFieldsData } from "@/lib/projects/work-item-targets-model";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
-export const PROJECT_FIELD_LABEL = "Dự án";
-export const TARGETS_FIELD_LABEL = "Chỉ tiêu phục vụ";
+export const PROJECT_FIELD_LABEL = (tr: Translate) => (tr("duAn"));
+export const TARGETS_FIELD_LABEL = (tr: Translate) => (tr("chiTieuPhucVu"));
 
 interface Options {
   workItemId: string;
@@ -48,6 +42,8 @@ export interface WorkItemProjectFields {
 }
 
 export function useWorkItemProjectFields({ workItemId, epicId = "", onClearEpic, readOnly = false }: Options): WorkItemProjectFields {
+  const tlLibText = useTranslations("common.libText");
+  const tr = useTranslations("components.projects.workItemProjectFields");
   const router = useRouter();
   // Kèm id việc: khung đổi sang việc khác (cùng component) thì dữ liệu cũ không hiện nhầm trong lúc tải.
   const [loaded, setLoaded] = useState<{ id: string; data: WorkItemProjectFieldsData } | null>(null);
@@ -77,13 +73,13 @@ export function useWorkItemProjectFields({ workItemId, epicId = "", onClearEpic,
           if (initial || next.projectId) setFilterProjectId(next.projectId ?? "");
         })
         .catch((err) => {
-          if (active && initial) toast.error(actionErrorMessage(err, "Không tải được danh sách dự án"));
+          if (active && initial) toast.error(actionErrorMessage(err, tr("khongTaiDuocDanhSach")));
         });
       return () => {
         active = false;
       };
     },
-    [workItemId, setData],
+    [workItemId, setData, tr],
   );
 
   useEffect(() => load(true), [load]);
@@ -104,7 +100,7 @@ export function useWorkItemProjectFields({ workItemId, epicId = "", onClearEpic,
       router.refresh();
     } catch (err) {
       setData(prev);
-      toast.error(actionErrorMessage(err, "Không đổi được dự án của Epic"));
+      toast.error(actionErrorMessage(err, tr("khongDoiDuocDuAn")));
     } finally {
       setSavingProject(false);
     }
@@ -123,7 +119,7 @@ export function useWorkItemProjectFields({ workItemId, epicId = "", onClearEpic,
         await setWorkItemTargets({ workItemId, targetIds: next });
         router.refresh();
       } catch (err) {
-        toast.error(actionErrorMessage(err, "Không lưu được chỉ tiêu"));
+        toast.error(actionErrorMessage(err, tr("khongLuuDuocChiTieu")));
         reload();
       }
     });
@@ -138,13 +134,13 @@ export function useWorkItemProjectFields({ workItemId, epicId = "", onClearEpic,
 
   const projectField = (
     <CustomSelect
-      aria-label={PROJECT_FIELD_LABEL}
+      aria-label={PROJECT_FIELD_LABEL(tr)}
       value={projectId}
       onChange={(v) => (kind === "epic" ? void changeEpicProject(v) : changeStoryProject(v))}
-      options={[{ value: "", label: NO_PROJECT_LABEL }, ...projects.map((p) => ({ value: p.id, label: p.name }))]}
-      placeholder={NO_PROJECT_LABEL}
+      options={[{ value: "", label: tlLibText("NO_PROJECT_LABEL") }, ...projects.map((p) => ({ value: p.id, label: p.name }))]}
+      placeholder={tlLibText("NO_PROJECT_LABEL")}
       alwaysSearchable
-      emptyText="Không tìm thấy dự án"
+      emptyText={tr("khongTimThayDuAn")}
       disabled={locked || savingProject || data === null}
     />
   );
@@ -156,7 +152,7 @@ export function useWorkItemProjectFields({ workItemId, epicId = "", onClearEpic,
       hint={state.hint}
       disabled={locked || state.locked}
       onChange={saveTargets}
-      label={TARGETS_FIELD_LABEL}
+      label={TARGETS_FIELD_LABEL(tr)}
     />
   );
 

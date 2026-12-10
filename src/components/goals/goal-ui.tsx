@@ -3,6 +3,7 @@ import type { GoalStatus } from "@prisma/client";
 import { GOAL_SCORE_MAX, GOAL_STATUS_META, formatGoalScore } from "@/lib/goal-status";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Primitive UI dùng chung cho Goal/KR (list, chi tiết, Home, timeline). Không state → dùng được ở cả server.
 
@@ -46,12 +47,13 @@ export function GoalScoreDots({
   score: number | null;
   className?: string;
 }) {
+  const t = useTranslations("components.goals.goalUi");
   const filled = score ?? 0;
   const fill = GOAL_STATUS_META[status].dot;
   return (
     <span
       className={cn("inline-flex items-center gap-[3px]", className)}
-      aria-label={score == null ? "Chưa chấm điểm" : `Điểm ${formatGoalScore(score)}`}
+      aria-label={score == null ? t("chuaChamDiem") : t("diem", { value: formatGoalScore(score) ?? "" })}
       role="img"
     >
       {Array.from({ length: GOAL_SCORE_MAX }, (_, i) => (
@@ -63,10 +65,11 @@ export function GoalScoreDots({
 
 /** Icon goal (lucide "Goal" — bia + cờ kiểu Jira). Goal cha tô cam, goal lá xám. */
 export function GoalIcon({ isParent = false, size = 15 }: { isParent?: boolean; size?: number }) {
+  const t = useTranslations("components.goals.goalUi");
   return (
     <span
       className={cn("flex shrink-0 items-center justify-center", isParent ? "text-orange-500" : "text-slate-500")}
-      title={isParent ? "Goal (có goal con)" : "Goal"}
+      title={isParent ? t("goalCoGoalCon") : t("goal")}
     >
       <GoalGlyph size={size} strokeWidth={isParent ? 2.2 : 1.9} />
     </span>
@@ -75,8 +78,9 @@ export function GoalIcon({ isParent = false, size = 15 }: { isParent?: boolean; 
 
 /** Icon Key Result (đường đi lên), tô màu theo trạng thái KR. */
 export function KeyResultIcon({ status, size = 14 }: { status: GoalStatus; size?: number }) {
+  const t = useTranslations("components.goals.goalUi");
   return (
-    <span className={cn("flex shrink-0 items-center justify-center", GOAL_STATUS_META[status].text)} title="Key Result">
+    <span className={cn("flex shrink-0 items-center justify-center", GOAL_STATUS_META[status].text)} title={t("keyResult")}>
       <KrGlyph size={size} strokeWidth={2.2} />
     </span>
   );
@@ -104,11 +108,12 @@ export function PersonAvatar({
   size?: number;
   className?: string;
 }) {
+  const t = useTranslations("components.goals.goalUi");
   const style = { width: size, height: size, fontSize: Math.max(9, Math.round(size * 0.42)) };
   if (!person) {
     return (
       <span
-        title="Chưa gán người phụ trách"
+        title={t("chuaGanNguoiPhuTrach")}
         style={style}
         className={cn("inline-flex shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 text-slate-400", className)}
       >

@@ -17,15 +17,17 @@ import { registerComposer } from "@/components/sales/customer/composer-bus";
 import type { ComposerMode } from "@/components/sales/customer/customer-tabs";
 import { TODO_TITLE } from "@/components/sales/customer/timeline-meta";
 import { actionErrorMessage } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Khung soạn đầu Dòng thời gian (kiểu Bitrix24): Bình luận (soạn rich text, @Tên để nhắc) · Tương tác (OGS-65: họp, gọi,
 // email, ghi chú + người tham gia, cam kết, tài liệu, follow up = task chuẩn) · Việc cần làm (hạn, người làm, nội dung).
 
-const MODES: { key: ComposerMode; label: string; icon: IconName; placeholder: string }[] = [
-  { key: "comment", label: "Bình luận", icon: "comment", placeholder: "Viết bình luận về khách… gõ @Tên để nhắc đồng nghiệp" },
-  { key: "activity", label: "Tương tác", icon: "phone", placeholder: "Ghi lại buổi họp, cuộc gọi, email, ghi chú…" },
-  { key: "todo", label: "Việc cần làm", icon: "todo", placeholder: "Hẹn việc cần làm tiếp với khách…" },
-];
+const MODES = (t: Translate): { key: ComposerMode; label: string; icon: IconName; placeholder: string }[] => ([
+  { key: "comment", label: t("binhLuan"), icon: "comment", placeholder: t("vietBinhLuanVeKhach") },
+  { key: "activity", label: t("tuongTac"), icon: "phone", placeholder: t("ghiLaiBuoiHopCuoc") },
+  { key: "todo", label: t("viecCanLam"), icon: "todo", placeholder: t("henViecCanLamTiep") },
+]);
 
 interface TimelineComposerProps {
   /** Loại ghi nhận người xem được dùng (theo quyền: bình luận "comment.create", hoạt động / việc quyền sửa khách này — của mình / của người khác). */
@@ -54,7 +56,8 @@ function appendMention(html: string, name: string): string {
 }
 
 export function TimelineComposer({ modes: allowed, spaceId, customerId, meId, today, members, deals, initialMode, onPosted }: TimelineComposerProps) {
-  const modes = MODES.filter((m) => allowed.includes(m.key));
+  const t = useTranslations("components.sales.customer.timelineComposer");
+  const modes = MODES(t).filter((m) => allowed.includes(m.key));
   const startMode = initialMode && allowed.includes(initialMode) ? initialMode : null;
   const [mode, setMode] = useState<ComposerMode>(startMode ?? modes[0]?.key ?? "comment");
   const [expanded, setExpanded] = useState(!!startMode);
@@ -94,8 +97,8 @@ export function TimelineComposer({ modes: allowed, spaceId, customerId, meId, to
 
   if (!current) return null;
   return (
-    <section ref={rootRef} className={`${CARD} scroll-mt-4`} aria-label="Ghi nhận tương tác với khách">
-      <div role="tablist" aria-label="Loại ghi nhận" onKeyDown={onTabKey} className="flex gap-1 overflow-x-auto border-b border-slate-100 px-2 [scrollbar-width:none]">
+    <section ref={rootRef} className={`${CARD} scroll-mt-4`} aria-label={t("ghiNhanTuongTacVoi")}>
+      <div role="tablist" aria-label={t("loaiGhiNhan")} onKeyDown={onTabKey} className="flex gap-1 overflow-x-auto border-b border-slate-100 px-2 [scrollbar-width:none]">
         {modes.map((m) => {
           const active = m.key === mode;
           return (
@@ -145,6 +148,7 @@ export function TimelineComposer({ modes: allowed, spaceId, customerId, meId, to
 }
 
 function CommentForm({ customerId, members, onCancel, onDone }: { customerId: string; members: { id: string; name: string; avatarUrl?: string | null }[]; onCancel: () => void; onDone: () => void }) {
+  const t = useTranslations("components.sales.customer.timelineComposer");
   const [content, setContent] = useState("");
   const [sending, setSending] = useState(false);
   const empty = isEmptyHtml(content);
@@ -154,10 +158,10 @@ function CommentForm({ customerId, members, onCancel, onDone }: { customerId: st
     setSending(true);
     try {
       await addComment({ content, customerId });
-      toast.success("Đã đăng bình luận");
+      toast.success(t("daDangBinhLuan"));
       onDone();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không đăng được bình luận"));
+      toast.error(actionErrorMessage(err, t("khongDangDuocBinhLuan")));
     } finally {
       setSending(false);
     }
@@ -173,17 +177,17 @@ function CommentForm({ customerId, members, onCancel, onDone }: { customerId: st
         }
       }}
     >
-      <div aria-label="Nội dung bình luận" className="[&_.ProseMirror]:min-h-[96px]">
-        <RichTextEditor value={content} onChange={setContent} placeholder="Viết bình luận về khách… gõ @Tên để nhắc đồng nghiệp" autoFocus />
+      <div aria-label={t("noiDungBinhLuan")} className="[&_.ProseMirror]:min-h-[96px]">
+        <RichTextEditor value={content} onChange={setContent} placeholder={t("vietBinhLuanVeKhach")} autoFocus />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={BTN_SOLID} disabled={empty || sending} onClick={() => void send()}>
-          {sending ? "Đang gửi…" : "Gửi bình luận"}
+          {sending ? t("dangGui") : t("guiBinhLuan")}
         </button>
         <button type="button" className="inline-flex h-9 items-center rounded-md px-3 text-[13px] font-medium text-slate-600 hover:bg-slate-100" onClick={onCancel}>
-          Huỷ
+          {t("huy")}
         </button>
-        <span className="hidden text-[12px] text-slate-500 md:inline">Ctrl+Enter để gửi</span>
+        <span className="hidden text-[12px] text-slate-500 md:inline">{t("ctrlEnterDeGui")}</span>
         <MentionPicker members={members} onPick={(name) => setContent((html) => appendMention(html, name))} />
       </div>
     </div>
@@ -191,6 +195,7 @@ function CommentForm({ customerId, members, onCancel, onDone }: { customerId: st
 }
 
 function MentionPicker({ members, onPick }: { members: { id: string; name: string; avatarUrl?: string | null }[]; onPick: (name: string) => void }) {
+  const t = useTranslations("components.sales.customer.timelineComposer");
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -217,7 +222,7 @@ function MentionPicker({ members, onPick }: { members: { id: string; name: strin
         aria-haspopup="listbox"
         className={`inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[12px] font-semibold text-slate-600 hover:border-slate-300 hover:text-blue-700 ${FOCUS_RING}`}
       >
-        <Icon name="at" size={13} /> Nhắc tên
+        <Icon name="at" size={13} /> {t("nhacTen")}
       </button>
       {open && (
         <div
@@ -234,13 +239,13 @@ function MentionPicker({ members, onPick }: { members: { id: string; name: strin
             autoFocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Tìm đồng nghiệp…"
-            aria-label="Tìm đồng nghiệp để nhắc tên"
+            placeholder={t("timDongNghiep")}
+            aria-label={t("timDongNghiepDeNhac")}
             className="mb-1 h-8 w-full rounded-md border border-slate-200 px-2.5 text-[13px] outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
           />
-          <ul role="listbox" aria-label="Đồng nghiệp" className="max-h-56 overflow-y-auto">
+          <ul role="listbox" aria-label={t("dongNghiep")} className="max-h-56 overflow-y-auto">
             {list.length === 0 ? (
-              <li className="px-2 py-2 text-[12px] text-slate-500">Không tìm thấy</li>
+              <li className="px-2 py-2 text-[12px] text-slate-500">{t("khongTimThay")}</li>
             ) : (
               list.map((m) => (
                 <li key={m.id}>
@@ -285,21 +290,22 @@ function ActivityComposer({
   onCancel: () => void;
   onDone: (type: string) => void;
 }) {
+  const t = useTranslations("components.sales.customer.timelineComposer");
   const [saving, setSaving] = useState(false);
   const [initial] = useState(() => draftFrom(null, meId, spaceId));
   async function create(d: ActivityDraft) {
     setSaving(true);
     try {
       const item = await createCustomerActivity({ customerId, ...draftToInput(d) });
-      toast.success("Đã lưu tương tác", { description: item.task?.state === "ok" ? `Task follow up ${item.task.code || item.task.title}` : undefined });
+      toast.success(t("daLuuTuongTac"), { description: item.task?.state === "ok" ? t("taskFollowUp", { value: item.task.code || item.task.title }) : undefined });
       onDone(item.type);
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Chưa lưu được tương tác — thử lại"));
+      toast.error(actionErrorMessage(err, t("chuaLuuDuocTuongTac")));
     } finally {
       setSaving(false);
     }
   }
-  return <ActivityForm spaceId={spaceId} customerId={customerId} initial={initial} deals={deals} members={members} submitLabel="Lưu tương tác" saving={saving} onSubmit={create} onCancel={onCancel} autoFocus />;
+  return <ActivityForm spaceId={spaceId} customerId={customerId} initial={initial} deals={deals} members={members} submitLabel={t("luuTuongTac")} saving={saving} onSubmit={create} onCancel={onCancel} autoFocus />;
 }
 
 function TodoForm({
@@ -317,16 +323,17 @@ function TodoForm({
   onCancel: () => void;
   onDone: () => void;
 }) {
+  const t = useTranslations("components.sales.customer.timelineComposer");
   const [note, setNote] = useState("");
   const [due, setDue] = useState(addDaysYmd(today, 1));
   const [assignee, setAssignee] = useState(meId);
   const [saving, setSaving] = useState(false);
   const canSave = !!note.trim() && !!due;
   const quick = [
-    { label: "Hôm nay", value: today },
-    { label: "Ngày mai", value: addDaysYmd(today, 1) },
-    { label: "+3 ngày", value: addDaysYmd(today, 3) },
-    { label: "+1 tuần", value: addDaysYmd(today, 7) },
+    { label: t("homNay"), value: today },
+    { label: t("ngayMai"), value: addDaysYmd(today, 1) },
+    { label: t("k3Ngay"), value: addDaysYmd(today, 3) },
+    { label: t("k1Tuan"), value: addDaysYmd(today, 7) },
   ];
 
   async function submit(e: FormEvent) {
@@ -342,22 +349,22 @@ function TodoForm({
         followUpNote: note.trim(),
         followUpById: assignee || meId,
       });
-      toast.success("Đã thêm việc cần làm");
+      toast.success(t("daThemViecCanLam"));
       onDone();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không thêm được việc cần làm"));
+      toast.error(actionErrorMessage(err, t("khongThemDuocViecCan")));
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <form onSubmit={submit} className="@container space-y-3" aria-label="Thêm việc cần làm">
-      <Field label="Việc cần làm" htmlFor="todo-note" required>
-        <input id="todo-note" autoFocus value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className={FIELD_INPUT} placeholder="VD: Gửi báo giá gói camera, gọi lại chốt lịch demo…" />
+    <form onSubmit={submit} className="@container space-y-3" aria-label={t("themViecCanLam")}>
+      <Field label={t("viecCanLam")} htmlFor="todo-note" required>
+        <input id="todo-note" autoFocus value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className={FIELD_INPUT} placeholder={t("vDGuiBaoGiaGoi")} />
       </Field>
       <div className="grid gap-3 @lg:grid-cols-[minmax(0,1fr)_200px]">
-        <Field label="Hạn" htmlFor="todo-due" required>
+        <Field label={t("han")} htmlFor="todo-due" required>
           <div className="flex flex-wrap items-center gap-1.5">
             <input id="todo-due" type="date" value={due} min={today} onChange={(e) => setDue(e.target.value)} className={`${FIELD_INPUT} w-auto min-w-[150px] flex-1`} />
             {quick.map((q) => (
@@ -375,15 +382,15 @@ function TodoForm({
             ))}
           </div>
         </Field>
-        <Field label="Người làm" htmlFor="todo-by">
+        <Field label={t("nguoiLam")} htmlFor="todo-by">
           <div className={SELECT_WRAP}>
-            <CustomSelect id="todo-by" value={assignee} onChange={setAssignee} options={members.map((m) => personOption(m, m.id === meId ? `${m.name} (tôi)` : m.name))} aria-label="Người làm việc cần làm" />
+            <CustomSelect id="todo-by" value={assignee} onChange={setAssignee} options={members.map((m) => personOption(m, m.id === meId ? t("toi", { name: m.name }) : m.name))} aria-label={t("nguoiLamViecCanLam")} />
           </div>
         </Field>
       </div>
       <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-        <button type="submit" className={BTN_SOLID} disabled={saving || !canSave}>{saving ? "Đang lưu…" : "Thêm việc"}</button>
-        <button type="button" className="inline-flex h-9 items-center rounded-md px-3 text-[13px] font-medium text-slate-600 hover:bg-slate-100" onClick={onCancel}>Huỷ</button>
+        <button type="submit" className={BTN_SOLID} disabled={saving || !canSave}>{saving ? t("dangLuu") : t("themViec")}</button>
+        <button type="button" className="inline-flex h-9 items-center rounded-md px-3 text-[13px] font-medium text-slate-600 hover:bg-slate-100" onClick={onCancel}>{t("huy")}</button>
       </div>
     </form>
   );

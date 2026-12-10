@@ -5,6 +5,8 @@ import type { GoalNoteKind } from "@prisma/client";
 import { BTN_PRIMARY, BTN_SECONDARY, MODAL_INPUT, MODAL_TEXTAREA, ModalField } from "@/components/goals/goal-modal";
 import { GOAL_NOTE_KIND_META, NOTE_BODY_MAX, NOTE_FOCUS_RING, NOTE_TITLE_MAX } from "@/components/goals/goal-note-kinds";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
+import { useFormat } from "@/components/i18n/use-format";
 import { CustomSelect } from "@/components/custom-select";
 import { personOption } from "@/components/ui/person-option";
 import { useBizT } from "@/components/ceo/biz-locale";
@@ -25,10 +27,11 @@ interface GoalNoteFormProps {
 
 /** Bộ đếm ký tự — chỉ hiện khi đã dùng ≥ 80% giới hạn. */
 function CharCount({ length, max }: { length: number; max: number }) {
+  const fmt = useFormat();
   if (length < max * 0.8) return null;
   return (
     <p className={cn("text-right text-[12px] tabular-nums", length >= max ? "font-medium text-red-600" : "text-slate-500")}>
-      {length.toLocaleString("vi-VN")}/{max.toLocaleString("vi-VN")}
+      {fmt.number(length)}/{fmt.number(max)}
     </p>
   );
 }
@@ -44,12 +47,14 @@ function initialRows(body: string | undefined): number {
  * Enter ở tiêu đề → xuống ô nội dung; Cmd/Ctrl+Enter lưu; Esc huỷ.
  */
 export function GoalNoteForm({ kind, initial, people, saving, onSubmit, onCancel }: GoalNoteFormProps) {
+  const tGoalNoteKinds = useTranslations("components.goals.goalNoteKinds");
+  const t = useTranslations("components.goals.goalNoteForm");
   const { t: bt } = useBizT();
   const withDecision = kind === "DECISION" && people != null;
   const [deciderId, setDeciderId] = useState(initial?.decision?.deciderId ?? "");
   const [dueDate, setDueDate] = useState(initial?.decision?.dueDate ?? "");
   const [reason, setReason] = useState(initial?.decision?.reason ?? "");
-  const meta = GOAL_NOTE_KIND_META[kind];
+  const meta = GOAL_NOTE_KIND_META(tGoalNoteKinds)[kind];
   const uid = useId();
   const titleRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
@@ -62,7 +67,7 @@ export function GoalNoteForm({ kind, initial, people, saving, onSubmit, onCancel
     if (saving) return;
     const trimmed = title.trim();
     if (!trimmed) {
-      setError("Nhập tiêu đề");
+      setError(t("nhapTieuDe"));
       titleRef.current?.focus();
       return;
     }
@@ -93,7 +98,7 @@ export function GoalNoteForm({ kind, initial, people, saving, onSubmit, onCancel
 
   return (
     <form
-      aria-label={isEdit ? `Sửa ${meta.noun}` : `Thêm ${meta.noun}`}
+      aria-label={isEdit ? t("sua", { noun: meta.noun }) : t("them", { noun: meta.noun })}
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
         submit();
@@ -101,7 +106,7 @@ export function GoalNoteForm({ kind, initial, people, saving, onSubmit, onCancel
       onKeyDown={handleFormKeyDown}
       className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3"
     >
-      <ModalField label="Tiêu đề" htmlFor={`${uid}-title`} required>
+      <ModalField label={t("tieuDe")} htmlFor={`${uid}-title`} required>
         <input
           id={`${uid}-title`}
           ref={titleRef}
@@ -127,7 +132,7 @@ export function GoalNoteForm({ kind, initial, people, saving, onSubmit, onCancel
         <CharCount length={title.length} max={NOTE_TITLE_MAX} />
       </ModalField>
 
-      <ModalField label="Nội dung" htmlFor={`${uid}-body`}>
+      <ModalField label={t("noiDung")} htmlFor={`${uid}-body`}>
         <textarea
           id={`${uid}-body`}
           ref={bodyRef}
@@ -181,12 +186,12 @@ export function GoalNoteForm({ kind, initial, people, saving, onSubmit, onCancel
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="hidden text-[12px] text-slate-500 sm:inline">⌘/Ctrl + Enter để lưu · Esc để huỷ</span>
+        <span className="hidden text-[12px] text-slate-500 sm:inline">{t("ctrlEnterDeLuuEsc")}</span>
         <button type="button" onClick={onCancel} disabled={saving} className={cn(BTN_SECONDARY, "ml-auto", NOTE_FOCUS_RING)}>
-          Huỷ
+          {t("huy")}
         </button>
         <button type="submit" disabled={saving} className={cn(BTN_PRIMARY, NOTE_FOCUS_RING)}>
-          {saving ? "Đang lưu…" : "Lưu"}
+          {saving ? t("dangLuu") : t("luu")}
         </button>
       </div>
     </form>

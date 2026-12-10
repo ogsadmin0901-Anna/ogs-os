@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { CustomSelect } from "@/components/custom-select";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { useTranslations } from "next-intl";
 
 interface WorkItemIntakeAcceptDialogProps {
   /** "APP-12" hoặc "3 mục"; null = đóng. */
@@ -21,6 +22,7 @@ interface WorkItemIntakeAcceptDialogProps {
  * và giao Dev. Portal ra body (docs: modal).
  */
 export function WorkItemIntakeAcceptDialog({ target, projects, busy, onConfirm, onCancel }: WorkItemIntakeAcceptDialogProps) {
+  const t = useTranslations("components.spaces.intake.workItemIntakeAcceptDialog");
   const open = target !== null;
   const [projectId, setProjectId] = useState("");
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -62,8 +64,8 @@ export function WorkItemIntakeAcceptDialog({ target, projects, busy, onConfirm, 
         className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl">
         <form onSubmit={submit}>
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
-            <h2 id={titleId} className="text-[15px] font-semibold text-slate-900">Làm ngay {target}</h2>
-            <button type="button" onClick={onCancel} disabled={busy} aria-label="Đóng"
+            <h2 id={titleId} className="text-[15px] font-semibold text-slate-900">{t("lamNgay", { target })}</h2>
+            <button type="button" onClick={onCancel} disabled={busy} aria-label={t("dong")}
               className="flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
               <X size={16} strokeWidth={2} />
             </button>
@@ -71,24 +73,23 @@ export function WorkItemIntakeAcceptDialog({ target, projects, busy, onConfirm, 
 
           <div className="space-y-3 px-5 py-4">
             <p className="text-[13px] text-slate-600">
-              Chọn dự án cho mục chưa gắn dự án (mục đã có dự án giữ nguyên). Agent lên plan của dự án sẽ viết spec, xếp vào Epic của dự án
-              và giao Dev — không cần duyệt lại.
+              {t("chonDuAnChoMuc")}
             </p>
             <div className="space-y-1.5">
-              <span id={labelId} className="text-[12px] font-medium text-slate-600">Dự án (bắt buộc)</span>
+              <span id={labelId} className="text-[12px] font-medium text-slate-600">{t("duAnBatBuoc")}</span>
               <CustomSelect value={projectId} onChange={setProjectId} size="sm" aria-labelledby={labelId}
-                placeholder="Chọn dự án…" options={projects.map((p) => ({ value: p.id, label: p.name }))} />
+                placeholder={t("chonDuAn")} options={projects.map((p) => ({ value: p.id, label: p.name }))} />
             </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
             <button type="button" onClick={onCancel} disabled={busy}
               className="h-8 rounded-md border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50">
-              Huỷ
+              {t("huy")}
             </button>
             <button ref={confirmRef} type="submit" disabled={busy || !projectId}
               className="h-8 rounded-md bg-blue-600 px-3 text-[13px] font-semibold text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50">
-              {busy ? "Đang lưu…" : "Làm ngay"}
+              {busy ? t("dangLuu") : t("lamNgay2")}
             </button>
           </div>
         </form>

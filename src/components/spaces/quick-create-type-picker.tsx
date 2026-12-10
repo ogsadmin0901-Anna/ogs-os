@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { WorkItemTypeIcon } from "@/components/spaces/work-item-type-icon";
 import { useDropdownPosition } from "@/hooks/use-dropdown-position";
+import { useTranslations } from "next-intl";
 
 interface WorkItemType {
   id: string;
@@ -28,6 +29,7 @@ export function QuickCreateTypePicker({
   onSelect: (id: string) => void;
   spaceId: string;
 }) {
+  const tr = useTranslations("components.spaces.quickCreateTypePicker");
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -55,7 +57,7 @@ export function QuickCreateTypePicker({
         aria-expanded={open}
         className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 text-[12px] font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-1 focus:ring-blue-400 transition-colors">
         <WorkItemTypeIcon type={selectedType} size={14} />
-        <span>{selectedType?.name ?? "Type"}</span>
+        <span>{selectedType?.name ?? tr("type")}</span>
         <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-slate-400" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
       </button>
 
@@ -81,7 +83,7 @@ export function QuickCreateTypePicker({
               <Link href={`/spaces/${spaceId}/settings`} onClick={() => setOpen(false)}
                 className="flex w-full items-center gap-2 px-3 py-1.5 text-[12px] text-slate-500 hover:bg-slate-50">
                 <span className="text-[11px]" aria-hidden="true">⚙</span>
-                Manage types
+                {tr("manageTypes")}
               </Link>
             </div>
           </div>

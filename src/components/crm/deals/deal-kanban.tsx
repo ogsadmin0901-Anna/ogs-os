@@ -6,6 +6,8 @@ import type { DealTabData, DealTabRow } from "@/actions/crm-deals";
 import { Avatar, FOCUS_RING } from "@/components/sales/customer/customer-ui";
 import { formatYmd } from "@/components/sales/customer/customer-format";
 import { DealStatusBadge, formatDealMoneyCompact } from "@/components/crm/deals/deal-format";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Kanban tab Deal (OGS-60): 1 cột / Pipeline Stage theo thứ tự danh mục; thẻ hiện mã, tên, giá trị dự kiến, người phụ trách,
 // follow up. Kéo thẻ (chuột / cảm ứng, như pipeline-board.tsx) sang cột khác → onDrop; bấm thẻ (hoặc Enter) → mở form.
@@ -30,6 +32,8 @@ export function DealKanban({
   onOpen: (deal: DealTabRow) => void;
   onDrop: (deal: DealTabRow, stage: Stage) => void;
 }) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.crm.deals.dealKanban");
   const [drag, setDrag] = useState<{ deal: DealTabRow; x: number; y: number; over: string | null } | null>(null);
   const suppressClick = useRef(false);
 
@@ -39,7 +43,7 @@ export function DealKanban({
   }));
   const known = new Set(stages.map((s) => s.id));
   const orphans = deals.filter((d) => !d.stage || !known.has(d.stage.id));
-  if (orphans.length > 0) columns.unshift({ id: NO_STAGE, name: "Chưa có stage", color: "#cbd5e1", status: null, deals: orphans });
+  if (orphans.length > 0) columns.unshift({ id: NO_STAGE, name: t("chuaCoStage"), color: "#cbd5e1", status: null, deals: orphans });
 
   function onPointerDown(e: React.PointerEvent, deal: DealTabRow) {
     // Cờ chặn click chỉ dành cho click ngay sau 1 lần kéo — lần bấm mới thì bỏ.
@@ -74,14 +78,14 @@ export function DealKanban({
 
   return (
     <>
-      <div className="flex gap-3 overflow-x-auto pb-3 [scrollbar-width:thin]" aria-label="Kanban deal theo Pipeline Stage">
+      <div className="flex gap-3 overflow-x-auto pb-3 [scrollbar-width:thin]" aria-label={t("kanbanDealTheoPipelineStage")}>
         {columns.map((col) => {
           const isOver = drag?.over === col.id && col.id !== NO_STAGE && (drag.deal.stage?.id ?? NO_STAGE) !== col.id;
           return (
             <section
               key={col.id}
               data-stage-id={col.id === NO_STAGE ? undefined : col.id}
-              aria-label={`${col.name}: ${col.deals.length} deal`}
+              aria-label={t("deal", { name: col.name, length: col.deals.length })}
               className={`flex w-[240px] min-w-[240px] flex-col rounded-xl border transition-colors ${isOver ? "border-blue-400 bg-blue-50/60" : "border-slate-200/80 bg-slate-50/70"}`}
             >
               <header className="flex items-center gap-2 border-b border-slate-200/70 px-3 py-2.5">
@@ -92,7 +96,7 @@ export function DealKanban({
               </header>
               <div className="flex min-h-[96px] flex-1 flex-col gap-2 p-2">
                 {col.deals.length === 0 && (
-                  <p className="flex h-16 items-center justify-center rounded-lg border border-dashed border-slate-200 text-[12px] text-slate-400">Trống</p>
+                  <p className="flex h-16 items-center justify-center rounded-lg border border-dashed border-slate-200 text-[12px] text-slate-400">{t("trong")}</p>
                 )}
                 {col.deals.map((d) => {
                   const overdue = !!d.followUpDate && d.followUpDate < today && d.status === "OPEN";
@@ -107,11 +111,11 @@ export function DealKanban({
                       }}
                       style={{ opacity: drag?.deal.id === d.id ? 0.35 : 1 }}
                       className={`w-full space-y-1.5 rounded-lg border border-slate-200 bg-white p-2.5 text-left shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-md ${d.canEdit ? "cursor-grab touch-none active:cursor-grabbing" : "cursor-pointer"} ${FOCUS_RING}`}
-                      aria-label={`${d.code ?? ""} ${d.title} — mở deal`}
+                      aria-label={t("moDeal", { value: d.code ?? "", title: d.title })}
                     >
                       <span className="block text-[11px] font-semibold tabular-nums text-slate-500">{d.code ?? d.key ?? "—"}</span>
                       <span className="line-clamp-2 block text-[13px] font-semibold leading-snug text-slate-800">{d.title}</span>
-                      <span className="block text-[12px] tabular-nums text-slate-600">Giá trị dự kiến: {formatDealMoneyCompact(d.value, d.currency)}</span>
+                      <span className="block text-[12px] tabular-nums text-slate-600">{t("giaTriDuKien", { value: formatDealMoneyCompact(d.value, d.currency, locale) })}</span>
                       <span className="flex items-center gap-1.5 text-[12px] text-slate-600">
                         {d.owner ? (
                           <>
@@ -119,11 +123,11 @@ export function DealKanban({
                             <span className="min-w-0 truncate">{d.owner.name}</span>
                           </>
                         ) : (
-                          <span className="text-slate-500">Chưa gán người phụ trách</span>
+                          <span className="text-slate-500">{t("chuaGanNguoiPhuTrach")}</span>
                         )}
                       </span>
                       <span className={`block text-[12px] tabular-nums ${overdue ? "font-semibold text-red-600" : "text-slate-500"}`}>
-                        Follow up: {d.followUpDate ? formatYmd(d.followUpDate) : "—"}{overdue ? " (quá hạn)" : ""}
+                        {t("followUp", { value: d.followUpDate ? formatYmd(d.followUpDate) : "—", value2: overdue ? t("quaHan") : "" })}
                       </span>
                     </button>
                   );

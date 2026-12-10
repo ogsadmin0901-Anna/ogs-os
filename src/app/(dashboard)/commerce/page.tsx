@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { cookies } from "next/headers";
+import { getLocale } from "next-intl/server";
 import { unstable_rethrow } from "next/navigation";
 import { Radio } from "lucide-react";
 import { OsTabs } from "@/components/os/os-ui";
 import { ScreenEmpty, ScreenErrorRefresh, ScreenForbidden } from "@/components/screen-state";
-import { CommerceLocaleProvider, CommerceLocaleToggle } from "@/components/commerce/commerce-locale";
+import { CommerceLocaleProvider } from "@/components/commerce/commerce-locale";
 import { CommerceOpsFilterBar } from "@/components/commerce/commerce-ops-filter-bar";
 import { CommerceOpsTab } from "@/components/commerce/commerce-ops-tab";
 import { CommerceFilterBar } from "@/components/commerce/commerce-filter-bar";
@@ -20,7 +20,7 @@ import { bookingClearHref, isBookingFiltered, parseBookingFilter, type BookingFi
 import { CREATOR_STATUSES } from "@/lib/commerce/creator-booking-model";
 import { VIDEO_STATUSES } from "@/lib/commerce/video-booking-model";
 import { ct, type CommerceLocale, type CommerceMsgKey } from "@/lib/commerce/commerce-i18n";
-import { COMMERCE_LOCALE_COOKIE, parseCommerceLocale } from "@/lib/commerce/commerce-locale";
+import { parseCommerceLocale } from "@/lib/commerce/commerce-locale";
 import { isFiltered, opsFilterQuery, parseOpsFilter, type OpsFilter } from "@/lib/commerce/commerce-ops-model";
 import { currentVnMonth, loadAdsFormOptions, loadAdsList, parseCommerceFilter } from "@/lib/commerce/commerce-queries";
 import type { CommerceFilter } from "@/lib/commerce/commerce-types";
@@ -32,7 +32,7 @@ import { requireAuth } from "@/lib/require-auth";
 //  - OGS-82: Affiliate / KOL / UGC (?tab=kol, kanban) và Video Booking (?tab=video) — lọc Khách · Dự án · PIC · Trạng thái
 //    (?customer=&project=&pic=&status=&archived=1). Phí creator bỏ ở server khi người xem không có quyền.
 // Máy chủ kiểm commerce.view TRƯỚC khi đọc gì; không có quyền → "Không có quyền". Nút Tạo / Sửa chỉ khi có commerce.manage (action kiểm
-// lại). Tiến độ việc KHÔNG hiện ở đây — xem ở Dự án & Công việc. Song ngữ tạm: cookie + nút VI | EN (commerce-locale.ts).
+// lại). Tiến độ việc KHÔNG hiện ở đây — xem ở Dự án & Công việc. Ngôn ngữ: lựa chọn chung VI | EN của người dùng (OGS-73).
 // Tab Livestream: chờ Check-in ca live (OGS-64) vào develop mới làm (spec OGS-81 mục 2 — PR2).
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -53,8 +53,8 @@ function tabHref(tab: CommercePageTab, ops: OpsFilter, ads: CommerceFilter, defa
 }
 
 export default async function CommercePage({ searchParams }: { searchParams: SearchParams }) {
-  const [params, cookieStore, session] = await Promise.all([searchParams, cookies(), requireAuth()]);
-  const locale = parseCommerceLocale(cookieStore.get(COMMERCE_LOCALE_COOKIE)?.value);
+  const [params, appLocale, session] = await Promise.all([searchParams, getLocale(), requireAuth()]);
+  const locale = parseCommerceLocale(appLocale);
   const viewer = await commerceViewerOf(session.user.id);
   if (!viewer.canView) return <ScreenForbidden title={ct("page.forbiddenTitle", undefined, locale)} message={ct("page.forbiddenHint", undefined, locale)} />;
 
@@ -82,7 +82,6 @@ export default async function CommercePage({ searchParams }: { searchParams: Sea
       <div className="min-w-0" data-commerce-page={tab}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           {isOpsTab(tab) || isBookingTab(tab) ? <p className="text-[12px] text-slate-500">{ct("page.libraryNote", undefined, locale)}</p> : <span />}
-          <CommerceLocaleToggle />
         </div>
         <OsTabs tabs={tabs} active={tab} ariaLabel={ct("page.title", undefined, locale)} />
         {body}

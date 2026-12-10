@@ -6,6 +6,7 @@ import type { FeedbackItem } from "@/actions/feedback";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { markdownToHtml } from "@/lib/agent/markdown";
 import { SCORE_FIELDS } from "./feedback-view";
+import { useTranslations } from "next-intl";
 
 // Phần Agent PO trên bảng Feedback (docs/superpowers/specs/2026-11-11-feedback-po-score-design.md — "Giao diện bảng Feedback"):
 //  - PoScoredMark: robot nhỏ cạnh ô Score khi lần chấm cuối là Agent PO;
@@ -35,8 +36,9 @@ function scoredByPo(f: FeedbackItem): boolean {
 }
 
 export function PoScoredMark({ f }: { f: FeedbackItem }) {
+  const t = useTranslations("components.feedback.feedbackPoScore");
   if (!scoredByPo(f) || !f.scoredAt) return null;
-  const label = `Agent PO chấm · ${formatWhen(f.scoredAt)}`;
+  const label = t("agentPOCham", { value: formatWhen(f.scoredAt) });
   return (
     <span title={label} aria-label={label} className="inline-flex shrink-0 items-center text-violet-500">
       <Bot size={13} aria-hidden />
@@ -45,6 +47,8 @@ export function PoScoredMark({ f }: { f: FeedbackItem }) {
 }
 
 export function PoScoreBlock({ f }: { f: FeedbackItem }) {
+  const tFeedbackView = useTranslations("components.feedback.feedbackView");
+  const t = useTranslations("components.feedback.feedbackPoScore");
   const [expanded, setExpanded] = useState(false);
   const reasons = f.scoreReasons;
   const spec = f.specMd?.trim() || null;
@@ -59,18 +63,18 @@ export function PoScoreBlock({ f }: { f: FeedbackItem }) {
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
         <span className="flex items-center gap-1.5 font-medium text-slate-700">
           <Bot size={14} aria-hidden className="text-violet-500" />
-          Agent PO
+          {t("agentPO")}
         </span>
         {humanEdited && f.scoredAt && (
           <span className="text-[12px] text-slate-500">
-            · Đã chỉnh tay · {f.scoredBy?.name ?? "Người dùng"} · {formatWhen(f.scoredAt)}
+            {t("daChinhTay", { value: f.scoredBy?.name ?? t("nguoiDung"), value2: formatWhen(f.scoredAt) })}
           </span>
         )}
       </div>
 
       {reasons && (
         <dl className="mt-2 space-y-1 text-[12px] leading-snug">
-          {SCORE_FIELDS.map(({ field, label }) => (
+          {SCORE_FIELDS(tFeedbackView).map(({ field, label }) => (
             <div key={field} className="flex gap-2">
               <dt className="w-[52px] shrink-0 text-slate-500">{label}</dt>
               <dd className="min-w-0 whitespace-pre-wrap break-words text-slate-600">{reasons[field]}</dd>
@@ -82,8 +86,8 @@ export function PoScoreBlock({ f }: { f: FeedbackItem }) {
       {spec && (
         <div className="mt-3">
           <div className="mb-1.5 flex items-baseline gap-2 text-[12px]">
-            <span className="font-semibold text-slate-700">Spec</span>
-            {f.specAt && <span className="text-slate-400">viết lúc {formatWhen(f.specAt)}</span>}
+            <span className="font-semibold text-slate-700">{t("spec")}</span>
+            {f.specAt && <span className="text-slate-400">{t("vietLuc", { value: formatWhen(f.specAt) })}</span>}
           </div>
           <div className={`relative ${collapsed ? "max-h-64 overflow-hidden" : ""}`}>
             <RichTextEditor value={markdownToHtml(spec)} readOnly />
@@ -96,7 +100,7 @@ export function PoScoreBlock({ f }: { f: FeedbackItem }) {
               aria-expanded={expanded}
               className="mt-1.5 rounded text-[12px] font-medium text-blue-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-100"
             >
-              {expanded ? "Thu gọn" : "Xem thêm"}
+              {expanded ? t("thuGon") : t("xemThem")}
             </button>
           )}
         </div>

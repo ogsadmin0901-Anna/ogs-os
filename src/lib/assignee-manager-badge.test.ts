@@ -33,4 +33,6 @@ test("tooltip cặp avatar", () => {
   assert.equal(assigneePairTitle({ assignee: bot, manager: thang, assigneeIsBot: true }), "Người làm: Agent Dev · Người phụ trách: Đặng Trần Thắng");
   assert.equal(assigneePairTitle({ assignee: thang, manager: thang }), "Đặng Trần Thắng");
   assert.equal(assigneePairTitle({ assignee: null, manager: thang }), undefined);
+  // Bản theo ngôn ngữ (OGS-73): màn hình truyền cách ghép chữ.
+  assert.equal(assigneePairTitle({ assignee: bot, manager: thang, assigneeIsBot: true }, (a, m) => `Assignee: ${a} · Owner: ${m}`), "Assignee: Agent Dev · Owner: Đặng Trần Thắng");
 });

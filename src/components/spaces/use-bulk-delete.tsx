@@ -8,20 +8,16 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { deleteWorkItemsBulk } from "@/actions/work-item-delete";
 import { actionErrorMessage } from "@/lib/action-error";
-import {
-  BULK_DELETE_CONFIRM_DESCRIPTION,
-  BULK_DELETE_MAX,
-  bulkDeleteConfirmTitle,
-  bulkDeleteLimitMessage,
-  bulkDeleteMessage,
-  type BulkDeleteResult,
-} from "@/lib/work-item-bulk-delete-model";
+import { BULK_DELETE_MAX, bulkDeleteConfirmTitle, bulkDeleteLimitMessage, bulkDeleteMessage, type BulkDeleteResult } from "@/lib/work-item-bulk-delete-model";
+import { useTranslations } from "next-intl";
 
 /**
  * `request(ids)` mở hộp xác nhận; xác nhận xong gọi `onDone` (bỏ chọn + tải lại). Huỷ → không xoá gì, giữ nguyên lựa chọn (AC6).
  * `busy` = đang xoá: thanh hàng loạt khoá mọi nút.
  */
 export function useBulkDelete(onDone: (result: BulkDeleteResult) => void) {
+  const tlLibText = useTranslations("common.libText");
+  const t = useTranslations("components.spaces.useBulkDelete");
   const [pendingIds, setPendingIds] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -48,7 +44,7 @@ export function useBulkDelete(onDone: (result: BulkDeleteResult) => void) {
       setPendingIds(null);
       onDone(result);
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không xoá được, vui lòng thử lại"));
+      toast.error(actionErrorMessage(err, t("khongXoaDuocVuiLong")));
       setPendingIds(null);
     } finally {
       setBusy(false);
@@ -59,12 +55,12 @@ export function useBulkDelete(onDone: (result: BulkDeleteResult) => void) {
     <ConfirmDialog
       open={pendingIds !== null}
       title={bulkDeleteConfirmTitle(pendingIds?.length ?? 0)}
-      description={BULK_DELETE_CONFIRM_DESCRIPTION}
-      confirmLabel="Xoá"
-      cancelLabel="Huỷ"
+      description={tlLibText("BULK_DELETE_CONFIRM_DESCRIPTION")}
+      confirmLabel={t("xoa")}
+      cancelLabel={t("huy")}
       variant="danger"
       busy={busy}
-      busyLabel="Đang xoá…"
+      busyLabel={t("dangXoa")}
       onConfirm={confirm}
       onCancel={cancel}
     />

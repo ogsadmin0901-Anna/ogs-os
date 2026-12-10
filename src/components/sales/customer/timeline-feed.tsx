@@ -7,6 +7,8 @@ import { Icon } from "@/components/sales/customer/customer-icons";
 import { Avatar } from "@/components/sales/customer/customer-ui";
 import { ActivityExtrasView, SourceBadge } from "@/components/sales/customer/customer-activity-extras";
 import { dayLabel, dueState, eventMeta, isTodoEvent, timeOf, vnYmd, type EventMeta } from "@/components/sales/customer/timeline-meta";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Lịch sử trên Dòng thời gian (kiểu Bitrix24): đường dọc + icon tròn màu theo loại, nhóm theo ngày ("Hôm nay",
 // "Hôm qua", "Thứ 3, 14/10/2026"); mỗi sự kiện 1 thẻ gọn (người làm, giờ, nội dung, link chứng từ, số tiền bên phải).
@@ -28,7 +30,7 @@ const DUE_TONE = {
 } as const;
 
 /** Bỏ tiền tố trùng nhãn loại: "Gọi: Hỏi thăm" → "Hỏi thăm"; "Bình luận deal SALES-1 …" → "SALES-1 …". */
-function shortTitle(e: CustomerEvent, meta: EventMeta): string | null {
+function shortTitle(tr: Translate, e: CustomerEvent, meta: EventMeta): string | null {
   const t = e.title;
   if (t === meta.label || (e.kind === "comment" && t === "Bình luận")) return null;
   for (const sep of [": ", " · "]) if (t.startsWith(`${meta.label}${sep}`)) return t.slice(meta.label.length + sep.length);
@@ -36,7 +38,7 @@ function shortTitle(e: CustomerEvent, meta: EventMeta): string | null {
     const idx = t.indexOf(": ");
     return idx > 0 ? t.slice(idx + 2) : null;
   }
-  if (e.kind === "deal_comment" && t.startsWith("Bình luận deal ")) return t.slice("Bình luận deal ".length);
+  if (e.kind === "deal_comment" && t.startsWith("Bình luận deal ")) return t.slice(tr("binhLuanDeal").length);
   return t;
 }
 
@@ -63,6 +65,8 @@ function withMentions(text: string, re: RegExp | null): ReactNode {
 }
 
 export function TimelineFeed({ items, today, mentionNames }: TimelineFeedProps) {
+  const tTimelineMeta = useTranslations("components.sales.customer.timelineMeta");
+  const tr = useTranslations("components.sales.customer.timelineFeed");
   const mentionRe = useMentionRegex(mentionNames);
   const groups: { day: string; items: CustomerEvent[] }[] = [];
   for (const e of items) {
@@ -75,12 +79,12 @@ export function TimelineFeed({ items, today, mentionNames }: TimelineFeedProps) 
   return (
     <div className="@container relative">
       <span aria-hidden className="absolute bottom-3 left-[15.5px] top-3 w-px bg-slate-300" />
-      <ol className="relative space-y-5" aria-label="Dòng thời gian khách hàng">
+      <ol className="relative space-y-5" aria-label={tr("dongThoiGianKhachHang")}>
         {groups.map((g) => (
           <li key={g.day}>
             <h3 className="relative z-10 mb-2.5">
               <span className="inline-flex h-6 items-center rounded-full border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.04)]">
-                {dayLabel(g.day, today)}
+                {dayLabel(tTimelineMeta, g.day, today)}
               </span>
             </h3>
             <ul className="space-y-2">
@@ -96,9 +100,11 @@ export function TimelineFeed({ items, today, mentionNames }: TimelineFeedProps) 
 }
 
 function FeedItem({ event: e, today, mentionRe }: { event: CustomerEvent; today: string; mentionRe: RegExp | null }) {
-  const meta = eventMeta(e);
-  const todo = isTodoEvent(e);
-  const title = todo ? (e.followUp?.note ?? meta.label) : shortTitle(e, meta);
+  const tTimelineMeta = useTranslations("components.sales.customer.timelineMeta");
+  const tr = useTranslations("components.sales.customer.timelineFeed");
+  const meta = eventMeta(tTimelineMeta, e);
+  const todo = isTodoEvent(tTimelineMeta, e);
+  const title = todo ? (e.followUp?.note ?? meta.label) : shortTitle(tr, e, meta);
   const linkCls = "rounded hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 
   if (meta.compact) {
@@ -159,12 +165,14 @@ function FeedItem({ event: e, today, mentionRe }: { event: CustomerEvent; today:
 }
 
 function FollowUpChip({ followUp: f, today, todo }: { followUp: NonNullable<CustomerEvent["followUp"]>; today: string; todo: boolean }) {
-  const due = dueState(f.at, today);
+  const tTimelineMeta = useTranslations("components.sales.customer.timelineMeta");
+  const tr = useTranslations("components.sales.customer.timelineFeed");
+  const due = dueState(tTimelineMeta, f.at, today);
   const tone = f.done ? "border-slate-200 bg-slate-50 text-slate-500" : DUE_TONE[due.tone];
   return (
     <p className={`mt-2 inline-flex max-w-full flex-wrap items-center gap-x-1.5 rounded-md border px-2 py-1 text-[12px] ${tone}`}>
       <Icon name={f.done ? "check" : "todo"} size={12} className="shrink-0" />
-      <span className="font-semibold">{f.done ? "Đã xong" : due.label}</span>
+      <span className="font-semibold">{f.done ? tr("daXong") : due.label}</span>
       {!todo && f.note && <span className={f.done ? "line-through" : ""}>· {f.note}</span>}
       {f.by && <span>· {f.by}</span>}
     </p>

@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { FormGrid } from "@/components/os/os-ui";
 import { FinModal, ModalFooter, MoneyField, SelectField, TextAreaField, TextField, useFinanceAction } from "@/components/finance/finance-ui";
 import { createAdsCampaign, updateAdsCampaign } from "@/actions/commerce-ads";
-import { ct } from "@/lib/commerce/commerce-i18n";
+import { useCommerceT } from "@/components/commerce/commerce-locale";
 import type { AdsCampaignRow, AdsFormOptions } from "@/lib/commerce/commerce-types";
+import { useTranslations } from "next-intl";
 
 // Form tạo / sửa chiến dịch Media Ads (OGS-81). Khách → chỉ hiện dự án gắn khách đó mà người dùng xem được. Server kiểm lại mọi thứ
 // (quyền, khách – dự án, người còn hoạt động) và ghi log từng trường đổi.
@@ -23,6 +24,8 @@ export function AdsCampaignFormDialog({
   initial: AdsCampaignRow | null;
   options: AdsFormOptions;
 }) {
+  const t = useTranslations("components.commerce.adsCampaignForm");
+  const { t: ct } = useCommerceT();
   const router = useRouter();
   const { run, busy } = useFinanceAction();
   const [customerId, setCustomerId] = useState(initial?.customer?.id ?? "");
@@ -104,7 +107,7 @@ export function AdsCampaignFormDialog({
         <TextField label={`${ct("field.endDate")} *`} type="date" value={endDate} onChange={setEndDate} />
         <TextField label={`${ct("field.objective")} *`} value={objective} onChange={setObjective} className="sm:col-span-2 lg:col-span-4" />
         <MoneyField label={ct("field.cpaThresholdVnd")} value={cpa} onChange={setCpa} />
-        <TextField label={ct("field.roasThreshold")} value={roas} onChange={(v) => setRoas(v.replace(/[^0-9.,]/g, "").replace(",", "."))} placeholder="vd 3.5" />
+        <TextField label={ct("field.roasThreshold")} value={roas} onChange={(v) => setRoas(v.replace(/[^0-9.,]/g, "").replace(",", "."))} placeholder={t("vd35")} />
         <SelectField label={ct("field.changeApproverId")} value={approverId} onChange={setApproverId} options={users} allowEmpty placeholder={ct("ads.form.none")} className="sm:col-span-2" />
         <TextAreaField label={ct("field.brief")} value={brief} onChange={setBrief} className="sm:col-span-2" />
         <TextAreaField label={ct("field.skuText")} value={skuText} onChange={setSkuText} className="sm:col-span-2" />

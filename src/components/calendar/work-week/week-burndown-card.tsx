@@ -5,6 +5,8 @@ import dynamic from "next/dynamic";
 import type { Ymd } from "@/lib/calendar-time";
 import { weekBurndown } from "@/lib/work-week/burndown";
 import type { WeekTask } from "@/lib/work-week/types";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // "Tiến độ tuần": % cả tuần của người đó (US = trung bình subtask; subtask có việc cha trong tuần không tính lại) so với
 // nhịp + burndown theo ngày. Màu = trạng thái, luôn kèm chữ (Đúng nhịp / Chậm …).
@@ -19,12 +21,12 @@ const BEHIND_SLIGHT = 10;
 
 type Pace = "ahead" | "slight" | "behind" | "none";
 
-const PACE: Record<Pace, { label: string; color: string; chip: string }> = {
-  ahead: { label: "Đúng nhịp", color: "#10b981", chip: "border-emerald-200 bg-emerald-50 text-emerald-700" },
-  slight: { label: "Hơi chậm", color: "#f59e0b", chip: "border-amber-200 bg-amber-50 text-amber-800" },
-  behind: { label: "Chậm nhịp", color: "#f43f5e", chip: "border-rose-200 bg-rose-50 text-rose-700" },
-  none: { label: "Chưa bắt đầu tuần", color: "#2a78d6", chip: "border-slate-200 bg-slate-50 text-slate-600" },
-};
+const PACE = (t: Translate): Record<Pace, { label: string; color: string; chip: string }> => ({
+  ahead: { label: t("dungNhip"), color: "#10b981", chip: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  slight: { label: t("hoiCham"), color: "#f59e0b", chip: "border-amber-200 bg-amber-50 text-amber-800" },
+  behind: { label: t("chamNhip"), color: "#f43f5e", chip: "border-rose-200 bg-rose-50 text-rose-700" },
+  none: { label: t("chuaBatDauTuan"), color: "#2a78d6", chip: "border-slate-200 bg-slate-50 text-slate-600" },
+});
 
 function paceOf(done: number | null, expected: number | null): Pace {
   if (done == null || expected == null) return "none";
@@ -33,9 +35,10 @@ function paceOf(done: number | null, expected: number | null): Pace {
 }
 
 export function WeekBurndownCard({ tasks, days, today }: { tasks: readonly WeekTask[]; days: readonly Ymd[]; today: Ymd }) {
+  const t = useTranslations("components.calendar.workWeek.weekBurndownCard");
   const bd = useMemo(() => weekBurndown(tasks, days, today), [tasks, days, today]);
   if (bd.done == null) return null;
-  const pace = PACE[paceOf(bd.done, bd.expected)];
+  const pace = PACE(t)[paceOf(bd.done, bd.expected)];
   const gap = bd.expected == null ? null : bd.done - bd.expected;
 
   return (
@@ -43,7 +46,7 @@ export function WeekBurndownCard({ tasks, days, today }: { tasks: readonly WeekT
       <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
         <div className="min-w-0">
           <figcaption id="week-burndown-title" className="text-[12px] font-medium text-slate-600">
-            Tiến độ tuần
+            {t("tienDoTuan")}
           </figcaption>
           <p className="flex items-baseline gap-1.5">
             <span className="text-[28px] font-semibold leading-none tabular-nums text-slate-900" data-week-percent>
@@ -59,9 +62,9 @@ export function WeekBurndownCard({ tasks, days, today }: { tasks: readonly WeekT
           </span>
           {bd.expected != null && (
             <p className="mt-1 text-[12px] text-slate-600">
-              Theo nhịp hôm nay nên xong <span className="font-semibold tabular-nums text-slate-800">{bd.expected}%</span>
+              {t("theoNhipHomNayNen")} <span className="font-semibold tabular-nums text-slate-800">{bd.expected}%</span>
               {gap != null && gap !== 0 && (
-                <span className={gap > 0 ? "text-emerald-700" : "text-rose-700"}> · {gap > 0 ? `vượt ${gap}` : `thiếu ${-gap}`} điểm %</span>
+                <span className={gap > 0 ? "text-emerald-700" : "text-rose-700"}> {t("diem", { value: gap > 0 ? t("vuot", { gap }) : t("thieu", { value: -gap }) })}</span>
               )}
             </p>
           )}
@@ -76,13 +79,13 @@ export function WeekBurndownCard({ tasks, days, today }: { tasks: readonly WeekT
       <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden className="w-4 border-t-2" style={{ borderColor: pace.color }} />
-          % còn lại cuối ngày (burndown)
+          {t("conLaiCuoiNgayBurndown")}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden className="w-4 border-t-2 border-dashed border-slate-400" />
-          Nhịp cần đạt (về 0 cuối tuần)
+          {t("nhipCanDatVe0")}
         </span>
-        <span>US / việc có subtask = trung bình % các subtask</span>
+        <span>{t("uSViecCoSubtaskTrung")}</span>
       </p>
     </figure>
   );

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNod
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { useTranslations } from "next-intl";
 
 // Khung popup của lịch (chi tiết / tạo / sửa khối thời gian): portal ra document.body, z-[60]
 // như ConfirmDialog, nền mờ bấm để đóng, Esc để đóng, giữ focus trong popup và trả focus về nút mở.
@@ -27,6 +28,7 @@ interface CalendarModalProps {
 }
 
 export function CalendarModal({ title, subtitle, onClose, children, width = "max-w-lg", passThrough = false }: CalendarModalProps) {
+  const t = useTranslations("components.spaces.calendar.calendarModal");
   const titleId = useId();
   const isClient = useIsClient();
   const panelRef = useFocusTrap<HTMLDivElement>({ active: isClient });
@@ -77,7 +79,7 @@ export function CalendarModal({ title, subtitle, onClose, children, width = "max
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng"
+            aria-label={t("dong")}
             className="-mr-1 rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           >
             <X size={16} aria-hidden />

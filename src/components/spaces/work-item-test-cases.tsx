@@ -10,6 +10,7 @@ import { CustomSelect } from "@/components/custom-select";
 import { TC_STATUS_BADGE } from "@/lib/constants";
 import { actionErrorMessage } from "@/lib/action-error";
 import { isSubmitEnter } from "@/lib/submit-enter";
+import { useTranslations } from "next-intl";
 
 interface LinkedTestCase {
   id: string;
@@ -36,6 +37,7 @@ export function WorkItemTestCases({
   linked: LinkedTestCase[];
   canManage?: boolean;
 }) {
+  const tr = useTranslations("components.spaces.workItemTestCases");
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("idle");
   const [available, setAvailable] = useState<{ id: string; tcNumber: number; title: string; status: string }[]>([]);
@@ -58,7 +60,7 @@ export function WorkItemTestCases({
       const all = await getTestCases({ spaceId });
       setAvailable(all.map((t) => ({ id: t.id, tcNumber: t.tcNumber, title: t.title, status: t.status })));
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không tải được danh sách test case"));
+      toast.error(actionErrorMessage(err, tr("khongTaiDuocDanhSach")));
     } finally {
       setLoadingAvail(false);
     }
@@ -73,11 +75,11 @@ export function WorkItemTestCases({
     setBusy(true);
     try {
       await linkTestCase(workItemId, selectedTc);
-      toast.success("Đã gắn test case");
+      toast.success(tr("daGanTestCase"));
       reset();
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không gắn được test case"));
+      toast.error(actionErrorMessage(err, tr("khongGanDuocTestCase")));
     } finally {
       setBusy(false);
     }
@@ -89,11 +91,11 @@ export function WorkItemTestCases({
     try {
       const tc = await createTestCase({ title: newTitle.trim(), spaceId });
       await linkTestCase(workItemId, tc.id);
-      toast.success("Đã tạo & gắn test case");
+      toast.success(tr("daTaoGanTestCase"));
       reset();
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không tạo được test case"));
+      toast.error(actionErrorMessage(err, tr("khongTaoDuocTestCase")));
     } finally {
       setBusy(false);
     }
@@ -102,25 +104,25 @@ export function WorkItemTestCases({
   async function handleUnlink(tcId: string) {
     try {
       await unlinkTestCase(workItemId, tcId);
-      toast.success("Đã gỡ test case");
+      toast.success(tr("daGoTestCase"));
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không gỡ được"));
+      toast.error(actionErrorMessage(err, tr("khongGoDuoc")));
     }
   }
 
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-[11px] font-medium text-slate-500">Test Cases ({linked.length})</span>
+        <span className="text-[11px] font-medium text-slate-500">{tr("testCases", { length: linked.length })}</span>
         {canManage && mode === "idle" && (
           <div className="flex items-center gap-2">
             <button onClick={openLink} className="text-[11px] font-medium text-blue-600 transition-colors hover:text-blue-700">
-              + Gắn
+              {tr("gan")}
             </button>
             <span className="text-slate-200">|</span>
             <button onClick={() => { setMode("create"); setNewTitle(""); }} className="text-[11px] font-medium text-violet-600 transition-colors hover:text-violet-700">
-              + Tạo mới
+              {tr("taoMoi")}
             </button>
           </div>
         )}
@@ -142,7 +144,7 @@ export function WorkItemTestCases({
               <button
                 onClick={() => handleUnlink(tc.id)}
                 className="shrink-0 text-slate-300 opacity-0 transition-opacity hover:text-red-500 group-hover:opacity-100"
-                title="Gỡ"
+                title={tr("go")}
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
               </button>
@@ -150,7 +152,7 @@ export function WorkItemTestCases({
           </div>
         ))}
         {linked.length === 0 && mode === "idle" && (
-          <p className="text-[11px] text-slate-400">Chưa gắn test case nào</p>
+          <p className="text-[11px] text-slate-400">{tr("chuaGanTestCaseNao")}</p>
         )}
       </div>
 
@@ -161,14 +163,14 @@ export function WorkItemTestCases({
             <CustomSelect
               value={selectedTc}
               onChange={setSelectedTc}
-              placeholder={loadingAvail ? "Đang tải…" : unlinkedOptions.length ? "Chọn test case…" : "Space chưa có test case"}
+              placeholder={loadingAvail ? tr("dangTai") : unlinkedOptions.length ? tr("chonTestCase") : tr("spaceChuaCoTestCase")}
               options={unlinkedOptions}
             />
           </div>
           <button onClick={handleLink} disabled={!selectedTc || busy} className="rounded-md bg-blue-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50">
-            {busy ? "..." : "Gắn"}
+            {busy ? "..." : tr("gan2")}
           </button>
-          <button onClick={reset} className="text-[11px] text-slate-500 hover:text-slate-700">Huỷ</button>
+          <button onClick={reset} className="text-[11px] text-slate-500 hover:text-slate-700">{tr("huy")}</button>
         </div>
       )}
 
@@ -180,13 +182,13 @@ export function WorkItemTestCases({
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
             onKeyDown={(e) => { if (isSubmitEnter(e)) handleCreate(); if (e.key === "Escape") reset(); }}
-            placeholder="Tên test case mới…"
+            placeholder={tr("tenTestCaseMoi")}
             className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-2 py-1.5 text-[12px] outline-none focus:border-violet-400"
           />
           <button onClick={handleCreate} disabled={!newTitle.trim() || busy} className="shrink-0 rounded-md bg-violet-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-violet-700 disabled:opacity-50">
-            {busy ? "..." : "Tạo & gắn"}
+            {busy ? "..." : tr("taoGan")}
           </button>
-          <button onClick={reset} className="shrink-0 text-[11px] text-slate-500 hover:text-slate-700">Huỷ</button>
+          <button onClick={reset} className="shrink-0 text-[11px] text-slate-500 hover:text-slate-700">{tr("huy")}</button>
         </div>
       )}
     </div>

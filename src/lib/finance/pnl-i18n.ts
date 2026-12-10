@@ -1,18 +1,16 @@
 // Chữ VI / EN của tab "Doanh thu / Chi phí / Lợi nhuận" + tab Khóa kỳ (OGS-85). THUẦN — dùng được ở server lẫn client.
-// OGS-73 (i18n chung) chưa gộp → chữ nằm riêng ở đây, ngôn ngữ theo cookie `ogs_locale` (cùng quy ước goal-business-i18n.ts).
-// Khi gộp OGS-73: chép cây này sang messages/{vi,en}.json (khoá `finance.pnl.*` / `finance.locks.*`), bỏ nút VI | EN tạm.
+// Ngôn ngữ = lựa chọn chung VI | EN của người dùng (OGS-73, xem fin-locale.ts). Đợt 2 OGS-73: chép cây này sang
+// messages/{vi,en}.json (khoá `finance.pnl.*` / `finance.locks.*`).
 // Test: pnl-i18n.test.ts (2 bản đủ khoá như nhau, không rỗng).
 
 export const FIN_LOCALES = ["vi", "en"] as const;
 export type FinLocale = (typeof FIN_LOCALES)[number];
-export const FIN_LOCALE_COOKIE = "ogs_locale";
 
 export function toFinLocale(value: unknown): FinLocale {
   return value === "en" ? "en" : "vi";
 }
 
 const vi = {
-  language: "Ngôn ngữ",
   tabLabel: "Doanh thu / Chi phí / Lợi nhuận",
   title: "Doanh thu / Chi phí / Lợi nhuận",
   subtitle: "Kế hoạch so với Thực tế. Số trước VAT, đọc thẳng từ hóa đơn và khoản chi trên Ogs OS. Doanh thu tính theo ngày hóa đơn.",
@@ -114,7 +112,6 @@ const vi = {
 export type FinMessages = typeof vi;
 
 const en: FinMessages = {
-  language: "Language",
   tabLabel: "Revenue / Costs / Profit",
   title: "Revenue / Costs / Profit",
   subtitle: "Plan vs Actual. Amounts before VAT, read directly from invoices and expenses in Ogs OS. Revenue is counted by invoice date.",

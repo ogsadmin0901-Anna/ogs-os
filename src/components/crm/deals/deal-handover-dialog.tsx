@@ -15,6 +15,8 @@ import { formatYmd } from "@/components/sales/customer/customer-format";
 import { formatDealMoney } from "@/components/crm/deals/deal-format";
 import { actionErrorMessage } from "@/lib/action-error";
 import { handoverOverwrites } from "@/lib/crm/deal-model";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Hộp thoại bàn giao (OGS-60 bước 2): deal vào nhóm Won lần đầu → chọn dự án có sẵn (tìm theo tên trong dự án mình xem được)
 // hoặc tạo dự án mới (space + tên, mặc định tên deal). "Để sau" → deal vẫn Won, nút "Bàn giao dự án" còn trên deal.
@@ -26,6 +28,8 @@ type Mode = "existing" | "new";
 const SEARCH_DEBOUNCE_MS = 250;
 
 export function DealHandoverDialog({ dealId, dealTitle, onClose, onDone }: { dealId: string; dealTitle: string; onClose: () => void; onDone: () => void }) {
+  const locale = useAppLocale();
+  const tr = useTranslations("components.crm.deals.dealHandoverDialog");
   const uid = useId();
   const [options, setOptions] = useState<HandoverOptions | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -48,9 +52,9 @@ export function DealHandoverDialog({ dealId, dealTitle, onClose, onDone }: { dea
         setSpaceId(o.spaces[0]?.id ?? "");
         if (o.spaces.length > 0) setMode("existing");
       })
-      .catch((err: unknown) => alive && setLoadError(actionErrorMessage(err, "Không mở được bước bàn giao")));
+      .catch((err: unknown) => alive && setLoadError(actionErrorMessage(err, tr("khongMoDuocBuocBan"))));
     return () => { alive = false; };
-  }, [dealId]);
+  }, [dealId, tr]);
 
   useEffect(() => {
     if (!options || mode !== "existing") return;
@@ -59,11 +63,11 @@ export function DealHandoverDialog({ dealId, dealTitle, onClose, onDone }: { dea
       setSearching(true);
       searchHandoverProjects(dealId, query)
         .then((rows) => alive && setResults(rows))
-        .catch((err: unknown) => alive && toast.error(actionErrorMessage(err, "Không tìm được dự án")))
+        .catch((err: unknown) => alive && toast.error(actionErrorMessage(err, tr("khongTimDuocDuAn"))))
         .finally(() => alive && setSearching(false));
     }, SEARCH_DEBOUNCE_MS);
     return () => { alive = false; clearTimeout(t); };
-  }, [dealId, options, mode, query]);
+  }, [dealId, options, mode, query, tr]);
 
   const overwrites = picked && options ? handoverOverwrites(picked, options.deal) : [];
   const canSubmit = !!options && !saving && (mode === "existing" ? !!picked : !!spaceId && name.trim().length > 0);
@@ -80,10 +84,10 @@ export function DealHandoverDialog({ dealId, dealTitle, onClose, onDone }: { dea
         setDuplicate({ name: res.name, project: res.project });
         return;
       }
-      toast.success(`Đã bàn giao deal cho dự án “${res.project.name}”`);
+      toast.success(tr("daBanGiaoDealCho", { name: res.project.name }));
       onDone();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không bàn giao được"));
+      toast.error(actionErrorMessage(err, tr("khongBanGiaoDuoc")));
     } finally {
       setSaving(false);
     }
@@ -108,50 +112,50 @@ export function DealHandoverDialog({ dealId, dealTitle, onClose, onDone }: { dea
     <GoalModal
       open
       width="max-w-xl"
-      title="Bàn giao deal sang dự án"
+      title={tr("banGiaoDealSangDu")}
       subtitle={dealTitle}
       onClose={onClose}
       footer={
         <>
           <div className="flex-1" />
-          <button type="button" className={BTN_SECONDARY} onClick={onClose} disabled={saving}>Để sau</button>
-          <button type="button" className={BTN_PRIMARY} onClick={submit} disabled={!canSubmit}>{saving ? "Đang bàn giao…" : "Bàn giao"}</button>
+          <button type="button" className={BTN_SECONDARY} onClick={onClose} disabled={saving}>{tr("deSau")}</button>
+          <button type="button" className={BTN_PRIMARY} onClick={submit} disabled={!canSubmit}>{saving ? tr("dangBanGiao") : tr("banGiao")}</button>
         </>
       }
     >
       {loadError ? (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">{loadError}</p>
       ) : !options || !deal ? (
-        <div className="space-y-3" aria-busy="true" aria-label="Đang tải">
+        <div className="space-y-3" aria-busy="true" aria-label={tr("dangTai")}>
           <div className="h-9 animate-pulse rounded-lg bg-slate-100" />
           <div className="h-24 animate-pulse rounded-lg bg-slate-100" />
         </div>
       ) : (
         <div className="space-y-4">
           <dl className="grid grid-cols-3 gap-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-[12px]">
-            <div><dt className="text-slate-500">NMV target</dt><dd className="font-medium tabular-nums text-slate-800">{formatDealMoney(deal.nmvTarget, deal.currency)}</dd></div>
-            <div><dt className="text-slate-500">Ngân sách đã duyệt</dt><dd className="font-medium tabular-nums text-slate-800">{formatDealMoney(deal.approvedBudget, deal.currency)}</dd></div>
-            <div><dt className="text-slate-500">Kỳ đo</dt><dd className="font-medium tabular-nums text-slate-800">{deal.measureFrom || deal.measureTo ? `${formatYmd(deal.measureFrom)} – ${formatYmd(deal.measureTo)}` : "—"}</dd></div>
+            <div><dt className="text-slate-500">{tr("nMVTarget")}</dt><dd className="font-medium tabular-nums text-slate-800">{formatDealMoney(deal.nmvTarget, deal.currency, locale)}</dd></div>
+            <div><dt className="text-slate-500">{tr("nganSachDaDuyet")}</dt><dd className="font-medium tabular-nums text-slate-800">{formatDealMoney(deal.approvedBudget, deal.currency, locale)}</dd></div>
+            <div><dt className="text-slate-500">{tr("kyDo")}</dt><dd className="font-medium tabular-nums text-slate-800">{deal.measureFrom || deal.measureTo ? `${formatYmd(deal.measureFrom)} – ${formatYmd(deal.measureTo)}` : "—"}</dd></div>
           </dl>
-          <p className="-mt-2 text-[12px] text-slate-500">Các số này được chép sang dự án (chỉ 1 lần). Trường trống trên deal thì dự án giữ nguyên.</p>
+          <p className="-mt-2 text-[12px] text-slate-500">{tr("cacSoNayDuocChep")}</p>
 
-          <div className="flex flex-col gap-2 sm:flex-row" role="radiogroup" aria-label="Cách bàn giao">
-            {radio("existing", "Chọn dự án có sẵn")}
-            {radio("new", "Tạo dự án mới", options.spaces.length === 0)}
+          <div className="flex flex-col gap-2 sm:flex-row" role="radiogroup" aria-label={tr("cachBanGiao")}>
+            {radio("existing", tr("chonDuAnCoSan"))}
+            {radio("new", tr("taoDuAnMoi"), options.spaces.length === 0)}
           </div>
 
           {mode === "existing" ? (
             <div className="space-y-2">
-              <ModalField label="Tìm dự án theo tên" htmlFor={`${uid}-q`}>
-                <input id={`${uid}-q`} value={query} onChange={(e) => setQuery(e.target.value)} className={MODAL_INPUT} placeholder="Gõ tên dự án…" autoFocus />
+              <ModalField label={tr("timDuAnTheoTen")} htmlFor={`${uid}-q`}>
+                <input id={`${uid}-q`} value={query} onChange={(e) => setQuery(e.target.value)} className={MODAL_INPUT} placeholder={tr("goTenDuAn")} autoFocus />
               </ModalField>
               <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200" aria-busy={searching}>
                 {results === null ? (
-                  <p className="px-3 py-4 text-center text-[13px] text-slate-500">Đang tìm…</p>
+                  <p className="px-3 py-4 text-center text-[13px] text-slate-500">{tr("dangTim")}</p>
                 ) : results.length === 0 ? (
-                  <p className="px-3 py-4 text-center text-[13px] text-slate-500">Không có dự án phù hợp (chỉ hiện dự án bạn xem được, chưa nhận bàn giao).</p>
+                  <p className="px-3 py-4 text-center text-[13px] text-slate-500">{tr("khongCoDuAnPhu")}</p>
                 ) : (
-                  <ul className="divide-y divide-slate-100" role="listbox" aria-label="Dự án">
+                  <ul className="divide-y divide-slate-100" role="listbox" aria-label={tr("duAn")}>
                     {results.map((p) => (
                       <li key={p.id}>
                         <button
@@ -171,27 +175,27 @@ export function DealHandoverDialog({ dealId, dealTitle, onClose, onDone }: { dea
               </div>
               {overwrites.length > 0 && (
                 <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
-                  Dự án “{picked?.name}” đã có {overwrites.join(", ")} — sẽ được ghi đè bằng số của deal khi bàn giao.
+                  {tr("duAnDaCoSe", { name: picked?.name ?? "", value: overwrites.join(", ") })}
                 </p>
               )}
             </div>
           ) : (
             <div className="space-y-3">
-              <ModalField label="Space của dự án" labelId={`${uid}-space`} required>
+              <ModalField label={tr("spaceCuaDuAn")} labelId={`${uid}-space`} required>
                 <CustomSelect value={spaceId} onChange={setSpaceId} options={options.spaces.map((s) => ({ value: s.id, label: s.name }))} aria-labelledby={`${uid}-space`} />
               </ModalField>
-              <ModalField label="Tên dự án" htmlFor={`${uid}-name`} required>
+              <ModalField label={tr("tenDuAn")} htmlFor={`${uid}-name`} required>
                 <input id={`${uid}-name`} value={name} maxLength={160} onChange={(e) => { setName(e.target.value); setDuplicate(null); }} className={MODAL_INPUT} />
               </ModalField>
               {duplicate && (
                 <div role="alert" className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
-                  <p>Space này đã có dự án “{duplicate.name}” (trùng tên) — chưa tạo dự án mới.</p>
+                  <p>{tr("spaceNayDaCoDu", { name: duplicate.name })}</p>
                   {duplicate.project ? (
                     <button type="button" onClick={() => pickDuplicate(duplicate.project!)} className="font-semibold text-blue-700 hover:underline">
-                      Chọn dự án “{duplicate.project.name}”
+                      {tr("chonDuAn", { name: duplicate.project.name })}
                     </button>
                   ) : (
-                    <p>Đặt tên khác, hoặc nhờ người phụ trách dự án đó thêm bạn vào dự án.</p>
+                    <p>{tr("datTenKhacHoacNho")}</p>
                   )}
                 </div>
               )}

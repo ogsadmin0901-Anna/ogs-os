@@ -1,5 +1,6 @@
 import { formatDayMonth, type Ymd } from "@/lib/calendar-time";
 import { inRange, overlapDays, type DayRange } from "@/lib/calendar-month";
+import type { AppLocale } from "@/i18n/locale";
 
 // Sprint trên lịch tuần (lịch chạy theo sprint): sprint của tuần đang xem, vị trí tuần trong sprint,
 // sprint trước / sau, các đoạn sprint trong tuần (vạch ranh giới khi sprint bắt đầu / kết thúc giữa tuần).
@@ -121,8 +122,8 @@ export function sprintMenuOrder(sprints: readonly CalendarSprint[]): CalendarSpr
 }
 
 /** "13/10 → 26/10". */
-export function formatSprintRange(sprint: CalendarSprint): string {
-  return `${formatDayMonth(sprint.start)} → ${formatDayMonth(sprint.end)}`;
+export function formatSprintRange(sprint: CalendarSprint, locale: AppLocale = "vi"): string {
+  return `${formatDayMonth(sprint.start, locale)} → ${formatDayMonth(sprint.end, locale)}`;
 }
 
 export interface SprintSegment {

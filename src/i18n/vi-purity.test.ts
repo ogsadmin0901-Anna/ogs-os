@@ -1,0 +1,46 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { englishWordsInVi, findEnglishInVi, isVietnameseAsciiSyllable, stripIcu, type MessageTree } from "./vi-purity";
+
+// OGS-73 AC2: bản VI không lẫn chữ tiếng Anh (trừ thương hiệu, mã, giá trị danh mục chuẩn — VI_KEEP_PHRASES trong vi-purity.ts).
+// Test quét chữ cứng chỉ bắt chữ trong component; test này bắt chữ tiếng Anh nằm trong messages/vi.json.
+
+const root = join(__dirname, "..", "..");
+
+/**
+ * Khoá được phép giữ chữ tiếng Anh vì giá trị là danh mục chuẩn 10.3 (Pipeline Stage "Cancel" …) hoặc ví dụ dữ liệu nhập.
+ * Thêm vào đây phải có lý do.
+ */
+const ALLOWED_KEYS: ReadonlySet<string> = new Set([
+  // Pipeline Stage chuẩn "Cancel"
+  "components.crm.deals.dealFormDialog.batBuocKhiDealO",
+]);
+
+test("vi.json: không còn chữ tiếng Anh ngoài thương hiệu / mã / danh mục chuẩn", () => {
+  const vi = JSON.parse(readFileSync(join(root, "messages", "vi.json"), "utf8")) as MessageTree;
+  const found = findEnglishInVi(vi)
+    .filter((f) => !ALLOWED_KEYS.has(f.key))
+    .map((f) => `${f.key}: ${f.words.join(", ")} — "${f.value.slice(0, 80)}"`);
+  assert.deepEqual(found.slice(0, 30), [], `${found.length} câu VI còn chữ tiếng Anh — dịch sang tiếng Việt hoặc thêm vào VI_KEEP_PHRASES nếu là thương hiệu / danh mục chuẩn`);
+});
+
+test("isVietnameseAsciiSyllable: âm tiết không dấu là tiếng Việt, từ tiếng Anh thì không", () => {
+  for (const w of ["cho", "theo", "nhanh", "nguyen", "khuya", "Tin"]) assert.ok(isVietnameseAsciiSyllable(w), w);
+  for (const w of ["Backlog", "Description", "High", "Done", "Settings", "Calendar", "Goals"]) assert.ok(!isVietnameseAsciiSyllable(w), w);
+});
+
+test("englishWordsInVi: bắt từ tiếng Anh, bỏ qua mã / thương hiệu / biến ICU / đường dẫn", () => {
+  assert.deepEqual(englishWordsInVi("Mở Backlog của space"), ["Backlog", "space"]);
+  assert.deepEqual(englishWordsInVi("Description"), ["Description"]);
+  assert.deepEqual(englishWordsInVi("Đã lưu {sprintName} cho CUS-12 · PIC"), []);
+  assert.deepEqual(englishWordsInVi("Nhập từ Excel hoặc Google Sheet"), []);
+  assert.deepEqual(englishWordsInVi("Link phải bắt đầu bằng http:// hoặc https://"), []);
+  assert.deepEqual(englishWordsInVi("{count, plural, one {# việc} other {# việc}}"), []);
+  assert.deepEqual(englishWordsInVi("Tải lên <b>file</b> mẫu"), []);
+});
+
+test("stripIcu giữ chữ trong nhánh plural / select", () => {
+  assert.match(stripIcu("{n, plural, one {# item} other {# items}}"), /items/);
+});

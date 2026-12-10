@@ -49,6 +49,8 @@ import {
 import { vnDateOnly } from "@/lib/vn-time";
 import { CustomerFinanceTab } from "@/components/finance/customer-finance-tab";
 import { loadCustomerFinance } from "@/lib/finance/customer-finance";
+import { getTranslations } from "next-intl/server";
+import type { Translate } from "@/i18n/translate";
 
 // Hồ sơ khách (OGS-58): đầu thẻ (tên, mã, PIC, trạng thái, liên hệ, thao tác — hiện ở mọi tab) + 5 tab cố định trên URL
 // (?tab=): Tổng quan (chỉ xem, thẻ số liệu dẫn tới danh sách đã lọc) · Thông tin & Đầu mối (OGS-59: phần Thông tin + Đầu mối)
@@ -61,6 +63,7 @@ type Params = Promise<{ spaceId: string; customerId: string }>;
 type SearchParams = Promise<{ tab?: string; section?: string; dealStatus?: string; new?: string; compose?: string; deal?: string }>;
 
 export default async function CustomerDetailPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+  const tr = await getTranslations("app.dashboard.spaces.spaceId.customers.customerId.page");
   const [{ spaceId, customerId }, sp] = await Promise.all([params, searchParams]);
   const view = parseCustomerProfileView(sp);
   let shell: Awaited<ReturnType<typeof loadShell>>;
@@ -68,7 +71,7 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
     shell = await loadShell(spaceId, customerId);
   } catch (err) {
     unstable_rethrow(err);
-    return <CrmAccessError title="Không mở được khách hàng" message={actionErrorMessage(err)} />;
+    return <CrmAccessError title={tr("khongMoDuocKhachHang")} message={actionErrorMessage(err)} />;
   }
   if (!shell) notFound();
   const { summary, people, dealTypeId, stages, customFields } = shell;
@@ -93,13 +96,13 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
         members={members}
         status={pickProfileStatus(summary.customer)}
       />
-      <section aria-label="Hồ sơ khách hàng" className="min-w-0 space-y-3">
+      <section aria-label={tr("hoSoKhachHang")} className="min-w-0 space-y-3">
         <CustomerTabBar base={base} active={view.tab} tabs={tabs} counts={counts} alerts={{ activity: summary.counts.overdueFollowUps }} />
         {/* relative + overflow-x-clip: phần tử absolute ẩn (sr-only trong bảng cuộn ngang của tab) không làm tràn ngang cả trang. */}
         <div
           id={CUSTOMER_TABPANEL_ID}
           role="tabpanel"
-          {...(tabVisible ? { "aria-labelledby": customerTabId(view.tab) } : { "aria-label": "Nội dung" })}
+          {...(tabVisible ? { "aria-labelledby": customerTabId(view.tab) } : { "aria-label": tr("noiDung") })}
           className="relative min-w-0 overflow-x-clip [overflow-clip-margin:6px]"
         >
           <Suspense key={`${customerId}:${view.tab}:${view.section}`} fallback={<CustomerTabSkeleton tab={view.tab} />}>
@@ -199,8 +202,9 @@ async function settle<T>(p: Promise<T>): Promise<Loaded<T>> {
 }
 
 async function TabBody(props: TabBodyProps) {
+  const tr = await getTranslations("app.dashboard.spaces.spaceId.customers.customerId.page");
   try {
-    return await renderTab(props);
+    return await renderTab(tr, props);
   } catch (err) {
     unstable_rethrow(err);
     console.error("[customer-profile] tab lỗi", err);
@@ -208,7 +212,7 @@ async function TabBody(props: TabBodyProps) {
   }
 }
 
-async function renderTab({
+async function renderTab(tr: Translate, {
   view,
   base,
   spaceId,
@@ -320,7 +324,7 @@ async function renderTab({
             active={view.section}
             counts={{ activities: summary.counts.activities, comments: summary.counts.comments, history: summary.counts.changes }}
           />
-          {await renderActivitySection({ section: view.section, spaceId, customerId, meId, members, summary, customFields, refNames, openNew, composeMode, today })}
+          {await renderActivitySection(tr, { section: view.section, spaceId, customerId, meId, members, summary, customFields, refNames, openNew, composeMode, today })}
         </div>
       );
     case "finance":
@@ -332,7 +336,7 @@ async function renderTab({
 }
 
 /** Gọi trực tiếp (không qua JSX) để lỗi tải dữ liệu rơi vào try/catch của TabBody → "Không tải được dữ liệu". */
-async function renderActivitySection({
+async function renderActivitySection(tr: Translate, {
   section,
   spaceId,
   customerId,
@@ -389,7 +393,7 @@ async function renderActivitySection({
     case "comments":
       return (
         <section className={`${CARD} p-4`}>
-          <h2 className="mb-3 text-[13px] font-semibold text-slate-800">Bình luận về khách hàng</h2>
+          <h2 className="mb-3 text-[13px] font-semibold text-slate-800">{tr("binhLuanVeKhachHang")}</h2>
           <CommentsSection customerId={customerId} currentUserId={meId} />
         </section>
       );

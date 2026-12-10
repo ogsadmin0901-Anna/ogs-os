@@ -8,6 +8,7 @@ import { disconnectGoogle, getGoogleStatus } from "@/actions/google-account";
 import { actionErrorMessage } from "@/lib/action-error";
 import { GOOGLE_CONNECT_MESSAGE } from "@/lib/google/connect-page";
 import type { GoogleStatus } from "@/lib/time-block-types";
+import { useTranslations } from "next-intl";
 
 // "Google Meet" trong form sự kiện (owner 2026-10-31: link Meet phải TỰ ĐỘNG, không copy dán).
 // Chưa kết nối → "Kết nối Google" mở popup OAuth (/api/google/connect), form giữ nguyên nội dung đang nhập;
@@ -26,6 +27,7 @@ interface GoogleMeetFieldProps {
 }
 
 function useGoogleStatus(initial: GoogleStatus | undefined) {
+  const t = useTranslations("components.spaces.calendar.googleMeetField");
   const [status, setStatus] = useState(initial);
   const refresh = useCallback(async () => {
     try {
@@ -33,10 +35,10 @@ function useGoogleStatus(initial: GoogleStatus | undefined) {
       setStatus(next);
       return next;
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không đọc được trạng thái kết nối Google"));
+      toast.error(actionErrorMessage(err, t("khongDocDuocTrangThai")));
       return null;
     }
-  }, []);
+  }, [t]);
   // Context có thể cũ (vừa kết nối ở form khác) → đọc lại 1 lần khi mở form.
   const configured = initial?.configured ?? false;
   useEffect(() => {
@@ -46,6 +48,7 @@ function useGoogleStatus(initial: GoogleStatus | undefined) {
 }
 
 export function GoogleMeetField({ status: initial, checked, onChange, meetUrl }: GoogleMeetFieldProps) {
+  const t = useTranslations("components.spaces.calendar.googleMeetField");
   const labelId = useId();
   const hintId = useId();
   const { status, setStatus, refresh } = useGoogleStatus(initial);
@@ -68,9 +71,9 @@ export function GoogleMeetField({ status: initial, checked, onChange, meetUrl }:
       if (data.ok === true && typeof data.email === "string") {
         setStatus({ configured: true, email: data.email });
         onChange(true);
-        toast.success(`Đã kết nối Google: ${data.email}`);
+        toast.success(t("daKetNoiGoogle", { email: data.email }));
       } else {
-        toast.error(typeof data.error === "string" ? data.error : "Chưa kết nối được Google");
+        toast.error(typeof data.error === "string" ? data.error : t("chuaKetNoiDuocGoogle"));
       }
     };
     window.addEventListener("message", onMessage);
@@ -78,7 +81,7 @@ export function GoogleMeetField({ status: initial, checked, onChange, meetUrl }:
       window.removeEventListener("message", onMessage);
       stopPolling();
     };
-  }, [onChange, setStatus, stopPolling]);
+  }, [onChange, setStatus, stopPolling, t]);
 
   if (!status?.configured) return null;
 
@@ -86,7 +89,7 @@ export function GoogleMeetField({ status: initial, checked, onChange, meetUrl }:
     const returnTo = `${window.location.pathname}${window.location.search}`;
     const popup = window.open(`/api/google/connect?returnTo=${encodeURIComponent(returnTo)}`, "arena-google-connect", POPUP_FEATURES);
     if (!popup) {
-      toast.error("Trình duyệt đang chặn cửa sổ bật lên — cho phép popup cho trang này rồi bấm lại");
+      toast.error(t("trinhDuyetDangChanCua"));
       return;
     }
     setConnecting(true);
@@ -107,9 +110,9 @@ export function GoogleMeetField({ status: initial, checked, onChange, meetUrl }:
     try {
       setStatus(await disconnectGoogle());
       if (!meetUrl) onChange(false);
-      toast.success("Đã ngắt kết nối Google");
+      toast.success(t("daNgatKetNoiGoogle"));
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không ngắt được kết nối Google"));
+      toast.error(actionErrorMessage(err, t("khongNgatDuocKetNoi")));
     } finally {
       setDisconnecting(false);
     }
@@ -120,21 +123,21 @@ export function GoogleMeetField({ status: initial, checked, onChange, meetUrl }:
   const canToggle = connected || Boolean(meetUrl);
   const hint =
     !checked && meetUrl
-      ? "Lưu → bỏ link Meet và xoá sự kiện trên Google Calendar (người được mời nhận mail huỷ)."
+      ? t("luuBoLinkMeetVa")
       : checked && meetUrl
-        ? "Link Meet giữ nguyên; dời giờ / đổi người tham gia sẽ tự cập nhật bên Google."
+        ? t("linkMeetGiuNguyenDoi")
         : !connected
-          ? "Kết nối tài khoản Google 1 lần để QMS tự tạo link Meet (sự kiện cũng lên Google Calendar của bạn)."
+          ? t("ketNoiTaiKhoanGoogle")
           : checked
-            ? `Lưu → tạo link Meet trên Google Calendar của ${status.email}. Người tham gia nhận lời mời qua email Google.`
-            : `Đang dùng Google: ${status.email}`;
+            ? t("luuTaoLinkMeetTren", { email: status.email ?? "" })
+            : t("dangDungGoogle", { email: status.email ?? "" });
 
   return (
     <div className="space-y-1.5" data-google-meet-field>
       <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
         <Video size={16} aria-hidden className={checked ? "text-blue-600" : "text-slate-400"} />
         <span id={labelId} className="flex-1 text-[13px] font-medium text-slate-800">
-          Google Meet
+          {t("googleMeet")}
         </span>
         {canToggle ? (
           <Switch checked={checked} onChange={onChange} aria-labelledby={labelId} aria-describedby={hintId} />
@@ -146,7 +149,7 @@ export function GoogleMeetField({ status: initial, checked, onChange, meetUrl }:
             className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:opacity-60"
           >
             {connecting && <LoaderCircle size={13} aria-hidden className="animate-spin" />}
-            Kết nối Google
+            {t("ketNoiGoogle")}
           </button>
         )}
       </div>
@@ -159,7 +162,7 @@ export function GoogleMeetField({ status: initial, checked, onChange, meetUrl }:
             disabled={disconnecting}
             className="rounded font-medium text-slate-600 underline-offset-2 hover:text-red-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           >
-            Ngắt kết nối
+            {t("ngatKetNoi")}
           </button>
         )}
       </p>

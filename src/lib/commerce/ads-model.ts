@@ -3,7 +3,8 @@ import { ActionError } from "@/lib/action-error";
 import { parseDateOnly } from "@/lib/date-only";
 import { formatVnd, formatYmd } from "@/lib/finance/finance-format";
 import { vnParts } from "@/lib/vn-time";
-import { ct, isCommerceMsgKey, type CommerceMsgKey } from "@/lib/commerce/commerce-i18n";
+import { ct, isCommerceMsgKey, type CommerceLocale, type CommerceMsgKey } from "@/lib/commerce/commerce-i18n";
+import { formatDateTime as formatLocaleDateTime } from "@/lib/locale-format";
 
 // Media Ads (OGS-81 spec 04.4) — phần THUẦN: kiểm dữ liệu (zod), số tự tính (Đã tiêu, Chênh, CPA, ROAS, cờ), kỳ theo tháng, so trường
 // để ghi log thay đổi. Server parse lại mọi thứ, không tin client. Test: ads-model.test.ts.
@@ -178,14 +179,14 @@ export function adsFacts(budget: number, totals: AdsTotals, thresholds: { cpa: n
 }
 
 /** ROAS 2.456 → "2,46"; null → "—". */
-export function formatRoas(v: number | null): string {
+export function formatRoas(v: number | null, locale: CommerceLocale = "vi"): string {
   if (v === null || !Number.isFinite(v)) return "—";
-  return v.toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return v.toLocaleString(locale === "en" ? "en-US" : "vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /** Chênh có dấu: -2000000 → "−2.000.000". */
-export function formatSignedVnd(v: number): string {
-  return v < 0 ? `−${formatVnd(-v)}` : formatVnd(v);
+export function formatSignedVnd(v: number, locale: CommerceLocale = "vi"): string {
+  return v < 0 ? `−${formatVnd(-v, locale)}` : formatVnd(v, locale);
 }
 
 // ---------- Kỳ (tháng) ----------
@@ -291,21 +292,21 @@ const COUNT_FIELDS = new Set(["ordersSuccess", "ordersNetAfterReturn"]);
 const LOG_FIELD_KEY: Readonly<Record<string, CommerceMsgKey>> = { name: "field.campaignName" };
 
 /** Tên trường trong log (không kèm "(VND)"). */
-export function logFieldLabel(field: string | null): string {
+export function logFieldLabel(field: string | null, locale: CommerceLocale = "vi"): string {
   if (!field) return "";
   const key = LOG_FIELD_KEY[field] ?? `field.${field}`;
-  return isCommerceMsgKey(key) ? label(key) : field;
+  return isCommerceMsgKey(key) ? ct(key, undefined, locale).replace(/\s*\(VND\)$/, "") : field;
 }
 
 /** Giá trị log → chữ hiển thị (tiền có dấu chấm, ngày DD/MM/YYYY, Có / Không). */
-export function formatLogValue(field: string | null, value: string | null): string {
+export function formatLogValue(field: string | null, value: string | null, locale: CommerceLocale = "vi"): string {
   if (value === null) return "—";
-  if (field && MONEY_FIELDS.has(field) && /^\d+$/.test(value)) return formatVnd(Number(value));
-  if (field && COUNT_FIELDS.has(field) && /^\d+$/.test(value)) return Number(value).toLocaleString("vi-VN");
-  if (field && DATE_FIELDS.has(field) && /^\d{4}-\d{2}-\d{2}$/.test(value)) return formatYmd(value);
-  if (field === "roasThreshold" && /^\d+(\.\d+)?$/.test(value)) return formatRoas(Number(value));
-  if (value === "true") return ct("log.yes");
-  if (value === "false") return ct("log.no");
+  if (field && MONEY_FIELDS.has(field) && /^\d+$/.test(value)) return formatVnd(Number(value), locale);
+  if (field && COUNT_FIELDS.has(field) && /^\d+$/.test(value)) return Number(value).toLocaleString(locale === "en" ? "en-US" : "vi-VN");
+  if (field && DATE_FIELDS.has(field) && /^\d{4}-\d{2}-\d{2}$/.test(value)) return formatYmd(value, locale);
+  if (field === "roasThreshold" && /^\d+(\.\d+)?$/.test(value)) return formatRoas(Number(value), locale);
+  if (value === "true") return ct("log.yes", undefined, locale);
+  if (value === "false") return ct("log.no", undefined, locale);
   return value;
 }
 
@@ -315,9 +316,10 @@ export function ymdOf(date: Date): string {
 }
 
 /** Thời điểm ISO → "DD/MM/YYYY HH:mm" theo giờ VN (không phụ thuộc múi giờ máy). */
-export function formatVnDateTime(iso: string): string {
+export function formatVnDateTime(iso: string, locale: CommerceLocale = "vi"): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
+  if (locale === "en") return formatLocaleDateTime(d, "en");
   const p = vnParts(d);
   const two = (n: number) => String(n).padStart(2, "0");
   return `${two(p.day)}/${two(p.month)}/${p.year} ${two(p.hour)}:${two(p.minute)}`;

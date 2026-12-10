@@ -22,6 +22,9 @@ import { ProductWeekBoard } from "@/components/calendar/product-week/product-wee
 import { getTeamWeek } from "@/actions/team-week";
 import { TeamWeekBoard } from "@/components/calendar/team-week/team-week-board";
 import { parseTeamGroup } from "@/lib/team-week/model";
+import { useTranslations } from "next-intl";
+import { getTranslations } from "next-intl/server";
+import type { Translate } from "@/i18n/translate";
 import { listMyLiveShifts } from "@/actions/live-shifts";
 import { LiveShiftView } from "@/components/live-shift/live-shift-view";
 
@@ -42,12 +45,13 @@ type PageView = Exclude<CalendarPageView, "kpi">;
 
 type CalendarPageParams = CalendarSearchParams & { group?: string | string[]; product?: string | string[]; month?: string | string[] };
 
-const UNAVAILABLE_COPY = {
-  calendar: { title: "Không tải được lịch", body: "Đã có lỗi khi tải lịch. Hãy tải lại trang sau ít phút." },
-} as const;
+const UNAVAILABLE_COPY = (t: Translate) => ({
+  calendar: { title: t("khongTaiDuocLich"), body: t("daCoLoiKhiTai") },
+} as const);
 
-function CalendarUnavailable({ kind = "calendar" }: { kind?: keyof typeof UNAVAILABLE_COPY }) {
-  const copy = UNAVAILABLE_COPY[kind];
+function CalendarUnavailable({ kind = "calendar" }: { kind?: keyof ReturnType<typeof UNAVAILABLE_COPY> }) {
+  const t = useTranslations("app.dashboard.calendar.page");
+  const copy = UNAVAILABLE_COPY(t)[kind];
   return (
     <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-200 bg-white px-6 py-14 text-center">
       <span className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
@@ -65,15 +69,15 @@ function pageView(params: CalendarSearchParams): PageView {
   return raw === "week" || raw === "team" || raw === "tasks" || raw === "product" || raw === "waiting" || raw === "live" ? raw : "calendar";
 }
 
-const VIEW_DESCRIPTION: Record<PageView, string> = {
-  calendar: "Lịch của bạn: sự kiện, lời mời và hạn chót công việc ở mọi space",
-  week: "Cập nhật tiến độ công việc và báo cáo ngày ở một chỗ",
-  team: "Tiến độ tuần của cả đội: ai đúng nhịp, ai có rủi ro, ai đang chậm",
-  tasks: "Việc hạn hôm nay, việc quá hạn và việc đang chờ bạn duyệt ở các space bạn tham gia",
-  product: "Tổng quan 1 sản phẩm trong tuần: việc gì, ai làm, tiến độ tới đâu",
-  waiting: "Việc Agent đã làm xong phần mình và đang chờ bạn xử lý — việc chờ lâu nhất ở trên cùng",
-  live: "Ca live được giao cho bạn hôm nay và sắp tới — bấm Check-in khi tới ca",
-};
+const VIEW_DESCRIPTION = (t: Translate): Record<PageView, string> => ({
+  calendar: t("lichCuaBanSuKien"),
+  week: t("capNhatTienDoCong"),
+  team: t("tienDoTuanCuaCa"),
+  tasks: t("viecHanHomNayViec"),
+  product: t("tongQuan1SanPham"),
+  waiting: t("viecAgentDaLamXong"),
+  live: t("caLiveDuocGiaoCho"),
+});
 
 /** Tab "Lịch" — như cũ. */
 async function CalendarTab({ date, requested, today }: { date: string; requested: string | null; today: string }) {
@@ -96,13 +100,14 @@ async function CalendarTab({ date, requested, today }: { date: string; requested
 
 /** Tab "Tuần làm việc" — tải tuần đầu tiên trên server; lỗi tuần → board tự hiện lỗi + thử lại. */
 async function WorkWeekTab({ date, requested, today }: { date: string; requested: string | null; today: string }) {
+  const t = await getTranslations("app.dashboard.calendar.page");
   const weekStart = calendarWeekStart(date);
   const loaded = await getCalendarContext()
     .then(async (context) => {
       const person = context.viewable.some((p) => p.id === requested) && requested ? requested : context.me.id;
       const week = await getWorkWeek({ person, weekStart })
         .then((view) => ({ view, error: null }))
-        .catch((err: unknown) => ({ view: null, error: actionErrorMessage(err, "Không tải được tuần làm việc") }));
+        .catch((err: unknown) => ({ view: null, error: actionErrorMessage(err, t("khongTaiDuocTuanLam")) }));
       return { context, person, ...week };
     })
     .catch((err: unknown) => {
@@ -124,10 +129,11 @@ async function WorkWeekTab({ date, requested, today }: { date: string; requested
 
 /** Tab "Toàn đội" — tải tuần đầu tiên trên server; lỗi → board tự hiện lỗi + thử lại. */
 async function TeamWeekTab({ date, today, group }: { date: string; today: string; group: CalendarPageParams["group"] }) {
+  const t = await getTranslations("app.dashboard.calendar.page");
   const weekStart = calendarWeekStart(date);
   const loaded = await getTeamWeek({ weekStart })
     .then((view) => ({ view, error: null }))
-    .catch((err: unknown) => ({ view: null, error: actionErrorMessage(err, "Không tải được công việc của đội") }));
+    .catch((err: unknown) => ({ view: null, error: actionErrorMessage(err, t("khongTaiDuocCongViec")) }));
   return (
     <TeamWeekBoard initialView={loaded.view} initialError={loaded.error} initialWeekStart={weekStart} initialGroup={parseTeamGroup(group)} today={today} />
   );
@@ -138,6 +144,7 @@ async function TeamWeekTab({ date, today, group }: { date: string; today: string
  * trong trình duyệt (Team / Toàn công ty) do client tải lại qua getMyTasks (server kiểm quyền).
  */
 async function MyTasksTab({ today }: { today: string }) {
+  const t = await getTranslations("app.dashboard.calendar.page");
   if (!(await auth())?.user) redirect("/login");
   const session = await requireAuth();
   const [data, scopes, side] = await Promise.all([
@@ -151,16 +158,17 @@ async function MyTasksTab({ today }: { today: string }) {
     }),
     loadMyWorkSide(session, today),
   ]);
-  if (!data) return <ScreenErrorRefresh title="Không tải được việc của bạn" message="Đã có lỗi khi tải danh sách việc. Kiểm tra mạng rồi bấm Thử lại." />;
+  if (!data) return <ScreenErrorRefresh title={t("khongTaiDuocViecCua")} message={t("daCoLoiKhiTai2")} />;
   return <MyTasksView initialData={data} scopes={scopes} side={side} />;
 }
 
 /** Tab "Theo sản phẩm" — tải tuần đầu tiên trên server; lỗi → board tự hiện lỗi + thử lại. */
 async function ProductWeekTab({ date, product, person }: { date: string; product: string | null; person: string | null }) {
+  const t = await getTranslations("app.dashboard.calendar.page");
   const weekStart = calendarWeekStart(date);
   const loaded = await getProductWeek({ productId: product, weekStart })
     .then((view) => ({ view, error: null }))
-    .catch((err: unknown) => ({ view: null, error: actionErrorMessage(err, "Không tải được tuần của sản phẩm") }));
+    .catch((err: unknown) => ({ view: null, error: actionErrorMessage(err, t("khongTaiDuocTuanCua")) }));
   return (
     <ProductWeekBoard
       initialView={loaded.view}
@@ -180,9 +188,10 @@ async function WaitingTab() {
 
 /** Tab "Ca live của tôi" (OGS-64) — tải trên server; lỗi → màn tự hiện lỗi + Thử lại. */
 async function LiveShiftTab() {
+  const t = await getTranslations("app.dashboard.calendar.page");
   const loaded = await listMyLiveShifts()
     .then((list) => ({ list, error: null }))
-    .catch((err: unknown) => ({ list: null, error: actionErrorMessage(err, "Không tải được ca live. Kiểm tra mạng rồi bấm Thử lại.") }));
+    .catch((err: unknown) => ({ list: null, error: actionErrorMessage(err, t("khongTaiDuocCaLive")) }));
   return <LiveShiftView initial={loaded.list} initialError={loaded.error} />;
 }
 
@@ -203,6 +212,7 @@ function CalendarTabContent({ view, params, today }: { view: PageView; params: C
 }
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<CalendarPageParams> }) {
+  const t = await getTranslations("app.dashboard.calendar.page");
   const today = vnToday();
   const params = await searchParams;
   const view = pageView(params);
@@ -211,9 +221,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     <div className="space-y-3">
       {/* Mobile: tiêu đề + tab 1 dòng, mô tả dòng dưới; desktop: 1 dòng — cao như trước để khung lịch không đổi. */}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <h1 className="order-1 text-xl font-bold tracking-tight text-slate-900">Calendar</h1>
+        <h1 className="order-1 text-xl font-bold tracking-tight text-slate-900">{t("calendar")}</h1>
         <p className="order-3 w-full text-[13px] text-slate-500 sm:order-2 sm:w-auto sm:flex-1">
-          {VIEW_DESCRIPTION[view]}
+          {VIEW_DESCRIPTION(t)[view]}
         </p>
         <div className="order-2 ml-auto min-w-0 max-w-full sm:order-3">
           <CalendarViewTabs view={view} />

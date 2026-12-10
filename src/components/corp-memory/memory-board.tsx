@@ -25,6 +25,7 @@ import { MemoryHistoryDialog } from "./memory-history-dialog";
 import { MemoryNameDialog } from "./memory-name-dialog";
 import { MemoryFolderSelect, MemoryTree } from "./memory-tree";
 import { FIELD } from "./memory-ui";
+import { useTranslations } from "next-intl";
 
 // Tab "Bộ nhớ" (Users → Agent AI): trái = ô tìm + cây thư mục (điện thoại: ô chọn thư mục), phải = thư mục đang chọn / file đang mở /
 // kết quả tìm. Thư mục + file đang mở ghi lên URL (?folder=&file=) để gửi link. Dữ liệu qua server action (actions/corp-memory.ts).
@@ -67,6 +68,7 @@ function ancestors(nodes: readonly MemoryTreeNode[], id: string | null): MemoryT
 }
 
 export function MemoryBoard({ initialTree, initialFolderId, initialFileId, scope }: MemoryBoardProps) {
+  const t = useTranslations("components.corpMemory.memoryBoard");
   const [tree, setTree] = useState(initialTree);
   const [folderId, setFolderId] = useState<string | null>(initialFolderId ?? initialTree[0]?.id ?? null);
   const [fileId, setFileId] = useState<string | null>(initialFileId);
@@ -111,13 +113,13 @@ export function MemoryBoard({ initialTree, initialFolderId, initialFileId, scope
     listMemoryFolderFiles(folderId)
       .then((rows) => alive && setFiles(rows))
       .catch((err) => {
-        toast.error(actionErrorMessage(err, "Không tải được danh sách file"));
+        toast.error(actionErrorMessage(err, t("khongTaiDuocDanhSach")));
         if (alive) setFiles([]);
       });
     return () => {
       alive = false;
     };
-  }, [folderId, reload]);
+  }, [folderId, reload, t]);
 
   useEffect(() => {
     if (!fileId) {
@@ -133,13 +135,13 @@ export function MemoryBoard({ initialTree, initialFolderId, initialFileId, scope
         setFolderId(row.folderId);
       })
       .catch((err) => {
-        toast.error(actionErrorMessage(err, "Không mở được file"));
+        toast.error(actionErrorMessage(err, t("khongMoDuocFile")));
         if (alive) setFileId(null);
       });
     return () => {
       alive = false;
     };
-  }, [fileId, reload]);
+  }, [fileId, reload, t]);
 
   useEffect(() => {
     if (!searching) {
@@ -152,7 +154,7 @@ export function MemoryBoard({ initialTree, initialFolderId, initialFileId, scope
       searchMemoryFiles(query, searchWithinId)
         .then((rows) => alive && setHits(rows))
         .catch((err) => {
-          toast.error(actionErrorMessage(err, "Không tìm được"));
+          toast.error(actionErrorMessage(err, t("khongTimDuoc")));
           if (alive) setHits([]);
         });
     }, SEARCH_DELAY_MS);
@@ -160,7 +162,7 @@ export function MemoryBoard({ initialTree, initialFolderId, initialFileId, scope
       alive = false;
       clearTimeout(timer);
     };
-  }, [query, searching, searchWithinId]);
+  }, [query, searching, searchWithinId, t]);
 
   const refresh = useCallback(async () => {
     try {
@@ -169,10 +171,10 @@ export function MemoryBoard({ initialTree, initialFolderId, initialFileId, scope
       setTree(next);
       current?.onTreeChange?.(next);
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không tải lại được cây thư mục"));
+      toast.error(actionErrorMessage(err, t("khongTaiLaiDuocCay")));
     }
     setReload((n) => n + 1);
-  }, []);
+  }, [t]);
 
   const openFolder = useCallback((id: string) => {
     setFolderId(id);
@@ -201,7 +203,7 @@ export function MemoryBoard({ initialTree, initialFolderId, initialFileId, scope
     if (uploadRef.current) uploadRef.current.value = "";
     if (!picked || !folder) return;
     if (picked.size > MEMORY_LIMITS.uploadBytes) {
-      toast.error("File quá lớn (tối đa 1 MB)");
+      toast.error(t("fileQuaLonToiDa"));
       return;
     }
     const text = await picked.text();
@@ -229,10 +231,10 @@ export function MemoryBoard({ initialTree, initialFolderId, initialFileId, scope
     setSyncing(true);
     try {
       await resyncProjectFolder({ folderId: folder.id });
-      toast.success("Đã đồng bộ lại thư mục dự án");
+      toast.success(t("daDongBoLaiThu"));
       await refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không đồng bộ được"));
+      toast.error(actionErrorMessage(err, t("khongDongBoDuoc")));
     } finally {
       setSyncing(false);
     }
@@ -250,7 +252,7 @@ export function MemoryBoard({ initialTree, initialFolderId, initialFileId, scope
   ) : fileId && file ? (
     <MemoryFileView
       file={file}
-      backLabel={folder?.name ?? "Quay lại"}
+      backLabel={folder?.name ?? t("quayLai")}
       onBack={() => setFileId(null)}
       onEdit={() => setDialog({ kind: "editor", target: { mode: "edit", fileId: file.id, name: file.name, summary: file.summary, contentMd: file.contentMd, updatedAt: file.updatedAt } })}
       onRename={() => setDialog({ kind: "rename-file", file })}
@@ -258,7 +260,7 @@ export function MemoryBoard({ initialTree, initialFolderId, initialFileId, scope
       onDelete={() => setDialog({ kind: "delete-file", file })}
     />
   ) : fileId ? (
-    <p className="py-6 text-[13px] text-slate-500">Đang mở file…</p>
+    <p className="py-6 text-[13px] text-slate-500">{t("dangMoFile")}</p>
   ) : folder ? (
     <MemoryFolderView
       folder={folder}
@@ -275,7 +277,7 @@ export function MemoryBoard({ initialTree, initialFolderId, initialFileId, scope
       onSync={sync}
     />
   ) : (
-    <p className="py-6 text-[13px] text-slate-500">Chọn 1 thư mục.</p>
+    <p className="py-6 text-[13px] text-slate-500">{t("chon1ThuMuc")}</p>
   );
 
   return (
@@ -286,8 +288,8 @@ export function MemoryBoard({ initialTree, initialFolderId, initialFileId, scope
           className={FIELD}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Tìm theo tên hoặc nội dung…"
-          aria-label="Tìm file trong bộ nhớ"
+          placeholder={t("timTheoTenHoacNoi")}
+          aria-label={t("timFileTrongBoNho")}
         />
         <div className="md:hidden">
           <MemoryFolderSelect tree={tree} selectedId={folderId} onSelect={openFolder} />
@@ -327,11 +329,11 @@ export function MemoryBoard({ initialTree, initialFolderId, initialFileId, scope
       )}
       {dialog?.kind === "new-folder" && folder && (
         <MemoryNameDialog
-          title={`Thư mục con trong ${folder.name}`}
-          label="Tên thư mục"
+          title={t("thuMucConTrong", { name: folder.name })}
+          label={t("tenThuMuc")}
           initial=""
           maxLength={MEMORY_LIMITS.folderName}
-          submitLabel="Tạo"
+          submitLabel={t("tao")}
           onClose={() => setDialog(null)}
           onSubmit={(name) =>
             run(
@@ -340,70 +342,70 @@ export function MemoryBoard({ initialTree, initialFolderId, initialFileId, scope
                 setExpanded((prev) => new Set([...prev, folder.id]));
                 setFolderId(id);
               },
-              "Đã tạo thư mục",
-              "Không tạo được thư mục",
+              t("daTaoThuMuc"),
+              t("khongTaoDuocThuMuc"),
             )
           }
         />
       )}
       {dialog?.kind === "rename-folder" && folder && (
         <MemoryNameDialog
-          title="Đổi tên thư mục"
-          label="Tên mới"
+          title={t("doiTenThuMuc")}
+          label={t("tenMoi")}
           initial={folder.name}
           maxLength={MEMORY_LIMITS.folderName}
-          submitLabel="Lưu"
+          submitLabel={t("luu")}
           onClose={() => setDialog(null)}
-          onSubmit={(name) => run(() => renameMemoryFolder({ id: folder.id, name }), "Đã đổi tên", "Không đổi tên được")}
+          onSubmit={(name) => run(() => renameMemoryFolder({ id: folder.id, name }), t("daDoiTen"), t("khongDoiTenDuoc"))}
         />
       )}
       {dialog?.kind === "rename-file" && (
         <MemoryNameDialog
-          title="Đổi tên file"
-          label="Tên mới"
+          title={t("doiTenFile")}
+          label={t("tenMoi")}
           initial={dialog.file.name}
           maxLength={MEMORY_LIMITS.fileName}
-          submitLabel="Lưu"
+          submitLabel={t("luu")}
           onClose={() => setDialog(null)}
           onSubmit={(name) =>
-            run(() => updateMemoryFile({ id: dialog.file.id, name, expectedUpdatedAt: dialog.file.updatedAt }), "Đã đổi tên", "Không đổi tên được")
+            run(() => updateMemoryFile({ id: dialog.file.id, name, expectedUpdatedAt: dialog.file.updatedAt }), t("daDoiTen"), t("khongDoiTenDuoc"))
           }
         />
       )}
       <ConfirmDialog
         open={dialog?.kind === "delete-folder" && !!folder}
-        title={`Xoá thư mục "${folder?.name ?? ""}"?`}
-        description={`Xoá luôn ${folder?.totalCount ?? 0} file và mọi thư mục con bên trong. Không hoàn tác được.`}
-        confirmLabel="Xoá"
-        cancelLabel="Huỷ"
+        title={t("xoaThuMuc", { value: folder?.name ?? "" })}
+        description={t("xoaLuonFileVaMoi", { value: folder?.totalCount ?? 0 })}
+        confirmLabel={t("xoa")}
+        cancelLabel={t("huy")}
         variant="danger"
         busy={busy}
-        busyLabel="Đang xoá…"
+        busyLabel={t("dangXoa")}
         onCancel={() => setDialog(null)}
         onConfirm={() => {
           if (!folder) return;
           const parent = folder.parentId;
-          void run(() => deleteMemoryFolder({ id: folder.id }), "Đã xoá thư mục", "Không xoá được thư mục", () => setFolderId(parent)).catch(() => undefined);
+          void run(() => deleteMemoryFolder({ id: folder.id }), t("daXoaThuMuc"), t("khongXoaDuocThuMuc"), () => setFolderId(parent)).catch(() => undefined);
         }}
       />
       <ConfirmDialog
         open={dialog?.kind === "delete-file"}
-        title={dialog?.kind === "delete-file" ? `Xoá file "${dialog.file.name}"?` : ""}
+        title={dialog?.kind === "delete-file" ? t("xoaFile", { name: dialog.file.name }) : ""}
         description={
           dialog?.kind === "delete-file" && dialog.file.readOnly
-            ? "File tự nạp: lần dữ liệu gốc đổi, hệ thống có thể tạo lại file này. Lịch sử của file cũng bị xoá."
-            : "Lịch sử của file cũng bị xoá. Không hoàn tác được."
+            ? t("fileTuNapLanDu")
+            : t("lichSuCuaFileCung")
         }
-        confirmLabel="Xoá"
-        cancelLabel="Huỷ"
+        confirmLabel={t("xoa")}
+        cancelLabel={t("huy")}
         variant="danger"
         busy={busy}
-        busyLabel="Đang xoá…"
+        busyLabel={t("dangXoa")}
         onCancel={() => setDialog(null)}
         onConfirm={() => {
           if (dialog?.kind !== "delete-file") return;
           const id = dialog.file.id;
-          void run(() => deleteMemoryFile({ id }), "Đã xoá file", "Không xoá được file", () => setFileId(null)).catch(() => undefined);
+          void run(() => deleteMemoryFile({ id }), t("daXoaFile"), t("khongXoaDuocFile"), () => setFileId(null)).catch(() => undefined);
         }}
       />
     </div>

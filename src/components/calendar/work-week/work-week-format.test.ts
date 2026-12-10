@@ -16,6 +16,8 @@ import {
   sortWeekTasks,
   weekLabel,
 } from "./work-week-format";
+import { testTranslator } from "@/i18n/test-translator";
+const tWorkWeekFormat = testTranslator("components.calendar.workWeek.workWeekFormat");
 
 const DAYS = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08"];
 const TODAY = "2026-11-04";
@@ -118,7 +120,7 @@ test("applyChecklistToTasks: tính lại checklist của việc cha + trạng th
   assert.equal(p.history.find((x) => x.date === TODAY)?.percent, 50);
   assert.equal(s.status, "DONE");
   assert.equal(s.progress, 100);
-  assert.equal(progressSourceText(p), "Checklist 2/4");
+  assert.equal(progressSourceText(tWorkWeekFormat, p), "Checklist 2/4");
 });
 
 test("liveSummary tính lại % trung bình và số việc xong", () => {
@@ -136,7 +138,7 @@ test("dailySpentMinutes từ phút cộng dồn", () => {
 });
 
 test("weekLabel", () => {
-  assert.equal(weekLabel("2026-11-02"), "Tuần 45 · 2/11 – 8/11");
+  assert.equal(weekLabel(tWorkWeekFormat, "2026-11-02", "vi"), "Tuần 45 · 2/11 – 8/11");
 });
 
 test("applyChecklistProgress: % subtask đang làm kéo % việc cha (trung bình)", () => {

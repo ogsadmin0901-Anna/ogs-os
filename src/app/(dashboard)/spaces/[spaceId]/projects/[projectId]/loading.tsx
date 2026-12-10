@@ -1,8 +1,10 @@
+import { useTranslations } from "next-intl";
 const GROUPS = 3;
 
 export default function SpaceProjectLoading() {
+  const t = useTranslations("app.dashboard.spaces.spaceId.projects.projectId.loading");
   return (
-    <div className="space-y-5" aria-busy="true" aria-label="Đang tải dự án">
+    <div className="space-y-5" aria-busy="true" aria-label={t("dangTaiDuAn")}>
       <div className="rounded-2xl border border-slate-200 bg-white p-5">
         <div className="h-4 w-20 animate-pulse rounded bg-slate-100" />
         <div className="mt-3 h-6 w-1/2 animate-pulse rounded bg-slate-100" />

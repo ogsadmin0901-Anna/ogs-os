@@ -11,6 +11,7 @@ import {
 import { DiscussionComments, RichTextView } from "./calendar-discussion-comments";
 import { Section } from "./task-detail-sections";
 import { useCalendarDiscussion } from "./use-calendar-discussion";
+import { useTranslations } from "next-intl";
 
 // Phần "Mô tả" + "Bình luận" của popup Calendar (popup sự kiện trên lưới, tab "Theo sản phẩm", popup chi tiết việc).
 // Tự tải theo khối (blockId) hoặc theo việc (task) khi popup mở — không cần dữ liệu lưới:
@@ -22,6 +23,7 @@ const TOGGLE_CLASS =
 
 /** Nội dung dài → thu gọn (cao tối đa ~7 dòng, mờ dần) + nút Xem thêm / Thu gọn. */
 function Collapsible({ long, children }: { long: boolean; children: ReactNode }) {
+  const t = useTranslations("components.spaces.calendar.calendarDiscussion");
   const [open, setOpen] = useState(false);
   const contentId = useId();
   if (!long) return <>{children}</>;
@@ -32,7 +34,7 @@ function Collapsible({ long, children }: { long: boolean; children: ReactNode })
         {!open && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white" />}
       </div>
       <button type="button" aria-expanded={open} aria-controls={contentId} onClick={() => setOpen((v) => !v)} className={`mt-1 ${TOGGLE_CLASS}`}>
-        {open ? "Thu gọn" : "Xem thêm"}
+        {open ? t("thuGon") : t("xemThem")}
       </button>
     </div>
   );
@@ -58,11 +60,12 @@ function Description({ value, format, empty }: { value: string | null; format: "
 
 /** Mô tả của việc cha (đang xem subtask) — mở khi cần. */
 function ParentDescription({ parent }: { parent: DiscussionWork }) {
+  const t = useTranslations("components.spaces.calendar.calendarDiscussion");
   if (!hasDescription(parent.description, "html")) return null;
   return (
     <details className="rounded-lg border border-slate-200">
       <summary className="cursor-pointer select-none truncate rounded-lg px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40">
-        Mô tả việc cha · {parent.title}
+        {t("moTaViecCha", { title: parent.title })}
       </summary>
       <div className="border-t border-slate-100 px-2.5 py-2">
         <Description value={parent.description} format="html" empty="" />
@@ -85,6 +88,7 @@ interface CalendarDiscussionProps {
 }
 
 export function CalendarDiscussion({ source }: CalendarDiscussionProps) {
+  const t = useTranslations("components.spaces.calendar.calendarDiscussion");
   const { data, comments, error, loading, retry, add, edit, remove } = useCalendarDiscussion(source);
 
   if (error) {
@@ -92,7 +96,7 @@ export function CalendarDiscussion({ source }: CalendarDiscussionProps) {
       <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[12px] text-red-700">
         <p>{error}</p>
         <button type="button" onClick={retry} className="mt-1.5 inline-flex items-center gap-1 rounded font-semibold hover:underline">
-          <RotateCw size={12} aria-hidden /> Thử lại
+          <RotateCw size={12} aria-hidden /> {t("thuLai")}
         </button>
       </div>
     );
@@ -101,10 +105,10 @@ export function CalendarDiscussion({ source }: CalendarDiscussionProps) {
   if (loading || !data) {
     return (
       <div aria-busy className="space-y-4" data-discussion-loading>
-        <Section title="Mô tả">
+        <Section title={t("moTa")}>
           <Skeleton />
         </Section>
-        <Section title="Bình luận">
+        <Section title={t("binhLuan")}>
           <Skeleton />
         </Section>
       </div>
@@ -117,22 +121,22 @@ export function CalendarDiscussion({ source }: CalendarDiscussionProps) {
   return (
     <div className="space-y-4" data-discussion={data.kind}>
       {data.kind === "work" ? (
-        <Section title="Mô tả">
+        <Section title={t("moTa")}>
           <div className="space-y-2">
-            <Description value={data.work.description} format="html" empty="Chưa có mô tả." />
+            <Description value={data.work.description} format="html" empty={t("chuaCoMoTa")} />
             {data.parent && <ParentDescription parent={data.parent} />}
           </div>
         </Section>
       ) : (
-        <Section title="Mô tả">
-          <Description value={data.notes} format="text" empty="Sự kiện chưa có mô tả." />
+        <Section title={t("moTa")}>
+          <Description value={data.notes} format="text" empty={t("suKienChuaCoMo")} />
         </Section>
       )}
-      <Section title="Bình luận" aside={countAside}>
+      <Section title={t("binhLuan")} aside={countAside}>
         {thread ? (
           <DiscussionComments thread={thread} comments={comments} onAdd={add} onEdit={edit} onDelete={(comment) => void remove(comment)} />
         ) : (
-          <p className="text-[12px] text-slate-500">Chỉ người trong sự kiện xem được bình luận.</p>
+          <p className="text-[12px] text-slate-500">{t("chiNguoiTrongSuKien")}</p>
         )}
       </Section>
     </div>

@@ -10,7 +10,6 @@ import { formatBlockRange, formatDuration } from "@/lib/calendar-time";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import type { CalendarContext, CalendarPerson, CalendarTaskRef, TimeBlockItem } from "@/lib/time-block-types";
-import { CALENDAR_EVENT_COLOR_LABELS } from "@/lib/calendar-event-colors";
 import { eventColor, personColor } from "./calendar-colors";
 import { placeBlock, workItemHref } from "./calendar-constants";
 import { BTN_DANGER_GHOST, BTN_PRIMARY, BTN_SECONDARY, CalendarModal, ModalBody, ModalFooter } from "./calendar-modal";
@@ -21,6 +20,10 @@ import { CalendarDiscussion } from "./calendar-discussion";
 import { TaskDetailContent, type TaskScheduleHandlers } from "./task-detail-content";
 import { TaskQuickProgress } from "./task-quick-progress";
 import type { TaskProgressUpdate, TaskStatusChange } from "./use-task-detail";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
+import type { AppLocale } from "@/i18n/locale";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 export type CalendarDialogState =
   | { kind: "details"; blockId: string }
@@ -34,14 +37,14 @@ export function blockTaskRef(block: TimeBlockItem): { ref: CalendarTaskRef; titl
   return block.workItem ? { ref: { kind: "item", id: block.workItem.id }, title: block.workItem.title } : null;
 }
 
-const STATUS_BADGE: Record<WorkItemStatus, { label: string; className: string }> = {
-  TODO: { label: "To do", className: "border-slate-200 bg-slate-100 text-slate-700" },
-  IN_PROGRESS: { label: "In progress", className: "border-blue-200 bg-blue-50 text-blue-700" },
-  DONE: { label: "Done", className: "border-green-200 bg-green-50 text-green-700" },
-  IN_REVIEW: { label: "Chờ duyệt", className: "border-violet-200 bg-violet-50 text-violet-700" },
-  BLOCKED: { label: "Bị chặn", className: "border-red-200 bg-red-50 text-red-700" },
-  CANCELLED: { label: "Hủy", className: "border-slate-200 bg-slate-50 text-slate-500" },
-};
+const STATUS_BADGE = (t: Translate): Record<WorkItemStatus, { label: string; className: string }> => ({
+  TODO: { label: t("toDo"), className: "border-slate-200 bg-slate-100 text-slate-700" },
+  IN_PROGRESS: { label: t("inProgress"), className: "border-blue-200 bg-blue-50 text-blue-700" },
+  DONE: { label: t("done"), className: "border-green-200 bg-green-50 text-green-700" },
+  IN_REVIEW: { label: t("choDuyet"), className: "border-violet-200 bg-violet-50 text-violet-700" },
+  BLOCKED: { label: t("biChan"), className: "border-red-200 bg-red-50 text-red-700" },
+  CANCELLED: { label: t("huy"), className: "border-slate-200 bg-slate-50 text-slate-500" },
+});
 
 function DetailRow({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -53,9 +56,10 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
 }
 
 function StatusBadge({ status }: { status: WorkItemStatus }) {
+  const t = useTranslations("components.spaces.calendar.blockDialog");
   return (
-    <span className={`rounded-full border px-1.5 text-[10px] font-semibold uppercase leading-4 tracking-wide ${STATUS_BADGE[status].className}`}>
-      {STATUS_BADGE[status].label}
+    <span className={`rounded-full border px-1.5 text-[10px] font-semibold uppercase leading-4 tracking-wide ${STATUS_BADGE(t)[status].className}`}>
+      {STATUS_BADGE(t)[status].label}
     </span>
   );
 }
@@ -68,9 +72,9 @@ function blockHeadline(block: TimeBlockItem): string {
   return block.subtask?.title ?? block.title;
 }
 
-function blockSubtitle(block: TimeBlockItem): string {
+function blockSubtitle(block: TimeBlockItem, locale: AppLocale): string {
   const { startMin, endMin } = placeBlock(block);
-  return `${formatBlockRange(new Date(block.startAt), new Date(block.endAt))} · ${formatDuration(endMin - startMin)}`;
+  return `${formatBlockRange(new Date(block.startAt), new Date(block.endAt), locale)} · ${formatDuration(endMin - startMin)}`;
 }
 
 interface BlockDetailsProps {
@@ -104,12 +108,13 @@ function PersonChip({ person }: { person: { id: string; name: string; avatarUrl?
 
 /** Nút vào Google Meet + chép link (gửi cho người ngoài QMS). */
 function MeetLink({ url }: { url: string }) {
+  const t = useTranslations("components.spaces.calendar.blockDialog");
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
-      toast.success("Đã chép link Meet");
+      toast.success(t("daChepLinkMeet"));
     } catch {
-      toast.error("Không chép được — giữ chuột vào link để chép");
+      toast.error(t("khongChepDuocGiuChuot"));
     }
   };
   return (
@@ -121,28 +126,30 @@ function MeetLink({ url }: { url: string }) {
         className="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-[12px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 active:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2"
       >
         <Video size={14} aria-hidden />
-        Tham gia Google Meet
+        {t("thamGiaGoogleMeet")}
       </a>
       <button
         type="button"
         onClick={copy}
-        aria-label="Chép link Google Meet"
+        aria-label={t("chepLinkGoogleMeet")}
         title={url}
         className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
       >
         <Copy size={13} aria-hidden />
-        Chép link
+        {t("chepLink")}
       </button>
     </span>
   );
 }
 
 function BlockDetails({ block, meId, onEdit, onClose, onDelete, onOpenTask, onTaskChanged, onTaskProgress }: BlockDetailsProps) {
+  const tlCalendarEventColor = useTranslations("common.calendarEventColor");
+  const t = useTranslations("components.spaces.calendar.blockDialog");
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const item = block.workItem;
   const itemHref = item ? workItemHref(item.spaceId, item.id) : null;
-  const chosenColor = block.color ? { ...eventColor(block.color), label: CALENDAR_EVENT_COLOR_LABELS[block.color] } : null;
+  const chosenColor = block.color ? { ...eventColor(block.color), label: tlCalendarEventColor(block.color) } : null;
   const invited = block.user.id !== meId && block.attendees.some((person) => person.id === meId);
   const subtask = block.subtask ?? null;
   const linked = blockTaskRef(block);
@@ -159,16 +166,16 @@ function BlockDetails({ block, meId, onEdit, onClose, onDelete, onOpenTask, onTa
       <ModalBody>
         <dl className="divide-y divide-slate-100">
           {block.meetUrl && (
-            <DetailRow label="Họp online">
+            <DetailRow label={t("hopOnline")}>
               <MeetLink url={block.meetUrl} />
             </DetailRow>
           )}
-          <DetailRow label="Lịch của">
+          <DetailRow label={t("lichCua")}>
             <PersonChip person={block.user} />
           </DetailRow>
           {block.attendees.length > 0 && (
-            <DetailRow label="Tham gia">
-              <ul aria-label="Người tham gia" className="space-y-1.5">
+            <DetailRow label={t("thamGia")}>
+              <ul aria-label={t("nguoiThamGia")} className="space-y-1.5">
                 {block.attendees.map((person) => (
                   <li key={person.id}>
                     <PersonChip person={person} />
@@ -178,7 +185,7 @@ function BlockDetails({ block, meId, onEdit, onClose, onDelete, onOpenTask, onTa
             </DetailRow>
           )}
           {chosenColor && (
-            <DetailRow label="Màu">
+            <DetailRow label={t("mau")}>
               <span className="flex items-center gap-2">
                 <span aria-hidden className={`h-3.5 w-3.5 rounded-full ${chosenColor.dot}`} />
                 {chosenColor.label}
@@ -186,14 +193,14 @@ function BlockDetails({ block, meId, onEdit, onClose, onDelete, onOpenTask, onTa
             </DetailRow>
           )}
           {subtask && (
-            <DetailRow label="Subtask">
+            <DetailRow label={t("subtask")}>
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="break-words font-medium text-slate-800">{subtask.title}</span>
                 <StatusBadge status={subtask.status} />
               </span>
             </DetailRow>
           )}
-          <DetailRow label={subtask ? "Việc cha" : "Công việc"}>
+          <DetailRow label={subtask ? t("viecCha") : t("congViec")}>
             {item ? (
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 {itemHref ? (
@@ -207,24 +214,24 @@ function BlockDetails({ block, meId, onEdit, onClose, onDelete, onOpenTask, onTa
                 {!subtask && <StatusBadge status={item.status} />}
               </span>
             ) : (
-              <span className="text-slate-500">Không gắn công việc</span>
+              <span className="text-slate-500">{t("khongGanCongViec")}</span>
             )}
           </DetailRow>
           {block.product && (
-            <DetailRow label="Sản phẩm">
+            <DetailRow label={t("sanPham")}>
               <span data-block-product={block.product.id} className="font-medium text-slate-800">
                 {block.product.name}
               </span>
             </DetailRow>
           )}
           {linked && (
-            <DetailRow label="Tiến độ">
+            <DetailRow label={t("tienDo")}>
               <TaskQuickProgress task={linked.ref} onChanged={onTaskChanged} onProgress={onTaskProgress} onOpenFull={() => onOpenTask(linked.ref, linked.title)} />
             </DetailRow>
           )}
-          {subtask && block.title !== subtask.title && <DetailRow label="Tiêu đề khối">{block.title}</DetailRow>}
+          {subtask && block.title !== subtask.title && <DetailRow label={t("tieuDeKhoi")}>{block.title}</DetailRow>}
           {block.createdBy.id !== block.user.id && (
-            <DetailRow label="Người xếp">
+            <DetailRow label={t("nguoiXep")}>
               <UserCardTrigger userId={block.createdBy.id} name={block.createdBy.name}>
                 <span className="hover:underline">{block.createdBy.name}</span>
               </UserCardTrigger>
@@ -232,11 +239,11 @@ function BlockDetails({ block, meId, onEdit, onClose, onDelete, onOpenTask, onTa
           )}
           {/* Sự kiện riêng: mô tả của sự kiện = phần Mô tả bên dưới; gắn việc → Mô tả bên dưới là của việc. */}
           {linked && (
-            <DetailRow label="Mô tả sự kiện">
+            <DetailRow label={t("moTaSuKien")}>
               {block.notes ? (
                 <p className="whitespace-pre-wrap break-words leading-relaxed">{block.notes}</p>
               ) : (
-                <span className="text-slate-500">Không có mô tả</span>
+                <span className="text-slate-500">{t("khongCoMoTa")}</span>
               )}
             </DetailRow>
           )}
@@ -248,33 +255,31 @@ function BlockDetails({ block, meId, onEdit, onClose, onDelete, onOpenTask, onTa
         {block.canEdit ? (
           <button type="button" onClick={() => setConfirming(true)} disabled={deleting} className={BTN_DANGER_GHOST}>
             {deleting ? <LoaderCircle size={14} aria-hidden className="animate-spin" /> : <Trash2 size={14} aria-hidden />}
-            Xoá
+            {t("xoa")}
           </button>
         ) : (
           <span className="text-[12px] text-slate-500">
-            {invited ? `Bạn được ${block.user.name} mời tham gia — chỉ xem` : "Bạn chỉ có quyền xem sự kiện này"}
+            {invited ? t("banDuocMoiThamGia", { name: block.user.name }) : t("banChiCoQuyenXem")}
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">
           <button type="button" onClick={onClose} className={BTN_SECONDARY}>
-            Đóng
+            {t("dong")}
           </button>
           {block.canEdit && (
             <button type="button" onClick={onEdit} disabled={deleting} className={BTN_PRIMARY}>
               <Pencil size={14} aria-hidden />
-              Sửa
+              {t("sua")}
             </button>
           )}
         </div>
       </ModalFooter>
       <ConfirmDialog
         open={confirming}
-        title="Xoá sự kiện?"
-        description={`“${block.title}” sẽ bị xoá khỏi lịch của ${block.user.id === meId ? "bạn" : block.user.name}${
-          block.attendees.length > 0 ? ` và ${block.attendees.length} người tham gia (họ nhận thông báo huỷ)` : ""
-        }.`}
-        confirmLabel="Xoá"
-        cancelLabel="Huỷ"
+        title={t("xoaSuKien")}
+        description={t("seBiXoaKhoiLich", { title: block.title, value: block.user.id === meId ? t("ban") : block.user.name, value2: block.attendees.length > 0 ? t("vaNguoiThamGiaHo", { length: block.attendees.length }) : "" })}
+        confirmLabel={t("xoa")}
+        cancelLabel={t("huy2")}
         variant="danger"
         onCancel={() => setConfirming(false)}
         onConfirm={confirmDelete}
@@ -329,6 +334,8 @@ export function BlockDialog({
   onShowBlock,
   taskSchedule,
 }: BlockDialogProps) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.spaces.calendar.blockDialog");
   const [dragging, setDragging] = useState(false);
   if (state.kind === "task") {
     const fromBlock = state.blockId;
@@ -358,7 +365,7 @@ export function BlockDialog({
   if (state.kind === "details") {
     if (!block) return null;
     return (
-      <CalendarModal title={blockHeadline(block)} subtitle={blockSubtitle(block)} onClose={onClose} width="max-w-lg">
+      <CalendarModal title={blockHeadline(block)} subtitle={blockSubtitle(block, locale)} onClose={onClose} width="max-w-lg">
         <BlockDetails
           key={`details-${block.id}`}
           block={block}
@@ -376,7 +383,7 @@ export function BlockDialog({
 
   const editing = state.blockId !== null;
   return (
-    <CalendarModal title={editing ? "Sửa sự kiện" : "Tạo sự kiện"} onClose={onClose} width="max-w-lg">
+    <CalendarModal title={editing ? t("suaSuKien") : t("taoSuKien")} onClose={onClose} width="max-w-lg">
       <BlockForm
         key={state.blockId ?? "create"}
         mode={editing ? "edit" : "create"}

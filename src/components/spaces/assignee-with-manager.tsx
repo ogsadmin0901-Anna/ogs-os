@@ -4,6 +4,13 @@ import type { ReactNode } from "react";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { assigneePairTitle, managerBadge, shortPersonName, type ManagerBadgeFacts } from "@/lib/assignee-manager-badge";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
+
+/** Tooltip cặp người làm + người phụ trách theo ngôn ngữ người xem (OGS-73). */
+export function useAssigneePairTitle(): (facts: ManagerBadgeFacts) => string | undefined {
+  const tl = useTranslations("common.assigneePair");
+  return (facts) => assigneePairTitle(facts, (a, m) => tl("title", { assignee: a, manager: m }));
+}
 
 // Avatar PIC (children — giữ nguyên nút / thẻ hồ sơ của nơi gọi) + avatar nhỏ "Người phụ trách" chồng góc dưới-phải (≈55%, viền trắng)
 // và tên ngắn xám bên cạnh khi đủ chỗ. Chỉ vẽ khi PIC là bot hoặc người phụ trách khác PIC (src/lib/assignee-manager-badge.ts);
@@ -36,6 +43,7 @@ export function AssigneeWithManager({
   className,
   children,
 }: AssigneeWithManagerProps) {
+  const pairTitle = useAssigneePairTitle();
   const shown = managerBadge({ assignee, manager, assigneeIsBot });
   if (!shown) return <>{children}</>;
   const mini = Math.round(size * MINI_RATIO);
@@ -44,7 +52,7 @@ export function AssigneeWithManager({
   return (
     <span
       data-assignee-manager={shown.id}
-      title={assigneePairTitle({ assignee, manager, assigneeIsBot })}
+      title={pairTitle({ assignee, manager, assigneeIsBot })}
       className={cn("inline-flex min-w-0 items-center gap-1.5", !showName && "shrink-0", className)}
     >
       <span className="relative inline-flex shrink-0">

@@ -20,9 +20,11 @@ import { isInteractionType } from "@/lib/crm/customer-activity-model";
 import { formatVnDate } from "@/components/sales/customer/customer-format";
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { Avatar, BTN_OUTLINE, BTN_SOLID, CARD, FOCUS_RING } from "@/components/sales/customer/customer-ui";
-import { TODO_TITLE, activityMeta, dueState, timeOf } from "@/components/sales/customer/timeline-meta";
+import { TODO_LABEL, TODO_TITLE, activityMeta, dueState, timeOf } from "@/components/sales/customer/timeline-meta";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { actionErrorMessage } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Tab "Hoạt động" của khách: lọc theo loại (họp, gọi, email, ghi chú) + trạng thái việc tiếp theo (còn mở / quá hạn /
 // đã xong) — lọc ở server; "Thêm tương tác" (hộp thoại — OGS-65); danh sách theo ngày, sửa / xoá (người tạo hoặc Admin), tick việc
@@ -43,16 +45,18 @@ interface CustomerActivitiesProps {
 
 const err = (e: unknown, fallback: string) => actionErrorMessage(e, fallback);
 
-const FOLLOW_UP_OPTIONS: { value: "" | CustomerFollowUpFilter; label: string }[] = [
-  { value: "", label: "Mọi trạng thái" },
-  { value: "open", label: "Việc tiếp theo còn mở" },
-  { value: "overdue", label: "Việc tiếp theo quá hạn" },
-  { value: "done", label: "Việc tiếp theo đã xong" },
-];
+const FOLLOW_UP_OPTIONS = (tr: Translate): { value: "" | CustomerFollowUpFilter; label: string }[] => ([
+  { value: "", label: tr("moiTrangThai") },
+  { value: "open", label: tr("viecTiepTheoConMo") },
+  { value: "overdue", label: tr("viecTiepTheoQuaHan") },
+  { value: "done", label: tr("viecTiepTheoDaXong") },
+]);
 
 const isTodoOnly = (it: CustomerActivityItem) => it.type === "NOTE" && it.title === TODO_TITLE && !it.note;
 
 export function CustomerActivities({ spaceId, customerId, deals, members, meId, today, openNew, canWrite }: CustomerActivitiesProps) {
+  const tlActivityType = useTranslations("common.activityType");
+  const tr = useTranslations("components.sales.customer.customerActivities");
   const router = useRouter();
   const [items, setItems] = useState<CustomerActivityItem[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -77,8 +81,8 @@ export function CustomerActivities({ spaceId, customerId, deals, members, meId, 
         setPage(1);
         setLoadError(null);
       })
-      .catch((e) => req === reqRef.current && setLoadError(err(e, "Không tải được hoạt động")));
-  }, [customerId, type, followUp]);
+      .catch((e) => req === reqRef.current && setLoadError(err(e, tr("khongTaiDuocHoatDong"))));
+  }, [customerId, type, followUp, tr]);
 
   async function loadMore() {
     try {
@@ -87,7 +91,7 @@ export function CustomerActivities({ spaceId, customerId, deals, members, meId, 
       setTotal(res.total);
       setPage(page + 1);
     } catch (e) {
-      toast.error(err(e, "Không tải thêm được"));
+      toast.error(err(e, tr("khongTaiThemDuoc")));
     }
   }
 
@@ -108,7 +112,7 @@ export function CustomerActivities({ spaceId, customerId, deals, members, meId, 
       if (ok) toast.success(ok);
       router.refresh();
     } catch (e) {
-      toast.error(err(e, "Không lưu được"));
+      toast.error(err(e, tr("khongLuuDuoc")));
     } finally {
       setSaving(false);
     }
@@ -120,10 +124,10 @@ export function CustomerActivities({ spaceId, customerId, deals, members, meId, 
       await deleteCustomerActivity(item.id);
       setItems((prev) => (prev ?? []).filter((i) => i.id !== item.id));
       setTotal((t) => Math.max(0, t - 1));
-      toast.success("Đã xoá hoạt động");
+      toast.success(tr("daXoaHoatDong"));
       router.refresh();
     } catch (e) {
-      toast.error(err(e, "Không xoá được"));
+      toast.error(err(e, tr("khongXoaDuoc")));
     }
   }
 
@@ -139,21 +143,21 @@ export function CustomerActivities({ spaceId, customerId, deals, members, meId, 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo loại hoạt động">
-          <FilterChip active={!type} onClick={() => setType("")}>Tất cả</FilterChip>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={tr("locTheoLoaiHoatDong")}>
+          <FilterChip active={!type} onClick={() => setType("")}>{tr("tatCa")}</FilterChip>
           {ACTIVITY_TYPES.filter((t) => isInteractionType(t.value)).map((t) => (
             <FilterChip key={t.value} active={type === t.value} onClick={() => setType(type === t.value ? "" : t.value)}>
               <ActivityIcon type={t.value} size={12} />
-              {t.label}
+              {tlActivityType(t.value)}
             </FilterChip>
           ))}
         </div>
         <div className="w-[210px] [&_button]:h-8 [&_button]:text-[12px]">
-          <CustomSelect value={followUp} onChange={(v) => setFollowUp(v as "" | CustomerFollowUpFilter)} options={FOLLOW_UP_OPTIONS} aria-label="Lọc theo việc tiếp theo" />
+          <CustomSelect value={followUp} onChange={(v) => setFollowUp(v as "" | CustomerFollowUpFilter)} options={FOLLOW_UP_OPTIONS(tr)} aria-label={tr("locTheoViecTiepTheo")} />
         </div>
         {!showForm && canWrite && (
           <button type="button" onClick={() => setShowForm(true)} className={`${BTN_SOLID} ml-auto`}>
-            <Icon name="plus" size={14} strokeWidth={2.2} /> Thêm tương tác
+            <Icon name="plus" size={14} strokeWidth={2.2} /> {tr("themTuongTac")}
           </button>
         )}
       </div>
@@ -171,15 +175,15 @@ export function CustomerActivities({ spaceId, customerId, deals, members, meId, 
       ) : items.length === 0 ? (
         <div className={`${CARD} flex flex-col items-center gap-2 px-6 py-10 text-center`}>
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500"><Icon name="activity" size={18} /></span>
-          <p className="text-[13px] text-slate-600">{filtered ? "Không có hoạt động nào khớp bộ lọc." : "Chưa ghi hoạt động nào với khách này."}</p>
+          <p className="text-[13px] text-slate-600">{filtered ? tr("khongCoHoatDongNao") : tr("chuaGhiHoatDongNao")}</p>
           {filtered ? (
-            <button type="button" className={BTN_OUTLINE} onClick={() => { setType(""); setFollowUp(""); }}>Xoá bộ lọc</button>
+            <button type="button" className={BTN_OUTLINE} onClick={() => { setType(""); setFollowUp(""); }}>{tr("xoaBoLoc")}</button>
           ) : (
-            !showForm && canWrite && <button type="button" className={BTN_OUTLINE} onClick={() => setShowForm(true)}>Thêm tương tác đầu tiên</button>
+            !showForm && canWrite && <button type="button" className={BTN_OUTLINE} onClick={() => setShowForm(true)}>{tr("themTuongTacDauTien")}</button>
           )}
         </div>
       ) : (
-        <ol className="space-y-4" aria-label="Hoạt động với khách">
+        <ol className="space-y-4" aria-label={tr("hoatDongVoiKhach")}>
           {groups.map((g) => (
             <li key={g.day}>
               <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-600">{g.day}</h3>
@@ -194,9 +198,9 @@ export function CustomerActivities({ spaceId, customerId, deals, members, meId, 
                         initial={draftFrom(it, meId, spaceId)}
                         deals={deals}
                         members={members}
-                        submitLabel="Lưu thay đổi"
+                        submitLabel={tr("luuThayDoi")}
                         saving={saving}
-                        onSubmit={(d) => update(it.id, draftToInput(d), "Đã lưu hoạt động")}
+                        onSubmit={(d) => update(it.id, draftToInput(d), tr("daLuuHoatDong"))}
                         onCancel={() => setEditingId(null)}
                       />
                     </li>
@@ -209,7 +213,7 @@ export function CustomerActivities({ spaceId, customerId, deals, members, meId, 
                       dealLabel={it.dealId ? (dealLabel.get(it.dealId) ?? null) : null}
                       onEdit={() => setEditingId(it.id)}
                       onDelete={() => setDeleting(it)}
-                      onToggleDone={() => update(it.id, { followUpDone: !it.followUpDone }, it.followUpDone ? "Đã mở lại việc tiếp theo" : "Đã đánh dấu xong")}
+                      onToggleDone={() => update(it.id, { followUpDone: !it.followUpDone }, it.followUpDone ? tr("daMoLaiViecTiep") : tr("daDanhDauXong"))}
                     />
                   ),
                 )}
@@ -221,17 +225,17 @@ export function CustomerActivities({ spaceId, customerId, deals, members, meId, 
       {items && items.length < total && (
         <div className="flex justify-center">
           <button type="button" onClick={loadMore} className={BTN_OUTLINE}>
-            Xem thêm ({total - items.length})
+            {tr("xemThem", { value: total - items.length })}
           </button>
         </div>
       )}
       <ConfirmDialog
         open={!!deleting}
         variant="danger"
-        title="Xoá hoạt động này?"
+        title={tr("xoaHoatDongNay")}
         description={deleting?.title ?? deleting?.note?.slice(0, 120) ?? undefined}
-        confirmLabel="Xoá"
-        cancelLabel="Không xoá"
+        confirmLabel={tr("xoa")}
+        cancelLabel={tr("khongXoa")}
         onConfirm={() => deleting && remove(deleting)}
         onCancel={() => setDeleting(null)}
       />
@@ -271,10 +275,12 @@ function ActivityRow({
   onDelete: () => void;
   onToggleDone: () => void;
 }) {
+  const tTimelineMeta = useTranslations("components.sales.customer.timelineMeta");
+  const tr = useTranslations("components.sales.customer.customerActivities");
   const todoOnly = isTodoOnly(item);
-  const meta = activityMeta(item.type);
-  const typeLabel = todoOnly ? TODO_TITLE : meta.label;
-  const due = item.followUpAt && !item.followUpDone ? dueState(item.followUpAt, today) : null;
+  const meta = activityMeta(tTimelineMeta, item.type);
+  const typeLabel = todoOnly ? TODO_LABEL(tTimelineMeta) : meta.label;
+  const due = item.followUpAt && !item.followUpDone ? dueState(tTimelineMeta, item.followUpAt, today) : null;
   const canToggle = item.canEdit || item.followUpBy?.id === meId;
   const dueTone = item.followUpDone
     ? "border-slate-200 bg-slate-50 text-slate-500"
@@ -301,15 +307,15 @@ function ActivityRow({
             <span className="hover:underline">{item.createdBy.name}</span>
           </UserCardTrigger>
           · {timeOf(item.occurredAt)}
-          {dealLabel && <> · Deal {dealLabel}</>}
+          {dealLabel && <> {tr("deal", { dealLabel })}</>}
         </p>
         {item.followUpAt && (
           <label className={`mt-2 flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-[12px] ${dueTone}`}>
-            <input type="checkbox" checked={item.followUpDone} disabled={!canToggle} onChange={onToggleDone} className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 accent-blue-600" aria-label="Đã làm việc tiếp theo" />
+            <input type="checkbox" checked={item.followUpDone} disabled={!canToggle} onChange={onToggleDone} className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 accent-blue-600" aria-label={tr("daLamViecTiepTheo")} />
             <span className={item.followUpDone ? "line-through" : ""}>
-              <span className="font-semibold">{todoOnly ? "Hạn" : "Việc tiếp theo"} {item.followUpAt.split("-").reverse().join("/")}</span>
-              {due?.tone === "overdue" && <span className="font-semibold"> · Quá hạn</span>}
-              {due?.tone === "today" && <span className="font-semibold"> · Hôm nay</span>}
+              <span className="font-semibold">{todoOnly ? tr("han") : tr("viecTiepTheo")} {item.followUpAt.split("-").reverse().join("/")}</span>
+              {due?.tone === "overdue" && <span className="font-semibold"> {tr("quaHan")}</span>}
+              {due?.tone === "today" && <span className="font-semibold"> {tr("homNay")}</span>}
               {item.followUpNote && <>: {item.followUpNote}</>}
               {item.followUpBy && <> — {item.followUpBy.name}</>}
             </span>
@@ -318,8 +324,8 @@ function ActivityRow({
       </div>
       {(item.canEdit || item.canDelete) && (
         <div className="flex shrink-0 items-start gap-1 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-          {item.canEdit && <button type="button" onClick={onEdit} className={`rounded-md px-2 py-1 text-[12px] font-medium text-slate-600 hover:bg-slate-100 ${FOCUS_RING}`}>Sửa</button>}
-          {item.canDelete && <button type="button" onClick={onDelete} className={`rounded-md px-2 py-1 text-[12px] font-medium text-red-600 hover:bg-red-50 ${FOCUS_RING}`}>Xoá</button>}
+          {item.canEdit && <button type="button" onClick={onEdit} className={`rounded-md px-2 py-1 text-[12px] font-medium text-slate-600 hover:bg-slate-100 ${FOCUS_RING}`}>{tr("sua")}</button>}
+          {item.canDelete && <button type="button" onClick={onDelete} className={`rounded-md px-2 py-1 text-[12px] font-medium text-red-600 hover:bg-red-50 ${FOCUS_RING}`}>{tr("xoa")}</button>}
         </div>
       )}
     </li>

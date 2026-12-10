@@ -16,6 +16,8 @@ import {
   visitUrl,
   type NavTrail,
 } from "@/lib/nav-trail-model";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // OGS-63: breadcrumb theo ĐƯỜNG ĐI THẬT trong phiên (src/lib/nav-trail-model.ts):
 //  - Cấp danh sách (Khách hàng, Projects) trỏ về đúng URL đã lọc lần cuối + nhãn ngắn ("Khách hàng · Có deal mở").
@@ -26,66 +28,67 @@ import {
 //  - Back về danh sách → cố gắng trả vị trí cuộn cũ (khung <main>).
 
 // Map (không phải object) → segment kiểu "constructor" / "toString" không trúng thuộc tính prototype.
-const ROUTE_LABELS = new Map<string, string>(
+const ROUTE_LABELS = (t: Translate) => (new Map<string, string>(
   Object.entries({
-    bugs: "Bugs",
-    "test-cases": "Test Cases",
-    quality: "Quality",
-    activity: "Activity",
-    workflow: "Workflow",
-    users: "Users",
-    products: "Product line",
-    notifications: "Notifications",
-    profile: "Profile",
-    goals: "Goals",
-    workItems: "Stories",
-    backlog: "Backlog",
-    timeline: "Timeline",
+    bugs: t("loi"),
+    "test-cases": t("kichBanKiemThu"),
+    quality: t("chatLuong"),
+    activity: t("hoatDong"),
+    workflow: t("quyTrinh"),
+    users: t("nguoiDung"),
+    products: t("dongSanPham"),
+    notifications: t("thongBao"),
+    profile: t("hoSoCaNhan"),
+    goals: t("mucTieu"),
+    workItems: t("yeuCau"),
+    backlog: t("viecChuaXep"),
+    timeline: t("dongThoiGian"),
     // Dự án trong space (docs/superpowers/specs/2026-11-05-space-projects-design.md)
-    projects: "Projects",
-    spaces: "Spaces",
-    chat: "Chat",
-    tasks: "Tasks",
-    "work-items": "Work Items",
-    sprints: "Sprints",
-    settings: "Settings",
-    board: "Board",
-    sheets: "Sheets",
-    releases: "Releases",
-    new: "New",
-    send: "Send",
-    files: "Files",
-    fields: "Fields",
-    layout: "Layout",
-    "work-types": "Work Types",
+    projects: t("duAn"),
+    spaces: t("spaces"),
+    chat: t("chat"),
+    tasks: t("viec"),
+    "work-items": t("viec"),
+    sprints: t("sprint"),
+    settings: t("caiDat"),
+    board: t("bang"),
+    sheets: t("bangTinh"),
+    releases: t("banPhatHanh"),
+    new: t("moi"),
+    send: t("gui"),
+    files: t("tep"),
+    fields: t("truong"),
+    layout: t("boCuc"),
+    "work-types": t("loaiViec"),
     // CRM (khách hàng là trung tâm — docs/crm-sales/DESIGN.md)
-    "pipeline-stages": "Pipeline Stages",
-    "customer-stages": "Stage khách hàng",
-    "customer-fields": "Customer Fields",
-    "customer-groups": "Nhóm khách hàng",
-    "lead-sources": "Nguồn lead",
-    customers: "Khách hàng",
-    campaigns: "Chiến dịch",
-    "campaign-reasons": "Lý do thất bại",
-    pipeline: "Pipeline",
-    dashboard: "Dashboard",
-    calendar: "Calendar",
-    edit: "Sửa",
-    feedback: "Discovery",
+    "pipeline-stages": t("giaiDoanBanHang"),
+    "customer-stages": t("stageKhachHang"),
+    "customer-fields": t("truongKhachHang"),
+    "customer-groups": t("nhomKhachHang"),
+    "lead-sources": t("nguonLead"),
+    customers: t("khachHang"),
+    campaigns: t("chienDich"),
+    "campaign-reasons": t("lyDoThatBai"),
+    pipeline: t("pheuBanHang"),
+    dashboard: t("bangTongQuan"),
+    calendar: t("lich"),
+    edit: t("sua"),
+    feedback: t("khamPha"),
     // Màn Agent Control (/agents/live) — /agents không có trang riêng (GLOBAL_SCOPE.noPage).
-    live: "Agent Control",
+    live: t("dieuPhoiAgent"),
     // Mục sidebar 01–09 (OGS-71) — trang trống / "Sắp có".
-    crm: "Khách hàng & CRM",
+    crm: t("khachHangCRM"),
     commerce: "Commerce Operations",
+    // Tên tab Commerce (OGS-81), giữ nguyên ở 2 ngôn ngữ như bộ chữ Commerce. i18n-ignore
     ads: "Media Ads",
-    finance: "Báo cáo & Tài chính",
+    finance: t("baoCaoTaiChinh"),
     "data-hub": "Data Hub",
     "company-hub": "Company Hub",
   }),
-);
+));
 
 /** Segment lạ dạng id (không có loại thực thể) — nhãn trung tính thay vì viết hoa chuỗi id. */
-const FALLBACK_LABEL = "Chi tiết";
+const FALLBACK_LABEL = (t: Translate) => (t("chiTiet"));
 /** Server chỉ nhận id 1–40 ký tự (src/actions/breadcrumb.ts). */
 const MAX_ID_LENGTH = 40;
 /** Segment lạ dài hơn mức này coi là id → nhãn trung tính thay vì viết hoa chuỗi id. */
@@ -325,48 +328,48 @@ function useGoalRenameSync(): void {
 
 // ── Dựng crumb từ pathname ─────────────────────────────────────────────────────────────────────────────────
 // Space: Spaces › <tên space> › <trang con…>. Ngoài space: <Trang> › <trang con…>.
-function buildCrumbs(pathname: string): Crumb[] {
+function buildCrumbs(t: Translate, pathname: string): Crumb[] {
   const segments = pathname.split("/").filter(Boolean);
   // /spaces/new là trang tạo space, không phải space id.
-  const spaceId = segments[0] === "spaces" && segments[1] && !ROUTE_LABELS.has(segments[1]) ? segments[1] : null;
-  if (!spaceId) return scopeCrumbs(segments, "", GLOBAL_SCOPE);
+  const spaceId = segments[0] === "spaces" && segments[1] && !ROUTE_LABELS(t).has(segments[1]) ? segments[1] : null;
+  if (!spaceId) return scopeCrumbs(t, segments, "", GLOBAL_SCOPE);
   const base = `/spaces/${spaceId}`;
   return [
-    { path: "/spaces", href: "/spaces", text: "Spaces" },
+    { path: "/spaces", href: "/spaces", text: t("spaces") },
     { path: base, href: base, ref: { kind: "space", id: spaceId } },
-    ...scopeCrumbs(segments.slice(2), base, SPACE_SCOPE, spaceId),
+    ...scopeCrumbs(t, segments.slice(2), base, SPACE_SCOPE, spaceId),
   ];
 }
 
-function scopeCrumbs(segments: string[], base: string, scope: Scope, spaceId?: string): Crumb[] {
+function scopeCrumbs(t: Translate, segments: string[], base: string, scope: Scope, spaceId?: string): Crumb[] {
   return segments.map((seg, i) => {
     const rel = segments.slice(0, i + 1).join("/");
     const path = `${base}/${rel}`;
     const parent = segments.slice(0, i).join("/");
-    const href = scope.noPage.has(rel) || scope.noPage.has(wild(rel)) ? null : path;
-    const kind = scope.parents.get(parent) ?? scope.parents.get(wild(parent));
-    if (kind && isEntityId(seg)) return { path, href, ref: { kind, id: seg, spaceId } };
+    const href = scope.noPage.has(rel) || scope.noPage.has(wild(t, rel)) ? null : path;
+    const kind = scope.parents.get(parent) ?? scope.parents.get(wild(t, parent));
+    if (kind && isEntityId(t, seg)) return { path, href, ref: { kind, id: seg, spaceId } };
     // Khớp đúng đường dẫn trước (vd "marketing/fetch" — "fetch" không phải id), rồi mới khớp mẫu có `*`.
-    return { path, href, text: scope.texts?.get(rel) ?? scope.texts?.get(wild(rel)) ?? segmentText(seg) };
+    return { path, href, text: scope.texts?.get(rel) ?? scope.texts?.get(wild(t, rel)) ?? segmentText(t, seg) };
   });
 }
 
 /** Đường dẫn tương đối với mọi segment id thay bằng `*` (để khớp khoá có `*` của Scope). */
-function wild(rel: string): string {
+function wild(t: Translate, rel: string): string {
   return rel
     .split("/")
-    .map((s) => (s && isEntityId(s) ? "*" : s))
+    .map((s) => (s && isEntityId(t, s) ? "*" : s))
     .join("/");
 }
 
-function isEntityId(seg: string): boolean {
-  return seg.length <= MAX_ID_LENGTH && !ROUTE_LABELS.has(seg);
+function isEntityId(t: Translate, seg: string): boolean {
+  return seg.length <= MAX_ID_LENGTH && !ROUTE_LABELS(t).has(seg);
 }
 
-function segmentText(seg: string): string {
-  const known = ROUTE_LABELS.get(seg);
+function segmentText(t: Translate, seg: string): string {
+  const known = ROUTE_LABELS(t).get(seg);
   if (known) return known;
-  return seg.length > ID_LIKE_LENGTH ? FALLBACK_LABEL : seg.charAt(0).toUpperCase() + seg.slice(1);
+  return seg.length > ID_LIKE_LENGTH ? FALLBACK_LABEL(t) : seg.charAt(0).toUpperCase() + seg.slice(1);
 }
 
 /** undefined = đang tải nhãn; null = không có quyền / không tồn tại / lỗi → BỎ cấp này (OGS-63). */
@@ -425,6 +428,7 @@ function trailCrumbs(
 }
 
 export function Breadcrumb() {
+  const t = useTranslations("components.breadcrumb");
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -435,7 +439,7 @@ export function Breadcrumb() {
   // (chat từng kéo nội dung đè lên breadcrumb gây chữ chồng lệch). Tổng quan CEO (OGS-36) tự vẽ breadcrumb mang kỳ + bộ lọc.
   const hidden =
     pathname === "/" || pathname.startsWith("/chat") || pathname === "/ceo" || pathname.startsWith("/ceo/");
-  const base = useMemo(() => (hidden ? [] : buildCrumbs(pathname)), [hidden, pathname]);
+  const base = useMemo(() => (hidden ? [] : buildCrumbs(t, pathname)), [hidden, pathname, t]);
 
   const from = parseFromParam(searchParams?.get("from"));
   const target = from ? fromContextTarget(pathname) : null;
@@ -456,7 +460,7 @@ export function Breadcrumb() {
   // Việc của tôi = /calendar?view=tasks (OGS-71): breadcrumb ghi đúng tên trang thay vì "Calendar".
   // "Ca live của tôi" = /calendar?view=live (OGS-64).
   const calendarView = pathname === "/calendar" ? searchParams?.get("view") : null;
-  const calendarLabel = calendarView === "tasks" ? "Việc của tôi" : calendarView === "live" ? "Ca live của tôi" : null;
+  const calendarLabel = calendarView === "tasks" ? t("viecCuaToi") : calendarView === "live" ? t("caLiveCuaToi") : null;
   const shown = crumbs.flatMap((crumb) => {
     const label = calendarLabel && crumb.path === "/calendar" ? calendarLabel : crumbLabel(crumb, read);
     return label === null ? [] : [{ crumb, label }];
@@ -473,7 +477,7 @@ export function Breadcrumb() {
   };
 
   return (
-    <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#6B7A70]">
+    <nav aria-label={t("breadcrumb")} className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#6B7A70]">
       {backHref && (
         <button
           type="button"
@@ -482,7 +486,7 @@ export function Breadcrumb() {
           className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40"
         >
           <ArrowLeft size={13} aria-hidden />
-          Quay lại
+          {t("quayLai")}
         </button>
       )}
       <ol className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
@@ -530,10 +534,11 @@ function CrumbItem({ href, label, current }: { href: string | null; label: strin
 
 /** Đang tải tên thực thể: thanh xám trung tính (không hiện chữ "Detail"). */
 function LabelSkeleton() {
+  const t = useTranslations("components.breadcrumb");
   return (
     <>
       <span aria-hidden="true" className="inline-block h-3 w-16 animate-pulse rounded bg-slate-200 align-middle motion-reduce:animate-none" />
-      <span className="sr-only">Đang tải…</span>
+      <span className="sr-only">{t("dangTai")}</span>
     </>
   );
 }

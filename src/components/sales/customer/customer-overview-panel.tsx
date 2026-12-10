@@ -9,6 +9,8 @@ import { CARD, FOCUS_RING } from "@/components/sales/customer/customer-styles";
 import { TabError } from "@/components/sales/customer/customer-tab-states";
 import { countOrNone, customerProfileHref, summarizeCustomerWork } from "@/lib/crm/customer-profile-model";
 import { DUE_SOON_DAYS, formatDeadline } from "@/lib/crm/customer-work-model";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Tab Tổng quan của hồ sơ khách (OGS-58) — CHỈ XEM, số liệu tự tổng hợp. Mỗi thẻ là link mở đúng tab + bộ lọc trên URL
 // (push history → Quay lại về Tổng quan). Không có dữ liệu → "Chưa có" (không hiện số 0), thẻ vẫn bấm được. Mỗi khối có nút
@@ -19,15 +21,15 @@ import { DUE_SOON_DAYS, formatDeadline } from "@/lib/crm/customer-work-model";
 /** Kết quả tải 1 nguồn số liệu: lỗi thì chỉ khối dùng nguồn đó hiện Lỗi. */
 export type Loaded<T> = { ok: true; value: T } | { ok: false };
 
-const INTERACTION_LABEL: Record<string, string> = {
-  CALL: "Gọi",
-  MEETING: "Họp",
-  EMAIL: "Email",
-  MESSAGE: "Nhắn tin",
-  VISIT: "Ghé thăm",
-  NOTE: "Ghi chú",
-  COMMENT: "Bình luận",
-};
+const INTERACTION_LABEL = (t: Translate): Record<string, string> => ({
+  CALL: t("goi"),
+  MEETING: t("hop"),
+  EMAIL: t("email"),
+  MESSAGE: t("nhanTin"),
+  VISIT: t("gheTham"),
+  NOTE: t("ghiChu"),
+  COMMENT: t("binhLuan"),
+});
 
 interface CustomerOverviewPanelProps {
   base: string;
@@ -40,27 +42,28 @@ interface CustomerOverviewPanelProps {
 }
 
 export function CustomerOverviewPanel({ base, openDeals, work, lastInteraction, nowIso }: CustomerOverviewPanelProps) {
+  const t = useTranslations("components.sales.customer.customerOverviewPanel");
   const ws = work.ok ? summarizeCustomerWork(work.value, new Date(nowIso)) : null;
   const next = ws?.next ?? null;
   return (
     <div className="grid items-start gap-3 xl:grid-cols-2">
-      <Block title="Deal" icon="deal" goLabel="Đi tới Deal" goHref={customerProfileHref(base, "deals")}>
+      <Block title={t("deal")} icon="deal" goLabel={t("diToiDeal")} goHref={customerProfileHref(base, "deals")}>
         {openDeals.ok ? (
           <Cards>
-            <StatCard label="Deal mở" value={countOrNone(openDeals.value)} href={customerProfileHref(base, "deals", { dealStatus: "open" })} />
+            <StatCard label={t("dealMo")} value={countOrNone(openDeals.value)} href={customerProfileHref(base, "deals", { dealStatus: "open" })} />
           </Cards>
         ) : (
           <TabError compact />
         )}
       </Block>
 
-      <Block title="Hoạt động" icon="activity" goLabel="Đi tới Hoạt động" goHref={customerProfileHref(base, "activity")}>
+      <Block title={t("hoatDong")} icon="activity" goLabel={t("diToiHoatDong")} goHref={customerProfileHref(base, "activity")}>
         {lastInteraction.ok ? (
           <Cards>
             <StatCard
-              label="Tương tác cuối"
+              label={t("tuongTacCuoi")}
               value={lastInteraction.value ? formatVnDate(lastInteraction.value.at) : null}
-              sub={lastInteraction.value ? (INTERACTION_LABEL[lastInteraction.value.kind] ?? "Hoạt động") : undefined}
+              sub={lastInteraction.value ? (INTERACTION_LABEL(t)[lastInteraction.value.kind] ?? t("hoatDong")) : undefined}
               href={customerProfileHref(base, "activity")}
             />
           </Cards>
@@ -69,22 +72,22 @@ export function CustomerOverviewPanel({ base, openDeals, work, lastInteraction, 
         )}
       </Block>
 
-      <Block title="Dự án & Việc" icon="todo" goLabel="Đi tới Dự án & Việc" goHref={customerProfileHref(base, "work")} wide>
+      <Block title={t("duAnViec")} icon="todo" goLabel={t("diToiDuAnViec")} goHref={customerProfileHref(base, "work")} wide>
         {ws ? (
           <Cards wide>
-            <StatCard label="Dự án đang chạy" value={countOrNone(ws.runningProjects)} href={customerProfileHref(base, "work")} />
+            <StatCard label={t("duAnDangChay")} value={countOrNone(ws.runningProjects)} href={customerProfileHref(base, "work")} />
             <StatCard
-              label="Việc đến hạn"
-              sub={`Trong ${DUE_SOON_DAYS} ngày tới`}
+              label={t("viecDenHan")}
+              sub={t("trongNgayToi", { DUE_SOON_DAYS })}
               value={countOrNone(ws.soon)}
               tone="amber"
               href={customerProfileHref(base, "work", { due: "soon" })}
             />
-            <StatCard label="Việc quá hạn" value={countOrNone(ws.overdue)} tone="red" href={customerProfileHref(base, "work", { due: "overdue" })} />
+            <StatCard label={t("viecQuaHan")} value={countOrNone(ws.overdue)} tone="red" href={customerProfileHref(base, "work", { due: "overdue" })} />
             <StatCard
-              label="Việc tiếp theo"
+              label={t("viecTiepTheo")}
               value={next ? next.title : null}
-              sub={next?.due ? `Hạn ${formatDeadline(next.due)}` : undefined}
+              sub={next?.due ? t("han", { value: formatDeadline(next.due) }) : undefined}
               text
               href={next ? workItemHref(next.spaceId, next.id) : customerProfileHref(base, "work")}
             />
@@ -94,10 +97,10 @@ export function CustomerOverviewPanel({ base, openDeals, work, lastInteraction, 
         )}
       </Block>
 
-      <Block title="Hồ sơ" icon="user" goLabel="Đi tới Thông tin & Đầu mối" goHref={customerProfileHref(base, "info")} wide>
+      <Block title={t("hoSo")} icon="user" goLabel={t("diToiThongTinDau")} goHref={customerProfileHref(base, "info")} wide>
         <Cards wide>
           {/* Khách chưa có ô Working files (US sau) → "Chưa có", không có link. */}
-          <StatCard label="Working files" value={null} />
+          <StatCard label={t("workingFiles")} value={null} />
         </Cards>
       </Block>
     </div>
@@ -144,11 +147,12 @@ function StatCard({
   tone?: keyof typeof TONE;
   text?: boolean;
 }) {
+  const t = useTranslations("components.sales.customer.customerOverviewPanel");
   const body = (
     <>
       <span className="text-[12px] font-medium text-slate-500">{label}</span>
       {value == null ? (
-        <span className="text-[15px] font-semibold text-slate-400">Chưa có</span>
+        <span className="text-[15px] font-semibold text-slate-400">{t("chuaCo")}</span>
       ) : (
         <span className={`${text ? "line-clamp-2 text-[14px]" : "text-[22px] leading-7 tabular-nums"} font-bold ${TONE[tone]}`} title={typeof value === "string" ? value : undefined}>
           {value}

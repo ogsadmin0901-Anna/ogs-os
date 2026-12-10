@@ -4,18 +4,7 @@ import { useCallback, useEffect, useId, useState, type FormEvent, type KeyboardE
 import { LoaderCircle } from "lucide-react";
 import { CustomSelect } from "@/components/custom-select";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import {
-  MINUTES_PER_DAY,
-  SNAP_MINUTES,
-  VN_WEEKDAY_LONG,
-  dayOfWeek,
-  formatDayMonth,
-  formatDuration,
-  formatMinutes,
-  isYmd,
-  vnInstant,
-  type Ymd,
-} from "@/lib/calendar-time";
+import { MINUTES_PER_DAY, SNAP_MINUTES, dayOfWeek, formatDayMonth, formatDuration, formatMinutes, isYmd, vnInstant, type Ymd, weekdayLong } from "@/lib/calendar-time";
 import type { CalendarEventColor } from "@/lib/calendar-event-colors";
 import type { CalendarContext, CalendarPerson, TimeBlockItem } from "@/lib/time-block-types";
 import type { BlockProductRef } from "@/lib/time-block-product";
@@ -38,6 +27,9 @@ import { AttendeePicker } from "./attendee-picker";
 import { EventColorField } from "./event-color-field";
 import { personColor } from "./calendar-colors";
 import { GoogleMeetField } from "./google-meet-field";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
+import { useAppLocale } from "@/components/i18n/use-format";
 import { LiveShiftField } from "./live-shift-field";
 
 export interface BlockFormValues {
@@ -130,11 +122,11 @@ function withCurrent(options: Option[], minutes: number, label: string): Option[
   return [...options, { value: String(minutes), label }].sort((a, b) => Number(a.value) - Number(b.value));
 }
 
-function validate(values: BlockFormValues): FormErrors {
+function validate(t: Translate, values: BlockFormValues): FormErrors {
   const errors: FormErrors = {};
-  if (!values.title.trim() && !values.task) errors.title = "Nhập tiêu đề hoặc chọn công việc liên quan";
+  if (!values.title.trim() && !values.task) errors.title = t("nhapTieuDeHoacChon");
   if (!isYmd(values.day)) {
-    errors.day = "Chọn ngày hợp lệ";
+    errors.day = t("chonNgayHopLe");
   } else {
     const rangeError = blockRangeError(vnInstant(values.day, values.startMin), vnInstant(values.day, values.endMin));
     if (rangeError) errors.time = rangeError;
@@ -143,6 +135,8 @@ function validate(values: BlockFormValues): FormErrors {
 }
 
 export function BlockForm({ mode, initial, context, owners, onCancel, onSubmit, onRangeChange }: BlockFormProps) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.spaces.calendar.blockForm");
   const ids = {
     title: useId(),
     task: useId(),
@@ -159,7 +153,7 @@ export function BlockForm({ mode, initial, context, owners, onCancel, onSubmit, 
   const [values, setValues] = useState<BlockFormValues>(initial);
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
-  const errors = submitted ? validate(values) : {};
+  const errors = submitted ? validate(t, values) : {};
   const set = <K extends keyof BlockFormValues>(key: K, value: BlockFormValues[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
 
@@ -189,7 +183,7 @@ export function BlockForm({ mode, initial, context, owners, onCancel, onSubmit, 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSubmitted(true);
-    if (saving || Object.keys(validate(values)).length > 0) return;
+    if (saving || Object.keys(validate(t, values)).length > 0) return;
     setSaving(true);
     const ok = await onSubmit(values);
     if (!ok) setSaving(false);
@@ -208,13 +202,13 @@ export function BlockForm({ mode, initial, context, owners, onCancel, onSubmit, 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
       <ModalBody>
-        <ModalField label="Tiêu đề" htmlFor={ids.title} error={errors.title}>
+        <ModalField label={t("tieuDe")} htmlFor={ids.title} error={errors.title}>
           <input
             id={ids.title}
             autoFocus
             value={values.title}
             maxLength={TIME_BLOCK_TITLE_MAX}
-            placeholder="Thêm tiêu đề"
+            placeholder={t("themTieuDe")}
             aria-invalid={errors.title ? true : undefined}
             onChange={(e) => set("title", e.target.value)}
             className={`${INPUT_CLASS} text-[14px] font-medium`}
@@ -222,7 +216,7 @@ export function BlockForm({ mode, initial, context, owners, onCancel, onSubmit, 
         </ModalField>
 
         {owners && owners.length > 0 && (
-          <ModalField label="Lịch của" htmlFor={ids.owner}>
+          <ModalField label={t("lichCua")} htmlFor={ids.owner}>
             <CustomSelect
               id={ids.owner}
               value={values.ownerId}
@@ -233,10 +227,10 @@ export function BlockForm({ mode, initial, context, owners, onCancel, onSubmit, 
         )}
 
         <ModalField
-          label="Công việc liên quan"
+          label={t("congViecLienQuan")}
           htmlFor={values.task ? undefined : ids.task}
           labelId={ids.taskLabel}
-          hint={values.task?.kind === "subtask" && values.task.parent ? `Subtask của ${parentLabel(values.task.parent)}` : undefined}
+          hint={values.task?.kind === "subtask" && values.task.parent ? t("subtaskCua", { value: parentLabel(values.task.parent) }) : undefined}
         >
           <TaskPicker
             inputId={ids.task}
@@ -249,9 +243,9 @@ export function BlockForm({ mode, initial, context, owners, onCancel, onSubmit, 
         </ModalField>
 
         <ModalField
-          label="Sản phẩm"
+          label={t("sanPham")}
           htmlFor={values.task ? undefined : ids.product}
-          hint={values.task ? "Theo sản phẩm của công việc liên quan — đổi ở công việc." : "Sự kiện hiện ở tab “Theo sản phẩm” của sản phẩm này."}
+          hint={values.task ? t("theoSanPhamCuaCong") : t("suKienHienOTab")}
         >
           <EventProductField
             inputId={ids.product}
@@ -266,7 +260,7 @@ export function BlockForm({ mode, initial, context, owners, onCancel, onSubmit, 
         <div className="space-y-1.5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">
             <div className="col-span-2 sm:col-span-1">
-              <ModalField label="Ngày" htmlFor={ids.day} error={errors.day}>
+              <ModalField label={t("ngay")} htmlFor={ids.day} error={errors.day}>
                 <input
                   id={ids.day}
                   type="date"
@@ -278,10 +272,10 @@ export function BlockForm({ mode, initial, context, owners, onCancel, onSubmit, 
                 />
               </ModalField>
             </div>
-            <ModalField label="Bắt đầu" htmlFor={ids.start}>
+            <ModalField label={t("batDau")} htmlFor={ids.start}>
               <CustomSelect id={ids.start} value={String(startMin)} onChange={changeStart} options={startOptions} />
             </ModalField>
-            <ModalField label="Kết thúc" htmlFor={ids.end}>
+            <ModalField label={t("ketThuc")} htmlFor={ids.end}>
               <CustomSelect id={ids.end} value={String(endMin)} onChange={(v) => set("endMin", Number(v))} options={endChoices} />
             </ModalField>
           </div>
@@ -292,16 +286,16 @@ export function BlockForm({ mode, initial, context, owners, onCancel, onSubmit, 
           ) : (
             isYmd(day) && (
               <p className="text-[12px] text-slate-500">
-                {VN_WEEKDAY_LONG[dayOfWeek(day)]}, {formatDayMonth(day)} · {formatDuration(endMin - startMin)}
+                {weekdayLong(dayOfWeek(day), locale)}, {formatDayMonth(day, locale)} · {formatDuration(endMin - startMin)}
               </p>
             )
           )}
         </div>
 
         <ModalField
-          label="Người tham gia"
+          label={t("nguoiThamGia")}
           htmlFor={ids.attendees}
-          hint="Sự kiện hiện cả trên lịch của người được mời (họ chỉ xem)."
+          hint={t("suKienHienCaTren")}
         >
           <AttendeePicker
             inputId={ids.attendees}
@@ -325,16 +319,16 @@ export function BlockForm({ mode, initial, context, owners, onCancel, onSubmit, 
           onChange={(isLiveShift) => set("isLiveShift", isLiveShift)}
         />
 
-        <ModalField label="Màu" labelId={ids.color}>
+        <ModalField label={t("mau")} labelId={ids.color}>
           <EventColorField labelId={ids.color} value={values.color} onChange={(color) => set("color", color)} />
         </ModalField>
 
         <ModalField
-          label="Mô tả"
+          label={t("moTa")}
           htmlFor={ids.notes}
           hint={
             <span className="flex justify-between gap-2">
-              <span>Ctrl / ⌘ + Enter để lưu</span>
+              <span>{t("ctrlEnterDeLuu")}</span>
               <span className="tabular-nums">
                 {values.notes.length}/{TIME_BLOCK_NOTES_MAX}
               </span>
@@ -346,7 +340,7 @@ export function BlockForm({ mode, initial, context, owners, onCancel, onSubmit, 
             rows={3}
             value={values.notes}
             maxLength={TIME_BLOCK_NOTES_MAX}
-            placeholder="Chuẩn bị gì, link tài liệu…"
+            placeholder={t("chuanBiGiLinkTai")}
             onChange={(e) => set("notes", e.target.value)}
             onKeyDown={submitOnModEnter}
             className={TEXTAREA_CLASS}
@@ -356,11 +350,11 @@ export function BlockForm({ mode, initial, context, owners, onCancel, onSubmit, 
       <ModalFooter>
         <div className="ml-auto flex items-center gap-2">
           <button type="button" onClick={onCancel} className={BTN_SECONDARY}>
-            Huỷ
+            {t("huy")}
           </button>
           <button type="submit" disabled={saving} className={BTN_PRIMARY}>
             {saving && <LoaderCircle size={14} aria-hidden className="animate-spin" />}
-            Lưu
+            {t("luu")}
           </button>
         </div>
       </ModalFooter>

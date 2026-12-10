@@ -1,0 +1,212 @@
+[
+ {
+  "module": "@/lib/crm/customer-activity-model",
+  "name": "ACTIVITY_TYPE_LABEL",
+  "kind": "map",
+  "ns": "common.activityType"
+ },
+ {
+  "module": "@/lib/crm/customer-activity-model",
+  "name": "activityTypeLabel",
+  "kind": "fn",
+  "ns": "common.activityType"
+ },
+ {
+  "module": "@/lib/hr/hr-model",
+  "name": "ASSIGNMENT_ROLE_LABEL",
+  "kind": "map",
+  "ns": "common.assignmentRole"
+ },
+ {
+  "module": "@/lib/crm/deal-model",
+  "name": "DEAL_STATUS_LABEL",
+  "kind": "map",
+  "ns": "common.dealStatus"
+ },
+ {
+  "module": "@/lib/crm/deal-model",
+  "name": "DEAL_CHANNEL_LABEL",
+  "kind": "map",
+  "ns": "common.dealChannel"
+ },
+ {
+  "module": "@/lib/projects/plan-item",
+  "name": "PLAN_ITEM_STATE_TITLE",
+  "kind": "map",
+  "ns": "common.planItemState"
+ },
+ {
+  "module": "@/lib/crm/customer-info-model",
+  "name": "CONTACT_CHANNEL_LABELS",
+  "kind": "map",
+  "ns": "common.contactChannel"
+ },
+ {
+  "module": "@/lib/crm/customer-info-model",
+  "name": "CONTACT_ROLE_LABELS",
+  "kind": "map",
+  "ns": "common.contactRole"
+ },
+ {
+  "module": "@/lib/crm/customer-activity-model",
+  "name": "DOCUMENT_KIND_LABEL",
+  "kind": "map",
+  "ns": "common.documentKind"
+ },
+ {
+  "module": "@/lib/crm/customer-activity-model",
+  "name": "TIMELINE_SOURCE_LABEL",
+  "kind": "map",
+  "ns": "common.timelineSource"
+ },
+ {
+  "module": "@/lib/crm/customer-list-filter",
+  "name": "DEAL_FILTER_OPTIONS",
+  "kind": "options",
+  "ns": "common.dealFilter"
+ },
+ {
+  "module": "@/lib/crm/customer-list-filter",
+  "name": "TOUCH_FILTER_OPTIONS",
+  "kind": "options",
+  "ns": "common.touchFilter"
+ },
+ {
+  "module": "@/lib/projects/list-view",
+  "name": "GROUP_BY_LABEL",
+  "kind": "map",
+  "ns": "common.projectGroupBy"
+ },
+ {
+  "module": "@/lib/projects/plan-list-filter",
+  "name": "PLAN_ORIGIN_LABEL",
+  "kind": "map",
+  "ns": "common.planOrigin"
+ },
+ {
+  "module": "@/lib/calendar-event-colors",
+  "name": "CALENDAR_EVENT_COLOR_LABELS",
+  "kind": "map",
+  "ns": "common.calendarEventColor"
+ },
+ {
+  "module": "@/lib/quick-create/quick-create-menu-model",
+  "name": "QUICK_CREATE_MENU_LABEL",
+  "kind": "map",
+  "ns": "common.quickCreateKind"
+ },
+ {
+  "module": "@/lib/discussion/ui-helpers",
+  "name": "PRIORITY_LABEL",
+  "kind": "map",
+  "ns": "common.discussionPriority"
+ },
+ {
+  "module": "@/lib/crm/customer-links",
+  "name": "CUSTOMER_LINK_LOG_LABEL",
+  "kind": "map",
+  "ns": "common.customerLinkLog"
+ },
+ {
+  "module": "@/lib/finance/finance-catalog",
+  "name": "CONTRACT_KIND_LABEL",
+  "kind": "map",
+  "ns": "common.contractKind"
+ },
+ {
+  "module": "@/lib/finance/finance-catalog",
+  "name": "LEG_ROUTE_LABEL",
+  "kind": "map",
+  "ns": "common.legRoute"
+ },
+ {
+  "module": "@/lib/discovery-queue",
+  "name": "DISCOVERY_WAIT_LABEL",
+  "kind": "map",
+  "ns": "common.discoveryWait"
+ },
+ {
+  "module": "@/lib/agent/human-step-model",
+  "name": "RETURN_LABEL",
+  "kind": "map",
+  "ns": "common.humanStepReturn"
+ },
+ {
+  "module": "@/lib/agent/run-checks-model",
+  "name": "CHOICE_LABELS",
+  "kind": "map",
+  "ns": "common.checkChoice"
+ },
+ {
+  "module": "@/lib/agent/demo-video-model",
+  "name": "DEMO_VIDEO_OPTIONS",
+  "kind": "options",
+  "ns": "common.demoVideo"
+ },
+ {
+  "module": "@/lib/projects/work-item-targets-model",
+  "name": "NO_PROJECT_LABEL",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/process-templates/apply-model",
+  "name": "PIC_EMPTY_LABEL",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/work-item-task-code",
+  "name": "LEGACY_CODE_LABEL",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/feedback-targets",
+  "name": "FEEDBACK_NO_TARGET_LABEL",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/product-week/types",
+  "name": "ALL_PRODUCTS_LABEL",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/rich-media",
+  "name": "UPLOAD_NEEDS_SAVE_HINT",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/rich-media",
+  "name": "UPLOAD_UNSUPPORTED_HINT",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/agent/agent-guide-model",
+  "name": "AGENT_GUIDE_LABEL",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/agent/agent-start-model",
+  "name": "AGENT_START_LABEL",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/agent/demo-video-model",
+  "name": "DEMO_VIDEO_LABEL",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/agent/workflow-choice-model",
+  "name": "AGENT_PICKS_LABEL",
+  "kind": "const",
+  "ns": "common.libText"
+ }
+]

@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 interface PaginationProps {
   totalItems: number;
@@ -8,6 +9,7 @@ interface PaginationProps {
 }
 
 export function Pagination({ totalItems, pageSize, currentPage, onPageChange }: PaginationProps) {
+  const t = useTranslations("components.pagination");
   const totalPages = Math.ceil(totalItems / pageSize);
   if (totalPages <= 1) return null;
 
@@ -27,7 +29,7 @@ export function Pagination({ totalItems, pageSize, currentPage, onPageChange }: 
   return (
     <div className="flex items-center justify-between px-1 pt-4">
       <p className="text-[12px] text-slate-400">
-        {((currentPage - 1) * pageSize) + 1}–{Math.min(currentPage * pageSize, totalItems)} of {totalItems}
+        {t("of", { value: ((currentPage - 1) * pageSize) + 1, value2: Math.min(currentPage * pageSize, totalItems), totalItems })}
       </p>
       <div className="flex items-center gap-1">
         <button
@@ -35,7 +37,7 @@ export function Pagination({ totalItems, pageSize, currentPage, onPageChange }: 
           disabled={currentPage === 1}
           className="rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-slate-500 transition-colors hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          Prev
+          {t("prev")}
         </button>
         {pages.map((page, i) =>
           page === "..." ? (
@@ -59,7 +61,7 @@ export function Pagination({ totalItems, pageSize, currentPage, onPageChange }: 
           disabled={currentPage === totalPages}
           className="rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-slate-500 transition-colors hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          Next
+          {t("next")}
         </button>
       </div>
     </div>

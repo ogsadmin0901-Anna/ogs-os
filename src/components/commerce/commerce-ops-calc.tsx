@@ -6,6 +6,7 @@ import { attributionWindowText, crossBorderMargin, ecommerceFlags, formatMarginP
 import type { CrossBorderDetails, EcommerceDetails, SocialDetails } from "@/lib/commerce/commerce-ops-model";
 import type { OpsRecordRow } from "@/lib/commerce/commerce-ops-types";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Ô tự tính + cờ đỏ của hồ sơ Commerce (OGS-80 mục 6.2). Số chưa có nguồn → "Chưa có"; biên cross-border luôn gắn nhãn "Ước tính"
 // (không hiện như số thực tế), biên âm màu đỏ. Công thức: src/lib/commerce/commerce-formulas.ts.
@@ -89,12 +90,13 @@ function SocialCalc({ details }: { details: SocialDetails }) {
 }
 
 function CrossBorderCalc({ details }: { details: CrossBorderDetails }) {
+  const tr = useTranslations("components.commerce.commerceOpsCalc");
   const { t, locale } = useCommerceT();
   const m = crossBorderMargin(details);
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-      <CalcBox label={t("calc.priceVnd")}>{m ? <span className="tabular-nums">{formatNumber(Math.round(m.priceVnd), locale)} đ</span> : <None />}</CalcBox>
-      <CalcBox label={t("calc.fee")}>{m ? <span className="tabular-nums">{formatNumber(Math.round(m.feeVnd), locale)} đ</span> : <None />}</CalcBox>
+      <CalcBox label={t("calc.priceVnd")}>{m ? <span className="tabular-nums">{tr("d", { value: formatNumber(Math.round(m.priceVnd), locale) })}</span> : <None />}</CalcBox>
+      <CalcBox label={t("calc.fee")}>{m ? <span className="tabular-nums">{tr("d", { value: formatNumber(Math.round(m.feeVnd), locale) })}</span> : <None />}</CalcBox>
       <CalcBox label={t("calc.margin")} hint={t("calc.marginHint")}>
         <MarginCell details={details} />
       </CalcBox>

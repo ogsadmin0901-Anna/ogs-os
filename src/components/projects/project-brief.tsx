@@ -11,8 +11,10 @@ import type { ProjectDetail } from "@/lib/projects/types";
 import { cn } from "@/lib/utils";
 import type { EditFocus } from "./project-edit-dialog";
 import { BLOCK_TITLE, CARD, SMALL_BUTTON } from "./project-ui";
+import { useTranslations } from "next-intl";
 
 export function ProjectBrief({ detail, onEdit }: { detail: ProjectDetail; onEdit: (focus: EditFocus) => void }) {
+  const t = useTranslations("components.projects.projectBrief");
   return (
     <>
       {PROJECT_BRIEF_FIELDS.map((field) => {
@@ -25,9 +27,9 @@ export function ProjectBrief({ detail, onEdit }: { detail: ProjectDetail; onEdit
                 {field.title}
               </h3>
               {text && detail.canEdit && (
-                <button type="button" onClick={() => onEdit(field.key)} aria-label={`Sửa ${field.title}`} className={cn(SMALL_BUTTON, "-my-1")}>
+                <button type="button" onClick={() => onEdit(field.key)} aria-label={t("sua", { title: field.title })} className={cn(SMALL_BUTTON, "-my-1")}>
                   <Pencil size={14} aria-hidden />
-                  Sửa
+                  {t("sua2")}
                 </button>
               )}
             </div>
@@ -43,11 +45,11 @@ export function ProjectBrief({ detail, onEdit }: { detail: ProjectDetail; onEdit
                     type="button"
                     data-project-brief-add={field.key}
                     onClick={() => onEdit(field.key)}
-                    aria-label={`Thêm ${field.title}`}
+                    aria-label={t("them", { title: field.title })}
                     className={cn(SMALL_BUTTON, "-ml-2.5 mt-1.5 text-blue-700 hover:bg-blue-50")}
                   >
                     <Plus size={14} aria-hidden />
-                    Thêm…
+                    {t("them2")}
                   </button>
                 )}
               </>

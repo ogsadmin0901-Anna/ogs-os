@@ -11,11 +11,13 @@ import { buildTeamRows } from "@/lib/team-week/model";
 import { TeamWeekRow } from "@/components/calendar/team-week/team-week-row";
 import { useRoadmapPanel } from "@/components/roadmap/roadmap-panel-host";
 import { withRiskFlagChange, type RiskFlagChange } from "@/lib/work-item-risk-model";
+import { useTranslations } from "next-intl";
 
 // Khung "Tiến độ công việc tuần" của tab Calendar (QMSDEV-65): 1 dòng giống từng người ở tab Toàn đội
 // (trạng thái · % so với nhịp · burndown thu nhỏ · số việc); bấm dòng → % từng việc, bấm tên việc → chi tiết.
 
 export function WeekProgressSummary({ person, weekStart, meId }: { person: string; weekStart: Ymd; meId: string }) {
+  const t = useTranslations("components.calendar.workWeek.weekProgressSummary");
   const [view, setView] = useState<WorkWeekView | null>(null);
   const [error, setError] = useState(false);
   const [version, setVersion] = useState(0);
@@ -51,7 +53,7 @@ export function WeekProgressSummary({ person, weekStart, meId }: { person: strin
 
   return (
     <section
-      aria-label="Tiến độ công việc tuần"
+      aria-label={t("tienDoCongViecTuan")}
       className="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
       data-week-progress-summary
     >
@@ -63,29 +65,29 @@ export function WeekProgressSummary({ person, weekStart, meId }: { person: strin
           className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[12px] font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50"
         >
           <ListChecks size={14} aria-hidden className="text-blue-600" />
-          Tiến độ công việc tuần
+          {t("tienDoCongViecTuan")}
           <ChevronDown size={14} aria-hidden className={`transition-transform motion-reduce:transition-none ${collapsed ? "-rotate-90" : ""}`} />
         </button>
         <Link
           href={detailHref}
           className="ml-auto inline-flex items-center gap-0.5 text-[12px] font-medium text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50"
         >
-          Xem chi tiết <ArrowUpRight size={13} aria-hidden />
+          {t("xemChiTiet")} <ArrowUpRight size={13} aria-hidden />
         </Link>
       </div>
       {!collapsed && (
         <div className={`mt-2 ${stale ? "opacity-50 transition-opacity motion-reduce:transition-none" : ""}`}>
           {error ? (
             <p className="flex items-center gap-2 text-[12px] text-rose-700" role="alert">
-              Không tải được tiến độ tuần.
+              {t("khongTaiDuocTienDo")}
               <button type="button" onClick={() => setVersion((v) => v + 1)} className="font-medium text-blue-700 hover:underline">
-                Thử lại
+                {t("thuLai")}
               </button>
             </p>
           ) : !view ? (
             <div className="h-[120px] animate-pulse rounded-md bg-slate-50 motion-reduce:animate-none" />
           ) : view.tasks.length === 0 ? (
-            <p className="text-[12px] text-slate-500">Tuần này chưa có việc nào được giao</p>
+            <p className="text-[12px] text-slate-500">{t("tuanNayChuaCoViec")}</p>
           ) : (
             <ul className="-mx-3 -mb-2">
               {buildTeamRows({ members: [{ person: view.person, tasks: view.tasks }], days: view.days, today: view.today }).map((row) => (

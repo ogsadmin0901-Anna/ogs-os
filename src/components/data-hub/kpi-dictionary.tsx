@@ -183,7 +183,7 @@ export function KpiDetailPanel({ detail, canManage }: { detail: KpiDetailView; c
             },
             { key: "def", header: t("kpi.v.definition"), cell: (v) => <MultilineText text={v.definition} /> },
             { key: "formula", header: t("kpi.v.formula"), cell: (v) => <FormulaText formula={v.formula} hidden={detail.formulaHidden} /> },
-            { key: "from", header: t("kpi.v.from"), cell: (v) => formatDay(v.effectiveFrom) },
+            { key: "from", header: t("kpi.v.from"), cell: (v) => formatDay(v.effectiveFrom, locale) },
             { key: "by", header: t("kpi.v.by"), cell: (v) => v.createdBy ?? "—" },
             { key: "at", header: t("kpi.v.at"), cell: (v) => formatDateTime(v.createdAt, locale) },
           ]}
@@ -338,7 +338,7 @@ function KpiFormDialog({ initial, onClose }: { initial: KpiDetailView | null; on
 }
 
 function VersionDialog({ detail, onClose }: { detail: KpiDetailView; onClose: () => void }) {
-  const { t } = useDataHubT();
+  const { t, locale } = useDataHubT();
   const { run, busy } = useFinanceAction();
   const nextNo = (detail.versions[0]?.versionNo ?? 0) + 1;
   const [f, setF] = useState({ definition: detail.versions[0]?.definition ?? detail.definition ?? "", formula: "", effectiveFrom: detail.suggestedEffectiveFrom });
@@ -366,7 +366,7 @@ function VersionDialog({ detail, onClose }: { detail: KpiDetailView; onClose: ()
         )}
         <div>
           <TextField label={t("kpi.v.f.from")} type="date" value={f.effectiveFrom} onChange={(v) => setF((p) => ({ ...p, effectiveFrom: v }))} />
-          {detail.earliestEffectiveFrom && <Hint className="mt-1">{t("kpi.v.earliest", { date: formatDay(detail.earliestEffectiveFrom) })}</Hint>}
+          {detail.earliestEffectiveFrom && <Hint className="mt-1">{t("kpi.v.earliest", { date: formatDay(detail.earliestEffectiveFrom, locale) })}</Hint>}
         </div>
       </FormGrid>
     </FinModal>

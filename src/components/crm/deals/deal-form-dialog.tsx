@@ -8,22 +8,11 @@ import type { DealTabData, DealTabRow } from "@/actions/crm-deals";
 import { CustomSelect } from "@/components/custom-select";
 import { EmptyOptionAvatar, personOption, type PersonOptionSource } from "@/components/ui/person-option";
 import { BTN_PRIMARY, BTN_SECONDARY, GoalModal, MODAL_INPUT, MODAL_TEXTAREA, ModalField } from "@/components/goals/goal-modal";
-import { formatVnDateTime, formatYmd } from "@/components/sales/customer/customer-format";
+import { useFormat } from "@/components/i18n/use-format";
 import { DealStatusBadge } from "@/components/crm/deals/deal-format";
 import { actionErrorMessage } from "@/lib/action-error";
-import {
-  DEAL_CHANNEL_LABEL,
-  DEAL_CHANNELS,
-  DEAL_CURRENCIES,
-  isValidQuoteUrl,
-  LOSS_REASON_MAX,
-  measureRangeError,
-  NEXT_ACTION_MAX,
-  QUOTE_URL_ERROR,
-  QUOTE_VERSION_MAX,
-  type DealChannel,
-  type DealStatus,
-} from "@/lib/crm/deal-model";
+import { DEAL_CHANNELS, DEAL_CURRENCIES, isValidQuoteUrl, LOSS_REASON_MAX, measureRangeError, NEXT_ACTION_MAX, QUOTE_VERSION_MAX, type DealChannel, type DealStatus } from "@/lib/crm/deal-model";
+import { useTranslations } from "next-intl";
 
 // Form thêm / sửa deal của tab Deal (OGS-60): đủ trường nhập của spec mục 6; Mã, Customer_ID, tuổi deal, thời điểm đổi stage,
 // Deal Status, dự án đã bàn giao chỉ đọc. Lưu qua createWorkItem / updateWorkItem — server kiểm lại mọi luật (lý do mất khi
@@ -73,6 +62,10 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 }
 
 export function DealFormDialog({ spaceId, customerId, customerName, data, members, meId, deal, onClose, onSaved }: Props) {
+  const tlLibText = useTranslations("common.libText");
+  const tlDealChannel = useTranslations("common.dealChannel");
+  const t = useTranslations("components.crm.deals.dealFormDialog");
+  const fmt = useFormat();
   const uid = useId();
   const f = (name: string) => `${uid}-${name}`;
   const [title, setTitle] = useState(deal?.title ?? "");
@@ -101,28 +94,28 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
   const readOnly = deal !== null && !deal.canEdit;
 
   const errors = {
-    title: title.trim() ? null : "Nhập tên deal",
-    lossReason: status === "LOST" && !lossReason.trim() ? `Nhập lý do mất / tạm dừng khi deal ở ${stage?.name ?? "Cancel"}` : null,
+    title: title.trim() ? null : t("nhapTenDeal"),
+    lossReason: status === "LOST" && !lossReason.trim() ? t("nhapLyDoMatTam", { value: stage?.name ?? "Cancel" }) : null,
     measure: measureRangeError(measureFrom || null, measureTo || null),
-    quoteUrl: quoteUrl.trim() && !isValidQuoteUrl(quoteUrl.trim()) ? QUOTE_URL_ERROR : null,
+    quoteUrl: quoteUrl.trim() && !isValidQuoteUrl(quoteUrl.trim()) ? tlLibText("QUOTE_URL_ERROR") : null,
   };
   const firstError = Object.values(errors).find(Boolean) ?? null;
   const showError = (key: keyof typeof errors) => (submitted && errors[key] ? <span className="text-red-600">{errors[key]}</span> : null);
 
   // Service Category / Nguồn: mục đang dùng + mục deal đang có (đã ngừng dùng vẫn giữ được).
   const categoryOptions = [
-    { value: "", label: "— Chưa chọn —" },
-    ...data.serviceCategories.filter((c) => c.active || c.id === deal?.serviceCategory?.id).map((c) => ({ value: c.id, label: c.active ? c.name : `${c.name} (ngừng dùng)` })),
+    { value: "", label: t("chuaChon") },
+    ...data.serviceCategories.filter((c) => c.active || c.id === deal?.serviceCategory?.id).map((c) => ({ value: c.id, label: c.active ? c.name : t("ngungDung", { name: c.name }) })),
   ];
   const sourceOptions = [
-    { value: "", label: "— Chưa chọn —" },
-    ...data.leadSources.filter((s) => s.active || s.id === deal?.leadSourceId).map((s) => ({ value: s.id, label: s.active ? s.name : `${s.name} (ngừng dùng)` })),
+    { value: "", label: t("chuaChon") },
+    ...data.leadSources.filter((s) => s.active || s.id === deal?.leadSourceId).map((s) => ({ value: s.id, label: s.active ? s.name : t("ngungDung", { name: s.name }) })),
   ];
 
   async function submit() {
     setSubmitted(true);
     if (firstError) { toast.error(firstError); return; }
-    if (!data.dealTypeId && !deal) { toast.error("Space chưa có loại việc Deal"); return; }
+    if (!data.dealTypeId && !deal) { toast.error(t("spaceChuaCoLoaiViec")); return; }
     setSaving(true);
     const fields = {
       title: title.trim(),
@@ -159,10 +152,10 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
         });
         id = created.id;
       }
-      toast.success(deal ? "Đã lưu deal" : "Đã thêm deal");
+      toast.success(deal ? t("daLuuDeal") : t("daThemDeal"));
       onSaved({ id, title: title.trim(), before: deal?.status ?? null, after: status, handedOver: !!deal?.handover });
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không lưu được deal"));
+      toast.error(actionErrorMessage(err, t("khongLuuDuocDeal")));
     } finally {
       setSaving(false);
     }
@@ -172,16 +165,16 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
     <GoalModal
       open
       width="max-w-3xl"
-      title={deal ? `Deal ${deal.code ?? deal.key ?? ""}`.trim() : "Thêm deal"}
-      subtitle={`Khách hàng: ${customerName}`}
+      title={deal ? `Deal ${deal.code ?? deal.key ?? ""}`.trim() : t("themDeal")}
+      subtitle={t("khachHang", { customerName })}
       onClose={onClose}
       footer={
         <>
-          {readOnly && <span className="text-[12px] text-slate-500">Bạn chỉ xem được deal này.</span>}
+          {readOnly && <span className="text-[12px] text-slate-500">{t("banChiXemDuocDeal")}</span>}
           <div className="flex-1" />
-          <button type="button" className={BTN_SECONDARY} onClick={onClose}>{readOnly ? "Đóng" : "Huỷ"}</button>
+          <button type="button" className={BTN_SECONDARY} onClick={onClose}>{readOnly ? t("dong") : t("huy")}</button>
           {!readOnly && (
-            <button type="button" className={BTN_PRIMARY} onClick={submit} disabled={saving}>{saving ? "Đang lưu…" : deal ? "Lưu" : "Thêm deal"}</button>
+            <button type="button" className={BTN_PRIMARY} onClick={submit} disabled={saving}>{saving ? t("dangLuu") : deal ? t("luu") : t("themDeal")}</button>
           )}
         </>
       }
@@ -189,114 +182,114 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
       <fieldset disabled={readOnly || saving} className="grid gap-3 sm:grid-cols-2">
         {/* Chỉ đọc (máy ghi) */}
         <dl className="col-span-full grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-[12px] sm:grid-cols-3">
-          <ReadOnly label="Mã deal" value={deal?.code ?? "Cấp khi lưu"} />
-          <ReadOnly label="Customer_ID" value={data.customerCode ?? "—"} />
+          <ReadOnly label={t("maDeal")} value={deal?.code ?? t("capKhiLuu")} />
+          <ReadOnly label={t("customerID")} value={data.customerCode ?? "—"} />
           <div>
-            <dt className="text-slate-500">Deal Status</dt>
+            <dt className="text-slate-500">{t("dealStatus")}</dt>
             <dd className="mt-0.5"><DealStatusBadge status={status} /></dd>
           </div>
-          <ReadOnly label="Tuổi deal" value={deal ? `${deal.ageDays} ngày` : "—"} />
-          <ReadOnly label="Đổi stage lúc" value={deal ? formatVnDateTime(deal.stageChangedAt) : "—"} />
+          <ReadOnly label={t("tuoiDeal")} value={deal ? t("soNgay", { count: deal.ageDays }) : "—"} />
+          <ReadOnly label={t("doiStageLuc")} value={deal ? fmt.dateTime(deal.stageChangedAt) : "—"} />
           <div>
-            <dt className="text-slate-500">Dự án đã bàn giao</dt>
+            <dt className="text-slate-500">{t("duAnDaBanGiao")}</dt>
             <dd className="mt-0.5 truncate font-medium text-slate-800">
               {deal?.handover
                 ? deal.handover.name
                   ? <Link className="text-blue-700 hover:underline" href={`/spaces/${deal.handover.spaceId}/projects/${deal.handover.projectId}`}>{deal.handover.name}</Link>
-                  : "Đã bàn giao"
-                : "Chưa bàn giao"}
+                  : t("daBanGiao")
+                : t("chuaBanGiao")}
             </dd>
           </div>
         </dl>
 
-        <SectionTitle>Cơ hội bán</SectionTitle>
+        <SectionTitle>{t("coHoiBan")}</SectionTitle>
         <div className="col-span-full">
-          <ModalField label="Tên deal" htmlFor={f("title")} required hint={showError("title")}>
-            <input id={f("title")} autoFocus value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} className={MODAL_INPUT} placeholder="VD: Gói vận hành gian hàng 2027" aria-invalid={submitted && !!errors.title} />
+          <ModalField label={t("tenDeal")} htmlFor={f("title")} required hint={showError("title")}>
+            <input id={f("title")} autoFocus value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} className={MODAL_INPUT} placeholder={t("vDGoiVanHanhGian")} aria-invalid={submitted && !!errors.title} />
           </ModalField>
         </div>
-        <ModalField label="Service Category" labelId={f("cat")}>
-          <CustomSelect value={serviceCategoryId} onChange={setServiceCategoryId} options={categoryOptions} aria-labelledby={f("cat")} emptyText="Không có" />
+        <ModalField label={t("serviceCategory")} labelId={f("cat")}>
+          <CustomSelect value={serviceCategoryId} onChange={setServiceCategoryId} options={categoryOptions} aria-labelledby={f("cat")} emptyText={t("khongCo")} />
         </ModalField>
-        <ModalField label="Kênh" labelId={f("channel")}>
+        <ModalField label={t("kenh")} labelId={f("channel")}>
           <CustomSelect
             value={channel}
             onChange={(v) => setChannel(v as DealChannel | "")}
-            options={[{ value: "", label: "— Chưa chọn —" }, ...DEAL_CHANNELS.map((c) => ({ value: c, label: DEAL_CHANNEL_LABEL[c] }))]}
+            options={[{ value: "", label: t("chuaChon") }, ...DEAL_CHANNELS.map((c) => ({ value: c, label: tlDealChannel(c) }))]}
             aria-labelledby={f("channel")}
           />
         </ModalField>
-        <ModalField label="Deal Source" labelId={f("source")}>
-          <CustomSelect value={leadSourceId} onChange={setLeadSourceId} options={sourceOptions} aria-labelledby={f("source")} emptyText="Không có" />
+        <ModalField label={t("dealSource")} labelId={f("source")}>
+          <CustomSelect value={leadSourceId} onChange={setLeadSourceId} options={sourceOptions} aria-labelledby={f("source")} emptyText={t("khongCo")} />
         </ModalField>
-        <ModalField label="Người phụ trách" labelId={f("owner")}>
+        <ModalField label={t("nguoiPhuTrach")} labelId={f("owner")}>
           <CustomSelect
             value={ownerId}
             onChange={setOwnerId}
-            options={[{ value: "", label: "— Chưa gán —", leading: <EmptyOptionAvatar /> }, ...members.map((m) => personOption(m))]}
+            options={[{ value: "", label: t("chuaGan"), leading: <EmptyOptionAvatar /> }, ...members.map((m) => personOption(m))]}
             aria-labelledby={f("owner")}
           />
         </ModalField>
-        <ModalField label="Pipeline Stage" labelId={f("stage")} hint={<>Deal Status tự tính: <DealStatusBadge status={status} /></>}>
+        <ModalField label={t("pipelineStage")} labelId={f("stage")} hint={<>{t("dealStatusTuTinh")} <DealStatusBadge status={status} /></>}>
           <CustomSelect value={stageId} onChange={setStageId} options={data.stages.map((s) => ({ value: s.id, label: s.name }))} aria-labelledby={f("stage")} />
         </ModalField>
         <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-2">
-          <ModalField label="Giá trị dự kiến" htmlFor={f("value")} hint="Không tính vào doanh thu.">
+          <ModalField label={t("giaTriDuKien")} htmlFor={f("value")} hint={t("khongTinhVaoDoanhThu")}>
             <AmountInput id={f("value")} value={value} onChange={setValue} />
           </ModalField>
-          <ModalField label="Tiền tệ" labelId={f("cur")}>
+          <ModalField label={t("tienTe")} labelId={f("cur")}>
             <CustomSelect value={currency} onChange={setCurrency} options={DEAL_CURRENCIES.map((c) => ({ value: c, label: c }))} aria-labelledby={f("cur")} />
           </ModalField>
         </div>
-        <ModalField label="Ngày dự kiến chốt" htmlFor={f("close")}>
+        <ModalField label={t("ngayDuKienChot")} htmlFor={f("close")}>
           <input id={f("close")} type="date" value={expectedCloseDate} onChange={(e) => setExpectedCloseDate(e.target.value)} className={MODAL_INPUT} />
         </ModalField>
-        <ModalField label="Ngày follow up" htmlFor={f("follow")}>
+        <ModalField label={t("ngayFollowUp")} htmlFor={f("follow")}>
           <input id={f("follow")} type="date" value={followUpDate} onChange={(e) => setFollowUpDate(e.target.value)} className={MODAL_INPUT} />
         </ModalField>
         <div className="col-span-full">
-          <ModalField label="Việc tiếp theo" htmlFor={f("next")}>
+          <ModalField label={t("viecTiepTheo")} htmlFor={f("next")}>
             <textarea id={f("next")} rows={2} maxLength={NEXT_ACTION_MAX} value={nextAction} onChange={(e) => setNextAction(e.target.value)} className={MODAL_TEXTAREA} />
           </ModalField>
         </div>
 
-        <SectionTitle>Báo giá</SectionTitle>
-        <ModalField label="Link báo giá" htmlFor={f("quote")} hint={showError("quoteUrl")}>
-          <input id={f("quote")} type="url" value={quoteUrl} onChange={(e) => setQuoteUrl(e.target.value)} className={MODAL_INPUT} placeholder="https://…" aria-invalid={submitted && !!errors.quoteUrl} />
+        <SectionTitle>{t("baoGia")}</SectionTitle>
+        <ModalField label={t("linkBaoGia")} htmlFor={f("quote")} hint={showError("quoteUrl")}>
+          <input id={f("quote")} type="url" value={quoteUrl} onChange={(e) => setQuoteUrl(e.target.value)} className={MODAL_INPUT} placeholder={t("https")} aria-invalid={submitted && !!errors.quoteUrl} />
         </ModalField>
-        <ModalField label="Phiên bản báo giá" htmlFor={f("qver")}>
+        <ModalField label={t("phienBanBaoGia")} htmlFor={f("qver")}>
           <input id={f("qver")} value={quoteVersion} maxLength={QUOTE_VERSION_MAX} onChange={(e) => setQuoteVersion(e.target.value)} className={MODAL_INPUT} placeholder="VD: v2" />
         </ModalField>
         <div className="col-span-full">
           <ModalField
-            label="Lý do mất / tạm dừng"
+            label={t("lyDoMatTamDung")}
             htmlFor={f("loss")}
             required={status === "LOST"}
-            hint={showError("lossReason") ?? (status === "LOST" ? "Bắt buộc khi deal ở Cancel." : null)}
+            hint={showError("lossReason") ?? (status === "LOST" ? t("batBuocKhiDealO") : null)}
           >
             <textarea id={f("loss")} rows={2} maxLength={LOSS_REASON_MAX} value={lossReason} onChange={(e) => setLossReason(e.target.value)} className={MODAL_TEXTAREA} aria-invalid={submitted && !!errors.lossReason} />
           </ModalField>
         </div>
 
-        <SectionTitle>Chuyển sang dự án khi Won</SectionTitle>
-        <ModalField label={`NMV target (${currency})`} htmlFor={f("nmv")}>
+        <SectionTitle>{t("chuyenSangDuAnKhi")}</SectionTitle>
+        <ModalField label={t("nMVTarget", { currency })} htmlFor={f("nmv")}>
           <AmountInput id={f("nmv")} value={nmvTarget} onChange={setNmvTarget} />
         </ModalField>
-        <ModalField label={`Ngân sách đã duyệt (${currency})`} htmlFor={f("budget")}>
+        <ModalField label={t("nganSachDaDuyet", { currency })} htmlFor={f("budget")}>
           <AmountInput id={f("budget")} value={approvedBudget} onChange={setApprovedBudget} />
         </ModalField>
-        <ModalField label="Kỳ đo — từ ngày" htmlFor={f("mfrom")} hint={showError("measure")}>
+        <ModalField label={t("kyDoTuNgay")} htmlFor={f("mfrom")} hint={showError("measure")}>
           <input id={f("mfrom")} type="date" value={measureFrom} onChange={(e) => setMeasureFrom(e.target.value)} className={MODAL_INPUT} />
         </ModalField>
-        <ModalField label="Kỳ đo — đến ngày" htmlFor={f("mto")}>
+        <ModalField label={t("kyDoDenNgay")} htmlFor={f("mto")}>
           <input id={f("mto")} type="date" value={measureTo} min={measureFrom || undefined} onChange={(e) => setMeasureTo(e.target.value)} className={MODAL_INPUT} aria-invalid={submitted && !!errors.measure} />
         </ModalField>
         {deal?.handover && (
           <p className="col-span-full text-[12px] text-slate-500">
-            Deal đã bàn giao{deal.handover.at ? ` lúc ${formatVnDateTime(deal.handover.at)}` : ""} — sửa NMV / ngân sách / kỳ đo ở đây không đổi số của dự án.
+            {t("dealDaBanGiaoSua", { value: deal.handover.at ? t("luc", { value: fmt.dateTime(deal.handover.at) }) : "" })}
           </p>
         )}
-        {deal && <p className="col-span-full text-[12px] text-slate-500">Tạo ngày {formatYmd(deal.createdAt)}.</p>}
+        {deal && <p className="col-span-full text-[12px] text-slate-500">{t("taoNgay", { value: fmt.date(deal.createdAt) })}</p>}
       </fieldset>
     </GoalModal>
   );

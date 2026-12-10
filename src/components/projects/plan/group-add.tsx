@@ -10,6 +10,7 @@ import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 import { isValidRange, NO_VALUE, PersonSelect } from "../project-fields";
 import { FOCUS, INPUT, SECONDARY_BUTTON, SUBMIT_BUTTON } from "../project-ui";
 import { useProjectAction } from "../use-project-action";
+import { useTranslations } from "next-intl";
 
 // "Thêm epic" cuối kế hoạch (dạng danh sách): tạo epic mới (tên giữ nguyên như gõ, người phụ trách + ngày không bắt buộc — sản
 // phẩm theo dự án) hoặc lấy 1 epic có sẵn của space chưa thuộc dự án nào. Epic vẫn hiện ở Backlog / Timeline chung.
@@ -19,13 +20,14 @@ const SUB_LABEL = "mb-1 block text-[12px] font-medium text-slate-600";
 type Mode = "new" | "existing";
 
 function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) {
+  const t = useTranslations("components.projects.plan.groupAdd");
   const name = useId();
   const options: { value: Mode; label: string }[] = [
-    { value: "new", label: "Epic mới" },
-    { value: "existing", label: "Chọn epic có sẵn" },
+    { value: "new", label: t("epicMoi") },
+    { value: "existing", label: t("chonEpicCoSan") },
   ];
   return (
-    <div role="radiogroup" aria-label="Cách thêm epic" className="inline-flex flex-wrap rounded-lg bg-slate-100 p-0.5">
+    <div role="radiogroup" aria-label={t("cachThemEpic")} className="inline-flex flex-wrap rounded-lg bg-slate-100 p-0.5">
       {options.map((o) => {
         const on = mode === o.value;
         return (
@@ -68,6 +70,7 @@ function NewEpicFields({
   end: string;
   onEnd: (v: string) => void;
 }) {
+  const t = useTranslations("components.projects.plan.groupAdd");
   const titleId = useId();
   const startId = useId();
   const endId = useId();
@@ -77,7 +80,7 @@ function NewEpicFields({
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_180px]">
         <div className="min-w-0">
           <label htmlFor={titleId} className={SUB_LABEL}>
-            Tên epic
+            {t("tenEpic")}
           </label>
           <input
             id={titleId}
@@ -85,25 +88,25 @@ function NewEpicFields({
             maxLength={WORK_ITEM_TITLE_MAX}
             value={title}
             onChange={(e) => onTitle(e.target.value)}
-            placeholder="VD: Chuẩn bị sân khấu, Truyền thông, Tài trợ"
+            placeholder={t("vDChuanBiSanKhau")}
             className={INPUT}
           />
         </div>
         <div className="min-w-0">
-          <span className={SUB_LABEL}>Người phụ trách</span>
-          <PersonSelect aria-label="Người phụ trách epic" members={detail.members} value={assigneeId} onChange={onAssignee} emptyLabel="Chưa chọn" />
+          <span className={SUB_LABEL}>{t("nguoiPhuTrach")}</span>
+          <PersonSelect aria-label={t("nguoiPhuTrachEpic")} members={detail.members} value={assigneeId} onChange={onAssignee} emptyLabel={t("chuaChon")} />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:max-w-sm">
         <div className="min-w-0">
           <label htmlFor={startId} className={SUB_LABEL}>
-            Bắt đầu
+            {t("batDau")}
           </label>
           <input id={startId} type="date" value={start} onChange={(e) => onStart(e.target.value)} className={cn(INPUT, "tabular-nums")} />
         </div>
         <div className="min-w-0">
           <label htmlFor={endId} className={SUB_LABEL}>
-            Kết thúc
+            {t("ketThuc")}
           </label>
           <input
             id={endId}
@@ -118,7 +121,7 @@ function NewEpicFields({
       </div>
       {invalidRange && (
         <p role="alert" className="text-[12px] font-medium text-rose-700">
-          Ngày kết thúc phải từ ngày bắt đầu trở đi
+          {t("ngayKetThucPhaiTu")}
         </p>
       )}
     </div>
@@ -126,6 +129,7 @@ function NewEpicFields({
 }
 
 export function GroupAdd({ detail, primary = false }: { detail: ProjectDetail; primary?: boolean }) {
+  const t = useTranslations("components.projects.plan.groupAdd");
   const { busy, run } = useProjectAction();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("new");
@@ -159,7 +163,7 @@ export function GroupAdd({ detail, primary = false }: { detail: ProjectDetail; p
         )}
       >
         <Plus size={15} aria-hidden />
-        {primary ? "Tạo epic đầu tiên" : "Thêm epic"}
+        {primary ? t("taoEpicDauTien") : t("themEpic")}
       </button>
     );
   }
@@ -176,7 +180,7 @@ export function GroupAdd({ detail, primary = false }: { detail: ProjectDetail; p
           startDate: start || null,
           endDate: end || null,
         }),
-      { ok: `Đã thêm epic “${name}”`, fail: "Không thêm được epic" },
+      { ok: t("daThemEpic", { name }), fail: t("khongThemDuocEpic") },
     );
     if (ok) close();
   };
@@ -184,8 +188,8 @@ export function GroupAdd({ detail, primary = false }: { detail: ProjectDetail; p
     const epic = available.find((e) => e.id === epicId);
     if (!epic) return;
     const ok = await run(() => linkProjectEpic({ projectId: detail.id, epicId: epic.id }), {
-      ok: `Đã thêm “${epic.title}” vào dự án`,
-      fail: "Không thêm được epic",
+      ok: t("daThemVaoDuAn", { title: epic.title }),
+      fail: t("khongThemDuocEpic"),
     });
     if (ok) close();
   };
@@ -195,7 +199,7 @@ export function GroupAdd({ detail, primary = false }: { detail: ProjectDetail; p
   return (
     <form
       data-group-add
-      aria-label="Thêm epic"
+      aria-label={t("themEpic")}
       className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
       onSubmit={(e) => {
         e.preventDefault();
@@ -224,25 +228,25 @@ export function GroupAdd({ detail, primary = false }: { detail: ProjectDetail; p
         />
       ) : (
         <div className="space-y-1.5 sm:max-w-md">
-          <span className={SUB_LABEL}>Epic có sẵn trong space</span>
+          <span className={SUB_LABEL}>{t("epicCoSanTrongSpace")}</span>
           <CustomSelect
             size="sm"
-            aria-label="Chọn epic có sẵn"
-            placeholder="Chọn epic…"
+            aria-label={t("chonEpicCoSan")}
+            placeholder={t("chonEpic")}
             value={epicId}
             onChange={setEpicId}
             menuMinWidth={320}
             options={available.map(epicOption)}
           />
-          <p className="text-[12px] text-slate-500">Epic và các việc bên trong được đưa vào dự án, vẫn giữ nguyên ở Backlog và Timeline.</p>
+          <p className="text-[12px] text-slate-500">{t("epicVaCacViecBen")}</p>
         </div>
       )}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={close} disabled={busy} className={cn(SECONDARY_BUTTON, "h-8 px-3")}>
-          Huỷ
+          {t("huy")}
         </button>
         <button type="submit" disabled={!canSubmit} className={cn(SUBMIT_BUTTON, "h-8 px-3.5")}>
-          {busy ? "Đang thêm…" : mode === "new" ? "Tạo epic" : "Thêm vào dự án"}
+          {busy ? t("dangThem") : mode === "new" ? t("taoEpic") : t("themVaoDuAn")}
         </button>
       </div>
     </form>

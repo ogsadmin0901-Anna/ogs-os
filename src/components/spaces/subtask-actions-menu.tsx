@@ -8,6 +8,8 @@ import { deleteSubItem } from "@/actions/work-items";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
 import { MENU_ITEM_CLASS, MenuPopover, stopReactBubble } from "@/components/spaces/work-item-actions-menu";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 /*
  * Xoá subtask kiểu Jira: nút "•••" trên dòng bảng Subtasks (+ chuột phải) và ở đầu panel subtask.
@@ -24,8 +26,8 @@ export interface SubtaskDeleteTarget {
 
 interface Point { x: number; y: number }
 
-const DELETE_DESCRIPTION = "Subtask sẽ bị xoá vĩnh viễn cùng bình luận. Không thể hoàn tác.";
-const DELETE_FALLBACK_ERROR = "Không xoá được subtask, vui lòng thử lại";
+const DELETE_DESCRIPTION = (t: Translate) => (t("subtaskSeBiXoaVinh"));
+const DELETE_FALLBACK_ERROR = (t: Translate) => (t("khongXoaDuocSubtaskVui"));
 const ROW_TRIGGER_CLASS = "flex h-6 w-6 items-center justify-center rounded text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 aria-expanded:bg-slate-200/70 aria-expanded:text-slate-800";
 const HEADER_TRIGGER_CLASS = "inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 aria-expanded:bg-slate-100 aria-expanded:text-slate-800";
 
@@ -43,6 +45,7 @@ function targetLabel(target: SubtaskDeleteTarget): string {
  * Lỗi: toast câu của server, hộp vẫn mở (thử lại / Huỷ), không gọi onDeleted.
  */
 export function useSubtaskDeleteDialog(onDeleted: (target: SubtaskDeleteTarget) => void) {
+  const t = useTranslations("components.spaces.subtaskActionsMenu");
   const router = useRouter();
   const [target, setTarget] = useState<SubtaskDeleteTarget | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,12 +59,12 @@ export function useSubtaskDeleteDialog(onDeleted: (target: SubtaskDeleteTarget) 
     setBusy(true);
     try {
       await deleteSubItem(target.id);
-      toast.success(`Đã xoá ${targetLabel(target)}`);
+      toast.success(t("daXoa", { value: targetLabel(target) }));
       setTarget(null);
       onDeleted(target);
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, DELETE_FALLBACK_ERROR));
+      toast.error(actionErrorMessage(err, DELETE_FALLBACK_ERROR(t)));
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -73,12 +76,12 @@ export function useSubtaskDeleteDialog(onDeleted: (target: SubtaskDeleteTarget) 
     <span className="contents" onClick={stopReactBubble} onContextMenu={stopReactBubble}>
       <ConfirmDialog
         open={!!target}
-        title={target ? `Xoá ${targetLabel(target)}?` : ""}
-        description={DELETE_DESCRIPTION}
-        confirmLabel="Xoá"
-        cancelLabel="Huỷ"
+        title={target ? t("xoa", { value: targetLabel(target) }) : ""}
+        description={DELETE_DESCRIPTION(t)}
+        confirmLabel={t("xoa2")}
+        cancelLabel={t("huy")}
         busy={busy}
-        busyLabel="Đang xoá…"
+        busyLabel={t("dangXoa")}
         variant="danger"
         onConfirm={confirm}
         onCancel={cancel}
@@ -102,6 +105,7 @@ interface SubtaskActionsMenuProps {
 }
 
 export function SubtaskActionsMenu({ variant, label, onDelete, copyLinkPath, contextPoint = null, onContextClose }: SubtaskActionsMenuProps) {
+  const t = useTranslations("components.spaces.subtaskActionsMenu");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [buttonOpen, setButtonOpen] = useState(false);
   const open = buttonOpen || !!contextPoint;
@@ -117,9 +121,9 @@ export function SubtaskActionsMenu({ variant, label, onDelete, copyLinkPath, con
     close(false);
     try {
       await navigator.clipboard.writeText(`${window.location.origin}${path}`);
-      toast.success("Đã sao chép liên kết");
+      toast.success(t("daSaoChepLienKet"));
     } catch {
-      toast.error("Không sao chép được liên kết");
+      toast.error(t("khongSaoChepDuocLien"));
     }
   }
 
@@ -148,8 +152,8 @@ export function SubtaskActionsMenu({ variant, label, onDelete, copyLinkPath, con
                 className={`${MENU_ITEM_CLASS} text-[13px] text-slate-700 hover:bg-slate-50 focus-visible:bg-slate-50`}>
                 <Link2 size={14} strokeWidth={2} className="shrink-0 text-slate-400" />
                 <span className="min-w-0 flex-1">
-                  <span className="block">Sao chép liên kết</span>
-                  <span className="block text-[11px] text-slate-400">Trang work item cha</span>
+                  <span className="block">{t("saoChepLienKet")}</span>
+                  <span className="block text-[11px] text-slate-400">{t("trangWorkItemCha")}</span>
                 </span>
               </button>
               {onDelete && <div role="separator" className="my-1 h-px bg-slate-100" />}
@@ -159,7 +163,7 @@ export function SubtaskActionsMenu({ variant, label, onDelete, copyLinkPath, con
             <button type="button" role="menuitem" data-menu-item onClick={() => { close(false); onDelete(); }}
               className={`${MENU_ITEM_CLASS} text-[13px] font-medium text-red-600 hover:bg-red-50 focus-visible:bg-red-50`}>
               <Trash2 size={14} strokeWidth={2} className="shrink-0" />
-              {variant === "row" ? "Xoá subtask" : "Xoá"}
+              {variant === "row" ? t("xoaSubtask") : t("xoa2")}
             </button>
           )}
         </MenuPopover>

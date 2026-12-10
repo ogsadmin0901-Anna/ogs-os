@@ -13,9 +13,9 @@ import { Input } from "@/components/ui/input";
 import { CustomSelect } from "@/components/custom-select";
 import { personOption } from "@/components/ui/person-option";
 import { actionErrorMessage } from "@/lib/action-error";
-import { AssigneeWithManager } from "@/components/spaces/assignee-with-manager";
-import { assigneePairTitle } from "@/lib/assignee-manager-badge";
-import { STATUS_ACCENT, STATUS_LABEL, WORK_ITEM_STATUSES, type WorkStatus } from "@/lib/work-item-status";
+import { AssigneeWithManager, useAssigneePairTitle } from "@/components/spaces/assignee-with-manager";
+import { STATUS_ACCENT, WORK_ITEM_STATUSES, type WorkStatus } from "@/lib/work-item-status";
+import { useTranslations } from "next-intl";
 import { legacyCode, matchesWorkItemQuery } from "@/lib/work-item-task-code";
 import { TaskCode } from "@/components/spaces/task-fields/task-code";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
@@ -44,10 +44,10 @@ interface Story {
 interface Member { id: string; name: string; role: string; avatarUrl?: string | null }
 
 // 6 cột theo thứ tự trạng thái (OGS-35): Cần làm · Đang làm · Chờ duyệt · Xong · Bị chặn · Hủy (cuối).
+// Tên cột lấy theo ngôn ngữ người xem (common.workStatus) lúc vẽ, không viết ở đây (OGS-73).
 const COLUMN_ICON: Record<WorkStatus, string> = { TODO: "circle", IN_PROGRESS: "clock", IN_REVIEW: "review", DONE: "check", BLOCKED: "blocked", CANCELLED: "cancel" };
 const COLUMNS = WORK_ITEM_STATUSES.map((status) => ({
   status: status as string,
-  label: STATUS_LABEL[status],
   ...STATUS_ACCENT[status],
   icon: COLUMN_ICON[status],
   wipLimit: status === "IN_PROGRESS" ? 6 : 0,
@@ -76,6 +76,12 @@ function StatusIcon({ type, size = 12 }: { type: string; size?: number }) {
 export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceKey }: {
   workItems: Story[]; members: Member[]; spaceId: string; spaceKey: string;
 }) {
+  const tr = useTranslations("components.spaces.spaceBoard");
+  const tlWorkStatus = useTranslations("common.workStatus");
+  const tlPriority = useTranslations("common.priority");
+  const assigneePairTitle = useAssigneePairTitle();
+  const colLabel = (status: string) => tlWorkStatus(status);
+  const priorityLabel = (p: string) => (["CRITICAL", "HIGH", "MEDIUM", "LOW"].includes(p) ? tlPriority(p) : p);
   const router = useRouter();
   const [stories, setStories] = useState(initialStories);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -178,12 +184,12 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
     setDropping(targetStatus); setUpdating(true);
     try {
       await updateWorkItem(id, blockedReason ? { status: targetStatus, blockedReason } : { status: targetStatus });
-      toast.success(`Đã chuyển sang “${COLUMNS.find((c) => c.status === targetStatus)?.label}”`); router.refresh();
+      toast.success(tr("movedTo", { status: tlWorkStatus(targetStatus) })); router.refresh();
     }
     // Máy chủ chặn (thiếu PIC / lý do / minh chứng) → thẻ về cột cũ + báo lỗi tiếng Việt.
-    catch (err) { setStories(prev); toast.error(actionErrorMessage(err, "Không chuyển được trạng thái")); }
+    catch (err) { setStories(prev); toast.error(actionErrorMessage(err, tr("moveFailed"))); }
     finally { setTimeout(() => setDropping(null), 400); setUpdating(false); }
-  }, [stories, router]);
+  }, [stories, router, tr, tlWorkStatus]);
 
   const handleDrop = useCallback(async (targetStatus: string) => {
     const id = draggingIdRef.current; if (!id) return;
@@ -200,8 +206,8 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
     setCreating(true);
     try {
       await createWorkItem({ title: quickCreateTitle.trim(), status: status as WorkStatus, spaceId, priority: "MEDIUM" });
-      setQuickCreateTitle(""); setQuickCreateCol(null); toast.success("Created"); router.refresh();
-    } catch (err) { toast.error(actionErrorMessage(err, "Failed")); }
+      setQuickCreateTitle(""); setQuickCreateCol(null); toast.success(tr("created")); router.refresh();
+    } catch (err) { toast.error(actionErrorMessage(err, tr("createFailed"))); }
     finally { setCreating(false); }
   }
 
@@ -218,21 +224,21 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" className="absolute left-2.5 top-1/2 -translate-y-1/2">
             <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
           </svg>
-          <Input placeholder="Search tasks..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-8 text-[12px] border-slate-200 bg-slate-50/50 focus:bg-white" />
+          <Input placeholder={tr("searchTasks")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-8 text-[12px] border-slate-200 bg-slate-50/50 focus:bg-white" />
         </div>
         <div className="w-full sm:w-[140px]">
-          <CustomSelect value={filterAssignee} onChange={setFilterAssignee} options={[{ value: "all", label: "All Assignees" }, ...members.map((m) => personOption(m))]} />
+          <CustomSelect value={filterAssignee} onChange={setFilterAssignee} options={[{ value: "all", label: tr("allAssignees") }, ...members.map((m) => personOption(m))]} />
         </div>
         <div className="w-full sm:w-[120px]">
-          <CustomSelect value={filterPriority} onChange={setFilterPriority} options={[{ value: "all", label: "All Priority" }, { value: "HIGH", label: "High" }, { value: "MEDIUM", label: "Medium" }, { value: "LOW", label: "Low" }]} />
+          <CustomSelect value={filterPriority} onChange={setFilterPriority} options={[{ value: "all", label: tr("allPriorities") }, { value: "HIGH", label: tlPriority("HIGH") }, { value: "MEDIUM", label: tlPriority("MEDIUM") }, { value: "LOW", label: tlPriority("LOW") }]} />
         </div>
         {(search || filterAssignee !== "all" || filterPriority !== "all") && (
-          <button onClick={() => { setSearch(""); setFilterAssignee("all"); setFilterPriority("all"); }} className="text-[11px] font-medium text-blue-600 hover:underline">Clear</button>
+          <button onClick={() => { setSearch(""); setFilterAssignee("all"); setFilterPriority("all"); }} className="text-[11px] font-medium text-blue-600 hover:underline">{tr("clearFilters")}</button>
         )}
         <button onClick={() => setSwimlane(swimlane === "none" ? "assignee" : "none")}
           className={`ml-auto flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${swimlane === "assignee" ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
-          Swimlanes
+          {tr("swimlanes")}
         </button>
       </div>
 
@@ -245,7 +251,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
             {COLUMNS.map((col) => (
               <div key={col.status} className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-100">
                 <span className="flex h-5 w-5 items-center justify-center rounded-md" style={{ background: tint(col.accent, 9), color: col.accent }}><StatusIcon type={col.icon} size={11} /></span>
-                <span className="text-[12px] font-semibold text-slate-700">{col.label}</span>
+                <span className="text-[12px] font-semibold text-slate-700">{colLabel(col.status)}</span>
                 <span className="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-bold" style={{ background: tint(col.accent, 8), color: col.accent }}>{byStatus.get(col.status)?.length ?? 0}</span>
               </div>
             ))}
@@ -257,7 +263,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
             const personOf = (aid: string) => members.find((m) => m.id === aid) ?? filtered.find((s) => s.assignee?.id === aid)?.assignee;
             const lanes = assigneeIds.map((aid) => ({
               id: aid,
-              name: aid === "unassigned" ? "Unassigned" : (personOf(aid)?.name ?? "Unknown"),
+              name: aid === "unassigned" ? tr("unassigned") : (personOf(aid)?.name ?? tr("unknownPerson")),
               avatarUrl: personOf(aid)?.avatarUrl ?? null,
               workItems: filtered.filter((s) => (s.assignee?.id ?? "unassigned") === aid),
             }));
@@ -269,7 +275,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
                       className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-slate-200 to-slate-300 text-[10px] font-bold text-slate-700 shadow-sm" />
                     <span className={`text-[13px] font-semibold text-slate-800 ${lane.id === "unassigned" ? "" : "group-hover/user:underline"}`}>{lane.name}</span>
                   </UserCardTrigger>
-                  <span className="inline-flex rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">{lane.workItems.length} tasks</span>
+                  <span className="inline-flex rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">{tr("tasksN", { count: lane.workItems.length })}</span>
                 </div>
                 <div className={`${BOARD_GRID.replace("gap-3", "gap-px")} bg-slate-100`}>
                   {COLUMNS.map((col) => {
@@ -288,7 +294,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
                                 <div className="flex items-center gap-1 mb-0.5">
                                   <TaskCode taskCode={story.taskCode} legacy={key} className="text-[9px] text-slate-400 font-mono" />
                                   <RiskFlagBadge item={story} />
-                                  <span className={`ml-auto inline-flex rounded-full border px-1.5 py-[1px] text-[9px] font-semibold ${PRIORITY_BADGE[story.priority] ?? ""}`}>{story.priority[0]}</span>
+                                  <span className={`ml-auto inline-flex rounded-full border px-1.5 py-[1px] text-[9px] font-semibold ${PRIORITY_BADGE[story.priority] ?? ""}`}>{priorityLabel(story.priority)[0]}</span>
                                 </div>
                                 <p className="text-[11px] font-medium text-slate-700 line-clamp-2">{story.title}</p>
                               </div>
@@ -326,7 +332,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
               {/* Header */}
               <div className="flex items-center gap-2 px-3 py-2.5 border-b border-slate-200/50">
                 <span className="flex h-5 w-5 items-center justify-center rounded-md" style={{ background: tint(col.accent, 9), color: col.accent }}><StatusIcon type={col.icon} size={11} /></span>
-                <span className="text-[12px] font-semibold text-slate-700">{col.label}</span>
+                <span className="text-[12px] font-semibold text-slate-700">{colLabel(col.status)}</span>
                 <span className={`ml-auto flex h-[20px] min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-bold transition-all duration-300 ${overWip ? "bg-red-100 text-red-600" : atWip ? "bg-amber-100 text-amber-600" : ""}`}
                   style={!overWip && !atWip ? { background: colStories.length > 0 ? tint(col.accent, 8) : "#f1f5f9", color: colStories.length > 0 ? col.accent : "#94a3b8" } : {}}>
                   {colStories.length}{col.wipLimit > 0 ? ` / ${col.wipLimit}` : ""}
@@ -355,7 +361,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
                             <div className="mb-1.5 flex items-center gap-1.5">
                               <TaskCode taskCode={story.taskCode} legacy={key} className="text-[10px] font-semibold text-slate-400" />
                               <RiskFlagBadge item={story} />
-                              <span className={`ml-auto inline-flex rounded-full border px-2 py-[2px] text-[10px] font-semibold ${PRIORITY_BADGE[story.priority] ?? "bg-slate-100 text-slate-500"}`}>{story.priority}</span>
+                              <span className={`ml-auto inline-flex rounded-full border px-2 py-[2px] text-[10px] font-semibold ${PRIORITY_BADGE[story.priority] ?? "bg-slate-100 text-slate-500"}`}>{priorityLabel(story.priority)}</span>
                             </div>
                             <p className="mb-2 line-clamp-2 text-[12px] font-medium leading-[1.4] text-slate-800">{story.title}</p>
                           </div>
@@ -387,28 +393,28 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
                     style={{ borderColor: isOver ? col.accent : tint(col.accent, 19), background: isOver ? tint(col.accent, 3) : "transparent", minHeight: isOver ? "56px" : "44px" }}>
                     <div className="flex items-center gap-1.5" style={{ color: isOver ? col.accent : tint(col.accent, 50) }}>
                       <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-                      <span className="text-[11px] font-semibold">{isOver ? `Thả vào “${col.label}”` : `Chuyển sang “${col.label}”`}</span>
+                      <span className="text-[11px] font-semibold">{isOver ? tr("dropInto", { status: colLabel(col.status) }) : tr("moveToStatus", { status: colLabel(col.status) })}</span>
                     </div>
                   </div>
                 )}
 
                 {colStories.length === 0 && !isDragging && (
                   <div className="flex h-[60px] items-center justify-center rounded-lg border border-dashed border-slate-200/60">
-                    <span className="text-[11px] text-slate-300">Chưa có việc</span>
+                    <span className="text-[11px] text-slate-300">{tr("noTasks")}</span>
                   </div>
                 )}
 
                 {/* Quick create */}
                 {quickCreateCol === col.status ? (
                   <form onSubmit={(e) => { e.preventDefault(); handleQuickCreate(col.status); }} className="mt-1.5">
-                    <Input autoFocus placeholder="Task title + Enter" value={quickCreateTitle} onChange={(e) => setQuickCreateTitle(e.target.value)}
+                    <Input autoFocus placeholder={tr("quickCreatePlaceholder")} value={quickCreateTitle} onChange={(e) => setQuickCreateTitle(e.target.value)}
                       onBlur={() => { if (!quickCreateTitle.trim()) setQuickCreateCol(null); }} disabled={creating} className="h-8 text-[12px] border-slate-300 bg-white shadow-sm focus:border-blue-400 focus:ring-blue-200" />
                   </form>
                 ) : (
                   <button onClick={() => { setQuickCreateCol(col.status); setQuickCreateTitle(""); }}
                     className="mt-1.5 flex w-full items-center gap-1.5 rounded-lg border border-dashed border-slate-200 px-3 py-2 text-[11px] font-medium text-slate-400 transition-all hover:border-slate-300 hover:bg-white hover:text-slate-600 hover:shadow-sm">
                     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-                    Create
+                    {tr("create")}
                   </button>
                 )}
               </div>
@@ -426,7 +432,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
             <div className="px-3 py-2.5 pl-4">
               <div className="mb-1.5 flex items-center gap-1.5">
                 <TaskCode taskCode={draggingStory.taskCode} legacy={taskKey(draggingStory)} className="text-[10px] font-semibold text-slate-400" />
-                <span className={`ml-auto inline-flex rounded-full border px-1.5 py-[1px] text-[9px] font-semibold ${PRIORITY_BADGE[draggingStory.priority] ?? ""}`}>{draggingStory.priority}</span>
+                <span className={`ml-auto inline-flex rounded-full border px-1.5 py-[1px] text-[9px] font-semibold ${PRIORITY_BADGE[draggingStory.priority] ?? ""}`}>{priorityLabel(draggingStory.priority)}</span>
               </div>
               <p className="line-clamp-2 text-[12px] font-medium leading-[1.4] text-slate-800">{draggingStory.title}</p>
             </div>

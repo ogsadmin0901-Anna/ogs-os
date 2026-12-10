@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { BLOCKED_REASON_MAX } from "@/lib/work-item-status-model";
+import { useTranslations } from "next-intl";
 
 /**
  * Chọn "Bị chặn" (OGS-35) → hỏi lý do (bắt buộc) trước khi lưu. Lý do trống → nút Lưu khoá; máy chủ vẫn kiểm.
@@ -22,6 +23,7 @@ export function BlockedReasonDialog({ open, initialReason = "", busy = false, on
 }
 
 function DialogBody({ initialReason, busy, onConfirm, onCancel }: { initialReason: string; busy: boolean; onConfirm: (reason: string) => void; onCancel: () => void }) {
+  const t = useTranslations("components.spaces.taskFields.blockedReasonDialog");
   const [reason, setReason] = useState(initialReason);
   const titleId = useId();
   const inputId = useId();
@@ -44,18 +46,18 @@ function DialogBody({ initialReason, busy, onConfirm, onCancel }: { initialReaso
       <div className="absolute inset-0 bg-black/30 backdrop-blur-[1px]" onClick={busy ? undefined : onCancel} />
       <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId}
         className="relative w-[min(92vw,420px)] rounded-xl border border-slate-200 bg-white p-5 shadow-2xl">
-        <h3 id={titleId} className="text-[15px] font-semibold text-slate-900">Chuyển sang “Bị chặn”</h3>
+        <h3 id={titleId} className="text-[15px] font-semibold text-slate-900">{t("chuyenSangBiChan")}</h3>
         <label htmlFor={inputId} className="mt-3 block text-[12px] font-medium text-slate-600">
-          Lý do bị chặn <span className="text-red-500">*</span>
+          {t("lyDoBiChan")} <span className="text-red-500">*</span>
         </label>
         <textarea id={inputId} ref={inputRef} value={reason} maxLength={BLOCKED_REASON_MAX} rows={3}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="Vd: Chờ khách gửi file thiết kế"
+          placeholder={t("vdChoKhachGuiFile")}
           className="mt-1 w-full resize-y rounded-md border border-slate-200 px-3 py-2 text-[13px] focus:outline-none focus:ring-1 focus:ring-blue-400" />
-        {!trimmed && <p className="mt-1 text-[11px] text-slate-500">Bắt buộc nhập lý do.</p>}
+        {!trimmed && <p className="mt-1 text-[11px] text-slate-500">{t("batBuocNhapLyDo")}</p>}
         <div className="mt-4 flex items-center justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>Hủy</Button>
-          <Button size="sm" disabled={busy || !trimmed} onClick={() => onConfirm(trimmed)}>{busy ? "Đang lưu…" : "Lưu"}</Button>
+          <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>{t("huy")}</Button>
+          <Button size="sm" disabled={busy || !trimmed} onClick={() => onConfirm(trimmed)}>{busy ? t("dangLuu") : t("luu")}</Button>
         </div>
       </div>
     </div>

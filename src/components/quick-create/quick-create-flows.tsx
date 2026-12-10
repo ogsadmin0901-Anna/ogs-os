@@ -26,6 +26,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { customerHref, dealHref } from "@/lib/search/global-search-model";
 import { preferredSpaceId, type QuickCreateMenu, type QuickCreateSpaceRef } from "@/lib/quick-create/quick-create-menu-model";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 type Loadable<T> = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; value: T };
 
@@ -53,6 +54,7 @@ function useLoad<T>(key: string | null, load: () => Promise<T>, fallbackError: s
 
 /** Hộp chờ / lỗi trong lúc nạp dữ liệu form. */
 function StatusDialog({ title, state, onClose }: { title: string; state: { status: "loading" } | { status: "error"; message: string }; onClose: () => void }) {
+  const tr = useTranslations("components.quickCreate.quickCreateFlows");
   return (
     <GoalModal
       open
@@ -62,14 +64,14 @@ function StatusDialog({ title, state, onClose }: { title: string; state: { statu
         <>
           <div className="flex-1" />
           <button type="button" className={BTN_SECONDARY} onClick={onClose}>
-            Đóng
+            {tr("dong")}
           </button>
         </>
       }
     >
       {state.status === "loading" ? (
         <p role="status" className="flex items-center gap-2 py-4 text-[13px] text-slate-500">
-          <LoaderCircle size={14} className="animate-spin" aria-hidden /> Đang tải…
+          <LoaderCircle size={14} className="animate-spin" aria-hidden /> {tr("dangTai")}
         </p>
       ) : (
         <p role="alert" className="py-4 text-[13px] text-red-700">
@@ -82,30 +84,31 @@ function StatusDialog({ title, state, onClose }: { title: string; state: { statu
 
 /** Chọn space CRM (khi người dùng ở nhiều space CRM và không đứng trong space nào trong số đó). */
 function SpacePickerDialog({ title, spaces, onPick, onClose }: { title: string; spaces: QuickCreateSpaceRef[]; onPick: (spaceId: string) => void; onClose: () => void }) {
+  const tr = useTranslations("components.quickCreate.quickCreateFlows");
   const labelId = useId();
   return (
     <GoalModal
       open
       title={title}
-      subtitle="Chọn space CRM để lưu"
+      subtitle={tr("chonSpaceCRMDeLuu")}
       onClose={onClose}
       footer={
         <>
           <div className="flex-1" />
           <button type="button" className={BTN_SECONDARY} onClick={onClose}>
-            Huỷ
+            {tr("huy")}
           </button>
         </>
       }
     >
-      <ModalField label="Space" labelId={labelId} required>
+      <ModalField label={tr("space")} labelId={labelId} required>
         <CustomSelect
           value=""
           onChange={(v) => v && onPick(v)}
           options={spaces.map((s) => ({ value: s.id, label: s.name }))}
-          placeholder="Chọn space"
+          placeholder={tr("chonSpace")}
           aria-labelledby={labelId}
-          emptyText="Không có space nào khớp"
+          emptyText={tr("khongCoSpaceNaoKhop")}
         />
       </ModalField>
     </GoalModal>
@@ -115,10 +118,11 @@ function SpacePickerDialog({ title, spaces, onPick, onClose }: { title: string; 
 // ---------- Khách ----------
 
 export function QuickCreateCustomerFlow({ spaces, currentSpaceId, onClose }: { spaces: QuickCreateSpaceRef[]; currentSpaceId: string | null; onClose: () => void }) {
+  const tr = useTranslations("components.quickCreate.quickCreateFlows");
   const router = useRouter();
   const [spaceId, setSpaceId] = useState<string | null>(() => preferredSpaceId(spaces, currentSpaceId));
-  const form = useLoad(spaceId, () => getQuickCreateCustomerForm(spaceId ?? ""), "Không mở được form thêm khách — thử lại");
-  const title = "Thêm khách hàng";
+  const form = useLoad(spaceId, () => getQuickCreateCustomerForm(spaceId ?? ""), tr("khongMoDuocFormThem"));
+  const title = tr("themKhachHang");
 
   if (!spaceId) return <SpacePickerDialog title={title} spaces={spaces} onPick={setSpaceId} onClose={onClose} />;
   if (!form || form.status !== "ready") return <StatusDialog title={title} state={form ?? { status: "loading" }} onClose={onClose} />;
@@ -152,6 +156,7 @@ function CustomerPickerDialog({
   onPick: (picked: { spaceId: string; customerId: string }) => void;
   onClose: () => void;
 }) {
+  const tr = useTranslations("components.quickCreate.quickCreateFlows");
   const spaceLabelId = useId();
   const searchId = useId();
   const [spaceId, setSpaceId] = useState(() => preferredSpaceId(spaces, currentSpaceId) ?? "");
@@ -164,38 +169,38 @@ function CustomerPickerDialog({
   const results = useLoad<QuickCreateCustomerOption[]>(
     spaceId ? `${spaceId}:${debounced}` : null,
     () => searchQuickCreateCustomers(spaceId, debounced),
-    "Không tải được danh sách khách — thử lại",
+    tr("khongTaiDuocDanhSach"),
   );
 
   return (
     <GoalModal
       open
-      title="Thêm deal"
-      subtitle="Chọn khách hàng của deal"
+      title={tr("themDeal")}
+      subtitle={tr("chonKhachHangCuaDeal")}
       onClose={onClose}
       footer={
         <>
           <div className="flex-1" />
           <button type="button" className={BTN_SECONDARY} onClick={onClose}>
-            Huỷ
+            {tr("huy")}
           </button>
         </>
       }
     >
       <div className="space-y-3">
         {spaces.length > 1 && (
-          <ModalField label="Space" labelId={spaceLabelId} required>
+          <ModalField label={tr("space")} labelId={spaceLabelId} required>
             <CustomSelect
               value={spaceId}
               onChange={setSpaceId}
               options={spaces.map((s) => ({ value: s.id, label: s.name }))}
-              placeholder="Chọn space"
+              placeholder={tr("chonSpace")}
               aria-labelledby={spaceLabelId}
-              emptyText="Không có space nào khớp"
+              emptyText={tr("khongCoSpaceNaoKhop")}
             />
           </ModalField>
         )}
-        <ModalField label="Khách hàng" htmlFor={searchId} required>
+        <ModalField label={tr("khachHang")} htmlFor={searchId} required>
           <div className="relative">
             <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden />
             <input
@@ -205,7 +210,7 @@ function CustomerPickerDialog({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               disabled={!spaceId}
-              placeholder={spaceId ? "Tìm theo tên hoặc mã khách" : "Chọn space trước"}
+              placeholder={spaceId ? tr("timTheoTenMaKhach") : tr("chonSpaceTruoc")}
               className={cn(MODAL_INPUT, "pl-8")}
               autoComplete="off"
             />
@@ -215,14 +220,14 @@ function CustomerPickerDialog({
           <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-200" aria-live="polite">
             {results.status === "loading" ? (
               <p role="status" className="flex items-center gap-2 px-3 py-3 text-[13px] text-slate-500">
-                <LoaderCircle size={14} className="animate-spin" aria-hidden /> Đang tìm…
+                <LoaderCircle size={14} className="animate-spin" aria-hidden /> {tr("dangTim")}
               </p>
             ) : results.status === "error" ? (
               <p role="alert" className="px-3 py-3 text-[13px] text-red-700">
                 {results.message}
               </p>
             ) : results.value.length === 0 ? (
-              <p className="px-3 py-3 text-[13px] text-slate-500">Không có khách nào khớp</p>
+              <p className="px-3 py-3 text-[13px] text-slate-500">{tr("khongCoKhachNaoKhop")}</p>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {results.value.map((c) => (
@@ -258,6 +263,7 @@ export function QuickCreateDealFlow({
   customer: QuickCreateMenu["customer"];
   onClose: () => void;
 }) {
+  const tr = useTranslations("components.quickCreate.quickCreateFlows");
   const router = useRouter();
   const [picked, setPicked] = useState<{ spaceId: string; customerId: string } | null>(() =>
     customer?.canDeal ? { spaceId: customer.spaceId, customerId: customer.id } : null,
@@ -265,11 +271,11 @@ export function QuickCreateDealFlow({
   const form = useLoad(
     picked ? `${picked.spaceId}:${picked.customerId}` : null,
     () => getQuickCreateDealForm(picked?.spaceId ?? "", picked?.customerId ?? ""),
-    "Không mở được form thêm deal — thử lại",
+    tr("khongMoDuocFormThem2"),
   );
 
   if (!picked) return <CustomerPickerDialog spaces={spaces} currentSpaceId={currentSpaceId} onPick={setPicked} onClose={onClose} />;
-  if (!form || form.status !== "ready") return <StatusDialog title="Thêm deal" state={form ?? { status: "loading" }} onClose={onClose} />;
+  if (!form || form.status !== "ready") return <StatusDialog title={tr("themDeal")} state={form ?? { status: "loading" }} onClose={onClose} />;
   return (
     <DealFormDialog
       spaceId={picked.spaceId}
@@ -299,13 +305,14 @@ export function QuickCreateCustomerTaskFlow({
   onClose: () => void;
   onCreated: (created: QuickCreateResult) => void;
 }) {
+  const tr = useTranslations("components.quickCreate.quickCreateFlows");
   const router = useRouter();
   const projects = useLoad<CustomerWorkProject[]>(
     `${customer.spaceId}:${customer.id}`,
     () => getCustomerWork(customer.spaceId, customer.id).then((w) => w.projects),
-    "Không mở được form tạo task — thử lại",
+    tr("khongMoDuocFormTao"),
   );
-  if (!projects || projects.status !== "ready") return <StatusDialog title="Tạo task" state={projects ?? { status: "loading" }} onClose={onClose} />;
+  if (!projects || projects.status !== "ready") return <StatusDialog title={tr("taoTask")} state={projects ?? { status: "loading" }} onClose={onClose} />;
   return (
     <CreateCustomerTaskDialog
       spaceId={customer.spaceId}

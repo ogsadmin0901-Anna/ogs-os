@@ -11,6 +11,7 @@ import { useDebouncedValue } from "./calendar-hooks";
 import { INPUT_CLASS } from "./calendar-modal";
 import { groupCalendarTasks, parentLabel, selectableTasks, type CalendarTaskParent } from "./calendar-task-groups";
 import { CalendarItemIcon } from "./calendar-type-icon";
+import { useTranslations } from "next-intl";
 
 // Ô "Công việc liên quan" của form khối thời gian: combobox tìm việc (debounce), danh sách gợi ý
 // portal ra document.body (fixed, z-[9999] như CustomSelect). CHỈ việc chưa xong của tuần chứa ngày sự kiện (như tab Công
@@ -70,6 +71,7 @@ interface PopoverPosition {
 }
 
 function useTaskSearch(open: boolean, query: string, person: string, day: Ymd) {
+  const t = useTranslations("components.spaces.calendar.taskPicker");
   const [results, setResults] = useState<CalendarTask[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +90,7 @@ function useTaskSearch(open: boolean, query: string, person: string, day: Ymd) {
       .catch((err: unknown) => {
         if (cancelled) return;
         setResults([]);
-        setError(errorMessage(err, "Không tìm được công việc"));
+        setError(errorMessage(err, t("khongTimDuocCongViec")));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -96,7 +98,7 @@ function useTaskSearch(open: boolean, query: string, person: string, day: Ymd) {
     return () => {
       cancelled = true;
     };
-  }, [open, query, person, day]);
+  }, [open, query, person, day, t]);
   return { results, loading, error };
 }
 
@@ -133,6 +135,7 @@ function TaskOption({
 }
 
 function SelectedTask({ labelId, task, onClear }: { labelId: string; task: LinkedTask; onClear: () => void }) {
+  const t = useTranslations("components.spaces.calendar.taskPicker");
   return (
     <div
       role="group"
@@ -145,7 +148,7 @@ function SelectedTask({ labelId, task, onClear }: { labelId: string; task: Linke
       <button
         type="button"
         onClick={onClear}
-        aria-label={`Bỏ liên kết công việc ${task.key ?? task.title}`}
+        aria-label={t("boLienKetCongViec", { value: task.key ?? task.title })}
         className="rounded p-1 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
       >
         <X size={14} aria-hidden />
@@ -155,6 +158,7 @@ function SelectedTask({ labelId, task, onClear }: { labelId: string; task: Linke
 }
 
 export function TaskPicker({ inputId, labelId, person, day, value, onChange }: TaskPickerProps) {
+  const t = useTranslations("components.spaces.calendar.taskPicker");
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -243,7 +247,7 @@ export function TaskPicker({ inputId, labelId, person, day, value, onChange }: T
           aria-activedescendant={showList && results[activeIndex] ? optionId(activeIndex) : undefined}
           autoComplete="off"
           value={query}
-          placeholder="Tìm việc tuần này (mã hoặc tên)…"
+          placeholder={t("timViecTuanNayMa")}
           onChange={(e) => {
             setQuery(e.target.value);
             setActive(0);
@@ -263,7 +267,7 @@ export function TaskPicker({ inputId, labelId, person, day, value, onChange }: T
             // Giữ focus ở ô nhập khi bấm vào danh sách (không blur → không đóng trước khi chọn).
             onMouseDown={(e) => e.preventDefault()}
           >
-            <ul id={listId} role="listbox" aria-label="Công việc gợi ý" className="max-h-72 overflow-y-auto py-1">
+            <ul id={listId} role="listbox" aria-label={t("congViecGoiY")} className="max-h-72 overflow-y-auto py-1">
               {groups.map((group) =>
                 group.kind === "task" ? (
                   <TaskOption key={group.task.id} {...optionProps(group.task)} />
@@ -272,7 +276,7 @@ export function TaskPicker({ inputId, labelId, person, day, value, onChange }: T
                     <div role="presentation" className="truncate px-3 pb-0.5 pt-2 text-[11px] font-medium text-slate-500">
                       {parentLabel(group.parent)}
                     </div>
-                    <ul role="group" aria-label={`Subtask của ${parentLabel(group.parent)}`}>
+                    <ul role="group" aria-label={t("subtaskCua", { value: parentLabel(group.parent) })}>
                       {group.subtasks.map((task) => (
                         <TaskOption key={task.id} nested {...optionProps(task)} />
                       ))}
@@ -285,12 +289,12 @@ export function TaskPicker({ inputId, labelId, person, day, value, onChange }: T
               <div className="flex items-center gap-2 border-t border-slate-100 px-3 py-2 text-[12px] text-slate-500 first:border-t-0">
                 {loading ? (
                   <>
-                    <LoaderCircle size={13} aria-hidden className="animate-spin" /> Đang tìm…
+                    <LoaderCircle size={13} aria-hidden className="animate-spin" /> {t("dangTim")}
                   </>
                 ) : error ? (
                   <span className="text-red-600">{error}</span>
                 ) : (
-                  "Tuần này không có việc phù hợp"
+                  t("tuanNayKhongCoViec")
                 )}
               </div>
             )}

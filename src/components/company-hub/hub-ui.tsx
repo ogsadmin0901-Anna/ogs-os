@@ -11,8 +11,6 @@ import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { FormField, OS_ACTION_CLASS, OS_INPUT_CLASS, StatusChip, type StatusTone } from "@/components/os/os-ui";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
-  HUB_LOCALE_COOKIE,
-  HUB_LOCALE_COOKIE_MAX_AGE,
   formatHubDate,
   formatHubDateTime,
   hubTranslator,
@@ -24,7 +22,7 @@ import { SHARING_LEVELS, canAssignSharingLevel, type SharingLevelCode } from "@/
 import { SAFE_PAGE } from "@/lib/screen-state-model";
 import { cn } from "@/lib/utils";
 
-// Mảnh giao diện dùng chung của Company Hub (OGS-34): bộ dịch VI / EN, nút ngôn ngữ, chip mức chia sẻ / cảnh báo link, nút
+// Mảnh giao diện dùng chung của Company Hub (OGS-34): bộ dịch VI / EN (ngôn ngữ chung OGS-73), chip mức chia sẻ / cảnh báo link, nút
 // Tạo bản sao / Mở xem, ô tìm (ghi ?q= → máy chủ lọc), danh sách bảng (desktop) / thẻ (mobile), hộp thoại, ô form, 4 trạng thái.
 
 // ---------- Bộ dịch ----------
@@ -43,34 +41,6 @@ export function useHubT() {
     date: (v: string | null | undefined) => formatHubDate(v, ctx.locale),
     dateTime: (v: string | null | undefined) => formatHubDateTime(v, ctx.locale),
   };
-}
-
-/** Nút VI | EN — ghi cookie `ogs_locale` (cùng cookie OGS-73) rồi tải lại dữ liệu trang. */
-export function HubLanguageSwitch() {
-  const { locale, t } = useHubT();
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const set = (next: HubLocale) => {
-    if (next === locale) return;
-    document.cookie = `${HUB_LOCALE_COOKIE}=${next}; path=/; max-age=${HUB_LOCALE_COOKIE_MAX_AGE}; samesite=lax`;
-    start(() => router.refresh());
-  };
-  return (
-    <div role="group" aria-label={t("common.language")} className={cn("inline-flex h-7 overflow-hidden rounded-md border border-[#E5EAE6] bg-white", pending && "opacity-60")}>
-      {(["vi", "en"] as const).map((l) => (
-        <button
-          key={l}
-          type="button"
-          aria-pressed={locale === l}
-          onClick={() => set(l)}
-          disabled={pending}
-          className={cn("px-2 text-[11px] font-semibold uppercase", locale === l ? "bg-[#1E3A2B] text-white" : "text-slate-600 hover:bg-slate-50")}
-        >
-          {l}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 // ---------- Chip ----------

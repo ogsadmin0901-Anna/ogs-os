@@ -7,23 +7,10 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { WorkItemIntakeDeclineDialog } from "@/components/spaces/intake/work-item-intake-decline-dialog";
 import { WorkItemIntakeAcceptDialog } from "@/components/spaces/intake/work-item-intake-accept-dialog";
 import { WorkItemDiscoveryBlock, WorkItemDiscoveryWait } from "@/components/spaces/intake/work-item-discovery-block";
-import {
-  availableIntakeActions,
-  DISCOVERY_SPACE_TYPE,
-  INTAKE_BADGE,
-  INTAKE_HINT,
-  INTAKE_LOZENGE,
-  INTAKE_NO_PERMISSION_HINT,
-  INTAKE_TRANSITIONS,
-  intakeDecisionToast,
-  isProposableTypeName,
-  isStampedDecision,
-  type IntakeAction,
-  type IntakeDecision,
-  type IntakeDecisionInfo,
-  type WorkItemIntake,
-} from "@/lib/intake";
+import { availableIntakeActions, DISCOVERY_SPACE_TYPE, INTAKE_BADGE, INTAKE_TRANSITIONS, intakeDecisionToast, isProposableTypeName, isStampedDecision, type IntakeAction, type IntakeDecision, type IntakeDecisionInfo, type WorkItemIntake } from "@/lib/intake";
 import type { IntakeDecisionInput } from "@/lib/validations/intake";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 /*
  * Discovery trên các màn có sẵn (panel work item, menu •••, dòng backlog):
@@ -40,39 +27,41 @@ const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 const WEEK_DAYS = 7;
 const MONTH_DAYS = 30;
-const DECIDE_FALLBACK = "Không cập nhật được Discovery, vui lòng thử lại";
+const DECIDE_FALLBACK = (tr: Translate) => (tr("khongCapNhatDuocDiscovery"));
 
 /** "vừa xong" · "5 phút" · "3 giờ" · "3 ngày" · "2 tuần" · "4 tháng" (đã bao lâu). */
-export function intakeAge(date: Date | string, now: number = Date.now()): string {
+export function intakeAge(tr: Translate, date: Date | string, now: number = Date.now()): string {
   const diff = Math.max(0, now - new Date(date).getTime());
-  if (diff < MINUTE_MS) return "vừa xong";
-  if (diff < HOUR_MS) return `${Math.floor(diff / MINUTE_MS)} phút`;
-  if (diff < DAY_MS) return `${Math.floor(diff / HOUR_MS)} giờ`;
+  if (diff < MINUTE_MS) return tr("vuaXong");
+  if (diff < HOUR_MS) return tr("phut", { value: Math.floor(diff / MINUTE_MS) });
+  if (diff < DAY_MS) return tr("gio", { value: Math.floor(diff / HOUR_MS) });
   const days = Math.floor(diff / DAY_MS);
-  if (days < WEEK_DAYS) return `${days} ngày`;
-  if (days < MONTH_DAYS) return `${Math.floor(days / WEEK_DAYS)} tuần`;
-  return `${Math.floor(days / MONTH_DAYS)} tháng`;
+  if (days < WEEK_DAYS) return tr("ngay", { days });
+  if (days < MONTH_DAYS) return tr("tuan", { value: Math.floor(days / WEEK_DAYS) });
+  return tr("thang", { value: Math.floor(days / MONTH_DAYS) });
 }
 
 /** Lozenge intake (cùng dạng ô trạng thái "TO DO" / "DONE"). */
 export function IntakeLozenge({ intake, className = "" }: { intake: WorkItemIntake; className?: string }) {
+  const tlIntakeHint = useTranslations("common.intake.hint");
+  const tlIntakeLozenge = useTranslations("common.intake.lozenge");
   return (
-    <span title={INTAKE_HINT[intake]}
+    <span title={tlIntakeHint(intake)}
       className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${INTAKE_BADGE[intake]} ${className}`}>
       <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
-      {INTAKE_LOZENGE[intake]}
+      {tlIntakeLozenge(intake)}
     </span>
   );
 }
 
 /** "Đưa về Discovery" cho 1 item (toast kết quả). true = thành công. */
-export async function sendWorkItemBackToDiscovery(workItemId: string, fallbackKey: string): Promise<boolean> {
+export async function sendWorkItemBackToDiscovery(tr: Translate, workItemId: string, fallbackKey: string): Promise<boolean> {
   try {
     const result = await decideIntake({ decision: "SEND_BACK", ids: [workItemId] });
     toast.success(intakeDecisionToast("SEND_BACK", result.updated[0]?.key ?? fallbackKey));
     return true;
   } catch (err) {
-    toast.error(actionErrorMessage(err, "Không đưa về Discovery được, vui lòng thử lại"));
+    toast.error(actionErrorMessage(err, tr("khongDuaVeDiscoveryDuoc")));
     return false;
   }
 }
@@ -116,6 +105,7 @@ export interface WorkItemIntakeController {
 }
 
 export function useWorkItemIntakeDecision({ workItemId, initialIntake, typeName, onChanged }: UseWorkItemIntakeOptions): WorkItemIntakeController {
+  const tr = useTranslations("components.spaces.intake.workItemIntakeBar");
   const startIntake = initialIntake ?? "ACCEPTED";
   const [intake, setIntake] = useState<WorkItemIntake>(startIntake);
   // Prop đổi (router.refresh trên trang chi tiết) = nguồn mới.
@@ -140,9 +130,9 @@ export function useWorkItemIntakeDecision({ workItemId, initialIntake, typeName,
     let alive = true;
     getIntakeDecisionInfo(workItemId)
       .then((next) => { if (alive) { setInfo(next); setLoadError(null); } })
-      .catch((err) => { if (alive) setLoadError(actionErrorMessage(err, "Không tải được trạng thái Discovery")); });
+      .catch((err) => { if (alive) setLoadError(actionErrorMessage(err, tr("khongTaiDuocTrangThai"))); });
     return () => { alive = false; };
-  }, [workItemId, shouldLoad, reloadToken]);
+  }, [workItemId, shouldLoad, reloadToken, tr]);
 
   const decide = useCallback(async (decision: IntakeDecision, note?: string, projectId?: string): Promise<boolean> => {
     if (busyRef.current) return false;
@@ -166,20 +156,20 @@ export function useWorkItemIntakeDecision({ workItemId, initialIntake, typeName,
         ? { decision, ids, note: note ?? "" }
         : decision === "ACCEPT" ? { decision, ids, note: note ?? null, projectId: projectId ?? null } : { decision, ids, note: note ?? null };
       const result = await decideIntake(input);
-      toast.success(intakeDecisionToast(decision, result.updated[0]?.key ?? prevInfo?.key ?? "mục này"));
+      toast.success(intakeDecisionToast(decision, result.updated[0]?.key ?? prevInfo?.key ?? tr("mucNay")));
       onChanged?.(next, decision);
       setReloadToken((t) => t + 1);
       return true;
     } catch (err) {
       setIntake(prevIntake);
       setInfo(prevInfo);
-      toast.error(actionErrorMessage(err, DECIDE_FALLBACK));
+      toast.error(actionErrorMessage(err, DECIDE_FALLBACK(tr)));
       return false;
     } finally {
       busyRef.current = false;
       setBusy(null);
     }
-  }, [intake, info, onChanged, typeName, workItemId]);
+  }, [info, intake, typeName, workItemId, tr, onChanged]);
 
   const applyExternal = useCallback((next: WorkItemIntake) => {
     setIntake(next);
@@ -207,12 +197,12 @@ export function useWorkItemIntakeDecision({ workItemId, initialIntake, typeName,
       setReloadToken((t) => t + 1);
       return true;
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không đổi được dự án, vui lòng thử lại"));
+      toast.error(actionErrorMessage(err, tr("khongDoiDuocDuAn")));
       return false;
     } finally {
       setSavingProject(false);
     }
-  }, [workItemId]);
+  }, [tr, workItemId]);
 
   const declineDialog = (
     <>
@@ -274,7 +264,7 @@ const EYEBROW_TONE: Record<WorkItemIntake, string> = {
 };
 
 /** Chữ trước "bởi X" của item đã xếp Tiếp theo / Để sau. */
-const PLANNED_VERB: Partial<Record<WorkItemIntake, string>> = { NEXT: "xếp Tiếp theo", LATER: "để sau" };
+const PLANNED_VERB = (tr: Translate): Partial<Record<WorkItemIntake, string>> => ({ NEXT: tr("xepTiepTheo"), LATER: tr("deSau") });
 
 function actionLabel(action: IntakeAction): string {
   return action.decision === "DECLINE" ? `${action.label}…` : action.label;
@@ -282,6 +272,10 @@ function actionLabel(action: IntakeAction): string {
 
 /** Thanh phẳng trên đầu panel cho item chưa vào Backlog: "CẦN QUYẾT ĐỊNH · đề xuất bởi X · 3 ngày" + các nút. */
 export function WorkItemIntakeBar({ ctl }: { ctl: WorkItemIntakeController }) {
+  const tlIntakeHint = useTranslations("common.intake.hint");
+  const tlIntakeLozenge = useTranslations("common.intake.lozenge");
+  const tlIntake = useTranslations("common.intake");
+  const tr = useTranslations("components.spaces.intake.workItemIntakeBar");
   const { intake, info, loadError, busy, actions } = ctl;
   // Đã Làm ngay: chỉ hiện dòng chờ ("Chờ plan dự án được duyệt" / "Dự án chưa có Agent lên plan") nếu PO chưa nhận được.
   if (intake === "ACCEPTED") return <WorkItemDiscoveryWait ctl={ctl} />;
@@ -289,34 +283,33 @@ export function WorkItemIntakeBar({ ctl }: { ctl: WorkItemIntakeController }) {
   const declined = intake === "DECLINED";
 
   return (
-    <section aria-label="Discovery" data-testid="work-item-intake-bar"
+    <section aria-label={tr("discovery")} data-testid="work-item-intake-bar"
       className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-200/70 pb-3">
       <p className="min-w-0 flex-1 text-[12px] leading-5 text-slate-500">
-        <span title={INTAKE_HINT[intake]}
+        <span title={tlIntakeHint(intake)}
           className={`inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider ${EYEBROW_TONE[intake]}`}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             {declined ? <path d="M18 6L6 18M6 6l12 12" /> : <><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z" /></>}
           </svg>
-          {INTAKE_LOZENGE[intake]}
+          {tlIntakeLozenge(intake)}
         </span>
         {" · "}
         {!ready ? (
-          loadError ?? "Đang tải…"
+          loadError ?? tr("dangTai")
         ) : declined ? (
           <>
-            không làm{info.decidedBy && <> bởi <strong className="font-medium text-slate-700">{info.decidedBy.name}</strong></>}
-            {info.decidedAt && <> · {intakeAge(info.decidedAt)}</>}
+            {tr("khongLam")}{info.decidedBy && <> {tr("boi")} <strong className="font-medium text-slate-700">{info.decidedBy.name}</strong></>}
+            {info.decidedAt && <> · {intakeAge(tr, info.decidedAt)}</>}
           </>
-        ) : PLANNED_VERB[intake] && info.decidedAt ? (
+        ) : PLANNED_VERB(tr)[intake] && info.decidedAt ? (
           <>
-            {PLANNED_VERB[intake]}{info.decidedBy && <> bởi <strong className="font-medium text-slate-700">{info.decidedBy.name}</strong></>}
-            {" · "}{intakeAge(info.decidedAt)}
-            {" · "}đề xuất bởi <strong className="font-medium text-slate-700">{info.proposedBy?.name ?? "—"}</strong>
+            {PLANNED_VERB(tr)[intake]}{info.decidedBy && <> {tr("boi")} <strong className="font-medium text-slate-700">{info.decidedBy.name}</strong></>}
+            {tr("deXuatBoi", { value: intakeAge(tr, info.decidedAt) })} <strong className="font-medium text-slate-700">{info.proposedBy?.name ?? "—"}</strong>
           </>
         ) : (
           <>
-            đề xuất bởi <strong className="font-medium text-slate-700">{info.proposedBy?.name ?? "—"}</strong>
-            {" · "}{intakeAge(info.proposedAt)}
+            {tr("deXuatBoi2")} <strong className="font-medium text-slate-700">{info.proposedBy?.name ?? "—"}</strong>
+            {" · "}{intakeAge(tr, info.proposedAt)}
           </>
         )}
       </p>
@@ -329,18 +322,18 @@ export function WorkItemIntakeBar({ ctl }: { ctl: WorkItemIntakeController }) {
               aria-busy={busy === action.decision || undefined}
               onClick={() => (action.decision === "DECLINE" ? ctl.requestDecline() : void ctl.decide(action.decision))}
               className={`${BUTTON_BASE} ${BUTTON_TONE[action.tone]}`}>
-              {busy === action.decision ? "Đang lưu…" : actionLabel(action)}
+              {busy === action.decision ? tr("dangLuu") : actionLabel(action)}
             </button>
           ))}
         </div>
       )}
       {ready && declined && info.note && (
         <p className="w-full text-[12px] text-slate-600">
-          <span className="font-medium text-slate-500">Lý do: </span>{info.note}
+          <span className="font-medium text-slate-500">{tr("lyDo")} </span>{info.note}
         </p>
       )}
       {ready && !info.canEdit && (
-        <p className="w-full text-[11px] text-slate-500">{INTAKE_NO_PERMISSION_HINT}</p>
+        <p className="w-full text-[11px] text-slate-500">{tlIntake("INTAKE_NO_PERMISSION_HINT")}</p>
       )}
       {ready && <WorkItemDiscoveryBlock ctl={ctl} />}
       {ctl.declineDialog}

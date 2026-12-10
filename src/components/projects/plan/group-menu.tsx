@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, ExternalLink, MoreHorizontal, Unlink } from "lucide
 import { useDropdownPosition } from "@/hooks/use-dropdown-position";
 import { cn } from "@/lib/utils";
 import { FOCUS } from "../project-ui";
+import { useTranslations } from "next-intl";
 
 // Menu "⋯" của 1 epic trong dự án: xem chi tiết epic (side panel), lên / xuống, bỏ khỏi dự án. Không sửa được dự án → chỉ
 // "Xem chi tiết".
@@ -101,6 +102,7 @@ interface GroupMenuProps {
 }
 
 export function GroupMenu({ label, canEdit, isFirst, isLast, busy, onOpenDetail, onMove, onUnlink }: GroupMenuProps) {
+  const t = useTranslations("components.projects.plan.groupMenu");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -112,7 +114,7 @@ export function GroupMenu({ label, canEdit, isFirst, isLast, busy, onOpenDetail,
   useMenuDismiss(open, menuRef, triggerRef, close);
 
   if (!canEdit && !onOpenDetail) return null;
-  const menuLabel = `Thao tác epic ${label}`;
+  const menuLabel = t("thaoTacEpic", { label });
   const pick = (action: () => void) => {
     close(true);
     action();
@@ -125,7 +127,7 @@ export function GroupMenu({ label, canEdit, isFirst, isLast, busy, onOpenDetail,
         type="button"
         data-group-menu
         aria-label={menuLabel}
-        title="Thao tác"
+        title={t("thaoTac")}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={busy}
@@ -148,21 +150,21 @@ export function GroupMenu({ label, canEdit, isFirst, isLast, busy, onOpenDetail,
           >
             {onOpenDetail && (
               <MenuItem icon={<ExternalLink size={14} />} onSelect={() => pick(onOpenDetail)}>
-                Xem chi tiết epic
+                {t("xemChiTietEpic")}
               </MenuItem>
             )}
             {canEdit && (
               <>
                 {onOpenDetail && <Separator />}
                 <MenuItem icon={<ArrowUp size={14} />} disabled={isFirst} onSelect={() => pick(() => onMove("up"))}>
-                  Chuyển lên trên
+                  {t("chuyenLenTren")}
                 </MenuItem>
                 <MenuItem icon={<ArrowDown size={14} />} disabled={isLast} onSelect={() => pick(() => onMove("down"))}>
-                  Chuyển xuống dưới
+                  {t("chuyenXuongDuoi")}
                 </MenuItem>
                 <Separator />
                 <MenuItem danger icon={<Unlink size={14} />} onSelect={() => pick(onUnlink)}>
-                  Bỏ khỏi dự án
+                  {t("boKhoiDuAn")}
                 </MenuItem>
               </>
             )}

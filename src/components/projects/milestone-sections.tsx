@@ -10,6 +10,7 @@ import { PanelSection as Section } from "@/components/panel/panel-kit";
 import { createFinanceTaskForMilestone, getMilestone, updateMilestone, type MilestoneFields, type MilestoneInfo } from "@/actions/milestones";
 import { actionErrorMessage } from "@/lib/action-error";
 import { COMPLETION_NOTE_MAX, CUSTOMER_ACCEPTOR_MAX, MILESTONE_URL_MAX, OUTPUT_VERSION_MAX } from "@/lib/projects/milestone-model";
+import { useTranslations } from "next-intl";
 
 // Panel mốc (= Epic của dự án — OGS-66): nhóm "Bàn giao" (ngày chốt thay đổi, người duyệt, phiên bản đầu ra, link bàn giao, ghi chú
 // hoàn thành) + "Khách nghiệm thu" (ngày, người xác nhận phía khách, link BBNT) + nút "Tạo việc cho Finance" (mờ kèm chú thích khi thiếu;
@@ -32,6 +33,7 @@ function Row({ label, htmlFor, children }: { label: string; htmlFor?: string; ch
 const itemHref = (spaceId: string | null, id: string) => (spaceId ? `/spaces/${spaceId}/work-items/${id}` : "#");
 
 export function MilestoneSections({ epicId }: { epicId: string }) {
+  const t = useTranslations("components.projects.milestoneSections");
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [draft, setDraft] = useState<MilestoneFields | null>(null);
@@ -45,14 +47,14 @@ export function MilestoneSections({ epicId }: { epicId: string }) {
         setLoad({ status: "ready", info });
         setDraft(info.fields);
       })
-      .catch((err: unknown) => alive && setLoad({ status: "error", message: actionErrorMessage(err, "Không tải được thông tin mốc") }));
+      .catch((err: unknown) => alive && setLoad({ status: "error", message: actionErrorMessage(err, t("khongTaiDuocThongTin")) }));
     return () => {
       alive = false;
     };
-  }, [epicId]);
+  }, [epicId, t]);
 
   if (load.status === "loading") {
-    return <div className="border-t border-slate-200/70 py-3 text-[12px] text-slate-400" aria-busy="true">Đang tải thông tin mốc…</div>;
+    return <div className="border-t border-slate-200/70 py-3 text-[12px] text-slate-400" aria-busy="true">{t("dangTaiThongTinMoc")}</div>;
   }
   if (load.status === "error") {
     return <div className="border-t border-slate-200/70 py-3 text-[12px] text-rose-700">{load.message}</div>;
@@ -69,7 +71,7 @@ export function MilestoneSections({ epicId }: { epicId: string }) {
       setLoad({ status: "ready", info: next });
       setDraft(next.fields);
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không lưu được"));
+      toast.error(actionErrorMessage(err, t("khongLuuDuoc")));
       setDraft({ ...draft, ...Object.fromEntries(Object.keys(patch).map((k) => [k, prev[k as keyof MilestoneFields]])) });
     }
   }
@@ -89,11 +91,11 @@ export function MilestoneSections({ epicId }: { epicId: string }) {
     setCreating(true);
     try {
       const result = await createFinanceTaskForMilestone(epicId);
-      toast.success(result.created ? "Đã tạo việc cho Finance" : "Mốc đã có việc Finance — mở việc đó");
+      toast.success(result.created ? t("daTaoViecChoFinance") : t("mocDaCoViecFinance"));
       setLoad({ status: "ready", info: await getMilestone(epicId) });
       router.push(itemHref(result.spaceId, result.workItemId));
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không tạo được việc cho Finance"));
+      toast.error(actionErrorMessage(err, t("khongTaoDuocViecCho")));
       getMilestone(epicId).then((next) => setLoad({ status: "ready", info: next })).catch(() => {});
     } finally {
       setCreating(false);
@@ -106,46 +108,46 @@ export function MilestoneSections({ epicId }: { epicId: string }) {
 
   return (
     <>
-      <Section title="Bàn giao">
+      <Section title={t("banGiao")}>
         <fieldset disabled={readOnly} className="min-w-0 space-y-0.5">
-          <Row label="Ngày chốt thay đổi" htmlFor={id("freeze")}>
+          <Row label={t("ngayChotThayDoi")} htmlFor={id("freeze")}>
             <input id={id("freeze")} type="date" value={draft.changeFreezeDate ?? ""} className={FIELD}
               onChange={(e) => saveNow("changeFreezeDate", e.target.value || null)} />
           </Row>
-          <Row label="Người duyệt">
-            <CustomSelect aria-label="Người duyệt" size="sm" value={draft.approverId ?? ""} placeholder="Chưa chọn"
+          <Row label={t("nguoiDuyet")}>
+            <CustomSelect aria-label={t("nguoiDuyet")} size="sm" value={draft.approverId ?? ""} placeholder={t("chuaChon")}
               onChange={(v) => saveNow("approverId", v || null)}
-              options={[{ value: "", label: "Chưa chọn" }, ...info.approverOptions.map((u) => ({ value: u.id, label: u.name }))]} />
+              options={[{ value: "", label: t("chuaChon") }, ...info.approverOptions.map((u) => ({ value: u.id, label: u.name }))]} />
           </Row>
-          <Row label="Phiên bản đầu ra" htmlFor={id("version")}>
-            <input id={id("version")} value={draft.outputVersion ?? ""} maxLength={OUTPUT_VERSION_MAX} placeholder="vd v1.2" className={FIELD}
+          <Row label={t("phienBanDauRa")} htmlFor={id("version")}>
+            <input id={id("version")} value={draft.outputVersion ?? ""} maxLength={OUTPUT_VERSION_MAX} placeholder={t("vdV12")} className={FIELD}
               onChange={(e) => setField("outputVersion", e.target.value)} onBlur={() => saveText("outputVersion")} />
           </Row>
-          <Row label="Link bàn giao" htmlFor={id("handover")}>
-            <input id={id("handover")} type="url" value={draft.handoverUrl ?? ""} maxLength={MILESTONE_URL_MAX} placeholder="https://…" className={FIELD}
+          <Row label={t("linkBanGiao")} htmlFor={id("handover")}>
+            <input id={id("handover")} type="url" value={draft.handoverUrl ?? ""} maxLength={MILESTONE_URL_MAX} placeholder={t("https")} className={FIELD}
               onChange={(e) => setField("handoverUrl", e.target.value)} onBlur={() => saveText("handoverUrl")} />
           </Row>
-          <Row label="Ghi chú hoàn thành" htmlFor={id("note")}>
+          <Row label={t("ghiChuHoanThanh")} htmlFor={id("note")}>
             <textarea id={id("note")} rows={2} value={draft.completionNote ?? ""} maxLength={COMPLETION_NOTE_MAX}
-              placeholder="Kết quả, việc còn lại khi bàn giao"
+              placeholder={t("ketQuaViecConLai")}
               className="block w-full min-w-0 resize-y rounded-md border border-transparent bg-transparent px-2 py-1.5 text-[13px] text-slate-800 outline-none hover:bg-slate-100 focus:border-blue-400 focus:bg-white"
               onChange={(e) => setField("completionNote", e.target.value)} onBlur={() => saveText("completionNote")} />
           </Row>
         </fieldset>
       </Section>
 
-      <Section title="Khách nghiệm thu">
+      <Section title={t("khachNghiemThu")}>
         <fieldset disabled={readOnly} className="min-w-0 space-y-0.5">
-          <Row label="Ngày nghiệm thu" htmlFor={id("accept-date")}>
+          <Row label={t("ngayNghiemThu")} htmlFor={id("accept-date")}>
             <input id={id("accept-date")} type="date" value={draft.acceptanceDate ?? ""} className={FIELD}
               onChange={(e) => saveNow("acceptanceDate", e.target.value || null)} />
           </Row>
-          <Row label="Người xác nhận phía khách" htmlFor={id("acceptor")}>
-            <input id={id("acceptor")} value={draft.customerAcceptor ?? ""} maxLength={CUSTOMER_ACCEPTOR_MAX} placeholder="Họ tên, chức vụ" className={FIELD}
+          <Row label={t("nguoiXacNhanPhiaKhach")} htmlFor={id("acceptor")}>
+            <input id={id("acceptor")} value={draft.customerAcceptor ?? ""} maxLength={CUSTOMER_ACCEPTOR_MAX} placeholder={t("hoTenChucVu")} className={FIELD}
               onChange={(e) => setField("customerAcceptor", e.target.value)} onBlur={() => saveText("customerAcceptor")} />
           </Row>
-          <Row label="Link BBNT" htmlFor={id("doc")}>
-            <input id={id("doc")} type="url" value={draft.acceptanceDocUrl ?? ""} maxLength={MILESTONE_URL_MAX} placeholder="https://…" className={FIELD}
+          <Row label={t("linkBBNT")} htmlFor={id("doc")}>
+            <input id={id("doc")} type="url" value={draft.acceptanceDocUrl ?? ""} maxLength={MILESTONE_URL_MAX} placeholder={t("https")} className={FIELD}
               onChange={(e) => setField("acceptanceDocUrl", e.target.value)} onBlur={() => saveText("acceptanceDocUrl")} />
           </Row>
         </fieldset>
@@ -154,7 +156,7 @@ export function MilestoneSections({ epicId }: { epicId: string }) {
             <Link href={itemHref(financeTask.spaceId, financeTask.id)} data-finance-task={financeTask.id}
               className="inline-flex h-8 items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 text-[12px] font-semibold text-emerald-800 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
               <ExternalLink size={13} aria-hidden />
-              Mở việc Finance{financeTask.code ? ` · ${financeTask.code}` : ""}
+              {t("moViecFinance", { value: financeTask.code ? ` · ${financeTask.code}` : "" })}
             </Link>
           ) : (
             <>
@@ -162,10 +164,10 @@ export function MilestoneSections({ epicId }: { epicId: string }) {
                 aria-describedby={blocker ? id("finance-note") : undefined}
                 className="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-[12px] font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60">
                 {creating && <LoaderCircle size={13} className="animate-spin" aria-hidden />}
-                Tạo việc cho Finance
+                {t("taoViecChoFinance")}
               </button>
               {blocker && <p id={id("finance-note")} className="mt-1 text-[11px] text-amber-700">{blocker}</p>}
-              {!blocker && readOnly && <p className="mt-1 text-[11px] text-slate-500">Chỉ người sửa được dự án mới tạo được việc Finance</p>}
+              {!blocker && readOnly && <p className="mt-1 text-[11px] text-slate-500">{t("chiNguoiSuaDuocDu")}</p>}
             </>
           )}
         </div>

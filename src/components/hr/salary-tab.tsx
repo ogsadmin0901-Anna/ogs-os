@@ -7,27 +7,25 @@ import { Button } from "@/components/ui/button";
 import { Field, HrModal, inputClass } from "@/components/hr/hr-ui";
 import { addEmployeeSalary, getEmployeeSalary, saveEmployeeTaxInsurance } from "@/actions/hr-salary";
 import { actionErrorMessage } from "@/lib/action-error";
-import { formatDay, parseYmd } from "@/lib/hr/hr-model";
 import {
   computeGross,
   formatMoney,
   formatMoneyInput,
   parseMoney,
   REASON_MAX,
-  SALARY_FIELD_LABEL,
   SALARY_MONEY_FIELDS,
   salaryRowStatus,
-  TAX_FIELD_LABEL,
   type SalaryMoneyField,
   type SalaryPanel,
 } from "@/lib/hr/salary-model";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
+import { useFormat } from "@/components/i18n/use-format";
 
 // Tab "Lương" của hồ sơ NV (OGS-68). Chỉ render khi server báo người xem có quyền lương; dữ liệu tự tải qua getEmployeeSalary
 // (server kiểm quyền lần nữa + ghi log XEM). Thêm mức lương mới = thêm dòng hiệu lực (không sửa dòng cũ); Gross tự tính, chỉ đọc.
 
-const day = (ymd: string | null | undefined) => (ymd ? formatDay(parseYmd(ymd)) : "—");
-const vnd = (n: number | null | undefined) => (n == null ? "—" : `${formatMoney(n)} ₫`);
 
 function Box({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
@@ -67,13 +65,17 @@ interface TaxDraft {
   insuranceSalary: string;
 }
 
-const STATUS_BADGE = {
-  current: { label: "Hiện hành", className: "bg-emerald-50 text-emerald-700" },
-  upcoming: { label: "Sắp áp dụng", className: "bg-amber-50 text-amber-700" },
+const STATUS_BADGE = (tr: Translate) => ({
+  current: { label: tr("hienHanh"), className: "bg-emerald-50 text-emerald-700" },
+  upcoming: { label: tr("sapApDung"), className: "bg-amber-50 text-amber-700" },
   past: null,
-} as const;
+} as const);
 
 export function SalaryTab({ employeeId }: { employeeId: string }) {
+  const fmt = useFormat();
+  const tlTaxField = useTranslations("common.taxField");
+  const tlSalaryField = useTranslations("common.salaryField");
+  const tr = useTranslations("components.hr.salaryTab");
   const [panel, setPanel] = useState<SalaryPanel | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -93,11 +95,11 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
       const data = await getEmployeeSalary(employeeId);
       if (id === requestId.current) setPanel(data);
     } catch (err) {
-      if (id === requestId.current) setLoadError(actionErrorMessage(err, "Không tải được dữ liệu lương"));
+      if (id === requestId.current) setLoadError(actionErrorMessage(err, tr("khongTaiDuocDuLieu")));
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  }, [employeeId]);
+  }, [employeeId, tr]);
 
   useEffect(() => {
     void load();
@@ -109,18 +111,18 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
 
   async function handleAddSalary() {
     if (!draft) return;
-    if (!draft.effectiveFrom) return setSaveError("Chọn ngày hiệu lực");
-    if (!draft.reason.trim()) return setSaveError("Nhập lý do thay đổi lương");
+    if (!draft.effectiveFrom) return setSaveError(tr("chonNgayHieuLuc"));
+    if (!draft.reason.trim()) return setSaveError(tr("nhapLyDoThayDoi"));
     setSaving(true);
     setSaveError(null);
     try {
       const data = await addEmployeeSalary({ employeeId, ...draft });
       setPanel(data);
       setDraft(null);
-      toast.success("Đã thêm mức lương mới");
+      toast.success(tr("daThemMucLuongMoi"));
     } catch (err) {
       // Giữ nguyên nội dung đã nhập để sửa rồi lưu lại.
-      setSaveError(actionErrorMessage(err, "Không lưu được mức lương"));
+      setSaveError(actionErrorMessage(err, tr("khongLuuDuocMucLuong")));
     } finally {
       setSaving(false);
     }
@@ -146,9 +148,9 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
       const data = await saveEmployeeTaxInsurance({ employeeId, ...tax });
       setPanel(data);
       setTax(null);
-      toast.success("Đã lưu thông tin thuế & bảo hiểm");
+      toast.success(tr("daLuuThongTinThue"));
     } catch (err) {
-      setTaxError(actionErrorMessage(err, "Không lưu được thông tin thuế & bảo hiểm"));
+      setTaxError(actionErrorMessage(err, tr("khongLuuDuocThongTin")));
     } finally {
       setTaxSaving(false);
     }
@@ -156,7 +158,7 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
 
   if (loading && !panel) {
     return (
-      <div className="grid gap-4 lg:grid-cols-2" aria-busy="true" aria-label="Đang tải dữ liệu lương">
+      <div className="grid gap-4 lg:grid-cols-2" aria-busy="true" aria-label={tr("dangTaiDuLieuLuong")}>
         {[0, 1].map((i) => (
           <div key={i} className="space-y-3 rounded-xl border border-slate-200/70 bg-white p-4">
             {Array.from({ length: 5 }).map((_, j) => (
@@ -173,7 +175,7 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
       <div className="flex flex-col items-center gap-2 rounded-xl border border-slate-200/70 bg-white px-4 py-10 text-center" role="alert">
         <p className="text-[13px] text-red-600">{loadError}</p>
         <Button variant="outline" size="sm" onClick={() => void load()}>
-          Thử lại
+          {tr("thuLai")}
         </Button>
       </div>
     );
@@ -187,7 +189,7 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] text-slate-500">Chỉ người có vai trò HR hoặc CEO xem được. Mỗi lần xem, sửa đều được ghi nhật ký.</p>
+        <p className="text-[12px] text-slate-500">{tr("chiNguoiCoVaiTro")}</p>
         <Button
           size="sm"
           onClick={() => {
@@ -195,37 +197,37 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
             setDraft(emptySalaryDraft());
           }}
         >
-          <Plus className="size-3.5" aria-hidden /> Thêm mức lương mới
+          <Plus className="size-3.5" aria-hidden /> {tr("themMucLuongMoi")}
         </Button>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Box title="Lương hiện hành">
+        <Box title={tr("luongHienHanh")}>
           {current ? (
             <dl>
-              <Row label={SALARY_FIELD_LABEL.effectiveFrom}>{day(current.effectiveFrom)}</Row>
+              <Row label={tlSalaryField("effectiveFrom")}>{fmt.date(current.effectiveFrom)}</Row>
               {SALARY_MONEY_FIELDS.map((k) => (
-                <Row key={k} label={SALARY_FIELD_LABEL[k]}>
-                  {vnd(current[k])}
+                <Row key={k} label={tlSalaryField(k)}>
+                  {fmt.money(current[k])}
                 </Row>
               ))}
-              <Row label={SALARY_FIELD_LABEL.gross} strong>
-                {vnd(current.gross)}
+              <Row label={tlSalaryField("gross")} strong>
+                {fmt.money(current.gross)}
               </Row>
             </dl>
           ) : (
             <div className="flex flex-col items-center gap-1 py-8 text-center">
               <Wallet className="size-7 text-slate-300" aria-hidden />
-              <p className="text-[13px] text-slate-500">Chưa có dữ liệu lương</p>
+              <p className="text-[13px] text-slate-500">{tr("chuaCoDuLieuLuong")}</p>
               {upcoming.length > 0 && (
-                <p className="text-[12px] text-slate-400">Mức lương đầu tiên áp dụng từ {day(upcoming[upcoming.length - 1].effectiveFrom)}</p>
+                <p className="text-[12px] text-slate-400">{tr("mucLuongDauTienAp", { value: fmt.date(upcoming[upcoming.length - 1].effectiveFrom) })}</p>
               )}
             </div>
           )}
         </Box>
 
         <Box
-          title="Thuế & bảo hiểm"
+          title={tr("thueBaoHiem")}
           action={
             !tax && (
               <button
@@ -233,14 +235,14 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
                 onClick={openTax}
                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-slate-600 hover:bg-slate-100"
               >
-                <Pencil className="size-3.5" aria-hidden /> Sửa
+                <Pencil className="size-3.5" aria-hidden /> {tr("sua")}
               </button>
             )
           }
         >
           {tax ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={TAX_FIELD_LABEL.taxCode} htmlFor="tax-code">
+              <Field label={tlTaxField("taxCode")} htmlFor="tax-code">
                 <input
                   id="tax-code"
                   className={inputClass}
@@ -250,7 +252,7 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
                   onChange={(e) => setTax({ ...tax, taxCode: e.target.value })}
                 />
               </Field>
-              <Field label={TAX_FIELD_LABEL.dependents} htmlFor="tax-dependents">
+              <Field label={tlTaxField("dependents")} htmlFor="tax-dependents">
                 <input
                   id="tax-dependents"
                   type="number" inputMode="decimal"
@@ -262,7 +264,7 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
                   onChange={(e) => setTax({ ...tax, dependents: e.target.value })}
                 />
               </Field>
-              <Field label={TAX_FIELD_LABEL.socialInsuranceNumber} htmlFor="tax-bhxh">
+              <Field label={tlTaxField("socialInsuranceNumber")} htmlFor="tax-bhxh">
                 <input
                   id="tax-bhxh"
                   className={inputClass}
@@ -271,7 +273,7 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
                   onChange={(e) => setTax({ ...tax, socialInsuranceNumber: e.target.value })}
                 />
               </Field>
-              <Field label={`${TAX_FIELD_LABEL.insuranceSalary} (₫)`} htmlFor="tax-insurance-salary">
+              <Field label={tr("nhanTien", { label: tlTaxField("insuranceSalary") })} htmlFor="tax-insurance-salary">
                 <input
                   id="tax-insurance-salary"
                   className={inputClass}
@@ -287,62 +289,62 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
               )}
               <div className="flex justify-end gap-2 sm:col-span-2">
                 <Button variant="ghost" size="sm" onClick={() => setTax(null)} disabled={taxSaving}>
-                  Huỷ
+                  {tr("huy")}
                 </Button>
                 <Button size="sm" onClick={handleSaveTax} disabled={taxSaving}>
-                  {taxSaving ? "Đang lưu…" : "Lưu"}
+                  {taxSaving ? tr("dangLuu") : tr("luu")}
                 </Button>
               </div>
             </div>
           ) : (
             <dl>
-              <Row label={TAX_FIELD_LABEL.taxCode}>{t.taxCode}</Row>
-              <Row label={TAX_FIELD_LABEL.dependents}>{String(t.dependents)}</Row>
-              <Row label={TAX_FIELD_LABEL.socialInsuranceNumber}>{t.socialInsuranceNumber}</Row>
-              <Row label={TAX_FIELD_LABEL.insuranceSalary}>{t.insuranceSalary == null ? "" : vnd(t.insuranceSalary)}</Row>
+              <Row label={tlTaxField("taxCode")}>{t.taxCode}</Row>
+              <Row label={tlTaxField("dependents")}>{String(t.dependents)}</Row>
+              <Row label={tlTaxField("socialInsuranceNumber")}>{t.socialInsuranceNumber}</Row>
+              <Row label={tlTaxField("insuranceSalary")}>{t.insuranceSalary == null ? "" : fmt.money(t.insuranceSalary)}</Row>
             </dl>
           )}
         </Box>
       </div>
 
-      <Box title={`Lịch sử lương (${panel.rows.length})`}>
+      <Box title={tr("lichSuLuong", { length: panel.rows.length })}>
         {panel.rows.length === 0 ? (
-          <p className="py-2 text-[13px] text-slate-400">Chưa có dữ liệu lương</p>
+          <p className="py-2 text-[13px] text-slate-400">{tr("chuaCoDuLieuLuong")}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-[13px]">
               <thead>
                 <tr className="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  <th className="py-2 pr-3">{SALARY_FIELD_LABEL.effectiveFrom}</th>
+                  <th className="py-2 pr-3">{tlSalaryField("effectiveFrom")}</th>
                   {SALARY_MONEY_FIELDS.map((k) => (
                     <th key={k} className="py-2 pr-3 text-right">
-                      {SALARY_FIELD_LABEL[k]}
+                      {tlSalaryField(k)}
                     </th>
                   ))}
-                  <th className="py-2 pr-3 text-right">{SALARY_FIELD_LABEL.gross}</th>
-                  <th className="py-2 pr-3">{SALARY_FIELD_LABEL.reason}</th>
-                  <th className="py-2">Người thêm</th>
+                  <th className="py-2 pr-3 text-right">{tlSalaryField("gross")}</th>
+                  <th className="py-2 pr-3">{tlSalaryField("reason")}</th>
+                  <th className="py-2">{tr("nguoiThem")}</th>
                 </tr>
               </thead>
               <tbody>
                 {panel.rows.map((r) => {
-                  const badge = STATUS_BADGE[salaryRowStatus(r, panel.currentId, panel.today)];
+                  const badge = STATUS_BADGE(tr)[salaryRowStatus(r, panel.currentId, panel.today)];
                   return (
                     <tr key={r.id} className="border-b border-slate-50 align-top last:border-0">
                       <td className="whitespace-nowrap py-2 pr-3 text-slate-800">
-                        {day(r.effectiveFrom)}
+                        {fmt.date(r.effectiveFrom)}
                         {badge && <span className={cn("ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-medium", badge.className)}>{badge.label}</span>}
                       </td>
                       {SALARY_MONEY_FIELDS.map((k) => (
                         <td key={k} className="whitespace-nowrap py-2 pr-3 text-right tabular-nums text-slate-700">
-                          {formatMoney(r[k])}
+                          {fmt.number(r[k], 0)}
                         </td>
                       ))}
-                      <td className="whitespace-nowrap py-2 pr-3 text-right font-semibold tabular-nums text-slate-900">{formatMoney(r.gross)}</td>
+                      <td className="whitespace-nowrap py-2 pr-3 text-right font-semibold tabular-nums text-slate-900">{fmt.number(r.gross, 0)}</td>
                       <td className="max-w-[240px] py-2 pr-3 text-slate-600">{r.reason}</td>
                       <td className="whitespace-nowrap py-2 text-[12px] text-slate-500">
                         {r.createdByName ?? "—"}
-                        <div className="text-slate-400">{new Date(r.createdAt).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })}</div>
+                        <div className="text-slate-400">{fmt.dateTime(r.createdAt)}</div>
                       </td>
                     </tr>
                   );
@@ -355,17 +357,17 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
 
       <HrModal
         open={!!draft}
-        title="Thêm mức lương mới"
+        title={tr("themMucLuongMoi")}
         onClose={() => setDraft(null)}
         busy={saving}
         width={560}
         footer={
           <>
             <Button variant="ghost" size="sm" onClick={() => setDraft(null)} disabled={saving}>
-              Huỷ
+              {tr("huy")}
             </Button>
             <Button size="sm" onClick={handleAddSalary} disabled={saving}>
-              {saving ? "Đang lưu…" : "Lưu"}
+              {saving ? tr("dangLuu") : tr("luu")}
             </Button>
           </>
         }
@@ -373,9 +375,9 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
         {draft && amounts && (
           <div className="grid gap-3 sm:grid-cols-2">
             <p className="text-[12px] text-slate-500 sm:col-span-2">
-              Mức mới được thêm thành 1 dòng lịch sử, các dòng cũ giữ nguyên. Ngày hiệu lực ở tương lai thì mức hiện hành giữ tới ngày đó.
+              {tr("mucMoiDuocThemThanh")}
             </p>
-            <Field label={SALARY_FIELD_LABEL.effectiveFrom} required htmlFor="salary-effective" className="sm:col-span-2">
+            <Field label={tlSalaryField("effectiveFrom")} required htmlFor="salary-effective" className="sm:col-span-2">
               <input
                 id="salary-effective"
                 type="date"
@@ -385,7 +387,7 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
               />
             </Field>
             {SALARY_MONEY_FIELDS.map((k) => (
-              <Field key={k} label={`${SALARY_FIELD_LABEL[k]} (₫)`} htmlFor={`salary-${k}`}>
+              <Field key={k} label={tr("nhanTien", { label: tlSalaryField(k) })} htmlFor={`salary-${k}`}>
                 <input
                   id={`salary-${k}`}
                   className={inputClass}
@@ -396,15 +398,15 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
                 />
               </Field>
             ))}
-            <Field label={`${SALARY_FIELD_LABEL.gross} (₫)`} htmlFor="salary-gross" hint="Tự tính = lương căn bản + 3 phụ cấp" className="sm:col-span-2">
+            <Field label={tr("nhanTien", { label: tlSalaryField("gross") })} htmlFor="salary-gross" hint={tr("tuTinhLuongCanBan")} className="sm:col-span-2">
               <input id="salary-gross" className={cn(inputClass, "font-semibold")} value={formatMoney(computeGross(amounts))} readOnly disabled />
             </Field>
-            <Field label={SALARY_FIELD_LABEL.reason} required htmlFor="salary-reason" className="sm:col-span-2">
+            <Field label={tlSalaryField("reason")} required htmlFor="salary-reason" className="sm:col-span-2">
               <textarea
                 id="salary-reason"
                 rows={2}
                 maxLength={REASON_MAX}
-                placeholder="Vd: tăng lương định kỳ, lên cấp, điều chỉnh phụ cấp…"
+                placeholder={tr("vdTangLuongDinhKy")}
                 className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
                 value={draft.reason}
                 onChange={(e) => setDraft({ ...draft, reason: e.target.value })}

@@ -29,7 +29,8 @@ import { ManagerSelect } from "@/components/spaces/work-item-manager-field";
 import { AgentChecksRows } from "@/components/spaces/agent-checks-field";
 import { CHECK_AGENTS_ENABLED } from "@/lib/agent/run-checks-model";
 import { AgentWorkflowRow } from "@/components/spaces/agent-workflow-field";
-import { MANAGER_LABEL } from "@/lib/work-item-manager-model";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 interface SubtaskData {
   id: string;
@@ -83,6 +84,10 @@ const COLOR_CLASS = {
 const ghostClass = "[&_button]:h-8 [&_button]:border-transparent [&_button]:bg-transparent [&_button]:px-2 [&_button:hover]:bg-slate-100 [&_input]:h-8 [&_input]:border-transparent [&_input]:bg-transparent [&_input]:px-2 [&_input:hover]:bg-slate-100 [&_input:focus]:bg-white [&_input:focus]:border-blue-400";
 
 export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDeleted }: Props) {
+  const locale = useAppLocale();
+  const tlWorkItem = useTranslations("common.workItem");
+  const tTaskProgressField = useTranslations("components.spaces.taskProgressField");
+  const t = useTranslations("components.spaces.subtaskDetailPanel");
   const parentSpaceId = subtask.spaceId ?? spaceId;
   const router = useRouter();
   const canOn = useSpaceCanOn(parentSpaceId);
@@ -136,7 +141,7 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
       await updateSubtask(subtask.id, { description: description || null });
       setSavedDescription(description);
       setEditingDescription(false);
-      toast.success("Description saved"); router.refresh();
+      toast.success(t("descriptionSaved")); router.refresh();
     } catch (err) { toast.error(actionErrorMessage(err, "Failed")); }
     finally { setSaving(false); }
   }
@@ -160,15 +165,15 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
       <Section>
         <div className="mb-1.5 flex items-center gap-2">
           {parentPath && (
-            <a href={parentPath} target="_blank" rel="noopener noreferrer" title="Mở work item cha"
+            <a href={parentPath} target="_blank" rel="noopener noreferrer" title={t("moWorkItemCha")}
               className="inline-flex min-w-0 items-center gap-1 text-[11px] font-medium text-slate-400 transition-colors hover:text-blue-600">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M7 17L17 7M9 7h8v8" /></svg>
-              <span className="truncate">Work item cha: {subtask.parentTitle}</span>
+              <span className="truncate">{t("workItemCha", { parentTitle: subtask.parentTitle })}</span>
             </a>
           )}
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <AiPipelineChip key={subtask.id} target={{ subtaskId: subtask.id }} initialState={subtask.aiState} />
-            <SubtaskActionsMenu variant="header" label={`Thao tác khác cho ${key ?? "subtask"}`} copyLinkPath={parentPath ?? undefined}
+            <SubtaskActionsMenu variant="header" label={t("thaoTacKhacCho", { value: key ?? "subtask" })} copyLinkPath={parentPath ?? undefined}
               onDelete={canEdit ? () => requestDelete({ id: subtask.id, key, title: subtask.title }) : undefined} />
           </div>
         </div>
@@ -182,13 +187,13 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
           <WorkItemHumanStep key={`step:${subtask.id}`} target={{ subtaskId: subtask.id }} />
         </div>
         <fieldset disabled={!canEdit} className="min-w-0 pt-3">
-          <Label className="block mb-1.5 text-[12px] font-semibold text-slate-700">Description</Label>
+          <Label className="block mb-1.5 text-[12px] font-semibold text-slate-700">{t("description")}</Label>
           {editingDescription ? (
             <>
               <RichTextEditor value={description} onChange={setDescription} autoFocus upload={{ kind: "workItem", entityId: subtask.parentStoryId }} />
               <div className="mt-2 flex items-center gap-2">
-                <Button onClick={saveDescription} disabled={saving || !descriptionDirty} className="h-8 bg-blue-600 px-3 text-[12px] font-medium hover:bg-blue-700 disabled:opacity-50">{saving ? "Saving..." : "Save"}</Button>
-                <button onClick={cancelDescription} className="text-[12px] text-slate-500 hover:text-slate-700">Cancel</button>
+                <Button onClick={saveDescription} disabled={saving || !descriptionDirty} className="h-8 bg-blue-600 px-3 text-[12px] font-medium hover:bg-blue-700 disabled:opacity-50">{saving ? t("saving") : t("save")}</Button>
+                <button onClick={cancelDescription} className="text-[12px] text-slate-500 hover:text-slate-700">{t("cancel")}</button>
               </div>
             </>
           ) : (
@@ -196,53 +201,53 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
               className="block w-full rounded-md border border-transparent px-2 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-100 hover:border-slate-200 transition-colors min-h-[60px]">
               {savedDescription
                 ? <RichTextEditor value={savedDescription} readOnly />
-                : <span className="text-slate-400">Add a description...</span>}
+                : <span className="text-slate-400">{t("addADescription")}</span>}
             </button>
           )}
         </fieldset>
       </Section>
 
       {/* === Card 2: Details === */}
-      <Section title="Details">
+      <Section title={t("details")}>
         <fieldset disabled={!canEdit} className="min-w-0 space-y-0.5">
-          <Row label="Status" cellClass={statusColor(status)}>
+          <Row label={t("status")} cellClass={statusColor(status)}>
             <CustomSelect value={status} onChange={onStatusChange} options={[
-              { value: "TODO", label: "Todo" }, { value: "IN_PROGRESS", label: "In Progress" }, { value: "DONE", label: "Done" },
+              { value: "TODO", label: t("todo") }, { value: "IN_PROGRESS", label: t("inProgress") }, { value: "DONE", label: t("done") },
             ]} />
           </Row>
-          <Row label="Priority" cellClass={ghostClass}>
+          <Row label={t("priority")} cellClass={ghostClass}>
             <CustomSelect value={priority} onChange={onPriorityChange} options={[
-              { value: "HIGH", label: "High" }, { value: "MEDIUM", label: "Medium" }, { value: "LOW", label: "Low" },
+              { value: "HIGH", label: t("high") }, { value: "MEDIUM", label: t("medium") }, { value: "LOW", label: t("low") },
             ]} />
           </Row>
-          <Row label="Assignee" cellClass={COLOR_CLASS.assignee}>
-            <CustomSelect value={assigneeId} onChange={onAssigneeChange} placeholder="Unassigned" options={[{ value: "", label: "Unassigned" }, ...withAgentGroup(withCurrentPerson(members, subtask.assignee), (m) => ({ value: m.id, label: m.name, leading: <UserAvatar name={m.name} avatarUrl={m.avatarUrl} className="h-5 w-5 rounded-full bg-blue-500 text-[8px] font-bold text-white" /> }))]} />
+          <Row label={t("assignee")} cellClass={COLOR_CLASS.assignee}>
+            <CustomSelect value={assigneeId} onChange={onAssigneeChange} placeholder={t("unassigned")} options={[{ value: "", label: t("unassigned") }, ...withAgentGroup(withCurrentPerson(members, subtask.assignee), (m) => ({ value: m.id, label: m.name, leading: <UserAvatar name={m.name} avatarUrl={m.avatarUrl} className="h-5 w-5 rounded-full bg-blue-500 text-[8px] font-bold text-white" /> }))]} />
           </Row>
-          <Row label={MANAGER_LABEL} cellClass={ghostClass}>
+          <Row label={tlWorkItem("MANAGER_LABEL")} cellClass={ghostClass}>
             <ManagerSelect value={managerId} onChange={onManagerChange} members={members} current={subtask.manager}
-              emptyLabel={subtask.parentManager ? `Theo việc cha: ${subtask.parentManager.name}` : "Theo việc cha"} />
+              emptyLabel={subtask.parentManager ? t("theoViecCha", { name: subtask.parentManager.name }) : t("theoViecCha2")} />
           </Row>
-          <Row label="Estimate (hours)" cellClass={ghostClass}>
+          <Row label={t("estimateHours")} cellClass={ghostClass}>
             <Input type="number" inputMode="decimal" step="0.5" value={estimate} onChange={(e) => onEstimateChange(e.target.value)} className="h-9 text-[13px]" placeholder="0" />
           </Row>
-          <Row label="Story Points" cellClass={ghostClass}>
+          <Row label={t("storyPoints")} cellClass={ghostClass}>
             <CustomSelect value={points} onChange={onPointsChange} placeholder="—" options={[
               { value: "0", label: "—" },
               { value: "1", label: "1" }, { value: "2", label: "2" }, { value: "3", label: "3" },
               { value: "5", label: "5" }, { value: "8", label: "8" }, { value: "13", label: "13" },
             ]} />
           </Row>
-          <Row label="Reporter" cellClass={ghostClass}>
+          <Row label={t("reporter")} cellClass={ghostClass}>
             <CustomSelect value={reporterId} onChange={onReporterChange} placeholder="—" options={[{ value: "", label: "—" }, ...withCurrentPerson(humansOnly(members), subtask.reporter).map((m) => ({ value: m.id, label: m.name, leading: <UserAvatar name={m.name} avatarUrl={m.avatarUrl} className="h-5 w-5 rounded-full bg-blue-500 text-[8px] font-bold text-white" /> }))]} />
           </Row>
-          <Row label="Start Date" cellClass={ghostClass}>
+          <Row label={t("startDate")} cellClass={ghostClass}>
             <Input type="date" value={startDate} onChange={(e) => onStartDateChange(e.target.value)} className="h-9 text-[13px]" />
           </Row>
-          <Row label="Due Date" cellClass={ghostClass}>
+          <Row label={t("dueDate")} cellClass={ghostClass}>
             <Input type="date" value={deadline} onChange={(e) => onDeadlineChange(e.target.value)} className="h-9 text-[13px]" />
           </Row>
           {/* % tiến độ nhập tay (Xong → 100); lên 100 → tự Xong. % việc cha = trung bình % các subtask. */}
-          <Row label={TASK_PROGRESS_LABEL} cellClass="">
+          <Row label={TASK_PROGRESS_LABEL(tTaskProgressField)} cellClass="">
             <TaskProgressField task={{ kind: "subtask", id: subtask.id }} status={status} progress={subtask.progress}
               onSaved={(result) => setStatus(result.status)} />
           </Row>
@@ -264,18 +269,18 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
       <TaskPlanSection task={{ kind: "subtask", id: subtask.id }} startDate={startDate} deadline={deadline} estimate={parseFloat(estimate) || null} />
 
       {/* === Card 3: Time Tracking === */}
-      <Section title="Time tracking">
+      <Section title={t("timeTracking")}>
         <div className="space-y-2">
           <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
             <div className="h-full w-full bg-blue-500 transition-transform" style={{ transform: `scaleX(${pct / 100})`, transformOrigin: "left" }} />
           </div>
           <div className="flex items-center justify-between text-[11px] text-slate-500">
-            <span>{spent}h logged</span>
-            <span>{rem}h remaining</span>
+            <span>{t("hLogged", { spent })}</span>
+            <span>{t("hRemaining", { rem })}</span>
           </div>
           <fieldset disabled={!canEdit} className="grid min-w-0 grid-cols-2 gap-3 pt-1">
             <div className="space-y-1">
-              <Label className="text-[11px] font-medium text-slate-500">Logged (hours)</Label>
+              <Label className="text-[11px] font-medium text-slate-500">{t("loggedHours")}</Label>
               <Input type="number" inputMode="decimal" step="0.5" value={timeSpent} onChange={(e) => {
                 const v = e.target.value;
                 onTimeSpentChange(v);
@@ -284,7 +289,7 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
               }} className="h-9 text-[13px]" placeholder="0" />
             </div>
             <div className="space-y-1">
-              <Label className="text-[11px] font-medium text-slate-500">Remaining (hours)</Label>
+              <Label className="text-[11px] font-medium text-slate-500">{t("remainingHours")}</Label>
               <Input type="number" inputMode="decimal" step="0.5" value={timeRemaining === "" ? rem.toString() : timeRemaining} onChange={(e) => onTimeRemainingChange(e.target.value)} className="h-9 text-[13px]" placeholder="0" />
             </div>
           </fieldset>
@@ -292,7 +297,7 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
       </Section>
 
       {/* === Card 4: Comments === */}
-      <Section title="Comments">
+      <Section title={t("comments")}>
         <CommentsSection subtaskId={subtask.id} uploadTarget={{ kind: "workItem", entityId: subtask.parentStoryId }} />
       </Section>
 
@@ -302,11 +307,11 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
       <Section>
         <div className="grid grid-cols-2 gap-2 text-[12px] text-slate-500">
           {subtask.reporter && (
-            <div>Reporter:{" "}
+            <div>{t("reporter2")}
               <UserCardTrigger userId={subtask.reporter.id} name={subtask.reporter.name}><strong className="text-slate-700 hover:underline">{subtask.reporter.name}</strong></UserCardTrigger>
             </div>
           )}
-          {subtask.createdAt && <div>Created: <strong className="text-slate-700">{formatDate(subtask.createdAt)}</strong></div>}
+          {subtask.createdAt && <div>{t("created")} <strong className="text-slate-700">{formatDate(subtask.createdAt, locale)}</strong></div>}
         </div>
       </Section>
     </div>

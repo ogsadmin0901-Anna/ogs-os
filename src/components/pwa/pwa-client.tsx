@@ -9,6 +9,7 @@ import { Download, Share, SquarePlus, X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { INSTALL_HINT_STORAGE_KEY, installHintKind, isIos, type InstallHint } from "@/lib/pwa/pwa-model";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -112,6 +113,7 @@ export function useInstallApp() {
 
 /** Hộp hướng dẫn cài trên iPhone (Safari không có nút cài). */
 export function InstallGuideDialog({ onClose }: { onClose: () => void }) {
+  const t = useTranslations("components.pwa");
   const ref = useFocusTrap<HTMLDivElement>({ active: true });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -130,9 +132,9 @@ export function InstallGuideDialog({ onClose }: { onClose: () => void }) {
       >
         <div className="flex items-start justify-between gap-3">
           <h2 id="install-guide-title" className="text-[17px] font-bold text-[var(--os-ink)]">
-            Cài app lên màn hình chính
+            {t("caiAppLenManHinhChinh")}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="os-icon-btn -mr-2 -mt-1">
+          <button type="button" onClick={onClose} aria-label={t("dong")} className="os-icon-btn -mr-2 -mt-1">
             <X size={18} aria-hidden />
           </button>
         </div>
@@ -142,7 +144,7 @@ export function InstallGuideDialog({ onClose }: { onClose: () => void }) {
               <Share size={16} aria-hidden />
             </span>
             <span>
-              Mở trang này bằng <b>Safari</b>, bấm nút <b>Chia sẻ</b> ở thanh dưới.
+              {t.rich("buoc1", { b: (chunks) => <b>{chunks}</b> })}
             </span>
           </li>
           <li className="flex items-start gap-3">
@@ -150,13 +152,13 @@ export function InstallGuideDialog({ onClose }: { onClose: () => void }) {
               <SquarePlus size={16} aria-hidden />
             </span>
             <span>
-              Chọn <b>Thêm vào MH chính</b> rồi bấm <b>Thêm</b>.
+              {t.rich("buoc2", { b: (chunks) => <b>{chunks}</b> })}
             </span>
           </li>
         </ol>
-        <p className="mt-4 text-[14px] text-slate-600">Mở app từ biểu tượng trên màn hình chính để dùng toàn màn hình, không có thanh trình duyệt.</p>
+        <p className="mt-4 text-[14px] text-slate-600">{t("moAppTuBieuTuong")}</p>
         <button type="button" onClick={onClose} className="os-btn os-btn-primary mt-5 w-full">
-          Đã hiểu
+          {t("daHieu")}
         </button>
       </div>
     </div>,
@@ -166,6 +168,7 @@ export function InstallGuideDialog({ onClose }: { onClose: () => void }) {
 
 /** Nút / mục "Cài app" (menu Thêm): Android → hộp cài của trình duyệt; iPhone → hộp hướng dẫn. Đã cài / không hỗ trợ → ẩn. */
 export function InstallAppMenuItem({ className }: { className?: string }) {
+  const t = useTranslations("components.pwa");
   const { available, prompt } = useInstallApp();
   const [guide, setGuide] = useState(false);
   if (available === "none") return null;
@@ -173,7 +176,7 @@ export function InstallAppMenuItem({ className }: { className?: string }) {
     <>
       <button type="button" onClick={() => (available === "prompt" ? void prompt() : setGuide(true))} className={className}>
         <Download size={16} className="shrink-0" aria-hidden />
-        Cài app lên màn hình chính
+        {t("caiAppLenManHinhChinh")}
       </button>
       {guide && <InstallGuideDialog onClose={() => setGuide(false)} />}
     </>
@@ -182,20 +185,21 @@ export function InstallAppMenuItem({ className }: { className?: string }) {
 
 /** Khung gợi ý cài app ở đầu trang (chỉ điện thoại, ẩn 14 ngày khi bấm "Để sau"). */
 export function InstallAppCard({ className }: { className?: string }) {
+  const t = useTranslations("components.pwa");
   const { kind, dismiss, prompt } = useInstallApp();
   const [guide, setGuide] = useState(false);
   if (kind === "none") return null;
   return (
-    <div role="region" aria-label="Cài app" className={cn("mb-3 flex items-center gap-3 rounded-xl bg-white p-3 shadow-[0_1px_2px_rgba(16,40,24,0.06)] md:hidden", className)}>
+    <div role="region" aria-label={t("caiApp")} className={cn("mb-3 flex items-center gap-3 rounded-xl bg-white p-3 shadow-[0_1px_2px_rgba(16,40,24,0.06)] md:hidden", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element -- icon tĩnh nhỏ */}
       <img src="/pwa-192.png" alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-lg" />
-      <p className="min-w-0 flex-1 text-[14px] leading-snug text-slate-700">Cài app lên màn hình chính để mở nhanh, toàn màn hình.</p>
+      <p className="min-w-0 flex-1 text-[14px] leading-snug text-slate-700">{t("caiAppDeMoNhanh")}</p>
       <div className="flex shrink-0 flex-col items-stretch gap-1">
         <button type="button" onClick={() => (kind === "prompt" ? void prompt() : setGuide(true))} className="os-btn os-btn-primary os-btn-sm">
-          {kind === "prompt" ? "Cài app" : "Cách cài"}
+          {kind === "prompt" ? t("caiApp") : t("cachCai")}
         </button>
         <button type="button" onClick={dismiss} className="os-btn os-btn-ghost os-btn-sm">
-          Để sau
+          {t("deSau")}
         </button>
       </div>
       {guide && <InstallGuideDialog onClose={() => setGuide(false)} />}

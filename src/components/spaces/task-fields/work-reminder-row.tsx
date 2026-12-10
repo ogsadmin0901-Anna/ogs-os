@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { BellRing } from "lucide-react";
 import { getWorkReminders, type WorkReminderView } from "@/actions/work-reminders";
 import { actionErrorMessage } from "@/lib/action-error";
-import { formatDeadlineFull } from "@/lib/crm/customer-work-model";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
+import { useFormat } from "@/components/i18n/use-format";
 
 // Dòng "Nhắc hạn" của panel việc / mốc (OGS-66): người nhận · giờ nhắc (giờ VN) · trạng thái (Chờ gửi / Đã gửi · Đã đọc|Chưa đọc /
 // Đã hủy). Tự tải; `refreshKey` đổi (hạn / PIC / trạng thái vừa sửa) → tải lại sau khi lần lưu kịp xong.
@@ -21,6 +22,10 @@ const STATUS_TONE: Record<WorkReminderView["status"], string> = {
 };
 
 export function WorkReminderRow({ workItemId, refreshKey, labelWidth = 110 }: { workItemId: string; refreshKey?: string; labelWidth?: number }) {
+  const t = useTranslations("components.spaces.taskFields.workReminderRow");
+  const fmt = useFormat();
+  const statusText = (r: WorkReminderView) =>
+    r.status === "PENDING" ? t("choGui") : r.status === "CANCELLED" ? t("daHuy") : r.read ? t("daGuiDaDoc") : t("daGuiChuaDoc");
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const firstLoad = useRef(true);
 
@@ -29,7 +34,7 @@ export function WorkReminderRow({ workItemId, refreshKey, labelWidth = 110 }: { 
     const run = () =>
       getWorkReminders(workItemId)
         .then((rows) => alive && setLoad({ status: "ready", rows }))
-        .catch((err: unknown) => alive && setLoad({ status: "error", message: actionErrorMessage(err, "Không tải được nhắc hạn") }));
+        .catch((err: unknown) => alive && setLoad({ status: "error", message: actionErrorMessage(err, t("khongTaiDuocNhacHan")) }));
     // Lần đầu tải ngay; các lần sau (vừa sửa hạn / PIC / trạng thái) chờ lần lưu xong.
     const timer = setTimeout(run, firstLoad.current ? 0 : RELOAD_DELAY_MS);
     firstLoad.current = false;
@@ -37,18 +42,18 @@ export function WorkReminderRow({ workItemId, refreshKey, labelWidth = 110 }: { 
       alive = false;
       clearTimeout(timer);
     };
-  }, [workItemId, refreshKey]);
+  }, [workItemId, refreshKey, t]);
 
   return (
     <div className="flex items-start gap-3 py-1" data-work-reminders={workItemId}>
       <span className="shrink-0 pt-1 text-[12px] font-medium text-slate-500" style={{ width: labelWidth }}>
-        Nhắc hạn
+        {t("nhacHan")}
       </span>
       <div className="min-w-0 flex-1 text-[12px]">
-        {load.status === "loading" && <span className="text-slate-400">Đang tải…</span>}
+        {load.status === "loading" && <span className="text-slate-400">{t("dangTai")}</span>}
         {load.status === "error" && <span className="text-rose-700">{load.message}</span>}
         {load.status === "ready" && load.rows.length === 0 && (
-          <span className="text-slate-400">Chưa có nhắc — có hạn và PIC thì nhắc lúc 09:00 ngày đến hạn</span>
+          <span className="text-slate-400">{t("chuaCoNhacCoHan")}</span>
         )}
         {load.status === "ready" && load.rows.length > 0 && (
           <ul className="space-y-1">
@@ -56,8 +61,8 @@ export function WorkReminderRow({ workItemId, refreshKey, labelWidth = 110 }: { 
               <li key={r.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <BellRing size={12} className="shrink-0 text-slate-400" aria-hidden />
                 <span className="font-medium text-slate-700">{r.recipientName}</span>
-                <span className="text-slate-500">{formatDeadlineFull(r.remindAt)}</span>
-                <span className={cn("rounded-full border px-1.5 py-px text-[11px] font-medium", STATUS_TONE[r.status])}>{r.label}</span>
+                <span className="text-slate-500">{fmt.dateTime(r.remindAt)}</span>
+                <span className={cn("rounded-full border px-1.5 py-px text-[11px] font-medium", STATUS_TONE[r.status])}>{statusText(r)}</span>
               </li>
             ))}
           </ul>

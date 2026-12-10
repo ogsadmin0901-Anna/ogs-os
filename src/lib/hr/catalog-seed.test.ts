@@ -9,7 +9,7 @@ import {
   SEED_JOB_TITLES,
   SEED_LEVELS,
 } from "./hr-model";
-import { employeeTypeLabel, HR_TEXT, hrText } from "./hr-i18n";
+import { employeeTypeLabel } from "./hr-i18n";
 
 // OGS-89: danh mục chuẩn + ô Chức danh lọc theo phòng + chữ song ngữ phần mới.
 
@@ -96,14 +96,11 @@ test("jobTitleChoices: chưa chọn phòng → tất cả; chức danh đang ch�
   assert.deepEqual(added.items.map((t) => t.id), ["acc"]);
 });
 
-test("hr-i18n: khoá VI / EN khớp; tên 4 loại nhân sự theo ngôn ngữ, tên tự đặt giữ nguyên", () => {
-  assert.deepEqual(Object.keys(HR_TEXT.en).sort(), Object.keys(HR_TEXT.vi).sort());
+test("hr-i18n: tên 4 loại nhân sự theo ngôn ngữ, tên tự đặt giữ nguyên", () => {
   for (const name of SEED_EMPLOYEE_TYPES) {
     assert.equal(employeeTypeLabel(name, "en"), name);
     assert.notEqual(employeeTypeLabel(name, "vi"), "");
   }
   assert.equal(employeeTypeLabel("full TIME", "vi"), "Toàn thời gian");
   assert.equal(employeeTypeLabel("Part time", "vi"), "Part time");
-  assert.equal(hrText("en")("showAllTitlesCount", { count: 3 }), "Show all job titles (3 more)");
-  assert.equal(hrText("vi")("employeeType"), "Loại nhân sự");
 });

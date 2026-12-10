@@ -13,6 +13,8 @@ import { TASK_DRAG_MIME, errorMessage } from "./calendar-constants";
 import { useDebouncedValue } from "./calendar-hooks";
 import { CalendarTaskList } from "./calendar-task-list";
 import { useUnscheduled } from "./calendar-unscheduled";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Panel "Việc cần làm": việc chưa xong ở MỌI space (không gồm CRM) — "Của tôi" (giao cho tôi — PIC, không tính người tạo) hoặc
 // "Tất cả backlog", lọc được theo 1 space — SUBTASK trước, gom dưới việc cha
@@ -25,10 +27,10 @@ const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visibl
 
 type TaskScope = "mine" | "all";
 
-const SCOPE_LABEL: Record<TaskScope, { label: string; title: string }> = {
-  mine: { label: "Của tôi", title: "Việc giao cho tôi (tôi là PIC)" },
-  all: { label: "Tất cả backlog", title: "Mọi việc chưa xong trong backlog các space (không gồm CRM)" },
-};
+const SCOPE_LABEL = (t: Translate): Record<TaskScope, { label: string; title: string }> => ({
+  mine: { label: t("cuaToi"), title: t("viecGiaoChoToiToi") },
+  all: { label: t("tatCaBacklog"), title: t("moiViecChuaXongTrong") },
+});
 /** Giá trị "mọi space" của ô chọn space. */
 const ALL_SPACES = "all";
 
@@ -74,6 +76,7 @@ function useCalendarTasks(
   /** Lọc "Chưa xếp lịch": tải đúng các việc đó (không bị cắt bởi giới hạn số dòng của danh sách đầy đủ). */
   focusKey: string,
 ) {
+  const t = useTranslations("components.spaces.calendar.calendarTasksPanel");
   const [tasks, setTasks] = useState<CalendarTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +90,7 @@ function useCalendarTasks(
         setError(null);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(errorMessage(err, "Không tải được danh sách việc"));
+        if (!cancelled) setError(errorMessage(err, t("khongTaiDuocDanhSach")));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -95,7 +98,7 @@ function useCalendarTasks(
     return () => {
       cancelled = true;
     };
-  }, [person, scope, spaceId, query, refreshKey, retryKey, focusKey]);
+  }, [person, scope, spaceId, query, refreshKey, retryKey, focusKey, t]);
   return { tasks, loading, error };
 }
 
@@ -125,6 +128,7 @@ export function CalendarTasksPanel({
   unscheduledOnly,
   onUnscheduledOnlyChange,
 }: CalendarTasksPanelProps) {
+  const t = useTranslations("components.spaces.calendar.calendarTasksPanel");
   const unscheduled = useUnscheduled();
   const unscheduledCount = unscheduled.unscheduled.size;
   const [query, setQuery] = useState("");
@@ -148,7 +152,7 @@ export function CalendarTasksPanel({
     ? tasks.filter((task) => isUnscheduled(unscheduled, { kind: task.kind, id: task.id, parentId: task.parent?.id }))
     : tasks;
   const spaceOptions = [
-    { value: ALL_SPACES, label: "Mọi space" },
+    { value: ALL_SPACES, label: t("moiSpace") },
     ...spaces.map((space) => ({ value: space.id, label: space.name })),
   ];
 
@@ -162,39 +166,39 @@ export function CalendarTasksPanel({
   const panel = (
     <aside
       id={id}
-      aria-label="Việc cần làm"
+      aria-label={t("viecCanLam")}
       className={`flex min-h-0 flex-col bg-white ${docked ? "w-72 shrink-0 border-l border-slate-200" : "h-full"}`}
     >
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex items-center gap-2 border-b border-slate-100 px-3 py-2.5">
-          <h2 className="text-[13px] font-semibold text-slate-800">Việc cần làm</h2>
+          <h2 className="text-[13px] font-semibold text-slate-800">{t("viecCanLam")}</h2>
           {!loading && !error && (
             <span className="rounded-full bg-slate-100 px-1.5 text-[11px] font-semibold tabular-nums text-slate-600">{shownTasks.length}</span>
           )}
-          {loading && <LoaderCircle size={13} aria-label="Đang tải" className="animate-spin text-slate-500" />}
+          {loading && <LoaderCircle size={13} aria-label={t("dangTai")} className="animate-spin text-slate-500" />}
           <button
             type="button"
             onClick={onClose}
-            aria-label="Ẩn danh sách việc"
+            aria-label={t("anDanhSachViec")}
             className={`ml-auto rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 ${FOCUS_RING}`}
           >
             <PanelRightClose size={16} aria-hidden />
           </button>
         </div>
         <div className="space-y-1.5 px-3 pb-2 pt-2.5">
-          <div role="group" aria-label="Phạm vi việc" className="grid grid-cols-2 gap-0.5 rounded-lg bg-slate-100 p-0.5">
+          <div role="group" aria-label={t("phamViViec")} className="grid grid-cols-2 gap-0.5 rounded-lg bg-slate-100 p-0.5">
             {(["mine", "all"] as const).map((value) => (
               <button
                 key={value}
                 type="button"
                 onClick={() => setScope(value)}
                 aria-pressed={scope === value}
-                title={SCOPE_LABEL[value].title}
+                title={SCOPE_LABEL(t)[value].title}
                 className={`truncate rounded-md px-2 py-1 text-[12px] font-medium transition-colors ${FOCUS_RING} ${
                   scope === value ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                {SCOPE_LABEL[value].label}
+                {SCOPE_LABEL(t)[value].label}
               </button>
             ))}
           </div>
@@ -204,19 +208,19 @@ export function CalendarTasksPanel({
               data-unscheduled-filter
               onClick={() => onUnscheduledOnlyChange(!unscheduledOnly)}
               aria-pressed={unscheduledOnly}
-              title="Việc của tuần đang xem (hạn chót trong tuần / sprint đang chạy) chưa có khối nào trên lịch"
+              title={t("viecCuaTuanDangXem")}
               className={`flex w-full items-center gap-1.5 rounded-md border px-2 py-1 text-left text-[12px] font-medium transition-colors ${FOCUS_RING} ${
                 unscheduledOnly ? "border-amber-400 bg-amber-100 text-amber-900" : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
               }`}
             >
               <TriangleAlert size={13} aria-hidden className="shrink-0 text-amber-600" />
-              <span className="min-w-0 flex-1 truncate">Chưa xếp lịch tuần này</span>
+              <span className="min-w-0 flex-1 truncate">{t("chuaXepLichTuanNay")}</span>
               <span className="shrink-0 rounded-full bg-white/70 px-1.5 text-[11px] font-semibold tabular-nums">{unscheduledCount}</span>
             </button>
           )}
           {spaces.length > 1 && (
             <CustomSelect
-              aria-label="Lọc theo space"
+              aria-label={t("locTheoSpace")}
               size="sm"
               value={spaceId}
               onChange={setSpaceId}
@@ -229,13 +233,13 @@ export function CalendarTasksPanel({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              aria-label="Tìm việc cần làm"
-              placeholder="Tìm theo mã hoặc tên…"
+              aria-label={t("timViecCanLam")}
+              placeholder={t("timTheoMaHoacTen")}
               className="h-8 w-full rounded-md border border-slate-200 bg-white pl-8 pr-2 text-[13px] text-slate-800 outline-none transition-colors placeholder:text-slate-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
             />
           </div>
           <p className="text-[12px] text-slate-500">
-            {scheduleDisabledReason ?? "Kéo việc vào lưới để xếp lịch · bấm để xem tiến độ."}
+            {scheduleDisabledReason ?? t("keoViecVaoLuoiDe")}
           </p>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
@@ -247,20 +251,20 @@ export function CalendarTasksPanel({
                 onClick={() => setRetryKey((k) => k + 1)}
                 className={`mt-1.5 inline-flex items-center gap-1 rounded font-semibold text-red-700 hover:underline ${FOCUS_RING}`}
               >
-                <RotateCw size={12} aria-hidden /> Thử lại
+                <RotateCw size={12} aria-hidden /> {t("thuLai")}
               </button>
             </div>
           ) : !loading && shownTasks.length === 0 ? (
             <p className="rounded-lg border border-dashed border-slate-200 px-3 py-6 text-center text-[12px] text-slate-500">
               {unscheduledOnly
                 ? unscheduledCount === 0
-                  ? "Đã xếp lịch đủ mọi việc của tuần này."
-                  : "Không có việc chưa xếp lịch nào khớp bộ lọc."
+                  ? t("daXepLichDuMoi")
+                  : t("khongCoViecChuaXep")
                 : debounced
-                ? "Không có việc nào khớp từ khoá."
+                ? t("khongCoViecNaoKhop")
                 : scope === "mine"
-                  ? "Không còn việc nào chưa xong của bạn."
-                  : "Backlog không còn việc nào chưa xong."}
+                  ? t("khongConViecNaoChua")
+                  : t("backlogKhongConViecNao")}
             </p>
           ) : (
             <ul className={`space-y-2 transition-opacity ${loading ? "opacity-60" : ""}`}>

@@ -12,20 +12,14 @@ import { EmployeeAvatar, StatusBadge } from "@/components/hr/hr-ui";
 import { exportEmployees, listEmployees } from "@/actions/hr-employees";
 import { downloadXlsx } from "@/components/crm/customer-excel-client";
 import { actionErrorMessage } from "@/lib/action-error";
-import {
-  ASSIGNMENT_ROLE_LABEL,
-  CONTRACT_TYPE_LABEL,
-  CONTRACT_TYPES,
-  EMPLOYEE_STATUS_LABEL,
-  EMPLOYEE_STATUSES,
-  flattenTree,
-  formatDay,
-  parseYmd,
-  type EmployeeListFilters,
-} from "@/lib/hr/hr-model";
+import { CONTRACT_TYPES, EMPLOYEE_STATUSES, flattenTree, type EmployeeListFilters } from "@/lib/hr/hr-model";
+import { useFormat } from "@/components/i18n/use-format";
+import type { BoundFormat } from "@/lib/locale-format";
 import type { CatalogOptions, EmployeeRow } from "@/lib/hr/queries";
 import { SALARY_FIELD_LABEL, TAX_FIELD_LABEL } from "@/lib/hr/salary-model";
 import type { SalaryExportColumns } from "@/lib/hr/salary-model";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // S1 — Danh sách nhân viên (OGS-13). Server lọc theo quyền (listEmployees); nút Thêm / lọc loại HĐ / NV nghỉ việc chỉ hiện cho
 // hr.manage, Xuất Excel cho hr.manage hoặc quyền lương (server vẫn kiểm lại). Lưới KHÔNG có cột lương; file xuất có cột lương chỉ khi
@@ -39,6 +33,7 @@ function optionsOf(items: { id: string; name: string }[], allLabel: string): Cus
 
 /** Cột Phòng ban: phòng chính + "+n" phòng kiêm nhiệm (di chuột xem tên, bấm để mở / gập danh sách) — OGS-21. */
 function DepartmentCell({ row }: { row: EmployeeRow }) {
+  const tr = useTranslations("components.hr.employeeList");
   const [open, setOpen] = useState(false);
   const extra = row.secondaryDepartmentNames;
   return (
@@ -51,9 +46,9 @@ function DepartmentCell({ row }: { row: EmployeeRow }) {
             e.stopPropagation();
             setOpen((v) => !v);
           }}
-          title={`Kiêm nhiệm: ${extra.join(", ")}`}
+          title={tr("kiemNhiem", { value: extra.join(", ") })}
           aria-expanded={open}
-          aria-label={`${extra.length} phòng kiêm nhiệm: ${extra.join(", ")}`}
+          aria-label={tr("phongKiemNhiem", { length: extra.length, value: extra.join(", ") })}
           className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-200"
         >
           +{extra.length}
@@ -62,7 +57,7 @@ function DepartmentCell({ row }: { row: EmployeeRow }) {
       {open && (
         <ul className="mt-1 space-y-0.5 text-[11px] text-slate-500">
           {extra.map((name) => (
-            <li key={name}>Kiêm nhiệm: {name}</li>
+            <li key={name}>{tr("kiemNhiem2", { name })}</li>
           ))}
         </ul>
       )}
@@ -70,8 +65,8 @@ function DepartmentCell({ row }: { row: EmployeeRow }) {
   );
 }
 
-const SALARY_EXPORT_HEADER = [
-  `${SALARY_FIELD_LABEL.effectiveFrom} (lương hiện hành)`,
+const SALARY_EXPORT_HEADER = (tr: Translate) => ([
+  tr("luongHienHanh", { effectiveFrom: SALARY_FIELD_LABEL.effectiveFrom }),
   SALARY_FIELD_LABEL.baseSalary,
   SALARY_FIELD_LABEL.phoneAllowance,
   SALARY_FIELD_LABEL.travelAllowance,
@@ -81,15 +76,15 @@ const SALARY_EXPORT_HEADER = [
   TAX_FIELD_LABEL.dependents,
   TAX_FIELD_LABEL.socialInsuranceNumber,
   TAX_FIELD_LABEL.insuranceSalary,
-];
+]);
 const SALARY_EXPORT_WIDTHS = [16, 16, 14, 14, 12, 16, 16, 10, 16, 16];
 
 /** Ô lương của 1 NV (số giữ dạng số để Excel cộng được; chưa có → ô trống). */
-function salaryExportCells(c: SalaryExportColumns | undefined): (string | number)[] {
-  if (!c) return SALARY_EXPORT_HEADER.map(() => "");
+function salaryExportCells(tr: Translate, fmt: BoundFormat, c: SalaryExportColumns | undefined): (string | number)[] {
+  if (!c) return SALARY_EXPORT_HEADER(tr).map(() => "");
   const n = (v: number | null) => (v == null ? "" : v);
   return [
-    c.effectiveFrom ? formatDay(parseYmd(c.effectiveFrom)) : "",
+    c.effectiveFrom ? fmt.date(c.effectiveFrom) : "",
     n(c.baseSalary),
     n(c.phoneAllowance),
     n(c.travelAllowance),
@@ -102,8 +97,8 @@ function salaryExportCells(c: SalaryExportColumns | undefined): (string | number
   ];
 }
 
-function channelText(row: EmployeeRow): string {
-  return row.assignments.map((a) => `${a.channelName} × ${a.industryName} (${ASSIGNMENT_ROLE_LABEL[a.role]})`).join(", ");
+function channelText(row: EmployeeRow, tlRole: Translate): string {
+  return row.assignments.map((a) => `${a.channelName} × ${a.industryName} (${tlRole(a.role)})`).join(", ");
 }
 
 export function EmployeeList({
@@ -116,6 +111,11 @@ export function EmployeeList({
   canExport: boolean;
   catalogs: CatalogOptions;
 }) {
+  const tlAssignmentRole = useTranslations("common.assignmentRole");
+  const tlEmployeeStatus = useTranslations("common.employeeStatus");
+  const tlContractType = useTranslations("common.contractType");
+  const tr = useTranslations("components.hr.employeeList");
+  const fmt = useFormat();
   const router = useRouter();
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
@@ -162,11 +162,11 @@ export function EmployeeList({
       if (res.page !== page) setPage(res.page);
     } catch (err) {
       if (id !== requestId.current) return;
-      setError(actionErrorMessage(err, "Không tải được danh sách nhân viên"));
+      setError(actionErrorMessage(err, tr("khongTaiDuocDanhSach")));
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  }, [activeFilters, page]);
+  }, [activeFilters, page, tr]);
 
   useEffect(() => {
     void load();
@@ -179,18 +179,18 @@ export function EmployeeList({
 
   const departmentOptions = useMemo<CustomSelectOption[]>(
     () => [
-      { value: ALL, label: "Tất cả phòng ban" },
+      { value: ALL, label: tr("tatCaPhongBan") },
       ...flattenTree(catalogs.department).map((d) => ({ value: d.id, label: d.name, depth: d.depth })),
     ],
-    [catalogs.department],
+    [catalogs.department, tr],
   );
   const statusOptions: CustomSelectOption[] = [
-    { value: ALL, label: canManage ? "Tất cả trạng thái" : "Thử việc + Đang làm" },
-    ...EMPLOYEE_STATUSES.filter((s) => canManage || s !== "RESIGNED").map((s) => ({ value: s, label: EMPLOYEE_STATUS_LABEL[s] })),
+    { value: ALL, label: canManage ? tr("tatCaTrangThai") : tr("thuViecDangLam") },
+    ...EMPLOYEE_STATUSES.filter((s) => canManage || s !== "RESIGNED").map((s) => ({ value: s, label: tlEmployeeStatus(s) })),
   ];
   const contractOptions: CustomSelectOption[] = [
-    { value: ALL, label: "Tất cả loại HĐ" },
-    ...CONTRACT_TYPES.map((t) => ({ value: t, label: CONTRACT_TYPE_LABEL[t] })),
+    { value: ALL, label: tr("tatCaLoaiHD") },
+    ...CONTRACT_TYPES.map((t) => ({ value: t, label: tlContractType(t) })),
   ];
   const hasFilter = Object.keys(activeFilters).length > 0;
 
@@ -206,24 +206,24 @@ export function EmployeeList({
     try {
       const { rows, salary } = await exportEmployees(activeFilters);
       if (rows.length === 0) {
-        toast.info("Không có nhân viên nào khớp bộ lọc");
+        toast.info(tr("khongCoNhanVienNao"));
         return;
       }
       const header = [
-        "Mã NV",
-        "Họ tên",
-        "Email công việc",
-        "Chức danh",
-        "Cấp bậc",
-        "Phòng ban",
-        "Phòng kiêm nhiệm",
-        "Quản lý trực tiếp",
-        "Kênh phụ trách",
-        "Trạng thái",
-        "Loại HĐ",
-        "Ngày vào làm",
+        tr("maNV"),
+        tr("hoTen"),
+        tr("emailCongViec"),
+        tr("chucDanh"),
+        tr("capBac"),
+        tr("phongBan"),
+        tr("phongKiemNhiem2"),
+        tr("quanLyTrucTiep"),
+        tr("kenhPhuTrach"),
+        tr("trangThai"),
+        tr("loaiHD"),
+        tr("ngayVaoLam"),
         // Cột lương (OGS-68): chỉ khi server trả `salary` (người xuất có quyền lương).
-        ...(salary ? SALARY_EXPORT_HEADER : []),
+        ...(salary ? SALARY_EXPORT_HEADER(tr) : []),
       ];
       const body = rows.map((r) => [
         r.code ?? "",
@@ -234,20 +234,20 @@ export function EmployeeList({
         r.departmentName ?? "",
         r.secondaryDepartmentNames.join(", "),
         r.managerName ?? "",
-        channelText(r),
-        EMPLOYEE_STATUS_LABEL[r.status],
-        r.contractType ? CONTRACT_TYPE_LABEL[r.contractType] : "",
-        r.startDate ? formatDay(parseYmd(r.startDate)) : "",
-        ...(salary ? salaryExportCells(salary[r.id]) : []),
+        channelText(r, tlAssignmentRole),
+        tlEmployeeStatus(r.status),
+        r.contractType ? tlContractType(r.contractType) : "",
+        r.startDate ? fmt.date(r.startDate) : "",
+        ...(salary ? salaryExportCells(tr, fmt, salary[r.id]) : []),
       ]);
       const d = new Date();
       const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
       await downloadXlsx(`nhan-vien_${stamp}.xlsx`, [
-        { name: "Nhân viên", rows: [header, ...body], widths: [10, 26, 28, 20, 14, 22, 28, 24, 40, 12, 14, 14, ...(salary ? SALARY_EXPORT_WIDTHS : [])] },
+        { name: tr("sheetNhanVien"), rows: [header, ...body], widths: [10, 26, 28, 20, 14, 22, 28, 24, 40, 12, 14, 14, ...(salary ? SALARY_EXPORT_WIDTHS : [])] },
       ]);
-      toast.success(`Đã xuất ${rows.length} nhân viên`);
+      toast.success(tr("daXuatNhanVien", { length: rows.length }));
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không xuất được file Excel"));
+      toast.error(actionErrorMessage(err, tr("khongXuatDuocFileExcel")));
     } finally {
       setExporting(false);
     }
@@ -261,15 +261,15 @@ export function EmployeeList({
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Tìm theo tên, mã NV, email"
-            aria-label="Tìm nhân viên"
+            placeholder={tr("timTheoTenMaNV")}
+            aria-label={tr("timNhanVien")}
             className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[13px] outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
           />
         </div>
         <div className="ml-auto flex items-center gap-2">
           {canExport && (
             <Button variant="outline" size="sm" onClick={handleExport} disabled={exporting || loading}>
-              <Download className="size-4" aria-hidden /> {exporting ? "Đang xuất…" : "Xuất Excel"}
+              <Download className="size-4" aria-hidden /> {exporting ? tr("dangXuat") : tr("xuatExcel")}
             </Button>
           )}
           {canManage && (
@@ -277,25 +277,25 @@ export function EmployeeList({
               href="/hr/employees/new"
               className="inline-flex h-7 items-center gap-1 rounded-lg bg-primary px-2.5 text-[0.8rem] font-medium text-primary-foreground hover:bg-primary/80"
             >
-              <Plus className="size-3.5" aria-hidden /> Thêm nhân viên
+              <Plus className="size-3.5" aria-hidden /> {tr("themNhanVien")}
             </Link>
           )}
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <CustomSelect variant="filter" label="Phòng ban" value={filters.departmentId} onChange={setFilter("departmentId")} options={departmentOptions} />
-        <CustomSelect variant="filter" label="Chức danh" value={filters.jobTitleId} onChange={setFilter("jobTitleId")} options={optionsOf(catalogs.jobTitle, "Tất cả chức danh")} />
-        <CustomSelect variant="filter" label="Cấp bậc" value={filters.levelId} onChange={setFilter("levelId")} options={optionsOf(catalogs.level, "Tất cả cấp bậc")} />
-        <CustomSelect variant="filter" label="Kênh" value={filters.channelId} onChange={setFilter("channelId")} options={optionsOf(catalogs.channel, "Tất cả kênh")} />
-        <CustomSelect variant="filter" label="Ngành hàng" value={filters.industryId} onChange={setFilter("industryId")} options={optionsOf(catalogs.industry, "Tất cả ngành hàng")} />
-        <CustomSelect variant="filter" label="Trạng thái" value={filters.status} onChange={setFilter("status")} options={statusOptions} />
+        <CustomSelect variant="filter" label={tr("phongBan")} value={filters.departmentId} onChange={setFilter("departmentId")} options={departmentOptions} />
+        <CustomSelect variant="filter" label={tr("chucDanh")} value={filters.jobTitleId} onChange={setFilter("jobTitleId")} options={optionsOf(catalogs.jobTitle, tr("tatCaChucDanh"))} />
+        <CustomSelect variant="filter" label={tr("capBac")} value={filters.levelId} onChange={setFilter("levelId")} options={optionsOf(catalogs.level, tr("tatCaCapBac"))} />
+        <CustomSelect variant="filter" label={tr("kenh")} value={filters.channelId} onChange={setFilter("channelId")} options={optionsOf(catalogs.channel, tr("tatCaKenh"))} />
+        <CustomSelect variant="filter" label={tr("nganhHang")} value={filters.industryId} onChange={setFilter("industryId")} options={optionsOf(catalogs.industry, tr("tatCaNganhHang"))} />
+        <CustomSelect variant="filter" label={tr("trangThai")} value={filters.status} onChange={setFilter("status")} options={statusOptions} />
         {canManage && (
-          <CustomSelect variant="filter" label="Loại HĐ" value={filters.contractType} onChange={setFilter("contractType")} options={contractOptions} />
+          <CustomSelect variant="filter" label={tr("loaiHD")} value={filters.contractType} onChange={setFilter("contractType")} options={contractOptions} />
         )}
         {hasFilter && (
           <button type="button" onClick={resetFilters} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12px] text-slate-500 hover:bg-slate-100 hover:text-slate-700">
-            <RotateCcw className="size-3.5" aria-hidden /> Xoá lọc
+            <RotateCcw className="size-3.5" aria-hidden /> {tr("xoaLoc")}
           </button>
         )}
       </div>
@@ -304,14 +304,14 @@ export function EmployeeList({
         <table className="w-full min-w-[960px] text-[13px]">
           <thead>
             <tr className="border-b border-slate-100 bg-slate-50/60 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              <th className="w-12 px-3 py-2.5" aria-label="Ảnh" />
-              <th className="px-3 py-2.5">Mã NV</th>
-              <th className="px-3 py-2.5">Họ tên</th>
-              <th className="px-3 py-2.5">Chức danh</th>
-              <th className="px-3 py-2.5">Phòng ban</th>
-              <th className="px-3 py-2.5">Quản lý trực tiếp</th>
-              <th className="px-3 py-2.5">Kênh phụ trách</th>
-              <th className="px-3 py-2.5">Trạng thái</th>
+              <th className="w-12 px-3 py-2.5" aria-label={tr("anh")} />
+              <th className="px-3 py-2.5">{tr("maNV")}</th>
+              <th className="px-3 py-2.5">{tr("hoTen")}</th>
+              <th className="px-3 py-2.5">{tr("chucDanh")}</th>
+              <th className="px-3 py-2.5">{tr("phongBan")}</th>
+              <th className="px-3 py-2.5">{tr("quanLyTrucTiep")}</th>
+              <th className="px-3 py-2.5">{tr("kenhPhuTrach")}</th>
+              <th className="px-3 py-2.5">{tr("trangThai")}</th>
             </tr>
           </thead>
           <tbody aria-busy={loading || undefined}>
@@ -355,7 +355,7 @@ export function EmployeeList({
                             <span
                               key={`${a.channelId}:${a.industryId}`}
                               className={`rounded px-1.5 py-0.5 text-[11px] ${a.role === "OWNER" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"}`}
-                              title={`${a.channelName} × ${a.industryName} — ${ASSIGNMENT_ROLE_LABEL[a.role]}`}
+                              title={`${a.channelName} × ${a.industryName} — ${tlAssignmentRole(a.role)}`}
                             >
                               {a.channelName} · {a.industryName}
                             </span>
@@ -375,7 +375,7 @@ export function EmployeeList({
           <div className="flex flex-col items-center gap-2 px-4 py-10 text-center" role="alert">
             <p className="text-[13px] text-red-600">{error}</p>
             <Button variant="outline" size="sm" onClick={() => void load()}>
-              Thử lại
+              {tr("thuLai")}
             </Button>
           </div>
         )}
@@ -383,16 +383,16 @@ export function EmployeeList({
           <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
             <Users className="size-8 text-slate-300" aria-hidden />
             <p className="text-[13px] font-medium text-slate-600">
-              {hasFilter ? "Không có nhân viên nào khớp bộ lọc" : "Chưa có nhân viên nào"}
+              {hasFilter ? tr("khongCoNhanVienNao") : tr("chuaCoNhanVienNao")}
             </p>
             {hasFilter ? (
               <button type="button" onClick={resetFilters} className="text-[12px] text-blue-600 hover:underline">
-                Xoá bộ lọc
+                {tr("xoaBoLoc")}
               </button>
             ) : (
               canManage && (
                 <Link href="/hr/employees/new" className="text-[12px] text-blue-600 hover:underline">
-                  Thêm nhân viên đầu tiên
+                  {tr("themNhanVienDauTien")}
                 </Link>
               )
             )}
@@ -402,7 +402,7 @@ export function EmployeeList({
 
       {data && data.total > 0 && (
         <div className="flex items-center justify-between">
-          <p className="text-[12px] text-slate-500">{data.total} nhân viên</p>
+          <p className="text-[12px] text-slate-500">{tr("nhanVien", { total: data.total })}</p>
           <Pagination totalItems={data.total} pageSize={data.pageSize} currentPage={page} onPageChange={setPage} />
         </div>
       )}

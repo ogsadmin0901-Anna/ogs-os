@@ -7,6 +7,7 @@ import { decideDiscussionStories, getDiscussion, hideDiscussion, updateDiscussio
 import { actionErrorMessage } from "@/lib/action-error";
 import type { DecideResult, DiscussionDetail, DiscussionStoryInput, DiscussionStoryView } from "@/lib/discussion/types";
 import { decideToast, pendingStoryIds, storyPatch } from "@/lib/discussion/ui-helpers";
+import { useTranslations } from "next-intl";
 
 export type DialogBusy = "add" | "drop" | "hide" | null;
 
@@ -27,6 +28,7 @@ function applyDecideResult(detail: DiscussionDetail, result: DecideResult): Disc
  * Hộp được gắn `key` theo id phiên → đổi phiên là dựng lại từ đầu (không cần reset state).
  */
 export function useDiscussionDialog(id: string, onChanged: () => void, onClose: () => void) {
+  const t = useTranslations("components.discussion.useDiscussionDialog");
   const router = useRouter();
   const [detail, setDetail] = useState<DiscussionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,9 +41,9 @@ export function useDiscussionDialog(id: string, onChanged: () => void, onClose: 
     let cancelled = false;
     getDiscussion(id)
       .then((d) => { if (!cancelled) setDetail(d); })
-      .catch((err: unknown) => { if (!cancelled) setError(actionErrorMessage(err, "Không mở được phiên trao đổi")); });
+      .catch((err: unknown) => { if (!cancelled) setError(actionErrorMessage(err, t("khongMoDuocPhienTrao"))); });
     return () => { cancelled = true; };
-  }, [id]);
+  }, [id, t]);
 
   const pendingIds = detail ? pendingStoryIds(detail.stories) : [];
   const selectedIds = pendingIds.filter((sid) => selected.has(sid));
@@ -76,7 +78,7 @@ export function useDiscussionDialog(id: string, onChanged: () => void, onClose: 
       onChanged();
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, kind === "add" ? "Không đưa được vào Discovery" : "Không bỏ được các mục đã chọn"));
+      toast.error(actionErrorMessage(err, kind === "add" ? t("khongDuaDuocVaoDiscovery") : t("khongBoDuocCacMuc")));
     } finally {
       setBusy(null);
     }
@@ -87,11 +89,11 @@ export function useDiscussionDialog(id: string, onChanged: () => void, onClose: 
     setBusy("hide");
     try {
       await hideDiscussion(detail.id);
-      toast.success("Đã ẩn phiên trao đổi");
+      toast.success(t("daAnPhienTraoDoi"));
       onChanged();
       onClose();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không ẩn được phiên trao đổi"));
+      toast.error(actionErrorMessage(err, t("khongAnDuocPhienTrao")));
       setBusy(null);
     }
   }
@@ -108,7 +110,7 @@ export function useDiscussionDialog(id: string, onChanged: () => void, onClose: 
       setDetail((d) => d && { ...d, stories: d.stories.map((s) => (s.id === story.id ? { ...s, ...value } : s)) });
       setEditingId(null);
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không lưu được thay đổi"));
+      toast.error(actionErrorMessage(err, t("khongLuuDuocThayDoi")));
     } finally {
       setSavingId(null);
     }

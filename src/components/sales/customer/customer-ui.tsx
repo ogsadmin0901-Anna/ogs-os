@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { CARD, FOCUS_RING } from "@/components/sales/customer/customer-styles";
+import { useTranslations } from "next-intl";
 
 // Primitive dùng chung của trang khách hàng (thẻ kiểu Bitrix24): avatar, tag, nút sao chép, thẻ gập/mở
 // (nhớ trạng thái trong localStorage — try/catch, thiếu storage vẫn chạy).
@@ -76,23 +77,24 @@ export function TagChips({ tags, className = "" }: { tags: string[]; className?:
 
 /** Nút sao chép nhỏ (SĐT, email, địa chỉ). */
 export function CopyButton({ value, label, className = "" }: { value: string; label: string; className?: string }) {
+  const tr = useTranslations("components.sales.customer.customerUi");
   const [done, setDone] = useState(false);
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
       setDone(true);
-      toast.success(`Đã sao chép ${label.toLowerCase()}`);
+      toast.success(tr("daSaoChep", { value: label.toLowerCase() }));
       window.setTimeout(() => setDone(false), 1500);
     } catch {
-      toast.error("Trình duyệt không cho sao chép — hãy chọn và sao chép thủ công");
+      toast.error(tr("trinhDuyetKhongChoSao"));
     }
   }
   return (
     <button
       type="button"
       onClick={copy}
-      aria-label={`Sao chép ${label.toLowerCase()}`}
-      title={`Sao chép ${label.toLowerCase()}`}
+      aria-label={tr("saoChep", { value: label.toLowerCase() })}
+      title={tr("saoChep", { value: label.toLowerCase() })}
       className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-white hover:text-blue-600 ${FOCUS_RING} ${className}`}
     >
       <Icon name={done ? "check" : "copy"} size={12} className={done ? "text-emerald-600" : undefined} />

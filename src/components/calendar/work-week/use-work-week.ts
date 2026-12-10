@@ -8,6 +8,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import type { Ymd } from "@/lib/calendar-time";
 import type { WeekChecklistItem, WeekTask, WorkWeekView } from "@/lib/work-week/types";
 import { applyChecklistProgress, applyChecklistToTasks, applyManualProgress, clampPercent } from "./work-week-format";
+import { useTranslations } from "next-intl";
 
 // Dữ liệu tab "Tuần làm việc": tải theo (người, tuần), cập nhật LẠC QUAN (% tay, tick checklist) — lỗi thì
 // trả lại giá trị cũ + toast.
@@ -27,6 +28,7 @@ const sameRequest = (a: WeekRequest, b: WeekRequest) => a.person === b.person &&
 const taskKey = (t: Pick<WeekTask, "kind" | "id">) => `${t.kind}:${t.id}`;
 
 export function useWorkWeek({ request, initialView, initialError }: UseWorkWeekOptions) {
+  const tr = useTranslations("components.calendar.workWeek.useWorkWeek");
   const [view, setView] = useState<WorkWeekView | null>(initialView);
   const [error, setError] = useState<string | null>(initialError);
   const [loading, setLoading] = useState(false);
@@ -50,12 +52,12 @@ export function useWorkWeek({ request, initialView, initialError }: UseWorkWeekO
       setError(null);
     } catch (err) {
       if (seq !== seqRef.current) return;
-      if (silent) toast.error(actionErrorMessage(err, "Không tải lại được tuần làm việc"));
-      else setError(actionErrorMessage(err, "Không tải được tuần làm việc"));
+      if (silent) toast.error(actionErrorMessage(err, tr("khongTaiLaiDuocTuan")));
+      else setError(actionErrorMessage(err, tr("khongTaiDuocTuanLam")));
     } finally {
       if (seq === seqRef.current) setLoading(false);
     }
-  }, []);
+  }, [tr]);
 
   // Đổi người / tuần (hoặc bấm Thử lại) → tải; tuần đã có sẵn từ server thì bỏ qua lần đầu.
   useEffect(() => {
@@ -86,10 +88,10 @@ export function useWorkWeek({ request, initialView, initialError }: UseWorkWeekO
         }
       } catch (err) {
         restoreTask(task);
-        toast.error(actionErrorMessage(err, "Không cập nhật được tiến độ"));
+        toast.error(actionErrorMessage(err, tr("khongCapNhatDuocTien")));
       }
     },
-    [patchTasks, restoreTask],
+    [patchTasks, restoreTask, tr],
   );
 
   const toggleChecklist = useCallback(
@@ -110,10 +112,10 @@ export function useWorkWeek({ request, initialView, initialError }: UseWorkWeekO
             }),
           );
         }
-        toast.error(actionErrorMessage(err, "Không cập nhật được checklist"));
+        toast.error(actionErrorMessage(err, tr("khongCapNhatDuocChecklist")));
       }
     },
-    [patchTasks],
+    [patchTasks, tr],
   );
 
   /** % 1 subtask trong checklist (lạc quan → setTaskProgress; lỗi trả lại các việc liên quan). */
@@ -125,10 +127,10 @@ export function useWorkWeek({ request, initialView, initialError }: UseWorkWeekO
         await setTaskProgress({ kind: "subtask", id: item.id, percent });
       } catch (err) {
         if (before) patchTasks(() => before);
-        toast.error(actionErrorMessage(err, "Không cập nhật được tiến độ subtask"));
+        toast.error(actionErrorMessage(err, tr("khongCapNhatDuocTien2")));
       }
     },
-    [patchTasks],
+    [patchTasks, tr],
   );
 
   return { view, error, loading, retry, setProgress, toggleChecklist, setChecklistProgress };

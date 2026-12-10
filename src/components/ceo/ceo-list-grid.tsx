@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { DataTable, type DataColumn } from "@/components/os/data-table";
 import { StatusChip } from "@/components/os/os-ui";
 import { fmtYmd, type CeoListRow } from "@/lib/ceo/ceo-overview-model";
@@ -9,10 +10,11 @@ import { fmtYmd, type CeoListRow } from "@/lib/ceo/ceo-overview-model";
 // định, chọn cột, ↑ ↓ + Enter mở bản ghi gốc. Điện thoại: thẻ (tên đậm · space · PIC · hạn · chip trạng thái), bấm thẻ mở.
 
 export function CeoListGrid({ rows, dueLabel }: { rows: readonly CeoListRow[]; dueLabel: string }) {
+  const t = useTranslations("components.ceo.ceoListTable");
   const columns: DataColumn<CeoListRow>[] = [
     {
       key: "code",
-      header: "Mã",
+      header: t("ma"),
       mobile: "hide",
       className: "whitespace-nowrap font-mono text-[12px] text-slate-600",
       sortValue: (r) => r.code,
@@ -24,7 +26,7 @@ export function CeoListGrid({ rows, dueLabel }: { rows: readonly CeoListRow[]; d
     },
     {
       key: "title",
-      header: "Tên",
+      header: t("ten"),
       mobile: "title",
       className: "max-w-[360px]",
       sortValue: (r) => r.title,
@@ -40,14 +42,14 @@ export function CeoListGrid({ rows, dueLabel }: { rows: readonly CeoListRow[]; d
         </>
       ),
     },
-    { key: "space", header: "Space", className: "whitespace-nowrap text-slate-600", sortValue: (r) => r.spaceName, cell: (r) => r.spaceName },
+    { key: "space", header: t("space"), className: "whitespace-nowrap text-slate-600", sortValue: (r) => r.spaceName, cell: (r) => r.spaceName },
     {
       key: "pic",
       header: "PIC",
       className: "whitespace-nowrap text-slate-600",
       sortValue: (r) => r.picName,
-      cell: (r) => r.picName ?? <span className="text-slate-400">Chưa có</span>,
-      mobileCell: (r) => (r.picName ? `PIC: ${r.picName}` : "Chưa có PIC"),
+      cell: (r) => r.picName ?? <span className="text-slate-400">{t("chuaCo")}</span>,
+      mobileCell: (r) => (r.picName ? t("picValue", { value: r.picName }) : t("chuaCoPic")),
     },
     {
       key: "due",
@@ -55,11 +57,11 @@ export function CeoListGrid({ rows, dueLabel }: { rows: readonly CeoListRow[]; d
       className: "whitespace-nowrap tabular-nums text-slate-600",
       sortValue: (r) => r.due,
       cell: (r) => (r.due ? fmtYmd(r.due) : <span className="text-slate-400">—</span>),
-      mobileCell: (r) => (r.due ? `${dueLabel}: ${fmtYmd(r.due)}` : null),
+      mobileCell: (r) => (r.due ? t("dueValue", { label: dueLabel, value: fmtYmd(r.due) }) : null),
     },
     {
       key: "status",
-      header: "Trạng thái",
+      header: t("trangThai"),
       mobile: "status",
       className: "whitespace-nowrap text-slate-600",
       sortValue: (r) => r.status,
@@ -70,7 +72,7 @@ export function CeoListGrid({ rows, dueLabel }: { rows: readonly CeoListRow[]; d
   return (
     <DataTable
       id="ceo-list"
-      ariaLabel="Danh sách bản ghi"
+      ariaLabel={t("danhSachBanGhi")}
       columns={columns}
       rows={rows}
       rowKey={(r) => r.id}

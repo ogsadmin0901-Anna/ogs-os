@@ -3,6 +3,8 @@
 import { ListChecks } from "lucide-react";
 import { formatHm, remainingText, taskTimeMetrics, type TaskTimeMetrics } from "@/lib/calendar-task-metrics";
 import type { CalendarChecklistCount } from "@/lib/time-block-types";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Số liệu gọn của 1 việc trên Calendar: "Est 8h · Đã làm 3h · Còn 5h" (vượt → "Vượt 1h" đỏ) + "Sắp tới 1h" +
 // thanh tiến độ mảnh (đã làm đậm, sắp tới nhạt, so với ước lượng) + ô checklist "2/5". Dùng ở panel "Việc cần làm"
@@ -13,17 +15,18 @@ export function metricsOf(task: { estimate: number | null; spentMinutes: number;
 }
 
 /** "Est 4h · Đã làm 2h · Còn 2h" — câu đọc được cho trình đọc màn hình / tooltip. */
-export function metricsSummary(metrics: TaskTimeMetrics): string {
+export function metricsSummary(t: Translate, metrics: TaskTimeMetrics): string {
   const estimate = metrics.estimateMinutes === null ? "—" : formatHm(metrics.estimateMinutes);
-  return `Est ${estimate} · Đã làm ${formatHm(metrics.spentMinutes)} · ${remainingText(metrics)}`;
+  return t("estDaLam", { estimate, value: formatHm(metrics.spentMinutes), value2: remainingText(metrics) });
 }
 
 /** Dòng chữ gọn; phần "Còn / Vượt" tô màu theo tình trạng. */
 export function MetricsText({ metrics, className = "" }: { metrics: TaskTimeMetrics; className?: string }) {
+  const t = useTranslations("components.spaces.calendar.taskMetricsLine");
   const estimate = metrics.estimateMinutes === null ? "—" : formatHm(metrics.estimateMinutes);
   return (
-    <span data-task-metrics className={`tabular-nums ${className}`} title={metricsSummary(metrics)}>
-      Est {estimate} · Đã làm {formatHm(metrics.spentMinutes)} ·{" "}
+    <span data-task-metrics className={`tabular-nums ${className}`} title={metricsSummary(t, metrics)}>
+      {t("estDaLam2", { estimate, value: formatHm(metrics.spentMinutes) })}
       <span className={metrics.overrun ? "font-semibold text-red-600" : metrics.remainingMinutes === null ? "" : "font-medium text-slate-700"}>
         {remainingText(metrics)}
       </span>
@@ -33,6 +36,7 @@ export function MetricsText({ metrics, className = "" }: { metrics: TaskTimeMetr
 
 /** Thanh mảnh: đã làm (đậm) + sắp tới (nhạt) trên nền ước lượng; vượt → đỏ cả thanh. Không ước lượng → không vẽ. */
 export function MetricsBar({ metrics, className = "" }: { metrics: TaskTimeMetrics; className?: string }) {
+  const t = useTranslations("components.spaces.calendar.taskMetricsLine");
   const estimate = metrics.estimateMinutes;
   if (estimate === null) return null;
   const spent = Math.min(1, metrics.spentMinutes / estimate);
@@ -40,7 +44,7 @@ export function MetricsBar({ metrics, className = "" }: { metrics: TaskTimeMetri
   return (
     <span
       role="img"
-      aria-label={`Đã làm ${Math.round((metrics.spentMinutes / estimate) * 100)}% ước lượng`}
+      aria-label={t("daLamUocLuong", { value: Math.round((metrics.spentMinutes / estimate) * 100) })}
       className={`flex h-1 w-full overflow-hidden rounded-full bg-slate-100 ${className}`}
     >
       <span className={metrics.overrun ? "bg-red-500" : "bg-blue-500"} style={{ width: `${spent * 100}%` }} />
@@ -51,12 +55,13 @@ export function MetricsBar({ metrics, className = "" }: { metrics: TaskTimeMetri
 
 /** Ô checklist "2/5" (subtask đã xong / tổng) — xong hết → xanh lá. */
 export function ChecklistPill({ count }: { count: CalendarChecklistCount | null | undefined }) {
+  const t = useTranslations("components.spaces.calendar.taskMetricsLine");
   if (!count || count.total === 0) return null;
   const complete = count.done === count.total;
   return (
     <span
       data-checklist-count
-      title={`Checklist: ${count.done}/${count.total} subtask đã xong`}
+      title={t("checklistSubtaskDaXong", { done: count.done, total: count.total })}
       className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1 text-[11px] font-medium tabular-nums ${
         complete ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"
       }`}
@@ -71,10 +76,11 @@ export function ChecklistPill({ count }: { count: CalendarChecklistCount | null 
 
 /** "Sắp tới 1h" — phút đã xếp lịch nhưng chưa diễn ra. */
 export function UpcomingNote({ minutes }: { minutes: number }) {
+  const t = useTranslations("components.spaces.calendar.taskMetricsLine");
   if (minutes <= 0) return null;
   return (
     <span data-task-upcoming className="tabular-nums text-slate-500">
-      Sắp tới {formatHm(minutes)}
+      {t("sapToi", { value: formatHm(minutes) })}
     </span>
   );
 }

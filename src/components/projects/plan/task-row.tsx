@@ -21,6 +21,8 @@ import { PlanItemActions, PlanItemChips, PlanSelectBox } from "./plan-review-con
 import { TaskRepos } from "./task-repos";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 import { TaskCode } from "@/components/spaces/task-fields/task-code";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // 1 việc trong nhóm: loại (US / Task…), mã, tên (bấm → side panel chi tiết), tiến độ việc con "x/y" (bấm để mở danh sách việc
 // con — owner 2026-11-05: "list US, task ra hết để xem process"), người làm + hạn (quá hạn tô đỏ) + trạng thái sửa ngay trên
@@ -49,6 +51,9 @@ function useTaskEdit(): (edit: TaskEdit) => Promise<boolean> {
 }
 
 function TaskStatusControl({ task, onSave }: { task: ProjectTask; onSave: (edit: TaskEdit) => Promise<boolean> }) {
+  const tWorkStatus = useTranslations("common.workStatus");
+  const tTaskEdits = useTranslations("components.projects.tasks.taskEdits");
+  const t = useTranslations("components.projects.plan.taskRow");
   const [status, setStatus] = useState(task.status);
   const [busy, setBusy] = useState(false);
   // Bị chặn (OGS-35) → hỏi lý do trước khi lưu.
@@ -60,7 +65,7 @@ function TaskStatusControl({ task, onSave }: { task: ProjectTask; onSave: (edit:
         taskStatusTone(status),
       )}
     >
-      {taskStatusLabel(status)}
+      {taskStatusLabel(tWorkStatus, status)}
       {task.canEdit && <ChevronDown size={12} aria-hidden className="opacity-70" />}
     </span>
   );
@@ -70,7 +75,7 @@ function TaskStatusControl({ task, onSave }: { task: ProjectTask; onSave: (edit:
     if (value === "BLOCKED" && blockedReason === undefined) { setAskBlocked(true); return; }
     setStatus(value);
     setBusy(true);
-    const ok = await onSave(statusEdit(task.id, value, blockedReason));
+    const ok = await onSave(statusEdit(tTaskEdits, tWorkStatus, task.id, value, blockedReason));
     setBusy(false);
     if (!ok) setStatus(task.status);
   };
@@ -82,9 +87,9 @@ function TaskStatusControl({ task, onSave }: { task: ProjectTask; onSave: (edit:
       value={status}
       onChange={(v) => void change(v)}
       disabled={busy}
-      aria-label={`Trạng thái “${task.title}”: ${taskStatusLabel(status)}`}
+      aria-label={t("trangThai", { title: task.title, value: taskStatusLabel(tWorkStatus, status) })}
       menuMinWidth={150}
-      options={TASK_STATUSES.map((s) => ({ value: s, label: taskStatusLabel(s), leading: <span className={cn("h-2 w-2 shrink-0 rounded-full", TASK_STATUS_DOT[s])} /> }))}
+      options={TASK_STATUSES.map((s) => ({ value: s, label: taskStatusLabel(tWorkStatus, s), leading: <span className={cn("h-2 w-2 shrink-0 rounded-full", TASK_STATUS_DOT[s])} /> }))}
       triggerClassName={cn("inline-flex rounded-md", FOCUS)}
       triggerContent={pill}
     />
@@ -93,16 +98,18 @@ function TaskStatusControl({ task, onSave }: { task: ProjectTask; onSave: (edit:
 }
 
 function Deadline({ deadline, overdue, today }: { deadline: Ymd | null; overdue: boolean; today: Ymd }) {
-  if (!deadline) return <span className="whitespace-nowrap text-[12px] text-slate-500">Chưa có hạn</span>;
+  const locale = useAppLocale();
+  const t = useTranslations("components.projects.plan.taskRow");
+  if (!deadline) return <span className="whitespace-nowrap text-[12px] text-slate-500">{t("chuaCoHan")}</span>;
   return (
     <span
       data-task-deadline={overdue ? "overdue" : "ok"}
-      title={overdue ? "Quá hạn" : "Hạn chót"}
+      title={overdue ? t("quaHan") : t("hanChot")}
       className={cn("inline-flex items-center gap-1 whitespace-nowrap text-[12px] tabular-nums", overdue ? "font-semibold text-rose-700" : "text-slate-600")}
     >
       <CalendarDays size={13} aria-hidden />
-      {formatYmd(deadline, deadline.slice(0, 4) !== today.slice(0, 4))}
-      {overdue && <span className="sr-only">(quá hạn)</span>}
+      {formatYmd(deadline, deadline.slice(0, 4) !== today.slice(0, 4), locale)}
+      {overdue && <span className="sr-only">{t("quaHan2")}</span>}
     </span>
   );
 }
@@ -119,6 +126,7 @@ function TypeTag({ task }: { task: ProjectTask }) {
 }
 
 function SubtaskToggle({ task, open, controls, onToggle }: { task: ProjectTask; open: boolean; controls: string; onToggle: () => void }) {
+  const t = useTranslations("components.projects.plan.taskRow");
   const total = task.subtasks.length;
   const done = task.subtasks.filter((s) => s.status === "DONE").length;
   const pct = progressPct(done, total);
@@ -128,7 +136,7 @@ function SubtaskToggle({ task, open, controls, onToggle }: { task: ProjectTask; 
       data-subtask-toggle
       aria-expanded={open}
       aria-controls={controls}
-      aria-label={`${open ? "Ẩn" : "Hiện"} ${total} việc con của “${task.title}” (${done} xong)`}
+      aria-label={t("viecConCuaXong", { value: open ? t("an") : t("hien"), total, title: task.title, done })}
       onClick={onToggle}
       className={cn("inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-[12px] tabular-nums text-slate-600 transition-colors hover:bg-slate-100", FOCUS)}
     >
@@ -150,6 +158,8 @@ function SubtaskIcon({ status }: { status: string }) {
 }
 
 function SubtaskList({ id, subtasks, today }: { id: string; subtasks: readonly ProjectSubtask[]; today: Ymd }) {
+  const locale = useAppLocale();
+  const tWorkStatus = useTranslations("common.workStatus");
   return (
     <ul id={id} data-subtask-list className="mt-1.5 space-y-0.5 border-l-2 border-slate-100 pl-3 sm:ml-[68px]">
       {subtasks.map((s) => {
@@ -157,7 +167,7 @@ function SubtaskList({ id, subtasks, today }: { id: string; subtasks: readonly P
         return (
           <li key={s.id} data-subtask-row={s.id} className="flex min-w-0 items-center gap-2 py-0.5 text-[13px]">
             <SubtaskIcon status={s.status} />
-            <span className="sr-only">{taskStatusLabel(s.status)}:</span>
+            <span className="sr-only">{taskStatusLabel(tWorkStatus, s.status)}:</span>
             {s.key && <span className="shrink-0 font-mono text-[11px] text-slate-500">{s.key}</span>}
             <span className={cn("min-w-0 flex-1 truncate", done ? "text-slate-500 line-through" : "text-slate-700")} title={s.title}>
               {s.title}
@@ -165,7 +175,7 @@ function SubtaskList({ id, subtasks, today }: { id: string; subtasks: readonly P
             {s.assignee && <span className="hidden max-w-[140px] shrink-0 truncate text-[12px] text-slate-500 sm:inline">{s.assignee.name}</span>}
             {s.deadline && (
               <span className={cn("shrink-0 text-[12px] tabular-nums", !done && s.deadline < today ? "font-semibold text-rose-700" : "text-slate-500")}>
-                {formatYmd(s.deadline, s.deadline.slice(0, 4) !== today.slice(0, 4))}
+                {formatYmd(s.deadline, s.deadline.slice(0, 4) !== today.slice(0, 4), locale)}
               </span>
             )}
           </li>
@@ -193,6 +203,9 @@ export function TaskRow({
   /** plan_state của Epic chứa việc — Duyệt việc khi Epic còn chờ duyệt bị khoá. */
   parentPlanState?: ProjectTask["planState"];
 }) {
+  const tTaskEdits = useTranslations("components.projects.tasks.taskEdits");
+  const t = useTranslations("components.projects.plan.taskRow");
+  const locale = useAppLocale();
   const save = useTaskEdit();
   const allOpen = useContext(SubtasksOpenContext);
   const [open, setOpen] = useState(allOpen);
@@ -228,10 +241,10 @@ export function TaskRow({
           </TaskTitleLink>
           {task.needsHuman && !done && (
             <span
-              title="Agent không làm việc này (quá sức Agent Dev hoặc bị kẹt) — người xử lý. Lý do ở bình luận của bot trong việc."
+              title={t("agentKhongLamViecNay")}
               className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 ring-1 ring-inset ring-red-200"
             >
-              Cần người
+              {t("canNguoi")}
             </span>
           )}
           <PlanItemChips state={task.planState} note={task.planNote} />
@@ -246,7 +259,7 @@ export function TaskRow({
             manager={task.manager ?? null}
             people={people}
             canEdit={task.canEdit}
-            onSave={(person) => save(assignEdit(task.id, person))}
+            onSave={(person) => save(assignEdit(tTaskEdits, task.id, person))}
             className="w-32 lg:w-40"
           />
           <TaskDeadlineEditor
@@ -254,7 +267,7 @@ export function TaskRow({
             taskTitle={task.title}
             deadline={task.deadline}
             canEdit={task.canEdit}
-            onSave={(deadline) => save(deadlineEdit(task.id, deadline))}
+            onSave={(deadline) => save(deadlineEdit(tTaskEdits, task.id, deadline, locale))}
             className="w-[84px]"
           >
             {(deadline) => <Deadline deadline={deadline} overdue={isOverdue({ status: task.status, deadline }, today)} today={today} />}

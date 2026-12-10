@@ -7,6 +7,8 @@ import type { Ymd } from "@/lib/calendar-time";
 import type { ProjectBusinessInfo, ProjectBusinessInput, ProjectChannel, ProjectServiceCategoryRef } from "@/lib/projects/types";
 import { DateRangeFields, FIELD_LABEL, isValidRange, NO_VALUE, NumberField, SelectField } from "./project-fields";
 import { TEXTAREA } from "./project-ui";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Ô thông tin kinh doanh của dự án (OGS-35 PRJ-01) — dùng chung hộp Tạo / Sửa dự án: Dự án nội bộ (không gắn khách), Dịch vụ, Kênh
 // (Direct / PMAX), Mục tiêu / KPI, và NMV target / Ngân sách đã duyệt / Kỳ đo — 3 ô cuối chỉ nhập khi dự án KHÔNG có deal nguồn (có
@@ -14,7 +16,7 @@ import { TEXTAREA } from "./project-ui";
 
 export const KPI_MAX = 5000;
 
-export const CHANNEL_LABEL: Record<ProjectChannel, string> = { DIRECT: "Direct", PMAX: "PMAX" };
+export const CHANNEL_LABEL = (t: Translate): Record<ProjectChannel, string> => ({ DIRECT: t("direct"), PMAX: "PMAX" });
 
 export interface BusinessDraft {
   isInternal: boolean;
@@ -89,6 +91,7 @@ export function ProjectBusinessFields({
   sourceDealCode?: string | null;
   autoFocus?: boolean;
 }) {
+  const t = useTranslations("components.projects.projectBusinessFields");
   const internalId = useId();
   const kpiId = useId();
   const nmvId = useId();
@@ -100,7 +103,7 @@ export function ProjectBusinessFields({
 
   return (
     <fieldset data-project-business-fields className="min-w-0 space-y-4 rounded-lg border border-slate-200 p-3">
-      <legend className="px-1 text-[13px] font-semibold text-slate-800">Thông tin dự án</legend>
+      <legend className="px-1 text-[13px] font-semibold text-slate-800">{t("thongTinDuAn")}</legend>
       <label htmlFor={internalId} className="flex items-start gap-2 text-[13px] text-slate-800">
         <input
           id={internalId}
@@ -111,22 +114,22 @@ export function ProjectBusinessFields({
           className="mt-0.5 h-4 w-4 rounded border-slate-300"
         />
         <span>
-          Dự án nội bộ <span className="text-slate-500">— không gắn khách</span>
+          {t("duAnNoiBo")} <span className="text-slate-500">{t("khongGanKhach")}</span>
         </span>
       </label>
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField label="Dịch vụ" hint={services.length === 0 ? "Chưa có danh mục dịch vụ — thêm ở Cài đặt của space CRM." : undefined}>
+        <SelectField label={t("dichVu")} hint={services.length === 0 ? t("chuaCoDanhMucDich") : undefined}>
           {(id) => (
             <CustomSelect
               size="sm"
               aria-labelledby={id}
               value={value.serviceCategoryId}
               onChange={(v) => set("serviceCategoryId", v)}
-              options={[{ value: NO_VALUE, label: "Chưa chọn" }, ...services.map((s) => ({ value: s.id, label: s.name }))]}
+              options={[{ value: NO_VALUE, label: t("chuaChon") }, ...services.map((s) => ({ value: s.id, label: s.name }))]}
             />
           )}
         </SelectField>
-        <SelectField label="Kênh">
+        <SelectField label={t("kenh")}>
           {(id) => (
             <CustomSelect
               size="sm"
@@ -134,9 +137,9 @@ export function ProjectBusinessFields({
               value={value.channel}
               onChange={(v) => set("channel", v === "DIRECT" || v === "PMAX" ? v : "")}
               options={[
-                { value: "", label: "Chưa chọn" },
-                { value: "DIRECT", label: CHANNEL_LABEL.DIRECT },
-                { value: "PMAX", label: CHANNEL_LABEL.PMAX },
+                { value: "", label: t("chuaChon") },
+                { value: "DIRECT", label: CHANNEL_LABEL(t).DIRECT },
+                { value: "PMAX", label: CHANNEL_LABEL(t).PMAX },
               ]}
             />
           )}
@@ -144,7 +147,7 @@ export function ProjectBusinessFields({
       </div>
       <div className="space-y-1.5">
         <label htmlFor={kpiId} className={FIELD_LABEL}>
-          Mục tiêu / KPI <span className="font-normal text-slate-500">(không bắt buộc)</span>
+          {t("mucTieuKPI")} <span className="font-normal text-slate-500">{t("khongBatBuoc")}</span>
         </label>
         <AutoGrowTextarea
           id={kpiId}
@@ -152,32 +155,32 @@ export function ProjectBusinessFields({
           maxLength={KPI_MAX}
           value={value.goalKpi}
           onChange={(e) => set("goalKpi", e.target.value)}
-          placeholder="VD: ROAS ≥ 4, 1.000 đơn / tháng"
+          placeholder={t("vDROAS41000")}
           className={TEXTAREA}
         />
       </div>
       {hasDeal ? (
         <p data-project-business-from-deal className="rounded-md bg-slate-50 px-3 py-2 text-[12px] text-slate-600">
-          NMV target, ngân sách và kỳ đo lấy từ deal nguồn{sourceDealCode ? ` ${sourceDealCode}` : ""} lúc bàn giao — xem ở Tổng quan dự án.
+          {t("nMVTargetNganSachVa", { value: sourceDealCode ? ` ${sourceDealCode}` : "" })}
         </p>
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="min-w-0 space-y-1.5">
               <label htmlFor={nmvId} className={FIELD_LABEL}>
-                NMV target
+                {t("nMVTarget")}
               </label>
-              <NumberField id={nmvId} value={value.nmvTarget} onChange={(v) => set("nmvTarget", v)} suffix="đ" placeholder="Chưa nhập" />
+              <NumberField id={nmvId} value={value.nmvTarget} onChange={(v) => set("nmvTarget", v)} suffix={t("d")} placeholder={t("chuaNhap")} />
             </div>
             <div className="min-w-0 space-y-1.5">
               <label htmlFor={budgetId} className={FIELD_LABEL}>
-                Ngân sách đã duyệt
+                {t("nganSachDaDuyet")}
               </label>
-              <NumberField id={budgetId} value={value.approvedBudget} onChange={(v) => set("approvedBudget", v)} suffix="đ" placeholder="Chưa nhập" />
+              <NumberField id={budgetId} value={value.approvedBudget} onChange={(v) => set("approvedBudget", v)} suffix={t("d")} placeholder={t("chuaNhap")} />
             </div>
           </div>
           <DateRangeFields
-            label="Kỳ đo"
+            label={t("kyDo")}
             start={value.measureFrom}
             end={value.measureTo}
             onStart={(v) => set("measureFrom", v)}

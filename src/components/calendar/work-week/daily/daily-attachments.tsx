@@ -6,6 +6,7 @@ import { safeHttpUrl } from "@/lib/utils";
 import type { DailyAttachment } from "@/lib/work-week/types";
 import { isImageAttachment } from "./daily-report-format";
 import type { PendingUpload } from "./use-daily-uploads";
+import { useTranslations } from "next-intl";
 
 // File đính kèm báo cáo ngày: lưới ảnh + danh sách tệp (chỉ xem) và chip trong form (ảnh thu nhỏ / icon, tên, dung lượng, ×).
 
@@ -69,16 +70,17 @@ export function DailyAttachmentChips({
   pending: readonly PendingUpload[];
   onRemove: (url: string) => void;
 }) {
+  const t = useTranslations("components.calendar.workWeek.daily.dailyAttachments");
   if (files.length === 0 && pending.length === 0) return null;
   return (
-    <ul className="flex flex-wrap gap-1.5" aria-label="Tệp đính kèm" data-testid="daily-attachment-chips">
+    <ul className="flex flex-wrap gap-1.5" aria-label={t("tepDinhKem")} data-testid="daily-attachment-chips">
       {files.map((file) => (
         <li
           key={file.url}
           className="flex max-w-full items-center gap-1.5 rounded-md border border-slate-200 bg-white py-1 pl-1 pr-1.5 text-[12px]"
         >
           {isImageAttachment(file) ? (
-            <a href={safeHttpUrl(file.url)} target="_blank" rel="noopener noreferrer" className="shrink-0" title="Mở ảnh">
+            <a href={safeHttpUrl(file.url)} target="_blank" rel="noopener noreferrer" className="shrink-0" title={t("moAnh")}>
               {/* eslint-disable-next-line @next/next/no-img-element -- ảnh R2 công khai; domain R2 theo env nên không qua next/image. */}
               <img src={safeHttpUrl(file.url)} alt={file.name} className="h-8 w-8 rounded object-cover" />
             </a>
@@ -96,7 +98,7 @@ export function DailyAttachmentChips({
           <button
             type="button"
             onClick={() => onRemove(file.url)}
-            aria-label={`Bỏ tệp ${file.name}`}
+            aria-label={t("boTep", { name: file.name })}
             className={`ml-0.5 shrink-0 rounded p-0.5 text-slate-500 hover:bg-red-50 hover:text-red-600 ${FOCUS_RING}`}
           >
             <X className="h-3.5 w-3.5" aria-hidden />
@@ -111,7 +113,7 @@ export function DailyAttachmentChips({
         >
           <LoaderCircle className="h-3.5 w-3.5 shrink-0 animate-spin text-blue-600" aria-hidden />
           <span className="max-w-[11rem] truncate">{item.name}</span>
-          <span className="sr-only">đang tải lên</span>
+          <span className="sr-only">{t("dangTaiLen")}</span>
         </li>
       ))}
     </ul>

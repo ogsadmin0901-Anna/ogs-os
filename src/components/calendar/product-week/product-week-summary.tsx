@@ -3,6 +3,7 @@
 import { formatHm } from "@/lib/calendar-task-metrics";
 import type { ProductWeekSummary } from "@/lib/product-week/types";
 import { ProgressBar } from "./product-week-ui";
+import { useTranslations } from "next-intl";
 
 // Tổng quan tuần của 1 sản phẩm: % trung bình (lớn) + thanh, chip số việc · xong · quá hạn · giờ đã xếp lịch · số người.
 
@@ -32,6 +33,7 @@ interface ProductWeekSummaryStripProps {
 }
 
 export function ProductWeekSummaryStrip({ productName, summary, peopleCount, personName = null }: ProductWeekSummaryStripProps) {
+  const t = useTranslations("components.calendar.productWeek.productWeekSummary");
   const avg = summary.avgProgress;
   const tone = avg !== null && avg >= 100 ? "done" : "active";
   return (
@@ -45,18 +47,18 @@ export function ProductWeekSummaryStrip({ productName, summary, peopleCount, per
           <h3 id="product-week-summary-heading" className="truncate text-[13px] font-semibold text-slate-800" title={productName}>
             {productName}
           </h3>
-          <ProgressBar value={avg} label={`Tiến độ trung bình tuần của ${productName}`} tone={tone} className="h-2" />
+          <ProgressBar value={avg} label={t("tienDoTrungBinhTuan", { productName })} tone={tone} className="h-2" />
           <p className="text-[12px] text-slate-500" data-product-summary-scope={personName ? "person" : "all"}>
-            {personName ? `Tiến độ trung bình tuần — riêng việc của ${personName}` : "Tiến độ trung bình cả tuần"}
+            {personName ? t("tienDoTrungBinhTuan2", { personName }) : t("tienDoTrungBinhCa")}
           </p>
         </div>
       </div>
-      <ul aria-label="Số liệu tuần" className="flex flex-wrap gap-1.5">
-        <SummaryChip value={String(summary.tasks)} label="việc" />
-        <SummaryChip value={String(summary.done)} label="xong" tone="emerald" />
-        <SummaryChip value={String(summary.overdue)} label="quá hạn" tone={summary.overdue > 0 ? "rose" : "slate"} />
-        <SummaryChip value={formatHm(summary.scheduledMinutes)} label="đã xếp lịch" />
-        {!personName && <SummaryChip value={String(peopleCount)} label="người tham gia" />}
+      <ul aria-label={t("soLieuTuan")} className="flex flex-wrap gap-1.5">
+        <SummaryChip value={String(summary.tasks)} label={t("viec")} />
+        <SummaryChip value={String(summary.done)} label={t("xong")} tone="emerald" />
+        <SummaryChip value={String(summary.overdue)} label={t("quaHan")} tone={summary.overdue > 0 ? "rose" : "slate"} />
+        <SummaryChip value={formatHm(summary.scheduledMinutes)} label={t("daXepLich")} />
+        {!personName && <SummaryChip value={String(peopleCount)} label={t("nguoiThamGia")} />}
       </ul>
     </section>
   );

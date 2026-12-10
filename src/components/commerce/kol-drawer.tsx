@@ -28,6 +28,7 @@ import type { FieldErrors } from "@/lib/commerce/booking-form";
 import type { CreatorCardRow, CreatorFeeScope, CreatorLogRow } from "@/lib/commerce/booking-types";
 import type { OpsFormOptions } from "@/lib/commerce/commerce-ops-types";
 import { CREATOR_STATUSES, type CreatorStatus } from "@/lib/commerce/creator-booking-model";
+import { useTranslations } from "next-intl";
 
 // Ngăn kéo thẻ creator (OGS-82 mục 7): form tạo / sửa (lỗi theo ô), "Chuyển sang…", lịch sử chuyển trạng thái, "Áp checklist UGC
 // Booking v1" (hộp thoại OGS-67 chọn sẵn mẫu + khách + dự án của thẻ), lưu trữ. Người chỉ có commerce.view: xem, không sửa.
@@ -76,6 +77,7 @@ function initialForm(card: CreatorCardRow | null): FormState {
 }
 
 export function KolDrawer({ card, canManage, onClose, onCreated }: { card: CreatorCardRow | null; canManage: boolean; onClose: () => void; onCreated?: (id: string) => void }) {
+  const tr = useTranslations("components.commerce.kolDrawer");
   const { t, locale } = useCommerceT();
   const router = useRouter();
   const [form, setForm] = useState<FormState>(() => initialForm(card));
@@ -288,7 +290,7 @@ export function KolDrawer({ card, canManage, onClose, onCreated }: { card: Creat
             )}
             {feeNote && <p className="rounded-md bg-amber-50 px-3 py-2 text-[11px] text-amber-800 sm:col-span-2">{feeNote}</p>}
             <TextArea label={t("field.usageRights")} wide value={form.usageRights} onChange={set("usageRights")} error={err("usageRights")} disabled={disabled} />
-            <TextInput label={t("field.postUrl")} type="url" wide placeholder="https://" value={form.postUrl} onChange={set("postUrl")} error={err("postUrl")} disabled={disabled} />
+            <TextInput label={t("field.postUrl")} type="url" wide placeholder={tr("https")} value={form.postUrl} onChange={set("postUrl")} error={err("postUrl")} disabled={disabled} />
           </div>
           {card && (
             <p className="mt-2 text-[11px] text-slate-500">

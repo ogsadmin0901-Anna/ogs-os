@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Kế hoạch dự án dài (nhiều nhóm, nhiều việc):
 // - mỗi epic có nút thu gọn / mở — trình duyệt nhớ epic đã thu gọn;
@@ -93,6 +94,7 @@ const TEXT_BUTTON =
 
 /** "Thu gọn tất cả" khi còn nhóm đang mở, ngược lại "Mở tất cả". */
 export function CollapseAllButton({ ids, className }: { ids: readonly string[]; className?: string }) {
+  const t = useTranslations("components.projects.collapsible");
   const { collapsed, setAll } = useCollapse();
   if (ids.length < 2) return null;
   const allCollapsed = ids.every((id) => collapsed.has(id));
@@ -100,7 +102,7 @@ export function CollapseAllButton({ ids, className }: { ids: readonly string[]; 
   return (
     <button type="button" data-collapse-all onClick={() => setAll(ids, !allCollapsed)} className={cn(TEXT_BUTTON, "h-8", className)}>
       <Icon size={14} aria-hidden />
-      {allCollapsed ? "Mở tất cả" : "Thu gọn tất cả"}
+      {allCollapsed ? t("moTatCa") : t("thuGonTatCa")}
     </button>
   );
 }
@@ -136,6 +138,7 @@ export function CollapsibleSection({
   headerClassName,
   listClassName,
 }: CollapsibleSectionProps) {
+  const t = useTranslations("components.projects.collapsible");
   const { collapsed, toggle } = useCollapse();
   const [showAll, setShowAll] = useState(false);
   const bodyId = useId();
@@ -151,7 +154,7 @@ export function CollapsibleSection({
           data-collapse-toggle
           aria-expanded={!isCollapsed}
           aria-controls={bodyId}
-          aria-label={isCollapsed ? `Mở ${label}` : `Thu gọn ${label}`}
+          aria-label={isCollapsed ? t("mo", { label }) : t("thuGon", { label })}
           onClick={() => toggle(id)}
           className="-ml-1 mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
         >
@@ -172,7 +175,7 @@ export function CollapsibleSection({
                 className={cn(TEXT_BUTTON, "-ml-2.5 h-7 text-blue-700 hover:text-blue-800")}
               >
                 <ChevronDown size={14} aria-hidden className={cn(showAll && "rotate-180")} />
-                {hidden > 0 ? `Xem thêm ${hidden} việc` : `Chỉ hiện ${limit} việc đầu`}
+                {hidden > 0 ? t("xemThemViec", { hidden }) : t("chiHienViecDau", { limit })}
               </button>
             </div>
           )}

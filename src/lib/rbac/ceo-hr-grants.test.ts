@@ -134,7 +134,10 @@ test("tab Phân quyền (/hr/roles) và lối /roles cũ dùng chung bộ nạp:
 
 test("HrNav: tab Phân quyền chỉ hiện khi có roles.view; mọi trang 06 truyền cờ", () => {
   const nav = read("src/components/hr/hr-ui.tsx");
-  assert.match(nav, /\.\.\.\(canViewRoles \? \[\{ href: "\/hr\/roles", label: "Phân quyền" \}\] : \[\]\)/);
+  // Nhãn đi qua bộ chữ chung (OGS-73): khoá components.hr.hrUi.phanQuyen = "Phân quyền".
+  assert.match(nav, /\.\.\.\(canViewRoles \? \[\{ href: "\/hr\/roles", label: t\("phanQuyen"\) \}\] : \[\]\)/);
+  const vi = JSON.parse(read("messages/vi.json")) as { components: { hr: { hrUi: Record<string, string> } } };
+  assert.equal(vi.components.hr.hrUi.phanQuyen, "Phân quyền");
   for (const rel of ["employees", "org", "catalog"]) {
     const src = read(`src/app/(dashboard)/hr/${rel}/page.tsx`);
     assert.match(src, /can\(session\.user\.id, "roles\.view"\)/, rel);

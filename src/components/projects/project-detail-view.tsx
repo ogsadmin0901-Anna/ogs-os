@@ -20,6 +20,8 @@ import { CARD } from "./project-ui";
 import { isProjectTab, PROJECT_TABS, type ProjectTab } from "@/lib/projects/project-tabs";
 import { DISCUSSION_PARAM } from "@/lib/discussion/ui-helpers";
 import { DiscussionProposals } from "@/components/discussion/discussion-proposals";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Trang 1 dự án: đầu trang (tên, viên trạng thái check-in, ngày, phụ trách, sản phẩm) luôn trên cùng → thanh tab giống trang Goal
 // (EXC-1401, ?tab= trên URL, mặc định Tổng quan):
@@ -38,12 +40,15 @@ import { DiscussionProposals } from "@/components/discussion/discussion-proposal
 //  - File dự án: link Google Sheet của dự án (tên tự đặt) — xem + sửa Sheet nhúng ngay trong trang (EXC-2061, project-files-tab.tsx).
 //    Tách hẳn File plan; agent không đọc.
 
-const TabLoading = () => (
-  <div className="space-y-3 p-4" aria-busy="true" aria-label="Đang tải">
+const TabLoading = () => {
+  const tr = useTranslations("components.projects.projectDetailView");
+  return (
+  <div className="space-y-3 p-4" aria-busy="true" aria-label={tr("dangTai")}>
     <div className="h-24 animate-pulse rounded-lg bg-slate-50" />
     <div className="h-16 animate-pulse rounded-lg bg-slate-50" />
   </div>
 );
+};
 const ProjectCheckInTab = dynamic(() => import("./project-check-in-tab").then((m) => m.ProjectCheckInTab), { loading: TabLoading });
 const ProjectLearningsTab = dynamic(() => import("./project-learnings-tab").then((m) => m.ProjectLearningsTab), { loading: TabLoading });
 const ProjectDiscoveryTab = dynamic(() => import("./project-discovery-tab").then((m) => m.ProjectDiscoveryTab), { loading: TabLoading });
@@ -53,16 +58,16 @@ const ProjectFilesTab = dynamic(() => import("./project-files-tab").then((m) => 
 const ProjectProgressTab = dynamic(() => import("./project-progress-tab").then((m) => m.ProjectProgressTab), { loading: TabLoading });
 const ProjectMemoryTab = dynamic(() => import("./project-memory-tab").then((m) => m.ProjectMemoryTab), { loading: TabLoading });
 
-const TAB_LABEL: Readonly<Record<ProjectTab, string>> = {
-  overview: "Tổng quan",
-  progress: "Tiến độ",
-  checkins: "Check-in",
-  learnings: "Learnings",
-  discovery: "Discovery",
-  chat: "Chat",
-  memory: "Bộ nhớ",
-  files: "File dự án",
-};
+const TAB_LABEL = (tr: Translate): Readonly<Record<ProjectTab, string>> => ({
+  overview: tr("tongQuan"),
+  progress: tr("tienDo"),
+  checkins: tr("checkIn"),
+  learnings: tr("baiHoc"),
+  discovery: tr("khamPha"),
+  chat: tr("chat"),
+  memory: tr("boNho"),
+  files: tr("fileDuAn"),
+});
 
 function ProjectTabBar({
   tabs,
@@ -75,9 +80,10 @@ function ProjectTabBar({
   counts: Partial<Record<ProjectTab, number>>;
   onSelect: (t: ProjectTab) => void;
 }) {
+  const tr = useTranslations("components.projects.projectDetailView");
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-3 border-b border-slate-200">
-      <div role="tablist" aria-label="Nội dung dự án" className="flex min-w-0 gap-1 overflow-x-auto overflow-y-hidden px-2">
+      <div role="tablist" aria-label={tr("noiDungDuAn")} className="flex min-w-0 gap-1 overflow-x-auto overflow-y-hidden px-2">
         {tabs.map((key) => {
           const active = tab === key;
           const count = counts[key];
@@ -96,7 +102,7 @@ function ProjectTabBar({
                 active ? "text-blue-600" : "text-slate-600 hover:text-slate-900",
               )}
             >
-              {TAB_LABEL[key]}
+              {TAB_LABEL(tr)[key]}
               {count != null && (
                 <span
                   className={cn(

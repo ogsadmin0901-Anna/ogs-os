@@ -12,6 +12,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { getLeadOptions, type LeadOptions } from "@/actions/crm-leads";
 import { catalogSelectOptions } from "@/lib/crm/customer-catalog-model";
 import { isActiveBlockedMessage } from "@/lib/crm/customer-info-model";
+import { useTranslations } from "next-intl";
 
 // Popup "Sửa thông tin" (menu •••): sửa mọi trường cơ bản cùng lúc — tiện trên mobile khi khối thông tin đang gập.
 // Chỉ gửi các trường đã đổi → updateCustomer ghi lịch sử thay đổi đúng từng trường.
@@ -30,6 +31,7 @@ export function CustomerEditDialog({ spaceId, customer, members, canReassign, on
   canReassign: boolean;
   onClose: () => void;
 }) {
+  const t = useTranslations("components.sales.customer.customerEditDialog");
   const router = useRouter();
   const initial: Draft = {
     name: customer.name,
@@ -58,7 +60,7 @@ export function CustomerEditDialog({ spaceId, customer, members, canReassign, on
   }, [spaceId]);
   const set = (patch: Partial<Draft>) => setD((p) => ({ ...p, ...patch }));
   const ownerOptions = [
-    { value: "", label: "Chưa gán", leading: <EmptyOptionAvatar /> },
+    { value: "", label: t("chuaGan"), leading: <EmptyOptionAvatar /> },
     ...(customer.owner && !members.some((m) => m.id === customer.owner!.id) ? [customer.owner] : []).map((m) => personOption(m)),
     ...members.map((m) => personOption(m)),
   ];
@@ -75,11 +77,11 @@ export function CustomerEditDialog({ spaceId, customer, members, canReassign, on
     setSaving(true);
     try {
       await updateCustomer(customer.id, patch);
-      toast.success("Đã lưu thông tin khách hàng");
+      toast.success(t("daLuuThongTinKhach"));
       onClose();
       router.refresh();
     } catch (err) {
-      const msg = actionErrorMessage(err, "Không lưu được thông tin khách");
+      const msg = actionErrorMessage(err, t("khongLuuDuocThongTin"));
       if (msg.startsWith("Đã có khách tên này")) setNameError(msg);
       else if (isActiveBlockedMessage(msg)) setStatusError(msg);
       else toast.error(msg);
@@ -91,63 +93,63 @@ export function CustomerEditDialog({ spaceId, customer, members, canReassign, on
   return (
     <GoalModal
       open
-      title="Sửa thông tin khách hàng"
+      title={t("suaThongTinKhachHang")}
       subtitle={customer.name}
       onClose={onClose}
       width="max-w-xl"
       footer={
         <>
           <div className="flex-1" />
-          <button type="button" className={BTN_SECONDARY} onClick={onClose}>Huỷ</button>
+          <button type="button" className={BTN_SECONDARY} onClick={onClose}>{t("huy")}</button>
           <button type="submit" form="customer-edit-form" className={BTN_PRIMARY} disabled={saving || !d.name.trim()}>
-            {saving ? "Đang lưu…" : "Lưu thay đổi"}
+            {saving ? t("dangLuu") : t("luuThayDoi")}
           </button>
         </>
       }
     >
       <form id="customer-edit-form" onSubmit={submit} className="space-y-3">
-        <ModalField label="Tên khách hàng" htmlFor="ce-name" required>
+        <ModalField label={t("tenKhachHang")} htmlFor="ce-name" required>
           <input id="ce-name" autoFocus value={d.name} onChange={(e) => { set({ name: e.target.value }); setNameError(null); }} maxLength={200} className={MODAL_INPUT}
             aria-invalid={!!nameError} aria-describedby={nameError ? "ce-name-error" : undefined} />
           {nameError && <p id="ce-name-error" role="alert" className="mt-1 text-[12px] text-red-600">{nameError}</p>}
         </ModalField>
         <div className="grid gap-3 sm:grid-cols-2">
-          <ModalField label="Mã khách hàng" htmlFor="ce-code">
-            <input id="ce-code" value={customer.code ?? "—"} readOnly disabled title="Mã do hệ thống cấp, không sửa được" className={`${MODAL_INPUT} cursor-not-allowed font-mono opacity-70`} />
+          <ModalField label={t("maKhachHang")} htmlFor="ce-code">
+            <input id="ce-code" value={customer.code ?? "—"} readOnly disabled title={t("maDoHeThongCap")} className={`${MODAL_INPUT} cursor-not-allowed font-mono opacity-70`} />
           </ModalField>
-          <ModalField label="Trạng thái hồ sơ">
-            <CustomSelect value={d.profileStatusId} onChange={(v) => { set({ profileStatusId: v }); setStatusError(null); }} aria-label="Trạng thái hồ sơ" disabled={!catalogs}
-              placeholder={catalogs ? "Chưa có" : "Đang tải…"}
-              options={catalogSelectOptions(catalogs?.profileStatuses ?? [], customer.profileStatus?.id, customer.profileStatus ? null : "Chưa có")} />
+          <ModalField label={t("trangThaiHoSo")}>
+            <CustomSelect value={d.profileStatusId} onChange={(v) => { set({ profileStatusId: v }); setStatusError(null); }} aria-label={t("trangThaiHoSo")} disabled={!catalogs}
+              placeholder={catalogs ? t("chuaCo") : t("dangTai")}
+              options={catalogSelectOptions(catalogs?.profileStatuses ?? [], customer.profileStatus?.id, customer.profileStatus ? null : t("chuaCo"))} />
             {statusError && <p role="alert" className="text-[12px] text-red-600">{statusError}</p>}
           </ModalField>
-          <ModalField label="Ngành">
-            <CustomSelect value={d.industryId} onChange={(v) => set({ industryId: v })} aria-label="Ngành" disabled={!catalogs}
-              placeholder={catalogs ? "Chưa chọn" : "Đang tải…"}
-              options={catalogSelectOptions(catalogs?.industries ?? [], customer.industry?.id, "Chưa chọn")} />
+          <ModalField label={t("nganh")}>
+            <CustomSelect value={d.industryId} onChange={(v) => set({ industryId: v })} aria-label={t("nganh")} disabled={!catalogs}
+              placeholder={catalogs ? t("chuaChon") : t("dangTai")}
+              options={catalogSelectOptions(catalogs?.industries ?? [], customer.industry?.id, t("chuaChon"))} />
           </ModalField>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <ModalField label="Số điện thoại" htmlFor="ce-phone">
+          <ModalField label={t("soDienThoai")} htmlFor="ce-phone">
             <input id="ce-phone" type="tel" inputMode="tel" value={d.phone} onChange={(e) => set({ phone: e.target.value })} maxLength={50} className={MODAL_INPUT} />
           </ModalField>
-          <ModalField label="Email" htmlFor="ce-email">
+          <ModalField label={t("email")} htmlFor="ce-email">
             <input id="ce-email" type="email" value={d.email} onChange={(e) => set({ email: e.target.value })} maxLength={200} className={MODAL_INPUT} />
           </ModalField>
-          <ModalField label="Công ty" htmlFor="ce-company">
+          <ModalField label={t("congTy")} htmlFor="ce-company">
             <input id="ce-company" value={d.company} onChange={(e) => set({ company: e.target.value })} maxLength={200} className={MODAL_INPUT} />
           </ModalField>
-          <ModalField label="Người phụ trách">
-            <CustomSelect value={d.ownerId} onChange={(v) => set({ ownerId: v })} options={ownerOptions} aria-label="Người phụ trách" disabled={!canReassign} />
+          <ModalField label={t("nguoiPhuTrach")}>
+            <CustomSelect value={d.ownerId} onChange={(v) => set({ ownerId: v })} options={ownerOptions} aria-label={t("nguoiPhuTrach")} disabled={!canReassign} />
           </ModalField>
         </div>
-        <ModalField label="Địa chỉ" htmlFor="ce-address">
+        <ModalField label={t("diaChi")} htmlFor="ce-address">
           <input id="ce-address" value={d.address} onChange={(e) => set({ address: e.target.value })} maxLength={1000} className={MODAL_INPUT} />
         </ModalField>
-        <ModalField label="Tags" htmlFor="ce-tags" hint="Phân cách bằng dấu phẩy, VD: vip, enterprise">
+        <ModalField label={t("tags")} htmlFor="ce-tags" hint={t("phanCachBangDauPhay")}>
           <input id="ce-tags" value={d.tags} onChange={(e) => set({ tags: e.target.value })} maxLength={500} className={MODAL_INPUT} />
         </ModalField>
-        <ModalField label="Ghi chú" htmlFor="ce-notes">
+        <ModalField label={t("ghiChu")} htmlFor="ce-notes">
           <textarea id="ce-notes" rows={3} value={d.notes} onChange={(e) => set({ notes: e.target.value })} maxLength={5000} className={MODAL_TEXTAREA} />
         </ModalField>
       </form>

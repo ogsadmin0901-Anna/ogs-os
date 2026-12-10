@@ -4,6 +4,8 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CalendarDays, Users } from "lucide-react";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // 4 tab của trang Calendar: "Lịch" (như cũ) · "Công việc tuần" (?view=week) · "My Tasks" (?view=tasks — trang
 // /my-tasks cũ gộp vào đây, /my-tasks chuyển hướng tới) · "Theo sản phẩm" (?view=product&product=<id>). Giữ ?date và ?person
@@ -20,10 +22,10 @@ import { CalendarDays, Users } from "lucide-react";
 // OGS-64: "Ca live của tôi" (?view=live) — check-in trên điện thoại; ẩn khỏi thanh tab, mở từ Việc của tôi (điện thoại).
 export type CalendarPageView = "calendar" | "week" | "team" | "tasks" | "product" | "waiting" | "live";
 
-const TABS: { key: CalendarPageView; label: string; icon: typeof CalendarDays }[] = [
-  { key: "calendar", label: "Calendar", icon: CalendarDays },
-  { key: "team", label: "Toàn đội", icon: Users },
-];
+const TABS = (t: Translate): { key: CalendarPageView; label: string; icon: typeof CalendarDays }[] => ([
+  { key: "calendar", label: t("calendar"), icon: CalendarDays },
+  { key: "team", label: t("toanDoi"), icon: Users },
+]);
 
 function tabHref(params: URLSearchParams, view: CalendarPageView): string {
   const next = new URLSearchParams();
@@ -39,6 +41,7 @@ function tabHref(params: URLSearchParams, view: CalendarPageView): string {
 }
 
 export function CalendarViewTabs({ view }: { view: CalendarPageView }) {
+  const t = useTranslations("components.calendar.workWeek.calendarViewTabs");
   const params = useSearchParams();
   const navRef = useRef<HTMLElement>(null);
   // Khung hẹp (tab cuộn ngang): đưa tab đang chọn vào giữa — chỉ cuộn ngang trong thanh tab, không cuộn trang.
@@ -49,8 +52,8 @@ export function CalendarViewTabs({ view }: { view: CalendarPageView }) {
     nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
   }, [view]);
   return (
-    <nav ref={navRef} aria-label="Chế độ xem Calendar" className="relative inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-slate-200 bg-slate-100/80 p-0.5">
-      {TABS.map(({ key, label, icon: Icon }) => {
+    <nav ref={navRef} aria-label={t("cheDoXemCalendar")} className="relative inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-slate-200 bg-slate-100/80 p-0.5">
+      {TABS(t).map(({ key, label, icon: Icon }) => {
         const active = key === view;
         return (
           <Link

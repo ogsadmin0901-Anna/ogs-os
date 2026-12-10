@@ -1,10 +1,10 @@
 import { avatarColor } from "@/components/goals/goal-ui";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { WORK_ITEM_STATUS_BADGE } from "@/lib/constants";
 import type { Ymd } from "@/lib/calendar-time";
 import type { ProjectPerson, ProjectTask } from "@/lib/projects/types";
 import { cn } from "@/lib/utils";
-import { isClosedStatus, STATUS_BADGE, STATUS_DOT, STATUS_LABEL, WORK_ITEM_STATUSES } from "@/lib/work-item-status";
+import { isClosedStatus, STATUS_BADGE, STATUS_DOT, WORK_ITEM_STATUSES } from "@/lib/work-item-status";
+import type { Translate } from "@/i18n/translate";
 
 // Tab Dự án: mảnh giao diện dùng chung danh sách + trang dự án (không state). Kiểu dáng theo kế hoạch chiến dịch cũ owner thích.
 
@@ -38,14 +38,14 @@ export const workItemHref = (spaceId: string, id: string) => `/spaces/${spaceId}
 export const TASK_STATUSES = WORK_ITEM_STATUSES;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
-const TASK_STATUS_LABEL: Readonly<Record<TaskStatus, string>> = STATUS_LABEL;
 /** Viên trạng thái (nền + chữ + viền) — cùng màu với Backlog. */
 const TASK_STATUS_TONE: Readonly<Record<TaskStatus, string>> = STATUS_BADGE;
 /** Chấm màu trong menu chọn trạng thái (như Backlog). */
 export const TASK_STATUS_DOT: Readonly<Record<TaskStatus, string>> = STATUS_DOT;
 
 export const isTaskStatus = (value: string): value is TaskStatus => (TASK_STATUSES as readonly string[]).includes(value);
-export const taskStatusLabel = (status: string): string => (isTaskStatus(status) ? TASK_STATUS_LABEL[status] : status);
+// i18n-ns: common.workStatus
+export const taskStatusLabel = (t: Translate, status: string): string => (isTaskStatus(status) ? t(status) : status);
 export const taskStatusTone = (status: string): string => (isTaskStatus(status) ? TASK_STATUS_TONE[status] : "bg-slate-100 text-slate-700");
 
 export const isOverdue = (task: Pick<ProjectTask, "status" | "deadline">, today: Ymd): boolean =>

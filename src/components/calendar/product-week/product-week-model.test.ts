@@ -26,6 +26,8 @@ import {
   taskItemId,
   taskTone,
 } from "./product-week-model";
+import { testTranslator } from "@/i18n/test-translator";
+const tProductWeekModel = testTranslator("components.calendar.productWeek.productWeekModel");
 
 const DAYS = ["2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30", "2026-10-31", "2026-11-01"];
 const AN = { id: "u-an", name: "An", avatarUrl: null };
@@ -180,10 +182,10 @@ test("nhãn chip khối: giờ · tên việc · %; khối không gắn việc �
   const chip = { block: block(), task: t, tone: taskTone(t) };
   assert.equal(compactRange(540, 630), "09:00–10:30");
   assert.equal(blockChipLabel(chip), "09:00–10:30 · Thiết kế · 40%");
-  assert.match(blockChipDescription(chip), /^APP-12 · 09:00–10:30 · Thiết kế · 40% · Quá hạn \(Cần làm\)$/);
+  assert.match(blockChipDescription(tProductWeekModel, chip), /^APP-12 · 09:00–10:30 · Thiết kế · 40% · Quá hạn \(Cần làm\)$/);
   const free = { block: block({ title: "Họp" }), task: null, tone: null };
   assert.equal(blockChipLabel(free), "09:00–10:30 · Họp");
-  assert.match(blockChipDescription(free), /không gắn việc/);
+  assert.match(blockChipDescription(tProductWeekModel, free), /không gắn việc/);
 });
 
 test("taskItemId: subtask → việc cha; thiếu space → null", () => {
@@ -193,7 +195,7 @@ test("taskItemId: subtask → việc cha; thiếu space → null", () => {
 });
 
 test("ngày: nhãn thứ + cuối tuần; hasWeekContent", () => {
-  assert.deepEqual(dayHeading("2026-10-26"), { weekday: "T2", date: "26/10", long: "T2 26/10" });
+  assert.deepEqual(dayHeading("2026-10-26", "vi"), { weekday: "T2", date: "26/10", long: "T2 26/10" });
   assert.equal(isWeekend("2026-10-31"), true);
   assert.equal(isWeekend("2026-11-01"), true);
   assert.equal(isWeekend("2026-10-30"), false);
@@ -310,8 +312,8 @@ test("viewForPerson: 'all' giữ nguyên; người → việc PIC + khối của
 });
 
 test("eventChipDescription: giờ · tên · chủ + số người tham gia", () => {
-  assert.equal(eventChipDescription(block({ id: "e", title: "Họp", attendees: [BINH, CHI] }), AN), "09:00–10:30 · Họp · An + 2 người · Bấm để xem sự kiện");
-  assert.equal(eventChipDescription(block({ id: "e", title: "Họp" }), null), "09:00–10:30 · Họp · Bấm để xem sự kiện");
+  assert.equal(eventChipDescription(tProductWeekModel, block({ id: "e", title: "Họp", attendees: [BINH, CHI] }), AN), "09:00–10:30 · Họp · An + 2 người · Bấm để xem sự kiện");
+  assert.equal(eventChipDescription(tProductWeekModel, block({ id: "e", title: "Họp" }), null), "09:00–10:30 · Họp · Bấm để xem sự kiện");
 });
 
 test("createRangeForEstimate: 09:00 + ước lượng làm tròn lên 15 phút, mặc định 1 giờ, tối đa 24:00", () => {

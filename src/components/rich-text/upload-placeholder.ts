@@ -2,6 +2,7 @@ import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { EditorMediaType } from "@/lib/rich-media";
+import type { Translate } from "@/i18n/translate";
 
 // Ô "đang tải lên" trong ô soạn thảo: widget decoration (KHÔNG nằm trong tài liệu → lưu giữa chừng cũng không dính vào
 // HTML), tự dời theo các thay đổi xung quanh. Upload xong → chèn ảnh / video / chip đúng chỗ widget rồi gỡ widget;
@@ -52,10 +53,10 @@ export function findPlaceholder(state: EditorState, id: string): number | null {
   return found && found.length > 0 ? found[0].from : null;
 }
 
-const LABEL: Record<EditorMediaType, string> = { image: "Đang tải ảnh", video: "Đang tải video", file: "Đang tải tệp" };
+const LABEL = (t: Translate): Record<EditorMediaType, string> => ({ image: t("dangTaiAnh"), video: t("dangTaiVideo"), file: t("dangTaiTep") });
 
 /** DOM của widget + hàm cập nhật % (gán thẳng vào DOM, không qua transaction). Chỉ dùng textContent — không innerHTML. */
-export function createPlaceholderElement(fileName: string, type: EditorMediaType): { element: HTMLElement; setProgress: (fraction: number) => void } {
+export function createPlaceholderElement(t: Translate, fileName: string, type: EditorMediaType): { element: HTMLElement; setProgress: (fraction: number) => void } {
   const element = document.createElement("span");
   element.className =
     "rte-upload mx-0.5 inline-flex max-w-full items-center gap-2 rounded-md border border-dashed border-blue-300 bg-blue-50 px-2 py-1 align-middle text-[12px] text-blue-800";
@@ -65,7 +66,7 @@ export function createPlaceholderElement(fileName: string, type: EditorMediaType
 
   const label = document.createElement("span");
   label.className = "min-w-0 truncate";
-  label.textContent = `${LABEL[type]} ${fileName}`;
+  label.textContent = `${LABEL(t)[type]} ${fileName}`;
 
   const track = document.createElement("span");
   track.className = "relative h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-blue-100";

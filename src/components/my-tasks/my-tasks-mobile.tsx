@@ -8,6 +8,9 @@ import type { MyWorkEntry } from "@/lib/my-work-types";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/screen-state";
 import { DEFAULT_FILTERS, MY_WORK_CARDS, entryKey, visibleEntries, type MyWorkCard, type MyWorkCardCounts } from "./my-work-cards-model";
 import { STATUS_CHIP, STATUS_LABEL, deadlineHint, deadlineText } from "./my-work-format";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // "Việc của tôi" trên điện thoại (OGS-64, khung < md): 3 tab Hôm nay / Quá hạn / Chờ tôi duyệt — thanh ngang cố định, mỗi lần
 // hiện 1 tab. Thẻ việc: tên · khách · dự án · hạn (giờ VN) · trạng thái · nút "Mở việc" (≥ 44 px). Dữ liệu dùng chung với bản
@@ -26,6 +29,9 @@ interface MyTasksMobileProps {
 }
 
 function TaskCard({ entry, today, onOpen }: { entry: MyWorkEntry; today: Ymd; onOpen: (entry: MyWorkEntry) => void }) {
+  const t = useTranslations("components.myTasks.myTasksMobile");
+  const tFormat = useTranslations("components.myTasks.myWorkFormat");
+  const locale = useAppLocale();
   const overdue = entry.deadline !== null && entry.deadline < today && entry.status !== "DONE";
   return (
     <li className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm" data-mobile-task-card>
@@ -34,20 +40,20 @@ function TaskCard({ entry, today, onOpen }: { entry: MyWorkEntry; today: Ymd; on
           {entry.key && <span className="mr-1.5 font-mono text-[12px] font-semibold text-slate-500">{entry.key}</span>}
           {entry.title}
         </p>
-        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold ${STATUS_CHIP[entry.status]}`}>{STATUS_LABEL[entry.status]}</span>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold ${STATUS_CHIP[entry.status]}`}>{STATUS_LABEL(tFormat)[entry.status]}</span>
       </div>
       <p className="mt-1.5 break-words text-[13px] text-slate-600">
-        {entry.customer?.name ?? "Chưa có khách"} · {entry.project?.name ?? "Không thuộc dự án"}
+        {entry.customer?.name ?? t("chuaCoKhach")} · {entry.project?.name ?? t("khongThuocDuAn")}
       </p>
-      <p className="mt-1 text-[13px]" title={deadlineHint(entry, today)}>
-        <span className="text-slate-500">Hạn: </span>
+      <p className="mt-1 text-[13px]" title={deadlineHint(tFormat, entry, today, locale)}>
+        <span className="text-slate-500">{t("han")} </span>
         {entry.deadline ? (
           <span className={overdue ? "font-semibold text-red-600" : "font-medium text-slate-800"}>
-            {deadlineText(entry.deadline, today)}
-            {entry.deadlineFromParent && <span className="font-normal text-slate-500"> · theo việc cha</span>}
+            {deadlineText(tFormat, entry.deadline, today, locale)}
+            {entry.deadlineFromParent && <span className="font-normal text-slate-500"> · {t("theoViecCha")}</span>}
           </span>
         ) : (
-          <span className="text-slate-500">Chưa có hạn</span>
+          <span className="text-slate-500">{t("chuaCoHan")}</span>
         )}
       </p>
       <button
@@ -56,30 +62,33 @@ function TaskCard({ entry, today, onOpen }: { entry: MyWorkEntry; today: Ymd; on
         aria-haspopup="dialog"
         className="mt-3 inline-flex h-11 w-full items-center justify-center gap-1 rounded-lg border border-blue-200 bg-blue-50 text-[14px] font-semibold text-blue-700 transition-colors hover:bg-blue-100 active:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
       >
-        Mở việc
+        {t("moViec")}
         <ChevronRight size={16} aria-hidden />
       </button>
     </li>
   );
 }
 
-const EMPTY_HINT: Record<MyWorkCard, string> = {
-  today: "Không có việc nào hạn hôm nay.",
-  overdue: "Không có việc nào quá hạn.",
-  waiting: "Không có việc nào đang chờ bạn duyệt.",
-};
+const EMPTY_HINT = (t: Translate): Record<MyWorkCard, string> => ({
+  today: t("emptyToday"),
+  overdue: t("emptyOverdue"),
+  waiting: t("emptyWaiting"),
+});
 
 export function MyTasksMobile({ entries, today, counts, load, errorMessage, onRetry, onOpen }: MyTasksMobileProps) {
+  const t = useTranslations("components.myTasks.myTasksMobile");
+  const tCards = useTranslations("components.myTasks.myWorkCardsModel");
+  const cards = MY_WORK_CARDS(tCards);
   const [tab, setTab] = useState<MyWorkCard>("today");
   const rows = useMemo(() => visibleEntries(entries, { card: tab, filters: DEFAULT_FILTERS }, today), [entries, tab, today]);
 
   let body;
-  if (load === "loading") body = <ScreenLoading variant="list" rows={4} label="Đang tải danh sách việc…" />;
-  else if (load === "error") body = <ScreenError title="Không tải được danh sách việc" message={errorMessage ?? undefined} onRetry={onRetry} />;
-  else if (rows.length === 0) body = <ScreenEmpty title="Không có việc" hint={EMPTY_HINT[tab]} />;
+  if (load === "loading") body = <ScreenLoading variant="list" rows={4} label={t("dangTai")} />;
+  else if (load === "error") body = <ScreenError title={t("khongTaiDuoc")} message={errorMessage ?? undefined} onRetry={onRetry} />;
+  else if (rows.length === 0) body = <ScreenEmpty title={t("khongCoViec")} hint={EMPTY_HINT(t)[tab]} />;
   else {
     body = (
-      <ul className="space-y-2.5" aria-label={MY_WORK_CARDS.find((c) => c.id === tab)?.label}>
+      <ul className="space-y-2.5" aria-label={cards.find((c) => c.id === tab)?.label}>
         {rows.map((entry) => (
           <TaskCard key={entryKey(entry)} entry={entry} today={today} onOpen={onOpen} />
         ))}
@@ -94,11 +103,11 @@ export function MyTasksMobile({ entries, today, counts, load, errorMessage, onRe
         className="flex h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
       >
         <Radio size={16} aria-hidden className="text-rose-600" />
-        <span className="flex-1">Ca live của tôi · Check-in</span>
+        <span className="flex-1">{t("caLiveCheckIn")}</span>
         <ChevronRight size={16} aria-hidden className="text-slate-400" />
       </Link>
-      <div role="tablist" aria-label="Nhóm việc" className="sticky top-0 z-10 grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
-        {MY_WORK_CARDS.map(({ id, label }) => {
+      <div role="tablist" aria-label={t("nhomViec")} className="sticky top-0 z-10 grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
+        {cards.map(({ id, label }) => {
           const active = id === tab;
           return (
             <button

@@ -1,12 +1,13 @@
 import "server-only";
-import { cookies } from "next/headers";
-import { HUB_LOCALE_COOKIE, hubTranslator, normalizeHubLocale, type HubLocale, type HubTranslator } from "@/lib/company-hub/hub-i18n";
+import { getLocale } from "next-intl/server";
+import { hubTranslator, normalizeHubLocale, type HubLocale, type HubTranslator } from "@/lib/company-hub/hub-i18n";
 
-// Ngôn ngữ của request (server component / server action) cho Company Hub — đọc cookie `ogs_locale` (cùng cookie OGS-73), mặc định VI.
+// Ngôn ngữ của người xem cho Company Hub = lựa chọn chung VI | EN của người dùng (OGS-73, next-intl getLocale: hồ sơ → cookie → VI).
+// Chạy ngoài request (không có ngữ cảnh next-intl) → VI.
 
 export async function getHubLocale(): Promise<HubLocale> {
   try {
-    return normalizeHubLocale((await cookies()).get(HUB_LOCALE_COOKIE)?.value);
+    return normalizeHubLocale(await getLocale());
   } catch {
     return "vi";
   }

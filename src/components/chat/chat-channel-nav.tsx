@@ -11,7 +11,7 @@ import { roleBadgeClass, roleBadgeText } from "@/components/chat/role-badge";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { cn } from "@/lib/utils";
-import { ChatLanguageSwitch, useChatT } from "@/components/chat/chat-locale";
+import { useChatT } from "@/components/chat/chat-locale";
 import { groupChatChannels } from "@/lib/chat/chat-channel-model";
 import type { ChatTranslator } from "@/lib/chat/chat-i18n";
 import { projectChatHref } from "@/lib/projects/project-chat-model";
@@ -125,11 +125,10 @@ export function ChatChannelNav({
           <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{t("nav.channels")}</span>
         </button>
         {totalUnread > 0 && <UnreadBadge n={totalUnread} />}
-        <ChatLanguageSwitch className="ml-auto" />
         <button
           type="button"
           onClick={() => setShowCreateChannel(true)}
-          className="flex h-6 w-6 items-center justify-center rounded text-slate-400 transition-colors hover:bg-[#E8F0EA] hover:text-[#1E3A2B]"
+          className="ml-auto flex h-6 w-6 items-center justify-center rounded text-slate-400 transition-colors hover:bg-[#E8F0EA] hover:text-[#1E3A2B]"
           title={t("nav.createChannel")}
           aria-label={t("nav.createChannel")}
         >

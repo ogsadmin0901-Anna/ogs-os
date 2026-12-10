@@ -17,6 +17,7 @@ import {
   normalizeAppNameInput,
   type ThemeColor,
 } from "@/lib/branding-model";
+import { useTranslations } from "next-intl";
 
 // Form trang Cài đặt giao diện (OGS-9). Logo chọn xong chỉ xem trước; bấm Lưu mới tải lên (/api/upload-app-logo) rồi lưu cài đặt.
 // File sai (không phải PNG/SVG, quá 1 MB) → báo lỗi, không lưu gì, logo cũ giữ nguyên.
@@ -24,6 +25,8 @@ import {
 const LOGO_ACCEPT = ".png,.svg,image/png,image/svg+xml";
 
 export function AppearanceSettingsForm({ initial, defaultName }: { initial: AppearanceSettings; defaultName: string }) {
+  const tlThemeColor = useTranslations("common.themeColor");
+  const t = useTranslations("components.branding.appearanceSettingsForm");
   const router = useRouter();
   const id = useId();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -67,7 +70,7 @@ export function AppearanceSettingsForm({ initial, defaultName }: { initial: Appe
     try {
       res = await fetch("/api/upload-app-logo", { method: "POST", body: form });
     } catch {
-      throw new Error("Không kết nối được máy chủ, vui lòng thử lại");
+      throw new Error(t("khongKetNoiDuocMay"));
     }
     const body = (await res.json().catch(() => null)) as { fileUrl?: unknown; error?: unknown } | null;
     if (!res.ok || typeof body?.fileUrl !== "string") {
@@ -85,7 +88,7 @@ export function AppearanceSettingsForm({ initial, defaultName }: { initial: Appe
       const error = logoFileError(pendingFile);
       if (error) {
         setLogoError(error);
-        toast.error(error, { description: "Chưa lưu — logo cũ vẫn giữ nguyên." });
+        toast.error(error, { description: t("chuaLuuLogoCuVan") });
         return;
       }
     }
@@ -101,12 +104,12 @@ export function AppearanceSettingsForm({ initial, defaultName }: { initial: Appe
       setPendingFile(null);
       setLogoError(null);
       document.documentElement.dataset.theme = result.themeColor;
-      toast.success("Đã lưu");
+      toast.success(t("daLuu"));
       router.refresh();
     } catch (err) {
       // Logo đã lên R2 nhưng lưu lỗi → dọn file mồ côi (không chặn thông báo lỗi).
       if (uploaded) void discardUploadedLogo(uploaded).catch(() => {});
-      toast.error(actionErrorMessage(err, "Không lưu được cài đặt giao diện"));
+      toast.error(actionErrorMessage(err, t("khongLuuDuocCaiDat")));
     } finally {
       setSaving(false);
     }
@@ -119,7 +122,7 @@ export function AppearanceSettingsForm({ initial, defaultName }: { initial: Appe
         <section className="space-y-2 px-5 py-4">
           <div className="flex items-baseline justify-between gap-3">
             <label htmlFor={`${id}-name`} className="text-[13px] font-semibold text-slate-800">
-              Tên ứng dụng
+              {t("tenUngDung")}
             </label>
             <span className={`text-[11px] tabular-nums ${nameCheck.ok ? "text-slate-400" : "text-red-600"}`}>
               {[...name.trim()].length}/{APP_NAME_MAX}
@@ -135,15 +138,15 @@ export function AppearanceSettingsForm({ initial, defaultName }: { initial: Appe
             className="h-9 max-w-md"
           />
           <p className={`text-[12px] ${nameCheck.ok ? "text-slate-500" : "text-red-600"}`}>
-            {nameCheck.ok ? `Để trống thì dùng tên mặc định «${defaultName}».` : nameCheck.error}
+            {nameCheck.ok ? t("deTrongThiDungTen", { defaultName }) : nameCheck.error}
           </p>
         </section>
 
         {/* Logo */}
         <section className="space-y-3 px-5 py-4">
           <div>
-            <p className="text-[13px] font-semibold text-slate-800">Logo</p>
-            <p className="mt-0.5 text-[12px] text-slate-500">PNG hoặc SVG, tối đa 1 MB. Hiển thị trong ô vuông 28px — nên dùng ảnh vuông.</p>
+            <p className="text-[13px] font-semibold text-slate-800">{t("logo")}</p>
+            <p className="mt-0.5 text-[12px] text-slate-500">{t("pNGHoacSVGToiDa")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <span className="flex h-12 w-12 items-center justify-center rounded-lg border border-slate-200 bg-slate-50">
@@ -161,16 +164,16 @@ export function AppearanceSettingsForm({ initial, defaultName }: { initial: Appe
             />
             <Button type="button" variant="outline" size="lg" onClick={() => fileRef.current?.click()}>
               <ImageUp aria-hidden="true" />
-              Tải logo lên
+              {t("taiLogoLen")}
             </Button>
             <Button type="button" variant="ghost" size="lg" onClick={resetLogo} disabled={!logoUrl && !pendingFile}>
               <RotateCcw aria-hidden="true" />
-              Về mặc định
+              {t("veMacDinh")}
             </Button>
           </div>
           {pendingFile && (
             <p role={logoError ? "alert" : undefined} className={`text-[12px] ${logoError ? "text-red-600" : "text-slate-500"}`}>
-              {logoError ? `${pendingFile.name}: ${logoError}` : `Đã chọn ${pendingFile.name} — bấm Lưu để dùng.`}
+              {logoError ? `${pendingFile.name}: ${logoError}` : t("daChonBamLuuDe", { name: pendingFile.name })}
             </p>
           )}
         </section>
@@ -178,10 +181,10 @@ export function AppearanceSettingsForm({ initial, defaultName }: { initial: Appe
         {/* Màu */}
         <section className="space-y-3 px-5 py-4">
           <p id={`${id}-theme`} className="text-[13px] font-semibold text-slate-800">
-            Màu chủ đạo
+            {t("mauChuDao")}
           </p>
           <div role="radiogroup" aria-labelledby={`${id}-theme`} className="flex flex-wrap gap-4">
-            {THEME_COLORS.map((c) => {
+            {THEME_COLORS.map((o) => ({ ...o, label: tlThemeColor(o.key) })).map((c) => {
               const on = c.key === theme;
               return (
                 <button
@@ -209,28 +212,28 @@ export function AppearanceSettingsForm({ initial, defaultName }: { initial: Appe
         </section>
 
         <div className="flex items-center justify-end gap-3 px-5 py-3">
-          {dirty && !saving && <span className="text-[12px] text-slate-500">Có thay đổi chưa lưu</span>}
+          {dirty && !saving && <span className="text-[12px] text-slate-500">{t("coThayDoiChuaLuu")}</span>}
           <Button type="button" size="lg" onClick={save} disabled={saving || !dirty} className="min-w-24">
-            {saving ? "Đang lưu…" : "Lưu"}
+            {saving ? t("dangLuu") : t("luu")}
           </Button>
         </div>
       </div>
 
       {/* Xem trước — data-theme riêng nên đổi màu ngay khi chọn, chưa cần lưu. */}
-      <aside data-theme={theme} aria-label="Xem trước" className="h-fit overflow-hidden rounded-xl border border-slate-200/70 bg-white">
-        <p className="border-b border-slate-100 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Xem trước</p>
+      <aside data-theme={theme} aria-label={t("xemTruoc")} className="h-fit overflow-hidden rounded-xl border border-slate-200/70 bg-white">
+        <p className="border-b border-slate-100 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("xemTruoc")}</p>
         <div className="flex h-14 items-center gap-2 border-b border-slate-100 px-3">
           <BrandMark key={shownLogo ?? "default"} src={shownLogo} />
           <span className="truncate text-[14px] font-bold tracking-tight text-slate-900">{shownName}</span>
         </div>
         <div className="space-y-1 p-3">
-          <div className="rounded-lg bg-blue-50 px-3 py-2 text-[13px] font-semibold text-blue-700">Calendar (đang chọn)</div>
-          <div className="rounded-lg px-3 py-2 text-[13px] text-slate-600">Workflow</div>
+          <div className="rounded-lg bg-blue-50 px-3 py-2 text-[13px] font-semibold text-blue-700">{t("calendarDangChon")}</div>
+          <div className="rounded-lg px-3 py-2 text-[13px] text-slate-600">{t("workflow")}</div>
         </div>
         <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 p-3">
-          <span className="inline-flex h-8 items-center rounded-lg bg-blue-600 px-3 text-[13px] font-medium text-white">Nút chính</span>
-          <span className="text-[13px] font-medium text-blue-600 underline-offset-2 hover:underline">Một đường link</span>
-          <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-700">Nhãn</span>
+          <span className="inline-flex h-8 items-center rounded-lg bg-blue-600 px-3 text-[13px] font-medium text-white">{t("nutChinh")}</span>
+          <span className="text-[13px] font-medium text-blue-600 underline-offset-2 hover:underline">{t("motDuongLink")}</span>
+          <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-700">{t("nhan")}</span>
         </div>
       </aside>
     </div>

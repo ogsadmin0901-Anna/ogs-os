@@ -1,14 +1,16 @@
+import { useTranslations } from "next-intl";
 const DAYS = 7;
 const HOUR_ROWS = 10;
 
 // Khung chờ của Calendar cá nhân: cùng bố cục với lịch thật (thanh công cụ · lưới tuần toàn bề rộng) → không nhảy.
 // Thanh công cụ 1 hàng khi khung rộng (≥ 62rem), 2 hàng khi hẹp — như calendar-toolbar.
 export default function CalendarLoading() {
+  const t = useTranslations("app.dashboard.calendar.loading");
   return (
     <div
       className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white h-[calc(100dvh-236px)] min-h-[480px] md:h-[calc(100dvh-196px)] md:min-h-[560px]"
       aria-busy="true"
-      aria-label="Đang tải lịch"
+      aria-label={t("dangTaiLich")}
     >
       {/* Thanh công cụ */}
       <div className="@container shrink-0 border-b border-slate-200">

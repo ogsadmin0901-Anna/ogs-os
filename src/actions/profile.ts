@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { isAppLocale, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE } from "@/i18n/locale";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { hash, compare } from "bcryptjs";
@@ -28,6 +30,7 @@ const PROFILE_SELECT = {
   phone: true,
   jobTitle: true,
   contactEmail: true,
+  locale: true,
 } as const;
 
 export async function getProfile() {
@@ -76,4 +79,17 @@ export async function changePassword(data: { currentPassword: string; newPasswor
   });
   // Đổi mật khẩu = cắt mọi ứng dụng đã kết nối (connector Claude — docs/MCP.md); muốn dùng tiếp thì bấm Kết nối lại.
   await revokeAllUserGrants(session.user.id).catch((err: unknown) => console.error("[profile] không ngắt được kết nối ứng dụng", err));
+}
+
+/**
+ * Đổi ngôn ngữ giao diện của CHÍNH mình (OGS-73): lưu hồ sơ (đăng nhập máy khác vẫn giữ) + cookie trên máy này (trang đăng nhập),
+ * rồi làm mới mọi trang để chữ đổi ngay — không đăng xuất. Giá trị lạ → lỗi, giữ ngôn ngữ cũ.
+ */
+export async function setMyLocale(locale: string) {
+  const session = await requireAuth();
+  if (!isAppLocale(locale)) throw new ActionError("Ngôn ngữ không hợp lệ");
+  await db.user.update({ where: { id: session.user.id }, data: { locale } });
+  (await cookies()).set(LOCALE_COOKIE, locale, { path: "/", maxAge: LOCALE_COOKIE_MAX_AGE, sameSite: "lax" });
+  revalidatePath("/", "layout");
+  return { locale };
 }

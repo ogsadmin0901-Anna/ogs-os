@@ -5,6 +5,7 @@ import { TimelineMonthPicker } from "@/components/spaces/timeline-month-picker";
 import type { TimelineMonthNav } from "@/components/spaces/use-timeline-month";
 import { TIMELINE_ZOOMS, monthTitle, type MonthKey } from "@/lib/timeline-month";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Thanh điều hướng đầu khung Timeline (kiểu Jira / Google Calendar): Hôm nay · ‹ Tháng 10/2026 ▾ › bên trái;
 // "Chỉ việc trong tháng" + thu phóng Tuần / Tháng / Quý bên phải. Khung hẹp → xuống 2 hàng.
@@ -25,22 +26,23 @@ interface TimelineMonthToolbarProps {
 }
 
 export function TimelineMonthToolbar({ nav, busyMonths }: TimelineMonthToolbarProps) {
+  const t = useTranslations("components.spaces.timelineMonthToolbar");
   const title = monthTitle(nav.month);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-200 px-3 py-2">
-      <div role="group" aria-label="Điều hướng theo tháng" className="flex min-w-0 items-center gap-1">
+      <div role="group" aria-label={t("dieuHuongTheoThang")} className="flex min-w-0 items-center gap-1">
         <button
           type="button"
           onClick={nav.goToday}
-          title="Về tháng hiện tại"
+          title={t("veThangHienTai")}
           className={cn(OUTLINE_BTN, "mr-1 border-slate-300 bg-white font-semibold text-slate-800 hover:bg-slate-50 active:bg-slate-100")}
         >
-          Hôm nay
+          {t("homNay")}
         </button>
-        <button type="button" onClick={() => nav.step(-1)} aria-label="Tháng trước" title="Tháng trước" className={ICON_BTN}>
+        <button type="button" onClick={() => nav.step(-1)} aria-label={t("thangTruoc")} title={t("thangTruoc")} className={ICON_BTN}>
           <ChevronLeft size={18} aria-hidden />
         </button>
-        <button type="button" onClick={() => nav.step(1)} aria-label="Tháng sau" title="Tháng sau" className={ICON_BTN}>
+        <button type="button" onClick={() => nav.step(1)} aria-label={t("thangSau")} title={t("thangSau")} className={ICON_BTN}>
           <ChevronRight size={18} aria-hidden />
         </button>
         <TimelineMonthPicker month={nav.month} currentMonth={nav.currentMonth} busyMonths={busyMonths} onPick={nav.goTo} />
@@ -51,7 +53,7 @@ export function TimelineMonthToolbar({ nav, busyMonths }: TimelineMonthToolbarPr
           type="button"
           onClick={() => nav.setOnlyInMonth(!nav.onlyInMonth)}
           aria-pressed={nav.onlyInMonth}
-          title={`Chỉ hiện epic / việc có lịch nằm trong ${title}`}
+          title={t("chiHienEpicViecCo", { title })}
           className={cn(
             OUTLINE_BTN,
             nav.onlyInMonth
@@ -60,9 +62,9 @@ export function TimelineMonthToolbar({ nav, busyMonths }: TimelineMonthToolbarPr
           )}
         >
           <ListFilter size={14} aria-hidden className="shrink-0" />
-          Chỉ việc trong tháng
+          {t("chiViecTrongThang")}
         </button>
-        <div role="group" aria-label="Thang thời gian" className="inline-flex h-8 shrink-0 items-center rounded-md border border-slate-200 bg-slate-50 p-0.5">
+        <div role="group" aria-label={t("thangThoiGian")} className="inline-flex h-8 shrink-0 items-center rounded-md border border-slate-200 bg-slate-50 p-0.5">
           {TIMELINE_ZOOMS.map((z) => {
             const active = nav.zoom === z.value;
             return (

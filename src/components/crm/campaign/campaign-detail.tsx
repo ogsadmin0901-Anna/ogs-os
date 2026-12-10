@@ -18,6 +18,7 @@ import { ContactDealDialog, type DealContext } from "@/components/crm/campaign/c
 import { ContactResultDialog } from "@/components/crm/campaign/contact-result-dialog";
 import { CONTACT_STATUSES, formatPercent } from "@/lib/crm/campaign";
 import { actionErrorMessage } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
 
 // Chi tiết chiến dịch: thông tin + chỉ số (tiến độ, không liên hệ được, chuyển deal, tỉ lệ thành công, lý do thất bại)
 // · danh sách khách (lọc theo kết quả / người thực hiện / tìm) · ghi kết quả · chuyển Deal · đổi người thực hiện / bỏ khách hàng loạt.
@@ -38,6 +39,7 @@ export function CampaignDetailView({ spaceId, campaign, members, sources, produc
   reasons: { id: string; name: string; active: boolean }[];
   dealCtx: DealContext;
 }) {
+  const tCampaignUi = useTranslations("components.crm.campaign.campaignUi");
   const router = useRouter();
   const c = campaign;
   const [editing, setEditing] = useState(false);
@@ -104,7 +106,7 @@ export function CampaignDetailView({ spaceId, campaign, members, sources, produc
                 Phụ trách:
                 {c.owner ? <><Avatar name={c.owner.name} avatarUrl={c.owner.avatarUrl} size={20} /><b className="font-medium text-slate-800">{c.owner.name}</b></> : <span className="text-slate-400">chưa gán</span>}
               </span>
-              {dateRange(c.startDate, c.endDate) && <span>· {dateRange(c.startDate, c.endDate)}</span>}
+              {dateRange(tCampaignUi, c.startDate, c.endDate) && <span>· {dateRange(tCampaignUi, c.startDate, c.endDate)}</span>}
               <span className="text-slate-400">· tạo bởi {c.createdBy.name}</span>
             </p>
             {c.description && <p className="mt-2 max-w-3xl whitespace-pre-line text-[13px] text-slate-700">{c.description}</p>}

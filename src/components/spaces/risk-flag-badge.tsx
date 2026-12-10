@@ -8,8 +8,9 @@ import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type 
 import { createPortal } from "react-dom";
 import { Flag } from "lucide-react";
 import { useDropdownPosition } from "@/hooks/use-dropdown-position";
-import { RISK_FLAG_ON_LABEL, RISK_NOTE_EMPTY_LABEL, showsRiskFlag } from "@/lib/work-item-risk-model";
+import { showsRiskFlag } from "@/lib/work-item-risk-model";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 /** Việc tối thiểu để quyết định hiện cờ — đa số truy vấn danh sách có sẵn 3 trường này (include work_item). */
 export interface RiskFlagItem {
@@ -32,6 +33,7 @@ export function RiskFlagBadge({ item, typeName, className }: {
 }
 
 function RiskFlagIcon({ note, className }: { note: string | null; className?: string }) {
+  const tlWorkItem = useTranslations("common.workItem");
   // hover = đang rê chuột (rời là đóng); pinned = đã bấm / chạm (đóng khi bấm ra ngoài / Esc / bấm lại).
   const [mode, setMode] = useState<"closed" | "hover" | "pinned">("closed");
   const open = mode !== "closed";
@@ -80,14 +82,14 @@ function RiskFlagIcon({ note, className }: { note: string | null; className?: st
     setMode((m) => (m === "pinned" ? "closed" : "pinned"));
   }
 
-  const text = note?.trim() || RISK_NOTE_EMPTY_LABEL;
+  const text = note?.trim() || tlWorkItem("RISK_NOTE_EMPTY_LABEL");
   return (
     <>
       <span
         ref={triggerRef}
         role="button"
         tabIndex={0}
-        aria-label={`${RISK_FLAG_ON_LABEL}: ${text}`}
+        aria-label={`${tlWorkItem("RISK_FLAG_ON_LABEL")}: ${text}`}
         aria-expanded={open}
         onClick={toggle}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") toggle(e); }}
@@ -116,7 +118,7 @@ function RiskFlagIcon({ note, className }: { note: string | null; className?: st
         >
           <p className="flex items-center gap-1 text-[11px] font-semibold text-red-700">
             <Flag size={11} strokeWidth={2.4} className="fill-red-500 text-red-600" aria-hidden />
-            {RISK_FLAG_ON_LABEL}
+            {tlWorkItem("RISK_FLAG_ON_LABEL")}
           </p>
           <p className={cn("mt-0.5 whitespace-pre-wrap break-words text-[12px] leading-snug", note?.trim() ? "text-slate-700" : "italic text-slate-400")}>
             {text}

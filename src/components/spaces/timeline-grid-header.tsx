@@ -3,6 +3,7 @@
 import { useEffect, useState, type RefObject } from "react";
 import { isoWeek, monthLabel, nextMonth, pctOf, diffDays, type TimelineScale } from "@/lib/timeline-scale";
 import { localDayStart, monthKeyOfDate } from "@/lib/timeline-month";
+import { useTranslations } from "next-intl";
 
 // Khung lưới Timeline space: đường tháng/tuần nền, vạch hôm nay, header 2 tầng THÁNG / TUẦN.
 // Tách khỏi space-timeline.tsx; dùng chung cho chế độ thường và chế độ xem theo goal (thang vừa khít goal).
@@ -81,12 +82,13 @@ export function TimelineHeader({ scale, weekLines, leftW, weekLabels = "full", a
   /** "YYYY-MM" của tháng đang chọn trên thanh điều hướng. */
   activeMonth?: string;
 }) {
+  const t = useTranslations("components.spaces.timelineGridHeader");
   // Thang bắt đầu đúng Thứ Hai (thang theo goal) → tuần đầu cũng có nhãn.
   const allWeeks = scale.timelineStart.getDay() === 1 ? [scale.timelineStart, ...weekLines] : weekLines;
   const weekStarts = weekLabels === "sparse" ? allWeeks.filter((wk) => isoWeek(wk) % 2 === 0) : allWeeks;
   return (
     <div className="grid border-b border-slate-200" style={{ gridTemplateColumns: `${leftW}px 1fr` }}>
-      <div className="sticky left-0 z-30 flex items-end border-r border-slate-200 bg-white px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Work</div>
+      <div className="sticky left-0 z-30 flex items-end border-r border-slate-200 bg-white px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("work")}</div>
       <div className="relative">
         <div className="relative h-6 border-b border-slate-100">
           {scale.months.map((m, i) => {

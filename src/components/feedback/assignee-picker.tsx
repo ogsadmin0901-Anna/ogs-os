@@ -6,6 +6,7 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { Portal } from "./portal";
 import { AgentGroupHeader } from "@/components/ui/person-option";
 import { agentsLast, isFirstAgent } from "@/lib/people-options";
+import { useTranslations } from "next-intl";
 
 // isAgent = bot AI (ô người làm việc con của Epic) → xếp cuối dưới tiêu đề "Agent"; danh sách không có bot hiện như cũ.
 type User = { id: string; name: string | null; locked?: boolean; avatarUrl?: string | null; isAgent?: boolean };
@@ -39,6 +40,7 @@ interface Props {
 }
 
 export function AssigneePicker({ value, users, disabled, onChange, unassignedLabel = "Unassigned", buttonClassName, "aria-label": ariaLabel }: Props) {
+  const tr = useTranslations("components.feedback.assigneePicker");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number; width: number } | null>(null);
@@ -127,8 +129,8 @@ export function AssigneePicker({ value, users, disabled, onChange, unassignedLab
                   pick(shown[0].id);
                 }
               }}
-              placeholder="Search people"
-              aria-label="Search people"
+              placeholder={tr("searchPeople")}
+              aria-label={tr("searchPeople")}
               className="h-8 w-full rounded-md border border-slate-300 pl-8 pr-2 text-[13px] outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
             />
           </div>
@@ -158,13 +160,13 @@ export function AssigneePicker({ value, users, disabled, onChange, unassignedLab
                   >
                     <Initial name={u.name} avatarUrl={u.avatarUrl} />
                     <span className="min-w-0 flex-1 truncate">{u.name}</span>
-                    {u.locked && <span className="shrink-0 text-[11px] text-slate-400">locked</span>}
+                    {u.locked && <span className="shrink-0 text-[11px] text-slate-400">{tr("locked")}</span>}
                     {u.id === value && <Check size={14} className="shrink-0 text-blue-600" />}
                   </button>
                 </li>
               </Fragment>
             ))}
-            {shown.length === 0 && <li className="px-3 py-4 text-center text-[12px] text-slate-400">No people found</li>}
+            {shown.length === 0 && <li className="px-3 py-4 text-center text-[12px] text-slate-400">{tr("noPeopleFound")}</li>}
           </ul>
         </div>
         </Portal>

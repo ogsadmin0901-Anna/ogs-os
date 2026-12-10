@@ -11,6 +11,10 @@ import type { EditFocus } from "./project-edit-dialog";
 import { CHANNEL_LABEL } from "./project-business-fields";
 import { ProjectCustomerText, ProjectNextMilestone, ProjectTaskCounts, ProjectTaskProgress } from "./project-prj-facts";
 import { BLOCK_TITLE, CARD, FOCUS, SMALL_BUTTON, workItemHref } from "./project-ui";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
+import { useAppLocale } from "@/components/i18n/use-format";
+import type { AppLocale } from "@/i18n/locale";
 
 // Khối "Thông tin dự án" đầu tab Tổng quan (OGS-35 PRJ-01): khách / Nội bộ, deal nguồn, dịch vụ / kênh, mục tiêu / KPI, NMV target,
 // ngân sách đã duyệt, kỳ đo (có deal → lấy từ deal lúc bàn giao; không có deal → nhập trực tiếp ở hộp Sửa), tiến độ ghi rõ "theo task",
@@ -27,61 +31,64 @@ function Fact({ label, children, wide = false }: { label: string; children: Reac
 
 const empty = <span className="text-slate-500">{EMPTY_VALUE}</span>;
 
-function money(value: number | null, currency: string | null): ReactNode {
+function money(t: Translate, value: number | null, currency: string | null, locale: AppLocale): ReactNode {
   if (value === null) return empty;
-  return <span className="tabular-nums">{formatAmount(value, !currency || currency === "VND" ? "đ" : currency)}</span>;
+  return <span className="tabular-nums">{formatAmount(value, !currency || currency === "VND" ? t("d") : currency, locale)}</span>;
 }
 
 export function ProjectBusinessCard({ detail, onEdit }: { detail: ProjectDetail; onEdit: (focus: EditFocus) => void }) {
+  const locale = useAppLocale();
+  const tProjectBusinessFields = useTranslations("components.projects.projectBusinessFields");
+  const t = useTranslations("components.projects.projectBusinessCard");
   const b = detail.business;
   const deal = b.sourceDeal;
-  const period = formatRange(b.measureFrom, b.measureTo);
-  const fromDeal = deal ? <span className="text-slate-500"> · từ deal</span> : null;
+  const period = formatRange(b.measureFrom, b.measureTo, locale);
+  const fromDeal = deal ? <span className="text-slate-500"> {t("tuDeal")}</span> : null;
   return (
     <section data-project-business aria-labelledby="project-business-title" className={cn(CARD, "p-4 sm:p-5")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="project-business-title" className={BLOCK_TITLE}>
-          Thông tin dự án
+          {t("thongTinDuAn")}
         </h3>
         {detail.canEdit && (
           <button type="button" data-project-business-edit onClick={() => onEdit("business")} className={cn(SMALL_BUTTON, "-my-1")}>
             <Pencil size={14} aria-hidden />
-            Sửa
+            {t("sua")}
           </button>
         )}
       </div>
       <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Fact label="Khách hàng">
+        <Fact label={t("khachHang")}>
           <ProjectCustomerText p={detail} />
         </Fact>
-        <Fact label="Deal nguồn">
+        <Fact label={t("dealNguon")}>
           {deal ? (
             <Link href={workItemHref(deal.spaceId, deal.id)} className={cn("rounded text-blue-700 hover:underline", FOCUS)} data-project-source-deal={deal.id}>
               {deal.code && <span className="font-mono text-[12px] font-semibold">{deal.code} </span>}
               {deal.title}
             </Link>
           ) : (
-            <span className="text-slate-500">Không có — nhập số trực tiếp</span>
+            <span className="text-slate-500">{t("khongCoNhapSoTruc")}</span>
           )}
         </Fact>
-        <Fact label="Dịch vụ">{b.serviceCategory?.name ?? empty}</Fact>
-        <Fact label="Kênh">{b.channel ? CHANNEL_LABEL[b.channel] : empty}</Fact>
-        <Fact label="NMV target">
-          {money(b.nmvTarget, "VND")}
+        <Fact label={t("dichVu")}>{b.serviceCategory?.name ?? empty}</Fact>
+        <Fact label={t("kenh")}>{b.channel ? CHANNEL_LABEL(tProjectBusinessFields)[b.channel] : empty}</Fact>
+        <Fact label={t("nMVTarget")}>
+          {money(t, b.nmvTarget, "VND", locale)}
           {b.nmvTarget !== null && fromDeal}
         </Fact>
-        <Fact label="Ngân sách đã duyệt">
-          {money(b.approvedBudget, b.budgetCurrency)}
+        <Fact label={t("nganSachDaDuyet")}>
+          {money(t, b.approvedBudget, b.budgetCurrency, locale)}
           {b.approvedBudget !== null && fromDeal}
         </Fact>
-        <Fact label="Kỳ đo">
+        <Fact label={t("kyDo")}>
           {period ? <span className="tabular-nums">{period}</span> : empty}
           {period && fromDeal}
         </Fact>
-        <Fact label="Mốc tiếp theo">
+        <Fact label={t("mocTiepTheo")}>
           <ProjectNextMilestone p={detail} />
         </Fact>
-        <Fact label="Tiến độ" wide>
+        <Fact label={t("tienDo")} wide>
           <span className="flex flex-wrap gap-x-3 gap-y-1">
             <ProjectTaskProgress p={detail} />
             <span className="text-slate-600">
@@ -89,7 +96,7 @@ export function ProjectBusinessCard({ detail, onEdit }: { detail: ProjectDetail;
             </span>
           </span>
         </Fact>
-        <Fact label="Mục tiêu / KPI" wide>
+        <Fact label={t("mucTieuKPI")} wide>
           {b.goalKpi ? <ClampText text={b.goalKpi} lines={4} className="text-[13px] leading-relaxed text-slate-800" /> : empty}
         </Fact>
       </dl>

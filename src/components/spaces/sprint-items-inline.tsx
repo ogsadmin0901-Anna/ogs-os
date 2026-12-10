@@ -6,6 +6,7 @@ import { TaskTitleLink } from "@/components/projects/tasks/task-panel";
 import { taskTypeLabel } from "@/lib/projects/model";
 import { cn } from "@/lib/utils";
 import { isClosedStatus } from "@/lib/work-item-status";
+import { useTranslations } from "next-intl";
 
 // Danh sách việc ngay trên thẻ sprint (owner 2026-11-05: "bấm phải xem được list công việc luôn ở giao diện này không cần bấm
 // chi tiết"): loại, mã, tên (bấm → side panel như Backlog), người làm, điểm, trạng thái. IN PROCESS → TO DO → DONE.
@@ -29,6 +30,7 @@ function sortItems(items: readonly SprintInlineItem[]): SprintInlineItem[] {
 }
 
 export function SprintItemsInline({ id, items, spaceId, spaceKey }: { id: string; items: readonly SprintInlineItem[]; spaceId: string; spaceKey: string }) {
+  const tWorkStatus = useTranslations("common.workStatus");
   if (items.length === 0) {
     return (
       <p id={id} className="rounded-lg bg-slate-50 px-3 py-2.5 text-[13px] text-slate-500">
@@ -78,7 +80,7 @@ export function SprintItemsInline({ id, items, spaceId, spaceKey }: { id: string
                 {item.points > 0 ? `${item.points} điểm` : "—"}
               </span>
               <span className={cn("inline-flex h-6 w-[96px] items-center justify-center whitespace-nowrap rounded-full border text-[11px] font-semibold", taskStatusTone(item.status))}>
-                {taskStatusLabel(item.status)}
+                {taskStatusLabel(tWorkStatus, item.status)}
               </span>
             </span>
           </li>

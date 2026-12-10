@@ -15,15 +15,17 @@ import { DesktopNotifyUnblockHelp } from "@/components/profile/desktop-notify-he
 import { DesktopNotifyOsHelp } from "@/components/profile/desktop-notify-os-help";
 import { Switch } from "@/components/ui/switch";
 import { useBranding } from "@/components/branding/branding-provider";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 type Status = "off" | "on" | "blocked" | "unsupported";
 
-const STATUS: Record<Status, { label: string; className: string; dot: string }> = {
-  off: { label: "Chưa bật", className: "border-slate-200 bg-slate-50 text-slate-600", dot: "bg-slate-400" },
-  on: { label: "Đã bật", className: "border-emerald-200 bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
-  blocked: { label: "Bị chặn", className: "border-red-200 bg-red-50 text-red-700", dot: "bg-red-500" },
-  unsupported: { label: "Không hỗ trợ", className: "border-slate-200 bg-slate-50 text-slate-600", dot: "bg-slate-400" },
-};
+const STATUS = (t: Translate): Record<Status, { label: string; className: string; dot: string }> => ({
+  off: { label: t("chuaBat"), className: "border-slate-200 bg-slate-50 text-slate-600", dot: "bg-slate-400" },
+  on: { label: t("daBat"), className: "border-emerald-200 bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
+  blocked: { label: t("biChan"), className: "border-red-200 bg-red-50 text-red-700", dot: "bg-red-500" },
+  unsupported: { label: t("khongHoTro"), className: "border-slate-200 bg-slate-50 text-slate-600", dot: "bg-slate-400" },
+});
 
 function statusOf(permission: DesktopPermission, enabled: boolean): Status {
   if (permission === "unsupported") return "unsupported";
@@ -33,13 +35,13 @@ function statusOf(permission: DesktopPermission, enabled: boolean): Status {
 
 type ToggleKey = Exclude<keyof DesktopNotifySettings, "enabled">;
 
-const TOGGLES: readonly { key: ToggleKey; label: string; hint: string }[] = [
-  { key: "dm", label: "Tin nhắn riêng", hint: "Mọi tin nhắn 1-1 gửi cho bạn" },
-  { key: "mention", label: "Nhắc đến bạn", hint: "Khi ai đó @tên bạn, hoặc trả lời chủ đề bạn đã tham gia" },
-  { key: "group", label: "Tin trong nhóm/kênh", hint: "Tin mới ở nhóm và kênh bạn là thành viên" },
-  { key: "system", label: "Thông báo hệ thống", hint: "Giao việc, bình luận, lịch… như chuông thông báo" },
-  { key: "sound", label: "Âm báo", hint: "Một tiếng “ping” nhẹ khi thông báo hiện lên" },
-];
+const TOGGLES = (t: Translate): readonly { key: ToggleKey; label: string; hint: string }[] => ([
+  { key: "dm", label: t("tinNhanRieng"), hint: t("moiTinNhan11") },
+  { key: "mention", label: t("nhacDenBan"), hint: t("khiAiDoTenBan") },
+  { key: "group", label: t("tinTrongNhomKenh"), hint: t("tinMoiONhomVa") },
+  { key: "system", label: t("thongBaoHeThong"), hint: t("giaoViecBinhLuanLich") },
+  { key: "sound", label: t("amBao"), hint: t("motTiengPingNheKhi") },
+]);
 
 interface SwitchRowProps {
   id: string;
@@ -72,6 +74,8 @@ function SwitchRow({ id, label, hint, checked, disabled, strong, onChange }: Swi
 
 /** Thẻ "Thông báo trên máy" của trang hồ sơ — quyền trình duyệt + tuỳ chọn riêng cho thiết bị này. */
 export function DesktopNotifyCard({ userId }: { userId: string }) {
+  const tUseDesktopNotify = useTranslations("hooks.useDesktopNotify");
+  const t = useTranslations("components.profile.desktopNotifyCard");
   const id = useId();
   const permission = useDesktopPermission();
   const [settings, update] = useDesktopNotifySettings(userId);
@@ -79,10 +83,10 @@ export function DesktopNotifyCard({ userId }: { userId: string }) {
   const [asking, setAsking] = useState(false);
   const { appName } = useBranding();
   const status = statusOf(permission, settings.enabled);
-  const badge = STATUS[status];
+  const badge = STATUS(t)[status];
 
   function save(patch: Partial<DesktopNotifySettings>) {
-    if (!update(patch)) toast.error("Không lưu được tuỳ chọn trên trình duyệt này");
+    if (!update(patch)) toast.error(t("khongLuuDuocTuyChon"));
   }
 
   async function onEnable() {
@@ -98,10 +102,9 @@ export function DesktopNotifyCard({ userId }: { userId: string }) {
     <section id="thong-bao-tren-may" aria-labelledby={`${id}-title`} className="rounded-xl border border-slate-200/60 bg-white">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
         <div className="min-w-0">
-          <h2 id={`${id}-title`} className="text-[13px] font-semibold text-slate-800">Thông báo trên máy</h2>
+          <h2 id={`${id}-title`} className="text-[13px] font-semibold text-slate-800">{t("thongBaoTrenMay")}</h2>
           <p className="mt-0.5 text-[12px] text-slate-500">
-            Hiện thông báo của hệ điều hành khi có tin nhắn hoặc thông báo mới, kể cả khi {appName} đang ở tab nền.
-            Tuỳ chọn chỉ áp dụng cho trình duyệt trên thiết bị này.
+            {t("hienThongBaoCuaHe", { appName })}
           </p>
         </div>
         <span
@@ -118,7 +121,7 @@ export function DesktopNotifyCard({ userId }: { userId: string }) {
           {permission === "default" && (
             <>
               <p className="text-[13px] text-slate-700">
-                Trình duyệt sẽ hỏi bạn có cho phép {appName} gửi thông báo hay không. Chọn <strong>Cho phép</strong>.
+                {t("trinhDuyetSeHoiBan", { appName })} <strong>{t("choPhep")}</strong>.
               </p>
               <button
                 type="button"
@@ -127,7 +130,7 @@ export function DesktopNotifyCard({ userId }: { userId: string }) {
                 aria-busy={asking || undefined}
                 className="h-9 rounded-lg bg-blue-600 px-4 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-1 disabled:opacity-60"
               >
-                {asking ? "Đang hỏi trình duyệt…" : "Bật thông báo"}
+                {asking ? t("dangHoiTrinhDuyet") : t("batThongBao")}
               </button>
             </>
           )}
@@ -135,15 +138,15 @@ export function DesktopNotifyCard({ userId }: { userId: string }) {
             <>
               <p className="text-[13px] text-slate-700">
                 {settings.enabled
-                  ? "Trình duyệt đã cho phép. Bấm “Gửi thử” để xem thông báo trông như thế nào."
-                  : "Trình duyệt đã cho phép nhưng bạn đang tắt thông báo trên máy này."}
+                  ? t("trinhDuyetDaChoPhep")
+                  : t("trinhDuyetDaChoPhep2")}
               </p>
               <button
                 type="button"
-                onClick={() => sendTestDesktopNotification(settings, appName)}
+                onClick={() => sendTestDesktopNotification(tUseDesktopNotify, settings, appName)}
                 className="h-9 rounded-lg border border-slate-200 bg-white px-4 text-[13px] font-medium text-slate-700 shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
               >
-                Gửi thử
+                {t("guiThu")}
               </button>
               <DesktopNotifyOsHelp />
             </>
@@ -151,8 +154,7 @@ export function DesktopNotifyCard({ userId }: { userId: string }) {
           {permission === "denied" && <DesktopNotifyUnblockHelp />}
           {permission === "unsupported" && (
             <p className="text-[13px] text-slate-700">
-              Trình duyệt này không hỗ trợ thông báo trên máy (ví dụ Safari trên iPhone/iPad khi chưa thêm {appName} vào
-              Màn hình chính). Hãy dùng Chrome, Edge, Safari hoặc Firefox trên máy tính.
+              {t("trinhDuyetNayKhongHo", { appName })}
             </p>
           )}
         </div>
@@ -160,13 +162,13 @@ export function DesktopNotifyCard({ userId }: { userId: string }) {
         <div className="divide-y divide-slate-100">
           <SwitchRow
             id={`${id}-enabled`}
-            label="Bật thông báo trên máy này"
-            hint="Công tắc chung cho mọi loại bên dưới"
+            label={t("batThongBaoTrenMay")}
+            hint={t("congTacChungChoMoi")}
             checked={settings.enabled}
             strong
             onChange={(enabled) => save({ enabled })}
           />
-          {TOGGLES.map((toggle) => (
+          {TOGGLES(t).map((toggle) => (
             <SwitchRow
               key={toggle.key}
               id={`${id}-${toggle.key}`}

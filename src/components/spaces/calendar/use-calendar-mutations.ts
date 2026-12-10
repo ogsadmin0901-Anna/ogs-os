@@ -10,6 +10,7 @@ import { errorMessage } from "./calendar-constants";
 import type { DraftRange, DraftStore } from "./draft-store";
 import type { BlockRange } from "./grid-gestures";
 import { linkFields, toLinkedTask } from "./task-picker";
+import { useTranslations } from "next-intl";
 
 // Ghi lịch (tạo / sửa / kéo / xoá / thả việc) + toast. Lỗi server đọc bằng actionErrorMessage (docs/ERRORS.md).
 
@@ -68,6 +69,7 @@ export function useCalendarMutations({
   outOfViewNote,
   onTasksChanged,
 }: CalendarMutationsOptions) {
+  const t = useTranslations("components.spaces.calendar.useCalendarMutations");
   const saveForm = useCallback(
     async (values: BlockFormValues, blockId: string | null): Promise<boolean> => {
       const fields = blockFormFields(values);
@@ -78,14 +80,14 @@ export function useCalendarMutations({
         upsertBlock(saved);
         onTasksChanged();
         closeDialog();
-        toast.success(blockId ? "Đã lưu sự kiện" : "Đã thêm vào lịch", { description: outOfViewNote(saved) });
+        toast.success(blockId ? t("daLuuSuKien") : t("daThemVaoLich"), { description: outOfViewNote(saved) });
         return true;
       } catch (err) {
-        toast.error(errorMessage(err, "Không lưu được sự kiện"));
+        toast.error(errorMessage(err, t("khongLuuDuocSuKien")));
         return false;
       }
     },
-    [meId, upsertBlock, onTasksChanged, closeDialog, outOfViewNote],
+    [meId, upsertBlock, onTasksChanged, closeDialog, t, outOfViewNote],
   );
 
   const moveBlock = useCallback(
@@ -99,10 +101,10 @@ export function useCalendarMutations({
         onTasksChanged();
       } catch (err) {
         updateBlocks((blocks) => blocks.map((b) => (b === optimistic ? block : b)));
-        toast.error(errorMessage(err, "Không đổi được giờ của khối thời gian"));
+        toast.error(errorMessage(err, t("khongDoiDuocGioCua")));
       }
     },
-    [updateBlocks, upsertBlock, onTasksChanged],
+    [updateBlocks, upsertBlock, onTasksChanged, t],
   );
 
   const deleteBlock = useCallback(
@@ -112,14 +114,14 @@ export function useCalendarMutations({
         removeBlock(block.id);
         onTasksChanged();
         closeDialog();
-        toast.success("Đã xoá khối thời gian");
+        toast.success(t("daXoaKhoiThoiGian"));
         return true;
       } catch (err) {
-        toast.error(errorMessage(err, "Không xoá được khối thời gian"));
+        toast.error(errorMessage(err, t("khongXoaDuocKhoiThoi")));
         return false;
       }
     },
-    [removeBlock, onTasksChanged, closeDialog],
+    [removeBlock, onTasksChanged, closeDialog, t],
   );
 
   const dropTask = useCallback(
@@ -132,15 +134,15 @@ export function useCalendarMutations({
           ...(dropUserId !== meId ? { userId: dropUserId } : {}),
         });
         upsertBlock(saved);
-        toast.success(`Đã xếp lịch: ${task.key ?? task.title}`, { description: outOfViewNote(saved) });
+        toast.success(t("daXepLich", { value: task.key ?? task.title }), { description: outOfViewNote(saved) });
         onTasksChanged();
       } catch (err) {
-        toast.error(errorMessage(err, "Không xếp lịch được công việc"));
+        toast.error(errorMessage(err, t("khongXepLichDuocCong")));
       } finally {
         draftStore.set(null);
       }
     },
-    [meId, dropUserId, upsertBlock, outOfViewNote, onTasksChanged, draftStore],
+    [dropUserId, meId, upsertBlock, t, outOfViewNote, onTasksChanged, draftStore],
   );
 
   return { saveForm, moveBlock, deleteBlock, dropTask };

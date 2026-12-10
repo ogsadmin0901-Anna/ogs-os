@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Đoạn chữ dài (brief, chiến lược): hiện `lines` dòng đầu + "Xem thêm" — mục dài không đẩy cả trang xuống, các mục ngắn / dài
 // trông đều nhau (owner 2026-11-04: "UI/UX quá tệ nếu phần nội dung không đều nhau"). Chữ ngắn hơn `lines` dòng → không có nút.
@@ -13,6 +14,7 @@ interface ClampTextProps {
 }
 
 export function ClampText({ text, lines = 5, className }: ClampTextProps) {
+  const t = useTranslations("components.ui.clampText");
   const ref = useRef<HTMLParagraphElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
@@ -44,7 +46,7 @@ export function ClampText({ text, lines = 5, className }: ClampTextProps) {
           onClick={() => setExpanded((v) => !v)}
           className="mt-1 rounded text-[13px] font-medium text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
         >
-          {expanded ? "Thu gọn" : "Xem thêm"}
+          {expanded ? t("thuGon") : t("xemThem")}
         </button>
       )}
     </>

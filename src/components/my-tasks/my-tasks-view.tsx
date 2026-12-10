@@ -31,6 +31,7 @@ import { MyTasksSide } from "./my-tasks-side";
 import { MyTasksTable } from "./my-tasks-table";
 import { RecentlyCompleted } from "./recently-completed";
 import { ScreenEmpty, ScreenError, ScreenLoading, ScreenNoResults } from "@/components/screen-state";
+import { useTranslations } from "next-intl";
 import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
 import { PULL_REFRESH_EVENT } from "@/lib/app-shell/shell-ux-model";
 
@@ -65,15 +66,16 @@ function writePrefs(prefs: MyTasksPrefs) {
 }
 
 function EmptyState({ onCreate }: { onCreate: () => void }) {
+  const t = useTranslations("components.myTasks.myTasksView");
   return (
     <ScreenEmpty
       icon={<CheckCircle2 size={22} className="text-emerald-600" />}
-      title="Chưa có việc nào"
-      hint="Việc được giao cho bạn và việc đang chờ bạn duyệt sẽ hiện ở đây, xếp theo hạn. Tạo việc mới để bắt đầu."
+      title={t("chuaCoViecNao")}
+      hint={t("viecDuocGiaoChoBan")}
       action={
         <button type="button" onClick={onCreate} aria-haspopup="dialog" className={PRIMARY_BUTTON}>
           <Plus size={15} aria-hidden />
-          Tạo việc
+          {t("taoViec")}
         </button>
       }
     />
@@ -88,6 +90,8 @@ interface MyTasksViewProps {
 }
 
 export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
+  const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
+  const t = useTranslations("components.myTasks.myTasksView");
   const [data, setData] = useState<MyWorkData>(initialData);
   const [scope, setScope] = useState<MyWorkScope>(initialData.scope);
   const [filters, setFilters] = useState<MyWorkFilters>(DEFAULT_FILTERS);
@@ -113,11 +117,11 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
       })
       .catch((err: unknown) => {
         if (request !== requestRef.current) return;
-        const message = actionErrorMessage(err, "Đã có lỗi khi tải danh sách việc. Hãy thử lại sau ít phút.");
+        const message = actionErrorMessage(err, t("daCoLoiKhiTai"));
         if (quiet) toast.error(message);
         else setLoad({ status: "error", message });
       });
-  }, []);
+  }, [t]);
 
   // Đọc lựa chọn đã lưu sau khi gắn vào trang (server không có localStorage → tránh lệch HTML lúc hydrate). Phạm vi đã lưu khác
   // "Của tôi" (và còn được phép) → tải lại theo phạm vi đó.
@@ -178,22 +182,22 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
 
   const onChanged = useCallback(
     (entry: MyWorkEntry, change: TaskStatusChange) => {
-      if (change.task.kind === entry.kind && change.task.id === entry.id) toast.success(`${entry.title}: ${STATUS_LABEL[change.status]}`);
+      if (change.task.kind === entry.kind && change.task.id === entry.id) toast.success(`${entry.title}: ${STATUS_LABEL(tMyWorkFormat)[change.status]}`);
       fetchScope(scope, true);
     },
-    [fetchScope, scope],
+    [fetchScope, scope, tMyWorkFormat],
   );
 
   const onCreated = useCallback(() => {
-    toast.success("Đã tạo việc");
+    toast.success(t("daTaoViec"));
     fetchScope(scope, true);
-  }, [fetchScope, scope]);
+  }, [fetchScope, scope, t]);
 
   let list;
-  if (load.status === "loading") list = <ScreenLoading variant="list" rows={6} label="Đang tải danh sách việc…" />;
-  else if (load.status === "error") list = <ScreenError title="Không tải được danh sách việc" message={load.message} onRetry={() => fetchScope(scope)} />;
+  if (load.status === "loading") list = <ScreenLoading variant="list" rows={6} label={t("dangTaiDanhSachViec")} />;
+  else if (load.status === "error") list = <ScreenError title={t("khongTaiDuocDanhSach")} message={load.message} onRetry={() => fetchScope(scope)} />;
   else if (data.entries.length === 0) list = <EmptyState onCreate={() => setCreating(true)} />;
-  else if (rows.length === 0) list = <ScreenNoResults hint="Không có việc nào khớp bộ lọc. Bỏ chọn thẻ hoặc đổi bộ lọc để xem thêm việc." onClear={clearAll} />;
+  else if (rows.length === 0) list = <ScreenNoResults hint={t("khongCoViecNaoKhop")} onClear={clearAll} />;
   else
     list = (
       <MyTasksTable
@@ -212,9 +216,9 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
       <div className="md:hidden">
         {scope !== "mine" && (
           <p className="mb-3 flex flex-wrap items-center gap-x-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
-            Đang xem việc của {scope === "team" ? "cả team" : "toàn công ty"}.
+            {scope === "team" ? t("dangXemViecCaTeam") : t("dangXemViecToanCongTy")}
             <button type="button" onClick={() => changeScope("mine")} className="inline-flex h-11 items-center font-semibold underline">
-              Chỉ việc của tôi
+              {t("chiViecCuaToi")}
             </button>
           </p>
         )}
@@ -246,14 +250,14 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
               <MyTasksFilters entries={data.entries} filters={filters} onChange={changeFilters} />
               {load.status === "ready" && data.entries.length > 0 && (
                 <p className="text-[12px] tabular-nums text-slate-500" aria-live="polite">
-                  {rows.length} việc
+                  {t("viec", { length: rows.length })}
                 </p>
               )}
             </div>
             {list}
             {load.status === "ready" && data.capped && (
               <p role="note" className="text-[12px] text-slate-500">
-                Có rất nhiều việc đang mở — chỉ hiện {MY_WORK_OPEN_CAP} việc và {MY_WORK_OPEN_CAP} subtask có hạn sớm nhất.
+                {t("coRatNhieuViecDang", { MY_WORK_OPEN_CAP })}
               </p>
             )}
             {load.status === "ready" && data.scope === "mine" && data.recentlyDone.length > 0 && !isFiltered(filters) && card === null && (

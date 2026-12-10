@@ -5,6 +5,7 @@ import { Check, ChevronDown, Search } from "lucide-react";
 import { OptionAvatar } from "@/components/ui/person-option";
 import { CalendarPopover } from "@/components/spaces/calendar/calendar-popover";
 import type { CalendarPerson } from "@/lib/time-block-types";
+import { useTranslations } from "next-intl";
 
 // Chọn "Tuần của" ai — người xem được lịch (context.viewable: tôi + người cùng space; Admin: mọi người).
 // Tìm không dấu; ↑ / ↓ giữa các dòng; Enter trong ô tìm = người khớp đầu tiên.
@@ -32,6 +33,7 @@ function moveFocus(e: KeyboardEvent<HTMLElement>, root: HTMLElement | null) {
 }
 
 export function WeekPersonPicker({ me, people, value, onChange }: WeekPersonPickerProps) {
+  const t = useTranslations("components.calendar.workWeek.weekPersonPicker");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -56,24 +58,24 @@ export function WeekPersonPicker({ me, people, value, onChange }: WeekPersonPick
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Tuần của: ${isMe ? "Tôi" : current.name}`}
+        aria-label={t("tuanCua", { value: isMe ? t("toi") : current.name })}
         className={`inline-flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-full border pl-1.5 pr-2.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 ${
           open || !isMe ? "border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100" : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
         }`}
       >
         <OptionAvatar name={current.name} avatarUrl={current.avatarUrl} className="h-6 w-6 text-[10px]" />
         <span aria-hidden className="hidden font-medium sm:inline">
-          Tuần của:
+          {t("tuanCua2")}
         </span>
         <span aria-hidden className="min-w-0 max-w-[11rem] truncate font-semibold">
-          {isMe ? "Tôi" : current.name}
+          {isMe ? t("toi") : current.name}
         </span>
         <ChevronDown size={14} aria-hidden className={`shrink-0 opacity-70 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <CalendarPopover
           anchorRef={buttonRef}
-          label="Chọn tuần của"
+          label={t("chonTuanCua")}
           initialFocus="input[type=search]"
           onClose={() => setOpen(false)}
           className="w-[280px] max-w-[calc(100vw-16px)]"
@@ -90,8 +92,8 @@ export function WeekPersonPicker({ me, people, value, onChange }: WeekPersonPick
                   e.preventDefault();
                   pick(shown[0].id);
                 }}
-                aria-label="Tìm người"
-                placeholder="Tìm người"
+                aria-label={t("timNguoi")}
+                placeholder={t("timNguoi")}
                 className="h-8 w-full rounded-md border border-slate-300 bg-white pl-8 pr-2 text-[13px] text-slate-800 outline-none placeholder:text-slate-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
               />
             </div>
@@ -110,13 +112,13 @@ export function WeekPersonPicker({ me, people, value, onChange }: WeekPersonPick
                       }`}
                     >
                       <OptionAvatar name={p.name} avatarUrl={p.avatarUrl} className="h-6 w-6 text-[10px]" />
-                      <span className="min-w-0 flex-1 truncate">{p.id === me.id ? `Tôi (${p.name})` : p.name}</span>
+                      <span className="min-w-0 flex-1 truncate">{p.id === me.id ? t("toi2", { name: p.name }) : p.name}</span>
                       {selected && <Check size={15} strokeWidth={2.5} aria-hidden className="shrink-0 text-blue-700" />}
                     </button>
                   </li>
                 );
               })}
-              {shown.length === 0 && <li className="px-3 py-4 text-center text-[12px] text-slate-500">Không tìm thấy người nào.</li>}
+              {shown.length === 0 && <li className="px-3 py-4 text-center text-[12px] text-slate-500">{t("khongTimThayNguoiNao")}</li>}
             </ul>
           </div>
         </CalendarPopover>

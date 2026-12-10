@@ -15,6 +15,7 @@ import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { bannerFor } from "@/lib/app-shell/app-nav-model";
 import type { AppShellProps } from "@/components/sidebar";
 import type { QuickCreateMenu } from "@/lib/quick-create/quick-create-menu-model";
+import { useTranslations } from "next-intl";
 
 // Thanh trên (OGS-71 · OGS-62 · OGS-74 / UX-05).
 // Máy tính / tablet (≥ 768px): Trang chủ (về Việc của tôi) · ô tìm · [bảng phím tắt] · + Tạo nhanh · chuông — như OGS-71.
@@ -22,6 +23,7 @@ import type { QuickCreateMenu } from "@/lib/quick-create/quick-create-menu-model
 // "Thêm" của thanh đáy — MobileTabBar); "+ Tạo nhanh" thành nút tròn nổi góc phải dưới (QuickCreateButton tự đổi kiểu theo cỡ màn).
 
 export function AppHeader({ shell, quickCreate = null }: { shell: AppShellProps; quickCreate?: QuickCreateMenu | null }) {
+  const t = useTranslations("components.os.appHeader");
   const pathname = usePathname();
   // Ô tìm full màn (điện thoại) gắn với trang lúc mở → chọn kết quả / chuyển trang là tự đóng.
   const [searchAt, setSearchAt] = useState<string | null>(null);
@@ -47,15 +49,15 @@ export function AppHeader({ shell, quickCreate = null }: { shell: AppShellProps;
           className="hidden h-8 shrink-0 items-center gap-1.5 rounded-md border border-[#E5EAE6] px-2.5 text-[13px] font-semibold text-[#1E3A2B] transition-colors hover:bg-[#F3F6F4] md:inline-flex"
         >
           <Home size={14} aria-hidden />
-          Trang chủ
+          {t("trangChu")}
         </Link>
         <GlobalSearch className="hidden w-80 md:flex" listenShortcut />
         <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-2">
-          <button type="button" onClick={() => setSearchAt(pathname)} aria-label="Tìm kiếm" aria-haspopup="dialog" className="os-icon-btn md:hidden">
+          <button type="button" onClick={() => setSearchAt(pathname)} aria-label={t("timKiem")} aria-haspopup="dialog" className="os-icon-btn md:hidden">
             <Search size={20} aria-hidden />
           </button>
-          <OsTooltip label="Phím tắt (?)" side="bottom">
-            <button type="button" onClick={() => fireShellEvent(OPEN_SHORTCUTS_EVENT)} aria-label="Phím tắt" className="os-icon-btn hidden !h-8 !w-8 lg:inline-flex">
+          <OsTooltip label={t("phimTatHint")} side="bottom">
+            <button type="button" onClick={() => fireShellEvent(OPEN_SHORTCUTS_EVENT)} aria-label={t("phimTat")} className="os-icon-btn hidden !h-8 !w-8 lg:inline-flex">
               <Keyboard size={16} aria-hidden />
             </button>
           </OsTooltip>
@@ -77,12 +79,14 @@ function MobileTitleLive({ shell }: { shell: AppShellProps }) {
 function MobileTitle({ shell, search }: { shell: AppShellProps; search: string }) {
   const pathname = usePathname();
   const { appName } = useBranding();
-  const { title } = bannerFor(pathname, search, shell.spaces, appName);
+  const tNav = useTranslations("common.nav");
+  const { title } = bannerFor(pathname, search, shell.spaces, appName, tNav);
   return <p className="min-w-0 flex-1 truncate text-[17px] font-bold text-[var(--os-ink)] md:hidden">{title}</p>;
 }
 
 /** Ô tìm full màn (điện thoại): gợi ý hiện ngay dưới ô; ← / Esc đóng. */
 function MobileSearch({ onClose }: { onClose: () => void }) {
+  const t = useTranslations("components.os.appHeader");
   const ref = useFocusTrap<HTMLDivElement>({ active: true });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -98,14 +102,14 @@ function MobileSearch({ onClose }: { onClose: () => void }) {
   }, [onClose]);
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div ref={ref} role="dialog" aria-modal="true" aria-label="Tìm kiếm" className="fixed inset-0 z-[65] flex flex-col bg-white pt-[env(safe-area-inset-top)] md:hidden">
+    <div ref={ref} role="dialog" aria-modal="true" aria-label={t("timKiem")} className="fixed inset-0 z-[65] flex flex-col bg-white pt-[env(safe-area-inset-top)] md:hidden">
       <div className="flex h-14 shrink-0 items-center gap-1 border-b border-[#E5EAE6] pl-1 pr-3">
-        <button type="button" onClick={onClose} aria-label="Đóng tìm kiếm" className="os-icon-btn">
+        <button type="button" onClick={onClose} aria-label={t("dongTimKiem")} className="os-icon-btn">
           <ArrowLeft size={20} aria-hidden />
         </button>
         <GlobalSearch className="flex h-10 flex-1" autoFocus />
       </div>
-      <p className="px-4 pt-4 text-[14px] text-[var(--os-muted-strong)]">Gõ tên hoặc mã khách hàng, deal, dự án, việc.</p>
+      <p className="px-4 pt-4 text-[14px] text-[var(--os-muted-strong)]">{t("goTenHoacMa")}</p>
     </div>,
     document.body,
   );

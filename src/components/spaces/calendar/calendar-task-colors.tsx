@@ -2,10 +2,11 @@
 
 import { createContext, useCallback, useContext, useMemo, useRef, useSyncExternalStore, type KeyboardEvent } from "react";
 import { Check } from "lucide-react";
-import { CALENDAR_EVENT_COLOR_LABELS, type CalendarEventColor } from "@/lib/calendar-event-colors";
+import { type CalendarEventColor } from "@/lib/calendar-event-colors";
 import { EMPTY_TASK_COLORS, parseTaskColors, taskColorKey, taskMarkerColor, type TaskColorMap } from "@/lib/calendar-task-colors";
 import type { CalendarTaskRef } from "@/lib/time-block-types";
 import { EVENT_COLOR_CHOICES, eventColor, type CalendarColor } from "./calendar-colors";
+import { useTranslations } from "next-intl";
 
 // Màu đánh dấu việc trên Calendar (src/lib/calendar-task-colors.ts): dải màu bên trái chip hạn chót / subtask / khối gắn
 // việc — cùng việc (và subtask của nó) cùng màu để nhìn ra khối nào thuộc việc nào. Người xem tự đổi trong popup chi tiết
@@ -96,6 +97,8 @@ export function useTaskColorsState(userId: string): TaskColorsValue {
  * cha). Radio group: ← → ↑ ↓ / Home / End đổi màu.
  */
 export function TaskColorField({ task, workItemId, labelId }: { task: CalendarTaskRef; workItemId: string; labelId: string }) {
+  const tlCalendarEventColor = useTranslations("common.calendarEventColor");
+  const t = useTranslations("components.spaces.calendar.calendarTaskColors");
   const { colors, setColor } = useTaskColors();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   if (!setColor) return null;
@@ -123,7 +126,7 @@ export function TaskColorField({ task, workItemId, labelId }: { task: CalendarTa
       <div role="radiogroup" aria-labelledby={labelId} onKeyDown={onKeyDown} className="flex flex-wrap items-center gap-1.5">
         {EVENT_COLOR_CHOICES.map((choice, index) => {
           const selected = choice.key === current;
-          const label = CALENDAR_EVENT_COLOR_LABELS[choice.key];
+          const label = tlCalendarEventColor(choice.key);
           return (
             <button
               key={choice.key}
@@ -152,7 +155,7 @@ export function TaskColorField({ task, workItemId, labelId }: { task: CalendarTa
           onClick={() => setColor(task, null)}
           className="rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50"
         >
-          {isSubtask ? "Theo việc cha" : "Mặc định"}
+          {isSubtask ? t("theoViecCha") : t("macDinh")}
         </button>
       )}
     </div>

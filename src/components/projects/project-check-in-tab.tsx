@@ -15,7 +15,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { fmtDateVN } from "@/lib/date-range";
 import { GOAL_STATUS_META } from "@/lib/goal-status";
 import { formatKrNumber, krNumberToInput, type KrNumberDraft } from "@/lib/kr-metric";
-import { CHECK_IN_STATUSES, CHECK_IN_STATUS_HINT, PROJECT_STATUS_NONE, type ProjectStatus } from "@/lib/projects/check-in";
+import { CHECK_IN_STATUSES, PROJECT_STATUS_NONE, type ProjectStatus } from "@/lib/projects/check-in";
 import { formatAmount } from "@/lib/projects/format";
 import type {
   ProjectCheckInItem,
@@ -25,30 +25,14 @@ import type {
   ProjectWeeklyTargetRow,
   ProjectWeeklyTask,
 } from "@/lib/projects/types";
-import {
-  achievedOf,
-  effectiveAfter,
-  fieldKey,
-  NO_NEXT_SPRINT_NOTICE,
-  NO_WEEK_TASKS,
-  PAST_WEEK_PLAN_NOTICE,
-  readWeeklyNumber,
-  validateWeeklyDraft,
-  WEEKLY_DIRECTION_MAX,
-  WEEKLY_LEARNING_MAX,
-  WEEKLY_STEPS,
-  clipLabel,
-  weekLabel,
-  weekOptionLabel,
-  weekShortLabel,
-  weekSprintsLabel,
-  type WeeklyField,
-  type WeeklyTargetDraft,
-} from "@/lib/projects/weekly-check-in-model";
+import { achievedOf, effectiveAfter, fieldKey, NO_NEXT_SPRINT_NOTICE, NO_WEEK_TASKS, readWeeklyNumber, validateWeeklyDraft, WEEKLY_DIRECTION_MAX, WEEKLY_LEARNING_MAX, WEEKLY_STEPS, clipLabel, weekLabel, weekOptionLabel, weekShortLabel, weekSprintsLabel, type WeeklyField, type WeeklyTargetDraft } from "@/lib/projects/weekly-check-in-model";
 import { vnDateOnly, vnTimeString } from "@/lib/vn-time";
 import { cn } from "@/lib/utils";
 import { KeyChip, workItemHref } from "./project-ui";
 import { TargetStatusBadge, TargetStatusSelect } from "./project-status";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
+import type { AppLocale } from "@/i18n/locale";
 
 // Tab Check-in của trang dự án — check-in THEO TUẦN nối plan tuần sau (EXC-1758, thay ô check-in tự do của EXC-1401). Một luồng 4 bước
 // có thanh bước: (1) chỉ tiêu tuần này — "Đặt tuần này" (theo plan tuần trước thì chỉ xem, chưa có thì tự nhập), "Số thực tế mới",
@@ -68,9 +52,10 @@ const FIELD_LABEL = "text-[12px] font-medium text-slate-500";
 const FIELD_ERROR = "mt-1 text-[12px] font-medium text-red-600";
 
 const showNumber = (v: number | null) => (v === null ? "—" : formatKrNumber(v));
-const withUnit = (v: number | null, unit: string | null) => (v === null ? "—" : formatAmount(v, unit ?? ""));
+const withUnit = (v: number | null, unit: string | null, locale: AppLocale) => (v === null ? "—" : formatAmount(v, unit ?? "", locale));
 /** "+15" / "−3" / "0" cho cột Đạt. */
-const signed = (v: number | null, unit: string | null) => (v === null ? "—" : `${v > 0 ? "+" : ""}${formatAmount(v, unit ?? "")}`);
+const signed = (v: number | null, unit: string | null, locale: AppLocale) =>
+  v === null ? "—" : `${v > 0 ? "+" : ""}${formatAmount(v, unit ?? "", locale)}`;
 
 const draft = (raw: string): KrNumberDraft => ({ raw, bad: false });
 
@@ -82,11 +67,13 @@ function whenLabel(iso: string): string {
 // ---------- Ô chọn trạng thái dự án (không bắt buộc) ----------
 
 function StatusPicker({ value, disabled, onChange }: { value: ProjectStatus | null; disabled: boolean; onChange: (s: ProjectStatus | null) => void }) {
+  const tlCheckInStatus = useTranslations("common.checkInStatus");
+  const tr = useTranslations("components.projects.projectCheckInTab");
   const labelId = useId();
   return (
     <div>
       <p id={labelId} className={FIELD_LABEL}>
-        Tình hình dự án <span className="font-normal text-slate-500">(không bắt buộc)</span>
+        {tr("tinhHinhDuAn")} <span className="font-normal text-slate-500">{tr("khongBatBuoc")}</span>
       </p>
       <div role="radiogroup" aria-labelledby={labelId} className="mt-1.5 flex flex-wrap gap-1.5">
         {CHECK_IN_STATUSES.map((s) => {
@@ -101,7 +88,7 @@ function StatusPicker({ value, disabled, onChange }: { value: ProjectStatus | nu
               disabled={disabled}
               // Bấm lại nút đang chọn = bỏ chọn (giữ nguyên trạng thái dự án).
               onClick={() => onChange(checked ? null : s)}
-              title={CHECK_IN_STATUS_HINT[s]}
+              title={tlCheckInStatus(s)}
               className={cn(
                 "inline-flex h-8 items-center gap-1.5 rounded-md border px-2 text-[12px] transition-colors disabled:cursor-not-allowed disabled:opacity-60",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
@@ -110,7 +97,7 @@ function StatusPicker({ value, disabled, onChange }: { value: ProjectStatus | nu
             >
               <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", GOAL_STATUS_META[s].dot)} />
               <GoalStatusLozenge status={s} />
-              <span className="text-slate-600">{CHECK_IN_STATUS_HINT[s]}</span>
+              <span className="text-slate-600">{tlCheckInStatus(s)}</span>
             </button>
           );
         })}
@@ -122,8 +109,9 @@ function StatusPicker({ value, disabled, onChange }: { value: ProjectStatus | nu
 // ---------- Thanh bước ----------
 
 function Stepper({ step, onSelect, disabled }: { step: number; onSelect: (i: number) => void; disabled: boolean }) {
+  const tr = useTranslations("components.projects.projectCheckInTab");
   return (
-    <ol aria-label="Các bước check-in" className="flex flex-wrap items-center gap-x-2 gap-y-2">
+    <ol aria-label={tr("cacBuocCheckIn")} className="flex flex-wrap items-center gap-x-2 gap-y-2">
       {WEEKLY_STEPS.map((label, i) => {
         const active = i === step;
         const passed = i < step;
@@ -248,10 +236,12 @@ function StepTargets({
   status: ProjectStatus | null;
   onStatus: (s: ProjectStatus | null) => void;
 }) {
+  const locale = useAppLocale();
+  const tr = useTranslations("components.projects.projectCheckInTab");
   return (
     <div className="space-y-4">
       {rows.length === 0 ? (
-        <p className="text-[13px] text-slate-500">Dự án chưa có chỉ tiêu</p>
+        <p className="text-[13px] text-slate-500">{tr("duAnChuaCoChi")}</p>
       ) : (
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
           {rows.map((r) => {
@@ -265,48 +255,48 @@ function StepTargets({
                   <TargetStatusBadge status={r.currentStatus} />
                 </p>
                 <p className="text-[12px] tabular-nums text-slate-500">
-                  Hiện tại {withUnit(r.actual, r.unit)} / mục tiêu {formatAmount(r.target, r.unit)} · Đầu tuần {withUnit(r.actualBefore, r.unit)}
+                  {tr("hienTaiMucTieuDau", { value: withUnit(r.actual, r.unit, locale), value2: formatAmount(r.target, r.unit, locale), value3: withUnit(r.actualBefore, r.unit, locale) })}
                 </p>
                 <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {r.plannedFromPlan ? (
-                    <ReadOnlyField label="Đặt tuần này" value={withUnit(r.planned, r.unit)} hint="Theo plan tuần trước" />
+                    <ReadOnlyField label={tr("datTuanNay")} value={withUnit(r.planned, r.unit, locale)} hint={tr("theoPlanTuanTruoc")} />
                   ) : (
                     <NumberField
                       id={`${idPrefix}-${r.targetId}-planned`}
-                      label="Đặt tuần này"
+                      label={tr("datTuanNay")}
                       value={d?.planned ?? ""}
                       onChange={(raw) => onChange(r.targetId, "planned", raw)}
                       error={errorOf(r.targetId, "planned")}
                       disabled={disabled}
-                      placeholder="Chưa có plan — tự nhập"
+                      placeholder={tr("chuaCoPlanTuNhap")}
                       unit={r.unit}
                     />
                   )}
                   <NumberField
                     id={`${idPrefix}-${r.targetId}-actualAfter`}
-                    label="Số thực tế mới"
+                    label={tr("soThucTeMoi")}
                     value={d?.actualAfter ?? ""}
                     onChange={(raw) => onChange(r.targetId, "actualAfter", raw)}
                     error={errorOf(r.targetId, "actualAfter")}
                     disabled={disabled}
                     placeholder={
-                      r.fallbackAfter === null ? "Nhập số" : past ? `Để trống = ${showNumber(r.fallbackAfter)}` : `Hiện tại ${showNumber(r.fallbackAfter)}`
+                      r.fallbackAfter === null ? tr("nhapSo") : past ? tr("deTrong", { value: showNumber(r.fallbackAfter) }) : tr("hienTai", { value: showNumber(r.fallbackAfter) })
                     }
                     unit={r.unit}
                   />
                   <ReadOnlyField
-                    label="Đạt"
+                    label={tr("dat")}
                     value={
                       <span data-weekly-achieved className={cn(achieved !== null && r.planned !== null && achieved >= r.planned && "text-emerald-700")}>
-                        {signed(achieved, r.unit)}
-                        {r.planned !== null && achieved !== null && <span className="font-normal text-slate-500"> / đặt {withUnit(r.planned, r.unit)}</span>}
+                        {signed(achieved, r.unit, locale)}
+                        {r.planned !== null && achieved !== null && <span className="font-normal text-slate-500"> {tr("dat2", { value: withUnit(r.planned, r.unit, locale) })}</span>}
                       </span>
                     }
-                    hint="Số mới trừ số đầu tuần"
+                    hint={tr("soMoiTruSoDau")}
                   />
                   <div className="min-w-0">
                     <label htmlFor={`${idPrefix}-${r.targetId}-status`} className={FIELD_LABEL}>
-                      Trạng thái
+                      {tr("trangThai")}
                     </label>
                     <div className="mt-1">
                       <TargetStatusSelect
@@ -345,6 +335,7 @@ function TaskLine({ spaceId, task, trailing }: { spaceId: string; task: ProjectW
 }
 
 function DoneBadge({ done }: { done: boolean }) {
+  const tr = useTranslations("components.projects.projectCheckInTab");
   return (
     <span
       className={cn(
@@ -352,13 +343,15 @@ function DoneBadge({ done }: { done: boolean }) {
         done ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600",
       )}
     >
-      {done ? "Xong" : "Chưa xong"}
+      {done ? tr("xong") : tr("chuaXong")}
     </span>
   );
 }
 
 function StepTasks({ spaceId, weekly }: { spaceId: string; weekly: ProjectWeeklyData }) {
-  if (weekly.weekTasks.length === 0) return <p className="text-[13px] text-slate-500">{NO_WEEK_TASKS}</p>;
+  const tlLibText = useTranslations("common.libText");
+  const tr = useTranslations("components.projects.projectCheckInTab");
+  if (weekly.weekTasks.length === 0) return <p className="text-[13px] text-slate-500">{tlLibText("NO_WEEK_TASKS")}</p>;
   const done = weekly.weekTasks.filter((t) => t.done).length;
   const sprintLabel = weekSprintsLabel(weekly.weekSprints);
   return (
@@ -366,7 +359,7 @@ function StepTasks({ spaceId, weekly }: { spaceId: string; weekly: ProjectWeekly
       <p className="text-[12px] text-slate-500">
         {sprintLabel ? `${sprintLabel} · ` : ""}
         <span className="tabular-nums">
-          {done}/{weekly.weekTasks.length} việc xong
+          {tr("viecXong", { done, length: weekly.weekTasks.length })}
         </span>
       </p>
       <ul className="mt-1.5 divide-y divide-slate-100 rounded-lg border border-slate-200">
@@ -411,13 +404,16 @@ function StepPlan({
   selected: ReadonlySet<string>;
   onToggle: (id: string) => void;
 }) {
+  const tlLibText = useTranslations("common.libText");
+  const locale = useAppLocale();
+  const tr = useTranslations("components.projects.projectCheckInTab");
   const directionId = `${idPrefix}-direction`;
   return (
     <div className="space-y-5">
-      <section aria-label="Mức tăng tuần sau">
-        <p className="text-[13px] font-semibold text-slate-800">Tuần sau ({weekLabel(weekly.nextWeekStart)}) mỗi chỉ tiêu tăng thêm bao nhiêu</p>
+      <section aria-label={tr("mucTangTuanSau")}>
+        <p className="text-[13px] font-semibold text-slate-800">{tr("tuanSauMoiChiTieu", { value: weekLabel(weekly.nextWeekStart) })}</p>
         {weekly.targets.length === 0 ? (
-          <p className="mt-1 text-[13px] text-slate-500">Dự án chưa có chỉ tiêu</p>
+          <p className="mt-1 text-[13px] text-slate-500">{tr("duAnChuaCoChi")}</p>
         ) : (
           <ul className="mt-1.5 divide-y divide-slate-100 rounded-lg border border-slate-200">
             {weekly.targets.map((r) => (
@@ -425,17 +421,17 @@ function StepPlan({
                 <div className="min-w-0 pt-5">
                   <p className="truncate text-[13px] font-medium text-slate-800">{r.name}</p>
                   <p className="text-[12px] tabular-nums text-slate-500">
-                    Hiện tại {withUnit(r.actual, r.unit)} / mục tiêu {formatAmount(r.target, r.unit)}
+                    {tr("hienTaiMucTieu", { value: withUnit(r.actual, r.unit, locale), value2: formatAmount(r.target, r.unit, locale) })}
                   </p>
                 </div>
                 <NumberField
                   id={`${idPrefix}-${r.targetId}-nextIncrease`}
-                  label="Tuần sau tăng thêm"
+                  label={tr("tuanSauTangThem")}
                   value={drafts[r.targetId]?.nextIncrease ?? ""}
                   onChange={(raw) => onIncrease(r.targetId, raw)}
                   error={errorOf(r.targetId, "nextIncrease")}
                   disabled={disabled}
-                  placeholder="VD 10 (được nhập 0)"
+                  placeholder={tr("vD10DuocNhap0")}
                   unit={r.unit}
                   required
                 />
@@ -447,7 +443,7 @@ function StepPlan({
 
       <div>
         <label htmlFor={directionId} className={FIELD_LABEL}>
-          Định hướng tuần sau <span className="text-red-600">*</span>
+          {tr("dinhHuongTuanSau")} <span className="text-red-600">*</span>
         </label>
         <textarea
           id={directionId}
@@ -458,7 +454,7 @@ function StepPlan({
           readOnly={disabled}
           aria-invalid={directionError !== null || undefined}
           aria-describedby={directionError ? `${directionId}-error` : undefined}
-          placeholder="Tuần sau tập trung vào việc gì, làm khác gì so với tuần này…"
+          placeholder={tr("tuanSauTapTrungVao")}
           className={cn(MODAL_TEXTAREA, "mt-1.5 block min-h-[76px] leading-relaxed", directionError && "border-red-400")}
         />
         {directionError && (
@@ -468,14 +464,14 @@ function StepPlan({
         )}
       </div>
 
-      <section aria-label="US làm tuần sau">
+      <section aria-label={tr("uSLamTuanSau")}>
         <p className="text-[13px] font-semibold text-slate-800">
-          US làm tuần sau <span className="font-normal tabular-nums text-slate-500">· đã chọn {selected.size}</span>
+          {tr("uSLamTuanSau")} <span className="font-normal tabular-nums text-slate-500">{tr("daChon", { size: selected.size })}</span>
         </p>
         {past ? (
           <p data-weekly-past-plan className="mt-1.5 flex items-start gap-1.5 rounded-md bg-slate-100 px-2.5 py-1.5 text-[12px] text-slate-700">
             <Info size={14} aria-hidden className="mt-px shrink-0" />
-            {PAST_WEEK_PLAN_NOTICE}
+            {tlLibText("PAST_WEEK_PLAN_NOTICE")}
           </p>
         ) : (
           <p
@@ -486,11 +482,11 @@ function StepPlan({
             )}
           >
             <Info size={14} aria-hidden className="mt-px shrink-0" />
-            {weekly.nextSprint ? `Việc chọn sẽ được đưa vào ${weekly.nextSprint.name} khi gửi` : NO_NEXT_SPRINT_NOTICE}
+            {weekly.nextSprint ? tr("viecChonSeDuocDua", { name: weekly.nextSprint.name }) : tlLibText("NO_NEXT_SPRINT_NOTICE")}
           </p>
         )}
         {weekly.candidates.length === 0 ? (
-          <p className="mt-2 text-[13px] text-slate-500">Dự án không còn US / Task nào chưa xong</p>
+          <p className="mt-2 text-[13px] text-slate-500">{tr("duAnKhongConUS")}</p>
         ) : (
           <ul className="mt-1.5 max-h-[320px] divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
             {weekly.candidates.map((t) => {
@@ -504,7 +500,7 @@ function StepPlan({
                     checked={checked}
                     disabled={disabled}
                     onChange={() => onToggle(t.id)}
-                    aria-label={`Chọn ${t.key} ${t.title}`}
+                    aria-label={tr("chon", { key: t.key, title: t.title })}
                     className="h-4 w-4 shrink-0 rounded border-slate-300 accent-blue-600"
                   />
                   <TaskLine
@@ -514,7 +510,7 @@ function StepPlan({
                       t.done ? (
                         <DoneBadge done />
                       ) : t.inNextSprint ? (
-                        <span className="ml-auto shrink-0 text-[11px] text-slate-500">Đã ở sprint tuần sau</span>
+                        <span className="ml-auto shrink-0 text-[11px] text-slate-500">{tr("daOSprintTuanSau")}</span>
                       ) : null
                     }
                   />
@@ -561,6 +557,8 @@ function WeeklyCheckInFlow({
   onCancel?: () => void;
   onSaved?: () => void;
 }) {
+  const tlLibText = useTranslations("common.libText");
+  const tr = useTranslations("components.projects.projectCheckInTab");
   const router = useRouter();
   const past = weekly.weekStart < weekly.runningWeekStart;
   const idPrefix = useId();
@@ -643,12 +641,12 @@ function WeeklyCheckInFlow({
         planItemIds: [...selected],
       });
       if (past) {
-        toast.success(`Đã lưu check-in tuần ${weekShortLabel(weekly.weekStart)}`);
+        toast.success(tr("daLuuCheckInTuan", { value: weekShortLabel(weekly.weekStart) }));
       } else {
-        toast.success(weekly.current ? "Đã cập nhật check-in tuần" : "Đã gửi check-in tuần");
-        if (result.moved > 0 && result.nextSprint) toast.success(`Đã đưa ${result.moved} việc vào ${result.nextSprint.name}`);
-        if (!result.nextSprint && selected.size > 0) toast.info(NO_NEXT_SPRINT_NOTICE);
-        if (result.failed.length > 0) toast.warning(`Chưa đưa vào sprint tuần sau được: ${result.failed.join("; ")}`);
+        toast.success(weekly.current ? tr("daCapNhatCheckIn") : tr("daGuiCheckInTuan"));
+        if (result.moved > 0 && result.nextSprint) toast.success(tr("daDuaViecVao", { moved: result.moved, name: result.nextSprint.name }));
+        if (!result.nextSprint && selected.size > 0) toast.info(tlLibText("NO_NEXT_SPRINT_NOTICE"));
+        if (result.failed.length > 0) toast.warning(tr("chuaDuaVaoSprintTuan", { value: result.failed.join("; ") }));
       }
       setShowErrors(false);
       setStep(0);
@@ -656,7 +654,7 @@ function WeeklyCheckInFlow({
       onSaved?.();
     } catch (err) {
       // Giữ nguyên dữ liệu đang nhập.
-      toast.error(actionErrorMessage(err, "Không gửi được check-in tuần"));
+      toast.error(actionErrorMessage(err, tr("khongGuiDuocCheckIn")));
     } finally {
       setSaving(false);
     }
@@ -667,7 +665,7 @@ function WeeklyCheckInFlow({
       <Stepper step={step} onSelect={setStep} disabled={saving} />
       <div data-weekly-panel={step} className="min-h-[120px]">
         <h4 className="mb-3 text-[14px] font-semibold text-slate-900">
-          Bước {step + 1}: {WEEKLY_STEPS[step]}
+          {tr("buoc", { value: step + 1, value2: WEEKLY_STEPS[step] })}
         </h4>
         {step === 0 && (
           <StepTargets
@@ -687,7 +685,7 @@ function WeeklyCheckInFlow({
         {step === 2 && (
           <div>
             <label htmlFor={`${idPrefix}-learning`} className={FIELD_LABEL}>
-              Learning
+              {tr("learning")}
             </label>
             <textarea
               id={`${idPrefix}-learning`}
@@ -696,10 +694,10 @@ function WeeklyCheckInFlow({
               maxLength={WEEKLY_LEARNING_MAX}
               rows={5}
               readOnly={saving}
-              placeholder="Tuần này rút ra được gì: điều làm tốt, điều chưa tốt, cần đổi gì…"
+              placeholder={tr("tuanNayRutRaDuoc")}
               className={cn(MODAL_TEXTAREA, "mt-1.5 block min-h-[120px] leading-relaxed")}
             />
-            <p className="mt-1 text-[12px] text-slate-500">Learning được lưu vào tab Learnings của dự án.</p>
+            <p className="mt-1 text-[12px] text-slate-500">{tr("learningDuocLuuVaoTab")}</p>
           </div>
         )}
         {step === 3 && (
@@ -723,7 +721,7 @@ function WeeklyCheckInFlow({
       <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
         {step > 0 ? (
           <button type="button" onClick={() => setStep(step - 1)} disabled={saving} className={BTN_SECONDARY}>
-            Quay lại
+            {tr("quayLai")}
           </button>
         ) : (
           <span />
@@ -731,16 +729,16 @@ function WeeklyCheckInFlow({
         <div className="flex items-center gap-2">
           {onCancel && (
             <button type="button" data-weekly-cancel onClick={onCancel} disabled={saving} className={BTN_SECONDARY}>
-              Huỷ
+              {tr("huy")}
             </button>
           )}
           {step < WEEKLY_STEPS.length - 1 ? (
             <button type="button" data-weekly-next onClick={() => setStep(step + 1)} disabled={saving} className={BTN_PRIMARY}>
-              Tiếp
+              {tr("tiep")}
             </button>
           ) : (
             <button type="button" data-weekly-submit onClick={submit} disabled={saving} className={BTN_PRIMARY}>
-              {saving ? "Đang gửi…" : "Gửi"}
+              {saving ? tr("dangGui") : tr("gui")}
             </button>
           )}
         </div>
@@ -753,10 +751,11 @@ function WeeklyCheckInFlow({
 
 /** "Bổ sung ngày 02/12/2026" — check-in gửi sau khi tuần đã hết. */
 function SupplementedNote({ on }: { on: string | null }) {
+  const tr = useTranslations("components.projects.projectCheckInTab");
   if (!on) return null;
   return (
     <span data-weekly-supplemented={on} className="inline-flex h-5 items-center rounded bg-amber-50 px-1.5 text-[11px] font-semibold text-amber-800">
-      Bổ sung ngày {fmtDateVN(on)}
+      {tr("boSungNgay", { value: fmtDateVN(on) ?? "" })}
     </span>
   );
 }
@@ -772,11 +771,13 @@ function WeekSprintName({ label }: { label: string }) {
 }
 
 function WeeklyEntry({ item, spaceId, action }: { item: ProjectWeeklyCheckInItem; spaceId: string; action?: ReactNode }) {
+  const tr = useTranslations("components.projects.projectCheckInTab");
+  const locale = useAppLocale();
   const by = item.updatedBy ?? item.author;
   return (
     <li data-weekly-entry={item.weekStart} className="min-w-0 rounded-lg border border-slate-200 bg-white px-4 py-3">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-slate-500">
-        <span className="text-[13px] font-semibold text-slate-900">Tuần {weekLabel(item.weekStart)}</span>
+        <span className="text-[13px] font-semibold text-slate-900">{tr("tuan", { value: weekLabel(item.weekStart) })}</span>
         <WeekSprintName label={item.sprintLabel} />
         <span aria-hidden>·</span>
         <UserCardTrigger userId={by.id} name={by.name} className="gap-1.5">
@@ -795,26 +796,26 @@ function WeeklyEntry({ item, spaceId, action }: { item: ProjectWeeklyCheckInItem
           <table className="w-full min-w-[600px] text-left text-[12px]">
             <thead className="text-slate-500">
               <tr>
-                <th className="py-1 pr-3 font-medium">Chỉ tiêu</th>
-                <th className="py-1 pr-3 font-medium">Đặt</th>
-                <th className="py-1 pr-3 font-medium">Đạt</th>
-                <th className="py-1 pr-3 font-medium">Thực tế</th>
-                <th className="py-1 pr-3 font-medium">Tuần sau tăng</th>
-                <th className="py-1 font-medium">Trạng thái</th>
+                <th className="py-1 pr-3 font-medium">{tr("chiTieu")}</th>
+                <th className="py-1 pr-3 font-medium">{tr("dat3")}</th>
+                <th className="py-1 pr-3 font-medium">{tr("dat")}</th>
+                <th className="py-1 pr-3 font-medium">{tr("thucTe")}</th>
+                <th className="py-1 pr-3 font-medium">{tr("tuanSauTang")}</th>
+                <th className="py-1 font-medium">{tr("trangThai")}</th>
               </tr>
             </thead>
             <tbody className="tabular-nums text-slate-700">
               {item.targets.map((t) => (
                 <tr key={t.id} className="border-t border-slate-100">
                   <td className="py-1 pr-3 font-medium text-slate-800">{t.name}</td>
-                  <td className="py-1 pr-3">{withUnit(t.planned, t.unit)}</td>
-                  <td className="py-1 pr-3 font-semibold text-slate-900">{signed(achievedOf(t.actualBefore, t.actualAfter), t.unit)}</td>
+                  <td className="py-1 pr-3">{withUnit(t.planned, t.unit, locale)}</td>
+                  <td className="py-1 pr-3 font-semibold text-slate-900">{signed(achievedOf(t.actualBefore, t.actualAfter), t.unit, locale)}</td>
                   <td className="py-1 pr-3">
                     {showNumber(t.actualBefore)} <span aria-hidden>→</span>
-                    <span className="sr-only"> chuyển sang </span> {withUnit(t.actualAfter, t.unit)}
+                    <span className="sr-only"> {tr("chuyenSang")} </span> {withUnit(t.actualAfter, t.unit, locale)}
                   </td>
-                  <td className="py-1 pr-3">{withUnit(t.nextIncrease, t.unit)}</td>
-                  <td className="py-1">{t.status ? <TargetStatusBadge status={t.status} /> : <span className="text-slate-400">Không chọn</span>}</td>
+                  <td className="py-1 pr-3">{withUnit(t.nextIncrease, t.unit, locale)}</td>
+                  <td className="py-1">{t.status ? <TargetStatusBadge status={t.status} /> : <span className="text-slate-400">{tr("khongChon")}</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -823,19 +824,19 @@ function WeeklyEntry({ item, spaceId, action }: { item: ProjectWeeklyCheckInItem
       )}
       {item.learning && (
         <div className="mt-2">
-          <p className={FIELD_LABEL}>Learning</p>
+          <p className={FIELD_LABEL}>{tr("learning")}</p>
           <p className="whitespace-pre-line break-words text-[13px] leading-relaxed text-slate-800">{item.learning}</p>
         </div>
       )}
       {item.direction && (
         <div className="mt-2">
-          <p className={FIELD_LABEL}>Định hướng tuần sau</p>
+          <p className={FIELD_LABEL}>{tr("dinhHuongTuanSau")}</p>
           <p className="whitespace-pre-line break-words text-[13px] leading-relaxed text-slate-800">{item.direction}</p>
         </div>
       )}
       {item.planItems.length > 0 && (
         <div className="mt-2">
-          <p className={FIELD_LABEL}>US tuần sau</p>
+          <p className={FIELD_LABEL}>{tr("uSTuanSau")}</p>
           <ul className="mt-1 space-y-1">
             {item.planItems.map((p) => (
               <li key={p.id} className="flex items-center gap-2">
@@ -843,7 +844,7 @@ function WeeklyEntry({ item, spaceId, action }: { item: ProjectWeeklyCheckInItem
                 <Link href={workItemHref(spaceId, p.id)} className="min-w-0 truncate text-[13px] text-slate-800 hover:text-blue-700 hover:underline">
                   {p.title}
                 </Link>
-                {p.done && <span className="shrink-0 text-[11px] font-semibold text-emerald-700">Xong</span>}
+                {p.done && <span className="shrink-0 text-[11px] font-semibold text-emerald-700">{tr("xong")}</span>}
               </li>
             ))}
           </ul>
@@ -856,11 +857,12 @@ function WeeklyEntry({ item, spaceId, action }: { item: ProjectWeeklyCheckInItem
 // ---------- Check-in kiểu cũ (EXC-1401, chỉ xem) ----------
 
 function TargetChange({ t }: { t: ProjectCheckInTargetItem }) {
+  const tr = useTranslations("components.projects.projectCheckInTab");
   return (
     <li className="text-[12px] text-slate-600">
-      <span className="font-medium text-slate-700">{t.name}</span>: <span className="tabular-nums">{t.before === null ? "chưa có" : formatKrNumber(t.before)}</span>
+      <span className="font-medium text-slate-700">{t.name}</span>: <span className="tabular-nums">{t.before === null ? tr("chuaCo") : formatKrNumber(t.before)}</span>
       <span aria-hidden> → </span>
-      <span className="sr-only"> chuyển sang </span>
+      <span className="sr-only"> {tr("chuyenSang")} </span>
       <span className="font-semibold tabular-nums text-slate-900">{formatKrNumber(t.after)}</span>
       {t.unit && <span> {t.unit}</span>}
     </li>
@@ -888,6 +890,7 @@ function CheckInEntry({ item }: { item: ProjectCheckInItem }) {
 }
 
 function StateBadge({ sent, past }: { sent: boolean; past: boolean }) {
+  const tr = useTranslations("components.projects.projectCheckInTab");
   return (
     <span
       data-weekly-state={sent ? "sent" : "none"}
@@ -896,7 +899,7 @@ function StateBadge({ sent, past }: { sent: boolean; past: boolean }) {
         sent ? "bg-emerald-50 text-emerald-700" : past ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600",
       )}
     >
-      {past ? (sent ? "Đã check-in" : "Chưa check-in") : sent ? "Đã gửi" : "Chưa có"}
+      {past ? (sent ? tr("daCheckIn") : tr("chuaCheckIn")) : sent ? tr("daGui") : tr("chuaCo2")}
     </span>
   );
 }
@@ -909,14 +912,15 @@ const WEEK_STATE_DOT: Record<ProjectWeeklyData["weeks"][number]["state"], string
 
 /** Dòng "Chưa check-in" của tuần thiếu trong "Check-in trước đây". */
 function MissingWeekEntry({ weekStart, sprintLabel, onSupplement }: { weekStart: string; sprintLabel: string; onSupplement: (() => void) | null }) {
+  const tr = useTranslations("components.projects.projectCheckInTab");
   return (
     <li data-weekly-missing={weekStart} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 rounded-lg border border-dashed border-slate-300 bg-white px-4 py-3">
-      <span className="text-[13px] font-semibold text-slate-900">Tuần {weekLabel(weekStart)}</span>
+      <span className="text-[13px] font-semibold text-slate-900">{tr("tuan", { value: weekLabel(weekStart) })}</span>
       <WeekSprintName label={sprintLabel} />
       <StateBadge sent={false} past />
       {onSupplement && (
         <button type="button" data-weekly-supplement={weekStart} onClick={onSupplement} className={cn(BTN_SECONDARY, "ml-auto h-8 border border-slate-200")}>
-          Bổ sung check-in
+          {tr("boSungCheckIn")}
         </button>
       )}
     </li>
@@ -936,6 +940,7 @@ export function ProjectCheckInTab({
   checkIns: readonly ProjectCheckInItem[];
   canCheckIn: boolean;
 }) {
+  const tr = useTranslations("components.projects.projectCheckInTab");
   const weekLabelId = useId();
   const sectionRef = useRef<HTMLElement>(null);
   const requestRef = useRef(0);
@@ -957,7 +962,7 @@ export function ProjectCheckInTab({
       const data = await getProjectWeeklyCheckIn({ projectId, weekStart });
       if (request === requestRef.current) setPastData(data);
     } catch (err) {
-      if (request === requestRef.current) setLoadError(actionErrorMessage(err, "Không tải được check-in tuần này — thử lại sau"));
+      if (request === requestRef.current) setLoadError(actionErrorMessage(err, tr("khongTaiDuocCheckIn")));
     }
   }
 
@@ -997,7 +1002,7 @@ export function ProjectCheckInTab({
         <WeeklyEntry item={weekly.current} spaceId={spaceId} />
       </ul>
     ) : (
-      <p className="text-[13px] text-slate-500">Tuần này chưa check-in. PIC, người tạo dự án hoặc admin space mới check-in được.</p>
+      <p className="text-[13px] text-slate-500">{tr("tuanNayChuaCheckIn")}</p>
     );
   } else if (!shown) {
     body = loadError ? (
@@ -1005,7 +1010,7 @@ export function ProjectCheckInTab({
         {loadError}
       </p>
     ) : (
-      <p className="text-[13px] text-slate-500">Đang tải…</p>
+      <p className="text-[13px] text-slate-500">{tr("dangTai")}</p>
     );
   } else if (editing && canWriteShown) {
     body = (
@@ -1030,7 +1035,7 @@ export function ProjectCheckInTab({
           action={
             canWriteShown ? (
               <button type="button" data-weekly-edit onClick={() => setEditing(true)} className={cn(BTN_SECONDARY, "h-8 border border-slate-200")}>
-                Sửa
+                {tr("sua")}
               </button>
             ) : null
           }
@@ -1040,13 +1045,13 @@ export function ProjectCheckInTab({
   } else {
     body = (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-dashed border-slate-300 px-4 py-3">
-        <p className="text-[13px] text-slate-700">Tuần này chưa check-in</p>
+        <p className="text-[13px] text-slate-700">{tr("tuanNayChuaCheckIn2")}</p>
         {canWriteShown ? (
           <button type="button" data-weekly-supplement={shown.weekStart} onClick={() => setEditing(true)} className={cn(BTN_PRIMARY, "h-8")}>
-            Bổ sung check-in
+            {tr("boSungCheckIn")}
           </button>
         ) : canCheckIn ? null : (
-          <p className="text-[12px] text-slate-500">PIC, người tạo dự án hoặc admin space mới bổ sung được.</p>
+          <p className="text-[12px] text-slate-500">{tr("pICNguoiTaoDuAn")}</p>
         )}
       </div>
     );
@@ -1054,22 +1059,22 @@ export function ProjectCheckInTab({
 
   return (
     <div data-project-check-ins className="space-y-5 p-4">
-      <section ref={sectionRef} aria-label="Check-in theo tuần" className="scroll-mt-4 space-y-3">
+      <section ref={sectionRef} aria-label={tr("checkInTheoTuan")} className="scroll-mt-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <h3 className="text-[14px] font-semibold text-slate-900">Check-in tuần {weekLabel(selectedWeek)}</h3>
+            <h3 className="text-[14px] font-semibold text-slate-900">{tr("checkInTuan", { value: weekLabel(selectedWeek) })}</h3>
             {shown && <StateBadge sent={sent} past={!isRunning} />}
             {shown?.current && (
               <span className="text-[12px] text-slate-500">
-                {(shown.current.updatedBy ?? shown.current.author).name} gửi lúc {whenLabel(shown.current.updatedAt)}
-                {isRunning && canCheckIn && " · sửa được đến hết Chủ nhật"}
+                {tr("guiLuc", { name: (shown.current.updatedBy ?? shown.current.author).name, value: whenLabel(shown.current.updatedAt) })}
+                {isRunning && canCheckIn && tr("suaDuocDenHetChu")}
               </span>
             )}
           </div>
           {weekly.weeks.length > 0 && (
             <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
               <span id={weekLabelId} className={FIELD_LABEL}>
-                Tuần
+                {tr("tuan2")}
               </span>
               <div data-weekly-week-select className="min-w-0 flex-1 sm:w-[320px] sm:flex-none">
                 <CustomSelect
@@ -1090,14 +1095,14 @@ export function ProjectCheckInTab({
         {body}
       </section>
 
-      <section aria-label="Check-in trước đây" className="space-y-2">
-        <h3 className="text-[13px] font-semibold text-slate-800">Check-in trước đây</h3>
+      <section aria-label={tr("checkInTruocDay")} className="space-y-2">
+        <h3 className="text-[13px] font-semibold text-slate-800">{tr("checkInTruocDay")}</h3>
         {!hasHistory ? (
           <div className="flex flex-col items-center px-4 py-8 text-center">
             <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">
               <ClipboardCheck size={18} />
             </span>
-            <p className="mt-3 text-[13px] font-semibold text-slate-800">Chưa có check-in nào</p>
+            <p className="mt-3 text-[13px] font-semibold text-slate-800">{tr("chuaCoCheckInNao")}</p>
           </div>
         ) : (
           <ul className="space-y-2">
@@ -1115,7 +1120,7 @@ export function ProjectCheckInTab({
                         onClick={() => openWeekForm(row.weekStart)}
                         className={cn(BTN_SECONDARY, "h-8 border border-slate-200")}
                       >
-                        Sửa
+                        {tr("sua")}
                       </button>
                     ) : null
                   }

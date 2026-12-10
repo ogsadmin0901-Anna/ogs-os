@@ -1,0 +1,303 @@
+[
+ {
+  "module": "@/lib/agent/code-review-view",
+  "name": "UNTESTED_HEADING",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/agent/pipeline-chip",
+  "name": "MERGE_CONFLICT_NOTICE",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/ceo/ceo-overview-model",
+  "name": "CEO_DATE_ERROR",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/ceo/ceo-overview-model",
+  "name": "CEO_DENIED",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/ceo/ceo-overview-model",
+  "name": "CEO_NOT_AVAILABLE",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/ceo/ceo-overview-model",
+  "name": "CEO_PERIOD_ERROR",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/ceo/ceo-overview-model",
+  "name": "CEO_REVENUE_REASON",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/crm/customer-activity-model",
+  "name": "TASK_GONE",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/crm/customer-activity-model",
+  "name": "TASK_HIDDEN",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/crm/customer-info-model",
+  "name": "WEBSITE_INVALID",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/crm/customer-insight-model",
+  "name": "INSIGHT_EMPTY",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/crm/customer-insight-model",
+  "name": "INSIGHT_LOAD_FAILED",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/crm/customer-sheet-model",
+  "name": "SHEET_RETRY",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/crm/customer-work-model",
+  "name": "ALREADY_LINKED",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/crm/customer-work-model",
+  "name": "LINK_NOT_FOUND",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/crm/deal-model",
+  "name": "QUOTE_URL_ERROR",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/feedback-targets",
+  "name": "FEEDBACK_PROJECT_HAS_NO_TARGETS",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/feedback-targets",
+  "name": "FEEDBACK_TARGETS_LABEL",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/feedback-targets",
+  "name": "FEEDBACK_TARGETS_SAVE_FAILED",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/intake",
+  "name": "INTAKE_NO_PERMISSION_HINT",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/projects/plan-item",
+  "name": "LEAVE_PROJECT_NOTE",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/projects/project-file-model",
+  "name": "FILE_LINK_INVALID",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/projects/project-visibility",
+  "name": "PROJECT_PRIVATE_MESSAGE",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/projects/weekly-check-in-model",
+  "name": "NO_NEXT_SPRINT_NOTICE",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/projects/weekly-check-in-model",
+  "name": "NO_WEEK_TASKS",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/projects/weekly-check-in-model",
+  "name": "PAST_WEEK_PLAN_NOTICE",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/search/global-search-model",
+  "name": "SEARCH_EMPTY",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/search/global-search-model",
+  "name": "SEARCH_ERROR",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/search/global-search-model",
+  "name": "SEARCH_PLACEHOLDER",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/team-week/model",
+  "name": "IN_PROJECT_NOTE",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/team-week/weekly-goal-model",
+  "name": "GOAL_LOAD_ERROR",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/team-week/weekly-goal-model",
+  "name": "NO_DIRECTION",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/upload-client",
+  "name": "UPLOAD_FAILED_MESSAGE",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/work-item-bulk-delete-model",
+  "name": "BULK_DELETE_CONFIRM_DESCRIPTION",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/work-item-risk-model",
+  "name": "RISK_FLAG_FIELD_LABEL",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/work-item-risk-model",
+  "name": "RISK_FLAG_OFF_LABEL",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/work-item-risk-model",
+  "name": "RISK_FLAG_ON_LABEL",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/work-item-risk-model",
+  "name": "RISK_NOTE_EMPTY_LABEL",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/work-item-risk-model",
+  "name": "RISK_NOTE_FIELD_LABEL",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/work-week/report-rules",
+  "name": "REPORT_EMPTY_ERROR",
+  "kind": "const",
+  "ns": "common.libText"
+ },
+ {
+  "module": "@/lib/crm/customer-list-filter",
+  "name": "CUSTOMER_PRESETS",
+  "kind": "options",
+  "ns": "common.customerPreset"
+ },
+ {
+  "module": "@/lib/crm/customer-list-query",
+  "name": "CUSTOMER_SORTS",
+  "kind": "options",
+  "ns": "common.customerSort"
+ },
+ {
+  "module": "@/lib/projects/check-in",
+  "name": "TARGET_STATUS_OPTIONS",
+  "kind": "options",
+  "ns": "common.targetStatusOption"
+ },
+ {
+  "module": "@/lib/crm/customer-activity-model",
+  "name": "INTERACTION_FILTERS",
+  "kind": "keyed",
+  "ns": "common.interactionFilter"
+ },
+ {
+  "module": "@/lib/crm/customer-profile-model",
+  "name": "ACTIVITY_SECTIONS",
+  "kind": "keyed",
+  "ns": "common.activitySection"
+ },
+ {
+  "module": "@/lib/crm/customer-work-model",
+  "name": "CUSTOMER_WORK_FILTERS",
+  "kind": "keyed",
+  "ns": "common.customerWorkFilter"
+ },
+ {
+  "module": "@/lib/branding-model",
+  "name": "THEME_COLORS",
+  "kind": "keyed",
+  "ns": "common.themeColor"
+ },
+ {
+  "module": "@/lib/goal-status",
+  "name": "GOAL_STATUS_META",
+  "kind": "meta",
+  "ns": "common.goalStatus",
+  "fields": [
+   "label",
+   "hint"
+  ]
+ },
+ {
+  "module": "@/lib/agent/pipeline",
+  "name": "AI_STATE_META",
+  "kind": "meta",
+  "ns": "common.aiState",
+  "fields": [
+   "title"
+  ]
+ }
+]

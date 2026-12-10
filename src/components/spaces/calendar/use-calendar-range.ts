@@ -5,6 +5,7 @@ import { getCalendarRange } from "@/actions/time-blocks";
 import { inRange, rangeContains, type DayRange } from "@/lib/calendar-month";
 import type { CalendarRangeData, TimeBlockItem } from "@/lib/time-block-types";
 import { errorMessage, placeBlock } from "./calendar-constants";
+import { useTranslations } from "next-intl";
 
 // Dữ liệu lịch của 1 người trong 1 khoảng ngày (getCalendarRange). `shown` = dữ liệu đã tải, có thể RỘNG hơn tuần
 // đang xem → quay lại tuần đã nằm trong khoảng thì lọc ngay ở client. Đổi người / sang khoảng mới mới tải lại;
@@ -29,6 +30,7 @@ function covers(shown: ShownRange, request: RangeRequest): boolean {
 }
 
 export function useCalendarRange({ initial, request }: { initial: ShownRange; request: RangeRequest }) {
+  const t = useTranslations("components.spaces.calendar.useCalendarRange");
   const [shown, setShown] = useState<ShownRange>(initial);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,12 +61,12 @@ export function useCalendarRange({ initial, request }: { initial: ShownRange; re
       })
       .catch((err: unknown) => {
         if (requestId !== requestRef.current) return;
-        setError(errorMessage(err, "Không tải được lịch"));
+        setError(errorMessage(err, t("khongTaiDuocLich")));
       })
       .finally(() => {
         if (requestId === requestRef.current) setLoading(false);
       });
-  }, [from, to, person, retryKey]);
+  }, [from, to, person, retryKey, t]);
 
   const retry = useCallback(() => setRetryKey((key) => key + 1), []);
 

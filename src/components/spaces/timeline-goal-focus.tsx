@@ -14,6 +14,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import type { GoalPlanAnalysis } from "@/lib/goal-plan";
 import type { TimelineGoal } from "@/lib/goal-types";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Lọc Timeline theo 1 goal: khối tóm tắt kế hoạch (thu gọn được) trên lưới, trạng thái trống khi goal chưa có epic.
 
@@ -35,15 +36,16 @@ interface FocusPanelProps {
 
 /** Tóm tắt kế hoạch của goal đang lọc: thẻ đầy đủ, thu gọn được thành 1 dòng. "Chưa gắn goal" → 1 dòng ghi chú. */
 export function TimelineGoalFocusPanel({ goal, analysis, noGoalEpicCount, onFocusEpic, onClear }: FocusPanelProps) {
+  const tr = useTranslations("components.spaces.timelineGoalFocus");
   const [collapsed, setCollapsed] = useState(false);
   return (
-    <section aria-label="Kế hoạch theo goal" className="space-y-1.5">
+    <section aria-label={tr("keHoachTheoGoal")} className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="text-[13px] font-semibold text-slate-800">Kế hoạch theo goal</h2>
-        <p className="min-w-0 text-[12px] text-slate-500">Timeline chỉ hiện epic của goal đã chọn và công việc trong từng epic.</p>
+        <h2 className="text-[13px] font-semibold text-slate-800">{tr("keHoachTheoGoal")}</h2>
+        <p className="min-w-0 text-[12px] text-slate-500">{tr("timelineChiHienEpicCua")}</p>
         <button type="button" onClick={onClear} className={cn(BTN, "ml-auto")}>
           <X size={13} strokeWidth={2.2} aria-hidden />
-          Bỏ lọc goal
+          {tr("boLocGoal")}
         </button>
       </div>
       {goal && analysis ? (
@@ -51,8 +53,8 @@ export function TimelineGoalFocusPanel({ goal, analysis, noGoalEpicCount, onFocu
           <button
             type="button"
             aria-expanded={!collapsed}
-            aria-label={collapsed ? `Mở kế hoạch goal ${goal.title}` : `Thu gọn kế hoạch goal ${goal.title}`}
-            title={collapsed ? "Xem chi tiết kế hoạch" : "Thu gọn"}
+            aria-label={collapsed ? tr("moKeHoachGoal", { title: goal.title }) : tr("thuGonKeHoachGoal", { title: goal.title })}
+            title={collapsed ? tr("xemChiTietKeHoach") : tr("thuGon")}
             onClick={() => setCollapsed((v) => !v)}
             className={cn("mt-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700", FOCUS_RING)}
           >
@@ -70,11 +72,12 @@ export function TimelineGoalFocusPanel({ goal, analysis, noGoalEpicCount, onFocu
 }
 
 function NoGoalRow({ count }: { count: number }) {
+  const tr = useTranslations("components.spaces.timelineGoalFocus");
   return (
     <div className="flex items-center gap-2 rounded-md border border-dashed border-slate-300 bg-white px-3 py-2 text-[13px]">
       <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-dashed border-slate-400" />
-      <span className="font-semibold text-slate-800">Chưa gắn goal</span>
-      <span className="text-[12px] text-slate-500">{count} epic chưa thuộc goal nào + việc không có epic</span>
+      <span className="font-semibold text-slate-800">{tr("chuaGanGoal")}</span>
+      <span className="text-[12px] text-slate-500">{tr("epicChuaThuocGoalNao", { count })}</span>
     </div>
   );
 }
@@ -90,12 +93,13 @@ interface EmptyRowProps {
 
 /** Trạng thái trống của goal đang lọc: chưa có epic → "Gắn epic" / "Tạo epic trong goal"; bị lọc hết → ghi chú. */
 export function TimelineGoalEmptyRow({ goal, filtered, spaceId, linkableEpics }: EmptyRowProps) {
+  const tr = useTranslations("components.spaces.timelineGoalFocus");
   const [creating, setCreating] = useState(false);
   const message = filtered
-    ? "Không có epic nào khớp bộ lọc hiện tại."
+    ? tr("khongCoEpicNaoKhop")
     : goal
-      ? "Goal này chưa có epic nào trong space — chưa có kế hoạch."
-      : "Không có epic nào chưa gắn goal.";
+      ? tr("goalNayChuaCoEpic")
+      : tr("khongCoEpicNaoChua");
   const canAct = !filtered && goal && spaceId;
   return (
     <div className="border-b border-slate-100">
@@ -107,7 +111,7 @@ export function TimelineGoalEmptyRow({ goal, filtered, spaceId, linkableEpics }:
               <LinkEpicButton goal={goal} epics={linkableEpics} />
               <button type="button" onClick={() => setCreating((v) => !v)} aria-expanded={creating} className={BTN}>
                 <Plus size={13} strokeWidth={2.2} aria-hidden />
-                Tạo epic trong goal
+                {tr("taoEpicTrongGoal")}
               </button>
             </div>
             {creating && (
@@ -127,6 +131,7 @@ export function TimelineGoalEmptyRow({ goal, filtered, spaceId, linkableEpics }:
 
 /** "Gắn epic" → chọn 1 epic chưa gắn goal của space → setEpicGoal → refresh. */
 function LinkEpicButton({ goal, epics }: { goal: TimelineGoal; epics: { id: string; title: string }[] }) {
+  const tr = useTranslations("components.spaces.timelineGoalFocus");
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -150,10 +155,10 @@ function LinkEpicButton({ goal, epics }: { goal: TimelineGoal; epics: { id: stri
     setSaving(true);
     try {
       await setEpicGoal(epicId, goal.id);
-      toast.success("Đã gắn epic vào goal");
+      toast.success(tr("daGanEpicVaoGoal"));
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không gắn được epic vào goal"));
+      toast.error(actionErrorMessage(err, tr("khongGanDuocEpicVao")));
     } finally {
       setSaving(false);
     }
@@ -168,16 +173,16 @@ function LinkEpicButton({ goal, epics }: { goal: TimelineGoal; epics: { id: stri
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-disabled={none || saving || undefined}
-        title={none ? "Space không còn epic nào chưa gắn goal" : undefined}
+        title={none ? tr("spaceKhongConEpicNao") : undefined}
         onClick={() => { if (!none && !saving) setOpen((v) => !v); }}
         className={cn(BTN, "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100", (none || saving) && "cursor-not-allowed opacity-60")}
       >
         <Link2 size={13} strokeWidth={2.2} aria-hidden />
-        {saving ? "Đang gắn…" : "Gắn epic"}
+        {saving ? tr("dangGan") : tr("ganEpic")}
       </button>
       {open && createPortal(
         <div ref={menuRef} style={{ ...style, width: "min(280px, calc(100vw - 16px))" }} className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
-          <p className="px-3 pt-2 text-[12px] text-slate-500">Epic chưa gắn goal</p>
+          <p className="px-3 pt-2 text-[12px] text-slate-500">{tr("epicChuaGanGoal")}</p>
           <EpicPickerMenu epics={epics} onPick={link} onClose={() => { setOpen(false); triggerRef.current?.focus(); }} />
         </div>,
         document.body,

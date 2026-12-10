@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CodeReviewView } from "@/lib/agent/code-review-view";
 import { safeHttpUrl } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Lưới ảnh đính kèm của khối Duyệt code — bấm để xem lớn. Tách ảnh bot chụp theo vai bot ("Ảnh UI/UX" / "Ảnh Tester"; bot không rõ vai:
 // "Ảnh bot chụp") với ảnh người đính kèm ("Ảnh đính kèm").
@@ -11,6 +12,7 @@ import { safeHttpUrl } from "@/lib/utils";
 type ReviewImage = CodeReviewView["images"][number];
 
 function Lightbox({ image, onClose }: { image: ReviewImage; onClose: () => void }) {
+  const t = useTranslations("components.spaces.codeReviewImages");
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -30,9 +32,9 @@ function Lightbox({ image, onClose }: { image: ReviewImage; onClose: () => void 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={image.name} className="fixed inset-0 z-[60] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/70" onClick={onClose} />
-      <button ref={closeRef} type="button" onClick={onClose} aria-label="Đóng ảnh"
+      <button ref={closeRef} type="button" onClick={onClose} aria-label={t("dongAnh")}
         className="absolute right-4 top-4 rounded-md bg-white/90 px-3 py-1.5 text-[12px] font-medium text-slate-800 hover:bg-white">
-        Đóng
+        {t("dong")}
       </button>
       {/* eslint-disable-next-line @next/next/no-img-element -- ảnh đính kèm từ kho tệp, kích thước tuỳ ý */}
       <img src={safeHttpUrl(image.url)} alt={image.name} className="relative max-h-[90vh] max-w-[92vw] rounded-md object-contain shadow-2xl" />
@@ -60,14 +62,15 @@ function ImageGrid({ title, images, onOpen }: { title: string; images: readonly 
 }
 
 export function CodeReviewImages({ images }: { images: CodeReviewView["images"] }) {
+  const t = useTranslations("components.spaces.codeReviewImages");
   const [open, setOpen] = useState<ReviewImage | null>(null);
   if (images.length === 0) return null;
   return (
     <>
-      <ImageGrid title="Ảnh UI/UX" images={images.filter((img) => img.byBot && img.botRole === "uiux")} onOpen={setOpen} />
-      <ImageGrid title="Ảnh Tester" images={images.filter((img) => img.byBot && img.botRole === "tester")} onOpen={setOpen} />
-      <ImageGrid title="Ảnh bot chụp" images={images.filter((img) => img.byBot && img.botRole === null)} onOpen={setOpen} />
-      <ImageGrid title="Ảnh đính kèm" images={images.filter((img) => !img.byBot)} onOpen={setOpen} />
+      <ImageGrid title={t("anhUIUX")} images={images.filter((img) => img.byBot && img.botRole === "uiux")} onOpen={setOpen} />
+      <ImageGrid title={t("anhTester")} images={images.filter((img) => img.byBot && img.botRole === "tester")} onOpen={setOpen} />
+      <ImageGrid title={t("anhBotChup")} images={images.filter((img) => img.byBot && img.botRole === null)} onOpen={setOpen} />
+      <ImageGrid title={t("anhDinhKem")} images={images.filter((img) => !img.byBot)} onOpen={setOpen} />
       {open && <Lightbox image={open} onClose={() => setOpen(null)} />}
     </>
   );

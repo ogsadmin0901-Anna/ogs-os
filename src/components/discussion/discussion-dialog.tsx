@@ -10,6 +10,7 @@ import { useDiscussionDialog } from "./use-discussion-dialog";
 import { DiscussionSummary } from "./discussion-summary";
 import { DiscussionStoryRow } from "./discussion-story-row";
 import { DiscussionDialogFooter } from "./discussion-dialog-footer";
+import { useTranslations } from "next-intl";
 
 interface DiscussionDialogProps {
   sessionId: string;
@@ -26,6 +27,7 @@ function DetailMeta({ detail }: { detail: DiscussionDetail }) {
 
 /** Hộp duyệt 1 phiên trao đổi với Claude (portal ra body). Gắn `key={sessionId}` ở nơi dùng. */
 export function DiscussionDialog({ sessionId, onChanged, onClose }: DiscussionDialogProps) {
+  const t = useTranslations("components.discussion.discussionDialog");
   const titleId = useId();
   const state = useDiscussionDialog(sessionId, onChanged, onClose);
   const { detail, error, busy, editingId } = state;
@@ -56,13 +58,13 @@ export function DiscussionDialog({ sessionId, onChanged, onClose }: DiscussionDi
         className="flex max-h-full w-full max-w-3xl flex-col rounded-xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-start gap-3 border-b border-slate-100 px-5 py-3.5">
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Trao đổi với Claude</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t("traoDoiVoiClaude")}</p>
             <h2 id={titleId} className="truncate text-[15px] font-semibold text-slate-900">
-              {detail?.title ?? (error ? "Không mở được phiên" : "Đang mở…")}
+              {detail?.title ?? (error ? t("khongMoDuocPhien") : t("dangMo"))}
             </h2>
             {detail && <DetailMeta detail={detail} />}
           </div>
-          <button type="button" onClick={onClose} disabled={busy !== null} aria-label="Đóng"
+          <button type="button" onClick={onClose} disabled={busy !== null} aria-label={t("dong")}
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50">
             <X size={16} strokeWidth={2} />
           </button>
@@ -78,14 +80,14 @@ export function DiscussionDialog({ sessionId, onChanged, onClose }: DiscussionDi
           {detail && (
             <>
               <DiscussionSummary summaryMd={detail.summaryMd} />
-              <ul aria-label="Danh sách US" className="divide-y divide-slate-100 border-t border-slate-200/70">
+              <ul aria-label={t("danhSachUS")} className="divide-y divide-slate-100 border-t border-slate-200/70">
                 {stories.map((story) => (
                   <DiscussionStoryRow key={story.id} story={story} canDecide={detail.canDecide}
                     selected={selected.has(story.id)} editing={editingId === story.id} saving={state.savingId === story.id}
                     onToggle={state.toggle} onEdit={state.setEditingId} onSave={state.saveStory} />
                 ))}
               </ul>
-              {stories.length === 0 && <p className="px-5 py-6 text-[13px] text-slate-500">Phiên này chưa có US nào.</p>}
+              {stories.length === 0 && <p className="px-5 py-6 text-[13px] text-slate-500">{t("phienNayChuaCoUS")}</p>}
             </>
           )}
         </div>

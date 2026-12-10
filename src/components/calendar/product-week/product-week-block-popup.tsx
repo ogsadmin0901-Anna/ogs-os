@@ -12,6 +12,7 @@ import type { CalendarContext, CalendarTaskRef, TimeBlockItem } from "@/lib/time
 import { BlockDialog, type CalendarDialogState } from "@/components/spaces/calendar/block-dialog";
 import { blockEditValues, type BlockFormValues } from "@/components/spaces/calendar/block-form";
 import { blockFormFields } from "@/components/spaces/calendar/use-calendar-mutations";
+import { useTranslations } from "next-intl";
 
 // Tab "Theo sản phẩm": bấm chip giờ → ĐÚNG popup sự kiện của Lịch (BlockDialog: chi tiết · tiến độ · mô tả / bình luận ·
 // sửa · xoá · mở chi tiết việc). Tab không tải sẵn đủ dữ liệu khối → tải 1 khối theo id (getTimeBlockForPopup — cùng luật
@@ -24,6 +25,7 @@ interface UseBlockPopupOptions {
 
 /** Mở popup cho 1 khối: trả `open(blockId)`, `pending` (đang tải) và phần tử popup để render. */
 export function useBlockPopup({ onChanged }: UseBlockPopupOptions) {
+  const t = useTranslations("components.calendar.productWeek.productWeekBlockPopup");
   const [dialog, setDialog] = useState<CalendarDialogState | null>(null);
   const [block, setBlock] = useState<TimeBlockItem | null>(null);
   const [context, setContext] = useState<CalendarContext | null>(null);
@@ -51,12 +53,12 @@ export function useBlockPopup({ onChanged }: UseBlockPopupOptions) {
         setBlock(item);
         setDialog({ kind: "details", blockId: item.id });
       } catch (err) {
-        if (mySeq === seq.current) toast.error(actionErrorMessage(err, "Không mở được sự kiện"));
+        if (mySeq === seq.current) toast.error(actionErrorMessage(err, t("khongMoDuocSuKien")));
       } finally {
         if (mySeq === seq.current) setPending(null);
       }
     },
-    [loadContext],
+    [loadContext, t],
   );
 
   // Tải ngữ cảnh Lịch ngay khi vào tab để biết có hiện nút "+" tạo khối không (xếp lịch được cho ai đó).
@@ -85,10 +87,10 @@ export function useBlockPopup({ onChanged }: UseBlockPopupOptions) {
         setBlock(null);
         setDialog({ kind: "form", blockId: null, initial: createValuesForTask(task, day, ctx) });
       } catch {
-        if (mySeq === seq.current) toast.error("Không mở được form tạo sự kiện");
+        if (mySeq === seq.current) toast.error(t("khongMoDuocFormTao"));
       }
     },
-    [loadContext],
+    [loadContext, t],
   );
 
   const close = useCallback(() => {
@@ -110,11 +112,11 @@ export function useBlockPopup({ onChanged }: UseBlockPopupOptions) {
           const fields = blockFormFields(values);
           await createTimeBlock({ ...fields, ...(context && values.ownerId !== context.me.id ? { userId: values.ownerId } : {}) });
           dirty.current = true;
-          toast.success("Đã thêm vào lịch");
+          toast.success(t("daThemVaoLich"));
           close();
           return true;
         } catch (err) {
-          toast.error(actionErrorMessage(err, "Không lưu được sự kiện"));
+          toast.error(actionErrorMessage(err, t("khongLuuDuocSuKien")));
           return false;
         }
       }
@@ -123,14 +125,14 @@ export function useBlockPopup({ onChanged }: UseBlockPopupOptions) {
         setBlock(saved);
         dirty.current = true;
         setDialog({ kind: "details", blockId: saved.id });
-        toast.success("Đã lưu sự kiện");
+        toast.success(t("daLuuSuKien"));
         return true;
       } catch (err) {
-        toast.error(actionErrorMessage(err, "Không lưu được sự kiện"));
+        toast.error(actionErrorMessage(err, t("khongLuuDuocSuKien")));
         return false;
       }
     },
-    [context, close],
+    [context, t, close],
   );
 
   const remove = useCallback(
@@ -138,15 +140,15 @@ export function useBlockPopup({ onChanged }: UseBlockPopupOptions) {
       try {
         await deleteTimeBlock(target.id);
         dirty.current = true;
-        toast.success("Đã xoá sự kiện");
+        toast.success(t("daXoaSuKien"));
         close();
         return true;
       } catch (err) {
-        toast.error(actionErrorMessage(err, "Không xoá được sự kiện"));
+        toast.error(actionErrorMessage(err, t("khongXoaDuocSuKien")));
         return false;
       }
     },
-    [close],
+    [close, t],
   );
 
   // Đổi tuần / sản phẩm khi popup đang mở không xảy ra (popup modal) — nhưng huỷ lần tải dở khi unmount.

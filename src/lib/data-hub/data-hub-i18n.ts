@@ -2,6 +2,8 @@
 // chung gộp thì chuyển sang đó. THUẦN — dùng được ở server lẫn client. Mặc định tiếng Việt; nút VI | EN của trang lưu cookie
 // (data-hub-locale.ts). Câu lỗi của máy chủ (ActionError) vẫn tiếng Việt như các màn khác. Test khoá đủ 2 tiếng: data-hub-i18n.test.ts.
 
+import { formatDate } from "@/lib/locale-format";
+
 export type DataHubLocale = "vi" | "en";
 
 const vi = {
@@ -474,9 +476,7 @@ export function isDataHubMsgKey(key: string): key is DataHubMsgKey {
   return Object.prototype.hasOwnProperty.call(vi, key);
 }
 
-// ---------- Ngôn ngữ (cookie của nút VI | EN) ----------
-
-export const DATA_HUB_LOCALE_COOKIE = "ogs_datahub_locale";
+// ---------- Ngôn ngữ (= ngôn ngữ chung của app, OGS-73) ----------
 
 export function parseDataHubLocale(v: string | null | undefined): DataHubLocale {
   return v === "en" ? "en" : "vi";
@@ -497,10 +497,9 @@ export function formatDateTime(iso: string | null | undefined, locale: DataHubLo
 }
 
 /** "YYYY-MM-DD" → "10/12/2026". */
-export function formatDay(ymdText: string | null | undefined): string {
+export function formatDay(ymdText: string | null | undefined, locale: DataHubLocale = "vi"): string {
   if (!ymdText || !/^\d{4}-\d{2}-\d{2}$/.test(ymdText)) return "—";
-  const [y, m, d] = ymdText.split("-");
-  return `${d}/${m}/${y}`;
+  return formatDate(ymdText, locale);
 }
 
 /** Số KPI: phân cách nghìn theo ngôn ngữ, tối đa 4 số lẻ. */

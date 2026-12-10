@@ -17,6 +17,8 @@ import { Checklist, EventList, Section, StatusControl, TimeStats, checklistAside
 import { useTaskDetail, type TaskProgressUpdate, type TaskStatusChange } from "./use-task-detail";
 import { WeekProgressControl } from "@/components/calendar/work-week/week-progress-control";
 import { detailProgress } from "./task-quick-progress";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Nội dung popup chi tiết 1 việc trên Calendar (nằm trong khung CalendarModal của BlockDialog): mã + loại + việc cha,
 // TIẾN ĐỘ (trạng thái + checklist = subtask, tick được), THỜI GIAN (Ước lượng · Đã làm · Còn lại · Sắp tới — tính từ
@@ -46,7 +48,9 @@ export interface TaskScheduleHandlers {
 }
 
 function Context({ detail }: { detail: CalendarTaskDetail }) {
-  const typeLabel = detail.ref.kind === "subtask" ? "Subtask" : (detail.type?.name ?? "Công việc");
+  const locale = useAppLocale();
+  const t = useTranslations("components.spaces.calendar.taskDetailContent");
+  const typeLabel = detail.ref.kind === "subtask" ? "Subtask" : (detail.type?.name ?? t("congViec"));
   return (
     <div className="space-y-0.5 text-[12px] text-slate-500">
       <p className="flex flex-wrap items-center gap-x-1.5">
@@ -56,21 +60,20 @@ function Context({ detail }: { detail: CalendarTaskDetail }) {
           {typeLabel} ·{" "}
           {detail.assignee ? (
             <>
-              Giao cho{" "}
+              {t("giaoCho")}
               <UserCardTrigger userId={detail.assignee.id} name={detail.assignee.name}>
                 <span className="hover:underline">{detail.assignee.name}</span>
               </UserCardTrigger>
             </>
           ) : (
-            "Chưa giao"
+            t("chuaGiao")
           )}
-          {detail.deadline && ` · Hạn ${formatDayMonth(detail.deadline)}`}
+          {detail.deadline && t("han", { value: formatDayMonth(detail.deadline, locale) })}
         </span>
       </p>
       {detail.parent && (
         <p className="truncate">
-          Thuộc {detail.parent.key ? `${detail.parent.key} ` : ""}
-          {detail.parent.title}
+          {t("thuoc", { value: detail.parent.key ? `${detail.parent.key} ` : "", title: detail.parent.title })}
         </p>
       )}
       <MarkerColor detail={detail} />
@@ -80,12 +83,13 @@ function Context({ detail }: { detail: CalendarTaskDetail }) {
 
 /** Màu đánh dấu của việc trên lịch của mình (dải màu bên trái chip hạn chót / khối) — đổi là áp ngay. */
 function MarkerColor({ detail }: { detail: CalendarTaskDetail }) {
+  const t = useTranslations("components.spaces.calendar.taskDetailContent");
   const labelId = useId();
   const { setColor } = useTaskColors();
   if (!setColor) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1.5">
-      <span id={labelId} className="text-[12px] font-medium text-slate-500">Màu trên lịch</span>
+      <span id={labelId} className="text-[12px] font-medium text-slate-500">{t("mauTrenLich")}</span>
       <TaskColorField task={detail.ref} workItemId={detail.workItemId} labelId={labelId} />
     </div>
   );
@@ -98,6 +102,7 @@ function DetailBody({ detail, pendingId, onChange, onProgress, schedule }: {
   onProgress: (percent: number, target?: CalendarTaskRef) => void;
   schedule?: TaskScheduleHandlers;
 }) {
+  const t = useTranslations("components.spaces.calendar.taskDetailContent");
   const now = useNowMinute();
   const metrics = taskTimeMetrics({ estimateHours: detail.estimate, ...detail.time });
   const isSubtask = detail.ref.kind === "subtask";
@@ -118,7 +123,7 @@ function DetailBody({ detail, pendingId, onChange, onProgress, schedule }: {
   return (
     <>
       <Context detail={detail} />
-      <Section title="Tiến độ">
+      <Section title={t("tienDo")}>
         <StatusControl
           status={detail.status}
           disabledReason={detail.readOnlyReason}
@@ -130,16 +135,16 @@ function DetailBody({ detail, pendingId, onChange, onProgress, schedule }: {
         {/* Không có checklist → % tự cập nhật (Calendar → Công việc tuần dùng chung số này). */}
         {!detailProgress(detail).usesChecklist && detail.canEdit && (
           <div className="mt-2.5">
-            <p className="mb-1 text-[12px] font-medium text-slate-500">% đã hoàn thành</p>
-            <WeekProgressControl value={detailProgress(detail).percent} label={`% hoàn thành ${detail.title}`} onCommit={onProgress} />
+            <p className="mb-1 text-[12px] font-medium text-slate-500">{t("daHoanThanh")}</p>
+            <WeekProgressControl value={detailProgress(detail).percent} label={t("hoanThanh", { title: detail.title })} onCommit={onProgress} />
           </div>
         )}
       </Section>
-      <Section title="Thời gian">
+      <Section title={t("thoiGian")}>
         <TimeStats metrics={metrics} subtaskTime={detail.subtaskTime} subtaskEstimate={detail.subtaskEstimate} />
       </Section>
       <Section
-        title={isSubtask ? `Checklist của ${detail.parent?.key ?? "việc cha"}` : "Checklist"}
+        title={isSubtask ? t("checklistCua", { value: detail.parent?.key ?? t("viecCha") }) : t("checklist")}
         aside={checklistAside(detail.checklist)}
       >
         <Checklist
@@ -152,7 +157,7 @@ function DetailBody({ detail, pendingId, onChange, onProgress, schedule }: {
           schedule={checklistSchedule}
         />
       </Section>
-      <Section title="Lịch đã xếp">
+      <Section title={t("lichDaXep")}>
         <EventList events={detail.events} eventCount={detail.eventCount} now={now} />
       </Section>
       {/* Mô tả + bình luận của việc (subtask: bình luận riêng của subtask) — tải khi chi tiết đã có. */}
@@ -162,6 +167,7 @@ function DetailBody({ detail, pendingId, onChange, onProgress, schedule }: {
 }
 
 export function TaskDetailContent({ task, onClose, onBack, onTitle, onChanged, onProgress, schedule }: TaskDetailContentProps) {
+  const t = useTranslations("components.spaces.calendar.taskDetailContent");
   const { detail, loading, error, retry, pendingId, changeStatus, changeProgress } = useTaskDetail(task, onChanged, onProgress);
   const href = detail ? workItemHref(detail.spaceId, detail.workItemId) : null;
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -184,12 +190,12 @@ export function TaskDetailContent({ task, onClose, onBack, onTitle, onChanged, o
             <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[12px] text-red-700">
               <p>{error}</p>
               <button type="button" onClick={retry} className="mt-1.5 inline-flex items-center gap-1 rounded font-semibold hover:underline">
-                <RotateCw size={12} aria-hidden /> Thử lại
+                <RotateCw size={12} aria-hidden /> {t("thuLai")}
               </button>
             </div>
           ) : !detail ? (
             <p className="flex items-center gap-2 py-6 text-[13px] text-slate-500">
-              <LoaderCircle size={14} aria-hidden className="animate-spin" /> Đang tải chi tiết công việc…
+              <LoaderCircle size={14} aria-hidden className="animate-spin" /> {t("dangTaiChiTietCong")}
             </p>
           ) : (
             <DetailBody detail={detail} pendingId={pendingId} onChange={changeStatus} onProgress={(percent, target) => void changeProgress(percent, target)} schedule={schedule} />
@@ -200,18 +206,18 @@ export function TaskDetailContent({ task, onClose, onBack, onTitle, onChanged, o
         {onBack && (
           <button type="button" onClick={onBack} className={BTN_SECONDARY}>
             <ArrowLeft size={14} aria-hidden />
-            Quay lại khối
+            {t("quayLaiKhoi")}
           </button>
         )}
         {detail?.readOnlyReason && !onBack && <span className="min-w-0 text-[12px] text-slate-500">{detail.readOnlyReason}</span>}
         <div className="ml-auto flex items-center gap-2">
           <button type="button" onClick={onClose} className={BTN_SECONDARY}>
-            Đóng
+            {t("dong")}
           </button>
           {detail && href && (
             <Link href={href} className={BTN_OUTLINE}>
               <ExternalLink size={14} aria-hidden />
-              {detail.ref.kind === "subtask" ? "Mở trang việc cha" : "Mở trang chi tiết"}
+              {detail.ref.kind === "subtask" ? t("moTrangViecCha") : t("moTrangChiTiet")}
             </Link>
           )}
         </div>

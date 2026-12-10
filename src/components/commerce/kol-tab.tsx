@@ -17,6 +17,7 @@ import { formatNumber } from "@/lib/commerce/commerce-formulas";
 import type { CreatorCardRow } from "@/lib/commerce/booking-types";
 import { CREATOR_STATUSES, creatorMissingPostUrl, summarizeCreators, type CreatorStatus, type CreatorSummary } from "@/lib/commerce/creator-booking-model";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Tab Affiliate / KOL / UGC (OGS-82 mục 7): hàng thẻ số (tổng, thiếu link bài, chi phí đã duyệt) + kanban 6 cột.
 //  - Máy tính: kéo thả HTML5 (như roadmap-board — không thêm thư viện) tới / lùi / nhảy cột; thả xong cập nhật ngay trên màn rồi lưu.
@@ -40,6 +41,7 @@ export function KolTab({
   filtered: boolean;
   clearFiltersHref: string;
 }) {
+  const tr = useTranslations("components.commerce.kolTab");
   const { t, locale } = useCommerceT();
   const router = useRouter();
   const [creating, setCreating] = useState(false);
@@ -91,7 +93,7 @@ export function KolTab({
         {
           key: "cost",
           label: t("kol.kpi.cost"),
-          value: stats.approvedCostVnd === null ? "—" : `${formatVnd(stats.approvedCostVnd)} đ`,
+          value: stats.approvedCostVnd === null ? "—" : tr("d", { value: formatVnd(stats.approvedCostVnd, locale) }),
           hint: stats.approvedCostVnd === null ? t("kol.kpi.costHidden") : t("kol.kpi.costHint"),
         },
       ]}
@@ -210,8 +212,9 @@ function KolCard({
   onDragStart: (e: DragEvent) => void;
   onDragEnd: () => void;
 }) {
+  const tr = useTranslations("components.commerce.kolTab");
   const { t, locale } = useCommerceT();
-  const fee = !card.feeVisible ? "—" : card.feeVnd === null ? null : `${formatVnd(card.feeVnd)} đ`;
+  const fee = !card.feeVisible ? "—" : card.feeVnd === null ? null : tr("d", { value: formatVnd(card.feeVnd, locale) });
   const commission = !card.feeVisible ? "—" : card.commissionPct === null ? null : `${formatNumber(card.commissionPct, locale)}%`;
   return (
     <li

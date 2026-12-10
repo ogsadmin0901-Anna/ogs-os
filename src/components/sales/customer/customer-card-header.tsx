@@ -13,6 +13,7 @@ import { Avatar, BTN_OUTLINE, CARD, CopyButton, FOCUS_RING, TagChips, splitTags 
 import { CustomerActionsMenu } from "@/components/sales/customer/customer-actions-menu";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { actionErrorMessage } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
 
 // Đầu thẻ khách hàng (kiểu Bitrix24): avatar lớn, tên sửa tại chỗ, công ty · PIC · khách từ · tags, chip liên hệ
 // (gọi / email / bản đồ + sao chép), thao tác: Tạo deal · menu •••.
@@ -33,6 +34,7 @@ export interface CustomerCardHeaderProps {
 }
 
 export function CustomerCardHeader({ spaceId, data, dealTypeId, stages, members, status = null }: CustomerCardHeaderProps) {
+  const t = useTranslations("components.sales.customer.customerCardHeader");
   const c = data.customer;
   const [dealOpen, setDealOpen] = useState(false);
   const tags = splitTags(c.tags);
@@ -43,7 +45,7 @@ export function CustomerCardHeader({ spaceId, data, dealTypeId, stages, members,
         href={`/spaces/${spaceId}/customers`}
         className={`inline-flex items-center gap-1 rounded text-[13px] font-medium text-slate-600 transition-colors hover:text-blue-600 ${FOCUS_RING}`}
       >
-        <Icon name="back" size={14} strokeWidth={2} /> Danh sách khách hàng
+        <Icon name="back" size={14} strokeWidth={2} /> {t("danhSachKhachHang")}
       </Link>
       <header className={`${CARD} px-4 py-4 sm:px-5`}>
         <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
@@ -69,32 +71,32 @@ export function CustomerCardHeader({ spaceId, data, dealTypeId, stages, members,
                 {c.company && <Dot />}
                 {c.owner ? (
                   <UserCardTrigger userId={c.owner.id} name={c.owner.name}>
-                    <span className="inline-flex items-center gap-1.5" title="Người phụ trách">
+                    <span className="inline-flex items-center gap-1.5" title={t("nguoiPhuTrach")}>
                       <Avatar name={c.owner.name} avatarUrl={c.owner.avatarUrl} size={18} />
                       <span className="text-slate-700 hover:underline">{c.owner.name}</span>
                     </span>
                   </UserCardTrigger>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5" title="Người phụ trách">
+                  <span className="inline-flex items-center gap-1.5" title={t("nguoiPhuTrach")}>
                     <Icon name="user" size={13} className="text-slate-500" />
-                    <span className="text-slate-500">Chưa gán PIC</span>
+                    <span className="text-slate-500">{t("chuaGanPIC")}</span>
                   </span>
                 )}
                 <Dot />
-                <span className="text-slate-500">Khách từ {formatVnDate(c.createdAt)}</span>
+                <span className="text-slate-500">{t("khachTu", { value: formatVnDate(c.createdAt) })}</span>
               </p>
               {/* OGS-58: mã khách + trạng thái hiện ở mọi tab của hồ sơ. */}
               <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
-                <span className="inline-flex items-center gap-1.5" title="Mã do hệ thống cấp">
-                  <span className="text-slate-500">Mã KH</span>
-                  {c.code ? <span className="font-mono font-semibold text-slate-800">{c.code}</span> : <span className="text-slate-400">Chưa có</span>}
+                <span className="inline-flex items-center gap-1.5" title={t("maDoHeThongCap")}>
+                  <span className="text-slate-500">{t("maKH")}</span>
+                  {c.code ? <span className="font-mono font-semibold text-slate-800">{c.code}</span> : <span className="text-slate-400">{t("chuaCo")}</span>}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="text-slate-500">Trạng thái</span>
+                  <span className="text-slate-500">{t("trangThai")}</span>
                   {status ? (
                     <span className="inline-flex h-5 items-center rounded-full border border-blue-200 bg-blue-50 px-2 font-semibold text-blue-700">{status}</span>
                   ) : (
-                    <span className="text-slate-400">Chưa có</span>
+                    <span className="text-slate-400">{t("chuaCo")}</span>
                   )}
                 </span>
               </p>
@@ -105,7 +107,7 @@ export function CustomerCardHeader({ spaceId, data, dealTypeId, stages, members,
           <div className="flex flex-wrap items-center gap-2 xl:justify-end">
             {dealTypeId && data.customerPermissions.createDeal && (
               <button type="button" className={BTN_OUTLINE} onClick={() => setDealOpen(true)}>
-                <Icon name="deal" size={14} className="text-indigo-600" /> Tạo deal
+                <Icon name="deal" size={14} className="text-indigo-600" /> {t("taoDeal")}
               </button>
             )}
             <CustomerActionsMenu spaceId={spaceId} data={data} members={members} />
@@ -135,27 +137,28 @@ function Dot() {
 const CHIP = "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 pl-2.5 pr-0.5 text-[12px] text-slate-700";
 
 function ContactChips({ phone, email, address }: { phone: string | null; email: string | null; address: string | null }) {
+  const t = useTranslations("components.sales.customer.customerCardHeader");
   if (!phone && !email && !address) {
-    return <p className="mt-2.5 text-[12px] text-slate-500">Chưa có thông tin liên hệ — bổ sung ở tab “Thông tin & Đầu mối”.</p>;
+    return <p className="mt-2.5 text-[12px] text-slate-500">{t("chuaCoThongTinLien")}</p>;
   }
   return (
-    <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Liên hệ">
+    <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label={t("lienHe")}>
       {phone && (
         <li className={CHIP}>
-          <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={`inline-flex min-w-0 items-center gap-1.5 rounded font-semibold text-slate-800 hover:text-blue-700 ${FOCUS_RING}`} title="Gọi điện">
+          <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={`inline-flex min-w-0 items-center gap-1.5 rounded font-semibold text-slate-800 hover:text-blue-700 ${FOCUS_RING}`} title={t("goiDien")}>
             <Icon name="phone" size={12} className="shrink-0 text-emerald-600" />
             <span className="truncate tabular-nums">{phone}</span>
           </a>
-          <CopyButton value={phone} label="Số điện thoại" />
+          <CopyButton value={phone} label={t("soDienThoai")} />
         </li>
       )}
       {email && (
         <li className={CHIP}>
-          <a href={`mailto:${email}`} className={`inline-flex min-w-0 items-center gap-1.5 rounded hover:text-blue-700 ${FOCUS_RING}`} title="Gửi email">
+          <a href={`mailto:${email}`} className={`inline-flex min-w-0 items-center gap-1.5 rounded hover:text-blue-700 ${FOCUS_RING}`} title={t("guiEmail")}>
             <Icon name="mail" size={12} className="shrink-0 text-sky-600" />
             <span className="truncate">{email}</span>
           </a>
-          <CopyButton value={email} label="Email" />
+          <CopyButton value={email} label={t("email")} />
         </li>
       )}
       {address && (
@@ -165,12 +168,12 @@ function ContactChips({ phone, email, address }: { phone: string | null; email: 
             target="_blank"
             rel="noopener noreferrer"
             className={`inline-flex min-w-0 items-center gap-1.5 rounded hover:text-blue-700 ${FOCUS_RING}`}
-            title="Mở bản đồ"
+            title={t("moBanDo")}
           >
             <Icon name="pin" size={12} className="shrink-0 text-rose-600" />
             <span className="truncate">{address}</span>
           </a>
-          <CopyButton value={address} label="Địa chỉ" />
+          <CopyButton value={address} label={t("diaChi")} />
         </li>
       )}
     </ul>
@@ -179,6 +182,7 @@ function ContactChips({ phone, email, address }: { phone: string | null; email: 
 
 /** Tên khách — bấm bút chì (hoặc tên) để sửa; Enter lưu, Esc huỷ. */
 function EditableName({ customerId, name, canEdit }: { customerId: string; name: string; canEdit: boolean }) {
+  const t = useTranslations("components.sales.customer.customerCardHeader");
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
@@ -192,7 +196,7 @@ function EditableName({ customerId, name, canEdit }: { customerId: string; name:
     if (skipBlur.current || saving) return;
     const next = draft.trim();
     if (!next) {
-      toast.error("Tên khách hàng không được để trống");
+      toast.error(t("tenKhachHangKhongDuoc"));
       return;
     }
     if (next === shown) return setEditing(false);
@@ -201,10 +205,10 @@ function EditableName({ customerId, name, canEdit }: { customerId: string; name:
       await updateCustomer(customerId, { name: next });
       setLocal({ value: next, base: name });
       setEditing(false);
-      toast.success("Đã đổi tên khách hàng");
+      toast.success(t("daDoiTenKhachHang"));
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không đổi được tên"));
+      toast.error(actionErrorMessage(err, t("khongDoiDuocTen")));
     } finally {
       setSaving(false);
     }
@@ -232,10 +236,10 @@ function EditableName({ customerId, name, canEdit }: { customerId: string; name:
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKeyDown}
           onBlur={() => void commit()}
-          aria-label="Tên khách hàng"
+          aria-label={t("tenKhachHang")}
           className="h-10 min-w-0 flex-1 rounded-md border border-blue-400 bg-white px-2.5 text-[20px] font-bold tracking-tight text-slate-900 outline-none ring-2 ring-blue-500/15"
         />
-        <span className="text-[12px] text-slate-500">Enter lưu · Esc huỷ</span>
+        <span className="text-[12px] text-slate-500">{t("enterLuuEscHuy")}</span>
       </div>
     );
   }
@@ -250,8 +254,8 @@ function EditableName({ customerId, name, canEdit }: { customerId: string; name:
             setDraft(shown);
             setEditing(true);
           }}
-          aria-label="Đổi tên khách hàng"
-          title="Đổi tên khách hàng"
+          aria-label={t("doiTenKhachHang")}
+          title={t("doiTenKhachHang")}
           className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 transition-[opacity,colors] hover:bg-slate-100 hover:text-blue-600 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100 ${FOCUS_RING}`}
         >
           <Icon name="pencil" size={14} />

@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
-import { LocaleProvider } from "@/components/locale-provider";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
 import { MediaOriginProvider } from "@/components/rich-text/media-origin";
 import { BrandingProvider } from "@/components/branding/branding-provider";
 import { getBranding } from "@/lib/branding";
@@ -29,10 +30,11 @@ const fontMono = Geist_Mono({
 // Tên + logo (tab trình duyệt) theo Cài đặt giao diện (OGS-9). Icon mặc định nằm ở public/ (không dùng icon file-based của
 // src/app vì icon file-based luôn đè icon khai trong metadata → logo tải lên không lên tab được).
 export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("app.layout");
   const { appName, logoUrl } = await getBranding();
   return {
     title: appName,
-    description: "Business Operating System",
+    description: t("businessOperatingSystem"),
     // PWA (OGS-74): manifest ở src/app/manifest.ts; iPhone đọc thêm các thẻ apple-* (tên app, splash nền xanh theo từng máy).
     applicationName: appName,
     appleWebApp: { capable: true, title: appName, statusBarStyle: "default", startupImage: iosSplashImages() },
@@ -57,16 +59,18 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const branding = await getBranding();
+  // Ngôn ngữ giao diện (OGS-73): hồ sơ người dùng → cookie → VI (src/i18n/request.ts).
+  const locale = await getLocale();
   return (
     <html
-      lang="en"
+      lang={locale}
       // Màu chủ đạo (globals.css: [data-theme] → --brand-*; thang blue-* + primary / ring trỏ vào đó).
       data-theme={branding.themeColor}
       className={`${fontSans.variable} ${fontMono.variable}`}
       suppressHydrationWarning
     >
       <body suppressHydrationWarning>
-        <LocaleProvider>
+        <NextIntlClientProvider>
           <BrandingProvider value={branding}>
             {/* Origin R2 (đọc lúc chạy) để ô soạn thảo chỉ giữ ảnh / video trên R2 của app — xem lib/rich-media. */}
             <MediaOriginProvider origin={process.env.R2_PUBLIC_URL ?? ""}>
@@ -75,7 +79,7 @@ export default async function RootLayout({
           </BrandingProvider>
           <Toaster />
           <PwaRegister />
-        </LocaleProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

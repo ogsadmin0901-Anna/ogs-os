@@ -27,6 +27,9 @@ import { useCalendarShortcuts } from "./use-calendar-shortcuts";
 import { blockWithTaskProgress, blockWithTaskStatus, type TaskProgressUpdate, type TaskStatusChange } from "./use-task-detail";
 import { WeekProgressSummary } from "@/components/calendar/work-week/week-progress-summary";
 import { WeeklyGoalStrip } from "@/components/calendar/weekly-goal/weekly-goal-strip";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Calendar CÁ NHÂN (menu trái → /calendar; QMSDEV-1/7) — kiểu Google Calendar, xem theo tuần, 1 lịch cho mọi space:
 // sự kiện của tôi + sự kiện tôi được mời + hạn chót việc giao cho tôi (mọi space). Mọi điều khiển nằm trên 1 thanh công cụ
@@ -61,9 +64,9 @@ const GRID_MIN_PX = { mobile: 440, desktop: VISIBLE_HOURS * HOUR_HEIGHT + GRID_H
 const GRID_HEIGHT_FALLBACK_CLASS = "h-[calc(100dvh-520px)] min-h-[440px] md:h-[calc(100dvh-372px)] md:min-h-[706px]";
 const DEFAULT_START_MINUTES = 9 * 60;
 /** Xem lịch người khác mà không có quyền "Xếp lịch cho người khác" (calendar.manage) ở space nào có người đó. */
-const READ_ONLY_REASON = "Cần quyền “Xếp lịch cho người khác” để xếp lịch cho người này";
+const READ_ONLY_REASON = (t: Translate) => (t("canQuyenXepLichCho"));
 /** Như OWN_CALENDAR_READ_ONLY (src/lib/time-block-access.ts — file đó có db, không import vào client được). */
-const OWN_READ_ONLY_REASON = "Bạn chỉ có quyền xem lịch — cần quyền “Sửa việc của mình” (trong space của việc) để xếp lịch";
+const OWN_READ_ONLY_REASON = (t: Translate) => (t("banChiCoQuyenXem"));
 
 /** Mở trang: 07:00, hoặc 1 giờ trước hiện tại khi đã quá 08:00. */
 function initialScrollMinutes(): number {
@@ -113,13 +116,15 @@ function withDeadlinePatch(data: CalendarRangeData, patch: DeadlinePatch | null)
 }
 
 export function PersonalCalendar({ context, initialDate, initialPerson, initialData, initialToday }: PersonalCalendarProps) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.spaces.calendar.personalCalendar");
   const meId = context.me.id;
   // Lịch của ai: mặc định tôi; xem người khác (cùng space / Admin) — xếp lịch hộ chỉ Admin / OWNER (server cũng chặn).
   const [person, setPerson] = useState<string>(initialPerson);
   const personInfo = context.viewable.find((p) => p.id === person);
   // Lịch của mình: server báo qua canManage (cần "Sửa việc của mình" ở ít nhất 1 space); thiếu thông tin → coi như được.
   const canWriteShown = personInfo ? personInfo.canManage : person === meId;
-  const readOnlyReason = canWriteShown ? null : person === meId ? OWN_READ_ONLY_REASON : READ_ONLY_REASON;
+  const readOnlyReason = canWriteShown ? null : person === meId ? OWN_READ_ONLY_REASON(t) : READ_ONLY_REASON(t);
 
   const [date, setDate] = useState<Ymd>(initialDate);
   const docked = useMediaQuery("(min-width: 1024px)", true);
@@ -167,8 +172,8 @@ export function PersonalCalendar({ context, initialDate, initialPerson, initialD
     (block: TimeBlockItem): string | undefined =>
       inRange(placeBlock(block).day, week)
         ? undefined
-        : `Nằm ngoài tuần đang xem: ${formatBlockRange(new Date(block.startAt), new Date(block.endAt))}`,
-    [week],
+        : t("namNgoaiTuanDangXem", { value: formatBlockRange(new Date(block.startAt), new Date(block.endAt), locale) }),
+    [locale, t, week],
   );
 
   const closeDialog = useCallback(() => {
@@ -348,7 +353,7 @@ export function PersonalCalendar({ context, initialDate, initialPerson, initialD
         <WeekProgressSummary person={person} weekStart={week.from} meId={meId} />
       </div>
       <section
-        aria-label="Lịch"
+        aria-label={t("lich")}
         className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
       >
         <div ref={toolbarRef}>
@@ -386,7 +391,7 @@ export function PersonalCalendar({ context, initialDate, initialPerson, initialD
             today={today}
             shown={shownData}
             canCreate={readOnlyReason === null}
-            readOnlyNote={person === meId ? OWN_READ_ONLY_REASON : `Đang xem lịch của ${personInfo?.name ?? "người khác"} · ${READ_ONLY_REASON}`}
+            readOnlyNote={person === meId ? OWN_READ_ONLY_REASON(t) : t("dangXemLichCua", { value: personInfo?.name ?? t("nguoiKhac"), READ_ONLY_REASON: READ_ONLY_REASON(t) })}
             loading={loading}
             error={error}
             onRetry={retry}

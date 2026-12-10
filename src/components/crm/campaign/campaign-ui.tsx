@@ -1,4 +1,5 @@
 import { campaignStatusInfo, contactStatusInfo } from "@/lib/crm/campaign";
+import type { Translate } from "@/i18n/translate";
 
 // Mảnh giao diện dùng chung của chiến dịch (không state).
 
@@ -24,9 +25,9 @@ export function ProgressBar({ value, className = "" }: { value: number | null; c
 
 export const formatDateVn = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "");
 
-export function dateRange(start: string | null, end: string | null): string {
+export function dateRange(t: Translate, start: string | null, end: string | null): string {
   if (start && end) return `${formatDateVn(start)} – ${formatDateVn(end)}`;
-  if (start) return `Từ ${formatDateVn(start)}`;
-  if (end) return `Đến ${formatDateVn(end)}`;
+  if (start) return t("tu", { value: formatDateVn(start) });
+  if (end) return t("den", { value: formatDateVn(end) });
   return "";
 }

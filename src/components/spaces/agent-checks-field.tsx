@@ -6,6 +6,7 @@ import { CustomSelect } from "@/components/custom-select";
 import { FieldRow } from "@/components/panel/panel-kit";
 import { CHECK_FIELDS, CHECK_KEYS, CHOICE_LABELS, parseCheckChoice, type CheckChoice, type CheckKey } from "@/lib/agent/run-checks-model";
 import { toastActionError } from "@/lib/toast-helpers";
+import { useTranslations } from "next-intl";
 
 // 2 ô "Agent UI/UX" / "Agent Tester" trong Details của panel việc + panel subtask: chạy hay bỏ qua từng bước kiểm cho việc này.
 // "Để agent chọn" = Agent PO tự chọn (đã chọn thì hiện vd "Bỏ qua · Agent PO chọn"); Chạy / Bỏ qua = người chọn, agent không đổi nữa.
@@ -21,6 +22,8 @@ interface AgentChecksRowsProps {
 }
 
 export function AgentChecksRows({ target }: AgentChecksRowsProps) {
+  const tlCheckChoice = useTranslations("common.checkChoice");
+  const t = useTranslations("components.spaces.agentChecksField");
   const workItemId = "workItemId" in target ? target.workItemId : null;
   const subtaskId = "subtaskId" in target ? target.subtaskId : null;
   const [view, setView] = useState<AgentChecksView | null>(null);
@@ -48,13 +51,13 @@ export function AgentChecksRows({ target }: AgentChecksRowsProps) {
     const choice = parseCheckChoice(value);
     if (!view || !choice || (choice === view[key].choice && !isAgentPicked(view[key]))) return;
     const before = view;
-    setView({ ...view, [key]: { choice, display: CHOICE_LABELS[choice] } });
+    setView({ ...view, [key]: { choice, display: tlCheckChoice(choice) } });
     setPending(key);
     try {
       setView(await setAgentCheck(subtaskId !== null ? { subtaskId } : { workItemId: workItemId ?? "" }, key, choice));
     } catch (err) {
       setView(before);
-      toastActionError(err, "Không lưu được lựa chọn");
+      toastActionError(err, t("khongLuuDuocLuaChon"));
     } finally {
       setPending(null);
     }
@@ -72,7 +75,7 @@ export function AgentChecksRows({ target }: AgentChecksRowsProps) {
               value={agentPicked ? "" : check.choice}
               placeholder={check.display}
               onChange={(v) => void choose(key, v)}
-              options={OPTIONS}
+              options={OPTIONS.map((o) => ({ ...o, label: tlCheckChoice(o.value) }))}
               disabled={pending !== null}
               aria-label={`${CHECK_FIELDS[key].label}: ${check.display}`}
             />

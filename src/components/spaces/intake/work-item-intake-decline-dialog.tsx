@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { DECLINE_NOTE_MIN, DECLINE_REASON_CHIPS, INTAKE_NOTE_MAX } from "@/lib/intake";
+import { useTranslations } from "next-intl";
 
 interface WorkItemIntakeDeclineDialogProps {
   /** "APP-12" hoặc "3 mục"; null = đóng. */
@@ -23,6 +24,7 @@ function withChip(note: string, chip: string): string {
 
 /** Hộp "Không làm …?": lý do BẮT BUỘC (3–500 ký tự), chip gợi ý bấm để điền. Portal ra body (docs: modal). */
 export function WorkItemIntakeDeclineDialog({ target, busy, onConfirm, onCancel }: WorkItemIntakeDeclineDialogProps) {
+  const t = useTranslations("components.spaces.intake.workItemIntakeDeclineDialog");
   const open = target !== null;
   const [note, setNote] = useState("");
   const [touched, setTouched] = useState(false);
@@ -55,8 +57,8 @@ export function WorkItemIntakeDeclineDialog({ target, busy, onConfirm, onCancel 
 
   const trimmed = note.trim();
   const error = trimmed.length < DECLINE_NOTE_MIN
-    ? `Cần nhập lý do (tối thiểu ${DECLINE_NOTE_MIN} ký tự)`
-    : trimmed.length > INTAKE_NOTE_MAX ? `Lý do tối đa ${INTAKE_NOTE_MAX} ký tự` : null;
+    ? t("canNhapLyDoToi", { DECLINE_NOTE_MIN })
+    : trimmed.length > INTAKE_NOTE_MAX ? t("lyDoToiDaKy", { INTAKE_NOTE_MAX }) : null;
   const showError = touched && error !== null;
 
   function submit(e: { preventDefault: () => void }) {
@@ -73,8 +75,8 @@ export function WorkItemIntakeDeclineDialog({ target, busy, onConfirm, onCancel 
         className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-2xl">
         <form onSubmit={submit}>
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
-            <h2 id={titleId} className="text-[15px] font-semibold text-slate-900">Không làm {target}?</h2>
-            <button type="button" onClick={onCancel} disabled={busy} aria-label="Đóng"
+            <h2 id={titleId} className="text-[15px] font-semibold text-slate-900">{t("khongLam", { target })}</h2>
+            <button type="button" onClick={onCancel} disabled={busy} aria-label={t("dong")}
               className="flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
               <X size={16} strokeWidth={2} />
             </button>
@@ -82,22 +84,22 @@ export function WorkItemIntakeDeclineDialog({ target, busy, onConfirm, onCancel 
 
           <div className="space-y-3 px-5 py-4">
             <p className="text-[13px] text-slate-600">
-              Mục sẽ chuyển sang <strong className="font-semibold">Không làm</strong> và giữ lại kèm lý do — mở lại được bất cứ lúc nào.
+              {t("mucSeChuyenSang")} <strong className="font-semibold">{t("khongLam2")}</strong> {t("vaGiuLaiKemLy")}
             </p>
             <div className="space-y-1.5">
-              <label htmlFor={noteId} className="text-[12px] font-medium text-slate-600">Lý do (bắt buộc)</label>
+              <label htmlFor={noteId} className="text-[12px] font-medium text-slate-600">{t("lyDoBatBuoc")}</label>
               <textarea ref={textareaRef} id={noteId} value={note} rows={3} maxLength={INTAKE_NOTE_MAX}
                 onChange={(e) => setNote(e.target.value)} onBlur={() => setTouched(true)}
                 aria-invalid={showError} aria-describedby={hintId}
                 onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(e); }}
-                placeholder="Vì sao không làm? Ví dụ: trùng với APP-8…"
+                placeholder={t("viSaoKhongLamVi")}
                 className={`w-full resize-y rounded-lg border px-3 py-2 text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 ${showError ? "border-red-300 focus:ring-red-200" : "border-slate-200 focus:border-blue-400 focus:ring-blue-100"}`} />
               <div id={hintId} className="flex items-center justify-between text-[12px]">
-                <span className={showError ? "text-red-600" : "text-slate-500"}>{showError ? error : "Ctrl/⌘ + Enter để xác nhận"}</span>
+                <span className={showError ? "text-red-600" : "text-slate-500"}>{showError ? error : t("ctrlEnterDeXacNhan")}</span>
                 <span className="tabular-nums text-slate-500">{trimmed.length}/{INTAKE_NOTE_MAX}</span>
               </div>
             </div>
-            <div role="group" aria-label="Lý do gợi ý" className="flex flex-wrap gap-1.5">
+            <div role="group" aria-label={t("lyDoGoiY")} className="flex flex-wrap gap-1.5">
               {DECLINE_REASON_CHIPS.map((chip) => {
                 const picked = note.includes(chip);
                 return (
@@ -116,11 +118,11 @@ export function WorkItemIntakeDeclineDialog({ target, busy, onConfirm, onCancel 
           <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
             <button type="button" onClick={onCancel} disabled={busy}
               className="h-8 rounded-md border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50">
-              Huỷ
+              {t("huy")}
             </button>
             <button type="submit" disabled={busy || error !== null}
               className="h-8 rounded-md bg-red-600 px-3 text-[13px] font-semibold text-white hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50">
-              {busy ? "Đang lưu…" : "Không làm"}
+              {busy ? t("dangLuu") : t("khongLam2")}
             </button>
           </div>
         </form>

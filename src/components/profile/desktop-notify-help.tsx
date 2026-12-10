@@ -1,46 +1,27 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useTranslations } from "next-intl";
 
 type BrowserKey = "chrome" | "edge" | "safari" | "firefox";
 
-const BROWSERS: readonly { key: BrowserKey; name: string; steps: readonly string[] }[] = [
-  {
-    key: "chrome",
-    name: "Chrome",
-    steps: [
-      "Bấm biểu tượng cài đặt trang (ổ khoá) bên trái thanh địa chỉ.",
-      "Chọn Cài đặt trang web (Site settings) → Thông báo (Notifications) → Cho phép (Allow).",
-      "Tải lại trang.",
-    ],
-  },
-  {
-    key: "edge",
-    name: "Edge",
-    steps: [
-      "Bấm biểu tượng ổ khoá bên trái thanh địa chỉ.",
-      "Mở Quyền cho trang web này (Permissions for this site) → Thông báo → Cho phép.",
-      "Tải lại trang.",
-    ],
-  },
-  {
-    key: "safari",
-    name: "Safari (macOS)",
-    steps: [
-      "Mở menu Safari → Cài đặt (Settings) → tab Trang web (Websites).",
-      "Chọn Thông báo (Notifications) ở cột trái, tìm trang này và chọn Cho phép (Allow).",
-      "Tải lại trang.",
-    ],
-  },
-  {
-    key: "firefox",
-    name: "Firefox",
-    steps: [
-      "Bấm biểu tượng ổ khoá bên trái thanh địa chỉ.",
-      "Bỏ chặn mục Gửi thông báo (Send notifications) — bấm dấu × cạnh “Đã chặn”.",
-      "Tải lại trang.",
-    ],
-  },
+type StepKey =
+  | "chromeStep1"
+  | "chromeStep2"
+  | "edgeStep1"
+  | "edgeStep2"
+  | "safariStep1"
+  | "safariStep2"
+  | "firefoxStep1"
+  | "firefoxStep2"
+  | "reloadStep";
+
+/** Các bước bỏ chặn thông báo theo trình duyệt — khoá chữ trong messages (components.profile.desktopNotifyHelp). */
+const BROWSERS: readonly { key: BrowserKey; name: string; steps: readonly StepKey[] }[] = [
+  { key: "chrome", name: "Chrome", steps: ["chromeStep1", "chromeStep2", "reloadStep"] },
+  { key: "edge", name: "Edge", steps: ["edgeStep1", "edgeStep2", "reloadStep"] },
+  { key: "safari", name: "Safari (macOS)", steps: ["safariStep1", "safariStep2", "reloadStep"] },
+  { key: "firefox", name: "Firefox", steps: ["firefoxStep1", "firefoxStep2", "reloadStep"] },
 ];
 
 function detectBrowser(): BrowserKey | null {
@@ -56,13 +37,14 @@ const noopSubscribe = () => () => {};
 
 /** How to un-block notifications in each browser — the current browser first and open. */
 export function DesktopNotifyUnblockHelp() {
+  const t = useTranslations("components.profile.desktopNotifyHelp");
   const current = useSyncExternalStore(noopSubscribe, detectBrowser, () => null);
   const ordered = current ? [...BROWSERS].sort((a, b) => Number(b.key === current) - Number(a.key === current)) : BROWSERS;
 
   return (
     <div className="rounded-lg border border-red-100 bg-red-50/50 p-3">
       <p className="text-[12px] font-medium text-red-700">
-        Trình duyệt đang chặn thông báo của trang này. Mở lại theo hướng dẫn:
+        {t("trinhDuyetDangChanThong")}
       </p>
       <div className="mt-2 space-y-1.5">
         {ordered.map((browser) => (
@@ -76,7 +58,7 @@ export function DesktopNotifyUnblockHelp() {
                 {browser.name}
                 {browser.key === current && (
                   <span className="ml-2 rounded-full border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
-                    Trình duyệt này
+                    {t("trinhDuyetNay")}
                   </span>
                 )}
               </span>
@@ -86,7 +68,7 @@ export function DesktopNotifyUnblockHelp() {
             </summary>
             <ol className="list-decimal space-y-1 px-3 pb-3 pl-8 text-[12px] text-slate-600">
               {browser.steps.map((step) => (
-                <li key={step}>{step}</li>
+                <li key={step}>{t(step)}</li>
               ))}
             </ol>
           </details>

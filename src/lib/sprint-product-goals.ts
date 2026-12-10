@@ -37,17 +37,20 @@ export const sprintProductGoalsSchema = z
  * Nháp form → danh sách lưu: bỏ dòng goal trống (kể cả chưa chọn sản phẩm), cắt khoảng trắng 2 đầu, giữ thứ tự nhập.
  * Dòng có goal mà chưa chọn sản phẩm / trùng sản phẩm → lỗi để form báo (không lặng lẽ bỏ).
  */
-export function draftsToGoals(drafts: readonly SprintProductGoalDraft[]): { goals: SprintProductGoalInput[]; error: string | null } {
+/** Mã lỗi để màn hình hiện theo ngôn ngữ (OGS-73); `error` giữ câu tiếng Việt cho nơi khác. */
+export type SprintGoalDraftError = "missingProduct" | "duplicateProduct";
+
+export function draftsToGoals(drafts: readonly SprintProductGoalDraft[]): { goals: SprintProductGoalInput[]; error: string | null; errorCode: SprintGoalDraftError | null } {
   const goals: SprintProductGoalInput[] = [];
   const seen = new Set<string>();
   for (const draft of drafts) {
     const goal = draft.goal.trim();
     if (!goal) continue;
-    if (!draft.productId) return { goals, error: "Chọn sản phẩm cho goal" };
-    if (seen.has(draft.productId)) return { goals, error: "Mỗi sản phẩm chỉ 1 goal trong sprint" };
+    if (!draft.productId) return { goals, error: "Chọn sản phẩm cho goal", errorCode: "missingProduct" };
+    if (seen.has(draft.productId)) return { goals, error: "Mỗi sản phẩm chỉ 1 goal trong sprint", errorCode: "duplicateProduct" };
     seen.add(draft.productId);
     goals.push({ productId: draft.productId, goal });
   }
-  return { goals, error: null };
+  return { goals, error: null, errorCode: null };
 }
 

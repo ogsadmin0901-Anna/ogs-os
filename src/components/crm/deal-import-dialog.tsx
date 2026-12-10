@@ -11,6 +11,7 @@ import { downloadImportErrors, downloadXlsx, readCustomerFile } from "@/componen
 import { actionErrorMessage } from "@/lib/action-error";
 import { DEAL_TEMPLATE_HEADERS, type DealImportMapping } from "@/lib/crm/deal-import";
 import { formatMoneyPlain } from "@/lib/sales/money";
+import { useTranslations } from "next-intl";
 
 // Import deal từ file Sale Funnel (Jira CRM export) hoặc file mẫu: 1) chọn file → 2) ghép giá trị (Trạng thái → stage,
 // Lead Product → Product line, Nguồn → nguồn lead, Người thực hiện → thành viên) + xem trước → 3) kết quả.
@@ -39,6 +40,7 @@ async function downloadTemplate() {
 }
 
 export function DealImportDialog({ spaceId, onClose }: { spaceId: string; onClose: () => void }) {
+  const tCustomerExcelClient = useTranslations("components.crm.customerExcelClient");
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -55,7 +57,7 @@ export function DealImportDialog({ spaceId, onClose }: { spaceId: string; onClos
     setBusy("Đang đọc file…");
     setPreview(null); setResult(null);
     try {
-      const rows = await readCustomerFile(file);
+      const rows = await readCustomerFile(tCustomerExcelClient, file);
       setFileName(file.name); setTable(rows);
       setBusy("Đang kiểm tra dữ liệu…");
       const p = await previewDealImport(spaceId, rows);

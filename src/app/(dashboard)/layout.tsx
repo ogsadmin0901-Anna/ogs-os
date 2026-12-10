@@ -31,6 +31,7 @@ import { TabTitleBadge } from "@/components/notifications/tab-title-badge";
 import { ensureChatPubSub } from "@/lib/chat-pubsub";
 import { loadMyMenu } from "@/lib/menu/menu-server";
 import { ADMIN_ONLY_PERM, resolveMenu } from "@/lib/menu/menu-layout";
+import { getTranslations } from "next-intl/server";
 import { ChatLocaleProvider } from "@/components/chat/chat-locale";
 import { getChatLocale } from "@/lib/chat/chat-locale-server";
 
@@ -87,7 +88,7 @@ export default async function DashboardLayout({
     getUnreadCounts().catch(() => ({})),
     getSpaces().catch(() => []),
     getQuickCreateMenu().catch(() => null),
-    // Ngôn ngữ phần Chat mới (OGS-37 — cookie ogs_locale, chung với OGS-73) cho 09 Chat + tab Chat của dự án.
+    // Ngôn ngữ phần Chat mới (OGS-37) = ngôn ngữ chung của người dùng (OGS-73) cho 09 Chat + tab Chat của dự án.
     getChatLocale(),
   ]);
   // Space DISCOVERY cũ (đã ngừng — docs/discovery-removal.md) không hiện.
@@ -98,6 +99,7 @@ export default async function DashboardLayout({
   const financeView = permKeys.has("finance.view") || permKeys.has("finance.manage");
   // 04 Commerce Operations: "commerce.view" (commerce.manage có luôn quyền Xem) — OGS-80 / OGS-81.
   const commerceView = permKeys.has("commerce.view") || permKeys.has("commerce.manage");
+  const tNav = await getTranslations("common.nav");
   // 08 Company Hub theo "companyHub.view" (OGS-34) — tài khoản hệ thống (bot / duyệt app) không thấy.
   const navItems = visibleAppNav({
     ceoView: permKeys.has("ceo.view"),
@@ -107,13 +109,14 @@ export default async function DashboardLayout({
   }).map((i) => ({
     key: i.key,
     num: i.num,
-    label: i.label,
+    label: tNav(`label.${i.key}`),
     // 01 / 02 mở thẳng space đầu tiên người xem có (thứ tự danh sách space); không có → trang "Chưa có space".
     href: i.key === "crm" || i.key === "projects" ? spaceEntryHref(i.key, spaces) : i.href,
   }));
   // Menu người dùng = menu cũ (bố cục profile + quyền), bỏ mục đã có trên sidebar (Nhân sự → 06, Tổng quan CEO → 03).
   const sidebarHrefs = new Set(["/hr/employees", "/hr", "/ceo", "/chat"]);
-  const userMenu = resolveMenu(myMenu.layout, canSee)
+  const tMenu = await getTranslations("common.menu");
+  const userMenu = resolveMenu(myMenu.layout, canSee, (key) => (tMenu.has(key) ? tMenu(key) : undefined))
     .map((sec) => ({ ...sec, items: sec.items.filter((it) => !sidebarHrefs.has(it.href)) }))
     .filter((sec) => sec.items.length > 0);
 

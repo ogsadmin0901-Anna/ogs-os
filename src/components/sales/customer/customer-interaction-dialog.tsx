@@ -13,6 +13,7 @@ import { DialogShell } from "@/components/sales/customer/customer-linked-work-di
 import { BTN_OUTLINE, BTN_SOLID } from "@/components/sales/customer/customer-styles";
 import { actionErrorMessage } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 export function InteractionDialog({
   spaceId,
@@ -31,6 +32,7 @@ export function InteractionDialog({
   onClose: () => void;
   onSaved: (item: CustomerActivityItem) => void;
 }) {
+  const t = useTranslations("components.sales.customer.customerInteractionDialog");
   const formId = `${useId()}-interaction`;
   const [initial] = useState(() => draftFrom(null, meId, spaceId));
   const [saving, setSaving] = useState(false);
@@ -43,17 +45,17 @@ export function InteractionDialog({
     setError(null);
     try {
       const item = await createCustomerActivity({ customerId, ...draftToInput(d) });
-      toast.success("Đã lưu tương tác", { description: item.task?.state === "ok" ? `Task follow up ${item.task.code || item.task.title}` : undefined });
+      toast.success(t("daLuuTuongTac"), { description: item.task?.state === "ok" ? t("taskFollowUp", { value: item.task.code || item.task.title }) : undefined });
       onSaved(item);
     } catch (err) {
-      setError(actionErrorMessage(err, "Chưa lưu được tương tác — thử lại"));
+      setError(actionErrorMessage(err, t("chuaLuuDuocTuongTac")));
       setSaving(false);
     }
   }
 
   return (
     <DialogShell
-      title="Thêm tương tác"
+      title={t("themTuongTac")}
       onClose={onClose}
       busy={saving}
       wide
@@ -65,11 +67,11 @@ export function InteractionDialog({
             </span>
           )}
           <button type="button" onClick={onClose} disabled={saving} className={BTN_OUTLINE}>
-            Huỷ
+            {t("huy")}
           </button>
           <button type="submit" form={formId} disabled={saving} className={cn(BTN_SOLID, "min-w-[88px]")}>
             {saving && <LoaderCircle size={14} className="animate-spin" aria-hidden />}
-            {saving ? "Đang lưu…" : "Lưu"}
+            {saving ? t("dangLuu") : t("luu")}
           </button>
         </div>
       }
@@ -82,7 +84,7 @@ export function InteractionDialog({
           initial={initial}
           deals={deals}
           members={members}
-          submitLabel="Lưu"
+          submitLabel={t("luu")}
           saving={saving}
           onSubmit={save}
           onProblem={onProblem}

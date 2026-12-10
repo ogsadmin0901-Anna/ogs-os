@@ -3,6 +3,8 @@
 
 import { addDays, formatDayMonth, VN_OFFSET_MS, type Ymd } from "@/lib/calendar-time";
 import type { DailyAttachment, DailyAutoSummary, DailyReport, DailyReportListItem } from "@/lib/work-week/types";
+import type { Translate } from "@/i18n/translate";
+import type { AppLocale } from "@/i18n/locale";
 
 // ---------- ngày ----------
 
@@ -29,26 +31,26 @@ export function formatHours(minutes: number): string {
 }
 
 /** Giờ VN "hh:mm" của 1 thời điểm ISO; khác ngày báo cáo → kèm "dd/mm". Chuỗi hỏng → "". */
-export function formatSubmittedAt(iso: string | null, reportDate?: Ymd): string {
+export function formatSubmittedAt(iso: string | null, reportDate?: Ymd, locale: AppLocale = "vi"): string {
   if (!iso) return "";
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return "";
   const vn = new Date(t + VN_OFFSET_MS);
   const hhmm = `${String(vn.getUTCHours()).padStart(2, "0")}:${String(vn.getUTCMinutes()).padStart(2, "0")}`;
   const day = vn.toISOString().slice(0, 10);
-  return reportDate && day !== reportDate ? `${hhmm} ${formatDayMonth(day)}` : hhmm;
+  return reportDate && day !== reportDate ? `${hhmm} ${formatDayMonth(day, locale)}` : hhmm;
 }
 
 /** Nhãn chip trạng thái: "Đã nộp 17:32" / "Chưa nộp". */
-export function statusLabel(submittedAt: string | null, reportDate?: Ymd): string {
-  if (!submittedAt) return "Chưa nộp";
-  const time = formatSubmittedAt(submittedAt, reportDate);
-  return time ? `Đã nộp ${time}` : "Đã nộp";
+export function statusLabel(tr: Translate, submittedAt: string | null, reportDate: Ymd | undefined, locale: AppLocale): string {
+  if (!submittedAt) return tr("chuaNop");
+  const time = formatSubmittedAt(submittedAt, reportDate, locale);
+  return time ? tr("daNop", { time }) : tr("daNop2");
 }
 
 /** Hạn sửa báo cáo của ngày `date`: hết ngày đó hoặc tới 12:00 hôm sau (giờ VN) — "Sửa được tới 12:00 24/10". */
-export function editWindowLabel(date: Ymd): string {
-  return `Sửa được tới 12:00 ${formatDayMonth(addDays(date, 1))}`;
+export function editWindowLabel(tr: Translate, date: Ymd, locale: AppLocale): string {
+  return tr("suaDuocToi1200", { value: formatDayMonth(addDays(date, 1), locale) });
 }
 
 // ---------- tóm tắt tự động → chữ ----------
@@ -60,7 +62,7 @@ export function progressLine(p: DailyAutoSummary["progressed"][number]): string 
 }
 
 /** Các dòng gạch đầu dòng (không có "- ") từ phần tự tổng hợp — dùng cho nút "Chèn từ tự tổng hợp". */
-export function summaryLines(auto: DailyAutoSummary): string[] {
+export function summaryLines(tr: Translate, auto: DailyAutoSummary): string[] {
   const lines: string[] = [];
   for (const p of auto.progressed) lines.push(`${p.key} ${p.title}: ${p.from === null ? "" : `${p.from}% → `}${p.to}%`);
   for (const c of auto.checklistDone) lines.push(`Xong checklist ${c.key} ${c.title}`);
@@ -71,13 +73,13 @@ export function summaryLines(auto: DailyAutoSummary): string[] {
     const label = b.taskKey ? `${b.taskKey} ${b.title}` : b.title;
     lines.push(`${label} (${formatHours(b.minutes)})`);
   }
-  if (auto.totalMinutes > 0) lines.push(`Tổng thời gian làm: ${formatHours(auto.totalMinutes)}`);
+  if (auto.totalMinutes > 0) lines.push(tr("tongThoiGianLam", { value: formatHours(auto.totalMinutes) }));
   return lines.map((l) => l.trim()).filter((l) => l.length > 0);
 }
 
 /** Danh sách "- …" từ phần tự tổng hợp ("" khi không có gì). */
-export function summaryToBullets(auto: DailyAutoSummary): string {
-  return summaryLines(auto)
+export function summaryToBullets(tr: Translate, auto: DailyAutoSummary): string {
+  return summaryLines(tr, auto)
     .map((l) => `- ${l}`)
     .join("\n");
 }
@@ -96,28 +98,28 @@ export function hasAutoContent(auto: DailyAutoSummary): boolean {
 
 // ---------- báo cáo cũ (3 ô) → 1 ô ----------
 
-export const LEGACY_TOMORROW_LABEL = "Ngày mai";
-export const LEGACY_BLOCKERS_LABEL = "Vướng mắc";
+export const LEGACY_TOMORROW_LABEL = (tr: Translate) => (tr("ngayMai"));
+export const LEGACY_BLOCKERS_LABEL = (tr: Translate) => (tr("vuongMac"));
 
 /**
  * Chữ cho ô báo cáo khi chính chủ sửa báo cáo CŨ: kết quả + "Ngày mai:\n…" + "Vướng mắc:\n…" (chỉ phần có chữ, cách
  * nhau 1 dòng trống). Báo cáo mới (legacy rỗng) → giữ nguyên.
  */
-export function mergeLegacyText(report: string, legacy: DailyReport["legacy"]): string {
+export function mergeLegacyText(tr: Translate, report: string, legacy: DailyReport["legacy"]): string {
   const tomorrow = legacy.tomorrow.trim();
   const blockers = legacy.blockers.trim();
   if (!tomorrow && !blockers) return report;
   const parts = [report.trim()];
-  if (tomorrow) parts.push(`${LEGACY_TOMORROW_LABEL}:\n${tomorrow}`);
-  if (blockers) parts.push(`${LEGACY_BLOCKERS_LABEL}:\n${blockers}`);
+  if (tomorrow) parts.push(`${LEGACY_TOMORROW_LABEL(tr)}:\n${tomorrow}`);
+  if (blockers) parts.push(`${LEGACY_BLOCKERS_LABEL(tr)}:\n${blockers}`);
   return parts.filter((p) => p.length > 0).join("\n\n");
 }
 
 /** Mục phụ của báo cáo cũ để hiện dưới chữ chính (bỏ mục rỗng). */
-export function legacySections(legacy: DailyReport["legacy"]): { label: string; text: string; warn: boolean }[] {
+export function legacySections(tr: Translate, legacy: DailyReport["legacy"]): { label: string; text: string; warn: boolean }[] {
   const sections = [
-    { label: LEGACY_TOMORROW_LABEL, text: legacy.tomorrow.trim(), warn: false },
-    { label: LEGACY_BLOCKERS_LABEL, text: legacy.blockers.trim(), warn: true },
+    { label: LEGACY_TOMORROW_LABEL(tr), text: legacy.tomorrow.trim(), warn: false },
+    { label: LEGACY_BLOCKERS_LABEL(tr), text: legacy.blockers.trim(), warn: true },
   ];
   return sections.filter((s) => s.text.length > 0);
 }
@@ -145,8 +147,8 @@ export interface DailyDraft {
 }
 
 /** Bản nháp ban đầu của editor từ báo cáo đã lưu (báo cáo cũ → gộp 3 ô vào 1). */
-export function draftFromReport(report: Pick<DailyReport, "report" | "legacy" | "attachments">): DailyDraft {
-  return { report: mergeLegacyText(report.report, report.legacy), attachments: report.attachments };
+export function draftFromReport(tr: Translate, report: Pick<DailyReport, "report" | "legacy" | "attachments">): DailyDraft {
+  return { report: mergeLegacyText(tr, report.report, report.legacy), attachments: report.attachments };
 }
 
 const DRAFT_PREFIX = "ww-daily-draft:v1";
@@ -167,7 +169,7 @@ function parseDraftAttachment(value: unknown): DailyAttachment | null {
 /**
  * Đọc nháp đã lưu (chuỗi JSON) — sai dạng → null. Nháp cũ thời 3 ô ({ results, tomorrow, blockers }) → gộp vào 1 ô.
  */
-export function parseDraft(raw: string | null): DailyDraft | null {
+export function parseDraft(tr: Translate, raw: string | null): DailyDraft | null {
   if (!raw) return null;
   try {
     const v: unknown = JSON.parse(raw);
@@ -179,7 +181,7 @@ export function parseDraft(raw: string | null): DailyDraft | null {
       return { report: o.report, attachments: attachments as DailyAttachment[] };
     }
     if (typeof o.results === "string" && typeof o.tomorrow === "string" && typeof o.blockers === "string") {
-      return { report: mergeLegacyText(o.results, { tomorrow: o.tomorrow, blockers: o.blockers }), attachments: [] };
+      return { report: mergeLegacyText(tr, o.results, { tomorrow: o.tomorrow, blockers: o.blockers }), attachments: [] };
     }
     return null;
   } catch {
@@ -202,8 +204,8 @@ export function isEmptyDraft(d: DailyDraft): boolean {
 // ---------- danh sách mọi người ----------
 
 /** "12/18 đã nộp". */
-export function submittedCounter(items: readonly DailyReportListItem[]): string {
-  return `${items.filter((i) => i.submitted).length}/${items.length} đã nộp`;
+export function submittedCounter(tr: Translate, items: readonly DailyReportListItem[]): string {
+  return tr("daNop3", { length: items.filter((i) => i.submitted).length, length2: items.length });
 }
 
 /** Đã nộp trước (sớm → muộn), chưa nộp sau (theo tên). Trả mảng mới. */

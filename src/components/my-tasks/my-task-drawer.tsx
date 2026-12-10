@@ -17,6 +17,8 @@ import { useTaskDetail, type TaskStatusChange } from "@/components/spaces/calend
 import { PriorityGlyph } from "@/components/spaces/intake/work-item-intake-row-parts";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { PRIORITY_LABEL, blockDay, deadlineHint, deadlineRelative } from "./my-work-format";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Drawer phải (portal — SidePanel) của "Việc của tôi": dùng lại chi tiết việc của Calendar (getCalendarTaskDetail +
 // các phần của popup: tiến độ, thời gian, checklist, khối đã xếp) trong khung panel phẳng (PanelSection / FieldRow).
@@ -38,7 +40,8 @@ interface MyTaskDrawerProps {
 
 /** Thanh tiêu đề kiểu Jira: icon + mã + loại (tên đầy đủ nằm ở thân drawer; trình đọc màn hình vẫn nghe tên). */
 function DrawerTitle({ entry }: { entry: MyWorkEntry }) {
-  const kindLabel = entry.kind === "subtask" ? "Subtask" : (entry.type?.name ?? "Công việc");
+  const t = useTranslations("components.myTasks.myTaskDrawer");
+  const kindLabel = entry.kind === "subtask" ? "Subtask" : (entry.type?.name ?? t("congViec"));
   return (
     <span className="flex min-w-0 items-center gap-2">
       <CalendarItemIcon kind={entry.kind} type={entry.kind === "item" ? entry.type : null} size={15} />
@@ -55,15 +58,18 @@ function calendarHref(entry: MyWorkEntry): string {
 }
 
 function Fields({ entry, detail, today }: { entry: MyWorkEntry; detail: CalendarTaskDetail | null; today: Ymd }) {
+  const locale = useAppLocale();
+  const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
+  const t = useTranslations("components.myTasks.myTaskDrawer");
   const parent = entry.kind === "subtask" ? entry.parent : entry.epic;
   return (
-    <PanelSection title="Chi tiết">
-      <FieldRow label="Space">
+    <PanelSection title={t("chiTiet")}>
+      <FieldRow label={t("space")}>
         <span className="text-[13px] text-slate-700">
           {entry.space.name} <span className="font-mono text-[11px] text-slate-500">{entry.space.key}</span>
         </span>
       </FieldRow>
-      <FieldRow label={entry.kind === "subtask" ? "Việc cha" : "Epic"}>
+      <FieldRow label={entry.kind === "subtask" ? t("viecCha") : t("epic")}>
         {parent ? (
           <Link
             href={`/spaces/${entry.space.id}/work-items/${parent.id}`}
@@ -76,35 +82,35 @@ function Fields({ entry, detail, today }: { entry: MyWorkEntry; detail: Calendar
           <span className="text-[13px] text-slate-500">—</span>
         )}
       </FieldRow>
-      <FieldRow label="Sprint">
-        <span className="text-[13px] text-slate-700">{entry.sprint?.name ?? <span className="text-slate-500">Backlog</span>}</span>
+      <FieldRow label={t("sprint")}>
+        <span className="text-[13px] text-slate-700">{entry.sprint?.name ?? <span className="text-slate-500">{t("backlog")}</span>}</span>
       </FieldRow>
-      <FieldRow label="Hạn">
+      <FieldRow label={t("han")}>
         {entry.deadline ? (
-          <span className="text-[13px] text-slate-700" title={deadlineHint(entry, today)}>
-            {formatDayMonth(entry.deadline)}{" "}
+          <span className="text-[13px] text-slate-700" title={deadlineHint(tMyWorkFormat, entry, today, locale)}>
+            {formatDayMonth(entry.deadline, locale)}{" "}
             <span className={entry.deadline < today ? "font-semibold text-red-600" : "text-slate-500"}>
-              · {deadlineRelative(entry.deadline, today)}
+              · {deadlineRelative(tMyWorkFormat, entry.deadline, today)}
             </span>
-            {entry.deadlineFromParent && <span className="text-slate-500"> · theo việc cha</span>}
+            {entry.deadlineFromParent && <span className="text-slate-500"> {t("theoViecCha")}</span>}
           </span>
         ) : (
-          <span className="text-[13px] text-slate-500">Chưa có hạn</span>
+          <span className="text-[13px] text-slate-500">{t("chuaCoHan")}</span>
         )}
       </FieldRow>
-      <FieldRow label="Ưu tiên">
+      <FieldRow label={t("uuTien")}>
         <span className="inline-flex items-center gap-1.5 text-[13px] text-slate-700">
           <PriorityGlyph priority={entry.priority} />
-          <span aria-hidden>{PRIORITY_LABEL[entry.priority]}</span>
+          <span aria-hidden>{PRIORITY_LABEL(tMyWorkFormat)[entry.priority]}</span>
         </span>
       </FieldRow>
-      <FieldRow label="Giao cho">
+      <FieldRow label={t("giaoCho")}>
         {detail?.assignee ? (
           <UserCardTrigger userId={detail.assignee.id} name={detail.assignee.name} className="rounded">
             <span className="text-[13px] text-slate-700 hover:underline">{detail.assignee.name}</span>
           </UserCardTrigger>
         ) : (
-          <span className="text-[13px] text-slate-700">{detail ? "Chưa giao" : "—"}</span>
+          <span className="text-[13px] text-slate-700">{detail ? t("chuaGiao") : "—"}</span>
         )}
       </FieldRow>
     </PanelSection>
@@ -116,12 +122,13 @@ function DetailSections({ detail, pendingId, onChange }: {
   pendingId: string | null;
   onChange: (change: TaskStatusChange) => void;
 }) {
+  const t = useTranslations("components.myTasks.myTaskDrawer");
   const now = useNowMinute();
   const metrics = taskTimeMetrics({ estimateHours: detail.estimate, ...detail.time });
   const isSubtask = detail.ref.kind === "subtask";
   return (
     <>
-      <PanelSection title="Tiến độ">
+      <PanelSection title={t("tienDo")}>
         <div className="px-1" data-drawer-section="status">
           <StatusControl
             status={detail.status}
@@ -134,13 +141,13 @@ function DetailSections({ detail, pendingId, onChange }: {
           {detail.readOnlyReason && <p className="mt-1.5 text-[12px] text-slate-500">{detail.readOnlyReason}</p>}
         </div>
       </PanelSection>
-      <PanelSection title="Thời gian">
+      <PanelSection title={t("thoiGian")}>
         <div className="px-1">
           <TimeStats metrics={metrics} subtaskTime={detail.subtaskTime} subtaskEstimate={detail.subtaskEstimate} />
         </div>
       </PanelSection>
       <PanelSection
-        title={isSubtask ? `Checklist của ${detail.parent?.key ?? "việc cha"}` : "Checklist"}
+        title={isSubtask ? t("checklistCua", { value: detail.parent?.key ?? t("viecCha2") }) : t("checklist")}
         action={checklistAside(detail.checklist)}
       >
         <div className="px-1" data-drawer-section="checklist">
@@ -153,7 +160,7 @@ function DetailSections({ detail, pendingId, onChange }: {
           />
         </div>
       </PanelSection>
-      <PanelSection title="Nhật ký trên Calendar" action={detail.eventCount > 0 ? `${detail.eventCount} khối` : undefined}>
+      <PanelSection title={t("nhatKyTrenCalendar")} action={detail.eventCount > 0 ? t("soKhoi", { count: detail.eventCount }) : undefined}>
         <div className="px-1" data-drawer-section="events">
           <EventList events={detail.events} eventCount={detail.eventCount} now={now} defaultOpen />
         </div>
@@ -163,18 +170,20 @@ function DetailSections({ detail, pendingId, onChange }: {
 }
 
 function DetailPlaceholder({ error, onRetry }: { error: string | null; onRetry: () => void }) {
+  const t = useTranslations("components.myTasks.myTaskDrawer");
   return (
     <div className="border-t border-slate-200/70 py-4">
       {error ? (
-        <ScreenError title="Không tải được chi tiết việc" message={error} onRetry={onRetry} className="px-4 py-6" />
+        <ScreenError title={t("khongTaiDuocChiTiet")} message={error} onRetry={onRetry} className="px-4 py-6" />
       ) : (
-        <ScreenLoading variant="list" rows={3} label="Đang tải tiến độ, thời gian và nhật ký…" />
+        <ScreenLoading variant="list" rows={3} label={t("dangTaiTienDoThoi")} />
       )}
     </div>
   );
 }
 
 function DrawerBody({ entry, today, onChanged, focusStatus = false }: Omit<MyTaskDrawerProps, "entry" | "onClose"> & { entry: MyWorkEntry }) {
+  const t = useTranslations("components.myTasks.myTaskDrawer");
   // Chi tiết việc dùng chung với Calendar cá nhân (không còn theo space — quyền theo space của chính việc).
   const { detail, error, retry, pendingId, changeStatus } = useTaskDetail(
     { kind: entry.kind, id: entry.id },
@@ -194,18 +203,18 @@ function DrawerBody({ entry, today, onChanged, focusStatus = false }: Omit<MyTas
     <div ref={bodyRef} data-my-task-drawer className="px-4 pb-8 pt-4 sm:px-5">
       {isSubtask && (
         <p className="mb-1 truncate text-[12px] text-slate-500">
-          Subtask thuộc {entry.parent.key && <span className="font-mono text-[11px] text-slate-600">{entry.parent.key}</span>} {entry.parent.title}
+          {t("subtaskThuoc")} {entry.parent.key && <span className="font-mono text-[11px] text-slate-600">{entry.parent.key}</span>} {entry.parent.title}
         </p>
       )}
       <h2 className="break-words text-[17px] font-semibold leading-snug text-slate-900">{entry.title}</h2>
       <div className="mt-3 flex flex-wrap gap-2 pb-4">
         <Link href={`/spaces/${entry.space.id}/work-items/${entry.workItemId}`} className={LINK_BUTTON}>
           <ExternalLink size={13} aria-hidden />
-          {isSubtask ? "Mở việc cha" : "Mở công việc"}
+          {isSubtask ? t("moViecCha") : t("moCongViec")}
         </Link>
         <Link href={calendarHref(entry)} className={LINK_BUTTON}>
           <CalendarDays size={13} aria-hidden />
-          Mở trong Calendar
+          {t("moTrongCalendar")}
         </Link>
       </div>
       <Fields entry={entry} detail={detail} today={today} />

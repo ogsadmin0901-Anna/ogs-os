@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { useTranslations } from "next-intl";
 
 /**
  * Khung popup dùng chung cho Goal/KR: portal ra document.body (căn giữa toàn màn hình),
@@ -33,6 +34,7 @@ export function GoalModal({
   footer?: ReactNode;
   width?: string;
 }) {
+  const t = useTranslations("components.goals.goalModal");
   const titleId = useId();
   const isClient = useIsClient();
   const panelRef = useFocusTrap<HTMLDivElement>({ active: open && isClient });
@@ -84,7 +86,7 @@ export function GoalModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng"
+            aria-label={t("dong")}
             className="-mr-1 rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>

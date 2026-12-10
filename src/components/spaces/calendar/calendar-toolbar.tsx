@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, ListTodo, LoaderCircle, Plus } from "lucide-
 import type { CalendarDeadline, TimeBlockItem } from "@/lib/time-block-types";
 import { CalendarColorPicker } from "./calendar-color-picker";
 import type { CalendarColorMode } from "./calendar-colors";
+import { useTranslations } from "next-intl";
 
 // Thanh công cụ kiểu Google Calendar (xem theo tuần) — không có sidebar, mọi điều khiển ở đây:
 // "Hôm nay" · ‹ › · tiêu đề tuần ▾ (lịch tháng nhỏ) · Lịch của: … ▾ · Màu ▾ · Việc cần làm · + Tạo. Bố cục theo bề rộng
@@ -42,6 +43,7 @@ interface CalendarToolbarProps {
 }
 
 export function CalendarToolbar(props: CalendarToolbarProps) {
+  const t = useTranslations("components.spaces.calendar.calendarToolbar");
   const { loading, tasksOpen } = props;
   const createDisabled = props.createDisabledReason !== null;
   return (
@@ -52,19 +54,19 @@ export function CalendarToolbar(props: CalendarToolbarProps) {
             type="button"
             onClick={props.onToday}
             aria-keyshortcuts="t"
-            title="Về tuần này (T)"
+            title={t("veTuanNayT")}
             className={`mr-1 inline-flex h-9 shrink-0 items-center rounded-full border border-slate-300 bg-white px-4 text-[13px] font-semibold text-slate-800 transition-colors hover:bg-slate-50 active:bg-slate-100 @max-md:px-3 @max-xs:mr-0 @max-xs:px-2.5 ${FOCUS_RING}`}
           >
-            Hôm nay
+            {t("homNay")}
           </button>
-          <button type="button" onClick={() => props.onStep(-1)} aria-label="Tuần trước" title="Tuần trước (K)" className={ICON_BTN}>
+          <button type="button" onClick={() => props.onStep(-1)} aria-label={t("tuanTruoc")} title={t("tuanTruocK")} className={ICON_BTN}>
             <ChevronLeft size={20} aria-hidden />
           </button>
-          <button type="button" onClick={() => props.onStep(1)} aria-label="Tuần sau" title="Tuần sau (J)" className={ICON_BTN}>
+          <button type="button" onClick={() => props.onStep(1)} aria-label={t("tuanSau")} title={t("tuanSauJ")} className={ICON_BTN}>
             <ChevronRight size={20} aria-hidden />
           </button>
           {props.title}
-          {loading && <LoaderCircle size={16} role="status" aria-label="Đang tải lịch" className="shrink-0 animate-spin text-slate-500" />}
+          {loading && <LoaderCircle size={16} role="status" aria-label={t("dangTaiLich")} className="shrink-0 animate-spin text-slate-500" />}
         </div>
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5 @max-md:gap-1">
@@ -83,26 +85,26 @@ export function CalendarToolbar(props: CalendarToolbarProps) {
             onClick={props.onToggleTasks}
             aria-expanded={tasksOpen}
             aria-controls={tasksOpen ? props.tasksId : undefined}
-            title="Việc cần làm — kéo việc vào lịch"
+            title={t("viecCanLamKeoViec")}
             className={`${TOGGLE_BTN} ${tasksOpen ? TOGGLE_ON : TOGGLE_OFF}`}
           >
             <ListTodo size={16} aria-hidden className="shrink-0" />
-            <span className={TOGGLE_LABEL}>Việc cần làm</span>
+            <span className={TOGGLE_LABEL}>{t("viecCanLam")}</span>
           </button>
           {/* aria-disabled (không phải disabled): vẫn focus / rê chuột được để đọc tooltip lý do. */}
           <button
             type="button"
             onClick={() => !createDisabled && props.onCreate()}
-            aria-label={createDisabled ? `Tạo sự kiện (${props.createDisabledReason})` : "Tạo sự kiện"}
+            aria-label={createDisabled ? t("taoSuKien", { createDisabledReason: props.createDisabledReason ?? "" }) : t("taoSuKien2")}
             aria-keyshortcuts={createDisabled ? undefined : "c"}
             aria-disabled={createDisabled || undefined}
-            title={props.createDisabledReason ?? "Tạo sự kiện (C)"}
+            title={props.createDisabledReason ?? t("taoSuKienC")}
             className={`ml-0.5 inline-flex h-9 shrink-0 items-center gap-1 rounded-full pl-2.5 pr-3.5 text-[13px] font-semibold shadow-sm transition-colors @max-[40rem]:w-9 @max-[40rem]:justify-center @max-[40rem]:px-0 ${FOCUS_RING} ${
               createDisabled ? "cursor-not-allowed bg-slate-200 text-slate-500 shadow-none" : "bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800"
             }`}
           >
             <Plus size={18} aria-hidden className="shrink-0" />
-            <span className="@max-[40rem]:sr-only">Tạo</span>
+            <span className="@max-[40rem]:sr-only">{t("tao")}</span>
           </button>
         </div>
       </div>

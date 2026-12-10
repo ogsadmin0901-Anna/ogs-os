@@ -32,12 +32,7 @@ import { Popover } from "./popover";
 import { SelectPicker, type PickerOption } from "./select-picker";
 import { CustomSelect } from "@/components/custom-select";
 import { TargetsMultiSelect } from "@/components/projects/targets-multi-select";
-import {
-  FEEDBACK_PROJECT_HAS_NO_TARGETS,
-  FEEDBACK_TARGETS_LABEL,
-  FEEDBACK_TARGETS_SAVE_FAILED,
-  type FeedbackTargetRef,
-} from "@/lib/feedback-targets";
+import { FEEDBACK_PROJECT_HAS_NO_TARGETS, FEEDBACK_TARGETS_LABEL, type FeedbackTargetRef } from "@/lib/feedback-targets";
 import { withCurrentPerson } from "@/lib/system-users";
 import { feedbacksInProject } from "@/lib/feedback-project";
 import { actionErrorMessage, isActionError } from "@/lib/action-error";
@@ -45,6 +40,7 @@ import {
   EMPTY_FILTERS,
   KIND,
   STATUS,
+  STATUS_VALUES,
   activeFilterCount,
   applyFilters,
   applySort,
@@ -64,6 +60,7 @@ import {
 } from "./feedback-view";
 import { Portal } from "./portal";
 import { PoScoreBlock, PoScoredMark } from "./feedback-po-score";
+import { useTranslations } from "next-intl";
 
 type Users = { id: string; name: string | null; locked: boolean; avatarUrl?: string | null }[];
 type Space = { id: string; key: string; name: string };
@@ -89,6 +86,7 @@ function writeStorage(key: string, value: unknown) {
 }
 
 function ScoreDots({ value, onChange }: { value: number; onChange?: (v: number) => void }) {
+  const tr = useTranslations("components.feedback.feedbackBoard");
   const [hover, setHover] = useState(0);
   const shown = hover || value;
   return (
@@ -98,7 +96,7 @@ function ScoreDots({ value, onChange }: { value: number; onChange?: (v: number) 
           key={n}
           type="button"
           disabled={!onChange}
-          aria-label={`${n} điểm`}
+          aria-label={tr("diem", { n })}
           onMouseEnter={() => onChange && setHover(n)}
           onClick={() => onChange?.(n)}
           // Vùng bấm 20px quanh chấm 12px — chấm nhỏ khó click trúng.
@@ -135,7 +133,8 @@ function workItemKey(f: FeedbackItem) {
 }
 
 function KindBadge({ type }: { type: string }) {
-  const kind = KIND[type] ?? { label: type, cls: "border-slate-200 bg-slate-50 text-slate-600" };
+  const tFeedbackView = useTranslations("components.feedback.feedbackView");
+  const kind = KIND(tFeedbackView)[type] ?? { label: type, cls: "border-slate-200 bg-slate-50 text-slate-600" };
   return <span className={`inline-block shrink-0 rounded-md border px-2 py-0.5 text-[12px] font-medium ${kind.cls}`}>{kind.label}</span>;
 }
 
@@ -171,7 +170,7 @@ function canDeleteFeedback(f: FeedbackItem, perms: FeedbackPermissions, userId: 
 
 /** Trạng thái người xem chuyển được từ `current` (luôn gồm chính nó). `editable` = sửa được CHÍNH feedback này. */
 function allowedStatuses(current: FeedbackStatus, perms: FeedbackPermissions, editable: boolean): FeedbackStatus[] {
-  return STATUS.map((o) => o.value).filter((value) => {
+  return STATUS_VALUES.filter((value) => {
     if (value === current) return true;
     if (DECISION_STATUSES.has(value) || DECISION_STATUSES.has(current)) return perms.canDecide;
     return editable;
@@ -179,9 +178,11 @@ function allowedStatuses(current: FeedbackStatus, perms: FeedbackPermissions, ed
 }
 
 function StatusSelect({ f, perms, editable, onChange }: { f: FeedbackItem; perms: FeedbackPermissions; editable: boolean; onChange: (s: FeedbackStatus) => void }) {
-  const status = STATUS.find((o) => o.value === f.status) ?? STATUS[0];
+  const tFeedbackView = useTranslations("components.feedback.feedbackView");
+  const tr = useTranslations("components.feedback.feedbackBoard");
+  const status = STATUS(tFeedbackView).find((o) => o.value === f.status) ?? STATUS(tFeedbackView)[0];
   const allowed = allowedStatuses(f.status, perms, editable);
-  const options = STATUS.filter((o) => allowed.includes(o.value)).map((o) => ({ value: o.value, label: o.label }));
+  const options = STATUS(tFeedbackView).filter((o) => allowed.includes(o.value)).map((o) => ({ value: o.value, label: o.label }));
   const disabled = options.length <= 1;
   // Trigger = pill màu trạng thái; menu = CustomSelect chung (portal → không bị bảng / ngăn chi tiết cắt).
   return (
@@ -190,7 +191,7 @@ function StatusSelect({ f, perms, editable, onChange }: { f: FeedbackItem; perms
       disabled={disabled}
       onChange={(next) => { if (next !== f.status) onChange(next as FeedbackStatus); }}
       options={options}
-      aria-label={`Status: ${status.label}`}
+      aria-label={tr("status", { label: status.label })}
       menuMinWidth={STATUS_MENU_MIN_WIDTH}
       triggerClassName={`inline-flex min-w-[120px] items-center justify-between gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-100 ${status.cls}`}
       triggerContent={
@@ -245,10 +246,13 @@ interface Props {
 }
 
 export function FeedbackBoard({ feedbacks: initial, space, users, products, askProduct, fieldSettings, permissions, initialSelectedId, epics, sprints, themes, projects, project = null, projectTargets = [], me }: Props) {
+  const tlLibText = useTranslations("common.libText");
+  const tFeedbackView = useTranslations("components.feedback.feedbackView");
+  const tr = useTranslations("components.feedback.feedbackBoard");
   // Cột + Group by "Chỉ tiêu" chỉ ở tab Discovery của dự án (EXC-2088).
   const inProject = project !== null;
-  const columns = useMemo(() => boardColumns(inProject), [inProject]);
-  const groupChoices = useMemo(() => groupOptions(inProject), [inProject]);
+  const columns = useMemo(() => boardColumns(tFeedbackView, inProject), [inProject, tFeedbackView]);
+  const groupChoices = useMemo(() => groupOptions(tFeedbackView, inProject), [inProject, tFeedbackView]);
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [sort, setSort] = useState<Sort>({ key: "score", dir: "desc" });
   const [groupBy, setGroupByState] = useState<GroupKey>("none");
@@ -321,7 +325,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
   }, [selectedId, initial]);
 
-  const rows = useMemo(() => applySort(applyFilters(items, filters), sort), [items, filters, sort]);
+  const rows = useMemo(() => applySort(tFeedbackView, applyFilters(items, filters), sort), [tFeedbackView, items, filters, sort]);
   const topScore = useMemo(() => (rows.length > 1 ? Math.max(...rows.map(score)) : 0), [rows]);
   const selected = selectedId ? items.find((f) => f.id === selectedId) ?? null : null;
   const selectedEditable = selected !== null && canEditFeedback(selected, permissions, me.id);
@@ -344,7 +348,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
     label: sp.name,
     prefix: sp.status === "ACTIVE" ? "Active" : "Planned",
   }));
-  const groups = useMemo(() => groupRows(rows, groupBy, themeList, projectTargets), [rows, groupBy, themeList, projectTargets]);
+  const groups = useMemo(() => groupRows(tFeedbackView, rows, groupBy, themeList, projectTargets), [tFeedbackView, rows, groupBy, themeList, projectTargets]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -426,10 +430,10 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
       );
       try {
         const res = await updateFeedback(id, data);
-        if (res.workItemKey) toast.success(`Đã chuyển vào Backlog: ${res.workItemKey}`);
-        if (project && "projectId" in data && data.projectId !== project.id) toast.success(`Feedback đã rời dự án ${project.name}`);
+        if (res.workItemKey) toast.success(tr("daChuyenVaoBacklog", { workItemKey: res.workItemKey }));
+        if (project && "projectId" in data && data.projectId !== project.id) toast.success(tr("feedbackDaRoiDuAn", { name: project.name }));
       } catch (e) {
-        toast.error(actionErrorMessage(e, "Cập nhật thất bại"));
+        toast.error(actionErrorMessage(e, tr("capNhatThatBai")));
       }
     });
   }
@@ -445,21 +449,21 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
       } catch (e) {
         // Lý do chỉ kèm khi server nói rõ (ActionError tiếng Việt) — lỗi mạng / lỗi lạ không để câu tiếng Anh lọt ra.
         const reason = isActionError(e) ? actionErrorMessage(e, "") : "";
-        toast.error(FEEDBACK_TARGETS_SAVE_FAILED, reason ? { description: reason } : undefined);
+        toast.error(tlLibText("FEEDBACK_TARGETS_SAVE_FAILED"), reason ? { description: reason } : undefined);
       }
     });
   }
 
   function handleDelete(f: FeedbackItem) {
-    const linked = f.workItems.length > 0 ? `\n\nWork item ${workItemKey(f)} trong Backlog vẫn được giữ lại.` : "";
-    if (!confirm(`Xoá feedback "${f.title}"? Bình luận và insight sẽ bị xoá theo.${linked}`)) return;
+    const linked = f.workItems.length > 0 ? tr("workItemTrongBacklogVan", { value: workItemKey(f) ?? "" }) : "";
+    if (!confirm(tr("xoaFeedbackBinhLuanVa", { title: f.title, linked }))) return;
     startDeleting(async () => {
       try {
         await deleteFeedback(f.id);
         setSelectedId(null);
-        toast.success("Đã xoá feedback");
+        toast.success(tr("daXoaFeedback"));
       } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Xoá thất bại");
+        toast.error(e instanceof Error ? e.message : tr("xoaThatBai"));
       }
     });
   }
@@ -491,8 +495,8 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
             hint={null}
             disabled={!editable}
             onChange={(next) => handleTargets(f.id, next)}
-            label={FEEDBACK_TARGETS_LABEL}
-            emptyText={FEEDBACK_PROJECT_HAS_NO_TARGETS}
+            label={tlLibText("FEEDBACK_TARGETS_LABEL")}
+            emptyText={tlLibText("FEEDBACK_PROJECT_HAS_NO_TARGETS")}
             placeholder="—"
           />
         );
@@ -507,9 +511,9 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
             onChange={(v) => handleUpdate(f.id, { category: v })} />
         );
       case "insights":
-        return <Count n={f._count.insights} onClick={() => openFeedback(f.id, "insights")} label="Xem insight" />;
+        return <Count n={f._count.insights} onClick={() => openFeedback(f.id, "insights")} label={tr("xemInsight")} />;
       case "comments":
-        return <Count n={f._count.comments} onClick={() => openFeedback(f.id, "comments")} label="Xem bình luận" />;
+        return <Count n={f._count.comments} onClick={() => openFeedback(f.id, "comments")} label={tr("xemBinhLuan")} />;
       case "reach":
       case "impact":
       case "effort":
@@ -567,8 +571,8 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
             type="search"
             value={filters.q}
             onChange={(e) => setFilters({ ...filters, q: e.target.value })}
-            placeholder="Search feedback"
-            aria-label="Search feedback"
+            placeholder={tr("searchFeedback")}
+            aria-label={tr("searchFeedback")}
             className="h-9 w-[240px] rounded-lg border border-slate-200 bg-white pl-8 pr-2 text-[13px] outline-none placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
           />
         </div>
@@ -580,7 +584,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
             filterCount ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
           }`}
         >
-          <ListFilter size={15} /> Filter
+          <ListFilter size={15} /> {tr("filter")}
           {filterCount > 0 && <span className="rounded-full bg-blue-600 px-1.5 text-[11px] font-semibold text-white">{filterCount}</span>}
         </button>
         <button
@@ -589,7 +593,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
           onClick={() => setSortOpen((v) => !v)}
           className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 hover:border-slate-300"
         >
-          <ArrowUpDown size={15} /> Sort: {sortLabel}
+          <ArrowUpDown size={15} /> {tr("sort", { sortLabel })}
           {sort.dir === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
         </button>
         <button
@@ -600,7 +604,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
             visibleColumns.length < columns.length ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
           }`}
         >
-          <Columns3 size={15} /> Fields
+          <Columns3 size={15} /> {tr("fields")}
           {visibleColumns.length < columns.length && <span className="text-[11px] opacity-80">({visibleColumns.length}/{columns.length})</span>}
         </button>
         <button
@@ -611,7 +615,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
             groupBy !== "none" ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
           }`}
         >
-          <Layers size={15} /> Group by{groupBy !== "none" && `: ${groupChoices.find((o) => o.key === groupBy)?.label}`}
+          <Layers size={15} /> {tr("groupBy")}{groupBy !== "none" && `: ${groupChoices.find((o) => o.key === groupBy)?.label}`}
         </button>
         {hasAnyFilter && (
           <button
@@ -619,12 +623,12 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
             onClick={() => setFilters(EMPTY_FILTERS)}
             className="flex h-9 items-center gap-1 rounded-lg px-2 text-[13px] text-slate-500 hover:bg-slate-100 hover:text-slate-700"
           >
-            <X size={14} /> Clear filters
+            <X size={14} /> {tr("clearFilters")}
           </button>
         )}
         <div className="ml-auto flex items-center gap-3">
           <span className="text-[12px] text-slate-400">
-            {rows.length === items.length ? `${items.length} items` : `${rows.length} / ${items.length} items`}
+            {rows.length === items.length ? tr("items", { length: items.length }) : tr("items2", { length: rows.length, length2: items.length })}
           </span>
           <AssigneeAvatars items={items} selected={filters.assignees} onChange={(assignees) => setFilters({ ...filters, assignees })} />
           {permissions.canCreate && (
@@ -632,7 +636,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
               onClick={() => setAddOpen(true)}
               className="flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-[13px] font-semibold text-white shadow-sm hover:bg-blue-700"
             >
-              <span className="text-[16px] leading-none">+</span> Add
+              <span className="text-[16px] leading-none">+</span> {tr("add")}
             </button>
           )}
         </div>
@@ -646,9 +650,9 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
             filters.statuses.length === 0 ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
           }`}
         >
-          Tất cả <span className="ml-0.5 opacity-70">{items.length}</span>
+          {tr("tatCa")} <span className="ml-0.5 opacity-70">{items.length}</span>
         </button>
-        {STATUS.map((s) => {
+        {STATUS(tFeedbackView).map((s) => {
           const on = filters.statuses.includes(s.value);
           return (
             <button
@@ -697,7 +701,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={visibleColumns.length} className="px-5 py-12 text-center text-[13px] text-slate-400">
-                    {items.length === 0 ? "Chưa có feedback nào" : "Không có feedback nào khớp bộ lọc"}
+                    {items.length === 0 ? tr("chuaCoFeedbackNao") : tr("khongCoFeedbackNaoKhop")}
                   </td>
                 </tr>
               )}
@@ -765,13 +769,13 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
       {selected && (
         <Portal>
         <aside
-          aria-label="Feedback detail"
+          aria-label={tr("feedbackDetail")}
           data-fab-avoid
           className={`fixed bottom-0 right-0 top-14 z-30 flex w-full flex-col border-l border-slate-200 bg-white shadow-[-12px_0_32px_-16px_rgba(15,23,42,0.25)] ${DRAWER_W}`}
         >
           <div className="flex shrink-0 items-center justify-between gap-3 px-8 pb-2 pt-5">
             <div className="flex min-w-0 items-center gap-2 text-[14px] text-slate-500">
-              <span>Feedback</span>
+              <span>{tr("feedback")}</span>
               <span className="text-slate-300">/</span>
               <KindBadge type={selected.feedbackType} />
               {workItemKey(selected) && (
@@ -788,8 +792,8 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                     setTab("overview");
                     setEdit({ title: selected.title, description: feedbackDescriptionHtml(selected.description), type: selected.feedbackType });
                   }}
-                  title="Sửa feedback"
-                  aria-label="Sửa feedback"
+                  title={tr("suaFeedback")}
+                  aria-label={tr("suaFeedback")}
                   className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700"
                 >
                   <Pencil size={15} />
@@ -799,8 +803,8 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                 <button
                   onClick={() => handleDelete(selected)}
                   disabled={isDeleting}
-                  title="Xoá feedback"
-                  aria-label="Xoá feedback"
+                  title={tr("xoaFeedback")}
+                  aria-label={tr("xoaFeedback")}
                   className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                 >
                   <Trash2 size={15} />
@@ -809,18 +813,18 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
               <button
                 onClick={() => {
                   navigator.clipboard?.writeText(`${window.location.origin}/spaces/${space.id}/feedback?selected=${selected.id}`);
-                  toast.success("Đã copy link feedback");
+                  toast.success(tr("daCopyLinkFeedback"));
                 }}
-                title="Copy link"
-                aria-label="Copy link"
+                title={tr("copyLink")}
+                aria-label={tr("copyLink")}
                 className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700"
               >
                 <LinkIcon size={16} />
               </button>
               <button
                 onClick={() => setSelectedId(null)}
-                title="Đóng (Esc)"
-                aria-label="Đóng"
+                title={tr("dongEsc")}
+                aria-label={tr("dong")}
                 className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X size={18} />
@@ -852,11 +856,11 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                   href={`/spaces/${selected.workItems[0].spaceId}`}
                   className="flex items-center gap-1.5 rounded-md bg-slate-50 px-2.5 py-1.5 text-[13px] font-medium text-blue-700 hover:bg-blue-50"
                 >
-                  Backlog: {workItemKey(selected)}
+                  {tr("backlog", { value: workItemKey(selected) ?? "" })}
                   <ExternalLink size={13} />
                 </Link>
               ) : permissions.canDecide ? (
-                <span className="text-[12px] text-slate-400">Chọn Approved để tự đưa vào Backlog {space.key}</span>
+                <span className="text-[12px] text-slate-400">{tr("chonApprovedDeTuDua", { key: space.key })}</span>
               ) : null}
             </div>
             <div className="mt-4 flex gap-6 border-b border-slate-200">
@@ -885,13 +889,13 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
               activity?.id === selected.id ? (
                 <CommentsTab feedbackId={selected.id} comments={activity.comments} me={me} perms={permissions} onChanged={() => loadActivity(selected.id)} />
               ) : (
-                <p className="text-[13px] text-slate-400">Đang tải…</p>
+                <p className="text-[13px] text-slate-400">{tr("dangTai")}</p>
               )
             ) : tab === "insights" ? (
               activity?.id === selected.id ? (
                 <InsightsTab feedbackId={selected.id} insights={activity.insights} me={me} perms={permissions} onChanged={() => loadActivity(selected.id)} />
               ) : (
-                <p className="text-[13px] text-slate-400">Đang tải…</p>
+                <p className="text-[13px] text-slate-400">{tr("dangTai")}</p>
               )
             ) : (
             <>
@@ -899,7 +903,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
               {edit ? (
                 <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/30 p-4">
                   <div className="flex flex-wrap gap-2">
-                    {Object.entries(KIND).map(([value, k]) => (
+                    {Object.entries(KIND(tFeedbackView)).map(([value, k]) => (
                       <button
                         key={value}
                         type="button"
@@ -913,7 +917,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                   <RichTextEditor
                     value={edit.description}
                     onChange={(html) => setEdit((cur) => (cur ? { ...cur, description: html } : cur))}
-                    placeholder="Mô tả — dán (Ctrl+V) hoặc kéo thả ảnh vào đây"
+                    placeholder={tr("moTaDanCtrlV")}
                     upload={FEEDBACK_UPLOAD_TARGET}
                     onUploadingChange={setEditUploading}
                   />
@@ -921,7 +925,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                     <button
                       type="button"
                       disabled={!edit.title.trim() || editUploading}
-                      title={editUploading ? "Đợi ảnh tải lên xong" : undefined}
+                      title={editUploading ? tr("doiAnhTaiLenXong") : undefined}
                       onClick={() => {
                         handleUpdate(selected.id, {
                           title: edit.title,
@@ -932,7 +936,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                       }}
                       className="rounded-md bg-blue-600 px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                     >
-                      Save
+                      {tr("save")}
                     </button>
                     <button
                       type="button"
@@ -942,7 +946,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                       }}
                       className="rounded-md px-3 py-1.5 text-[13px] text-slate-600 hover:bg-slate-100"
                     >
-                      Cancel
+                      {tr("cancel")}
                     </button>
                   </div>
                 </div>
@@ -952,12 +956,12 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                   <RichTextEditor value={feedbackDescriptionHtml(selected.description)} readOnly />
                 </div>
               ) : (
-                <p className="text-[14px] italic text-slate-400">Không có mô tả</p>
+                <p className="text-[14px] italic text-slate-400">{tr("khongCoMoTa")}</p>
               )}
             </section>
 
             <section className="mt-8">
-              <h3 className="mb-3 text-[14px] font-semibold text-slate-900">Fields</h3>
+              <h3 className="mb-3 text-[14px] font-semibold text-slate-900">{tr("fields")}</h3>
               <div className="grid grid-cols-[150px_1fr] items-center gap-x-4 gap-y-2.5 rounded-lg border border-slate-200 p-4 text-[13px]">
                 {columns.filter((c) => c.key !== "title").map((c) => (
                   <div key={c.key} className="contents">
@@ -986,8 +990,8 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
         onClose={() => setAddOpen(false)}
         spaceId={space.id}
         projectId={project?.id}
-        title={`Thêm vào Discovery · ${project ? project.name : space.name}`}
-        successMessage="Đã thêm vào Discovery"
+        title={tr("themVaoDiscovery", { value: project ? project.name : space.name })}
+        successMessage={tr("daThemVaoDiscovery")}
         products={askProduct ? products : undefined}
       />
 
@@ -995,7 +999,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
         <FieldSettings
           spaceId={space.id}
           column={settingsCol}
-          description={descriptions[settingsCol.key] || columnDef(settingsCol.key).description}
+          description={descriptions[settingsCol.key] || columnDef(tFeedbackView, settingsCol.key).description}
           permissions={permissions}
           onClose={closeSettings}
           onSaved={(key, text) => setDescriptions((d) => ({ ...d, [key]: text }))}
@@ -1023,7 +1027,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                 }`}
               >
                 {dir === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
-                {dir === "asc" ? "Ascending" : "Descending"}
+                {dir === "asc" ? tr("ascending") : tr("descending")}
               </button>
             ))}
           </div>
@@ -1048,7 +1052,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
 
       {groupOpen && (
         <Popover anchorRef={groupBtnRef} onClose={closeGroup} width={200} maxHeight={320}>
-          <div className="border-b border-slate-100 px-4 py-2.5 text-[13px] font-semibold text-slate-900">Group by</div>
+          <div className="border-b border-slate-100 px-4 py-2.5 text-[13px] font-semibold text-slate-900">{tr("groupBy")}</div>
           <div className="py-1">
             {groupChoices.map((o) => (
               <button
@@ -1071,14 +1075,14 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
       {fieldsOpen && (
         <Popover anchorRef={fieldsBtnRef} onClose={closeFields} width={240} maxHeight={480}>
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
-            <span className="text-[13px] font-semibold text-slate-900">Fields</span>
+            <span className="text-[13px] font-semibold text-slate-900">{tr("fields")}</span>
             <button
               type="button"
               disabled={visibleColumns.length === columns.length}
               onClick={() => setHiddenColumns([])}
               className="text-[12px] font-medium text-blue-600 hover:underline disabled:text-slate-300 disabled:no-underline"
             >
-              Show all
+              {tr("showAll")}
             </button>
           </div>
           <div className="min-h-0 overflow-y-auto py-1">

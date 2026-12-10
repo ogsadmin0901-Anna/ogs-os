@@ -21,7 +21,7 @@ import type { CommerceMsgKey } from "@/lib/commerce/commerce-i18n";
 import { formatNumber } from "@/lib/commerce/commerce-formulas";
 import { OPS_FIELDS, type OpsFieldSpec } from "@/lib/commerce/commerce-ops-fields";
 import type { OpsRecordRow } from "@/lib/commerce/commerce-ops-types";
-import { formatYmd } from "@/lib/process-templates/apply-model";
+import { formatYmd } from "@/lib/finance/finance-format";
 import { cn } from "@/lib/utils";
 
 // Ngăn kéo chi tiết hồ sơ Commerce (OGS-80 mục 7): thông tin chung (khách CUS, dự án PRJ, PIC), ô tự tính / cờ đỏ, thông tin kênh,
@@ -71,7 +71,7 @@ function FieldValue({ spec, value }: { spec: OpsFieldSpec; value: unknown }) {
 }
 
 export function CommerceOpsDrawer({ row, canManage, onClose }: { row: OpsRecordRow; canManage: boolean; onClose: () => void }) {
-  const { t } = useCommerceT();
+  const { t, locale } = useCommerceT();
   const router = useRouter();
   const titleId = useId();
   const [child, setChild] = useState<"edit" | "apply" | null>(null);
@@ -165,7 +165,7 @@ export function CommerceOpsDrawer({ row, canManage, onClose }: { row: OpsRecordR
                       <ul className="mt-1 space-y-0.5 text-[12px] text-slate-800">
                         {row.details.saleCalendar.map((s, i) => (
                           <li key={i}>
-                            <span className="tabular-nums">{formatYmd(s.date)}</span> · {s.name}
+                            <span className="tabular-nums">{formatYmd(s.date, locale)}</span> · {s.name}
                           </li>
                         ))}
                       </ul>

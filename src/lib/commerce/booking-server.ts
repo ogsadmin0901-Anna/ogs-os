@@ -1,5 +1,5 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { getLocale } from "next-intl/server";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import type { AuthSession } from "@/lib/require-auth";
@@ -8,7 +8,7 @@ import { loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { readableProjectWhere } from "@/lib/projects/project-access";
 import { financeViewerOf } from "@/lib/finance/finance-access";
 import { ct, type CommerceMsgKey } from "@/lib/commerce/commerce-i18n";
-import { COMMERCE_LOCALE_COOKIE, parseCommerceLocale } from "@/lib/commerce/commerce-locale";
+import { parseCommerceLocale } from "@/lib/commerce/commerce-locale";
 import { canSeeCreatorFee } from "@/lib/commerce/creator-booking-model";
 import type { FieldErrors } from "@/lib/commerce/booking-form";
 import type { OpsFilterOptions } from "@/lib/commerce/commerce-ops-types";
@@ -17,11 +17,11 @@ import type { OpsFilterOptions } from "@/lib/commerce/commerce-ops-types";
 //  - Quyền xem phí creator: 1 hàm duy nhất creatorFeeCheckerOf (finance.view HOẶC phụ trách dự án — luật thuần canSeeCreatorFee).
 //  - Thẻ / video chỉ hiện khi người xem ĐỌC được dự án (readableProjectWhere) — spec mục 9.
 
-/** Lỗi nghiệp vụ theo ngôn ngữ người dùng đang chọn (cookie VI | EN của trang Commerce). */
+/** Lỗi nghiệp vụ theo ngôn ngữ chung người dùng đang chọn (OGS-73: hồ sơ → cookie → VI). */
 export async function bookingError(key: CommerceMsgKey): Promise<ActionError> {
   let locale: "vi" | "en" = "vi";
   try {
-    locale = parseCommerceLocale((await cookies()).get(COMMERCE_LOCALE_COOKIE)?.value);
+    locale = parseCommerceLocale(await getLocale());
   } catch {
     // Ngoài request (script) → tiếng Việt.
   }

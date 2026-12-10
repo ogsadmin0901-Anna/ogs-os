@@ -16,6 +16,8 @@ import type {
   PlanGoalInput,
 } from "@/lib/goal-plan";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Khối tóm tắt KẾ HOẠCH của goal đang chọn, đặt trên lưới Timeline (chế độ "xem theo goal").
 // Đọc kết quả analyzeGoalPlan() — không tự tính lại. compact = thẻ đang thu gọn → 1 dòng.
@@ -25,32 +27,32 @@ const EPIC_CHIPS_COLLAPSED = 4;
 const EPIC_TYPE = { id: "epic", name: "Epic", icon: "", color: "#8b5cf6" };
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50";
 
-const HEALTH_META: Record<GoalPlanHealth, { label: string; hint: string; badge: string; dot: string }> = {
+const HEALTH_META = (t: Translate): Record<GoalPlanHealth, { label: string; hint: string; badge: string; dot: string }> => ({
   ON_PLAN: {
-    label: "Đúng kế hoạch",
-    hint: "Kế hoạch nằm trong ngày mục tiêu, không có rủi ro đáng kể",
+    label: t("dungKeHoach"),
+    hint: t("keHoachNamTrongNgay"),
     badge: "border-emerald-200 bg-emerald-50 text-emerald-800",
     dot: "bg-emerald-500",
   },
   AT_RISK: {
-    label: "Có rủi ro",
-    hint: "Có epic/việc chưa lên lịch, việc quá hạn hoặc sắp hết thời gian",
+    label: t("coRuiRo"),
+    hint: t("coEpicViecChuaLen"),
     badge: "border-amber-200 bg-amber-50 text-amber-800",
     dot: "bg-amber-500",
   },
   OFF_PLAN: {
-    label: "Lệch kế hoạch",
-    hint: "Kế hoạch vượt ngày mục tiêu hoặc đã quá ngày mục tiêu mà chưa xong",
+    label: t("lechKeHoach"),
+    hint: t("keHoachVuotNgayMuc"),
     badge: "border-red-200 bg-red-50 text-red-700",
     dot: "bg-red-500",
   },
   NO_PLAN: {
-    label: "Chưa có kế hoạch",
-    hint: "Chưa có epic, hoặc epic và việc chưa có ngày nào",
+    label: t("chuaCoKeHoach"),
+    hint: t("chuaCoEpicHoacEpic"),
     badge: "border-slate-200 bg-slate-50 text-slate-600",
     dot: "bg-slate-400",
   },
-};
+});
 
 const TONE_META: Record<GoalPlanReasonTone, { icon: typeof Info; color: string }> = {
   danger: { icon: CircleAlert, color: "text-red-600" },
@@ -73,7 +75,8 @@ export function GoalPlanSummary(props: GoalPlanSummaryProps) {
 
 /** Badge sức khoẻ kế hoạch (dùng lại được ở bộ lọc goal của timeline). */
 export function GoalPlanHealthBadge({ health, className }: { health: GoalPlanHealth; className?: string }) {
-  const meta = HEALTH_META[health];
+  const t = useTranslations("components.spaces.timelineGoalPlanSummary");
+  const meta = HEALTH_META(t)[health];
   return (
     <span
       title={meta.hint}
@@ -100,25 +103,25 @@ function fmtPlanRange(start: Date | null, end: Date | null): string | null {
   return s.slice(6) === e.slice(6) ? `${s.slice(0, 5)} → ${e}` : `${s} → ${e}`;
 }
 
-function goalDatesText(goal: PlanGoalInput): string {
+function goalDatesText(t: Translate, goal: PlanGoalInput): string {
   const s = fmtDateVN(goal.startDate);
   const e = fmtDateVN(goal.endDate);
-  if (s && e) return `${s} → ${e} (mục tiêu)`;
-  if (e) return `Mục tiêu ${e}`;
-  if (s) return `Từ ${s} · chưa có ngày mục tiêu`;
-  return "Chưa đặt ngày";
+  if (s && e) return t("mucTieu", { s, e });
+  if (e) return t("mucTieu2", { e });
+  if (s) return t("tuChuaCoNgayMuc", { s });
+  return t("chuaDatNgay");
 }
 
 function hasRemainingWork(a: GoalPlanAnalysis): boolean {
   return a.items > 0 ? a.itemsDone < a.items : a.epicsDone < a.epics;
 }
 
-function countdown(a: GoalPlanAnalysis): { text: string; late: boolean } | null {
+function countdown(t: Translate, a: GoalPlanAnalysis): { text: string; late: boolean } | null {
   const d = a.daysToTarget;
   if (d == null) return null;
-  if (d > 0) return { text: `còn ${d} ngày`, late: false };
-  if (d === 0) return { text: "hôm nay là ngày mục tiêu", late: false };
-  return { text: `đã quá ${-d} ngày`, late: hasRemainingWork(a) };
+  if (d > 0) return { text: t("conNgay", { d }), late: false };
+  if (d === 0) return { text: t("homNayLaNgayMuc"), late: false };
+  return { text: t("daQuaNgay", { value: -d }), late: hasRemainingWork(a) };
 }
 
 type ShownReason = Omit<GoalPlanReason, "code"> & { code?: GoalPlanReasonCode };
@@ -140,14 +143,14 @@ const fmtHours = (h: number) => (Number.isInteger(h) ? String(h) : h.toFixed(1).
 // ── Bản đầy đủ ──
 
 function FullSummary({ goal, analysis: a, onFocusEpic }: GoalPlanSummaryProps) {
+  const t = useTranslations("components.spaces.timelineGoalPlanSummary");
   const titleId = useId();
   return (
     <section aria-labelledby={titleId} className="@container rounded-lg border border-slate-200 bg-white">
       <SummaryHeader goal={goal} analysis={a} titleId={titleId} />
       {a.epics === 0 ? (
         <p className="border-t border-slate-100 px-4 py-3 text-[13px] text-slate-600">
-          Chưa có epic nào gắn goal này. Gắn goal cho epic (trường <span className="font-medium text-slate-700">Goal</span> của
-          epic) để thấy kế hoạch ở đây.
+          {t("chuaCoEpicNaoGan")} <span className="font-medium text-slate-700">{t("goal")}</span> {t("cuaEpicDeThayKe")}
         </p>
       ) : (
         <>
@@ -160,7 +163,8 @@ function FullSummary({ goal, analysis: a, onFocusEpic }: GoalPlanSummaryProps) {
 }
 
 function SummaryHeader({ goal, analysis: a, titleId }: { goal: PlanGoalInput; analysis: GoalPlanAnalysis; titleId: string }) {
-  const left = countdown(a);
+  const t = useTranslations("components.spaces.timelineGoalPlanSummary");
+  const left = countdown(t, a);
   return (
     <header className="flex items-start gap-2.5 px-4 pb-3 pt-3">
       <span className="mt-0.5"><GoalIcon size={16} /></span>
@@ -181,13 +185,13 @@ function SummaryHeader({ goal, analysis: a, titleId }: { goal: PlanGoalInput; an
             <PersonAvatar person={goal.owner} size={18} />
             <span className={cn("truncate", goal.owner && "group-hover/user:underline")}>
               <span className="sr-only">PIC: </span>
-              {goal.owner?.name ?? "Chưa gán PIC"}
+              {goal.owner?.name ?? t("chuaGanPIC")}
             </span>
           </UserCardTrigger>
           {/* nowrap → không tách đôi khoảng ngày; dấu "·" chỉ hiện khi đủ rộng (hẹp thì mỗi mục 1 dòng, khỏi dấu mồ côi). */}
           <span className="whitespace-nowrap tabular-nums">
             <span aria-hidden className="hidden @lg:inline">· </span>
-            {goalDatesText(goal)}
+            {goalDatesText(t, goal)}
           </span>
           {left && (
             <span className={cn("whitespace-nowrap tabular-nums", left.late && "font-medium text-red-600")}>
@@ -205,46 +209,47 @@ function SummaryHeader({ goal, analysis: a, titleId }: { goal: PlanGoalInput; an
 // ── Chỉ số ──
 
 function MetricsGrid({ analysis: a }: { analysis: GoalPlanAnalysis }) {
+  const t = useTranslations("components.spaces.timelineGoalPlanSummary");
   const plan = fmtPlanRange(a.plannedStart, a.plannedEnd);
   const est = a.estimateHours;
   return (
     // gap-px trên nền slate-100 = đường kẻ mảnh giữa các ô; số ô luôn chẵn theo hàng (Việc chiếm 2 ô khi hẹp).
     <dl className="grid grid-cols-2 gap-px border-y border-slate-100 bg-slate-100 @xl:grid-cols-4 @5xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.7fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,0.9fr)]">
-      <Metric label="Epic">
+      <Metric label={t("epic")}>
         <Ratio done={a.epicsDone} total={a.epics} />
       </Metric>
-      <Metric label="Việc" className="order-first col-span-2 @xl:order-none @5xl:col-span-1">
+      <Metric label={t("viec")} className="order-first col-span-2 @xl:order-none @5xl:col-span-1">
         <ItemsProgress analysis={a} />
       </Metric>
-      <Metric label="Kế hoạch">
+      <Metric label={t("keHoach")}>
         {plan ? (
           <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <span className="tabular-nums">{plan}</span>
             {a.overrunDays != null && (
-              <span className="rounded-[3px] bg-red-50 px-1 text-[12px] font-semibold text-red-700">trễ {a.overrunDays} ngày</span>
+              <span className="rounded-[3px] bg-red-50 px-1 text-[12px] font-semibold text-red-700">{t("treNgay", { overrunDays: a.overrunDays })}</span>
             )}
           </span>
         ) : (
-          <Muted>Chưa có ngày</Muted>
+          <Muted>{t("chuaCoNgay")}</Muted>
         )}
       </Metric>
-      <Metric label="Ước lượng">
+      <Metric label={t("uocLuong")}>
         {est.total > 0 ? (
           <span className="tabular-nums">
-            {fmtHours(est.done)}/{fmtHours(est.total)} <span className="font-normal text-slate-500">giờ</span>
+            {fmtHours(est.done)}/{fmtHours(est.total)} <span className="font-normal text-slate-500">{t("gio")}</span>
           </span>
         ) : (
-          <Muted>Chưa ước lượng</Muted>
+          <Muted>{t("chuaUocLuong")}</Muted>
         )}
       </Metric>
-      <Metric label="Quá hạn">
-        <Count value={a.itemsOverdue} tone="danger" unit="việc" />
+      <Metric label={t("quaHan")}>
+        <Count value={a.itemsOverdue} tone="danger" unit={t("viec2")} />
       </Metric>
-      <Metric label="Chưa lên lịch">
-        <Count value={a.itemsUnscheduled} tone="warning" unit="việc" />
+      <Metric label={t("chuaLenLich")}>
+        <Count value={a.itemsUnscheduled} tone="warning" unit={t("viec2")} />
       </Metric>
-      <Metric label="Chưa giao người">
-        <Count value={a.itemsUnassigned} tone="info" unit="việc" />
+      <Metric label={t("chuaGiaoNguoi")}>
+        <Count value={a.itemsUnassigned} tone="info" unit={t("viec2")} />
       </Metric>
     </dl>
   );
@@ -264,9 +269,10 @@ function Muted({ children }: { children: ReactNode }) {
 }
 
 function Ratio({ done, total }: { done: number; total: number }) {
+  const t = useTranslations("components.spaces.timelineGoalPlanSummary");
   return (
     <span className="tabular-nums">
-      {done}/{total} <span className="font-normal text-slate-500">xong</span>
+      {done}/{total} <span className="font-normal text-slate-500">{t("xong")}</span>
     </span>
   );
 }
@@ -288,17 +294,18 @@ function Count({ value, tone, unit }: { value: number; tone: GoalPlanReasonTone;
 
 /** Thanh xếp chồng: xong (xanh lá) · đang làm (xanh dương) · còn lại (xám). */
 function ProgressBar({ analysis: a, className }: { analysis: GoalPlanAnalysis; className?: string }) {
+  const t = useTranslations("components.spaces.timelineGoalPlanSummary");
   const total = Math.max(a.items, 1);
   const donePct = (a.itemsDone / total) * 100;
   const doingPct = (a.itemsInProgress / total) * 100;
   return (
     <span
       role="progressbar"
-      aria-label="Tiến độ việc"
+      aria-label={t("tienDoViec")}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={a.progressPct ?? 0}
-      aria-valuetext={`${a.itemsDone}/${a.items} việc xong, ${a.itemsInProgress} đang làm`}
+      aria-valuetext={t("viecXongDangLam", { itemsDone: a.itemsDone, items: a.items, itemsInProgress: a.itemsInProgress })}
       className={cn("flex h-1.5 overflow-hidden rounded-full bg-slate-200", className)}
     >
       <span className="h-full bg-emerald-500" style={{ width: `${donePct}%` }} />
@@ -308,13 +315,14 @@ function ProgressBar({ analysis: a, className }: { analysis: GoalPlanAnalysis; c
 }
 
 function ItemsProgress({ analysis: a }: { analysis: GoalPlanAnalysis }) {
-  if (a.items === 0) return <Muted>Chưa có việc</Muted>;
+  const t = useTranslations("components.spaces.timelineGoalPlanSummary");
+  if (a.items === 0) return <Muted>{t("chuaCoViec")}</Muted>;
   return (
     <span className="block">
       <span className="flex items-baseline justify-between gap-2">
         <Ratio done={a.itemsDone} total={a.items} />
         <span className="text-[12px] font-medium tabular-nums text-slate-500">
-          {a.itemsInProgress > 0 && <span className="text-blue-700">{a.itemsInProgress} đang làm · </span>}
+          {a.itemsInProgress > 0 && <span className="text-blue-700">{t("dangLam", { itemsInProgress: a.itemsInProgress })} </span>}
           {a.progressPct}%
         </span>
       </span>
@@ -326,6 +334,7 @@ function ItemsProgress({ analysis: a }: { analysis: GoalPlanAnalysis }) {
 // ── Lý do + epic cần xử lý ──
 
 function Findings({ analysis: a, onFocusEpic }: { analysis: GoalPlanAnalysis; onFocusEpic?: (id: string) => void }) {
+  const t = useTranslations("components.spaces.timelineGoalPlanSummary");
   const reasons = reasonList(a);
   const hasEpicChips = a.epicsWithoutDates.length > 0 || a.epicsAfterTarget.length > 0;
   return (
@@ -335,14 +344,14 @@ function Findings({ analysis: a, onFocusEpic }: { analysis: GoalPlanAnalysis; on
         <div className="space-y-2.5">
           {a.epicsAfterTarget.length > 0 && (
             <EpicChipGroup
-              label="Epic kết thúc sau ngày mục tiêu"
+              label={t("epicKetThucSauNgay")}
               epics={a.epicsAfterTarget.map((e) => ({ id: e.id, title: e.title, meta: fmtDateVN(e.endDate)?.slice(0, 5) }))}
               tone="danger"
               onFocusEpic={onFocusEpic}
             />
           )}
           {a.epicsWithoutDates.length > 0 && (
-            <EpicChipGroup label="Epic chưa có ngày" epics={a.epicsWithoutDates} tone="warning" onFocusEpic={onFocusEpic} />
+            <EpicChipGroup label={t("epicChuaCoNgay")} epics={a.epicsWithoutDates} tone="warning" onFocusEpic={onFocusEpic} />
           )}
         </div>
       )}
@@ -351,13 +360,14 @@ function Findings({ analysis: a, onFocusEpic }: { analysis: GoalPlanAnalysis; on
 }
 
 function ReasonList({ reasons }: { reasons: ShownReason[] }) {
+  const t = useTranslations("components.spaces.timelineGoalPlanSummary");
   const listId = useId();
   const [expanded, setExpanded] = useState(false);
   if (reasons.length === 0) {
     return (
       <p className="flex items-start gap-2 text-[13px] leading-5 text-emerald-800">
         <CircleCheck size={16} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden />
-        Kế hoạch nằm trong ngày mục tiêu, không có việc quá hạn hay chưa lên lịch.
+        {t("keHoachNamTrongNgay2")}
       </p>
     );
   }
@@ -365,7 +375,7 @@ function ReasonList({ reasons }: { reasons: ShownReason[] }) {
   const hidden = reasons.length - REASONS_COLLAPSED;
   return (
     <div>
-      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Cần chú ý</h3>
+      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("canChuY")}</h3>
       <ul id={listId} className="mt-1.5 space-y-1">
         {shown.map((r) => {
           const { icon: Icon, color } = TONE_META[r.tone];
@@ -385,7 +395,7 @@ function ReasonList({ reasons }: { reasons: ShownReason[] }) {
           onClick={() => setExpanded((v) => !v)}
           className={cn("mt-1 rounded-sm text-[12px] font-semibold text-blue-600 hover:text-blue-700 hover:underline", FOCUS_RING)}
         >
-          {expanded ? "Thu gọn" : `Xem thêm ${hidden} lý do`}
+          {expanded ? t("thuGon") : t("xemThemLyDo", { hidden })}
         </button>
       )}
     </div>
@@ -409,6 +419,7 @@ function EpicChipGroup({
   tone: "danger" | "warning";
   onFocusEpic?: (id: string) => void;
 }) {
+  const t = useTranslations("components.spaces.timelineGoalPlanSummary");
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? epics : epics.slice(0, EPIC_CHIPS_COLLAPSED);
   const hidden = epics.length - EPIC_CHIPS_COLLAPSED;
@@ -434,7 +445,7 @@ function EpicChipGroup({
                 FOCUS_RING,
               )}
             >
-              {expanded ? "Thu gọn" : `+${hidden} epic`}
+              {expanded ? t("thuGon") : t("epic2", { hidden })}
             </button>
           </li>
         )}
@@ -444,6 +455,7 @@ function EpicChipGroup({
 }
 
 function EpicChip({ epic, tone, onFocusEpic }: { epic: ChipEpic; tone: "danger" | "warning"; onFocusEpic?: (id: string) => void }) {
+  const t = useTranslations("components.spaces.timelineGoalPlanSummary");
   const body = (
     <>
       <WorkItemTypeIcon type={EPIC_TYPE} size={13} />
@@ -459,7 +471,7 @@ function EpicChip({ epic, tone, onFocusEpic }: { epic: ChipEpic; tone: "danger" 
     <button
       type="button"
       onClick={() => onFocusEpic(epic.id)}
-      title={`Xem epic "${epic.title}" trên timeline`}
+      title={t("xemEpicTrenTimeline", { title: epic.title })}
       className={cn(base, "transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700", FOCUS_RING)}
     >
       {body}
@@ -470,6 +482,7 @@ function EpicChip({ epic, tone, onFocusEpic }: { epic: ChipEpic; tone: "danger" 
 // ── Bản gọn (thẻ thu gọn) ──
 
 function CompactSummary({ goal, analysis: a }: GoalPlanSummaryProps) {
+  const t = useTranslations("components.spaces.timelineGoalPlanSummary");
   const titleId = useId();
   const plan = fmtPlanRange(a.plannedStart, a.plannedEnd);
   const extra = reasonList(a).find((r) => !r.code || !COMPACT_SHOWN.has(r.code));
@@ -497,21 +510,21 @@ function CompactSummary({ goal, analysis: a }: GoalPlanSummaryProps) {
       {/* basis 240px: không đủ chỗ cạnh badge thì cả cụm xuống dòng (khỏi tràn ngang ở 390px). */}
       <ul className="flex min-w-0 flex-1 basis-[240px] flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-500">
         <li className="whitespace-nowrap tabular-nums">
-          Epic <span className="font-semibold text-slate-800">{a.epicsDone}/{a.epics}</span>
+          {t("epic")} <span className="font-semibold text-slate-800">{a.epicsDone}/{a.epics}</span>
         </li>
         <li className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums">
-          Việc <span className="font-semibold text-slate-800">{a.itemsDone}/{a.items}</span>
+          {t("viec")} <span className="font-semibold text-slate-800">{a.itemsDone}/{a.items}</span>
           {a.items > 0 && <ProgressBar analysis={a} className="w-14" />}
         </li>
         <li className="whitespace-nowrap tabular-nums">
-          {plan ? <>Kế hoạch <span className="text-slate-700">{plan}</span></> : "Chưa có ngày"}
+          {plan ? <>{t("keHoach")} <span className="text-slate-700">{plan}</span></> : t("chuaCoNgay")}
         </li>
-        {a.overrunDays != null && <li className="whitespace-nowrap font-semibold text-red-600">trễ {a.overrunDays} ngày</li>}
-        {a.itemsOverdue > 0 && <li className="whitespace-nowrap font-medium text-red-600">{a.itemsOverdue} quá hạn</li>}
+        {a.overrunDays != null && <li className="whitespace-nowrap font-semibold text-red-600">{t("treNgay", { overrunDays: a.overrunDays })}</li>}
+        {a.itemsOverdue > 0 && <li className="whitespace-nowrap font-medium text-red-600">{t("quaHan2", { itemsOverdue: a.itemsOverdue })}</li>}
         {a.itemsUnscheduled > 0 && (
-          <li className="whitespace-nowrap font-medium text-amber-700">{a.itemsUnscheduled} chưa lên lịch</li>
+          <li className="whitespace-nowrap font-medium text-amber-700">{t("chuaLenLich2", { itemsUnscheduled: a.itemsUnscheduled })}</li>
         )}
-        {a.itemsUnassigned > 0 && <li className="whitespace-nowrap">{a.itemsUnassigned} chưa giao</li>}
+        {a.itemsUnassigned > 0 && <li className="whitespace-nowrap">{t("chuaGiao", { itemsUnassigned: a.itemsUnassigned })}</li>}
         {extra && (
           <li className="min-w-0 max-w-full truncate @5xl:flex-1" title={a.reasons.join("\n")}>
             <span aria-hidden>· </span>

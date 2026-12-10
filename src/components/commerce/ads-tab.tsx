@@ -9,7 +9,8 @@ import { KpiCard, KpiGrid, OS_ACTION_CLASS, OsTable, SectionCard, StatusChip, ty
 import { AdsCampaignFormDialog } from "@/components/commerce/ads-campaign-form";
 import { formatVnd } from "@/lib/finance/finance-format";
 import { formatRoas, formatSignedVnd } from "@/lib/commerce/ads-model";
-import { ct } from "@/lib/commerce/commerce-i18n";
+import { useCommerceT } from "@/components/commerce/commerce-locale";
+import type { CommerceLocale, CommerceMsgKey } from "@/lib/commerce/commerce-i18n";
 import type { AdsCampaignRow, AdsFormOptions } from "@/lib/commerce/commerce-types";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils";
 // CPA / ROAS lệch ngưỡng. Nút Tạo chỉ khi có commerce.manage (action kiểm lại). Lọc khách / PIC / kỳ ở thanh lọc chung (URL).
 
 export function AdsFlags({ row }: { row: AdsCampaignRow }) {
+  const { t: ct } = useCommerceT();
   const f = row.facts;
   const chips = [
     f.overBudget && <StatusChip key="over" label={ct("ads.flag.overBudget")} tone="red" />,
@@ -28,13 +30,16 @@ export function AdsFlags({ row }: { row: AdsCampaignRow }) {
   return <div className="flex flex-wrap justify-end gap-1 md:justify-start">{chips}</div>;
 }
 
-const money = (n: number) => <span className="tabular-nums">{formatVnd(n)}</span>;
+const money = (n: number, locale: CommerceLocale) => <span className="tabular-nums">{formatVnd(n, locale)}</span>;
+
+type Ct = (key: CommerceMsgKey, vars?: Readonly<Record<string, string | number>>) => string;
 
 export function VarianceCell({ value }: { value: number }) {
-  return <span className={cn("tabular-nums", value < 0 ? "font-semibold text-red-600" : "text-slate-700")}>{formatSignedVnd(value)}</span>;
+  const { locale } = useCommerceT();
+  return <span className={cn("tabular-nums", value < 0 ? "font-semibold text-red-600" : "text-slate-700")}>{formatSignedVnd(value, locale)}</span>;
 }
 
-const COLUMNS: readonly OsColumn<AdsCampaignRow>[] = [
+const columns = (ct: Ct, locale: CommerceLocale): OsColumn<AdsCampaignRow>[] => [
   {
     key: "name",
     header: ct("ads.col.name"),
@@ -48,11 +53,11 @@ const COLUMNS: readonly OsColumn<AdsCampaignRow>[] = [
   { key: "customer", header: ct("ads.col.customer"), cell: (r) => r.customer?.name ?? "—" },
   { key: "project", header: ct("ads.col.project"), cell: (r) => (r.project ? `${r.project.code ? `${r.project.code} · ` : ""}${r.project.name}` : "—") },
   { key: "pic", header: ct("ads.col.pic"), cell: (r) => r.pic?.name ?? "—" },
-  { key: "budget", header: ct("ads.col.budget"), className: "text-right", cell: (r) => money(r.facts.budget) },
-  { key: "spent", header: ct("ads.col.spent"), className: "text-right", cell: (r) => money(r.facts.spent) },
+  { key: "budget", header: ct("ads.col.budget"), className: "text-right", cell: (r) => money(r.facts.budget, locale) },
+  { key: "spent", header: ct("ads.col.spent"), className: "text-right", cell: (r) => money(r.facts.spent, locale) },
   { key: "variance", header: ct("ads.col.variance"), className: "text-right", cell: (r) => <VarianceCell value={r.facts.variance} /> },
-  { key: "cpa", header: ct("ads.col.cpa"), className: "text-right", cell: (r) => money(r.facts.cpa ?? NaN) },
-  { key: "roas", header: ct("ads.col.roas"), className: "text-right", cell: (r) => <span className="tabular-nums">{formatRoas(r.facts.roas)}</span> },
+  { key: "cpa", header: ct("ads.col.cpa"), className: "text-right", cell: (r) => money(r.facts.cpa ?? NaN, locale) },
+  { key: "roas", header: ct("ads.col.roas"), className: "text-right", cell: (r) => <span className="tabular-nums">{formatRoas(r.facts.roas, locale)}</span> },
   { key: "flags", header: ct("ads.col.flags"), mobile: "status", cell: (r) => <AdsFlags row={r} /> },
 ];
 
@@ -72,6 +77,7 @@ export function AdsTab({
   /** Link bỏ lọc khách / PIC (giữ kỳ). */
   clearFiltersHref?: string;
 }) {
+  const { t: ct, locale } = useCommerceT();
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const addButton =
@@ -101,17 +107,17 @@ export function AdsTab({
   return (
     <>
       <KpiGrid className="mb-4">
-        <KpiCard label={ct("ads.col.budget")} value={formatVnd(budget)} hint={ct("ads.count", { count: rows.length })} />
-        <KpiCard label={ct("ads.col.spent")} value={formatVnd(spent)} />
+        <KpiCard label={ct("ads.col.budget")} value={formatVnd(budget, locale)} hint={ct("ads.count", { count: rows.length })} />
+        <KpiCard label={ct("ads.col.spent")} value={formatVnd(spent, locale)} />
         <KpiCard
           label={ct("ads.col.variance")}
-          value={formatSignedVnd(budget - spent)}
+          value={formatSignedVnd(budget - spent, locale)}
           danger={budget - spent < 0 || over > 0}
           hint={over > 0 ? `${over} · ${ct("ads.flag.overBudget")}` : undefined}
         />
       </KpiGrid>
       <SectionCard title={ct("ads.sectionTitle")} subtitle={ct("ads.count", { count: rows.length })} action={addButton}>
-        <OsTable columns={COLUMNS} rows={rows} rowKey={(r) => r.id} openHref={(r) => `/commerce/ads/${r.id}`} openLabel={ct("ads.open")} mobileOpenLabel={ct("ads.open")} />
+        <OsTable columns={columns(ct, locale)} rows={rows} rowKey={(r) => r.id} openHref={(r) => `/commerce/ads/${r.id}`} openLabel={ct("ads.open")} mobileOpenLabel={ct("ads.open")} />
       </SectionCard>
       {dialog}
     </>

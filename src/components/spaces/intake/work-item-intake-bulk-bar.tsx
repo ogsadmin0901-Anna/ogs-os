@@ -1,7 +1,8 @@
 "use client";
 
-import { INTAKE_DECISION_LABEL, type IntakeDecision } from "@/lib/intake";
+import { type IntakeDecision } from "@/lib/intake";
 import type { DiscoverySection } from "./types";
+import { useTranslations } from "next-intl";
 
 /** Quyết định hàng loạt áp được cho từng mục (đã vào Backlog → không chọn hàng loạt). */
 const BULK_DECISIONS: Record<DiscoverySection, IntakeDecision[]> = {
@@ -36,6 +37,7 @@ interface WorkItemIntakeBulkBarProps {
  * Để sau (N) · Không làm (N) · Bỏ chọn". Nằm trong thẻ danh sách → không đẩy bộ lọc / thẻ xuống như một thanh rời.
  */
 export function WorkItemIntakeBulkBar({ section, count, canEdit, onDecide, onClear }: WorkItemIntakeBulkBarProps) {
+  const tlIntakeDecision = useTranslations("common.intake.decision");
   if (count === 0) return null;
   const decisions = canEdit ? BULK_DECISIONS[section] : [];
   return (
@@ -46,7 +48,7 @@ export function WorkItemIntakeBulkBar({ section, count, canEdit, onDecide, onCle
         {decisions.map((decision) => (
           <button key={decision} type="button" onClick={() => onDecide(decision)}
             className={`h-7 rounded-md px-2.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 ${BULK_TONE[decision]}`}>
-            {INTAKE_DECISION_LABEL[decision]} ({count})
+            {tlIntakeDecision(decision)} ({count})
           </button>
         ))}
         {decisions.length === 0 && <span className="text-[12px] text-blue-800">Không có quyết định hàng loạt cho mục này</span>}

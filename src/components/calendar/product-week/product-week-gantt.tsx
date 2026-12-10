@@ -22,6 +22,8 @@ import {
 import { CHIP_BUTTON, FOCUS, PersonLabel, ProgressBar, StatusLozenge, dayTint } from "./product-week-ui";
 import { EventRows } from "./product-week-events";
 import type { EventLine } from "./product-week-model";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // 1 bảng duy nhất cho tuần của sản phẩm (owner 2026-10-27: không cần timeline + danh sách riêng): nhóm theo người làm →
 // mỗi việc 1 dòng (subtask lồng dưới việc cha): tên · % · trạng thái · hạn, rồi 7 ô ngày = lịch đã xếp cho ĐÚNG việc đó
@@ -49,7 +51,9 @@ export type OpenItem = (itemId: string) => void;
 export type CreateBlock = (task: ProductWeekTask, day: Ymd) => void;
 
 function CreateButton({ cell, line, onCreate, fill }: { cell: GanttCell; line: GanttLine; onCreate: CreateBlock; fill: boolean }) {
-  const label = `Tạo khối thời gian cho ${line.task.title} ngày ${formatDayMonth(cell.day)}`;
+  const locale = useAppLocale();
+  const t = useTranslations("components.calendar.productWeek.productWeekGantt");
+  const label = t("taoKhoiThoiGianCho", { title: line.task.title, value: formatDayMonth(cell.day, locale) });
   return (
     <button
       type="button"
@@ -77,26 +81,29 @@ function DayCellView({
   onOpenBlock: OpenBlock;
   onCreate?: CreateBlock;
 }) {
+  const locale = useAppLocale();
+  const tProductWeekModel = useTranslations("components.calendar.productWeek.productWeekModel");
+  const t = useTranslations("components.calendar.productWeek.productWeekGantt");
   const tone = taskTone(line.task);
   const empty = cell.blocks.length === 0 && !cell.deadline;
   return (
     <td className={`border-b border-l border-slate-100 p-1 align-top ${dayTint(cell.day, today)}`}>
       {empty ? (
-        onCreate ? <CreateButton cell={cell} line={line} onCreate={onCreate} fill /> : <span className="sr-only">Trống</span>
+        onCreate ? <CreateButton cell={cell} line={line} onCreate={onCreate} fill /> : <span className="sr-only">{t("trong")}</span>
       ) : (
         <div className="space-y-1">
           {cell.deadline && (
             <span
-              title={`Hạn chót ${formatDayMonth(cell.day)}`}
+              title={t("hanChot", { value: formatDayMonth(cell.day, locale) })}
               data-product-deadline={line.task.id}
               className={`inline-flex items-center gap-1 rounded border px-1 text-[11px] font-medium leading-[18px] ${FLAG_TONE[tone]}`}
             >
               <Flag size={10} aria-hidden />
-              Hạn
+              {t("han")}
             </span>
           )}
           {cell.blocks.map((chip) => {
-            const description = `${blockChipDescription(chip)}${chip.helper ? ` · ${chip.helper.name} làm` : ""}`;
+            const description = `${blockChipDescription(tProductWeekModel, chip)}${chip.helper ? t("lam", { name: chip.helper.name }) : ""}`;
             return (
               <button
                 type="button"
@@ -123,6 +130,8 @@ function DayCellView({
 }
 
 function TaskCell({ task, depth, onOpenItem, showProduct }: { task: ProductWeekTask; depth: 0 | 1; onOpenItem: OpenItem; showProduct: boolean }) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.calendar.productWeek.productWeekGantt");
   const itemId = taskItemId(task);
   const tone = taskTone(task);
   const label = `${task.key ? `${task.key} ` : ""}${task.title}`;
@@ -153,7 +162,7 @@ function TaskCell({ task, depth, onOpenItem, showProduct }: { task: ProductWeekT
             {task.kind === "item" && <RiskFlagBadge item={task} typeName={task.type?.name} className="h-4 w-4 self-center" />}
           </p>
           <div className="mt-1 flex items-center gap-1.5">
-            <ProgressBar value={task.progress} label={`Tiến độ ${label}`} tone={tone} className="h-1.5 flex-1" />
+            <ProgressBar value={task.progress} label={t("tienDo", { label })} tone={tone} className="h-1.5 flex-1" />
             <span className="w-8 text-right text-[11px] font-semibold tabular-nums text-slate-700">{task.progress}%</span>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]">
@@ -167,11 +176,11 @@ function TaskCell({ task, depth, onOpenItem, showProduct }: { task: ProductWeekT
             {task.deadline && (
               <span className={`inline-flex items-center gap-0.5 tabular-nums ${tone === "overdue" ? "font-semibold text-rose-700" : "text-slate-500"}`}>
                 {tone === "overdue" ? <AlertTriangle size={11} aria-hidden /> : <Flag size={10} aria-hidden />}
-                {formatDayMonth(task.deadline)}
-                {tone === "overdue" && <span className="sr-only"> (quá hạn)</span>}
+                {formatDayMonth(task.deadline, locale)}
+                {tone === "overdue" && <span className="sr-only"> {t("quaHan")}</span>}
               </span>
             )}
-            {task.weekMinutes > 0 && <span className="text-slate-500">· {formatHm(task.weekMinutes)} lịch</span>}
+            {task.weekMinutes > 0 && <span className="text-slate-500">{t("lich", { value: formatHm(task.weekMinutes) })}</span>}
           </div>
         </div>
       </div>
@@ -180,24 +189,25 @@ function TaskCell({ task, depth, onOpenItem, showProduct }: { task: ProductWeekT
 }
 
 function GroupHeader({ group, colSpan }: { group: GanttGroup; colSpan: number }) {
-  const name = group.person?.name ?? "Chưa giao";
+  const t = useTranslations("components.calendar.productWeek.productWeekGantt");
+  const name = group.person?.name ?? t("chuaGiao");
   return (
     <tr data-product-person={group.key}>
       <th scope="rowgroup" colSpan={colSpan} className="border-b border-slate-200 bg-slate-50/80 px-2 py-1.5 text-left font-normal">
         <div className="sticky left-2 inline-flex max-w-[calc(100vw-4rem)] flex-wrap items-center gap-x-3 gap-y-1">
           <PersonLabel person={group.person} />
           <span className="text-[11px] text-slate-500">
-            <span className="font-semibold tabular-nums text-slate-700">{group.taskCount}</span> việc
+            <span className="font-semibold tabular-nums text-slate-700">{group.taskCount}</span> {t("viec")}
             {group.avgProgress !== null && (
               <>
                 {" · TB "}
                 <span className="font-semibold tabular-nums text-slate-700">{group.avgProgress}%</span>
               </>
             )}
-            {group.scheduledMinutes > 0 && <> · {formatHm(group.scheduledMinutes)} lịch</>}
+            {group.scheduledMinutes > 0 && <> {t("lich", { value: formatHm(group.scheduledMinutes) })}</>}
           </span>
           {group.avgProgress !== null && (
-            <ProgressBar value={group.avgProgress} label={`Tiến độ trung bình của ${name}`} tone={group.avgProgress >= 100 ? "done" : "active"} className="h-1 w-24" />
+            <ProgressBar value={group.avgProgress} label={t("tienDoTrungBinhCua", { name })} tone={group.avgProgress >= 100 ? "done" : "active"} className="h-1 w-24" />
           )}
         </div>
       </th>
@@ -206,35 +216,37 @@ function GroupHeader({ group, colSpan }: { group: GanttGroup; colSpan: number })
 }
 
 function Legend({ hasEvents, canCreate }: { hasEvents: boolean; canCreate: boolean }) {
+  const tProductWeekModel = useTranslations("components.calendar.productWeek.productWeekModel");
+  const t = useTranslations("components.calendar.productWeek.productWeekGantt");
   const items: { tone: TaskTone; swatch: string }[] = [
     { tone: "active", swatch: "bg-blue-600" },
     { tone: "done", swatch: "bg-emerald-500" },
     { tone: "overdue", swatch: "bg-rose-500" },
   ];
   return (
-    <ul aria-label="Chú thích" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+    <ul aria-label={t("chuThich")} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
       {items.map(({ tone, swatch }) => (
         <li key={tone} className="inline-flex items-center gap-1">
           <span aria-hidden className={`h-2.5 w-2.5 rounded-sm ${swatch}`} />
-          {TONE_LABEL[tone]}
+          {TONE_LABEL(tProductWeekModel)[tone]}
         </li>
       ))}
       {hasEvents && (
         <li className="inline-flex items-center gap-1">
           <span aria-hidden className="h-2.5 w-2.5 rounded-sm bg-violet-500" />
-          Sự kiện
+          {t("suKien")}
         </li>
       )}
       <li className="inline-flex items-center gap-1">
-        <Check size={11} aria-hidden /> Ô ngày = giờ đã xếp lịch (bấm để xem)
+        <Check size={11} aria-hidden /> {t("oNgayGioDaXep")}
       </li>
       {canCreate && (
         <li className="inline-flex items-center gap-1">
-          <Plus size={11} aria-hidden /> Bấm chỗ trống trong ô để xếp lịch
+          <Plus size={11} aria-hidden /> {t("bamChoTrongTrongO")}
         </li>
       )}
       <li className="inline-flex items-center gap-1">
-        <Flag size={11} aria-hidden /> Hạn chót
+        <Flag size={11} aria-hidden /> {t("hanChot2")}
       </li>
     </ul>
   );
@@ -258,6 +270,8 @@ interface ProductWeekGanttProps {
 }
 
 export function ProductWeekGantt({ groups, events, days, today, productName, onOpenBlock, onOpenItem, onCreate, filteredName = null, showProduct = false }: ProductWeekGanttProps) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.calendar.productWeek.productWeekGantt");
   const taskCount = groups.reduce((sum, g) => sum + g.lines.length, 0);
   const eventCount = events.reduce((sum, line) => sum + line.cells.reduce((n, c) => n + c.blocks.length, 0), 0);
   const empty = groups.length === 0 && events.length === 0;
@@ -265,10 +279,10 @@ export function ProductWeekGantt({ groups, events, days, today, productName, onO
     <section aria-labelledby="product-week-gantt-heading" className="min-w-0 rounded-lg border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-slate-200 px-3 py-2">
         <h3 id="product-week-gantt-heading" className="text-[13px] font-semibold text-slate-800">
-          Việc trong tuần <span className="font-normal tabular-nums text-slate-500">({taskCount})</span>
+          {t("viecTrongTuan")} <span className="font-normal tabular-nums text-slate-500">({taskCount})</span>
           {eventCount > 0 && (
             <span className="font-normal text-slate-500">
-              {" "}· <span className="tabular-nums">{eventCount}</span> sự kiện
+              {" "}· <span className="tabular-nums">{eventCount}</span> {t("suKien2")}
             </span>
           )}
         </h3>
@@ -276,14 +290,13 @@ export function ProductWeekGantt({ groups, events, days, today, productName, onO
       </div>
       {empty ? (
         <p className="px-3 py-6 text-center text-[13px] text-slate-500">
-          {filteredName ? `${filteredName} không có việc hay sự kiện nào của sản phẩm này trong tuần.` : "Chưa có việc nào của sản phẩm này trong tuần."}
+          {filteredName ? t("khongCoViecHaySu", { filteredName }) : t("chuaCoViecNaoCua")}
         </p>
       ) : (
         <div className="relative overflow-x-auto overscroll-x-contain rounded-b-lg">
           <table className="w-full min-w-[1040px] table-fixed border-separate border-spacing-0 text-[12px]">
             <caption className="sr-only">
-              Việc và sự kiện của {productName} trong tuần: mỗi dòng là một việc (theo người làm) hoặc một sự kiện, các cột ngày là
-              lịch đã xếp và hạn chót — bấm giờ để xem sự kiện
+              {t("viecVaSuKienCua", { productName })}
             </caption>
             <colgroup>
               <col className="w-[300px]" />
@@ -294,10 +307,10 @@ export function ProductWeekGantt({ groups, events, days, today, productName, onO
             <thead>
               <tr>
                 <th scope="col" className="sticky left-0 z-20 border-b border-r border-slate-200 bg-white px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  Việc · tiến độ
+                  {t("viecTienDo")}
                 </th>
                 {days.map((d) => {
-                  const h = dayHeading(d);
+                  const h = dayHeading(d, locale);
                   const isToday = d === today;
                   return (
                     <th
@@ -308,7 +321,7 @@ export function ProductWeekGantt({ groups, events, days, today, productName, onO
                     >
                       <span className="text-[11px] font-semibold uppercase">{h.weekday}</span>{" "}
                       <span className={`tabular-nums ${isToday ? "font-semibold" : ""}`}>{h.date}</span>
-                      {isToday && <span className="ml-1 rounded bg-blue-600 px-1 text-[10px] font-semibold text-white">Hôm nay</span>}
+                      {isToday && <span className="ml-1 rounded bg-blue-600 px-1 text-[10px] font-semibold text-white">{t("homNay")}</span>}
                     </th>
                   );
                 })}

@@ -6,6 +6,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import type { Ymd } from "@/lib/calendar-time";
 import { ALL_PRODUCTS, type ProductWeekView } from "@/lib/product-week/types";
 import { withRiskFlagChange, type RiskFlagChange } from "@/lib/work-item-risk-model";
+import { useTranslations } from "next-intl";
 
 // Dữ liệu tab "Theo sản phẩm": tải theo (sản phẩm, tuần). Bản server đã render thì không tải lại lần đầu; chỉ lấy kết
 // quả của lần tải mới nhất (bấm ◀ ▶ nhanh không bị ghi đè bởi kết quả cũ). Chỉ đọc — không cập nhật lạc quan.
@@ -31,6 +32,7 @@ export function requestOfView(view: ProductWeekView, fallback: ProductWeekReques
 }
 
 export function useProductWeek({ chosenProductId, weekStart, initialView, initialError }: UseProductWeekOptions) {
+  const t = useTranslations("components.calendar.productWeek.useProductWeek");
   const [view, setView] = useState<ProductWeekView | null>(initialView);
   const [error, setError] = useState<string | null>(initialError);
   const [loading, setLoading] = useState(false);
@@ -53,11 +55,11 @@ export function useProductWeek({ chosenProductId, weekStart, initialView, initia
       setError(null);
     } catch (err) {
       if (seq !== seqRef.current) return;
-      setError(actionErrorMessage(err, "Không tải được công việc của sản phẩm"));
+      setError(actionErrorMessage(err, t("khongTaiDuocCongViec")));
     } finally {
       if (seq === seqRef.current) setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   // Đổi sản phẩm / tuần → tải (trừ khi đúng bản đang có).
   useEffect(() => {

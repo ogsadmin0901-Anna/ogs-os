@@ -10,12 +10,14 @@ import { loadFilterOptions, loadOverview, resolveFilters } from "@/lib/ceo/ceo-q
 import { CeoBreadcrumb, CeoFilterError, CeoHeader, CeoNoAccess } from "@/components/ceo/ceo-ui";
 import { CeoFilterBar } from "@/components/ceo/ceo-filter-bar";
 import { CeoCards } from "@/components/ceo/ceo-cards";
+import { getTranslations } from "next-intl/server";
 
 // Tổng quan CEO – tab Điều hành (OGS-36, spec 03.1) + tab Mục tiêu kinh doanh (?tab=goals — OGS-78, spec 03.2). Mục menu riêng theo quyền "Xem Tổng quan CEO" (trang chủ nhân viên giữ nguyên).
 // Kỳ + Team + Khách đọc từ URL. Máy chủ kiểm quyền TRƯỚC khi nạp gì; không có quyền → màn "Không có quyền", không có dữ liệu.
 // Đang tải: loading.tsx · Lỗi + Thử lại: error.tsx.
 
 export default async function CeoOverviewPage({ searchParams }: { searchParams: Promise<RawParams> }) {
+  const t = await getTranslations("app.dashboard.ceo.page");
   const { session, allowed } = await ceoPageAccess();
   // Cổng quyền chạy TRƯỚC khi đọc tab → gõ thẳng ?tab=goals mà không có quyền cũng chỉ thấy màn "Không có quyền" (OGS-78 AC4).
   if (!allowed) return <CeoNoAccess />;
@@ -48,8 +50,8 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <CeoBreadcrumb items={[{ label: "Tổng quan CEO" }]} />
-      <CeoHeader subtitle="Tình hình điều hành theo kỳ — số tự đếm từ dữ liệu có sẵn, chỉ gồm những gì bạn được xem." locale={locale} />
+      <CeoBreadcrumb items={[{ label: t("tongQuanCEO") }]} />
+      <CeoHeader subtitle={t("tinhHinhDieuHanhTheo")} locale={locale} />
       <CeoFilterBar
         key={`${q.from}|${q.to}`}
         from={q.from}
@@ -61,13 +63,13 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
         options={options}
       />
       {q.error || !overview ? (
-        <CeoFilterError message={q.error ?? "Kỳ không hợp lệ"} />
+        <CeoFilterError message={q.error ?? t("kyKhongHopLe")} />
       ) : (
         <>
           <CeoCards overview={overview} q={q} />
           {allZero && (
             <p className="rounded-lg bg-slate-50 px-4 py-3 text-[13px] text-slate-500">
-              Kỳ {periodLabel(q)} chưa có deal, dự án hay task nào cần chú ý với bộ lọc hiện tại.
+              {t("kyChuaCoDealDu", { value: periodLabel(q) })}
             </p>
           )}
         </>

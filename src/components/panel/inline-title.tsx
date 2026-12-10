@@ -4,6 +4,7 @@ import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import { toastActionError } from "@/lib/toast-helpers";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
+import { useTranslations } from "next-intl";
 
 const SAVE_TONE = {
   blue: "bg-blue-600 hover:bg-blue-700",
@@ -26,6 +27,7 @@ interface InlineTitleProps {
  * `onSave` ném lỗi khi thất bại (ActionError) → giữ chế độ sửa + toast lỗi.
  */
 export function InlineTitle({ title, onSave, textClassName = "text-[20px] font-bold leading-snug tracking-[-0.01em] text-slate-900", tone = "blue", readOnly = false }: InlineTitleProps) {
+  const t = useTranslations("components.panel.inlineTitle");
   const [saved, setSaved] = useState(title);
   const [syncedFrom, setSyncedFrom] = useState(title);
   const [editing, setEditing] = useState(false);
@@ -43,16 +45,16 @@ export function InlineTitle({ title, onSave, textClassName = "text-[20px] font-b
   async function submit(e?: FormEvent) {
     e?.preventDefault();
     if (saving) return;
-    if (!trimmed) { toast.error("Tiêu đề không được để trống"); return; }
+    if (!trimmed) { toast.error(t("tieuDeKhongDuocDe")); return; }
     if (!dirty) { setEditing(false); return; }
     setSaving(true);
     try {
       await onSave(trimmed);
       setSaved(trimmed);
       setEditing(false);
-      toast.success("Đã lưu tiêu đề");
+      toast.success(t("daLuuTieuDe"));
     } catch (err) {
-      toastActionError(err, "Không lưu được tiêu đề");
+      toastActionError(err, t("khongLuuDuocTieuDe"));
     } finally {
       setSaving(false);
     }
@@ -72,7 +74,7 @@ export function InlineTitle({ title, onSave, textClassName = "text-[20px] font-b
   if (!editing) {
     return (
       <h1 className={`min-w-0 ${textClassName}`}>
-        <button type="button" onClick={startEdit} title="Bấm để sửa tiêu đề"
+        <button type="button" onClick={startEdit} title={t("bamDeSuaTieuDe")}
           className="-mx-1 w-[calc(100%+0.5rem)] cursor-text rounded-md px-1 text-left transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300">
           {saved}
         </button>
@@ -83,14 +85,14 @@ export function InlineTitle({ title, onSave, textClassName = "text-[20px] font-b
   return (
     <form onSubmit={submit} className="min-w-0 flex-1">
       <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown}
-        maxLength={WORK_ITEM_TITLE_MAX} disabled={saving} aria-label="Tiêu đề"
+        maxLength={WORK_ITEM_TITLE_MAX} disabled={saving} aria-label={t("tieuDe")}
         className={`-mx-1 w-[calc(100%+0.5rem)] rounded-md border border-blue-400 bg-white px-1 ring-2 ring-blue-100 focus:outline-none disabled:opacity-60 ${textClassName}`} />
       <div className="mt-2 flex items-center gap-2">
         <button type="submit" disabled={saving || !trimmed || !dirty}
           className={`h-8 rounded-lg px-3 text-[12px] font-medium text-white transition-colors disabled:opacity-50 ${SAVE_TONE[tone]}`}>
-          {saving ? "Saving..." : "Save"}
+          {saving ? t("saving") : t("save")}
         </button>
-        <button type="button" onClick={cancel} disabled={saving} className="text-[12px] text-slate-500 hover:text-slate-700">Cancel</button>
+        <button type="button" onClick={cancel} disabled={saving} className="text-[12px] text-slate-500 hover:text-slate-700">{t("cancel")}</button>
       </div>
     </form>
   );

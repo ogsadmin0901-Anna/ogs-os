@@ -1,3 +1,4 @@
+import type { Translate } from "@/i18n/translate";
 // Khung app theo Mockup V3 (OGS-71): sidebar "Việc của tôi" + 01–09, banner tiêu đề trang, chip chọn space. THUẦN — dùng chung
 // server (layout tính link / quyền) + client (sidebar, banner); test: app-nav-model.test.ts.
 // Sidebar chính cố định thứ tự (menu theo profile — QMSDEV-14 — không áp dụng ở đây; các trang cũ nằm trong menu người dùng).
@@ -54,6 +55,15 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
 const BY_KEY = new Map(APP_NAV_ITEMS.map((i) => [i.key, i]));
 export function appNavItem(key: AppNavKey): AppNavItem {
   return BY_KEY.get(key)!;
+}
+
+/**
+ * Nhãn theo ngôn ngữ giao diện (OGS-73): `t` là translator namespace "common.nav" (khoá `label.<key>`, `group.<key>`,
+ * `page.<id>`). Không truyền → nhãn tiếng Việt gốc trong bảng trên (test, server không có ngôn ngữ).
+ */
+export function localizedNavItem<T extends Pick<AppNavItem, "key" | "label" | "group">>(item: T, t?: Translate): T {
+  if (!t) return item;
+  return { ...item, label: t(`label.${item.key}`), group: t(`group.${item.key}`) };
 }
 
 /** Tên hiển thị cho người dùng: chỉ chữ ("Khách hàng & CRM"). Số mục (num) chỉ dùng nội bộ, không hiện (OGS-88). */
@@ -171,24 +181,24 @@ export function activeAppNavKey(pathname: string, search: string, spaces: readon
 // ---------- Banner ----------
 
 /** Trang ngoài 01–09 (mở từ menu người dùng): tiêu đề banner theo đường dẫn — khớp dài nhất. */
-const OTHER_PAGE_TITLES: readonly (readonly [string, string])[] = [
-  ["/calendar", "Calendar / Tuần làm việc"],
-  ["/goals", "Goals"],
-  ["/workflow", "Workflow"],
-  ["/quality", "Quality"],
-  ["/agents", "Agent Control"],
-  ["/users/agents", "Agent AI"],
-  ["/users", "Users"],
-  ["/roles", "Roles"],
-  ["/activity", "Activity"],
-  ["/products", "Product line"],
-  ["/notifications", "Thông báo"],
-  ["/settings", "Cài đặt"],
-  ["/spaces", "Spaces"],
-  ["/profile", "Hồ sơ cá nhân"],
-  ["/bugs", "Bugs"],
-  ["/test-cases", "Test Cases"],
-  ["/feedback", "Phản hồi"],
+const OTHER_PAGE_TITLES: readonly (readonly [path: string, title: string, id: string])[] = [
+  ["/calendar", "Calendar / Tuần làm việc", "calendar"],
+  ["/goals", "Goals", "goals"],
+  ["/workflow", "Workflow", "workflow"],
+  ["/quality", "Quality", "quality"],
+  ["/agents", "Agent Control", "agents"],
+  ["/users/agents", "Agent AI", "usersAgents"],
+  ["/users", "Users", "users"],
+  ["/roles", "Roles", "roles"],
+  ["/activity", "Activity", "activity"],
+  ["/products", "Product line", "products"],
+  ["/notifications", "Thông báo", "notifications"],
+  ["/settings", "Cài đặt", "settings"],
+  ["/spaces", "Spaces", "spaces"],
+  ["/profile", "Hồ sơ cá nhân", "profile"],
+  ["/bugs", "Bugs", "bugs"],
+  ["/test-cases", "Test Cases", "testCases"],
+  ["/feedback", "Phản hồi", "feedback"],
 ];
 
 export interface BannerInfo {
@@ -199,16 +209,22 @@ export interface BannerInfo {
   key: AppNavKey | null;
 }
 
-export function bannerFor(pathname: string, search: string, spaces: readonly ShellSpace[], appName: string): BannerInfo {
+export function bannerFor(
+  pathname: string,
+  search: string,
+  spaces: readonly ShellSpace[],
+  appName: string,
+  t?: Translate,
+): BannerInfo {
   const key = activeAppNavKey(pathname, search, spaces);
   if (key) {
-    const item = appNavItem(key);
+    const item = localizedNavItem(appNavItem(key), t);
     return { key, eyebrow: `${appName} / ${item.group}`, title: appNavTitle(item) };
   }
-  let best: readonly [string, string] | null = null;
+  let best: (typeof OTHER_PAGE_TITLES)[number] | null = null;
   for (const entry of OTHER_PAGE_TITLES) {
     if (startsWith(pathname, entry[0]) && (!best || entry[0].length > best[0].length)) best = entry;
   }
-  const title = best?.[1] ?? appName;
+  const title = best ? (t ? t(`page.${best[2]}`) : best[1]) : appName;
   return { key: null, eyebrow: `${appName} / ${title}`, title };
 }

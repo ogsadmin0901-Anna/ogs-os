@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { getWorkItemAgentStartAt, setWorkItemAgentStartAt } from "@/actions/work-item-agent-start";
 import { FieldRow } from "@/components/panel/panel-kit";
-import { AGENT_START_LABEL, isWaitingForStart } from "@/lib/agent/agent-start-model";
+import { isWaitingForStart } from "@/lib/agent/agent-start-model";
 import { toastActionError } from "@/lib/toast-helpers";
+import { useTranslations } from "next-intl";
 
 // Ô "Agent bắt đầu từ" trong Details của panel việc (lib/agent/agent-start-model.ts): chọn ngày + giờ (giờ máy người dùng), lưu khi rời ô;
 // ✕ = bỏ hẹn (agent làm ngay). Còn ở tương lai → dòng nhắc agent đang chờ. Không sửa được việc → panel bọc <fieldset disabled>.
@@ -30,6 +31,8 @@ interface WorkItemAgentStartRowProps {
 }
 
 export function WorkItemAgentStartRow({ workItemId }: WorkItemAgentStartRowProps) {
+  const tlLibText = useTranslations("common.libText");
+  const t = useTranslations("components.spaces.workItemAgentStartRow");
   const [saved, setSaved] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -65,7 +68,7 @@ export function WorkItemAgentStartRow({ workItemId }: WorkItemAgentStartRowProps
       setDraft(toLocalInput(agentStartAt));
     } catch (err) {
       setDraft(toLocalInput(saved));
-      toastActionError(err, "Không lưu được giờ agent bắt đầu");
+      toastActionError(err, t("khongLuuDuocGioAgent"));
     } finally {
       setPending(false);
     }
@@ -73,7 +76,7 @@ export function WorkItemAgentStartRow({ workItemId }: WorkItemAgentStartRowProps
 
   const waiting = saved !== null && isWaitingForStart(new Date(saved), new Date());
   return (
-    <FieldRow label={AGENT_START_LABEL}>
+    <FieldRow label={tlLibText("AGENT_START_LABEL")}>
       <div className="flex items-center gap-1">
         <input
           type="datetime-local"
@@ -81,7 +84,7 @@ export function WorkItemAgentStartRow({ workItemId }: WorkItemAgentStartRowProps
           disabled={pending}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={() => void save(draft)}
-          aria-label={AGENT_START_LABEL}
+          aria-label={tlLibText("AGENT_START_LABEL")}
           className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 text-[13px] text-slate-700 transition-colors hover:border-slate-300 focus-visible:border-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 disabled:opacity-60"
         />
         {saved && (
@@ -89,8 +92,8 @@ export function WorkItemAgentStartRow({ workItemId }: WorkItemAgentStartRowProps
             type="button"
             onClick={() => void save("")}
             disabled={pending}
-            title="Bỏ hẹn giờ — agent làm ngay"
-            aria-label="Bỏ hẹn giờ agent bắt đầu"
+            title={t("boHenGioAgentLam")}
+            aria-label={t("boHenGioAgentBat")}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 disabled:opacity-50"
           >
             <X size={14} aria-hidden />
@@ -98,9 +101,9 @@ export function WorkItemAgentStartRow({ workItemId }: WorkItemAgentStartRowProps
         )}
       </div>
       {waiting ? (
-        <p className="mt-1 text-[11px] text-amber-700">Agent chờ tới giờ này mới làm việc này</p>
+        <p className="mt-1 text-[11px] text-amber-700">{t("agentChoToiGioNay")}</p>
       ) : (
-        !saved && <p className="mt-1 text-[11px] text-slate-400">Để trống = agent làm ngay</p>
+        !saved && <p className="mt-1 text-[11px] text-slate-400">{t("deTrongAgentLamNgay")}</p>
       )}
     </FieldRow>
   );

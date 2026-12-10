@@ -15,6 +15,9 @@ import { AgentQuestionCard, type AgentQuestionData } from "@/components/agent-qu
 import { useRealtimeEvents } from "@/hooks/use-realtime-events";
 import { COMMENTS_LIVE_REFRESH_MS, sameComments } from "@/lib/comments-live";
 import { orderReportParts } from "@/lib/comment-order";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 interface Comment {
   id: string;
@@ -38,17 +41,17 @@ export interface CommentsSectionTexts {
   actionFailed: string;
 }
 
-const DEFAULT_TEXTS: CommentsSectionTexts = {
-  heading: "Comments",
-  placeholder: "Add a comment...",
-  submit: "Save",
-  submitting: "Posting...",
-  cancel: "Cancel",
-  empty: "No comments yet",
-  remove: "Delete",
-  loadFailed: "Failed to load comments",
-  actionFailed: "Failed",
-};
+const DEFAULT_TEXTS = (tr: Translate): CommentsSectionTexts => ({
+  heading: tr("comments"),
+  placeholder: tr("addAComment"),
+  submit: tr("luu"),
+  submitting: tr("dangGui"),
+  cancel: tr("huy"),
+  empty: tr("noCommentsYet"),
+  remove: tr("xoa"),
+  loadFailed: tr("khongTaiDuocBinhLuan"),
+  actionFailed: tr("thatBai"),
+});
 
 interface Props {
   bugId?: string;
@@ -65,8 +68,10 @@ interface Props {
 }
 
 export function CommentsSection({ bugId, testCaseId, workItemId, subtaskId, dealId, goalId, customerId, currentUserId, uploadTarget, texts }: Props) {
+  const locale = useAppLocale();
+  const tr = useTranslations("components.commentsSection");
   const router = useRouter();
-  const t = { ...DEFAULT_TEXTS, ...texts };
+  const t = { ...DEFAULT_TEXTS(tr), ...texts };
   const loadFailed = t.loadFailed;
   const [comments, setComments] = useState<Comment[]>([]);
   // Quyền của người xem (server tính theo vai trò space): ẩn ô nhập / nút xoá bình luận người khác. Server vẫn kiểm lại.
@@ -203,7 +208,7 @@ export function CommentsSection({ bugId, testCaseId, workItemId, subtaskId, deal
                   <UserAvatar name={comment.author.name} avatarUrl={comment.author.avatarUrl} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-500 text-[10px] font-bold text-white" />
                   <span className="min-w-0 truncate text-[12px] font-semibold text-slate-800 hover:underline">{comment.author.name}</span>
                 </UserCardTrigger>
-                <span className="shrink-0 text-[12px] text-slate-500">{formatDate(comment.createdAt)}</span>
+                <span className="shrink-0 text-[12px] text-slate-500">{formatDate(comment.createdAt, locale)}</span>
                 {(comment.author.id === (currentUserId ?? access.viewerId) || access.canModerate) && (
                   <button onClick={() => handleDelete(comment.id)}
                     className="ml-auto shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-[12px] text-slate-500 hover:text-red-600 transition-all">

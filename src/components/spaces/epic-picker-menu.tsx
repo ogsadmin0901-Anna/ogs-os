@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 
 interface EpicOption {
   id: string;
@@ -26,6 +27,7 @@ interface EpicPickerMenuProps {
  * Enter = chọn kết quả đầu; Escape = đóng (qua onClose).
  */
 export function EpicPickerMenu({ epics, currentId, includeNoEpic = false, onPick, onClose }: EpicPickerMenuProps) {
+  const t = useTranslations("components.spaces.epicPickerMenu");
   const [search, setSearch] = useState("");
   const q = search.trim().toLowerCase();
   const filtered = q ? epics.filter((e) => e.title.toLowerCase().includes(q)) : epics;
@@ -42,8 +44,8 @@ export function EpicPickerMenu({ epics, currentId, includeNoEpic = false, onPick
             if (e.key === "Enter" && filtered.length > 0) { e.preventDefault(); onPick(filtered[0].id); }
             else if (e.key === "Escape") { e.preventDefault(); onClose?.(); }
           }}
-          placeholder="Tìm epic…"
-          aria-label="Tìm epic"
+          placeholder={t("timEpic")}
+          aria-label={t("timEpic2")}
           className="w-full rounded-md bg-slate-50 px-2 py-1 text-[11px] text-slate-700 outline-none placeholder:text-slate-400 focus:bg-slate-100"
         />
       </div>
@@ -56,11 +58,11 @@ export function EpicPickerMenu({ epics, currentId, includeNoEpic = false, onPick
             onClick={(e) => { e.stopPropagation(); onPick(null); }}
             className={`flex w-full items-center gap-2 px-3 py-1.5 text-[11px] ${!currentId ? "bg-blue-50 text-blue-700 font-semibold" : "text-slate-500 hover:bg-slate-50"}`}
           >
-            No Epic
+            {t("noEpic")}
           </button>
         )}
         {filtered.length === 0 ? (
-          <div className="px-3 py-3 text-center text-[11px] text-slate-400">Không tìm thấy epic</div>
+          <div className="px-3 py-3 text-center text-[11px] text-slate-400">{t("khongTimThayEpic")}</div>
         ) : (
           filtered.map((ep) => (
             <button

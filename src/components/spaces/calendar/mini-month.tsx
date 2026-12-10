@@ -6,6 +6,7 @@ import { addDays, calendarWeekStart, type Ymd } from "@/lib/calendar-time";
 import { addMonths, formatLongDate, formatMonthTitle, inRange, isSameMonth, monthGridDays, monthStart, type DayRange } from "@/lib/calendar-month";
 import { WEEKDAY_HEADERS_MON_FIRST } from "./calendar-constants";
 import { formatSprintRange, type CalendarSprint } from "./calendar-sprints";
+import { useTranslations } from "next-intl";
 
 // Lịch tháng nhỏ trong popup chọn tuần (calendar-month-picker): ‹ › đổi tháng, hôm nay = tròn xanh đặc, ngày đang xem =
 // tròn xanh nhạt, tuần đang xem tô nền xanh, khoảng ngày của sprint tô nền tím nhạt, ngày có khối = chấm nhỏ.
@@ -55,6 +56,7 @@ function bandClass(day: Ymd, column: number, week: DayRange, sprint: DayRange | 
 }
 
 export function MiniMonth({ date, today, highlight, sprint, busyDays, onPick }: MiniMonthProps) {
+  const t = useTranslations("components.spaces.calendar.miniMonth");
   const [month, setMonth] = useState(() => monthStart(date));
   const [syncedDate, setSyncedDate] = useState(date);
   const [focusDay, setFocusDay] = useState(date);
@@ -90,13 +92,13 @@ export function MiniMonth({ date, today, highlight, sprint, busyDays, onPick }: 
   };
 
   return (
-    <section aria-label="Lịch tháng nhỏ" className="select-none">
+    <section aria-label={t("lichThangNho")} className="select-none">
       <div className="flex items-center gap-1 pl-1.5">
         <p className="flex-1 text-[13px] font-semibold text-slate-800">{formatMonthTitle(month)}</p>
-        <button type="button" onClick={() => setMonth(addMonths(month, -1))} aria-label="Lịch nhỏ: tháng trước" className={NAV_BTN}>
+        <button type="button" onClick={() => setMonth(addMonths(month, -1))} aria-label={t("lichNhoThangTruoc")} className={NAV_BTN}>
           <ChevronLeft size={16} aria-hidden />
         </button>
-        <button type="button" onClick={() => setMonth(addMonths(month, 1))} aria-label="Lịch nhỏ: tháng sau" className={NAV_BTN}>
+        <button type="button" onClick={() => setMonth(addMonths(month, 1))} aria-label={t("lichNhoThangSau")} className={NAV_BTN}>
           <ChevronRight size={16} aria-hidden />
         </button>
       </div>

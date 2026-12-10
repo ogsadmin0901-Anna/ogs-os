@@ -15,6 +15,7 @@ import { EMPTY_QUICK_CREATE_EXTRA, quickCreateExtraBlocked, quickCreateExtraInpu
 import { NO_VALUE, PersonSelect } from "../project-fields";
 import { FOCUS, INPUT, SECONDARY_BUTTON, SUBMIT_BUTTON } from "../project-ui";
 import { useProjectAction } from "../use-project-action";
+import { useTranslations } from "next-intl";
 
 // Dòng "Thêm việc" cuối mỗi epic: tên, loại, người làm, hạn (+ mục "Thêm thông tin" như hộp Tạo nhanh — OGS-84) → việc mới là con của epic này, gắn sản phẩm của dự án. Dùng ở trang
 // dự án và ở dòng dự án đang mở trên danh sách Projects (TaskEditedContext → nạp lại việc của dòng).
@@ -23,6 +24,7 @@ import { useProjectAction } from "../use-project-action";
 export type QuickAddSource = Pick<ProjectDetail, "id" | "taskTypes" | "members">;
 
 export function TaskQuickAdd({ detail, group }: { detail: QuickAddSource; group: ProjectEpicGroup }) {
+  const tr = useTranslations("components.projects.plan.taskQuickAdd");
   const types = detail.taskTypes;
   const onAdded = useContext(TaskEditedContext);
   const titleRef = useRef<HTMLInputElement>(null);
@@ -48,7 +50,7 @@ export function TaskQuickAdd({ detail, group }: { detail: QuickAddSource; group:
         )}
       >
         <Plus size={14} aria-hidden />
-        Thêm việc
+        {tr("themViec")}
       </button>
     );
   }
@@ -68,7 +70,7 @@ export function TaskQuickAdd({ detail, group }: { detail: QuickAddSource; group:
           // Dòng đã có ô Hạn riêng → mục Thêm thông tin ẩn ô Hạn.
           ...quickCreateExtraInput(extra, { withDeadline: false }),
         }),
-      { ok: "Đã thêm việc", fail: "Không thêm được việc" },
+      { ok: tr("daThemViec"), fail: tr("khongThemDuocViec") },
     );
     if (ok) {
       onAdded();
@@ -82,7 +84,7 @@ export function TaskQuickAdd({ detail, group }: { detail: QuickAddSource; group:
   return (
     <form
       data-task-add
-      aria-label={`Thêm việc vào epic ${group.label}`}
+      aria-label={tr("themViecVaoEpic", { label: group.label })}
       className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5"
       onSubmit={(e) => {
         e.preventDefault();
@@ -98,18 +100,18 @@ export function TaskQuickAdd({ detail, group }: { detail: QuickAddSource; group:
       <input
         ref={titleRef}
         autoFocus
-        aria-label="Tên việc"
+        aria-label={tr("tenViec")}
         maxLength={WORK_ITEM_TITLE_MAX}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        placeholder="Tên việc, VD: Đặt in banner sân khấu"
+        placeholder={tr("tenViecVDDatIn")}
         className={cn(INPUT, "basis-full sm:min-w-[220px] sm:flex-1 sm:basis-auto")}
       />
       {types.length > 1 && (
         <div className="w-[calc(50%-4px)] sm:w-36">
           <CustomSelect
             size="sm"
-            aria-label="Loại việc"
+            aria-label={tr("loaiViec")}
             value={typeId}
             onChange={setTypeId}
             options={types.map((t) => ({ value: t.id, label: t.name, leading: <WorkItemTypeIcon type={t} size={14} /> }))}
@@ -117,21 +119,21 @@ export function TaskQuickAdd({ detail, group }: { detail: QuickAddSource; group:
         </div>
       )}
       <div className="w-[calc(50%-4px)] sm:w-44">
-        <PersonSelect aria-label="Người làm" members={detail.members} value={assigneeId} onChange={setAssigneeId} />
+        <PersonSelect aria-label={tr("nguoiLam")} members={detail.members} value={assigneeId} onChange={setAssigneeId} />
       </div>
       <input
         type="date"
-        aria-label="Hạn chót"
+        aria-label={tr("hanChot")}
         value={deadline}
         onChange={(e) => setDeadline(e.target.value)}
         className={cn(INPUT, "w-[calc(50%-4px)] tabular-nums sm:w-36")}
       />
       <div className="ml-auto flex gap-2">
         <button type="button" onClick={() => setOpen(false)} disabled={busy} className={cn(SECONDARY_BUTTON, "h-8 px-3")}>
-          Huỷ
+          {tr("huy")}
         </button>
         <button type="submit" disabled={busy || !title.trim() || blocked} className={cn(SUBMIT_BUTTON, "h-8 px-3.5")}>
-          {busy ? "Đang thêm…" : "Thêm"}
+          {busy ? tr("dangThem") : tr("them")}
         </button>
       </div>
       <QuickCreateExtraSection className="basis-full" value={extra} onChange={setExtra} members={detail.members} disabled={busy} hideDeadline />

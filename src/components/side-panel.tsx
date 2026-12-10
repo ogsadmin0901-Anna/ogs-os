@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore }
 import { createPortal } from "react-dom";
 import { ArrowLeft } from "lucide-react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { useTranslations } from "next-intl";
 import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
 import { DETAIL_SLOT_ID, clampPanelWidth, parsePanelWidth } from "@/lib/app-shell/shell-ux-model";
 
@@ -37,6 +38,7 @@ function subscribeWidth(cb: () => void) {
 }
 
 export function SidePanel({ open, onClose, title, headerExtra, children, width = "w-full sm:w-[45vw] sm:min-w-[480px]", maxWidth = "max-w-[90vw]", dockKey }: SidePanelProps) {
+  const t = useTranslations("components.sidePanel");
   const wide = useMediaQuery("(min-width: 1024px)", false);
   // Panel chỉ vẽ ở trình duyệt (portal) → đọc chỗ gắn ngay lúc vẽ, không nháy bản phủ trang trước khi gắn.
   const slot = open && dockKey && wide && typeof document !== "undefined" ? document.getElementById(DETAIL_SLOT_ID) : null;
@@ -95,12 +97,12 @@ export function SidePanel({ open, onClose, title, headerExtra, children, width =
         className="-ml-1 flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-[15px] font-medium text-slate-700 hover:bg-slate-100 sm:hidden"
       >
         <ArrowLeft size={18} aria-hidden />
-        Quay lại
+        {t("quayLai")}
       </button>
       <div id={titleId} className="min-w-0 flex-1 truncate text-[14px] font-semibold text-slate-800">{title}</div>
       <div className="flex items-center gap-2">
         {headerExtra}
-        <button onClick={onClose} className="hidden h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 sm:flex" title="Đóng (Esc)" aria-label="Đóng (Esc)">
+        <button onClick={onClose} className="hidden h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 sm:flex" title={t("closeEsc")} aria-label={t("closeEsc")}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
         </button>
       </div>
@@ -143,6 +145,7 @@ export function SidePanel({ open, onClose, title, headerExtra, children, width =
 
 /** Panel gắn bên phải (máy tính): độ rộng kéo được ở mép trái, nhớ trên máy; dùng bàn phím ← → trên tay nắm để đổi. */
 function DockedPanel({ dockKey, titleId, header, children }: { dockKey: string; titleId: string; header: React.ReactNode; children: React.ReactNode }) {
+  const t = useTranslations("components.sidePanel");
   const ref = useRef<HTMLElement>(null);
   const stored = useSyncExternalStore(
     subscribeWidth,
@@ -214,7 +217,7 @@ function DockedPanel({ dockKey, titleId, header, children }: { dockKey: string; 
       <div
         role="separator"
         aria-orientation="vertical"
-        aria-label="Kéo để đổi độ rộng panel"
+        aria-label={t("keoDeDoiDoRong")}
         aria-valuenow={width}
         tabIndex={0}
         onPointerDown={onPointerDown}

@@ -14,15 +14,23 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { formatVnd, formatYmd } from "@/lib/finance/finance-format";
 import { formatLogValue, formatRoas, formatVnDateTime, logFieldLabel } from "@/lib/commerce/ads-model";
 import type { AdsCsvError } from "@/lib/commerce/ads-csv";
-import { ct, isCommerceMsgKey } from "@/lib/commerce/commerce-i18n";
+import { isCommerceMsgKey, type CommerceLocale, type CommerceMsgKey } from "@/lib/commerce/commerce-i18n";
+import { useCommerceT } from "@/components/commerce/commerce-locale";
 import type { AdsCampaignRow, AdsFormOptions, AdsMetricRow, ChangeLogRow } from "@/lib/commerce/commerce-types";
 
 // Chi tiết chiến dịch Media Ads (OGS-81 mục 7): thông tin + nút Sửa, ngân sách & hiệu quả (tự tính), số liệu theo ngày (nhập tay / Tải
 // CSV), Log thay đổi. Doanh thu quy gán + đơn sau hoàn / huỷ ghi chú "Theo số nhập, chưa đối soát". Nút ghi chỉ khi có commerce.manage.
 
-const money = (n: number | null) => <span className="tabular-nums">{n === null ? "—" : formatVnd(n)}</span>;
-const count = (n: number | null) => <span className="tabular-nums">{n === null ? "—" : n.toLocaleString("vi-VN")}</span>;
-const Unreconciled = () => <span className="text-[10px] italic text-amber-700">{ct("detail.unreconciled")}</span>;
+type Ct = (key: CommerceMsgKey, vars?: Readonly<Record<string, string | number>>) => string;
+
+const money = (n: number | null, locale: CommerceLocale) => <span className="tabular-nums">{n === null ? "—" : formatVnd(n, locale)}</span>;
+const count = (n: number | null, locale: CommerceLocale) => (
+  <span className="tabular-nums">{n === null ? "—" : n.toLocaleString(locale === "en" ? "en-US" : "vi-VN")}</span>
+);
+function Unreconciled() {
+  const { t: ct } = useCommerceT();
+  return <span className="text-[10px] italic text-amber-700">{ct("detail.unreconciled")}</span>;
+}
 
 export function AdsCampaignDetailView({
   campaign,
@@ -37,18 +45,19 @@ export function AdsCampaignDetailView({
   canManage: boolean;
   formOptions: AdsFormOptions | null;
 }) {
+  const { t: ct, locale } = useCommerceT();
   const f = campaign.facts;
   const [editing, setEditing] = useState(false);
   const [metricDialog, setMetricDialog] = useState<{ row: AdsMetricRow | null } | null>(null);
   const [csvErrors, setCsvErrors] = useState<AdsCsvError[] | null>(null);
 
   const metricColumns: OsColumn<AdsMetricRow>[] = [
-    { key: "date", header: ct("field.date"), mobile: "title", cell: (m) => formatYmd(m.date) },
-    { key: "spend", header: ct("field.spendVnd"), className: "text-right", cell: (m) => money(m.spendVnd) },
-    { key: "revenue", header: ct("field.attributedRevenueVnd"), className: "text-right", cell: (m) => money(m.attributedRevenueVnd) },
-    { key: "orders", header: ct("field.ordersSuccess"), className: "text-right", cell: (m) => count(m.ordersSuccess) },
-    { key: "net", header: ct("field.ordersNetAfterReturn"), className: "text-right", cell: (m) => count(m.ordersNetAfterReturn) },
-    { key: "source", header: ct("field.source"), cell: (m) => sourceLabel(m.source) },
+    { key: "date", header: ct("field.date"), mobile: "title", cell: (m) => formatYmd(m.date, locale) },
+    { key: "spend", header: ct("field.spendVnd"), className: "text-right", cell: (m) => money(m.spendVnd, locale) },
+    { key: "revenue", header: ct("field.attributedRevenueVnd"), className: "text-right", cell: (m) => money(m.attributedRevenueVnd, locale) },
+    { key: "orders", header: ct("field.ordersSuccess"), className: "text-right", cell: (m) => count(m.ordersSuccess, locale) },
+    { key: "net", header: ct("field.ordersNetAfterReturn"), className: "text-right", cell: (m) => count(m.ordersNetAfterReturn, locale) },
+    { key: "source", header: ct("field.source"), cell: (m) => sourceLabel(ct, m.source) },
     { key: "by", header: ct("detail.updatedBy"), cell: (m) => m.updatedBy ?? "—" },
     ...(canManage
       ? [
@@ -107,10 +116,10 @@ export function AdsCampaignDetailView({
             },
             { label: ct("field.picUserId"), value: campaign.pic?.name },
             { label: ct("field.objective"), value: campaign.objective },
-            { label: `${ct("field.startDate")} → ${ct("field.endDate")}`, value: `${formatYmd(campaign.startDate)} → ${formatYmd(campaign.endDate)}` },
+            { label: `${ct("field.startDate")} → ${ct("field.endDate")}`, value: `${formatYmd(campaign.startDate, locale)} → ${formatYmd(campaign.endDate, locale)}` },
             { label: ct("field.changeApproverId"), value: campaign.changeApprover?.name },
-            { label: ct("field.cpaThresholdVnd"), value: campaign.cpaThresholdVnd === null ? null : formatVnd(campaign.cpaThresholdVnd) },
-            { label: ct("field.roasThreshold"), value: campaign.roasThreshold === null ? null : formatRoas(campaign.roasThreshold) },
+            { label: ct("field.cpaThresholdVnd"), value: campaign.cpaThresholdVnd === null ? null : formatVnd(campaign.cpaThresholdVnd, locale) },
+            { label: ct("field.roasThreshold"), value: campaign.roasThreshold === null ? null : formatRoas(campaign.roasThreshold, locale) },
             { label: ct("field.skuText"), value: campaign.skuText },
             { label: ct("field.brief"), value: campaign.brief ? <BriefText text={campaign.brief} /> : null },
           ]}
@@ -119,16 +128,16 @@ export function AdsCampaignDetailView({
 
       <SectionCard title={ct("detail.summary")}>
         <KpiGrid>
-          <KpiCard label={ct("ads.col.budget")} value={formatVnd(f.budget)} />
-          <KpiCard label={ct("ads.col.spent")} value={formatVnd(f.spent)} danger={f.overBudget} hint={f.overBudget ? ct("ads.flag.overBudget") : undefined} />
+          <KpiCard label={ct("ads.col.budget")} value={formatVnd(f.budget, locale)} />
+          <KpiCard label={ct("ads.col.spent")} value={formatVnd(f.spent, locale)} danger={f.overBudget} hint={f.overBudget ? ct("ads.flag.overBudget") : undefined} />
           <KpiCard label={ct("ads.col.variance")} value={<VarianceCell value={f.variance} />} danger={f.variance < 0} />
         </KpiGrid>
         <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-[12px] sm:grid-cols-3 lg:grid-cols-5">
-          <Stat label={ct("ads.col.cpa")} value={money(f.cpa)} warn={f.cpaWarn} />
-          <Stat label={ct("ads.col.roas")} value={formatRoas(f.roas)} warn={f.roasWarn} />
-          <Stat label={ct("field.attributedRevenueVnd")} value={money(f.revenue)} note={<Unreconciled />} />
-          <Stat label={ct("field.ordersSuccess")} value={count(f.orders)} />
-          <Stat label={ct("field.ordersNetAfterReturn")} value={count(f.ordersNet)} note={<Unreconciled />} />
+          <Stat label={ct("ads.col.cpa")} value={money(f.cpa, locale)} warn={f.cpaWarn} />
+          <Stat label={ct("ads.col.roas")} value={formatRoas(f.roas, locale)} warn={f.roasWarn} />
+          <Stat label={ct("field.attributedRevenueVnd")} value={money(f.revenue, locale)} note={<Unreconciled />} />
+          <Stat label={ct("field.ordersSuccess")} value={count(f.orders, locale)} />
+          <Stat label={ct("field.ordersNetAfterReturn")} value={count(f.ordersNet, locale)} note={<Unreconciled />} />
         </dl>
       </SectionCard>
 
@@ -167,7 +176,7 @@ export function AdsCampaignDetailView({
   );
 }
 
-function sourceLabel(source: string): string {
+function sourceLabel(ct: Ct, source: string): string {
   const key = `detail.source.${source}`;
   return isCommerceMsgKey(key) ? ct(key) : source;
 }
@@ -196,6 +205,7 @@ function BriefText({ text }: { text: string }) {
 // ---------- Số liệu ----------
 
 function MetricDialog({ campaignId, initial, existing, onClose }: { campaignId: string; initial: AdsMetricRow | null; existing: AdsMetricRow[]; onClose: () => void }) {
+  const { t: ct, locale } = useCommerceT();
   const { run, busy } = useFinanceAction();
   const [date, setDate] = useState(initial?.date ?? "");
   const [spend, setSpend] = useState<number | null>(initial?.spendVnd ?? null);
@@ -226,7 +236,7 @@ function MetricDialog({ campaignId, initial, existing, onClose }: { campaignId: 
         {initial ? (
           <div className="min-w-0">
             <p className="mb-1 text-[11px] font-medium text-slate-500">{ct("field.date")}</p>
-            <p className="flex h-8 items-center text-[12px] font-semibold text-slate-800">{formatYmd(initial.date)}</p>
+            <p className="flex h-8 items-center text-[12px] font-semibold text-slate-800">{formatYmd(initial.date, locale)}</p>
           </div>
         ) : (
           <TextField label={`${ct("field.date")} *`} type="date" value={date} onChange={setDate} />
@@ -245,6 +255,7 @@ function MetricDialog({ campaignId, initial, existing, onClose }: { campaignId: 
 }
 
 function CsvUploadButton({ campaignId, onErrors }: { campaignId: string; onErrors: (errors: AdsCsvError[] | null) => void }) {
+  const { t: ct } = useCommerceT();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -281,6 +292,7 @@ function CsvUploadButton({ campaignId, onErrors }: { campaignId: string; onError
 }
 
 function CsvErrorPanel({ errors, onClose }: { errors: AdsCsvError[]; onClose: () => void }) {
+  const { t: ct } = useCommerceT();
   const lineErrors = errors.filter((e) => e.line > 0);
   return (
     <div role="alert" className="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">
@@ -303,15 +315,16 @@ function CsvErrorPanel({ errors, onClose }: { errors: AdsCsvError[]; onClose: ()
 // ---------- Log ----------
 
 function ChangeLogList({ logs }: { logs: ChangeLogRow[] }) {
+  const { t: ct, locale } = useCommerceT();
   if (logs.length === 0) return <p className="py-4 text-center text-[12px] text-slate-500">{ct("detail.logEmpty")}</p>;
   return (
     <ol className="divide-y divide-[#EEF2EF] text-[12px]">
       {logs.map((l) => {
         const actionKey = `log.action.${l.action}`;
-        const what = l.metricDate ? `${ct("log.metricOf", { date: formatYmd(l.metricDate) })} · ` : "";
+        const what = l.metricDate ? `${ct("log.metricOf", { date: formatYmd(l.metricDate, locale) })} · ` : "";
         return (
           <li key={l.id} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:items-baseline sm:gap-3">
-            <span className="shrink-0 tabular-nums text-slate-500 sm:w-32">{formatVnDateTime(l.createdAt)}</span>
+            <span className="shrink-0 tabular-nums text-slate-500 sm:w-32">{formatVnDateTime(l.createdAt, locale)}</span>
             <span className="shrink-0 font-semibold text-slate-800 sm:w-36 sm:truncate">{l.userName ?? ct("log.systemUser")}</span>
             <span className="min-w-0 break-words text-slate-700">
               <span className="mr-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">{isCommerceMsgKey(actionKey) ? ct(actionKey) : l.action}</span>
@@ -322,8 +335,8 @@ function ChangeLogList({ logs }: { logs: ChangeLogRow[] }) {
                 </>
               ) : (
                 <>
-                  <b className="font-semibold">{logFieldLabel(l.field)}</b>: <span className="text-slate-500">{formatLogValue(l.field, l.oldValue)}</span> →{" "}
-                  <span className="font-semibold">{formatLogValue(l.field, l.newValue)}</span>
+                  <b className="font-semibold">{logFieldLabel(l.field, locale)}</b>: <span className="text-slate-500">{formatLogValue(l.field, l.oldValue, locale)}</span> →{" "}
+                  <span className="font-semibold">{formatLogValue(l.field, l.newValue, locale)}</span>
                 </>
               )}
             </span>

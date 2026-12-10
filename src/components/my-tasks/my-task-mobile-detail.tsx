@@ -23,6 +23,8 @@ import { useCalendarDiscussion } from "@/components/spaces/calendar/use-calendar
 import { useTaskDetail, type TaskStatusChange } from "@/components/spaces/calendar/use-task-detail";
 import { M_BTN_PRIMARY, M_BTN_SECONDARY, M_INPUT, M_TEXTAREA, MobileScreen, MobileSheet } from "@/components/mobile/mobile-ui";
 import { STATUS_CHIP, STATUS_LABEL, deadlineRelative, deadlineText } from "./my-work-format";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 // Chi tiết việc trên điện thoại (OGS-64) — màn toàn khung mở từ nút "Mở việc" của thẻ việc: tên, mã, khách · dự án, hạn (giờ VN),
 // trạng thái, người được giao, nội dung cần làm. Thanh đáy:
@@ -47,6 +49,8 @@ function StatusSheet({ current, kind, onPick, onClose }: {
   onPick: (status: WorkItemStatus, blockedReason?: string) => Promise<void>;
   onClose: () => void;
 }) {
+  const t = useTranslations("components.myTasks.myTaskMobileDetail");
+  const tFormat = useTranslations("components.myTasks.myWorkFormat");
   const [sending, setSending] = useState<WorkItemStatus | null>(null);
   const [askBlocked, setAskBlocked] = useState(false);
   const statuses: readonly WorkItemStatus[] = kind === "subtask" ? SUBTASK_STATUSES : WORK_ITEM_STATUSES;
@@ -63,7 +67,7 @@ function StatusSheet({ current, kind, onPick, onClose }: {
     void send(status);
   };
   return (
-    <MobileSheet title="Đổi trạng thái" onClose={onClose} busy={sending !== null}>
+    <MobileSheet title={t("doiTrangThai")} onClose={onClose} busy={sending !== null}>
       <BlockedReasonDialog
         open={askBlocked}
         onCancel={() => setAskBlocked(false)}
@@ -87,14 +91,14 @@ function StatusSheet({ current, kind, onPick, onClose }: {
                   active ? "border-blue-300 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
                 }`}
               >
-                <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${STATUS_CHIP[status]}`}>{STATUS_LABEL[status]}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${STATUS_CHIP[status]}`}>{STATUS_LABEL(tFormat)[status]}</span>
                 <span className="flex-1" />
                 {sending === status ? (
                   <LoaderCircle size={18} aria-hidden className="animate-spin text-blue-600" />
                 ) : (
                   active && <Check size={18} aria-hidden className="text-blue-600" />
                 )}
-                {active && <span className="sr-only">(đang chọn)</span>}
+                {active && <span className="sr-only">{t("dangChon")}</span>}
               </button>
             </li>
           );
@@ -105,13 +109,22 @@ function StatusSheet({ current, kind, onPick, onClose }: {
 }
 
 function EvidenceSheet({ entry, onClose, onSaved }: { entry: MyWorkEntry; onClose: () => void; onSaved: () => void }) {
+  const t = useTranslations("components.myTasks.myTaskMobileDetail");
   const ids = { note: useId(), link: useId(), noteErr: useId(), linkErr: useId() };
   const [note, setNote] = useState("");
   const [link, setLink] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
-  const errors: EvidenceErrors = submitted ? evidenceErrors({ note, link }) : {};
+  const rawErrors: EvidenceErrors = submitted ? evidenceErrors({ note, link }) : {};
+  // Câu lỗi theo ngôn ngữ người xem (model trả câu tiếng Việt cho server).
+  const errors: EvidenceErrors = {
+    ...(rawErrors.form ? { form: t("nhapGhiChuHoacLink") } : {}),
+    ...(rawErrors.note ? { note: t("ghiChuToiDa", { max: EVIDENCE_NOTE_MAX }) } : {}),
+    ...(rawErrors.link
+      ? { link: link.trim().length > EVIDENCE_LINK_MAX ? t("linkToiDa", { max: EVIDENCE_LINK_MAX }) : t("linkKhongHopLe") }
+      : {}),
+  };
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -121,22 +134,22 @@ function EvidenceSheet({ entry, onClose, onSaved }: { entry: MyWorkEntry; onClos
     setSendError(null);
     try {
       const saved = await addWorkEvidence({ task: { kind: entry.kind, id: entry.id }, note, link });
-      toast.success(saved.resultLinkSaved ? "Đã thêm bằng chứng và ghi link vào Link kết quả" : "Đã thêm bằng chứng");
+      toast.success(saved.resultLinkSaved ? t("daThemBangChungVaLink") : t("daThemBangChung"));
       onSaved();
     } catch (err) {
       // Lỗi mạng / lỗi lạ → giữ nội dung để gửi lại; server từ chối → câu của server.
-      setSendError(isActionError(err) ? actionErrorMessage(err) : "Chưa gửi được – Thử lại");
+      setSendError(isActionError(err) ? actionErrorMessage(err) : t("chuaGuiDuoc"));
       setSaving(false);
     }
   };
 
   return (
-    <MobileSheet title="Thêm bằng chứng" onClose={onClose} busy={saving}>
+    <MobileSheet title={t("themBangChung")} onClose={onClose} busy={saving}>
       <form onSubmit={submit} noValidate className="space-y-3 pb-1">
-        <p className="text-[13px] text-slate-600">Lưu thành bình luận có nhãn “Bằng chứng” trên việc. Nhập ghi chú, link hoặc cả hai.</p>
+        <p className="text-[13px] text-slate-600">{t("bangChungHint")}</p>
         <div>
           <label htmlFor={ids.note} className="mb-1 block text-[13px] font-medium text-slate-700">
-            Ghi chú
+            {t("ghiChu")}
           </label>
           <textarea
             id={ids.note}
@@ -144,7 +157,7 @@ function EvidenceSheet({ entry, onClose, onSaved }: { entry: MyWorkEntry; onClos
             value={note}
             maxLength={EVIDENCE_NOTE_MAX}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Đã làm gì, kết quả ra sao…"
+            placeholder={t("ghiChuPlaceholder")}
             aria-invalid={errors.note ? true : undefined}
             aria-describedby={errors.note ? ids.noteErr : undefined}
             className={M_TEXTAREA}
@@ -153,7 +166,7 @@ function EvidenceSheet({ entry, onClose, onSaved }: { entry: MyWorkEntry; onClos
         </div>
         <div>
           <label htmlFor={ids.link} className="mb-1 block text-[13px] font-medium text-slate-700">
-            Link
+            {t("link")}
           </label>
           <input
             id={ids.link}
@@ -164,7 +177,7 @@ function EvidenceSheet({ entry, onClose, onSaved }: { entry: MyWorkEntry; onClos
             value={link}
             maxLength={EVIDENCE_LINK_MAX}
             onChange={(e) => setLink(e.target.value)}
-            placeholder="https://…"
+            placeholder={t("linkPlaceholder")}
             aria-invalid={errors.link ? true : undefined}
             aria-describedby={errors.link ? ids.linkErr : undefined}
             className={M_INPUT}
@@ -178,11 +191,11 @@ function EvidenceSheet({ entry, onClose, onSaved }: { entry: MyWorkEntry; onClos
         )}
         <div className="grid grid-cols-2 gap-2 pt-1">
           <button type="button" onClick={onClose} disabled={saving} className={M_BTN_SECONDARY}>
-            Huỷ
+            {t("huy")}
           </button>
           <button type="submit" disabled={saving} className={M_BTN_PRIMARY}>
             {saving && <LoaderCircle size={16} aria-hidden className="animate-spin" />}
-            {saving ? "Đang lưu…" : "Lưu"}
+            {saving ? t("dangLuu") : t("luu")}
           </button>
         </div>
       </form>
@@ -191,12 +204,13 @@ function EvidenceSheet({ entry, onClose, onSaved }: { entry: MyWorkEntry; onClos
 }
 
 function Content({ discussion }: { discussion: ReturnType<typeof useCalendarDiscussion> }) {
+  const t = useTranslations("components.myTasks.myTaskMobileDetail");
   if (discussion.error) {
     return (
       <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] text-red-700">
         <p>{discussion.error}</p>
         <button type="button" onClick={discussion.retry} className="mt-1 inline-flex h-11 items-center gap-1.5 font-semibold">
-          <RefreshCw size={14} aria-hidden /> Thử lại
+          <RefreshCw size={14} aria-hidden /> {t("thuLai")}
         </button>
       </div>
     );
@@ -204,14 +218,14 @@ function Content({ discussion }: { discussion: ReturnType<typeof useCalendarDisc
   if (!discussion.data) {
     return (
       <div aria-busy className="space-y-2">
-        <span className="sr-only">Đang tải nội dung…</span>
+        <span className="sr-only">{t("dangTaiNoiDung")}</span>
         <div className="h-3.5 w-3/4 animate-pulse rounded bg-slate-100" />
         <div className="h-3.5 w-1/2 animate-pulse rounded bg-slate-100" />
       </div>
     );
   }
   const description = discussion.data.kind === "work" ? discussion.data.work.description : null;
-  if (!hasDescription(description, "html")) return <p className="text-[14px] text-slate-500">Chưa có nội dung.</p>;
+  if (!hasDescription(description, "html")) return <p className="text-[14px] text-slate-500">{t("chuaCoNoiDung")}</p>;
   return (
     <div className="break-words text-[14px] text-slate-700 [&_img]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto">
       <RichTextView value={description} />
@@ -227,6 +241,9 @@ interface MyTaskMobileDetailProps {
 }
 
 export function MyTaskMobileDetail({ entry, today, onClose, onChanged }: MyTaskMobileDetailProps) {
+  const t = useTranslations("components.myTasks.myTaskMobileDetail");
+  const tFormat = useTranslations("components.myTasks.myWorkFormat");
+  const locale = useAppLocale();
   const changed = useCallback((change: TaskStatusChange) => onChanged(entry, change), [entry, onChanged]);
   const { detail, error, retry, changeStatus } = useTaskDetail({ kind: entry.kind, id: entry.id }, changed);
   // Nội dung cần làm + quyền bình luận (= quyền thêm bằng chứng) — 1 lần tải.
@@ -237,7 +254,7 @@ export function MyTaskMobileDetail({ entry, today, onClose, onChanged }: MyTaskM
 
   const status = detail?.status ?? entry.status;
   const overdue = entry.deadline !== null && entry.deadline < today && !isClosedStatus(status);
-  const kindLabel = entry.kind === "subtask" ? "Subtask" : (entry.type?.name ?? "Công việc");
+  const kindLabel = entry.kind === "subtask" ? t("viecCon") : (entry.type?.name ?? t("congViec"));
   const canEdit = detail?.canEdit === true;
 
   const footer =
@@ -245,13 +262,13 @@ export function MyTaskMobileDetail({ entry, today, onClose, onChanged }: MyTaskM
       <div className={`grid gap-2 ${canEdit && canComment ? "grid-cols-2" : "grid-cols-1"}`}>
         {canEdit && (
           <button type="button" onClick={() => setSheet("status")} aria-haspopup="dialog" className={M_BTN_SECONDARY} data-mobile-change-status>
-            Đổi trạng thái
+            {t("doiTrangThai")}
           </button>
         )}
         {canComment && (
           <button type="button" onClick={() => setSheet("evidence")} aria-haspopup="dialog" className={M_BTN_PRIMARY} data-mobile-add-evidence>
             <FilePlus2 size={16} aria-hidden />
-            Thêm bằng chứng
+            {t("themBangChung")}
           </button>
         )}
       </div>
@@ -274,43 +291,43 @@ export function MyTaskMobileDetail({ entry, today, onClose, onChanged }: MyTaskM
         <section className="rounded-xl border border-slate-200 bg-white px-4 py-3">
           {entry.kind === "subtask" && (
             <p className="mb-1 break-words text-[12px] text-slate-500">
-              Subtask thuộc {entry.parent.key && <span className="font-mono">{entry.parent.key}</span>} {entry.parent.title}
+              {t("subtaskThuoc")} {entry.parent.key && <span className="font-mono">{entry.parent.key}</span>} {entry.parent.title}
             </p>
           )}
           <h2 className="break-words text-[18px] font-semibold leading-snug text-slate-900">{entry.title}</h2>
           <dl className="mt-1 divide-y divide-slate-100">
-            <Field label="Mã">{entry.key ? <span className="font-mono">{entry.key}</span> : "—"}</Field>
-            <Field label="Khách · Dự án">
-              {entry.customer?.name ?? "Chưa có khách"} · {entry.project?.name ?? "Không thuộc dự án"}
+            <Field label={t("ma")}>{entry.key ? <span className="font-mono">{entry.key}</span> : "—"}</Field>
+            <Field label={t("khachDuAn")}>
+              {entry.customer?.name ?? t("chuaCoKhach")} · {entry.project?.name ?? t("khongThuocDuAn")}
             </Field>
-            <Field label="Hạn">
+            <Field label={t("han")}>
               {entry.deadline ? (
                 <span className={overdue ? "font-semibold text-red-600" : ""}>
-                  {deadlineText(entry.deadline, today)} · {deadlineRelative(entry.deadline, today)}
-                  {entry.deadlineFromParent && <span className="font-normal text-slate-500"> · theo việc cha</span>}
+                  {deadlineText(tFormat, entry.deadline, today, locale)} · {deadlineRelative(tFormat, entry.deadline, today)}
+                  {entry.deadlineFromParent && <span className="font-normal text-slate-500"> · {t("theoViecCha")}</span>}
                 </span>
               ) : (
-                <span className="text-slate-500">Chưa có hạn</span>
+                <span className="text-slate-500">{t("chuaCoHan")}</span>
               )}
             </Field>
-            <Field label="Trạng thái">
+            <Field label={t("trangThai")}>
               <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${STATUS_CHIP[status]}`} data-mobile-status={status}>
-                {STATUS_LABEL[status]}
+                {STATUS_LABEL(tFormat)[status]}
               </span>
             </Field>
-            <Field label="Giao cho">{detail ? (detail.assignee?.name ?? "Chưa giao") : (entry.assignee?.name ?? "—")}</Field>
+            <Field label={t("giaoCho")}>{detail ? (detail.assignee?.name ?? t("chuaGiao")) : (entry.assignee?.name ?? "—")}</Field>
           </dl>
           {error && (
             <div role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-[13px] text-red-700">
               {error}
               <button type="button" onClick={retry} className="ml-2 inline-flex h-11 items-center gap-1 font-semibold">
-                <RefreshCw size={14} aria-hidden /> Thử lại
+                <RefreshCw size={14} aria-hidden /> {t("thuLai")}
               </button>
             </div>
           )}
         </section>
         <section className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-          <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-slate-500">Nội dung cần làm</h3>
+          <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-slate-500">{t("noiDungCanLam")}</h3>
           <Content discussion={discussion} />
         </section>
       </div>

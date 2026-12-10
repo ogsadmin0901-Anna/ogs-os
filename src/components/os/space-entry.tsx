@@ -4,7 +4,8 @@ import { getSpaces } from "@/actions/spaces";
 import { ScreenEmpty } from "@/components/screen-state";
 import { SectionCard } from "@/components/os/os-ui";
 import { isHiddenSpaceType } from "@/lib/space-types";
-import { appNavItem, spaceEntryHref, spacesFor } from "@/lib/app-shell/app-nav-model";
+import { appNavItem, localizedNavItem, spaceEntryHref, spacesFor } from "@/lib/app-shell/app-nav-model";
+import { getTranslations } from "next-intl/server";
 
 /**
  * Trang /crm (01) và /projects (02) — OGS-71. Sidebar đã trỏ thẳng vào space đầu tiên người xem có, nên trang này chỉ gặp khi
@@ -12,27 +13,29 @@ import { appNavItem, spaceEntryHref, spacesFor } from "@/lib/app-shell/app-nav-m
  * Không redirect() trong page (layout đã stream — xem next.config.ts).
  */
 export async function SpaceEntry({ navKey }: { navKey: "crm" | "projects" }) {
+  const t = await getTranslations("components.os.spaceEntry");
   const spaces = await getSpaces().catch(() => []);
   const list = spacesFor(
     navKey,
     spaces.filter((s) => !isHiddenSpaceType(s.type)).map((s) => ({ id: s.id, name: s.name, type: s.type })),
   );
-  const item = appNavItem(navKey);
+  const tNav = await getTranslations("common.nav");
+  const item = localizedNavItem(appNavItem(navKey), tNav);
   if (list.length === 0) {
     return (
       <ScreenEmpty
         icon={<FolderOpen size={22} />}
-        title="Chưa có space"
+        title={t("chuaCoSpace")}
         hint={
           navKey === "crm"
-            ? "Bạn chưa thuộc space CRM nào. Nhờ quản trị thêm bạn vào space CRM để xem khách hàng."
-            : "Bạn chưa thuộc space dự án nào. Nhờ quản trị thêm bạn vào space để xem dự án và công việc."
+            ? t("banChuaThuocSpaceCRM")
+            : t("banChuaThuocSpaceDu")
         }
       />
     );
   }
   return (
-    <SectionCard title="Chọn space" subtitle={`${item.label} theo từng space — chọn space để mở danh sách.`}>
+    <SectionCard title={t("chonSpace")} subtitle={t("theoTungSpaceChonSpace", { label: item.label })}>
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((s) => (
           <li key={s.id}>

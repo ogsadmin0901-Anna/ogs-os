@@ -20,6 +20,7 @@ import {
   type DiscussionSource,
 } from "@/lib/calendar-discussion";
 import { errorMessage } from "./calendar-constants";
+import { useTranslations } from "next-intl";
 
 // Dữ liệu phần Mô tả + Bình luận của popup Calendar: tải 1 lần khi popup mở (theo khối hoặc theo việc); thêm / sửa / xoá
 // bình luận LẠC QUAN (áp ngay, lỗi → trả lại như cũ + toast). Server: src/actions/time-block-comments.ts.
@@ -31,6 +32,7 @@ export function discussionKey(source: DiscussionSource): string {
 let pendingSeq = 0;
 
 export function useCalendarDiscussion(source: DiscussionSource) {
+  const t = useTranslations("components.spaces.calendar.useCalendarDiscussion");
   const key = discussionKey(source);
   const blockId = "blockId" in source ? source.blockId : null;
   const task = "task" in source ? source.task : null;
@@ -62,12 +64,12 @@ export function useCalendarDiscussion(source: DiscussionSource) {
         setComments(next.kind === "hidden" ? [] : (next.thread?.comments ?? []));
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(errorMessage(err, "Không tải được mô tả và bình luận"));
+        if (!cancelled) setError(errorMessage(err, t("khongTaiDuocMoTa")));
       });
     return () => {
       cancelled = true;
     };
-  }, [key, blockId, taskKind, taskId, retryKey]);
+  }, [key, blockId, taskKind, taskId, retryKey, t]);
 
   const retry = useCallback(() => setRetryKey((n) => n + 1), []);
   const thread = data && data.kind !== "hidden" ? data.thread : null;
@@ -95,11 +97,11 @@ export function useCalendarDiscussion(source: DiscussionSource) {
         return true;
       } catch (err) {
         if (keyRef.current === startedKey) setComments((list) => withoutComment(list, temp.id));
-        toast.error(errorMessage(err, "Không gửi được bình luận"));
+        toast.error(errorMessage(err, t("khongGuiDuocBinhLuan")));
         return false;
       }
     },
-    [thread, viewer],
+    [t, thread, viewer],
   );
 
   const edit = useCallback(
@@ -112,11 +114,11 @@ export function useCalendarDiscussion(source: DiscussionSource) {
         return true;
       } catch (err) {
         if (keyRef.current === startedKey) setComments((list) => list.map((item) => (item.id === comment.id ? comment : item)));
-        toast.error(errorMessage(err, "Không sửa được bình luận"));
+        toast.error(errorMessage(err, t("khongSuaDuocBinhLuan")));
         return false;
       }
     },
-    [],
+    [t],
   );
 
   const remove = useCallback(
@@ -128,10 +130,10 @@ export function useCalendarDiscussion(source: DiscussionSource) {
         await deleteCalendarComment({ target: thread.target, id: comment.id });
       } catch (err) {
         if (keyRef.current === startedKey) setComments((list) => withRestoredComment(list, comment));
-        toast.error(errorMessage(err, "Không xoá được bình luận"));
+        toast.error(errorMessage(err, t("khongXoaDuocBinhLuan")));
       }
     },
-    [thread],
+    [t, thread],
   );
 
   return { data, comments, error, loading: !data && !error, retry, add, edit, remove };

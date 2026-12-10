@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { MessageSquarePlus, X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { AppSidebar, AppSidebarLive, type AppShellProps } from "@/components/sidebar";
+import { useTranslations } from "next-intl";
 import { OPEN_FEEDBACK_EVENT } from "@/components/feedback-widget";
 import { InstallAppMenuItem } from "@/components/pwa/pwa-client";
 
@@ -17,6 +18,7 @@ const EXTRA_ITEM =
   "flex min-h-11 w-full items-center gap-2.5 rounded-md px-3 text-left text-[14px] text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60";
 
 export function MobileNavDrawer({ open, onClose, shell }: { open: boolean; onClose: () => void; shell: AppShellProps }) {
+  const t = useTranslations("components.mobileNav");
   const panelRef = useFocusTrap<HTMLDivElement>({ active: open });
 
   useEffect(() => {
@@ -34,18 +36,18 @@ export function MobileNavDrawer({ open, onClose, shell }: { open: boolean; onClo
   if (!open || typeof document === "undefined") return null;
   return createPortal(
     <div className="fixed inset-0 z-[60] md:hidden">
-      <button type="button" aria-label="Đóng menu" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/40" />
+      <button type="button" aria-label={t("dongMenu")} tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/40" />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Menu"
+        aria-label={t("menu")}
         className="absolute inset-y-0 left-0 flex w-[min(300px,85vw)] flex-col bg-[#1E3A2B] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-in slide-in-from-left duration-200"
       >
         <button
           type="button"
           onClick={onClose}
-          aria-label="Đóng menu"
+          aria-label={t("dongMenu")}
           className="absolute right-2 top-[calc(env(safe-area-inset-top)+8px)] z-10 flex h-11 w-11 items-center justify-center rounded-md text-white/80 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
         >
           <X size={20} aria-hidden />
@@ -65,7 +67,7 @@ export function MobileNavDrawer({ open, onClose, shell }: { open: boolean; onClo
             className={EXTRA_ITEM}
           >
             <MessageSquarePlus size={16} className="shrink-0" aria-hidden />
-            Gửi góp ý
+            {t("guiGopY")}
           </button>
           <InstallAppMenuItem className={EXTRA_ITEM} />
         </div>

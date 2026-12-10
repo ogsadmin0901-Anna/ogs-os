@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { GoalStatus } from "@prisma/client";
 import { GoalIcon, GoalStatusLozenge } from "@/components/goals/goal-ui";
-import { GOAL_STATUS_META, formatGoalScore } from "@/lib/goal-status";
+import { formatGoalScore } from "@/lib/goal-status";
 import type { TimelineGoal } from "@/lib/goal-types";
 import {
   goalBarSpan,
@@ -16,6 +16,8 @@ import {
 } from "@/lib/timeline-goal-focus";
 import { pctOf, type TimelineScale } from "@/lib/timeline-scale";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Dòng GOAL đầu lưới khi xem theo goal: thanh goal từ ngày bắt đầu → hết ngày mục tiêu (cùng ranh giới ngày với thanh epic),
 // màu theo trạng thái goal; nhãn đỏ "Mục tiêu dd/mm" ở cuối thanh, thẳng vạch mục tiêu của TimelineGoalMarkers.
@@ -50,10 +52,11 @@ interface TimelineGoalRowProps {
 }
 
 export function TimelineGoalRow({ goal, scale, leftW, areaPx, plannedStart, today }: TimelineGoalRowProps) {
+  const t = useTranslations("components.spaces.timelineGoalRow");
   const span = goalBarSpan(goal, plannedStart, today, scale);
   const range = goalRangeText(goal);
   return (
-    <div role="group" aria-label="Dòng goal" className="grid border-b border-slate-200" style={{ gridTemplateColumns: `${leftW}px 1fr` }}>
+    <div role="group" aria-label={t("dongGoal")} className="grid border-b border-slate-200" style={{ gridTemplateColumns: `${leftW}px 1fr` }}>
       <div className="sticky left-0 z-30 flex min-w-0 items-center gap-2 border-r border-slate-100 bg-white px-3 py-2">
         <GoalIcon size={15} />
         <Link
@@ -69,7 +72,7 @@ export function TimelineGoalRow({ goal, scale, leftW, areaPx, plannedStart, toda
         {span && range ? (
           <GoalBar goal={goal} span={span} range={range} scale={scale} areaPx={areaPx} today={today} />
         ) : (
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 whitespace-nowrap text-[12px] text-slate-500">Goal chưa có ngày</span>
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 whitespace-nowrap text-[12px] text-slate-500">{t("goalChuaCoNgay")}</span>
         )}
       </div>
     </div>
@@ -86,6 +89,8 @@ interface GoalBarProps {
 }
 
 function GoalBar({ goal, span, range, scale, areaPx, today }: GoalBarProps) {
+  const tlGoalStatus = useTranslations("common.goalStatus");
+  const t = useTranslations("components.spaces.timelineGoalRow");
   const left = pctOf(span.start, scale);
   const right = pctOf(span.end, scale);
   const countdown = goalCountdown(goal, today);
@@ -96,15 +101,15 @@ function GoalBar({ goal, span, range, scale, areaPx, today }: GoalBarProps) {
   const ariaLabel = [
     `Goal ${goal.title}: ${range.full}`,
     countdown?.text,
-    span.openStart && "goal chưa có ngày bắt đầu",
-    span.openEnd && "chưa có ngày mục tiêu",
+    span.openStart && t("goalChuaCoNgayBat"),
+    span.openEnd && t("chuaCoNgayMucTieu"),
   ].filter(Boolean).join(", ");
   return (
     <>
       <div
         role="img"
         aria-label={ariaLabel}
-        title={goalTooltip(goal, span, range, countdown?.text ?? null)}
+        title={goalTooltip(t, tlGoalStatus, goal, span, range, countdown?.text ?? null)}
         className={cn(
           "absolute top-1/2 flex h-7 -translate-y-1/2 items-center overflow-hidden rounded-md",
           span.openStart && "rounded-l-none",
@@ -126,7 +131,7 @@ function GoalBar({ goal, span, range, scale, areaPx, today }: GoalBarProps) {
             {countdown && (
               <span className={cn("hidden @min-[230px]:inline", countdown.late && "text-red-700")}>· {countdown.text}</span>
             )}
-            {score && <span className="hidden font-medium @min-[320px]:inline">· điểm {score}</span>}
+            {score && <span className="hidden font-medium @min-[320px]:inline">{t("diem", { score })}</span>}
           </span>
         </span>
       </div>
@@ -146,16 +151,16 @@ function GoalBar({ goal, span, range, scale, areaPx, today }: GoalBarProps) {
 }
 
 /** Tooltip: tên · trạng thái (+ điểm) · PIC · ngày (số ngày) · còn / quá bao nhiêu ngày. */
-function goalTooltip(goal: TimelineGoal, span: GoalBarSpan, range: GoalRangeText, countdown: string | null): string {
+function goalTooltip(t: Translate, tlGoalStatus: Translate, goal: TimelineGoal, span: GoalBarSpan, range: GoalRangeText, countdown: string | null): string {
   const score = formatGoalScore(goal.score);
   const days = goalDurationDays(goal);
   return [
     goal.title,
-    `${GOAL_STATUS_META[goal.status].label}${score ? ` · điểm ${score}` : ""}`,
-    `PIC: ${goal.owner?.name ?? "Chưa gán"}`,
-    `${range.full}${days ? ` (${days} ngày)` : ""}`,
-    span.openStart && "Goal chưa có ngày bắt đầu",
-    span.openEnd && "Chưa có ngày mục tiêu",
+    `${tlGoalStatus(`${goal.status}.label`)}${score ? t("diem2", { score }) : ""}`,
+    `PIC: ${goal.owner?.name ?? t("chuaGan")}`,
+    `${range.full}${days ? t("ngay", { days }) : ""}`,
+    span.openStart && t("goalChuaCoNgayBat2"),
+    span.openEnd && t("chuaCoNgayMucTieu2"),
     countdown && countdown.charAt(0).toUpperCase() + countdown.slice(1),
   ].filter(Boolean).join("\n");
 }

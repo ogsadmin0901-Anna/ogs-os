@@ -264,6 +264,7 @@ export function CommerceOpsFormDialog({ tab, initial, onClose, onSaved }: { tab:
       ) : (
         <div className="space-y-4">
           <section aria-label={t("detail.info")} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {/* i18n-ignore — "field.name" là khoá chữ Commerce (SpecInput tự dịch) */}
             <SpecInput spec={{ key: "name", label: "field.name", kind: "text", required: true, wide: true }} value={name} onChange={setName} error={err("name")} />
             <SelectInput label={t("field.customerId")} value={customerId} onChange={setCustomerId} options={customerOptions} error={err("customerId")} hint={t("form.customerHint")} />
             <SelectInput label={t("field.projectId")} value={projectId} onChange={setProjectId} options={projectOptions} error={err("projectId")} hint={t("form.projectHint")} />

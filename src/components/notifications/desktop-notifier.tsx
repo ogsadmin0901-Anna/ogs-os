@@ -26,6 +26,7 @@ import {
   type DesktopPopup,
 } from "@/lib/desktop-notify-rules";
 import type { NewMessageEvent, NotificationNewEvent, RealtimeEvent } from "@/lib/realtime-events";
+import { useTranslations } from "next-intl";
 
 /**
  * DesktopNotifier — turns realtime events into OS popups (browser Notification
@@ -53,6 +54,7 @@ const SEEN_MAX = 200;
 const isTabActive = () => document.visibilityState === "visible" && document.hasFocus();
 
 export function DesktopNotifier({ currentUserId, currentUserName }: DesktopNotifierProps) {
+  const t = useTranslations("components.notifications.desktopNotifier");
   const router = useRouter();
   const pathname = usePathname();
   const activeChannelId = chatChannelIdFromPath(pathname);
@@ -123,7 +125,7 @@ export function DesktopNotifier({ currentUserId, currentUserName }: DesktopNotif
       );
       if (!reason || !firstSighting(`m:${event.messageId}`)) return;
       const tag = chatNotifyTag(event.channelId);
-      const authorName = event.author.name?.trim() || "Người dùng";
+      const authorName = event.author.name?.trim() || t("nguoiDung");
       const next = coalesce(coalesceRef.current, tag, authorName, Date.now());
       coalesceRef.current = next.state;
       present(
@@ -140,7 +142,7 @@ export function DesktopNotifier({ currentUserId, currentUserName }: DesktopNotif
         settings,
       );
     },
-    [currentUserId, currentUserName, firstSighting, present],
+    [currentUserId, currentUserName, firstSighting, present, t],
   );
 
   const onSystemNotification = useCallback(

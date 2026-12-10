@@ -23,6 +23,7 @@ import { loadFeedbackBoardData } from "@/lib/feedback-board-data";
 import { findProjectFeedbackBoardSpace } from "@/lib/feedback-space";
 import { requireAuth } from "@/lib/require-auth";
 import { withAgentsLast } from "@/lib/system-users-server";
+import { getTranslations } from "next-intl/server";
 
 // Trang 1 dự án: đầu trang + tab (?tab= — EXC-1401): Tổng quan (What / Why — EXC-1827, Mục tiêu, Kế hoạch — Timeline (mặc định: Timeline
 // của space chỉ gồm epic của dự án + việc con) hoặc Danh sách (?view=list)) · Check-in · Learnings · Discovery. Quyền: action (layout
@@ -85,6 +86,7 @@ export default async function SpaceProjectPage({
   params: Promise<{ spaceId: string; projectId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const t = await getTranslations("app.dashboard.spaces.spaceId.projects.projectId.page");
   const [{ spaceId, projectId }, sp, session] = await Promise.all([params, searchParams, requireAuth()]);
   const view = parsePlanView(sp.view);
   const tab = parseProjectTab(sp.tab);
@@ -106,7 +108,7 @@ export default async function SpaceProjectPage({
   } catch (err) {
     // Dự án Riêng tư mà người xem không có tên (EXC-1788) → câu báo, không lộ tên / số liệu.
     if (err instanceof ActionError && err.message === PROJECT_PRIVATE_MESSAGE) {
-      return <ProjectsNotice title="Bạn chưa xem được dự án này" message={PROJECT_PRIVATE_MESSAGE} />;
+      return <ProjectsNotice title={t("banChuaXemDuocDu")} message={PROJECT_PRIVATE_MESSAGE} />;
     }
     // Không tìm thấy / không thuộc space / không xem được → 404.
     if (err instanceof ActionError) notFound();

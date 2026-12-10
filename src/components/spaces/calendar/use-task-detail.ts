@@ -8,6 +8,7 @@ import { setTaskProgress } from "@/actions/work-week";
 import { checklistPercent, taskPercent } from "@/lib/work-week/progress";
 import type { CalendarTaskDetail, CalendarTaskRef, TimeBlockItem } from "@/lib/time-block-types";
 import { errorMessage } from "./calendar-constants";
+import { useTranslations } from "next-intl";
 
 // Dữ liệu popup chi tiết việc: tải getCalendarTaskDetail; đổi trạng thái / tick checklist LẠC QUAN (áp ngay, server
 // trả chi tiết mới thì thay; lỗi → trả lại như cũ + toast). Mỗi lần chỉ 1 thay đổi đang gửi.
@@ -61,6 +62,7 @@ export function useTaskDetail(
   /** Đã lưu trạng thái / % → % mới của việc + checklist (+ việc cha) để lưới cập nhật. */
   onProgress?: (updates: TaskProgressUpdate[]) => void,
 ) {
+  const t = useTranslations("components.spaces.calendar.useTaskDetail");
   const [detail, setDetail] = useState<CalendarTaskDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +82,7 @@ export function useTaskDetail(
         setError(null);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(errorMessage(err, "Không tải được chi tiết công việc"));
+        if (!cancelled) setError(errorMessage(err, t("khongTaiDuocChiTiet")));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -88,7 +90,7 @@ export function useTaskDetail(
     return () => {
       cancelled = true;
     };
-  }, [kind, id, retryKey]);
+  }, [kind, id, retryKey, t]);
 
   const retry = useCallback(() => setRetryKey((key) => key + 1), []);
 
@@ -106,13 +108,13 @@ export function useTaskDetail(
         onProgress?.(detailPercents(next));
       } catch (err) {
         setDetail(before);
-        toast.error(errorMessage(err, "Không đổi được trạng thái công việc"));
+        toast.error(errorMessage(err, t("khongDoiDuocTrangThai")));
       } finally {
         pendingRef.current = false;
         setPendingId(null);
       }
     },
-    [detail, onChanged, onProgress],
+    [detail, onChanged, onProgress, t],
   );
 
   /** % hoàn thành nhập tay (việc không có checklist / subtask) — lạc quan, lỗi thì trả lại + toast. */
@@ -136,13 +138,13 @@ export function useTaskDetail(
         onProgress?.(detailPercents(patch(before, progress)));
       } catch (err) {
         setDetail(before);
-        toast.error(errorMessage(err, "Không cập nhật được tiến độ"));
+        toast.error(errorMessage(err, t("khongCapNhatDuocTien")));
       } finally {
         pendingRef.current = false;
         setPendingId(null);
       }
     },
-    [detail, onProgress],
+    [detail, onProgress, t],
   );
 
   return { detail, loading, error, retry, pendingId, changeStatus, changeProgress };

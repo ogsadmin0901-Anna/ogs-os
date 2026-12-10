@@ -7,6 +7,7 @@ import { FieldRow } from "@/components/panel/panel-kit";
 import { REPO_LIMITS } from "@/lib/agent/repo-model";
 import type { RepoOption, RepoPickerView } from "@/lib/agent/task-write-model";
 import { toastActionError } from "@/lib/toast-helpers";
+import { useTranslations } from "next-intl";
 
 // Ô "Repo" trong Details của panel việc: việc đụng tới những repo nào (agent làm nhiều repo —
 // docs/superpowers/specs/2026-11-10-multi-repo-agents-design.md). Chỉ hiện khi có repo đang dùng (ADMIN thêm ở Users → Agent AI → Repo).
@@ -23,6 +24,7 @@ interface WorkItemReposRowProps {
 }
 
 export function WorkItemReposRow({ workItemId }: WorkItemReposRowProps) {
+  const t = useTranslations("components.spaces.workItemReposField");
   const [field, setField] = useState<RepoPickerView | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
@@ -59,7 +61,7 @@ export function WorkItemReposRow({ workItemId }: WorkItemReposRowProps) {
       setSelected(saved.repoKeys);
     } catch (err) {
       setSelected(before);
-      toastActionError(err, "Không lưu được repo của việc");
+      toastActionError(err, t("khongLuuDuocRepoCua"));
     } finally {
       setPending(false);
     }
@@ -73,7 +75,7 @@ export function WorkItemReposRow({ workItemId }: WorkItemReposRowProps) {
             onRemove={() => void save(selected.filter((k) => k !== key))} />
         ))}
         {selected.length === 0 && (
-          <span className="px-2 text-[12px] text-slate-400">Chưa chọn</span>
+          <span className="px-2 text-[12px] text-slate-400">{t("chuaChon")}</span>
         )}
         {canAdd && (
           <CustomSelect
@@ -81,13 +83,13 @@ export function WorkItemReposRow({ workItemId }: WorkItemReposRowProps) {
             onChange={(key) => { if (key && !selected.includes(key)) void save([...selected, key]); }}
             options={remaining.map((o) => ({ value: o.key, label: `${o.name} (${o.key})` }))}
             disabled={pending}
-            aria-label="Thêm repo cho việc"
+            aria-label={t("themRepoChoViec")}
             menuMinWidth={240}
             triggerClassName={ADD_TRIGGER_CLASS}
             triggerContent={
               <>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                Thêm repo
+                {t("themRepo")}
               </>
             }
           />
@@ -104,6 +106,7 @@ interface RepoChipProps {
 }
 
 function RepoChip({ repo, disabled, onRemove }: RepoChipProps) {
+  const t = useTranslations("components.spaces.workItemReposField");
   return (
     <span className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-md border border-slate-200 bg-white pl-2 pr-0.5 text-[12px] text-slate-700">
       <span className="truncate font-medium">{repo.name}</span>
@@ -112,8 +115,8 @@ function RepoChip({ repo, disabled, onRemove }: RepoChipProps) {
         type="button"
         onClick={onRemove}
         disabled={disabled}
-        aria-label={`Bỏ repo ${repo.name}`}
-        title={`Bỏ repo ${repo.name}`}
+        aria-label={t("boRepo", { name: repo.name })}
+        title={t("boRepo", { name: repo.name })}
         className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 disabled:pointer-events-none disabled:opacity-50"
       >
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>

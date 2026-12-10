@@ -9,16 +9,22 @@ import { SETTINGS_TABPANEL_ID, allowedSettingsTabs, resolveSettingsTab, settings
 import { MenuProfilesAdmin } from "@/components/menu/menu-profiles-admin";
 import { AppearanceSettingsForm } from "@/components/branding/appearance-settings-form";
 import { SettingsTabBar } from "@/components/settings/settings-tab-bar";
+import { getTranslations } from "next-intl/server";
+import type { Metadata } from "next";
 import { FinanceSpaceForm } from "@/components/settings/finance-space-form";
 
 // Trang Cài đặt (OGS-18): gom Left Menu (QMSDEV-14, cần "menus.manage") + Giao diện (OGS-9, chỉ admin hệ thống) thành tab (?tab=).
 // Chỉ hiện tab người xem được phép; xin tab không được phép → tab đầu tiên được phép; không tab nào → về Calendar như các trang quản trị.
 // Link cũ /users/menus và /settings/appearance chuyển hướng về đây. Thêm cài đặt mới: xem src/lib/settings/settings-tabs-model.ts.
-export const metadata = { title: "Cài đặt" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("app.dashboard.settings.page");
+  return { title: t("caiDat") };
+}
 
 type SearchParams = Promise<{ tab?: string | string[] }>;
 
 export default async function SettingsPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getTranslations("app.dashboard.settings.page");
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   const userId = session.user.id;
@@ -30,10 +36,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-[20px] font-bold text-slate-900">Cài đặt</h1>
-        <p className="mt-1 text-[13px] text-slate-500">Các cài đặt dùng chung cho cả hệ thống.</p>
+        <h1 className="text-[20px] font-bold text-slate-900">{t("caiDat")}</h1>
+        <p className="mt-1 text-[13px] text-slate-500">{t("cacCaiDatDungChung")}</p>
       </div>
-      <SettingsTabBar tabs={allowedSettingsTabs(access).map(({ key, label }) => ({ key, label }))} active={tab} />
+      <SettingsTabBar tabs={allowedSettingsTabs(access).map(({ key }) => key)} active={tab} />
       <div id={SETTINGS_TABPANEL_ID} role="tabpanel" aria-labelledby={settingsTabId(tab)}>
         <TabBody tab={tab} />
       </div>
@@ -55,6 +61,7 @@ async function TabBody({ tab }: { tab: SettingsTabKey }) {
 
 // Left Menu (trước ở /users/menus): profile menu + người theo profile.
 async function MenuTab() {
+  const t = await getTranslations("app.dashboard.settings.page");
   const [profiles, users, personal] = await Promise.all([
     db.menuProfile.findMany({
       orderBy: [{ isDefault: "desc" }, { name: "asc" }],
@@ -67,7 +74,7 @@ async function MenuTab() {
   return (
     <div className="space-y-4">
       <p className="text-[13px] text-slate-500">
-        Tạo profile menu cho từng nhóm người: thứ tự, nhóm, icon, link thêm. Người dùng vẫn tự sắp xếp được, trừ khi profile bị khoá.
+        {t("taoProfileMenuChoTung")}
       </p>
       <MenuProfilesAdmin
         profiles={profiles.map((p) => ({
@@ -88,12 +95,12 @@ async function MenuTab() {
 
 // Giao diện (trước ở /settings/appearance): tên ứng dụng, logo, màu chủ đạo.
 async function AppearanceTab() {
+  const t = await getTranslations("app.dashboard.settings.page");
   const settings = await getAppearanceSettings();
   return (
     <div className="max-w-5xl space-y-4">
       <p className="text-[13px] text-slate-500">
-        Tên, logo và màu chủ đạo dùng chung cho mọi người — thanh menu, trang đăng nhập, tab trình duyệt. Lưu xong, người khác thấy khi tải lại
-        trang.
+        {t("tenLogoVaMauChu")}
       </p>
       <AppearanceSettingsForm initial={settings} defaultName={resolveAppName(null, process.env.NEXT_PUBLIC_APP_NAME)} />
     </div>

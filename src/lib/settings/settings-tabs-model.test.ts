@@ -8,7 +8,7 @@ const adminOnly = { canManageMenus: false, isAdmin: true };
 const none = { canManageMenus: false, isAdmin: false };
 
 test("đủ 2 quyền: thấy 3 tab Left Menu + Giao diện + Dự án, mở đúng tab xin", () => {
-  assert.deepEqual(allowedSettingsTabs(both).map((t) => [t.key, t.label]), [["menu", "Left Menu"], ["appearance", "Giao diện"], ["projects", "Dự án"]]);
+  assert.deepEqual(allowedSettingsTabs(both).map((t) => t.key), ["menu", "appearance", "projects"]);
   assert.equal(resolveSettingsTab("projects", both), "projects");
   assert.equal(resolveSettingsTab("menu", both), "menu");
   assert.equal(resolveSettingsTab("appearance", both), "appearance");

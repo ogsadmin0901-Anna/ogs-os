@@ -17,6 +17,7 @@ import {
   type CropOffset,
   type EncodedAvatar,
 } from "@/lib/avatar-image";
+import { useTranslations } from "next-intl";
 
 /** Cạnh khung cắt (px CSS) — vừa màn hình 320px trừ lề dialog. */
 const VIEWPORT_PX = 264;
@@ -34,6 +35,7 @@ interface AvatarCropDialogProps {
 
 /** Hộp cắt ảnh đại diện: kéo (chuột / chạm / phím mũi tên) để căn, thanh trượt để phóng to; xem trước khung tròn. */
 export function AvatarCropDialog({ image, busy, onCancel, onConfirm }: AvatarCropDialogProps) {
+  const t = useTranslations("components.profile.avatarCropDialog");
   const titleId = useId();
   const zoomId = useId();
   const panelRef = useFocusTrap<HTMLDivElement>({ active: true });
@@ -90,7 +92,7 @@ export function AvatarCropDialog({ image, busy, onCancel, onConfirm }: AvatarCro
     try {
       onConfirm(await encodeAvatar(image, geometry, offset));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Không xử lý được ảnh");
+      toast.error(err instanceof Error ? err.message : t("khongXuLyDuocAnh"));
     } finally {
       setEncoding(false);
     }
@@ -104,8 +106,8 @@ export function AvatarCropDialog({ image, busy, onCancel, onConfirm }: AvatarCro
       <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId}
         className="relative w-full max-w-[360px] rounded-xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
-          <h2 id={titleId} className="text-[15px] font-semibold text-slate-900">Cắt ảnh đại diện</h2>
-          <button type="button" onClick={onCancel} disabled={locked} aria-label="Đóng"
+          <h2 id={titleId} className="text-[15px] font-semibold text-slate-900">{t("catAnhDaiDien")}</h2>
+          <button type="button" onClick={onCancel} disabled={locked} aria-label={t("dong")}
             className="flex size-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
           </button>
@@ -115,7 +117,7 @@ export function AvatarCropDialog({ image, busy, onCancel, onConfirm }: AvatarCro
           <div
             role="group"
             tabIndex={0}
-            aria-label="Vùng cắt ảnh — kéo hoặc dùng phím mũi tên để căn, phím + / − để phóng to thu nhỏ"
+            aria-label={t("vungCatAnhKeoHoac")}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={() => { drag.current = null; }}
@@ -142,27 +144,27 @@ export function AvatarCropDialog({ image, busy, onCancel, onConfirm }: AvatarCro
           </div>
 
           <div className="flex w-full items-center gap-2.5">
-            <button type="button" onClick={() => changeZoom(zoom - ZOOM_STEP)} disabled={locked || zoom <= MIN_ZOOM} aria-label="Thu nhỏ"
+            <button type="button" onClick={() => changeZoom(zoom - ZOOM_STEP)} disabled={locked || zoom <= MIN_ZOOM} aria-label={t("thuNho")}
               className="flex size-7 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40">
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3.5 8h9" /></svg>
             </button>
-            <label htmlFor={zoomId} className="sr-only">Thu phóng ảnh</label>
+            <label htmlFor={zoomId} className="sr-only">{t("thuPhongAnh")}</label>
             <input id={zoomId} type="range" min={MIN_ZOOM} max={MAX_ZOOM} step={0.01} value={zoom} disabled={locked}
               onChange={(e) => changeZoom(Number(e.target.value))}
               className="h-1.5 w-full cursor-pointer accent-blue-600" />
-            <button type="button" onClick={() => changeZoom(zoom + ZOOM_STEP)} disabled={locked || zoom >= MAX_ZOOM} aria-label="Phóng to"
+            <button type="button" onClick={() => changeZoom(zoom + ZOOM_STEP)} disabled={locked || zoom >= MAX_ZOOM} aria-label={t("phongTo")}
               className="flex size-7 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40">
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3.5 8h9M8 3.5v9" /></svg>
             </button>
           </div>
-          <p className="text-center text-[12px] text-slate-500">Kéo ảnh để căn chỉnh · lưu dạng vuông 512×512 (WebP, tối đa 2MB)</p>
+          <p className="text-center text-[12px] text-slate-500">{t("keoAnhDeCanChinh")}</p>
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
-          <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={locked}>Huỷ</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={locked}>{t("huy")}</Button>
           <Button type="button" size="sm" onClick={handleConfirm} disabled={locked} aria-busy={locked || undefined}
             className="bg-blue-600 text-white hover:bg-blue-700">
-            {busy ? "Đang tải lên…" : encoding ? "Đang xử lý…" : "Lưu ảnh"}
+            {busy ? t("dangTaiLen") : encoding ? t("dangXuLy") : t("luuAnh")}
           </Button>
         </div>
       </div>

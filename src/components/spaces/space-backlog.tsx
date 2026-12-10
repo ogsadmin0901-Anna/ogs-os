@@ -11,7 +11,6 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { createWorkItem, updateWorkItem, updateSubtask, getWorkItem, bulkMoveToSprintAction, bulkUpdateStatusAction, reorderBacklog, moveAndReorderBacklog } from "@/actions/work-items";
 import { moveToSprint, completeSprint, startSprint, deleteSprint } from "@/actions/sprints";
-import { WORK_ITEM_STATUS_BADGE, PRIORITY_BADGE, SPRINT_STATUS_BADGE } from "@/lib/constants";
 import { Input } from "@/components/ui/input";
 import { SidePanel } from "@/components/side-panel";
 // Lazy — pulls the @tiptap rich-text editor; only mounts inside the side panel after fetch.
@@ -35,7 +34,10 @@ import { openSprints } from "@/lib/backlog-sections";
 import { agentsLast, withAgentFlags } from "@/lib/people-options";
 import { managerIdForCreate, NewItemManagerPicker } from "@/components/spaces/work-item-manager-field";
 import { usesManager } from "@/lib/work-item-manager-model";
-import { WORK_ITEM_STATUSES, isClosedStatus, statusBadge, statusLabel } from "@/lib/work-item-status";
+import { WORK_ITEM_STATUSES, isClosedStatus, statusBadge } from "@/lib/work-item-status";
+import { useTranslations } from "next-intl";
+import { useFormat } from "@/components/i18n/use-format";
+import type { BoundFormat } from "@/lib/locale-format";
 import { QuickCreateExtraSection } from "@/components/quick-create/quick-create-extra-fields";
 import { EMPTY_QUICK_CREATE_EXTRA, quickCreateExtraBlocked, quickCreateExtraInput, type QuickCreateExtra } from "@/lib/quick-create-extra";
 
@@ -92,10 +94,10 @@ function formatEstimate(hours: number | null): string {
   return `${hours}h`;
 }
 
-function formatSprintDate(d: Date | string | null): string {
+/** Ngày đầu / cuối sprint theo ngôn ngữ: VI "09/12" · EN "Dec 9" (giờ VN). */
+function formatSprintDate(d: Date | string | null, fmt: BoundFormat): string {
   if (!d) return "";
-  const date = new Date(d);
-  return `${date.getDate()} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][date.getMonth()]}`;
+  return fmt.dayMonth(d);
 }
 
 export function SpaceBacklog({ workItems, sprints, members, epics, releases, workItemTypes = [], stages = [], customers = [], spaceId, spaceKey, currentUserId = null, initialFilters, projects = [] }: {
@@ -111,6 +113,9 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   /** Dự án của space (kèm epicIds) để nhóm việc theo dự án; rỗng = không hiện nút Dự án. */
   projects?: { id: string; name: string; epicIds: string[] }[];
 }) {
+  const tlWorkStatus = useTranslations("common.workStatus");
+  const tr = useTranslations("components.spaces.spaceBacklog");
+  const fmt = useFormat();
   const router = useRouter();
   // Nút ghi theo vai trò của space (server vẫn kiểm lại): Người xem không thấy Create / sprint actions.
   const can = useSpaceCan(spaceId);
@@ -190,7 +195,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     const ids = Array.from(selectedIds);
     try {
       await bulkMoveToSprintAction(ids, sprintId);
-      toast.success(`Moved ${ids.length} tasks`); setSelectedIds(new Set()); router.refresh();
+      toast.success(tr("movedN", { count: ids.length })); setSelectedIds(new Set()); router.refresh();
     } catch (err) { toastActionError(err); }
   }
 
@@ -198,7 +203,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     const ids = Array.from(selectedIds);
     try {
       await bulkUpdateStatusAction(ids, status);
-      toast.success(`Updated ${ids.length} tasks`); setSelectedIds(new Set()); router.refresh();
+      toast.success(tr("updatedN", { count: ids.length })); setSelectedIds(new Set()); router.refresh();
     } catch (err) { toastActionError(err); }
   }
   const [groupByEpic, setGroupByEpic] = useState(false);
@@ -331,7 +336,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
 
     try {
       await Promise.all(toMove.map((sid) => moveToSprint(sid, sprintId)));
-      toast.success(`Moved ${toMove.length} task${toMove.length > 1 ? "s" : ""}`);
+      toast.success(tr("movedN", { count: toMove.length }));
       setSelectedIds(new Set());
       router.refresh();
     } catch (err) { toastActionError(err); }
@@ -374,7 +379,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
       // Atomic: sprint move + backlog reorder in single transaction
       const moveIds = draggedStory.sprintId !== targetStory.sprintId ? idsToMove : [];
       await moveAndReorderBacklog(moveIds, targetStory.sprintId, newOrder);
-      toast.success(`Reordered ${idsToMove.length} item${idsToMove.length > 1 ? "s" : ""}`);
+      toast.success(tr("reorderedN", { count: idsToMove.length }));
       setSelectedIds(new Set());
       router.refresh();
     } catch (err) { toastActionError(err); }
@@ -407,19 +412,19 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
         ...(createUsesManager && createManager !== undefined && { managerId: managerIdForCreate(createManager) }),
         ...quickCreateExtraInput(createExtra),
       });
-      setCreateTitle(""); setCreateManager(undefined); setCreateExtra(EMPTY_QUICK_CREATE_EXTRA); setCreateSection(null); toast.success("Created"); router.refresh();
+      setCreateTitle(""); setCreateManager(undefined); setCreateExtra(EMPTY_QUICK_CREATE_EXTRA); setCreateSection(null); toast.success(tr("created")); router.refresh();
     } catch (err) { toastActionError(err); }
     finally { setCreating(false); }
   }
 
   async function handleCompleteSprint(id: string) {
-    if (!confirm("Hoàn thành sprint này? Việc chưa xong sẽ chuyển sang sprint kế tiếp (chưa có sprint kế tiếp thì về Backlog).")) return;
-    try { await completeSprint(id); toast.success("Sprint completed"); router.refresh(); }
+    if (!confirm(tr("confirmCompleteSprint"))) return;
+    try { await completeSprint(id); toast.success(tr("sprintCompleted")); router.refresh(); }
     catch (err) { toastActionError(err); }
   }
 
   async function handleStartSprint(id: string) {
-    try { await startSprint(id); toast.success("Sprint started"); router.refresh(); }
+    try { await startSprint(id); toast.success(tr("sprintStarted")); router.refresh(); }
     catch (err) { toastActionError(err); }
   }
 
@@ -429,9 +434,9 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   }
 
   async function handleDeleteSprint(id: string) {
-    if (!confirm("Delete this sprint? Tasks will move to backlog.")) return;
+    if (!confirm(tr("confirmDeleteSprint"))) return;
     setSprintMenuId(null);
-    try { await deleteSprint(id); toast.success("Sprint deleted"); router.refresh(); }
+    try { await deleteSprint(id); toast.success(tr("sprintDeleted")); router.refresh(); }
     catch (err) { toastActionError(err); }
   }
 
@@ -444,7 +449,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
       else noEpic.push(s);
     }
     for (const [, epicStories] of map) groups.push({ title: epicStories[0]?.parent?.title ?? "", workItems: epicStories });
-    if (noEpic.length > 0) groups.push({ title: "No Epic", workItems: noEpic });
+    if (noEpic.length > 0) groups.push({ title: tr("noEpic"), workItems: noEpic });
     return groups;
   }
 
@@ -460,7 +465,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     }
     const groups: { id: string; title: string; workItems: Story[] }[] = [];
     for (const p of projects) { const a = buckets.get(p.id); if (a) groups.push({ id: p.id, title: p.name, workItems: a }); }
-    if (none.length > 0) groups.push({ id: "__none", title: "Chưa thuộc dự án", workItems: none });
+    if (none.length > 0) groups.push({ id: "__none", title: tr("noProject"), workItems: none });
     return groups;
   }
 
@@ -503,7 +508,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     // Như Jira: chỉ sprint PLANNING trên cùng có "Start sprint"; đang có sprint chạy → nút tắt (mỗi space 1 sprint ACTIVE).
     const isNextToStart = !!sprint && sprint.id === nextSprintToStart?.id;
 
-    const dateRange = sprint ? `${formatSprintDate(sprint.startDate)} – ${formatSprintDate(sprint.endDate)}` : "";
+    const dateRange = sprint ? `${formatSprintDate(sprint.startDate, fmt)} – ${formatSprintDate(sprint.endDate, fmt)}` : "";
 
     return (
       <div key={sectionId}
@@ -518,7 +523,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
             {/* Left column: title + meta + goal */}
             <div className="flex min-w-0 flex-1 items-start gap-2">
               <button type="button" onClick={() => toggleSection(sectionId)} aria-expanded={!collapsed}
-                aria-label={collapsed ? `Mở rộng ${title}` : `Thu gọn ${title}`} className="mt-1 shrink-0">
+                aria-label={collapsed ? tr("expandSection", { title }) : tr("collapseSection", { title })} className="mt-1 shrink-0">
                 <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={`transition-transform text-slate-400 ${collapsed ? "" : "rotate-90"}`}><path d="M6 4L10 8L6 12" /></svg>
               </button>
   
@@ -526,7 +531,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
                 <button type="button" onClick={() => toggleSection(sectionId)} className="flex max-w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 text-left">
                   <span className="min-w-0 text-[13px] sm:text-[14px] font-bold text-slate-900 [overflow-wrap:anywhere]">{title}</span>
                   {sprint && <span className="whitespace-nowrap text-[11px] text-slate-400">{dateRange}</span>}
-                  <span className="whitespace-nowrap text-[11px] text-slate-400">({isFiltering ? `${sectionStories.length}/${totalAll}` : totalAll} work items)</span>
+                  <span className="whitespace-nowrap text-[11px] text-slate-400">{tr("workItemsCount", { count: isFiltering ? `${sectionStories.length}/${totalAll}` : String(totalAll) })}</span>
                 </button>
                 {sprint?.goal && <SprintGoalText key={sprint.id} goal={sprint.goal} className="mt-0.5" />}
                 {sprint?.productGoals?.map((g) => (
@@ -536,7 +541,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
                   <button type="button" onClick={() => openEditSprint(sprint)}
                     className="mt-1.5 flex items-center gap-1 rounded border border-dashed border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-400 hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50/30 transition-colors">
                     <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-                    Add sprint goal
+                    {tr("addSprintGoal")}
                   </button>
                 )}
               </div>
@@ -545,32 +550,32 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
             {/* Right column: estimates + actions, sprint members below */}
             <div className="flex shrink-0 flex-col items-start gap-2 pl-5 @2xl:items-end @2xl:pl-0">
               <div className="flex flex-wrap items-center gap-2 @2xl:flex-nowrap @2xl:gap-3">
-                <span className="whitespace-nowrap rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600" title="Tổng estimate">{formatEstimate(totalEstimate)}</span>
-                <span className="whitespace-nowrap rounded bg-green-100 px-2 py-0.5 text-[11px] font-bold text-green-700" title="Đã xong">{formatEstimate(doneEstimate)}</span>
-                <span className="whitespace-nowrap rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700" title="Còn lại">{formatEstimate(totalEstimate - doneEstimate)}</span>
+                <span className="whitespace-nowrap rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600" title={tr("totalEstimate")}>{formatEstimate(totalEstimate)}</span>
+                <span className="whitespace-nowrap rounded bg-green-100 px-2 py-0.5 text-[11px] font-bold text-green-700" title={tr("doneEstimate")}>{formatEstimate(doneEstimate)}</span>
+                <span className="whitespace-nowrap rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700" title={tr("remainingEstimate")}>{formatEstimate(totalEstimate - doneEstimate)}</span>
                 {isActive && canManageSprints && (
                   <button type="button" onClick={() => handleCompleteSprint(sectionId)} className="whitespace-nowrap rounded-lg border border-blue-200 bg-white px-2 sm:px-3 py-1 text-[10px] sm:text-[11px] font-semibold text-blue-700 hover:bg-blue-50 transition-colors">
-                    Complete sprint
+                    {tr("completeSprint")}
                   </button>
                 )}
                 {isNextToStart && canManageSprints && allSectionStories.length > 0 && (
                   <button type="button" onClick={() => handleStartSprint(sectionId)} disabled={!!runningSprint}
-                    title={runningSprint ? `Sprint "${runningSprint.name}" đang chạy — hoàn thành nó trước` : undefined}
+                    title={runningSprint ? tr("sprintRunning", { name: runningSprint.name }) : undefined}
                     className="whitespace-nowrap rounded-lg bg-blue-600 px-2 sm:px-3 py-1 text-[10px] sm:text-[11px] font-semibold text-white hover:bg-blue-700 transition-colors disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500">
-                    Start sprint
+                    {tr("startSprint")}
                   </button>
                 )}
                 {/* Create sprint button — on backlog header (Scrum mode only) */}
                 {!sprint && stages.length === 0 && canManageSprints && (
                   <button onClick={() => setCreatingSprint(true)}
                     className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 sm:px-3 py-1 text-[10px] sm:text-[11px] font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-600 transition-colors whitespace-nowrap">
-                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg> Create sprint
+                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg> {tr("createSprint")}
                   </button>
                 )}
                 {!sprint && stages.length === 0 && canManageSprints && (
-                  <button type="button" onClick={() => setBulkSprintOpen(true)} title="Tạo sprint hàng loạt theo tháng / quý"
+                  <button type="button" onClick={() => setBulkSprintOpen(true)} title={tr("bulkCreateHint")}
                     className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 sm:px-3 py-1 text-[10px] sm:text-[11px] font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-600 transition-colors whitespace-nowrap">
-                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="12" height="11" rx="1.5" /><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" /></svg> Tạo hàng loạt
+                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="12" height="11" rx="1.5" /><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" /></svg> {tr("bulkCreate")}
                   </button>
                 )}
                 {/* "..." menu for sprint */}
@@ -584,11 +589,11 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
                       <div className="absolute right-0 top-full z-30 mt-1 w-[150px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
                         {canManageSprints && <button onClick={() => openEditSprint(sprint)} className="flex w-full items-center gap-2 px-3 py-1.5 text-[12px] text-slate-700 hover:bg-slate-50">
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
-                          Edit sprint
+                          {tr("editSprint")}
                         </button>}
                         {canDeleteSprints && <button onClick={() => handleDeleteSprint(sectionId)} className="flex w-full items-center gap-2 px-3 py-1.5 text-[12px] text-red-500 hover:bg-red-50">
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
-                          Delete sprint
+                          {tr("deleteSprint")}
                         </button>}
                       </div>
                     )}
@@ -617,7 +622,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
                       {extra > 0 && <div className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-slate-200 text-[9px] font-semibold text-slate-600">+{extra}</div>}
                     </div>
                     <button type="button" onClick={() => setWorkloadSprintId(workloadSprintId === sectionId ? null : sectionId)}
-                      className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-slate-100 text-slate-400 hover:bg-blue-100 hover:text-blue-600 transition-colors" title="Workload" aria-label="Workload">
+                      className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-slate-100 text-slate-400 hover:bg-blue-100 hover:text-blue-600 transition-colors" title={tr("workload")} aria-label={tr("workload")}>
                       <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.5" /><circle cx="8" cy="8" r="1.5" /><circle cx="13" cy="8" r="1.5" /></svg>
                     </button>
                   </div>
@@ -649,11 +654,11 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
             {sectionStories.length === 0 && (
               <div className={`flex h-14 items-center justify-center gap-2 text-[11px] ${isOver ? "text-blue-500 bg-blue-50/50" : "text-slate-400"}`}>
                 {isOver ? (
-                  <><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>Drop here</>
+                  <><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>{tr("dropHere")}</>
                 ) : totalAll > 0 ? (
-                  <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>No matching items</>
+                  <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>{tr("noMatchingItems")}</>
                 ) : (
-                  <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>No tasks</>
+                  <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>{tr("noTasks")}</>
                 )}
               </div>
             )}
@@ -669,7 +674,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
                     onSelect={setCreateTypeId}
                     spaceId={spaceId}
                   />
-                  <Input autoFocus placeholder="What needs to be done?" value={createTitle} onChange={(e) => setCreateTitle(e.target.value)}
+                  <Input autoFocus placeholder={tr("whatNeedsToBeDone")} value={createTitle} onChange={(e) => setCreateTitle(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Escape") setCreateSection(null); }} disabled={creating}
                     className="h-8 flex-1 border-0 bg-transparent text-[13px] shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 p-0 placeholder:text-slate-400" />
                   {createUsesManager && (
@@ -678,14 +683,14 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
                 </div>
                 <QuickCreateExtraSection className="mt-2" value={createExtra} onChange={setCreateExtra} members={members} disabled={creating} />
                 {createExtra.status === "BLOCKED" && !createExtra.blockedReason.trim() ? (
-                  <p className="mt-1.5 text-[11px] text-amber-700">Trạng thái Bị chặn cần lý do — nhập lý do rồi bấm Enter ở ô tên việc để tạo.</p>
+                  <p className="mt-1.5 text-[11px] text-amber-700">{tr("biChanCanLyDo")}</p>
                 ) : null}
               </form>
             ) : canCreateItems && (
               <button onClick={() => { setCreateSection(sectionId); setCreateTitle(""); setCreateExtra(EMPTY_QUICK_CREATE_EXTRA); setCreateTypeId(workItemTypes[0]?.id ?? ""); }}
                 className="flex w-full items-center gap-2 border-t border-dashed border-slate-200 px-4 py-2.5 text-[12px] font-medium text-slate-400 hover:bg-blue-50/40 hover:text-blue-600 transition-colors">
                 <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-                Create
+                {tr("create")}
               </button>
             )}
           </div>
@@ -705,25 +710,25 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
       {/* Bulk action bar */}
       {selectedIds.size > 0 && (canEditItems || canDeleteItems) && (
         <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 sm:gap-3 rounded-lg border border-blue-300 bg-blue-50 px-3 sm:px-4 py-2 sm:py-2.5 shadow-[0_2px_8px_-2px_color-mix(in_oklab,var(--brand-500)_20%,transparent)]">
-          <span className="text-[11px] sm:text-[12px] font-semibold text-blue-700">{selectedIds.size} selected</span>
+          <span className="text-[11px] sm:text-[12px] font-semibold text-blue-700">{tr("selectedN", { count: selectedIds.size })}</span>
           {/* Đang xoá → khoá mọi nút trên thanh (fieldset disabled khoá cả nút con). */}
           <fieldset disabled={bulkDeleting} className="contents">
           {canEditItems && (<>
           <div className="hidden sm:block h-4 w-px bg-blue-200" />
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] sm:text-[11px] text-blue-600">Move to:</span>
+            <span className="text-[10px] sm:text-[11px] text-blue-600">{tr("moveTo")}</span>
             {activeSprints.map((s) => (
               <button key={s.id} onClick={() => bulkMoveToSprint(s.id)} className="rounded bg-blue-600 px-2 py-1 sm:py-0.5 text-[10px] font-semibold text-white hover:bg-blue-700 min-h-[28px] sm:min-h-0">{s.name}</button>
             ))}
-            <button onClick={() => bulkMoveToSprint(null)} className="rounded bg-slate-600 px-2 py-1 sm:py-0.5 text-[10px] font-semibold text-white hover:bg-slate-700 min-h-[28px] sm:min-h-0">Backlog</button>
+            <button onClick={() => bulkMoveToSprint(null)} className="rounded bg-slate-600 px-2 py-1 sm:py-0.5 text-[10px] font-semibold text-white hover:bg-slate-700 min-h-[28px] sm:min-h-0">{tr("backlog")}</button>
           </div>
           <div className="hidden sm:block h-4 w-px bg-blue-200" />
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] sm:text-[11px] text-blue-600">Status:</span>
+            <span className="text-[10px] sm:text-[11px] text-blue-600">{tr("statusLabel")}</span>
             {/* Bị chặn cần lý do từng việc → không có ở đổi hàng loạt (OGS-35). */}
             {BULK_STATUSES.map((s) => (
               <button key={s} onClick={() => bulkChangeStatus(s)}
-                className={`rounded border px-2 py-1 sm:py-0.5 text-[10px] font-semibold hover:opacity-80 min-h-[28px] sm:min-h-0 ${statusBadge(s)}`}>{statusLabel(s)}</button>
+                className={`rounded border px-2 py-1 sm:py-0.5 text-[10px] font-semibold hover:opacity-80 min-h-[28px] sm:min-h-0 ${statusBadge(s)}`}>{tlWorkStatus(s)}</button>
             ))}
           </div>
           </>)}
@@ -731,10 +736,10 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
             <div className="hidden sm:block h-4 w-px bg-blue-200" />
             <button type="button" onClick={() => requestBulkDelete(Array.from(selectedIds))}
               className="rounded bg-red-600 px-2.5 py-1 sm:py-0.5 text-[10px] font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60 min-h-[28px] sm:min-h-0">
-              {bulkDeleting ? "Đang xoá…" : "Xoá"}
+              {bulkDeleting ? tr("deleting") : tr("delete")}
             </button>
           </>)}
-          <button onClick={deselectAll} className="ml-auto text-[11px] text-blue-600 hover:underline disabled:cursor-not-allowed disabled:opacity-60">Clear selection</button>
+          <button onClick={deselectAll} className="ml-auto text-[11px] text-blue-600 hover:underline disabled:cursor-not-allowed disabled:opacity-60">{tr("clearSelection")}</button>
           </fieldset>
         </div>
       )}
@@ -744,7 +749,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
       {stages.length > 0 && (
         <>
           {stages.map((st) => renderSection(st.name, `stage-${st.id}`, workItems.filter((s) => (s.stageId ?? null) === st.id), null))}
-          {renderSection("Unassigned", "stage-null", workItems.filter((s) => !s.stageId), null)}
+          {renderSection(tr("noStage"), "stage-null", workItems.filter((s) => !s.stageId), null)}
         </>
       )}
 
@@ -755,7 +760,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
       })}
 
       {/* Backlog section */}
-      {stages.length === 0 && renderSection("Backlog", "backlog", backlogStories, null)}
+      {stages.length === 0 && renderSection(tr("backlog"), "backlog", backlogStories, null)}
 
       {/* Create sprint inline form — tên + ngày điền sẵn theo sprint cuối (sửa được) */}
       {creatingSprint && (
@@ -804,7 +809,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
           return (
             <div className="flex items-center gap-1.5 text-[12px]">
               {parent ? (
-                <button type="button" onClick={() => openItemPanel(parent.id)} title={`Mở ${parent.title}`}
+                <button type="button" onClick={() => openItemPanel(parent.id)} title={tr("openItem", { title: parent.title })}
                   className="flex items-center gap-1 text-blue-600 hover:underline">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8b5cf6" strokeWidth="2.5" strokeLinecap="round" className="shrink-0"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" /></svg>
                   {epicKey ? <span className="font-mono font-semibold">{epicKey}</span> : <span className="font-semibold truncate max-w-[140px]">{parent.title}</span>}
@@ -813,7 +818,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
                 <div className="relative">
                   <button onClick={() => setEpicPickerOpen((p) => !p)} className="flex items-center gap-1.5 rounded px-1.5 py-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
-                    <span className="font-medium">Add parent</span>
+                    <span className="font-medium">{tr("addParent")}</span>
                   </button>
                   {epicPickerOpen && (
                     <>
@@ -870,7 +875,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
         const assigneeMap = new Map<string, { name: string; avatarUrl: string | null; workItems: number; subtasks: number; totalEst: number; remainEst: number }>();
         for (const s of sprintStories) {
           const aId = s.assignee?.id ?? "__unassigned";
-          const aName = s.assignee?.name ?? "Unassigned";
+          const aName = s.assignee?.name ?? tr("unassigned");
           const prev = assigneeMap.get(aId) ?? { name: aName, avatarUrl: s.assignee?.avatarUrl ?? null, workItems: 0, subtasks: 0, totalEst: 0, remainEst: 0 };
           prev.workItems += 1;
           prev.subtasks += s._count.subtasks;
@@ -893,7 +898,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
               {/* Header */}
               <div className="flex items-start justify-between px-6 pt-5 pb-3">
                 <div>
-                  <h2 className="text-[16px] font-bold text-slate-900">Workload by assignee</h2>
+                  <h2 className="text-[16px] font-bold text-slate-900">{tr("workloadByAssignee")}</h2>
                   <p className="mt-0.5 text-[13px] text-slate-500">{sprint.name}</p>
                 </div>
                 <button onClick={() => setWorkloadSprintId(null)} className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors">
@@ -907,7 +912,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
                   <span className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${includeSubtasks ? "bg-green-500" : "bg-slate-300"}`}>
                     <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${includeSubtasks ? "translate-x-4" : "translate-x-0.5"}`} />
                   </span>
-                  <span className="text-[13px] text-slate-600">Include subtasks in estimates</span>
+                  <span className="text-[13px] text-slate-600">{tr("includeSubtasks")}</span>
                 </button>
               </div>
 
@@ -918,18 +923,18 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
                     <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" className="mx-auto mb-3 text-slate-300" strokeLinecap="round">
                       <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />
                     </svg>
-                    <p className="text-[14px] font-medium text-slate-500">No tasks in this sprint</p>
-                    <p className="mt-1 text-[12px] text-slate-400">Drag tasks from Backlog into this sprint</p>
+                    <p className="text-[14px] font-medium text-slate-500">{tr("noTasksInSprint")}</p>
+                    <p className="mt-1 text-[12px] text-slate-400">{tr("dragTasksHint")}</p>
                   </div>
                 ) : (
                   <table className="w-full">
                     <thead>
                       <tr className="border-b-2 border-slate-200">
-                        <th className="pb-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">Assignee</th>
-                        <th className="pb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 w-16">Tasks</th>
-                        {includeSubtasks && <th className="pb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 w-16">Subs</th>}
-                        <th className="pb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 w-20">Estimate</th>
-                        <th className="pb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 w-20">Remain</th>
+                        <th className="pb-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">{tr("colAssignee")}</th>
+                        <th className="pb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 w-16">{tr("colTasks")}</th>
+                        {includeSubtasks && <th className="pb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 w-16">{tr("colSubtasks")}</th>}
+                        <th className="pb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 w-20">{tr("colEstimate")}</th>
+                        <th className="pb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 w-20">{tr("colRemaining")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -950,7 +955,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
                     </tbody>
                     <tfoot>
                       <tr className="border-t-2 border-slate-300">
-                        <td className="py-3 text-[13px] font-bold text-slate-900">Total</td>
+                        <td className="py-3 text-[13px] font-bold text-slate-900">{tr("total")}</td>
                         <td className="text-center text-[13px] font-bold text-slate-900">{totals.workItems}</td>
                         {includeSubtasks && <td className="text-center text-[13px] font-bold text-slate-900">{totals.subtasks}</td>}
                         <td className="text-center"><span className="inline-flex rounded-md bg-blue-100 px-2 py-0.5 text-[12px] font-bold text-blue-800">{formatEstimate(totals.totalEst)}</span></td>
@@ -965,7 +970,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
               <div className="flex justify-end border-t border-slate-100 px-6 py-3">
                 <button onClick={() => setWorkloadSprintId(null)}
                   className="rounded-lg bg-blue-600 px-5 py-2 text-[13px] font-semibold text-white hover:bg-blue-700 transition-colors">
-                  Done
+                  {tr("close")}
                 </button>
               </div>
             </div>

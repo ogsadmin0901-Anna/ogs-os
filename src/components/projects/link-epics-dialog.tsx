@@ -11,6 +11,7 @@ import type { AvailableEpic } from "@/lib/projects/types";
 import { cn } from "@/lib/utils";
 import { TaskEditedContext } from "./plan/task-row";
 import { SECONDARY_BUTTON, SMALL_BUTTON, SUBMIT_BUTTON } from "./project-ui";
+import { useTranslations } from "next-intl";
 
 // "Thêm epic có sẵn" (owner 2026-11-05: "không có chỗ để add thêm epic hiện có vào dự án"): chọn 1 hay nhiều epic của space chưa
 // thuộc dự án nào (người xem sửa được) → gắn vào cuối dự án. Có ở đầu Kế hoạch của trang dự án (cả Timeline lẫn Danh sách) và
@@ -25,6 +26,7 @@ const fold = (value: string): string =>
     .toLowerCase();
 
 function LinkEpicsDialog({ projectId, epics, onClose }: { projectId: string; epics: readonly AvailableEpic[]; onClose: () => void }) {
+  const t = useTranslations("components.projects.linkEpicsDialog");
   const router = useRouter();
   const onLinked = useContext(TaskEditedContext);
   const searchId = useId();
@@ -55,10 +57,10 @@ function LinkEpicsDialog({ projectId, epics, onClose }: { projectId: string; epi
         await linkProjectEpic({ projectId, epicId: epic.id });
         added += 1;
       } catch (err) {
-        failure = actionErrorMessage(err, `Không thêm được ${epic.key}`);
+        failure = actionErrorMessage(err, t("khongThemDuoc", { key: epic.key }));
       }
     }
-    if (added > 0) toast.success(`Đã thêm ${added} epic vào dự án`);
+    if (added > 0) toast.success(t("daThemEpicVaoDu", { added }));
     if (failure) toast.error(failure);
     router.refresh();
     onLinked();
@@ -69,39 +71,38 @@ function LinkEpicsDialog({ projectId, epics, onClose }: { projectId: string; epi
   return (
     <GoalModal
       open
-      title="Thêm epic có sẵn"
-      subtitle="Chọn epic của space chưa thuộc dự án nào — epic vẫn ở Backlog và Timeline như cũ"
+      title={t("themEpicCoSan")}
+      subtitle={t("chonEpicCuaSpaceChua")}
       onClose={() => !saving && onClose()}
       width="max-w-xl"
       footer={
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={onClose} disabled={saving} className={SECONDARY_BUTTON}>
-            Huỷ
+            {t("huy")}
           </button>
           <button type="button" data-link-epics-save onClick={() => void save()} disabled={picked.size === 0 || saving} className={SUBMIT_BUTTON}>
-            {saving ? "Đang thêm…" : picked.size > 0 ? `Thêm ${picked.size} epic` : "Thêm epic"}
+            {saving ? t("dangThem") : picked.size > 0 ? t("themEpic", { size: picked.size }) : t("themEpic2")}
           </button>
         </div>
       }
     >
       {epics.length === 0 ? (
         <p className="rounded-lg bg-slate-50 px-3 py-3 text-[13px] leading-relaxed text-slate-600">
-          Space không còn epic nào để thêm — mọi epic bạn sửa được đều đã thuộc một dự án. Tạo epic mới ngay trên Timeline hoặc ở cuối
-          danh sách của dự án.
+          {t("spaceKhongConEpicNao")}
         </p>
       ) : (
         <div className="space-y-3">
           <div className="relative">
             <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <label htmlFor={searchId} className="sr-only">
-              Tìm epic
+              {t("timEpic")}
             </label>
             <input
               id={searchId}
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm theo tên hoặc mã epic"
+              placeholder={t("timTheoTenHoacMa")}
               className={cn(MODAL_INPUT, "pl-9")}
             />
           </div>
@@ -120,7 +121,7 @@ function LinkEpicsDialog({ projectId, epics, onClose }: { projectId: string; epi
                 </li>
               );
             })}
-            {shown.length === 0 && <li className="px-3 py-3 text-[13px] text-slate-500">Không có epic khớp “{query}”.</li>}
+            {shown.length === 0 && <li className="px-3 py-3 text-[13px] text-slate-500">{t("khongCoEpicKhop", { query })}</li>}
           </ul>
         </div>
       )}
@@ -130,12 +131,13 @@ function LinkEpicsDialog({ projectId, epics, onClose }: { projectId: string; epi
 
 /** Nút mở hộp "Thêm epic có sẵn". */
 export function LinkEpicsButton({ projectId, epics, className }: { projectId: string; epics: readonly AvailableEpic[]; className?: string }) {
+  const t = useTranslations("components.projects.linkEpicsDialog");
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" data-link-epics-open onClick={() => setOpen(true)} className={cn(SMALL_BUTTON, className)}>
         <Link2 size={14} aria-hidden />
-        Thêm epic có sẵn
+        {t("themEpicCoSan")}
       </button>
       {open && <LinkEpicsDialog projectId={projectId} epics={epics} onClose={() => setOpen(false)} />}
     </>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { BTN_PRIMARY, BTN_SECONDARY, GoalModal, MODAL_TEXTAREA, ModalField } from "@/components/goals/goal-modal";
 import { LOSS_REASON_MAX } from "@/lib/crm/deal-model";
+import { useTranslations } from "next-intl";
 
 // Hộp thoại lý do mất (OGS-60): kéo deal sang Cancel trên kanban → bắt buộc nhập lý do. Huỷ → deal giữ stage cũ.
 
@@ -21,6 +22,7 @@ export function DealLossDialog({
   onCancel: () => void;
   onConfirm: (reason: string) => void;
 }) {
+  const t = useTranslations("components.crm.deals.dealLossDialog");
   const [reason, setReason] = useState(initialReason ?? "");
   const [touched, setTouched] = useState(false);
   const empty = reason.trim().length === 0;
@@ -33,22 +35,22 @@ export function DealLossDialog({
   return (
     <GoalModal
       open
-      title={`Chuyển deal sang ${stageName}`}
+      title={t("chuyenDealSang", { stageName })}
       subtitle={dealTitle}
       onClose={onCancel}
       footer={
         <>
           <div className="flex-1" />
-          <button type="button" className={BTN_SECONDARY} onClick={onCancel} disabled={saving}>Huỷ</button>
-          <button type="button" className={BTN_PRIMARY} onClick={submit} disabled={saving}>{saving ? "Đang lưu…" : "Xác nhận"}</button>
+          <button type="button" className={BTN_SECONDARY} onClick={onCancel} disabled={saving}>{t("huy")}</button>
+          <button type="button" className={BTN_PRIMARY} onClick={submit} disabled={saving}>{saving ? t("dangLuu") : t("xacNhan")}</button>
         </>
       }
     >
       <ModalField
-        label="Lý do mất / tạm dừng"
+        label={t("lyDoMatTamDung")}
         htmlFor="deal-loss-reason"
         required
-        hint={touched && empty ? <span className="text-red-600">Nhập lý do trước khi chuyển deal sang {stageName}.</span> : `Tối đa ${LOSS_REASON_MAX} ký tự.`}
+        hint={touched && empty ? <span className="text-red-600">{t("nhapLyDoTruocKhi", { stageName })}</span> : t("toiDaKyTu", { LOSS_REASON_MAX })}
       >
         <textarea
           id="deal-loss-reason"
@@ -59,7 +61,7 @@ export function DealLossDialog({
           onChange={(e) => setReason(e.target.value)}
           aria-invalid={touched && empty}
           className={MODAL_TEXTAREA}
-          placeholder="VD: Khách chọn đối tác khác, ngân sách bị cắt…"
+          placeholder={t("vDKhachChonDoiTac")}
         />
       </ModalField>
     </GoalModal>

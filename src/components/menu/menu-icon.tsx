@@ -11,6 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { MENU_ICON_KEYS, type MenuIconKey } from "@/lib/menu/menu-layout";
+import { useTranslations } from "next-intl";
 
 const ICONS: Record<MenuIconKey, LucideIcon> = {
   "layout-dashboard": LayoutDashboard, "list-todo": ListTodo, calendar: Calendar, "calendar-check": CalendarCheck,
@@ -40,6 +41,7 @@ export function IconPicker({ value, fallback, onChange, label }: {
   onChange: (icon: MenuIconKey | null) => void;
   label: string;
 }) {
+  const tr = useTranslations("components.menu.menuIcon");
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -106,7 +108,7 @@ export function IconPicker({ value, fallback, onChange, label }: {
           </div>
           <button type="button" onClick={() => pick(null)}
             className="mt-2 w-full rounded-md px-2 py-1.5 text-left text-[12px] text-slate-600 hover:bg-slate-100">
-            Dùng icon mặc định
+            {tr("dungIconMacDinh")}
           </button>
         </div>,
         document.body,
