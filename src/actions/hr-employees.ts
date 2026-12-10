@@ -10,26 +10,26 @@ import { requireHrManage, requireHrViewer } from "@/lib/hr/access";
 import { createLoginAccount, hashAccountPassword, PASSWORD_MIN, USERNAME_MAX } from "@/lib/hr/account";
 import { deleteContractObject } from "@/lib/hr/contract-files";
 import {
+  assignmentRowIssues,
   assignmentText,
   cellKey,
+  cellsWithKeptScope,
   clampPage,
   contractText,
   diffSnapshots,
-  duplicateCell,
   EMPLOYEE_FIELD_LABEL,
   EMPLOYEE_PAGE_SIZE,
   EMPLOYEE_STATUS_LABEL,
   filterEmployees,
-  findOwnerConflict,
   formatDay,
   GENDER_LABEL,
   HR_MSG,
   normalizeCode,
   normalizeEmail,
-  ownerTakenMessage,
   PERSONAL_DATE_FIELDS,
   PERSONAL_FIELD_LABEL,
   PERSONAL_FIELDS,
+  splitAssignmentRows,
   withDescendants,
   wouldCreateCycle,
   type EmployeeListFilters,
@@ -187,14 +187,13 @@ interface NamedItem {
 
 async function loadCatalogMaps(tx: Tx) {
   const sel = { select: { id: true, name: true, isActive: true } };
-  const [department, jobTitle, level, employeeType, channel, industry, scope] = await Promise.all([
+  const [department, jobTitle, level, employeeType, channel, industry] = await Promise.all([
     tx.hrDepartment.findMany(sel),
     tx.hrJobTitle.findMany(sel),
     tx.hrJobLevel.findMany(sel),
     tx.hrEmployeeType.findMany(sel),
     tx.hrChannel.findMany(sel),
     tx.hrIndustry.findMany(sel),
-    tx.hrScope.findMany(sel),
   ]);
   const toMap = (rows: NamedItem[]) => new Map(rows.map((r) => [r.id, r]));
   return {
@@ -204,7 +203,6 @@ async function loadCatalogMaps(tx: Tx) {
     employeeType: toMap(employeeType),
     channel: toMap(channel),
     industry: toMap(industry),
-    scope: toMap(scope),
   };
 }
 
@@ -271,7 +269,7 @@ function mainSnapshot(
 }
 
 function assignmentSnapshot(
-  rows: { channelId: string; industryId: string; role: "OWNER" | "SUPPORT"; scopeId: string | null }[],
+  rows: { channelId: string; industryId: string; role: "OWNER" | "SUPPORT" }[],
   maps: Awaited<ReturnType<typeof loadCatalogMaps>>,
 ): { values: Snapshot; labels: Record<string, string> } {
   const values: Snapshot = {};
@@ -279,7 +277,7 @@ function assignmentSnapshot(
   for (const a of rows) {
     const key = cellKey(a.channelId, a.industryId);
     labels[key] = `Phân công ${maps.channel.get(a.channelId)?.name ?? "?"} × ${maps.industry.get(a.industryId)?.name ?? "?"}`;
-    values[key] = assignmentText(a.role, a.scopeId ? (maps.scope.get(a.scopeId)?.name ?? null) : null);
+    values[key] = assignmentText(a.role);
   }
   return { values, labels };
 }
@@ -336,11 +334,11 @@ async function validateAndSave(tx: Tx, data: EmployeeSaveData, actorId: string, 
     }
   }
 
-  // Phân công kênh × ngành.
-  const assignments = data.assignments.map((a) => ({ ...a, scopeId: a.scopeId ?? null }));
-  if (duplicateCell(assignments)) throw new ActionError("Mỗi ô kênh × ngành hàng chỉ gán 1 lần cho 1 nhân viên");
+  // Phân công kênh × ngành (OGS-94): form gửi theo dòng (1 kênh + nhiều ngành + vai trò) → tách thành từng cặp. Kiểm từng cặp,
+  // gom ĐỦ lỗi (dòng không có ngành, cặp lặp giữa các dòng, mọi ngành đã có owner khác) rồi chặn cả lần lưu. Scope không kiểm nữa.
+  const cells = splitAssignmentRows(data.assignments);
   const currentCells = new Map((current?.assignments ?? []).map((a) => [cellKey(a.channelId, a.industryId), a]));
-  for (const a of assignments) {
+  for (const a of cells) {
     const channel = maps.channel.get(a.channelId);
     const industry = maps.industry.get(a.industryId);
     if (!channel) throw new ActionError("Kênh không tồn tại");
@@ -350,25 +348,24 @@ async function validateAndSave(tx: Tx, data: EmployeeSaveData, actorId: string, 
     if (isNew && data.status === "RESIGNED") throw new ActionError(HR_MSG.resignedAssignment);
     if (!before && !channel.isActive) throw new ActionError(`Kênh "${channel.name}": ${HR_MSG.inactiveItem}`);
     if (!before && !industry.isActive) throw new ActionError(`Ngành hàng "${industry.name}": ${HR_MSG.inactiveItem}`);
-    assertCatalogPick(maps.scope, a.scopeId, before?.scopeId, "Scope");
   }
-  const ownerCells = assignments.filter((a) => a.role === "OWNER");
-  if (ownerCells.length) {
-    const owners = await tx.hrChannelAssignment.findMany({
-      where: { role: "OWNER", OR: ownerCells.map((a) => ({ channelId: a.channelId, industryId: a.industryId })) },
-      select: { channelId: true, industryId: true, employeeId: true, employee: { select: { fullName: true } } },
-    });
-    const conflict = findOwnerConflict(selfId, assignments, owners);
-    if (conflict) {
-      throw new ActionError(
-        ownerTakenMessage(
-          maps.channel.get(conflict.channelId)?.name ?? "?",
-          maps.industry.get(conflict.industryId)?.name ?? "?",
-          conflict.employee.fullName,
-        ),
-      );
-    }
-  }
+  const ownerCells = cells.filter((a) => a.role === "OWNER");
+  const owners = ownerCells.length
+    ? await tx.hrChannelAssignment.findMany({
+        where: { role: "OWNER", OR: ownerCells.map((a) => ({ channelId: a.channelId, industryId: a.industryId })) },
+        select: { channelId: true, industryId: true, employeeId: true, employee: { select: { fullName: true } } },
+      })
+    : [];
+  const rowIssues = assignmentRowIssues(
+    data.assignments,
+    owners.map((o) => ({ channelId: o.channelId, industryId: o.industryId, employeeId: o.employeeId, fullName: o.employee.fullName })),
+    selfId,
+    { channel: (id) => maps.channel.get(id)?.name ?? "?", industry: (id) => maps.industry.get(id)?.name ?? "?" },
+  );
+  const issueText = [...new Set(rowIssues.flat())].join("; ");
+  if (issueText) throw new ActionError(issueText);
+  // Giữ scope cũ theo cặp kênh + ngành (kể cả khi đổi vai trò); cặp mới → null.
+  const assignments = cellsWithKeptScope(cells, current?.assignments ?? []);
 
   // Tài khoản đăng nhập (bước 5, tuỳ chọn): email đã có tài khoản → gắn; chưa có → tạo như trang quản trị người dùng.
   let linkUserId: string | null = null;

@@ -73,11 +73,11 @@ export const personalSchema = z.object({
 });
 export type PersonalInput = z.infer<typeof personalSchema>;
 
-export const assignmentSchema = z.object({
+/** 1 dòng phân công ở Bước 3 (OGS-94): 1 kênh + nhiều ngành + vai trò. Server tách thành từng cặp kênh × ngành khi lưu. */
+export const assignmentRowSchema = z.object({
   channelId: requiredId,
-  industryId: requiredId,
+  industryIds: z.array(requiredId).max(100, "Tối đa 100 ngành hàng mỗi dòng"),
   role: z.enum(ASSIGNMENT_ROLES),
-  scopeId: optionalId,
 });
 
 export const employeeSaveSchema = z.object({
@@ -101,7 +101,7 @@ export const employeeSaveSchema = z.object({
   employeeTypeId: optionalId,
   managerId: optionalId,
   secondaryManagerIds: z.array(requiredId).max(20, "Tối đa 20 báo cáo phụ"),
-  assignments: z.array(assignmentSchema).max(100, "Tối đa 100 dòng phân công"),
+  assignments: z.array(assignmentRowSchema).max(100, "Tối đa 100 dòng phân công"),
   personal: personalSchema,
   account: z.object({
     create: z.boolean(),

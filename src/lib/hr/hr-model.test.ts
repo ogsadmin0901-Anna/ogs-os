@@ -1,24 +1,28 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  ASSIGNMENT_NO_INDUSTRY,
+  assignmentRowIssues,
   canViewEmployee,
+  cellsWithKeptScope,
   canViewSensitive,
   clampPage,
   diffSnapshots,
   EMPLOYEE_FIELD_LABEL,
   HIDDEN_HISTORY_FIELDS,
-  duplicateCell,
   filterEmployees,
   filterSensitive,
-  findOwnerConflict,
   flattenTree,
   foldText,
   formatDay,
+  groupAssignmentRows,
   latestContract,
   normalizeEmail,
   parseYmd,
   seedWorkEmail,
+  splitAssignmentRows,
   toYmd,
+  VISIBLE_CATALOG_KINDS,
   withDescendants,
   wouldCreateCycle,
   type FilterableEmployee,
@@ -118,19 +122,93 @@ test("diffSnapshots: mỗi trường đổi 1 dòng, rỗng = trống", () => {
   ]);
 });
 
-test("findOwnerConflict: ô đã có owner khác → báo owner hiện tại", () => {
-  const owners = [{ channelId: "shopee", industryId: "fmcg", employeeId: "A", name: "Anh A" }];
-  const wantOwner = [{ channelId: "shopee", industryId: "fmcg", role: "OWNER" as const, scopeId: null }];
-  assert.equal(findOwnerConflict("B", wantOwner, owners)?.name, "Anh A");
-  assert.equal(findOwnerConflict("A", wantOwner, owners), null); // chính owner lưu lại
-  assert.equal(findOwnerConflict("B", [{ ...wantOwner[0], role: "SUPPORT" }], owners), null);
-  assert.equal(findOwnerConflict(null, wantOwner, owners)?.employeeId, "A"); // NV mới
+// ---------- Phân công: dòng nhiều ngành (OGS-94) ----------
+
+const names = {
+  channel: (id: string) => ({ shopee: "Shopee", tiktok: "Tiktok" })[id] ?? id,
+  industry: (id: string) => ({ fmcg: "FMCG", beauty: "Beauty", remaining: "Remaining" })[id] ?? id,
+};
+
+test("groupAssignmentRows: hồ sơ cũ 1 ngành/dòng → gộp cặp cùng kênh + vai trò (AC4)", () => {
+  const cells = [
+    { channelId: "shopee", industryId: "fmcg", role: "OWNER" as const },
+    { channelId: "tiktok", industryId: "fmcg", role: "OWNER" as const },
+    { channelId: "shopee", industryId: "beauty", role: "OWNER" as const },
+    { channelId: "shopee", industryId: "remaining", role: "SUPPORT" as const },
+  ];
+  assert.deepEqual(groupAssignmentRows(cells), [
+    { channelId: "shopee", industryIds: ["fmcg", "beauty"], role: "OWNER" },
+    { channelId: "tiktok", industryIds: ["fmcg"], role: "OWNER" },
+    { channelId: "shopee", industryIds: ["remaining"], role: "SUPPORT" },
+  ]);
+  assert.deepEqual(groupAssignmentRows([]), []);
 });
 
-test("duplicateCell: 1 NV chỉ 1 dòng / ô", () => {
-  const a = { channelId: "c", industryId: "i", role: "OWNER" as const, scopeId: null };
-  assert.equal(duplicateCell([a, { ...a, channelId: "d" }]), null);
-  assert.ok(duplicateCell([a, { ...a, role: "SUPPORT" }]));
+test("splitAssignmentRows → groupAssignmentRows: lưu rồi mở lại vẫn đủ ngành (AC1)", () => {
+  const rows = [{ channelId: "shopee", industryIds: ["fmcg", "beauty"], role: "OWNER" as const }];
+  const cells = splitAssignmentRows(rows);
+  assert.deepEqual(cells, [
+    { channelId: "shopee", industryId: "fmcg", role: "OWNER" },
+    { channelId: "shopee", industryId: "beauty", role: "OWNER" },
+  ]);
+  assert.deepEqual(groupAssignmentRows(cells), rows);
+});
+
+test("assignmentRowIssues: báo đủ mọi ngành đã có owner người khác, đúng dòng (AC2)", () => {
+  const rows = [
+    { channelId: "tiktok", industryIds: ["fmcg"], role: "OWNER" as const },
+    { channelId: "shopee", industryIds: ["fmcg", "beauty", "remaining"], role: "OWNER" as const },
+  ];
+  const owners = [
+    { channelId: "shopee", industryId: "beauty", employeeId: "B", fullName: "Nguyễn B" },
+    { channelId: "shopee", industryId: "remaining", employeeId: "C", fullName: "Trần C" },
+    { channelId: "shopee", industryId: "fmcg", employeeId: "A", fullName: "Lê A" }, // chính hồ sơ đang sửa
+  ];
+  assert.deepEqual(assignmentRowIssues(rows, owners, "A", names), [
+    [],
+    ["Beauty trên Shopee đã có owner: Nguyễn B", "Remaining trên Shopee đã có owner: Trần C"],
+  ]);
+  // NV mới (chưa có id): cả FMCG cũng trùng.
+  assert.equal(assignmentRowIssues(rows, owners, null, names)[1].length, 3);
+  // Vai trò Support thì không vướng luật owner.
+  assert.deepEqual(assignmentRowIssues([{ ...rows[1], role: "SUPPORT" }], owners, "A", names), [[]]);
+});
+
+test("assignmentRowIssues: dòng không có ngành (AC5) và cặp trùng giữa 2 dòng", () => {
+  const rows = [
+    { channelId: "shopee", industryIds: ["fmcg"], role: "OWNER" as const },
+    { channelId: "shopee", industryIds: [], role: "SUPPORT" as const },
+    { channelId: "shopee", industryIds: ["beauty", "fmcg"], role: "SUPPORT" as const },
+    { channelId: "tiktok", industryIds: ["fmcg"], role: "SUPPORT" as const },
+  ];
+  assert.deepEqual(assignmentRowIssues(rows, [], "A", names), [
+    [],
+    [ASSIGNMENT_NO_INDUSTRY],
+    ["Ngành FMCG trên kênh Shopee đã có ở dòng khác"],
+    [],
+  ]);
+});
+
+test("cellsWithKeptScope: giữ scope cũ theo kênh + ngành kể cả khi đổi vai trò, cặp mới để trống (AC6)", () => {
+  const current = [
+    { channelId: "shopee", industryId: "fmcg", scopeId: "ops" },
+    { channelId: "shopee", industryId: "beauty", scopeId: null },
+    { channelId: "tiktok", industryId: "fmcg", scopeId: "ads" }, // bị bỏ khi lưu
+  ];
+  const cells = splitAssignmentRows([{ channelId: "shopee", industryIds: ["fmcg", "beauty", "remaining"], role: "SUPPORT" }]);
+  assert.deepEqual(
+    cellsWithKeptScope(cells, current).map((c) => [c.industryId, c.role, c.scopeId]),
+    [
+      ["fmcg", "SUPPORT", "ops"],
+      ["beauty", "SUPPORT", null],
+      ["remaining", "SUPPORT", null],
+    ],
+  );
+});
+
+test("VISIBLE_CATALOG_KINDS: trang danh mục không còn Scope (AC3)", () => {
+  assert.ok(!VISIBLE_CATALOG_KINDS.includes("scope"));
+  assert.ok(VISIBLE_CATALOG_KINDS.includes("industry"));
 });
 
 const row = (over: Partial<FilterableEmployee> & { id: string }): FilterableEmployee & { id: string } => ({

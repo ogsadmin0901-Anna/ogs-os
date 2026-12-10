@@ -11,7 +11,7 @@ import { CustomSelect } from "@/components/custom-select";
 import { Field, HrModal, inputClass } from "@/components/hr/hr-ui";
 import { createCatalogItem, deleteCatalogItem, setCatalogItemActive, updateCatalogItem } from "@/actions/hr-catalog";
 import { actionErrorMessage } from "@/lib/action-error";
-import { CATALOG_KINDS, CATALOG_LABEL, flattenTree, HR_MSG, withDescendants, type CatalogKind } from "@/lib/hr/hr-model";
+import { CATALOG_LABEL, flattenTree, HR_MSG, withDescendants, VISIBLE_CATALOG_KINDS, type CatalogKind } from "@/lib/hr/hr-model";
 import { employeeTypeLabel, hrText, type HrLocale } from "@/lib/hr/hr-i18n";
 import type { CatalogOption, CatalogOptions } from "@/lib/hr/queries";
 import { cn } from "@/lib/utils";
@@ -185,7 +185,7 @@ export function HrCatalog({
   return (
     <div className="space-y-4">
       <div role="tablist" aria-label="Danh mục" className="flex flex-wrap gap-1">
-        {CATALOG_KINDS.map((k) => (
+        {VISIBLE_CATALOG_KINDS.map((k) => (
           <button
             key={k}
             role="tab"
@@ -212,13 +212,11 @@ export function HrCatalog({
                 ? "Dạng cây — chọn phòng cha khi thêm / sửa. "
                 : kind === "level"
                   ? "Thứ hạng nhỏ đứng trước. "
-                  : kind === "scope"
-                    ? "Phạm vi việc trong phân công (vd Vận hành, Quảng cáo, CSKH). "
-                    : kind === "jobTitle"
-                      ? t("jobTitleCatalogHint")
-                      : kind === "employeeType"
-                        ? `${t("employeeTypeCatalogHint")} `
-                        : ""}
+                  : kind === "jobTitle"
+                    ? t("jobTitleCatalogHint")
+                    : kind === "employeeType"
+                      ? `${t("employeeTypeCatalogHint")} `
+                      : ""}
               Mục đã ngừng không hiện khi chọn mới; hồ sơ đang dùng vẫn hiển thị bình thường.
             </p>
           </div>

@@ -12,8 +12,10 @@ import { Field, inputClass } from "@/components/hr/hr-ui";
 import { checkEmployeeDuplicate, saveEmployee } from "@/actions/hr-employees";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
+  ASSIGNMENT_NO_INDUSTRY,
   ASSIGNMENT_ROLE_LABEL,
   ASSIGNMENT_ROLES,
+  assignmentRowIssues,
   cellKey,
   EMPLOYEE_STATUS_LABEL,
   EMPLOYEE_STATUSES,
@@ -25,6 +27,7 @@ import {
   jobTitleChoices,
   normalizeEmail,
   PERSONAL_FIELD_LABEL,
+  splitAssignmentRows,
   type AssignmentRoleValue,
   type EmployeeStatusValue,
   type PersonalField,
@@ -107,7 +110,7 @@ function stepOfError(message: string): number {
   const step1: string[] = [HR_MSG.codeTaken, HR_MSG.codeRequired, HR_MSG.emailTaken, HR_MSG.emailRequired, HR_MSG.emailInvalid, HR_MSG.fullNameRequired];
   if (step1.includes(message) || message.startsWith("Ngày vào làm") || message.startsWith("Mã NV") || message.startsWith("Họ tên")) return 0;
   if (/quản lý|báo cáo phụ|Phòng ban|Phòng kiêm nhiệm|Chức danh|Cấp bậc|Loại nhân sự/i.test(message)) return 1;
-  if (/owner|Ô |Kênh|Ngành hàng|Scope|phân công|ô kênh/i.test(message)) return 2;
+  if (/owner|Ô |Kênh|Ngành|phân công|ô kênh/i.test(message)) return 2;
   if (/Mật khẩu|tài khoản|tên đăng nhập/i.test(message)) return 4;
   if (Object.values(PERSONAL_FIELD_LABEL).some((l) => message.includes(l)) || /CCCD|Giới tính|Email cá nhân|SĐT|người liên hệ|ngân hàng|Địa chỉ|Nơi cấp|Quan hệ/i.test(message)) return 3;
   return -1;
@@ -290,20 +293,23 @@ export function EmployeeWizard({
 
   // ---------- Bước 3: phân công ----------
 
+  // OGS-94: mỗi dòng = 1 kênh + nhiều ngành (chip) + vai trò; server tách thành từng cặp kênh × ngành khi lưu. Kênh / ngành đã
+  // ngừng chỉ hiện khi hồ sơ đang giữ sẵn (kênh có trong hồ sơ / cặp kênh × ngành có trong hồ sơ).
   const initialCells = useMemo(
-    () => new Map((initial?.assignments ?? []).map((a) => [cellKey(a.channelId, a.industryId), a])),
+    () => new Set(splitAssignmentRows(initial?.assignments ?? []).map((a) => cellKey(a.channelId, a.industryId))),
     [initial?.assignments],
   );
-  const ownerByCell = useMemo(() => new Map(cellOwners.map((o) => [cellKey(o.channelId, o.industryId), o])), [cellOwners]);
+  const initialChannels = useMemo(() => new Set((initial?.assignments ?? []).map((a) => a.channelId)), [initial?.assignments]);
+  /** Đã bấm Lưu mà Bước 3 còn lỗi → hiện cả lỗi "Chọn ít nhất 1 ngành hàng" (dòng mới thêm chưa báo ngay). */
+  const [showAssignmentErrors, setShowAssignmentErrors] = useState(false);
 
   function addAssignment() {
     const channel = catalogs.channel.find((c) => c.isActive);
-    const industry = catalogs.industry.find((i) => i.isActive);
-    if (!channel || !industry) {
+    if (!channel || !catalogs.industry.some((i) => i.isActive)) {
       toast.error("Chưa có kênh / ngành hàng nào đang dùng — thêm ở Danh mục trước");
       return;
     }
-    set("assignments", [...values.assignments, { channelId: channel.id, industryId: industry.id, role: "SUPPORT", scopeId: NONE }]);
+    set("assignments", [...values.assignments, { channelId: channel.id, industryIds: [], role: "SUPPORT" }]);
   }
   function updateAssignment(index: number, patch: Partial<Values["assignments"][number]>) {
     set(
@@ -312,23 +318,28 @@ export function EmployeeWizard({
     );
   }
 
-  const assignmentIssues = values.assignments.map((a, index) => {
-    const key = cellKey(a.channelId, a.industryId);
-    if (values.assignments.findIndex((b) => cellKey(b.channelId, b.industryId) === key) !== index) {
-      return "Ô này đã có ở dòng trên";
-    }
-    const owner = ownerByCell.get(key);
-    if (a.role === "OWNER" && owner && owner.employeeId !== employeeId) {
-      return `Ô này đã có owner ${owner.fullName}. Bỏ owner cũ trước rồi gán lại`;
-    }
-    return null;
-  });
+  const industryById = useMemo(() => new Map(catalogs.industry.map((i) => [i.id, i])), [catalogs.industry]);
+  const assignmentIssues = useMemo(
+    () =>
+      assignmentRowIssues(values.assignments, cellOwners, employeeId, {
+        channel: (id) => catalogs.channel.find((c) => c.id === id)?.name ?? "?",
+        industry: (id) => industryById.get(id)?.name ?? "?",
+      }),
+    [values.assignments, cellOwners, employeeId, catalogs.channel, industryById],
+  );
+  const hasAssignmentIssues = assignmentIssues.some((list) => list.length > 0);
 
   // ---------- Lưu ----------
 
   async function handleSave() {
     if (!validateStep1()) {
       setStep(0);
+      return;
+    }
+    if (hasAssignmentIssues) {
+      setShowAssignmentErrors(true);
+      setFormError(t("assignmentRowErrors"));
+      setStep(2);
       return;
     }
     if (createAccount && !initial?.accountUsername && password && password.length < 6) {
@@ -355,6 +366,11 @@ export function EmployeeWizard({
         setErrors((e) => ({ ...e, workEmail: message }));
       } else setFormError(message);
       if (target >= 0) setStep(target);
+      // Lỗi phân công (vd ngành vừa có owner khác): tải lại chủ các ô để lỗi hiện dưới đúng dòng (state form giữ nguyên).
+      if (target === 2) {
+        setShowAssignmentErrors(true);
+        router.refresh();
+      }
     } finally {
       setSaving(false);
     }
@@ -565,62 +581,105 @@ export function EmployeeWizard({
       </div>
     );
   } else if (step === 2) {
-    const channelOpts = (keep: string) => catalogSelectOptions(catalogs.channel, keep, "").filter((o) => o.value !== NONE);
-    const industryOpts = (keep: string) => catalogSelectOptions(catalogs.industry, keep, "").filter((o) => o.value !== NONE);
+    const inactive = (name: string) => `${name} ${t("inactiveSuffix")}`;
+    const channelOpts = (keep: string) =>
+      catalogSelectOptions(catalogs.channel, keep, "", false, (name) => name).filter((o) => o.value !== NONE);
+    const industryLabel = (id: string) => {
+      const item = industryById.get(id);
+      if (!item) return "?";
+      return item.isActive ? item.name : inactive(item.name);
+    };
+    /** Ngành còn chọn thêm được ở 1 dòng: đang dùng, hoặc đã ngừng nhưng hồ sơ đang giữ cặp kênh × ngành đó. */
+    const industryAddOpts = (row: Values["assignments"][number]): CustomSelectOption[] =>
+      catalogs.industry
+        .filter((i) => !row.industryIds.includes(i.id) && (i.isActive || initialCells.has(cellKey(row.channelId, i.id))))
+        .map((i) => ({ value: i.id, label: i.isActive ? i.name : inactive(i.name) }));
     body = (
       <div className="space-y-3">
-        <p className="text-[12px] text-slate-500">
-          Mỗi ô kênh × ngành hàng có 1 owner và nhiều support. Ô đã có owner khác thì phải bỏ owner cũ trước.
-        </p>
-        {values.assignments.length === 0 && <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-[13px] text-slate-500">Chưa phụ trách kênh nào</p>}
+        <p className="text-[12px] text-slate-500">{t("assignmentHint")}</p>
+        {values.assignments.length === 0 && (
+          <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-[13px] text-slate-500">{t("assignmentEmpty")}</p>
+        )}
         {values.assignments.map((a, index) => {
-          const before = initialCells.get(cellKey(a.channelId, a.industryId));
+          const issues = assignmentIssues[index].filter((msg) => showAssignmentErrors || msg !== ASSIGNMENT_NO_INDUSTRY);
           return (
-            <div key={index} className="rounded-lg border border-slate-200 p-3">
-              <div className="grid gap-2 sm:grid-cols-[1fr_1fr_140px_1fr_auto] sm:items-end">
-                <Field label="Kênh">
-                  <CustomSelect size="sm" value={a.channelId} onChange={(v) => updateAssignment(index, { channelId: v })} options={channelOpts(before ? a.channelId : NONE)} aria-label="Kênh" />
+            <div key={index} className={cn("rounded-lg border p-3", issues.length ? "border-red-200" : "border-slate-200")}>
+              <div className="grid gap-2 sm:grid-cols-[180px_1fr_140px_auto] sm:items-start">
+                <Field label={t("assignmentChannel")}>
+                  <CustomSelect
+                    size="sm"
+                    value={a.channelId}
+                    onChange={(v) => updateAssignment(index, { channelId: v })}
+                    options={channelOpts(initialChannels.has(a.channelId) ? a.channelId : NONE)}
+                    aria-label={t("assignmentChannel")}
+                  />
                 </Field>
-                <Field label="Ngành hàng">
-                  <CustomSelect size="sm" value={a.industryId} onChange={(v) => updateAssignment(index, { industryId: v })} options={industryOpts(before ? a.industryId : NONE)} aria-label="Ngành hàng" />
+                <Field label={t("assignmentIndustries")}>
+                  <div className="space-y-1.5">
+                    {a.industryIds.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {a.industryIds.map((id) => (
+                          <span
+                            key={id}
+                            className="inline-flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-2.5 pr-1 text-[12px] text-slate-700"
+                          >
+                            {industryLabel(id)}
+                            <button
+                              type="button"
+                              onClick={() => updateAssignment(index, { industryIds: a.industryIds.filter((x) => x !== id) })}
+                              className="rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                              aria-label={t("removeIndustry", { name: industryLabel(id) })}
+                            >
+                              <X className="size-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <CustomSelect
+                      size="sm"
+                      value=""
+                      onChange={(v) => v && updateAssignment(index, { industryIds: [...a.industryIds, v] })}
+                      options={industryAddOpts(a)}
+                      placeholder={t("addIndustry")}
+                      alwaysSearchable
+                      emptyText={t("noMoreIndustries")}
+                      aria-label={t("addIndustry")}
+                    />
+                  </div>
                 </Field>
-                <Field label="Vai trò">
+                <Field label={t("assignmentRole")}>
                   <CustomSelect
                     size="sm"
                     value={a.role}
                     onChange={(v) => updateAssignment(index, { role: v as AssignmentRoleValue })}
                     options={ASSIGNMENT_ROLES.map((r) => ({ value: r, label: ASSIGNMENT_ROLE_LABEL[r] }))}
-                    aria-label="Vai trò"
-                  />
-                </Field>
-                <Field label="Scope (tuỳ chọn)">
-                  <CustomSelect
-                    size="sm"
-                    value={a.scopeId}
-                    onChange={(v) => updateAssignment(index, { scopeId: v })}
-                    options={catalogSelectOptions(catalogs.scope, before?.scopeId ?? NONE, "— Không —")}
-                    aria-label="Scope"
+                    aria-label={t("assignmentRole")}
                   />
                 </Field>
                 <button
                   type="button"
                   onClick={() => set("assignments", values.assignments.filter((_, i) => i !== index))}
-                  className="h-8 rounded-md px-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                  aria-label="Bỏ dòng phân công"
+                  className="h-8 self-end rounded-md px-2 text-slate-400 hover:bg-red-50 hover:text-red-600 sm:mt-[22px] sm:self-start"
+                  aria-label={t("removeAssignmentRow")}
                 >
                   <Trash2 className="size-4" />
                 </button>
               </div>
-              {assignmentIssues[index] && (
-                <p className="mt-2 flex items-center gap-1 text-[12px] text-red-600" role="alert">
-                  <TriangleAlert className="size-3.5" aria-hidden /> {assignmentIssues[index]}
-                </p>
+              {issues.length > 0 && (
+                <ul className="mt-2 space-y-1" role="alert">
+                  {issues.map((msg) => (
+                    <li key={msg} className="flex items-start gap-1 text-[12px] text-red-600">
+                      <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden /> {msg}
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           );
         })}
         <Button variant="outline" size="sm" onClick={addAssignment} disabled={values.status === "RESIGNED"}>
-          <Plus className="size-3.5" aria-hidden /> Thêm phân công
+          <Plus className="size-3.5" aria-hidden /> {t("addAssignmentRow")}
         </Button>
         {values.status === "RESIGNED" && <p className="text-[12px] text-slate-500">{HR_MSG.resignedAssignment}.</p>}
       </div>

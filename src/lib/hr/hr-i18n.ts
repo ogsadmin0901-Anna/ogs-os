@@ -28,6 +28,20 @@ const vi = {
   titleDepartmentHint: "Ô Chức danh ở hồ sơ ưu tiên chức danh của phòng đang chọn. Không bắt buộc.",
   titleNoDepartmentGroup: "Chưa gắn phòng",
   jobTitleCatalogHint: "Gắn phòng ban để ô Chức danh ở hồ sơ lọc theo phòng. ",
+  // Bước 3 Phân công kênh (OGS-94)
+  assignmentHint:
+    "Mỗi dòng gồm 1 kênh, 1 hoặc nhiều ngành hàng và 1 vai trò. Mỗi cặp kênh × ngành hàng chỉ có 1 owner — ngành đã có owner khác thì bỏ ngành đó hoặc đổi vai trò.",
+  assignmentEmpty: "Chưa phụ trách kênh nào",
+  assignmentChannel: "Kênh",
+  assignmentIndustries: "Ngành hàng",
+  assignmentRole: "Vai trò",
+  addIndustry: "+ Thêm ngành hàng",
+  noMoreIndustries: "Đã chọn hết ngành hàng",
+  removeIndustry: "Bỏ ngành {name}",
+  removeAssignmentRow: "Bỏ dòng phân công",
+  addAssignmentRow: "Thêm phân công",
+  inactiveSuffix: "(ngừng sử dụng)",
+  assignmentRowErrors: "Phân công kênh còn lỗi — xem dưới từng dòng rồi lưu lại",
 } as const;
 
 export type HrTextKey = keyof typeof vi;
@@ -47,6 +61,19 @@ const en: Record<HrTextKey, string> = {
   titleDepartmentHint: "The Job title field on the profile shows titles of the selected department first. Optional.",
   titleNoDepartmentGroup: "No department",
   jobTitleCatalogHint: "Link a department so the profile's Job title field filters by department. ",
+  assignmentHint:
+    "Each row has 1 channel, one or more industries and 1 role. Each channel × industry pair has only 1 owner — if an industry already has another owner, remove it or change the role.",
+  assignmentEmpty: "No channel assigned yet",
+  assignmentChannel: "Channel",
+  assignmentIndustries: "Industries",
+  assignmentRole: "Role",
+  addIndustry: "+ Add industry",
+  noMoreIndustries: "All industries selected",
+  removeIndustry: "Remove {name}",
+  removeAssignmentRow: "Remove assignment row",
+  addAssignmentRow: "Add assignment",
+  inactiveSuffix: "(inactive)",
+  assignmentRowErrors: "Channel assignment has errors — check under each row, then save again",
 };
 
 export const HR_TEXT: Record<HrLocale, Record<HrTextKey, string>> = { vi, en };

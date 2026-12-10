@@ -6,10 +6,12 @@ import {
   canViewSensitive,
   CONTRACT_TYPE_LABEL,
   filterSensitive,
+  groupAssignmentRows,
   HIDDEN_HISTORY_FIELDS,
   latestContract,
   toYmd,
   type AssignmentRoleValue,
+  type AssignmentRowInput,
   type CatalogKind,
   type ContractTypeValue,
   type EmployeeStatusValue,
@@ -278,7 +280,7 @@ export interface EmployeeDetailBase {
   manager: PersonRef | null;
   secondaryManagers: PersonRef[];
   reports: PersonRef[];
-  assignments: { id: string; channelName: string; industryName: string; role: AssignmentRoleValue; scopeName: string | null }[];
+  assignments: { id: string; channelName: string; industryName: string; role: AssignmentRoleValue }[];
 }
 
 export interface EmployeeDetail extends EmployeeDetailBase {
@@ -342,7 +344,6 @@ export async function loadEmployeeDetail(viewer: HrViewer, id: string): Promise<
           role: true,
           channel: { select: { name: true, sortOrder: true } },
           industry: { select: { name: true, sortOrder: true } },
-          scope: { select: { name: true } },
         },
       },
     },
@@ -381,7 +382,6 @@ export async function loadEmployeeDetail(viewer: HrViewer, id: string): Promise<
         channelName: a.channel.name,
         industryName: a.industry.name,
         role: a.role,
-        scopeName: a.scope?.name ?? null,
       })),
   };
   if (!sensitive) return filterSensitive(base as EmployeeDetail, false);
@@ -461,7 +461,8 @@ export interface EmployeeFormValues {
   employeeTypeId: string;
   managerId: string;
   secondaryManagerIds: string[];
-  assignments: { channelId: string; industryId: string; role: AssignmentRoleValue; scopeId: string }[];
+  /** Bước 3 (OGS-94): mỗi dòng = 1 kênh + nhiều ngành + vai trò (gộp từ các cặp kênh × ngành cùng kênh + vai trò). */
+  assignments: AssignmentRowInput[];
   personal: PersonalView;
   /** Đã gắn tài khoản: tên đăng nhập (bước 5 chỉ hiện, không tạo thêm). */
   accountUsername: string | null;
@@ -511,7 +512,10 @@ export async function loadEmployeeFormValues(id: string): Promise<EmployeeFormVa
       managerId: true,
       user: { select: { username: true } },
       secondaryManagers: { select: { managerId: true } },
-      assignments: { select: { channelId: true, industryId: true, role: true, scopeId: true }, orderBy: { createdAt: "asc" } },
+      assignments: {
+        select: { channelId: true, industryId: true, role: true },
+        orderBy: [{ createdAt: "asc" }, { channel: { sortOrder: "asc" } }, { industry: { sortOrder: "asc" } }, { id: "asc" }],
+      },
       personal: true,
     },
   });
@@ -530,7 +534,7 @@ export async function loadEmployeeFormValues(id: string): Promise<EmployeeFormVa
     employeeTypeId: emp.employeeTypeId ?? "",
     managerId: emp.managerId ?? "",
     secondaryManagerIds: emp.secondaryManagers.map((s) => s.managerId),
-    assignments: emp.assignments.map((a) => ({ ...a, scopeId: a.scopeId ?? "" })),
+    assignments: groupAssignmentRows(emp.assignments),
     personal: personalView(emp.personal),
     accountUsername: emp.user?.username ?? null,
   };

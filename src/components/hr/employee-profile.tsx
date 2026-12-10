@@ -261,8 +261,7 @@ export function EmployeeProfile({
                   <tr className="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                     <th className="py-2 pr-3">Kênh</th>
                     <th className="py-2 pr-3">Ngành hàng</th>
-                    <th className="py-2 pr-3">Vai trò</th>
-                    <th className="py-2">Scope</th>
+                    <th className="py-2">Vai trò</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -270,12 +269,11 @@ export function EmployeeProfile({
                     <tr key={a.id} className="border-b border-slate-50 last:border-0">
                       <td className="py-2 pr-3 font-medium text-slate-800">{a.channelName}</td>
                       <td className="py-2 pr-3 text-slate-700">{a.industryName}</td>
-                      <td className="py-2 pr-3">
+                      <td className="py-2">
                         <span className={`rounded px-1.5 py-0.5 text-[11px] ${a.role === "OWNER" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"}`}>
                           {ASSIGNMENT_ROLE_LABEL[a.role]}
                         </span>
                       </td>
-                      <td className="py-2 text-slate-600">{a.scopeName ?? "—"}</td>
                     </tr>
                   ))}
                 </tbody>
