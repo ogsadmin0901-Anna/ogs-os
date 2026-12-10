@@ -64,11 +64,11 @@ hoàn tác thì thêm vào `ENTITY_TABLE` (`prisma-store.ts`) và `ROLLBACK_ORDE
 
 DB: bảng `import_batch`, `import_record` (prisma/schema.prisma) + index một phần `import_record_active_uq` (prisma/sql/bootstrap.sql).
 
-## Nhập khách từ SALES Sheet trên màn OS (OGS-91 · DATA-03)
+## Bộ đọc tab "Customer & Deal Reference" (OGS-91 · DATA-03)
 
-Khác lệnh ở trên: chạy **trên dữ liệu thật**, qua màn **Khách hàng → "Nhập từ SALES Sheet"** của space CRM
-(`/spaces/<id>/customers/import-sales-sheet`). Chỉ **Admin hệ thống** (`isSystemAdmin`) — trang và mọi action đều kiểm.
-Lệnh `import:legacy` vẫn giữ luật chặn DB thật.
+> 10/12: màn riêng của OGS-91 (Khách hàng → "Nhập từ SALES Sheet", `/customers/import-sales-sheet`) **đã bỏ** — trùng với màn
+> **Cài đặt CRM → Nhập khách** (OGS-92, có hoàn tác). Nút "Nhập khách" trên danh sách khách giờ mở màn OGS-92. Phần thư viện
+> `sales-reference*` dưới đây giữ lại — OGS-92 dùng (đọc tab, khoá + đọc OS). Lệnh `import:legacy` vẫn giữ luật chặn DB thật.
 
 - Đọc tab **"Customer & Deal Reference"** (.xlsx), 6 cột: Customer_ID, Tên khách hàng, Ngành / Industry, Phụ trách / Account Owner,
   Đầu mối KH / Client contact, Nguồn deal / Deal Source (cột hai thứ tiếng khớp cả từng nửa). Gom dòng theo Customer_ID.
@@ -86,7 +86,6 @@ Lệnh `import:legacy` vẫn giữ luật chặn DB thật.
 | `sales-reference.ts` | Xem trước / xác nhận qua `ReferenceStore` |
 | `sales-reference-db.ts` | `ReferenceStore` trên Prisma |
 | `sales-reference-fixtures.ts` | Bộ mẫu giả 21 dòng / 16 khách + bộ lỗi |
-| `src/actions/crm-sales-sheet-import.ts` | Server actions (kiểm Admin hệ thống) |
 
 ## Màn "Nhập khách" trong Cài đặt CRM (OGS-92 · DATA-04)
 

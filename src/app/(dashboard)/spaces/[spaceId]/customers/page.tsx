@@ -10,7 +10,7 @@ import { getSpaceAccess } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
 import { getCustomerPageCrmLookups } from "@/actions/crm-customer-stages";
 import { isSystemAdmin } from "@/lib/permissions";
-import { salesSheetImportHref } from "@/lib/import/sales-reference-view";
+import { customerImportHref } from "@/lib/import/customer-import-view";
 
 // Trang Khách hàng: kiểu xem Danh sách | Sheet (EXC-2027). OGS-16: bỏ tab B2B, Kanban, Bản đồ — mọi khách (cả khách B2B cũ)
 // hiện chung 1 danh sách; không có ?view=sheet (kể cả link cũ ?view=kanban / map, ?tab=b2b) → luôn mở Danh sách.
@@ -49,8 +49,9 @@ export default async function CustomersPage({ params }: { params: Promise<{ spac
       spaceKey={space?.key}
       today={vnDateOnly().toISOString().slice(0, 10)}
       crmLookups={crm}
-      // OGS-91: "Nhập từ SALES Sheet" — chỉ Admin hệ thống, chỉ space CRM (trang + action kiểm lại ở máy chủ).
-      salesSheetImportHref={isSystemAdmin(session) && space?.type === "CRM" ? salesSheetImportHref(spaceId) : null}
+      // Nút "Nhập khách" → Cài đặt CRM → Nhập khách (OGS-92) — chỉ Admin hệ thống, chỉ space CRM (trang + action kiểm lại ở máy chủ).
+      // Màn "Nhập từ SALES Sheet" riêng của OGS-91 đã bỏ (10/12) — 1 chỗ nhập duy nhất, có hoàn tác.
+      customerImportHref={isSystemAdmin(session) && space?.type === "CRM" ? customerImportHref(spaceId) : null}
       can={{ create: perms.includes("customer.create"), permissions: perms.filter((p) => p.startsWith("customer.")), meId: session.user.id }}
     />
   );
