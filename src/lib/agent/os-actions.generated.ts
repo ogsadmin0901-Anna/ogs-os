@@ -2715,7 +2715,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "module": "process-templates",
   "name": "listTemplateCustomers",
   "kind": "read",
-  "doc": "Bước 2: khách (space CRM người xem đọc được) đã gắn ít nhất 1 dự án.",
+  "doc": "Bước 2: mọi khách trong các space CRM người xem đọc được — kể cả khách chưa gắn dự án (OGS-114: trước đây chỉ khách đã có dự án nên khách mới bị ẩn). Chọn khách chưa có dự án → hộp gợi ý mở hồ sơ khách; áp mẫu vẫn bị chặn ở applyTemplate (customerNotLinked).",
   "params": ""
  },
  {

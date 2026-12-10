@@ -5,7 +5,10 @@ import {
   MSG,
   PIC_ROLE_PROJECT_LEAD,
   appliedNotice,
+  CUSTOMER_PROJECTS_TAB,
   canSubmitApply,
+  customerOptionLabel,
+  customerProjectsHref,
   defaultEpicId,
   filterTemplatesByCategory,
   formatYmd,
@@ -18,6 +21,7 @@ import {
   stepDueDate,
   submitLabel,
 } from "./apply-model";
+import { visibleCustomerProfileTabs } from "@/lib/crm/customer-profile-model";
 import { PROCESS_TEMPLATE_SEEDS, UGC_BOOKING_V1 } from "./seed-data";
 
 test("stepDueDate: Ngày bắt đầu + offsetDays theo ngày lịch, qua tháng / năm / năm nhuận", () => {
@@ -136,4 +140,17 @@ test("isTemplateApplyConflict: chỉ trùng (dự án, bước) mới là 'mẫu
   assert.equal(isTemplateApplyConflict({ target: ["customerId", "workItemId"] }), false);
   assert.equal(isTemplateApplyConflict(undefined), false);
   assert.equal(isTemplateApplyConflict({}), false);
+});
+
+test("customerOptionLabel (OGS-114): 'Tên · CUSxxx', chưa có mã → chỉ tên", () => {
+  assert.equal(customerOptionLabel({ name: "Công ty A", code: "CUS001" }), "Công ty A · CUS001");
+  assert.equal(customerOptionLabel({ name: "Công ty B", code: null }), "Công ty B");
+  assert.equal(customerOptionLabel({ name: "Công ty C", code: "" }), "Công ty C");
+});
+
+test("customerProjectsHref (OGS-114): hồ sơ khách ở space CRM của khách, tab Dự án & Việc", () => {
+  assert.equal(customerProjectsHref({ id: "c1", spaceId: "s1" }), "/spaces/s1/customers/c1?tab=work");
+  assert.equal(customerProjectsHref({ id: "c 2", spaceId: "s/1" }), "/spaces/s%2F1/customers/c%202?tab=work");
+  // Tab phải là tab thật của hồ sơ khách (người không xem được Tài chính vẫn có tab này).
+  assert.ok(visibleCustomerProfileTabs(false).some((t) => t.key === CUSTOMER_PROJECTS_TAB));
 });

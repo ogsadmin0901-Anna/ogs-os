@@ -22,6 +22,8 @@ export interface TemplateCustomerOption {
   id: string;
   name: string;
   code: string | null;
+  /** Space CRM của khách — dựng link hồ sơ khách (gợi ý "Tạo dự án cho khách này", OGS-114). */
+  spaceId: string;
 }
 
 export interface TemplateProjectOption {

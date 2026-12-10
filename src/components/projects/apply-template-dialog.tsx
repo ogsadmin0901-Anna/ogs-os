@@ -17,7 +17,7 @@ import {
   listTemplateProjects,
   previewTemplateApplication,
 } from "@/actions/process-templates";
-import { ALL_CATEGORIES, MSG, appliedNotice, canSubmitApply, defaultEpicId, filterTemplatesByCategory, formatYmd, groupSteps, pendingStepIds, stepDueDate, submitLabel } from "@/lib/process-templates/apply-model";
+import { ALL_CATEGORIES, MSG, appliedNotice, canSubmitApply, customerOptionLabel, customerProjectsHref, defaultEpicId, filterTemplatesByCategory, formatYmd, groupSteps, pendingStepIds, stepDueDate, submitLabel } from "@/lib/process-templates/apply-model";
 import type {
   ApplyTemplateResult,
   TemplateCatalog,
@@ -169,21 +169,41 @@ function TargetStep({
   const tr = useTranslations("components.projects.applyTemplateDialog");
   const customerOptions: CustomSelectOption[] = [
     { value: NO_CUSTOMER, label: tr("khongChonKhach") },
-    ...customers.map((c) => ({ value: c.id, label: c.code ? `${c.name} · ${c.code}` : c.name })),
+    ...customers.map((c) => ({ value: c.id, label: customerOptionLabel(c) })),
   ];
+  const customer = customers.find((c) => c.id === customerId) ?? null;
   return (
     <div className="space-y-4">
       <SelectField label={tr("khachHang")} hint={tr("danhSachDuAnLoc")}>
-        {(id) => <CustomSelect aria-labelledby={id} value={customerId} onChange={onCustomer} options={customerOptions} emptyText={tr("khongTimThayKhach")} />}
+        {(id) => (
+          <CustomSelect
+            aria-labelledby={id}
+            value={customerId}
+            onChange={onCustomer}
+            options={customerOptions}
+            alwaysSearchable
+            emptyText={tr("khongTimThayKhach")}
+          />
+        )}
       </SelectField>
       <SelectField label={tr("duAn")}>
         {(id) =>
           projects === null ? (
             <p className={MUTED}>{tr("dangTaiDuAn")}</p>
           ) : projects.length === 0 ? (
-            <p data-apply-template-no-project className={cn(MUTED, "rounded-lg border border-dashed border-slate-200 px-3 py-3 text-center")}>
-              {customerId === NO_CUSTOMER ? MSG.noProjectsAtAll : MSG.noProjects}
-            </p>
+            <div data-apply-template-no-project className={cn(MUTED, "rounded-lg border border-dashed border-slate-200 px-3 py-3 text-center")}>
+              <p>{customer ? MSG.noProjects : MSG.noProjectsAtAll}</p>
+              {/* Khách chưa có dự án (OGS-114): sang hồ sơ khách, tab Dự án & Việc để gắn / tạo dự án rồi quay lại áp mẫu. */}
+              {customer && (
+                <Link
+                  data-apply-template-create-project
+                  href={customerProjectsHref(customer)}
+                  className={cn("mt-1 inline-block rounded font-medium text-blue-700 underline hover:text-blue-800", FOCUS)}
+                >
+                  {tr("taoDuAnChoKhachNay")}
+                </Link>
+              )}
+            </div>
           ) : (
             <CustomSelect
               aria-labelledby={id}

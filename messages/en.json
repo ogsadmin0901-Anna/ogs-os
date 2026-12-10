@@ -2918,6 +2918,7 @@
         "khachHang": "Customers",
         "danhSachDuAnLoc": "The project list is filtered by the selected customer.",
         "khongTimThayKhach": "No customers found",
+        "taoDuAnChoKhachNay": "Create a project for this customer",
         "duAn": "Project",
         "dangTaiDuAn": "Loading project…",
         "chonDuAn": "Choose project",

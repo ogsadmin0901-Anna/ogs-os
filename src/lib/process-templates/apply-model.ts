@@ -3,6 +3,7 @@
 
 import { addDays, isYmd, type Ymd } from "@/lib/calendar-time";
 import { escapeHtml } from "@/lib/plain-html";
+import { customerHref } from "@/lib/search/global-search-model";
 
 /** Vai trò PIC duy nhất hiện có: người phụ trách dự án (SpaceProject.ownerId). */
 export const PIC_ROLE_PROJECT_LEAD = "PROJECT_LEAD";
@@ -30,6 +31,19 @@ export const MSG = {
   noProjects: "Khách này chưa có dự án bạn được xem",
   noProjectsAtAll: "Chưa có dự án bạn được xem",
 } as const;
+
+/** Tab "Dự án & Việc" của hồ sơ khách (?tab= — customer-profile-model.ts). */
+export const CUSTOMER_PROJECTS_TAB = "work";
+
+/** Chữ của khách ở ô Khách hàng (OGS-114): "Tên · CUSxxx"; khách chưa có mã → chỉ tên. Ô tìm lọc theo chữ này (tên hoặc mã). */
+export function customerOptionLabel(c: { name: string; code: string | null }): string {
+  return c.code ? `${c.name} · ${c.code}` : c.name;
+}
+
+/** Link "Tạo dự án cho khách này" (OGS-114): hồ sơ khách ở CRM, mở sẵn tab Dự án & Việc để gắn / tạo dự án rồi quay lại áp mẫu. */
+export function customerProjectsHref(c: { id: string; spaceId: string }): string {
+  return `${customerHref(c.spaceId, c.id)}?tab=${CUSTOMER_PROJECTS_TAB}`;
+}
 
 /** Hạn của bước: Ngày bắt đầu + offsetDays (ngày lịch, không bỏ cuối tuần). */
 export function stepDueDate(start: Ymd, offsetDays: number): Ymd {

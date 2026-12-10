@@ -86,18 +86,18 @@ export async function listProcessTemplates(): Promise<TemplateCatalog> {
   return { templates, serviceCategories: [...categories].map(([id, name]) => ({ id, name })) };
 }
 
-/** Bước 2: khách (space CRM người xem đọc được) đã gắn ít nhất 1 dự án. */
+/**
+ * Bước 2: mọi khách trong các space CRM người xem đọc được — kể cả khách chưa gắn dự án (OGS-114: trước đây chỉ khách đã có dự án
+ * nên khách mới bị ẩn). Chọn khách chưa có dự án → hộp gợi ý mở hồ sơ khách; áp mẫu vẫn bị chặn ở applyTemplate (customerNotLinked).
+ */
 export async function listTemplateCustomers(): Promise<TemplateCustomerOption[]> {
   const session = await requireAuth();
   const readable = await listReadableSpaceIds(session);
   return db.crmCustomer.findMany({
-    where: {
-      space: { type: "CRM", ...(readable === "ALL" ? {} : { id: { in: readable } }) },
-      projectLinks: { some: { project: await readableProjectWhere(session) } },
-    },
-    orderBy: { name: "asc" },
+    where: { space: { type: "CRM", ...(readable === "ALL" ? {} : { id: { in: readable } }) } },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
     take: PICK_LIMIT,
-    select: { id: true, name: true, code: true },
+    select: { id: true, name: true, code: true, spaceId: true },
   });
 }
 
