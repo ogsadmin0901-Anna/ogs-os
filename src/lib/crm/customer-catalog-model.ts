@@ -35,8 +35,8 @@ export const DEFAULT_INDUSTRIES = [
   "Home Improvement",
 ] as const;
 
-/** Nguồn lead thêm vào danh mục Nguồn lead nếu chưa có (spec 10.3). */
-export const CRM_LEAD_SOURCES_10_3 = ["Giới thiệu", "Đối tác PMAX", "Chủ động tiếp cận", "Inbound", "Khách cũ tái ký", "Khác"] as const;
+/** Nguồn lead thêm vào danh mục Nguồn lead nếu chưa có (spec 10.3). OGS-90: "Đối tác PMAX" đổi tên thành "PMAX". */
+export const CRM_LEAD_SOURCES_10_3 = ["Giới thiệu", "PMAX", "Chủ động tiếp cận", "Inbound", "Khách cũ tái ký", "Khác"] as const;
 
 /** So tên danh mục: không phân biệt hoa thường / khoảng trắng thừa. */
 export const catalogKey = (name: string) => name.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();

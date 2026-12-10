@@ -588,23 +588,23 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} onBlur={onEmailBlur}
               placeholder="email@example.com" className="h-9 text-[13px]" />
           </Row>
-          <Row label="Phone" cellClass={ghostClass}>
+          <Row label="Số điện thoại" cellClass={ghostClass}>
             <Input value={phone} onChange={(e) => setPhone(e.target.value)} onBlur={onPhoneBlur}
               placeholder="090-xxx-xxxx" className="h-9 text-[13px]" />
           </Row>
-          <Row label="Company" cellClass={ghostClass}>
+          <Row label="Công ty" cellClass={ghostClass}>
             <Input value={company} onChange={(e) => setCompany(e.target.value)} onBlur={onCompanyBlur} className="h-9 text-[13px]" />
           </Row>
-          <Row label="Owner" cellClass={ownerColor}>
+          <Row label="Người phụ trách (PIC)" cellClass={ownerColor}>
             {/* Đổi người phụ trách cần "Sửa khách hàng của người khác" (kể cả với khách của mình). */}
-            <CustomSelect value={ownerId} onChange={onOwnerChange} placeholder="Unassigned" disabled={!can.reassign}
-              options={[{ value: "", label: "Unassigned", leading: <EmptyOptionAvatar /> }, ...withCurrentPerson(members, customer.owner).map((m) => personOption(m))]} />
+            <CustomSelect value={ownerId} onChange={onOwnerChange} placeholder="Chưa gán" disabled={!can.reassign}
+              options={[{ value: "", label: "Chưa gán", leading: <EmptyOptionAvatar /> }, ...withCurrentPerson(members, customer.owner).map((m) => personOption(m))]} />
           </Row>
-          <Row label="Address" cellClass={ghostClass}>
+          <Row label="Địa chỉ" cellClass={ghostClass}>
             <Input value={address} onChange={(e) => setAddress(e.target.value)} onBlur={onAddressBlur}
-              placeholder="Address..." className="h-9 text-[13px]" />
+              placeholder="Địa chỉ…" className="h-9 text-[13px]" />
           </Row>
-          <Row label="Tags" cellClass={ghostClass}>
+          <Row label="Thẻ" cellClass={ghostClass}>
             <Input value={tags} onChange={(e) => setTags(e.target.value)} onBlur={onTagsBlur}
               placeholder="vip, enterprise" className="h-9 text-[13px]" />
           </Row>
