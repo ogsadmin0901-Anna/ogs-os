@@ -211,7 +211,7 @@ export function AppSidebar({
             const on = item.key === active;
             const badge = item.key === "chat" && totalUnread > 0 ? totalUnread : 0;
             const Icon = NAV_ICON[item.key];
-            const title = item.num ? `${item.num} ${item.label}` : item.label;
+            const title = item.label; // OGS-88: chỉ hiện chữ, số mục (num) dùng nội bộ
             return (
               <li key={item.key}>
                 <IconTip label={title} mode={mode}>

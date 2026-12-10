@@ -79,7 +79,7 @@ export function AgentListPanel({ rows }: { rows: readonly AgentListRow[] }) {
     },
   ];
   return (
-    <SectionCard num="07.3" title={t("ag.listTitle")} subtitle={t("ag.listSubtitle")}>
+    <SectionCard title={t("ag.listTitle")} subtitle={t("ag.listSubtitle")}>
       <OsTable
         columns={columns}
         rows={rows}

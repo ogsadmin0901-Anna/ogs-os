@@ -4,6 +4,7 @@ import {
   APP_NAV_ITEMS,
   MY_WORK_HREF,
   activeAppNavKey,
+  appNavTitle,
   bannerFor,
   spaceEntryHref,
   spaceIdOfPath,
@@ -92,12 +93,29 @@ test("id space trên URL", () => {
   assert.equal(spaceIdOfPath("/calendar"), null);
 });
 
-test("banner: mục 01–09 có số; trang cũ lấy tên trang", () => {
+test("tên mục hiện cho người dùng chỉ có chữ, không có số 01–09 (OGS-88)", () => {
+  assert.deepEqual(APP_NAV_ITEMS.map(appNavTitle), [
+    "Việc của tôi",
+    "Khách hàng & CRM",
+    "Dự án & Công việc",
+    "Tổng quan CEO",
+    "Commerce Operations",
+    "Báo cáo & Tài chính",
+    "Nhân sự & Phân quyền",
+    "Data Hub",
+    "Company Hub",
+    "Chat",
+  ]);
+  for (const item of APP_NAV_ITEMS) assert.doesNotMatch(appNavTitle(item), /\b0[1-9]\b/);
+});
+
+test("banner: mục 01–09 chỉ hiện tên, không số; trang cũ lấy tên trang", () => {
   assert.deepEqual(bannerFor("/spaces/c-1/customers", "", SPACES, "OGS OS"), {
     key: "crm",
     eyebrow: "OGS OS / Khách hàng",
-    title: "01 · Khách hàng & CRM",
+    title: "Khách hàng & CRM",
   });
+  assert.equal(bannerFor("/data-hub", "", SPACES, "OGS OS").title, "Data Hub");
   assert.equal(bannerFor("/calendar", "view=tasks", SPACES, "OGS OS").title, "Việc của tôi");
   assert.equal(bannerFor("/users/agents/x", "", SPACES, "OGS OS").title, "Agent AI");
   assert.equal(bannerFor("/users", "", SPACES, "OGS OS").title, "Users");

@@ -51,7 +51,7 @@ export function KpiListPanel({ rows, canManage }: { rows: readonly KpiListRow[];
     </button>
   ) : undefined;
   return (
-    <SectionCard num="07.4" title={t("kpi.listTitle")} subtitle={t("kpi.listSubtitle")} action={rows.length > 0 ? addButton : undefined}>
+    <SectionCard title={t("kpi.listTitle")} subtitle={t("kpi.listSubtitle")} action={rows.length > 0 ? addButton : undefined}>
       <OsTable
         columns={columns}
         rows={rows}

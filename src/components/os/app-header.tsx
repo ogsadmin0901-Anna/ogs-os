@@ -73,7 +73,7 @@ function MobileTitleLive({ shell }: { shell: AppShellProps }) {
   return <MobileTitle shell={shell} search={search} />;
 }
 
-/** Tiêu đề trang trên thanh trên điện thoại ("01 · Khách hàng & CRM", "Thông báo"…). */
+/** Tiêu đề trang trên thanh trên điện thoại ("Khách hàng & CRM", "Thông báo"…). */
 function MobileTitle({ shell, search }: { shell: AppShellProps; search: string }) {
   const pathname = usePathname();
   const { appName } = useBranding();

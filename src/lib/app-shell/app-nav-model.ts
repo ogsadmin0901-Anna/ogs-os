@@ -56,9 +56,9 @@ export function appNavItem(key: AppNavKey): AppNavItem {
   return BY_KEY.get(key)!;
 }
 
-/** Tên hiển thị kèm số: "01 · Khách hàng & CRM"; Việc của tôi không có số. */
-export function appNavTitle(item: Pick<AppNavItem, "num" | "label">): string {
-  return item.num ? `${item.num} · ${item.label}` : item.label;
+/** Tên hiển thị cho người dùng: chỉ chữ ("Khách hàng & CRM"). Số mục (num) chỉ dùng nội bộ, không hiện (OGS-88). */
+export function appNavTitle(item: Pick<AppNavItem, "label">): string {
+  return item.label;
 }
 
 export interface AppNavAccess {
@@ -192,7 +192,7 @@ const OTHER_PAGE_TITLES: readonly (readonly [string, string])[] = [
 export interface BannerInfo {
   /** Dòng nhỏ phía trên (đã viết hoa ở giao diện): "OGS OS / KHÁCH HÀNG". */
   eyebrow: string;
-  /** "01 · Khách hàng & CRM". */
+  /** "Khách hàng & CRM" — không kèm số mục. */
   title: string;
   key: AppNavKey | null;
 }
