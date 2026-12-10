@@ -1947,6 +1947,7 @@ model User {
   finExpensesCreated    FinExpense[]         @relation("FinExpenseCreator")
   finBankTxnsCreated    FinBankTransaction[] @relation("FinBankTransactionCreator")
   finPeriodLocks        FinPeriodLock[]      @relation("FinPeriodLockBy")
+  finPeriodLockLogs     FinPeriodLockLog[]   @relation("FinPeriodLockLogActor")
 
   // ── Commerce Operations — hồ sơ vận hành (OGS-80) ──
   commerceOpsPic        CommerceOpsRecord[]  @relation("CommerceOpsPic")
@@ -5171,8 +5172,9 @@ model FinExpense {
   date              DateTime            @db.Date
   vendorId          String?             @db.VarChar(30)
   vendor            FinVendor?          @relation(fields: [vendorId], references: [id], onDelete: Restrict)
-  costCenterId      String              @db.VarChar(30)
-  costCenter        FinCostCenter       @relation(fields: [costCenterId], references: [id], onDelete: Restrict)
+  /// OGS-85: cho phép trống ở DB (chỉ dữ liệu giả / import) — form tạo / sửa vẫn bắt buộc chọn. Trống = "Chưa phân loại" ở báo cáo DT/CP/LN.
+  costCenterId      String?             @db.VarChar(30)
+  costCenter        FinCostCenter?      @relation(fields: [costCenterId], references: [id], onDelete: Restrict)
   contractId        String?             @db.VarChar(30)
   contract          FinContract?        @relation(fields: [contractId], references: [id], onDelete: Restrict)
   description       String              @default("") @db.Text
@@ -5233,6 +5235,37 @@ model FinPeriodLock {
 
   @@index([lockedById])
   @@map("fin_period_lock")
+}
+
+/// Nhật ký chốt / mở kỳ Finance (OGS-85) — CHỈ THÊM dòng (trigger fin_period_lock_log_append_only trong prisma/sql/bootstrap.sql chặn sửa / xoá).
+/// action LOCK | UNLOCK; reason bắt buộc khi UNLOCK (kiểm ở action + CHECK). Người làm bị xoá → actorId NULL (tên lưu sẵn ở actorName).
+model FinPeriodLockLog {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  month     String   @db.VarChar(7)
+  action    String   @db.VarChar(10)
+  reason    String?  @db.VarChar(1000)
+  actorId   String?  @db.VarChar(30)
+  actor     User?    @relation("FinPeriodLockLogActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actorName String   @default("") @db.VarChar(200)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  @@index([month, createdAt])
+  @@index([actorId])
+  @@map("fin_period_lock_log")
+}
+
+/// Kế hoạch Finance theo tháng (OGS-85) — số trước VAT. lineKey: REVENUE | COGS | CC:<mã CC> (vd CC:CC01). source: FAKE_SEED (script
+/// dữ liệu giả) | IMPORT (Financial Model của OGS-70, sau này). Không có màn nhập / sửa. Báo cáo DT/CP/LN: src/lib/finance/pnl-model.ts.
+model FinPlanLine {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  month     String   @db.VarChar(7)
+  lineKey   String   @db.VarChar(30)
+  amount    Decimal  @db.Decimal(18, 0)
+  source    String   @db.VarChar(20)
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  @@unique([month, lineKey])
+  @@map("fin_plan_line")
 }
 
 // ===== Commerce Operations — hồ sơ vận hành E-commerce / Social Commerce-DTC / Cross-border (OGS-80, spec 04.1–04.3).

@@ -274,7 +274,8 @@ export function ExpenseFormDialog({ open, onClose, initial, options }: DialogPro
   const [f, setF] = useState({
     date: initial?.date ?? "",
     vendorId: initial?.vendorId ?? "",
-    costCenterId: initial?.costCenterId ?? options.defaultCostCenterId ?? "",
+    // Sửa khoản chi thiếu CC (OGS-85): để trống, người sửa phải tự chọn mới lưu được (server cũng bắt buộc).
+    costCenterId: initial ? (initial.costCenterId ?? "") : (options.defaultCostCenterId ?? ""),
     contractId: initial?.contractId ?? "",
     description: initial?.description ?? "",
     amountExVat: initial?.amountExVat ?? (null as number | null),

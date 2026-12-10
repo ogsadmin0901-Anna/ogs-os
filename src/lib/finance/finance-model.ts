@@ -136,8 +136,9 @@ export interface ExpenseRow {
   date: string;
   vendorId: string | null;
   vendorName: string | null;
-  costCenterId: string;
-  costCenterCode: string;
+  /** null = thiếu Cost Center (chỉ dữ liệu giả / import — OGS-85); form vẫn bắt buộc chọn khi lưu. */
+  costCenterId: string | null;
+  costCenterCode: string | null;
   contractId: string | null;
   contractCode: string | null;
   description: string;
@@ -183,6 +184,18 @@ export interface PeriodRow {
   locked: boolean;
   lockedAt: string | null;
   lockedByName: string | null;
+}
+
+/** 1 dòng nhật ký chốt / mở kỳ (OGS-85). */
+export interface PeriodLogRow {
+  id: string;
+  month: string;
+  /** LOCK | UNLOCK. */
+  action: string;
+  reason: string | null;
+  actorName: string;
+  /** ISO. */
+  createdAt: string;
 }
 
 export interface Option {

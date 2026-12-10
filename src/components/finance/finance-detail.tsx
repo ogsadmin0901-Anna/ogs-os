@@ -21,6 +21,7 @@ import { ContractFormDialog, InvoiceFormDialog, LegFormDialog } from "@/componen
 import {
   BTN_DANGER,
   BTN_GHOST,
+  CostCenterChip,
   DocLink,
   InfoGrid,
   PaymentChip,
@@ -123,7 +124,7 @@ export function ContractDetailView({
     { key: "vendor", header: "Nhà cung cấp", cell: (r) => r.vendorName ?? "—" },
     { key: "desc", header: "Nội dung", cell: (r) => r.description || "—" },
     { key: "ex", header: "Trước VAT", className: "text-right tabular-nums", cell: (r) => formatVnd(r.amountExVat) },
-    { key: "cc", header: "Cost Center", mobile: "status", cell: (r) => <StatusChip label={r.costCenterCode} tone="gray" /> },
+    { key: "cc", header: "Cost Center", mobile: "status", cell: (r) => <CostCenterChip code={r.costCenterCode} /> },
   ];
   return (
     <div className="min-w-0">

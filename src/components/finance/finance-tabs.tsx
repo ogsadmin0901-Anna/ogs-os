@@ -1,21 +1,37 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { BizLanguageSwitch } from "@/components/ceo/biz-locale";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
-import { OS_ACTION_CLASS, OsTable, SectionCard, StatusChip, type OsColumn } from "@/components/os/os-ui";
+import { OS_ACTION_CLASS, OS_INPUT_CLASS, OsTable, SectionCard, StatusChip, type OsColumn } from "@/components/os/os-ui";
 import { deleteFinExpense } from "@/actions/finance-expenses";
 import { deleteFinBankTransaction } from "@/actions/finance-bank";
 import { deleteFinVendor } from "@/actions/finance-vendors";
 import { lockFinPeriod, unlockFinPeriod } from "@/actions/finance-periods";
 import { BANK_DIRECTION_LABEL, CONTRACT_KIND_LABEL, CONTRACT_STATUSES, type BankDirection, type ContractKind } from "@/lib/finance/finance-catalog";
 import { PAYMENT_STATUS } from "@/lib/finance/finance-formulas";
-import { monthLabel } from "@/lib/finance/period-lock";
-import type { BankRow, ContractRow, ExpenseRow, FinanceOptions, InvoiceRow, PeriodRow, VendorRow } from "@/lib/finance/finance-model";
+import { monthLabel, normalizeUnlockReason, UNLOCK_REASON_MAX } from "@/lib/finance/period-lock";
+import { finMessages, fmt, type FinLocale } from "@/lib/finance/pnl-i18n";
+import { cn } from "@/lib/utils";
+import type { BankRow, ContractRow, ExpenseRow, FinanceOptions, InvoiceRow, PeriodLogRow, PeriodRow, VendorRow } from "@/lib/finance/finance-model";
 import { BankFormDialog, ContractFormDialog, ExpenseFormDialog, InvoiceFormDialog, VendorFormDialog } from "@/components/finance/finance-forms";
-import { BTN_DANGER, BTN_GHOST, ListToolbar, PaymentChip, formatVnd, formatYmd, matchSearch, useFinanceAction } from "@/components/finance/finance-ui";
+import {
+  BTN_DANGER,
+  BTN_GHOST,
+  CostCenterChip,
+  FinModal,
+  ListToolbar,
+  NO_COST_CENTER,
+  PaymentChip,
+  formatVnd,
+  formatYmd,
+  matchSearch,
+  useFinanceAction,
+} from "@/components/finance/finance-ui";
 
 // 6 tab của /finance (OGS-69): bảng OsTable + tìm theo mã / tên + lọc theo trạng thái chính + nút Thêm (chỉ finance.manage).
 // Bảng trống → "Chưa có …" + nút Thêm; đang lọc mà rỗng → "Không có kết quả" + Xóa bộ lọc. Lỗi tải: trang (page.tsx) hiện Thử lại.
@@ -220,18 +236,30 @@ export function InvoicesTab({ rows, options, canManage }: { rows: InvoiceRow[]; 
 
 // ---------- Khoản chi ----------
 
-export function ExpensesTab({ rows, options, canManage }: { rows: ExpenseRow[]; options: FinanceOptions | null; canManage: boolean }) {
+/**
+ * `editId` (?edit= — link "Sửa khoản chi" ở khối Chưa phân loại, OGS-85): mở sẵn form sửa khoản chi đó (chỉ khi có finance.manage).
+ * Đóng form → bỏ ?edit= khỏi URL.
+ */
+export function ExpensesTab({ rows, options, canManage, editId }: { rows: ExpenseRow[]; options: FinanceOptions | null; canManage: boolean; editId?: string | null }) {
+  const router = useRouter();
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("");
-  const [editing, setEditing] = useState<Editing<ExpenseRow>>(null);
-  const costCenters = [...new Set(rows.map((r) => r.costCenterCode))].sort().map((c) => ({ value: c, label: c }));
-  const filtered = rows.filter((r) => (!filter || r.costCenterCode === filter) && matchSearch(search, r.code, r.description, r.vendorName, r.contractCode));
+  const editRow = editId && canManage && options ? (rows.find((r) => r.id === editId) ?? null) : null;
+  const [filter, setFilter] = useState(editRow && !editRow.costCenterCode ? NO_COST_CENTER : "");
+  const [editing, setEditing] = useState<Editing<ExpenseRow>>(editRow ? { row: editRow } : null);
+  const codes = [...new Set(rows.map((r) => r.costCenterCode).filter((c): c is string => !!c))].sort().map((c) => ({ value: c, label: c }));
+  const costCenters = rows.some((r) => !r.costCenterCode) ? [...codes, { value: NO_COST_CENTER, label: "Thiếu CC" }] : codes;
+  const ccMatches = (r: ExpenseRow) => !filter || (filter === NO_COST_CENTER ? !r.costCenterCode : r.costCenterCode === filter);
+  const filtered = rows.filter((r) => ccMatches(r) && matchSearch(search, r.code, r.description, r.vendorName, r.contractCode));
+  const closeEditor = () => {
+    setEditing(null);
+    if (editId) router.replace("/finance?tab=expenses", { scroll: false });
+  };
   const columns: OsColumn<ExpenseRow>[] = [
     { key: "code", header: "Mã", mobile: "title", cell: (r) => <span className="font-semibold text-[#1E3A2B]">{r.code}</span> },
     { key: "date", header: "Ngày", cell: (r) => formatYmd(r.date) },
     { key: "vendor", header: "Nhà cung cấp", cell: (r) => r.vendorName ?? "—" },
     { key: "desc", header: "Nội dung", cell: (r) => <span className="line-clamp-2">{r.description || "—"}</span> },
-    { key: "cc", header: "Cost Center", mobile: "status", cell: (r) => <StatusChip label={r.costCenterCode} tone="gray" /> },
+    { key: "cc", header: "Cost Center", mobile: "status", cell: (r) => <CostCenterChip code={r.costCenterCode} /> },
     { key: "con", header: "CON", cell: (r) => (r.contractId ? <Link href={`/finance/contracts/${r.contractId}`} className="hover:underline">{r.contractCode}</Link> : "—"), mobileCell: (r) => r.contractCode ?? "—" },
     { key: "ex", header: "Trước VAT", className: "text-right", cell: (r) => money(r.amountExVat) },
     { key: "gross", header: "Gồm VAT", className: "text-right", cell: (r) => money(r.gross) },
@@ -260,7 +288,7 @@ export function ExpensesTab({ rows, options, canManage }: { rows: ExpenseRow[]; 
         setFilter={setFilter}
         filterOptions={costCenters}
       />
-      {editing && options && <ExpenseFormDialog open initial={editing.row} options={options} onClose={() => setEditing(null)} />}
+      {editing && options && <ExpenseFormDialog open initial={editing.row} options={options} onClose={closeEditor} />}
     </>
   );
 }
@@ -365,27 +393,30 @@ export function VendorsTab({ rows, canManage }: { rows: VendorRow[]; canManage: 
 
 // ---------- Khóa kỳ ----------
 
-export function LocksTab({ rows, canManage }: { rows: PeriodRow[]; canManage: boolean }) {
+/**
+ * Tab Khóa kỳ (OGS-69 + OGS-85): chốt = hộp xác nhận; mở khóa = hộp nhập lý do BẮT BUỘC (trống / chỉ khoảng trắng → báo lỗi, không gửi).
+ * Nhật ký chốt / mở (tháng, hành động, người, giờ, lý do) chỉ hiện cho finance.manage (`logs` = null khi không có quyền). Song ngữ VI / EN.
+ */
+export function LocksTab({ rows, canManage, logs, locale }: { rows: PeriodRow[]; canManage: boolean; logs: PeriodLogRow[] | null; locale: FinLocale }) {
+  const t = finMessages(locale).locks;
   const [confirm, setConfirm] = useState<PeriodRow | null>(null);
+  const [unlocking, setUnlocking] = useState<PeriodRow | null>(null);
   const { run, busy } = useFinanceAction();
+  const when = (iso: string) => new Date(iso).toLocaleString(locale === "en" ? "en-GB" : "vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
   const columns: OsColumn<PeriodRow>[] = [
-    { key: "month", header: "Kỳ", mobile: "title", cell: (r) => <span className="font-semibold">{monthLabel(r.month)}</span> },
-    { key: "state", header: "Trạng thái", mobile: "status", cell: (r) => <StatusChip label={r.locked ? "Đã chốt" : "Đang mở"} tone={r.locked ? "red" : "green"} /> },
-    {
-      key: "by",
-      header: "Chốt bởi",
-      cell: (r) => (r.locked ? `${r.lockedByName ?? "—"} · ${r.lockedAt ? new Date(r.lockedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : ""}` : "—"),
-    },
+    { key: "month", header: t.month, mobile: "title", cell: (r) => <span className="font-semibold">{monthLabel(r.month)}</span> },
+    { key: "state", header: t.state, mobile: "status", cell: (r) => <StatusChip label={r.locked ? t.locked : t.open} tone={r.locked ? "red" : "green"} /> },
+    { key: "by", header: t.lockedBy, cell: (r) => (r.locked ? `${r.lockedByName ?? "—"} · ${r.lockedAt ? when(r.lockedAt) : ""}` : "—") },
     ...(canManage
       ? [
           {
             key: "act",
-            header: "Thao tác",
+            header: t.action,
             mobile: "meta" as const,
             cell: (r: PeriodRow): ReactNode => (
               <div className="flex justify-end">
-                <button type="button" onClick={() => setConfirm(r)} className={r.locked ? BTN_GHOST : BTN_DANGER}>
-                  {r.locked ? "Mở lại" : "Chốt"}
+                <button type="button" onClick={() => (r.locked ? setUnlocking(r) : setConfirm(r))} className={r.locked ? BTN_GHOST : BTN_DANGER}>
+                  {r.locked ? t.unlock : t.lock}
                 </button>
               </div>
             ),
@@ -393,37 +424,107 @@ export function LocksTab({ rows, canManage }: { rows: PeriodRow[]; canManage: bo
         ]
       : []),
   ];
+  const logColumns: OsColumn<PeriodLogRow>[] = [
+    { key: "time", header: t.logTime, cell: (r) => when(r.createdAt) },
+    { key: "month", header: t.month, mobile: "title", cell: (r) => <span className="font-semibold">{monthLabel(r.month)}</span> },
+    {
+      key: "action",
+      header: t.logAction,
+      mobile: "status",
+      cell: (r) => <StatusChip label={r.action === "UNLOCK" ? t.actionUNLOCK : t.actionLOCK} tone={r.action === "UNLOCK" ? "yellow" : "red"} />,
+    },
+    { key: "actor", header: t.logActor, cell: (r) => r.actorName },
+    { key: "reason", header: t.logReason, cell: (r) => <span className="whitespace-pre-wrap break-words">{r.reason ?? "—"}</span> },
+  ];
   return (
-    <SectionCard
-      title="Khóa kỳ"
-      subtitle="12 tháng gần nhất. Kỳ đã chốt: không thêm / sửa / xóa hóa đơn, khoản chi, giao dịch NH, chặng thu có ngày trong tháng đó."
-    >
-      <OsTable columns={columns} rows={rows} rowKey={(r) => r.month} />
-      {confirm && (
-        <ConfirmDialog
-          open
-          title={confirm.locked ? `Mở lại kỳ ${monthLabel(confirm.month)}?` : `Chốt kỳ ${monthLabel(confirm.month)}?`}
-          description={
-            confirm.locked
-              ? "Sau khi mở lại, chứng từ trong tháng này sửa được như bình thường."
-              : "Sau khi chốt, không ai thêm / sửa / xóa được hóa đơn, khoản chi, giao dịch NH, chặng thu có ngày trong tháng này."
-          }
-          confirmLabel={confirm.locked ? "Mở lại" : "Chốt kỳ"}
-          cancelLabel="Hủy"
-          variant={confirm.locked ? "default" : "danger"}
-          busy={busy}
-          busyLabel="Đang lưu…"
-          onCancel={() => setConfirm(null)}
-          onConfirm={async () => {
-            const target = confirm;
-            await run(
-              () => (target.locked ? unlockFinPeriod(target.month) : lockFinPeriod(target.month)),
-              target.locked ? `Đã mở lại kỳ ${monthLabel(target.month)}` : `Đã chốt kỳ ${monthLabel(target.month)}`,
-            );
-            setConfirm(null);
-          }}
-        />
+    <>
+      <SectionCard title={t.title} subtitle={t.subtitle} action={<BizLanguageSwitch locale={locale} label={finMessages(locale).language} />}>
+        <OsTable columns={columns} rows={rows} rowKey={(r) => r.month} />
+        {confirm && (
+          <ConfirmDialog
+            open
+            title={fmt(t.lockTitle, { month: monthLabel(confirm.month) })}
+            description={t.lockDesc}
+            confirmLabel={t.lockConfirm}
+            cancelLabel={t.cancel}
+            variant="danger"
+            busy={busy}
+            busyLabel={t.saving}
+            onCancel={() => setConfirm(null)}
+            onConfirm={async () => {
+              const target = confirm;
+              await run(() => lockFinPeriod(target.month), fmt(t.lockedOk, { month: monthLabel(target.month) }));
+              setConfirm(null);
+            }}
+          />
+        )}
+        {unlocking && <UnlockDialog row={unlocking} locale={locale} onClose={() => setUnlocking(null)} />}
+      </SectionCard>
+      {logs && (
+        <SectionCard title={t.logTitle} subtitle={t.logSubtitle}>
+          <OsTable columns={logColumns} rows={logs} rowKey={(r) => r.id} empty={<p className="py-6 text-center text-[13px] text-slate-600">{t.logEmpty}</p>} />
+        </SectionCard>
       )}
-    </SectionCard>
+    </>
+  );
+}
+
+/** Hộp mở khóa kỳ: ô lý do bắt buộc. Lý do chỉ có khoảng trắng → báo lỗi ngay, không gọi server (server cũng kiểm lại). */
+function UnlockDialog({ row, locale, onClose }: { row: PeriodRow; locale: FinLocale; onClose: () => void }) {
+  const t = finMessages(locale).locks;
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const { run, busy } = useFinanceAction();
+  const id = useId();
+  async function save() {
+    if (!normalizeUnlockReason(reason)) {
+      setError(t.reasonRequired);
+      return;
+    }
+    const ok = await run(() => unlockFinPeriod(row.month, reason), fmt(t.unlockedOk, { month: monthLabel(row.month) }));
+    if (ok !== null) onClose();
+  }
+  return (
+    <FinModal
+      open
+      title={fmt(t.unlockTitle, { month: monthLabel(row.month) })}
+      onClose={onClose}
+      busy={busy}
+      width={520}
+      footer={
+        <>
+          <button type="button" onClick={onClose} disabled={busy} className={BTN_GHOST}>
+            {t.cancel}
+          </button>
+          <button type="button" onClick={save} disabled={busy} className={OS_ACTION_CLASS}>
+            {busy ? t.saving : t.unlock}
+          </button>
+        </>
+      }
+    >
+      <p className="mb-3 text-[12px] text-slate-600">{t.unlockDesc}</p>
+      <label htmlFor={id} className="mb-1 block text-[11px] font-medium text-slate-500">
+        {t.reason}
+      </label>
+      <textarea
+        id={id}
+        rows={3}
+        value={reason}
+        maxLength={UNLOCK_REASON_MAX}
+        placeholder={t.reasonPlaceholder}
+        aria-invalid={!!error}
+        aria-describedby={error ? `${id}-err` : undefined}
+        onChange={(e) => {
+          setReason(e.target.value);
+          if (error) setError(null);
+        }}
+        className={cn(OS_INPUT_CLASS, "h-auto min-h-20 py-1.5", error && "border-red-400")}
+      />
+      {error && (
+        <p id={`${id}-err`} role="alert" className="mt-1 text-[11px] font-medium text-red-600">
+          {error}
+        </p>
+      )}
+    </FinModal>
   );
 }

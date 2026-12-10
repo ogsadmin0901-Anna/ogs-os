@@ -1,7 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isActionError, actionErrorMessage } from "@/lib/action-error";
-import { assertPeriodsOpen, firstLockedMonth, isMonthKey, monthKeyOf, monthLabel, monthsToCheck, periodLockedMessage, recentMonths } from "./period-lock";
+import {
+  UNLOCK_REASON_MAX,
+  assertPeriodsOpen,
+  firstLockedMonth,
+  isMonthKey,
+  monthKeyOf,
+  monthLabel,
+  monthsToCheck,
+  normalizeUnlockReason,
+  periodLockedMessage,
+  recentMonths,
+} from "./period-lock";
 
 const d = (ymd: string) => new Date(`${ymd}T00:00:00Z`);
 
@@ -69,4 +80,13 @@ test("assertPeriodsOpen: không có ngày → không đụng DB", async () => {
   const { tx, calls } = fakeLockTx(["2027-01"]);
   await assertPeriodsOpen(tx, [null]);
   assert.equal(calls.length, 0);
+});
+
+test("normalizeUnlockReason (OGS-85): trống / chỉ khoảng trắng / quá dài / không phải chữ → null; có chữ → bỏ khoảng trắng 2 đầu", () => {
+  assert.equal(normalizeUnlockReason(""), null);
+  assert.equal(normalizeUnlockReason("   \n\t "), null);
+  assert.equal(normalizeUnlockReason(undefined), null);
+  assert.equal(normalizeUnlockReason(123), null);
+  assert.equal(normalizeUnlockReason("x".repeat(UNLOCK_REASON_MAX + 1)), null);
+  assert.equal(normalizeUnlockReason("  Sửa hóa đơn nhập sai  "), "Sửa hóa đơn nhập sai");
 });

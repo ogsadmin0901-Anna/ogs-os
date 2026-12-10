@@ -15,6 +15,11 @@ import { seedFinance } from "../src/lib/finance/finance-seed";
  * Bắt buộc cờ --confirm-fake-db; từ chối khi NODE_ENV=production hoặc DB là ogs_os (src/lib/finance/fake-seed-guard.ts).
  * Mã INV / EXP / BNK lấy năm theo "ngày tạo" giả = ngày chứng từ → có cả INV-2026-… và INV-2027-… (kiểm AC1: số không reset).
  * Đã có dữ liệu giả (NCC "NCC giả 01") → không tạo thêm. DB: DATABASE_URL từ môi trường / .env.local / .env.
+ *
+ * Phần 2 (OGS-85, báo cáo DT/CP/LN): bộ 3 tháng T9–T11/2026 — thêm hóa đơn / khoản chi mỗi tháng, Kế hoạch (fin_plan_line,
+ * source FAKE_SEED) cho 3 tháng nhưng THIẾU dòng CC03 của T10, 1 hợp đồng không có dự án (có hóa đơn T10), 1 khoản chi không gắn hợp
+ * đồng + thiếu CC (T10, dòng "Chi phí chưa phân loại"), 1 khoản chi gắn hợp đồng + thiếu CC (T10, vẫn vào Giá vốn). Chi phí lương chỉ
+ * là 1 khoản tổng theo CC04, không có tên NV. Đã có Kế hoạch FAKE_SEED → bỏ qua phần 2. Chạy lại an toàn.
  */
 
 config({ path: ".env.local", quiet: true });
@@ -73,9 +78,14 @@ async function main() {
   console.log(`→ DB: ${describeDb(process.env.DATABASE_URL)}`);
   await seedFinance(db);
   if (await db.finVendor.findFirst({ where: { name: "NCC giả 01" }, select: { id: true } })) {
-    console.log("✅ Đã có dữ liệu giả Finance (NCC giả 01) — không tạo thêm.");
-    return;
+    console.log("✅ Đã có dữ liệu giả Finance (NCC giả 01) — không tạo thêm phần 1.");
+  } else {
+    await seedBase();
   }
+  await seedPnlThreeMonths();
+}
+
+async function seedBase() {
   const admin = await db.user.findFirst({ where: { role: "ADMIN", locked: false }, select: { id: true }, orderBy: { createdAt: "asc" } });
   const by = admin?.id ?? null;
   const cc = new Map((await db.finCostCenter.findMany({ select: { id: true, code: true } })).map((c) => [c.code, c.id]));
@@ -256,6 +266,125 @@ async function main() {
   console.log(
     `✅ Dữ liệu giả Finance: ${costCenters} Cost Center, ${vendors} NCC, ${contracts} hợp đồng / phụ lục, ${invoices} hóa đơn (${legs} chặng thu), ` +
       `${expenses} khoản chi, ${banks} giao dịch NH · ${counts.projects} dự án giả, ${counts.customers} khách giả.`,
+  );
+}
+
+// ---------- Phần 2 — OGS-85: bộ 3 tháng T9–T11/2026 cho báo cáo Doanh thu / Chi phí / Lợi nhuận ----------
+
+/** Kế hoạch giả theo tháng (trước VAT). T10 cố ý THIẾU CC:CC03 (kiểm "Chưa có"); CC01 = 0 (kiểm "% đạt" = "—"). */
+const FAKE_PLAN: Record<string, Record<string, number>> = {
+  "2026-09": { REVENUE: 200, COGS: 40, "CC:CC01": 0, "CC:CC02": 15, "CC:CC03": 10, "CC:CC04": 20 },
+  "2026-10": { REVENUE: 150, COGS: 40, "CC:CC01": 0, "CC:CC02": 15, "CC:CC04": 20 },
+  "2026-11": { REVENUE: 150, COGS: 30, "CC:CC01": 0, "CC:CC02": 15, "CC:CC03": 10, "CC:CC04": 20 },
+};
+
+async function seedPnlThreeMonths() {
+  if (await db.finPlanLine.findFirst({ where: { source: "FAKE_SEED" }, select: { id: true } })) {
+    console.log("✅ Đã có Kế hoạch giả (FAKE_SEED) — không tạo thêm phần 2 (OGS-85).");
+    return;
+  }
+  const admin = await db.user.findFirst({ where: { role: "ADMIN", locked: false }, select: { id: true }, orderBy: { createdAt: "asc" } });
+  const by = admin?.id ?? null;
+  const cc = new Map((await db.finCostCenter.findMany({ select: { id: true, code: true } })).map((c) => [c.code, c.id]));
+  const ccId = (code: string) => cc.get(code)!;
+  const conA = await db.finContract.findFirst({ where: { title: "Hợp đồng giả A — dịch vụ năm 2026" }, select: { id: true, projectId: true } });
+  const conB = await db.finContract.findFirst({ where: { title: "Hợp đồng giả B — thu qua đối tác" }, select: { id: true, projectId: true } });
+  const v1 = await db.finVendor.findFirst({ where: { name: "NCC giả 01" }, select: { id: true } });
+  const v3 = await db.finVendor.findFirst({ where: { name: "NCC giả 03" }, select: { id: true } });
+  if (!conA || !conB || !v1 || !v3) throw new Error("Thiếu dữ liệu giả phần 1 (hợp đồng giả A / B, NCC giả 01 / 03) — xoá dữ liệu giả rồi chạy lại.");
+  const service = await db.crmServiceCategory.findFirst({ where: { active: true }, select: { id: true }, orderBy: { order: "asc" } });
+
+  const result = await db.$transaction(
+    async (tx) => {
+      // Kênh / dịch vụ cho dự án giả (chỉ khi còn trống) → thử được bộ lọc Kênh / Service Category.
+      if (conA.projectId) {
+        await tx.spaceProject.updateMany({ where: { id: conA.projectId, channel: null }, data: { channel: "DIRECT" } });
+        if (service) await tx.spaceProject.updateMany({ where: { id: conA.projectId, serviceCategoryId: null }, data: { serviceCategoryId: service.id } });
+      }
+      if (conB.projectId) await tx.spaceProject.updateMany({ where: { id: conB.projectId, channel: null }, data: { channel: "PMAX" } });
+
+      const conE = await tx.finContract.create({
+        data: {
+          code: await nextFinanceCode(tx, "CON", at("2026-10-01")),
+          projectId: null,
+          title: "Hợp đồng giả E — chưa gắn dự án",
+          status: "Đang thực hiện",
+          billingFrequency: "Một lần",
+          startDate: day("2026-10-01"),
+          endDate: day("2026-12-31"),
+          valueExVat: 40 * MILLION,
+          vatRate: 10,
+          costCenterId: ccId("CC01"),
+          createdById: by,
+          createdAt: at("2026-10-01"),
+        },
+        select: { id: true },
+      });
+
+      const invoice = async (when: string, contractId: string, amount: number) =>
+        tx.finInvoice.create({
+          data: {
+            code: await nextFinanceCode(tx, "INV", at(when)),
+            contractId,
+            invoiceNo: `GIA-PNL-${when}`,
+            issueDate: day(when),
+            dueDate: day(when),
+            amountExVat: amount * MILLION,
+            vatRate: 10,
+            note: "Hóa đơn giả (báo cáo DT/CP/LN)",
+            createdById: by,
+            createdAt: at(when),
+          },
+          select: { id: true },
+        });
+      await invoice("2026-09-15", conA.id, 80);
+      await invoice("2026-10-10", conA.id, 90);
+      await invoice("2026-10-25", conE.id, 40);
+      await invoice("2026-11-05", conB.id, 60);
+      await invoice("2026-11-20", conA.id, 70);
+
+      const expense = async (when: string, amount: number, data: { costCenter: string | null; contractId?: string; vendorId?: string; description: string }) =>
+        tx.finExpense.create({
+          data: {
+            code: await nextFinanceCode(tx, "EXP", at(when)),
+            date: day(when),
+            vendorId: data.vendorId ?? null,
+            costCenterId: data.costCenter ? ccId(data.costCenter) : null,
+            contractId: data.contractId ?? null,
+            description: data.description,
+            amountExVat: amount * MILLION,
+            vatRate: 10,
+            createdById: by,
+            createdAt: at(when),
+          },
+        });
+      // T9
+      await expense("2026-09-10", 30, { costCenter: "CC01", contractId: conA.id, vendorId: v1.id, description: "Chi phí giả triển khai A (T9)" });
+      await expense("2026-09-12", 15, { costCenter: "CC02", vendorId: v3.id, description: "Chi phí giả vận hành (T9)" });
+      await expense("2026-09-20", 20, { costCenter: "CC04", description: "Chi phí giả hành chính & nhân sự — tổng tháng (T9)" });
+      await expense("2026-09-25", 8, { costCenter: "CC03", description: "Chi phí giả marketing (T9)" });
+      // T10 — có 2 khoản thiếu CC
+      await expense("2026-10-08", 25, { costCenter: "CC01", contractId: conB.id, vendorId: v1.id, description: "Chi phí giả triển khai B (T10)" });
+      await expense("2026-10-15", 12, { costCenter: "CC02", vendorId: v3.id, description: "Chi phí giả vận hành (T10)" });
+      await expense("2026-10-18", 20, { costCenter: "CC04", description: "Chi phí giả hành chính & nhân sự — tổng tháng (T10)" });
+      await expense("2026-10-22", 5, { costCenter: null, description: "Chi phí giả chưa phân loại (T10)" });
+      await expense("2026-10-28", 10, { costCenter: null, contractId: conA.id, description: "Chi phí giả gắn HĐ A, thiếu CC (T10)" });
+      // T11 (đã có sẵn khoản CC02 10 triệu ngày 11/11 từ phần 1)
+      await expense("2026-11-08", 20, { costCenter: "CC01", contractId: conA.id, vendorId: v1.id, description: "Chi phí giả triển khai A (T11)" });
+      await expense("2026-11-15", 9, { costCenter: "CC03", description: "Chi phí giả marketing (T11)" });
+      await expense("2026-11-18", 20, { costCenter: "CC04", description: "Chi phí giả hành chính & nhân sự — tổng tháng (T11)" });
+
+      const lines = Object.entries(FAKE_PLAN).flatMap(([month, byKey]) =>
+        Object.entries(byKey).map(([lineKey, amount]) => ({ month, lineKey, amount: amount * MILLION, source: "FAKE_SEED" })),
+      );
+      await tx.finPlanLine.createMany({ data: lines, skipDuplicates: true });
+      return { invoices: 5, expenses: 12, planLines: lines.length };
+    },
+    { timeout: 60_000 },
+  );
+  console.log(
+    `✅ Dữ liệu giả báo cáo DT/CP/LN (T9–T11/2026): +1 hợp đồng không dự án, +${result.invoices} hóa đơn, +${result.expenses} khoản chi ` +
+      `(2 khoản thiếu CC), ${result.planLines} dòng Kế hoạch (T10 thiếu CC03).`,
   );
 }
 

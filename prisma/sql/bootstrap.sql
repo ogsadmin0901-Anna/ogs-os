@@ -184,3 +184,27 @@ CREATE TRIGGER kpi_version_no_update BEFORE UPDATE OF "kpiId", "versionNo", "def
 DROP TRIGGER IF EXISTS kpi_snapshot_no_update ON "kpi_snapshot";
 CREATE TRIGGER kpi_snapshot_no_update BEFORE UPDATE OF "kpiId", "period", "value", "versionId" ON "kpi_snapshot"
   FOR EACH ROW EXECUTE FUNCTION ogs_kpi_immutable();
+
+-- ── Finance · Nhật ký chốt / mở kỳ (OGS-85): CHỈ THÊM dòng, không sửa / xoá; mở kỳ (UNLOCK) bắt buộc lý do ─────────────────
+-- Chỉ chặn cột nội dung: SET NULL người làm khi xoá user vẫn chạy. Cùng nội dung với prisma/sql/2026-12-10-ogs85-fin-pnl.sql.
+CREATE OR REPLACE FUNCTION ogs_fin_period_lock_log_append_only() RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION 'Nhật ký chốt / mở kỳ Finance chỉ được thêm dòng, không sửa / xoá (OGS-85)';
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS fin_period_lock_log_no_update ON "fin_period_lock_log";
+CREATE TRIGGER fin_period_lock_log_no_update BEFORE UPDATE OF "month", "action", "reason", "actorName", "createdAt" ON "fin_period_lock_log"
+  FOR EACH ROW EXECUTE FUNCTION ogs_fin_period_lock_log_append_only();
+
+DROP TRIGGER IF EXISTS fin_period_lock_log_no_delete ON "fin_period_lock_log";
+CREATE TRIGGER fin_period_lock_log_no_delete BEFORE DELETE ON "fin_period_lock_log"
+  FOR EACH ROW EXECUTE FUNCTION ogs_fin_period_lock_log_append_only();
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fin_period_lock_log_reason_check') THEN
+    ALTER TABLE "fin_period_lock_log" ADD CONSTRAINT "fin_period_lock_log_reason_check"
+      CHECK ("action" IN ('LOCK', 'UNLOCK') AND ("action" <> 'UNLOCK' OR length(btrim(coalesce("reason", ''))) > 0));
+  END IF;
+END $$;

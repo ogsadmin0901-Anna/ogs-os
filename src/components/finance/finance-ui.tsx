@@ -30,6 +30,14 @@ export function PaymentChip({ status }: { status: string }) {
   return <StatusChip label={status} tone={PAYMENT_TONE[status] ?? "gray"} />;
 }
 
+/** Cost Center của khoản chi; thiếu (dữ liệu giả / import — OGS-85) → chip vàng "Thiếu CC". */
+export function CostCenterChip({ code }: { code: string | null }) {
+  return code ? <StatusChip label={code} tone="gray" /> : <StatusChip label="Thiếu CC" tone="yellow" />;
+}
+
+/** Giá trị lọc "Thiếu Cost Center" ở tab Khoản chi. */
+export const NO_COST_CENTER = "__none";
+
 export function UnverifiedChip() {
   return <StatusChip label="Chưa xác minh" tone="yellow" />;
 }

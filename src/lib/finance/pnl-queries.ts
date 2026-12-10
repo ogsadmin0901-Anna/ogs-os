@@ -1,0 +1,144 @@
+import "server-only";
+import type { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { requireFinanceManage, requireFinanceView } from "@/lib/finance/finance-access";
+import { ymd, type PeriodLogRow } from "@/lib/finance/finance-model";
+import {
+  buildPnlReport,
+  checkTotals,
+  hasAnyFilter,
+  hasContractFilter,
+  type PnlFilterOptions,
+  type PnlFilters,
+  type PnlPeriod,
+  type PnlView,
+} from "@/lib/finance/pnl-model";
+
+// Đọc số cho báo cáo Doanh thu / Chi phí / Lợi nhuận (OGS-85) — server-only. Mỗi hàm export tự kiểm quyền trước khi đọc
+// (finance.view; nhật ký khóa kỳ: finance.manage). Cách tính ở pnl-model.ts (thuần, có test). Không trả tên NV / nội dung khoản chi
+// (không lộ lương cá nhân) — chỉ mã, ngày, số tiền.
+
+const num = (d: Prisma.Decimal | number | null | undefined): number => (d == null ? 0 : Number(d));
+const day = (ymdText: string) => new Date(`${ymdText}T00:00:00.000Z`);
+
+/** Số bản ghi tối đa mỗi danh sách "Chưa phân loại" (phần còn lại báo "Còn N bản ghi nữa"). */
+export const UNCLASSIFIED_LIMIT = 200;
+
+/** Lọc hợp đồng theo khách / dự án / dịch vụ / kênh (qua dự án của hợp đồng). null = không lọc. */
+export function contractScopeWhere(f: PnlFilters): Prisma.FinContractWhereInput | null {
+  if (!hasContractFilter(f)) return null;
+  const project: Prisma.SpaceProjectWhereInput = {};
+  if (f.serviceId) project.serviceCategoryId = f.serviceId;
+  if (f.channel) project.channel = f.channel;
+  if (f.customerId) project.crmCustomerLinks = { some: { customerId: f.customerId } };
+  return {
+    projectId: f.projectId ? f.projectId : { not: null },
+    ...(Object.keys(project).length > 0 ? { project: { is: project } } : {}),
+  };
+}
+
+export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promise<PnlView> {
+  await requireFinanceView();
+  const range = { gte: day(period.from), lt: day(period.toExclusive) };
+  const scope = contractScopeWhere(filters);
+  const [invoices, expenses, plan, options, totals] = await Promise.all([
+    db.finInvoice.findMany({
+      where: { issueDate: range, ...(scope ? { contract: { is: scope } } : {}) },
+      select: { id: true, code: true, amountExVat: true, contractId: true, contract: { select: { code: true, projectId: true } } },
+      orderBy: [{ issueDate: "asc" }, { code: "asc" }],
+    }),
+    db.finExpense.findMany({
+      where: { date: range, ...(scope ? { contract: { is: scope } } : {}) },
+      select: { id: true, code: true, date: true, amountExVat: true, contractId: true, costCenter: { select: { code: true } } },
+      orderBy: [{ date: "asc" }, { code: "asc" }],
+    }),
+    hasContractFilter(filters) ? Promise.resolve([]) : db.finPlanLine.findMany({ where: { month: { in: period.months } }, select: { month: true, lineKey: true, amount: true } }),
+    loadPnlFilterOptions(),
+    hasAnyFilter(filters)
+      ? Promise.resolve(null)
+      : Promise.all([
+          db.finInvoice.aggregate({ where: { issueDate: range }, _sum: { amountExVat: true } }),
+          db.finExpense.aggregate({ where: { date: range }, _sum: { amountExVat: true } }),
+        ]),
+  ]);
+
+  const report = buildPnlReport({
+    period,
+    filters,
+    invoices: invoices.map((i) => ({ amountExVat: num(i.amountExVat) })),
+    expenses: expenses.map((e) => ({ amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null })),
+    plan: plan.map((p) => ({ month: p.month, lineKey: p.lineKey, amount: num(p.amount) })),
+  });
+  const check = totals ? checkTotals(report.actuals, num(totals[0]._sum.amountExVat), num(totals[1]._sum.amountExVat)) : null;
+
+  const noCc = expenses.filter((e) => !e.costCenter);
+  const noProject = invoices.filter((i) => !i.contract.projectId);
+  return {
+    periodKey: period.key,
+    filters,
+    report,
+    check,
+    unclassified: {
+      expenses: noCc.slice(0, UNCLASSIFIED_LIMIT).map((e) => ({ id: e.id, code: e.code, date: ymd(e.date)!, amountExVat: num(e.amountExVat) })),
+      expenseCount: noCc.length,
+      invoices: noProject
+        .slice(0, UNCLASSIFIED_LIMIT)
+        .map((i) => ({ id: i.id, code: i.code, contractId: i.contractId, contractCode: i.contract.code, amountExVat: num(i.amountExVat) })),
+      invoiceCount: noProject.length,
+    },
+    options,
+  };
+}
+
+/** Lựa chọn của bộ lọc: chỉ khách / dự án / dịch vụ đang có hợp đồng Finance; Cost Center = danh mục CC. */
+export async function loadPnlFilterOptions(): Promise<PnlFilterOptions> {
+  await requireFinanceView();
+  const [projects, costCenters] = await Promise.all([
+    db.spaceProject.findMany({
+      where: { finContracts: { some: {} } },
+      select: {
+        id: true,
+        projectCode: true,
+        name: true,
+        serviceCategory: { select: { id: true, name: true } },
+        crmCustomerLinks: { select: { customer: { select: { id: true, code: true, name: true } } } },
+      },
+      orderBy: { name: "asc" },
+      take: 2000,
+    }),
+    db.finCostCenter.findMany({ select: { code: true, name: true }, orderBy: { code: "asc" } }),
+  ]);
+  const customers = new Map<string, string>();
+  const services = new Map<string, string>();
+  for (const p of projects) {
+    if (p.serviceCategory) services.set(p.serviceCategory.id, p.serviceCategory.name);
+    for (const l of p.crmCustomerLinks) customers.set(l.customer.id, `${l.customer.code ? `${l.customer.code} · ` : ""}${l.customer.name}`);
+  }
+  const sorted = (m: Map<string, string>) => [...m].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, "vi"));
+  return {
+    customers: sorted(customers),
+    projects: projects.map((p) => ({ value: p.id, label: `${p.projectCode ? `${p.projectCode} · ` : ""}${p.name}` })),
+    services: sorted(services),
+    costCenters: costCenters.map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` })),
+  };
+}
+
+// ---------- Nhật ký khóa kỳ ----------
+
+/** Nhật ký chốt / mở kỳ (mới nhất trước) — chỉ finance.manage. */
+export async function loadPeriodLogRows(limit = 200): Promise<PeriodLogRow[]> {
+  await requireFinanceManage();
+  const rows = await db.finPeriodLockLog.findMany({
+    select: { id: true, month: true, action: true, reason: true, actorName: true, actor: { select: { name: true } }, createdAt: true },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    month: r.month,
+    action: r.action,
+    reason: r.reason,
+    actorName: r.actor?.name ?? (r.actorName || "—"),
+    createdAt: r.createdAt.toISOString(),
+  }));
+}

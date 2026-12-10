@@ -4,6 +4,8 @@ Nhập dữ liệu cũ từ Google Sheet **tải về** (xlsx / csv) vào Ogs OS
 `IMP-YYYYMMDD-NNN`), có báo cáo đối soát Excel, chạy lại không trùng, hoàn tác cả lô. Không có màn hình — chạy bằng lệnh.
 
 Lượt này: nguồn **SALES** (khách / deal CRM) và **HR** (nhân sự + hợp đồng). FIN Operations / Financial Model làm sau OGS-69.
+Financial Model (khi làm): ghi Kế hoạch vào bảng `fin_plan_line` (model `FinPlanLine`, OGS-85) với `source = "IMPORT"`, lineKey
+`REVENUE` | `COGS` | `CC:<mã CC>`, số trước VAT theo tháng `YYYY-MM`; nhớ thêm bảng vào `ENTITY_TABLE` / `ROLLBACK_ORDER` để hoàn tác được.
 
 > ⚠️ Chỉ chạy trên **DB dữ liệu giả**. Lệnh từ chối khi thiếu cờ `--confirm-fake-db`, khi `NODE_ENV=production`, hoặc khi
 > `DATABASE_URL` trỏ DB production `ogs_os`.

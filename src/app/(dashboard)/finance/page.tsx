@@ -3,7 +3,12 @@ import { unstable_rethrow } from "next/navigation";
 import { OsTabs } from "@/components/os/os-ui";
 import { ScreenErrorRefresh, ScreenForbidden } from "@/components/screen-state";
 import { BankTab, ContractsTab, ExpensesTab, InvoicesTab, LocksTab, VendorsTab } from "@/components/finance/finance-tabs";
+import { PnlTab } from "@/components/finance/pnl-tab";
 import { financeViewerOf } from "@/lib/finance/finance-access";
+import { getFinLocale } from "@/lib/finance/fin-locale";
+import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
+import { parsePnlFilters, parsePnlPeriod } from "@/lib/finance/pnl-model";
+import { loadPeriodLogRows, loadPnlView } from "@/lib/finance/pnl-queries";
 import { FINANCE_TABS, parseFinanceTab, type FinanceTab } from "@/lib/finance/finance-catalog";
 import type { FinanceViewer } from "@/lib/finance/finance-model";
 import {
@@ -20,24 +25,35 @@ import { requireAuth } from "@/lib/require-auth";
 // 05 · Báo cáo & Tài chính (OGS-69 FIN-01/02): 6 tab trên URL (?tab=) — Hợp đồng · Hóa đơn · Khoản chi · Giao dịch NH · Nhà cung cấp
 // · Khóa kỳ. Máy chủ kiểm finance.view TRƯỚC khi đọc gì; không có quyền → "Không có quyền", HTML không có con số nào.
 // Nút Thêm / Sửa / Xóa / Chốt kỳ chỉ khi có finance.manage (action kiểm lại). Lỗi tải → thông báo + Thử lại.
+// OGS-85: tab "Doanh thu / Chi phí / Lợi nhuận" (?tab=pnl&period=&customer=&project=&service=&channel=&cc=) và nhật ký Khóa kỳ; 2 tab này
+// song ngữ VI / EN theo cookie ogs_locale. ?tab=expenses&edit=<id> mở sẵn form sửa khoản chi (link từ khối Chưa phân loại).
 
-type SearchParams = Promise<{ tab?: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function FinancePage({ searchParams }: { searchParams: SearchParams }) {
-  const tab = parseFinanceTab((await searchParams).tab);
+  const raw = await searchParams;
+  const params = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
+  const tab = parseFinanceTab(params.tab);
   const session = await requireAuth();
   const viewer = await financeViewerOf(session.user.id);
   if (!viewer.canView) {
     return <ScreenForbidden title="Bạn không có quyền xem Finance" message="Cần quyền Xem Finance. Nếu cần, hãy nhờ quản trị viên gán vai trò Kế toán." />;
   }
-  const tabs = FINANCE_TABS.map((t) => ({ key: t.key, label: t.label, href: `/finance?tab=${t.key}` }));
+  const locale = await getFinLocale();
+  const t = finMessages(locale);
+  const tabs = FINANCE_TABS.map((x) => ({ key: x.key, label: x.key === "pnl" ? t.tabLabel : x.label, href: `/finance?tab=${x.key}` }));
   let body: ReactNode;
   try {
-    body = await renderTab(tab, viewer);
+    body = await renderTab(tab, viewer, params, locale);
   } catch (err) {
     unstable_rethrow(err);
     console.error("[finance] tải tab lỗi", err);
-    body = <ScreenErrorRefresh message="Có lỗi khi đọc dữ liệu Finance. Bấm Thử lại — nếu vẫn lỗi, hãy báo quản trị viên." />;
+    body =
+      tab === "pnl" ? (
+        <ScreenErrorRefresh title={t.errorTitle} message={t.errorMessage} />
+      ) : (
+        <ScreenErrorRefresh message="Có lỗi khi đọc dữ liệu Finance. Bấm Thử lại — nếu vẫn lỗi, hãy báo quản trị viên." />
+      );
   }
   return (
     <div className="min-w-0">
@@ -47,7 +63,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   );
 }
 
-async function renderTab(tab: FinanceTab, viewer: FinanceViewer) {
+async function renderTab(tab: FinanceTab, viewer: FinanceViewer, params: Record<string, string | undefined>, locale: FinLocale) {
   const canManage = viewer.canManage;
   // Lựa chọn cho form (dự án, cost center, NCC, hợp đồng, BNK) chỉ nạp khi người xem được thêm / sửa.
   const options = () => (canManage ? loadFinanceOptions() : Promise.resolve(null));
@@ -62,13 +78,20 @@ async function renderTab(tab: FinanceTab, viewer: FinanceViewer) {
     }
     case "expenses": {
       const [rows, opts] = await Promise.all([loadExpenseRows(), options()]);
-      return <ExpensesTab rows={rows} options={opts} canManage={canManage} />;
+      return <ExpensesTab rows={rows} options={opts} canManage={canManage} editId={params.edit ?? null} />;
     }
     case "bank":
       return <BankTab rows={await loadBankRows()} canManage={canManage} />;
     case "vendors":
       return <VendorsTab rows={await loadVendorRows()} canManage={canManage} />;
-    case "locks":
-      return <LocksTab rows={await loadPeriodRows()} canManage={canManage} />;
+    case "locks": {
+      const [rows, logs] = await Promise.all([loadPeriodRows(), canManage ? loadPeriodLogRows() : Promise.resolve(null)]);
+      return <LocksTab rows={rows} canManage={canManage} logs={logs} locale={locale} />;
+    }
+    case "pnl": {
+      const now = new Date();
+      const view = await loadPnlView(parsePnlPeriod(params.period, now), parsePnlFilters(params));
+      return <PnlTab view={view} locale={locale} nowIso={now.toISOString()} />;
+    }
   }
 }

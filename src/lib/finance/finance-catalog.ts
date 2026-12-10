@@ -75,6 +75,8 @@ export const FINANCE_TABS = [
   { key: "expenses", label: "Khoản chi" },
   { key: "bank", label: "Giao dịch NH" },
   { key: "vendors", label: "Nhà cung cấp" },
+  // OGS-85: báo cáo Kế hoạch vs Thực tế (chữ EN: pnl-i18n.ts tabLabel).
+  { key: "pnl", label: "Doanh thu / Chi phí / Lợi nhuận" },
   { key: "locks", label: "Khóa kỳ" },
 ] as const;
 export type FinanceTab = (typeof FINANCE_TABS)[number]["key"];

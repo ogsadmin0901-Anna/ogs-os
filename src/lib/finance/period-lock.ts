@@ -3,6 +3,7 @@ import { ActionError } from "@/lib/action-error";
 import { vnParts } from "@/lib/vn-time";
 
 // Khóa kỳ Finance theo tháng (OGS-69 FIN-02). Kỳ = "YYYY-MM"; đã chốt = có dòng fin_period_lock; mở lại = xoá dòng.
+// OGS-85: mỗi lần chốt / mở ghi 1 dòng fin_period_lock_log (chỉ thêm); mở khóa bắt buộc lý do (normalizeUnlockReason).
 // Chặn thêm / sửa / xoá Hóa đơn (issueDate), Khoản chi (date), BNK (date), Chặng thu (date) khi ngày CŨ hoặc ngày MỚI nằm trong
 // tháng đã chốt. Hợp đồng không bị khóa. Kiểm TRONG giao dịch ghi:
 //  - lệnh ghi lấy khoá tư vấn dùng chung (pg_advisory_xact_lock_shared), chốt / mở kỳ lấy khoá riêng (pg_advisory_xact_lock) cùng
@@ -53,6 +54,22 @@ export function recentMonths(now: Date, n = 12): string[] {
   }
   return out;
 }
+
+/** Lý do mở khóa tối đa (ký tự). */
+export const UNLOCK_REASON_MAX = 1000;
+
+/**
+ * Lý do mở khóa kỳ (OGS-85): bỏ khoảng trắng 2 đầu. Rỗng / chỉ khoảng trắng / không phải chữ / dài quá UNLOCK_REASON_MAX → null
+ * (báo lỗi, kỳ KHÔNG được mở).
+ */
+export function normalizeUnlockReason(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const v = value.trim();
+  return v.length > 0 && v.length <= UNLOCK_REASON_MAX ? v : null;
+}
+
+export const PERIOD_LOG_ACTIONS = ["LOCK", "UNLOCK"] as const;
+export type PeriodLogAction = (typeof PERIOD_LOG_ACTIONS)[number];
 
 type LockTx = Pick<Prisma.TransactionClient, "$executeRaw" | "finPeriodLock">;
 

@@ -218,7 +218,7 @@ function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseIn
     vendorId: e.vendorId,
     vendorName: e.vendor?.name ?? null,
     costCenterId: e.costCenterId,
-    costCenterCode: e.costCenter.code,
+    costCenterCode: e.costCenter?.code ?? null,
     contractId: e.contractId,
     contractCode: e.contract?.code ?? null,
     description: e.description,

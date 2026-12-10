@@ -27,6 +27,8 @@ npm run dev
 
 Dữ liệu GIẢ cho Finance (OGS-69 — hợp đồng, hóa đơn, chặng thu, khoản chi, giao dịch NH trải 2026–2027; chỉ DB thử, không chạy
 khi `NODE_ENV=production` hay DB `ogs_os`): `node --import tsx scripts/seed-finance-fake.ts --confirm-fake-db`.
+Cùng script nạp thêm bộ 3 tháng T9–T11/2026 + Kế hoạch giả (`fin_plan_line`) cho tab "Doanh thu / Chi phí / Lợi nhuận" (OGS-85). DB đã có
+dữ liệu cũ: chạy `prisma/sql/2026-12-10-ogs85-fin-pnl.sql` (hoặc `prisma db push` + `npm run db:bootstrap`) trước.
 
 Dữ liệu GIẢ cho Data Hub → Từ điển KPI (OGS-83 — KPI mẫu GMV / NMV / Cohort hoàn-hủy, v1 + v2, số chốt giả; cùng chốt chặn như Finance):
 `node --import tsx scripts/seed-data-hub-fake.ts --confirm-fake-db`.
