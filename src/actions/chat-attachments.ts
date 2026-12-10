@@ -27,7 +27,7 @@ const discardSchema = z.array(z.string().min(1).max(500)).max(CHAT_MAX_ATTACHMEN
 export async function requestChatUpload(channelId: string, file: { fileName: string; fileSize: number }): Promise<ChatUploadTicket> {
   const session = await requireAuth();
   const input = parseInput(requestSchema, file);
-  const channel = await requireChannelAccess(channelId, session.user.id);
+  const channel = await requireChannelAccess(channelId, session);
   const limit = await rateLimit(`ratelimit:chat-upload:${session.user.id}`, UPLOAD_URL_RATE_LIMIT, UPLOAD_URL_RATE_WINDOW_SECONDS);
   if (!limit.success) throw new ActionError("Bạn tải tệp lên quá nhanh, vui lòng thử lại sau");
   return presignChatUpload(channel.id, session.user.id, input.fileName, input.fileSize);

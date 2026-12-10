@@ -12,13 +12,16 @@ export function isReviewUsername(username: string | null | undefined): boolean {
   return Boolean(username) && REVIEW_USERNAMES.includes((username as string).toLowerCase());
 }
 
-/** Điều kiện kênh hiện trong danh sách: người thường = kênh công khai + kênh mình tham gia; tài khoản duyệt app = chỉ kênh mình tham gia. */
+/**
+ * Điều kiện kênh hiện trong danh sách: người thường = kênh công khai của công ty (không gắn dự án — kênh dự án luôn Riêng tư, OGS-37)
+ * + kênh mình tham gia; tài khoản duyệt app = chỉ kênh mình tham gia. Kênh dự án xem được nhờ quyền dự án: actions/chat getChannels.
+ */
 export function visibleChannelsWhere(
   userId: string,
   isReview: boolean,
-): { OR: ({ type: "PUBLIC" } | { members: { some: { userId: string } } })[] } {
+): { OR: ({ type: "PUBLIC"; projectId: null } | { members: { some: { userId: string } } })[] } {
   const mine = { members: { some: { userId } } };
-  return { OR: isReview ? [mine] : [{ type: "PUBLIC" }, mine] };
+  return { OR: isReview ? [mine] : [{ type: "PUBLIC", projectId: null }, mine] };
 }
 
 /**

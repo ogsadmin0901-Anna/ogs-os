@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import { canViewProjectId } from "@/lib/projects/project-access";
+import { canViewProjectId, loadProjectAccess, readableProjectIds, readableProjectWhere } from "@/lib/projects/project-access";
 import { db } from "@/lib/db";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { can } from "@/lib/rbac/can";
@@ -12,7 +12,16 @@ import { ActionError } from "@/lib/action-error";
 import { assertId } from "@/lib/ids";
 import { parseInput } from "@/lib/validations/goal";
 import { UNREAD_AS_OF_KEY } from "@/lib/realtime-events";
-import { isChannelMember, loadChannel, requireChannelAccess } from "@/lib/chat-access";
+import { isChannelMember, loadChannel, readsViaProject, requireChannelAccess } from "@/lib/chat-access";
+import {
+  PURPOSE_MAX,
+  RETENTION_NOTE_MAX,
+  channelNoteError,
+  cleanNote,
+  effectiveKind,
+  isPublicCompanyChannel,
+} from "@/lib/chat/chat-channel-model";
+import { getChatT } from "@/lib/chat/chat-locale-server";
 import { CHAT_ATTACHMENT_ORDER, CHAT_ATTACHMENT_SELECT } from "@/lib/chat-attachments";
 import { chatAttachmentInputsSchema, deleteChatObjects, verifyChatUploads, type ChatUploadInput } from "@/lib/chat-attachments-server";
 import { chatPeopleWhere } from "@/lib/system-users";
@@ -32,7 +41,8 @@ import { channelDeleteDenial } from "@/lib/chat-channel-delete-model";
 // `{ not: "" }` in place of an id would match many rows) and free text goes through zod.
 //
 // Access rules:
-//   - read / post / react: PUBLIC → any signed-in user; PRIVATE / DM → members only (requireChannelAccess).
+//   - read / post / react: PUBLIC company channel → any signed-in user; project channel (OGS-37) → members + people who can view
+//     the project; PRIVATE / DM → members only (requireChannelAccess).
 //   - create a channel: anyone signed in.
 //   - moderation = RBAC "chat.manage" (ADMIN always has it): delete any channel / message, add / remove members of any
 //     channel. Without it: delete a channel = its creator only. Never delete a DM (lib/chat-channel-delete-model).
@@ -63,6 +73,9 @@ const createChannelSchema = z.object({
   name: channelNameSchema,
   description: z.string().trim().max(500, "Mô tả tối đa 500 ký tự").nullish(),
   type: z.enum(["PUBLIC", "PRIVATE"]),
+  // Độ dài kiểm bằng channelNoteError (câu báo theo ngôn ngữ); ở đây chỉ chặn chuỗi quá dài.
+  purpose: z.string().max(PURPOSE_MAX * 2).nullish(),
+  retentionNote: z.string().max(RETENTION_NOTE_MAX * 2).nullish(),
 });
 
 /** May be empty when the message carries files (sendMessageSchema / editMessage check that). */
@@ -106,9 +119,14 @@ export async function getChannels() {
   // members[].user.{id,name}. No last-message fetch (not rendered in sidebar).
   // Tài khoản duyệt app (src/lib/review-accounts.ts): chỉ kênh mình tham gia, không có kênh công khai của công ty.
   const isReview = await isReviewUser(session.user.id);
-  return db.chatChannel.findMany({
+  const visible = visibleChannelsWhere(session.user.id, isReview);
+  // Kênh dự án (OGS-37): thêm kênh của dự án người xem XEM được (quyền dự án hiện có) dù chưa là thành viên kênh.
+  const viaProject: Prisma.ChatChannelWhereInput[] = isReview
+    ? []
+    : [{ type: { not: "DM" }, project: { is: await readableProjectWhere(session) } }];
+  const rows = await db.chatChannel.findMany({
     where: {
-      ...visibleChannelsWhere(session.user.id, isReview),
+      OR: [...visible.OR, ...viaProject],
       // Tin nhắn riêng với tài khoản đã khoá: ẩn khỏi danh sách (web + app) — getUnreadCounts cũng bỏ qua. Tin cũ vẫn còn.
       NOT: { type: "DM", members: { some: { userId: { not: session.user.id }, user: { locked: true } } } },
     },
@@ -117,7 +135,11 @@ export async function getChannels() {
       name: true,
       description: true,
       type: true,
+      kind: true,
+      projectId: true,
+      projectName: true,
       updatedAt: true,
+      project: { select: { id: true, name: true, spaceId: true } },
       members: {
         select: { user: { select: { id: true, name: true, avatarUrl: true } } },
       },
@@ -125,18 +147,31 @@ export async function getChannels() {
     },
     orderBy: { updatedAt: "desc" },
   });
+  // Thành viên kênh của dự án Riêng tư mình không xem được (EXC-1788): vẫn thấy kênh, không lộ tên dự án.
+  const readable = await readableProjectIds(session, rows.map((r) => r.projectId));
+  return rows.map((r) => ({ ...r, project: r.project && readable.has(r.project.id) ? r.project : null }));
+}
+
+/** Mã space có thật (chữ hoa) — nhận mã việc "<MÃ>-<số>" trong tin thành link (OGS-37). Chỉ mã, không lộ tên space. */
+export async function getChatIssueKeys(): Promise<string[]> {
+  await requireAuth();
+  return cached("chat:space-keys", 60, async () => {
+    const rows = await db.space.findMany({ select: { key: true } });
+    return rows.map((r) => r.key.toUpperCase());
+  });
 }
 
 /**
  * Kênh + thành viên + cờ `canModerate` (người xem có chat.manage — UI hiện nút gỡ / xoá của người khác) + dự án đang gắn (`project`)
- * và cờ `canManageProject` (đầu kênh cho chọn / đổi dự án — EXC-1561).
+ * và cờ `canManageProject` (đầu kênh cho chọn / đổi dự án — EXC-1561) + `canEditInfo` (sửa mục đích / quy tắc lưu — OGS-37).
  */
 export async function getChannel(id: string) {
   const session = await requireAuth();
-  const channel = await requireChannelAccess(id, session.user.id);
+  const channel = await requireChannelAccess(id, session);
   // Kênh công khai: mở kênh = tham gia (như kênh chung của công ty). Trước đây chỉ người tạo là thành viên → header
   // "1 thành viên", người khác đọc / nhắn được nhưng không có số chưa đọc và không nhận thông báo của kênh.
-  if (channel.type === "PUBLIC") await upsertMember(channel.id, session.user.id);
+  // Kênh dự án (OGS-37): người xem được dự án mở kênh = tham gia luôn (số chưa đọc, thông báo, tin realtime như thành viên).
+  if (isPublicCompanyChannel(channel) || (await readsViaProject(channel, session))) await upsertMember(channel.id, session.user.id);
   const [row, moderator] = await Promise.all([
     db.chatChannel.findUnique({
       where: { id: channel.id },
@@ -154,19 +189,83 @@ export async function getChannel(id: string) {
   const canManageProject = canManageChannelProject({ type: row.type, createdById: row.createdById, me: session.user.id, moderator });
   // Dự án Riêng tư người xem không có quyền (EXC-1788) → không hiện tên dự án ở đầu kênh.
   const project = row.project && (await canViewProjectId(session, row.project.id)) ? row.project : null;
-  return { ...row, project, canModerate: moderator, canManageProject };
+  const canEditInfo = await canEditChannelInfo(session, row, moderator);
+  return { ...row, kind: effectiveKind(row), project, canModerate: moderator, canManageProject, canEditInfo };
 }
 
-export async function createChannel(data: { name: string; description?: string; type: "PUBLIC" | "PRIVATE" }) {
+/**
+ * Sửa mục đích / quy tắc lưu (OGS-37 mục 8): kênh dự án → người SỬA được dự án; kênh công ty → giữ quyền hiện có (người tạo kênh hoặc
+ * người quản lý Chat — như đổi tên); DM → không.
+ */
+async function canEditChannelInfo(
+  session: AuthSession,
+  channel: { type: string; createdById: string | null; projectId: string | null },
+  moderator: boolean,
+): Promise<boolean> {
+  if (channel.type === "DM") return false;
+  if (channel.projectId) {
+    const ctx = await loadProjectAccess(session, channel.projectId).catch((err: unknown) => {
+      if (err instanceof ActionError) return null;
+      throw err;
+    });
+    return ctx?.canEdit ?? false;
+  }
+  return moderator || (channel.createdById !== null && channel.createdById === session.user.id);
+}
+
+const channelInfoSchema = z.strictObject({
+  channelId: idSchema,
+  purpose: z.string().max(PURPOSE_MAX * 2).nullish(),
+  retentionNote: z.string().max(RETENTION_NOTE_MAX * 2).nullish(),
+});
+
+/** Sửa mục đích / quy tắc lưu của kênh (đầu kênh). Quy tắc lưu chỉ là ghi chú — không xoá tin nào. */
+export async function updateChannelInfo(input: { channelId: string; purpose?: string | null; retentionNote?: string | null }) {
+  const session = await requireAuth();
+  const t = await getChatT();
+  const data = parseInput(channelInfoSchema, input);
+  const ch = await loadChannel(data.channelId);
+  if (ch.type === "DM") throw new ActionError(t("errors.dmNoInfo"));
+  const noteError = channelNoteError(data.purpose, data.retentionNote);
+  if (noteError) throw new ActionError(t(`errors.${noteError}`));
+  const moderator = ch.projectId ? false : await canModerate(session);
+  if (!(await canEditChannelInfo(session, ch, moderator))) {
+    throw new ActionError(t(ch.projectId ? "errors.noEditProjectChannel" : "errors.noEditChannel"));
+  }
+  // Không phải hoạt động mới → giữ mốc updatedAt (danh sách kênh xếp theo hoạt động gần nhất).
+  const current = await db.chatChannel.findUnique({ where: { id: ch.id }, select: { updatedAt: true } });
+  if (!current) throw new ActionError("Channel not found");
+  const saved = await db.chatChannel.update({
+    where: { id: ch.id },
+    data: { purpose: cleanNote(data.purpose), retentionNote: cleanNote(data.retentionNote), updatedAt: current.updatedAt },
+    select: { id: true, purpose: true, retentionNote: true },
+  });
+  revalidatePath(`/chat/${ch.id}`);
+  return saved;
+}
+
+export async function createChannel(data: {
+  name: string;
+  description?: string;
+  type: "PUBLIC" | "PRIVATE";
+  purpose?: string | null;
+  retentionNote?: string | null;
+}) {
   const session = await requireAuth();
   const input = parseInput(createChannelSchema, data);
+  const noteError = channelNoteError(input.purpose, input.retentionNote);
+  if (noteError) throw new ActionError((await getChatT())(`errors.${noteError}`));
   // Tài khoản duyệt app (src/lib/review-accounts.ts) không tạo kênh công khai — mọi nhân viên sẽ thấy.
   if (input.type === "PUBLIC" && !canUsePublicChannels(await isReviewUser(session.user.id))) throw new ActionError("Forbidden");
+  // Kênh tạo ở 09 Chat = kênh Công ty (OGS-37). Kênh dự án tạo ở tab Chat của dự án (actions/project-chat).
   const channel = await db.chatChannel.create({
     data: {
       name: input.name,
       description: input.description || null,
       type: input.type,
+      kind: "company",
+      purpose: cleanNote(input.purpose),
+      retentionNote: cleanNote(input.retentionNote),
       createdById: session.user.id,
       members: { create: { userId: session.user.id } },
     },
@@ -260,7 +359,7 @@ async function upsertMember(channelId: string, userId: string): Promise<void> {
 export async function joinChannel(channelId: string) {
   const session = await requireAuth();
   const ch = await loadChannel(channelId);
-  if (ch.type !== "PUBLIC") throw new ActionError("Chỉ tự tham gia được kênh công khai");
+  if (!isPublicCompanyChannel(ch)) throw new ActionError("Chỉ tự tham gia được kênh công khai");
   if (!canUsePublicChannels(await isReviewUser(session.user.id))) throw new ActionError("Forbidden");
   await upsertMember(ch.id, session.user.id);
   revalidatePath("/chat");
@@ -276,7 +375,7 @@ export async function addToChannel(channelId: string, userId: string) {
   const [meIsReview, targetIsReview] = await Promise.all([isReviewUser(me), isReviewUser(targetId)]);
   // Nhân viên ↔ tài khoản duyệt app không chung kênh (src/lib/review-accounts.ts) — kể cả người quản lý Chat.
   if (!canShareConversation(meIsReview, targetIsReview)) throw new ActionError("Forbidden");
-  const selfJoinPublic = ch.type === "PUBLIC" && targetId === me && canUsePublicChannels(meIsReview);
+  const selfJoinPublic = isPublicCompanyChannel(ch) && targetId === me && canUsePublicChannels(meIsReview);
   const allowed =
     selfJoinPublic || ch.createdById === me || (await isChannelMember(ch.id, me)) || (await canModerate(session));
   if (!allowed) throw new ActionError("Chỉ thành viên của kênh mới được thêm người vào kênh");
@@ -319,7 +418,7 @@ const messageInclude = {
 
 export async function getMessages(channelId: string, cursor?: string, limit = MESSAGES_PAGE_DEFAULT) {
   const session = await requireAuth();
-  const ch = await requireChannelAccess(channelId, session.user.id);
+  const ch = await requireChannelAccess(channelId, session);
   const before = parseCursor(cursor);
   const take = Number.isInteger(limit) ? Math.min(Math.max(limit, 1), MESSAGES_PAGE_MAX) : MESSAGES_PAGE_DEFAULT;
 
@@ -339,7 +438,7 @@ export async function getMessages(channelId: string, cursor?: string, limit = ME
 export async function getMessagesSince(channelId: string, since: string | null) {
   const session = await requireAuth();
   const sinceDate = parseCursor(since);
-  const ch = await requireChannelAccess(channelId, session.user.id);
+  const ch = await requireChannelAccess(channelId, session);
 
   const rows = await db.chatMessage.findMany({
     where: { channelId: ch.id, parentId: null, ...(sinceDate ? { createdAt: { gte: sinceDate } } : {}) },
@@ -359,7 +458,7 @@ export async function getThreadMessages(parentId: string) {
     select: { channelId: true },
   });
   if (!parentMsg) throw new ActionError("Message not found");
-  await requireChannelAccess(parentMsg.channelId, session.user.id);
+  await requireChannelAccess(parentMsg.channelId, session);
 
   const [parent, replies] = await Promise.all([
     db.chatMessage.findUnique({ where: { id }, include: messageInclude }),
@@ -379,7 +478,7 @@ export interface SendMessageInput {
 export async function sendMessage(data: SendMessageInput) {
   const session = await requireAuth();
   const input = parseInput(sendMessageSchema, data);
-  const ch = await requireChannelAccess(input.channelId, session.user.id);
+  const ch = await requireChannelAccess(input.channelId, session);
 
   // A reply must hang off a top-level message of THIS channel — otherwise it would show up in a thread of a
   // channel the sender cannot access (getThreadMessages lists replies by parentId).
@@ -440,7 +539,7 @@ export async function editMessage(id: string, content: string) {
   if (!text && msg._count.attachments === 0) throw new ActionError("Tin nhắn không được để trống");
   // Only the author can edit — and only while they can still access the channel (removed from a private one → no).
   if (msg.authorId !== session.user.id) throw new ActionError("Only the author can edit this message");
-  await requireChannelAccess(msg.channelId, session.user.id);
+  await requireChannelAccess(msg.channelId, session);
   return db.chatMessage.update({ where: { id: messageId }, data: { content: text, editedAt: new Date() } });
 }
 
@@ -455,7 +554,7 @@ export async function deleteMessage(id: string) {
   // Author (while they can still access the channel) or a moderator (chat.manage) can delete.
   if (!(await canModerate(session))) {
     if (msg.authorId !== session.user.id) throw new ActionError("Chỉ người gửi hoặc người quản lý Chat mới xoá được tin nhắn này");
-    await requireChannelAccess(msg.channelId, session.user.id);
+    await requireChannelAccess(msg.channelId, session);
   }
   // The message and its thread replies cascade (rows); their R2 objects are deleted here, after the rows are gone.
   const files = await db.chatAttachment.findMany({
@@ -480,7 +579,7 @@ export async function toggleReaction(messageId: string, emoji: string) {
     select: { channelId: true },
   });
   if (!msg) throw new ActionError("Message not found");
-  await requireChannelAccess(msg.channelId, userId);
+  await requireChannelAccess(msg.channelId, session);
   const existing = await db.chatReaction.findUnique({
     where: { messageId_userId_emoji: { messageId: id, userId, emoji } },
   });

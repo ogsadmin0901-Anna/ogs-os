@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { ArrowUpRight, Building2, FolderKanban } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createDM, getOnlineUsers } from "@/actions/chat";
@@ -10,15 +11,27 @@ import { roleBadgeClass, roleBadgeText } from "@/components/chat/role-badge";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { cn } from "@/lib/utils";
+import { ChatLanguageSwitch, useChatT } from "@/components/chat/chat-locale";
+import { groupChatChannels } from "@/lib/chat/chat-channel-model";
+import type { ChatTranslator } from "@/lib/chat/chat-i18n";
+import { projectChatHref } from "@/lib/projects/project-chat-model";
 
 // Danh sách kênh + tin nhắn riêng của 09 Chat (OGS-71): chuyển từ sidebar cũ vào cột trái của trang Chat, giữ nguyên hành vi
 // (số chưa đọc realtime, trạng thái online ~15s, bấm người chưa có DM → tạo DM). Mobile: /chat chỉ hiện danh sách, vào 1 kênh
 // thì danh sách ẩn (nút Quay lại của trình duyệt / breadcrumb để về).
+// OGS-37: kênh nhóm theo "Công ty" rồi từng dự án (lib/chat/chat-channel-model groupChatChannels) — mobile dùng cùng cách nhóm.
 
 export interface ChatNavChannel {
   id: string;
   name: string | null;
   type: string;
+  /** Loại kênh (OGS-37): company | project. */
+  kind?: string | null;
+  projectId?: string | null;
+  /** Tên dự án chụp lại khi dự án bị xoá. */
+  projectName?: string | null;
+  /** Dự án đang gắn — chỉ có khi người xem xem được dự án. */
+  project?: { id: string; name: string; spaceId: string } | null;
   members: { user: { id: string; name: string; avatarUrl?: string | null } }[];
 }
 
@@ -76,7 +89,10 @@ export function ChatChannelNav({
     };
   }, []);
 
-  const groupChannels = channels.filter((c) => c.type !== "DM");
+  const t = useChatT();
+  // OGS-37: "Công ty" trước, rồi mỗi dự án 1 nhóm (tên dự án). Chỉ có kênh người xem thấy được (server lọc theo quyền).
+  const groups = useMemo(() => groupChatChannels(channels), [channels]);
+  const hasGroupChannels = groups.some((g) => g.channels.length > 0);
   const dmChannels = channels.filter((c) => c.type === "DM");
   const totalUnread = Object.values(unreadCounts).reduce((s, n) => s + n, 0);
 
@@ -97,7 +113,7 @@ export function ChatChannelNav({
 
   return (
     <aside
-      aria-label="Kênh chat"
+      aria-label={t("nav.listLabel")}
       className={cn(
         "min-h-0 w-full shrink-0 flex-col overflow-y-auto border-[#E5EAE6] bg-white px-2 py-3 scrollbar-thin md:flex md:w-60 md:border-r",
         onChannelPage ? "hidden" : "flex",
@@ -106,53 +122,60 @@ export function ChatChannelNav({
       <div className="mb-1 flex items-center gap-1 px-2">
         <button type="button" onClick={() => setChatOpen(!chatOpen)} className="flex items-center gap-1">
           <Caret open={chatOpen} />
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Kênh</span>
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{t("nav.channels")}</span>
         </button>
         {totalUnread > 0 && <UnreadBadge n={totalUnread} />}
+        <ChatLanguageSwitch className="ml-auto" />
         <button
           type="button"
           onClick={() => setShowCreateChannel(true)}
-          className="ml-auto flex h-6 w-6 items-center justify-center rounded text-slate-400 transition-colors hover:bg-[#E8F0EA] hover:text-[#1E3A2B]"
-          title="Tạo kênh mới"
-          aria-label="Tạo kênh mới"
+          className="flex h-6 w-6 items-center justify-center rounded text-slate-400 transition-colors hover:bg-[#E8F0EA] hover:text-[#1E3A2B]"
+          title={t("nav.createChannel")}
+          aria-label={t("nav.createChannel")}
         >
           <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
         </button>
       </div>
       {chatOpen && (
-        <div className="space-y-0.5">
-          {groupChannels.length === 0 && (
-            <button
-              type="button"
-              onClick={() => setShowCreateChannel(true)}
-              className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-[12px] text-slate-400 transition-colors hover:bg-[#E8F0EA] hover:text-[#1E3A2B]"
-            >
-              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-              Tạo kênh đầu tiên
-            </button>
-          )}
-          {groupChannels.map((ch) => {
-            const isActive = pathname === `/chat/${ch.id}`;
-            const unread = unreadCounts[ch.id] ?? 0;
+        <div className="space-y-2" data-chat-groups>
+          {groups.map((group) => {
+            if (group.kind === "project") {
+              const label = group.label ?? t(group.deleted ? "nav.deletedProject" : "nav.privateProject");
+              return (
+                <div key={group.key} data-chat-group="project">
+                  <ProjectGroupHeader
+                    label={label}
+                    deleted={group.deleted && group.label !== null}
+                    href={group.project ? projectChatHref(group.project.spaceId, group.project.id) : null}
+                    t={t}
+                  />
+                  <div className="space-y-0.5">
+                    {group.channels.map((ch) => (
+                      <ChannelLink key={ch.id} channel={ch} active={pathname === `/chat/${ch.id}`} unread={unreadCounts[ch.id] ?? 0} />
+                    ))}
+                  </div>
+                </div>
+              );
+            }
             return (
-              <Link
-                key={ch.id}
-                href={`/chat/${ch.id}`}
-                className={cn(
-                  "group flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] font-medium transition-colors",
-                  isActive ? "bg-[#E8F0EA] text-[#1E3A2B]" : "text-slate-700 hover:bg-slate-50 hover:text-slate-900",
-                )}
-              >
-                <span className={cn("shrink-0", isActive ? "text-[#377301]" : "text-slate-400")}>
-                  {ch.type === "PRIVATE" ? (
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V7a4 4 0 018 0v4" /></svg>
-                  ) : (
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18" /></svg>
+              <div key={group.key} data-chat-group="company">
+                <GroupHeader label={t("nav.company")} icon={<Building2 className="size-3" aria-hidden />} />
+                <div className="space-y-0.5">
+                  {group.channels.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowCreateChannel(true)}
+                      className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-[12px] text-slate-400 transition-colors hover:bg-[#E8F0EA] hover:text-[#1E3A2B]"
+                    >
+                      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
+                      {hasGroupChannels ? t("nav.noCompanyChannels") : t("nav.createFirst")}
+                    </button>
                   )}
-                </span>
-                <span className="flex-1 truncate">{ch.name}</span>
-                {unread > 0 && <UnreadBadge n={unread} />}
-              </Link>
+                  {group.channels.map((ch) => (
+                    <ChannelLink key={ch.id} channel={ch} active={pathname === `/chat/${ch.id}`} unread={unreadCounts[ch.id] ?? 0} />
+                  ))}
+                </div>
+              </div>
             );
           })}
         </div>
@@ -161,7 +184,7 @@ export function ChatChannelNav({
       <div className="mb-1 mt-4 flex items-center gap-1 px-2">
         <button type="button" onClick={() => setUsersOpen(!usersOpen)} className="flex items-center gap-1">
           <Caret open={usersOpen} />
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Tin nhắn riêng</span>
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{t("nav.directMessages")}</span>
         </button>
       </div>
       {usersOpen && (
@@ -237,6 +260,56 @@ export function ChatChannelNav({
       )}
       <CreateChannelDialog open={showCreateChannel} onOpenChange={setShowCreateChannel} />
     </aside>
+  );
+}
+
+function ChannelLink({ channel, active, unread }: { channel: ChatNavChannel; active: boolean; unread: number }) {
+  return (
+    <Link
+      href={`/chat/${channel.id}`}
+      className={cn(
+        "group flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] font-medium transition-colors",
+        active ? "bg-[#E8F0EA] text-[#1E3A2B]" : "text-slate-700 hover:bg-slate-50 hover:text-slate-900",
+      )}
+    >
+      <span className={cn("shrink-0", active ? "text-[#377301]" : "text-slate-400")}>
+        {channel.type === "PRIVATE" || channel.projectId ? (
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V7a4 4 0 018 0v4" /></svg>
+        ) : (
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18" /></svg>
+        )}
+      </span>
+      <span className="flex-1 truncate">{channel.name}</span>
+      {unread > 0 && <UnreadBadge n={unread} />}
+    </Link>
+  );
+}
+
+function GroupHeader({ label, icon, children }: { label: string; icon: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-center gap-1.5 px-2 pb-0.5 pt-1 text-[11px] font-semibold text-slate-500">
+      <span className="shrink-0 text-slate-400">{icon}</span>
+      <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
+      {children}
+    </div>
+  );
+}
+
+/** Đầu nhóm của 1 dự án: tên dự án (+ "đã xoá") và nút mở dự án (dự án còn và xem được). */
+function ProjectGroupHeader({ label, deleted, href, t }: { label: string; deleted: boolean; href: string | null; t: ChatTranslator }) {
+  return (
+    <GroupHeader label={deleted ? `${label} (${t("nav.deletedSuffix")})` : label} icon={<FolderKanban className="size-3" aria-hidden />}>
+      {href && (
+        <Link
+          href={href}
+          title={t("nav.openProject")}
+          aria-label={`${t("nav.openProject")}: ${label}`}
+          className="flex size-5 shrink-0 items-center justify-center rounded text-slate-400 transition-colors hover:bg-[#E8F0EA] hover:text-[#1E3A2B]"
+        >
+          <ArrowUpRight className="size-3" aria-hidden />
+        </Link>
+      )}
+    </GroupHeader>
   );
 }
 

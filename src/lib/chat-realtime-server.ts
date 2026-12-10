@@ -5,6 +5,9 @@
  * Visibility = the user is a member of the channel OR the channel is PUBLIC
  * (getChannels/requireChannelAccess let anyone read and post in PUBLIC
  * channels, so non-members viewing one must get live updates too).
+ * Project channels (OGS-37) are never public: people who can view the project
+ * become members when they open the channel (getChannel), so they get live
+ * updates through membership like everyone else.
  *
  * Own events ARE delivered: the user's other devices need them, and the client
  * reconciles its optimistic copies (dedupe by id / pending-send matching).
@@ -37,7 +40,8 @@ const loadMemberChannels = async (userId: string): Promise<string[]> => {
 };
 
 const loadPublicChannels = async (): Promise<string[]> => {
-  const rows = await db.chatChannel.findMany({ where: { type: "PUBLIC" }, select: { id: true } });
+  // Kênh dự án (có projectId) luôn coi là Riêng tư (OGS-37) — dữ liệu cũ còn PUBLIC cũng không phát cho cả công ty.
+  const rows = await db.chatChannel.findMany({ where: { type: "PUBLIC", projectId: null }, select: { id: true } });
   return rows.map((r) => r.id);
 };
 

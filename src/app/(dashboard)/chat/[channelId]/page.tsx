@@ -2,7 +2,9 @@ import dynamic from "next/dynamic";
 import { auth } from "@/lib/auth";
 import { getChannel, getChatUsers, getMessages } from "@/actions/chat";
 import { redirect, notFound } from "next/navigation";
-import { channelExists } from "@/lib/chat-access";
+import { canAccessChannel, channelExists } from "@/lib/chat-access";
+import { requireAuth } from "@/lib/require-auth";
+import { ChatNoAccess } from "@/components/chat/chat-no-access";
 
 const ChatMessages = dynamic(() => import("@/components/chat/chat-messages").then((m) => m.ChatMessages), {
   loading: () => <div className="flex-1 animate-pulse bg-slate-50" />,
@@ -18,6 +20,8 @@ export default async function ChatChannelPage({
   if (!session?.user) redirect("/login");
   // Nhóm đã bị xoá (link cũ, trang làm mới sau khi xoá…) → về /chat, không rơi vào màn lỗi (EXC-1562).
   if (!(await channelExists(channelId))) redirect("/chat");
+  // Mở thẳng link kênh không có quyền (vd kênh dự án Riêng tư — OGS-37) → báo không có quyền, không rơi vào màn lỗi.
+  if (!(await canAccessChannel(channelId, await requireAuth()))) return <ChatNoAccess />;
 
   const [channel, messages, users] = await Promise.all([
     getChannel(channelId),

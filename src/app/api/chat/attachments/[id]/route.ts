@@ -28,7 +28,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     where: { id },
     select: { channelId: true, fileKey: true, fileName: true, mimeType: true },
   });
-  if (!file || !(await canAccessChannel(file.channelId, session.user.id))) return notFound();
+  if (!file || !(await canAccessChannel(file.channelId, session))) return notFound();
 
   const download = req.nextUrl.searchParams.get("download") === "1";
   const location = await presignChatView(file, download);

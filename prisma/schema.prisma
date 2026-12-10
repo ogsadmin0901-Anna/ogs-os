@@ -2776,6 +2776,17 @@ model ChatChannel {
   projectId String?       @unique @db.VarChar(30)
   project   SpaceProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
 
+  /// Loại kênh (OGS-37): "company" (kênh công ty, mặc định) | "project" (kênh dự án — luôn Riêng tư, ai xem được dự án hoặc là
+  /// thành viên kênh thì thấy). Kênh đang gắn dự án = "project" (prisma/sql/2026-12-09-ogs37-chat-channel-kind.sql). Luật:
+  /// src/lib/chat/chat-channel-model.ts. DM luôn "company" (không dùng).
+  kind          String  @default("company") @db.VarChar(20)
+  /// Mục đích kênh (OGS-37) — hiện ở đầu kênh. Không bắt buộc, ≤ 500 ký tự.
+  purpose       String? @db.VarChar(500)
+  /// Quy tắc lưu (OGS-37) — CHỈ là ghi chú ở đầu kênh (vd "Lưu 1 năm"), không tự xoá tin. ≤ 200 ký tự.
+  retentionNote String? @db.VarChar(200)
+  /// Tên dự án chụp lại lúc xoá dự án (OGS-37) — kênh vẫn nằm trong nhóm mang tên dự án đó ở 09 Chat. Dự án còn → dùng tên thật.
+  projectName   String? @db.VarChar(160)
+
   members    ChannelMember[]
   messages   ChatMessage[]
   /// Bảng ghép group nhận video demo trỏ tới kênh này (DemoChannelRoute).
@@ -3323,6 +3334,8 @@ model SpaceProject {
   /// Chiến dịch marketing chạy từ dự án (tối đa 1). docs/superpowers/specs/2026-11-12-marketing-campaign-design.md
   /// Nhóm chat của dự án (tối đa 1 — EXC-1561, ChatChannel.projectId).
   chatChannel ChatChannel?
+  /// Link kênh ngoài (Zalo, Slack, Telegram…) gắn vào dự án (OGS-37) — chỉ lưu và mở link, không kết nối API.
+  externalChannels ProjectExternalChannel[]
   /// Kế hoạch marketing luồng v3 (tối đa 1). docs/superpowers/specs/2026-11-18-marketing-content-pipeline.md
   /// Thư mục của dự án trong Bộ nhớ công ty (tự tạo — src/lib/corp-memory/).
   memoryFolder      MemoryFolder?
@@ -3362,6 +3375,23 @@ model SpaceProject {
 enum ProjectVisibility {
   PUBLIC
   PRIVATE
+}
+
+/// Link kênh ngoài của dự án (OGS-37): tab Chat của dự án → khối "Kênh ngoài". Chỉ nhận http / https. Xem = người xem được dự án;
+/// thêm / sửa / xoá = người sửa được dự án (actions/project-chat.ts). platform: zalo | slack | telegram | other.
+/// SQL prisma/sql/2026-12-09-ogs37-chat-channel-kind.sql. Luật: src/lib/chat/external-channel-model.ts
+model ProjectExternalChannel {
+  id          String       @id @default(cuid(2)) @db.VarChar(30)
+  projectId   String       @db.VarChar(30)
+  project     SpaceProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  label       String       @db.VarChar(100)
+  url         String       @db.VarChar(2000)
+  platform    String       @default("other") @db.VarChar(20)
+  createdById String?      @db.VarChar(30)
+  createdAt   DateTime     @default(now()) @db.Timestamptz()
+
+  @@index([projectId])
+  @@map("project_external_channel")
 }
 
 /// Người tham gia dự án (EXC-1788). PIC và người tạo luôn có tên (createProject / updateProject tự thêm).

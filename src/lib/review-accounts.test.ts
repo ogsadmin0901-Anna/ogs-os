@@ -32,7 +32,7 @@ test("nhân viên không thấy tài khoản duyệt app ở ô chọn người 
 test("tài khoản duyệt app chỉ thấy kênh mình tham gia, người thường thấy thêm kênh công khai", () => {
   assert.deepEqual(visibleChannelsWhere("u1", true), { OR: [{ members: { some: { userId: "u1" } } }] });
   assert.deepEqual(visibleChannelsWhere("u1", false), {
-    OR: [{ type: "PUBLIC" }, { members: { some: { userId: "u1" } } }],
+    OR: [{ type: "PUBLIC", projectId: null }, { members: { some: { userId: "u1" } } }],
   });
 });
 

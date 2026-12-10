@@ -30,6 +30,8 @@ import { TabTitleBadge } from "@/components/notifications/tab-title-badge";
 import { ensureChatPubSub } from "@/lib/chat-pubsub";
 import { loadMyMenu } from "@/lib/menu/menu-server";
 import { ADMIN_ONLY_PERM, resolveMenu } from "@/lib/menu/menu-layout";
+import { ChatLocaleProvider } from "@/components/chat/chat-locale";
+import { getChatLocale } from "@/lib/chat/chat-locale-server";
 
 // Khung app theo Mockup V3 (OGS-71): sidebar cố định "Việc của tôi" + 01–09 (src/lib/app-shell/app-nav-model.ts), thanh trên
 // (Trang chủ · ô tìm · + Tạo nhanh · chuông), vùng nội dung có breadcrumb + banner (MainContent).
@@ -74,10 +76,12 @@ export default async function DashboardLayout({
   const myMenu = await loadMyMenu(session.user.id!);
 
   // Menu "+ Tạo nhanh" (OGS-62): loại tạo được tính ở server; lỗi → nút tự hỏi lại ở trình duyệt.
-  const [unreadCounts, userSpaces, quickCreate] = await Promise.all([
+  const [unreadCounts, userSpaces, quickCreate, chatLocale] = await Promise.all([
     getUnreadCounts().catch(() => ({})),
     getSpaces().catch(() => []),
     getQuickCreateMenu().catch(() => null),
+    // Ngôn ngữ phần Chat mới (OGS-37 — cookie ogs_locale, chung với OGS-73) cho 09 Chat + tab Chat của dự án.
+    getChatLocale(),
   ]);
   // Space DISCOVERY cũ (đã ngừng — docs/discovery-removal.md) không hiện.
   const spaces: ShellSpace[] = userSpaces.filter((s) => !isHiddenSpaceType(s.type)).map((s) => ({ id: s.id, name: s.name, type: s.type }));
@@ -117,6 +121,7 @@ export default async function DashboardLayout({
 
   return (
     <RealtimeChatProvider currentUserId={session.user.id!}>
+      <ChatLocaleProvider locale={chatLocale}>
       <UserCardProvider>
     {/* relative + overflow-hidden ở khung ngoài, relative ở từng vùng cuộn: phần tử absolute không có cha relative (sr-only,
         tooltip…) bám theo vùng cuộn thay vì cả trang — nếu không, document dài hơn màn hình và cuộn tới đáy lộ khoảng trống
@@ -149,6 +154,7 @@ export default async function DashboardLayout({
       </div>
     </div>
       </UserCardProvider>
+      </ChatLocaleProvider>
     </RealtimeChatProvider>
   );
 }

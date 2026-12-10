@@ -848,6 +848,7 @@ export async function createProject(input: CreateProjectInput): Promise<{ id: st
       data: {
         name: projectChatName(data.name),
         type: "PRIVATE",
+        kind: "project",
         createdById: session.user.id,
         projectId: project.id,
         members: { createMany: { data: projectChatMemberIds(session.user.id, ownerId).map((userId) => ({ userId })) } },
@@ -1044,7 +1045,10 @@ export async function deleteProject(input: { id: string }): Promise<void> {
     const links = await tx.spaceProjectEpic.findMany({ where: { projectId: ctx.project.id }, select: { workItemId: true } });
     const epicIds = links.map((l) => l.workItemId);
     if (epicIds.length > 0) await releaseFromProject(tx, { OR: [{ id: { in: epicIds } }, { parentId: { in: epicIds } }] }, session.user.id);
-    // Nhóm chat của dự án (EXC-1561) giữ nguyên cùng tin nhắn — FK ON DELETE SET NULL tự gỡ liên kết.
+    // Nhóm chat của dự án (EXC-1561) giữ nguyên cùng tin nhắn — FK ON DELETE SET NULL tự gỡ liên kết. OGS-37: chụp lại tên dự án để
+    // kênh vẫn nằm trong nhóm mang tên dự án đó ở 09 Chat (kind vẫn "project").
+    const doomed = await tx.spaceProject.findUnique({ where: { id: ctx.project.id }, select: { name: true } });
+    if (doomed) await tx.chatChannel.updateMany({ where: { projectId: ctx.project.id }, data: { projectName: doomed.name.slice(0, 160) } });
     await tx.spaceProject.delete({ where: { id: ctx.project.id } });
   });
   changed(ctx.project.spaceId, true);

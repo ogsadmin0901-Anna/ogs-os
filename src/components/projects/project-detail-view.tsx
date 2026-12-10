@@ -185,7 +185,7 @@ export function ProjectDetailView({
             </div>
           )}
           {tab === "progress" && <ProjectProgressTab projectId={detail.id} />}
-          {tab === "chat" && <ProjectChatTab projectId={detail.id} />}
+          {tab === "chat" && <ProjectChatTab projectId={detail.id} projectName={detail.name} />}
           {tab === "files" && <ProjectFilesTab projectId={detail.id} />}
           {tab === "memory" && memoryRoot && <ProjectMemoryTab projectId={detail.id} initialRoot={memoryRoot} onRootChange={setMemoryRoot} />}
           {tab === "discovery" && <DiscussionProposals spaceId={detail.spaceId} projectId={detail.id} className="mb-4" />}

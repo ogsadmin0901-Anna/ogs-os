@@ -3,25 +3,32 @@ import type { ChannelType } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { assertId, isId } from "@/lib/ids";
+import type { AuthzSession } from "@/lib/authz";
 import { canUsePublicChannels } from "@/lib/review-accounts";
 import { isReviewUser } from "@/lib/review-accounts-server";
+import { canViewProjectId } from "@/lib/projects/project-access";
+import { isPublicCompanyChannel } from "@/lib/chat/chat-channel-model";
 
-// Quyền đọc / gửi trong 1 kênh chat — dùng chung cho actions/chat, actions/chat-attachments và route
+// Quyền đọc / gửi trong 1 kênh chat — dùng chung cho actions/chat, actions/chat-attachments, lib/mobile/chat và route
 // /api/chat/attachments. Server-only, KHÔNG "use server" (export ở đây không thành endpoint).
-//   PUBLIC → mọi người dùng đã đăng nhập (trừ tài khoản duyệt app — src/lib/review-accounts.ts); PRIVATE / DM → chỉ thành viên.
+//   - Kênh công ty PUBLIC (không gắn dự án) → mọi người dùng đã đăng nhập (trừ tài khoản duyệt app — src/lib/review-accounts.ts).
+//   - Kênh dự án (OGS-37 — có projectId; luôn coi là Riêng tư, kể cả dữ liệu cũ còn PUBLIC) → thành viên kênh HOẶC người xem được
+//     dự án theo quyền dự án hiện có (canViewProjectId — EXC-1788: dự án Công khai = cả space, Riêng tư = người tham gia, PIC,
+//     người tạo, quản lý space, ADMIN).
+//   - Kênh công ty PRIVATE / DM → chỉ thành viên.
 
 export interface ChannelInfo {
   id: string;
   type: ChannelType;
   createdById: string | null;
+  projectId: string | null;
 }
+
+const CHANNEL_INFO_SELECT = { id: true, type: true, createdById: true, projectId: true } as const;
 
 export async function loadChannel(channelId: unknown): Promise<ChannelInfo> {
   const id = assertId(channelId, "Mã kênh");
-  const channel = await db.chatChannel.findUnique({
-    where: { id },
-    select: { id: true, type: true, createdById: true },
-  });
+  const channel = await db.chatChannel.findUnique({ where: { id }, select: CHANNEL_INFO_SELECT });
   if (!channel) throw new ActionError("Channel not found");
   return channel;
 }
@@ -40,24 +47,35 @@ export async function isChannelMember(channelId: string, userId: string): Promis
   return member !== null;
 }
 
-/**
- * Người dùng được đọc / gửi trong kênh. PUBLIC: mọi người dùng đã đăng nhập (khớp getChannels, liệt kê mọi kênh
- * PUBLIC); PRIVATE và DM: phải là thành viên. Không được → ActionError "Forbidden".
- */
-export async function requireChannelAccess(channelId: unknown, userId: string): Promise<ChannelInfo> {
+/** Người gọi đọc / gửi được trong kênh `channel` (đã nạp). */
+async function canRead(channel: ChannelInfo, session: AuthzSession): Promise<boolean> {
+  const userId = session.user.id;
+  if (isPublicCompanyChannel(channel) && (await publicChannelOpen(userId))) return true;
+  if (await isChannelMember(channel.id, userId)) return true;
+  // Kênh dự án: xem được dự án là vào được kênh (không cần là thành viên).
+  return channel.type !== "DM" && !!channel.projectId && (await canViewProjectId(session, channel.projectId));
+}
+
+/** Người gọi vào được kênh nhờ xem được dự án (không phải thành viên, không phải kênh công khai) — getChannel cho tham gia luôn. */
+export async function readsViaProject(channel: ChannelInfo, session: AuthzSession): Promise<boolean> {
+  if (channel.type === "DM" || !channel.projectId) return false;
+  if (await isChannelMember(channel.id, session.user.id)) return false;
+  return canViewProjectId(session, channel.projectId);
+}
+
+/** Người dùng được đọc / gửi trong kênh. Không được → ActionError "Forbidden". */
+export async function requireChannelAccess(channelId: unknown, session: AuthzSession): Promise<ChannelInfo> {
   const channel = await loadChannel(channelId);
-  if (channel.type === "PUBLIC" && (await publicChannelOpen(userId))) return channel;
-  if (!(await isChannelMember(channel.id, userId))) throw new ActionError("Forbidden");
+  if (!(await canRead(channel, session))) throw new ActionError("Forbidden");
   return channel;
 }
 
-/** Như requireChannelAccess nhưng không ném (route handler). */
-export async function canAccessChannel(channelId: unknown, userId: string): Promise<boolean> {
+/** Như requireChannelAccess nhưng không ném (route handler, trang kênh). */
+export async function canAccessChannel(channelId: unknown, session: AuthzSession): Promise<boolean> {
   if (!isId(channelId)) return false;
-  const channel = await db.chatChannel.findUnique({ where: { id: channelId }, select: { id: true, type: true } });
+  const channel = await db.chatChannel.findUnique({ where: { id: channelId }, select: CHANNEL_INFO_SELECT });
   if (!channel) return false;
-  if (channel.type === "PUBLIC" && (await publicChannelOpen(userId))) return true;
-  return isChannelMember(channel.id, userId);
+  return canRead(channel, session);
 }
 
 /** Người này đọc / gửi được trong kênh PUBLIC mà không cần là thành viên (tài khoản duyệt app thì không). */

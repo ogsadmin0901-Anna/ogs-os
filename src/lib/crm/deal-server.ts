@@ -266,6 +266,7 @@ export async function runHandover(
           data: {
             name: projectChatName(target.name),
             type: "PRIVATE",
+            kind: "project",
             createdById: me,
             projectId: project.id,
             members: { createMany: { data: projectChatMemberIds(me).map((userId) => ({ userId })) } },

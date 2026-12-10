@@ -6,6 +6,7 @@ import {
   canManageChannelProject,
   filterChannels,
   projectChatHref,
+  projectChannelMemberIds,
   projectChatMemberIds,
   projectChatName,
 } from "@/lib/projects/project-chat-model";
@@ -41,4 +42,14 @@ test("filterChannels: tìm không dấu, chữ trống giữ nguyên", () => {
 
 test("projectChatHref: mở thẳng tab Chat của dự án", () => {
   assert.equal(projectChatHref("s1", "p1"), "/spaces/s1/projects/p1?tab=chat");
+});
+
+test("projectChannelMemberIds (OGS-37): người tạo luôn có, chỉ bỏ bớt người gợi ý, người ngoài bị từ chối", () => {
+  const suggestions = ["me", "owner", "a", "b"];
+  assert.deepEqual(projectChannelMemberIds("me", suggestions, suggestions), { ids: ["me", "owner", "a", "b"], rejected: [] });
+  assert.deepEqual(projectChannelMemberIds("me", suggestions, ["b", "owner"]), { ids: ["me", "owner", "b"], rejected: [] });
+  // Bỏ hết vẫn còn người tạo; người tạo không nằm trong gợi ý vẫn vào.
+  assert.deepEqual(projectChannelMemberIds("me", suggestions, []), { ids: ["me"], rejected: [] });
+  assert.deepEqual(projectChannelMemberIds("x", ["a"], ["a"]), { ids: ["x", "a"], rejected: [] });
+  assert.deepEqual(projectChannelMemberIds("me", suggestions, ["a", "outsider"]), { ids: ["me", "a"], rejected: ["outsider"] });
 });

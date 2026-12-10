@@ -177,7 +177,7 @@ export async function openDirectMessage(session: AuthSession, body: Record<strin
 
 /** Đánh dấu đã đọc (markAsRead). Kiểm quyền trước: hội thoại không được xem → 403 như các API khác. */
 export async function readConversation(session: AuthSession, channelId: string): Promise<{ readAt: number | null }> {
-  await requireChannelAccess(channelId, session.user.id);
+  await requireChannelAccess(channelId, session);
   return { readAt: await markAsRead(channelId) };
 }
 
@@ -192,7 +192,7 @@ export async function attachmentUrl(session: AuthSession, id: string, download: 
   const file = isId(id)
     ? await db.chatAttachment.findUnique({ where: { id }, select: { channelId: true, fileKey: true, fileName: true, mimeType: true } })
     : null;
-  if (!file || !(await canAccessChannel(file.channelId, session.user.id))) throw new MobileApiError(404, "Tệp không tồn tại");
+  if (!file || !(await canAccessChannel(file.channelId, session))) throw new MobileApiError(404, "Tệp không tồn tại");
   return { url: await presignChatView(file, download) };
 }
 

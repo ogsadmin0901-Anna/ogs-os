@@ -10,6 +10,7 @@ import { getAvatarColor, getInitial } from "@/components/chat/chat-format";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { ChatProjectPicker } from "@/components/chat/chat-project-picker";
 import type { ChannelProjectRef } from "@/lib/projects/project-chat-model";
+import { ChannelInfoBar } from "@/components/chat/channel-info-bar";
 
 export interface ChatHeaderChannel {
   /** Người tạo kênh — được đổi tên kênh (cùng người quản lý Chat). */
@@ -22,6 +23,11 @@ export interface ChatHeaderChannel {
   project?: ChannelProjectRef | null;
   /** Người xem chọn / đổi / bỏ được dự án (người tạo kênh, người quản lý Chat, ADMIN). */
   canManageProject?: boolean;
+  /** OGS-37: loại kênh (company | project), Mục đích, Quy tắc lưu (ghi chú) và cờ sửa được hai ô này. */
+  kind?: string | null;
+  purpose?: string | null;
+  retentionNote?: string | null;
+  canEditInfo?: boolean;
 }
 
 interface ChatHeaderProps {
@@ -153,6 +159,14 @@ export function ChatHeader({ channelId, channelName, channelDescription, channel
           )}
         </div>
       </div>
+      {!isDm && (
+        <ChannelInfoBar
+          channelId={channelId}
+          purpose={channel?.purpose ?? null}
+          retentionNote={channel?.retentionNote ?? null}
+          canEdit={channel?.canEditInfo ?? false}
+        />
+      )}
       {!isDm && (
         <ChannelMembersDialog
           open={membersOpen}

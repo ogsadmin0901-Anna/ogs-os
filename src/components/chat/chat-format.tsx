@@ -3,6 +3,9 @@ import { vnParts } from "@/lib/vn-time";
 import { addDays, vnToday, vnYmd } from "@/lib/calendar-time";
 import { splitMentions } from "@/components/chat/chat-mentions";
 import { splitLinks } from "@/lib/linkify";
+import { splitCodeSegments, splitIssueKeys } from "@/lib/chat/issue-key-model";
+import { useChatIssueKeys } from "@/components/chat/chat-locale";
+import { ChatIssueLink } from "@/components/chat/chat-issue-link";
 
 // Định dạng dùng chung của khung chat (danh sách tin, thread, ô soạn tin).
 
@@ -29,46 +32,61 @@ export function getDateKey(date: Date): string {
   return vnYmd(new Date(date));
 }
 
-export function renderContent(content: string): ReactNode {
+/**
+ * Nội dung tin → React: @tên, link web, mã việc (OGS-37 — "<MÃSPACE>-<số>" khi mã space có thật trong `issueKeys`, và TASK-####).
+ * Mã việc không nhận trong URL (tách link trước) hay khối code `…` / ```…``` (đoạn code vẫn nhận @tên và link như trước).
+ */
+export function renderContent(content: string, issueKeys: ReadonlySet<string> = NO_KEYS): ReactNode {
+  return splitCodeSegments(content).map((segment, s) => renderSegment(segment.text, !segment.code, issueKeys, `${s}`));
+}
+
+const NO_KEYS: ReadonlySet<string> = new Set();
+
+function renderSegment(content: string, allowIssues: boolean, issueKeys: ReadonlySet<string>, keyPrefix: string): ReactNode {
   // @tên tô xanh, @all / @everyone / @channel (nhắc cả kênh) tô nổi hơn — chỉ đúng phần tên (chat-mentions.ts).
   return splitMentions(content).map((part, i) => {
     if (part.kind === "all") {
       return (
-        <span key={i} className="rounded bg-amber-100 px-1 font-semibold text-amber-800">
+        <span key={`${keyPrefix}-${i}`} className="rounded bg-amber-100 px-1 font-semibold text-amber-800">
           {part.text}
         </span>
       );
     }
     if (part.kind === "mention") {
       return (
-        <span key={i} className="font-semibold text-blue-600">
+        <span key={`${keyPrefix}-${i}`} className="font-semibold text-blue-600">
           {part.text}
         </span>
       );
     }
     // URL trong tin → link mở tab mới (owner 2026-10-30: "không nhấn được để mở web như các phần mềm khác").
-    return splitLinks(part.text).map((piece, j) =>
-      piece.kind === "link" ? (
-        <a
-          key={`${i}-${j}`}
-          href={piece.href}
-          target="_blank"
-          rel="noopener noreferrer nofollow"
-          className="break-all text-blue-600 underline decoration-blue-300 underline-offset-2 hover:decoration-blue-600"
-        >
-          {piece.text}
-        </a>
-      ) : (
-        piece.text
-      ),
-    );
+    return splitLinks(part.text).map((piece, j) => {
+      if (piece.kind === "link") {
+        return (
+          <a
+            key={`${keyPrefix}-${i}-${j}`}
+            href={piece.href}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="break-all text-blue-600 underline decoration-blue-300 underline-offset-2 hover:decoration-blue-600"
+          >
+            {piece.text}
+          </a>
+        );
+      }
+      if (!allowIssues) return piece.text;
+      return splitIssueKeys(piece.text, issueKeys).map((bit, k) =>
+        bit.kind === "issue" ? <ChatIssueLink key={`${keyPrefix}-${i}-${j}-${k}`} code={bit.code} text={bit.text} /> : bit.text,
+      );
+    });
   });
 }
 
-/** Nội dung tin (bỏ qua khi rỗng — tin chỉ có tệp). */
+/** Nội dung tin (bỏ qua khi rỗng — tin chỉ có tệp). Mã việc thành link theo danh sách mã space của 09 Chat (ChatIssueKeysProvider). */
 export function MessageText({ content }: { content: string }) {
+  const issueKeys = useChatIssueKeys();
   if (!content) return null;
-  return <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-slate-700">{renderContent(content)}</p>;
+  return <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-slate-700">{renderContent(content, issueKeys)}</p>;
 }
 
 export function getInitial(name: string | null): string {
