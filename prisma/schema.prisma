@@ -1957,6 +1957,15 @@ model User {
   commerceAdsCreated     CommerceAdsCampaign[] @relation("CommerceAdsCreator")
   commerceAdsMetricsBy   CommerceAdsMetric[]   @relation("CommerceAdsMetricUpdater")
   commerceChangeLogs     CommerceChangeLog[]   @relation("CommerceChangeLogUser")
+  // ── Commerce Operations — KOL / UGC + Video Booking (OGS-82) ──
+  commerceCreatorPic        CommerceCreatorBooking[]   @relation("CommerceCreatorPic")
+  commerceCreatorCreated    CommerceCreatorBooking[]   @relation("CommerceCreatorCreator")
+  commerceCreatorStatusLogs CommerceCreatorStatusLog[] @relation("CommerceCreatorStatusLogUser")
+  commerceVideoPic          CommerceVideoBooking[]     @relation("CommerceVideoPic")
+  commerceVideoReviewer     CommerceVideoBooking[]     @relation("CommerceVideoReviewer")
+  commerceVideoCreated      CommerceVideoBooking[]     @relation("CommerceVideoCreator")
+  commerceVideoSubmitted    CommerceVideoVersion[]     @relation("CommerceVideoVersionSubmitter")
+  commerceVideoReviewed     CommerceVideoVersion[]     @relation("CommerceVideoVersionReviewer")
 
   // ── Data Hub (OGS-83) ──
   agentControlProfile      AgentControlProfile?  @relation("AgentControlProfileBot")
@@ -3301,6 +3310,9 @@ model SpaceProject {
   goalLinks        GoalProject[]
   /// Chiến dịch Media Ads của dự án (OGS-81).
   commerceAdsCampaigns CommerceAdsCampaign[]
+  /// Booking creator / video của dự án (OGS-82).
+  commerceCreatorBookings CommerceCreatorBooking[]
+  commerceVideoBookings   CommerceVideoBooking[]
   /// Mục Discovery chấm điểm cho dự án này.
   discoveryItems WorkItem[] @relation("WorkItemDiscoveryProject")
   /// Feedback (bảng Feedback của space) gắn dự án này — tab Discovery ở space có bảng Feedback (EXC-1563, Idea.projectId).
@@ -4045,6 +4057,9 @@ model CrmCustomer {
   commerceOpsRecords   CommerceOpsRecord[]
   /// Chiến dịch Media Ads của khách (OGS-81).
   commerceAdsCampaigns CommerceAdsCampaign[]
+  /// Booking creator / video của khách (OGS-82).
+  commerceCreatorBookings CommerceCreatorBooking[]
+  commerceVideoBookings   CommerceVideoBooking[]
   /// OGS-59 — Hồ sơ khách (tab "Thông tin & Đầu mối"). Mọi trường cho trống. Luật chuyển Active (pháp nhân + PIC + đầu mối
   /// chính còn hiệu lực hoặc lý do chưa xác định đầu mối): src/lib/crm/customer-info-model.ts.
   /// Pháp nhân ký HĐ — ô chữ tự do.
@@ -5342,6 +5357,154 @@ model CommerceChangeLog {
   @@index([entityType, entityId, createdAt])
   @@index([userId])
   @@map("commerce_change_log")
+}
+
+// ===== Commerce Operations (OGS-82 — spec 04.6 Affiliate / KOL / UGC, 04.7 Video Booking). Quyền hệ thống commerce.view / commerce.manage.
+// Chỉ lưu link (không tải file). Luật thuần + zod: src/lib/commerce/creator-booking-model.ts, video-booking-model.ts. =====
+
+enum CommerceCreatorStatus {
+  BRIEF
+  SHORTLIST
+  SAMPLE
+  APPROVED
+  POSTED
+  REPORTED
+}
+
+enum CommerceVideoStatus {
+  BRIEF
+  IN_PRODUCTION
+  PENDING_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  DELIVERED
+}
+
+enum CommerceVideoReviewStatus {
+  PENDING
+  APPROVED
+  CHANGES_REQUESTED
+}
+
+/// Thẻ booking creator (KOL / affiliate / UGC) — 1 cột kanban = 1 status. Khách / PIC cho NULL (xoá khách / người không bị chặn);
+/// dự án bắt buộc. Phí / hoa hồng chỉ người có finance.view hoặc người phụ trách dự án (SpaceProject.ownerId) thấy — server bỏ số
+/// trước khi trả. Đổi status chỉ qua action chuyển cột (mỗi lần = 1 dòng CommerceCreatorStatusLog). Không xoá cứng — chỉ lưu trữ.
+model CommerceCreatorBooking {
+  id               String                     @id @default(cuid(2)) @db.VarChar(30)
+  customerId       String?                    @db.VarChar(30)
+  customer         CrmCustomer?               @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  projectId        String                     @db.VarChar(30)
+  project          SpaceProject               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  picUserId        String?                    @db.VarChar(30)
+  pic              User?                      @relation("CommerceCreatorPic", fields: [picUserId], references: [id], onDelete: SetNull)
+  creatorName      String                     @db.VarChar(200)
+  /// Đầu mối / liên hệ (chữ tự do).
+  contact          String?                    @db.VarChar(500)
+  product          String?                    @db.VarChar(500)
+  deliverables     String?                    @db.Text
+  sampleQty        Int                        @default(0)
+  sampleSentAt     DateTime?                  @db.Date
+  sampleReceivedAt DateTime?                  @db.Date
+  approvedAt       DateTime?                  @db.Date
+  feeVnd           Decimal?                   @db.Decimal(18, 0)
+  /// Hoa hồng % (0–100) — chỉ lưu, không cộng vào "Chi phí đã duyệt".
+  commissionPct    Decimal?                   @db.Decimal(5, 2)
+  usageRights      String?                    @db.Text
+  postUrl          String?                    @db.VarChar(1000)
+  status           CommerceCreatorStatus      @default(BRIEF)
+  sortOrder        Int                        @default(0)
+  archived         Boolean                    @default(false)
+  createdById      String?                    @db.VarChar(30)
+  createdBy        User?                      @relation("CommerceCreatorCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt        DateTime                   @default(now()) @db.Timestamptz()
+  updatedAt        DateTime                   @updatedAt @db.Timestamptz()
+  statusLogs       CommerceCreatorStatusLog[]
+
+  @@index([customerId])
+  @@index([projectId])
+  @@index([picUserId])
+  @@index([createdById])
+  @@index([status, sortOrder])
+  @@map("commerce_creator_booking")
+}
+
+/// Lịch sử chuyển cột của thẻ creator — 1 dòng / lần chuyển (từ, đến, người, lúc).
+model CommerceCreatorStatusLog {
+  id         String                 @id @default(cuid(2)) @db.VarChar(30)
+  bookingId  String                 @db.VarChar(30)
+  booking    CommerceCreatorBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  fromStatus CommerceCreatorStatus
+  toStatus   CommerceCreatorStatus
+  userId     String?                @db.VarChar(30)
+  user       User?                  @relation("CommerceCreatorStatusLogUser", fields: [userId], references: [id], onDelete: SetNull)
+  createdAt  DateTime               @default(now()) @db.Timestamptz()
+
+  @@index([bookingId, createdAt])
+  @@index([userId])
+  @@map("commerce_creator_status_log")
+}
+
+/// Video booking — 1 dòng = 1 video (đơn vị duyệt). "Sản lượng" (outputQty) chỉ để tham khảo. Status đổi qua action (bắt đầu sản xuất,
+/// gửi bản, duyệt / yêu cầu sửa, bàn giao). Người duyệt bắt buộc trước khi gửi bản đầu tiên. Không xoá cứng — chỉ lưu trữ.
+model CommerceVideoBooking {
+  id             String                 @id @default(cuid(2)) @db.VarChar(30)
+  customerId     String?                @db.VarChar(30)
+  customer       CrmCustomer?           @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  projectId      String                 @db.VarChar(30)
+  project        SpaceProject           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  picUserId      String?                @db.VarChar(30)
+  pic            User?                  @relation("CommerceVideoPic", fields: [picUserId], references: [id], onDelete: SetNull)
+  title          String                 @db.VarChar(200)
+  brief          String?                @db.Text
+  format         String?                @db.VarChar(200)
+  channel        String?                @db.VarChar(200)
+  outputQty      Int                    @default(1)
+  revisionQuota  Int                    @default(2)
+  shotList       String?                @db.Text
+  /// Ngày bàn giao.
+  dueDate        DateTime?              @db.Date
+  reviewerUserId String?                @db.VarChar(30)
+  reviewer       User?                  @relation("CommerceVideoReviewer", fields: [reviewerUserId], references: [id], onDelete: SetNull)
+  usageRights    String?                @db.Text
+  status         CommerceVideoStatus    @default(BRIEF)
+  archived       Boolean                @default(false)
+  createdById    String?                @db.VarChar(30)
+  createdBy      User?                  @relation("CommerceVideoCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime               @default(now()) @db.Timestamptz()
+  updatedAt      DateTime               @updatedAt @db.Timestamptz()
+  versions       CommerceVideoVersion[]
+
+  @@index([customerId])
+  @@index([projectId])
+  @@index([picUserId])
+  @@index([reviewerUserId])
+  @@index([createdById])
+  @@index([status])
+  @@map("commerce_video_booking")
+}
+
+/// Phiên bản video (v1, v2…): server cấp versionNo = lớn nhất + 1, unique (videoId, versionNo) chặn 2 người gửi cùng lúc.
+/// Bản đã duyệt (reviewStatus = APPROVED) bị khoá — action từ chối sửa / xoá. Mỗi video chỉ 1 bản PENDING cùng lúc.
+model CommerceVideoVersion {
+  id            String                    @id @default(cuid(2)) @db.VarChar(30)
+  videoId       String                    @db.VarChar(30)
+  video         CommerceVideoBooking      @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  versionNo     Int
+  fileUrl       String                    @db.VarChar(1000)
+  note          String?                   @db.Text
+  submittedById String?                   @db.VarChar(30)
+  submittedBy   User?                     @relation("CommerceVideoVersionSubmitter", fields: [submittedById], references: [id], onDelete: SetNull)
+  submittedAt   DateTime                  @default(now()) @db.Timestamptz()
+  reviewStatus  CommerceVideoReviewStatus @default(PENDING)
+  reviewedById  String?                   @db.VarChar(30)
+  reviewedBy    User?                     @relation("CommerceVideoVersionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt    DateTime?                 @db.Timestamptz()
+  reviewNote    String?                   @db.Text
+
+  @@unique([videoId, versionNo])
+  @@index([submittedById])
+  @@index([reviewedById])
+  @@map("commerce_video_version")
 }
 
 // ==================== Data Hub (OGS-83) ====================

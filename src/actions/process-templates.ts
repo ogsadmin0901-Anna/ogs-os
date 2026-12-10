@@ -242,13 +242,16 @@ const applySchema = z.strictObject({
 });
 
 /**
- * Hồ sơ Commerce (OGS-80) khớp đúng khách + dự án đang áp — khi đó khách không cần đã gắn dự án (spec OGS-80 mục 12). Cần commerce.view;
+ * Hồ sơ Commerce (OGS-80) / thẻ creator (OGS-82) khớp đúng khách + dự án đang áp — khi đó khách không cần đã gắn dự án (spec OGS-80 mục 12). Cần commerce.view;
  * hồ sơ không có / lệch khách hoặc dự án → false (quay về luật gắn khách ↔ dự án của OGS-67).
  */
 async function commerceRecordMatches(recordId: string | null | undefined, customerId: string, projectId: string): Promise<boolean> {
   if (!recordId || !isId(recordId)) return false;
   await requireCommerceView();
-  const record = await db.commerceOpsRecord.findUnique({ where: { id: recordId }, select: { customerId: true, projectId: true } });
+  // Hồ sơ vận hành (OGS-80) hoặc thẻ creator tab KOL / UGC (OGS-82 — nút "Áp checklist UGC Booking v1").
+  const record =
+    (await db.commerceOpsRecord.findUnique({ where: { id: recordId }, select: { customerId: true, projectId: true } })) ??
+    (await db.commerceCreatorBooking.findUnique({ where: { id: recordId }, select: { customerId: true, projectId: true } }));
   return !!record && record.customerId === customerId && record.projectId === projectId;
 }
 

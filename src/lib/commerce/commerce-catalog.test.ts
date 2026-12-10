@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COMMERCE_PAGE_TAB_KEYS, COMMERCE_TAB_KEYS, COMMERCE_TEMPLATE_NAME, TAB_TYPE, TYPE_TAB, isOpsTab, parseCommercePageTab, parseCommerceTab } from "./commerce-catalog";
+import { COMMERCE_PAGE_TAB_KEYS, COMMERCE_TAB_KEYS, COMMERCE_TEMPLATE_NAME, TAB_TYPE, TYPE_TAB, KOL_TEMPLATE_NAME, isBookingTab, isOpsTab, parseCommercePageTab, parseCommerceTab } from "./commerce-catalog";
 import { CROSS_BORDER_OPS_V1, ECOMMERCE_OPS_V1, PROCESS_TEMPLATE_SEEDS, SOCIAL_DTC_OPS_V1 } from "../process-templates/seed-data";
 import { PIC_ROLE_PROJECT_LEAD } from "../process-templates/apply-model";
 
@@ -70,11 +70,18 @@ test("Cross-border · Go/No-go v1: đúng 8 bước spec", () => {
   ]);
 });
 
-test("trang /commerce: 5 tab (3 hồ sơ OGS-80 + Media Ads, Livestream OGS-81), tab lạ → E-commerce", () => {
-  assert.deepEqual([...COMMERCE_PAGE_TAB_KEYS], ["ecommerce", "social", "crossborder", "ads", "live"]);
+test("trang /commerce: 7 tab (3 hồ sơ OGS-80 + Media Ads, Livestream OGS-81 + KOL, Video OGS-82), tab lạ → E-commerce", () => {
+  assert.deepEqual([...COMMERCE_PAGE_TAB_KEYS], ["ecommerce", "social", "crossborder", "ads", "live", "kol", "video"]);
   assert.equal(parseCommercePageTab("ads"), "ads");
   assert.equal(parseCommercePageTab(["live"]), "live");
   assert.equal(parseCommercePageTab("x"), "ecommerce");
   assert.equal(isOpsTab("social"), true);
   assert.equal(isOpsTab("ads"), false);
+  assert.equal(parseCommercePageTab("kol"), "kol");
+  assert.equal(parseCommercePageTab("video"), "video");
+  assert.equal(isBookingTab("kol"), true);
+  assert.equal(isBookingTab("video"), true);
+  assert.equal(isBookingTab("ads"), false);
+  assert.equal(isOpsTab("kol"), false);
+  assert.equal(KOL_TEMPLATE_NAME, "UGC Booking");
 });

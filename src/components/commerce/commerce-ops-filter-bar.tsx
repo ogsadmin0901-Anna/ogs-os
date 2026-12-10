@@ -8,9 +8,18 @@ import type { OpsFilter } from "@/lib/commerce/commerce-ops-model";
 import type { OpsFilterOptions } from "@/lib/commerce/commerce-ops-types";
 
 // Thanh lọc hồ sơ Commerce (OGS-80 mục 7): Khách · Dự án · PIC (chọn 1) + "Hiện đã lưu trữ". Giữ trên URL
-// (?customer=&project=&pic=&archived=1) — máy chủ lọc, F5 / gửi link giữ nguyên bộ lọc và tab.
+// (?customer=&project=&pic=&archived=1; tab KOL / Video thêm &status=) — máy chủ lọc, F5 / gửi link giữ nguyên bộ lọc và tab.
 
-export function CommerceOpsFilterBar({ filter, options }: { filter: OpsFilter; options: OpsFilterOptions }) {
+export function CommerceOpsFilterBar({
+  filter,
+  options,
+  status,
+}: {
+  filter: OpsFilter;
+  options: OpsFilterOptions;
+  /** Tab KOL / Video (OGS-82): thêm ô lọc Trạng thái (?status=). */
+  status?: { value: string; options: readonly { value: string; label: string }[] };
+}) {
   const { t } = useCommerceT();
   const router = useRouter();
   const pathname = usePathname();
@@ -30,6 +39,7 @@ export function CommerceOpsFilterBar({ filter, options }: { filter: OpsFilter; o
     { name: "customer", label: t("filter.customer"), value: filter.customerId, options: options.customers },
     { name: "project", label: t("filter.project"), value: filter.projectId, options: options.projects },
     { name: "pic", label: t("filter.pic"), value: filter.picUserId, options: options.pics },
+    ...(status ? [{ name: "status", label: t("filter.status"), value: status.value, options: [...status.options] }] : []),
   ];
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2" aria-busy={pending || undefined}>

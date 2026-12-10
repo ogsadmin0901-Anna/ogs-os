@@ -1,5 +1,5 @@
 import type { CommerceMsgKey } from "@/lib/commerce/commerce-i18n";
-import { CROSS_BORDER_OPS_V1, ECOMMERCE_OPS_V1, SOCIAL_DTC_OPS_V1 } from "@/lib/process-templates/seed-data";
+import { CROSS_BORDER_OPS_V1, ECOMMERCE_OPS_V1, SOCIAL_DTC_OPS_V1, UGC_BOOKING_V1 } from "@/lib/process-templates/seed-data";
 
 // Danh mục Commerce Operations (OGS-80). THUẦN. Tab trên URL (?tab=ecommerce|social|crossborder) — trang /commerce.
 // Mỗi tab = 1 loại hồ sơ (CommerceOpsRecord.type) + 1 mẫu checklist trong thư viện OGS-67 (seed-data.ts).
@@ -46,15 +46,18 @@ export const TRI_STATES = ["YES", "NO", "UNCHECKED"] as const;
 export type TriState = (typeof TRI_STATES)[number];
 
 // ---------- Tab của trang /commerce (OGS-80 + OGS-81) ----------
-// 3 tab hồ sơ vận hành (CommerceTab — OGS-80) + Media Ads, Livestream (OGS-81). Tab lạ / trống → E-commerce.
+// 3 tab hồ sơ vận hành (CommerceTab — OGS-80) + Media Ads, Livestream (OGS-81) + Affiliate / KOL / UGC, Video Booking (OGS-82).
+// Tab lạ / trống → E-commerce.
 
-export const COMMERCE_PAGE_TAB_KEYS = [...COMMERCE_TAB_KEYS, "ads", "live"] as const;
+export const COMMERCE_PAGE_TAB_KEYS = [...COMMERCE_TAB_KEYS, "ads", "live", "kol", "video"] as const;
 export type CommercePageTab = (typeof COMMERCE_PAGE_TAB_KEYS)[number];
 
 export const COMMERCE_PAGE_TABS: readonly { key: CommercePageTab; labelKey: CommerceMsgKey }[] = [
   ...COMMERCE_TABS,
   { key: "ads", labelKey: "tab.ads" },
   { key: "live", labelKey: "tab.live" },
+  { key: "kol", labelKey: "tab.kol" },
+  { key: "video", labelKey: "tab.video" },
 ];
 
 export function parseCommercePageTab(raw: string | string[] | undefined): CommercePageTab {
@@ -66,6 +69,15 @@ export function parseCommercePageTab(raw: string | string[] | undefined): Commer
 export function isOpsTab(tab: CommercePageTab): tab is CommerceTab {
   return (COMMERCE_TAB_KEYS as readonly string[]).includes(tab);
 }
+
+/** Tab booking (OGS-82): lọc Khách · Dự án · PIC · Trạng thái (?customer=&project=&pic=&status=&archived=1). */
+export type BookingTab = "kol" | "video";
+export function isBookingTab(tab: CommercePageTab): tab is BookingTab {
+  return tab === "kol" || tab === "video";
+}
+
+/** Mẫu checklist của tab KOL (thư viện OGS-67) — nút "Áp checklist UGC Booking v1" chọn sẵn mẫu này (phiên bản mới nhất). */
+export const KOL_TEMPLATE_NAME = UGC_BOOKING_V1.name;
 
 // ---------- Log thay đổi (OGS-81) ----------
 
