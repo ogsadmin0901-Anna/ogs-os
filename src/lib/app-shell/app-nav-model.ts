@@ -19,9 +19,10 @@ export type AppNavKey =
 
 /**
  * Điều kiện hiện mục: ceo = quyền "ceo.view"; finance = quyền hệ thống "finance.view" (hoặc "finance.manage") — OGS-69;
- * commerce = "commerce.view" (hoặc "commerce.manage") — OGS-80 / OGS-81.
+ * commerce = "commerce.view" (hoặc "commerce.manage") — OGS-80 / OGS-81;
+ * companyHub = "companyHub.view" (hoặc manage), không mở cho tài khoản hệ thống — OGS-34.
  */
-export type AppNavGate = "ceo" | "finance" | "commerce";
+export type AppNavGate = "ceo" | "finance" | "commerce" | "companyHub";
 
 export interface AppNavItem {
   key: AppNavKey;
@@ -46,7 +47,7 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
   { key: "finance", num: "05", label: "Báo cáo & Tài chính", href: "/finance", group: "Tài chính", gate: "finance" },
   { key: "hr", num: "06", label: "Nhân sự & Phân quyền", href: "/hr/employees", group: "Nhân sự" },
   { key: "data-hub", num: "07", label: "Data Hub", href: "/data-hub", group: "Dữ liệu" },
-  { key: "company-hub", num: "08", label: "Company Hub", href: "/company-hub", group: "Công ty", comingSoon: true },
+  { key: "company-hub", num: "08", label: "Company Hub", href: "/company-hub", group: "Công ty", gate: "companyHub" },
   { key: "chat", num: "09", label: "Chat", href: "/chat", group: "Trao đổi" },
 ];
 
@@ -64,11 +65,20 @@ export interface AppNavAccess {
   ceoView: boolean;
   financeView: boolean;
   commerceView: boolean;
+  companyHubView: boolean;
 }
 
-/** Mục người xem được thấy (ẩn 03 khi thiếu ceo.view, 04 khi thiếu commerce.view, 05 khi không phải Finance). */
+/**
+ * Mục người xem được thấy (ẩn 03 khi thiếu ceo.view, 04 khi thiếu commerce.view, 05 khi không phải Finance,
+ * 08 khi không có quyền Xem Company Hub).
+ */
 export function visibleAppNav(access: AppNavAccess): AppNavItem[] {
-  const gateOpen: Record<AppNavGate, boolean> = { ceo: access.ceoView, finance: access.financeView, commerce: access.commerceView };
+  const gateOpen: Record<AppNavGate, boolean> = {
+    ceo: access.ceoView,
+    finance: access.financeView,
+    commerce: access.commerceView,
+    companyHub: access.companyHubView,
+  };
   return APP_NAV_ITEMS.filter((i) => !i.gate || gateOpen[i.gate]);
 }
 

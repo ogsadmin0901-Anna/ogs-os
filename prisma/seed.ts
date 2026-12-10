@@ -6,6 +6,7 @@ import { seedProcessTemplates } from "../src/lib/process-templates/seed";
 import { seedFinance } from "../src/lib/finance/finance-seed";
 import { seedCommerce } from "../src/lib/commerce/commerce-seed";
 import { seedDataHub } from "../src/lib/data-hub/data-hub-seed";
+import { seedCompanyHub } from "../src/lib/company-hub/hub-seed";
 import { ensureAdminUser } from "./admin-user";
 import { assertDevDatabase } from "./db-guard";
 
@@ -34,6 +35,11 @@ async function main() {
     process.env.SEED_ADMIN_PASSWORD || DEV_ADMIN_PASSWORD,
   );
   console.log(admin.created ? `✅ Tạo admin '${admin.username}'.` : `✅ Admin '${admin.username}' đã có (mật khẩu giữ nguyên).`);
+
+  // Company Hub (OGS-34) chạy TRƯỚC seedRbac: quyền Hub lần đầu xuất hiện → cấp cho vai trò đã có (seedRbac tạo dòng quyền trước thì
+  // bước này bỏ qua). + 3 bài hướng dẫn onboarding. Server cũng tự chạy 1 lần / lần khởi động.
+  const hub = await seedCompanyHub(prisma);
+  console.log(`✅ Company Hub: ${hub.grants} quyền cấp cho vai trò, ${hub.guides} bài hướng dẫn mới.`);
 
   // Sau khi có user: seedRbac backfill UserRoleAssignment theo User.role.
   const rbac = await seedRbac(prisma);

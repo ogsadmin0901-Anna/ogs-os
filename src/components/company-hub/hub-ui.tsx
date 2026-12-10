@@ -1,0 +1,556 @@
+"use client";
+
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, Copy, ExternalLink, Inbox, Lock, Plus, RefreshCw, Search, SearchX, X } from "lucide-react";
+import { toast } from "sonner";
+import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { FormField, OS_ACTION_CLASS, OS_INPUT_CLASS, StatusChip, type StatusTone } from "@/components/os/os-ui";
+import { actionErrorMessage } from "@/lib/action-error";
+import {
+  HUB_LOCALE_COOKIE,
+  HUB_LOCALE_COOKIE_MAX_AGE,
+  formatHubDate,
+  formatHubDateTime,
+  hubTranslator,
+  type HubLocale,
+  type HubTranslator,
+} from "@/lib/company-hub/hub-i18n";
+import { checkHubLink, googleCopyUrl, hubTabHref, safeHref, type HubTab } from "@/lib/company-hub/hub-model";
+import { SHARING_LEVELS, canAssignSharingLevel, type SharingLevelCode } from "@/lib/sharing-level";
+import { SAFE_PAGE } from "@/lib/screen-state-model";
+import { cn } from "@/lib/utils";
+
+// Mảnh giao diện dùng chung của Company Hub (OGS-34): bộ dịch VI / EN, nút ngôn ngữ, chip mức chia sẻ / cảnh báo link, nút
+// Tạo bản sao / Mở xem, ô tìm (ghi ?q= → máy chủ lọc), danh sách bảng (desktop) / thẻ (mobile), hộp thoại, ô form, 4 trạng thái.
+
+// ---------- Bộ dịch ----------
+
+const HubI18nContext = createContext<{ locale: HubLocale; t: HubTranslator }>({ locale: "vi", t: hubTranslator("vi") });
+
+export function HubI18nProvider({ locale, children }: { locale: HubLocale; children: ReactNode }) {
+  const value = useMemo(() => ({ locale, t: hubTranslator(locale) }), [locale]);
+  return <HubI18nContext.Provider value={value}>{children}</HubI18nContext.Provider>;
+}
+
+export function useHubT() {
+  const ctx = useContext(HubI18nContext);
+  return {
+    ...ctx,
+    date: (v: string | null | undefined) => formatHubDate(v, ctx.locale),
+    dateTime: (v: string | null | undefined) => formatHubDateTime(v, ctx.locale),
+  };
+}
+
+/** Nút VI | EN — ghi cookie `ogs_locale` (cùng cookie OGS-73) rồi tải lại dữ liệu trang. */
+export function HubLanguageSwitch() {
+  const { locale, t } = useHubT();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const set = (next: HubLocale) => {
+    if (next === locale) return;
+    document.cookie = `${HUB_LOCALE_COOKIE}=${next}; path=/; max-age=${HUB_LOCALE_COOKIE_MAX_AGE}; samesite=lax`;
+    start(() => router.refresh());
+  };
+  return (
+    <div role="group" aria-label={t("common.language")} className={cn("inline-flex h-7 overflow-hidden rounded-md border border-[#E5EAE6] bg-white", pending && "opacity-60")}>
+      {(["vi", "en"] as const).map((l) => (
+        <button
+          key={l}
+          type="button"
+          aria-pressed={locale === l}
+          onClick={() => set(l)}
+          disabled={pending}
+          className={cn("px-2 text-[11px] font-semibold uppercase", locale === l ? "bg-[#1E3A2B] text-white" : "text-slate-600 hover:bg-slate-50")}
+        >
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------- Chip ----------
+
+const SHARING_TONE: Record<SharingLevelCode, StatusTone> = { CORE_INTERNAL: "red", INTERNAL: "gray", SHAREABLE: "blue" };
+
+export function SharingChip({ level }: { level: SharingLevelCode }) {
+  const { t } = useHubT();
+  return <StatusChip label={t(`sharing.${level}`)} tone={SHARING_TONE[level]} />;
+}
+
+/** "Link có thể hỏng" khi link sai định dạng hoặc khác tên miền cho phép (chỉ kiểm định dạng, không gọi ra mạng). */
+export function LinkWarning({ url }: { url: string | null | undefined }) {
+  const { t } = useHubT();
+  if (!url || checkHubLink(url) === "ok") return null;
+  return (
+    <span title={t("common.linkWarningHint")} className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+      <AlertTriangle size={11} aria-hidden /> {t("common.linkWarning")}
+    </span>
+  );
+}
+
+// ---------- Nút ----------
+
+export const BTN_GHOST =
+  "inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md border border-[#E5EAE6] bg-white px-2.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60";
+export const BTN_DANGER =
+  "inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md border border-red-200 bg-white px-2.5 text-[11px] font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60";
+
+/** Link ra ngoài (tab mới). Link không phải http(s) → không có nút. */
+export function ExternalButton({ url, label, primary, icon = "open" }: { url: string | null | undefined; label: string; primary?: boolean; icon?: "open" | "copy" }) {
+  const href = safeHref(url);
+  if (!href) return null;
+  const Icon = icon === "copy" ? Copy : ExternalLink;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={primary ? OS_ACTION_CLASS : BTN_GHOST}>
+      <Icon size={12} aria-hidden /> {label}
+    </a>
+  );
+}
+
+/** Mẫu: Google Docs / Sheets / Slides → "Tạo bản sao" (link /copy, link gốc trong OS không đổi); link khác → "Mở xem". */
+export function TemplateOpenButton({ url }: { url: string }) {
+  const { t } = useHubT();
+  const copy = googleCopyUrl(url);
+  return copy ? <ExternalButton url={copy} label={t("common.makeCopy")} primary icon="copy" /> : <ExternalButton url={url} label={t("common.openView")} />;
+}
+
+export function AddButton({ onClick }: { onClick: () => void }) {
+  const { t } = useHubT();
+  return (
+    <button type="button" onClick={onClick} className={OS_ACTION_CLASS}>
+      <Plus size={12} aria-hidden /> {t("common.add")}
+    </button>
+  );
+}
+
+// ---------- Thanh tìm ----------
+
+/** Ô tìm: gõ xong 300 ms → ghi ?q= trên URL → máy chủ lọc lại (trên dữ liệu đã lọc quyền). */
+export function HubSearchBar({ tab, q, placeholder, children, action }: { tab: HubTab; q: string; placeholder: string; children?: ReactNode; action?: ReactNode }) {
+  const { t } = useHubT();
+  const router = useRouter();
+  const [value, setValue] = useState(q);
+  const [pending, start] = useTransition();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Từ khoá ô này vừa ghi lên URL — URL đổi vì lý do khác (Xóa bộ lọc, Back) thì mới chép lại vào ô. */
+  const pushed = useRef(q);
+  useEffect(() => {
+    if (q !== pushed.current) {
+      pushed.current = q;
+      setValue(q);
+    }
+  }, [q]);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+  const onChange = (v: string) => {
+    setValue(v);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      pushed.current = v.trim().replace(/\s+/g, " ");
+      start(() => router.replace(hubTabHref(tab, pushed.current), { scroll: false }));
+    }, 300);
+  };
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2">
+      <label className="relative min-w-[200px] flex-1 sm:max-w-xs">
+        <span className="sr-only">{t("common.search")}</span>
+        <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input
+          type="search"
+          maxLength={100}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className={cn(OS_INPUT_CLASS, "pl-8 text-[16px] md:text-[12px]", pending && "opacity-70")}
+        />
+      </label>
+      {children}
+      {action && <div className="ml-auto">{action}</div>}
+    </div>
+  );
+}
+
+export function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: readonly CustomSelectOption[] }) {
+  const { t } = useHubT();
+  return (
+    <CustomSelect
+      variant="filter"
+      label={label}
+      allValue=""
+      value={value}
+      onChange={onChange}
+      options={[{ value: "", label: t("common.all") }, ...options]}
+      aria-label={label}
+      emptyText={t("common.noOptions")}
+    />
+  );
+}
+
+// ---------- Danh sách: bảng desktop / thẻ mobile ----------
+
+export interface HubColumn<T> {
+  key: string;
+  header: string;
+  cell: (row: T) => ReactNode;
+  className?: string;
+  /** title = dòng đậm trên thẻ mobile; status = góc phải thẻ; hide = không hiện trên thẻ. */
+  mobile?: "title" | "status" | "meta" | "hide";
+}
+
+export function HubList<T>({
+  columns,
+  rows,
+  rowKey,
+  actions,
+  onRowClick,
+}: {
+  columns: readonly HubColumn<T>[];
+  rows: readonly T[];
+  rowKey: (row: T) => string;
+  actions?: (row: T) => ReactNode;
+  /** Bấm vào dòng (không phải nút / link trong dòng). */
+  onRowClick?: (row: T) => void;
+}) {
+  const { t } = useHubT();
+  const titleCol = columns.find((c) => c.mobile === "title") ?? columns[0];
+  const statusCols = columns.filter((c) => c.mobile === "status");
+  const metaCols = columns.filter((c) => c !== titleCol && !statusCols.includes(c) && c.mobile !== "hide");
+  const click = (row: T) => (e: React.MouseEvent) => {
+    if (!onRowClick || (e.target as HTMLElement).closest("a,button,input,label")) return;
+    onRowClick(row);
+  };
+  return (
+    <>
+      <div className="hidden overflow-x-auto rounded-md md:block">
+        <table className="w-full border-collapse text-left text-[12px]">
+          <thead>
+            <tr className="bg-[#E8F0EA]">
+              {columns.map((c) => (
+                <th key={c.key} scope="col" className={cn("h-8 px-3 text-[11px] font-bold text-[#1A2B20]", c.className)}>
+                  {c.header}
+                </th>
+              ))}
+              {actions && (
+                <th scope="col" className="h-8 px-3 text-right text-[11px] font-bold text-[#1A2B20]">
+                  <span className="sr-only">{t("common.actions")}</span>
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr
+                key={rowKey(row)}
+                onClick={onRowClick ? click(row) : undefined}
+                className={cn("min-h-9 border-b border-[#EEF2EF] bg-white last:border-b-0", onRowClick && "cursor-pointer hover:bg-[#F3F6F4]")}
+              >
+                {columns.map((c) => (
+                  <td key={c.key} className={cn("px-3 py-1.5 align-middle text-slate-700", c.className)}>
+                    {c.cell(row)}
+                  </td>
+                ))}
+                {actions && (
+                  <td className="px-3 py-1.5 text-right align-middle">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">{actions(row)}</div>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="space-y-2 md:hidden">
+        {rows.map((row) => (
+          <li key={rowKey(row)} onClick={onRowClick ? click(row) : undefined} className={cn("rounded-lg border border-[#E5EAE6] bg-white p-3", onRowClick && "cursor-pointer")}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 break-words text-[13px] font-bold text-[#1A2B20]">{titleCol.cell(row)}</div>
+              {statusCols.map((c) => (
+                <div key={c.key} className="shrink-0">
+                  {c.cell(row)}
+                </div>
+              ))}
+            </div>
+            {metaCols.length > 0 && (
+              <div className="mt-1 space-y-0.5 text-[12px] text-slate-500">
+                {metaCols.map((c) => (
+                  <div key={c.key} className="flex min-w-0 gap-1">
+                    <span className="shrink-0 text-slate-400">{c.header}:</span>
+                    <span className="min-w-0 break-words">{c.cell(row)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {actions && <div className="mt-2 flex flex-wrap gap-1.5 [&>*]:h-9 [&>*]:flex-1 [&>*]:text-[12px]">{actions(row)}</div>}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+// ---------- Trạng thái màn hình (chữ theo ngôn ngữ) ----------
+
+const FRAME = "rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center sm:px-10";
+const STATE_BTN =
+  "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-blue-700 transition-colors hover:bg-blue-50 disabled:opacity-60";
+
+function StateIcon({ tone, children }: { tone: "blue" | "slate" | "red" | "amber"; children: ReactNode }) {
+  const tones = { blue: "bg-blue-50 text-blue-600", slate: "bg-slate-100 text-slate-500", red: "bg-rose-50 text-rose-600", amber: "bg-amber-50 text-amber-700" } as const;
+  return (
+    <span aria-hidden className={cn("mx-auto flex h-11 w-11 items-center justify-center rounded-xl", tones[tone])}>
+      {children}
+    </span>
+  );
+}
+
+export function HubEmpty({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <section data-screen-state="empty" className={cn(FRAME, "py-12")}>
+      <StateIcon tone="blue">
+        <Inbox size={22} />
+      </StateIcon>
+      <h2 className="mt-4 text-[15px] font-semibold text-slate-900">{title}</h2>
+      {hint && <p className="mx-auto mt-2 max-w-[520px] text-[13px] leading-relaxed text-slate-600">{hint}</p>}
+      {action && <div className="mt-5 flex justify-center">{action}</div>}
+    </section>
+  );
+}
+
+export function HubNoResults({ onClear }: { onClear: () => void }) {
+  const { t } = useHubT();
+  return (
+    <section data-screen-state="no-results" className={FRAME}>
+      <StateIcon tone="slate">
+        <SearchX size={20} />
+      </StateIcon>
+      <p className="mt-3 text-[14px] font-semibold text-slate-900">{t("common.noResults")}</p>
+      <p className="mx-auto mt-1.5 max-w-[480px] text-[13px] text-slate-600">{t("common.noResultsHint")}</p>
+      <button type="button" data-screen-clear-filters onClick={onClear} className={cn(STATE_BTN, "mt-3")}>
+        {t("common.clearFilters")}
+      </button>
+    </section>
+  );
+}
+
+export function HubError() {
+  const { t } = useHubT();
+  const router = useRouter();
+  const [retrying, start] = useTransition();
+  return (
+    <section role="alert" data-screen-state="error" className={cn(FRAME, "border-solid border-rose-200")}>
+      <StateIcon tone="red">
+        <AlertTriangle size={20} />
+      </StateIcon>
+      <h2 className="mt-3 text-[15px] font-semibold text-slate-900">{t("states.errorTitle")}</h2>
+      <p className="mx-auto mt-1.5 max-w-[480px] text-[13px] leading-relaxed text-slate-600">{t("states.errorMessage")}</p>
+      <div className="mt-4 flex justify-center">
+        <button
+          type="button"
+          data-screen-retry
+          onClick={() => start(() => router.refresh())}
+          disabled={retrying}
+          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 text-[13px] font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+        >
+          <RefreshCw size={14} aria-hidden className={cn(retrying && "animate-spin motion-reduce:animate-none")} />
+          {retrying ? t("states.retrying") : t("states.retry")}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function HubForbidden() {
+  const { t } = useHubT();
+  return (
+    <section role="status" data-screen-state="forbidden" className={cn(FRAME, "border-solid border-slate-200")}>
+      <StateIcon tone="amber">
+        <Lock size={20} />
+      </StateIcon>
+      <h2 className="mt-3 text-[15px] font-semibold text-slate-900">{t("states.forbiddenTitle")}</h2>
+      <p className="mx-auto mt-1.5 max-w-[480px] text-[13px] leading-relaxed text-slate-600">{t("states.forbiddenMessage")}</p>
+      <div className="mt-4 flex justify-center">
+        <Link href={SAFE_PAGE.href} data-screen-safe-link className={STATE_BTN}>
+          {t("states.safeLink")}
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+// ---------- Hộp thoại ----------
+
+export function HubModal({ open, title, onClose, busy, children, footer }: { open: boolean; title: string; onClose: () => void; busy?: boolean; children: ReactNode; footer: ReactNode }) {
+  const { t } = useHubT();
+  const titleId = useId();
+  const panelRef = useFocusTrap<HTMLDivElement>({ active: open });
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !busy && !e.defaultPrevented) onClose();
+    };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, [open, busy, onClose]);
+  if (!open) return null;
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+      <div className="absolute inset-0 bg-black/30 backdrop-blur-[1px]" onClick={busy ? undefined : onClose} />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="relative flex max-h-[92dvh] w-full max-w-[760px] flex-col rounded-t-xl border border-slate-200 bg-white shadow-2xl sm:rounded-xl"
+      >
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+          <h3 id={titleId} className="text-[15px] font-semibold text-slate-900">
+            {title}
+          </h3>
+          <button type="button" onClick={onClose} disabled={busy} aria-label={t("common.close")} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-40">
+            <X className="size-4" />
+          </button>
+        </div>
+        <div className="overflow-y-auto px-5 py-4">{children}</div>
+        <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">{footer}</div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export function ModalFooter({ busy, onClose, onSave }: { busy: boolean; onClose: () => void; onSave: () => void }) {
+  const { t } = useHubT();
+  return (
+    <>
+      <button type="button" onClick={onClose} disabled={busy} className={BTN_GHOST}>
+        {t("common.cancel")}
+      </button>
+      <button type="button" onClick={onSave} disabled={busy} className={OS_ACTION_CLASS}>
+        {busy ? t("common.saving") : t("common.save")}
+      </button>
+    </>
+  );
+}
+
+// ---------- Ô form ----------
+
+const INPUT = cn(OS_INPUT_CLASS, "text-[16px] md:text-[12px]");
+
+export function TextField({
+  label,
+  value,
+  onChange,
+  type = "text",
+  className,
+  list,
+  required,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  type?: "text" | "date" | "url" | "number";
+  className?: string;
+  list?: string;
+  required?: boolean;
+}) {
+  const id = useId();
+  return (
+    <FormField label={required ? `${label} *` : label} htmlFor={id} className={className}>
+      <input id={id} type={type} value={value} list={list} onChange={(e) => onChange(e.target.value)} className={INPUT} />
+    </FormField>
+  );
+}
+
+export function TextAreaField({ label, value, onChange, rows = 3, className, hint }: { label: string; value: string; onChange: (v: string) => void; rows?: number; className?: string; hint?: string }) {
+  const id = useId();
+  return (
+    <FormField label={label} htmlFor={id} className={className}>
+      <textarea id={id} rows={rows} value={value} onChange={(e) => onChange(e.target.value)} className={cn(INPUT, "h-auto py-1.5")} />
+      {hint && <p className="mt-1 text-[11px] text-slate-500">{hint}</p>}
+    </FormField>
+  );
+}
+
+export function SelectField({
+  label,
+  value,
+  onChange,
+  options,
+  className,
+  required,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: readonly CustomSelectOption[];
+  className?: string;
+  required?: boolean;
+}) {
+  const { t } = useHubT();
+  const id = useId();
+  return (
+    <FormField label={required ? `${label} *` : label} htmlFor={id} className={className}>
+      <CustomSelect id={id} size="sm" value={value} onChange={onChange} options={[...options]} placeholder={t("common.selectPlaceholder")} emptyText={t("common.noOptions")} />
+    </FormField>
+  );
+}
+
+/** Ô chọn mức chia sẻ — không có quyền cốt lõi thì không có lựa chọn "Nội bộ cốt lõi". */
+export function SharingField({ value, onChange, canViewCore, className }: { value: SharingLevelCode; onChange: (v: SharingLevelCode) => void; canViewCore: boolean; className?: string }) {
+  const { t } = useHubT();
+  const options = SHARING_LEVELS.filter((l) => canAssignSharingLevel({ canViewCore }, l)).map((l) => ({ value: l, label: t(`sharing.${l}`) }));
+  return (
+    <div className={className}>
+      <SelectField label={t("sharing.label")} value={value} onChange={(v) => onChange(v as SharingLevelCode)} options={options} required />
+      <p className="mt-1 text-[11px] text-slate-500">{t("sharing.hint")}</p>
+    </div>
+  );
+}
+
+export function Note({ children }: { children: ReactNode }) {
+  return <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">{children}</p>;
+}
+
+// ---------- Chạy action ----------
+
+/** Chạy action ghi: lỗi → toast (câu của máy chủ), xong → làm mới dữ liệu trang. */
+export function useHubAction() {
+  const { t } = useHubT();
+  const router = useRouter();
+  const [refreshing, start] = useTransition();
+  const [running, setRunning] = useState(false);
+  async function run<R>(fn: () => Promise<R>, ok?: (r: R) => HubToast | null): Promise<R | null> {
+    setRunning(true);
+    try {
+      const result = await fn();
+      const msg = ok?.(result);
+      if (msg?.warn) toast.warning(msg.text);
+      else if (msg) toast.success(msg.text);
+      start(() => router.refresh());
+      return result;
+    } catch (err) {
+      toast.error(actionErrorMessage(err, t("common.saveFailed")));
+      return null;
+    } finally {
+      setRunning(false);
+    }
+  }
+  return { run, busy: refreshing || running };
+}
+
+export interface HubToast {
+  text: string;
+  warn?: boolean;
+}
+
+/** Câu báo sau khi lưu: có cảnh báo link thì báo vàng "Link có thể hỏng". */
+export function savedMessage(t: HubTranslator, r: { linkWarning: boolean } | null): HubToast | null {
+  if (!r) return null;
+  return r.linkWarning ? { text: t("common.savedWithWarning"), warn: true } : { text: t("common.saved") };
+}

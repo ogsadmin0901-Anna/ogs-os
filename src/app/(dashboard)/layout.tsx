@@ -21,6 +21,7 @@ import { FeedbackWidget } from "@/components/feedback-widget";
 import { MainContent } from "@/components/main-content";
 import { roleBadgeText } from "@/components/chat/role-badge";
 import { spaceEntryHref, visibleAppNav, type ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { ensureCompanyHubSeeded, hubViewerOf } from "@/lib/company-hub/hub-access";
 import { PresenceHeartbeat } from "@/components/presence-heartbeat";
 import { RealtimeChatProvider } from "@/components/chat/realtime-chat-provider";
 import { UserCardProvider } from "@/components/users/user-card/user-card-provider";
@@ -69,7 +70,13 @@ export default async function DashboardLayout({
   if (claimReminderSweep()) after(() => sendDueTaskReminders());
 
   // Quyền theo PERMISSION (RBAC): mục built-in có `perm` chỉ hiện khi có quyền đó (admin có mọi key).
-  const [permKeyList, isAdmin] = await Promise.all([getMyPermissionKeys(session.user.id!), isAdminUser(session.user.id!)]);
+  // Company Hub (OGS-34): nạp quyền Hub lần đầu (1 lần / lần khởi động) TRƯỚC khi đọc quyền — để mục 08 hiện ngay sau phát hành.
+  await ensureCompanyHubSeeded();
+  const [permKeyList, isAdmin, hubViewer] = await Promise.all([
+    getMyPermissionKeys(session.user.id!),
+    isAdminUser(session.user.id!),
+    hubViewerOf(session.user.id!),
+  ]);
   const permKeys = new Set<string>(permKeyList);
   // Mục chỉ admin (Cài đặt giao diện — OGS-9) không có key trong catalog quyền → kiểm riêng.
   const canSee = (perm: string) => (perm === ADMIN_ONLY_PERM ? isAdmin : permKeys.has(perm));
@@ -91,7 +98,13 @@ export default async function DashboardLayout({
   const financeView = permKeys.has("finance.view") || permKeys.has("finance.manage");
   // 04 Commerce Operations: "commerce.view" (commerce.manage có luôn quyền Xem) — OGS-80 / OGS-81.
   const commerceView = permKeys.has("commerce.view") || permKeys.has("commerce.manage");
-  const navItems = visibleAppNav({ ceoView: permKeys.has("ceo.view"), financeView, commerceView }).map((i) => ({
+  // 08 Company Hub theo "companyHub.view" (OGS-34) — tài khoản hệ thống (bot / duyệt app) không thấy.
+  const navItems = visibleAppNav({
+    ceoView: permKeys.has("ceo.view"),
+    financeView,
+    commerceView,
+    companyHubView: hubViewer.canView,
+  }).map((i) => ({
     key: i.key,
     num: i.num,
     label: i.label,

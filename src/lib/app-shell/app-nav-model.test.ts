@@ -27,7 +27,8 @@ test("sidebar: Việc của tôi rồi 01 → 09 đúng thứ tự", () => {
 });
 
 test("ẩn 03 khi thiếu ceo.view, 05 khi không phải Finance", () => {
-  const keys = (ceoView: boolean, financeView: boolean) => visibleAppNav({ ceoView, financeView, commerceView: true }).map((i) => i.key);
+  const keys = (ceoView: boolean, financeView: boolean) =>
+    visibleAppNav({ ceoView, financeView, commerceView: true, companyHubView: true }).map((i) => i.key);
   assert.ok(!keys(false, false).includes("ceo"));
   assert.ok(!keys(false, false).includes("finance"));
   assert.ok(keys(true, false).includes("ceo"));
@@ -36,8 +37,17 @@ test("ẩn 03 khi thiếu ceo.view, 05 khi không phải Finance", () => {
   assert.equal(keys(true, true).length, 10);
 });
 
+test("08 Company Hub chỉ hiện khi có quyền Xem Company Hub (OGS-34)", () => {
+  const keys = (companyHubView: boolean) =>
+    visibleAppNav({ ceoView: true, financeView: true, commerceView: true, companyHubView }).map((i) => i.key);
+  assert.ok(keys(true).includes("company-hub"));
+  assert.ok(!keys(false).includes("company-hub"));
+  assert.equal(keys(false).length, 9);
+});
+
 test("ẩn 04 Commerce khi thiếu commerce.view (OGS-80 / OGS-81)", () => {
-  const keys = (commerceView: boolean) => visibleAppNav({ ceoView: true, financeView: true, commerceView }).map((i) => i.key);
+  const keys = (commerceView: boolean) =>
+    visibleAppNav({ ceoView: true, financeView: true, commerceView, companyHubView: true }).map((i) => i.key);
   assert.ok(!keys(false).includes("commerce"));
   assert.ok(keys(true).includes("commerce"));
   assert.equal(APP_NAV_ITEMS.find((i) => i.key === "commerce")?.comingSoon, undefined);

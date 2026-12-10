@@ -1,7 +1,69 @@
-import { ComingSoon } from "@/components/os/os-ui";
-import { appNavItem } from "@/lib/app-shell/app-nav-model";
+import type { ReactNode } from "react";
+import { unstable_rethrow } from "next/navigation";
+import { OsTabs } from "@/components/os/os-ui";
+import { HubError, HubForbidden, HubI18nProvider, HubLanguageSwitch } from "@/components/company-hub/hub-ui";
+import { InfoTab, MarketTab, TemplatesTab, TrainingTab } from "@/components/company-hub/hub-tabs";
+import { hubViewerOf } from "@/lib/company-hub/hub-access";
+import { getHubT } from "@/lib/company-hub/hub-locale";
+import { HUB_TABS, hubTabHref, normalizeHubQuery, parseHubTab, type HubTab, type HubViewer } from "@/lib/company-hub/hub-model";
+import { loadHubTab } from "@/lib/company-hub/hub-queries";
+import { requireAuth } from "@/lib/require-auth";
 
-// Mục sidebar "Company Hub" (OGS-71): chưa có tính năng — khung + banner (layout) + trạng thái "Sắp có".
-export default function CompanyHubPage() {
-  return <ComingSoon label={appNavItem("company-hub").label} />;
+// 08 · Company Hub (OGS-34 HUB-01..04): 4 tab trên URL (?tab=) — Company Info · Templates & SOP · Training & Reference · Market Update;
+// ô tìm ghi ?q=. Máy chủ kiểm companyHub.view TRƯỚC khi đọc gì, rồi chỉ trả bản ghi người xem được thấy (mức chia sẻ — bản Nội bộ cốt
+// lõi chỉ người có companyHub.core.view). Nút Thêm / Sửa / Xoá / Duyệt chỉ khi có companyHub.manage (action kiểm lại).
+// 5 trạng thái: tải (loading.tsx) · trống · lỗi (Thử lại) · có dữ liệu · không có quyền. Chữ VI / EN theo cookie ogs_locale.
+
+type SearchParams = Promise<{ tab?: string; q?: string }>;
+
+export default async function CompanyHubPage({ searchParams }: { searchParams: SearchParams }) {
+  const sp = await searchParams;
+  const tab = parseHubTab(sp.tab);
+  const q = normalizeHubQuery(sp.q);
+  const session = await requireAuth();
+  const [{ locale, t }, viewer] = await Promise.all([getHubT(), hubViewerOf(session.user.id)]);
+  if (!viewer.canView) {
+    return (
+      <HubI18nProvider locale={locale}>
+        <HubForbidden />
+      </HubI18nProvider>
+    );
+  }
+  let body: ReactNode;
+  try {
+    body = await renderTab(viewer, tab, q);
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error("[company-hub] tải tab lỗi", err);
+    body = <HubError />;
+  }
+  const tabs = HUB_TABS.map((k) => ({ key: k, label: t(`tabs.${k}`), href: hubTabHref(k) }));
+  return (
+    <HubI18nProvider locale={locale}>
+      <div className="min-w-0">
+        <div className="flex items-start gap-2">
+          <OsTabs tabs={tabs} active={tab} ariaLabel={t("tabsAria")} className="min-w-0 flex-1" />
+          <div className="flex h-10 shrink-0 items-center">
+            <HubLanguageSwitch />
+          </div>
+        </div>
+        {body}
+      </div>
+    </HubI18nProvider>
+  );
+}
+
+async function renderTab(viewer: HubViewer, tab: HubTab, q: string) {
+  const { data, options } = await loadHubTab(viewer, tab, q);
+  const common = { q, canManage: viewer.canManage, canViewCore: viewer.canViewCore };
+  switch (data.tab) {
+    case "info":
+      return <InfoTab rows={data.rows} options={options} {...common} />;
+    case "templates":
+      return <TemplatesTab rows={data.rows} options={options} {...common} />;
+    case "training":
+      return <TrainingTab rows={data.rows} options={options} {...common} />;
+    case "market":
+      return <MarketTab rows={data.rows} {...common} />;
+  }
 }

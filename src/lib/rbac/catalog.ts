@@ -93,6 +93,19 @@ export const PERMISSIONS = [
   { key: "datahub.agent.manage", module: "datahub", label: "Sửa Agent Control: hồ sơ vận hành bot, Dừng / Chạy lại, bật / tắt Chỉ đọc" },
   { key: "datahub.kpi.manage", module: "datahub", label: "Từ điển KPI: tạo / sửa KPI, tạo phiên bản, chốt số theo kỳ, thêm / gỡ nơi dùng" },
   { key: "datahub.formula.view", module: "datahub", label: "Xem công thức nội bộ (công thức KPI, công thức các trường tự tính)" },
+  // Company Hub (OGS-34) — tài liệu nội bộ (chỉ lưu link). Lọc theo mức chia sẻ ở máy chủ (src/lib/sharing-level.ts).
+  // Mặc định: Xem = mọi vai trò nội bộ; Quản lý + Nội bộ cốt lõi = CEO (Admin có qua bypass). Tài khoản hệ thống (bot / duyệt app) không vào.
+  { key: "companyHub.view", module: "companyHub", label: "Xem Company Hub: thấy mục 08, xem tài liệu Nội bộ và Có thể chia sẻ" },
+  {
+    key: "companyHub.manage",
+    module: "companyHub",
+    label: "Quản lý Company Hub: thêm / sửa / xoá tài liệu, mẫu, bài đào tạo, bản tin; duyệt Market Update (có luôn quyền Xem)",
+  },
+  {
+    key: "companyHub.core.view",
+    module: "companyHub",
+    label: "Xem tài liệu Nội bộ cốt lõi của Company Hub: thấy, tạo và sửa bản ghi Nội bộ cốt lõi",
+  },
 ] as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
@@ -119,6 +132,7 @@ export const PERMISSION_MODULES: { key: string; label: string }[] = [
   { key: "finance", label: "Tài chính" },
   { key: "commerce", label: "Commerce Operations" },
   { key: "datahub", label: "Data Hub" },
+  { key: "companyHub", label: "Company Hub" },
 ];
 
 /** System role map từ enum UserRole (seed, không xoá được). admin.isAdmin = full bypass. */
@@ -156,6 +170,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "goals.create",
     "quality.view",
     "activity.view",
+    "companyHub.view",
   ],
   dev: [
     "spaces.create",
@@ -164,6 +179,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "goals.view",
     "goals.create",
     "quality.view",
+    "companyHub.view",
   ],
   sale: [
     "spaces.create",
@@ -171,9 +187,10 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "goals.view",
     "activity.view",
     "products.view",
+    "companyHub.view",
   ],
-  hr_admin: ["hr.manage"],
-  hr: ["hr.manage", "hr.salary"],
+  hr_admin: ["hr.manage", "companyHub.view"],
+  hr: ["hr.manage", "hr.salary", "companyHub.view"],
   ceo: [
     "hr.manage",
     "hr.salary",
@@ -182,8 +199,11 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "datahub.agent.manage",
     "datahub.kpi.manage",
     "datahub.formula.view",
+    "companyHub.view",
+    "companyHub.manage",
+    "companyHub.core.view",
   ],
-  accountant: ["finance.view", "finance.manage"],
+  accountant: ["finance.view", "finance.manage", "companyHub.view"],
   operation: [
     "spaces.create",
     "goals.edit_own",
@@ -193,5 +213,6 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "products.view",
     "commerce.view",
     "commerce.manage",
+    "companyHub.view",
   ],
 };

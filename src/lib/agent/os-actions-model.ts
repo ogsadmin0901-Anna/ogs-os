@@ -55,6 +55,8 @@ export const OS_BLOCKED_MODULES: readonly RegExp[] = [
   /^goal-business$/,
   // Data Hub (OGS-83): bot không tự gỡ cờ Dừng / Chỉ đọc của mình, không sửa từ điển KPI.
   /^data-hub/,
+  // Company Hub (OGS-34): tài liệu cốt lõi của OGS — tài khoản hệ thống (bot) không vào Hub.
+  /^company-hub/,
 ];
 
 /**
