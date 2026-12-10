@@ -27,7 +27,7 @@ export default async function SpaceLayout({
     throw err;
   });
   if (!access) notFound();
-  const space = await db.space.findUnique({ where: { id: spaceId }, select: { name: true, key: true, type: true, menuConfig: true } });
+  const space = await db.space.findUnique({ where: { id: spaceId }, select: { key: true, type: true, menuConfig: true } });
   if (!space) notFound();
   // Space phát triển + DISCOVERY_BOARD_SPACE_KEYS (vd Execution): tab "Discovery" là bảng Feedback riêng của space;
   // tab Discovery đề xuất US bị bỏ.
@@ -40,22 +40,9 @@ export default async function SpaceLayout({
   const badges: Record<string, number> = intake ? { "/discovery": intake.proposed } : {};
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Space header */}
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          {space.name}
-        </h1>
-        <span className="inline-flex shrink-0 items-center rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-          {space.key}
-        </span>
-        <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-          space.type === "CRM" ? "border-green-200 bg-green-50 text-green-700" : "border-blue-200 bg-blue-50 text-blue-700"
-        }`}>
-          {space.type}
-        </span>
-      </div>
-
+    // OGS-100: không còn tiêu đề tên space + 2 chip mã / loại ("CRM", "SCRUM") ở đầu trang — tiêu đề trang nằm ở banner (máy tính) /
+    // thanh trên (điện thoại, kèm tên space); mã / loại space xem ở Cài đặt space.
+    <div className="space-y-4 animate-fade-in">
       {/* Sub-navigation tabs */}
       <SpaceTabNav spaceId={spaceId} tabs={tabs} badges={badges} />
 

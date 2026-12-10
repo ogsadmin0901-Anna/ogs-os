@@ -3,10 +3,10 @@
     "title": "Company Hub",
     "tabsAria": "Các tab Company Hub",
     "tabs": {
-      "info": "Company Info",
-      "templates": "Templates & SOP",
-      "training": "Training & Reference",
-      "market": "Market Update"
+      "info": "Thông tin công ty",
+      "templates": "Mẫu & quy trình",
+      "training": "Đào tạo & tham khảo",
+      "market": "Bản tin thị trường"
     },
     "sharing": {
       "label": "Mức chia sẻ",
@@ -51,6 +51,7 @@
       "back": "← Company Hub",
       "actions": "Thao tác",
       "updatedBy": "Người cập nhật",
+      "actionsFor": "Thao tác cho “{name}”",
       "openSource": "Mở nguồn",
       "content": "Nội dung",
       "contentPlaceholder": "Soạn nội dung…",
@@ -115,7 +116,7 @@
       "OTHER": "Khác"
     },
     "templates": {
-      "title": "Mẫu & SOP",
+      "title": "Mẫu & quy trình",
       "searchPlaceholder": "Tìm theo tên mẫu",
       "emptyTitle": "Chưa có mẫu nào",
       "emptyHint": "Người quản lý Company Hub sẽ thêm mẫu báo giá, HĐ, PL, BBNT và SOP.",
@@ -193,6 +194,7 @@
       "approvedToast": "Đã duyệt bản tin",
       "approvedBy": "Duyệt: {name} · {date}",
       "pendingCount": "{count} bản chờ duyệt",
+      "count": "{count} bản tin",
       "pendingNote": "Bản mới ở trạng thái Chờ duyệt — chỉ người quản lý thấy (cả file đính kèm) cho tới khi Duyệt.",
       "approvedByLabel": "Người duyệt"
     },
@@ -202,7 +204,7 @@
       "METRIC": "Chỉ số",
       "AI": "AI",
       "CROSS_BORDER": "Xuyên biên giới",
-      "SKINCARE": "Skincare",
+      "SKINCARE": "Chăm sóc da",
       "MACRO": "Vĩ mô",
       "MICRO": "Vi mô"
     },

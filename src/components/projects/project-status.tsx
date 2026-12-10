@@ -13,7 +13,7 @@ import { useTranslations } from "next-intl";
 
 // Viên trạng thái check-in của dự án (EXC-1401) — đúng viên / nhãn / màu của Goal (GOAL_STATUS_META) + chữ nhỏ "Check-in dd/MM"
 // (giờ VN) hoặc "Chưa check-in". Dòng danh sách Projects + đầu trang dự án. Tách riêng với viên trạng thái plan của Agent PO.
-// Viên giữ nhãn tiếng Anh như Goal; rê chuột / trình đọc màn hình có nhãn tiếng Việt (cùng nhãn ô chọn trạng thái ở tab Check-in).
+// Viên hiện nhãn theo ngôn ngữ (common.goalStatus, OGS-100); rê chuột / trình đọc màn hình có nhãn của ô chọn trạng thái ở tab Check-in.
 
 export function ProjectCheckInStatus({
   status,

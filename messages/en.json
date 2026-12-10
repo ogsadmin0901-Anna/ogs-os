@@ -313,7 +313,25 @@
       "lich": "Calendar",
       "khamPha": "Discovery",
       "dieuPhoiAgent": "Agent Control",
-      "caLiveCuaToi": "My live shifts"
+      "caLiveCuaToi": "My live shifts",
+      "khoiLuongViec": "Workload",
+      "loTrinh": "Roadmap",
+      "timKiem": "Search",
+      "dacTa": "Spec",
+      "nhapKhach": "Import customers",
+      "nhomDichVu": "Service categories",
+      "nganhHang": "Industries",
+      "doiTac": "Partners",
+      "trangThaiHoSo": "Profile statuses",
+      "vaiTro": "Roles",
+      "doanhNghiep": "Enterprise",
+      "menu": "Menu",
+      "danhSach": {
+        "crm-customers": "Customers",
+        "projects": "Projects",
+        "my-work": "My work",
+        "ceo-list": "CEO overview"
+      }
     },
     "calendar": {
       "productWeek": {
@@ -1223,7 +1241,10 @@
           "taoNgay": "Created on {value}.",
           "capKhiLuu": "Assigned on save",
           "soNgay": "{count, plural, one {# day} other {# days}}",
-          "khongCoDichVuPhuHop": "No matching services"
+          "khongCoDichVuPhuHop": "No matching services",
+          "chuaCoLuaChon": "No options yet — add them in Settings",
+          "themTrongCaiDat": "Add in Settings →",
+          "coHoiMa": "Deal {code}"
         },
         "dealHandoverDialog": {
           "khongMoDuocBuocBan": "Couldn't open the handover step",
@@ -1278,6 +1299,134 @@
       },
       "crmAccessError": {
         "khongMoDuocTrangNay": "Couldn't open this page"
+      },
+      "leadReport": {
+        "helpPopover": {
+          "cachTinh": "How {label} is calculated"
+        },
+        "chart": {
+          "tong": "Total"
+        },
+        "skeleton": {
+          "dangTai": "Loading customer overview"
+        },
+        "view": {
+          "apDung": "Apply",
+          "bang": "Table",
+          "bieuDo": "Chart",
+          "cachHienThi": "Display",
+          "caKy": "Whole period, excluding lost leads",
+          "caKyTop": "Whole period · top {n} · excluding lost leads",
+          "chiaCotTheo": "Group columns by",
+          "chuaChonDichVu": "No service",
+          "chuaCoGiaiDoan": "No stage",
+          "chuaCoLaiGop": "no gross profit",
+          "chuaCoLeadTrongKy": "No leads in this period",
+          "chuaDanhDauCaHai": "Won / Lost stages aren't marked yet, so the win rate isn't accurate.",
+          "chuaDanhDauThang": "The Won stage isn't marked yet, so the win rate isn't accurate.",
+          "chuaDanhDauThua": "The Lost stage isn't marked yet, so the win rate isn't accurate.",
+          "moCaiDatGiaiDoan": "Open Settings → Pipeline stages",
+          "chuaGan": "Unassigned",
+          "khac": "Other",
+          "chuGiai": "Legend",
+          "csv": {
+            "tieuDe": "Customer overview",
+            "ky": "Period",
+            "chiaTheo": "Grouped by",
+            "soLeadPhase": "Leads {phase}",
+            "laiGopPhase": "Gross profit {phase}",
+            "soLead": "Leads",
+            "tyLeDuDieuKien": "Qualified rate %",
+            "tyLeThang": "Win rate %"
+          },
+          "dangTai": "Loading…",
+          "danhSachDeal": "Deals",
+          "tuNgay": "From",
+          "denNgay": "To",
+          "dichVu": "Service",
+          "timDichVu": "Search services…",
+          "doanCaKy": "{label} · {part} · whole period",
+          "duDieuKienNgan": "Qualified",
+          "thangNgan": "Win",
+          "help": {
+            "gpRule1": "Each lead's gross profit = the expected gross profit entered on the deal.",
+            "gpRule2": "When filtering by service: only deals with the selected services count.",
+            "leads": {
+              "what": "Leads received in the period. 1 lead = 1 deal (not counted per customer).",
+              "formula": "Count deals whose lead date falls in the period",
+              "note1": "Deals without a lead date use the deal's creation date.",
+              "note2": "Only deals matching the current filters that you can see are counted.",
+              "note3": "Qualified / Won / Lost follow the deal's current stage.",
+              "example": "This period: {leads} leads — {qualified} qualified, {won} won, {lost} lost."
+            },
+            "win": {
+              "what": "Share of leads won out of all leads received in the period.",
+              "formula": "Win rate = leads won ÷ total leads",
+              "note1": "Won = the deal is in a Won-group stage (by default: deposit and later).",
+              "note2": "Secondary line: win rate = won ÷ (won + lost), only leads with an outcome.",
+              "example": "{won} ÷ {leads} = {rate} · {won} ÷ ({won} + {lost}) = {closed}"
+            },
+            "open": {
+              "what": "Gross profit of open leads — profit you can still win.",
+              "formula": "Sum of gross profit for leads in the Lead or Qualified stage",
+              "note1": "Excludes won leads (see Gross profit won) and lost leads.",
+              "note2": "Leads without gross profit count as 0.",
+              "example": "{count} open leads → {gp}. All leads = {total}."
+            },
+            "won": {
+              "what": "Gross profit of won leads — profit that is nearly certain.",
+              "formula": "Sum of gross profit for leads in a Won stage",
+              "note1": "Lost leads aren't counted in either gross profit card.",
+              "example": "{count} won leads → {gp}."
+            }
+          },
+          "hienThua": "Show lost",
+          "huy": "Cancel",
+          "khachChuaCoDeal": "{count, plural, one {# customer has no deal} other {# customers have no deal}}",
+          "khoangNgayKhongHopLe": "Invalid date range (up to 2 years, not after today)",
+          "khongCoDeal": "No deals",
+          "khongTaiDuocDanhSach": "Couldn't load the deals",
+          "ky": "Period",
+          "laiGopChuaChot": "Open gross profit",
+          "laiGopChuaChotPhu": "{count, plural, one {# lead in progress} other {# leads in progress}}",
+          "laiGopDaChot": "Won gross profit",
+          "laiGopDaChotPhu": "{count, plural, one {# lead won} other {# leads won}}",
+          "laiGopNhapTrenDeal": "Gross profit entered on deals",
+          "laiGopTheoGiaiDoan": "Gross profit by stage group",
+          "leadVaTyLe": "{leads} leads · win rate {rate}",
+          "namNay": "This year",
+          "namSo": "Year {year}",
+          "ngungDung": "{name} (inactive)",
+          "nguoi": "Person",
+          "nguoiKhaiThac": "Lead owner",
+          "nguon": "Source",
+          "nguonLead": "Lead source",
+          "nhanNgay": "received {date}",
+          "nhomKhac": "Other",
+          "nhomNam": "Year",
+          "nhomQuy": "Quarter",
+          "nhomThang": "Month",
+          "quySo": "Q{n} {year}",
+          "thangSo": "{n}/{year}",
+          "soDealCaKy": "{count} deals · whole period",
+          "soDealTrongCot": "{count} deals · {bucket}",
+          "soLeadTheoGiaiDoan": "Leads by stage group",
+          "soLuongLead": "Leads",
+          "soLuongLeadPhu": "{qualified} qualified · {won} won · {lost} lost",
+          "taiCsv": "Download CSV",
+          "tatCaLead": "All leads",
+          "thang": "Month",
+          "thuDoiKy": "Try another period or fewer filters.",
+          "timNguoi": "Search people…",
+          "tongQuanKhachHang": "Customer overview",
+          "topNguoi": "Top lead owners by gross profit",
+          "topNguon": "Top lead sources by gross profit",
+          "tuan": "Week",
+          "tuyChon": "Custom…",
+          "tyLeThang": "Win rate",
+          "tyLeThangPhu": "Among closed leads: {pct}",
+          "tyLeTrongCot": "Qualified rate {q} · win rate {win}"
+        }
       }
     },
     "customSelect": {
@@ -3506,8 +3655,6 @@
         "tatCaDuAn": "All projects",
         "chuaCoDuAnNao": "No projects yet",
         "moiDuAnGomVai": "Each project brings together a few epics of an event or campaign (e.g. Preparation · Execution · Wrap-up) along with the targets to reach. Epics and tasks still live in Backlog, Timeline, sprints and the calendar as usual.",
-        "banChuaPhuTrachDu": "You don't own any projects yet.",
-        "xemTatCaDuAn": "View all projects",
         "timNguoi": "Search people…",
         "thamGia": "Participants",
         "sanPham": "Product",
@@ -3518,10 +3665,16 @@
         "khongTaiDuocDanhSach": "Couldn't load the project list",
         "khongMoDuocDanhSach": "Couldn't open the project list",
         "projects": "Projects ",
-        "cacSuKienChienDich": "The space's events and campaigns — each project has a few epics and targets to reach.",
+        "cacSuKienChienDich": "Each project has work groups and targets.",
         "thuGonViec": "Collapse tasks",
         "xemViecTatCaDu": "View tasks of all projects",
-        "khongCoDuAnKhop": "No projects match the filters."
+        "khongCoDuAnKhop": "No projects match the filters.",
+        "apMauQuyTrinh": "Apply workflow template",
+        "dangLamMoi": "Refreshing…",
+        "lamMoi": "Refresh",
+        "taoMoi": "Create",
+        "taoDuAn": "Create project",
+        "chuaPhuTrachDangHienTatCa": "You don't own any project yet — showing all"
       },
       "projectMemoryTab": {
         "boNhoCuaDuAn": "Project memory",
@@ -4601,6 +4754,24 @@
           "quayLai": "Back",
           "dangDoi": "Changing…"
         }
+      },
+      "reports": {
+        "reportsFrame": {
+          "tieuDe": {
+            "lead": "Customer overview",
+            "work": "Work overview"
+          },
+          "moTa": {
+            "lead": "Leads and gross profit by source and owner.",
+            "work": "Sprint progress of this space."
+          },
+          "tab": {
+            "lead": "Customers",
+            "work": "Work"
+          },
+          "loaiBaoCao": "Report type",
+          "dangTai": "Loading…"
+        }
       }
     },
     "screenState": {
@@ -5340,7 +5511,8 @@
         "manageTypes": "Manage types"
       },
       "spaceTabNav": {
-        "dangChoQuyetDinh": "({value} awaiting decision)"
+        "dangChoQuyetDinh": "({value} awaiting decision)",
+        "cacTabCuaKhongGian": "Space tabs"
       },
       "spaceTimeline": {
         "viec": "{value} {length} tasks",
@@ -7108,7 +7280,8 @@
       "campaigns": "Campaigns",
       "pipeline": "Pipeline",
       "sheets": "Sheets",
-      "dashboard": "Dashboard"
+      "dashboard": "Dashboard",
+      "workload": "Workload"
     },
     "priority": {
       "CRITICAL": "Critical",
@@ -7194,6 +7367,12 @@
       "ONCE": "One-off",
       "MONTHLY": "Monthly",
       "ACCEPTANCE_MILESTONE": "By acceptance milestone"
+    },
+    "leadPhase": {
+      "LEAD": "Lead",
+      "QUALIFIED": "Qualified",
+      "WON": "Won",
+      "LOST": "Lost"
     }
   }
 }

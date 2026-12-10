@@ -224,12 +224,15 @@ export function HubList<T>({
   rows,
   rowKey,
   actions,
+  rowMenu,
   onRowClick,
 }: {
   columns: readonly HubColumn<T>[];
   rows: readonly T[];
   rowKey: (row: T) => string;
   actions?: (row: T) => ReactNode;
+  /** Menu "⋯" của dòng (OGS-100): cột cuối trên máy tính, góc phải thẻ trên điện thoại. */
+  rowMenu?: (row: T) => ReactNode;
   /** Bấm vào dòng (không phải nút / link trong dòng). */
   onRowClick?: (row: T) => void;
 }) {
@@ -252,8 +255,8 @@ export function HubList<T>({
                   {c.header}
                 </th>
               ))}
-              {actions && (
-                <th scope="col" className="h-8 px-3 text-right text-[11px] font-bold text-[#1A2B20]">
+              {(actions || rowMenu) && (
+                <th scope="col" className={cn("h-8 px-3 text-right text-[11px] font-bold text-[#1A2B20]", rowMenu && !actions && "w-12")}>
                   <span className="sr-only">{t("common.actions")}</span>
                 </th>
               )}
@@ -271,9 +274,12 @@ export function HubList<T>({
                     {c.cell(row)}
                   </td>
                 ))}
-                {actions && (
+                {(actions || rowMenu) && (
                   <td className="px-3 py-1.5 text-right align-middle">
-                    <div className="flex flex-wrap items-center justify-end gap-1.5">{actions(row)}</div>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {actions?.(row)}
+                      {rowMenu?.(row)}
+                    </div>
                   </td>
                 )}
               </tr>
@@ -291,6 +297,7 @@ export function HubList<T>({
                   {c.cell(row)}
                 </div>
               ))}
+              {rowMenu && <div className="-mr-1 -mt-1 shrink-0">{rowMenu(row)}</div>}
             </div>
             {metaCols.length > 0 && (
               <div className="mt-1 space-y-0.5 text-[12px] text-slate-500">

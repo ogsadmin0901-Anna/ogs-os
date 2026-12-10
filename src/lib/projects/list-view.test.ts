@@ -261,3 +261,34 @@ test("OGS-63 — projectListCodec: URL ⇄ bộ lọc qua useUrlState, giữ tha
   assert.equal(projectListFilterLabel(new URLSearchParams("scope=all")), "Tất cả");
   assert.equal(projectListFilterLabel(new URLSearchParams("groupBy=pic")), null);
 });
+
+test("OGS-100 — PIC mặc định: CEO / Admin hệ thống = Tất cả (không cần ?scope=all), người khác = Của tôi", async () => {
+  const { defaultPicId, projectFilterCount } = await import("@/lib/projects/list-view");
+  assert.equal(defaultPicId("me", true), "");
+  assert.equal(defaultPicId("me", false), "me");
+  const ceo = parseProjectListQuery({}, ALLOWED, defaultPicId("a", true));
+  assert.deepEqual(ceo.pic, []);
+  assert.equal(projectListSearch(ceo, ""), "");
+  // CEO chọn chính mình → ghi rõ ?pic= (mặc định của CEO là Tất cả).
+  assert.equal(projectListSearch({ ...ceo, pic: ["a"] }, ""), "pic=a");
+  assert.deepEqual(parseProjectListQuery({ pic: "a" }, ALLOWED, "").pic, ["a"]);
+  // Người thường: như cũ.
+  assert.deepEqual(parseProjectListQuery({}, ALLOWED, defaultPicId("a", false)).pic, ["a"]);
+  assert.equal(projectListSearch({ ...ceo, pic: [] }, "a"), "scope=all");
+  assert.equal(projectFilterCount({ pic: ["a"], member: [], product: ["x"] }), 2);
+  assert.equal(projectFilterCount({ pic: [], member: [], product: [] }), 0);
+});
+
+test("OGS-100 — Của tôi rỗng → tự hiện tất cả kèm cờ nhắc; có lọc khác / có dự án của mình thì giữ nguyên", async () => {
+  const { effectiveProjectQuery } = await import("@/lib/projects/list-view");
+  const projects = [project("P1", B, null), project("P2", null, X)];
+  const mine = { pic: ["a"], member: [], product: [], groupBy: "product" as const };
+  const r = effectiveProjectQuery(projects, mine, "a");
+  assert.equal(r.widened, true);
+  assert.deepEqual(r.query.pic, []);
+  assert.equal(filterProjects(projects, r.query).length, 2);
+  assert.equal(effectiveProjectQuery([project("P3", A, null), ...projects], mine, "a").widened, false);
+  assert.equal(effectiveProjectQuery(projects, { ...mine, product: ["x"] }, "a").widened, false);
+  assert.equal(effectiveProjectQuery(projects, { ...mine, pic: [] }, "").widened, false);
+  assert.equal(effectiveProjectQuery([], mine, "a").widened, false);
+});

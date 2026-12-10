@@ -313,7 +313,25 @@
       "lich": "Lịch",
       "khamPha": "Khám phá",
       "dieuPhoiAgent": "Điều phối Agent",
-      "caLiveCuaToi": "Ca livestream của tôi"
+      "caLiveCuaToi": "Ca livestream của tôi",
+      "khoiLuongViec": "Khối lượng việc",
+      "loTrinh": "Lộ trình",
+      "timKiem": "Tìm kiếm",
+      "dacTa": "Đặc tả",
+      "nhapKhach": "Nhập khách",
+      "nhomDichVu": "Nhóm dịch vụ",
+      "nganhHang": "Ngành hàng",
+      "doiTac": "Đối tác",
+      "trangThaiHoSo": "Trạng thái hồ sơ",
+      "vaiTro": "Vai trò",
+      "doanhNghiep": "Doanh nghiệp",
+      "menu": "Menu",
+      "danhSach": {
+        "crm-customers": "Khách hàng",
+        "projects": "Dự án",
+        "my-work": "Việc của tôi",
+        "ceo-list": "Tổng quan CEO"
+      }
     },
     "calendar": {
       "productWeek": {
@@ -1223,7 +1241,10 @@
           "taoNgay": "Tạo ngày {value}.",
           "capKhiLuu": "Cấp khi lưu",
           "soNgay": "{count} ngày",
-          "khongCoDichVuPhuHop": "Không có dịch vụ phù hợp"
+          "khongCoDichVuPhuHop": "Không có dịch vụ phù hợp",
+          "chuaCoLuaChon": "Chưa có lựa chọn — thêm trong Cài đặt",
+          "themTrongCaiDat": "Thêm trong Cài đặt →",
+          "coHoiMa": "Cơ hội {code}"
         },
         "dealHandoverDialog": {
           "khongMoDuocBuocBan": "Không mở được bước bàn giao",
@@ -1278,6 +1299,134 @@
       },
       "crmAccessError": {
         "khongMoDuocTrangNay": "Không mở được trang này"
+      },
+      "leadReport": {
+        "helpPopover": {
+          "cachTinh": "Cách tính {label}"
+        },
+        "chart": {
+          "tong": "Tổng"
+        },
+        "skeleton": {
+          "dangTai": "Đang tải tổng quan khách hàng"
+        },
+        "view": {
+          "apDung": "Áp dụng",
+          "bang": "Bảng",
+          "bieuDo": "Biểu đồ",
+          "cachHienThi": "Cách hiển thị",
+          "caKy": "Cả kỳ, không gồm lead thua",
+          "caKyTop": "Cả kỳ · top {n} · không gồm lead thua",
+          "chiaCotTheo": "Chia cột theo",
+          "chuaChonDichVu": "Chưa chọn dịch vụ",
+          "chuaCoGiaiDoan": "Chưa có giai đoạn",
+          "chuaCoLaiGop": "chưa có lãi gộp",
+          "chuaCoLeadTrongKy": "Chưa có lead trong kỳ này",
+          "chuaDanhDauCaHai": "Chưa đánh dấu giai đoạn Thắng / Thua nên tỉ lệ thắng chưa đúng.",
+          "chuaDanhDauThang": "Chưa đánh dấu giai đoạn Thắng nên tỉ lệ thắng chưa đúng.",
+          "chuaDanhDauThua": "Chưa đánh dấu giai đoạn Thua nên tỉ lệ thắng chưa đúng.",
+          "moCaiDatGiaiDoan": "Mở Cài đặt → Giai đoạn bán hàng",
+          "chuaGan": "Chưa gán",
+          "khac": "Khác",
+          "chuGiai": "Chú giải",
+          "csv": {
+            "tieuDe": "Tổng quan khách hàng",
+            "ky": "Kỳ",
+            "chiaTheo": "Chia theo",
+            "soLeadPhase": "Số lead {phase}",
+            "laiGopPhase": "Lãi gộp {phase}",
+            "soLead": "Số lead",
+            "tyLeDuDieuKien": "Tỉ lệ đủ điều kiện %",
+            "tyLeThang": "Tỉ lệ thắng %"
+          },
+          "dangTai": "Đang tải…",
+          "danhSachDeal": "Danh sách deal",
+          "tuNgay": "Từ ngày",
+          "denNgay": "Đến ngày",
+          "dichVu": "Dịch vụ",
+          "timDichVu": "Tìm dịch vụ…",
+          "doanCaKy": "{label} · {part} · cả kỳ",
+          "duDieuKienNgan": "Đủ đ.kiện",
+          "thangNgan": "Thắng",
+          "help": {
+            "gpRule1": "Lãi gộp của mỗi lead = lãi gộp dự kiến nhập trên deal.",
+            "gpRule2": "Khi lọc Dịch vụ: chỉ tính deal có dịch vụ đã chọn.",
+            "leads": {
+              "what": "Số lead nhận trong kỳ. 1 lead = 1 deal (không đếm theo khách).",
+              "formula": "Đếm deal có ngày nhận lead trong kỳ",
+              "note1": "Deal chưa có ngày nhận lead → tính theo ngày tạo deal.",
+              "note2": "Chỉ tính deal khớp bộ lọc đang chọn và bạn có quyền xem.",
+              "note3": "Đủ điều kiện / Thắng / Thua theo giai đoạn hiện tại của deal.",
+              "example": "Kỳ này: {leads} lead — {qualified} đủ điều kiện, {won} thắng, {lost} thua."
+            },
+            "win": {
+              "what": "Tỉ lệ lead thắng trên tổng lead nhận trong kỳ.",
+              "formula": "Tỉ lệ thắng = số lead thắng ÷ số lượng lead",
+              "note1": "Thắng = deal đang ở giai đoạn nhóm Thắng (mặc định: từ đã cọc trở đi).",
+              "note2": "Dòng phụ: tỉ lệ thắng = thắng ÷ (thắng + thua), chỉ tính lead đã có kết quả.",
+              "example": "{won} ÷ {leads} = {rate} · {won} ÷ ({won} + {lost}) = {closed}"
+            },
+            "open": {
+              "what": "Lãi gộp của các lead chưa chốt — phần lãi còn có thể mang về.",
+              "formula": "Cộng lãi gộp của lead ở giai đoạn Mới nhận hoặc Đủ điều kiện",
+              "note1": "Không gồm lead thắng (xem ô Lãi gộp đã chốt) và lead thua.",
+              "note2": "Lead chưa nhập lãi gộp → tính 0.",
+              "example": "{count} lead chưa chốt → {gp}. Tổng mọi lead = {total}."
+            },
+            "won": {
+              "what": "Lãi gộp của các lead đã thắng — phần lãi gần như chắc chắn.",
+              "formula": "Cộng lãi gộp của lead ở giai đoạn Thắng",
+              "note1": "Lead thua không tính ở cả hai ô lãi gộp.",
+              "example": "{count} lead thắng → {gp}."
+            }
+          },
+          "hienThua": "Hiện lead thua",
+          "huy": "Huỷ",
+          "khachChuaCoDeal": "{count} khách chưa có deal",
+          "khoangNgayKhongHopLe": "Khoảng ngày không hợp lệ (tối đa 2 năm, không quá hôm nay)",
+          "khongCoDeal": "Không có deal",
+          "khongTaiDuocDanhSach": "Không tải được danh sách deal",
+          "ky": "Kỳ",
+          "laiGopChuaChot": "Lãi gộp chưa chốt",
+          "laiGopChuaChotPhu": "{count} lead đang theo",
+          "laiGopDaChot": "Lãi gộp đã chốt",
+          "laiGopDaChotPhu": "{count} lead thắng",
+          "laiGopNhapTrenDeal": "Lãi gộp nhập trên deal",
+          "laiGopTheoGiaiDoan": "Lãi gộp theo giai đoạn",
+          "leadVaTyLe": "{leads} lead · tỉ lệ thắng {rate}",
+          "namNay": "Năm nay",
+          "namSo": "Năm {year}",
+          "ngungDung": "{name} (ngừng dùng)",
+          "nguoi": "Người",
+          "nguoiKhaiThac": "Người khai thác",
+          "nguon": "Nguồn",
+          "nguonLead": "Nguồn lead",
+          "nhanNgay": "nhận {date}",
+          "nhomKhac": "Khác",
+          "nhomNam": "Năm",
+          "nhomQuy": "Quý",
+          "nhomThang": "Tháng",
+          "quySo": "Quý {n}/{year}",
+          "thangSo": "Tháng {n}/{year}",
+          "soDealCaKy": "{count} deal · cả kỳ",
+          "soDealTrongCot": "{count} deal · {bucket}",
+          "soLeadTheoGiaiDoan": "Số lead theo giai đoạn",
+          "soLuongLead": "Số lượng Lead",
+          "soLuongLeadPhu": "{qualified} đủ điều kiện · {won} thắng · {lost} thua",
+          "taiCsv": "Tải CSV",
+          "tatCaLead": "Tất cả lead",
+          "thang": "Tháng",
+          "thuDoiKy": "Thử đổi kỳ hoặc bỏ bớt bộ lọc.",
+          "timNguoi": "Tìm người…",
+          "tongQuanKhachHang": "Tổng quan khách hàng",
+          "topNguoi": "Người mang lead về nhiều lãi nhất",
+          "topNguon": "Nguồn lead nhiều lãi nhất",
+          "tuan": "Tuần",
+          "tuyChon": "Tùy chọn…",
+          "tyLeThang": "Tỉ lệ thắng",
+          "tyLeThangPhu": "Trên lead đã có kết quả: {pct}",
+          "tyLeTrongCot": "Tỉ lệ đủ điều kiện {q} · tỉ lệ thắng {win}"
+        }
       }
     },
     "customSelect": {
@@ -3506,8 +3655,6 @@
         "tatCaDuAn": "Tất cả dự án",
         "chuaCoDuAnNao": "Chưa có dự án nào",
         "moiDuAnGomVai": "Mỗi dự án gom vài nhóm việc của một sự kiện hay chiến dịch (vd Chuẩn bị · Triển khai · Tổng kết) cùng các chỉ tiêu cần đạt vào một chỗ. Nhóm việc và công việc vẫn nằm ở danh sách Việc chưa xếp, Dòng thời gian, sprint và lịch như bình thường.",
-        "banChuaPhuTrachDu": "Bạn chưa phụ trách dự án nào.",
-        "xemTatCaDuAn": "Xem tất cả dự án",
         "timNguoi": "Tìm người…",
         "thamGia": "Tham gia",
         "sanPham": "Sản phẩm",
@@ -3518,10 +3665,16 @@
         "khongTaiDuocDanhSach": "Không tải được danh sách dự án",
         "khongMoDuocDanhSach": "Không mở được danh sách dự án",
         "projects": "Dự án ",
-        "cacSuKienChienDich": "Các sự kiện, chiến dịch của không gian — mỗi dự án gồm vài nhóm việc và chỉ tiêu cần đạt.",
+        "cacSuKienChienDich": "Mỗi dự án gồm nhóm việc và chỉ tiêu cần đạt.",
         "thuGonViec": "Thu gọn việc",
         "xemViecTatCaDu": "Xem việc tất cả dự án",
-        "khongCoDuAnKhop": "Không có dự án nào khớp bộ lọc."
+        "khongCoDuAnKhop": "Không có dự án nào khớp bộ lọc.",
+        "apMauQuyTrinh": "Áp mẫu quy trình",
+        "dangLamMoi": "Đang làm mới…",
+        "lamMoi": "Làm mới",
+        "taoMoi": "Tạo mới",
+        "taoDuAn": "Tạo dự án",
+        "chuaPhuTrachDangHienTatCa": "Bạn chưa phụ trách dự án nào — đang hiện tất cả"
       },
       "projectMemoryTab": {
         "boNhoCuaDuAn": "Bộ nhớ của dự án",
@@ -4601,6 +4754,24 @@
           "quayLai": "Quay lại",
           "dangDoi": "Đang đổi…"
         }
+      },
+      "reports": {
+        "reportsFrame": {
+          "tieuDe": {
+            "lead": "Tổng quan khách hàng",
+            "work": "Tổng quan công việc"
+          },
+          "moTa": {
+            "lead": "Lead và lãi gộp theo nguồn, người khai thác.",
+            "work": "Tiến độ sprint của không gian."
+          },
+          "tab": {
+            "lead": "Khai thác khách hàng",
+            "work": "Công việc"
+          },
+          "loaiBaoCao": "Loại báo cáo",
+          "dangTai": "Đang tải…"
+        }
       }
     },
     "screenState": {
@@ -5340,7 +5511,8 @@
         "manageTypes": "Quản lý loại"
       },
       "spaceTabNav": {
-        "dangChoQuyetDinh": "({value} đang chờ quyết định)"
+        "dangChoQuyetDinh": "({value} đang chờ quyết định)",
+        "cacTabCuaKhongGian": "Các tab của không gian"
       },
       "spaceTimeline": {
         "viec": "{value} {length} việc",
@@ -7108,7 +7280,8 @@
       "campaigns": "Chiến dịch",
       "pipeline": "Phễu bán hàng",
       "sheets": "Bảng tính",
-      "dashboard": "Bảng tổng quan"
+      "dashboard": "Bảng tổng quan",
+      "workload": "Khối lượng việc"
     },
     "priority": {
       "CRITICAL": "Khẩn cấp",
@@ -7194,6 +7367,12 @@
       "ONCE": "Một lần",
       "MONTHLY": "Theo tháng",
       "ACCEPTANCE_MILESTONE": "Theo mốc nghiệm thu"
+    },
+    "leadPhase": {
+      "LEAD": "Mới nhận",
+      "QUALIFIED": "Đủ điều kiện",
+      "WON": "Thắng",
+      "LOST": "Thua"
     }
   }
 }

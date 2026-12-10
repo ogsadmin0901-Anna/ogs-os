@@ -14,7 +14,9 @@ import { phaseOf, type LeadPhase } from "@/lib/crm/lead-phase";
 import {
   assembleLeadReport,
   isLeadPeriod,
+  isYmd,
   leadRange,
+  leadReportRange,
   NONE_KEY,
   OTHER_KEY,
   type LeadDealRow,
@@ -25,23 +27,28 @@ import {
 
 // Dashboard Khai thác khách hàng (Reports → Khai thác KH) — docs/specs/CRM-lead-dashboard.md 7.5.
 // Xem: thành viên space CRM (global ADMIN luôn được). Chỉ tính deal người xem thấy được (security level, không bypass ADMIN).
-// Sản phẩm = Product line của deal (WorkItem.productId), Gross Profit = số trên deal (WorkItem.profit). Bản arena còn lấy
+// Dịch vụ = Service Category của deal (WorkItem.serviceCategoryId — OGS-100), Gross Profit = số trên deal (WorkItem.profit). Bản arena còn lấy
 // GP từ đơn hàng / dòng sản phẩm dự kiến — phần đó đã bỏ cùng Bán hàng.
 
 const DEAL_TYPE = "Deal";
 const MAX_ROWS = 50_000;
 
 const idList = z.array(z.string().min(1).max(120)).max(100);
+const ymdOrNull = z.string().refine(isYmd, "Ngày không hợp lệ").nullable().default(null);
 const filtersSchema = z.object({
   year: z.number().int().min(2000).max(2100),
   period: z.string().refine(isLeadPeriod, "Kỳ không hợp lệ"),
+  /** Kỳ "Tùy chọn" (OGS-100). */
+  from: ymdOrNull,
+  to: ymdOrNull,
   granularity: z.enum(["week", "month"]),
-  productIds: idList,
+  /** Dịch vụ của deal (OGS-100 — thay Product line). */
+  serviceIds: idList.default([]),
   sourceIds: idList,
   leadByIds: idList,
 });
 
-/** Deal của space, trong kỳ (Ngày nhận lead; trống → ngày tạo), thoả lọc sản phẩm / nguồn / người, người xem thấy được. */
+/** Deal của space, trong kỳ (Ngày nhận lead; trống → ngày tạo), thoả lọc dịch vụ / nguồn / người, người xem thấy được. */
 function dealWhere(spaceId: string, viewerId: string, f: LeadReportFilters, from: Ymd, to: Ymd): Prisma.WorkItemWhereInput {
   const start = vnDateFromYMD(from);
   const end = vnDateFromYMD(to);
@@ -52,11 +59,11 @@ function dealWhere(spaceId: string, viewerId: string, f: LeadReportFilters, from
     { OR: [{ leadDate: { gte: start, lte: end } }, { leadDate: null, createdAt: { gte: createdFrom, lt: createdTo } }] },
   ];
   const named = (ids: string[]) => ids.filter((x) => x !== NONE_KEY);
-  const withNone = (ids: string[], field: "productId" | "leadSourceId" | "leadById"): Prisma.WorkItemWhereInput => {
+  const withNone = (ids: string[], field: "serviceCategoryId" | "leadSourceId" | "leadById"): Prisma.WorkItemWhereInput => {
     const inList: Prisma.WorkItemWhereInput = { [field]: { in: named(ids) } };
     return ids.includes(NONE_KEY) ? { OR: [{ [field]: null }, inList] } : inList;
   };
-  if (f.productIds.length) and.push(withNone(f.productIds, "productId"));
+  if (f.serviceIds.length) and.push(withNone(f.serviceIds, "serviceCategoryId"));
   if (f.sourceIds.length) and.push(withNone(f.sourceIds, "leadSourceId"));
   if (f.leadByIds.length) and.push(withNone(f.leadByIds, "leadById"));
   return { spaceId, workItemType: { name: DEAL_TYPE }, AND: and };
@@ -71,7 +78,7 @@ const DEAL_SELECT = {
   profit: true,
   leadSourceId: true,
   leadById: true,
-  productId: true,
+  serviceCategoryId: true,
   qualifiedAt: true,
   wonAt: true,
   lostAt: true,
@@ -105,7 +112,7 @@ function toRow(d: DealRecord): LeadDealRow {
     profit: d.profit,
     sourceId: d.leadSourceId,
     leadById: d.leadById,
-    productId: d.productId,
+    serviceId: d.serviceCategoryId,
     qualified: d.qualifiedAt != null || phase === "QUALIFIED" || phase === "WON",
     won: phase === "WON" || (d.wonAt != null && d.lostAt == null && phase !== "LOST"),
   };
@@ -131,15 +138,22 @@ async function addMissingPeople(people: Map<string, LeadEntity>, ids: (string | 
   users.forEach((u, i) => people.set(u.id, { id: u.id, name: `${u.name} (ngoài space)`, color: personColor(people.size + i) }));
 }
 
+/** Dịch vụ của space (ô lọc "Dịch vụ") — mục đã ngừng dùng vẫn có để lọc deal cũ. */
+export interface LeadServiceOption {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
 export async function getLeadReport(
   spaceId: string,
   filters: LeadReportFilters,
-): Promise<LeadReport & { years: number[] }> {
+): Promise<LeadReport & { years: number[]; customersWithoutDeal: number; services: LeadServiceOption[] }> {
   const access = await requireSales(spaceId);
   const f = parseInput(filtersSchema, filters) as LeadReportFilters;
   const today = vnToday();
-  const range = leadRange(f.year, f.period, today) ?? leadRange(Number(today.slice(0, 4)), "year", today)!;
-  const [items, entities, oldest] = await Promise.all([
+  const range = leadReportRange(f, today) ?? leadRange(Number(today.slice(0, 4)), "year", today)!;
+  const [items, entities, oldest, customersWithoutDeal, services] = await Promise.all([
     loadLeadRows(access, f, range.from, range.to),
     loadEntities(access.spaceId),
     db.workItem.findFirst({
@@ -147,6 +161,11 @@ export async function getLeadReport(
       select: { createdAt: true, leadDate: true },
       orderBy: { createdAt: "asc" },
     }),
+    // OGS-100: khách của space chưa có deal nào (người xem thấy được) — dòng nhắc dưới thẻ "Số lượng Lead" (1 lead = 1 deal).
+    db.crmCustomer.count({
+      where: { spaceId: access.spaceId, workItems: { none: { AND: [{ workItemType: { name: DEAL_TYPE } }, securityLevelWhere(access.userId)] } } },
+    }),
+    db.crmServiceCategory.findMany({ where: { spaceId: access.spaceId }, select: { id: true, name: true, active: true }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
   ]);
   await addMissingPeople(entities.people, items.map((x) => x.deal.leadById));
   const report = assembleLeadReport({
@@ -161,7 +180,7 @@ export async function getLeadReport(
   const thisYear = Number(today.slice(0, 4));
   const firstYear = Math.max(2000, Math.min(thisYear, oldest ? Number(vnYmd(oldest.leadDate ?? oldest.createdAt).slice(0, 4)) : thisYear, f.year));
   const years = Array.from({ length: thisYear - firstYear + 1 }, (_, i) => thisYear - i);
-  return { ...report, years };
+  return { ...report, years, customersWithoutDeal, services };
 }
 
 // ========== Danh sách deal của 1 đoạn cột (drawer) ==========
@@ -198,7 +217,7 @@ export async function getLeadSegmentDeals(
   const f = parseInput(filtersSchema, filters) as LeadReportFilters;
   const s = parseInput(segmentSchema, segment);
   const today = vnToday();
-  const range = leadRange(f.year, f.period, today);
+  const range = leadReportRange(f, today);
   if (!range) return [];
   const items = await loadLeadRows(access, f, range.from, range.to);
   const inBucket = s.bucket ? items.filter((x) => bucketOf(x.row.leadDate, range.from, f.granularity) === s.bucket) : items;

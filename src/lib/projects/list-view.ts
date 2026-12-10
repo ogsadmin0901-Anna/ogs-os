@@ -65,14 +65,25 @@ export function usesDefaultPic(params: { scope?: RawParam; pic?: RawParam; membe
   return firstOf(params.scope).trim() !== "all" && !hasRaw(params.pic) && !hasRaw(params.member);
 }
 
+/**
+ * Người được chọn sẵn ở ô PIC khi link không nói gì (OGS-100): CEO / Admin hệ thống → "" (mặc định Tất cả); người khác → chính mình
+ * ("Của tôi"). Admin của space KHÔNG được mặc định Tất cả.
+ */
+export function defaultPicId(currentUserId: string, allByDefault: boolean): string {
+  return allByDefault ? "" : currentUserId;
+}
+
+/**
+ * `defaultPic` = người chọn sẵn ở ô PIC (defaultPicId); "" = mặc định Tất cả (CEO / Admin hệ thống — OGS-100).
+ */
 export function parseProjectListQuery(
   params: { scope?: RawParam; pic?: RawParam; member?: RawParam; product?: RawParam; groupBy?: RawParam },
   allowed: { picIds: ReadonlySet<string>; memberIds: ReadonlySet<string>; productIds: ReadonlySet<string> },
-  currentUserId: string,
+  defaultPic: string,
 ): ProjectListQuery {
   return {
     // binh.lt 2026-11-28: bỏ nút "Của tôi" / "Tất cả" — mặc định ô PIC = chính mình; muốn xem tất cả thì bỏ chọn.
-    pic: usesDefaultPic(params) ? (currentUserId ? [currentUserId] : []) : parseIdList(params.pic, allowed.picIds),
+    pic: usesDefaultPic(params) ? (defaultPic ? [defaultPic] : []) : parseIdList(params.pic, allowed.picIds),
     // Ô Tham gia không có mục "Chưa có" (spec EXC-1891 G2) → bỏ "none".
     member: parseIdList(params.member, allowed.memberIds).filter((id) => id !== NONE_KEY),
     product: parseIdList(params.product, allowed.productIds),
@@ -91,10 +102,11 @@ export const hasProjectFilter = (q: Pick<ProjectListQuery, "pic" | "member" | "p
  * Chuỗi query cho URL (không có "?"); bỏ phần mặc định (ô PIC = người xem, không lọc khác, nhóm theo Sản phẩm). Bỏ chọn hết PIC và Tham gia
  * → ghi ?scope=all để tải lại / gửi link không tự chọn lại PIC.
  */
-export function projectListSearch(q: ProjectListQuery, currentUserId: string): string {
+export function projectListSearch(q: ProjectListQuery, defaultPic: string): string {
   const params = new URLSearchParams();
-  const picOmitted = q.member.length === 0 && isDefaultPic(q.pic, currentUserId);
-  if (q.pic.length === 0 && q.member.length === 0) params.set("scope", "all");
+  const picOmitted = q.member.length === 0 && isDefaultPic(q.pic, defaultPic);
+  // Mặc định đã là Tất cả (CEO / Admin hệ thống) → không cần ?scope=all.
+  if (q.pic.length === 0 && q.member.length === 0 && defaultPic) params.set("scope", "all");
   if (q.pic.length > 0 && !picOmitted) params.set("pic", q.pic.join(","));
   if (q.member.length > 0) params.set("member", q.member.join(","));
   if (q.product.length > 0) params.set("product", q.product.join(","));
@@ -176,7 +188,7 @@ export const PROJECT_LIST_KEYS = ["scope", "pic", "member", "product", "groupBy"
  */
 export function projectListCodec(
   allowed: { picIds: ReadonlySet<string>; memberIds: ReadonlySet<string>; productIds: ReadonlySet<string> },
-  currentUserId: string,
+  defaultPic: string,
 ): UrlCodec<ProjectListQuery> {
   return {
     keys: PROJECT_LIST_KEYS,
@@ -184,10 +196,29 @@ export function projectListCodec(
       parseProjectListQuery(
         { scope: p.getAll("scope"), pic: p.getAll("pic"), member: p.getAll("member"), product: p.getAll("product"), groupBy: p.getAll("groupBy") },
         allowed,
-        currentUserId,
+        defaultPic,
       ),
-    write: (q) => new URLSearchParams(projectListSearch(q, currentUserId)),
+    write: (q) => new URLSearchParams(projectListSearch(q, defaultPic)),
   };
+}
+
+/** Số bộ lọc đang bật (PIC, Tham gia, Sản phẩm) — số trên nút "Bộ lọc" (OGS-100). Nhóm theo không tính là lọc. */
+export function projectFilterCount(q: Pick<ProjectListQuery, "pic" | "member" | "product">): number {
+  return [q.pic, q.member, q.product].filter((ids) => ids.length > 0).length;
+}
+
+/**
+ * "Của tôi" mặc định mà rỗng (OGS-100): ô PIC đang ở mặc định (chỉ mình), không lọc khác, không dự án nào → hiện tất cả dự án kèm dòng
+ * nhắc thay vì trang trống. Trả bộ lọc dùng để hiện + cờ đang tự mở rộng.
+ */
+export function effectiveProjectQuery<T extends FilterableProject>(
+  projects: readonly T[],
+  q: ProjectListQuery,
+  defaultPic: string,
+): { query: ProjectListQuery; widened: boolean } {
+  const atDefault = !!defaultPic && isDefaultPic(q.pic, defaultPic) && q.member.length === 0 && q.product.length === 0;
+  if (atDefault && projects.length > 0 && filterProjects(projects, q).length === 0) return { query: { ...q, pic: [] }, widened: true };
+  return { query: q, widened: false };
 }
 
 /** Nhãn ngắn của danh sách dự án đã lọc cho breadcrumb (chỉ đọc URL): "Tất cả" / "Đã lọc"; null = mặc định (dự án của tôi). */

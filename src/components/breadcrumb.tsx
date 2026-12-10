@@ -18,6 +18,7 @@ import {
 } from "@/lib/nav-trail-model";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
+import { cn } from "@/lib/utils";
 
 // OGS-63: breadcrumb theo ĐƯỜNG ĐI THẬT trong phiên (src/lib/nav-trail-model.ts):
 //  - Cấp danh sách (Khách hàng, Projects) trỏ về đúng URL đã lọc lần cuối + nhãn ngắn ("Khách hàng · Có deal mở").
@@ -43,6 +44,21 @@ const ROUTE_LABELS = (t: Translate) => (new Map<string, string>(
     workItems: t("yeuCau"),
     backlog: t("viecChuaXep"),
     timeline: t("dongThoiGian"),
+    // Tab / trang con còn thiếu nhãn tiếng Việt (OGS-100 — không còn "Workload", "Search"… viết hoa từ URL).
+    workload: t("khoiLuongViec"),
+    discovery: t("khamPha"),
+    roadmap: t("loTrinh"),
+    search: t("timKiem"),
+    spec: t("dacTa"),
+    "customer-kanban": t("khachHang"),
+    "customer-import": t("nhapKhach"),
+    "service-categories": t("nhomDichVu"),
+    industries: t("nganhHang"),
+    partners: t("doiTac"),
+    "profile-statuses": t("trangThaiHoSo"),
+    roles: t("vaiTro"),
+    enterprise: t("doanhNghiep"),
+    menu: t("menu"),
     // Dự án trong space (docs/superpowers/specs/2026-11-05-space-projects-design.md)
     projects: t("duAn"),
     spaces: t("spaces"),
@@ -400,12 +416,18 @@ function defaultBackHref(crumbs: readonly Crumb[]): string | null {
   return null;
 }
 
-/** Cấp danh sách theo URL (Khách hàng, Projects) → URL đã lọc lần cuối trong phiên + nhãn ngắn. */
-function withRememberedLists(crumbs: readonly Crumb[], current: NavTrail): Crumb[] {
+/** Nhãn cấp danh sách theo ngôn ngữ (tên danh sách dịch theo mã; phần bộ lọc giữ như model trả). */
+function listLabel(t: Translate, list: { routeId: string; filter: string | null }): string {
+  const name = t(`danhSach.${list.routeId}`);
+  return list.filter ? `${name} · ${list.filter}` : name;
+}
+
+/** Cấp danh sách theo URL (Khách hàng, Dự án) → URL đã lọc lần cuối trong phiên + nhãn ngắn. */
+function withRememberedLists(t: Translate, crumbs: readonly Crumb[], current: NavTrail): Crumb[] {
   return crumbs.map((c) => {
     if (!("text" in c) || !c.href) return c;
     const list = rememberedList(current, c.path);
-    return list ? { path: c.path, href: list.href, text: list.label } : c;
+    return list ? { path: c.path, href: list.href, text: listLabel(t, list) } : c;
   });
 }
 
@@ -414,6 +436,7 @@ function withRememberedLists(crumbs: readonly Crumb[], current: NavTrail): Crumb
  * Danh sách đã lọc › trang này; (3) còn lại theo URL, cấp danh sách mang URL đã lọc. `context` undefined = đang hỏi máy chủ.
  */
 function trailCrumbs(
+  t: Translate,
   base: readonly Crumb[],
   pathname: string,
   current: NavTrail,
@@ -430,9 +453,9 @@ function trailCrumbs(
   }
   const origin = isRecordPage(base) ? originList(current, pathname) : null;
   if (origin && !base.some((c) => c.path === origin.path)) {
-    return [{ path: `__origin:${origin.path}`, href: origin.href, text: origin.label }, last];
+    return [{ path: `__origin:${origin.path}`, href: origin.href, text: listLabel(t, origin) }, last];
   }
-  return withRememberedLists(base, current);
+  return withRememberedLists(t, base, current);
 }
 
 export function Breadcrumb() {
@@ -459,7 +482,7 @@ export function Breadcrumb() {
   }, [contextKey]);
   const context = contextKey ? (contexts.has(contextKey) ? (contexts.get(contextKey) ?? null) : undefined) : null;
 
-  const crumbs = useMemo(() => trailCrumbs(base, pathname, current, context), [base, pathname, current, context]);
+  const crumbs = useMemo(() => trailCrumbs(t, base, pathname, current, context), [t, base, pathname, current, context]);
   const refs = useMemo(() => crumbs.flatMap((c) => ("ref" in c ? [c.ref] : [])), [crumbs]);
   const read = useEntityLabels(refs);
   useGoalRenameSync();
@@ -484,20 +507,24 @@ export function Breadcrumb() {
     else router.push(action.href);
   };
 
+  // Điện thoại (OGS-100): không hiện chuỗi breadcrumb (thanh trên đã có tên trang + tên space) — chỉ giữ nút Quay lại ở trang chi tiết.
   return (
-    <nav aria-label={t("breadcrumb")} className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#6B7A70]">
+    <nav
+      aria-label={t("breadcrumb")}
+      className={cn("mb-3 flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--os-muted)]", backHref ? "flex" : "hidden md:flex")}
+    >
       {backHref && (
         <button
           type="button"
           data-breadcrumb-back
           onClick={goBack}
-          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40"
+          className="inline-flex h-11 shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-600 md:h-7 md:px-2 md:text-[11px] transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40"
         >
           <ArrowLeft size={13} aria-hidden />
           {t("quayLai")}
         </button>
       )}
-      <ol className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+      <ol className="hidden min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 md:flex">
         {/* Gốc "OGS OS ›" (Mockup V3 — OGS-71) → Trang chủ (Việc của tôi). */}
         <li className="flex min-w-0 items-center">
           <CrumbItem href="/" label={appName} current={false} />

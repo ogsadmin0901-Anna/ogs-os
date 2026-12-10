@@ -41,6 +41,8 @@ import { projectChatMemberIds, projectChatName } from "@/lib/projects/project-ch
 import { assertCanEditProject, assertViewProjectRow, projectViewSelect, readableProjectWhere } from "@/lib/projects/project-access";
 import { isHumanUser } from "@/lib/projects/project-item-access";
 import { projectListPeople } from "@/lib/projects/list-view";
+import { can } from "@/lib/rbac/can";
+import { CEO_PERMISSION } from "@/lib/ceo/ceo-overview-model";
 import {
   canDeleteProjectAs,
   canEditProjectAs,
@@ -463,11 +465,14 @@ export async function listProjects(input: { spaceId: string }): Promise<ProjectL
   });
   const today = vnToday();
   projects.sort((a, b) => compareProjects(a, b, today));
-  const [assignees, serviceCategories] = await Promise.all([
+  const [assignees, serviceCategories, picAllByDefault] = await Promise.all([
     taskAssignees(session, members),
     access.canCreate ? serviceCategoryOptions(session) : Promise.resolve([]),
+    // OGS-100: CEO (quyền Xem Tổng quan CEO) + Admin hệ thống (bypass của can) → ô PIC mặc định "Tất cả". Chỉ đổi mặc định của bộ
+    // lọc, không đổi quyền xem dự án.
+    can(session.user.id, CEO_PERMISSION).catch(() => false),
   ]);
-  return { spaceId, currentUserId: session.user.id, projects, canCreate: access.canCreate, members, assignees, products, serviceCategories };
+  return { spaceId, currentUserId: session.user.id, projects, canCreate: access.canCreate, members, assignees, products, serviceCategories, picAllByDefault };
 }
 
 /** Trang 1 dự án: mục tiêu, các nhóm (Epic) kèm việc, lựa chọn cho các ô sửa. */

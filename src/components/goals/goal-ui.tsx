@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 
 // Primitive UI dùng chung cho Goal/KR (list, chi tiết, Home, timeline). Không state → dùng được ở cả server.
 
-/** Lozenge trạng thái kiểu Jira: "0.7 ON TRACK" / "PENDING". */
+/** Lozenge trạng thái kiểu Jira: "0.7 ĐÚNG TIẾN ĐỘ" / "CHƯA CẬP NHẬT" — nhãn theo ngôn ngữ (common.goalStatus, OGS-100). */
 export function GoalStatusLozenge({
   status,
   score,
@@ -20,11 +20,12 @@ export function GoalStatusLozenge({
   /** Chữ khi rê chuột; mặc định = gợi ý tiếng Việt của trạng thái. */
   title?: string;
 }) {
+  const tStatus = useTranslations("common.goalStatus");
   const meta = GOAL_STATUS_META[status];
   const scoreText = formatGoalScore(score);
   return (
     <span
-      title={title ?? meta.hint}
+      title={title ?? tStatus(`${status}.hint`)}
       className={cn(
         "inline-flex items-center gap-1 whitespace-nowrap rounded-[3px] px-1.5 py-px text-[11px] font-bold uppercase leading-4 tracking-[0.03em]",
         meta.lozenge,
@@ -32,7 +33,7 @@ export function GoalStatusLozenge({
       )}
     >
       {scoreText && <span className="tabular-nums">{scoreText}</span>}
-      {meta.label}
+      {tStatus(`${status}.label`)}
     </span>
   );
 }

@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowLeft, Home, Keyboard, Search } from "lucide-react";
+import { ArrowLeft, ChevronDown, Home, Keyboard, Search } from "lucide-react";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { QuickCreateButton } from "@/components/quick-create/quick-create-button";
 import { GlobalSearch } from "@/components/os/global-search";
@@ -12,7 +12,8 @@ import { OPEN_SEARCH_EVENT, OPEN_SHORTCUTS_EVENT, fireShellEvent } from "@/compo
 import { useBranding } from "@/components/branding/branding-provider";
 import { OsTooltip } from "@/components/ui/os-tooltip";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
-import { bannerFor } from "@/lib/app-shell/app-nav-model";
+import { bannerFor, spaceIdOfPath } from "@/lib/app-shell/app-nav-model";
+import { SpaceChip, spaceSwitchFor } from "@/components/os/route-banner";
 import type { AppShellProps } from "@/components/sidebar";
 import type { QuickCreateMenu } from "@/lib/quick-create/quick-create-menu-model";
 import { useTranslations } from "next-intl";
@@ -75,13 +76,49 @@ function MobileTitleLive({ shell }: { shell: AppShellProps }) {
   return <MobileTitle shell={shell} search={search} />;
 }
 
-/** Tiêu đề trang trên thanh trên điện thoại ("Khách hàng & CRM", "Thông báo"…). */
+/**
+ * Tiêu đề trang trên thanh trên điện thoại ("Khách hàng & CRM", "Thông báo"…). Trang trong 1 space (OGS-100): dòng dưới là tên space
+ * (thay cho banner + tiêu đề tên space đã bỏ); người có ≥ 2 space cùng loại bấm cả khối để đổi space.
+ */
 function MobileTitle({ shell, search }: { shell: AppShellProps; search: string }) {
   const pathname = usePathname();
   const { appName } = useBranding();
   const tNav = useTranslations("common.nav");
-  const { title } = bannerFor(pathname, search, shell.spaces, appName, tNav);
-  return <p className="min-w-0 flex-1 truncate text-[17px] font-bold text-[var(--os-ink)] md:hidden">{title}</p>;
+  const { title, key } = bannerFor(pathname, search, shell.spaces, appName, tNav);
+  const sw = spaceSwitchFor(pathname, key, shell.spaces);
+  const spaceId = spaceIdOfPath(pathname);
+  const rawName = sw?.current.name ?? (spaceId ? shell.spaces.find((s) => s.id === spaceId)?.name : undefined);
+  // Tên space trùng tiêu đề trang → không lặp lại.
+  const spaceName = rawName && rawName.trim().toLowerCase() !== title.trim().toLowerCase() ? rawName : undefined;
+  const heading = <span className="block truncate text-[17px] font-bold leading-tight text-[var(--os-ink)]">{title}</span>;
+  if (!spaceName) return <p className="min-w-0 flex-1 md:hidden">{heading}</p>;
+  const sub = (chevron: boolean) => (
+    <span data-mobile-space-name className="mt-0.5 flex min-w-0 items-center gap-1 text-[12px] font-medium leading-tight text-[var(--os-muted-strong)]">
+      <span className="truncate">{spaceName}</span>
+      {chevron && <ChevronDown size={13} className="shrink-0" aria-hidden />}
+    </span>
+  );
+  if (sw && sw.choices.length >= 2) {
+    return (
+      <SpaceChip
+        {...sw}
+        className="min-w-0 flex-1 md:hidden"
+        triggerClassName="flex min-h-11 w-full min-w-0 flex-col items-start justify-center rounded-md text-left"
+        trigger={
+          <>
+            {heading}
+            {sub(true)}
+          </>
+        }
+      />
+    );
+  }
+  return (
+    <p className="flex min-w-0 flex-1 flex-col md:hidden">
+      {heading}
+      {sub(false)}
+    </p>
+  );
 }
 
 /** Ô tìm full màn (điện thoại): gợi ý hiện ngay dưới ô; ← / Esc đóng. */

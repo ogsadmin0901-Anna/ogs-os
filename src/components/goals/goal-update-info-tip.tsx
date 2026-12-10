@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { Info } from "lucide-react";
 import type { GoalStatus } from "@prisma/client";
@@ -16,6 +17,7 @@ const SCORE_BANDS: { range: string; status: GoalStatus }[] = [
 ];
 
 export function GoalUpdateInfoTip() {
+  const tStatus = useTranslations("common.goalStatus");
   const [open, setOpen] = useState(false);
   const tipId = useId();
 
@@ -50,7 +52,7 @@ export function GoalUpdateInfoTip() {
         {SCORE_BANDS.map((band) => (
           <span key={band.status} className="flex items-center gap-1.5">
             <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", GOAL_STATUS_META[band.status].dot)} />
-            <span className="tabular-nums">{band.range}</span> {GOAL_STATUS_META[band.status].label}
+            <span className="tabular-nums">{band.range}</span> {tStatus(`${band.status}.label`)}
           </span>
         ))}
         <span className="mt-1 block">

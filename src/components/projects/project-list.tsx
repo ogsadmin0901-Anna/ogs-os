@@ -3,7 +3,7 @@
 import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useLinkRowNav } from "@/components/os/use-row-cursor";
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderKanban, LayoutList, Lock, Package, Target } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardList, FolderKanban, LayoutList, Lock, Package, Plus, RefreshCw, Target } from "lucide-react";
 import { GoalStatusLozenge } from "@/components/goals/goal-ui";
 import { GOAL_STATUS_META } from "@/lib/goal-status";
 import { checkInDateLabel } from "@/lib/projects/check-in";
@@ -13,12 +13,14 @@ import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
 import { EMPTY_VALUE, formatAmount, formatCompact, formatCompactAmount, formatNumber, formatPct, formatRange } from "@/lib/projects/format";
 import { compareProjects, groupProjectsByProduct, progressPct, targetPct } from "@/lib/projects/model";
 import {
+  defaultPicId,
+  effectiveProjectQuery,
   filterProjects,
   groupProjectsByOwner,
   hasProjectFilter,
-  isDefaultPic,
   NONE_KEY,
   PROJECT_GROUP_BYS,
+  projectFilterCount,
   projectListCodec,
   type ProjectGroupBy,
   type ProjectListQuery,
@@ -26,16 +28,18 @@ import {
 import type { ProjectListData, ProjectPerson, ProjectProductRef, ProjectSummary, ProjectTarget } from "@/lib/projects/types";
 import { vnToday, type Ymd } from "@/lib/calendar-time";
 import { cn } from "@/lib/utils";
-import { RefreshButton, ScreenEmpty, ScreenError, ScreenNoResults, StaleDataNotice } from "@/components/screen-state";
+import { ScreenEmpty, ScreenError, ScreenNoResults, StaleDataNotice } from "@/components/screen-state";
+import { FilterButton, FilterPanel } from "@/components/os/filter-panel";
+import { OverflowMenu, type OverflowMenuItem } from "@/components/os/overflow-menu";
 import { listProjects } from "@/actions/projects";
 import { useSeededSync } from "@/hooks/use-session-sync";
 import { useUrlState } from "@/hooks/use-url-state";
 import { ProjectsNotice } from "./projects-notice";
 import { PlanStatusChip } from "./plan-status-chip";
-import { CreateProjectButton } from "./project-create-dialog";
-import { ApplyTemplateButton } from "./apply-template-dialog";
+import { CreateProjectButton, CreateProjectDialog } from "./project-create-dialog";
+import { ApplyTemplateDialog } from "./apply-template-dialog";
 import { TargetStatusBadge } from "./project-status";
-import { CARD, FOCUS, GHOST_BUTTON, PersonAvatar, ProgressBar, projectHref } from "./project-ui";
+import { CARD, FOCUS, PersonAvatar, ProgressBar, projectHref } from "./project-ui";
 import { ProjectRowTasks, TasksReloadContext } from "./project-row-tasks";
 import { ProjectCodeTag, ProjectCustomerText, ProjectNextMilestone, ProjectTaskCounts, ProjectTaskProgress } from "./project-prj-facts";
 import { TaskPanelProvider } from "./tasks/task-panel";
@@ -468,22 +472,6 @@ function EmptyState({ data }: { data: ProjectListData }) {
   );
 }
 
-/** Ô PIC đang ở mặc định (chính mình) mà không có dự án nào: mình chưa phụ trách dự án nào trong space. */
-function MineEmpty({ onShowAll }: { onShowAll: () => void }) {
-  const tr = useTranslations("components.projects.projectList");
-  return (
-    <ScreenEmpty
-      icon={<FolderKanban size={20} />}
-      title={tr("banChuaPhuTrachDu")}
-      action={
-        <button type="button" data-project-show-all onClick={onShowAll} className={cn(GHOST_BUTTON, "text-blue-700")}>
-          {tr("xemTatCaDuAn")}
-        </button>
-      }
-    />
-  );
-}
-
 /**
  * Lựa chọn của các bộ lọc: chỉ người / sản phẩm đang có trong dự án người xem thấy (dự án Riêng tư không được xem đã bị server bỏ nên
  * không lộ người của nó), A→Z, "Chưa có…" cuối. PIC: người phụ trách (đã rời space vẫn lọc được). Tham gia: người tham gia đã lưu — tên lấy
@@ -525,17 +513,15 @@ interface ProjectListToolbarProps {
   participants: readonly ProjectPerson[];
   products: readonly ProjectProductRef[];
   onChange: (next: ProjectListQuery) => void;
-  /** Đang có lọc (PIC / Tham gia / Sản phẩm) → hiện "Xoá lọc". */
-  filtered: boolean;
-  onClear: () => void;
 }
 
-function ProjectListToolbar({ query, owners, participants, products, onChange, filtered, onClear }: ProjectListToolbarProps) {
+/** Các ô lọc trong ngăn "Bộ lọc" (OGS-100): PIC · Tham gia · Sản phẩm · Nhóm theo. "Xóa lọc" nằm ở chân ngăn (FilterPanel). */
+function ProjectListFilters({ query, owners, participants, products, onChange }: ProjectListToolbarProps) {
   const tlProjectGroupBy = useTranslations("common.projectGroupBy");
   const tr = useTranslations("components.projects.projectList");
   const groupLabelId = useId();
   return (
-    <div data-project-toolbar className="flex flex-wrap items-center gap-2">
+    <>
       <MultiSelectFilter
         label="PIC"
         searchPlaceholder={tr("timNguoi")}
@@ -557,7 +543,6 @@ function ProjectListToolbar({ query, owners, participants, products, onChange, f
         onChange={(product) => onChange({ ...query, product })}
         options={[...products.map((p) => ({ value: p.id, label: p.name })), { value: NONE_KEY, label: tr("chuaCoSanPham") }]}
       />
-      <span className="mx-0.5 hidden h-5 w-px bg-slate-200 sm:block" aria-hidden />
       <span className="inline-flex items-center gap-1.5">
         <span id={groupLabelId} className="text-[13px] font-medium text-slate-600">
           {tr("nhomTheo")}
@@ -572,17 +557,7 @@ function ProjectListToolbar({ query, owners, participants, products, onChange, f
           />
         </span>
       </span>
-      {filtered && (
-        <button
-          type="button"
-          data-project-filter-clear
-          onClick={onClear}
-          className="h-8 rounded-md px-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50"
-        >
-          {tr("xoaLoc")}
-        </button>
-      )}
-    </div>
+    </>
   );
 }
 
@@ -592,10 +567,10 @@ function ProjectListToolbar({ query, owners, participants, products, onChange, f
  */
 function useListQuery(
   allowed: { picIds: ReadonlySet<string>; memberIds: ReadonlySet<string>; productIds: ReadonlySet<string> },
-  currentUserId: string,
+  defaultPic: string,
 ) {
   const { picIds, memberIds, productIds } = allowed;
-  const codec = useMemo(() => projectListCodec({ picIds, memberIds, productIds }, currentUserId), [picIds, memberIds, productIds, currentUserId]);
+  const codec = useMemo(() => projectListCodec({ picIds, memberIds, productIds }, defaultPic), [picIds, memberIds, productIds, defaultPic]);
   return useUrlState<ProjectListQuery>(codec);
 }
 
@@ -625,14 +600,34 @@ export function ProjectList({ data: seed }: { data: ProjectListData }) {
 function ProjectListView({ data, sync }: { data: ProjectListData; sync: ListSync }) {
   const tr = useTranslations("components.projects.projectList");
   const [openAll, setOpenAll] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [dialog, setDialog] = useState<"create" | "template" | null>(null);
+  const filterPanelId = useId();
   const [version, setVersion] = useState(0);
   const reloadTasks = useCallback(() => setVersion((v) => v + 1), []);
   const options = useFilterOptions(data.projects, data.members, data.currentUserId);
-  const [query, setQuery] = useListQuery(options, data.currentUserId);
+  // OGS-100: CEO / Admin hệ thống mặc định "Tất cả"; người khác mặc định "Của tôi" (ô PIC chọn sẵn chính mình).
+  const defaultPic = defaultPicId(data.currentUserId, !!data.picAllByDefault);
+  const [query, setQuery] = useListQuery(options, defaultPic);
   // ↑ ↓ chuyển giữa các dự án (máy tính — OGS-74), Enter mở dự án.
   const listRef = useRef<HTMLDivElement>(null);
   useLinkRowNav(listRef);
   const staleNotice = sync.staleAt !== null && <StaleDataNotice updatedAt={sync.staleAt} onRetry={sync.refresh} retrying={sync.refreshing} />;
+  const dialogs = (
+    <>
+      {dialog === "create" && (
+        <CreateProjectDialog
+          spaceId={data.spaceId}
+          currentUserId={data.currentUserId}
+          members={data.members}
+          products={data.products}
+          serviceCategories={data.serviceCategories}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === "template" && <ApplyTemplateDialog currentSpaceId={data.spaceId} onClose={() => setDialog(null)} />}
+    </>
+  );
   if (data.projects.length === 0) {
     return (
       <div className="space-y-3">
@@ -642,58 +637,91 @@ function ProjectListView({ data, sync }: { data: ProjectListData; sync: ListSync
     );
   }
   const today = vnToday();
-  const shown = filterProjects(data.projects, query);
-  const filtered = hasProjectFilter(query);
-  // Chỉ lọc PIC = mình (mặc định) mà trống → câu riêng thay cho "Không có dự án khớp bộ lọc".
-  const mineEmpty =
-    shown.length === 0 && isDefaultPic(query.pic, data.currentUserId) && query.member.length === 0 && query.product.length === 0;
+  // "Của tôi" mặc định mà rỗng → hiện tất cả kèm dòng nhắc (OGS-100), không còn trang trống.
+  const { query: shownQuery, widened } = effectiveProjectQuery(data.projects, query, defaultPic);
+  const shown = filterProjects(data.projects, shownQuery);
+  const filtered = hasProjectFilter(shownQuery);
+  const filterCount = projectFilterCount(shownQuery);
   const OpenAllIcon = openAll ? ChevronsDownUp : ChevronsUpDown;
   const clearFilters = () => {
-    setQuery({ ...query, pic: [], member: [], product: [] });
+    setQuery({ ...shownQuery, pic: [], member: [], product: [] });
   };
+  const moreItems = (withTemplate: boolean): OverflowMenuItem[] => [
+    { key: "template", label: tr("apMauQuyTrinh"), icon: <ClipboardList size={15} />, onSelect: () => setDialog("template"), hidden: !withTemplate },
+    { key: "tasks", label: openAll ? tr("thuGonViec") : tr("xemViecTatCaDu"), icon: <OpenAllIcon size={15} />, onSelect: () => setOpenAll((v) => !v) },
+    { key: "refresh", label: sync.refreshing ? tr("dangLamMoi") : tr("lamMoi"), icon: <RefreshCw size={15} />, onSelect: sync.refresh, disabled: sync.refreshing },
+  ];
   return (
     <TaskPanelProvider onClose={reloadTasks}>
       <TasksReloadContext.Provider value={version}>
         <TaskEditedContext.Provider value={reloadTasks}>
-          <div ref={listRef} data-project-list className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <div ref={listRef} data-project-list className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="text-[16px] font-semibold text-slate-900">
+                <h2 className="truncate text-[16px] font-semibold text-[var(--os-ink)]">
                   {tr("projects")}
                   <span className="font-normal tabular-nums text-slate-500">
                     · {filtered ? `${shown.length}/${data.projects.length}` : data.projects.length}
                   </span>
                 </h2>
-                <p className="mt-0.5 text-[13px] text-slate-600">{tr("cacSuKienChienDich")}</p>
+                <p className="mt-0.5 hidden truncate text-[13px] text-slate-600 md:block">{tr("cacSuKienChienDich")}</p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <RefreshButton onRefresh={sync.refresh} refreshing={sync.refreshing} />
-                <button type="button" data-project-tasks-all aria-pressed={openAll} onClick={() => setOpenAll((v) => !v)} className={GHOST_BUTTON}>
-                  <OpenAllIcon size={14} aria-hidden />
-                  {openAll ? tr("thuGonViec") : tr("xemViecTatCaDu")}
-                </button>
-                <ApplyTemplateButton currentSpaceId={data.spaceId} />
-                {data.canCreate && <CreateProjectButton spaceId={data.spaceId} currentUserId={data.currentUserId} members={data.members} products={data.products} serviceCategories={data.serviceCategories} />}
+              <div className="flex shrink-0 items-center gap-2">
+                <FilterButton open={filterOpen} count={filterCount} onToggle={() => setFilterOpen((v) => !v)} controls={filterPanelId} />
+                {/* Máy tính: 1 nút chính "Tạo dự án" + "⋯". Điện thoại: 1 nút "+" (Tạo dự án / Áp mẫu quy trình) + "⋯". */}
+                {data.canCreate && (
+                  <CreateProjectButton
+                    spaceId={data.spaceId}
+                    currentUserId={data.currentUserId}
+                    members={data.members}
+                    products={data.products}
+                    serviceCategories={data.serviceCategories}
+                    primary
+                    className="hidden md:inline-flex"
+                  />
+                )}
+                <span className="md:hidden">
+                  <OverflowMenu
+                    label={tr("taoMoi")}
+                    trigger={<Plus size={20} aria-hidden />}
+                    triggerVariant="primary"
+                    triggerClassName="!w-11 !px-0"
+                    items={[
+                      { key: "create", label: tr("taoDuAn"), icon: <Plus size={15} />, onSelect: () => setDialog("create"), hidden: !data.canCreate },
+                      { key: "template", label: tr("apMauQuyTrinh"), icon: <ClipboardList size={15} />, onSelect: () => setDialog("template") },
+                    ]}
+                  />
+                </span>
+                <span className="hidden md:inline-flex">
+                  <OverflowMenu items={moreItems(true)} />
+                </span>
+                <span className="md:hidden">
+                  <OverflowMenu items={moreItems(false)} />
+                </span>
               </div>
             </div>
-            <ProjectListToolbar
-              query={query}
-              owners={options.owners}
-              participants={options.participants}
-              products={options.products}
-              onChange={setQuery}
-              filtered={filtered}
-              onClear={clearFilters}
-            />
+            <FilterPanel id={filterPanelId} open={filterOpen} count={filterCount} onClose={() => setFilterOpen(false)} onClear={clearFilters}>
+              <ProjectListFilters
+                query={shownQuery}
+                owners={options.owners}
+                participants={options.participants}
+                products={options.products}
+                onChange={setQuery}
+              />
+            </FilterPanel>
+            {widened && (
+              <p data-project-mine-empty role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
+                {tr("chuaPhuTrachDangHienTatCa")}
+              </p>
+            )}
             {staleNotice}
-            {mineEmpty ? (
-              <MineEmpty onShowAll={() => setQuery({ ...query, pic: [] })} />
-            ) : shown.length === 0 ? (
+            {shown.length === 0 ? (
               <ScreenNoResults hint={tr("khongCoDuAnKhop")} onClear={clearFilters} />
             ) : (
-              <ProjectGroups projects={shown} groupBy={query.groupBy} people={data.assignees} openAll={openAll} today={today} />
+              <ProjectGroups projects={shown} groupBy={shownQuery.groupBy} people={data.assignees} openAll={openAll} today={today} />
             )}
           </div>
+          {dialogs}
         </TaskEditedContext.Provider>
       </TasksReloadContext.Provider>
     </TaskPanelProvider>

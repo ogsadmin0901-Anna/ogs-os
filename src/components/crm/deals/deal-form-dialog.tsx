@@ -103,14 +103,22 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
   const showError = (key: keyof typeof errors) => (submitted && errors[key] ? <span className="text-red-600">{errors[key]}</span> : null);
 
   // Service Category / Nguồn: mục đang dùng + mục deal đang có (đã ngừng dùng vẫn giữ được).
-  const categoryOptions = [
-    { value: "", label: t("chuaChon") },
-    ...data.serviceCategories.filter((c) => c.active || c.id === deal?.serviceCategory?.id).map((c) => ({ value: c.id, label: c.active ? c.name : t("ngungDung", { name: c.name }) })),
-  ];
-  const sourceOptions = [
-    { value: "", label: t("chuaChon") },
-    ...data.leadSources.filter((s) => s.active || s.id === deal?.leadSourceId).map((s) => ({ value: s.id, label: s.active ? s.name : t("ngungDung", { name: s.name }) })),
-  ];
+  const categoryItems = data.serviceCategories
+    .filter((c) => c.active || c.id === deal?.serviceCategory?.id)
+    .map((c) => ({ value: c.id, label: c.active ? c.name : t("ngungDung", { name: c.name }) }));
+  const sourceItems = data.leadSources
+    .filter((s) => s.active || s.id === deal?.leadSourceId)
+    .map((s) => ({ value: s.id, label: s.active ? s.name : t("ngungDung", { name: s.name }) }));
+  // OGS-100: danh sách rỗng → ô không hiện "— Chưa chọn —" trơn mà gợi ý thêm trong Cài đặt (kèm link tới đúng trang Cài đặt).
+  const emptyLabel = t("chuaCoLuaChon");
+  const categoryOptions = [{ value: "", label: categoryItems.length ? t("chuaChon") : emptyLabel }, ...categoryItems];
+  const sourceOptions = [{ value: "", label: sourceItems.length ? t("chuaChon") : emptyLabel }, ...sourceItems];
+  const settingsHint = (items: readonly unknown[], suffix: string) =>
+    items.length === 0 ? (
+      <Link href={`/spaces/${spaceId}/settings/${suffix}`} className="font-medium text-[var(--os-primary)] underline">
+        {t("themTrongCaiDat")}
+      </Link>
+    ) : null;
 
   async function submit() {
     setSubmitted(true);
@@ -165,7 +173,7 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
     <GoalModal
       open
       width="max-w-3xl"
-      title={deal ? `Deal ${deal.code ?? deal.key ?? ""}`.trim() : t("themDeal")}
+      title={deal ? t("coHoiMa", { code: deal.code ?? deal.key ?? "" }).trim() : t("themDeal")}
       subtitle={t("khachHang", { customerName })}
       onClose={onClose}
       footer={
@@ -208,7 +216,7 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
             <input id={f("title")} autoFocus value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} className={MODAL_INPUT} placeholder={t("vDGoiVanHanhGian")} aria-invalid={submitted && !!errors.title} />
           </ModalField>
         </div>
-        <ModalField label={t("serviceCategory")} labelId={f("cat")}>
+        <ModalField label={t("serviceCategory")} labelId={f("cat")} hint={settingsHint(categoryItems, "service-categories")}>
           <CustomSelect value={serviceCategoryId} onChange={setServiceCategoryId} options={categoryOptions} aria-labelledby={f("cat")} emptyText={t("khongCoDichVuPhuHop")} alwaysSearchable />
         </ModalField>
         <ModalField label={t("kenh")} labelId={f("channel")}>
@@ -219,7 +227,7 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
             aria-labelledby={f("channel")}
           />
         </ModalField>
-        <ModalField label={t("dealSource")} labelId={f("source")}>
+        <ModalField label={t("dealSource")} labelId={f("source")} hint={settingsHint(sourceItems, "lead-sources")}>
           <CustomSelect value={leadSourceId} onChange={setLeadSourceId} options={sourceOptions} aria-labelledby={f("source")} emptyText={t("khongCo")} />
         </ModalField>
         <ModalField label={t("nguoiPhuTrach")} labelId={f("owner")}>
@@ -230,8 +238,17 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
             aria-labelledby={f("owner")}
           />
         </ModalField>
-        <ModalField label={t("pipelineStage")} labelId={f("stage")} hint={<>{t("dealStatusTuTinh")} <DealStatusBadge status={status} /></>}>
-          <CustomSelect value={stageId} onChange={setStageId} options={data.stages.map((s) => ({ value: s.id, label: s.name }))} aria-labelledby={f("stage")} />
+        <ModalField
+          label={t("pipelineStage")}
+          labelId={f("stage")}
+          hint={settingsHint(data.stages, "pipeline-stages") ?? <>{t("dealStatusTuTinh")} <DealStatusBadge status={status} /></>}
+        >
+          <CustomSelect
+            value={stageId}
+            onChange={setStageId}
+            options={data.stages.length ? data.stages.map((s) => ({ value: s.id, label: s.name })) : [{ value: "", label: emptyLabel }]}
+            aria-labelledby={f("stage")}
+          />
         </ModalField>
         <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-2">
           <ModalField label={t("giaTriDuKien")} htmlFor={f("value")} hint={t("khongTinhVaoDoanhThu")}>

@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 function Block({ className }: { className?: string }) {
   return <div className={cn("animate-pulse rounded-md bg-slate-100 motion-reduce:animate-none", className)} />;
@@ -6,8 +7,9 @@ function Block({ className }: { className?: string }) {
 
 /** Khung chờ dashboard Khai thác KH: bộ lọc + 5 thẻ số + 4 biểu đồ. */
 export function LeadReportSkeleton() {
+  const t = useTranslations("components.crm.leadReport.skeleton");
   return (
-    <div className="space-y-4" aria-busy aria-label="Đang tải dashboard khai thác khách hàng">
+    <div className="space-y-4" aria-busy aria-label={t("dangTai")}>
       <Block className="h-9 w-full max-w-[720px]" />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {Array.from({ length: 5 }, (_, i) => (

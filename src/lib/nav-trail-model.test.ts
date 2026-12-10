@@ -38,6 +38,8 @@ test("AC2 — danh sách đã lọc → mở bản ghi: cấp danh sách trỏ v
   assert.deepEqual(rememberedList(trail, "/spaces/s1/customers"), {
     href: "/spaces/s1/customers?f=open&sort=touch",
     label: "Khách hàng · Có deal mở",
+    routeId: "crm-customers",
+    filter: "Có deal mở",
   });
   // Đổi lọc = thay URL, không thêm bước lịch sử.
   assert.equal(trail.stack.length, 2);
@@ -48,6 +50,8 @@ test("AC1 — Việc của tôi (đã lọc) → task: task nhớ danh sách đ�
   assert.deepEqual(originList(trail, "/spaces/s2/work-items/w1"), {
     href: "/calendar?view=tasks&group=space",
     label: "Việc của tôi · Theo space",
+    routeId: "my-work",
+    filter: "Theo space",
     path: "/calendar",
   });
   assert.deepEqual(backAction(trail, "/spaces/s2"), { kind: "back" });
@@ -60,7 +64,13 @@ test("AC1 — Việc của tôi (đã lọc) → task: task nhớ danh sách đ�
 test("OGS-36 AC5 — danh sách CEO trang 2 có lọc Team → task: breadcrumb về đúng kỳ, bộ lọc, trang 2", () => {
   const list = "/ceo/list?from=2026-12-01&to=2026-12-31&team=t1&card=overdue&page=2";
   const trail = walk("/ceo?from=2026-12-01&to=2026-12-31&team=t1", "/ceo/list?from=2026-12-01&to=2026-12-31&team=t1&card=overdue", list, "/spaces/s2/work-items/w1");
-  assert.deepEqual(originList(trail, "/spaces/s2/work-items/w1"), { href: list, label: "Tổng quan CEO · Task quá hạn", path: "/ceo/list" });
+  assert.deepEqual(originList(trail, "/spaces/s2/work-items/w1"), {
+    href: list,
+    label: "Tổng quan CEO · Task quá hạn",
+    routeId: "ceo-list",
+    filter: "Task quá hạn",
+    path: "/ceo/list",
+  });
   assert.equal(listUrl(matchListRoute(list)!, `${list}&x=1`), list, "bỏ tham số lạ");
   assert.equal(matchListRoute("/ceo"), null);
 });

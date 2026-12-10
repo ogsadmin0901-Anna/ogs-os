@@ -30,7 +30,7 @@ export const LIST_ROUTES: readonly ListRoute[] = [
   },
   {
     id: "projects",
-    label: "Projects",
+    label: "Dự án",
     match: (pathname) => /^\/spaces\/[^/]+\/projects\/?$/.test(pathname),
     filterLabel: projectListFilterLabel,
     keys: PROJECT_LIST_KEYS,
@@ -142,17 +142,29 @@ export function backAction(trail: NavTrail, fallback: string): { kind: "back" } 
 }
 
 /** Cấp danh sách cho 1 đường dẫn trên breadcrumb: URL đã lọc gần nhất + nhãn; null = không phải danh sách / chưa ghé trong phiên. */
-export function rememberedList(trail: NavTrail, path: string): { href: string; label: string } | null {
+/** Cấp danh sách đã nhớ: URL + nhãn tiếng Việt + mã danh sách và phần bộ lọc riêng (breadcrumb dịch tên danh sách theo mã — OGS-100). */
+export interface RememberedList {
+  href: string;
+  label: string;
+  routeId: string;
+  filter: string | null;
+}
+
+function remembered(route: ListRoute, url: string): RememberedList {
+  return { href: url, label: listCrumbLabel(route, url), routeId: route.id, filter: route.filterLabel(parseUrl(url).params) };
+}
+
+export function rememberedList(trail: NavTrail, path: string): RememberedList | null {
   const url = trail.lists[path];
   const route = url ? matchListRoute(url) : null;
-  return url && route ? { href: url, label: listCrumbLabel(route, url) } : null;
+  return url && route ? remembered(route, url) : null;
 }
 
 /** Danh sách đã mở trang `path` (đi từ danh sách vào) — dùng khi danh sách không phải cấp cha theo URL (vd Việc của tôi → task). */
-export function originList(trail: NavTrail, path: string): { href: string; label: string; path: string } | null {
+export function originList(trail: NavTrail, path: string): (RememberedList & { path: string }) | null {
   const url = trail.origins[path];
   const route = url ? matchListRoute(url) : null;
-  return url && route ? { href: url, label: listCrumbLabel(route, url), path: pathOf(url) } : null;
+  return url && route ? { ...remembered(route, url), path: pathOf(url) } : null;
 }
 
 // ── Bối cảnh "từ khách" (Khách → Dự án → Task) ────────────────────────────────────────────────────────────────

@@ -243,3 +243,14 @@ test("Market Update: 8 nhóm cố định, mới nhất lên đầu, nhóm rỗn
   assert.deepEqual(groups.map((g) => g.key), ["SHOPEE", "TIKTOK", "MACRO"]);
   assert.deepEqual(groups[0].rows.map((r) => r.id), ["3", "2"]);
 });
+
+test("OGS-100 — filledColumns: cột mà mọi dòng đều trống thì ẩn", async () => {
+  const { filledColumns } = await import("@/lib/company-hub/hub-model");
+  const rows = [
+    { source: "Báo A", impact: null, followUp: "  ", effectiveDate: null },
+    { source: null, impact: null, followUp: null, effectiveDate: "2026-12-01" },
+  ];
+  const cols = filledColumns(rows, ["source", "impact", "followUp", "effectiveDate"] as const);
+  assert.deepEqual([...cols].sort(), ["effectiveDate", "source"]);
+  assert.equal(filledColumns([] as typeof rows, ["source"] as const).size, 0);
+});

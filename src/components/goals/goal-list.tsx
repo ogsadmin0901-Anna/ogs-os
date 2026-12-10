@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { CustomSelect } from "@/components/custom-select";
@@ -7,7 +8,7 @@ import { personOption } from "@/components/ui/person-option";
 import { GoalCreateDialog } from "@/components/goals/goal-create-dialog";
 import { KrDialog } from "@/components/goals/kr-dialog";
 import { EmptyState, GoalRow, PlusIcon, type GoalRef, type RowActions } from "@/components/goals/goal-list-rows";
-import { GOAL_STATUSES, GOAL_STATUS_META } from "@/lib/goal-status";
+import { GOAL_STATUSES } from "@/lib/goal-status";
 import {
   ALL,
   EMPTY_FILTERS,
@@ -92,6 +93,7 @@ export function GoalList({
   openCreateBusiness = false,
 }: GoalListProps) {
   const baseline = useMemo<GoalTreeFilters>(() => ({ ...EMPTY_FILTERS, ...defaultFilters }), [defaultFilters]);
+  const tStatus = useTranslations("common.goalStatus");
   const [filters, setFilters] = useState<GoalTreeFilters>(() => ({ ...baseline, ...initialFilters }));
   // Theo dõi goal ĐANG THU GỌN (mặc định mở hết) → goal con / KR mới thêm hiện ra ngay.
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
@@ -197,7 +199,11 @@ export function GoalList({
           options={[
             { value: ALL, label: "Tất cả" },
             { value: OPEN, label: "Đang theo dõi (chưa xong/huỷ)" },
-            ...GOAL_STATUSES.map((s) => ({ value: s, label: `${GOAL_STATUS_META[s].label} — ${GOAL_STATUS_META[s].hint}` })),
+            ...GOAL_STATUSES.map((s) => {
+              const label = tStatus(`${s}.label`);
+              const hint = tStatus(`${s}.hint`);
+              return { value: s, label: label === hint ? label : `${label} — ${hint}` };
+            }),
           ]}
         />
         {productOptions.length > 0 && (

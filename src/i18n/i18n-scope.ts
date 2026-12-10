@@ -1,6 +1,7 @@
 // Phạm vi giao diện đã dịch VI / EN (OGS-73 đợt 1 — các màn V1: Việc của tôi, 01, 02, 03, 06, Cài đặt, panel chi tiết việc,
 // chuông, đăng nhập, sidebar, thanh trên; thêm 04 Commerce, 05 Báo cáo & Tài chính, 07 Data Hub, 08 Company Hub sau đợt phát hành
 // 10/12). hardcoded-scan.test.ts quét các file này: không được còn chữ hiển thị viết cứng.
+// OGS-100 thêm: Bảng tổng quan khách hàng (src/components/crm/lead-report + reports-frame).
 // Đợt 2 mở rộng ra toàn bộ giao diện. Thêm file / thư mục mới thuộc các màn trên vào đây.
 
 /** Thư mục quét cả cây (mọi file .ts / .tsx trừ test). */
@@ -30,6 +31,7 @@ export const I18N_SCOPE_DIRS: readonly string[] = [
   "src/components/corp-memory",
   "src/components/crm/customer-sheet",
   "src/components/crm/deals",
+  "src/components/crm/lead-report",
   "src/components/data-hub",
   "src/components/discussion",
   "src/components/feedback",
@@ -157,6 +159,7 @@ export const I18N_SCOPE_FILES: readonly string[] = [
   "src/components/projects/use-unlink-epic-dialog.tsx",
   "src/components/projects/work-item-project-fields.tsx",
   "src/components/rich-text-editor.tsx",
+  "src/components/sales/reports/reports-frame.tsx",
   "src/components/roadmap/roadmap-panel-host.tsx",
   "src/components/screen-state.tsx",
   "src/components/side-panel.tsx",

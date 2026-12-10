@@ -18,10 +18,25 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.crm.deals.dealFormDialog.batBuocKhiDealO",
 ]);
 
+/**
+ * Từ được giữ trong 1 nhóm khoá (tiền tố) — OGS-100: Bảng tổng quan khách hàng giữ thuật ngữ CRM "lead" / "deal" như spec ("Số lượng
+ * Lead", "Nguồn lead", "N khách chưa có deal", "1 lead = 1 deal"); chữ tiếng Anh khác trong nhóm này vẫn bị bắt.
+ */
+const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[] }[] = [
+  { prefix: "components.crm.leadReport.", words: ["lead", "leads", "deal", "deals"] },
+  { prefix: "components.sales.reports.reportsFrame.", words: ["lead"] },
+];
+
+function allowedWord(key: string, word: string): boolean {
+  return ALLOWED_WORDS_BY_PREFIX.some((a) => key.startsWith(a.prefix) && a.words.includes(word.toLowerCase()));
+}
+
 test("vi.json: không còn chữ tiếng Anh ngoài thương hiệu / mã / danh mục chuẩn", () => {
   const vi = JSON.parse(readFileSync(join(root, "messages", "vi.json"), "utf8")) as MessageTree;
   const found = findEnglishInVi(vi)
     .filter((f) => !ALLOWED_KEYS.has(f.key))
+    .map((f) => ({ ...f, words: f.words.filter((w) => !allowedWord(f.key, w)) }))
+    .filter((f) => f.words.length > 0)
     .map((f) => `${f.key}: ${f.words.join(", ")} — "${f.value.slice(0, 80)}"`);
   assert.deepEqual(found.slice(0, 30), [], `${found.length} câu VI còn chữ tiếng Anh — dịch sang tiếng Việt hoặc thêm vào VI_KEEP_PHRASES nếu là thương hiệu / danh mục chuẩn`);
 });

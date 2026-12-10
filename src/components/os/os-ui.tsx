@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Clock } from "lucide-react";
 import { ScreenEmpty } from "@/components/screen-state";
+import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { DataTable, type DataColumn } from "@/components/os/data-table";
@@ -39,12 +40,15 @@ export const OS_ACTION_CLASS =
 
 // ---------- Banner ----------
 
-/** Banner tiêu đề trang: nền xanh đậm, dòng nhỏ "OGS OS / …", tiêu đề lớn, góc phải có thể có chip. */
+/**
+ * Banner tiêu đề trang: nền xanh đậm, dòng nhỏ "OGS OS / …", tiêu đề lớn (không kèm số mục — OGS-88 / OGS-100), góc phải có thể có
+ * chip. Chỉ hiện từ 768px: điện thoại đã có tiêu đề trên thanh trên (OGS-100 — không lặp tiêu đề).
+ */
 export function PageBanner({ eyebrow, title, right, className }: { eyebrow: string; title: string; right?: ReactNode; className?: string }) {
   return (
     <section
       data-os-banner
-      className={cn("mb-4 flex min-h-[72px] items-center justify-between gap-3 rounded-[10px] bg-[#1E3A2B] px-4 py-3 md:px-5", className)}
+      className={cn("mb-4 hidden min-h-[72px] items-center justify-between gap-3 rounded-[10px] bg-[var(--os-dark)] px-4 py-3 md:flex md:px-5", className)}
     >
       <div className="min-w-0">
         <p className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-white/60">{eyebrow}</p>
@@ -79,8 +83,8 @@ export interface OsTab {
 /** Thanh tab dưới banner: nền trắng bo 8px, cao 40px; tab đang chọn chữ đậm xanh, gạch chân 2px xanh logo. Cuộn ngang trong thanh khi hẹp. */
 export function OsTabs({ tabs, active, className, ariaLabel = "Tab" }: { tabs: readonly OsTab[]; active: string; className?: string; ariaLabel?: string }) {
   return (
-    <nav aria-label={ariaLabel} className={cn("mb-4 overflow-x-auto rounded-lg bg-white px-2 scrollbar-thin", className)}>
-      <ul className="flex h-10 min-w-max items-stretch gap-1">
+    <ScrollTabsNav ariaLabel={ariaLabel} activeKey={active} className={cn("mb-4 rounded-lg bg-white px-2", className)}>
+      <ul className="flex h-11 min-w-max items-stretch gap-1 md:h-10">
         {tabs.map((t) => {
           const on = t.key === active;
           return (
@@ -104,7 +108,7 @@ export function OsTabs({ tabs, active, className, ariaLabel = "Tab" }: { tabs: r
           );
         })}
       </ul>
-    </nav>
+    </ScrollTabsNav>
   );
 }
 

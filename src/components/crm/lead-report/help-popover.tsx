@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Dấu "?" giải thích cách tính một ô số — dùng chung cho dashboard Khai thác KH và báo cáo bán hàng.
 
@@ -18,6 +19,7 @@ export interface TileHelp {
 
 /** Dấu "?" — rê chuột / bấm / focus để mở ô giải thích cách tính (Esc hoặc bấm ra ngoài để đóng). */
 export function HelpPopover({ label, help, align = "left" }: { label: string; help: TileHelp; align?: "left" | "right" }) {
+  const t = useTranslations("components.crm.leadReport.helpPopover");
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
@@ -34,15 +36,15 @@ export function HelpPopover({ label, help, align = "left" }: { label: string; he
     <span ref={ref} className="relative inline-flex" onMouseEnter={() => setOpen(true)} onMouseLeave={() => !pinned && setOpen(false)}>
       <button
         type="button"
-        aria-label={`Cách tính ${label}`}
+        aria-label={t("cachTinh", { label })}
         aria-expanded={open}
         aria-describedby={open ? id : undefined}
         onClick={() => { setPinned((p) => !p); setOpen(true); }}
         onFocus={() => setOpen(true)}
         onBlur={() => !pinned && setOpen(false)}
         className={cn(
-          "inline-flex h-4 w-4 items-center justify-center rounded-full border text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
-          open ? "border-blue-400 bg-blue-50 text-blue-700" : "border-slate-300 text-slate-400 hover:border-slate-400 hover:text-slate-600",
+          "relative inline-flex h-5 w-5 items-center justify-center rounded-full border text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--os-accent)]/40 max-md:before:absolute max-md:before:-inset-3 max-md:before:content-['']",
+          open ? "border-[var(--os-primary)] bg-[var(--os-soft)] text-[var(--os-primary)]" : "border-slate-300 text-slate-500 hover:border-slate-400 hover:text-slate-700",
         )}
       >
         ?

@@ -3,10 +3,13 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { History } from "lucide-react";
+import { Check, ExternalLink, History, Pencil, Trash2 } from "lucide-react";
+import { OverflowMenu } from "@/components/os/overflow-menu";
+import { ClampText } from "@/components/ui/clamp-text";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SectionCard, StatusChip, type StatusTone } from "@/components/os/os-ui";
 import {
+  approveHubMarketUpdate,
   deleteHubCompanyInfo,
   deleteHubMarketUpdate,
   deleteHubTemplate,
@@ -18,16 +21,17 @@ import {
   TEMPLATE_STATUSES,
   groupByKey,
   groupMarketUpdates,
+  filledColumns,
   groupTrainingByRole,
   hubDetailHref,
   hubTabHref,
+  safeHref,
   onboardingPack,
   primaryLinkUrl,
   type HubTab,
 } from "@/lib/company-hub/hub-model";
 import type { HubFormOptions, InfoRow, MarketRow, TemplateRow, TrainingRow } from "@/lib/company-hub/hub-store";
 import { CompanyInfoForm, MarketUpdateForm, TemplateForm, TrainingForm } from "@/components/company-hub/hub-forms";
-import { ApproveButton } from "@/components/company-hub/hub-detail";
 import {
   AddButton,
   BTN_DANGER,
@@ -320,6 +324,49 @@ export function TrainingTab({ rows, q, canManage, canViewCore, options }: TabPro
 
 // ---------- Market Update ----------
 
+/** Chữ dài trong ô (OGS-100): máy tính 1 dòng cắt "…", rê chuột thấy đủ; thẻ điện thoại 2 dòng + "Xem thêm". */
+function LongText({ value, empty }: { value: string | null; empty: string }) {
+  if (!value?.trim()) return <>{empty}</>;
+  return (
+    <>
+      <span title={value} className="hidden truncate md:block">
+        {value}
+      </span>
+      <span className="block md:hidden">
+        <ClampText text={value} lines={2} />
+      </span>
+    </>
+  );
+}
+
+/** Menu "⋯" của 1 bản tin (OGS-100): Duyệt · Mở nguồn · Sửa · Xoá — thay 4 nút trên dòng. Bấm dòng vẫn mở trang chi tiết (OGS-99). */
+function MarketRowMenu({ row, canManage, onEdit, onDelete }: { row: MarketRow; canManage: boolean; onEdit: () => void; onDelete: () => void }) {
+  const { t } = useHubT();
+  const { run, busy } = useHubAction();
+  const href = safeHref(primaryLinkUrl(row.links));
+  return (
+    <OverflowMenu
+      label={t("common.actionsFor", { name: row.topic })}
+      items={[
+        {
+          key: "approve",
+          label: busy ? t("market.approving") : t("market.approve"),
+          icon: <Check size={15} />,
+          disabled: busy,
+          hidden: !canManage || row.status !== "PENDING",
+          onSelect: () => void run(() => approveHubMarketUpdate(row.id), () => ({ text: t("market.approvedToast") })),
+        },
+        { key: "open", label: t("common.openSource"), icon: <ExternalLink size={15} />, href: href ?? undefined, external: true, hidden: !href },
+        { key: "edit", label: t("common.edit"), icon: <Pencil size={15} />, onSelect: onEdit, hidden: !canManage },
+        { key: "delete", label: t("common.delete"), icon: <Trash2 size={15} />, onSelect: onDelete, danger: true, hidden: !canManage },
+      ]}
+    />
+  );
+}
+
+/** Cột tuỳ chọn của Market Update: ẩn khi mọi bản tin đang hiện đều trống. */
+const MARKET_OPTIONAL = ["source", "effectiveDate", "impact", "followUp"] as const;
+
 export function MarketTab({ rows, q, canManage, canViewCore }: Omit<TabProps<MarketRow>, "options">) {
   const { t, date } = useHubT();
   const clear = useClearSearch("market");
@@ -330,13 +377,15 @@ export function MarketTab({ rows, q, canManage, canViewCore }: Omit<TabProps<Mar
   const groups = groupMarketUpdates(rows);
   const detailHref = (r: MarketRow) => hubDetailHref("market", r.id);
   const pending = rows.filter((r) => r.status === "PENDING").length;
-  const multiline = (v: string | null) => (v ? <span className="whitespace-pre-line">{v}</span> : t("common.empty"));
+  const filled = filledColumns(rows, MARKET_OPTIONAL);
+  const empty = t("common.empty");
   const columns: HubColumn<MarketRow>[] = [
     { key: "topic", header: t("market.topic"), mobile: "title", cell: (r) => <NameCell name={r.topic} level={r.sharingLevel} url={primaryLinkUrl(r.links)} href={detailHref(r)} /> },
     {
       key: "status",
       header: t("market.status"),
       mobile: "status",
+      className: "whitespace-nowrap",
       cell: (r) => (
         <span title={r.approvedBy ? t("market.approvedBy", { name: r.approvedBy, date: date(r.approvedAt) }) : undefined}>
           <StatusChip label={t(`marketStatus.${r.status}`)} tone={r.status === "APPROVED" ? "green" : "yellow"} />
@@ -344,10 +393,14 @@ export function MarketTab({ rows, q, canManage, canViewCore }: Omit<TabProps<Mar
       ),
     },
     { key: "issue", header: t("market.issueDate"), cell: (r) => date(r.issueDate), className: "whitespace-nowrap" },
-    { key: "source", header: t("market.source"), cell: (r) => r.source ?? t("common.empty") },
-    { key: "effective", header: t("market.effectiveDate"), cell: (r) => date(r.effectiveDate), className: "whitespace-nowrap" },
-    { key: "impact", header: t("market.impact"), cell: (r) => multiline(r.impact), className: "max-w-[240px]" },
-    { key: "follow", header: t("market.followUp"), cell: (r) => multiline(r.followUp), className: "max-w-[240px]" },
+    ...(filled.has("source") ? [{ key: "source", header: t("market.source"), cell: (r: MarketRow) => <LongText value={r.source} empty={empty} />, className: "max-w-[200px]" }] : []),
+    ...(filled.has("effectiveDate")
+      ? [{ key: "effective", header: t("market.effectiveDate"), cell: (r: MarketRow) => date(r.effectiveDate), className: "whitespace-nowrap" }]
+      : []),
+    ...(filled.has("impact") ? [{ key: "impact", header: t("market.impact"), cell: (r: MarketRow) => <LongText value={r.impact} empty={empty} />, className: "max-w-[240px]" }] : []),
+    ...(filled.has("followUp")
+      ? [{ key: "follow", header: t("market.followUp"), cell: (r: MarketRow) => <LongText value={r.followUp} empty={empty} />, className: "max-w-[240px]" }]
+      : []),
   ];
   return (
     <>
@@ -362,17 +415,14 @@ export function MarketTab({ rows, q, canManage, canViewCore }: Omit<TabProps<Mar
             <HubNoResults onClear={clear} />
           ) : (
             groups.map((g) => (
-              <SectionCard key={g.key} title={t(`marketCategory.${g.key}`)} subtitle={t("common.rows", { shown: g.rows.length, total: g.rows.length })}>
+              <SectionCard key={g.key} title={t(`marketCategory.${g.key}`)} subtitle={t("market.count", { count: g.rows.length })}>
                 <HubList
                   columns={columns}
                   rows={g.rows}
                   rowKey={(r) => r.id}
                   onRowClick={(r) => router.push(detailHref(r))}
-                  actions={(r) => (
-                    <RowActions onEdit={canManage ? () => setEditing({ row: r }) : undefined} onDelete={canManage ? () => setDeleting(r) : undefined}>
-                      {canManage && r.status === "PENDING" && <ApproveButton id={r.id} />}
-                      <OpenSourceButton links={r.links} primary />
-                    </RowActions>
+                  rowMenu={(r) => (
+                    <MarketRowMenu row={r} canManage={canManage} onEdit={() => setEditing({ row: r })} onDelete={() => setDeleting(r)} />
                   )}
                 />
               </SectionCard>

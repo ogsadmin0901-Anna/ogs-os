@@ -51,6 +51,7 @@
       "back": "← Company Hub",
       "actions": "Actions",
       "updatedBy": "Updated by",
+      "actionsFor": "Actions for “{name}”",
       "openSource": "Open source",
       "content": "Content",
       "contentPlaceholder": "Write the content…",
@@ -193,6 +194,7 @@
       "approvedToast": "Update approved",
       "approvedBy": "Approved: {name} · {date}",
       "pendingCount": "{count} pending approval",
+      "count": "{count} updates",
       "pendingNote": "New updates are Pending — only managers see them (including attachments) until approved.",
       "approvedByLabel": "Approved by"
     },

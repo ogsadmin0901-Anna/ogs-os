@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ChartColumn, Download, Table2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-import { getLeadSegmentDeals, type LeadDealItem } from "@/actions/crm-lead-report";
+import { getLeadSegmentDeals, type LeadDealItem, type LeadServiceOption } from "@/actions/crm-lead-report";
 import type { LeadOptions } from "@/actions/crm-leads";
-import { CustomSelect } from "@/components/custom-select";
+import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
 import { MultiSelectFilter } from "@/components/filters/multi-select-filter";
+import { FilterButton, FilterPanel } from "@/components/os/filter-panel";
+import { OverflowMenu } from "@/components/os/overflow-menu";
 import { SidePanel } from "@/components/side-panel";
 import { SectionCard, TableScroll, TD, TD_RIGHT, TH, TH_RIGHT, THEAD_ROW, TBODY_ROW } from "@/components/sales/reports/report-ui";
 import { downloadCsv, toCsv } from "@/components/sales/reports/report-csv";
@@ -17,26 +19,52 @@ import { useReportsNav } from "@/components/sales/reports/reports-frame";
 import { ReportEmpty, SeriesKeyMark } from "@/components/sales/reports/report-ui";
 import { actionErrorMessage } from "@/lib/action-error";
 import { vnToday } from "@/lib/calendar-time";
-import { LEAD_PHASE_COLOR, LEAD_PHASE_LABEL, LEAD_PHASE_STACK, type LeadPhase } from "@/lib/crm/lead-phase";
-import { LEAD_MONTHS, LEAD_QUARTERS, leadRange, NONE_KEY, type LeadReport, type LeadReportFilters, type LeadTopBlock } from "@/lib/crm/lead-report";
+import { LEAD_PHASE_COLOR, LEAD_PHASE_STACK, type LeadPhase } from "@/lib/crm/lead-phase";
+import {
+  activeLeadFilterCount,
+  customLeadRange,
+  LEAD_MONTHS,
+  LEAD_QUARTERS,
+  leadRange,
+  leadReportRange,
+  NONE_KEY,
+  OTHER_KEY,
+  type LeadReport,
+  type LeadReportFilters,
+  type LeadTopBlock,
+} from "@/lib/crm/lead-report";
 import { formatVnd } from "@/lib/sales/money";
 import type { ReportPerson } from "@/components/sales/reports/reports-frame";
+import type { Translate } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
 import { HelpPopover, type TileHelp } from "@/components/crm/lead-report/help-popover";
 import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
+import { useTranslations } from "next-intl";
 
-// Dashboard Khai thác khách hàng (Lead) — docs/specs/CRM-lead-dashboard.md 7.5. Câu hỏi: khai thác khách từ các kênh
-// và người mang lead về đang thế nào. Tuần / Tháng đổi TOÀN BỘ dữ liệu bên dưới; bộ lọc trên URL (l*).
+// Bảng tổng quan khách hàng (dashboard Lead) — docs/specs/CRM-lead-dashboard.md 7.5; OGS-100 làm gọn: 1 ô "Kỳ" (Năm / Quý / Tháng /
+// Tùy chọn) + 1 nút "Bộ lọc" (ngăn: Dịch vụ, Nguồn lead, Người khai thác, chia cột theo Tuần / Tháng) + menu "⋯" (Tải CSV). Thẻ số có
+// câu phụ tiếng Việt ngắn, cách tính trong nút "?". Thẻ "Số lượng Lead": 1 lead = 1 deal, kèm dòng "N khách chưa có deal". Bộ lọc
+// trên URL (l*).
 
 const LeadStackedChart = dynamic(() => import("@/components/crm/lead-report/lead-stacked-chart").then((m) => m.LeadStackedChart), {
   ssr: false,
   loading: () => <div className="h-full animate-pulse rounded-md bg-slate-50 motion-reduce:animate-none" />,
 });
 
-type Report = LeadReport & { years: number[] };
+type Report = LeadReport & { years: number[]; customersWithoutDeal: number; services: LeadServiceOption[] };
 type Segment = { bucket: string; kind: "phase" | "source" | "person"; key: string; title: string; part?: "won" | "open" | "all" };
 
 const listParam = (ids: string[]) => (ids.length ? ids.join(",") : null);
+
+/** Nhãn của nhóm gộp trong Top nguồn / người ("Chưa gán", "Khác") theo ngôn ngữ. */
+function localizeBlock(block: LeadTopBlock, t: Translate): LeadTopBlock {
+  const label = (key: string, fallback: string) => (key === NONE_KEY ? t("chuaGan") : key === OTHER_KEY ? t("khac") : fallback);
+  return {
+    series: block.series.map((s) => ({ ...s, label: label(s.key, s.label) })),
+    points: block.points,
+    ranking: block.ranking.map((r) => ({ ...r, label: label(r.key, r.label) })),
+  };
+}
 
 export function LeadReportView({
   spaceId,
@@ -51,6 +79,8 @@ export function LeadReportView({
   options: LeadOptions;
   members: ReportPerson[];
 }) {
+  const t = useTranslations("components.crm.leadReport.view");
+  const tPhase = useTranslations("common.leadPhase");
   const { navigate, spaceName } = useReportsNav();
   const [showLost, setShowLost] = useState(true);
   const [segment, setSegment] = useState<Segment | null>(null);
@@ -58,8 +88,11 @@ export function LeadReportView({
   const title = (bucket: string) => formatBucketTitle(bucket, report.granularity, range);
   const labelOf = useMemo(() => new Map(report.buckets.map((b) => [b.bucket, b.label])), [report.buckets]);
   const stageName = useMemo(() => new Map(report.stages.map((s) => [s.id, s.name])), [report.stages]);
+  const sources = useMemo(() => localizeBlock(report.sources, t), [report.sources, t]);
+  const people = useMemo(() => localizeBlock(report.people, t), [report.people, t]);
+  const phaseLabel = (p: LeadPhase) => tPhase(p);
 
-  const phaseSeries = LEAD_PHASE_STACK.filter((p) => showLost || p !== "LOST").map((p) => ({ key: p, label: LEAD_PHASE_LABEL[p], color: LEAD_PHASE_COLOR[p] }));
+  const phaseSeries = LEAD_PHASE_STACK.filter((p) => showLost || p !== "LOST").map((p) => ({ key: p, label: phaseLabel(p), color: LEAD_PHASE_COLOR[p] }));
   const countData = report.buckets.map((b) => ({ bucket: b.bucket, label: b.label, values: b.counts }));
   const gpData = report.buckets.map((b) => ({ bucket: b.bucket, label: b.label, values: b.gp }));
   const bucketOf = (bucket: string) => report.buckets.find((b) => b.bucket === bucket);
@@ -69,90 +102,101 @@ export function LeadReportView({
     const stages = Object.entries(b.stages).sort((x, y) => y[1] - x[1]);
     return (
       <>
-        <p>Q-lead rate {formatPct(b.qLeadRate)} · Win rate {formatPct(b.winRate)}</p>
-        {stages.length > 0 && <p className="mt-0.5">{stages.map(([id, n]) => `${id === NONE_KEY ? "Chưa có stage" : stageName.get(id) ?? "?"}: ${n}`).join(" · ")}</p>}
+        <p>{t("tyLeTrongCot", { q: formatPct(b.qLeadRate), win: formatPct(b.winRate) })}</p>
+        {stages.length > 0 && <p className="mt-0.5">{stages.map(([id, n]) => `${id === NONE_KEY ? t("chuaCoGiaiDoan") : stageName.get(id) ?? "?"}: ${n}`).join(" · ")}</p>}
       </>
     );
   };
   const empty = report.summary.leads === 0;
+  const pct1 = (v: number | null) => (v == null ? null : Math.round(v * 10) / 10);
 
   function exportCsv() {
     const rows: (string | number | null)[][] = [
-      ["Dashboard Khai thác khách hàng", spaceName],
-      ["Kỳ", formatPeriod(report.from, report.to), "Theo", report.granularity === "week" ? "Tuần" : "Tháng"],
+      [t("csv.tieuDe"), spaceName],
+      [t("csv.ky"), formatPeriod(report.from, report.to), t("csv.chiaTheo"), report.granularity === "week" ? t("tuan") : t("thang")],
       [],
-      ["Kỳ", ...LEAD_PHASE_STACK.map((p) => `Số lead ${LEAD_PHASE_LABEL[p]}`), ...LEAD_PHASE_STACK.map((p) => `GP ${LEAD_PHASE_LABEL[p]}`), "Q-lead rate %", "Win rate %"],
-      ...report.buckets.map((b) => [
-        title(b.bucket),
-        ...LEAD_PHASE_STACK.map((p) => b.counts[p]),
-        ...LEAD_PHASE_STACK.map((p) => b.gp[p]),
-        b.qLeadRate == null ? null : Math.round(b.qLeadRate * 10) / 10,
-        b.winRate == null ? null : Math.round(b.winRate * 10) / 10,
-      ]),
+      [
+        t("csv.ky"),
+        ...LEAD_PHASE_STACK.map((p) => t("csv.soLeadPhase", { phase: phaseLabel(p) })),
+        ...LEAD_PHASE_STACK.map((p) => t("csv.laiGopPhase", { phase: phaseLabel(p) })),
+        t("csv.tyLeDuDieuKien"),
+        t("csv.tyLeThang"),
+      ],
+      ...report.buckets.map((b) => [title(b.bucket), ...LEAD_PHASE_STACK.map((p) => b.counts[p]), ...LEAD_PHASE_STACK.map((p) => b.gp[p]), pct1(b.qLeadRate), pct1(b.winRate)]),
       [],
-      ["Nguồn lead", "Số lead", "GP chưa chốt", "GP đã chốt (Won)", "Win rate %"],
-      ...report.sources.ranking.map((r) => [r.label, r.leads, r.gpOpen, r.gpWon, r.winRate == null ? null : Math.round(r.winRate * 10) / 10]),
+      [t("nguonLead"), t("csv.soLead"), t("laiGopChuaChot"), t("laiGopDaChot"), t("csv.tyLeThang")],
+      ...sources.ranking.map((r) => [r.label, r.leads, r.gpOpen, r.gpWon, pct1(r.winRate)]),
       [],
-      ["Người mang lead về", "Số lead", "GP chưa chốt", "GP đã chốt (Won)", "Win rate %"],
-      ...report.people.ranking.map((r) => [r.label, r.leads, r.gpOpen, r.gpWon, r.winRate == null ? null : Math.round(r.winRate * 10) / 10]),
+      [t("nguoiKhaiThac"), t("csv.soLead"), t("laiGopChuaChot"), t("laiGopDaChot"), t("csv.tyLeThang")],
+      ...people.ranking.map((r) => [r.label, r.leads, r.gpOpen, r.gpWon, pct1(r.winRate)]),
     ];
-    downloadCsv(`khai-thac-kh_${report.from}_${report.to}.csv`, toCsv(rows));
+    downloadCsv(`tong-quan-khach-hang_${report.from}_${report.to}.csv`, toCsv(rows));
   }
+
+  const segmentTitle = (label: string, part: "won" | "open" | "all") =>
+    t("doanCaKy", { label, part: part === "won" ? t("laiGopDaChot") : part === "open" ? t("laiGopChuaChot") : t("tatCaLead") });
 
   return (
     <div className="space-y-4" data-testid="lead-report">
-      <LeadFilterBar filters={filters} years={report.years} options={options} members={members} navigate={navigate} onCsv={exportCsv} canCsv={!empty} />
+      <LeadFilterBar
+        filters={filters}
+        years={report.years}
+        report={report}
+        options={options}
+        services={report.services}
+        members={members}
+        navigate={navigate}
+        onCsv={exportCsv}
+        canCsv={!empty}
+      />
 
       {(report.warnings.noWonStage || report.warnings.noLostStage) && (
         <p className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
           <TriangleAlert size={14} className="mt-px shrink-0" aria-hidden />
           <span>
-            Chưa đánh dấu stage {[report.warnings.noWonStage && "Won", report.warnings.noLostStage && "Lost"].filter(Boolean).join(" / ")} — vào{" "}
-            <Link href={`/spaces/${spaceId}/settings/pipeline-stages`} className="font-semibold underline">Settings → Pipeline stages</Link> để Win rate tính đúng.
+            {report.warnings.noWonStage && report.warnings.noLostStage ? t("chuaDanhDauCaHai") : report.warnings.noWonStage ? t("chuaDanhDauThang") : t("chuaDanhDauThua")}{" "}
+            <Link href={`/spaces/${spaceId}/settings/pipeline-stages`} className="font-semibold underline">
+              {t("moCaiDatGiaiDoan")}
+            </Link>
           </span>
         </p>
       )}
 
-      <p className="text-[12px] text-slate-500">
-        Kỳ <b className="font-semibold text-slate-700">{formatPeriod(report.from, report.to)}</b> · lead xếp theo Ngày nhận lead · phase theo stage hiện tại
-      </p>
-
       <SummaryTiles report={report} />
 
       {empty ? (
-        <SectionCard title="Khai thác khách hàng">
-          <ReportEmpty title="Chưa có lead trong kỳ này" hint="Thử đổi thời gian hoặc bỏ bớt bộ lọc." />
+        <SectionCard title={t("tongQuanKhachHang")}>
+          <ReportEmpty title={t("chuaCoLeadTrongKy")} hint={t("thuDoiKy")} />
         </SectionCard>
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
           <TopCard
-            heading="Top nguồn lead theo Gross Profit"
-            entityLabel="Nguồn"
-            block={report.sources}
-            onSelect={(key, part, label) => setSegment({ bucket: "", kind: "source", key, part, title: `${label} · ${part === "won" ? "GP đã chốt" : part === "open" ? "GP chưa chốt" : "Tất cả lead"} · cả kỳ` })}
+            heading={t("topNguon")}
+            entityLabel={t("nguon")}
+            block={sources}
+            onSelect={(key, part, label) => setSegment({ bucket: "", kind: "source", key, part, title: segmentTitle(label, part) })}
           />
           <TopCard
-            heading="Top người mang lead về theo Gross Profit"
-            entityLabel="Người"
-            block={report.people}
-            onSelect={(key, part, label) => setSegment({ bucket: "", kind: "person", key, part, title: `${label} · ${part === "won" ? "GP đã chốt" : part === "open" ? "GP chưa chốt" : "Tất cả lead"} · cả kỳ` })}
+            heading={t("topNguoi")}
+            entityLabel={t("nguoi")}
+            block={people}
+            onSelect={(key, part, label) => setSegment({ bucket: "", kind: "person", key, part, title: segmentTitle(label, part) })}
           />
           <ChartCard
-            title="Số lượng Lead theo phase"
-            meta="Won dưới cùng"
+            title={t("soLeadTheoGiaiDoan")}
             legend={phaseSeries}
             actions={<LostToggle on={showLost} onChange={setShowLost} />}
             chart={<LeadStackedChart data={countData} series={phaseSeries} formatValue={formatCount} formatAxis={formatCount} title={title} extra={phaseExtra}
-              onSelect={(bucket, key) => setSegment({ bucket, kind: "phase", key, title: `${LEAD_PHASE_LABEL[key as LeadPhase]} · ${title(bucket)}` })} />}
+              onSelect={(bucket, key) => setSegment({ bucket, kind: "phase", key, title: `${phaseLabel(key as LeadPhase)} · ${title(bucket)}` })} />}
             table={<PhaseTable report={report} field="counts" title={title} format={formatCount} />}
           />
           <ChartCard
-            title="Gross Profit theo phase"
-            meta="Won dưới cùng · GP nhập trên deal"
+            title={t("laiGopTheoGiaiDoan")}
+            meta={t("laiGopNhapTrenDeal")}
             legend={phaseSeries}
             actions={<LostToggle on={showLost} onChange={setShowLost} />}
             chart={<LeadStackedChart data={gpData} series={phaseSeries} formatValue={formatVnd} formatAxis={formatAxisMoney} title={title} extra={phaseExtra}
-              onSelect={(bucket, key) => setSegment({ bucket, kind: "phase", key, title: `${LEAD_PHASE_LABEL[key as LeadPhase]} · ${title(bucket)}` })} />}
+              onSelect={(bucket, key) => setSegment({ bucket, kind: "phase", key, title: `${phaseLabel(key as LeadPhase)} · ${title(bucket)}` })} />}
             table={<PhaseTable report={report} field="gp" title={title} format={formatVnd} />}
           />
         </div>
@@ -167,7 +211,7 @@ export function LeadReportView({
 
 function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string; disabled?: boolean }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex h-8 items-center rounded-md border border-slate-200 bg-white p-0.5">
+    <div role="radiogroup" aria-label={label} className="inline-flex h-11 items-center rounded-md border border-[var(--os-line)] bg-white p-0.5 md:h-8">
       {options.map((o) => (
         <button
           key={o.value}
@@ -177,8 +221,8 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
           disabled={o.disabled}
           onClick={() => value !== o.value && onChange(o.value)}
           className={cn(
-            "h-[26px] rounded px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-40",
-            value === o.value ? "bg-blue-600 text-white" : "text-slate-600 hover:bg-slate-100",
+            "h-full rounded px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--os-accent)]/40 disabled:cursor-not-allowed disabled:opacity-40 md:text-[12px]",
+            value === o.value ? "bg-[var(--os-primary)] text-white" : "text-slate-600 hover:bg-[var(--os-input)]",
           )}
         >
           {o.label}
@@ -188,10 +232,19 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
   );
 }
 
+const YEAR_PREFIX = "y:";
+
+/** Giá trị ô "Kỳ" của bộ lọc hiện tại. */
+function periodValue(f: LeadReportFilters): string {
+  return f.period === "year" ? `${YEAR_PREFIX}${f.year}` : f.period;
+}
+
 function LeadFilterBar({
   filters,
   years,
+  report,
   options,
+  services,
   members,
   navigate,
   onCsv,
@@ -199,111 +252,247 @@ function LeadFilterBar({
 }: {
   filters: LeadReportFilters;
   years: number[];
+  report: Report;
   options: LeadOptions;
+  services: LeadServiceOption[];
   members: ReportPerson[];
   navigate: (patch: Record<string, string | null | undefined>) => void;
   onCsv: () => void;
   canCsv: boolean;
 }) {
+  const t = useTranslations("components.crm.leadReport.view");
   const today = vnToday();
-  const active = filters.productIds.length + filters.sourceIds.length + filters.leadByIds.length > 0;
+  const thisYear = Number(today.slice(0, 4));
+  const panelId = useId();
+  const [open, setOpen] = useState(false);
+  const [customOpen, setCustomOpen] = useState(filters.period === "custom");
+  const count = activeLeadFilterCount(filters);
+  const y = filters.year;
+
+  const periodOptions: CustomSelectOption[] = [
+    ...years.map((yr) => ({ value: `${YEAR_PREFIX}${yr}`, label: yr === thisYear ? t("namNay") : t("namSo", { year: yr }), group: t("nhomNam") })),
+    ...LEAD_QUARTERS.filter((q) => leadRange(y, q.key, today) !== null).map((q) => ({
+      value: q.key,
+      label: t("quySo", { n: Number(q.key.slice(1)), year: y }),
+      group: t("nhomQuy"),
+    })),
+    ...LEAD_MONTHS.filter((m) => leadRange(y, m.key, today) !== null).map((m) => ({
+      value: m.key,
+      label: t("thangSo", { n: Number(m.key.slice(1)), year: y }),
+      group: t("nhomThang"),
+    })),
+    {
+      value: "custom",
+      label: filters.period === "custom" ? formatPeriod(report.from, report.to) : t("tuyChon"),
+      group: t("nhomKhac"),
+    },
+  ];
+
+  const onPeriod = (v: string) => {
+    if (v === "custom") {
+      setCustomOpen(true);
+      return;
+    }
+    setCustomOpen(false);
+    if (v.startsWith(YEAR_PREFIX)) {
+      const yr = v.slice(YEAR_PREFIX.length);
+      navigate({ ly: Number(yr) === thisYear ? null : yr, lp: null, lfrom: null, lto: null });
+    } else navigate({ lp: v, lfrom: null, lto: null });
+  };
+
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
-      <Segmented label="Break by" value={filters.granularity} onChange={(v) => navigate({ lg: v === "month" ? null : v })}
-        options={[{ value: "week", label: "Tuần" }, { value: "month", label: "Tháng" }]} />
-      <span className="mx-0.5 h-5 w-px bg-slate-200" aria-hidden />
-      <CustomSelect variant="filter" label="Năm" allValue="" value={String(filters.year)} onChange={(v) => navigate({ ly: v === String(years[0]) ? null : v, lp: null })}
-        options={years.map((y) => ({ value: String(y), label: String(y) }))} />
-      <Segmented label="Thời gian" value={filters.period.startsWith("q") || filters.period === "year" ? filters.period : ""} onChange={(v) => navigate({ lp: v === "year" ? null : v })}
-        options={[
-          { value: "year", label: filters.year === Number(today.slice(0, 4)) ? "Năm nay" : "Cả năm" },
-          ...LEAD_QUARTERS.map((q) => ({ value: q.key, label: q.label, disabled: leadRange(filters.year, q.key, today) === null })),
-        ]} />
-      <CustomSelect variant="filter" label="Tháng" allValue="" value={filters.period.startsWith("m") ? filters.period : ""} onChange={(v) => navigate({ lp: v || null })}
-        options={[{ value: "", label: "Tất cả" }, ...LEAD_MONTHS.filter((m) => leadRange(filters.year, m.key, today) !== null).map((m) => ({ value: m.key, label: m.label }))]} />
-      <span className="mx-0.5 h-5 w-px bg-slate-200" aria-hidden />
-      <MultiSelectFilter label="Product line" selected={filters.productIds} onChange={(v) => navigate({ lprod: listParam(v) })} searchPlaceholder="Tìm sản phẩm…"
-        options={[...options.products.map((p) => ({ value: p.id, label: p.name })), { value: NONE_KEY, label: "Chưa chọn sản phẩm" }]} />
-      <MultiSelectFilter label="Nguồn lead" selected={filters.sourceIds} onChange={(v) => navigate({ lsrc: listParam(v) })}
-        options={[...options.sources.map((s) => ({ value: s.id, label: s.active ? s.name : `${s.name} (ngừng dùng)` })), { value: NONE_KEY, label: "Chưa gán" }]} />
-      <MultiSelectFilter label="Người khai thác" selected={filters.leadByIds} onChange={(v) => navigate({ lby: listParam(v) })} searchPlaceholder="Tìm người…"
-        options={[...members.map((m) => personOption(m)), { value: NONE_KEY, label: "Chưa gán", leading: <EmptyOptionAvatar /> }]} />
-      {active && (
-        <button type="button" onClick={() => navigate({ lprod: null, lsrc: null, lby: null })} className="h-8 rounded-md px-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50">
-          Xoá lọc
-        </button>
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0 max-w-full">
+          <CustomSelect
+            variant="filter"
+            label={t("ky")}
+            allValue="__all"
+            aria-label={t("ky")}
+            value={customOpen && filters.period !== "custom" ? "custom" : periodValue(filters)}
+            onChange={onPeriod}
+            options={periodOptions}
+            menuMinWidth={220}
+          />
+        </span>
+        <FilterButton open={open} count={count} onToggle={() => setOpen((v) => !v)} controls={panelId} />
+        <span className="ml-auto">
+          <OverflowMenu
+            items={[{ key: "csv", label: t("taiCsv"), icon: <Download size={15} />, onSelect: onCsv, disabled: !canCsv }]}
+          />
+        </span>
+      </div>
+      {customOpen && (
+        <CustomRange
+          key={`${report.from}-${report.to}`}
+          from={filters.period === "custom" ? report.from : leadReportRange(filters, today)?.from ?? `${thisYear}-01-01`}
+          to={filters.period === "custom" ? report.to : today}
+          today={today}
+          onApply={(from, to) => navigate({ lp: "custom", lfrom: from, lto: to, ly: null })}
+          onCancel={filters.period === "custom" ? undefined : () => setCustomOpen(false)}
+        />
       )}
-      <button type="button" onClick={onCsv} disabled={!canCsv}
-        className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[12px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">
-        <Download size={13} aria-hidden /> Tải CSV
-      </button>
+      <FilterPanel
+        id={panelId}
+        open={open}
+        count={count}
+        onClose={() => setOpen(false)}
+        onClear={() => navigate({ lsvc: null, lsrc: null, lby: null })}
+      >
+        <MultiSelectFilter
+          label={t("dichVu")}
+          selected={filters.serviceIds}
+          onChange={(v) => navigate({ lsvc: listParam(v) })}
+          searchPlaceholder={t("timDichVu")}
+          options={[
+            ...services.map((s) => ({ value: s.id, label: s.active ? s.name : t("ngungDung", { name: s.name }) })),
+            { value: NONE_KEY, label: t("chuaChonDichVu") },
+          ]}
+        />
+        <MultiSelectFilter
+          label={t("nguonLead")}
+          selected={filters.sourceIds}
+          onChange={(v) => navigate({ lsrc: listParam(v) })}
+          options={[...options.sources.map((s) => ({ value: s.id, label: s.active ? s.name : t("ngungDung", { name: s.name }) })), { value: NONE_KEY, label: t("chuaGan") }]}
+        />
+        <MultiSelectFilter
+          label={t("nguoiKhaiThac")}
+          selected={filters.leadByIds}
+          onChange={(v) => navigate({ lby: listParam(v) })}
+          searchPlaceholder={t("timNguoi")}
+          options={[...members.map((m) => personOption(m)), { value: NONE_KEY, label: t("chuaGan"), leading: <EmptyOptionAvatar /> }]}
+        />
+        <span className="inline-flex items-center gap-2">
+          <span className="text-[12px] font-medium text-slate-600">{t("chiaCotTheo")}</span>
+          <Segmented
+            label={t("chiaCotTheo")}
+            value={filters.granularity}
+            onChange={(v) => navigate({ lg: v === "month" ? null : v })}
+            options={[
+              { value: "week", label: t("tuan") },
+              { value: "month", label: t("thang") },
+            ]}
+          />
+        </span>
+      </FilterPanel>
+    </div>
+  );
+}
+
+/** Kỳ "Tùy chọn": 2 ô ngày + Áp dụng (chỉ đổi URL khi khoảng ngày hợp lệ). */
+function CustomRange({ from, to, today, onApply, onCancel }: { from: string; to: string; today: string; onApply: (from: string, to: string) => void; onCancel?: () => void }) {
+  const t = useTranslations("components.crm.leadReport.view");
+  const uid = useId();
+  const [a, setA] = useState(from);
+  const [b, setB] = useState(to);
+  const valid = customLeadRange(a, b, today) !== null;
+  const input =
+    "h-11 w-full min-w-0 rounded-md border border-[var(--os-line)] bg-white px-2.5 text-[16px] text-slate-800 focus:border-[var(--os-accent)] focus:outline-none md:h-8 md:w-auto md:text-[12px]";
+  return (
+    <div className="grid grid-cols-2 items-end gap-2 rounded-[var(--os-radius-lg)] border border-[var(--os-line)] bg-white p-3 sm:flex sm:flex-wrap">
+      <label htmlFor={`${uid}-from`} className="min-w-0 text-[12px] font-medium text-slate-600">
+        {t("tuNgay")}
+        <input id={`${uid}-from`} type="date" value={a} max={today} onChange={(e) => setA(e.target.value)} className={cn(input, "mt-1 block")} />
+      </label>
+      <label htmlFor={`${uid}-to`} className="min-w-0 text-[12px] font-medium text-slate-600">
+        {t("denNgay")}
+        <input id={`${uid}-to`} type="date" value={b} min={a || undefined} max={today} onChange={(e) => setB(e.target.value)} className={cn(input, "mt-1 block")} />
+      </label>
+      <div className="col-span-2 flex items-center gap-2 sm:col-span-1">
+        <button type="button" disabled={!valid} onClick={() => onApply(a, b)} className="os-btn os-btn-sm os-btn-primary">
+          {t("apDung")}
+        </button>
+        {onCancel && (
+          <button type="button" onClick={onCancel} className="os-btn os-btn-sm os-btn-ghost">
+            {t("huy")}
+          </button>
+        )}
+        {!valid && a && b && <span className="text-[12px] text-red-600">{t("khoangNgayKhongHopLe")}</span>}
+      </div>
     </div>
   );
 }
 
 // ========== Thẻ số ==========
 
-function Tile({ label, value, sub, help, align }: { label: string; value: ReactNode; sub?: ReactNode; help: TileHelp; align?: "left" | "right" }) {
+function Tile({ label, value, sub, extra, help, align }: { label: string; value: ReactNode; sub?: ReactNode; extra?: ReactNode; help: TileHelp; align?: "left" | "right" }) {
   return (
-    <div className="min-w-0 rounded-lg border border-slate-200 bg-white px-4 py-3">
-      <p className="flex items-center gap-1 text-[12px] font-medium text-slate-500">
-        {label}
+    <div className="min-w-0 rounded-[var(--os-radius-lg)] border border-[var(--os-line)] bg-white px-4 py-3">
+      <p className="flex items-center gap-1 text-[12px] font-medium text-slate-600">
+        <span className="min-w-0 truncate">{label}</span>
         <HelpPopover label={label} help={help} align={align} />
       </p>
-      <p className="mt-0.5 truncate text-[20px] font-bold tabular-nums text-slate-900">{value}</p>
-      {sub && <p className="text-[11px] leading-snug text-slate-500">{sub}</p>}
+      <p className="mt-0.5 truncate text-[20px] font-bold tabular-nums text-[var(--os-ink)]">{value}</p>
+      {sub && <p className="text-[12px] leading-snug text-slate-500">{sub}</p>}
+      {extra}
     </div>
   );
 }
 
 function SummaryTiles({ report }: { report: Report }) {
+  const t = useTranslations("components.crm.leadReport.view");
   const s = report.summary;
-  const gpRule = [
-    "GP của mỗi lead = Gross Profit (dự kiến) nhập trên deal.",
-    "Khi lọc Product line: chỉ tính deal gắn Product line đã chọn.",
-  ];
+  const n = report.customersWithoutDeal;
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Tile label="Số lượng Lead" value={formatCount(s.leads)} sub={`${formatCount(s.qualified)} qualified · ${formatCount(s.won)} won · ${formatCount(s.lost)} lost`}
+    <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
+      <Tile
+        label={t("soLuongLead")}
+        value={formatCount(s.leads)}
+        sub={t("soLuongLeadPhu", { qualified: formatCount(s.qualified), won: formatCount(s.won), lost: formatCount(s.lost) })}
+        extra={
+          n > 0 ? (
+            <p data-customers-without-deal className="mt-1 text-[12px] font-medium text-amber-700">
+              {t("khachChuaCoDeal", { count: n })}
+            </p>
+          ) : null
+        }
         help={{
-          what: "Có bao nhiêu lead (deal) được nhận trong kỳ đang xem.",
-          formula: "Đếm deal có Ngày nhận lead nằm trong kỳ",
-          notes: [
-            "Deal chưa nhập Ngày nhận lead → dùng ngày tạo deal.",
-            "Chỉ tính deal thoả các bộ lọc đang chọn (nguồn, người khai thác, sản phẩm…) và bạn có quyền xem.",
-            "Qualified / Won / Lost theo stage HIỆN TẠI của deal (Settings → Pipeline stages → cột Phase).",
-          ],
-          example: `Kỳ này: ${formatCount(s.leads)} lead — ${formatCount(s.qualified)} đã qualified, ${formatCount(s.won)} đang Won, ${formatCount(s.lost)} Lost.`,
-        }} />
-      <Tile label="Win rate" value={formatPct(s.winRate)} sub={`Won ÷ (Won + Lost): ${formatPct(s.winRateClosed)}`}
+          what: t("help.leads.what"),
+          formula: t("help.leads.formula"),
+          notes: [t("help.leads.note1"), t("help.leads.note2"), t("help.leads.note3")],
+          example: t("help.leads.example", { leads: formatCount(s.leads), qualified: formatCount(s.qualified), won: formatCount(s.won), lost: formatCount(s.lost) }),
+        }}
+      />
+      <Tile
+        label={t("tyLeThang")}
+        value={formatPct(s.winRate)}
+        sub={t("tyLeThangPhu", { pct: formatPct(s.winRateClosed) })}
         help={{
-          what: "Tỷ lệ lead chốt được (Won) trên tổng lead nhận trong kỳ.",
-          formula: "Win rate = Số lead đang Won ÷ Số lượng Lead × 100%",
-          notes: [
-            "Won = deal đang ở stage phase Won (mặc định: từ Deposit / đã cọc trở đi).",
-            "Dòng phụ \"Won ÷ (Won + Lost)\" = tỷ lệ thắng trên các lead đã có kết quả (bỏ lead còn đang theo).",
-          ],
-          example: `${formatCount(s.won)} ÷ ${formatCount(s.leads)} = ${formatPct(s.winRate)} · ${formatCount(s.won)} ÷ (${formatCount(s.won)} + ${formatCount(s.lost)}) = ${formatPct(s.winRateClosed)}`,
-        }} />
-      <Tile label="GP chưa chốt" value={formatVnd(s.gpOpen)}
-        sub={`${formatCount(s.open)} lead đang theo (Lead + Qualified)`}
+          what: t("help.win.what"),
+          formula: t("help.win.formula"),
+          notes: [t("help.win.note1"), t("help.win.note2")],
+          example: t("help.win.example", {
+            won: formatCount(s.won),
+            leads: formatCount(s.leads),
+            lost: formatCount(s.lost),
+            rate: formatPct(s.winRate),
+            closed: formatPct(s.winRateClosed),
+          }),
+        }}
+      />
+      <Tile
+        label={t("laiGopChuaChot")}
+        value={formatVnd(s.gpOpen)}
+        sub={t("laiGopChuaChotPhu", { count: formatCount(s.open) })}
         help={{
-          what: "Gross Profit của các lead CHƯA CHỐT — phần lãi còn có thể mang về nếu chốt được.",
-          formula: "GP chưa chốt = Σ GP của các lead đang ở phase Lead hoặc Qualified",
-          notes: [
-            "Không gồm lead Won (xem ô GP đã chốt) và lead Lost (đã mất, không còn lãi).",
-            ...gpRule,
-            "Lead chưa có số GP nào → tính 0.",
-          ],
-          example: `${formatCount(s.open)} lead chưa chốt → ${formatVnd(s.gpOpen)}. Tổng mọi lead (kể cả Won, Lost) = ${formatVnd(s.grossProfit)}.`,
-        }} />
-      <Tile label="GP đã chốt (Won)" value={formatVnd(s.gpWon)} sub={`${formatCount(s.won)} lead Won`} align="right"
+          what: t("help.open.what"),
+          formula: t("help.open.formula"),
+          notes: [t("help.open.note1"), t("help.gpRule1"), t("help.gpRule2"), t("help.open.note2")],
+          example: t("help.open.example", { count: formatCount(s.open), gp: formatVnd(s.gpOpen), total: formatVnd(s.grossProfit) }),
+        }}
+      />
+      <Tile
+        label={t("laiGopDaChot")}
+        value={formatVnd(s.gpWon)}
+        sub={t("laiGopDaChotPhu", { count: formatCount(s.won) })}
+        align="right"
         help={{
-          what: "Gross Profit của các lead ĐÃ CHỐT (Won) — phần lãi gần như chắc chắn.",
-          formula: "GP đã chốt = Σ GP của các lead đang ở phase Won",
-          notes: [...gpRule, "Lead chưa chốt xem ô GP chưa chốt; lead Lost không tính ở cả hai ô."],
-          example: `${formatCount(s.won)} lead Won → ${formatVnd(s.gpWon)}.`,
-        }} />
+          what: t("help.won.what"),
+          formula: t("help.won.formula"),
+          notes: [t("help.gpRule1"), t("help.gpRule2"), t("help.won.note1")],
+          example: t("help.won.example", { count: formatCount(s.won), gp: formatVnd(s.gpWon) }),
+        }}
+      />
     </div>
   );
 }
@@ -313,11 +502,16 @@ function SummaryTiles({ report }: { report: Report }) {
 type Mode = "chart" | "table";
 
 function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) {
+  const t = useTranslations("components.crm.leadReport.view");
+  const modes = [
+    { value: "chart" as const, label: t("bieuDo"), Icon: ChartColumn },
+    { value: "table" as const, label: t("bang"), Icon: Table2 },
+  ];
   return (
-    <div role="radiogroup" aria-label="Cách hiển thị" className="inline-flex h-7 items-center rounded-md border border-slate-200 bg-white p-0.5">
-      {([["chart", "Biểu đồ", ChartColumn], ["table", "Bảng", Table2]] as const).map(([value, label, Icon]) => (
+    <div role="radiogroup" aria-label={t("cachHienThi")} className="inline-flex h-9 items-center rounded-md border border-[var(--os-line)] bg-white p-0.5 md:h-7">
+      {modes.map(({ value, label, Icon }) => (
         <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => onChange(value)}
-          className={cn("inline-flex h-[22px] items-center gap-1 rounded px-1.5 text-[12px] font-medium", mode === value ? "bg-slate-100 text-slate-900" : "text-slate-500 hover:text-slate-800")}>
+          className={cn("inline-flex h-full items-center gap-1 rounded px-2 text-[12px] font-medium", mode === value ? "bg-[var(--os-soft)] text-[var(--os-ink)]" : "text-slate-500 hover:text-slate-800")}>
           <Icon size={13} aria-hidden />
           {label}
         </button>
@@ -327,17 +521,19 @@ function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => voi
 }
 
 function LostToggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  const t = useTranslations("components.crm.leadReport.view");
   return (
-    <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-slate-600">
-      <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="h-3.5 w-3.5 rounded border-slate-300" />
-      Hiện Lost
+    <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 text-[12px] text-slate-600 md:min-h-0">
+      <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 rounded border-slate-300" />
+      {t("hienThua")}
     </label>
   );
 }
 
 function Legend({ series }: { series: { key: string; label: string; color: string }[] }) {
+  const t = useTranslations("components.crm.leadReport.view");
   return (
-    <ul className="flex flex-wrap gap-x-3 gap-y-1 px-4 pt-3 text-[12px] text-slate-600" aria-label="Chú giải">
+    <ul className="flex flex-wrap gap-x-3 gap-y-1 px-4 pt-3 text-[12px] text-slate-600" aria-label={t("chuGiai")}>
       {series.map((s) => (
         <li key={s.key} className="inline-flex items-center gap-1.5">
           <SeriesKeyMark color={s.color} shape="bar" />
@@ -366,13 +562,15 @@ function ChartCard({ title, meta, legend, actions, chart, table, side }: {
 }
 
 function PhaseTable({ report, field, title, format }: { report: Report; field: "counts" | "gp"; title: (b: string) => string; format: (v: number) => string }) {
+  const t = useTranslations("components.crm.leadReport.view");
+  const tPhase = useTranslations("common.leadPhase");
   return (
     <TableScroll>
       <table className="w-full min-w-[560px]">
         <thead><tr className={THEAD_ROW}>
-          <th className={TH}>Kỳ</th>
-          {LEAD_PHASE_STACK.map((p) => <th key={p} className={TH_RIGHT}>{LEAD_PHASE_LABEL[p]}</th>)}
-          <th className={TH_RIGHT}>Q-lead</th><th className={TH_RIGHT}>Win</th>
+          <th className={TH}>{t("csv.ky")}</th>
+          {LEAD_PHASE_STACK.map((p) => <th key={p} className={TH_RIGHT}>{tPhase(p)}</th>)}
+          <th className={TH_RIGHT}>{t("duDieuKienNgan")}</th><th className={TH_RIGHT}>{t("thangNgan")}</th>
         </tr></thead>
         <tbody>
           {report.buckets.map((b) => (
@@ -390,20 +588,21 @@ function PhaseTable({ report, field, title, format }: { report: Report; field: "
 }
 
 const TOP_BARS = 12;
-const GP_PARTS = [
-  { key: "won", label: "GP đã chốt (Won)", color: LEAD_PHASE_COLOR.WON },
-  { key: "open", label: "GP chưa chốt", color: LEAD_PHASE_COLOR.QUALIFIED },
-] as const;
-/** Cột "Số lead" cạnh cột GP (trục phải) — gồm cả lead Lost, khớp cột Lead của bảng. */
-const LEAD_COUNT = { key: "leads", label: "Số lead", color: LEAD_PHASE_COLOR.LEAD, format: formatCount };
 
-/** Top nguồn / người: mỗi nguồn (người) 1 cột Số lead + 1 cột GP cả kỳ (chồng GP đã chốt dưới + GP chưa chốt); bảng xếp hạng đủ. */
+/** Top nguồn / người: mỗi nguồn (người) 1 cột Số lead + 1 cột lãi gộp cả kỳ (đã chốt dưới + chưa chốt trên); bảng xếp hạng đủ. */
 function TopCard({ heading, entityLabel, block, onSelect }: {
   heading: string;
   entityLabel: string;
   block: LeadTopBlock;
   onSelect: (key: string, part: "won" | "open" | "all", label: string) => void;
 }) {
+  const t = useTranslations("components.crm.leadReport.view");
+  const gpParts = [
+    { key: "won", label: t("laiGopDaChot"), color: LEAD_PHASE_COLOR.WON },
+    { key: "open", label: t("laiGopChuaChot"), color: LEAD_PHASE_COLOR.QUALIFIED },
+  ];
+  /** Cột "Số lead" cạnh cột lãi gộp (trục phải) — gồm cả lead thua, khớp cột Lead của bảng. */
+  const leadCount = { key: "leads", label: t("csv.soLead"), color: LEAD_PHASE_COLOR.LEAD, format: formatCount };
   const bars = block.ranking.filter((r) => r.leads > 0 || r.gpWon !== 0 || r.gpOpen !== 0).slice(0, TOP_BARS);
   const short = (v: string) => (v.length > 16 ? `${v.slice(0, 15)}…` : v);
   const data = bars.map((r) => ({ bucket: r.key, label: short(r.label), values: { won: r.gpWon, open: r.gpOpen, leads: r.leads } }));
@@ -413,7 +612,7 @@ function TopCard({ heading, entityLabel, block, onSelect }: {
     <TableScroll className="border-t border-slate-100">
       <table className="w-full min-w-[520px]">
         <thead><tr className={THEAD_ROW}>
-          <th className={TH}>{entityLabel}</th><th className={TH_RIGHT}>Lead</th><th className={TH_RIGHT}>GP chưa chốt</th><th className={TH_RIGHT}>GP đã chốt (Won)</th><th className={TH_RIGHT}>Win rate</th>
+          <th className={TH}>{entityLabel}</th><th className={TH_RIGHT}>{t("csv.soLead")}</th><th className={TH_RIGHT}>{t("laiGopChuaChot")}</th><th className={TH_RIGHT}>{t("laiGopDaChot")}</th><th className={TH_RIGHT}>{t("tyLeThang")}</th>
         </tr></thead>
         <tbody>
           {block.ranking.map((r) => (
@@ -437,14 +636,14 @@ function TopCard({ heading, entityLabel, block, onSelect }: {
   return (
     <ChartCard
       title={heading}
-      meta={`Tổng cả kỳ · mỗi ${entityLabel.toLowerCase()} 1 cột${block.ranking.length > TOP_BARS ? ` · top ${TOP_BARS}` : ""} · không gồm Lost`}
-      legend={[...GP_PARTS, LEAD_COUNT]}
+      meta={block.ranking.length > TOP_BARS ? t("caKyTop", { n: TOP_BARS }) : t("caKy")}
+      legend={[...gpParts, leadCount]}
       chart={bars.length === 0
-        ? <ReportEmpty title="Chưa có lead trong kỳ" />
-        : <LeadStackedChart data={data} series={[...GP_PARTS]} count={LEAD_COUNT} formatValue={formatVnd} formatAxis={formatAxisMoney}
+        ? <ReportEmpty title={t("chuaCoLeadTrongKy")} />
+        : <LeadStackedChart data={data} series={gpParts} count={leadCount} formatValue={formatVnd} formatAxis={formatAxisMoney}
             title={(key) => labelOf.get(key) ?? key}
-            extra={(key) => { const r = block.ranking.find((x) => x.key === key); return r ? <p>{formatCount(r.leads)} lead · Win rate {formatPct(r.winRate)}</p> : null; }}
-            onSelect={(key, part) => onSelect(key, part === LEAD_COUNT.key ? "all" : (part as "won" | "open"), labelOf.get(key) ?? key)} />}
+            extra={(key) => { const r = block.ranking.find((x) => x.key === key); return r ? <p>{t("leadVaTyLe", { leads: formatCount(r.leads), rate: formatPct(r.winRate) })}</p> : null; }}
+            onSelect={(key, part) => onSelect(key, part === leadCount.key ? "all" : (part as "won" | "open"), labelOf.get(key) ?? key)} />}
       table={ranking}
       side={ranking}
     />
@@ -460,42 +659,48 @@ function SegmentPanel({ spaceId, filters, segment, onClose, labelOf }: {
   onClose: () => void;
   labelOf: Map<string, string>;
 }) {
+  const t = useTranslations("components.crm.leadReport.view");
   const [state, setState] = useState<{ key: string; items: LeadDealItem[] } | null>(null);
   const key = segment ? `${segment.kind}:${segment.key}:${segment.bucket}:${segment.part ?? ""}` : "";
+  const loadError = t("khongTaiDuocDanhSach");
   useEffect(() => {
     if (!segment) return;
     let alive = true;
     getLeadSegmentDeals(spaceId, filters, { bucket: segment.bucket, kind: segment.kind, key: segment.key, part: segment.part })
       .then((items) => { if (alive) setState({ key, items }); })
-      .catch((err) => { if (alive) { toast.error(actionErrorMessage(err, "Không tải được danh sách deal")); setState({ key, items: [] }); } });
+      .catch((err) => { if (alive) { toast.error(actionErrorMessage(err, loadError)); setState({ key, items: [] }); } });
     return () => { alive = false; };
-  }, [spaceId, filters, segment, key]);
+  }, [spaceId, filters, segment, key, loadError]);
   const items = state?.key === key ? state.items : null;
   return (
-    <SidePanel open={!!segment} onClose={onClose} title={segment?.title ?? "Deal"}>
+    <SidePanel open={!!segment} onClose={onClose} title={segment?.title ?? t("danhSachDeal")}>
       <div className="p-4">
         {items === null ? (
-          <p className="py-8 text-center text-[13px] text-slate-500">Đang tải…</p>
+          <p className="py-8 text-center text-[13px] text-slate-500">{t("dangTai")}</p>
         ) : items.length === 0 ? (
-          <ReportEmpty title="Không có deal" />
+          <ReportEmpty title={t("khongCoDeal")} />
         ) : (
           <>
-            <p className="mb-2 text-[12px] text-slate-500">{formatCount(items.length)} deal{segment?.bucket ? ` · ${labelOf.get(segment.bucket) ?? ""}` : " · cả kỳ"}</p>
+            <p className="mb-2 text-[12px] text-slate-500">
+              {segment?.bucket
+                ? t("soDealTrongCot", { count: formatCount(items.length), bucket: labelOf.get(segment.bucket) ?? "" })
+                : t("soDealCaKy", { count: formatCount(items.length) })}
+            </p>
             <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
               {items.map((d) => (
                 <li key={d.id} className="px-3 py-2">
-                  <Link href={`/spaces/${spaceId}/work-items/${d.id}`} className="block text-[13px] font-semibold text-slate-800 hover:text-blue-700 hover:underline">
+                  <Link href={`/spaces/${spaceId}/work-items/${d.id}`} className="block text-[13px] font-semibold text-slate-800 hover:text-[var(--os-primary)] hover:underline">
                     {d.key && <span className="mr-1.5 font-mono text-[11px] font-normal text-slate-400">{d.key}</span>}
                     {d.title}
                   </Link>
                   <p className="mt-0.5 flex flex-wrap gap-x-2 text-[12px] text-slate-500">
-                    <span className="inline-flex items-center gap-1"><SeriesKeyMark color={LEAD_PHASE_COLOR[d.phase]} shape="bar" />{d.stage ?? "Chưa có stage"}</span>
+                    <span className="inline-flex items-center gap-1"><SeriesKeyMark color={LEAD_PHASE_COLOR[d.phase]} shape="bar" />{d.stage ?? t("chuaCoGiaiDoan")}</span>
                     {d.customer && <span>· {d.customer}</span>}
                     {d.source && <span>· {d.source}</span>}
                     {d.leadBy && <span>· {d.leadBy}</span>}
-                    <span>· nhận {formatYmd(d.leadDate)}</span>
+                    <span>· {t("nhanNgay", { date: formatYmd(d.leadDate) })}</span>
                     <span className="ml-auto font-semibold tabular-nums text-slate-800">
-                      {d.profit == null ? "chưa có GP" : formatVnd(d.profit)}
+                      {d.profit == null ? t("chuaCoLaiGop") : formatVnd(d.profit)}
                     </span>
                   </p>
                 </li>

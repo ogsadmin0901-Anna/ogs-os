@@ -3,6 +3,7 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from "recharts";
 import type { ReactNode } from "react";
 import { CHART_INK, SeriesKeyMark } from "@/components/sales/reports/report-ui";
+import { useTranslations } from "next-intl";
 
 // Cột chồng dùng chung cho 4 biểu đồ dashboard Khai thác KH (recharts — nạp động ssr:false).
 // 1 trục; series[0] nằm DƯỚI cùng; khe 2px giữa các đoạn (viền màu nền); bo 4px đầu cột ở đoạn trên cùng;
@@ -121,6 +122,7 @@ function StackTooltip({
   extra?: (bucket: string) => ReactNode;
   count?: CountSeries;
 }) {
+  const t = useTranslations("components.crm.leadReport.chart");
   const point = payload?.[0]?.payload as ({ bucket: string } & Record<string, number>) | undefined;
   if (!active || !point) return null;
   const total = series.reduce((s, x) => s + (Number(point[x.key]) || 0), 0);
@@ -137,7 +139,7 @@ function StackTooltip({
         ))}
       </ul>
       <p className="mt-1.5 flex justify-between border-t border-slate-100 pt-1.5 text-[12px] text-slate-600">
-        <span>Tổng</span>
+        <span>{t("tong")}</span>
         <span className="font-semibold tabular-nums text-slate-900">{formatValue(total)}</span>
       </p>
       {count && (

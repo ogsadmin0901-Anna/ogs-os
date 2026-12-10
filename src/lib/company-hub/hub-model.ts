@@ -270,6 +270,21 @@ export function groupMarketUpdates<T extends { category: string; issueDate: stri
   return groupByKey(sorted, (r) => r.category, MARKET_CATEGORIES, "MICRO");
 }
 
+/**
+ * Cột tuỳ chọn có ít nhất 1 dòng đang hiện có giá trị (OGS-100): cột mà mọi dòng đều trống ("—") thì ẩn. Chuỗi chỉ có khoảng trắng
+ * coi là trống. Không có dòng nào → không cột nào.
+ */
+export function filledColumns<T, K extends keyof T>(rows: readonly T[], keys: readonly K[]): Set<K> {
+  const out = new Set<K>();
+  for (const key of keys) {
+    if (rows.some((r) => {
+      const v = r[key];
+      return v !== null && v !== undefined && String(v).trim() !== "";
+    })) out.add(key);
+  }
+  return out;
+}
+
 // ---------- Kiểm dữ liệu nhập ----------
 // Câu lỗi = MÃ (khoá trong bộ dịch companyHub.errors.*) — action dịch theo ngôn ngữ người dùng.
 

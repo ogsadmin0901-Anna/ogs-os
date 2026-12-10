@@ -4,13 +4,16 @@ import { LEAD_PHASES, type LeadPhase } from "@/lib/crm/lead-phase";
 import { OTHER_COLOR, UNASSIGNED_COLOR } from "@/lib/crm/lead-sources";
 
 // Dashboard Khai thác khách hàng (Lead) — docs/specs/CRM-lead-dashboard.md 6.6, 6.7, 7.5. THUẦN (server + client + test).
-// 1 lead = 1 deal (WorkItem loại Deal). Lead thuộc đúng 1 bucket tuần / tháng theo Ngày nhận lead; phase = phase HIỆN TẠI
-// của stage. Q-lead rate = lead đã qualified ÷ tổng lead; Win rate = lead đang Won ÷ tổng lead.
+// 1 lead = 1 deal (WorkItem loại Deal). Lead thuộc đúng 1 bucket tuần / tháng theo Ngày nhận lead (deal chưa có ngày này → ngày tạo
+// deal, chỉ trong phép tính — OGS-100); phase = phase HIỆN TẠI của stage. Q-lead rate = lead đã qualified ÷ tổng lead;
+// Win rate = lead đang Won ÷ tổng lead.
+// OGS-100: ô "Kỳ" gồm Năm / Quý / Tháng / Tùy chọn (khoảng ngày tự chọn); bộ lọc "Dịch vụ" (Service Category của deal — thay
+// "Product line" cũ: form deal không còn ô Product line, chỉ có Dịch vụ — OGS-98).
 
 export type LeadGranularity = "week" | "month";
 export type LeadQuarter = "q1" | "q2" | "q3" | "q4";
 export type LeadMonth = `m${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12}`;
-export type LeadPeriod = "year" | LeadQuarter | LeadMonth;
+export type LeadPeriod = "year" | LeadQuarter | LeadMonth | "custom";
 
 export const LEAD_QUARTERS: readonly { key: LeadQuarter; label: string }[] = [
   { key: "q1", label: "Quý 1" },
@@ -22,7 +25,7 @@ export const LEAD_MONTHS: readonly { key: LeadMonth; label: string }[] = Array.f
   key: `m${i + 1}` as LeadMonth,
   label: `Tháng ${i + 1}`,
 }));
-export const LEAD_PERIOD_KEYS: readonly LeadPeriod[] = ["year", ...LEAD_QUARTERS.map((q) => q.key), ...LEAD_MONTHS.map((m) => m.key)];
+export const LEAD_PERIOD_KEYS: readonly LeadPeriod[] = ["year", ...LEAD_QUARTERS.map((q) => q.key), ...LEAD_MONTHS.map((m) => m.key), "custom"];
 
 export function isLeadPeriod(value: unknown): value is LeadPeriod {
   return typeof value === "string" && (LEAD_PERIOD_KEYS as readonly string[]).includes(value);
@@ -31,13 +34,18 @@ export function isLeadPeriod(value: unknown): value is LeadPeriod {
 export const TOP_N = 5;
 export const OTHER_KEY = "__other";
 export const NONE_KEY = "__none";
+/** Kỳ tùy chọn dài nhất (ngày) — đủ 2 năm, chặn truy vấn quá rộng. */
+export const CUSTOM_RANGE_MAX_DAYS = 731;
 
 export interface LeadReportFilters {
   year: number;
   period: LeadPeriod;
+  /** Kỳ "Tùy chọn": ngày đầu / cuối (YYYY-MM-DD); kỳ khác = null. */
+  from: Ymd | null;
+  to: Ymd | null;
   granularity: LeadGranularity;
-  /** Product line của deal (WorkItem.productId); NONE_KEY = deal chưa chọn sản phẩm. */
-  productIds: string[];
+  /** Dịch vụ của deal (WorkItem.serviceCategoryId); NONE_KEY = deal chưa chọn dịch vụ. */
+  serviceIds: string[];
   sourceIds: string[];
   /** Người khai thác = người mang lead về. */
   leadByIds: string[];
@@ -48,8 +56,30 @@ const first = (v: string | string[] | undefined): string => ((Array.isArray(v) ?
 const list = (v: string | string[] | undefined): string[] =>
   [...new Set(first(v).split(",").map((x) => x.trim()).filter((x) => x.length > 0 && x.length <= 120))].slice(0, 100);
 
-/** Ngày đầu / cuối của kỳ. Kỳ đang diễn ra cắt tới hôm nay; kỳ chưa tới → null. */
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** Chuỗi là ngày thật dạng YYYY-MM-DD (không nhận 2026-02-30). */
+export function isYmd(value: unknown): value is Ymd {
+  if (typeof value !== "string" || !YMD_RE.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
+const dayDiff = (from: Ymd, to: Ymd): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+
+/**
+ * Kỳ tùy chọn hợp lệ: 2 ngày thật, từ ≤ đến, không quá hôm nay (đến > hôm nay → cắt về hôm nay), từ năm 2000, dài tối đa
+ * CUSTOM_RANGE_MAX_DAYS. Sai → null.
+ */
+export function customLeadRange(from: unknown, to: unknown, today: Ymd): { from: Ymd; to: Ymd } | null {
+  if (!isYmd(from) || !isYmd(to) || from > to || from > today || from < "2000-01-01") return null;
+  const end = to > today ? today : to;
+  if (dayDiff(from, end) > CUSTOM_RANGE_MAX_DAYS) return null;
+  return { from, to: end };
+}
+
+/** Ngày đầu / cuối của kỳ. Kỳ đang diễn ra cắt tới hôm nay; kỳ chưa tới → null. Kỳ "custom" dùng leadReportRange. */
 export function leadRange(year: number, period: LeadPeriod, today: Ymd): { from: Ymd; to: Ymd } | null {
+  if (period === "custom") return null;
   let fromMonth = 1;
   let toMonth = 12;
   if (period.startsWith("q")) {
@@ -66,21 +96,37 @@ export function leadRange(year: number, period: LeadPeriod, today: Ymd): { from:
   return { from, to: end < today ? end : today };
 }
 
-/** Bộ lọc trên URL (khoá ly, lp, lg, lprod, lsrc, lby). Mặc định: năm nay · cả năm · theo tháng. */
+/** Kỳ của bộ lọc (kể cả Tùy chọn); không hợp lệ → null. */
+export function leadReportRange(f: Pick<LeadReportFilters, "year" | "period" | "from" | "to">, today: Ymd): { from: Ymd; to: Ymd } | null {
+  return f.period === "custom" ? customLeadRange(f.from, f.to, today) : leadRange(f.year, f.period, today);
+}
+
+/**
+ * Bộ lọc trên URL (khoá ly, lp, lfrom, lto, lg, lsvc, lsrc, lby). Mặc định: năm nay · cả năm · theo tháng. Kỳ Tùy chọn sai / thiếu
+ * ngày → về cả năm.
+ */
 export function parseLeadReportFilters(raw: RawParams, today: Ymd): LeadReportFilters {
   const thisYear = Number(today.slice(0, 4));
   const y = Number(first(raw.ly));
   const year = Number.isInteger(y) && y >= 2000 && y <= thisYear ? y : thisYear;
   const p = first(raw.lp);
-  const validPeriod = isLeadPeriod(p) && leadRange(year, p, today) !== null;
+  const custom = p === "custom" ? customLeadRange(first(raw.lfrom), first(raw.lto), today) : null;
+  const validPeriod = p === "custom" ? custom !== null : isLeadPeriod(p) && leadRange(year, p, today) !== null;
   return {
     year,
     period: validPeriod ? (p as LeadPeriod) : "year",
+    from: custom?.from ?? null,
+    to: custom?.to ?? null,
     granularity: first(raw.lg) === "week" ? "week" : "month",
-    productIds: list(raw.lprod),
+    serviceIds: list(raw.lsvc),
     sourceIds: list(raw.lsrc),
     leadByIds: list(raw.lby),
   };
+}
+
+/** Số bộ lọc đang bật trong ngăn "Bộ lọc" (Dịch vụ, Nguồn lead, Người khai thác) — số trên nút. */
+export function activeLeadFilterCount(f: Pick<LeadReportFilters, "serviceIds" | "sourceIds" | "leadByIds">): number {
+  return [f.serviceIds, f.sourceIds, f.leadByIds].filter((ids) => ids.length > 0).length;
 }
 
 /** 1 deal đã lọc theo kỳ / bộ lọc (server đọc từ DB). */
@@ -91,8 +137,8 @@ export interface LeadDealRow {
   profit: number | null;
   sourceId: string | null;
   leadById: string | null;
-  /** Product line của deal; null = chưa chọn. */
-  productId: string | null;
+  /** Dịch vụ (Service Category) của deal; null = chưa chọn. */
+  serviceId: string | null;
   qualified: boolean;
   /** Đang Won (wonAt có và chưa Lost). */
   won: boolean;
@@ -160,9 +206,9 @@ export interface LeadSummary {
   /** Số lead chưa chốt. */
   open: number;
   gpWon: number;
-  /** Lead chưa nhập Gross Profit / chưa chọn sản phẩm. */
+  /** Lead chưa nhập Gross Profit / chưa chọn dịch vụ. */
   missingGp: number;
-  missingProduct: number;
+  missingService: number;
 }
 
 export interface LeadReport {
@@ -257,7 +303,7 @@ export function assembleLeadReport(input: {
   const wonIn = new Map<Ymd, number>();
   const summary: LeadSummary = {
     leads: 0, qualified: 0, won: 0, lost: 0, qLeadRate: null, winRate: null, winRateClosed: null,
-    grossProfit: 0, gpOpen: 0, open: 0, gpWon: 0, missingGp: 0, missingProduct: 0,
+    grossProfit: 0, gpOpen: 0, open: 0, gpWon: 0, missingGp: 0, missingService: 0,
   };
   for (const r of rows) {
     const key = bucketKey(r);
@@ -274,7 +320,7 @@ export function assembleLeadReport(input: {
     summary.grossProfit += r.profit ?? 0;
     if (r.phase === "LEAD" || r.phase === "QUALIFIED") { summary.open++; summary.gpOpen += r.profit ?? 0; }
     if (r.profit == null) summary.missingGp++;
-    if (!r.productId) summary.missingProduct++;
+    if (!r.serviceId) summary.missingService++;
   }
   for (const b of buckets) {
     const total = LEAD_PHASES.reduce((s, p) => s + b.counts[p], 0);

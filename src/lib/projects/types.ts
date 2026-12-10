@@ -252,6 +252,8 @@ export interface ProjectListData {
   products: ProjectProductRef[];
   /** Dịch vụ chọn được ở hộp "Tạo dự án" (OGS-35; [] khi không tạo được). */
   serviceCategories: ProjectServiceCategoryRef[];
+  /** OGS-100: CEO / Admin hệ thống (quyền "ceo.view") → ô PIC mặc định "Tất cả"; người khác mặc định "Của tôi". */
+  picAllByDefault?: boolean;
 }
 
 // ---------- Tab Check-in / Learnings / Discovery của trang dự án (EXC-1401) ----------

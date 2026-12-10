@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Check, ChevronDown } from "lucide-react";
@@ -19,18 +19,39 @@ export function RouteBanner({ spaces }: { spaces: readonly ShellSpace[] }) {
   const { appName } = useBranding();
   const tNav = useTranslations("common.nav");
   const info = bannerFor(pathname, search, spaces, appName, tNav);
-  const spaceId = spaceIdOfPath(pathname);
-  const key = info.key === "crm" || info.key === "projects" ? info.key : null;
-  const choices = key ? spacesFor(key, spaces) : [];
-  const current = choices.find((s) => s.id === spaceId);
-  const chip =
-    key && current && choices.length >= 2 ? (
-      <SpaceChip current={current} choices={choices} hrefFor={(id) => switchSpaceHref(pathname, key, id)} />
-    ) : null;
+  const sw = spaceSwitchFor(pathname, info.key, spaces);
+  const chip = sw && sw.choices.length >= 2 ? <SpaceChip {...sw} /> : null;
   return <PageBanner eyebrow={info.eyebrow} title={info.title} right={chip} />;
 }
 
-function SpaceChip({ current, choices, hrefFor }: { current: ShellSpace; choices: readonly ShellSpace[]; hrefFor: (id: string) => string }) {
+export interface SpaceSwitch {
+  current: ShellSpace;
+  choices: readonly ShellSpace[];
+  hrefFor: (id: string) => string;
+}
+
+/** Space đang mở (trang trong 1 space của 01 / 02) + các space cùng loại người xem có — null khi không ở trong space đó. */
+export function spaceSwitchFor(pathname: string, navKey: string | null, spaces: readonly ShellSpace[]): SpaceSwitch | null {
+  const spaceId = spaceIdOfPath(pathname);
+  const key = navKey === "crm" || navKey === "projects" ? navKey : null;
+  if (!key || !spaceId) return null;
+  const choices = spacesFor(key, spaces);
+  const current = choices.find((s) => s.id === spaceId);
+  return current ? { current, choices, hrefFor: (id) => switchSpaceHref(pathname, key, id) } : null;
+}
+
+/**
+ * Chip chọn space. `trigger` có → nút là nội dung đó (thanh trên điện thoại — OGS-100: tiêu đề trang + tên space ▾, cả khối là
+ * vùng bấm ≥ 44px); không có → chip viền trắng trên banner xanh.
+ */
+export function SpaceChip({
+  current,
+  choices,
+  hrefFor,
+  trigger,
+  triggerClassName,
+  className,
+}: SpaceSwitch & { trigger?: ReactNode; triggerClassName?: string; className?: string }) {
   const t = useTranslations("components.os.routeBanner");
   const pathname = usePathname();
   const [openAt, setOpenAt] = useState<string | null>(null);
@@ -52,24 +73,35 @@ function SpaceChip({ current, choices, hrefFor }: { current: ShellSpace; choices
   }, [open]);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className={cn("relative", className)}>
       <button
         type="button"
         onClick={() => setOpenAt(open ? null : pathname)}
         aria-haspopup="listbox"
         aria-expanded={open}
         title={t("doiSpace")}
-        className="inline-flex h-7 max-w-[160px] items-center gap-1 rounded-full border border-white/40 px-2.5 text-[11px] font-medium text-white transition-colors hover:bg-white/10 sm:max-w-[220px]"
+        className={
+          triggerClassName ??
+          "inline-flex h-7 max-w-[160px] items-center gap-1 rounded-full border border-white/40 px-2.5 text-[11px] font-medium text-white transition-colors hover:bg-white/10 sm:max-w-[220px]"
+        }
       >
-        <span className="text-white/60">{t("space")}</span>
-        <span className="truncate">{current.name}</span>
-        <ChevronDown size={12} className="shrink-0" aria-hidden />
+        {trigger ?? (
+          <>
+            <span className="text-white/60">{t("space")}</span>
+            <span className="truncate">{current.name}</span>
+            <ChevronDown size={12} className="shrink-0" aria-hidden />
+          </>
+        )}
       </button>
       {open && (
         <ul
           role="listbox"
           aria-label={t("chonSpace")}
-          className="absolute right-0 top-full z-40 mt-1 max-h-72 w-60 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg"
+          className={cn(
+            "absolute top-full z-40 mt-1",
+            trigger ? "left-0" : "right-0",
+            "max-h-72 w-60 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg",
+          )}
         >
           {choices.map((s) => {
             const on = s.id === current.id;
@@ -78,7 +110,7 @@ function SpaceChip({ current, choices, hrefFor }: { current: ShellSpace; choices
                 <Link
                   href={hrefFor(s.id)}
                   className={cn(
-                    "flex h-8 items-center gap-2 rounded-md px-2 text-[12px]",
+                    "flex min-h-11 items-center gap-2 rounded-md px-2 text-[14px] md:min-h-8 md:text-[12px]",
                     on ? "bg-[#E8F0EA] font-semibold text-[#1E3A2B]" : "text-slate-700 hover:bg-slate-50",
                   )}
                 >

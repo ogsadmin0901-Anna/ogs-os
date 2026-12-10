@@ -11,7 +11,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import type { ProjectPerson, ProjectProductRef } from "@/lib/projects/types";
 import { cn } from "@/lib/utils";
 import { DateRangeFields, FIELD_LABEL, humansOnly, isValidRange, NO_VALUE, PersonSelect, ProductSelect, SelectField } from "./project-fields";
-import { FOCUS, projectHref, SECONDARY_BUTTON, SUBMIT_BUTTON, TEXTAREA } from "./project-ui";
+import { projectHref, SECONDARY_BUTTON, SUBMIT_BUTTON, TEXTAREA } from "./project-ui";
 import { ParticipantsField, VisibilityField } from "./project-access-fields";
 import { lockedProjectMemberIds, type ProjectVisibility } from "@/lib/projects/project-visibility";
 import type { ProjectServiceCategoryRef } from "@/lib/projects/types";
@@ -36,6 +36,7 @@ export interface CreateProjectButtonProps {
   serviceCategories: readonly ProjectServiceCategoryRef[];
   /** Nút xanh (trang trống / hành động chính) hay nút viền. */
   primary?: boolean;
+  className?: string;
 }
 
 function CreateDialog({ props, onClose }: { props: CreateProjectButtonProps; onClose: () => void }) {
@@ -165,7 +166,12 @@ function CreateDialog({ props, onClose }: { props: CreateProjectButtonProps; onC
   );
 }
 
-/** Nút "Tạo dự án" + hộp tạo. */
+/** Hộp "Tạo dự án" mở từ chỗ khác (menu "+" của danh sách dự án trên điện thoại — OGS-100). */
+export function CreateProjectDialog({ onClose, ...props }: CreateProjectButtonProps & { onClose: () => void }) {
+  return <CreateDialog props={props} onClose={onClose} />;
+}
+
+/** Nút "Tạo dự án" + hộp tạo. `primary` = nút chính của trang (màu nút chính của bộ token — OGS-100). */
 export function CreateProjectButton(props: CreateProjectButtonProps) {
   const t = useTranslations("components.projects.projectCreateDialog");
   const [open, setOpen] = useState(false);
@@ -176,13 +182,7 @@ export function CreateProjectButton(props: CreateProjectButtonProps) {
         type="button"
         data-project-create-open
         onClick={() => setOpen(true)}
-        className={cn(
-          "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold transition-colors",
-          FOCUS,
-          primary
-            ? "bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800"
-            : "border border-slate-200 bg-white text-slate-800 hover:border-blue-300 hover:text-blue-700",
-        )}
+        className={cn("os-btn", primary ? "os-btn-primary" : "os-btn-secondary", props.className)}
       >
         <Plus size={15} aria-hidden />
         {t("taoDuAn")}

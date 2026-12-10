@@ -1,7 +1,10 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useScrollFade } from "@/components/os/use-scroll-fade";
+import { cn } from "@/lib/utils";
 import type { SpaceMenuItem } from "@/lib/space-menu-model";
 import { useTranslations } from "next-intl";
 
@@ -43,8 +46,23 @@ export function SpaceTabNav({ spaceId, tabs, badges = {} }: SpaceTabNavProps) {
   const pathname = usePathname();
   const base = `/spaces/${spaceId}`;
 
+  // Thanh tab cuộn ngang (OGS-100): mép còn tab bị che thì mờ dần; tab đang mở luôn được cuộn vào giữa tầm nhìn.
+  const navRef = useRef<HTMLElement>(null);
+  const fade = useScrollFade(navRef);
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    // Chỉ cuộn ngang trong thanh tab (không dùng scrollIntoView — tránh kéo cả trang lên / xuống).
+    if (nav && active) nav.scrollLeft = Math.max(0, active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2);
+  }, [pathname]);
+
   return (
-    <nav className="flex gap-1 rounded-lg bg-slate-100/70 p-1 overflow-x-auto scrollbar-hide [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <nav
+      ref={navRef}
+      aria-label={tr("cacTabCuaKhongGian")}
+      data-space-tabs
+      className={cn("os-no-scrollbar relative flex gap-1 overflow-x-auto rounded-lg bg-white p-1 shadow-[var(--os-shadow-card)]", fade)}
+    >
       {tabs.map((tab) => {
         const href = `${base}${tab.suffix}`;
         // Tab lồng nhau (vd /a và /a/b): chỉ tab khớp dài nhất sáng.
@@ -53,10 +71,13 @@ export function SpaceTabNav({ spaceId, tabs, badges = {} }: SpaceTabNavProps) {
           ? pathname === base || pathname === `${base}/`
           : matches(tab.suffix) && !tabs.some((t) => t.suffix.length > tab.suffix.length && t.suffix.startsWith(tab.suffix) && matches(t.suffix));
         return (
-          <Link key={tab.code} href={href}
-            className={`shrink-0 rounded-md px-3 py-1.5 min-h-[40px] sm:min-h-0 flex items-center text-[13px] font-medium transition-all ${
-              isActive ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-700 hover:bg-white/50"
-            }`}>
+          <Link key={tab.code} href={href} aria-current={isActive ? "page" : undefined}
+            className={cn(
+              "flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md px-3 text-[14px] font-medium transition-colors md:min-h-9 md:text-[13px]",
+              isActive
+                ? "bg-[var(--os-soft)] font-semibold text-[var(--os-dark)] shadow-[inset_0_-2px_0_var(--os-accent)]"
+                : "text-[var(--os-muted-strong)] hover:bg-[var(--os-input)] hover:text-[var(--os-ink)]",
+            )}>
             {tm.has(tab.code) ? tm(tab.code) : tab.label}
             {(badges[tab.suffix] ?? 0) > 0 && (
               <>

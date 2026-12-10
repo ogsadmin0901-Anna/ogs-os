@@ -16,7 +16,7 @@ export const GOAL_STATUSES: readonly GoalStatus[] = [
 ] as const;
 
 interface StatusMeta {
-  /** Nhãn lozenge (giữ tiếng Anh như Jira). */
+  /** Nhãn gốc (tiếng Anh) cho văn bản máy / agent. Giao diện dùng khoá i18n common.goalStatus.<mã>.label / .hint. */
   label: string;
   /** Giải thích tiếng Việt cho tooltip / người mới. */
   hint: string;

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { parseReportView, patchQuery, queryToParams, type ReportView } from "@/components/sales/reports/report-filters";
+import { useTranslations } from "next-intl";
 
 /** Người trong bộ lọc báo cáo (PIC / người mang lead). */
 export interface ReportPerson {
@@ -13,7 +14,8 @@ export interface ReportPerson {
   avatarUrl?: string | null;
 }
 
-// Khung trang Dashboard của space CRM (/spaces/<id>/dashboard): tab Khai thác KH | Công việc + nội dung (bộ lọc trên URL).
+// Khung trang Bảng tổng quan của space CRM (/spaces/<id>/dashboard): tab Khai thác khách hàng | Công việc + nội dung (bộ lọc trên URL).
+// OGS-100: tiêu đề tiếng Việt "Tổng quan khách hàng" (tab Công việc: "Tổng quan công việc"), mô tả 1 câu ngắn.
 // Đổi tab / lọc = router.push trong transition: bộ lọc đổi ngay (optimistic), nội dung cũ mờ đi tới khi dữ liệu mới về
 // (không nháy skeleton). Con bên dưới gọi useReportsNav() để lọc nhanh (vd bấm tên nhân viên).
 
@@ -34,15 +36,7 @@ export function useReportsNav(): ReportsNav {
   return ctx;
 }
 
-const TABS: { value: ReportView; label: string }[] = [
-  { value: "lead", label: "Khai thác KH" },
-  { value: "work", label: "Công việc" },
-];
-
-const SUBTITLE: Record<ReportView, string> = {
-  lead: "Tình hình khai thác khách hàng theo kênh và người mang lead về · lead xếp theo Ngày nhận lead, phase theo stage hiện tại",
-  work: "Sprint burndown, velocity, cumulative flow",
-};
+const TABS: readonly ReportView[] = ["lead", "work"];
 
 export function ReportsFrame({
   spaceId,
@@ -58,6 +52,7 @@ export function ReportsFrame({
   members: ReportPerson[];
   children: ReactNode;
 }) {
+  const t = useTranslations("components.sales.reports.reportsFrame");
   const router = useRouter();
   const tabIdPrefix = useId();
   const [pending, startTransition] = useTransition();
@@ -83,28 +78,28 @@ export function ReportsFrame({
     <ReportsNavContext.Provider value={nav}>
       <div className="space-y-4">
         <header className="min-w-0">
-          <h2 className="text-[17px] font-semibold text-slate-900">Dashboard</h2>
-          <p className="text-[12px] text-slate-500">{SUBTITLE[view]}</p>
+          <h2 className="text-[17px] font-semibold text-[var(--os-ink)]">{t(`tieuDe.${view}`)}</h2>
+          <p className="text-[12px] text-slate-500">{t(`moTa.${view}`)}</p>
         </header>
 
         <div className="flex items-end gap-3 border-b border-slate-200">
-          <div role="tablist" aria-label="Loại báo cáo" className="-mb-px flex gap-5">
-            {TABS.map((t) => (
+          <div role="tablist" aria-label={t("loaiBaoCao")} className="-mb-px flex gap-5">
+            {TABS.map((tab) => (
               <button
-                key={t.value}
-                id={`${tabIdPrefix}-${t.value}`}
+                key={tab}
+                id={`${tabIdPrefix}-${tab}`}
                 type="button"
                 role="tab"
-                aria-selected={view === t.value}
+                aria-selected={view === tab}
                 aria-controls={`${tabIdPrefix}-panel`}
-                data-testid={`report-tab-${t.value}`}
-                onClick={() => view !== t.value && navigate({ view: t.value === "lead" ? null : t.value })}
+                data-testid={`report-tab-${tab}`}
+                onClick={() => view !== tab && navigate({ view: tab === "lead" ? null : tab })}
                 className={cn(
-                  "border-b-2 px-0.5 pb-2 pt-1 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
-                  view === t.value ? "border-blue-600 text-blue-700" : "border-transparent text-slate-600 hover:text-slate-900",
+                  "min-h-11 border-b-2 px-0.5 pb-2 pt-1 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--os-accent)]/40 md:min-h-0 md:text-[13px]",
+                  view === tab ? "border-[var(--os-accent)] text-[var(--os-dark)]" : "border-transparent text-slate-600 hover:text-slate-900",
                 )}
               >
-                {t.label}
+                {t(`tab.${tab}`)}
               </button>
             ))}
           </div>
@@ -112,7 +107,7 @@ export function ReportsFrame({
             {pending && (
               <>
                 <LoaderCircle size={13} className="animate-spin motion-reduce:animate-none" aria-hidden />
-                Đang tải…
+                {t("dangTai")}
               </>
             )}
           </span>

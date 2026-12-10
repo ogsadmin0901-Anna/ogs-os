@@ -469,6 +469,19 @@
   --os-sidebar-collapsed-w: 64px;
   /* Màn ≥ 1600px: nội dung không dàn quá rộng. */
   --os-content-max: 1480px;
+
+  /* Nút nổi (OGS-100): điện thoại = nút tròn "+" 56px cách thanh đáy 16px; máy tính = nút Gửi phản hồi 48px cách đáy 24px.
+     Đáy trang chừa đúng chiều cao nút + khoảng cách + 16px để khi cuộn hết trang nút không đè thẻ / nút cuối cùng. */
+  --os-fab-size: 56px;
+  --os-fab-gap: 16px;
+  --os-page-bottom: calc(var(--os-fab-size) + var(--os-fab-gap) * 2 + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  :root {
+    --os-fab-size: 48px;
+    --os-fab-gap: 24px;
+    --os-page-bottom: calc(var(--os-fab-size) + var(--os-fab-gap) + 16px);
+  }
 }
 
 /* Toast (Sonner, góc phải dưới) — OGS-96: từ 768px có nút tròn Gửi phản hồi (cách đáy 24px, cao 48px) → toast nằm trên nút,
@@ -492,6 +505,9 @@
   --color-os-line: var(--os-line);
   --color-os-muted: var(--os-muted-strong);
   --color-os-ink: var(--os-ink);
+  --color-os-primary: var(--os-primary);
+  --color-os-primary-hover: var(--os-primary-hover);
+  --color-os-danger: var(--os-danger);
 }
 
 @layer components {
@@ -535,14 +551,29 @@
     font-size: 13px;
   }
   .os-btn-primary {
-    background: var(--os-dark);
+    background: var(--os-primary);
     color: #fff;
   }
   .os-btn-primary:hover:not(:disabled) {
-    background: var(--os-dark-active);
+    background: var(--os-primary-hover);
   }
   .os-btn-primary:active:not(:disabled) {
-    background: var(--os-dark-pressed);
+    background: var(--os-primary-pressed);
+  }
+  .os-btn-danger {
+    background: #fff;
+    border-color: #FECACA;
+    color: var(--os-danger);
+  }
+  .os-btn-danger:hover:not(:disabled) {
+    background: var(--os-danger-soft);
+    color: var(--os-danger-hover);
+  }
+  /* Điện thoại: nút cao ≥ 44px (vùng bấm). */
+  @media (max-width: 767px) {
+    .os-btn {
+      min-height: 44px;
+    }
   }
   .os-btn-secondary {
     background: #fff;
@@ -598,6 +629,23 @@
       width: 44px;
       height: 44px;
     }
+  }
+
+  /* Thanh cuộn ngang còn nội dung ở mép (OGS-100): mép đó mờ dần — dấu hiệu "còn tab". Chỉ gắn khi thật sự tràn. */
+  .os-fade-end {
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  }
+  .os-fade-start {
+    mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
+  }
+  .os-fade-both {
+    mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+  }
+  .os-no-scrollbar {
+    scrollbar-width: none;
+  }
+  .os-no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 
   /* Khung xám khi đang tải (skeleton). */

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRef, useState, type KeyboardEvent } from "react";
 import type { GoalStatus } from "@prisma/client";
 import { GOAL_SCORE_MAX, GOAL_STATUS_META, formatGoalScore, statusForScore } from "@/lib/goal-status";
@@ -38,6 +39,7 @@ function scoreForKey(key: string, current: number): number | null {
 }
 
 export function GoalScorePicker({ status, score, onChange, disabled = false, labelledBy }: GoalScorePickerProps) {
+  const tStatus = useTranslations("common.goalStatus");
   const [hover, setHover] = useState<number | null>(null);
   const dotRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const selected = score != null && score >= 1 ? score : null;
@@ -76,7 +78,7 @@ export function GoalScorePicker({ status, score, onChange, disabled = false, lab
           type="button"
           role="radio"
           aria-checked={selected === value}
-          aria-label={`${formatGoalScore(value)} – ${GOAL_STATUS_META[statusForScore(value)].label}`}
+          aria-label={`${formatGoalScore(value)} – ${tStatus(`${statusForScore(value)}.label`)}`}
           tabIndex={value === (selected ?? 1) ? 0 : -1}
           disabled={disabled}
           onClick={() => choose(value)}

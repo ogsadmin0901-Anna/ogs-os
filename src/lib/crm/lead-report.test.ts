@@ -1,7 +1,7 @@
 // node:test — chạy: node --import tsx --test src/lib/crm/lead-report.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assembleLeadReport, leadRange, parseLeadReportFilters, type LeadDealRow } from "@/lib/crm/lead-report";
+import { activeLeadFilterCount, assembleLeadReport, customLeadRange, leadRange, leadReportRange, parseLeadReportFilters, type LeadDealRow } from "@/lib/crm/lead-report";
 import type { LeadPhase } from "@/lib/crm/lead-phase";
 
 const stages = [
@@ -17,7 +17,7 @@ const row = (leadDate: string, phase: LeadPhase, profit: number | null, extra: P
   profit,
   sourceId: null,
   leadById: null,
-  productId: "p",
+  serviceId: "p",
   qualified: phase === "QUALIFIED" || phase === "WON",
   won: phase === "WON",
   ...extra,
@@ -30,11 +30,12 @@ test("kỳ: quý đang chạy cắt tới hôm nay, quý chưa tới = null", ()
 });
 
 test("bộ lọc URL: quý chưa tới về cả năm, granularity mặc định tháng", () => {
-  const f = parseLeadReportFilters({ ly: "2026", lp: "q4", lsrc: "a,b,a", lprod: "p1" }, "2026-05-01");
+  const f = parseLeadReportFilters({ ly: "2026", lp: "q4", lsrc: "a,b,a", lsvc: "p1" }, "2026-05-01");
   assert.equal(f.period, "year");
   assert.equal(f.granularity, "month");
   assert.deepEqual(f.sourceIds, ["a", "b"]);
-  assert.deepEqual(f.productIds, ["p1"]);
+  assert.deepEqual(f.serviceIds, ["p1"]);
+  assert.equal(activeLeadFilterCount(f), 2);
 });
 
 test("AC6: 10 lead tháng 10 — Won 2, Qualified 1, Lead 6, Lost 1; Q-lead 40%, Win 20%", () => {
@@ -93,10 +94,35 @@ test("kỳ theo tháng: tháng đang chạy cắt tới hôm nay, tháng chưa t
   assert.equal(parseLeadReportFilters({ lp: "m13" }, "2026-10-22").period, "year");
 });
 
-test("lead chưa chọn sản phẩm được đếm riêng", () => {
-  const rows = [row("2026-10-02", "LEAD", 1), row("2026-10-03", "LEAD", 2, { productId: null })];
+test("lead chưa chọn dịch vụ được đếm riêng", () => {
+  const rows = [row("2026-10-02", "LEAD", 1), row("2026-10-03", "LEAD", 2, { serviceId: null })];
   const r = assembleLeadReport({ rows, from: "2026-10-01", to: "2026-10-22", granularity: "month", stages, sources: new Map(), people: new Map() });
-  assert.equal(r.summary.missingProduct, 1);
+  assert.equal(r.summary.missingService, 1);
+});
+
+test("OGS-100 — kỳ Tùy chọn: 2 ngày thật, từ ≤ đến, cắt tới hôm nay, tối đa ~2 năm; sai → cả năm", () => {
+  const today = "2026-12-10";
+  assert.deepEqual(customLeadRange("2026-11-01", "2026-11-15", today), { from: "2026-11-01", to: "2026-11-15" });
+  assert.deepEqual(customLeadRange("2026-12-01", "2027-01-31", today), { from: "2026-12-01", to: "2026-12-10" });
+  assert.equal(customLeadRange("2026-11-15", "2026-11-01", today), null);
+  assert.equal(customLeadRange("2026-02-30", "2026-03-01", today), null);
+  assert.equal(customLeadRange("2027-01-01", "2027-01-02", today), null);
+  assert.equal(customLeadRange("2020-01-01", "2026-12-01", today), null);
+  const f = parseLeadReportFilters({ lp: "custom", lfrom: "2026-11-01", lto: "2026-11-15" }, today);
+  assert.equal(f.period, "custom");
+  assert.deepEqual(leadReportRange(f, today), { from: "2026-11-01", to: "2026-11-15" });
+  const bad = parseLeadReportFilters({ lp: "custom", lfrom: "x" }, today);
+  assert.equal(bad.period, "year");
+  assert.deepEqual(leadReportRange(bad, today), { from: "2026-01-01", to: "2026-12-10" });
+  assert.equal(leadRange(2026, "custom", today), null);
+});
+
+test("OGS-100 — deal chưa có Ngày nhận lead (đã thay bằng ngày tạo) vẫn được đếm vào đúng tháng", () => {
+  // Máy chủ (crm-lead-report.ts → toRow) điền leadDate = ngày tạo deal khi Ngày nhận lead trống; model đếm như mọi lead.
+  const rows = [row("2026-11-03", "LEAD", null), row("2026-11-20", "QUALIFIED", 5)];
+  const r = assembleLeadReport({ rows, from: "2026-01-01", to: "2026-12-10", granularity: "month", stages, sources: new Map(), people: new Map() });
+  assert.equal(r.summary.leads, 2);
+  assert.equal(r.buckets.find((b) => b.bucket === "2026-11-01")!.counts.LEAD, 1);
 });
 
 test("GP chưa chốt = Lead + Qualified, không gồm Won / Lost", () => {
