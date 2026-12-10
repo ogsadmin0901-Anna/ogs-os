@@ -32,6 +32,7 @@ type Tx = Prisma.TransactionClient;
 /** Bảng DB của từng loại bản ghi (danh sách cố định — chỉ những tên này được ghép vào câu SQL). */
 const ENTITY_TABLE: Record<EntityType, string> = {
   CUSTOMER: "crm_customer",
+  CUSTOMER_CONTACT: "crm_customer_contact",
   DEAL: "work_item",
   EMPLOYEE: "hr_employee",
   EMPLOYEE_CONTRACT: "hr_employee_contract",
@@ -46,9 +47,13 @@ const ymdOf = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 function toBatchRow(b: {
   id: string; code: string; sources: string[]; status: BatchStatus; startedAt: Date; finishedAt: Date | null;
-  rolledBackAt: Date | null; createdBy: string; summary: Prisma.JsonValue | null;
+  rolledBackAt: Date | null; createdBy: string; summary: Prisma.JsonValue | null; kind?: string | null; spaceId?: string | null;
 }): BatchRow {
-  return { ...b, summary: (b.summary as unknown as BatchSummary | null) ?? null };
+  return {
+    id: b.id, code: b.code, sources: b.sources, status: b.status, startedAt: b.startedAt, finishedAt: b.finishedAt,
+    rolledBackAt: b.rolledBackAt, createdBy: b.createdBy, kind: b.kind ?? null, spaceId: b.spaceId ?? null,
+    summary: (b.summary as unknown as BatchSummary | null) ?? null,
+  };
 }
 
 export class PrismaImportStore implements ImportStore {
@@ -107,7 +112,7 @@ export class PrismaImportStore implements ImportStore {
     return this.db.$transaction((tx) => fn(new PrismaImportTx(tx)), TX_OPTIONS);
   }
 
-  async rollback(batchId: string, now: Date): Promise<RollbackOutcome> {
+  async rollback(batchId: string, now: Date, by: string | null = null): Promise<RollbackOutcome> {
     return this.db.$transaction(async (tx) => {
       // Khoá lô: 2 lệnh hoàn tác cùng lúc → lệnh sau chờ rồi thấy lô đã hoàn tác.
       const locked = await tx.$queryRaw<{ status: string }[]>`SELECT "status"::text AS "status" FROM "import_batch" WHERE "id" = ${batchId} FOR UPDATE`;
@@ -159,7 +164,7 @@ export class PrismaImportStore implements ImportStore {
         if (n) deleted[type] = n;
       }
       await tx.importRecord.updateMany({ where: { batchId, rolledBackAt: null }, data: { rolledBackAt: now } });
-      await tx.importBatch.update({ where: { id: batchId }, data: { status: "ROLLED_BACK", rolledBackAt: now } });
+      await tx.importBatch.update({ where: { id: batchId }, data: { status: "ROLLED_BACK", rolledBackAt: now, rolledBackById: by } });
       return { blockers: [], deleted, alreadyGone };
     }, TX_OPTIONS);
   }

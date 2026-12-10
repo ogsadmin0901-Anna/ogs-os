@@ -87,3 +87,25 @@ Lệnh `import:legacy` vẫn giữ luật chặn DB thật.
 | `sales-reference-db.ts` | `ReferenceStore` trên Prisma |
 | `sales-reference-fixtures.ts` | Bộ mẫu giả 21 dòng / 16 khách + bộ lỗi |
 | `src/actions/crm-sales-sheet-import.ts` | Server actions (kiểm Admin hệ thống) |
+
+## Màn "Nhập khách" trong Cài đặt CRM (OGS-92 · DATA-04)
+
+Màn thứ hai đọc cùng tab **"Customer & Deal Reference"**, ở **Cài đặt CRM → Nhập khách** (`/spaces/<id>/settings/customer-import`),
+chỉ Admin hệ thống. Dùng lại phần đọc cột / gom dòng / mã CUS / đọc OS + khoá của OGS-91; luật riêng:
+
+- Nhận `.xlsx` và `.csv`, tối đa 2 MB / 500 dòng (kiểm ở máy chủ).
+- Phụ trách không ghép được / ghép ra hơn 1 người / chưa là thành viên, Nguồn không có trong danh mục, các dòng cùng mã lệch
+  Tên / Đầu mối / Phụ trách / Nguồn → **Lỗi**, khoá nút Nhập. Trùng mã / tên với OS → **Bỏ qua** (không sửa hồ sơ cũ).
+- Bấm Nhập: gửi lại file, so mã băm file + mã băm kết quả xem trước, khác → không ghi gì. Lô `kind = CUSTOMERS_ONLY` (cột của
+  `import_batch`), liên kết cả khách lẫn đầu mối chính (`CUSTOMER_CONTACT`) → **Hoàn tác** theo luật OGS-70 (`rollbackBatch`).
+- Báo cáo đối soát xlsx: route `api/spaces/[spaceId]/customer-import/[code]/report`, mọi ô chữ thoát công thức.
+- Liên kết dòng nguồn dùng chung khoá với OGS-91 (`Customer & Deal Reference · <spaceId>`).
+
+| File | Việc |
+|---|---|
+| `customer-import-model.ts` | Đọc file (xlsx/csv, giới hạn), phân loại Tạo / Bỏ qua / Lỗi (thuần) |
+| `customer-import-view.ts`, `customer-import-i18n.ts` | Nhãn VI/EN, tổng số, báo cáo đối soát + `escapeFormula` (thuần) |
+| `customer-import.ts` | Xem trước / bấm Nhập qua `ReferenceStore` |
+| `customer-import-db.ts`, `customer-import-queries.ts` | Bản Prisma, đọc lịch sử lô |
+| `customer-import-fixtures.ts` | Bộ mẫu giả 21 dòng / 16 khách (phụ trách Thu Trang) + bộ lỗi |
+| `src/actions/crm-customer-import.ts` | Server actions (kiểm Admin hệ thống đầu tiên) |

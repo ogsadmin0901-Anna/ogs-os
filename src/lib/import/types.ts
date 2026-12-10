@@ -3,8 +3,8 @@
 /** Nguồn dữ liệu (1 file Google Sheet tải về). FIN_OPS / FIN_MODEL thêm sau OGS-69. */
 export type SourceKey = "SALES" | "HR";
 
-/** Loại bản ghi OS do import tạo — mỗi loại có 1 dòng ImportRecord. */
-export type EntityType = "CUSTOMER" | "DEAL" | "EMPLOYEE" | "EMPLOYEE_CONTRACT";
+/** Loại bản ghi OS do import tạo — mỗi loại có 1 dòng ImportRecord. CUSTOMER_CONTACT: đầu mối chính của khách (OGS-92). */
+export type EntityType = "CUSTOMER" | "CUSTOMER_CONTACT" | "DEAL" | "EMPLOYEE" | "EMPLOYEE_CONTRACT";
 
 /** Kết quả 1 dòng nguồn. */
 export type RowOutcome = "IMPORTED" | "ALREADY" | "REJECTED" | "PENDING";

@@ -18,16 +18,30 @@ type Tx = Prisma.TransactionClient;
 
 const TX_OPTIONS = { timeout: 5 * 60_000, maxWait: 30_000 };
 
-async function readContext(db: Tx | PrismaClient, spaceId: string): Promise<ReferenceContext> {
+/**
+ * Đọc OS cho bộ phân loại (dùng chung với màn Nhập khách OGS-92 — customer-import-db.ts). Thứ tự cố định (có id phá hoà) để cùng dữ liệu
+ * → cùng kết quả (OGS-92 so mã băm kết quả lúc xem trước với lúc bấm Nhập).
+ */
+export async function readContext(db: Tx | PrismaClient, spaceId: string): Promise<ReferenceContext> {
   const [customers, users, members, industries, leadSources] = await Promise.all([
-    db.crmCustomer.findMany({ where: { spaceId }, select: { id: true, code: true, name: true }, orderBy: { createdAt: "asc" } }),
-    db.user.findMany({ where: { ...humanUserWhere(), locked: false }, select: { id: true, username: true, name: true } }),
+    db.crmCustomer.findMany({ where: { spaceId }, select: { id: true, code: true, name: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
+    db.user.findMany({ where: { ...humanUserWhere(), locked: false }, select: { id: true, username: true, name: true }, orderBy: { username: "asc" } }),
     db.spaceMember.findMany({ where: { spaceId }, select: { userId: true } }),
-    db.crmIndustry.findMany({ where: { spaceId }, select: { id: true, name: true, active: true }, orderBy: { order: "asc" } }),
-    db.crmLeadSource.findMany({ where: { spaceId }, select: { id: true, name: true, active: true }, orderBy: { order: "asc" } }),
+    db.crmIndustry.findMany({ where: { spaceId }, select: { id: true, name: true, active: true }, orderBy: [{ order: "asc" }, { id: "asc" }] }),
+    db.crmLeadSource.findMany({ where: { spaceId }, select: { id: true, name: true, active: true }, orderBy: [{ order: "asc" }, { id: "asc" }] }),
   ]);
   const memberIds = new Set(members.map((m) => m.userId));
   return { customers, users: users.map((u) => ({ ...u, isMember: memberIds.has(u.id) })), industries, leadSources };
+}
+
+/**
+ * Khoá tới hết transaction rồi đọc OS. Cùng khoá với form Thêm khách / nhập Excel (trùng tên); thêm khoá riêng của luồng nhập từ SALES
+ * Sheet (chung cho màn OGS-91 và màn Nhập khách OGS-92): 2 lượt nhập cùng lúc → lượt sau chờ rồi thấy khách đã có.
+ */
+export async function lockAndReadContext(tx: Tx, spaceId: string): Promise<ReferenceContext> {
+  await lockCustomerNames(tx, spaceId);
+  await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`crm-sales-reference:${spaceId}`}))`;
+  return readContext(tx, spaceId);
 }
 
 export class PrismaReferenceStore implements ReferenceStore {
@@ -46,11 +60,8 @@ class PrismaReferenceTx implements ReferenceTx {
   constructor(private tx: Tx) {}
   private profileStatus: string | null | undefined;
 
-  async lockAndReadContext(spaceId: string): Promise<ReferenceContext> {
-    // Cùng khoá với form Thêm khách / nhập Excel (trùng tên); thêm khoá riêng: 2 lượt nhập cùng lúc → lượt sau chờ rồi thấy khách đã có.
-    await lockCustomerNames(this.tx, spaceId);
-    await this.tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`crm-sales-reference:${spaceId}`}))`;
-    return readContext(this.tx, spaceId);
+  lockAndReadContext(spaceId: string): Promise<ReferenceContext> {
+    return lockAndReadContext(this.tx, spaceId);
   }
 
   async addLeadSources(spaceId: string, names: readonly string[]): Promise<string[]> {

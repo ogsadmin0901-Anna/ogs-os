@@ -15,6 +15,9 @@ export interface BatchRow {
   rolledBackAt: Date | null;
   createdBy: string;
   summary: BatchSummary | null;
+  /** OGS-92: null = lô lệnh OGS-70; "CUSTOMERS_ONLY" = lô màn Nhập khách. */
+  kind?: string | null;
+  spaceId?: string | null;
 }
 
 export interface NewRecord {
@@ -142,15 +145,19 @@ export interface ImportStore {
   updateBatch(id: string, patch: { status: BatchStatus; finishedAt?: Date | null; rolledBackAt?: Date | null; summary?: BatchSummary }): Promise<void>;
   findBatch(code: string): Promise<BatchRow | null>;
   transaction<T>(fn: (tx: ImportTx) => Promise<T>): Promise<T>;
-  /** Hoàn tác cả lô trong 1 transaction: có bản ghi chặn → không xoá gì; không → xoá hết, đánh dấu dòng liên kết hết hiệu lực. */
-  rollback(batchId: string, now: Date): Promise<RollbackOutcome>;
+  /**
+   * Hoàn tác cả lô trong 1 transaction: có bản ghi chặn → không xoá gì; không → xoá hết, đánh dấu dòng liên kết hết hiệu lực.
+   * `by` = id người bấm Hoàn tác (màn Nhập khách OGS-92); lệnh OGS-70 không truyền.
+   */
+  rollback(batchId: string, now: Date, by?: string | null): Promise<RollbackOutcome>;
 }
 
 /** Thứ tự xoá khi hoàn tác: bản ghi con trước, bản ghi cha sau. */
-export const ROLLBACK_ORDER: readonly EntityType[] = ["EMPLOYEE_CONTRACT", "DEAL", "EMPLOYEE", "CUSTOMER"];
+export const ROLLBACK_ORDER: readonly EntityType[] = ["EMPLOYEE_CONTRACT", "DEAL", "EMPLOYEE", "CUSTOMER_CONTACT", "CUSTOMER"];
 
 export const ENTITY_LABEL: Record<EntityType, string> = {
   CUSTOMER: "Khách hàng",
+  CUSTOMER_CONTACT: "Đầu mối",
   DEAL: "Deal",
   EMPLOYEE: "Nhân sự",
   EMPLOYEE_CONTRACT: "Hợp đồng",

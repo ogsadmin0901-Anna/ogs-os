@@ -129,14 +129,14 @@ export type RollbackResult =
  * Hoàn tác lô theo mã: cả lô hoặc không xoá gì. Lô "Xong" (và lô "Lỗi" — phần nguồn đã ghi xong trước khi lỗi) hoàn tác được.
  * Bản ghi đã bị sửa sau import / đang bị dữ liệu ngoài lô trỏ tới → dừng, trả danh sách bản ghi chặn. Bộ đếm mã không lùi.
  */
-export async function rollbackBatch(store: ImportStore, code: string, now: Date = new Date()): Promise<RollbackResult> {
+export async function rollbackBatch(store: ImportStore, code: string, now: Date = new Date(), by: string | null = null): Promise<RollbackResult> {
   const batch = await store.findBatch(code.trim());
   if (!batch) return { ok: false, error: `Không có lô ${code}`, blockers: [] };
   if (batch.status === "ROLLED_BACK") {
     return { ok: false, error: `Lô ${batch.code} đã hoàn tác lúc ${batch.rolledBackAt?.toISOString() ?? "?"}`, blockers: [] };
   }
   if (batch.status === "RUNNING") return { ok: false, error: `Lô ${batch.code} đang chạy — chờ chạy xong rồi hoàn tác`, blockers: [] };
-  const outcome = await store.rollback(batch.id, now);
+  const outcome = await store.rollback(batch.id, now, by);
   if (outcome.blockers.length) {
     return { ok: false, error: `Không hoàn tác lô ${batch.code}: ${outcome.blockers.length} bản ghi đã bị sửa / đang được dùng — không xoá gì`, blockers: outcome.blockers };
   }

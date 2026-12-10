@@ -39,6 +39,8 @@ export interface MemoryData {
   departments: { id: string; name: string }[];
   jobTitles: { id: string; name: string }[];
   customers: Map<string, Row>;
+  /** Đầu mối của khách (OGS-92) — trường customerId. */
+  customerContacts: Map<string, Row>;
   deals: Map<string, Row>;
   employees: Map<string, Row>;
   contracts: Map<string, Row>;
@@ -49,8 +51,9 @@ export interface MemoryData {
   records: MemoryRecord[];
 }
 
-const TABLE: Record<EntityType, "customers" | "deals" | "employees" | "contracts"> = {
+const TABLE: Record<EntityType, "customers" | "customerContacts" | "deals" | "employees" | "contracts"> = {
   CUSTOMER: "customers",
+  CUSTOMER_CONTACT: "customerContacts",
   DEAL: "deals",
   EMPLOYEE: "employees",
   EMPLOYEE_CONTRACT: "contracts",
@@ -64,7 +67,7 @@ export function rowHash(row: Row): string {
 export function emptyMemoryData(): MemoryData {
   return {
     spaces: [], stages: [], members: [], departments: [], jobTitles: [],
-    customers: new Map(), deals: new Map(), employees: new Map(), contracts: new Map(),
+    customers: new Map(), customerContacts: new Map(), deals: new Map(), employees: new Map(), contracts: new Map(),
     counters: new Map(), refs: [], records: [],
   };
 }
@@ -73,7 +76,7 @@ function clone(d: MemoryData): MemoryData {
   const m = (x: Map<string, Row>) => new Map([...x].map(([k, v]) => [k, { ...v }]));
   return {
     ...d,
-    customers: m(d.customers), deals: m(d.deals), employees: m(d.employees), contracts: m(d.contracts),
+    customers: m(d.customers), customerContacts: m(d.customerContacts), deals: m(d.deals), employees: m(d.employees), contracts: m(d.contracts),
     counters: new Map(d.counters), refs: [...d.refs], records: d.records.map((r) => ({ ...r })),
   };
 }
@@ -216,6 +219,8 @@ export class MemoryImportStore implements ImportStore {
     if (type === "CUSTOMER") {
       const n = [...this.data.deals.values()].filter((x) => x.customerId === targetId && !inBatch.has(x.id)).length;
       if (n) out.push(`deals (${n} dòng)`);
+      const c = [...this.data.customerContacts.values()].filter((x) => x.customerId === targetId && !inBatch.has(x.id)).length;
+      if (c) out.push(`crm_customer_contact (${c} dòng)`);
     }
     if (type === "EMPLOYEE") {
       const n = [...this.data.contracts.values()].filter((x) => x.employeeId === targetId && !inBatch.has(x.id)).length;
@@ -227,7 +232,10 @@ export class MemoryImportStore implements ImportStore {
     return out;
   }
 
-  async rollback(batchId: string, now: Date): Promise<RollbackOutcome> {
+  /** Người bấm Hoàn tác của từng lô (OGS-92) — prisma-store ghi vào import_batch.rolledBackById. */
+  rolledBackBy = new Map<string, string | null>();
+
+  async rollback(batchId: string, now: Date, by: string | null = null): Promise<RollbackOutcome> {
     const recs = this.data.records.filter((r) => r.batchId === batchId && !r.rolledBackAt);
     const inBatch = new Set(recs.map((r) => r.entityId));
     const blockers: RollbackBlocker[] = [];
@@ -249,6 +257,7 @@ export class MemoryImportStore implements ImportStore {
     }
     for (const r of recs) r.rolledBackAt = now;
     await this.updateBatch(batchId, { status: "ROLLED_BACK", rolledBackAt: now });
+    this.rolledBackBy.set(batchId, by);
     return { blockers: [], deleted, alreadyGone };
   }
 }

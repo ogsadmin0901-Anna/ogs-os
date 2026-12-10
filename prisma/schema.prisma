@@ -5089,10 +5089,23 @@ model ImportBatch {
   summary      Json?
   /// Tên người chạy lệnh (chữ tự do, không phải tài khoản OS).
   createdBy    String            @db.VarChar(120)
+  /// OGS-92 — loại lô: null = lệnh import OGS-70; "CUSTOMERS_ONLY" = màn Cài đặt CRM → Nhập khách (chỉ tạo khách).
+  kind          String?   @db.VarChar(30)
+  /// OGS-92 — space CRM nhận khách (lô của màn Nhập khách). Không khoá ngoại.
+  spaceId       String?   @db.VarChar(30)
+  /// OGS-92 — tên file đã tải + mã băm sha256 (hex) của file.
+  fileName      String?   @db.VarChar(255)
+  fileHash      String?   @db.VarChar(64)
+  /// OGS-92 — người bấm Nhập (id User, không khoá ngoại) + lúc xác nhận. Cũng là người tải file (cùng phiên, cùng file).
+  confirmedById String?   @db.VarChar(30)
+  confirmedAt   DateTime? @db.Timestamptz()
+  /// OGS-92 — người bấm Hoàn tác (id User, không khoá ngoại); lúc hoàn tác = rolledBackAt.
+  rolledBackById String?  @db.VarChar(30)
 
   records ImportRecord[]
 
   @@index([startedAt])
+  @@index([kind, spaceId])
   @@map("import_batch")
 }
 

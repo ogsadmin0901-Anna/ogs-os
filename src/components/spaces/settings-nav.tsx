@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const NAV_BY_TYPE: Record<string, { href: string; label: string }[]> = {
+const NAV_BY_TYPE: Record<string, { href: string; label: string; adminOnly?: boolean }[]> = {
   SCRUM: [
     { href: "", label: "General" },
     { href: "/roles", label: "Vai trò & phân quyền" },
@@ -33,14 +33,16 @@ const NAV_BY_TYPE: Record<string, { href: string; label: string }[]> = {
     { href: "/partners", label: "Đối tác" },
     { href: "/campaign-reasons", label: "Lý do thất bại (Chiến dịch)" },
     { href: "/customer-fields", label: "Customer Fields" },
+    // OGS-92: nhập khách từ SALES Sheet — chỉ Admin (máy chủ kiểm lại ở trang + mọi action).
+    { href: "/customer-import", label: "Nhập khách", adminOnly: true },
     { href: "/enterprise", label: "Enterprise" },
   ],
 };
 
-export function SettingsNav({ spaceId, spaceType }: { spaceId: string; spaceType: string }) {
+export function SettingsNav({ spaceId, spaceType, isAdmin = false }: { spaceId: string; spaceType: string; isAdmin?: boolean }) {
   const pathname = usePathname();
   const basePath = `/spaces/${spaceId}/settings`;
-  const nav = NAV_BY_TYPE[spaceType] ?? NAV_BY_TYPE.SCRUM;
+  const nav = (NAV_BY_TYPE[spaceType] ?? NAV_BY_TYPE.SCRUM).filter((item) => !item.adminOnly || isAdmin);
 
   return (
     // Điện thoại: hàng ngang cuộn được trên nội dung; từ md: cột dọc bên trái.
