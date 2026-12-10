@@ -11,7 +11,8 @@
 # (không đặc quyền) — code mới không bao giờ chạy dưới root. Thư mục app thuộc root (ogsapp chỉ ghi .next/cache), env ở
 # /etc/ogs-os/env.production (root:ogsapp 0640) — root không chown / chmod đường dẫn nào ogsapp kiểm soát.
 #
-# Thứ tự: khoá → ảnh chụp + kiểm → backup DB → prisma db push (mất dữ liệu = DỪNG) → SQL bootstrap → giữ bản cũ → thay bản chạy
+# Thứ tự: khoá → ảnh chụp + kiểm → backup DB → prisma db push (chỉ thêm = tự áp; mất dữ liệu = DỪNG) → SQL bootstrap → SQL của task
+# (mỗi file 1 lần) → giữ bản cũ → thay bản chạy
 # → restart (ogsapp) → kiểm /login (không sống = quay về bản cũ) → báo phát hành cho OS.
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
@@ -54,6 +55,13 @@ for f in bootstrap.sql agent-workflows.sql; do
   [ -f "$SNAP/_release/sql/$f" ] || die "Bản build thiếu _release/sql/$f"
   # psql coi dòng bắt đầu bằng \ là lệnh của psql (vd \! chạy shell) — SQL phát hành không được có.
   if grep -qE '^[[:space:]]*\\' "$SNAP/_release/sql/$f"; then die "_release/sql/$f có lệnh psql (dòng bắt đầu bằng \\) — từ chối"; fi
+done
+for f in "$SNAP"/_release/sql/tasks/*.sql; do
+  [ -e "$f" ] || continue
+  [[ "$(basename "$f")" =~ ^20[0-9A-Za-z._-]+\.sql$ ]] || die "Tên file SQL của task lạ: $(basename "$f")"
+  if grep -qE '^[[:space:]]*\\' "$f"; then die "_release/sql/tasks/$(basename "$f") có lệnh psql (dòng bắt đầu bằng \\) — từ chối"; fi
+  # File chạy trong transaction của script (cùng dòng ghi ogs_sql_applied) — tự BEGIN / COMMIT sẽ phá điều đó.
+  if grep -qiE '^[[:space:]]*(BEGIN|COMMIT|ROLLBACK)[[:space:]]*;' "$f"; then die "_release/sql/tasks/$(basename "$f") tự mở / đóng transaction — bỏ BEGIN / COMMIT"; fi
 done
 [ -f "$SNAP/server.js" ] || die "Bản build thiếu server.js"
 [ -f "$SNAP/_release/schema.prisma" ] || die "Bản build thiếu _release/schema.prisma"
@@ -165,6 +173,31 @@ fi
 step "4/7 SQL bootstrap (prisma/sql) — chạy bằng role ${PG_USER}, không superuser"
 cat "$SNAP/_release/sql/bootstrap.sql" "$SNAP/_release/sql/agent-workflows.sql" \
   | ( cd "$WORK" && as_psql -f - )
+
+# SQL của task (prisma/sql/20*.sql — dữ liệu mẫu, quyền, trigger, sửa dữ liệu cũ mà db push không làm). Owner 10/12: trước đây người
+# phải chạy tay → có file bị quên (OGS-79, OGS-90). Nay: theo thứ tự tên, file nào CHƯA có trong ogs_sql_applied thì chạy — file + dòng
+# ghi nhận trong CÙNG 1 transaction (lỗi → Postgres huỷ cả file, chưa ghi nhận, lượt phát hành dừng, bản đang chạy giữ nguyên).
+# Đã chạy thì không chạy lại, kể cả khi nội dung file đổi sau đó (chỉ cảnh báo) — sửa dữ liệu tiếp thì viết file mới.
+run_task_sql() {
+  local dir="$SNAP/_release/sql/tasks" f name sha done_sha
+  [ -d "$dir" ] || { echo "(bản build không kèm SQL của task — bỏ qua)"; return 0; }
+  ( cd "$WORK" && as_psql -tA -c "SELECT to_regclass('public.ogs_sql_applied') IS NOT NULL" ) | grep -qx t \
+    || die "Chưa có bảng ogs_sql_applied (schema.prisma model OgsSqlApplied) — db push chưa tạo?"
+  for f in $(find "$dir" -maxdepth 1 -type f -name '20*.sql' | sort); do
+    name="$(basename "$f")"
+    sha="$(sha256sum "$f" | cut -c1-64)"
+    done_sha="$( ( cd "$WORK" && as_psql -tA -v name="$name" <<<"SELECT sha256 FROM ogs_sql_applied WHERE file = :'name'" ) )"
+    if [ -n "$done_sha" ]; then
+      [ "$done_sha" = "$sha" ] || echo "⚠️  $name đã chạy trước đây nhưng nội dung đã đổi — KHÔNG chạy lại (sửa tiếp thì viết file mới)"
+      continue
+    fi
+    echo "▶ chạy SQL của task: $name"
+    { cat "$f"; printf '\nINSERT INTO ogs_sql_applied ("file", "sha256") VALUES (%s, %s);\n' "'$name'" "'$sha'"; } \
+      | ( cd "$WORK" && as_psql --single-transaction -f - ) \
+      || die "SQL của task $name lỗi — Postgres đã huỷ cả file, bản đang chạy giữ nguyên. Sửa file (hoặc viết file mới) rồi phát hành lại"
+  done
+}
+run_task_sql
 
 app_pm2() { ( cd "$LIVE" && runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" PM2_HOME="/home/$APP_USER/.pm2" pm2 "$@" ); }
 restart_app() {

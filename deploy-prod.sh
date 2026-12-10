@@ -40,6 +40,7 @@ rm -f "$S"/.env*
 mkdir -p "$S/_release/sql"
 cp prisma/schema.prisma "$S/_release/"
 cp prisma/sql/bootstrap.sql prisma/sql/agent-workflows.sql "$S/_release/sql/"
+mkdir -p "$S/_release/sql/tasks" && cp prisma/sql/20*.sql "$S/_release/sql/tasks/" 2>/dev/null || true   # SQL của task — phát hành chạy mỗi file 1 lần
 node -p "require('prisma/package.json').version" > "$S/_release/prisma-version"
 echo "$BUILD_REF" > "$S/_release/ref"
 

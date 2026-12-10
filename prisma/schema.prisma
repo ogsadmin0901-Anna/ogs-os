@@ -2494,6 +2494,16 @@ model AgentWorkflow {
 }
 
 /// Mỗi lần lưu quy trình (kể cả khôi phục) — ai, lúc nào, ghi chú, bản đã lưu.
+/// File SQL của task (prisma/sql/20*.sql — dữ liệu mẫu, quyền, trigger, sửa dữ liệu cũ mà db push không làm) đã chạy trên DB này.
+/// server/ogs-os-release.sh ghi: mỗi file chạy ĐÚNG 1 lần (cùng transaction với file đó), sau prisma db push. Owner 10/12.
+model OgsSqlApplied {
+  file      String   @id @db.VarChar(200)
+  sha256    String   @db.Char(64)
+  appliedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@map("ogs_sql_applied")
+}
+
 model AgentWorkflowHistory {
   id          String         @id @default(cuid(2)) @db.VarChar(30)
   /// Cột cũ (trước 2026-11-18e) — dòng mới để null.
