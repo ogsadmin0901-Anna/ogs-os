@@ -30,13 +30,32 @@ import type { BatchStatus, BatchSummary, EntityType, SourceKey } from "@/lib/imp
 type Tx = Prisma.TransactionClient;
 
 /** Bảng DB của từng loại bản ghi (danh sách cố định — chỉ những tên này được ghép vào câu SQL). */
-const ENTITY_TABLE: Record<EntityType, string> = {
+export const ENTITY_TABLE: Record<EntityType, string> = {
   CUSTOMER: "crm_customer",
   CUSTOMER_CONTACT: "crm_customer_contact",
   DEAL: "work_item",
   EMPLOYEE: "hr_employee",
   EMPLOYEE_CONTRACT: "hr_employee_contract",
+  PROJECT: "space_project",
+  PROJECT_CUSTOMER: "crm_customer_project",
 };
+
+/**
+ * Cột mà ImportRecord.entityId trỏ tới — mặc định "id". Bảng nối không có cột id (crm_customer_project, khoá 2 cột) → entityId = id dự án:
+ * dấu nội dung (md5) tính trên MỌI dòng nối của dự án đó (thêm / bớt khách sau khi nhập → khác dấu → chặn hoàn tác), hoàn tác xoá theo cột này.
+ */
+export const ENTITY_KEY: Partial<Record<EntityType, string>> = { PROJECT_CUSTOMER: "projectId" };
+
+/**
+ * Câu SQL (cố định, không có dữ liệu người dùng) cho dấu nội dung các bản ghi `ids` ($1) của 1 loại: trả (id, hash). Bảng có cột id: md5 của
+ * dòng; bảng nối: md5 các dòng cùng khoá (sắp theo nội dung) — 1 dòng thì trùng công thức md5(row_to_json(t)::text).
+ */
+export function entityHashSql(type: EntityType): string {
+  const table = ident(ENTITY_TABLE[type]);
+  const key = ident(ENTITY_KEY[type] ?? "id");
+  return `SELECT t.${key}::text AS "id", md5(string_agg(row_to_json(t)::text, '|' ORDER BY row_to_json(t)::text)) AS "hash"
+            FROM ${table} t WHERE t.${key} = ANY($1::text[]) GROUP BY 1`;
+}
 
 /** Tên bảng / cột lấy từ catalog Postgres → đặt trong ngoặc kép an toàn. */
 const ident = (name: string) => `"${name.replace(/"/g, '""')}"`;
@@ -131,14 +150,20 @@ export class PrismaImportStore implements ImportStore {
       const blockers: RollbackBlocker[] = [];
       let alreadyGone = 0;
 
+      // Bảng nối của lô (không có cột id): dòng nối của chính lô không tính là "dữ liệu ngoài lô trỏ tới".
+      const batchLinks = new Map<string, { column: string; ids: string[] }>();
+      for (const [type, list] of byType) {
+        const key = ENTITY_KEY[type];
+        if (key) batchLinks.set(ENTITY_TABLE[type], { column: key, ids: list.map((r) => r.entityId) });
+      }
+
       for (const [type, list] of byType) {
         const table = ident(ENTITY_TABLE[type]);
+        const key = ident(ENTITY_KEY[type] ?? "id");
         const ids = list.map((r) => r.entityId);
-        // Khoá dòng + md5 nội dung hiện tại (cùng công thức với sealRecords).
-        const rows = await tx.$queryRawUnsafe<{ id: string; hash: string }[]>(
-          `SELECT t."id" AS "id", md5(row_to_json(t)::text) AS "hash" FROM ${table} t WHERE t."id" = ANY($1::text[]) FOR UPDATE`,
-          ids,
-        );
+        // Khoá dòng rồi tính md5 nội dung hiện tại (cùng công thức với sealRecords).
+        await tx.$queryRawUnsafe(`SELECT 1 AS "ok" FROM ${table} t WHERE t.${key} = ANY($1::text[]) FOR UPDATE`, ids);
+        const rows = await tx.$queryRawUnsafe<{ id: string; hash: string }[]>(entityHashSql(type), ids);
         const hashOf = new Map(rows.map((r) => [r.id, r.hash]));
         for (const r of list) {
           const base = { entityType: type, entityId: r.entityId, source: r.source, sheet: r.sheet, sourceKey: r.sourceKey };
@@ -146,7 +171,7 @@ export class PrismaImportStore implements ImportStore {
           if (h === undefined) alreadyGone++;
           else if (h !== r.rowHash) blockers.push({ ...base, reason: "Đã bị sửa sau khi import" });
         }
-        for (const ref of await outsideRefs(tx, ENTITY_TABLE[type], ids, allIds)) {
+        for (const ref of await outsideRefs(tx, ENTITY_TABLE[type], ids, allIds, batchLinks)) {
           const r = list.find((x) => x.entityId === ref.target)!;
           blockers.push({
             entityType: type, entityId: r.entityId, source: r.source, sheet: r.sheet, sourceKey: r.sourceKey,
@@ -160,7 +185,7 @@ export class PrismaImportStore implements ImportStore {
       for (const type of ROLLBACK_ORDER) {
         const ids = (byType.get(type) ?? []).map((r) => r.entityId);
         if (!ids.length) continue;
-        const n = await tx.$executeRawUnsafe(`DELETE FROM ${ident(ENTITY_TABLE[type])} WHERE "id" = ANY($1::text[])`, ids);
+        const n = await tx.$executeRawUnsafe(`DELETE FROM ${ident(ENTITY_TABLE[type])} WHERE ${ident(ENTITY_KEY[type] ?? "id")} = ANY($1::text[])`, ids);
         if (n) deleted[type] = n;
       }
       await tx.importRecord.updateMany({ where: { batchId, rolledBackAt: null }, data: { rolledBackAt: now } });
@@ -172,9 +197,16 @@ export class PrismaImportStore implements ImportStore {
 
 /**
  * Dòng NGOÀI lô đang trỏ (khoá ngoại 1 cột) tới các bản ghi `ids` của bảng `table`. Dòng có cột "id" nằm trong `batchIds` (bản ghi
- * cùng lô, vd deal của khách cùng lô) không tính. Đọc khoá ngoại từ pg_constraint nên bảng thêm sau này cũng được kiểm.
+ * cùng lô, vd deal của khách cùng lô) không tính; bảng nối không có cột id thì bỏ dòng nối của lô (`batchLinks`: bảng → cột khoá + giá
+ * trị — OGS-112). Đọc khoá ngoại từ pg_constraint nên bảng thêm sau này cũng được kiểm.
  */
-async function outsideRefs(tx: Tx, table: string, ids: readonly string[], batchIds: readonly string[]): Promise<{ table: string; column: string; target: string; count: number }[]> {
+async function outsideRefs(
+  tx: Tx,
+  table: string,
+  ids: readonly string[],
+  batchIds: readonly string[],
+  batchLinks: ReadonlyMap<string, { column: string; ids: readonly string[] }> = new Map(),
+): Promise<{ table: string; column: string; target: string; count: number }[]> {
   const fks = await tx.$queryRaw<{ tbl: string; col: string; hasId: boolean }[]>`
     SELECT cl.relname AS "tbl", att.attname AS "col",
            EXISTS (SELECT 1 FROM pg_attribute a2 WHERE a2.attrelid = cl.oid AND a2.attname = 'id' AND NOT a2.attisdropped) AS "hasId"
@@ -187,12 +219,16 @@ async function outsideRefs(tx: Tx, table: string, ids: readonly string[], batchI
   const out: { table: string; column: string; target: string; count: number }[] = [];
   for (const fk of fks) {
     const col = ident(fk.col);
+    const link = fk.hasId ? undefined : batchLinks.get(fk.tbl);
     const sql = fk.hasId
       ? `SELECT t.${col}::text AS "target", count(*)::int AS "count" FROM ${ident(fk.tbl)} t
            WHERE t.${col} = ANY($1::text[]) AND NOT (t."id"::text = ANY($2::text[])) GROUP BY 1`
-      : `SELECT t.${col}::text AS "target", count(*)::int AS "count" FROM ${ident(fk.tbl)} t
+      : link
+        ? `SELECT t.${col}::text AS "target", count(*)::int AS "count" FROM ${ident(fk.tbl)} t
+           WHERE t.${col} = ANY($1::text[]) AND NOT (t.${ident(link.column)}::text = ANY($2::text[])) GROUP BY 1`
+        : `SELECT t.${col}::text AS "target", count(*)::int AS "count" FROM ${ident(fk.tbl)} t
            WHERE t.${col} = ANY($1::text[]) AND cardinality($2::text[]) >= 0 GROUP BY 1`;
-    const rows = await tx.$queryRawUnsafe<{ target: string; count: number }[]>(sql, ids, batchIds);
+    const rows = await tx.$queryRawUnsafe<{ target: string; count: number }[]>(sql, ids, link ? [...link.ids] : batchIds);
     for (const r of rows) out.push({ table: fk.tbl, column: fk.col, target: r.target, count: Number(r.count) });
   }
   return out;
@@ -214,6 +250,7 @@ class PrismaImportTx implements ImportTx {
 
   async sealRecords(batchId: string, source: SourceKey): Promise<void> {
     for (const [type, table] of Object.entries(ENTITY_TABLE)) {
+      if (ENTITY_KEY[type as EntityType]) continue; // bảng nối — lệnh OGS-70 không tạo loại này (màn Nhập dự án tự chụp dấu)
       await this.tx.$executeRawUnsafe(
         `UPDATE "import_record" r SET "rowHash" = md5(row_to_json(t)::text) FROM ${ident(table)} t
            WHERE t."id" = r."entityId" AND r."batchId" = $1 AND r."source" = $2 AND r."entityType" = $3`,

@@ -12,6 +12,8 @@ const NAV_BY_TYPE: Record<string, { href: string; label: string; adminOnly?: boo
     { href: "/layout", label: "Layout" },
     // Thứ tự + ẩn / hiện mục trên thanh menu của space (OGS-1).
     { href: "/menu", label: "Menu" },
+    // OGS-112: nhập dự án từ SALES Sheet (giữ Project_ID) — chỉ Admin (máy chủ kiểm lại ở trang + mọi action).
+    { href: "/project-import", label: "Nhập dự án", adminOnly: true },
     { href: "/enterprise", label: "Enterprise" },
   ],
   CRM: [

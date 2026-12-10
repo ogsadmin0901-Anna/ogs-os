@@ -44,6 +44,9 @@ export interface MemoryData {
   deals: Map<string, Row>;
   employees: Map<string, Row>;
   contracts: Map<string, Row>;
+  /** Dự án + liên kết khách–dự án (OGS-112) — liên kết lưu theo id dự án (trường customerId). */
+  projects: Map<string, Row>;
+  projectCustomers: Map<string, Row>;
   /** "spaceId:CUS" → số đã cấp gần nhất. */
   counters: Map<string, number>;
   /** Dữ liệu NGOÀI lô trỏ vào bản ghi (vd bình luận vào khách, việc gắn deal) — test thêm để thử chặn hoàn tác. */
@@ -51,12 +54,14 @@ export interface MemoryData {
   records: MemoryRecord[];
 }
 
-const TABLE: Record<EntityType, "customers" | "customerContacts" | "deals" | "employees" | "contracts"> = {
+const TABLE: Record<EntityType, "customers" | "customerContacts" | "deals" | "employees" | "contracts" | "projects" | "projectCustomers"> = {
   CUSTOMER: "customers",
   CUSTOMER_CONTACT: "customerContacts",
   DEAL: "deals",
   EMPLOYEE: "employees",
   EMPLOYEE_CONTRACT: "contracts",
+  PROJECT: "projects",
+  PROJECT_CUSTOMER: "projectCustomers",
 };
 
 /** Dấu nội dung 1 bản ghi (khoá sắp xếp). */
@@ -68,6 +73,7 @@ export function emptyMemoryData(): MemoryData {
   return {
     spaces: [], stages: [], members: [], departments: [], jobTitles: [],
     customers: new Map(), customerContacts: new Map(), deals: new Map(), employees: new Map(), contracts: new Map(),
+    projects: new Map(), projectCustomers: new Map(),
     counters: new Map(), refs: [], records: [],
   };
 }
@@ -77,6 +83,7 @@ function clone(d: MemoryData): MemoryData {
   return {
     ...d,
     customers: m(d.customers), customerContacts: m(d.customerContacts), deals: m(d.deals), employees: m(d.employees), contracts: m(d.contracts),
+    projects: m(d.projects), projectCustomers: m(d.projectCustomers),
     counters: new Map(d.counters), refs: [...d.refs], records: d.records.map((r) => ({ ...r })),
   };
 }
@@ -221,6 +228,10 @@ export class MemoryImportStore implements ImportStore {
       if (n) out.push(`deals (${n} dòng)`);
       const c = [...this.data.customerContacts.values()].filter((x) => x.customerId === targetId && !inBatch.has(x.id)).length;
       if (c) out.push(`crm_customer_contact (${c} dòng)`);
+    }
+    if (type === "PROJECT") {
+      // Liên kết khách–dự án lưu theo id dự án: liên kết của lô có cùng id với dự án của lô.
+      if (this.data.projectCustomers.has(targetId) && !inBatch.has(targetId)) out.push("crm_customer_project (1 dòng)");
     }
     if (type === "EMPLOYEE") {
       const n = [...this.data.contracts.values()].filter((x) => x.employeeId === targetId && !inBatch.has(x.id)).length;

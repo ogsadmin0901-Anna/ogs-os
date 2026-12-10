@@ -153,7 +153,9 @@ export interface ImportStore {
 }
 
 /** Thứ tự xoá khi hoàn tác: bản ghi con trước, bản ghi cha sau. */
-export const ROLLBACK_ORDER: readonly EntityType[] = ["EMPLOYEE_CONTRACT", "DEAL", "EMPLOYEE", "CUSTOMER_CONTACT", "CUSTOMER"];
+export const ROLLBACK_ORDER: readonly EntityType[] = [
+  "EMPLOYEE_CONTRACT", "DEAL", "PROJECT_CUSTOMER", "PROJECT", "EMPLOYEE", "CUSTOMER_CONTACT", "CUSTOMER",
+];
 
 export const ENTITY_LABEL: Record<EntityType, string> = {
   CUSTOMER: "Khách hàng",
@@ -161,4 +163,6 @@ export const ENTITY_LABEL: Record<EntityType, string> = {
   DEAL: "Deal",
   EMPLOYEE: "Nhân sự",
   EMPLOYEE_CONTRACT: "Hợp đồng",
+  PROJECT: "Dự án",
+  PROJECT_CUSTOMER: "Liên kết khách–dự án",
 };

@@ -108,3 +108,32 @@ chỉ Admin hệ thống. Dùng lại phần đọc cột / gom dòng / mã CUS 
 | `customer-import-db.ts`, `customer-import-queries.ts` | Bản Prisma, đọc lịch sử lô |
 | `customer-import-fixtures.ts` | Bộ mẫu giả 21 dòng / 16 khách (phụ trách Thu Trang) + bộ lỗi |
 | `src/actions/crm-customer-import.ts` | Server actions (kiểm Admin hệ thống đầu tiên) |
+
+## Màn "Nhập dự án" trong Cài đặt space (OGS-112)
+
+Đọc cùng tab **"Customer & Deal Reference"**, ở **Cài đặt space (có mục Dự án) → Nhập dự án** (`/spaces/<id>/settings/project-import`),
+chỉ Admin hệ thống. **Mỗi dòng = 1 dự án**, Project_ID = mã dự án chính thức (không cấp mã khác, không gộp dòng cùng khách + dịch vụ).
+
+- Cột đọc: Project_ID, Customer_ID, Tên khách hàng, Dịch vụ / Service Category, Phụ trách / Account Owner (hoặc "PIC"). Cột Giá trị bỏ qua.
+- Admin chọn **space CRM** để tra khách (theo Customer_ID, tên trong file phải khớp tên OS) và danh mục Service Category.
+- **Lỗi** (khoá nút Nhập cả lô, không ghi đè, không tự bỏ dòng): mã trống / sai dạng (PRJ + 3 số như mã OS tự cấp) / trùng trong file /
+  đã có trên OS (kể cả dự án nội bộ PRJ001); khách không tìm được / không khớp; dịch vụ trống / không có trong danh mục; PIC không ghép
+  được / hơn 1 người / chưa là thành viên space đích. PIC trống → cảnh báo, dự án không PIC.
+- Tên dự án = "Tên khách – Dịch vụ"; trạng thái mặc định hệ thống (PENDING "Chưa check-in"); ngày trống. Chỉ tạo dự án + liên kết
+  khách–dự án — không khách / deal, không nhóm chat, không người tham gia, không thư mục Bộ nhớ (tự tạo khi mở dự án lần đầu).
+- Bấm Nhập: 1 transaction — khoá luồng nhập của space + dòng bộ đếm PRJ (dự án tạo tay cùng lúc phải chờ), đọc lại OS, so mã băm file +
+  kết quả xem trước, ghi, **đọc lại đối soát** (lệch → huỷ cả lô), bộ đếm PRJ = max(hiện tại, số lớn nhất vừa nhập). Lô `kind = PROJECTS_SALES`.
+- Hoàn tác (luật OGS-70): loại bản ghi `PROJECT` (space_project) + `PROJECT_CUSTOMER` (crm_customer_project — bảng nối không có cột id:
+  entityId = id dự án, `ENTITY_KEY` trong `prisma-store.ts`; dấu md5 tính trên mọi dòng nối của dự án → thêm / bớt khách sau khi nhập
+  là "đã bị sửa"). Bộ đếm PRJ không lùi.
+- Báo cáo đối soát: route `api/spaces/[spaceId]/project-import/[code]/report`.
+
+| File | Việc |
+|---|---|
+| `project-import-model.ts` | Đọc file, phân loại Tạo / Lỗi, đối soát đọc lại (thuần) |
+| `project-import-view.ts`, `project-import-i18n.ts` | Nhãn VI/EN, báo cáo đối soát (thuần) |
+| `project-import.ts` | Xem trước / bấm Nhập qua `ProjectImportStore` |
+| `project-import-db.ts`, `project-import-queries.ts` | Bản Prisma, đọc lịch sử lô |
+| `project-import-fixtures.ts` | Bộ mẫu giả 21 dòng PRJ001–PRJ021 + bộ lỗi |
+| `project-import.db.test.ts` | AC1–AC5 trên Postgres thật (chỉ chạy khi có `PROJECT_IMPORT_TEST_DATABASE_URL`, từ chối DB `ogs_os*`) |
+| `src/actions/project-import.ts` | Server actions (kiểm Admin hệ thống đầu tiên) |
