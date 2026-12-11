@@ -38,6 +38,7 @@ import type { ReportPerson } from "@/components/sales/reports/reports-frame";
 import type { Translate } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
 import { HelpPopover, type TileHelp } from "@/components/crm/lead-report/help-popover";
+import { StatusChip } from "@/components/crm/status-chip";
 import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
 import { useTranslations } from "next-intl";
 
@@ -694,7 +695,9 @@ function SegmentPanel({ spaceId, filters, segment, onClose, labelOf }: {
                     {d.title}
                   </Link>
                   <p className="mt-0.5 flex flex-wrap gap-x-2 text-[12px] text-slate-500">
-                    <span className="inline-flex items-center gap-1"><SeriesKeyMark color={LEAD_PHASE_COLOR[d.phase]} shape="bar" />{d.stage ?? t("chuaCoGiaiDoan")}</span>
+                    {d.stage ? <StatusChip color={d.stageColor} size="sm">{d.stage}</StatusChip> : (
+                      <span className="inline-flex items-center gap-1"><SeriesKeyMark color={LEAD_PHASE_COLOR[d.phase]} shape="bar" />{t("chuaCoGiaiDoan")}</span>
+                    )}
                     {d.customer && <span>· {d.customer}</span>}
                     {d.source && <span>· {d.source}</span>}
                     {d.leadBy && <span>· {d.leadBy}</span>}

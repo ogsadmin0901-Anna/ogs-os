@@ -34,6 +34,7 @@ import { customerCan, type CustomerCan } from "@/lib/crm/customer-permissions";
 import type { SpacePermission } from "@/lib/space-permissions";
 import { withCurrentPerson } from "@/lib/system-users";
 import { catalogSelectOptions, defaultProfileStatusId, profileStatusLabelKey } from "@/lib/crm/customer-catalog-model";
+import { StatusChip, withStatusDots } from "@/components/crm/status-chip";
 import { isActiveBlockedMessage } from "@/lib/crm/customer-info-model";
 import { duplicateNameMessage, findDuplicateName } from "@/lib/crm/customer-name";
 import { useTranslations } from "next-intl";
@@ -435,6 +436,12 @@ function catalogName(items: readonly { id: string; name: string }[], id: string 
   return textOrDash(name && label ? label(name) : name);
 }
 
+/** Chip Trạng thái hồ sơ theo id (màu của danh mục — OGS-124); không có → "—". */
+function statusChipOf(items: LeadOptions["profileStatuses"], id: string | null | undefined, label: (name: string) => string): React.ReactNode {
+  const item = id ? items.find((x) => x.id === id) : undefined;
+  return item ? <StatusChip color={item.color}>{label(item.name)}</StatusChip> : EMPTY_VALUE;
+}
+
 function CustomerQuickView({ customer, leadOptions }: { customer: Customer; leadOptions: LeadOptions }) {
   const t = useTranslations("components.spaces.customerList");
   // Trạng thái chuẩn theo ngôn ngữ — cùng chữ với chip trên thẻ khách (OGS-113).
@@ -452,7 +459,7 @@ function CustomerQuickView({ customer, leadOptions }: { customer: Customer; lead
       </div>
       <dl className="m-0 border-t border-slate-200/70 px-1 pt-2">
         <ViewRow label={t("maKH")}>{customer.code?.trim() ? <span className="font-mono">{customer.code}</span> : EMPTY_VALUE}</ViewRow>
-        <ViewRow label={t("trangThai")}>{catalogName(leadOptions.profileStatuses, customer.profileStatusId, profileStatusText)}</ViewRow>
+        <ViewRow label={t("trangThai")}>{statusChipOf(leadOptions.profileStatuses, customer.profileStatusId, profileStatusText)}</ViewRow>
         <ViewRow label={t("nganh")}>{catalogName(leadOptions.industries, customer.industryId)}</ViewRow>
         <ViewRow label={t("soDienThoai")}>
           {phone ? (
@@ -605,7 +612,7 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
           <Row label={t("trangThai")} cellClass={ownerColor}>
             {/* Khách cũ chưa có trạng thái: chưa bắt buộc chọn; đã có thì không bỏ trống được. */}
             <CustomSelect value={profileStatusId} onChange={(v) => void onStatusChange(v)} placeholder={t("chuaCo")} aria-label={t("trangThaiHoSo")}
-              options={catalogSelectOptions(leadOptions.profileStatuses, customer.profileStatusId, customer.profileStatusId ? null : t("chuaCo"))} />
+              options={withStatusDots(catalogSelectOptions(leadOptions.profileStatuses, customer.profileStatusId, customer.profileStatusId ? null : t("chuaCo")), leadOptions.profileStatuses)} />
             {statusError && <p role="alert" className="mt-1 text-[12px] text-red-600">{statusError}</p>}
           </Row>
           <Row label={t("nganh")} cellClass={ownerColor}>
@@ -740,7 +747,7 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
 
   const localDup = useMemo(() => findDuplicateName(name, customers.map((c) => ({ id: c.id, code: c.code ?? null, name: c.name }))), [name, customers]);
   const nameError = localDup ? duplicateNameMessage(localDup) : serverNameError;
-  const statusOptions = catalogSelectOptions(leadOptions.profileStatuses, null, leadOptions.profileStatuses.length ? null : t("chuaCo"));
+  const statusOptions = withStatusDots(catalogSelectOptions(leadOptions.profileStatuses, null, leadOptions.profileStatuses.length ? null : t("chuaCo")), leadOptions.profileStatuses);
   // OGS-59: tạo mới chọn luôn Active mà thiếu pháp nhân / PIC / lý do chưa xác định đầu mối → báo dưới ô Trạng thái.
   const [createStatusError, setCreateStatusError] = useState<string | null>(null);
 

@@ -95,6 +95,7 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
         stages={stages}
         members={members}
         status={pickProfileStatus(summary.customer)}
+        statusColor={summary.customer.profileStatus?.color ?? null}
       />
       <section aria-label={tr("hoSoKhachHang")} className="min-w-0 space-y-3">
         <CustomerTabBar base={base} active={view.tab} tabs={tabs} counts={counts} alerts={{ activity: summary.counts.overdueFollowUps }} />

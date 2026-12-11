@@ -38,7 +38,8 @@ export interface LeadOptions {
   customerGroups: { id: string; name: string; active: boolean }[];
   /** OGS-57: Ngành + Trạng thái hồ sơ — cả mục đã ẩn (ô chọn chỉ hiện mục đang dùng + mục khách đang giữ). */
   industries: { id: string; name: string; active: boolean }[];
-  profileStatuses: { id: string; name: string; active: boolean }[];
+  /** OGS-124: kèm màu chip (null = chưa chọn → slate). */
+  profileStatuses: { id: string; name: string; active: boolean; color: string | null }[];
 }
 
 const EMPTY_OPTIONS: LeadOptions = { sources: [], products: [], stages: [], customerGroups: [], industries: [], profileStatuses: [] };
@@ -66,7 +67,7 @@ export async function getLeadOptions(spaceId: string): Promise<LeadOptions> {
     }),
     db.crmCustomerGroup.findMany({ where: { spaceId }, select: { id: true, name: true, active: true }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
     db.crmIndustry.findMany(catalogArgs),
-    db.crmProfileStatus.findMany(catalogArgs),
+    db.crmProfileStatus.findMany({ ...catalogArgs, select: { ...catalogArgs.select, color: true } }),
   ]);
   return { sources, products, stages, customerGroups, industries, profileStatuses };
 }

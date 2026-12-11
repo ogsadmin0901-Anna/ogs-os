@@ -3,6 +3,7 @@
 // kỳ đo, tuổi deal, chuẩn hoá tên dự án khi bàn giao, các trường chép sang dự án.
 
 import { vnYmd } from "@/lib/calendar-time";
+import { STANDARD_STATUS_COLORS as C } from "./status-color-model";
 
 export type DealStatus = "OPEN" | "WON" | "LOST";
 export type DealStagePhase = "LEAD" | "QUALIFIED" | "WON" | "LOST";
@@ -29,15 +30,17 @@ export interface DealStageDef {
  * Pitching · Dealing contract · Sign off · Active · Inactive/ Closed · Pending · Cancel. Pending → Open, Cancel → Lost.
  * Cùng tên / nhóm với prisma/sql/2026-12-09-ogs60-crm-deal.sql (file đó đã chạy, giữ nguyên — thứ tự cột hồ sơ khách sắp
  * lại bằng sortDealStages) và space CRM mới (src/actions/spaces.ts).
+ * Màu (OGS-124): cùng màu với 7 Trạng thái hồ sơ chuẩn (status-color-model.ts); stage cũ còn màu mặc định cũ đổi bằng
+ * prisma/sql/2026-12-11-ogs124-status-colors.sql, màu admin tự chọn giữ nguyên.
  */
 export const DEAL_PIPELINE_STAGES: readonly DealStageDef[] = [
-  { name: "Pitching", status: "OPEN", phase: "LEAD", color: "#94a3b8" },
-  { name: "Dealing contract", status: "OPEN", phase: "QUALIFIED", color: "#3b82f6" },
-  { name: "Sign off", status: "WON", phase: "WON", color: "#8b5cf6" },
-  { name: "Active", status: "WON", phase: "WON", color: "#22c55e" },
-  { name: "Inactive/ Closed", status: "WON", phase: "WON", color: "#64748b" },
-  { name: "Pending", status: "OPEN", phase: "QUALIFIED", color: "#f59e0b" },
-  { name: "Cancel", status: "LOST", phase: "LOST", color: "#ef4444" },
+  { name: "Pitching", status: "OPEN", phase: "LEAD", color: C.pitching },
+  { name: "Dealing contract", status: "OPEN", phase: "QUALIFIED", color: C.dealingContract },
+  { name: "Sign off", status: "WON", phase: "WON", color: C.signOff },
+  { name: "Active", status: "WON", phase: "WON", color: C.active },
+  { name: "Inactive/ Closed", status: "WON", phase: "WON", color: C.inactiveClosed },
+  { name: "Pending", status: "OPEN", phase: "QUALIFIED", color: C.pending },
+  { name: "Cancel", status: "LOST", phase: "LOST", color: C.cancel },
 ];
 
 /** Tên stage để so: thường, gộp khoảng trắng, bỏ khoảng trắng quanh "/" ("Inactive/ Closed" = "inactive/closed"). */

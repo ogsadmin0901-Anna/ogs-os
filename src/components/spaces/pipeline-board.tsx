@@ -18,6 +18,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { isSubmitEnter } from "@/lib/submit-enter";
 import { dealOutcome } from "@/lib/crm/deal-outcome";
 import { DealLossDialog } from "@/components/crm/deals/deal-loss-dialog";
+import { StatusDot } from "@/components/crm/status-chip";
 
 // Lazy: panel kéo @tiptap — chỉ tải khi mở 1 deal.
 const WorkItemDetailPanel = lazy(() => import("@/components/spaces/work-item-detail-panel").then((m) => ({ default: m.WorkItemDetailPanel })));
@@ -288,7 +289,8 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
               {/* Stage header */}
               <div className="px-3 py-3 border-b border-slate-200/60">
                 <div className="flex items-center gap-2">
-                  <div className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: stage.color }} />
+                  {/* Chấm màu cột = màu stage, cùng màu chip trạng thái (OGS-124). */}
+                  <StatusDot color={stage.color} />
                   <span className="text-[13px] font-bold text-slate-800 truncate">{stage.name}</span>
                   <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-slate-200/70 px-1.5 text-[10px] font-bold text-slate-500">{stage.deals.length}</span>
                 </div>

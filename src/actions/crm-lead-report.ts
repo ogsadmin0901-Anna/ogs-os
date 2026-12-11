@@ -74,7 +74,7 @@ const DEAL_SELECT = {
   leadDate: true,
   createdAt: true,
   stageId: true,
-  stage: { select: { name: true, phase: true } },
+  stage: { select: { name: true, phase: true, color: true } },
   profit: true,
   leadSourceId: true,
   leadById: true,
@@ -202,6 +202,8 @@ export interface LeadDealItem {
   source: string | null;
   leadBy: string | null;
   stage: string | null;
+  /** Màu của Pipeline Stage (OGS-124) — chip cùng màu với kanban / trạng thái khách. */
+  stageColor: string | null;
   phase: LeadPhase;
   /** Gross Profit trên deal. */
   profit: number | null;
@@ -261,6 +263,7 @@ export async function getLeadSegmentDeals(
       source: d.leadSource?.name ?? null,
       leadBy: d.leadBy?.name ?? null,
       stage: d.stage?.name ?? null,
+      stageColor: d.stage?.color ?? null,
       phase: row.phase,
       profit: row.profit,
       leadDate: row.leadDate,

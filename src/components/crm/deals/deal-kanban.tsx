@@ -8,6 +8,7 @@ import { formatYmd } from "@/components/sales/customer/customer-format";
 import { DealStatusBadge, formatDealMoneyCompact } from "@/components/crm/deals/deal-format";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { StatusDot } from "@/components/crm/status-chip";
 
 // Kanban tab Deal (OGS-60): 1 cột / Pipeline Stage theo thứ tự danh mục; thẻ hiện mã, tên, giá trị dự kiến, người phụ trách,
 // follow up. Kéo thẻ (chuột / cảm ứng, như pipeline-board.tsx) sang cột khác → onDrop; bấm thẻ (hoặc Enter) → mở form.
@@ -89,7 +90,7 @@ export function DealKanban({
               className={`flex w-[240px] min-w-[240px] flex-col rounded-xl border transition-colors ${isOver ? "border-blue-400 bg-blue-50/60" : "border-slate-200/80 bg-slate-50/70"}`}
             >
               <header className="flex items-center gap-2 border-b border-slate-200/70 px-3 py-2.5">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: col.color }} aria-hidden />
+                <StatusDot color={col.color} />
                 <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-800">{col.name}</h3>
                 {col.status && <DealStatusBadge status={col.status} />}
                 <span className="rounded-full bg-slate-200/80 px-1.5 text-[11px] font-semibold tabular-nums text-slate-600">{col.deals.length}</span>

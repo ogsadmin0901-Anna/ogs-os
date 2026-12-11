@@ -18,7 +18,8 @@ import { Icon } from "@/components/sales/customer/customer-icons";
 import { BTN_OUTLINE, BTN_SOLID, CARD, FOCUS_RING, TagChips, splitTags } from "@/components/sales/customer/customer-ui";
 import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
 import { actionErrorMessage } from "@/lib/action-error";
-import { catalogSelectOptions } from "@/lib/crm/customer-catalog-model";
+import { catalogSelectOptions, profileStatusLabelKey } from "@/lib/crm/customer-catalog-model";
+import { StatusChip, withStatusDots } from "@/components/crm/status-chip";
 import { groupSelectOptions } from "@/lib/crm/customer-group-model";
 import { isActiveBlockedMessage, isValidWebsite } from "@/lib/crm/customer-info-model";
 import { DEFAULT_COUNTRY, VN_PROVINCES } from "@/lib/crm/customer-profile";
@@ -145,6 +146,12 @@ function Field({ label, htmlFor, error, errorId, hint, children, wide }: {
 export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadOptions, partners, customerStage, canManageCatalog }: Props) {
   const tlLibText = useTranslations("common.libText");
   const tr = useTranslations("components.sales.customer.customerInfoPanel");
+  const tlProfileStatus = useTranslations("common.profileStatusName");
+  // Chữ trạng thái chuẩn theo ngôn ngữ — cùng chữ với chip trên thẻ khách (OGS-113 / OGS-124).
+  const statusText = (name: string) => {
+    const key = profileStatusLabelKey(name);
+    return key ? tlProfileStatus(key) : name;
+  };
   const router = useRouter();
   const uid = useId();
   const c = data.customer;
@@ -176,7 +183,7 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
   const referrer = profile?.referrer ?? null;
   const referrerOptions = useMemo(() => peopleOptions(tr, members, referrer), [members, referrer, tr]);
   const statusOptions = useMemo(
-    () => catalogSelectOptions(leadOptions?.profileStatuses ?? [], c.profileStatus?.id, c.profileStatus ? null : tr("chuaCo")),
+    () => withStatusDots(catalogSelectOptions(leadOptions?.profileStatuses ?? [], c.profileStatus?.id, c.profileStatus ? null : tr("chuaCo")), leadOptions?.profileStatuses ?? []),
     [leadOptions?.profileStatuses, c.profileStatus, tr],
   );
   const industryOptions = useMemo(() => catalogSelectOptions(leadOptions?.industries ?? [], c.industry?.id, tr("chuaChon")), [leadOptions?.industries, c.industry?.id, tr]);
@@ -386,7 +393,7 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
           <Row label={tr("diaChi")}>{textOrDash(c.address)}</Row>
         </Group>
         <Group title={tr("trangThaiPIC")}>
-          <Row label={tr("trangThaiHoSo")}>{textOrDash(c.profileStatus?.name)}</Row>
+          <Row label={tr("trangThaiHoSo")}>{c.profileStatus ? <StatusChip color={c.profileStatus.color}>{statusText(c.profileStatus.name)}</StatusChip> : EMPTY}</Row>
           <Row label="PIC">{textOrDash(c.owner?.name)}</Row>
           <Row label={tr("nhomKhach")}>{textOrDash(c.customerGroup?.name)}</Row>
           {customerStage && <Row label={tr("stageKhachHang")} hint={tr("doiStageOOStage")}>{customerStage}</Row>}

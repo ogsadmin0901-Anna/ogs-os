@@ -13,6 +13,8 @@ import { Avatar, BTN_OUTLINE, CARD, CopyButton, FOCUS_RING, TagChips, splitTags 
 import { CustomerActionsMenu } from "@/components/sales/customer/customer-actions-menu";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { actionErrorMessage } from "@/lib/action-error";
+import { profileStatusLabelKey } from "@/lib/crm/customer-catalog-model";
+import { StatusChip } from "@/components/crm/status-chip";
 import { useTranslations } from "next-intl";
 
 // Đầu thẻ khách hàng (kiểu Bitrix24): avatar lớn, tên sửa tại chỗ, công ty · PIC · khách từ · tags, chip liên hệ
@@ -31,10 +33,14 @@ export interface CustomerCardHeaderProps {
   members: { id: string; name: string; avatarUrl?: string | null }[];
   /** Trạng thái hồ sơ (Pipeline Stage — OGS-57); null = chưa có. */
   status?: string | null;
+  /** Màu chip trạng thái (OGS-124); null = chưa chọn màu → slate. */
+  statusColor?: string | null;
 }
 
-export function CustomerCardHeader({ spaceId, data, dealTypeId, stages, members, status = null }: CustomerCardHeaderProps) {
+export function CustomerCardHeader({ spaceId, data, dealTypeId, stages, members, status = null, statusColor = null }: CustomerCardHeaderProps) {
   const t = useTranslations("components.sales.customer.customerCardHeader");
+  const tlProfileStatus = useTranslations("common.profileStatusName");
+  const statusKey = status ? profileStatusLabelKey(status) : null;
   const c = data.customer;
   const [dealOpen, setDealOpen] = useState(false);
   const tags = splitTags(c.tags);
@@ -94,7 +100,7 @@ export function CustomerCardHeader({ spaceId, data, dealTypeId, stages, members,
                 <span className="inline-flex items-center gap-1.5">
                   <span className="text-slate-500">{t("trangThai")}</span>
                   {status ? (
-                    <span className="inline-flex h-5 items-center rounded-full border border-blue-200 bg-blue-50 px-2 font-semibold text-blue-700">{status}</span>
+                    <StatusChip color={statusColor} size="sm">{statusKey ? tlProfileStatus(statusKey) : status}</StatusChip>
                   ) : (
                     <span className="text-slate-400">{t("chuaCo")}</span>
                   )}

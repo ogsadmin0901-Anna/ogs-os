@@ -1,6 +1,7 @@
 import { intlLocaleOf, type AppLocale } from "@/i18n/locale";
 import { formatMoney } from "@/lib/locale-format";
 import { DEAL_STATUS_BADGE, type DealStatus } from "@/lib/crm/deal-model";
+import { statusChipStyle } from "@/components/crm/status-chip";
 import { useTranslations } from "next-intl";
 
 // Định dạng dùng chung của tab Deal (OGS-60).
@@ -40,12 +41,11 @@ export function DealStatusBadge({ status }: { status: DealStatus }) {
   );
 }
 
-/** Chip stage có chấm màu. */
+/** Chip stage — cùng bộ màu với chip Trạng thái hồ sơ (OGS-124: nền nhạt + chữ đậm theo màu của stage). */
 export function StageChip({ stage }: { stage: { name: string; color: string } | null }) {
   if (!stage) return <span className="text-slate-500">—</span>;
   return (
-    <span className="inline-flex h-5 max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2 text-[12px] font-medium text-slate-700">
-      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: stage.color }} aria-hidden />
+    <span className="inline-flex h-5 max-w-full items-center rounded-full border px-2 text-[12px] font-semibold" style={statusChipStyle(stage.color)} title={stage.name}>
       <span className="truncate">{stage.name}</span>
     </span>
   );

@@ -15,6 +15,7 @@ import { parseInput } from "@/lib/validations/goal";
 import { requireSales } from "@/lib/sales/access";
 import { CATALOG_LABELS, isDuplicateCatalogName, type CustomerCatalogKind } from "@/lib/crm/customer-catalog-model";
 import { ensureCustomerCatalogs } from "@/lib/crm/customer-catalogs-db";
+import { STATUS_COLOR_PATTERN } from "@/lib/crm/status-color-model";
 
 export interface CustomerCatalogRow {
   id: string;
@@ -23,12 +24,16 @@ export interface CustomerCatalogRow {
   order: number;
   /** Số khách đang dùng mục này. */
   customers: number;
+  /** Màu chip — chỉ Trạng thái hồ sơ (OGS-124); null = chưa chọn (slate). Ngành luôn null. */
+  color: string | null;
 }
 
 const kindSchema = z.enum(["industry", "profileStatus"], { error: "Danh mục không hợp lệ" });
 const itemName = z.string({ error: "Tên không hợp lệ" }).trim().min(1, "Tên không được để trống").max(100, "Tên tối đa 100 ký tự");
-const createSchema = z.object({ spaceId: z.string().min(1).max(40), name: itemName });
-const updateSchema = z.object({ name: itemName.optional(), active: z.boolean().optional() });
+// Màu chip (OGS-124): mã hex; null = bỏ màu (chip slate). Chỉ lưu cho Trạng thái hồ sơ — Ngành không có cột màu.
+const itemColor = z.string({ error: "Màu không hợp lệ" }).trim().regex(STATUS_COLOR_PATTERN, "Màu không hợp lệ").nullable();
+const createSchema = z.object({ spaceId: z.string().min(1).max(40), name: itemName, color: itemColor.optional() });
+const updateSchema = z.object({ name: itemName.optional(), active: z.boolean().optional(), color: itemColor.optional() });
 
 const duplicateMessage = (kind: CustomerCatalogKind) => `Đã có ${CATALOG_LABELS[kind].item} cùng tên trong space này — đặt tên khác`;
 const notFoundMessage = (kind: CustomerCatalogKind) => `${CATALOG_LABELS[kind].title} không tồn tại hoặc bạn không có quyền`;
@@ -65,16 +70,21 @@ export async function listCustomerCatalog(kind: CustomerCatalogKind, spaceId: st
   const k = parseInput(kindSchema, kind);
   const access = await requireSales(spaceId);
   await ensureCustomerCatalogs(access.spaceId);
-  const rows = await table(k).findMany({
+  const args = {
     where: { spaceId: access.spaceId },
     select: { id: true, name: true, active: true, order: true, _count: { select: { customers: true } } },
-    orderBy: [{ order: "asc" }, { name: "asc" }],
-  });
-  return rows.map(({ _count, ...r }) => ({ ...r, customers: _count.customers }));
+    orderBy: [{ order: "asc" as const }, { name: "asc" as const }],
+  };
+  if (k === "profileStatus") {
+    const rows = await db.crmProfileStatus.findMany({ ...args, select: { ...args.select, color: true } });
+    return rows.map(({ _count, ...r }) => ({ ...r, customers: _count.customers }));
+  }
+  const rows = await table(k).findMany(args);
+  return rows.map(({ _count, ...r }) => ({ ...r, customers: _count.customers, color: null }));
 }
 
 /** Thêm mục vào cuối danh sách; tên trùng trong space (không phân biệt hoa thường) bị chặn. */
-export async function createCustomerCatalogItem(kind: CustomerCatalogKind, data: { spaceId: string; name: string }): Promise<{ id: string }> {
+export async function createCustomerCatalogItem(kind: CustomerCatalogKind, data: { spaceId: string; name: string; color?: string | null }): Promise<{ id: string }> {
   const k = parseInput(kindSchema, kind);
   const session = await requireAuth();
   const spaceId = await assertSpaceAccess(session, data?.spaceId, "pipeline.manage");
@@ -83,13 +93,16 @@ export async function createCustomerCatalogItem(kind: CustomerCatalogKind, data:
   const existing = await table(k).findMany({ where: { spaceId }, select: { id: true, name: true, order: true } });
   if (isDuplicateCatalogName(d.name, existing)) throw new ActionError(duplicateMessage(k));
   const last = existing.reduce((max, x) => Math.max(max, x.order), -1);
-  const item = await table(k).create({ data: { spaceId, name: d.name, order: last + 1 }, select: { id: true } }).catch(rethrowDuplicate(k));
+  const color = k === "profileStatus" && d.color ? d.color.toLowerCase() : undefined;
+  const item = await table(k)
+    .create({ data: { spaceId, name: d.name, order: last + 1, ...(color ? { color } : {}) }, select: { id: true } })
+    .catch(rethrowDuplicate(k));
   revalidate(spaceId);
   return item;
 }
 
-/** Đổi tên / Ngừng dùng (ẩn khỏi ô chọn, khách cũ vẫn giữ) / Dùng lại 1 mục. */
-export async function updateCustomerCatalogItem(kind: CustomerCatalogKind, id: string, data: { name?: string; active?: boolean }): Promise<void> {
+/** Đổi tên / màu (chỉ Trạng thái hồ sơ) / Ngừng dùng (ẩn khỏi ô chọn, khách cũ vẫn giữ) / Dùng lại 1 mục. */
+export async function updateCustomerCatalogItem(kind: CustomerCatalogKind, id: string, data: { name?: string; active?: boolean; color?: string | null }): Promise<void> {
   const k = parseInput(kindSchema, kind);
   const current = await loadManagedItem(k, id);
   const d = parseInput(updateSchema, data);
@@ -100,7 +113,11 @@ export async function updateCustomerCatalogItem(kind: CustomerCatalogKind, id: s
   await table(k)
     .update({
       where: { id: current.id },
-      data: { ...(d.name !== undefined ? { name: d.name } : {}), ...(d.active !== undefined ? { active: d.active } : {}) },
+      data: {
+        ...(d.name !== undefined ? { name: d.name } : {}),
+        ...(d.active !== undefined ? { active: d.active } : {}),
+        ...(k === "profileStatus" && d.color !== undefined ? { color: d.color ? d.color.toLowerCase() : null } : {}),
+      },
     })
     .catch(rethrowDuplicate(k));
   revalidate(current.spaceId);

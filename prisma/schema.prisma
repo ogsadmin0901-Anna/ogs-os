@@ -4306,6 +4306,9 @@ model CrmProfileStatus {
   order     Int      @default(0)
   /// false = ngừng dùng: ẩn khỏi ô chọn, khách cũ vẫn giữ.
   active    Boolean  @default(true)
+  /// Màu chip (OGS-124) — mã hex "#rrggbb"; null = chưa chọn → chip xám xanh (slate). 7 trạng thái chuẩn điền màu bằng
+  /// prisma/sql/2026-12-11-ogs124-status-colors.sql; sau đó giao diện đọc màu ở đây, không so tên.
+  color     String?  @db.VarChar(20)
   createdAt DateTime @default(now()) @db.Timestamptz()
 
   customers CrmCustomer[]

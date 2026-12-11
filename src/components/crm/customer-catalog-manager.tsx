@@ -2,6 +2,7 @@
 
 // Cài đặt CRM → Ngành / Trạng thái hồ sơ (OGS-57): thêm / sửa / sắp xếp / ngừng dùng / xoá — cùng cách làm với Nhóm khách
 // hàng và Nguồn lead. Sửa cần quản trị space CRM ("pipeline.manage"); thiếu → chỉ xem.
+// OGS-124: Trạng thái hồ sơ có thêm ô chọn màu chip (giống Cài đặt Pipeline); chưa chọn → xám xanh (slate).
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -17,6 +18,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
 import { CATALOG_LABELS, type CustomerCatalogKind } from "@/lib/crm/customer-catalog-model";
 import { isSubmitEnter } from "@/lib/submit-enter";
+import { STATUS_COLOR_PRESETS, normalizeStatusColor } from "@/lib/crm/status-color-model";
+import { StatusChip } from "@/components/crm/status-chip";
 
 const ADD_BTN = "flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700";
 
@@ -26,6 +29,9 @@ export function CustomerCatalogManager({ kind, items, spaceId, canManage }: { ki
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
+  /** Màu đang chọn trong form (chỉ Trạng thái hồ sơ); null = mặc định (slate). */
+  const [color, setColor] = useState<string | null>(null);
+  const hasColor = kind === "profileStatus";
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<CustomerCatalogRow | null>(null);
 
@@ -36,16 +42,17 @@ export function CustomerCatalogManager({ kind, items, spaceId, canManage }: { ki
     finally { setBusy(false); }
   }
 
-  function startAdd() { setAdding(true); setEditingId(null); setName(""); }
-  function startEdit(g: CustomerCatalogRow) { setEditingId(g.id); setAdding(false); setName(g.name); }
+  function startAdd() { setAdding(true); setEditingId(null); setName(""); setColor(null); }
+  function startEdit(g: CustomerCatalogRow) { setEditingId(g.id); setAdding(false); setName(g.name); setColor(g.color); }
   function closeForm() { setAdding(false); setEditingId(null); }
 
   async function save() {
     if (busy) return;
     if (!name.trim()) { toast.error(`Nhập tên ${L.item}`); return; }
+    const colorPatch = hasColor ? { color } : {};
     const ok = editingId
-      ? await run(() => updateCustomerCatalogItem(kind, editingId, { name: name.trim() }), "Đã lưu")
-      : await run(() => createCustomerCatalogItem(kind, { spaceId, name: name.trim() }), `Đã thêm ${L.item}`);
+      ? await run(() => updateCustomerCatalogItem(kind, editingId, { name: name.trim(), ...colorPatch }), "Đã lưu")
+      : await run(() => createCustomerCatalogItem(kind, { spaceId, name: name.trim(), ...colorPatch }), `Đã thêm ${L.item}`);
     if (ok) closeForm();
   }
 
@@ -74,6 +81,28 @@ export function CustomerCatalogManager({ kind, items, spaceId, canManage }: { ki
               className="mt-1 w-full max-w-xs rounded-md border border-slate-200 px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-blue-400"
               placeholder={L.placeholder} />
           </div>
+          {hasColor && (
+            <div>
+              <span id={`catalog-${kind}-color`} className="text-[11px] font-medium uppercase text-slate-500">Màu</span>
+              <div role="radiogroup" aria-labelledby={`catalog-${kind}-color`} className="mt-1 flex flex-wrap items-center gap-1.5">
+                {STATUS_COLOR_PRESETS.map((c) => {
+                  const selected = color !== null && normalizeStatusColor(color) === c;
+                  return (
+                    <button key={c} type="button" role="radio" aria-checked={selected} aria-label={`Màu ${c}`} title={c} onClick={() => setColor(c)}
+                      className={`h-7 w-7 rounded-full border-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${selected ? "scale-110 border-slate-800" : "border-transparent hover:scale-105"}`}
+                      style={{ backgroundColor: c }} />
+                  );
+                })}
+                <button type="button" role="radio" aria-checked={color === null} onClick={() => setColor(null)}
+                  className={`h-7 rounded-full border px-2.5 text-[12px] font-medium ${color === null ? "border-slate-800 text-slate-800" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+                  Mặc định
+                </button>
+              </div>
+              <div className="mt-2 flex items-center gap-2 text-[12px] text-slate-500">
+                Xem trước: <StatusChip color={color}>{name.trim() || L.placeholder}</StatusChip>
+              </div>
+            </div>
+          )}
           <div className="flex items-center gap-2 pt-1">
             <button type="button" disabled={busy} onClick={() => void save()} className="rounded-md bg-blue-600 px-4 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
               {editingId ? "Lưu" : "Thêm"}
@@ -112,7 +141,11 @@ export function CustomerCatalogManager({ kind, items, spaceId, canManage }: { ki
                     ) : <span className="font-mono text-[12px] text-slate-500">{idx + 1}</span>}
                   </td>
                   <td className="px-4 py-2.5">
-                    <span className={`text-[13px] font-medium ${g.active ? "text-slate-800" : "text-slate-400 line-through"}`}>{g.name}</span>
+                    {hasColor ? (
+                      <StatusChip color={g.color} className={g.active ? "" : "line-through opacity-60"}>{g.name}</StatusChip>
+                    ) : (
+                      <span className={`text-[13px] font-medium ${g.active ? "text-slate-800" : "text-slate-400 line-through"}`}>{g.name}</span>
+                    )}
                   </td>
                   <td className="px-4 py-2.5 text-center text-[12px] tabular-nums text-slate-600">{g.customers}</td>
                   <td className="px-4 py-2.5 text-center">

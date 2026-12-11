@@ -46,7 +46,7 @@ export interface Customer360 {
     code: string | null;
     /** OGS-57 — Ngành, Trạng thái hồ sơ (OGS-93: Mã cũ không còn hiện). */
     industry: { id: string; name: string } | null;
-    profileStatus: { id: string; name: string } | null;
+    profileStatus: { id: string; name: string; color: string | null } | null;
     leadSource: { id: string; name: string } | null;
     /** Nhóm khách hàng (EXC-2176) — null = chưa có nhóm. */
     customerGroup: { id: string; name: string } | null;
@@ -132,7 +132,7 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
       owner: { select: { id: true, name: true, avatarUrl: true } },
       code: true,
       industry: { select: { id: true, name: true } },
-      profileStatus: { select: { id: true, name: true } },
+      profileStatus: { select: { id: true, name: true, color: true } },
       leadSource: { select: { id: true, name: true } },
       customerGroup: { select: { id: true, name: true } },
     },

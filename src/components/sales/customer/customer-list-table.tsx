@@ -47,6 +47,7 @@ import { openableLink } from "@/lib/crm/customer-links";
 import { useRowCursor } from "@/components/os/use-row-cursor";
 import { FilterButton, FilterPanel } from "@/components/os/filter-panel";
 import { profileStatusLabelKey } from "@/lib/crm/customer-catalog-model";
+import { StatusChip, StatusDot } from "@/components/crm/status-chip";
 import {
   CUSTOMER_PRESETS,
   DEAL_FILTER_OPTIONS,
@@ -259,6 +260,11 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
     const name = id ? statusName(id) : undefined;
     return name ? statusLabel(name) : undefined;
   }, [statusName, statusLabel]);
+  // Màu chip trạng thái (OGS-124): đọc từ danh mục, chưa chọn màu → slate.
+  const statusColorOf = useMemo(() => {
+    const map = new Map((leadOptions?.profileStatuses ?? []).map((x) => [x.id, x.color]));
+    return (id: string | null | undefined) => (id ? map.get(id) ?? null : null);
+  }, [leadOptions]);
   const industryName = useMemo(() => new Map((leadOptions?.industries ?? []).map((x) => [x.id, x.name])), [leadOptions]);
 
   // Ẩn / hiện cột (EXC-1477): lựa chọn lưu trên trình duyệt theo space + người dùng — đọc sau mount để không lệch hydrate.
@@ -435,7 +441,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
       )}
       {statusOptions.length > 0 && (
         <CustomSelect variant="filter" label={tr("trangThai")} allValue={ALL} value={statusFilter} onChange={setStatusFilter}
-          options={[{ value: ALL, label: tr("tatCa") }, ...statusOptions.map((s) => ({ value: s.id, label: statusLabel(s.name) })), { value: NONE, label: tr("chuaCo") }]} />
+          options={[{ value: ALL, label: tr("tatCa") }, ...statusOptions.map((s) => ({ value: s.id, label: statusLabel(s.name), leading: <StatusDot color={s.color} /> })), { value: NONE, label: tr("chuaCo") }]} />
       )}
       {industryOptions.length > 0 && (
         <CustomSelect variant="filter" label={tr("nganh")} allValue={ALL} value={industryFilter} onChange={setIndustryFilter}
@@ -559,7 +565,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
         />
       ) : (
       <>
-      <CustomerCards rows={rows} metrics={metrics} activeId={activeId} onOpen={onOpen} emptyText={noRowsText} statusLabel={statusLabelOf} />
+      <CustomerCards rows={rows} metrics={metrics} activeId={activeId} onOpen={onOpen} emptyText={noRowsText} statusLabel={statusLabelOf} statusColor={statusColorOf} />
       {/* Máy tính / tablet: bảng cuộn trong khung riêng — header + cột đầu (tên khách) cố định khi cuộn (OGS-74); trang không cuộn ngang. */}
       <div className="hidden max-h-[calc(100dvh-220px)] min-h-[160px] overflow-auto rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] scrollbar-thin md:block">
         <table className="w-full border-separate border-spacing-0 text-[13px]" style={{ minWidth: Math.max(760, shownColumns.length * 130 + (selection ? 40 : 0)) }} aria-label={tr("danhSachKhachHang")}>
@@ -654,8 +660,10 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
                       return m.dueTasks > 0 ? <span className="font-medium text-amber-700">{m.dueTasks}</span> : DASH;
                     case "industry":
                       return textCell(c.industryId ? industryName.get(c.industryId) : null);
-                    case "profileStatus":
-                      return textCell(statusLabelOf(c.profileStatusId));
+                    case "profileStatus": {
+                      const label = statusLabelOf(c.profileStatusId);
+                      return label ? <StatusChip color={statusColorOf(c.profileStatusId)} size="sm" className="whitespace-nowrap">{label}</StatusChip> : DASH;
+                    }
                     case "tags":
                       return c.tags && c.tags.split(",").some((t) => t.trim())
                         ? c.tags.split(",").filter((t) => t.trim()).map((t) => (
@@ -788,6 +796,7 @@ function CustomerCards({
   onOpen,
   emptyText,
   statusLabel,
+  statusColor,
 }: {
   rows: readonly CustomerListItem[];
   metrics: Record<string, CustomerListMetric>;
@@ -796,11 +805,14 @@ function CustomerCards({
   emptyText: string;
   /** Id trạng thái hồ sơ → chữ hiển thị (theo ngôn ngữ); không có → undefined. */
   statusLabel: (id: string | null | undefined) => string | undefined;
+  /** Id trạng thái hồ sơ → màu chip (OGS-124); null = slate. */
+  statusColor: (id: string | null | undefined) => string | null;
 }) {
   const tr = useTranslations("components.sales.customer.customerListTable");
   if (rows.length === 0) return <p className="py-8 text-center text-[14px] text-slate-600 md:hidden">{emptyText}</p>;
   return (
-    <ul className="space-y-2 md:hidden" aria-label={tr("danhSachKhachHang")}>
+    // Đáy danh sách chừa khoảng trống bằng chiều cao nút "+" nổi (OGS-124): cuộn hết thì chip của thẻ cuối không bị nút che.
+    <ul className="space-y-2 pb-[calc(var(--os-fab-size)+var(--os-fab-gap))] md:hidden" aria-label={tr("danhSachKhachHang")}>
       {rows.map((c) => {
         const m = metrics[c.id] ?? EMPTY;
         const status = statusLabel(c.profileStatusId);
@@ -824,7 +836,7 @@ function CustomerCards({
                   {c.name}
                   {c.code && <span className="ml-1.5 font-mono text-[13px] font-semibold text-slate-600">{c.code}</span>}
                 </span>
-                {status && <span className="shrink-0 rounded-full bg-[#E1EEDF] px-2 py-0.5 text-[12px] font-semibold text-[#1E3A2B]">{status}</span>}
+                {status && <StatusChip color={statusColor(c.profileStatusId)} className="max-w-[48%] shrink-0 text-right">{status}</StatusChip>}
               </span>
               {sub && <span className="mt-0.5 block truncate text-[14px] text-slate-600">{sub}</span>}
               {facts.length > 0 && <span className="mt-1 block text-[14px] text-slate-600">{facts.join(" · ")}</span>}

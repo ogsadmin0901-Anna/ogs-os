@@ -1,6 +1,8 @@
 // Danh mục Ngành + Trạng thái hồ sơ khách (OGS-57, spec CRM 10.3) — THUẦN (server, client, test).
 // Giá trị nạp sẵn (cùng danh sách với file SQL prisma/sql/2026-12-08-ogs57-crm-customer-cus.sql), ô chọn, tên view.
 
+import { STANDARD_STATUS_COLORS } from "./status-color-model";
+
 /** Trạng thái hồ sơ (Pipeline Stage) — thứ tự như spec mục 5. Chọn tự do, không có luật chuyển. */
 export const DEFAULT_PROFILE_STATUSES = [
   "Pitching",
@@ -59,6 +61,15 @@ const PROFILE_STATUS_LABEL_KEYS: ReadonlyMap<string, string> = new Map(
   ).map(([name, key]) => [catalogKey(name), key]),
 );
 
+/**
+ * Màu nạp sẵn của 1 trạng thái hồ sơ chuẩn theo tên (OGS-124) — CHỈ dùng lúc tạo danh mục cho space (customer-catalogs-db.ts);
+ * sau đó màu đọc từ cột color của từng dòng (đổi tên vẫn giữ màu). Tên tự thêm → null (chip hiện slate).
+ */
+export function defaultProfileStatusColor(name: string): string | null {
+  const key = profileStatusLabelKey(name);
+  return key ? STANDARD_STATUS_COLORS[key as keyof typeof STANDARD_STATUS_COLORS] ?? null : null;
+}
+
 /** Khoá dịch của 1 trạng thái hồ sơ theo tên trong danh mục ("Inactive / Closed", "inactive/closed" vẫn khớp); không phải trạng thái chuẩn → null. */
 export function profileStatusLabelKey(name: string): string | null {
   return PROFILE_STATUS_LABEL_KEYS.get(catalogKey(name).replace(/\s*\/\s*/g, "/ ")) ?? null;
@@ -68,6 +79,11 @@ export interface CatalogRef {
   id: string;
   name: string;
   active: boolean;
+}
+
+/** Trạng thái hồ sơ kèm màu (OGS-124): null = chưa chọn màu → chip slate. */
+export interface ProfileStatusRef extends CatalogRef {
+  color: string | null;
 }
 
 /** Trùng tên trong danh mục của space; `exceptId` = mục đang sửa. */

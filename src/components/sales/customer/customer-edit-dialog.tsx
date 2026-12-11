@@ -11,6 +11,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, GoalModal, MODAL_INPUT, MODAL_TEXTAREA, Mod
 import { actionErrorMessage } from "@/lib/action-error";
 import { getLeadOptions, type LeadOptions } from "@/actions/crm-leads";
 import { catalogSelectOptions } from "@/lib/crm/customer-catalog-model";
+import { withStatusDots } from "@/components/crm/status-chip";
 import { isActiveBlockedMessage } from "@/lib/crm/customer-info-model";
 import { useTranslations } from "next-intl";
 
@@ -120,7 +121,7 @@ export function CustomerEditDialog({ spaceId, customer, members, canReassign, on
           <ModalField label={t("trangThaiHoSo")}>
             <CustomSelect value={d.profileStatusId} onChange={(v) => { set({ profileStatusId: v }); setStatusError(null); }} aria-label={t("trangThaiHoSo")} disabled={!catalogs}
               placeholder={catalogs ? t("chuaCo") : t("dangTai")}
-              options={catalogSelectOptions(catalogs?.profileStatuses ?? [], customer.profileStatus?.id, customer.profileStatus ? null : t("chuaCo"))} />
+              options={withStatusDots(catalogSelectOptions(catalogs?.profileStatuses ?? [], customer.profileStatus?.id, customer.profileStatus ? null : t("chuaCo")), catalogs?.profileStatuses ?? [])} />
             {statusError && <p role="alert" className="text-[12px] text-red-600">{statusError}</p>}
           </ModalField>
           <ModalField label={t("nganh")}>

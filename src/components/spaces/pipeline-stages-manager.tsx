@@ -8,14 +8,12 @@ import { createPipelineStage, updatePipelineStage, deletePipelineStage } from "@
 import { CustomSelect } from "@/components/custom-select";
 import { actionErrorMessage } from "@/lib/action-error";
 import { LEAD_PHASES, LEAD_PHASE_COLOR, LEAD_PHASE_LABEL, type LeadPhase } from "@/lib/crm/lead-phase";
+import { STATUS_COLOR_PRESETS } from "@/lib/crm/status-color-model";
 
 const PHASE_OPTIONS = LEAD_PHASES.map((p) => ({ value: p, label: LEAD_PHASE_LABEL[p] }));
 
-const PRESET_COLORS = [
-  "#94a3b8", "#3b82f6", "#8b5cf6", "#a855f7",
-  "#ec4899", "#ef4444", "#f59e0b", "#eab308",
-  "#22c55e", "#14b8a6", "#06b6d4", "#64748b",
-];
+// Cùng bộ màu với Cài đặt → Trạng thái hồ sơ (OGS-124): 7 màu trạng thái chuẩn trước.
+const PRESET_COLORS = STATUS_COLOR_PRESETS;
 
 interface Stage { id: string; name: string; color: string; order: number; phase: LeadPhase; _count: { workItems: number } }
 
