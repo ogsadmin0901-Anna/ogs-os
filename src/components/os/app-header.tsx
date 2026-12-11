@@ -20,8 +20,10 @@ import { useTranslations } from "next-intl";
 
 // Thanh trên (OGS-71 · OGS-62 · OGS-74 / UX-05).
 // Máy tính / tablet (≥ 768px): Trang chủ (về Việc của tôi) · ô tìm · [bảng phím tắt] · + Tạo nhanh · chuông — như OGS-71.
-// Điện thoại (< 768px): 1 hàng gọn — tiêu đề trang · nút tìm (mở ô tìm full màn) · chuông. Không còn nút ☰ (menu đầy đủ ở mục
+// Điện thoại (< 768px): 1 hàng gọn — tiêu đề trang · nút tìm (mở ô tìm full màn). Không còn nút ☰ (menu đầy đủ ở mục
 // "Thêm" của thanh đáy — MobileTabBar); "+ Tạo nhanh" thành nút tròn nổi góc phải dưới (QuickCreateButton tự đổi kiểu theo cỡ màn).
+// Không có chuông (OGS-137 / UX-17): thông báo + số chưa đọc nằm ở mục "Thông báo" của thanh đáy. Chuông chỉ ẩn bằng CSS, vẫn gắn
+// trong trang để không đổi hành vi trên máy tính.
 
 export function AppHeader({ shell, quickCreate = null }: { shell: AppShellProps; quickCreate?: QuickCreateMenu | null }) {
   const t = useTranslations("components.os.appHeader");
@@ -63,7 +65,9 @@ export function AppHeader({ shell, quickCreate = null }: { shell: AppShellProps;
             </button>
           </OsTooltip>
           <QuickCreateButton initialMenu={quickCreate} />
-          <NotificationBell />
+          <div className="hidden md:block">
+            <NotificationBell />
+          </div>
         </div>
       </div>
       {searchOpen && <MobileSearch onClose={() => setSearchAt(null)} />}
