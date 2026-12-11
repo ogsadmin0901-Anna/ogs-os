@@ -8,6 +8,7 @@
 export const SPACE_MENU_CODES = [
   "backlog",
   "board",
+  "daily",
   "discovery",
   "timeline",
   "roadmap",
@@ -55,6 +56,9 @@ const DEFAULT_ITEMS: readonly SpaceMenuItem[] = [
   { code: "backlog", label: "Backlog", suffix: "" },
   // Board 6 cột trạng thái (OGS-35) — cùng bản ghi việc với Backlog / Calendar / CRM.
   { code: "board", label: "Board", suffix: "/board" },
+  // Bảng việc hằng ngày (OGS-20): Story / Task / Bug chưa xong + xong hôm nay, sắp theo hạn — src/lib/daily-view-model.ts.
+  // Không có ở space CRM.
+  { code: "daily", label: "Daily", suffix: "/daily" },
   // Đề xuất US — src/components/spaces/intake.
   { code: "discovery", label: "Discovery", suffix: "/discovery" },
   { code: "timeline", label: "Timeline", suffix: "/timeline" },

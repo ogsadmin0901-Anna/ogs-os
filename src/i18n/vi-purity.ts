@@ -83,6 +83,8 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "Emoji",
   // Loại không gian (SpaceType) — tên chế độ trên màn tạo không gian (OGS-130)
   "Scrum",
+  // Tên tab "Daily" của space — người giao chốt giữ nguyên chữ (OGS-20, spec G1)
+  "Daily",
   // Giá trị danh mục chuẩn 10.3 / thuật ngữ thương mại điện tử giữ nguyên
   "Seller",
   "Brand",

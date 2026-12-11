@@ -45,8 +45,11 @@ function deleteDescription(t: Translate, info: WorkItemDeleteInfo): string {
   return t("seBiXoaVinhVien", { name, subtasks, children });
 }
 
-/** Hộp xác nhận + gọi xoá. `request(info)` mở hộp; `dialog` render ở đâu cũng được (portal). */
-export function useWorkItemDeleteDialog(onDeleted: (info: WorkItemDeleteInfo) => void) {
+/**
+ * Hộp xác nhận + gọi xoá. `request(info)` mở hộp; `dialog` render ở đâu cũng được (portal).
+ * `onFailed` (tuỳ chọn): xoá lỗi (mất quyền / việc đã bị xoá ở chỗ khác) — sau khi đã báo lỗi, vd tải lại danh sách (Daily — OGS-20).
+ */
+export function useWorkItemDeleteDialog(onDeleted: (info: WorkItemDeleteInfo) => void, onFailed?: () => void) {
   const t = useTranslations("components.spaces.workItemActionsMenu");
   const [target, setTarget] = useState<WorkItemDeleteInfo | null>(null);
   const [busy, setBusy] = useState(false);
@@ -65,6 +68,10 @@ export function useWorkItemDeleteDialog(onDeleted: (info: WorkItemDeleteInfo) =>
       onDeleted(target);
     } catch (err) {
       toast.error(actionErrorMessage(err, t("khongXoaDuocVuiLong")));
+      if (onFailed) {
+        setTarget(null);
+        onFailed();
+      }
     } finally {
       busyRef.current = false;
       setBusy(false);

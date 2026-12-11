@@ -14,6 +14,8 @@ const FIXED_LABELS: Readonly<Record<string, string>> = {
   "data-hub": "Data Hub",
   "company-hub": "Company Hub",
   pipeline: "Pipeline",
+  // Tab Daily của space — tên người giao chốt, giữ nguyên ở 2 ngôn ngữ (OGS-20).
+  daily: "Daily",
 };
 
 /** Segment → khoá message (namespace BREADCRUMB_NS). */
