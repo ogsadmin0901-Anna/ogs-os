@@ -381,6 +381,13 @@
         "loading": {
           "dangTai": "Loading all work…"
         }
+      },
+      "users": {
+        "page": {
+          "title": "User Management",
+          "subtitle": "Manage users and their roles",
+          "agentAi": "Agent AI"
+        }
       }
     },
     "layout": {
@@ -8195,6 +8202,68 @@
           "xemHoSo": "View {name}'s profile",
           "xemHoSo2": "View profile"
         }
+      },
+      "userManagement": {
+        "searchPlaceholder": "Search name or username…",
+        "allRoles": "All roles",
+        "addUser": "Add user",
+        "colName": "Name",
+        "colUsername": "Username",
+        "colContact": "Contact",
+        "colRole": "Role",
+        "colRoleHint": "System permission",
+        "colStatus": "Status",
+        "colCreated": "Created",
+        "colActions": "Actions",
+        "noMatches": "No matching users",
+        "statusLocked": "Locked",
+        "statusActive": "Active",
+        "edit": "Edit",
+        "lock": "Lock",
+        "unlock": "Unlock",
+        "delete": "Delete",
+        "userUpdated": "User updated",
+        "userCreated": "User created",
+        "genericError": "Something went wrong, please try again",
+        "cannotDeleteSelf": "You cannot delete yourself",
+        "userDeleted": "User deleted",
+        "deleteFailed": "Could not delete user",
+        "userLocked": "User locked",
+        "userUnlocked": "User unlocked",
+        "actionFailed": "Action failed",
+        "editUser": "Edit user",
+        "fieldName": "Full name",
+        "fieldUsername": "Username",
+        "fieldPassword": "Password",
+        "fieldPasswordKeep": "Password (leave empty to keep current)",
+        "fieldRole": "Role",
+        "roleChangeNeedsPermission": "— changing roles requires role management permission",
+        "cancel": "Cancel",
+        "saving": "Saving…",
+        "update": "Update",
+        "create": "Create",
+        "deleteTitle": "Delete user?",
+        "deleteDescription": "Delete user {name}? This cannot be undone."
+      },
+      "userActivity": {
+        "column": "Activity",
+        "sortNone": "Click to sort by last activity",
+        "sortDesc": "Sorted newest first",
+        "sortAsc": "Sorted oldest first",
+        "online": "Online",
+        "offlineAgo": "Offline · {when}",
+        "never": "Never signed in",
+        "running": "Running",
+        "stopped": "Off",
+        "lastSeen": "Last seen: {when}",
+        "minutesAgo": "{n, plural, one {# minute} other {# minutes}} ago",
+        "hoursAgo": "{n, plural, one {# hour} other {# hours}} ago",
+        "yesterdayAt": "Yesterday {time}",
+        "dateAt": "{date}, {time}",
+        "filterGroup": "Filter by activity",
+        "filterAll": "All",
+        "filterOnline": "Online",
+        "filterOffline": "Offline"
       }
     },
     "waiting": {

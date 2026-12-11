@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { formatDate } from "@/lib/format-date";
+import { useTranslations } from "next-intl";
+import { useFormat } from "@/components/i18n/use-format";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,22 +20,22 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { createUser, updateUser, deleteUser, toggleLockUser } from "@/actions/users";
+import { createUser, updateUser, deleteUser, toggleLockUser, type UserListRow } from "@/actions/users";
 import { actionErrorMessage } from "@/lib/action-error";
 import { UserContactCell, UserIdentityCell } from "@/components/users/user-cells";
+import { ActivityFilterBar, ActivitySortHeader, UserActivityCell } from "@/components/users/user-activity";
+import {
+  ACTIVITY_REFRESH_MS,
+  countByActivity,
+  matchesActivityFilter,
+  nextActivitySort,
+  sortByActivity,
+  type ActivityFilter,
+  type ActivityRow,
+  type ActivitySort,
+} from "@/lib/users/user-activity-model";
 
-interface User {
-  id: string;
-  name: string;
-  username: string;
-  role: string;
-  locked: boolean;
-  createdAt: Date;
-  avatarUrl?: string | null;
-  jobTitle?: string | null;
-  phone?: string | null;
-  contactEmail?: string | null;
-}
+type User = UserListRow;
 
 const ROLE_DOT: Record<string, string> = {
   ADMIN: "bg-violet-500",
@@ -54,17 +55,20 @@ const ROLE_BADGE: Record<string, string> = {
   SYSTEM: "bg-slate-100 text-slate-600",
 };
 
+// Tên loại tài khoản = tên riêng của role (giống tab Phân quyền), giữ nguyên ở cả 2 ngôn ngữ.
 const ROLE_OPTIONS = [
-  { value: "ADMIN", label: "Admin" },
+  { value: "ADMIN", label: "Admin" }, // i18n-ignore — tên loại tài khoản
   { value: "QA", label: "QA" },
-  { value: "DEV", label: "Dev" },
+  { value: "DEV", label: "Dev" }, // i18n-ignore — tên loại tài khoản
   // OGS-127: loại tài khoản SALE hiện "Business Development" (mã nội bộ giữ SALE) — cùng tên role ở tab Phân quyền.
-  { value: "SALE", label: "Business Development" },
-  { value: "OPERATION", label: "Operation" },
+  { value: "SALE", label: "Business Development" }, // i18n-ignore — tên loại tài khoản
+  { value: "OPERATION", label: "Operation" }, // i18n-ignore — tên loại tài khoản
 ];
 
 /** Nhãn loại tài khoản hiện ở bảng (giá trị enum → tên). Ngoài danh sách (vd SYSTEM) → hiện nguyên mã. */
 const ROLE_LABEL: Record<string, string> = Object.fromEntries(ROLE_OPTIONS.map((o) => [o.value, o.label]));
+
+const HEAD = "text-[12px] font-semibold uppercase tracking-wider text-slate-400";
 
 /** Quyền của người xem — chỉ để ẩn nút; server (actions/users) kiểm lại từng thao tác. */
 export interface UserManagementPermissions {
@@ -75,15 +79,25 @@ export interface UserManagementPermissions {
   canChangeRole: boolean;
 }
 
+const activityRow = (u: User): ActivityRow => ({ isAgent: !!u.isAgent, lastActiveAt: u.lastActiveAt ?? null });
+
 export function UserManagement({
   users,
   currentUserId,
   permissions,
+  showActivity,
+  serverNow,
 }: {
   users: User[];
   currentUserId: string;
   permissions: UserManagementPermissions;
+  /** Admin: cột Hoạt động + bộ lọc Online / Offline + sắp xếp (OGS-147). Dữ liệu lần hoạt động cuối chỉ server trả cho Admin. */
+  showActivity: boolean;
+  /** Giờ máy chủ lúc tải trang (ms) — mốc tính Online khi chưa có nhịp làm mới (khớp server / client khi hiển thị lần đầu). */
+  serverNow: number;
 }) {
+  const t = useTranslations("components.users.userManagement");
+  const fmt = useFormat();
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -91,6 +105,9 @@ export function UserManagement({
   const [selectedRole, setSelectedRole] = useState<string>("DEV");
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
+  const [activitySort, setActivitySort] = useState<ActivitySort>(null);
+  const [tick, setTick] = useState(0);
   const [confirmTarget, setConfirmTarget] = useState<User | null>(null);
   const dialogTitleId = useId();
   const dialogRef = useFocusTrap<HTMLDivElement>({ active: dialogOpen });
@@ -100,6 +117,7 @@ export function UserManagement({
   const roleOptions = isAdmin ? ROLE_OPTIONS : ROLE_OPTIONS.filter((o) => o.value !== "ADMIN");
   // Chọn / đổi role cần roles.manage (không có: tạo user với role mặc định DEV); chỉ Admin tự đổi role của mình.
   const roleEditable = permissions.canChangeRole && (isAdmin || !editingUser || editingUser.id !== currentUserId);
+  const now = useMemo(() => new Date(Math.max(serverNow, tick)), [serverNow, tick]);
 
   // Close the user create/edit modal on Escape.
   useEffect(() => {
@@ -111,11 +129,34 @@ export function UserManagement({
     return () => document.removeEventListener("keydown", handler);
   }, [dialogOpen]);
 
-  const filtered = users.filter((u) => {
+  // Tự làm mới ~1 phút/lần khi tab đang xem (+ ngay khi quay lại tab): người đóng OS chuyển Offline mà không phải tải lại trang.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      setTick(Date.now());
+      router.refresh();
+    };
+    const interval = setInterval(refresh, ACTIVITY_REFRESH_MS);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [router]);
+
+  const matched = users.filter((u) => {
     if (search && !u.name.toLowerCase().includes(search.toLowerCase()) && !u.username.toLowerCase().includes(search.toLowerCase())) return false;
     if (roleFilter !== "all" && u.role !== roleFilter) return false;
     return true;
   });
+  // Số đếm theo các dòng đang khớp tìm kiếm / vai trò → bấm Online thì số dòng = số đếm.
+  const activityCounts = countByActivity(matched.map(activityRow), now);
+  const filtered = showActivity
+    ? sortByActivity(
+        matched.filter((u) => matchesActivityFilter(activityRow(u), activityFilter, now)).map((u) => ({ ...activityRow(u), user: u })),
+        activitySort,
+      ).map((x) => x.user)
+    : matched;
 
   function openCreate() {
     setEditingUser(null);
@@ -150,15 +191,15 @@ export function UserManagement({
         };
         if (data.password) updateData.password = data.password;
         await updateUser(editingUser.id, updateData);
-        toast.success("User updated");
+        toast.success(t("userUpdated"));
       } else {
         await createUser(data as Parameters<typeof createUser>[0]);
-        toast.success("User created");
+        toast.success(t("userCreated"));
       }
       setDialogOpen(false);
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Something went wrong"));
+      toast.error(actionErrorMessage(err, t("genericError")));
     } finally {
       setLoading(false);
     }
@@ -166,7 +207,7 @@ export function UserManagement({
 
   function requestDelete(user: User) {
     if (user.id === currentUserId) {
-      toast.error("Cannot delete yourself");
+      toast.error(t("cannotDeleteSelf"));
       return;
     }
     setConfirmTarget(user);
@@ -176,10 +217,20 @@ export function UserManagement({
     setConfirmTarget(null);
     try {
       await deleteUser(user.id);
-      toast.success("User deleted");
+      toast.success(t("userDeleted"));
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Failed to delete"));
+      toast.error(actionErrorMessage(err, t("deleteFailed")));
+    }
+  }
+
+  async function handleToggleLock(user: User) {
+    try {
+      const result = await toggleLockUser(user.id);
+      toast.success(result.locked ? t("userLocked") : t("userUnlocked"));
+      router.refresh();
+    } catch (err) {
+      toast.error(actionErrorMessage(err, t("actionFailed")));
     }
   }
 
@@ -192,27 +243,28 @@ export function UserManagement({
             <path d="M21 21l-4.35-4.35" strokeLinecap="round" />
           </svg>
           <Input
-            placeholder="Search name or username..."
+            placeholder={t("searchPlaceholder")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="h-9 border-slate-200 bg-slate-50/50 pl-9 text-[13px] focus:border-blue-500 focus:bg-white"
           />
         </div>
-        <div className="w-[120px]">
+        <div className="w-[160px]">
           <CustomSelect
             value={roleFilter}
             onChange={setRoleFilter}
-            placeholder="All Roles"
-            options={[{ value: "all", label: "All Roles" }, ...ROLE_OPTIONS]}
+            placeholder={t("allRoles")}
+            options={[{ value: "all", label: t("allRoles") }, ...ROLE_OPTIONS]}
           />
         </div>
+        {showActivity && <ActivityFilterBar value={activityFilter} counts={activityCounts} onChange={setActivityFilter} />}
         {permissions.canCreate && (
           <div className="ml-auto">
             <Button
               onClick={openCreate}
               className="h-9 bg-blue-600 text-[13px] font-medium shadow-sm hover:bg-blue-700"
             >
-              Add User
+              {t("addUser")}
             </Button>
           </div>
         )}
@@ -222,16 +274,26 @@ export function UserManagement({
         <Table>
           <TableHeader>
             <TableRow className="border-slate-100 bg-slate-50/50 hover:bg-slate-50/50">
-              <TableHead className="text-[12px] font-semibold uppercase tracking-wider text-slate-400">Name</TableHead>
-              <TableHead className="text-[12px] font-semibold uppercase tracking-wider text-slate-400">Username</TableHead>
-              <TableHead className="text-[12px] font-semibold uppercase tracking-wider text-slate-400">Liên hệ</TableHead>
-              <TableHead className="text-[12px] font-semibold uppercase tracking-wider text-slate-400" title="Quyền hệ thống">Role</TableHead>
-              <TableHead className="text-[12px] font-semibold uppercase tracking-wider text-slate-400">Status</TableHead>
-              <TableHead className="text-[12px] font-semibold uppercase tracking-wider text-slate-400">Created</TableHead>
-              <TableHead className="w-[160px] text-[12px] font-semibold uppercase tracking-wider text-slate-400">Actions</TableHead>
+              <TableHead className={HEAD}>{t("colName")}</TableHead>
+              <TableHead className={HEAD}>{t("colUsername")}</TableHead>
+              <TableHead className={HEAD}>{t("colContact")}</TableHead>
+              <TableHead className={HEAD} title={t("colRoleHint")}>{t("colRole")}</TableHead>
+              <TableHead className={HEAD}>{t("colStatus")}</TableHead>
+              {showActivity && (
+                <TableHead className={HEAD} aria-sort={activitySort === "desc" ? "descending" : activitySort === "asc" ? "ascending" : "none"}>
+                  <ActivitySortHeader sort={activitySort} onToggle={() => setActivitySort(nextActivitySort)} />
+                </TableHead>
+              )}
+              <TableHead className={HEAD}>{t("colCreated")}</TableHead>
+              <TableHead className={`w-[160px] ${HEAD}`}>{t("colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
+            {filtered.length === 0 && (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={showActivity ? 8 : 7} className="py-8 text-center text-[13px] text-slate-500">{t("noMatches")}</TableCell>
+              </TableRow>
+            )}
             {filtered.map((user) => (
               <TableRow key={user.id} className="border-slate-100 transition-colors duration-150 hover:bg-slate-50/80">
                 <TableCell><UserIdentityCell userId={user.id} name={user.name} avatarUrl={user.avatarUrl} jobTitle={user.jobTitle} /></TableCell>
@@ -248,16 +310,19 @@ export function UserManagement({
                 <TableCell>
                   {user.locked ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600">
-                      <span className="h-1.5 w-1.5 rounded-full bg-red-500" /> Locked
+                      <span className="h-1.5 w-1.5 rounded-full bg-red-500" /> {t("statusLocked")}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-600">
-                      <span className="h-1.5 w-1.5 rounded-full bg-green-500" /> Active
+                      <span className="h-1.5 w-1.5 rounded-full bg-green-500" /> {t("statusActive")}
                     </span>
                   )}
                 </TableCell>
+                {showActivity && (
+                  <TableCell><UserActivityCell row={activityRow(user)} now={now} /></TableCell>
+                )}
                 <TableCell className="text-[13px] text-slate-400">
-                  {formatDate(user.createdAt)}
+                  {fmt.date(user.createdAt)}
                 </TableCell>
                 <TableCell>
                   <div className="flex gap-1">
@@ -268,7 +333,7 @@ export function UserManagement({
                         onClick={() => openEdit(user)}
                         className="h-8 px-2.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-blue-600 hover:bg-blue-50"
                       >
-                        Edit
+                        {t("edit")}
                       </Button>
                     )}
                     {user.id !== currentUserId && canManage(user) && (
@@ -277,22 +342,14 @@ export function UserManagement({
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={async () => {
-                            try {
-                              const result = await toggleLockUser(user.id);
-                              toast.success(result.locked ? "User locked" : "User unlocked");
-                              router.refresh();
-                            } catch (err) {
-                              toast.error(actionErrorMessage(err, "Failed"));
-                            }
-                          }}
+                          onClick={() => handleToggleLock(user)}
                           className={`h-8 px-2.5 text-[12px] font-medium transition-colors ${
                             user.locked
                               ? "text-green-500 hover:text-green-700 hover:bg-green-50"
                               : "text-amber-500 hover:text-amber-700 hover:bg-amber-50"
                           }`}
                         >
-                          {user.locked ? "Unlock" : "Lock"}
+                          {user.locked ? t("unlock") : t("lock")}
                         </Button>
                         )}
                         {permissions.canDelete && (
@@ -302,7 +359,7 @@ export function UserManagement({
                             className="h-8 px-2.5 text-[12px] font-medium text-red-400 transition-colors hover:text-red-600 hover:bg-red-50"
                             onClick={() => requestDelete(user)}
                           >
-                            Delete
+                            {t("delete")}
                           </Button>
                         )}
                       </>
@@ -326,11 +383,11 @@ export function UserManagement({
             className="relative w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-2xl"
           >
             <h2 id={dialogTitleId} className="mb-4 text-lg font-semibold tracking-tight text-slate-900">
-              {editingUser ? "Edit User" : "Add User"}
+              {editingUser ? t("editUser") : t("addUser")}
             </h2>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="name" className="text-[13px] font-medium text-slate-700">Name</Label>
+              <Label htmlFor="name" className="text-[13px] font-medium text-slate-700">{t("fieldName")}</Label>
               <Input
                 id="name"
                 name="name"
@@ -340,7 +397,7 @@ export function UserManagement({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="username" className="text-[13px] font-medium text-slate-700">Username</Label>
+              <Label htmlFor="username" className="text-[13px] font-medium text-slate-700">{t("fieldUsername")}</Label>
               <Input
                 id="username"
                 name="username"
@@ -351,7 +408,7 @@ export function UserManagement({
             </div>
             <div className="space-y-2">
               <Label htmlFor="password" className="text-[13px] font-medium text-slate-700">
-                Password{editingUser ? " (leave empty to keep current)" : ""}
+                {editingUser ? t("fieldPasswordKeep") : t("fieldPassword")}
               </Label>
               <PasswordInput
                 id="password"
@@ -362,7 +419,7 @@ export function UserManagement({
               />
             </div>
             <div className="space-y-2">
-              <Label className="text-[13px] font-medium text-slate-700">Role</Label>
+              <Label className="text-[13px] font-medium text-slate-700">{t("fieldRole")}</Label>
               {roleEditable ? (
                 <CustomSelect
                   value={selectedRole}
@@ -371,8 +428,8 @@ export function UserManagement({
                 />
               ) : (
                 <p className="text-[13px] text-slate-600">
-                  {editingUser?.role ?? selectedRole}
-                  <span className="ml-2 text-[12px] text-slate-400">— đổi role cần quyền quản lý role</span>
+                  {ROLE_LABEL[editingUser?.role ?? selectedRole] ?? editingUser?.role ?? selectedRole}
+                  <span className="ml-2 text-[12px] text-slate-400">{t("roleChangeNeedsPermission")}</span>
                 </p>
               )}
             </div>
@@ -383,7 +440,7 @@ export function UserManagement({
                 onClick={() => setDialogOpen(false)}
                 className="h-10 border-slate-200 px-4 text-[13px] font-medium text-slate-600 transition-colors hover:bg-slate-50"
               >
-                Cancel
+                {t("cancel")}
               </Button>
               <Button
                 type="submit"
@@ -391,10 +448,10 @@ export function UserManagement({
                 className="h-10 bg-blue-600 px-4 text-[13px] font-medium shadow-sm transition-all duration-200 hover:bg-blue-700 hover:shadow-md"
               >
                 {loading
-                  ? "Saving..."
+                  ? t("saving")
                   : editingUser
-                    ? "Update"
-                    : "Create"}
+                    ? t("update")
+                    : t("create")}
               </Button>
             </div>
           </form>
@@ -404,13 +461,9 @@ export function UserManagement({
 
       <ConfirmDialog
         open={confirmTarget !== null}
-        title="Delete user?"
-        description={
-          confirmTarget
-            ? `Delete user ${confirmTarget.name}? This cannot be undone.`
-            : undefined
-        }
-        confirmLabel="Delete"
+        title={t("deleteTitle")}
+        description={confirmTarget ? t("deleteDescription", { name: confirmTarget.name }) : undefined}
+        confirmLabel={t("delete")}
         variant="danger"
         onConfirm={() => {
           if (confirmTarget) handleDelete(confirmTarget);

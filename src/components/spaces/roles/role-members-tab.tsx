@@ -12,6 +12,7 @@ import { normalizeSearch } from "@/components/permissions/matrix-model";
 import { FALLBACK_ROLE_COLOR, spaceRoleColors, type RoleColor } from "@/components/permissions/role-colors";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { PresenceDot } from "@/components/users/online-dot";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { actionErrorMessage } from "@/lib/action-error";
 import { MEMBER_ROLE_KEY, OWNER_ROLE_KEY } from "@/lib/space-permissions";
@@ -347,7 +348,9 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
                     <td className="max-w-0 px-2 py-2.5">
                       <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
                         <UserCardTrigger userId={member.userId} name={member.name} className="shrink-0">
-                          <UserAvatar name={member.name} avatarUrl={member.avatarUrl} className={AVATAR_MD} />
+                          <UserAvatar name={member.name} avatarUrl={member.avatarUrl} className={AVATAR_MD}>
+                            <PresenceDot userId={member.userId} />
+                          </UserAvatar>
                         </UserCardTrigger>
                         <div className="min-w-0">
                           <p className="flex flex-wrap items-center gap-x-1.5 font-medium text-slate-800">

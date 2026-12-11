@@ -150,12 +150,12 @@ export const I18N_DEFERRED: readonly string[] = [
   "src/app/(dashboard)/notifications/send",
   "src/app/(dashboard)/products",
   "src/app/(dashboard)/spaces/new",
-  "src/app/(dashboard)/users",
+  // OGS-147: trang /users (User Management) + /users/menus đã dịch — chỉ còn Agent AI (/users/agents) hoãn.
+  "src/app/(dashboard)/users/agents",
   "src/components/activity-timeline.tsx",
   "src/components/menu/sidebar-menu.tsx",
   "src/components/notifications/sent-notification-page.tsx",
   "src/components/products",
-  "src/components/users/user-management.tsx",
   // Đợt 3 — Mã không còn màn nào dùng (giữ lại theo ghi chú trong file) — dịch hoặc xoá ở đợt 3
   "src/components/calendar/time-insight/efficiency-section.tsx",
   "src/components/calendar/time-insight/free-time-section.tsx",

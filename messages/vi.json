@@ -381,6 +381,13 @@
         "loading": {
           "dangTai": "Đang tải tất cả việc…"
         }
+      },
+      "users": {
+        "page": {
+          "title": "Quản lý người dùng",
+          "subtitle": "Quản lý người dùng và vai trò của họ",
+          "agentAi": "Agent AI"
+        }
       }
     },
     "layout": {
@@ -8195,6 +8202,68 @@
           "xemHoSo": "Xem hồ sơ {name}",
           "xemHoSo2": "Xem hồ sơ"
         }
+      },
+      "userManagement": {
+        "searchPlaceholder": "Tìm theo tên hoặc tên đăng nhập…",
+        "allRoles": "Tất cả vai trò",
+        "addUser": "Thêm người dùng",
+        "colName": "Tên",
+        "colUsername": "Tên đăng nhập",
+        "colContact": "Liên hệ",
+        "colRole": "Vai trò",
+        "colRoleHint": "Quyền hệ thống",
+        "colStatus": "Trạng thái",
+        "colCreated": "Ngày tạo",
+        "colActions": "Thao tác",
+        "noMatches": "Không có người dùng nào phù hợp",
+        "statusLocked": "Đã khoá",
+        "statusActive": "Đang mở",
+        "edit": "Sửa",
+        "lock": "Khoá",
+        "unlock": "Mở khoá",
+        "delete": "Xoá",
+        "userUpdated": "Đã cập nhật người dùng",
+        "userCreated": "Đã tạo người dùng",
+        "genericError": "Có lỗi xảy ra, vui lòng thử lại",
+        "cannotDeleteSelf": "Không thể xoá chính mình",
+        "userDeleted": "Đã xoá người dùng",
+        "deleteFailed": "Không xoá được người dùng",
+        "userLocked": "Đã khoá người dùng",
+        "userUnlocked": "Đã mở khoá người dùng",
+        "actionFailed": "Không thực hiện được",
+        "editUser": "Sửa người dùng",
+        "fieldName": "Họ tên",
+        "fieldUsername": "Tên đăng nhập",
+        "fieldPassword": "Mật khẩu",
+        "fieldPasswordKeep": "Mật khẩu (để trống nếu giữ nguyên)",
+        "fieldRole": "Vai trò",
+        "roleChangeNeedsPermission": "— đổi vai trò cần quyền quản lý vai trò",
+        "cancel": "Huỷ",
+        "saving": "Đang lưu…",
+        "update": "Cập nhật",
+        "create": "Tạo",
+        "deleteTitle": "Xoá người dùng?",
+        "deleteDescription": "Xoá người dùng {name}? Không thể hoàn tác."
+      },
+      "userActivity": {
+        "column": "Hoạt động",
+        "sortNone": "Bấm để sắp xếp theo lần hoạt động cuối",
+        "sortDesc": "Đang xếp mới nhất trước",
+        "sortAsc": "Đang xếp cũ nhất trước",
+        "online": "Online",
+        "offlineAgo": "Offline · {when}",
+        "never": "Chưa đăng nhập",
+        "running": "Đang chạy",
+        "stopped": "Tắt",
+        "lastSeen": "Lần cuối: {when}",
+        "minutesAgo": "{n} phút trước",
+        "hoursAgo": "{n} giờ trước",
+        "yesterdayAt": "Hôm qua {time}",
+        "dateAt": "{date} {time}",
+        "filterGroup": "Lọc theo hoạt động",
+        "filterAll": "Tất cả",
+        "filterOnline": "Online",
+        "filterOffline": "Offline"
       }
     },
     "waiting": {

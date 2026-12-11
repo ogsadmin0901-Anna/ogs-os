@@ -15,6 +15,8 @@ import { isSystemAdmin } from "@/lib/permissions";
 import { parseInput } from "@/lib/validations/goal";
 import { deleteAvatarObject, ownedAvatarKey } from "@/lib/avatar-storage";
 import { revokeAllUserGrants } from "@/lib/mcp/oauth";
+import { AGENT_WHERE } from "@/lib/agent/agent-where";
+import { contactEmailOf, latestDate } from "@/lib/users/user-activity-model";
 
 const ROLE_VALUES = ["ADMIN", "QA", "DEV", "SALE", "OPERATION"] as const;
 /** Role mặc định khi tạo user (form "Add User" chọn sẵn) — người không có roles.manage chỉ tạo được với role này. */
@@ -228,14 +230,61 @@ export async function deleteUser(id: string) {
   revalidatePath("/users");
 }
 
-export async function getAllUsers() {
+const LIST_USER_SELECT = {
+  ...PUBLIC_USER_SELECT,
+  lastSeen: true,
+  // Email công việc (hồ sơ nhân viên) — thay cho email liên hệ khi người dùng chưa điền ở /profile (OGS-147).
+  employee: { select: { workEmail: true } },
+} satisfies Prisma.UserSelect;
+
+/** 1 dòng của danh sách người dùng. lastActiveAt / isAgent chỉ có khi người gọi là Admin (cột "Hoạt động" — OGS-147). */
+export type UserListRow = Prisma.UserGetPayload<{ select: typeof PUBLIC_USER_SELECT }> & {
+  /** Lần hoạt động cuối, ISO (người: heartbeat; agent: token / hồ sơ vai như Agent Hub); null = chưa bao giờ. */
+  lastActiveAt?: string | null;
+  /** Tài khoản agent (AGENT_WHERE) — hiện "Đang chạy / Tắt" thay cho Online. */
+  isAgent?: boolean;
+};
+
+/** Lần thấy agent gần nhất theo luật Agent Hub (actions/agent-hub.ts): token còn hạn gọi OS hoặc báo hồ sơ vai. */
+async function agentLastSeen(now: Date): Promise<Map<string, Date | null>> {
+  const liveToken = { revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] };
+  const [bots, profiles] = await Promise.all([
+    db.user.findMany({ where: AGENT_WHERE, select: { id: true, agentTokens: { where: liveToken, select: { lastUsedAt: true } } } }),
+    db.agentRoleProfile.groupBy({ by: ["userId"], _max: { reportedAt: true } }),
+  ]);
+  const reported = new Map(profiles.map((p) => [p.userId, p._max.reportedAt]));
+  return new Map(bots.map((b) => [b.id, latestDate([...b.agentTokens.map((t) => t.lastUsedAt), reported.get(b.id)])]));
+}
+
+export async function getAllUsers(): Promise<UserListRow[]> {
   const session = await requireAuth();
   const rows = await db.user.findMany({
-    select: PUBLIC_USER_SELECT,
+    select: LIST_USER_SELECT,
     orderBy: { name: "asc" },
   });
-  // users.view (admin bypass) → full roster. Khác (goal owner pickers) chỉ cần id/name/role (+ avatar, chức danh) —
-  // không lộ username đăng nhập / trạng thái khoá / số điện thoại / email liên hệ của cả danh sách.
-  if (await can(session.user.id, "users.view")) return rows;
-  return rows.map((u) => ({ ...u, username: "", locked: false, phone: null, contactEmail: null }));
+  // users.view (admin bypass) → full roster + liên hệ. Khác (goal owner pickers) chỉ cần id/name/role (+ avatar, chức danh) —
+  // không lộ username đăng nhập / trạng thái khoá / số điện thoại / email liên hệ / lần hoạt động cuối của cả danh sách.
+  if (!(await can(session.user.id, "users.view"))) {
+    return rows.map((u) => ({
+      id: u.id,
+      name: u.name,
+      role: u.role,
+      createdAt: u.createdAt,
+      avatarUrl: u.avatarUrl,
+      jobTitle: u.jobTitle,
+      username: "",
+      locked: false,
+      phone: null,
+      contactEmail: null,
+    }));
+  }
+  // Lần hoạt động cuối: CHỈ Admin (OGS-147) — người chỉ có users.view không nhận trường này.
+  const agents = isSystemAdmin(session) ? await agentLastSeen(new Date()) : null;
+  return rows.map(({ lastSeen, employee, ...u }) => {
+    const row: UserListRow = { ...u, contactEmail: contactEmailOf(u.contactEmail, employee?.workEmail) };
+    if (!agents) return row;
+    const isAgent = agents.has(u.id);
+    const at = isAgent ? agents.get(u.id) : lastSeen;
+    return { ...row, isAgent, lastActiveAt: at?.toISOString() ?? null };
+  });
 }

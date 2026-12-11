@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { MultiSelectMenu, type MultiSelectOption } from "@/components/filters/multi-select-menu";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { PresenceDot } from "@/components/users/online-dot";
 import { useTranslations } from "next-intl";
 
 type Person = { id: string; name: string; avatarUrl?: string | null };
@@ -23,7 +24,11 @@ export function PeopleMultiField({ label, value, members, onSave, disabled = fal
   const [draft, setDraft] = useState<string[]>([...value]);
   const byId = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
   const options = useMemo<MultiSelectOption[]>(
-    () => members.map((m) => ({ value: m.id, label: m.name, leading: <UserAvatar name={m.name} avatarUrl={m.avatarUrl} className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-400 text-[8px] font-bold text-white" /> })),
+    () => members.map((m) => ({ value: m.id, label: m.name, leading: (
+      <UserAvatar name={m.name} avatarUrl={m.avatarUrl} className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-400 text-[8px] font-bold text-white">
+        <PresenceDot userId={m.id} size="sm" />
+      </UserAvatar>
+    ) })),
     [members],
   );
   const shown = (open ? draft : value).map((id) => byId.get(id)).filter((p): p is Person => !!p);
@@ -45,7 +50,9 @@ export function PeopleMultiField({ label, value, members, onSave, disabled = fal
         className="flex min-h-9 w-full flex-wrap items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-left text-[12px] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60">
         {shown.length === 0 ? <span className="text-slate-400">{placeholder}</span> : shown.map((p) => (
           <span key={p.id} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">
-            <UserAvatar name={p.name} avatarUrl={p.avatarUrl} className="flex h-4 w-4 items-center justify-center rounded-full bg-slate-400 text-[7px] font-bold text-white" />
+            <UserAvatar name={p.name} avatarUrl={p.avatarUrl} className="flex h-4 w-4 items-center justify-center rounded-full bg-slate-400 text-[7px] font-bold text-white">
+              <PresenceDot userId={p.id} size="sm" />
+            </UserAvatar>
             {p.name}
           </span>
         ))}

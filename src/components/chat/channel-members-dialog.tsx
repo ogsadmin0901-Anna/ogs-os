@@ -15,6 +15,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { canDeleteChannel } from "@/lib/chat-channel-delete-model";
 import { forgetChannelDeletedHere, noteChannelDeletedHere } from "@/components/chat/deleted-channels";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { PresenceDot } from "@/components/users/online-dot";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { roleBadgeClass, roleBadgeText } from "@/components/chat/role-badge";
 import { toast } from "sonner";
@@ -40,10 +41,13 @@ interface ChannelMembersDialogProps {
 }
 
 
-function Avatar({ name, avatarUrl }: { name: string | null; avatarUrl?: string | null }) {
+/** Avatar + chấm Online (OGS-147). */
+function Avatar({ userId, name, avatarUrl }: { userId: string; name: string | null; avatarUrl?: string | null }) {
   return (
     <UserAvatar name={name} avatarUrl={avatarUrl}
-      className="flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-600" />
+      className="flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-600">
+      <PresenceDot userId={userId} />
+    </UserAvatar>
   );
 }
 
@@ -179,7 +183,7 @@ export function ChannelMembersDialog({
                 <li key={m.user.id} className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 hover:bg-slate-50">
                   {/* Avatar + tên → thẻ hồ sơ */}
                   <UserCardTrigger userId={m.user.id} name={m.user.name} className="min-w-0 flex-1 gap-2.5">
-                    <Avatar name={m.user.name} avatarUrl={m.user.avatarUrl} />
+                    <Avatar userId={m.user.id} name={m.user.name} avatarUrl={m.user.avatarUrl} />
                     <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-800 hover:underline">
                       {m.user.name ?? t("khongTen")}
                       {isSelf && <span className="ml-1 text-[11px] font-normal text-slate-400">{t("ban")}</span>}
@@ -239,7 +243,7 @@ export function ChannelMembersDialog({
             <ul className="space-y-0.5">
               {addable.slice(0, 20).map((u) => (
                 <li key={u.id} className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 hover:bg-slate-50">
-                  <Avatar name={u.name} avatarUrl={u.avatarUrl} />
+                  <Avatar userId={u.id} name={u.name} avatarUrl={u.avatarUrl} />
                   <span className="min-w-0 flex-1 truncate text-[13px] text-slate-700">{u.name ?? t("khongTen")}</span>
                   <button
                     type="button"

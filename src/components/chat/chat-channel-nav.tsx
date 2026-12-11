@@ -10,6 +10,7 @@ import { CreateChannelDialog } from "@/components/chat/create-channel-dialog";
 import { roleBadgeClass, roleBadgeText } from "@/components/chat/role-badge";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
+import { OnlineDot } from "@/components/users/online-dot";
 import { cn } from "@/lib/utils";
 import { useChatT } from "@/components/chat/chat-locale";
 import { groupChatChannels } from "@/lib/chat/chat-channel-model";
@@ -326,6 +327,3 @@ function UnreadBadge({ n }: { n: number }) {
   return <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">{n}</span>;
 }
 
-function OnlineDot({ online }: { online: boolean }) {
-  return <span className={cn("absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white", online ? "bg-green-500" : "bg-slate-300")} />;
-}
