@@ -3,13 +3,14 @@
 import { closePipelineOnDone, closePipelinesOnDone } from "@/lib/agent/close-on-done";
 import { STAGE_SELECT, stageOfRow } from "@/lib/work-stage-select";
 import { revalidatePath } from "next/cache";
-import type { Prisma, WorkItemIntake } from "@prisma/client";
+import type { Prisma, WorkItemIntake, WorkItemStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { completeParentIfChecklistDone } from "@/lib/work-item-auto-done";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { assertResolveGate, BUG_TYPE_NAME_FILTER } from "@/lib/bug-rules";
 import { ActionError } from "@/lib/action-error";
+import { TASK_REVIEW_MSG } from "@/lib/task-review-model";
 import { normalizeWorkItemTitle } from "@/lib/work-item-title";
 import {
   assertId,
@@ -84,6 +85,8 @@ import { isClosedStatus } from "@/lib/work-item-status";
 import { nextBlockedReason, patchTouchesStatusGate } from "@/lib/work-item-status-model";
 import { inTransaction, patchTouchesReminder, syncWorkReminders, syncWorkRemindersMany } from "@/lib/work-reminder";
 import { staffVisibleWorkWhereFor } from "@/lib/work-kind/work-kind-server";
+import { taskReviewLockErrorOf } from "@/lib/task-review-gate";
+import { finishTaskDecision, prepareTaskDecision, type TaskDecisionInput } from "@/lib/task-review-server";
 
 // Quyền: docs/AUTHZ.md. Mọi action kiểm quyền bằng @/lib/authz ngay sau requireAuth(), input client đi qua whitelist
 // zod (@/lib/validations/work-item) — không spread input vào Prisma, mọi FK phải thuộc đúng space của item.
@@ -550,6 +553,32 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
   const session = await requireAuth();
   // Xem được (security level + thành viên space; item không thuộc space → chỉ ADMIN) + quyền sửa trong space.
   const target = await assertWorkItemAccess(session, id, "edit");
+  return applyWorkItemUpdate(session, target, data);
+}
+
+/**
+ * Duyệt / Yêu cầu sửa của luồng Gửi duyệt (OGS-153, lib/task-review-model.ts). Không đòi quyền sửa việc của space — Người duyệt chỉ cần
+ * xem được việc + đúng là Người duyệt (hoặc Admin) — kiểm ở prepareTaskDecision. Việc phải còn Chờ duyệt, không thì báo "Task đã thay đổi,
+ * tải lại" (không ghi đè). Lưu qua cùng lõi với updateWorkItem (luật trạng thái, lịch sử, Bug liên kết, thông báo, automation).
+ */
+export async function decideTaskReview(input: TaskDecisionInput): Promise<{ id: string; status: string }> {
+  const session = await requireAuth();
+  const prepared = await prepareTaskDecision(session, input);
+  const item = await applyWorkItemUpdate(session, prepared.target, { status: prepared.toStatus }, { expectStatus: "IN_REVIEW" });
+  await finishTaskDecision(session, prepared);
+  return { id: item.id, status: item.status };
+}
+
+/**
+ * Lõi sửa việc (người gọi đã kiểm quyền trên `target`). KHÔNG export — file "use server" export là thành endpoint.
+ * `expectStatus`: chỉ ghi khi việc còn đúng trạng thái này (đua với người khác → TASK_REVIEW_MSG.stale, không ghi đè).
+ */
+async function applyWorkItemUpdate(
+  session: AuthSession,
+  target: AccessibleWorkItem,
+  data: Record<string, unknown>,
+  opts: { expectStatus?: WorkItemStatus } = {},
+) {
   const patch = parseInput(updateWorkItemSchema, withoutIntakeFields(data));
   const updateData = await workItemUpdateData(session, target, patch);
   // Việc đang trong dây chuyền AI: người báo cáo / item cha quyết định ai duyệt code → chỉ người duyệt code hiện tại đổi được.
@@ -561,9 +590,18 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
   // Giá trị cũ cho activity log + intake (đọc SAU khi đã kiểm quyền).
   const current = await db.workItem.findUnique({
     where: { id: target.id },
-    select: { intake: true, status: true, priority: true, assigneeId: true, reporterId: true, managerId: true, parentId: true, sprintId: true, estimate: true, deadline: true, deliveryDate: true, points: true, title: true, stageId: true, rootCause: true, solution: true, expectedSolveDate: true, planState: true, discoveryProjectId: true, description: true, typeId: true, atRisk: true, riskNote: true, blockedReason: true, resultLinks: true, deadlineAt: true },
+    select: { intake: true, status: true, reviewerId: true, priority: true, assigneeId: true, reporterId: true, managerId: true, parentId: true, sprintId: true, estimate: true, deadline: true, deliveryDate: true, points: true, title: true, stageId: true, rootCause: true, solution: true, expectedSolveDate: true, planState: true, discoveryProjectId: true, description: true, typeId: true, atRisk: true, riskNote: true, blockedReason: true, resultLinks: true, deadlineAt: true },
   });
   if (!current) throw new ActionError(WORK_ITEM_NOT_FOUND);
+  if (opts.expectStatus && current.status !== opts.expectStatus) throw new ActionError(TASK_REVIEW_MSG.stale);
+  // OGS-153: việc có Người duyệt đang Chờ duyệt → Xong chỉ Người duyệt / Admin (xét Người duyệt ĐANG CÓ, không theo bản sửa).
+  if (patch.status !== undefined && patch.status !== current.status) {
+    const lockError = await taskReviewLockErrorOf({
+      spaceId: target.spaceId, fromStatus: current.status, assigneeId: current.assigneeId, reviewerId: current.reviewerId,
+      toStatus: patch.status, actor: session,
+    });
+    if (lockError) throw new ActionError(lockError);
+  }
   // OGS-35: lý do bị chặn theo trạng thái sau khi lưu + điều kiện trạng thái đích (PIC / lý do / minh chứng).
   const nextStatus = patch.status ?? current.status;
   const blockedReason = nextBlockedReason({ nextStatus, patchReason: patch.blockedReason, currentReason: current.blockedReason });
@@ -624,7 +662,16 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
     input: patch.wonProject,
   });
   const write = async (client: Prisma.TransactionClient | typeof db) => {
-    const row = await client.workItem.update({ where: guardDelivery ? { id: target.id, ...IN_DELIVERY } : { id: target.id }, data: updateData });
+    const where: Prisma.WorkItemWhereUniqueInput = {
+      id: target.id,
+      ...(guardDelivery ? IN_DELIVERY : {}),
+      ...(opts.expectStatus ? { status: opts.expectStatus } : {}),
+    };
+    const row = await client.workItem.update({ where, data: updateData }).catch((err: unknown) => {
+      // Việc vừa bị người khác đổi trạng thái (không còn khớp expectStatus) → không ghi đè.
+      if (opts.expectStatus && (err as { code?: unknown } | null)?.code === "P2025") throw new ActionError(TASK_REVIEW_MSG.stale);
+      throw err;
+    });
     if (syncReminders) await syncWorkReminders(client, target.id);
     if (wonPlan) await runWonDealProject(client as Prisma.TransactionClient, wonPlan);
     return row;
@@ -1110,14 +1157,17 @@ export async function bulkMoveToSprintAction(ids: string[], sprintId: string | n
 }
 
 /** Đổi trạng thái hàng loạt (OGS-35): việc nào sai điều kiện trạng thái đích → báo lỗi, không đổi việc nào. */
-async function assertBulkStatusGate(itemIds: string[], nextStatus: string): Promise<void> {
+async function assertBulkStatusGate(session: AuthSession, itemIds: string[], nextStatus: string): Promise<void> {
   const rows = await db.workItem.findMany({
     where: { id: { in: itemIds } },
-    select: { id: true, status: true, assigneeId: true, blockedReason: true, typeId: true, resultLinks: true, taskCode: true, taskNumber: true, space: { select: { key: true } } },
+    select: { id: true, spaceId: true, status: true, assigneeId: true, reviewerId: true, blockedReason: true, typeId: true, resultLinks: true, taskCode: true, taskNumber: true, space: { select: { key: true } } },
   });
   for (const row of rows) {
     if (row.status === nextStatus) continue;
-    const error = await statusGateErrorOf({ workItemId: row.id, status: nextStatus, assigneeId: row.assigneeId, blockedReason: row.blockedReason, typeId: row.typeId, resultLinks: row.resultLinks, statusChanged: true });
+    // OGS-153: khoá Chờ duyệt → Xong của việc có Người duyệt (như updateWorkItem).
+    const error =
+      (await taskReviewLockErrorOf({ spaceId: row.spaceId, fromStatus: row.status, assigneeId: row.assigneeId, reviewerId: row.reviewerId, toStatus: nextStatus, actor: session })) ??
+      (await statusGateErrorOf({ workItemId: row.id, status: nextStatus, assigneeId: row.assigneeId, blockedReason: row.blockedReason, typeId: row.typeId, resultLinks: row.resultLinks, statusChanged: true }));
     if (error) {
       const code = row.taskCode ?? (row.space && row.taskNumber != null ? `${row.space.key}-${row.taskNumber}` : row.id);
       throw new ActionError(`${code}: ${error}`);
@@ -1134,7 +1184,7 @@ export async function bulkUpdateStatusAction(ids: string[], status: string) {
   // Discovery: item chưa quyết định làm không rời TO DO (WHERE IN_DELIVERY chặn cả lần đua với "Đưa về Discovery";
   // item chưa ACCEPTED luôn ở TO DO nên bỏ qua chúng không làm sai kết quả).
   await assertInDelivery(itemIds, { status: nextStatus });
-  await assertBulkStatusGate(itemIds, nextStatus);
+  await assertBulkStatusGate(session, itemIds, nextStatus);
   // CHỦ ĐÍCH: bulk chỉ đổi status. KHÁC updateWorkItem (single) ở chỗ
   // KHÔNG sync linked Bug status, KHÔNG chạy SLA, KHÔNG emit notification — để tránh
   // N lần side-effect nặng/khó đảm bảo nhất quán trong 1 batch. Nếu cần các side-effect này

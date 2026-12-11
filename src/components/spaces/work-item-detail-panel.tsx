@@ -63,6 +63,9 @@ import { PROJECT_FIELD_LABEL, TARGETS_FIELD_LABEL, useWorkItemProjectFields } fr
 import { PROJECT_FIELD_KEY, TARGETS_FIELD_KEY, placeProjectFields } from "@/lib/projects/work-item-targets-model";
 import { STATUS_OPTIONS, statusBadge, statusDot, } from "@/lib/work-item-status";
 import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
+import { refreshCompleteMode } from "@/components/complete-task/complete-eligibility";
+import { TaskReviewHead } from "@/components/task-review/task-review-head";
+import { reviewStatusOptions, usesTaskReview } from "@/lib/task-review-model";
 import type { WorkItemStatus } from "@prisma/client";
 import { legacyCode } from "@/lib/work-item-task-code";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
@@ -230,6 +233,24 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
       item.assignee ? { id: item.assignee.id, isAgent: ctx?.assigneeIsAgent ?? false } : null,
     ),
   );
+  // OGS-153: Người duyệt (đổi ở mục Phối hợp & kết quả / hộp Gửi duyệt) → luồng Gửi duyệt: nút Gửi duyệt mở hộp kết quả, dropdown trạng
+  // thái bỏ "Chờ duyệt", khối "Đã gửi cho … / Cần sửa …" ở đầu task. Task Agent / space HR & FIN không theo luồng.
+  const [reviewerId, setReviewerId] = useState(item.reviewerId ?? "");
+  // Màn cha tải lại việc (vd vừa đổi Người duyệt trong hộp Gửi duyệt) → theo giá trị mới.
+  const [reviewerFromItem, setReviewerFromItem] = useState(item.reviewerId ?? "");
+  if ((item.reviewerId ?? "") !== reviewerFromItem) {
+    setReviewerFromItem(item.reviewerId ?? "");
+    setReviewerId(item.reviewerId ?? "");
+  }
+  const reviewFlow = usesTaskReview({
+    reviewerId,
+    assigneeIsAgent: !!assigneeId && (ctx?.agentUserIds ?? []).includes(assigneeId),
+    spaceType: ctx?.spaceType,
+  });
+  const onReviewerChanged = (next: string) => {
+    setReviewerId(next);
+    refreshCompleteMode({ kind: "item", id: item.id });
+  };
   const [showAdvanced, setShowAdvanced] = useState(false);
   const compact = compactFormActive(compactRule, showAdvanced);
   const canShowAdvanced = compactRule && !!ctx?.viewerIsSystemAdmin;
@@ -395,6 +416,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
     projectFieldKind: projectFields.enabled ? projectFields.kind : null,
     // Form gọn: ô Khách hàng chỉ khi space CRM (khách thuộc space đó) hoặc việc đã gắn khách.
     compact: compact ? { showCustomer: ctx?.spaceType === "CRM" || !!customerId } : null,
+    reviewFlow,
   };
 
   // Nội dung mục Mô tả — dùng chung cho việc có / không có cờ rủi ro (WorkItemRiskFlag bọc ngoài khi là Story / Task).
@@ -423,8 +445,8 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   // Nhắc hạn + mục Người phối hợp / duyệt / link: vị trí khác nhau giữa form đầy đủ và form gọn (OGS-132).
   const reminderRow = <WorkReminderRow key={`reminder:${item.id}`} workItemId={item.id} refreshKey={`${deadline}|${assigneeId}|${status}`} />;
   const taskExtra = (
-    <TaskExtraSection key={`extra:${item.id}`} item={item} status={status} members={humansOnly(members)} readOnly={!canEditItem}
-      autoSave={autoSave} onEditBlockedReason={() => setBlockedDialog(true)} />
+    <TaskExtraSection key={`extra:${item.id}:${item.reviewerId ?? ""}`} item={item} status={status} members={humansOnly(members)} readOnly={!canEditItem}
+      autoSave={autoSave} onEditBlockedReason={() => setBlockedDialog(true)} onReviewerChange={onReviewerChanged} />
   );
 
   if (deletedKey) {
@@ -482,6 +504,11 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
             onCompleted={(change) => { setStatus(change.to); router.refresh(); }}
             onUndone={(change) => { setStatus(change.to); router.refresh(); }}
           />
+        )}
+        {/* OGS-153: "Đã gửi cho [tên] lúc [giờ]" + Duyệt / Yêu cầu sửa (Người duyệt / Admin), hoặc hộp "Cần sửa" sau khi bị trả. */}
+        {inDelivery && !isDealItem && reviewFlow && (
+          <TaskReviewHead key={`review:${item.id}`} workItemId={item.id} refreshKey={`${status}|${reviewerId}`}
+            onDecided={(next) => { setStatus(next); router.refresh(); }} />
         )}
         {/* Việc PO đề xuất chờ duyệt + người xem là người duyệt → sửa / giao việc = Duyệt. */}
         <PlanEditHint workItemId={item.id} planState={(item as { planState?: string | null }).planState} />
@@ -726,8 +753,10 @@ function IntakeStatusSelect({ ctl }: { ctl: WorkItemIntakeController }) {
 // Default field order when no layout config is provided
 const DEFAULT_CONTEXT_FIELDS = ["sys:status", "sys:priority", "sys:assignee", "sys:reporter", "sys:epic", "sys:release", "sys:estimate", "sys:points", "sys:startDate", "sys:deadline", "sys:timeSpent"];
 
-function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, setStatus, priority, setPriority, assigneeId, setAssigneeId, epicId, setEpicId, estimate, setEstimate, points, setPoints, description, setDescription, deadline, setDeadline, startDate, setStartDate, reporterId, setReporterId, releaseId, setReleaseId, timeSpent, setTimeSpent, timeRemaining, setTimeRemaining, productId, onProductChange, productOptions, dealValue, setDealValue, onDealValueChange, probability, setProbability, onProbabilityChange, installDate, onInstallDateChange, stageId, onStageChange, customerId, onCustomerChange, affectsVersionId, onAffectsVersionChange, members, epics, releases, stages, customers, item, intakeCtl, spaceId, projectFieldKind, compact = null }: {
+function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, setStatus, priority, setPriority, assigneeId, setAssigneeId, epicId, setEpicId, estimate, setEstimate, points, setPoints, description, setDescription, deadline, setDeadline, startDate, setStartDate, reporterId, setReporterId, releaseId, setReleaseId, timeSpent, setTimeSpent, timeRemaining, setTimeRemaining, productId, onProductChange, productOptions, dealValue, setDealValue, onDealValueChange, probability, setProbability, onProbabilityChange, installDate, onInstallDateChange, stageId, onStageChange, customerId, onCustomerChange, affectsVersionId, onAffectsVersionChange, members, epics, releases, stages, customers, item, intakeCtl, spaceId, projectFieldKind, compact = null, reviewFlow = false }: {
   layout?: FieldLayoutItem[];
+  /** OGS-153: việc theo luồng Gửi duyệt → dropdown trạng thái không có "Chờ duyệt" (vào bằng nút Gửi duyệt). */
+  reviewFlow?: boolean;
   /** OGS-132: form gọn → chỉ các ô giữ, đúng thứ tự (lib/work-item-compact-form-model.ts); null = đầy đủ. */
   compact?: { showCustomer: boolean } | null;
   /** EXC-1791: có → chèn ô Dự án + Chỉ tiêu (renderer ở extraRenderers). */
@@ -785,7 +814,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
               <CustomSelect value={status}
                 onChange={(v) => (v === SEND_BACK_OPTION ? void intakeCtl.decide("SEND_BACK") : setStatus(v))}
                 options={[
-                  ...STATUS_OPTIONS.map((o) => ({ ...o, label: tlWorkStatus(o.value || "none") })).map((o) => ({ ...o, label: tlWorkStatus(o.value || "none") })),
+                  ...reviewStatusOptions(STATUS_OPTIONS, { reviewFlow, status }).map((o) => ({ ...o, label: tlWorkStatus(o.value || "none") })),
                   ...(canSendBack ? [{ value: SEND_BACK_OPTION, label: `↩ ${tlIntakeDecision("SEND_BACK")}` }] : []),
                 ]} />
             </div>

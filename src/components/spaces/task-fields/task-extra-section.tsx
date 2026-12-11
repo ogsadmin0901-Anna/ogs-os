@@ -42,7 +42,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
  * Mục "Phối hợp & kết quả" của panel việc (OGS-35): người phối hợp, người duyệt, link đầu vào / kết quả, nhắc ai / lúc nào (GMT+7),
  * lý do bị chặn (khi Bị chặn). Mỗi ô lưu ngay (autoSave của panel — lỗi máy chủ hiện toast, ô trả về giá trị cũ).
  */
-export function TaskExtraSection({ item, status, members, readOnly, autoSave, onEditBlockedReason }: {
+export function TaskExtraSection({ item, status, members, readOnly, autoSave, onEditBlockedReason, onReviewerChange }: {
   item: TaskExtraValues;
   status: string;
   members: readonly Person[];
@@ -50,6 +50,8 @@ export function TaskExtraSection({ item, status, members, readOnly, autoSave, on
   autoSave: (patch: Record<string, unknown>, revert?: () => void) => Promise<void>;
   /** Sửa lý do bị chặn (mở hộp nhập lý do của panel). */
   onEditBlockedReason: () => void;
+  /** Người duyệt đã lưu ("" = bỏ) — panel đổi nút Gửi duyệt / Hoàn thành theo (OGS-153). */
+  onReviewerChange?: (reviewerId: string) => void;
 }) {
   const t = useTranslations("components.spaces.taskFields.taskExtraSection");
   const [collaboratorIds, setCollaboratorIds] = useState<string[]>(item.collaboratorIds ?? []);
@@ -96,7 +98,16 @@ export function TaskExtraSection({ item, status, members, readOnly, autoSave, on
         </Row>
         <Row label={t("nguoiDuyet")}>
           <CustomSelect value={reviewerId} placeholder={t("chuaChon")} size="sm"
-            onChange={(v) => save(v, reviewerId, setReviewerId, { reviewerId: v || null })}
+            onChange={(v) => {
+              const prev = reviewerId;
+              let saved = true;
+              setReviewerId(v);
+              // Báo panel SAU khi lưu xong (panel hỏi lại kiểu nút Gửi duyệt / Hoàn thành từ server).
+              void autoSave({ reviewerId: v || null }, () => {
+                saved = false;
+                setReviewerId(prev);
+              }).then(() => onReviewerChange?.(saved ? v : prev));
+            }}
             options={[{ value: "", label: t("chuaChon") }, ...members.map((m) => ({ value: m.id, label: m.name }))]} />
         </Row>
         <Row label={t("linkDauVao")}>

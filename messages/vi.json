@@ -8773,6 +8773,54 @@
         "dangLuu": "Đang lưu…",
         "luu": "Lưu"
       }
+    },
+    "taskReview": {
+      "submitDialog": {
+        "guiDuyet": "Gửi duyệt",
+        "dong": "Đóng",
+        "khongTaiDuoc": "Không tải được thông tin gửi duyệt",
+        "dangTai": "Đang tải…",
+        "ketQua": "Kết quả",
+        "ketQuaGoiY": "Cần ít nhất 1 trong 3: link, file hoặc ghi chú",
+        "link": "Link kết quả",
+        "linkKhongHopLe": "Link không hợp lệ — dán link bắt đầu bằng http:// hoặc https://",
+        "dinhKemFile": "Đính kèm file",
+        "dangTaiFile": "Đang tải file…",
+        "boFile": "Bỏ file {name}",
+        "toiDaFile": "Tối đa {max} file mỗi lần gửi",
+        "fileQuaLon": "{name} quá lớn (tối đa {max}MB)",
+        "ghiChu": "Ghi chú",
+        "ghiChuGoiY": "Đã làm gì, cần người duyệt xem gì…",
+        "nguoiDuyet": "Người duyệt",
+        "chonNguoiDuyet": "Chọn người duyệt",
+        "conViecCon": "Còn {count} việc con chưa xong",
+        "canThemKetQua": "Cần thêm ít nhất 1 kết quả",
+        "huy": "Huỷ",
+        "gui": "Gửi",
+        "dangGui": "Đang gửi…",
+        "khongGuiDuoc": "Không gửi duyệt được, thử lại",
+        "linkGoiY": "https://…"
+      },
+      "changeRequestDialog": {
+        "yeuCauSua": "Yêu cầu sửa",
+        "lyDo": "Lý do cần sửa",
+        "lyDoGoiY": "Cần sửa gì, sửa thế nào…",
+        "batBuocLyDo": "Bắt buộc nhập lý do",
+        "huy": "Huỷ",
+        "guiYeuCau": "Gửi yêu cầu sửa",
+        "dangGui": "Đang gửi…"
+      },
+      "head": {
+        "daGuiCho": "Đã gửi cho {name} lúc {time}",
+        "dangChoDuyet": "Đang chờ {name} duyệt",
+        "duyet": "Duyệt",
+        "yeuCauSua": "Yêu cầu sửa",
+        "dangLuu": "Đang lưu…",
+        "daDuyet": "Đã duyệt — việc chuyển sang Xong",
+        "daGuiYeuCauSua": "Đã gửi yêu cầu sửa",
+        "khongLuuDuoc": "Không lưu được, thử lại",
+        "canSua": "Cần sửa:"
+      }
     }
   },
   "hooks": {
@@ -11029,6 +11077,24 @@
     "banChuaCoQuyenTaoViecClients": "Bạn chưa có quyền tạo việc ở không gian Khách hàng (CRM) — nhờ chủ không gian cấp quyền",
     "taskCuaKhachChiLuuVaoClients": "Việc của khách chỉ lưu vào không gian Khách hàng (CRM) — không lưu sang không gian khác",
     "duAnKhongNamTrongClients": "Dự án không nằm trong không gian Khách hàng (CRM) — chọn dự án khác hoặc để trống",
-    "taskCuaKhachChiLoaiTask": "Việc của khách chỉ tạo được loại Việc"
+    "taskCuaKhachChiLoaiTask": "Việc của khách chỉ tạo được loại Việc",
+    "canThemItNhatMotKetQua": "Cần thêm ít nhất 1 kết quả",
+    "chonNguoiDuyetTruocKhiGui": "Chọn Người duyệt trước khi gửi",
+    "nguoiDuyetPhaiLaNguoiThat": "Người duyệt phải là người thật, không phải Agent",
+    "viecNayKhongDungLuongGuiDuyet": "Việc này không dùng luồng Gửi duyệt — dùng nút Hoàn thành",
+    "viecDangChoDuyetTaiLai": "Việc đang chờ duyệt — tải lại trang",
+    "viecDangChoDuyetChiNguoiDuyet": "Việc đang chờ duyệt — chỉ Người duyệt hoặc quản trị viên được chuyển sang Xong",
+    "chiNguoiDuyetCuaViecDuocDuyet": "Chỉ Người duyệt của việc hoặc quản trị viên được duyệt việc này",
+    "taskDaThayDoiTaiLai": "Việc đã thay đổi, tải lại",
+    "nhapLyDoCanSua": "Nhập lý do cần sửa",
+    "lyDoToiDaHaiNghinKyTu": "Lý do tối đa 2000 ký tự",
+    "fileDinhKemKhongHopLeTaiLai": "File đính kèm không hợp lệ — tải lại file rồi gửi lại",
+    "thieuNoiDungGuiDuyet": "Thiếu nội dung gửi duyệt",
+    "thieuQuyetDinh": "Thiếu quyết định",
+    "toiDaFileGuiDuyet": "Tối đa {REVIEWFILESMAX} file",
+    "tenFileBatBuoc": "Tên file bắt buộc",
+    "tenFileToiDaKyTu": "Tên file tối đa 255 ký tự",
+    "duongDanFileQuaDai": "Đường dẫn file quá dài",
+    "linkKhongHopLeDanLink": "Link không hợp lệ — dán link bắt đầu bằng http:// hoặc https://"
   }
 }

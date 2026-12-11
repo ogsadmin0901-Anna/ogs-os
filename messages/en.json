@@ -8773,6 +8773,54 @@
         "dangLuu": "Saving…",
         "luu": "Save"
       }
+    },
+    "taskReview": {
+      "submitDialog": {
+        "guiDuyet": "Send for review",
+        "dong": "Close",
+        "khongTaiDuoc": "Couldn't load the review form",
+        "dangTai": "Loading…",
+        "ketQua": "Result",
+        "ketQuaGoiY": "Add at least 1 of 3: link, file or note",
+        "link": "Result link",
+        "linkKhongHopLe": "Invalid link — paste a link starting with http:// or https://",
+        "dinhKemFile": "Attach file",
+        "dangTaiFile": "Uploading file…",
+        "boFile": "Remove file {name}",
+        "toiDaFile": "Up to {max} files per submission",
+        "fileQuaLon": "{name} is too large (max {max}MB)",
+        "ghiChu": "Note",
+        "ghiChuGoiY": "What you did, what the reviewer should check…",
+        "nguoiDuyet": "Reviewer",
+        "chonNguoiDuyet": "Choose reviewer",
+        "conViecCon": "{count} sub-items are not done yet",
+        "canThemKetQua": "Add at least 1 result",
+        "huy": "Cancel",
+        "gui": "Send",
+        "dangGui": "Sending…",
+        "khongGuiDuoc": "Couldn't send for review, try again",
+        "linkGoiY": "https://…"
+      },
+      "changeRequestDialog": {
+        "yeuCauSua": "Request changes",
+        "lyDo": "What needs fixing",
+        "lyDoGoiY": "What to change and how…",
+        "batBuocLyDo": "A reason is required",
+        "huy": "Cancel",
+        "guiYeuCau": "Send change request",
+        "dangGui": "Sending…"
+      },
+      "head": {
+        "daGuiCho": "Sent to {name} at {time}",
+        "dangChoDuyet": "Waiting for {name} to review",
+        "duyet": "Approve",
+        "yeuCauSua": "Request changes",
+        "dangLuu": "Saving…",
+        "daDuyet": "Approved — task moved to Done",
+        "daGuiYeuCauSua": "Change request sent",
+        "khongLuuDuoc": "Couldn't save, try again",
+        "canSua": "Needs changes:"
+      }
     }
   },
   "hooks": {
@@ -11029,6 +11077,24 @@
     "banChuaCoQuyenTaoViecClients": "You don't have permission to create tasks in the Clients space — ask the Clients space owner for access",
     "taskCuaKhachChiLuuVaoClients": "Customer tasks can only be saved in the Clients space — not in another space",
     "duAnKhongNamTrongClients": "The project isn't in the Clients space — choose another project or leave it empty",
-    "taskCuaKhachChiLoaiTask": "Customer tasks can only use the Task type"
+    "taskCuaKhachChiLoaiTask": "Customer tasks can only use the Task type",
+    "canThemItNhatMotKetQua": "Add at least 1 result",
+    "chonNguoiDuyetTruocKhiGui": "Choose a reviewer before sending",
+    "nguoiDuyetPhaiLaNguoiThat": "The reviewer must be a person, not an Agent",
+    "viecNayKhongDungLuongGuiDuyet": "This task doesn't use Send for review — use Complete",
+    "viecDangChoDuyetTaiLai": "This task is already waiting for review — reload the page",
+    "viecDangChoDuyetChiNguoiDuyet": "This task is waiting for review — only the reviewer or an admin can move it to Done",
+    "chiNguoiDuyetCuaViecDuocDuyet": "Only the task's reviewer or an admin can review this task",
+    "taskDaThayDoiTaiLai": "The task has changed, reload",
+    "nhapLyDoCanSua": "Enter what needs fixing",
+    "lyDoToiDaHaiNghinKyTu": "Reason can be at most 2000 characters",
+    "fileDinhKemKhongHopLeTaiLai": "Invalid attachment — upload the file again and resend",
+    "thieuNoiDungGuiDuyet": "Missing review submission",
+    "thieuQuyetDinh": "Missing decision",
+    "toiDaFileGuiDuyet": "Up to {REVIEWFILESMAX} files",
+    "tenFileBatBuoc": "File name is required",
+    "tenFileToiDaKyTu": "File name can be at most 255 characters",
+    "duongDanFileQuaDai": "File path is too long",
+    "linkKhongHopLeDanLink": "Invalid link — paste a link starting with http:// or https://"
   }
 }

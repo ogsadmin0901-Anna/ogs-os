@@ -5,6 +5,8 @@ import { isClosedStatus } from "@/lib/work-item-status";
 // client (src/components/complete-task/*):
 //   - Ai thấy / bấm được: người làm, người phụ trách, Admin hệ thống. Việc giao cho Agent → không có nút (đi dây chuyền agent).
 //   - Việc đã gán Người duyệt → nút "Gửi duyệt" (→ Chờ duyệt); không → "Hoàn thành" (→ Xong). Việc con (subtask) luôn "Hoàn thành".
+//     OGS-153: Người duyệt (reviewerId) ở space không phải HR & FIN → "submit" = mở hộp Gửi duyệt (bắt buộc kết quả —
+//     src/components/task-review/submit-review-dialog.tsx), không đổi trạng thái 1 chạm. HR & FIN / Người duyệt mốc (approverId) giữ 1 chạm.
 //   - Việc đã Xong / Hủy → không hiện nút; việc có Người duyệt đang Chờ duyệt → không hiện (đang chờ người duyệt).
 //   - Còn việc con chưa xong → hỏi xác nhận trước. Hoàn tác = trả đúng trạng thái trước khi bấm (chỉ khi việc còn ở trạng thái nút đặt).
 
@@ -15,8 +17,11 @@ export interface CompleteTaskRef {
   id: string;
 }
 
-/** "complete" = nút Hoàn thành (→ Xong) · "review" = nút Gửi duyệt (→ Chờ duyệt). */
-export type CompleteMode = "complete" | "review";
+/**
+ * "complete" = nút Hoàn thành (→ Xong) · "review" = nút Gửi duyệt 1 chạm (→ Chờ duyệt — HR & FIN, Người duyệt mốc) ·
+ * "submit" = nút Gửi duyệt mở hộp nhập kết quả (OGS-153).
+ */
+export type CompleteMode = "complete" | "review" | "submit";
 
 /** Số ref tối đa trong 1 lần hỏi quyền (1 danh sách thẻ). */
 export const COMPLETE_ELIGIBILITY_MAX = 300;
@@ -49,20 +54,32 @@ export function completeDeniedReason(input: CompleteEligibilityInput): string | 
   return COMPLETE_TASK_MSG.denied;
 }
 
-/** Kiểu nút theo Người duyệt (việc con không có Người duyệt). */
-export function completeModeOf(kind: CompleteTaskKind, reviewerIds: readonly (string | null | undefined)[]): CompleteMode {
-  return kind === "item" && reviewerIds.some((id) => !!id) ? "review" : "complete";
+/**
+ * Kiểu nút theo Người duyệt (việc con không có Người duyệt). `reviewFlow` = space theo luồng Gửi duyệt có kết quả (mọi space trừ HR & FIN
+ * — lib/task-review-model.ts spaceUsesTaskReview).
+ */
+export function completeModeOf(
+  kind: CompleteTaskKind,
+  people: { reviewerId?: string | null; approverId?: string | null },
+  reviewFlow = true,
+): CompleteMode {
+  if (kind !== "item") return "complete";
+  if (people.reviewerId) return reviewFlow ? "submit" : "review";
+  return people.approverId ? "review" : "complete";
 }
+
+/** Nút gửi sang Chờ duyệt (1 chạm hoặc mở hộp). */
+export const isReviewMode = (mode: CompleteMode): boolean => mode !== "complete";
 
 /** Trạng thái đích của nút. */
 export function completeTargetStatus(mode: CompleteMode): "DONE" | "IN_REVIEW" {
-  return mode === "review" ? "IN_REVIEW" : "DONE";
+  return isReviewMode(mode) ? "IN_REVIEW" : "DONE";
 }
 
 /** Nút có hiện ở trạng thái hiện tại không. */
 export function completeButtonVisible(status: WorkItemStatus | string, mode: CompleteMode): boolean {
   if (isClosedStatus(status)) return false;
-  return !(mode === "review" && status === "IN_REVIEW");
+  return !(isReviewMode(mode) && status === "IN_REVIEW");
 }
 
 /** Số việc con chưa xong (chưa Xong / Hủy). */
