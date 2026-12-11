@@ -1,4 +1,5 @@
 import type { Translate } from "@/i18n/translate";
+import { hasProjectsSpaceType } from "@/lib/space-types";
 // Khung app theo Mockup V3 (OGS-71): sidebar "Việc của tôi" + 01–09, banner tiêu đề trang, chip chọn space. THUẦN — dùng chung
 // server (layout tính link / quyền) + client (sidebar, banner); test: app-nav-model.test.ts.
 // Sidebar chính cố định thứ tự (menu theo profile — QMSDEV-14 — không áp dụng ở đây; các trang cũ nằm trong menu người dùng).
@@ -107,24 +108,30 @@ export interface ShellSpace {
   type: string;
 }
 
-/** 01 = space CRM (có Khách hàng), 02 = space Scrum (có Dự án). Space loại khác không vào chip. */
-export function spaceTypeFor(key: "crm" | "projects"): string {
-  return key === "crm" ? "CRM" : "SCRUM";
-}
-
 /** Trang danh sách mở khi bấm 01 / 02 hoặc khi đổi space bằng chip. */
 const SPACE_ENTRY_SUFFIX: Record<"crm" | "projects", string> = { crm: "/customers", projects: "/projects" };
 
-/** Space của mục 01 / 02, giữ nguyên thứ tự danh sách space hiện có (getSpaces). */
+/**
+ * Space của mục 01 / 02, giữ nguyên thứ tự danh sách space hiện có (getSpaces). 01 = space CRM (có Khách hàng); 02 = mọi space có
+ * mục Dự án (SCRUM + CRM — OGS-149: dự án khách nằm ở space Clients loại CRM, nên không chỉ lấy SCRUM).
+ */
 export function spacesFor(key: "crm" | "projects", spaces: readonly ShellSpace[]): ShellSpace[] {
-  const type = spaceTypeFor(key);
-  return spaces.filter((s) => s.type === type);
+  return key === "crm" ? spaces.filter((s) => s.type === "CRM") : spaces.filter((s) => hasProjectsSpaceType(s.type));
 }
 
-/** Link của 01 / 02: space đầu tiên người xem có (đúng loại); chưa có space nào → trang trạng thái trống (/crm, /projects). */
+/**
+ * Link của 01 / 02. 01: space CRM đầu tiên người xem có. 02 (OGS-149): đúng 1 space có dự án → mở thẳng tab Dự án của space đó;
+ * ≥ 2 space → trang chọn space (/projects), không tự mở space đầu tiên. Chưa có space nào → trang trạng thái trống (/crm, /projects).
+ */
 export function spaceEntryHref(key: "crm" | "projects", spaces: readonly ShellSpace[]): string {
-  const first = spacesFor(key, spaces)[0];
-  return first ? `/spaces/${first.id}${SPACE_ENTRY_SUFFIX[key]}` : appNavItem(key).href;
+  const list = spacesFor(key, spaces);
+  const target = key === "projects" ? (list.length === 1 ? list[0] : undefined) : list[0];
+  return target ? spaceSectionHref(key, target.id) : appNavItem(key).href;
+}
+
+/** Trang danh sách của mục 01 / 02 trong 1 space (/spaces/<id>/customers | /projects). */
+export function spaceSectionHref(key: "crm" | "projects", spaceId: string): string {
+  return `/spaces/${spaceId}${SPACE_ENTRY_SUFFIX[key]}`;
 }
 
 const SPACE_PATH = /^\/spaces\/([^/]+)(\/[^/]+)?/;
@@ -140,11 +147,12 @@ export function spaceIdOfPath(pathname: string): string | null {
 
 /**
  * Đổi space bằng chip: giữ cấp danh sách đang xem (/customers, /projects…), bỏ phần chi tiết (bản ghi thuộc space cũ).
- * Trang gốc của space (Backlog) → về trang danh sách mặc định của mục.
+ * Trang gốc của space (Backlog) → về trang danh sách mặc định của mục. Đổi sang space KHÁC LOẠI (02: Scrum ↔ CRM — OGS-149) → trang
+ * danh sách mặc định (tab đang xem có thể không có ở loại kia).
  */
-export function switchSpaceHref(pathname: string, key: "crm" | "projects", spaceId: string): string {
+export function switchSpaceHref(pathname: string, key: "crm" | "projects", spaceId: string, sameType = true): string {
   const m = SPACE_PATH.exec(pathname);
-  const section = m?.[2] ?? SPACE_ENTRY_SUFFIX[key];
+  const section = (sameType ? m?.[2] : undefined) ?? SPACE_ENTRY_SUFFIX[key];
   return `/spaces/${spaceId}${section}`;
 }
 
@@ -158,8 +166,9 @@ function startsWith(pathname: string, base: string): boolean {
 }
 
 /**
- * Mục sidebar đang mở theo URL. Trang trong 1 space: space CRM → 01, space khác → 02 (theo loại space trong danh sách của
- * người xem; không có trong danh sách → đoán theo đường dẫn). Trang không thuộc 01–09 (Calendar, Goals, Users…) → null.
+ * Mục sidebar đang mở theo URL. Trang trong 1 space: space CRM → 01 (riêng tab Dự án của space CRM → 02, nơi mục 02 mở tới —
+ * OGS-149), space khác → 02 (theo loại space trong danh sách của người xem; không có trong danh sách → đoán theo đường dẫn).
+ * Trang không thuộc 01–09 (Calendar, Goals, Users…) → null.
  */
 export function activeAppNavKey(pathname: string, search: string, spaces: readonly ShellSpace[]): AppNavKey | null {
   if (pathname === "/") return "my-work";
@@ -173,8 +182,8 @@ export function activeAppNavKey(pathname: string, search: string, spaces: readon
   const spaceId = spaceIdOfPath(pathname);
   if (spaceId) {
     const type = spaces.find((s) => s.id === spaceId)?.type;
-    if (type) return type === "CRM" ? "crm" : "projects";
     const section = SPACE_PATH.exec(pathname)?.[2]?.slice(1);
+    if (type) return type === "CRM" && section !== "projects" ? "crm" : "projects";
     return section && CRM_SECTIONS.has(section) ? "crm" : "projects";
   }
   if (startsWith(pathname, "/hr")) return "hr";

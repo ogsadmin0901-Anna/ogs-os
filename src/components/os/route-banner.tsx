@@ -30,14 +30,19 @@ export interface SpaceSwitch {
   hrefFor: (id: string) => string;
 }
 
-/** Space đang mở (trang trong 1 space của 01 / 02) + các space cùng loại người xem có — null khi không ở trong space đó. */
+/**
+ * Space đang mở (trang trong 1 space của 01 / 02) + các space của mục người xem có (02: Scrum + CRM — OGS-149) — null khi không ở
+ * trong space đó. Đổi sang space khác loại → trang danh sách mặc định của mục.
+ */
 export function spaceSwitchFor(pathname: string, navKey: string | null, spaces: readonly ShellSpace[]): SpaceSwitch | null {
   const spaceId = spaceIdOfPath(pathname);
   const key = navKey === "crm" || navKey === "projects" ? navKey : null;
   if (!key || !spaceId) return null;
   const choices = spacesFor(key, spaces);
   const current = choices.find((s) => s.id === spaceId);
-  return current ? { current, choices, hrefFor: (id) => switchSpaceHref(pathname, key, id) } : null;
+  if (!current) return null;
+  const sameType = (id: string) => choices.find((s) => s.id === id)?.type === current.type;
+  return { current, choices, hrefFor: (id) => switchSpaceHref(pathname, key, id, sameType(id)) };
 }
 
 /**

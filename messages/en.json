@@ -3737,7 +3737,9 @@
         "banChuaThuocSpaceCRM": "You don't belong to any CRM space yet. Ask an administrator to add you to a CRM space to view customers.",
         "banChuaThuocSpaceDu": "You don't belong to any project space yet. Ask an administrator to add you to a space to view projects and tasks.",
         "chonSpace": "Choose space",
-        "theoTungSpaceChonSpace": "{label} by space — choose a space to open its list."
+        "theoTungSpaceChonSpace": "{label} by space — choose a space to open its list.",
+        "loai_SCRUM": "Scrum",
+        "loai_CRM": "CRM"
       },
       "dataTable": {
         "mo": "Open",
@@ -8159,6 +8161,10 @@
         "thanhVienB": "members",
         "viecDangCo": "Open work items",
         "viec": "work items"
+      },
+      "spaceUnavailable": {
+        "tieuDe": "You don't have access or this page no longer exists",
+        "lienHeQuanTri": "Contact an administrator if you need access."
       }
     },
     "ui": {

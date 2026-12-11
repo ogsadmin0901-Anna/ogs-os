@@ -1,6 +1,5 @@
 import dynamic from "next/dynamic";
 import { localizeServerError } from "@/i18n/server-errors.server";
-import { notFound } from "next/navigation";
 import { getProjectMemoryTree } from "@/actions/corp-memory";
 import { getEpics } from "@/actions/epics";
 import { getProducts } from "@/actions/lookups";
@@ -25,6 +24,8 @@ import { findProjectFeedbackBoardSpace } from "@/lib/feedback-space";
 import { requireAuth } from "@/lib/require-auth";
 import { withAgentsForSpace } from "@/lib/system-users-server";
 import { getTranslations } from "next-intl/server";
+import { SpaceUnavailable } from "@/components/spaces/space-unavailable";
+import { findMovedProjectHref } from "@/lib/spaces/space-link-server";
 
 // Trang 1 dự án: đầu trang + tab (?tab= — EXC-1401): Tổng quan (What / Why — EXC-1827, Mục tiêu, Kế hoạch — Timeline (mặc định: Timeline
 // của space chỉ gồm epic của dự án + việc con) hoặc Danh sách (?view=list)) · Check-in · Learnings · Discovery. Quyền: action (layout
@@ -112,8 +113,15 @@ export default async function SpaceProjectPage({
     if (err instanceof ActionError && err.message === PROJECT_PRIVATE_MESSAGE) {
       return <ProjectsNotice title={t("banChuaXemDuocDu")} message={await localizeServerError(PROJECT_PRIVATE_MESSAGE)} />;
     }
-    // Không tìm thấy / không thuộc space / không xem được → 404.
-    if (err instanceof ActionError) notFound();
+    // Không tìm thấy / không thuộc space / không xem được (OGS-149): dự án đã chuyển sang space người xem vào được → chuyển tới
+    // trang dự án ở space mới; còn lại → trang báo chung (không phải 404).
+    if (err instanceof ActionError) {
+      const query = new URLSearchParams(
+        Object.entries(sp).flatMap(([k, v]) => (v === undefined ? [] : (Array.isArray(v) ? v : [v]).map((x) => [k, x] as [string, string]))),
+      ).toString();
+      const movedHref = await findMovedProjectHref(session, spaceId, projectId, query);
+      return <SpaceUnavailable spaceId={spaceId} movedHref={movedHref} />;
+    }
     throw err;
   }
 

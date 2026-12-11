@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dateOnlyString, isBacklogSpaceType, toMobileBacklog, type BacklogItemRow } from "./spaces-model";
+import { dateOnlyString, isBacklogSpaceType, matchesMobileSpaceType, toMobileBacklog, type BacklogItemRow } from "./spaces-model";
 
 test("chỉ space Scrum có Backlog", () => {
   assert.equal(isBacklogSpaceType("SCRUM"), true);
-  assert.equal(isBacklogSpaceType("CRM"), false);
+  assert.equal(isBacklogSpaceType("CRM"), true);
   assert.equal(isBacklogSpaceType("DISCOVERY"), false);
 });
 
@@ -90,4 +90,13 @@ test("backlog: Chờ duyệt / Bị chặn / Hủy → statusDetail đúng; stat
     ["IN_REVIEW", "BLOCKED", "CANCELLED"].map((s) => [row(s).status, row(s).statusDetail]),
     [["TODO", "IN_REVIEW"], ["TODO", "BLOCKED"], ["DONE", "CANCELLED"]],
   );
+});
+
+test("OGS-149: ?type=SCRUM của tab Spaces trả cả space CRM (Clients); loại khác lọc đúng loại; không lọc → mọi space", () => {
+  assert.equal(matchesMobileSpaceType("SCRUM", "SCRUM"), true);
+  assert.equal(matchesMobileSpaceType("CRM", "SCRUM"), true);
+  assert.equal(matchesMobileSpaceType("DISCOVERY", "SCRUM"), false);
+  assert.equal(matchesMobileSpaceType("CRM", "CRM"), true);
+  assert.equal(matchesMobileSpaceType("SCRUM", "CRM"), false);
+  assert.equal(matchesMobileSpaceType("DISCOVERY", null), true);
 });

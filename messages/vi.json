@@ -3737,7 +3737,9 @@
         "banChuaThuocSpaceCRM": "Bạn chưa thuộc không gian CRM nào. Nhờ quản trị thêm bạn vào không gian CRM để xem khách hàng.",
         "banChuaThuocSpaceDu": "Bạn chưa thuộc không gian dự án nào. Nhờ quản trị thêm bạn vào không gian để xem dự án và công việc.",
         "chonSpace": "Chọn không gian",
-        "theoTungSpaceChonSpace": "{label} theo từng không gian — chọn không gian để mở danh sách."
+        "theoTungSpaceChonSpace": "{label} theo từng không gian — chọn không gian để mở danh sách.",
+        "loai_SCRUM": "Scrum",
+        "loai_CRM": "CRM"
       },
       "dataTable": {
         "mo": "Mở",
@@ -8159,6 +8161,10 @@
         "thanhVienB": "thành viên",
         "viecDangCo": "Việc đang có",
         "viec": "việc"
+      },
+      "spaceUnavailable": {
+        "tieuDe": "Bạn không có quyền xem hoặc trang không còn tồn tại",
+        "lienHeQuanTri": "Liên hệ quản trị nếu cần."
       }
     },
     "ui": {

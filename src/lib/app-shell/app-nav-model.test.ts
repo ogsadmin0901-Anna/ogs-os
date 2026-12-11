@@ -9,6 +9,7 @@ import {
   isCalendarPage,
   spaceEntryHref,
   spaceIdOfPath,
+  spaceSectionHref,
   spacesFor,
   switchSpaceHref,
   visibleAppNav,
@@ -56,19 +57,32 @@ test("ẩn 04 Commerce khi thiếu commerce.view (OGS-80 / OGS-81)", () => {
   assert.equal(APP_NAV_ITEMS.find((i) => i.key === "commerce")?.comingSoon, undefined);
 });
 
-test("01 / 02 mở space đầu tiên đúng loại theo thứ tự danh sách; không có space → trang trống", () => {
+test("01 mở space CRM đầu tiên theo thứ tự danh sách; không có space → trang trống", () => {
   assert.equal(spaceEntryHref("crm", SPACES), "/spaces/c-1/customers");
-  assert.equal(spaceEntryHref("projects", SPACES), "/spaces/s-scrum/projects");
   assert.equal(spaceEntryHref("crm", []), "/crm");
-  assert.equal(spaceEntryHref("projects", [{ id: "x", name: "X", type: "CRM" }]), "/projects");
+  assert.equal(spaceEntryHref("crm", [{ id: "s", name: "S", type: "SCRUM" }]), "/crm");
   assert.deepEqual(spacesFor("crm", SPACES).map((s) => s.id), ["c-1", "c-2"]);
 });
 
-test("đổi space giữ cấp danh sách, bỏ phần chi tiết", () => {
+test("OGS-149: 02 gồm cả space CRM (Clients); ≥ 2 space → trang chọn space, 1 space → mở thẳng, 0 → trang trống", () => {
+  assert.deepEqual(spacesFor("projects", SPACES).map((s) => s.id), ["s-scrum", "c-1", "c-2"]);
+  // Nhân viên chỉ thuộc Clients (CRM), không thuộc OGS AI OS → mở thẳng Clients.
+  assert.equal(spaceEntryHref("projects", [{ id: "clients", name: "Clients", type: "CRM" }]), "/spaces/clients/projects");
+  assert.equal(spaceEntryHref("projects", [{ id: "ogs", name: "OGS AI OS", type: "SCRUM" }]), "/spaces/ogs/projects");
+  // ≥ 2 space có dự án → danh sách để chọn, không mở thẳng space SCRUM đầu tiên.
+  assert.equal(spaceEntryHref("projects", SPACES), "/projects");
+  assert.equal(spaceEntryHref("projects", []), "/projects");
+  // Loại space khác (DISCOVERY cũ) không tính.
+  assert.equal(spaceEntryHref("projects", [{ id: "d", name: "D", type: "DISCOVERY" }]), "/projects");
+  assert.equal(spaceSectionHref("projects", "c-1"), "/spaces/c-1/projects");
+});
+
+test("đổi space giữ cấp danh sách, bỏ phần chi tiết; khác loại → trang danh sách mặc định", () => {
   assert.equal(switchSpaceHref("/spaces/c-1/customers/abc", "crm", "c-2"), "/spaces/c-2/customers");
   assert.equal(switchSpaceHref("/spaces/c-1/pipeline", "crm", "c-2"), "/spaces/c-2/pipeline");
   assert.equal(switchSpaceHref("/spaces/c-1", "crm", "c-2"), "/spaces/c-2/customers");
   assert.equal(switchSpaceHref("/spaces/s-1", "projects", "s-2"), "/spaces/s-2/projects");
+  assert.equal(switchSpaceHref("/spaces/s-1/board", "projects", "c-1", false), "/spaces/c-1/projects");
 });
 
 test("mục đang mở theo URL", () => {
@@ -77,6 +91,10 @@ test("mục đang mở theo URL", () => {
   assert.equal(activeAppNavKey("/calendar", "view=live", SPACES), "my-work");
   assert.equal(activeAppNavKey("/calendar", "view=week", SPACES), null);
   assert.equal(activeAppNavKey("/spaces/c-2/customers/abc", "", SPACES), "crm");
+  // OGS-149: tab Dự án của space CRM là nơi mục 02 mở tới.
+  assert.equal(activeAppNavKey("/spaces/c-2/projects", "", SPACES), "projects");
+  assert.equal(activeAppNavKey("/spaces/c-2/projects/p1", "", SPACES), "projects");
+  assert.equal(activeAppNavKey("/spaces/c-2", "", SPACES), "crm");
   assert.equal(activeAppNavKey("/spaces/s-scrum/projects/p1", "", SPACES), "projects");
   assert.equal(activeAppNavKey("/spaces/s-scrum", "", SPACES), "projects");
   assert.equal(activeAppNavKey("/spaces/unknown/customers", "", SPACES), "crm");

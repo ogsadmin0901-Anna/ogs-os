@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
@@ -8,6 +7,7 @@ import { SpacePermissionsProvider } from "@/components/spaces/space-permissions-
 import { isFeedbackBoardSpaceKey } from "@/lib/feedback-space";
 import { getIntakeCounts } from "@/actions/work-item-intake";
 import { applySpaceMenuConfig, baseSpaceMenu, parseSpaceMenuConfig } from "@/lib/space-menu-model";
+import { SpaceUnavailable } from "@/components/spaces/space-unavailable";
 
 export default async function SpaceLayout({
   children,
@@ -17,18 +17,19 @@ export default async function SpaceLayout({
   params: Promise<{ spaceId: string }>;
 }) {
   const { spaceId } = await params;
-  // Người ngoài space không thấy gì của space (docs/AUTHZ.md): không phải thành viên / space không tồn tại → 404.
-  // ADMIN xem mọi space. Layout và page render SONG SONG, nên page / server action vẫn phải tự kiểm quyền dữ liệu
-  // của mình — guard này chỉ chặn phần hiển thị của mọi trang dưới /spaces/[spaceId].
+  // Người ngoài space không thấy gì của space (docs/AUTHZ.md): không phải thành viên / space không tồn tại → trang báo chung
+  // "không có quyền hoặc không còn tồn tại" + nút Về Việc của tôi (OGS-149 — thay 404; link dự án đã chuyển space → tự chuyển).
+  // KHÔNG render children: nội dung trang không tới người ngoài. ADMIN xem mọi space. Layout và page render SONG SONG, nên page /
+  // server action vẫn phải tự kiểm quyền dữ liệu của mình — guard này chỉ chặn phần hiển thị của mọi trang dưới /spaces/[spaceId].
   const session = await requireAuth();
   // Quyền hiệu lực của vai trò → cờ UI cho mọi tab (ẩn nút ghi người xem không có quyền; server vẫn tự kiểm).
   const access = await getSpaceAccess(session, spaceId).catch((err: unknown) => {
     if (err instanceof ActionError) return null; // không phải thành viên / space không tồn tại / id lạ
     throw err;
   });
-  if (!access) notFound();
+  if (!access) return <SpaceUnavailable spaceId={spaceId} />;
   const space = await db.space.findUnique({ where: { id: spaceId }, select: { key: true, type: true, menuConfig: true } });
-  if (!space) notFound();
+  if (!space) return <SpaceUnavailable spaceId={spaceId} />;
   // Space phát triển + DISCOVERY_BOARD_SPACE_KEYS (vd Execution): tab "Discovery" là bảng Feedback riêng của space;
   // tab Discovery đề xuất US bị bỏ.
   const feedbackAsDiscovery = isFeedbackBoardSpaceKey(space.key);

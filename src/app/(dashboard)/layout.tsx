@@ -112,7 +112,8 @@ export default async function DashboardLayout({
     key: i.key,
     num: i.num,
     label: tNav(`label.${i.key}`),
-    // 01 / 02 mở thẳng space đầu tiên người xem có (thứ tự danh sách space); không có → trang "Chưa có space".
+    // 01 mở thẳng space CRM đầu tiên người xem có; 02 (OGS-149) mở thẳng khi chỉ có 1 space có dự án (Scrum / CRM), ≥ 2 → trang
+    // chọn space /projects. Không có → trang "Chưa có không gian".
     href: i.key === "crm" || i.key === "projects" ? spaceEntryHref(i.key, spaces) : i.href,
   }));
   // Menu người dùng = menu cũ (bố cục profile + quyền), bỏ mục đã có trên sidebar (Nhân sự → 06, Tổng quan CEO → 03).

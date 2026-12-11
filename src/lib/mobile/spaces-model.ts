@@ -3,6 +3,7 @@
 // với tab Backlog trên Web.
 
 import { buildBacklogSections } from "@/lib/backlog-sections";
+import { hasProjectsSpaceType } from "@/lib/space-types";
 import { toMobileStatus, toMobileStatusDetail, type MobileLegacyStatus, type MobileStatusDetail } from "@/lib/mobile/status-model";
 import type { WorkStageKey, WorkStageTone } from "@/lib/work-stage-model";
 
@@ -62,9 +63,23 @@ export interface MobileBacklog {
   sections: MobileBacklogSection[];
 }
 
-/** Chỉ space Scrum có Backlog (CRM để US sau; DISCOVERY đã ngừng). */
+/**
+ * Space có Backlog trên app: Scrum + CRM (OGS-149 — như tab Backlog của Web: CRM dùng chung backlog trên WorkItem, không sprint;
+ * việc của nhân viên nằm ở space Clients loại CRM). DISCOVERY đã ngừng.
+ */
 export function isBacklogSpaceType(type: string): boolean {
-  return type === "SCRUM";
+  return hasProjectsSpaceType(type);
+}
+
+/**
+ * Lọc danh sách space theo `?type=` của app. Tab Spaces của app gọi `?type=SCRUM` với nghĩa "space làm việc" → trả mọi space có
+ * Dự án / Backlog (Scrum + CRM — OGS-149: trước chỉ SCRUM nên thành viên Clients không thấy space của mình). Loại khác: đúng loại.
+ * Không lọc (null) → mọi space.
+ */
+export function matchesMobileSpaceType(type: string, wanted: string | null): boolean {
+  if (!wanted) return true;
+  if (wanted === "SCRUM") return hasProjectsSpaceType(type);
+  return type === wanted;
 }
 
 /** Ngày @db.Date (UTC-midnight) → "YYYY-MM-DD". */
