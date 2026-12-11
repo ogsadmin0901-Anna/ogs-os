@@ -3536,7 +3536,8 @@
         "danhSachViec": "Danh sách việc",
         "moChiTietViec": "Mở chi tiết việc",
         "doiTrangThai": "Đổi trạng thái",
-        "mo": "Mở"
+        "mo": "Mở",
+        "hoanThanh": "Hoàn thành"
       },
       "myTasksView": {
         "chuaCoViecNao": "Chưa có việc nào",
@@ -8605,6 +8606,26 @@
         "khongCoUserNaoKhop": "Không có người dùng nào khớp bộ lọc."
       }
     },
+    "completeTask": {
+      "hoanThanh": "Hoàn thành",
+      "guiDuyet": "Gửi duyệt",
+      "danhDauHoanThanh": "Đánh dấu hoàn thành",
+      "hoanThanhViec": "Hoàn thành: {title}",
+      "guiDuyetViec": "Gửi duyệt: {title}",
+      "dangLuu": "Đang lưu…",
+      "daHoanThanh": "Đã hoàn thành",
+      "daGuiDuyet": "Đã gửi duyệt",
+      "hoanTac": "Hoàn tác",
+      "daHoanTac": "Đã hoàn tác",
+      "conViecCon": "Còn {count} việc con chưa xong, vẫn hoàn thành?",
+      "conViecConGuiDuyet": "Còn {count} việc con chưa xong, vẫn gửi duyệt?",
+      "vanHoanThanh": "Vẫn hoàn thành",
+      "vanGuiDuyet": "Vẫn gửi duyệt",
+      "huy": "Huỷ",
+      "canLinkKetQua": "Việc này cần link kết quả trước khi hoàn thành",
+      "khongHoanThanhDuoc": "Không hoàn thành được, thử lại",
+      "khongHoanTacDuoc": "Không hoàn tác được, thử lại"
+    },
     "allWork": {
       "allWorkList": {
         "chuaGan": "Chưa gán",
@@ -10904,6 +10925,10 @@
     "viecNguoiTaoPoKhong": "Việc người tạo — PO không bỏ được, chỉ góp ý bằng bình luận",
     "yeuCauKetNoiKhong": "Yêu cầu kết nối không còn hợp lệ — quay lại Claude và bấm Kết nối lần nữa",
     "yeuCauToiDaKy": "Yêu cầu tối đa {NOTEMAX} ký tự",
+    "chiNguoiLamNguoiPhuTrach": "Chỉ người làm, người phụ trách hoặc quản trị viên được hoàn thành việc này",
+    "viecCuaAgentDiTheoDayChuyen": "Việc của Agent đi theo dây chuyền agent — không hoàn thành từ nút này",
+    "viecDaDongXongHuy": "Việc đã đóng (Xong / Hủy) — tải lại trang",
+    "viecDaDoiTrangThaiKhac": "Việc đã đổi trạng thái khác — không hoàn tác được",
     "banKhongCoQuyenTaoDuAnThang": "Bạn không có quyền tạo dự án trong không gian này — deal chưa chuyển sang Thắng",
     "dealDaCoDuAnTaiLai": "Deal đã có dự án — tải lại trang",
     "conViecChuaCoPic": "Còn việc chưa có PIC — chọn PIC cho các việc trước khi tạo",

@@ -25,9 +25,11 @@ import { M_BTN_PRIMARY, M_BTN_SECONDARY, M_INPUT, M_TEXTAREA, MobileScreen, Mobi
 import { STATUS_CHIP, STATUS_LABEL, deadlineRelative, deadlineText } from "./my-work-format";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
+import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 
 // Chi tiết việc trên điện thoại (OGS-64) — màn toàn khung mở từ nút "Mở việc" của thẻ việc: tên, mã, khách · dự án, hạn (giờ VN),
-// trạng thái, người được giao, nội dung cần làm. Thanh đáy:
+// trạng thái, người được giao, nội dung cần làm. Nút "Đánh dấu hoàn thành" / "Gửi duyệt" ở đầu (OGS-136). Thanh đáy:
 //  - "Đổi trạng thái" (chỉ khi có quyền — setCalendarTaskStatus: "Sửa việc" của space, như drawer máy tính; không quyền → ẩn nút).
 //    Việc: 6 trạng thái (OGS-35 — "Bị chặn" hỏi lý do); subtask: 3 trạng thái gốc.
 //  - "Thêm bằng chứng" (ghi chú hoặc link → bình luận có nhãn "Bằng chứng"; chỉ khi bình luận được trên việc). Link còn ghi thêm vào
@@ -238,9 +240,11 @@ interface MyTaskMobileDetailProps {
   today: Ymd;
   onClose: () => void;
   onChanged: (entry: MyWorkEntry, change: TaskStatusChange) => void;
+  /** Nút Hoàn thành 1 chạm (OGS-136) — báo danh sách bỏ / hiện lại thẻ. */
+  complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
 }
 
-export function MyTaskMobileDetail({ entry, today, onClose, onChanged }: MyTaskMobileDetailProps) {
+export function MyTaskMobileDetail({ entry, today, onClose, onChanged, complete }: MyTaskMobileDetailProps) {
   const t = useTranslations("components.myTasks.myTaskMobileDetail");
   const tFormat = useTranslations("components.myTasks.myWorkFormat");
   const locale = useAppLocale();
@@ -256,6 +260,21 @@ export function MyTaskMobileDetail({ entry, today, onClose, onChanged }: MyTaskM
   const overdue = entry.deadline !== null && entry.deadline < today && !isClosedStatus(status);
   const kindLabel = entry.kind === "subtask" ? t("viecCon") : (entry.type?.name ?? t("congViec"));
   const canEdit = detail?.canEdit === true;
+  // Hoàn thành từ nút ở đầu → tải lại chi tiết + báo danh sách. Thiếu minh chứng → mở ô thêm bằng chứng (đang ở chi tiết việc).
+  const base = complete?.(entry);
+  const completeHandlers: CompleteTaskHandlers = {
+    onCompleted: (change) => {
+      retry();
+      base?.onCompleted?.(change);
+    },
+    onUndone: (change) => {
+      retry();
+      base?.onUndone?.(change);
+    },
+    onEvidence: () => {
+      if (canComment) setSheet("evidence");
+    },
+  };
 
   const footer =
     canEdit || canComment ? (
@@ -295,6 +314,12 @@ export function MyTaskMobileDetail({ entry, today, onClose, onChanged }: MyTaskM
             </p>
           )}
           <h2 className="break-words text-[18px] font-semibold leading-snug text-slate-900">{entry.title}</h2>
+          <CompleteTaskButton
+            task={{ kind: entry.kind, id: entry.id, title: entry.title, status }}
+            variant="primary"
+            className="mt-3 w-full"
+            {...completeHandlers}
+          />
           <dl className="mt-1 divide-y divide-slate-100">
             <Field label={t("ma")}>{entry.key ? <span className="font-mono">{entry.key}</span> : "—"}</Field>
             <Field label={t("khachDuAn")}>

@@ -62,6 +62,8 @@ import { usesManager } from "@/lib/work-item-manager-model";
 import { PROJECT_FIELD_LABEL, TARGETS_FIELD_LABEL, useWorkItemProjectFields } from "@/components/projects/work-item-project-fields";
 import { PROJECT_FIELD_KEY, TARGETS_FIELD_KEY, placeProjectFields } from "@/lib/projects/work-item-targets-model";
 import { STATUS_OPTIONS, statusBadge, statusDot, } from "@/lib/work-item-status";
+import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
+import type { WorkItemStatus } from "@prisma/client";
 import { legacyCode } from "@/lib/work-item-task-code";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 import { TaskExtraSection, type TaskExtraValues } from "@/components/spaces/task-fields/task-extra-section";
@@ -472,6 +474,15 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
             onIntakeChanged={(next) => { intakeCtl.applyExternal(next); router.refresh(); }} />
         </div>
         <InlineTitle title={item.title} onSave={saveTitle} readOnly={!canEditItem} textClassName="text-[20px] font-bold leading-tight tracking-[-0.01em] text-slate-900" />
+        {/* OGS-136: nút chính "Đánh dấu hoàn thành" / "Gửi duyệt" — chỉ người làm / người phụ trách / Admin, không phải việc của Agent. */}
+        {inDelivery && !isDealItem && (
+          <CompleteTaskButton
+            task={{ kind: "item", id: item.id, status: status as WorkItemStatus, title: item.title }}
+            variant="primary"
+            onCompleted={(change) => { setStatus(change.to); router.refresh(); }}
+            onUndone={(change) => { setStatus(change.to); router.refresh(); }}
+          />
+        )}
         {/* Việc PO đề xuất chờ duyệt + người xem là người duyệt → sửa / giao việc = Duyệt. */}
         <PlanEditHint workItemId={item.id} planState={(item as { planState?: string | null }).planState} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-500">

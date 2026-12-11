@@ -19,6 +19,8 @@ import { WeekProgressControl } from "@/components/calendar/work-week/week-progre
 import { detailProgress } from "./task-quick-progress";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
+import type { CompleteTaskChange, CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 
 // Nội dung popup chi tiết 1 việc trên Calendar (nằm trong khung CalendarModal của BlockDialog): mã + loại + việc cha,
 // TIẾN ĐỘ (trạng thái + checklist = subtask, tick được), THỜI GIAN (Ước lượng · Đã làm · Còn lại · Sắp tới — tính từ
@@ -95,12 +97,14 @@ function MarkerColor({ detail }: { detail: CalendarTaskDetail }) {
   );
 }
 
-function DetailBody({ detail, pendingId, onChange, onProgress, schedule }: {
+function DetailBody({ detail, pendingId, onChange, onProgress, schedule, complete }: {
   detail: CalendarTaskDetail;
   pendingId: string | null;
   onChange: (change: TaskStatusChange) => void;
   onProgress: (percent: number, target?: CalendarTaskRef) => void;
   schedule?: TaskScheduleHandlers;
+  /** Nút "Đánh dấu hoàn thành" / "Gửi duyệt" ở đầu (OGS-136). */
+  complete: CompleteTaskHandlers;
 }) {
   const t = useTranslations("components.spaces.calendar.taskDetailContent");
   const now = useNowMinute();
@@ -123,6 +127,7 @@ function DetailBody({ detail, pendingId, onChange, onProgress, schedule }: {
   return (
     <>
       <Context detail={detail} />
+      <CompleteTaskButton task={{ ...detail.ref, status: detail.status, title: detail.title }} variant="primary" className="w-full sm:w-auto" {...complete} />
       <Section title={t("tienDo")}>
         <StatusControl
           status={detail.status}
@@ -171,6 +176,12 @@ export function TaskDetailContent({ task, onClose, onBack, onTitle, onChanged, o
   const { detail, loading, error, retry, pendingId, changeStatus, changeProgress } = useTaskDetail(task, onChanged, onProgress);
   const href = detail ? workItemHref(detail.spaceId, detail.workItemId) : null;
   const bodyRef = useRef<HTMLDivElement>(null);
+  // Nút Hoàn thành ở đầu: tải lại chi tiết + báo lưới / danh sách (như đổi trạng thái trong popup).
+  const completeChanged = (change: CompleteTaskChange) => {
+    retry();
+    onChanged({ task: change.task, status: change.to });
+  };
+  const complete: CompleteTaskHandlers = { onCompleted: completeChanged, onUndone: completeChanged };
 
   // Chuyển từ chi tiết khối sang (cùng khung popup): nút vừa bấm đã gỡ → focus rơi về body → kéo vào popup.
   useEffect(() => {
@@ -198,7 +209,14 @@ export function TaskDetailContent({ task, onClose, onBack, onTitle, onChanged, o
               <LoaderCircle size={14} aria-hidden className="animate-spin" /> {t("dangTaiChiTietCong")}
             </p>
           ) : (
-            <DetailBody detail={detail} pendingId={pendingId} onChange={changeStatus} onProgress={(percent, target) => void changeProgress(percent, target)} schedule={schedule} />
+            <DetailBody
+              detail={detail}
+              pendingId={pendingId}
+              onChange={changeStatus}
+              onProgress={(percent, target) => void changeProgress(percent, target)}
+              schedule={schedule}
+              complete={complete}
+            />
           )}
         </div>
       </ModalBody>

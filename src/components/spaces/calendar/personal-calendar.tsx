@@ -424,6 +424,7 @@ export function PersonalCalendar({ context, initialDate, initialPerson, initialD
                 draggedTask.current = null;
               }}
               onOpenTask={openTask}
+              onCompleteChange={(change) => onTaskChanged({ task: change.task, status: change.to })}
               unscheduledOnly={unscheduledOnly}
               onUnscheduledOnlyChange={setUnscheduledOnly}
             />

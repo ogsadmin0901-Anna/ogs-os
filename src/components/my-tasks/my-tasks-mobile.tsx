@@ -12,9 +12,11 @@ import { AiChip } from "@/components/work-kind/assignee-kind-switch";
 import { useIsAgentAssignee } from "@/components/work-kind/agent-ids-context";
 import type { Translate } from "@/i18n/translate";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
+import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 
 // "Việc của tôi" trên điện thoại (OGS-64, khung < md): 3 tab Hôm nay / Quá hạn / Chờ tôi duyệt — thanh ngang cố định, mỗi lần
-// hiện 1 tab. Thẻ việc: tên · khách · dự án · hạn (giờ VN) · trạng thái · nút "Mở việc" (≥ 44 px). Dữ liệu dùng chung với bản
+// hiện 1 tab. Thẻ việc: tên · khách · dự án · hạn (giờ VN) · trạng thái · nút "Hoàn thành" (OGS-136, chỉ người được bấm) + "Mở việc" (≥ 44 px). Dữ liệu dùng chung với bản
 // máy tính (MyTasksView — src/lib/my-work.ts); trạng thái tải / lỗi / thử lại theo phạm vi đang xem.
 
 interface MyTasksMobileProps {
@@ -25,9 +27,16 @@ interface MyTasksMobileProps {
   errorMessage: string | null;
   onRetry: () => void;
   onOpen: (entry: MyWorkEntry) => void;
+  /** Nút "Hoàn thành" trên thẻ (OGS-136): bỏ thẻ khỏi danh sách / hoàn tác / mở chi tiết khi thiếu minh chứng. */
+  complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
 }
 
-function TaskCard({ entry, today, onOpen }: { entry: MyWorkEntry; today: Ymd; onOpen: (entry: MyWorkEntry) => void }) {
+function TaskCard({ entry, today, onOpen, complete }: {
+  entry: MyWorkEntry;
+  today: Ymd;
+  onOpen: (entry: MyWorkEntry) => void;
+  complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
+}) {
   const t = useTranslations("components.myTasks.myTasksMobile");
   const tFormat = useTranslations("components.myTasks.myWorkFormat");
   const locale = useAppLocale();
@@ -57,15 +66,21 @@ function TaskCard({ entry, today, onOpen }: { entry: MyWorkEntry; today: Ymd; on
           <span className="text-slate-500">{t("chuaCoHan")}</span>
         )}
       </p>
-      <button
-        type="button"
-        onClick={() => onOpen(entry)}
-        aria-haspopup="dialog"
-        className="mt-3 inline-flex h-11 w-full items-center justify-center gap-1 rounded-lg border border-blue-200 bg-blue-50 text-[14px] font-semibold text-blue-700 transition-colors hover:bg-blue-100 active:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-      >
-        {t("moViec")}
-        <ChevronRight size={16} aria-hidden />
-      </button>
+      {/* Nút Hoàn thành chỉ hiện khi được bấm → "Mở việc" chiếm cả hàng khi không có. */}
+      <div className="mt-3 flex gap-2">
+        <div className="min-w-0 flex-1 empty:hidden">
+          <CompleteTaskButton task={entry} variant="card" {...complete?.(entry)} />
+        </div>
+        <button
+          type="button"
+          onClick={() => onOpen(entry)}
+          aria-haspopup="dialog"
+          className="inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border border-blue-200 bg-blue-50 text-[14px] font-semibold text-blue-700 transition-colors hover:bg-blue-100 active:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+        >
+          {t("moViec")}
+          <ChevronRight size={16} aria-hidden />
+        </button>
+      </div>
     </li>
   );
 }
@@ -76,7 +91,7 @@ const EMPTY_HINT = (t: Translate): Record<MyWorkCard, string> => ({
   waiting: t("emptyWaiting"),
 });
 
-export function MyTasksMobile({ entries, today, counts, load, errorMessage, onRetry, onOpen }: MyTasksMobileProps) {
+export function MyTasksMobile({ entries, today, counts, load, errorMessage, onRetry, onOpen, complete }: MyTasksMobileProps) {
   const t = useTranslations("components.myTasks.myTasksMobile");
   const tCards = useTranslations("components.myTasks.myWorkCardsModel");
   const cards = MY_WORK_CARDS(tCards);
@@ -91,7 +106,7 @@ export function MyTasksMobile({ entries, today, counts, load, errorMessage, onRe
     body = (
       <ul className="space-y-2.5" aria-label={cards.find((c) => c.id === tab)?.label}>
         {rows.map((entry) => (
-          <TaskCard key={entryKey(entry)} entry={entry} today={today} onOpen={onOpen} />
+          <TaskCard key={entryKey(entry)} entry={entry} today={today} onOpen={onOpen} complete={complete} />
         ))}
       </ul>
     );

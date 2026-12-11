@@ -31,6 +31,8 @@ import { CHECK_AGENTS_ENABLED } from "@/lib/agent/run-checks-model";
 import { AgentWorkflowRow } from "@/components/spaces/agent-workflow-field";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
+import type { WorkItemStatus } from "@prisma/client";
 
 interface SubtaskData {
   id: string;
@@ -178,6 +180,15 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
           </div>
         </div>
         <h1 className="text-[18px] font-bold text-slate-900 leading-snug">{subtask.title}</h1>
+        {/* OGS-136: "Đánh dấu hoàn thành" 1 chạm — việc con không hỏi xác nhận; chỉ người làm / người phụ trách / Admin. */}
+        <div className="pt-2 empty:hidden">
+          <CompleteTaskButton
+            task={{ kind: "subtask", id: subtask.id, status: status as WorkItemStatus, title: subtask.title }}
+            variant="primary"
+            onCompleted={(change) => { setStatus(change.to); router.refresh(); }}
+            onUndone={(change) => { setStatus(change.to); router.refresh(); }}
+          />
+        </div>
         {/* Duyệt code (như panel việc): chỉ hiện khi subtask ở "Chờ duyệt code" / "Đang gộp code" / "Xong"; quyền duyệt do server tính. */}
         <div className="pt-2 empty:hidden">
           <WorkItemCodeReview key={subtask.id} target={{ subtaskId: subtask.id }} onStatusChange={setStatus} />

@@ -13,12 +13,15 @@ import { UnscheduledBadge, useUnscheduled } from "./calendar-unscheduled";
 import { ChecklistPill, MetricsBar, MetricsText, UpcomingNote, metricsOf } from "./task-metrics-line";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
+import type { CompleteTaskChange } from "@/components/complete-task/use-complete-task";
 
 // Danh sách của panel "Việc cần làm": SUBTASK ưu tiên — subtask gom dưới việc cha (dòng cha là tiêu đề, không kéo được,
 // "x/y subtask" = số subtask đã xếp lịch / số subtask chưa xong, ô checklist = subtask đã xong / tổng), mỗi subtask là
 // 1 dòng kéo được + "Xếp lịch"; work item không có subtask vẫn là 1 dòng kéo được như cũ.
 // Mỗi dòng: "Est · Đã làm · Còn" (+ "Sắp tới") + thanh tiến độ + checklist. BẤM dòng (không kéo) / tiêu đề (bàn phím)
 // → popup chi tiết việc (tiến độ, checklist, thời gian); kéo dòng vào lưới vẫn để xếp lịch như cũ.
+// Ô tick "Hoàn thành" 1 chạm trước tên (OGS-136 — chỉ người làm / người phụ trách / Admin, không phải việc của Agent).
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 
@@ -34,6 +37,8 @@ interface TaskListProps {
   onDragEnd: () => void;
   /** Mở popup chi tiết việc (tiêu đề dùng làm tên popup trong lúc tải). */
   onOpen: (ref: CalendarTaskRef, title: string) => void;
+  /** Ô tick Hoàn thành vừa đổi trạng thái (Xong / Chờ duyệt, hoặc Hoàn tác) — lịch + danh sách cập nhật. */
+  onCompleteChange?: (change: CompleteTaskChange) => void;
 }
 
 type TaskRowProps = Omit<TaskListProps, "tasks" | "onSchedule" | "onDragStart" | "onOpen"> & {
@@ -45,7 +50,7 @@ type TaskRowProps = Omit<TaskListProps, "tasks" | "onSchedule" | "onDragStart" |
 
 const taskRef = (task: CalendarTask): CalendarTaskRef => ({ kind: task.kind === "subtask" ? "subtask" : "item", id: task.id });
 
-function TaskRow({ task, today, meId, disabledReason, onSchedule, onDragStart, onDragEnd, onOpen }: TaskRowProps) {
+function TaskRow({ task, today, meId, disabledReason, onSchedule, onDragStart, onDragEnd, onOpen, onCompleteChange }: TaskRowProps) {
   const locale = useAppLocale();
   const t = useTranslations("components.spaces.calendar.calendarTaskList");
   const overdue = task.deadline !== null && task.deadline < today;
@@ -87,6 +92,14 @@ function TaskRow({ task, today, meId, disabledReason, onSchedule, onDragStart, o
         <div className="mt-1 flex min-w-0 items-start gap-1">
           {/* Cờ rủi ro (EXC-1786): chạm icon chỉ mở mô tả, không mở chi tiết việc. */}
           {task.kind !== "subtask" && <RiskFlagBadge item={task} typeName={task.type?.name} />}
+          <CompleteTaskButton
+            task={{ ...taskRef(task), status: task.status, title: task.title }}
+            variant="icon"
+            className="-mt-0.5"
+            onCompleted={onCompleteChange}
+            onUndone={onCompleteChange}
+            onEvidence={onOpen}
+          />
           <button
             type="button"
             onClick={onOpen}
@@ -182,6 +195,7 @@ function ParentGroup({
             onDragStart={rowProps.onDragStart(task)}
             onDragEnd={rowProps.onDragEnd}
             onOpen={() => rowProps.onOpen(taskRef(task), task.title)}
+            onCompleteChange={rowProps.onCompleteChange}
           />
         ))}
       </ul>
@@ -206,6 +220,7 @@ export function CalendarTaskList({ tasks, ...rowProps }: TaskListProps) {
             onDragStart={rowProps.onDragStart(group.task)}
             onDragEnd={rowProps.onDragEnd}
             onOpen={() => rowProps.onOpen(taskRef(group.task), group.task.title)}
+            onCompleteChange={rowProps.onCompleteChange}
           />
         ),
       )}

@@ -3536,7 +3536,8 @@
         "danhSachViec": "Task list",
         "moChiTietViec": "Open task details",
         "doiTrangThai": "Change status",
-        "mo": "Open"
+        "mo": "Open",
+        "hoanThanh": "Complete"
       },
       "myTasksView": {
         "chuaCoViecNao": "No tasks yet",
@@ -8605,6 +8606,26 @@
         "khongCoUserNaoKhop": "No users match the filters."
       }
     },
+    "completeTask": {
+      "hoanThanh": "Complete",
+      "guiDuyet": "Send for review",
+      "danhDauHoanThanh": "Mark as complete",
+      "hoanThanhViec": "Complete: {title}",
+      "guiDuyetViec": "Send for review: {title}",
+      "dangLuu": "Saving…",
+      "daHoanThanh": "Completed",
+      "daGuiDuyet": "Sent for review",
+      "hoanTac": "Undo",
+      "daHoanTac": "Undone",
+      "conViecCon": "{count} subtasks are not done yet. Complete anyway?",
+      "conViecConGuiDuyet": "{count} subtasks are not done yet. Send for review anyway?",
+      "vanHoanThanh": "Complete anyway",
+      "vanGuiDuyet": "Send anyway",
+      "huy": "Cancel",
+      "canLinkKetQua": "This task needs a result link before it can be completed",
+      "khongHoanThanhDuoc": "Couldn't complete, try again",
+      "khongHoanTacDuoc": "Couldn't undo, try again"
+    },
     "allWork": {
       "allWorkList": {
         "chuaGan": "Unassigned",
@@ -10904,6 +10925,10 @@
     "viecNguoiTaoPoKhong": "Items created by people — the PO can't drop them, only comment",
     "yeuCauKetNoiKhong": "The connection request is no longer valid — go back to Claude and click Connect again",
     "yeuCauToiDaKy": "Requests are limited to {NOTEMAX} characters",
+    "chiNguoiLamNguoiPhuTrach": "Only the assignee, the manager or an Admin can complete this task",
+    "viecCuaAgentDiTheoDayChuyen": "Agent tasks follow the agent pipeline — they can't be completed from this button",
+    "viecDaDongXongHuy": "This task is already closed (Done / Cancelled) — reload the page",
+    "viecDaDoiTrangThaiKhac": "The task status has changed — it can't be undone",
     "banKhongCoQuyenTaoDuAnThang": "You don't have permission to create projects in this space — the deal wasn't moved to Won",
     "dealDaCoDuAnTaiLai": "The deal already has a project — reload the page",
     "conViecChuaCoPic": "Some tasks have no PIC — choose a PIC before creating them",

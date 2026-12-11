@@ -22,6 +22,8 @@ import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-rea
 import { AiChip, AssigneeKindSwitch, WorkKindEmpty, WorkKindGroupHeader } from "@/components/work-kind/assignee-kind-switch";
 import { useWorkKind } from "@/components/work-kind/use-assignee-kind";
 import { countByWorkKind, splitByWorkKind, WORK_KIND_GROUPS, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
+import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
+import type { CompleteTaskChange } from "@/components/complete-task/use-complete-task";
 
 interface Story {
   id: string;
@@ -225,6 +227,21 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
     finally { setCreating(false); }
   }
 
+  // Ô tick "Hoàn thành" trên thẻ (OGS-136): thẻ sang cột mới ngay (Xong / Chờ duyệt, hoặc về cột cũ khi Hoàn tác) rồi tải lại.
+  const onCompleteChange = useCallback((change: CompleteTaskChange) => {
+    setStories((p) => p.map((s) => (s.id === change.task.id ? { ...s, status: change.to } : s)));
+    router.refresh();
+  }, [router]);
+  const completeButton = (story: Story) => (
+    <CompleteTaskButton
+      task={{ kind: "item", id: story.id, status: story.status as WorkStatus, title: story.title }}
+      variant="icon"
+      onCompleted={onCompleteChange}
+      onUndone={onCompleteChange}
+      onEvidence={() => router.push(`/spaces/${spaceId}/work-items/${story.id}`)}
+    />
+  );
+
   const draggingStory = stories.find((s) => s.id === draggingId);
   const draggingCol = COLUMNS.find((c) => c.status === dragSourceCol.current);
 
@@ -256,6 +273,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
             </div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
+                {completeButton(story)}
                 {story.points > 0 && <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-slate-100 px-1 text-[10px] font-bold text-slate-500">{story.points}</span>}
                 {totalSub > 0 && <span className="text-[10px] text-slate-400">{doneSub}/{totalSub}</span>}
               </div>
@@ -366,6 +384,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
                                 style={{ borderLeftColor: story.priority === "HIGH" ? "#ef4444" : story.priority === "MEDIUM" ? "#f59e0b" : "#94a3b8", borderLeftWidth: "3px" }}
                                 onClick={() => { if (!didDrag.current && !draggingId) router.push(`/spaces/${spaceId}/work-items/${story.id}`); }}>
                                 <div className="flex items-center gap-1 mb-0.5">
+                                  {completeButton(story)}
                                   <TaskCode taskCode={story.taskCode} legacy={key} className="text-[9px] text-slate-400 font-mono" />
                                   <RiskFlagBadge item={story} />
                                   {wk.enabled && kindOf(story) === "agent" && <AiChip />}

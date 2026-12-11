@@ -16,6 +16,8 @@ import { useIsAgentAssignee } from "@/components/work-kind/agent-ids-context";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { DataTable, type DataColumn } from "@/components/os/data-table";
 import { PRIORITY_ORDER } from "./my-work-format";
+import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
+import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 
 // Bảng việc của tab My Tasks (OGS-56): Tên việc · Dự án · Khách hàng · Hạn · Ưu tiên · Trạng thái. Chỉ hiện TÊN — không hiện mã việc /
 // dự án / khách hàng. Ô trống hiện "—". Bấm tên (hoặc cả dòng) → drawer chi tiết việc như trước. Màn hẹp: bảng cuộn ngang.
@@ -99,6 +101,8 @@ interface TableProps {
   activeKey?: string | null;
   /** Vuốt thẻ sang trái (điện thoại): mở tới phần đổi trạng thái. */
   onStatus?: (entry: MyWorkEntry) => void;
+  /** Nút "Hoàn thành" của từng dòng (OGS-136). */
+  complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
 }
 
 function StatusCell({ entry }: { entry: MyWorkEntry }) {
@@ -121,7 +125,7 @@ function StatusCell({ entry }: { entry: MyWorkEntry }) {
  * cố định khi cuộn, chọn cột hiển thị, ↑ ↓ + Enter mở panel. Điện thoại: thẻ (tên đậm · dự án · khách · hạn · chip trạng thái),
  * bấm thẻ mở chi tiết, vuốt trái = đổi trạng thái, vuốt phải = mở.
  */
-export function MyTasksTable({ entries, today, showAssignee, onOpen, activeKey = null, onStatus }: TableProps) {
+export function MyTasksTable({ entries, today, showAssignee, onOpen, activeKey = null, onStatus, complete }: TableProps) {
   const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
   const t = useTranslations("components.myTasks.myTasksTable");
   const priorityLabel = PRIORITY_LABEL(tMyWorkFormat);
@@ -194,6 +198,13 @@ export function MyTasksTable({ entries, today, showAssignee, onOpen, activeKey =
       sortValue: (e) => statusLabel[e.status],
       cell: (e) => <StatusCell entry={e} />,
     },
+    {
+      key: "complete",
+      header: t("hoanThanh"),
+      width: "w-[112px]",
+      mobile: "hide",
+      cell: (e) => <CompleteTaskButton task={e} variant="compact" {...complete?.(e)} />,
+    },
   ];
 
   return (
@@ -207,7 +218,9 @@ export function MyTasksTable({ entries, today, showAssignee, onOpen, activeKey =
       activeKey={activeKey}
       keyboard
       columnPicker
-      minWidth="min-w-[760px] table-fixed"
+      // table-fixed: cột Tên việc (không đặt width) chỉ nhận phần còn lại. Các cột cố định cộng ~752px → để tối thiểu 1000px
+      // cho Tên việc luôn còn ≥ ~250px (OGS-136: thêm cột Hoàn thành từng làm Tên việc còn 0px ở màn 1280px). Hẹp hơn thì cuộn ngang.
+      minWidth="min-w-[1000px] table-fixed"
       openLabel={t("moChiTietViec")}
       rowData={(e) => ({ "data-my-task": e.kind, "data-task-id": e.id })}
       swipeLeft={onStatus ? { label: t("doiTrangThai"), onAction: onStatus, tone: "accent" } : undefined}

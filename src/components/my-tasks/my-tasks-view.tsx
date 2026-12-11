@@ -41,6 +41,8 @@ import { useWorkKind } from "@/components/work-kind/use-assignee-kind";
 import { countByWorkKind, filterByAssigneeKind, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
 import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
 import { PULL_REFRESH_EVENT } from "@/lib/app-shell/shell-ux-model";
+import { isClosedStatus } from "@/lib/work-item-status";
+import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 
 // Tab "My Tasks" của Calendar (?view=tasks, client — OGS-56): 3 thẻ đếm (bấm = lọc, bấm lại = bỏ lọc) · phạm vi xem (Của tôi / Team /
 // Toàn công ty — theo tài khoản, server kiểm quyền) · bộ lọc Hạn / Dự án / Khách hàng / Trạng thái · bảng việc xếp theo hạn · cột phải
@@ -48,6 +50,8 @@ import { PULL_REFRESH_EVENT } from "@/lib/app-shell/shell-ux-model";
 // Dữ liệu: src/lib/my-work.ts (+ my-work-scope.ts, my-work-side.ts) · đổi phạm vi: getMyTasks (src/actions/my-tasks.ts).
 // Điện thoại (< md, OGS-64): MyTasksMobile — 3 tab, mỗi lần 1 tab, thẻ việc + "Mở việc" → Chi tiết việc toàn khung
 // (MyTaskMobileDetail) thay cho drawer. Bản máy tính ẩn ở khung hẹp (và ngược lại) — chung dữ liệu / tải lại / phạm vi.
+// Nút "Hoàn thành" 1 chạm (OGS-136) trên thẻ / dòng / chi tiết: Xong → thẻ biến ngay khỏi danh sách (ẩn tại chỗ rồi tải lại);
+// Hoàn tác → hiện lại; thiếu minh chứng → mở chi tiết việc.
 
 const MOBILE_QUERY = "(max-width: 767px)";
 
@@ -131,6 +135,8 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
   // Máy tính: panel chi tiết gắn bên phải (2 cột) → tạm ẩn cột phải (lịch hôm nay / hạn 7 ngày) cho bảng đủ rộng.
   const wide = useMediaQuery("(min-width: 1024px)", false);
   const [creating, setCreating] = useState(false);
+  /** Việc vừa bấm Hoàn thành — ẩn ngay trong lúc chờ tải lại (entryKey). */
+  const [completedKeys, setCompletedKeys] = useState<ReadonlySet<string>>(new Set());
   const requestRef = useRef(0);
 
   /** Tải phạm vi `next`. quiet = giữ danh sách đang hiện trong lúc tải (sau khi đổi trạng thái / tạo việc). */
@@ -190,7 +196,10 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
   // phạm vi Toàn công ty).
   const wk = useWorkKind(workKind, "my-tasks", null, data.entries, entryAssigneeId);
   const kindCounts = useMemo(() => countByWorkKind(data.entries, wk.kindOf), [data.entries, wk.kindOf]);
-  const entries = useMemo(() => filterByAssigneeKind(data.entries, wk.kind, wk.kindOf), [data.entries, wk.kind, wk.kindOf]);
+  const entries = useMemo(
+    () => filterByAssigneeKind(data.entries, wk.kind, wk.kindOf).filter((e) => !completedKeys.has(entryKey(e))),
+    [data.entries, wk.kind, wk.kindOf, completedKeys],
+  );
   const counts = useMemo(() => cardCounts(entries, data.today), [entries, data.today]);
   const rows = useMemo(() => visibleEntries(entries, { card, filters }, data.today), [entries, card, filters, data.today]);
   const upcoming = useMemo(() => upcomingDeadlines(entries, data.today), [entries, data.today]);
@@ -233,6 +242,31 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
     [fetchScope, scope, tMyWorkFormat],
   );
 
+  const markCompleted = useCallback((key: string, hidden: boolean) => {
+    setCompletedKeys((current) => {
+      const next = new Set(current);
+      if (hidden) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
+
+  /** Nút Hoàn thành của 1 việc (thẻ điện thoại, dòng bảng, chi tiết). */
+  const completeHandlers = useCallback(
+    (entry: MyWorkEntry): CompleteTaskHandlers => ({
+      onCompleted: (change) => {
+        if (isClosedStatus(change.to)) markCompleted(entryKey(entry), true);
+        fetchScope(scope, true);
+      },
+      onUndone: () => {
+        markCompleted(entryKey(entry), false);
+        fetchScope(scope, true);
+      },
+      onEvidence: () => openEntry(entry),
+    }),
+    [fetchScope, markCompleted, openEntry, scope],
+  );
+
   const onCreated = useCallback(() => {
     toast.success(t("daTaoViec"));
     fetchScope(scope, true);
@@ -253,6 +287,7 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
         onOpen={openEntry}
         onStatus={openStatus}
         activeKey={opened ? entryKey(opened) : null}
+        complete={completeHandlers}
       />
     );
   const docked = wide && opened !== null;
@@ -278,6 +313,7 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
           errorMessage={load.status === "error" ? load.message : null}
           onRetry={() => fetchScope(scope)}
           onOpen={openEntry}
+          complete={completeHandlers}
         />
       </div>
       <div className="hidden space-y-5 animate-fade-in md:block">
@@ -325,9 +361,9 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
         {creating && <QuickCreateDialog onClose={() => setCreating(false)} onCreated={onCreated} />}
       </div>
       {isMobile && opened ? (
-        <MyTaskMobileDetail key={`${opened.kind}-${opened.id}`} entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} />
+        <MyTaskMobileDetail key={`${opened.kind}-${opened.id}`} entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} complete={completeHandlers} />
       ) : (
-        <MyTaskDrawer entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} focusStatus={focusStatus} />
+        <MyTaskDrawer entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} focusStatus={focusStatus} complete={completeHandlers} />
       )}
     </AgentIdsProvider>
   );

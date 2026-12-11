@@ -1082,4 +1082,9 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   viecNguoiTaoPoKhong: "Việc người tạo — PO không bỏ được, chỉ góp ý bằng bình luận",
   yeuCauKetNoiKhong: "Yêu cầu kết nối không còn hợp lệ — quay lại Claude và bấm Kết nối lần nữa",
   yeuCauToiDaKy: "Yêu cầu tối đa {NOTEMAX} ký tự",
+  // Nút Hoàn thành 1 chạm (OGS-136 — src/lib/complete-task-model.ts COMPLETE_TASK_MSG).
+  chiNguoiLamNguoiPhuTrach: "Chỉ người làm, người phụ trách hoặc quản trị viên được hoàn thành việc này",
+  viecCuaAgentDiTheoDayChuyen: "Việc của Agent đi theo dây chuyền agent — không hoàn thành từ nút này",
+  viecDaDongXongHuy: "Việc đã đóng (Xong / Hủy) — tải lại trang",
+  viecDaDoiTrangThaiKhac: "Việc đã đổi trạng thái khác — không hoàn tác được",
 };

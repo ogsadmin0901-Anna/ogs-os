@@ -12,6 +12,7 @@ import { isUnscheduled } from "@/lib/calendar-unscheduled";
 import { TASK_DRAG_MIME, errorMessage } from "./calendar-constants";
 import { useDebouncedValue } from "./calendar-hooks";
 import { CalendarTaskList } from "./calendar-task-list";
+import type { CompleteTaskChange } from "@/components/complete-task/use-complete-task";
 import { useUnscheduled } from "./calendar-unscheduled";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
@@ -53,6 +54,8 @@ interface CalendarTasksPanelProps {
   onTaskDragEnd: () => void;
   /** Bấm 1 dòng việc → popup chi tiết (tiến độ, checklist, thời gian). */
   onOpenTask: (ref: CalendarTaskRef, title: string) => void;
+  /** Ô tick Hoàn thành trên dòng việc (OGS-136) vừa đổi trạng thái. */
+  onCompleteChange?: (change: CompleteTaskChange) => void;
   /** Chỉ hiện việc của tuần chưa xếp lịch (bộ đếm trên thanh công cụ bật sẵn). */
   unscheduledOnly: boolean;
   onUnscheduledOnlyChange: (on: boolean) => void;
@@ -125,6 +128,7 @@ export function CalendarTasksPanel({
   onTaskDragStart,
   onTaskDragEnd,
   onOpenTask,
+  onCompleteChange,
   unscheduledOnly,
   onUnscheduledOnlyChange,
 }: CalendarTasksPanelProps) {
@@ -277,6 +281,7 @@ export function CalendarTasksPanel({
                 onDragStart={startDrag}
                 onDragEnd={onTaskDragEnd}
                 onOpen={onOpenTask}
+                onCompleteChange={onCompleteChange}
               />
             </ul>
           )}

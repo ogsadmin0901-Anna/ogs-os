@@ -19,6 +19,8 @@ import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger"
 import { PRIORITY_LABEL, blockDay, deadlineHint, deadlineRelative } from "./my-work-format";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
+import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 
 // Drawer phải (portal — SidePanel) của "Việc của tôi": dùng lại chi tiết việc của Calendar (getCalendarTaskDetail +
 // các phần của popup: tiến độ, thời gian, checklist, khối đã xếp) trong khung panel phẳng (PanelSection / FieldRow).
@@ -36,6 +38,8 @@ interface MyTaskDrawerProps {
   onChanged: (entry: MyWorkEntry, change: TaskStatusChange) => void;
   /** Mở xong thì cuộn tới phần đổi trạng thái (vuốt thẻ sang trái trên điện thoại). */
   focusStatus?: boolean;
+  /** Nút "Đánh dấu hoàn thành" / "Gửi duyệt" ở đầu chi tiết (OGS-136). */
+  complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
 }
 
 /** Thanh tiêu đề kiểu Jira: icon + mã + loại (tên đầy đủ nằm ở thân drawer; trình đọc màn hình vẫn nghe tên). */
@@ -180,7 +184,7 @@ function DetailPlaceholder({ error, onRetry }: { error: string | null; onRetry: 
   );
 }
 
-function DrawerBody({ entry, today, onChanged, focusStatus = false }: Omit<MyTaskDrawerProps, "entry" | "onClose"> & { entry: MyWorkEntry }) {
+function DrawerBody({ entry, today, onChanged, focusStatus = false, complete }: Omit<MyTaskDrawerProps, "entry" | "onClose"> & { entry: MyWorkEntry }) {
   const t = useTranslations("components.myTasks.myTaskDrawer");
   // Chi tiết việc dùng chung với Calendar cá nhân (không còn theo space — quyền theo space của chính việc).
   const { detail, error, retry, pendingId, changeStatus } = useTaskDetail(
@@ -197,6 +201,19 @@ function DrawerBody({ entry, today, onChanged, focusStatus = false }: Omit<MyTas
     el?.querySelector<HTMLElement>("button:not([disabled])")?.focus({ preventScroll: true });
   }, [focusStatus, loaded]);
   const isSubtask = entry.kind === "subtask";
+  // Hoàn thành từ nút ở đầu → tải lại chi tiết (trạng thái mới) + báo danh sách.
+  const base = complete?.(entry);
+  const handlers: CompleteTaskHandlers = {
+    onCompleted: (change) => {
+      retry();
+      base?.onCompleted?.(change);
+    },
+    onUndone: (change) => {
+      retry();
+      base?.onUndone?.(change);
+    },
+    onEvidence: base?.onEvidence,
+  };
   return (
     <div ref={bodyRef} data-my-task-drawer className="px-4 pb-8 pt-4 sm:px-5">
       {isSubtask && (
@@ -205,6 +222,12 @@ function DrawerBody({ entry, today, onChanged, focusStatus = false }: Omit<MyTas
         </p>
       )}
       <h2 className="break-words text-[17px] font-semibold leading-snug text-slate-900">{entry.title}</h2>
+      <CompleteTaskButton
+        task={{ kind: entry.kind, id: entry.id, title: entry.title, status: detail?.status ?? entry.status }}
+        variant="primary"
+        className="mt-3 w-full sm:w-auto"
+        {...handlers}
+      />
       <div className="mt-3 flex flex-wrap gap-2 pb-4">
         <Link href={`/spaces/${entry.space.id}/work-items/${entry.workItemId}`} className={LINK_BUTTON}>
           <ExternalLink size={13} aria-hidden />
@@ -225,7 +248,7 @@ function DrawerBody({ entry, today, onChanged, focusStatus = false }: Omit<MyTas
   );
 }
 
-export function MyTaskDrawer({ entry, today, onClose, onChanged, focusStatus = false }: MyTaskDrawerProps) {
+export function MyTaskDrawer({ entry, today, onClose, onChanged, focusStatus = false, complete }: MyTaskDrawerProps) {
   return (
     <SidePanel
       open={entry !== null}
@@ -235,7 +258,7 @@ export function MyTaskDrawer({ entry, today, onClose, onChanged, focusStatus = f
       // Máy tính: panel 2 cột bên phải danh sách (OGS-74).
       dockKey="my-tasks"
     >
-      {entry && <DrawerBody key={`${entry.kind}-${entry.id}`} entry={entry} today={today} onChanged={onChanged} focusStatus={focusStatus} />}
+      {entry && <DrawerBody key={`${entry.kind}-${entry.id}`} entry={entry} today={today} onChanged={onChanged} focusStatus={focusStatus} complete={complete} />}
     </SidePanel>
   );
 }
