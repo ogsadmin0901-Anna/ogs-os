@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COMMERCE_PAGE_TAB_KEYS, COMMERCE_TAB_KEYS, COMMERCE_TEMPLATE_NAME, TAB_TYPE, TYPE_TAB, KOL_TEMPLATE_NAME, isBookingTab, isOpsTab, parseCommercePageTab, parseCommerceTab } from "./commerce-catalog";
+import { COMMERCE_PAGE_TAB_KEYS, COMMERCE_PAGE_TABS, COMMERCE_TAB_KEYS, COMMERCE_TEMPLATE_NAME, TAB_TYPE, TYPE_TAB, KOL_TEMPLATE_NAME, isBookingTab, isOpsTab, parseCommercePageTab, parseCommerceTab } from "./commerce-catalog";
 import { CROSS_BORDER_OPS_V1, ECOMMERCE_OPS_V1, PROCESS_TEMPLATE_SEEDS, SOCIAL_DTC_OPS_V1 } from "../process-templates/seed-data";
 import { PIC_ROLE_PROJECT_LEAD } from "../process-templates/apply-model";
 
@@ -71,7 +71,14 @@ test("Cross-border · Go/No-go v1: đúng 8 bước spec", () => {
 });
 
 test("trang /commerce: 7 tab (3 hồ sơ OGS-80 + Media Ads, Livestream OGS-81 + KOL, Video OGS-82), tab lạ → E-commerce", () => {
-  assert.deepEqual([...COMMERCE_PAGE_TAB_KEYS], ["ecommerce", "social", "crossborder", "ads", "live", "kol", "video"]);
+  // OGS-126: Cross-border chuyển xuống cuối hàng tab.
+  assert.deepEqual([...COMMERCE_PAGE_TAB_KEYS], ["ecommerce", "social", "ads", "live", "kol", "video", "crossborder"]);
+  assert.deepEqual(
+    COMMERCE_PAGE_TABS.map((x) => [x.key, x.labelKey]),
+    [["ecommerce", "tab.ecommerce"], ["social", "tab.social"], ["ads", "tab.ads"], ["live", "tab.live"], ["kol", "tab.kol"], ["video", "tab.video"], ["crossborder", "tab.crossborder"]],
+  );
+  assert.equal(parseCommercePageTab("crossborder"), "crossborder");
+  assert.equal(parseCommercePageTab(undefined), "ecommerce");
   assert.equal(parseCommercePageTab("ads"), "ads");
   assert.equal(parseCommercePageTab(["live"]), "live");
   assert.equal(parseCommercePageTab("x"), "ecommerce");

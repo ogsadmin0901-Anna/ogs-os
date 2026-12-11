@@ -47,18 +47,25 @@ export type TriState = (typeof TRI_STATES)[number];
 
 // ---------- Tab của trang /commerce (OGS-80 + OGS-81) ----------
 // 3 tab hồ sơ vận hành (CommerceTab — OGS-80) + Media Ads, Livestream (OGS-81) + Affiliate / KOL / UGC, Video Booking (OGS-82).
-// Tab lạ / trống → E-commerce.
+// Tab lạ / trống → E-commerce. Thứ tự hiển thị (OGS-126): Cross-border nằm cuối hàng tab.
 
-export const COMMERCE_PAGE_TAB_KEYS = [...COMMERCE_TAB_KEYS, "ads", "live", "kol", "video"] as const;
+export const COMMERCE_PAGE_TAB_KEYS = ["ecommerce", "social", "ads", "live", "kol", "video", "crossborder"] as const;
 export type CommercePageTab = (typeof COMMERCE_PAGE_TAB_KEYS)[number];
 
-export const COMMERCE_PAGE_TABS: readonly { key: CommercePageTab; labelKey: CommerceMsgKey }[] = [
-  ...COMMERCE_TABS,
-  { key: "ads", labelKey: "tab.ads" },
-  { key: "live", labelKey: "tab.live" },
-  { key: "kol", labelKey: "tab.kol" },
-  { key: "video", labelKey: "tab.video" },
-];
+const PAGE_TAB_LABEL: Readonly<Record<CommercePageTab, CommerceMsgKey>> = {
+  ecommerce: "tab.ecommerce",
+  social: "tab.social",
+  ads: "tab.ads",
+  live: "tab.live",
+  kol: "tab.kol",
+  video: "tab.video",
+  crossborder: "tab.crossborder",
+};
+
+export const COMMERCE_PAGE_TABS: readonly { key: CommercePageTab; labelKey: CommerceMsgKey }[] = COMMERCE_PAGE_TAB_KEYS.map((key) => ({
+  key,
+  labelKey: PAGE_TAB_LABEL[key],
+}));
 
 export function parseCommercePageTab(raw: string | string[] | undefined): CommercePageTab {
   const v = Array.isArray(raw) ? raw[0] : raw;
