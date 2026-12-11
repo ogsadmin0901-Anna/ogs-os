@@ -17,7 +17,7 @@ import { ActionError } from "@/lib/action-error";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { assertSalesId, requireSales } from "@/lib/sales/access";
 import { customerCan, customerDeniedMessage, type CustomerCan, type HasSpacePermission } from "@/lib/crm/customer-permissions";
-import { getSpaceMembership, isSystemAdmin, readableWorkItemWhere, type SpaceMembership } from "@/lib/authz";
+import { canAccessSpace, getSpaceMembership, isSystemAdmin, readableWorkItemWhere, type SpaceMembership } from "@/lib/authz";
 import { decideOwnedAccess, isOwnedBy } from "@/lib/space-decision";
 import { myProjectItemIds } from "@/lib/projects/project-item-access";
 import { IN_DELIVERY } from "@/lib/intake";
@@ -86,6 +86,8 @@ export interface CustomerWork {
   tasks: CustomerWorkTask[];
   /** Gắn / gỡ / tạo task gắn khách — người xem sửa được khách. */
   canLink: boolean;
+  /** Nút "Áp mẫu quy trình" (OGS-131): thành viên Clients có quyền tạo việc (không cần quyền sửa khách). */
+  canApplyTemplate: boolean;
 }
 
 export type LinkResult = { status: "linked" } | { status: "already"; message: string };
@@ -267,6 +269,7 @@ export async function getCustomerWork(spaceId: string, customerId: string): Prom
     })),
     tasks: taskRows.map((row) => toTask(row, readableProjects, editable)),
     canLink: scope.can.edit,
+    canApplyTemplate: await canAccessSpace(session, scope.customer.spaceId, "create"),
   };
 }
 

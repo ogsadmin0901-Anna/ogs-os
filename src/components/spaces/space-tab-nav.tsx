@@ -17,8 +17,9 @@ import { useTranslations } from "next-intl";
 export const CRM_DEFAULT_TABS = {
   CRM: [
     { label: "Backlog", suffix: "" },
-    { label: "Board", suffix: "/board" },
+    { label: "Việc", suffix: "/board" },
     { label: "Khách hàng", suffix: "/customers" },
+    { label: "Dự án", suffix: "/projects" },
     { label: "Chiến dịch", suffix: "/campaigns" },
     { label: "Pipeline", suffix: "/pipeline" },
     { label: "Sheets", suffix: "/sheets" },
@@ -78,7 +79,7 @@ export function SpaceTabNav({ spaceId, tabs, badges = {} }: SpaceTabNavProps) {
                 ? "bg-[var(--os-soft)] font-semibold text-[var(--os-dark)] shadow-[inset_0_-2px_0_var(--os-accent)]"
                 : "text-[var(--os-muted-strong)] hover:bg-[var(--os-input)] hover:text-[var(--os-ink)]",
             )}>
-            {tm.has(tab.code) ? tm(tab.code) : tab.label}
+            {tm.has(tab.labelKey ?? tab.code) ? tm(tab.labelKey ?? tab.code) : tab.label}
             {(badges[tab.suffix] ?? 0) > 0 && (
               <>
                 <span aria-hidden className="ml-1.5 rounded-full bg-violet-100 px-1.5 text-[10px] font-bold leading-4 tabular-nums text-violet-700">

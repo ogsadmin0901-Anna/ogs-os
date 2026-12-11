@@ -5,7 +5,7 @@ import { addDays, isYmd, type Ymd } from "@/lib/calendar-time";
 import { escapeHtml } from "@/lib/plain-html";
 import { customerHref } from "@/lib/search/global-search-model";
 
-/** Vai trò PIC duy nhất hiện có: người phụ trách dự án (SpaceProject.ownerId). */
+/** Vai trò PIC duy nhất hiện có: "Phụ trách" — mặc định người phụ trách khách (OGS-131), sửa được từng việc. */
 export const PIC_ROLE_PROJECT_LEAD = "PROJECT_LEAD";
 export const PIC_ROLE_LABEL: Readonly<Record<string, string>> = { [PIC_ROLE_PROJECT_LEAD]: "Phụ trách dự án" };
 /** Chữ khi bước không có người làm. */
@@ -30,6 +30,12 @@ export const MSG = {
   noTemplates: "Chưa có mẫu cho loại dịch vụ này",
   noProjects: "Khách này chưa có dự án bạn được xem",
   noProjectsAtAll: "Chưa có dự án bạn được xem",
+  picRequired: "Còn việc chưa có PIC — chọn PIC cho các việc trước khi tạo",
+  picNotMember: "PIC phải là thành viên space của dự án",
+  customerRequired: "Chọn khách hàng",
+  notCustomerProject: "Chỉ áp mẫu vào dự án của khách trong space Clients — chọn dự án của khách",
+  noEpicType: "Space của dự án không có loại Epic — không tạo được nhóm việc mới",
+  groupsFull: "Dự án đã đủ số nhóm việc tối đa — chọn nhóm có sẵn",
 } as const;
 
 /** Tab "Dự án & Việc" của hồ sơ khách (?tab= — customer-profile-model.ts). */
@@ -50,7 +56,78 @@ export function stepDueDate(start: Ymd, offsetDays: number): Ymd {
   return addDays(start, Math.max(0, Math.trunc(offsetDays)));
 }
 
-/** Người làm của bước: PROJECT_LEAD → người phụ trách dự án (null khi dự án chưa có / không còn là thành viên space). */
+/**
+ * PIC mặc định của các bước "Phụ trách" (OGS-131, góp ý 11/12): người phụ trách KHÁCH; khách chưa có (hoặc người đó không giao việc
+ * được trong space của dự án) → NGƯỜI ĐANG ÁP MẪU; cả hai không giao được → để trống (người áp mẫu phải chọn). Không bao giờ lấy
+ * người phụ trách dự án / người khác làm mặc định.
+ */
+export function defaultPicId(input: { customerOwnerId: string | null | undefined; applierId: string | null | undefined }): string | null {
+  return input.customerOwnerId || input.applierId || null;
+}
+
+/** Bước cần PIC (vai trò "Phụ trách") đang tích mà chưa có PIC → phải chọn trước khi tạo (OGS-131 mục 9). Trả id các bước thiếu. */
+export function stepsMissingPic(
+  steps: readonly { id: string; picRole: string | null | undefined }[],
+  selectedIds: Iterable<string>,
+  assignees: Readonly<Record<string, string | null | undefined>>,
+): string[] {
+  const selected = new Set(selectedIds);
+  return steps.filter((s) => selected.has(s.id) && s.picRole === PIC_ROLE_PROJECT_LEAD && !assignees[s.id]).map((s) => s.id);
+}
+
+/** PIC ban đầu của từng bước chưa có việc (sửa được từng dòng): bước "Phụ trách" → PIC mặc định, bước khác → "" (Chưa giao). */
+export function initialAssignees(
+  steps: readonly { id: string; picRole: string | null | undefined; existing?: unknown }[],
+  leadId: string | null | undefined,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const s of steps) if (!s.existing) out[s.id] = stepAssigneeId(s.picRole, leadId) ?? "";
+  return out;
+}
+
+/** Đổi PIC hàng loạt (bước 3): gán `picId` ("" = Chưa giao) cho các bước `stepIds`, giữ nguyên các bước khác. */
+export function applyBulkPic(assignees: Readonly<Record<string, string>>, stepIds: Iterable<string>, picId: string): Record<string, string> {
+  const out = { ...assignees };
+  for (const id of stepIds) out[id] = picId;
+  return out;
+}
+
+/**
+ * PIC của 1 bước khi tạo (server): người áp mẫu chọn cho dòng đó (kể cả "Chưa giao") → ô PIC chung cũ (`picId`) → PIC mặc định theo
+ * vai trò. Chuỗi rỗng = Chưa giao.
+ */
+export function resolveStepAssignee(input: {
+  stepId: string;
+  picRole: string | null | undefined;
+  assignees?: Readonly<Record<string, string | null>> | null;
+  picId?: string | null;
+  defaultLeadId: string | null | undefined;
+}): string | null {
+  const own = input.assignees && Object.prototype.hasOwnProperty.call(input.assignees, input.stepId) ? input.assignees[input.stepId] : undefined;
+  if (own !== undefined) return own || null;
+  if (input.picId !== undefined) return stepAssigneeId(input.picRole, input.picId);
+  return stepAssigneeId(input.picRole, input.defaultLeadId);
+}
+
+/** Số nhóm việc (Epic) tối đa của 1 dự án — dùng chung với trang dự án (src/actions/projects.ts). */
+export const PROJECT_GROUPS_MAX = 30;
+
+/** Giá trị "Tạo nhóm việc mới" ở ô Nhóm việc (tên nhóm = tên mẫu). */
+export const NEW_EPIC = "__new__";
+
+/**
+ * Nhóm việc mặc định (góp ý 11/12): nhóm của dự án trùng tên mẫu (áp lại cùng mẫu) → nhóm đó; không có → "Tạo nhóm việc mới" theo tên
+ * mẫu (khi space có loại Epic); không tạo được → nhóm đầu của dự án; không có gì → "".
+ */
+export function defaultEpicChoice(epics: readonly { id: string; title: string }[], templateName: string, canCreateEpic: boolean): string {
+  const name = templateName.trim().toLocaleLowerCase("vi");
+  const same = epics.find((e) => e.title.trim().toLocaleLowerCase("vi") === name);
+  if (same) return same.id;
+  if (canCreateEpic) return NEW_EPIC;
+  return epics[0]?.id ?? "";
+}
+
+/** Người làm của bước: PROJECT_LEAD → PIC "Phụ trách" (người phụ trách khách / dự án — defaultPicId, hoặc người áp mẫu chọn). */
 export function stepAssigneeId(picRole: string | null | undefined, projectLeadId: string | null | undefined): string | null {
   return picRole === PIC_ROLE_PROJECT_LEAD ? (projectLeadId ?? null) : null;
 }

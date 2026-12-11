@@ -30,8 +30,10 @@ test("baseSpaceMenu: space có bảng Feedback → Discovery mở /feedback, kh�
 
 test("baseSpaceMenu: space CRM = bộ tab CRM (không có Sprints / Releases / Discovery)", () => {
   const base = baseSpaceMenu("CRM", false);
-  assert.deepEqual(labels(base), ["Backlog", "Board", "Khách hàng", "Chiến dịch", "Pipeline", "Sheets", "Timeline", "Dashboard", "Search", "Settings"]);
-  assert.deepEqual(suffixes(base), ["", "/board", "/customers", "/campaigns", "/pipeline", "/sheets", "/timeline", "/dashboard", "/search", "/settings"]);
+  assert.deepEqual(labels(base), ["Backlog", "Việc", "Khách hàng", "Dự án", "Chiến dịch", "Pipeline", "Sheets", "Timeline", "Dashboard", "Search", "Settings"]);
+  assert.deepEqual(suffixes(base), ["", "/board", "/customers", "/projects", "/campaigns", "/pipeline", "/sheets", "/timeline", "/dashboard", "/search", "/settings"]);
+  // OGS-131: tab Board của Clients tên "Việc" — bản dịch theo khoá riêng, không theo mã "board" (tên "Bảng" của space Scrum).
+  assert.equal(base.find((t) => t.code === "board")?.labelKey, "work");
 });
 
 test("bộ tab CRM khớp bản đối chiếu CRM_DEFAULT_TABS trong space-tab-nav.tsx (menu app đọc bản đó)", () => {

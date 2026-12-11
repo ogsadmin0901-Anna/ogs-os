@@ -28,10 +28,12 @@ import { getCustomerDealTab, type DealTabData } from "@/actions/crm-deals";
 import { normalizeSearchQuery, isExactCodeMatch } from "@/lib/search/global-search-model";
 import { quickCreateKinds, type QuickCreateMenu } from "@/lib/quick-create/quick-create-menu-model";
 import { isCurrentSprint } from "@/lib/agent/sprint-scope";
-import { createWorkItem } from "@/actions/work-items";
+import { finishWorkItemCreate, planWorkItemCreate, writeWorkItem } from "@/lib/work-item-create";
 import { getDevSpaceCreateGuard, type DevSpaceCreateGuard } from "@/lib/work-kind/work-kind-server";
 import {
+  QUICK_CREATE_CUSTOMER_REQUIRED,
   quickCreateCode,
+  quickCreateCodeLabel,
   quickCreateDescription,
   quickCreateSprints,
   quickCreateTypes,
@@ -102,7 +104,15 @@ export async function listQuickCreateSpaces(): Promise<QuickCreateSpace[]> {
       const membership = member ? buildSpaceMembership(member.role, s.type, role) : null;
       return decideSpaceAccess({ userId, spaceId: s.id, isAdmin, membership }, "create");
     })
-    .map((s) => ({ id: s.id, name: s.name, key: s.key, type: s.type, types: quickCreateTypes(s.workItemTypes) }))
+    // OGS-131: space CRM (Clients) tạo được Task (có loại Task — SQL 2026-12-11-ogs131) và task phải gắn khách.
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      key: s.key,
+      type: s.type,
+      types: quickCreateTypes(s.workItemTypes),
+      requiresCustomer: s.type === "CRM",
+    }))
     .filter((s) => s.types.length > 0);
 }
 
@@ -148,25 +158,40 @@ const createSchema = z.strictObject({
   /** OGS-62: tạo trong dự án (điền sẵn khi đang ở trang dự án) → việc là con của nhóm việc (Epic) `epicId` của dự án. */
   projectId: z.string().min(1).max(64).optional(),
   epicId: z.string().min(1).max(64).optional(),
+  /** OGS-131: space CRM (Clients) — khách (bắt buộc ở form), deal của khách (tuỳ chọn). Space khác → không nhận. */
+  customerId: z.string().min(1).max(64).optional(),
+  dealId: z.string().min(1).max(64).optional(),
   // OGS-35 — mục "Thêm thông tin": createWorkItem kiểm giá trị (trạng thái + điều kiện PIC / lý do, link http(s), người là thành viên).
   ...quickCreateExtraShape,
   deadline: z.string().max(10).optional(),
 });
 
-/** Tạo User Story / Task (không Epic; có Sprint thì vào sprint đó, không thì vào Backlog) rồi trả mã để báo "Đã tạo <mã>". */
+/**
+ * Tạo User Story / Task (không Epic; có Sprint thì vào sprint đó, không thì vào Backlog) rồi trả mã để báo "Đã tạo <mã>".
+ * OGS-131: space CRM (Clients) — bắt buộc khách; dự án (nếu chọn) phải đã gắn khách; deal (nếu chọn) là deal của khách. Task + dòng nối
+ * khách ↔ task + liên kết "liên quan" tới deal ghi trong CÙNG 1 giao dịch (lỗi bước nào thì không lưu gì).
+ */
 export async function quickCreateWorkItem(input: unknown): Promise<QuickCreateResult> {
   const session = await requireAuth();
   const data = parseInput(createSchema, input);
   const spaceId = await assertSpaceAccess(session, data.spaceId, "create");
   const type = await db.workItemType.findFirst({ where: { id: data.typeId, spaceId }, select: { name: true } });
   if (!type || quickCreateTypes([{ id: data.typeId, name: type.name }]).length === 0) throw new ActionError(TYPE_DENIED);
-  // Sprint khác space do createWorkItem chặn; ở đây chặn thêm sprint đã kết thúc (ô chọn không có, nhưng hàm gọi thẳng được).
+  // Sprint khác space do planWorkItemCreate chặn; ở đây chặn thêm sprint đã kết thúc (ô chọn không có, nhưng hàm gọi thẳng được).
   if (data.sprintId) {
     const sprint = await db.sprint.findFirst({ where: { id: data.sprintId, spaceId }, select: { status: true } });
     if (sprint?.status === "COMPLETED") throw new ActionError(SPRINT_CLOSED);
   }
+  const customer = await resolveTaskCustomer(session, spaceId, data.customerId, data.dealId);
   const inProject = data.projectId ? await resolveProjectGroup(session, spaceId, data.projectId, data.epicId) : null;
-  const item = await createWorkItem({
+  if (customer && data.projectId) {
+    const linked = await db.crmCustomerProject.findUnique({
+      where: { customerId_projectId: { customerId: customer.customerId, projectId: data.projectId } },
+      select: { projectId: true },
+    });
+    if (!linked) throw new ActionError(PROJECT_NOT_OF_CUSTOMER);
+  }
+  const plan = await planWorkItemCreate(session, {
     spaceId,
     typeId: data.typeId,
     title: data.title,
@@ -189,6 +214,17 @@ export async function quickCreateWorkItem(input: unknown): Promise<QuickCreateRe
     remindUserIds: data.remindUserIds,
     remindAt: data.remindAt || undefined,
   });
+  const item = await db.$transaction(async (tx) => {
+    const created = await writeWorkItem(tx, plan);
+    if (customer) {
+      await tx.crmCustomerWorkItem.create({ data: { customerId: customer.customerId, workItemId: created.id, createdById: session.user.id } });
+      if (customer.dealId) {
+        await tx.workItemLink.create({ data: { sourceId: created.id, linkType: "RELATES_TO", targetWorkItemId: customer.dealId } });
+      }
+    }
+    return created;
+  });
+  await finishWorkItemCreate(plan, item);
   const space = await db.space.findUnique({ where: { id: spaceId }, select: { key: true } });
   // Mã chính TASK-#### (OGS-35); DB chưa đánh số → mã cũ KEY-n.
   return { id: item.id, spaceId, code: item.taskCode ?? quickCreateCode(space?.key ?? "", item.taskNumber) };
@@ -201,6 +237,13 @@ const PROJECT_SPACE_MISMATCH = "Dự án không thuộc space đã chọn";
 const EPIC_REQUIRED = "Chọn nhóm việc (Epic) của dự án";
 const EPIC_NOT_IN_PROJECT = "Nhóm việc (Epic) không thuộc dự án đã chọn";
 const NOT_CRM = "Chỉ tạo được ở space CRM";
+const CUSTOMER_ONLY_CRM = "Chỉ gắn khách / deal cho việc ở space CRM";
+const CUSTOMER_NOT_IN_SPACE = "Khách hàng không thuộc space đã chọn";
+const DEAL_NOT_OF_CUSTOMER = "Deal không thuộc khách đã chọn";
+const PROJECT_NOT_OF_CUSTOMER = "Dự án chưa gắn khách đã chọn";
+/** Đủ cho ô Khách hàng (có tìm kiếm) của space Clients. */
+const CUSTOMER_LIST_LIMIT = 2000;
+const TARGET_LIMIT = 200;
 const DEAL_DENIED = "Bạn không có quyền tạo deal ở space này";
 const CUSTOMER_PICK_LIMIT = 20;
 
@@ -222,6 +265,37 @@ async function resolveProjectGroup(
   const link = await db.spaceProjectEpic.findFirst({ where: { workItemId: epicId, projectId: project.id }, select: { workItemId: true } });
   if (!link) throw new ActionError(EPIC_NOT_IN_PROJECT);
   return { epicId: link.workItemId, productId: project.productId };
+}
+
+/**
+ * OGS-131 — khách (và deal) của task tạo ở space CRM. Space CRM: bắt buộc khách (cùng space); deal (nếu có) là Deal cùng space, của đúng
+ * khách đó, người gọi xem được. Space khác: không nhận khách / deal (null).
+ */
+async function resolveTaskCustomer(
+  session: Awaited<ReturnType<typeof requireAuth>>,
+  spaceId: string,
+  customerId: string | undefined,
+  dealId: string | undefined,
+): Promise<{ customerId: string; dealId: string | null } | null> {
+  const space = await db.space.findUnique({ where: { id: spaceId }, select: { type: true } });
+  if (space?.type !== "CRM") {
+    if (customerId || dealId) throw new ActionError(CUSTOMER_ONLY_CRM);
+    return null;
+  }
+  if (!customerId) throw new ActionError(QUICK_CREATE_CUSTOMER_REQUIRED);
+  const customer = isId(customerId)
+    ? await db.crmCustomer.findFirst({ where: { id: customerId, spaceId }, select: { id: true } })
+    : null;
+  if (!customer) throw new ActionError(CUSTOMER_NOT_IN_SPACE);
+  if (!dealId) return { customerId: customer.id, dealId: null };
+  const deal = isId(dealId)
+    ? await db.workItem.findFirst({
+        where: { AND: [readableWorkItemWhere(session), { id: dealId, spaceId, customerId: customer.id, workItemType: { name: "Deal" } }] },
+        select: { id: true },
+      })
+    : null;
+  if (!deal) throw new ActionError(DEAL_NOT_OF_CUSTOMER);
+  return { customerId: customer.id, dealId: deal.id };
 }
 
 const ctxId = (v: unknown): string | null => (isId(v) ? v : null);
@@ -386,4 +460,57 @@ export async function listQuickCreateProjectEpics(projectId: string): Promise<Qu
     const code = taskCode(w.space?.key, w.taskNumber);
     return { id: w.id, label: code ? `${code} ${w.title}` : w.title };
   });
+}
+
+// ---------- OGS-131: Task trong space Clients (CRM) — ô Khách hàng / Dự án / Deal ----------
+
+export interface QuickCreateOption {
+  id: string;
+  label: string;
+}
+
+/** Ô Khách hàng của form tạo task ở space CRM: mọi khách của space (người tạo được việc ở space), xếp theo tên — ô chọn có tìm kiếm. */
+export async function listQuickCreateCustomers(spaceId: string): Promise<QuickCreateCustomerOption[]> {
+  const session = await requireAuth();
+  const id = await assertSpaceAccess(session, spaceId, "create");
+  await assertCrmSpace(id);
+  return db.crmCustomer.findMany({
+    where: { spaceId: id },
+    select: { id: true, name: true, code: true },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    take: CUSTOMER_LIST_LIMIT,
+  });
+}
+
+/**
+ * Ô Dự án / Deal khi đã chọn khách (space CRM): dự án CÙNG space đã gắn khách (CrmCustomerProject) người gọi xem được, và deal của khách
+ * trong space (security level). Khách chưa có dự án / deal → danh sách rỗng (vẫn tạo task được).
+ */
+export async function listQuickCreateCustomerTargets(
+  spaceId: string,
+  customerId: string,
+): Promise<{ projects: QuickCreateOption[]; deals: QuickCreateOption[] }> {
+  const session = await requireAuth();
+  const id = await assertSpaceAccess(session, spaceId, "create");
+  await assertCrmSpace(id);
+  const customer = isId(customerId) ? await db.crmCustomer.findFirst({ where: { id: customerId, spaceId: id }, select: { id: true } }) : null;
+  if (!customer) throw new ActionError(CUSTOMER_NOT_IN_SPACE);
+  const [projects, deals] = await Promise.all([
+    db.spaceProject.findMany({
+      where: { AND: [await readableProjectWhere(session), { spaceId: id, crmCustomerLinks: { some: { customerId: customer.id } } }] },
+      select: { id: true, name: true, projectCode: true },
+      orderBy: [{ projectCode: "asc" }, { name: "asc" }],
+      take: TARGET_LIMIT,
+    }),
+    db.workItem.findMany({
+      where: { AND: [readableWorkItemWhere(session), { spaceId: id, customerId: customer.id, workItemType: { name: "Deal" } }] },
+      select: { id: true, title: true, dealCode: true },
+      orderBy: { createdAt: "desc" },
+      take: TARGET_LIMIT,
+    }),
+  ]);
+  return {
+    projects: projects.map((p) => ({ id: p.id, label: quickCreateCodeLabel(p.projectCode, p.name) })),
+    deals: deals.map((d) => ({ id: d.id, label: quickCreateCodeLabel(d.dealCode, d.title) })),
+  };
 }

@@ -30,6 +30,8 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
 const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[] }[] = [
   { prefix: "components.crm.leadReport.", words: ["lead", "leads", "deal", "deals"] },
   { prefix: "components.sales.reports.reportsFrame.", words: ["lead"] },
+  // OGS-131: hộp bàn giao dùng đúng nhãn spec "Bàn giao deal sang dự án" (Thiên An chốt 11/12).
+  { prefix: "components.crm.deals.dealHandoverDialog.", words: ["deal"] },
 ];
 
 function allowedWord(key: string, word: string): boolean {

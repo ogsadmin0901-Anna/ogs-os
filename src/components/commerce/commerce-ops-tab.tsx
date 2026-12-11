@@ -8,6 +8,7 @@ import { OS_ACTION_CLASS, OsTable, SectionCard, StatusChip, type OsColumn } from
 import { useCommerceT } from "@/components/commerce/commerce-locale";
 import { CommerceOpsFormDialog } from "@/components/commerce/commerce-ops-form";
 import { CommerceOpsDrawer } from "@/components/commerce/commerce-ops-drawer";
+import { ApplyTemplateButton } from "@/components/projects/apply-template-dialog";
 import { EcommerceFlagChips, MarginCell } from "@/components/commerce/commerce-ops-calc";
 import type { CommerceTab } from "@/lib/commerce/commerce-catalog";
 import type { CommerceMsgKey } from "@/lib/commerce/commerce-i18n";
@@ -39,11 +40,18 @@ export function CommerceOpsTab({
   const [openId, setOpenId] = useState<string | null>(null);
   const open = openId ? (rows.find((r) => r.id === openId) ?? null) : null;
 
-  const addButton = canManage ? (
-    <button type="button" data-commerce-create onClick={() => setCreating(true)} className={OS_ACTION_CLASS}>
-      <Plus size={12} aria-hidden /> {t("list.add")}
-    </button>
-  ) : null;
+  // OGS-131: "Áp mẫu quy trình" cho mọi người xem được Commerce (kể cả nhân viên không có commerce.manage) — chọn khách + dự án
+  // khách trong Clients ngay trong hộp.
+  const addButton = (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <ApplyTemplateButton className={OS_ACTION_CLASS} />
+      {canManage && (
+        <button type="button" data-commerce-create onClick={() => setCreating(true)} className={OS_ACTION_CLASS}>
+          <Plus size={12} aria-hidden /> {t("list.add")}
+        </button>
+      )}
+    </span>
+  );
 
   const common: OsColumn<OpsRecordRow>[] = [
     {
@@ -90,7 +98,7 @@ export function CommerceOpsTab({
         {filtered ? (
           <ScreenNoResults title={t("list.noResults")} onClear={() => router.push(clearFiltersHref)} />
         ) : (
-          <ScreenEmpty title={t("list.emptyTitle")} hint={canManage ? t("list.emptyHint") : t("list.emptyHintView")} action={addButton ?? undefined} />
+          <ScreenEmpty title={t("list.emptyTitle")} hint={canManage ? t("list.emptyHint") : t("list.emptyHintView")} action={addButton} />
         )}
         {dialogs}
       </>

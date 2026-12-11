@@ -4,21 +4,28 @@ import {
   ALL_CATEGORIES,
   MSG,
   PIC_ROLE_PROJECT_LEAD,
+  NEW_EPIC,
   appliedNotice,
+  applyBulkPic,
   CUSTOMER_PROJECTS_TAB,
   canSubmitApply,
   customerOptionLabel,
   customerProjectsHref,
+  defaultEpicChoice,
   defaultEpicId,
+  defaultPicId,
   filterTemplatesByCategory,
   formatYmd,
   groupSteps,
   isTemplateApplyConflict,
+  initialAssignees,
   pendingStepIds,
+  resolveStepAssignee,
   selectStepsToCreate,
   stepAssigneeId,
   stepDescriptionHtml,
   stepDueDate,
+  stepsMissingPic,
   submitLabel,
 } from "./apply-model";
 import { visibleCustomerProfileTabs } from "@/lib/crm/customer-profile-model";
@@ -153,4 +160,60 @@ test("customerProjectsHref (OGS-114): hồ sơ khách ở space CRM của khách
   assert.equal(customerProjectsHref({ id: "c 2", spaceId: "s/1" }), "/spaces/s%2F1/customers/c%202?tab=work");
   // Tab phải là tab thật của hồ sơ khách (người không xem được Tài chính vẫn có tab này).
   assert.ok(visibleCustomerProfileTabs(false).some((t) => t.key === CUSTOMER_PROJECTS_TAB));
+});
+
+test("OGS-131 defaultPicId: người phụ trách khách → người đang áp mẫu → trống; không bao giờ lấy người khác", () => {
+  assert.equal(defaultPicId({ customerOwnerId: "trang", applierId: "anna" }), "trang");
+  assert.equal(defaultPicId({ customerOwnerId: null, applierId: "anna" }), "anna");
+  assert.equal(defaultPicId({ customerOwnerId: undefined, applierId: undefined }), null);
+  assert.equal(defaultPicId({ customerOwnerId: "", applierId: "" }), null);
+});
+
+test("OGS-131 stepsMissingPic: chỉ bước 'Phụ trách' đang tích mà chưa có PIC", () => {
+  const steps = [
+    { id: "a", picRole: PIC_ROLE_PROJECT_LEAD },
+    { id: "b", picRole: PIC_ROLE_PROJECT_LEAD },
+    { id: "c", picRole: null },
+  ];
+  assert.deepEqual(stepsMissingPic(steps, ["a", "b", "c"], { a: "trang", b: "", c: "" }), ["b"]);
+  // Bước chưa có PIC nhưng bỏ tích → không chặn; bước không cần PIC → không chặn.
+  assert.deepEqual(stepsMissingPic(steps, ["a", "c"], { a: "trang" }), []);
+  assert.deepEqual(stepsMissingPic(steps, ["a", "b"], {}), ["a", "b"]);
+});
+
+test("OGS-131 initialAssignees / applyBulkPic: PIC mặc định từng dòng, đổi hàng loạt chỉ các dòng chọn", () => {
+  const steps = [
+    { id: "a", picRole: PIC_ROLE_PROJECT_LEAD, existing: null },
+    { id: "b", picRole: null, existing: null },
+    { id: "c", picRole: PIC_ROLE_PROJECT_LEAD, existing: { code: "CRM-1" } },
+  ];
+  assert.deepEqual(initialAssignees(steps, "trang"), { a: "trang", b: "" });
+  assert.deepEqual(initialAssignees(steps, null), { a: "", b: "" });
+  assert.deepEqual(applyBulkPic({ a: "trang", b: "" }, ["a", "b"], "toan"), { a: "toan", b: "toan" });
+  assert.deepEqual(applyBulkPic({ a: "trang", b: "" }, ["b"], "toan"), { a: "trang", b: "toan" });
+});
+
+test("OGS-131 resolveStepAssignee: chọn từng dòng → ô PIC chung → mặc định theo vai trò", () => {
+  const base = { stepId: "a", picRole: PIC_ROLE_PROJECT_LEAD, defaultLeadId: "trang" };
+  assert.equal(resolveStepAssignee({ ...base, assignees: { a: "toan" } }), "toan");
+  // Chọn "Chưa giao" cho dòng → để trống, không lấy mặc định.
+  assert.equal(resolveStepAssignee({ ...base, assignees: { a: "" } }), null);
+  assert.equal(resolveStepAssignee({ ...base, assignees: { a: null } }), null);
+  assert.equal(resolveStepAssignee({ ...base, assignees: { b: "toan" }, picId: "anna" }), "anna");
+  assert.equal(resolveStepAssignee({ ...base, picId: null }), null);
+  assert.equal(resolveStepAssignee(base), "trang");
+  assert.equal(resolveStepAssignee({ ...base, picRole: null }), null);
+  assert.equal(resolveStepAssignee({ ...base, picRole: null, assignees: { a: "toan" } }), "toan");
+});
+
+test("OGS-131 defaultEpicChoice: nhóm trùng tên mẫu → nhóm đó; không có → Tạo nhóm việc mới; không tạo được → nhóm đầu", () => {
+  const epics = [
+    { id: "e1", title: "Setup" },
+    { id: "e2", title: "E-commerce · Vận hành tuần " },
+  ];
+  assert.equal(defaultEpicChoice(epics, "e-commerce · vận hành tuần", true), "e2");
+  assert.equal(defaultEpicChoice(epics, "UGC Booking", true), NEW_EPIC);
+  assert.equal(defaultEpicChoice(epics, "UGC Booking", false), "e1");
+  assert.equal(defaultEpicChoice([], "UGC Booking", true), NEW_EPIC);
+  assert.equal(defaultEpicChoice([], "UGC Booking", false), "");
 });

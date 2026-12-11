@@ -10,8 +10,11 @@ import { staffVisibleWorkWhere, workKindWhere, type WorkKind, type WorkKindConte
 // OGS-118 — bản server của src/lib/work-kind/work-kind-model.ts: tra tài khoản agent / Admin 1 lần mỗi request (React cache) và dựng
 // điều kiện truy vấn "việc nhân viên được thấy" + "việc của Người / Agent AI" cho danh sách và số liệu.
 
-/** Khoá space "Dự án khách hàng" (Admin tạo bằng nút Tạo space) — nút "Chọn dự án khách" của cảnh báo khi tạo việc. */
-export const CUSTOMER_PROJECT_SPACE_KEY = (process.env.CUSTOMER_PROJECT_SPACE_KEY || "KH").toUpperCase().slice(0, 10);
+/**
+ * Khoá space chứa dự án khách — nút "Chọn dự án khách" của cảnh báo khi tạo việc. OGS-131: dự án khách nằm ở space "Clients" (mã CRM),
+ * không tạo space KH nữa → mặc định "CRM"; người vận hành vẫn đặt được bằng env CUSTOMER_PROJECT_SPACE_KEY.
+ */
+export const CUSTOMER_PROJECT_SPACE_KEY = (process.env.CUSTOMER_PROJECT_SPACE_KEY || "CRM").toUpperCase().slice(0, 10);
 
 /**
  * Id tài khoản AGENT (bot AI): như Users → Agent AI (AGENT_WHERE — vai SYSTEM, hoặc ADMIN bật "Toàn quyền") VÀ đã có token agent

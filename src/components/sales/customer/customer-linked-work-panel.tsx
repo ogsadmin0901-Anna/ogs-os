@@ -18,6 +18,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Avatar } from "@/components/sales/customer/customer-ui";
 import { BTN_OUTLINE, BTN_SOLID, CARD, FOCUS_RING } from "@/components/sales/customer/customer-styles";
 import { CreateCustomerTaskDialog, LinkProjectDialog, LinkTaskDialog } from "@/components/sales/customer/customer-linked-work-dialogs";
+import { ApplyTemplateButton } from "@/components/projects/apply-template-dialog";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 import { projectHref, TASK_STATUS_DOT, TASK_STATUSES, taskStatusLabel, taskStatusTone, workItemHref } from "@/components/projects/project-ui";
 import {
@@ -127,17 +128,23 @@ export function CustomerLinkedWorkPanel({
     }
   };
 
-  const actions = data.canLink ? (
+  // OGS-131: "Áp mẫu quy trình" cho mọi thành viên Clients có quyền tạo việc (kể cả nhân viên không sửa được khách) — khách chọn sẵn.
+  const actions = data.canLink || data.canApplyTemplate ? (
     <div className="flex flex-wrap gap-2">
-      <button type="button" onClick={() => setDialog("project")} className={BTN_OUTLINE}>
-        <FolderPlus size={15} aria-hidden /> {tr("ganDuAnCoSan")}
-      </button>
-      <button type="button" onClick={() => setDialog("task")} className={BTN_OUTLINE}>
-        <Link2 size={15} aria-hidden /> {tr("ganTaskCoSan")}
-      </button>
-      <button type="button" onClick={() => setDialog("create")} className={BTN_SOLID}>
-        <Plus size={15} aria-hidden /> {tr("taoTask")}
-      </button>
+      {data.canApplyTemplate && <ApplyTemplateButton customer={{ id: customerId }} className={BTN_OUTLINE} />}
+      {data.canLink && (
+        <>
+          <button type="button" onClick={() => setDialog("project")} className={BTN_OUTLINE}>
+            <FolderPlus size={15} aria-hidden /> {tr("ganDuAnCoSan")}
+          </button>
+          <button type="button" onClick={() => setDialog("task")} className={BTN_OUTLINE}>
+            <Link2 size={15} aria-hidden /> {tr("ganTaskCoSan")}
+          </button>
+          <button type="button" onClick={() => setDialog("create")} className={BTN_SOLID}>
+            <Plus size={15} aria-hidden /> {tr("taoTask")}
+          </button>
+        </>
+      )}
     </div>
   ) : null;
 

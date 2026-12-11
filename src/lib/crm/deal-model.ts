@@ -174,6 +174,16 @@ export function findSameNameProject<T extends { name: string }>(name: string, pr
   return key ? projects.find((p) => normalizeProjectName(p.name) === key) ?? null : null;
 }
 
+/**
+ * Tên gợi ý của dự án mới khi bàn giao deal (OGS-131): "[Khách] · [Dịch vụ]". Thiếu dịch vụ → chỉ tên khách; deal chưa gắn khách → tên deal.
+ */
+export function handoverProjectName(customerName: string | null | undefined, serviceName: string | null | undefined, dealTitle: string): string {
+  const customer = customerName?.trim();
+  const service = serviceName?.trim();
+  if (!customer) return dealTitle.trim();
+  return service ? `${customer} · ${service}` : customer;
+}
+
 export interface HandoverValues {
   nmvTarget: number | null;
   approvedBudget: number | null;

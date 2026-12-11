@@ -11,7 +11,7 @@ import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
 import { parseInput } from "@/lib/validations/goal";
 import { assertWorkItemAccess, getSpaceAccess, type AccessibleWorkItem, type AuthzSession } from "@/lib/authz";
-import { DISCOVERY_SPACE_TYPE } from "@/lib/intake";
+import { hasProjectsSpaceType } from "@/lib/space-types";
 import { PROJECT_TARGETS_MAX } from "@/lib/projects/types";
 import { replaceEpicTargets } from "@/lib/agent/projects";
 import { unknownProjectTargetIds } from "@/lib/projects/work-item-targets";
@@ -62,7 +62,7 @@ export async function getWorkItemProjectFields(workItemId: string): Promise<Work
   const kind = projectFieldKind(await typeNameOf(item.typeId));
   if (!kind || !item.spaceId) return DISABLED_PROJECT_FIELDS;
   const access = await getSpaceAccess(session, item.spaceId);
-  if (access.spaceType !== DISCOVERY_SPACE_TYPE) return DISABLED_PROJECT_FIELDS;
+  if (!hasProjectsSpaceType(access.spaceType)) return DISABLED_PROJECT_FIELDS;
   const [readable, projectId, canEditWork] = await Promise.all([readableProjectWhere(session), currentProjectId(item, kind), canEditItem(session, item.id)]);
   const rows = await db.spaceProject.findMany({
     where: { AND: [readable, { spaceId: item.spaceId }] },

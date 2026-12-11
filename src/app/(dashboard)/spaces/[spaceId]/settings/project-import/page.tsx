@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { isSystemAdmin } from "@/lib/permissions";
 import { isId } from "@/lib/ids";
-import { DISCOVERY_SPACE_TYPE } from "@/lib/intake";
+import { hasProjectsSpaceType } from "@/lib/space-types";
 import { ProjectImportManager } from "@/components/projects/project-import-manager";
 import { normalizePiLocale, piText } from "@/lib/import/project-import-i18n";
 import { loadCrmSpaceOptions, loadProjectBatches } from "@/lib/import/project-import-queries";
@@ -17,7 +17,7 @@ export default async function ProjectImportPage({ params }: { params: Promise<{ 
   const t = piText(locale);
   const admin = isSystemAdmin(session);
   const space = admin && isId(spaceId) ? await db.space.findUnique({ where: { id: spaceId }, select: { type: true } }) : null;
-  const ok = admin && space?.type === DISCOVERY_SPACE_TYPE;
+  const ok = admin && hasProjectsSpaceType(space?.type);
   const [batches, crmSpaces] = ok
     ? await Promise.all([loadProjectBatches(spaceId).catch(() => null), loadCrmSpaceOptions()])
     : [null, []];

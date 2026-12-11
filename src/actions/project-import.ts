@@ -6,7 +6,7 @@ import { requireAuth } from "@/lib/require-auth";
 import { ActionError, isActionError } from "@/lib/action-error";
 import { assertId } from "@/lib/authz";
 import { isSystemAdmin } from "@/lib/permissions";
-import { DISCOVERY_SPACE_TYPE } from "@/lib/intake";
+import { hasProjectsSpaceType } from "@/lib/space-types";
 import { isId } from "@/lib/ids";
 import { rollbackBatch } from "@/lib/import/engine";
 import { PrismaImportStore } from "@/lib/import/prisma-store";
@@ -18,7 +18,7 @@ import { loadProjectBatches } from "@/lib/import/project-import-queries";
 
 // Cài đặt space → Nhập dự án (OGS-112): nhập dự án từ SALES Sheet tab "Customer & Deal Reference", giữ Project_ID làm mã chính thức.
 // Quyền: CHỈ Admin hệ thống (isSystemAdmin) — kiểm ĐẦU TIÊN ở MỌI action (xem trước, nhập, hoàn tác, danh sách lô), trước khi đọc file / DB.
-// Space đích = space có mục Dự án (SCRUM). Space CRM (tra khách + dịch vụ) do Admin chọn, máy chủ kiểm lại là space CRM.
+// Space đích = space có mục Dự án (SCRUM, hoặc CRM "Clients" — OGS-131). Space CRM (tra khách + dịch vụ) do Admin chọn, máy chủ kiểm lại là space CRM.
 // Bấm Nhập: máy chủ đọc lại file, kiểm lại toàn bộ, so với kết quả xem trước, ghi trong 1 transaction. Hoàn tác: luật OGS-70.
 
 const NOT_ADMIN = "Chỉ Admin được dùng mục Nhập dự án";
@@ -28,7 +28,7 @@ async function requireAdminProjectSpace(spaceId: unknown) {
   if (!isSystemAdmin(session)) throw new ActionError(NOT_ADMIN);
   const id = assertId(spaceId, "Space");
   const space = await db.space.findUnique({ where: { id }, select: { id: true, type: true } });
-  if (!space || space.type !== DISCOVERY_SPACE_TYPE) throw new ActionError("Space này không có mục Dự án");
+  if (!space || !hasProjectsSpaceType(space.type)) throw new ActionError("Space này không có mục Dự án");
   return { session, spaceId: space.id };
 }
 

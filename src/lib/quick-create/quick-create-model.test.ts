@@ -4,7 +4,10 @@ import {
   canSubmitQuickCreate,
   initialQuickCreateSpaceId,
   initialQuickCreateTypeId,
+  QUICK_CREATE_CUSTOMER_REQUIRED,
   quickCreateCode,
+  quickCreateCodeLabel,
+  quickCreateCustomerError,
   quickCreateDescription,
   quickCreateItemHref,
   quickCreateKindOf,
@@ -109,4 +112,20 @@ test("quickCreateSprints: bỏ sprint đã kết thúc, sprint đang chạy lên
     { id: "p2", label: "Sprint 14" },
   ]);
   assert.deepEqual(quickCreateSprints([]), []);
+});
+
+test("OGS-131 quickCreateCustomerError: space CRM (Clients) chưa chọn khách → \"Chọn khách hàng\"; space thường không cần khách", () => {
+  assert.equal(QUICK_CREATE_CUSTOMER_REQUIRED, "Chọn khách hàng");
+  assert.equal(quickCreateCustomerError({ requiresCustomer: true }, ""), "Chọn khách hàng");
+  assert.equal(quickCreateCustomerError({ requiresCustomer: true }, "  "), "Chọn khách hàng");
+  assert.equal(quickCreateCustomerError({ requiresCustomer: true }, null), "Chọn khách hàng");
+  assert.equal(quickCreateCustomerError({ requiresCustomer: true }, "cus1"), null);
+  assert.equal(quickCreateCustomerError({ requiresCustomer: false }, ""), null);
+  assert.equal(quickCreateCustomerError({}, ""), null);
+  assert.equal(quickCreateCustomerError(null, ""), null);
+});
+
+test("OGS-131 quickCreateCodeLabel: \"PRJ005 · Tên\", chưa có mã → chỉ tên", () => {
+  assert.equal(quickCreateCodeLabel("PRJ005", "Adiva · TikTok Shop"), "PRJ005 · Adiva · TikTok Shop");
+  assert.equal(quickCreateCodeLabel(null, "Deal mới"), "Deal mới");
 });

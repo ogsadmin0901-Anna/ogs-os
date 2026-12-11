@@ -17,6 +17,27 @@ export interface QuickCreateSpace {
   /** Space.type (SCRUM / CRM…) — OGS-132: Task ở space CRM luôn form gọn (ẩn Sprint, Giờ công dự kiến). */
   type?: string;
   types: QuickCreateType[];
+  /**
+   * OGS-131: space CRM ("Clients" — việc làm cho khách) → form có ô Khách hàng (bắt buộc), Dự án / Deal (tuỳ chọn, lọc theo khách).
+   * Không có / false = space thường.
+   */
+  requiresCustomer?: boolean;
+}
+
+/** Câu báo khi tạo task ở space CRM mà chưa chọn khách (OGS-131 AC2) — form và server dùng chung. */
+export const QUICK_CREATE_CUSTOMER_REQUIRED = "Chọn khách hàng";
+
+/** Lỗi ô Khách hàng: space cần khách mà chưa chọn → câu báo; còn lại null. */
+export function quickCreateCustomerError(
+  space: Pick<QuickCreateSpace, "requiresCustomer"> | null | undefined,
+  customerId: string | null | undefined,
+): string | null {
+  return space?.requiresCustomer && !customerId?.trim() ? QUICK_CREATE_CUSTOMER_REQUIRED : null;
+}
+
+/** Nhãn 1 dòng ở ô Dự án / Deal: "PRJ005 · Tên"; chưa có mã → chỉ tên. */
+export function quickCreateCodeLabel(code: string | null | undefined, name: string): string {
+  return code ? `${code} · ${name}` : name;
 }
 
 const STORY_TYPE = /^(user )?story$/i;

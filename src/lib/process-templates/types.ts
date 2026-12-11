@@ -51,10 +51,19 @@ export interface TemplatePreviewStep {
 export interface TemplatePreview {
   template: { id: string; name: string; versionId: string; version: number };
   project: { id: string; name: string; code: string | null; spaceId: string; spaceName: string };
-  /** Người phụ trách dự án còn là thành viên space (PIC "Phụ trách dự án"); null = để trống. */
+  /**
+   * PIC mặc định của các bước "Phụ trách" (giao việc được trong space của dự án): OGS-131 — người phụ trách khách; khách chưa có →
+   * người đang áp mẫu; null = để trống (người áp mẫu phải chọn).
+   */
   lead: { id: string; name: string } | null;
-  /** Epic của dự án (thứ tự sortOrder) — Epic đầu là mặc định. */
-  epics: { id: string; label: string }[];
+  /** PIC mặc định lấy từ đâu: "customer" = người phụ trách khách, "applier" = người đang áp mẫu, "none" = để trống. */
+  leadSource: "customer" | "applier" | "none";
+  /** Người chọn làm PIC được (thành viên còn hoạt động của space dự án; bot AI cuối danh sách). */
+  members: { id: string; name: string }[];
+  /** Nhóm việc (Epic) của dự án (thứ tự sortOrder); `title` = tên nhóm (so với tên mẫu để chọn mặc định). */
+  epics: { id: string; label: string; title: string }[];
+  /** Tạo được nhóm việc mới theo tên mẫu (space có loại Epic, dự án chưa đủ số nhóm tối đa). */
+  canCreateEpic: boolean;
   steps: TemplatePreviewStep[];
   existingCount: number;
   /** Lý do không tạo được (thiếu quyền tạo việc / space không có loại Task); null = tạo được. */

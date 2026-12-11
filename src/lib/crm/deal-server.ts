@@ -197,7 +197,10 @@ export async function dealUpdatePatch(
 export const HANDOVER_DONE = (name: string | null) => (name ? `Deal đã bàn giao cho dự án “${name}”` : "Deal đã bàn giao cho một dự án");
 export const PROJECT_TAKEN = "Dự án này đã nhận bàn giao từ deal khác — chọn dự án khác hoặc tạo mới";
 
-export type HandoverTarget = { mode: "existing"; projectId: string } | { mode: "new"; spaceId: string; name: string };
+/** `customerId` (dự án mới — OGS-131): khách của deal → gắn dự án mới với khách (CrmCustomerProject) trong cùng giao dịch. */
+export type HandoverTarget =
+  | { mode: "existing"; projectId: string }
+  | { mode: "new"; spaceId: string; name: string; customerId?: string | null };
 
 /**
  * Ghi bàn giao trong 1 transaction (người gọi ĐÃ kiểm quyền sửa deal + xem dự án / tạo dự án ở space đích, deal đang Won):
@@ -261,6 +264,10 @@ export async function runHandover(
           },
           select: { id: true, name: true, spaceId: true },
         });
+        // OGS-131: dự án khách tạo trong Clients gắn luôn khách của deal (tab "Dự án & Việc" của hồ sơ khách thấy ngay).
+        if (target.customerId) {
+          await tx.crmCustomerProject.create({ data: { customerId: target.customerId, projectId: project.id, createdById: me } });
+        }
         // Như createProject: mỗi dự án có 1 nhóm chat riêng (EXC-1561).
         await tx.chatChannel.create({
           data: {

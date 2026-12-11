@@ -157,11 +157,14 @@ export async function createSpace(data: { name: string; key: string; description
     await db.spaceMember.updateMany({ where: { spaceId: space.id, userId: session.user.id }, data: { spaceRoleId: ownerRole.id } });
   }
 
-  // Auto-create default work item types — CRM gets Deal, Scrum gets Epic/Story/Task/Bug
+  // Auto-create default work item types — CRM gets Deal (+ Epic / Task: dự án khách + task của staff — OGS-131),
+  // Scrum gets Epic/Story/Task/Bug
   if (type === "CRM") {
     await db.workItemType.createMany({
       data: [
         { name: "Deal", icon: "💰", color: "#22c55e", sortOrder: 0, spaceId: space.id },
+        { ...EPIC_TYPE_DEFAULTS, sortOrder: 1, spaceId: space.id },
+        { name: "Task", icon: "☑", color: "#3b82f6", sortOrder: 2, spaceId: space.id },
       ],
     });
     // Auto-create default pipeline stages

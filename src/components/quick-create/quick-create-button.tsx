@@ -8,7 +8,7 @@
 // chọn sprint → vào Backlog (src/actions/quick-create.ts → createWorkItem). Tạo xong: toast "Đã tạo <mã>" + "Mở việc" mở popup sửa
 // việc ngay tại trang đang đứng (không chuyển trang).
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { Building2, ChevronDown, Handshake, ListTodo, LoaderCircle, Plus, X } from "lucide-react";
@@ -34,6 +34,7 @@ import {
   canSubmitQuickCreate,
   initialQuickCreateSpaceId,
   initialQuickCreateTypeId,
+  quickCreateCustomerError,
   quickCreateDescription,
   spaceIdFromPath,
   type QuickCreateSpace,
@@ -57,6 +58,12 @@ import {
   type QuickCreateExtra,
 } from "@/components/quick-create/quick-create-extra-fields";
 import { DevSpaceStaffWarning } from "@/components/work-kind/dev-space-staff-warning";
+import {
+  EMPTY_QUICK_CREATE_CUSTOMER,
+  QuickCreateCustomerFields,
+  quickCreateCustomerBlocked,
+  type QuickCreateCustomerValue,
+} from "@/components/quick-create/quick-create-customer-fields";
 import { useTranslations } from "next-intl";
 import { compactAssignee, compactFormActive, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
 import type { Translate } from "@/i18n/translate";
@@ -291,10 +298,20 @@ export function QuickCreateDialog({
   const [projectId, setProjectId] = useState(project?.id ?? NO_PROJECT);
   const [epicsState, setEpicsState] = useState<EpicsState | null>(null);
   const [epicId, setEpicId] = useState("");
-  const inProject = !!project && projectId === project.id;
+  // OGS-131: space CRM (Clients) — khách (bắt buộc) + dự án / nhóm việc / deal của khách.
+  const [customerValue, setCustomerValue] = useState<QuickCreateCustomerValue>(EMPTY_QUICK_CREATE_CUSTOMER);
+  const [customerError, setCustomerError] = useState<string | null>(null);
+  const onCustomerChange = useCallback((next: SetStateAction<QuickCreateCustomerValue>) => {
+    setCustomerValue(next);
+    setCustomerError(null);
+  }, []);
 
   const spaces = useMemo(() => (spacesState.status === "ready" ? spacesState.spaces : []), [spacesState]);
   const space = spaces.find((s) => s.id === spaceId) ?? null;
+  const crmSpace = !!space?.requiresCustomer;
+  // Dự án điền sẵn (trang dự án) chỉ dùng ở space thường; dự án ở space CRM chọn theo khách ở ô riêng (QuickCreateCustomerFields).
+  const projectInCrm = !!project && !!spaces.find((s) => s.id === project.spaceId)?.requiresCustomer;
+  const inProject = !!project && !projectInCrm && projectId === project.id;
 
   useEffect(() => {
     let alive = true;
@@ -372,6 +389,9 @@ export function QuickCreateDialog({
     setSprintId("");
     // Người phối hợp / duyệt / nhắc thuộc space cũ → bỏ chọn.
     setExtra((x) => ({ ...x, collaboratorIds: [], reviewerId: "", remindUserIds: [] }));
+    // Khách / dự án / deal thuộc space CRM cũ → bỏ chọn.
+    setCustomerValue(EMPTY_QUICK_CREATE_CUSTOMER);
+    setCustomerError(null);
     setError(null);
   };
 
@@ -396,12 +416,21 @@ export function QuickCreateDialog({
     [options?.sprints, tr],
   );
   const pendingPlaceholder = (ready: string) => (!spaceId ? tr("chonSpaceTruoc") : options?.status === "loading" ? tr("dangTai") : ready);
-  const canSubmit = canSubmitQuickCreate({ spaceId, typeId, title, saving }) && (!inProject || !!epicId) && !quickCreateExtraBlocked(extra);
+  // Thiếu khách (space CRM) KHÔNG khoá nút: bấm Tạo → báo "Chọn khách hàng" ngay dưới ô (OGS-131 AC2).
+  const canSubmit =
+    canSubmitQuickCreate({ spaceId, typeId, title, saving }) &&
+    (!inProject || !!epicId) &&
+    !(crmSpace && quickCreateCustomerBlocked(customerValue)) &&
+    !quickCreateExtraBlocked(extra);
   const epicList = epicsState?.status === "ready" ? epicsState.epics : [];
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
+    if (quickCreateCustomerError(space, customerValue.customerId)) {
+      setCustomerError(tr("chonKhachHang"));
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -413,8 +442,10 @@ export function QuickCreateDialog({
         assigneeId: assigneeId || undefined,
         sprintId: (!compact && sprintId) || undefined,
         startDate: startDate || undefined,
-        projectId: inProject ? project?.id : undefined,
-        epicId: inProject ? epicId : undefined,
+        projectId: inProject ? project?.id : crmSpace ? customerValue.projectId || undefined : undefined,
+        epicId: inProject ? epicId : crmSpace && customerValue.projectId ? customerValue.epicId : undefined,
+        customerId: crmSpace ? customerValue.customerId : undefined,
+        dealId: crmSpace ? customerValue.dealId || undefined : undefined,
         status: extra.status,
         priority: extra.priority,
         deadline: extra.deadline || undefined,
@@ -477,7 +508,7 @@ export function QuickCreateDialog({
           <p className="px-5 py-8 text-[13px] text-slate-600">{EMPTY_SPACES(tr)}</p>
         ) : (
           <form id={`${titleId}-form`} onSubmit={submit} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-            {project && (
+            {project && !projectInCrm && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="min-w-0">
                   <span id={projectLabelId} className={LABEL}>
@@ -558,6 +589,17 @@ export function QuickCreateDialog({
                 </div>
               </div>
             </div>
+
+            {crmSpace && (
+              <QuickCreateCustomerFields
+                key={spaceId}
+                spaceId={spaceId}
+                value={customerValue}
+                onChange={onCustomerChange}
+                disabled={saving}
+                customerError={customerError}
+              />
+            )}
 
             <div>
               <label htmlFor={nameId} className={LABEL}>

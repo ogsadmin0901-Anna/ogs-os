@@ -17,6 +17,7 @@ import {
   sortDealStages,
   stagePhaseError,
   statusOfPhase,
+  handoverProjectName,
 } from "@/lib/crm/deal-model";
 import { dealOutcome } from "@/lib/crm/deal-outcome";
 
@@ -144,4 +145,10 @@ test("OGS-84: kanban deal 7 cột theo đặc tả 10.3, Pending → Open, Cance
     ["Pitching", "Dealing contract", "Sign off", "Active", "inactive /closed", "Pending", "Cancel", "Stage riêng"],
   );
   assert.equal(db[2].name, "Pending");
+});
+
+test("OGS-131 handoverProjectName: \"[Khách] · [Dịch vụ]\"; thiếu dịch vụ → tên khách; deal chưa có khách → tên deal", () => {
+  assert.equal(handoverProjectName("Adiva", "TikTok Shop Operation", "Deal Adiva Q1"), "Adiva · TikTok Shop Operation");
+  assert.equal(handoverProjectName(" Adiva ", null, "Deal Adiva Q1"), "Adiva");
+  assert.equal(handoverProjectName(null, "TikTok Shop Operation", " Deal Adiva Q1 "), "Deal Adiva Q1");
 });

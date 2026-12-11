@@ -9,7 +9,7 @@ import { ActionError } from "@/lib/action-error";
 import { parseInput } from "@/lib/validations/goal";
 import { can } from "@/lib/rbac/can";
 import { getSpaceAccess, isSystemAdmin } from "@/lib/authz";
-import { DISCOVERY_SPACE_TYPE } from "@/lib/intake";
+import { PROJECT_SPACE_TYPES } from "@/lib/space-types";
 import { canEditProjectRow, canViewProjectId, loadProjectAccess, readableProjectWhere } from "@/lib/projects/project-access";
 import { groupProjectsBySpace, type ProjectPickerGroup } from "@/lib/projects/project-picker-model";
 import {
@@ -267,7 +267,7 @@ export async function listChannelProjectOptions(channelId: string): Promise<Proj
   await loadManagedChannel(session, id);
   const rows = await db.spaceProject.findMany({
     // Chỉ dự án người gọi xem được (EXC-1788 — dự án Riêng tư không có tên thì không hiện).
-    where: { AND: [await readableProjectWhere(session), { space: { type: DISCOVERY_SPACE_TYPE }, chatChannel: { is: null } }] },
+    where: { AND: [await readableProjectWhere(session), { space: { type: { in: [...PROJECT_SPACE_TYPES] } }, chatChannel: { is: null } }] },
     select: {
       id: true,
       name: true,

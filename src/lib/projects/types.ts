@@ -247,6 +247,8 @@ export interface ProjectListData {
   projects: ProjectSummary[];
   /** Tạo dự án ("issue.create" trong space). */
   canCreate: boolean;
+  /** Nút "Áp mẫu quy trình" (OGS-131): chỉ space CRM (Clients) + quyền tạo việc. */
+  canApplyTemplate?: boolean;
   /** Thành viên space (bỏ tài khoản hệ thống; bot AI đánh dấu isAgent, xếp cuối) — ô PIC chỉ lấy người (isAgent false). */
   members: ProjectPerson[];
   /** Người giao được ở ô Người làm trên dòng việc — như Timeline: members + ADMIN đang xem mà không là thành viên. */

@@ -5,7 +5,7 @@ import { getActiveRouteSession } from "@/lib/require-auth";
 import { isSystemAdmin } from "@/lib/permissions";
 import { isId } from "@/lib/ids";
 import { db } from "@/lib/db";
-import { DISCOVERY_SPACE_TYPE } from "@/lib/intake";
+import { hasProjectsSpaceType } from "@/lib/space-types";
 import { normalizePiLocale } from "@/lib/import/project-import-i18n";
 import { loadProjectBatchReport } from "@/lib/import/project-import-queries";
 import { projectReconcileSheets, projectReportFileName } from "@/lib/import/project-import-view";
@@ -27,7 +27,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ spa
   const { spaceId, code } = await params;
   if (!isId(spaceId)) return plain("Not found", 404);
   const space = await db.space.findUnique({ where: { id: spaceId }, select: { type: true } });
-  if (space?.type !== DISCOVERY_SPACE_TYPE) return plain("Not found", 404);
+  if (!hasProjectsSpaceType(space?.type)) return plain("Not found", 404);
   const report = await loadProjectBatchReport(spaceId, decodeURIComponent(code));
   if (!report) return plain("Not found", 404);
 

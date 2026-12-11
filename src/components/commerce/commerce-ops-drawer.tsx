@@ -104,7 +104,8 @@ export function CommerceOpsDrawer({ row, canManage, onClose }: { row: OpsRecordR
   }
 
   const details = row.details as unknown as Record<string, unknown>;
-  const canApply = !!row.customer && !!row.project;
+  // OGS-131: chỉ cần khách — dự án chọn trong hộp (chỉ dự án của khách trong Clients; dự án của hồ sơ ở space khác không dùng được).
+  const canApply = !!row.customer;
 
   return (
     <>
@@ -217,14 +218,13 @@ export function CommerceOpsDrawer({ row, canManage, onClose }: { row: OpsRecordR
         document.body,
       )}
       {child === "edit" && <CommerceOpsFormDialog tab={tab} initial={row} onClose={() => setChild(null)} />}
-      {child === "apply" && row.customer && row.project && (
+      {child === "apply" && row.customer && (
         <ApplyTemplateDialog
-          currentSpaceId={row.project.spaceId}
           onClose={() => setChild(null)}
           preset={{
             templateName,
             customer: { id: row.customer.id, label: label(row.customer.code, row.customer.name) },
-            projectId: row.project.id,
+            projectId: row.project?.id ?? null,
             commerceRecordId: row.id,
           }}
         />

@@ -39,6 +39,8 @@ const NAV_BY_TYPE = (t: Translate): Record<string, { href: string; label: string
     { href: "/customer-fields", label: t("customerFields") },
     // OGS-92: nhập khách từ SALES Sheet — chỉ Admin (máy chủ kiểm lại ở trang + mọi action).
     { href: "/customer-import", label: t("nhapKhach"), adminOnly: true },
+    // OGS-131: dự án khách nằm ở Clients → Nhập dự án (OGS-112) dùng được ở space CRM.
+    { href: "/project-import", label: t("nhapDuAn"), adminOnly: true },
     { href: "/enterprise", label: t("enterprise") },
   ],
 });

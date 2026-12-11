@@ -17,7 +17,23 @@ import {
   listTemplateProjects,
   previewTemplateApplication,
 } from "@/actions/process-templates";
-import { ALL_CATEGORIES, appliedNotice, canSubmitApply, customerOptionLabel, customerProjectsHref, defaultEpicId, filterTemplatesByCategory, formatYmd, groupSteps, pendingStepIds, stepDueDate } from "@/lib/process-templates/apply-model";
+import {
+  ALL_CATEGORIES,
+  NEW_EPIC,
+  appliedNotice,
+  applyBulkPic,
+  canSubmitApply,
+  customerOptionLabel,
+  customerProjectsHref,
+  defaultEpicChoice,
+  filterTemplatesByCategory,
+  formatYmd,
+  groupSteps,
+  initialAssignees,
+  pendingStepIds,
+  stepDueDate,
+  stepsMissingPic,
+} from "@/lib/process-templates/apply-model";
 import type {
   ApplyTemplateResult,
   TemplateCatalog,
@@ -30,11 +46,11 @@ import { FIELD_LABEL, SelectField } from "./project-fields";
 import { FOCUS, INPUT, projectHref, SECONDARY_BUTTON, SUBMIT_BUTTON } from "./project-ui";
 import { useTranslations } from "next-intl";
 
-// Hộp "Áp mẫu quy trình" (OGS-67) ở trang danh sách Dự án: B1 chọn mẫu (lọc Service Category) → B2 chọn khách rồi dự án → B3 xem trước
-// (Epic, Ngày bắt đầu, bỏ tích việc) → "Tạo n việc". Hủy ở bước nào cũng chỉ đóng hộp, không ghi gì. Lỗi server hiện ngay trong hộp và giữ
-// nguyên lựa chọn. Luật (hạn, PIC, nút, dòng báo trùng): src/lib/process-templates/apply-model.ts.
+// Hộp "Áp mẫu quy trình" (OGS-67): B1 chọn mẫu (lọc Service Category) → B2 chọn khách (bắt buộc) rồi dự án của khách trong Clients →
+// B3 xem trước (nhóm việc có sẵn / tạo mới theo tên mẫu, Ngày bắt đầu, PIC từng việc + đổi hàng loạt, bỏ tích việc) → "Tạo n việc".
+// OGS-131: không bao giờ hiện dự án / space OGS AI OS; PIC mặc định người phụ trách khách → người đang áp mẫu. Hủy ở bước nào cũng chỉ
+// đóng hộp, không ghi gì. Lỗi server hiện ngay trong hộp và giữ nguyên lựa chọn. Luật: src/lib/process-templates/apply-model.ts.
 
-const NO_CUSTOMER = "__none__";
 const STEP_TITLES = ["stepPickTemplate", "stepCustomerProject", "stepPreview"] as const;
 type Step = 1 | 2 | 3;
 
@@ -139,38 +155,32 @@ function TemplateStep({
   );
 }
 
-function projectOptions(projects: readonly TemplateProjectOption[], currentSpaceId: string): CustomSelectOption[] {
-  // Dự án của space đang xem đứng đầu, rồi theo tên space (nhóm liền nhau cho CustomSelect).
-  const sorted = [...projects].sort((a, b) => {
-    const ca = a.spaceId === currentSpaceId ? 0 : 1;
-    const cb = b.spaceId === currentSpaceId ? 0 : 1;
-    return ca - cb || a.spaceName.localeCompare(b.spaceName, "vi") || a.name.localeCompare(b.name, "vi");
-  });
-  return sorted.map((p) => ({ value: p.id, label: p.code ? `${p.code} · ${p.name}` : p.name, group: p.spaceName }));
+function projectOptions(projects: readonly TemplateProjectOption[]): CustomSelectOption[] {
+  // Chỉ dự án khách trong Clients (OGS-131) — xếp theo mã PRJ rồi tên.
+  const sorted = [...projects].sort((a, b) => (a.code ?? "~").localeCompare(b.code ?? "~", "vi") || a.name.localeCompare(b.name, "vi"));
+  return sorted.map((p) => ({ value: p.id, label: p.code ? `${p.code} · ${p.name}` : p.name }));
 }
 
 function TargetStep({
   customers,
   customerId,
   onCustomer,
+  customerLocked,
   projects,
   projectId,
   onProject,
-  currentSpaceId,
 }: {
   customers: readonly TemplateCustomerOption[];
   customerId: string;
   onCustomer: (v: string) => void;
+  /** Mở từ hồ sơ khách / hồ sơ Commerce: khách chọn sẵn, không đổi. */
+  customerLocked: boolean;
   projects: readonly TemplateProjectOption[] | null;
   projectId: string;
   onProject: (v: string) => void;
-  currentSpaceId: string;
 }) {
   const tr = useTranslations("components.projects.applyTemplateDialog");
-  const customerOptions: CustomSelectOption[] = [
-    { value: NO_CUSTOMER, label: tr("khongChonKhach") },
-    ...customers.map((c) => ({ value: c.id, label: customerOptionLabel(c) })),
-  ];
+  const customerOptions: CustomSelectOption[] = customers.map((c) => ({ value: c.id, label: customerOptionLabel(c) }));
   const customer = customers.find((c) => c.id === customerId) ?? null;
   return (
     <div className="space-y-4">
@@ -181,18 +191,22 @@ function TargetStep({
             value={customerId}
             onChange={onCustomer}
             options={customerOptions}
+            placeholder={tr("chonKhachHang")}
             alwaysSearchable
+            disabled={customerLocked}
             emptyText={tr("khongTimThayKhach")}
           />
         )}
       </SelectField>
       <SelectField label={tr("duAn")}>
         {(id) =>
-          projects === null ? (
+          !customerId ? (
+            <p data-apply-template-pick-customer className={MUTED}>{tr("chonKhachTruoc")}</p>
+          ) : projects === null ? (
             <p className={MUTED}>{tr("dangTaiDuAn")}</p>
           ) : projects.length === 0 ? (
             <div data-apply-template-no-project className={cn(MUTED, "rounded-lg border border-dashed border-slate-200 px-3 py-3 text-center")}>
-              <p>{customer ? tr("khachChuaCoDuAnXem") : tr("chuaCoDuAnXem")}</p>
+              <p>{tr("khachChuaCoDuAnXem")}</p>
               {/* Khách chưa có dự án (OGS-114): sang hồ sơ khách, tab Dự án & Việc để gắn / tạo dự án rồi quay lại áp mẫu. */}
               {customer && (
                 <Link
@@ -209,8 +223,9 @@ function TargetStep({
               aria-labelledby={id}
               value={projectId}
               onChange={onProject}
-              options={projectOptions(projects, currentSpaceId)}
+              options={projectOptions(projects)}
               placeholder={tr("chonDuAn")}
+              alwaysSearchable
               emptyText={tr("khongTimThayDuAn")}
             />
           )
@@ -222,23 +237,29 @@ function TargetStep({
 
 function StepRow({
   step,
+  pic,
+  onPic,
+  picOptions,
   startDate,
   checked,
   onToggle,
   disabled,
 }: {
   step: TemplatePreviewStep;
+  /** PIC đang chọn cho dòng ("" = Chưa giao). */
+  pic: string;
+  onPic: (v: string) => void;
+  picOptions: CustomSelectOption[];
   startDate: string;
   checked: boolean;
   onToggle: () => void;
   disabled: boolean;
 }) {
-  const tlLibText = useTranslations("common.libText");
   const tr = useTranslations("components.projects.applyTemplateDialog");
   const exists = step.existing !== null;
   const due = startDate ? formatYmd(stepDueDate(startDate, step.offsetDays)) : "—";
   return (
-    <li data-apply-template-step={step.stepKey} className={cn("flex items-start gap-3 px-3 py-2", exists && "bg-slate-50")}>
+    <li data-apply-template-step={step.stepKey} className={cn("flex flex-wrap items-start gap-x-3 gap-y-2 px-3 py-2 sm:flex-nowrap", exists && "bg-slate-50")}>
       <input
         type="checkbox"
         aria-label={step.title}
@@ -249,18 +270,28 @@ function StepRow({
       />
       <div className="min-w-0 flex-1">
         <p className={cn("text-[13px] font-medium", exists ? "text-slate-500" : "text-slate-900")}>{step.title}</p>
-        <p className="mt-0.5 text-[12px] text-slate-600">
-          <span className="tabular-nums">
-            {tr("han", { due })} <span className="text-slate-500">{tr("ngay", { offsetDays: step.offsetDays })}</span>
-          </span>
-          <span aria-hidden> · </span>
-          <span>PIC: {step.assignee?.name ?? <span className="text-slate-500">{tlLibText("PIC_EMPTY_LABEL")}</span>}</span>
+        <p className="mt-0.5 text-[12px] tabular-nums text-slate-600">
+          {tr("han", { due })} <span className="text-slate-500">{tr("ngay", { offsetDays: step.offsetDays })}</span>
         </p>
       </div>
-      {step.existing && (
+      {step.existing ? (
         <span data-apply-template-existing className="shrink-0 rounded-md bg-emerald-50 px-2 py-0.5 text-[12px] font-medium text-emerald-700">
           {tr("daCo", { code: step.existing.code })}
         </span>
+      ) : (
+        // PIC sửa được từng dòng (góp ý 11/12) — cả trên điện thoại (xuống dòng dưới tiêu đề).
+        <div data-apply-template-step-pic className="w-full pl-7 sm:w-48 sm:shrink-0 sm:pl-0">
+          <CustomSelect
+            aria-label={tr("picCuaViec", { title: step.title })}
+            size="sm"
+            value={pic}
+            onChange={onPic}
+            options={picOptions}
+            alwaysSearchable
+            emptyText={tr("khongCoAiKhop")}
+            disabled={disabled || !checked}
+          />
+        </div>
       )}
     </li>
   );
@@ -271,29 +302,53 @@ function PreviewStep({
   customerLabel,
   epicId,
   onEpic,
+  assignees,
+  onAssignee,
+  bulkPic,
+  onBulkPic,
+  missingPicCount,
   startDate,
   onStartDate,
   selected,
+  selectedCount,
   onToggle,
   disabled,
 }: {
   preview: TemplatePreview;
-  /** Khách sẽ gắn vào việc (áp từ hồ sơ Commerce — OGS-80); không truyền → không hiện dòng Khách. */
-  customerLabel?: string | null;
+  /** Khách sẽ gắn vào việc. */
+  customerLabel: string | null;
   epicId: string;
   onEpic: (v: string) => void;
+  /** PIC từng việc (stepId → userId, "" = Chưa giao) — mặc định người phụ trách khách / người áp mẫu (OGS-131), sửa được từng dòng. */
+  assignees: Readonly<Record<string, string>>;
+  onAssignee: (stepId: string, picId: string) => void;
+  /** Đổi PIC hàng loạt cho các việc đang tích. */
+  bulkPic: string;
+  onBulkPic: (v: string) => void;
+  /** Số việc đang tích cần PIC mà chưa có → nút tạo khoá. */
+  missingPicCount: number;
   startDate: string;
   onStartDate: (v: string) => void;
   selected: ReadonlySet<string>;
+  selectedCount: number;
   onToggle: (id: string) => void;
   disabled: boolean;
 }) {
   const tr = useTranslations("components.projects.applyTemplateDialog");
   const startId = useId();
+  const tlLibText = useTranslations("common.libText");
+  const bulkLabelId = useId();
   const notice = appliedNotice(preview.template.name, preview.template.version, preview.existingCount, preview.steps.length) === null
     ? null
     : tr("daApMau", { name: preview.template.name, version: preview.template.version, existing: preview.existingCount, total: preview.steps.length });
   const groups = groupSteps(preview.steps);
+  const people = preview.lead && !preview.members.some((m) => m.id === preview.lead?.id) ? [preview.lead, ...preview.members] : preview.members;
+  const personOptions: CustomSelectOption[] = people.map((m) => ({ value: m.id, label: m.name }));
+  const rowOptions: CustomSelectOption[] = [{ value: "", label: tlLibText("PIC_EMPTY_LABEL") }, ...personOptions];
+  const epicOptions: CustomSelectOption[] = [
+    ...preview.epics.map((e) => ({ value: e.id, label: e.label })),
+    ...(preview.canCreateEpic ? [{ value: NEW_EPIC, label: tr("taoNhomViecMoi", { name: preview.template.name }) }] : []),
+  ];
   return (
     <div className="space-y-4">
       <div className="text-[13px] text-slate-700">
@@ -324,18 +379,12 @@ function PreviewStep({
       <div className="grid gap-4 sm:grid-cols-2">
         <SelectField label={tr("nhomViecEpic")}>
           {(id) =>
-            preview.epics.length === 0 ? (
+            epicOptions.length === 0 ? (
               <p data-apply-template-no-epic role="alert" className={ALERT_ERROR}>
                 {tr("duAnChuaCoEpic")}
               </p>
             ) : (
-              <CustomSelect
-                aria-labelledby={id}
-                value={epicId}
-                onChange={onEpic}
-                options={preview.epics.map((e) => ({ value: e.id, label: e.label }))}
-                disabled={disabled}
-              />
+              <CustomSelect aria-labelledby={id} value={epicId} onChange={onEpic} options={epicOptions} disabled={disabled} />
             )
           }
         </SelectField>
@@ -354,13 +403,52 @@ function PreviewStep({
           />
         </div>
       </div>
+      <div className="min-w-0 space-y-1.5" data-apply-template-pic data-lead-source={preview.leadSource}>
+        <span id={bulkLabelId} className={FIELD_LABEL}>
+          {tr("doiPicHangLoat")}
+        </span>
+        <div data-apply-template-bulk-pic>
+          <CustomSelect
+            aria-labelledby={bulkLabelId}
+            value={bulkPic}
+            onChange={onBulkPic}
+            options={personOptions}
+            placeholder={tr("chonPicChoViecDaTich", { count: selectedCount })}
+            alwaysSearchable
+            emptyText={tr("khongCoAiKhop")}
+            disabled={disabled || selectedCount === 0}
+          />
+        </div>
+        <p className="text-[12px] text-slate-600">
+          {preview.leadSource === "customer" && preview.lead
+            ? tr("picMacDinhKhach", { name: preview.lead.name })
+            : preview.leadSource === "applier" && preview.lead
+              ? tr("picMacDinhBan", { name: preview.lead.name })
+              : tr("khachChuaCoNguoiPhuTrach")}
+        </p>
+        {missingPicCount > 0 && (
+          <p role="alert" data-apply-template-pic-required className="text-[12px] font-medium text-amber-800">
+            {tr("conViecChuaCoPic", { count: missingPicCount })}
+          </p>
+        )}
+      </div>
       <div className="space-y-3">
         {groups.map((g) => (
           <section key={g.name} aria-label={g.name}>
             <h3 className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-slate-500">{g.name}</h3>
             <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
               {g.steps.map((s) => (
-                <StepRow key={s.id} step={s} startDate={startDate} checked={selected.has(s.id)} onToggle={() => onToggle(s.id)} disabled={disabled} />
+                <StepRow
+                  key={s.id}
+                  step={s}
+                  pic={assignees[s.id] ?? ""}
+                  onPic={(v) => onAssignee(s.id, v)}
+                  picOptions={rowOptions}
+                  startDate={startDate}
+                  checked={selected.has(s.id)}
+                  onToggle={() => onToggle(s.id)}
+                  disabled={disabled}
+                />
               ))}
             </ul>
           </section>
@@ -371,42 +459,50 @@ function PreviewStep({
 }
 
 /**
- * Mở hộp đã chọn sẵn mẫu + khách + dự án (nút "Áp checklist" ở hồ sơ Commerce — OGS-80): vào thẳng bước Xem trước, không quay lại
- * bước chọn được. Dự án chưa có Epic → nút tạo khoá như luật OGS-67.
+ * Mở hộp đã chọn sẵn mẫu + khách (+ dự án) — nút "Áp checklist" ở hồ sơ Commerce (OGS-80 / OGS-82). Dự án của hồ sơ là dự án khách
+ * trong Clients → vào thẳng bước Xem trước; không phải (vd dự án OGS AI OS, hồ sơ chưa có dự án) → bước Khách & dự án để chọn dự án
+ * của khách (OGS-131). Không quay lại bước chọn mẫu được.
  */
 export interface ApplyTemplatePreset {
   /** Tên mẫu trong thư viện (áp phiên bản mới nhất). */
   templateName: string;
   customer: { id: string; label: string } | null;
-  projectId: string;
+  projectId?: string | null;
   /** Hồ sơ Commerce gốc — server cho áp khi khách chưa gắn dự án nếu hồ sơ khớp đúng khách + dự án. */
   commerceRecordId?: string;
 }
 
 export function ApplyTemplateDialog({
-  currentSpaceId,
   onClose,
   preset,
+  customer: fixedCustomer,
 }: {
-  currentSpaceId: string;
+  /** Không còn dùng để xếp dự án (chỉ dự án Clients) — giữ để nơi gọi cũ không phải đổi. */
+  currentSpaceId?: string;
   onClose: () => void;
   preset?: ApplyTemplatePreset;
+  /** Mở từ hồ sơ khách (tab Dự án & Việc — OGS-131): khách chọn sẵn, không đổi; vẫn chọn mẫu + dự án. */
+  customer?: { id: string };
 }) {
   const tr = useTranslations("components.projects.applyTemplateDialog");
   const router = useRouter();
-  // Mở sẵn từ hồ sơ: vào thẳng bước Xem trước ("Đang tải…" tới khi có xem trước), không hiện bước chọn mẫu.
+  const lockedCustomerId = preset?.customer?.id ?? fixedCustomer?.id ?? null;
+  // Mở sẵn từ hồ sơ: "Đang tải…" tới khi biết vào bước nào (Xem trước / chọn dự án), không hiện bước chọn mẫu.
   const [step, setStep] = useState<Step>(preset ? 3 : 1);
   const [catalog, setCatalog] = useState<TemplateCatalog | null>(null);
   const [customers, setCustomers] = useState<TemplateCustomerOption[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState(ALL_CATEGORIES);
   const [versionId, setVersionId] = useState("");
-  const [customerId, setCustomerId] = useState(preset?.customer?.id ?? NO_CUSTOMER);
+  const [customerId, setCustomerId] = useState(lockedCustomerId ?? "");
   const [projects, setProjects] = useState<TemplateProjectOption[] | null>(null);
-  const [projectId, setProjectId] = useState(preset?.projectId ?? "");
+  const [projectId, setProjectId] = useState("");
+  const [targetNotice, setTargetNotice] = useState<string | null>(null);
   const [preview, setPreview] = useState<TemplatePreview | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [epicId, setEpicId] = useState("");
+  const [assignees, setAssignees] = useState<Record<string, string>>({});
+  const [bulkPic, setBulkPic] = useState("");
   const [startDate, setStartDate] = useState(() => vnToday());
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
@@ -415,21 +511,32 @@ export function ApplyTemplateDialog({
   /** Số lần đổi khách — để bỏ danh sách dự án về muộn của lần chọn cũ. */
   const projectsRequest = useRef(0);
 
-  /** Tải xem trước; `keep` = tải lại sau lỗi (giữ Epic / việc đã tích nếu còn hợp lệ). */
-  const loadPreview = async (keep: boolean, ids: { versionId: string; projectId: string } = { versionId, projectId }) => {
+  /** Tải xem trước; `keep` = tải lại sau lỗi (giữ nhóm việc / PIC / việc đã tích nếu còn hợp lệ). */
+  const loadPreview = async (
+    keep: boolean,
+    ids: { versionId: string; projectId: string; customerId: string } = { versionId, projectId, customerId },
+  ) => {
     setLoadingPreview(true);
     setError(null);
     try {
-      const data = await previewTemplateApplication(ids.versionId, ids.projectId);
+      const data = await previewTemplateApplication(ids.versionId, ids.projectId, ids.customerId || null);
       const open = pendingStepIds(data.steps, data.steps.filter((s) => s.existing).map((s) => s.id));
+      const epicValues = new Set([...data.epics.map((e) => e.id), ...(data.canCreateEpic ? [NEW_EPIC] : [])]);
+      const people = new Set(data.members.map((m) => m.id).concat(data.lead ? [data.lead.id] : []));
+      const fresh = initialAssignees(data.steps, data.lead?.id);
       setPreview(data);
-      setEpicId((prev) => (keep && data.epics.some((e) => e.id === prev) ? prev : defaultEpicId(data.epics)));
+      setEpicId((prev) => (keep && epicValues.has(prev) ? prev : defaultEpicChoice(data.epics, data.template.name, data.canCreateEpic)));
+      // PIC từng dòng: mặc định người phụ trách khách → người áp mẫu; tải lại sau lỗi thì giữ người đã chọn (còn là thành viên).
+      setAssignees((prev) =>
+        keep ? Object.fromEntries(Object.entries(fresh).map(([id, v]) => [id, id in prev && (prev[id] === "" || people.has(prev[id])) ? prev[id] : v])) : fresh,
+      );
+      if (!keep) setBulkPic("");
       setSelected((prev) => new Set(keep ? open.filter((id) => prev.has(id)) : open));
       setStep(3);
     } catch (err) {
       const message = actionErrorMessage(err, tr("khongTaiDuocXemTruoc"));
       // Mở sẵn từ hồ sơ: chưa có màn chọn nào để quay lại → báo lỗi tải ở thân hộp.
-      if (preset && !keep) setLoadError(message);
+      if (preset && !keep && step !== 2) setLoadError(message);
       else setError(message);
     } finally {
       setLoadingPreview(false);
@@ -438,32 +545,29 @@ export function ApplyTemplateDialog({
 
   useEffect(() => {
     let alive = true;
-    if (preset) {
-      listProcessTemplates()
-        .then((cat) => {
-          if (!alive) return;
-          setCatalog(cat);
-          const template = cat.templates.find((t) => t.name === preset.templateName);
-          if (!template) {
-            setLoadError(tr("chuaCoMauTrongThuVien", { name: preset.templateName }));
-            return;
-          }
-          setVersionId(template.versionId);
-          void loadPreview(false, { versionId: template.versionId, projectId: preset.projectId });
-        })
-        .catch((err: unknown) => {
-          if (alive) setLoadError(actionErrorMessage(err, tr("khongTaiDuocDanhSach")));
-        });
-      return () => {
-        alive = false;
-      };
-    }
-    Promise.all([listProcessTemplates(), listTemplateCustomers(), listTemplateProjects(null)])
+    Promise.all([listProcessTemplates(), listTemplateCustomers(), lockedCustomerId ? listTemplateProjects(lockedCustomerId) : Promise.resolve(null)])
       .then(([cat, cus, prj]) => {
         if (!alive) return;
         setCatalog(cat);
         setCustomers(cus);
-        if (projectsRequest.current === 0) setProjects(prj);
+        if (prj && projectsRequest.current === 0) setProjects(prj);
+        if (!preset) return;
+        const template = cat.templates.find((t) => t.name === preset.templateName);
+        if (!template) {
+          setLoadError(tr("chuaCoMauTrongThuVien", { name: preset.templateName }));
+          return;
+        }
+        setVersionId(template.versionId);
+        const presetProject = preset.projectId && prj?.some((p) => p.id === preset.projectId) ? preset.projectId : null;
+        if (preset.customer && presetProject) {
+          setProjectId(presetProject);
+          void loadPreview(false, { versionId: template.versionId, projectId: presetProject, customerId: preset.customer.id });
+          return;
+        }
+        // Dự án của hồ sơ không phải dự án khách trong Clients (vd OGS AI OS) / chưa có → chọn dự án của khách.
+        if (preset.projectId) setTargetNotice(tr("duAnHoSoKhongThuocClients"));
+        if (prj?.length === 1) setProjectId(prj[0].id);
+        setStep(2);
       })
       .catch((err: unknown) => {
         if (alive) setLoadError(actionErrorMessage(err, tr("khongTaiDuocDanhSach")));
@@ -471,13 +575,14 @@ export function ApplyTemplateDialog({
     return () => {
       alive = false;
     };
-    // Chỉ chạy 1 lần khi mở hộp (preset cố định trong suốt lần mở).
+    // Chỉ chạy 1 lần khi mở hộp (preset / khách cố định trong suốt lần mở).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const shownTemplates = useMemo(() => (catalog ? filterTemplatesByCategory(catalog.templates, categoryId) : []), [catalog, categoryId]);
   const pending = useMemo(() => (preview ? pendingStepIds(preview.steps, preview.steps.filter((s) => s.existing).map((s) => s.id)) : []), [preview]);
-  const selectedCount = pending.filter((id) => selected.has(id)).length;
+  const selectedIds = pending.filter((id) => selected.has(id));
+  const selectedCount = selectedIds.length;
 
   const close = () => {
     if (!submitting) onClose();
@@ -490,15 +595,20 @@ export function ApplyTemplateDialog({
   };
 
   const changeCustomer = (value: string) => {
+    if (lockedCustomerId) return;
     const request = ++projectsRequest.current;
     setCustomerId(value);
     setProjectId("");
     setProjects(null);
+    setTargetNotice(null);
     setError(null);
+    if (!value) return;
     // Đổi khách nhanh: chỉ nhận kết quả của lần chọn mới nhất (danh sách của khách cũ về muộn thì bỏ).
-    listTemplateProjects(value === NO_CUSTOMER ? null : value)
+    listTemplateProjects(value)
       .then((rows) => {
-        if (request === projectsRequest.current) setProjects(rows);
+        if (request !== projectsRequest.current) return;
+        setProjects(rows);
+        if (rows.length === 1) setProjectId(rows[0].id);
       })
       .catch((err: unknown) => {
         if (request !== projectsRequest.current) return;
@@ -516,6 +626,11 @@ export function ApplyTemplateDialog({
     });
   };
 
+  const changeBulkPic = (value: string) => {
+    setBulkPic(value);
+    setAssignees((prev) => applyBulkPic(prev, selectedIds, value));
+  };
+
   const submit = async () => {
     if (!preview) return;
     setSubmitting(true);
@@ -525,9 +640,10 @@ export function ApplyTemplateDialog({
         versionId: preview.template.versionId,
         projectId: preview.project.id,
         epicId,
-        customerId: customerId === NO_CUSTOMER ? null : customerId,
+        customerId: customerId || null,
         startDate,
-        stepIds: pending.filter((id) => selected.has(id)),
+        stepIds: selectedIds,
+        assignees: Object.fromEntries(selectedIds.map((id) => [id, assignees[id] || null])),
         commerceRecordId: preset?.commerceRecordId ?? null,
       });
       setResult(res);
@@ -540,13 +656,20 @@ export function ApplyTemplateDialog({
     }
   };
 
+  const firstStep: Step = preset ? 2 : 1;
   const back = () => {
     setError(null);
     setStep((s) => (s === 3 ? 2 : 1));
   };
 
-  const blocked = !preview || !!preview.blocker || preview.epics.length === 0;
+  const missingPic = preview ? stepsMissingPic(preview.steps, selectedIds, assignees).length : 0;
+  const noEpic = !!preview && preview.epics.length === 0 && !preview.canCreateEpic;
+  const blocked = !preview || !!preview.blocker || noEpic || missingPic > 0;
   const canSubmit = canSubmitApply({ epicId, selectedCount, pendingCount: pending.length, startDate, blocked, submitting });
+  const customerLabel = (() => {
+    const c = customers.find((x) => x.id === customerId);
+    return c ? customerOptionLabel(c) : (preset?.customer?.label ?? null);
+  })();
 
   let body: ReactNode;
   let primary: ReactNode = null;
@@ -578,21 +701,28 @@ export function ApplyTemplateDialog({
     );
   } else if (step === 2) {
     body = (
-      <TargetStep
-        customers={customers}
-        customerId={customerId}
-        onCustomer={changeCustomer}
-        projects={projects}
-        projectId={projectId}
-        onProject={(v) => {
-          setProjectId(v);
-          setError(null);
-        }}
-        currentSpaceId={currentSpaceId}
-      />
+      <div className="space-y-3">
+        {targetNotice && (
+          <p data-apply-template-target-notice className={ALERT_WARN}>
+            {targetNotice}
+          </p>
+        )}
+        <TargetStep
+          customers={customers}
+          customerId={customerId}
+          onCustomer={changeCustomer}
+          customerLocked={!!lockedCustomerId}
+          projects={projects}
+          projectId={projectId}
+          onProject={(v) => {
+            setProjectId(v);
+            setError(null);
+          }}
+        />
+      </div>
     );
     primary = (
-      <button type="button" disabled={!projectId || loadingPreview} onClick={() => void loadPreview(false)} className={SUBMIT_BUTTON}>
+      <button type="button" disabled={!customerId || !projectId || loadingPreview} onClick={() => void loadPreview(false)} className={SUBMIT_BUTTON}>
         {loadingPreview ? tr("dangTai") : tr("xemTruoc")}
       </button>
     );
@@ -600,12 +730,18 @@ export function ApplyTemplateDialog({
     body = (
       <PreviewStep
         preview={preview}
-        customerLabel={preset?.customer?.label ?? null}
+        customerLabel={customerLabel}
         epicId={epicId}
         onEpic={setEpicId}
+        assignees={assignees}
+        onAssignee={(id, v) => setAssignees((prev) => ({ ...prev, [id]: v }))}
+        bulkPic={bulkPic}
+        onBulkPic={changeBulkPic}
+        missingPicCount={missingPic}
         startDate={startDate}
         onStartDate={setStartDate}
         selected={selected}
+        selectedCount={selectedCount}
         onToggle={toggle}
         disabled={submitting}
       />
@@ -636,7 +772,7 @@ export function ApplyTemplateDialog({
             <button type="button" data-apply-template-cancel onClick={close} disabled={submitting} className={SECONDARY_BUTTON}>
               {tr("huy")}
             </button>
-            {step > 1 && !preset && (
+            {step > firstStep && !loadError && catalog && (
               <button type="button" onClick={back} disabled={submitting || loadingPreview} className={SECONDARY_BUTTON}>
                 {tr("quayLai")}
               </button>
@@ -664,8 +800,11 @@ export function ApplyTemplateDialog({
   );
 }
 
-/** Nút "Áp mẫu quy trình" + hộp thoại (chỉ ở trang danh sách Dự án). */
-export function ApplyTemplateButton({ currentSpaceId }: { currentSpaceId: string }) {
+/**
+ * Nút "Áp mẫu quy trình" + hộp thoại — trang danh sách Dự án của Clients, trang Commerce Operations, hồ sơ khách (tab Dự án & Việc,
+ * `customer` = khách chọn sẵn). Mọi thành viên Clients có quyền tạo việc dùng được (OGS-131).
+ */
+export function ApplyTemplateButton({ customer, className }: { currentSpaceId?: string; customer?: { id: string }; className?: string }) {
   const tr = useTranslations("components.projects.applyTemplateDialog");
   const [open, setOpen] = useState(false);
   return (
@@ -674,15 +813,18 @@ export function ApplyTemplateButton({ currentSpaceId }: { currentSpaceId: string
         type="button"
         data-apply-template-open
         onClick={() => setOpen(true)}
-        className={cn(
-          "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-[13px] font-semibold text-slate-800 transition-colors hover:border-blue-300 hover:text-blue-700",
-          FOCUS,
-        )}
+        className={
+          className ??
+          cn(
+            "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-[13px] font-semibold text-slate-800 transition-colors hover:border-blue-300 hover:text-blue-700",
+            FOCUS,
+          )
+        }
       >
         <ClipboardList size={15} aria-hidden />
         {tr("apMauQuyTrinh")}
       </button>
-      {open && <ApplyTemplateDialog currentSpaceId={currentSpaceId} onClose={() => setOpen(false)} />}
+      {open && <ApplyTemplateDialog customer={customer} onClose={() => setOpen(false)} />}
     </>
   );
 }

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
-import { assertWorkItemAccess, getSpaceAccess, listReadableSpaceIds } from "@/lib/authz";
+import { assertWorkItemAccess, getSpaceAccess } from "@/lib/authz";
 import { securityLevelWhere } from "@/lib/permissions";
 import { parseInput } from "@/lib/validations/goal";
 import { assertSalesId, requireSales } from "@/lib/sales/access";
@@ -14,12 +14,13 @@ import { dealOutcome } from "@/lib/crm/deal-outcome";
 import {
   dealAgeDays,
   findSameNameProject,
+  handoverProjectName,
   sortDealStages,
   type DealChannel,
   type DealStatus,
   type HandoverValues,
 } from "@/lib/crm/deal-model";
-import { DISCOVERY_SPACE_TYPE } from "@/lib/intake";
+import { hasProjectsSpaceType } from "@/lib/space-types";
 import { readableProjectIds, readableProjectWhere } from "@/lib/projects/project-access";
 import { HANDOVER_DONE, runHandover } from "@/lib/crm/deal-server";
 
@@ -171,6 +172,8 @@ export async function getCustomerDealTab(spaceId: string, customerId: string): P
 export interface HandoverProjectOption {
   id: string;
   name: string;
+  /** Mã PRJ### (null = dự án cũ chưa có mã). */
+  code: string | null;
   spaceId: string;
   spaceName: string;
   nmvTarget: number | null;
@@ -181,8 +184,17 @@ export interface HandoverProjectOption {
 
 export interface HandoverOptions {
   deal: { id: string; title: string } & HandoverValues;
-  /** Space người dùng tạo được dự án (space công việc). */
-  spaces: { id: string; name: string }[];
+  /** Khách của deal (null = deal chưa gắn khách → không có dự án có sẵn để chọn). */
+  customer: { id: string; name: string } | null;
+  /**
+   * OGS-131: space chứa dự án khách = space CRM của deal ("Clients") — null khi người dùng không tạo được dự án ở đó (ẩn "Tạo dự án mới").
+   * Không bao giờ là space khác (OGS AI OS).
+   */
+  space: { id: string; name: string } | null;
+  /** Tên gợi ý cho dự án mới: "[Khách] · [Dịch vụ]". */
+  suggestedName: string;
+  /** Khách đã có dự án trong Clients chưa nhận bàn giao (người dùng xem được) — không có → chỉ hiện "Tạo dự án mới". */
+  hasProjects: boolean;
 }
 
 const NOT_WON = "Chỉ bàn giao được deal đang ở nhóm Won (Sign off / Active / Inactive/ Closed)";
@@ -192,6 +204,7 @@ const SEARCH_MAX = 20;
 const DEAL_HANDOVER_SELECT = {
   id: true, title: true, spaceId: true, status: true, currency: true, nmvTarget: true, approvedBudget: true, measureFrom: true, measureTo: true,
   handoverProjectId: true, handoverProject: { select: { name: true } }, stage: { select: { name: true, phase: true } },
+  customerId: true, customer: { select: { id: true, name: true } }, serviceCategory: { select: { name: true } },
 } satisfies Prisma.WorkItemSelect;
 type DealHandoverRow = Prisma.WorkItemGetPayload<{ select: typeof DEAL_HANDOVER_SELECT }>;
 
@@ -217,45 +230,70 @@ async function loadHandoverDeal(dealId: unknown) {
   return { session, deal };
 }
 
-/** Space công việc người dùng tạo được dự án. */
-async function creatableProjectSpaces(session: Awaited<ReturnType<typeof requireAuth>>): Promise<{ id: string; name: string }[]> {
-  const readable = await listReadableSpaceIds(session);
-  const spaces = await db.space.findMany({
-    where: { type: DISCOVERY_SPACE_TYPE, ...(readable === "ALL" ? {} : { id: { in: readable } }) },
-    select: { id: true, name: true },
-    orderBy: { name: "asc" },
-  });
-  const allowed = await Promise.all(spaces.map(async (s) => ((await getSpaceAccess(session, s.id).catch(() => null))?.canCreate ? s : null)));
-  return allowed.filter((s): s is { id: string; name: string } => s !== null);
+type Session = Awaited<ReturnType<typeof requireAuth>>;
+
+/**
+ * OGS-131: dự án nhận bàn giao = dự án khách trong space CRM của deal ("Clients"), đã gắn đúng khách của deal, chưa nhận bàn giao.
+ * Deal chưa gắn khách → không dự án nào. Không bao giờ là dự án ở space khác (OGS AI OS).
+ */
+function handoverProjectWhere(deal: DealHandoverRow): Prisma.SpaceProjectWhereInput {
+  if (!deal.spaceId || !deal.customerId) return { id: { in: [] } };
+  return { spaceId: deal.spaceId, crmCustomerLinks: { some: { customerId: deal.customerId } }, handoverDeal: { is: null } };
 }
 
-/** Mở hộp thoại bàn giao: số liệu deal sẽ chép + space tạo được dự án. */
+/** Space CRM của deal nếu người dùng tạo được dự án ở đó (space có mục Dự án + quyền tạo); không → null. */
+async function handoverSpace(session: Session, deal: DealHandoverRow): Promise<{ id: string; name: string } | null> {
+  if (!deal.spaceId) return null;
+  const access = await getSpaceAccess(session, deal.spaceId).catch(() => null);
+  if (!access || !hasProjectsSpaceType(access.spaceType) || !access.canCreate) return null;
+  return db.space.findUnique({ where: { id: access.spaceId }, select: { id: true, name: true } });
+}
+
+/** Mở hộp thoại bàn giao: số liệu deal sẽ chép, khách của deal, space Clients (tạo dự án mới), tên gợi ý, khách đã có dự án chưa. */
 export async function getHandoverOptions(dealId: string): Promise<HandoverOptions> {
   const { session, deal } = await loadHandoverDeal(dealId);
-  return { deal: { id: deal.id, title: deal.title, ...handoverValues(deal) }, spaces: await creatableProjectSpaces(session) };
+  const [space, projectCount] = await Promise.all([
+    handoverSpace(session, deal),
+    db.spaceProject.count({ where: { AND: [await readableProjectWhere(session), handoverProjectWhere(deal)] } }),
+  ]);
+  const customer = deal.customer ? { id: deal.customer.id, name: deal.customer.name } : null;
+  return {
+    deal: { id: deal.id, title: deal.title, ...handoverValues(deal) },
+    customer,
+    space,
+    suggestedName: handoverProjectName(customer?.name, deal.serviceCategory?.name, deal.title).slice(0, 160),
+    hasProjects: projectCount > 0,
+  };
 }
 
 const searchSchema = z.string().max(160).optional();
 
-/** Ô "Chọn dự án có sẵn": dự án người dùng xem được (mọi space công việc), chưa nhận bàn giao, tìm theo tên. */
+/**
+ * Ô "Chọn dự án có sẵn" (OGS-131): dự án khách trong space Clients của deal, đã gắn khách của deal, người dùng xem được, chưa nhận bàn
+ * giao — tìm theo tên hoặc mã PRJ.
+ */
 export async function searchHandoverProjects(dealId: string, query?: string): Promise<HandoverProjectOption[]> {
-  const { session } = await loadHandoverDeal(dealId);
+  const { session, deal } = await loadHandoverDeal(dealId);
   const q = parseInput(searchSchema, query)?.trim() ?? "";
   const rows = await db.spaceProject.findMany({
     where: {
       AND: [
         await readableProjectWhere(session),
-        { space: { type: DISCOVERY_SPACE_TYPE }, handoverDeal: { is: null } },
-        q ? { name: { contains: q, mode: "insensitive" } } : {},
+        handoverProjectWhere(deal),
+        q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { projectCode: { contains: q, mode: "insensitive" } }] } : {},
       ],
     },
-    select: { id: true, name: true, spaceId: true, space: { select: { name: true } }, nmvTarget: true, approvedBudget: true, measureFrom: true, measureTo: true },
+    select: {
+      id: true, name: true, projectCode: true, spaceId: true, space: { select: { name: true } },
+      nmvTarget: true, approvedBudget: true, measureFrom: true, measureTo: true,
+    },
     orderBy: { updatedAt: "desc" },
     take: SEARCH_MAX,
   });
   return rows.map((p) => ({
     id: p.id,
     name: p.name,
+    code: p.projectCode,
     spaceId: p.spaceId,
     spaceName: p.space.name,
     nmvTarget: p.nmvTarget,
@@ -270,7 +308,8 @@ const handoverSchema = z.discriminatedUnion("mode", [
   z.strictObject({
     dealId: z.string().min(1).max(40),
     mode: z.literal("new"),
-    spaceId: z.string().min(1).max(40),
+    /** Bỏ qua (OGS-131): dự án mới luôn tạo ở space CRM của deal ("Clients"). Giữ để lời gọi cũ không lỗi. */
+    spaceId: z.string().max(40).optional(),
     name: z.string().trim().min(1, "Nhập tên dự án").max(160, "Tên dự án tối đa 160 ký tự"),
   }),
 ]);
@@ -283,7 +322,8 @@ export type HandoverResult =
   | { status: "duplicate"; project: HandoverProjectOption | null; name: string };
 
 /**
- * Bàn giao deal Won sang dự án (chỉ 1 lần): chọn dự án có sẵn hoặc tạo dự án mới (kiểm trùng tên trong space đích), chép NMV
+ * Bàn giao deal Won sang dự án (chỉ 1 lần): chọn dự án có sẵn (dự án Clients của khách deal — OGS-131) hoặc tạo dự án mới trong space
+ * CRM của deal, gắn khách của deal, mã PRJ kế tiếp (kiểm trùng tên trong space đích), chép NMV
  * target / ngân sách / kỳ đo của deal sang dự án (ghi đè trường deal có giá trị), lưu dự án vào deal. Hai người gửi cùng lúc:
  * khoá dòng deal trong transaction — người sau nhận "Deal đã bàn giao cho dự án X".
  */
@@ -291,16 +331,18 @@ export async function handoverDeal(input: HandoverInput): Promise<HandoverResult
   const data = parseInput(handoverSchema, input);
   const { session, deal } = await loadHandoverDeal(data.dealId);
   const me = session.user.id;
+  let targetSpaceId: string | null = null;
   if (data.mode === "existing") {
     const project = await db.spaceProject.findFirst({
-      where: { AND: [await readableProjectWhere(session), { id: data.projectId, space: { type: DISCOVERY_SPACE_TYPE } }] },
+      where: { AND: [await readableProjectWhere(session), handoverProjectWhere(deal), { id: data.projectId }] },
       select: { id: true },
     });
     if (!project) throw new ActionError(PROJECT_NOT_FOUND);
   } else {
-    const access = await getSpaceAccess(session, data.spaceId).catch(() => null);
-    if (!access || access.spaceType !== DISCOVERY_SPACE_TYPE) throw new ActionError("Space này không có mục Dự án");
+    const access = deal.spaceId ? await getSpaceAccess(session, deal.spaceId).catch(() => null) : null;
+    if (!access || !hasProjectsSpaceType(access.spaceType)) throw new ActionError("Space này không có mục Dự án");
     if (!access.canCreate) throw new ActionError("Bạn không có quyền tạo dự án trong space này");
+    targetSpaceId = access.spaceId;
     const existing = await db.spaceProject.findMany({ where: { spaceId: access.spaceId }, select: { id: true, name: true } });
     const same = findSameNameProject(data.name, existing);
     if (same) {
@@ -316,7 +358,9 @@ export async function handoverDeal(input: HandoverInput): Promise<HandoverResult
     deal.id,
     me,
     handoverValues(deal),
-    data.mode === "existing" ? { mode: "existing", projectId: data.projectId } : { mode: "new", spaceId: data.spaceId, name: data.name },
+    data.mode === "existing" || !targetSpaceId
+      ? { mode: "existing", projectId: data.mode === "existing" ? data.projectId : "" }
+      : { mode: "new", spaceId: targetSpaceId, name: data.name, customerId: deal.customerId },
   );
 
   await db.taskActivity

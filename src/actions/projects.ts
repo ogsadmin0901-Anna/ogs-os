@@ -20,6 +20,7 @@ import {
 import { isYmd, vnToday, type Ymd } from "@/lib/calendar-time";
 import { dateOnlyPatch, isDateOrderValid } from "@/lib/date-only";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
+import { PROJECT_GROUPS_MAX } from "@/lib/process-templates/apply-model";
 import { getAgentUserIds, withAgentsLast } from "@/lib/system-users-server";
 import { toProjectStatus } from "@/lib/projects/check-in";
 import { toPlanStatus } from "@/lib/projects/plan";
@@ -35,7 +36,8 @@ import { dropChildTargetsOutside } from "@/lib/projects/work-item-targets";
 import type { PlanSheet } from "@/lib/projects/plan-file";
 import { taskRepoRefs, type RepoRef } from "@/lib/projects/plan-repos";
 import { loadRepoRegistry } from "@/lib/agent/repos";
-import { DISCOVERY_SPACE_TYPE, IN_DELIVERY } from "@/lib/intake";
+import { IN_DELIVERY } from "@/lib/intake";
+import { hasProjectsSpaceType } from "@/lib/space-types";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 import { projectChatMemberIds, projectChatName } from "@/lib/projects/project-chat-model";
 import { assertCanEditProject, assertViewProjectRow, projectViewSelect, readableProjectWhere } from "@/lib/projects/project-access";
@@ -120,7 +122,7 @@ const GROUP_NOT_IN_PROJECT = "Nhóm việc này không thuộc dự án";
 const NAME_MAX = 160;
 const GOAL_NOTE_MAX = 5000;
 const NUMBER_MAX = 1e13;
-const GROUPS_MAX = 30;
+const GROUPS_MAX = PROJECT_GROUPS_MAX;
 const AVAILABLE_EPICS_MAX = 200;
 
 const idSchema = z.string().trim().min(1).max(40);
@@ -180,9 +182,9 @@ function changed(spaceId: string, workItems = false): void {
   if (workItems) revalidatePath(`/spaces/${spaceId}`, "layout");
 }
 
-/** Tab Dự án chỉ có ở space Scrum thật (space-tab-nav SCRUM_ONLY_TABS). */
+/** Tab Dự án chỉ có ở space Scrum thật và space CRM (OGS-131 — dự án khách ở Clients). */
 function assertProjectSpace(access: SpaceAccessInfo): void {
-  if (access.spaceType !== DISCOVERY_SPACE_TYPE) throw new ActionError("Space này không có mục Dự án");
+  if (!hasProjectsSpaceType(access.spaceType)) throw new ActionError("Space này không có mục Dự án");
 }
 
 const peopleOf = (ctx: ProjectContext): ProjectPeople => ({
@@ -479,7 +481,9 @@ export async function listProjects(input: { spaceId: string }): Promise<ProjectL
     // lọc, không đổi quyền xem dự án.
     can(session.user.id, CEO_PERMISSION).catch(() => false),
   ]);
-  return { spaceId, currentUserId: session.user.id, projects, canCreate: access.canCreate, members, assignees, products, serviceCategories, picAllByDefault };
+  // OGS-131: Áp mẫu quy trình chỉ áp vào dự án khách trong Clients → nút chỉ có ở danh sách Dự án của space CRM.
+  const canApplyTemplate = access.spaceType === "CRM" && access.canCreate;
+  return { spaceId, currentUserId: session.user.id, projects, canCreate: access.canCreate, canApplyTemplate, members, assignees, products, serviceCategories, picAllByDefault };
 }
 
 /** Trang 1 dự án: mục tiêu, các nhóm (Epic) kèm việc, lựa chọn cho các ô sửa. */

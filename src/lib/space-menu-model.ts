@@ -36,6 +36,8 @@ export interface SpaceMenuItem {
   label: string;
   /** Đường dẫn sau /spaces/<id> ("" = Backlog). */
   suffix: string;
+  /** Khoá bản dịch nhãn (common.spaceMenu) khi khác `code` — vd tab Board của space CRM tên "Việc" (OGS-131). */
+  labelKey?: string;
 }
 
 export interface SpaceMenuConfig {
@@ -71,11 +73,15 @@ const DEFAULT_ITEMS: readonly SpaceMenuItem[] = [
   { code: "settings", label: "Settings", suffix: "/settings" },
 ];
 
-/** Menu space CRM: Khách hàng (Danh sách / Sheet), Chiến dịch, Pipeline + Sheets (cùng dữ liệu deal), Dashboard. */
+/**
+ * Menu space CRM: Khách hàng (Danh sách / Sheet), Dự án khách, Chiến dịch, Pipeline + Sheets (cùng dữ liệu deal), Dashboard.
+ * OGS-131: space Clients chứa cả việc làm cho khách — tab Board đổi tên "Việc" (bộ chuyển Người | Agent AI như OGS-118), thêm "Dự án".
+ */
 const CRM_ITEMS: readonly SpaceMenuItem[] = [
   { code: "backlog", label: "Backlog", suffix: "" },
-  { code: "board", label: "Board", suffix: "/board" },
+  { code: "board", label: "Việc", suffix: "/board", labelKey: "work" },
   { code: "customers", label: "Khách hàng", suffix: "/customers" },
+  { code: "projects", label: "Dự án", suffix: "/projects" },
   { code: "campaigns", label: "Chiến dịch", suffix: "/campaigns" },
   { code: "pipeline", label: "Pipeline", suffix: "/pipeline" },
   // Sheets (sheet "Sale Funnel") = Pipeline dạng bảng — cùng dữ liệu deal, đặt cạnh nhau.
@@ -153,7 +159,7 @@ export function applySpaceMenuConfig(base: readonly SpaceMenuItem[], config: Spa
   if (!config) return [...base];
   return arrangeSpaceMenu(base, config)
     .filter((t) => !t.hidden)
-    .map(({ code, label, suffix }) => ({ code, label, suffix }));
+    .map(({ code, label, suffix, labelKey }) => (labelKey ? { code, label, suffix, labelKey } : { code, label, suffix }));
 }
 
 export const SPACE_MENU_INVALID_CODE = "Mục menu không hợp lệ";

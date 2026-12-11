@@ -13,9 +13,9 @@ export function hiddenSalesTabs(permissions: readonly SalesPermission[] | null):
 
 /**
  * Tab CRM chỉ có trên Web, không vào menu app. Kanban khách hàng (EXC-1953) đã bỏ (OGS-16).
- * "/board" — Board 6 cột trạng thái việc (OGS-35), app chưa có màn này.
+ * "/board" — Board 6 cột trạng thái việc (OGS-35), app chưa có màn này. "/projects" — Dự án khách (OGS-131): app đã có tab Dự án riêng.
  */
-export const WEB_ONLY_CRM_TABS: readonly string[] = ["/board"];
+export const WEB_ONLY_CRM_TABS: readonly string[] = ["/board", "/projects"];
 
 // ---------- Menu CRM của app (tên tiếng Việt + nhóm chỉ dùng trên app; Web giữ nguyên thanh tab) ----------
 

@@ -1,3 +1,6 @@
+-- ⚠️ KHÔNG CHẠY – thay bằng OGS-131 (Thiên An chốt 11/12: không tạo space "Dự án khách hàng" / KH; dự án khách + task của staff
+-- chuyển vào space "Clients" (mã CRM) bằng file prisma/sql/manual/ogs-131-move-to-clients.sql). Giữ file này chỉ để tham khảo.
+--
 -- Ogs OS — OGS-118: chuyển 21 dự án khách (PRJ001 → PRJ021) và task của nhân viên ra khỏi space phát triển "OGS AI OS"
 -- sang space "Dự án khách hàng". Space OGS AI OS chỉ còn việc xây phần mềm OS (việc của agent + việc build của Admin).
 --

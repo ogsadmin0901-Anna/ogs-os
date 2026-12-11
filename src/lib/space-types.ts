@@ -26,6 +26,16 @@ export function isHiddenSpaceType(type: string): boolean {
   return isRetiredSpaceType(type);
 }
 
+/**
+ * Loại space có mục Dự án (tab Dự án, Workload, chỉ tiêu, Nhập dự án, bàn giao deal). OGS-131: thêm CRM — dự án khách + task của
+ * staff nằm ở space Clients (CRM); space SCRUM (OGS AI OS) chỉ còn việc xây OS.
+ */
+export const PROJECT_SPACE_TYPES = ["SCRUM", "CRM"] as const;
+
+export function hasProjectsSpaceType(type: string | null | undefined): boolean {
+  return !!type && (PROJECT_SPACE_TYPES as readonly string[]).includes(type);
+}
+
 /** Trang mở khi bấm vào space: Backlog của space. */
 export function spaceHomeHref(spaceId: string): string {
   return `/spaces/${spaceId}`;

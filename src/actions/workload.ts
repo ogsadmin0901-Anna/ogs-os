@@ -7,7 +7,8 @@ import { requireAuth } from "@/lib/require-auth";
 import { parseInput } from "@/lib/validations/goal";
 import { ActionError } from "@/lib/action-error";
 import { getSpaceAccess, readableWorkItemWhere, type SpaceAccessInfo } from "@/lib/authz";
-import { DISCOVERY_SPACE_TYPE, IN_DELIVERY } from "@/lib/intake";
+import { IN_DELIVERY } from "@/lib/intake";
+import { hasProjectsSpaceType } from "@/lib/space-types";
 import { OPEN_STATUS } from "@/lib/work-item-status";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
 import { readableProjectIds, readableProjectWhere } from "@/lib/projects/project-access";
@@ -53,7 +54,7 @@ export interface WorkloadData extends WorkloadResult {
 }
 
 function assertProjectSpace(access: SpaceAccessInfo): void {
-  if (access.spaceType !== DISCOVERY_SPACE_TYPE) throw new ActionError(NOT_PROJECT_SPACE);
+  if (!hasProjectsSpaceType(access.spaceType)) throw new ActionError(NOT_PROJECT_SPACE);
 }
 
 const canEditCapacity = (access: SpaceAccessInfo): boolean => access.canEdit;

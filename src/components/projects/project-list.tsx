@@ -42,7 +42,7 @@ import { useUrlState } from "@/hooks/use-url-state";
 import { ProjectsNotice } from "./projects-notice";
 import { PlanStatusChip } from "./plan-status-chip";
 import { CreateProjectButton, CreateProjectDialog } from "./project-create-dialog";
-import { ApplyTemplateDialog } from "./apply-template-dialog";
+import { ApplyTemplateButton, ApplyTemplateDialog } from "./apply-template-dialog";
 import { TargetStatusBadge } from "./project-status";
 import { CARD, FOCUS, PersonAvatar, ProgressBar, projectHref } from "./project-ui";
 import { ProjectRowTasks, TasksReloadContext } from "./project-row-tasks";
@@ -684,8 +684,7 @@ function ProjectListView({ data, sync }: { data: ProjectListData; sync: ListSync
   const clearFilters = () => {
     setQuery({ ...shownQuery, pic: [], member: [], customer: [], service: [] });
   };
-  const moreItems = (withTemplate: boolean): OverflowMenuItem[] => [
-    { key: "template", label: tr("apMauQuyTrinh"), icon: <ClipboardList size={15} />, onSelect: () => setDialog("template"), hidden: !withTemplate },
+  const moreItems = (): OverflowMenuItem[] => [
     { key: "tasks", label: openAll ? tr("thuGonViec") : tr("xemViecTatCaDu"), icon: <OpenAllIcon size={15} />, onSelect: () => setOpenAll((v) => !v) },
     { key: "refresh", label: sync.refreshing ? tr("dangLamMoi") : tr("lamMoi"), icon: <RefreshCw size={15} />, onSelect: sync.refresh, disabled: sync.refreshing },
   ];
@@ -718,23 +717,31 @@ function ProjectListView({ data, sync }: { data: ProjectListData; sync: ListSync
                     className="hidden md:inline-flex"
                   />
                 )}
-                <span className="md:hidden">
-                  <OverflowMenu
-                    label={tr("taoMoi")}
-                    trigger={<Plus size={20} aria-hidden />}
-                    triggerVariant="primary"
-                    triggerClassName="!w-11 !px-0"
-                    items={[
-                      { key: "create", label: tr("taoDuAn"), icon: <Plus size={15} />, onSelect: () => setDialog("create"), hidden: !data.canCreate },
-                      { key: "template", label: tr("apMauQuyTrinh"), icon: <ClipboardList size={15} />, onSelect: () => setDialog("template") },
-                    ]}
-                  />
-                </span>
+                {(data.canCreate || data.canApplyTemplate) && (
+                  <span className="md:hidden">
+                    <OverflowMenu
+                      label={tr("taoMoi")}
+                      trigger={<Plus size={20} aria-hidden />}
+                      triggerVariant="primary"
+                      triggerClassName="!w-11 !px-0"
+                      items={[
+                        { key: "create", label: tr("taoDuAn"), icon: <Plus size={15} />, onSelect: () => setDialog("create"), hidden: !data.canCreate },
+                        { key: "template", label: tr("apMauQuyTrinh"), icon: <ClipboardList size={15} />, onSelect: () => setDialog("template"), hidden: !data.canApplyTemplate },
+                      ]}
+                    />
+                  </span>
+                )}
+                {/* OGS-131: Clients — "Áp mẫu quy trình" hiện thẳng trên máy tính (nhân viên dễ thấy), không giấu trong "⋯". */}
+                {data.canApplyTemplate && (
+                  <span className="hidden md:inline-flex">
+                    <ApplyTemplateButton />
+                  </span>
+                )}
                 <span className="hidden md:inline-flex">
-                  <OverflowMenu items={moreItems(true)} />
+                  <OverflowMenu items={moreItems()} />
                 </span>
                 <span className="md:hidden">
-                  <OverflowMenu items={moreItems(false)} />
+                  <OverflowMenu items={moreItems()} />
                 </span>
               </div>
             </div>
