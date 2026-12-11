@@ -694,6 +694,7 @@ export function EmployeeWizard({
             </div>
           );
         })}
+        {values.assignments.length > 0 && <p className="text-[12px] text-slate-500">{th("assignmentRoleHint")}</p>}
         <Button variant="outline" size="sm" onClick={addAssignment} disabled={values.status === "RESIGNED"}>
           <Plus className="size-3.5" aria-hidden /> {th("addAssignmentRow")}
         </Button>

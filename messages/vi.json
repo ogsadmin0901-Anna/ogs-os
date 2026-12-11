@@ -8834,7 +8834,7 @@
       "VISIT": "Ghé thăm"
     },
     "assignmentRole": {
-      "OWNER": "Người phụ trách",
+      "OWNER": "Phụ trách chính",
       "SUPPORT": "Hỗ trợ"
     },
     "dealStatus": {
@@ -9188,7 +9188,8 @@
       "assignmentEmpty": "Chưa phụ trách kênh nào",
       "assignmentChannel": "Kênh",
       "assignmentIndustries": "Ngành hàng",
-      "assignmentRole": "Vai trò",
+      "assignmentRole": "Vai trò trong kênh",
+      "assignmentRoleHint": "Mỗi kênh × ngành chỉ 1 người phụ trách chính, nhiều người hỗ trợ.",
       "addIndustry": "+ Thêm ngành hàng",
       "noMoreIndustries": "Đã chọn hết ngành hàng",
       "removeIndustry": "Bỏ ngành {name}",
