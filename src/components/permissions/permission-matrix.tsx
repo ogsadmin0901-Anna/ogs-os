@@ -146,18 +146,23 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
             </button>
           )}
         </div>
-        <MultiSelectFilter label="Vai trò" options={roleOptions} selected={visibleKeys} onChange={setVisibleKeys} searchPlaceholder="Tìm vai trò…" />
-        <button
-          type="button"
-          aria-pressed={onlyDiff}
-          onClick={() => setOnlyDiff((on) => !on)}
-          title="Chỉ hiện quyền mà các vai trò đang hiện (trừ vai trò toàn quyền) được cấp khác nhau"
-          className={`inline-flex h-8 items-center rounded-md border px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 ${
-            onlyDiff ? "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-          }`}
-        >
-          Chỉ hiện khác nhau
-        </button>
+        {/* 1 cột (ngăn chi tiết role — OGS-127): không cần chọn cột / so sánh. */}
+        {roles.length > 1 && (
+          <MultiSelectFilter label="Vai trò" options={roleOptions} selected={visibleKeys} onChange={setVisibleKeys} searchPlaceholder="Tìm vai trò…" />
+        )}
+        {roles.length > 1 && (
+          <button
+            type="button"
+            aria-pressed={onlyDiff}
+            onClick={() => setOnlyDiff((on) => !on)}
+            title="Chỉ hiện quyền mà các vai trò đang hiện (trừ vai trò toàn quyền) được cấp khác nhau"
+            className={`inline-flex h-8 items-center rounded-md border px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 ${
+              onlyDiff ? "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            Chỉ hiện khác nhau
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(groups.map((group) => group.key)))}

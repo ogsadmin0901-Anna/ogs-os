@@ -101,9 +101,14 @@ test("action sửa vai trò / quyền kiểm roles.manage ở máy chủ trướ
   const src = read("src/actions/roles.ts");
   assert.match(src, /^"use server";/);
   const fns = new Map([...src.matchAll(/export async function (\w+)\([^)]*\)[^\n]*\{\n\s*([^\n]+)/g)].map((m) => [m[1], m[2]]));
-  for (const name of ["createRole", "updateRole", "deleteRole", "setRolePermission", "assignUserRoles"]) {
+  for (const name of ["createRole", "setRolePermission", "assignUserRoles"]) {
     assert.match(fns.get(name) ?? "", /requirePermission\("roles\.manage"\)/, `${name} phải kiểm roles.manage ở dòng đầu`);
   }
+  // OGS-127: đổi tên / màu / mô tả và xoá role CHỈ Admin hệ thống (CEO có roles.manage vẫn bị từ chối).
+  for (const name of ["updateRole", "deleteRole"]) {
+    assert.match(fns.get(name) ?? "", /await requireRoleAdmin\(\)/, `${name} phải kiểm Admin hệ thống ở dòng đầu`);
+  }
+  assert.match(src, /async function requireRoleAdmin\(\) \{\n\s*const session = await requireAuth\(\);\n\s*if \(!\(await isAdminUser\(session\.user\.id\)\)\) throw new ActionError\(ADMIN_ONLY_ROLE_INFO\);/);
   assert.match(fns.get("getRolesWithMatrix") ?? "", /requirePermission\("roles\.view"\)/);
   assert.match(fns.get("getUsersWithRoles") ?? "", /requirePermission\("users\.view"\)/);
 });

@@ -2628,6 +2628,8 @@ model Role {
   description String?  @db.VarChar(500)
   isSystem    Boolean  @default(false) // role gốc (admin/qa/dev) — không xoá được
   isAdmin     Boolean  @default(false) // full-access bypass (chỉ role admin)
+  /// Màu nhận diện (OGS-127): key bảng màu ở src/lib/rbac/role-admin-model.ts (violet, azure…). null = màu tự tính theo key như trước.
+  color       String?  @db.VarChar(20)
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now()) @db.Timestamptz()
   updatedAt   DateTime @updatedAt @db.Timestamptz()
@@ -2638,6 +2640,28 @@ model Role {
   hubTrainings    HubTrainingRole[]
 
   @@map("role")
+}
+
+/// Nhật ký đổi role toàn app (OGS-127): ai đổi tên / màu / mô tả hay xoá role, lúc nào, giá trị cũ → mới.
+/// Không khoá ngoại tới role / user: nhật ký giữ nguyên khi role bị xoá. Dòng field = "delete" còn chặn seed tự tạo lại role
+/// hệ thống đã bị Admin xoá (src/lib/rbac/system-role-seed.ts).
+model RoleChangeLog {
+  id          String   @id @default(cuid(2)) @db.VarChar(30)
+  roleId      String   @db.VarChar(30)
+  roleKey     String   @db.VarChar(50)
+  /// Tên role lúc ghi (role xoá rồi vẫn đọc được).
+  roleName    String   @db.VarChar(100)
+  /// name | color | description | delete
+  field       String   @db.VarChar(20)
+  oldValue    String?  @db.VarChar(500)
+  newValue    String?  @db.VarChar(500)
+  /// Người đổi; null = file SQL / hệ thống.
+  changedById String?  @db.VarChar(30)
+  createdAt   DateTime @default(now()) @db.Timestamptz()
+
+  @@index([roleId, createdAt])
+  @@index([roleKey, field])
+  @@map("role_change_log")
 }
 
 model Permission {

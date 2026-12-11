@@ -15,13 +15,17 @@ interface RoleSummaryCardsProps {
   extra?: SummaryOptions["extra"];
   /** Key các nhóm hiện thanh đếm (ít nhóm — space); bỏ trống (toàn app, nhiều module) → chỉ hiện tổng số quyền. */
   meterGroups?: readonly string[];
+  /** Có → bấm vào bất kỳ chỗ nào trên thẻ (hoặc Enter / Space) mở chi tiết vai trò (OGS-127). */
+  onSelect?: (roleKey: string) => void;
+  /** Thẻ đang mở chi tiết (viền đậm). */
+  selectedKey?: string | null;
 }
 
 /**
  * Thẻ tóm tắt từng vai trò ở đầu ma trận — đọc nhanh "vai trò này làm được gì" mà không dò cả cột. Đọc theo bản NHÁP:
  * đổi ô là câu tóm tắt đổi theo.
  */
-export function RoleSummaryCards({ roles, groups, rules, current, dirtyRoles, highlights, noun, extra, meterGroups }: RoleSummaryCardsProps) {
+export function RoleSummaryCards({ roles, groups, rules, current, dirtyRoles, highlights, noun, extra, meterGroups, onSelect, selectedKey }: RoleSummaryCardsProps) {
   const candidates = allRowKeys(groups);
   const allKeys = new Set(candidates);
   return (
@@ -32,11 +36,32 @@ export function RoleSummaryCards({ roles, groups, rules, current, dirtyRoles, hi
       {roles.map((role) => {
         const effective = role.locked ? allKeys : effectivePermissions(current(role.key), rules, candidates);
         const summary = summarizeRole(effective, groups, { highlights, locked: role.locked, noun, extra });
+        const selected = selectedKey === role.key;
+        // Cả thẻ bấm được (li role="button" — thẻ có <p> / <dl> nên không bọc trong <button>).
+        const clickable = onSelect
+          ? {
+              role: "button" as const,
+              tabIndex: 0,
+              "aria-label": `Mở chi tiết role ${role.name}`,
+              "aria-pressed": selected,
+              onClick: () => onSelect(role.key),
+              onKeyDown: (e: React.KeyboardEvent<HTMLLIElement>) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelect(role.key);
+                }
+              },
+            }
+          : { "aria-label": `Tóm tắt ${role.name}` };
         return (
           <li
             key={role.key}
-            aria-label={`Tóm tắt ${role.name}`}
-            className="w-[220px] shrink-0 snap-start rounded-lg border border-slate-200 bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:w-auto"
+            {...clickable}
+            className={`w-[220px] shrink-0 snap-start rounded-lg border bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:w-auto ${
+              onSelect
+                ? "cursor-pointer transition-[border-color,box-shadow,background-color] hover:border-blue-300 hover:bg-blue-50/30 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+                : ""
+            } ${selected ? "border-blue-400 ring-1 ring-blue-400" : "border-slate-200"}`}
           >
             <div className="flex items-center gap-1.5">
               <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${role.color.dot}`} />

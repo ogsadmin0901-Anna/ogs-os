@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { DEFAULT_ROLE_GRANTS, PERMISSIONS, SYSTEM_ROLES } from "@/lib/rbac/catalog";
+import { ensureSystemRole } from "@/lib/rbac/system-role-seed";
 
 // Nạp quyền Data Hub lần đầu (OGS-83). Chạy lại an toàn, không đè chỉnh sửa ở /roles:
 //  1. Upsert 3 quyền datahub.agent.manage / datahub.kpi.manage / datahub.formula.view (không đè nhãn đã sửa).
@@ -11,7 +12,7 @@ import { DEFAULT_ROLE_GRANTS, PERMISSIONS, SYSTEM_ROLES } from "@/lib/rbac/catal
 export const DATA_HUB_PERMISSIONS = ["datahub.agent.manage", "datahub.kpi.manage", "datahub.formula.view"] as const;
 const DATA_HUB_ROLE_KEYS = ["ceo"] as const;
 
-type SeedDb = Pick<PrismaClient, "permission" | "role" | "rolePermission">;
+type SeedDb = Pick<PrismaClient, "permission" | "role" | "rolePermission" | "roleChangeLog">;
 
 export async function seedDataHub(db: SeedDb): Promise<void> {
   const permIds = new Map<string, string>();
@@ -29,14 +30,10 @@ export async function seedDataHub(db: SeedDb): Promise<void> {
   if (configured > 0) return;
   for (const roleKey of DATA_HUB_ROLE_KEYS) {
     const def = SYSTEM_ROLES.find((r) => r.key === roleKey)!;
-    const role = await db.role.upsert({
-      where: { key: def.key },
-      create: { key: def.key, name: def.name, description: def.description, isAdmin: false, isSystem: true, sortOrder: def.sortOrder },
-      update: {},
-      select: { id: true, isSystem: true },
-    });
+    // Role Admin đã xoá ở tab Phân quyền → không tạo lại (OGS-127).
+    const role = await ensureSystemRole(db, def);
     // Vai trò tự tạo trùng key (isSystem = false) không phải của seed → không tự cấp quyền.
-    if (!role.isSystem) continue;
+    if (!role || !role.isSystem) continue;
     const data = (DEFAULT_ROLE_GRANTS[roleKey] ?? [])
       .filter((key): key is (typeof DATA_HUB_PERMISSIONS)[number] => (DATA_HUB_PERMISSIONS as readonly string[]).includes(key))
       .map((key) => ({ roleId: role.id, permissionId: permIds.get(key)! }));

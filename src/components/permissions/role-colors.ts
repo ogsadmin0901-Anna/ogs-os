@@ -1,6 +1,8 @@
 // Màu nhận diện vai trò — dùng chung cho tiêu đề cột ma trận, thẻ tóm tắt, chip lọc và badge ở tab Thành viên.
 // Class viết nguyên chuỗi (Tailwind v4 quét chuỗi tĩnh).
 
+import { isRoleColorKey, type RoleColorKey } from "@/lib/rbac/role-admin-model";
+
 export interface RoleColor {
   /** Chấm tròn đặc. */
   dot: string;
@@ -53,6 +55,29 @@ const TEAL: RoleColor = {
 
 const CUSTOM_CYCLE: readonly RoleColor[] = [AMBER, CYAN, ROSE, TEAL];
 
+/** Bảng màu chọn được ở ngăn chi tiết role (OGS-127) — key lưu ở cột role.color (ROLE_COLOR_KEYS). */
+export const ROLE_COLOR_PALETTE: Readonly<Record<RoleColorKey, RoleColor>> = {
+  violet: VIOLET,
+  azure: BLUE,
+  emerald: EMERALD,
+  cyan: CYAN,
+  amber: AMBER,
+  teal: TEAL,
+  rose: ROSE,
+  slate: SLATE,
+};
+
+export const ROLE_COLOR_LABELS: Readonly<Record<RoleColorKey, string>> = {
+  violet: "Tím",
+  azure: "Xanh dương",
+  emerald: "Xanh lá",
+  cyan: "Xanh ngọc",
+  amber: "Vàng cam",
+  teal: "Xanh mòng két",
+  rose: "Hồng đỏ",
+  slate: "Xám",
+};
+
 const SPACE_BUILT_IN: Readonly<Record<string, RoleColor>> = { owner: VIOLET, manager: BLUE, member: EMERALD, viewer: SLATE };
 const GLOBAL_SYSTEM: Readonly<Record<string, RoleColor>> = { admin: VIOLET, qa: CYAN, dev: BLUE, sale: EMERALD, operation: AMBER };
 
@@ -67,11 +92,21 @@ export function spaceRoleColors(roles: readonly { key: string }[]): Map<string, 
   return new Map(roles.map((role) => [role.key, SPACE_BUILT_IN[role.key] ?? pick(SPACE_BUILT_IN, role.key, custom++)]));
 }
 
-/** Map id → màu cho role toàn app (system role theo key, role tự tạo xoay vòng). */
-export function globalRoleColors(roles: readonly { id: string; key: string; isAdmin?: boolean }[]): Map<string, RoleColor> {
+/** Màu tự tính (chưa chọn màu): Admin tím, system role theo key, role tự tạo xoay vòng. */
+function autoGlobalColor(role: { key: string; isAdmin?: boolean }, customIndex: () => number): RoleColor {
+  return role.isAdmin ? VIOLET : (GLOBAL_SYSTEM[role.key] ?? pick({}, role.key, customIndex()));
+}
+
+/**
+ * Map id → màu cho role toàn app. Màu Admin đã chọn (cột color, OGS-127) thắng; chưa chọn → tự tính như trước (system role theo
+ * key, role tự tạo xoay vòng — thứ tự xoay chỉ tính role chưa chọn màu và không phải system role).
+ */
+export function globalRoleColors(
+  roles: readonly { id: string; key: string; isAdmin?: boolean; color?: string | null }[],
+): Map<string, RoleColor> {
   let custom = 0;
   return new Map(
-    roles.map((role) => [role.id, role.isAdmin ? VIOLET : (GLOBAL_SYSTEM[role.key] ?? pick({}, role.key, custom++ + 1))]),
+    roles.map((role) => [role.id, isRoleColorKey(role.color) ? ROLE_COLOR_PALETTE[role.color] : autoGlobalColor(role, () => custom++ + 1)]),
   );
 }
 

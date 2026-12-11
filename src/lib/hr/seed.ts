@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { DEFAULT_ROLE_GRANTS, PERMISSIONS, SYSTEM_ROLES } from "@/lib/rbac/catalog";
+import { ensureSystemRole } from "@/lib/rbac/system-role-seed";
 import { humanUserWhere } from "@/lib/system-users";
 import {
   catalogNameKey,
@@ -56,11 +57,9 @@ async function seedHrRbac(db: PrismaClient): Promise<void> {
   }
   for (const roleKey of HR_ROLE_KEYS) {
     const def = SYSTEM_ROLES.find((r) => r.key === roleKey)!;
-    const role = await db.role.upsert({
-      where: { key: def.key },
-      create: { key: def.key, name: def.name, description: def.description, isAdmin: false, isSystem: true, sortOrder: def.sortOrder },
-      update: {},
-    });
+    // Role Admin đã xoá ở tab Phân quyền → không tạo lại (OGS-127).
+    const role = await ensureSystemRole(db, def);
+    if (!role) continue;
     // Như seedRbac: chỉ cấp quyền mặc định khi vai trò chưa có quyền nào (không đè chỉnh sửa ở /roles). KHÔNG gán vai trò cho ai.
     // Vai trò tự tạo trùng key (isSystem = false) không phải của seed → không tự cấp (tránh tự mở quyền lương cho role sẵn có).
     if (!role.isSystem || (await db.rolePermission.count({ where: { roleId: role.id } })) > 0) continue;

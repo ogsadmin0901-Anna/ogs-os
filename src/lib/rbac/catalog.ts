@@ -135,12 +135,18 @@ export const PERMISSION_MODULES: { key: string; label: string }[] = [
   { key: "companyHub", label: "Company Hub" },
 ];
 
-/** System role map từ enum UserRole (seed, không xoá được). admin.isAdmin = full bypass. */
+/**
+ * Role hệ thống (seed). admin.isAdmin = full bypass. Tên / mô tả chỉ dùng khi TẠO role — sau đó Admin đổi ở tab Phân quyền (OGS-127).
+ * Admin + 4 role gắn loại tài khoản (qa / dev / sale / operation) không xoá được; các role còn lại xoá được khi 0 người và seed
+ * không tạo lại (src/lib/rbac/system-role-seed.ts).
+ */
 export const SYSTEM_ROLES: { key: string; name: string; description: string; isAdmin: boolean; sortOrder: number }[] = [
   { key: "admin", name: "Admin", description: "Toàn quyền hệ thống (full access)", isAdmin: true, sortOrder: 0 },
   { key: "qa", name: "QA", description: "Kiểm thử & chất lượng", isAdmin: false, sortOrder: 1 },
   { key: "dev", name: "Developer", description: "Lập trình viên", isAdmin: false, sortOrder: 2 },
-  { key: "sale", name: "Sale", description: "Kinh doanh / CRM", isAdmin: false, sortOrder: 3 },
+  // OGS-127: tên hiển thị "Business Development" (trước là "Sale"); key 'sale' / enum SALE giữ nguyên. DB đang chạy đổi bằng
+  // prisma/sql/2026-12-11-ogs127-role-admin.sql (seed chỉ đặt tên khi TẠO role, không đè tên Admin đã đổi).
+  { key: "sale", name: "Business Development", description: "Kinh doanh / CRM", isAdmin: false, sortOrder: 3 },
   { key: "operation", name: "Operation", description: "Vận hành", isAdmin: false, sortOrder: 4 },
   // Không map từ enum User.role — gán tay ở /roles (OGS-13).
   { key: "hr_admin", name: "HR Admin", description: "Quản lý hồ sơ nhân sự và danh mục", isAdmin: false, sortOrder: 5 },

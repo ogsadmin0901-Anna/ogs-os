@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { PERMISSIONS, SYSTEM_ROLES, DEFAULT_ROLE_GRANTS, ENUM_ROLE_TO_KEY } from "./catalog";
+import { ensureSystemRole } from "./system-role-seed";
 
 /**
  * Đồng bộ RBAC (idempotent). Nhận `db` để dùng được cả ở seed/bootstrap (standalone)
@@ -22,7 +23,7 @@ export async function syncPermissions(db: PrismaClient): Promise<void> {
 }
 
 /**
- * Seed 3 system role (admin/qa/dev) + grant mặc định cho qa/dev + backfill
+ * Seed system role (SYSTEM_ROLES) + grant mặc định + backfill
  * UserRoleAssignment từ User.role. Idempotent. admin = isAdmin (bypass, không cần grant).
  */
 export async function seedRbac(db: PrismaClient): Promise<{ permissions: number; roles: number; assignments: number }> {
@@ -30,10 +31,14 @@ export async function seedRbac(db: PrismaClient): Promise<{ permissions: number;
   const permByKey = new Map((await db.permission.findMany({ select: { id: true, key: true } })).map((p) => [p.key, p.id]));
 
   for (const r of SYSTEM_ROLES) {
-    const role = await db.role.upsert({
-      where: { key: r.key },
-      create: { key: r.key, name: r.name, description: r.description, isAdmin: r.isAdmin, isSystem: true, sortOrder: r.sortOrder },
-      update: { name: r.name, description: r.description, isAdmin: r.isAdmin, isSystem: true, sortOrder: r.sortOrder },
+    // OGS-127: tên / mô tả chỉ đặt khi TẠO role — không đè tên Admin đã đổi ở tab Phân quyền. Role Admin đã xoá (trừ 5 role gắn
+    // loại tài khoản) không tạo lại.
+    const found = await ensureSystemRole(db, r);
+    if (!found) continue;
+    const role = await db.role.update({
+      where: { id: found.id },
+      data: { isAdmin: r.isAdmin, isSystem: true, sortOrder: r.sortOrder },
+      select: { id: true },
     });
     // Grant mặc định CHỈ khi role chưa có grant nào (không đè chỉnh sửa thủ công sau này).
     if (!r.isAdmin) {

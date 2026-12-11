@@ -10,7 +10,7 @@ interface Grant {
   permissionId: string;
 }
 
-function fakeDb(initial: { roles?: { key: string; isSystem: boolean }[]; grants?: Grant[] } = {}) {
+function fakeDb(initial: { roles?: { key: string; isSystem: boolean }[]; grants?: Grant[]; deletedKeys?: string[] } = {}) {
   const perms = new Map<string, string>();
   const roles = new Map((initial.roles ?? []).map((r) => [r.key, { id: `role-${r.key}`, isSystem: r.isSystem }]));
   const grants: Grant[] = [...(initial.grants ?? [])];
@@ -22,10 +22,16 @@ function fakeDb(initial: { roles?: { key: string; isSystem: boolean }[]; grants?
       },
     },
     role: {
+      findUnique: async ({ where }: { where: { key: string } }) => roles.get(where.key) ?? null,
       upsert: async ({ where }: { where: { key: string } }) => {
         if (!roles.has(where.key)) roles.set(where.key, { id: `role-${where.key}`, isSystem: true });
         return roles.get(where.key)!;
       },
+    },
+    // OGS-127: nhật ký xoá role — key Admin đã xoá thì seed không tạo lại.
+    roleChangeLog: {
+      count: async ({ where }: { where: { roleKey: string; field: string } }) =>
+        where.field === "delete" && (initial.deletedKeys ?? []).includes(where.roleKey) ? 1 : 0,
     },
     rolePermission: {
       count: async ({ where }: { where: { permissionId: { in: string[] } } }) => grants.filter((g) => where.permissionId.in.includes(g.permissionId)).length,
@@ -65,4 +71,17 @@ test("vai trò tự tạo trùng key (không phải hệ thống) → không t�
   const f = fakeDb({ roles: [{ key: "ceo", isSystem: false }, { key: "operation", isSystem: true }] });
   await seedCommerce(f.db);
   assert.deepEqual(f.grants.map((g) => g.roleId).sort(), ["role-operation", "role-operation"]);
+});
+
+test("OGS-127: vai trò CEO Admin đã xoá → không tạo lại, chỉ cấp cho Operation", async () => {
+  const f = fakeDb({ roles: [{ key: "operation", isSystem: true }], deletedKeys: ["ceo"] });
+  await seedCommerce(f.db);
+  assert.equal(f.roles.has("ceo"), false);
+  assert.deepEqual(f.grants.map((g) => g.roleId).sort(), ["role-operation", "role-operation"]);
+});
+
+test("OGS-127: role gắn loại tài khoản (Operation) bị xoá vẫn được tạo lại", async () => {
+  const f = fakeDb({ deletedKeys: ["operation"] });
+  await seedCommerce(f.db);
+  assert.ok(f.roles.has("operation"));
 });

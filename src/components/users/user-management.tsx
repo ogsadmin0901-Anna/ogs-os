@@ -58,9 +58,13 @@ const ROLE_OPTIONS = [
   { value: "ADMIN", label: "Admin" },
   { value: "QA", label: "QA" },
   { value: "DEV", label: "Dev" },
-  { value: "SALE", label: "Sale" },
+  // OGS-127: loại tài khoản SALE hiện "Business Development" (mã nội bộ giữ SALE) — cùng tên role ở tab Phân quyền.
+  { value: "SALE", label: "Business Development" },
   { value: "OPERATION", label: "Operation" },
 ];
+
+/** Nhãn loại tài khoản hiện ở bảng (giá trị enum → tên). Ngoài danh sách (vd SYSTEM) → hiện nguyên mã. */
+const ROLE_LABEL: Record<string, string> = Object.fromEntries(ROLE_OPTIONS.map((o) => [o.value, o.label]));
 
 /** Quyền của người xem — chỉ để ẩn nút; server (actions/users) kiểm lại từng thao tác. */
 export interface UserManagementPermissions {
@@ -238,7 +242,7 @@ export function UserManagement({
                     className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${ROLE_BADGE[user.role] ?? "bg-slate-100 text-slate-600"}`}
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${ROLE_DOT[user.role] ?? "bg-slate-400"}`} />
-                    {user.role}
+                    {ROLE_LABEL[user.role] ?? user.role}
                   </span>
                 </TableCell>
                 <TableCell>

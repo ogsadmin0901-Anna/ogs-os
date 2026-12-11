@@ -4,11 +4,12 @@ import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { requireAuth } from "@/lib/require-auth";
 import { requirePermission } from "@/lib/rbac/require";
-import { getMyPermissionKeys } from "@/lib/rbac/can";
+import { getMyPermissionKeys, isAdminUser } from "@/lib/rbac/can";
 import { ActionError } from "@/lib/action-error";
 import { assertId, assertIdArray } from "@/lib/ids";
 import { isSystemAdmin } from "@/lib/permissions";
 import { ENUM_ROLE_TO_KEY, PERMISSIONS } from "@/lib/rbac/catalog";
+import { ADMIN_ONLY_ROLE_INFO, ADMIN_ROLE_LOCKED, isRoleColorKey, roleDeleteBlock, roleInfoChanges } from "@/lib/rbac/role-admin-model";
 
 /** Key quyền toàn app hiện hành. Dòng permission cũ còn trong DB (vd sales.* — đã chuyển vào vai trò của space) bị bỏ qua. */
 const CATALOG_KEYS: ReadonlySet<string> = new Set(PERMISSIONS.map((p) => p.key));
@@ -49,6 +50,7 @@ export async function getRolesWithMatrix() {
       key: r.key,
       name: r.name,
       description: r.description,
+      color: r.color,
       isSystem: r.isSystem,
       isAdmin: r.isAdmin,
       userCount: r._count.userRoles,
@@ -87,33 +89,83 @@ export async function createRole(data: { key: string; name: string; description?
   // Role tạo mới luôn isAdmin=false (chỉ system role "admin" có bypass).
   const role = await db.role.create({ data: { key, name, description } });
   revalidatePath("/roles");
+  revalidatePath("/hr/roles");
   return role;
 }
 
-export async function updateRole(id: string, data: { name?: string; description?: string }) {
-  await requirePermission("roles.manage");
+/**
+ * Chỉ Admin hệ thống (enum ADMIN hoặc giữ role isAdmin — cùng luật bypass của can()) được đổi tên / màu / mô tả và xoá role
+ * (OGS-127). CEO / người chỉ có roles.manage bị từ chối. Tạo role + sửa ma trận quyền vẫn theo roles.manage như cũ.
+ */
+async function requireRoleAdmin() {
+  const session = await requireAuth();
+  if (!(await isAdminUser(session.user.id))) throw new ActionError(ADMIN_ONLY_ROLE_INFO);
+  return session;
+}
+
+/** Đổi tên / màu / mô tả role (ngăn chi tiết ở tab Phân quyền). Mỗi trường đổi ghi 1 dòng nhật ký. Role Admin khoá. */
+export async function updateRole(id: string, data: { name?: string; description?: string; color?: string | null }) {
+  const session = await requireRoleAdmin();
   const roleId = assertId(id, "Mã role");
   const name = data?.name === undefined ? undefined : cleanText(data.name, "Tên", 100);
   if (name === "") throw new ActionError("Tên không được trống");
   const description = data?.description === undefined ? undefined : cleanText(data.description, "Mô tả", 500) || null;
-  await db.role.update({
-    where: { id: roleId },
-    data: {
-      ...(name !== undefined ? { name } : {}),
-      ...(description !== undefined ? { description } : {}),
-    },
+  const color = data?.color === undefined ? undefined : data.color === null || data.color === "" ? null : data.color;
+  if (color !== undefined && color !== null && !isRoleColorKey(color)) throw new ActionError("Màu không hợp lệ");
+
+  await db.$transaction(async (tx) => {
+    const role = await tx.role.findUnique({
+      where: { id: roleId },
+      select: { id: true, key: true, name: true, description: true, color: true, isAdmin: true },
+    });
+    if (!role) throw new ActionError("Role không tồn tại");
+    if (role.isAdmin) throw new ActionError(ADMIN_ROLE_LOCKED);
+    const after = {
+      name: name ?? role.name,
+      description: description === undefined ? role.description : description,
+      color: color === undefined ? role.color : color,
+    };
+    const changes = roleInfoChanges(role, after);
+    if (changes.length === 0) return;
+    await tx.role.update({ where: { id: role.id }, data: after });
+    await tx.roleChangeLog.createMany({
+      data: changes.map((c) => ({
+        roleId: role.id,
+        roleKey: role.key,
+        roleName: after.name,
+        field: c.field,
+        oldValue: c.oldValue,
+        newValue: c.newValue,
+        changedById: session.user.id,
+      })),
+    });
   });
   revalidatePath("/roles");
+  revalidatePath("/hr/roles");
 }
 
+/**
+ * Xoá role: chỉ Admin hệ thống; không xoá role Admin và 4 role gắn loại tài khoản (seed tạo lại); role còn người → chặn, báo số
+ * người. Đếm lại + ghi nhật ký + xoá trong 1 transaction. Role hệ thống đã xoá không bị seed tạo lại (system-role-seed.ts).
+ */
 export async function deleteRole(id: string) {
-  await requirePermission("roles.manage");
-  const role = await db.role.findUnique({ where: { id: assertId(id, "Mã role") }, include: { _count: { select: { userRoles: true } } } });
-  if (!role) return;
-  if (role.isSystem) throw new ActionError("Không xoá được system role (admin/qa/dev)");
-  if (role._count.userRoles > 0) throw new ActionError("Còn user đang gán role này — gỡ gán trước khi xoá");
-  await db.role.delete({ where: { id } });
+  const session = await requireRoleAdmin();
+  const roleId = assertId(id, "Mã role");
+  await db.$transaction(async (tx) => {
+    const role = await tx.role.findUnique({
+      where: { id: roleId },
+      select: { id: true, key: true, name: true, isSystem: true, isAdmin: true, _count: { select: { userRoles: true } } },
+    });
+    if (!role) return;
+    const blocked = roleDeleteBlock({ ...role, userCount: role._count.userRoles });
+    if (blocked) throw new ActionError(blocked);
+    await tx.roleChangeLog.create({
+      data: { roleId: role.id, roleKey: role.key, roleName: role.name, field: "delete", oldValue: role.name, newValue: null, changedById: session.user.id },
+    });
+    await tx.role.delete({ where: { id: role.id } });
+  });
   revalidatePath("/roles");
+  revalidatePath("/hr/roles");
 }
 
 /** Bật/tắt 1 quyền cho 1 role. Admin role (isAdmin) full access → không cho chỉnh. */

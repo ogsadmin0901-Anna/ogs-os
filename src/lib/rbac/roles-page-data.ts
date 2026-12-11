@@ -1,6 +1,6 @@
 import "server-only";
 import { getRolesWithMatrix, getUsersWithRoles } from "@/actions/roles";
-import { getMyPermissionKeys } from "@/lib/rbac/can";
+import { getMyPermissionKeys, isAdminUser } from "@/lib/rbac/can";
 import type { AuthSession } from "@/lib/require-auth";
 import { ensureFinanceSeeded } from "@/lib/finance/finance-access";
 import { ensureCommerceSeeded } from "@/lib/commerce/commerce-access";
@@ -20,7 +20,11 @@ export async function loadRolesPageData(session: AuthSession) {
   // getUsersWithRoles cần users.view → chỉ gọi khi có quyền, tránh throw làm crash trang
   // cho role chỉ có roles.view (phần "gán role cho user" ẩn — vd HR ở tab Phân quyền).
   const canViewUsers = perms.includes("users.view");
-  const [data, users] = await Promise.all([getRolesWithMatrix(), canViewUsers ? getUsersWithRoles() : Promise.resolve([])]);
+  const [data, users, roleAdmin] = await Promise.all([
+    getRolesWithMatrix(),
+    canViewUsers ? getUsersWithRoles() : Promise.resolve([]),
+    isAdminUser(session.user.id),
+  ]);
   return {
     roles: data.roles,
     permissions: data.permissions,
@@ -29,5 +33,7 @@ export async function loadRolesPageData(session: AuthSession) {
     canViewUsers,
     currentUserId: session.user.id,
     isAdmin: session.user.role === "ADMIN",
+    /** OGS-127: Admin hệ thống (enum ADMIN hoặc role isAdmin) — đổi tên / màu / mô tả, xoá role. Máy chủ kiểm lại (requireRoleAdmin). */
+    canEditRoleInfo: roleAdmin,
   };
 }

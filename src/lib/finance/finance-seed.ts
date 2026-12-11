@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { DEFAULT_ROLE_GRANTS, PERMISSIONS, SYSTEM_ROLES } from "@/lib/rbac/catalog";
+import { ensureSystemRole } from "@/lib/rbac/system-role-seed";
 import { COST_CENTERS } from "@/lib/finance/finance-catalog";
 
 // Nạp dữ liệu Finance lần đầu (OGS-69). Chạy lại an toàn — không xoá, không đè chỉnh sửa ở /roles:
@@ -24,11 +25,9 @@ async function seedFinanceRbac(db: PrismaClient): Promise<void> {
   }
   for (const roleKey of FINANCE_ROLE_KEYS) {
     const def = SYSTEM_ROLES.find((r) => r.key === roleKey)!;
-    const role = await db.role.upsert({
-      where: { key: def.key },
-      create: { key: def.key, name: def.name, description: def.description, isAdmin: false, isSystem: true, sortOrder: def.sortOrder },
-      update: {},
-    });
+    // Role Admin đã xoá ở tab Phân quyền → không tạo lại (OGS-127).
+    const role = await ensureSystemRole(db, def);
+    if (!role) continue;
     // Vai trò tự tạo trùng key (isSystem = false) không phải của seed → không tự cấp quyền.
     if (!role.isSystem || (await db.rolePermission.count({ where: { roleId: role.id } })) > 0) continue;
     const data = (DEFAULT_ROLE_GRANTS[roleKey] ?? [])
