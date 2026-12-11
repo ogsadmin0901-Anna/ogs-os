@@ -105,9 +105,9 @@ export function shortDay(v: DateLike): string {
   return `${u.getUTCDate()}/${u.getUTCMonth() + 1}`;
 }
 
-/** "Mục tiêu 30/11" — null khi goal chưa có ngày mục tiêu. */
-export function goalTargetLabel(goal: Pick<TimelineGoal, "endDate">): string | null {
-  return goal.endDate ? `Mục tiêu ${shortDay(goal.endDate)}` : null;
+/** Ngày mục tiêu gọn "30/11" (giao diện ghép chữ "Mục tiêu" / "Target" qua i18n) — null khi goal chưa có ngày mục tiêu. */
+export function goalTargetDay(goal: Pick<TimelineGoal, "endDate">): string | null {
+  return goal.endDate ? shortDay(goal.endDate) : null;
 }
 
 // ── Thanh goal (dòng GOAL khi xem theo goal) ──
@@ -153,9 +153,11 @@ function vnDateText(v: DateLike): string | null {
 }
 
 export interface GoalRangeText {
-  /** "01/09 → 30/11/2026" (khác năm: đủ năm 2 đầu) · "Đến 30/11/2026" · "Từ 01/09/2026". */
+  /** range: có cả 2 ngày · until: chỉ có ngày mục tiêu · from: chỉ có ngày bắt đầu. Chữ "Đến" / "Từ" ghép ở giao diện (i18n). */
+  kind: "range" | "until" | "from";
+  /** range: "01/09 → 30/11/2026" (khác năm: đủ năm 2 đầu) · until / from: ngày "30/11/2026". */
   full: string;
-  /** Bản gọn khi thanh hẹp: "01/09 → 30/11" · "Đến 30/11" · "Từ 01/09". */
+  /** Bản gọn khi thanh hẹp: "01/09 → 30/11" · "30/11". */
   short: string;
 }
 
@@ -164,10 +166,10 @@ export function goalRangeText(goal: Pick<TimelineGoal, "startDate" | "endDate">)
   const e = vnDateText(goal.endDate);
   if (s && e) {
     const full = s.slice(6) === e.slice(6) ? `${s.slice(0, 5)} → ${e}` : `${s} → ${e}`;
-    return { full, short: `${s.slice(0, 5)} → ${e.slice(0, 5)}` };
+    return { kind: "range", full, short: `${s.slice(0, 5)} → ${e.slice(0, 5)}` };
   }
-  if (e) return { full: `Đến ${e}`, short: `Đến ${e.slice(0, 5)}` };
-  if (s) return { full: `Từ ${s}`, short: `Từ ${s.slice(0, 5)}` };
+  if (e) return { kind: "until", full: e, short: e.slice(0, 5) };
+  if (s) return { kind: "from", full: s, short: s.slice(0, 5) };
   return null;
 }
 
@@ -178,19 +180,23 @@ export function goalDurationDays(goal: Pick<TimelineGoal, "startDate" | "endDate
   return s !== null && e !== null && e >= s ? e - s + 1 : null;
 }
 
-/** "còn 73 ngày" / "hôm nay là ngày mục tiêu" / "đã quá 5 ngày" (late). null khi goal đã đóng hoặc chưa có ngày mục tiêu. */
-export function goalCountdown(
-  goal: Pick<TimelineGoal, "status" | "endDate">,
-  today: Date,
-): { text: string; late: boolean } | null {
+/** left: còn `days` ngày · today: hôm nay là ngày mục tiêu · late: đã quá `days` ngày. Chữ ghép ở giao diện (i18n).
+ *  null khi goal đã đóng hoặc chưa có ngày mục tiêu. */
+export interface GoalCountdown {
+  kind: "left" | "today" | "late";
+  days: number;
+  late: boolean;
+}
+
+export function goalCountdown(goal: Pick<TimelineGoal, "status" | "endDate">, today: Date): GoalCountdown | null {
   if (CLOSED.includes(goal.status)) return null;
   const t = vnDayIndex(goal.endDate);
   const d = vnDayIndex(today);
   if (t === null || d === null) return null;
   const left = t - d;
-  if (left > 0) return { text: `còn ${left} ngày`, late: false };
-  if (left === 0) return { text: "hôm nay là ngày mục tiêu", late: false };
-  return { text: `đã quá ${-left} ngày`, late: true };
+  if (left > 0) return { kind: "left", days: left, late: false };
+  if (left === 0) return { kind: "today", days: 0, late: false };
+  return { kind: "late", days: -left, late: true };
 }
 
 /** Thanh kết thúc sau ngày mục tiêu bao nhiêu ngày (0 = không vượt / thiếu ngày). */
@@ -198,10 +204,6 @@ export function overrunDays(end: DateLike, target: DateLike): number {
   const e = vnDayIndex(end);
   const t = vnDayIndex(target);
   return e !== null && t !== null && e > t ? e - t : 0;
-}
-
-export function overrunTitle(days: number): string {
-  return `Vượt ngày mục tiêu ${days} ngày`;
 }
 
 // ── Lịch của 1 việc ──
@@ -251,7 +253,8 @@ export function goalRelevanceGroup(goal: Pick<TimelineGoal, "status" | "startDat
   return 0;
 }
 
-export const GOAL_RELEVANCE_LABELS = ["Đang chạy", "Sắp bắt đầu", "Quá ngày mục tiêu", "Đã xong / huỷ"] as const;
+/** Khoá i18n của nhóm goal theo goalRelevanceGroup (0..3) — chữ ở components.spaces.timelineGoalPicker.nhom.*. */
+export const GOAL_RELEVANCE_KEYS = ["dangChay", "sapBatDau", "quaNgayMucTieu", "daXong"] as const;
 
 /** Đang chạy (sắp tới hạn trước) → sắp bắt đầu → quá hạn (mới quá trước) → đã đóng. */
 export function rankGoalsByRelevance<G extends Pick<TimelineGoal, "title" | "status" | "startDate" | "endDate">>(

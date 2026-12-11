@@ -10,6 +10,7 @@ import type { Customer360 } from "@/actions/crm-customer-360";
 import type { CustomerInfo } from "@/actions/crm-customer-info";
 import type { LeadOptions } from "@/actions/crm-leads";
 import { CustomSelect } from "@/components/custom-select";
+import { ClampText } from "@/components/ui/clamp-text";
 import { MODAL_INPUT, MODAL_TEXTAREA } from "@/components/goals/goal-modal";
 import { CustomerCodeDialog } from "@/components/sales/customer/customer-code-dialog";
 import { formatVnDateTime } from "@/components/sales/customer/customer-format";
@@ -99,10 +100,11 @@ const LINK = "font-medium text-blue-700 hover:text-blue-800 hover:underline";
 
 const textOrDash = (v: string | null | undefined): ReactNode => (v && v.trim() ? v : EMPTY);
 
+// OGS-116: điện thoại (< sm) nhãn ở trên, nội dung rộng hết khung; từ sm cột nhãn ≤ 30% (tối đa 150px).
 function Row({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
-    <div className="flex items-start gap-3 py-1.5" title={hint}>
-      <dt className="w-[150px] shrink-0 pt-px text-[12px] font-medium text-slate-500">{label}</dt>
+    <div className="flex flex-col gap-0.5 py-1.5 sm:flex-row sm:items-start sm:gap-3" title={hint}>
+      <dt className="pt-px text-[12px] font-medium text-slate-500 sm:w-[30%] sm:max-w-[150px] sm:shrink-0">{label}</dt>
       <dd className="m-0 min-w-0 flex-1 break-words text-[13px] text-slate-800">{children}</dd>
     </div>
   );
@@ -407,7 +409,8 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
         </Group>
         <Group title={tr("tagsGhiChu")}>
           <Row label={tr("tags")}>{c.tags?.trim() ? <TagChips tags={splitTags(c.tags)} /> : EMPTY}</Row>
-          <Row label={tr("ghiChu")}><span className="whitespace-pre-line">{textOrDash(c.notes)}</span></Row>
+          {/* OGS-116: ghi chú dài giữ xuống dòng, hiện ~6 dòng + "Xem thêm" / "Thu gọn". */}
+          <Row label={tr("ghiChu")}>{c.notes?.trim() ? <ClampText text={c.notes} lines={6} className="whitespace-pre-wrap" /> : EMPTY}</Row>
           {(profile?.strengths || profile?.weaknesses) && (
             <>
               <Row label={tr("diemManh")}><span className="whitespace-pre-line">{textOrDash(profile?.strengths)}</span></Row>

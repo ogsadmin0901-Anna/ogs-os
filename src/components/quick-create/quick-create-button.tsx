@@ -513,7 +513,7 @@ export function QuickCreateDialog({
                 <CustomSelect
                   value={spaceId}
                   onChange={onSpaceChange}
-                  options={spaces.map((s) => ({ value: s.id, label: `${s.name} (${s.key})` }))}
+                  options={spaces.map((s) => ({ value: s.id, label: s.name }))}
                   placeholder={tr("chonSpace")}
                   aria-labelledby={spaceLabelId}
                   emptyText={tr("khongCoSpaceNaoKhop")}

@@ -379,7 +379,7 @@ const taskTypesOf = (spaceId: string): Promise<ProjectTaskType[]> =>
 
 /**
  * Tab Projects của space: mọi dự án (chưa kết thúc trước — compareProjects) kèm trạng thái check-in + lựa chọn cho hộp "Tạo dự án".
- * Lọc Người phụ trách / Sản phẩm + cách nhóm làm ở giao diện (src/lib/projects/list-view.ts) — 1 space ít dự án.
+ * Lọc Người phụ trách / Khách hàng / Dịch vụ + cách nhóm làm ở giao diện (src/lib/projects/list-view.ts) — 1 space ít dự án.
  */
 export async function listProjects(input: { spaceId: string }): Promise<ProjectListData> {
   const session = await requireAuth();
@@ -403,6 +403,8 @@ export async function listProjects(input: { spaceId: string }): Promise<ProjectL
         // Người tham gia (EXC-1788) — "Của tôi" gồm dự án mình tham gia; quyền sửa của người tham gia.
         members: { select: { userId: true } },
         product: { select: { id: true, name: true } },
+        // OGS-116: lọc / nhóm theo Dịch vụ ở danh sách.
+        serviceCategory: { select: { id: true, name: true } },
         epics: { select: { workItemId: true } },
         targets: TARGET_SELECT,
         planStatus: true,
@@ -452,6 +454,7 @@ export async function listProjects(input: { spaceId: string }): Promise<ProjectL
       owner: r.owner,
       planner: r.planner,
       product: r.product,
+      service: r.serviceCategory,
       groupCount: epicIds.length,
       epicIds,
       taskDone: tally.done,

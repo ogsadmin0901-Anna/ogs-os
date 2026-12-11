@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, useMemo, useRef, useCallback, useEffect } from "react";
+import { Fragment, useState, useMemo, useRef, useCallback, useEffect, useId } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
@@ -27,6 +27,8 @@ import { TimelineGoalMarkers } from "@/components/spaces/timeline-goal-markers";
 import { TimelineGoalRow } from "@/components/spaces/timeline-goal-row";
 import { TimelineGridLines, TimelineHeader, TimelineTodayLine, useElementWidth, weekLabelMode } from "@/components/spaces/timeline-grid-header";
 import { TimelineSettingsMenu } from "@/components/spaces/timeline-settings-menu";
+import { TimelineEpicList } from "@/components/spaces/timeline-epic-list";
+import { FilterButton } from "@/components/os/filter-panel";
 import { completedCutoff, showsDoneEpic, type DisplayMonths } from "@/lib/timeline-done-epics";
 import { pickableSprints } from "@/lib/sprint-options";
 import type { PlanReviewRef } from "@/lib/projects/plan-review-refs";
@@ -40,13 +42,12 @@ import {
   itemSchedule,
   matchesGoalSelection,
   overrunDays,
-  overrunTitle,
 } from "@/lib/timeline-goal-focus";
 import { TimelineMonthToolbar } from "@/components/spaces/timeline-month-toolbar";
 import { TimelineDayGridLines, TimelineDayHeader, TimelineMonthBand } from "@/components/spaces/timeline-day-grid";
 import { MIN_BAR_PX, TimelineLanes, barPosition } from "@/components/spaces/timeline-lanes";
-import { useMonthScope, useScrollToMonth, useTimelineMonth } from "@/components/spaces/use-timeline-month";
-import { dayZoomMinWidth, dayZoomScale, gridDayYmd, isTimelineYear, itemBarDates, monthTitle, scaleCovering, snappedRangeYmd } from "@/lib/timeline-month";
+import { useMonthScope, useMonthTitle, useScrollToMonth, useTimelineMonth } from "@/components/spaces/use-timeline-month";
+import { dayZoomMinWidth, dayZoomScale, gridDayYmd, isTimelineYear, itemBarDates, scaleCovering, snappedRangeYmd } from "@/lib/timeline-month";
 import type { TimelineGoal } from "@/lib/goal-types";
 import { calculateEpicProgress } from "@/lib/utils";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -74,7 +75,7 @@ import { lazy } from "react";
 import { actionErrorMessage } from "@/lib/action-error";
 import { WorkItemDeleteMenuItem, useWorkItemDeleteDialog } from "@/components/spaces/work-item-actions-menu";
 import { isSubmitEnter } from "@/lib/submit-enter";
-import { EDGE_HANDLE_PX, edgeDragLabel, edgeDragRange, edgeHandleLayout, edgeSaveErrorMessage, gridDayAt, passedDragThreshold } from "@/lib/timeline-edge-drag-model";
+import { EDGE_HANDLE_PX, edgeDragRange, edgeHandleLayout, gridDayAt, passedDragThreshold, ymdToDmy } from "@/lib/timeline-edge-drag-model";
 import { managerIdForCreate, NewItemManagerPicker } from "@/components/spaces/work-item-manager-field";
 import { defaultManagerByHuman, usesManager } from "@/lib/work-item-manager-model";
 import { isClosedStatus } from "@/lib/work-item-status";
@@ -82,8 +83,6 @@ import { useTranslations } from "next-intl";
 const WorkItemDetailPanel = lazy(() => import("@/components/spaces/work-item-detail-panel").then((m) => ({ default: m.WorkItemDetailPanel })));
 const EpicDetailPanel = lazy(() => import("@/components/spaces/epic-detail-panel").then((m) => ({ default: m.EpicDetailPanel })));
 
-/** Giá trị "Chưa chọn" của bộ lọc Người phụ trách. */
-const NO_MANAGER = "__no_manager__";
 interface WorkItemType { id: string; name: string; icon: string; color: string }
 interface WorkItemData {
   id: string; title: string; status: string; priority: string; taskNumber: number | null;
@@ -200,8 +199,8 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
   /** Timeline dự án: người xem sửa được dự án → menu ⋯ của epic có "Bỏ khỏi dự án" (owner 2026-11-27). Server vẫn kiểm. */
   canEditProject?: boolean;
 }) {
-  const tlWorkItem = useTranslations("common.workItem");
   const tr = useTranslations("components.spaces.spaceTimeline");
+  const monthTitle = useMonthTitle();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -228,13 +227,14 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
   const { request: requestDeleteEpic, dialog: deleteEpicDialog } = useWorkItemDeleteDialog(() => router.refresh());
   const { request: requestUnlinkEpic, dialog: unlinkEpicDialog } = useUnlinkEpicDialog(projectId, () => router.refresh());
   const [search, setSearch] = useState("");
+  // Ngăn "Bộ lọc" trên điện thoại (OGS-116).
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterPanelId = useId();
   // Bấm / rê ô trống snap theo TUẦN ở mọi mức thu phóng (Quý: trục tháng chia tuần; Tuần / Tháng: cột ngày).
   const unit: TimelineUnit = "1w";
   const [epicFilter, setEpicFilter] = useState("all");
   // Lọc theo người: "all" | userId | "none" (chưa giao). Chỉ theo PIC (Phụ trách) — người tạo không tính (owner 2026-10-23).
   const [assigneeFilter, setAssigneeFilter] = useState("all");
-  // Lọc theo Người phụ trách: "all" | userId | NO_MANAGER (chưa chọn).
-  const [managerFilter, setManagerFilter] = useState("all");
   const [productFilter, setProductFilter] = useState("all");
   const [workTypeFilter, setWorkTypeFilter] = useState("all");
   // Tùy chọn hiển thị kiểu Jira: ẩn epic đã hoàn thành + giới hạn dải tháng cho epic đã xong.
@@ -551,19 +551,6 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
   const keptAfterCreate = useCallback((x: { id: string; assignee: { id: string } | null }) =>
     createdIds.has(x.id) && (!x.assignee || x.assignee.id === assigneeFilter), [createdIds, assigneeFilter]);
 
-  const matchesManager = useCallback((x: { managerId?: string | null }) => {
-    if (managerFilter === "all") return true;
-    if (managerFilter === NO_MANAGER) return !x.managerId;
-    return x.managerId === managerFilter;
-  }, [managerFilter]);
-  // Người cho bộ lọc Người phụ trách: ai đang phụ trách epic / việc (tên + ảnh lấy từ thành viên); người xem lên đầu.
-  const managerPeople = useMemo(() => {
-    const ids = new Set([...epics, ...workItems].map((x) => x.managerId).filter((id): id is string => !!id));
-    const list = members.filter((m) => ids.has(m.id)).sort((a, b) => a.name.localeCompare(b.name, "vi"));
-    const me = list.find((p) => p.id === currentUserId);
-    return me ? [me, ...list.filter((p) => p !== me)] : list;
-  }, [epics, workItems, members, currentUserId]);
-
   // Người cho bộ lọc: ai đang phụ trách (PIC) epic / việc trong space; người xem lên đầu.
   const people = useMemo(() => {
     // Thành viên không có việc nào thì không hiện.
@@ -594,7 +581,6 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
       if (!matchesGoalSelection(e.goal?.id, selectedGoal)) return false;
       // Lọc người: epic khớp, hoặc có việc con khớp (epic vừa tạo ở đây giữ tới khi giao cho người khác).
       if (assigneeFilter !== "all" && !keptAfterCreate(e) && !matchesPerson(e) && !workItems.some((w) => w.parentId === e.id && matchesPerson(w))) return false;
-      if (managerFilter !== "all" && !createdIds.has(e.id) && !matchesManager(e) && !workItems.some((w) => w.parentId === e.id && matchesManager(w))) return false;
       // Xem theo goal: epic đã xong là một phần kế hoạch → luôn hiện (làm mờ).
       if (focusOn) return true;
       // Jira: epic đã hoàn thành chỉ hiện khi bật "Hiện đã hoàn thành" + ngày kết thúc (chưa có → lần cập nhật cuối) trong dải.
@@ -602,11 +588,10 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
       if (isDoneStatus(e.status)) return showsDoneEpic(e, { showCompleted, cutoff });
       return true;
     });
-  }, [epics, search, epicFilter, productFilter, selectedGoal, focusOn, showCompleted, displayMonths, assigneeFilter, matchesPerson, managerFilter, matchesManager, workItems, keptAfterCreate, createdIds]);
+  }, [epics, search, epicFilter, productFilter, selectedGoal, focusOn, showCompleted, displayMonths, assigneeFilter, matchesPerson, workItems, keptAfterCreate]);
 
   const baseItems = useMemo(() => workItems.filter((s) => {
     if (!keptAfterCreate(s) && !matchesPerson(s)) return false;
-    if (!createdIds.has(s.id) && !matchesManager(s)) return false;
     if (search && !s.title.toLowerCase().includes(search.toLowerCase())) return false;
     // Việc con của epic: mọi loại (Story / Task / Bug…) trừ Epic.
     if (s.workItemType?.name === "Epic") return false;
@@ -614,9 +599,18 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
     if (workTypeFilter !== "all" && s.workItemType?.id !== workTypeFilter) return false;
     if (!matchesGoalSelection(s.parentId ? epicGoalById.get(s.parentId) : null, selectedGoal)) return false;
     return true;
-  }), [workItems, search, matchesPerson, matchesManager, keptAfterCreate, productFilter, workTypeFilter, selectedGoal, epicGoalById, epicProductById, createdIds]);
+  }), [workItems, search, matchesPerson, keptAfterCreate, productFilter, workTypeFilter, selectedGoal, epicGoalById, epicProductById]);
   // "Chỉ việc trong tháng" lọc tiếp trên kết quả các bộ lọc trên (kèm tháng có kế hoạch cho bộ chọn tháng).
   const { epics: filteredEpics, items: filteredItems, busyMonths } = useMonthScope({ epics: baseEpics, items: baseItems, sprintById, plan: focusOn, nav, keepIds: createdIds });
+  // Số bộ lọc trong trang đang bật (nút "Bộ lọc (n)" trên điện thoại). Dự án / goal là ngữ cảnh trên URL — không tính, "Xoá lọc" không đụng.
+  const filterCount = [search.trim() !== "", epicFilter !== "all", assigneeFilter !== "all", productFilter !== "all", workTypeFilter !== "all"].filter(Boolean).length;
+  const clearFilters = () => {
+    setSearch("");
+    setEpicFilter("all");
+    setAssigneeFilter("all");
+    setProductFilter("all");
+    setWorkTypeFilter("all");
+  };
 
   // Mô hình "xem theo goal": epic của goal, thang vừa khít goal, phân tích kế hoạch, ngày mục tiêu.
   const focus = useMemo(() => (selectedGoal
@@ -805,7 +799,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
       } catch (err) {
         // Lỗi → thanh về ngày cũ (chỉ khi chưa có lượt kéo mới hơn trên thanh này).
         setPendingDates((prev) => { if (prev[drag.id]?.seq !== seq) return prev; const next = { ...prev }; delete next[drag.id]; return next; });
-        if (drag.type === "epic" && drag.edge !== "move") toast.error(edgeSaveErrorMessage(drag.edge, actionErrorMessage(err, tr("coLoiXayRaVui"))));
+        if (drag.type === "epic" && drag.edge !== "move") toast.error(tr(drag.edge === "left" ? "khongLuuDuocNgayBatDau" : "khongLuuDuocNgayKetThuc", { reason: actionErrorMessage(err, tr("coLoiXayRaVui")) }));
         else toast.error(actionErrorMessage(err, tr("khongDoiDuocHan")));
       }
     };
@@ -1022,7 +1016,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
       const text = type === "item"
         ? tr("han", { value: fmtDateShort(dragDates.end) })
         : dragEdge === "left" || dragEdge === "right"
-          ? edgeDragLabel(dragEdge, gridDayYmd(dragEdge === "left" ? dragDates.start : dragDates.end))
+          ? tr(dragEdge === "left" ? "batDauNgay" : "ketThucNgay", { value: ymdToDmy(gridDayYmd(dragEdge === "left" ? dragDates.start : dragDates.end)) })
           : `${fmtDateShort(dragDates.start)} → ${fmtDateShort(dragDates.end)}`;
       // Nhãn đặt ngay trên mép đang kéo (thân thanh / việc: giữa thanh như cũ).
       // Mép trái nằm dưới cột tên khi cuộn → nhãn ở mép lưới đang thấy (cùng chỗ tay kéo).
@@ -1086,8 +1080,8 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
         onMouseMove={(e) => { e.stopPropagation(); setHoverWeek(null); }} onClick={(e) => e.stopPropagation()}>
         <span
           role="img"
-          aria-label={over ? tr("han2", { value: fmtDateShort(day), value2: overrunTitle(over) }) : tr("han", { value: fmtDateShort(day) })}
-          title={over ? tr("han2", { value: fmtDateShort(day), value2: overrunTitle(over) }) : editable ? tr("hanKeoDeDoiHan", { value: fmtDateShort(day) }) : tr("han", { value: fmtDateShort(day) })}
+          aria-label={over ? tr("han2", { value: fmtDateShort(day), value2: tr("vuotNgayMucTieu", { days: over }) }) : tr("han", { value: fmtDateShort(day) })}
+          title={over ? tr("han2", { value: fmtDateShort(day), value2: tr("vuotNgayMucTieu", { days: over }) }) : editable ? tr("hanKeoDeDoiHan", { value: fmtDateShort(day) }) : tr("han", { value: fmtDateShort(day) })}
           onMouseDown={(ev) => onDragStart(ev, itemId, "item", "move", deadline, deadline)}
           className={`-ml-1.5 h-3 w-3 shrink-0 rotate-45 rounded-[2px] ring-2 ring-white ${editable ? "cursor-grab active:cursor-grabbing" : ""} ${over ? "bg-red-500" : done ? "bg-green-500/70" : "bg-slate-500"} ${isDragging ? "ring-blue-400" : ""}`}
         />
@@ -1113,7 +1107,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
     if (sch.kind === "deadline" && sch.end) return renderDeadlineMarker(item.id, sch.end, over, done);
     if (sch.kind === "sprint") {
       return renderDragBar({
-        id: item.id, type: "item", start: sch.start, end: sch.end, title: over ? overrunTitle(over) : undefined,
+        id: item.id, type: "item", start: sch.start, end: sch.end, title: over ? tr("vuotNgayMucTieu", { days: over }) : undefined,
         className: `flex h-5 items-center rounded px-1.5 overflow-hidden ${over ? OVERRUN_BAR : sColors.bg} ${done ? "opacity-60" : ""}`,
         children: estimate,
       });
@@ -1355,7 +1349,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
             ) : (
               // Epic chưa có ngày bắt đầu: vẽ thanh 1 ngày tại ngày kết thúc — kéo mép trái chỉ ghi startDate, endDate giữ nguyên.
               renderDragBar({
-                id: epic.id, type: "epic", start: epicStart ?? epicEnd, end: epicEnd, title: over ? overrunTitle(over) : undefined,
+                id: epic.id, type: "epic", start: epicStart ?? epicEnd, end: epicEnd, title: over ? tr("vuotNgayMucTieu", { days: over }) : undefined,
                 className: `relative flex h-7 items-center overflow-hidden rounded-md ${over ? OVERRUN_BAR : colors.bg} ${focus && epicDone ? "opacity-60" : ""}`,
                 children: (
                   <>
@@ -1465,43 +1459,68 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
 
   const view = (
     <div className="space-y-4">
-      {/* Filters — Goal là điều khiển chính, đứng đầu */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/60 bg-white p-3 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+      {/* Filters — Goal là điều khiển chính, đứng đầu. OGS-116: điện thoại (< md) gom mọi ô lọc vào 1 nút "Bộ lọc (n)", bấm mở ngăn
+          ngay dưới (như trang Khách hàng); máy tính giữ 1 hàng như cũ. Các ô lọc chỉ dựng 1 lần (CSS đổi bố cục theo cỡ màn). */}
+      <div className="rounded-xl border border-slate-200/60 bg-white p-3 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+        <div className="flex items-center gap-2 md:hidden">
+          <FilterButton open={filtersOpen} count={filterCount} onToggle={() => setFiltersOpen((v) => !v)} controls={filterPanelId} />
+          <span className="ml-auto text-[12px] text-slate-500">{tr("epicsItems", { length: filteredEpics.length, length2: filteredItems.length })}</span>
+        </div>
+        <div
+          id={filterPanelId}
+          data-timeline-filters
+          className={`${filtersOpen ? "mt-3 grid grid-cols-1 gap-2 border-t border-slate-100 pt-3" : "hidden"} max-md:[&>button]:h-11 max-md:[&>button]:w-full max-md:[&>button]:max-w-none max-md:[&>button]:justify-between max-md:[&>button]:text-[14px] md:mt-0 md:flex md:flex-wrap md:items-center md:gap-3 md:border-t-0 md:pt-0`}
+        >
         {projectPicker && (
           <CustomSelect variant="filter" label={tr("duAn")} value={projectPicker.selectedId ?? "all"} onChange={setProjectParam} options={[{ value: "all", label: tr("tatCaDuAn") }, ...projectPicker.projects.map((p) => ({ value: p.id, label: p.name }))]} />
         )}
         {canGroup && (
           <button type="button" onClick={toggleGroupByProject} aria-pressed={groupByProject} data-timeline-group-by-project
-            className={`h-8 rounded-lg border px-3 text-[12px] font-medium transition-colors ${groupByProject ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
+            className={`h-8 rounded-lg border px-3 text-[12px] font-medium transition-colors max-md:hidden ${groupByProject ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
             {tr("nhomTheoDuAn")}
           </button>
         )}
         {canViewGoals && (hasGoals || focusOn) && (
           <TimelineGoalPicker goals={pickerGoals} selected={selectedGoal} onChange={setSelectedGoal} open={pickerOpen} onOpenChange={setPickerOpen} epicCounts={epicCounts} health={goalHealth} today={today} />
         )}
-        <div className="relative min-w-[140px] max-w-[200px]">
+        <div className="relative w-full md:w-auto md:min-w-[140px] md:max-w-[200px]">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" className="absolute left-2 top-1/2 -translate-y-1/2" aria-hidden><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-          <Input placeholder={tr("searchTimeline")} aria-label={tr("timTrenTimeline")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-7 text-[12px]" />
+          <Input placeholder={tr("searchTimeline")} aria-label={tr("timTrenTimeline")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-11 pl-7 text-[14px] md:h-8 md:text-[12px]" />
         </div>
         <CustomSelect variant="filter" label={tr("epic")} value={epicFilter} onChange={setEpicFilter} options={[{ value: "all", label: tr("tatCaEpic") }, ...epics.map((e) => ({ value: e.id, label: e.title }))]} />
         <CustomSelect variant="filter" label="PIC" value={assigneeFilter} onChange={setAssigneeFilter} options={[{ value: "all", label: tr("tatCaMoiNguoi") }, ...people.humans.map(assigneeFilterOption), { value: NO_ASSIGNEE, label: tr("chuaGiao") }, ...withAgentGroup(people.agents, assigneeFilterOption)]} />
-        <CustomSelect variant="filter" label={tlWorkItem("MANAGER_LABEL")} value={managerFilter} onChange={setManagerFilter} options={[{ value: "all", label: tr("tatCaMoiNguoi") }, ...managerPeople.map(assigneeFilterOption), { value: NO_MANAGER, label: tr("chuaChon") }]} />
         {products.length > 0 && (
           <CustomSelect variant="filter" label={tr("sanPham")} value={productFilter} onChange={setProductFilter} options={[{ value: "all", label: tr("tatCaSanPham") }, ...products.map((p) => ({ value: p.id, label: p.name }))]} />
         )}
         {workItemTypes.some((w) => w.name !== "Subtask" && w.name !== "Epic") && (
           <CustomSelect variant="filter" label={tr("loaiCV")} value={workTypeFilter} onChange={setWorkTypeFilter} options={[{ value: "all", label: tr("tatCaLoai") }, ...workItemTypes.filter((w) => w.name !== "Subtask" && w.name !== "Epic").map((w) => ({ value: w.id, label: w.name }))]} />
         )}
-        <span className="ml-auto text-[12px] text-slate-500">{tr("epicsItems", { length: filteredEpics.length, length2: filteredItems.length })}</span>
-        <TimelineSettingsMenu
-          showCompleted={showCompleted}
-          onShowCompletedChange={setShowCompleted}
-          displayMonths={displayMonths}
-          onDisplayMonthsChange={setDisplayMonths}
-          focusActive={!!focus}
-          onExpandAll={() => (focus ? setCollapsedInFocus(new Set()) : setExpandedEpics(new Set(filteredEpics.map((e) => e.id))))}
-          onCollapseAll={() => (focus ? setCollapsedInFocus(new Set(filteredEpics.map((e) => e.id))) : setExpandedEpics(new Set()))}
-        />
+        <span className="ml-auto hidden text-[12px] text-slate-500 md:inline">{tr("epicsItems", { length: filteredEpics.length, length2: filteredItems.length })}</span>
+        {/* Tuỳ chọn hiển thị (mở / thu gọn epic, epic đã xong) chỉ dùng cho lưới Gantt → chỉ máy tính. */}
+        <div className="hidden md:block">
+          <TimelineSettingsMenu
+            showCompleted={showCompleted}
+            onShowCompletedChange={setShowCompleted}
+            displayMonths={displayMonths}
+            onDisplayMonthsChange={setDisplayMonths}
+            focusActive={!!focus}
+            onExpandAll={() => (focus ? setCollapsedInFocus(new Set()) : setExpandedEpics(new Set(filteredEpics.map((e) => e.id))))}
+            onCollapseAll={() => (focus ? setCollapsedInFocus(new Set(filteredEpics.map((e) => e.id))) : setExpandedEpics(new Set()))}
+          />
+        </div>
+        </div>
+        {filtersOpen && (
+          <div className="mt-3 flex items-center justify-end gap-2 border-t border-slate-100 pt-2 md:hidden">
+            {filterCount > 0 && (
+              <button type="button" data-filter-clear onClick={clearFilters} className="os-btn os-btn-sm os-btn-ghost">
+                {tr("xoaLoc")}
+              </button>
+            )}
+            <button type="button" onClick={() => setFiltersOpen(false)} className="os-btn os-btn-sm os-btn-secondary">
+              {tr("dongBoLoc")}
+            </button>
+          </div>
+        )}
       </div>
 
       {belowFilters}
@@ -1516,8 +1535,11 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
         />
       )}
 
-      {/* Timeline */}
-      <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.06)]">
+      {/* Điện thoại (< md): danh sách epic thay lưới Gantt (OGS-116). */}
+      <TimelineEpicList className="md:hidden" epics={focus ? focus.epics : filteredEpics} onOpen={openEpicPanel} />
+
+      {/* Timeline — lưới Gantt chỉ từ md (gồm điện thoại xoay ngang ≥ md) */}
+      <div className="relative hidden overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.06)] md:block">
         <TimelineMonthToolbar nav={nav} busyMonths={busyMonths} />
         <div className="relative">
         {/* Tay kéo đổi độ rộng cột "Work" — nằm NGOÀI vùng cuộn ngang nên luôn dính ở mép cột */}

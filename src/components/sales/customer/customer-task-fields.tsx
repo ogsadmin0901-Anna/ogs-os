@@ -292,7 +292,7 @@ export function CustomerTaskFields({
           <CustomSelect
             value={targetSpace ? draft.pickedSpaceId : ""}
             onChange={(v) => set({ pickedSpaceId: v })}
-            options={spaceList.map((s) => ({ value: s.id, label: `${s.name} (${s.key})` }))}
+            options={spaceList.map((s) => ({ value: s.id, label: s.name }))}
             placeholder={tr("chonSpaceLuuTask")}
             aria-labelledby={spaceLabelId}
             emptyText={tr("khongCoSpaceNaoKhop")}

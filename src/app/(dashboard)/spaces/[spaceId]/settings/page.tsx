@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,6 +30,7 @@ interface SpaceData {
 }
 
 export default function SpaceSettingsPage() {
+  const t = useTranslations("app.dashboard.spaces.spaceId.settings.page");
   const router = useRouter();
   const params = useParams<{ spaceId: string }>();
   const spaceId = params.spaceId;
@@ -121,13 +123,13 @@ export default function SpaceSettingsPage() {
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
           <path d="M10 12L6 8L10 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        Back to Space
+        {t("quayLaiKhongGian")}
       </button>
 
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Space Settings</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t("caiDatKhongGian")}</h1>
         <p className="mt-1 text-[14px] text-slate-500">
-          Manage {space.name} ({space.key})
+          {t("quanLy", { name: space.name })}
         </p>
       </div>
 

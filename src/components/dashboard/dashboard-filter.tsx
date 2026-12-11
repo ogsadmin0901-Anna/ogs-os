@@ -66,7 +66,7 @@ export function DashboardFilter({
           placeholder="All Spaces"
           options={[
             { value: "all", label: "All Spaces" },
-            ...spaces.map((s) => ({ value: s.id, label: `${s.key} - ${s.name}` })),
+            ...spaces.map((s) => ({ value: s.id, label: s.name })),
           ]}
         />
       </div>

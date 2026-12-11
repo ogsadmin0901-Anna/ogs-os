@@ -25,7 +25,7 @@ export const KIND_OPTIONS = MEMORY_KINDS.map((k) => ({ value: k, label: KIND_LAB
 
 /** "Dùng chung" + từng space (giá trị "" = dùng chung). */
 export function scopeOptions(spaces: TrainingSpace[]) {
-  return [{ value: "", label: "Dùng chung mọi space" }, ...spaces.map((s) => ({ value: s.id, label: `${s.key} — ${s.name}` }))];
+  return [{ value: "", label: "Dùng chung mọi space" }, ...spaces.map((s) => ({ value: s.id, label: s.name }))];
 }
 
 /** dd/mm/yyyy */

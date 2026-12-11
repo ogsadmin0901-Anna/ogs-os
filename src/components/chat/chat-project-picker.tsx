@@ -200,7 +200,7 @@ function ProjectChoice({
           shown.map((g) => (
             <div key={g.spaceId} role="group" aria-label={`Space ${g.spaceName}`}>
               <div className="sticky top-0 z-10 border-b border-slate-100 bg-slate-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                {g.spaceName} <span className="font-normal normal-case text-slate-400">· {g.spaceKey}</span>
+                {g.spaceName}
               </div>
               {g.projects.map((p) => (
                 <button

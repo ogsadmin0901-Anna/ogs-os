@@ -209,6 +209,8 @@ export interface ProjectSummary {
   /** Agent lên plan (Agent PO) — null = người tự quản lý dự án. */
   planner: ProjectPerson | null;
   product: ProjectProductRef | null;
+  /** Dịch vụ của dự án (OGS-116 — lọc / nhóm ở danh sách); vắng / null = chưa gắn dịch vụ. */
+  service?: ProjectServiceCategoryRef | null;
   groupCount: number;
   /** Id các epic xem được của dự án (chỉ danh sách dự án — Timeline nhóm theo dự án). */
   epicIds?: string[];

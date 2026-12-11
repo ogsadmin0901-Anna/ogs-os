@@ -32,7 +32,7 @@ export function TrainingFilterBar({ filters, counts, spaces, onChange }: Trainin
   const spaceOptions = [
     { value: ALL, label: "Tất cả" },
     { value: SCOPE_SHARED, label: "Toàn hệ thống" },
-    ...spaces.map((s) => ({ value: s.id, label: `${s.key} — ${s.name}` })),
+    ...spaces.map((s) => ({ value: s.id, label: s.name })),
   ];
 
   return (

@@ -11,14 +11,13 @@ import { useTranslations } from "next-intl";
 const MS_DAY = 86_400_000;
 
 /**
- * Nhãn tuần theo bề rộng 1 tuần: đủ "W36 · 31/8 → 6/9" / gọn "W36 · 31/8" / chỉ "W36" /
- * "sparse" = "W36" cách 1 tuần (goal dài vẫn vừa màn) / không nhãn.
+ * Nhãn tuần theo bề rộng 1 tuần (OGS-116 — 1 dòng, hết chồng chữ): đủ "T48 · 23/11" (EN "W48 · 23/11") / chỉ "T48" /
+ * "sparse" = "T48" cách 1 tuần (goal dài vẫn vừa màn) / không nhãn.
  */
-export type WeekLabelMode = "full" | "compact" | "number" | "sparse" | "none";
+export type WeekLabelMode = "full" | "number" | "sparse" | "none";
 
 export function weekLabelMode(weekPx: number): WeekLabelMode {
-  if (weekPx >= 60) return "full";
-  if (weekPx >= 36) return "compact";
+  if (weekPx >= 68) return "full";
   if (weekPx >= 30) return "number";
   if (weekPx >= 14) return "sparse";
   return "none";
@@ -107,14 +106,15 @@ export function TimelineHeader({ scale, weekLines, leftW, weekLabels = "full", a
         <div className="relative h-7">
           {weekLabels !== "none" && weekStarts.map((wk, i) => {
             const center = (pctOf(wk, scale) + pctOf(new Date(wk.getTime() + 7 * MS_DAY), scale)) / 2;
-            const last = new Date(wk.getTime() + 6 * MS_DAY);
+            const week = isoWeek(wk);
             return (
-              <div key={i} className="absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center leading-tight" style={{ left: `${center}%` }}>
-                <span className="text-[10px] font-bold text-slate-600">W{isoWeek(wk)}</span>
-                {(weekLabels === "full" || weekLabels === "compact") && (
-                  <span className="whitespace-nowrap text-[9px] font-medium tabular-nums text-slate-500">
-                    {weekLabels === "compact" ? `${wk.getDate()}/${wk.getMonth() + 1}` : `${wk.getDate()}/${wk.getMonth() + 1} → ${last.getDate()}/${last.getMonth() + 1}`}
+              <div key={i} className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-[10px] leading-tight tabular-nums" style={{ left: `${center}%` }}>
+                {weekLabels === "full" ? (
+                  <span className="font-medium text-slate-500">
+                    <span className="font-bold text-slate-600">{t("tuanSo", { week })}</span> · {wk.getDate()}/{wk.getMonth() + 1}
                   </span>
+                ) : (
+                  <span className="font-bold text-slate-600">{t("tuanSo", { week })}</span>
                 )}
               </div>
             );

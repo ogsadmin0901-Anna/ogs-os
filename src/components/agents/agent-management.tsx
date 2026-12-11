@@ -177,7 +177,7 @@ function AgentCard({
   const personOptions = people.filter((p) => !controllerIds.has(p.id)).map((p) => ({ value: p.id, label: `${p.name} (@${p.username})` }));
   const [addRole, setAddRole] = useState<AgentSpaceRole>("member");
   const memberOf = new Set(agent.spaces.map((s) => s.spaceId));
-  const addable = spaces.filter((s) => !memberOf.has(s.id)).map((s) => ({ value: s.id, label: `${s.key} — ${s.name}` }));
+  const addable = spaces.filter((s) => !memberOf.has(s.id)).map((s) => ({ value: s.id, label: s.name }));
   const now = new Date();
   // Không vào space nào (và không Toàn quyền) = không thấy, không làm được việc nào — chỉ đọc kiến thức dùng chung.
   const noSpace = agent.spaces.length === 0 && !agent.fullAccess;

@@ -3,7 +3,7 @@
 import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useLinkRowNav } from "@/components/os/use-row-cursor";
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardList, FolderKanban, LayoutList, Lock, Package, Plus, RefreshCw, Target } from "lucide-react";
+import { Briefcase, Building2, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardList, FolderKanban, LayoutList, Lock, Plus, RefreshCw, Target } from "lucide-react";
 import { GoalStatusLozenge } from "@/components/goals/goal-ui";
 import { GOAL_STATUS_META } from "@/lib/goal-status";
 import { checkInDateLabel } from "@/lib/projects/check-in";
@@ -11,21 +11,26 @@ import { CustomSelect } from "@/components/custom-select";
 import { MultiSelectFilter } from "@/components/filters/multi-select-filter";
 import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
 import { EMPTY_VALUE, formatAmount, formatCompact, formatCompactAmount, formatNumber, formatPct, formatRange } from "@/lib/projects/format";
-import { compareProjects, groupProjectsByProduct, progressPct, targetPct } from "@/lib/projects/model";
+import { compareProjects, progressPct, targetPct } from "@/lib/projects/model";
 import {
   defaultPicId,
   effectiveProjectQuery,
   filterProjects,
+  groupProjectsByCustomer,
   groupProjectsByOwner,
+  groupProjectsByService,
   hasProjectFilter,
+  INTERNAL_KEY,
   NONE_KEY,
   PROJECT_GROUP_BYS,
   projectFilterCount,
   projectListCodec,
   type ProjectGroupBy,
+  type ProjectListAllowed,
   type ProjectListQuery,
+  type ProjectRefGroup,
 } from "@/lib/projects/list-view";
-import type { ProjectListData, ProjectPerson, ProjectProductRef, ProjectSummary, ProjectTarget } from "@/lib/projects/types";
+import type { ProjectListData, ProjectPerson, ProjectSummary, ProjectTarget } from "@/lib/projects/types";
 import { vnToday, type Ymd } from "@/lib/calendar-time";
 import { cn } from "@/lib/utils";
 import { ScreenEmpty, ScreenError, ScreenNoResults, StaleDataNotice } from "@/components/screen-state";
@@ -47,9 +52,9 @@ import { TaskEditedContext } from "./plan/task-row";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
 
-// Tab Projects của space. Thanh công cụ (EXC-1401): lọc Người phụ trách + Sản phẩm (chọn nhiều, kết hợp VÀ) + "Nhóm theo" Sản phẩm
-// (mặc định — owner 2026-11-05: A→Z, "Chưa gắn sản phẩm" cuối) / Người phụ trách (A→Z, "Chưa có người phụ trách" cuối) / Không nhóm;
-// lưu trên URL (?pic=&product=&groupBy= — src/lib/projects/list-view.ts) để F5 / chia sẻ link vẫn giữ. Trong nhóm dự án chưa kết thúc
+// Tab Projects của space. Thanh công cụ (EXC-1401; OGS-116 thay Sản phẩm bằng Khách hàng + Dịch vụ): lọc PIC · Tham gia · Khách hàng ·
+// Dịch vụ (chọn nhiều, kết hợp VÀ) + "Nhóm theo" Khách hàng (mặc định — A→Z, "Nội bộ", "Chưa gắn khách hàng" cuối) / Dịch vụ /
+// Người phụ trách / Không nhóm; lưu trên URL (?pic=&customer=&service=&groupBy= — src/lib/projects/list-view.ts) để F5 / chia sẻ link vẫn giữ. Trong nhóm dự án chưa kết thúc
 // trước. Mỗi dòng: tên (bấm → trang dự án), viên trạng thái CHECK-IN + "Check-in dd/MM" (EXC-1401 — đổi quyết định cũ "không có
 // trạng thái, có timeline ngày giờ rồi"), ngày, tiến độ việc, mọi chỉ tiêu, người phụ trách; "Xem N việc" mở epic + US / Task
 // ngay dưới dòng (owner: "chỗ nào mở ra xem hết task"), "Xem việc tất cả dự án" mở cho mọi dòng. Dự án do Agent PO lên plan có thêm
@@ -375,12 +380,17 @@ function ProjectGroupSection({
   );
 }
 
-function ProductHeading({ product }: { product: ProjectProductRef | null }) {
+/** Tiêu đề nhóm Khách hàng / Dịch vụ (OGS-116): tên; "Nội bộ"; "Chưa gắn khách hàng / dịch vụ". */
+function RefHeading({ kind, group }: { kind: "customer" | "service"; group: ProjectRefGroup<unknown> }) {
   const tr = useTranslations("components.projects.projectList");
+  const Icon = kind === "customer" ? Building2 : Briefcase;
+  const label =
+    group.ref?.name ??
+    (group.key === INTERNAL_KEY ? tr("noiBo") : kind === "customer" ? tr("chuaGanKhachHang") : tr("chuaGanDichVu"));
   return (
     <>
-      <Package size={15} aria-hidden className={cn("shrink-0", product ? "text-slate-600" : "text-slate-400")} />
-      <span className={cn("truncate", !product && "text-slate-600")}>{product?.name ?? tr("chuaGanSanPham")}</span>
+      <Icon size={15} aria-hidden className={cn("shrink-0", group.ref ? "text-slate-600" : "text-slate-400")} />
+      <span className={cn("truncate", !group.ref && "text-slate-600")}>{label}</span>
     </>
   );
 }
@@ -443,11 +453,13 @@ function ProjectGroups({
       />
     );
   }
-  return groupProjectsByProduct(projects, today).map((g) => (
+  const kind = groupBy === "service" ? "service" : "customer";
+  const groups = kind === "service" ? groupProjectsByService(projects, today) : groupProjectsByCustomer(projects, today);
+  return groups.map((g) => (
     <ProjectGroupSection
-      key={g.product?.id ?? NONE_KEY}
-      groupAttr={{ "data-project-group-product": g.product?.id ?? NONE_KEY }}
-      heading={<ProductHeading product={g.product} />}
+      key={g.key}
+      groupAttr={{ [`data-project-group-${kind}`]: g.key }}
+      heading={<RefHeading kind={kind} group={g} />}
       items={g.items}
       people={people}
       openAll={openAll}
@@ -481,7 +493,9 @@ function useFilterOptions(projects: readonly ProjectSummary[], members: readonly
   return useMemo(() => {
     const owners = new Map<string, ProjectPerson>();
     const participants = new Map<string, ProjectPerson>();
-    const products = new Map<string, ProjectProductRef>();
+    const customers = new Map<string, RefOption>();
+    const services = new Map<string, RefOption>();
+    let hasInternal = false;
     const memberById = new Map(members.map((m) => [m.id, m]));
     for (const p of projects) {
       if (p.owner) owners.set(p.owner.id, p.owner);
@@ -490,7 +504,9 @@ function useFilterOptions(projects: readonly ProjectSummary[], members: readonly
         // G5: ô Tham gia không hiện bot (dự án do bot tạo vẫn có bot trong danh sách người tham gia đã lưu).
         if (person && !person.isAgent) participants.set(id, person);
       }
-      if (p.product) products.set(p.product.id, p.product);
+      if (p.customer) customers.set(p.customer.id, { id: p.customer.id, name: p.customer.name });
+      else if (p.isInternal) hasInternal = true;
+      if (p.service) services.set(p.service.id, p.service);
     }
     // Ô PIC chọn sẵn người xem → luôn có tên mình trong ô (kể cả khi chưa phụ trách dự án nào) để thấy đang lọc gì và bỏ chọn được.
     const me = memberById.get(currentUserId);
@@ -499,24 +515,34 @@ function useFilterOptions(projects: readonly ProjectSummary[], members: readonly
     return {
       owners: [...owners.values()].sort(byName),
       participants: [...participants.values()].sort(byName),
-      products: [...products.values()].sort(byName),
+      customers: [...customers.values()].sort(byName),
+      services: [...services.values()].sort(byName),
+      hasInternal,
       picIds: new Set(owners.keys()),
       memberIds: new Set(participants.keys()),
-      productIds: new Set(products.keys()),
+      customerIds: new Set([...customers.keys(), ...(hasInternal ? [INTERNAL_KEY] : [])]),
+      serviceIds: new Set(services.keys()),
     };
   }, [projects, members, currentUserId]);
+}
+
+interface RefOption {
+  id: string;
+  name: string;
 }
 
 interface ProjectListToolbarProps {
   query: ProjectListQuery;
   owners: readonly ProjectPerson[];
   participants: readonly ProjectPerson[];
-  products: readonly ProjectProductRef[];
+  customers: readonly RefOption[];
+  hasInternal: boolean;
+  services: readonly RefOption[];
   onChange: (next: ProjectListQuery) => void;
 }
 
-/** Các ô lọc trong ngăn "Bộ lọc" (OGS-100): PIC · Tham gia · Sản phẩm · Nhóm theo. "Xóa lọc" nằm ở chân ngăn (FilterPanel). */
-function ProjectListFilters({ query, owners, participants, products, onChange }: ProjectListToolbarProps) {
+/** Các ô lọc trong ngăn "Bộ lọc" (OGS-100): PIC · Tham gia · Khách hàng · Dịch vụ (OGS-116) · Nhóm theo. "Xóa lọc" ở chân ngăn (FilterPanel). */
+function ProjectListFilters({ query, owners, participants, customers, hasInternal, services, onChange }: ProjectListToolbarProps) {
   const tlProjectGroupBy = useTranslations("common.projectGroupBy");
   const tr = useTranslations("components.projects.projectList");
   const groupLabelId = useId();
@@ -537,11 +563,22 @@ function ProjectListFilters({ query, owners, participants, products, onChange }:
         options={participants.map((o) => personOption(o))}
       />
       <MultiSelectFilter
-        label={tr("sanPham")}
-        searchPlaceholder={tr("timSanPham")}
-        selected={query.product}
-        onChange={(product) => onChange({ ...query, product })}
-        options={[...products.map((p) => ({ value: p.id, label: p.name })), { value: NONE_KEY, label: tr("chuaCoSanPham") }]}
+        label={tr("khachHang")}
+        searchPlaceholder={tr("timKhachHang")}
+        selected={query.customer}
+        onChange={(customer) => onChange({ ...query, customer })}
+        options={[
+          ...customers.map((c) => ({ value: c.id, label: c.name })),
+          ...(hasInternal ? [{ value: INTERNAL_KEY, label: tr("noiBo") }] : []),
+          { value: NONE_KEY, label: tr("chuaGanKhachHang") },
+        ]}
+      />
+      <MultiSelectFilter
+        label={tr("dichVu")}
+        searchPlaceholder={tr("timDichVu")}
+        selected={query.service}
+        onChange={(service) => onChange({ ...query, service })}
+        options={[...services.map((c) => ({ value: c.id, label: c.name })), { value: NONE_KEY, label: tr("chuaGanDichVu") }]}
       />
       <span className="inline-flex items-center gap-1.5">
         <span id={groupLabelId} className="text-[13px] font-medium text-slate-600">
@@ -552,7 +589,7 @@ function ProjectListFilters({ query, owners, participants, products, onChange }:
             size="sm"
             aria-labelledby={groupLabelId}
             value={query.groupBy}
-            onChange={(v) => onChange({ ...query, groupBy: PROJECT_GROUP_BYS.find((g) => g === v) ?? "product" })}
+            onChange={(v) => onChange({ ...query, groupBy: PROJECT_GROUP_BYS.find((g) => g === v) ?? "customer" })}
             options={PROJECT_GROUP_BYS.map((g) => ({ value: g, label: tlProjectGroupBy(g) }))}
           />
         </span>
@@ -565,12 +602,12 @@ function ProjectListFilters({ query, owners, participants, products, onChange }:
  * Lọc / nhóm của danh sách trên URL (useUrlState — OGS-63): đọc URL đang có (Back / Forward không lấy lại bộ lọc cũ của trang trong
  * cache), đổi thì thay URL tại chỗ (không tải lại dữ liệu, không thêm bước lịch sử).
  */
-function useListQuery(
-  allowed: { picIds: ReadonlySet<string>; memberIds: ReadonlySet<string>; productIds: ReadonlySet<string> },
-  defaultPic: string,
-) {
-  const { picIds, memberIds, productIds } = allowed;
-  const codec = useMemo(() => projectListCodec({ picIds, memberIds, productIds }, defaultPic), [picIds, memberIds, productIds, defaultPic]);
+function useListQuery(allowed: ProjectListAllowed, defaultPic: string) {
+  const { picIds, memberIds, customerIds, serviceIds } = allowed;
+  const codec = useMemo(
+    () => projectListCodec({ picIds, memberIds, customerIds, serviceIds }, defaultPic),
+    [picIds, memberIds, customerIds, serviceIds, defaultPic],
+  );
   return useUrlState<ProjectListQuery>(codec);
 }
 
@@ -644,7 +681,7 @@ function ProjectListView({ data, sync }: { data: ProjectListData; sync: ListSync
   const filterCount = projectFilterCount(shownQuery);
   const OpenAllIcon = openAll ? ChevronsDownUp : ChevronsUpDown;
   const clearFilters = () => {
-    setQuery({ ...shownQuery, pic: [], member: [], product: [] });
+    setQuery({ ...shownQuery, pic: [], member: [], customer: [], service: [] });
   };
   const moreItems = (withTemplate: boolean): OverflowMenuItem[] => [
     { key: "template", label: tr("apMauQuyTrinh"), icon: <ClipboardList size={15} />, onSelect: () => setDialog("template"), hidden: !withTemplate },
@@ -705,7 +742,9 @@ function ProjectListView({ data, sync }: { data: ProjectListData; sync: ListSync
                 query={shownQuery}
                 owners={options.owners}
                 participants={options.participants}
-                products={options.products}
+                customers={options.customers}
+                hasInternal={options.hasInternal}
+                services={options.services}
                 onChange={setQuery}
               />
             </FilterPanel>

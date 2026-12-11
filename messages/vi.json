@@ -182,6 +182,13 @@
             "loading": {
               "dangTai": "Đang tải khối lượng việc…"
             }
+          },
+          "settings": {
+            "page": {
+              "quayLaiKhongGian": "Quay lại không gian",
+              "caiDatKhongGian": "Cài đặt không gian",
+              "quanLy": "Quản lý {name}"
+            }
           }
         }
       },
@@ -2732,7 +2739,6 @@
         "dangTai": "Đang tải danh sách việc…",
         "khongTaiDuoc": "Không tải được danh sách việc",
         "khongCoViec": "Không có việc",
-        "caLiveCheckIn": "Ca livestream của tôi · Check-in",
         "nhomViec": "Nhóm việc"
       },
       "myTaskMobileDetail": {
@@ -3677,15 +3683,18 @@
         "chuaCoNgay": "Chưa có ngày",
         "chiTieuCua": "Chỉ tiêu của {name}",
         "danhSachDuAn": "Danh sách dự án",
-        "chuaGanSanPham": "Chưa gắn sản phẩm",
         "tatCaDuAn": "Tất cả dự án",
         "chuaCoDuAnNao": "Chưa có dự án nào",
         "moiDuAnGomVai": "Mỗi dự án gom vài nhóm việc của một sự kiện hay chiến dịch (vd Chuẩn bị · Triển khai · Tổng kết) cùng các chỉ tiêu cần đạt vào một chỗ. Nhóm việc và công việc vẫn nằm ở danh sách Việc chưa xếp, Dòng thời gian, sprint và lịch như bình thường.",
         "timNguoi": "Tìm người…",
         "thamGia": "Tham gia",
-        "sanPham": "Sản phẩm",
-        "timSanPham": "Tìm sản phẩm…",
-        "chuaCoSanPham": "Chưa có sản phẩm",
+        "khachHang": "Khách hàng",
+        "timKhachHang": "Tìm khách hàng…",
+        "chuaGanKhachHang": "Chưa gắn khách hàng",
+        "noiBo": "Nội bộ",
+        "dichVu": "Dịch vụ",
+        "timDichVu": "Tìm dịch vụ…",
+        "chuaGanDichVu": "Chưa gắn dịch vụ",
         "nhomTheo": "Nhóm theo",
         "xoaLoc": "Xoá lọc",
         "khongTaiDuocDanhSach": "Không tải được danh sách dự án",
@@ -4840,7 +4849,6 @@
       "keoDeDoiDoRong": "Kéo để đổi độ rộng bảng chi tiết"
     },
     "sidebar": {
-      "khongGianLamViec": "Không gian làm việc",
       "dieuHuong": "Điều hướng",
       "menuNguoiDung": "Menu người dùng",
       "spaces": "Không gian",
@@ -5637,7 +5645,14 @@
         "daChonViec": "Đã chọn {size} việc",
         "dangXoa": "Đang xoá…",
         "xoa": "Xoá",
-        "boChon": "Bỏ chọn"
+        "boChon": "Bỏ chọn",
+        "xoaLoc": "Xoá lọc",
+        "dongBoLoc": "Đóng",
+        "khongLuuDuocNgayBatDau": "Không lưu được ngày bắt đầu: {reason}",
+        "khongLuuDuocNgayKetThuc": "Không lưu được ngày kết thúc: {reason}",
+        "batDauNgay": "Bắt đầu: {value}",
+        "ketThucNgay": "Kết thúc: {value}",
+        "vuotNgayMucTieu": "Vượt ngày mục tiêu {days} ngày"
       },
       "subtaskActionsMenu": {
         "subtaskSeBiXoaVinh": "Việc con sẽ bị xoá vĩnh viễn cùng bình luận. Không thể hoàn tác.",
@@ -5855,7 +5870,13 @@
         "mucTieu": "Mục tiêu",
         "chuaCo": "Chưa có",
         "epicChuaGanGoalNao": "Nhóm việc chưa gắn mục tiêu nào",
-        "epic": "{epicCount} nhóm việc"
+        "epic": "{epicCount} nhóm việc",
+        "nhom": {
+          "dangChay": "Đang chạy",
+          "sapBatDau": "Sắp bắt đầu",
+          "quaNgayMucTieu": "Quá ngày mục tiêu",
+          "daXong": "Đã xong / huỷ"
+        }
       },
       "timelineGoalPlanSummary": {
         "dungKeHoach": "Đúng kế hoạch",
@@ -5916,10 +5937,17 @@
         "chuaGan": "Chưa gán",
         "ngay": " ({days} ngày)",
         "goalChuaCoNgayBat2": "Mục tiêu chưa có ngày bắt đầu",
-        "chuaCoNgayMucTieu2": "Chưa có ngày mục tiêu"
+        "chuaCoNgayMucTieu2": "Chưa có ngày mục tiêu",
+        "den": "Đến {date}",
+        "tu": "Từ {date}",
+        "conNgay": "còn {days} ngày",
+        "homNayLaNgayMucTieu": "hôm nay là ngày mục tiêu",
+        "daQuaNgay": "đã quá {days} ngày",
+        "mucTieuNgay": "Mục tiêu {date}"
       },
       "timelineGridHeader": {
-        "work": "Việc"
+        "work": "Việc",
+        "tuanSo": "T{week}"
       },
       "timelineLanes": {
         "sprints": "Sprint",
@@ -5943,7 +5971,17 @@
         "thangSau": "Tháng sau",
         "chiHienEpicViecCo": "Chỉ hiện nhóm việc / việc có lịch nằm trong {title}",
         "chiViecTrongThang": "Chỉ việc trong tháng",
-        "thangThoiGian": "Thang thời gian"
+        "thangThoiGian": "Thang thời gian",
+        "zoom": {
+          "week": "Tuần",
+          "month": "Tháng",
+          "quarter": "Quý"
+        },
+        "zoomTitle": {
+          "week": "Xem theo tuần: 1 tuần vừa khung, chia theo ngày",
+          "month": "Xem theo tháng: tháng đang chọn vừa khung, chia theo ngày",
+          "quarter": "Xem theo quý: nhiều tháng, mỗi tháng chia theo tuần"
+        }
       },
       "timelineSettingsMenu": {
         "k3Thang": "3 tháng",
@@ -6455,6 +6493,15 @@
         "overlap": "Trùng “{name}”",
         "beforeLatestHint": "Nằm trước sprint cuối đã có",
         "beforeLatest": "Trước sprint cuối"
+      },
+      "timelineMonth": {
+        "thangNam": "Tháng {m}/{y}"
+      },
+      "timelineEpicList": {
+        "chuaCoEpic": "Chưa có nhóm việc",
+        "danhSachEpic": "Danh sách nhóm việc",
+        "phanTramXong": "{pct}% xong",
+        "tienDo": "Tiến độ"
       }
     },
     "ui": {
@@ -6468,6 +6515,38 @@
       "passwordInput": {
         "anMatKhau": "Ẩn mật khẩu",
         "hienMatKhau": "Hiện mật khẩu"
+      },
+      "dateRangePicker": {
+        "thangNam": "Tháng {m}/{y}",
+        "weekdays": {
+          "mon": "T2",
+          "tue": "T3",
+          "wed": "T4",
+          "thu": "T5",
+          "fri": "T6",
+          "sat": "T7",
+          "sun": "CN"
+        },
+        "khoangThoiGian": "Khoảng thời gian",
+        "tuNgayPhaiTruoc": "Từ ngày phải trước hoặc bằng Đến ngày",
+        "soNgay": "{n} ngày",
+        "chonNgayKetThuc": "Chọn ngày kết thúc",
+        "chonNgayBatDau": "Chọn ngày bắt đầu",
+        "tuNgay": "Từ ngày",
+        "denNgay": "Đến ngày",
+        "thangTruoc": "Tháng trước",
+        "thangSau": "Tháng sau",
+        "khoangToiDa": "Khoảng tối đa {n} ngày",
+        "huy": "Huỷ",
+        "apDung": "Áp dụng"
+      },
+      "monthPicker": {
+        "thangNam": "Tháng {m}/{y}",
+        "chonThang": "Chọn tháng",
+        "namTruoc": "Năm trước",
+        "namSau": "Năm sau",
+        "nam": "Năm {y}",
+        "thang": "Tháng {m}"
       }
     },
     "users": {
@@ -7033,9 +7112,10 @@
       "stale_touch": "'>' 30 ngày hoặc chưa có"
     },
     "projectGroupBy": {
-      "product": "Sản phẩm",
       "pic": "Người phụ trách",
-      "none": "Không nhóm"
+      "none": "Không nhóm",
+      "customer": "Khách hàng",
+      "service": "Dịch vụ"
     },
     "planOrigin": {
       "all": "Tất cả",

@@ -17,11 +17,8 @@ export const MONTH_PARAM = "month";
 export const ZOOM_PARAM = "scale";
 export const DEFAULT_ZOOM: TimelineZoom = "quarter";
 
-export const TIMELINE_ZOOMS: readonly { value: TimelineZoom; label: string; title: string }[] = [
-  { value: "week", label: "Tuần", title: "Xem theo tuần: 1 tuần vừa khung, chia theo ngày" },
-  { value: "month", label: "Tháng", title: "Xem theo tháng: tháng đang chọn vừa khung, chia theo ngày" },
-  { value: "quarter", label: "Quý", title: "Xem theo quý: nhiều tháng, mỗi tháng chia theo tuần" },
-];
+/** Các mức thu phóng (chữ hiển thị: khoá i18n components.spaces.timelineMonthToolbar.zoom.* / zoomTitle.* — OGS-116). */
+export const TIMELINE_ZOOMS: readonly { value: TimelineZoom }[] = [{ value: "week" }, { value: "month" }, { value: "quarter" }];
 
 const MONTH_RE = /^(\d{4})-(\d{2})$/;
 const MIN_YEAR = 2000;

@@ -8,7 +8,7 @@ import { GoalPlanHealthBadge } from "@/components/spaces/timeline-goal-plan-summ
 import { useDropdownPosition } from "@/hooks/use-dropdown-position";
 import type { GoalPlanHealth } from "@/lib/goal-plan";
 import type { TimelineGoal } from "@/lib/goal-types";
-import { GOAL_RELEVANCE_LABELS, NO_GOAL_KEY, goalRelevanceGroup, rankGoalsByRelevance, shortDay } from "@/lib/timeline-goal-focus";
+import { GOAL_RELEVANCE_KEYS, NO_GOAL_KEY, goalRelevanceGroup, rankGoalsByRelevance, shortDay } from "@/lib/timeline-goal-focus";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
@@ -66,7 +66,7 @@ export function TimelineGoalPicker({ goals, selected, onChange, open, onOpenChan
     const q = query.trim().toLowerCase();
     const hit = (g: TimelineGoal) => !q || g.title.toLowerCase().includes(q) || (g.owner?.name.toLowerCase().includes(q) ?? false);
     const list: Option[] = ranked.filter(hit).map((g) => ({ key: g.id, goal: g, group: goalRelevanceGroup(g, today) }));
-    if (!q || NO_GOAL_LABEL(tr).toLowerCase().includes(q)) list.push({ key: NO_GOAL_KEY, goal: null, group: GOAL_RELEVANCE_LABELS.length });
+    if (!q || NO_GOAL_LABEL(tr).toLowerCase().includes(q)) list.push({ key: NO_GOAL_KEY, goal: null, group: GOAL_RELEVANCE_KEYS.length });
     return list;
   }, [query, ranked, tr, today]);
 
@@ -217,7 +217,7 @@ export function TimelineGoalPicker({ goals, selected, onChange, open, onOpenChan
                 <div key={opt.key} role="presentation">
                   {showHeading && (
                     <p role="presentation" className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      {GOAL_RELEVANCE_LABELS[opt.group] ?? tr("khac")}
+                      {opt.group < GOAL_RELEVANCE_KEYS.length ? tr(`nhom.${GOAL_RELEVANCE_KEYS[opt.group]}`) : tr("khac")}
                     </p>
                   )}
                   <PickerOption

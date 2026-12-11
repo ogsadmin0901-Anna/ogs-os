@@ -186,10 +186,7 @@ export function AppSidebar({
           <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white">
             <BrandMark src={branding.logoUrl} size={26} priority />
           </span>
-          <span className={cn("min-w-0", mc.full)}>
-            <span className="block truncate text-[15px] font-bold leading-tight text-white">{branding.appName}</span>
-            <span className="block truncate text-[11px] leading-tight text-white/70">{t("khongGianLamViec")}</span>
-          </span>
+          <span className={cn("block min-w-0 truncate text-[15px] font-bold leading-tight text-white", mc.full)}>{branding.appName}</span>
         </Link>
         {onToggleCollapsed && !collapsed && (
           <button

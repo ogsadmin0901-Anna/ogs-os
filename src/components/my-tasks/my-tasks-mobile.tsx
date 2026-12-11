@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
-import { ChevronRight, Radio } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/screen-state";
@@ -15,8 +14,6 @@ import { useAppLocale } from "@/components/i18n/use-format";
 // "Việc của tôi" trên điện thoại (OGS-64, khung < md): 3 tab Hôm nay / Quá hạn / Chờ tôi duyệt — thanh ngang cố định, mỗi lần
 // hiện 1 tab. Thẻ việc: tên · khách · dự án · hạn (giờ VN) · trạng thái · nút "Mở việc" (≥ 44 px). Dữ liệu dùng chung với bản
 // máy tính (MyTasksView — src/lib/my-work.ts); trạng thái tải / lỗi / thử lại theo phạm vi đang xem.
-
-export const LIVE_SHIFTS_HREF = "/calendar?view=live";
 
 interface MyTasksMobileProps {
   entries: readonly MyWorkEntry[];
@@ -98,14 +95,6 @@ export function MyTasksMobile({ entries, today, counts, load, errorMessage, onRe
 
   return (
     <div className="space-y-3" data-my-tasks-mobile>
-      <Link
-        href={LIVE_SHIFTS_HREF}
-        className="flex h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-      >
-        <Radio size={16} aria-hidden className="text-rose-600" />
-        <span className="flex-1">{t("caLiveCheckIn")}</span>
-        <ChevronRight size={16} aria-hidden className="text-slate-400" />
-      </Link>
       <div role="tablist" aria-label={t("nhomViec")} className="sticky top-0 z-10 grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
         {cards.map(({ id, label }) => {
           const active = id === tab;

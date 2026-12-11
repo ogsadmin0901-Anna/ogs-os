@@ -65,9 +65,7 @@ function Fields({ entry, detail, today }: { entry: MyWorkEntry; detail: Calendar
   return (
     <PanelSection title={t("chiTiet")}>
       <FieldRow label={t("space")}>
-        <span className="text-[13px] text-slate-700">
-          {entry.space.name} <span className="font-mono text-[11px] text-slate-500">{entry.space.key}</span>
-        </span>
+        <span className="text-[13px] text-slate-700">{entry.space.name}</span>
       </FieldRow>
       <FieldRow label={entry.kind === "subtask" ? t("viecCha") : t("epic")}>
         {parent ? (

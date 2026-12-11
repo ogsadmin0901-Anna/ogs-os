@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { diffDays, pctOf, type TimelineScale } from "@/lib/timeline-scale";
 import {
   MONTH_PARAM,
@@ -200,4 +201,16 @@ export function useMonthScope<E extends MonthScopeEpic, I extends MonthScopeItem
   }, [onlyInMonth, epics, items, spans, range, keepIds]);
 
   return { epics: scoped.epics, items: scoped.items, busyMonths };
+}
+
+/** Tiêu đề tháng theo ngôn ngữ ("Tháng 10/2026" / EN "Oct 2026") — thay monthTitle cứng tiếng Việt trên Timeline (OGS-116). */
+export function useMonthTitle(): (key: MonthKey) => string {
+  const t = useTranslations("components.spaces.timelineMonth");
+  return useCallback(
+    (key: MonthKey) => {
+      const [year, month] = key.split("-").map(Number);
+      return t("thangNam", { m: month, y: year });
+    },
+    [t],
+  );
 }

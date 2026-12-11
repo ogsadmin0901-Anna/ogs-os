@@ -10,8 +10,9 @@ import {
   goalCountdown,
   goalDurationDays,
   goalRangeText,
-  goalTargetLabel,
+  goalTargetDay,
   type GoalBarSpan,
+  type GoalCountdown,
   type GoalRangeText,
 } from "@/lib/timeline-goal-focus";
 import { pctOf, type TimelineScale } from "@/lib/timeline-scale";
@@ -51,10 +52,28 @@ interface TimelineGoalRowProps {
   today: Date;
 }
 
+/** Khoảng ngày đã ghép chữ "Đến" / "Từ" theo ngôn ngữ. */
+interface RangeLabel {
+  full: string;
+  short: string;
+}
+
+function rangeLabel(t: Translate, range: GoalRangeText): RangeLabel {
+  if (range.kind === "until") return { full: t("den", { date: range.full }), short: t("den", { date: range.short }) };
+  if (range.kind === "from") return { full: t("tu", { date: range.full }), short: t("tu", { date: range.short }) };
+  return { full: range.full, short: range.short };
+}
+
+function countdownText(t: Translate, c: GoalCountdown): string {
+  if (c.kind === "today") return t("homNayLaNgayMucTieu");
+  return c.kind === "late" ? t("daQuaNgay", { days: c.days }) : t("conNgay", { days: c.days });
+}
+
 export function TimelineGoalRow({ goal, scale, leftW, areaPx, plannedStart, today }: TimelineGoalRowProps) {
   const t = useTranslations("components.spaces.timelineGoalRow");
   const span = goalBarSpan(goal, plannedStart, today, scale);
-  const range = goalRangeText(goal);
+  const rawRange = goalRangeText(goal);
+  const range = rawRange ? rangeLabel(t, rawRange) : null;
   return (
     <div role="group" aria-label={t("dongGoal")} className="grid border-b border-slate-200" style={{ gridTemplateColumns: `${leftW}px 1fr` }}>
       <div className="sticky left-0 z-30 flex min-w-0 items-center gap-2 border-r border-slate-100 bg-white px-3 py-2">
@@ -82,7 +101,7 @@ export function TimelineGoalRow({ goal, scale, leftW, areaPx, plannedStart, toda
 interface GoalBarProps {
   goal: TimelineGoal;
   span: GoalBarSpan;
-  range: GoalRangeText;
+  range: RangeLabel;
   scale: TimelineScale;
   areaPx: number;
   today: Date;
@@ -93,9 +112,11 @@ function GoalBar({ goal, span, range, scale, areaPx, today }: GoalBarProps) {
   const t = useTranslations("components.spaces.timelineGoalRow");
   const left = pctOf(span.start, scale);
   const right = pctOf(span.end, scale);
-  const countdown = goalCountdown(goal, today);
+  const cd = goalCountdown(goal, today);
+  const countdown = cd ? { text: countdownText(t, cd), late: cd.late } : null;
   const score = formatGoalScore(goal.score);
-  const target = goalTargetLabel(goal);
+  const targetDay = goalTargetDay(goal);
+  const target = targetDay ? t("mucTieuNgay", { date: targetDay }) : null;
   const tone = BAR_TONE[goal.status];
   const labelInside = !!target && ((100 - right) / 100) * areaPx < TARGET_LABEL_PX;
   const ariaLabel = [
@@ -151,7 +172,7 @@ function GoalBar({ goal, span, range, scale, areaPx, today }: GoalBarProps) {
 }
 
 /** Tooltip: tên · trạng thái (+ điểm) · PIC · ngày (số ngày) · còn / quá bao nhiêu ngày. */
-function goalTooltip(t: Translate, tlGoalStatus: Translate, goal: TimelineGoal, span: GoalBarSpan, range: GoalRangeText, countdown: string | null): string {
+function goalTooltip(t: Translate, tlGoalStatus: Translate, goal: TimelineGoal, span: GoalBarSpan, range: RangeLabel, countdown: string | null): string {
   const score = formatGoalScore(goal.score);
   const days = goalDurationDays(goal);
   return [

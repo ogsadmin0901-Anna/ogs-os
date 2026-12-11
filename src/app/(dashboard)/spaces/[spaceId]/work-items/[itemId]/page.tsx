@@ -60,7 +60,6 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
             <path d="M19 12H5M12 19l-7-7 7-7" />
           </svg>
           <span>{space?.name ?? t("space")}</span>
-          {spaceKey && <span className="font-mono text-[11px] font-semibold text-slate-400">{spaceKey}</span>}
         </Link>
         {itemKey && (
           <>

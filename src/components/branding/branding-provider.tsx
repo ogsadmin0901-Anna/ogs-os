@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import {
   DEFAULT_APP_NAME,
   DEFAULT_LOGO_MARK,
@@ -37,9 +37,18 @@ export function BrandMark({
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const url = src && src !== failedSrc ? src : DEFAULT_LOGO_MARK;
+  // OGS-116: ảnh SSR có thể lỗi TRƯỚC khi React gắn onError (lúc hydrate) → không bao giờ đổi sang logo gốc, trình duyệt
+  // hiện icon "?". Khi gắn vào DOM, ảnh đã tải xong mà không có kích thước = lỗi → dùng logo gốc.
+  const checkLoaded = useCallback(
+    (img: HTMLImageElement | null) => {
+      if (img && src && url === src && img.complete && img.naturalWidth === 0) setFailedSrc(src);
+    },
+    [src, url],
+  );
   return (
     // eslint-disable-next-line @next/next/no-img-element -- logo R2 (domain theo env) hoặc ảnh gốc trong /public; ô cố định 28px.
     <img
+      ref={checkLoaded}
       src={url}
       alt=""
       width={size}

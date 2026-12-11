@@ -136,8 +136,6 @@ function SpaceHeader({ group }: { group: SpaceGroup }) {
       <span className="min-w-0 truncate text-[12px] font-semibold text-slate-700">{space?.name ?? "Không thuộc space"}</span>
       {space && (
         <>
-          <span className="text-[12px] text-slate-400" aria-hidden>·</span>
-          <span className="shrink-0 font-mono text-[11px] text-slate-600">{space.key}</span>
           <Link
             href={`/spaces/${space.id}/timeline`}
             className={`ml-auto shrink-0 rounded text-[12px] font-medium text-blue-600 hover:underline ${FOCUS_RING}`}

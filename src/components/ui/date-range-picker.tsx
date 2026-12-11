@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Chọn khoảng ngày bằng lịch (2 tháng cạnh nhau): bấm ngày bắt đầu rồi ngày kết thúc (rê chuột xem trước khoảng),
 // hoặc gõ vào 2 ô Từ / Đến; "Áp dụng" mới gửi ra ngoài. Cột trái (tuỳ chọn) = các mốc chọn nhanh của nơi dùng.
@@ -16,7 +17,8 @@ export interface RangeShortcut {
   onPick: () => void;
 }
 
-const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+// Thứ trong tuần (thứ Hai đầu tuần) — khoá i18n components.ui.dateRangePicker.weekdays.* (OGS-116).
+const WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 const pad = (n: number) => String(n).padStart(2, "0");
 const ymd = (y: number, m: number, d: number): Ymd => `${y}-${pad(m + 1)}-${pad(d)}`;
 const isYmd = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
@@ -52,15 +54,16 @@ function MonthGrid({ y, m, start, end, hover, min, max, onPick, onHover }: {
   y: number; m: number; start: Ymd | null; end: Ymd | null; hover: Ymd | null; min: Ymd; max: Ymd;
   onPick: (d: Ymd) => void; onHover: (d: Ymd | null) => void;
 }) {
+  const t = useTranslations("components.ui.dateRangePicker");
   const today = todayYmd();
   // Đang chọn dở (có start, chưa có end) → xem trước tới ngày đang rê chuột.
   const tail = end ?? (start && hover ? hover : null);
   const [lo, hi] = start && tail ? (start <= tail ? [start, tail] : [tail, start]) : [start, start];
   return (
     <div className="w-[252px]">
-      <p className="mb-2 text-center text-[13px] font-semibold text-slate-800">Tháng {m + 1}/{y}</p>
+      <p className="mb-2 text-center text-[13px] font-semibold text-slate-800">{t("thangNam", { m: m + 1, y })}</p>
       <div className="grid grid-cols-7 text-center text-[11px] font-medium text-slate-400">
-        {WEEKDAYS.map((w) => <span key={w} className="py-1">{w}</span>)}
+        {WEEKDAY_KEYS.map((w) => <span key={w} className="py-1">{t(`weekdays.${w}`)}</span>)}
       </div>
       <div className="grid grid-cols-7" onMouseLeave={() => onHover(null)}>
         {monthCells(y, m).map((d, i) => {
@@ -93,7 +96,7 @@ function MonthGrid({ y, m, start, end, hover, min, max, onPick, onHover }: {
   );
 }
 
-export function DateRangePicker({ from, to, onApply, shortcuts = [], active = false, maxDays, min = "2000-01-01", max = "2100-12-31", label = "Khoảng thời gian", reversedMessage = "Từ ngày phải trước hoặc bằng Đến ngày", months = 2 }: {
+export function DateRangePicker({ from, to, onApply, shortcuts = [], active = false, maxDays, min = "2000-01-01", max = "2100-12-31", label, reversedMessage, months = 2 }: {
   from: Ymd;
   to: Ymd;
   onApply: (from: Ymd, to: Ymd) => void;
@@ -109,6 +112,7 @@ export function DateRangePicker({ from, to, onApply, shortcuts = [], active = fa
   /** Số tháng hiện cạnh nhau. Chỗ hẹp (panel bên phải) truyền 1 để bảng chọn không bị cắt mép. */
   months?: 1 | 2;
 }) {
+  const t = useTranslations("components.ui.dateRangePicker");
   const [open, setOpen] = useState(false);
   const errorId = useId();
   const [start, setStart] = useState<Ymd | null>(from);
@@ -157,7 +161,9 @@ export function DateRangePicker({ from, to, onApply, shortcuts = [], active = fa
     "mt-0.5 block h-9 w-[150px] rounded-md border px-2 text-[13px] tabular-nums text-slate-800 outline-none focus:ring-2",
     reversed ? "border-red-400 focus:border-red-500 focus:ring-red-500/15" : "border-slate-200 focus:border-blue-500 focus:ring-blue-500/15",
   );
-  const summary: ReactNode = valid ? <>{fmtVnDate(start!)} → {fmtVnDate(end!)} · {daysBetween(start!, end!)} ngày</> : start && !end ? "Chọn ngày kết thúc" : "Chọn ngày bắt đầu";
+  const summary: ReactNode = valid
+    ? <>{fmtVnDate(start!)} → {fmtVnDate(end!)} · {t("soNgay", { n: daysBetween(start!, end!) })}</>
+    : start && !end ? t("chonNgayKetThuc") : t("chonNgayBatDau");
 
   return (
     <div ref={ref} className="relative">
@@ -175,7 +181,7 @@ export function DateRangePicker({ from, to, onApply, shortcuts = [], active = fa
         {fmtVnDate(from)} – {fmtVnDate(to)}
       </button>
       {open && (
-        <div role="dialog" aria-label={label}
+        <div role="dialog" aria-label={label ?? t("khoangThoiGian")}
           className="absolute left-0 top-full z-50 mt-1.5 flex max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_16px_40px_-12px_rgba(15,23,42,0.35)] sm:flex-row">
           {shortcuts.length > 0 && (
             <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-slate-100 p-2 sm:w-[140px] sm:flex-col sm:border-b-0 sm:border-r">
@@ -191,20 +197,20 @@ export function DateRangePicker({ from, to, onApply, shortcuts = [], active = fa
           <div className="p-4">
             <div className="mb-3 flex flex-wrap items-end gap-2">
               <label className="text-[11px] font-medium text-slate-500">
-                Từ ngày
+                {t("tuNgay")}
                 <input type="date" min={min} max={max} value={start ?? ""} onChange={(e) => typed("start", e.target.value)}
                   aria-invalid={reversed || undefined} className={inputClass} />
               </label>
               <span className="pb-2 text-slate-400">→</span>
               <label className="text-[11px] font-medium text-slate-500">
-                Đến ngày
+                {t("denNgay")}
                 <input type="date" min={min} max={max} value={end ?? ""} onChange={(e) => typed("end", e.target.value)}
                   aria-invalid={reversed || undefined} aria-describedby={reversed ? errorId : undefined} className={inputClass} />
               </label>
             </div>
             <div className="relative flex flex-col gap-4 md:flex-row md:gap-6">
-              <button type="button" aria-label="Tháng trước" onClick={() => shift(-1)} className="absolute left-0 top-0 rounded-md p-1 text-slate-500 hover:bg-slate-100"><ChevronLeft size={16} /></button>
-              <button type="button" aria-label="Tháng sau" onClick={() => shift(1)} className="absolute right-0 top-0 rounded-md p-1 text-slate-500 hover:bg-slate-100"><ChevronRight size={16} /></button>
+              <button type="button" aria-label={t("thangTruoc")} onClick={() => shift(-1)} className="absolute left-0 top-0 rounded-md p-1 text-slate-500 hover:bg-slate-100"><ChevronLeft size={16} /></button>
+              <button type="button" aria-label={t("thangSau")} onClick={() => shift(1)} className="absolute right-0 top-0 rounded-md p-1 text-slate-500 hover:bg-slate-100"><ChevronRight size={16} /></button>
               <MonthGrid {...view} start={start} end={end} hover={hover} min={min} max={max} onPick={pick} onHover={setHover} />
               {months === 2 && (
                 <div className="hidden md:block">
@@ -214,14 +220,14 @@ export function DateRangePicker({ from, to, onApply, shortcuts = [], active = fa
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
               <span id={errorId} className={cn("text-[12px]", tooLong || reversed ? "font-medium text-red-700" : "text-slate-500")} role={tooLong || reversed ? "alert" : undefined}>
-                {reversed ? reversedMessage : tooLong ? `Khoảng tối đa ${maxDays} ngày` : summary}
+                {reversed ? (reversedMessage ?? t("tuNgayPhaiTruoc")) : tooLong ? t("khoangToiDa", { n: maxDays }) : summary}
               </span>
               <div className="ml-auto flex gap-2">
-                <button type="button" onClick={() => setOpen(false)} className="h-8 rounded-md px-3 text-[12px] font-medium text-slate-600 hover:bg-slate-100">Huỷ</button>
+                <button type="button" onClick={() => setOpen(false)} className="h-8 rounded-md px-3 text-[12px] font-medium text-slate-600 hover:bg-slate-100">{t("huy")}</button>
                 <button type="button" disabled={!valid || tooLong}
                   onClick={() => { onApply(start!, end!); setOpen(false); }}
                   className="h-8 rounded-md bg-blue-600 px-3 text-[12px] font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-                  Áp dụng
+                  {t("apDung")}
                 </button>
               </div>
             </div>

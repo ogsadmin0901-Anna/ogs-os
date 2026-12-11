@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CalendarRange, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Chọn 1 tháng (tháng + năm): bấm nút mở bảng 12 tháng, mũi tên đổi năm, bấm tháng là áp dụng ngay. Giá trị "YYYY-MM".
 // Tháng ngoài [min, max] bị khoá. Esc / bấm ra ngoài để đóng.
@@ -15,7 +16,7 @@ export function MonthPicker({
   active = false,
   min = "2000-01",
   max = "2100-12",
-  placeholder = "Chọn tháng",
+  placeholder,
 }: {
   /** Tháng đang chọn "YYYY-MM" (null = chưa chọn). */
   value: string | null;
@@ -26,6 +27,7 @@ export function MonthPicker({
   max?: string;
   placeholder?: string;
 }) {
+  const t = useTranslations("components.ui.monthPicker");
   const [open, setOpen] = useState(false);
   const [year, setYear] = useState(() => Number((value ?? max).slice(0, 4)));
   const ref = useRef<HTMLDivElement>(null);
@@ -59,17 +61,17 @@ export function MonthPicker({
         )}
       >
         <CalendarRange size={14} aria-hidden />
-        {value ? `Tháng ${Number(value.slice(5, 7))}/${value.slice(0, 4)}` : placeholder}
+        {value ? t("thangNam", { m: Number(value.slice(5, 7)), y: value.slice(0, 4) }) : (placeholder ?? t("chonThang"))}
       </button>
       {open && (
-        <div role="dialog" aria-label="Chọn tháng" className="absolute left-0 top-full z-50 mt-1.5 w-[240px] rounded-xl border border-slate-200 bg-white p-3 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.35)]">
+        <div role="dialog" aria-label={t("chonThang")} className="absolute left-0 top-full z-50 mt-1.5 w-[240px] rounded-xl border border-slate-200 bg-white p-3 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.35)]">
           <div className="mb-2 flex items-center justify-between">
-            <button type="button" aria-label="Năm trước" disabled={year <= minYear} onClick={() => setYear((y) => y - 1)}
+            <button type="button" aria-label={t("namTruoc")} disabled={year <= minYear} onClick={() => setYear((y) => y - 1)}
               className="rounded-md p-1 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">
               <ChevronLeft size={16} />
             </button>
-            <span className="text-[13px] font-semibold tabular-nums text-slate-800">Năm {year}</span>
-            <button type="button" aria-label="Năm sau" disabled={year >= maxYear} onClick={() => setYear((y) => y + 1)}
+            <span className="text-[13px] font-semibold tabular-nums text-slate-800">{t("nam", { y: year })}</span>
+            <button type="button" aria-label={t("namSau")} disabled={year >= maxYear} onClick={() => setYear((y) => y + 1)}
               className="rounded-md p-1 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">
               <ChevronRight size={16} />
             </button>
@@ -90,7 +92,7 @@ export function MonthPicker({
                     selected ? "bg-blue-600 text-white" : "text-slate-700 hover:bg-slate-100",
                   )}
                 >
-                  Tháng {i + 1}
+                  {t("thang", { m: i + 1 })}
                 </button>
               );
             })}

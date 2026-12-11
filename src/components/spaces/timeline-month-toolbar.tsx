@@ -2,8 +2,8 @@
 
 import { ChevronLeft, ChevronRight, ListFilter } from "lucide-react";
 import { TimelineMonthPicker } from "@/components/spaces/timeline-month-picker";
-import type { TimelineMonthNav } from "@/components/spaces/use-timeline-month";
-import { TIMELINE_ZOOMS, monthTitle, type MonthKey } from "@/lib/timeline-month";
+import { useMonthTitle, type TimelineMonthNav } from "@/components/spaces/use-timeline-month";
+import { TIMELINE_ZOOMS, type MonthKey } from "@/lib/timeline-month";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
@@ -27,6 +27,7 @@ interface TimelineMonthToolbarProps {
 
 export function TimelineMonthToolbar({ nav, busyMonths }: TimelineMonthToolbarProps) {
   const t = useTranslations("components.spaces.timelineMonthToolbar");
+  const monthTitle = useMonthTitle();
   const title = monthTitle(nav.month);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-200 px-3 py-2">
@@ -73,14 +74,14 @@ export function TimelineMonthToolbar({ nav, busyMonths }: TimelineMonthToolbarPr
                 type="button"
                 onClick={() => nav.setZoom(z.value)}
                 aria-pressed={active}
-                title={z.title}
+                title={t(`zoomTitle.${z.value}`)}
                 className={cn(
                   "inline-flex h-full min-w-12 items-center justify-center rounded px-2.5 text-[13px] font-medium transition-colors",
                   active ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.12)] ring-1 ring-slate-200" : "text-slate-600 hover:text-slate-900",
                   FOCUS_RING,
                 )}
               >
-                {z.label}
+                {t(`zoom.${z.value}`)}
               </button>
             );
           })}

@@ -4,8 +4,8 @@ import { spaceHomeHref } from "@/lib/space-types";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 
-// Thẻ 1 space ở trang /spaces. Khung cố định để các thẻ trong lưới cao bằng nhau: đầu thẻ (icon loại · tên 1 dòng · mã +
-// loại) · mô tả đúng 2 dòng (trống thì chữ mờ "Chưa có mô tả") · chân thẻ dính đáy (avatar thành viên · số thành viên /
+// Thẻ 1 space ở trang /spaces. Khung cố định để các thẻ trong lưới cao bằng nhau: đầu thẻ (icon loại · tên 1 dòng — OGS-116 bỏ
+// chip mã / loại space) · mô tả đúng 2 dòng (trống thì chữ mờ "Chưa có mô tả") · chân thẻ dính đáy (avatar thành viên · số thành viên /
 // số việc). Màu theo loại: Scrum xanh dương, CRM xanh lá. Link phủ cả thẻ (after:inset-0) thay vì bọc thẻ trong <a> — để
 // avatar thành viên là nút riêng (z-10, mở thẻ hồ sơ) mà không lồng nút trong link.
 
@@ -22,8 +22,8 @@ export interface SpaceCardData {
 const MAX_AVATARS = 4;
 
 const TONE = {
-  CRM: { tile: "bg-emerald-50 text-emerald-600 ring-emerald-100", label: "CRM", Icon: Users },
-  SCRUM: { tile: "bg-blue-50 text-blue-600 ring-blue-100", label: "Scrum", Icon: Zap },
+  CRM: { tile: "bg-emerald-50 text-emerald-600 ring-emerald-100", Icon: Users },
+  SCRUM: { tile: "bg-blue-50 text-blue-600 ring-blue-100", Icon: Zap },
 } as const;
 
 export function SpaceCard({ space }: { space: SpaceCardData }) {
@@ -33,7 +33,7 @@ export function SpaceCard({ space }: { space: SpaceCardData }) {
 
   return (
     <div className="group relative flex h-full flex-col rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_8px_24px_-12px_rgba(15,23,42,0.25)] has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-blue-500/50 has-[a:focus-visible]:ring-offset-2">
-      <div className="flex items-start gap-3">
+      <div className="flex items-center gap-3">
         <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ${tone.tile}`}>
           <tone.Icon size={18} strokeWidth={2.2} />
         </span>
@@ -43,10 +43,6 @@ export function SpaceCard({ space }: { space: SpaceCardData }) {
               {space.name}
             </Link>
           </h2>
-          <p className="mt-1 flex items-center gap-1.5 text-[11px] leading-4">
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-semibold text-slate-600">{space.key}</span>
-            <span className="font-medium text-slate-500">{tone.label}</span>
-          </p>
         </div>
       </div>
 

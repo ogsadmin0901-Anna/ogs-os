@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { CalendarPopover } from "@/components/spaces/calendar/calendar-popover";
-import { monthKey, monthParts, monthTitle, shiftMonth, type MonthKey } from "@/lib/timeline-month";
+import { monthKey, monthParts, shiftMonth, type MonthKey } from "@/lib/timeline-month";
+import { useMonthTitle } from "@/components/spaces/use-timeline-month";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
@@ -30,6 +31,7 @@ interface TimelineMonthPickerProps {
 
 export function TimelineMonthPicker({ month, currentMonth, busyMonths, onPick }: TimelineMonthPickerProps) {
   const t = useTranslations("components.spaces.timelineMonthPicker");
+  const monthTitle = useMonthTitle();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -76,6 +78,7 @@ function monthClass(key: MonthKey, month: MonthKey, currentMonth: MonthKey): str
 
 function MonthGrid({ month, currentMonth, busyMonths, onPick }: TimelineMonthPickerProps) {
   const t = useTranslations("components.spaces.timelineMonthPicker");
+  const monthTitle = useMonthTitle();
   const [focusKey, setFocusKey] = useState(month);
   const year = monthParts(focusKey).year;
   const gridRef = useRef<HTMLDivElement>(null);

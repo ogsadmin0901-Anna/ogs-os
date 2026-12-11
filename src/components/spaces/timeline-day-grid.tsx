@@ -7,7 +7,6 @@ import {
   monthEndDate,
   monthKeyOfDate,
   monthStartDate,
-  monthTitle,
   rangeInScale,
   scaleDays,
   type DayZoom,
@@ -16,6 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { useMonthTitle } from "@/components/spaces/use-timeline-month";
 
 // Lưới Timeline khi xem theo TUẦN / THÁNG (cột ngày): header 2 tầng THÁNG / NGÀY, đường chia ngày (Thứ Hai đậm hơn,
 // đầu tháng đậm nhất), cột T7 + CN tô nhạt. Kèm dải tô tháng đang chọn (dùng cho mọi mức thu phóng).
@@ -87,6 +87,7 @@ interface TimelineDayHeaderProps {
 export const TimelineDayHeader = memo(function TimelineDayHeader({ scale, leftW, zoom, activeMonth }: TimelineDayHeaderProps) {
   const locale = useAppLocale();
   const t = useTranslations("components.spaces.timelineDayGrid");
+  const monthTitle = useMonthTitle();
   const days = useMemo(() => scaleDays(scale), [scale]);
   const today = new Date();
   return (

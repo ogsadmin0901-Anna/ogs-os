@@ -1,9 +1,11 @@
-// Danh sách dự án (tab Projects) — lọc theo Người phụ trách / Sản phẩm + chọn cách nhóm (EXC-1401). Luật THUẦN, dùng chung trang
-// server (đọc URL) + giao diện. URL: ?pic=<id,...>&member=<id,...>&product=<id,...>&groupBy=product|pic|none — "none" trong pic / product = "Chưa có".
+// Danh sách dự án (tab Projects) — lọc theo Người phụ trách / Khách hàng / Dịch vụ + chọn cách nhóm (EXC-1401). Luật THUẦN, dùng chung trang
+// server (đọc URL) + giao diện. URL: ?pic=<id,...>&member=<id,...>&customer=<id,...>&service=<id,...>&groupBy=customer|service|pic|none — "none" = "Chưa có / Chưa gắn".
 // EXC-1891: tách ô "PIC / Tham gia" thành 2 ô — ?pic= chỉ còn lọc theo PIC (link cũ vẫn mở, lọc chặt hơn), ?member= lọc theo người tham gia
 // đã lưu của dự án (participantIds — không gộp PIC / người tạo).
 // EXC-1891 (góp ý binh.lt 2026-11-28): bỏ nút "Của tôi" / "Tất cả" của EXC-1758 — mở trang thì ô PIC tự chọn người đang xem; bỏ chọn PIC
 // = xem mọi dự án (ghi ?scope=all trên link để tải lại không tự chọn lại).
+// OGS-116: bỏ lọc / nhóm "Sản phẩm" khỏi giao diện (dữ liệu sản phẩm giữ nguyên) — thay bằng Khách hàng (khách chính) + Dịch vụ,
+// mặc định nhóm theo Khách hàng. Link cũ: ?groupBy=product → nhóm theo Khách hàng; ?product= bỏ qua (ghi lại URL thì tự xoá).
 // Test: src/lib/projects/list-view.test.ts.
 
 import type { Ymd } from "@/lib/calendar-time";
@@ -11,27 +13,34 @@ import { compareProjects } from "@/lib/projects/model";
 import { projectPeopleIds } from "@/lib/projects/project-participation";
 import type { UrlCodec } from "@/lib/url-state-model";
 
-/** Giá trị lọc "Chưa có người phụ trách" / "Chưa có sản phẩm". */
+/** Giá trị lọc "Chưa có người phụ trách" / "Chưa gắn khách hàng" / "Chưa gắn dịch vụ". */
 export const NONE_KEY = "none";
+/** Ô Khách hàng: dự án nội bộ (không gắn khách — isInternal). */
+export const INTERNAL_KEY = "internal";
 
-export const PROJECT_GROUP_BYS = ["product", "pic", "none"] as const;
+export const PROJECT_GROUP_BYS = ["customer", "service", "pic", "none"] as const;
 export type ProjectGroupBy = (typeof PROJECT_GROUP_BYS)[number];
-/** Không có / sai groupBy → nhóm theo Sản phẩm (như trước). */
-export const DEFAULT_GROUP_BY: ProjectGroupBy = "product";
-
-export const GROUP_BY_LABEL: Readonly<Record<ProjectGroupBy, string>> = {
-  product: "Sản phẩm",
-  pic: "Người phụ trách",
-  none: "Không nhóm",
-};
+/** Không có / sai groupBy (kể cả link cũ ?groupBy=product) → nhóm theo Khách hàng (OGS-116). */
+export const DEFAULT_GROUP_BY: ProjectGroupBy = "customer";
 
 export interface ProjectListQuery {
   /** Người phụ trách (PIC) — "none" = chưa có PIC. Mặc định = người đang xem (EXC-1891 góp ý binh.lt); rỗng = mọi dự án. */
   pic: string[];
   /** Người tham gia (EXC-1891) — không tính PIC là người tham gia, không có "Chưa có". */
   member: string[];
-  product: string[];
+  /** Khách chính của dự án — "none" = chưa gắn khách, "internal" = dự án nội bộ. */
+  customer: string[];
+  /** Dịch vụ của dự án — "none" = chưa gắn dịch vụ. */
+  service: string[];
   groupBy: ProjectGroupBy;
+}
+
+/** Id được phép trên URL của từng ô lọc (id lạ bỏ qua). */
+export interface ProjectListAllowed {
+  picIds: ReadonlySet<string>;
+  memberIds: ReadonlySet<string>;
+  customerIds: ReadonlySet<string>;
+  serviceIds: ReadonlySet<string>;
 }
 
 type RawParam = string | readonly string[] | null | undefined;
@@ -77,8 +86,8 @@ export function defaultPicId(currentUserId: string, allByDefault: boolean): stri
  * `defaultPic` = người chọn sẵn ở ô PIC (defaultPicId); "" = mặc định Tất cả (CEO / Admin hệ thống — OGS-100).
  */
 export function parseProjectListQuery(
-  params: { scope?: RawParam; pic?: RawParam; member?: RawParam; product?: RawParam; groupBy?: RawParam },
-  allowed: { picIds: ReadonlySet<string>; memberIds: ReadonlySet<string>; productIds: ReadonlySet<string> },
+  params: { scope?: RawParam; pic?: RawParam; member?: RawParam; customer?: RawParam; service?: RawParam; groupBy?: RawParam },
+  allowed: ProjectListAllowed,
   defaultPic: string,
 ): ProjectListQuery {
   return {
@@ -86,7 +95,8 @@ export function parseProjectListQuery(
     pic: usesDefaultPic(params) ? (defaultPic ? [defaultPic] : []) : parseIdList(params.pic, allowed.picIds),
     // Ô Tham gia không có mục "Chưa có" (spec EXC-1891 G2) → bỏ "none".
     member: parseIdList(params.member, allowed.memberIds).filter((id) => id !== NONE_KEY),
-    product: parseIdList(params.product, allowed.productIds),
+    customer: parseIdList(params.customer, allowed.customerIds),
+    service: parseIdList(params.service, allowed.serviceIds),
     groupBy: parseGroupBy(params.groupBy),
   };
 }
@@ -95,11 +105,12 @@ export function parseProjectListQuery(
 export const isDefaultPic = (pic: readonly string[], currentUserId: string): boolean =>
   pic.length === 1 && pic[0] === currentUserId;
 
-export const hasProjectFilter = (q: Pick<ProjectListQuery, "pic" | "member" | "product">): boolean =>
-  q.pic.length > 0 || q.member.length > 0 || q.product.length > 0;
+type FilterPart = Pick<ProjectListQuery, "pic" | "member" | "customer" | "service">;
+
+export const hasProjectFilter = (q: FilterPart): boolean => projectFilterCount(q) > 0;
 
 /**
- * Chuỗi query cho URL (không có "?"); bỏ phần mặc định (ô PIC = người xem, không lọc khác, nhóm theo Sản phẩm). Bỏ chọn hết PIC và Tham gia
+ * Chuỗi query cho URL (không có "?"); bỏ phần mặc định (ô PIC = người xem, không lọc khác, nhóm theo Khách hàng). Bỏ chọn hết PIC và Tham gia
  * → ghi ?scope=all để tải lại / gửi link không tự chọn lại PIC.
  */
 export function projectListSearch(q: ProjectListQuery, defaultPic: string): string {
@@ -109,7 +120,8 @@ export function projectListSearch(q: ProjectListQuery, defaultPic: string): stri
   if (q.pic.length === 0 && q.member.length === 0 && defaultPic) params.set("scope", "all");
   if (q.pic.length > 0 && !picOmitted) params.set("pic", q.pic.join(","));
   if (q.member.length > 0) params.set("member", q.member.join(","));
-  if (q.product.length > 0) params.set("product", q.product.join(","));
+  if (q.customer.length > 0) params.set("customer", q.customer.join(","));
+  if (q.service.length > 0) params.set("service", q.service.join(","));
   if (q.groupBy !== DEFAULT_GROUP_BY) params.set("groupBy", q.groupBy);
   // URLSearchParams mã hoá "," thành %2C — id cuid không có ký tự lạ nên để dấu phẩy cho link dễ đọc.
   return params.toString().replace(/%2C/g, ",");
@@ -132,7 +144,11 @@ export function projectListPeople(row: {
 
 interface FilterableProject {
   owner: { id: string } | null;
-  product: { id: string } | null;
+  /** Khách chính; null = chưa gắn khách (hoặc nội bộ — isInternal). */
+  customer: { id: string } | null;
+  isInternal?: boolean;
+  /** Dịch vụ của dự án; null / vắng = chưa gắn dịch vụ. */
+  service?: { id: string } | null;
   /** Người tham gia đã lưu (EXC-1891) — ô Tham gia. Vắng = không có người tham gia. */
   participantIds?: readonly string[];
 }
@@ -140,19 +156,26 @@ interface FilterableProject {
 const matches = (selected: readonly string[], id: string | null): boolean =>
   selected.length === 0 || selected.includes(id ?? NONE_KEY);
 
+/** Khoá Khách hàng của 1 dự án: id khách chính; nội bộ → "internal"; chưa gắn → "none". */
+export const projectCustomerKey = (p: { customer: { id: string } | null; isInternal?: boolean }): string =>
+  p.customer?.id ?? (p.isInternal ? INTERNAL_KEY : NONE_KEY);
+
 /** Ô Tham gia: 1 trong các người đã chọn có trong danh sách người tham gia đã lưu. PIC không tự tính là người tham gia (EXC-1891 G4). */
 const matchesMember = (selected: readonly string[], p: FilterableProject): boolean =>
   selected.length === 0 || (p.participantIds ?? []).some((id) => selected.includes(id));
 
 /**
- * Lọc PIC VÀ Tham gia VÀ Sản phẩm (mỗi bộ lọc: khớp 1 trong các giá trị đã chọn). EXC-1891: PIC chỉ xét người phụ trách ("none" = chưa có
- * PIC), không còn gộp người tham gia như trước (owner 2026-11-27). Giữ thứ tự gốc.
+ * Lọc PIC VÀ Tham gia VÀ Khách hàng VÀ Dịch vụ (mỗi bộ lọc: khớp 1 trong các giá trị đã chọn). EXC-1891: PIC chỉ xét người phụ trách
+ * ("none" = chưa có PIC), không còn gộp người tham gia như trước (owner 2026-11-27). Giữ thứ tự gốc.
  */
-export function filterProjects<T extends FilterableProject>(
-  projects: readonly T[],
-  q: Pick<ProjectListQuery, "pic" | "member" | "product">,
-): T[] {
-  return projects.filter((p) => matches(q.pic, p.owner?.id ?? null) && matchesMember(q.member, p) && matches(q.product, p.product?.id ?? null));
+export function filterProjects<T extends FilterableProject>(projects: readonly T[], q: FilterPart): T[] {
+  return projects.filter(
+    (p) =>
+      matches(q.pic, p.owner?.id ?? null) &&
+      matchesMember(q.member, p) &&
+      (q.customer.length === 0 || q.customer.includes(projectCustomerKey(p))) &&
+      matches(q.service, p.service?.id ?? null),
+  );
 }
 
 export interface ProjectOwnerGroup<T> {
@@ -163,7 +186,7 @@ export interface ProjectOwnerGroup<T> {
 
 /**
  * Nhóm theo Người phụ trách: mỗi PIC 1 nhóm (kể cả PIC đã rời space), tên A→Z; dự án chưa có PIC vào nhóm cuối. Trong nhóm theo
- * compareProjects (như nhóm Sản phẩm). Không sửa mảng gốc.
+ * compareProjects. Không sửa mảng gốc.
  */
 export function groupProjectsByOwner<
   T extends { name: string; startDate: Ymd | null; endDate: Ymd | null; owner: { id: string; name: string; avatarUrl: string | null } | null },
@@ -179,22 +202,74 @@ export function groupProjectsByOwner<
     .sort((a, b) => (a.owner === null ? 1 : b.owner === null ? -1 : a.owner.name.localeCompare(b.owner.name, "vi") || a.owner.id.localeCompare(b.owner.id)));
 }
 
-/** Tham số URL của danh sách dự án (OGS-63 — useUrlState). */
-export const PROJECT_LIST_KEYS = ["scope", "pic", "member", "product", "groupBy"] as const;
+export interface ProjectRefGroup<T> {
+  /** Id nhóm: id khách / dịch vụ, "internal" (nội bộ) hoặc "none" (chưa gắn — luôn cuối). */
+  key: string;
+  /** null = nhóm "Nội bộ" / "Chưa gắn…" (giao diện tự đặt tên theo key). */
+  ref: { id: string; name: string } | null;
+  items: T[];
+}
+
+/** Thứ tự nhóm: tên A→Z, rồi "Nội bộ", "Chưa gắn…" cuối. */
+const groupRank = (g: { key: string }): number => (g.key === NONE_KEY ? 2 : g.key === INTERNAL_KEY ? 1 : 0);
+
+function groupByRef<T extends SortableRow>(
+  projects: readonly T[],
+  today: Ymd,
+  refOf: (p: T) => { key: string; ref: { id: string; name: string } | null },
+): ProjectRefGroup<T>[] {
+  const byKey = new Map<string, ProjectRefGroup<T>>();
+  for (const project of projects) {
+    const { key, ref } = refOf(project);
+    const group = byKey.get(key) ?? { key, ref, items: [] };
+    byKey.set(key, { ...group, items: [...group.items, project] });
+  }
+  return [...byKey.values()]
+    .map((g) => ({ ...g, items: [...g.items].sort((a, b) => compareProjects(a, b, today)) }))
+    .sort((a, b) => groupRank(a) - groupRank(b) || (a.ref && b.ref ? a.ref.name.localeCompare(b.ref.name, "vi") || a.key.localeCompare(b.key) : 0));
+}
+
+type SortableRow = { name: string; startDate: Ymd | null; endDate: Ymd | null };
+
+/**
+ * Nhóm theo Khách hàng (OGS-116, mặc định): mỗi khách chính 1 nhóm, tên A→Z; dự án nội bộ vào nhóm "Nội bộ"; chưa gắn khách vào nhóm
+ * cuối. Trong nhóm theo compareProjects. Không sửa mảng gốc.
+ */
+export function groupProjectsByCustomer<T extends SortableRow & { customer: { id: string; name: string } | null; isInternal?: boolean }>(
+  projects: readonly T[],
+  today: Ymd,
+): ProjectRefGroup<T>[] {
+  return groupByRef(projects, today, (p) => ({ key: projectCustomerKey(p), ref: p.customer ? { id: p.customer.id, name: p.customer.name } : null }));
+}
+
+/** Nhóm theo Dịch vụ (OGS-116): tên A→Z, "Chưa gắn dịch vụ" cuối. */
+export function groupProjectsByService<T extends SortableRow & { service?: { id: string; name: string } | null }>(
+  projects: readonly T[],
+  today: Ymd,
+): ProjectRefGroup<T>[] {
+  return groupByRef(projects, today, (p) => ({ key: p.service?.id ?? NONE_KEY, ref: p.service ?? null }));
+}
+
+/** Tham số URL của danh sách dự án (OGS-63 — useUrlState). "product" giữ trong danh sách để ghi lại URL thì xoá ?product= cũ (OGS-116). */
+export const PROJECT_LIST_KEYS = ["scope", "pic", "member", "customer", "service", "product", "groupBy"] as const;
 
 /**
  * Codec URL ⇄ bộ lọc danh sách dự án cho useUrlState (src/hooks/use-url-state.ts): đọc thẳng URL đang có (Back / Forward không dùng
  * bộ lọc cũ của RSC trong cache), ghi bằng projectListSearch (bỏ phần mặc định).
  */
-export function projectListCodec(
-  allowed: { picIds: ReadonlySet<string>; memberIds: ReadonlySet<string>; productIds: ReadonlySet<string> },
-  defaultPic: string,
-): UrlCodec<ProjectListQuery> {
+export function projectListCodec(allowed: ProjectListAllowed, defaultPic: string): UrlCodec<ProjectListQuery> {
   return {
     keys: PROJECT_LIST_KEYS,
     parse: (p) =>
       parseProjectListQuery(
-        { scope: p.getAll("scope"), pic: p.getAll("pic"), member: p.getAll("member"), product: p.getAll("product"), groupBy: p.getAll("groupBy") },
+        {
+          scope: p.getAll("scope"),
+          pic: p.getAll("pic"),
+          member: p.getAll("member"),
+          customer: p.getAll("customer"),
+          service: p.getAll("service"),
+          groupBy: p.getAll("groupBy"),
+        },
         allowed,
         defaultPic,
       ),
@@ -202,9 +277,9 @@ export function projectListCodec(
   };
 }
 
-/** Số bộ lọc đang bật (PIC, Tham gia, Sản phẩm) — số trên nút "Bộ lọc" (OGS-100). Nhóm theo không tính là lọc. */
-export function projectFilterCount(q: Pick<ProjectListQuery, "pic" | "member" | "product">): number {
-  return [q.pic, q.member, q.product].filter((ids) => ids.length > 0).length;
+/** Số bộ lọc đang bật (PIC, Tham gia, Khách hàng, Dịch vụ) — số trên nút "Bộ lọc" (OGS-100). Nhóm theo không tính là lọc. */
+export function projectFilterCount(q: FilterPart): number {
+  return [q.pic, q.member, q.customer, q.service].filter((ids) => ids.length > 0).length;
 }
 
 /**
@@ -216,7 +291,7 @@ export function effectiveProjectQuery<T extends FilterableProject>(
   q: ProjectListQuery,
   defaultPic: string,
 ): { query: ProjectListQuery; widened: boolean } {
-  const atDefault = !!defaultPic && isDefaultPic(q.pic, defaultPic) && q.member.length === 0 && q.product.length === 0;
+  const atDefault = !!defaultPic && isDefaultPic(q.pic, defaultPic) && q.member.length === 0 && q.customer.length === 0 && q.service.length === 0;
   if (atDefault && projects.length > 0 && filterProjects(projects, q).length === 0) return { query: { ...q, pic: [] }, widened: true };
   return { query: q, widened: false };
 }
@@ -224,7 +299,7 @@ export function effectiveProjectQuery<T extends FilterableProject>(
 /** Nhãn ngắn của danh sách dự án đã lọc cho breadcrumb (chỉ đọc URL): "Tất cả" / "Đã lọc"; null = mặc định (dự án của tôi). */
 export function projectListFilterLabel(params: URLSearchParams): string | null {
   const has = (key: string) => (params.get(key) ?? "").trim() !== "";
-  if (has("pic") || has("member") || has("product")) return "Đã lọc";
+  if (has("pic") || has("member") || has("customer") || has("service")) return "Đã lọc";
   if ((params.get("scope") ?? "").trim() === "all") return "Tất cả";
   return null;
 }
