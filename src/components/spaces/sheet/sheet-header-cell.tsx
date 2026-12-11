@@ -4,6 +4,7 @@ import { useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type Re
 import { TooltipIcon } from "@/components/ui/tooltip-icon";
 import { ColumnFilterPopover } from "./column-filter-popover";
 import { ColumnHeaderMenu } from "./column-header-menu";
+import { useTranslations } from "next-intl";
 
 export type HeaderPopoverKind = "filter" | "menu";
 
@@ -34,6 +35,8 @@ export interface SheetHeaderCellProps {
   getFilterValues: () => string[];
   /** Avatar trước từng giá trị lọc (cột người); không truyền = chỉ chữ. */
   getFilterLeading?: (value: string) => ReactNode;
+  /** Nhãn hiển thị của từng giá trị lọc (mã → chữ đã dịch); không truyền = hiện đúng giá trị. */
+  getFilterLabel?: (value: string) => string;
   openPopover: HeaderPopoverKind | null;
   onOpenPopover: (kind: HeaderPopoverKind | null) => void;
   actions: ColumnHeaderActions;
@@ -53,8 +56,9 @@ const iconTone = (active: boolean, idle: string) => (active ? "bg-slate-200 text
  */
 export function SheetHeaderCell({
   column, baseClassName, style, isFrozenBorder, isFrozenHere, isLocked, sortDir, filterSelected, getFilterValues,
-  getFilterLeading, openPopover, onOpenPopover, actions,
+  getFilterLeading, getFilterLabel, openPopover, onOpenPopover, actions,
 }: SheetHeaderCellProps) {
+  const t = useTranslations("components.spaces.sheet.sheetHeaderCell");
   const cellRef = useRef<HTMLTableCellElement>(null);
   const filterTriggerRef = useRef<HTMLButtonElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -85,7 +89,7 @@ export function SheetHeaderCell({
         {/* Icons — absolute right, bg matches header so it covers title when needed */}
         <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
           {isSorted && (
-            <TooltipIcon label={`Sorted ${sortDir === "asc" ? "ascending" : "descending"}`} onClick={actions.sort}
+            <TooltipIcon label={t("sorted", { value: sortDir === "asc" ? "ascending" : "descending" })} onClick={actions.sort}
               className="flex h-5 w-5 items-center justify-center rounded bg-blue-600 text-white hover:bg-blue-700">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 {sortDir === "asc" ? <path d="M12 20V4M12 4l-5 5M12 4l5 5" /> : <path d="M12 4v16M12 20l-5-5M12 20l5-5" />}
@@ -93,7 +97,7 @@ export function SheetHeaderCell({
             </TooltipIcon>
           )}
           {isFiltered && (
-            <TooltipIcon label={`Đang lọc ${filterCount} giá trị`} onClick={toggleFilter} buttonRef={filterTriggerRef}
+            <TooltipIcon label={t("dangLocGiaTri", { filterCount })} onClick={toggleFilter} buttonRef={filterTriggerRef}
               tooltipHidden={filterOpen} expanded={filterOpen} hasPopup="listbox"
               className="flex h-5 min-w-5 items-center justify-center gap-0.5 rounded bg-blue-600 px-1 text-white hover:bg-blue-700">
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden><path d={FUNNEL} /></svg>
@@ -103,18 +107,18 @@ export function SheetHeaderCell({
           {/* Hover actions — giữ hiện khi popup của cột đang mở (popup ở portal, chuột rời ô cột) */}
           <div className={`${openPopover ? "flex" : "hidden group-hover/th:flex group-focus-within/th:flex"} items-center gap-0 bg-slate-100 rounded-sm pl-0.5`}>
             {!isSorted && (
-              <TooltipIcon label="Sort column" onClick={actions.sort} className={`${HOVER_ICON} ${iconTone(false, "text-slate-400")}`}>
+              <TooltipIcon label={t("sortColumn")} onClick={actions.sort} className={`${HOVER_ICON} ${iconTone(false, "text-slate-400")}`}>
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M8 4v16M8 4l-4 4M8 4l4 4M16 20V4M16 20l-4-4M16 20l4-4" /></svg>
               </TooltipIcon>
             )}
             {!isFiltered && (
-              <TooltipIcon label="Lọc cột" onClick={toggleFilter} buttonRef={filterTriggerRef}
+              <TooltipIcon label={t("locCot")} onClick={toggleFilter} buttonRef={filterTriggerRef}
                 tooltipHidden={filterOpen} expanded={filterOpen} hasPopup="listbox"
                 className={`${HOVER_ICON} ${iconTone(filterOpen, "text-slate-400")}`}>
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d={FUNNEL} /></svg>
               </TooltipIcon>
             )}
-            <TooltipIcon label="More" onClick={() => onOpenPopover(menuOpen ? null : "menu")} buttonRef={menuTriggerRef}
+            <TooltipIcon label={t("more")} onClick={() => onOpenPopover(menuOpen ? null : "menu")} buttonRef={menuTriggerRef}
               tooltipHidden={menuOpen} expanded={menuOpen} hasPopup="menu"
               className={`flex h-5 w-4 items-center justify-center rounded hover:bg-slate-200 ${iconTone(menuOpen, "text-slate-500")}`}>
               <svg width="3" height="12" viewBox="0 0 3 12" fill="currentColor"><circle cx="1.5" cy="1.5" r="1.5" /><circle cx="1.5" cy="6" r="1.5" /><circle cx="1.5" cy="10.5" r="1.5" /></svg>
@@ -124,7 +128,7 @@ export function SheetHeaderCell({
       </div>
       {filterOpen && (
         <ColumnFilterPopover anchorRef={cellRef} columnLabel={column.label} values={getFilterValues()} selected={filterSelected}
-          getOptionLeading={getFilterLeading}
+          getOptionLeading={getFilterLeading} getOptionLabel={getFilterLabel}
           onToggle={actions.toggleFilterValue} onSelectAll={actions.selectAllFilter} onClear={actions.clearFilter} onClose={closeFilter} />
       )}
       {menuOpen && (

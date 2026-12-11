@@ -3,7 +3,8 @@ import { ClipboardCheck, GitPullRequestArrow, Hand, UserCheck, type LucideIcon }
 import { cn } from "@/lib/utils";
 import { RiskFlagBadge } from "@/components/spaces/risk-flag-badge";
 import { vnParts } from "@/lib/vn-time";
-import { waitingAgeLabel, type ProposalGroup } from "@/lib/waiting/waiting-model";
+import type { ProposalGroup } from "@/lib/waiting/waiting-model";
+import { LIB_FORMAT_NS, ageLabel } from "@/components/i18n/lib-format";
 import { planReviewHref } from "@/lib/waiting/waiting-where";
 import type { WaitingData, WaitingRow } from "@/lib/waiting/waiting-load";
 import { useTranslations } from "next-intl";
@@ -28,9 +29,10 @@ function ageTone(since: Date, now: Date): string {
 
 function WaitingSince({ since, now }: { since: Date; now: Date }) {
   const t = useTranslations("components.waiting.waitingSections");
+  const tLib = useTranslations(LIB_FORMAT_NS);
   return (
     <div className="shrink-0 text-right">
-      <p className={cn("text-[12px] font-semibold tabular-nums", ageTone(since, now))}>{t("cho", { value: waitingAgeLabel(since, now) })}</p>
+      <p className={cn("text-[12px] font-semibold tabular-nums", ageTone(since, now))}>{t("cho", { value: ageLabel(tLib, since, now) })}</p>
       <p className="text-[12px] tabular-nums text-slate-500">
         {t("tu")} <time dateTime={since.toISOString()}>{vnDateTime(since)}</time>
       </p>

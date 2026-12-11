@@ -19,6 +19,8 @@ import { isSubmitEnter } from "@/lib/submit-enter";
 import { dealOutcome } from "@/lib/crm/deal-outcome";
 import { DealLossDialog } from "@/components/crm/deals/deal-loss-dialog";
 import { StatusDot } from "@/components/crm/status-chip";
+import { useTranslations } from "next-intl";
+import { useFormat } from "@/components/i18n/use-format";
 
 // Lazy: panel kéo @tiptap — chỉ tải khi mở 1 deal.
 const WorkItemDetailPanel = lazy(() => import("@/components/spaces/work-item-detail-panel").then((m) => ({ default: m.WorkItemDetailPanel })));
@@ -37,24 +39,15 @@ interface Deal {
    * được giao / phụ trách. Không → bấm thẻ chỉ mở panel. Server (moveWorkItemToStage) kiểm lại.
    */
   canMove: boolean;
-  /** Dữ liệu cho bộ lọc (QMSDEV-67). */
-  picId: string | null; leadById: string | null; leadSourceId: string | null; productLineIds: string[];
+  /** Dữ liệu cho bộ lọc (QMSDEV-67). Bộ lọc Product line đã bỏ (OGS-130 — gộp vào Dịch vụ), trường productId của deal giữ nguyên. */
+  picId: string | null; leadById: string | null; leadSourceId: string | null;
   /** Service Category của deal (OGS-98) — chỉ để lọc, không hiện trên thẻ. */
   serviceCategoryId: string | null;
 }
 interface Stage { id: string; name: string; color: string; order: number; phase: string; deals: Deal[] }
 interface Member { id: string; name: string; avatarUrl?: string | null }
 
-function fmtValue(v: number) { return new Intl.NumberFormat("vi-VN", { notation: "compact" }).format(v); }
-
-function fmtDate(d: Date | null) {
-  if (!d) return null;
-  const date = new Date(d);
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
-}
-
-export function PipelineBoard({ stages, members, epics = [], workItemTypes = [], stageList = [], customers = [], customersCount = 0, leadSources = [], productLines = [], serviceCategories = [], spaceId, spaceKey, canManageStages, canCreateDeal }: {
+export function PipelineBoard({ stages, members, epics = [], workItemTypes = [], stageList = [], customers = [], customersCount = 0, leadSources = [], serviceCategories = [], spaceId, spaceKey, canManageStages, canCreateDeal }: {
   stages: Stage[]; members: Member[];
   epics?: { id: string; title: string }[];
   workItemTypes?: { id: string; name: string; icon: string; color: string }[];
@@ -62,7 +55,6 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
   customers?: { id: string; name: string; company: string | null }[];
   customersCount?: number;
   leadSources?: { id: string; name: string }[];
-  productLines?: { id: string; name: string }[];
   /** Danh mục Service Category của space (OGS-98) — kể cả mục ngừng dùng (bộ lọc chỉ giữ mục còn deal gắn). */
   serviceCategories?: ServiceCategoryLike[];
   spaceId: string; spaceKey?: string;
@@ -71,29 +63,34 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
   /** Tạo deal nhanh trong cột = "issue.create" (server kiểm lại). Kéo thẻ: theo `deal.canMove` của từng thẻ. */
   canCreateDeal: boolean;
 }) {
+  const t = useTranslations("components.spaces.pipelineBoard");
+  const fmt = useFormat();
   const router = useRouter();
   const [search, setSearch] = useState("");
-  // Bộ lọc (QMSDEV-67) lưu trên URL: ?lb=&pic=&src=&pl=&sc= (id cách nhau dấu phẩy; sc = Service Category, OGS-98).
+  // Bộ lọc (QMSDEV-67) lưu trên URL: ?lb=&pic=&src=&sc= (id cách nhau dấu phẩy; sc = Service Category, OGS-98). Bộ lọc Product line
+  // (?pl=) đã bỏ (OGS-130): link cũ còn ?pl= thì bỏ qua và xoá khỏi URL, không báo lỗi.
   const searchParams = useSearchParams();
   const readParam = (k: string) => (searchParams.get(k) ?? "").split(",").filter(Boolean);
   const [fLead, setFLead] = useState<string[]>(() => readParam("lb"));
   const [fPic, setFPic] = useState<string[]>(() => readParam("pic"));
   const [fSrc, setFSrc] = useState<string[]>(() => readParam("src"));
-  const [fLine, setFLine] = useState<string[]>(() => readParam("pl"));
   const [fCat, setFCat] = useState<string[]>(() => readParam("sc"));
   useEffect(() => {
     const url = new URL(window.location.href);
-    for (const [k, v] of [["lb", fLead], ["pic", fPic], ["src", fSrc], ["pl", fLine], ["sc", fCat]] as const) {
+    for (const [k, v] of [["lb", fLead], ["pic", fPic], ["src", fSrc], ["sc", fCat]] as const) {
       if (v.length) url.searchParams.set(k, v.join(",")); else url.searchParams.delete(k);
     }
+    url.searchParams.delete("pl");
     window.history.replaceState(window.history.state, "", url.toString());
-  }, [fLead, fPic, fSrc, fLine, fCat]);
-  const filtering = fLead.length + fPic.length + fSrc.length + fLine.length + fCat.length > 0;
+  }, [fLead, fPic, fSrc, fCat]);
+  const filtering = fLead.length + fPic.length + fSrc.length + fCat.length > 0;
   const NONE = "__none";
-  const memberOptions = [{ value: NONE, label: "(Chưa có)" }, ...members.map((m) => ({ value: m.id, label: m.name }))];
-  const sourceOptions = [{ value: NONE, label: "(Chưa có)" }, ...leadSources.map((o) => ({ value: o.id, label: o.name }))];
-  const lineOptions = [{ value: NONE, label: "(Chưa có)" }, ...productLines.map((o) => ({ value: o.id, label: o.name }))];
-  const categoryOptions = serviceCategoryFilterOptions(serviceCategories, stages.flatMap((s) => s.deals.map((d) => d.serviceCategoryId)));
+  const memberOptions = [{ value: NONE, label: t("chuaCo") }, ...members.map((m) => ({ value: m.id, label: m.name }))];
+  const sourceOptions = [{ value: NONE, label: t("chuaCo") }, ...leadSources.map((o) => ({ value: o.id, label: o.name }))];
+  const categoryOptions = serviceCategoryFilterOptions(serviceCategories, stages.flatMap((s) => s.deals.map((d) => d.serviceCategoryId)), {
+    none: t("chuaCo"),
+    inactive: (name) => t("dichVuNgungDung", { name }),
+  });
   const pick = (sel: string[], v: string | null) => sel.length === 0 || sel.includes(v ?? NONE);
   // Side panel xem nhanh deal (click key → mở; card chỉ kéo-thả).
   const [panelItem, setPanelItem] = useState<Awaited<ReturnType<typeof getWorkItem>> | null>(null);
@@ -102,9 +99,9 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
   const openItemPanel = useCallback(async (id: string) => {
     setPanelLoading(true); setPanelOpen(true);
     try { setPanelItem(await getWorkItem(id)); }
-    catch (err) { setPanelOpen(false); toast.error(actionErrorMessage(err, "Failed to open deal")); }
+    catch (err) { setPanelOpen(false); toast.error(actionErrorMessage(err, t("khongMoDuocDeal"))); }
     finally { setPanelLoading(false); }
-  }, []);
+  }, [t]);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverStage, setDragOverStage] = useState<string | null>(null);
   const [isDragMoving, setIsDragMoving] = useState(false);
@@ -144,7 +141,7 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
         return;
       }
       try { await moveWorkItemToStage(dealId, stageId); router.refresh(); }
-      catch (err) { toast.error(actionErrorMessage(err, "Failed to move deal")); }
+      catch (err) { toast.error(actionErrorMessage(err, t("khongChuyenDuocDeal"))); }
     };
 
     const onMove = (e: PointerEvent) => {
@@ -171,13 +168,13 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
 
     document.addEventListener("pointermove", onMove); document.addEventListener("pointerup", onUp);
     return () => { document.removeEventListener("pointermove", onMove); document.removeEventListener("pointerup", onUp); cancelAnimationFrame(rafId.current); };
-  }, [draggingId, router, openItemPanel, stages]);
+  }, [draggingId, router, openItemPanel, stages, t]);
 
   async function confirmLoss(reason: string) {
     if (!lossFor) return;
     setLossSaving(true);
     try { await moveWorkItemToStage(lossFor.dealId, lossFor.stageId, reason); setLossFor(null); router.refresh(); }
-    catch (err) { toast.error(actionErrorMessage(err, "Failed to move deal")); }
+    catch (err) { toast.error(actionErrorMessage(err, t("khongChuyenDuocDeal"))); }
     finally { setLossSaving(false); }
   }
 
@@ -202,8 +199,8 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
         spaceId,
         stageId,
       });
-      toast.success("Deal created"); setQuickAdd(null); setQuickTitle(""); router.refresh();
-    } catch (err) { toast.error(actionErrorMessage(err, "Failed to create deal")); }
+      toast.success(t("daTaoDeal")); setQuickAdd(null); setQuickTitle(""); router.refresh();
+    } catch (err) { toast.error(actionErrorMessage(err, t("khongTaoDuocDeal"))); }
     finally { setCreating(false); }
   }
 
@@ -211,19 +208,18 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
     if (!newStageName.trim()) return;
     try {
       await createPipelineStage({ name: newStageName.trim(), spaceId });
-      toast.success("Stage created"); setAddingStage(false); setNewStageName(""); router.refresh();
-    } catch (err) { toast.error(actionErrorMessage(err, "Failed to create stage")); }
+      toast.success(t("daTaoStage")); setAddingStage(false); setNewStageName(""); router.refresh();
+    } catch (err) { toast.error(actionErrorMessage(err, t("khongTaoDuocStage"))); }
   }
 
   // Filter deals by search
   const q = search.toLowerCase();
   const matches = (d: Deal) =>
     (!search || d.title.toLowerCase().includes(q) || !!d.customer?.name.toLowerCase().includes(q)) &&
-    pick(fLead, d.leadById) && pick(fPic, d.picId) && pick(fSrc, d.leadSourceId) && matchesServiceCategory(fCat, d.serviceCategoryId) &&
-    (fLine.length === 0 || (d.productLineIds.length ? d.productLineIds.some((l) => fLine.includes(l)) : fLine.includes(NONE)));
+    pick(fLead, d.leadById) && pick(fPic, d.picId) && pick(fSrc, d.leadSourceId) && matchesServiceCategory(fCat, d.serviceCategoryId);
   const filteredStages = stages.map((s) => ({ ...s, deals: s.deals.filter(matches) }));
 
-  // Thanh số liệu theo deal đang lọc; Customers giữ tổng khách của space.
+  // Thanh số liệu theo deal đang lọc; ô Khách hàng giữ tổng khách của space.
   const shown = filteredStages.flatMap((s) => s.deals.map((d) => ({ d, phase: s.phase })));
   const wonShown = shown.filter((x) => x.phase === "WON");
   const stats = {
@@ -233,7 +229,6 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
     total: shown.reduce((n, x) => n + x.d.value, 0),
     wonValue: wonShown.reduce((n, x) => n + x.d.value, 0),
   };
-  const nf = new Intl.NumberFormat("vi-VN");
 
   const allDeals = stages.flatMap((s) => s.deals);
   const draggingDeal = draggingId ? allDeals.find((d) => d.id === draggingId) : null;
@@ -244,15 +239,15 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
     <>
       {/* Stats bar */}
       <div className="mb-3 flex items-center gap-4 overflow-x-auto rounded-lg border border-slate-200/60 bg-white px-4 py-3">
-        <div><span className="text-[11px] text-slate-400">Customers</span><p className="text-[16px] font-bold text-slate-800">{customersCount}</p></div>
+        <div><span className="text-[11px] text-slate-400">{t("khachHang")}</span><p className="text-[16px] font-bold text-slate-800">{customersCount}</p></div>
         <div className="h-8 w-px bg-slate-200" />
-        <div><span className="text-[11px] text-slate-400">Open</span><p className="text-[16px] font-bold text-blue-600">{stats.open}</p></div>
-        <div><span className="text-[11px] text-slate-400">Won</span><p className="text-[16px] font-bold text-green-600">{stats.won}</p></div>
-        <div><span className="text-[11px] text-slate-400">Lost</span><p className="text-[16px] font-bold text-red-500">{stats.lost}</p></div>
+        <div><span className="text-[11px] text-slate-400">{t("dangMo")}</span><p className="text-[16px] font-bold text-blue-600">{stats.open}</p></div>
+        <div><span className="text-[11px] text-slate-400">{t("thang")}</span><p className="text-[16px] font-bold text-green-600">{stats.won}</p></div>
+        <div><span className="text-[11px] text-slate-400">{t("thua")}</span><p className="text-[16px] font-bold text-red-500">{stats.lost}</p></div>
         <div className="h-8 w-px bg-slate-200" />
         {/* Giá trị dự kiến của deal — KHÔNG phải doanh thu (OGS-60). */}
-        <div><span className="text-[11px] text-slate-400">Giá trị dự kiến</span><p className="text-[16px] font-bold text-slate-800">{nf.format(stats.total)}</p></div>
-        <div><span className="text-[11px] text-slate-400">Giá trị dự kiến (Won)</span><p className="text-[16px] font-bold text-green-600">{nf.format(stats.wonValue)}</p></div>
+        <div><span className="text-[11px] text-slate-400">{t("giaTriDuKien")}</span><p className="text-[16px] font-bold text-slate-800">{fmt.number(stats.total, 0)}</p></div>
+        <div><span className="text-[11px] text-slate-400">{t("giaTriDuKienThang")}</span><p className="text-[16px] font-bold text-green-600">{fmt.number(stats.wonValue, 0)}</p></div>
       </div>
 
       {/* Search + Filter bar */}
@@ -261,20 +256,20 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
           <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
           </svg>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search board"
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("timTrenBang")}
             className="w-full rounded-md border border-slate-200 py-1.5 pl-8 pr-3 text-[12px] focus:outline-none focus:ring-1 focus:ring-blue-400" />
         </div>
-        <MultiSelectFilter label="Người mang lead về" options={memberOptions} selected={fLead} onChange={setFLead} searchPlaceholder="Tìm người…" />
-        <MultiSelectFilter label="PIC" options={memberOptions} selected={fPic} onChange={setFPic} searchPlaceholder="Tìm người…" />
-        <MultiSelectFilter label="Nguồn khách" options={sourceOptions} selected={fSrc} onChange={setFSrc} />
-        <MultiSelectFilter label="Product line" options={lineOptions} selected={fLine} onChange={setFLine} />
-        <MultiSelectFilter label="Nhóm dịch vụ" options={categoryOptions} selected={fCat} onChange={setFCat} searchPlaceholder="Tìm dịch vụ…" />
+        {/* Tên bộ lọc theo bảng thuật ngữ (OGS-130): Người khai thác, Nguồn lead, Dịch vụ — không còn Product line. */}
+        <MultiSelectFilter label={t("nguoiKhaiThac")} options={memberOptions} selected={fLead} onChange={setFLead} searchPlaceholder={t("timNguoi")} />
+        <MultiSelectFilter label="PIC" options={memberOptions} selected={fPic} onChange={setFPic} searchPlaceholder={t("timNguoi")} />
+        <MultiSelectFilter label={t("nguonLead")} options={sourceOptions} selected={fSrc} onChange={setFSrc} />
+        <MultiSelectFilter label={t("dichVu")} options={categoryOptions} selected={fCat} onChange={setFCat} searchPlaceholder={t("timDichVu")} />
         {filtering && (
-          <button type="button" onClick={() => { setFLead([]); setFPic([]); setFSrc([]); setFLine([]); setFCat([]); }}
-            className="rounded-md px-2 py-1.5 text-[12px] text-slate-500 hover:bg-slate-100">Xoá lọc</button>
+          <button type="button" onClick={() => { setFLead([]); setFPic([]); setFSrc([]); setFCat([]); }}
+            className="rounded-md px-2 py-1.5 text-[12px] text-slate-500 hover:bg-slate-100">{t("xoaLoc")}</button>
         )}
         <div className="flex-1" />
-        <span className="text-[12px] text-slate-400">Group: Status</span>
+        <span className="text-[12px] text-slate-400">{t("nhomTheoTrangThai")}</span>
       </div>
 
       <div className="flex gap-3 overflow-x-auto pb-4 scrollbar-hide [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ minHeight: 400 }}>
@@ -298,8 +293,8 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
                 {(() => {
                   const planned = stage.deals.reduce((s, d) => s + (d.value || 0), 0);
                   return (
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 pl-[18px] text-[11px] tabular-nums" title={`Dự kiến: ${planned.toLocaleString("vi-VN")} ₫`}>
-                      <span className="text-slate-500">Dự kiến <span className="font-semibold text-slate-700">{fmtValue(planned)}</span></span>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 pl-[18px] text-[11px] tabular-nums" title={t("duKienTongTien", { value: fmt.money(planned) })}>
+                      <span className="text-slate-500">{t.rich("duKienGon", { value: fmt.moneyCompact(planned), b: (chunks) => <span className="font-semibold text-slate-700">{chunks}</span> })}</span>
                     </div>
                   );
                 })()}
@@ -309,7 +304,7 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
               <div className="flex-1 space-y-2 px-2 py-2" style={{ minHeight: 80 }}>
                 {stage.deals.map((deal) => {
                   const isDrag = draggingId === deal.id;
-                  const dateStr = fmtDate(deal.createdAt);
+                  const dateStr = deal.createdAt ? fmt.date(deal.createdAt) : null;
                   const dealKey = deal.dealCode || (deal.dealNumber ? `${keyPrefix}-${deal.dealNumber}` : null);
 
                   return (
@@ -326,13 +321,13 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
 
                         {/* Giá trị dự kiến của deal (không phải doanh thu) */}
                         {deal.value > 0 && (
-                          <p className="text-[11px] tabular-nums text-slate-500">Dự kiến {fmtValue(deal.value)}</p>
+                          <p className="text-[11px] tabular-nums text-slate-500">{t("duKienGiaTri", { value: fmt.moneyCompact(deal.value) })}</p>
                         )}
 
                         {/* Key + Date + Owner row */}
                         <div className="flex items-center gap-1.5">
                           {dealKey && (
-                            <button title="Mở side panel"
+                            <button title={t("moNganChiTiet")}
                               onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); openItemPanel(deal.id); }}
                               className="rounded bg-blue-50 border border-blue-200 px-1 py-0.5 text-[9px] font-mono font-semibold text-blue-600 hover:bg-blue-100">{dealKey}</button>
                           )}
@@ -362,29 +357,29 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
 
                 {stage.deals.length === 0 && !draggingId && (
                   <div className="flex h-20 items-center justify-center rounded-lg border-2 border-dashed border-slate-200/50 bg-white/40">
-                    <span className="text-[11px] text-slate-300 font-medium">No deals yet</span>
+                    <span className="text-[11px] text-slate-300 font-medium">{t("chuaCoDeal")}</span>
                   </div>
                 )}
 
                 {/* Quick add — "issue.create" */}
                 {!canCreateDeal ? null : quickAdd === stage.id ? (
                   <div className="mt-1 space-y-2 rounded-lg border border-blue-200 bg-blue-50/30 p-2.5 shadow-sm">
-                    <Input autoFocus placeholder="Deal title" value={quickTitle} onChange={(e) => setQuickTitle(e.target.value)}
+                    <Input autoFocus placeholder={t("tenDeal")} value={quickTitle} onChange={(e) => setQuickTitle(e.target.value)}
                       onKeyDown={(e) => { if (isSubmitEnter(e)) handleQuickAdd(stage.id); }}
                       className="h-8 text-[12px] border-slate-200 bg-white" />
                     <div className="flex gap-1.5">
                       <button onClick={() => handleQuickAdd(stage.id)} disabled={creating}
                         className="rounded-md bg-blue-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-                        {creating ? "..." : "Create"}
+                        {creating ? "..." : t("tao")}
                       </button>
-                      <button onClick={() => setQuickAdd(null)} className="text-[11px] text-slate-500 px-2 hover:text-slate-700">Cancel</button>
+                      <button onClick={() => setQuickAdd(null)} className="text-[11px] text-slate-500 px-2 hover:text-slate-700">{t("huy")}</button>
                     </div>
                   </div>
                 ) : (
                   <button onClick={() => { setQuickAdd(stage.id); setQuickTitle(""); }}
                     className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200/60 px-3 py-2 text-[11px] font-medium text-slate-400 hover:border-slate-300 hover:bg-white hover:text-slate-600 transition-all">
                     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-                    Create
+                    {t("tao")}
                   </button>
                 )}
               </div>
@@ -395,19 +390,19 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
         {/* Add stage column — chỉ người quản lý space (createPipelineStage cần "manage") */}
         {!canManageStages ? null : addingStage ? (
           <div className="flex w-[220px] min-w-[220px] flex-col items-center justify-start rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/30 p-4 gap-2">
-            <Input autoFocus placeholder="Stage name" value={newStageName} onChange={(e) => setNewStageName(e.target.value)}
+            <Input autoFocus placeholder={t("tenStage")} value={newStageName} onChange={(e) => setNewStageName(e.target.value)}
               onKeyDown={(e) => { if (isSubmitEnter(e)) handleAddStage(); }}
               className="h-8 text-[12px] border-slate-200 bg-white" />
             <div className="flex gap-1.5 mt-1">
-              <button onClick={handleAddStage} className="rounded-md bg-blue-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-blue-700">Add</button>
-              <button onClick={() => { setAddingStage(false); setNewStageName(""); }} className="text-[11px] text-slate-500 px-2 hover:text-slate-700">Cancel</button>
+              <button onClick={handleAddStage} className="rounded-md bg-blue-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-blue-700">{t("them")}</button>
+              <button onClick={() => { setAddingStage(false); setNewStageName(""); }} className="text-[11px] text-slate-500 px-2 hover:text-slate-700">{t("huy")}</button>
             </div>
           </div>
         ) : (
           <button onClick={() => setAddingStage(true)}
             className="group flex w-[200px] min-w-[200px] flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-200/70 bg-slate-50/40 text-slate-400 hover:border-blue-300 hover:bg-blue-50/30 hover:text-blue-500 transition-all">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-            <span className="text-[12px] font-medium">Add Stage</span>
+            <span className="text-[12px] font-medium">{t("themStage")}</span>
           </button>
         )}
       </div>

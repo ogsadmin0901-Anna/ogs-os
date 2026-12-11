@@ -29,7 +29,7 @@ import {
   type CustomerTaskDraft,
   type CustomerTaskProject,
 } from "@/components/sales/customer/customer-task-fields";
-import { activityTypeLabel, formActivityTypes, hiddenDocumentsLabel } from "@/lib/crm/customer-activity-model";
+import { activityTypeLabel, formActivityTypes } from "@/lib/crm/customer-activity-model";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 
@@ -138,7 +138,7 @@ export function activityDraftProblem(tr: Translate, d: ActivityDraft, tTask: Tra
   if (d.hiddenDocuments === 0 && d.documents.some((x) => documentFieldError(x, true))) return tr("suaLinkTaiLieuChua");
   if (d.followUpMode === "create") {
     const p = customerTaskDraftProblem(tTask, d.task, { assignee: true, deadline: true });
-    if (p) return `Task follow up: ${p.charAt(0).toLowerCase()}${p.slice(1)}`;
+    if (p) return tr("loiViecTiepTheo", { problem: `${p.charAt(0).toLowerCase()}${p.slice(1)}` });
   }
   if (d.followUpMode === "link" && !d.linkTask) return tr("chonTaskCoSanDe");
   return null;
@@ -166,6 +166,7 @@ interface ActivityFormProps {
 export function ActivityForm({ spaceId, customerId, initial, deals, members, submitLabel, saving, onSubmit, onCancel, autoFocus, hasTask, formId, onProblem }: ActivityFormProps) {
   const tlActivityType = useTranslations("common.activityType");
   const tr = useTranslations("components.sales.customer.customerActivityForm");
+  const tlCrm = useTranslations("common.crmLabels");
   const tCustomerTaskFields = useTranslations("components.sales.customer.customerTaskFields");
   const [d, setD] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
@@ -265,7 +266,7 @@ export function ActivityForm({ spaceId, customerId, initial, deals, members, sub
         <p className="mb-1.5 text-[12px] font-medium text-slate-600">{tr("taiLieuBienBanBrief")}</p>
         {d.hiddenDocuments > 0 ? (
           <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[12px] text-slate-600">
-            {tr("coBanKhongXemDuoc", { value: hiddenDocumentsLabel(d.hiddenDocuments) })}
+            {tr("coBanKhongXemDuoc", { value: tlCrm("taiLieuHanChe", { count: d.hiddenDocuments }) })}
           </p>
         ) : (
           <DocumentsEditor value={d.documents} onChange={setDocuments} submitted={submitted} disabled={saving} />

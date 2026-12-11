@@ -39,6 +39,8 @@ export function CampaignDetailView({ spaceId, campaign, members, sources, produc
   reasons: { id: string; name: string; active: boolean }[];
   dealCtx: DealContext;
 }) {
+  const tr = useTranslations("components.crm.campaign.campaignDetail");
+  const tlCrm = useTranslations("common.crmLabels");
   const tCampaignUi = useTranslations("components.crm.campaign.campaignUi");
   const router = useRouter();
   const c = campaign;
@@ -84,7 +86,7 @@ export function CampaignDetailView({ spaceId, campaign, members, sources, produc
       setPicked(new Set());
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không lưu được"));
+      toast.error(actionErrorMessage(err, tr("khongLuuDuoc")));
     } finally {
       setBusy(false);
     }
@@ -93,7 +95,7 @@ export function CampaignDetailView({ spaceId, campaign, members, sources, produc
   return (
     <div className="space-y-4">
       <div>
-        <Link href={`/spaces/${spaceId}/campaigns`} className="text-[12px] font-medium text-slate-500 hover:text-blue-700">← Danh sách chiến dịch</Link>
+        <Link href={`/spaces/${spaceId}/campaigns`} className="text-[12px] font-medium text-slate-500 hover:text-blue-700">{tr("danhSachChienDich")}</Link>
         <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -103,36 +105,36 @@ export function CampaignDetailView({ spaceId, campaign, members, sources, produc
             </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-600">
               <span className="inline-flex items-center gap-1.5">
-                Phụ trách:
-                {c.owner ? <><Avatar name={c.owner.name} avatarUrl={c.owner.avatarUrl} size={20} /><b className="font-medium text-slate-800">{c.owner.name}</b></> : <span className="text-slate-400">chưa gán</span>}
+                {tr("phuTrach")}
+                {c.owner ? <><Avatar name={c.owner.name} avatarUrl={c.owner.avatarUrl} size={20} /><b className="font-medium text-slate-800">{c.owner.name}</b></> : <span className="text-slate-400">{tr("chuaGan")}</span>}
               </span>
               {dateRange(tCampaignUi, c.startDate, c.endDate) && <span>· {dateRange(tCampaignUi, c.startDate, c.endDate)}</span>}
-              <span className="text-slate-400">· tạo bởi {c.createdBy.name}</span>
+              <span className="text-slate-400">{tr("taoBoi", { name: c.createdBy.name })}</span>
             </p>
             {c.description && <p className="mt-2 max-w-3xl whitespace-pre-line text-[13px] text-slate-700">{c.description}</p>}
           </div>
           {c.canManage && (
             <div className="flex shrink-0 items-center gap-2">
-              <button type="button" onClick={() => setAdding(true)} className="inline-flex h-9 items-center rounded-md bg-blue-600 px-3.5 text-[13px] font-semibold text-white hover:bg-blue-700">+ Thêm khách</button>
-              <button type="button" onClick={() => setEditing(true)} className="inline-flex h-9 items-center rounded-md border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50">Sửa</button>
-              <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex h-9 items-center rounded-md px-2.5 text-[13px] font-medium text-red-600 hover:bg-red-50">Xoá</button>
+              <button type="button" onClick={() => setAdding(true)} className="inline-flex h-9 items-center rounded-md bg-blue-600 px-3.5 text-[13px] font-semibold text-white hover:bg-blue-700">{tr("themKhach")}</button>
+              <button type="button" onClick={() => setEditing(true)} className="inline-flex h-9 items-center rounded-md border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50">{tr("sua")}</button>
+              <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex h-9 items-center rounded-md px-2.5 text-[13px] font-medium text-red-600 hover:bg-red-50">{tr("xoa")}</button>
             </div>
           )}
         </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Tile label="Khách trong chiến dịch" value={String(s.total)} />
-        <Tile label="Đã thực hiện" value={`${s.done}/${s.total}`} sub={formatPercent(s.progress)}>
+        <Tile label={tr("khachTrongChienDich")} value={String(s.total)} />
+        <Tile label={tr("daThucHien")} value={`${s.done}/${s.total}`} sub={formatPercent(s.progress)}>
           <ProgressBar value={s.progress} className="mt-2" />
         </Tile>
-        <Tile label="Không liên hệ được" value={String(s.byStatus.UNREACHABLE)} tone="text-amber-700" />
-        <Tile label="Chuyển Deal" value={String(s.converted)} tone="text-emerald-700" sub={`${s.byStatus.INTERESTED} khách có nhu cầu`} />
-        <Tile label="Tỉ lệ thành công" value={formatPercent(s.successRate)} sub="Chuyển deal / đã thực hiện" />
+        <Tile label={tr("khongLienHeDuoc")} value={String(s.byStatus.UNREACHABLE)} tone="text-amber-700" />
+        <Tile label={tr("chuyenDeal")} value={String(s.converted)} tone="text-emerald-700" sub={tr("khachCoNhuCau", { INTERESTED: s.byStatus.INTERESTED })} />
+        <Tile label={tr("tiLeThanhCong")} value={formatPercent(s.successRate)} sub={tr("chuyenDealDaThucHien")} />
       </div>
       {s.reasons.length > 0 && (
         <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-          <p className="text-[12px] font-semibold text-slate-600">Lý do thất bại ({s.byStatus.NOT_INTERESTED} khách)</p>
+          <p className="text-[12px] font-semibold text-slate-600">{tr("lyDoThatBaiKhach", { NOT_INTERESTED: s.byStatus.NOT_INTERESTED })}</p>
           <ul className="mt-2 flex flex-wrap gap-2">
             {s.reasons.map((r) => (
               <li key={r.name} className="rounded-full bg-red-50 px-2.5 py-1 text-[12px] text-red-700">{r.name} <b>{r.count}</b></li>
@@ -153,45 +155,45 @@ export function CampaignDetailView({ spaceId, campaign, members, sources, produc
               className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors ${on ? "border-blue-500 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
             >
               <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: st.dot }} />
-              {st.label} <span className="tabular-nums text-slate-500">{s.byStatus[st.value]}</span>
+              {tlCrm(`contactStatus.${st.value}`)} <span className="tabular-nums text-slate-500">{s.byStatus[st.value]}</span>
             </button>
           );
         })}
-        <MultiSelectFilter label="Người thực hiện" selected={assigneeFilter} onChange={setAssigneeFilter}
-          options={[...assigneeOptions.map((m) => personOption(m)), { value: NONE, label: "Chưa gán", leading: <EmptyOptionAvatar /> }]} />
+        <MultiSelectFilter label={tr("nguoiThucHien")} selected={assigneeFilter} onChange={setAssigneeFilter}
+          options={[...assigneeOptions.map((m) => personOption(m)), { value: NONE, label: tr("chuaGanB"), leading: <EmptyOptionAvatar /> }]} />
         <input
           type="search"
-          aria-label="Tìm khách trong chiến dịch"
+          aria-label={tr("timKhachTrongChienDich")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Tìm tên, mã, SĐT…"
+          placeholder={tr("timTenMaSDT")}
           className="h-8 w-48 rounded-md border border-slate-200 bg-white px-2.5 text-[13px] outline-none focus:border-blue-500"
         />
       </div>
 
       {c.canManage && picked.size > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/60 px-3 py-2 text-[13px]">
-          <b>{picked.size}</b> khách đã chọn ·
+          <b>{picked.size}</b> {tr("khachDaChon")}
           <span className="w-56">
             <CustomSelect
               size="sm"
-              aria-label="Đổi người thực hiện"
+              aria-label={tr("doiNguoiThucHien")}
               value=""
-              onChange={(v) => run(() => assignCampaignContacts(c.id, [...picked], v === NONE ? null : v), "Đã đổi người thực hiện")}
-              options={[{ value: "", label: "Đổi người thực hiện…" }, ...members.map((m) => personOption(m)), { value: NONE, label: "Bỏ gán", leading: <EmptyOptionAvatar /> }]}
+              onChange={(v) => run(() => assignCampaignContacts(c.id, [...picked], v === NONE ? null : v), tr("daDoiNguoiThucHien"))}
+              options={[{ value: "", label: tr("doiNguoiThucHienB") }, ...members.map((m) => personOption(m)), { value: NONE, label: tr("boGan"), leading: <EmptyOptionAvatar /> }]}
               disabled={busy}
             />
           </span>
-          <button type="button" disabled={busy} onClick={() => setConfirmRemove(true)} className="rounded-md px-2 py-1 font-medium text-red-600 hover:bg-red-50">Bỏ khỏi chiến dịch</button>
-          <button type="button" onClick={() => setPicked(new Set())} className="ml-auto rounded-md px-2 py-1 text-slate-600 hover:bg-white">Bỏ chọn</button>
+          <button type="button" disabled={busy} onClick={() => setConfirmRemove(true)} className="rounded-md px-2 py-1 font-medium text-red-600 hover:bg-red-50">{tr("boKhoiChienDich")}</button>
+          <button type="button" onClick={() => setPicked(new Set())} className="ml-auto rounded-md px-2 py-1 text-slate-600 hover:bg-white">{tr("boChon")}</button>
         </div>
       )}
 
       {c.contacts.length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-10 text-center">
-          <p className="text-[13px] text-slate-600">Chiến dịch chưa có khách nào.</p>
+          <p className="text-[13px] text-slate-600">{tr("chienDichChuaCoKhach")}</p>
           {c.canManage && (
-            <button type="button" onClick={() => setAdding(true)} className="mt-3 inline-flex h-9 items-center rounded-md bg-blue-600 px-3.5 text-[13px] font-semibold text-white hover:bg-blue-700">+ Thêm khách từ danh sách</button>
+            <button type="button" onClick={() => setAdding(true)} className="mt-3 inline-flex h-9 items-center rounded-md bg-blue-600 px-3.5 text-[13px] font-semibold text-white hover:bg-blue-700">{tr("themKhachTuDanhSach")}</button>
           )}
         </div>
       ) : (
@@ -203,20 +205,20 @@ export function CampaignDetailView({ spaceId, campaign, members, sources, produc
                   <th className="w-9 px-2 py-2">
                     <input
                       type="checkbox"
-                      aria-label="Chọn tất cả khách đang hiện"
+                      aria-label={tr("chonTatCaKhachDang")}
                       checked={allPicked}
                       onChange={() => setPicked(allPicked ? new Set() : new Set(rows.map((r) => r.id)))}
                       className="h-4 w-4 accent-blue-600"
                     />
                   </th>
                 )}
-                <th className={`${TH} min-w-[200px]`}>Khách hàng</th>
-                <th className={TH}>Tỉnh thành</th>
-                <th className={TH}>Người thực hiện</th>
-                <th className={`${TH} min-w-[200px]`}>Kết quả</th>
-                <th className={`${TH} min-w-[180px]`}>Deal</th>
-                <th className={TH}>Cập nhật</th>
-                <th className={TH}><span className="sr-only">Thao tác</span></th>
+                <th className={`${TH} min-w-[200px]`}>{tr("khachHang")}</th>
+                <th className={TH}>{tr("tinhThanh")}</th>
+                <th className={TH}>{tr("nguoiThucHien")}</th>
+                <th className={`${TH} min-w-[200px]`}>{tr("ketQua")}</th>
+                <th className={`${TH} min-w-[180px]`}>{tr("deal")}</th>
+                <th className={TH}>{tr("capNhat")}</th>
+                <th className={TH}><span className="sr-only">{tr("thaoTac")}</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -226,7 +228,7 @@ export function CampaignDetailView({ spaceId, campaign, members, sources, produc
                     <td className="px-2 py-2 text-center align-top">
                       <input
                         type="checkbox"
-                        aria-label={`Chọn ${x.customer.name}`}
+                        aria-label={tr("chon", { name: x.customer.name })}
                         checked={picked.has(x.id)}
                         onChange={() => setPicked((p) => { const n = new Set(p); if (n.has(x.id)) n.delete(x.id); else n.add(x.id); return n; })}
                         className="h-4 w-4 accent-blue-600"
@@ -241,7 +243,7 @@ export function CampaignDetailView({ spaceId, campaign, members, sources, produc
                   <td className={TD}>
                     {x.assignee ? (
                       <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Avatar name={x.assignee.name} avatarUrl={x.assignee.avatarUrl} size={20} />{x.assignee.name}</span>
-                    ) : <span className="text-slate-400">Chưa gán</span>}
+                    ) : <span className="text-slate-400">{tr("chuaGanB")}</span>}
                   </td>
                   <td className={TD}>
                     <ContactStatusBadge status={x.status} />
@@ -255,18 +257,18 @@ export function CampaignDetailView({ spaceId, campaign, members, sources, produc
                         {x.deal.stage && <span className="block text-[11px] text-slate-500">{x.deal.stage}</span>}
                       </Link>
                     ) : x.canEdit && x.status !== "NOT_INTERESTED" ? (
-                      <button type="button" className={ACTION} onClick={() => setDealFor(x)}>Chuyển Deal</button>
+                      <button type="button" className={ACTION} onClick={() => setDealFor(x)}>{tr("chuyenDeal")}</button>
                     ) : <span className="text-slate-400">—</span>}
                   </td>
                   <td className={`${TD} whitespace-nowrap text-[12px] text-slate-500`}>{x.lastContactAt ? formatDateVn(x.lastContactAt) : "—"}</td>
                   <td className={`${TD} text-right`}>
-                    {x.canEdit && <button type="button" className={ACTION} onClick={() => setResultFor(x)}>Ghi kết quả</button>}
+                    {x.canEdit && <button type="button" className={ACTION} onClick={() => setResultFor(x)}>{tr("ghiKetQua")}</button>}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {rows.length === 0 && <p className="px-4 py-6 text-center text-[13px] text-slate-500">Không có khách nào khớp bộ lọc.</p>}
+          {rows.length === 0 && <p className="px-4 py-6 text-center text-[13px] text-slate-500">{tr("khongCoKhachNaoKhop")}</p>}
         </div>
       )}
 
@@ -291,20 +293,20 @@ export function CampaignDetailView({ spaceId, campaign, members, sources, produc
       {dealFor && <ContactDealDialog contact={dealFor} campaignName={c.name} ctx={dealCtx} onClose={() => { setDealFor(null); router.refresh(); }} />}
       <ConfirmDialog
         open={confirmDelete}
-        title="Xoá chiến dịch?"
-        description={`Xoá "${c.name}" và danh sách ${c.stats.total} khách trong đó. Khách hàng, deal và hoạt động đã ghi trên thẻ khách vẫn giữ nguyên.`}
-        confirmLabel="Xoá chiến dịch"
-        cancelLabel="Huỷ"
+        title={tr("xoaChienDich")}
+        description={tr("xoaVaDanhSachKhach", { name: c.name, total: c.stats.total })}
+        confirmLabel={tr("xoaChienDichB")}
+        cancelLabel={tr("huy")}
         variant="danger"
         busy={busy}
         onConfirm={async () => {
           setBusy(true);
           try {
             await deleteCampaign(c.id);
-            toast.success("Đã xoá chiến dịch");
+            toast.success(tr("daXoaChienDich"));
             router.push(`/spaces/${spaceId}/campaigns`);
           } catch (err) {
-            toast.error(actionErrorMessage(err, "Không xoá được"));
+            toast.error(actionErrorMessage(err, tr("khongXoaDuoc")));
             setBusy(false);
           }
         }}
@@ -312,15 +314,15 @@ export function CampaignDetailView({ spaceId, campaign, members, sources, produc
       />
       <ConfirmDialog
         open={confirmRemove}
-        title={`Bỏ ${picked.size} khách khỏi chiến dịch?`}
-        description="Kết quả đã ghi của các khách này trong chiến dịch sẽ mất (hoạt động trên thẻ khách vẫn giữ)."
-        confirmLabel="Bỏ khỏi chiến dịch"
-        cancelLabel="Huỷ"
+        title={tr("boKhachKhoiChienDich", { size: picked.size })}
+        description={tr("ketQuaDaGhiCua")}
+        confirmLabel={tr("boKhoiChienDich")}
+        cancelLabel={tr("huy")}
         variant="danger"
         busy={busy}
         onConfirm={() => {
           setConfirmRemove(false);
-          void run(() => removeCampaignContacts(c.id, [...picked]), "Đã bỏ khách khỏi chiến dịch");
+          void run(() => removeCampaignContacts(c.id, [...picked]), tr("daBoKhachKhoiChien"));
         }}
         onCancel={() => setConfirmRemove(false)}
       />

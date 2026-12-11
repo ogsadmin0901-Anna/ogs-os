@@ -3,6 +3,7 @@ import { ListChecks, Users, Zap } from "lucide-react";
 import { spaceHomeHref } from "@/lib/space-types";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
+import { useTranslations } from "next-intl";
 
 // Thẻ 1 space ở trang /spaces. Khung cố định để các thẻ trong lưới cao bằng nhau: đầu thẻ (icon loại · tên 1 dòng — OGS-116 bỏ
 // chip mã / loại space) · mô tả đúng 2 dòng (trống thì chữ mờ "Chưa có mô tả") · chân thẻ dính đáy (avatar thành viên · số thành viên /
@@ -27,6 +28,7 @@ const TONE = {
 } as const;
 
 export function SpaceCard({ space }: { space: SpaceCardData }) {
+  const t = useTranslations("components.spaces.spaceCard");
   const tone = space.type === "CRM" ? TONE.CRM : TONE.SCRUM;
   const shown = space.members.slice(0, MAX_AVATARS);
   const extra = space.members.length - shown.length;
@@ -47,7 +49,7 @@ export function SpaceCard({ space }: { space: SpaceCardData }) {
       </div>
 
       <p className={`mt-3 line-clamp-2 min-h-10 text-[13px] leading-5 ${space.description ? "text-slate-600" : "text-slate-400"}`}>
-        {space.description || "Chưa có mô tả"}
+        {space.description || t("chuaCoMoTa")}
       </p>
 
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
@@ -68,18 +70,18 @@ export function SpaceCard({ space }: { space: SpaceCardData }) {
             {extra > 0 && <span className="ml-1.5 text-[11px] font-medium text-slate-500">+{extra}</span>}
           </div>
         ) : (
-          <span className="flex h-7 items-center text-[12px] text-slate-400">Chưa có thành viên</span>
+          <span className="flex h-7 items-center text-[12px] text-slate-400">{t("chuaCoThanhVien")}</span>
         )}
         <div className="flex shrink-0 items-center gap-3 text-[12px] text-slate-500">
-          <span className="inline-flex items-center gap-1" title="Thành viên">
+          <span className="inline-flex items-center gap-1" title={t("thanhVien")}>
             <Users size={13} aria-hidden className="text-slate-400" />
             <span className="tabular-nums">{space.members.length}</span>
-            <span className="sr-only">thành viên</span>
+            <span className="sr-only">{t("thanhVienB")}</span>
           </span>
-          <span className="inline-flex items-center gap-1" title="Việc đang có">
+          <span className="inline-flex items-center gap-1" title={t("viecDangCo")}>
             <ListChecks size={13} aria-hidden className="text-slate-400" />
             <span className="tabular-nums">{space.workItemCount}</span>
-            <span className="sr-only">việc</span>
+            <span className="sr-only">{t("viec")}</span>
           </span>
         </div>
       </div>

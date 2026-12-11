@@ -10,9 +10,10 @@ import { formatTime, getAvatarColor, getInitial, MessageText } from "@/component
 import { QUICK_EMOJIS, ReactionBar } from "@/components/chat/reaction-bar";
 import { MessageAttachments } from "@/components/chat/attachments/message-attachments";
 import { EmojiPicker } from "@/components/chat/emoji-picker";
-import { emojiName } from "@/components/chat/emoji-data";
+import { emojiLabel } from "@/components/chat/emoji-data";
 import { splitOptions } from "@/lib/agent/chat-options-model";
 import { ChoiceBox } from "@/components/chat/choice-box";
+import { useLocale, useTranslations } from "next-intl";
 
 // 1 tin nhắn cấp kênh: avatar, tên, giờ, nội dung / ô sửa, tệp đính kèm, reaction, số trả lời, thanh thao tác khi hover.
 // Thả cảm xúc: hàng emoji nhanh (trạng thái do chat-messages giữ) + nút "+" mở bộ emoji đầy đủ (trạng thái cục bộ).
@@ -47,6 +48,8 @@ interface MessageRowProps {
 const actionButton = "flex size-6 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-600";
 
 export function MessageRow(props: MessageRowProps) {
+  const locale = useLocale();
+  const t = useTranslations("components.chat.messageRow");
   const { msg, currentUserId, hovered, editing, editContent } = props;
   const isOwn = msg.authorId === currentUserId;
   const [fullPickerOpen, setFullPickerOpen] = useState(false);
@@ -83,10 +86,10 @@ export function MessageRow(props: MessageRowProps) {
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
             <UserCardTrigger userId={msg.authorId} name={msg.author.name} className="rounded">
-              <span className="text-[13px] font-semibold text-slate-900 hover:underline">{msg.author.name ?? "Unknown"}</span>
+              <span className="text-[13px] font-semibold text-slate-900 hover:underline">{msg.author.name ?? t("unknown")}</span>
             </UserCardTrigger>
             <span className="text-[11px] text-slate-400">{formatTime(msg.createdAt)}</span>
-            {msg.editedAt && <span className="text-[10px] text-slate-400">(đã sửa)</span>}
+            {msg.editedAt && <span className="text-[10px] text-slate-400">{t("daSua")}</span>}
           </div>
           {editing ? (
             <div className="mt-1">
@@ -106,10 +109,10 @@ export function MessageRow(props: MessageRowProps) {
               <div className="mt-1 flex gap-1">
                 <Button size="xs" onClick={props.onSaveEdit}>
                   <Check className="size-3" data-icon="inline-start" />
-                  Save
+                  {t("save")}
                 </Button>
                 <Button variant="ghost" size="xs" onClick={props.onCancelEdit}>
-                  Cancel
+                  {t("cancel")}
                 </Button>
               </div>
             </div>
@@ -132,7 +135,7 @@ export function MessageRow(props: MessageRowProps) {
               className="mt-1 flex items-center gap-1 rounded px-1 text-[12px] font-medium text-blue-600 hover:bg-blue-50 hover:text-blue-700"
             >
               <MessageCircle className="size-3" />
-              {msg._count.replies} {msg._count.replies === 1 ? "reply" : "replies"}
+              {msg._count.replies} {msg._count.replies === 1 ? t("reply") : t("replies")}
             </button>
           )}
         </div>
@@ -146,8 +149,8 @@ export function MessageRow(props: MessageRowProps) {
               ref={reactButtonRef}
               onClick={toggleReactionMenu}
               className={actionButton}
-              title="Add reaction"
-              aria-label="Thả cảm xúc"
+              title={t("addReaction")}
+              aria-label={t("thaCamXuc")}
               aria-expanded={props.emojiPickerOpen || fullPickerOpen}
             >
               <SmilePlus className="size-3" />
@@ -158,8 +161,8 @@ export function MessageRow(props: MessageRowProps) {
                   <button
                     key={e}
                     onClick={() => props.onToggleReaction(e)}
-                    aria-label={emojiName(e)}
-                    title={emojiName(e)}
+                    aria-label={emojiLabel(e, locale)}
+                    title={emojiLabel(e, locale)}
                     className="flex size-7 items-center justify-center rounded text-[16px] hover:bg-slate-100"
                   >
                     {e}
@@ -169,8 +172,8 @@ export function MessageRow(props: MessageRowProps) {
                 <button
                   type="button"
                   onClick={openFullPicker}
-                  aria-label="Thêm cảm xúc khác"
-                  title="Thêm cảm xúc khác"
+                  aria-label={t("themCamXucKhac")}
+                  title={t("themCamXucKhac")}
                   className="flex size-7 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-600"
                 >
                   <Plus className="size-4" />
@@ -180,7 +183,7 @@ export function MessageRow(props: MessageRowProps) {
             {fullPickerOpen && (
               <EmojiPicker
                 anchorRef={reactButtonRef}
-                label="Thả cảm xúc"
+                label={t("thaCamXuc")}
                 onSelect={(emoji) => {
                   setFullPickerOpen(false);
                   props.onToggleReaction(emoji);
@@ -189,12 +192,12 @@ export function MessageRow(props: MessageRowProps) {
               />
             )}
           </div>
-          <button onClick={props.onOpenThread} className={actionButton} title="Reply in thread">
+          <button onClick={props.onOpenThread} className={actionButton} title={t("replyInThread")}>
             <MessageCircle className="size-3" />
           </button>
           {/* Edit — author only; delete — author or moderator (chat.manage) */}
           {isOwn && (
-            <button onClick={props.onStartEdit} className={actionButton} title="Edit">
+            <button onClick={props.onStartEdit} className={actionButton} title={t("edit")}>
               <Pencil className="size-3" />
             </button>
           )}
@@ -202,7 +205,7 @@ export function MessageRow(props: MessageRowProps) {
             <button
               onClick={props.onDelete}
               className="flex size-6 items-center justify-center rounded text-slate-400 hover:bg-red-50 hover:text-red-500"
-              title="Delete"
+              title={t("delete")}
             >
               <Trash2 className="size-3" />
             </button>

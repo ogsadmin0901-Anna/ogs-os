@@ -2,12 +2,12 @@ import { CustomSelect } from "@/components/custom-select";
 import { GoalStatusLozenge } from "@/components/goals/goal-ui";
 import { GOAL_STATUS_META } from "@/lib/goal-status";
 import {
-  checkInDateLabel,
   TARGET_STATUS_OPTIONS,
   TARGET_STATUS_UNSET,
   toCheckInStatus,
   type ProjectStatus,
 } from "@/lib/projects/check-in";
+import { LIB_FORMAT_NS, checkInLabel } from "@/components/i18n/lib-format";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
@@ -27,12 +27,13 @@ export function ProjectCheckInStatus({
 }) {
   const tlCheckInStatus = useTranslations("common.checkInStatus");
   const t = useTranslations("components.projects.projectStatus");
+  const tLib = useTranslations(LIB_FORMAT_NS);
   const viLabel = tlCheckInStatus(status);
   return (
     <span data-project-status={status} className={cn("inline-flex shrink-0 items-center gap-1.5", className)}>
       <GoalStatusLozenge status={status} title={t("trangThaiCheckIn", { viLabel })} />
       <span className="sr-only">{t("trangThaiCheckIn2", { viLabel })}</span>
-      <span className="text-[12px] tabular-nums text-slate-600">{checkInDateLabel(updatedAt)}</span>
+      <span className="text-[12px] tabular-nums text-slate-600">{checkInLabel(tLib, updatedAt)}</span>
     </span>
   );
 }

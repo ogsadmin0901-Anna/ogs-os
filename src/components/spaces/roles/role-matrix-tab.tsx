@@ -23,6 +23,8 @@ import {
   spaceMatrixGroups,
   spaceMatrixRules,
 } from "./space-matrix-config";
+import { useTranslations } from "next-intl";
+import { localizeSpaceCatalog, PERMISSION_LABELS_NS, spacePermissionText } from "@/components/permissions/permission-labels";
 
 interface RoleMatrixTabProps {
   spaceId: string;
@@ -42,9 +44,16 @@ type NameDialog = { mode: "create" } | { mode: "rename"; role: SpaceRoleView } |
  * lưu theo lô bằng updateRolePermissions (toàn bộ danh sách quyền của vai trò); tạo / đổi tên / xoá vai trò tuỳ chỉnh.
  */
 export function RoleMatrixTab({ spaceId, settings, patchRoles, reload, onDirtyChange }: RoleMatrixTabProps) {
+  const tSpaceMatrixConfig = useTranslations("components.spaces.roles.spaceMatrixConfig");
+  const t = useTranslations("components.spaces.roles.roleMatrixTab");
   const { roles, catalog, lockedPermissions } = settings;
-  const groups = useMemo(() => spaceMatrixGroups(catalog), [catalog]);
-  const rules = useMemo(() => spaceMatrixRules(lockedPermissions), [lockedPermissions]);
+  const tMatrixModel = useTranslations("components.permissions.matrixModel");
+  const tPerm = useTranslations(PERMISSION_LABELS_NS);
+  const groups = useMemo(
+    () => spaceMatrixGroups(tSpaceMatrixConfig, tMatrixModel, localizeSpaceCatalog(tPerm, catalog)),
+    [tSpaceMatrixConfig, tMatrixModel, tPerm, catalog],
+  );
+  const rules = useMemo(() => spaceMatrixRules(lockedPermissions, (key) => spacePermissionText(tPerm, key)), [lockedPermissions, tPerm]);
   const colors = useMemo(() => spaceRoleColors(roles), [roles]);
   const { drafts, setDrafts, dirtyKeys, dirtySet, changeCount, current, saved, setRole } = useRoleDrafts(roles, groups);
   const [saving, setSaving] = useState(false);
@@ -61,15 +70,15 @@ export function RoleMatrixTab({ spaceId, settings, patchRoles, reload, onDirtyCh
     key: role.key,
     name: role.name,
     locked: role.locked,
-    subtitle: `${role.memberCount} thành viên`,
+    subtitle: t("thanhVien", { memberCount: role.memberCount }),
     color: colors.get(role.key) ?? FALLBACK_ROLE_COLOR,
-    badge: role.custom ? "Tuỳ chỉnh" : undefined,
+    badge: role.custom ? t("tuyChinh") : undefined,
     actions: role.custom ? (
       <>
-        <IconButton label={`Đổi tên vai trò ${role.name}`} disabled={saving} onClick={() => setNameDialog({ mode: "rename", role })}>
+        <IconButton label={t("doiTenVaiTro", { name: role.name })} disabled={saving} onClick={() => setNameDialog({ mode: "rename", role })}>
           <Pencil className="h-3.5 w-3.5" aria-hidden />
         </IconButton>
-        <IconButton label={`Xoá vai trò ${role.name}`} danger disabled={saving} onClick={() => setDeleteTarget(role)}>
+        <IconButton label={t("xoaVaiTro", { name: role.name })} danger disabled={saving} onClick={() => setDeleteTarget(role)}>
           <Trash2 className="h-3.5 w-3.5" aria-hidden />
         </IconButton>
       </>
@@ -96,13 +105,13 @@ export function RoleMatrixTab({ spaceId, settings, patchRoles, reload, onDirtyCh
       }
       failed.push(key);
       const name = roles.find((r) => r.key === key)?.name ?? key;
-      toast.error(`${name}: ${actionErrorMessage(result.reason, "Không lưu được quyền")}`);
+      toast.error(`${name}: ${actionErrorMessage(result.reason, t("khongLuuDuocQuyen"))}`);
     });
     patchRoles((list) =>
       list.map((r) => savedRoles.get(r.key) ?? (failed.includes(r.key) ? { ...r, permissions: before.get(r.key) ?? r.permissions } : r)),
     );
     if (failed.length > 0) setDrafts((prev) => ({ ...prev, ...Object.fromEntries(failed.map((key) => [key, pending[key]])) }));
-    if (savedRoles.size > 0) toast.success(`Đã lưu quyền của ${[...savedRoles.values()].map((r) => r.name).join(", ")}`);
+    if (savedRoles.size > 0) toast.success(t("daLuuQuyenCua", { value: [...savedRoles.values()].map((r) => r.name).join(", ") }));
     setSaving(false);
   }
 
@@ -114,13 +123,13 @@ export function RoleMatrixTab({ spaceId, settings, patchRoles, reload, onDirtyCh
       setDrafts((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== deleteTarget.key)));
       toast.success(
         reassigned > 0
-          ? `Đã xoá vai trò "${deleteTarget.name}" — ${reassigned} thành viên chuyển về Thành viên`
-          : `Đã xoá vai trò "${deleteTarget.name}"`,
+          ? t("daXoaVaiTroThanh", { name: deleteTarget.name, reassigned })
+          : t("daXoaVaiTro", { name: deleteTarget.name }),
       );
       setDeleteTarget(null);
       await reload();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không xoá được vai trò"));
+      toast.error(actionErrorMessage(err, t("khongXoaDuocVaiTro")));
     } finally {
       setDeleting(false);
     }
@@ -130,11 +139,11 @@ export function RoleMatrixTab({ spaceId, settings, patchRoles, reload, onDirtyCh
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[12px] text-slate-500">
-          {builtInCount} vai trò dựng sẵn · {roles.length - builtInCount} tuỳ chỉnh. Owner luôn có mọi quyền; “Xem space” luôn bật.
+          {t("vaiTroDungSanTuy", { builtInCount, value: roles.length - builtInCount })}
         </p>
         <button type="button" onClick={() => setNameDialog({ mode: "create" })} disabled={saving} className={`${BTN_PRIMARY} h-8 gap-1.5 px-3 text-[12px]`}>
           <Plus className="h-3.5 w-3.5" aria-hidden />
-          Vai trò mới
+          {t("vaiTroMoi")}
         </button>
       </div>
 
@@ -144,12 +153,12 @@ export function RoleMatrixTab({ spaceId, settings, patchRoles, reload, onDirtyCh
         rules={rules}
         current={current}
         dirtyRoles={dirtySet}
-        highlights={SPACE_SUMMARY_HIGHLIGHTS}
+        highlights={SPACE_SUMMARY_HIGHLIGHTS(tSpaceMatrixConfig)}
         meterGroups={SPACE_METER_GROUPS}
       />
 
       <PermissionMatrix
-        caption="Phân quyền theo vai trò trong space"
+        caption={t("phanQuyenTheoVaiTro")}
         groups={groups}
         groupIcons={SPACE_GROUP_ICONS}
         roles={columns}
@@ -160,7 +169,7 @@ export function RoleMatrixTab({ spaceId, settings, patchRoles, reload, onDirtyCh
         readOnly={false}
         busy={saving}
         onChange={setRole}
-        legend={SPACE_MATRIX_LEGEND}
+        legend={SPACE_MATRIX_LEGEND(tSpaceMatrixConfig)}
       />
 
       <UnsavedBar changeCount={changeCount} roleNames={dirtyNames} saving={saving} onReset={() => setDrafts({})} onSave={save} />
@@ -180,19 +189,19 @@ export function RoleMatrixTab({ spaceId, settings, patchRoles, reload, onDirtyCh
 
       <ConfirmDialog
         open={deleteTarget !== null}
-        title={deleteTarget ? `Xoá vai trò "${deleteTarget.name}"?` : "Xoá vai trò?"}
+        title={deleteTarget ? t("xoaVaiTroB", { name: deleteTarget.name }) : t("xoaVaiTroC")}
         description={
           deleteTarget
             ? deleteTarget.memberCount > 0
-              ? `${deleteTarget.memberCount} thành viên đang giữ vai trò này sẽ chuyển về "Thành viên". Không hoàn tác được.`
-              : "Chưa có thành viên nào giữ vai trò này. Không hoàn tác được."
+              ? t("thanhVienDangGiuVai", { memberCount: deleteTarget.memberCount })
+              : t("chuaCoThanhVienNao")
             : undefined
         }
-        confirmLabel="Xoá vai trò"
-        cancelLabel="Huỷ"
+        confirmLabel={t("xoaVaiTroD")}
+        cancelLabel={t("huy")}
         variant="danger"
         busy={deleting}
-        busyLabel="Đang xoá…"
+        busyLabel={t("dangXoa")}
         onConfirm={confirmDelete}
         onCancel={() => setDeleteTarget(null)}
       />

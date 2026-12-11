@@ -48,6 +48,8 @@ export function dayColumnBorder(sprintBoundary: boolean): string {
 
 /** Tên thứ ngắn (mini lịch), T2 trước. */
 export const WEEKDAY_HEADERS_MON_FIRST = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const;
+/** Như trên — giao diện tiếng Anh (OGS-130). */
+export const WEEKDAY_HEADERS_MON_FIRST_EN = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] as const;
 /** Kiểu dữ liệu kéo-thả việc từ panel vào lưới. */
 export const TASK_DRAG_MIME = "application/x-arena-calendar-task";
 

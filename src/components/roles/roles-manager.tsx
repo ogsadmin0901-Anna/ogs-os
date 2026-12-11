@@ -15,13 +15,15 @@ import { UnsavedBar } from "@/components/permissions/unsaved-bar";
 import { useLeaveGuard } from "@/components/permissions/use-leave-guard";
 import { useRoleDrafts } from "@/components/permissions/use-role-drafts";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { actionErrorMessage } from "@/lib/action-error";
+import { actionErrorMessage, localizeActionText } from "@/lib/action-error";
 import { EXPLICIT_ONLY_PERMISSIONS } from "@/lib/rbac/catalog";
 import { roleDeleteBlock, type RoleInfo } from "@/lib/rbac/role-admin-model";
+import { PERMISSION_LABELS_NS } from "@/components/permissions/permission-labels";
 import { GLOBAL_MATRIX_LEGEND, GLOBAL_MODULE_ICONS, GLOBAL_SUMMARY_HIGHLIGHTS, globalMatrixGroups, globalMatrixRules, menuCountPhrase } from "./global-matrix-config";
 import { RoleCreateDialog } from "./role-create-dialog";
 import { RoleDetailPanel } from "./role-detail-panel";
 import { UserRoleAssignment, type AssignableUser } from "./user-role-assignment";
+import { useTranslations } from "next-intl";
 
 interface Role {
   id: string;
@@ -62,10 +64,14 @@ interface RolesManagerProps {
  * khi mỗi ô lưu ngay). Admin (isAdmin) luôn full quyền — cột khoá.
  */
 export function RolesManager({ roles, permissions, users, canManage, canViewUsers, currentUserId, isAdmin, canEditRoleInfo }: RolesManagerProps) {
+  const tGlobalMatrixConfig = useTranslations("components.roles.globalMatrixConfig");
+  const t = useTranslations("components.roles.rolesManager");
   const router = useRouter();
   const available = useMemo(() => new Set(permissions.map((p) => p.key)), [permissions]);
-  const groups = useMemo(() => globalMatrixGroups(available), [available]);
-  const rules = useMemo(() => globalMatrixRules(available), [available]);
+  const tMatrixModel = useTranslations("components.permissions.matrixModel");
+  const tPerm = useTranslations(PERMISSION_LABELS_NS);
+  const groups = useMemo(() => globalMatrixGroups(tMatrixModel, tPerm, available), [tMatrixModel, tPerm, available]);
+  const rules = useMemo(() => globalMatrixRules(tPerm, available), [tPerm, available]);
   const colors = useMemo(() => globalRoleColors(roles), [roles]);
 
   // Bản đã lưu = props, cộng phần vừa lưu thành công (chờ router.refresh trả props mới).
@@ -91,17 +97,17 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
     name: role.name,
     locked: role.isAdmin,
     lockedExcludes: role.isAdmin ? EXPLICIT_ONLY_PERMISSIONS : undefined,
-    subtitle: `${role.userCount} người`,
+    subtitle: t("nguoi", { userCount: role.userCount }),
     color: colors.get(role.id) ?? FALLBACK_ROLE_COLOR,
-    badge: role.isSystem ? "Hệ thống" : undefined,
+    badge: role.isSystem ? t("heThong") : undefined,
     actions: (
-      <IconButton label={`Mở chi tiết role ${role.name}`} disabled={saving} onClick={() => setOpenId(role.id)}>
+      <IconButton label={t("moChiTietRole", { name: role.name })} disabled={saving} onClick={() => setOpenId(role.id)}>
         <PanelRightOpen className="h-3.5 w-3.5" aria-hidden />
       </IconButton>
     ),
   }));
   const dirtyNames = roles.filter((r) => dirtySet.has(r.id)).map((r) => r.name);
-  const summaryExtra = useMemo(() => menuCountPhrase(groups), [groups]);
+  const summaryExtra = useMemo(() => menuCountPhrase(tGlobalMatrixConfig, groups), [groups, tGlobalMatrixConfig]);
 
   /** Lưu nháp ma trận của các role (gọi setRolePermission cho TỪNG ô đã đổi). true = lưu được hết. */
   async function savePerms(roleIds: readonly string[]): Promise<boolean> {
@@ -128,7 +134,7 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
           else next.delete(key);
         } catch (err) {
           failed = true;
-          toast.error(`${role.name}: ${actionErrorMessage(err, "Lỗi cập nhật quyền")}`);
+          toast.error(`${role.name}: ${actionErrorMessage(err, t("loiCapNhatQuyen"))}`);
         }
       }
       applied[roleId] = [...next];
@@ -138,7 +144,7 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
     setOverrides((prev) => ({ ...prev, ...applied }));
     // Ô lưu được hết nháp → bỏ nháp; ô lỗi còn lại trong nháp để thử lại.
     setDrafts((prev) => Object.entries(intended).reduce((acc, [roleId, target]) => applyRoleDraft(acc, roleId, target, applied[roleId]), prev));
-    if (savedNames.length > 0) toast.success(`Đã lưu quyền của ${savedNames.join(", ")}`);
+    if (savedNames.length > 0) toast.success(t("daLuuQuyenCua", { value: savedNames.join(", ") }));
     return allOk;
   }
 
@@ -158,10 +164,10 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
     if (info) {
       try {
         await updateRole(role.id, { name: info.name, description: info.description ?? "", color: info.color });
-        toast.success(`Đã lưu thông tin role "${info.name}"`);
+        toast.success(t("daLuuThongTinRole", { name: info.name }));
       } catch (err) {
         ok = false;
-        toast.error(actionErrorMessage(err, "Lưu thông tin role thất bại"));
+        toast.error(actionErrorMessage(err, t("luuThongTinRoleThat")));
       }
     }
     if (ok && canManage && !role.isAdmin && dirtySet.has(role.id)) ok = await savePerms([role.id]);
@@ -178,11 +184,11 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
     try {
       await deleteRole(target.id);
       setDrafts((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== target.id)));
-      toast.success(`Đã xoá role "${target.name}"`);
+      toast.success(t("daXoaRole", { name: target.name }));
       setOpenId(null);
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Xoá thất bại"));
+      toast.error(actionErrorMessage(err, t("xoaThatBai")));
     } finally {
       setDeleting(false);
       setDelTarget(null);
@@ -195,17 +201,16 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 id="global-matrix-heading" className="text-[13px] font-semibold text-slate-800">
-              Phân quyền theo role
+              {t("phanQuyenTheoRole")}
             </h2>
             <p className="text-[12px] text-slate-500">
-              {roles.length} role · bấm vào thẻ role để xem chi tiết ·{" "}
-              {canManage ? "tick quyền rồi bấm “Lưu thay đổi”." : "bạn chỉ xem được (cần quyền quản lý role để chỉnh)."}
+              {t("roleBamVaoTheRole", { length: roles.length, value: canManage ? t("tickQuyenRoiBamLuu") : t("banChiXemDuocCan") })}
             </p>
           </div>
           {canManage && (
             <button type="button" onClick={() => setCreating(true)} disabled={saving} className={`${BTN_PRIMARY} h-8 gap-1.5 px-3 text-[12px]`}>
               <Plus className="h-3.5 w-3.5" aria-hidden />
-              Role mới
+              {t("roleMoi")}
             </button>
           )}
         </div>
@@ -216,7 +221,7 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
           rules={rules}
           current={current}
           dirtyRoles={dirtySet}
-          highlights={GLOBAL_SUMMARY_HIGHLIGHTS}
+          highlights={GLOBAL_SUMMARY_HIGHLIGHTS(tGlobalMatrixConfig)}
           noun="goal"
           extra={summaryExtra}
           onSelect={setOpenId}
@@ -224,7 +229,7 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
         />
 
         <PermissionMatrix
-          caption="Phân quyền toàn app theo role"
+          caption={t("phanQuyenToanAppTheo")}
           groups={groups}
           groupIcons={GLOBAL_MODULE_ICONS}
           roles={columns}
@@ -235,7 +240,7 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
           readOnly={!canManage}
           busy={saving}
           onChange={setRole}
-          legend={GLOBAL_MATRIX_LEGEND}
+          legend={GLOBAL_MATRIX_LEGEND(tGlobalMatrixConfig)}
         />
 
         {canManage && <UnsavedBar changeCount={changeCount} roleNames={dirtyNames} saving={saving} onReset={() => setDrafts({})} onSave={save} />}
@@ -270,7 +275,7 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
           groups={groups}
           groupIcons={GLOBAL_MODULE_ICONS}
           rules={rules}
-          legend={GLOBAL_MATRIX_LEGEND}
+          legend={GLOBAL_MATRIX_LEGEND(tGlobalMatrixConfig)}
           current={current}
           saved={saved}
           permsDirty={dirtySet.has(openRole.id)}
@@ -286,13 +291,13 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
 
       <ConfirmDialog
         open={delTarget !== null}
-        title={delTarget ? `Xoá role "${delTarget.name}"?` : "Xoá role?"}
-        description={delTarget ? (roleDeleteBlock(delTarget) ?? "Role đang có 0 người. Xoá rồi không hoàn tác được.") : undefined}
-        confirmLabel="Xoá role"
-        cancelLabel="Huỷ"
+        title={delTarget ? t("xoaRole", { name: delTarget.name }) : t("xoaRoleB")}
+        description={delTarget ? (localizeActionText(roleDeleteBlock(delTarget) ?? "") || t("roleDangCoNguoiXoa")) : undefined}
+        confirmLabel={t("xoaRoleC")}
+        cancelLabel={t("huy")}
         variant="danger"
         busy={deleting}
-        busyLabel="Đang xoá…"
+        busyLabel={t("dangXoa")}
         onConfirm={handleDelete}
         onCancel={() => setDelTarget(null)}
       />

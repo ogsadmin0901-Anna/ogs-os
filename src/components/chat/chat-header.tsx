@@ -11,6 +11,7 @@ import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger"
 import { ChatProjectPicker } from "@/components/chat/chat-project-picker";
 import type { ChannelProjectRef } from "@/lib/projects/project-chat-model";
 import { ChannelInfoBar } from "@/components/chat/channel-info-bar";
+import { useTranslations } from "next-intl";
 
 export interface ChatHeaderChannel {
   /** Người tạo kênh — được đổi tên kênh (cùng người quản lý Chat). */
@@ -44,6 +45,7 @@ interface ChatHeaderProps {
 }
 
 export function ChatHeader({ channelId, channelName, channelDescription, channelType, memberCount, channel, users, currentUserId, canModerate = false }: ChatHeaderProps) {
+  const t = useTranslations("components.chat.chatHeader");
   const [membersOpen, setMembersOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const isDm = channelType === "DM";
@@ -87,8 +89,8 @@ export function ChatHeader({ channelId, channelName, channelDescription, channel
                 <button
                   type="button"
                   onClick={() => setRenameOpen(true)}
-                  title="Đổi tên kênh"
-                  aria-label="Đổi tên kênh"
+                  title={t("doiTenKenh")}
+                  aria-label={t("doiTenKenh")}
                   className="flex size-6 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
                 >
                   <Pencil className="size-3.5" />
@@ -98,9 +100,9 @@ export function ChatHeader({ channelId, channelName, channelDescription, channel
             <p className="flex min-w-0 items-center gap-1.5 truncate text-[12px] leading-tight text-slate-500">
               {/* DM: chức danh của người kia (không phải "2 thành viên") */}
               {isDm ? (
-                <span className="truncate">{dmPartner?.jobTitle?.trim() || "Tin nhắn riêng"}</span>
+                <span className="truncate">{dmPartner?.jobTitle?.trim() || t("tinNhanRieng")}</span>
               ) : (
-                <span className="shrink-0 tabular-nums">{channel?.members.length ?? memberCount} thành viên</span>
+                <span className="shrink-0 tabular-nums">{t("thanhVien", { value: channel?.members.length ?? memberCount })}</span>
               )}
               {!isDm && channel?.project !== undefined && (
                 <>
@@ -133,7 +135,7 @@ export function ChatHeader({ channelId, channelName, channelDescription, channel
             <button
               type="button"
               onClick={() => setMembersOpen(true)}
-              title="Xem / quản lý thành viên"
+              title={t("xemQuanLyThanhVien")}
               className="flex items-center rounded-lg px-1.5 py-1 transition-colors hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-200"
             >
               <div className="flex items-center -space-x-2">

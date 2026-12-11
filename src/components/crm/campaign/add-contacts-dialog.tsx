@@ -11,6 +11,7 @@ import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
 import { EMPTY_PICKER_FILTERS, NONE, filterPickable, type PickableCustomer, type PickerFilters } from "@/lib/crm/campaign";
 import { CONTACT_TYPES, VN_PROVINCES } from "@/lib/crm/customer-profile";
 import { actionErrorMessage } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
 
 // "Thêm khách": tìm + lọc khách cũ của space (tỉnh thành, sale phụ trách, nguồn, loại liên hệ, Product line), tick chọn
 // hoặc "Chọn tất cả N khách đang lọc". Khách đã có trong chiến dịch bị khoá. (Upload file khách — làm sau.)
@@ -26,6 +27,8 @@ export function AddContactsDialog({ campaignId, members, sources, products = [],
   products?: { id: string; name: string }[];
   onClose: () => void;
 }) {
+  const t = useTranslations("components.crm.campaign.addContactsDialog");
+  const tlCrm = useTranslations("common.crmLabels");
   const router = useRouter();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [f, setF] = useState<PickerFilters>(EMPTY_PICKER_FILTERS);
@@ -37,13 +40,13 @@ export function AddContactsDialog({ campaignId, members, sources, products = [],
     getPickableCustomers(campaignId)
       .then((r) => alive && setRows(r))
       .catch((err) => {
-        toast.error(actionErrorMessage(err, "Không tải được danh sách khách"));
+        toast.error(actionErrorMessage(err, t("khongTaiDuocDanhSach")));
         if (alive) setRows([]);
       });
     return () => {
       alive = false;
     };
-  }, [campaignId]);
+  }, [campaignId, t]);
 
   const filtered = useMemo(() => filterPickable(rows ?? [], f), [rows, f]);
   const addable = filtered.filter((r) => !r.inCampaign);
@@ -68,11 +71,11 @@ export function AddContactsDialog({ campaignId, members, sources, products = [],
     setSaving(true);
     try {
       const r = await addCampaignContacts(campaignId, [...picked]);
-      toast.success(`Đã thêm ${r.added} khách${r.skipped ? ` (bỏ qua ${r.skipped} khách đã có)` : ""}`);
+      toast.success(t("daThemKhach", { added: r.added, value: r.skipped ? t("boQuaKhachDaCo", { skipped: r.skipped }) : "" }));
       onClose();
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không thêm được khách"));
+      toast.error(actionErrorMessage(err, t("khongThemDuocKhach")));
     } finally {
       setSaving(false);
     }
@@ -81,16 +84,16 @@ export function AddContactsDialog({ campaignId, members, sources, products = [],
   return (
     <GoalModal
       open
-      title="Thêm khách vào chiến dịch"
-      subtitle="Tìm và lọc trong danh sách khách hàng hiện có"
+      title={t("themKhachVaoChienDich")}
+      subtitle={t("timVaLocTrongDanh")}
       onClose={onClose}
       width="max-w-4xl"
       footer={
         <>
-          <span className="min-w-0 flex-1 text-[12px] text-slate-600">Đã chọn <b>{picked.size}</b> khách</span>
-          <button type="button" className={BTN_SECONDARY} onClick={onClose}>Huỷ</button>
+          <span className="min-w-0 flex-1 text-[12px] text-slate-600">{t("daChon")} <b>{picked.size}</b> {t("khach")}</span>
+          <button type="button" className={BTN_SECONDARY} onClick={onClose}>{t("huy")}</button>
           <button type="button" className={BTN_PRIMARY} onClick={add} disabled={saving || picked.size === 0}>
-            {saving ? "Đang thêm…" : `Thêm ${picked.size || ""} khách`}
+            {saving ? t("dangThem") : t("themKhach", { value: picked.size || "" })}
           </button>
         </>
       }
@@ -99,32 +102,32 @@ export function AddContactsDialog({ campaignId, members, sources, products = [],
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="search"
-            aria-label="Tìm khách"
+            aria-label={t("timKhach")}
             value={f.q}
             onChange={(e) => set({ q: e.target.value })}
-            placeholder="Tìm tên, mã, SĐT…"
+            placeholder={t("timTenMaSDT")}
             className="h-8 w-52 rounded-md border border-slate-200 bg-white px-2.5 text-[13px] outline-none focus:border-blue-500"
           />
-          <MultiSelectFilter label="Tỉnh thành" selected={f.provinces} onChange={(v) => set({ provinces: v })} searchPlaceholder="Tìm tỉnh…"
-            options={[...provinces.map((p) => ({ value: p, label: p })), { value: NONE, label: "Chưa có tỉnh" }]} />
-          <MultiSelectFilter label="Sale phụ trách" selected={f.owners} onChange={(v) => set({ owners: v })} searchPlaceholder="Tìm người…"
-            options={[...members.map((m) => personOption(m)), { value: NONE, label: "Chưa gán", leading: <EmptyOptionAvatar /> }]} />
-          <MultiSelectFilter label="Nguồn khách" selected={f.sources} onChange={(v) => set({ sources: v })}
-            options={[...sources.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: "Chưa gán" }]} />
-          <MultiSelectFilter label="Contact Type" selected={f.contactTypes} onChange={(v) => set({ contactTypes: v })}
-            options={CONTACT_TYPES.map((c) => ({ value: c.value, label: c.label }))} />
+          <MultiSelectFilter label={t("tinhThanh")} selected={f.provinces} onChange={(v) => set({ provinces: v })} searchPlaceholder={t("timTinh")}
+            options={[...provinces.map((p) => ({ value: p, label: p })), { value: NONE, label: t("chuaCoTinh") }]} />
+          <MultiSelectFilter label={t("salePhuTrach")} selected={f.owners} onChange={(v) => set({ owners: v })} searchPlaceholder={t("timNguoi")}
+            options={[...members.map((m) => personOption(m)), { value: NONE, label: t("chuaGan"), leading: <EmptyOptionAvatar /> }]} />
+          <MultiSelectFilter label={t("nguonKhach")} selected={f.sources} onChange={(v) => set({ sources: v })}
+            options={[...sources.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: t("chuaGan") }]} />
+          <MultiSelectFilter label={t("contactType")} selected={f.contactTypes} onChange={(v) => set({ contactTypes: v })}
+            options={CONTACT_TYPES.map((c) => ({ value: c.value, label: tlCrm(`contactType.${c.value}`) }))} />
           {products.length > 0 && (
-            <MultiSelectFilter label="Product line" selected={f.products} onChange={(v) => set({ products: v })} searchPlaceholder="Tìm sản phẩm…"
-              options={[...products.map((p) => ({ value: p.id, label: p.name })), { value: NONE, label: "Chưa dùng" }]} />
+            <MultiSelectFilter label={t("productLine")} selected={f.products} onChange={(v) => set({ products: v })} searchPlaceholder={t("timSanPham")}
+              options={[...products.map((p) => ({ value: p.id, label: p.name })), { value: NONE, label: t("chuaDung") }]} />
           )}
           {(f.q || f.provinces.length || f.owners.length || f.sources.length || f.contactTypes.length || f.products.length) ? (
-            <button type="button" onClick={() => setF(EMPTY_PICKER_FILTERS)} className="h-8 rounded-md px-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50">Xoá lọc</button>
+            <button type="button" onClick={() => setF(EMPTY_PICKER_FILTERS)} className="h-8 rounded-md px-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50">{t("xoaLoc")}</button>
           ) : null}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-slate-600">
           <span>
-            {rows === null ? "Đang tải…" : `${filtered.length} khách khớp · ${filtered.length - addable.length} đã có trong chiến dịch`}
+            {rows === null ? t("dangTai") : t("khachKhopDaCoTrong", { length: filtered.length, value: filtered.length - addable.length })}
           </span>
           {addable.length > 0 && (
             <button
@@ -141,7 +144,7 @@ export function AddContactsDialog({ campaignId, members, sources, products = [],
                 })
               }
             >
-              {allPicked ? "Bỏ chọn" : `Chọn tất cả ${addable.length} khách đang lọc`}
+              {allPicked ? t("boChon") : t("chonTatCaKhachDang", { length: addable.length })}
             </button>
           )}
         </div>
@@ -151,10 +154,10 @@ export function AddContactsDialog({ campaignId, members, sources, products = [],
             <thead className="sticky top-0 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="w-9 px-2 py-2" />
-                <th className="px-2 py-2 text-left font-semibold">Khách</th>
-                <th className="px-2 py-2 text-left font-semibold">SĐT</th>
-                <th className="px-2 py-2 text-left font-semibold">Tỉnh thành</th>
-                <th className="px-2 py-2 text-left font-semibold">Sale</th>
+                <th className="px-2 py-2 text-left font-semibold">{t("khachB")}</th>
+                <th className="px-2 py-2 text-left font-semibold">{t("sDT")}</th>
+                <th className="px-2 py-2 text-left font-semibold">{t("tinhThanh")}</th>
+                <th className="px-2 py-2 text-left font-semibold">{t("sale")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -163,7 +166,7 @@ export function AddContactsDialog({ campaignId, members, sources, products = [],
                   <td className="px-2 py-1.5 text-center">
                     <input
                       type="checkbox"
-                      aria-label={`Chọn ${r.name}`}
+                      aria-label={t("chon", { name: r.name })}
                       checked={r.inCampaign || picked.has(r.id)}
                       disabled={r.inCampaign}
                       onChange={() => toggle(r.id)}
@@ -174,7 +177,7 @@ export function AddContactsDialog({ campaignId, members, sources, products = [],
                   <td className="px-2 py-1.5">
                     <span className="font-medium text-slate-800">{r.name}</span>
                     {r.code && <span className="ml-1.5 text-[11px] text-slate-500">{r.code}</span>}
-                    {r.inCampaign && <span className="ml-1.5 text-[11px] text-slate-500">· đã có</span>}
+                    {r.inCampaign && <span className="ml-1.5 text-[11px] text-slate-500">{t("daCo")}</span>}
                   </td>
                   <td className="px-2 py-1.5 tabular-nums text-slate-600">{r.phone ?? "—"}</td>
                   <td className="px-2 py-1.5 text-slate-600">{r.province ?? "—"}</td>
@@ -185,7 +188,7 @@ export function AddContactsDialog({ campaignId, members, sources, products = [],
           </table>
           {filtered.length > SHOW_MAX && (
             <p className="border-t border-slate-100 px-3 py-2 text-center text-[12px] text-slate-500">
-              Đang hiện {SHOW_MAX}/{filtered.length} khách — lọc thêm để thu hẹp, hoặc bấm “Chọn tất cả” để chọn cả {addable.length} khách.
+              {t("dangHienKhachLocThem", { SHOW_MAX, length: filtered.length, length2: addable.length })}
             </p>
           )}
         </div>

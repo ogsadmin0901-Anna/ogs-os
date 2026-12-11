@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 /**
  * Velocity Chart — bar chart showing committed vs completed points per sprint.
@@ -6,10 +7,11 @@
 export function VelocityChart({ sprints }: {
   sprints: { name: string; committed: number; completed: number }[];
 }) {
+  const t = useTranslations("components.charts.velocityChart");
   if (sprints.length === 0) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-4 text-center text-[12px] text-slate-400">
-        No completed sprints yet
+        {t("noCompletedSprintsYet")}
       </div>
     );
   }
@@ -26,10 +28,10 @@ export function VelocityChart({ sprints }: {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-[13px] font-bold text-slate-800">Velocity — avg {avgCompleted} points/sprint</h3>
+        <h3 className="text-[13px] font-bold text-slate-800">{t("velocityAvgPointsSprint", { avgCompleted })}</h3>
         <div className="flex items-center gap-3 text-[11px]">
-          <div className="flex items-center gap-1"><span className="h-3 w-3 bg-slate-300 rounded-sm" /> Committed</div>
-          <div className="flex items-center gap-1"><span className="h-3 w-3 bg-blue-500 rounded-sm" /> Completed</div>
+          <div className="flex items-center gap-1"><span className="h-3 w-3 bg-slate-300 rounded-sm" /> {t("committed")}</div>
+          <div className="flex items-center gap-1"><span className="h-3 w-3 bg-blue-500 rounded-sm" /> {t("completed")}</div>
         </div>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-64">

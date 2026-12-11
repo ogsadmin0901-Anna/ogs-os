@@ -2,6 +2,8 @@ import { Activity, Award, Bell, Briefcase, CalendarCheck, ChartLine, ClipboardLi
 import { buildRows, type MatrixGroup, type MatrixRules, type SummaryHighlight } from "@/components/permissions/matrix-model";
 import type { GroupIcon } from "@/components/permissions/permission-matrix";
 import { PERMISSION_MODULES, PERMISSIONS } from "@/lib/rbac/catalog";
+import type { Translate } from "@/i18n/translate";
+import { globalModuleLabel, globalPermissionLabel } from "@/components/permissions/permission-labels";
 
 export const GLOBAL_MODULE_ICONS: Readonly<Record<string, GroupIcon>> = {
   goals: Target,
@@ -22,32 +24,31 @@ export const GLOBAL_MODULE_ICONS: Readonly<Record<string, GroupIcon>> = {
   hr: Briefcase,
 };
 
-export const GLOBAL_SUMMARY_HIGHLIGHTS: readonly SummaryHighlight[] = [{ key: "roles.manage", on: "Chỉnh phân quyền" }];
+export const GLOBAL_SUMMARY_HIGHLIGHTS = (t: Translate): readonly SummaryHighlight[] => ([{ key: "roles.manage", on: t("chinhPhanQuyen") }]);
 
-export const GLOBAL_MATRIX_LEGEND =
-  "“Của mình” = goal mình là PIC hoặc người tạo · “Tất cả” = cả goal của người khác · Admin luôn có mọi quyền, trừ quyền lương (chỉ role HR / CEO hoặc role được tick).";
+export const GLOBAL_MATRIX_LEGEND = (t: Translate) => (t("cuaMinhGoalMinhLa"));
 
 const OWN_SUFFIX = "_own";
-const CATALOG_LABEL: ReadonlyMap<string, string> = new Map(PERMISSIONS.map((p) => [p.key, p.label]));
 
 /**
  * Nhóm ma trận theo module (thứ tự + nhãn theo catalog — DB có thể còn nhãn cũ), chỉ gồm quyền server trả về (đã sync vào
  * bảng Permission; setRolePermission từ chối key chưa có). Cặp "X_own" / "X" gộp 1 dòng.
  */
-export function globalMatrixGroups(available: ReadonlySet<string>): MatrixGroup[] {
+export function globalMatrixGroups(tMatrix: Translate, tPerm: Translate, available: ReadonlySet<string>): MatrixGroup[] {
   const ownOf = (key: string) => (available.has(`${key}${OWN_SUFFIX}`) ? `${key}${OWN_SUFFIX}` : undefined);
   return PERMISSION_MODULES.map((mod) => ({
     key: mod.key,
-    label: mod.label,
+    label: globalModuleLabel(tPerm, mod.key),
     rows: buildRows(
-      PERMISSIONS.filter((p) => p.module === mod.key && available.has(p.key)).map((p) => ({ key: p.key, label: p.label })),
+      tMatrix,
+      PERMISSIONS.filter((p) => p.module === mod.key && available.has(p.key)).map((p) => ({ key: p.key, label: globalPermissionLabel(tPerm, p.key) })),
       ownOf,
     ),
   })).filter((group) => group.rows.length > 0);
 }
 
 /** Quyền ngầm toàn app: chỉ cặp — có quyền "của người khác" thì có quyền "của mình". */
-export function globalMatrixRules(available: ReadonlySet<string>): MatrixRules {
+export function globalMatrixRules(tPerm: Translate, available: ReadonlySet<string>): MatrixRules {
   return {
     alwaysOn: [],
     impliedBy: (key) => {
@@ -55,12 +56,12 @@ export function globalMatrixRules(available: ReadonlySet<string>): MatrixRules {
       const others = key.slice(0, -OWN_SUFFIX.length);
       return available.has(others) ? [others] : [];
     },
-    labelOf: (key) => CATALOG_LABEL.get(key) ?? key,
+    labelOf: (key) => (PERMISSIONS.some((p) => p.key === key) ? globalPermissionLabel(tPerm, key) : key),
   };
 }
 
 /** "Thấy 7/12 menu" — số quyền xem menu (key `*.view`) đang có. */
-export function menuCountPhrase(groups: readonly MatrixGroup[]): (effective: ReadonlySet<string>) => string[] {
+export function menuCountPhrase(t: Translate, groups: readonly MatrixGroup[]): (effective: ReadonlySet<string>) => string[] {
   const viewKeys = groups.flatMap((group) => group.rows.flatMap((row) => (row.kind === "single" && row.key.endsWith(".view") ? [row.key] : [])));
-  return (effective) => (viewKeys.length ? [`Thấy ${viewKeys.filter((key) => effective.has(key)).length}/${viewKeys.length} menu`] : []);
+  return (effective) => (viewKeys.length ? [t("thayMenu", { length: viewKeys.filter((key) => effective.has(key)).length, length2: viewKeys.length })] : []);
 }

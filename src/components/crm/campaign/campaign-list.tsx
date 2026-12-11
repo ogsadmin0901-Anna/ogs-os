@@ -24,6 +24,8 @@ export function CampaignList({ spaceId, campaigns, members, meId, canCreate }: {
   meId: string;
   canCreate: boolean;
 }) {
+  const tr = useTranslations("components.crm.campaign.campaignList");
+  const tlCrm = useTranslations("common.crmLabels");
   const tCampaignUi = useTranslations("components.crm.campaign.campaignUi");
   const [creating, setCreating] = useState(false);
   const [status, setStatus] = useState(ALL);
@@ -37,12 +39,12 @@ export function CampaignList({ spaceId, campaigns, members, meId, canCreate }: {
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-bold text-slate-900">Chiến dịch</h1>
-          <p className="text-[13px] text-slate-500">Lập danh sách khách cần chăm sóc, ghi kết quả từng khách, chuyển khách có nhu cầu thành Deal.</p>
+          <h1 className="text-[20px] font-bold text-slate-900">{tr("chienDich")}</h1>
+          <p className="text-[13px] text-slate-500">{tr("lapDanhSachKhachCan")}</p>
         </div>
         {canCreate && (
           <button type="button" onClick={() => setCreating(true)} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-[13px] font-semibold text-white hover:bg-blue-700">
-            + Tạo chiến dịch
+            {tr("taoChienDich")}
           </button>
         )}
       </div>
@@ -50,39 +52,39 @@ export function CampaignList({ spaceId, campaigns, members, meId, canCreate }: {
       <div className="flex flex-wrap items-center gap-2">
         <input
           type="search"
-          aria-label="Tìm chiến dịch"
+          aria-label={tr("timChienDich")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Tìm mã, tên chiến dịch…"
+          placeholder={tr("timMaTenChienDich")}
           className="h-8 w-60 rounded-md border border-slate-200 bg-white px-2.5 text-[13px] outline-none focus:border-blue-500"
         />
         <CustomSelect
           variant="filter"
-          label="Trạng thái"
+          label={tr("trangThai")}
           allValue={ALL}
           value={status}
           onChange={setStatus}
-          options={[{ value: ALL, label: "Tất cả" }, ...CAMPAIGN_STATUSES.map((s) => ({ value: s.value, label: s.label }))]}
+          options={[{ value: ALL, label: tr("tatCa") }, ...CAMPAIGN_STATUSES.map((s) => ({ value: s.value, label: tlCrm(`campaignStatus.${s.value}`) }))]}
         />
       </div>
 
       {rows.length === 0 ? (
         <p className="rounded-lg border border-slate-200 bg-white px-4 py-10 text-center text-[13px] text-slate-500">
-          {campaigns.length === 0 ? "Chưa có chiến dịch nào." : "Không có chiến dịch nào khớp bộ lọc."}
+          {campaigns.length === 0 ? tr("chuaCoChienDichNao") : tr("khongCoChienDichNao")}
         </p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
           <table className="w-full min-w-[1000px] border-collapse">
             <thead className="border-b border-slate-200 bg-slate-50">
               <tr>
-                <th className={`${TH} min-w-[220px]`}>Chiến dịch</th>
-                <th className={TH}>Trạng thái</th>
-                <th className={TH}>Người phụ trách</th>
-                <th className={`${TH} min-w-[140px]`}>Đã thực hiện</th>
-                <th className={`${TH} text-right`}>Không liên hệ được</th>
-                <th className={`${TH} text-right`}>Chuyển deal</th>
-                <th className={`${TH} text-right`}>Tỉ lệ thành công</th>
-                <th className={TH}>Lý do thất bại chính</th>
+                <th className={`${TH} min-w-[220px]`}>{tr("chienDich")}</th>
+                <th className={TH}>{tr("trangThai")}</th>
+                <th className={TH}>{tr("nguoiPhuTrach")}</th>
+                <th className={`${TH} min-w-[140px]`}>{tr("daThucHien")}</th>
+                <th className={`${TH} text-right`}>{tr("khongLienHeDuoc")}</th>
+                <th className={`${TH} text-right`}>{tr("chuyenDeal")}</th>
+                <th className={`${TH} text-right`}>{tr("tiLeThanhCong")}</th>
+                <th className={TH}>{tr("lyDoThatBaiChinh")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

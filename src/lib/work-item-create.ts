@@ -148,7 +148,7 @@ async function dealLeadDefaults(
   if (typeName !== "Deal") return {};
   const [leadSourceId, leadById, customer] = await Promise.all([
     assertOptionalSameSpaceFk(spaceId, "crmLeadSource", input.leadSourceId),
-    assertOptionalSpaceMemberUser(spaceId, input.leadById, "Người mang lead về"),
+    assertOptionalSpaceMemberUser(spaceId, input.leadById, "Người khai thác"),
     customerId ? db.crmCustomer.findUnique({ where: { id: customerId }, select: { leadSourceId: true } }) : null,
   ]);
   // Start Date thay "Ngày nhận lead" (T.10-03): 2 cột luôn cùng ngày, mặc định hôm nay.

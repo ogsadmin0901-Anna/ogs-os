@@ -1,4 +1,6 @@
-import { planChipOf, type PlanChip, type PlanStatus } from "@/lib/projects/plan";
+import { useTranslations } from "next-intl";
+import type { PlanChip, PlanStatus } from "@/lib/projects/plan";
+import { LIB_FORMAT_NS, planChipText } from "@/components/i18n/lib-format";
 import { cn } from "@/lib/utils";
 
 // Viên trạng thái việc PO đề xuất của dự án — trang dự án + dòng danh sách Projects (luật: planChipOf). Duyệt TỪNG việc nên không có
@@ -29,7 +31,8 @@ export function PlanStatusChip({
   needsChanges: number;
   className?: string;
 }) {
-  const chip = planChipOf(status, { pending, needsChanges });
+  const tLib = useTranslations(LIB_FORMAT_NS);
+  const chip = planChipText(tLib, status, { pending, needsChanges });
   if (!chip) return null;
   return (
     <span

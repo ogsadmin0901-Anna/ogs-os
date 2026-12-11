@@ -49,7 +49,7 @@ import { DEAL_LEAD_FIELD_KEYS, useDealLeadFields } from "@/components/crm/deal-l
 import { WorkItemActionsMenu } from "@/components/spaces/work-item-actions-menu";
 import { useSpaceCanOn } from "@/components/spaces/space-permissions-context";
 import { IntakeLozenge, useWorkItemIntakeDecision, WorkItemIntakeBar, type WorkItemIntakeController } from "@/components/spaces/intake/work-item-intake-bar";
-import { INTAKE_DECISION_LABEL, INTAKE_LABEL, isIntakeDecision, isWorkItemIntake, type IntakeDecision, type WorkItemIntake } from "@/lib/intake";
+import { isIntakeDecision, isWorkItemIntake, type WorkItemIntake } from "@/lib/intake";
 import { withCurrentPerson } from "@/lib/system-users";
 import { humansOnly, withAgentGroup } from "@/lib/people-options";
 import { MANAGER_FIELD_KEY, useManagerFieldRenderer, type FieldRenderer } from "@/components/spaces/work-item-manager-field";
@@ -682,9 +682,6 @@ const INTAKE_STATUS_CLASS = (tr: Translate): Record<WorkItemIntake, string> => (
   ACCEPTED: "",
   DECLINED: "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-slate-200 [&_button]:bg-slate-100 [&_button]:text-slate-600 [&_button]:font-semibold [&_button:hover]:bg-slate-200/70",
 });
-const INTAKE_STATUS_OPTION_LABEL: Partial<Record<IntakeDecision, string>> = {
-  DECLINE: `${INTAKE_DECISION_LABEL.DECLINE}…`,
-};
 
 /** Ô Status của item chưa vào Backlog: trạng thái Discovery hiện tại + các quyết định người xem bấm được. */
 function IntakeStatusSelect({ ctl }: { ctl: WorkItemIntakeController }) {
@@ -697,7 +694,7 @@ function IntakeStatusSelect({ ctl }: { ctl: WorkItemIntakeController }) {
     { value: INTAKE_CURRENT_OPTION, label: tlIntakeLozenge(ctl.intake) },
     ...ctl.actions
       .filter((a) => a.enabled)
-      .map((a) => ({ value: `${INTAKE_OPTION_PREFIX}${a.decision}`, label: INTAKE_STATUS_OPTION_LABEL[a.decision] ?? a.label })),
+      .map((a) => ({ value: `${INTAKE_OPTION_PREFIX}${a.decision}`, label: a.decision === "DECLINE" ? `${tlIntake("decision.DECLINE")}…` : tlIntake(`decision.${a.decision}`) })),
   ];
   function onChange(value: string) {
     const decision = value.slice(INTAKE_OPTION_PREFIX.length);
@@ -1163,12 +1160,13 @@ const HISTORY_FIELD_LABEL = (tr: Translate): Record<string, string> => ({
 });
 
 /** Giá trị History dễ đọc: intake (mã enum) → "Cần quyết định" / "Tiếp theo" / "Để sau" / "Làm ngay" / "Không làm". */
-function historyValue(field: string, value: string): string {
-  return field === "intake" && isWorkItemIntake(value) ? INTAKE_LABEL[value] : value;
+function historyValue(tIntake: Translate, field: string, value: string): string {
+  return field === "intake" && isWorkItemIntake(value) ? tIntake(`label.${value}`) : value;
 }
 function ActivityTabs({ item }: { item: Story }) {
   const locale = useAppLocale();
   const tr = useTranslations("components.spaces.workItemDetailPanel");
+  const tIntake = useTranslations("common.intake");
   const [tab, setTab] = useState<"comments" | "history" | "all">("comments");
   const activities = (item as unknown as { activities?: Array<{ id: string; field: string; oldValue: string | null; newValue: string | null; createdAt: Date; user: { id: string; name: string; avatarUrl?: string | null } }> }).activities ?? [];
   return (
@@ -1194,8 +1192,8 @@ function ActivityTabs({ item }: { item: Story }) {
                 <UserCardTrigger userId={a.user.id} name={a.user.name}><span className="font-medium text-slate-700 hover:underline">{a.user.name}</span></UserCardTrigger>
                 <span className="text-slate-500"> {tr("changed")} </span>
                 <span className="font-medium text-slate-700">{HISTORY_FIELD_LABEL(tr)[a.field] ?? a.field}</span>
-                {a.oldValue && <span className="text-slate-500"> {tr("from")} <span className="rounded bg-slate-100 px-1 text-slate-700 font-mono text-[11px]">{historyValue(a.field, a.oldValue)}</span></span>}
-                {a.newValue && <span className="text-slate-500"> {tr("to")} <span className="rounded bg-blue-50 text-blue-700 px-1 font-mono text-[11px]">{historyValue(a.field, a.newValue)}</span></span>}
+                {a.oldValue && <span className="text-slate-500"> {tr("from")} <span className="rounded bg-slate-100 px-1 text-slate-700 font-mono text-[11px]">{historyValue(tIntake, a.field, a.oldValue)}</span></span>}
+                {a.newValue && <span className="text-slate-500"> {tr("to")} <span className="rounded bg-blue-50 text-blue-700 px-1 font-mono text-[11px]">{historyValue(tIntake, a.field, a.newValue)}</span></span>}
                 <div className="text-[11px] text-slate-500 mt-0.5">{formatDate(a.createdAt, locale)}</div>
               </div>
             </div>

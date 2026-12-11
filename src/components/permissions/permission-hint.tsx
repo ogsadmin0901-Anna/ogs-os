@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslations } from "next-intl";
 
 const TOOLTIP_WIDTH = 300;
 const VIEWPORT_GUTTER = 8;
@@ -11,7 +12,9 @@ const VIEWPORT_GUTTER = 8;
  * hiện khi hover hoặc focus bàn phím. Trình đọc màn hình nhận mô tả qua aria-describedby (span ẩn luôn có trong DOM).
  * `text` nhiều dòng (\n) — vd cặp quyền "Của mình: … / Tất cả: …".
  */
-export function PermissionHint({ text, label = "Mô tả quyền" }: { text: string; /** Tên truy cập của nút "i". */ label?: string }) {
+export function PermissionHint({ text, label: labelProp }: { text: string; /** Tên truy cập của nút "i". */ label?: string }) {
+  const t = useTranslations("components.permissions.permissionHint");
+  const label = labelProp ?? t("moTaQuyen");
   const id = useId();
   const ref = useRef<HTMLButtonElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);

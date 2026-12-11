@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { discardChatUploads, requestChatUpload } from "@/actions/chat-attachments";
-import { actionErrorMessage } from "@/lib/action-error";
+import { actionErrorMessage, localizeActionText } from "@/lib/action-error";
 import {
   CHAT_MAX_ATTACHMENTS,
   chatFileProblem,
@@ -12,11 +12,13 @@ import {
   type ChatAttachmentView,
 } from "@/lib/chat-attachments";
 import { NO_MEDIA_INFO, probeMedia, putFileToR2, UploadAbortedError, type MediaInfo } from "./upload-io";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Khay tệp đang chờ gửi của 1 ô soạn tin: kiểm sơ bộ → xin presigned URL → PUT thẳng lên R2 (tiến độ, huỷ) → sẵn sàng
 // gửi. Tệp đã tải mà không gửi (gỡ khỏi khay, gửi lỗi, đổi kênh, rời trang) được xoá khỏi R2 (best-effort).
 
-const UPLOAD_FAILED = "Không tải được tệp lên";
+const UPLOAD_FAILED = (t: Translate) => (t("khongTaiDuocTepLen"));
 const MAX_REJECTS_SHOWN = 3;
 
 export interface PendingUpload {
@@ -74,6 +76,8 @@ export function pendingToSendInput(p: PendingUpload) {
 }
 
 export function useChatUploads(channelId: string): ChatUploads {
+  const tUploadIo = useTranslations("components.chat.attachments.uploadIo");
+  const t = useTranslations("components.chat.attachments.useChatUploads");
   const [items, setItems] = useState<PendingUpload[]>([]);
   const itemsRef = useRef<PendingUpload[]>([]);
   const aborters = useRef(new Map<string, () => void>());
@@ -97,21 +101,21 @@ export function useChatUploads(channelId: string): ChatUploads {
         key = ticket.key;
         if (!isListed(itemsRef.current, item.localId)) return fireDiscard([key]); // gỡ trong lúc chờ URL
         patch(item.localId, { fileName: ticket.fileName, mimeType: ticket.mimeType, key });
-        const upload = putFileToR2(ticket.uploadUrl, file, ticket.headers, (progress) => patch(item.localId, { progress }));
+        const upload = putFileToR2(tUploadIo, ticket.uploadUrl, file, ticket.headers, (progress) => patch(item.localId, { progress }));
         aborters.current.set(item.localId, upload.abort);
         await upload.promise;
         if (!isListed(itemsRef.current, item.localId)) return fireDiscard([key]);
         patch(item.localId, { status: "done", progress: 1 });
       } catch (err) {
         if (err instanceof UploadAbortedError) return; // remove() đã dọn
-        toast.error(`${file.name}: ${actionErrorMessage(err, UPLOAD_FAILED)}`);
+        toast.error(`${file.name}: ${actionErrorMessage(err, UPLOAD_FAILED(t))}`);
         commit((prev) => prev.filter((p) => p.localId !== item.localId));
         if (key) fireDiscard([key]);
       } finally {
         aborters.current.delete(item.localId);
       }
     },
-    [channelId, commit, patch],
+    [channelId, commit, patch, t, tUploadIo],
   );
 
   const addFiles = useCallback(
@@ -119,13 +123,14 @@ export function useChatUploads(channelId: string): ChatUploads {
       if (files.length === 0) return;
       const room = CHAT_MAX_ATTACHMENTS - itemsRef.current.length;
       const problems: string[] = [];
-      if (files.length > room) problems.push(`Tối đa ${CHAT_MAX_ATTACHMENTS} tệp mỗi tin nhắn`);
+      if (files.length > room) problems.push(t("toiDaTepMoiTin", { CHAT_MAX_ATTACHMENTS }));
       const accepted: { item: PendingUpload; file: File }[] = [];
       for (const file of files.slice(0, Math.max(room, 0))) {
-        const problem = chatFileProblem(file.name, file.size);
+        const rawProblem = chatFileProblem(file.name, file.size);
+        const problem = rawProblem ? localizeActionText(rawProblem) : null;
         const rule = chatFileRule(file.name);
         if (problem || !rule) {
-          problems.push(`${file.name}: ${problem ?? "Không hỗ trợ loại tệp này"}`);
+          problems.push(`${file.name}: ${problem ?? t("khongHoTroLoaiTep")}`);
           continue;
         }
         const previewUrl = rule.kind === "FILE" ? null : URL.createObjectURL(file);
@@ -145,7 +150,7 @@ export function useChatUploads(channelId: string): ChatUploads {
         accepted.push({ item, file });
       }
       if (problems.length > 0) {
-        const more = problems.length > MAX_REJECTS_SHOWN ? `\n… và ${problems.length - MAX_REJECTS_SHOWN} tệp khác` : "";
+        const more = problems.length > MAX_REJECTS_SHOWN ? t("vaTepKhac", { value: problems.length - MAX_REJECTS_SHOWN }) : "";
         toast.error(problems.slice(0, MAX_REJECTS_SHOWN).join("\n") + more);
       }
       if (accepted.length === 0) return;
@@ -157,7 +162,7 @@ export function useChatUploads(channelId: string): ChatUploads {
         void start(item, file);
       }
     },
-    [commit, patch, start],
+    [commit, patch, start, t],
   );
 
   const releasePreview = useCallback((url: string | null) => {

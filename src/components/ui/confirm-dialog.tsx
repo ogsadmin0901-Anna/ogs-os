@@ -4,6 +4,7 @@ import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { useTranslations } from "next-intl";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -23,14 +24,17 @@ export function ConfirmDialog({
   open,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel: confirmLabelProp,
+  cancelLabel: cancelLabelProp,
   variant = "default",
   busy = false,
   busyLabel,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const t = useTranslations("components.ui.confirmDialog");
+  const confirmLabel = confirmLabelProp ?? t("xacNhan");
+  const cancelLabel = cancelLabelProp ?? t("huy");
   const titleId = useId();
   const descriptionId = useId();
   const confirmButtonRef = useRef<HTMLButtonElement>(null);

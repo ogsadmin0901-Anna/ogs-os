@@ -16,16 +16,20 @@ import {
 } from "@/actions/crm-customer-catalogs";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
-import { CATALOG_LABELS, type CustomerCatalogKind } from "@/lib/crm/customer-catalog-model";
+import { type CustomerCatalogKind } from "@/lib/crm/customer-catalog-model";
 import { isSubmitEnter } from "@/lib/submit-enter";
 import { STATUS_COLOR_PRESETS, normalizeStatusColor } from "@/lib/crm/status-color-model";
 import { StatusChip } from "@/components/crm/status-chip";
+import { useTranslations } from "next-intl";
 
 const ADD_BTN = "flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700";
 
 export function CustomerCatalogManager({ kind, items, spaceId, canManage }: { kind: CustomerCatalogKind; items: CustomerCatalogRow[]; spaceId: string; canManage: boolean }) {
+  const t = useTranslations("components.crm.customerCatalogManager");
   const router = useRouter();
-  const L = CATALOG_LABELS[kind];
+  const tlCrm = useTranslations("common.crmLabels");
+  // Nhãn danh mục theo ngôn ngữ giao diện (OGS-130) — bản tiếng Việt gốc ở CATALOG_LABELS (lib).
+  const L = { title: tlCrm(`catalog.${kind}.title`), item: tlCrm(`catalog.${kind}.item`), plural: tlCrm(`catalog.${kind}.plural`), placeholder: tlCrm(`catalog.${kind}.placeholder`), empty: tlCrm(`catalog.${kind}.empty`), intro: tlCrm(`catalog.${kind}.intro`) };
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
@@ -38,7 +42,7 @@ export function CustomerCatalogManager({ kind, items, spaceId, canManage }: { ki
   async function run(fn: () => Promise<unknown>, ok: string) {
     setBusy(true);
     try { await fn(); toast.success(ok); router.refresh(); return true; }
-    catch (err) { toast.error(actionErrorMessage(err, "Không lưu được — thử lại sau")); return false; }
+    catch (err) { toast.error(actionErrorMessage(err, t("khongLuuDuocThuLai"))); return false; }
     finally { setBusy(false); }
   }
 
@@ -48,11 +52,11 @@ export function CustomerCatalogManager({ kind, items, spaceId, canManage }: { ki
 
   async function save() {
     if (busy) return;
-    if (!name.trim()) { toast.error(`Nhập tên ${L.item}`); return; }
+    if (!name.trim()) { toast.error(t("nhapTen", { item: L.item })); return; }
     const colorPatch = hasColor ? { color } : {};
     const ok = editingId
-      ? await run(() => updateCustomerCatalogItem(kind, editingId, { name: name.trim(), ...colorPatch }), "Đã lưu")
-      : await run(() => createCustomerCatalogItem(kind, { spaceId, name: name.trim(), ...colorPatch }), `Đã thêm ${L.item}`);
+      ? await run(() => updateCustomerCatalogItem(kind, editingId, { name: name.trim(), ...colorPatch }), t("daLuu"))
+      : await run(() => createCustomerCatalogItem(kind, { spaceId, name: name.trim(), ...colorPatch }), t("daThem", { item: L.item }));
     if (ok) closeForm();
   }
 
@@ -61,21 +65,21 @@ export function CustomerCatalogManager({ kind, items, spaceId, canManage }: { ki
     const j = idx + dir;
     if (j < 0 || j >= ids.length) return;
     [ids[idx], ids[j]] = [ids[j], ids[idx]];
-    void run(() => reorderCustomerCatalog(kind, spaceId, ids), "Đã đổi thứ tự");
+    void run(() => reorderCustomerCatalog(kind, spaceId, ids), t("daDoiThuTu"));
   }
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <span className="text-[12px] text-slate-500">{items.length} {L.plural}</span>
-        {canManage && items.length > 0 && <button type="button" onClick={startAdd} className={ADD_BTN}>+ Thêm {L.item}</button>}
+        {canManage && items.length > 0 && <button type="button" onClick={startAdd} className={ADD_BTN}>{t("them", { item: L.item })}</button>}
       </div>
 
       {(adding || editingId) && (
         <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/30 p-4">
-          <h4 className="text-[13px] font-semibold text-slate-800">{editingId ? `Sửa ${L.item}` : `Thêm ${L.item}`}</h4>
+          <h4 className="text-[13px] font-semibold text-slate-800">{editingId ? t("sua", { item: L.item }) : t("themB", { item: L.item })}</h4>
           <div>
-            <label htmlFor={`catalog-${kind}-name`} className="text-[11px] font-medium uppercase text-slate-500">Tên {L.item}</label>
+            <label htmlFor={`catalog-${kind}-name`} className="text-[11px] font-medium uppercase text-slate-500">{t("ten", { item: L.item })}</label>
             <input id={`catalog-${kind}-name`} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} autoFocus
               onKeyDown={(e) => { if (isSubmitEnter(e)) void save(); if (e.key === "Escape") closeForm(); }}
               className="mt-1 w-full max-w-xs rounded-md border border-slate-200 px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-blue-400"
@@ -83,31 +87,31 @@ export function CustomerCatalogManager({ kind, items, spaceId, canManage }: { ki
           </div>
           {hasColor && (
             <div>
-              <span id={`catalog-${kind}-color`} className="text-[11px] font-medium uppercase text-slate-500">Màu</span>
+              <span id={`catalog-${kind}-color`} className="text-[11px] font-medium uppercase text-slate-500">{t("mau")}</span>
               <div role="radiogroup" aria-labelledby={`catalog-${kind}-color`} className="mt-1 flex flex-wrap items-center gap-1.5">
                 {STATUS_COLOR_PRESETS.map((c) => {
                   const selected = color !== null && normalizeStatusColor(color) === c;
                   return (
-                    <button key={c} type="button" role="radio" aria-checked={selected} aria-label={`Màu ${c}`} title={c} onClick={() => setColor(c)}
+                    <button key={c} type="button" role="radio" aria-checked={selected} aria-label={t("mauB", { c })} title={c} onClick={() => setColor(c)}
                       className={`h-7 w-7 rounded-full border-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${selected ? "scale-110 border-slate-800" : "border-transparent hover:scale-105"}`}
                       style={{ backgroundColor: c }} />
                   );
                 })}
                 <button type="button" role="radio" aria-checked={color === null} onClick={() => setColor(null)}
                   className={`h-7 rounded-full border px-2.5 text-[12px] font-medium ${color === null ? "border-slate-800 text-slate-800" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
-                  Mặc định
+                  {t("macDinh")}
                 </button>
               </div>
               <div className="mt-2 flex items-center gap-2 text-[12px] text-slate-500">
-                Xem trước: <StatusChip color={color}>{name.trim() || L.placeholder}</StatusChip>
+                {t("xemTruoc")} <StatusChip color={color}>{name.trim() || L.placeholder}</StatusChip>
               </div>
             </div>
           )}
           <div className="flex items-center gap-2 pt-1">
             <button type="button" disabled={busy} onClick={() => void save()} className="rounded-md bg-blue-600 px-4 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-              {editingId ? "Lưu" : "Thêm"}
+              {editingId ? t("luu") : t("themC")}
             </button>
-            <button type="button" onClick={closeForm} className="rounded-md border border-slate-200 px-4 py-1.5 text-[12px] font-medium text-slate-600 hover:bg-slate-50">Huỷ</button>
+            <button type="button" onClick={closeForm} className="rounded-md border border-slate-200 px-4 py-1.5 text-[12px] font-medium text-slate-600 hover:bg-slate-50">{t("huy")}</button>
           </div>
         </div>
       )}
@@ -116,17 +120,17 @@ export function CustomerCatalogManager({ kind, items, spaceId, canManage }: { ki
         {items.length === 0 ? (
           <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
             <p className="text-[13px] text-slate-500">{L.empty}</p>
-            {canManage && !adding && <button type="button" onClick={startAdd} className={ADD_BTN}>Thêm {L.item}</button>}
+            {canManage && !adding && <button type="button" onClick={startAdd} className={ADD_BTN}>{t("themB", { item: L.item })}</button>}
           </div>
         ) : (
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                <th className="w-[70px] px-4 py-2.5 text-left">Thứ tự</th>
+                <th className="w-[70px] px-4 py-2.5 text-left">{t("thuTu")}</th>
                 <th className="px-4 py-2.5 text-left">{L.title}</th>
-                <th className="w-[90px] px-4 py-2.5 text-center">Khách</th>
-                <th className="w-[110px] px-4 py-2.5 text-center">Trạng thái</th>
-                {canManage && <th className="w-[200px] px-4 py-2.5 text-right">Thao tác</th>}
+                <th className="w-[90px] px-4 py-2.5 text-center">{t("khach")}</th>
+                <th className="w-[110px] px-4 py-2.5 text-center">{t("trangThai")}</th>
+                {canManage && <th className="w-[200px] px-4 py-2.5 text-right">{t("thaoTac")}</th>}
               </tr>
             </thead>
             <tbody>
@@ -135,8 +139,8 @@ export function CustomerCatalogManager({ kind, items, spaceId, canManage }: { ki
                   <td className="px-4 py-2.5">
                     {canManage ? (
                       <div className="flex gap-0.5 text-slate-500">
-                        <button type="button" disabled={busy || idx === 0} onClick={() => move(idx, -1)} className="rounded px-1 hover:bg-slate-100 disabled:opacity-30" aria-label={`Đưa ${g.name} lên`}>↑</button>
-                        <button type="button" disabled={busy || idx === items.length - 1} onClick={() => move(idx, 1)} className="rounded px-1 hover:bg-slate-100 disabled:opacity-30" aria-label={`Đưa ${g.name} xuống`}>↓</button>
+                        <button type="button" disabled={busy || idx === 0} onClick={() => move(idx, -1)} className="rounded px-1 hover:bg-slate-100 disabled:opacity-30" aria-label={t("duaLen", { name: g.name })}>↑</button>
+                        <button type="button" disabled={busy || idx === items.length - 1} onClick={() => move(idx, 1)} className="rounded px-1 hover:bg-slate-100 disabled:opacity-30" aria-label={t("duaXuong", { name: g.name })}>↓</button>
                       </div>
                     ) : <span className="font-mono text-[12px] text-slate-500">{idx + 1}</span>}
                   </td>
@@ -150,16 +154,16 @@ export function CustomerCatalogManager({ kind, items, spaceId, canManage }: { ki
                   <td className="px-4 py-2.5 text-center text-[12px] tabular-nums text-slate-600">{g.customers}</td>
                   <td className="px-4 py-2.5 text-center">
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${g.active ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-500"}`}>
-                      {g.active ? "Đang dùng" : "Ngừng dùng"}
+                      {g.active ? t("dangDung") : t("ngungDung")}
                     </span>
                   </td>
                   {canManage && (
                     <td className="px-4 py-2.5">
                       <div className="flex items-center justify-end gap-3 text-[12px] font-medium">
-                        <button type="button" onClick={() => startEdit(g)} className="text-blue-600 hover:underline">Sửa</button>
-                        <button type="button" disabled={busy} onClick={() => void run(() => updateCustomerCatalogItem(kind, g.id, { active: !g.active }), g.active ? "Đã ngừng dùng" : "Đã dùng lại")}
-                          className="text-slate-600 hover:underline">{g.active ? "Ngừng dùng" : "Dùng lại"}</button>
-                        <button type="button" onClick={() => setConfirm(g)} className="text-red-600 hover:underline">Xoá</button>
+                        <button type="button" onClick={() => startEdit(g)} className="text-blue-600 hover:underline">{t("suaB")}</button>
+                        <button type="button" disabled={busy} onClick={() => void run(() => updateCustomerCatalogItem(kind, g.id, { active: !g.active }), g.active ? t("daNgungDung") : t("daDungLai"))}
+                          className="text-slate-600 hover:underline">{g.active ? t("ngungDung") : t("dungLai")}</button>
+                        <button type="button" onClick={() => setConfirm(g)} className="text-red-600 hover:underline">{t("xoa")}</button>
                       </div>
                     </td>
                   )}
@@ -172,12 +176,12 @@ export function CustomerCatalogManager({ kind, items, spaceId, canManage }: { ki
 
       <ConfirmDialog
         open={confirm !== null}
-        title={`Xoá ${L.item}?`}
-        description={confirm ? `Xoá "${confirm.name}"? Mục đang có khách thì không xoá được — hãy Ngừng dùng.` : undefined}
-        confirmLabel="Xoá"
-        cancelLabel="Huỷ"
+        title={t("xoaB", { item: L.item })}
+        description={confirm ? t("xoaMucDangCoKhach", { name: confirm.name }) : undefined}
+        confirmLabel={t("xoa")}
+        cancelLabel={t("huy")}
         variant="danger"
-        onConfirm={() => { const g = confirm; setConfirm(null); if (g) void run(() => deleteCustomerCatalogItem(kind, g.id), "Đã xoá"); }}
+        onConfirm={() => { const g = confirm; setConfirm(null); if (g) void run(() => deleteCustomerCatalogItem(kind, g.id), t("daXoa")); }}
         onCancel={() => setConfirm(null)}
       />
     </div>

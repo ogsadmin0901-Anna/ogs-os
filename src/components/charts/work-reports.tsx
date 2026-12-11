@@ -4,6 +4,7 @@ import { getWorkItems } from "@/actions/work-items";
 import { SprintBurndown } from "@/components/charts/sprint-burndown";
 import { VelocityChart } from "@/components/charts/velocity-chart";
 import { CumulativeFlow } from "@/components/charts/cumulative-flow";
+import { getTranslations } from "next-intl/server";
 
 // Biểu đồ sprint (burndown, velocity, cumulative flow) — server component. Dùng ở tab Reports của space Scrum
 // (/spaces/<id>/reports) và view "Công việc" của Dashboard space CRM (/spaces/<id>/dashboard?view=work).
@@ -20,6 +21,7 @@ export async function WorkReports({
   heading?: boolean;
   notice?: ReactNode;
 }) {
+  const t = await getTranslations("components.charts.workReports");
   const [sprints, workItems] = await Promise.all([getSprints(spaceId), getWorkItems({ spaceId, excludeEpics: true })]);
 
   // Velocity — committed vs completed per completed sprint
@@ -41,9 +43,9 @@ export async function WorkReports({
 
   // CFD — synthesize last 14 days from current workItems (approximation without daily snapshots)
   const cfdStatuses = [
-    { key: "TODO", label: "To Do", color: "#94a3b8" },
-    { key: "IN_PROGRESS", label: "In Progress", color: "var(--brand-500)" },
-    { key: "DONE", label: "Done", color: "#22c55e" },
+    { key: "TODO", label: t("toDo"), color: "#94a3b8" },
+    { key: "IN_PROGRESS", label: t("inProgress"), color: "var(--brand-500)" },
+    { key: "DONE", label: t("done"), color: "#22c55e" },
   ];
   const cfdData: { date: Date; counts: Record<string, number> }[] = [];
   const today = new Date();
@@ -66,8 +68,8 @@ export async function WorkReports({
     <div className="space-y-4">
       {heading && (
         <div>
-          <h1 className="text-[20px] font-bold text-slate-900">{spaceName} — Reports</h1>
-          <p className="text-[13px] text-slate-500 mt-1">Sprint burndown, velocity, cumulative flow</p>
+          <h1 className="text-[20px] font-bold text-slate-900">{t("reports", { spaceName: spaceName ?? "" })}</h1>
+          <p className="text-[13px] text-slate-500 mt-1">{t("sprintBurndownVelocityCumulative")}</p>
         </div>
       )}
 

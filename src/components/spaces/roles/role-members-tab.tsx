@@ -15,6 +15,8 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { actionErrorMessage } from "@/lib/action-error";
 import { MEMBER_ROLE_KEY, OWNER_ROLE_KEY } from "@/lib/space-permissions";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 export interface PickerUser {
   id: string;
@@ -31,9 +33,9 @@ interface RoleMembersTabProps {
   reload: () => Promise<void>;
 }
 
-const OWNER_ONLY_HINT = "Chỉ Owner của space hoặc Admin mới gán / gỡ vai trò Owner";
-const LAST_OWNER_HINT = "Space phải còn ít nhất 1 Owner";
-const SELF_HINT = "Đổi vai trò của chính bạn ở ô chọn trên hàng";
+const OWNER_ONLY_HINT = (t: Translate) => (t("chiOwnerCuaSpaceHoac"));
+const LAST_OWNER_HINT = (t: Translate) => (t("spacePhaiConItNhat"));
+const SELF_HINT = (t: Translate) => (t("doiVaiTroCuaChinh"));
 const AVATAR_SM = "h-5 w-5 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-[9px] font-bold text-white";
 const AVATAR_MD = "h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-[11px] font-bold text-white";
 const ALL = "__all__";
@@ -52,6 +54,7 @@ const dot = (color: RoleColor) => <span aria-hidden className={`h-2 w-2 shrink-0
  * thêm / gỡ thành viên. Luật Owner hiện ngay trên hàng (server vẫn kiểm lại).
  */
 export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload }: RoleMembersTabProps) {
+  const t = useTranslations("components.spaces.roles.roleMembersTab");
   const router = useRouter();
   const { roles, members, viewer } = settings;
   const roleByKey = new Map(roles.map((r) => [r.key, r]));
@@ -80,7 +83,7 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
     const lastOwner = member.isOwner && ownerCount <= 1;
     const ownerLocked = member.isOwner && !viewer.canAssignOwner;
     // Người xem không gán / gỡ được Owner → lý do đó trước (dù đây cũng là Owner cuối cùng).
-    return { locked: lastOwner || ownerLocked, ownerLocked, hint: ownerLocked ? OWNER_ONLY_HINT : lastOwner ? LAST_OWNER_HINT : undefined };
+    return { locked: lastOwner || ownerLocked, ownerLocked, hint: ownerLocked ? OWNER_ONLY_HINT(t) : lastOwner ? LAST_OWNER_HINT(t) : undefined };
   };
   const selectable = (member: SpaceRoleMemberView) => !lockOf(member).locked && member.userId !== viewer.userId;
 
@@ -112,7 +115,7 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
       toast.success(`${member.name} → ${role.name}`);
     } catch (err) {
       patchMembers((list) => list.map((m) => (m.userId === member.userId ? member : m)));
-      toast.error(actionErrorMessage(err, "Không đổi được vai trò"));
+      toast.error(actionErrorMessage(err, t("khongDoiDuocVaiTro")));
       return;
     }
     await reload();
@@ -126,9 +129,9 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
   async function remove(member: SpaceRoleMemberView) {
     try {
       await removeSpaceMember(spaceId, member.userId);
-      toast.success(`Đã gỡ ${member.name} khỏi space`);
+      toast.success(t("daGoKhoiSpace", { name: member.name }));
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không gỡ được thành viên"));
+      toast.error(actionErrorMessage(err, t("khongGoDuocThanhVien")));
       return;
     }
     // Tự rời space (không phải ADMIN) → không còn xem được space nữa.
@@ -150,11 +153,11 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
     setAdding(true);
     try {
       const added = await addSpaceMemberWithRole(spaceId, newUserId, newRoleKey);
-      toast.success(`Đã thêm ${added.name} (${added.roleName})`);
+      toast.success(t("daThem", { name: added.name, roleName: added.roleName }));
       setNewUserId("");
       await reload();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không thêm được thành viên"));
+      toast.error(actionErrorMessage(err, t("khongThemDuocThanhVien")));
     } finally {
       setAdding(false);
     }
@@ -186,7 +189,7 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
     const targets = members.filter((m) => selected.has(m.userId) && selectable(m) && m.roleKey !== bulkRoleKey);
     if (!role || bulkBusy) return;
     if (targets.length === 0) {
-      toast.info(`Những người đã chọn đều đang là ${role.name}`);
+      toast.info(t("nhungNguoiDaChonDeu", { name: role.name }));
       return;
     }
     setBulkBusy(true);
@@ -197,26 +200,26 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
         await setMemberRole(spaceId, member.userId, bulkRoleKey);
         ok++;
       } catch (err) {
-        errors.push(`${member.name}: ${actionErrorMessage(err, "Không đổi được vai trò")}`);
+        errors.push(`${member.name}: ${actionErrorMessage(err, t("khongDoiDuocVaiTro"))}`);
       }
     }
-    if (ok > 0) toast.success(`Đã đổi ${ok} người sang ${role.name}`);
+    if (ok > 0) toast.success(t("daDoiNguoiSang", { ok, name: role.name }));
     for (const message of errors) toast.error(message);
     setSelected(new Set());
     setBulkBusy(false);
     await reload();
   }
 
-  const confirmText = pendingText(pending, roleByKey, losesManage);
+  const confirmText = pendingText(t, pending, roleByKey, losesManage);
   const filterChips = [
-    { key: ALL, label: "Tất cả", count: members.length, color: null as RoleColor | null },
+    { key: ALL, label: t("tatCa"), count: members.length, color: null as RoleColor | null },
     ...roles.map((r) => ({ key: r.key, label: r.name, count: countByRole.get(r.key) ?? 0, color: colorOf(r.key) })),
   ];
 
   return (
     <div className="space-y-4">
       <section aria-labelledby="add-member-heading" className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-        <h2 id="add-member-heading" className="text-[13px] font-semibold text-slate-800">Thêm thành viên</h2>
+        <h2 id="add-member-heading" className="text-[13px] font-semibold text-slate-800">{t("themThanhVien")}</h2>
         <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="min-w-0 sm:w-72">
             <CustomSelect
@@ -224,16 +227,16 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
               value={newUserId}
               onChange={setNewUserId}
               options={userOptions}
-              placeholder={userOptions.length ? "Chọn người dùng…" : "Mọi người dùng đã ở trong space"}
+              placeholder={userOptions.length ? t("chonNguoiDung") : t("moiNguoiDungDaO")}
               disabled={userOptions.length === 0 || adding}
-              aria-label="Người dùng cần thêm"
+              aria-label={t("nguoiDungCanThem")}
             />
           </div>
           <div className="min-w-0 sm:w-48">
-            <CustomSelect size="sm" value={newRoleKey} onChange={setNewRoleKey} options={roleOptions(assignableRoles)} disabled={adding} aria-label="Vai trò của thành viên mới" />
+            <CustomSelect size="sm" value={newRoleKey} onChange={setNewRoleKey} options={roleOptions(assignableRoles)} disabled={adding} aria-label={t("vaiTroCuaThanhVien")} />
           </div>
           <button type="button" onClick={handleAdd} disabled={!newUserId || adding} className={`${BTN_PRIMARY} h-8 px-4 text-[12px]`}>
-            {adding ? "Đang thêm…" : "Thêm"}
+            {adding ? t("dangThem") : t("them")}
           </button>
         </div>
       </section>
@@ -246,12 +249,12 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm thành viên…"
-              aria-label="Tìm thành viên"
+              placeholder={t("timThanhVien")}
+              aria-label={t("timThanhVienB")}
               className="h-8 w-full rounded-md border border-slate-200 bg-white pl-8 pr-2 text-[13px] text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
             />
           </div>
-          <div role="group" aria-label="Lọc theo vai trò" className="-mx-1 flex max-w-full gap-1.5 overflow-x-auto px-1 py-0.5">
+          <div role="group" aria-label={t("locTheoVaiTro")} className="-mx-1 flex max-w-full gap-1.5 overflow-x-auto px-1 py-0.5">
             {filterChips.map((chip) => {
               const active = roleFilter === chip.key;
               return (
@@ -276,10 +279,10 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
         {selected.size > 0 && (
           <div
             role="region"
-            aria-label="Đổi vai trò hàng loạt"
+            aria-label={t("doiVaiTroHangLoat")}
             className="flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2"
           >
-            <span className="text-[13px] font-semibold text-blue-900">Đã chọn {selected.size} người</span>
+            <span className="text-[13px] font-semibold text-blue-900">{t("daChonNguoi", { size: selected.size })}</span>
             <span className="text-[13px] text-blue-900">→</span>
             <div className="w-44">
               <CustomSelect
@@ -288,28 +291,28 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
                 onChange={setBulkRoleKey}
                 options={roleOptions(assignableRoles)}
                 disabled={bulkBusy}
-                aria-label="Vai trò mới cho người đã chọn"
+                aria-label={t("vaiTroMoiChoNguoi")}
               />
             </div>
             <button type="button" onClick={applyBulk} disabled={bulkBusy} className={`${BTN_PRIMARY} h-8 px-3 text-[12px]`}>
-              {bulkBusy ? "Đang đổi…" : "Đổi vai trò"}
+              {bulkBusy ? t("dangDoi") : t("doiVaiTro")}
             </button>
             <button type="button" onClick={() => setSelected(new Set())} disabled={bulkBusy} className={`${BTN_SECONDARY} h-8 gap-1 text-[12px] hover:bg-blue-100`}>
               <X className="h-3.5 w-3.5" aria-hidden />
-              Bỏ chọn
+              {t("boChon")}
             </button>
           </div>
         )}
 
         <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
           <table className="w-full text-[13px]">
-            <caption className="sr-only">Thành viên của space và vai trò</caption>
+            <caption className="sr-only">{t("thanhVienCuaSpaceVa")}</caption>
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50">
                 <th scope="col" className="w-9 py-2.5 pl-3 pr-1 text-left sm:pl-4">
                   <input
                     type="checkbox"
-                    aria-label="Chọn mọi thành viên đang hiện"
+                    aria-label={t("chonMoiThanhVienDang")}
                     checked={allShownSelected}
                     disabled={shownSelectable.length === 0 || bulkBusy}
                     onChange={toggleAllShown}
@@ -317,10 +320,10 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
                   />
                 </th>
                 <th scope="col" className="px-2 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  Thành viên <span className="font-medium normal-case tracking-normal">({shown.length}{shown.length !== members.length ? `/${members.length}` : ""})</span>
+                  {t("thanhVien")} <span className="font-medium normal-case tracking-normal">({shown.length}{shown.length !== members.length ? `/${members.length}` : ""})</span>
                 </th>
-                <th scope="col" className="px-2 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Vai trò</th>
-                <th scope="col" className="w-10 px-2 py-2.5"><span className="sr-only">Thao tác</span></th>
+                <th scope="col" className="px-2 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("vaiTro")}</th>
+                <th scope="col" className="w-10 px-2 py-2.5"><span className="sr-only">{t("thaoTac")}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -333,8 +336,8 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
                     <td className="py-2.5 pl-3 pr-1 align-middle sm:pl-4">
                       <input
                         type="checkbox"
-                        aria-label={`Chọn ${member.name}`}
-                        title={lock.hint ?? (isSelf ? SELF_HINT : undefined)}
+                        aria-label={t("chon", { name: member.name })}
+                        title={lock.hint ?? (isSelf ? SELF_HINT(t) : undefined)}
                         checked={selected.has(member.userId)}
                         disabled={!selectable(member) || bulkBusy}
                         onChange={() => toggleSelected(member.userId)}
@@ -352,7 +355,7 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
                               <span className="line-clamp-2 break-words hover:underline">{member.name}</span>
                             </UserCardTrigger>
                             {isSelf && (
-                              <span className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-1.5 text-[10px] font-semibold text-slate-600">Bạn</span>
+                              <span className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-1.5 text-[10px] font-semibold text-slate-600">{t("ban")}</span>
                             )}
                           </p>
                           <p className="truncate text-[12px] text-slate-500">@{member.username}</p>
@@ -367,14 +370,14 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
                           onChange={(key) => requestRole(member, key)}
                           options={options}
                           disabled={lock.locked || bulkBusy}
-                          aria-label={`Vai trò của ${member.name}`}
+                          aria-label={t("vaiTroCua", { name: member.name })}
                         />
                       </div>
                       {lock.hint ? (
-                        <p className="mt-1 text-[11px] text-slate-500">{lock.ownerLocked ? "Chỉ Owner / Admin đổi được" : "Owner cuối cùng"}</p>
+                        <p className="mt-1 text-[11px] text-slate-500">{lock.ownerLocked ? t("chiOwnerAdminDoiDuoc") : t("ownerCuoiCung")}</p>
                       ) : !member.assigned ? (
-                        <p className="mt-1 text-[11px] text-amber-700" title="Thành viên chưa được gán vai trò — đang theo loại thành viên cũ (Owner / Thành viên). Chọn vai trò để gán.">
-                          Chưa gán (theo {member.roleName})
+                        <p className="mt-1 text-[11px] text-amber-700" title={t("thanhVienChuaDuocGan")}>
+                          {t("chuaGanTheo", { roleName: member.roleName })}
                         </p>
                       ) : null}
                     </td>
@@ -383,8 +386,8 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
                         type="button"
                         onClick={() => setPending({ kind: "remove", member })}
                         disabled={lock.locked || bulkBusy}
-                        aria-label={`Gỡ ${member.name} khỏi space`}
-                        title={lock.hint ?? `Gỡ ${member.name} khỏi space`}
+                        aria-label={t("goKhoiSpace", { name: member.name })}
+                        title={lock.hint ?? t("goKhoiSpace", { name: member.name })}
                         className="rounded p-1.5 text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-500"
                       >
                         <UserMinus className="h-4 w-4" aria-hidden />
@@ -396,7 +399,7 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
               {shown.length === 0 && (
                 <tr>
                   <td colSpan={4} className="px-4 py-8 text-center text-[13px] text-slate-500">
-                    Không có thành viên nào khớp bộ lọc.
+                    {t("khongCoThanhVienNao")}
                   </td>
                 </tr>
               )}
@@ -410,10 +413,10 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
         title={confirmText.title}
         description={confirmText.description}
         confirmLabel={confirmText.confirm}
-        cancelLabel="Huỷ"
+        cancelLabel={t("huy")}
         variant="danger"
         busy={busy}
-        busyLabel="Đang xử lý…"
+        busyLabel={t("dangXuLy")}
         onConfirm={confirmPending}
         onCancel={() => setPending(null)}
       />
@@ -421,26 +424,26 @@ export function RoleMembersTab({ spaceId, settings, users, patchMembers, reload 
   );
 }
 
-function pendingText(
+function pendingText(t: Translate, 
   pending: Pending | null,
   roleByKey: Map<string, SpaceRoleView>,
   losesManage: (member: SpaceRoleMemberView, nextRoleKey: string | null) => boolean,
 ): { title: string; description?: string; confirm: string } {
-  if (!pending) return { title: "", confirm: "Xác nhận" };
+  if (!pending) return { title: "", confirm: t("xacNhan") };
   if (pending.kind === "role") {
     const name = roleByKey.get(pending.roleKey)?.name ?? pending.roleKey;
     return {
-      title: `Đổi vai trò của bạn sang "${name}"?`,
-      description: `Vai trò "${name}" không có quyền "Quản trị space" — bạn sẽ không vào lại được trang này.`,
-      confirm: "Đổi vai trò",
+      title: t("doiVaiTroCuaBan", { name }),
+      description: t("vaiTroKhongCoQuyen", { name }),
+      confirm: t("doiVaiTro"),
     };
   }
   const self = losesManage(pending.member, null);
   return {
-    title: self ? "Rời khỏi space?" : `Gỡ ${pending.member.name} khỏi space?`,
+    title: self ? t("roiKhoiSpace") : t("goKhoiSpaceB", { name: pending.member.name }),
     description: self
-      ? "Bạn sẽ mất quyền truy cập space này."
-      : `${pending.member.name} sẽ mất quyền truy cập space này (việc đã giao vẫn giữ nguyên).`,
-    confirm: self ? "Rời space" : "Gỡ thành viên",
+      ? t("banSeMatQuyenTruy")
+      : t("seMatQuyenTruyCap", { name: pending.member.name }),
+    confirm: self ? t("roiSpace") : t("goThanhVien"),
   };
 }

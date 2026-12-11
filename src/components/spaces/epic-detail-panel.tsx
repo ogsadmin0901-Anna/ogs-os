@@ -141,7 +141,7 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
 
   async function autoSave(patch: Record<string, unknown>) {
     try { await updateEpic(epic.id, patch); router.refresh(); }
-    catch (err) { toast.error(actionErrorMessage(err, "Failed")); }
+    catch (err) { toast.error(actionErrorMessage(err, t("failed"))); }
   }
   const onStatusChange    = (v: string) => { setStatus(v);     autoSave({ status: v }); };
   const onPriorityChange  = (v: string) => { setPriority(v);   autoSave({ priority: v }); };
@@ -168,7 +168,7 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
       setSavedDescription(description);
       setEditingDescription(false);
       toast.success(t("descriptionSaved")); router.refresh();
-    } catch (err) { toast.error(actionErrorMessage(err, "Failed")); }
+    } catch (err) { toast.error(actionErrorMessage(err, t("failed"))); }
     finally { setSaving(false); }
   }
   function cancelDescription() { setDescription(savedDescription); setEditingDescription(false); }

@@ -2,6 +2,8 @@ import { Check, Minus } from "lucide-react";
 import { pairLevel, PAIR_LEVELS } from "@/components/permissions/matrix-model";
 import type { SpacePermissionGroup } from "@/lib/space-permissions";
 import { SPACE_GROUP_ICONS, spaceMatrixGroups } from "./space-matrix-config";
+import { useTranslations } from "next-intl";
+import { localizeSpaceCatalog, PERMISSION_LABELS_NS } from "@/components/permissions/permission-labels";
 
 interface MySpaceRoleProps {
   roleName: string | null;
@@ -9,24 +11,26 @@ interface MySpaceRoleProps {
   catalog: SpacePermissionGroup[];
 }
 
-const LEVEL_TEXT = new Map(PAIR_LEVELS.map((level) => [level.value, level.label]));
-
 /** Bản chỉ xem cho người không có quyền "Quản trị space": thông báo + vai trò và quyền của chính mình trong space. */
 export function MySpaceRole({ roleName, permissions, catalog }: MySpaceRoleProps) {
+  const tSpaceMatrixConfig = useTranslations("components.spaces.roles.spaceMatrixConfig");
+  const t = useTranslations("components.spaces.roles.mySpaceRole");
   const has = new Set(permissions);
-  const groups = spaceMatrixGroups(catalog);
+  const tMatrixModel = useTranslations("components.permissions.matrixModel");
+  const tPerm = useTranslations(PERMISSION_LABELS_NS);
+  const levelText = new Map(PAIR_LEVELS(tMatrixModel).map((level) => [level.value, level.label]));
+  const groups = spaceMatrixGroups(tSpaceMatrixConfig, tMatrixModel, localizeSpaceCatalog(tPerm, catalog));
   return (
     <div className="space-y-4">
       <div role="status" className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-[13px] text-slate-700">
-        Chỉ Owner hoặc người có quyền <strong className="font-semibold">“Quản trị space”</strong> mới xem và chỉnh vai trò &amp; phân quyền của
-        space. Cần thêm quyền? Nhờ Owner của space đổi vai trò cho bạn.
+        {t("chiOwnerHoacNguoiCo")} <strong className="font-semibold">{t("quanTriSpace")}</strong> {t("moiXemVaChinhVai")}
       </div>
 
       <section aria-labelledby="my-role-heading" className="rounded-lg border border-slate-200 bg-white">
         <div className="flex flex-wrap items-baseline gap-x-2 border-b border-slate-100 px-4 py-3">
-          <h2 id="my-role-heading" className="text-[13px] font-semibold text-slate-800">Vai trò của bạn</h2>
+          <h2 id="my-role-heading" className="text-[13px] font-semibold text-slate-800">{t("vaiTroCuaBan")}</h2>
           <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-            {roleName ?? "Admin (không phải thành viên)"}
+            {roleName ?? t("adminKhongPhaiThanhVien")}
           </span>
         </div>
         <div className="grid gap-x-8 gap-y-4 px-4 py-3 sm:grid-cols-2">
@@ -50,10 +54,10 @@ export function MySpaceRole({ roleName, permissions, catalog }: MySpaceRoleProps
                         <span className={on ? "" : "line-through decoration-slate-300"}>{row.label}</span>
                         {level && level !== "none" && (
                           <span className={`shrink-0 rounded-full border px-1.5 text-[10px] font-semibold ${level === "all" ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 bg-slate-50 text-slate-600"}`}>
-                            {LEVEL_TEXT.get(level)}
+                            {levelText.get(level)}
                           </span>
                         )}
-                        <span className="sr-only">{on ? "(có)" : "(không có)"}</span>
+                        <span className="sr-only">{on ? t("co") : t("khongCo")}</span>
                       </li>
                     );
                   })}

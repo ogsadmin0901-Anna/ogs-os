@@ -45,7 +45,7 @@ export const SYSTEM_FIELDS = [
   { key: "sys:sku", name: "Sản phẩm", type: "Select", section: "details", icon: "P", width: "half" as const, appliesTo: [] as string[] },
   { key: "sys:profit", name: "Gross Profit (dự kiến)", type: "Number", section: "details", icon: "$", width: "half" as const, appliesTo: ["Deal"] },
   { key: "sys:leadSource", name: "Nguồn lead", type: "Select", section: "details", icon: "N", width: "half" as const, appliesTo: ["Deal"] },
-  { key: "sys:leadBy", name: "Người mang lead về", type: "User", section: "details", icon: "U", width: "half" as const, appliesTo: ["Deal"] },
+  { key: "sys:leadBy", name: "Người khai thác", type: "User", section: "details", icon: "U", width: "half" as const, appliesTo: ["Deal"] },
   { key: "sys:referrerName", name: "Đối tác", type: "Text", section: "details", icon: "Aa", width: "half" as const, appliesTo: ["Deal"] },
   { key: "sys:leadDate", name: "Ngày nhận lead", type: "Date", section: "details", icon: "D", width: "half" as const, appliesTo: [] as string[] },
   { key: "sys:leadMilestones", name: "Mốc lead (Qualified / Won / Lost)", type: "Text", section: "details", icon: "D", width: "full" as const, appliesTo: [] as string[] },

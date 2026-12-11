@@ -10,7 +10,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
 import { Field, inputClass } from "@/components/hr/hr-ui";
 import { checkEmployeeDuplicate, saveEmployee } from "@/actions/hr-employees";
-import { actionErrorMessage } from "@/lib/action-error";
+import { actionErrorMessage, actionErrorSource } from "@/lib/action-error";
 import {
   ASSIGNMENT_ROLES,
   assignmentRowIssues,
@@ -373,10 +373,12 @@ export function EmployeeWizard({
       router.push(`/hr/employees/${id}`);
       router.refresh();
     } catch (err) {
+      // So luật bằng câu gốc của server (chưa dịch), hiện câu đã dịch.
+      const source = actionErrorSource(err);
       const message = actionErrorMessage(err, t("khongLuuDuocHoSo"));
-      const target = stepOfError(message);
-      if (message === tlHrMsg("codeTaken") || message === tlHrMsg("codeRequired")) setErrors((e) => ({ ...e, code: message }));
-      else if (message === tlHrMsg("emailTaken") || message === tlHrMsg("emailRequired") || message === tlHrMsg("emailInvalid")) {
+      const target = stepOfError(source);
+      if (source === HR_MSG.codeTaken || source === HR_MSG.codeRequired) setErrors((e) => ({ ...e, code: message }));
+      else if (source === HR_MSG.emailTaken || source === HR_MSG.emailRequired || source === HR_MSG.emailInvalid) {
         setErrors((e) => ({ ...e, workEmail: message }));
       } else setFormError(message);
       if (target >= 0) setStep(target);

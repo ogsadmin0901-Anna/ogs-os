@@ -6,6 +6,7 @@ import { chatAttachmentUrl, formatFileSize, type ChatAttachmentView } from "@/li
 import { cn } from "@/lib/utils";
 import { AttachmentLightbox, downloadHref, viewSrc } from "./attachment-lightbox";
 import { FileTypeBadge, fileVisual } from "./file-visuals";
+import { useTranslations } from "next-intl";
 
 // Tệp trong 1 tin nhắn: lưới ảnh (1–4 ô, "+N"), video phát tại chỗ, chip tệp (biểu tượng theo loại, tên, dung lượng, tải về).
 // Bấm ảnh → lightbox. Tin lạc quan dùng object URL cục bộ; tin thật đi qua route kiểm quyền /api/chat/attachments/<id>.
@@ -35,13 +36,14 @@ function singleBox(img: ChatAttachmentView): CSSProperties | undefined {
 }
 
 function BrokenImage({ img, className, style }: { img: ChatAttachmentView; className?: string; style?: CSSProperties }) {
+  const t = useTranslations("components.chat.attachments.messageAttachments");
   return (
     <a
       href={downloadHref(img)}
       download={img.fileName}
       className={cn("flex flex-col items-center justify-center gap-1 bg-slate-100 p-2 text-center text-slate-500 hover:bg-slate-200/70", className)}
       style={style}
-      title={`Trình duyệt không xem trước được ${img.fileName} — bấm để tải về`}
+      title={t("trinhDuyetKhongXemTruoc", { fileName: img.fileName })}
     >
       <ImageOff className="size-5" aria-hidden />
       <span className="line-clamp-2 break-all text-[11px] font-medium">{img.fileName}</span>
@@ -59,13 +61,14 @@ interface ImageTileProps {
 }
 
 function ImageTile({ img, className, style, overlay, single, onOpen }: ImageTileProps) {
+  const t = useTranslations("components.chat.attachments.messageAttachments");
   const [broken, setBroken] = useState(false);
   if (broken) return <BrokenImage img={img} className={cn(className, single && "size-40 rounded-xl")} style={style} />;
   return (
     <button
       type="button"
       onClick={onOpen}
-      aria-label={`Xem ảnh ${img.fileName}`}
+      aria-label={t("xemAnh", { fileName: img.fileName })}
       className={cn(
         "group/img relative block overflow-hidden bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-1",
         className,
@@ -125,6 +128,7 @@ function ImageGrid({ images, onOpen }: { images: ChatAttachmentView[]; onOpen: (
 }
 
 function VideoAttachment({ video }: { video: ChatAttachmentView }) {
+  const t = useTranslations("components.chat.attachments.messageAttachments");
   const duration = formatDuration(video.durationSec);
   const ratio = video.width && video.height ? `${video.width} / ${video.height}` : "16 / 9";
   return (
@@ -145,7 +149,7 @@ function VideoAttachment({ video }: { video: ChatAttachmentView }) {
         </span>
         <span className="shrink-0 tabular-nums">{[duration, formatFileSize(video.fileSize)].filter(Boolean).join(" · ")}</span>
         {!isLocal(video) && (
-          <a href={downloadHref(video)} download={video.fileName} className="shrink-0 rounded p-0.5 hover:bg-slate-100 hover:text-slate-800" aria-label={`Tải ${video.fileName}`}>
+          <a href={downloadHref(video)} download={video.fileName} className="shrink-0 rounded p-0.5 hover:bg-slate-100 hover:text-slate-800" aria-label={t("tai", { fileName: video.fileName })}>
             <Download className="size-3.5" />
           </a>
         )}
@@ -155,12 +159,14 @@ function VideoAttachment({ video }: { video: ChatAttachmentView }) {
 }
 
 function FileChip({ file }: { file: ChatAttachmentView }) {
+  const tFileVisuals = useTranslations("components.chat.attachments.fileVisuals");
+  const t = useTranslations("components.chat.attachments.messageAttachments");
   const local = isLocal(file);
-  const meta = `${fileVisual(file.fileName, file.mimeType).label} · ${formatFileSize(file.fileSize)}`;
+  const meta = `${fileVisual(tFileVisuals, file.fileName, file.mimeType).label} · ${formatFileSize(file.fileSize)}`;
   const body = (
     <>
       <span className="block truncate text-[13px] font-medium text-slate-800 group-hover/file:text-blue-700">{file.fileName}</span>
-      <span className="block text-[11px] text-slate-500">{local ? `${meta} · Đang gửi…` : meta}</span>
+      <span className="block text-[11px] text-slate-500">{local ? t("dangGui", { meta }) : meta}</span>
     </>
   );
   return (
@@ -172,7 +178,7 @@ function FileChip({ file }: { file: ChatAttachmentView }) {
       {local ? (
         <span className="min-w-0 flex-1">{body}</span>
       ) : (
-        <a href={chatAttachmentUrl(file.id)} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 focus:outline-none" title={`Mở ${file.fileName}`}>
+        <a href={chatAttachmentUrl(file.id)} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 focus:outline-none" title={t("mo", { fileName: file.fileName })}>
           {body}
         </a>
       )}
@@ -180,8 +186,8 @@ function FileChip({ file }: { file: ChatAttachmentView }) {
         <a
           href={downloadHref(file)}
           download={file.fileName}
-          aria-label={`Tải ${file.fileName}`}
-          title="Tải về"
+          aria-label={t("tai", { fileName: file.fileName })}
+          title={t("taiVe")}
           className="flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white hover:text-slate-700 hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200"
         >
           <Download className="size-4" />

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 interface ColumnDef {
   key: string;
@@ -11,51 +13,51 @@ interface ColumnDef {
   category: "system" | "time" | "tracking" | "deal" | "custom";
 }
 
-const COLUMN_DEFS: ColumnDef[] = [
-  { key: "type", label: "Work type", description: "The type of work item.", icon: "▣", category: "system" },
-  { key: "key", label: "Work item key", description: "The unique identifier for the work item.", icon: "🔗", category: "system" },
-  { key: "summary", label: "Summary", description: "A brief one-line summary of the work item.", icon: "ABC", category: "system" },
-  { key: "description", label: "Description", description: "Detailed description of the work item.", icon: "T", category: "system" },
-  { key: "status", label: "Status", description: "The stage the work item is currently at in its workflow.", icon: "⊞", category: "system" },
-  { key: "assignee", label: "Assignee", description: "The person to whom the work item is currently assigned.", icon: "👤", category: "system" },
-  { key: "reporter", label: "Reporter", description: "The person who created the work item.", icon: "👤", category: "system" },
-  { key: "priority", label: "Priority", description: "The importance level of the work item.", icon: "≡", category: "system" },
-  { key: "points", label: "Story points", description: "Measurement of complexity and/or size of a requirement.", icon: "123", category: "system" },
-  { key: "epic", label: "Epic", description: "The epic this work item belongs to.", icon: "◈", category: "system" },
-  { key: "sprint", label: "Sprint", description: "The sprint this work item is scheduled in.", icon: "◎", category: "system" },
-  { key: "deadline", label: "Due date", description: "The date by which the work item should be completed.", icon: "📅", category: "system" },
-  { key: "environment", label: "Environment", description: "The environment where this issue was found.", icon: "🌐", category: "system" },
-  { key: "severity", label: "Severity", description: "The severity level of the issue.", icon: "⚡", category: "system" },
-  { key: "estimate", label: "Original estimate", description: "The original time estimate for this work item.", icon: "⏱", category: "time" },
-  { key: "timeSpent", label: "Time spent", description: "Total time logged on this work item.", icon: "⏱", category: "time" },
-  { key: "timeRemaining", label: "Remaining estimate", description: "Estimated time remaining to complete this work item.", icon: "⏱", category: "time" },
-  { key: "subtasks", label: "Subtasks", description: "Number of subtasks under this work item.", icon: "#", category: "tracking" },
-  { key: "comments", label: "Comments", description: "Number of comments on this work item.", icon: "💬", category: "tracking" },
-  { key: "updatedAt", label: "Updated date", description: "The date this work item was last updated.", icon: "⏱", category: "tracking" },
-  { key: "createdAt", label: "Created date", description: "The date this work item was created.", icon: "⏱", category: "tracking" },
+const COLUMN_DEFS = (t: Translate): ColumnDef[] => ([
+  { key: "type", label: t("workType"), description: t("theTypeOfWorkItem"), icon: "▣", category: "system" },
+  { key: "key", label: t("workItemKey"), description: t("theUniqueIdentifierForThe"), icon: "🔗", category: "system" },
+  { key: "summary", label: t("summary"), description: t("aBriefOneLineSummary"), icon: "ABC", category: "system" },
+  { key: "description", label: t("description"), description: t("detailedDescriptionOfTheWork"), icon: "T", category: "system" },
+  { key: "status", label: t("status"), description: t("theStageTheWorkItem"), icon: "⊞", category: "system" },
+  { key: "assignee", label: t("assignee"), description: t("thePersonToWhomThe"), icon: "👤", category: "system" },
+  { key: "reporter", label: t("reporter"), description: t("thePersonWhoCreatedThe"), icon: "👤", category: "system" },
+  { key: "priority", label: t("priority"), description: t("theImportanceLevelOfThe"), icon: "≡", category: "system" },
+  { key: "points", label: t("storyPoints"), description: t("measurementOfComplexityAndOr"), icon: "123", category: "system" },
+  { key: "epic", label: t("epic"), description: t("theEpicThisWorkItem"), icon: "◈", category: "system" },
+  { key: "sprint", label: t("sprint"), description: t("theSprintThisWorkItem"), icon: "◎", category: "system" },
+  { key: "deadline", label: t("dueDate"), description: t("theDateByWhichThe"), icon: "📅", category: "system" },
+  { key: "environment", label: t("environment"), description: t("theEnvironmentWhereThisIssue"), icon: "🌐", category: "system" },
+  { key: "severity", label: t("severity"), description: t("theSeverityLevelOfThe"), icon: "⚡", category: "system" },
+  { key: "estimate", label: t("originalEstimate"), description: t("theOriginalTimeEstimateFor"), icon: "⏱", category: "time" },
+  { key: "timeSpent", label: t("timeSpent"), description: t("totalTimeLoggedOnThis"), icon: "⏱", category: "time" },
+  { key: "timeRemaining", label: t("remainingEstimate"), description: t("estimatedTimeRemainingToComplete"), icon: "⏱", category: "time" },
+  { key: "subtasks", label: t("subtasks"), description: t("numberOfSubtasksUnderThis"), icon: "#", category: "tracking" },
+  { key: "comments", label: t("comments"), description: t("numberOfCommentsOnThis"), icon: "💬", category: "tracking" },
+  { key: "updatedAt", label: t("updatedDate"), description: t("theDateThisWorkItem"), icon: "⏱", category: "tracking" },
+  { key: "createdAt", label: t("createdDate"), description: t("theDateThisWorkItemB"), icon: "⏱", category: "tracking" },
   // Deal (space CRM)
-  { key: "externalKey", label: "Mã Jira", description: "Khoá issue Jira khi import file Sale Funnel.", icon: "🔗", category: "deal" },
-  { key: "customer", label: "Khách hàng", description: "Khách hàng của deal.", icon: "👤", category: "deal" },
-  { key: "product", label: "Sản phẩm", description: "Hàng hoá chính của deal.", icon: "▣", category: "deal" },
-  { key: "productGroup", label: "Nhóm SP", description: "Nhóm hàng của sản phẩm.", icon: "▣", category: "deal" },
-  { key: "dealValue", label: "Giá trị DK", description: "Giá trị dự kiến của deal (không phải doanh thu).", icon: "₫", category: "deal" },
-  { key: "profit", label: "GP DK", description: "Gross Profit dự kiến của deal.", icon: "₫", category: "deal" },
-  { key: "probability", label: "Win %", description: "Xác suất chốt.", icon: "%", category: "deal" },
-  { key: "stage", label: "Stage", description: "Stage trên Pipeline.", icon: "⊞", category: "deal" },
-  { key: "phase", label: "Phase", description: "Lead / Qualified / Won / Lost theo stage.", icon: "⊞", category: "deal" },
-  { key: "leadSource", label: "Nguồn lead", description: "Kênh mang khách về.", icon: "≡", category: "deal" },
-  { key: "leadBy", label: "Người mang lead về", description: "Người khai thác lead.", icon: "👤", category: "deal" },
-  { key: "leadDate", label: "Ngày nhận lead", description: "Mốc xếp lead vào tuần / tháng trên dashboard.", icon: "📅", category: "deal" },
-];
+  { key: "externalKey", label: t("maJira"), description: t("khoaIssueJiraKhiImport"), icon: "🔗", category: "deal" },
+  { key: "customer", label: t("khachHang"), description: t("khachHangCuaDeal"), icon: "👤", category: "deal" },
+  { key: "product", label: t("sanPham"), description: t("hangHoaChinhCuaDeal"), icon: "▣", category: "deal" },
+  { key: "productGroup", label: t("nhomSP"), description: t("nhomHangCuaSanPham"), icon: "▣", category: "deal" },
+  { key: "dealValue", label: t("giaTriDK"), description: t("giaTriDuKienCua"), icon: "₫", category: "deal" },
+  { key: "profit", label: "GP DK", description: t("grossProfitDuKienCua"), icon: "₫", category: "deal" },
+  { key: "probability", label: t("win"), description: t("xacSuatChot"), icon: "%", category: "deal" },
+  { key: "stage", label: t("stage"), description: t("stageTrenPipeline"), icon: "⊞", category: "deal" },
+  { key: "phase", label: t("phase"), description: t("leadQualifiedWonLostTheo"), icon: "⊞", category: "deal" },
+  { key: "leadSource", label: t("nguonLead"), description: t("kenhMangKhachVe"), icon: "≡", category: "deal" },
+  { key: "leadBy", label: t("nguoiMangLeadVe"), description: t("nguoiKhaiThacLead"), icon: "👤", category: "deal" },
+  { key: "leadDate", label: t("ngayNhanLead"), description: t("mocXepLeadVaoTuan"), icon: "📅", category: "deal" },
+]);
 
-const CATEGORIES = [
-  { key: "all", label: "All" },
-  { key: "system", label: "System fields" },
-  { key: "time", label: "Time tracking" },
-  { key: "tracking", label: "Tracking fields" },
-  { key: "deal", label: "Deal (CRM)" },
-  { key: "custom", label: "Custom fields" },
-];
+const CATEGORIES = (t: Translate) => ([
+  { key: "all", label: t("all") },
+  { key: "system", label: t("systemFields") },
+  { key: "time", label: t("timeTracking") },
+  { key: "tracking", label: t("trackingFields") },
+  { key: "deal", label: t("dealCRM") },
+  { key: "custom", label: t("customFields") },
+]);
 
 interface CustomFieldDef { id: string; name: string; type: string; options: string[] }
 
@@ -67,6 +69,7 @@ interface ManageColumnsModalProps {
 }
 
 export function ManageColumnsModal({ visibleKeys, customFields = [], onSave, onClose }: ManageColumnsModalProps) {
+  const t = useTranslations("components.spaces.manageColumnsModal");
   const [selected, setSelected] = useState<Set<string>>(new Set(visibleKeys));
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
@@ -87,11 +90,11 @@ export function ManageColumnsModal({ visibleKeys, customFields = [], onSave, onC
 
   // Merge built-in + custom field columns
   const allDefs: ColumnDef[] = [
-    ...COLUMN_DEFS,
+    ...COLUMN_DEFS(t),
     ...customFields.map((cf) => ({
       key: `cf_${cf.id}`,
       label: cf.name,
-      description: `Custom field (${cf.type.toLowerCase().replace("_", " ")})`,
+      description: t("customField", { value: cf.type.toLowerCase().replace("_", " ") }),
       icon: TYPE_ICONS[cf.type] ?? "▣",
       category: "custom" as const,
     })),
@@ -108,13 +111,13 @@ export function ManageColumnsModal({ visibleKeys, customFields = [], onSave, onC
       <div className="w-[680px] max-h-[80vh] rounded-xl border border-slate-200 bg-white shadow-2xl flex flex-col" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className="px-6 pt-5 pb-3">
-          <h2 className="text-[18px] font-bold text-slate-900">Manage columns</h2>
+          <h2 className="text-[18px] font-bold text-slate-900">{t("manageColumns")}</h2>
         </div>
 
         <div className="flex flex-1 min-h-0">
           {/* Left: categories */}
           <div className="w-[180px] border-r border-slate-100 px-4 py-2 shrink-0">
-            {CATEGORIES.map((cat) => (
+            {CATEGORIES(t).map((cat) => (
               <button key={cat.key} onClick={() => setCategory(cat.key)}
                 className={`flex w-full items-center px-3 py-2 rounded-md text-[13px] mb-0.5 ${
                   category === cat.key ? "bg-blue-50 text-blue-700 font-semibold" : "text-slate-600 hover:bg-slate-50"
@@ -129,7 +132,7 @@ export function ManageColumnsModal({ visibleKeys, customFields = [], onSave, onC
             {/* Search */}
             <div className="px-5 py-3 border-b border-slate-100">
               <div className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2">
-                <span className="text-[13px] text-slate-400">Search fields and data</span>
+                <span className="text-[13px] text-slate-400">{t("searchFieldsAndData")}</span>
                 <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)}
                   className="flex-1 bg-transparent text-[13px] text-slate-800 focus:outline-none"
                   placeholder="" />
@@ -142,7 +145,7 @@ export function ManageColumnsModal({ visibleKeys, customFields = [], onSave, onC
             {/* Fields list */}
             <div className="flex-1 overflow-y-auto px-2 py-1">
               {filtered.length === 0 ? (
-                <p className="px-5 py-8 text-center text-[13px] text-slate-400">No fields match your search</p>
+                <p className="px-5 py-8 text-center text-[13px] text-slate-400">{t("noFieldsMatchYourSearch")}</p>
               ) : filtered.map((col) => (
                 <button key={col.key} onClick={() => toggle(col.key)}
                   className="flex w-full items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-50 transition-colors">
@@ -171,7 +174,7 @@ export function ManageColumnsModal({ visibleKeys, customFields = [], onSave, onC
         <div className="flex items-center justify-end gap-3 border-t border-slate-200 px-6 py-3">
           <button onClick={onClose}
             className="rounded-md border border-slate-200 px-4 py-2 text-[13px] font-medium text-slate-600 hover:bg-slate-50">
-            Cancel
+            {t("cancel")}
           </button>
           <button onClick={() => {
               // Preserve order: use COLUMN_DEFS order for selected keys
@@ -179,7 +182,7 @@ export function ManageColumnsModal({ visibleKeys, customFields = [], onSave, onC
               onSave(ordered);
             }}
             className="rounded-md bg-blue-600 px-5 py-2 text-[13px] font-semibold text-white hover:bg-blue-700">
-            Save
+            {t("save")}
           </button>
         </div>
       </div>

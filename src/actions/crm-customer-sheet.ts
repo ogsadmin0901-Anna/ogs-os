@@ -15,6 +15,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
+import { localizeServerError } from "@/i18n/server-errors.server";
 import { CUSTOMER_NOT_FOUND, loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { CUSTOMER_REASSIGN_DENIED, customerDeniedMessage, isOwnerChange } from "@/lib/crm/customer-permissions";
 import { asLogValue, customerPatchSchema } from "@/lib/crm/customer-patch";
@@ -381,5 +382,6 @@ export async function updateCustomerCells(spaceId: string, cells: SheetCellInput
   }
 
   if (wrote) revalidatePath(`/spaces/${sid}`, "layout");
-  return { results: [...results.values()] };
+  // Lý do lỗi từng ô theo ngôn ngữ người dùng (OGS-130) — dịch trên server, kiểu trả về giữ nguyên.
+  return { results: await Promise.all([...results.values()].map(async (r) => (r.ok || !r.error ? r : { ...r, error: await localizeServerError(r.error) }))) };
 }

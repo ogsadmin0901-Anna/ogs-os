@@ -5,11 +5,13 @@ import { getSpaceAccess } from "@/lib/authz";
 import { isFeedbackBoardSpaceKey } from "@/lib/feedback-space";
 import { arrangeSpaceMenu, baseSpaceMenu, parseSpaceMenuConfig } from "@/lib/space-menu-model";
 import { SpaceMenuSettings } from "@/components/spaces/space-menu-settings";
+import { getTranslations } from "next-intl/server";
 
 // Cài đặt space → Menu (OGS-1): thứ tự + ẩn / hiện các mục trên thanh menu, chung cho mọi thành viên.
 // Chỉ quản trị space (cùng quyền General / Layout — "space.manage") xem và lưu; server action tự kiểm lại.
 
 export default async function SpaceMenuSettingsPage({ params }: { params: Promise<{ spaceId: string }> }) {
+  const t = await getTranslations("app.dashboard.spaces.spaceId.settings.menu.page");
   const { spaceId } = await params;
   const session = await requireAuth();
   const access = await getSpaceAccess(session, spaceId).catch(() => null);
@@ -17,9 +19,9 @@ export default async function SpaceMenuSettingsPage({ params }: { params: Promis
 
   const header = (
     <div>
-      <h1 className="text-[20px] font-bold text-slate-900">Menu</h1>
+      <h1 className="text-[20px] font-bold text-slate-900">{t("menu")}</h1>
       <p className="mt-1 text-[13px] text-slate-500">
-        Chọn mục nào hiện trên thanh menu của space và xếp thứ tự. Áp dụng cho mọi thành viên. Mục bị ẩn vẫn mở được bằng đường link.
+        {t("chonMucNaoHienTren")}
       </p>
     </div>
   );
@@ -29,7 +31,7 @@ export default async function SpaceMenuSettingsPage({ params }: { params: Promis
       <div className="max-w-3xl space-y-4">
         {header}
         <div className="rounded-lg border border-slate-200 bg-white px-5 py-6 text-[13px] text-slate-600">
-          Chỉ quản trị space (Owner, vai trò có quyền Quản trị space hoặc Admin) mới xem và chỉnh được menu của space.
+          {t("chiQuanTriSpaceOwner")}
         </div>
       </div>
     );

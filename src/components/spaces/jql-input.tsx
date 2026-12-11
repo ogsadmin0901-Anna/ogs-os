@@ -3,6 +3,8 @@
 import { useState, useRef, useEffect, useCallback, useMemo, useLayoutEffect } from "react";
 import { INTAKE_LABEL, WORK_ITEM_INTAKES } from "@/lib/intake";
 import { OptionAvatar } from "@/components/ui/person-option";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // ─── Types ──────────────────────────────────────────────────
 interface JQLField {
@@ -44,6 +46,7 @@ type Suggestion = {
 };
 
 // ─── Grammar tables ─────────────────────────────────────────
+// i18n-ignore — toán tử / tên trường JQL là cú pháp, giữ nguyên ở 2 ngôn ngữ; mô tả dịch qua DESC_KEYS.
 const OPERATORS: Suggestion[] = [
   { value: "=",        label: "=",        desc: "Equals",                   category: "OPERATORS", insertSuffix: ' "' },
   { value: "!=",       label: "!=",       desc: "Not equals",               category: "OPERATORS", insertSuffix: ' "' },
@@ -58,12 +61,14 @@ const OPERATORS: Suggestion[] = [
   { value: "<=",       label: "<=",       desc: "Less or equal",            category: "OPERATORS", insertSuffix: " " },
 ];
 
+// i18n-ignore — mô tả dịch qua DESC_KEYS lúc hiển thị
 const COMBINATORS: Suggestion[] = [
   { value: "AND",      label: "AND",      desc: "Combine with AND",         category: "COMBINATION", insertSuffix: " " },
   { value: "OR",       label: "OR",       desc: "Combine with OR",          category: "COMBINATION", insertSuffix: " " },
   { value: "ORDER BY", label: "ORDER BY", desc: "Sort results",             category: "SORTING",     insertSuffix: " " },
 ];
 
+// i18n-ignore — như OPERATORS
 const SORT_FIELDS: Suggestion[] = [
   { value: "createdDate", label: "createdDate",  desc: "Created date",     category: "SORT FIELDS", insertSuffix: " " },
   { value: "updatedDate", label: "updatedDate",  desc: "Last updated",     category: "SORT FIELDS", insertSuffix: " " },
@@ -75,15 +80,51 @@ const SORT_FIELDS: Suggestion[] = [
   { value: "estimate",    label: "estimate",     desc: "Estimate (hours)", category: "SORT FIELDS", insertSuffix: " " },
 ];
 
+// i18n-ignore — mô tả dịch qua DESC_KEYS lúc hiển thị
 const SORT_DIRS: Suggestion[] = [
   { value: "ASC",  label: "ASC",  desc: "Ascending",  category: "DIRECTION", insertSuffix: " " },
   { value: "DESC", label: "DESC", desc: "Descending", category: "DIRECTION", insertSuffix: " " },
 ];
 
+// i18n-ignore — mô tả dịch qua DESC_KEYS lúc hiển thị
 const IS_VALUES: Suggestion[] = [
   { value: "EMPTY",     label: "EMPTY",     desc: "No value",  category: "EMPTY STATES", insertSuffix: " " },
   { value: "NOT EMPTY", label: "NOT EMPTY", desc: "Has value", category: "EMPTY STATES", insertSuffix: " " },
 ];
+
+/**
+ * Mô tả gợi ý của bảng cú pháp (cột phải danh sách gợi ý) → khoá chữ (OGS-130). Từ khoá JQL (in, AND, ORDER BY, createdDate…) là cú
+ * pháp người dùng gõ nên giữ nguyên ở 2 ngôn ngữ; chỉ dịch phần mô tả.
+ */
+// i18n-ignore — bảng tra khoá, không phải chữ hiển thị
+const DESC_KEYS: Record<string, string> = {
+  Equals: "desc.equals",
+  "Not equals": "desc.notEquals",
+  "In list": "desc.inList",
+  "Not in list": "desc.notInList",
+  "Contains text": "desc.contains",
+  "Does not contain": "desc.notContains",
+  "Is EMPTY / NOT EMPTY": "desc.isEmpty",
+  "Greater than (number)": "desc.greater",
+  "Less than (number)": "desc.less",
+  "Greater or equal": "desc.greaterOrEqual",
+  "Less or equal": "desc.lessOrEqual",
+  "Combine with AND": "desc.and",
+  "Combine with OR": "desc.or",
+  "Sort results": "desc.orderBy",
+  "Created date": "desc.createdDate",
+  "Last updated": "desc.updatedDate",
+  "Due date": "desc.dueDate",
+  Priority: "desc.priority",
+  Status: "desc.status",
+  Title: "desc.title",
+  "Story points": "desc.points",
+  "Estimate (hours)": "desc.estimate",
+  Ascending: "desc.asc",
+  Descending: "desc.desc",
+  "No value": "desc.empty",
+  "Has value": "desc.notEmpty",
+};
 
 const KEYWORDS = new Set([
   "AND", "OR", "NOT", "ORDER", "BY", "ASC", "DESC", "IN", "IS", "EMPTY", "NULL",
@@ -215,7 +256,7 @@ function getCursorContext(text: string, cursorPos: number, fields: JQLField[]): 
 }
 
 // ─── Client-side validation (best-effort) ───────────────────
-function validateJQL(text: string, fields: JQLField[]): string | null {
+function validateJQL(tr: (key: string, values?: Record<string, string>) => string, text: string, fields: JQLField[]): string | null {
   const t = text.trim();
   if (!t) return null;
   // Strip ORDER BY
@@ -226,30 +267,31 @@ function validateJQL(text: string, fields: JQLField[]): string | null {
   if (body) {
     // Simple check: quotes balanced
     const dq = (body.match(/"/g) ?? []).length;
-    if (dq % 2 !== 0) return "Unclosed string literal";
+    if (dq % 2 !== 0) return tr("loiChuoiChuaDong");
     const op = (body.match(/\(/g) ?? []).length;
     const cp = (body.match(/\)/g) ?? []).length;
-    if (op !== cp) return "Unbalanced parentheses";
+    if (op !== cp) return tr("loiNgoacChuaKhop");
     // Each condition must have valid field
     const fieldNames = new Set(fields.map((f) => f.name.toLowerCase()));
     const usedFields = [...body.matchAll(/(?:^|\s|\()(\w+)\s*(?:=|!=|~|!~|>=|<=|>|<|\bin\b|\bis\b|\bnot\s+in\b)/gi)];
     for (const m of usedFields) {
       const f = m[1].toLowerCase();
       if (!fieldNames.has(f) && !KEYWORDS.has(f.toUpperCase())) {
-        return `Unknown field: "${m[1]}"`;
+        return tr("loiTruongKhongCo", { field: m[1] });
       }
     }
   }
 
   if (sortPart) {
     const sortField = sortPart.match(/^(\w+)/)?.[1];
-    if (!sortField) return "Missing sort field after ORDER BY";
+    if (!sortField) return tr("loiThieuTruongSapXep");
   }
   return null;
 }
 
 // ─── Component ──────────────────────────────────────────────
 export function JQLInput({ value, onChange, onApply, fields, valid = true, error = null, disabled = false }: JQLInputProps) {
+  const tr = useTranslations("components.spaces.jqlInput");
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [cursorPos, setCursorPos] = useState(value.length);
@@ -261,7 +303,7 @@ export function JQLInput({ value, onChange, onApply, fields, valid = true, error
   const tokens = useMemo(() => tokenize(value, fieldNameSet), [value, fieldNameSet]);
 
   // Client-side validation
-  const clientError = useMemo(() => validateJQL(value, fields), [value, fields]);
+  const clientError = useMemo(() => validateJQL(tr, value, fields), [tr, value, fields]);
   const effectiveError = error ?? clientError;
   const isValid = valid && !effectiveError;
 
@@ -313,7 +355,7 @@ export function JQLInput({ value, onChange, onApply, fields, valid = true, error
           insertSuffix: suffix,
         }));
         const unset: Suggestion[] = [
-          { value: "EMPTY", label: "EMPTY", desc: "No value", category: "EMPTY STATES", insertSuffix: " " },
+          { value: "EMPTY", label: "EMPTY", desc: "No value", category: "EMPTY STATES", insertSuffix: " " }, // i18n-ignore — dịch qua DESC_KEYS
         ];
         const all = [...items, ...unset];
         return word ? all.filter((i) => i.label.toLowerCase().includes(word) || i.value.toLowerCase().includes(word)) : all;
@@ -488,6 +530,7 @@ export function JQLInput({ value, onChange, onApply, fields, valid = true, error
           disabled={disabled}
           spellCheck={false}
           rows={1}
+          // i18n-ignore — ví dụ cú pháp JQL (từ khoá giữ nguyên ở 2 ngôn ngữ)
           placeholder='status = "TODO" AND type in ("Bug","Story") ORDER BY createdDate DESC'
           className="relative z-[1] block w-full resize-none overflow-hidden bg-transparent pl-8 pr-10 py-2 text-[13px] font-mono leading-5 text-transparent caret-slate-900 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed"
         />
@@ -501,7 +544,7 @@ export function JQLInput({ value, onChange, onApply, fields, valid = true, error
               setShowSuggestions((s) => !s);
               textareaRef.current?.focus();
             }}
-            title="Show suggestions"
+            title={tr("showSuggestions")}
             className={`absolute right-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded text-slate-400 transition-transform hover:bg-slate-100 hover:text-slate-600 ${showSuggestions ? "rotate-180" : ""}`}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 9l6 6 6-6" /></svg>
@@ -548,7 +591,7 @@ export function JQLInput({ value, onChange, onApply, fields, valid = true, error
                       {item.label}
                     </span>
                     {item.desc && (
-                      <span className="shrink-0 text-[11px] text-slate-400">{item.desc}</span>
+                      <span className="shrink-0 text-[11px] text-slate-400">{DESC_KEYS[item.desc] ? tr(DESC_KEYS[item.desc]) : item.desc}</span>
                     )}
                   </button>
                 );
@@ -559,13 +602,11 @@ export function JQLInput({ value, onChange, onApply, fields, valid = true, error
           {/* Hint footer */}
           <div className="sticky bottom-0 flex items-center justify-between border-t border-slate-100 bg-slate-50/80 px-3 py-1.5 text-[10px] text-slate-500">
             <span>
-              <kbd className="rounded border border-slate-300 bg-white px-1 font-mono text-[9px]">↑↓</kbd> navigate
-              {" · "}
-              <kbd className="rounded border border-slate-300 bg-white px-1 font-mono text-[9px]">Tab</kbd> select
-              {" · "}
-              <kbd className="rounded border border-slate-300 bg-white px-1 font-mono text-[9px]">Enter</kbd> run
+              <kbd className="rounded border border-slate-300 bg-white px-1 font-mono text-[9px]">↑↓</kbd> {tr("navigate")}
+              <kbd className="rounded border border-slate-300 bg-white px-1 font-mono text-[9px]">Tab</kbd> {tr("select")}{/* i18n-ignore — tên phím */}
+              <kbd className="rounded border border-slate-300 bg-white px-1 font-mono text-[9px]">Enter</kbd> {tr("run")}
             </span>
-            <span className="italic">{suggestions.length} result{suggestions.length !== 1 ? "s" : ""}</span>
+            <span className="italic">{tr("result", { count: suggestions.length })}</span>
           </div>
         </div>
       )}
@@ -574,62 +615,64 @@ export function JQLInput({ value, onChange, onApply, fields, valid = true, error
 }
 
 // ─── Build fields from space data ───────────────────────────
-export function buildJQLFields(opts: {
+export function buildJQLFields(tr: Translate, opts: {
   workItemTypes: { id: string; name: string; icon: string }[];
   members: { id: string; name: string; avatarUrl?: string | null }[];
   epics: { id: string; title: string }[];
   sprints?: { id: string; name: string }[];
   releases?: { id: string; name: string }[];
+  /** Tên trạng thái Discovery theo ngôn ngữ (common.intake.label.<mã>) — OGS-130. */
+  intakeLabel?: (intake: string) => string;
 }): JQLField[] {
   return [
     {
-      name: "status", label: "Status", type: "enum",
+      name: "status", label: tr("statusB"), type: "enum",
       values: [
-        { value: "TODO", label: "TO DO" },
-        { value: "IN_PROGRESS", label: "IN PROGRESS" },
-        { value: "DONE", label: "DONE" },
+        { value: "TODO", label: tr("toDo") },
+        { value: "IN_PROGRESS", label: tr("iNPROGRESS") },
+        { value: "DONE", label: tr("doneStatus") },
       ],
     },
     {
-      name: "type", label: "Work Type", type: "enum",
+      name: "type", label: tr("workType"), type: "enum",
       values: opts.workItemTypes.map((t) => ({ value: t.name, label: t.name, icon: t.icon })),
     },
     {
-      name: "priority", label: "Priority", type: "enum",
+      name: "priority", label: tr("priorityB"), type: "enum",
       values: [
-        { value: "HIGH", label: "High" },
-        { value: "MEDIUM", label: "Medium" },
-        { value: "LOW", label: "Low" },
+        { value: "HIGH", label: tr("high") },
+        { value: "MEDIUM", label: tr("medium") },
+        { value: "LOW", label: tr("low") },
       ],
     },
-    { name: "assignee", label: "Assignee", type: "user",
+    { name: "assignee", label: tr("assignee"), type: "user",
       values: opts.members.map((m) => ({ value: m.name, label: m.name, avatarUrl: m.avatarUrl })) },
-    { name: "reporter", label: "Reporter", type: "user",
+    { name: "reporter", label: tr("reporter"), type: "user",
       values: opts.members.map((m) => ({ value: m.name, label: m.name, avatarUrl: m.avatarUrl })) },
-    { name: "parent",   label: "Epic / Parent", type: "text",
+    { name: "parent",   label: tr("epicParent"), type: "text",
       values: opts.epics.map((e) => ({ value: e.title, label: e.title })) },
     ...(opts.sprints ? [{
-      name: "sprint", label: "Sprint", type: "text" as const,
+      name: "sprint", label: tr("sprint"), type: "text" as const,
       values: opts.sprints.map((s) => ({ value: s.name, label: s.name })),
     }] : []),
     ...(opts.releases ? [{
-      name: "release", label: "Release", type: "text" as const,
+      name: "release", label: tr("release"), type: "text" as const,
       values: opts.releases.map((r) => ({ value: r.name, label: r.name })),
     }] : []),
-    { name: "summary",     label: "Title",       type: "text" },
-    { name: "description", label: "Description", type: "text" },
-    { name: "environment", label: "Environment", type: "text" },
-    { name: "severity",    label: "Severity",    type: "enum", values: [
-      { value: "CRITICAL", label: "Critical" },
-      { value: "MAJOR",    label: "Major" },
-      { value: "MINOR",    label: "Minor" },
-      { value: "TRIVIAL",  label: "Trivial" },
+    { name: "summary",     label: tr("title"),       type: "text" },
+    { name: "description", label: tr("description"), type: "text" },
+    { name: "environment", label: tr("environment"), type: "text" },
+    { name: "severity",    label: tr("severity"),    type: "enum", values: [
+      { value: "CRITICAL", label: tr("critical") },
+      { value: "MAJOR",    label: tr("major") },
+      { value: "MINOR",    label: tr("minor") },
+      { value: "TRIVIAL",  label: tr("trivial") },
     ] },
-    { name: "points",   label: "Story Points", type: "number" },
-    { name: "estimate", label: "Estimate (h)", type: "number" },
-    { name: "dueDate",  label: "Due date",     type: "date" },
+    { name: "points",   label: tr("storyPoints"), type: "number" },
+    { name: "estimate", label: tr("estimateH"), type: "number" },
+    { name: "dueDate",  label: tr("dueDateB"),     type: "date" },
     // Discovery: sheet mặc định chỉ hiện việc đã quyết định làm; lọc intake để xem đề xuất / Không làm.
-    { name: "intake", label: "Discovery", type: "enum",
-      values: WORK_ITEM_INTAKES.map((intake) => ({ value: intake, label: INTAKE_LABEL[intake] })) },
+    { name: "intake", label: tr("discovery"), type: "enum",
+      values: WORK_ITEM_INTAKES.map((intake) => ({ value: intake, label: opts.intakeLabel?.(intake) ?? INTAKE_LABEL[intake] })) },
   ];
 }

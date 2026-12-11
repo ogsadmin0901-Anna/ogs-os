@@ -22,6 +22,7 @@ import {
 } from "./matrix-model";
 import { PermissionHint } from "./permission-hint";
 import type { RoleColor } from "./role-colors";
+import { useTranslations } from "next-intl";
 
 export interface MatrixRoleColumn {
   key: string;
@@ -70,6 +71,7 @@ const STICKY_COL = "sticky left-0 border-r border-slate-200";
  * hiện dòng khác nhau. Hàng tên vai trò + cột tên quyền dính khi cuộn trong khung bảng.
  */
 export function PermissionMatrix(props: PermissionMatrixProps) {
+  const t = useTranslations("components.permissions.permissionMatrix");
   const { caption, groups, roles, rules, current, legend } = props;
   const [query, setQuery] = useState("");
   const [visibleKeys, setVisibleKeys] = useState<string[]>([]);
@@ -131,15 +133,15 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm quyền… (vd: xoá, kho)"
-            aria-label="Tìm quyền"
+            placeholder={t("timQuyenVdXoaKho")}
+            aria-label={t("timQuyen")}
             className="h-8 w-full rounded-md border border-slate-200 bg-white pl-8 pr-7 text-[13px] [&::-webkit-search-cancel-button]:hidden text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
-              aria-label="Xoá ô tìm"
+              aria-label={t("xoaOTim")}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-500 hover:bg-slate-100"
             >
               <X className="h-3.5 w-3.5" aria-hidden />
@@ -148,19 +150,19 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
         </div>
         {/* 1 cột (ngăn chi tiết role — OGS-127): không cần chọn cột / so sánh. */}
         {roles.length > 1 && (
-          <MultiSelectFilter label="Vai trò" options={roleOptions} selected={visibleKeys} onChange={setVisibleKeys} searchPlaceholder="Tìm vai trò…" />
+          <MultiSelectFilter label={t("vaiTro")} options={roleOptions} selected={visibleKeys} onChange={setVisibleKeys} searchPlaceholder={t("timVaiTro")} />
         )}
         {roles.length > 1 && (
           <button
             type="button"
             aria-pressed={onlyDiff}
             onClick={() => setOnlyDiff((on) => !on)}
-            title="Chỉ hiện quyền mà các vai trò đang hiện (trừ vai trò toàn quyền) được cấp khác nhau"
+            title={t("chiHienQuyenMaCac")}
             className={`inline-flex h-8 items-center rounded-md border px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 ${
               onlyDiff ? "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             }`}
           >
-            Chỉ hiện khác nhau
+            {t("chiHienKhacNhau")}
           </button>
         )}
         <button
@@ -168,7 +170,7 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
           onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(groups.map((group) => group.key)))}
           className="ml-auto inline-flex h-8 items-center rounded-md px-2 text-[12px] font-medium text-slate-600 transition-colors hover:bg-slate-100"
         >
-          {allCollapsed ? "Mở hết nhóm" : "Thu gọn hết nhóm"}
+          {allCollapsed ? t("moHetNhom") : t("thuGonHetNhom")}
         </button>
       </div>
       {legend && <div className="text-[12px] leading-relaxed text-slate-500">{legend}</div>}
@@ -182,7 +184,7 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
                 scope="col"
                 className={`${STICKY_COL} top-0 z-30 min-w-[136px] border-b bg-slate-50 px-3 py-2.5 text-left align-bottom text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:min-w-[280px] sm:px-4`}
               >
-                Quyền
+                {t("quyen")}
               </th>
               {shownRoles.map((role) => (
                 <RoleHeader key={role.key} role={role} dirty={props.dirtyRoles.has(role.key)} />
@@ -212,7 +214,7 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
                         >
                           <span className="flex items-center gap-1.5">
                             <span className="text-[12px] text-slate-700 sm:text-[13px]">{row.label}</span>
-                            {row.hint && <PermissionHint text={row.hint} label={`Mô tả quyền ${row.label}`} />}
+                            {row.hint && <PermissionHint text={row.hint} label={t("moTaQuyen", { label: row.label })} />}
                           </span>
                         </th>
                         {shownRoles.map((role) => (
@@ -226,7 +228,7 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
             {visibleGroups.length === 0 && (
               <tr>
                 <td colSpan={shownRoles.length + 1} className="px-4 py-10 text-center text-[13px] text-slate-500">
-                  {onlyDiff && !normalizedQuery ? "Các vai trò đang hiện có quyền giống hệt nhau." : "Không có quyền nào khớp ô tìm."}
+                  {onlyDiff && !normalizedQuery ? t("cacVaiTroDangHien") : t("khongCoQuyenNaoKhop")}
                 </td>
               </tr>
             )}
@@ -238,6 +240,7 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
 }
 
 function RoleHeader({ role, dirty }: { role: MatrixRoleColumn; dirty: boolean }) {
+  const t = useTranslations("components.permissions.permissionMatrix");
   return (
     <th scope="col" className="sticky top-0 z-20 min-w-[156px] border-b border-slate-200 bg-slate-50 px-2 py-2 text-center align-bottom font-normal">
       <div className="flex flex-col items-center gap-0.5">
@@ -253,7 +256,7 @@ function RoleHeader({ role, dirty }: { role: MatrixRoleColumn; dirty: boolean })
         {dirty && (
           <span className="mt-0.5 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 text-[10px] font-semibold text-amber-800">
             <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden />
-            Chưa lưu
+            {t("chuaLuu")}
           </span>
         )}
         {role.actions && <span className="mt-0.5 flex items-center gap-0.5">{role.actions}</span>}
@@ -271,6 +274,7 @@ interface GroupHeaderRowProps extends PermissionMatrixProps {
 }
 
 function GroupHeaderRow({ group, groupIcons, roles, rules, current, effective, readOnly, busy, onChange, open, canCollapse, onToggle }: GroupHeaderRowProps) {
+  const t = useTranslations("components.permissions.permissionMatrix");
   const Icon = groupIcons?.[group.key];
   return (
     <tr>
@@ -291,13 +295,13 @@ function GroupHeaderRow({ group, groupIcons, roles, rules, current, effective, r
       {roles.map((role) => {
         const tally = groupTally(effective.get(role.key) as ReadonlySet<string>, group, rules.alwaysOn);
         const canToggle = !role.locked && !readOnly && tally.editable;
-        const action = tally.full ? "Tắt hết" : "Bật hết";
+        const action = tally.full ? t("tatHet") : t("batHet");
         return (
           <td key={role.key} className="border-b border-slate-200 bg-slate-100 px-1.5 py-1 text-center">
             <span className="inline-flex items-center gap-1.5">
               <span
                 className={`text-[12px] font-semibold tabular-nums ${tally.granted === 0 ? "text-slate-500" : "text-slate-700"}`}
-                aria-label={`${role.name}: ${tally.granted} trên ${tally.total} quyền ${group.label}`}
+                aria-label={t("trenQuyen", { name: role.name, granted: tally.granted, total: tally.total, label: group.label })}
               >
                 {tally.granted}/{tally.total}
               </span>
@@ -306,7 +310,7 @@ function GroupHeaderRow({ group, groupIcons, roles, rules, current, effective, r
                   type="button"
                   disabled={busy}
                   onClick={() => onChange(role.key, setGroup(current(role.key), group, !tally.full, rules.alwaysOn))}
-                  aria-label={`${action} quyền ${group.label} cho ${role.name}`}
+                  aria-label={t("quyenCho", { action, label: group.label, name: role.name })}
                   className="rounded px-1 py-0.5 text-[11px] font-medium text-blue-700 transition-colors hover:bg-blue-50 disabled:opacity-40"
                 >
                   {action}
@@ -327,6 +331,7 @@ interface MatrixCellProps extends PermissionMatrixProps {
 }
 
 function MatrixCell({ role, row, effective, rules, current, saved, readOnly, busy, onChange }: MatrixCellProps) {
+  const t = useTranslations("components.permissions.permissionMatrix");
   const own = current(role.key);
   const ownSet = new Set(own);
   const changed = !role.locked && cellChanged(ownSet, new Set(saved(role.key)), row);
@@ -336,7 +341,7 @@ function MatrixCell({ role, row, effective, rules, current, saved, readOnly, bus
 
   if (row.kind === "pair") {
     const level = pairLevel(effective, row);
-    title = role.locked ? `${role.name} luôn có mọi quyền` : undefined;
+    title = role.locked ? t("luonCoMoiQuyen", { name: role.name }) : undefined;
     content = (
       <LevelPicker
         label={label}
@@ -353,13 +358,13 @@ function MatrixCell({ role, row, effective, rules, current, saved, readOnly, bus
     const impliedFrom = fixed || stored ? [] : rules.impliedBy(row.key).filter((key) => effective.has(key));
     const state: CheckState = fixed ? "fixed" : stored ? "on" : impliedFrom.length > 0 ? "implied" : "off";
     title = excluded
-      ? `${role.name} không tự có quyền này — gán thêm role mang quyền này cho người cần`
+      ? t("khongTuCoQuyenNay", { name: role.name })
       : role.locked
-      ? `${role.name} luôn có mọi quyền`
+      ? t("luonCoMoiQuyen", { name: role.name })
       : fixed
-        ? "Luôn bật với mọi vai trò"
+        ? t("luonBatVoiMoiVai")
         : impliedFrom.length > 0
-          ? `Tự có vì vai trò được cấp ${impliedFrom.map((key) => `“${rules.labelOf(key)}”`).join(" / ")}`
+          ? t("tuCoViVaiTro", { value: impliedFrom.map((key) => `“${rules.labelOf(key)}”`).join(" / ") })
           : undefined;
     content = (
       <CheckCell
@@ -378,7 +383,7 @@ function MatrixCell({ role, row, effective, rules, current, saved, readOnly, bus
     >
       {changed && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden />}
       {content}
-      {changed && <span className="sr-only">(chưa lưu)</span>}
+      {changed && <span className="sr-only">{t("chuaLuuB")}</span>}
     </td>
   );
 }

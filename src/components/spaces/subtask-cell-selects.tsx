@@ -2,6 +2,7 @@
 
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
 import { WORK_ITEM_STATUS_BADGE } from "@/lib/constants";
+import { isWorkStatus } from "@/lib/work-item-status";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { withAgentGroup } from "@/lib/people-options";
@@ -20,15 +21,14 @@ interface Person {
 }
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 focus-visible:ring-offset-1";
-const UNASSIGNED_LABEL = "Unassigned";
 /** Menu rộng hơn ô bảng (avatar 24px / badge) để đọc được tên đầy đủ. */
 const PIC_MENU_MIN_WIDTH = 220;
 const STATUS_MENU_MIN_WIDTH = 160;
 
-const SUBTASK_STATUSES = (t: Translate) => ([
-  { value: "TODO", label: "TODO", dot: "bg-slate-400" },
-  { value: "IN_PROGRESS", label: t("iNPROGRESS"), dot: "bg-blue-500" },
-  { value: "DONE", label: "DONE", dot: "bg-green-500" },
+const SUBTASK_STATUSES = (tWorkStatus: Translate) => ([
+  { value: "TODO", label: tWorkStatus("TODO"), dot: "bg-slate-400" },
+  { value: "IN_PROGRESS", label: tWorkStatus("IN_PROGRESS"), dot: "bg-blue-500" },
+  { value: "DONE", label: tWorkStatus("DONE"), dot: "bg-green-500" },
 ] as const);
 
 function PersonAvatar({ name, avatarUrl, size }: { name: string; avatarUrl?: string | null; size: "sm" | "md" }) {
@@ -56,6 +56,7 @@ interface SubtaskAssigneeSelectProps {
 }
 
 export function SubtaskAssigneeSelect({ assignee, members, onChange, disabled }: SubtaskAssigneeSelectProps) {
+  const t = useTranslations("components.spaces.subtaskCellSelects");
   // Không sửa được → không có gì để chọn: avatar PIC thành nút mở hồ sơ (giữ nguyên hình tròn trong ô bảng).
   if (disabled && assignee) {
     return (
@@ -67,10 +68,11 @@ export function SubtaskAssigneeSelect({ assignee, members, onChange, disabled }:
     );
   }
   const value = assignee?.id ?? "";
+  const unassignedLabel = t("chuaGiao");
   // PIC hiện tại không còn trong danh sách thành viên (vd đã rời space) → vẫn hiện + đánh dấu trong menu.
   const people = assignee && !members.some((m) => m.id === assignee.id) ? [assignee, ...members] : members;
   const options: CustomSelectOption[] = [
-    { value: "", label: UNASSIGNED_LABEL, leading: <EmptyAvatar size="sm" /> },
+    { value: "", label: unassignedLabel, leading: <EmptyAvatar size="sm" /> },
     ...withAgentGroup(people, (m) => ({ value: m.id, label: m.name, leading: <PersonAvatar name={m.name} avatarUrl={m.avatarUrl} size="sm" /> })),
   ];
   return (
@@ -79,11 +81,11 @@ export function SubtaskAssigneeSelect({ assignee, members, onChange, disabled }:
       onChange={(next) => { if (next !== value) onChange(next); }}
       options={options}
       disabled={disabled}
-      aria-label={`PIC: ${assignee?.name ?? UNASSIGNED_LABEL}`}
+      aria-label={`PIC: ${assignee?.name ?? unassignedLabel}`}
       menuMinWidth={PIC_MENU_MIN_WIDTH}
       triggerClassName={`flex rounded-full transition-shadow hover:ring-2 hover:ring-blue-300 ${FOCUS_RING}`}
       triggerContent={
-        <span title={assignee?.name ?? UNASSIGNED_LABEL}>
+        <span title={assignee?.name ?? unassignedLabel}>
           {assignee ? <PersonAvatar name={assignee.name} avatarUrl={assignee.avatarUrl} size="md" /> : <EmptyAvatar size="md" />}
         </span>
       }
@@ -100,8 +102,9 @@ interface SubtaskStatusSelectProps {
 
 export function SubtaskStatusSelect({ status, onChange, disabled }: SubtaskStatusSelectProps) {
   const t = useTranslations("components.spaces.subtaskCellSelects");
-  const label = status.replace(/_/g, " ");
-  const options: CustomSelectOption[] = SUBTASK_STATUSES(t).map((s) => ({
+  const tWorkStatus = useTranslations("common.workStatus");
+  const label = isWorkStatus(status) ? tWorkStatus(status) : status.replace(/_/g, " ");
+  const options: CustomSelectOption[] = SUBTASK_STATUSES(tWorkStatus).map((s) => ({
     value: s.value,
     label: s.label,
     leading: <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${s.dot}`} />,

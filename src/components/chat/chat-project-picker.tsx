@@ -11,6 +11,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { filterProjectGroups, type ProjectPickerGroup } from "@/lib/projects/project-picker-model";
 import { projectChatHref, type ChannelProjectRef } from "@/lib/projects/project-chat-model";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Đầu kênh nhóm bên Chat (EXC-1561): "Dự án: <tên>" hoặc "Chưa gắn dự án". Người quản lý được kênh (người tạo kênh, người quản lý
 // Chat, ADMIN — getChannel.canManageProject) bấm vào → hộp chọn dự án: chỉ dự án mình sửa được mà chưa có nhóm (lọc ở máy chủ),
@@ -28,6 +29,7 @@ export function ChatProjectPicker({
   project: ChannelProjectRef | null;
   canManage: boolean;
 }) {
+  const t = useTranslations("components.chat.chatProjectPicker");
   const router = useRouter();
   const [project, setProject] = useState(initialProject);
   const [open, setOpen] = useState(false);
@@ -35,13 +37,13 @@ export function ChatProjectPicker({
   const label = project ? (
     <>
       <FolderKanban className="size-3.5 shrink-0" aria-hidden />
-      <span className="shrink-0">Dự án:</span>
+      <span className="shrink-0">{t("duAn")}</span>
       <span className="truncate font-medium text-slate-700">{project.name}</span>
     </>
   ) : (
     <>
       <FolderKanban className="size-3.5 shrink-0" aria-hidden />
-      <span className="truncate">Chưa gắn dự án</span>
+      <span className="truncate">{t("chuaGanDuAn")}</span>
     </>
   );
 
@@ -50,7 +52,7 @@ export function ChatProjectPicker({
       <Link
         href={projectChatHref(project.spaceId, project.id)}
         data-chat-project={project.id}
-        title={`Mở dự án ${project.name}`}
+        title={t("moDuAn", { name: project.name })}
         className={cn(CHIP, "text-slate-500 hover:bg-slate-100 hover:text-slate-800")}
       >
         {label}
@@ -68,7 +70,7 @@ export function ChatProjectPicker({
         type="button"
         data-chat-project={project?.id ?? ""}
         onClick={() => setOpen(true)}
-        title={project ? "Đổi hoặc bỏ dự án của nhóm" : "Chọn dự án cho nhóm"}
+        title={project ? t("doiHoacBoDuAn") : t("chonDuAnChoNhom")}
         className={cn(
           CHIP,
           "border border-dashed border-slate-300 text-slate-500 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
@@ -81,9 +83,9 @@ export function ChatProjectPicker({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Dự án của nhóm</DialogTitle>
+            <DialogTitle>{t("duAnCuaNhom")}</DialogTitle>
             <DialogDescription>
-              Chỉ hiện dự án bạn sửa được và chưa có nhóm chat. Mỗi dự án có tối đa 1 nhóm. Đổi hay bỏ dự án không xoá nhóm và tin nhắn.
+              {t("chiHienDuAnBan")}
             </DialogDescription>
           </DialogHeader>
           {open && (
@@ -93,7 +95,7 @@ export function ChatProjectPicker({
               onSaved={(next) => {
                 setProject(next);
                 setOpen(false);
-                toast.success(next ? `Đã gắn nhóm với dự án ${next.name}` : "Đã bỏ gắn dự án");
+                toast.success(next ? t("daGanNhomVoiDu", { name: next.name }) : t("daBoGanDuAn"));
                 router.refresh();
               }}
             />
@@ -115,6 +117,7 @@ function ProjectChoice({
   current: ChannelProjectRef | null;
   onSaved: (project: ChannelProjectRef | null) => void;
 }) {
+  const t = useTranslations("components.chat.chatProjectPicker");
   const searchId = useId();
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
   const [query, setQuery] = useState("");
@@ -125,11 +128,11 @@ function ProjectChoice({
     let alive = true;
     listChannelProjectOptions(channelId)
       .then((groups) => alive && setLoad({ status: "ready", groups }))
-      .catch((err: unknown) => alive && setLoad({ status: "error", message: actionErrorMessage(err, "Không tải được danh sách dự án — thử lại") }));
+      .catch((err: unknown) => alive && setLoad({ status: "error", message: actionErrorMessage(err, t("khongTaiDuocDanhSach")) }));
     return () => {
       alive = false;
     };
-  }, [channelId]);
+  }, [channelId, t]);
 
   const groups = useMemo(() => (load.status === "ready" ? load.groups : []), [load]);
   const shown = useMemo(() => filterProjectGroups(groups, query), [groups, query]);
@@ -141,7 +144,7 @@ function ProjectChoice({
     try {
       onSaved(await setChannelProject({ channelId, projectId }));
     } catch (err) {
-      setError(actionErrorMessage(err, "Không lưu được — thử lại"));
+      setError(actionErrorMessage(err, t("khongLuuDuocThuLai")));
     } finally {
       setSaving(null);
     }
@@ -152,7 +155,7 @@ function ProjectChoice({
       {current && (
         <div className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[13px]">
           <span className="min-w-0 truncate text-slate-600">
-            Đang gắn:{" "}
+            {t("dangGan")}
             <Link href={projectChatHref(current.spaceId, current.id)} className="font-semibold text-slate-900 hover:underline">
               {current.name}
             </Link>
@@ -164,13 +167,13 @@ function ProjectChoice({
             className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           >
             {saving === "none" ? <LoaderCircle size={13} className="animate-spin" aria-hidden /> : <Unlink size={13} aria-hidden />}
-            Bỏ gắn dự án
+            {t("boGanDuAn")}
           </button>
         </div>
       )}
       <div className="relative">
         <label htmlFor={searchId} className="sr-only">
-          Tìm dự án
+          {t("timDuAn")}
         </label>
         <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
         <input
@@ -178,7 +181,7 @@ function ProjectChoice({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Tìm theo tên dự án hoặc space…"
+          placeholder={t("timTheoTenDuAn")}
           autoComplete="off"
           className="h-9 w-full min-w-0 rounded-md border border-slate-200 bg-white pl-8 pr-2.5 text-[13px] text-slate-800 outline-none placeholder:text-slate-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
         />
@@ -186,19 +189,19 @@ function ProjectChoice({
       <div className="max-h-64 overflow-y-auto rounded-md border border-slate-200">
         {load.status === "loading" ? (
           <p className="flex items-center gap-1.5 px-3 py-3 text-[13px] text-slate-500">
-            <LoaderCircle size={14} className="animate-spin" aria-hidden /> Đang tải danh sách dự án…
+            <LoaderCircle size={14} className="animate-spin" aria-hidden /> {t("dangTaiDanhSachDu")}
           </p>
         ) : load.status === "error" ? (
           <p role="alert" className="px-3 py-3 text-[13px] text-red-700">
             {load.message}
           </p>
         ) : groups.length === 0 ? (
-          <p className="px-3 py-3 text-[13px] text-slate-500">Không có dự án nào để chọn.</p>
+          <p className="px-3 py-3 text-[13px] text-slate-500">{t("khongCoDuAnNao")}</p>
         ) : shown.length === 0 ? (
-          <p className="px-3 py-3 text-[13px] text-slate-500">Không có dự án nào khớp “{query.trim()}”.</p>
+          <p className="px-3 py-3 text-[13px] text-slate-500">{t("khongCoDuAnNaoB", { query: query.trim() })}</p>
         ) : (
           shown.map((g) => (
-            <div key={g.spaceId} role="group" aria-label={`Space ${g.spaceName}`}>
+            <div key={g.spaceId} role="group" aria-label={t("space", { spaceName: g.spaceName })}>
               <div className="sticky top-0 z-10 border-b border-slate-100 bg-slate-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 {g.spaceName}
               </div>

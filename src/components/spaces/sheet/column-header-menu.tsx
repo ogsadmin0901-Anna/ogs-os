@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useDropdownPosition } from "@/hooks/use-dropdown-position";
+import { useTranslations } from "next-intl";
 
 export interface ColumnHeaderMenuProps {
   /** Nút "⋮" đã mở menu — để định vị + bỏ qua khi bấm ra ngoài. */
@@ -32,6 +33,7 @@ export function ColumnHeaderMenu(props: ColumnHeaderMenuProps) {
 }
 
 function MenuBody({ anchorRef, columnLabel, isFrozenHere, isLocked, onFreeze, onHide, onAddColumn, onRemove, onClose }: ColumnHeaderMenuProps) {
+  const t = useTranslations("components.spaces.sheet.columnHeaderMenu");
   const menuRef = useRef<HTMLDivElement>(null);
   const { style } = useDropdownPosition(true, anchorRef, menuRef, { flipX: true });
   const onCloseRef = useRef(onClose);
@@ -69,25 +71,25 @@ function MenuBody({ anchorRef, columnLabel, isFrozenHere, isLocked, onFreeze, on
   }
 
   return (
-    <div ref={menuRef} role="menu" aria-label={`${columnLabel} column options`} onKeyDown={handleKeyDown}
+    <div ref={menuRef} role="menu" aria-label={t("columnOptions", { columnLabel })} onKeyDown={handleKeyDown}
       style={{ ...style, width: MENU_WIDTH }}
       className="flex flex-col overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-[0_12px_40px_-8px_rgba(15,23,42,0.22)]">
       <MenuItem onSelect={onFreeze} icon={<path d="M12 2v8M5 5l2.5 2.5M19 5l-2.5 2.5M4 12h16M7 12v5a3 3 0 003 3h4a3 3 0 003-3v-5" />}>
-        {isFrozenHere ? "Unfreeze columns" : "Freeze columns up to here"}
+        {isFrozenHere ? t("unfreezeColumns") : t("freezeColumnsUpToHere")}
       </MenuItem>
       {!isLocked && (
         <MenuItem onSelect={onHide} icon={<><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19" /><line x1="1" y1="1" x2="23" y2="23" /></>}>
-          Hide column
+          {t("hideColumn")}
         </MenuItem>
       )}
       <div role="separator" className="my-1 border-t border-slate-100" />
-      <MenuItem onSelect={onAddColumn} icon={<path d="M15 3H9v18h6M3 12h18" />}>Add column to the left</MenuItem>
-      <MenuItem onSelect={onAddColumn} icon={<path d="M9 3h6v18H9M3 12h18" />}>Add column to the right</MenuItem>
+      <MenuItem onSelect={onAddColumn} icon={<path d="M15 3H9v18h6M3 12h18" />}>{t("addColumnToTheLeft")}</MenuItem>
+      <MenuItem onSelect={onAddColumn} icon={<path d="M9 3h6v18H9M3 12h18" />}>{t("addColumnToTheRight")}</MenuItem>
       {!isLocked && (
         <>
           <div role="separator" className="my-1 border-t border-slate-100" />
           <MenuItem danger onSelect={onRemove} icon={<path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" />}>
-            Remove column
+            {t("removeColumn")}
           </MenuItem>
         </>
       )}

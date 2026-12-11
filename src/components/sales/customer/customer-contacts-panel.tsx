@@ -14,8 +14,8 @@ import { BTN_PRIMARY, BTN_SECONDARY, GoalModal, MODAL_INPUT, ModalField } from "
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { BTN_OUTLINE, CARD, FOCUS_RING } from "@/components/sales/customer/customer-ui";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { actionErrorMessage } from "@/lib/action-error";
-import { CONTACT_CHANNELS, CONTACT_CHANNEL_LABELS, CONTACT_ROLES, contactChannelLabel, contactFieldErrors, contactRoleLabel, type ContactChannel, type ContactRole } from "@/lib/crm/customer-info-model";
+import { actionErrorMessage, actionErrorSource, localizeActionText } from "@/lib/action-error";
+import { CONTACT_CHANNELS, CONTACT_ROLES, contactChannelLabel, contactFieldErrors, contactRoleLabel, type ContactChannel, type ContactRole } from "@/lib/crm/customer-info-model";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 
@@ -57,6 +57,8 @@ const TH = "px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wid
 const TD = "px-3 py-2 align-top text-[13px] text-slate-700";
 
 export function CustomerContactsPanel({ customerId, initial, canEdit }: { customerId: string; initial: CustomerContactItem[]; canEdit: boolean }) {
+  const tlContactChannel = useTranslations("common.contactChannel");
+  const tlContactRole = useTranslations("common.contactRole");
   const t = useTranslations("components.sales.customer.customerContactsPanel");
   const router = useRouter();
   const titleId = useId();
@@ -130,14 +132,14 @@ export function CustomerContactsPanel({ customerId, initial, canEdit }: { custom
                   </td>
                   <td className={TD}>{c.title || DASH}</td>
                   <td className={TD}>{c.company || DASH}</td>
-                  <td className={TD}>{contactRoleLabel(c.role) || DASH}</td>
+                  <td className={TD}>{(c.role && contactRoleLabel(c.role) ? tlContactRole(c.role) : "") || DASH}</td>
                   <td className={`${TD} break-all`}>
                     {c.email ? <a href={`mailto:${c.email}`} className="text-blue-700 hover:underline">{c.email}</a> : DASH}
                   </td>
                   <td className={`${TD} whitespace-nowrap`}>
                     {c.phone ? <a href={`tel:${c.phone}`} className="text-blue-700 hover:underline">{c.phone}</a> : DASH}
                   </td>
-                  <td className={TD}>{contactChannelLabel(c.channel) || DASH}</td>
+                  <td className={TD}>{(c.channel && contactChannelLabel(c.channel) ? tlContactChannel(c.channel) : "") || DASH}</td>
                   {canEdit && (
                     <td className={`${TD} whitespace-nowrap text-right`}>
                       <button type="button" onClick={() => setEditing(c)} className={`rounded px-1.5 py-0.5 text-[12px] font-medium text-blue-700 hover:bg-blue-50 ${FOCUS_RING}`}
@@ -227,9 +229,10 @@ function ContactDialog({ customerId, contact, hasPrimary, onClose, onSaved }: {
       toast.success(contact ? t("daLuuDauMoi") : t("daThemDauMoi"));
       onSaved(list);
     } catch (err) {
+      const source = actionErrorSource(err);
       const msg = actionErrorMessage(err, t("khongLuuDuocDauMoi"));
-      if (msg.startsWith("Email")) setErrors({ email: msg });
-      else if (msg.startsWith("SĐT")) setErrors({ phone: msg });
+      if (source.startsWith("Email")) setErrors({ email: msg });
+      else if (source.startsWith("SĐT")) setErrors({ phone: msg });
       else toast.error(msg);
     } finally {
       setSaving(false);
@@ -237,7 +240,7 @@ function ContactDialog({ customerId, contact, hasPrimary, onClose, onSaved }: {
   }
 
   const err = (k: "fullName" | "email" | "phone") =>
-    errors[k] ? <p id={id(`${k}-error`)} role="alert" className="text-[12px] text-red-600">{errors[k]}</p> : null;
+    errors[k] ? <p id={id(`${k}-error`)} role="alert" className="text-[12px] text-red-600">{localizeActionText(errors[k])}</p> : null;
   const aria = (k: "fullName" | "email" | "phone") =>
     errors[k] ? { "aria-invalid": true as const, "aria-describedby": id(`${k}-error`) } : {};
 

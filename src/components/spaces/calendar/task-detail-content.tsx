@@ -50,7 +50,7 @@ export interface TaskScheduleHandlers {
 function Context({ detail }: { detail: CalendarTaskDetail }) {
   const locale = useAppLocale();
   const t = useTranslations("components.spaces.calendar.taskDetailContent");
-  const typeLabel = detail.ref.kind === "subtask" ? "Subtask" : (detail.type?.name ?? t("congViec"));
+  const typeLabel = detail.ref.kind === "subtask" ? t("viecCon") : (detail.type?.name ?? t("congViec"));
   return (
     <div className="space-y-0.5 text-[12px] text-slate-500">
       <p className="flex flex-wrap items-center gap-x-1.5">

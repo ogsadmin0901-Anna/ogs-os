@@ -36,7 +36,14 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "Google Meet",
   "Google",
   "GitHub",
+  "Apple",
+  // Tên thẻ trong file Excel nhập khách / deal (dữ liệu nguồn, OGS-130)
+  "Customer & Deal Reference",
+  // Nguồn dữ liệu CRM cũ (OGS-130): file "Sale Funnel" xuất từ Jira — tên riêng của file nhập deal
+  "Jira",
+  "Sale Funnel",
   "Excel",
+  "PowerPoint",
   "Markdown",
   "Cloudflare",
   "Android",
@@ -73,6 +80,9 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "Demo",
   "Livestream",
   "Booking",
+  "Emoji",
+  // Loại không gian (SpaceType) — tên chế độ trên màn tạo không gian (OGS-130)
+  "Scrum",
   // Giá trị danh mục chuẩn 10.3 / thuật ngữ thương mại điện tử giữ nguyên
   "Seller",
   "Brand",
@@ -123,6 +133,8 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   // Ký hiệu kiểu trường chữ (Aa) / viết tắt tiếng Việt
   "Aa",
   "vd",
+  // "tr" = triệu trên trục biểu đồ tiền gọn (1,5tr) — viết tắt tiếng Việt (OGS-130)
+  "tr",
 ];
 
 /** Từ ASCII có thể là âm tiết tiếng Việt không dấu. Âm đầu + vần (vần đã bỏ dấu, ư→u, ơ→o, â/ă→a, ê→e, ô→o). */
@@ -168,9 +180,19 @@ export function stripIcu(text: string): string {
   );
 }
 
+/**
+ * Từ tiếng Anh thường gặp nhưng trùng một âm tiết tiếng Việt viết không dấu ("No sprint", "to", "To do" lọt qua OGS-130 lượt 3).
+ * Chỉ bắt khi cả câu VI không có chữ có dấu nào — câu có dấu thì "to" / "no" / "do" là tiếng Việt (to, no, do).
+ * Không thêm từ hay đứng một mình trong câu VI không dấu (cao, mai, xong, theo, ten@…).
+ */
+export const EN_FALSE_FRIENDS: ReadonlySet<string> = new Set([
+  "no", "to", "the", "do", "in", "on", "by", "me", "my", "up", "at", "be", "he", "it", "so", "go", "set", "get",
+]);
+
 /** Các từ tiếng Anh còn trong 1 câu của bản VI (đã bỏ cụm giữ nguyên, mã, viết tắt). */
 export function englishWordsInVi(text: string): string[] {
   const s = stripIcu(text).replace(KEEP_RE, "$1 ");
+  const asciiOnly = !VI_CHARS.test(s);
   const out: string[] = [];
   for (const token of s.split(/[^\p{L}\p{N}'’-]+/u)) {
     for (const word of token.split(/[-'’]/)) {
@@ -178,7 +200,7 @@ export function englishWordsInVi(text: string): string[] {
       if (VI_CHARS.test(word) || /[^A-Za-z]/.test(word)) continue; // có dấu / số / ký tự khác → không phải từ tiếng Anh
       if (/^[A-Z]{2,}s?$/.test(word)) continue; // mã / viết tắt: PIC, CUS, KPI, URLs
       if (/^[A-Z][a-z]?[A-Z]/.test(word)) continue; // dạng mã hỗn hợp: PDFs, iOS
-      if (isVietnameseAsciiSyllable(word)) continue;
+      if (isVietnameseAsciiSyllable(word) && !(asciiOnly && EN_FALSE_FRIENDS.has(word.toLowerCase()))) continue;
       out.push(word);
     }
   }

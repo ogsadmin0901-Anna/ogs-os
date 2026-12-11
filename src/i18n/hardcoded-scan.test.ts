@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { langOf, looksLikeCode, scanSource } from "./hardcoded-scan";
-import { I18N_SCOPE_DIRS, I18N_SCOPE_FILES } from "./i18n-scope";
+import { I18N_DEFERRED, I18N_SCAN_ROOTS, I18N_SCOPE_EXTRA_FILES } from "./i18n-scope";
 
 // OGS-73: các màn đã dịch không còn chữ hiển thị viết cứng (tiếng Việt / tiếng Anh) — mọi chữ đi qua t("…") của next-intl.
 // Chữ dữ liệu / mã / thương hiệu được bỏ qua bằng luật trong hardcoded-scan.ts hoặc chú thích `i18n-ignore`.
@@ -20,20 +20,36 @@ function listSources(dir: string): string[] {
   return out;
 }
 
-test("phạm vi quét: mọi thư mục / file khai báo đều tồn tại", () => {
-  for (const p of [...I18N_SCOPE_DIRS, ...I18N_SCOPE_FILES]) assert.ok(existsSync(join(ROOT, p)), `không thấy ${p}`);
+const rel = (abs: string) => abs.slice(ROOT.length + 1);
+const isDeferred = (file: string) => I18N_DEFERRED.some((p) => file === p || file.startsWith(`${p}/`));
+const scanFile = (abs: string) => scanSource(abs, readFileSync(abs, "utf8"));
+
+test("phạm vi quét: mọi gốc / file / mục hoãn khai báo đều tồn tại, không trùng", () => {
+  for (const p of [...I18N_SCAN_ROOTS, ...I18N_SCOPE_EXTRA_FILES, ...I18N_DEFERRED]) assert.ok(existsSync(join(ROOT, p)), `không thấy ${p}`);
+  assert.equal(new Set(I18N_DEFERRED).size, I18N_DEFERRED.length, "mục hoãn bị trùng");
+  for (const p of I18N_DEFERRED) assert.ok(I18N_SCAN_ROOTS.some((root) => p.startsWith(`${root}/`)), `${p} nằm ngoài gốc quét`);
 });
 
-test("các màn đã dịch không còn chữ hiển thị viết cứng", () => {
-  const files = [...I18N_SCOPE_DIRS.flatMap((d) => listSources(join(ROOT, d))), ...I18N_SCOPE_FILES.map((f) => join(ROOT, f))];
-  assert.ok(files.length > 100);
+test("toàn bộ giao diện (trừ mục hoãn đợt 3) không còn chữ hiển thị viết cứng", () => {
+  const files = [
+    ...I18N_SCAN_ROOTS.flatMap((d) => listSources(join(ROOT, d))).filter((abs) => !isDeferred(rel(abs))),
+    ...I18N_SCOPE_EXTRA_FILES.map((f) => join(ROOT, f)),
+  ];
+  assert.ok(files.length > 600, `chỉ quét ${files.length} file`);
   const findings: string[] = [];
   for (const file of files) {
-    for (const f of scanSource(file, readFileSync(file, "utf8"))) {
-      findings.push(`${file.slice(ROOT.length + 1)}:${f.line} [${f.kind}] ${f.text.slice(0, 80)}`);
-    }
+    for (const f of scanFile(file)) findings.push(`${rel(file)}:${f.line} [${f.kind}] ${f.text.slice(0, 80)}`);
   }
   assert.deepEqual(findings.slice(0, 30), [], `${findings.length} chỗ còn viết cứng — dùng t("…") hoặc ghi chú i18n-ignore nếu là dữ liệu`);
+});
+
+test("mục hoãn đợt 3 còn chữ cần dịch — đã sạch thì xoá khỏi I18N_DEFERRED để được quét", () => {
+  const clean = I18N_DEFERRED.filter((p) => {
+    const abs = join(ROOT, p);
+    const files = statSync(abs).isDirectory() ? listSources(abs) : [abs];
+    return files.every((file) => scanFile(file).length === 0);
+  });
+  assert.deepEqual(clean, []);
 });
 
 test("scanSource bắt chữ JSX / thuộc tính / chuỗi hiển thị, bỏ qua dữ liệu và mã", () => {
@@ -96,4 +112,47 @@ test("langOf / looksLikeCode", () => {
   assert.ok(looksLikeCode("bg-red-50 text-red-700"));
   assert.ok(looksLikeCode("[&_button]:h-8 [&_button]:px-2"));
   assert.ok(!looksLikeCode("Đã xong"));
+});
+
+test("component (.tsx): chữ tiếng Anh ở vế ?? / ||, return, hằng nhãn, mảng nhãn cũng bị bắt (OGS-130)", () => {
+  const src = [
+    `const UNASSIGNED_LABEL = "Unassigned";`,
+    `const MONTHS = ["Jan", "Feb", "Mar"];`,
+    `function group(item) {`,
+    `  switch (item.kind) {`,
+    `    case "epic": return item.parent?.title ?? "No Epic";`,
+    `    case "sprint": return item.sprint?.name || "No Sprint";`,
+    `  }`,
+    `  return "Unknown";`,
+    `}`,
+    `function check(text) {`,
+    "  if (!text) return `Unknown field: \"${text}\"`;",
+    `  return null;`,
+    `}`,
+    `const pick = (x) => x ? "Today" : "Yesterday";`,
+    // Mã / khoá / giá trị dữ liệu: không bắt.
+    `const sort = params.get("sort") ?? "updatedAt";`,
+    `const mode = params.get("mode") || "all";`,
+    `const TZ = "Asia/Ho_Chi_Minh";`,
+    `const LEVELS = ["HIGH", "MEDIUM", "LOW"];`,
+    `function keyOf(x) { return x ? "in_progress" : "todo"; }`,
+    `const DEFAULT_KEY = "Story"; // i18n-ignore — tên loại lưu DB`,
+  ].join("\n");
+  const found = scanSource("a.tsx", src).map((f) => f.text);
+  assert.deepEqual(found.sort(), ["Feb", "Jan", "Mar", "No Epic", "No Sprint", "Today", "Unassigned", "Unknown", "Unknown field: \"{}\"", "Yesterday"].sort());
+  // File .ts (model, lib): không áp luật này (giá trị dữ liệu / câu cho server).
+  assert.deepEqual(scanSource("a.ts", src).map((f) => f.text), []);
+});
+
+test("component (.tsx): giá trị mặc định của prop và nhãn trong mảng lựa chọn viết tại chỗ cũng bị bắt (OGS-130 review)", () => {
+  const src = [
+    `function Picker({ unassignedLabel = "Unassigned", size = "md", mode = "all" }) { return null; }`,
+    `function Dialog(confirmLabel = "Confirm") { return null; }`,
+    `const items = [{ v: "HIGH", icon: "↑", l: "High" }, { v: "LOW", icon: "↓", l: "Low" }];`,
+    // Mã trong object / mặc định dạng mã: không bắt.
+    `const cfg = { sort: "updatedAt", tz: "Asia/Ho_Chi_Minh" };`,
+    `const rows = [{ key: "todo", color: "text-red-500" }];`,
+  ].join("\n");
+  assert.deepEqual(scanSource("a.tsx", src).map((f) => f.text).sort(), ["Confirm", "High", "Low", "Unassigned"].sort());
+  assert.deepEqual(scanSource("a.ts", src).map((f) => f.text), []);
 });

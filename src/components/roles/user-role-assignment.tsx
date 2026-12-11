@@ -9,6 +9,7 @@ import { FALLBACK_ROLE_COLOR, type RoleColor } from "@/components/permissions/ro
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { actionErrorMessage } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
 
 export interface AssignableRole {
   id: string;
@@ -43,6 +44,7 @@ const NONE = "__none__";
  * assignUserRoles (đặt lại cả danh sách). Tìm theo tên, lọc theo role. Luật chống leo thang khớp actions/roles.ts.
  */
 export function UserRoleAssignment({ roles, users, colors, canManage, currentUserId, isAdmin }: UserRoleAssignmentProps) {
+  const t = useTranslations("components.roles.userRoleAssignment");
   const [userRoles, setUserRoles] = useState<ReadonlyMap<string, ReadonlySet<string>>>(() => new Map(users.map((u) => [u.id, new Set(u.roleIds)])));
   const [prevUsers, setPrevUsers] = useState(users);
   const [query, setQuery] = useState("");
@@ -68,7 +70,7 @@ export function UserRoleAssignment({ roles, users, colors, canManage, currentUse
       await assignUserRoles(user.id, [...next]);
     } catch (err) {
       setUserRoles((prev) => new Map(prev).set(user.id, cur));
-      toast.error(actionErrorMessage(err, "Gán role thất bại"));
+      toast.error(actionErrorMessage(err, t("ganRoleThatBai")));
     }
   }
 
@@ -80,24 +82,24 @@ export function UserRoleAssignment({ roles, users, colors, canManage, currentUse
     return !q || normalizeSearch(`${u.name} ${u.username}`).includes(q);
   });
   const chips = [
-    { key: ALL, label: "Tất cả", count: users.length, color: null as RoleColor | null },
+    { key: ALL, label: t("tatCa"), count: users.length, color: null as RoleColor | null },
     ...roles.map((r) => ({
       key: r.id,
       label: r.name,
       count: users.filter((u) => assigned(u.id).has(r.id)).length,
       color: colors.get(r.id) ?? FALLBACK_ROLE_COLOR,
     })),
-    { key: NONE, label: "Chưa có role", count: users.filter((u) => assigned(u.id).size === 0).length, color: null },
+    { key: NONE, label: t("chuaCoRole"), count: users.filter((u) => assigned(u.id).size === 0).length, color: null },
   ];
 
   return (
     <section aria-labelledby="assign-roles-heading" className="rounded-lg border border-slate-200 bg-white">
       <div className="border-b border-slate-100 px-4 py-3">
         <h2 id="assign-roles-heading" className="text-[13px] font-semibold text-slate-800">
-          Gán role cho user
+          {t("ganRoleChoUser")}
         </h2>
         <p className="mt-0.5 text-[12px] text-slate-500">
-          Mỗi user có thể giữ nhiều role — quyền là hợp của các role. Bấm vào role để gán / gỡ (lưu ngay).
+          {t("moiUserCoTheGiu")}
         </p>
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-60">
@@ -106,12 +108,12 @@ export function UserRoleAssignment({ roles, users, colors, canManage, currentUse
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm user…"
-              aria-label="Tìm user"
+              placeholder={t("timUser")}
+              aria-label={t("timUserB")}
               className="h-8 w-full rounded-md border border-slate-200 bg-white pl-8 pr-2 text-[13px] text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
             />
           </div>
-          <div role="group" aria-label="Lọc theo role" className="-mx-1 flex max-w-full gap-1.5 overflow-x-auto px-1 py-0.5">
+          <div role="group" aria-label={t("locTheoRole")} className="-mx-1 flex max-w-full gap-1.5 overflow-x-auto px-1 py-0.5">
             {chips.map((chip) => {
               const active = roleFilter === chip.key;
               return (
@@ -152,13 +154,13 @@ export function UserRoleAssignment({ roles, users, colors, canManage, currentUse
                         <span className="truncate hover:underline">{u.name}</span>
                       </UserCardTrigger>
                       {u.id === currentUserId && (
-                        <span className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-1.5 text-[10px] font-semibold text-slate-600">Bạn</span>
+                        <span className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-1.5 text-[10px] font-semibold text-slate-600">{t("ban")}</span>
                       )}
                     </p>
                     <p className="truncate text-[12px] text-slate-500">@{u.username}</p>
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Role của ${u.name}`}>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("roleCua", { name: u.name })}>
                   {roles.map((r) => {
                     const on = set.has(r.id);
                     const locked = rowLocked || (r.isAdmin && !isAdmin);
@@ -170,7 +172,7 @@ export function UserRoleAssignment({ roles, users, colors, canManage, currentUse
                         aria-pressed={on}
                         disabled={locked}
                         onClick={() => toggleUserRole(u, r.id)}
-                        title={locked ? (canManage ? "Chỉ Admin đổi được role này / role của tài khoản này" : "Cần quyền quản lý role") : on ? `Gỡ role ${r.name}` : `Gán role ${r.name}`}
+                        title={locked ? (canManage ? t("chiAdminDoiDuocRole") : t("canQuyenQuanLyRole")) : on ? t("goRole", { name: r.name }) : t("ganRole", { name: r.name })}
                         className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 ${
                           on ? color.solid : "border-dashed border-slate-300 bg-white text-slate-500"
                         } ${locked ? "cursor-not-allowed opacity-60" : on ? "hover:opacity-90" : "hover:border-slate-400 hover:bg-slate-50 hover:text-slate-700"}`}
@@ -185,7 +187,7 @@ export function UserRoleAssignment({ roles, users, colors, canManage, currentUse
             </li>
           );
         })}
-        {shown.length === 0 && <li className="px-4 py-8 text-center text-[13px] text-slate-500">Không có user nào khớp bộ lọc.</li>}
+        {shown.length === 0 && <li className="px-4 py-8 text-center text-[13px] text-slate-500">{t("khongCoUserNaoKhop")}</li>}
       </ul>
     </section>
   );

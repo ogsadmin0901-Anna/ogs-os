@@ -28,7 +28,18 @@ interface SearchResult {
 
 interface SavedQuery { id: string; name: string; query: string; shared: boolean }
 
+// i18n-ignore — cú pháp JQL (tên trường, toán tử, ví dụ truy vấn) giữ nguyên ở 2 ngôn ngữ; phần giải thích lấy từ bộ chữ (OGS-130).
+const JQL_PLACEHOLDER = 'status = "DONE" AND assignee = me AND priority >= HIGH';
+// i18n-ignore — như trên
+const JQL_HELP = {
+  fields: "status, priority, assignee, reporter, type, points, estimate, title, intake",
+  operators: "= != > < >= <= ~ IN",
+  examples: ["status = DONE AND priority >= HIGH", "title ~ login AND type = Bug", "points IN 3,5,8"],
+  intake: "intake = PROPOSED · intake IN (NEXT, LATER)",
+};
+
 export function JqlSearch({ spaceId, spaceKey }: { spaceId: string; spaceKey: string }) {
+  const t = useTranslations("components.spaces.jqlSearch");
   const tlIntakeHint = useTranslations("common.intake.hint");
   const tlIntakeLozenge = useTranslations("common.intake.lozenge");
   const [query, setQuery] = useState("");
@@ -49,7 +60,7 @@ export function JqlSearch({ spaceId, spaceKey }: { spaceId: string; spaceKey: st
     try {
       const r = await runJqlSearch(jql, spaceId);
       setResults(r as unknown as SearchResult[]);
-    } catch (err) { toast.error(actionErrorMessage(err, "Failed")); }
+    } catch (err) { toast.error(actionErrorMessage(err, t("failed"))); }
     finally { setRunning(false); }
   }
 
@@ -57,11 +68,11 @@ export function JqlSearch({ spaceId, spaceKey }: { spaceId: string; spaceKey: st
     if (!saveName.trim() || !query.trim()) return;
     try {
       await createSavedQuery({ name: saveName.trim(), query, spaceId, shared: false });
-      toast.success("Saved");
+      toast.success(t("saved"));
       setSaveName(""); setShowSave(false);
       const qs = await getSavedQueries(spaceId);
       setSaved(qs as SavedQuery[]);
-    } catch { toast.error("Failed"); }
+    } catch { toast.error(t("failed")); }
   }
 
   async function handleDelete(id: string) {
@@ -79,30 +90,30 @@ export function JqlSearch({ spaceId, spaceKey }: { spaceId: string; spaceKey: st
           </svg>
           <input value={query} onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") handleRun(); }}
-            placeholder='status = "DONE" AND assignee = me AND priority >= HIGH'
+            placeholder={JQL_PLACEHOLDER}
             className="w-full rounded-md border border-slate-200 py-2 pl-8 pr-3 text-[12px] font-mono focus:outline-none focus:ring-1 focus:ring-blue-400" />
         </div>
         <button onClick={() => handleRun()} disabled={running} className="rounded-md bg-blue-600 px-4 py-2 text-[12px] font-semibold text-white disabled:opacity-50">
-          {running ? "..." : "Search"}
+          {running ? "..." : t("search")}
         </button>
         <button onClick={() => setShowSave(!showSave)} className="rounded-md border border-slate-200 px-3 py-2 text-[12px] text-slate-600 hover:bg-slate-50">
-          Save
+          {t("save")}
         </button>
       </div>
 
       {showSave && (
         <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/30 p-3">
-          <input value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="Filter name"
+          <input value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder={t("filterName")}
             className="flex-1 rounded-md border border-slate-200 px-3 py-1.5 text-[13px]" />
-          <button onClick={handleSave} className="rounded-md bg-blue-600 px-3 py-1.5 text-[12px] font-semibold text-white">Save</button>
-          <button onClick={() => setShowSave(false)} className="text-[12px] text-slate-500">Cancel</button>
+          <button onClick={handleSave} className="rounded-md bg-blue-600 px-3 py-1.5 text-[12px] font-semibold text-white">{t("save")}</button>
+          <button onClick={() => setShowSave(false)} className="text-[12px] text-slate-500">{t("cancel")}</button>
         </div>
       )}
 
       {/* Saved queries */}
       {saved.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-medium text-slate-400 uppercase">Saved:</span>
+          <span className="text-[11px] font-medium text-slate-400 uppercase">{t("savedB")}</span>
           {saved.map((s) => (
             <div key={s.id} className="flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-0.5">
               <button onClick={() => { setQuery(s.query); handleRun(s.query); }}
@@ -117,11 +128,11 @@ export function JqlSearch({ spaceId, spaceKey }: { spaceId: string; spaceKey: st
       {results !== null && (
         <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
           {results.length === 0 ? (
-            <p className="px-4 py-6 text-center text-[13px] text-slate-400">No items match this query</p>
+            <p className="px-4 py-6 text-center text-[13px] text-slate-400">{t("noItemsMatchThisQuery")}</p>
           ) : (
             <div className="divide-y divide-slate-100">
               <div className="flex items-center justify-between px-4 py-2 bg-slate-50/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
-                <span>{results.length} results</span>
+                <span>{t("results", { count: results.length })}</span>
                 <span>JQL: <code className="font-mono text-slate-600">{query}</code></span>
               </div>
               {results.map((r) => (
@@ -159,16 +170,14 @@ export function JqlSearch({ spaceId, spaceKey }: { spaceId: string; spaceKey: st
 
       {/* Help */}
       <details className="text-[11px] text-slate-500">
-        <summary className="cursor-pointer hover:text-slate-700">JQL syntax help</summary>
+        <summary className="cursor-pointer hover:text-slate-700">{t("jQLSyntaxHelp")}</summary>
         <div className="mt-2 space-y-1 font-mono">
-          <div>• Fields: status, priority, assignee, reporter, type, points, estimate, title, intake</div>
-          <div>• Operators: = != &gt; &lt; &gt;= &lt;= ~ IN</div>
-          <div>• Join with: AND (case-insensitive)</div>
-          <div>• Examples:</div>
-          <div className="pl-4">status = DONE AND priority &gt;= HIGH</div>
-          <div className="pl-4">title ~ login AND type = Bug</div>
-          <div className="pl-4">points IN 3,5,8</div>
-          <div className="pl-4">intake = PROPOSED · intake IN (NEXT, LATER) (mặc định chỉ hiện việc đã vào Backlog)</div>
+          <div>• {t("help.fields")}: {JQL_HELP.fields}</div>
+          <div>• {t("help.operators")}: {JQL_HELP.operators}</div>
+          <div>• {t("help.join")}</div>
+          <div>• {t("help.examples")}</div>
+          {JQL_HELP.examples.map((ex) => <div key={ex} className="pl-4">{ex}</div>)}
+          <div className="pl-4">{JQL_HELP.intake} {t("help.intakeNote")}</div>
         </div>
       </details>
     </div>

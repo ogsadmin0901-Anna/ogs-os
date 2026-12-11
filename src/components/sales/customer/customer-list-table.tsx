@@ -62,6 +62,7 @@ import {
   type TouchFilter,
 } from "@/lib/crm/customer-list-filter";
 import { useTranslations } from "next-intl";
+import { LIB_FORMAT_NS } from "@/components/i18n/lib-format";
 import { useAppLocale } from "@/components/i18n/use-format";
 
 // Danh sách khách hàng "khách là trung tâm": chỉ số từng khách (deal mở + doanh thu dự kiến, việc tới hạn, tương tác gần
@@ -215,6 +216,8 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
   const tlDealFilter = useTranslations("common.dealFilter");
   const tlTouchFilter = useTranslations("common.touchFilter");
   const tlProfileStatus = useTranslations("common.profileStatusName");
+  const tlCustomerColumn = useTranslations("common.customerColumn");
+  const tlLibFormat = useTranslations(LIB_FORMAT_NS);
   const locale = useAppLocale();
   const tr = useTranslations("components.sales.customer.customerListTable");
   // View sẵn, bộ lọc, sắp xếp, kiểu xem: trên URL (OGS-63 — Back / copy link giữ đúng danh sách; trước đây PIC / Nguồn lead chỉ giữ
@@ -271,7 +274,11 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
   // Cột Stage chỉ khi người xem dùng được Stage khách hàng (trang đã nạp danh sách stage — EXC-2191).
   const stages = sheet?.lookups.stages;
   const showStage = !!stages && stages.length > 0;
-  const columns = useMemo(() => availableCustomerColumns({ showSales, customFields, showStage }), [showSales, customFields, showStage]);
+  // Tên cột dựng sẵn theo ngôn ngữ giao diện (cột tuỳ chỉnh giữ tên người đặt).
+  const columns = useMemo(
+    () => availableCustomerColumns({ showSales, customFields, showStage }).map((col) => (col.group === "info" && tlCustomerColumn.has(col.key) ? { ...col, label: tlCustomerColumn(col.key) } : col)),
+    [showSales, customFields, showStage, tlCustomerColumn],
+  );
   const groupName = useMemo(() => new Map((leadOptions?.customerGroups ?? []).map((g) => [g.id, g.name])), [leadOptions]);
   const stageName = useMemo(() => new Map((stages ?? []).map((st) => [st.id, st.name])), [stages]);
   const storageKey = customerColumnsStorageKey(spaceId, meId);
@@ -356,7 +363,10 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
     onVisibleChange?.(shownRows.map((c) => c.id));
   }, [shownRows, onVisibleChange]);
 
-  const sheetColumns = useMemo(() => buildSheetColumns(shownColumns, customFields), [shownColumns, customFields]);
+  const sheetColumns = useMemo(
+    () => buildSheetColumns(shownColumns, customFields).map((c) => (c.key === "leadSource" ? { ...c, label: tlCustomerColumn("source") } : c)),
+    [shownColumns, customFields, tlCustomerColumn],
+  );
   const tagChoices = useMemo(() => {
     const seen = new Map<string, string>();
     for (const c of customers) for (const t of splitTags(c.tags)) if (!seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t);
@@ -427,7 +437,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
   const hasLeadFilters = !!leadOptions && leadOptions.sources.length > 0;
   const statusOptions = leadOptions?.profileStatuses ?? [];
   const industryOptions = leadOptions?.industries ?? [];
-  const th = "px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500";
+  const th = "px-3 py-2.5 text-[12px] font-semibold text-slate-500";
 
   // 6 ô lọc (OGS-113): máy tính nằm 1 hàng; điện thoại gom vào nút "Bộ lọc (n)" → ngăn lọc.
   const filterPanelId = useId();
@@ -603,7 +613,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
                   if (fieldId) {
                     const field = fieldById.get(fieldId);
                     const raw = fieldValues[c.id]?.[fieldId];
-                    const text = field ? formatCustomFieldCell(field.type, raw, memberName) : "";
+                    const text = field ? formatCustomFieldCell(field.type, raw, memberName, tlLibFormat("yes")) : "";
                     if (!text) return DASH;
                     if (field?.type === "URL") {
                       const href = /^https?:\/\//i.test(text) ? text : `https://${text}`;

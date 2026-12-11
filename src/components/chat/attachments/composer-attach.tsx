@@ -5,13 +5,15 @@ import { CloudUpload, Paperclip } from "lucide-react";
 import { CHAT_KIND_MAX_BYTES, CHAT_MAX_ATTACHMENTS } from "@/lib/chat-attachments";
 import { cn } from "@/lib/utils";
 import { namePastedFile } from "./upload-io";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Ba lối đưa tệp vào ô soạn tin: nút 📎, kéo thả vào vùng chat, dán (Ctrl/⌘+V) ảnh từ clipboard.
 
 const mb = (bytes: number) => Math.round(bytes / (1024 * 1024));
-export const CHAT_LIMITS_HINT = `Ảnh ≤ ${mb(CHAT_KIND_MAX_BYTES.IMAGE)}MB · Video ≤ ${mb(CHAT_KIND_MAX_BYTES.VIDEO)}MB · Tệp ≤ ${mb(
+export const CHAT_LIMITS_HINT = (t: Translate) => (t("anhMBVideoMBTep", { value: mb(CHAT_KIND_MAX_BYTES.IMAGE), value2: mb(CHAT_KIND_MAX_BYTES.VIDEO), value3: mb(
   CHAT_KIND_MAX_BYTES.FILE,
-)}MB · tối đa ${CHAT_MAX_ATTACHMENTS} tệp`;
+), CHAT_MAX_ATTACHMENTS }));
 
 /** Kiểu nút icon trong ô soạn tin (📎, emoji) — dùng chung để hai nút đồng bộ. */
 export const COMPOSER_ICON_BUTTON =
@@ -19,6 +21,7 @@ export const COMPOSER_ICON_BUTTON =
 
 /** Nút 📎 + input file ẩn (chọn nhiều). */
 export function AttachButton({ onFiles, disabled, className }: { onFiles: (files: File[]) => void; disabled?: boolean; className?: string }) {
+  const t = useTranslations("components.chat.attachments.composerAttach");
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <>
@@ -26,8 +29,8 @@ export function AttachButton({ onFiles, disabled, className }: { onFiles: (files
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={disabled}
-        aria-label="Đính kèm tệp"
-        title={`Đính kèm ảnh, video, tệp (${CHAT_LIMITS_HINT})`}
+        aria-label={t("dinhKemTep")}
+        title={t("dinhKemAnhVideoTep", { CHAT_LIMITS_HINT: CHAT_LIMITS_HINT(t) })}
         className={cn(COMPOSER_ICON_BUTTON, className)}
       >
         <Paperclip className="size-4" />
@@ -61,13 +64,15 @@ export function FileDropZone({
   onFiles,
   children,
   className,
-  label = "Thả tệp vào đây để gửi",
+  label: labelProp,
 }: {
   onFiles: (files: File[]) => void;
   children: ReactNode;
   className?: string;
   label?: string;
 }) {
+  const t = useTranslations("components.chat.attachments.composerAttach");
+  const label = labelProp ?? t("thaTepVaoDayDe");
   const [depth, setDepth] = useState(0);
   const active = depth > 0;
   return (
@@ -101,7 +106,7 @@ export function FileDropZone({
             <CloudUpload className="size-6" />
           </span>
           <p className="text-[14px] font-semibold text-blue-700">{label}</p>
-          <p className="px-4 text-[11px] text-blue-600/80">{CHAT_LIMITS_HINT}</p>
+          <p className="px-4 text-[11px] text-blue-600/80">{CHAT_LIMITS_HINT(t)}</p>
         </div>
       )}
     </div>

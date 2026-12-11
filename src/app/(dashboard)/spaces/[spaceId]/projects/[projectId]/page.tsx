@@ -1,4 +1,5 @@
 import dynamic from "next/dynamic";
+import { localizeServerError } from "@/i18n/server-errors.server";
 import { notFound } from "next/navigation";
 import { getProjectMemoryTree } from "@/actions/corp-memory";
 import { getEpics } from "@/actions/epics";
@@ -108,7 +109,7 @@ export default async function SpaceProjectPage({
   } catch (err) {
     // Dự án Riêng tư mà người xem không có tên (EXC-1788) → câu báo, không lộ tên / số liệu.
     if (err instanceof ActionError && err.message === PROJECT_PRIVATE_MESSAGE) {
-      return <ProjectsNotice title={t("banChuaXemDuocDu")} message={PROJECT_PRIVATE_MESSAGE} />;
+      return <ProjectsNotice title={t("banChuaXemDuocDu")} message={await localizeServerError(PROJECT_PRIVATE_MESSAGE)} />;
     }
     // Không tìm thấy / không thuộc space / không xem được → 404.
     if (err instanceof ActionError) notFound();

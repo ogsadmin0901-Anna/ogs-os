@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { createProjectFile, deleteProjectFile, listProjectFiles, renameProjectFile } from "@/actions/project-files";
-import { actionErrorMessage } from "@/lib/action-error";
+import { actionErrorMessage, actionErrorSource } from "@/lib/action-error";
 import {
   FILE_LINK_INVALID,
   PROJECT_FILE_NAME_MAX,
@@ -441,8 +441,9 @@ function AddFileForm({ projectId, onCancel, onSaved }: { projectId: string; onCa
     try {
       onSaved(await createProjectFile({ projectId, name, url }));
     } catch (err) {
+      const source = actionErrorSource(err);
       const message = actionErrorMessage(err, t("khongLuuDuocFileThu"));
-      setErrors(message === FILE_LINK_INVALID ? { url: message } : fileNameError(name) === message ? { name: message } : { form: message });
+      setErrors(source === FILE_LINK_INVALID ? { url: message } : source && fileNameError(name) === source ? { name: message } : { form: message });
     } finally {
       setSaving(false);
     }

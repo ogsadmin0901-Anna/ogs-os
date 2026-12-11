@@ -14,7 +14,7 @@ import { useTranslations } from "next-intl";
 // Trống → chưa chọn repo: Agent Dev hỏi PO chọn trước khi làm (repo dùng chung, không mặc định theo space). Lưu ngay khi thêm / bỏ (updateWorkItemRepos: quyền sửa việc như các ô khác);
 // không sửa được → panel bọc <fieldset disabled> nên nút tự khoá.
 
-const WORK_ITEM_REPO_LABEL = "Repo";
+const WORK_ITEM_REPO_LABEL = "Repo"; // i18n-ignore — thuật ngữ kỹ thuật, giữ nguyên ở cả 2 bản (như "Pipeline")
 
 const ADD_TRIGGER_CLASS =
   "inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 disabled:pointer-events-none disabled:opacity-60";

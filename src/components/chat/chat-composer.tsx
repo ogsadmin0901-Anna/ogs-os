@@ -12,6 +12,7 @@ import { AttachButton, COMPOSER_ICON_BUTTON, filesFromPaste } from "@/components
 import type { ChatUploads, PendingUpload } from "@/components/chat/attachments/use-chat-uploads";
 import { EmojiPicker } from "@/components/chat/emoji-picker";
 import { mentionQuery, searchMentionUsers } from "@/components/chat/chat-mentions";
+import { useTranslations } from "next-intl";
 
 // Ô soạn tin (kênh / thread): chữ + @nhắc tên (kênh) + emoji (chèn tại con trỏ) + tệp đính kèm (📎, dán ảnh; kéo thả do FileDropZone bao ngoài).
 // Gửi được khi có chữ HOẶC tệp, và không còn tệp nào đang tải.
@@ -40,6 +41,7 @@ interface ChatComposerProps {
 const AUTO_HEIGHT = { fieldSizing: "content" } as CSSProperties;
 
 export function ChatComposer({ uploads, placeholder, currentUserId, onSend, mentionUsers, mentionAll = false, variant = "main", large = false }: ChatComposerProps) {
+  const t = useTranslations("components.chat.chatComposer");
   const [value, setValue] = useState("");
   const [sending, setSending] = useState(false);
   const [showMentions, setShowMentions] = useState(false);
@@ -139,7 +141,7 @@ export function ChatComposer({ uploads, placeholder, currentUserId, onSend, ment
     if (query !== null) setMentionSearch(query);
   }
 
-  const sendTitle = uploads.uploading ? "Chờ tải tệp xong" : "Gửi";
+  const sendTitle = uploads.uploading ? t("choTaiTepXong") : t("gui");
   return (
     <div className={cn("shrink-0 border-t border-slate-200 bg-white", isMain ? "p-2.5 sm:p-3" : "p-3")}>
       <div className="relative">
@@ -155,8 +157,8 @@ export function ChatComposer({ uploads, placeholder, currentUserId, onSend, ment
                     <Users className="size-3" aria-hidden />
                   </span>
                   <span className="min-w-0">
-                    <span className="font-semibold">@all</span>
-                    <span className="ml-1 text-[11px] text-slate-500">Nhắc tất cả thành viên kênh</span>
+                    <span className="font-semibold">{t("all")}</span>
+                    <span className="ml-1 text-[11px] text-slate-500">{t("nhacTatCaThanhVien")}</span>
                   </span>
                 </button>
               )}
@@ -192,10 +194,10 @@ export function ChatComposer({ uploads, placeholder, currentUserId, onSend, ment
             ref={emojiButtonRef}
             type="button"
             onClick={() => setEmojiOpen((open) => !open)}
-            aria-label="Chèn emoji"
+            aria-label={t("chenEmoji")}
             aria-haspopup="dialog"
             aria-expanded={emojiOpen}
-            title="Chèn emoji"
+            title={t("chenEmoji")}
             className={cn(COMPOSER_ICON_BUTTON, "-my-1", emojiOpen && "bg-slate-200/70 text-slate-700")}
           >
             <Smile className="size-4" />
@@ -225,7 +227,7 @@ export function ChatComposer({ uploads, placeholder, currentUserId, onSend, ment
             size="icon-xs"
             onClick={() => void submit()}
             disabled={!canSend}
-            aria-label="Gửi tin nhắn"
+            aria-label={t("guiTinNhan")}
             title={sendTitle}
             className={`shrink-0 transition-colors ${
               canSend ? "bg-blue-600 text-white hover:bg-blue-700" : "bg-slate-200 text-slate-400"
@@ -236,10 +238,9 @@ export function ChatComposer({ uploads, placeholder, currentUserId, onSend, ment
         </div>
         {isMain && (
           <p className="mt-1 hidden text-[10px] text-slate-400 sm:block">
-            <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-px text-[10px]">Enter</kbd> gửi ·{" "}
-            <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-px text-[10px]">Shift+Enter</kbd> xuống dòng ·{" "}
-            <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-px text-[10px]">@</kbd> nhắc tên · kéo thả /
-            dán ảnh để đính kèm
+            <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-px text-[10px]">{t("enter")}</kbd> {t("guiB")}
+            <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-px text-[10px]">{t("shiftEnter")}</kbd> {t("xuongDong")}
+            <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-px text-[10px]">@</kbd> {t("nhacTenKeoThaDan")}
           </p>
         )}
       </div>

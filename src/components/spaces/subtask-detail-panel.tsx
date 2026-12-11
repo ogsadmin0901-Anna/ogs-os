@@ -120,7 +120,7 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
   // Auto-save helper
   async function autoSave(patch: Record<string, unknown>, revert?: () => void) {
     try { await updateSubtask(subtask.id, patch); router.refresh(); }
-    catch (err) { revert?.(); toast.error(actionErrorMessage(err, "Failed")); }
+    catch (err) { revert?.(); toast.error(actionErrorMessage(err, t("failed"))); }
   }
   const onStatusChange    = (v: string) => { setStatus(v);    autoSave({ status: v }); };
   const onPriorityChange  = (v: string) => { setPriority(v);  autoSave({ priority: v }); };
@@ -142,7 +142,7 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
       setSavedDescription(description);
       setEditingDescription(false);
       toast.success(t("descriptionSaved")); router.refresh();
-    } catch (err) { toast.error(actionErrorMessage(err, "Failed")); }
+    } catch (err) { toast.error(actionErrorMessage(err, t("failed"))); }
     finally { setSaving(false); }
   }
   function cancelDescription() { setDescription(savedDescription); setEditingDescription(false); }

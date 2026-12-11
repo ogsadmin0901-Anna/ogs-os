@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 /**
  * Cumulative Flow Diagram — stacked area showing count of items in each status over time.
@@ -7,10 +8,11 @@ export function CumulativeFlow({ data, statuses }: {
   data: { date: Date | string; counts: Record<string, number> }[];
   statuses: { key: string; label: string; color: string }[];
 }) {
+  const t = useTranslations("components.charts.cumulativeFlow");
   if (data.length < 2) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-4 text-center text-[12px] text-slate-400">
-        Not enough data (need ≥2 days)
+        {t("notEnoughDataNeedDays")}
       </div>
     );
   }
@@ -47,7 +49,7 @@ export function CumulativeFlow({ data, statuses }: {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-[13px] font-bold text-slate-800">Cumulative Flow Diagram</h3>
+        <h3 className="text-[13px] font-bold text-slate-800">{t("cumulativeFlowDiagram")}</h3>
         <div className="flex items-center gap-3 text-[11px] flex-wrap">
           {statuses.map((s) => (
             <div key={s.key} className="flex items-center gap-1">

@@ -15,6 +15,9 @@ import { formatYmd } from "@/components/sales/customer/customer-format";
 import { formatDealMoney } from "@/components/crm/deals/deal-format";
 import { actionErrorMessage } from "@/lib/action-error";
 import { handoverOverwrites } from "@/lib/crm/deal-model";
+
+// Tên trường handoverOverwrites trả (tiếng Việt, lib có test) → khoá chữ common.crmLabels.handoverField (OGS-130).
+const HANDOVER_FIELD_KEY: Record<string, string> = { "NMV target": "nmvTarget", "Ngân sách đã duyệt": "approvedBudget", "Kỳ đo": "measurePeriod" }; // i18n-ignore — khoá tra
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
 
@@ -30,6 +33,7 @@ const SEARCH_DEBOUNCE_MS = 250;
 export function DealHandoverDialog({ dealId, dealTitle, onClose, onDone }: { dealId: string; dealTitle: string; onClose: () => void; onDone: () => void }) {
   const locale = useAppLocale();
   const tr = useTranslations("components.crm.deals.dealHandoverDialog");
+  const tlCrm = useTranslations("common.crmLabels");
   const uid = useId();
   const [options, setOptions] = useState<HandoverOptions | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -175,7 +179,7 @@ export function DealHandoverDialog({ dealId, dealTitle, onClose, onDone }: { dea
               </div>
               {overwrites.length > 0 && (
                 <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
-                  {tr("duAnDaCoSe", { name: picked?.name ?? "", value: overwrites.join(", ") })}
+                  {tr("duAnDaCoSe", { name: picked?.name ?? "", value: overwrites.map((f) => tlCrm(`handoverField.${HANDOVER_FIELD_KEY[f] ?? "other"}`)).join(", ") })}
                 </p>
               )}
             </div>

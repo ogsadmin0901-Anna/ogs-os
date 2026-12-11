@@ -5,7 +5,7 @@ import { customFieldColumnKey, customFieldIdOfColumn, formatCustomFieldCell, typ
 import { normalizePhone, parseDateCell } from "@/lib/crm/customer-excel";
 import type { CustomerCan } from "@/lib/crm/customer-permissions";
 import { parseSheetNumber } from "@/lib/sheet/sheet-number";
-import { groupSelectOptions, sortNamesVi, uniqueIds, type GroupRef } from "@/lib/crm/customer-group-model";
+import { NO_GROUP_LABEL, groupSelectOptions, sortNamesVi, uniqueIds, type GroupRef } from "@/lib/crm/customer-group-model";
 import { isCustomerLinkField, normalizeCustomerLink } from "@/lib/crm/customer-links";
 
 /** text = ô chữ · select = chọn 1 · multi = chọn nhiều · readonly = chỉ xem (cột tính ra / sửa ở trang khách). */
@@ -202,11 +202,11 @@ export function splitTags(raw: string | null | undefined): string[] {
 }
 
 /** Chữ hiện trên ô (cũng là chữ khi Ctrl+C / kéo điền). `current` = khách của dòng (tên PIC đã rời space). */
-export function displayValue(col: SheetColumn, value: string | null, lookups: SheetLookups, current?: SheetCustomer): string {
+export function displayValue(col: SheetColumn, value: string | null, lookups: SheetLookups, current?: SheetCustomer, labels: SheetLabels = SHEET_LABELS_VI): string {
   if (!value) return "";
   if (col.field) {
     if (col.field.type === "USER") return lookups.members.find((m) => m.id === value)?.name ?? value;
-    return formatCustomFieldCell(col.field.type, value);
+    return formatCustomFieldCell(col.field.type, value, undefined, labels.yes);
   }
   switch (col.key) {
     case "owner":
@@ -250,7 +250,21 @@ export interface SheetOption {
   label: string;
 }
 
-const EMPTY_LABEL: Record<string, string> = { owner: "Chưa gán", leadSource: "Chưa gán" };
+/** Chữ cố định trong ô chọn / ô hiển thị — giao diện truyền bản theo ngôn ngữ (OGS-130); mặc định tiếng Việt. */
+export interface SheetLabels {
+  /** Lựa chọn để trống. */
+  empty: string;
+  /** Lựa chọn trống của PIC / Nguồn lead. */
+  unassigned: string;
+  /** Lựa chọn trống của Nhóm khách. */
+  noGroup: string;
+  yes: string;
+  no: string;
+}
+
+export const SHEET_LABELS_VI: SheetLabels = { empty: "Trống", unassigned: "Chưa gán", noGroup: NO_GROUP_LABEL, yes: "Có", no: "Không" };
+
+const UNASSIGNED_KEYS = new Set(["owner", "leadSource"]);
 
 function fieldOptions(field: SheetField): string[] {
   if (!field.options) return [];
@@ -266,12 +280,12 @@ function fieldOptions(field: SheetField): string[] {
  * Lựa chọn trong ô chọn / chọn nhiều (lựa chọn đầu = để trống với ô chọn 1). Nguồn lead ngừng dùng chỉ hiện
  * khi đang là giá trị của ô (như panel khách).
  */
-export function cellOptions(col: SheetColumn, lookups: SheetLookups, current: string | null): SheetOption[] {
-  const empty = { value: "", label: EMPTY_LABEL[col.key] ?? "Trống" };
+export function cellOptions(col: SheetColumn, lookups: SheetLookups, current: string | null, labels: SheetLabels = SHEET_LABELS_VI): SheetOption[] {
+  const empty = { value: "", label: UNASSIGNED_KEYS.has(col.key) ? labels.unassigned : labels.empty };
   if (col.field) {
     switch (col.field.type) {
       case "CHECKBOX":
-        return [empty, { value: "true", label: "Có" }, { value: "false", label: "Không" }];
+        return [empty, { value: "true", label: labels.yes }, { value: "false", label: labels.no }];
       case "USER":
         return [empty, ...lookups.members.map((m) => ({ value: m.id, label: m.name }))];
       case "MULTI_SELECT":
@@ -286,7 +300,7 @@ export function cellOptions(col: SheetColumn, lookups: SheetLookups, current: st
     case "leadSource":
       return [empty, ...lookups.sources.filter((s) => s.active || s.id === current).map((s) => ({ value: s.id, label: s.name }))];
     case "customerGroup":
-      return groupSelectOptions(lookups.groups ?? [], current);
+      return groupSelectOptions(lookups.groups ?? [], current).map((o) => (o.value === "" ? { ...o, label: labels.noGroup } : o));
     case "stage":
       // Không có lựa chọn trống: khách luôn ở 1 stage (chưa xếp = stage đầu).
       return (lookups.stages ?? []).map((st) => ({ value: st.id, label: st.name }));

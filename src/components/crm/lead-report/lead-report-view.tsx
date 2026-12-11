@@ -80,13 +80,14 @@ export function LeadReportView({
   options: LeadOptions;
   members: ReportPerson[];
 }) {
+  const tReportFormat = useTranslations("components.sales.reports.reportFormat");
   const t = useTranslations("components.crm.leadReport.view");
   const tPhase = useTranslations("common.leadPhase");
   const { navigate, spaceName } = useReportsNav();
   const [showLost, setShowLost] = useState(true);
   const [segment, setSegment] = useState<Segment | null>(null);
   const range = { from: report.from, to: report.to };
-  const title = (bucket: string) => formatBucketTitle(bucket, report.granularity, range);
+  const title = (bucket: string) => formatBucketTitle(tReportFormat, bucket, report.granularity, range);
   const labelOf = useMemo(() => new Map(report.buckets.map((b) => [b.bucket, b.label])), [report.buckets]);
   const stageName = useMemo(() => new Map(report.stages.map((s) => [s.id, s.name])), [report.stages]);
   const sources = useMemo(() => localizeBlock(report.sources, t), [report.sources, t]);
@@ -196,7 +197,7 @@ export function LeadReportView({
             meta={t("laiGopNhapTrenDeal")}
             legend={phaseSeries}
             actions={<LostToggle on={showLost} onChange={setShowLost} />}
-            chart={<LeadStackedChart data={gpData} series={phaseSeries} formatValue={formatVnd} formatAxis={formatAxisMoney} title={title} extra={phaseExtra}
+            chart={<LeadStackedChart data={gpData} series={phaseSeries} formatValue={formatVnd} formatAxis={(v) => formatAxisMoney(tReportFormat, v)} title={title} extra={phaseExtra}
               onSelect={(bucket, key) => setSegment({ bucket, kind: "phase", key, title: `${phaseLabel(key as LeadPhase)} · ${title(bucket)}` })} />}
             table={<PhaseTable report={report} field="gp" title={title} format={formatVnd} />}
           />
@@ -597,6 +598,7 @@ function TopCard({ heading, entityLabel, block, onSelect }: {
   block: LeadTopBlock;
   onSelect: (key: string, part: "won" | "open" | "all", label: string) => void;
 }) {
+  const tReportFormat = useTranslations("components.sales.reports.reportFormat");
   const t = useTranslations("components.crm.leadReport.view");
   const gpParts = [
     { key: "won", label: t("laiGopDaChot"), color: LEAD_PHASE_COLOR.WON },
@@ -641,7 +643,7 @@ function TopCard({ heading, entityLabel, block, onSelect }: {
       legend={[...gpParts, leadCount]}
       chart={bars.length === 0
         ? <ReportEmpty title={t("chuaCoLeadTrongKy")} />
-        : <LeadStackedChart data={data} series={gpParts} count={leadCount} formatValue={formatVnd} formatAxis={formatAxisMoney}
+        : <LeadStackedChart data={data} series={gpParts} count={leadCount} formatValue={formatVnd} formatAxis={(v) => formatAxisMoney(tReportFormat, v)}
             title={(key) => labelOf.get(key) ?? key}
             extra={(key) => { const r = block.ranking.find((x) => x.key === key); return r ? <p>{t("leadVaTyLe", { leads: formatCount(r.leads), rate: formatPct(r.winRate) })}</p> : null; }}
             onSelect={(key, part) => onSelect(key, part === leadCount.key ? "all" : (part as "won" | "open"), labelOf.get(key) ?? key)} />}

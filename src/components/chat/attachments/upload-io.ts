@@ -1,3 +1,4 @@
+import type { Translate } from "@/i18n/translate";
 // I/O phía trình duyệt cho tệp chat: PUT thẳng lên R2 (presigned, có tiến độ, huỷ được) + đo kích thước ảnh / video.
 
 /** Người dùng huỷ (gỡ tệp khỏi khay / rời kênh) — không phải lỗi để báo. */
@@ -8,18 +9,17 @@ export class UploadAbortedError extends Error {
   }
 }
 
-const OFFLINE_MESSAGE = "Mất kết nối mạng, vui lòng thử lại";
+const OFFLINE_MESSAGE = (t: Translate) => (t("matKetNoiMangVui"));
 /**
  * XHR lỗi mạng khi vẫn online: thường là bucket R2 chưa bật CORS cho origin này (trình duyệt chặn preflight) — xem
  * docs/CHAT-ATTACHMENTS.md. Không phân biệt chắc chắn được với lỗi mạng chập chờn nên câu báo nêu cả hai.
  */
-export const STORAGE_BLOCKED_MESSAGE =
-  "Không tải được tệp lên kho lưu trữ. Nếu lỗi lặp lại: bucket R2 chưa cho phép tải lên trực tiếp từ địa chỉ này (thiếu cấu hình CORS) — báo quản trị viên.";
+export const STORAGE_BLOCKED_MESSAGE = (t: Translate) => (t("khongTaiDuocTepLen"));
 
-function statusMessage(status: number): string {
-  if (status === 403) return "Liên kết tải lên đã hết hạn hoặc không khớp tệp, vui lòng thử lại";
-  if (status === 400 || status === 413) return "Kho lưu trữ từ chối tệp này";
-  return `Không tải được tệp lên (mã ${status}), vui lòng thử lại`;
+function statusMessage(t: Translate, status: number): string {
+  if (status === 403) return t("lienKetTaiLenDa");
+  if (status === 400 || status === 413) return t("khoLuuTruTuChoi");
+  return t("khongTaiDuocTepLenB", { status });
 }
 
 export interface R2Upload {
@@ -28,7 +28,7 @@ export interface R2Upload {
 }
 
 /** PUT `file` lên presigned URL với đúng các header đã ký. `onProgress` nhận 0..1. */
-export function putFileToR2(url: string, file: Blob, headers: Record<string, string>, onProgress: (ratio: number) => void): R2Upload {
+export function putFileToR2(t: Translate, url: string, file: Blob, headers: Record<string, string>, onProgress: (ratio: number) => void): R2Upload {
   const xhr = new XMLHttpRequest();
   const promise = new Promise<void>((resolve, reject) => {
     xhr.open("PUT", url);
@@ -36,11 +36,11 @@ export function putFileToR2(url: string, file: Blob, headers: Record<string, str
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && e.total > 0) onProgress(e.loaded / e.total);
     };
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(statusMessage(xhr.status))));
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(statusMessage(t, xhr.status))));
     xhr.onerror = () => {
       const offline = typeof navigator !== "undefined" && navigator.onLine === false;
       if (!offline) console.error("[chat-files] PUT lên R2 bị chặn / lỗi mạng (kiểm tra CORS của bucket):", new URL(url).host);
-      reject(new Error(offline ? OFFLINE_MESSAGE : STORAGE_BLOCKED_MESSAGE));
+      reject(new Error(offline ? OFFLINE_MESSAGE(t) : STORAGE_BLOCKED_MESSAGE(t)));
     };
     xhr.onabort = () => reject(new UploadAbortedError());
     xhr.send(file);

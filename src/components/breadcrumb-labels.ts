@@ -1,0 +1,135 @@
+// Nhãn breadcrumb theo segment đường dẫn (OGS-130) — THUẦN, test: breadcrumb-labels.test.ts kiểm mọi segment tĩnh dưới
+// src/app/(dashboard) đều có nhãn ở cả vi và en (không còn segment URL viết hoa kiểu "Hr › Org").
+
+import type { Translate } from "@/i18n/translate";
+
+/** Namespace messages của breadcrumb. */
+export const BREADCRUMB_NS = "components.breadcrumb";
+
+/** Tên riêng giữ nguyên ở 2 ngôn ngữ (bảng thuật ngữ: Commerce Operations, Data Hub, Company Hub, Pipeline). */
+// i18n-ignore — tên riêng / thuật ngữ giữ nguyên
+const FIXED_LABELS: Readonly<Record<string, string>> = {
+  commerce: "Commerce Operations",
+  ads: "Media Ads",
+  "data-hub": "Data Hub",
+  "company-hub": "Company Hub",
+  pipeline: "Pipeline",
+};
+
+/** Segment → khoá message (namespace BREADCRUMB_NS). */
+// i18n-ignore — bảng segment → khoá
+export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
+  bugs: "loi",
+  "test-cases": "kichBanKiemThu",
+  quality: "chatLuong",
+  activity: "hoatDong",
+  workflow: "quyTrinh",
+  users: "nguoiDung",
+  products: "dongSanPham",
+  notifications: "thongBao",
+  profile: "hoSoCaNhan",
+  goals: "mucTieu",
+  workItems: "yeuCau",
+  backlog: "viecChuaXep",
+  timeline: "dongThoiGian",
+  workload: "khoiLuongViec",
+  discovery: "khamPha",
+  roadmap: "loTrinh",
+  search: "timKiem",
+  spec: "dacTa",
+  "customer-kanban": "khachHang",
+  "customer-import": "nhapKhach",
+  "service-categories": "nhomDichVu",
+  industries: "nganhHang",
+  partners: "doiTac",
+  "profile-statuses": "trangThaiHoSo",
+  roles: "vaiTro",
+  enterprise: "doanhNghiep",
+  menu: "menu",
+  menus: "menu",
+  projects: "duAn",
+  "project-import": "nhapDuAn",
+  spaces: "spaces",
+  chat: "chat",
+  item: "viecB",
+  tasks: "viec",
+  "work-items": "viec",
+  sprints: "sprint",
+  settings: "caiDat",
+  appearance: "giaoDien",
+  board: "bang",
+  sheets: "bangTinh",
+  releases: "banPhatHanh",
+  new: "moi",
+  send: "gui",
+  files: "tep",
+  fields: "truong",
+  layout: "boCuc",
+  "work-types": "loaiViec",
+  "pipeline-stages": "giaiDoanBanHang",
+  "customer-stages": "stageKhachHang",
+  "customer-fields": "truongKhachHang",
+  "customer-groups": "nhomKhachHang",
+  "lead-sources": "nguonLead",
+  customers: "khachHang",
+  campaigns: "chienDich",
+  "campaign-reasons": "lyDoThatBai",
+  dashboard: "bangTongQuan",
+  calendar: "lich",
+  edit: "sua",
+  feedback: "khamPha",
+  agents: "agent",
+  live: "dieuPhoiAgent",
+  training: "daoTao",
+  memory: "boNho",
+  repos: "khoMa",
+  usage: "mucDung",
+  "demo-groups": "nhomDemo",
+  crm: "khachHangCRM",
+  ceo: "tongQuanCeo",
+  list: "danhSachB",
+  finance: "baoCaoTaiChinh",
+  contracts: "hopDong",
+  invoices: "hoaDon",
+  hr: "nhanSu",
+  employees: "nhanVien",
+  org: "soDoToChuc",
+  catalog: "danhMuc",
+  info: "thongTin",
+  templates: "mau",
+  market: "thiTruong",
+};
+
+/** Nhãn theo đường dẫn (thắng nhãn theo segment): tab "Phân quyền" của 06 Nhân sự là /hr/roles. */
+// i18n-ignore — bảng đường dẫn → khoá
+export const PATH_LABEL_KEYS: Readonly<Record<string, string>> = {
+  "hr/roles": "phanQuyen",
+};
+
+/** Map (không phải object) → segment kiểu "constructor" / "toString" không trúng thuộc tính prototype. */
+export function routeLabels(t: Translate): ReadonlyMap<string, string> {
+  return new Map<string, string>([
+    ...Object.entries(ROUTE_LABEL_KEYS).map(([seg, key]) => [seg, t(key)] as [string, string]),
+    ...Object.entries(FIXED_LABELS),
+  ]);
+}
+
+export function pathLabels(t: Translate): ReadonlyMap<string, string> {
+  return new Map(Object.entries(PATH_LABEL_KEYS).map(([path, key]) => [path, t(key)] as [string, string]));
+}
+
+/** Segment đã có nhãn (cố định hoặc dịch). */
+export function hasRouteLabel(seg: string): boolean {
+  return Object.hasOwn(ROUTE_LABEL_KEYS, seg) || Object.hasOwn(FIXED_LABELS, seg);
+}
+
+/** Server chỉ nhận id 1–40 ký tự (src/actions/breadcrumb.ts). Segment lạ dài hơn ID_LIKE_LENGTH coi là id. */
+const ID_LIKE_LENGTH = 20;
+
+/**
+ * Nhãn segment không có trong bảng: mã ngắn có chữ số (vd mã việc "OGS-12") giữ nguyên như dữ liệu; còn lại (id dài, chữ lạ) →
+ * nhãn trung tính `fallback` — KHÔNG viết hoa chữ trên URL.
+ */
+export function unknownSegmentText(seg: string, fallback: string): string {
+  return seg.length <= ID_LIKE_LENGTH && /\d/.test(seg) ? seg : fallback;
+}

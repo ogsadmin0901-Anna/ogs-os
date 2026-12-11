@@ -144,12 +144,12 @@ export function customerColumnsChanged(available: readonly CustomerColumnDef[], 
  * Giá trị trường tuỳ chỉnh → chữ hiện trong ô ("" = trống, ô hiện "—").
  * CHECKBOX "true" → "Có"; MULTI_SELECT "a,b" → "a, b"; DATE "YYYY-MM-DD" → "dd/MM/yyyy"; USER: id thành viên → tên; chữ nhập tay (CRM lưu chữ tự do) → giữ nguyên.
  */
-export function formatCustomFieldCell(type: string, value: string | null | undefined, userName?: (id: string) => string | undefined): string {
+export function formatCustomFieldCell(type: string, value: string | null | undefined, userName?: (id: string) => string | undefined, yesText = "Có"): string {
   const v = (value ?? "").trim();
   if (!v) return "";
   switch (type) {
     case "CHECKBOX":
-      return v === "true" ? "Có" : "";
+      return v === "true" ? yesText : "";
     case "MULTI_SELECT":
       return v.split(",").map((s) => s.trim()).filter(Boolean).join(", ");
     case "DATE": {

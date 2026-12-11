@@ -41,7 +41,7 @@ interface MyTaskDrawerProps {
 /** Thanh tiêu đề kiểu Jira: icon + mã + loại (tên đầy đủ nằm ở thân drawer; trình đọc màn hình vẫn nghe tên). */
 function DrawerTitle({ entry }: { entry: MyWorkEntry }) {
   const t = useTranslations("components.myTasks.myTaskDrawer");
-  const kindLabel = entry.kind === "subtask" ? "Subtask" : (entry.type?.name ?? t("congViec"));
+  const kindLabel = entry.kind === "subtask" ? t("viecCon") : (entry.type?.name ?? t("congViec"));
   return (
     <span className="flex min-w-0 items-center gap-2">
       <CalendarItemIcon kind={entry.kind} type={entry.kind === "item" ? entry.type : null} size={15} />

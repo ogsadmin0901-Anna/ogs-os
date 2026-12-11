@@ -1,6 +1,6 @@
 import type { FeedbackItem, FeedbackStatus } from "@/actions/feedback";
 import { FEEDBACK_SCALE_DEFAULTS } from "@/lib/feedback-scales";
-import { FEEDBACK_NO_TARGET_LABEL, feedbackTargetsText, groupFeedbackByTargets, type FeedbackTargetRef } from "@/lib/feedback-targets";
+import { feedbackTargetsText, groupFeedbackByTargets, type FeedbackTargetRef } from "@/lib/feedback-targets";
 import type { Translate } from "@/i18n/translate";
 
 export const KIND = (t: Translate): Record<string, { label: string; cls: string }> => ({
@@ -302,15 +302,16 @@ export function groupOptions(t: Translate, inProject: boolean): { key: GroupKey;
 
 export type Group = { key: string; label: string; items: FeedbackItem[] };
 
-const EMPTY_LABEL: Record<Exclude<GroupKey, "none">, string> = {
-  theme: "No theme",
+/** Nhãn nhóm "trống" của từng kiểu Group by — lấy từ bộ chữ (components.feedback.feedbackView). */
+const EMPTY_LABEL = (t: Translate): Record<Exclude<GroupKey, "none">, string> => ({
+  theme: t("noTheme"),
   status: "—",
   kind: "—",
-  epic: "No epic",
-  sprint: "No sprint",
-  assignee: "Unassigned",
-  target: FEEDBACK_NO_TARGET_LABEL,
-};
+  epic: t("noEpic"),
+  sprint: t("noSprint"),
+  assignee: t("unassigned"),
+  target: t("chuaGanChiTieu"),
+});
 
 function groupOf(t: Translate, it: FeedbackItem, key: Exclude<GroupKey, "none">): { key: string; label: string } | null {
   switch (key) {
@@ -331,10 +332,13 @@ function groupOf(t: Translate, it: FeedbackItem, key: Exclude<GroupKey, "none">)
  */
 export function groupRows(t: Translate, rows: FeedbackItem[], key: GroupKey, themeOrder: string[] = [], targetOrder: readonly FeedbackTargetRef[] = []): Group[] {
   if (key === "none") return [{ key: "all", label: "", items: rows }];
-  if (key === "target") return groupFeedbackByTargets(rows, targetOrder, NONE);
+  if (key === "target") {
+    // Nhóm "chưa gắn chỉ tiêu" của lib mang nhãn tiếng Việt cố định → thay bằng nhãn theo ngôn ngữ người dùng.
+    return groupFeedbackByTargets(rows, targetOrder, NONE).map((g) => (g.key === NONE ? { ...g, label: EMPTY_LABEL(t).target } : g));
+  }
   const map = new Map<string, Group>();
   for (const it of rows) {
-    const g = groupOf(t, it, key) ?? { key: NONE, label: EMPTY_LABEL[key] };
+    const g = groupOf(t, it, key) ?? { key: NONE, label: EMPTY_LABEL(t)[key] };
     const cur = map.get(g.key) ?? { ...g, items: [] };
     cur.items.push(it);
     map.set(g.key, cur);

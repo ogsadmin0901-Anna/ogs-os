@@ -10,6 +10,7 @@ import { loadFilterOptions, loadOverview, resolveFilters } from "@/lib/ceo/ceo-q
 import { CeoBreadcrumb, CeoFilterError, CeoHeader, CeoNoAccess } from "@/components/ceo/ceo-ui";
 import { CeoFilterBar } from "@/components/ceo/ceo-filter-bar";
 import { CeoCards } from "@/components/ceo/ceo-cards";
+import { localizeServerError } from "@/i18n/server-errors.server";
 import { getTranslations } from "next-intl/server";
 
 // Tổng quan CEO – tab Điều hành (OGS-36, spec 03.1) + tab Mục tiêu kinh doanh (?tab=goals — OGS-78, spec 03.2). Mục menu riêng theo quyền "Xem Tổng quan CEO" (trang chủ nhân viên giữ nguyên).
@@ -41,6 +42,8 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
   }
 
   const q = parseCeoQuery(params, today);
+  // Câu lỗi kỳ theo ngôn ngữ người dùng (OGS-130).
+  const qError = await localizeServerError(q.error);
   const [options, overview] = await Promise.all([
     loadFilterOptions(session),
     q.error ? null : resolveFilters(q).then((f) => loadOverview(session, f, today, vnClock(new Date()))),
@@ -58,12 +61,12 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
         to={q.to}
         team={q.team}
         customer={q.customer}
-        error={q.error}
+        error={qError}
         today={today}
         options={options}
       />
       {q.error || !overview ? (
-        <CeoFilterError message={q.error ?? t("kyKhongHopLe")} />
+        <CeoFilterError message={qError ?? t("kyKhongHopLe")} />
       ) : (
         <>
           <CeoCards overview={overview} q={q} />

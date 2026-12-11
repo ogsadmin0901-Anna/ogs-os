@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { createRole } from "@/actions/roles";
 import { BTN_PRIMARY, BTN_SECONDARY, GoalModal, MODAL_INPUT, ModalField } from "@/components/goals/goal-modal";
 import { actionErrorMessage } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
 
 const NAME_MAX = 100;
 const KEY_MAX = 50;
@@ -16,6 +17,7 @@ interface RoleCreateDialogProps {
 
 /** Popup tạo role toàn app: tên + key (tự sinh từ tên nếu trống). Quyền tick ở ma trận sau khi tạo. */
 export function RoleCreateDialog({ onClose, onCreated }: RoleCreateDialogProps) {
+  const t = useTranslations("components.roles.roleCreateDialog");
   const uid = useId();
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
@@ -28,10 +30,10 @@ export function RoleCreateDialog({ onClose, onCreated }: RoleCreateDialogProps) 
     setSaving(true);
     try {
       await createRole({ key: key.trim() || trimmed, name: trimmed });
-      toast.success(`Đã tạo role "${trimmed}"`);
+      toast.success(t("daTaoRole", { trimmed }));
       onCreated();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Tạo role thất bại"));
+      toast.error(actionErrorMessage(err, t("taoRoleThatBai")));
     } finally {
       setSaving(false);
     }
@@ -40,40 +42,40 @@ export function RoleCreateDialog({ onClose, onCreated }: RoleCreateDialogProps) 
   return (
     <GoalModal
       open
-      title="Role mới"
-      subtitle="Vd Release Manager, Kế toán — tick quyền ở ma trận sau khi tạo"
+      title={t("roleMoi")}
+      subtitle={t("vdReleaseManagerKeToan")}
       onClose={saving ? () => {} : onClose}
       footer={
         <>
           <div className="flex-1" />
           <button type="button" onClick={onClose} disabled={saving} className={BTN_SECONDARY}>
-            Huỷ
+            {t("huy")}
           </button>
           <button type="submit" form={`${uid}-form`} disabled={!trimmed || saving} className={BTN_PRIMARY}>
-            {saving ? "Đang tạo…" : "Tạo role"}
+            {saving ? t("dangTao") : t("taoRole")}
           </button>
         </>
       }
     >
       <form id={`${uid}-form`} onSubmit={handleSubmit} className="space-y-4">
-        <ModalField label="Tên role" htmlFor={`${uid}-name`} required>
+        <ModalField label={t("tenRole")} htmlFor={`${uid}-name`} required>
           <input
             id={`${uid}-name`}
             autoFocus
             value={name}
             maxLength={NAME_MAX}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Vd Release Manager"
+            placeholder={t("vdReleaseManager")}
             className={MODAL_INPUT}
           />
         </ModalField>
-        <ModalField label="Key" htmlFor={`${uid}-key`} hint="Mã định danh không dấu (a-z, 0-9, _). Để trống thì tự sinh từ tên.">
+        <ModalField label={t("key")} htmlFor={`${uid}-key`} hint={t("maDinhDanhKhongDau")}>
           <input
             id={`${uid}-key`}
             value={key}
             maxLength={KEY_MAX}
             onChange={(e) => setKey(e.target.value)}
-            placeholder="release_manager"
+            placeholder={t("releaseManager")}
             className={`${MODAL_INPUT} font-mono text-[12px]`}
           />
         </ModalField>

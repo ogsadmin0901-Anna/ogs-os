@@ -8,7 +8,7 @@ import { updateSheet, deleteSheet, previewJQL, createSheet, updateUserView } fro
 import { updateWorkItem, getWorkItem } from "@/actions/work-items";
 import { WorkItemTypeIcon } from "@/components/spaces/work-item-type-icon";
 import { WORK_ITEM_STATUS_BADGE } from "@/lib/constants";
-import { STATUS_LABEL as WORK_STATUS_LABEL, STATUS_OPTIONS, WORK_ITEM_STATUSES, statusDot } from "@/lib/work-item-status";
+import { WORK_ITEM_STATUSES, isWorkStatus, statusDot } from "@/lib/work-item-status";
 import { SidePanel } from "@/components/side-panel";
 import { useSpaceCan, useSpaceCanOn } from "@/components/spaces/space-permissions-context";
 import { ItemPanelBreadcrumb } from "@/components/spaces/item-panel-breadcrumb";
@@ -24,19 +24,28 @@ import { naturalCompare } from "@/components/spaces/sheet/natural-compare";
 import { actionErrorMessage } from "@/lib/action-error";
 import { DEAL_SHEET_COLUMNS, dealSumUp, renderDealCell, type DealSheetOptions } from "@/components/crm/sheet-deal-cells";
 import { downloadCsv, toCsv } from "@/components/sales/reports/report-csv";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 
 // Lazy: panel kéo @tiptap (~250-300KB) — chỉ tải khi mở panel, không nạp vào First Load JS của sheet.
 const WorkItemDetailPanel = lazy(() => import("@/components/spaces/work-item-detail-panel").then((m) => ({ default: m.WorkItemDetailPanel })));
 
 // Sheet không có hộp nhập lý do → không đổi sang Bị chặn ở đây (đổi ở panel / Backlog / Board).
-const statusText = (s: string): string => (WORK_STATUS_LABEL as Record<string, string>)[s] ?? s;
-const SHEET_STATUS_OPTIONS = STATUS_OPTIONS.filter((o) => o.value !== "BLOCKED");
-/** Giá trị lọc của cột Assignee khi chưa gán. */
-const UNASSIGNED_FILTER_VALUE = "Unassigned";
 
-/** Avatar trước một giá trị lọc của cột người ("Unassigned" = vòng nét đứt). */
+const SHEET_STATUSES = WORK_ITEM_STATUSES.filter((s) => s !== "BLOCKED");
+/** Giá trị lọc (mã) của cột Assignee khi chưa gán — nhãn hiển thị lấy từ bộ chữ (sheetView.unassigned). */
+const UNASSIGNED_FILTER_VALUE = "__unassigned__";
+
+/** Avatar trước một giá trị lọc của cột người (chưa giao = vòng nét đứt). */
 function personFilterAvatar(name: string, avatarUrl: string | null | undefined, isUnassigned: boolean) {
   return isUnassigned ? <EmptyOptionAvatar /> : <OptionAvatar name={name} avatarUrl={avatarUrl} />;
+}
+
+/** Độ ưu tiên chọn được trong sheet (mã; nhãn lấy từ common.priority). */
+const SHEET_PRIORITIES = ["HIGH", "MEDIUM", "LOW"] as const;
+type PriorityCode = "CRITICAL" | (typeof SHEET_PRIORITIES)[number];
+function isPriorityCode(p: string | null | undefined): p is PriorityCode {
+  return p === "CRITICAL" || p === "HIGH" || p === "MEDIUM" || p === "LOW";
 }
 
 const PRIORITY_ICON: Record<string, { icon: string; color: string }> = {
@@ -45,35 +54,35 @@ const PRIORITY_ICON: Record<string, { icon: string; color: string }> = {
   LOW: { icon: "↓", color: "text-blue-400" },
 };
 
-const ALL_COLUMNS: { key: string; label: string; width: number }[] = [
-  { key: "type", label: "Type", width: 50 },
-  { key: "key", label: "Key", width: 80 },
-  { key: "summary", label: "Summary", width: 300 },
-  { key: "dealValue", label: "Value", width: 120 },
-  { key: "stage", label: "Stage", width: 120 },
-  { key: "customer", label: "Customer", width: 150 },
-  { key: "probability", label: "Win %", width: 70 },
-  { key: "description", label: "Description", width: 200 },
-  { key: "assignee", label: "Assignee", width: 130 },
-  { key: "reporter", label: "Reporter", width: 130 },
-  { key: "status", label: "Status", width: 100 },
-  { key: "priority", label: "Priority", width: 70 },
-  { key: "points", label: "St. pts.", width: 70 },
-  { key: "estimate", label: "Original estimate", width: 100 },
-  { key: "timeSpent", label: "Time spent", width: 90 },
-  { key: "timeRemaining", label: "Remaining", width: 90 },
-  { key: "deadline", label: "Due date", width: 100 },
-  { key: "epic", label: "Epic", width: 120 },
-  { key: "sprint", label: "Sprint", width: 100 },
-  { key: "environment", label: "Env", width: 90 },
-  { key: "severity", label: "Severity", width: 90 },
-  { key: "subtasks", label: "Subtasks", width: 70 },
-  { key: "comments", label: "Comments", width: 70 },
-  { key: "updatedAt", label: "Updated", width: 100 },
-  { key: "createdAt", label: "Created", width: 100 },
+const ALL_COLUMNS = (t: Translate, tDeal: Translate): { key: string; label: string; width: number }[] => ([
+  { key: "type", label: t("type"), width: 50 },
+  { key: "key", label: t("key"), width: 80 },
+  { key: "summary", label: t("summary"), width: 300 },
+  { key: "dealValue", label: t("value"), width: 120 },
+  { key: "stage", label: t("stage"), width: 120 },
+  { key: "customer", label: t("customer"), width: 150 },
+  { key: "probability", label: t("win"), width: 70 },
+  { key: "description", label: t("description"), width: 200 },
+  { key: "assignee", label: t("assignee"), width: 130 },
+  { key: "reporter", label: t("reporter"), width: 130 },
+  { key: "status", label: t("status"), width: 100 },
+  { key: "priority", label: t("priority"), width: 70 },
+  { key: "points", label: t("stPts"), width: 70 },
+  { key: "estimate", label: t("originalEstimate"), width: 100 },
+  { key: "timeSpent", label: t("timeSpent"), width: 90 },
+  { key: "timeRemaining", label: t("remaining"), width: 90 },
+  { key: "deadline", label: t("dueDate"), width: 100 },
+  { key: "epic", label: t("epic"), width: 120 },
+  { key: "sprint", label: t("sprint"), width: 100 },
+  { key: "environment", label: t("env"), width: 90 },
+  { key: "severity", label: t("severity"), width: 90 },
+  { key: "subtasks", label: t("subtasks"), width: 70 },
+  { key: "comments", label: t("comments"), width: 70 },
+  { key: "updatedAt", label: t("updated"), width: 100 },
+  { key: "createdAt", label: t("created"), width: 100 },
   // Deal (space CRM) — src/components/crm/sheet-deal-cells.tsx
-  ...DEAL_SHEET_COLUMNS,
-];
+  ...DEAL_SHEET_COLUMNS(tDeal),
+]);
 
 const FIELD_ICONS: Record<string, string> = {
   type: "▣", key: "🔗", summary: "T", description: "T",
@@ -129,6 +138,7 @@ interface Member { id: string; name: string; avatarUrl?: string | null }
 
 // ─── Group Section ──────────────────────────────────────────
 function GroupSection({ label, count, children }: { label: string; count: number; children: React.ReactNode }) {
+  const t = useTranslations("components.spaces.sheetView");
   const [open, setOpen] = useState(true);
   return (
     <>
@@ -140,7 +150,7 @@ function GroupSection({ label, count, children }: { label: string; count: number
               <path d="M6 4l4 4-4 4" />
             </svg>
             <span className="text-[13px] font-semibold text-slate-700">{label}</span>
-            <span className="text-[11px] text-slate-400">{count} work item{count !== 1 ? "s" : ""}</span>
+            <span className="text-[11px] text-slate-400">{t("workItem", { count, value: count !== 1 ? "s" : "" })}</span>
           </div>
         </td>
       </tr>
@@ -159,6 +169,14 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
   /** Nút thêm cạnh "Sheets" (vd Import deal ở space CRM). */
   toolbarExtra?: React.ReactNode;
 }) {
+  const tSheetDealCells = useTranslations("components.crm.sheetDealCells");
+  const tJqlInput = useTranslations("components.spaces.jqlInput");
+  const tIntake = useTranslations("common.intake");
+  const t = useTranslations("components.spaces.sheetView");
+  const tWorkStatus = useTranslations("common.workStatus");
+  const statusText = (s: string | null | undefined): string => (isWorkStatus(s) ? tWorkStatus(s) : (s ?? ""));
+  const tPriority = useTranslations("common.priority");
+  const priorityText = (p: string | null | undefined): string => (isPriorityCode(p) ? tPriority(p) : (p ?? ""));
   const router = useRouter();
   const canManageSheets = useSpaceCan(spaceId)("sheet.manage");
   // Sửa ô = sửa việc của DÒNG đó: "issue.edit" (mọi việc) hoặc "issue.edit_own" khi là việc của mình (server vẫn kiểm).
@@ -230,7 +248,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
     label: cf.name,
     width: cf.type === "TEXT" || cf.type === "TEXTAREA" ? 150 : cf.type === "DATE" ? 100 : 90,
   }));
-  const allColumnsWithCustom = [...ALL_COLUMNS, ...customFieldCols];
+  const allColumnsWithCustom = [...ALL_COLUMNS(t, tSheetDealCells), ...customFieldCols];
   const activeCols = allColumnsWithCustom.filter((c) => visibleKeys.includes(c.key));
 
   // Column resize
@@ -246,7 +264,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
     const startX = e.clientX;
     const startW = colWidths[key] ?? 100;
     // Min width = title text width (uppercase 11px semibold ~8px/char + tracking-wider ~1px/char) + cell padding
-    const col = ALL_COLUMNS.find((c) => c.key === key);
+    const col = ALL_COLUMNS(t, tSheetDealCells).find((c) => c.key === key);
     const titleMinW = (col?.label.length ?? 3) * 9 + 20;
     resizingRef.current = { key, startX, startW };
 
@@ -315,7 +333,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
       setJqlError(null);
     } catch (err) {
       setJqlValid(false);
-      const msg = actionErrorMessage(err, "Invalid JQL query");
+      const msg = actionErrorMessage(err, t("invalidJQLQuery"));
       setJqlError(msg);
       toast.error(msg);
     } finally {
@@ -333,12 +351,12 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
       }
       // Per-user: save JQL
       await updateUserView(sheet.id, { jql: editJql });
-      toast.success("Sheet saved");
+      toast.success(t("sheetSaved"));
       setEditing(false);
       setPreviewItems(null);
       router.refresh();
     } catch {
-      toast.error("Failed to save");
+      toast.error(t("failedToSave"));
     } finally {
       setSaving(false);
     }
@@ -366,7 +384,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
       else if (field === "deadline") data.deadline = value || null;
       await updateWorkItem(workItemId, data);
       router.refresh();
-    } catch (err) { toast.error(actionErrorMessage(err, "Không lưu được")); }
+    } catch (err) { toast.error(actionErrorMessage(err, t("khongLuuDuoc"))); }
   }
 
   // Cột deal: lưu patch thẳng (field đã whitelist ở updateWorkItem).
@@ -374,7 +392,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
     try {
       await updateWorkItem(workItemId, patch);
       router.refresh();
-    } catch (err) { toast.error(actionErrorMessage(err, "Không lưu được")); }
+    } catch (err) { toast.error(actionErrorMessage(err, t("khongLuuDuoc"))); }
   }
 
   async function handleToggleColumn(key: string) {
@@ -392,7 +410,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
     try {
       await updateSheet(sheet.id, { columns: JSON.stringify(newVisible), hiddenColumns: JSON.stringify(newHidden) });
       router.refresh();
-    } catch { toast.error("Failed"); }
+    } catch { toast.error(t("failed")); }
   }
 
   async function handleSortColumn(field: string) {
@@ -415,7 +433,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
     try {
       await updateUserView(sheet.id, { jql: `ORDER BY ${newField} ${newDir.toUpperCase()}` });
       router.refresh();
-    } catch { toast.error("Failed"); }
+    } catch { toast.error(t("failed")); }
   }
 
   function handleFreezeUpTo(key: string) {
@@ -442,7 +460,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
     try {
       await updateSheet(sheet.id, { columns: JSON.stringify(newVisible), hiddenColumns: JSON.stringify(newHidden) });
       router.refresh();
-    } catch { toast.error("Failed"); }
+    } catch { toast.error(t("failed")); }
   }
 
   async function handleGroupBy(field: string | null) {
@@ -451,12 +469,12 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
     try {
       await updateUserView(sheet.id, { groupBy: field });
       router.refresh();
-    } catch { toast.error("Failed"); }
+    } catch { toast.error(t("failed")); }
   }
 
   async function handleRefresh() {
     router.refresh();
-    toast.success("Refreshed");
+    toast.success(t("refreshed"));
   }
 
   function handleExportCSV() {
@@ -499,7 +517,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
     // toCsv: \u00F4 ch\u1EEF b\u1EAFt \u0111\u1EA7u b\u1EB1ng = + - @ \u0111\u01B0\u1EE3c th\u00EAm "'" \u2014 ch\u1EB7n ch\u00E8n c\u00F4ng th\u1EE9c Excel qua t\u00EAn vi\u1EC7c / kh\u00E1ch / tr\u01B0\u1EDDng tu\u1EF3 ch\u1EC9nh.
     const cells = [headers, ...rows].map((r) => r.map((c) => (typeof c === "number" || c == null ? c : String(c))));
     downloadCsv(`${sheet.name}.csv`, toCsv(cells));
-    toast.success("Exported CSV");
+    toast.success(t("exportedCSV"));
   }
 
   function handleFullPage() {
@@ -514,10 +532,10 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
   }
 
   async function handleDelete() {
-    if (sheet.isDefault) { toast.error("Cannot delete default sheet"); return; }
-    if (!confirm(`Delete "${sheet.name}"?`)) return;
+    if (sheet.isDefault) { toast.error(t("cannotDeleteDefaultSheet")); return; }
+    if (!confirm(t("delete", { name: sheet.name }))) return;
     try { await deleteSheet(sheet.id); router.push(`/spaces/${spaceId}/sheets`); }
-    catch { toast.error("Failed"); }
+    catch { toast.error(t("failed")); }
   }
 
   async function handleCreateSheet() {
@@ -526,7 +544,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
       const newSheet = await createSheet({ name: newSheetName.trim(), spaceId });
       setNewSheetName(""); setCreatingSheet(false); setSheetMenuOpen(false);
       router.push(`/spaces/${spaceId}/sheets/${newSheet.id}`);
-    } catch { toast.error("Failed"); }
+    } catch { toast.error(t("failed")); }
   }
 
   const rawItems = previewItems ?? items;
@@ -589,6 +607,16 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
     return (name: string) => personFilterAvatar(name, avatarByName.get(name), colKey === "assignee" && name === UNASSIGNED_FILTER_VALUE);
   }
 
+  // Nhãn hiển thị của giá trị lọc: giá trị lọc giữ mã (TODO, HIGH, chưa giao), chữ hiện ra theo ngôn ngữ người dùng.
+  function getFilterLabel(colKey: string): ((value: string) => string) | undefined {
+    switch (colKey) {
+      case "assignee": return (v) => (v === UNASSIGNED_FILTER_VALUE ? t("unassigned") : v);
+      case "status": return statusText;
+      case "priority": return priorityText;
+      default: return undefined;
+    }
+  }
+
   function toggleFilterValue(colKey: string, value: string) {
     setFilterValues((prev) => {
       const current = new Set(prev[colKey] ?? []);
@@ -623,7 +651,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
 
     switch (colKey) {
       case "summary":
-        return <span className="font-semibold text-slate-700">{total} work items</span>;
+        return <span className="font-semibold text-slate-700">{t("workItems", { total })}</span>;
 
       case "assignee": {
         const unique = new Set(displayItems.map((i) => i.assignee?.name).filter(Boolean));
@@ -632,7 +660,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
 
       case "status": {
         const counts: Record<string, number> = {};
-        for (const item of displayItems) counts[item.status ?? "Unknown"] = (counts[item.status ?? "Unknown"] ?? 0) + 1;
+        for (const item of displayItems) if (item.status) counts[item.status] = (counts[item.status] ?? 0) + 1;
         const statusOrder: readonly string[] = WORK_ITEM_STATUSES;
         return (
           <div className="flex flex-col gap-1 max-w-full overflow-hidden">
@@ -704,7 +732,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
   const SHEET_GROUP_FIELDS = activeCols
     .filter((c) => ["type", "key", "status", "assignee", "priority", "epic", "sprint", "reporter", "environment", "severity"].includes(c.key))
     .map((c) => ({ key: c.key, label: c.label, icon: FIELD_ICONS[c.key] ?? "▣" }));
-  const ALL_GROUP_FIELDS = ALL_COLUMNS
+  const ALL_GROUP_FIELDS = ALL_COLUMNS(t, tSheetDealCells)
     .filter((c) => ["type", "key", "status", "assignee", "priority", "epic", "sprint", "reporter", "environment", "severity"].includes(c.key))
     .filter((c) => !SHEET_GROUP_FIELDS.some((s) => s.key === c.key))
     .map((c) => ({ key: c.key, label: c.label, icon: FIELD_ICONS[c.key] ?? "▣" }));
@@ -713,11 +741,11 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
   function getGroupValue(item: Item, field: string): string {
     switch (field) {
       case "status": return statusText(item.status);
-      case "assignee": return item.assignee?.name ?? "Unassigned";
-      case "priority": return item.priority;
-      case "epic": return item.parent?.title ?? "No Epic";
-      case "type": return item.workItemType?.name ?? "Unknown";
-      case "sprint": return item.sprint?.name ?? "No Sprint";
+      case "assignee": return item.assignee?.name ?? t("unassigned");
+      case "priority": return priorityText(item.priority);
+      case "epic": return item.parent?.title ?? t("nhomKhongEpic");
+      case "type": return item.workItemType?.name ?? t("nhomKhongRoLoai");
+      case "sprint": return item.sprint?.name ?? t("nhomKhongSprint");
       default: return "—";
     }
   }
@@ -757,13 +785,13 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
     // Không sửa được việc này → ô hiển thị như ô chỉ đọc, bấm không mở ô sửa.
     const editCell = editable ? editableCell : cell;
     const startEdit = (k: string) => (editable ? () => setEditingCell(`${item.id}-${k}`) : undefined);
-    const dealCell = renderDealCell(item, colKey, { editingCell, setEditingCell, onEdit: handleDealEdit, options: dealOptions, cell, editableCell, readOnly: !editable });
+    const dealCell = renderDealCell(tSheetDealCells, item, colKey, { editingCell, setEditingCell, onEdit: handleDealEdit, options: dealOptions, cell, editableCell, readOnly: !editable });
     if (dealCell) return dealCell as React.ReactElement<{ className?: string; onClick?: () => void; children?: React.ReactNode }>;
     const pi = PRIORITY_ICON[item.priority];
     const key = item.taskNumber ? `${spaceKey}-${item.taskNumber}` : null;
     switch (colKey) {
       case "type": return <td key={colKey} className={`${cell} bg-slate-50 text-center`}><WorkItemTypeIcon type={item.workItemType} size={16} /></td>;
-      case "key": return <td key={colKey} className={`${cell} bg-slate-50`}><button onClick={() => openItemPanel(item.id)} title="Mở side panel" className="text-[11px] font-mono font-medium text-blue-600 hover:underline">{key}</button></td>;
+      case "key": return <td key={colKey} className={`${cell} bg-slate-50`}><button onClick={() => openItemPanel(item.id)} title={t("moSidePanel")} className="text-[11px] font-mono font-medium text-blue-600 hover:underline">{key}</button></td>;
       case "dealValue": return <td key={colKey} className={`${cell} text-right text-[12px] font-medium tabular-nums text-slate-700`}>{item.dealValue != null ? item.dealValue.toLocaleString("vi-VN") : <span className="text-slate-300">—</span>}</td>;
       case "stage": return <td key={colKey} className={`${cell} text-[12px]`}>{item.stage ? <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: item.stage.color }} /><span className="truncate">{item.stage.name}</span></span> : <span className="text-slate-300">—</span>}</td>;
       case "customer": return <td key={colKey} className={`${cell} text-[12px] text-slate-700`}><span className="block truncate">{item.customer?.name ?? <span className="text-slate-300">—</span>}</span></td>;
@@ -784,7 +812,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
           {editingCell === `${item.id}-assignee` ? (
             <div className="absolute left-0 top-full z-40 mt-0.5 w-[200px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
               <button onClick={(e) => { e.stopPropagation(); handleEdit(item.id, "assigneeId", ""); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-[12px] text-slate-400 hover:bg-slate-50">Unassigned</button>
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-[12px] text-slate-400 hover:bg-slate-50">{t("unassigned")}</button>
               {members.map((m) => (
                 <button key={m.id} onClick={(e) => { e.stopPropagation(); handleEdit(item.id, "assigneeId", m.id); }}
                   className={`flex w-full items-center gap-2 px-3 py-1.5 text-[12px] hover:bg-slate-50 ${item.assignee?.id === m.id ? "bg-blue-50 text-blue-700 font-medium" : "text-slate-700"}`}>
@@ -806,7 +834,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
           <span className={`inline-flex rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${WORK_ITEM_STATUS_BADGE[item.status] ?? ""}`}>{statusText(item.status)}</span>
           {editingCell === `${item.id}-status` && (
             <div className="absolute left-0 top-full z-40 mt-0.5 w-[140px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-              {SHEET_STATUS_OPTIONS.map((o) => ({ v: o.value, l: o.label })).map((s) => (
+              {SHEET_STATUSES.map((v) => ({ v, l: statusText(v) })).map((s) => (
                 <button key={s.v} onClick={(e) => { e.stopPropagation(); handleEdit(item.id, "status", s.v); }}
                   className={`flex w-full items-center gap-2 px-3 py-1.5 text-[12px] hover:bg-slate-50 ${item.status === s.v ? "bg-blue-50 text-blue-700 font-medium" : "text-slate-700"}`}>
                   <span className={`inline-flex rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${WORK_ITEM_STATUS_BADGE[s.v] ?? ""}`}>{s.l}</span>
@@ -821,7 +849,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
           <span className={`text-[14px] font-bold ${pi?.color ?? "text-slate-300"}`}>{pi?.icon ?? "—"}</span>
           {editingCell === `${item.id}-pri` && (
             <div className="absolute left-0 top-full z-40 mt-0.5 w-[120px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-              {[{ v: "HIGH", icon: "↑", color: "text-red-500", l: "High" }, { v: "MEDIUM", icon: "=", color: "text-amber-500", l: "Medium" }, { v: "LOW", icon: "↓", color: "text-blue-400", l: "Low" }].map((p) => (
+              {SHEET_PRIORITIES.map((v) => ({ v, icon: PRIORITY_ICON[v].icon, color: PRIORITY_ICON[v].color, l: priorityText(v) })).map((p) => (
                 <button key={p.v} onClick={(e) => { e.stopPropagation(); handleEdit(item.id, "priority", p.v); }}
                   className={`flex w-full items-center gap-2 px-3 py-1.5 text-[12px] hover:bg-slate-50 ${item.priority === p.v ? "bg-blue-50 font-medium" : "text-slate-700"}`}>
                   <span className={`text-[14px] font-bold ${p.color}`}>{p.icon}</span>
@@ -933,7 +961,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
             <button onClick={() => setSheetMenuOpen(!sheetMenuOpen)}
               className="flex items-center gap-1.5 rounded border border-slate-200 bg-white px-2.5 py-1 text-[13px] font-medium text-slate-700 hover:bg-slate-50">
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><rect x="2" y="2" width="12" height="12" rx="1" /><path d="M2 6h12M6 2v12" /></svg>
-              Sheets
+              {t("sheets")}
             </button>
             {sheetMenuOpen && (
               <div className="absolute left-0 top-full z-30 mt-1 w-[260px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
@@ -942,24 +970,24 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
                     className={`flex items-center gap-2 px-3 py-2 text-[13px] ${sh.id === sheet.id ? "font-semibold text-blue-700 bg-blue-50" : "text-slate-700 hover:bg-slate-50"}`}>
                     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><rect x="2" y="2" width="12" height="12" rx="1" /><path d="M2 6h12M6 2v12" /></svg>
                     <span className="flex-1 truncate">{sh.name}</span>
-                    {sh.isDefault && <span className="text-[9px] text-slate-400 uppercase">default</span>}
+                    {sh.isDefault && <span className="text-[9px] text-slate-400 uppercase">{t("default")}</span>}
                   </Link>
                 ))}
                 {creatingSheet ? (
                   <div className="border-t border-slate-100 px-3 py-2 space-y-2">
-                    <input autoFocus placeholder="Sheet name" value={newSheetName} onChange={(e) => setNewSheetName(e.target.value)}
+                    <input autoFocus placeholder={t("sheetName")} value={newSheetName} onChange={(e) => setNewSheetName(e.target.value)}
                       onKeyDown={(e) => { if (e.key === "Enter") handleCreateSheet(); if (e.key === "Escape") setCreatingSheet(false); }}
                       className="w-full h-7 rounded border border-slate-200 px-2 text-[12px] focus:outline-none focus:ring-1 focus:ring-blue-400" />
                     <div className="flex gap-2">
-                      <button onClick={handleCreateSheet} disabled={!newSheetName.trim()} className="rounded bg-blue-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-blue-700 disabled:opacity-40">Create</button>
-                      <button onClick={() => setCreatingSheet(false)} className="text-[11px] text-slate-500">Cancel</button>
+                      <button onClick={handleCreateSheet} disabled={!newSheetName.trim()} className="rounded bg-blue-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-blue-700 disabled:opacity-40">{t("create")}</button>
+                      <button onClick={() => setCreatingSheet(false)} className="text-[11px] text-slate-500">{t("cancel")}</button>
                     </div>
                   </div>
                 ) : canManageSheets && (
                   <button onClick={() => setCreatingSheet(true)}
                     className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2 text-[13px] text-blue-600 hover:bg-slate-50">
                     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-                    Create sheet
+                    {t("createSheet")}
                   </button>
                 )}
               </div>
@@ -972,25 +1000,25 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
           <div className="flex items-center gap-0.5">
             {editing ? (
               <>
-                <button onClick={handleCancelEdit} className="rounded-md border border-slate-200 px-3 py-1 text-[12px] font-medium text-slate-600 hover:bg-slate-50">Cancel</button>
+                <button onClick={handleCancelEdit} className="rounded-md border border-slate-200 px-3 py-1 text-[12px] font-medium text-slate-600 hover:bg-slate-50">{t("cancel")}</button>
                 <button onClick={handleSave} disabled={saving}
                   className="ml-1 rounded-md bg-blue-600 px-3 py-1 text-[12px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-                  {saving ? "Saving..." : "Save"}
+                  {saving ? t("saving") : t("save")}
                 </button>
               </>
             ) : (
               <>
-                {canManageSheets && <TooltipIcon label="Edit sheet" onClick={() => setEditing(true)} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+                {canManageSheets && <TooltipIcon label={t("editSheet")} onClick={() => setEditing(true)} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
                 </TooltipIcon>}
-                <TooltipIcon label="Export" onClick={handleExportCSV} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+                <TooltipIcon label={t("export")} onClick={handleExportCSV} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
                 </TooltipIcon>
-                <TooltipIcon label="Enter full page" onClick={handleFullPage} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+                <TooltipIcon label={t("enterFullPage")} onClick={handleFullPage} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>
                 </TooltipIcon>
                 {!sheet.isDefault && (
-                  <TooltipIcon label="Delete sheet" onClick={handleDelete} className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500">
+                  <TooltipIcon label={t("deleteSheet")} onClick={handleDelete} className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
                   </TooltipIcon>
                 )}
@@ -1015,11 +1043,11 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
           {!editing && (
           <div className="flex items-center gap-0.5">
             {/* Refresh */}
-            <TooltipIcon label="Refresh table" onClick={handleRefresh} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+            <TooltipIcon label={t("refreshTable")} onClick={handleRefresh} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M1 4v6h6M23 20v-6h-6" /><path d="M20.49 9A9 9 0 005.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 013.51 15" /></svg>
             </TooltipIcon>
             {/* Sum-up */}
-            <TooltipIcon label="Sum-up" onClick={() => { const next = !showSumUp; setShowSumUp(next); updateUserView(sheet.id, { showSumUp: next }); }}
+            <TooltipIcon label={t("sumUp")} onClick={() => { const next = !showSumUp; setShowSumUp(next); updateUserView(sheet.id, { showSumUp: next }); }}
               className={`rounded p-1.5 ${showSumUp ? "bg-blue-50 text-blue-600" : "text-slate-400 hover:bg-slate-100 hover:text-slate-600"}`}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M18 4H6l5 7-5 7h12" /></svg>
             </TooltipIcon>
@@ -1028,7 +1056,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
 
             {/* Grouping dropdown */}
             <div className="relative" ref={groupMenuRef}>
-              <TooltipIcon label="Grouping" onClick={() => { setGroupMenuOpen(!groupMenuOpen); setGroupSearch(""); }}
+              <TooltipIcon label={t("grouping")} onClick={() => { setGroupMenuOpen(!groupMenuOpen); setGroupSearch(""); }}
                 className={`rounded p-1.5 ${groupBy ? "bg-blue-50 text-blue-600" : "text-slate-400 hover:bg-slate-100 hover:text-slate-600"}`}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M3 6h18M3 12h12M3 18h6" /></svg>
               </TooltipIcon>
@@ -1037,7 +1065,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
                   {/* Search */}
                   <div className="sticky top-0 bg-white px-3 py-2 border-b border-slate-100">
                     <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2 py-1.5">
-                      <span className="text-[13px] text-slate-400">Group by...</span>
+                      <span className="text-[13px] text-slate-400">{t("groupBy")}</span>
                       <input autoFocus value={groupSearch} onChange={(e) => setGroupSearch(e.target.value)}
                         className="flex-1 bg-transparent text-[13px] focus:outline-none" />
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-slate-400 shrink-0"><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
@@ -1046,12 +1074,12 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
                   {/* None */}
                   <button onClick={() => handleGroupBy(null)}
                     className={`flex w-full items-center gap-2 px-3 py-2 text-[13px] ${!groupBy ? "text-blue-600 bg-blue-50 font-medium" : "text-slate-700 hover:bg-slate-50"}`}>
-                    None
+                    {t("none")}
                   </button>
                   {/* Columns in sheet */}
                   {SHEET_GROUP_FIELDS.filter((f) => !groupSearch || f.label.toLowerCase().includes(groupSearch.toLowerCase())).length > 0 && (
                     <>
-                      <div className="px-3 py-1.5 text-[10px] font-semibold text-slate-400 uppercase">Columns in sheet</div>
+                      <div className="px-3 py-1.5 text-[10px] font-semibold text-slate-400 uppercase">{t("columnsInSheet")}</div>
                       {SHEET_GROUP_FIELDS.filter((f) => !groupSearch || f.label.toLowerCase().includes(groupSearch.toLowerCase())).map((f) => (
                         <button key={f.key} onClick={() => handleGroupBy(f.key)}
                           className={`flex w-full items-center gap-2 px-3 py-2 text-[13px] ${groupBy === f.key ? "text-blue-600 bg-blue-50 font-medium" : "text-slate-700 hover:bg-slate-50"}`}>
@@ -1064,7 +1092,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
                   {/* All fields and data */}
                   {ALL_GROUP_FIELDS.filter((f) => !groupSearch || f.label.toLowerCase().includes(groupSearch.toLowerCase())).length > 0 && (
                     <>
-                      <div className="px-3 py-1.5 text-[10px] font-semibold text-slate-400 uppercase">All fields and data</div>
+                      <div className="px-3 py-1.5 text-[10px] font-semibold text-slate-400 uppercase">{t("allFieldsAndData")}</div>
                       {ALL_GROUP_FIELDS.filter((f) => !groupSearch || f.label.toLowerCase().includes(groupSearch.toLowerCase())).map((f) => (
                         <button key={f.key} onClick={() => handleGroupBy(f.key)}
                           className={`flex w-full items-center gap-2 px-3 py-2 text-[13px] ${groupBy === f.key ? "text-blue-600 bg-blue-50 font-medium" : "text-slate-700 hover:bg-slate-50"}`}>
@@ -1079,13 +1107,13 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
             </div>
             {/* Columns toggle dropdown */}
             <div className="relative" ref={colMenuRef}>
-              <TooltipIcon label="Columns" onClick={() => setColMenuOpen(!colMenuOpen)}
+              <TooltipIcon label={t("columns")} onClick={() => setColMenuOpen(!colMenuOpen)}
                 className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18M15 3v18" /></svg>
               </TooltipIcon>
               {colMenuOpen && (
                 <div className="absolute right-0 top-full z-30 mt-1 w-[180px] max-h-[300px] overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-                  <div className="px-3 py-1.5 text-[10px] font-semibold text-slate-400 uppercase">Show / Hide columns</div>
+                  <div className="px-3 py-1.5 text-[10px] font-semibold text-slate-400 uppercase">{t("showHideColumns")}</div>
                   {allColumnsWithCustom.filter((c) => sheetColumnKeys.includes(c.key)).map((col) => (
                     <label key={col.key} className="flex items-center gap-2 px-3 py-1.5 text-[12px] text-slate-700 hover:bg-slate-50 cursor-pointer">
                       <input type="checkbox" checked={visibleKeys.includes(col.key)} onChange={() => handleToggleColumn(col.key)}
@@ -1109,16 +1137,16 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
             value={editJql}
             onChange={(v) => { setEditJql(v); setJqlValid(true); setJqlError(null); }}
             onApply={handleApply}
-            fields={buildJQLFields({ workItemTypes, members, epics })}
+            fields={buildJQLFields(tJqlInput, { workItemTypes, members, epics, intakeLabel: (intake) => tIntake(`label.${intake}`) })}
             valid={jqlValid}
             error={jqlError}
           />
-          <button className="rounded-full p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600" title="JQL syntax help" aria-label="JQL syntax help">
+          <button className="rounded-full p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600" title={t("jQLSyntaxHelp")} aria-label={t("jQLSyntaxHelp")}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3M12 17h.01" /></svg>
           </button>
           <button onClick={handleApply} disabled={applyLoading}
             className="rounded-md bg-blue-600 px-4 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-            {applyLoading ? "..." : "Apply"}
+            {applyLoading ? "..." : t("apply")}
           </button>
         </div>
       )}
@@ -1144,7 +1172,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
                     isFrozenBorder={colIdx === frozenIdx} isFrozenHere={frozenUpTo === col.key} isLocked={isLocked}
                     sortDir={sortField === col.key ? (sortDir === "asc" ? "asc" : "desc") : null}
                     filterSelected={filterValues[col.key]} getFilterValues={() => getUniqueValues(col.key)}
-                    getFilterLeading={getFilterLeading(col.key)}
+                    getFilterLeading={getFilterLeading(col.key)} getFilterLabel={getFilterLabel(col.key)}
                     openPopover={headerPopover?.col === col.key ? headerPopover.kind : null}
                     onOpenPopover={(kind) => setHeaderPopover(kind ? { col: col.key, kind } : null)}
                     actions={{
@@ -1177,7 +1205,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
               </tr>
             )}
             {displayItems.length === 0 ? (
-              <tr><td colSpan={activeCols.length + 1} className="py-12 text-center text-[13px] text-slate-400">No items match this query</td></tr>
+              <tr><td colSpan={activeCols.length + 1} className="py-12 text-center text-[13px] text-slate-400">{t("noItemsMatchThisQuery")}</td></tr>
             ) : groupedItems ? (
               [...groupedItems.entries()].map(([groupName, groupItems]) => (
                 <GroupSection key={groupName} label={groupName} count={groupItems.length}>
@@ -1195,30 +1223,30 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
       {total > pageSize && (
         <div className="flex items-center justify-between border-t border-slate-200 px-4 py-2.5">
           <span className="text-[12px] text-slate-500">
-            Hiển thị {pageRangeStart}–{pageRangeEnd} / {total}
+            {t("hienThi", { pageRangeStart, pageRangeEnd, total })}
           </span>
           <div className="flex items-center gap-2">
             <span className="text-[12px] text-slate-400">
-              Trang {page} / {totalPages}
+              {t("trang", { page, totalPages })}
             </span>
             {hasPrevPage ? (
               <Link href={pageHref(page - 1)}
                 className="rounded border border-slate-200 bg-white px-3 py-1 text-[12px] font-medium text-slate-700 hover:bg-slate-50">
-                Trước
+                {t("truoc")}
               </Link>
             ) : (
               <span className="cursor-not-allowed rounded border border-slate-100 bg-slate-50 px-3 py-1 text-[12px] font-medium text-slate-300">
-                Trước
+                {t("truoc")}
               </span>
             )}
             {hasNextPage ? (
               <Link href={pageHref(page + 1)}
                 className="rounded border border-slate-200 bg-white px-3 py-1 text-[12px] font-medium text-slate-700 hover:bg-slate-50">
-                Sau
+                {t("sau")}
               </Link>
             ) : (
               <span className="cursor-not-allowed rounded border border-slate-100 bg-slate-50 px-3 py-1 text-[12px] font-medium text-slate-300">
-                Sau
+                {t("sau")}
               </span>
             )}
           </div>
@@ -1260,7 +1288,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
               const newHidden = keys.filter((k) => hiddenKeys.includes(k) && !visibleKeys.includes(k));
               await updateSheet(sheet.id, { columns: JSON.stringify(newVisible), hiddenColumns: JSON.stringify(newHidden) });
               router.refresh();
-            } catch { toast.error("Failed"); }
+            } catch { toast.error(t("failed")); }
           }}
         />
       )}

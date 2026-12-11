@@ -81,7 +81,9 @@ export interface OsTab {
 }
 
 /** Thanh tab dưới banner: nền trắng bo 8px, cao 40px; tab đang chọn chữ đậm xanh, gạch chân 2px xanh logo. Cuộn ngang trong thanh khi hẹp. */
-export function OsTabs({ tabs, active, className, ariaLabel = "Tab" }: { tabs: readonly OsTab[]; active: string; className?: string; ariaLabel?: string }) {
+export function OsTabs({ tabs, active, className, ariaLabel: ariaLabelProp }: { tabs: readonly OsTab[]; active: string; className?: string; ariaLabel?: string }) {
+  const tr = useTranslations("components.os.osUi");
+  const ariaLabel = ariaLabelProp ?? tr("tab");
   return (
     <ScrollTabsNav ariaLabel={ariaLabel} activeKey={active} className={cn("mb-4 rounded-lg bg-white px-2", className)}>
       <ul className="flex h-11 min-w-max items-stretch gap-1 md:h-10">

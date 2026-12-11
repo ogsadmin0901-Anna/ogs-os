@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { vnParts } from "@/lib/vn-time";
+import { formatDate, formatTime as formatClock } from "@/lib/locale-format";
+import type { AppLocale } from "@/i18n/locale";
 import { addDays, vnToday, vnYmd } from "@/lib/calendar-time";
 import { splitMentions } from "@/components/chat/chat-mentions";
 import { splitLinks } from "@/lib/linkify";
@@ -9,23 +10,20 @@ import { ChatIssueLink } from "@/components/chat/chat-issue-link";
 
 // Định dạng dùng chung của khung chat (danh sách tin, thread, ô soạn tin).
 
-const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 // Times and day groups in Vietnam time (UTC+7), never the process / browser timezone: the server render (UTC in
 // prod) and the browser must produce the same strings, or every chat page load is a hydration mismatch.
+/** Giờ của tin: 24h ở cả VI / EN ("14:05") — theo bộ định dạng chung (OGS-130). */
 export function formatTime(date: Date): string {
-  const p = vnParts(new Date(date));
-  const hour12 = p.hour % 12 || 12;
-  return `${hour12}:${String(p.minute).padStart(2, "0")} ${p.hour < 12 ? "AM" : "PM"}`;
+  return formatClock(new Date(date));
 }
 
-export function formatDateLabel(date: Date): string {
+/** Vạch ngày giữa các tin: "Hôm nay" / "Hôm qua" (theo bộ chữ), còn lại ngày theo ngôn ngữ (VI 09/12/2026 · EN Dec 9, 2026). */
+export function formatDateLabel(date: Date, locale: AppLocale, labels: { today: string; yesterday: string }): string {
   const ymd = vnYmd(new Date(date));
   const today = vnToday();
-  if (ymd === today) return "Today";
-  if (ymd === addDays(today, -1)) return "Yesterday";
-  const [year, month, day] = ymd.split("-").map(Number);
-  return `${MONTHS_SHORT[month - 1]} ${day}, ${year}`;
+  if (ymd === today) return labels.today;
+  if (ymd === addDays(today, -1)) return labels.yesterday;
+  return formatDate(ymd, locale);
 }
 
 export function getDateKey(date: Date): string {

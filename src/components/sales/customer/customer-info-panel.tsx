@@ -17,7 +17,7 @@ import { formatVnDateTime } from "@/components/sales/customer/customer-format";
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { BTN_OUTLINE, BTN_SOLID, CARD, FOCUS_RING, TagChips, splitTags } from "@/components/sales/customer/customer-ui";
 import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
-import { actionErrorMessage } from "@/lib/action-error";
+import { actionErrorMessage, actionErrorSource } from "@/lib/action-error";
 import { catalogSelectOptions, profileStatusLabelKey } from "@/lib/crm/customer-catalog-model";
 import { StatusChip, withStatusDots } from "@/components/crm/status-chip";
 import { groupSelectOptions } from "@/lib/crm/customer-group-model";
@@ -238,10 +238,11 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
       setEditing(false);
       router.refresh();
     } catch (err) {
+      const source = actionErrorSource(err);
       const msg = actionErrorMessage(err, tr("khongLuuDuocThongTin"));
-      if (isActiveBlockedMessage(msg)) setErrors({ profileStatusId: msg });
-      else if (msg.startsWith("Đã có khách tên này")) setErrors({ name: msg });
-      else if (msg.startsWith("Website")) setErrors({ website: msg });
+      if (isActiveBlockedMessage(source)) setErrors({ profileStatusId: msg });
+      else if (source.startsWith("Đã có khách tên này")) setErrors({ name: msg });
+      else if (source.startsWith("Website")) setErrors({ website: msg });
       else toast.error(msg);
     } finally {
       setSaving(false);

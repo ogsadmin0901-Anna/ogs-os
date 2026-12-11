@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { toast } from "sonner";
 import { CheckCircle2, Clock, LoaderCircle, Radio, RefreshCw } from "lucide-react";
 import { checkInLiveShift, listMyLiveShifts } from "@/actions/live-shifts";
-import { actionErrorMessage, isActionError } from "@/lib/action-error";
+import { actionErrorMessage, actionErrorSource, isActionError } from "@/lib/action-error";
 import {
   checkInOpensAt,
   groupShiftsByDay,
@@ -109,7 +109,7 @@ function CheckInForm({
     } catch (err) {
       if (isActionError(err)) {
         const message = actionErrorMessage(err);
-        if (message === LIVE_SHIFT_GONE) {
+        if (actionErrorSource(err) === LIVE_SHIFT_GONE) {
           onGone();
           return;
         }

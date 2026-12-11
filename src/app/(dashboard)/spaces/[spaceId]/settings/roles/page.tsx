@@ -7,6 +7,7 @@ import { getSpaceAccess } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
 import { spacePermissionCatalog } from "@/lib/space-permissions";
 import { humanUserWhere } from "@/lib/system-users";
+import { getTranslations } from "next-intl/server";
 
 // Cài đặt space → Vai trò & phân quyền (docs/SPACE-ROLES.md). Quản trị space (Owner / vai trò có "Quản trị space" /
 // ADMIN): thành viên + vai trò, ma trận vai trò × quyền. Người khác: thông báo + vai trò và quyền của chính mình.
@@ -18,6 +19,7 @@ export default async function SpaceRolesPage({
   params: Promise<{ spaceId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const t = await getTranslations("app.dashboard.spaces.spaceId.settings.roles.page");
   const [{ spaceId }, sp] = await Promise.all([params, searchParams]);
   const session = await requireAuth();
   const access = await getSpaceAccess(session, spaceId).catch(() => null);
@@ -25,10 +27,9 @@ export default async function SpaceRolesPage({
 
   const header = (
     <div>
-      <h1 className="text-[20px] font-bold text-slate-900">Vai trò &amp; phân quyền</h1>
+      <h1 className="text-[20px] font-bold text-slate-900">{t("vaiTroPhanQuyen")}</h1>
       <p className="mt-1 text-[13px] text-slate-500">
-        Ai trong space được làm gì. Mỗi thành viên giữ 1 vai trò; quyền của vai trò áp cho mọi thứ trong space (công việc, sprint,
-        dự án). Quyền toàn app (Goals, Users…) cấp ở trang Roles.
+        {t("aiTrongSpaceDuocLam")}
       </p>
     </div>
   );

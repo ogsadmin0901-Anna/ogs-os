@@ -30,6 +30,7 @@ import { GoogleMeetField } from "./google-meet-field";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 import { useAppLocale } from "@/components/i18n/use-format";
+import type { AppLocale } from "@/i18n/locale";
 import { LiveShiftField } from "./live-shift-field";
 
 export interface BlockFormValues {
@@ -106,13 +107,13 @@ const START_OPTIONS: Option[] = Array.from({ length: MINUTES_PER_DAY / SNAP_MINU
   return { value: String(minutes), label: formatMinutes(minutes) };
 });
 
-function endOptions(startMin: number): Option[] {
+function endOptions(startMin: number, locale: AppLocale): Option[] {
   // Mốc 15 phút đầu tiên cách giờ bắt đầu ≥ 15 phút (giờ bắt đầu lẻ vẫn ra khối hợp lệ).
   const first = Math.ceil((startMin + SNAP_MINUTES) / SNAP_MINUTES) * SNAP_MINUTES;
   const count = Math.max(0, Math.floor((MINUTES_PER_DAY - first) / SNAP_MINUTES) + 1);
   return Array.from({ length: count }, (_, i) => {
     const minutes = first + i * SNAP_MINUTES;
-    return { value: String(minutes), label: `${formatMinutes(minutes)} (${formatDuration(minutes - startMin)})` };
+    return { value: String(minutes), label: `${formatMinutes(minutes)} (${formatDuration(minutes - startMin, locale)})` };
   });
 }
 
@@ -197,7 +198,7 @@ export function BlockForm({ mode, initial, context, owners, onCancel, onSubmit, 
   };
 
   const startOptions = withCurrent(START_OPTIONS, startMin, formatMinutes(startMin));
-  const endChoices = withCurrent(endOptions(startMin), endMin, formatMinutes(endMin));
+  const endChoices = withCurrent(endOptions(startMin, locale), endMin, formatMinutes(endMin));
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
@@ -286,7 +287,7 @@ export function BlockForm({ mode, initial, context, owners, onCancel, onSubmit, 
           ) : (
             isYmd(day) && (
               <p className="text-[12px] text-slate-500">
-                {weekdayLong(dayOfWeek(day), locale)}, {formatDayMonth(day, locale)} · {formatDuration(endMin - startMin)}
+                {weekdayLong(dayOfWeek(day), locale)}, {formatDayMonth(day, locale)} · {formatDuration(endMin - startMin, locale)}
               </p>
             )
           )}

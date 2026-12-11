@@ -2,8 +2,10 @@ import { getPipelineStages } from "@/actions/crm";
 import { PipelineStagesManager } from "@/components/spaces/pipeline-stages-manager";
 import { getSpaceAccess } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
+import { getTranslations } from "next-intl/server";
 
 export default async function PipelineStagesPage({ params }: { params: Promise<{ spaceId: string }> }) {
+  const t = await getTranslations("app.dashboard.spaces.spaceId.settings.pipelineStages.page");
   const { spaceId } = await params;
   const session = await requireAuth();
   const [stages, access] = await Promise.all([
@@ -15,9 +17,9 @@ export default async function PipelineStagesPage({ params }: { params: Promise<{
   return (
     <div className="max-w-4xl space-y-4">
       <div>
-        <h1 className="text-[20px] font-bold text-slate-900">Pipeline Stages</h1>
+        <h1 className="text-[20px] font-bold text-slate-900">{t("pipelineStages")}</h1>
         <p className="text-[13px] text-slate-500 mt-1">
-          Manage the sales funnel stages. Deals move through these stages from left to right.
+          {t("manageTheSalesFunnelStages")}
         </p>
       </div>
 

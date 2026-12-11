@@ -14,12 +14,14 @@ import {
 } from "@/actions/crm-customer-groups";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
-import { EMPTY_GROUPS } from "@/lib/crm/customer-group-model";
 import { isSubmitEnter } from "@/lib/submit-enter";
+import { useTranslations } from "next-intl";
 
 const ADD_BTN = "flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700";
 
 export function CustomerGroupsManager({ groups, spaceId, canManage }: { groups: CustomerGroupRow[]; spaceId: string; canManage: boolean }) {
+  const t = useTranslations("components.crm.customerGroupsManager");
+  const tlCrm = useTranslations("common.crmLabels");
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -30,7 +32,7 @@ export function CustomerGroupsManager({ groups, spaceId, canManage }: { groups: 
   async function run(fn: () => Promise<unknown>, ok: string) {
     setBusy(true);
     try { await fn(); toast.success(ok); router.refresh(); return true; }
-    catch (err) { toast.error(actionErrorMessage(err, "Không lưu được — thử lại sau")); return false; }
+    catch (err) { toast.error(actionErrorMessage(err, t("khongLuuDuocThuLai"))); return false; }
     finally { setBusy(false); }
   }
 
@@ -40,10 +42,10 @@ export function CustomerGroupsManager({ groups, spaceId, canManage }: { groups: 
 
   async function save() {
     if (busy) return;
-    if (!name.trim()) { toast.error("Nhập tên nhóm"); return; }
+    if (!name.trim()) { toast.error(t("nhapTenNhom")); return; }
     const ok = editingId
-      ? await run(() => updateCustomerGroup(editingId, { name: name.trim() }), "Đã lưu")
-      : await run(() => createCustomerGroup({ spaceId, name: name.trim() }), "Đã thêm nhóm");
+      ? await run(() => updateCustomerGroup(editingId, { name: name.trim() }), t("daLuu"))
+      : await run(() => createCustomerGroup({ spaceId, name: name.trim() }), t("daThemNhom"));
     if (ok) closeForm();
   }
 
@@ -52,31 +54,31 @@ export function CustomerGroupsManager({ groups, spaceId, canManage }: { groups: 
     const j = idx + dir;
     if (j < 0 || j >= ids.length) return;
     [ids[idx], ids[j]] = [ids[j], ids[idx]];
-    void run(() => reorderCustomerGroups(spaceId, ids), "Đã đổi thứ tự");
+    void run(() => reorderCustomerGroups(spaceId, ids), t("daDoiThuTu"));
   }
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <span className="text-[12px] text-slate-500">{groups.length} nhóm</span>
-        {canManage && groups.length > 0 && <button type="button" onClick={startAdd} className={ADD_BTN}>+ Thêm nhóm</button>}
+        <span className="text-[12px] text-slate-500">{t("nhom", { length: groups.length })}</span>
+        {canManage && groups.length > 0 && <button type="button" onClick={startAdd} className={ADD_BTN}>{t("themNhom")}</button>}
       </div>
 
       {(adding || editingId) && (
         <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/30 p-4">
-          <h4 className="text-[13px] font-semibold text-slate-800">{editingId ? "Sửa nhóm" : "Nhóm mới"}</h4>
+          <h4 className="text-[13px] font-semibold text-slate-800">{editingId ? t("suaNhom") : t("nhomMoi")}</h4>
           <div>
-            <label htmlFor="customer-group-name" className="text-[11px] font-medium uppercase text-slate-500">Tên nhóm</label>
+            <label htmlFor="customer-group-name" className="text-[11px] font-medium uppercase text-slate-500">{t("tenNhom")}</label>
             <input id="customer-group-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} autoFocus
               onKeyDown={(e) => { if (isSubmitEnter(e)) void save(); if (e.key === "Escape") closeForm(); }}
               className="mt-1 w-full max-w-xs rounded-md border border-slate-200 px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-blue-400"
-              placeholder="vd Khách lớn, Đại lý, Khách lẻ" />
+              placeholder={t("vdKhachLonDaiLy")} />
           </div>
           <div className="flex items-center gap-2 pt-1">
             <button type="button" disabled={busy} onClick={() => void save()} className="rounded-md bg-blue-600 px-4 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-              {editingId ? "Lưu" : "Thêm"}
+              {editingId ? t("luu") : t("them")}
             </button>
-            <button type="button" onClick={closeForm} className="rounded-md border border-slate-200 px-4 py-1.5 text-[12px] font-medium text-slate-600 hover:bg-slate-50">Huỷ</button>
+            <button type="button" onClick={closeForm} className="rounded-md border border-slate-200 px-4 py-1.5 text-[12px] font-medium text-slate-600 hover:bg-slate-50">{t("huy")}</button>
           </div>
         </div>
       )}
@@ -84,18 +86,18 @@ export function CustomerGroupsManager({ groups, spaceId, canManage }: { groups: 
       <div className="rounded-lg border border-slate-200 bg-white">
         {groups.length === 0 ? (
           <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-            <p className="text-[13px] text-slate-500">{EMPTY_GROUPS}</p>
-            {canManage && !adding && <button type="button" onClick={startAdd} className={ADD_BTN}>Thêm nhóm</button>}
+            <p className="text-[13px] text-slate-500">{tlCrm("emptyGroups")}</p>
+            {canManage && !adding && <button type="button" onClick={startAdd} className={ADD_BTN}>{t("themNhomB")}</button>}
           </div>
         ) : (
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                <th className="w-[70px] px-4 py-2.5 text-left">Thứ tự</th>
-                <th className="px-4 py-2.5 text-left">Nhóm</th>
-                <th className="w-[90px] px-4 py-2.5 text-center">Khách</th>
-                <th className="w-[110px] px-4 py-2.5 text-center">Trạng thái</th>
-                {canManage && <th className="w-[200px] px-4 py-2.5 text-right">Thao tác</th>}
+                <th className="w-[70px] px-4 py-2.5 text-left">{t("thuTu")}</th>
+                <th className="px-4 py-2.5 text-left">{t("nhomB")}</th>
+                <th className="w-[90px] px-4 py-2.5 text-center">{t("khach")}</th>
+                <th className="w-[110px] px-4 py-2.5 text-center">{t("trangThai")}</th>
+                {canManage && <th className="w-[200px] px-4 py-2.5 text-right">{t("thaoTac")}</th>}
               </tr>
             </thead>
             <tbody>
@@ -104,8 +106,8 @@ export function CustomerGroupsManager({ groups, spaceId, canManage }: { groups: 
                   <td className="px-4 py-2.5">
                     {canManage ? (
                       <div className="flex gap-0.5 text-slate-500">
-                        <button type="button" disabled={busy || idx === 0} onClick={() => move(idx, -1)} className="rounded px-1 hover:bg-slate-100 disabled:opacity-30" aria-label={`Đưa ${g.name} lên`}>↑</button>
-                        <button type="button" disabled={busy || idx === groups.length - 1} onClick={() => move(idx, 1)} className="rounded px-1 hover:bg-slate-100 disabled:opacity-30" aria-label={`Đưa ${g.name} xuống`}>↓</button>
+                        <button type="button" disabled={busy || idx === 0} onClick={() => move(idx, -1)} className="rounded px-1 hover:bg-slate-100 disabled:opacity-30" aria-label={t("duaLen", { name: g.name })}>↑</button>
+                        <button type="button" disabled={busy || idx === groups.length - 1} onClick={() => move(idx, 1)} className="rounded px-1 hover:bg-slate-100 disabled:opacity-30" aria-label={t("duaXuong", { name: g.name })}>↓</button>
                       </div>
                     ) : <span className="font-mono text-[12px] text-slate-500">{idx + 1}</span>}
                   </td>
@@ -115,16 +117,16 @@ export function CustomerGroupsManager({ groups, spaceId, canManage }: { groups: 
                   <td className="px-4 py-2.5 text-center text-[12px] tabular-nums text-slate-600">{g.customers}</td>
                   <td className="px-4 py-2.5 text-center">
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${g.active ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-500"}`}>
-                      {g.active ? "Đang dùng" : "Ngừng dùng"}
+                      {g.active ? t("dangDung") : t("ngungDung")}
                     </span>
                   </td>
                   {canManage && (
                     <td className="px-4 py-2.5">
                       <div className="flex items-center justify-end gap-3 text-[12px] font-medium">
-                        <button type="button" onClick={() => startEdit(g)} className="text-blue-600 hover:underline">Sửa</button>
-                        <button type="button" disabled={busy} onClick={() => void run(() => updateCustomerGroup(g.id, { active: !g.active }), g.active ? "Đã ngừng dùng" : "Đã dùng lại")}
-                          className="text-slate-600 hover:underline">{g.active ? "Ngừng dùng" : "Dùng lại"}</button>
-                        <button type="button" onClick={() => setConfirm(g)} className="text-red-600 hover:underline">Xoá</button>
+                        <button type="button" onClick={() => startEdit(g)} className="text-blue-600 hover:underline">{t("sua")}</button>
+                        <button type="button" disabled={busy} onClick={() => void run(() => updateCustomerGroup(g.id, { active: !g.active }), g.active ? t("daNgungDung") : t("daDungLai"))}
+                          className="text-slate-600 hover:underline">{g.active ? t("ngungDung") : t("dungLai")}</button>
+                        <button type="button" onClick={() => setConfirm(g)} className="text-red-600 hover:underline">{t("xoa")}</button>
                       </div>
                     </td>
                   )}
@@ -137,12 +139,12 @@ export function CustomerGroupsManager({ groups, spaceId, canManage }: { groups: 
 
       <ConfirmDialog
         open={confirm !== null}
-        title="Xoá nhóm khách?"
-        description={confirm ? `Xoá nhóm "${confirm.name}"? Nhóm đang có khách thì không xoá được — hãy Ngừng dùng.` : undefined}
-        confirmLabel="Xoá"
-        cancelLabel="Huỷ"
+        title={t("xoaNhomKhach")}
+        description={confirm ? t("xoaNhomNhomDangCo", { name: confirm.name }) : undefined}
+        confirmLabel={t("xoa")}
+        cancelLabel={t("huy")}
         variant="danger"
-        onConfirm={() => { const g = confirm; setConfirm(null); if (g) void run(() => deleteCustomerGroup(g.id), "Đã xoá"); }}
+        onConfirm={() => { const g = confirm; setConfirm(null); if (g) void run(() => deleteCustomerGroup(g.id), t("daXoa")); }}
         onCancel={() => setConfirm(null)}
       />
     </div>

@@ -7,6 +7,7 @@ import { CeoFilterBar } from "@/components/ceo/ceo-filter-bar";
 import { CeoListTable } from "@/components/ceo/ceo-list-table";
 import { CeoExportButton } from "@/components/ceo/ceo-export-button";
 import Link from "next/link";
+import { localizeServerError } from "@/i18n/server-errors.server";
 import { getTranslations } from "next-intl/server";
 
 // Danh sách chung nhiều space của 1 thẻ Tổng quan CEO (OGS-36). URL mang thẻ, kỳ, bộ lọc, trang → Quay lại / breadcrumb về đúng chỗ.
@@ -22,6 +23,8 @@ export default async function CeoListPage({ searchParams }: { searchParams: Prom
 
   const today = vnToday();
   const q = parseCeoQuery(await searchParams, today);
+  // Câu lỗi kỳ theo ngôn ngữ người dùng (OGS-130).
+  const qError = await localizeServerError(q.error);
   const card = q.card ?? "overdue";
   const [options, list] = await Promise.all([
     loadFilterOptions(session),
@@ -55,12 +58,12 @@ export default async function CeoListPage({ searchParams }: { searchParams: Prom
         team={q.team}
         customer={q.customer}
         card={card}
-        error={q.error}
+        error={qError}
         today={today}
         options={options}
       />
       {q.error || !list ? (
-        <CeoFilterError message={q.error ?? t("kyKhongHopLe")} />
+        <CeoFilterError message={qError ?? t("kyKhongHopLe")} />
       ) : list.page ? (
         <CeoListTable kind={card} data={list.page} pageHref={(p) => ceoListHref(q, card, p)} />
       ) : (

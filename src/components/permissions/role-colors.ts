@@ -2,6 +2,7 @@
 // Class viết nguyên chuỗi (Tailwind v4 quét chuỗi tĩnh).
 
 import { isRoleColorKey, type RoleColorKey } from "@/lib/rbac/role-admin-model";
+import type { Translate } from "@/i18n/translate";
 
 export interface RoleColor {
   /** Chấm tròn đặc. */
@@ -67,16 +68,16 @@ export const ROLE_COLOR_PALETTE: Readonly<Record<RoleColorKey, RoleColor>> = {
   slate: SLATE,
 };
 
-export const ROLE_COLOR_LABELS: Readonly<Record<RoleColorKey, string>> = {
-  violet: "Tím",
-  azure: "Xanh dương",
-  emerald: "Xanh lá",
-  cyan: "Xanh ngọc",
-  amber: "Vàng cam",
-  teal: "Xanh mòng két",
-  rose: "Hồng đỏ",
-  slate: "Xám",
-};
+export const ROLE_COLOR_LABELS = (t: Translate): Readonly<Record<RoleColorKey, string>> => ({
+  violet: t("tim"),
+  azure: t("xanhDuong"),
+  emerald: t("xanhLa"),
+  cyan: t("xanhNgoc"),
+  amber: t("vangCam"),
+  teal: t("xanhMongKet"),
+  rose: t("hongDo"),
+  slate: t("xam"),
+});
 
 const SPACE_BUILT_IN: Readonly<Record<string, RoleColor>> = { owner: VIOLET, manager: BLUE, member: EMERALD, viewer: SLATE };
 const GLOBAL_SYSTEM: Readonly<Record<string, RoleColor>> = { admin: VIOLET, qa: CYAN, dev: BLUE, sale: EMERALD, operation: AMBER };

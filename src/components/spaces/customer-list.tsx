@@ -23,7 +23,7 @@ import { useSeededSync } from "@/hooks/use-session-sync";
 import { InlineLoadError, ScreenError, ScreenForbidden, StaleDataNotice } from "@/components/screen-state";
 import { CustomerListTable, type CustomerSelection, type CustomerSheetConfig } from "@/components/sales/customer/customer-list-table";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { actionErrorMessage } from "@/lib/action-error";
+import { actionErrorMessage, actionErrorSource } from "@/lib/action-error";
 import type { LeadOptions } from "@/actions/crm-leads";
 import type { CustomerPageCrmLookups } from "@/actions/crm-customer-stages";
 import { exportCustomers, type CustomerExcelMeta } from "@/actions/crm-customer-excel";
@@ -37,7 +37,7 @@ import { catalogSelectOptions, defaultProfileStatusId, profileStatusLabelKey } f
 import { StatusChip, withStatusDots } from "@/components/crm/status-chip";
 import { contactFieldErrors, isActiveBlockedMessage, isActiveProfileStatus, missingCodesFromActiveBlockedMessage, type ActiveRequirement } from "@/lib/crm/customer-info-model";
 import { customerProfileHref } from "@/lib/crm/customer-profile-model";
-import { duplicateNameMessage, findDuplicateName } from "@/lib/crm/customer-name";
+import { findDuplicateName } from "@/lib/crm/customer-name";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 import { useAppLocale } from "@/components/i18n/use-format";
@@ -542,16 +542,16 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
       setFieldValues(map);
       setFieldsLoaded(true);
     }).catch((err) => {
-      toast.error(actionErrorMessage(err, "Failed to load custom fields"));
+      toast.error(actionErrorMessage(err, t("failedToLoadCustomFields")));
       // Still mark loaded so the panel renders the rest instead of hanging.
       setFieldsLoaded(true);
     });
-  }, [spaceId, customer.id]);
+  }, [spaceId, customer.id, t]);
 
   // Auto-save
   async function autoSave(patch: Record<string, unknown>) {
     try { await updateCustomer(customer.id, patch); router.refresh(); }
-    catch (err) { toast.error(actionErrorMessage(err, "Failed")); }
+    catch (err) { toast.error(actionErrorMessage(err, t("failedB"))); }
   }
   // Tên trùng khách khác (OGS-57) → báo dưới ô tên, không lưu.
   const onNameBlur = async () => {
@@ -566,9 +566,10 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
     setStatusError(null);
     try { await updateCustomer(customer.id, { profileStatusId: v || null }); router.refresh(); }
     catch (err) {
+      const source = actionErrorSource(err);
       const msg = actionErrorMessage(err, t("khongDoiDuocTrangThai"));
       setProfileStatusId(prev);
-      if (isActiveBlockedMessage(msg)) setStatusError(msg);
+      if (isActiveBlockedMessage(source)) setStatusError(msg);
       else toast.error(msg);
     }
   };
@@ -809,6 +810,7 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
   onSuccess: (customerId: string) => void;
 }) {
   const t = useTranslations("components.spaces.customerList");
+  const tlCrm = useTranslations("common.crmLabels");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -822,7 +824,7 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
   const [saving, setSaving] = useState(false);
 
   const localDup = useMemo(() => findDuplicateName(name, customers.map((c) => ({ id: c.id, code: c.code ?? null, name: c.name }))), [name, customers]);
-  const nameError = localDup ? duplicateNameMessage(localDup) : serverNameError;
+  const nameError = localDup ? tlCrm("daCoKhachTen", { name: `${localDup.code ? `${localDup.code} – ` : ""}${localDup.name.trim()}` }) : serverNameError;
   const statusOptions = withStatusDots(catalogSelectOptions(leadOptions.profileStatuses, null, leadOptions.profileStatuses.length ? null : t("chuaCo")), leadOptions.profileStatuses);
   // OGS-59: tạo mới chọn luôn Active mà thiếu pháp nhân / PIC / đầu mối chính → báo dưới ô Trạng thái.
   const [createStatusError, setCreateStatusError] = useState<string | null>(null);
@@ -864,9 +866,10 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
       toast.success(t("daThemKhachHang", { value: created.code ?? "" }).trim());
       onSuccess(created.id);
     } catch (err) {
+      const source = actionErrorSource(err);
       const msg = actionErrorMessage(err, t("khongThemDuocKhachHang"));
-      if (msg.startsWith("Đã có khách tên này")) setServerNameError(msg);
-      else if (isActiveBlockedMessage(msg)) setCreateStatusError(msg);
+      if (source.startsWith("Đã có khách tên này")) setServerNameError(msg);
+      else if (isActiveBlockedMessage(source)) setCreateStatusError(msg);
       else toast.error(msg);
     } finally {
       setSaving(false);

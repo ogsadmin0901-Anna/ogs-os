@@ -6,10 +6,11 @@ import { toast } from "sonner";
 import { setTaskProgress } from "@/actions/work-week";
 import { Label } from "@/components/ui/label";
 import { toastActionError } from "@/lib/toast-helpers";
-import { panelProgress, panelProgressLabel, parsePercentInput, type PanelChecklistEntry } from "@/lib/work-week/panel-progress";
+import { panelProgress, parsePercentInput, type PanelChecklistEntry } from "@/lib/work-week/panel-progress";
 import { PERCENT_MAX, PERCENT_MIN } from "@/lib/work-week/progress";
 import type { WeekTaskKind } from "@/lib/work-week/types";
 import { useTranslations } from "next-intl";
+import { LIB_FORMAT_NS, progressLabel } from "@/components/i18n/lib-format";
 import type { Translate } from "@/i18n/translate";
 
 // Ô "% tiến độ" trong Details của side panel work item / subtask (owner 2026-11-03: "thiếu cho nhập % process").
@@ -37,6 +38,7 @@ export interface TaskProgressFieldProps {
 
 export function TaskProgressField({ task, status, progress, subtasks, onSaved }: TaskProgressFieldProps) {
   const t = useTranslations("components.spaces.taskProgressField");
+  const tLib = useTranslations(LIB_FORMAT_NS);
   const router = useRouter();
   const [saved, setSaved] = useState<number | null>(progress ?? null);
   // Trang chi tiết: router.refresh() đưa % mới từ server xuống → lấy lại (side panel giữ prop cũ → dùng bản đã lưu).
@@ -83,7 +85,7 @@ export function TaskProgressField({ task, status, progress, subtasks, onSaved }:
   if (view.mode !== "manual") {
     return (
       <div className="flex min-h-8 items-center gap-2.5 px-2" data-task-progress={view.mode} title={view.mode === "checklist" ? CHECKLIST_HINT(t) : DONE_HINT(t)}>
-        <span className="shrink-0 text-[12px] font-medium tabular-nums text-slate-700">{panelProgressLabel(view)}</span>
+        <span className="shrink-0 text-[12px] font-medium tabular-nums text-slate-700">{progressLabel(tLib, view)}</span>
         <ProgressBar percent={view.percent} />
       </div>
     );

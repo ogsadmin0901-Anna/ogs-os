@@ -6,11 +6,13 @@ import { can } from "@/lib/rbac/can";
 import { getSpaces } from "@/actions/spaces";
 import { isHiddenSpaceType } from "@/lib/space-types";
 import { SpaceCard, type SpaceCardData } from "@/components/spaces/space-card";
+import { getTranslations } from "next-intl/server";
 
 // Danh sách space (chỉ space mình là thành viên — getSpaces). Thẻ cùng một khung cố định (tên · mã + loại · mô tả 2 dòng ·
 // chân thẻ thành viên + số việc) để mọi thẻ cao bằng nhau dù có / không có mô tả hay thành viên.
 
 export default async function SpacesPage() {
+  const t = await getTranslations("app.dashboard.spaces.page");
   const session = await requireAuth();
   // Space DISCOVERY cũ (đã ngừng — docs/discovery-removal.md) không hiện trong danh sách.
   const [spaces, canCreate] = await Promise.all([
@@ -39,8 +41,8 @@ export default async function SpacesPage() {
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Spaces</h1>
-          <p className="mt-1 text-[14px] text-slate-500">Không gian làm việc bạn tham gia.</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t("spaces")}</h1>
+          <p className="mt-1 text-[14px] text-slate-500">{t("khongGianLamViecBan")}</p>
         </div>
         {canCreate && (
           <Link
@@ -48,16 +50,16 @@ export default async function SpacesPage() {
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2"
           >
             <Plus size={16} aria-hidden />
-            Tạo space
+            {t("taoSpace")}
           </Link>
         )}
       </div>
 
       {cards.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white/60 px-6 py-14 text-center">
-          <p className="text-[14px] font-medium text-slate-700">Bạn chưa tham gia space nào</p>
+          <p className="text-[14px] font-medium text-slate-700">{t("banChuaThamGiaSpace")}</p>
           <p className="mt-1 text-[13px] text-slate-500">
-            {canCreate ? "Tạo space đầu tiên để bắt đầu." : "Nhờ Owner của space thêm bạn vào làm thành viên."}
+            {canCreate ? t("taoSpaceDauTienDe") : t("nhoOwnerCuaSpaceThem")}
           </p>
         </div>
       ) : (

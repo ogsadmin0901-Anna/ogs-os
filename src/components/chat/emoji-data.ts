@@ -445,6 +445,7 @@ const FLAGS: readonly Row[] = [
   ["📍", "Vị trí", "location pin địa điểm"],
 ];
 
+// i18n-ignore — nhãn nhóm hiển thị dịch theo id ở emoji-picker.tsx (khoá components.chat.emojiData.<id>), bản tiếng Việt ở đây cho test.
 export const EMOJI_CATEGORIES: readonly EmojiCategory[] = [
   { id: "smileys", label: "Mặt cười", items: rows(SMILEYS) },
   { id: "people", label: "Cử chỉ & người", items: rows(PEOPLE) },
@@ -463,4 +464,9 @@ const BY_EMOJI = new Map(ALL_EMOJIS.map((item) => [item.emoji, item]));
 /** Tên emoji (aria-label / tooltip); emoji ngoài bộ (vd reaction cũ) → chính nó. */
 export function emojiName(emoji: string): string {
   return BY_EMOJI.get(emoji)?.name ?? emoji;
+}
+
+/** Tên emoji theo ngôn ngữ giao diện: bộ tên chỉ có tiếng Việt → giao diện khác "vi" dùng chính emoji (OGS-130). */
+export function emojiLabel(emoji: string, locale: string): string {
+  return locale === "vi" ? emojiName(emoji) : emoji;
 }

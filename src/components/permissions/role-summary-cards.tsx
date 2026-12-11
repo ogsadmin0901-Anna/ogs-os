@@ -3,6 +3,7 @@
 import { Lock } from "lucide-react";
 import { allRowKeys, effectivePermissions, summarizeRole, type MatrixGroup, type MatrixRules, type SummaryOptions } from "./matrix-model";
 import type { MatrixRoleColumn } from "./permission-matrix";
+import { useTranslations } from "next-intl";
 
 interface RoleSummaryCardsProps {
   roles: MatrixRoleColumn[];
@@ -26,23 +27,25 @@ interface RoleSummaryCardsProps {
  * đổi ô là câu tóm tắt đổi theo.
  */
 export function RoleSummaryCards({ roles, groups, rules, current, dirtyRoles, highlights, noun, extra, meterGroups, onSelect, selectedKey }: RoleSummaryCardsProps) {
+  const tMatrixModel = useTranslations("components.permissions.matrixModel");
+  const t = useTranslations("components.permissions.roleSummaryCards");
   const candidates = allRowKeys(groups);
   const allKeys = new Set(candidates);
   return (
     <ul
-      aria-label="Tóm tắt vai trò"
+      aria-label={t("tomTatVaiTro")}
       className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(176px,1fr))] sm:overflow-visible sm:px-0 sm:pb-0"
     >
       {roles.map((role) => {
         const effective = role.locked ? allKeys : effectivePermissions(current(role.key), rules, candidates);
-        const summary = summarizeRole(effective, groups, { highlights, locked: role.locked, noun, extra });
+        const summary = summarizeRole(tMatrixModel, effective, groups, { highlights, locked: role.locked, noun, extra });
         const selected = selectedKey === role.key;
         // Cả thẻ bấm được (li role="button" — thẻ có <p> / <dl> nên không bọc trong <button>).
         const clickable = onSelect
           ? {
               role: "button" as const,
               tabIndex: 0,
-              "aria-label": `Mở chi tiết role ${role.name}`,
+              "aria-label": t("moChiTietRole", { name: role.name }),
               "aria-pressed": selected,
               onClick: () => onSelect(role.key),
               onKeyDown: (e: React.KeyboardEvent<HTMLLIElement>) => {
@@ -52,7 +55,7 @@ export function RoleSummaryCards({ roles, groups, rules, current, dirtyRoles, hi
                 }
               },
             }
-          : { "aria-label": `Tóm tắt ${role.name}` };
+          : { "aria-label": t("tomTat", { name: role.name }) };
         return (
           <li
             key={role.key}
@@ -70,7 +73,7 @@ export function RoleSummaryCards({ roles, groups, rules, current, dirtyRoles, hi
                 {role.name}
               </span>
               {dirtyRoles.has(role.key) && (
-                <span className="ml-auto shrink-0 rounded-full border border-amber-200 bg-amber-50 px-1.5 text-[10px] font-semibold text-amber-800">Chưa lưu</span>
+                <span className="ml-auto shrink-0 rounded-full border border-amber-200 bg-amber-50 px-1.5 text-[10px] font-semibold text-amber-800">{t("chuaLuu")}</span>
               )}
             </div>
             <p className="mt-0.5 text-[12px] text-slate-500">{role.subtitle}</p>
@@ -102,8 +105,7 @@ export function RoleSummaryCards({ roles, groups, rules, current, dirtyRoles, hi
               <p className="mt-1.5 text-[11px] text-slate-500">
                 <span className="font-medium tabular-nums text-slate-600">
                   {summary.granted}/{summary.total}
-                </span>{" "}
-                quyền
+                </span>{t("quyen")}
               </p>
             )}
           </li>

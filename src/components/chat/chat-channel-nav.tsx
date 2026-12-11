@@ -15,6 +15,7 @@ import { useChatT } from "@/components/chat/chat-locale";
 import { groupChatChannels } from "@/lib/chat/chat-channel-model";
 import type { ChatTranslator } from "@/lib/chat/chat-i18n";
 import { projectChatHref } from "@/lib/projects/project-chat-model";
+import { useTranslations } from "next-intl";
 
 // Danh sách kênh + tin nhắn riêng của 09 Chat (OGS-71): chuyển từ sidebar cũ vào cột trái của trang Chat, giữ nguyên hành vi
 // (số chưa đọc realtime, trạng thái online ~15s, bấm người chưa có DM → tạo DM). Mobile: /chat chỉ hiện danh sách, vào 1 kênh
@@ -57,6 +58,7 @@ export function ChatChannelNav({
   unreadCounts?: Record<string, number>;
   onlineUsers: ChatNavUser[];
 }) {
+  const tr = useTranslations("components.chat.chatChannelNav");
   const pathname = usePathname();
   const router = useRouter();
   const unreadCounts = useChatUnreadCounts(serverUnreadCounts);
@@ -216,7 +218,7 @@ export function ChatChannelNav({
                   href={`/chat/${ch.id}`}
                   className="flex min-w-0 flex-1 items-center gap-2 after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[#377301]/50"
                 >
-                  <span className="flex-1 truncate">{other.name ?? "Không rõ"}</span>
+                  <span className="flex-1 truncate">{other.name ?? tr("khongRo")}</span>
                   {unread > 0 ? (
                     <UnreadBadge n={unread} />
                   ) : info ? (
@@ -248,7 +250,7 @@ export function ChatChannelNav({
                   onClick={() => handleStartDM(user.id)}
                   className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[#377301]/50"
                 >
-                  <span className={cn("flex-1 truncate", user.online ? "font-medium text-slate-700" : "text-slate-400")}>{user.name ?? "Không rõ"}</span>
+                  <span className={cn("flex-1 truncate", user.online ? "font-medium text-slate-700" : "text-slate-400")}>{user.name ?? tr("khongRo")}</span>
                   <span className={cn("shrink-0 rounded-full px-1 py-0.5 text-[8px] font-semibold", roleBadgeClass(user.role, "bg-green-100 text-green-600"))}>
                     {roleBadgeText(user.role)}
                   </span>

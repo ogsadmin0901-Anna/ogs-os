@@ -17,7 +17,7 @@ import {
   listTemplateProjects,
   previewTemplateApplication,
 } from "@/actions/process-templates";
-import { ALL_CATEGORIES, MSG, appliedNotice, canSubmitApply, customerOptionLabel, customerProjectsHref, defaultEpicId, filterTemplatesByCategory, formatYmd, groupSteps, pendingStepIds, stepDueDate, submitLabel } from "@/lib/process-templates/apply-model";
+import { ALL_CATEGORIES, appliedNotice, canSubmitApply, customerOptionLabel, customerProjectsHref, defaultEpicId, filterTemplatesByCategory, formatYmd, groupSteps, pendingStepIds, stepDueDate } from "@/lib/process-templates/apply-model";
 import type {
   ApplyTemplateResult,
   TemplateCatalog,
@@ -97,7 +97,7 @@ function TemplateStep({
         <legend className={FIELD_LABEL}>{tr("mauQuyTrinh")}</legend>
         {shown.length === 0 ? (
           <p data-apply-template-empty className={cn(MUTED, "rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center")}>
-            {MSG.noTemplates}
+            {tr("chuaCoMauChoLoai")}
           </p>
         ) : (
           <ul className="space-y-2">
@@ -192,7 +192,7 @@ function TargetStep({
             <p className={MUTED}>{tr("dangTaiDuAn")}</p>
           ) : projects.length === 0 ? (
             <div data-apply-template-no-project className={cn(MUTED, "rounded-lg border border-dashed border-slate-200 px-3 py-3 text-center")}>
-              <p>{customer ? MSG.noProjects : MSG.noProjectsAtAll}</p>
+              <p>{customer ? tr("khachChuaCoDuAnXem") : tr("chuaCoDuAnXem")}</p>
               {/* Khách chưa có dự án (OGS-114): sang hồ sơ khách, tab Dự án & Việc để gắn / tạo dự án rồi quay lại áp mẫu. */}
               {customer && (
                 <Link
@@ -290,7 +290,9 @@ function PreviewStep({
 }) {
   const tr = useTranslations("components.projects.applyTemplateDialog");
   const startId = useId();
-  const notice = appliedNotice(preview.template.name, preview.template.version, preview.existingCount, preview.steps.length);
+  const notice = appliedNotice(preview.template.name, preview.template.version, preview.existingCount, preview.steps.length) === null
+    ? null
+    : tr("daApMau", { name: preview.template.name, version: preview.template.version, existing: preview.existingCount, total: preview.steps.length });
   const groups = groupSteps(preview.steps);
   return (
     <div className="space-y-4">
@@ -324,7 +326,7 @@ function PreviewStep({
           {(id) =>
             preview.epics.length === 0 ? (
               <p data-apply-template-no-epic role="alert" className={ALERT_ERROR}>
-                {MSG.noEpic}
+                {tr("duAnChuaCoEpic")}
               </p>
             ) : (
               <CustomSelect
@@ -610,7 +612,7 @@ export function ApplyTemplateDialog({
     );
     primary = (
       <button type="button" data-apply-template-submit disabled={!canSubmit} onClick={() => void submit()} className={SUBMIT_BUTTON}>
-        {submitLabel(selectedCount, pending.length, submitting)}
+        {pending.length === 0 ? tr("daDuViec") : submitting ? tr("dangTaoViec") : tr("taoSoViec", { count: selectedCount })}
       </button>
     );
   }

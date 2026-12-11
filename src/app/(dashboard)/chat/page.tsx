@@ -1,5 +1,7 @@
+import { useTranslations } from "next-intl";
 // /chat chưa chọn kênh: desktop hiện lời nhắc cạnh danh sách kênh; mobile chỉ hiện danh sách kênh (chat-channel-nav).
 export default function ChatPage() {
+  const t = useTranslations("app.dashboard.chat.page");
   return (
     <div className="hidden flex-1 items-center justify-center md:flex">
       <div className="text-center">
@@ -8,8 +10,8 @@ export default function ChatPage() {
             <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
           </svg>
         </div>
-        <h2 className="text-[16px] font-semibold text-slate-800">Chọn một kênh</h2>
-        <p className="mt-1 text-[13px] text-slate-500">Chọn kênh hoặc người ở cột bên trái để bắt đầu trò chuyện</p>
+        <h2 className="text-[16px] font-semibold text-slate-800">{t("chonMotKenh")}</h2>
+        <p className="mt-1 text-[13px] text-slate-500">{t("chonKenhHoacNguoiO")}</p>
       </div>
     </div>
   );

@@ -20,7 +20,7 @@ export function CustomerViewSwitch({ active, hasSheet, onChange }: {
 
   return (
     <div role="group" aria-label={t("kieuXem")} className="inline-flex h-8 items-center rounded-md border border-slate-200 bg-white p-0.5">
-      {views.map(({ value, label }) => {
+      {views.map(({ value }) => {
         const on = value === active;
         const Icon = VIEW_ICON[value];
         return (
@@ -28,7 +28,7 @@ export function CustomerViewSwitch({ active, hasSheet, onChange }: {
             className={`${value === "sheet" ? "hidden md:flex" : "flex"} h-full items-center gap-1 rounded px-2 text-[12px] font-medium transition-colors ${
               on ? "bg-slate-100 text-slate-900" : "text-slate-500 hover:text-slate-800"
             }`}>
-            <Icon size={13} aria-hidden /> {label}
+            <Icon size={13} aria-hidden /> {t(value === "sheet" ? "viewSheet" : "viewList")}
           </button>
         );
       })}

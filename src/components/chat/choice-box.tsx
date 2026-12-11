@@ -5,6 +5,7 @@ import { Check, SendHorizontal } from "lucide-react";
 import { pickedOption } from "@/lib/agent/chat-options-model";
 import { isSubmitEnter } from "@/lib/submit-enter";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Hộp chọn câu trả lời dưới câu hỏi của Agent (chat-options-model.ts): mỗi lựa chọn 1 dòng có chấm chọn, lựa chọn đầu là "Gợi ý" (đã chọn
 // sẵn), dòng cuối "Khác" để tự gõ; bấm "Gửi" mới gửi (tránh bấm nhầm). Đã có câu trả lời (`answer`) → hộp khoá, tô lựa chọn đã chọn.
@@ -21,6 +22,7 @@ interface ChoiceBoxProps {
 }
 
 export function ChoiceBox({ name, options, answer, onSend }: ChoiceBoxProps) {
+  const t = useTranslations("components.chat.choiceBox");
   const locked = answer !== undefined;
   const [selected, setSelected] = useState(0);
   const [other, setOther] = useState("");
@@ -49,7 +51,7 @@ export function ChoiceBox({ name, options, answer, onSend }: ChoiceBoxProps) {
 
   return (
     <fieldset disabled={disabled} className="mt-1.5 w-full max-w-md overflow-hidden rounded-lg border border-slate-200 bg-white">
-      <legend className="sr-only">Chọn câu trả lời</legend>
+      <legend className="sr-only">{t("chonCauTraLoi")}</legend>
       <div className="divide-y divide-slate-100">
         {options.map((option, i) => (
           <label key={option} className={row(current === i)}>
@@ -58,7 +60,7 @@ export function ChoiceBox({ name, options, answer, onSend }: ChoiceBoxProps) {
               {current === i && <Check className="size-3" strokeWidth={3} />}
             </span>
             <span className="min-w-0 flex-1 break-words font-medium">{option}</span>
-            {i === 0 && <span className="shrink-0 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-700">Gợi ý</span>}
+            {i === 0 && <span className="shrink-0 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-700">{t("goiY")}</span>}
           </label>
         ))}
         <label className={row(current === OTHER)}>
@@ -67,12 +69,12 @@ export function ChoiceBox({ name, options, answer, onSend }: ChoiceBoxProps) {
             {current === OTHER && <Check className="size-3" strokeWidth={3} />}
           </span>
           {locked ? (
-            <span className="min-w-0 flex-1 break-words">{current === OTHER ? answer : "Khác"}</span>
+            <span className="min-w-0 flex-1 break-words">{current === OTHER ? answer : t("khac")}</span>
           ) : (
             <input
               type="text"
-              aria-label="Câu trả lời khác"
-              placeholder="Khác: tự gõ câu trả lời"
+              aria-label={t("cauTraLoiKhac")}
+              placeholder={t("khacTuGoCauTra")}
               value={other}
               maxLength={500}
               onFocus={() => setSelected(OTHER)}
@@ -100,7 +102,7 @@ export function ChoiceBox({ name, options, answer, onSend }: ChoiceBoxProps) {
             className="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:outline-none disabled:opacity-50"
           >
             <SendHorizontal className="size-3.5" aria-hidden />
-            Gửi
+            {t("gui")}
           </button>
         </div>
       )}

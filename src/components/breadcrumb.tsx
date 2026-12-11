@@ -19,6 +19,7 @@ import {
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
+import { hasRouteLabel, pathLabels, routeLabels, unknownSegmentText } from "@/components/breadcrumb-labels";
 
 // OGS-63: breadcrumb theo ĐƯỜNG ĐI THẬT trong phiên (src/lib/nav-trail-model.ts):
 //  - Cấp danh sách (Khách hàng, Projects) trỏ về đúng URL đã lọc lần cuối + nhãn ngắn ("Khách hàng · Có deal mở").
@@ -28,87 +29,10 @@ import { cn } from "@/lib/utils";
 //  - Nút "Quay lại" trên trang chi tiết: có trang trước trong ứng dụng → quay lại; mở bằng link trực tiếp → danh sách mặc định của khu.
 //  - Back về danh sách → cố gắng trả vị trí cuộn cũ (khung <main>).
 
-// Map (không phải object) → segment kiểu "constructor" / "toString" không trúng thuộc tính prototype.
-const ROUTE_LABELS = (t: Translate) => (new Map<string, string>(
-  Object.entries({
-    bugs: t("loi"),
-    "test-cases": t("kichBanKiemThu"),
-    quality: t("chatLuong"),
-    activity: t("hoatDong"),
-    workflow: t("quyTrinh"),
-    users: t("nguoiDung"),
-    products: t("dongSanPham"),
-    notifications: t("thongBao"),
-    profile: t("hoSoCaNhan"),
-    goals: t("mucTieu"),
-    workItems: t("yeuCau"),
-    backlog: t("viecChuaXep"),
-    timeline: t("dongThoiGian"),
-    // Tab / trang con còn thiếu nhãn tiếng Việt (OGS-100 — không còn "Workload", "Search"… viết hoa từ URL).
-    workload: t("khoiLuongViec"),
-    discovery: t("khamPha"),
-    roadmap: t("loTrinh"),
-    search: t("timKiem"),
-    spec: t("dacTa"),
-    "customer-kanban": t("khachHang"),
-    "customer-import": t("nhapKhach"),
-    "service-categories": t("nhomDichVu"),
-    industries: t("nganhHang"),
-    partners: t("doiTac"),
-    "profile-statuses": t("trangThaiHoSo"),
-    roles: t("vaiTro"),
-    enterprise: t("doanhNghiep"),
-    menu: t("menu"),
-    // Dự án trong space (docs/superpowers/specs/2026-11-05-space-projects-design.md)
-    projects: t("duAn"),
-    spaces: t("spaces"),
-    chat: t("chat"),
-    tasks: t("viec"),
-    "work-items": t("viec"),
-    sprints: t("sprint"),
-    settings: t("caiDat"),
-    board: t("bang"),
-    sheets: t("bangTinh"),
-    releases: t("banPhatHanh"),
-    new: t("moi"),
-    send: t("gui"),
-    files: t("tep"),
-    fields: t("truong"),
-    layout: t("boCuc"),
-    "work-types": t("loaiViec"),
-    // CRM (khách hàng là trung tâm — docs/crm-sales/DESIGN.md)
-    "pipeline-stages": t("giaiDoanBanHang"),
-    "customer-stages": t("stageKhachHang"),
-    "customer-fields": t("truongKhachHang"),
-    "customer-groups": t("nhomKhachHang"),
-    "lead-sources": t("nguonLead"),
-    customers: t("khachHang"),
-    campaigns: t("chienDich"),
-    "campaign-reasons": t("lyDoThatBai"),
-    pipeline: t("pheuBanHang"),
-    dashboard: t("bangTongQuan"),
-    calendar: t("lich"),
-    edit: t("sua"),
-    feedback: t("khamPha"),
-    // Màn Agent Control (/agents/live) — /agents không có trang riêng (GLOBAL_SCOPE.noPage).
-    live: t("dieuPhoiAgent"),
-    // Mục sidebar 01–09 (OGS-71) — trang trống / "Sắp có".
-    crm: t("khachHangCRM"),
-    commerce: "Commerce Operations",
-    // Tên tab Commerce (OGS-81), giữ nguyên ở 2 ngôn ngữ như bộ chữ Commerce. i18n-ignore
-    ads: "Media Ads",
-    finance: t("baoCaoTaiChinh"),
-    "data-hub": "Data Hub",
-    "company-hub": "Company Hub",
-  }),
-));
-
 /** Segment lạ dạng id (không có loại thực thể) — nhãn trung tính thay vì viết hoa chuỗi id. */
 const FALLBACK_LABEL = (t: Translate) => (t("chiTiet"));
 /** Server chỉ nhận id 1–40 ký tự (src/actions/breadcrumb.ts). */
 const MAX_ID_LENGTH = 40;
-/** Segment lạ dài hơn mức này coi là id → nhãn trung tính thay vì viết hoa chuỗi id. */
-const ID_LIKE_LENGTH = 20;
 
 interface EntityRef {
   kind: BreadcrumbKind;
@@ -127,7 +51,7 @@ interface Scope {
   // Khoá = đường dẫn tương đối; có thể dùng dấu sao thay cho 1 segment id (vd "projects/<sao>/items").
   parents: ReadonlyMap<string, BreadcrumbKind>;
   noPage: ReadonlySet<string>;
-  /** Chữ riêng của 1 segment theo đường dẫn (thắng ROUTE_LABELS). */
+  /** Chữ riêng của 1 segment theo đường dẫn (thắng nhãn theo segment). */
   texts?: ReadonlyMap<string, string>;
 }
 
@@ -355,7 +279,7 @@ function useGoalRenameSync(): void {
 function buildCrumbs(t: Translate, pathname: string): Crumb[] {
   const segments = pathname.split("/").filter(Boolean);
   // /spaces/new là trang tạo space, không phải space id.
-  const spaceId = segments[0] === "spaces" && segments[1] && !ROUTE_LABELS(t).has(segments[1]) ? segments[1] : null;
+  const spaceId = segments[0] === "spaces" && segments[1] && !hasRouteLabel(segments[1]) ? segments[1] : null;
   if (!spaceId) return scopeCrumbs(t, segments, "", GLOBAL_SCOPE);
   const base = `/spaces/${spaceId}`;
   return [
@@ -370,30 +294,29 @@ function scopeCrumbs(t: Translate, segments: string[], base: string, scope: Scop
     const rel = segments.slice(0, i + 1).join("/");
     const path = `${base}/${rel}`;
     const parent = segments.slice(0, i).join("/");
-    const href = scope.noPage.has(rel) || scope.noPage.has(wild(t, rel)) ? null : path;
-    const kind = scope.parents.get(parent) ?? scope.parents.get(wild(t, parent));
-    if (kind && isEntityId(t, seg)) return { path, href, ref: { kind, id: seg, spaceId } };
+    const href = scope.noPage.has(rel) || scope.noPage.has(wild(rel)) ? null : path;
+    const kind = scope.parents.get(parent) ?? scope.parents.get(wild(parent));
+    if (kind && isEntityId(seg)) return { path, href, ref: { kind, id: seg, spaceId } };
     // Khớp đúng đường dẫn trước (vd "marketing/fetch" — "fetch" không phải id), rồi mới khớp mẫu có `*`.
-    return { path, href, text: scope.texts?.get(rel) ?? scope.texts?.get(wild(t, rel)) ?? segmentText(t, seg) };
+    const byPath = base ? undefined : pathLabels(t).get(rel);
+    return { path, href, text: byPath ?? scope.texts?.get(rel) ?? scope.texts?.get(wild(rel)) ?? segmentText(t, seg) };
   });
 }
 
 /** Đường dẫn tương đối với mọi segment id thay bằng `*` (để khớp khoá có `*` của Scope). */
-function wild(t: Translate, rel: string): string {
+function wild(rel: string): string {
   return rel
     .split("/")
-    .map((s) => (s && isEntityId(t, s) ? "*" : s))
+    .map((s) => (s && isEntityId(s) ? "*" : s))
     .join("/");
 }
 
-function isEntityId(t: Translate, seg: string): boolean {
-  return seg.length <= MAX_ID_LENGTH && !ROUTE_LABELS(t).has(seg);
+function isEntityId(seg: string): boolean {
+  return seg.length <= MAX_ID_LENGTH && !hasRouteLabel(seg);
 }
 
 function segmentText(t: Translate, seg: string): string {
-  const known = ROUTE_LABELS(t).get(seg);
-  if (known) return known;
-  return seg.length > ID_LIKE_LENGTH ? FALLBACK_LABEL(t) : seg.charAt(0).toUpperCase() + seg.slice(1);
+  return routeLabels(t).get(seg) ?? unknownSegmentText(seg, FALLBACK_LABEL(t));
 }
 
 /** undefined = đang tải nhãn; null = không có quyền / không tồn tại / lỗi → BỎ cấp này (OGS-63). */

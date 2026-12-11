@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { renameChannel } from "@/actions/chat";
 import { actionErrorMessage } from "@/lib/action-error";
 import { CHANNEL_NAME_MAX, channelNameError } from "@/lib/chat-channel-rename-model";
+import { useTranslations } from "next-intl";
 
 interface RenameChannelDialogProps {
   open: boolean;
@@ -27,6 +28,7 @@ interface RenameChannelDialogProps {
 
 /** Hộp đổi tên kênh (EXC-1560) — chỉ ô Tên, điền sẵn tên hiện tại. Lưu lỗi: hộp vẫn mở, tên cũ giữ nguyên. */
 export function RenameChannelDialog({ open, onOpenChange, channelId, channelName }: RenameChannelDialogProps) {
+  const t = useTranslations("components.chat.renameChannelDialog");
   const router = useRouter();
   const [name, setName] = useState(channelName);
   const [touched, setTouched] = useState(false);
@@ -54,11 +56,11 @@ export function RenameChannelDialog({ open, onOpenChange, channelId, channelName
     setSaving(true);
     try {
       await renameChannel(channelId, name);
-      toast.success("Đã đổi tên kênh");
+      toast.success(t("daDoiTenKenh"));
       onOpenChange(false);
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không đổi được tên kênh"));
+      toast.error(actionErrorMessage(err, t("khongDoiDuocTenKenh")));
     } finally {
       setSaving(false);
     }
@@ -68,13 +70,13 @@ export function RenameChannelDialog({ open, onOpenChange, channelId, channelName
     <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next); }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Đổi tên kênh</DialogTitle>
-          <DialogDescription>Tên mới hiện với mọi thành viên của kênh.</DialogDescription>
+          <DialogTitle>{t("doiTenKenh")}</DialogTitle>
+          <DialogDescription>{t("tenMoiHienVoiMoi")}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <div>
-            <Label htmlFor="rename-channel-name" className="text-[13px]">Tên kênh</Label>
+            <Label htmlFor="rename-channel-name" className="text-[13px]">{t("tenKenh")}</Label>
             <Input
               id="rename-channel-name"
               value={name}
@@ -92,17 +94,17 @@ export function RenameChannelDialog({ open, onOpenChange, channelId, channelName
               id="rename-channel-hint"
               className={`mt-1 flex justify-between gap-2 text-[11px] ${touched && error ? "text-red-600" : "text-slate-400"}`}
             >
-              <span>{touched && error ? error : "Bắt buộc nhập"}</span>
+              <span>{touched && error ? error : t("batBuocNhap")}</span>
               <span className="tabular-nums">{name.trim().length}/{CHANNEL_NAME_MAX}</span>
             </p>
           </div>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
-              Huỷ
+              {t("huy")}
             </Button>
             <Button type="submit" disabled={saving || Boolean(error)}>
-              {saving ? "Đang lưu…" : "Lưu"}
+              {saving ? t("dangLuu") : t("luu")}
             </Button>
           </DialogFooter>
         </form>

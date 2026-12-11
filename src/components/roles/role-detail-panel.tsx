@@ -1,5 +1,6 @@
 "use client";
 
+import { localizeActionText } from "@/lib/action-error";
 import { useId, useState } from "react";
 import { Check, Lock, Trash2 } from "lucide-react";
 import { SidePanel } from "@/components/side-panel";
@@ -8,6 +9,7 @@ import { PermissionMatrix, type GroupIcon, type MatrixRoleColumn } from "@/compo
 import type { MatrixGroup, MatrixRules } from "@/components/permissions/matrix-model";
 import { ROLE_COLOR_LABELS, ROLE_COLOR_PALETTE } from "@/components/permissions/role-colors";
 import { ADMIN_ONLY_ROLE_INFO, ROLE_COLOR_KEYS, roleDeleteBlock, type RoleColorKey, type RoleInfo } from "@/lib/rbac/role-admin-model";
+import { useTranslations } from "next-intl";
 
 const NAME_MAX = 100;
 const DESCRIPTION_MAX = 500;
@@ -51,6 +53,8 @@ interface RoleDetailPanelProps {
  * theo roles.manage), nút Lưu, nút Xoá (mở hộp xác nhận ở RolesManager). Role Admin khoá như cũ.
  */
 export function RoleDetailPanel(props: RoleDetailPanelProps) {
+  const tRoleColors = useTranslations("components.permissions.roleColors");
+  const t = useTranslations("components.roles.roleDetailPanel");
   const { role, column, canManage, canEditInfo, saving, permsDirty } = props;
   const uid = useId();
   const [name, setName] = useState(role.name);
@@ -77,23 +81,23 @@ export function RoleDetailPanel(props: RoleDetailPanelProps) {
           <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${previewColor.dot}`} />
           {locked && <Lock className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden />}
           <span className="truncate">{role.name}</span>
-          <span className="shrink-0 text-[12px] font-normal text-slate-500">· {role.userCount} người</span>
+          <span className="shrink-0 text-[12px] font-normal text-slate-500">{t("nguoi", { userCount: role.userCount })}</span>
         </span>
       }
     >
       <div className="space-y-5 px-4 py-4 sm:px-5">
         {locked ? (
           <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[12px] text-slate-600">
-            Role Admin luôn có mọi quyền và được khoá — không đổi tên, màu, mô tả, quyền hay xoá được.
+            {t("roleAdminLuonCoMoi")}
           </p>
         ) : (
           !canEditInfo && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">{ADMIN_ONLY_ROLE_INFO}.</p>
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">{localizeActionText(ADMIN_ONLY_ROLE_INFO)}.</p>
           )
         )}
 
-        <section aria-label="Thông tin role" className="space-y-4">
-          <ModalField label="Tên role" htmlFor={`${uid}-name`} required>
+        <section aria-label={t("thongTinRole")} className="space-y-4">
+          <ModalField label={t("tenRole")} htmlFor={`${uid}-name`} required>
             <input
               id={`${uid}-name`}
               value={name}
@@ -105,10 +109,10 @@ export function RoleDetailPanel(props: RoleDetailPanelProps) {
           </ModalField>
 
           <fieldset>
-            <legend className="mb-1.5 text-[12px] font-medium text-slate-700">Màu</legend>
+            <legend className="mb-1.5 text-[12px] font-medium text-slate-700">{t("mau")}</legend>
             <div className="flex flex-wrap items-center gap-1.5">
               <ColorSwatch
-                label="Tự động (theo hệ thống)"
+                label={t("tuDongTheoHeThong")}
                 selected={color === null}
                 disabled={!infoEditable || saving}
                 onClick={() => setColor(null)}
@@ -117,7 +121,7 @@ export function RoleDetailPanel(props: RoleDetailPanelProps) {
               {ROLE_COLOR_KEYS.map((key) => (
                 <ColorSwatch
                   key={key}
-                  label={ROLE_COLOR_LABELS[key]}
+                  label={ROLE_COLOR_LABELS(tRoleColors)[key]}
                   selected={color === key}
                   disabled={!infoEditable || saving}
                   onClick={() => setColor(key)}
@@ -127,7 +131,7 @@ export function RoleDetailPanel(props: RoleDetailPanelProps) {
             </div>
           </fieldset>
 
-          <ModalField label="Mô tả" htmlFor={`${uid}-description`}>
+          <ModalField label={t("moTa")} htmlFor={`${uid}-description`}>
             <textarea
               id={`${uid}-description`}
               value={description}
@@ -135,16 +139,16 @@ export function RoleDetailPanel(props: RoleDetailPanelProps) {
               maxLength={DESCRIPTION_MAX}
               disabled={!infoEditable || saving}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Role này dùng cho ai, làm gì"
+              placeholder={t("roleNayDungChoAi")}
               className={`${MODAL_TEXTAREA} disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-600`}
             />
           </ModalField>
         </section>
 
-        <section aria-label="Quyền của role" className="space-y-2">
-          <h3 className="text-[13px] font-semibold text-slate-800">Quyền</h3>
+        <section aria-label={t("quyenCuaRole")} className="space-y-2">
+          <h3 className="text-[13px] font-semibold text-slate-800">{t("quyen")}</h3>
           <PermissionMatrix
-            caption={`Quyền của role ${role.name}`}
+            caption={t("quyenCuaRoleB", { name: role.name })}
             groups={props.groups}
             groupIcons={props.groupIcons}
             roles={[column]}
@@ -169,18 +173,18 @@ export function RoleDetailPanel(props: RoleDetailPanelProps) {
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 text-[13px] font-medium text-red-700 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                Xoá role
+                {t("xoaRole")}
               </button>
-              {deleteBlock && <p className="mt-1 text-[12px] text-slate-500">{deleteBlock}.</p>}
+              {deleteBlock && <p className="mt-1 text-[12px] text-slate-500">{localizeActionText(deleteBlock)}.</p>}
             </div>
           )}
           <div className="ml-auto flex gap-2">
             <button type="button" onClick={props.onClose} disabled={saving} className={BTN_SECONDARY}>
-              Đóng
+              {t("dong")}
             </button>
             {(infoEditable || permsEditable) && (
               <button type="button" onClick={() => props.onSave(infoDirty ? info : null)} disabled={!canSave} className={BTN_PRIMARY}>
-                {saving ? "Đang lưu…" : "Lưu"}
+                {saving ? t("dangLuu") : t("luu")}
               </button>
             )}
           </div>

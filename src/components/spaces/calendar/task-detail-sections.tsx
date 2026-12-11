@@ -5,7 +5,8 @@ import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-rea
 import { CalendarPlus, Check, GripVertical, LoaderCircle } from "lucide-react";
 import type { WorkItemStatus } from "@prisma/client";
 import { formatBlockRange } from "@/lib/calendar-time";
-import { checklistRatio, countChecklist, formatHm, remainingText, type TaskTimeMetrics } from "@/lib/calendar-task-metrics";
+import { checklistRatio, countChecklist, formatHm, type TaskTimeMetrics } from "@/lib/calendar-task-metrics";
+import { LIB_FORMAT_NS, remainingLabel } from "@/components/i18n/lib-format";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import type { CalendarChecklistItem, CalendarMinutes, CalendarTaskEvent } from "@/lib/time-block-types";
@@ -120,6 +121,7 @@ interface TimeStatsProps {
 /** Ước lượng · Đã làm · Còn lại (vượt → đỏ) · Sắp tới + thanh tiến độ + phần qua subtask. */
 export function TimeStats({ metrics, subtaskTime, subtaskEstimate }: TimeStatsProps) {
   const t = useTranslations("components.spaces.calendar.taskDetailSections");
+  const tLib = useTranslations(LIB_FORMAT_NS);
   const remaining = metrics.remainingMinutes;
   return (
     <div className="space-y-2">
@@ -135,7 +137,7 @@ export function TimeStats({ metrics, subtaskTime, subtaskEstimate }: TimeStatsPr
       </dl>
       <MetricsBar metrics={metrics} />
       <p className="text-[12px] leading-relaxed text-slate-500">
-        {metrics.overrun ? <span className="font-semibold text-red-600">{remainingText(metrics)} · </span> : null}
+        {metrics.overrun ? <span className="font-semibold text-red-600">{remainingLabel(tLib, metrics)} · </span> : null}
         {t("daLamCacKhoiTren")}
         {subtaskTime && (subtaskTime.spentMinutes > 0 || subtaskTime.upcomingMinutes > 0) && (
           <> {t("trongDoQuaSubtaskDa", { value: formatHm(subtaskTime.spentMinutes), value2: formatHm(subtaskTime.upcomingMinutes) })}</>
@@ -249,10 +251,10 @@ export function Checklist({ items, currentId, disabledReason, pendingId, onToggl
   );
 }
 
-function eventPhase(t: Translate, event: CalendarTaskEvent, now: number | null): { label: string; className: string } {
+function eventPhase(t: Translate, event: CalendarTaskEvent, now: number | null): { label: string; className: string; past?: boolean } {
   const start = Date.parse(event.startAt);
   const end = Date.parse(event.endAt);
-  if (now !== null && end <= now) return { label: t("daQua"), className: "text-slate-500" };
+  if (now !== null && end <= now) return { label: t("daQua"), className: "text-slate-500", past: true };
   if (now !== null && start <= now) return { label: t("dangDienRa"), className: "text-blue-700" };
   return { label: t("sapToi"), className: "text-emerald-700" };
 }
@@ -294,7 +296,7 @@ export function EventList({ events, eventCount, now, defaultOpen = false }: Even
               </span>
               <span className="shrink-0 tabular-nums text-slate-600">{formatHm((end.getTime() - start.getTime()) / 60_000)}</span>
               <span className={`inline-flex w-[84px] shrink-0 items-center justify-end gap-0.5 font-medium ${phase.className}`}>
-                {phase.label === "Đã qua" && <Check size={12} aria-hidden />}
+                {phase.past && <Check size={12} aria-hidden />}
                 {phase.label}
               </span>
             </li>

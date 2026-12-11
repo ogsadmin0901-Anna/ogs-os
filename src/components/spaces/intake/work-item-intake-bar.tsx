@@ -7,7 +7,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { WorkItemIntakeDeclineDialog } from "@/components/spaces/intake/work-item-intake-decline-dialog";
 import { WorkItemIntakeAcceptDialog } from "@/components/spaces/intake/work-item-intake-accept-dialog";
 import { WorkItemDiscoveryBlock, WorkItemDiscoveryWait } from "@/components/spaces/intake/work-item-discovery-block";
-import { availableIntakeActions, DISCOVERY_SPACE_TYPE, INTAKE_BADGE, INTAKE_TRANSITIONS, intakeDecisionToast, isProposableTypeName, isStampedDecision, type IntakeAction, type IntakeDecision, type IntakeDecisionInfo, type WorkItemIntake } from "@/lib/intake";
+import { availableIntakeActions, DISCOVERY_SPACE_TYPE, INTAKE_BADGE, INTAKE_TRANSITIONS, isProposableTypeName, isStampedDecision, type IntakeAction, type IntakeDecision, type IntakeDecisionInfo, type WorkItemIntake } from "@/lib/intake";
 import type { IntakeDecisionInput } from "@/lib/validations/intake";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
@@ -58,7 +58,7 @@ export function IntakeLozenge({ intake, className = "" }: { intake: WorkItemInta
 export async function sendWorkItemBackToDiscovery(tr: Translate, workItemId: string, fallbackKey: string): Promise<boolean> {
   try {
     const result = await decideIntake({ decision: "SEND_BACK", ids: [workItemId] });
-    toast.success(intakeDecisionToast("SEND_BACK", result.updated[0]?.key ?? fallbackKey));
+    toast.success(tr("toastDecision.SEND_BACK", { key: result.updated[0]?.key ?? fallbackKey }));
     return true;
   } catch (err) {
     toast.error(actionErrorMessage(err, tr("khongDuaVeDiscoveryDuoc")));
@@ -156,7 +156,7 @@ export function useWorkItemIntakeDecision({ workItemId, initialIntake, typeName,
         ? { decision, ids, note: note ?? "" }
         : decision === "ACCEPT" ? { decision, ids, note: note ?? null, projectId: projectId ?? null } : { decision, ids, note: note ?? null };
       const result = await decideIntake(input);
-      toast.success(intakeDecisionToast(decision, result.updated[0]?.key ?? prevInfo?.key ?? tr("mucNay")));
+      toast.success(tr(`toastDecision.${decision}`, { key: result.updated[0]?.key ?? prevInfo?.key ?? tr("mucNay") }));
       onChanged?.(next, decision);
       setReloadToken((t) => t + 1);
       return true;
@@ -238,6 +238,7 @@ function optimisticInfo(cur: IntakeDecisionInfo, decision: IntakeDecision, note:
     decidedAt: decided ? new Date() : null,
     decidedBy: decided ? cur.decidedBy : null,
     actions: availableIntakeActions(
+      // i18n-ignore — tên loại việc (dữ liệu so khớp), không hiển thị
       { intake: next, status: "TODO", sprintId: null, releaseId: null, typeName: typeName ?? "Story", spaceType: DISCOVERY_SPACE_TYPE },
       cur.canEdit,
     ),
@@ -266,8 +267,9 @@ const EYEBROW_TONE: Record<WorkItemIntake, string> = {
 /** Chữ trước "bởi X" của item đã xếp Tiếp theo / Để sau. */
 const PLANNED_VERB = (tr: Translate): Partial<Record<WorkItemIntake, string>> => ({ NEXT: tr("xepTiepTheo"), LATER: tr("deSau") });
 
-function actionLabel(action: IntakeAction): string {
-  return action.decision === "DECLINE" ? `${action.label}…` : action.label;
+function actionLabel(tlIntake: Translate, action: IntakeAction): string {
+  const label = tlIntake(`decision.${action.decision}`);
+  return action.decision === "DECLINE" ? `${label}…` : label;
 }
 
 /** Thanh phẳng trên đầu panel cho item chưa vào Backlog: "CẦN QUYẾT ĐỊNH · đề xuất bởi X · 3 ngày" + các nút. */
@@ -322,7 +324,7 @@ export function WorkItemIntakeBar({ ctl }: { ctl: WorkItemIntakeController }) {
               aria-busy={busy === action.decision || undefined}
               onClick={() => (action.decision === "DECLINE" ? ctl.requestDecline() : void ctl.decide(action.decision))}
               className={`${BUTTON_BASE} ${BUTTON_TONE[action.tone]}`}>
-              {busy === action.decision ? tr("dangLuu") : actionLabel(action)}
+              {busy === action.decision ? tr("dangLuu") : actionLabel(tlIntake, action)}
             </button>
           ))}
         </div>

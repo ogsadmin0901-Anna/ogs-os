@@ -12,7 +12,7 @@ import { sortDealStages } from "@/lib/crm/deal-model";
 export default async function PipelinePage({ params }: { params: Promise<{ spaceId: string }> }) {
   const { spaceId } = await params;
   const session = await requireAuth();
-  const [stagesRaw, workItems, members, space, epics, workItemTypes, customers, access, leadSources, products, serviceCategories] = await Promise.all([
+  const [stagesRaw, workItems, members, space, epics, workItemTypes, customers, access, leadSources, serviceCategories] = await Promise.all([
     // 7 cột deal cố định theo đặc tả (Pending, Cancel đứng cuối) như kanban Deal trong hồ sơ khách (OGS-84) — DB cũ lưu Pending ở vị trí 3.
     getPipelineStages(spaceId).then((stages) => sortDealStages(stages)),
     getWorkItems({ spaceId, excludeEpics: true }),
@@ -23,9 +23,8 @@ export default async function PipelinePage({ params }: { params: Promise<{ space
     getCustomers(spaceId),
     // Cờ UI: thêm stage cần quyền "manage" (OWNER / ADMIN); không đọc được space → coi như không có quyền.
     getSpaceAccess(session, spaceId).catch(() => null),
-    // Dữ liệu cho bộ lọc (QMSDEV-67): Nguồn khách của space, Product line (sản phẩm gắn trên deal).
+    // Dữ liệu cho bộ lọc (QMSDEV-67): Nguồn lead của space. Bộ lọc Product line đã bỏ (OGS-130 — gộp vào Dịch vụ).
     db.crmLeadSource.findMany({ where: { spaceId }, orderBy: [{ order: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
-    db.product.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     // Lọc theo Service Category (OGS-98): cùng danh mục với form deal (Cài đặt space CRM → Service Category).
     db.crmServiceCategory.findMany({ where: { spaceId }, orderBy: [{ order: "asc" }, { name: "asc" }], select: { id: true, name: true, active: true } }),
   ]);
@@ -56,7 +55,6 @@ export default async function PipelinePage({ params }: { params: Promise<{ space
         leadById: w.leadById ?? null,
         leadSourceId: w.leadSourceId ?? null,
         serviceCategoryId: w.serviceCategoryId ?? null,
-        productLineIds: w.productId ? [w.productId] : [],
       })),
   }));
 
@@ -72,7 +70,6 @@ export default async function PipelinePage({ params }: { params: Promise<{ space
         customersCount={customers.length}
         leadSources={leadSources}
         serviceCategories={serviceCategories}
-        productLines={products}
         spaceId={spaceId}
         spaceKey={space?.key}
         canManageStages={access?.permissions.includes("pipeline.manage") ?? false}

@@ -6,6 +6,7 @@ import { CHAT_MAX_ATTACHMENTS, formatFileSize } from "@/lib/chat-attachments";
 import { cn } from "@/lib/utils";
 import { FileTypeBadge } from "./file-visuals";
 import type { ChatUploads, PendingUpload } from "./use-chat-uploads";
+import { useTranslations } from "next-intl";
 
 // Khay tệp chờ gửi phía trên ô soạn tin: ảnh / video là ô vuông xem trước, tệp là chip; đang tải có tiến độ + nút huỷ.
 
@@ -24,13 +25,14 @@ function ProgressBar({ value, className }: { value: number; className?: string }
 }
 
 function RemoveButton({ item, onRemove }: { item: PendingUpload; onRemove: () => void }) {
+  const t = useTranslations("components.chat.attachments.attachmentTray");
   const uploading = item.status === "uploading";
   return (
     <button
       type="button"
       onClick={onRemove}
-      aria-label={uploading ? `Huỷ tải ${item.fileName}` : `Bỏ ${item.fileName}`}
-      title={uploading ? "Huỷ tải lên" : "Bỏ tệp"}
+      aria-label={uploading ? t("huyTai", { fileName: item.fileName }) : t("bo", { fileName: item.fileName })}
+      title={uploading ? t("huyTaiLen") : t("boTep")}
       className="absolute -right-1.5 -top-1.5 z-10 flex size-5 items-center justify-center rounded-full bg-slate-800 text-white shadow ring-2 ring-white transition-colors hover:bg-red-600 focus:outline-none focus-visible:ring-blue-300"
     >
       <X className="size-3" strokeWidth={2.5} />
@@ -98,18 +100,19 @@ function FileTile({ item, onRemove }: { item: PendingUpload; onRemove: () => voi
 
 /** Khay tệp chờ gửi (ẩn khi trống). */
 export function AttachmentTray({ uploads }: { uploads: ChatUploads }) {
+  const t = useTranslations("components.chat.attachments.attachmentTray");
   if (uploads.items.length === 0) return null;
   return (
     <div className="mb-2" aria-live="polite">
       <div className="flex items-center justify-between px-0.5">
         <span className="text-[11px] font-medium text-slate-500">
-          {uploads.uploading ? "Đang tải tệp lên…" : "Sẵn sàng gửi"}
+          {uploads.uploading ? t("dangTaiTepLen") : t("sanSangGui")}
         </span>
         <span className="text-[11px] tabular-nums text-slate-400">
           {uploads.items.length}/{CHAT_MAX_ATTACHMENTS}
         </span>
       </div>
-      <ul className="flex gap-2.5 overflow-x-auto px-1.5 pb-1 pt-2.5" aria-label="Tệp đính kèm chờ gửi">
+      <ul className="flex gap-2.5 overflow-x-auto px-1.5 pb-1 pt-2.5" aria-label={t("tepDinhKemChoGui")}>
         {uploads.items.map((item) =>
           item.kind === "FILE" ? (
             <FileTile key={item.localId} item={item} onRemove={() => uploads.remove(item.localId)} />

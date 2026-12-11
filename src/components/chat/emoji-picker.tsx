@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Briefcase, Clock, Flag, Hand, Heart, PawPrint, Pizza, Search, Smile, Trophy, type LucideIcon } from "lucide-react";
 import { useDropdownPosition } from "@/hooks/use-dropdown-position";
 import { cn } from "@/lib/utils";
-import { ALL_EMOJIS, EMOJI_CATEGORIES, emojiName, type EmojiCategoryId } from "@/components/chat/emoji-data";
+import { ALL_EMOJIS, EMOJI_CATEGORIES, emojiLabel, type EmojiCategoryId } from "@/components/chat/emoji-data";
 import {
   adjacentIndex,
   pushRecent,
@@ -14,6 +14,7 @@ import {
   searchEmojis,
   type GridArrowKey,
 } from "@/components/chat/emoji-picker-model";
+import { useLocale, useTranslations } from "next-intl";
 
 // Bộ chọn emoji dùng chung (ô soạn tin, thả cảm xúc): popover portal ra body, bám nút mở bằng useDropdownPosition
 // (tự lật trên / dưới, kẹp trong màn hình), đóng khi bấm ra ngoài / Esc và trả focus về nút mở.
@@ -63,7 +64,10 @@ interface EmojiPickerProps {
   label?: string;
 }
 
-export function EmojiPicker({ anchorRef, onSelect, onClose, label = "Chọn emoji" }: EmojiPickerProps) {
+export function EmojiPicker({ anchorRef, onSelect, onClose, label: labelProp }: EmojiPickerProps) {
+  const tEmojiData = useTranslations("components.chat.emojiData");
+  const t = useTranslations("components.chat.emojiPicker");
+  const label = labelProp ?? t("chonEmoji");
   const pickerRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -74,8 +78,12 @@ export function EmojiPicker({ anchorRef, onSelect, onClose, label = "Chọn emoj
   const { style } = useDropdownPosition(true, anchorRef, pickerRef, { flipX: true });
 
   const sections = useMemo<Section[]>(
-    () => (recent.length > 0 ? [{ id: "recent", label: "Dùng gần đây", emojis: recent }, ...CATEGORY_SECTIONS] : [...CATEGORY_SECTIONS]),
-    [recent],
+    () => {
+      // Tên nhóm theo ngôn ngữ giao diện (OGS-130): khoá = id nhóm.
+      const categories = CATEGORY_SECTIONS.map((c) => ({ ...c, label: tEmojiData(c.id) }));
+      return recent.length > 0 ? [{ id: "recent", label: t("dungGanDay"), emojis: recent }, ...categories] : categories;
+    },
+    [recent, t, tEmojiData],
   );
   const searching = query.trim().length > 0;
   const results = useMemo(() => searchEmojis(ALL_EMOJIS, query).map((item) => item.emoji), [query]);
@@ -200,8 +208,8 @@ export function EmojiPicker({ anchorRef, onSelect, onClose, label = "Chọn emoj
             type="text"
             value={query}
             onChange={(e) => changeQuery(e.target.value)}
-            placeholder="Tìm emoji: cười, tim, ok…"
-            aria-label="Tìm emoji"
+            placeholder={t("timEmojiCuoiTimOk")}
+            aria-label={t("timEmoji")}
             autoComplete="off"
             spellCheck={false}
             className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-2 text-[13px] text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:border-blue-300 focus:bg-white focus:ring-2 focus:ring-blue-100"
@@ -209,7 +217,7 @@ export function EmojiPicker({ anchorRef, onSelect, onClose, label = "Chọn emoj
         </div>
       </div>
 
-      <nav aria-label="Nhóm emoji" className="flex shrink-0 border-b border-slate-100 px-1">
+      <nav aria-label={t("nhomEmoji")} className="flex shrink-0 border-b border-slate-100 px-1">
         {sections.map((section) => {
           const Icon = TAB_ICONS[section.id];
           const active = !searching && activeTab === section.id;
@@ -236,9 +244,9 @@ export function EmojiPicker({ anchorRef, onSelect, onClose, label = "Chọn emoj
       <div ref={scrollRef} onScroll={syncActiveTab} className="relative h-[264px] min-h-0 shrink overflow-y-auto overscroll-contain px-2 pb-2">
         {searching ? (
           results.length > 0 ? (
-            <EmojiSection id="results" label={`Kết quả (${results.length})`} emojis={results} firstTabbable onPick={pick} />
+            <EmojiSection id="results" label={t("ketQua", { length: results.length })} emojis={results} firstTabbable onPick={pick} />
           ) : (
-            <p className="px-2 py-10 text-center text-[12px] text-slate-400">Không tìm thấy emoji phù hợp</p>
+            <p className="px-2 py-10 text-center text-[12px] text-slate-400">{t("khongTimThayEmojiPhu")}</p>
           )
         ) : (
           sections.map((section, i) => (
@@ -261,6 +269,7 @@ interface EmojiSectionProps {
 }
 
 function EmojiSection({ id, label, emojis, firstTabbable, onPick }: EmojiSectionProps) {
+  const locale = useLocale();
   return (
     <div role="group" aria-label={label} data-section={id}>
       <div aria-hidden className="sticky top-0 z-[1] bg-white/95 px-1 pb-1 pt-2 text-[11px] font-semibold text-slate-500 backdrop-blur-sm">
@@ -268,7 +277,7 @@ function EmojiSection({ id, label, emojis, firstTabbable, onPick }: EmojiSection
       </div>
       <div className="grid grid-cols-8 justify-items-center">
         {emojis.map((emoji, i) => {
-          const name = emojiName(emoji);
+          const name = emojiLabel(emoji, locale);
           return (
             <button
               key={emoji}

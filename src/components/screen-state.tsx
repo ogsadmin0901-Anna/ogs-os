@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import type { ReactNode } from "react";
 import { AlertTriangle, Inbox, Lock, RefreshCw, SearchX } from "lucide-react";
-import { SAFE_PAGE, staleLabel } from "@/lib/screen-state-model";
+import { SAFE_PAGE } from "@/lib/screen-state-model";
+import { LIB_FORMAT_NS, staleText } from "@/components/i18n/lib-format";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
@@ -230,6 +231,7 @@ export function StaleDataNotice({
   className?: string;
 }) {
   const t = useTranslations("components.screenState");
+  const tLib = useTranslations(LIB_FORMAT_NS);
   const detail = detailProp ?? t("khongTaiLaiDuocDang");
   return (
     <div
@@ -238,7 +240,7 @@ export function StaleDataNotice({
       className={cn("flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-900", className)}
     >
       <AlertTriangle size={15} aria-hidden className="shrink-0 text-amber-700" />
-      <span className="font-medium">{staleLabel(updatedAt)}</span>
+      <span className="font-medium">{staleText(tLib, updatedAt)}</span>
       <span className="text-amber-800">· {detail}</span>
       {onRetry && (
         <span className="ml-auto">
@@ -301,6 +303,7 @@ export function ScreenForbidden({
   className?: string;
 }) {
   const t = useTranslations("components.screenState");
+  const tLib = useTranslations(LIB_FORMAT_NS);
   const title = titleProp ?? t("banKhongCoQuyenXem");
   const message = messageProp ?? t("neuCanXemHayNho");
   return (
@@ -312,7 +315,7 @@ export function ScreenForbidden({
       <p className="mx-auto mt-1.5 max-w-[480px] text-[13px] leading-relaxed text-slate-600">{message}</p>
       <div className="mt-4 flex justify-center">
         <Link href={SAFE_PAGE.href} data-screen-safe-link className={GHOST}>
-          {SAFE_PAGE.label}
+          {tLib("safePage")}
         </Link>
       </div>
     </section>

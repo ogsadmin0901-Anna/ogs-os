@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 
 /**
  * Sprint Burndown Chart — shows ideal vs actual remaining points/tasks over sprint duration.
@@ -13,6 +14,7 @@ export function SprintBurndown({ sprintName, startDate, endDate, totalPoints, da
   totalPoints: number;
   dailyRemaining: { date: Date | string; remaining: number }[];
 }) {
+  const t = useTranslations("components.charts.sprintBurndown");
   const start = new Date(startDate);
   const end = new Date(endDate);
   const totalDays = Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400000));
@@ -40,10 +42,10 @@ export function SprintBurndown({ sprintName, startDate, endDate, totalPoints, da
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-[13px] font-bold text-slate-800">Sprint Burndown — {sprintName}</h3>
+        <h3 className="text-[13px] font-bold text-slate-800">{t("sprintBurndown", { sprintName })}</h3>
         <div className="flex items-center gap-3 text-[11px]">
-          <div className="flex items-center gap-1"><span className="h-2 w-4 bg-slate-300 rounded" /> Ideal</div>
-          <div className="flex items-center gap-1"><span className="h-2 w-4 bg-blue-500 rounded" /> Actual</div>
+          <div className="flex items-center gap-1"><span className="h-2 w-4 bg-slate-300 rounded" /> {t("ideal")}</div>
+          <div className="flex items-center gap-1"><span className="h-2 w-4 bg-blue-500 rounded" /> {t("actual")}</div>
         </div>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-48">
@@ -66,8 +68,8 @@ export function SprintBurndown({ sprintName, startDate, endDate, totalPoints, da
         <text x={P - 5} y={yScale(0) + 3} fontSize="10" fill="#64748b" textAnchor="end">0</text>
         <text x={P - 5} y={yScale(totalPoints) + 3} fontSize="10" fill="#64748b" textAnchor="end">{totalPoints}</text>
         {/* X labels */}
-        <text x={P} y={H - 8} fontSize="10" fill="#64748b">Day 0</text>
-        <text x={W - P} y={H - 8} fontSize="10" fill="#64748b" textAnchor="end">Day {totalDays}</text>
+        <text x={P} y={H - 8} fontSize="10" fill="#64748b">{t("day")}</text>
+        <text x={W - P} y={H - 8} fontSize="10" fill="#64748b" textAnchor="end">{t("dayB", { totalDays })}</text>
       </svg>
     </div>
   );

@@ -28,6 +28,8 @@ import {
   useChatUploads,
   type PendingUpload,
 } from "@/components/chat/attachments/use-chat-uploads";
+import { useTranslations } from "next-intl";
+import { useAppLocale } from "@/components/i18n/use-format";
 
 interface ActiveChannel extends ChatHeaderChannel {
   id: string;
@@ -79,6 +81,7 @@ export function ChatMessages({
   canModerate = false,
   largeComposer = false,
 }: ChatMessagesProps) {
+  const t = useTranslations("components.chat.chatMessages");
   const [messages, setMessages] = useState<Message[]>(() => sortMessages(initialMessages));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
@@ -153,7 +156,7 @@ export function ChatMessages({
       return true;
     } catch (err) {
       realtime.failSend(optimisticMsg.id);
-      toast.error(actionErrorMessage(err, "Không gửi được tin nhắn"));
+      toast.error(actionErrorMessage(err, t("khongGuiDuocTinNhan")));
       setMessages((prev) => prev.filter((m) => m.id !== optimisticMsg.id));
       return false;
     }
@@ -181,7 +184,7 @@ export function ChatMessages({
     try {
       await toggleReaction(messageId, emoji);
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Failed to add reaction"));
+      toast.error(actionErrorMessage(err, t("failedToAddReaction")));
     }
   }
 
@@ -194,7 +197,7 @@ export function ChatMessages({
       setThreadParent(result.parent as unknown as Message | null);
       setThreadMessages(result.replies as unknown as Message[]);
     } catch {
-      toast.error("Failed to load thread");
+      toast.error(t("failedToLoadThread"));
     } finally {
       setThreadLoading(false);
     }
@@ -220,7 +223,7 @@ export function ChatMessages({
       return true;
     } catch (err) {
       realtime.failSend(tempId);
-      toast.error(actionErrorMessage(err, "Không gửi được trả lời"));
+      toast.error(actionErrorMessage(err, t("khongGuiDuocTraLoi")));
       setThreadMessages((prev) => prev.filter((m) => m.id !== tempId));
       setMessages((prev) =>
         prev.map((m) => (m.id === parentId ? { ...m, _count: { replies: Math.max(0, m._count.replies - 1) } } : m))
@@ -243,9 +246,9 @@ export function ChatMessages({
       );
       setEditingId(null);
       setEditContent("");
-      toast.success("Message edited");
+      toast.success(t("messageEdited"));
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Failed to edit message"));
+      toast.error(actionErrorMessage(err, t("failedToEditMessage")));
     }
   }
 
@@ -258,13 +261,15 @@ export function ChatMessages({
       await deleteMessage(messageId);
       setMessages((prev) => prev.filter((m) => m.id !== messageId));
       setThreadMessages((prev) => prev.filter((m) => m.id !== messageId));
-      toast.success("Message deleted");
+      toast.success(t("messageDeleted"));
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Failed to delete message"));
+      toast.error(actionErrorMessage(err, t("failedToDeleteMessage")));
     }
   }
 
   // Group messages by date
+  const locale = useAppLocale();
+  const dayLabels = { today: t("homNay"), yesterday: t("homQua") };
   const grouped: { dateKey: string; label: string; messages: Message[] }[] = [];
   for (const msg of messages) {
     const key = getDateKey(msg.createdAt);
@@ -274,7 +279,7 @@ export function ChatMessages({
     } else {
       grouped.push({
         dateKey: key,
-        label: formatDateLabel(msg.createdAt),
+        label: formatDateLabel(msg.createdAt, locale, dayLabels),
         messages: [msg],
       });
     }
@@ -320,13 +325,13 @@ export function ChatMessages({
             </div>
             <h4 className="mt-3 text-[14px] font-semibold text-slate-900">
               {isDm
-                ? `Bắt đầu trò chuyện với ${channelName}`
-                : `Chào mừng tới #${channelName ?? "kênh này"}`}
+                ? t("batDauTroChuyenVoi", { channelName })
+                : t("chaoMungToi", { value: channelName ?? t("kenhNay") })}
             </h4>
             <p className="mt-1 max-w-sm text-[12px] text-slate-500">
               {isDm
-                ? "Gửi tin nhắn để bắt đầu cuộc trò chuyện."
-                : "Đây là khởi đầu của kênh — hãy mở màn cuộc trò chuyện!"}
+                ? t("guiTinNhanDeBat")
+                : t("dayLaKhoiDauCua")}
             </p>
           </div>
         ) : (
@@ -384,7 +389,7 @@ export function ChatMessages({
 
       <ChatComposer
         uploads={uploads}
-        placeholder={`Nhắn tin tới ${isDm ? channelName : "#" + (channelName ?? "kênh")}…`}
+        placeholder={t("nhanTinToi", { value: isDm ? channelName : "#" + (channelName ?? t("kenh")) })}
         currentUserId={currentUserId}
         mentionUsers={users}
         mentionAll={!isDm}
@@ -409,9 +414,9 @@ export function ChatMessages({
 
     <ConfirmDialog
       open={deleteId !== null}
-      title="Delete message?"
-      description="This message and its files will be removed for everyone. This cannot be undone."
-      confirmLabel="Delete"
+      title={t("deleteMessage")}
+      description={t("thisMessageAndItsFiles")}
+      confirmLabel={t("delete")}
       variant="danger"
       onConfirm={confirmDelete}
       onCancel={() => setDeleteId(null)}

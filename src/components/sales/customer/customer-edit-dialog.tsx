@@ -8,7 +8,7 @@ import type { Customer360 } from "@/actions/crm-customer-360";
 import { CustomSelect } from "@/components/custom-select";
 import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
 import { BTN_PRIMARY, BTN_SECONDARY, GoalModal, MODAL_INPUT, MODAL_TEXTAREA, ModalField } from "@/components/goals/goal-modal";
-import { actionErrorMessage } from "@/lib/action-error";
+import { actionErrorMessage, actionErrorSource } from "@/lib/action-error";
 import { getLeadOptions, type LeadOptions } from "@/actions/crm-leads";
 import { catalogSelectOptions } from "@/lib/crm/customer-catalog-model";
 import { withStatusDots } from "@/components/crm/status-chip";
@@ -82,9 +82,10 @@ export function CustomerEditDialog({ spaceId, customer, members, canReassign, on
       onClose();
       router.refresh();
     } catch (err) {
+      const source = actionErrorSource(err);
       const msg = actionErrorMessage(err, t("khongLuuDuocThongTin"));
-      if (msg.startsWith("Đã có khách tên này")) setNameError(msg);
-      else if (isActiveBlockedMessage(msg)) setStatusError(msg);
+      if (source.startsWith("Đã có khách tên này")) setNameError(msg);
+      else if (isActiveBlockedMessage(source)) setStatusError(msg);
       else toast.error(msg);
     } finally {
       setSaving(false);

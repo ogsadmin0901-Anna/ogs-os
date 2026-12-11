@@ -1,16 +1,19 @@
 import { campaignStatusInfo, contactStatusInfo } from "@/lib/crm/campaign";
+import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 
 // Mảnh giao diện dùng chung của chiến dịch (không state).
 
 export function CampaignStatusBadge({ status }: { status: string }) {
+  const tl = useTranslations("common.crmLabels");
   const s = campaignStatusInfo(status);
-  return <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.tone}`}>{s.label}</span>;
+  return <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.tone}`}>{tl(`campaignStatus.${s.value}`)}</span>;
 }
 
 export function ContactStatusBadge({ status }: { status: string }) {
+  const tl = useTranslations("common.crmLabels");
   const s = contactStatusInfo(status);
-  return <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.tone}`}>{s.label}</span>;
+  return <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.tone}`}>{tl(`contactStatus.${s.value}`)}</span>;
 }
 
 /** Thanh tiến độ mảnh (0–1). */

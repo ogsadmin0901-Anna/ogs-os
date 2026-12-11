@@ -133,9 +133,10 @@ export function formatMinutes(minutes: number): string {
 }
 
 /** 45 → "45 phút" · 60 → "1 giờ" · 90 → "1 giờ 30 phút". */
-export function formatDuration(minutes: number): string {
+export function formatDuration(minutes: number, locale: AppLocale = "vi"): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
+  if (locale === "en") return h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`;
   if (h === 0) return `${m} phút`;
   return m === 0 ? `${h} giờ` : `${h} giờ ${m} phút`;
 }

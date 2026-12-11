@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
 import { LEAD_SOURCE_PALETTE } from "@/lib/crm/lead-sources";
 import { isSubmitEnter } from "@/lib/submit-enter";
+import { useTranslations } from "next-intl";
 
 interface Source {
   id: string;
@@ -19,6 +20,7 @@ interface Source {
 }
 
 export function LeadSourcesManager({ sources, spaceId, canManage }: { sources: Source[]; spaceId: string; canManage: boolean }) {
+  const t = useTranslations("components.crm.leadSourcesManager");
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -30,7 +32,7 @@ export function LeadSourcesManager({ sources, spaceId, canManage }: { sources: S
   async function run(fn: () => Promise<unknown>, ok: string) {
     setBusy(true);
     try { await fn(); toast.success(ok); router.refresh(); return true; }
-    catch (err) { toast.error(actionErrorMessage(err, "Không lưu được")); return false; }
+    catch (err) { toast.error(actionErrorMessage(err, t("khongLuuDuoc"))); return false; }
     finally { setBusy(false); }
   }
 
@@ -42,10 +44,10 @@ export function LeadSourcesManager({ sources, spaceId, canManage }: { sources: S
   function closeForm() { setAdding(false); setEditingId(null); }
 
   async function save() {
-    if (!name.trim()) { toast.error("Nhập tên nguồn"); return; }
+    if (!name.trim()) { toast.error(t("nhapTenNguon")); return; }
     const ok = editingId
-      ? await run(() => updateLeadSource(editingId, { name: name.trim(), color }), "Đã lưu")
-      : await run(() => createLeadSource({ spaceId, name: name.trim(), color }), "Đã thêm nguồn");
+      ? await run(() => updateLeadSource(editingId, { name: name.trim(), color }), t("daLuu"))
+      : await run(() => createLeadSource({ spaceId, name: name.trim(), color }), t("daThemNguon"));
     if (ok) closeForm();
   }
 
@@ -54,32 +56,32 @@ export function LeadSourcesManager({ sources, spaceId, canManage }: { sources: S
     const j = idx + dir;
     if (j < 0 || j >= ids.length) return;
     [ids[idx], ids[j]] = [ids[j], ids[idx]];
-    void run(() => reorderLeadSources(spaceId, ids), "Đã đổi thứ tự");
+    void run(() => reorderLeadSources(spaceId, ids), t("daDoiThuTu"));
   }
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <span className="text-[12px] text-slate-400">{sources.length} nguồn</span>
+        <span className="text-[12px] text-slate-400">{t("nguon", { length: sources.length })}</span>
         {canManage && (
           <button onClick={startAdd} className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700">
-            + Thêm nguồn
+            {t("themNguon")}
           </button>
         )}
       </div>
 
       {(adding || editingId) && (
         <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/30 p-4">
-          <h4 className="text-[13px] font-semibold text-slate-800">{editingId ? "Sửa nguồn" : "Nguồn mới"}</h4>
+          <h4 className="text-[13px] font-semibold text-slate-800">{editingId ? t("suaNguon") : t("nguonMoi")}</h4>
           <div>
-            <label className="text-[11px] font-medium uppercase text-slate-500">Tên</label>
+            <label className="text-[11px] font-medium uppercase text-slate-500">{t("ten")}</label>
             <input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} autoFocus
               onKeyDown={(e) => { if (isSubmitEnter(e)) void save(); }}
               className="mt-1 w-full max-w-xs rounded-md border border-slate-200 px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-blue-400"
-              placeholder="vd Zalo, TikTok, Hội chợ" />
+              placeholder={t("vdZaloTikTokHoiCho")} />
           </div>
           <div>
-            <label className="text-[11px] font-medium uppercase text-slate-500">Màu trên biểu đồ</label>
+            <label className="text-[11px] font-medium uppercase text-slate-500">{t("mauTrenBieuDo")}</label>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {LEAD_SOURCE_PALETTE.map((c) => (
                 <button key={c} type="button" onClick={() => setColor(c)} aria-label={c}
@@ -90,26 +92,26 @@ export function LeadSourcesManager({ sources, spaceId, canManage }: { sources: S
           </div>
           <div className="flex items-center gap-2 pt-1">
             <button disabled={busy} onClick={save} className="rounded-md bg-blue-600 px-4 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-              {editingId ? "Lưu" : "Thêm"}
+              {editingId ? t("luu") : t("them")}
             </button>
-            <button onClick={closeForm} className="rounded-md border border-slate-200 px-4 py-1.5 text-[12px] font-medium text-slate-600 hover:bg-slate-50">Huỷ</button>
+            <button onClick={closeForm} className="rounded-md border border-slate-200 px-4 py-1.5 text-[12px] font-medium text-slate-600 hover:bg-slate-50">{t("huy")}</button>
           </div>
         </div>
       )}
 
       <div className="rounded-lg border border-slate-200 bg-white">
         {sources.length === 0 ? (
-          <p className="px-4 py-8 text-center text-[13px] text-slate-400">Chưa có nguồn lead.</p>
+          <p className="px-4 py-8 text-center text-[13px] text-slate-400">{t("chuaCoNguonLead")}</p>
         ) : (
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                <th className="w-[70px] px-4 py-2.5 text-left">Thứ tự</th>
-                <th className="px-4 py-2.5 text-left">Nguồn</th>
-                <th className="w-[90px] px-4 py-2.5 text-center">Khách</th>
-                <th className="w-[90px] px-4 py-2.5 text-center">Deal</th>
-                <th className="w-[110px] px-4 py-2.5 text-center">Trạng thái</th>
-                {canManage && <th className="w-[200px] px-4 py-2.5 text-right">Thao tác</th>}
+                <th className="w-[70px] px-4 py-2.5 text-left">{t("thuTu")}</th>
+                <th className="px-4 py-2.5 text-left">{t("nguonB")}</th>
+                <th className="w-[90px] px-4 py-2.5 text-center">{t("khach")}</th>
+                <th className="w-[90px] px-4 py-2.5 text-center">{t("deal")}</th>
+                <th className="w-[110px] px-4 py-2.5 text-center">{t("trangThai")}</th>
+                {canManage && <th className="w-[200px] px-4 py-2.5 text-right">{t("thaoTac")}</th>}
               </tr>
             </thead>
             <tbody>
@@ -118,8 +120,8 @@ export function LeadSourcesManager({ sources, spaceId, canManage }: { sources: S
                   <td className="px-4 py-2.5">
                     {canManage ? (
                       <div className="flex gap-0.5 text-slate-400">
-                        <button disabled={busy || idx === 0} onClick={() => move(idx, -1)} className="rounded px-1 hover:bg-slate-100 disabled:opacity-30" aria-label="Lên">↑</button>
-                        <button disabled={busy || idx === sources.length - 1} onClick={() => move(idx, 1)} className="rounded px-1 hover:bg-slate-100 disabled:opacity-30" aria-label="Xuống">↓</button>
+                        <button disabled={busy || idx === 0} onClick={() => move(idx, -1)} className="rounded px-1 hover:bg-slate-100 disabled:opacity-30" aria-label={t("len")}>↑</button>
+                        <button disabled={busy || idx === sources.length - 1} onClick={() => move(idx, 1)} className="rounded px-1 hover:bg-slate-100 disabled:opacity-30" aria-label={t("xuong")}>↓</button>
                       </div>
                     ) : <span className="font-mono text-[12px] text-slate-400">{idx + 1}</span>}
                   </td>
@@ -133,16 +135,16 @@ export function LeadSourcesManager({ sources, spaceId, canManage }: { sources: S
                   <td className="px-4 py-2.5 text-center text-[12px] tabular-nums text-slate-600">{s.deals}</td>
                   <td className="px-4 py-2.5 text-center">
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.active ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-500"}`}>
-                      {s.active ? "Đang dùng" : "Ngừng dùng"}
+                      {s.active ? t("dangDung") : t("ngungDung")}
                     </span>
                   </td>
                   {canManage && (
                     <td className="px-4 py-2.5">
                       <div className="flex items-center justify-end gap-3 text-[12px] font-medium">
-                        <button onClick={() => startEdit(s)} className="text-blue-600 hover:underline">Sửa</button>
-                        <button disabled={busy} onClick={() => run(() => updateLeadSource(s.id, { active: !s.active }), s.active ? "Đã ngừng dùng" : "Đã dùng lại")}
-                          className="text-slate-600 hover:underline">{s.active ? "Ngừng dùng" : "Dùng lại"}</button>
-                        <button onClick={() => setConfirm(s)} className="text-red-600 hover:underline">Xoá</button>
+                        <button onClick={() => startEdit(s)} className="text-blue-600 hover:underline">{t("sua")}</button>
+                        <button disabled={busy} onClick={() => run(() => updateLeadSource(s.id, { active: !s.active }), s.active ? t("daNgungDung") : t("daDungLai"))}
+                          className="text-slate-600 hover:underline">{s.active ? t("ngungDung") : t("dungLai")}</button>
+                        <button onClick={() => setConfirm(s)} className="text-red-600 hover:underline">{t("xoa")}</button>
                       </div>
                     </td>
                   )}
@@ -155,11 +157,11 @@ export function LeadSourcesManager({ sources, spaceId, canManage }: { sources: S
 
       <ConfirmDialog
         open={confirm !== null}
-        title="Xoá nguồn lead?"
-        description={confirm ? `Xoá nguồn "${confirm.name}"? Nguồn đang có khách / deal thì không xoá được — hãy Ngừng dùng.` : undefined}
-        confirmLabel="Xoá"
+        title={t("xoaNguonLead")}
+        description={confirm ? t("xoaNguonNguonDangCo", { name: confirm.name }) : undefined}
+        confirmLabel={t("xoa")}
         variant="danger"
-        onConfirm={() => { const s = confirm; setConfirm(null); if (s) void run(() => deleteLeadSource(s.id), "Đã xoá"); }}
+        onConfirm={() => { const s = confirm; setConfirm(null); if (s) void run(() => deleteLeadSource(s.id), t("daXoa")); }}
         onCancel={() => setConfirm(null)}
       />
     </div>

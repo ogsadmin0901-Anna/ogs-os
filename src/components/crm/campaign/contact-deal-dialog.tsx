@@ -8,6 +8,7 @@ import { CustomSelect } from "@/components/custom-select";
 import { BTN_PRIMARY, BTN_SECONDARY, GoalModal, ModalField } from "@/components/goals/goal-modal";
 import { CreateDealDialog } from "@/components/sales/customer/customer-quick-actions";
 import { actionErrorMessage } from "@/lib/action-error";
+import { useTranslations } from "next-intl";
 
 // Chuyển khách trong chiến dịch thành Deal: tạo deal mới (popup Tạo deal sẵn có, gắn khách) hoặc gắn deal có sẵn của khách.
 // Gắn xong → kết quả "Có nhu cầu" + 1 hoạt động trên thẻ khách.
@@ -26,6 +27,7 @@ export function ContactDealDialog({ contact, campaignName, ctx, onClose }: {
   ctx: DealContext;
   onClose: () => void;
 }) {
+  const t = useTranslations("components.crm.campaign.contactDealDialog");
   const router = useRouter();
   const [mode, setMode] = useState<"choose" | "create">("choose");
   const [options, setOptions] = useState<{ id: string; label: string }[] | null>(null);
@@ -44,7 +46,7 @@ export function ContactDealDialog({ contact, campaignName, ctx, onClose }: {
 
   async function link(id: string) {
     await linkCampaignContactDeal(contact.id, id);
-    toast.success("Đã chuyển khách thành Deal");
+    toast.success(t("daChuyenKhachThanhDeal"));
   }
 
   if (mode === "create" && ctx.dealTypeId) {
@@ -63,7 +65,7 @@ export function ContactDealDialog({ contact, campaignName, ctx, onClose }: {
           try {
             await link(id);
           } catch (err) {
-            toast.error(actionErrorMessage(err, "Đã tạo deal nhưng chưa gắn được vào chiến dịch"));
+            toast.error(actionErrorMessage(err, t("daTaoDealNhungChua")));
           }
         }}
         onClose={onClose}
@@ -74,14 +76,14 @@ export function ContactDealDialog({ contact, campaignName, ctx, onClose }: {
   return (
     <GoalModal
       open
-      title="Chuyển thành Deal"
+      title={t("chuyenThanhDeal")}
       subtitle={contact.customer.name}
       onClose={onClose}
       width="max-w-lg"
       footer={
         <>
           <div className="flex-1" />
-          <button type="button" className={BTN_SECONDARY} onClick={onClose}>Huỷ</button>
+          <button type="button" className={BTN_SECONDARY} onClick={onClose}>{t("huy")}</button>
           <button
             type="button"
             className={BTN_PRIMARY}
@@ -93,13 +95,13 @@ export function ContactDealDialog({ contact, campaignName, ctx, onClose }: {
                 onClose();
                 router.refresh();
               } catch (err) {
-                toast.error(actionErrorMessage(err, "Không gắn được deal"));
+                toast.error(actionErrorMessage(err, t("khongGanDuocDeal")));
               } finally {
                 setSaving(false);
               }
             }}
           >
-            Gắn deal đã chọn
+            {t("ganDealDaChon")}
           </button>
         </>
       }
@@ -107,19 +109,19 @@ export function ContactDealDialog({ contact, campaignName, ctx, onClose }: {
       <div className="space-y-4">
         {ctx.dealTypeId ? (
           <button type="button" onClick={() => setMode("create")} className="w-full rounded-lg border-2 border-dashed border-blue-300 bg-blue-50/50 px-4 py-3 text-left hover:bg-blue-50">
-            <span className="block text-[13px] font-semibold text-blue-800">+ Tạo deal mới cho khách này</span>
-            <span className="block text-[12px] text-slate-600">Deal gắn khách {contact.customer.name}, người phụ trách = người thực hiện trong chiến dịch.</span>
+            <span className="block text-[13px] font-semibold text-blue-800">{t("taoDealMoiChoKhach")}</span>
+            <span className="block text-[12px] text-slate-600">{t("dealGanKhachNguoiPhu", { name: contact.customer.name })}</span>
           </button>
         ) : (
-          <p className="text-[12px] text-amber-700">Space chưa có loại công việc “Deal” nên không tạo deal mới được.</p>
+          <p className="text-[12px] text-amber-700">{t("spaceChuaCoLoaiCong")}</p>
         )}
-        <ModalField label="Hoặc gắn deal có sẵn của khách" labelId="cd-existing">
+        <ModalField label={t("hoacGanDealCoSan")} labelId="cd-existing">
           {options === null ? (
-            <p className="text-[12px] text-slate-500">Đang tải…</p>
+            <p className="text-[12px] text-slate-500">{t("dangTai")}</p>
           ) : options.length === 0 ? (
-            <p className="text-[12px] text-slate-500">Khách chưa có deal nào.</p>
+            <p className="text-[12px] text-slate-500">{t("khachChuaCoDealNao")}</p>
           ) : (
-            <CustomSelect aria-labelledby="cd-existing" value={dealId} onChange={setDealId} options={[{ value: "", label: "Chọn deal" }, ...options.map((o) => ({ value: o.id, label: o.label }))]} />
+            <CustomSelect aria-labelledby="cd-existing" value={dealId} onChange={setDealId} options={[{ value: "", label: t("chonDeal") }, ...options.map((o) => ({ value: o.id, label: o.label }))]} />
           )}
         </ModalField>
       </div>

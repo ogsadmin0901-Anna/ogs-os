@@ -60,7 +60,7 @@ function deaccent(s: string): string {
 
 function slug(text: string): string {
   const words = deaccent(text.replace(/\{[^}]*\}/g, " "))
-    .split(/[^A-Za-z0-9]+/)
+    .split(/[^A-Za-z]+/) // tên khoá không chứa số (OGS-130)
     .filter(Boolean)
     .slice(0, 5);
   let s = camel(words.join(" ")).slice(0, 32);
@@ -84,12 +84,24 @@ function nsNode(ns: string): Tree {
   return node;
 }
 
+/** 1 → "B", 2 → "C", … 25 → "Z", 26 → "BA"… */
+function letterSuffix(i: number): string {
+  let n = i;
+  let out = "";
+  do {
+    out = String.fromCharCode(65 + (n % 26)) + out;
+    n = Math.floor(n / 26);
+  } while (n > 0);
+  return out;
+}
+
 function keyFor(ns: string, message: string, lang: "vi" | "en"): string {
   const node = nsNode(ns);
   for (const [k, v] of Object.entries(node)) if (v === message) return k;
   const base = slug(message);
   let key = base;
-  for (let i = 2; key in node; i++) key = `${base}${i}`;
+  // Trùng tên khoá → thêm hậu tố chữ (B, C…, rồi BA, BB…) — tên khoá không chứa số (OGS-130).
+  for (let i = 1; key in node; i++) key = `${base}${letterSuffix(i)}`;
   node[key] = message;
   extracted.push({ ns, key, text: message, lang });
   return key;

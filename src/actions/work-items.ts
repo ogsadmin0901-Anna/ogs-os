@@ -432,7 +432,7 @@ async function workItemUpdateData(
       assertOptionalSpaceMemberUser(spaceId, patch.assigneeId, "Người được giao"),
       assertOptionalSpaceMemberUser(spaceId, patch.reporterId, "Người báo cáo"),
       assertOptionalSameSpaceFk(spaceId, "crmLeadSource", patch.leadSourceId),
-      assertOptionalSpaceMemberUser(spaceId, patch.leadById, "Người mang lead về"),
+      assertOptionalSpaceMemberUser(spaceId, patch.leadById, "Người khai thác"),
     ]);
   const dealDates = await dealDatePatch(item.id, patch);
   // Deal (OGS-60): trường deal, luật Lost khi đổi stage, stageChangedAt, người phụ trách deal theo người được giao.

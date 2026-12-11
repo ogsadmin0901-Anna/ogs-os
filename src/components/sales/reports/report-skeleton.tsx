@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Khung chờ của trang Dashboard CRM (lần tải đầu). Đổi bộ lọc thì KHÔNG dùng khung này — nội dung cũ mờ đi tới khi có dữ liệu mới.
 
@@ -8,8 +9,9 @@ function Block({ className }: { className?: string }) {
 
 /** Tab Công việc: 2 khung biểu đồ. */
 export function WorkReportsSkeleton() {
+  const t = useTranslations("components.sales.reports.reportSkeleton");
   return (
-    <div className="space-y-4" aria-busy aria-label="Đang tải báo cáo công việc">
+    <div className="space-y-4" aria-busy aria-label={t("dangTaiBaoCaoCong")}>
       <Block className="h-[260px] rounded-xl" />
       <Block className="h-[260px] rounded-xl" />
     </div>

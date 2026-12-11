@@ -1,5 +1,6 @@
-import { addDays, calendarWeekStart, dayOfWeek, VN_WEEKDAY_LONG, type Ymd } from "@/lib/calendar-time";
+import { addDays, calendarWeekStart, dayOfWeek, type Ymd } from "@/lib/calendar-time";
 import { roundMoney } from "@/lib/sales/money";
+import type { Translate } from "@/i18n/translate";
 
 // Định dạng số / ngày của Dashboard CRM — THUẦN (server lẫn client).
 
@@ -42,13 +43,13 @@ export function formatCount(value: number): string {
   return INT.format(value);
 }
 
-/** Nhãn trục tiền gọn: 0 · 500k · 1,5tr · 2 tỷ. */
-export function formatAxisMoney(value: number): string {
+/** Nhãn trục tiền gọn: 0 · 500k · 1,5tr · 2 tỷ (EN: 500K · 1,5M · 2B — đơn vị theo bộ chữ, OGS-130). */
+export function formatAxisMoney(t: Translate, value: number): string {
   const v = roundMoney(value);
   const abs = Math.abs(v);
-  if (abs >= 1_000_000_000) return `${AXIS.format(v / 1_000_000_000)} tỷ`;
-  if (abs >= 1_000_000) return `${AXIS.format(v / 1_000_000)}tr`;
-  if (abs >= 1_000) return `${AXIS.format(v / 1_000)}k`;
+  if (abs >= 1_000_000_000) return t("ty", { value: AXIS.format(v / 1_000_000_000) });
+  if (abs >= 1_000_000) return t("trieu", { value: AXIS.format(v / 1_000_000) });
+  if (abs >= 1_000) return t("nghin", { value: AXIS.format(v / 1_000) });
   return AXIS.format(v);
 }
 
@@ -71,11 +72,11 @@ export function formatPeriod(from: Ymd, to: Ymd): string {
 }
 
 /** Tiêu đề 1 cột biểu đồ (kẹp trong kỳ báo cáo): "Thứ 4, 14/10/2026" · "Tuần 13/10 – 19/10/2026" · "Tháng 10/2026". */
-export function formatBucketTitle(bucket: Ymd, granularity: ReportGranularity, range: { from: Ymd; to: Ymd }): string {
-  if (granularity === "day") return `${VN_WEEKDAY_LONG[dayOfWeek(bucket)]}, ${formatYmd(bucket)}`;
-  if (granularity === "month") return `Tháng ${Number(bucket.slice(5, 7))}/${bucket.slice(0, 4)}`;
+export function formatBucketTitle(t: Translate, bucket: Ymd, granularity: ReportGranularity, range: { from: Ymd; to: Ymd }): string {
+  if (granularity === "day") return t("ngayTrongTuan", { dow: String(dayOfWeek(bucket)), date: formatYmd(bucket) });
+  if (granularity === "month") return t("thang", { value: Number(bucket.slice(5, 7)), value2: bucket.slice(0, 4) });
   const start = bucket < range.from ? range.from : bucket;
   const weekEnd = addDays(calendarWeekStart(bucket), 6);
   const end = weekEnd > range.to ? range.to : weekEnd;
-  return `Tuần ${formatPeriod(start, end)}`;
+  return t("tuan", { value: formatPeriod(start, end) });
 }

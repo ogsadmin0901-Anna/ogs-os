@@ -23,7 +23,7 @@ import { updateCustomerCells, type SheetCellResult } from "@/actions/crm-custome
 import type { CustomerListItem } from "@/components/sales/customer/customer-list-table";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
-import { actionErrorMessage, isActionError } from "@/lib/action-error";
+import { actionErrorMessage, isActionError, localizeActionText } from "@/lib/action-error";
 import type { CustomerCan } from "@/lib/crm/customer-permissions";
 import {
   cellLockReason,
@@ -36,14 +36,13 @@ import {
   productLineIds,
   productLineValue,
   sameValue,
-  saveSummary,
-  SHEET_RETRY,
   splitTags,
-  stageSaveFailed,
   storedValue,
   type SheetColumn,
+  type SheetLabels,
   type SheetLookups,
 } from "@/lib/crm/customer-sheet-model";
+import { LIB_FORMAT_NS } from "@/components/i18n/lib-format";
 import { parseTsvText, toTsvText } from "@/lib/sheet/sheet-clipboard";
 import {
   clampSelection,
@@ -118,7 +117,13 @@ const NO_MATCH_TEXT = (t: Translate) => (t("khongCoKhachHangNao"));
 
 export function CustomerSheet(props: CustomerSheetProps) {
   const tlLibText = useTranslations("common.libText");
+  const tlCrm = useTranslations("common.crmLabels");
   const t = useTranslations("components.crm.customerSheet.customerSheet");
+  const tLib = useTranslations(LIB_FORMAT_NS);
+  const sheetLabels = useMemo<SheetLabels>(
+    () => ({ empty: tLib("empty"), unassigned: tLib("unassigned"), noGroup: tLib("noGroup"), yes: tLib("yes"), no: tLib("no") }),
+    [tLib],
+  );
   const { spaceId, rows, columns, fieldValues, lookups, people, tagChoices, canOn, readonlyText, onOpen, onSaved, emptyText = NO_MATCH_TEXT(t) } = props;
   const gridRef = useRef<HTMLTableElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -167,9 +172,9 @@ export function CustomerSheet(props: CustomerSheetProps) {
       const st = cells[keyOf(row.id, col.key)];
       if (st?.status === "error") return st.raw;
       if (col.kind === "readonly") return readonlyText(row, col.key);
-      return displayValue(col, effective(row, col), lookups, row);
+      return displayValue(col, effective(row, col), lookups, row, sheetLabels);
     },
-    [rows, columns, cells, readonlyText, effective, lookups],
+    [rows, columns, cells, readonlyText, effective, lookups, sheetLabels],
   );
 
   // Ô đã lưu mà dữ liệu trang đã có giá trị đó (sau khi tải lại) → bỏ bản tạm.
@@ -268,7 +273,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
             customerId: w.customer.id,
             column: w.col.key,
             ok: false,
-            error: w.col.key === "stage" && message === SHEET_RETRY ? stageSaveFailed(w.customer.name) : message,
+            error: w.col.key === "stage" && message === tlLibText("SHEET_RETRY") ? tlCrm("chuaDoiDuocStage", { name: w.customer.name }) : message,
           }));
         }
         const byKey = new Map(results.map((r) => [keyOf(r.customerId, r.column), r]));
@@ -300,14 +305,14 @@ export function CustomerSheet(props: CustomerSheetProps) {
         if (failed === 0) toast.success(t("o", { doneLabel: opts.doneLabel, saved }));
         else toast.warning(t("oOLoiXemO", { doneLabel: opts.doneLabel, saved, failed }));
       } else if (opts.summary && saved + failed > 0) {
-        if (failed === 0) toast.success(saveSummary(saved, failed));
-        else toast.warning(saveSummary(saved, failed));
+        if (failed === 0) toast.success(tlCrm("daLuuO", { saved }));
+        else toast.warning(tlCrm("daLuuOLoi", { saved, failed }));
       } else if (!opts.summary && failedKeys.length > 0) {
         toast.error(firstError);
       }
       if (saved > 0) onSaved();
     },
-    [onSaved, effective, spaceId, tlLibText, t],
+    [onSaved, effective, spaceId, tlLibText, t, tlCrm],
   );
 
   /** Kiểm quyền + đọc từng ô rồi lưu. `multi` = dán / kéo điền / xoá vùng (có câu tổng kết). */
@@ -338,12 +343,12 @@ export function CustomerSheet(props: CustomerSheetProps) {
         let raw: string;
         if (item.value !== undefined) {
           value = item.value;
-          raw = displayValue(col, value, lookups, row);
+          raw = displayValue(col, value, lookups, row, sheetLabels);
         } else {
           const parsed = parseCellText(col, item.text, lookups, current);
           raw = item.text;
           if (!parsed.ok) {
-            localErrors.push({ key, raw: item.text, error: parsed.error, value: current });
+            localErrors.push({ key, raw: item.text, error: localizeActionText(parsed.error), value: current });
             continue;
           }
           value = parsed.value;
@@ -382,7 +387,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
       }
       void commit(writes, { summary: multi, undoable: true, localErrorKeys: localErrors.map((e) => e.key) });
     },
-    [t, commit, rows, columns, canOn, effective, lookups, cells],
+    [t, commit, rows, columns, canOn, effective, lookups, cells, sheetLabels],
   );
 
   const undo = useCallback(() => {
@@ -402,10 +407,10 @@ export function CustomerSheet(props: CustomerSheetProps) {
     }
     const writes = step.cells
       .filter((c) => !errorKeys.has(keyOf(c.customer.id, c.col.key)))
-      .map((c) => ({ customer: c.customer, col: c.col, value: c.old, raw: displayValue(c.col, c.old, lookups, c.customer) }));
+      .map((c) => ({ customer: c.customer, col: c.col, value: c.old, raw: displayValue(c.col, c.old, lookups, c.customer, sheetLabels) }));
     if (writes.length > 0) void commit(writes, { summary: true, undoable: false, doneLabel: t("daHoanTac") });
     else toast.success(t("daHoanTac"));
-  }, [commit, lookups, t]);
+  }, [commit, lookups, t, sheetLabels]);
 
   // ---------- Sửa ô ----------
   const lockAt = useCallback(
@@ -431,11 +436,11 @@ export function CustomerSheet(props: CustomerSheetProps) {
       const st = cells[keyOf(row.id, col.key)];
       const kind: Editing["kind"] = typed !== undefined || col.kind === "text" || col.kind === "readonly" ? "text" : col.kind;
       const initial =
-        typed !== undefined ? typed : st?.status === "error" ? st.raw : col.kind === "text" ? editText(col, effective(row, col)) : displayValue(col, effective(row, col), lookups, row);
+        typed !== undefined ? typed : st?.status === "error" ? st.raw : col.kind === "text" ? editText(col, effective(row, col)) : displayValue(col, effective(row, col), lookups, row, sheetLabels);
       setEditing({ r: pos.r, c: pos.c, kind, initial, mode });
       return true;
     },
-    [rows, columns, canOn, scrollToCell, cells, effective, lookups],
+    [rows, columns, canOn, scrollToCell, cells, effective, lookups, sheetLabels],
   );
 
   const finishEdit = useCallback(
@@ -745,7 +750,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
     if (editing.kind === "select") {
       const isPerson = col.key === "owner" || col.field?.type === "USER";
       const avatarOf = new Map(people.map((p) => [p.id, p]));
-      const options = cellOptions(col, lookups, current).map((o) => {
+      const options = cellOptions(col, lookups, current, sheetLabels).map((o) => {
         if (!isPerson) return o;
         if (!o.value) return { ...o, leading: <EmptyOptionAvatar /> };
         const p = avatarOf.get(o.value);
@@ -762,7 +767,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
     }
     if (col.key === "productLines") {
       // Product line (EXC-2191): tick theo id sản phẩm, hiện tên; lưu đúng bộ id (không đọc lại chữ — tên có dấu phẩy vẫn đúng).
-      const options = cellOptions(col, lookups, current);
+      const options = cellOptions(col, lookups, current, sheetLabels);
       const ids = productLineIds(current);
       const names = new Map(options.map((o) => [o.value, o.label]));
       for (const p of row.productLines ?? []) if (!names.has(p.productId) && p.product?.name) names.set(p.productId, p.product.name);
@@ -778,7 +783,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
     }
     const isTags = col.key === "tags";
     const selected = isTags ? splitTags(current) : (current ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-    const options = isTags ? tagChoices : cellOptions(col, lookups, current).map((o) => o.value);
+    const options = isTags ? tagChoices : cellOptions(col, lookups, current, sheetLabels).map((o) => o.value);
     return (
       <MultiCellEditor anchorRef={td} label={label} options={options} selected={selected} allowNew={isTags}
         onCommit={(values) => {
@@ -818,7 +823,7 @@ export function CustomerSheet(props: CustomerSheetProps) {
                   <th key={col.key} role="columnheader" aria-colindex={c + 1} scope="col"
                     title={col.kind === "readonly" ? t("chiXem", { label: col.label }) : col.label}
                     style={{ height: HEAD_H }}
-                    className={`sticky top-0 truncate border-b border-r border-slate-200 px-2 text-left text-[11px] font-semibold uppercase tracking-wide ${
+                    className={`sticky top-0 truncate border-b border-r border-slate-200 px-2 text-left text-[12px] font-semibold ${
                       c === 0 ? "left-0 z-[4]" : "z-[3]"
                     } ${colSelected ? "bg-blue-50 text-blue-800" : "bg-slate-50 text-slate-500"} ${col.numeric ? "text-right" : ""}`}>
                     {/* Cột chỉ xem phân biệt bằng biểu tượng khoá, không làm chữ nhạt đi (đủ tương phản). */}

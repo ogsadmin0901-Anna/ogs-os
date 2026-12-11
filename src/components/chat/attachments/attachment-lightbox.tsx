@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { chatAttachmentUrl, formatFileSize, type ChatAttachmentView } from "@/lib/chat-attachments";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 // Xem ảnh toàn màn hình (portal vào body): Esc đóng, ← → chuyển ảnh, bấm nền đóng, nút tải về. Dải ảnh nhỏ khi > 1 ảnh.
 
@@ -26,6 +27,7 @@ const barButton =
   "flex size-9 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70";
 
 export function AttachmentLightbox({ images, index, onIndexChange, onClose }: LightboxProps) {
+  const t = useTranslations("components.chat.attachments.attachmentLightbox");
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useFocusTrap<HTMLDivElement>({ active: true, initialFocusRef: closeRef });
   const count = images.length;
@@ -63,7 +65,7 @@ export function AttachmentLightbox({ images, index, onIndexChange, onClose }: Li
       ref={panelRef}
       role="dialog"
       aria-modal="true"
-      aria-label={`Ảnh ${index + 1}/${count}: ${current.fileName}`}
+      aria-label={t("anh", { value: index + 1, count, fileName: current.fileName })}
       data-testid="chat-lightbox"
       className="fixed inset-0 z-[100] flex flex-col bg-slate-950/95 text-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
       onClick={onClose}
@@ -77,10 +79,10 @@ export function AttachmentLightbox({ images, index, onIndexChange, onClose }: Li
             {current.width && current.height ? ` · ${current.width}×${current.height}` : ""}
           </p>
         </div>
-        <a href={downloadHref(current)} download={current.fileName} className={barButton} aria-label="Tải ảnh về" title="Tải về">
+        <a href={downloadHref(current)} download={current.fileName} className={barButton} aria-label={t("taiAnhVe")} title={t("taiVe")}>
           <Download className="size-[18px]" />
         </a>
-        <button ref={closeRef} type="button" onClick={onClose} className={barButton} aria-label="Đóng (Esc)" title="Đóng (Esc)">
+        <button ref={closeRef} type="button" onClick={onClose} className={barButton} aria-label={t("dongEsc")} title={t("dongEsc")}>
           <X className="size-5" />
         </button>
       </header>
@@ -96,10 +98,10 @@ export function AttachmentLightbox({ images, index, onIndexChange, onClose }: Li
         />
         {count > 1 && (
           <>
-            <button type="button" onClick={(e) => (e.stopPropagation(), go(-1))} className={cn(navButton, "left-2 sm:left-4")} aria-label="Ảnh trước (←)">
+            <button type="button" onClick={(e) => (e.stopPropagation(), go(-1))} className={cn(navButton, "left-2 sm:left-4")} aria-label={t("anhTruoc")}>
               <ChevronLeft className="size-6" />
             </button>
-            <button type="button" onClick={(e) => (e.stopPropagation(), go(1))} className={cn(navButton, "right-2 sm:right-4")} aria-label="Ảnh sau (→)">
+            <button type="button" onClick={(e) => (e.stopPropagation(), go(1))} className={cn(navButton, "right-2 sm:right-4")} aria-label={t("anhSau")}>
               <ChevronRight className="size-6" />
             </button>
           </>
@@ -107,13 +109,13 @@ export function AttachmentLightbox({ images, index, onIndexChange, onClose }: Li
       </div>
 
       {count > 1 && (
-        <nav className="flex shrink-0 justify-center gap-1.5 overflow-x-auto px-3 pb-3" aria-label="Chọn ảnh" onClick={(e) => e.stopPropagation()}>
+        <nav className="flex shrink-0 justify-center gap-1.5 overflow-x-auto px-3 pb-3" aria-label={t("chonAnh")} onClick={(e) => e.stopPropagation()}>
           {images.map((img, i) => (
             <button
               key={img.id}
               type="button"
               onClick={() => onIndexChange(i)}
-              aria-label={`Ảnh ${i + 1}`}
+              aria-label={t("anhB", { value: i + 1 })}
               aria-current={i === index}
               className={cn(
                 "size-12 shrink-0 overflow-hidden rounded-md ring-2 transition focus:outline-none focus-visible:ring-white",

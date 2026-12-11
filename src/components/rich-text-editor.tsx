@@ -69,8 +69,10 @@ function stripEmptyHtml(html: string): string {
   return out;
 }
 
-export function RichTextEditor({ value, onChange, placeholder = "Add a description...", autoFocus = false, readOnly = false, upload, onUploadingChange }: Props) {
+export function RichTextEditor({ value, onChange, placeholder: placeholderProp, autoFocus = false, readOnly = false, upload, onUploadingChange }: Props) {
   // Chế độ xem: URL gõ / dán thành chữ thường cũng thành link bấm được (mở tab mới) — linkify.ts; HTML vẫn qua SafeLink.
+  const tEditor = useTranslations("components.richTextEditor");
+  const placeholder = placeholderProp ?? tEditor("themMoTa");
   const normalizedValue = readOnly ? linkifyHtml(stripEmptyHtml(value)) : value;
   const origin = useMediaOrigin();
   const [zoomed, setZoomed] = useState<{ src: string; alt: string } | null>(null);
@@ -186,23 +188,23 @@ export function RichTextEditor({ value, onChange, placeholder = "Add a descripti
 }
 
 const TEXT_COLORS = [
-  { name: "Default", value: "" },
-  { name: "Slate", value: "#475569" },
-  { name: "Red", value: "#ef4444" },
-  { name: "Orange", value: "#f97316" },
-  { name: "Amber", value: "#f59e0b" },
-  { name: "Green", value: "#22c55e" },
-  { name: "Blue", value: "#3b82f6" },
-  { name: "Violet", value: "#8b5cf6" },
+  { key: "default", value: "" },
+  { key: "slate", value: "#475569" },
+  { key: "red", value: "#ef4444" },
+  { key: "orange", value: "#f97316" },
+  { key: "amber", value: "#f59e0b" },
+  { key: "green", value: "#22c55e" },
+  { key: "blue", value: "#3b82f6" },
+  { key: "violet", value: "#8b5cf6" },
 ];
 
 const HIGHLIGHT_COLORS = [
-  { name: "None", value: "" },
-  { name: "Yellow", value: "#fef08a" },
-  { name: "Green", value: "#bbf7d0" },
-  { name: "Blue", value: "#bfdbfe" },
-  { name: "Pink", value: "#fbcfe8" },
-  { name: "Red", value: "#fecaca" },
+  { key: "none", value: "" },
+  { key: "yellow", value: "#fef08a" },
+  { key: "green", value: "#bbf7d0" },
+  { key: "blue", value: "#bfdbfe" },
+  { key: "pink", value: "#fbcfe8" },
+  { key: "red", value: "#fecaca" },
 ];
 
 function Toolbar({ editor, upload, track }: { editor: Editor; upload: EditorUploadTarget | null | undefined; track: (delta: 1 | -1) => void }) {
@@ -245,7 +247,7 @@ function Toolbar({ editor, upload, track }: { editor: Editor; upload: EditorUplo
         <div className="hidden group-hover:flex absolute left-0 top-full z-50 mt-1 gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
           {TEXT_COLORS.map((c) => (
             <button key={c.value || "default"} type="button" onClick={() => c.value ? editor.chain().focus().setColor(c.value).run() : editor.chain().focus().unsetColor().run()}
-              title={c.name} className="h-5 w-5 rounded border border-slate-200 hover:scale-110 transition-transform"
+              title={t(`mau.${c.key}`)} className="h-5 w-5 rounded border border-slate-200 hover:scale-110 transition-transform"
               style={{ background: c.value || "#fff", color: c.value || "#475569", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700 }}>
               {!c.value && "×"}
             </button>
@@ -259,7 +261,7 @@ function Toolbar({ editor, upload, track }: { editor: Editor; upload: EditorUplo
         <div className="hidden group-hover:flex absolute left-0 top-full z-50 mt-1 gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
           {HIGHLIGHT_COLORS.map((c) => (
             <button key={c.value || "none"} type="button" onClick={() => c.value ? editor.chain().focus().toggleHighlight({ color: c.value }).run() : editor.chain().focus().unsetHighlight().run()}
-              title={c.name} className="h-5 w-5 rounded border border-slate-200 hover:scale-110 transition-transform"
+              title={t(`mau.${c.key}`)} className="h-5 w-5 rounded border border-slate-200 hover:scale-110 transition-transform"
               style={{ background: c.value || "#fff" }}>
               {!c.value && <span className="text-[10px] text-slate-400">×</span>}
             </button>

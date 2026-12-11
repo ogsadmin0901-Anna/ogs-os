@@ -2,6 +2,7 @@
 
 import { useState, type DragEvent, type KeyboardEvent } from "react";
 import { toast } from "sonner";
+import { localizeActionText } from "@/lib/action-error";
 import { AppWindow, Eye, EyeOff, GripVertical, Plus, Trash2, X, ExternalLink } from "lucide-react";
 import { IconPicker } from "@/components/menu/menu-icon";
 import {
@@ -124,7 +125,7 @@ export function MenuLayoutEditor({ value, onChange, compact = false }: {
 
   function addLink() {
     const r = normalizeMenuLink(link, window.location.origin);
-    if (!r.ok) return toast.error(r.error);
+    if (!r.ok) return toast.error(localizeActionText(r.error));
     if (r.builtinKey) {
       // Trang có sẵn → không thêm bản trùng, chỉ bật hiện lại mục built-in đó.
       for (let si = 0; si < value.length; si++) {

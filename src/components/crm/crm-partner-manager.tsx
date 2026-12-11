@@ -11,11 +11,13 @@ import { createCrmPartner, deleteCrmPartner, updateCrmPartner, type CrmPartnerRo
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
 import { isSubmitEnter } from "@/lib/submit-enter";
+import { useTranslations } from "next-intl";
 
 const ADD_BTN = "flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700";
 const INPUT = "mt-1 w-full rounded-md border border-slate-200 px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-blue-400";
 
 export function CrmPartnerManager({ items, spaceId, canManage }: { items: CrmPartnerRow[]; spaceId: string; canManage: boolean }) {
+  const t = useTranslations("components.crm.crmPartnerManager");
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -32,7 +34,7 @@ export function CrmPartnerManager({ items, spaceId, canManage }: { items: CrmPar
       router.refresh();
       return true;
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không lưu được — thử lại sau"));
+      toast.error(actionErrorMessage(err, t("khongLuuDuocThuLai")));
       return false;
     } finally {
       setBusy(false);
@@ -45,11 +47,11 @@ export function CrmPartnerManager({ items, spaceId, canManage }: { items: CrmPar
 
   async function save() {
     if (busy) return;
-    if (!name.trim()) { toast.error("Nhập tên đối tác"); return; }
+    if (!name.trim()) { toast.error(t("nhapTenDoiTac")); return; }
     const data = { name: name.trim(), relation: relation.trim() || null };
     const ok = editingId
-      ? await run(() => updateCrmPartner(editingId, data), "Đã lưu")
-      : await run(() => createCrmPartner({ spaceId, ...data }), "Đã thêm đối tác");
+      ? await run(() => updateCrmPartner(editingId, data), t("daLuu"))
+      : await run(() => createCrmPartner({ spaceId, ...data }), t("daThemDoiTac"));
     if (ok) closeForm();
   }
 
@@ -61,30 +63,30 @@ export function CrmPartnerManager({ items, spaceId, canManage }: { items: CrmPar
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <span className="text-[12px] text-slate-500">{items.length} đối tác</span>
-        {canManage && items.length > 0 && <button type="button" onClick={startAdd} className={ADD_BTN}>+ Thêm đối tác</button>}
+        <span className="text-[12px] text-slate-500">{t("doiTac", { length: items.length })}</span>
+        {canManage && items.length > 0 && <button type="button" onClick={startAdd} className={ADD_BTN}>{t("themDoiTac")}</button>}
       </div>
 
       {(adding || editingId) && (
         <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/30 p-4">
-          <h4 className="text-[13px] font-semibold text-slate-800">{editingId ? "Sửa đối tác" : "Thêm đối tác"}</h4>
+          <h4 className="text-[13px] font-semibold text-slate-800">{editingId ? t("suaDoiTac") : t("themDoiTacB")}</h4>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="partner-name" className="text-[11px] font-medium uppercase text-slate-500">Tên đối tác *</label>
+              <label htmlFor="partner-name" className="text-[11px] font-medium uppercase text-slate-500">{t("tenDoiTac")}</label>
               <input id="partner-name" value={name} maxLength={200} autoFocus onChange={(e) => setName(e.target.value)} onKeyDown={onKey}
-                className={INPUT} placeholder="VD Agency ABC" />
+                className={INPUT} placeholder={t("vDAgencyABC")} />
             </div>
             <div>
-              <label htmlFor="partner-relation" className="text-[11px] font-medium uppercase text-slate-500">Quan hệ</label>
+              <label htmlFor="partner-relation" className="text-[11px] font-medium uppercase text-slate-500">{t("quanHe")}</label>
               <input id="partner-relation" value={relation} maxLength={200} onChange={(e) => setRelation(e.target.value)} onKeyDown={onKey}
-                className={INPUT} placeholder="VD Agency, khách cũ, người quen" />
+                className={INPUT} placeholder={t("vDAgencyKhachCuNguoi")} />
             </div>
           </div>
           <div className="flex items-center gap-2 pt-1">
             <button type="button" disabled={busy} onClick={() => void save()} className="rounded-md bg-blue-600 px-4 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-              {editingId ? "Lưu" : "Thêm"}
+              {editingId ? t("luu") : t("them")}
             </button>
-            <button type="button" onClick={closeForm} className="rounded-md border border-slate-200 px-4 py-1.5 text-[12px] font-medium text-slate-600 hover:bg-slate-50">Huỷ</button>
+            <button type="button" onClick={closeForm} className="rounded-md border border-slate-200 px-4 py-1.5 text-[12px] font-medium text-slate-600 hover:bg-slate-50">{t("huy")}</button>
           </div>
         </div>
       )}
@@ -92,17 +94,17 @@ export function CrmPartnerManager({ items, spaceId, canManage }: { items: CrmPar
       <div className="rounded-lg border border-slate-200 bg-white">
         {items.length === 0 ? (
           <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-            <p className="text-[13px] text-slate-500">Chưa có đối tác nào</p>
-            {canManage && !adding && <button type="button" onClick={startAdd} className={ADD_BTN}>Thêm đối tác</button>}
+            <p className="text-[13px] text-slate-500">{t("chuaCoDoiTacNao")}</p>
+            {canManage && !adding && <button type="button" onClick={startAdd} className={ADD_BTN}>{t("themDoiTacB")}</button>}
           </div>
         ) : (
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                <th className="px-4 py-2.5 text-left">Đối tác</th>
-                <th className="px-4 py-2.5 text-left">Quan hệ</th>
-                <th className="w-[90px] px-4 py-2.5 text-center">Khách</th>
-                {canManage && <th className="w-[140px] px-4 py-2.5 text-right">Thao tác</th>}
+                <th className="px-4 py-2.5 text-left">{t("doiTacB")}</th>
+                <th className="px-4 py-2.5 text-left">{t("quanHe")}</th>
+                <th className="w-[90px] px-4 py-2.5 text-center">{t("khach")}</th>
+                {canManage && <th className="w-[140px] px-4 py-2.5 text-right">{t("thaoTac")}</th>}
               </tr>
             </thead>
             <tbody>
@@ -114,8 +116,8 @@ export function CrmPartnerManager({ items, spaceId, canManage }: { items: CrmPar
                   {canManage && (
                     <td className="px-4 py-2.5">
                       <div className="flex items-center justify-end gap-3 text-[12px] font-medium">
-                        <button type="button" onClick={() => startEdit(p)} className="text-blue-600 hover:underline" aria-label={`Sửa đối tác ${p.name}`}>Sửa</button>
-                        <button type="button" onClick={() => setConfirm(p)} className="text-red-600 hover:underline" aria-label={`Xoá đối tác ${p.name}`}>Xoá</button>
+                        <button type="button" onClick={() => startEdit(p)} className="text-blue-600 hover:underline" aria-label={t("suaDoiTacB", { name: p.name })}>{t("sua")}</button>
+                        <button type="button" onClick={() => setConfirm(p)} className="text-red-600 hover:underline" aria-label={t("xoaDoiTac", { name: p.name })}>{t("xoa")}</button>
                       </div>
                     </td>
                   )}
@@ -128,18 +130,18 @@ export function CrmPartnerManager({ items, spaceId, canManage }: { items: CrmPar
 
       <ConfirmDialog
         open={confirm !== null}
-        title="Xoá đối tác?"
+        title={t("xoaDoiTacB")}
         description={
           confirm
             ? confirm.customers > 0
-              ? `"${confirm.name}" đang được ${confirm.customers} khách dùng — không xoá được. Đổi đối tác giới thiệu của các khách đó trước.`
-              : `Xoá "${confirm.name}" khỏi danh mục đối tác?`
+              ? t("dangDuocKhachDungKhong", { name: confirm.name, customers: confirm.customers })
+              : t("xoaKhoiDanhMucDoi", { name: confirm.name })
             : undefined
         }
-        confirmLabel="Xoá"
-        cancelLabel="Huỷ"
+        confirmLabel={t("xoa")}
+        cancelLabel={t("huy")}
         variant="danger"
-        onConfirm={() => { const p = confirm; setConfirm(null); if (p) void run(() => deleteCrmPartner(p.id), "Đã xoá đối tác"); }}
+        onConfirm={() => { const p = confirm; setConfirm(null); if (p) void run(() => deleteCrmPartner(p.id), t("daXoaDoiTac")); }}
         onCancel={() => setConfirm(null)}
       />
     </div>

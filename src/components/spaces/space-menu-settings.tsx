@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { updateSpaceMenu } from "@/actions/space-menu";
 import { actionErrorMessage } from "@/lib/action-error";
 import { SPACE_MENU_FIXED_CODE, type SpaceMenuCode } from "@/lib/space-menu-model";
+import { useTranslations } from "next-intl";
 
 // Cài đặt → Menu (OGS-1): quản trị space đổi thứ tự (mũi tên lên / xuống) và ẩn / hiện các mục trên thanh menu của space.
 // Settings luôn cuối, không ẩn được. Lưu lỗi → giữ nguyên các thay đổi chưa lưu.
@@ -30,6 +31,7 @@ const sameRows = (a: SpaceMenuSettingsRow[], b: SpaceMenuSettingsRow[]) =>
   a.length === b.length && a.every((r, i) => r.code === b[i].code && r.hidden === b[i].hidden);
 
 export function SpaceMenuSettings({ spaceId, initialItems, defaultItems }: Props) {
+  const t = useTranslations("components.spaces.spaceMenuSettings");
   const router = useRouter();
   const [saved, setSaved] = useState(initialItems);
   const [items, setItems] = useState(initialItems);
@@ -59,11 +61,11 @@ export function SpaceMenuSettings({ spaceId, initialItems, defaultItems }: Props
         hidden: movable.filter((r) => r.hidden).map((r) => r.code),
       });
       setSaved(items);
-      toast.success("Đã lưu menu của space");
+      toast.success(t("daLuuMenuCuaSpace"));
       router.refresh();
     } catch (err) {
       // Giữ nguyên `items` (thay đổi chưa lưu) để người dùng bấm Lưu lại.
-      toast.error(actionErrorMessage(err, "Không lưu được menu, vui lòng thử lại"));
+      toast.error(actionErrorMessage(err, t("khongLuuDuocMenuVui")));
     } finally {
       setSaving(false);
     }
@@ -82,22 +84,22 @@ export function SpaceMenuSettings({ spaceId, initialItems, defaultItems }: Props
             <span className={`flex-1 text-[13px] font-medium ${row.hidden ? "text-slate-400 line-through" : "text-slate-800"}`}>
               {row.label}
             </span>
-            {row.hidden && <span className="text-[11px] font-medium text-slate-400">Đang ẩn</span>}
+            {row.hidden && <span className="text-[11px] font-medium text-slate-400">{t("dangAn")}</span>}
             <button
               type="button"
               onClick={() => toggle(row.code)}
               className={iconBtn}
-              aria-label={row.hidden ? `Hiện ${row.label}` : `Ẩn ${row.label}`}
-              title={row.hidden ? "Hiện trên menu" : "Ẩn khỏi menu"}
+              aria-label={row.hidden ? t("hien", { label: row.label }) : t("an", { label: row.label })}
+              title={row.hidden ? t("hienTrenMenu") : t("anKhoiMenu")}
             >
               {row.hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
             <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className={iconBtn}
-              aria-label={`Đưa ${row.label} lên`} title="Đưa lên">
+              aria-label={t("duaLen", { label: row.label })} title={t("duaLenB")}>
               <ChevronUp className="h-4 w-4" />
             </button>
             <button type="button" onClick={() => move(i, 1)} disabled={i === movable.length - 1} className={iconBtn}
-              aria-label={`Đưa ${row.label} xuống`} title="Đưa xuống">
+              aria-label={t("duaXuong", { label: row.label })} title={t("duaXuongB")}>
               <ChevronDown className="h-4 w-4" />
             </button>
           </li>
@@ -108,7 +110,7 @@ export function SpaceMenuSettings({ spaceId, initialItems, defaultItems }: Props
             <span className="flex-1 text-[13px] font-medium text-slate-800">{row.label}</span>
             <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
               <Lock className="h-3.5 w-3.5" aria-hidden />
-              Luôn hiện, luôn ở cuối
+              {t("luonHienLuonOCuoi")}
             </span>
           </li>
         ))}
@@ -122,7 +124,7 @@ export function SpaceMenuSettings({ spaceId, initialItems, defaultItems }: Props
           disabled={saving || sameRows(items, defaultItems)}
           className="h-9 px-4 text-[13px]"
         >
-          Về mặc định
+          {t("veMacDinh")}
         </Button>
         <Button
           type="button"
@@ -130,7 +132,7 @@ export function SpaceMenuSettings({ spaceId, initialItems, defaultItems }: Props
           disabled={saving || !dirty}
           className="h-9 bg-blue-600 px-5 text-[13px] font-medium shadow-sm hover:bg-blue-700"
         >
-          {saving ? "Đang lưu..." : "Lưu"}
+          {saving ? t("dangLuu") : t("luu")}
         </Button>
       </div>
     </div>

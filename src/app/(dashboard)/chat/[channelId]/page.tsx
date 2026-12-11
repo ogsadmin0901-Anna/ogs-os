@@ -1,4 +1,5 @@
 import dynamic from "next/dynamic";
+import { getTranslations } from "next-intl/server";
 import { auth } from "@/lib/auth";
 import { getChannel, getChatUsers, getMessages } from "@/actions/chat";
 import { redirect, notFound } from "next/navigation";
@@ -34,7 +35,8 @@ export default async function ChatChannelPage({
   // For DM, get the other user's name
   const isDM = channel.type === "DM";
   const otherUser = isDM ? channel.members.find((m) => m.user.id !== session.user.id)?.user : null;
-  const channelName = isDM ? otherUser?.name ?? "Direct Message" : channel.name ?? "Channel";
+  const t = await getTranslations("app.dashboard.chat.channelIdPage");
+  const channelName = isDM ? otherUser?.name ?? t("tinNhanRieng") : channel.name ?? t("kenh");
   // Ảnh của người đang chat (JWT không mang ảnh) — cho tin vừa gửi hiện đúng avatar ngay, không phải F5.
   const me = users.find((u) => u.id === session.user.id);
 

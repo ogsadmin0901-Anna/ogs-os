@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ActivityExtras } from "@/lib/crm/customer-activity-server";
-import { documentDisplayName, hiddenDocumentsLabel, type TimelineSource } from "@/lib/crm/customer-activity-model";
+import { type TimelineSource } from "@/lib/crm/customer-activity-model";
 import { taskStatusLabel, taskStatusTone } from "@/components/projects/project-ui";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
@@ -30,6 +30,7 @@ export function ActivityExtrasView({ extras, className }: { extras: ActivityExtr
   const tlDocumentKind = useTranslations("common.documentKind");
   const tWorkStatus = useTranslations("common.workStatus");
   const t = useTranslations("components.sales.customer.customerActivityExtras");
+  const tlCrm = useTranslations("common.crmLabels");
   if (!extras) return null;
   const { participants, commitment, documents, hiddenDocuments, task } = extras;
   if (participants.length === 0 && !commitment && documents.length === 0 && hiddenDocuments === 0 && !task) return null;
@@ -63,12 +64,12 @@ export function ActivityExtrasView({ extras, className }: { extras: ActivityExtr
               <span key={`${d.url}-${i}`} className="inline-flex min-w-0 items-center gap-1">
                 <span className="text-slate-500">{tlDocumentKind(d.kind)}</span>
                 <a href={d.url} target="_blank" rel="noopener noreferrer" className={cn(linkCls, "max-w-[260px] truncate")} title={d.url}>
-                  {documentDisplayName(d)}
+                  {d.name.trim() || tlDocumentKind(d.kind)}
                 </a>
                 {d.restricted && <span className="rounded bg-amber-50 px-1 text-[10px] font-semibold text-amber-800">{t("hanChe")}</span>}
               </span>
             ))}
-            {hiddenDocuments > 0 && <span className="italic text-slate-500">{hiddenDocumentsLabel(hiddenDocuments)}</span>}
+            {hiddenDocuments > 0 && <span className="italic text-slate-500">{tlCrm("taiLieuHanChe", { count: hiddenDocuments })}</span>}
           </dd>
         </div>
       )}

@@ -35,8 +35,9 @@ function timeAgo(t: Translate, d: Date) {
 const inputCls =
   "block w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 text-[14px] leading-relaxed outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
 
-function SaveCancel({ onSave, onCancel, saving, disabled, saveLabel = "Save" }: { onSave: () => void; onCancel: () => void; saving: boolean; disabled?: boolean; saveLabel?: string }) {
+function SaveCancel({ onSave, onCancel, saving, disabled, saveLabel: saveLabelProp }: { onSave: () => void; onCancel: () => void; saving: boolean; disabled?: boolean; saveLabel?: string }) {
   const t = useTranslations("components.feedback.feedbackActivity");
+  const saveLabel = saveLabelProp ?? t("save");
   return (
     <div className="flex gap-2">
       <button

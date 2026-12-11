@@ -397,7 +397,7 @@ function TaskRow({
     try {
       const saved = await setCustomerTaskStatus(spaceId, customerId, task.id, next, blockedReason);
       onPatch(task.id, { status: saved });
-      toast.success(`${task.code || "Task"}: ${taskStatusLabel(tWorkStatus, saved)}`);
+      toast.success(`${task.code || tr("task")}: ${taskStatusLabel(tWorkStatus, saved)}`);
     } catch (err) {
       onPatch(task.id, { status: prev });
       toast.error(actionErrorMessage(err, tr("chuaDoiDuocTrangThai")));

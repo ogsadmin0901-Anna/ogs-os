@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { useTranslations } from "next-intl";
 
 // Khối giao diện dùng chung cho các màn điện thoại (OGS-64): nút chính cao ≥ 44 px, ô nhập chữ 16 px (Safari iOS không tự phóng
 // to khi gõ), màn toàn khung (Chi tiết việc) và tấm trượt từ đáy (Đổi trạng thái / Thêm bằng chứng). Hộp thoại portal ra body.
@@ -53,6 +54,7 @@ export function MobileScreen({
   footer?: ReactNode;
   children: ReactNode;
 }) {
+  const t = useTranslations("components.mobile.mobileUi");
   const ref = useFocusTrap<HTMLDivElement>({ active: true });
   const titleId = useId();
   useLayer(onClose);
@@ -68,7 +70,7 @@ export function MobileScreen({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Quay lại"
+          aria-label={t("quayLai")}
           className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 ${FOCUS_RING}`}
         >
           <ArrowLeft size={20} aria-hidden />
@@ -97,6 +99,7 @@ export function MobileSheet({
   busy?: boolean;
   children: ReactNode;
 }) {
+  const t = useTranslations("components.mobile.mobileUi");
   const ref = useFocusTrap<HTMLDivElement>({ active: true });
   const titleId = useId();
   const close = () => {
@@ -121,7 +124,7 @@ export function MobileSheet({
             type="button"
             onClick={close}
             disabled={busy}
-            aria-label="Đóng"
+            aria-label={t("dong")}
             className={`-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-50 ${FOCUS_RING}`}
           >
             <X size={20} aria-hidden />

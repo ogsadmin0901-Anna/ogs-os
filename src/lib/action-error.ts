@@ -49,6 +49,23 @@ export function isActionError(err: unknown): boolean {
   return typeof digest === "string" && digest.startsWith(PREFIX);
 }
 
+// ── Câu lỗi theo ngôn ngữ người dùng (OGS-130) ─────────────────────────────────────────────────────────────────────────
+// Câu gốc server ném là tiếng Việt (vài câu cũ tiếng Anh). Phía client, ServerErrorLocalizer (gắn ở layout gốc) đăng ký hàm dịch
+// theo bảng serverErrors (src/i18n/server-errors.ts) → mọi chỗ gọi actionErrorMessage hiện câu đúng ngôn ngữ, không phải sửa
+// từng màn. Chưa đăng ký (server, test) → giữ nguyên câu.
+type Localizer = (text: string) => string;
+let localizer: Localizer | null = null;
+
+/** Đăng ký / gỡ hàm dịch câu lỗi (chỉ ServerErrorLocalizer gọi). */
+export function setActionErrorLocalizer(fn: Localizer | null): void {
+  localizer = fn;
+}
+
+/** Câu lỗi server (ném hoặc trả về dạng dữ liệu) theo ngôn ngữ giao diện; câu không có trong bảng giữ nguyên. */
+export function localizeActionText(text: string): string {
+  return localizer && text ? localizer(text) : text;
+}
+
 /** Câu báo mất mạng chung (OGS-74 / UX-05) — form giữ nguyên chữ đã nhập, bấm gửi lại là gửi 1 lần. */
 export const NETWORK_ERROR_MESSAGE = "Không có kết nối, thử lại";
 
@@ -69,6 +86,18 @@ export function isNetworkError(err: unknown): boolean {
 
 /** Câu báo lỗi để hiện cho người dùng từ lỗi bắt được khi gọi server action (dev lẫn production). */
 export function actionErrorMessage(err: unknown, fallback: string = DEFAULT_FALLBACK): string {
+  return localizeActionText(rawActionErrorMessage(err, fallback));
+}
+
+/**
+ * Câu gốc server ném (chưa dịch) — chỉ để code so với hằng câu lỗi (vd HR_MSG.codeTaken); hiện cho người dùng thì dùng
+ * actionErrorMessage (đã theo ngôn ngữ giao diện).
+ */
+export function actionErrorSource(err: unknown, fallback: string = ""): string {
+  return rawActionErrorMessage(err, fallback);
+}
+
+function rawActionErrorMessage(err: unknown, fallback: string): string {
   if (typeof err === "string") return err || fallback;
   if (!err || typeof err !== "object") return fallback;
   // Lỗi mạng: câu tiếng Anh của trình duyệt ("Failed to fetch") không lọt ra màn hình — câu chung "Không có kết nối, thử lại"

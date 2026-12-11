@@ -32,15 +32,16 @@ interface Props {
   users: User[];
   disabled?: boolean;
   onChange: (id: string | null) => void;
-  /** Nhãn khi chưa giao (mặc định "Unassigned"). */
+  /** Nhãn khi chưa giao (mặc định: chữ "Chưa giao" theo ngôn ngữ người dùng). */
   unassignedLabel?: string;
   /** Thay class của nút mở (vd ô nhỏ trong danh sách việc con). */
   buttonClassName?: string;
   "aria-label"?: string;
 }
 
-export function AssigneePicker({ value, users, disabled, onChange, unassignedLabel = "Unassigned", buttonClassName, "aria-label": ariaLabel }: Props) {
+export function AssigneePicker({ value, users, disabled, onChange, unassignedLabel: unassignedLabelProp, buttonClassName, "aria-label": ariaLabel }: Props) {
   const tr = useTranslations("components.feedback.assigneePicker");
+  const unassignedLabel = unassignedLabelProp ?? tr("unassigned");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number; width: number } | null>(null);
@@ -150,7 +151,7 @@ export function AssigneePicker({ value, users, disabled, onChange, unassignedLab
             )}
             {shown.map((u, i) => (
               <Fragment key={u.id}>
-                {/* Có vạch ngăn khi phía trên còn dòng (người thật / "Unassigned" lúc không tìm). */}
+                {/* Có vạch ngăn khi phía trên còn dòng (người thật / "Chưa giao" lúc không tìm). */}
                 {isFirstAgent(shown, i) && <AgentGroupHeader as="li" divided={i > 0 || !needle} />}
                 <li>
                   <button

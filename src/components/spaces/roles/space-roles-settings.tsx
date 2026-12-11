@@ -6,6 +6,7 @@ import { getSpacePermissionSettings, type SpacePermissionSettings, type SpaceRol
 import { useLeaveGuard } from "@/components/permissions/use-leave-guard";
 import { RoleMatrixTab } from "./role-matrix-tab";
 import { RoleMembersTab, type PickerUser } from "./role-members-tab";
+import { useTranslations } from "next-intl";
 
 export type RolesTab = "members" | "matrix";
 
@@ -23,6 +24,7 @@ interface SpaceRolesSettingsProps {
  * bằng getSpacePermissionSettings. Hai tab luôn mount (ẩn tab không chọn) để nháp ma trận không mất khi chuyển tab.
  */
 export function SpaceRolesSettings({ spaceId, initial, users, initialTab }: SpaceRolesSettingsProps) {
+  const tr = useTranslations("components.spaces.roles.spaceRolesSettings");
   const router = useRouter();
   const [settings, setSettings] = useState(initial);
   const [tab, setTab] = useState<RolesTab>(initialTab);
@@ -57,13 +59,13 @@ export function SpaceRolesSettings({ spaceId, initial, users, initialTab }: Spac
   }
 
   const tabs: { id: RolesTab; label: string; count: number }[] = [
-    { id: "members", label: "Thành viên", count: settings.members.length },
-    { id: "matrix", label: "Phân quyền", count: settings.roles.length },
+    { id: "members", label: tr("thanhVien"), count: settings.members.length },
+    { id: "matrix", label: tr("phanQuyen"), count: settings.roles.length },
   ];
 
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label="Vai trò & phân quyền" className="flex items-center gap-1 border-b border-slate-200">
+      <div role="tablist" aria-label={tr("vaiTroPhanQuyen")} className="flex items-center gap-1 border-b border-slate-200">
         {tabs.map((t) => {
           const active = tab === t.id;
           return (
@@ -82,8 +84,8 @@ export function SpaceRolesSettings({ spaceId, initial, users, initialTab }: Spac
               {t.label}
               <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${active ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"}`}>{t.count}</span>
               {t.id === "matrix" && dirty && (
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" title="Có thay đổi chưa lưu">
-                  <span className="sr-only">(có thay đổi chưa lưu)</span>
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" title={tr("coThayDoiChuaLuu")}>
+                  <span className="sr-only">{tr("coThayDoiChuaLuuB")}</span>
                 </span>
               )}
             </button>

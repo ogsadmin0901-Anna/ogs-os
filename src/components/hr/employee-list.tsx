@@ -16,7 +16,6 @@ import { CONTRACT_TYPES, EMPLOYEE_STATUSES, flattenTree, type EmployeeListFilter
 import { useFormat } from "@/components/i18n/use-format";
 import type { BoundFormat } from "@/lib/locale-format";
 import type { CatalogOptions, EmployeeRow } from "@/lib/hr/queries";
-import { SALARY_FIELD_LABEL, TAX_FIELD_LABEL } from "@/lib/hr/salary-model";
 import type { SalaryExportColumns } from "@/lib/hr/salary-model";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
@@ -65,23 +64,22 @@ function DepartmentCell({ row }: { row: EmployeeRow }) {
   );
 }
 
-const SALARY_EXPORT_HEADER = (tr: Translate) => ([
-  tr("luongHienHanh", { effectiveFrom: SALARY_FIELD_LABEL.effectiveFrom }),
-  SALARY_FIELD_LABEL.baseSalary,
-  SALARY_FIELD_LABEL.phoneAllowance,
-  SALARY_FIELD_LABEL.travelAllowance,
-  SALARY_FIELD_LABEL.mealAllowance,
-  SALARY_FIELD_LABEL.gross,
-  TAX_FIELD_LABEL.taxCode,
-  TAX_FIELD_LABEL.dependents,
-  TAX_FIELD_LABEL.socialInsuranceNumber,
-  TAX_FIELD_LABEL.insuranceSalary,
-]);
-const SALARY_EXPORT_WIDTHS = [16, 16, 14, 14, 12, 16, 16, 10, 16, 16];
+const SALARY_EXPORT_HEADER = (tr: Translate, tSalary: Translate, tTax: Translate) => ([
+  tr("luongHienHanh", { effectiveFrom: tSalary("effectiveFrom") }),
+  tSalary("baseSalary"),
+  tSalary("phoneAllowance"),
+  tSalary("travelAllowance"),
+  tSalary("mealAllowance"),
+  tSalary("gross"),
+  tTax("taxCode"),
+  tTax("dependents"),
+  tTax("socialInsuranceNumber"),
+  tTax("insuranceSalary"),
+]);const SALARY_EXPORT_WIDTHS = [16, 16, 14, 14, 12, 16, 16, 10, 16, 16];
 
 /** Ô lương của 1 NV (số giữ dạng số để Excel cộng được; chưa có → ô trống). */
 function salaryExportCells(tr: Translate, fmt: BoundFormat, c: SalaryExportColumns | undefined): (string | number)[] {
-  if (!c) return SALARY_EXPORT_HEADER(tr).map(() => "");
+  if (!c) return SALARY_EXPORT_WIDTHS.map(() => "");
   const n = (v: number | null) => (v == null ? "" : v);
   return [
     c.effectiveFrom ? fmt.date(c.effectiveFrom) : "",
@@ -114,6 +112,8 @@ export function EmployeeList({
   const tlAssignmentRole = useTranslations("common.assignmentRole");
   const tlEmployeeStatus = useTranslations("common.employeeStatus");
   const tlContractType = useTranslations("common.contractType");
+  const tlSalaryField = useTranslations("common.salaryField");
+  const tlTaxField = useTranslations("common.taxField");
   const tr = useTranslations("components.hr.employeeList");
   const fmt = useFormat();
   const router = useRouter();
@@ -223,7 +223,7 @@ export function EmployeeList({
         tr("loaiHD"),
         tr("ngayVaoLam"),
         // Cột lương (OGS-68): chỉ khi server trả `salary` (người xuất có quyền lương).
-        ...(salary ? SALARY_EXPORT_HEADER(tr) : []),
+        ...(salary ? SALARY_EXPORT_HEADER(tr, tlSalaryField, tlTaxField) : []),
       ];
       const body = rows.map((r) => [
         r.code ?? "",

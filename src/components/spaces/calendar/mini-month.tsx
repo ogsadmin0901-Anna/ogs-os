@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { addDays, calendarWeekStart, type Ymd } from "@/lib/calendar-time";
 import { addMonths, formatLongDate, formatMonthTitle, inRange, isSameMonth, monthGridDays, monthStart, type DayRange } from "@/lib/calendar-month";
-import { WEEKDAY_HEADERS_MON_FIRST } from "./calendar-constants";
+import { WEEKDAY_HEADERS_MON_FIRST, WEEKDAY_HEADERS_MON_FIRST_EN } from "./calendar-constants";
+import { useAppLocale } from "@/components/i18n/use-format";
 import { formatSprintRange, type CalendarSprint } from "./calendar-sprints";
 import { useTranslations } from "next-intl";
 
@@ -57,6 +58,7 @@ function bandClass(day: Ymd, column: number, week: DayRange, sprint: DayRange | 
 
 export function MiniMonth({ date, today, highlight, sprint, busyDays, onPick }: MiniMonthProps) {
   const t = useTranslations("components.spaces.calendar.miniMonth");
+  const locale = useAppLocale();
   const [month, setMonth] = useState(() => monthStart(date));
   const [syncedDate, setSyncedDate] = useState(date);
   const [focusDay, setFocusDay] = useState(date);
@@ -94,7 +96,7 @@ export function MiniMonth({ date, today, highlight, sprint, busyDays, onPick }: 
   return (
     <section aria-label={t("lichThangNho")} className="select-none">
       <div className="flex items-center gap-1 pl-1.5">
-        <p className="flex-1 text-[13px] font-semibold text-slate-800">{formatMonthTitle(month)}</p>
+        <p className="flex-1 text-[13px] font-semibold text-slate-800">{formatMonthTitle(month, locale)}</p>
         <button type="button" onClick={() => setMonth(addMonths(month, -1))} aria-label={t("lichNhoThangTruoc")} className={NAV_BTN}>
           <ChevronLeft size={16} aria-hidden />
         </button>
@@ -105,7 +107,7 @@ export function MiniMonth({ date, today, highlight, sprint, busyDays, onPick }: 
       <table ref={gridRef} onKeyDown={onKeyDown} className="mt-1 w-full table-fixed border-collapse">
         <thead>
           <tr>
-            {WEEKDAY_HEADERS_MON_FIRST.map((label) => (
+            {(locale === "en" ? WEEKDAY_HEADERS_MON_FIRST_EN : WEEKDAY_HEADERS_MON_FIRST).map((label) => (
               <th key={label} scope="col" className="pb-1 text-center text-[10px] font-semibold text-slate-500">
                 {label}
               </th>
@@ -128,7 +130,7 @@ export function MiniMonth({ date, today, highlight, sprint, busyDays, onPick }: 
                           setFocusDay(day);
                           onPick(day);
                         }}
-                        aria-label={formatLongDate(day)}
+                        aria-label={formatLongDate(day, locale)}
                         aria-current={day === today ? "date" : undefined}
                         aria-pressed={day === date}
                         className={`relative flex h-7 w-7 items-center justify-center rounded-full text-[11px] tabular-nums transition-colors ${dayClass(day, { today, date, outside })} ${FOCUS_RING}`}
@@ -153,7 +155,7 @@ export function MiniMonth({ date, today, highlight, sprint, busyDays, onPick }: 
         <p className="mt-1.5 flex items-center gap-1.5 px-1.5 text-[12px] text-slate-500">
           <span aria-hidden className="h-2.5 w-4 shrink-0 rounded-full bg-violet-100 ring-1 ring-violet-200" />
           <span className="truncate">
-            <span className="font-medium text-slate-700">{sprint.name}</span> · {formatSprintRange(sprint)}
+            <span className="font-medium text-slate-700">{sprint.name}</span> · {formatSprintRange(sprint, locale)}
           </span>
         </p>
       )}

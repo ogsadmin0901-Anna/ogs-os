@@ -7,6 +7,7 @@ import { MediaOriginProvider } from "@/components/rich-text/media-origin";
 import { BrandingProvider } from "@/components/branding/branding-provider";
 import { getBranding } from "@/lib/branding";
 import { PwaRegister } from "@/components/pwa/pwa-client";
+import { ServerErrorLocalizer } from "@/components/i18n/server-error-localizer";
 import { PWA_THEME_COLOR, iosSplashImages } from "@/lib/pwa/pwa-model";
 import "./globals.css";
 
@@ -78,6 +79,7 @@ export default async function RootLayout({
             </MediaOriginProvider>
           </BrandingProvider>
           <Toaster />
+          <ServerErrorLocalizer />
           <PwaRegister />
         </NextIntlClientProvider>
       </body>

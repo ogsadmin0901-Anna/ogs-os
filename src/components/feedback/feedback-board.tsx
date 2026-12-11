@@ -126,10 +126,10 @@ function ScorePill({ f }: { f: FeedbackItem }) {
   );
 }
 
-function workItemKey(f: FeedbackItem) {
+function workItemKey(f: FeedbackItem, fallback: string) {
   const wi = f.workItems[0];
   if (!wi) return null;
-  return wi.space && wi.taskNumber ? `${wi.space.key}-${wi.taskNumber}` : "Work item";
+  return wi.space && wi.taskNumber ? `${wi.space.key}-${wi.taskNumber}` : fallback;
 }
 
 function KindBadge({ type }: { type: string }) {
@@ -455,7 +455,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
   }
 
   function handleDelete(f: FeedbackItem) {
-    const linked = f.workItems.length > 0 ? tr("workItemTrongBacklogVan", { value: workItemKey(f) ?? "" }) : "";
+    const linked = f.workItems.length > 0 ? tr("workItemTrongBacklogVan", { value: workItemKey(f, tr("viecChuaCoMa")) ?? "" }) : "";
     if (!confirm(tr("xoaFeedbackBinhLuanVa", { title: f.title, linked }))) return;
     startDeleting(async () => {
       try {
@@ -778,10 +778,10 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
               <span>{tr("feedback")}</span>
               <span className="text-slate-300">/</span>
               <KindBadge type={selected.feedbackType} />
-              {workItemKey(selected) && (
+              {workItemKey(selected, tr("viecChuaCoMa")) && (
                 <>
                   <span className="text-slate-300">/</span>
-                  <span className="text-slate-600">{workItemKey(selected)}</span>
+                  <span className="text-slate-600">{workItemKey(selected, tr("viecChuaCoMa"))}</span>
                 </>
               )}
             </div>
@@ -856,7 +856,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                   href={`/spaces/${selected.workItems[0].spaceId}`}
                   className="flex items-center gap-1.5 rounded-md bg-slate-50 px-2.5 py-1.5 text-[13px] font-medium text-blue-700 hover:bg-blue-50"
                 >
-                  {tr("backlog", { value: workItemKey(selected) ?? "" })}
+                  {tr("backlog", { value: workItemKey(selected, tr("viecChuaCoMa")) ?? "" })}
                   <ExternalLink size={13} />
                 </Link>
               ) : permissions.canDecide ? (

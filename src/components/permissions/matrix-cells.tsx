@@ -2,6 +2,7 @@
 
 import { Check } from "lucide-react";
 import { PAIR_LEVELS, type PairLevel } from "./matrix-model";
+import { useTranslations } from "next-intl";
 
 /** Trạng thái ô quyền đơn: có (tick) · tự có (quyền ngầm) · cố định (luôn bật / vai trò toàn quyền) · không. */
 export type CheckState = "on" | "implied" | "fixed" | "off";
@@ -28,6 +29,7 @@ const BOX_STATE: Record<CheckState, string> = {
  * input chuẩn. Ô "tự có" vẫn tick + khoá, kèm chữ "tự có" để thấy lý do không bỏ được.
  */
 export function CheckCell({ label, state, disabled, onChange }: CheckCellProps) {
+  const t = useTranslations("components.permissions.matrixCells");
   const checked = state !== "off";
   const locked = state === "implied" || state === "fixed";
   const interactive = !locked && !disabled;
@@ -51,7 +53,7 @@ export function CheckCell({ label, state, disabled, onChange }: CheckCellProps) 
           <Check className="h-3 w-3" strokeWidth={3} />
         </span>
       </span>
-      {state === "implied" && <span className="text-[10px] font-semibold text-blue-700">tự có</span>}
+      {state === "implied" && <span className="text-[10px] font-semibold text-blue-700">{t("tuCo")}</span>}
     </span>
   );
 }
@@ -78,6 +80,7 @@ function segmentClass(level: PairLevel, selected: boolean, disabled: boolean): s
 
 /** Bộ chọn 3 mức cho cặp "của mình" / "của người khác": Không · Của mình · Tất cả (radio thật, phím mũi tên đổi mức). */
 export function LevelPicker({ label, name, value, disabled, onChange }: LevelPickerProps) {
+  const tMatrixModel = useTranslations("components.permissions.matrixModel");
   return (
     <div
       role="radiogroup"
@@ -85,7 +88,7 @@ export function LevelPicker({ label, name, value, disabled, onChange }: LevelPic
       aria-disabled={disabled || undefined}
       className={`inline-flex gap-0.5 rounded-md border p-0.5 ${disabled ? "border-slate-200 bg-slate-50" : "border-slate-200 bg-white"}`}
     >
-      {PAIR_LEVELS.map((level) => {
+      {PAIR_LEVELS(tMatrixModel).map((level) => {
         const selected = value === level.value;
         return (
           <label key={level.value} title={level.title} className="relative inline-flex">

@@ -90,7 +90,7 @@ export function CustomSelect({
   value,
   onChange,
   options,
-  placeholder = "Select...",
+  placeholder: placeholderProp,
   disabled = false,
   variant = "default",
   size = "md",
@@ -103,11 +103,13 @@ export function CustomSelect({
   "aria-labelledby": ariaLabelledBy,
   id,
   alwaysSearchable = false,
-  emptyText = "No results",
+  emptyText: emptyTextProp,
   defaultOpen = false,
   onDismiss,
 }: CustomSelectProps) {
   const t = useTranslations("components.customSelect");
+  const placeholder = placeholderProp ?? t("chon");
+  const emptyText = emptyTextProp ?? t("khongCoKetQua");
   const [open, setOpen] = useState(defaultOpen);
   // Bản mới nhất cho listener gắn document (mousedown ra ngoài).
   const dismissRef = useRef({ open, onDismiss });

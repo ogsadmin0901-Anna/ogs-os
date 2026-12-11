@@ -6,7 +6,8 @@
 //  - chữ trong JSX (<p>Lưu</p>, <p>Save</p>);
 //  - thuộc tính hiển thị là chuỗi (placeholder / title / aria-label / label…), hoặc bất kỳ thuộc tính nào có tiếng Việt;
 //  - chuỗi có tiếng Việt ở chỗ hiển thị / trong code (trừ chỗ chỉ so sánh, khoá, giá trị dữ liệu);
-//  - chuỗi tiếng Anh ở chỗ chắc chắn hiển thị: toast(...), confirm(...), con của JSX, thuộc tính hiển thị.
+//  - chuỗi tiếng Anh ở chỗ chắc chắn hiển thị: toast(...), confirm(...), con của JSX, thuộc tính hiển thị;
+//  - trong component (.tsx), chuỗi tiếng Anh dạng nhãn ở vế `?? "…"` / `|| "…"`, `return "…"`, hằng `const X_LABEL = "…"`, mảng nhãn (OGS-130).
 // Bỏ qua: chú thích, tên thương hiệu / mã (BRAND_WORDS), dòng có chú thích `i18n-ignore` (cùng dòng hoặc dòng trên).
 
 import ts from "typescript";
@@ -51,11 +52,11 @@ const DISPLAY_ATTR = /^(placeholder|title|alt|label|aria-label|aria-description|
  */
 const NON_DISPLAY_ATTR = /^(className|.*ClassName|key|id|htmlFor|href|src|type|name|value|defaultValue|role|variant|size|align|side|method|target|rel|form|accept|autoComplete|inputMode|pattern|data-.*|style|lang|dir|tone|color|icon|mode|kind|as|view|param|field|status|tab)$/;
 /** Thuộc tính object chứa giá trị dữ liệu (không dịch: value: "Nam" là dữ liệu lưu DB). */
-const DATA_PROP = /^(value|id|key|code|type|status|kind|slug|href|path|field|name|param|icon|color|tone|variant|className|query|sort|tab|view|mode|unit)$/;
+const DATA_PROP = /^(value|id|key|code|type|status|kind|slug|href|path|field|name|param|icon|color|tone|variant|className|query|sort|tab|view|mode|unit|role)$/;
 /** Thuộc tính object hiển thị chữ (chuỗi tiếng Anh ở đây cũng dịch). */
-const DISPLAY_PROP = /^(label|title|placeholder|description|hint|text|message|caption|heading|subtitle|tooltip|empty.*|.*(Label|Title|Text|Placeholder|Hint|Message|Description))$/;
-/** Hàm nhận chữ hiển thị. */
-const DISPLAY_CALL = /^(toast(\.\w+)?|confirm|window\.confirm|alert|window\.alert|prompt|window\.prompt)$/;
+const DISPLAY_PROP = /^(label|title|placeholder|description|desc|hint|text|message|caption|heading|subtitle|tooltip|empty.*|.*(Label|Title|Text|Placeholder|Hint|Message|Description))$/;
+/** Hàm nhận chữ hiển thị (actionErrorMessage: câu dự phòng khi lỗi — OGS-130). */
+const DISPLAY_CALL = /^(toast(\.\w+)?|confirm|window\.confirm|alert|window\.alert|prompt|window\.prompt|actionErrorMessage)$/;
 /** Hàm nhận chuỗi kỹ thuật (lớp CSS, log, regex, so khớp…). */
 const NON_DISPLAY_CALL = /(^|\.)(cn|clsx|cva|twMerge|log|warn|error|info|debug|includes|startsWith|endsWith|indexOf|split|replace|replaceAll|match|test|localeCompare|get|has|getAll|set|delete|querySelector|querySelectorAll|getItem|setItem|removeItem|addEventListener|removeEventListener|createElement|getElementById|t|tt|tx|useTranslations|getTranslations|redirect|notFound|require|fetch|useUrlState|useSearchParams|encodeURIComponent|Symbol|RegExp|Error|ActionError|TypeError|RangeError)$/;
 
@@ -166,6 +167,8 @@ function isLabelMap(prop: ts.PropertyAssignment): boolean {
 export function literalContext(node: ts.Node): LiteralContext {
   let child: ts.Node = node;
   let parent: ts.Node | undefined = node.parent;
+  /** Chuỗi là vế dự phòng của `a ?? "…"` / `a || "…"` (OGS-130: `name ?? "Unassigned"`). */
+  let fallback = false;
   // Đi qua các lớp bọc không đổi nghĩa: (…), a ? "x" : "y", a || "x", a ?? "x", "x" as const…
   while (parent) {
     if (ts.isParenthesizedExpression(parent) || ts.isAsExpression(parent) || ts.isSatisfiesExpression(parent) || ts.isNonNullExpression(parent)) {
@@ -182,6 +185,7 @@ export function literalContext(node: ts.Node): LiteralContext {
       const op = parent.operatorToken.kind;
       if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken || op === ts.SyntaxKind.AmpersandAmpersandToken) {
         if (op === ts.SyntaxKind.AmpersandAmpersandToken && child === parent.left) break;
+        if (op !== ts.SyntaxKind.AmpersandAmpersandToken && child === parent.right) fallback = true;
         child = parent;
         parent = parent.parent;
         continue;
@@ -195,7 +199,44 @@ export function literalContext(node: ts.Node): LiteralContext {
     break;
   }
   if (!parent) return { excluded: true, display: false };
+  const ctx = baseContext(node, child, parent);
+  // Trong component (.tsx): chuỗi tiếng Anh dạng nhãn ở chỗ thường đem ra hiển thị cũng phải dịch (OGS-130 — các chỗ lọt của đợt 2):
+  //  - vế dự phòng `?? "Unassigned"` / `|| "No Epic"`;
+  //  - `return "Today"` của hàm trả chữ;
+  //  - hằng nhãn `const UNASSIGNED_LABEL = "Unassigned"`;
+  //  - mảng nhãn `["Jan", "Feb", …]`;
+  //  - giá trị mặc định của tham số / prop `unassignedLabel = "Unassigned"`;
+  //  - thuộc tính của object trong mảng lựa chọn `[{ v: "HIGH", l: "High" }]`.
+  if (ctx.excluded || ctx.display || !node.getSourceFile().fileName.endsWith(".tsx") || !isLabelLike(node)) return ctx;
+  if (fallback) return { excluded: false, display: true };
+  if (ts.isReturnStatement(parent) || (ts.isArrowFunction(parent) && parent.body === child)) return { excluded: false, display: true };
+  if (ts.isVariableDeclaration(parent) && parent.initializer === child && LABEL_CONST.test(parent.name.getText())) return { excluded: false, display: true };
+  // Giá trị mặc định của tham số / prop: `function Picker({ emptyLabel = "Unassigned" })`.
+  if ((ts.isParameter(parent) || ts.isBindingElement(parent)) && parent.initializer === child) return { excluded: false, display: true };
+  // Danh sách lựa chọn viết tại chỗ: `[{ v: "HIGH", l: "High" }, …]` — thuộc tính của object nằm trong mảng.
+  if (ts.isPropertyAssignment(parent) && parent.initializer === child && ts.isObjectLiteralExpression(parent.parent) && ts.isArrayLiteralExpression(parent.parent.parent))
+    return { excluded: false, display: true };
+  if (ts.isArrayLiteralExpression(parent) && parent.elements.length > 1 && parent.elements.every((e) => isLabelLike(e))) return { excluded: false, display: true };
+  return ctx;
+}
 
+/** Tên hằng / biến chứa nhãn hiển thị. */
+const LABEL_CONST = /(LABEL|TEXT|TITLE|MESSAGE|PLACEHOLDER|HINT|Label|Text|Title|Message|Placeholder|Hint)S?$/;
+
+/**
+ * Chuỗi trông như chữ hiển thị tiếng Anh (không phải mã / khoá / giá trị dữ liệu): viết hoa đầu rồi chữ thường ("Today", "No Epic",
+ * "Unknown field: {}"), hoặc nhiều từ cách nhau ("missing sort field"). Mã ("TODO", "all", "in_progress", "Asia/Ho_Chi_Minh") không tính.
+ */
+export function isLabelLike(node: ts.Node): boolean {
+  const text = ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) ? node.text : ts.isTemplateExpression(node) ? templateText(node).replace(/\{\}/g, " ") : null;
+  if (text === null || langOf(text) !== "en") return false;
+  const s = text.trim();
+  if (/[/_@#=<>{}\\]|^\w+:\/\//.test(s.replace(/\s\{\}\s/g, " "))) return false;
+  if (/^[A-Z][a-z']+(\b|$)/.test(s)) return true;
+  return /^[A-Za-z][a-z']*( [A-Za-z][a-z']*)+/.test(s);
+}
+
+function baseContext(node: ts.Node, child: ts.Node, parent: ts.Node): LiteralContext {
   // Khai báo / kiểu / import.
   if (
     ts.isImportDeclaration(parent) ||
@@ -247,6 +288,9 @@ export function literalContext(node: ts.Node): LiteralContext {
   }
   if (ts.isPropertyAssignment(parent)) {
     const name = parent.name.getText().replace(/^["']|["']$/g, "");
+    // Giá trị dữ liệu dạng mã ({ tone: "error", text: t("…") }) — không phải chữ hiển thị dù object có thuộc tính đã dịch (OGS-130).
+    const raw = ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) ? node.text : null;
+    if (DATA_PROP.test(name) && raw !== null && /^[A-Za-z][\w-]*$/.test(raw)) return { excluded: true, display: false };
     // Bảng mã → nhãn đã dịch một phần ({ status: "Theo trạng thái", manual: tr("…") }): tên khoá là mã, không phải trường dữ liệu.
     if (isLabelMap(parent)) return { excluded: false, display: true };
     if (DATA_PROP.test(name)) return { excluded: true, display: false };

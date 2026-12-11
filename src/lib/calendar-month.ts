@@ -1,4 +1,5 @@
-import { VN_WEEKDAY_LONG, addDays, calendarWeekStart, dayOfWeek, type Ymd } from "@/lib/calendar-time";
+import type { AppLocale } from "@/i18n/locale";
+import { VN_WEEKDAY_LONG, addDays, calendarWeekStart, dayOfWeek, weekdayLong, type Ymd } from "@/lib/calendar-time";
 
 // Ngày / khoảng ngày cho tab Calendar (xem theo TUẦN, chạy theo sprint) + lịch tháng nhỏ ở sidebar.
 // Hàm thuần trên chuỗi "YYYY-MM-DD" (giờ VN đã quy về ngày lịch ở src/lib/calendar-time.ts) → dễ test.
@@ -77,32 +78,45 @@ export function overlapDays(a: DayRange, b: DayRange): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
 }
 
-/** "Tháng 10, 2026". */
-export function formatMonthTitle(ymd: Ymd): string {
+const EN_MONTH_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] as const;
+const EN_MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+/** "Tháng 10, 2026" · EN "October 2026". */
+export function formatMonthTitle(ymd: Ymd, locale: AppLocale = "vi"): string {
   const [y, m] = parts(ymd);
-  return `Tháng ${m}, ${y}`;
+  return locale === "en" ? `${EN_MONTH_LONG[m - 1]} ${y}` : `Tháng ${m}, ${y}`;
 }
 
-/** "Thứ 2, 19 tháng 10, 2026". */
-export function formatLongDate(ymd: Ymd): string {
+/** "Thứ 2, 19 tháng 10, 2026" · EN "Monday, October 19, 2026". */
+export function formatLongDate(ymd: Ymd, locale: AppLocale = "vi"): string {
   const [y, m, d] = parts(ymd);
+  if (locale === "en") return `${weekdayLong(dayOfWeek(ymd), "en")}, ${EN_MONTH_LONG[m - 1]} ${d}, ${y}`;
   return `${VN_WEEKDAY_LONG[dayOfWeek(ymd)]}, ${d} tháng ${m}, ${y}`;
 }
 
-/** Tiêu đề tuần kiểu Google: "Tháng 10, 2026" · vắt 2 tháng "Tháng 9 – 10, 2026" · vắt 2 năm "Tháng 12, 2025 – 1, 2026". */
-export function formatWeekHeading(date: Ymd): string {
+/**
+ * Tiêu đề tuần kiểu Google: "Tháng 10, 2026" · vắt 2 tháng "Tháng 9 – 10, 2026" · vắt 2 năm "Tháng 12, 2025 – 1, 2026".
+ * EN: "October 2026" · "Sep – Oct 2026" · "Dec 2025 – Jan 2026".
+ */
+export function formatWeekHeading(date: Ymd, locale: AppLocale = "vi"): string {
   const { from, to } = weekRange(date);
   const [y1, m1] = parts(from);
   const [y2, m2] = parts(to);
+  if (locale === "en") {
+    if (y1 !== y2) return `${EN_MONTH_SHORT[m1 - 1]} ${y1} – ${EN_MONTH_SHORT[m2 - 1]} ${y2}`;
+    if (m1 !== m2) return `${EN_MONTH_SHORT[m1 - 1]} – ${EN_MONTH_SHORT[m2 - 1]} ${y2}`;
+    return `${EN_MONTH_LONG[m1 - 1]} ${y1}`;
+  }
   if (y1 !== y2) return `Tháng ${m1}, ${y1} – ${m2}, ${y2}`;
   if (m1 !== m2) return `Tháng ${m1} – ${m2}, ${y2}`;
   return `Tháng ${m1}, ${y1}`;
 }
 
-/** Tiêu đề tuần ngắn cho màn hẹp: "Th10, 2026" · "Th9 – 10, 2026". */
-export function formatWeekHeadingShort(date: Ymd): string {
+/** Tiêu đề tuần ngắn cho màn hẹp: "Th10, 2026" · "Th9 – 10, 2026" · EN "Oct 2026" · "Sep – Oct 2026". */
+export function formatWeekHeadingShort(date: Ymd, locale: AppLocale = "vi"): string {
   const { from, to } = weekRange(date);
   const [, m1] = parts(from);
   const [y2, m2] = parts(to);
+  if (locale === "en") return m1 === m2 ? `${EN_MONTH_SHORT[m2 - 1]} ${y2}` : `${EN_MONTH_SHORT[m1 - 1]} – ${EN_MONTH_SHORT[m2 - 1]} ${y2}`;
   return m1 === m2 ? `Th${m2}, ${y2}` : `Th${m1} – ${m2}, ${y2}`;
 }

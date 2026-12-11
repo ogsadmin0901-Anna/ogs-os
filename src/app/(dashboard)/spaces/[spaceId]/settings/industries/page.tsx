@@ -1,18 +1,20 @@
 import { listCustomerCatalog } from "@/actions/crm-customer-catalogs";
 import { CustomerCatalogManager } from "@/components/crm/customer-catalog-manager";
-import { CATALOG_LABELS } from "@/lib/crm/customer-catalog-model";
 import { getSpaceAccess } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
+import { getTranslations } from "next-intl/server";
 
 // Cài đặt CRM → Ngành (OGS-57). Giống trang Nguồn lead: sửa cần quản trị space CRM ("pipeline.manage"), thiếu → chỉ xem.
 export default async function IndustriesPage({ params }: { params: Promise<{ spaceId: string }> }) {
+  const t = await getTranslations("app.dashboard.spaces.spaceId.settings.industries.page");
   const { spaceId } = await params;
   const session = await requireAuth();
   const [items, access] = await Promise.all([
     listCustomerCatalog("industry", spaceId).catch(() => null),
     getSpaceAccess(session, spaceId).catch(() => null),
   ]);
-  const labels = CATALOG_LABELS.industry;
+  const tlCrm = await getTranslations("common.crmLabels");
+  const labels = { title: tlCrm("catalog.industry.title"), intro: tlCrm("catalog.industry.intro") };
 
   return (
     <div className="max-w-4xl space-y-4">
@@ -22,7 +24,7 @@ export default async function IndustriesPage({ params }: { params: Promise<{ spa
       </div>
       {items === null ? (
         <p className="rounded-lg border border-slate-200 bg-white px-4 py-8 text-center text-[13px] text-slate-500">
-          Chỉ space CRM mới có danh mục này.
+          {t("chiSpaceCRMMoiCo")}
         </p>
       ) : (
         <CustomerCatalogManager kind="industry" items={items} spaceId={spaceId} canManage={access?.permissions.includes("pipeline.manage") ?? false} />

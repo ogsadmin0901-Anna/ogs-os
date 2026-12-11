@@ -54,7 +54,7 @@ export default function SpaceSettingsPage() {
       const [spaceData, deletable] = await Promise.all([getSpace(spaceId), getCanDeleteSpace(spaceId)]);
       setCanDelete(deletable);
       if (!spaceData) {
-        toast.error("Space not found");
+        toast.error(t("spaceNotFound"));
         router.push("/spaces");
         return;
       }
@@ -62,11 +62,11 @@ export default function SpaceSettingsPage() {
       setName(spaceData.name);
       setDescription(spaceData.description ?? "");
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Failed to load space"));
+      toast.error(actionErrorMessage(err, t("failedToLoadSpace")));
     } finally {
       setLoading(false);
     }
-  }, [spaceId, router]);
+  }, [spaceId, router, t]);
 
   useEffect(() => {
     fetchData();
@@ -79,10 +79,10 @@ export default function SpaceSettingsPage() {
         name,
         description: description || null,
       });
-      toast.success("Space updated");
+      toast.success(t("spaceUpdated"));
       router.refresh();
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Failed to update space"));
+      toast.error(actionErrorMessage(err, t("failedToUpdateSpace")));
     } finally {
       setSaving(false);
     }
@@ -93,10 +93,10 @@ export default function SpaceSettingsPage() {
     setDeleting(true);
     try {
       await deleteSpace(spaceId);
-      toast.success("Space deleted");
+      toast.success(t("spaceDeleted"));
       router.push("/spaces");
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Failed to delete space"));
+      toast.error(actionErrorMessage(err, t("failedToDeleteSpace")));
     } finally {
       setDeleting(false);
     }
@@ -105,7 +105,7 @@ export default function SpaceSettingsPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20 text-[13px] text-slate-400">
-        Loading...
+        {t("loading")}
       </div>
     );
   }
@@ -136,11 +136,11 @@ export default function SpaceSettingsPage() {
       {/* General Settings */}
       <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
         <CardHeader className="pb-4">
-          <CardTitle className="text-base font-semibold text-slate-900">General</CardTitle>
+          <CardTitle className="text-base font-semibold text-slate-900">{t("general")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label className="text-[13px] font-medium text-slate-700">Space Name</Label>
+            <Label className="text-[13px] font-medium text-slate-700">{t("spaceName")}</Label>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -148,12 +148,12 @@ export default function SpaceSettingsPage() {
             />
           </div>
           <div className="space-y-2">
-            <Label className="text-[13px] font-medium text-slate-700">Description</Label>
+            <Label className="text-[13px] font-medium text-slate-700">{t("description")}</Label>
             <Textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
-              placeholder="Describe this space..."
+              placeholder={t("describeThisSpace")}
               className="border-slate-200 bg-slate-50/50 text-sm focus:border-blue-500 focus:bg-white"
             />
           </div>
@@ -164,7 +164,7 @@ export default function SpaceSettingsPage() {
               disabled={saving}
               className="h-9 bg-blue-600 px-5 text-[13px] font-medium shadow-sm hover:bg-blue-700"
             >
-              {saving ? "Saving..." : "Save Changes"}
+              {saving ? t("saving") : t("saveChanges")}
             </Button>
           </div>
         </CardContent>
@@ -174,15 +174,15 @@ export default function SpaceSettingsPage() {
       <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
         <CardHeader className="pb-2">
           <CardTitle className="text-[13px] font-semibold text-slate-800">
-            Members ({space.members.length})
+            {t("members", { length: space.members.length })}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[13px] text-slate-600">
-            Thêm / gỡ thành viên và gán vai trò (Owner, Quản lý, Thành viên, Người xem, vai trò tuỳ chỉnh) ở trang Vai trò &amp; phân quyền.
+            {t("themGoThanhVienVa")}
           </p>
           <Link href={`/spaces/${spaceId}/settings/roles`} className="shrink-0 text-[13px] font-semibold text-blue-700 hover:underline">
-            Quản lý thành viên &amp; vai trò →
+            {t("quanLyThanhVienVai")}
           </Link>
         </CardContent>
       </Card>
@@ -191,14 +191,14 @@ export default function SpaceSettingsPage() {
       {canDelete && (
         <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
           <CardHeader className="pb-4">
-            <CardTitle className="text-base font-semibold text-red-600">Danger Zone</CardTitle>
+            <CardTitle className="text-base font-semibold text-red-600">{t("dangerZone")}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50/50 px-4 py-3">
               <div>
-                <p className="text-[13px] font-medium text-slate-800">Delete this space</p>
+                <p className="text-[13px] font-medium text-slate-800">{t("deleteThisSpace")}</p>
                 <p className="text-[12px] text-slate-500">
-                  Once deleted, all data including stories, sprints, and epics will be permanently removed.
+                  {t("onceDeletedAllDataIncluding")}
                 </p>
               </div>
               <Button
@@ -208,7 +208,7 @@ export default function SpaceSettingsPage() {
                 disabled={deleting}
                 className="h-9 px-4 text-[13px]"
               >
-                {deleting ? "Deleting..." : "Delete Space"}
+                {deleting ? t("deleting") : t("deleteSpace")}
               </Button>
             </div>
           </CardContent>
@@ -217,9 +217,9 @@ export default function SpaceSettingsPage() {
 
       <ConfirmDialog
         open={confirmDeleteSpace}
-        title="Delete this space?"
-        description="All data including stories, sprints, and epics will be permanently removed. This cannot be undone."
-        confirmLabel="Delete"
+        title={t("deleteThisSpaceB")}
+        description={t("allDataIncludingStoriesSprints")}
+        confirmLabel={t("delete")}
         variant="danger"
         onConfirm={handleDelete}
         onCancel={() => setConfirmDeleteSpace(false)}

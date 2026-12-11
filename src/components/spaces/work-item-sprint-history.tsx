@@ -9,7 +9,6 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { toastActionError } from "@/lib/toast-helpers";
 import {
   BACKLOG_CHOICE,
-  sprintRangeLabel,
   sprintStatusLabel,
   type SprintChoice,
   type SprintHistoryEntry,
@@ -19,6 +18,7 @@ import { FieldRow, PanelSection as Section } from "@/components/panel/panel-kit"
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useTranslations } from "next-intl";
+import { LIB_FORMAT_NS, dateRangeLabel } from "@/components/i18n/lib-format";
 
 // Mục "Sprint" trong panel work item / subtask (owner 2026-11-03): mọi sprint việc đã đi qua, cũ → mới — việc chưa xong bị
 // kéo sang sprint sau vẫn thấy sprint trước. Ghi sai → gỡ (gỡ sprint hiện tại = việc về backlog). Subtask: xem sprint của
@@ -43,6 +43,7 @@ interface Props {
 
 export function WorkItemSprintHistory({ workItemId, currentSprintId, canEdit, inheritedFrom = null }: Props) {
   const t = useTranslations("components.spaces.workItemSprintHistory");
+  const tLib = useTranslations(LIB_FORMAT_NS);
   const router = useRouter();
   const [entries, setEntries] = useState<SprintHistoryEntry[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -151,7 +152,7 @@ export function WorkItemSprintHistory({ workItemId, currentSprintId, canEdit, in
                   {sprintStatusLabel(entry.status)}
                 </span>
                 {entry.current && <span className="text-[10.5px] font-medium uppercase tracking-wide text-blue-600">{t("hienTai")}</span>}
-                <span className="ml-auto text-[11.5px] tabular-nums text-slate-500">{sprintRangeLabel(entry.startDate, entry.endDate)}</span>
+                <span className="ml-auto text-[11.5px] tabular-nums text-slate-500">{dateRangeLabel(tLib, entry.startDate, entry.endDate)}</span>
                 {removable && (
                   <button
                     type="button"

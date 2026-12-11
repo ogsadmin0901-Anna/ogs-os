@@ -18,6 +18,9 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.crm.deals.dealFormDialog.batBuocKhiDealO",
   // OGS-118: câu cảnh báo đúng nguyên văn spec ("Space này chỉ dành cho việc xây OS…") — "Space" là tên mục trên menu.
   "components.workKind.canhBaoSpacePhatTrien",
+  // OGS-130: "@all" là cú pháp nhắc cả kênh trong ô soạn tin; "release_manager" là ví dụ mã định danh vai trò (a-z, _).
+  "components.chat.chatComposer.all",
+  "components.roles.roleCreateDialog.releaseManager",
 ]);
 
 /**
@@ -56,6 +59,16 @@ test("englishWordsInVi: bắt từ tiếng Anh, bỏ qua mã / thương hiệu /
   assert.deepEqual(englishWordsInVi("Link phải bắt đầu bằng http:// hoặc https://"), []);
   assert.deepEqual(englishWordsInVi("{count, plural, one {# việc} other {# việc}}"), []);
   assert.deepEqual(englishWordsInVi("Tải lên <b>file</b> mẫu"), []);
+});
+
+test("englishWordsInVi: câu không dấu có từ tiếng Anh trùng âm tiết Việt (No / to / do) vẫn bị bắt (OGS-130)", () => {
+  assert.deepEqual(englishWordsInVi("No sprint"), ["No"]);
+  assert.deepEqual(englishWordsInVi("to"), ["to"]);
+  assert.deepEqual(englishWordsInVi("To do"), ["To", "do"]);
+  // Câu tiếng Việt: không dấu nhưng không có từ tiếng Anh, hoặc có dấu (to / no là tiếng Việt)
+  assert.deepEqual(englishWordsInVi("Giao cho {name}"), []);
+  assert.deepEqual(englishWordsInVi("Tham gia"), []);
+  assert.deepEqual(englishWordsInVi("Chữ to, ăn no"), []);
 });
 
 test("stripIcu giữ chữ trong nhánh plural / select", () => {

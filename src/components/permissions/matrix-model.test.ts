@@ -21,8 +21,11 @@ import {
 } from "./matrix-model";
 import { spaceMatrixGroups, spaceMatrixRules } from "../spaces/roles/space-matrix-config";
 import { defaultRolePermissions, LOCKED_SPACE_PERMISSIONS, spacePermissionCatalog } from "@/lib/space-permissions";
+import { testTranslator } from "@/i18n/test-translator";
+const tSpaceMatrixConfig = testTranslator("components.spaces.roles.spaceMatrixConfig");
+const tMatrixModel = testTranslator("components.permissions.matrixModel");
 
-const groups = spaceMatrixGroups(spacePermissionCatalog("CRM"));
+const groups = spaceMatrixGroups(tSpaceMatrixConfig, tMatrixModel, spacePermissionCatalog("CRM"));
 const rules = spaceMatrixRules(LOCKED_SPACE_PERMISSIONS);
 const rows = groups.flatMap((g) => g.rows);
 const keys = rows.flatMap((r) => (r.kind === "pair" ? [r.ownKey, r.othersKey] : [r.key]));
@@ -44,7 +47,7 @@ test("buildRows: mỗi cặp của mình / người khác thành 1 dòng, đứn
 });
 
 test("buildRows: thiếu 1 vế → quyền đơn", () => {
-  const out = buildRows([{ key: "goals.edit", label: "Sửa goal của người khác" }], (k) => (k === "goals.edit" ? "goals.edit_own" : undefined));
+  const out = buildRows(tMatrixModel, [{ key: "goals.edit", label: "Sửa goal của người khác" }], (k) => (k === "goals.edit" ? "goals.edit_own" : undefined));
   assert.deepEqual(out, [{ kind: "single", id: "goals.edit", key: "goals.edit", label: "Sửa goal của người khác", hint: undefined }]);
 });
 
@@ -102,13 +105,13 @@ test("changedCellCount: đếm theo ô (1 cặp đổi mức = 1 thay đổi)", 
 test("summarizeRole: câu tóm tắt vai trò dựng sẵn", () => {
   const highlights = [{ key: "space.manage", on: "Quản trị space", off: "Không quản trị space" }];
   const say = (key: "manager" | "member" | "viewer") =>
-    summarizeRole(effectivePermissions(defaultRolePermissions(key, "CRM"), rules, keys), groups, { highlights, locked: false }).phrases;
+    summarizeRole(tMatrixModel, effectivePermissions(defaultRolePermissions(key, "CRM"), rules, keys), groups, { highlights, locked: false }).phrases;
   assert.deepEqual(say("manager"), ["Sửa / xoá mọi thứ", "Không quản trị space"]);
   assert.deepEqual(say("member"), ["Sửa / xoá đồ của mình", "Không quản trị space"]);
   assert.deepEqual(say("viewer"), ["Chỉ xem"]);
-  const owner = summarizeRole(new Set(keys), groups, { highlights, locked: true });
+  const owner = summarizeRole(tMatrixModel, new Set(keys), groups, { highlights, locked: true });
   assert.equal(owner.granted, owner.total);
-  const goal = summarizeRole(new Set(["goals.edit_own"]), [{ key: "g", label: "Goals", rows: [{ kind: "pair", id: "goals.edit", ownKey: "goals.edit_own", othersKey: "goals.edit", label: "Sửa goal" }] }], {
+  const goal = summarizeRole(tMatrixModel, new Set(["goals.edit_own"]), [{ key: "g", label: "Goals", rows: [{ kind: "pair", id: "goals.edit", ownKey: "goals.edit_own", othersKey: "goals.edit", label: "Sửa goal" }] }], {
     highlights: [],
     locked: false,
     noun: "goal",

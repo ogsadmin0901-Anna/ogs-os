@@ -20,13 +20,14 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CustomSelect } from "@/components/custom-select";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
-  KEEP_ONE_STAGE,
   effectiveStageDateFieldId,
   fallbackStageAfterDelete,
   reorderIds,
   showStageDateFieldHint,
   stageDateFieldOptions,
+  STAGE_DATE_FIELD_NONE,
 } from "@/lib/crm/customer-stage-model";
+import { useTranslations } from "next-intl";
 
 const INPUT = "w-full max-w-xs rounded-md border border-slate-200 px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-blue-400";
 
@@ -42,6 +43,8 @@ export function CustomerStagesManager({
   spaceId: string;
   canManage: boolean;
 }) {
+  const t = useTranslations("components.crm.customerStagesManager");
+  const tlCrm = useTranslations("common.crmLabels");
   const router = useRouter();
   const [stages, setStages] = useState(initial);
   const [editing, setEditing] = useState<string | "new" | null>(null);
@@ -60,7 +63,7 @@ export function CustomerStagesManager({
       router.refresh();
       return true;
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Không thực hiện được — thử lại sau"));
+      toast.error(actionErrorMessage(err, t("khongThucHienDuocThu")));
       return false;
     } finally {
       setBusy(false);
@@ -73,11 +76,11 @@ export function CustomerStagesManager({
   }
 
   async function save() {
-    if (!name.trim()) { toast.error("Tên stage không được để trống"); return; }
+    if (!name.trim()) { toast.error(t("tenStageKhongDuocDe")); return; }
     const target = editing;
     const done = await run(
       () => (target === "new" ? createCustomerStage({ spaceId, name }) : renameCustomerStage({ spaceId, stageId: target as string, name })),
-      "Đã lưu",
+      t("daLuu"),
     );
     if (done) setEditing(null);
   }
@@ -93,37 +96,39 @@ export function CustomerStagesManager({
   }
 
   const dateFieldIds = dateFields.map((f) => f.id);
-  const dateFieldOptions = stageDateFieldOptions(dateFields);
+  const dateFieldOptions = stageDateFieldOptions(dateFields).map((o) =>
+    o.value === STAGE_DATE_FIELD_NONE ? { ...o, label: tlCrm("khongDien") } : o.group ? { ...o, group: tlCrm("truongTuyChinh") } : o,
+  );
 
   async function changeDateField(s: CustomerStageOption, value: string) {
     if (value === effectiveStageDateFieldId(s.dateFieldId, dateFieldIds)) return;
     const dateFieldId = value || null;
     const prev = stages;
     setStages(prev.map((x) => (x.id === s.id ? { ...x, dateFieldId } : x)));
-    const done = await run(() => setCustomerStageDateField({ spaceId, stageId: s.id, dateFieldId }), "Đã lưu");
+    const done = await run(() => setCustomerStageDateField({ spaceId, stageId: s.id, dateFieldId }), t("daLuu"));
     if (!done) setStages(prev);
   }
 
   function askDelete(s: CustomerStageOption) {
-    if (stages.length <= 1) { toast.error(KEEP_ONE_STAGE); return; }
+    if (stages.length <= 1) { toast.error(tlCrm("keepOneStage")); return; }
     setConfirm(s);
   }
 
   const fallback = confirm ? fallbackStageAfterDelete(stages, confirm.id) : null;
   const description = confirm
     ? confirm.customerCount > 0
-      ? `Có ${confirm.customerCount} khách đang ở stage này. Khi xoá, các khách này sẽ chuyển về stage «${fallback?.name ?? ""}».`
-      : `Xoá stage «${confirm.name}»? Hiện chưa có khách nào ở stage này.`
+      ? t("coKhachDangOStage", { customerCount: confirm.customerCount, value: fallback?.name ?? "" })
+      : t("xoaStageHienChuaCo", { name: confirm.name })
     : undefined;
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <span className="text-[12px] text-slate-500">{stages.length} stage</span>
-        {!canManage && <span className="text-[12px] text-slate-500">Chỉ xem — cần quyền “Cài đặt bán hàng”</span>}
+        <span className="text-[12px] text-slate-500">{t("stage", { length: stages.length })}</span>
+        {!canManage && <span className="text-[12px] text-slate-500">{t("chiXemCanQuyenCai")}</span>}
         {canManage && (
           <button type="button" onClick={() => startEdit(null)} className="rounded-md bg-blue-600 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700">
-            + Thêm stage
+            {t("themStage")}
           </button>
         )}
       </div>
@@ -133,29 +138,29 @@ export function CustomerStagesManager({
           onSubmit={(e) => { e.preventDefault(); void save(); }}
           className="space-y-3 rounded-lg border border-slate-200 bg-white p-4"
         >
-          <h4 className="text-[13px] font-semibold text-slate-800">{editing === "new" ? "Stage mới" : "Sửa tên stage"}</h4>
+          <h4 className="text-[13px] font-semibold text-slate-800">{editing === "new" ? t("stageMoi") : t("suaTenStage")}</h4>
           <input
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Escape") setEditing(null); }}
             maxLength={100}
-            placeholder="vd Đã liên hệ, Quan tâm…"
-            aria-label="Tên stage"
+            placeholder={t("vdDaLienHeQuan")}
+            aria-label={t("tenStage")}
             className={INPUT}
           />
           <div className="flex gap-2">
-            <button type="submit" disabled={busy} className="rounded-md bg-blue-600 px-4 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">Lưu</button>
-            <button type="button" onClick={() => setEditing(null)} className="rounded-md border border-slate-200 px-4 py-1.5 text-[12px] font-medium text-slate-600 hover:bg-slate-50">Huỷ</button>
+            <button type="submit" disabled={busy} className="rounded-md bg-blue-600 px-4 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{t("luu")}</button>
+            <button type="button" onClick={() => setEditing(null)} className="rounded-md border border-slate-200 px-4 py-1.5 text-[12px] font-medium text-slate-600 hover:bg-slate-50">{t("huy")}</button>
           </div>
         </form>
       )}
 
       {showStageDateFieldHint(dateFieldOptions) && (
-        <p className="text-[12px] text-slate-500">Tạo trường dạng Ngày cho khách hàng để dùng</p>
+        <p className="text-[12px] text-slate-500">{t("taoTruongDangNgayCho")}</p>
       )}
 
-      <ol className="rounded-lg border border-slate-200 bg-white" aria-label="Danh sách stage khách hàng theo thứ tự">
+      <ol className="rounded-lg border border-slate-200 bg-white" aria-label={t("danhSachStageKhachHang")}>
         {stages.map((s, idx) => (
           <li
             key={s.id}
@@ -169,7 +174,7 @@ export function CustomerStagesManager({
                 onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", s.id); setDragIdx(idx); }}
                 onDragEnd={() => { setDragIdx(null); setOverIdx(null); }}
                 className="cursor-grab text-slate-400 hover:text-slate-600 active:cursor-grabbing"
-                title="Kéo để đổi thứ tự"
+                title={t("keoDeDoiThuTu")}
                 aria-hidden
               >
                 <GripVertical className="h-4 w-4" />
@@ -178,10 +183,10 @@ export function CustomerStagesManager({
             <span className="w-5 font-mono text-[12px] text-slate-400">{idx + 1}</span>
             <span className="flex-1 text-[13px] font-medium text-slate-800">
               {s.name}
-              {idx === 0 && <span className="ml-2 text-[11px] font-normal text-slate-500">Khách mới vào stage này</span>}
+              {idx === 0 && <span className="ml-2 text-[11px] font-normal text-slate-500">{t("khachMoiVaoStageNay")}</span>}
             </span>
             <div className="flex items-center gap-2">
-              <span id={`stage-date-${s.id}`} className="hidden text-[12px] text-slate-500 sm:inline">Tự điền ngày vào trường</span>
+              <span id={`stage-date-${s.id}`} className="hidden text-[12px] text-slate-500 sm:inline">{t("tuDienNgayVaoTruong")}</span>
               <div className="w-40">
                 <CustomSelect
                   size="sm"
@@ -190,18 +195,18 @@ export function CustomerStagesManager({
                   options={dateFieldOptions}
                   disabled={!canManage || busy}
                   alwaysSearchable
-                  emptyText="Không có trường phù hợp"
+                  emptyText={t("khongCoTruongPhuHop")}
                   aria-labelledby={`stage-date-${s.id}`}
                 />
               </div>
             </div>
-            <span className="rounded-full bg-slate-100 px-2 text-[11px] font-bold text-slate-500" title="Số khách">{s.customerCount}</span>
+            <span className="rounded-full bg-slate-100 px-2 text-[11px] font-bold text-slate-500" title={t("soKhach")}>{s.customerCount}</span>
             {canManage && (
               <div className="flex items-center gap-1 text-[12px]">
-                <button type="button" disabled={busy || idx === 0} onClick={() => void reorder(idx, idx - 1)} className="rounded px-1.5 py-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30" aria-label={`Đưa ${s.name} lên`}>↑</button>
-                <button type="button" disabled={busy || idx === stages.length - 1} onClick={() => void reorder(idx, idx + 1)} className="rounded px-1.5 py-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30" aria-label={`Đưa ${s.name} xuống`}>↓</button>
-                <button type="button" onClick={() => startEdit(s)} className="rounded px-1.5 py-1 text-blue-600 hover:bg-blue-50">Sửa tên</button>
-                <button type="button" onClick={() => askDelete(s)} className="rounded px-1.5 py-1 text-red-600 hover:bg-red-50">Xoá</button>
+                <button type="button" disabled={busy || idx === 0} onClick={() => void reorder(idx, idx - 1)} className="rounded px-1.5 py-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30" aria-label={t("duaLen", { name: s.name })}>↑</button>
+                <button type="button" disabled={busy || idx === stages.length - 1} onClick={() => void reorder(idx, idx + 1)} className="rounded px-1.5 py-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30" aria-label={t("duaXuong", { name: s.name })}>↓</button>
+                <button type="button" onClick={() => startEdit(s)} className="rounded px-1.5 py-1 text-blue-600 hover:bg-blue-50">{t("suaTen")}</button>
+                <button type="button" onClick={() => askDelete(s)} className="rounded px-1.5 py-1 text-red-600 hover:bg-red-50">{t("xoa")}</button>
               </div>
             )}
           </li>
@@ -210,17 +215,17 @@ export function CustomerStagesManager({
 
       <ConfirmDialog
         open={confirm !== null}
-        title={confirm ? `Xoá stage «${confirm.name}»?` : "Xoá stage?"}
+        title={confirm ? t("xoaStage", { name: confirm.name }) : t("xoaStageB")}
         description={description}
-        confirmLabel="Xoá"
-        cancelLabel="Huỷ"
+        confirmLabel={t("xoa")}
+        cancelLabel={t("huy")}
         variant="danger"
         busy={busy}
-        busyLabel="Đang xoá…"
+        busyLabel={t("dangXoa")}
         onConfirm={() => {
           const target = confirm;
           if (!target) return;
-          void run(() => deleteCustomerStage({ spaceId, stageId: target.id }), "Đã xoá stage").then(() => setConfirm(null));
+          void run(() => deleteCustomerStage({ spaceId, stageId: target.id }), t("daXoaStage")).then(() => setConfirm(null));
         }}
         onCancel={() => setConfirm(null)}
       />

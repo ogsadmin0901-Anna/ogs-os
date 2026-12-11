@@ -6,7 +6,7 @@ import { useLinkRowNav } from "@/components/os/use-row-cursor";
 import { Briefcase, Building2, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardList, FolderKanban, LayoutList, Lock, Plus, RefreshCw, Target } from "lucide-react";
 import { GoalStatusLozenge } from "@/components/goals/goal-ui";
 import { GOAL_STATUS_META } from "@/lib/goal-status";
-import { checkInDateLabel } from "@/lib/projects/check-in";
+import { LIB_FORMAT_NS, checkInLabel } from "@/components/i18n/lib-format";
 import { CustomSelect } from "@/components/custom-select";
 import { MultiSelectFilter } from "@/components/filters/multi-select-filter";
 import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
@@ -255,6 +255,7 @@ function ProjectRow({ p, people, openAll }: { p: ProjectSummary; people: readonl
   const locale = useAppLocale();
   const tlCheckInStatus = useTranslations("common.checkInStatus");
   const tr = useTranslations("components.projects.projectList");
+  const tLib = useTranslations(LIB_FORMAT_NS);
   const range = formatRange(p.startDate, p.endDate, locale);
   const [open, setOpen] = useState(openAll && p.groupCount > 0);
   const panelId = useId();
@@ -307,7 +308,7 @@ function ProjectRow({ p, people, openAll }: { p: ProjectSummary; people: readonl
             {range ?? <span className="text-slate-500">{tr("chuaCoNgay")}</span>}
           </div>
           <OwnerCell owner={p.owner} />
-          <div className={cn("shrink-0 text-[12px] tabular-nums text-slate-500", COL_UPDATED)}>{checkInDateLabel(p.statusUpdatedAt)}</div>
+          <div className={cn("shrink-0 text-[12px] tabular-nums text-slate-500", COL_UPDATED)}>{checkInLabel(tLib, p.statusUpdatedAt)}</div>
         </div>
       </div>
       {p.targets.length > 0 && (

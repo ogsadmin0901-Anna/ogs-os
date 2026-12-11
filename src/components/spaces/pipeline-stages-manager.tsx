@@ -9,6 +9,7 @@ import { CustomSelect } from "@/components/custom-select";
 import { actionErrorMessage } from "@/lib/action-error";
 import { LEAD_PHASES, LEAD_PHASE_COLOR, LEAD_PHASE_LABEL, type LeadPhase } from "@/lib/crm/lead-phase";
 import { STATUS_COLOR_PRESETS } from "@/lib/crm/status-color-model";
+import { useTranslations } from "next-intl";
 
 const PHASE_OPTIONS = LEAD_PHASES.map((p) => ({ value: p, label: LEAD_PHASE_LABEL[p] }));
 
@@ -19,6 +20,7 @@ interface Stage { id: string; name: string; color: string; order: number; phase:
 
 /** `canManage` = "pipeline.manage" (server kiểm lại) — thiếu quyền: chỉ xem danh sách, không có nút thêm / sửa / xoá. */
 export function PipelineStagesManager({ stages, spaceId, canManage }: { stages: Stage[]; spaceId: string; canManage: boolean }) {
+  const t = useTranslations("components.spaces.pipelineStagesManager");
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -31,30 +33,30 @@ export function PipelineStagesManager({ stages, spaceId, canManage }: { stages: 
   }
 
   async function handleSave() {
-    if (!name.trim()) { toast.error("Name is required"); return; }
+    if (!name.trim()) { toast.error(t("nameIsRequired")); return; }
     try {
       if (editingId) {
         await updatePipelineStage(editingId, { name: name.trim(), color });
-        toast.success("Updated");
+        toast.success(t("updated"));
       } else {
         await createPipelineStage({ name: name.trim(), color, spaceId });
-        toast.success("Created");
+        toast.success(t("created"));
       }
       setAdding(false); setEditingId(null); setName(""); setColor("#3b82f6"); router.refresh();
-    } catch { toast.error("Failed"); }
+    } catch { toast.error(t("failed")); }
   }
 
   async function handleDelete(id: string) {
     setConfirmTarget(null);
-    try { await deletePipelineStage(id); toast.success("Deleted"); router.refresh(); }
-    catch { toast.error("Failed"); }
+    try { await deletePipelineStage(id); toast.success(t("deleted")); router.refresh(); }
+    catch { toast.error(t("failed")); }
   }
 
   // Phase quyết định Q-lead rate / Win rate trên dashboard Khai thác KH (docs/specs/CRM-lead-dashboard.md mục 5).
   async function handlePhase(stage: Stage, phase: string) {
     if (phase === stage.phase) return;
     try { await updatePipelineStage(stage.id, { phase }); toast.success(`"${stage.name}" → ${LEAD_PHASE_LABEL[phase as LeadPhase]}`); router.refresh(); }
-    catch (err) { toast.error(actionErrorMessage(err, "Không đổi được phase")); }
+    catch (err) { toast.error(actionErrorMessage(err, t("khongDoiDuocPhase"))); }
   }
   const missingPhases = (["WON", "LOST"] as const).filter((p) => stages.length > 0 && !stages.some((s) => s.phase === p));
 
@@ -63,32 +65,32 @@ export function PipelineStagesManager({ stages, spaceId, canManage }: { stages: 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <span className="text-[12px] text-slate-400">{stages.length} stages</span>
-        {!canManage && <span className="text-[12px] text-slate-500">Chỉ xem — cần quyền “Cấu hình pipeline”</span>}
+        <span className="text-[12px] text-slate-400">{t("stages", { length: stages.length })}</span>
+        {!canManage && <span className="text-[12px] text-slate-500">{t("chiXemCanQuyenCau")}</span>}
         {canManage && <button onClick={() => { setAdding(true); setEditingId(null); setName(""); setColor("#3b82f6"); }}
           className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700">
           <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-          Add stage
+          {t("addStage")}
         </button>}
       </div>
 
       {missingPhases.length > 0 && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-[12px] text-amber-800">
-          Chưa có stage phase {missingPhases.map((p) => LEAD_PHASE_LABEL[p]).join(" / ")} — dashboard Khai thác KH chưa tính được Win rate. Chọn phase ở cột &quot;Phase&quot; bên dưới.
+          {t("chuaCoStagePhaseDashboard", { value: missingPhases.map((p) => LEAD_PHASE_LABEL[p]).join(" / ") })}
         </div>
       )}
 
       {isEditing && canManage && (
         <div className="rounded-lg border border-blue-200 bg-blue-50/30 p-4 space-y-3">
-          <h4 className="text-[13px] font-semibold text-slate-800">{editingId ? "Edit Stage" : "New Stage"}</h4>
+          <h4 className="text-[13px] font-semibold text-slate-800">{editingId ? t("editStage") : t("newStage")}</h4>
           <div>
-            <label className="text-[11px] font-medium text-slate-500 uppercase">Name</label>
+            <label className="text-[11px] font-medium text-slate-500 uppercase">{t("name")}</label>
             <input value={name} onChange={(e) => setName(e.target.value)}
               className="mt-1 w-full max-w-xs rounded-md border border-slate-200 px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-blue-400"
-              placeholder="e.g. Follow up, Deposit, Collection" />
+              placeholder={t("eGFollowUpDeposit")} />
           </div>
           <div>
-            <label className="text-[11px] font-medium text-slate-500 uppercase">Color</label>
+            <label className="text-[11px] font-medium text-slate-500 uppercase">{t("color")}</label>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {PRESET_COLORS.map((c) => (
                 <button key={c} onClick={() => setColor(c)}
@@ -99,27 +101,27 @@ export function PipelineStagesManager({ stages, spaceId, canManage }: { stages: 
           </div>
           <div className="flex items-center gap-2 pt-1">
             <button onClick={handleSave} className="rounded-md bg-blue-600 px-4 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700">
-              {editingId ? "Save" : "Create"}
+              {editingId ? t("save") : t("create")}
             </button>
             <button onClick={() => { setAdding(false); setEditingId(null); }}
-              className="rounded-md border border-slate-200 px-4 py-1.5 text-[12px] font-medium text-slate-600 hover:bg-slate-50">Cancel</button>
+              className="rounded-md border border-slate-200 px-4 py-1.5 text-[12px] font-medium text-slate-600 hover:bg-slate-50">{t("cancel")}</button>
           </div>
         </div>
       )}
 
       <div className="rounded-lg border border-slate-200 bg-white">
         {stages.length === 0 ? (
-          <p className="px-4 py-8 text-center text-[13px] text-slate-400">No pipeline stages yet.</p>
+          <p className="px-4 py-8 text-center text-[13px] text-slate-400">{t("noPipelineStagesYet")}</p>
         ) : (
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80">
-                <th className="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wide w-[40px]">Order</th>
-                <th className="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Stage</th>
-                <th className="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wide w-[150px]" title="Lead / Qualified / Won / Lost — dùng để tính Q-lead rate, Win rate">Phase</th>
-                <th className="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wide w-[80px]">Color</th>
-                <th className="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wide w-[60px]">Deals</th>
-                <th className="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wide w-[80px]">Actions</th>
+                <th className="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wide w-[40px]">{t("order")}</th>
+                <th className="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wide">{t("stage")}</th>
+                <th className="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wide w-[150px]" title={t("leadQualifiedWonLostDung")}>{t("phase")}</th>
+                <th className="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wide w-[80px]">{t("color")}</th>
+                <th className="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wide w-[60px]">{t("deals")}</th>
+                <th className="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wide w-[80px]">{t("actions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -148,10 +150,10 @@ export function PipelineStagesManager({ stages, spaceId, canManage }: { stages: 
                   </td>
                   <td className="px-4 py-2.5">
                     {canManage && <div className="flex items-center justify-end gap-1">
-                      <button onClick={() => startEdit(stage)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" title="Edit">
+                      <button onClick={() => startEdit(stage)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" title={t("edit")}>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
                       </button>
-                      <button onClick={() => setConfirmTarget({ id: stage.id, name: stage.name, dealCount: stage._count.workItems })} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-500" title="Delete">
+                      <button onClick={() => setConfirmTarget({ id: stage.id, name: stage.name, dealCount: stage._count.workItems })} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-500" title={t("delete")}>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
                       </button>
                     </div>}
@@ -165,13 +167,13 @@ export function PipelineStagesManager({ stages, spaceId, canManage }: { stages: 
 
       <ConfirmDialog
         open={confirmTarget !== null}
-        title="Delete stage?"
+        title={t("deleteStage")}
         description={
           confirmTarget
-            ? `Delete stage "${confirmTarget.name}"?${confirmTarget.dealCount > 0 ? ` ${confirmTarget.dealCount} deals will be unassigned.` : ""}`
+            ? t("deleteStageB", { name: confirmTarget.name, value: confirmTarget.dealCount > 0 ? ` ${confirmTarget.dealCount} deals will be unassigned.` : "" })
             : undefined
         }
-        confirmLabel="Delete"
+        confirmLabel={t("delete")}
         variant="danger"
         onConfirm={() => {
           if (confirmTarget) handleDelete(confirmTarget.id);

@@ -11,6 +11,7 @@ import { vnToday } from "@/lib/calendar-time";
 import { LeadReportSection } from "@/components/crm/lead-report/lead-report-section";
 import { LeadReportSkeleton } from "@/components/crm/lead-report/lead-report-skeleton";
 import { parseLeadReportFilters } from "@/lib/crm/lead-report";
+import { getTranslations } from "next-intl/server";
 
 // Dashboard của space CRM: "Khai thác KH" (mặc định — dashboard lead, mọi thành viên; docs/specs/CRM-lead-dashboard.md) |
 // "Công việc" (biểu đồ sprint), chọn bằng ?view=lead|work. Space khác không có Dashboard.
@@ -18,6 +19,7 @@ import { parseLeadReportFilters } from "@/lib/crm/lead-report";
 type SearchParams = Record<string, string | string[] | undefined>;
 
 export default async function DashboardPage({ params, searchParams }: { params: Promise<{ spaceId: string }>; searchParams: Promise<SearchParams> }) {
+  const t = await getTranslations("app.dashboard.spaces.spaceId.dashboard.page");
   const [{ spaceId }, sp] = await Promise.all([params, searchParams]);
   const space = await getSpace(spaceId);
   if (space?.type !== "CRM") notFound();
@@ -34,7 +36,7 @@ export default async function DashboardPage({ params, searchParams }: { params: 
 
   return (
     <ReportsFrame spaceId={spaceId} spaceName={space.name} query={query} members={members}>
-      <ReportErrorBoundary resetKey={query} fallbackMessage="Có lỗi khi tải dữ liệu, vui lòng thử lại">
+      <ReportErrorBoundary resetKey={query} fallbackMessage={t("coLoiKhiTaiDu")}>
         {view === "lead" ? (
           <Suspense fallback={<LeadReportSkeleton />}>
             <LeadReportSection spaceId={spaceId} filters={parseLeadReportFilters(sp, today)} members={members} />

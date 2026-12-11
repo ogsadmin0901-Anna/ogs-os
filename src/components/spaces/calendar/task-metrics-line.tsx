@@ -1,7 +1,8 @@
 "use client";
 
 import { ListChecks } from "lucide-react";
-import { formatHm, remainingText, taskTimeMetrics, type TaskTimeMetrics } from "@/lib/calendar-task-metrics";
+import { formatHm, taskTimeMetrics, type TaskTimeMetrics } from "@/lib/calendar-task-metrics";
+import { LIB_FORMAT_NS, remainingLabel } from "@/components/i18n/lib-format";
 import type { CalendarChecklistCount } from "@/lib/time-block-types";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
@@ -15,20 +16,21 @@ export function metricsOf(task: { estimate: number | null; spentMinutes: number;
 }
 
 /** "Est 4h · Đã làm 2h · Còn 2h" — câu đọc được cho trình đọc màn hình / tooltip. */
-export function metricsSummary(t: Translate, metrics: TaskTimeMetrics): string {
+export function metricsSummary(t: Translate, tLib: Translate, metrics: TaskTimeMetrics): string {
   const estimate = metrics.estimateMinutes === null ? "—" : formatHm(metrics.estimateMinutes);
-  return t("estDaLam", { estimate, value: formatHm(metrics.spentMinutes), value2: remainingText(metrics) });
+  return t("estDaLam", { estimate, value: formatHm(metrics.spentMinutes), value2: remainingLabel(tLib, metrics) });
 }
 
 /** Dòng chữ gọn; phần "Còn / Vượt" tô màu theo tình trạng. */
 export function MetricsText({ metrics, className = "" }: { metrics: TaskTimeMetrics; className?: string }) {
   const t = useTranslations("components.spaces.calendar.taskMetricsLine");
+  const tLib = useTranslations(LIB_FORMAT_NS);
   const estimate = metrics.estimateMinutes === null ? "—" : formatHm(metrics.estimateMinutes);
   return (
-    <span data-task-metrics className={`tabular-nums ${className}`} title={metricsSummary(t, metrics)}>
+    <span data-task-metrics className={`tabular-nums ${className}`} title={metricsSummary(t, tLib, metrics)}>
       {t("estDaLam2", { estimate, value: formatHm(metrics.spentMinutes) })}
       <span className={metrics.overrun ? "font-semibold text-red-600" : metrics.remainingMinutes === null ? "" : "font-medium text-slate-700"}>
-        {remainingText(metrics)}
+        {remainingLabel(tLib, metrics)}
       </span>
     </span>
   );

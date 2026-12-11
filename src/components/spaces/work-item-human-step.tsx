@@ -12,7 +12,7 @@ import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { isActionError } from "@/lib/action-error";
 import { toastActionError } from "@/lib/toast-helpers";
 import { cn, safeHttpUrl } from "@/lib/utils";
-import { waitingAgeLabel } from "@/lib/waiting/waiting-model";
+import { LIB_FORMAT_NS, ageLabel } from "@/components/i18n/lib-format";
 import type { ReviewTarget } from "@/lib/agent/code-review-view";
 import { HUMAN_STEP_NOTE_MAX, type HumanStepReturnTo, type HumanStepView } from "@/lib/agent/human-step-model";
 import { useTranslations } from "next-intl";
@@ -29,6 +29,7 @@ type Dialog = { kind: "done" } | { kind: "return" } | null;
 
 export function WorkItemHumanStep({ target }: { target: ReviewTarget }) {
   const tlHumanStepReturn = useTranslations("common.humanStepReturn");
+  const tLib = useTranslations(LIB_FORMAT_NS);
   const t = useTranslations("components.spaces.workItemHumanStep");
   const router = useRouter();
   const workItemId = "workItemId" in target ? target.workItemId : null;
@@ -89,7 +90,7 @@ export function WorkItemHumanStep({ target }: { target: ReviewTarget }) {
   }
 
   if (!view) return null;
-  const since = view.since ? waitingAgeLabel(new Date(view.since)) : null;
+  const since = view.since ? ageLabel(tLib, new Date(view.since)) : null;
   const notAllowed = t("chiHoacAdminBamDuoc", { value: view.designatedUnavailable ? t("nguoiPhuTrachViec") : view.doerName });
 
   return (
@@ -97,7 +98,7 @@ export function WorkItemHumanStep({ target }: { target: ReviewTarget }) {
       <FieldRow label={t("cho")}>
         <span className="text-[13px] text-slate-700">
           {view.doerName}
-          {since && <span className="text-slate-500"> · {since === "vừa xong" ? t("vuaChuyenToi") : t("daCho", { since })}</span>}
+          {since && <span className="text-slate-500"> · {since === tLib("justNow") ? t("vuaChuyenToi") : t("daCho", { since })}</span>}
         </span>
       </FieldRow>
       {view.designatedUnavailable && (

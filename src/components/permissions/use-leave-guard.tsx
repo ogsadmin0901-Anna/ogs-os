@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useTranslations } from "next-intl";
 
 /** Link nội bộ (cùng origin, mở trong tab này) dẫn sang trang khác → href cần hỏi lại; null = để trình duyệt / Next tự xử lý. */
 function internalHref(event: MouseEvent): string | null {
@@ -21,6 +22,7 @@ function internalHref(event: MouseEvent): string | null {
  * app (chặn ở pha capture, trước Next Link, rồi hiện hộp xác nhận). Trả về hộp xác nhận để nơi gọi render.
  */
 export function useLeaveGuard(dirty: boolean): ReactNode {
+  const t = useTranslations("components.permissions.useLeaveGuard");
   const router = useRouter();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
 
@@ -45,10 +47,10 @@ export function useLeaveGuard(dirty: boolean): ReactNode {
   return (
     <ConfirmDialog
       open={pendingHref !== null}
-      title="Rời trang khi chưa lưu?"
-      description="Các thay đổi phân quyền chưa lưu sẽ bị bỏ."
-      confirmLabel="Rời trang"
-      cancelLabel="Ở lại"
+      title={t("roiTrangKhiChuaLuu")}
+      description={t("cacThayDoiPhanQuyen")}
+      confirmLabel={t("roiTrang")}
+      cancelLabel={t("oLai")}
       variant="danger"
       onConfirm={() => {
         const href = pendingHref;

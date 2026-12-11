@@ -1,3 +1,4 @@
+import type { Translate } from "@/i18n/translate";
 // Mô hình ma trận vai trò × quyền dùng chung cho trang Roles (toàn app) và Cài đặt space → Vai trò & phân quyền
 // (docs/permissions-ui/DESIGN.md). Module thuần: dựng dòng (gộp cặp "của mình" / "của người khác" thành 1 dòng 3 mức),
 // tính quyền hiệu lực (quyền luôn bật + quyền ngầm), bật / tắt ô, cả nhóm, đếm thay đổi chưa lưu, tóm tắt vai trò.
@@ -33,14 +34,15 @@ export interface MatrixRules {
 
 export type PairLevel = "none" | "own" | "all";
 
-export const PAIR_LEVELS: readonly { value: PairLevel; label: string; title: string }[] = [
-  { value: "none", label: "Không", title: "Không có quyền" },
-  { value: "own", label: "Của mình", title: "Chỉ với đồ của mình" },
-  { value: "all", label: "Tất cả", title: "Của mình và của người khác" },
-];
+export const PAIR_LEVELS = (tr: Translate): readonly { value: PairLevel; label: string; title: string }[] => ([
+  { value: "none", label: tr("khong"), title: tr("khongCoQuyen") },
+  { value: "own", label: tr("cuaMinh"), title: tr("chiVoiDoCuaMinh") },
+  { value: "all", label: tr("tatCa"), title: tr("cuaMinhVaCuaNguoi") },
+]);
 
-const OWN_SUFFIX = /\s*của mình\b.*$/iu;
-const OTHERS_SUFFIX = /\s*của người khác\b.*$/iu;
+// Hậu tố cặp quyền: bản VI "… của mình" / "… của người khác", bản EN "… (own…)" / "… (others')".
+const OWN_SUFFIX = /\s*(?:của mình\b|\(own\b).*$/iu;
+const OTHERS_SUFFIX = /\s*(?:của người khác\b|\(others'?\)).*$/iu;
 
 /** "Sửa việc của mình" → "Sửa việc"; "Sửa goal của mình (mình là PIC…)" → "Sửa goal". */
 export function pairLabel(own: MatrixPermissionDef, others: MatrixPermissionDef): string {
@@ -50,15 +52,15 @@ export function pairLabel(own: MatrixPermissionDef, others: MatrixPermissionDef)
   return fromOthers || others.label;
 }
 
-function pairHint(own: MatrixPermissionDef, others: MatrixPermissionDef): string {
-  return `Của mình: ${own.hint ?? own.label}\nTất cả: ${others.hint ?? others.label}`;
+function pairHint(tr: Translate, own: MatrixPermissionDef, others: MatrixPermissionDef): string {
+  return tr("cuaMinhTatCa", { value: own.hint ?? own.label, value2: others.hint ?? others.label });
 }
 
 /**
  * Dòng ma trận theo thứ tự catalog. `ownOf` = key "người khác" → key "của mình". Cặp chỉ gộp khi cả 2 key cùng có mặt
  * (thiếu 1 vế → hiện như quyền đơn); dòng cặp đứng ở vị trí của vế xuất hiện trước.
  */
-export function buildRows(defs: readonly MatrixPermissionDef[], ownOf: (othersKey: string) => string | undefined): MatrixRow[] {
+export function buildRows(tr: Translate, defs: readonly MatrixPermissionDef[], ownOf: (othersKey: string) => string | undefined): MatrixRow[] {
   const byKey = new Map(defs.map((def) => [def.key, def]));
   const ownByOthers = new Map<string, string>();
   const othersByOwn = new Map<string, string>();
@@ -78,7 +80,7 @@ export function buildRows(defs: readonly MatrixPermissionDef[], ownOf: (othersKe
     const others = othersKey ? byKey.get(othersKey) : undefined;
     if (ownKey && othersKey && own && others) {
       used.add(ownKey).add(othersKey);
-      rows.push({ kind: "pair", id: othersKey, ownKey, othersKey, label: pairLabel(own, others), hint: pairHint(own, others) });
+      rows.push({ kind: "pair", id: othersKey, ownKey, othersKey, label: pairLabel(own, others), hint: pairHint(tr, own, others) });
       continue;
     }
     used.add(def.key);
@@ -245,11 +247,11 @@ function aggregate(levels: PairLevel[]): Aggregate {
 }
 
 /** "Sửa / xoá" + mức → câu ngắn. `noun` (vd "goal") thay cho "thứ" / "đồ" chung chung. */
-function levelPhrase(verb: string, level: Exclude<Aggregate, null>, noun?: string): string {
-  if (level === "all") return `${verb} mọi ${noun ?? "thứ"}`;
-  if (level === "own") return `${verb} ${noun ?? "đồ"} của mình`;
-  if (level === "none") return `Không ${verb.toLowerCase()}${noun ? ` ${noun}` : ""}`;
-  return `${verb} ${noun ? `${noun} ` : ""}tuỳ mục`;
+function levelPhrase(tr: Translate, verb: string, level: Exclude<Aggregate, null>, noun?: string): string {
+  if (level === "all") return tr("moi", { verb, value: noun ?? tr("thu") });
+  if (level === "own") return tr("cuaMinhB", { verb, value: noun ?? tr("do") });
+  if (level === "none") return tr("khongB", { value: verb.toLowerCase(), value2: noun ? ` ${noun}` : "" });
+  return tr("tuyMuc", { verb, value: noun ? `${noun} ` : "" });
 }
 
 export interface SummaryOptions {
@@ -270,7 +272,7 @@ const isViewKey = (key: string) => /\.view$/.test(key);
  * Câu tóm tắt cho thẻ vai trò, vd "Sửa / xoá đồ của mình · Không quản trị space". `highlights` = quyền then chốt của màn
  * (vd "space.manage"). Vai trò chỉ có quyền xem → "Chỉ xem".
  */
-export function summarizeRole(effective: ReadonlySet<string>, groups: readonly MatrixGroup[], options: SummaryOptions): RoleSummary {
+export function summarizeRole(tr: Translate, effective: ReadonlySet<string>, groups: readonly MatrixGroup[], options: SummaryOptions): RoleSummary {
   const { highlights, locked, noun, extra } = options;
   const tallies = groups.map((group) => ({
     key: group.key,
@@ -280,7 +282,7 @@ export function summarizeRole(effective: ReadonlySet<string>, groups: readonly M
   }));
   const granted = tallies.reduce((sum, t) => sum + t.granted, 0);
   const total = tallies.reduce((sum, t) => sum + t.total, 0);
-  if (locked) return { phrases: ["Toàn quyền, không chỉnh được"], groups: tallies, granted: total, total };
+  if (locked) return { phrases: [tr("toanQuyenKhongChinh")], groups: tallies, granted: total, total };
   const extraPhrases = extra?.(effective) ?? [];
 
   const rows = groups.flatMap((group) => group.rows);
@@ -289,17 +291,17 @@ export function summarizeRole(effective: ReadonlySet<string>, groups: readonly M
     (row) => !rowGranted(effective, row) || (row.kind === "single" && isViewKey(row.key)),
   );
   if (onlyView && singles.some((row) => effective.has(row.key))) {
-    return { phrases: ["Chỉ xem", ...extraPhrases], groups: tallies, granted, total };
+    return { phrases: [tr("chiXem"), ...extraPhrases], groups: tallies, granted, total };
   }
 
   const pairs = rows.filter((row): row is Extract<MatrixRow, { kind: "pair" }> => row.kind === "pair");
   const edit = aggregate(pairs.filter((row) => !isDeleteRow(row)).map((row) => pairLevel(effective, row)));
   const del = aggregate(pairs.filter(isDeleteRow).map((row) => pairLevel(effective, row)));
   const phrases: string[] = [];
-  if (edit && del && edit === del) phrases.push(levelPhrase("Sửa / xoá", edit, noun));
+  if (edit && del && edit === del) phrases.push(levelPhrase(tr, tr("suaXoa"), edit, noun));
   else {
-    if (edit) phrases.push(levelPhrase("Sửa", edit, noun));
-    if (del) phrases.push(levelPhrase("Xoá", del, noun));
+    if (edit) phrases.push(levelPhrase(tr, tr("sua"), edit, noun));
+    if (del) phrases.push(levelPhrase(tr, tr("xoa"), del, noun));
   }
   for (const h of highlights) {
     if (effective.has(h.key)) phrases.push(h.on);

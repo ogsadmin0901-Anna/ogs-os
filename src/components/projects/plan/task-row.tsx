@@ -7,7 +7,8 @@ import { WorkItemTypeIcon } from "@/components/spaces/work-item-type-icon";
 import { RiskFlagBadge } from "@/components/spaces/risk-flag-badge";
 import type { Ymd } from "@/lib/calendar-time";
 import { formatYmd } from "@/lib/projects/format";
-import { progressPct, taskTypeLabel } from "@/lib/projects/model";
+import { progressPct } from "@/lib/projects/model";
+import { LIB_FORMAT_NS, taskTypeText } from "@/components/i18n/lib-format";
 import type { RepoRef } from "@/lib/projects/plan-repos";
 import type { ProjectPerson, ProjectSubtask, ProjectTask } from "@/lib/projects/types";
 import { cn } from "@/lib/utils";
@@ -115,11 +116,12 @@ function Deadline({ deadline, overdue, today }: { deadline: Ymd | null; overdue:
 }
 
 function TypeTag({ task }: { task: ProjectTask }) {
+  const tLib = useTranslations(LIB_FORMAT_NS);
   return (
     <span className="inline-flex shrink-0 items-center gap-1">
       <WorkItemTypeIcon type={task.type} />
       <span className="inline-flex h-5 min-w-[38px] shrink-0 items-center justify-center rounded bg-slate-100 px-1.5 text-[11px] font-semibold text-slate-600">
-        {taskTypeLabel(task.type?.name)}
+        {taskTypeText(tLib, task.type?.name)}
       </span>
     </span>
   );
