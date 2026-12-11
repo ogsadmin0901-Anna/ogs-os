@@ -9,8 +9,11 @@ import {
   ceoListHref,
   ceoOverviewHref,
   closedTaskStatuses,
+  customerStatusHref,
   hasReviewStatus,
   isDealToClose,
+  isOpenDealWithoutDue,
+  NONE_STATUS,
   isOverdueTask,
   isProjectRunning,
   isReviewTask,
@@ -18,8 +21,13 @@ import {
   paginate,
   parseCeoQuery,
   selectCardIds,
+  summarizeCustomers,
+  topBreakdown,
   vnClock,
   type CeoFilters,
+  type CrmSpaceFacts,
+  type CustomerFacts,
+  type ProfileStatusItem,
   type DealFacts,
   type ProjectFacts,
   type TaskFacts,
@@ -162,7 +170,7 @@ test("AC3: 1 task khớp nhiều điều kiện / lặp lại chỉ đếm 1 l�
 });
 
 test("AC4: thẻ không có nguồn hiện 'Chưa có', 0 thật vẫn hiện 0", () => {
-  assert.equal(cardValueText({ available: false, reason: "x" }), CEO_NOT_AVAILABLE);
+  assert.equal(cardValueText({ available: false, reason: "x", reasonKey: "CEO_NO_SPACE_REASON" }), CEO_NOT_AVAILABLE);
   assert.equal(cardValueText({ available: true, ids: [] }), "0");
   assert.equal(cardValueText({ available: true, ids: ["a", "b"] }), "2");
 });
@@ -195,4 +203,106 @@ test("CSV: có tiêu đề, chặn công thức Excel, số dòng = số bản g
 test("giờ cập nhật hh:mm theo giờ VN", () => {
   assert.equal(vnClock(new Date("2026-12-09T01:05:00Z")), "08:05");
   assert.equal(vnClock(new Date("2026-12-09T17:30:00Z")), "00:30");
+});
+
+// ---------- OGS-135: khối Khách hàng + deal chưa có ngày chốt ----------
+
+test("isOpenDealWithoutDue: deal mở không có Hạn → đếm riêng, không vào số chính", () => {
+  const noDue = deal({ deadline: null });
+  assert.equal(isOpenDealWithoutDue(noDue, DEC), true);
+  assert.equal(isDealToClose(noDue, DEC), false);
+  assert.equal(isOpenDealWithoutDue(deal(), DEC), false, "có Hạn → không vào dòng chưa có ngày chốt");
+  assert.equal(isOpenDealWithoutDue(deal({ deadline: null, stageName: "Won", stagePhase: "WON" }), DEC), false, "deal đã thắng không đếm");
+  assert.equal(isOpenDealWithoutDue(noDue, { ...DEC, teamUserIds: new Set(["u9"]) }), false, "PIC ngoài team");
+  assert.equal(isOpenDealWithoutDue(noDue, { ...DEC, customerId: "c2" }), false, "khác khách");
+});
+
+const SPACES: CrmSpaceFacts[] = [
+  { id: "s2", createdAt: 2000 },
+  { id: "s1", createdAt: 1000 },
+];
+const CATALOG: ProfileStatusItem[] = [
+  { id: "p1", spaceId: "s1", name: "Pitching", order: 0, active: true, color: "#f00" },
+  { id: "a1", spaceId: "s1", name: "Active", order: 1, active: true, color: "#0f0" },
+  { id: "x1", spaceId: "s1", name: "Cũ", order: 2, active: false, color: null },
+  { id: "p2", spaceId: "s2", name: "pitching ", order: 0, active: true, color: "#00f" },
+  { id: "n2", spaceId: "s2", name: "Riêng S2", order: 5, active: true, color: null },
+];
+const cus = (p: Partial<CustomerFacts> = {}): CustomerFacts => ({
+  id: "k1",
+  spaceId: "s1",
+  createdYmd: "2026-11-02",
+  statusId: "p1",
+  ownerId: "u1",
+  ownerName: "An",
+  sourceName: "Inbound",
+  ...p,
+});
+
+test("summarizeCustomers: tổng, mới trong kỳ, gộp trạng thái theo tên nhiều space, dòng Chưa có trạng thái", () => {
+  const rows = [
+    cus({ id: "k1" }),
+    cus({ id: "k2", spaceId: "s2", statusId: "p2", createdYmd: "2026-12-05" }),
+    cus({ id: "k3", statusId: "a1", createdYmd: "2026-12-31" }),
+    cus({ id: "k4", statusId: null, ownerId: null, ownerName: null, sourceName: null }),
+    cus({ id: "k1" }), // trùng → bỏ
+    cus({ id: "k5", spaceId: "s9" }), // space không được xem → bỏ
+  ];
+  const s = summarizeCustomers(rows, CATALOG, SPACES, DEC);
+  assert.equal(s.total, 4);
+  assert.equal(s.newInPeriod, 2);
+  assert.deepEqual(
+    s.statuses.map((r) => [r.key, r.count, r.percent, r.target?.spaceId, r.target?.statusId]),
+    [
+      ["pitching", 2, 50, "s1", "p1"], // gộp p1 + p2, link ở space tạo sớm nhất (s1)
+      ["active", 1, 25, "s1", "a1"],
+      ["riêng s2", 0, 0, "s2", "n2"],
+      ["none", 1, 25, "s1", "none"],
+    ],
+  );
+  assert.equal(s.statuses.reduce((n, r) => n + r.count, 0), s.total, "tổng các dòng = tổng khách");
+  assert.ok(!s.statuses.some((r) => r.key === "cũ"), "trạng thái ngừng dùng không còn khách → ẩn");
+  assert.deepEqual(s.byPic, [
+    { kind: "item", label: "An", count: 3 },
+    { kind: "none", label: null, count: 1 },
+  ]);
+  assert.deepEqual(s.bySource, [
+    { kind: "item", label: "Inbound", count: 3 },
+    { kind: "none", label: null, count: 1 },
+  ]);
+});
+
+test("summarizeCustomers: lọc Team theo PIC (khách chưa có PIC bị loại) và lọc Khách", () => {
+  const rows = [cus({ id: "k1", ownerId: "u1" }), cus({ id: "k2", ownerId: "u2" }), cus({ id: "k3", ownerId: null })];
+  assert.equal(summarizeCustomers(rows, CATALOG, SPACES, { ...DEC, teamUserIds: new Set(["u1"]) }).total, 1);
+  assert.equal(summarizeCustomers(rows, CATALOG, SPACES, { ...DEC, customerId: "k2" }).total, 1);
+  assert.equal(summarizeCustomers(rows, CATALOG, SPACES, { ...DEC, customerId: "k9" }).total, 0);
+});
+
+test("summarizeCustomers: 0 khách → tổng 0, các dòng 0%, không có dòng Chưa có trạng thái", () => {
+  const s = summarizeCustomers([], CATALOG, SPACES, DEC);
+  assert.equal(s.total, 0);
+  assert.equal(s.newInPeriod, 0);
+  assert.ok(s.statuses.length > 0 && s.statuses.every((r) => r.count === 0 && r.percent === 0));
+  assert.ok(!s.statuses.some((r) => r.key === "none"));
+  assert.deepEqual(s.byPic, []);
+  assert.deepEqual(summarizeCustomers([], [], [], DEC).statuses, []);
+});
+
+test("topBreakdown: top 5 + Khác + Chưa có", () => {
+  const values = ["A", "A", "A", "B", "B", "C", "D", "E", "F", "G", null, ""];
+  assert.deepEqual(topBreakdown(values), [
+    { kind: "item", label: "A", count: 3 },
+    { kind: "item", label: "B", count: 2 },
+    { kind: "item", label: "C", count: 1 },
+    { kind: "item", label: "D", count: 1 },
+    { kind: "item", label: "E", count: 1 },
+    { kind: "other", label: null, count: 2 },
+    { kind: "none", label: null, count: 2 },
+  ]);
+});
+
+test("customerStatusHref: mở danh sách khách của space, lọc ?st", () => {
+  assert.equal(customerStatusHref({ spaceId: "s1", statusId: "p1" }), "/spaces/s1/customers?st=p1");
+  assert.equal(customerStatusHref({ spaceId: "s1", statusId: NONE_STATUS }), "/spaces/s1/customers?st=none");
 });

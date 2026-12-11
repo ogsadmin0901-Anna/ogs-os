@@ -8,7 +8,7 @@ import { readableProjectWhere } from "@/lib/projects/project-access";
 import { loadDepartmentParents } from "@/lib/hr/queries";
 import { withDescendants } from "@/lib/hr/hr-model";
 import { GOAL_STATUS_META } from "@/lib/goal-status";
-import { addDays, type Ymd } from "@/lib/calendar-time";
+import { addDays, vnYmd, type Ymd } from "@/lib/calendar-time";
 import { getAgentAssigneeIds } from "@/lib/work-kind/work-kind-server";
 import { workKindWhere, type WorkKind } from "@/lib/work-kind/work-kind-model";
 import {
@@ -17,6 +17,9 @@ import {
   CEO_NO_SPACE_REASON,
   CEO_PAGE_SIZE,
   closedTaskStatuses,
+  isOpenDealWithoutDue,
+  selectIds,
+  summarizeCustomers,
   DEAL_TYPE_NAME,
   dealPicId,
   hasReviewStatus,
@@ -28,8 +31,12 @@ import {
   type CardResult,
   type CeoFilters,
   type CeoListKind,
+  type CeoReasonKey,
   type CeoListRow,
   type CeoQuery,
+  type CustomerFacts,
+  type CustomerSummary,
+  type DealFacts,
   type PageSlice,
 } from "@/lib/ceo/ceo-overview-model";
 
@@ -95,12 +102,9 @@ const taskWhere = (session: AuthzSession): Prisma.WorkItemWhereInput => ({
   AND: [baseItemWhere(session), IN_DELIVERY, visibleWorkWhere(), NOT_DEAL],
 });
 
-async function dealIds(session: AuthzSession, f: CeoFilters, today: Ymd): Promise<string[]> {
-  const and: Prisma.WorkItemWhereInput[] = [
-    baseItemWhere(session),
-    { workItemType: { name: DEAL_TYPE_NAME } },
-    { deadline: { not: null, lte: dbDate(f.to) } },
-  ];
+/** Ứng viên deal người xem đọc được, đã thu hẹp theo Team / Khách ở DB; `deadline` = điều kiện Hạn (có Hạn ≤ cuối kỳ | chưa có Hạn). */
+async function dealCandidates(session: AuthzSession, f: CeoFilters, deadline: Prisma.WorkItemWhereInput["deadline"], kind: string): Promise<DealFacts[]> {
+  const and: Prisma.WorkItemWhereInput[] = [baseItemWhere(session), { workItemType: { name: DEAL_TYPE_NAME } }, { deadline }];
   if (f.teamUserIds) {
     const team = [...f.teamUserIds];
     and.push({ OR: [{ ownerId: { in: team } }, { ownerId: null, assigneeId: { in: team } }] });
@@ -112,8 +116,8 @@ async function dealIds(session: AuthzSession, f: CeoFilters, today: Ymd): Promis
     orderBy: [{ deadline: "asc" }, { id: "asc" }],
     take: CEO_CANDIDATE_CAP + 1,
   });
-  warnCapped("deals", rows.length);
-  const facts = rows.slice(0, CEO_CANDIDATE_CAP).map((r) => ({
+  warnCapped(kind, rows.length);
+  return rows.slice(0, CEO_CANDIDATE_CAP).map((r) => ({
     id: r.id,
     status: r.status,
     deadline: ymdOf(r.deadline),
@@ -123,7 +127,17 @@ async function dealIds(session: AuthzSession, f: CeoFilters, today: Ymd): Promis
     assigneeId: r.assigneeId,
     customerId: r.customerId,
   }));
+}
+
+async function dealIds(session: AuthzSession, f: CeoFilters, today: Ymd): Promise<string[]> {
+  const facts = await dealCandidates(session, f, { not: null, lte: dbDate(f.to) }, "deals");
   return selectCardIds({ kind: "deals", rows: facts }, f, today);
+}
+
+/** OGS-135: số deal đang mở chưa có Hạn (dòng "chưa có ngày chốt" của thẻ Deal cần chốt — chỉ số, không có danh sách). */
+async function dealsWithoutDueCount(session: AuthzSession, f: CeoFilters): Promise<number> {
+  const facts = await dealCandidates(session, f, null, "deals-no-due");
+  return selectIds(facts, (d) => isOpenDealWithoutDue(d, f)).length;
 }
 
 async function projectIds(session: AuthzSession, f: CeoFilters, today: Ymd): Promise<string[]> {
@@ -192,7 +206,7 @@ async function taskIds(session: AuthzSession, kind: "overdue" | "review", f: Ceo
  * Thẻ, danh sách và CSV đều gọi hàm này.
  */
 export async function cardIds(session: AuthzSession, kind: CeoListKind, f: CeoFilters, today: Ymd, anySpace?: boolean): Promise<CardResult> {
-  if (!(anySpace ?? (await hasAnySpace(session)))) return { available: false, reason: CEO_NO_SPACE_REASON };
+  if (!(anySpace ?? (await hasAnySpace(session)))) return { available: false, reason: CEO_NO_SPACE_REASON, reasonKey: "CEO_NO_SPACE_REASON" };
   switch (kind) {
     case "deals":
       return { available: true, ids: await dealIds(session, f, today) };
@@ -201,7 +215,7 @@ export async function cardIds(session: AuthzSession, kind: CeoListKind, f: CeoFi
     case "overdue":
       return { available: true, ids: await taskIds(session, "overdue", f, today) };
     case "review":
-      if (!hasReviewStatus(ALL_TASK_STATUSES)) return { available: false, reason: CEO_NO_REVIEW_REASON };
+      if (!hasReviewStatus(ALL_TASK_STATUSES)) return { available: false, reason: CEO_NO_REVIEW_REASON, reasonKey: "CEO_NO_REVIEW_REASON" };
       return { available: true, ids: await taskIds(session, "review", f, today) };
   }
 }
@@ -291,6 +305,61 @@ export async function cardAllRows(session: AuthzSession, kind: CeoListKind, f: C
   return { result, rows };
 }
 
+// ---------- Khối Khách hàng (OGS-135) ----------
+
+/** Space CRM người xem được xem (admin: mọi space CRM). Nhận theo loại space, không theo tên (OGS-131). */
+async function readableCrmSpaces(session: AuthzSession): Promise<{ id: string; createdAt: number }[]> {
+  const where: Prisma.SpaceWhereInput = isSystemAdmin(session)
+    ? { type: "CRM" }
+    : { type: "CRM", members: { some: { userId: session.user.id } } };
+  const rows = await db.space.findMany({ where, select: { id: true, createdAt: true } });
+  return rows.map((r) => ({ id: r.id, createdAt: r.createdAt.getTime() }));
+}
+
+/**
+ * Khối Khách hàng: khách ở mọi space CRM người xem được xem (cùng phạm vi với ô chọn Khách của thanh lọc), áp bộ lọc Team (PIC khách
+ * thuộc team) / Khách ở DB; đếm ở summarizeCustomers (model).
+ */
+export async function loadCustomerSummary(session: AuthzSession, f: CeoFilters): Promise<CustomerSummary> {
+  const spaces = await readableCrmSpaces(session);
+  const spaceIds = spaces.map((s) => s.id);
+  if (spaceIds.length === 0) return summarizeCustomers([], [], [], f);
+  const and: Prisma.CrmCustomerWhereInput[] = [{ spaceId: { in: spaceIds } }];
+  if (f.teamUserIds) and.push({ ownerId: { in: [...f.teamUserIds] } });
+  if (f.customerId) and.push({ id: f.customerId });
+  const [rows, catalog] = await Promise.all([
+    db.crmCustomer.findMany({
+      where: { AND: and },
+      select: {
+        id: true,
+        spaceId: true,
+        createdAt: true,
+        profileStatusId: true,
+        ownerId: true,
+        owner: { select: { name: true } },
+        leadSource: { select: { name: true } },
+      },
+      orderBy: { id: "asc" },
+      take: CEO_CANDIDATE_CAP + 1,
+    }),
+    db.crmProfileStatus.findMany({
+      where: { spaceId: { in: spaceIds } },
+      select: { id: true, spaceId: true, name: true, order: true, active: true, color: true },
+    }),
+  ]);
+  warnCapped("customers", rows.length);
+  const facts: CustomerFacts[] = rows.slice(0, CEO_CANDIDATE_CAP).map((r) => ({
+    id: r.id,
+    spaceId: r.spaceId,
+    createdYmd: vnYmd(r.createdAt),
+    statusId: r.profileStatusId,
+    ownerId: r.ownerId,
+    ownerName: r.owner?.name ?? null,
+    sourceName: r.leadSource?.name ?? null,
+  }));
+  return summarizeCustomers(facts, catalog, spaces, f);
+}
+
 // ---------- Lựa chọn của thanh lọc ----------
 
 export interface CeoFilterOptions {
@@ -314,7 +383,7 @@ export async function loadFilterOptions(session: AuthzSession): Promise<CeoFilte
 // ---------- Tổng quan (4 thẻ) ----------
 
 /** Số của 1 thẻ gửi xuống giao diện (không gửi danh sách ID). */
-export type CardSummary = { available: true; count: number } | { available: false; reason: string };
+export type CardSummary = { available: true; count: number } | { available: false; reasonKey: CeoReasonKey };
 
 export interface CeoOverview {
   /** "hh:mm" giờ VN lúc tính. */
@@ -322,16 +391,22 @@ export interface CeoOverview {
   cards: Record<CeoListKind, CardSummary>;
   /** OGS-118: số Task của Agent AI (quá hạn / chờ duyệt) — chỉ Admin; người khác null. Thẻ chính chỉ tính việc của Người. */
   agentTasks?: { overdue: number; review: number | null } | null;
+  /** OGS-135: deal đang mở chưa có Hạn (dòng "chưa có ngày chốt" của thẻ Deal cần chốt); null = thẻ "Chưa có". */
+  dealsWithoutDue: number | null;
+  /** OGS-135: khối Khách hàng. */
+  customers: CustomerSummary;
 }
 
-const summary = (r: CardResult): CardSummary => (r.available ? { available: true, count: r.ids.length } : { available: false, reason: r.reason });
+const summary = (r: CardResult): CardSummary => (r.available ? { available: true, count: r.ids.length } : { available: false, reasonKey: r.reasonKey });
 
-/** 4 thẻ (thẻ Task có 2 vế: quá hạn + chờ duyệt). Thẻ thu không có nguồn → giao diện tự hiện "Chưa có". */
+/** Khối Khách hàng + 4 thẻ (thẻ Task có 2 vế: quá hạn + chờ duyệt). Thẻ thu không có nguồn → giao diện tự hiện "Chưa có". */
 export async function loadOverview(session: AuthzSession, f: CeoFilters, today: Ymd, clock: string): Promise<CeoOverview> {
   const anySpace = await hasAnySpace(session);
-  const [deals, projects, overdue, review] = await Promise.all(
-    (["deals", "projects", "overdue", "review"] as const).map((k) => cardIds(session, k, f, today, anySpace)),
-  );
+  const [[deals, projects, overdue, review], customers, dealsWithoutDue] = await Promise.all([
+    Promise.all((["deals", "projects", "overdue", "review"] as const).map((k) => cardIds(session, k, f, today, anySpace))),
+    loadCustomerSummary(session, f),
+    anySpace ? dealsWithoutDueCount(session, f) : Promise.resolve(null),
+  ]);
   const agentTasks = isSystemAdmin(session)
     ? await Promise.all([
         taskIds(session, "overdue", f, today, "agent"),
@@ -342,5 +417,7 @@ export async function loadOverview(session: AuthzSession, f: CeoFilters, today: 
     updatedAt: clock,
     cards: { deals: summary(deals), projects: summary(projects), overdue: summary(overdue), review: summary(review) },
     agentTasks,
+    dealsWithoutDue,
+    customers,
   };
 }

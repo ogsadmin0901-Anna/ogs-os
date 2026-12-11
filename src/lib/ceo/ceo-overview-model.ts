@@ -6,6 +6,9 @@
 import { addDays, isYmd, type Ymd } from "@/lib/calendar-time";
 import { deadlineBucket } from "@/components/my-tasks/my-work-groups";
 import { dealOutcome } from "@/lib/crm/deal-outcome";
+import { catalogKey } from "@/lib/crm/customer-catalog-model";
+import { NONE_FILTER } from "@/lib/crm/customer-list-filter";
+import { customerListCodec } from "@/lib/crm/customer-list-query";
 
 /** Quyền mới "Xem Tổng quan CEO" (catalog RBAC). Admin hệ thống luôn có (bypass của can()). */
 export const CEO_PERMISSION = "ceo.view" as const;
@@ -213,6 +216,16 @@ export function isDealToClose(d: DealFacts, f: CeoFilters): boolean {
   return inTeam(dealPicId(d), f) && ofCustomer(d.customerId, f);
 }
 
+/**
+ * OGS-135: deal đang mở CHƯA có Hạn (ngày dự kiến chốt) — không tính vào số chính của thẻ "Deal cần chốt", đếm riêng thành dòng
+ * "chưa có ngày chốt: n" (chỉ hiện số). Áp cùng bộ lọc Team / Khách như thẻ.
+ */
+export function isOpenDealWithoutDue(d: DealFacts, f: CeoFilters): boolean {
+  if (dealOutcome(d.status, d.stageName, d.stagePhase) !== "OPEN") return false;
+  if (d.deadline) return false;
+  return inTeam(dealPicId(d), f) && ofCustomer(d.customerId, f);
+}
+
 /** Dự án đang chạy: trạng thái khác Xong / Tạm dừng / Hủy và [startDate, endDate] giao với kỳ (thiếu ngày = không giới hạn đầu đó). */
 export function isProjectRunning(p: ProjectFacts, f: CeoFilters): boolean {
   if ((PROJECT_STOPPED_STATUSES as readonly string[]).includes(p.status)) return false;
@@ -266,10 +279,192 @@ export function selectCardIds(c: CardCandidates, f: CeoFilters, today: Ymd): str
   }
 }
 
+// ---------- Khối Khách hàng (OGS-135) ----------
+
+/** 1 khách (CrmCustomer) ở space CRM người xem được xem. */
+export interface CustomerFacts {
+  id: string;
+  spaceId: string;
+  /** Ngày tạo theo giờ VN. */
+  createdYmd: Ymd;
+  /** Trạng thái hồ sơ (CrmProfileStatus.id); null = chưa có. */
+  statusId: string | null;
+  /** PIC khách (CrmCustomer.ownerId). */
+  ownerId: string | null;
+  ownerName: string | null;
+  /** Tên nguồn lead; null = chưa có. */
+  sourceName: string | null;
+}
+
+/** 1 dòng danh mục Trạng thái hồ sơ của 1 space CRM. */
+export interface ProfileStatusItem {
+  id: string;
+  spaceId: string;
+  name: string;
+  order: number;
+  active: boolean;
+  color: string | null;
+}
+
+/** Space CRM người xem được xem — `createdAt` (ISO / số ms) chỉ để xếp: space tạo sớm nhất đứng đầu. */
+export interface CrmSpaceFacts {
+  id: string;
+  createdAt: number;
+}
+
+/** Đích của link "mở danh sách khách đã lọc": space + id trạng thái trong space đó (NONE_STATUS = chưa có trạng thái). */
+export interface CustomerStatusTarget {
+  spaceId: string;
+  statusId: string;
+}
+
+export const NONE_STATUS = "none" as const;
+
+export interface CustomerStatusRow {
+  /** Khoá gộp (tên trạng thái chuẩn hoá) — "none" cho dòng "Chưa có trạng thái". */
+  key: string;
+  /** Tên trong danh mục (của space đầu tiên có trạng thái này); dòng "Chưa có trạng thái" → null. */
+  name: string | null;
+  color: string | null;
+  count: number;
+  /** % trên tổng khách (làm tròn); tổng 0 → 0. */
+  percent: number;
+  target: CustomerStatusTarget | null;
+}
+
+export interface BreakdownRow {
+  kind: "item" | "other" | "none";
+  /** Tên PIC / nguồn (kind = "item"). */
+  label: string | null;
+  count: number;
+}
+
+export interface CustomerSummary {
+  total: number;
+  /** Khách có ngày tạo nằm trong kỳ. */
+  newInPeriod: number;
+  statuses: CustomerStatusRow[];
+  byPic: BreakdownRow[];
+  bySource: BreakdownRow[];
+}
+
+/** Số nhóm hiện ở phần tách theo PIC / Nguồn lead; phần còn lại gom vào "Khác". */
+export const CUSTOMER_BREAKDOWN_TOP = 5;
+
+const percentOf = (n: number, total: number): number => (total > 0 ? Math.round((n / total) * 100) : 0);
+
+/** Khách khớp bộ lọc Team (theo PIC — khách chưa có PIC bị loại khi đang lọc team) và bộ lọc Khách. */
+export const isCustomerInScope = (c: Pick<CustomerFacts, "id" | "ownerId">, f: CeoFilters): boolean =>
+  inTeam(c.ownerId, f) && (f.customerId === null || c.id === f.customerId);
+
+/** Top N nhóm nhiều khách nhất (bằng nhau → theo tên), phần còn lại gom "Khác", thêm "Chưa có …" khi n > 0. */
+export function topBreakdown(values: readonly (string | null)[], top = CUSTOMER_BREAKDOWN_TOP): BreakdownRow[] {
+  const counts = new Map<string, { label: string; count: number }>();
+  let none = 0;
+  for (const v of values) {
+    const label = v?.trim() ?? "";
+    if (!label) {
+      none++;
+      continue;
+    }
+    const key = catalogKey(label);
+    const cur = counts.get(key);
+    if (cur) cur.count++;
+    else counts.set(key, { label, count: 1 });
+  }
+  const sorted = [...counts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "vi"));
+  const rows: BreakdownRow[] = sorted.slice(0, top).map((g) => ({ kind: "item", label: g.label, count: g.count }));
+  const other = sorted.slice(top).reduce((s, g) => s + g.count, 0);
+  if (other > 0) rows.push({ kind: "other", label: null, count: other });
+  if (none > 0) rows.push({ kind: "none", label: null, count: none });
+  return rows;
+}
+
+/**
+ * HÀM CHUNG của khối Khách hàng: tổng khách hiện có (không theo kỳ), khách mới trong kỳ (ngày tạo trong [from, to]), số khách theo
+ * trạng thái hồ sơ (nhiều space CRM → GỘP theo tên trạng thái; thứ tự theo danh mục của space tạo sớm nhất, rồi các space sau),
+ * tách theo PIC / Nguồn lead. Dòng "Chưa có trạng thái" chỉ có khi n > 0 → tổng các dòng luôn = tổng khách.
+ * Trạng thái ngừng dùng chỉ hiện khi còn khách. Link mở danh sách ở space tạo sớm nhất có trạng thái cùng tên.
+ */
+export function summarizeCustomers(
+  customers: readonly CustomerFacts[],
+  catalog: readonly ProfileStatusItem[],
+  spaces: readonly CrmSpaceFacts[],
+  f: CeoFilters,
+): CustomerSummary {
+  const spaceRank = new Map([...spaces].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id)).map((s, i) => [s.id, i]));
+  const rankOf = (spaceId: string) => spaceRank.get(spaceId) ?? Number.MAX_SAFE_INTEGER;
+  const items = catalog
+    .filter((s) => spaceRank.has(s.spaceId))
+    .sort((a, b) => rankOf(a.spaceId) - rankOf(b.spaceId) || a.order - b.order || a.name.localeCompare(b.name));
+
+  const statusKey = new Map<string, string>();
+  const groups = new Map<string, { row: CustomerStatusRow; active: boolean }>();
+  for (const s of items) {
+    const key = catalogKey(s.name);
+    statusKey.set(s.id, key);
+    const g = groups.get(key);
+    if (g) g.active ||= s.active;
+    else
+      groups.set(key, {
+        row: { key, name: s.name, color: s.color, count: 0, percent: 0, target: { spaceId: s.spaceId, statusId: s.id } },
+        active: s.active,
+      });
+  }
+
+  const seen = new Set<string>();
+  const inScope: CustomerFacts[] = [];
+  for (const c of customers) {
+    if (seen.has(c.id) || !spaceRank.has(c.spaceId) || !isCustomerInScope(c, f)) continue;
+    seen.add(c.id);
+    inScope.push(c);
+  }
+
+  let none = 0;
+  let newInPeriod = 0;
+  for (const c of inScope) {
+    if (c.createdYmd >= f.from && c.createdYmd <= f.to) newInPeriod++;
+    const g = c.statusId ? groups.get(statusKey.get(c.statusId) ?? "") : undefined;
+    if (g) g.row.count++;
+    else none++;
+  }
+  const total = inScope.length;
+  const statuses = [...groups.values()].filter((g) => g.active || g.row.count > 0).map((g) => ({ ...g.row, percent: percentOf(g.row.count, total) }));
+  if (none > 0) {
+    const first = [...spaceRank.entries()].find(([, rank]) => rank === 0)?.[0];
+    statuses.push({
+      key: NONE_STATUS,
+      name: null,
+      color: null,
+      count: none,
+      percent: percentOf(none, total),
+      target: first ? { spaceId: first, statusId: NONE_STATUS } : null,
+    });
+  }
+  return {
+    total,
+    newInPeriod,
+    statuses,
+    byPic: topBreakdown(inScope.map((c) => (c.ownerId ? (c.ownerName ?? c.ownerId) : null))),
+    bySource: topBreakdown(inScope.map((c) => c.sourceName)),
+  };
+}
+
+/** Link danh sách Khách hàng của space, lọc 1 trạng thái hồ sơ (?st=<id> | ?st=none — codec OGS-133). */
+export function customerStatusHref(target: CustomerStatusTarget): string {
+  const codec = customerListCodec({ showSales: false, picIds: new Set(), sourceIds: new Set() });
+  const base = codec.parse(new URLSearchParams());
+  const params = codec.write({ ...base, status: [target.statusId === NONE_STATUS ? NONE_FILTER : target.statusId] });
+  return `/spaces/${encodeURIComponent(target.spaceId)}/customers?${params.toString()}`;
+}
+
 // ---------- Thẻ + trang ----------
 
-/** Kết quả 1 thẻ: số (0 thật vẫn là 0) hoặc "Chưa có" kèm lý do. */
-export type CardResult = { available: true; ids: string[] } | { available: false; reason: string };
+/** Lý do "Chưa có" của 1 thẻ — khoá dịch common.ceo.<khoá> (OGS-135: giao diện không hiện câu tiếng Việt viết cứng). */
+export type CeoReasonKey = "CEO_NO_SPACE_REASON" | "CEO_NO_REVIEW_REASON";
+
+/** Kết quả 1 thẻ: số (0 thật vẫn là 0) hoặc "Chưa có" kèm lý do (`reason` tiếng Việt cho CSV / lỗi action; `reasonKey` cho giao diện). */
+export type CardResult = { available: true; ids: string[] } | { available: false; reason: string; reasonKey: CeoReasonKey };
 
 /** Chữ hiện trên thẻ: không có nguồn → "Chưa có", KHÔNG hiện 0. */
 export function cardValueText(r: CardResult): string {

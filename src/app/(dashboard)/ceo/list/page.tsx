@@ -69,7 +69,7 @@ export default async function CeoListPage({ searchParams }: { searchParams: Prom
       ) : (
         <div className="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-12 text-center">
           <p className="text-[18px] font-semibold text-slate-400">{tlCeo("CEO_NOT_AVAILABLE")}</p>
-          <p className="mt-1 text-[13px] text-slate-500">– {list.result.available ? "" : list.result.reason}</p>
+          <p className="mt-1 text-[13px] text-slate-500">– {list.result.available ? "" : tlCeo(list.result.reasonKey)}</p>
         </div>
       )}
     </div>
