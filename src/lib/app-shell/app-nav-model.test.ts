@@ -20,11 +20,12 @@ const SPACES = [
   { id: "c-2", name: "CRM Nam", type: "CRM" },
 ];
 
-test("sidebar: Việc của tôi rồi 01 → 09 đúng thứ tự", () => {
+test("sidebar: Việc của tôi, Tất cả việc (OGS-141) rồi 01 → 09 đúng thứ tự", () => {
   assert.deepEqual(
     APP_NAV_ITEMS.map((i) => i.num),
-    [null, "01", "02", "03", "04", "05", "06", "07", "08", "09"],
+    [null, null, "01", "02", "03", "04", "05", "06", "07", "08", "09"],
   );
+  assert.equal(APP_NAV_ITEMS[1].key, "all-work");
   assert.equal(APP_NAV_ITEMS[0].href, MY_WORK_HREF);
 });
 
@@ -98,6 +99,7 @@ test("id space trên URL", () => {
 test("tên mục hiện cho người dùng chỉ có chữ, không có số 01–09 (OGS-88)", () => {
   assert.deepEqual(APP_NAV_ITEMS.map(appNavTitle), [
     "Việc của tôi",
+    "Tất cả việc",
     "Khách hàng & CRM",
     "Dự án & Công việc",
     "Tổng quan CEO",

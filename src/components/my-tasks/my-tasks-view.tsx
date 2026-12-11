@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CheckCircle2, Plus } from "lucide-react";
+import { ArrowRight, CheckCircle2, Plus } from "lucide-react";
+import { ALL_WORK_PATH, allWorkItemHref } from "@/lib/all-work/all-work-model";
 import { getMyTasks } from "@/actions/my-tasks";
 import { actionErrorMessage } from "@/lib/action-error";
 import { MY_WORK_OPEN_CAP, type MyWorkData, type MyWorkEntry, type MyWorkScope, type MyWorkSide } from "@/lib/my-work-types";
@@ -93,12 +96,28 @@ interface MyTasksViewProps {
   side: MyWorkSide;
   /** OGS-118: bộ chuyển Người / Agent AI / Tất cả. */
   workKind?: WorkKindContext | null;
+  /**
+   * OGS-141: người xem có quyền "Xem tất cả việc" (Admin / CEO) — phạm vi Toàn công ty có link "Mở Tất cả việc". `readOnlyOpen` = mở việc
+   * ở phạm vi Toàn công ty bằng trang chỉ xem (/all-work/<id>) thay cho panel (người xem không là thành viên mọi space).
+   */
+  allWork?: { readOnlyOpen: boolean } | null;
 }
 
 /** Người làm của việc — phân loại Người / Agent AI (OGS-118). */
 const entryAssigneeId = (e: MyWorkEntry) => e.assignee?.id;
 
-export function MyTasksView({ initialData, scopes, side, workKind = null }: MyTasksViewProps) {
+/** Link "Mở Tất cả việc" ở phạm vi Toàn công ty (OGS-141). */
+function AllWorkLink({ className }: { className?: string }) {
+  const t = useTranslations("components.myTasks.myTasksView");
+  return (
+    <Link href={ALL_WORK_PATH} className={className} data-open-all-work>
+      {t("moTatCaViec")}
+      <ArrowRight size={14} aria-hidden />
+    </Link>
+  );
+}
+
+export function MyTasksView({ initialData, scopes, side, workKind = null, allWork = null }: MyTasksViewProps) {
   const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
   const t = useTranslations("components.myTasks.myTasksView");
   const [data, setData] = useState<MyWorkData>(initialData);
@@ -179,14 +198,25 @@ export function MyTasksView({ initialData, scopes, side, workKind = null }: MyTa
 
   const closeDrawer = useCallback(() => setOpened(null), []);
   const isMobile = useMediaQuery(MOBILE_QUERY, false);
+  const router = useRouter();
+  // OGS-141: Toàn công ty của người xem không là thành viên mọi space → mở trang chỉ xem (panel cần quyền của space).
+  const readOnlyOpen = scope === "company" && data.scope === "company" && allWork?.readOnlyOpen === true;
   const openEntry = useCallback((entry: MyWorkEntry) => {
+    if (readOnlyOpen) {
+      router.push(allWorkItemHref(entry.workItemId));
+      return;
+    }
     setFocusStatus(false);
     setOpened(entry);
-  }, []);
+  }, [readOnlyOpen, router]);
   const openStatus = useCallback((entry: MyWorkEntry) => {
+    if (readOnlyOpen) {
+      router.push(allWorkItemHref(entry.workItemId));
+      return;
+    }
     setFocusStatus(true);
     setOpened(entry);
-  }, []);
+  }, [readOnlyOpen, router]);
 
   // Kéo xuống để làm mới (điện thoại — OGS-74): tải lại danh sách, giữ danh sách đang hiện trong lúc tải.
   useEffect(() => {
@@ -236,6 +266,7 @@ export function MyTasksView({ initialData, scopes, side, workKind = null }: MyTa
             <button type="button" onClick={() => changeScope("mine")} className="inline-flex h-11 items-center font-semibold underline">
               {t("chiViecCuaToi")}
             </button>
+            {scope === "company" && allWork && <AllWorkLink className="inline-flex h-11 items-center gap-1 font-semibold underline" />}
           </p>
         )}
         {kindSwitch && <div className="mb-3">{kindSwitch}</div>}
@@ -263,6 +294,12 @@ export function MyTasksView({ initialData, scopes, side, workKind = null }: MyTa
 
         <div className={docked ? "grid grid-cols-1 gap-5" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]"}>
           <div className="min-w-0 space-y-3">
+            {scope === "company" && allWork && (
+              <p className="flex flex-wrap items-center gap-x-2 rounded-lg bg-blue-50 px-3 py-2 text-[13px] text-blue-900" data-company-scope-note>
+                {t("dangXemViecToanCongTy")}
+                <AllWorkLink className="inline-flex items-center gap-1 font-semibold text-blue-700 underline hover:text-blue-800" />
+              </p>
+            )}
             {kindSwitch}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <MyTasksFilters entries={entries} filters={filters} onChange={changeFilters} />

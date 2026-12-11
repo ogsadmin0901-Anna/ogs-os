@@ -372,6 +372,15 @@
           "spaceSettingsVaiTroPhan": "Không gian → Cài đặt → Vai trò & phân quyền",
           "moDanhSachSpace": "Mở danh sách không gian"
         }
+      },
+      "allWork": {
+        "page": {
+          "khongTaiDuoc": "Không tải được danh sách việc",
+          "moTa": "Mọi việc của công ty ở mọi không gian, kể cả việc chưa gán người. Chỉ xem — sửa / xoá vẫn theo quyền hiện có."
+        },
+        "loading": {
+          "dangTai": "Đang tải tất cả việc…"
+        }
       }
     },
     "layout": {
@@ -509,7 +518,8 @@
       "thongTin": "Thông tin",
       "mau": "Mẫu",
       "thiTruong": "Thị trường",
-      "phanQuyen": "Phân quyền"
+      "phanQuyen": "Phân quyền",
+      "tatCaViec": "Tất cả việc"
     },
     "calendar": {
       "productWeek": {
@@ -1019,7 +1029,11 @@
         "chuaCoPic": "Chưa có PIC",
         "chuaCoNguon": "Chưa có nguồn",
         "cachDemKhach": "Tổng = khách hiện có (không theo kỳ) · Khách mới = ngày tạo trong {period}",
-        "nguonKhach": "Nguồn: Khách – mọi không gian CRM bạn được xem"
+        "nguonKhach": "Nguồn: Khách – mọi không gian CRM bạn được xem",
+        "viecChuaGanNguoi": "Việc chưa gán người",
+        "cachDemViecChuaGan": "Cách đếm: việc của người (không tính Agent AI) chưa có người làm, chưa Xong / chưa Hủy, ở mọi không gian — không theo kỳ đang chọn.",
+        "moViecChuaGan": "Việc chưa gán người: {count} — mở Tất cả việc",
+        "moTatCaViec": "Mở Tất cả việc →"
       },
       "ceoExportButton": {
         "daXuatDong": "Đã xuất {count} dòng",
@@ -3538,7 +3552,8 @@
         "coRatNhieuViecDang": "Có rất nhiều việc đang mở — chỉ hiện {MY_WORK_OPEN_CAP} việc và {MY_WORK_OPEN_CAP} việc con có hạn sớm nhất.",
         "dangXemViecCaTeam": "Đang xem việc của cả nhóm.",
         "dangXemViecToanCongTy": "Đang xem việc của toàn công ty.",
-        "chiViecCuaToi": "Chỉ việc của tôi"
+        "chiViecCuaToi": "Chỉ việc của tôi",
+        "moTatCaViec": "Mở Tất cả việc"
       },
       "myWorkCardsModel": {
         "homNay": "Hôm nay",
@@ -8451,6 +8466,82 @@
         "ganRole": "Gán vai trò {name}",
         "khongCoUserNaoKhop": "Không có người dùng nào khớp bộ lọc."
       }
+    },
+    "allWork": {
+      "allWorkList": {
+        "chuaGan": "Chưa gán",
+        "khongCoKhachHang": "Không có khách hàng",
+        "ma": "Mã",
+        "tieuDe": "Tiêu đề",
+        "khongGian": "Không gian",
+        "khachHang": "Khách hàng",
+        "duAn": "Dự án",
+        "nguoiLam": "Người làm",
+        "trangThai": "Trạng thái",
+        "han": "Hạn"
+      },
+      "allWorkView": {
+        "khongTaiDuoc": "Không tải được danh sách việc",
+        "chuaGan": "Chưa gán",
+        "ai": "Agent AI",
+        "khongCoKhachHang": "Không có khách hàng",
+        "khongCoDuAn": "Không có dự án",
+        "moiHan": "Mọi hạn",
+        "homNay": "Hôm nay",
+        "quaHan": "Quá hạn",
+        "tuanNay": "Tuần này",
+        "khongNhom": "Không nhóm",
+        "nguoiLam": "Người làm",
+        "khachHang": "Khách hàng",
+        "duAn": "Dự án",
+        "khongGian": "Không gian",
+        "trangThai": "Trạng thái",
+        "han": "Hạn",
+        "nhomTheo": "Nhóm theo",
+        "chuaGanNguoi": "Chưa gán người",
+        "hanHomNay": "Hạn hôm nay",
+        "dangTai": "Đang tải danh sách việc…",
+        "khongCoViecNaoKhop": "Không có việc nào khớp bộ lọc",
+        "dangHien": "Đang hiện {shown} / {total} việc",
+        "dangTaiThem": "Đang tải thêm…",
+        "xemThem": "Xem thêm",
+        "loiTat": "Lối tắt",
+        "timNguoi": "Tìm người…",
+        "timKhach": "Tìm khách hàng…",
+        "timDuAn": "Tìm dự án…",
+        "xoaBoLoc": "Xoá bộ lọc",
+        "khongTinhViecXong": "Không tính việc đã Xong / đã Hủy — chọn ở ô Trạng thái nếu cần xem."
+      },
+      "allWorkDetail": {
+        "tatCaViec": "Tất cả việc",
+        "cheDoChiXemCoQuyenSua": "Chế độ chỉ xem. Bạn có quyền sửa việc này — mở trong không gian để sửa.",
+        "cheDoChiXemKhongSua": "Chế độ chỉ xem. Bạn không có quyền sửa việc này.",
+        "cheDoChiXemNgoaiKhongGian": "Chế độ chỉ xem. Bạn không là thành viên không gian của việc này nên không sửa, xoá hay bình luận được.",
+        "moDeSua": "Mở để sửa",
+        "moTrongKhongGian": "Mở trong không gian",
+        "uuTien": "Ưu tiên",
+        "mucBaoMat": "Mức bảo mật: {name}",
+        "thongTin": "Thông tin",
+        "khongGian": "Không gian",
+        "duAn": "Dự án",
+        "khachHang": "Khách hàng",
+        "nguoiLam": "Người làm",
+        "chuaGan": "Chưa gán",
+        "nguoiTao": "Người tạo",
+        "nguoiPhuTrach": "Người phụ trách",
+        "viecCha": "Việc cha",
+        "sprint": "Sprint",
+        "ngayBatDau": "Ngày bắt đầu",
+        "han": "Hạn",
+        "taoLuc": "Tạo lúc",
+        "capNhatLuc": "Cập nhật lúc",
+        "moTa": "Mô tả",
+        "chuaCoMoTa": "Chưa có mô tả.",
+        "viecCon": "Việc con",
+        "khongCoViecCon": "Không có việc con.",
+        "binhLuanGanDay": "Bình luận gần đây",
+        "chuaCoBinhLuan": "Chưa có bình luận."
+      }
     }
   },
   "hooks": {
@@ -8774,7 +8865,8 @@
         "hr": "Nhân sự & Phân quyền",
         "data-hub": "Data Hub",
         "company-hub": "Company Hub",
-        "chat": "Chat"
+        "chat": "Chat",
+        "all-work": "Tất cả việc"
       },
       "group": {
         "my-work": "Cá nhân",
@@ -8786,7 +8878,8 @@
         "hr": "Nhân sự",
         "data-hub": "Dữ liệu",
         "company-hub": "Công ty",
-        "chat": "Trao đổi"
+        "chat": "Trao đổi",
+        "all-work": "Điều hành"
       },
       "page": {
         "calendar": "Lịch / Tuần làm việc",
@@ -9343,7 +9436,8 @@
         "datahub_formula_view": "Xem công thức nội bộ (công thức KPI, công thức các trường tự tính)",
         "companyHub_view": "Xem Company Hub: thấy mục 08, xem tài liệu Nội bộ và Có thể chia sẻ",
         "companyHub_manage": "Quản lý Company Hub: thêm / sửa / xoá tài liệu, mẫu, bài đào tạo, bản tin; duyệt Cập nhật thị trường (có luôn quyền Xem)",
-        "companyHub_core_view": "Xem tài liệu Nội bộ cốt lõi của Company Hub: thấy, tạo và sửa bản ghi Nội bộ cốt lõi"
+        "companyHub_core_view": "Xem tài liệu Nội bộ cốt lõi của Company Hub: thấy, tạo và sửa bản ghi Nội bộ cốt lõi",
+        "work_items_view_all": "Xem tất cả việc: thấy mục Tất cả việc, xem chỉ đọc mọi việc ở mọi không gian (kể cả không gian chưa là thành viên, việc có mức bảo mật)"
       },
       "module": {
         "goals": "Mục tiêu",
@@ -9360,7 +9454,8 @@
         "finance": "Tài chính",
         "commerce": "Commerce Operations",
         "datahub": "Data Hub",
-        "companyHub": "Company Hub"
+        "companyHub": "Company Hub",
+        "workItems": "Tất cả việc"
       },
       "space": {
         "space_view": {
@@ -10674,6 +10769,7 @@
     "viecNguoiTaoKhongQua": "Việc người tạo — không qua duyệt",
     "viecNguoiTaoPoKhong": "Việc người tạo — PO không bỏ được, chỉ góp ý bằng bình luận",
     "yeuCauKetNoiKhong": "Yêu cầu kết nối không còn hợp lệ — quay lại Claude và bấm Kết nối lần nữa",
-    "yeuCauToiDaKy": "Yêu cầu tối đa {NOTEMAX} ký tự"
+    "yeuCauToiDaKy": "Yêu cầu tối đa {NOTEMAX} ký tự",
+    "banKhongCoQuyenXemTatCaViec": "Bạn không có quyền xem tất cả việc"
   }
 }

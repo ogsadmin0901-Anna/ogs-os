@@ -372,6 +372,15 @@
           "spaceSettingsVaiTroPhan": "Space → Settings → Roles & permissions",
           "moDanhSachSpace": "Open space list"
         }
+      },
+      "allWork": {
+        "page": {
+          "khongTaiDuoc": "Couldn't load the work list",
+          "moTa": "All of the company's work in every space, including unassigned work. View only — editing / deleting still follows your current permissions."
+        },
+        "loading": {
+          "dangTai": "Loading all work…"
+        }
       }
     },
     "layout": {
@@ -509,7 +518,8 @@
       "thongTin": "Info",
       "mau": "Templates",
       "thiTruong": "Market",
-      "phanQuyen": "Permissions"
+      "phanQuyen": "Permissions",
+      "tatCaViec": "All work"
     },
     "calendar": {
       "productWeek": {
@@ -1019,7 +1029,11 @@
         "chuaCoPic": "No PIC",
         "chuaCoNguon": "No source",
         "cachDemKhach": "Total = current customers (not by period) · New = created in {period}",
-        "nguonKhach": "Source: Customers – all CRM spaces you can view"
+        "nguonKhach": "Source: Customers – all CRM spaces you can view",
+        "viecChuaGanNguoi": "Unassigned work",
+        "cachDemViecChuaGan": "How it's counted: people's work (AI agents excluded) with no assignee, not Done / Cancelled, in every space — not limited to the selected period.",
+        "moViecChuaGan": "Unassigned work: {count} — open All work",
+        "moTatCaViec": "Open All work →"
       },
       "ceoExportButton": {
         "daXuatDong": "Exported {count} rows",
@@ -3538,7 +3552,8 @@
         "coRatNhieuViecDang": "There are a lot of open tasks — only the {MY_WORK_OPEN_CAP} tasks and {MY_WORK_OPEN_CAP} subtasks with the earliest deadlines are shown.",
         "dangXemViecCaTeam": "Viewing the whole team's work.",
         "dangXemViecToanCongTy": "Viewing the whole company's work.",
-        "chiViecCuaToi": "Only my work"
+        "chiViecCuaToi": "Only my work",
+        "moTatCaViec": "Open All work"
       },
       "myWorkCardsModel": {
         "homNay": "Today",
@@ -8451,6 +8466,82 @@
         "ganRole": "Assign role {name}",
         "khongCoUserNaoKhop": "No users match the filters."
       }
+    },
+    "allWork": {
+      "allWorkList": {
+        "chuaGan": "Unassigned",
+        "khongCoKhachHang": "No customer",
+        "ma": "Key",
+        "tieuDe": "Title",
+        "khongGian": "Space",
+        "khachHang": "Customer",
+        "duAn": "Project",
+        "nguoiLam": "Assignee",
+        "trangThai": "Status",
+        "han": "Due"
+      },
+      "allWorkView": {
+        "khongTaiDuoc": "Couldn't load the work list",
+        "chuaGan": "Unassigned",
+        "ai": "AI agent",
+        "khongCoKhachHang": "No customer",
+        "khongCoDuAn": "No project",
+        "moiHan": "Any due date",
+        "homNay": "Today",
+        "quaHan": "Overdue",
+        "tuanNay": "This week",
+        "khongNhom": "No grouping",
+        "nguoiLam": "Assignee",
+        "khachHang": "Customer",
+        "duAn": "Project",
+        "khongGian": "Space",
+        "trangThai": "Status",
+        "han": "Due",
+        "nhomTheo": "Group by",
+        "chuaGanNguoi": "Unassigned",
+        "hanHomNay": "Due today",
+        "dangTai": "Loading work…",
+        "khongCoViecNaoKhop": "No work matches the filters",
+        "dangHien": "Showing {shown} of {total}",
+        "dangTaiThem": "Loading more…",
+        "xemThem": "Show more",
+        "loiTat": "Shortcuts",
+        "timNguoi": "Search people…",
+        "timKhach": "Search customers…",
+        "timDuAn": "Search projects…",
+        "xoaBoLoc": "Clear filters",
+        "khongTinhViecXong": "Done / Cancelled work is hidden — pick them in Status to see them."
+      },
+      "allWorkDetail": {
+        "tatCaViec": "All work",
+        "cheDoChiXemCoQuyenSua": "View-only mode. You can edit this item — open it in its space to edit.",
+        "cheDoChiXemKhongSua": "View-only mode. You don't have permission to edit this item.",
+        "cheDoChiXemNgoaiKhongGian": "View-only mode. You are not a member of this item's space, so you can't edit, delete or comment.",
+        "moDeSua": "Open to edit",
+        "moTrongKhongGian": "Open in space",
+        "uuTien": "Priority",
+        "mucBaoMat": "Security level: {name}",
+        "thongTin": "Details",
+        "khongGian": "Space",
+        "duAn": "Project",
+        "khachHang": "Customer",
+        "nguoiLam": "Assignee",
+        "chuaGan": "Unassigned",
+        "nguoiTao": "Reporter",
+        "nguoiPhuTrach": "Manager",
+        "viecCha": "Parent",
+        "sprint": "Sprint",
+        "ngayBatDau": "Start date",
+        "han": "Due",
+        "taoLuc": "Created",
+        "capNhatLuc": "Updated",
+        "moTa": "Description",
+        "chuaCoMoTa": "No description.",
+        "viecCon": "Subtasks",
+        "khongCoViecCon": "No subtasks.",
+        "binhLuanGanDay": "Recent comments",
+        "chuaCoBinhLuan": "No comments yet."
+      }
     }
   },
   "hooks": {
@@ -8774,7 +8865,8 @@
         "hr": "People & Permissions",
         "data-hub": "Data Hub",
         "company-hub": "Company Hub",
-        "chat": "Chat"
+        "chat": "Chat",
+        "all-work": "All work"
       },
       "group": {
         "my-work": "Personal",
@@ -8786,7 +8878,8 @@
         "hr": "People",
         "data-hub": "Data",
         "company-hub": "Company",
-        "chat": "Communication"
+        "chat": "Communication",
+        "all-work": "Operations"
       },
       "page": {
         "calendar": "Calendar / Work week",
@@ -9343,7 +9436,8 @@
         "datahub_formula_view": "View internal formulas (KPI formulas, calculated field formulas)",
         "companyHub_view": "View Company Hub: see item 08, view Internal and Shareable documents",
         "companyHub_manage": "Manage Company Hub: add / edit / delete documents, templates, training, newsletters; approve Market Updates (includes View)",
-        "companyHub_core_view": "View Company Hub core internal documents: see, create and edit core internal records"
+        "companyHub_core_view": "View Company Hub core internal documents: see, create and edit core internal records",
+        "work_items_view_all": "View all work: see the All work menu, read-only view of every work item in every space (including spaces you are not a member of and items with a security level)"
       },
       "module": {
         "goals": "Goals",
@@ -9360,7 +9454,8 @@
         "finance": "Finance",
         "commerce": "Commerce Operations",
         "datahub": "Data Hub",
-        "companyHub": "Company Hub"
+        "companyHub": "Company Hub",
+        "workItems": "All work"
       },
       "space": {
         "space_view": {
@@ -10674,6 +10769,7 @@
     "viecNguoiTaoKhongQua": "Items created by people — no approval needed",
     "viecNguoiTaoPoKhong": "Items created by people — the PO can't drop them, only comment",
     "yeuCauKetNoiKhong": "The connection request is no longer valid — go back to Claude and click Connect again",
-    "yeuCauToiDaKy": "Requests are limited to {NOTEMAX} characters"
+    "yeuCauToiDaKy": "Requests are limited to {NOTEMAX} characters",
+    "banKhongCoQuyenXemTatCaViec": "You can't view all work"
   }
 }

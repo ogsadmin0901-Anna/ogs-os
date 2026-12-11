@@ -43,7 +43,8 @@ test("CEO: không thêm quyền sửa nào ngoài roles.manage (giữ nguyên qu
     "datahub.kpi.manage",
     "companyHub.manage",
   ];
-  const nonView = DEFAULT_ROLE_GRANTS.ceo.filter((k) => !k.endsWith(".view") && k !== "hr.salary").sort();
+  // OGS-141: work_items.view_all là quyền XEM (Tất cả việc, chỉ đọc) — không tính là quyền sửa.
+  const nonView = DEFAULT_ROLE_GRANTS.ceo.filter((k) => !k.endsWith(".view") && k !== "hr.salary" && k !== "work_items.view_all").sort();
   assert.deepEqual(nonView, [...manageBefore, "roles.manage"].sort());
   for (const k of ["finance.manage", "users.edit", "users.create", "users.delete", "notifications.send", "products.edit"] as const) {
     assert.equal(can("ceo", k), false, k);

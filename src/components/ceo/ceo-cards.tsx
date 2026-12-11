@@ -16,6 +16,7 @@ import { statusChipColors } from "@/lib/crm/status-color-model";
 import { StatusDot } from "@/components/crm/status-chip";
 import { useTranslations } from "next-intl";
 import { useFormat } from "@/components/i18n/use-format";
+import { UNASSIGNED_WORK_HREF } from "@/lib/all-work/all-work-model";
 
 // Tab Điều hành (OGS-36): khối Khách hàng (OGS-135 — đứng đầu, rộng gấp đôi) + 4 thẻ. Mỗi thẻ: tên, số, kỳ, nguồn, "Cập nhật lúc
 // hh:mm". Không có nguồn → "Chưa có" (KHÔNG hiện 0), 0 thật vẫn hiện 0. Bấm số → danh sách chung đã lọc (giữ kỳ + bộ lọc trên URL).
@@ -169,6 +170,35 @@ function CustomerBlock({ summary, period, updated }: { summary: CustomerSummary;
   );
 }
 
+/** OGS-141: thẻ "Việc chưa gán người: n" — bấm mở Tất cả việc với lối tắt "Chưa gán người" (số dòng = n). Chỉ người có quyền "Xem tất cả việc". */
+function UnassignedCard({ count, updated }: { count: number; updated: string }) {
+  const t = useTranslations("components.ceo.ceoCards");
+  const fmt = useFormat();
+  return (
+    <Shell
+      title={t("viecChuaGanNguoi")}
+      footer={
+        <>
+          <div>{t("cachDemViecChuaGan")}</div>
+          <div>{updated}</div>
+        </>
+      }
+    >
+      <Link
+        href={UNASSIGNED_WORK_HREF}
+        className="group block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+        aria-label={t("moViecChuaGan", { count })}
+        data-unassigned-card
+      >
+        <div className={`text-[30px] font-bold leading-tight tabular-nums group-hover:text-blue-700 ${count > 0 ? "text-amber-700" : "text-slate-900"}`}>
+          {fmt.number(count)}
+        </div>
+        <div className="text-[12px] text-blue-600 group-hover:underline">{t("moTatCaViec")}</div>
+      </Link>
+    </Shell>
+  );
+}
+
 export function CeoCards({ overview, q }: { overview: CeoOverview; q: Filters }) {
   const tlCeoKind = useTranslations("common.ceoKind");
   const tlCeoKindSource = useTranslations("common.ceoKindSource");
@@ -233,6 +263,7 @@ export function CeoCards({ overview, q }: { overview: CeoOverview; q: Filters })
           </p>
         )}
       </Shell>
+      {overview.unassignedTasks !== null && <UnassignedCard count={overview.unassignedTasks} updated={updated} />}
       <Shell
         title={t("duKienThuVsDa")}
         footer={

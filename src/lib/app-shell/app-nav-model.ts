@@ -8,6 +8,7 @@ export const MY_WORK_HREF = "/calendar?view=tasks";
 
 export type AppNavKey =
   | "my-work"
+  | "all-work"
   | "crm"
   | "projects"
   | "ceo"
@@ -21,13 +22,14 @@ export type AppNavKey =
 /**
  * Điều kiện hiện mục: ceo = quyền "ceo.view"; finance = quyền hệ thống "finance.view" (hoặc "finance.manage") — OGS-69;
  * commerce = "commerce.view" (hoặc "commerce.manage") — OGS-80 / OGS-81;
- * companyHub = "companyHub.view" (hoặc manage), không mở cho tài khoản hệ thống — OGS-34.
+ * companyHub = "companyHub.view" (hoặc manage), không mở cho tài khoản hệ thống — OGS-34;
+ * allWork = Admin hệ thống hoặc quyền "work_items.view_all" (Tất cả việc — OGS-141).
  */
-export type AppNavGate = "ceo" | "finance" | "commerce" | "companyHub";
+export type AppNavGate = "ceo" | "finance" | "commerce" | "companyHub" | "allWork";
 
 export interface AppNavItem {
   key: AppNavKey;
-  /** "01"…"09"; null = Việc của tôi (không đánh số). */
+  /** "01"…"09"; null = Việc của tôi / Tất cả việc (không đánh số). */
   num: string | null;
   label: string;
   /** Link mặc định; 01 / 02 được layout thay bằng space đầu tiên người xem có (xem spaceEntryHref). */
@@ -41,6 +43,8 @@ export interface AppNavItem {
 
 export const APP_NAV_ITEMS: readonly AppNavItem[] = [
   { key: "my-work", num: null, label: "Việc của tôi", href: MY_WORK_HREF, group: "Cá nhân" },
+  // OGS-141: mọi việc của công ty (chỉ xem) — ngay dưới Việc của tôi, chỉ người có quyền "Xem tất cả việc" thấy.
+  { key: "all-work", num: null, label: "Tất cả việc", href: "/all-work", group: "Điều hành", gate: "allWork" },
   { key: "crm", num: "01", label: "Khách hàng & CRM", href: "/crm", group: "Khách hàng" },
   { key: "projects", num: "02", label: "Dự án & Công việc", href: "/projects", group: "Dự án" },
   { key: "ceo", num: "03", label: "Tổng quan CEO", href: "/ceo", group: "Điều hành", gate: "ceo" },
@@ -76,11 +80,13 @@ export interface AppNavAccess {
   financeView: boolean;
   commerceView: boolean;
   companyHubView: boolean;
+  /** OGS-141: Admin hệ thống / quyền "Xem tất cả việc". Không truyền = ẩn. */
+  allWorkView?: boolean;
 }
 
 /**
  * Mục người xem được thấy (ẩn 03 khi thiếu ceo.view, 04 khi thiếu commerce.view, 05 khi không phải Finance,
- * 08 khi không có quyền Xem Company Hub).
+ * 08 khi không có quyền Xem Company Hub, Tất cả việc khi không có quyền "Xem tất cả việc").
  */
 export function visibleAppNav(access: AppNavAccess): AppNavItem[] {
   const gateOpen: Record<AppNavGate, boolean> = {
@@ -88,6 +94,7 @@ export function visibleAppNav(access: AppNavAccess): AppNavItem[] {
     finance: access.financeView,
     commerce: access.commerceView,
     companyHub: access.companyHubView,
+    allWork: access.allWorkView ?? false,
   };
   return APP_NAV_ITEMS.filter((i) => !i.gate || gateOpen[i.gate]);
 }

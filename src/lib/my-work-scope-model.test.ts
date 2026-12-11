@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { availableScopes, teamDepartmentIds, teamMemberUserIds, type ScopeDepartment, type ScopeEmployee } from "./my-work-scope-model";
 import { isMyWorkScope } from "./my-work-types";
 
-test("availableScopes: Nhân viên chỉ Của tôi, Trưởng phòng thêm Team, admin thêm Toàn công ty", () => {
-  assert.deepEqual(availableScopes({ isTeamHead: false, isAdmin: false }), ["mine"]);
-  assert.deepEqual(availableScopes({ isTeamHead: true, isAdmin: false }), ["mine", "team"]);
-  assert.deepEqual(availableScopes({ isTeamHead: false, isAdmin: true }), ["mine", "company"]);
-  assert.deepEqual(availableScopes({ isTeamHead: true, isAdmin: true }), ["mine", "team", "company"]);
+test("availableScopes: Nhân viên chỉ Của tôi, Trưởng phòng thêm Team, người xem được mọi việc (Admin / CEO) thêm Toàn công ty", () => {
+  assert.deepEqual(availableScopes({ isTeamHead: false, canViewCompany: false }), ["mine"]);
+  assert.deepEqual(availableScopes({ isTeamHead: true, canViewCompany: false }), ["mine", "team"]);
+  assert.deepEqual(availableScopes({ isTeamHead: false, canViewCompany: true }), ["mine", "company"]);
+  assert.deepEqual(availableScopes({ isTeamHead: true, canViewCompany: true }), ["mine", "team", "company"]);
 });
 
 test("isMyWorkScope: chỉ nhận 3 giá trị", () => {

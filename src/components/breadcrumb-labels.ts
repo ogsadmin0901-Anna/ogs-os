@@ -20,6 +20,7 @@ const FIXED_LABELS: Readonly<Record<string, string>> = {
 // i18n-ignore — bảng segment → khoá
 export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   bugs: "loi",
+  "all-work": "tatCaViec",
   "test-cases": "kichBanKiemThu",
   quality: "chatLuong",
   activity: "hoatDong",

@@ -6,12 +6,12 @@ import type { MyWorkScope } from "@/lib/my-work-types";
 //  - Trưởng nhóm = Trưởng phòng trên Sơ đồ tổ chức (HrDepartment.headEmployeeId là nhân viên gắn tài khoản của tôi): thêm "Team" =
 //    việc giao cho thành viên (phòng chính hoặc kiêm nhiệm, chưa nghỉ việc) của phòng tôi làm Trưởng phòng + mọi phòng con. Phòng tôi
 //    chỉ kiêm nhiệm (không làm Trưởng phòng) không tính.
-//  - CEO = admin hệ thống: thêm "Toàn công ty".
+//  - Toàn công ty: Admin hệ thống hoặc vai trò có quyền "Xem tất cả việc" (vai trò CEO — OGS-141, src/lib/all-work/all-work-access.ts).
 
 export const MY_WORK_SCOPE_DENIED = "Bạn không có quyền xem phạm vi này";
 
-export function availableScopes(flags: { isTeamHead: boolean; isAdmin: boolean }): MyWorkScope[] {
-  return ["mine", ...(flags.isTeamHead ? (["team"] as const) : []), ...(flags.isAdmin ? (["company"] as const) : [])];
+export function availableScopes(flags: { isTeamHead: boolean; canViewCompany: boolean }): MyWorkScope[] {
+  return ["mine", ...(flags.isTeamHead ? (["team"] as const) : []), ...(flags.canViewCompany ? (["company"] as const) : [])];
 }
 
 export interface ScopeDepartment {

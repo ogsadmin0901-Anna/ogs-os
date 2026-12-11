@@ -106,6 +106,8 @@ export default async function DashboardLayout({
     financeView,
     commerceView,
     companyHubView: hubViewer.canView,
+    // OGS-141: "Tất cả việc" — Admin hệ thống (có mọi key) hoặc vai trò có quyền "Xem tất cả việc" (cùng luật canViewAllWorkItems).
+    allWorkView: permKeys.has("work_items.view_all"),
   }).map((i) => ({
     key: i.key,
     num: i.num,

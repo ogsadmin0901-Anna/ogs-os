@@ -60,6 +60,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   banKhongCoQuyenXemB: "Bạn không có quyền xem lịch của người này",
   banKhongCoQuyenXemC: "Bạn không có quyền xem phạm vi này",
   banKhongCoQuyenXemD: "Bạn không có quyền xem Tổng quan CEO",
+  banKhongCoQuyenXemTatCaViec: "Bạn không có quyền xem tất cả việc",
   banKhongCoQuyenXoa: "Bạn không có quyền xoá dự án này",
   banKhongCoQuyenXoaB: "Bạn không có quyền xoá goal này — cần quyền “Xoá goal của mình” (khi là PIC hoặc người tạo goal) hoặc “Xoá goal của người khác”",
   banKhongCoQuyenXoaC: "Bạn không có quyền xoá mục này",

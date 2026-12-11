@@ -11,6 +11,8 @@ import { GOAL_STATUS_META } from "@/lib/goal-status";
 import { addDays, vnYmd, type Ymd } from "@/lib/calendar-time";
 import { getAgentAssigneeIds } from "@/lib/work-kind/work-kind-server";
 import { workKindWhere, type WorkKind } from "@/lib/work-kind/work-kind-model";
+import { canViewAllWorkItems } from "@/lib/all-work/all-work-access";
+import { countUnassignedWork } from "@/lib/all-work/all-work-queries";
 import {
   CEO_CANDIDATE_CAP,
   CEO_NO_REVIEW_REASON,
@@ -395,6 +397,11 @@ export interface CeoOverview {
   dealsWithoutDue: number | null;
   /** OGS-135: khối Khách hàng. */
   customers: CustomerSummary;
+  /**
+   * OGS-141: thẻ "Việc chưa gán người" — việc của Người chưa có người làm, chưa Xong / Hủy, ở MỌI space (toàn công ty, không theo kỳ /
+   * bộ lọc của trang). Cùng điều kiện với lối tắt "Chưa gán người" của màn Tất cả việc. null = người xem không có quyền "Xem tất cả việc".
+   */
+  unassignedTasks: number | null;
 }
 
 const summary = (r: CardResult): CardSummary => (r.available ? { available: true, count: r.ids.length } : { available: false, reasonKey: r.reasonKey });
@@ -402,10 +409,11 @@ const summary = (r: CardResult): CardSummary => (r.available ? { available: true
 /** Khối Khách hàng + 4 thẻ (thẻ Task có 2 vế: quá hạn + chờ duyệt). Thẻ thu không có nguồn → giao diện tự hiện "Chưa có". */
 export async function loadOverview(session: AuthzSession, f: CeoFilters, today: Ymd, clock: string): Promise<CeoOverview> {
   const anySpace = await hasAnySpace(session);
-  const [[deals, projects, overdue, review], customers, dealsWithoutDue] = await Promise.all([
+  const [[deals, projects, overdue, review], customers, dealsWithoutDue, unassignedTasks] = await Promise.all([
     Promise.all((["deals", "projects", "overdue", "review"] as const).map((k) => cardIds(session, k, f, today, anySpace))),
     loadCustomerSummary(session, f),
     anySpace ? dealsWithoutDueCount(session, f) : Promise.resolve(null),
+    canViewAllWorkItems(session).then((ok) => (ok ? countUnassignedWork() : null)),
   ]);
   const agentTasks = isSystemAdmin(session)
     ? await Promise.all([
@@ -419,5 +427,6 @@ export async function loadOverview(session: AuthzSession, f: CeoFilters, today: 
     agentTasks,
     dealsWithoutDue,
     customers,
+    unassignedTasks,
   };
 }

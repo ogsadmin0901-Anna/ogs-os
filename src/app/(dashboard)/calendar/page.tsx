@@ -17,6 +17,8 @@ import { WaitingSections } from "@/components/waiting/waiting-sections";
 import { WorkWeekBoard } from "@/components/calendar/work-week/work-week-board";
 import { MyTasksView } from "@/components/my-tasks/my-tasks-view";
 import { getWorkKindContext } from "@/lib/work-kind/work-kind-server";
+import { canViewAllWorkItems } from "@/lib/all-work/all-work-access";
+import { isSystemAdmin } from "@/lib/authz";
 import { ScreenErrorRefresh } from "@/components/screen-state";
 import { getProductWeek } from "@/actions/product-week";
 import { ProductWeekBoard } from "@/components/calendar/product-week/product-week-board";
@@ -162,9 +164,11 @@ async function MyTasksTab({ today }: { today: string }) {
     }),
     loadMyWorkSide(session, today),
   ]);
-  const workKind = await getWorkKindContext(session);
+  const [workKind, viewAll] = await Promise.all([getWorkKindContext(session), canViewAllWorkItems(session)]);
   if (!data) return <ScreenErrorRefresh title={t("khongTaiDuocViecCua")} message={t("daCoLoiKhiTai2")} />;
-  return <MyTasksView initialData={data} scopes={scopes} side={side} workKind={workKind} />;
+  // OGS-141: Admin / CEO — link "Mở Tất cả việc" ở Toàn công ty; người không phải Admin hệ thống mở việc bằng trang chỉ xem.
+  const allWork = viewAll ? { readOnlyOpen: !isSystemAdmin(session) } : null;
+  return <MyTasksView initialData={data} scopes={scopes} side={side} workKind={workKind} allWork={allWork} />;
 }
 
 /** Tab "Theo sản phẩm" — tải tuần đầu tiên trên server; lỗi → board tự hiện lỗi + thử lại. */

@@ -11,6 +11,7 @@ import {
   FolderKanban,
   Languages,
   LayoutDashboard,
+  ClipboardList,
   ListChecks,
   LogOut,
   MessageSquare,
@@ -130,6 +131,7 @@ function modeClasses(mode: SidebarMode) {
 
 const NAV_ICON: Record<AppNavKey, LucideIcon> = {
   "my-work": ListChecks,
+  "all-work": ClipboardList,
   crm: Users,
   projects: FolderKanban,
   ceo: LayoutDashboard,

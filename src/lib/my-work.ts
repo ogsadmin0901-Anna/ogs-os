@@ -6,7 +6,7 @@ import { calendarWeekStart, vnInstant, vnToday } from "@/lib/calendar-time";
 import { splitBlockSeconds } from "@/lib/calendar-task-metrics";
 import { IN_DELIVERY } from "@/lib/intake";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
-import { readableSpaceWhere, readableWorkItemWhere, type AuthzSession } from "@/lib/authz";
+import { readableSpaceWhere, readableWorkItemWhere, securityLevelWhere, type AuthzSession } from "@/lib/authz";
 import { visibleWorkItemWhere } from "@/lib/time-block-access";
 import { ITEM_TYPE, NOT_EPIC, OPEN, PERSON, dateOnly, itemKey } from "@/lib/time-block-queries";
 import { findChecklistCounts, findTaskMinutesAcrossSpaces, NO_MINUTES } from "@/lib/time-block-task-minutes";
@@ -106,6 +106,15 @@ function myReadableItemWhere(session: AuthzSession): Prisma.WorkItemWhereInput {
   return { AND: [readableWorkItemWhere(session), IN_DELIVERY, visibleWorkWhere(), { spaceId: { not: null } }] };
 }
 
+/**
+ * Phạm vi "Toàn công ty" (OGS-141 — người gọi đã kiểm quyền "Xem tất cả việc"): việc ở MỌI space, kể cả space tôi chưa là thành viên
+ * (như Admin hệ thống trước đây); Mức bảo mật vẫn áp (việc có Mức bảo mật chỉ xem ở màn Tất cả việc). Phạm vi khác: như cũ.
+ */
+function scopeItemWhere(session: AuthzSession, companyWide: boolean): Prisma.WorkItemWhereInput {
+  if (!companyWide) return myReadableItemWhere(session);
+  return { AND: [securityLevelWhere(session.user.id), IN_DELIVERY, visibleWorkWhere(), { spaceId: { not: null } }] };
+}
+
 function warnCapped(what: string, cap: number) {
   console.warn(`[my-work] ${what} vượt trần ${cap} — chỉ dùng ${cap} dòng đầu`);
 }
@@ -125,24 +134,26 @@ export interface MyWorkQuery {
   scope: MyWorkScope;
   assignees: readonly string[] | "all";
   waiting: WaitingTargets;
+  /** Toàn công ty (OGS-141): đọc việc ở mọi space, không chỉ space tôi là thành viên — người gọi đã kiểm quyền. */
+  companyWide?: boolean;
 }
 
 const ORDER_BY_DEADLINE = [{ deadline: { sort: "asc", nulls: "last" } }, { updatedAt: "desc" }, { id: "asc" }] as const;
 
 const assigneeWhere = (assignees: MyWorkQuery["assignees"]) => (assignees === "all" ? {} : { assigneeId: { in: [...assignees] } });
 
-function findOpenItems(session: AuthzSession, assignees: MyWorkQuery["assignees"]) {
+function findOpenItems(session: AuthzSession, assignees: MyWorkQuery["assignees"], companyWide: boolean) {
   return db.workItem.findMany({
-    where: { AND: [myReadableItemWhere(session), NOT_EPIC, { status: OPEN }, assigneeWhere(assignees)] },
+    where: { AND: [scopeItemWhere(session, companyWide), NOT_EPIC, { status: OPEN }, assigneeWhere(assignees)] },
     select: ITEM_SELECT,
     orderBy: [...ORDER_BY_DEADLINE],
     take: OPEN_CAP + 1,
   });
 }
 
-function findOpenSubtasks(session: AuthzSession, assignees: MyWorkQuery["assignees"]) {
+function findOpenSubtasks(session: AuthzSession, assignees: MyWorkQuery["assignees"], companyWide: boolean) {
   return db.subtask.findMany({
-    where: { AND: [{ status: OPEN, workItem: myReadableItemWhere(session) }, assigneeWhere(assignees)] },
+    where: { AND: [{ status: OPEN, workItem: scopeItemWhere(session, companyWide) }, assigneeWhere(assignees)] },
     select: SUBTASK_SELECT,
     orderBy: [...ORDER_BY_DEADLINE],
     take: OPEN_CAP + 1,
@@ -394,8 +405,8 @@ export async function loadMyWork(session: AuthzSession, query: MyWorkQuery, now:
   const today = vnToday(now);
   const weekStart = calendarWeekStart(today);
   const [itemResult, subtaskResult, waitingItemRows, waitingSubtaskRows, weekSpentMinutes, recentlyDone] = await Promise.all([
-    findOpenItems(session, query.assignees).then((rows) => capRows(rows, OPEN_CAP, "work item mở")),
-    findOpenSubtasks(session, query.assignees).then((rows) => capRows(rows, OPEN_CAP, "subtask mở")),
+    findOpenItems(session, query.assignees, query.companyWide === true).then((rows) => capRows(rows, OPEN_CAP, "work item mở")),
+    findOpenSubtasks(session, query.assignees, query.companyWide === true).then((rows) => capRows(rows, OPEN_CAP, "subtask mở")),
     findWaitingItems(session, query.waiting.itemIds),
     findWaitingSubtasks(session, query.waiting.subtaskIds),
     findWeekSpentMinutes(session, vnInstant(weekStart, 0), now),

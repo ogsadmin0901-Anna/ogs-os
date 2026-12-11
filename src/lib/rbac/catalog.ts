@@ -55,6 +55,15 @@ export const PERMISSIONS = [
   // Spaces
   { key: "spaces.create", module: "spaces", label: "Tạo space mới (Scrum / CRM)" },
 
+  // Tất cả việc (OGS-141) — CHỈ XEM: màn "Tất cả việc" + chi tiết việc chỉ đọc ở mọi space (kể cả space chưa là thành viên, việc có
+  // Mức bảo mật), phạm vi "Toàn công ty" ở Việc của tôi. Không mở trang space, không thêm quyền sửa / xoá. Admin hệ thống có qua bypass.
+  // Kiểm ở src/lib/all-work/all-work-access.ts (canViewAllWorkItems) — KHÔNG đi qua hàm kiểm "xem được việc" dùng chung.
+  {
+    key: "work_items.view_all",
+    module: "workItems",
+    label: "Xem tất cả việc: thấy mục Tất cả việc, xem chỉ đọc mọi việc ở mọi space (kể cả space chưa là thành viên, việc có Mức bảo mật)",
+  },
+
   // Nhân sự (OGS-13) — ai đăng nhập cũng xem danh sách NV đang làm; quyền này cho HR.
   {
     key: "hr.manage",
@@ -127,6 +136,7 @@ export const PERMISSION_MODULES: { key: string; label: string }[] = [
   { key: "notifications", label: "Notifications" },
   { key: "chat", label: "Chat" },
   { key: "spaces", label: "Spaces" },
+  { key: "workItems", label: "Tất cả việc" },
   { key: "hr", label: "Nhân sự" },
   { key: "ceo", label: "Tổng quan CEO" },
   { key: "finance", label: "Tài chính" },
@@ -221,6 +231,8 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "companyHub.view",
     "companyHub.manage",
     "companyHub.core.view",
+    // OGS-141: xem tất cả việc (chỉ xem). DB đã có grant → cấp bằng prisma/sql/2026-12-11-ogs141-view-all-work.sql.
+    "work_items.view_all",
   ],
   accountant: ["finance.view", "finance.manage", "companyHub.view"],
   operation: [
