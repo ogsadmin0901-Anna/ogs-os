@@ -452,43 +452,61 @@ export function contractText(c: {
 // OGS-94: form Bước 3 nhập theo DÒNG (1 kênh + nhiều ngành + 1 vai trò); DB vẫn lưu theo CẶP kênh × ngành (bảng
 // HrChannelAssignment, cột scope giữ nguyên nhưng không còn hiện / kiểm). Mở hồ sơ → gộp cặp cùng kênh + vai trò thành 1 dòng;
 // lưu → tách dòng thành cặp. Luật "mỗi cặp 1 owner" kiểm theo từng cặp.
+// OGS-140: ngành không bắt buộc — dòng không chọn ngành = phụ trách CẢ KÊNH ("Tất cả ngành"), lưu 1 bản ghi industryId = null.
+// Mỗi kênh tối đa 1 phụ trách chính cả kênh (người phụ trách theo ngành cụ thể vẫn có cùng lúc). Dòng chưa chọn kênh: bỏ qua.
 
-export const cellKey = (channelId: string, industryId: string) => `${channelId}:${industryId}`;
+/** Khoá 1 ô kênh × ngành; `industryId` null = cả kênh. */
+export const cellKey = (channelId: string, industryId: string | null) => `${channelId}:${industryId ?? "*"}`;
 
-/** 1 cặp kênh × ngành (= 1 bản ghi phân công). */
+/** 1 cặp kênh × ngành (= 1 bản ghi phân công); `industryId` null = cả kênh (Tất cả ngành). */
 export interface AssignmentInput {
   channelId: string;
-  industryId: string;
+  industryId: string | null;
   role: AssignmentRoleValue;
 }
 
-/** 1 dòng trên form Bước 3. */
+/** 1 dòng trên form Bước 3. `industryIds` rỗng = cả kênh; `channelId` rỗng = dòng chưa chọn kênh (bỏ qua khi lưu). */
 export interface AssignmentRowInput {
   channelId: string;
   industryIds: string[];
   role: AssignmentRoleValue;
 }
 
-/** Gộp các cặp cùng kênh + vai trò thành 1 dòng (giữ thứ tự xuất hiện đầu tiên; ngành trùng trong 1 dòng chỉ lấy 1 lần). */
+/**
+ * Gộp các cặp cùng kênh + vai trò thành 1 dòng (giữ thứ tự xuất hiện đầu tiên; ngành trùng trong 1 dòng chỉ lấy 1 lần).
+ * Bản ghi cả kênh (industryId null) luôn thành dòng riêng không ngành — không gộp với dòng có ngành cùng kênh + vai trò.
+ */
 export function groupAssignmentRows(cells: readonly AssignmentInput[]): AssignmentRowInput[] {
   const rows: AssignmentRowInput[] = [];
   const byKey = new Map<string, AssignmentRowInput>();
   for (const c of cells) {
-    const key = `${c.channelId}:${c.role}`;
+    const key = `${c.channelId}:${c.role}:${c.industryId === null ? "all" : "some"}`;
     let row = byKey.get(key);
     if (!row) {
       row = { channelId: c.channelId, industryIds: [], role: c.role };
       byKey.set(key, row);
       rows.push(row);
     }
-    if (!row.industryIds.includes(c.industryId)) row.industryIds.push(c.industryId);
+    if (c.industryId !== null && !row.industryIds.includes(c.industryId)) row.industryIds.push(c.industryId);
   }
   return rows;
 }
 
-/** Tách dòng thành từng cặp kênh × ngành (giữ thứ tự dòng rồi thứ tự ngành). Không bỏ trùng — kiểm trùng bằng assignmentRowIssues. */
+/** Dòng đã chọn kênh (dòng chưa chọn kênh bị bỏ qua khi lưu / kiểm). */
+const hasChannel = (row: AssignmentRowInput) => row.channelId.trim() !== "";
+
+/**
+ * Tách dòng thành từng cặp kênh × ngành (giữ thứ tự dòng rồi thứ tự ngành). Dòng không ngành → 1 cặp cả kênh (industryId null);
+ * dòng chưa chọn kênh → bỏ. Không bỏ trùng — kiểm trùng bằng assignmentRowIssues.
+ */
 export function splitAssignmentRows(rows: readonly AssignmentRowInput[]): AssignmentInput[] {
-  return rows.flatMap((r) => r.industryIds.map((industryId) => ({ channelId: r.channelId, industryId, role: r.role })));
+  return rows
+    .filter(hasChannel)
+    .flatMap((r): AssignmentInput[] =>
+      r.industryIds.length === 0
+        ? [{ channelId: r.channelId, industryId: null, role: r.role }]
+        : r.industryIds.map((industryId) => ({ channelId: r.channelId, industryId, role: r.role })),
+    );
 }
 
 export function ownerTakenMessage(channel: string, industry: string, ownerName: string): string {
@@ -499,32 +517,47 @@ export function duplicateCellMessage(channel: string, industry: string): string 
   return `Ngành ${industry} trên kênh ${channel} đã có ở dòng khác`;
 }
 
-export const ASSIGNMENT_NO_INDUSTRY = "Chọn ít nhất 1 ngành hàng";
+/** Kênh đã có phụ trách chính CẢ KÊNH là người khác (OGS-140). */
+export function channelOwnerTakenMessage(_channel: string, ownerName: string): string {
+  return `Kênh này đã có phụ trách chính cả kênh: ${ownerName}`;
+}
+
+/** 2 dòng cùng kênh đều không chọn ngành (cả kênh) trong 1 hồ sơ (OGS-140). */
+export function duplicateChannelWideMessage(channel: string): string {
+  return `Kênh ${channel} đã có dòng tất cả ngành ở dòng khác`;
+}
+
+/** Tên hiển thị của bản ghi cả kênh ở lịch sử / câu lỗi server (OGS-140). */
+export const ALL_INDUSTRIES_LABEL = "Tất cả ngành";
 
 export interface AssignmentIssueMessages {
-  noIndustry: string;
   duplicateCell: (channel: string, industry: string) => string;
   ownerTaken: (channel: string, industry: string, ownerName: string) => string;
+  duplicateChannelWide: (channel: string) => string;
+  channelOwnerTaken: (channel: string, ownerName: string) => string;
 }
 
 const VI_ASSIGNMENT_ISSUE_MESSAGES: AssignmentIssueMessages = {
-  noIndustry: ASSIGNMENT_NO_INDUSTRY,
   duplicateCell: duplicateCellMessage,
   ownerTaken: ownerTakenMessage,
+  duplicateChannelWide: duplicateChannelWideMessage,
+  channelOwnerTaken: channelOwnerTakenMessage,
 };
 
 export interface AssignmentOwner {
   channelId: string;
-  industryId: string;
+  /** null = phụ trách chính cả kênh. */
+  industryId: string | null;
   employeeId: string;
   fullName: string;
 }
 
 /**
  * Lỗi của từng dòng (cùng thứ tự `rows`; dòng không lỗi → []), dùng chung form + server:
- * - dòng không có ngành → ASSIGNMENT_NO_INDUSTRY;
- * - cặp kênh × ngành đã có ở dòng TRƯỚC (hoặc lặp trong chính dòng) → báo ở dòng sau;
- * - dòng Owner mà ngành đã có owner là NGƯỜI KHÁC (`employeeId` = hồ sơ đang sửa, null = NV mới) → báo đủ mọi ngành bị trùng.
+ * - dòng chưa chọn kênh → bỏ qua (không lỗi); dòng không chọn ngành → hợp lệ, hiểu là cả kênh (OGS-140);
+ * - cặp kênh × ngành đã có ở dòng TRƯỚC (hoặc lặp trong chính dòng) → báo ở dòng sau; 2 dòng cả kênh cùng kênh → báo ở dòng sau;
+ * - dòng Owner mà ngành đã có owner là NGƯỜI KHÁC (`employeeId` = hồ sơ đang sửa, null = NV mới) → báo đủ mọi ngành bị trùng;
+ * - dòng Owner cả kênh mà kênh đã có owner cả kênh là người khác → báo. Owner theo ngành cụ thể không vướng owner cả kênh.
  * `names` đổi id kênh / ngành ra tên.
  */
 export function assignmentRowIssues(
@@ -539,7 +572,17 @@ export function assignmentRowIssues(
   const seen = new Set<string>();
   return rows.map((row) => {
     const issues: string[] = [];
-    if (row.industryIds.length === 0) issues.push(messages.noIndustry);
+    if (!hasChannel(row)) return issues;
+    if (row.industryIds.length === 0) {
+      const key = cellKey(row.channelId, null);
+      if (seen.has(key)) return [messages.duplicateChannelWide(names.channel(row.channelId))];
+      seen.add(key);
+      const owner = ownerByCell.get(key);
+      if (row.role === "OWNER" && owner && owner.employeeId !== employeeId) {
+        issues.push(messages.channelOwnerTaken(names.channel(row.channelId), owner.fullName));
+      }
+      return issues;
+    }
     for (const industryId of row.industryIds) {
       const key = cellKey(row.channelId, industryId);
       if (seen.has(key)) {
@@ -561,7 +604,7 @@ export function assignmentRowIssues(
  */
 export function cellsWithKeptScope(
   cells: readonly AssignmentInput[],
-  current: readonly { channelId: string; industryId: string; scopeId: string | null }[],
+  current: readonly { channelId: string; industryId: string | null; scopeId: string | null }[],
 ): (AssignmentInput & { scopeId: string | null })[] {
   const scopeByCell = new Map(current.map((c) => [cellKey(c.channelId, c.industryId), c.scopeId]));
   return cells.map((c) => ({ ...c, scopeId: scopeByCell.get(cellKey(c.channelId, c.industryId)) ?? null }));
@@ -592,7 +635,8 @@ export interface FilterableEmployee {
   jobTitleId: string | null;
   levelId: string | null;
   contractType: string | null;
-  assignments: readonly { channelId: string; industryId: string }[];
+  /** industryId null = phụ trách cả kênh (OGS-140). */
+  assignments: readonly { channelId: string; industryId: string | null }[];
 }
 
 /** Bỏ dấu tiếng Việt + chữ thường (tìm "nguyen" ra "Nguyễn"). */
@@ -632,7 +676,10 @@ export function filterEmployees<T extends FilterableEmployee>(
     if (filters.status && row.status !== filters.status) return false;
     if (filters.channelId || filters.industryId) {
       const hit = row.assignments.some(
-        (a) => (!filters.channelId || a.channelId === filters.channelId) && (!filters.industryId || a.industryId === filters.industryId),
+        // Phụ trách cả kênh (industryId null) khớp mọi ngành (OGS-140).
+        (a) =>
+          (!filters.channelId || a.channelId === filters.channelId) &&
+          (!filters.industryId || a.industryId === null || a.industryId === filters.industryId),
       );
       if (!hit) return false;
     }

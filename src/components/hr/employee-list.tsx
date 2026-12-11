@@ -95,8 +95,9 @@ function salaryExportCells(tr: Translate, fmt: BoundFormat, c: SalaryExportColum
   ];
 }
 
-function channelText(row: EmployeeRow, tlRole: Translate): string {
-  return row.assignments.map((a) => `${a.channelName} × ${a.industryName} (${tlRole(a.role)})`).join(", ");
+/** "Shopee × Mỹ phẩm (Phụ trách chính)"; không ngành = cả kênh → "Tất cả ngành" (OGS-140). */
+function channelText(row: EmployeeRow, tlRole: Translate, allIndustries: string): string {
+  return row.assignments.map((a) => `${a.channelName} × ${a.industryName ?? allIndustries} (${tlRole(a.role)})`).join(", ");
 }
 
 export function EmployeeList({
@@ -115,6 +116,7 @@ export function EmployeeList({
   const tlSalaryField = useTranslations("common.salaryField");
   const tlTaxField = useTranslations("common.taxField");
   const tr = useTranslations("components.hr.employeeList");
+  const th = useTranslations("common.hrText");
   const fmt = useFormat();
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -234,7 +236,7 @@ export function EmployeeList({
         r.departmentName ?? "",
         r.secondaryDepartmentNames.join(", "),
         r.managerName ?? "",
-        channelText(r, tlAssignmentRole),
+        channelText(r, tlAssignmentRole, th("allIndustries")),
         tlEmployeeStatus(r.status),
         r.contractType ? tlContractType(r.contractType) : "",
         r.startDate ? fmt.date(r.startDate) : "",
@@ -355,9 +357,9 @@ export function EmployeeList({
                             <span
                               key={`${a.channelId}:${a.industryId}`}
                               className={`rounded px-1.5 py-0.5 text-[11px] ${a.role === "OWNER" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"}`}
-                              title={`${a.channelName} × ${a.industryName} — ${tlAssignmentRole(a.role)}`}
+                              title={`${a.channelName} × ${a.industryName ?? th("allIndustries")} — ${tlAssignmentRole(a.role)}`}
                             >
-                              {a.channelName} · {a.industryName}
+                              {a.channelName} · {a.industryName ?? th("allIndustries")} · {tlAssignmentRole(a.role)}
                             </span>
                           ))}
                         </div>

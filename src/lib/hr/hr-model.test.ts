@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  ASSIGNMENT_NO_INDUSTRY,
   assignmentRowIssues,
   canViewEmployee,
+  cellKey,
   cellsWithKeptScope,
   canViewSensitive,
   clampPage,
@@ -174,19 +174,54 @@ test("assignmentRowIssues: báo đủ mọi ngành đã có owner người khác
   assert.deepEqual(assignmentRowIssues([{ ...rows[1], role: "SUPPORT" }], owners, "A", names), [[]]);
 });
 
-test("assignmentRowIssues: dòng không có ngành (AC5) và cặp trùng giữa 2 dòng", () => {
+test("assignmentRowIssues: dòng không ngành hợp lệ (OGS-140), dòng chưa chọn kênh bỏ qua, cặp trùng giữa 2 dòng", () => {
   const rows = [
     { channelId: "shopee", industryIds: ["fmcg"], role: "OWNER" as const },
     { channelId: "shopee", industryIds: [], role: "SUPPORT" as const },
     { channelId: "shopee", industryIds: ["beauty", "fmcg"], role: "SUPPORT" as const },
     { channelId: "tiktok", industryIds: ["fmcg"], role: "SUPPORT" as const },
+    { channelId: "", industryIds: [], role: "OWNER" as const },
+    { channelId: "shopee", industryIds: [], role: "OWNER" as const },
   ];
   assert.deepEqual(assignmentRowIssues(rows, [], "A", names), [
     [],
-    [ASSIGNMENT_NO_INDUSTRY],
+    [],
     ["Ngành FMCG trên kênh Shopee đã có ở dòng khác"],
     [],
+    [],
+    ["Kênh Shopee đã có dòng tất cả ngành ở dòng khác"],
   ]);
+});
+
+test("assignmentRowIssues: mỗi kênh 1 phụ trách chính cả kênh, owner theo ngành vẫn có cùng lúc (OGS-140 AC2, AC3)", () => {
+  const owners = [{ channelId: "shopee", industryId: null, employeeId: "A", fullName: "Lê A" }];
+  const allOwner = [{ channelId: "shopee", industryIds: [], role: "OWNER" as const }];
+  // B lưu Shopee · không ngành · Phụ trách chính → lỗi dưới dòng.
+  assert.deepEqual(assignmentRowIssues(allOwner, owners, "B", names), [["Kênh này đã có phụ trách chính cả kênh: Lê A"]]);
+  // Chính A mở lại hồ sơ → không lỗi; B chỉ Hỗ trợ → không lỗi.
+  assert.deepEqual(assignmentRowIssues(allOwner, owners, "A", names), [[]]);
+  assert.deepEqual(assignmentRowIssues([{ ...allOwner[0], role: "SUPPORT" }], owners, "B", names), [[]]);
+  // B lưu Shopee · Beauty · Phụ trách chính → lưu được.
+  assert.deepEqual(assignmentRowIssues([{ channelId: "shopee", industryIds: ["beauty"], role: "OWNER" }], owners, "B", names), [[]]);
+  // Owner theo ngành không chặn owner cả kênh.
+  const beautyOwner = [{ channelId: "shopee", industryId: "beauty", employeeId: "C", fullName: "Trần C" }];
+  assert.deepEqual(assignmentRowIssues(allOwner, beautyOwner, "B", names), [[]]);
+});
+
+test("splitAssignmentRows / groupAssignmentRows: dòng không ngành = 1 bản ghi cả kênh, dòng chưa chọn kênh bị bỏ (OGS-140)", () => {
+  const rows = [
+    { channelId: "shopee", industryIds: [], role: "OWNER" as const },
+    { channelId: "", industryIds: ["fmcg"], role: "SUPPORT" as const },
+    { channelId: "shopee", industryIds: ["beauty"], role: "OWNER" as const },
+  ];
+  const cells = splitAssignmentRows(rows);
+  assert.deepEqual(cells, [
+    { channelId: "shopee", industryId: null, role: "OWNER" },
+    { channelId: "shopee", industryId: "beauty", role: "OWNER" },
+  ]);
+  // Mở lại: dòng cả kênh không gộp với dòng có ngành cùng kênh + vai trò.
+  assert.deepEqual(groupAssignmentRows(cells), [rows[0], rows[2]]);
+  assert.notEqual(cellKey("shopee", null), cellKey("shopee", "beauty"));
 });
 
 test("cellsWithKeptScope: giữ scope cũ theo kênh + ngành kể cả khi đổi vai trò, cặp mới để trống (AC6)", () => {
@@ -223,6 +258,18 @@ const row = (over: Partial<FilterableEmployee> & { id: string }): FilterableEmpl
   contractType: null,
   assignments: [],
   ...over,
+});
+
+test("filterEmployees: lọc theo ngành vẫn hiện người phụ trách cả kênh (OGS-140 AC5)", () => {
+  const rows = [
+    row({ id: "all", assignments: [{ channelId: "shopee", industryId: null }] }),
+    row({ id: "beauty", assignments: [{ channelId: "shopee", industryId: "beauty" }] }),
+    row({ id: "fmcg", assignments: [{ channelId: "shopee", industryId: "fmcg" }] }),
+    row({ id: "tiktokAll", assignments: [{ channelId: "tiktok", industryId: null }] }),
+  ];
+  const scope = { canManage: true, departmentIds: null };
+  assert.deepEqual(filterEmployees(rows, { industryId: "beauty" }, scope).map((r) => r.id), ["all", "beauty", "tiktokAll"]);
+  assert.deepEqual(filterEmployees(rows, { channelId: "shopee", industryId: "beauty" }, scope).map((r) => r.id), ["all", "beauty"]);
 });
 
 test("filterEmployees: phòng cha gồm phòng con + kênh (AC8)", () => {

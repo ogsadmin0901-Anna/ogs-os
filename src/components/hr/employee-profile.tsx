@@ -269,7 +269,9 @@ export function EmployeeProfile({
                   {detail.assignments.map((a) => (
                     <tr key={a.id} className="border-b border-slate-50 last:border-0">
                       <td className="py-2 pr-3 font-medium text-slate-800">{a.channelName}</td>
-                      <td className="py-2 pr-3 text-slate-700">{a.industryName}</td>
+                      <td className={`py-2 pr-3 ${a.industryName === null ? "text-slate-500" : "text-slate-700"}`}>
+                        {a.industryName ?? th("allIndustries")}
+                      </td>
                       <td className="py-2">
                         <span className={`rounded px-1.5 py-0.5 text-[11px] ${a.role === "OWNER" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"}`}>
                           {tlAssignmentRole(a.role)}

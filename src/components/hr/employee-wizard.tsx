@@ -124,7 +124,8 @@ export function EmployeeWizard({
   initial: EmployeeFormValues | null;
   catalogs: CatalogOptions;
   people: EmployeePickOption[];
-  cellOwners: { channelId: string; industryId: string; employeeId: string; fullName: string }[];
+  /** industryId null = phụ trách chính cả kênh (OGS-140). */
+  cellOwners: { channelId: string; industryId: string | null; employeeId: string; fullName: string }[];
 }) {
   const tlAssignmentRole = useTranslations("common.assignmentRole");
   const tlHrMsg = useTranslations("common.hrMsg");
@@ -298,21 +299,19 @@ export function EmployeeWizard({
 
   // OGS-94: mỗi dòng = 1 kênh + nhiều ngành (chip) + vai trò; server tách thành từng cặp kênh × ngành khi lưu. Kênh / ngành đã
   // ngừng chỉ hiện khi hồ sơ đang giữ sẵn (kênh có trong hồ sơ / cặp kênh × ngành có trong hồ sơ).
+  // OGS-140: ngành không bắt buộc — dòng không ngành = cả kênh ("Tất cả ngành"); dòng mới chưa chọn kênh, chưa chọn thì bỏ qua khi lưu.
   const initialCells = useMemo(
     () => new Set(splitAssignmentRows(initial?.assignments ?? []).map((a) => cellKey(a.channelId, a.industryId))),
     [initial?.assignments],
   );
   const initialChannels = useMemo(() => new Set((initial?.assignments ?? []).map((a) => a.channelId)), [initial?.assignments]);
-  /** Đã bấm Lưu mà Bước 3 còn lỗi → hiện cả lỗi "Chọn ít nhất 1 ngành hàng" (dòng mới thêm chưa báo ngay). */
-  const [showAssignmentErrors, setShowAssignmentErrors] = useState(false);
 
   function addAssignment() {
-    const channel = catalogs.channel.find((c) => c.isActive);
-    if (!channel || !catalogs.industry.some((i) => i.isActive)) {
+    if (!catalogs.channel.some((c) => c.isActive)) {
       toast.error(t("chuaCoKenhNganhHang"));
       return;
     }
-    set("assignments", [...values.assignments, { channelId: channel.id, industryIds: [], role: "SUPPORT" }]);
+    set("assignments", [...values.assignments, { channelId: NONE, industryIds: [], role: "SUPPORT" }]);
   }
   function updateAssignment(index: number, patch: Partial<Values["assignments"][number]>) {
     set(
@@ -322,7 +321,6 @@ export function EmployeeWizard({
   }
 
   const industryById = useMemo(() => new Map(catalogs.industry.map((i) => [i.id, i])), [catalogs.industry]);
-  const noIndustryText = t("chonItNhat1Nganh");
   const assignmentIssues = useMemo(
     () =>
       assignmentRowIssues(
@@ -334,12 +332,13 @@ export function EmployeeWizard({
           industry: (id) => industryById.get(id)?.name ?? "?",
         },
         {
-          noIndustry: noIndustryText,
           duplicateCell: (channel, industry) => t("nganhDaCoODongKhac", { channel, industry }),
           ownerTaken: (channel, industry, owner) => t("nganhDaCoOwner", { channel, industry, owner }),
+          duplicateChannelWide: (channel) => th("channelWideDuplicate", { channel }),
+          channelOwnerTaken: (_channel, owner) => th("channelOwnerTaken", { owner }),
         },
       ),
-    [values.assignments, cellOwners, employeeId, catalogs.channel, industryById, noIndustryText, t],
+    [values.assignments, cellOwners, employeeId, catalogs.channel, industryById, t, th],
   );
   const hasAssignmentIssues = assignmentIssues.some((list) => list.length > 0);
 
@@ -351,7 +350,6 @@ export function EmployeeWizard({
       return;
     }
     if (hasAssignmentIssues) {
-      setShowAssignmentErrors(true);
       setFormError(th("assignmentRowErrors"));
       setStep(2);
       return;
@@ -382,11 +380,8 @@ export function EmployeeWizard({
         setErrors((e) => ({ ...e, workEmail: message }));
       } else setFormError(message);
       if (target >= 0) setStep(target);
-      // Lỗi phân công (vd ngành vừa có owner khác): tải lại chủ các ô để lỗi hiện dưới đúng dòng (state form giữ nguyên).
-      if (target === 2) {
-        setShowAssignmentErrors(true);
-        router.refresh();
-      }
+      // Lỗi phân công (vd ngành / cả kênh vừa có owner khác): tải lại chủ các ô để lỗi hiện dưới đúng dòng (state form giữ nguyên).
+      if (target === 2) router.refresh();
     } finally {
       setSaving(false);
     }
@@ -617,7 +612,7 @@ export function EmployeeWizard({
           <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-[13px] text-slate-500">{th("assignmentEmpty")}</p>
         )}
         {values.assignments.map((a, index) => {
-          const issues = assignmentIssues[index].filter((msg) => showAssignmentErrors || msg !== noIndustryText);
+          const issues = assignmentIssues[index];
           return (
             <div key={index} className={cn("rounded-lg border p-3", issues.length ? "border-red-200" : "border-slate-200")}>
               <div className="grid gap-2 sm:grid-cols-[180px_1fr_140px_auto] sm:items-start">
@@ -627,11 +622,17 @@ export function EmployeeWizard({
                     value={a.channelId}
                     onChange={(v) => updateAssignment(index, { channelId: v })}
                     options={channelOpts(initialChannels.has(a.channelId) ? a.channelId : NONE)}
+                    placeholder={th("pickChannel")}
                     aria-label={th("assignmentChannel")}
                   />
                 </Field>
                 <Field label={th("assignmentIndustries")}>
                   <div className="space-y-1.5">
+                    {a.industryIds.length === 0 && (
+                      <span className="inline-flex rounded-full border border-dashed border-slate-200 px-2.5 py-0.5 text-[12px] text-slate-500">
+                        {th("allIndustries")}
+                      </span>
+                    )}
                     {a.industryIds.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
                         {a.industryIds.map((id) => (

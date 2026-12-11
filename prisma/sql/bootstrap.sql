@@ -60,6 +60,13 @@ CREATE TRIGGER "work_item_sprint_track"
 -- Server đã kiểm (src/actions/hr-employees.ts); index này chặn nốt 2 lượt lưu cùng lúc. db push không tạo được index một phần.
 CREATE UNIQUE INDEX IF NOT EXISTS "hr_channel_assignment_owner_uq"
   ON "hr_channel_assignment" ("channelId", "industryId") WHERE "role" = 'OWNER';
+-- OGS-140: ngành không bắt buộc — "industryId" null = phụ trách CẢ KÊNH. Index trên bỏ qua NULL nên cần thêm:
+-- (a) mỗi kênh tối đa 1 OWNER cả kênh; (b) 1 người không có 2 dòng cả kênh trên cùng 1 kênh. Server đã kiểm (hr-model.ts);
+-- 2 index này chặn 2 lượt lưu cùng lúc. Tên index (a) có "channel_owner" để server đổi lỗi trùng ra câu dễ hiểu.
+CREATE UNIQUE INDEX IF NOT EXISTS "hr_channel_assignment_channel_owner_uq"
+  ON "hr_channel_assignment" ("channelId") WHERE "role" = 'OWNER' AND "industryId" IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "hr_channel_assignment_all_industries_uq"
+  ON "hr_channel_assignment" ("employeeId", "channelId") WHERE "industryId" IS NULL;
 
 -- ── Mã việc TASK-#### (OGS-35): 1 dãy toàn hệ thống, chỉ tăng ─────────────────
 -- Cột "task_code" (unique) do db push tạo. Mọi đường tạo việc (form, Tạo nhanh, CRM, dự án, API agent, nhập file) đều nhận mã qua

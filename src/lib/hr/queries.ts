@@ -138,7 +138,8 @@ export interface EmployeeRow {
   levelName: string | null;
   managerId: string | null;
   managerName: string | null;
-  assignments: { channelId: string; channelName: string; industryId: string; industryName: string; role: AssignmentRoleValue }[];
+  /** industryId / industryName null = phụ trách cả kênh ("Tất cả ngành", OGS-140). */
+  assignments: { channelId: string; channelName: string; industryId: string | null; industryName: string | null; role: AssignmentRoleValue }[];
   /** Loại HĐ (hợp đồng mới nhất) — chỉ hr.manage; người khác luôn null. */
   contractType: ContractTypeValue | null;
 }
@@ -204,7 +205,7 @@ export async function loadEmployeeRows(viewer: HrViewer): Promise<EmployeeRow[]>
           channelId: a.channelId,
           channelName: a.channel.name,
           industryId: a.industryId,
-          industryName: a.industry.name,
+          industryName: a.industry?.name ?? null,
           role: a.role,
         })),
       contractType: viewer.canManage ? (latestContract(contractsBy.get(r.id) ?? [])?.type ?? null) : null,
@@ -280,7 +281,8 @@ export interface EmployeeDetailBase {
   manager: PersonRef | null;
   secondaryManagers: PersonRef[];
   reports: PersonRef[];
-  assignments: { id: string; channelName: string; industryName: string; role: AssignmentRoleValue }[];
+  /** industryName null = phụ trách cả kênh ("Tất cả ngành", OGS-140). */
+  assignments: { id: string; channelName: string; industryName: string | null; role: AssignmentRoleValue }[];
 }
 
 export interface EmployeeDetail extends EmployeeDetailBase {
@@ -376,11 +378,12 @@ export async function loadEmployeeDetail(viewer: HrViewer, id: string): Promise<
     // Cấp dưới nghỉ việc: chỉ hr.manage thấy (như S1).
     reports: emp.reports.filter((r) => viewer.canManage || r.status !== "RESIGNED").map(personRef),
     assignments: [...emp.assignments]
-      .sort((a, b) => a.channel.sortOrder - b.channel.sortOrder || a.industry.sortOrder - b.industry.sortOrder)
+      // Cả kênh (không ngành) đứng đầu kênh đó.
+      .sort((a, b) => a.channel.sortOrder - b.channel.sortOrder || (a.industry?.sortOrder ?? -1) - (b.industry?.sortOrder ?? -1))
       .map((a) => ({
         id: a.id,
         channelName: a.channel.name,
-        industryName: a.industry.name,
+        industryName: a.industry?.name ?? null,
         role: a.role,
       })),
   };
@@ -485,8 +488,8 @@ export async function loadEmployeePickOptions(): Promise<EmployeePickOption[]> {
   return rows.map((r) => ({ id: r.id, fullName: r.fullName, code: r.code, status: r.status, avatarUrl: r.user?.avatarUrl ?? null }));
 }
 
-/** Chủ hiện tại của từng ô (kênh, ngành) — form báo ngay ô đã có owner. */
-export async function loadCellOwners(): Promise<{ channelId: string; industryId: string; employeeId: string; fullName: string }[]> {
+/** Chủ hiện tại của từng ô (kênh, ngành; industryId null = owner cả kênh) — form báo ngay ô đã có owner. */
+export async function loadCellOwners(): Promise<{ channelId: string; industryId: string | null; employeeId: string; fullName: string }[]> {
   const rows = await db.hrChannelAssignment.findMany({
     where: { role: "OWNER" },
     select: { channelId: true, industryId: true, employeeId: true, employee: { select: { fullName: true } } },

@@ -10,6 +10,7 @@ import { requireHrManage, requireHrViewer } from "@/lib/hr/access";
 import { createLoginAccount, hashAccountPassword, PASSWORD_MIN, USERNAME_MAX } from "@/lib/hr/account";
 import { deleteContractObject } from "@/lib/hr/contract-files";
 import {
+  ALL_INDUSTRIES_LABEL,
   assignmentRowIssues,
   assignmentText,
   cellKey,
@@ -137,10 +138,14 @@ export async function checkEmployeeDuplicate(input: {
 
 // ---------- Lưu hồ sơ ----------
 
+/** 2 người cùng lưu phụ trách chính cả kênh (OGS-140) — index hr_channel_assignment_channel_owner_uq chặn người sau. */
+const CHANNEL_OWNER_RACE = "Kênh này vừa có phụ trách chính cả kênh khác. Tải lại trang rồi thử lại";
+
 /** Lỗi unique của Postgres → câu nghiệp vụ (2 lượt lưu cùng lúc lọt qua bước kiểm). */
 function uniqueErrorMessage(err: unknown): string | null {
   if (!(err instanceof Prisma.PrismaClientKnownRequestError) || err.code !== "P2002") return null;
   const target = String((err.meta as { target?: unknown } | undefined)?.target ?? "");
+  if (target.includes("channel_owner")) return CHANNEL_OWNER_RACE;
   if (target.includes("owner")) return "Ô kênh × ngành hàng vừa có owner khác. Tải lại trang rồi thử lại";
   if (target.includes("code")) return HR_MSG.codeTaken;
   if (target.includes("workEmail")) return HR_MSG.emailTaken;
@@ -269,14 +274,15 @@ function mainSnapshot(
 }
 
 function assignmentSnapshot(
-  rows: { channelId: string; industryId: string; role: "OWNER" | "SUPPORT" }[],
+  rows: { channelId: string; industryId: string | null; role: "OWNER" | "SUPPORT" }[],
   maps: Awaited<ReturnType<typeof loadCatalogMaps>>,
 ): { values: Snapshot; labels: Record<string, string> } {
   const values: Snapshot = {};
   const labels: Record<string, string> = {};
   for (const a of rows) {
     const key = cellKey(a.channelId, a.industryId);
-    labels[key] = `Phân công ${maps.channel.get(a.channelId)?.name ?? "?"} × ${maps.industry.get(a.industryId)?.name ?? "?"}`;
+    const industry = a.industryId === null ? ALL_INDUSTRIES_LABEL : (maps.industry.get(a.industryId)?.name ?? "?");
+    labels[key] = `Phân công ${maps.channel.get(a.channelId)?.name ?? "?"} × ${industry}`;
     values[key] = assignmentText(a.role);
   }
   return { values, labels };
@@ -335,19 +341,20 @@ async function validateAndSave(tx: Tx, data: EmployeeSaveData, actorId: string, 
   }
 
   // Phân công kênh × ngành (OGS-94): form gửi theo dòng (1 kênh + nhiều ngành + vai trò) → tách thành từng cặp. Kiểm từng cặp,
-  // gom ĐỦ lỗi (dòng không có ngành, cặp lặp giữa các dòng, mọi ngành đã có owner khác) rồi chặn cả lần lưu. Scope không kiểm nữa.
+  // gom ĐỦ lỗi (cặp lặp giữa các dòng, mọi ngành đã có owner khác, kênh đã có owner cả kênh khác) rồi chặn lần lưu — form đã báo
+  // dưới đúng dòng trước khi gửi. OGS-140: dòng không ngành = cả kênh (industryId null), dòng chưa chọn kênh bị bỏ. Scope không kiểm.
   const cells = splitAssignmentRows(data.assignments);
   const currentCells = new Map((current?.assignments ?? []).map((a) => [cellKey(a.channelId, a.industryId), a]));
   for (const a of cells) {
     const channel = maps.channel.get(a.channelId);
-    const industry = maps.industry.get(a.industryId);
+    const industry = a.industryId === null ? null : maps.industry.get(a.industryId);
     if (!channel) throw new ActionError("Kênh không tồn tại");
-    if (!industry) throw new ActionError("Ngành hàng không tồn tại");
+    if (industry === undefined) throw new ActionError("Ngành hàng không tồn tại");
     const before = currentCells.get(cellKey(a.channelId, a.industryId));
     const isNew = !before || before.role !== a.role;
     if (isNew && data.status === "RESIGNED") throw new ActionError(HR_MSG.resignedAssignment);
     if (!before && !channel.isActive) throw new ActionError(`Kênh "${channel.name}": ${HR_MSG.inactiveItem}`);
-    if (!before && !industry.isActive) throw new ActionError(`Ngành hàng "${industry.name}": ${HR_MSG.inactiveItem}`);
+    if (!before && industry && !industry.isActive) throw new ActionError(`Ngành hàng "${industry.name}": ${HR_MSG.inactiveItem}`);
   }
   const ownerCells = cells.filter((a) => a.role === "OWNER");
   const owners = ownerCells.length

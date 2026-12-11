@@ -4900,8 +4900,10 @@ model HrChannelAssignment {
   employee   Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   channelId  String           @db.VarChar(30)
   channel    HrChannel        @relation(fields: [channelId], references: [id], onDelete: Restrict)
-  industryId String           @db.VarChar(30)
-  industry   HrIndustry       @relation(fields: [industryId], references: [id], onDelete: Restrict)
+  /// null = phụ trách cả kênh ("Tất cả ngành", OGS-140). Unique có điều kiện (mỗi kênh 1 OWNER cả kênh; 1 người không lặp dòng cả kênh)
+  /// ở prisma/sql/bootstrap.sql — db push không tạo được index một phần.
+  industryId String?          @db.VarChar(30)
+  industry   HrIndustry?      @relation(fields: [industryId], references: [id], onDelete: Restrict)
   role       HrAssignmentRole
   scopeId    String?          @db.VarChar(30)
   scope      HrScope?         @relation(fields: [scopeId], references: [id], onDelete: Restrict)

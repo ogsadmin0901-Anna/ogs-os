@@ -73,9 +73,12 @@ export const personalSchema = z.object({
 });
 export type PersonalInput = z.infer<typeof personalSchema>;
 
-/** 1 dòng phân công ở Bước 3 (OGS-94): 1 kênh + nhiều ngành + vai trò. Server tách thành từng cặp kênh × ngành khi lưu. */
+/**
+ * 1 dòng phân công ở Bước 3 (OGS-94): 1 kênh + nhiều ngành + vai trò. Server tách thành từng cặp kênh × ngành khi lưu.
+ * OGS-140: không ngành = cả kênh; kênh rỗng = dòng chưa chọn kênh (server bỏ qua).
+ */
 export const assignmentRowSchema = z.object({
-  channelId: requiredId,
+  channelId: z.union([z.literal(""), requiredId]),
   industryIds: z.array(requiredId).max(100, "Tối đa 100 ngành hàng mỗi dòng"),
   role: z.enum(ASSIGNMENT_ROLES),
 });
