@@ -11,13 +11,15 @@ interface MultiSelectFilterProps {
   selected: readonly string[];
   onChange: (next: string[]) => void;
   searchPlaceholder?: string;
+  /** Chân menu luôn có "Chọn tất cả" + "Bỏ chọn" (thay cho "Bỏ chọn" chỉ hiện khi đang chọn). */
+  selectAll?: boolean;
 }
 
 /**
  * Nút lọc kiểu Jira chọn NHIỀU giá trị (cùng dáng CustomSelect variant="filter"): "Nhãn" khi chưa lọc,
  * "Nhãn: A" / "Nhãn: A +2" + tô xanh khi đang lọc. Menu giữ mở để tick liền nhiều mục.
  */
-export function MultiSelectFilter({ label, options, selected, onChange, searchPlaceholder }: MultiSelectFilterProps) {
+export function MultiSelectFilter({ label, options, selected, onChange, searchPlaceholder, selectAll = false }: MultiSelectFilterProps) {
   const t = useTranslations("components.filters.multiSelectFilter");
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -55,7 +57,8 @@ export function MultiSelectFilter({ label, options, selected, onChange, searchPl
         </svg>
       </button>
       <MultiSelectMenu open={open} anchorRef={triggerRef} options={options} selected={selected}
-        onToggle={toggle} onClose={close} onClear={() => onChange([])} label={label} searchPlaceholder={searchPlaceholder} />
+        onToggle={toggle} onClose={close} onClear={() => onChange([])} label={label} searchPlaceholder={searchPlaceholder}
+        onSelectAll={selectAll ? () => onChange(options.map((o) => o.value)) : undefined} />
     </>
   );
 }

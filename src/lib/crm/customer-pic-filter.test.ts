@@ -30,12 +30,19 @@ test("customerPicPeople: xếp theo tên tiếng Việt", () => {
 });
 
 test("matchesCustomerPic: chưa chọn PIC → mọi khách khớp, kể cả khách chưa có PIC", () => {
-  assert.equal(matchesCustomerPic({ owner: null }, ""), true);
-  assert.equal(matchesCustomerPic({ owner: { id: "u-an" } }, ""), true);
+  assert.equal(matchesCustomerPic({ owner: null }, []), true);
+  assert.equal(matchesCustomerPic({ owner: { id: "u-an" } }, []), true);
 });
 
 test("matchesCustomerPic: chọn PIC → chỉ khách do người đó phụ trách", () => {
-  assert.equal(matchesCustomerPic({ owner: { id: "u-an" } }, "u-an"), true);
-  assert.equal(matchesCustomerPic({ owner: { id: "u-binh" } }, "u-an"), false);
-  assert.equal(matchesCustomerPic({ owner: null }, "u-an"), false);
+  assert.equal(matchesCustomerPic({ owner: { id: "u-an" } }, ["u-an"]), true);
+  assert.equal(matchesCustomerPic({ owner: { id: "u-binh" } }, ["u-an"]), false);
+  assert.equal(matchesCustomerPic({ owner: null }, ["u-an"]), false);
+});
+
+test("matchesCustomerPic (OGS-133): chọn nhiều PIC → khách của bất kỳ người nào đã chọn", () => {
+  assert.equal(matchesCustomerPic({ owner: { id: "u-an" } }, ["u-binh", "u-an"]), true);
+  assert.equal(matchesCustomerPic({ owner: { id: "u-binh" } }, ["u-binh", "u-an"]), true);
+  assert.equal(matchesCustomerPic({ owner: { id: "u-cuong" } }, ["u-binh", "u-an"]), false);
+  assert.equal(matchesCustomerPic({ owner: null }, ["u-binh", "u-an"]), false);
 });

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Columns3 } from "lucide-react";
 import type { CustomerListMetric } from "@/actions/crm-customer-metrics";
 import { CustomSelect } from "@/components/custom-select";
+import { MultiSelectFilter } from "@/components/filters/multi-select-filter";
 import { personOption } from "@/components/ui/person-option";
 import { matchesCustomerPic, type PicPerson } from "@/lib/crm/customer-pic-filter";
 import { MONEY_CELL, formatVnDate } from "@/components/sales/customer/customer-format";
@@ -14,13 +15,14 @@ import type { LeadOptions } from "@/actions/crm-leads";
 import { Popover } from "@/components/feedback/popover";
 import type { CustomerPageView } from "@/lib/crm/customer-profile";
 import {
-  ALL,
   CUSTOMER_SORTS,
   NONE,
   clearCustomerFilters,
   customerFilterCount,
   customerListCodec,
   hasCustomerFilter,
+  selectCustomerPreset,
+  syncFollowUpPreset,
   type CustomerListQuery,
   type CustomerSort,
 } from "@/lib/crm/customer-list-query";
@@ -52,10 +54,11 @@ import {
   CUSTOMER_PRESETS,
   DEAL_FILTER_OPTIONS,
   TOUCH_FILTER_OPTIONS,
+  followUpStatusIds,
   matchesCustomerPreset,
   matchesCustomerSearch,
   matchesDealFilter,
-  matchesRefFilter,
+  matchesRefFilters,
   matchesTouchFilter,
   presetSortsByOldestTouch,
   type DealFilter,
@@ -67,7 +70,8 @@ import { useAppLocale } from "@/components/i18n/use-format";
 
 // Danh sách khách hàng "khách là trung tâm": chỉ số từng khách (deal mở + doanh thu dự kiến, việc tới hạn, tương tác gần
 // nhất). OGS-57: view sẵn (Tất cả / Active / Pitching–Dealing contract cần follow up / Thiếu PIC), tìm theo tên, mã KH, Mã
-// cũ, công ty, email, SĐT; lọc PIC, Trạng thái hồ sơ, Ngành, Nguồn lead, Deal mở, Tương tác gần nhất.
+// cũ, công ty, email, SĐT; lọc PIC, Trạng thái hồ sơ, Ngành, Nguồn lead, Deal mở, Tương tác gần nhất. OGS-133: PIC / Trạng thái / Ngành /
+// Nguồn lead chọn nhiều (ô tick, khớp bất kỳ giá trị); tab "Cần liên hệ lại" = ô Trạng thái tick sẵn Pitching + Dealing contract.
 // View sẵn + bộ lọc + sắp xếp + kiểu xem giữ trên URL (?preset=…&f=…&sort=…&pic=…&src=…&st=…&ind=…&view=… —
 // src/lib/crm/customer-list-query.ts) bằng useUrlState (replaceState, không gọi lại server, Back / copy link giữ đúng danh sách — OGS-63).
 
@@ -227,6 +231,9 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
   const sourceIdsKey = idsKey(leadOptions?.sources);
   const statusIdsKey = idsKey(leadOptions?.profileStatuses);
   const industryIdsKey = idsKey(leadOptions?.industries);
+  // Trạng thái của tab "Cần liên hệ lại" (Pitching + Dealing contract theo danh mục space — OGS-133).
+  const followUpKey = followUpStatusIds(leadOptions?.profileStatuses ?? []).join(",");
+  const followUpIds = useMemo(() => (followUpKey ? followUpKey.split(",") : []), [followUpKey]);
   const codec = useMemo(
     () =>
       customerListCodec({
@@ -235,17 +242,19 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
         sourceIds: new Set(sourceIdsKey.split(",")),
         statusIds: new Set(statusIdsKey.split(",")),
         industryIds: new Set(industryIdsKey.split(",")),
+        followUpStatusIds: followUpIds,
       }),
-    [showSales, picIdsKey, sourceIdsKey, statusIdsKey, industryIdsKey],
+    [showSales, picIdsKey, sourceIdsKey, statusIdsKey, industryIdsKey, followUpIds],
   );
   const [query, setQuery] = useUrlState<CustomerListQuery>(codec);
   const { preset, sort, view, pic: picFilter, source: sourceFilter, status: statusFilter, industry: industryFilter, deal: dealFilter, touch: touchFilter } = query;
-  const setPreset = (next: CustomerListQuery["preset"]) => setQuery((q) => ({ ...q, preset: next }));
+  const setPreset = (next: CustomerListQuery["preset"]) => setQuery((q) => selectCustomerPreset(q, next, followUpIds));
   const setSort = (next: Sort) => setQuery((q) => ({ ...q, sort: next }));
-  const setPicFilter = (pic: string) => setQuery((q) => ({ ...q, pic }));
-  const setSourceFilter = (source: string) => setQuery((q) => ({ ...q, source }));
-  const setStatusFilter = (status: string) => setQuery((q) => ({ ...q, status }));
-  const setIndustryFilter = (industry: string) => setQuery((q) => ({ ...q, industry }));
+  const setPicFilter = (pic: string[]) => setQuery((q) => ({ ...q, pic }));
+  const setSourceFilter = (source: string[]) => setQuery((q) => ({ ...q, source }));
+  // Ô Trạng thái quyết định tab "Cần liên hệ lại" có sáng không (OGS-133).
+  const setStatusFilter = (status: string[]) => setQuery((q) => syncFollowUpPreset({ ...q, status }, followUpIds));
+  const setIndustryFilter = (industry: string[]) => setQuery((q) => ({ ...q, industry }));
   const setDealFilter = (deal: DealFilter) => setQuery((q) => ({ ...q, deal }));
   const setTouchFilter = (touch: TouchFilter) => setQuery((q) => ({ ...q, touch }));
   const clearFilters = () => setQuery(clearCustomerFilters);
@@ -321,9 +330,9 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
       if (!matchesCustomerPreset(c, preset, statusName)) return false;
       if (!matchesCustomerSearch(c, search)) return false;
       if (!matchesCustomerPic(c, picFilter)) return false;
-      if (!matchesRefFilter(c.leadSource?.id, sourceFilter)) return false;
-      if (!matchesRefFilter(c.profileStatusId, statusFilter)) return false;
-      if (!matchesRefFilter(c.industryId, industryFilter)) return false;
+      if (!matchesRefFilters(c.leadSource?.id, sourceFilter)) return false;
+      if (!matchesRefFilters(c.profileStatusId, statusFilter)) return false;
+      if (!matchesRefFilters(c.industryId, industryFilter)) return false;
       const m = metrics[c.id] ?? EMPTY;
       if (!matchesDealFilter(m.openDeals, dealFilter)) return false;
       if (!matchesTouchFilter(lastTouch(m), today, touchFilter)) return false;
@@ -439,27 +448,28 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
   const industryOptions = leadOptions?.industries ?? [];
   const th = "px-3 py-2.5 text-[12px] font-semibold text-slate-500";
 
-  // 6 ô lọc (OGS-113): máy tính nằm 1 hàng; điện thoại gom vào nút "Bộ lọc (n)" → ngăn lọc.
+  // 6 ô lọc (OGS-113): máy tính nằm 1 hàng; điện thoại gom vào nút "Bộ lọc (n)" → ngăn lọc. PIC / Trạng thái / Ngành / Nguồn lead chọn
+  // nhiều (OGS-133 — nút "Nhãn: A +2", menu có Chọn tất cả / Bỏ chọn); Deal mở / Tương tác gần nhất vẫn chọn 1.
   const filterPanelId = useId();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterCount = customerFilterCount(query);
   const filterControls = (
     <>
       {picPeople.length > 0 && (
-        <CustomSelect variant="filter" label="PIC" allValue={ALL} value={picFilter} onChange={setPicFilter} emptyText={tr("khongTimThayNguoi")}
-          options={[{ value: ALL, label: tr("tatCa") }, ...picPeople.map((p) => personOption(p))]} />
+        <MultiSelectFilter label="PIC" selectAll selected={picFilter} onChange={setPicFilter} searchPlaceholder={tr("timNguoi")}
+          options={picPeople.map((p) => personOption(p))} />
       )}
       {statusOptions.length > 0 && (
-        <CustomSelect variant="filter" label={tr("trangThai")} allValue={ALL} value={statusFilter} onChange={setStatusFilter}
-          options={[{ value: ALL, label: tr("tatCa") }, ...statusOptions.map((s) => ({ value: s.id, label: statusLabel(s.name), leading: <StatusDot color={s.color} /> })), { value: NONE, label: tr("chuaCo") }]} />
+        <MultiSelectFilter label={tr("trangThai")} selectAll selected={statusFilter} onChange={setStatusFilter}
+          options={[...statusOptions.map((s) => ({ value: s.id, label: statusLabel(s.name), leading: <StatusDot color={s.color} /> })), { value: NONE, label: tr("chuaCo") }]} />
       )}
       {industryOptions.length > 0 && (
-        <CustomSelect variant="filter" label={tr("nganh")} allValue={ALL} value={industryFilter} onChange={setIndustryFilter}
-          options={[{ value: ALL, label: tr("tatCa") }, ...industryOptions.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: tr("chuaCo") }]} />
+        <MultiSelectFilter label={tr("nganh")} selectAll selected={industryFilter} onChange={setIndustryFilter}
+          options={[...industryOptions.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: tr("chuaCo") }]} />
       )}
       {hasLeadFilters && (
-        <CustomSelect variant="filter" label={tr("nguonLead")} allValue={ALL} value={sourceFilter} onChange={setSourceFilter}
-          options={[{ value: ALL, label: tr("tatCa") }, ...leadOptions.sources.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: tr("chuaGan") }]} />
+        <MultiSelectFilter label={tr("nguonLead")} selectAll selected={sourceFilter} onChange={setSourceFilter}
+          options={[...leadOptions.sources.map((s) => ({ value: s.id, label: s.name })), { value: NONE, label: tr("chuaGan") }]} />
       )}
       {showSales && (
         <CustomSelect variant="filter" label={tr("dealDangMo")} allValue="" value={dealFilter} onChange={(v) => setDealFilter(v as DealFilter)}
@@ -509,7 +519,8 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
       </div>
       <div className="md:hidden">
         <FilterPanel id={filterPanelId} open={filtersOpen} count={filterCount} onClear={clearFilters} onClose={() => setFiltersOpen(false)}>
-          <div className="grid grid-cols-1 gap-2 [&>button]:h-11 [&>button]:w-full [&>button]:max-w-none [&>button]:justify-between [&>button]:text-[14px]">
+          {/* Nhãn ô lọc giãn hết chiều ngang → huy hiệu "+2" của ô chọn nhiều nằm sát mũi tên bên phải (OGS-133). */}
+          <div className="grid grid-cols-1 gap-2 [&>button]:h-11 [&>button]:w-full [&>button]:max-w-none [&>button]:justify-between [&>button]:text-[14px] [&>button>span:first-child]:flex-1 [&>button>span:first-child]:text-left">
             {filterControls}
           </div>
         </FilterPanel>

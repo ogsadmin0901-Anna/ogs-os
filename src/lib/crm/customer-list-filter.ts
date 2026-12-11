@@ -59,6 +59,14 @@ export function matchesCustomerPreset(c: FilterableCustomer, preset: CustomerPre
   return !!key && FOLLOW_UP_STATUSES.has(key);
 }
 
+/**
+ * Id trạng thái của tab "Cần liên hệ lại" (Pitching + Dealing contract) theo danh mục của space, đúng thứ tự danh mục (OGS-133: bấm
+ * tab = tick sẵn các trạng thái này ở ô Status). Space chưa có trạng thái nào khớp → [].
+ */
+export function followUpStatusIds(statuses: readonly { id: string; name: string }[]): string[] {
+  return statuses.filter((s) => FOLLOW_UP_STATUSES.has(catalogKey(s.name))).map((s) => s.id);
+}
+
 /** View follow up xếp theo tương tác gần nhất, cũ nhất lên trước (chưa tương tác lên đầu). */
 export const presetSortsByOldestTouch = (preset: CustomerPreset) => preset === "followup";
 
@@ -120,4 +128,11 @@ export function matchesRefFilter(id: string | null | undefined, filter: string):
   if (!filter) return true;
   if (filter === NONE_FILTER) return !id;
   return id === filter;
+}
+
+/**
+ * Ô lọc danh mục chọn nhiều (OGS-133): [] = tất cả; khách khớp BẤT KỲ giá trị đã chọn (OR) — NONE khớp khách chưa có.
+ */
+export function matchesRefFilters(id: string | null | undefined, filters: readonly string[]): boolean {
+  return filters.length === 0 || filters.some((f) => matchesRefFilter(id, f));
 }

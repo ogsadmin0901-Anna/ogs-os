@@ -26,7 +26,10 @@ export function customerPicPeople(
     .sort((a, b) => a.name.localeCompare(b.name, "vi") || a.id.localeCompare(b.id));
 }
 
-/** Khách có khớp ô lọc PIC không — `picId` rỗng = chưa lọc (mọi khách đều khớp, kể cả khách chưa có PIC). */
-export function matchesCustomerPic(customer: { owner: { id: string } | null }, picId: string): boolean {
-  return !picId || customer.owner?.id === picId;
+/**
+ * Khách có khớp ô lọc PIC không — `picIds` rỗng = chưa lọc (mọi khách đều khớp, kể cả khách chưa có PIC); chọn nhiều người →
+ * khách do BẤT KỲ người nào trong đó phụ trách (OGS-133).
+ */
+export function matchesCustomerPic(customer: { owner: { id: string } | null }, picIds: readonly string[]): boolean {
+  return picIds.length === 0 || (!!customer.owner && picIds.includes(customer.owner.id));
 }

@@ -3,11 +3,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   NONE_FILTER,
+  followUpStatusIds,
   listFlagsParam,
   matchesCustomerPreset,
   matchesCustomerSearch,
   matchesDealFilter,
   matchesRefFilter,
+  matchesRefFilters,
   matchesTouchFilter,
   parseCustomerPreset,
   parseListFlags,
@@ -73,4 +75,38 @@ test("bộ lọc trên URL giữ được link cũ; lọc danh mục: tất cả
   assert.equal(matchesRefFilter(null, NONE_FILTER), true);
   assert.equal(matchesRefFilter("x", NONE_FILTER), false);
   assert.equal(matchesRefFilter("x", "x"), true);
+});
+
+test("OGS-133: ô danh mục chọn nhiều — trong 1 ô khớp BẤT KỲ giá trị (OR), [] = tất cả, NONE = chưa có", () => {
+  assert.equal(matchesRefFilters("x", []), true);
+  assert.equal(matchesRefFilters(null, []), true);
+  assert.equal(matchesRefFilters("x", ["y", "x"]), true);
+  assert.equal(matchesRefFilters("z", ["y", "x"]), false);
+  assert.equal(matchesRefFilters(null, ["y", "x"]), false);
+  assert.equal(matchesRefFilters(null, ["y", NONE_FILTER]), true);
+  assert.equal(matchesRefFilters("y", ["y", NONE_FILTER]), true);
+  assert.equal(matchesRefFilters("x", ["y", NONE_FILTER]), false);
+});
+
+test("OGS-133 AC1: Status = Pitching + Dealing contract ra đủ khách của cả 2 trạng thái; giữa các ô là AND", () => {
+  const list = [
+    { name: "A", status: "s-pit", industry: "i1" },
+    { name: "B", status: "s-deal", industry: "i2" },
+    { name: "C", status: "s-act", industry: "i1" },
+    { name: "D", status: "s-pit", industry: "i2" },
+    { name: "E", status: null, industry: "i1" },
+  ];
+  const pick = (st: string[], ind: string[]) =>
+    list.filter((x) => matchesRefFilters(x.status, st) && matchesRefFilters(x.industry, ind)).map((x) => x.name);
+  assert.deepEqual(pick(["s-pit", "s-deal"], []), ["A", "B", "D"]);
+  assert.deepEqual(pick(["s-pit", "s-deal"], ["i2"]), ["B", "D"]);
+  assert.deepEqual(pick(["s-act", NONE_FILTER], []), ["C", "E"]);
+  // Khớp tab Cần liên hệ lại (lọc theo tên trạng thái).
+  const byTab = list.filter((x) => matchesCustomerPreset({ name: x.name, profileStatusId: x.status }, "followup", statusName)).map((x) => x.name);
+  assert.deepEqual(pick(followUpStatusIds([...statuses].map(([id, name]) => ({ id, name }))), []), byTab);
+});
+
+test("followUpStatusIds: id Pitching + Dealing contract theo danh mục (không phân biệt hoa thường), space thiếu → []", () => {
+  assert.deepEqual(followUpStatusIds([{ id: "a", name: "Active" }, { id: "p", name: " pitching " }, { id: "d", name: "Dealing Contract" }]), ["p", "d"]);
+  assert.deepEqual(followUpStatusIds([{ id: "a", name: "Active" }]), []);
 });
