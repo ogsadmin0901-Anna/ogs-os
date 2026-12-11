@@ -10,6 +10,10 @@ import {
 import { chatEventToWire, primeChannelAccess } from "@/lib/chat-realtime-server";
 import { createSseResponse, watchActiveUser, type SseSink } from "@/lib/sse-stream";
 import { NOTIFICATION_MESSAGE_MAX, type RealtimeEvent } from "@/lib/realtime-events";
+import type { SpaceType } from "@prisma/client";
+import { blockedProjectChannelIds } from "@/lib/chat-access";
+import { blockedSpaceIds } from "@/lib/notification-visibility";
+import { isLinkInSpaces, notificationOutsideSpacesWhere } from "@/lib/rbac/project-gate-model";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -45,13 +49,34 @@ export async function GET(request: Request) {
   ]);
   clearTimeout(waitTimer);
 
-  return createSseResponse(request.signal, (sink) => openRealtimeStream(sink, userId));
+  return createSseResponse(request.signal, (sink) => openRealtimeStream(sink, userId, session.user.blockedSpaceTypes));
 }
 
 const isHydratedEvent = (event: ChatEvent) => event.type === "new_message" || event.type === "edit_message";
 
-async function openRealtimeStream(sink: SseSink, userId: string): Promise<() => void> {
+async function openRealtimeStream(sink: SseSink, userId: string, blocked: readonly SpaceType[]): Promise<() => void> {
   const send = (event: RealtimeEvent) => sink.send(event);
+  // OGS-146: thiếu quyền "Xem Dự án & Công việc" → bỏ tin của kênh dự án thuộc space bị chặn và thông báo trỏ vào space đó. Danh sách
+  // nạp lại khi có kênh / space đổi (channel_changed) — không chặn gì (blocked = []) thì không truy vấn.
+  let hiddenChannels: Promise<Set<string>> | null = null;
+  let hiddenSpaces: Promise<string[]> | null = null;
+  // Lỗi DB → không giữ lời hứa hỏng (lần sau nạp lại).
+  const hiddenChannelSet = () =>
+    (hiddenChannels ??= blockedProjectChannelIds(blocked)
+      .then((ids) => new Set(ids))
+      .catch((err: unknown) => {
+        hiddenChannels = null;
+        throw err;
+      }));
+  const hiddenSpaceIds = () =>
+    (hiddenSpaces ??= blockedSpaceIds(blocked).catch((err: unknown) => {
+      hiddenSpaces = null;
+      throw err;
+    }));
+  const refreshHidden = () => {
+    hiddenChannels = null;
+    hiddenSpaces = null;
+  };
   // Lets the client detect a stream that authenticated as someone else (account switch).
   send({ type: "session", userId });
 
@@ -61,6 +86,10 @@ async function openRealtimeStream(sink: SseSink, userId: string): Promise<() => 
     queue = queue
       .then(async () => {
         if (sink.closed) return;
+        if (blocked.length > 0) {
+          if (event.type === "channel_changed") refreshHidden();
+          if ((await hiddenChannelSet()).has(event.channelId)) return;
+        }
         const wire = await chatEventToWire(userId, event);
         if (wire) send(wire);
       })
@@ -74,7 +103,8 @@ async function openRealtimeStream(sink: SseSink, userId: string): Promise<() => 
   let countTimer: ReturnType<typeof setTimeout> | null = null;
   const sendCount = async () => {
     try {
-      const count = await db.notification.count({ where: { userId, read: false } });
+      const visible = notificationOutsideSpacesWhere(await hiddenSpaceIds());
+      const count = await db.notification.count({ where: { userId, read: false, AND: [visible] } });
       send({ type: "notification_count", count });
     } catch (err) {
       console.error("[chat-sse] notification count failed:", err);
@@ -100,6 +130,8 @@ async function openRealtimeStream(sink: SseSink, userId: string): Promise<() => 
         send({ type: "notification_new", notificationId });
         return;
       }
+      // OGS-146: thông báo trỏ vào space bị chặn → không bật popup (chuông cũng đã ẩn).
+      if (isLinkInSpaces(row.link, await hiddenSpaceIds())) return;
       send({
         type: "notification_new",
         notificationId,

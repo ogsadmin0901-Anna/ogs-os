@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { HrNav } from "@/components/hr/hr-ui";
 import { RolesManager } from "@/components/roles/roles-manager";
-import { requireHrViewer } from "@/lib/hr/access";
+import { requireHrDirectoryPage } from "@/lib/hr/access";
 import { loadRolesPageData } from "@/lib/rbac/roles-page-data";
 import { getTranslations } from "next-intl/server";
 
@@ -9,7 +9,7 @@ import { getTranslations } from "next-intl/server";
 // (Admin, CEO). HR chỉ có roles.view → ma trận chỉ xem, không nút sửa, không thấy danh sách người dùng (không users.view).
 export default async function HrRolesPage() {
   const t = await getTranslations("app.dashboard.hr.roles.page");
-  const { session, viewer } = await requireHrViewer();
+  const { session, viewer } = await requireHrDirectoryPage();
   const data = await loadRolesPageData(session);
   if (!data) redirect("/hr/employees");
   return (

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { getLocale } from "next-intl/server";
-import { unstable_rethrow } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { OsTabs } from "@/components/os/os-ui";
 import { ScreenErrorRefresh, ScreenForbidden } from "@/components/screen-state";
 import { DataHubLocaleProvider } from "@/components/data-hub/data-hub-locale";
@@ -14,10 +14,12 @@ import { computedFieldsFor, loadKpiDetail, loadKpiList } from "@/lib/data-hub/kp
 import { dt, parseDataHubLocale } from "@/lib/data-hub/data-hub-i18n";
 import { DATA_HUB_TABS, parseDataHubTab } from "@/lib/data-hub/data-hub-types";
 import type { AuthSession } from "@/lib/require-auth";
+import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
+import { DATA_HUB_DENIED, deniedRedirectHref } from "@/lib/rbac/project-gate-model";
 
 // 07 · Data Hub (OGS-83 · DATA-03/04): 2 tab trên URL — ?tab=agents (Agent Control, &bot=<id> mở 1 bot) · ?tab=kpi (Từ điển KPI &
 // Công thức, &kpi=<id> mở 1 KPI). Xem: mọi người dùng đăng nhập (như trước); sửa theo quyền datahub.* (CEO / Admin) — action kiểm lại.
-// Công thức nội bộ không gửi xuống khi thiếu datahub.formula.view. Ngôn ngữ: lựa chọn chung VI | EN của người dùng (OGS-73).
+// Công thức nội bộ không gửi xuống khi thiếu datahub.formula.view. OGS-146: xem cần quyền "datahub.view". Ngôn ngữ: lựa chọn chung VI | EN của người dùng (OGS-73).
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -31,6 +33,8 @@ export default async function DataHubPage({ searchParams }: { searchParams: Sear
     access = await requireDataHubView();
   } catch (err) {
     unstable_rethrow(err);
+    // OGS-146: thiếu quyền Xem Data Hub (gõ thẳng URL) → về Trang chủ kèm thông báo "Không có quyền".
+    if (err instanceof ActionError && err.message === DATA_HUB_DENIED) redirect(deniedRedirectHref(MY_WORK_HREF, "data-hub"));
     if (err instanceof ActionError) return <ScreenForbidden title={dt("page.title", undefined, locale)} message={actionErrorMessage(err, err.message)} />;
     throw err;
   }

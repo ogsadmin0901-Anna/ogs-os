@@ -10,7 +10,7 @@ import { quickCreateExtraShape } from "@/lib/quick-create-extra";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
-import { assertSpaceAccess, canAccessSpace, readableWorkItemWhere } from "@/lib/authz";
+import { allowedSpaceWhere, assertSpaceAccess, canAccessSpace, readableWorkItemWhere } from "@/lib/authz";
 import { buildSpaceMembership, decideSpaceAccess, fallbackRoleKey } from "@/lib/space-decision";
 import { MEMBER_ROLE_KEY, OWNER_ROLE_KEY } from "@/lib/space-permissions";
 import { isSystemAdmin } from "@/lib/permissions";
@@ -81,7 +81,8 @@ export async function listQuickCreateSpaces(): Promise<QuickCreateSpace[]> {
   const userId = session.user.id;
   const isAdmin = isSystemAdmin(session);
   const spaces = await db.space.findMany({
-    where: isAdmin ? {} : { members: { some: { userId } } },
+    // OGS-146: bỏ space loại Dự án khi thiếu quyền "Xem Dự án & Công việc".
+    where: isAdmin ? {} : { members: { some: { userId } }, ...allowedSpaceWhere(session) },
     select: {
       id: true,
       name: true,

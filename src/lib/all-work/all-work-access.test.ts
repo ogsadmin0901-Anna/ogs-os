@@ -37,7 +37,7 @@ test("CEO (không Admin) và Admin hệ thống có quyền; nhân viên thườ
 
 test("menu: mục Tất cả việc chỉ hiện khi có quyền; URL /all-work sáng đúng mục", () => {
   const keys = (allWorkView: boolean | undefined) =>
-    visibleAppNav({ ceoView: true, financeView: true, commerceView: true, companyHubView: true, allWorkView }).map((i) => i.key);
+    visibleAppNav({ ceoView: true, financeView: true, commerceView: true, companyHubView: true, allWorkView, projectsView: true, dataHubView: true, hrView: true }).map((i) => i.key);
   assert.ok(keys(true).includes("all-work"));
   assert.ok(!keys(false).includes("all-work"));
   assert.ok(!keys(undefined).includes("all-work"));

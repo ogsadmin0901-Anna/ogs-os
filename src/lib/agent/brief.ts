@@ -1,7 +1,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { readableWorkItemWhere, type AuthzSession } from "@/lib/authz";
+import { allowedSpaceWhere, readableWorkItemWhere, type AuthzSession } from "@/lib/authz";
 import { AgentApiError } from "@/lib/agent/api";
 import { taskUrl } from "@/lib/agent/message-format";
 import { AI_LABEL_PREFIX, AI_STATE_META, currentAiState } from "@/lib/agent/pipeline";
@@ -92,7 +92,8 @@ async function loadScope(session: AuthzSession, spaceKey: string | undefined, sc
   const members: Prisma.SpaceWhereInput[] = [{ members: { some: { userId: session.user.id } } }];
   if (scopeUserId) members.push({ members: { some: { userId: scopeUserId } } });
   const spaces = await db.space.findMany({
-    where: { AND: [{ type: "SCRUM" }, ...members, ...(key ? [{ key }] : [])] },
+    // OGS-146: người gọi thiếu quyền "Xem Dự án & Công việc" → không có space Scrum nào (allowedSpaceWhere bỏ loại bị chặn).
+    where: { AND: [{ type: "SCRUM" }, allowedSpaceWhere(session), ...members, ...(key ? [{ key }] : [])] },
     orderBy: { key: "asc" },
     select: { id: true, key: true, name: true },
   });

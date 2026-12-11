@@ -3794,6 +3794,14 @@
           "help": "Open this shortcut list"
         }
       },
+      "accessDenied": {
+        "title": "No access",
+        "area": {
+          "projects": "You don't have access to Projects & Tasks. You've been taken back to Home.",
+          "data-hub": "You don't have access to Data Hub. You've been taken back to Home.",
+          "hr": "You don't have access to People & Permissions. You've been taken back to Home."
+        }
+      },
       "mobileTabBar": {
         "dieuHuongChinh": "Main navigation",
         "chuaDoc": ", {count} unread",
@@ -3802,6 +3810,7 @@
           "my-work": "My work",
           "crm": "Customers",
           "projects": "Projects",
+          "calendar": "Calendar",
           "notifications": "Notifications"
         }
       },
@@ -9642,6 +9651,8 @@
         "notifications_send": "Send system notifications",
         "chat_manage": "Manage Chat: delete others' channels / messages, add / remove members in any channel",
         "spaces_create": "Create new spaces (Scrum / CRM)",
+        "projects_view": "View Projects & Tasks: see the Projects & Tasks menu, open Project (Scrum) spaces you are a member of",
+        "hr_view": "View People & Permissions: see the People & Permissions menu, the employee list, org chart and other people's profiles",
         "hr_manage": "Manage HR: add / edit employee profiles, view personal info & contracts, offboarding, Excel export, catalogs",
         "hr_salary": "View / edit salary, allowances, tax & insurance, Excel export with salary (Admins don't get it automatically — assign a role)",
         "ceo_view": "View CEO overview (menu visible, open page, shared list, CSV export)",
@@ -9649,6 +9660,7 @@
         "finance_manage": "Manage Finance: create / edit / delete contracts, invoices, collection milestones, expenses, bank transactions, suppliers; close / reopen periods (includes View)",
         "commerce_view": "View Commerce Operations: see item 04, open Commerce, view operation profiles, ad campaigns, metrics, change log",
         "commerce_manage": "Manage Commerce Operations: create / edit / archive operation profiles and ad campaigns, enter metrics manually / via CSV, change status (includes View)",
+        "datahub_view": "View Data Hub: see the Data Hub menu, open the Data Hub page",
         "datahub_agent_manage": "Edit Agent Control: bot operation profile, Stop / Restart, toggle Read-only",
         "datahub_kpi_manage": "KPI dictionary: create / edit KPIs, create versions, lock period figures, add / remove usages",
         "datahub_formula_view": "View internal formulas (KPI formulas, calculated field formulas)",
@@ -9667,6 +9679,7 @@
         "notifications": "Notifications",
         "chat": "Chat",
         "spaces": "Spaces",
+        "projects": "Projects & Tasks",
         "hr": "HR",
         "ceo": "CEO overview",
         "finance": "Finance",
@@ -11000,6 +11013,9 @@
     "spaceCuaDuAnKhongEpic": "The project's space has no Epic type — a new task group can't be created",
     "duAnDaDuSoNhom": "The project already has the maximum number of task groups — choose an existing group",
     "banKhongCoQuyenXemTatCaViec": "You can't view all work",
+    "banKhongCoQuyenXemDuAn": "You don't have access to Projects & Tasks",
+    "banKhongCoQuyenXemDataHub": "You don't have access to Data Hub",
+    "banKhongCoQuyenXemNhanSu": "You don't have access to People & Permissions",
     "nhapTenFreelancer": "Enter the freelancer's name",
     "emailChuaDungDinh": "Email format is not valid",
     "soDienThoaiChiGom": "Phone number may only contain digits, spaces, + - . ( )",

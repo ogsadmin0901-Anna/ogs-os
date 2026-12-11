@@ -43,12 +43,14 @@ const TEMPLATES = [
   },
 ];
 
-export function NewSpaceForm() {
+/** `allowedTypes`: loại space người xem tạo được (OGS-146: thiếu quyền Xem Dự án & Công việc → không có Scrum). */
+export function NewSpaceForm({ allowedTypes }: { allowedTypes: readonly string[] }) {
   const router = useRouter();
-  // Chỉ 1 mẫu (Scrum) → vào thẳng form, bỏ bước chọn mẫu.
-  const hasChoice = TEMPLATES.length > 1;
+  const templates = TEMPLATES.filter((t) => allowedTypes.includes(t.type));
+  // Chỉ 1 mẫu → vào thẳng form, bỏ bước chọn mẫu.
+  const hasChoice = templates.length > 1;
   const [step, setStep] = useState<"template" | "form">(hasChoice ? "template" : "form");
-  const [selectedType, setSelectedType] = useState("SCRUM");
+  const [selectedType, setSelectedType] = useState(templates[0]?.type ?? "CRM");
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
   const [description, setDescription] = useState("");
@@ -78,7 +80,7 @@ export function NewSpaceForm() {
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
-          {TEMPLATES.map((t) => {
+          {templates.map((t) => {
             const isSelected = selectedType === t.type;
             return (
             <button
@@ -105,7 +107,7 @@ export function NewSpaceForm() {
     );
   }
 
-  const template = TEMPLATES.find((t) => t.type === selectedType)!;
+  const template = templates.find((t) => t.type === selectedType) ?? TEMPLATES.find((t) => t.type === selectedType)!;
 
   return (
     <div className="mx-auto max-w-lg space-y-6 animate-fade-in">

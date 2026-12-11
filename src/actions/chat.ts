@@ -12,7 +12,7 @@ import { ActionError } from "@/lib/action-error";
 import { assertId } from "@/lib/ids";
 import { parseInput } from "@/lib/validations/goal";
 import { UNREAD_AS_OF_KEY } from "@/lib/realtime-events";
-import { isChannelMember, loadChannel, readsViaProject, requireChannelAccess } from "@/lib/chat-access";
+import { blockedProjectChannelIds, isChannelMember, loadChannel, readsViaProject, requireChannelAccess } from "@/lib/chat-access";
 import {
   PURPOSE_MAX,
   RETENTION_NOTE_MAX,
@@ -128,7 +128,13 @@ export async function getChannels() {
     where: {
       OR: [...visible.OR, ...viaProject],
       // Tin nhắn riêng với tài khoản đã khoá: ẩn khỏi danh sách (web + app) — getUnreadCounts cũng bỏ qua. Tin cũ vẫn còn.
-      NOT: { type: "DM", members: { some: { userId: { not: session.user.id }, user: { locked: true } } } },
+      // OGS-146: kênh của dự án thuộc space loại Dự án mà người xem thiếu quyền "Xem Dự án & Công việc" → ẩn (requireChannelAccess cũng chặn).
+      NOT: [
+        { type: "DM", members: { some: { userId: { not: session.user.id }, user: { locked: true } } } },
+        ...(session.user.blockedSpaceTypes.length
+          ? [{ project: { is: { space: { type: { in: [...session.user.blockedSpaceTypes] } } } } }]
+          : []),
+      ],
     },
     select: {
       id: true,
@@ -688,9 +694,11 @@ export async function getUnreadCounts(): Promise<Record<string, number>> {
           WHERE c.id = cm."channelId" AND c.type = 'DM' AND u.locked)
      GROUP BY m."channelId"`;
 
+  // OGS-146: kênh dự án của space loại người xem bị chặn đã ẩn khỏi danh sách → không đếm chưa đọc.
+  const hidden = new Set(await blockedProjectChannelIds(session.user.blockedSpaceTypes));
   const counts: Record<string, number> = { [UNREAD_AS_OF_KEY]: asOf };
   for (const r of rows) {
-    if (r.count > 0) counts[r.channelId] = r.count;
+    if (r.count > 0 && !hidden.has(r.channelId)) counts[r.channelId] = r.count;
   }
   return counts;
 }

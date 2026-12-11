@@ -9,6 +9,7 @@ import { can } from "@/lib/rbac/can";
 import { ActionError } from "@/lib/action-error";
 import { assertId } from "@/lib/ids";
 import { parseInput } from "@/lib/validations/goal";
+import { visibleNotificationWhere } from "@/lib/notification-visibility";
 
 // Tạo thông báo từ server (sau khi action đã tự kiểm quyền): createNotification ở @/lib/notify (server-only).
 
@@ -22,8 +23,9 @@ const SAME_BATCH_MS = 2000;
 export async function getNotifications() {
   const session = await requireAuth();
 
+  // OGS-146: ẩn thông báo trỏ vào space loại Dự án khi thiếu quyền "Xem Dự án & Công việc".
   return db.notification.findMany({
-    where: { userId: session.user.id },
+    where: { userId: session.user.id, AND: [await visibleNotificationWhere(session.user.blockedSpaceTypes)] },
     orderBy: { createdAt: "desc" },
     take: 50,
   });

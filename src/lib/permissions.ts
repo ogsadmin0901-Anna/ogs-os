@@ -1,5 +1,5 @@
 import "server-only";
-import type { Prisma, SpaceMemberRole } from "@prisma/client";
+import type { Prisma, SpaceMemberRole, SpaceType } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { isId } from "@/lib/ids";
@@ -63,7 +63,16 @@ export interface VerifiedSessionBrand {
  * và JWT không bị thu hồi khi user bị khoá.
  */
 export interface AuthzSession extends VerifiedSessionBrand {
-  user: { id: string; role?: string | null };
+  user: {
+    id: string;
+    role?: string | null;
+    /**
+     * OGS-146: loại space người gọi KHÔNG được vào (thiếu quyền "Xem Dự án & Công việc" → SCRUM / DISCOVERY; [] = không chặn).
+     * requireAuth tính lúc xác thực (src/lib/rbac/project-gate-model.ts); các hàm của @/lib/authz coi space bị chặn như space mình
+     * không phải thành viên.
+     */
+    blockedSpaceTypes: readonly SpaceType[];
+  };
 }
 
 /** Global ADMIN của kiểm tra space = enum User.role "ADMIN" (role RBAC isAdmin không tính, như mọi helper space trước đây). */

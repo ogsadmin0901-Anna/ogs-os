@@ -15,7 +15,18 @@ import { ensureCustomerCatalogs } from "@/lib/crm/customer-catalogs-db";
 import { ActionError } from "@/lib/action-error";
 import { parseInput } from "@/lib/validations/goal";
 import { isCreatableSpaceType } from "@/lib/space-types";
-import { assertId, assertSpaceAccess, canAccessSpace, getSpaceMembership, isId, isSystemAdmin, type AuthzSession } from "@/lib/authz";
+import {
+  allowedSpaceWhere,
+  assertId,
+  assertSpaceAccess,
+  canAccessSpace,
+  getSpaceMembership,
+  isId,
+  isSpaceTypeBlockedFor,
+  isSystemAdmin,
+  type AuthzSession,
+} from "@/lib/authz";
+import { PROJECTS_DENIED } from "@/lib/rbac/project-gate-model";
 import { IN_DELIVERY } from "@/lib/intake";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
 import { MEMBER_ROLE_KEY, OWNER_ROLE_KEY } from "@/lib/space-permissions";
@@ -89,7 +100,8 @@ export async function getSpaces() {
   const isAdmin = session.user.role === "ADMIN";
 
   const spaces = await db.space.findMany({
-    where: isAdmin ? {} : { members: { some: { userId: session.user.id } } },
+    // OGS-146: bỏ space loại Dự án khi thiếu quyền "Xem Dự án & Công việc" (menu, chip chọn space, danh sách Spaces).
+    where: isAdmin ? {} : { members: { some: { userId: session.user.id } }, ...allowedSpaceWhere(session) },
     include: {
       members: { include: { user: { select: { id: true, name: true, username: true } } } },
       // Số work item = việc đã quyết định làm (đề xuất ở Discovery / Không làm, việc PO đề xuất chưa duyệt không tính).
@@ -135,6 +147,8 @@ export async function createSpace(data: { name: string; key: string; description
   const type = input.type ?? "SCRUM";
   // DISCOVERY đã ngừng (docs/discovery-removal.md) — chỉ tạo được loại trong CREATABLE_SPACE_TYPES.
   if (!isCreatableSpaceType(type)) throw new ActionError("Loại space không hợp lệ");
+  // OGS-146: thiếu quyền "Xem Dự án & Công việc" → không tạo space loại Dự án (tạo xong cũng không vào được).
+  if (isSpaceTypeBlockedFor(session, type)) throw new ActionError(PROJECTS_DENIED);
 
   const space = await db.space
     .create({

@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getActiveRouteSession } from "@/lib/require-auth";
+import { visibleNotificationWhere } from "@/lib/notification-visibility";
 import { ensureChatPubSub, subscribeNotifications, subscribeResync } from "@/lib/chat-pubsub";
 import { createSseResponse, watchActiveUser } from "@/lib/sse-stream";
 
@@ -19,6 +20,7 @@ export async function GET(request: Request) {
   const session = await getActiveRouteSession();
   if (!session) return new Response("Unauthorized", { status: 401 });
   const userId = session.user.id;
+  const blocked = session.user.blockedSpaceTypes;
 
   let waitTimer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
@@ -33,7 +35,9 @@ export async function GET(request: Request) {
     let pending: ReturnType<typeof setTimeout> | null = null;
     const sendCount = async () => {
       try {
-        const count = await db.notification.count({ where: { userId, read: false } });
+        // OGS-146: không đếm thông báo trỏ vào space loại Dự án khi thiếu quyền "Xem Dự án & Công việc".
+        const visible = await visibleNotificationWhere(blocked);
+        const count = await db.notification.count({ where: { userId, read: false, AND: [visible] } });
         sink.send({ count });
       } catch (err) {
         console.error("[notif-sse] count failed:", err);

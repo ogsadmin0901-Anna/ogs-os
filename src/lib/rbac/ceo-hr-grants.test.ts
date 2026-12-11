@@ -15,6 +15,8 @@ const read = (rel: string) => readFileSync(join(root, rel), "utf8");
 const SQL_FILE = "prisma/sql/2026-12-10-ogs87-ceo-hr-perms.sql";
 const VIEW_KEYS = PERMISSIONS.map((p) => p.key).filter((k) => k.endsWith(".view"));
 const STAFF_ROLES = ["qa", "dev", "sale", "operation"] as const;
+/** *.view thêm sau OGS-87 — CEO được cấp ở DB bằng prisma/sql/2026-12-11-ogs146-projects-datahub-view.sql (OGS-146). */
+const LATER_VIEW_KEYS = ["projects.view", "datahub.view", "hr.view"] as const;
 
 const userWith = (roleKey: string): UserGrants => ({ isAdmin: false, isSystem: false, keys: new Set(DEFAULT_ROLE_GRANTS[roleKey]) });
 const can = (roleKey: string, perm: PermissionKey) => hasPermission(userWith(roleKey), perm);
@@ -25,6 +27,9 @@ const navKeys = (roleKey: string) =>
     financeView: can(roleKey, "finance.view") || can(roleKey, "finance.manage"),
     commerceView: can(roleKey, "commerce.view") || can(roleKey, "commerce.manage"),
     companyHubView: can(roleKey, "companyHub.view") || can(roleKey, "companyHub.manage"),
+    projectsView: can(roleKey, "projects.view"),
+    dataHubView: can(roleKey, "datahub.view"),
+    hrView: can(roleKey, "hr.view") || can(roleKey, "hr.manage"),
   }).map((i) => i.key);
 
 test("CEO (không phải Admin): có MỌI quyền *.view trong catalog + roles.manage + lương; thấy 03 và 05", () => {
@@ -90,7 +95,9 @@ test("file SQL OGS-87: chỉ chèn (ON CONFLICT DO NOTHING), không xoá / sửa
   const pairs = [...code.matchAll(/\('(ceo|hr)', '([\w.]+)'\)/g)].map((m) => [m[1], m[2]] as const);
   const of = (role: string) => pairs.filter(([r]) => r === role).map(([, k]) => k).sort();
   // CEO: đủ mọi *.view trong catalog + roles.manage; HR: đúng finance.view + roles.view.
-  assert.deepEqual(of("ceo"), [...VIEW_KEYS, "roles.manage"].sort());
+  // Quyền *.view thêm SAU OGS-87 được cấp bằng file SQL riêng của việc đó (file đã chạy thì không sửa).
+  const later = new Set<string>(LATER_VIEW_KEYS);
+  assert.deepEqual(of("ceo"), [...VIEW_KEYS.filter((k) => !later.has(k)), "roles.manage"].sort());
   assert.deepEqual(of("hr"), ["finance.view", "roles.view"]);
   for (const [role, key] of pairs) assert.ok((DEFAULT_ROLE_GRANTS[role] as readonly string[]).includes(key), `${role} ${key} phải có trong catalog`);
   // Quyền nào được cấp cũng có dòng tạo sẵn trong bảng permission (DB chưa khởi động bản mới vẫn chạy được).

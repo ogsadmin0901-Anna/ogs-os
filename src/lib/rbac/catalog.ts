@@ -55,6 +55,15 @@ export const PERMISSIONS = [
   // Spaces
   { key: "spaces.create", module: "spaces", label: "Tạo space mới (Scrum / CRM)" },
 
+  // Dự án & Công việc (OGS-146) — thấy mục "Dự án & Công việc" và vào được space loại Dự án (Scrum). Không có quyền → ẩn ở menu, thanh
+  // dưới điện thoại, Tạo nhanh, tìm kiếm và máy chủ chặn như người ngoài space (src/lib/rbac/project-gate-model.ts, src/lib/authz.ts).
+  // Space Khách hàng (CRM) không bị ảnh hưởng. Admin hệ thống có qua bypass; tài khoản hệ thống (bot) không bị chặn.
+  {
+    key: "projects.view",
+    module: "projects",
+    label: "Xem Dự án & Công việc: thấy mục Dự án & Công việc, vào các space loại Dự án (Scrum) mình là thành viên",
+  },
+
   // Tất cả việc (OGS-141) — CHỈ XEM: màn "Tất cả việc" + chi tiết việc chỉ đọc ở mọi space (kể cả space chưa là thành viên, việc có
   // Mức bảo mật), phạm vi "Toàn công ty" ở Việc của tôi. Không mở trang space, không thêm quyền sửa / xoá. Admin hệ thống có qua bypass.
   // Kiểm ở src/lib/all-work/all-work-access.ts (canViewAllWorkItems) — KHÔNG đi qua hàm kiểm "xem được việc" dùng chung.
@@ -64,7 +73,13 @@ export const PERMISSIONS = [
     label: "Xem tất cả việc: thấy mục Tất cả việc, xem chỉ đọc mọi việc ở mọi space (kể cả space chưa là thành viên, việc có Mức bảo mật)",
   },
 
-  // Nhân sự (OGS-13) — ai đăng nhập cũng xem danh sách NV đang làm; quyền này cho HR.
+  // Nhân sự (OGS-13). OGS-146 (Anna chốt 11/12): vào khu 06 Nhân sự & Phân quyền (danh sách NV, sơ đồ tổ chức, hồ sơ người khác) cần
+  // "hr.view" hoặc "hr.manage"; không có → ẩn mục 06, máy chủ chặn. Hồ sơ của chính mình (/profile) ai cũng xem. Bot không bị chặn.
+  {
+    key: "hr.view",
+    module: "hr",
+    label: "Xem Nhân sự & Phân quyền: thấy mục Nhân sự & Phân quyền, xem danh sách nhân viên, sơ đồ tổ chức, hồ sơ người khác",
+  },
   {
     key: "hr.manage",
     module: "hr",
@@ -97,8 +112,9 @@ export const PERMISSIONS = [
     module: "commerce",
     label: "Quản lý Commerce Operations: tạo / sửa / lưu trữ hồ sơ vận hành và chiến dịch Ads, nhập số liệu tay / CSV, chuyển trạng thái (có luôn quyền Xem)",
   },
-  // Data Hub (OGS-83) — xem Data Hub: ai đăng nhập cũng xem (như trước). 3 quyền dưới cấp cho CEO (+ Admin qua bypass), không mở cho
-  // API / MCP của agent (bot không tự gỡ cờ Dừng / Chỉ đọc của mình).
+  // Data Hub (OGS-83) — 3 quyền sửa / công thức cấp cho CEO (+ Admin qua bypass), không mở cho API / MCP của agent (bot không tự gỡ cờ
+  // Dừng / Chỉ đọc của mình). OGS-146: xem Data Hub cũng cần quyền "datahub.view" (trước đó ai đăng nhập cũng xem).
+  { key: "datahub.view", module: "datahub", label: "Xem Data Hub: thấy mục Data Hub, mở trang Data Hub" },
   { key: "datahub.agent.manage", module: "datahub", label: "Sửa Agent Control: hồ sơ vận hành bot, Dừng / Chạy lại, bật / tắt Chỉ đọc" },
   { key: "datahub.kpi.manage", module: "datahub", label: "Từ điển KPI: tạo / sửa KPI, tạo phiên bản, chốt số theo kỳ, thêm / gỡ nơi dùng" },
   { key: "datahub.formula.view", module: "datahub", label: "Xem công thức nội bộ (công thức KPI, công thức các trường tự tính)" },
@@ -136,6 +152,7 @@ export const PERMISSION_MODULES: { key: string; label: string }[] = [
   { key: "notifications", label: "Notifications" },
   { key: "chat", label: "Chat" },
   { key: "spaces", label: "Spaces" },
+  { key: "projects", label: "Dự án & Công việc" },
   { key: "workItems", label: "Tất cả việc" },
   { key: "hr", label: "Nhân sự" },
   { key: "ceo", label: "Tổng quan CEO" },
@@ -233,6 +250,11 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "companyHub.core.view",
     // OGS-141: xem tất cả việc (chỉ xem). DB đã có grant → cấp bằng prisma/sql/2026-12-11-ogs141-view-all-work.sql.
     "work_items.view_all",
+    // OGS-146: Dự án & Công việc + Data Hub + Xem Nhân sự chỉ CEO (+ Admin qua bypass; HR có hr.manage). DB đã có grant → cấp bằng
+    // prisma/sql/2026-12-11-ogs146-projects-datahub-view.sql.
+    "projects.view",
+    "datahub.view",
+    "hr.view",
   ],
   accountant: ["finance.view", "finance.manage", "companyHub.view"],
   operation: [

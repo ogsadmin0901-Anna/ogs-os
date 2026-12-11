@@ -43,6 +43,7 @@ import type { TimeBlockItem } from "@/lib/time-block-types";
 import { ActionError } from "@/lib/action-error";
 import { googleAccountEmail } from "@/lib/google/account";
 import { googleConfig } from "@/lib/google/config";
+import { allowedSpaceTypeWhere } from "@/lib/rbac/project-gate-model";
 import {
   createBlockMeet,
   removeBlockMeet,
@@ -75,7 +76,7 @@ export async function getCalendarContext(): Promise<CalendarContext> {
     db.space.findMany({
       where: {
         type: { notIn: ["CRM", "DISCOVERY"] },
-        ...(access.isAdmin ? {} : { members: { some: { userId: access.actorId } } }),
+        ...(access.isAdmin ? {} : { members: { some: { userId: access.actorId } }, AND: [allowedSpaceTypeWhere(access.blockedSpaceTypes)] }),
       },
       select: { id: true, name: true, key: true },
     }),
@@ -113,8 +114,8 @@ export async function getCalendarRange(input: { from: Ymd; to: Ymd; person?: str
 
 /**
  * Việc chưa xong để chọn khi tạo sự kiện / kéo vào lịch — SUBTASK trước (kèm việc cha), rồi work item (không gồm Epic).
- * Mọi space người xem truy cập được, KHÔNG gồm CRM. `scope` "mine" (mặc định) = giao cho tôi / tôi báo cáo · "all" = cả
- * backlog. `spaceId` = chỉ 1 space (space ngoài quyền / CRM → không có kết quả).
+ * Mọi space người xem truy cập được, gồm việc space CRM (Clients) trừ Deal — OGS-146. `scope` "mine" (mặc định) = giao cho tôi /
+ * tôi báo cáo · "all" = cả backlog. `spaceId` = chỉ 1 space (space ngoài quyền → không có kết quả).
  */
 export async function searchCalendarTasks(input: {
   query?: string;

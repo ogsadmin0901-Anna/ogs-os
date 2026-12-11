@@ -7,6 +7,7 @@ import { buildSpaceMembership, decideSpaceAccess, fallbackRoleKey } from "@/lib/
 import { canEditProjectAs } from "@/lib/projects/project-participation";
 import { isHumanUser } from "@/lib/projects/project-item-access";
 import { canViewProject, PROJECT_PRIVATE_MESSAGE, projectVisibleWhere } from "@/lib/projects/project-visibility";
+import { allowedSpaceTypeWhere } from "@/lib/rbac/project-gate-model";
 
 const NOT_FOUND = "Dự án không tồn tại hoặc đã bị xoá";
 const NO_EDIT = "Bạn không có quyền sửa dự án này";
@@ -81,7 +82,9 @@ export async function readableProjectWhere(session: AuthzSession): Promise<Prism
   if (isSystemAdmin(session)) return {};
   const me = session.user.id;
   const managed = await manageableSpaceIds(me);
-  return { AND: [{ space: { members: { some: { userId: me } } } }, projectVisibleWhere(me, managed)] };
+  // OGS-146: space loại Dự án khi thiếu quyền "Xem Dự án & Công việc" = như không phải thành viên.
+  const allowed = allowedSpaceTypeWhere(session.user.blockedSpaceTypes);
+  return { AND: [{ space: { members: { some: { userId: me } }, ...allowed } }, projectVisibleWhere(me, managed)] };
 }
 
 /** Id các dự án trong `ids` người gọi xem được (lọc nhãn "Dự án" trên việc, kết quả nhiều dự án). */

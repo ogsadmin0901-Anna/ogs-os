@@ -33,6 +33,7 @@ import {
 import { ALL_PRODUCTS, ALL_PRODUCTS_LABEL } from "@/lib/product-week/types";
 import type { ProductWeekBlock, ProductWeekSprintGoal, ProductWeekTask, ProductWeekView } from "@/lib/product-week/types";
 import { canSeeEventOf } from "@/lib/time-block-product";
+import { allowedSpaceTypeWhere } from "@/lib/rbac/project-gate-model";
 
 // Calendar → "Theo sản phẩm" (src/lib/product-week/types.ts). Server-only, gọi SAU requireCalendarAccess.
 // Việc THUỘC sản phẩm P: work item có productId = P, hoặc chưa gắn sản phẩm (productId null) mà việc cha (Epic) có
@@ -422,7 +423,7 @@ const EMPTY_CONTENT: ProductWeekContent = {
 function calendarSpaceWhere(access: CalendarAccess): Prisma.SpaceWhereInput {
   return {
     type: { notIn: ["CRM", "DISCOVERY"] },
-    ...(access.isAdmin ? {} : { members: { some: { userId: access.actorId } } }),
+    ...(access.isAdmin ? {} : { members: { some: { userId: access.actorId } }, AND: [allowedSpaceTypeWhere(access.blockedSpaceTypes)] }),
   };
 }
 

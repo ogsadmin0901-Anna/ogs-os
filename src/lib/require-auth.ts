@@ -8,6 +8,8 @@ import { currentAgentUserId, currentPersonUserId } from "@/lib/agent/context";
 import { currentMobileUserId } from "@/lib/mobile/context";
 import { currentMcpUserId } from "@/lib/mcp/context";
 import { mobileBearerToken, verifyMobileToken } from "@/lib/mobile/token-format";
+import { getUserGrants } from "@/lib/rbac/can";
+import { blockedSpaceTypesOf } from "@/lib/rbac/project-gate-model";
 
 // Xác thực người gọi. Server-only, KHÔNG "use server": export ở đây không thành endpoint.
 // JWT (30 ngày) không bị thu hồi khi user bị khoá / xoá, nên mỗi lần gọi đều đọc lại user từ DB:
@@ -40,7 +42,9 @@ async function loadActiveSession(request?: Request) {
     select: { locked: true, role: true },
   });
   if (!user || user.locked) return { status: "inactive" } as const;
-  const verified = { ...session, user: { ...session.user, role: user.role } };
+  // OGS-146: khu Dự án & Công việc theo quyền "projects.view" (Admin có qua bypass, bot không bị chặn) — đọc 1 lần / request (cache).
+  const blockedSpaceTypes = blockedSpaceTypesOf(await getUserGrants(session.user.id));
+  const verified = { ...session, user: { ...session.user, role: user.role, blockedSpaceTypes } };
   return { status: "active", session: verified as typeof verified & VerifiedSessionBrand } as const;
 }
 

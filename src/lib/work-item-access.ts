@@ -5,6 +5,7 @@ import { ActionError } from "@/lib/action-error";
 import { assertId } from "@/lib/ids";
 import { decideOwnedAccess, isOwnedBy } from "@/lib/space-decision";
 import { myProjectItemIds } from "@/lib/projects/project-item-access";
+import { allowedSpaceTypeWhere, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 import {
   getSpaceMemberRole,
   getSpaceMembership,
@@ -46,14 +47,16 @@ export type AccessibleWorkItem = Prisma.WorkItemGetPayload<{ select: typeof WORK
 
 /**
  * Điều kiện Prisma "người gọi xem được work item": security level (không bypass ADMIN) VÀ
- * (ADMIN: mọi item, kể cả item không thuộc space; người khác: item thuộc space mình là thành viên).
+ * (ADMIN: mọi item, kể cả item không thuộc space; người khác: item thuộc space mình là thành viên, trừ space loại Dự án khi thiếu
+ * quyền "Xem Dự án & Công việc" — OGS-146).
  * Luôn có dạng `{ AND: [...] }` (spread cạnh `OR` / `space` của người gọi không ghi đè được), nhưng hãy gộp bằng
  * `{ AND: [readableWorkItemWhere(session), filterCuaBan] }`. Subtask: `{ workItem: readableWorkItemWhere(session) }`.
  */
 export function readableWorkItemWhere(session: AuthzSession): Prisma.WorkItemWhereInput {
   const security = securityLevelWhere(session.user.id);
   if (isSystemAdmin(session)) return { AND: [security] };
-  return { AND: [security, { space: { members: { some: { userId: session.user.id } } } }] };
+  const allowed = allowedSpaceTypeWhere(session.user.blockedSpaceTypes);
+  return { AND: [security, { space: { members: { some: { userId: session.user.id } }, ...allowed } }] };
 }
 
 /**
@@ -107,7 +110,9 @@ export async function workItemDeniedReason(
 ): Promise<string | null> {
   if (isSystemAdmin(session)) return null;
   if (!item.spaceId) return workItemDeniedMessage(level);
-  const membership = await getSpaceMembership(item.spaceId, session.user.id);
+  const found = await getSpaceMembership(item.spaceId, session.user.id);
+  // OGS-146: space loại Dự án khi thiếu quyền "Xem Dự án & Công việc" = như không phải thành viên.
+  const membership = found && !isSpaceTypeBlocked(session.user.blockedSpaceTypes, found.spaceType) ? found : null;
   const actor = { userId: session.user.id, spaceId: item.spaceId, isAdmin: false, membership };
   const isOwn = isOwnedBy(session.user.id, item.reporterId, item.assigneeId, item.ownerId);
   if (decideOwnedAccess(actor, level, isOwn)) return null;

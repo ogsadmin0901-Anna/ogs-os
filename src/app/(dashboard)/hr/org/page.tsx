@@ -1,6 +1,6 @@
 import { HrNav } from "@/components/hr/hr-ui";
 import { OrgChart } from "@/components/hr/org-chart";
-import { requireHrViewer } from "@/lib/hr/access";
+import { requireHrDirectoryPage } from "@/lib/hr/access";
 import { loadOrgChart } from "@/lib/hr/queries";
 import { getTranslations } from "next-intl/server";
 import { can } from "@/lib/rbac/can";
@@ -9,7 +9,7 @@ import { can } from "@/lib/rbac/can";
 // (hr.manage, kiểm ở action).
 export default async function HrOrgPage() {
   const t = await getTranslations("app.dashboard.hr.org.page");
-  const { session, viewer } = await requireHrViewer();
+  const { session, viewer } = await requireHrDirectoryPage();
   const [data, canViewRoles] = await Promise.all([loadOrgChart(), can(session.user.id, "roles.view")]);
   return (
     <div className="space-y-5">

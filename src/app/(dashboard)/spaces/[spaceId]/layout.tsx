@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
@@ -7,6 +8,9 @@ import { SpacePermissionsProvider } from "@/components/spaces/space-permissions-
 import { isFeedbackBoardSpaceKey } from "@/lib/feedback-space";
 import { getIntakeCounts } from "@/actions/work-item-intake";
 import { applySpaceMenuConfig, baseSpaceMenu, parseSpaceMenuConfig } from "@/lib/space-menu-model";
+import { isId } from "@/lib/ids";
+import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
+import { deniedRedirectHref, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 import { SpaceUnavailable } from "@/components/spaces/space-unavailable";
 
 export default async function SpaceLayout({
@@ -22,6 +26,12 @@ export default async function SpaceLayout({
   // KHÔNG render children: nội dung trang không tới người ngoài. ADMIN xem mọi space. Layout và page render SONG SONG, nên page /
   // server action vẫn phải tự kiểm quyền dữ liệu của mình — guard này chỉ chặn phần hiển thị của mọi trang dưới /spaces/[spaceId].
   const session = await requireAuth();
+  // OGS-146: space loại Dự án mà người xem thiếu quyền "Xem Dự án & Công việc" (gõ thẳng URL / link cũ) → về Trang chủ kèm thông báo
+  // "Không có quyền". Dữ liệu vẫn do từng page / action tự chặn (authz coi space này như không phải thành viên).
+  if (session.user.blockedSpaceTypes.length > 0 && isId(spaceId)) {
+    const target = await db.space.findUnique({ where: { id: spaceId }, select: { type: true } });
+    if (isSpaceTypeBlocked(session.user.blockedSpaceTypes, target?.type)) redirect(deniedRedirectHref(MY_WORK_HREF, "projects"));
+  }
   // Quyền hiệu lực của vai trò → cờ UI cho mọi tab (ẩn nút ghi người xem không có quyền; server vẫn tự kiểm).
   const access = await getSpaceAccess(session, spaceId).catch((err: unknown) => {
     if (err instanceof ActionError) return null; // không phải thành viên / space không tồn tại / id lạ

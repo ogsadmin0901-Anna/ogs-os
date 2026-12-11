@@ -24,9 +24,10 @@ export type AppNavKey =
  * Điều kiện hiện mục: ceo = quyền "ceo.view"; finance = quyền hệ thống "finance.view" (hoặc "finance.manage") — OGS-69;
  * commerce = "commerce.view" (hoặc "commerce.manage") — OGS-80 / OGS-81;
  * companyHub = "companyHub.view" (hoặc manage), không mở cho tài khoản hệ thống — OGS-34;
- * allWork = Admin hệ thống hoặc quyền "work_items.view_all" (Tất cả việc — OGS-141).
+ * allWork = Admin hệ thống hoặc quyền "work_items.view_all" (Tất cả việc — OGS-141);
+ * projects = quyền "projects.view", dataHub = quyền "datahub.view", hr = quyền "hr.view" hoặc "hr.manage" (OGS-146 — Admin có qua bypass).
  */
-export type AppNavGate = "ceo" | "finance" | "commerce" | "companyHub" | "allWork";
+export type AppNavGate = "ceo" | "finance" | "commerce" | "companyHub" | "allWork" | "projects" | "dataHub" | "hr";
 
 export interface AppNavItem {
   key: AppNavKey;
@@ -47,12 +48,12 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
   // OGS-141: mọi việc của công ty (chỉ xem) — ngay dưới Việc của tôi, chỉ người có quyền "Xem tất cả việc" thấy.
   { key: "all-work", num: null, label: "Tất cả việc", href: "/all-work", group: "Điều hành", gate: "allWork" },
   { key: "crm", num: "01", label: "Khách hàng & CRM", href: "/crm", group: "Khách hàng" },
-  { key: "projects", num: "02", label: "Dự án & Công việc", href: "/projects", group: "Dự án" },
+  { key: "projects", num: "02", label: "Dự án & Công việc", href: "/projects", group: "Dự án", gate: "projects" },
   { key: "ceo", num: "03", label: "Tổng quan CEO", href: "/ceo", group: "Điều hành", gate: "ceo" },
   { key: "commerce", num: "04", label: "Commerce Operations", href: "/commerce", group: "Commerce", gate: "commerce" },
   { key: "finance", num: "05", label: "Báo cáo & Tài chính", href: "/finance", group: "Tài chính", gate: "finance" },
-  { key: "hr", num: "06", label: "Nhân sự & Phân quyền", href: "/hr/employees", group: "Nhân sự" },
-  { key: "data-hub", num: "07", label: "Data Hub", href: "/data-hub", group: "Dữ liệu" },
+  { key: "hr", num: "06", label: "Nhân sự & Phân quyền", href: "/hr/employees", group: "Nhân sự", gate: "hr" },
+  { key: "data-hub", num: "07", label: "Data Hub", href: "/data-hub", group: "Dữ liệu", gate: "dataHub" },
   { key: "company-hub", num: "08", label: "Company Hub", href: "/company-hub", group: "Công ty", gate: "companyHub" },
   { key: "chat", num: "09", label: "Chat", href: "/chat", group: "Trao đổi" },
 ];
@@ -83,11 +84,18 @@ export interface AppNavAccess {
   companyHubView: boolean;
   /** OGS-141: Admin hệ thống / quyền "Xem tất cả việc". Không truyền = ẩn. */
   allWorkView?: boolean;
+  /** OGS-146: quyền "Xem Dự án & Công việc" (Admin có qua bypass). */
+  projectsView: boolean;
+  /** OGS-146: quyền "Xem Data Hub" (Admin có qua bypass). */
+  dataHubView: boolean;
+  /** OGS-146 (Anna chốt 11/12): quyền "Xem Nhân sự & Phân quyền" hoặc "Quản lý nhân sự" (Admin có qua bypass). */
+  hrView: boolean;
 }
 
 /**
  * Mục người xem được thấy (ẩn 03 khi thiếu ceo.view, 04 khi thiếu commerce.view, 05 khi không phải Finance,
- * 08 khi không có quyền Xem Company Hub, Tất cả việc khi không có quyền "Xem tất cả việc").
+ * 08 khi không có quyền Xem Company Hub, Tất cả việc khi không có quyền "Xem tất cả việc", 02 / 07 khi không có quyền Xem Dự án &
+ * Công việc / Xem Data Hub, 06 khi không có quyền Xem Nhân sự — OGS-146).
  */
 export function visibleAppNav(access: AppNavAccess): AppNavItem[] {
   const gateOpen: Record<AppNavGate, boolean> = {
@@ -96,6 +104,9 @@ export function visibleAppNav(access: AppNavAccess): AppNavItem[] {
     commerce: access.commerceView,
     companyHub: access.companyHubView,
     allWork: access.allWorkView ?? false,
+    projects: access.projectsView,
+    dataHub: access.dataHubView,
+    hr: access.hrView,
   };
   return APP_NAV_ITEMS.filter((i) => !i.gate || gateOpen[i.gate]);
 }

@@ -1,9 +1,11 @@
-import type { Prisma, WorkItemIntake } from "@prisma/client";
+import type { Prisma, SpaceType, WorkItemIntake } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { getSpaceAccess } from "@/lib/authz";
 import { filterVisibleWorkItems } from "@/lib/permissions";
 import { ActionError } from "@/lib/action-error";
+import { allowedSpaceTypeWhere, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
+import { calendarTaskScopeWhere } from "@/lib/calendar-task-scope-model";
 
 // Phân quyền Calendar (menu trái → /calendar, QMSDEV-1/7): mỗi người 1 lịch, dùng chung cho mọi space. Giữ luật của
 // tab Calendar cũ trong space, chỉ mở rộng ra mọi space:
@@ -27,6 +29,8 @@ export interface CalendarAccess {
   manageable: "all" | ReadonlySet<string>;
   /** Space mình có "Sửa việc của mình" (xếp lịch của chính mình cho việc của space đó): "all" = Admin. */
   ownWritable: "all" | ReadonlySet<string>;
+  /** OGS-146: loại space bị chặn (thiếu quyền "Xem Dự án & Công việc") — việc của space đó không hiện trên lịch. */
+  blockedSpaceTypes: readonly SpaceType[];
 }
 
 /** Lịch của chính mình chỉ xem (thiếu "Sửa việc của mình"). */
@@ -58,7 +62,14 @@ export async function requireCalendarAccess(): Promise<CalendarAccess> {
       : [];
     manageable = new Set([actorId, ...rows.map((row) => row.userId)]);
   }
-  return { actorId, actorName: session.user.name?.trim() || "Ai đó", isAdmin, manageable, ownWritable };
+  return {
+    actorId,
+    actorName: session.user.name?.trim() || "Ai đó",
+    isAdmin,
+    manageable,
+    ownWritable,
+    blockedSpaceTypes: session.user.blockedSpaceTypes,
+  };
 }
 
 /**
@@ -115,17 +126,21 @@ export function canEditBlock(
   return mine && canWriteOwn(access, block.spaceId);
 }
 
-/** Id các space người xem truy cập được (null = Admin, mọi space). */
+/** Id các space người xem truy cập được (null = Admin, mọi space; bỏ space loại bị chặn — OGS-146). */
 export async function accessibleSpaceIds(access: CalendarAccess): Promise<Set<string> | null> {
   if (access.isAdmin) return null;
-  const rows = await db.spaceMember.findMany({ where: { userId: access.actorId }, select: { spaceId: true } });
+  const blocked = access.blockedSpaceTypes;
+  const rows = await db.spaceMember.findMany({
+    where: { userId: access.actorId, ...(blocked.length ? { space: allowedSpaceTypeWhere(blocked) } : {}) },
+    select: { spaceId: true },
+  });
   return new Set(rows.map((row) => row.spaceId));
 }
 
-/** Điều kiện Prisma: work item thuộc space người xem truy cập được (Admin: mọi space). */
+/** Điều kiện Prisma: work item thuộc space người xem truy cập được (Admin: mọi space; bỏ space loại bị chặn — OGS-146). */
 export function accessibleItemWhere(access: CalendarAccess): Prisma.WorkItemWhereInput {
   if (access.isAdmin) return { spaceId: { not: null } };
-  return { space: { members: { some: { userId: access.actorId } } } };
+  return { space: { members: { some: { userId: access.actorId } }, ...allowedSpaceTypeWhere(access.blockedSpaceTypes) } };
 }
 
 /**
@@ -142,14 +157,24 @@ export function calendarItemWhere(access: CalendarAccess, spaceId?: string | nul
   };
 }
 
+/**
+ * Việc trên Lịch cá nhân — hạn chót (dòng "Cả ngày") và panel "Việc cần làm" (OGS-146): như calendarItemWhere nhưng GỒM việc của space
+ * CRM (Clients — dự án & việc của khách), chỉ bỏ Deal. Nhân viên thiếu quyền "Xem Dự án & Công việc" chỉ làm việc trong Clients, nên
+ * bỏ cả space CRM thì Lịch của họ không còn việc có hạn nào. `spaceId` = chỉ 1 space.
+ */
+export function calendarTaskWhere(access: CalendarAccess, spaceId?: string | null): Prisma.WorkItemWhereInput {
+  return { AND: [accessibleItemWhere(access), ...calendarTaskScopeWhere(spaceId)] };
+}
+
 async function canAccessSpace(access: CalendarAccess, spaceId: string | null): Promise<boolean> {
   if (!spaceId) return false;
   if (access.isAdmin) return true;
   const member = await db.spaceMember.findUnique({
     where: { spaceId_userId: { spaceId, userId: access.actorId } },
-    select: { id: true },
+    select: { space: { select: { type: true } } },
   });
-  return member !== null;
+  // OGS-146: space loại Dự án khi thiếu quyền "Xem Dự án & Công việc" = như không phải thành viên.
+  return member !== null && !isSpaceTypeBlocked(access.blockedSpaceTypes, member.space.type);
 }
 
 /** Id các work item `userId` được xem (security level) — 1 truy vấn cho cả lô. */

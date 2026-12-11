@@ -20,6 +20,7 @@ import {
 } from "@/lib/permissions";
 import { decideOwnedAccess, isOwnedBy } from "@/lib/space-decision";
 import { OWN_PERMISSION, resolveSpacePermission } from "@/lib/space-permissions";
+import { allowedSpaceTypeWhere, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 import {
   assertCanEditWorkItem,
   loadVisibleWorkItem,
@@ -91,7 +92,10 @@ interface SpaceAccess {
   membership: SpaceMembership | null;
 }
 
-/** null = không xem được (không phải thành viên / space không tồn tại). 1–3 query. */
+/**
+ * null = không xem được (không phải thành viên / space không tồn tại / space loại Dự án mà người gọi thiếu quyền "Xem Dự án & Công
+ * việc" — OGS-146, session.user.blockedSpaceTypes). 1–3 query.
+ */
 async function readableSpace(session: AuthzSession, spaceId: string): Promise<SpaceAccess | null> {
   if (isSystemAdmin(session)) {
     const [space, membership] = await Promise.all([
@@ -101,8 +105,21 @@ async function readableSpace(session: AuthzSession, spaceId: string): Promise<Sp
     return space ? { spaceId, spaceType: space.type, isAdmin: true, membership } : null;
   }
   const membership = await getSpaceMembership(spaceId, session.user.id);
-  if (!membership) return null;
+  if (!membership || isSpaceTypeBlocked(session.user.blockedSpaceTypes, membership.spaceType)) return null;
   return { spaceId, spaceType: membership.spaceType, isAdmin: false, membership };
+}
+
+/**
+ * OGS-146: điều kiện Prisma trên Space — bỏ loại space người gọi bị chặn (khu Dự án & Công việc khi thiếu quyền). Không bị chặn → {}.
+ * Dùng cho truy vấn tự lọc thành viên (không qua readableSpaceWhere / listReadableSpaceIds): gộp bằng AND, không spread cạnh `type`.
+ */
+export function allowedSpaceWhere(session: AuthzSession): Prisma.SpaceWhereInput {
+  return allowedSpaceTypeWhere(session.user.blockedSpaceTypes);
+}
+
+/** OGS-146: space loại `type` bị chặn với người gọi (khu Dự án & Công việc khi thiếu quyền). */
+export function isSpaceTypeBlockedFor(session: AuthzSession, type: string | null | undefined): boolean {
+  return isSpaceTypeBlocked(session.user.blockedSpaceTypes, type);
 }
 
 function actorOf(session: AuthzSession, access: SpaceAccess): SpaceActor {
@@ -261,23 +278,26 @@ export async function assertOwnedBulkAccess(
 
 // ---------- Truy vấn nhiều space (danh sách toàn cục) ----------
 
-/** Id các space người gọi được đọc. ADMIN → "ALL" (không giới hạn). */
+/** Id các space người gọi được đọc (bỏ space loại bị chặn — OGS-146). ADMIN → "ALL" (không giới hạn). */
 export async function listReadableSpaceIds(session: AuthzSession): Promise<string[] | "ALL"> {
   if (isSystemAdmin(session)) return "ALL";
-  const rows = await db.spaceMember.findMany({ where: { userId: session.user.id }, select: { spaceId: true } });
+  const blocked = session.user.blockedSpaceTypes;
+  const rows = await db.spaceMember.findMany({
+    where: { userId: session.user.id, ...(blocked?.length ? { space: allowedSpaceTypeWhere(blocked) } : {}) },
+    select: { spaceId: true },
+  });
   return rows.map((row) => row.spaceId);
 }
 
 /**
  * Điều kiện Prisma cho model có quan hệ `space` (Sprint, Release, Bug, TestCase, SpaceSheet, PlanSpace…):
- * ADMIN → {} (mọi dòng), người khác → `{ AND: [{ space: <mình là thành viên> }] }` (dòng không có space bị loại).
- * Dạng AND nên spread cạnh `space` / `OR` của người gọi không ghi đè được; vẫn nên gộp bằng `{ AND: [this, filter] }`.
+ * ADMIN → {} (mọi dòng), người khác → `{ AND: [{ space: <mình là thành viên, loại không bị chặn — OGS-146> }] }` (dòng không có
+ * space bị loại). Dạng AND nên spread cạnh `space` / `OR` của người gọi không ghi đè được; vẫn nên gộp bằng `{ AND: [this, filter] }`.
  * Work item: dùng readableWorkItemWhere.
  */
-export function readableSpaceWhere(
-  session: AuthzSession,
-): { AND?: Array<{ space: { members: { some: { userId: string } } } }> } {
-  return isSystemAdmin(session) ? {} : { AND: [{ space: { members: { some: { userId: session.user.id } } } }] };
+export function readableSpaceWhere(session: AuthzSession): { AND?: Array<{ space: Prisma.SpaceWhereInput }> } {
+  if (isSystemAdmin(session)) return {};
+  return { AND: [{ space: { members: { some: { userId: session.user.id } }, ...allowedSpaceWhere(session) } }] };
 }
 
 // ---------- Work item / subtask ----------

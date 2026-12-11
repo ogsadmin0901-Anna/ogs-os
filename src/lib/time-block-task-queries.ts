@@ -1,6 +1,6 @@
 import { Prisma, type Priority } from "@prisma/client";
 import { db } from "@/lib/db";
-import { calendarItemWhere, visibleWorkItemIds, visibleWorkItemWhere, type CalendarAccess } from "@/lib/time-block-access";
+import { calendarTaskWhere, visibleWorkItemIds, visibleWorkItemWhere, type CalendarAccess } from "@/lib/time-block-access";
 import { IN_DELIVERY } from "@/lib/intake";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
 import {
@@ -12,8 +12,8 @@ import {
   SPACE_KEY,
   dateOnly,
   itemKey,
-  parentWhere,
   subtaskKey,
+  taskParentWhere,
   toParent,
 } from "@/lib/time-block-queries";
 import { findChecklistCounts, findTaskMinutes, NO_MINUTES, type TaskMinutes } from "@/lib/time-block-task-minutes";
@@ -80,7 +80,7 @@ interface TaskFilter {
   scope: "mine" | "all";
   /** Người của "mine" (lịch đang xem). */
   personId: string;
-  /** Chỉ 1 space (null = mọi space hiện trên Calendar, không gồm CRM). */
+  /** Chỉ 1 space (null = mọi space hiện trên Lịch cá nhân, gồm việc space CRM trừ Deal — OGS-146). */
   spaceId: string | null;
   /** Chỉ các việc này (lọc "Chưa xếp lịch"): work item + subtask của nó · subtask. null = không giới hạn. */
   focus: { itemIds: string[]; subtaskIds: string[] } | null;
@@ -180,7 +180,7 @@ function findSubtaskCandidates(access: CalendarAccess, filter: TaskFilter, query
     where: {
       status: OPEN,
       ...(filter.scope === "mine" ? { assigneeId: filter.personId } : {}),
-      workItem: parentWhere(access, filter.spaceId),
+      workItem: taskParentWhere(access, filter.spaceId),
       AND: [subtaskQueryWhere(query), subtaskFocusWhere(filter.focus)],
     },
     select: SUBTASK_CANDIDATE_SELECT,
@@ -193,7 +193,7 @@ function findSubtaskCandidates(access: CalendarAccess, filter: TaskFilter, query
  * Work item chưa xong (không gồm Epic), đã quyết định làm — việc đã chia subtask được đại diện bằng subtask của nó:
  *  - "mine": giao cho tôi (tôi là PIC) mà không còn subtask mở giao cho tôi. Người tạo / báo cáo KHÔNG tính (owner 2026-10-23).
  *  - "all": mọi việc không còn subtask mở.
- * Subtask: việc cha lọc qua parentWhere (cũng IN_DELIVERY).
+ * Subtask: việc cha lọc qua taskParentWhere (cũng IN_DELIVERY).
  */
 function findItemCandidates(access: CalendarAccess, filter: TaskFilter, query: TaskQuery | null) {
   const me = filter.personId;
@@ -206,7 +206,7 @@ function findItemCandidates(access: CalendarAccess, filter: TaskFilter, query: T
       status: OPEN,
       AND: [
         scopeWhere,
-        calendarItemWhere(access, filter.spaceId),
+        calendarTaskWhere(access, filter.spaceId),
         NOT_EPIC,
         IN_DELIVERY,
         visibleWorkWhere(),

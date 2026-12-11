@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { assertId } from "@/lib/ids";
 import { parseInput } from "@/lib/validations/goal";
-import { requireHrManage, requireHrViewer } from "@/lib/hr/access";
+import { requireHrDirectory, requireHrManage } from "@/lib/hr/access";
 import { createLoginAccount, hashAccountPassword, PASSWORD_MIN, USERNAME_MAX } from "@/lib/hr/account";
 import { deleteContractObject } from "@/lib/hr/contract-files";
 import {
@@ -84,7 +84,7 @@ export async function listEmployees(input: { filters?: EmployeeListFilters; page
   page: number;
   pageSize: number;
 }> {
-  const { viewer } = await requireHrViewer();
+  const { viewer } = await requireHrDirectory();
   const all = await filteredRows(cleanFilters(input?.filters), viewer);
   const page = clampPage(Number(input?.page ?? 1), all.length, EMPLOYEE_PAGE_SIZE);
   return {
@@ -103,7 +103,7 @@ export async function listEmployees(input: { filters?: EmployeeListFilters; page
 export async function exportEmployees(
   filters: EmployeeListFilters,
 ): Promise<{ rows: EmployeeRow[]; salary?: Record<string, SalaryExportColumns> }> {
-  const { session, viewer } = await requireHrViewer();
+  const { session, viewer } = await requireHrDirectory();
   const withSalary = await canAccessSalary(session.user.id);
   if (!viewer.canManage && !withSalary) throw new ActionError(HR_MSG.forbidden);
   const rows = await filteredRows(cleanFilters(filters), viewer);

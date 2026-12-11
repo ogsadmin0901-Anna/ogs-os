@@ -1,6 +1,7 @@
 "use client";
 
 // Thanh đáy điện thoại (< 768px — OGS-74 / UX-05; thứ tự OGS-113): 5 mục Trang chủ · Việc của tôi · Dự án · Khách hàng · Thông báo.
+// OGS-146: người không có quyền Xem Dự án & Công việc thấy "Lịch" thay "Dự án".
 // "Trang chủ" (thay "Thêm") mở menu chính (sidebar 01–09 theo quyền + Lịch + hồ sơ + menu người dùng — MobileNavDrawer), không đi tới
 // trang nào. Vùng bấm ≥ 44px, chừa vùng thanh home của iPhone (safe-area).
 // Nằm cuối cột nội dung (không đè trang): vùng nội dung cuộn riêng phía trên.
@@ -8,7 +9,7 @@
 import { Suspense, useCallback, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Bell, FolderKanban, House, ListChecks, Users, type LucideIcon } from "lucide-react";
+import { Bell, CalendarDays, FolderKanban, House, ListChecks, Users, type LucideIcon } from "lucide-react";
 import { useRealtimeEvents } from "@/hooks/use-realtime-events";
 import type { RealtimeEvent } from "@/lib/realtime-events";
 import { activeAppNavKey, type ShellSpace } from "@/lib/app-shell/app-nav-model";
@@ -22,6 +23,7 @@ const ICON: Record<MobileTabKey, LucideIcon> = {
   home: House,
   "my-work": ListChecks,
   projects: FolderKanban,
+  calendar: CalendarDays,
   crm: Users,
   notifications: Bell,
 };
@@ -77,7 +79,7 @@ function TabBar({ navItems, spaces, moreOpen, onMore, search }: Props & { search
   const t = useTranslations("components.os.mobileTabBar");
   const pathname = usePathname();
   const unread = useUnreadNotifications();
-  const tabs = mobileTabs(navItems, activeAppNavKey(pathname, search, spaces), pathname, moreOpen);
+  const tabs = mobileTabs(navItems, activeAppNavKey(pathname, search, spaces), pathname, moreOpen, search);
 
   return (
     <nav

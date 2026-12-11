@@ -56,9 +56,26 @@ test("mobileTabs: Khách hàng luôn mở danh sách khách — trong space CRM 
   assert.equal(mobileTabs(NAV, "projects", "/spaces/s2/board").find((t) => t.key === "crm")!.href, "/spaces/s1/customers");
 });
 
-test("mobileTabs: không thấy 01 / 02 trên sidebar → thanh đáy cũng không có", () => {
+test("mobileTabs: không thấy 01 trên sidebar → thanh đáy không có Khách hàng; không thấy 02 → Lịch thay Dự án (OGS-146)", () => {
   const tabs = mobileTabs([{ key: "my-work", href: "/calendar?view=tasks" }], "my-work", "/calendar");
-  assert.deepEqual(tabs.map((t) => t.key), ["home", "my-work", "notifications"]);
+  assert.deepEqual(tabs.map((t) => t.key), ["home", "my-work", "calendar", "notifications"]);
+});
+
+test("mobileTabs (OGS-146): nhân viên (không có quyền Xem Dự án) → Trang chủ · Việc của tôi · Lịch · Khách hàng · Thông báo", () => {
+  const staffNav = NAV.filter((i) => i.key !== "projects");
+  const tabs = mobileTabs(staffNav, "crm", "/spaces/s1/customers");
+  assert.deepEqual(tabs.map((t) => t.key), ["home", "my-work", "calendar", "crm", "notifications"]);
+  assert.deepEqual(tabs.map((t) => t.label), ["Trang chủ", "Việc của tôi", "Lịch", "Khách hàng", "Thông báo"]);
+  assert.equal(tabs.find((t) => t.key === "calendar")!.href, "/calendar");
+  // Lịch và Việc của tôi cùng đường dẫn /calendar: tab Việc của tôi (?view=tasks) chỉ sáng Việc của tôi; trang Lịch sáng Lịch.
+  const onMyWork = mobileTabs(staffNav, "my-work", "/calendar", false, "?view=tasks");
+  assert.deepEqual(onMyWork.filter((t) => t.active).map((t) => t.key), ["my-work"]);
+  const onCalendar = mobileTabs(staffNav, null, "/calendar", false, "");
+  assert.deepEqual(onCalendar.filter((t) => t.active).map((t) => t.key), ["calendar"]);
+  // Menu chính mở → chỉ Trang chủ sáng.
+  assert.deepEqual(mobileTabs(staffNav, null, "/calendar", true, "").filter((t) => t.active).map((t) => t.key), ["home"]);
+  // Người có quyền Xem Dự án giữ thanh cũ (không có Lịch).
+  assert.equal(mobileTabs(NAV, null, "/calendar").some((t) => t.key === "calendar"), false);
 });
 
 const k = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({

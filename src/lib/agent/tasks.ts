@@ -3,7 +3,7 @@ import { agentReadyWhere } from "@/lib/agent/agent-start-model";
 import { Prisma } from "@prisma/client";
 import { hideUnreadableProjects } from "@/lib/projects/project-access";
 import { db } from "@/lib/db";
-import { readableWorkItemWhere, type AuthzSession } from "@/lib/authz";
+import { allowedSpaceWhere, readableWorkItemWhere, type AuthzSession } from "@/lib/authz";
 import { AgentApiError } from "@/lib/agent/api";
 import { isAgentStopped } from "@/lib/agent/control";
 import { htmlToText } from "@/lib/agent/markdown";
@@ -466,7 +466,8 @@ export async function listUnstartedTasks(
 export async function listAgentSpaces(session: AuthzSession) {
   const admin = isSystemAdmin(session);
   const rows = await db.space.findMany({
-    where: admin ? {} : { members: { some: { userId: session.user.id } } },
+    // OGS-146: space loại Dự án mà người gọi thiếu quyền "Xem Dự án & Công việc" → không liệt kê (như mọi chỗ khác).
+    where: admin ? {} : { members: { some: { userId: session.user.id } }, AND: [allowedSpaceWhere(session)] },
     orderBy: { key: "asc" },
     select: {
       key: true,

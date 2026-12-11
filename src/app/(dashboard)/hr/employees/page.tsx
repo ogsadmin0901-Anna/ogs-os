@@ -1,6 +1,6 @@
 import { HrNav } from "@/components/hr/hr-ui";
 import { EmployeeList } from "@/components/hr/employee-list";
-import { requireHrViewer } from "@/lib/hr/access";
+import { requireHrDirectoryPage } from "@/lib/hr/access";
 import { loadCatalogOptions } from "@/lib/hr/queries";
 import { canAccessSalary } from "@/lib/hr/salary-server";
 import { getTranslations } from "next-intl/server";
@@ -9,7 +9,7 @@ import { can } from "@/lib/rbac/can";
 // S1 — Danh sách nhân viên (OGS-13). Ai đăng nhập cũng vào được; dữ liệu lọc theo quyền ở server (actions/hr-employees).
 export default async function HrEmployeesPage() {
   const t = await getTranslations("app.dashboard.hr.employees.page");
-  const { session, viewer } = await requireHrViewer();
+  const { session, viewer } = await requireHrDirectoryPage();
   const [catalogs, canSalary, canViewRoles] = await Promise.all([
     loadCatalogOptions(),
     canAccessSalary(session.user.id),

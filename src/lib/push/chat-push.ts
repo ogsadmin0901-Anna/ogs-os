@@ -3,6 +3,8 @@ import { after } from "next/server";
 import { db } from "@/lib/db";
 import { isPushConfigured, sendPush } from "@/lib/push/fcm";
 import { planChatPush, type ChatPushCandidate, type ChatPushMessage } from "@/lib/push/chat-push-model";
+import { getUserGrants } from "@/lib/rbac/can";
+import { PROJECT_AREA_SPACE_TYPES, canViewProjectArea, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 
 // Gửi thông báo đẩy cho 1 tin chat vừa tạo (EXC-1436) — gọi từ sendMessage (src/actions/chat.ts) SAU khi trả lời người gửi (after()),
 // nên chậm / lỗi FCM không làm chậm hay hỏng việc gửi tin. Ai nhận: lib/push/chat-push-model.ts. Mã FCM hỏng → xoá thiết bị.
@@ -48,6 +50,21 @@ async function loadMessage(messageId: string): Promise<ChatPushMessage | null> {
   };
 }
 
+/**
+ * OGS-146: kênh gắn dự án thuộc khu "Dự án & Công việc" → chỉ người có quyền xem khu đó (bot luôn có) được nhận đẩy. Kênh khác → null
+ * (không lọc thêm).
+ */
+async function projectAreaReaders(channelId: string, userIds: readonly string[]): Promise<Set<string> | null> {
+  const channel = await db.chatChannel.findUnique({
+    where: { id: channelId },
+    select: { project: { select: { space: { select: { type: true } } } } },
+  });
+  if (!isSpaceTypeBlocked(PROJECT_AREA_SPACE_TYPES, channel?.project?.space.type)) return null;
+  const ids = [...new Set(userIds)];
+  const grants = await Promise.all(ids.map((id) => getUserGrants(id)));
+  return new Set(ids.filter((_, i) => canViewProjectArea(grants[i])));
+}
+
 export async function pushChatMessage(messageId: string): Promise<void> {
   if (!isPushConfigured()) return;
   const msg = await loadMessage(messageId);
@@ -57,7 +74,7 @@ export async function pushChatMessage(messageId: string): Promise<void> {
   const memberIds = new Set(
     (await db.channelMember.findMany({ where: { channelId: msg.channelId }, select: { userId: true } })).map((m) => m.userId),
   );
-  const devices = await db.mobileDevice.findMany({
+  let devices = await db.mobileDevice.findMany({
     where: {
       userId: { not: msg.author.id },
       user: { locked: false },
@@ -65,6 +82,8 @@ export async function pushChatMessage(messageId: string): Promise<void> {
     },
     select: { fcmToken: true, user: { select: { id: true, name: true } } },
   });
+  const allowed = await projectAreaReaders(msg.channelId, devices.map((d) => d.user.id));
+  if (allowed) devices = devices.filter((d) => allowed.has(d.user.id));
   if (devices.length === 0) return;
 
   const candidates: ChatPushCandidate[] = devices.map((d) => ({ userId: d.user.id, name: d.user.name, isMember: memberIds.has(d.user.id) }));

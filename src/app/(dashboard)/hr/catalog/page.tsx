@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { HrNav } from "@/components/hr/hr-ui";
 import { HrCatalog } from "@/components/hr/hr-catalog";
-import { requireHrViewer } from "@/lib/hr/access";
+import { requireHrDirectoryPage } from "@/lib/hr/access";
 import { loadCatalogOptions, loadCatalogUsage } from "@/lib/hr/queries";
 import { can } from "@/lib/rbac/can";
 import { getTranslations } from "next-intl/server";
@@ -9,7 +9,7 @@ import { getTranslations } from "next-intl/server";
 // S6 — Danh mục Nhân sự (OGS-13, chỉ hr.manage).
 export default async function HrCatalogPage() {
   const t = await getTranslations("app.dashboard.hr.catalog.page");
-  const { session, viewer } = await requireHrViewer();
+  const { session, viewer } = await requireHrDirectoryPage();
   if (!viewer.canManage) redirect("/hr/employees");
   const [catalogs, usage, canViewRoles] = await Promise.all([
     loadCatalogOptions(),

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { dueWaitingReminderKey, runWaitingReminder } from "@/lib/waiting/waiting-reminder";
@@ -6,9 +7,11 @@ import { requireAuth } from "@/lib/require-auth";
 import { auth, signOut } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getMyPermissionKeys, isAdminUser } from "@/lib/rbac/can";
+import { DATA_HUB_VIEW_PERMISSION, HR_VIEW_PERMISSION } from "@/lib/rbac/project-gate-model";
 import { DesktopSidebar, type AppShellProps } from "@/components/sidebar";
 import { MobileBottomNav } from "@/components/os/mobile-tab-bar";
 import { KeyboardShortcuts } from "@/components/os/keyboard-shortcuts";
+import { AccessDeniedNotice } from "@/components/os/access-denied-notice";
 import { NetworkStatus } from "@/components/os/network-status";
 import { PullToRefresh } from "@/components/os/pull-to-refresh";
 import { DETAIL_SLOT_ID } from "@/lib/app-shell/shell-ux-model";
@@ -108,6 +111,11 @@ export default async function DashboardLayout({
     companyHubView: hubViewer.canView,
     // OGS-141: "Tất cả việc" — Admin hệ thống (có mọi key) hoặc vai trò có quyền "Xem tất cả việc" (cùng luật canViewAllWorkItems).
     allWorkView: permKeys.has("work_items.view_all"),
+    // OGS-146: 02 Dự án & Công việc / 07 Data Hub theo quyền (Admin có mọi key; bot không bị chặn — cùng luật canViewProjectArea).
+    projectsView: authzSession.user.blockedSpaceTypes.length === 0,
+    dataHubView: permKeys.has(DATA_HUB_VIEW_PERMISSION),
+    // 06 Nhân sự & Phân quyền: "hr.view" hoặc "hr.manage" (cùng luật canViewHrArea). Hồ sơ của mình vẫn ở menu tên (/profile).
+    hrView: permKeys.has(HR_VIEW_PERMISSION) || permKeys.has("hr.manage"),
   }).map((i) => ({
     key: i.key,
     num: i.num,
@@ -170,6 +178,10 @@ export default async function DashboardLayout({
         <MobileBottomNav shell={shell} />
         <FeedbackWidget />
         <KeyboardShortcuts />
+        {/* OGS-146: gõ thẳng URL khu không có quyền → máy chủ đưa về Trang chủ kèm ?denied=… → thông báo "Không có quyền". */}
+        <Suspense fallback={null}>
+          <AccessDeniedNotice />
+        </Suspense>
       </div>
     </div>
       </UserCardProvider>

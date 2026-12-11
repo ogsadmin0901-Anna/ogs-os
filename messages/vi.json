@@ -3794,6 +3794,14 @@
           "help": "Mở bảng phím tắt này"
         }
       },
+      "accessDenied": {
+        "title": "Không có quyền",
+        "area": {
+          "projects": "Bạn không có quyền xem Dự án & Công việc. Đã đưa bạn về Trang chủ.",
+          "data-hub": "Bạn không có quyền xem Data Hub. Đã đưa bạn về Trang chủ.",
+          "hr": "Bạn không có quyền xem Nhân sự & Phân quyền. Đã đưa bạn về Trang chủ."
+        }
+      },
       "mobileTabBar": {
         "dieuHuongChinh": "Điều hướng chính",
         "chuaDoc": ", {count} chưa đọc",
@@ -3802,6 +3810,7 @@
           "my-work": "Việc của tôi",
           "crm": "Khách hàng",
           "projects": "Dự án",
+          "calendar": "Lịch",
           "notifications": "Thông báo"
         }
       },
@@ -9642,6 +9651,8 @@
         "notifications_send": "Gửi thông báo hệ thống",
         "chat_manage": "Quản lý Chat: xoá kênh / tin nhắn của người khác, thêm / gỡ thành viên mọi kênh",
         "spaces_create": "Tạo không gian mới (Scrum / CRM)",
+        "projects_view": "Xem Dự án & Công việc: thấy mục Dự án & Công việc, vào các không gian loại Dự án (Scrum) mình là thành viên",
+        "hr_view": "Xem Nhân sự & Phân quyền: thấy mục Nhân sự & Phân quyền, xem danh sách nhân viên, sơ đồ tổ chức, hồ sơ người khác",
         "hr_manage": "Quản lý nhân sự: thêm / sửa hồ sơ NV, xem thông tin cá nhân & hợp đồng, NV nghỉ việc, xuất Excel, danh mục",
         "hr_salary": "Xem / sửa lương, phụ cấp, thuế & bảo hiểm của NV, xuất Excel kèm lương (Quản trị không tự có — phải gán vai trò)",
         "ceo_view": "Xem Tổng quan CEO (thấy menu, mở trang, danh sách chung, xuất CSV)",
@@ -9649,6 +9660,7 @@
         "finance_manage": "Quản lý Tài chính: tạo / sửa / xoá hợp đồng, hóa đơn, chặng thu, khoản chi, giao dịch NH, nhà cung cấp; chốt / mở kỳ (có luôn quyền Xem)",
         "commerce_view": "Xem Commerce Operations: thấy mục 04, mở trang Commerce Operations, xem hồ sơ vận hành, chiến dịch quảng cáo, số liệu, nhật ký thay đổi",
         "commerce_manage": "Quản lý Commerce Operations: tạo / sửa / lưu trữ hồ sơ vận hành và chiến dịch quảng cáo, nhập số liệu tay / CSV, chuyển trạng thái (có luôn quyền Xem)",
+        "datahub_view": "Xem Data Hub: thấy mục Data Hub, mở trang Data Hub",
         "datahub_agent_manage": "Sửa Điều khiển Agent: hồ sơ vận hành bot, Dừng / Chạy lại, bật / tắt Chỉ đọc",
         "datahub_kpi_manage": "Từ điển KPI: tạo / sửa KPI, tạo phiên bản, chốt số theo kỳ, thêm / gỡ nơi dùng",
         "datahub_formula_view": "Xem công thức nội bộ (công thức KPI, công thức các trường tự tính)",
@@ -9667,6 +9679,7 @@
         "notifications": "Thông báo",
         "chat": "Chat",
         "spaces": "Không gian",
+        "projects": "Dự án & Công việc",
         "hr": "Nhân sự",
         "ceo": "Tổng quan CEO",
         "finance": "Tài chính",
@@ -11000,6 +11013,9 @@
     "spaceCuaDuAnKhongEpic": "Không gian của dự án không có loại Nhóm việc — không tạo được nhóm việc mới",
     "duAnDaDuSoNhom": "Dự án đã đủ số nhóm việc tối đa — chọn nhóm có sẵn",
     "banKhongCoQuyenXemTatCaViec": "Bạn không có quyền xem tất cả việc",
+    "banKhongCoQuyenXemDuAn": "Bạn không có quyền xem Dự án & Công việc",
+    "banKhongCoQuyenXemDataHub": "Bạn không có quyền xem Data Hub",
+    "banKhongCoQuyenXemNhanSu": "Bạn không có quyền xem Nhân sự & Phân quyền",
     "nhapTenFreelancer": "Nhập tên freelancer",
     "emailChuaDungDinh": "Email chưa đúng định dạng",
     "soDienThoaiChiGom": "Số điện thoại chỉ gồm số, dấu cách, + - . ( )",

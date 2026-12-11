@@ -1,11 +1,11 @@
 // Logic thuần của 2 bố cục điện thoại / máy tính (OGS-74 / UX-05): thanh đáy 5 mục, phím tắt, sidebar thu gọn, panel chi tiết
 // kéo đổi độ rộng, sắp xếp / ẩn cột bảng. Giao diện: src/components/os/* — test: shell-ux-model.test.ts.
 
-import { MY_WORK_HREF, spaceIdOfPath, type AppNavKey } from "@/lib/app-shell/app-nav-model";
+import { CALENDAR_HREF, MY_WORK_HREF, isCalendarPage, spaceIdOfPath, type AppNavKey } from "@/lib/app-shell/app-nav-model";
 
 // ---------- Thanh đáy điện thoại ----------
 
-export type MobileTabKey = "home" | "my-work" | "projects" | "crm" | "notifications";
+export type MobileTabKey = "home" | "my-work" | "projects" | "calendar" | "crm" | "notifications";
 
 export interface MobileTab {
   key: MobileTabKey;
@@ -25,12 +25,15 @@ const CUSTOMER_PAGE = /^\/spaces\/[^/]+\/customers(\/|$)/;
  * Khách hàng luôn mở DANH SÁCH khách (không mở Pipeline): đang ở 1 space CRM → danh sách khách của chính space đó; chỉ sáng ở trang
  * danh sách / hồ sơ khách (Pipeline, Bảng… của space CRM không làm sáng — trước đây sáng cả ở Pipeline nên trông như "tab Khách hàng
  * mở kanban").
+ * OGS-146: người không thấy "Dự án & Công việc" (thiếu quyền Xem Dự án) có mục "Lịch" (lịch cá nhân: việc có hạn + họp) ở chỗ "Dự án":
+ * Trang chủ · Việc của tôi · Lịch · Khách hàng · Thông báo. `search` = query hiện tại (Lịch và Việc của tôi cùng đường dẫn /calendar).
  */
 export function mobileTabs(
   navItems: readonly { key: AppNavKey; href: string }[],
   activeKey: AppNavKey | null,
   pathname: string,
   menuOpen = false,
+  search = "",
 ): MobileTab[] {
   const href = (key: AppNavKey) => navItems.find((i) => i.key === key)?.href ?? null;
   const onNotifications = pathname === "/notifications" || pathname.startsWith("/notifications/");
@@ -38,6 +41,7 @@ export function mobileTabs(
   tabs.push({ key: "my-work", label: "Việc của tôi", href: href("my-work") ?? MY_WORK_HREF, active: !menuOpen && activeKey === "my-work" });
   const projects = href("projects");
   if (projects) tabs.push({ key: "projects", label: "Dự án", href: projects, active: !menuOpen && activeKey === "projects" });
+  else tabs.push({ key: "calendar", label: "Lịch", href: CALENDAR_HREF, active: !menuOpen && isCalendarPage(pathname, search) });
   const crm = href("crm");
   if (crm) {
     const spaceId = activeKey === "crm" ? spaceIdOfPath(pathname) : null;

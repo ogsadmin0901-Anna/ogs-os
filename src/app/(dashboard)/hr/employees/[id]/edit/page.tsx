@@ -1,13 +1,13 @@
 import { notFound, redirect } from "next/navigation";
 import { EmployeeWizard } from "@/components/hr/employee-wizard";
-import { requireHrViewer } from "@/lib/hr/access";
+import { requireHrDirectoryPage } from "@/lib/hr/access";
 import { isId } from "@/lib/ids";
 import { loadCatalogOptions, loadCellOwners, loadEmployeeFormValues, loadEmployeePickOptions } from "@/lib/hr/queries";
 
 // S3 — Sửa hồ sơ nhân viên (OGS-13, chỉ hr.manage). Hồ sơ tự tạo chưa có mã NV → bắt buộc nhập khi lưu.
 export default async function HrEmployeeEditPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { viewer } = await requireHrViewer();
+  const { viewer } = await requireHrDirectoryPage();
   if (!viewer.canManage) redirect(isId(id) ? `/hr/employees/${id}` : "/hr/employees");
   const initial = isId(id) ? await loadEmployeeFormValues(id) : null;
   if (!initial) notFound();

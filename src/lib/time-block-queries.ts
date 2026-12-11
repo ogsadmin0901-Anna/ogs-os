@@ -10,6 +10,7 @@ import { taskPercent } from "@/lib/work-week/progress";
 import {
   accessibleSpaceIds,
   calendarItemWhere,
+  calendarTaskWhere,
   canEditBlock,
   visibleWorkItemIds,
   visibleWorkItemWhere,
@@ -177,6 +178,14 @@ export function personFilter(ids: readonly string[] | null): string | { in: stri
  */
 export function parentWhere(access: CalendarAccess, spaceId?: string | null): Prisma.WorkItemWhereInput {
   return { AND: [calendarItemWhere(access, spaceId), IN_DELIVERY, visibleWorkWhere(), visibleWorkItemWhere(access.actorId)] };
+}
+
+/**
+ * Việc cha của subtask trên Lịch cá nhân — hạn chót và "Việc cần làm" (OGS-146): như parentWhere nhưng gồm việc của space CRM
+ * (Clients), trừ Deal — calendarTaskWhere.
+ */
+export function taskParentWhere(access: CalendarAccess, spaceId?: string | null): Prisma.WorkItemWhereInput {
+  return { AND: [calendarTaskWhere(access, spaceId), IN_DELIVERY, visibleWorkWhere(), visibleWorkItemWhere(access.actorId)] };
 }
 
 // ==================== Epic (màu) ====================
@@ -350,7 +359,7 @@ export async function findRangeBlocks(personId: string, from: Ymd, toExclusive: 
 
 /**
  * Việc (không gồm Epic) giao cho `personId` (PIC — không tính người tạo) + subtask giao cho người đó, ở mọi space hiện trên
- * Calendar (không gồm CRM), có hạn chót trong các ngày [from, toExclusive), gồm cả DONE (UI gạch ngang) — dòng
+ * Lịch cá nhân (gồm việc space CRM, trừ Deal — OGS-146), có hạn chót trong các ngày [from, toExclusive), gồm cả DONE (UI gạch ngang) — dòng
  * "Cả ngày" — lọc theo space / security level của NGƯỜI XEM. Cùng ngày: subtask trước, rồi work item.
  */
 export async function findRangeDeadlines(
@@ -366,14 +375,14 @@ export async function findRangeDeadlines(
       where: {
         deadline,
         assigneeId,
-        AND: [calendarItemWhere(access), NOT_EPIC, IN_DELIVERY, visibleWorkWhere(), visibleWorkItemWhere(access.actorId)],
+        AND: [calendarTaskWhere(access), NOT_EPIC, IN_DELIVERY, visibleWorkWhere(), visibleWorkItemWhere(access.actorId)],
       },
       select: DEADLINE_SELECT,
       orderBy: [{ deadline: "asc" }, { backlogOrder: "asc" }, { id: "asc" }],
       take: RANGE_DEADLINE_CAP,
     }),
     db.subtask.findMany({
-      where: { deadline, assigneeId, workItem: parentWhere(access) },
+      where: { deadline, assigneeId, workItem: taskParentWhere(access) },
       select: SUBTASK_DEADLINE_SELECT,
       orderBy: [{ deadline: "asc" }, { workItem: { backlogOrder: "asc" } }, { order: "asc" }, { id: "asc" }],
       take: RANGE_DEADLINE_CAP,
