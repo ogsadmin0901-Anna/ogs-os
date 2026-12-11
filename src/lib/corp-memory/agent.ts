@@ -17,7 +17,19 @@ import {
   parseNoteInput,
 } from "@/lib/corp-memory/notes";
 import { rewriteNoteFile } from "@/lib/corp-memory/note-write";
-import { buildMemoryIndex, collectLevelFolders, levelOrder, MEMORY_LEVELS, selectAgentFiles, type CandidateFile, type LevelTargets, type MemoryLevel } from "@/lib/corp-memory/select";
+import {
+  AGENT_MEMORY_BUDGET,
+  buildMemoryIndex,
+  collectLevelFolders,
+  levelOrder,
+  MEMORY_LEVELS,
+  selectAgentFiles,
+  type AgentMemoryFile,
+  type CandidateFile,
+  type LevelTargets,
+  type MemoryLevel,
+} from "@/lib/corp-memory/select";
+import { customerBriefFilesForTask, type CustomerBriefAgentFile } from "@/lib/crm/customer-brief-agent";
 import { routeNoteTarget } from "@/lib/corp-memory/visibility";
 import { ensureSituation } from "@/lib/corp-memory/situation";
 import { forgetSummarizedCodes } from "@/lib/agent/summary-queue";
@@ -31,6 +43,8 @@ import { ensureChildFolder, ensureMemoryFolders, ensureProductSpaceFolder, ensur
 const HOUR_SECONDS = 3600;
 
 interface TaskMemoryContext {
+  /** Id việc (đã qua resolveTaskId — bot đọc được). */
+  id: string;
   code: string;
   title: string;
   /** Dự án chứa việc — chỉ khi bot đọc được space của dự án. */
@@ -57,6 +71,7 @@ async function taskContext(session: AuthzSession, code: string): Promise<TaskMem
   // Thư mục dự án nằm dưới sản phẩm của DỰ ÁN; dự án chưa gắn sản phẩm → sản phẩm của việc (nếu có). Dự án bot không đọc được → KHÔNG
   // lấy sản phẩm của dự án đó (chỉ sản phẩm ghi trên việc / Epic cha).
   return {
+    id,
     code: taskCode(row) ?? code,
     title: row.title,
     projectId: project?.id ?? null,
@@ -104,6 +119,7 @@ async function taskCandidates(session: AuthzSession, ctx: TaskMemoryContext): Pr
  *  { task, files: [{ path, name, summary, contentMd, updatedAt, level, truncated }], truncated, omitted: [path], index: [{ path, summary,
  *    updatedAt, level, archived }] } — files theo ngân sách ~60 000 ký tự (dự án → space → sản phẩm → công ty; việc không dự án: sản
  *    phẩm → space → công ty — select.ts levelOrder; mới sửa trước, bỏ Lưu trữ). level: project | space | product | corp.
+ *  OGS-134: brief khách gắn việc (bot xem được khách) đứng đầu `files` / `index` — "Khách hàng/Brief khách hàng – <tên>.md", chỉ đọc.
  *  Có `path` → { task, file } đúng 1 file đầy đủ trong các tầng đó (kể cả Lưu trữ) — agent tự mở file trong mục lục khi cần. Thư mục bot
  *  không được thấy không có trong cả hai (path của nó → 404).
  */
@@ -114,15 +130,44 @@ export async function getCorpMemoryForAgent(session: AuthzSession, params: URLSe
   // "Tình hình hiện tại.md" của dự án + sản phẩm của việc: dựng lại nếu chưa có / cũ hơn 6 giờ (≤ ~5 giây, lỗi bỏ qua) rồi mới chọn file.
   // ctx.projectId chỉ có khi bot đọc được space của dự án; file nào bot không được thấy thì taskCandidates vẫn bỏ (visibility.ts).
   await ensureSituation({ projectId: ctx.projectId, productId: ctx.productId });
-  const candidates = await taskCandidates(session, ctx);
+  const order = levelOrder(ctx.projectId !== null);
+  const [candidates, briefs] = await Promise.all([taskCandidates(session, ctx), taskBriefFiles(session, ctx)]);
+  // Brief khách gắn việc (OGS-134): file chỉ đọc, xếp đầu (tầng gần nhất của việc), luôn nạp — phần ngân sách còn lại cho các file khác.
+  const level = order[0];
+  const briefCandidates: CandidateFile[] = briefs.map((b) => ({ path: b.path, name: b.name, summary: b.summary, contentMd: b.contentMd, updatedAt: b.updatedAt, level, archived: false }));
   const path = params.get("path")?.trim();
   if (path) {
-    const file = candidates.find((c) => c.path === path);
+    const file = [...briefCandidates, ...candidates].find((c) => c.path === path);
     if (!file) throw new AgentApiError(404, "Không có file này trong bộ nhớ của việc (xem index)");
     return { task: ctx.code, file: { ...file, updatedAt: file.updatedAt.toISOString() } };
   }
-  const order = levelOrder(ctx.projectId !== null);
-  return { task: ctx.code, ...selectAgentFiles(candidates, undefined, undefined, order), index: buildMemoryIndex(candidates, order) };
+  const briefFiles: AgentMemoryFile[] = briefs.map((b) => ({
+    path: b.path,
+    name: b.name,
+    summary: b.summary,
+    contentMd: b.contentMd,
+    updatedAt: b.updatedAt.toISOString(),
+    level,
+    truncated: b.truncated,
+  }));
+  const briefChars = briefs.reduce((n, b) => n + b.contentMd.length, 0);
+  const selected = selectAgentFiles(candidates, Math.max(0, AGENT_MEMORY_BUDGET - briefChars), undefined, order);
+  return {
+    task: ctx.code,
+    ...selected,
+    files: [...briefFiles, ...selected.files],
+    index: [...buildMemoryIndex(briefCandidates, order), ...buildMemoryIndex(candidates, order)],
+  };
+}
+
+/** Brief khách gắn việc mà bot xem được (src/lib/crm/customer-brief-agent.ts). Lỗi → bỏ qua (Bộ nhớ của việc vẫn trả phần còn lại). */
+async function taskBriefFiles(session: AuthzSession, ctx: TaskMemoryContext): Promise<CustomerBriefAgentFile[]> {
+  try {
+    return await customerBriefFilesForTask(session, { id: ctx.id, projectId: ctx.projectId });
+  } catch (err) {
+    console.error("[corp-memory] không nạp được brief khách", err);
+    return [];
+  }
 }
 
 /**

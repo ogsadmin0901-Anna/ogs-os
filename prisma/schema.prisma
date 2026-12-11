@@ -1810,6 +1810,8 @@ model User {
   spaceProjectFiles    SpaceProjectFile[]    @relation("SpaceProjectFileCreator")
   crmCustomerWorkItemLinks CrmCustomerWorkItem[] @relation("CrmCustomerWorkItemCreator")
   crmCustomerProjectLinks  CrmCustomerProject[]  @relation("CrmCustomerProjectCreator")
+  crmCustomerBriefsUpdated CrmCustomerBrief[]    @relation("CrmCustomerBriefUpdater")
+  crmCustomerBriefVersions CrmCustomerBriefVersion[] @relation("CrmCustomerBriefVersionCreator")
   projectTemplateApplications ProjectTemplateApplication[] @relation("ProjectTemplateApplicationCreator")
   projectWeeklyCheckInsCreated ProjectWeeklyCheckIn[] @relation("ProjectWeeklyCheckInCreator")
   projectWeeklyCheckInsUpdated ProjectWeeklyCheckIn[] @relation("ProjectWeeklyCheckInUpdater")
@@ -4185,6 +4187,8 @@ model CrmCustomer {
   /// Booking creator / video của khách (OGS-82).
   commerceCreatorBookings CommerceCreatorBooking[]
   commerceVideoBookings   CommerceVideoBooking[]
+  /// Brief khách hàng (OGS-134) — khối đầu tab Tổng quan, có lịch sử phiên bản.
+  brief                   CrmCustomerBrief?
   /// OGS-59 — Hồ sơ khách (tab "Thông tin & Đầu mối"). Mọi trường cho trống. Luật chuyển Active (pháp nhân + PIC + đầu mối
   /// chính còn hiệu lực hoặc lý do chưa xác định đầu mối): src/lib/crm/customer-info-model.ts.
   /// Pháp nhân ký HĐ — ô chữ tự do.
@@ -4957,6 +4961,44 @@ model CrmCustomerProject {
   @@index([projectId])
   @@index([createdById])
   @@map("crm_customer_project")
+}
+
+/// Brief khách hàng (OGS-134) — mỗi khách 1 brief (HTML từ trình soạn, không ảnh). `content` = nội dung bản hiện tại
+/// (`currentVersionId`). Lưu có thay đổi → thêm 1 dòng CrmCustomerBriefVersion; khôi phục = lưu nội dung bản cũ thành bản mới.
+/// Quyền: xem = xem được khách, lưu / khôi phục = sửa được khách (src/actions/crm-customer-brief.ts). Bảng: prisma/sql/2026-12-11-ogs134-customer-brief.sql.
+model CrmCustomerBrief {
+  id               String                    @id @default(cuid(2)) @db.VarChar(30)
+  customerId       String                    @unique @db.VarChar(30)
+  customer         CrmCustomer               @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  content          String                    @db.Text
+  /// Bản đang hiển thị — người lưu gửi kèm mã này; khác bản mới nhất → báo "vừa được X cập nhật", không ghi đè.
+  currentVersionId String?                   @db.VarChar(30)
+  updatedById      String?                   @db.VarChar(30)
+  updatedBy        User?                     @relation("CrmCustomerBriefUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt        DateTime                  @default(now()) @db.Timestamptz()
+  updatedAt        DateTime                  @updatedAt @db.Timestamptz()
+  versions         CrmCustomerBriefVersion[]
+
+  @@index([updatedById])
+  @@map("crm_customer_brief")
+}
+
+/// 1 bản của brief khách (OGS-134). versionNo tăng dần từ 1 trong 1 brief, không giới hạn số bản. restoredFromVersionNo = bản cũ được
+/// khôi phục thành bản này (null = lưu thường).
+model CrmCustomerBriefVersion {
+  id                    String           @id @default(cuid(2)) @db.VarChar(30)
+  briefId               String           @db.VarChar(30)
+  brief                 CrmCustomerBrief @relation(fields: [briefId], references: [id], onDelete: Cascade)
+  versionNo             Int
+  content               String           @db.Text
+  createdById           String?          @db.VarChar(30)
+  createdBy             User?            @relation("CrmCustomerBriefVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt             DateTime         @default(now()) @db.Timestamptz()
+  restoredFromVersionNo Int?
+
+  @@unique([briefId, versionNo])
+  @@index([createdById])
+  @@map("crm_customer_brief_version")
 }
 
 // ===== Mẫu quy trình (OGS-67) — áp vào dự án để tạo sẵn loạt việc. Mẫu → phiên bản (tạo xong không sửa) → bước.

@@ -50,6 +50,15 @@ export function CustomerTabSkeleton({ tab }: { tab: CustomerTab }) {
     <div className="space-y-3" aria-busy="true" aria-label={t("dangTai")}>
       {tab === "overview" ? (
         <div className="grid gap-3 xl:grid-cols-2">
+          {/* Khối Brief khách hàng (OGS-134) — trên cùng. */}
+          <div className={`${CARD} space-y-3 p-4 xl:col-span-2`}>
+            <div className="flex justify-between">
+              <Bone className="h-4 w-36" />
+              <Bone className="h-4 w-16" />
+            </div>
+            <Bone className="h-3 w-56" />
+            <Bone className="h-24 rounded-lg" />
+          </div>
           {[false, false, true, true].map((wide, i) => (
             <div key={i} className={`${CARD} space-y-3 p-4 ${wide ? "xl:col-span-2" : ""}`}>
               <div className="flex justify-between">

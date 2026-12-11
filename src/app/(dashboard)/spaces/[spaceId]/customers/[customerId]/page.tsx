@@ -13,6 +13,7 @@ import { getCustomerCustomFields, getCustomerFieldValues } from "@/actions/custo
 import { getCustomerChangeLogs, getCustomerFollowUps } from "@/actions/crm-customer-activities";
 import { getCustomer360, getCustomerDeals } from "@/actions/crm-customer-360";
 import { getCustomerLastInteraction } from "@/actions/crm-customer-overview";
+import { getCustomerBrief } from "@/actions/crm-customer-brief";
 import { getCustomerTimeline } from "@/actions/crm-customer-timeline";
 import { getCustomerWork } from "@/actions/crm-customer-work";
 import { getCustomerDealTab } from "@/actions/crm-deals";
@@ -53,7 +54,7 @@ import { getTranslations } from "next-intl/server";
 import type { Translate } from "@/i18n/translate";
 
 // Hồ sơ khách (OGS-58): đầu thẻ (tên, mã, PIC, trạng thái, liên hệ, thao tác — hiện ở mọi tab) + 5 tab cố định trên URL
-// (?tab=): Tổng quan (chỉ xem, thẻ số liệu dẫn tới danh sách đã lọc) · Thông tin & Đầu mối (OGS-59: phần Thông tin + Đầu mối)
+// (?tab=): Tổng quan (khối Brief khách hàng OGS-134 trên cùng + thẻ số liệu dẫn tới danh sách đã lọc) · Thông tin & Đầu mối (OGS-59: phần Thông tin + Đầu mối)
 // · Deal (?dealStatus=) · Dự án & Việc (OGS-61 — dự án / task gắn khách; bộ lọc ?due= đọc ở trình duyệt) · Hoạt động (?section= — Dòng thời gian, Hoạt động, Bình luận, Lịch sử
 // thay đổi). Tab 6 Hợp đồng & Thanh toán: chỉ quyền "customer.finance.view" — kiểm Ở SERVER khi render (mở thẳng
 // ?tab=finance không có quyền → "Không có quyền", HTML không có nội dung tab). Nội dung tab: OGS-69 (customer-finance-tab.tsx). Tab / bộ lọc lạ → Tổng quan / bỏ qua.
@@ -233,7 +234,8 @@ async function renderTab(tr: Translate, {
   const nowIso = new Date().toISOString();
   switch (view.tab) {
     case "overview": {
-      const [deals, work, last] = await Promise.all([
+      const [brief, deals, work, last] = await Promise.all([
+        settle(getCustomerBrief(customerId)),
         settle(getCustomerDeals(spaceId, customerId)),
         settle(getCustomerWork(spaceId, customerId)),
         settle(getCustomerLastInteraction(spaceId, customerId)),
@@ -241,6 +243,8 @@ async function renderTab(tr: Translate, {
       return (
         <CustomerOverviewPanel
           base={base}
+          customerId={customerId}
+          brief={brief}
           openDeals={deals.ok ? { ok: true, value: deals.value.filter((d) => d.outcome === "OPEN").length } : { ok: false }}
           work={work}
           lastInteraction={last}

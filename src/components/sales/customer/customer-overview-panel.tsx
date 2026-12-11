@@ -1,8 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { CustomerLastInteraction } from "@/actions/crm-customer-overview";
+import type { CustomerBriefData } from "@/actions/crm-customer-brief";
 import type { CustomerWork } from "@/actions/crm-customer-work";
 import { workItemHref } from "@/components/projects/project-ui";
+import { CustomerBriefBlock } from "@/components/sales/customer/customer-brief-block";
 import { formatVnDate } from "@/components/sales/customer/customer-format";
 import { Icon, type IconName } from "@/components/sales/customer/customer-icons";
 import { CARD, FOCUS_RING } from "@/components/sales/customer/customer-styles";
@@ -16,7 +18,7 @@ import type { Translate } from "@/i18n/translate";
 // (push history → Quay lại về Tổng quan). Không có dữ liệu → "Chưa có" (không hiện số 0), thẻ vẫn bấm được. Mỗi khối có nút
 // "Đi tới …"; nguồn dữ liệu của khối lỗi → chỉ khối đó hiện "Không tải được dữ liệu" + Thử lại.
 // Khối Dự án & Việc dùng đúng dữ liệu + luật lọc của tab Dự án & Việc (OGS-61, getCustomerWork) → bấm thẻ thấy đúng số việc.
-// Không "use client": render ở server.
+// Không "use client": render ở server. Riêng khối "Brief khách hàng" (OGS-134, trên cùng) là client component — soạn / lưu / lịch sử.
 
 /** Kết quả tải 1 nguồn số liệu: lỗi thì chỉ khối dùng nguồn đó hiện Lỗi. */
 export type Loaded<T> = { ok: true; value: T } | { ok: false };
@@ -33,6 +35,9 @@ const INTERACTION_LABEL = (t: Translate): Record<string, string> => ({
 
 interface CustomerOverviewPanelProps {
   base: string;
+  customerId: string;
+  /** Brief khách hàng (OGS-134) — lỗi tải thì chỉ khối Brief hiện Lỗi. */
+  brief: Loaded<CustomerBriefData>;
   /** Số deal đang mở (pha OPEN — deal-outcome.ts). */
   openDeals: Loaded<number>;
   work: Loaded<CustomerWork>;
@@ -41,12 +46,24 @@ interface CustomerOverviewPanelProps {
   nowIso: string;
 }
 
-export function CustomerOverviewPanel({ base, openDeals, work, lastInteraction, nowIso }: CustomerOverviewPanelProps) {
+export function CustomerOverviewPanel({ base, customerId, brief, openDeals, work, lastInteraction, nowIso }: CustomerOverviewPanelProps) {
   const t = useTranslations("components.sales.customer.customerOverviewPanel");
   const ws = work.ok ? summarizeCustomerWork(work.value, new Date(nowIso)) : null;
   const next = ws?.next ?? null;
   return (
     <div className="grid items-start gap-3 xl:grid-cols-2">
+      {brief.ok ? (
+        <CustomerBriefBlock key={customerId} customerId={customerId} initial={brief.value} />
+      ) : (
+        <section className={`${CARD} min-w-0 p-4 xl:col-span-2`} aria-label={t("briefKhachHang")}>
+          <h2 className="mb-3 inline-flex items-center gap-2 text-[13px] font-semibold text-slate-800">
+            <Icon name="note" size={14} className="text-slate-500" />
+            {t("briefKhachHang")}
+          </h2>
+          <TabError compact />
+        </section>
+      )}
+
       <Block title={t("deal")} icon="deal" goLabel={t("diToiDeal")} goHref={customerProfileHref(base, "deals")}>
         {openDeals.ok ? (
           <Cards>

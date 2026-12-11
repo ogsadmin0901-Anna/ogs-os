@@ -96,6 +96,9 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "Deal",
   "Pipeline",
   "lead",
+  // Khối "Brief khách hàng" + nút "Chuyển Notes vào Brief" (OGS-134, anh Thiên An chốt 11/12) — Notes = tên ô Notes cũ của khách
+  "Brief",
+  "Notes",
   // Pipeline Stage / Ngành (danh mục chuẩn 10.3)
   "Pitching",
   "Dealing contract",
