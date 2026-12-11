@@ -81,14 +81,18 @@ test("periodKeyOfKind / periodChoices / periodLabel", () => {
 // ---------- Bộ lọc ----------
 
 test("parsePnlFilters: giá trị lạ bị bỏ; hasContractFilter / hasAnyFilter; pnlQuery", () => {
-  const f = parsePnlFilters({ customer: "c1", project: "bad id!", service: "s1", channel: "TIKTOK", cc: "CC02" });
-  assert.deepEqual(f, { customerId: "c1", projectId: null, serviceId: "s1", channel: null, cc: "CC02" });
-  assert.equal(parsePnlFilters({ channel: "PMAX" }).channel, "PMAX");
+  const f = parsePnlFilters({ customer: "c1", project: "bad id!", service: "s1", source: "  ", channel: "PMAX", cc: "CC02" });
+  assert.deepEqual(f, { customerId: "c1", projectId: null, serviceId: "s1", leadSource: null, cc: "CC02" });
+  assert.equal(parsePnlFilters({ source: " PMAX " }).leadSource, "PMAX");
+  assert.equal(parsePnlFilters({ source: "Giới thiệu" }).leadSource, "Giới thiệu");
+  assert.equal(parsePnlFilters({ source: "x".repeat(101) }).leadSource, null);
+  assert.equal(parsePnlFilters({ source: "a\u0000b" }).leadSource, null);
   assert.equal(parsePnlFilters({ cc: "cc01" }).cc, null);
   assert.equal(hasContractFilter(EMPTY_FILTERS), false);
   assert.equal(hasAnyFilter({ ...EMPTY_FILTERS, cc: "CC01" }), true);
   assert.equal(hasContractFilter({ ...EMPTY_FILTERS, cc: "CC01" }), false);
-  assert.equal(hasContractFilter({ ...EMPTY_FILTERS, channel: "DIRECT" }), true);
+  assert.equal(hasContractFilter({ ...EMPTY_FILTERS, leadSource: "PMAX" }), true);
+  assert.equal(pnlQuery("2026-10", { ...EMPTY_FILTERS, leadSource: "Giới thiệu" }), "period=2026-10&source=Gi%E1%BB%9Bi+thi%E1%BB%87u");
   assert.equal(pnlQuery("2026-10", { ...EMPTY_FILTERS, cc: "CC01" }, { tab: "pnl" }), "tab=pnl&period=2026-10&cc=CC01");
 });
 

@@ -1175,7 +1175,6 @@
           "ma": "Mã",
           "ten": "Tên",
           "serviceCategory": "Nhóm dịch vụ",
-          "kenh": "Kênh",
           "pipelineStage": "Giai đoạn bán hàng",
           "dealStatus": "Trạng thái cơ hội",
           "giaTriDuKien": "Giá trị dự kiến",
@@ -1221,7 +1220,6 @@
           "vDGoiVanHanhGian": "VD: Gói vận hành gian hàng 2027",
           "serviceCategory": "Nhóm dịch vụ",
           "khongCo": "Không có",
-          "kenh": "Kênh",
           "dealSource": "Nguồn cơ hội",
           "nguoiPhuTrach": "Người phụ trách",
           "chuaGan": "— Chưa gán —",
@@ -3324,7 +3322,6 @@
         "dealNguon": "Cơ hội nguồn",
         "khongCoNhapSoTruc": "Không có — nhập số trực tiếp",
         "dichVu": "Dịch vụ",
-        "kenh": "Kênh",
         "nMVTarget": "Mục tiêu NMV",
         "nganSachDaDuyet": "Ngân sách đã duyệt",
         "kyDo": "Kỳ đo",
@@ -3339,7 +3336,6 @@
         "dichVu": "Dịch vụ",
         "chuaCoDanhMucDich": "Chưa có danh mục dịch vụ — thêm ở Cài đặt của không gian CRM.",
         "chuaChon": "Chưa chọn",
-        "kenh": "Kênh",
         "mucTieuKPI": "Mục tiêu / KPI",
         "khongBatBuoc": "(không bắt buộc)",
         "vDROAS41000": "VD: ROAS ≥ 4, 1.000 đơn / tháng",
@@ -3348,8 +3344,7 @@
         "d": "₫",
         "chuaNhap": "Chưa nhập",
         "nganSachDaDuyet": "Ngân sách đã duyệt",
-        "kyDo": "Kỳ đo",
-        "direct": "Trực tiếp"
+        "kyDo": "Kỳ đo"
       },
       "projectChatTab": {
         "khongTaiDuocNhomChat": "Không tải được nhóm chat của dự án",
@@ -4298,7 +4293,7 @@
           "vaiTro": "Vai trò",
           "email": "Email",
           "sDT": "SĐT",
-          "kenh": "Kênh",
+          "kenh": "Kênh liên hệ",
           "thaoTac": "Thao tác",
           "chinh": "Chính",
           "hetHieuLuc": "Hết hiệu lực",
@@ -7092,10 +7087,6 @@
       "OPEN": "Đang mở",
       "WON": "Chốt thắng",
       "LOST": "Chốt thua"
-    },
-    "dealChannel": {
-      "DIRECT": "Trực tiếp",
-      "PMAX": "PMAX"
     },
     "planItemState": {
       "de-xuat": "Chờ duyệt",

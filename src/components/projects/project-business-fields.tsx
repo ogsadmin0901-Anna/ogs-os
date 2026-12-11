@@ -4,24 +4,23 @@ import { useId } from "react";
 import { CustomSelect } from "@/components/custom-select";
 import { AutoGrowTextarea } from "@/components/ui/auto-grow-textarea";
 import type { Ymd } from "@/lib/calendar-time";
-import type { ProjectBusinessInfo, ProjectBusinessInput, ProjectChannel, ProjectServiceCategoryRef } from "@/lib/projects/types";
+import type { ProjectBusinessInfo, ProjectBusinessInput, ProjectServiceCategoryRef } from "@/lib/projects/types";
 import { DateRangeFields, FIELD_LABEL, isValidRange, NO_VALUE, NumberField, SelectField } from "./project-fields";
 import { TEXTAREA } from "./project-ui";
 import { useTranslations } from "next-intl";
-import type { Translate } from "@/i18n/translate";
 
-// Ô thông tin kinh doanh của dự án (OGS-35 PRJ-01) — dùng chung hộp Tạo / Sửa dự án: Dự án nội bộ (không gắn khách), Dịch vụ, Kênh
-// (Direct / PMAX), Mục tiêu / KPI, và NMV target / Ngân sách đã duyệt / Kỳ đo — 3 ô cuối chỉ nhập khi dự án KHÔNG có deal nguồn (có
+// Ô thông tin kinh doanh của dự án (OGS-35 PRJ-01) — dùng chung hộp Tạo / Sửa dự án: Dự án nội bộ (không gắn khách), Dịch vụ,
+// Mục tiêu / KPI, và NMV target / Ngân sách đã duyệt / Kỳ đo — 3 ô cuối chỉ nhập khi dự án KHÔNG có deal nguồn (có
 // deal thì số lấy từ deal lúc bàn giao, chỉ xem ở Tổng quan). Khách chính gắn ở hồ sơ khách (tab "Dự án & Việc").
 
 export const KPI_MAX = 5000;
 
-export const CHANNEL_LABEL = (t: Translate): Record<ProjectChannel, string> => ({ DIRECT: t("direct"), PMAX: "PMAX" });
+// OGS-129: bỏ ô Kênh (Direct / PMAX) — trùng Nguồn lead của khách. Cột channel trong DB giữ nguyên (bàn giao deal vẫn chép ngầm),
+// form không gửi channel nên lưu dự án không đổi giá trị cũ.
 
 export interface BusinessDraft {
   isInternal: boolean;
   serviceCategoryId: string;
-  channel: "" | ProjectChannel;
   goalKpi: string;
   nmvTarget: number | null;
   approvedBudget: number | null;
@@ -32,7 +31,6 @@ export interface BusinessDraft {
 export const EMPTY_BUSINESS: BusinessDraft = {
   isInternal: false,
   serviceCategoryId: NO_VALUE,
-  channel: "",
   goalKpi: "",
   nmvTarget: null,
   approvedBudget: null,
@@ -44,7 +42,6 @@ export function businessDraftOf(isInternal: boolean, b: ProjectBusinessInfo): Bu
   return {
     isInternal,
     serviceCategoryId: b.serviceCategory?.id ?? NO_VALUE,
-    channel: b.channel ?? "",
     goalKpi: b.goalKpi ?? "",
     nmvTarget: b.nmvTarget,
     approvedBudget: b.approvedBudget,
@@ -64,7 +61,6 @@ export function businessPatch(d: BusinessDraft, base: BusinessDraft | null, hasD
   const out: ProjectBusinessInput = {};
   if (d.isInternal !== b.isInternal) out.isInternal = d.isInternal;
   if (d.serviceCategoryId !== b.serviceCategoryId) out.serviceCategoryId = d.serviceCategoryId || null;
-  if (d.channel !== b.channel) out.channel = d.channel || null;
   if (d.goalKpi.trim() !== b.goalKpi.trim()) out.goalKpi = d.goalKpi.trim() || null;
   if (hasDeal) return out;
   if (d.nmvTarget !== b.nmvTarget) out.nmvTarget = d.nmvTarget;
@@ -126,21 +122,6 @@ export function ProjectBusinessFields({
               value={value.serviceCategoryId}
               onChange={(v) => set("serviceCategoryId", v)}
               options={[{ value: NO_VALUE, label: t("chuaChon") }, ...services.map((s) => ({ value: s.id, label: s.name }))]}
-            />
-          )}
-        </SelectField>
-        <SelectField label={t("kenh")}>
-          {(id) => (
-            <CustomSelect
-              size="sm"
-              aria-labelledby={id}
-              value={value.channel}
-              onChange={(v) => set("channel", v === "DIRECT" || v === "PMAX" ? v : "")}
-              options={[
-                { value: "", label: t("chuaChon") },
-                { value: "DIRECT", label: CHANNEL_LABEL(t).DIRECT },
-                { value: "PMAX", label: CHANNEL_LABEL(t).PMAX },
-              ]}
             />
           )}
         </SelectField>

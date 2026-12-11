@@ -24,13 +24,23 @@ const day = (ymdText: string) => new Date(`${ymdText}T00:00:00.000Z`);
 /** Số bản ghi tối đa mỗi danh sách "Chưa phân loại" (phần còn lại báo "Còn N bản ghi nữa"). */
 export const UNCLASSIFIED_LIMIT = 200;
 
-/** Lọc hợp đồng theo khách / dự án / dịch vụ / kênh (qua dự án của hợp đồng). null = không lọc. */
+/**
+ * Lọc hợp đồng theo khách / dự án / dịch vụ / nguồn lead (qua dự án của hợp đồng). null = không lọc.
+ * Nguồn lead (OGS-129, thay Kênh của dự án): khách gắn với dự án của hợp đồng có Nguồn lead mang tên đã chọn. Lọc cả khách lẫn
+ * nguồn → cùng 1 khách phải khớp cả hai.
+ */
 export function contractScopeWhere(f: PnlFilters): Prisma.FinContractWhereInput | null {
   if (!hasContractFilter(f)) return null;
   const project: Prisma.SpaceProjectWhereInput = {};
   if (f.serviceId) project.serviceCategoryId = f.serviceId;
-  if (f.channel) project.channel = f.channel;
-  if (f.customerId) project.crmCustomerLinks = { some: { customerId: f.customerId } };
+  if (f.customerId || f.leadSource) {
+    project.crmCustomerLinks = {
+      some: {
+        ...(f.customerId ? { customerId: f.customerId } : {}),
+        ...(f.leadSource ? { customer: { is: { leadSource: { is: { name: f.leadSource } } } } } : {}),
+      },
+    };
+  }
   return {
     projectId: f.projectId ? f.projectId : { not: null },
     ...(Object.keys(project).length > 0 ? { project: { is: project } } : {}),
@@ -93,7 +103,7 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
 /** Lựa chọn của bộ lọc: chỉ khách / dự án / dịch vụ đang có hợp đồng Finance; Cost Center = danh mục CC. */
 export async function loadPnlFilterOptions(): Promise<PnlFilterOptions> {
   await requireFinanceView();
-  const [projects, costCenters] = await Promise.all([
+  const [projects, costCenters, leadSources] = await Promise.all([
     db.spaceProject.findMany({
       where: { finContracts: { some: {} } },
       select: {
@@ -107,6 +117,8 @@ export async function loadPnlFilterOptions(): Promise<PnlFilterOptions> {
       take: 2000,
     }),
     db.finCostCenter.findMany({ select: { code: true, name: true }, orderBy: { code: "asc" } }),
+    // Mọi nguồn trong danh mục Nguồn lead (mọi space CRM) — gộp theo tên.
+    db.crmLeadSource.findMany({ select: { name: true }, distinct: ["name"], orderBy: { name: "asc" }, take: 500 }),
   ]);
   const customers = new Map<string, string>();
   const services = new Map<string, string>();
@@ -119,6 +131,7 @@ export async function loadPnlFilterOptions(): Promise<PnlFilterOptions> {
     customers: sorted(customers),
     projects: projects.map((p) => ({ value: p.id, label: `${p.projectCode ? `${p.projectCode} · ` : ""}${p.name}` })),
     services: sorted(services),
+    leadSources: leadSources.map((s) => ({ value: s.name, label: s.name })).sort((a, b) => a.label.localeCompare(b.label, "vi")),
     costCenters: costCenters.map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` })),
   };
 }

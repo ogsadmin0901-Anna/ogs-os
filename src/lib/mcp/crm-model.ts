@@ -5,7 +5,7 @@
 
 import type { ToolArgs, ToolDef } from "@/lib/mcp/tool-defs";
 import { ToolInputError } from "@/lib/mcp/tool-error";
-import { DEAL_CHANNELS, DEAL_CURRENCIES, type DealChannel } from "@/lib/crm/deal-model";
+import { DEAL_CURRENCIES } from "@/lib/crm/deal-model";
 import type { ContactChannel, ContactRole } from "@/lib/crm/customer-info-model";
 import type { InteractionType } from "@/lib/crm/customer-activity-model";
 
@@ -64,7 +64,6 @@ const CUSTOMER_FIELDS = {
 const DEAL_FIELDS = {
   stage: str("Pipeline Stage, đúng tên stage của space (vd Pitching, Dealing contract, Sign off, Cancel)"),
   service_category: strOrNull("Service Category, đúng tên trong danh mục"),
-  channel: { type: ["string", "null"], enum: [...DEAL_CHANNELS, null], description: "Kênh: DIRECT hoặc PMAX; null = xoá" },
   deal_source: strOrNull("Deal Source (Nguồn lead), đúng tên trong danh mục Nguồn lead"),
   pic: PIC("Username người phụ trách deal — thành viên space; null = bỏ người phụ trách"),
   value: MONEY,
@@ -261,16 +260,10 @@ const ACTIVITY_ALIASES: Record<string, InteractionType> = {
   email: "EMAIL", mail: "EMAIL",
   note: "NOTE", "ghi chu": "NOTE",
 };
-const DEAL_CHANNEL_ALIASES: Record<string, DealChannel> = { direct: "DIRECT", pmax: "PMAX" };
 
 export const contactRoleArg = (v: unknown) => pickAlias("role", v, ROLE_ALIASES, ["DECISION", "OPERATION", "ACCOUNTING"]);
 export const contactChannelArg = (v: unknown) => pickAlias("channel", v, CHANNEL_ALIASES, ["PHONE", "ZALO", "EMAIL", "OTHER"]);
 export const activityTypeArg = (v: unknown) => pickAlias("type", v, ACTIVITY_ALIASES, ["MEETING", "CALL", "EMAIL", "NOTE"]);
-/** Kênh deal: null = xoá. */
-export function dealChannelArg(v: unknown): DealChannel | null {
-  if (v === null) return null;
-  return pickAlias("channel", v, DEAL_CHANNEL_ALIASES, [...DEAL_CHANNELS]);
-}
 
 export function currencyArg(v: unknown): string {
   const s = typeof v === "string" ? v.trim().toUpperCase() : "";
@@ -441,7 +434,7 @@ export function dealWritePlan(args: ToolArgs): DealWritePlan {
   put("title", "title", title);
   put("value", "dealValue", moneyOrNull(args, "value"));
   if (sent(args, "currency")) put("currency", "currency", currencyArg(args.currency));
-  if (sent(args, "channel")) put("channel", "channel", dealChannelArg(args.channel));
+  // OGS-129: bỏ tham số "channel" (Kênh Direct / PMAX trùng Nguồn lead) — không gửi nên Kênh cũ trong DB giữ nguyên.
   put("expected_close_date", "expectedCloseDate", ymdOrNull(args, "expected_close_date"));
   put("follow_up_date", "followUpDate", ymdOrNull(args, "follow_up_date"));
   put("next_action", "nextAction", textOrNull(args, "next_action", 500));
@@ -480,7 +473,7 @@ const FIELD_VI: Record<string, string> = {
   contact_unknown_reason: "lý do chưa xác định đầu mối",
   stage: "stage",
   service_category: "Service Category",
-  channel: "kênh",
+  channel: "kênh liên hệ",
   deal_source: "Deal Source",
   value: "giá trị",
   currency: "tiền tệ",

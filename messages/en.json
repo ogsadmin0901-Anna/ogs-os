@@ -1175,7 +1175,6 @@
           "ma": "Code",
           "ten": "Name",
           "serviceCategory": "Service Category",
-          "kenh": "Channel",
           "pipelineStage": "Pipeline Stage",
           "dealStatus": "Deal Status",
           "giaTriDuKien": "Expected value",
@@ -1221,7 +1220,6 @@
           "vDGoiVanHanhGian": "E.g. Store operations package 2027",
           "serviceCategory": "Service Category",
           "khongCo": "None",
-          "kenh": "Channel",
           "dealSource": "Deal Source",
           "nguoiPhuTrach": "Owner (PIC)",
           "chuaGan": "— Unassigned —",
@@ -3324,7 +3322,6 @@
         "dealNguon": "Source deal",
         "khongCoNhapSoTruc": "None — enter figures directly",
         "dichVu": "Service",
-        "kenh": "Channel",
         "nMVTarget": "NMV target",
         "nganSachDaDuyet": "Approved budget",
         "kyDo": "Measurement period",
@@ -3339,7 +3336,6 @@
         "dichVu": "Service",
         "chuaCoDanhMucDich": "No service catalog yet — add it in the CRM space's Settings.",
         "chuaChon": "Not selected",
-        "kenh": "Channel",
         "mucTieuKPI": "Goal / KPI",
         "khongBatBuoc": "(optional)",
         "vDROAS41000": "E.g. ROAS ≥ 4, 1,000 orders / month",
@@ -3348,8 +3344,7 @@
         "d": "VND",
         "chuaNhap": "Not entered",
         "nganSachDaDuyet": "Approved budget",
-        "kyDo": "Measurement period",
-        "direct": "Direct"
+        "kyDo": "Measurement period"
       },
       "projectChatTab": {
         "khongTaiDuocNhomChat": "Couldn't load the project's chat group",
@@ -4298,7 +4293,7 @@
           "vaiTro": "Role",
           "email": "Email",
           "sDT": "Phone",
-          "kenh": "Channel",
+          "kenh": "Contact channel",
           "thaoTac": "Actions",
           "chinh": "Primary",
           "hetHieuLuc": "Inactive",
@@ -7092,10 +7087,6 @@
       "OPEN": "Open",
       "WON": "Won",
       "LOST": "Lost"
-    },
-    "dealChannel": {
-      "DIRECT": "Direct",
-      "PMAX": "PMAX"
     },
     "planItemState": {
       "de-xuat": "In review",

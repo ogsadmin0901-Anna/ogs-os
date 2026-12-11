@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
       customer: label(view.options.customers, filters.customerId),
       project: label(view.options.projects, filters.projectId),
       service: label(view.options.services, filters.serviceId),
-      channel: filters.channel ? t.channel[filters.channel] : null,
+      leadSource: filters.leadSource,
       cc: label(view.options.costCenters, filters.cc),
     },
     t,

@@ -11,7 +11,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, GoalModal, MODAL_INPUT, MODAL_TEXTAREA, Mod
 import { useFormat } from "@/components/i18n/use-format";
 import { DealStatusBadge } from "@/components/crm/deals/deal-format";
 import { actionErrorMessage } from "@/lib/action-error";
-import { DEAL_CHANNELS, DEAL_CURRENCIES, isValidQuoteUrl, LOSS_REASON_MAX, measureRangeError, NEXT_ACTION_MAX, QUOTE_VERSION_MAX, type DealChannel, type DealStatus } from "@/lib/crm/deal-model";
+import { DEAL_CURRENCIES, isValidQuoteUrl, LOSS_REASON_MAX, measureRangeError, NEXT_ACTION_MAX, QUOTE_VERSION_MAX, type DealStatus } from "@/lib/crm/deal-model";
 import { useTranslations } from "next-intl";
 
 // Form thêm / sửa deal của tab Deal (OGS-60): đủ trường nhập của spec mục 6; Mã, Customer_ID, tuổi deal, thời điểm đổi stage,
@@ -63,14 +63,12 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 
 export function DealFormDialog({ spaceId, customerId, customerName, data, members, meId, deal, onClose, onSaved }: Props) {
   const tlLibText = useTranslations("common.libText");
-  const tlDealChannel = useTranslations("common.dealChannel");
   const t = useTranslations("components.crm.deals.dealFormDialog");
   const fmt = useFormat();
   const uid = useId();
   const f = (name: string) => `${uid}-${name}`;
   const [title, setTitle] = useState(deal?.title ?? "");
   const [serviceCategoryId, setServiceCategoryId] = useState(deal?.serviceCategory?.id ?? "");
-  const [channel, setChannel] = useState<DealChannel | "">(deal?.channel ?? "");
   const [leadSourceId, setLeadSourceId] = useState(deal?.leadSourceId ?? "");
   const [ownerId, setOwnerId] = useState(deal ? deal.owner?.id ?? "" : meId);
   const [stageId, setStageId] = useState(deal?.stage?.id ?? data.stages[0]?.id ?? "");
@@ -129,7 +127,6 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
       title: title.trim(),
       stageId: stageId || null,
       serviceCategoryId: serviceCategoryId || null,
-      channel: channel || null,
       expectedCloseDate: expectedCloseDate || null,
       followUpDate: followUpDate || null,
       nextAction: nextAction.trim() || null,
@@ -218,14 +215,6 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
         </div>
         <ModalField label={t("serviceCategory")} labelId={f("cat")} hint={settingsHint(categoryItems, "service-categories")}>
           <CustomSelect value={serviceCategoryId} onChange={setServiceCategoryId} options={categoryOptions} aria-labelledby={f("cat")} emptyText={t("khongCoDichVuPhuHop")} alwaysSearchable />
-        </ModalField>
-        <ModalField label={t("kenh")} labelId={f("channel")}>
-          <CustomSelect
-            value={channel}
-            onChange={(v) => setChannel(v as DealChannel | "")}
-            options={[{ value: "", label: t("chuaChon") }, ...DEAL_CHANNELS.map((c) => ({ value: c, label: tlDealChannel(c) }))]}
-            aria-labelledby={f("channel")}
-          />
         </ModalField>
         <ModalField label={t("dealSource")} labelId={f("source")} hint={settingsHint(sourceItems, "lead-sources")}>
           <CustomSelect value={leadSourceId} onChange={setLeadSourceId} options={sourceOptions} aria-labelledby={f("source")} emptyText={t("khongCo")} />

@@ -12,7 +12,6 @@ import {
   currencyArg,
   customerRefArg,
   customerWritePlan,
-  dealChannelArg,
   dealRefArg,
   dealWritePlan,
   mcpLogText,
@@ -106,9 +105,6 @@ test("enum arguments accept codes and Vietnamese words", () => {
   assert.equal(contactRoleArg("DECISION"), "DECISION");
   assert.equal(contactChannelArg("zalo"), "ZALO");
   assert.equal(contactChannelArg("điện thoại"), "PHONE");
-  assert.equal(dealChannelArg("Direct"), "DIRECT");
-  assert.equal(dealChannelArg(null), null);
-  assert.throws(() => dealChannelArg("Facebook"), /"channel" chỉ nhận: DIRECT, PMAX/);
   assert.equal(currencyArg("usd"), "USD");
   assert.throws(() => currencyArg("JPY"), ToolInputError);
 });
@@ -153,7 +149,6 @@ test("dealWritePlan maps tool keys to createWorkItem / updateWorkItem fields", (
     stage: "Cancel",
     value: 120000000,
     currency: "vnd",
-    channel: "pmax",
     expected_close_date: "2027-01-15",
     loss_reason: "Khách dừng ngân sách",
     pic: "binh.lt",
@@ -162,7 +157,6 @@ test("dealWritePlan maps tool keys to createWorkItem / updateWorkItem fields", (
     title: "Gói SEO 2027",
     dealValue: 120000000,
     currency: "VND",
-    channel: "PMAX",
     expectedCloseDate: "2027-01-15",
     lossReason: "Khách dừng ngân sách",
   });

@@ -11,7 +11,6 @@ import { formatYmd } from "@/lib/finance/finance-format";
 import { finMessages, fmt, type FinLocale, type FinMessages } from "@/lib/finance/pnl-i18n";
 import {
   EMPTY_FILTERS,
-  PNL_CHANNELS,
   formatCell,
   hasAnyFilter,
   hasContractFilter,
@@ -125,12 +124,12 @@ export function PnlTab({ view, locale, nowIso }: { view: PnlView; locale: FinLoc
           />
           <CustomSelect
             variant="filter"
-            label={t.filters.channel}
+            label={t.filters.leadSource}
             allValue=""
-            value={filters.channel ?? ""}
-            onChange={(v) => setFilter("channel", v)}
-            options={[allOpt, ...PNL_CHANNELS.map((c) => ({ value: c, label: t.channel[c] }))]}
-            aria-label={t.filters.channel}
+            value={filters.leadSource ?? ""}
+            onChange={(v) => setFilter("leadSource", v)}
+            options={[allOpt, ...view.options.leadSources]}
+            aria-label={t.filters.leadSource}
           />
           <CustomSelect
             variant="filter"

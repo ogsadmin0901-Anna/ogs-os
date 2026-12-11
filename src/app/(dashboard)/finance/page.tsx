@@ -26,7 +26,7 @@ import { getTranslations } from "next-intl/server";
 // 05 · Báo cáo & Tài chính (OGS-69 FIN-01/02): 6 tab trên URL (?tab=) — Hợp đồng · Hóa đơn · Khoản chi · Giao dịch NH · Nhà cung cấp
 // · Khóa kỳ. Máy chủ kiểm finance.view TRƯỚC khi đọc gì; không có quyền → "Không có quyền", HTML không có con số nào.
 // Nút Thêm / Sửa / Xóa / Chốt kỳ chỉ khi có finance.manage (action kiểm lại). Lỗi tải → thông báo + Thử lại.
-// OGS-85: tab "Doanh thu / Chi phí / Lợi nhuận" (?tab=pnl&period=&customer=&project=&service=&channel=&cc=) và nhật ký Khóa kỳ; 2 tab này
+// OGS-85: tab "Doanh thu / Chi phí / Lợi nhuận" (?tab=pnl&period=&customer=&project=&service=&source=&cc=) và nhật ký Khóa kỳ; 2 tab này
 // song ngữ VI / EN theo ngôn ngữ chung của người dùng (OGS-73). ?tab=expenses&edit=<id> mở sẵn form sửa khoản chi (link từ khối Chưa phân loại).
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;

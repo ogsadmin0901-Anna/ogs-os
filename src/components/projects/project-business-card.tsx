@@ -8,7 +8,6 @@ import { EMPTY_VALUE, formatAmount, formatRange } from "@/lib/projects/format";
 import type { ProjectDetail } from "@/lib/projects/types";
 import { cn } from "@/lib/utils";
 import type { EditFocus } from "./project-edit-dialog";
-import { CHANNEL_LABEL } from "./project-business-fields";
 import { ProjectCustomerText, ProjectNextMilestone, ProjectTaskCounts, ProjectTaskProgress } from "./project-prj-facts";
 import { BLOCK_TITLE, CARD, FOCUS, SMALL_BUTTON, workItemHref } from "./project-ui";
 import { useTranslations } from "next-intl";
@@ -38,7 +37,6 @@ function money(t: Translate, value: number | null, currency: string | null, loca
 
 export function ProjectBusinessCard({ detail, onEdit }: { detail: ProjectDetail; onEdit: (focus: EditFocus) => void }) {
   const locale = useAppLocale();
-  const tProjectBusinessFields = useTranslations("components.projects.projectBusinessFields");
   const t = useTranslations("components.projects.projectBusinessCard");
   const b = detail.business;
   const deal = b.sourceDeal;
@@ -72,7 +70,6 @@ export function ProjectBusinessCard({ detail, onEdit }: { detail: ProjectDetail;
           )}
         </Fact>
         <Fact label={t("dichVu")}>{b.serviceCategory?.name ?? empty}</Fact>
-        <Fact label={t("kenh")}>{b.channel ? CHANNEL_LABEL(tProjectBusinessFields)[b.channel] : empty}</Fact>
         <Fact label={t("nMVTarget")}>
           {money(t, b.nmvTarget, "VND", locale)}
           {b.nmvTarget !== null && fromDeal}

@@ -240,19 +240,17 @@ const TH = "whitespace-nowrap px-3 py-2.5 text-left text-[11px] font-semibold up
 const TD = "px-3 py-2.5 align-middle text-[13px] text-slate-700";
 
 function DealTable({ deals, today, onOpen, onHandover }: { deals: DealTabRow[]; today: string; onOpen: (d: DealTabRow) => void; onHandover: (d: DealTabRow) => void }) {
-  const tlDealChannel = useTranslations("common.dealChannel");
   const locale = useAppLocale();
   const t = useTranslations("components.crm.deals.customerDealsTab");
   return (
     <div className={`${CARD} overflow-x-auto`}>
-      <table className="w-full min-w-[1100px]">
+      <table className="w-full min-w-[1000px]">
         <caption className="sr-only">{t("dealCuaKhachHang")}</caption>
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50/80">
             <th scope="col" className={TH}>{t("ma")}</th>
             <th scope="col" className={TH}>{t("ten")}</th>
             <th scope="col" className={TH}>{t("serviceCategory")}</th>
-            <th scope="col" className={TH}>{t("kenh")}</th>
             <th scope="col" className={TH}>{t("pipelineStage")}</th>
             <th scope="col" className={TH}>{t("dealStatus")}</th>
             <th scope="col" className={`${TH} text-right`}>{t("giaTriDuKien")}</th>
@@ -278,7 +276,6 @@ function DealTable({ deals, today, onOpen, onHandover }: { deals: DealTabRow[]; 
                   {d.handover && <span className="mt-0.5 block truncate text-[12px] text-slate-500">{t("duAn", { value: d.handover.name ?? t("daBanGiao") })}</span>}
                 </td>
                 <td className={TD}>{d.serviceCategory?.name ?? "—"}</td>
-                <td className={TD}>{d.channel ? tlDealChannel(d.channel) : "—"}</td>
                 <td className={TD}><StageChip stage={d.stage} /></td>
                 <td className={TD}><DealStatusBadge status={d.status} /></td>
                 <td className={`${TD} whitespace-nowrap text-right tabular-nums`}>{formatDealMoney(d.value, d.currency, locale)}</td>

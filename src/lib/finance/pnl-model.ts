@@ -122,41 +122,47 @@ export function periodLabel(key: string, locale: FinLocale, t: Pick<FinMessages,
 
 // ---------- Bộ lọc ----------
 
-export const PNL_CHANNELS = ["DIRECT", "PMAX"] as const;
-export type PnlChannel = (typeof PNL_CHANNELS)[number];
-
 export interface PnlFilters {
   customerId: string | null;
   projectId: string | null;
   serviceId: string | null;
-  channel: PnlChannel | null;
+  /**
+   * Tên Nguồn lead của khách gắn với dự án của hợp đồng (OGS-129 — thay bộ lọc Kênh Direct / PMAX). Lọc theo TÊN vì danh mục
+   * Nguồn lead nằm riêng từng space CRM: chọn "PMAX" = mọi nguồn tên PMAX ở mọi space.
+   */
+  leadSource: string | null;
   /** Mã Cost Center (vd "CC01"). */
   cc: string | null;
 }
 
-export const EMPTY_FILTERS: PnlFilters = { customerId: null, projectId: null, serviceId: null, channel: null, cc: null };
+export const EMPTY_FILTERS: PnlFilters = { customerId: null, projectId: null, serviceId: null, leadSource: null, cc: null };
 
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const CC_RE = /^[A-Z0-9]{1,10}$/;
 
 const pickId = (v: unknown) => (typeof v === "string" && ID_RE.test(v) ? v : null);
+/** Tên Nguồn lead tối đa 100 ký tự (như danh mục), không ký tự điều khiển. */
+const pickName = (v: unknown) => {
+  if (typeof v !== "string") return null;
+  const name = v.trim();
+  return name && name.length <= 100 && !/[\u0000-\u001f\u007f]/.test(name) ? name : null;
+};
 
 /** Query string → bộ lọc; giá trị lạ bị bỏ (coi như không lọc). */
 export function parsePnlFilters(params: Record<string, unknown>): PnlFilters {
-  const channel = params.channel;
   const cc = params.cc;
   return {
     customerId: pickId(params.customer),
     projectId: pickId(params.project),
     serviceId: pickId(params.service),
-    channel: typeof channel === "string" && (PNL_CHANNELS as readonly string[]).includes(channel) ? (channel as PnlChannel) : null,
+    leadSource: pickName(params.source),
     cc: typeof cc === "string" && CC_RE.test(cc) ? cc : null,
   };
 }
 
-/** Bộ lọc theo hợp đồng (khách / dự án / dịch vụ / kênh). */
+/** Bộ lọc theo hợp đồng (khách / dự án / dịch vụ / nguồn lead). */
 export function hasContractFilter(f: PnlFilters): boolean {
-  return !!(f.customerId || f.projectId || f.serviceId || f.channel);
+  return !!(f.customerId || f.projectId || f.serviceId || f.leadSource);
 }
 
 export function hasAnyFilter(f: PnlFilters): boolean {
@@ -171,7 +177,7 @@ export function pnlQuery(periodKey: string, f: PnlFilters, extra: Record<string,
   if (f.customerId) q.set("customer", f.customerId);
   if (f.projectId) q.set("project", f.projectId);
   if (f.serviceId) q.set("service", f.serviceId);
-  if (f.channel) q.set("channel", f.channel);
+  if (f.leadSource) q.set("source", f.leadSource);
   if (f.cc) q.set("cc", f.cc);
   return q.toString();
 }
@@ -382,6 +388,7 @@ export interface PnlFilterOptions {
   customers: { value: string; label: string }[];
   projects: { value: string; label: string }[];
   services: { value: string; label: string }[];
+  leadSources: { value: string; label: string }[];
   costCenters: { value: string; label: string }[];
 }
 
@@ -460,7 +467,7 @@ export function exportFileName(periodKey: string, format: "csv" | "xlsx"): strin
 /** Mô tả bộ lọc đang chọn cho file Excel (sheet "Bộ lọc"). */
 export function describeFilters(
   periodText: string,
-  labels: { customer?: string | null; project?: string | null; service?: string | null; channel?: string | null; cc?: string | null },
+  labels: { customer?: string | null; project?: string | null; service?: string | null; leadSource?: string | null; cc?: string | null },
   t: FinMessages,
 ): (string | number)[][] {
   return [
@@ -468,7 +475,7 @@ export function describeFilters(
     [t.filters.customer, labels.customer ?? t.filters.all],
     [t.filters.project, labels.project ?? t.filters.all],
     [t.filters.service, labels.service ?? t.filters.all],
-    [t.filters.channel, labels.channel ?? t.filters.all],
+    [t.filters.leadSource, labels.leadSource ?? t.filters.all],
     [t.filters.cc, labels.cc ?? t.filters.all],
   ];
 }
