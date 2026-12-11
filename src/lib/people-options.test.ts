@@ -1,7 +1,7 @@
 // node:test — chạy: npx tsx --test src/lib/people-options.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AGENT_GROUP, agentsLast, groupRuns, humansOnly, isFirstAgent, splitAgents, withAgentFlags, withAgentGroup } from "@/lib/people-options";
+import { AGENT_GROUP, AGENT_SPACE_KEY, agentsForSpace, agentsLast, groupRuns, humansOnly, isFirstAgent, newAgentIds, spaceAllowsAgents, splitAgents, withAgentFlags, withAgentGroup } from "@/lib/people-options";
 
 interface Person { id: string; name: string; isAgent?: boolean }
 interface Opt { v: string; group?: string }
@@ -66,4 +66,24 @@ test("groupRuns: chia các lựa chọn liền nhau cùng nhóm, giữ chỉ s�
   // Tìm kiếm chỉ còn bot → chỉ đoạn nhóm; không còn lựa chọn → không đoạn nào (không hiện tiêu đề nhóm rỗng).
   assert.deepEqual(groupRuns<Opt>([{ v: "b1", group: "Agent" }]), [{ group: "Agent", items: [{ item: { v: "b1", group: "Agent" }, index: 0 }] }]);
   assert.deepEqual(groupRuns<Opt>([]), []);
+});
+
+test("OGS-145 — Agent chỉ chọn được ở space mã OGS (AC8)", () => {
+  assert.equal(AGENT_SPACE_KEY, "OGS");
+  assert.equal(spaceAllowsAgents("OGS"), true);
+  assert.equal(spaceAllowsAgents("ogs"), true);
+  assert.equal(spaceAllowsAgents("CRM"), false);
+  assert.equal(spaceAllowsAgents("OGSX"), false);
+  assert.equal(spaceAllowsAgents(null), false);
+  const people = [AN, BOT_PO, BINH];
+  assert.deepEqual(agentsForSpace(people, true), people);
+  assert.deepEqual(agentsForSpace(people, false), [AN, BINH]);
+});
+
+test("OGS-145 — space khác: Agent đã gán giữ / gỡ được, chỉ chặn Agent MỚI (AC9)", () => {
+  const agents = new Set(["b1", "b2"]);
+  assert.deepEqual(newAgentIds(["u1", "b1"], ["b1"], agents), []);
+  assert.deepEqual(newAgentIds(["u1"], ["b1"], agents), []);
+  assert.deepEqual(newAgentIds(["u1", "b2"], ["b1"], agents), ["b2"]);
+  assert.deepEqual(newAgentIds(["b2", "b2"], [], agents), ["b2"]);
 });

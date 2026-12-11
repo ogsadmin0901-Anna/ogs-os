@@ -451,6 +451,7 @@ export function QuickCreateDialog({
         deadline: extra.deadline || undefined,
         estimate: !compact && extra.estimate.trim() ? Number(extra.estimate) : undefined,
         collaboratorIds: extra.collaboratorIds.length ? extra.collaboratorIds : undefined,
+        freelancerIds: extra.freelancerIds.length ? extra.freelancerIds : undefined,
         reviewerId: extra.reviewerId || undefined,
         inputLinks: extra.inputLinks.length ? extra.inputLinks : undefined,
         resultLinks: extra.resultLinks.length ? extra.resultLinks : undefined,

@@ -1166,6 +1166,9 @@ model WorkItem {
   taskCode         String?   @map("task_code") @db.VarChar(20)
   /// Người phối hợp (id người dùng, thành viên space) — OGS-35.
   collaboratorIds  String[]  @default([]) @map("collaborator_ids") @db.VarChar(30)
+  /// Freelancer bên ngoài làm Người phối hợp (id trong danh bạ Freelancer, không có tài khoản — OGS-145). Để riêng với collaboratorIds:
+  /// không nhận thông báo, không phải người dùng. Mobile / API agent chưa đọc / ghi cột này. SQL 2026-12-11-ogs145-freelancer.sql.
+  freelancerIds    String[]  @default([]) @map("freelancer_ids") @db.VarChar(30)
   /// Người duyệt (có thể trống) — OGS-35.
   reviewerId       String?   @map("reviewer_id") @db.VarChar(30)
   reviewer         User?     @relation("WorkItemReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
@@ -1812,6 +1815,7 @@ model User {
   crmCustomerProjectLinks  CrmCustomerProject[]  @relation("CrmCustomerProjectCreator")
   crmCustomerBriefsUpdated CrmCustomerBrief[]    @relation("CrmCustomerBriefUpdater")
   crmCustomerBriefVersions CrmCustomerBriefVersion[] @relation("CrmCustomerBriefVersionCreator")
+  freelancersCreated  Freelancer[]      @relation("FreelancerCreator")
   projectTemplateApplications ProjectTemplateApplication[] @relation("ProjectTemplateApplicationCreator")
   projectWeeklyCheckInsCreated ProjectWeeklyCheckIn[] @relation("ProjectWeeklyCheckInCreator")
   projectWeeklyCheckInsUpdated ProjectWeeklyCheckIn[] @relation("ProjectWeeklyCheckInUpdater")
@@ -6105,4 +6109,25 @@ model KpiUsage {
 
   @@unique([kpiId, path])
   @@map("kpi_usage")
+}
+
+/// Danh bạ Freelancer bên ngoài (OGS-145) — dùng chung toàn công ty, KHÔNG có tài khoản / không nhận thông báo / không thấy dữ liệu.
+/// Chỉ gắn vào việc ở ô Người phối hợp (WorkItem.freelancerIds). Không lưu CCCD / số tài khoản. Xoá = ẩn (archivedAt), việc cũ vẫn
+/// hiện tên. Sửa / ẩn: người tạo + Admin (src/lib/freelancers/freelancer-model.ts). SQL 2026-12-11-ogs145-freelancer.sql.
+model Freelancer {
+  id          String    @id @default(cuid(2)) @db.VarChar(30)
+  name        String    @db.VarChar(120)
+  phone       String?   @db.VarChar(30)
+  email       String?   @db.VarChar(200)
+  /// Chuyên môn / ghi chú.
+  note        String?   @db.VarChar(500)
+  createdById String?   @db.VarChar(30)
+  createdBy   User?     @relation("FreelancerCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  /// null = đang dùng; có giá trị = đã ẩn (không hiện ở ô chọn mới).
+  archivedAt  DateTime? @db.Timestamptz()
+  createdAt   DateTime  @default(now()) @db.Timestamptz()
+  updatedAt   DateTime  @updatedAt @db.Timestamptz()
+
+  @@index([createdById])
+  @@map("freelancer")
 }

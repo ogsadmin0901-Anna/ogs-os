@@ -59,7 +59,8 @@ import { managerForCreate, managerForUpdate } from "@/lib/work-item-manager";
 import { RISK_FLAG_FIELD, RISK_FLAG_TYPE_DENIED, RISK_NOTE_FIELD, riskFlagHistoryValue, riskFlagPatch, usesRiskFlag, type RiskFlagWrite } from "@/lib/work-item-risk-model";
 import { currentAgentUserId } from "@/lib/agent/context";
 import { isSystemAdmin } from "@/lib/permissions";
-import { getAgentUserIds } from "@/lib/system-users-server";
+import { assertNoNewAgents, getAgentUserIds } from "@/lib/system-users-server";
+import { assertFreelancerIds, freelancerViewsOf } from "@/lib/freelancers/freelancer-server";
 import { syncLeadMilestones } from "@/lib/crm/lead-stage";
 import { assertDealLossReason, dealUpdatePatch, isDealType, planWonDealProject, runWonDealProject } from "@/lib/crm/deal-server";
 import { cleanText } from "@/lib/crm/deal-model";
@@ -326,9 +327,15 @@ export async function getWorkItem(id: string) {
   });
   if (!item) return null;
   // OGS-132: ngữ cảnh "form gọn" (Task của staff / space Clients) cho mọi màn mở panel — lib/work-item-compact-form-model.ts.
-  const [space, agentIds] = await Promise.all([
+  const [space, agentIds, freelancers, collaborators] = await Promise.all([
     item.spaceId ? db.space.findUnique({ where: { id: item.spaceId }, select: { type: true } }) : null,
     getAgentUserIds(),
+    // OGS-145: freelancer làm Người phối hợp (kể cả đã ẩn — việc cũ vẫn hiện tên).
+    freelancerViewsOf(item.freelancerIds, { userId: session.user.id, isAdmin: isSystemAdmin(session) }),
+    // Người phối hợp hiện tại (tên / avatar) — ô chọn vẫn hiện người không còn trong danh sách chọn (vd Agent đã gán ở space không phải OGS).
+    item.collaboratorIds.length
+      ? db.user.findMany({ where: { id: { in: item.collaboratorIds } }, select: { id: true, name: true, avatarUrl: true } })
+      : Promise.resolve([]),
   ]);
   const compactContext: WorkItemCompactContext = {
     spaceType: space?.type ?? null,
@@ -336,10 +343,11 @@ export async function getWorkItem(id: string) {
     agentUserIds: [...agentIds],
     viewerIsSystemAdmin: isSystemAdmin(session),
   };
-  if (!item.parent) return { ...item, compactContext };
+  const extra = { compactContext, freelancers, collaborators };
+  if (!item.parent) return { ...item, ...extra };
   // Item cha bị security level ẩn với người xem → không lộ tiêu đề.
   const parentVisible = await db.workItem.count({ where: { AND: [{ id: item.parent.id }, readable] } });
-  return parentVisible > 0 ? { ...item, compactContext } : { ...item, parent: null, compactContext };
+  return parentVisible > 0 ? { ...item, ...extra } : { ...item, parent: null, ...extra };
 }
 
 /** Ngữ cảnh form gọn của 1 việc (OGS-132): loại space, người làm hiện tại có phải agent, người xem có phải Admin hệ thống. */
@@ -440,10 +448,18 @@ async function workItemUpdateData(
   const dealFields = await dealUpdatePatch(db, item.id, spaceId, patch, { stageId, assigneeId, typeId });
   const managerId = await managerOfPatch(session, item, patch, assigneeId);
   const riskFlag = await riskFlagData(item.id, patch);
-  const [collaboratorIds, remindUserIds, reviewerId] = await Promise.all([
+  // Người phối hợp / freelancer đang có trên việc (OGS-145): Agent / freelancer đã ẩn gắn từ trước vẫn giữ được, chỉ chặn chọn mới.
+  const people = patch.collaboratorIds !== undefined || patch.freelancerIds !== undefined
+    ? await db.workItem.findUnique({ where: { id: item.id }, select: { collaboratorIds: true, freelancerIds: true } })
+    : null;
+  const [collaboratorIds, remindUserIds, reviewerId, freelancerIds] = await Promise.all([
     assertSpaceMemberIds(spaceId, patch.collaboratorIds, "Người phối hợp"),
     assertSpaceMemberIds(spaceId, patch.remindUserIds, "Người được nhắc"),
     assertOptionalSpaceMemberUser(spaceId, patch.reviewerId, "Người duyệt"),
+    // undefined = không gửi → không ghi đè (lưu qua mobile / API agent giữ nguyên freelancer).
+    assertFreelancerIds(patch.freelancerIds, people?.freelancerIds ?? []),
+    // OGS-145: space không phải OGS → không chọn Agent MỚI làm Người làm / Người phối hợp.
+    assertNoNewAgents(spaceId, [...(patch.collaboratorIds ?? []), assigneeId], [...(people?.collaboratorIds ?? []), item.assigneeId]),
   ]);
   // Đổi giờ nhắc / người nhắc → nhắc lại theo giờ mới (lib/work-item-reminder.ts).
   const remindReset = patch.remindAt !== undefined || patch.remindUserIds !== undefined ? { remindSentAt: null } : {};
@@ -465,7 +481,7 @@ async function workItemUpdateData(
     severity: patch.severity, environment: patch.environment, stepsToReproduce: patch.stepsToReproduce,
     rootCause: patch.rootCause, solution: patch.solution, expectedSolveDate: patch.expectedSolveDate,
     // OGS-35 — blockedReason ghi ở updateWorkItem (phụ thuộc trạng thái sau khi lưu).
-    collaboratorIds, remindUserIds, reviewerId, ...remindReset,
+    collaboratorIds, freelancerIds, remindUserIds, reviewerId, ...remindReset,
     inputLinks: patch.inputLinks, resultLinks: patch.resultLinks, remindAt: patch.remindAt,
     epicOutput: patch.epicOutput === undefined ? undefined : patch.epicOutput?.trim() || null,
     deliveryDate: patch.deliveryDate,
@@ -959,6 +975,7 @@ export async function createSubItem(data: { title: string; workItemId: string; a
   const parent = await assertWorkItemAccess(session, input.workItemId, "edit");
   const title = normalizeWorkItemTitle(input.title);
   const assigneeId = (await assertOptionalSpaceMemberUser(parent.spaceId, input.assigneeId, "Người được giao")) ?? null;
+  await assertNoNewAgents(parent.spaceId, [assigneeId], []); // OGS-145: Agent chỉ ở space OGS.
   // Người phụ trách: gửi kèm thắng; không gửi → người tạo: PIC là người → PIC, bot / trống → người tạo; bot tạo → PIC dự án / việc cha.
   const managerId = await managerForCreate(session, {
     spaceId: parent.spaceId,
@@ -997,6 +1014,7 @@ export async function updateSubItem(id: string, data: Record<string, unknown>) {
     assertOptionalSpaceMemberUser(workItem.spaceId, patch.assigneeId, "Người được giao"),
     assertOptionalSpaceMemberUser(workItem.spaceId, patch.reporterId, "Người báo cáo"),
   ]);
+  await assertNoNewAgents(workItem.spaceId, [assigneeId], [subtask.assigneeId]); // OGS-145: Agent chỉ ở space OGS.
   const managerId = await managerForUpdate(session, {
     spaceId: workItem.spaceId,
     typeName: null,

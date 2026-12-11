@@ -129,16 +129,17 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
 
 /**
  * Lựa chọn: người làm = tài khoản chưa khoá + người đang được giao việc (kể cả đã khoá), đánh dấu agent; khách = khách đang gắn ít nhất
- * 1 việc; dự án và không gian = tất cả (trừ không gian đã ngừng).
+ * 1 việc; dự án và không gian = tất cả (trừ không gian đã ngừng); freelancer = cả danh bạ (kể cả đã ẩn — OGS-145).
  */
 export async function loadAllWorkOptions(): Promise<AllWorkOptions> {
   const base = allWorkBaseWhere();
-  const [assigneeIds, customerIds, projects, spaces, agentIds] = await Promise.all([
+  const [assigneeIds, customerIds, projects, spaces, agentIds, freelancers] = await Promise.all([
     db.workItem.groupBy({ by: ["assigneeId"], where: { AND: [base, { assigneeId: { not: null } }] } }),
     db.workItem.groupBy({ by: ["customerId"], where: { AND: [base, { customerId: { not: null } }] } }),
     db.spaceProject.findMany({ select: { id: true, name: true, space: { select: { name: true } } }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
     db.space.findMany({ where: { type: { not: "DISCOVERY" } }, select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
     getAgentAssigneeIds(),
+    db.freelancer.findMany({ select: { id: true, name: true, archivedAt: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: 2000 }),
   ]);
   const assigned = assigneeIds.flatMap((r) => (r.assigneeId ? [r.assigneeId] : []));
   const [users, customers] = await Promise.all([
@@ -153,6 +154,7 @@ export async function loadAllWorkOptions(): Promise<AllWorkOptions> {
     customers: customers.sort(byName),
     projects: projects.map((p) => ({ id: p.id, name: p.name, hint: p.space.name })),
     spaces,
+    freelancers: freelancers.map((f) => ({ id: f.id, name: f.name, archived: f.archivedAt !== null })).sort(byName),
   };
 }
 

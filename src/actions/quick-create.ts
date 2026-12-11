@@ -16,7 +16,7 @@ import { MEMBER_ROLE_KEY, OWNER_ROLE_KEY } from "@/lib/space-permissions";
 import { isSystemAdmin } from "@/lib/permissions";
 import { parseInput } from "@/lib/validations/goal";
 import { isHiddenSpaceType } from "@/lib/space-types";
-import { withAgentsLast, withoutSystemUsers } from "@/lib/system-users-server";
+import { withAgentsForSpace, withoutSystemUsers } from "@/lib/system-users-server";
 import { isId } from "@/lib/ids";
 import { IN_DELIVERY } from "@/lib/intake";
 import { readableProjectWhere } from "@/lib/projects/project-access";
@@ -138,7 +138,8 @@ export async function listQuickCreateSpaceOptions(spaceId: string): Promise<Quic
     db.space.findUnique({ where: { id }, select: { key: true } }),
   ]);
   return {
-    members: await withAgentsLast(rows.map((r) => r.user)),
+    // OGS-145: Agent chỉ chọn được khi space đang chọn là space OGS.
+    members: await withAgentsForSpace(id, rows.map((r) => r.user)),
     sprints: quickCreateSprints(sprints.map((sp) => ({ ...sp, current: isCurrentSprint(sp) }))),
     devGuard: await getDevSpaceCreateGuard(space?.key),
     viewerIsAdmin: isSystemAdmin(session),
@@ -207,6 +208,7 @@ export async function quickCreateWorkItem(input: unknown): Promise<QuickCreateRe
     deadline: data.deadline || undefined,
     estimate: data.estimate,
     collaboratorIds: data.collaboratorIds,
+    freelancerIds: data.freelancerIds,
     reviewerId: data.reviewerId,
     inputLinks: data.inputLinks,
     resultLinks: data.resultLinks,

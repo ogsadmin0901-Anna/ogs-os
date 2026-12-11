@@ -21,7 +21,7 @@ import { isYmd, vnToday, type Ymd } from "@/lib/calendar-time";
 import { dateOnlyPatch, isDateOrderValid } from "@/lib/date-only";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
 import { PROJECT_GROUPS_MAX } from "@/lib/process-templates/apply-model";
-import { getAgentUserIds, withAgentsLast } from "@/lib/system-users-server";
+import { getAgentUserIds, withAgentsForSpace } from "@/lib/system-users-server";
 import { toProjectStatus } from "@/lib/projects/check-in";
 import { toPlanStatus } from "@/lib/projects/plan";
 import { planStateActivity, toPlanItemState } from "@/lib/projects/plan-item";
@@ -238,7 +238,8 @@ async function spaceMembers(spaceId: string): Promise<ProjectPerson[]> {
     select: { user: PERSON },
     orderBy: { user: { name: "asc" } },
   });
-  return withAgentsLast(rows.map((r) => r.user));
+  // OGS-145: Agent chỉ chọn được ở space OGS.
+  return withAgentsForSpace(spaceId, rows.map((r) => r.user));
 }
 
 /**
@@ -1329,6 +1330,7 @@ export async function addProjectTask(input: AddProjectTaskInput): Promise<{ id: 
     priority: data.priority,
     estimate: data.estimate,
     collaboratorIds: data.collaboratorIds,
+    freelancerIds: data.freelancerIds,
     reviewerId: data.reviewerId,
     inputLinks: data.inputLinks,
     resultLinks: data.resultLinks,

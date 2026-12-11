@@ -100,6 +100,7 @@ export function customerTaskDraftToInput(d: CustomerTaskDraft, projectSpaceId?: 
     priority: d.extra.priority,
     estimate: d.extra.estimate.trim() ? Number(d.extra.estimate) : undefined,
     collaboratorIds: d.extra.collaboratorIds.length ? d.extra.collaboratorIds : undefined,
+    freelancerIds: d.extra.freelancerIds.length ? d.extra.freelancerIds : undefined,
     reviewerId: d.extra.reviewerId || undefined,
     inputLinks: d.extra.inputLinks.length ? d.extra.inputLinks : undefined,
     resultLinks: d.extra.resultLinks.length ? d.extra.resultLinks : undefined,

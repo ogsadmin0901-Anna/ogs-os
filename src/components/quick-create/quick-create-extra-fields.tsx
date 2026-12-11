@@ -87,7 +87,8 @@ export function QuickCreateExtraFields({ value, onChange, members, disabled, hid
         <div className="min-w-0">
           <span className={LABEL}>{t("nguoiPhoiHop")}</span>
           <PeopleMultiField label={t("nguoiPhoiHop")} value={value.collaboratorIds} members={members} disabled={disabled}
-            onSave={(v) => set("collaboratorIds", v)} />
+            freelancerIds={value.freelancerIds}
+            onSave={(ids, freelancerIds) => onChange({ ...value, collaboratorIds: ids, freelancerIds })} />
         </div>
         <div className="min-w-0">
           <span id={ids.reviewer} className={LABEL}>{t("nguoiDuyet")}</span>

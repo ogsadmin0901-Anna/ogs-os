@@ -4,7 +4,7 @@ import { getEpics } from "@/actions/epics";
 import { getSprints } from "@/actions/sprints";
 import { getReleases } from "@/actions/releases";
 import { getSpace, getSpaceMembers, getWorkItemTypes } from "@/actions/spaces";
-import { withAgentsLast, withoutSystemUsers } from "@/lib/system-users-server";
+import { withAgentsForSpace, withoutSystemUsers } from "@/lib/system-users-server";
 import { getPipelineStages, getCustomers } from "@/actions/crm";
 import { sortDealStages } from "@/lib/crm/deal-model";
 import { requireAuth } from "@/lib/require-auth";
@@ -39,7 +39,7 @@ export default async function SpaceDefaultPage({
     getWorkItems({ spaceId, excludeEpics: true, staffAgentFilter: !isCrm }),
     isCrm ? Promise.resolve([]) : getSprints(spaceId),
     // Ô người làm có nhóm "Agent" (bot AI) dưới người thật — trừ space CRM (deal: chỉ người thật).
-    getSpaceMembers(spaceId).then((people) => (isCrm ? withoutSystemUsers(people) : withAgentsLast(people))),
+    getSpaceMembers(spaceId).then((people) => (isCrm ? withoutSystemUsers(people) : withAgentsForSpace(spaceId, people))),
     isCrm ? Promise.resolve([]) : getEpics({ spaceId }),
     isCrm ? Promise.resolve([]) : getReleases(spaceId),
     getWorkItemTypes(spaceId),

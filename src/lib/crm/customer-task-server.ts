@@ -58,6 +58,8 @@ export const customerTaskSchema = z.strictObject({
   priority: z.string().max(20).optional(),
   estimate: z.number().optional(),
   collaboratorIds: z.array(z.string().max(64)).max(60).optional(),
+  /** Freelancer làm Người phối hợp (OGS-145) — kiểm danh bạ ở planWorkItemCreate. */
+  freelancerIds: z.array(z.string().max(64)).max(60).optional(),
   reviewerId: z.string().min(1).max(64).optional(),
   inputLinks: z.array(z.string().max(2000)).max(40).optional(),
   resultLinks: z.array(z.string().max(2000)).max(40).optional(),
@@ -135,6 +137,7 @@ export async function planCustomerTask(
     priority: data.priority,
     estimate: data.estimate,
     collaboratorIds: data.collaboratorIds,
+    freelancerIds: data.freelancerIds,
     reviewerId: data.reviewerId,
     inputLinks: data.inputLinks,
     resultLinks: data.resultLinks,

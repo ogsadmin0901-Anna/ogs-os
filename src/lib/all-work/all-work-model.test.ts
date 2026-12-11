@@ -40,6 +40,7 @@ test("URL: mặc định không ghi gì; đọc lại đúng bộ lọc đã ghi
     customer: ["c1"],
     project: [NONE],
     space: ["s1", "s2"],
+    freelancer: "fl1",
     status: ["TODO", "DONE"],
     due: "overdue",
     kind: "all",
@@ -178,4 +179,17 @@ test("số ô lọc, xoá bộ lọc giữ Người | Agent AI và Nhóm theo, m
   assert.equal(parseOffset(-1), null);
   assert.equal(parseOffset(1.5), null);
   assert.equal(parseOffset("100"), null);
+});
+
+test("OGS-145 — bộ lọc Freelancer: 1 id trên URL, điều kiện freelancerIds has, tính là 1 ô lọc, Xoá bộ lọc bỏ luôn", () => {
+  assert.equal(parseAllWorkQuery({ freelancer: "fl1,fl2" }).freelancer, "fl1");
+  assert.equal(parseAllWorkQuery({ freelancer: "none" }).freelancer, null);
+  assert.equal(parseAllWorkQuery({ freelancer: "<x>" }).freelancer, null);
+  assert.equal(parseAllWorkQuery({}).freelancer, null);
+  const q: AllWorkQuery = { ...DEFAULT_ALL_WORK_QUERY, freelancer: "fl1" };
+  assert.equal(allWorkQueryString(q), "freelancer=fl1");
+  assert.ok(has(q, { freelancerIds: { has: "fl1" } }));
+  assert.ok(!JSON.stringify(allWorkWhere(DEFAULT_ALL_WORK_QUERY, CTX)).includes("freelancerIds"));
+  assert.equal(allWorkFilterCount(q), 1);
+  assert.equal(clearAllWorkFilters(q).freelancer, null);
 });

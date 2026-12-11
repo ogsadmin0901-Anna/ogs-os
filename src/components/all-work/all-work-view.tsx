@@ -133,6 +133,14 @@ export function AllWorkView({
     [options.projects, t],
   );
   const spaceOptions = useMemo(() => options.spaces.map((s) => ({ value: s.id, label: s.name })), [options.spaces]);
+  // OGS-145: lọc theo 1 freelancer (cả freelancer đã ẩn — việc cũ vẫn lọc được).
+  const freelancerOptions = useMemo(
+    () => [
+      { value: "all", label: t("moiFreelancer") },
+      ...options.freelancers.map((f) => ({ value: f.id, label: f.archived ? `${f.name} (${t("daAn")})` : f.name })),
+    ],
+    [options.freelancers, t],
+  );
   const statusOptions = useMemo(() => ALL_WORK_STATUSES.map((s) => ({ value: s, label: tStatus(s) })), [tStatus]);
   const dueOptions = [
     { value: "all", label: t("moiHan") },
@@ -219,6 +227,17 @@ export function AllWorkView({
         <MultiSelectFilter label={t("khachHang")} options={customerOptions} selected={query.customer} onChange={set("customer")} searchPlaceholder={t("timKhach")} />
         <MultiSelectFilter label={t("duAn")} options={projectOptions} selected={query.project} onChange={set("project")} searchPlaceholder={t("timDuAn")} />
         <MultiSelectFilter label={t("khongGian")} options={spaceOptions} selected={query.space} onChange={set("space")} />
+        {(options.freelancers.length > 0 || query.freelancer) && (
+          <CustomSelect
+            variant="filter"
+            label={t("freelancer")}
+            allValue="all"
+            value={query.freelancer ?? "all"}
+            options={freelancerOptions}
+            alwaysSearchable
+            onChange={(v) => changeQuery({ ...query, freelancer: v === "all" ? null : v })}
+          />
+        )}
         <MultiSelectFilter
           label={t("trangThai")}
           options={statusOptions}

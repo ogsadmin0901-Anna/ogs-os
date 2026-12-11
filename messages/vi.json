@@ -6790,7 +6790,13 @@
         "peopleMultiField": {
           "timNguoi": "Tìm người…",
           "spaceChuaCoThanhVien": "Không gian chưa có thành viên",
-          "chuaChon": "Chưa chọn"
+          "chuaChon": "Chưa chọn",
+          "thanhVien": "Thành viên",
+          "freelancer": "Freelancer",
+          "daAn": "đã ẩn",
+          "sua": "Sửa",
+          "timNguoiFreelancer": "Tìm người hoặc freelancer…",
+          "themFreelancer": "+ Thêm freelancer"
         },
         "taskExtraSection": {
           "phoiHopKetQua": "Phối hợp & kết quả",
@@ -8669,7 +8675,10 @@
         "timKhach": "Tìm khách hàng…",
         "timDuAn": "Tìm dự án…",
         "xoaBoLoc": "Xoá bộ lọc",
-        "khongTinhViecXong": "Không tính việc đã Xong / đã Hủy — chọn ở ô Trạng thái nếu cần xem."
+        "khongTinhViecXong": "Không tính việc đã Xong / đã Hủy — chọn ở ô Trạng thái nếu cần xem.",
+        "freelancer": "Freelancer",
+        "moiFreelancer": "Mọi freelancer",
+        "daAn": "đã ẩn"
       },
       "allWorkDetail": {
         "tatCaViec": "Tất cả việc",
@@ -8700,6 +8709,32 @@
         "khongCoViecCon": "Không có việc con.",
         "binhLuanGanDay": "Bình luận gần đây",
         "chuaCoBinhLuan": "Chưa có bình luận."
+      }
+    },
+    "freelancers": {
+      "freelancerUi": {
+        "freelancer": "Freelancer",
+        "daAn": "Đã ẩn",
+        "loiTen": "Nhập tên freelancer",
+        "loiEmail": "Email chưa đúng định dạng",
+        "loiSdt": "Số điện thoại chỉ gồm số, dấu cách, + - . ( )",
+        "loiQuaDai": "Thông tin quá dài — rút gọn rồi lưu lại",
+        "khongLuuDuoc": "Chưa lưu được freelancer — thử lại",
+        "daAnFreelancer": "Đã ẩn {name} khỏi danh bạ",
+        "daDungLai": "Đã dùng lại {name}",
+        "suaFreelancer": "Sửa freelancer",
+        "themFreelancer": "Thêm freelancer",
+        "moTa": "Người ngoài công ty, không có tài khoản Ogs OS và không nhận thông báo. Danh bạ dùng chung toàn công ty.",
+        "ten": "Tên",
+        "sdt": "Số điện thoại",
+        "email": "Email",
+        "chuyenMonGhiChu": "Chuyên môn / ghi chú",
+        "khongGhiCccd": "Không ghi CCCD, số tài khoản",
+        "dungLai": "Dùng lại",
+        "anFreelancer": "Ẩn freelancer",
+        "huy": "Huỷ",
+        "dangLuu": "Đang lưu…",
+        "luu": "Lưu"
       }
     }
   },
@@ -10936,6 +10971,14 @@
     "chiApMauVaoDuAn": "Chỉ áp mẫu vào dự án của khách trong không gian Khách hàng (CRM) — chọn dự án của khách",
     "spaceCuaDuAnKhongEpic": "Không gian của dự án không có loại Nhóm việc — không tạo được nhóm việc mới",
     "duAnDaDuSoNhom": "Dự án đã đủ số nhóm việc tối đa — chọn nhóm có sẵn",
-    "banKhongCoQuyenXemTatCaViec": "Bạn không có quyền xem tất cả việc"
+    "banKhongCoQuyenXemTatCaViec": "Bạn không có quyền xem tất cả việc",
+    "nhapTenFreelancer": "Nhập tên freelancer",
+    "emailChuaDungDinh": "Email chưa đúng định dạng",
+    "soDienThoaiChiGom": "Số điện thoại chỉ gồm số, dấu cách, + - . ( )",
+    "khongTimThayFreelancer": "Không tìm thấy freelancer — tải lại trang",
+    "chiNguoiTaoFreelancer": "Chỉ người tạo freelancer hoặc quản trị viên được sửa / ẩn",
+    "coFreelancerDaBi": "Có freelancer đã bị ẩn — bỏ chọn rồi lưu lại",
+    "thongTinFreelancerQua": "Thông tin freelancer quá dài — rút gọn rồi lưu lại",
+    "spaceNayKhongGiao": "Không gian này không giao việc cho Agent — chỉ không gian OGS mới chọn được Agent"
   }
 }

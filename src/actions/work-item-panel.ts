@@ -3,7 +3,7 @@
 import { db } from "@/lib/db";
 import { getWorkItem } from "@/actions/work-items";
 import { getSpaceMembers, getWorkItemTypes } from "@/actions/spaces";
-import { withAgentsLast, withoutSystemUsers } from "@/lib/system-users-server";
+import { withAgentsForSpace, withoutSystemUsers } from "@/lib/system-users-server";
 import { getEpics } from "@/actions/epics";
 import { getSprints } from "@/actions/sprints";
 import { getReleases } from "@/actions/releases";
@@ -36,8 +36,8 @@ export async function getWorkItemPanelData(workItemId: string) {
   const isCrm = space?.type === "CRM";
 
   const [members, epics, workItemTypes, sprints, releases, stages, customers] = await Promise.all([
-    // Ô người làm có nhóm "Agent" (bot AI) dưới người thật — trừ space CRM (chỉ người thật như cũ).
-    getSpaceMembers(spaceId).then((people) => (isCrm ? withoutSystemUsers(people) : withAgentsLast(people))),
+    // Ô người làm có nhóm "Agent" (bot AI) dưới người thật — chỉ ở space OGS (OGS-145); CRM / space khác chỉ người thật.
+    getSpaceMembers(spaceId).then((people) => (isCrm ? withoutSystemUsers(people) : withAgentsForSpace(spaceId, people))),
     // Ô chọn Epic của panel việc mở thẳng: gồm Epic PO đề xuất chưa duyệt (việc có thể đang nằm trong đó).
     isCrm ? Promise.resolve([]) : getEpics({ spaceId, includeProposals: true }),
     getWorkItemTypes(spaceId),

@@ -102,6 +102,8 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   // Khối "Brief khách hàng" + nút "Chuyển Notes vào Brief" (OGS-134, anh Thiên An chốt 11/12) — Notes = tên ô Notes cũ của khách
   "Brief",
   "Notes",
+  // Nhãn "Freelancer" (OGS-145 — người giao chốt: avatar viền đứt + nhãn "Freelancer") — người ngoài, không có tài khoản
+  "Freelancer",
   // Pipeline Stage / Ngành (danh mục chuẩn 10.3)
   "Pitching",
   "Dealing contract",

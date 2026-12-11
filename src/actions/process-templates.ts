@@ -29,7 +29,7 @@ import { finishWorkItemCreate, planWorkItemCreate, writeWorkItem, type WorkItemC
 import { ensureProcessTemplatesSeeded } from "@/lib/process-templates/apply-server";
 import { requireCommerceView } from "@/lib/commerce/commerce-access";
 import { isYmd } from "@/lib/calendar-time";
-import { withAgentsLast } from "@/lib/system-users-server";
+import { withAgentsForSpace } from "@/lib/system-users-server";
 import {
   MSG,
   NEW_EPIC,
@@ -226,7 +226,7 @@ async function picOptions(spaceId: string): Promise<{ id: string; name: string }
     select: { user: { select: { id: true, name: true, avatarUrl: true } } },
     orderBy: { user: { name: "asc" } },
   });
-  return (await withAgentsLast(rows.map((r) => r.user))).map((u) => ({ id: u.id, name: u.name }));
+  return (await withAgentsForSpace(spaceId, rows.map((r) => r.user))).map((u) => ({ id: u.id, name: u.name }));
 }
 
 /** Loại Task của space dự án (null = space không có). */

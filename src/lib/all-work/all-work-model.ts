@@ -10,6 +10,7 @@ import { workKindWhere, type AssigneeKind } from "@/lib/work-kind/work-kind-mode
 //  - Không chọn trạng thái → chỉ việc còn mở (không tính Xong / Hủy). Chọn trạng thái → đúng các trạng thái đó.
 //  - Việc = work item thuộc 1 space còn dùng, đã quyết định làm (không phải đề xuất Discovery / đề xuất PO chưa duyệt), không phải
 //    Epic / Deal. Không lọc theo thành viên space hay Mức bảo mật — người gọi đã kiểm quyền "Xem tất cả việc" (all-work-access.ts).
+//  - OGS-145: bộ lọc "Freelancer" (chọn 1 freelancer trong danh bạ) — việc có freelancer đó ở ô Người phối hợp (freelancerIds).
 //  - Lối tắt "Chưa gán người" / "Quá hạn" / "Hạn hôm nay": đặt đúng 1 bộ lọc, giữ các bộ lọc khác; số đếm = số dòng khi bấm.
 
 export const ALL_WORK_PATH = "/all-work";
@@ -42,6 +43,8 @@ export interface AllWorkQuery {
   /** Id dự án; NONE = Không có dự án. */
   project: string[];
   space: string[];
+  /** Id freelancer (OGS-145) — chỉ chọn 1; null = không lọc. */
+  freelancer: string | null;
   /** [] = mọi trạng thái còn mở. */
   status: WorkItemStatus[];
   due: AllWorkDue | null;
@@ -54,6 +57,7 @@ export const DEFAULT_ALL_WORK_QUERY: AllWorkQuery = {
   customer: [],
   project: [],
   space: [],
+  freelancer: null,
   status: [],
   due: null,
   kind: "people",
@@ -97,6 +101,7 @@ export function parseAllWorkQuery(params: RawSearchParams): AllWorkQuery {
     customer: parseList(params.customer, true),
     project: parseList(params.project, true),
     space: parseList(params.space, false),
+    freelancer: parseList(params.freelancer, false)[0] ?? null,
     status: ALL_WORK_STATUSES.filter((s) => status.includes(s)),
     due: pick(params.due, ALL_WORK_DUES, null),
     kind: pick(params.kind, KINDS, "people"),
@@ -111,6 +116,7 @@ export function allWorkQueryString(q: AllWorkQuery): string {
   if (q.customer.length) sp.set("customer", q.customer.join(","));
   if (q.project.length) sp.set("project", q.project.join(","));
   if (q.space.length) sp.set("space", q.space.join(","));
+  if (q.freelancer) sp.set("freelancer", q.freelancer);
   if (q.status.length) sp.set("status", q.status.join(","));
   if (q.due) sp.set("due", q.due);
   if (q.kind !== "people") sp.set("kind", q.kind);
@@ -133,7 +139,7 @@ export function allWorkItemHref(workItemId: string): string {
 
 /** Số ô lọc đang dùng (không tính Người | Agent AI và Nhóm theo). */
 export function allWorkFilterCount(q: AllWorkQuery): number {
-  return [q.assignee.length, q.customer.length, q.project.length, q.space.length, q.status.length, q.due ? 1 : 0].filter((n) => n > 0).length;
+  return [q.assignee.length, q.customer.length, q.project.length, q.space.length, q.freelancer ? 1 : 0, q.status.length, q.due ? 1 : 0].filter((n) => n > 0).length;
 }
 
 /** Bỏ mọi ô lọc, giữ Người | Agent AI và Nhóm theo. */
@@ -239,6 +245,7 @@ export function allWorkWhere(q: AllWorkQuery, ctx: { today: Ymd; agentIds: reado
     if (part) and.push(part);
   }
   if (q.space.length) and.push({ spaceId: { in: [...q.space] } });
+  if (q.freelancer) and.push({ freelancerIds: { has: q.freelancer } });
   if (q.due) and.push(dueWhere(q.due, ctx.today));
   if (q.kind !== "all") and.push(workKindWhere(q.kind, ctx.agentIds));
   return { AND: and };
@@ -348,6 +355,8 @@ export interface AllWorkOption {
   /** Dòng phụ (không gian của dự án). */
   hint?: string;
   isAgent?: boolean;
+  /** Freelancer đã ẩn khỏi danh bạ (vẫn lọc được việc cũ). */
+  archived?: boolean;
 }
 
 /** Lựa chọn của các ô lọc (máy chủ nạp 1 lần khi mở trang). */
@@ -356,6 +365,8 @@ export interface AllWorkOptions {
   customers: AllWorkOption[];
   projects: AllWorkOption[];
   spaces: AllWorkOption[];
+  /** Danh bạ freelancer (OGS-145) — cả đã ẩn. */
+  freelancers: AllWorkOption[];
 }
 
 /** Vị trí bắt đầu hợp lệ của "Xem thêm" (số nguyên 0…ALL_WORK_MAX_OFFSET). */

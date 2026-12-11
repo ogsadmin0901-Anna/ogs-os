@@ -23,7 +23,7 @@ export default async function AllWorkPage({ searchParams }: { searchParams: Prom
       }),
     loadAllWorkOptions().catch((err: unknown) => {
       console.error("[all-work] tải lựa chọn bộ lọc thất bại:", err);
-      return { assignees: [], customers: [], projects: [], spaces: [] };
+      return { assignees: [], customers: [], projects: [], spaces: [], freelancers: [] };
     }),
   ]);
   const error = page.error ? await localizeServerError(page.error) : null;

@@ -12,6 +12,12 @@ export interface MultiSelectOption {
   leading?: ReactNode;
   /** Cấp trong cây (vd team con) — thụt lề dòng trong menu. */
   depth?: number;
+  /** Tên nhóm: lựa chọn liền nhau cùng nhóm có 1 dòng tiêu đề phía trên (vd "Thành viên" / "Freelancer"). */
+  group?: string;
+  /** Nút nhỏ cuối dòng (vd "Sửa") — bấm KHÔNG bật / tắt lựa chọn. */
+  trailing?: ReactNode;
+  /** Chữ phụ khi rê chuột (title). */
+  hint?: string;
 }
 
 export interface MultiSelectMenuProps {
@@ -36,6 +42,8 @@ export interface MultiSelectMenuProps {
   flipX?: boolean;
   /** Chữ khi menu không có lựa chọn nào (khác "Không tìm thấy" khi ô tìm kiếm lọc hết). */
   emptyText?: string;
+  /** Nút thêm ở chân menu (vd "+ Thêm freelancer") — luôn hiện. */
+  footerAction?: { label: string; onClick: () => void };
 }
 
 /** Rộng tối đa 300px nhưng không vượt viewport (điện thoại 320px). */
@@ -56,7 +64,7 @@ export function MultiSelectMenu(props: MultiSelectMenuProps) {
   return createPortal(<MenuBody {...props} />, document.body);
 }
 
-function MenuBody({ anchorRef, options, selected, onToggle, onClear, onClose, label, searchPlaceholder, onSelectAll, minWidth, flipX, emptyText }: MultiSelectMenuProps) {
+function MenuBody({ anchorRef, options, selected, onToggle, onClear, onClose, label, searchPlaceholder, onSelectAll, minWidth, flipX, emptyText, footerAction }: MultiSelectMenuProps) {
   const t = useTranslations("components.filters.multiSelectMenu");
   const menuRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -143,16 +151,21 @@ function MenuBody({ anchorRef, options, selected, onToggle, onClear, onClose, la
           <div className="px-3 py-4 text-center text-[12px] text-slate-500">{options.length === 0 && emptyText ? emptyText : t("khongTimThay")}</div>
         ) : visible.map((option, i) => {
           const isSelected = selectedSet.has(option.value);
+          const header = option.group !== undefined && option.group !== visible[i - 1]?.group;
           return (
-            <div key={option.value} id={optionId(i)} role="option" aria-selected={isSelected}
-              onMouseDown={(e) => e.preventDefault()} onClick={() => { setActive(i); onToggle(option.value); }} onMouseEnter={() => setActive(i)}
-              style={option.depth ? { paddingLeft: 12 + option.depth * 16 } : undefined}
-              className={`flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-[13px] ${i === activeIndex ? "bg-slate-100" : ""} ${isSelected ? "font-medium text-blue-800" : "text-slate-700"}`}>
-              <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors ${isSelected ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white"}`}>
-                {isSelected && <svg width="10" height="10" viewBox="0 0 16 16" fill="none"><path d="M3 8.5L6.5 12L13 4.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-              </span>
-              {option.leading && <span aria-hidden className="shrink-0">{option.leading}</span>}
-              <span className="min-w-0 flex-1 truncate">{option.label}</span>
+            <div key={option.value} role="presentation">
+              {header && <div role="presentation" className={`px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 ${i > 0 ? "mt-1 border-t border-slate-100" : ""}`}>{option.group}</div>}
+              <div id={optionId(i)} role="option" aria-selected={isSelected} title={option.hint}
+                onMouseDown={(e) => e.preventDefault()} onClick={() => { setActive(i); onToggle(option.value); }} onMouseEnter={() => setActive(i)}
+                style={option.depth ? { paddingLeft: 12 + option.depth * 16 } : undefined}
+                className={`flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-[13px] ${i === activeIndex ? "bg-slate-100" : ""} ${isSelected ? "font-medium text-blue-800" : "text-slate-700"}`}>
+                <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors ${isSelected ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white"}`}>
+                  {isSelected && <svg width="10" height="10" viewBox="0 0 16 16" fill="none"><path d="M3 8.5L6.5 12L13 4.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                </span>
+                {option.leading && <span aria-hidden className="shrink-0">{option.leading}</span>}
+                <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                {option.trailing && <span className="shrink-0" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>{option.trailing}</span>}
+              </div>
             </div>
           );
         })}
@@ -182,6 +195,14 @@ function MenuBody({ anchorRef, options, selected, onToggle, onClear, onClose, la
           <button type="button" data-menu-action onClick={() => { inputRef.current?.focus({ preventScroll: true }); onClear(); }}
             className="w-full rounded-md px-2 py-1 text-left text-[12px] font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-500">
             {t("boChon2", { selectedHere })}
+          </button>
+        </div>
+      )}
+      {footerAction && (
+        <div className="shrink-0 border-t border-slate-100 px-2 py-1.5">
+          <button type="button" data-menu-action onClick={footerAction.onClick}
+            className="w-full rounded-md px-2 py-1 text-left text-[12px] font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-500">
+            {footerAction.label}
           </button>
         </div>
       )}

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getWorkItem } from "@/actions/work-items";
 import { getSpaceMembers, getWorkItemTypes, getSpace } from "@/actions/spaces";
-import { withAgentsLast } from "@/lib/system-users-server";
+import { withAgentsForSpace } from "@/lib/system-users-server";
 import { humansOnly } from "@/lib/people-options";
 import { getEpics } from "@/actions/epics";
 import { getSprints } from "@/actions/sprints";
@@ -22,7 +22,8 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
   // stages / customers cho item loại Deal (sys:stage, sys:customer) — space không phải CRM: danh sách rỗng.
   const [item, members, epics, workItemTypes, space, sprints, releases, stages, customers] = await Promise.all([
     getWorkItem(itemId),
-    getSpaceMembers(spaceId).then(withAgentsLast),
+    // OGS-145: Agent chỉ chọn được ở space OGS; Agent đang gán vẫn hiện (withCurrentPerson ở panel).
+    getSpaceMembers(spaceId).then((people) => withAgentsForSpace(spaceId, people)),
     // Ô chọn Epic của panel việc mở thẳng: gồm Epic PO đề xuất chưa duyệt (việc có thể đang nằm trong đó).
     getEpics({ spaceId, includeProposals: true }),
     getWorkItemTypes(spaceId),

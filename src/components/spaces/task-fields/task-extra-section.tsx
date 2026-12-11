@@ -6,6 +6,7 @@ import { PanelSection as Section } from "@/components/panel/panel-kit";
 import { PeopleMultiField } from "@/components/spaces/task-fields/people-multi-field";
 import { LinksField } from "@/components/spaces/task-fields/links-field";
 import { fromVnLocalInput, toVnLocalInput } from "@/lib/vn-datetime-input";
+import type { FreelancerView } from "@/lib/freelancers/freelancer-model";
 import { useTranslations } from "next-intl";
 
 type Person = { id: string; name: string; avatarUrl?: string | null };
@@ -13,6 +14,11 @@ type Person = { id: string; name: string; avatarUrl?: string | null };
 /** Dữ liệu task mới (OGS-35) đọc từ work item. */
 export interface TaskExtraValues {
   collaboratorIds?: string[] | null;
+  /** Người phối hợp hiện tại (tên / avatar) — hiện cả người không còn trong danh sách chọn (vd Agent cũ ở space không phải OGS). */
+  collaborators?: Person[] | null;
+  /** Freelancer làm Người phối hợp (OGS-145) + thông tin (kể cả đã ẩn). */
+  freelancerIds?: string[] | null;
+  freelancers?: FreelancerView[] | null;
   reviewerId?: string | null;
   inputLinks?: string[] | null;
   resultLinks?: string[] | null;
@@ -20,6 +26,8 @@ export interface TaskExtraValues {
   remindUserIds?: string[] | null;
   remindAt?: Date | string | null;
 }
+
+const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -45,6 +53,7 @@ export function TaskExtraSection({ item, status, members, readOnly, autoSave, on
 }) {
   const t = useTranslations("components.spaces.taskFields.taskExtraSection");
   const [collaboratorIds, setCollaboratorIds] = useState<string[]>(item.collaboratorIds ?? []);
+  const [freelancerIds, setFreelancerIds] = useState<string[]>(item.freelancerIds ?? []);
   const [reviewerId, setReviewerId] = useState(item.reviewerId ?? "");
   const [inputLinks, setInputLinks] = useState<string[]>(item.inputLinks ?? []);
   const [resultLinks, setResultLinks] = useState<string[]>(item.resultLinks ?? []);
@@ -69,7 +78,21 @@ export function TaskExtraSection({ item, status, members, readOnly, autoSave, on
         )}
         <Row label={t("nguoiPhoiHop")}>
           <PeopleMultiField label={t("nguoiPhoiHop")} value={collaboratorIds} members={members} disabled={readOnly}
-            onSave={(ids) => save(ids, collaboratorIds, setCollaboratorIds, { collaboratorIds: ids })} />
+            freelancerIds={freelancerIds} knownFreelancers={item.freelancers ?? undefined} knownPeople={item.collaborators ?? undefined}
+            onSave={(ids, fls) => {
+              // Chỉ gửi ô đã đổi (1 lần lưu); lỗi máy chủ → trả cả 2 ô về giá trị cũ.
+              const prev = { ids: collaboratorIds, fls: freelancerIds };
+              const patch: Record<string, unknown> = {};
+              if (!sameIds(ids, prev.ids)) patch.collaboratorIds = ids;
+              if (!sameIds(fls, prev.fls)) patch.freelancerIds = fls;
+              if (Object.keys(patch).length === 0) return;
+              setCollaboratorIds(ids);
+              setFreelancerIds(fls);
+              void autoSave(patch, () => {
+                setCollaboratorIds(prev.ids);
+                setFreelancerIds(prev.fls);
+              });
+            }} />
         </Row>
         <Row label={t("nguoiDuyet")}>
           <CustomSelect value={reviewerId} placeholder={t("chuaChon")} size="sm"

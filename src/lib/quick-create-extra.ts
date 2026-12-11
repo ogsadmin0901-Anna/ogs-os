@@ -10,6 +10,8 @@ export interface QuickCreateExtra {
   deadline: string;
   estimate: string;
   collaboratorIds: string[];
+  /** Freelancer làm Người phối hợp (OGS-145) — id trong danh bạ. */
+  freelancerIds: string[];
   reviewerId: string;
   inputLinks: string[];
   resultLinks: string[];
@@ -20,7 +22,7 @@ export interface QuickCreateExtra {
 }
 
 export const EMPTY_QUICK_CREATE_EXTRA: QuickCreateExtra = {
-  status: "TODO", priority: "MEDIUM", deadline: "", estimate: "", collaboratorIds: [], reviewerId: "",
+  status: "TODO", priority: "MEDIUM", deadline: "", estimate: "", collaboratorIds: [], freelancerIds: [], reviewerId: "",
   inputLinks: [], resultLinks: [], blockedReason: "", remindUserIds: [], remindAt: "",
 };
 
@@ -36,6 +38,7 @@ export interface QuickCreateExtraInput {
   deadline?: string;
   estimate?: number;
   collaboratorIds?: string[];
+  freelancerIds?: string[];
   reviewerId?: string;
   inputLinks?: string[];
   resultLinks?: string[];
@@ -51,6 +54,7 @@ export function quickCreateExtraInput(extra: QuickCreateExtra, { withDeadline = 
     deadline: withDeadline && extra.deadline ? extra.deadline : undefined,
     estimate: extra.estimate.trim() ? Number(extra.estimate) : undefined,
     collaboratorIds: extra.collaboratorIds.length ? extra.collaboratorIds : undefined,
+    freelancerIds: extra.freelancerIds.length ? extra.freelancerIds : undefined,
     reviewerId: extra.reviewerId || undefined,
     inputLinks: extra.inputLinks.length ? extra.inputLinks : undefined,
     resultLinks: extra.resultLinks.length ? extra.resultLinks : undefined,
@@ -69,6 +73,7 @@ export const quickCreateExtraShape = {
   priority: z.string().max(20).optional(),
   estimate: z.number().optional(),
   collaboratorIds: z.array(z.string().max(64)).max(60).optional(),
+  freelancerIds: z.array(z.string().max(64)).max(60).optional(),
   reviewerId: z.string().min(1).max(64).optional(),
   inputLinks: z.array(z.string().max(2000)).max(40).optional(),
   resultLinks: z.array(z.string().max(2000)).max(40).optional(),

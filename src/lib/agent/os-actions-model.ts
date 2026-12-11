@@ -57,6 +57,8 @@ export const OS_BLOCKED_MODULES: readonly RegExp[] = [
   /^data-hub/,
   // Company Hub (OGS-34): tài liệu cốt lõi của OGS — tài khoản hệ thống (bot) không vào Hub.
   /^company-hub/,
+  // Danh bạ Freelancer (OGS-145): SĐT / email người ngoài — chưa mở cho API agent / MCP (spec mục 2).
+  /^freelancers$/,
 ];
 
 /**

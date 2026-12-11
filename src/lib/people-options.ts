@@ -2,6 +2,29 @@
 // subtask / epic hiện bot AI ở nhóm "Agent" riêng, DƯỚI người thật. Ô chọn người khác (người tạo, người mang lead…) chỉ người
 // thật → humansOnly. Server đánh dấu `isAgent` (src/lib/system-users-server.ts withAgentsLast). Thuần — dùng được ở client.
 
+/**
+ * Mã space DUY NHẤT được chọn Agent ở ô Người làm / Người phối hợp (OGS-145 — "OGS AI OS"). Space khác (Clients / CRM, space nhân viên…)
+ * không có Agent để chọn; Agent đã gán từ trước vẫn hiện và gỡ được (không sửa dữ liệu cũ). Thêm space → sửa hằng số này (hoặc làm cài
+ * đặt theo space ở việc sau). Kiểm ở server: src/lib/system-users-server.ts (withAgentsForSpace, assertNoNewAgents).
+ */
+export const AGENT_SPACE_KEY = "OGS";
+
+/** Space (theo mã) có được chọn Agent không. */
+export function spaceAllowsAgents(spaceKey: string | null | undefined): boolean {
+  return (spaceKey ?? "").trim().toUpperCase() === AGENT_SPACE_KEY;
+}
+
+/** Danh sách chọn người theo space: space cho chọn Agent → giữ nguyên; không → bỏ bot (isAgent). Không sửa mảng gốc. */
+export function agentsForSpace<T extends MaybeAgent>(people: readonly T[], allowAgents: boolean): T[] {
+  return allowAgents ? [...people] : humansOnly(people);
+}
+
+/** Id Agent MỚI trong `next` (chưa có trong `current`) — space không cho Agent thì chặn; Agent đã gán từ trước vẫn giữ được. */
+export function newAgentIds(next: readonly string[], current: readonly string[], agentIds: ReadonlySet<string>): string[] {
+  const kept = new Set(current);
+  return [...new Set(next)].filter((id) => agentIds.has(id) && !kept.has(id));
+}
+
 /** Tiêu đề nhóm bot trong ô chọn. */
 export const AGENT_GROUP = "Agent";
 

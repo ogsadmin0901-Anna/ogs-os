@@ -23,7 +23,7 @@ import { db } from "@/lib/db";
 import { loadFeedbackBoardData } from "@/lib/feedback-board-data";
 import { findProjectFeedbackBoardSpace } from "@/lib/feedback-space";
 import { requireAuth } from "@/lib/require-auth";
-import { withAgentsLast } from "@/lib/system-users-server";
+import { withAgentsForSpace } from "@/lib/system-users-server";
 import { getTranslations } from "next-intl/server";
 
 // Trang 1 dự án: đầu trang + tab (?tab= — EXC-1401): Tổng quan (What / Why — EXC-1827, Mục tiêu, Kế hoạch — Timeline (mặc định: Timeline
@@ -68,7 +68,8 @@ async function loadTimelineData(spaceId: string, session: Session) {
     getReleases(spaceId),
     getProducts(),
     // Ô người làm có nhóm "Agent" (bot AI, isAgent) dưới người thật.
-    getSpaceMembers(spaceId).then(withAgentsLast),
+    // OGS-145: Agent chỉ chọn được ở space OGS.
+    getSpaceMembers(spaceId).then((people) => withAgentsForSpace(spaceId, people)),
     getWorkItemTypes(spaceId),
   ]);
   // Người giao được = thành viên space + ADMIN đang xem mà không là thành viên (như tab Timeline).

@@ -5,7 +5,7 @@ import { getSprints } from "@/actions/sprints";
 import { getReleases } from "@/actions/releases";
 import { getProducts } from "@/actions/lookups";
 import { getSpace, getSpaceMembers, getWorkItemTypes } from "@/actions/spaces";
-import { withAgentsLast } from "@/lib/system-users-server";
+import { withAgentsForSpace } from "@/lib/system-users-server";
 import { getSpaceTimelineGoals } from "@/actions/goal-epics";
 import { requireAuth } from "@/lib/require-auth";
 import { db } from "@/lib/db";
@@ -33,7 +33,8 @@ export default async function SpaceTimelinePage({ params, searchParams }: { para
     getReleases(spaceId),
     getProducts(),
     // Ô người làm có nhóm "Agent" (bot AI, isAgent) dưới người thật.
-    getSpaceMembers(spaceId).then(withAgentsLast),
+    // OGS-145: Agent chỉ chọn được ở space OGS (withAgentsForSpace).
+    getSpaceMembers(spaceId).then((people) => withAgentsForSpace(spaceId, people)),
     getWorkItemTypes(spaceId),
     getSpaceTimelineGoals(spaceId),
   ]);

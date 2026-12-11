@@ -6790,7 +6790,13 @@
         "peopleMultiField": {
           "timNguoi": "Search people…",
           "spaceChuaCoThanhVien": "The space has no members yet",
-          "chuaChon": "Not selected"
+          "chuaChon": "Not selected",
+          "thanhVien": "Members",
+          "freelancer": "Freelancers",
+          "daAn": "hidden",
+          "sua": "Edit",
+          "timNguoiFreelancer": "Search people or freelancers…",
+          "themFreelancer": "+ Add freelancer"
         },
         "taskExtraSection": {
           "phoiHopKetQua": "Collaboration & results",
@@ -8669,7 +8675,10 @@
         "timKhach": "Search customers…",
         "timDuAn": "Search projects…",
         "xoaBoLoc": "Clear filters",
-        "khongTinhViecXong": "Done / Cancelled work is hidden — pick them in Status to see them."
+        "khongTinhViecXong": "Done / Cancelled work is hidden — pick them in Status to see them.",
+        "freelancer": "Freelancer",
+        "moiFreelancer": "All freelancers",
+        "daAn": "hidden"
       },
       "allWorkDetail": {
         "tatCaViec": "All work",
@@ -8700,6 +8709,32 @@
         "khongCoViecCon": "No subtasks.",
         "binhLuanGanDay": "Recent comments",
         "chuaCoBinhLuan": "No comments yet."
+      }
+    },
+    "freelancers": {
+      "freelancerUi": {
+        "freelancer": "Freelancer",
+        "daAn": "Hidden",
+        "loiTen": "Enter the freelancer's name",
+        "loiEmail": "Email format is not valid",
+        "loiSdt": "Phone number may only contain digits, spaces, + - . ( )",
+        "loiQuaDai": "Too long — shorten it and save again",
+        "khongLuuDuoc": "Couldn't save the freelancer — try again",
+        "daAnFreelancer": "{name} hidden from the directory",
+        "daDungLai": "{name} is in use again",
+        "suaFreelancer": "Edit freelancer",
+        "themFreelancer": "Add freelancer",
+        "moTa": "External person without an Ogs OS account; gets no notifications. The directory is shared company-wide.",
+        "ten": "Name",
+        "sdt": "Phone",
+        "email": "Email",
+        "chuyenMonGhiChu": "Expertise / notes",
+        "khongGhiCccd": "Do not enter ID card or bank account numbers",
+        "dungLai": "Use again",
+        "anFreelancer": "Hide freelancer",
+        "huy": "Cancel",
+        "dangLuu": "Saving…",
+        "luu": "Save"
       }
     }
   },
@@ -10936,6 +10971,14 @@
     "chiApMauVaoDuAn": "Templates can only be applied to customer projects in the Clients space — choose one of the customer's projects",
     "spaceCuaDuAnKhongEpic": "The project's space has no Epic type — a new task group can't be created",
     "duAnDaDuSoNhom": "The project already has the maximum number of task groups — choose an existing group",
-    "banKhongCoQuyenXemTatCaViec": "You can't view all work"
+    "banKhongCoQuyenXemTatCaViec": "You can't view all work",
+    "nhapTenFreelancer": "Enter the freelancer's name",
+    "emailChuaDungDinh": "Email format is not valid",
+    "soDienThoaiChiGom": "Phone number may only contain digits, spaces, + - . ( )",
+    "khongTimThayFreelancer": "Freelancer not found — reload the page",
+    "chiNguoiTaoFreelancer": "Only the person who added the freelancer or an Admin can edit / hide it",
+    "coFreelancerDaBi": "A selected freelancer has been hidden — deselect it and save again",
+    "thongTinFreelancerQua": "Freelancer details are too long — shorten them and save again",
+    "spaceNayKhongGiao": "This space doesn't assign work to Agents — only the OGS space can pick Agents"
   }
 }

@@ -98,6 +98,12 @@ const userIdList = z
   .max(30, "Tối đa 30 người")
   .transform((ids) => [...new Set(ids)]);
 
+/** Freelancer làm Người phối hợp (OGS-145): id trong danh bạ, tối đa 30, trùng gộp. Kiểm có trong danh bạ / chưa ẩn ở action. */
+const freelancerIdList = z
+  .array(z.string().min(1).max(ID_MAX_LENGTH))
+  .max(30, "Tối đa 30 người")
+  .transform((ids) => [...new Set(ids)]);
+
 /** Lý do bị chặn — luật bắt buộc khi Bị chặn ở lib/work-item-status-model.ts. */
 const blockedReasonText = z.string().max(2000, "Lý do bị chặn tối đa 2000 ký tự").nullable();
 
@@ -210,6 +216,7 @@ export const updateWorkItemSchema = z
     expectedSolveDate: instantDate,
     // OGS-35: trường task mới
     collaboratorIds: userIdList,
+    freelancerIds: freelancerIdList,
     reviewerId: fkId,
     inputLinks: workLinks,
     resultLinks: workLinks,
@@ -259,6 +266,7 @@ export const createWorkItemSchema = z.strictObject({
   leadSourceId: fkId.optional(),
   // OGS-35: trường task mới
   collaboratorIds: userIdList.optional(),
+  freelancerIds: freelancerIdList.optional(),
   reviewerId: fkId.optional(),
   inputLinks: workLinks.optional(),
   resultLinks: workLinks.optional(),

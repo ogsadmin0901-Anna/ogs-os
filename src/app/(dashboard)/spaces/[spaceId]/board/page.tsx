@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getWorkItems } from "@/actions/work-items";
 import { getSpace, getSpaceMembers } from "@/actions/spaces";
-import { withAgentsLast } from "@/lib/system-users-server";
+import { withAgentsForSpace } from "@/lib/system-users-server";
 import { requireAuth } from "@/lib/require-auth";
 import { canAccessSpace } from "@/lib/authz";
 import { SpaceBoard } from "@/components/spaces/space-board";
@@ -19,7 +19,8 @@ export default async function SpaceBoardPage({ params }: { params: Promise<{ spa
   // OGS-118: bộ chuyển Người / Agent AI — nhân viên không nhận việc agent không liên quan (lọc ở server).
   const [items, members, workKind] = await Promise.all([
     getWorkItems({ spaceId, excludeEpics: true, staffAgentFilter: true }),
-    getSpaceMembers(spaceId).then(withAgentsLast),
+    // OGS-145: Agent chỉ chọn được ở space OGS.
+    getSpaceMembers(spaceId).then((people) => withAgentsForSpace(spaceId, people)),
     getWorkKindContext(session, space.key),
   ]);
   const workItems = items.map((w) => ({

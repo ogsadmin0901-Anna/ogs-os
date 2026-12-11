@@ -20,6 +20,8 @@ import { vnDateFromYMD } from "@/lib/vn-time";
 import { vnToday } from "@/lib/calendar-time";
 import { botCreatedPlanState } from "@/lib/projects/plan-item";
 import { assertSpaceMemberIds, assertStatusGate } from "@/lib/work-item-status-gate";
+import { assertFreelancerIds } from "@/lib/freelancers/freelancer-server";
+import { assertNoNewAgents } from "@/lib/system-users-server";
 
 // Tạo work item tách 3 bước (OGS-65) để nơi gọi ghi thêm dữ liệu CÙNG MỘT GIAO DỊCH với task (vd tạo task follow up + dòng nối khách
 // ↔ task + tương tác khách — lỗi bước nào thì không lưu gì):
@@ -79,6 +81,8 @@ export interface CreateWorkItemData {
   measureTo?: string | null;
   // OGS-35: trường task mới
   collaboratorIds?: string[];
+  /** Freelancer làm Người phối hợp (OGS-145) — id trong danh bạ, chưa ẩn. */
+  freelancerIds?: string[];
   reviewerId?: string | null;
   inputLinks?: string[];
   resultLinks?: string[];
@@ -163,21 +167,27 @@ async function dealLeadDefaults(
   };
 }
 
-/** Trường task mới lúc tạo (OGS-35): người phối hợp / nhắc ai / người duyệt phải là thành viên space. */
+/**
+ * Trường task mới lúc tạo (OGS-35): người phối hợp / nhắc ai / người duyệt phải là thành viên space; freelancer (OGS-145) phải có trong
+ * danh bạ và chưa ẩn; Agent chỉ chọn được ở space OGS.
+ */
 async function taskExtraFieldsForCreate(
   spaceId: string,
   input: {
-    collaboratorIds?: string[]; reviewerId?: string | null; inputLinks?: string[]; resultLinks?: string[];
+    collaboratorIds?: string[]; freelancerIds?: string[]; reviewerId?: string | null; inputLinks?: string[]; resultLinks?: string[];
     blockedReason?: string | null; remindUserIds?: string[]; remindAt?: Date | null; epicOutput?: string | null; deliveryDate?: Date | null;
   },
 ) {
-  const [collaboratorIds, remindUserIds, reviewerId] = await Promise.all([
+  const [collaboratorIds, remindUserIds, reviewerId, freelancerIds] = await Promise.all([
     assertSpaceMemberIds(spaceId, input.collaboratorIds, "Người phối hợp"),
     assertSpaceMemberIds(spaceId, input.remindUserIds, "Người được nhắc"),
     assertOptionalSpaceMemberUser(spaceId, input.reviewerId, "Người duyệt"),
+    assertFreelancerIds(input.freelancerIds),
+    assertNoNewAgents(spaceId, input.collaboratorIds ?? [], []),
   ]);
   return {
     collaboratorIds: collaboratorIds ?? [],
+    freelancerIds: freelancerIds ?? [],
     reviewerId: reviewerId ?? null,
     inputLinks: input.inputLinks ?? [],
     resultLinks: input.resultLinks ?? [],
@@ -216,6 +226,8 @@ export async function planWorkItemCreate(session: AuthSession, raw: CreateWorkIt
     assertProductId(input.productId),
     assertOptionalSpaceMemberUser(spaceId, input.assigneeId, "Người được giao"),
   ]);
+  // OGS-145: Agent chỉ làm Người làm ở space OGS.
+  await assertNoNewAgents(spaceId, [assigneeId], []);
   const typeName = await typeNameOf(typeId);
   const extra = await taskExtraFieldsForCreate(spaceId, input);
   // Điều kiện trạng thái đích (OGS-35): Đang làm / Chờ duyệt / Xong cần PIC, Bị chặn cần lý do, Xong cần minh chứng nếu loại bắt buộc.
