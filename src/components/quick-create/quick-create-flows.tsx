@@ -3,7 +3,7 @@
 // Các bước của "+ Tạo nhanh" → Khách / Deal / Task-gắn-khách (OGS-62). Mỗi loại mở lại ĐÚNG form của tab gốc:
 //  - Khách: CreateCustomerModal (OGS-57) — chọn space CRM nếu có nhiều; lưu xong mở hồ sơ khách vừa tạo.
 //  - Deal: DealFormDialog (OGS-60) — đang ở hồ sơ khách thì điền sẵn khách, không thì chọn khách trước; lưu xong mở hồ sơ deal.
-//  - Task ở hồ sơ khách: CreateCustomerTaskDialog (OGS-61) — điền sẵn khách, chọn được dự án đã gắn khách.
+//  - Task ở hồ sơ khách: CreateCustomerTaskDialog (OGS-61) — điền sẵn khách, lưu vào space Clients của khách (OGS-150), chọn được dự án của khách trong Clients.
 // Không có ô nhập mã tay (mã CUS / DEAL do hệ thống cấp). Quyền: server kiểm lại ở từng action.
 
 import { useEffect, useId, useState } from "react";

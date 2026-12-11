@@ -1,22 +1,24 @@
 "use client";
 
-// Các ô của form "Tạo task" gắn khách (OGS-61) — dùng chung cho hộp thoại Tạo task ở tab "Dự án & Việc" và task follow up của tương tác
-// (OGS-65, bắt buộc PIC + Hạn). Khách (chỉ đọc) · Dự án đã gắn khách (tuỳ chọn) → Nhóm việc (Epic) · hoặc Space (mặc định space CRM của
-// khách khi được tạo ở đó) · Loại (User Story / Task) · Tên · Mô tả · Người làm · Hạn ngày giờ GMT+7 · mục "Thêm thông tin" giống hộp
-// Tạo nhanh (trạng thái, ưu tiên, phối hợp, người duyệt, link, nhắc việc — OGS-35; máy chủ kiểm PIC / lý do bị chặn / minh chứng).
+// Các ô của form "Tạo task" gắn khách (OGS-61) — dùng chung cho hộp thoại Tạo task ở tab "Dự án & Việc" / nút Tạo nhanh và task follow up
+// của tương tác (OGS-65, bắt buộc PIC + Hạn). OGS-150: nơi lưu cố định là space Clients của khách, loại cố định là Task → KHÔNG có ô Space,
+// ô Loại. Khách (chỉ đọc) · Dự án của khách trong Clients (tuỳ chọn; đúng 1 dự án thì chọn sẵn) → Nhóm việc (1 nhóm tự chọn, ẩn ô) · Tên ·
+// Mô tả · Người làm · Hạn ngày giờ GMT+7 · mục "Thêm thông tin" giống hộp Tạo nhanh (OGS-35). Clients không dùng được (chưa có loại Task /
+// không có quyền) → hiện lỗi rõ, không cho lưu. Luật thuần: src/lib/crm/customer-task-target-model.ts.
 // Dữ liệu form nằm ở nơi gọi (draft + setDraft) để nơi gọi gửi cùng thao tác lưu của mình.
 
-import { useEffect, useId, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { LoaderCircle } from "lucide-react";
 import { CustomSelect } from "@/components/custom-select";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { EmptyOptionAvatar, personOptions } from "@/components/ui/person-option";
 import { FOCUS_RING } from "@/components/sales/customer/customer-styles";
-import { listCustomerProjectEpics, type CustomerProjectEpic } from "@/actions/crm-customer-work";
-import { listQuickCreateSpaceOptions, listQuickCreateSpaces, type QuickCreateSpaceOptions } from "@/actions/quick-create";
+import { getCustomerTaskTarget, listCustomerProjectEpics, type CustomerProjectEpic } from "@/actions/crm-customer-work";
+import { listQuickCreateSpaceOptions, type QuickCreateSpaceOptions } from "@/actions/quick-create";
 import { actionErrorMessage } from "@/lib/action-error";
 import { parseVnDateTimeInput } from "@/lib/crm/customer-work-model";
-import { initialQuickCreateTypeId, quickCreateDescription, type QuickCreateSpace } from "@/lib/quick-create/quick-create-model";
+import { clientsProjects, defaultCustomerTaskProjectId, pickProjectEpic } from "@/lib/crm/customer-task-target-model";
+import { quickCreateDescription } from "@/lib/quick-create/quick-create-model";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 import { cn } from "@/lib/utils";
 import { fromVnLocalInput } from "@/lib/vn-datetime-input";
@@ -47,9 +49,10 @@ export interface CustomerTaskProject {
 export interface CustomerTaskDraft {
   projectId: string;
   epicId: string;
-  /** Space chọn tay (khi không chọn dự án). */
-  pickedSpaceId: string;
+  /** Loại Task của space Clients — form tự điền khi xác định được nơi lưu ("" = chưa xác định). */
   typeId: string;
+  /** Lý do không lưu được vào Clients (chưa có loại Task / không có quyền…) — "" = không có. */
+  targetError: string;
   title: string;
   description: string;
   assigneeId: string;
@@ -59,8 +62,8 @@ export interface CustomerTaskDraft {
   extra: QuickCreateExtra;
 }
 
-export function emptyCustomerTaskDraft(defaultSpaceId = "", title = ""): CustomerTaskDraft {
-  return { projectId: NO_PROJECT, epicId: "", pickedSpaceId: defaultSpaceId, typeId: "", title, description: "", assigneeId: "", deadline: "", extra: EMPTY_QUICK_CREATE_EXTRA };
+export function emptyCustomerTaskDraft(): CustomerTaskDraft {
+  return { projectId: NO_PROJECT, epicId: "", typeId: "", targetError: "", title: "", description: "", assigneeId: "", deadline: "", extra: EMPTY_QUICK_CREATE_EXTRA };
 }
 
 /** Bắt buộc PIC + Hạn (task follow up của tương tác). */
@@ -69,11 +72,11 @@ export interface TaskRequirements {
   deadline?: boolean;
 }
 
-/** Lý do chưa lưu được (null = đủ). typeId rỗng = chưa có space đích hợp lệ (space không có quyền tạo → không có loại). */
+/** Lý do chưa lưu được (null = đủ). Nơi lưu (Clients) lỗi → đúng câu lỗi đó; chưa có loại = đang xác định nơi lưu. */
 export function customerTaskDraftProblem(tr: Translate, d: CustomerTaskDraft, req: TaskRequirements = {}): string | null {
+  if (d.targetError) return d.targetError;
+  if (!d.typeId) return tr("dangXacDinhNoiLuu");
   if (d.projectId && !d.epicId) return tr("chonNhomViecEpicCua");
-  // Loại tự chọn khi space đích hợp lệ → chưa có loại = chưa chọn space (hoặc không có quyền tạo ở space của dự án).
-  if (!d.typeId) return d.projectId ? tr("banKhongCoQuyenTao") : tr("chonSpaceLuuTask");
   if (!d.title.trim()) return tr("nhapTenTask");
   if (req.assignee && !d.assigneeId) return tr("chonPICNguoiLam");
   const due = parseVnDateTimeInput(d.deadline);
@@ -83,8 +86,8 @@ export function customerTaskDraftProblem(tr: Translate, d: CustomerTaskDraft, re
   return null;
 }
 
-/** Draft → input của createCustomerTask / follow up của tương tác. */
-export function customerTaskDraftToInput(d: CustomerTaskDraft, projectSpaceId?: string | null) {
+/** Draft → input của createCustomerTask / follow up của tương tác. Nơi lưu do máy chủ quyết (space Clients của khách). */
+export function customerTaskDraftToInput(d: CustomerTaskDraft) {
   const due = parseVnDateTimeInput(d.deadline);
   return {
     typeId: d.typeId,
@@ -93,7 +96,6 @@ export function customerTaskDraftToInput(d: CustomerTaskDraft, projectSpaceId?: 
     assigneeId: d.assigneeId || undefined,
     projectId: d.projectId || undefined,
     epicId: d.projectId ? d.epicId : undefined,
-    targetSpaceId: d.projectId ? undefined : (d.pickedSpaceId || projectSpaceId || undefined),
     deadlineAt: due ? due.toISOString() : undefined,
     // OGS-35 — máy chủ kiểm điều kiện trạng thái (PIC / lý do bị chặn / minh chứng) và báo lỗi tiếng Việt.
     status: d.extra.status,
@@ -121,11 +123,12 @@ export function CustomerTaskFields({
   required = {},
   autoFocusTitle = false,
 }: {
+  /** Space CRM của khách ("Clients") — nơi lưu task. */
   spaceId: string;
   customerId: string;
   /** Có → hiện ô "Khách hàng" chỉ đọc. */
   customerName?: string;
-  /** Dự án đã gắn khách — chọn để task vào dự án đó. null = đang tải. */
+  /** Dự án đã gắn khách (form chỉ hiện dự án nằm trong Clients). null = đang tải. */
   projects: readonly CustomerTaskProject[] | null;
   draft: CustomerTaskDraft;
   setDraft: Dispatch<SetStateAction<CustomerTaskDraft>>;
@@ -138,46 +141,44 @@ export function CustomerTaskFields({
   const deadlineId = useId();
   const projectLabelId = useId();
   const epicLabelId = useId();
-  const spaceLabelId = useId();
-  const typeLabelId = useId();
   const assigneeLabelId = useId();
 
-  const [spaces, setSpaces] = useState<Loadable<QuickCreateSpace[]>>({ status: "loading" });
+  const [target, setTarget] = useState<Loadable<{ spaceId: string; spaceType: string; typeId: string }>>({ status: "loading" });
   const [epics, setEpics] = useState<{ projectId: string; state: Loadable<CustomerProjectEpic[]> } | null>(null);
   const [options, setOptions] = useState<{ spaceId: string; state: Loadable<QuickCreateSpaceOptions> } | null>(null);
   const [showExtra, setShowExtra] = useState(false);
+  /** Dự án form tự chọn (khách có đúng 1 dự án trong Clients) — chỉ chọn 1 lần khi mở form. */
+  const autoProject = useRef<{ done: boolean; id: string }>({ done: false, id: "" });
+  const [autoProjectId, setAutoProjectId] = useState("");
   const set = (patch: Partial<CustomerTaskDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
+  // Nơi lưu = space Clients của khách + loại Task; lỗi (chưa có loại Task / không có quyền) → hiện lỗi, không cho lưu.
   useEffect(() => {
     let alive = true;
-    listQuickCreateSpaces()
-      .then((list) => alive && setSpaces({ status: "ready", value: list }))
-      .catch((err: unknown) => alive && setSpaces({ status: "error", message: actionErrorMessage(err, tr("khongTaiDuocDanhSach")) }));
+    setTarget({ status: "loading" });
+    getCustomerTaskTarget(spaceId, customerId)
+      .then((value) => {
+        if (!alive) return;
+        setTarget({ status: "ready", value });
+        setDraft((d) => ({ ...d, typeId: value.typeId, targetError: "" }));
+      })
+      .catch((err: unknown) => {
+        if (!alive) return;
+        const message = actionErrorMessage(err, tr("khongXacDinhDuocNoiLuu"));
+        setTarget({ status: "error", message });
+        setDraft((d) => ({ ...d, typeId: "", targetError: message }));
+      });
     return () => {
       alive = false;
     };
-  }, [tr]);
+  }, [spaceId, customerId, setDraft, tr]);
 
-  const projectList = projects ?? [];
-  const project = projectList.find((p) => p.id === draft.projectId) ?? null;
-  const spaceList = useMemo(() => (spaces.status === "ready" ? spaces.value : []), [spaces]);
-  // Có dự án → task vào space của dự án; không → người dùng chọn space.
-  const targetSpaceId = project ? project.spaceId : draft.pickedSpaceId;
-  const targetSpace = spaceList.find((s) => s.id === targetSpaceId) ?? null;
-  const projectSpaceDenied = !!project && spaces.status === "ready" && !targetSpace;
-
-  // Đổi space đích → chọn lại loại mặc định, nạp người làm của space đó.
+  const targetSpaceId = target.status === "ready" ? target.value.spaceId : null;
+  // Người làm / phối hợp / duyệt / nhắc: thành viên Clients.
   useEffect(() => {
-    // Người phối hợp / duyệt / nhắc là thành viên của space cũ → bỏ chọn.
-    setDraft((d) => ({
-      ...d,
-      typeId: initialQuickCreateTypeId(targetSpace),
-      assigneeId: "",
-      extra: { ...d.extra, collaboratorIds: [], reviewerId: "", remindUserIds: [] },
-    }));
-    if (!targetSpace) return;
+    if (!targetSpaceId) return;
     let alive = true;
-    const id = targetSpace.id;
+    const id = targetSpaceId;
     setOptions({ spaceId: id, state: { status: "loading" } });
     listQuickCreateSpaceOptions(id)
       .then((value) => alive && setOptions({ spaceId: id, state: { status: "ready", value } }))
@@ -185,9 +186,25 @@ export function CustomerTaskFields({
     return () => {
       alive = false;
     };
-  }, [targetSpace, setDraft]);
+  }, [targetSpaceId]);
 
-  // Chọn dự án → nạp nhóm việc (Epic) của dự án.
+  // Chỉ dự án của khách nằm trong Clients.
+  const projectList = useMemo(() => clientsProjects(projects ?? [], spaceId), [projects, spaceId]);
+  const project = projectList.find((p) => p.id === draft.projectId) ?? null;
+
+  // Khách có đúng 1 dự án trong Clients → chọn sẵn (1 lần, khi danh sách dự án đã tải).
+  const projectsLoaded = projects !== null;
+  useEffect(() => {
+    if (!projectsLoaded || autoProject.current.done) return;
+    autoProject.current.done = true;
+    const id = defaultCustomerTaskProjectId(projectList);
+    if (!id) return;
+    autoProject.current.id = id;
+    setAutoProjectId(id);
+    setDraft((d) => (d.projectId ? d : { ...d, projectId: id }));
+  }, [projectsLoaded, projectList, setDraft]);
+
+  // Chọn dự án → nạp nhóm việc (Epic): 1 nhóm tự chọn; dự án tự chọn mà chưa có nhóm → bỏ dự án (lưu thẳng vào Clients).
   const projectId = draft.projectId;
   useEffect(() => {
     setDraft((d) => ({ ...d, epicId: "" }));
@@ -198,7 +215,9 @@ export function CustomerTaskFields({
       .then((value) => {
         if (!alive) return;
         setEpics({ projectId, state: { status: "ready", value } });
-        if (value.length === 1) setDraft((d) => ({ ...d, epicId: value[0].id }));
+        const pick = pickProjectEpic(value, projectId === autoProject.current.id);
+        if (pick.dropProject) setDraft((d) => (d.projectId === projectId ? { ...d, projectId: NO_PROJECT, epicId: "" } : d));
+        else if (pick.epicId) setDraft((d) => (d.projectId === projectId ? { ...d, epicId: pick.epicId } : d));
       })
       .catch((err: unknown) => alive && setEpics({ projectId, state: { status: "error", message: actionErrorMessage(err) } }));
     return () => {
@@ -208,39 +227,39 @@ export function CustomerTaskFields({
 
   const epicState = epics?.projectId === projectId ? epics.state : null;
   const epicList = epicState?.status === "ready" ? epicState.value : [];
-  const memberState = options?.spaceId === targetSpaceId ? options.state : null;
+  const showEpicField =
+    !!project && (epicState?.status === "error" || (epicState?.status === "ready" && pickProjectEpic(epicList, project.id === autoProjectId).showEpicField));
+  const memberState = targetSpaceId && options?.spaceId === targetSpaceId ? options.state : null;
+  const members = useMemo(() => (memberState?.status === "ready" ? memberState.value.members : []), [memberState]);
   // OGS-132: Task của staff (space CRM / người làm là người thật) → form gọn: ẩn "Giờ công dự kiến" và bỏ giá trị đã nhập.
-  const typeKind = targetSpace?.types.find((t) => t.id === draft.typeId)?.kind;
   const compact = isCompactWorkItem(
-    { typeName: typeKind === "task" ? "Task" : typeKind ?? null },
-    { type: targetSpace?.type },
-    compactAssignee(draft.assigneeId, memberState?.status === "ready" ? memberState.value.members : []),
+    { typeName: "Task" },
+    { type: target.status === "ready" ? target.value.spaceType : undefined },
+    compactAssignee(draft.assigneeId, members),
   );
   const hasEstimate = !!draft.extra.estimate;
   useEffect(() => {
     if (compact && hasEstimate) setDraft((d) => ({ ...d, extra: { ...d.extra, estimate: "" } }));
   }, [compact, hasEstimate, setDraft]);
   const assigneeOptions = useMemo(
-    () => [
-      ...(required.assignee ? [] : [{ value: "", label: tr("chuaGiao"), leading: <EmptyOptionAvatar /> }]),
-      ...personOptions(memberState?.status === "ready" ? memberState.value.members : []),
-    ],
-    [memberState, required.assignee, tr],
+    () => [...(required.assignee ? [] : [{ value: "", label: tr("chuaGiao"), leading: <EmptyOptionAvatar /> }]), ...personOptions(members)],
+    [members, required.assignee, tr],
   );
   const deadlineInvalid = parseVnDateTimeInput(draft.deadline) === undefined;
   const star = <span className="text-red-600">*</span>;
 
-  if (spaces.status === "loading")
+  if (target.status === "loading")
     return (
       <p className="flex items-center gap-2 py-4 text-[13px] text-slate-500" role="status">
         <LoaderCircle size={14} className="animate-spin" aria-hidden /> {tr("dangTai")}
       </p>
     );
-  if (spaces.status === "error")
+  if (target.status === "error")
     return (
-      <p role="alert" className="py-4 text-[13px] text-red-700">
-        {spaces.message}
-      </p>
+      <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">
+        <p className="font-semibold">{tr("chuaTaoDuocViecChoKhach")}</p>
+        <p className="mt-0.5">{target.message}</p>
+      </div>
     );
 
   return (
@@ -259,10 +278,7 @@ export function CustomerTaskFields({
           <CustomSelect
             value={draft.projectId}
             onChange={(v) => set({ projectId: v })}
-            options={[
-              { value: NO_PROJECT, label: tr("khongChonTaskFollowUp") },
-              ...projectList.map((p) => ({ value: p.id, label: `${p.name} · ${p.spaceName}` })),
-            ]}
+            options={[{ value: NO_PROJECT, label: tr("khongChonTaskFollowUp") }, ...projectList.map((p) => ({ value: p.id, label: p.name }))]}
             placeholder={projects === null ? tr("dangTai") : tr("khongChonTaskFollowUp")}
             aria-labelledby={projectLabelId}
             emptyText={tr("khongCoDuAnNao")}
@@ -271,79 +287,25 @@ export function CustomerTaskFields({
         </div>
       </div>
 
-      {project ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="min-w-0">
-            <span className={TASK_LABEL}>{tr("space")}</span>
-            <p className="flex h-10 items-center truncate rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700">{project.spaceName}</p>
-          </div>
-          <div className="min-w-0">
-            <span id={epicLabelId} className={TASK_LABEL}>
-              {tr("nhomViecEpic")} {star}
-            </span>
-            <CustomSelect
-              value={draft.epicId}
-              onChange={(v) => set({ epicId: v })}
-              options={epicList.map((ep) => ({ value: ep.id, label: ep.code ? `${ep.code} ${ep.title}` : ep.title }))}
-              placeholder={epicState?.status === "loading" ? tr("dangTai") : tr("chonNhomViec")}
-              aria-labelledby={epicLabelId}
-              alwaysSearchable
-              emptyText={tr("khongCoNhomViecNao")}
-              disabled={disabled || epicState?.status !== "ready" || epicList.length === 0}
-            />
-            {epicState?.status === "ready" && epicList.length === 0 && (
-              <p className="mt-1 text-[12px] text-amber-700">{tr("duAnChuaCoNhom")}</p>
-            )}
-            {epicState?.status === "error" && <p className="mt-1 text-[12px] text-red-700">{epicState.message}</p>}
-          </div>
-        </div>
-      ) : (
-        <div className="min-w-0">
-          <span id={spaceLabelId} className={TASK_LABEL}>
-            {tr("space2")} {star}
+      {showEpicField && (
+        <div className="min-w-0 sm:max-w-[50%] sm:pr-2">
+          <span id={epicLabelId} className={TASK_LABEL}>
+            {tr("nhomViecEpic")} {star}
           </span>
           <CustomSelect
-            value={targetSpace ? draft.pickedSpaceId : ""}
-            onChange={(v) => set({ pickedSpaceId: v })}
-            options={spaceList.map((s) => ({ value: s.id, label: s.name }))}
-            placeholder={tr("chonSpaceLuuTask")}
-            aria-labelledby={spaceLabelId}
-            emptyText={tr("khongCoSpaceNaoKhop")}
-            disabled={disabled}
+            value={draft.epicId}
+            onChange={(v) => set({ epicId: v })}
+            options={epicList.map((ep) => ({ value: ep.id, label: ep.code ? `${ep.code} ${ep.title}` : ep.title }))}
+            placeholder={tr("chonNhomViec")}
+            aria-labelledby={epicLabelId}
+            alwaysSearchable
+            emptyText={tr("khongCoNhomViecNao")}
+            disabled={disabled || epicState?.status !== "ready" || epicList.length === 0}
           />
+          {epicState?.status === "ready" && epicList.length === 0 && <p className="mt-1 text-[12px] text-amber-700">{tr("duAnChuaCoNhom")}</p>}
+          {epicState?.status === "error" && <p className="mt-1 text-[12px] text-red-700">{epicState.message}</p>}
         </div>
       )}
-      {projectSpaceDenied && (
-        <p role="alert" className="-mt-2 text-[12px] text-red-700">
-          {tr("banKhongCoQuyenTao2")}
-        </p>
-      )}
-
-      <div>
-        <span id={typeLabelId} className={TASK_LABEL}>
-          {tr("loai")} {star}
-        </span>
-        <div role="radiogroup" aria-labelledby={typeLabelId} className="flex h-10 gap-2 sm:max-w-sm">
-          {(targetSpace?.types ?? []).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="radio"
-              aria-checked={draft.typeId === t.id}
-              onClick={() => set({ typeId: t.id })}
-              disabled={disabled}
-              className={cn(
-                "flex-1 rounded-lg border px-3 text-[13px] font-semibold transition-colors disabled:opacity-60",
-                FOCUS_RING,
-                draft.typeId === t.id ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600 hover:border-slate-300",
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-          {!targetSpace && <p className="self-center text-[13px] text-slate-500">{project ? "—" : tr("chonSpaceTruoc")}</p>}
-        </div>
-      </div>
 
       <div>
         <label htmlFor={nameId} className={TASK_LABEL}>
@@ -363,11 +325,6 @@ export function CustomerTaskFields({
         />
       </div>
 
-      <div>
-        <span className={TASK_LABEL}>{tr("moTa")}</span>
-        <RichTextEditor value={draft.description} onChange={(v) => set({ description: v })} placeholder={tr("moTaTask")} upload={null} />
-      </div>
-
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="min-w-0">
           <span id={assigneeLabelId} className={TASK_LABEL}>
@@ -377,12 +334,13 @@ export function CustomerTaskFields({
             value={draft.assigneeId}
             onChange={(v) => set({ assigneeId: v })}
             options={assigneeOptions}
-            placeholder={!targetSpace ? tr("chonSpaceTruoc") : memberState?.status === "loading" ? tr("dangTai") : required.assignee ? tr("chonPIC") : tr("chuaGiao")}
+            placeholder={memberState?.status !== "ready" ? tr("dangTai") : required.assignee ? tr("chonPIC") : tr("chuaGiao")}
             aria-labelledby={assigneeLabelId}
             alwaysSearchable
             emptyText={tr("khongCoAiKhop")}
-            disabled={!targetSpace || disabled || memberState?.status !== "ready"}
+            disabled={disabled || memberState?.status !== "ready"}
           />
+          {memberState?.status === "error" && <p className="mt-1 text-[12px] text-red-700">{memberState.message}</p>}
         </div>
         <div className="min-w-0">
           <label htmlFor={deadlineId} className={TASK_LABEL}>
@@ -402,6 +360,11 @@ export function CustomerTaskFields({
         </div>
       </div>
 
+      <div>
+        <span className={TASK_LABEL}>{tr("noiDung")}</span>
+        <RichTextEditor value={draft.description} onChange={(v) => set({ description: v })} placeholder={tr("moTaTask")} upload={null} />
+      </div>
+
       <div className="rounded-lg border border-slate-200">
         <button
           type="button"
@@ -419,8 +382,8 @@ export function CustomerTaskFields({
             <QuickCreateExtraFields
               value={draft.extra}
               onChange={(extra) => set({ extra })}
-              members={memberState?.status === "ready" ? memberState.value.members : []}
-              disabled={disabled || !targetSpace}
+              members={members}
+              disabled={disabled}
               hideDeadline
               hideEstimate={compact}
             />

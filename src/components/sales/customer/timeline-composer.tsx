@@ -292,7 +292,7 @@ function ActivityComposer({
 }) {
   const t = useTranslations("components.sales.customer.timelineComposer");
   const [saving, setSaving] = useState(false);
-  const [initial] = useState(() => draftFrom(null, meId, spaceId));
+  const [initial] = useState(() => draftFrom(null, meId));
   async function create(d: ActivityDraft) {
     setSaving(true);
     try {

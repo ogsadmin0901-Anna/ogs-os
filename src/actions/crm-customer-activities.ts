@@ -338,10 +338,11 @@ const jsonList = (v: unknown[] | undefined) => (v === undefined ? undefined : v.
  * Follow up = task chuẩn của OS. Kiểm TRƯỚC giao dịch (chỉ đọc): tạo mới → planCustomerTask (quyền tạo ở space gốc, loại việc, Epic,
  * PIC là thành viên — bắt buộc PIC + Hạn); gắn task có sẵn → như linkCustomerTask (task người gọi xem được).
  */
-async function planFollowUp(customerId: string, followUp: InteractionInput["followUpTask"]): Promise<FollowUpPlan | null> {
+async function planFollowUp(customer: { id: string; spaceId: string }, followUp: InteractionInput["followUpTask"]): Promise<FollowUpPlan | null> {
   if (!followUp) return null;
   const session = await requireAuth();
-  if (followUp.mode === "create") return { mode: "create", plan: await planCustomerTask(session, customerId, followUp.task, { followUp: true }) };
+  // OGS-150: task follow up cũng luôn lưu vào space Clients của khách (loại Task).
+  if (followUp.mode === "create") return { mode: "create", plan: await planCustomerTask(session, customer, followUp.task, { followUp: true }) };
   return { mode: "link", workItemId: await visibleTaskId(session, followUp.workItemId), userId: session.user.id };
 }
 
@@ -376,7 +377,7 @@ export async function createCustomerActivity(input: unknown): Promise<CustomerAc
   if (!data.title && !data.note) throw new ActionError("Nhập tiêu đề hoặc tóm tắt tương tác");
   const participants = await resolveParticipants(customerId, data.participants);
   const documents = cleanDocuments(data.documents);
-  const followUp = await planFollowUp(customerId, data.followUpTask);
+  const followUp = await planFollowUp({ id: customerId, spaceId: access.spaceId }, data.followUpTask);
 
   const { row, created } = await db.$transaction(async (tx) => {
     const task = await writeFollowUp(tx, customerId, followUp);
@@ -439,7 +440,7 @@ export async function updateCustomerActivity(id: string, input: unknown): Promis
   }
   const participants = await resolveParticipants(row.customerId, data.participants);
   const documents = cleanDocuments(data.documents);
-  const followUp = await planFollowUp(row.customerId, data.followUpTask);
+  const followUp = await planFollowUp({ id: row.customerId, spaceId: access.spaceId }, data.followUpTask);
 
   const { updated, created } = await db.$transaction(async (tx) => {
     const task = await writeFollowUp(tx, row.customerId, followUp);

@@ -34,7 +34,7 @@ export function InteractionDialog({
 }) {
   const t = useTranslations("components.sales.customer.customerInteractionDialog");
   const formId = `${useId()}-interaction`;
-  const [initial] = useState(() => draftFrom(null, meId, spaceId));
+  const [initial] = useState(() => draftFrom(null, meId));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ text: string | null; submitted: boolean }>({ text: null, submitted: false });

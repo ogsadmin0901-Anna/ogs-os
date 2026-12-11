@@ -1095,4 +1095,11 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   viecCuaAgentDiTheoDayChuyen: "Việc của Agent đi theo dây chuyền agent — không hoàn thành từ nút này",
   viecDaDongXongHuy: "Việc đã đóng (Xong / Hủy) — tải lại trang",
   viecDaDoiTrangThaiKhac: "Việc đã đổi trạng thái khác — không hoàn tác được",
+  // OGS-150 — task của khách luôn lưu vào space Clients
+  khongTimThaySpaceClients: "Không tìm thấy space Clients của khách — nhờ quản trị kiểm tra lại",
+  spaceClientsChuaCoLoaiTask: "Space Clients chưa có loại Task — nhờ quản trị bổ sung rồi tạo lại",
+  banChuaCoQuyenTaoViecClients: "Bạn chưa có quyền tạo việc ở space Clients — nhờ Owner space Clients cấp quyền",
+  taskCuaKhachChiLuuVaoClients: "Task của khách chỉ lưu vào space Clients — không lưu sang space khác",
+  duAnKhongNamTrongClients: "Dự án không nằm trong space Clients — chọn dự án khác hoặc để trống",
+  taskCuaKhachChiLoaiTask: "Task của khách chỉ tạo được loại Task",
 };

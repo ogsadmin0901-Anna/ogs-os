@@ -1,7 +1,7 @@
 "use client";
 
 // 3 hộp thoại của tab "Dự án & Việc" (OGS-61): Gắn dự án có sẵn · Gắn task có sẵn (tìm theo mã TASK-0042, mã cũ OGS-55 hoặc tiêu đề) · Tạo task
-// (form chuẩn như nút "Tạo việc": loại User Story / Task, tên, mô tả, người làm + điền sẵn khách / dự án + Hạn ngày giờ GMT+7;
+// (điền sẵn khách; nơi lưu cố định là space Clients của khách, loại Task — OGS-150; nhập Tên, Người làm, Hạn ngày giờ GMT+7, Nội dung;
 // mục "Thêm thông tin" giống hộp Tạo nhanh — trạng thái, ưu tiên, phối hợp, người duyệt, link, nhắc việc — OGS-35).
 // Hộp thoại createPortal ra document.body, Esc / nút X đóng (không đóng khi đang lưu).
 
@@ -318,7 +318,7 @@ export function CreateCustomerTaskDialog({
   spaceId: string;
   customerId: string;
   customerName: string;
-  /** Dự án đã gắn khách — chọn để task vào dự án đó. */
+  /** Dự án đã gắn khách — form chỉ hiện dự án trong Clients (đúng 1 dự án thì chọn sẵn). */
   projects: CustomerWorkProject[];
   onClose: () => void;
   onCreated: (created: { id: string; code: string; spaceId: string }) => void;

@@ -195,7 +195,7 @@ export function CustomerActivities({ spaceId, customerId, deals, members, meId, 
                         spaceId={spaceId}
                         customerId={customerId}
                         hasTask={!!it.task && it.task.state !== "gone"}
-                        initial={draftFrom(it, meId, spaceId)}
+                        initial={draftFrom(it, meId)}
                         deals={deals}
                         members={members}
                         submitLabel={tr("luuThayDoi")}

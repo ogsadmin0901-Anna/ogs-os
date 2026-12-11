@@ -80,8 +80,8 @@ function localInputValue(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/** `crmSpaceId`: space CRM của khách — task follow up mặc định lưu ở đây. */
-export function draftFrom(item: CustomerActivityItem | null, meId: string, crmSpaceId = ""): ActivityDraft {
+/** Task follow up luôn lưu vào space Clients của khách (OGS-150 — máy chủ quyết, form không chọn space). */
+export function draftFrom(item: CustomerActivityItem | null, meId: string): ActivityDraft {
   return {
     type: item?.type ?? "MEETING",
     title: item?.title ?? "",
@@ -97,7 +97,7 @@ export function draftFrom(item: CustomerActivityItem | null, meId: string, crmSp
     documents: (item?.documents ?? []).map((d) => newDocumentDraft(d)),
     hiddenDocuments: item?.hiddenDocuments ?? 0,
     followUpMode: "none",
-    task: emptyCustomerTaskDraft(crmSpaceId),
+    task: emptyCustomerTaskDraft(),
     linkTask: null,
   };
 }

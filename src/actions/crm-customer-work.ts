@@ -25,7 +25,15 @@ import { parseInput } from "@/lib/validations/goal";
 import { readableProjectIds, readableProjectWhere } from "@/lib/projects/project-access";
 import { toProjectStatus, type ProjectStatus } from "@/lib/projects/check-in";
 import { updateWorkItem } from "@/actions/work-items";
-import { finishCustomerTask, planCustomerTask, visibleProject, visibleTaskId, writeCustomerTask } from "@/lib/crm/customer-task-server";
+import {
+  finishCustomerTask,
+  planCustomerTask,
+  resolveClientsTaskTarget,
+  visibleProject,
+  visibleTaskId,
+  writeCustomerTask,
+  type ClientsTaskTarget,
+} from "@/lib/crm/customer-task-server";
 import {
   ALREADY_LINKED,
   effectiveDeadline,
@@ -500,13 +508,23 @@ export async function listCustomerProjectEpics(spaceId: string, customerId: stri
 }
 
 /**
- * Tạo task (form chuẩn: loại User Story / Task, tên, mô tả, người làm, hạn ngày giờ) và gắn luôn khách. Không chọn dự án = task follow up
- * chỉ gắn khách (không sinh dự án). Kiểm quyền tạo ở space gốc trước (planCustomerTask); task + dòng nối ghi CÙNG MỘT GIAO DỊCH (OGS-65).
+ * Nơi lưu task của khách (OGS-150): space Clients của khách + loại Task. Clients chưa có loại Task / người xem không có quyền tạo việc
+ * ở Clients → lỗi rõ nguyên nhân (form hiện lỗi, không cho lưu).
+ */
+export async function getCustomerTaskTarget(spaceId: string, customerId: string): Promise<ClientsTaskTarget> {
+  const scope = await loadCustomerScope(spaceId, customerId);
+  return resolveClientsTaskTarget(scope.session, scope.customer);
+}
+
+/**
+ * Tạo task (tên, mô tả, người làm, hạn ngày giờ) và gắn luôn khách. Nơi lưu luôn là space Clients của khách, loại Task (OGS-150);
+ * dự án (tuỳ chọn) phải là dự án của khách trong Clients. Không chọn dự án = task chỉ gắn khách. Kiểm trước (planCustomerTask);
+ * task + dòng nối ghi CÙNG MỘT GIAO DỊCH (OGS-65).
  */
 export async function createCustomerTask(spaceId: string, customerId: string, input: unknown): Promise<{ id: string; code: string; spaceId: string }> {
   const scope = await loadCustomerScope(spaceId, customerId);
   assertCanLink(scope);
-  const plan = await planCustomerTask(scope.session, scope.customer.id, input);
+  const plan = await planCustomerTask(scope.session, scope.customer, input);
   const item = await db.$transaction((tx) => writeCustomerTask(tx, plan));
   const created = await finishCustomerTask(plan, item);
   revalidatePath(customerPath(scope));
