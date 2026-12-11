@@ -9,8 +9,9 @@ import { getSprints } from "@/actions/sprints";
 import { getReleases } from "@/actions/releases";
 import { getPipelineStages, getCustomers } from "@/actions/crm";
 import { sortDealStages } from "@/lib/crm/deal-model";
-import { WorkItemDetailPanel } from "@/components/spaces/work-item-detail-panel";
-import { WorkItemSpec } from "@/components/spaces/work-item-spec";
+import type { WorkItemDetailPanel } from "@/components/spaces/work-item-detail-panel";
+import { WorkItemDetailView } from "@/components/spaces/work-item-detail-view";
+import { isCompactWorkItem } from "@/lib/work-item-compact-form-model";
 import { requireAuth } from "@/lib/require-auth";
 import { myProjectItemIds } from "@/lib/projects/project-item-access";
 import { getTranslations } from "next-intl/server";
@@ -48,6 +49,12 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
   const specHtml = (item as unknown as { specHtml: string | null }).specHtml ?? null;
   const taskNumber = (item as unknown as { taskNumber: number | null }).taskNumber;
   const itemKey = taskNumber && spaceKey ? `${spaceKey}-${taskNumber}` : null;
+  // OGS-132: Task của staff → form gọn (ẩn cả Interactive Spec); panel tự đổi khi đổi người làm / Admin bấm "Hiện trường nâng cao".
+  const initialCompact = isCompactWorkItem(
+    { typeName: item.workItemType?.name },
+    { type: item.compactContext.spaceType },
+    item.assignee ? { isAgent: item.compactContext.assigneeIsAgent } : null,
+  );
 
   return (
     <div className="space-y-4">
@@ -68,25 +75,23 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
           </>
         )}
       </div>
-      <div className="min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm">
-        <WorkItemDetailPanel
-          item={item as unknown as Parameters<typeof WorkItemDetailPanel>[0]["item"]}
-          members={memberList}
-          epics={epicList}
-          workItemTypes={workItemTypes}
-          sprints={sprintList}
-          releases={releaseList}
-          stages={stageList}
-          customers={customerList}
-          spaceId={spaceId}
-          spaceKey={spaceKey}
-          projectEditor={projectEditor}
-        />
-      </div>
-
-      <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
-        <WorkItemSpec workItemId={itemId} spaceId={spaceId} initialHtml={specHtml} />
-      </div>
+      <WorkItemDetailView
+        initialCompact={initialCompact}
+        panel={{
+          item: item as unknown as Parameters<typeof WorkItemDetailPanel>[0]["item"],
+          members: memberList,
+          epics: epicList,
+          workItemTypes,
+          sprints: sprintList,
+          releases: releaseList,
+          stages: stageList,
+          customers: customerList,
+          spaceId,
+          spaceKey,
+          projectEditor,
+        }}
+        spec={{ workItemId: itemId, spaceId, initialHtml: specHtml }}
+      />
     </div>
   );
 }

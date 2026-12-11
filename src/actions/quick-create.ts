@@ -51,6 +51,8 @@ export interface QuickCreateSpaceOptions {
   sprints: QuickCreateSprint[];
   /** OGS-118: space phát triển → dữ liệu cảnh báo khi giao việc cho nhân viên (null / không có = không cảnh báo). */
   devGuard?: DevSpaceCreateGuard | null;
+  /** OGS-132: người xem là Admin hệ thống → có nút "Hiện trường nâng cao" khi form gọn. */
+  viewerIsAdmin?: boolean;
 }
 
 export interface QuickCreateResult {
@@ -100,7 +102,7 @@ export async function listQuickCreateSpaces(): Promise<QuickCreateSpace[]> {
       const membership = member ? buildSpaceMembership(member.role, s.type, role) : null;
       return decideSpaceAccess({ userId, spaceId: s.id, isAdmin, membership }, "create");
     })
-    .map((s) => ({ id: s.id, name: s.name, key: s.key, types: quickCreateTypes(s.workItemTypes) }))
+    .map((s) => ({ id: s.id, name: s.name, key: s.key, type: s.type, types: quickCreateTypes(s.workItemTypes) }))
     .filter((s) => s.types.length > 0);
 }
 
@@ -129,6 +131,7 @@ export async function listQuickCreateSpaceOptions(spaceId: string): Promise<Quic
     members: await withAgentsLast(rows.map((r) => r.user)),
     sprints: quickCreateSprints(sprints.map((sp) => ({ ...sp, current: isCurrentSprint(sp) }))),
     devGuard: await getDevSpaceCreateGuard(space?.key),
+    viewerIsAdmin: isSystemAdmin(session),
   };
 }
 

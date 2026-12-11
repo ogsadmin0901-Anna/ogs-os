@@ -71,6 +71,8 @@ import { TaskCode } from "@/components/spaces/task-fields/task-code";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { compactAssignee, compactDetailFields, compactFormActive, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
+import type { WorkItemCompactContext } from "@/actions/work-items";
 
 interface TestCase { id: string; tcNumber: number; title: string; status: string; product: { name: string } | null }
 interface WorkItemType { id: string; name: string; icon: string; color: string }
@@ -97,6 +99,10 @@ interface Story extends TaskExtraValues {
   manager?: { id: string; name: string; avatarUrl?: string | null } | null;
   /** Owner — cũng tính "của mình" khi kiểm quyền sửa. */
   ownerId?: string | null;
+  /** OGS-132: loại space / người làm là agent / người xem là Admin hệ thống (getWorkItem) → form gọn cho Task của staff. */
+  compactContext?: WorkItemCompactContext;
+  /** Khách hàng của việc (Deal; Task ở space CRM — OGS-132). */
+  customer?: { id: string; name: string; company?: string | null } | null;
   sprint: { id: string; name: string } | null;
   release: { id: string; name: string } | null;
   workItemType: WorkItemType | null;
@@ -147,9 +153,11 @@ interface Props {
   onDeleted?: () => void;
   /** Gắn / gỡ / sửa cờ rủi ro xong — danh sách giữ dữ liệu ở client (Calendar) vá dòng ngay (EXC-1885). */
   onRiskFlagChange?: (change: RiskFlagChange) => void;
+  /** OGS-132: form gọn bật / tắt (đổi người làm, Admin bấm "Hiện trường nâng cao") — trang chi tiết ẩn / hiện Interactive Spec theo. */
+  onCompactChange?: (compact: boolean) => void;
 }
 
-export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprints = [], releases = [], stages = [], customers = [], spaceId, spaceKey = "", fieldLayout: fieldLayoutProp, projectEditor = false, onOpenItem, onOpenSubtask, onDeleted, onRiskFlagChange }: Props) {
+export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprints = [], releases = [], stages = [], customers = [], spaceId, spaceKey = "", fieldLayout: fieldLayoutProp, projectEditor = false, onOpenItem, onOpenSubtask, onDeleted, onRiskFlagChange, onCompactChange }: Props) {
   const tlLibText = useTranslations("common.libText");
   const locale = useAppLocale();
   const tlWorkStatus = useTranslations("common.workStatus");
@@ -208,9 +216,25 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   const byProject = projectEditor && canOn("issue.edit_own");
   const canEditItem = byProject || canOn("issue.edit", owners);
   const [epicId, setEpicId] = useState(item.parent?.id ?? "");
+  // OGS-132: Task của staff (space CRM / người làm là người thật) → form gọn: ẩn ô agent / Scrum (dữ liệu giữ nguyên). Đổi người làm
+  // là đổi form ngay. Admin hệ thống bấm "Hiện trường nâng cao" → hiện lại đủ (không lưu lựa chọn).
+  const ctx = item.compactContext;
+  const compactRule = isCompactWorkItem(
+    { typeName: item.workItemType?.name },
+    { type: ctx?.spaceType },
+    compactAssignee(
+      assigneeId,
+      [...(ctx?.agentUserIds ?? []).map((id) => ({ id, isAgent: true })), ...members],
+      item.assignee ? { id: item.assignee.id, isAgent: ctx?.assigneeIsAgent ?? false } : null,
+    ),
+  );
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const compact = compactFormActive(compactRule, showAdvanced);
+  const canShowAdvanced = compactRule && !!ctx?.viewerIsSystemAdmin;
+  useEffect(() => { onCompactChange?.(compact); }, [compact]); // eslint-disable-line react-hooks/exhaustive-deps
   // EXC-1791: Dự án + Chỉ tiêu phục vụ (Epic / Story / Task, space có mục Dự án). Story / Task: ô Dự án lọc ô Epic; đổi dự án mà Epic
   // đang chọn không thuộc dự án mới → xoá trống ô Epic (chưa lưu — dự án chỉ lưu khi chọn Epic).
-  const projectFields = useWorkItemProjectFields({ workItemId: item.id, epicId, onClearEpic: () => setEpicId(""), readOnly: !canEditItem });
+  const projectFields = useWorkItemProjectFields({ workItemId: item.id, epicId, onClearEpic: () => setEpicId(""), readOnly: !canEditItem || compact });
   const [estimate, setEstimate] = useState(item.estimate?.toString() ?? "");
   const [timeSpent, setTimeSpent] = useState(item.timeSpent?.toString() ?? "");
   const [timeRemaining, setTimeRemaining] = useState(item.timeRemaining?.toString() ?? "");
@@ -367,6 +391,8 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
     affectsVersionId, onAffectsVersionChange,
     members, epics: projectFields.filterEpics(epics), releases, stages, customers, item, intakeCtl, spaceId,
     projectFieldKind: projectFields.enabled ? projectFields.kind : null,
+    // Form gọn: ô Khách hàng chỉ khi space CRM (khách thuộc space đó) hoặc việc đã gắn khách.
+    compact: compact ? { showCustomer: ctx?.spaceType === "CRM" || !!customerId } : null,
   };
 
   // Nội dung mục Mô tả — dùng chung cho việc có / không có cờ rủi ro (WorkItemRiskFlag bọc ngoài khi là Story / Task).
@@ -390,6 +416,13 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
         </button>
       )}
     </>
+  );
+
+  // Nhắc hạn + mục Người phối hợp / duyệt / link: vị trí khác nhau giữa form đầy đủ và form gọn (OGS-132).
+  const reminderRow = <WorkReminderRow key={`reminder:${item.id}`} workItemId={item.id} refreshKey={`${deadline}|${assigneeId}|${status}`} />;
+  const taskExtra = (
+    <TaskExtraSection key={`extra:${item.id}`} item={item} status={status} members={humansOnly(members)} readOnly={!canEditItem}
+      autoSave={autoSave} onEditBlockedReason={() => setBlockedDialog(true)} />
   );
 
   if (deletedKey) {
@@ -442,7 +475,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
         {/* Việc PO đề xuất chờ duyệt + người xem là người duyệt → sửa / giao việc = Duyệt. */}
         <PlanEditHint workItemId={item.id} planState={(item as { planState?: string | null }).planState} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-500">
-          {inDelivery && item.sprint && (
+          {inDelivery && item.sprint && !compact && (
             <span className="inline-flex items-center gap-1.5">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M2 12a10 10 0 1020 0 10 10 0 00-20 0z" /><path d="M12 6v6l4 2" /></svg>
               <span className="font-medium text-slate-600">{item.sprint.name}</span>
@@ -479,47 +512,59 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
       )}
 
       {/* === Hướng dẫn chi tiết cho Agent (dưới Mô tả): người giao viết cách làm, bot đọc nguyên văn — work-item-agent-guide.tsx === */}
-      {!isDealItem && <WorkItemAgentGuide key={`guide:${item.id}`} workItemId={item.id} />}
+      {!isDealItem && !compact && <WorkItemAgentGuide key={`guide:${item.id}`} workItemId={item.id} />}
 
       {/* === Card 2: Item details (everything except description + time tracking) === */}
       <Section title={tr("details")}>
         <LayoutFields {...layoutFieldsCommon} excludeKeys={["sys:description", "sys:timeSpent"]} />
+        {/* Form gọn (OGS-132): Nhắc hạn đứng ngay sau Hạn chót, rồi % tiến độ. */}
+        {compact && inDelivery && reminderRow}
         {/* % tiến độ (như Công việc tuần: không Epic / Discovery): có subtask → theo checklist, không → nhập tay. */}
         {showPlan && inDelivery && (
           <TaskProgressRow task={{ kind: "item", id: item.id }} status={status} progress={item.progress} subtasks={item.subtasks}
             onSaved={(result) => setStatus(result.status)} />
         )}
-        {/* Repo việc đụng tới (agent làm nhiều repo) — tự ẩn khi chưa có repo nào đang dùng. */}
-        {!isDealItem && <WorkItemReposRow key={item.id} workItemId={item.id} />}
-        {/* Quy trình agent của việc + chạy / bỏ qua Agent UI/UX + Agent Tester (US / Task / Bug — không Epic). */}
-        {showPlan && <AgentWorkflowRow key={`wf:${item.id}`} target={{ workItemId: item.id }} />}
-        {showPlan && CHECK_AGENTS_ENABLED && <AgentChecksRows key={`checks:${item.id}`} target={{ workItemId: item.id }} />}
-        {/* Có cho agent quay video demo việc này không (mặc định không) — work-item-demo-video-row.tsx. */}
-        {showPlan && <WorkItemDemoVideoRow key={`demo:${item.id}`} workItemId={item.id} />}
-        {/* Hẹn giờ agent bắt đầu làm việc này (trống = làm ngay) — work-item-agent-start-row.tsx. */}
-        {showPlan && <WorkItemAgentStartRow key={`start:${item.id}`} workItemId={item.id} />}
-        {/* OGS-66: nhắc hạn trong app (09:00 giờ VN ngày đến hạn, gửi PIC) — người nhận, giờ nhắc, trạng thái gửi / đọc. */}
-        {inDelivery && <WorkReminderRow key={`reminder:${item.id}`} workItemId={item.id} refreshKey={`${deadline}|${assigneeId}|${status}`} />}
+        {!compact && (
+          <>
+            {/* Repo việc đụng tới (agent làm nhiều repo) — tự ẩn khi chưa có repo nào đang dùng. */}
+            {!isDealItem && <WorkItemReposRow key={item.id} workItemId={item.id} />}
+            {/* Quy trình agent của việc + chạy / bỏ qua Agent UI/UX + Agent Tester (US / Task / Bug — không Epic). */}
+            {showPlan && <AgentWorkflowRow key={`wf:${item.id}`} target={{ workItemId: item.id }} />}
+            {showPlan && CHECK_AGENTS_ENABLED && <AgentChecksRows key={`checks:${item.id}`} target={{ workItemId: item.id }} />}
+            {/* Có cho agent quay video demo việc này không (mặc định không) — work-item-demo-video-row.tsx. */}
+            {showPlan && <WorkItemDemoVideoRow key={`demo:${item.id}`} workItemId={item.id} />}
+            {/* Hẹn giờ agent bắt đầu làm việc này (trống = làm ngay) — work-item-agent-start-row.tsx. */}
+            {showPlan && <WorkItemAgentStartRow key={`start:${item.id}`} workItemId={item.id} />}
+            {/* OGS-66: nhắc hạn trong app (09:00 giờ VN ngày đến hạn, gửi PIC) — người nhận, giờ nhắc, trạng thái gửi / đọc. */}
+            {inDelivery && reminderRow}
+          </>
+        )}
       </Section>
       </fieldset>
+      {/* OGS-132: chỉ Admin hệ thống — hiện / ẩn lại các ô đã ẩn của form gọn trên màn đang mở (không lưu). */}
+      {canShowAdvanced && (
+        <div className="px-1 pb-1">
+          <button type="button" onClick={() => setShowAdvanced((v) => !v)} aria-pressed={showAdvanced}
+            className="text-[12px] font-medium text-blue-600 hover:text-blue-700 hover:underline">
+            {showAdvanced ? tr("anTruongNangCao") : tr("hienTruongNangCao")}
+          </button>
+        </div>
+      )}
 
       {/* === OGS-66: mốc (Epic thuộc dự án) — Bàn giao + Khách nghiệm thu + nút Tạo việc cho Finance === */}
       {isEpicItem && <MilestoneSections key={`milestone:${item.id}`} epicId={item.id} />}
 
       {/* === OGS-35: người phối hợp / người duyệt / link đầu vào – kết quả / nhắc việc / lý do bị chặn (Story / Task / Bug) === */}
-      {showPlan && (
-        <TaskExtraSection key={`extra:${item.id}`} item={item} status={status} members={humansOnly(members)} readOnly={!canEditItem}
-          autoSave={autoSave} onEditBlockedReason={() => setBlockedDialog(true)} />
-      )}
+      {showPlan && !compact && taskExtra}
       <BlockedReasonDialog open={blockedDialog} initialReason={item.blockedReason ?? ""} onCancel={() => setBlockedDialog(false)} onConfirm={saveBlocked} />
 
       {/* === Sprint: các sprint việc đã đi qua (việc dở bị kéo sang sprint sau vẫn giữ vết), gỡ được nếu ghi sai === */}
-      {inDelivery && !isDealItem && (
+      {inDelivery && !isDealItem && !compact && (
         <WorkItemSprintHistory workItemId={item.id} currentSprintId={item.sprint?.id ?? null} canEdit={canEditItem} />
       )}
 
       {/* === Kế hoạch: Start → Due + Estimate → tự chia khung giờ lên Calendar của người tạo === */}
-      {showPlan && (
+      {showPlan && !compact && (
         <TaskPlanSection
           task={{ kind: "item", id: item.id }}
           startDate={startDate}
@@ -545,7 +590,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
       {isDealItem && <DealCampaignsLine dealId={item.id} spaceId={spaceId} />}
 
       {/* === Card 3: Time tracking (Deal không dùng) === */}
-      {!isDealItem && (
+      {!isDealItem && !compact && (
         <Section title={tr("timeTracking")}>
           <fieldset disabled={!canEditItem} className="min-w-0">
           <LayoutFields {...layoutFieldsCommon} onlyKeys={["sys:timeSpent"]} />
@@ -586,15 +631,20 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
         </Section>
       )}
 
+      {/* Form gọn (OGS-132): Đính kèm & link (người phối hợp / duyệt, link đầu vào – kết quả…) đứng sau Việc con. */}
+      {showPlan && compact && taskExtra}
+
       {/* === Card 6 + 6b: Linked work, Test cases (gắn có sẵn + tạo mới ngay trên work item) === */}
       {!isDealItem && (
         <>
           <Section title={tr("linkedWork")}>
             <LinkedItemsSection item={item} spaceId={spaceId} router={router} onOpenItem={onOpenItem} />
           </Section>
-          <Section title={tr("testCases")}>
-            <WorkItemTestCases workItemId={item.id} spaceId={spaceId} linked={item.testCases} />
-          </Section>
+          {!compact && (
+            <Section title={tr("testCases")}>
+              <WorkItemTestCases workItemId={item.id} spaceId={spaceId} linked={item.testCases} />
+            </Section>
+          )}
         </>
       )}
 
@@ -668,8 +718,10 @@ function IntakeStatusSelect({ ctl }: { ctl: WorkItemIntakeController }) {
 // Default field order when no layout config is provided
 const DEFAULT_CONTEXT_FIELDS = ["sys:status", "sys:priority", "sys:assignee", "sys:reporter", "sys:epic", "sys:release", "sys:estimate", "sys:points", "sys:startDate", "sys:deadline", "sys:timeSpent"];
 
-function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, setStatus, priority, setPriority, assigneeId, setAssigneeId, epicId, setEpicId, estimate, setEstimate, points, setPoints, description, setDescription, deadline, setDeadline, startDate, setStartDate, reporterId, setReporterId, releaseId, setReleaseId, timeSpent, setTimeSpent, timeRemaining, setTimeRemaining, productId, onProductChange, productOptions, dealValue, setDealValue, onDealValueChange, probability, setProbability, onProbabilityChange, installDate, onInstallDateChange, stageId, onStageChange, customerId, onCustomerChange, affectsVersionId, onAffectsVersionChange, members, epics, releases, stages, customers, item, intakeCtl, spaceId, projectFieldKind }: {
+function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, setStatus, priority, setPriority, assigneeId, setAssigneeId, epicId, setEpicId, estimate, setEstimate, points, setPoints, description, setDescription, deadline, setDeadline, startDate, setStartDate, reporterId, setReporterId, releaseId, setReleaseId, timeSpent, setTimeSpent, timeRemaining, setTimeRemaining, productId, onProductChange, productOptions, dealValue, setDealValue, onDealValueChange, probability, setProbability, onProbabilityChange, installDate, onInstallDateChange, stageId, onStageChange, customerId, onCustomerChange, affectsVersionId, onAffectsVersionChange, members, epics, releases, stages, customers, item, intakeCtl, spaceId, projectFieldKind, compact = null }: {
   layout?: FieldLayoutItem[];
+  /** OGS-132: form gọn → chỉ các ô giữ, đúng thứ tự (lib/work-item-compact-form-model.ts); null = đầy đủ. */
+  compact?: { showCustomer: boolean } | null;
   /** EXC-1791: có → chèn ô Dự án + Chỉ tiêu (renderer ở extraRenderers). */
   projectFieldKind?: "epic" | "story" | null;
   /** Renderer bổ sung (Người phụ trách, Dự án / Chỉ tiêu). */
@@ -869,7 +921,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
         <div className="flex min-w-0 items-center gap-1">
           <div className="min-w-0 flex-1">
             <CustomSelect value={customerId} onChange={onCustomerChange} placeholder={tr("noCustomer")}
-              options={[{ value: "", label: tr("noCustomer") }, ...customers.map((c) => ({ value: c.id, label: c.company ? `${c.name} (${c.company})` : c.name }))]} />
+              options={[{ value: "", label: tr("noCustomer") }, ...withCurrentPerson(customers, item.customer).map((c) => ({ value: c.id, label: c.company ? `${c.name} (${c.company})` : c.name }))]} />
           </div>
           {customerId && spaceId && (
             <Link href={`/spaces/${spaceId}/customers/${customerId}`} target="_blank" rel="noopener noreferrer"
@@ -989,6 +1041,17 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
   }
   if (projectFieldKind && fieldRenderers[PROJECT_FIELD_KEY] && !onlyKeys && !excludeKeys?.includes(PROJECT_FIELD_KEY)) {
     allFields = placeProjectFields(allFields, projectFieldKind, (fieldKey) => ({ fieldKey, isFullWidth: false }));
+  }
+  // Form gọn (OGS-132): chỉ các ô giữ theo đúng thứ tự spec (+ ô tuỳ chỉnh của space) — Epic / Product / Estimate / Points /
+  // Fix Versions / Chỉ tiêu / Người báo cáo ẩn (dữ liệu giữ nguyên).
+  if (compact && !onlyKeys) {
+    const customKeys = new Set((layout ?? []).filter((f) => f.isCustom).map((f) => f.fieldKey));
+    allFields = compactDetailFields(
+      allFields,
+      (key) => !excludeKeys?.includes(key) && !!fieldRenderers[key] && (key !== "sys:customer" || compact.showCustomer) && (key !== PROJECT_FIELD_KEY || !!projectFieldKind),
+      (fieldKey) => ({ fieldKey, isFullWidth: false }),
+      (f) => customKeys.has(f.fieldKey),
+    );
   }
   // Goal chỉ gắn với Epic ("Epic" = EPIC_TYPE_NAME; không import được vì file đó dùng db) —
   // ẩn cả khi layout mặc định chưa tải xong / layout cũ còn lưu sys:goal cho story/task/bug.

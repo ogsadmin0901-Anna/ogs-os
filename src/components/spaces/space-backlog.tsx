@@ -39,6 +39,7 @@ import { useTranslations } from "next-intl";
 import { useFormat } from "@/components/i18n/use-format";
 import type { BoundFormat } from "@/lib/locale-format";
 import { QuickCreateExtraSection } from "@/components/quick-create/quick-create-extra-fields";
+import { compactFormActive, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
 import { EMPTY_QUICK_CREATE_EXTRA, quickCreateExtraBlocked, quickCreateExtraInput, type QuickCreateExtra } from "@/lib/quick-create-extra";
 import { AssigneeKindSwitch, WorkKindGroupHeader, workKindEmptyText } from "@/components/work-kind/assignee-kind-switch";
 import { useWorkKind } from "@/components/work-kind/use-assignee-kind";
@@ -106,7 +107,7 @@ function formatSprintDate(d: Date | string | null, fmt: BoundFormat): string {
   return fmt.dayMonth(d);
 }
 
-export function SpaceBacklog({ workItems, sprints, members, epics, releases, workItemTypes = [], stages = [], customers = [], spaceId, spaceKey, currentUserId = null, initialFilters, projects = [], workKind = null }: {
+export function SpaceBacklog({ workItems, sprints, members, epics, releases, workItemTypes = [], stages = [], customers = [], spaceId, spaceKey, currentUserId = null, initialFilters, projects = [], workKind = null, spaceType = null, viewerIsAdmin = false }: {
   workItems: Story[]; sprints: Sprint[]; members: Member[]; epics: Epic[]; releases: Release[];
   workItemTypes?: WorkItemType[];
   /** Space CRM: pipeline stage (backlog chia mục theo stage) + khách hàng (ô Customer của deal). Rỗng = space Scrum. */
@@ -120,6 +121,9 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   projects?: { id: string; name: string; epicIds: string[] }[];
   /** OGS-118: bộ chuyển Người / Agent AI / Tất cả (null = không có — space CRM). */
   workKind?: WorkKindContext | null;
+  /** OGS-132: loại space (CRM → Task tạo mới ở form gọn) + người xem là Admin hệ thống (nút "Hiện trường nâng cao"). */
+  spaceType?: string | null;
+  viewerIsAdmin?: boolean;
 }) {
   const tlWorkStatus = useTranslations("common.workStatus");
   const tr = useTranslations("components.spaces.spaceBacklog");
@@ -151,6 +155,17 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   const [createExtra, setCreateExtra] = useState<QuickCreateExtra>(EMPTY_QUICK_CREATE_EXTRA);
   const createUsesManager = stages.length === 0 && usesManager(workItemTypes.find((t) => t.id === createTypeId)?.name);
   const [creating, setCreating] = useState(false);
+  // OGS-132: Task tạo ở space CRM (chưa có người làm) → form gọn: ẩn "Giờ công dự kiến" (không gửi lên). Admin hiện lại được.
+  const createCompactRule = isCompactWorkItem({ typeName: createTypeName() }, { type: spaceType }, null);
+  const [createShowAdvanced, setCreateShowAdvanced] = useState(false);
+  const createCompact = compactFormActive(createCompactRule, createShowAdvanced);
+  /** Loại việc ô tạo nhanh sẽ tạo — như handleCreate: space có stage → Deal, không thì loại đang chọn. */
+  function createTypeName(): string | null {
+    const typeId = stages.length > 0
+      ? (workItemTypes.find((t) => t.name.toLowerCase() === "deal")?.id ?? workItemTypes[0]?.id)
+      : createTypeId;
+    return workItemTypes.find((t) => t.id === typeId)?.name ?? null;
+  }
 
   // Inline edit
   const [editingField, setEditingField] = useState<string | null>(null);
@@ -427,7 +442,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
         // Đang lọc đúng 1 sản phẩm → việc mới gắn sản phẩm đó (không thì vừa tạo đã bị bộ lọc ẩn).
         productId: filters.products.length === 1 && filters.products[0] !== NO_PRODUCT ? filters.products[0] : undefined,
         ...(createUsesManager && createManager !== undefined && { managerId: managerIdForCreate(createManager) }),
-        ...quickCreateExtraInput(createExtra),
+        ...quickCreateExtraInput(createCompact ? { ...createExtra, estimate: "" } : createExtra),
       });
       setCreateTitle(""); setCreateManager(undefined); setCreateExtra(EMPTY_QUICK_CREATE_EXTRA); setCreateSection(null); toast.success(tr("created")); router.refresh();
     } catch (err) { toastActionError(err); }
@@ -716,7 +731,13 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
                     <NewItemManagerPicker value={createManager} defaultId={currentUserId} onChange={setCreateManager} members={members} />
                   )}
                 </div>
-                <QuickCreateExtraSection className="mt-2" value={createExtra} onChange={setCreateExtra} members={members} disabled={creating} />
+                <QuickCreateExtraSection className="mt-2" value={createExtra} onChange={setCreateExtra} members={members} disabled={creating} hideEstimate={createCompact} />
+                {createCompactRule && viewerIsAdmin && (
+                  <button type="button" onClick={() => setCreateShowAdvanced((v) => !v)} aria-pressed={createShowAdvanced}
+                    className="mt-1.5 text-[12px] font-medium text-blue-600 hover:text-blue-700 hover:underline">
+                    {createShowAdvanced ? tr("anTruongNangCao") : tr("hienTruongNangCao")}
+                  </button>
+                )}
                 {createExtra.status === "BLOCKED" && !createExtra.blockedReason.trim() ? (
                   <p className="mt-1.5 text-[11px] text-amber-700">{tr("biChanCanLyDo")}</p>
                 ) : null}

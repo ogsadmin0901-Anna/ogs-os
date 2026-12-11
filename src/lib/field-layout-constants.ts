@@ -74,6 +74,14 @@ export const DEAL_HIDDEN_COMMON_FIELDS: ReadonlySet<string> = new Set(["sys:dead
 /** Ngày của Deal — luôn đứng cạnh nhau theo thứ tự này. */
 export const DEAL_DATE_FIELDS = ["sys:startDate", "sys:depositDate", "sys:installDate"] as const;
 
+/**
+ * Khoá i18n (messages: common.systemFields.<khoá>) cho tên ô hệ thống — `name` ở SYSTEM_FIELDS chỉ là tên gốc / dự phòng (OGS-132:
+ * nhãn hiển thị phải qua i18n, có tiếng Việt). Ô tuỳ chỉnh / khoá lạ → null (dùng tên đã lưu).
+ */
+export function systemFieldMessageKey(fieldKey: string): string | null {
+  return fieldKey.startsWith("sys:") && SYSTEM_FIELDS.some((f) => f.key === fieldKey) ? fieldKey.slice(4) : null;
+}
+
 export type FieldWidth = "full" | "half";
 
 export interface FieldLayoutItem {

@@ -3974,7 +3974,9 @@
         "huy": "Cancel",
         "dangTao": "Creating…",
         "tao2": "Create",
-        "yeuCauNguoiDungViec": "User Story / Task"
+        "yeuCauNguoiDungViec": "User Story / Task",
+        "hienTruongNangCao": "Show advanced fields",
+        "anTruongNangCao": "Hide advanced fields"
       },
       "quickCreateExtraFields": {
         "khanCap": "Urgent",
@@ -6188,7 +6190,9 @@
         "moTaRuiRo": "Risk description",
         "trungVoi": "duplicates",
         "khamPha": "Discovery",
-        "khoMa": "Repo"
+        "khoMa": "Repo",
+        "hienTruongNangCao": "Show advanced fields",
+        "anTruongNangCao": "Hide advanced fields"
       },
       "workItemHumanStep": {
         "chiHoacAdminBamDuoc": "Only {value} (or an admin) can click this",
@@ -6371,7 +6375,9 @@
         "colRemaining": "Remaining",
         "total": "Total",
         "close": "Done",
-        "biChanCanLyDo": "Blocked status needs a reason — enter the reason, then press Enter in the task name field to create."
+        "biChanCanLyDo": "Blocked status needs a reason — enter the reason, then press Enter in the task name field to create.",
+        "hienTruongNangCao": "Show advanced fields",
+        "anTruongNangCao": "Hide advanced fields"
       },
       "spaceBoard": {
         "movedTo": "Moved to “{status}”",
@@ -7499,6 +7505,53 @@
       "QUALIFIED": "Qualified",
       "WON": "Won",
       "LOST": "Lost"
+    },
+    "systemFields": {
+      "summary": "Summary",
+      "description": "Description",
+      "status": "Status",
+      "priority": "Priority",
+      "assignee": "Assignee",
+      "reporter": "Reporter",
+      "startDate": "Start Date",
+      "deadline": "Due Date",
+      "epic": "Epic",
+      "estimate": "Estimate (hours)",
+      "points": "Story Points",
+      "release": "Fix Versions",
+      "affectsVersion": "Affects Version",
+      "endDate": "End Date",
+      "goal": "Goal",
+      "product": "Product",
+      "dealValue": "Expected value",
+      "quantity": "Quantity",
+      "currency": "Currency",
+      "probability": "Win %",
+      "stage": "Stage",
+      "customer": "Customer",
+      "paymentDate": "Payment date",
+      "depositDate": "Deposit date",
+      "installDate": "Installation date",
+      "dealItems": "Line items",
+      "sku": "Product",
+      "profit": "Gross Profit (expected)",
+      "leadSource": "Lead source",
+      "leadBy": "Lead brought by",
+      "referrerName": "Partner",
+      "leadDate": "Lead received date",
+      "leadMilestones": "Lead milestones (Qualified / Won / Lost)",
+      "environment": "Environment",
+      "severity": "Severity",
+      "expectedSolveDate": "Expected Solve Date",
+      "resolvedAt": "Resolved At",
+      "resolvedBy": "Resolved By",
+      "stepsToReproduce": "Steps to Reproduce",
+      "rootCause": "Root Cause",
+      "solution": "Solution",
+      "sprint": "Sprint",
+      "type": "Type",
+      "labels": "Labels",
+      "timeSpent": "Time Tracking"
     }
   }
 }

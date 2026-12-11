@@ -58,6 +58,7 @@ import {
 } from "@/components/quick-create/quick-create-extra-fields";
 import { DevSpaceStaffWarning } from "@/components/work-kind/dev-space-staff-warning";
 import { useTranslations } from "next-intl";
+import { compactAssignee, compactFormActive, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
 import type { Translate } from "@/i18n/translate";
 
 // Máy tính / tablet: nút "+ Tạo nhanh" trên thanh trên. Điện thoại (< 768px — OGS-74 / UX-05): nút tròn nổi 56px góc phải dưới, nằm
@@ -376,6 +377,16 @@ export function QuickCreateDialog({
 
   const options = optionsState?.spaceId === spaceId ? optionsState : null;
   const optionsReady = options?.status === "ready";
+  // OGS-132: Task của staff (space CRM / người làm là người thật) → form gọn: ẩn Sprint + Giờ công dự kiến (không gửi lên).
+  // Admin hệ thống bấm "Hiện trường nâng cao" để hiện lại (không lưu).
+  const typeKind = space?.types.find((t) => t.id === typeId)?.kind;
+  const compactRule = isCompactWorkItem(
+    { typeName: typeKind === "task" ? "Task" : typeKind ?? null },
+    { type: space?.type },
+    compactAssignee(assigneeId, options?.members ?? []),
+  );
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const compact = compactFormActive(compactRule, showAdvanced);
   const assigneeOptions = useMemo(
     () => [{ value: "", label: tr("chuaGiao"), leading: <EmptyOptionAvatar /> }, ...personOptions(options?.members ?? [])],
     [options?.members, tr],
@@ -400,14 +411,14 @@ export function QuickCreateDialog({
         title: title.trim(),
         description: quickCreateDescription(description),
         assigneeId: assigneeId || undefined,
-        sprintId: sprintId || undefined,
+        sprintId: (!compact && sprintId) || undefined,
         startDate: startDate || undefined,
         projectId: inProject ? project?.id : undefined,
         epicId: inProject ? epicId : undefined,
         status: extra.status,
         priority: extra.priority,
         deadline: extra.deadline || undefined,
-        estimate: extra.estimate.trim() ? Number(extra.estimate) : undefined,
+        estimate: !compact && extra.estimate.trim() ? Number(extra.estimate) : undefined,
         collaboratorIds: extra.collaboratorIds.length ? extra.collaboratorIds : undefined,
         reviewerId: extra.reviewerId || undefined,
         inputLinks: extra.inputLinks.length ? extra.inputLinks : undefined,
@@ -571,7 +582,7 @@ export function QuickCreateDialog({
               <RichTextEditor value={description} onChange={setDescription} placeholder={tr("moTaViecCanLam")} upload={null} />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className={cn("grid gap-4", compact ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
               <div className="min-w-0">
                 <span id={assigneeLabelId} className={LABEL}>
                   {tr("nguoiLam")}
@@ -587,7 +598,7 @@ export function QuickCreateDialog({
                   disabled={!spaceId || saving || !optionsReady}
                 />
               </div>
-              <div className="min-w-0">
+              {!compact && <div className="min-w-0">
                 <span id={sprintLabelId} className={LABEL}>
                   {tr("sprint")}
                 </span>
@@ -601,7 +612,7 @@ export function QuickCreateDialog({
                   emptyText={tr("khongCoSprintNaoKhop")}
                   disabled={!spaceId || saving || !optionsReady}
                 />
-              </div>
+              </div>}
               <div className="min-w-0">
                 <label htmlFor={startDateId} className={LABEL}>
                   {tr("ngayLam")}
@@ -641,10 +652,17 @@ export function QuickCreateDialog({
                     onChange={setExtra}
                     members={options?.members ?? []}
                     disabled={saving || !spaceId}
+                    hideEstimate={compact}
                   />
                 </div>
               )}
             </div>
+            {compactRule && options?.viewerIsAdmin && (
+              <button type="button" onClick={() => setShowAdvanced((v) => !v)} aria-pressed={showAdvanced}
+                className="text-[12px] font-medium text-blue-600 hover:text-blue-700 hover:underline">
+                {showAdvanced ? tr("anTruongNangCao") : tr("hienTruongNangCao")}
+              </button>
+            )}
 
             {error && (
               <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">

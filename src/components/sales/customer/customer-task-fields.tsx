@@ -27,6 +27,7 @@ import {
   type QuickCreateExtra,
 } from "@/components/quick-create/quick-create-extra-fields";
 import { useTranslations } from "next-intl";
+import { compactAssignee, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
 import type { Translate } from "@/i18n/translate";
 
 export const TASK_INPUT =
@@ -207,6 +208,17 @@ export function CustomerTaskFields({
   const epicState = epics?.projectId === projectId ? epics.state : null;
   const epicList = epicState?.status === "ready" ? epicState.value : [];
   const memberState = options?.spaceId === targetSpaceId ? options.state : null;
+  // OGS-132: Task của staff (space CRM / người làm là người thật) → form gọn: ẩn "Giờ công dự kiến" và bỏ giá trị đã nhập.
+  const typeKind = targetSpace?.types.find((t) => t.id === draft.typeId)?.kind;
+  const compact = isCompactWorkItem(
+    { typeName: typeKind === "task" ? "Task" : typeKind ?? null },
+    { type: targetSpace?.type },
+    compactAssignee(draft.assigneeId, memberState?.status === "ready" ? memberState.value.members : []),
+  );
+  const hasEstimate = !!draft.extra.estimate;
+  useEffect(() => {
+    if (compact && hasEstimate) setDraft((d) => ({ ...d, extra: { ...d.extra, estimate: "" } }));
+  }, [compact, hasEstimate, setDraft]);
   const assigneeOptions = useMemo(
     () => [
       ...(required.assignee ? [] : [{ value: "", label: tr("chuaGiao"), leading: <EmptyOptionAvatar /> }]),
@@ -409,6 +421,7 @@ export function CustomerTaskFields({
               members={memberState?.status === "ready" ? memberState.value.members : []}
               disabled={disabled || !targetSpace}
               hideDeadline
+              hideEstimate={compact}
             />
           </div>
         )}

@@ -14,6 +14,8 @@ export interface QuickCreateSpace {
   id: string;
   name: string;
   key: string;
+  /** Space.type (SCRUM / CRM…) — OGS-132: Task ở space CRM luôn form gọn (ẩn Sprint, Giờ công dự kiến). */
+  type?: string;
   types: QuickCreateType[];
 }
 

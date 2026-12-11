@@ -27,13 +27,15 @@ const INPUT =
   "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60";
 const LABEL = "mb-1.5 block text-[13px] font-semibold text-slate-900";
 
-export function QuickCreateExtraFields({ value, onChange, members, disabled, hideDeadline = false }: {
+export function QuickCreateExtraFields({ value, onChange, members, disabled, hideDeadline = false, hideEstimate = false }: {
   value: QuickCreateExtra;
   onChange: (next: QuickCreateExtra) => void;
   members: readonly { id: string; name: string; avatarUrl?: string | null }[];
   disabled: boolean;
   /** Form đã có ô "Hạn (ngày giờ)" riêng (Tạo task ở CRM) → ẩn ô Hạn (ngày). */
   hideDeadline?: boolean;
+  /** OGS-132: form gọn (Task của staff / space CRM) → ẩn ô "Giờ công dự kiến". */
+  hideEstimate?: boolean;
 }) {
   const tlWorkStatus = useTranslations("common.workStatus");
   const t = useTranslations("components.quickCreate.quickCreateExtraFields");
@@ -72,11 +74,13 @@ export function QuickCreateExtraFields({ value, onChange, members, disabled, hid
             <input id={ids.deadline} type="date" value={value.deadline} onChange={(e) => set("deadline", e.target.value)} disabled={disabled} className={INPUT} />
           </div>
         )}
-        <div className="min-w-0">
-          <label htmlFor={ids.estimate} className={LABEL}>{t("gioCongDuKien")}</label>
-          <input id={ids.estimate} type="number" min={0} step={0.5} inputMode="decimal" value={value.estimate}
-            onChange={(e) => set("estimate", e.target.value)} disabled={disabled} placeholder={t("gio")} className={INPUT} />
-        </div>
+        {!hideEstimate && (
+          <div className="min-w-0">
+            <label htmlFor={ids.estimate} className={LABEL}>{t("gioCongDuKien")}</label>
+            <input id={ids.estimate} type="number" min={0} step={0.5} inputMode="decimal" value={value.estimate}
+              onChange={(e) => set("estimate", e.target.value)} disabled={disabled} placeholder={t("gio")} className={INPUT} />
+          </div>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">

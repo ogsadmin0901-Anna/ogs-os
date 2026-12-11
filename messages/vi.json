@@ -3974,7 +3974,9 @@
         "huy": "Huỷ",
         "dangTao": "Đang tạo…",
         "tao2": "Tạo",
-        "yeuCauNguoiDungViec": "Yêu cầu người dùng / Việc"
+        "yeuCauNguoiDungViec": "Yêu cầu người dùng / Việc",
+        "hienTruongNangCao": "Hiện trường nâng cao",
+        "anTruongNangCao": "Ẩn trường nâng cao"
       },
       "quickCreateExtraFields": {
         "khanCap": "Khẩn cấp",
@@ -6188,7 +6190,9 @@
         "moTaRuiRo": "Mô tả rủi ro",
         "trungVoi": "trùng với",
         "khamPha": "Khám phá",
-        "khoMa": "Kho mã"
+        "khoMa": "Kho mã",
+        "hienTruongNangCao": "Hiện trường nâng cao",
+        "anTruongNangCao": "Ẩn trường nâng cao"
       },
       "workItemHumanStep": {
         "chiHoacAdminBamDuoc": "Chỉ {value} (hoặc quản trị viên) bấm được",
@@ -6371,7 +6375,9 @@
         "colRemaining": "Còn lại",
         "total": "Tổng",
         "close": "Xong",
-        "biChanCanLyDo": "Trạng thái Bị chặn cần lý do — nhập lý do rồi bấm Enter ở ô tên việc để tạo."
+        "biChanCanLyDo": "Trạng thái Bị chặn cần lý do — nhập lý do rồi bấm Enter ở ô tên việc để tạo.",
+        "hienTruongNangCao": "Hiện trường nâng cao",
+        "anTruongNangCao": "Ẩn trường nâng cao"
       },
       "spaceBoard": {
         "movedTo": "Đã chuyển sang “{status}”",
@@ -7499,6 +7505,53 @@
       "QUALIFIED": "Đủ điều kiện",
       "WON": "Thắng",
       "LOST": "Thua"
+    },
+    "systemFields": {
+      "summary": "Tên việc",
+      "description": "Mô tả",
+      "status": "Trạng thái",
+      "priority": "Độ ưu tiên",
+      "assignee": "Người làm",
+      "reporter": "Người báo cáo",
+      "startDate": "Ngày làm",
+      "deadline": "Hạn chót",
+      "epic": "Nhóm việc",
+      "estimate": "Ước tính (giờ)",
+      "points": "Điểm ước lượng",
+      "release": "Phiên bản sửa",
+      "affectsVersion": "Phiên bản bị ảnh hưởng",
+      "endDate": "Ngày kết thúc",
+      "goal": "Mục tiêu",
+      "product": "Sản phẩm",
+      "dealValue": "Giá trị dự kiến",
+      "quantity": "Số lượng",
+      "currency": "Tiền tệ",
+      "probability": "Khả năng thắng (%)",
+      "stage": "Giai đoạn",
+      "customer": "Khách hàng",
+      "paymentDate": "Ngày thanh toán",
+      "depositDate": "Ngày cọc",
+      "installDate": "Ngày lắp đặt",
+      "dealItems": "Dòng hàng",
+      "sku": "Sản phẩm",
+      "profit": "Lợi nhuận gộp (dự kiến)",
+      "leadSource": "Nguồn lead",
+      "leadBy": "Người mang lead về",
+      "referrerName": "Đối tác",
+      "leadDate": "Ngày nhận lead",
+      "leadMilestones": "Mốc lead (Đạt chuẩn / Thắng / Thua)",
+      "environment": "Môi trường",
+      "severity": "Mức độ nghiêm trọng",
+      "expectedSolveDate": "Ngày dự kiến xử lý xong",
+      "resolvedAt": "Ngày xử lý xong",
+      "resolvedBy": "Người xử lý",
+      "stepsToReproduce": "Các bước tái hiện",
+      "rootCause": "Nguyên nhân gốc",
+      "solution": "Cách xử lý",
+      "sprint": "Sprint",
+      "type": "Loại việc",
+      "labels": "Nhãn",
+      "timeSpent": "Theo dõi thời gian"
     }
   }
 }

@@ -4,7 +4,8 @@ import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { saveFieldLayout } from "@/actions/field-layout";
-import type { FieldLayoutItem } from "@/lib/field-layout-constants";
+import { systemFieldMessageKey, type FieldLayoutItem } from "@/lib/field-layout-constants";
+import { useTranslations } from "next-intl";
 
 const SECTIONS = [
   { id: "description", label: "Description", info: "Fields shown at the top of the work item", reorderable: false },
@@ -46,6 +47,12 @@ export function FieldLayoutEditor({ initialLayout, spaceId, workItemTypeId }: {
   workItemTypeId: string;
 }) {
   const router = useRouter();
+  // Tên ô hệ thống qua i18n (common.systemFields — OGS-132); ô tuỳ chỉnh giữ tên người đặt.
+  const tSystemField = useTranslations("common.systemFields");
+  const fieldLabel = (field: FieldLayoutItem) => {
+    const key = field.isCustom ? null : systemFieldMessageKey(field.fieldKey);
+    return key && tSystemField.has(key) ? tSystemField(key) : field.name;
+  };
   const [fields, setFields] = useState<FieldLayoutItem[]>(initialLayout);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -260,7 +267,7 @@ export function FieldLayoutEditor({ initialLayout, spaceId, workItemTypeId }: {
 
                         {/* Icon + Name */}
                         <FieldTypeIcon icon={field.icon} type={field.type} />
-                        <span className="text-[13px] font-medium text-slate-700 flex-1">{field.name}</span>
+                        <span className="text-[13px] font-medium text-slate-700 flex-1">{fieldLabel(field)}</span>
 
                         {/* Type label */}
                         <span className="rounded bg-slate-50 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-slate-400">{field.type}</span>

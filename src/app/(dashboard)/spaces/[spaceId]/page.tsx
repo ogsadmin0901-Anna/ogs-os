@@ -14,6 +14,7 @@ import { ActionError } from "@/lib/action-error";
 import { listProjects } from "@/actions/projects";
 import { SpaceBacklog } from "@/components/spaces/space-backlog";
 import { getWorkKindContext } from "@/lib/work-kind/work-kind-server";
+import { isSystemAdmin } from "@/lib/permissions";
 
 export default async function SpaceDefaultPage({
   params,
@@ -72,6 +73,8 @@ export default async function SpaceDefaultPage({
       spaceKey={space.key}
       currentUserId={currentUserId}
       workKind={workKind}
+      spaceType={space.type}
+      viewerIsAdmin={isSystemAdmin(session)}
       // Bộ lọc đọc từ URL (?q=&assignee=me,none&product=&type=&version=&epic=) — reload / chia sẻ link giữ lọc.
       initialFilters={parseBacklogFilters(sp, currentUserId)}
     />

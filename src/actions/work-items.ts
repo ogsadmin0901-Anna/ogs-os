@@ -57,6 +57,8 @@ import { logSubtaskChanges } from "@/lib/subtask-activity";
 import { managerForCreate, managerForUpdate } from "@/lib/work-item-manager";
 import { RISK_FLAG_FIELD, RISK_FLAG_TYPE_DENIED, RISK_NOTE_FIELD, riskFlagHistoryValue, riskFlagPatch, usesRiskFlag, type RiskFlagWrite } from "@/lib/work-item-risk-model";
 import { currentAgentUserId } from "@/lib/agent/context";
+import { isSystemAdmin } from "@/lib/permissions";
+import { getAgentUserIds } from "@/lib/system-users-server";
 import { syncLeadMilestones } from "@/lib/crm/lead-stage";
 import { assertDealLossReason, dealUpdatePatch, isDealType } from "@/lib/crm/deal-server";
 import { cleanText } from "@/lib/crm/deal-model";
@@ -321,10 +323,31 @@ export async function getWorkItem(id: string) {
       },
     },
   });
-  if (!item?.parent) return item;
+  if (!item) return null;
+  // OGS-132: ngữ cảnh "form gọn" (Task của staff / space Clients) cho mọi màn mở panel — lib/work-item-compact-form-model.ts.
+  const [space, agentIds] = await Promise.all([
+    item.spaceId ? db.space.findUnique({ where: { id: item.spaceId }, select: { type: true } }) : null,
+    getAgentUserIds(),
+  ]);
+  const compactContext: WorkItemCompactContext = {
+    spaceType: space?.type ?? null,
+    assigneeIsAgent: !!item.assignee && agentIds.has(item.assignee.id),
+    agentUserIds: [...agentIds],
+    viewerIsSystemAdmin: isSystemAdmin(session),
+  };
+  if (!item.parent) return { ...item, compactContext };
   // Item cha bị security level ẩn với người xem → không lộ tiêu đề.
   const parentVisible = await db.workItem.count({ where: { AND: [{ id: item.parent.id }, readable] } });
-  return parentVisible > 0 ? item : { ...item, parent: null };
+  return parentVisible > 0 ? { ...item, compactContext } : { ...item, parent: null, compactContext };
+}
+
+/** Ngữ cảnh form gọn của 1 việc (OGS-132): loại space, người làm hiện tại có phải agent, người xem có phải Admin hệ thống. */
+export interface WorkItemCompactContext {
+  spaceType: string | null;
+  assigneeIsAgent: boolean;
+  /** Id các bot AI (đổi người làm trên panel → biết ngay người mới có phải agent, kể cả màn không đánh dấu isAgent). */
+  agentUserIds: string[];
+  viewerIsSystemAdmin: boolean;
 }
 
 /** Epic đang gắn goal bị đổi sang loại khác Epic → trả goalId cần gỡ (goal chỉ gắn với Epic). */
