@@ -11,6 +11,7 @@ import {
   missingCodesFromActiveBlockedMessage,
   missingForActive,
   needsActiveCheck,
+  newCustomerPrimaryContactInput,
   normalizeContactPhone,
   pickCustomerInfoPatch,
   sortContacts,
@@ -125,4 +126,21 @@ test("đầu mối: chính trước, còn hiệu lực trước hết hiệu l�
     { id: "d", isPrimary: false, isActive: true, createdAt: "2026-01-02" },
   ];
   assert.deepEqual(sortContacts(rows).map((r) => r.id), ["c", "d", "b", "a"]);
+});
+
+test("OGS-128: đầu mối chính gửi kèm khi tạo khách — luôn là chính, còn hiệu lực; chỉ lấy 4 trường của form", () => {
+  assert.equal(newCustomerPrimaryContactInput(undefined), null);
+  assert.equal(newCustomerPrimaryContactInput(null), null);
+  const input = newCustomerPrimaryContactInput({ fullName: " Lan ", title: "Giám đốc", phone: "0901 234 567", email: "lan@a.vn", role: "ACCOUNTING", isPrimary: false });
+  assert.deepEqual(input, { fullName: " Lan ", title: "Giám đốc", phone: "0901 234 567", email: "lan@a.vn", isPrimary: true, isActive: true });
+  const parsed = contactInputSchema.parse(input);
+  assert.equal(parsed.fullName, "Lan");
+  assert.equal(parsed.phone, "0901234567");
+  assert.equal(parsed.isPrimary, true);
+  assert.equal(parsed.role, null);
+  // Thiếu họ tên / giá trị lạ → schema chặn.
+  assert.equal(contactInputSchema.safeParse(newCustomerPrimaryContactInput({ phone: "0901234567" })).success, false);
+  assert.equal(contactInputSchema.safeParse(newCustomerPrimaryContactInput("abc")).success, false);
+  // Đủ pháp nhân + PIC + đầu mối chính vừa nhập → không còn thiếu gì để tạo khách Active.
+  assert.deepEqual(missingCodesForActive({ legalEntity: "Cty A", ownerId: "u1", hasActivePrimaryContact: true, contactUnknownReason: null }), []);
 });

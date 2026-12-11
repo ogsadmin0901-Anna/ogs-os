@@ -35,7 +35,7 @@ import type { SpacePermission } from "@/lib/space-permissions";
 import { withCurrentPerson } from "@/lib/system-users";
 import { catalogSelectOptions, defaultProfileStatusId, profileStatusLabelKey } from "@/lib/crm/customer-catalog-model";
 import { StatusChip, withStatusDots } from "@/components/crm/status-chip";
-import { isActiveBlockedMessage, missingCodesFromActiveBlockedMessage, type ActiveRequirement } from "@/lib/crm/customer-info-model";
+import { contactFieldErrors, isActiveBlockedMessage, isActiveProfileStatus, missingCodesFromActiveBlockedMessage, type ActiveRequirement } from "@/lib/crm/customer-info-model";
 import { customerProfileHref } from "@/lib/crm/customer-profile-model";
 import { duplicateNameMessage, findDuplicateName } from "@/lib/crm/customer-name";
 import { useTranslations } from "next-intl";
@@ -824,18 +824,42 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
   const localDup = useMemo(() => findDuplicateName(name, customers.map((c) => ({ id: c.id, code: c.code ?? null, name: c.name }))), [name, customers]);
   const nameError = localDup ? duplicateNameMessage(localDup) : serverNameError;
   const statusOptions = withStatusDots(catalogSelectOptions(leadOptions.profileStatuses, null, leadOptions.profileStatuses.length ? null : t("chuaCo")), leadOptions.profileStatuses);
-  // OGS-59: tạo mới chọn luôn Active mà thiếu pháp nhân / PIC / lý do chưa xác định đầu mối → báo dưới ô Trạng thái.
+  // OGS-59: tạo mới chọn luôn Active mà thiếu pháp nhân / PIC / đầu mối chính → báo dưới ô Trạng thái.
   const [createStatusError, setCreateStatusError] = useState<string | null>(null);
+  // OGS-128: chọn trạng thái có điều kiện bắt buộc (Active) → hiện ngay dưới Trạng thái ô Pháp nhân ký HĐ + nhóm Đầu mối chính.
+  const needsActiveFields = isActiveProfileStatus(leadOptions.profileStatuses.find((s) => s.id === profileStatusId)?.name);
+  const [legalEntity, setLegalEntity] = useState("");
+  const [contact, setContact] = useState({ fullName: "", title: "", phone: "", email: "" });
+  const [contactErrors, setContactErrors] = useState<Partial<Record<"fullName" | "email" | "phone", string>>>({});
+  const contactFilled = Object.values(contact).some((v) => v.trim());
+  const createMissing = createStatusError ? missingCodesFromActiveBlockedMessage(createStatusError) : [];
+  // Ô trong nhóm bên dưới còn thiếu (đã nhập lại thì thôi tô đỏ).
+  const legalEntityMissing = createMissing.includes("legalEntity") && !legalEntity.trim();
+  const contactMissing = createMissing.includes("primaryContact") && !contact.fullName.trim();
+  const belowMissingCount = createMissing.filter((c) => c === "legalEntity" || c === "primaryContact").length;
+  const setContactField = (k: keyof typeof contact, v: string) => {
+    setContact((prev) => ({ ...prev, [k]: v }));
+    if (k !== "title") setContactErrors((prev) => ({ ...prev, [k]: undefined }));
+  };
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || nameError) return;
+    // Đầu mối chính chỉ gửi khi đang ở trạng thái cần (ô đang hiện) và có nhập; kiểm dạng email / SĐT như form Đầu mối.
+    const sendContact = needsActiveFields && contactFilled;
+    if (sendContact) {
+      const errors = contactFieldErrors(contact);
+      setContactErrors(errors);
+      if (Object.keys(errors).length > 0) return;
+    }
     setSaving(true);
     try {
       const created = await createCustomer({
         name: name.trim(), email: email || undefined, phone: phone || undefined, company: company || undefined, tags: tags || undefined,
         ownerId: ownerId || undefined, leadSourceId: leadSourceId || undefined, industryId: industryId || undefined,
         profileStatusId: profileStatusId || undefined, spaceId,
+        legalEntity: needsActiveFields && legalEntity.trim() ? legalEntity.trim() : undefined,
+        primaryContact: sendContact ? contact : undefined,
       });
       toast.success(t("daThemKhachHang", { value: created.code ?? "" }).trim());
       onSuccess(created.id);
@@ -875,8 +899,63 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
             <div>
               <span className="text-[13px] font-medium text-slate-700">{t("trangThai")} <span className="text-red-500">*</span></span>
               <div className="mt-1"><CustomSelect value={profileStatusId} onChange={(v) => { setProfileStatusId(v); setCreateStatusError(null); }} placeholder={t("chonTrangThai")} aria-label={t("trangThaiHoSo")} options={statusOptions} /></div>
-              {createStatusError && <p role="alert" className="mt-1 text-[12px] text-red-600">{createStatusError}</p>}
+              {createStatusError && !needsActiveFields && <p role="alert" className="mt-1 text-[12px] text-red-600">{createStatusError}</p>}
             </div>
+            {needsActiveFields && (
+              <fieldset className="col-span-2 space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3">
+                <legend className="px-1 text-[12px] font-semibold text-slate-600">{t("canChoTrangThaiActive")}</legend>
+                {createStatusError && (
+                  <div role="alert" className="text-[12px] text-red-600">
+                    <p>{createStatusError}</p>
+                    {belowMissingCount > 0 && <p className="font-semibold">{t("dienOBenDuoiDeLuuActive", { count: belowMissingCount })}</p>}
+                    {createMissing.includes("owner") && <p className="font-semibold">{t("chonPicDeLuuActive")}</p>}
+                  </div>
+                )}
+                <div>
+                  <label htmlFor="cc-legal-entity" className="text-[13px] font-medium text-slate-700">{t("phapNhanKyHD")} <span className="text-red-500">*</span></label>
+                  <input id="cc-legal-entity" value={legalEntity} onChange={(e) => setLegalEntity(e.target.value)} maxLength={300}
+                    placeholder={company.trim() || t("phapNhanPlaceholder")} aria-invalid={legalEntityMissing}
+                    className={`${FORM_INPUT} bg-white ${legalEntityMissing ? "border-red-400" : ""}`} />
+                  {!legalEntity.trim() && company.trim() && (
+                    <button type="button" onClick={() => setLegalEntity(company.trim())} title={t("dungTenCongTyHint")}
+                      className="mt-1 text-[12px] font-medium text-blue-600 hover:underline">
+                      {t("dungTenCongTy")}
+                    </button>
+                  )}
+                </div>
+                <div>
+                  <p className="text-[13px] font-medium text-slate-700">{t("dauMoiChinh")} <span className="text-red-500">*</span></p>
+                  <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="cc-contact-name" className="text-[12px] text-slate-600">{t("hoTen")} <span className="text-red-500">*</span></label>
+                      <input id="cc-contact-name" value={contact.fullName} onChange={(e) => setContactField("fullName", e.target.value)} maxLength={200}
+                        aria-invalid={contactMissing || !!contactErrors.fullName} aria-describedby={contactErrors.fullName ? "cc-contact-name-error" : undefined}
+                        className={`${FORM_INPUT} bg-white ${contactMissing || contactErrors.fullName ? "border-red-400" : ""}`} />
+                      {contactErrors.fullName && <p id="cc-contact-name-error" className="mt-1 text-[12px] text-red-600">{contactErrors.fullName}</p>}
+                    </div>
+                    <div>
+                      <label htmlFor="cc-contact-title" className="text-[12px] text-slate-600">{t("chucVu")}</label>
+                      <input id="cc-contact-title" value={contact.title} onChange={(e) => setContactField("title", e.target.value)} maxLength={200}
+                        className={`${FORM_INPUT} bg-white`} />
+                    </div>
+                    <div>
+                      <label htmlFor="cc-contact-phone" className="text-[12px] text-slate-600">{t("soDienThoai")}</label>
+                      <input id="cc-contact-phone" type="tel" value={contact.phone} onChange={(e) => setContactField("phone", e.target.value)} maxLength={50}
+                        aria-invalid={!!contactErrors.phone} aria-describedby={contactErrors.phone ? "cc-contact-phone-error" : undefined}
+                        className={`${FORM_INPUT} bg-white ${contactErrors.phone ? "border-red-400" : ""}`} />
+                      {contactErrors.phone && <p id="cc-contact-phone-error" className="mt-1 text-[12px] text-red-600">{contactErrors.phone}</p>}
+                    </div>
+                    <div>
+                      <label htmlFor="cc-contact-email" className="text-[12px] text-slate-600">{t("email")}</label>
+                      <input id="cc-contact-email" type="email" value={contact.email} onChange={(e) => setContactField("email", e.target.value)} maxLength={200}
+                        aria-invalid={!!contactErrors.email} aria-describedby={contactErrors.email ? "cc-contact-email-error" : undefined}
+                        className={`${FORM_INPUT} bg-white ${contactErrors.email ? "border-red-400" : ""}`} />
+                      {contactErrors.email && <p id="cc-contact-email-error" className="mt-1 text-[12px] text-red-600">{contactErrors.email}</p>}
+                    </div>
+                  </div>
+                </div>
+              </fieldset>
+            )}
             <div>
               <span className="text-[13px] font-medium text-slate-700">{t("nganh")}</span>
               <div className="mt-1"><CustomSelect value={industryId} onChange={setIndustryId} placeholder={t("chonNganh")} aria-label={t("nganh")} options={catalogSelectOptions(leadOptions.industries, null, t("chuaChon"))} /></div>
@@ -886,7 +965,7 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
               <div className="mt-1"><CustomSelect value={leadSourceId} onChange={setLeadSourceId} placeholder={t("chonNguon")} aria-label={t("nguonLead")} options={[{ value: "", label: t("chuaGan") }, ...sourceSelectOptions(t, leadOptions, "")]} /></div>
             </div>
             <div>
-              <span className="text-[13px] font-medium text-slate-700">PIC</span>
+              <span className="text-[13px] font-medium text-slate-700">{t("picNoiBo")}</span>
               <div className="mt-1"><CustomSelect value={ownerId} onChange={setOwnerId} placeholder={t("chonNguoiPhuTrach")} aria-label={t("nguoiPhuTrach")} options={[{ value: "", label: t("chuaGan"), leading: <EmptyOptionAvatar /> }, ...members.map((m) => personOption(m))]} /></div>
             </div>
             <div>

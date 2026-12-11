@@ -26,7 +26,10 @@ import {
   BILLING_OMIT,
   CUSTOMER_INFO_TEXT_FIELDS,
   CUSTOMER_PARTNER_FIELD,
+  contactInputSchema,
   customerInfoSchema,
+  newCustomerPrimaryContactInput,
+  type NewCustomerPrimaryContact,
   pickCustomerInfoPatch,
   stripBillingFields,
 } from "@/lib/crm/customer-info-model";
@@ -265,10 +268,15 @@ export async function createCustomer(data: {
   /**
    * OGS-59: pháp nhân ký HĐ, thương hiệu, website (http:// / https://), đối tác giới thiệu, lý do chưa xác định đầu mối; MST /
    * tên xuất hoá đơn / địa chỉ thanh toán (cần "customer.billing.view" — thiếu thì bỏ qua). Chọn luôn Active khi tạo → phải
-   * có pháp nhân + PIC + lý do chưa xác định đầu mối (khách mới chưa có đầu mối).
+   * có pháp nhân + PIC + đầu mối chính gửi kèm (primaryContact) hoặc lý do chưa xác định đầu mối.
    */
   legalEntity?: string; brand?: string; website?: string; partnerId?: string; contactUnknownReason?: string;
   taxCode?: string; invoiceName?: string; billingAddress?: string;
+  /**
+   * OGS-128: đầu mối chính nhập ngay ở form Thêm khách (họ tên, chức vụ, SĐT, email) — tạo cùng transaction với khách, tính
+   * là "có đầu mối chính" khi chọn luôn Active.
+   */
+  primaryContact?: NewCustomerPrimaryContact;
 }) {
   const session = await requireAuth();
   // Thành viên space (người ngoài: SPACE_FORBIDDEN) + "customer.create" (mặc định Thành viên được tạo).
@@ -276,6 +284,8 @@ export async function createCustomer(data: {
   const d = parseInput(customerCreateSchema, data);
   const extras = parseInput(customerExtrasSchema, data);
   const infoInput = parseInput(customerInfoSchema, data);
+  const contactInput = newCustomerPrimaryContactInput(data?.primaryContact);
+  const primaryContact = contactInput ? parseInput(contactInputSchema, contactInput) : null;
   if (d.ownerId) await assertSpaceMemberUser(spaceId, d.ownerId, "Người phụ trách");
   // Không chọn người phụ trách mà không có "customer.edit" → mình phụ trách (để còn sửa được khách mình vừa tạo).
   const policy = await loadCustomerPolicy(session, spaceId);
@@ -293,7 +303,7 @@ export async function createCustomer(data: {
     await lockCustomerNames(tx, spaceId);
     const dup = await findCustomerNameConflict(tx, spaceId, d.name);
     if (dup) throw new ActionError(duplicateNameMessage(dup));
-    // Tạo mới chọn luôn Active → cùng luật như chuyển sang Active (khách mới chưa có đầu mối).
+    // Tạo mới chọn luôn Active → cùng luật như chuyển sang Active (đầu mối chính = đầu mối gửi kèm form, nếu có).
     await assertProfileStatusTransition(tx, {
       customerId: null,
       currentStatusName: null,
@@ -301,28 +311,31 @@ export async function createCustomer(data: {
       legalEntity: info.legalEntity,
       ownerId,
       contactUnknownReason: info.contactUnknownReason,
+      newPrimaryContact: primaryContact !== null,
     });
-    return tx.crmCustomer.create({
-    data: {
-      ...info,
-      partnerId: partner?.id ?? null,
-      createdById: session.user.id,
-      spaceId,
-      code: await nextCustomerCode(tx, spaceId),
-      normalizedName: normalizeCustomerName(d.name),
-      industryId: industry?.id ?? null,
-      profileStatusId,
-      leadSourceId: d.leadSourceId ?? null,
-      name: d.name,
-      email: d.email ?? null,
-      phone: d.phone ?? null,
-      company: d.company ?? null,
-      address: d.address ?? null,
-      notes: d.notes ?? null,
-      tags: d.tags ?? null,
-      ownerId,
-    },
+    const created = await tx.crmCustomer.create({
+      data: {
+        ...info,
+        partnerId: partner?.id ?? null,
+        createdById: session.user.id,
+        spaceId,
+        code: await nextCustomerCode(tx, spaceId),
+        normalizedName: normalizeCustomerName(d.name),
+        industryId: industry?.id ?? null,
+        profileStatusId,
+        leadSourceId: d.leadSourceId ?? null,
+        name: d.name,
+        email: d.email ?? null,
+        phone: d.phone ?? null,
+        company: d.company ?? null,
+        address: d.address ?? null,
+        notes: d.notes ?? null,
+        tags: d.tags ?? null,
+        ownerId,
+      },
     });
+    if (primaryContact) await tx.crmCustomerContact.create({ data: { ...primaryContact, customerId: created.id } });
+    return created;
   });
   await db.customerChangeLog
     .create({ data: { customerId: customer.id, field: "created", newValue: customer.name.slice(0, 1000), userId: session.user.id } })

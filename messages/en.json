@@ -5389,7 +5389,12 @@
         "nhapKhachHint": "Import customers from the SALES Sheet (CRM settings → Import customers): preview, confirm, undo",
         "nhapKhach": "Import customers",
         "tuCapKhiLuu": "Assigned on save",
-        "thaoTacKhac": "More actions"
+        "thaoTacKhac": "More actions",
+        "canChoTrangThaiActive": "Required to save the Active status",
+        "dienOBenDuoiDeLuuActive": "Fill in the {count} field(s) below to save the Active status.",
+        "chonPicDeLuuActive": "Choose an internal PIC below to save the Active status.",
+        "hoTen": "Full name",
+        "chucVu": "Job title"
       },
       "epicDetailPanel": {
         "khongCapNhatDuoc": "Couldn't update",

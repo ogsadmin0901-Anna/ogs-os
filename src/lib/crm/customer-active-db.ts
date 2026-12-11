@@ -18,6 +18,8 @@ export interface ProfileStatusTransition {
   legalEntity: string | null | undefined;
   ownerId: string | null | undefined;
   contactUnknownReason: string | null | undefined;
+  /** Tạo mới (customerId = null): có gửi kèm đầu mối chính cùng lần lưu không (OGS-128, form Thêm khách). */
+  newPrimaryContact?: boolean;
 }
 
 /** Chuyển sang Active mà thiếu pháp nhân / PIC / đầu mối chính còn hiệu lực (và không có lý do) → ActionError liệt kê trường thiếu. */
@@ -25,7 +27,7 @@ export async function assertProfileStatusTransition(tx: Prisma.TransactionClient
   if (!needsActiveCheck(t.currentStatusName, t.nextStatusName)) return;
   const hasActivePrimaryContact = t.customerId
     ? (await tx.crmCustomerContact.count({ where: { customerId: t.customerId, isPrimary: true, isActive: true } })) > 0
-    : false;
+    : t.newPrimaryContact === true;
   const missing = missingForActive({
     legalEntity: t.legalEntity,
     ownerId: t.ownerId,

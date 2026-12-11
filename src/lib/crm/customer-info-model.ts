@@ -209,6 +209,32 @@ export const contactInputSchema = z.object(
 export type ContactInput = z.input<typeof contactInputSchema>;
 export type ContactData = z.output<typeof contactInputSchema>;
 
+/** Nhóm "Đầu mối chính" của form Thêm khách (OGS-128): họ tên, chức vụ, SĐT, email. */
+export interface NewCustomerPrimaryContact {
+  fullName: string;
+  title?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}
+
+/**
+ * Đầu mối chính gửi kèm lúc tạo khách → dữ liệu cho contactInputSchema (luôn là đầu mối chính, còn hiệu lực). Chỉ lấy 4 trường
+ * của form; không gửi (undefined / null) → null. Giá trị lạ (không phải object) → object rỗng để schema báo "Nhập họ tên đầu mối".
+ */
+export function newCustomerPrimaryContactInput(raw: unknown): ContactInput | null {
+  if (raw == null) return null;
+  const r = (typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === "string" ? v : undefined);
+  return {
+    fullName: text(r.fullName) ?? "",
+    title: text(r.title),
+    phone: text(r.phone),
+    email: text(r.email),
+    isPrimary: true,
+    isActive: true,
+  };
+}
+
 /** Lỗi theo từng ô của form đầu mối (hiện dưới ô) — rỗng = hợp lệ. Cùng luật với server. */
 export function contactFieldErrors(input: { fullName: string; email: string; phone: string }): Partial<Record<"fullName" | "email" | "phone", string>> {
   const errors: Partial<Record<"fullName" | "email" | "phone", string>> = {};

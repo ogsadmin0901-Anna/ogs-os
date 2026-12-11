@@ -5389,7 +5389,12 @@
         "nhapKhachHint": "Nhập khách từ bảng tính SALES (Cài đặt CRM → Nhập khách): xem trước, xác nhận, hoàn tác được",
         "nhapKhach": "Nhập khách",
         "tuCapKhiLuu": "Tự cấp khi lưu",
-        "thaoTacKhac": "Thao tác khác"
+        "thaoTacKhac": "Thao tác khác",
+        "canChoTrangThaiActive": "Thông tin bắt buộc để lưu trạng thái Active",
+        "dienOBenDuoiDeLuuActive": "Điền {count} ô bên dưới để lưu trạng thái Active.",
+        "chonPicDeLuuActive": "Chọn PIC nội bộ ở ô bên dưới để lưu trạng thái Active.",
+        "hoTen": "Họ tên",
+        "chucVu": "Chức vụ"
       },
       "epicDetailPanel": {
         "khongCapNhatDuoc": "Không cập nhật được",
