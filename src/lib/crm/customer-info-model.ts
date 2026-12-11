@@ -38,23 +38,50 @@ export interface ActiveCheckInput {
 
 const filled = (v: string | null | undefined) => typeof v === "string" && v.trim().length > 0;
 
-/** Trường còn thiếu để chuyển sang Active (rỗng = đủ). Đầu mối chính thay được bằng "lý do chưa xác định đầu mối". */
-export function missingForActive(input: ActiveCheckInput): string[] {
-  const missing: string[] = [];
-  if (!filled(input.legalEntity)) missing.push(ACTIVE_REQUIRED_LABELS.legalEntity);
-  if (!filled(input.ownerId)) missing.push(ACTIVE_REQUIRED_LABELS.owner);
-  if (!input.hasActivePrimaryContact && !filled(input.contactUnknownReason)) missing.push(ACTIVE_REQUIRED_LABELS.primaryContact);
+/** Mã thứ bắt buộc để chuyển Active (OGS-128: giao diện biết mở ô nào cho nút "Nhập ngay"). */
+export type ActiveRequirement = keyof typeof ACTIVE_REQUIRED_LABELS;
+export const ACTIVE_REQUIREMENTS = Object.keys(ACTIVE_REQUIRED_LABELS) as ActiveRequirement[];
+
+/** Mã các thứ còn thiếu để chuyển sang Active, theo thứ tự hiện (rỗng = đủ). Đầu mối chính thay được bằng "lý do chưa xác định đầu mối". */
+export function missingCodesForActive(input: ActiveCheckInput): ActiveRequirement[] {
+  const missing: ActiveRequirement[] = [];
+  if (!filled(input.legalEntity)) missing.push("legalEntity");
+  if (!filled(input.ownerId)) missing.push("owner");
+  if (!input.hasActivePrimaryContact && !filled(input.contactUnknownReason)) missing.push("primaryContact");
   return missing;
+}
+
+/** Tên các trường còn thiếu để chuyển sang Active (rỗng = đủ) — câu chữ giữ nguyên cho câu báo lỗi / MCP. */
+export function missingForActive(input: ActiveCheckInput): string[] {
+  return missingCodesForActive(input).map((code) => ACTIVE_REQUIRED_LABELS[code]);
 }
 
 /** Đầu câu báo chặn Active — giao diện nhận ra câu này để hiện ngay dưới ô Trạng thái hồ sơ. */
 export const ACTIVE_BLOCKED_PREFIX = "Chưa chuyển sang Active được.";
+const ACTIVE_BLOCKED_MISSING_MARK = "Thiếu:";
 
 export function activeBlockedMessage(missing: readonly string[]): string {
-  return `${ACTIVE_BLOCKED_PREFIX} Thiếu: ${missing.join(", ")}`;
+  return `${ACTIVE_BLOCKED_PREFIX} ${ACTIVE_BLOCKED_MISSING_MARK} ${missing.join(", ")}`;
 }
 
 export const isActiveBlockedMessage = (message: string): boolean => message.startsWith(ACTIVE_BLOCKED_PREFIX);
+
+/**
+ * Mã các thứ còn thiếu đọc lại từ câu báo chặn Active (server chỉ gửi câu chữ qua ActionError). Câu khác / tên lạ → bỏ qua.
+ * Thứ tự theo ACTIVE_REQUIREMENTS, không trùng.
+ */
+export function missingCodesFromActiveBlockedMessage(message: string): ActiveRequirement[] {
+  if (!isActiveBlockedMessage(message)) return [];
+  const at = message.indexOf(ACTIVE_BLOCKED_MISSING_MARK);
+  if (at < 0) return [];
+  const names = new Set(
+    message
+      .slice(at + ACTIVE_BLOCKED_MISSING_MARK.length)
+      .split(",")
+      .map((s) => s.trim()),
+  );
+  return ACTIVE_REQUIREMENTS.filter((code) => names.has(ACTIVE_REQUIRED_LABELS[code]));
+}
 
 // ---------- Email / SĐT / website ----------
 

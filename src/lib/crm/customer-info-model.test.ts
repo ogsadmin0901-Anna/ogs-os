@@ -7,6 +7,8 @@ import {
   customerInfoSchema,
   isActiveBlockedMessage,
   isValidWebsite,
+  missingCodesForActive,
+  missingCodesFromActiveBlockedMessage,
   missingForActive,
   needsActiveCheck,
   normalizeContactPhone,
@@ -32,6 +34,21 @@ test("AC2: thiếu pháp nhân / PIC / đầu mối chính (không lý do) → l
   assert.match(msg, /Thiếu: Pháp nhân ký HĐ, Đầu mối chính$/);
   assert.ok(isActiveBlockedMessage(msg));
   assert.ok(!isActiveBlockedMessage("Lỗi khác"));
+});
+
+test("OGS-128: mã thứ còn thiếu — tính trực tiếp và đọc lại từ câu báo (câu chữ không đổi)", () => {
+  assert.deepEqual(missingCodesForActive(FULL), []);
+  const none = { legalEntity: "", ownerId: null, hasActivePrimaryContact: false, contactUnknownReason: " " };
+  assert.deepEqual(missingCodesForActive(none), ["legalEntity", "owner", "primaryContact"]);
+  // Câu báo y như trước — giữ cho test cũ / MCP.
+  assert.equal(activeBlockedMessage(missingForActive(none)), "Chưa chuyển sang Active được. Thiếu: Pháp nhân ký HĐ, PIC nội bộ, Đầu mối chính");
+  // Đọc lại mã từ câu báo server gửi.
+  assert.deepEqual(missingCodesFromActiveBlockedMessage("Chưa chuyển sang Active được. Thiếu: Pháp nhân ký HĐ"), ["legalEntity"]);
+  assert.deepEqual(missingCodesFromActiveBlockedMessage(activeBlockedMessage(["Đầu mối chính", "PIC nội bộ"])), ["owner", "primaryContact"]);
+  assert.deepEqual(missingCodesFromActiveBlockedMessage(activeBlockedMessage(missingForActive(none))), ["legalEntity", "owner", "primaryContact"]);
+  // Câu khác / tên lạ → không có mã.
+  assert.deepEqual(missingCodesFromActiveBlockedMessage("Lỗi khác. Thiếu: Pháp nhân ký HĐ"), []);
+  assert.deepEqual(missingCodesFromActiveBlockedMessage("Chưa chuyển sang Active được. Thiếu: Thứ lạ"), []);
 });
 
 test("AC3: không có đầu mối nhưng có lý do chưa xác định đầu mối → đủ", () => {

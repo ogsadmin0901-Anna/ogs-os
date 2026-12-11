@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Download, Plus, Search, Upload } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -35,7 +35,8 @@ import type { SpacePermission } from "@/lib/space-permissions";
 import { withCurrentPerson } from "@/lib/system-users";
 import { catalogSelectOptions, defaultProfileStatusId, profileStatusLabelKey } from "@/lib/crm/customer-catalog-model";
 import { StatusChip, withStatusDots } from "@/components/crm/status-chip";
-import { isActiveBlockedMessage } from "@/lib/crm/customer-info-model";
+import { isActiveBlockedMessage, missingCodesFromActiveBlockedMessage, type ActiveRequirement } from "@/lib/crm/customer-info-model";
+import { customerProfileHref } from "@/lib/crm/customer-profile-model";
 import { duplicateNameMessage, findDuplicateName } from "@/lib/crm/customer-name";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
@@ -53,6 +54,9 @@ function Row({ label, cellClass, children }: { label: string; cellClass: string;
 // Neutral phẳng — control xám nhạt, không tô màu (đồng bộ panel-kit).
 const ownerColor = "[&_button]:h-8 [&_button]:px-2 [&_button]:border [&_button]:border-slate-200 [&_button]:bg-white [&_button]:text-slate-700 [&_button]:font-medium [&_button:hover]:bg-slate-50";
 const ghostClass = "[&_button]:h-8 [&_button]:border-transparent [&_button]:bg-transparent [&_button]:px-2 [&_button:hover]:bg-slate-100 [&_input]:h-8 [&_input]:border-transparent [&_input]:bg-transparent [&_input]:px-2 [&_input:hover]:bg-slate-100 [&_input:focus]:bg-white [&_input:focus]:border-blue-400 [&_textarea]:border-transparent [&_textarea]:bg-transparent [&_textarea:hover]:bg-slate-100 [&_textarea:focus]:bg-white [&_textarea:focus]:border-blue-400";
+
+// Như ghostClass nhưng chỉ cho ô nhập — nút chữ nằm dưới ô (vd "Dùng tên công ty") giữ cỡ riêng.
+const ghostInputClass = "[&_input]:h-8 [&_input]:border-transparent [&_input]:bg-transparent [&_input]:px-2 [&_input:hover]:bg-slate-100 [&_input:focus]:bg-white [&_input:focus]:border-blue-400";
 
 interface Customer {
   id: string; name: string; email: string | null; phone: string | null;
@@ -72,6 +76,8 @@ interface Customer {
   // OGS-57 — Ngành, Trạng thái hồ sơ (id danh mục). OGS-93: Mã cũ không còn hiện.
   industryId?: string | null;
   profileStatusId?: string | null;
+  // OGS-59 / OGS-128 — Pháp nhân ký HĐ (bắt buộc khi chuyển Active).
+  legalEntity?: string | null;
 }
 interface Member { id: string; name: string; avatarUrl?: string | null }
 
@@ -470,6 +476,7 @@ function CustomerQuickView({ customer, leadOptions }: { customer: Customer; lead
           {email ? <a href={`mailto:${email}`} className="text-blue-700 hover:underline">{email}</a> : EMPTY_VALUE}
         </ViewRow>
         <ViewRow label={t("congTy")}>{textOrDash(customer.company)}</ViewRow>
+        <ViewRow label={t("phapNhanKyHD")}>{textOrDash(customer.legalEntity)}</ViewRow>
         <ViewRow label={t("diaChi")}>{textOrDash(customer.address)}</ViewRow>
         <ViewRow label={t("nguoiPhuTrach")}>{textOrDash(customer.owner?.name)}</ViewRow>
         <ViewRow label={t("nguonLead")}>{textOrDash(customer.leadSource?.name)}</ViewRow>
@@ -510,6 +517,11 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
   const [leadSourceId, setLeadSourceId] = useState(customer.leadSource?.id ?? "");
   const [industryId, setIndustryId] = useState(customer.industryId ?? "");
   const [profileStatusId, setProfileStatusId] = useState(customer.profileStatusId ?? "");
+  const [legalEntity, setLegalEntity] = useState(customer.legalEntity ?? "");
+  // Giá trị đã lưu gần nhất — rời ô mà không đổi thì không gọi lưu (bấm "Dùng tên công ty" cũng làm ô mất focus).
+  const savedLegalEntity = useRef((customer.legalEntity ?? "").trim());
+  const legalEntityRef = useRef<HTMLInputElement>(null);
+  const ownerSelectId = `customer-panel-owner-${customer.id}`;
   const [nameError, setNameError] = useState<string | null>(null);
   // OGS-59: chặn chuyển Active (thiếu pháp nhân / PIC / đầu mối chính) → báo ngay dưới ô Trạng thái, ô quay về giá trị cũ.
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -567,6 +579,38 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
   const onTagsBlur    = () => autoSave({ tags: tags || null });
   const onNotesBlur   = () => autoSave({ notes: notes || null });
   const onOwnerChange = (v: string) => { setOwnerId(v); autoSave({ ownerId: v || null }); };
+  const saveLegalEntity = (v: string) => {
+    const next = v.trim();
+    if (next === savedLegalEntity.current) return;
+    savedLegalEntity.current = next;
+    void autoSave({ legalEntity: next || null });
+  };
+  // Gợi ý từ Công ty (OGS-128): không tự điền — bấm nút mới điền và lưu (pháp nhân có thể là công ty mẹ / đối tác).
+  const fillLegalEntityFromCompany = () => {
+    const name = company.trim();
+    if (!name) return;
+    setLegalEntity(name);
+    saveLegalEntity(name);
+  };
+  // "Nhập ngay" dưới câu báo chặn Active: Pháp nhân → con trỏ vào ô; PIC → mở ô chọn PIC; Đầu mối chính → link sang trang khách.
+  const statusMissing = statusError ? missingCodesFromActiveBlockedMessage(statusError) : [];
+  const goToMissing = (code: ActiveRequirement) => {
+    if (code === "legalEntity") {
+      const el = legalEntityRef.current;
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      el?.focus({ preventScroll: true });
+    } else if (code === "owner") {
+      const el = document.getElementById(ownerSelectId);
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      el?.click();
+    }
+  };
+  const missingLabel: Record<ActiveRequirement, string> = {
+    legalEntity: t("phapNhanKyHD"),
+    owner: t("picNoiBo"),
+    primaryContact: t("dauMoiChinh"),
+  };
+  const fixLinkClass = "shrink-0 rounded px-1 font-semibold text-blue-600 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400";
   const onSourceChange = (v: string) => { setLeadSourceId(v); autoSave({ leadSourceId: v || null }); };
 
   // Auto-save custom field on change
@@ -613,8 +657,29 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
             {/* Khách cũ chưa có trạng thái: chưa bắt buộc chọn; đã có thì không bỏ trống được. */}
             <CustomSelect value={profileStatusId} onChange={(v) => void onStatusChange(v)} placeholder={t("chuaCo")} aria-label={t("trangThaiHoSo")}
               options={withStatusDots(catalogSelectOptions(leadOptions.profileStatuses, customer.profileStatusId, customer.profileStatusId ? null : t("chuaCo")), leadOptions.profileStatuses)} />
-            {statusError && <p role="alert" className="mt-1 text-[12px] text-red-600">{statusError}</p>}
           </Row>
+          {/* Câu báo chặn Active + nút "Nhập ngay" từng thứ còn thiếu (OGS-128) — ngoài Row để nút không nhận kiểu ô chọn. */}
+          {statusError && (
+            <div role="alert" className="pb-1 pl-[122px] text-[12px] text-red-600">
+              <p className="m-0">{statusError}</p>
+              {statusMissing.length > 0 && (
+                <ul className="m-0 mt-1 list-none space-y-0.5 p-0">
+                  {statusMissing.map((code) => (
+                    <li key={code} className="flex flex-wrap items-center gap-x-2">
+                      <span>• {missingLabel[code]}</span>
+                      {code === "primaryContact" ? (
+                        <Link href={customerProfileHref(`/spaces/${spaceId}/customers/${customer.id}`, "info")} className={fixLinkClass}
+                          aria-label={t("nhapNgayHint", { field: missingLabel[code] })}>{t("nhapNgay")}</Link>
+                      ) : code === "owner" && !can.reassign ? null : (
+                        <button type="button" onClick={() => goToMissing(code)} className={fixLinkClass}
+                          aria-label={t("nhapNgayHint", { field: missingLabel[code] })}>{t("nhapNgay")}</button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           <Row label={t("nganh")} cellClass={ownerColor}>
             <CustomSelect value={industryId} onChange={onIndustryChange} placeholder={t("chuaChon")} aria-label={t("nganh")}
               options={catalogSelectOptions(leadOptions.industries, customer.industryId, t("chuaChon"))} />
@@ -634,9 +699,20 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
           <Row label={t("company")} cellClass={ghostClass}>
             <Input value={company} onChange={(e) => setCompany(e.target.value)} onBlur={onCompanyBlur} className="h-9 text-[13px]" />
           </Row>
+          <Row label={t("phapNhanKyHD")} cellClass={ghostInputClass}>
+            {/* Ô trống → chữ mờ là tên công ty + nút "Dùng tên công ty" (OGS-128); không tự điền. */}
+            <Input ref={legalEntityRef} value={legalEntity} onChange={(e) => setLegalEntity(e.target.value)} onBlur={(e) => saveLegalEntity(e.target.value)}
+              placeholder={company.trim() || t("phapNhanPlaceholder")} aria-label={t("phapNhanKyHD")} maxLength={300} className="h-9 text-[13px]" />
+            {!legalEntity.trim() && company.trim() && (
+              <button type="button" onClick={fillLegalEntityFromCompany} title={t("dungTenCongTyHint")}
+                className="mt-0.5 rounded px-2 text-[12px] font-medium text-blue-600 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+                {t("dungTenCongTy")}
+              </button>
+            )}
+          </Row>
           <Row label={t("owner")} cellClass={ownerColor}>
             {/* Đổi người phụ trách cần "Sửa khách hàng của người khác" (kể cả với khách của mình). */}
-            <CustomSelect value={ownerId} onChange={onOwnerChange} placeholder={t("chuaGan")} disabled={!can.reassign}
+            <CustomSelect id={ownerSelectId} value={ownerId} onChange={onOwnerChange} placeholder={t("chuaGan")} disabled={!can.reassign}
               options={[{ value: "", label: t("chuaGan"), leading: <EmptyOptionAvatar /> }, ...withCurrentPerson(members, customer.owner).map((m) => personOption(m))]} />
           </Row>
           <Row label={t("address")} cellClass={ghostClass}>
