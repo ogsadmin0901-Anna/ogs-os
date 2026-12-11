@@ -3585,6 +3585,8 @@
         "chiTieu": "Targets"
       },
       "projectHeader": {
+        "doiMaDuAn": "Change code",
+        "doiMaDuAnTitle": "Change project code (system admins only)",
         "daXoaDuAn": "Project deleted",
         "khongXoaDuocDuAn": "Couldn't delete the project",
         "daGoKhoiDuAn": "Removed {name} from the project",
@@ -3617,6 +3619,30 @@
         "seKhongConXemDuoc": "{name} will no longer be able to view this project. Remove from the project?",
         "go": "Unlink",
         "dangGo": "Unlinking…"
+      },
+      "projectCodeDialog": {
+        "tieuDe": "Change project code",
+        "maHienTai": "Current code",
+        "maMoi": "New code",
+        "maMoiHint": "Format PRJ + 3 digits, e.g. PRJ000. Must not match another project's code.",
+        "chuaCoMa": "(no code)",
+        "huy": "Cancel",
+        "tiepTuc": "Continue",
+        "xacNhan": "Confirm project code change",
+        "xacNhanMoTa": "Project \"{name}\": {from} → {to}.\nTasks, epics, goals, calendar and chat stay linked to this project. The change is recorded in the log.",
+        "doiMa": "Change code",
+        "quayLai": "Back",
+        "dangDoi": "Changing…",
+        "daDoi": "Project code changed to {code}",
+        "khongDoiDuoc": "Couldn't change the project code",
+        "errors": {
+          "forbidden": "Only system admins can change project codes",
+          "format": "Project code must be PRJ + 3 digits, e.g. PRJ000",
+          "same": "The new code is the same as the current one — nothing to change",
+          "taken": "Code {code} belongs to project \"{name}\" — choose another code",
+          "takenNow": "Code {code} was just taken by another project — reload the page and try again",
+          "notFound": "The project doesn't exist or has been deleted"
+        }
       },
       "projectLearningsTab": {
         "baiHocRutRaKhi": "Lessons learned while working on the project — things to repeat or avoid.",

@@ -90,6 +90,10 @@ import { normalizeBriefText, PROJECT_BRIEF_MAX } from "@/lib/projects/project-br
 import { AI_LABEL_PREFIX, AI_STATES, currentAiState } from "@/lib/agent/pipeline";
 import { progressByTask } from "@/lib/work-item-status";
 import { nextProjectCode } from "@/lib/projects/project-code";
+import { changeProjectCodeWith, ProjectCodeChangeError } from "@/lib/projects/project-code-change";
+import { prismaProjectCodeStore } from "@/lib/projects/project-code-change-db";
+import { normalizeProjectCodeInput, type ProjectCodeErrorReason } from "@/lib/projects/project-code-model";
+import { getTranslations } from "next-intl/server";
 import {
   customerRefOf,
   loadProjectBusiness,
@@ -588,6 +592,7 @@ export async function getProjectDetail(input: { spaceId: string; id: string }): 
     canEdit,
     canChangeOwner: canChangeOwnerNow,
     canDelete: canDeleteProject(ctx),
+    canChangeCode: isSystemAdmin(session),
     members,
     assignees,
     planners,
@@ -1058,6 +1063,34 @@ export async function deleteProject(input: { id: string }): Promise<void> {
   });
   changed(ctx.project.spaceId, true);
   revalidatePath("/chat", "layout");
+}
+
+/**
+ * Đổi mã dự án (OGS-115) — CHỈ Admin hệ thống (kiểm ở dòng đầu; người khác gọi thẳng bị từ chối). Mã mới PRJ + 3 chữ số (cho phép
+ * PRJ000), không trùng dự án khác trong space; đổi mã + nâng bộ đếm PRJ (GREATEST, không lùi) + ghi nhật ký trong 1 transaction.
+ * Liên kết (việc, nhóm việc, mục tiêu, lịch, chat) nối theo id dự án nên không đổi. Câu lỗi theo ngôn ngữ người dùng.
+ */
+export async function changeProjectCode(input: { projectId: string; newCode: string }): Promise<{ code: string }> {
+  const session = await requireAuth();
+  if (!isSystemAdmin(session)) throw new ActionError(await projectCodeErrorText({ reason: "forbidden" }));
+  const { projectId, newCode } = parseInput(z.strictObject({ projectId: idSchema, newCode: z.string().max(40) }), input);
+  let result;
+  try {
+    result = await db.$transaction((tx) => changeProjectCodeWith(prismaProjectCodeStore(tx), { projectId, newCode, userId: session.user.id }));
+  } catch (err) {
+    if (err instanceof ProjectCodeChangeError) throw new ActionError(await projectCodeErrorText(err));
+    // Dự án khác vừa nhận đúng mã này cùng lúc — ràng buộc duy nhất (space, mã dự án) chặn.
+    if (isPrismaCode(err, "P2002")) throw new ActionError(await projectCodeErrorText({ reason: "taken", values: { code: normalizeProjectCodeInput(newCode), name: "" } }));
+    throw err;
+  }
+  changed(result.spaceId, true);
+  return { code: result.newCode };
+}
+
+async function projectCodeErrorText(err: { reason: ProjectCodeErrorReason; values?: Record<string, string> }): Promise<string> {
+  const t = await getTranslations("components.projects.projectCodeDialog.errors");
+  if (err.reason === "taken" && !err.values?.name) return t("takenNow", { code: err.values?.code ?? "" });
+  return t(err.reason, err.values ?? {});
 }
 
 // ---------- Nhóm việc (Epic) ----------

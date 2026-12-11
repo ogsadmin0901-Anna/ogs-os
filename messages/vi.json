@@ -3585,6 +3585,8 @@
         "chiTieu": "Chỉ tiêu"
       },
       "projectHeader": {
+        "doiMaDuAn": "Đổi mã",
+        "doiMaDuAnTitle": "Đổi mã dự án (chỉ quản trị viên hệ thống)",
         "daXoaDuAn": "Đã xoá dự án",
         "khongXoaDuocDuAn": "Không xoá được dự án",
         "daGoKhoiDuAn": "Đã gỡ {name} khỏi dự án",
@@ -3617,6 +3619,30 @@
         "seKhongConXemDuoc": "{name} sẽ không còn xem được dự án này. Gỡ khỏi dự án?",
         "go": "Gỡ",
         "dangGo": "Đang gỡ…"
+      },
+      "projectCodeDialog": {
+        "tieuDe": "Đổi mã dự án",
+        "maHienTai": "Mã hiện tại",
+        "maMoi": "Mã mới",
+        "maMoiHint": "Dạng PRJ + 3 chữ số, VD PRJ000. Không trùng mã của dự án khác.",
+        "chuaCoMa": "(chưa có mã)",
+        "huy": "Huỷ",
+        "tiepTuc": "Tiếp tục",
+        "xacNhan": "Xác nhận đổi mã dự án",
+        "xacNhanMoTa": "Dự án \"{name}\": {from} → {to}.\nViệc, nhóm việc, mục tiêu, lịch và chat vẫn gắn với dự án này. Lần đổi được ghi vào nhật ký.",
+        "doiMa": "Đổi mã",
+        "quayLai": "Quay lại",
+        "dangDoi": "Đang đổi…",
+        "daDoi": "Đã đổi mã dự án thành {code}",
+        "khongDoiDuoc": "Không đổi được mã dự án",
+        "errors": {
+          "forbidden": "Chỉ quản trị viên hệ thống được đổi mã dự án",
+          "format": "Mã dự án phải có dạng PRJ + 3 chữ số, VD PRJ000",
+          "same": "Mã mới giống mã hiện tại — không có thay đổi",
+          "taken": "Mã {code} đang thuộc dự án \"{name}\" — chọn mã khác",
+          "takenNow": "Mã {code} vừa có dự án khác dùng — tải lại trang rồi thử lại",
+          "notFound": "Dự án không tồn tại hoặc đã bị xoá"
+        }
       },
       "projectLearningsTab": {
         "baiHocRutRaKhi": "Bài học rút ra khi làm dự án — điều nên lặp lại hoặc tránh.",

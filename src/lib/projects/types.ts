@@ -529,6 +529,8 @@ export interface ProjectDetail extends ProjectSummary {
   canChangeOwner: boolean;
   /** Xoá dự án (epic + việc vẫn giữ ở Backlog). */
   canDelete: boolean;
+  /** Hiện nút "Đổi mã" (OGS-115) — chỉ Admin hệ thống. Server kiểm lại ở changeProjectCode. */
+  canChangeCode: boolean;
   members: ProjectPerson[];
   /** Người giao được ở ô Người làm trên dòng việc — như Timeline: members + ADMIN đang xem mà không là thành viên. */
   assignees: ProjectPerson[];

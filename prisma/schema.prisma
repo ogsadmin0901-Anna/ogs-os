@@ -3413,6 +3413,9 @@ model SpaceProject {
   /// Mục tiêu / KPI (chữ tự do).
   goalKpi           String?             @db.Text
 
+  /// Nhật ký đổi mã dự án (OGS-115) — chỉ lưu, chưa có màn xem.
+  codeLogs          SpaceProjectCodeLog[]
+
   @@unique([spaceId, projectCode])
   @@index([spaceId])
   @@index([ownerId])
@@ -3501,6 +3504,22 @@ model SpaceProjectFile {
 
 /// 1 nhóm việc của dự án = 1 Epic (work item loại Epic, cùng space). Mỗi epic thuộc tối đa 1 dự án (khoá chính = epic).
 /// Xoá epic → mất dòng; xoá dự án → mất dòng, epic giữ nguyên ở Backlog.
+/// Nhật ký đổi mã dự án (OGS-115): ai đổi, mã cũ → mã mới, lúc nào. Ghi cùng transaction với lần đổi (src/lib/projects/project-code-change.ts).
+/// Chỉ lưu, chưa có màn xem. changedById không khoá ngoại để nhật ký còn nguyên khi xoá tài khoản. SQL 2026-12-10-ogs115-project-code-log.sql.
+model SpaceProjectCodeLog {
+  id          String       @id @default(cuid(2)) @db.VarChar(30)
+  projectId   String       @db.VarChar(30)
+  project     SpaceProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// Mã trước khi đổi; dự án chưa có mã → "".
+  oldCode     String       @db.VarChar(20)
+  newCode     String       @db.VarChar(20)
+  changedById String       @db.VarChar(30)
+  createdAt   DateTime     @default(now()) @db.Timestamptz()
+
+  @@index([projectId, createdAt])
+  @@map("space_project_code_log")
+}
+
 model SpaceProjectEpic {
   workItemId String       @id @db.VarChar(30)
   workItem   WorkItem     @relation(fields: [workItemId], references: [id], onDelete: Cascade)

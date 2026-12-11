@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Bot, CalendarDays, ChevronLeft, Lock, Package, Pencil, Trash2, Users, X } from "lucide-react";
+import { Bot, CalendarDays, ChevronLeft, Hash, Lock, Package, Pencil, Trash2, Users, X } from "lucide-react";
 import { deleteProject, removeProjectMember } from "@/actions/projects";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
@@ -16,6 +16,7 @@ import type { ProjectDetail, ProjectPerson } from "@/lib/projects/types";
 import { cn } from "@/lib/utils";
 import type { EditFocus } from "./project-edit-dialog";
 import { ProjectCheckInStatus } from "./project-status";
+import { ProjectCodeDialog } from "./project-code-dialog";
 import { useProjectAction } from "./use-project-action";
 import { ProjectCodeTag } from "./project-prj-facts";
 import { CARD, DANGER_GHOST_BUTTON, FOCUS, GHOST_BUTTON, PersonAvatar, ProgressBar, projectsHref } from "./project-ui";
@@ -25,6 +26,7 @@ import { useAppLocale } from "@/components/i18n/use-format";
 // Đầu trang dự án: quay lại danh sách, tên + viên trạng thái check-in kèm ngày check-in gần nhất (EXC-1401 — viên trạng thái plan của
 // Agent PO vẫn ở khối Plan), nhãn "Riêng tư" (EXC-1788), sản phẩm, thời gian, người phụ trách, Agent lên plan (nếu có), người tham gia,
 // tiến độ việc; Sửa / Xoá. Người sửa được dự án gỡ nhanh người tham gia bằng nút × (EXC-1829 — PIC / người tạo khoá như hộp Sửa).
+// "Đổi mã" (OGS-115): chỉ Admin hệ thống thấy (detail.canChangeCode) — mở hộp nhập mã + xác nhận, server kiểm lại.
 
 function MetaItem({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
   return (
@@ -41,6 +43,7 @@ export function ProjectHeader({ detail, onEdit }: { detail: ProjectDetail; onEdi
   const tr = useTranslations("components.projects.projectHeader");
   const router = useRouter();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<ProjectPerson | null>(null);
   const member = useProjectAction();
@@ -87,8 +90,14 @@ export function ProjectHeader({ detail, onEdit }: { detail: ProjectDetail; onEdi
           <ChevronLeft size={15} aria-hidden />
           {tr("projects")}
         </Link>
-        {(detail.canEdit || detail.canDelete) && (
+        {(detail.canEdit || detail.canDelete || detail.canChangeCode) && (
           <div className="-my-1 flex shrink-0 items-center gap-1">
+            {detail.canChangeCode && (
+              <button type="button" data-project-code-open onClick={() => setCodeOpen(true)} title={tr("doiMaDuAnTitle")} className={GHOST_BUTTON}>
+                <Hash size={14} aria-hidden />
+                {tr("doiMaDuAn")}
+              </button>
+            )}
             {detail.canEdit && (
               <button type="button" data-project-edit-open onClick={() => onEdit("name")} className={GHOST_BUTTON}>
                 <Pencil size={14} aria-hidden />
@@ -208,6 +217,7 @@ export function ProjectHeader({ detail, onEdit }: { detail: ProjectDetail; onEdi
         </p>
         {detail.taskTotal > 0 && <ProgressBar pct={pct} label={tr("daXongViecCuaDu", { pct })} className="w-full max-w-xs" />}
       </div>
+      {codeOpen && <ProjectCodeDialog project={detail} onClose={() => setCodeOpen(false)} />}
       <ConfirmDialog
         open={confirmDelete}
         variant="danger"

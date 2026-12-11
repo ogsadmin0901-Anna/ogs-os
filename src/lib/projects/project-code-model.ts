@@ -20,6 +20,37 @@ export function projectCodeNumber(code: string | null | undefined): number | nul
   return m ? Number(m[1]) : null;
 }
 
+// ── Đổi mã dự án (OGS-115) — chỉ Admin hệ thống; lõi ở project-code-change.ts, hộp ở components/projects/project-code-dialog.tsx.
+
+/** Mã dự án Admin gõ vào: "PRJ" + đúng 3 chữ số, cho phép PRJ000 (dự án nội bộ "OGS AI OS"). */
+export const PROJECT_CODE_INPUT_PATTERN = /^PRJ\d{3}$/;
+
+/** Lý do không đổi được mã — khoá i18n `components.projects.projectCodeDialog.errors.<lý do>`. */
+export type ProjectCodeErrorReason = "forbidden" | "format" | "same" | "taken" | "notFound";
+
+/** Mã gõ vào → bỏ mọi khoảng trắng, viết hoa (" prj 000 " → "PRJ000"); không phải chuỗi → "". */
+export function normalizeProjectCodeInput(value: unknown): string {
+  return typeof value === "string" ? value.replace(/\s+/g, "").toUpperCase() : "";
+}
+
+/** Mã (đã chuẩn hoá) đúng dạng PRJ + 3 chữ số. */
+export function isProjectCodeInput(code: string): boolean {
+  return PROJECT_CODE_INPUT_PATTERN.test(code);
+}
+
+/**
+ * Bộ đếm PRJ sau khi đổi mã = max(bộ đếm hiện tại, số PRJ lớn nhất đang có trong space) — không bao giờ lùi; đổi sang mã lớn hơn
+ * bộ đếm thì bộ đếm lên bằng mã đó. Cùng phép tính với câu SQL GREATEST trong project-code-change-db.ts (chưa có bộ đếm → coi là 0).
+ */
+export function raisedProjectCounter(current: number | null | undefined, codes: readonly (string | null | undefined)[]): number {
+  let max = current ?? 0;
+  for (const code of codes) {
+    const n = projectCodeNumber(code);
+    if (n !== null && n > max) max = n;
+  }
+  return max;
+}
+
 /** Số việc của dự án theo trạng thái (con trực tiếp của các Epic dự án). */
 export interface ProjectTaskTally {
   /** Chưa đóng (không phải Xong / Hủy). */
