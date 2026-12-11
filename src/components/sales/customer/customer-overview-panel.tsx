@@ -3,13 +3,14 @@ import type { ReactNode } from "react";
 import type { CustomerLastInteraction } from "@/actions/crm-customer-overview";
 import type { CustomerBriefData } from "@/actions/crm-customer-brief";
 import type { CustomerWork } from "@/actions/crm-customer-work";
-import { workItemHref } from "@/components/projects/project-ui";
+import { projectHref, workItemHref } from "@/components/projects/project-ui";
 import { CustomerBriefBlock } from "@/components/sales/customer/customer-brief-block";
 import { formatVnDate } from "@/components/sales/customer/customer-format";
 import { Icon, type IconName } from "@/components/sales/customer/customer-icons";
 import { CARD, FOCUS_RING } from "@/components/sales/customer/customer-styles";
 import { TabError } from "@/components/sales/customer/customer-tab-states";
-import { countOrNone, customerProfileHref, summarizeCustomerWork } from "@/lib/crm/customer-profile-model";
+import { countOrNone, customerProfileHref, runningCustomerProjects, summarizeCustomerWork } from "@/lib/crm/customer-profile-model";
+import { GOAL_STATUS_META } from "@/lib/goal-status";
 import { DUE_SOON_DAYS, formatDeadline } from "@/lib/crm/customer-work-model";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
@@ -18,6 +19,8 @@ import type { Translate } from "@/i18n/translate";
 // (push history → Quay lại về Tổng quan). Không có dữ liệu → "Chưa có" (không hiện số 0), thẻ vẫn bấm được. Mỗi khối có nút
 // "Đi tới …"; nguồn dữ liệu của khối lỗi → chỉ khối đó hiện "Không tải được dữ liệu" + Thử lại.
 // Khối Dự án & Việc dùng đúng dữ liệu + luật lọc của tab Dự án & Việc (OGS-61, getCustomerWork) → bấm thẻ thấy đúng số việc.
+// OGS-142: hồ sơ khách theo dõi Dự án (mã PRJ) → khối "Dự án" liệt kê dự án đang chạy (mã · tên · trạng thái), thay khối deal mở
+// và ô "Dự án đang chạy" cũ (không còn 2 khối trùng nhau). "Đi tới dự án" mở tab Dự án & Việc.
 // Không "use client": render ở server. Riêng khối "Brief khách hàng" (OGS-134, trên cùng) là client component — soạn / lưu / lịch sử.
 
 /** Kết quả tải 1 nguồn số liệu: lỗi thì chỉ khối dùng nguồn đó hiện Lỗi. */
@@ -38,15 +41,16 @@ interface CustomerOverviewPanelProps {
   customerId: string;
   /** Brief khách hàng (OGS-134) — lỗi tải thì chỉ khối Brief hiện Lỗi. */
   brief: Loaded<CustomerBriefData>;
-  /** Số deal đang mở (pha OPEN — deal-outcome.ts). */
-  openDeals: Loaded<number>;
   work: Loaded<CustomerWork>;
   lastInteraction: Loaded<CustomerLastInteraction | null>;
   /** Mốc "bây giờ" của lần render ở server (ISO). */
   nowIso: string;
 }
 
-export function CustomerOverviewPanel({ base, customerId, brief, openDeals, work, lastInteraction, nowIso }: CustomerOverviewPanelProps) {
+/** Số dự án đang chạy hiện ở khối "Dự án"; còn lại ghi "+N dự án khác". */
+const PROJECTS_SHOWN = 5;
+
+export function CustomerOverviewPanel({ base, customerId, brief, work, lastInteraction, nowIso }: CustomerOverviewPanelProps) {
   const t = useTranslations("components.sales.customer.customerOverviewPanel");
   const ws = work.ok ? summarizeCustomerWork(work.value, new Date(nowIso)) : null;
   const next = ws?.next ?? null;
@@ -64,14 +68,8 @@ export function CustomerOverviewPanel({ base, customerId, brief, openDeals, work
         </section>
       )}
 
-      <Block title={t("deal")} icon="deal" goLabel={t("diToiDeal")} goHref={customerProfileHref(base, "deals")}>
-        {openDeals.ok ? (
-          <Cards>
-            <StatCard label={t("dealMo")} value={countOrNone(openDeals.value)} href={customerProfileHref(base, "deals", { dealStatus: "open" })} />
-          </Cards>
-        ) : (
-          <TabError compact />
-        )}
+      <Block title={t("duAn")} icon="todo" goLabel={t("diToiDuAn")} goHref={customerProfileHref(base, "work")}>
+        {work.ok ? <RunningProjects projects={work.value.projects} /> : <TabError compact />}
       </Block>
 
       <Block title={t("hoatDong")} icon="activity" goLabel={t("diToiHoatDong")} goHref={customerProfileHref(base, "activity")}>
@@ -89,10 +87,9 @@ export function CustomerOverviewPanel({ base, customerId, brief, openDeals, work
         )}
       </Block>
 
-      <Block title={t("duAnViec")} icon="todo" goLabel={t("diToiDuAnViec")} goHref={customerProfileHref(base, "work")} wide>
+      <Block title={t("viec")} icon="todo" goLabel={t("diToiDuAnViec")} goHref={customerProfileHref(base, "work")} wide>
         {ws ? (
           <Cards wide>
-            <StatCard label={t("duAnDangChay")} value={countOrNone(ws.runningProjects)} href={customerProfileHref(base, "work")} />
             <StatCard
               label={t("viecDenHan")}
               sub={t("trongNgayToi", { DUE_SOON_DAYS })}
@@ -120,6 +117,43 @@ export function CustomerOverviewPanel({ base, customerId, brief, openDeals, work
           <StatCard label={t("workingFiles")} value={null} />
         </Cards>
       </Block>
+    </div>
+  );
+}
+
+/** Danh sách "Dự án đang chạy": mã PRJ · tên (link trang dự án) · trạng thái. Trống → "Chưa có dự án". */
+function RunningProjects({ projects }: { projects: CustomerWork["projects"] }) {
+  const t = useTranslations("components.sales.customer.customerOverviewPanel");
+  const tlCheckInStatus = useTranslations("common.checkInStatus");
+  const running = runningCustomerProjects(projects);
+  return (
+    <div>
+      <p className="mb-2 text-[12px] font-medium text-slate-500">
+        {t("duAnDangChay")} {running.length > 0 && <span className="tabular-nums text-slate-400">({running.length})</span>}
+      </p>
+      {running.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center text-[13px] font-medium text-slate-400">{t("chuaCoDuAn")}</p>
+      ) : (
+        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-slate-50/60">
+          {running.slice(0, PROJECTS_SHOWN).map((p) => (
+            <li key={p.id}>
+              <Link
+                href={projectHref(p.spaceId, p.id)}
+                className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-[13px] transition-colors hover:bg-blue-50/40 ${FOCUS_RING}`}
+              >
+                <span className="shrink-0 font-mono text-[12px] font-semibold text-slate-500">{p.code ?? "—"}</span>
+                <span className="min-w-0 flex-1 break-words font-semibold text-slate-800">{p.name}</span>
+                <span className={`inline-flex shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold ${GOAL_STATUS_META[p.status].lozenge}`}>
+                  {tlCheckInStatus(p.status)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {running.length > PROJECTS_SHOWN && (
+        <p className="mt-1.5 text-[12px] text-slate-500">{t("conDuAnKhac", { count: running.length - PROJECTS_SHOWN })}</p>
+      )}
     </div>
   );
 }

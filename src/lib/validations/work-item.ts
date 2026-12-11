@@ -136,6 +136,17 @@ export const moveLossReasonSchema = z
   .nullable()
   .optional();
 
+/**
+ * OGS-142 — dự án tự tạo khi deal chuyển sang Thắng: PIC dự án (null = để trống) + Ngày bắt đầu. Thiếu → người phụ trách khách / hôm
+ * nay. Chỉ dùng khi lần lưu làm deal vào nhóm Thắng lần đầu (lib/crm/deal-server.ts planWonDealProject); lần khác bỏ qua.
+ */
+export const wonProjectSchema = z
+  .strictObject({
+    ownerId: fkId.optional(),
+    startDate: ymdDate.optional(),
+  })
+  .optional();
+
 /** Tên các trường riêng của Deal (để chặn khi item không phải Deal). */
 export const DEAL_FIELD_KEYS = Object.keys(dealFieldShape) as (keyof typeof dealFieldShape)[];
 
@@ -208,6 +219,7 @@ export const updateWorkItemSchema = z
     epicOutput: optionalText(5000),
     deliveryDate: ymdDate,
     ...dealFieldShape,
+    wonProject: wonProjectSchema,
     /** Hạn (ngày giờ) — OGS-61. Action ghi luôn ô `deadline` theo ngày GMT+7 (src/lib/crm/customer-work-model.ts deadlineWrite). */
     deadlineAt: instantDate,
   })

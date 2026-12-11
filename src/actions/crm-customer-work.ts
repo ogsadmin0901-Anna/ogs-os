@@ -17,7 +17,7 @@ import { ActionError } from "@/lib/action-error";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { assertSalesId, requireSales } from "@/lib/sales/access";
 import { customerCan, customerDeniedMessage, type CustomerCan, type HasSpacePermission } from "@/lib/crm/customer-permissions";
-import { canAccessSpace, getSpaceMembership, isSystemAdmin, readableWorkItemWhere, type SpaceMembership } from "@/lib/authz";
+import { canAccessSpace, getSpaceAccess, getSpaceMembership, isSystemAdmin, readableWorkItemWhere, type SpaceMembership } from "@/lib/authz";
 import { decideOwnedAccess, isOwnedBy } from "@/lib/space-decision";
 import { myProjectItemIds } from "@/lib/projects/project-item-access";
 import { IN_DELIVERY } from "@/lib/intake";
@@ -37,6 +37,12 @@ import {
 import { OPEN_STATUS, WORK_ITEM_STATUSES } from "@/lib/work-item-status";
 import { BLOCKED_REASON_MAX } from "@/lib/work-item-status-model";
 import { displayCode, legacyCode, normalizeTaskCode } from "@/lib/work-item-task-code";
+import { dateOnlyPatch } from "@/lib/date-only";
+import { hasProjectsSpaceType } from "@/lib/space-types";
+import { assertSpaceMemberUser } from "@/lib/work-item-access";
+import { getAgentUserIds } from "@/lib/system-users-server";
+import { createCustomerProject } from "@/lib/crm/customer-project-server";
+import { vnDateOnly } from "@/lib/vn-time";
 
 export interface CustomerWorkPerson {
   id: string;
@@ -70,6 +76,8 @@ export interface CustomerWorkTask {
 
 export interface CustomerWorkProject {
   id: string;
+  /** Mã PRJ### (null = dự án cũ chưa có mã). */
+  code: string | null;
   name: string;
   spaceId: string;
   spaceName: string;
@@ -217,6 +225,7 @@ export async function getCustomerWork(spaceId: string, customerId: string): Prom
           select: {
             id: true,
             name: true,
+            projectCode: true,
             spaceId: true,
             status: true,
             space: { select: { name: true } },
@@ -259,6 +268,7 @@ export async function getCustomerWork(spaceId: string, customerId: string): Prom
   return {
     projects: projectLinks.map(({ project: p }) => ({
       id: p.id,
+      code: p.projectCode,
       name: p.name,
       spaceId: p.spaceId,
       spaceName: p.space.name,
@@ -501,4 +511,50 @@ export async function createCustomerTask(spaceId: string, customerId: string, in
   const created = await finishCustomerTask(plan, item);
   revalidatePath(customerPath(scope));
   return created;
+}
+
+// ---------- Tạo dự án cho khách (OGS-142 — nút "Tạo dự án" ở đầu hồ sơ khách) ----------
+
+const createProjectSchema = z.strictObject({
+  name: z.string().trim().min(1, "Nhập tên dự án").max(160, "Tên dự án tối đa 160 ký tự"),
+  ownerId: z.string().trim().min(1).max(40).nullish(),
+  startDate: dateOnlyPatch,
+});
+
+export type CreateProjectForCustomerInput = z.input<typeof createProjectSchema>;
+
+/**
+ * Tạo Dự án (bản ghi Project, mã PRJ kế tiếp) trong space CRM của khách ("Clients") và gắn luôn khách — nút tạo của hồ sơ khách tạo thẳng
+ * Dự án (OGS-142). Quyền: thành viên space CRM xem được khách + có quyền tạo việc ở space đó (như "Tạo dự án" ở tab Dự án). PIC (mặc
+ * định ở form = người phụ trách khách) phải là người, thành viên space; Ngày bắt đầu trống → hôm nay (giờ VN).
+ */
+export async function createProjectForCustomer(
+  spaceId: string,
+  customerId: string,
+  input: CreateProjectForCustomerInput,
+): Promise<{ id: string; code: string | null; name: string; spaceId: string }> {
+  const scope = await loadCustomerScope(spaceId, customerId);
+  const data = parseInput(createProjectSchema, input);
+  const access = await getSpaceAccess(scope.session, scope.customer.spaceId);
+  if (!hasProjectsSpaceType(access.spaceType)) throw new ActionError("Space này không có mục Dự án");
+  if (!access.canCreate) throw new ActionError("Bạn không có quyền tạo dự án trong space này");
+  let ownerId: string | null = null;
+  if (data.ownerId) {
+    ownerId = await assertSpaceMemberUser(scope.customer.spaceId, data.ownerId, "Người phụ trách");
+    if ((await getAgentUserIds()).has(ownerId)) throw new ActionError("Người phụ trách phải là người thật — không chọn bot / agent");
+  }
+  const project = await db.$transaction((tx) =>
+    createCustomerProject(tx, {
+      spaceId: scope.customer.spaceId,
+      name: data.name,
+      createdById: scope.session.user.id,
+      ownerId,
+      startDate: data.startDate ?? vnDateOnly(),
+      customerId: scope.customer.id,
+    }),
+  );
+  revalidatePath(customerPath(scope));
+  revalidatePath(`/spaces/${scope.customer.spaceId}/projects`, "layout");
+  revalidatePath("/chat", "layout");
+  return { id: project.id, code: project.projectCode, name: project.name, spaceId: project.spaceId };
 }

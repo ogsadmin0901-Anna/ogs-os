@@ -38,6 +38,7 @@ import {
   specHtmlSchema,
   updateSubtaskSchema,
   updateWorkItemSchema,
+  wonProjectSchema,
   type UpdateWorkItemInput,
 } from "@/lib/validations/work-item";
 import { deliveryWriteBlocker, IN_DELIVERY, type DeliveryPatch } from "@/lib/intake";
@@ -60,7 +61,7 @@ import { currentAgentUserId } from "@/lib/agent/context";
 import { isSystemAdmin } from "@/lib/permissions";
 import { getAgentUserIds } from "@/lib/system-users-server";
 import { syncLeadMilestones } from "@/lib/crm/lead-stage";
-import { assertDealLossReason, dealUpdatePatch, isDealType } from "@/lib/crm/deal-server";
+import { assertDealLossReason, dealUpdatePatch, isDealType, planWonDealProject, runWonDealProject } from "@/lib/crm/deal-server";
 import { cleanText } from "@/lib/crm/deal-model";
 import { deadlineWrite, formatDeadlineFull } from "@/lib/crm/customer-work-model";
 import { approvingEditFields, planStateActivity, planStateOnParentChange, toPlanItemState, type PlanItemState } from "@/lib/projects/plan-item";
@@ -597,9 +598,19 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
   if (unlinkGoalId) updateData.goalId = null;
   // Nhắc hạn (OGS-66): đổi hạn / mốc bàn giao / PIC / trạng thái → hủy nhắc cũ + tạo nhắc mới trong CÙNG giao dịch với câu sửa.
   const syncReminders = patchTouchesReminder(updateData as Record<string, unknown>);
+  // OGS-142: deal vào nhóm Thắng lần đầu → tự tạo dự án PRJ trong CÙNG giao dịch (tạo lỗi → deal không lưu Thắng). Form / MCP / panel.
+  const wonPlan = await planWonDealProject(session, {
+    dealId: target.id,
+    spaceId: target.spaceId,
+    typeId: updateData.typeId !== undefined ? (updateData.typeId as string | null) : current.typeId,
+    prevStageId: current.stageId,
+    nextStageId: updateData.stageId !== undefined ? (updateData.stageId as string | null) : current.stageId,
+    input: patch.wonProject,
+  });
   const write = async (client: Prisma.TransactionClient | typeof db) => {
     const row = await client.workItem.update({ where: guardDelivery ? { id: target.id, ...IN_DELIVERY } : { id: target.id }, data: updateData });
     if (syncReminders) await syncWorkReminders(client, target.id);
+    if (wonPlan) await runWonDealProject(client as Prisma.TransactionClient, wonPlan);
     return row;
   };
   // Người duyệt sửa việc PO đề xuất đang chờ duyệt / cần sửa (tiêu đề, mô tả, người làm, sprint, điểm, hạn, ước lượng, ưu tiên, loại,
@@ -624,7 +635,7 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
           editApproval = await approveOnHumanEdit(tx, session, [target.id]);
           return row;
         })
-      : syncReminders
+      : syncReminders || wonPlan
         ? db.$transaction((tx) => write(tx))
         : write(db)
   ).catch(rethrowIntakeConflict);
@@ -798,11 +809,12 @@ export async function reorderBacklog(orderedIds: string[]) {
  * Kéo deal sang stage khác (Pipeline, kanban tab Deal của khách). Deal vào stage nhóm Lost (Cancel) phải có lý do mất — gửi kèm
  * `lossReason` (hộp thoại lý do) hoặc deal đã có sẵn; thiếu → từ chối, deal giữ stage cũ (OGS-60). Đổi stage ghi stageChangedAt.
  */
-export async function moveWorkItemToStage(id: string, stageId: string | null, lossReason?: string | null) {
+export async function moveWorkItemToStage(id: string, stageId: string | null, lossReason?: string | null, wonProject?: unknown) {
   const session = await requireAuth();
   const target = await assertWorkItemAccess(session, id, "edit");
   const nextStageId = (await assertOptionalSameSpaceFk(target.spaceId, "crmPipelineStage", stageId)) ?? null;
   const reasonInput = parseInput(moveLossReasonSchema, lossReason);
+  const wonInput = parseInput(wonProjectSchema, wonProject);
   const current = await db.workItem.findUnique({ where: { id: target.id }, select: { stageId: true, typeId: true, lossReason: true } });
   const dealData: Prisma.WorkItemUncheckedUpdateInput = {};
   if (current && current.stageId !== nextStageId && (await isDealType(db, current.typeId))) {
@@ -811,7 +823,18 @@ export async function moveWorkItemToStage(id: string, stageId: string | null, lo
     dealData.stageChangedAt = new Date();
     if (reasonInput !== undefined && reason) dealData.lossReason = reason;
   }
-  const item = await db.workItem.update({ where: { id: target.id }, data: { stageId: nextStageId, ...dealData } });
+  // OGS-142: kéo deal vào nhóm Thắng lần đầu → tự tạo dự án PRJ cùng giao dịch (PIC / Ngày bắt đầu từ hộp chuyển Thắng).
+  const wonPlan = current
+    ? await planWonDealProject(session, { dealId: target.id, spaceId: target.spaceId, typeId: current.typeId, prevStageId: current.stageId, nextStageId, input: wonInput })
+    : null;
+  const data = { stageId: nextStageId, ...dealData };
+  const item = wonPlan
+    ? await db.$transaction(async (tx) => {
+        const row = await tx.workItem.update({ where: { id: target.id }, data });
+        await runWonDealProject(tx, wonPlan);
+        return row;
+      })
+    : await db.workItem.update({ where: { id: target.id }, data });
   // Ghi lịch sử đổi stage → hiện ở activity của deal và dòng thời gian trang khách hàng.
   if (current && current.stageId !== nextStageId) {
     await db.taskActivity

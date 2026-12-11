@@ -7,16 +7,16 @@ import { toast } from "sonner";
 import { moveWorkItemToStage } from "@/actions/work-items";
 import type { DealTabData, DealTabRow } from "@/actions/crm-deals";
 import type { PersonOptionSource } from "@/components/ui/person-option";
-import { Avatar, BTN_OUTLINE, BTN_SOLID, CARD, FOCUS_RING } from "@/components/sales/customer/customer-ui";
-import { formatYmd, PlusIcon } from "@/components/sales/customer/customer-format";
+import { Avatar, CARD, FOCUS_RING } from "@/components/sales/customer/customer-ui";
+import { formatYmd } from "@/components/sales/customer/customer-format";
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { ActiveFilterChip, TabNoResults } from "@/components/sales/customer/customer-tab-states";
 import { MultiSelectFilter } from "@/components/filters/multi-select-filter";
 import { DealStatusBadge, formatDealMoney, StageChip } from "@/components/crm/deals/deal-format";
 import { DealFormDialog, type DealSaved } from "@/components/crm/deals/deal-form-dialog";
-import { DealHandoverDialog } from "@/components/crm/deals/deal-handover-dialog";
 import { DealKanban } from "@/components/crm/deals/deal-kanban";
 import { DealLossDialog } from "@/components/crm/deals/deal-loss-dialog";
+import { useDealWonFollowUp, WonProjectDialog, type WonProjectValues } from "@/components/crm/deals/deal-won";
 import { actionErrorMessage } from "@/lib/action-error";
 import { customerProfileHref, type DealStatusFilter } from "@/lib/crm/customer-profile-model";
 import { matchesServiceCategory, serviceCategoryFilterOptions } from "@/lib/crm/service-category-filter-model";
@@ -24,9 +24,11 @@ import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 import { useAppLocale } from "@/components/i18n/use-format";
 
-// Tab "Deal" của hồ sơ khách (OGS-60 · CRM-04): Bảng (mặc định) / Kanban theo Pipeline Stage — cùng 1 tập deal. Deal Status chỉ
-// đọc (tự tính theo stage). Kéo thẻ sang Cancel → hộp thoại lý do mất (Huỷ = thẻ về cột cũ). Vào nhóm Won lần đầu khi deal chưa
-// bàn giao → hộp thoại bàn giao ("Để sau" → nút "Bàn giao dự án" trên deal). Giá trị dự kiến KHÔNG phải doanh thu.
+// Tab "Deal" của hồ sơ khách (OGS-60 · CRM-04): Bảng (mặc định; điện thoại = danh sách thẻ — OGS-142) / Kanban theo Pipeline Stage —
+// cùng 1 tập deal. Deal Status chỉ đọc (tự tính theo stage, nhãn Đang mở / Thắng / Thua khớp bộ lọc). Kéo thẻ sang Cancel → hộp thoại
+// lý do mất (Huỷ = thẻ về cột cũ). OGS-142: kéo vào nhóm Thắng lần đầu → hộp PIC dự án + Ngày bắt đầu → tự tạo Dự án PRJ, rồi hỏi
+// chuyển khách sang trạng thái đang phục vụ. Không còn nút "Bàn giao dự án" / "Thêm deal" (nút tạo duy nhất ở đầu hồ sơ: "Tạo dự án").
+// Giá trị dự kiến KHÔNG phải doanh thu.
 // Lọc theo Deal Status trên URL (?dealStatus= — OGS-58: thẻ "Deal mở" ở Tổng quan dẫn tới) — áp cho cả Bảng lẫn Kanban.
 // Lọc theo Service Category (OGS-98, chọn nhiều, giữ trong trang): cùng danh mục với form deal; số trên nút Deal Status đếm theo
 // dịch vụ đang lọc.
@@ -67,7 +69,8 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
   const [form, setForm] = useState<{ deal: DealTabRow | null } | null>(() => (openDeal ? { deal: openDeal } : null));
   const [missingDeal, setMissingDeal] = useState(() => !!openDealId && !openDeal);
   const [loss, setLoss] = useState<{ deal: DealTabRow; stage: Stage } | null>(null);
-  const [handover, setHandover] = useState<{ id: string; title: string } | null>(null);
+  const [won, setWon] = useState<{ deal: DealTabRow; stage: Stage } | null>(null);
+  const followUp = useDealWonFollowUp();
   const [moving, setMoving] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
   // Stage đang chuyển (hiện ngay ở cột mới) — bỏ khi dữ liệu mới từ máy chủ về / chuyển lỗi.
@@ -94,7 +97,6 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
     setCategoryFilter([]);
     if (active.key) router.replace(clearHref, { scroll: false });
   };
-  const canCreate = data.canCreate && !!data.dealTypeId;
 
   function setOverride(dealId: string, stageId: string | null) {
     const map = { ...overrides };
@@ -102,14 +104,15 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
     setPending({ src: data, map });
   }
 
-  async function move(deal: DealTabRow, stage: Stage, lossReason?: string) {
+  async function move(deal: DealTabRow, stage: Stage, lossReason?: string, wonProject?: WonProjectValues) {
     setMoving(true);
     setOverride(deal.id, stage.id);
     try {
-      await moveWorkItemToStage(deal.id, stage.id, lossReason);
+      await moveWorkItemToStage(deal.id, stage.id, lossReason, wonProject);
       toast.success(t("daChuyenSang", { title: deal.title, name: stage.name }));
       setLoss(null);
-      if (stage.status === "WON" && deal.status !== "WON" && !deal.handover) setHandover({ id: deal.id, title: deal.title });
+      setWon(null);
+      if (stage.status === "WON" && deal.status !== "WON") void followUp.afterWon(deal.id);
       router.refresh();
     } catch (err) {
       setOverride(deal.id, null);
@@ -121,12 +124,13 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
 
   function onDrop(deal: DealTabRow, stage: Stage) {
     if (stage.status === "LOST") setLoss({ deal, stage });
+    else if (stage.status === "WON" && deal.status !== "WON" && !deal.handover) setWon({ deal, stage });
     else void move(deal, stage);
   }
 
   function onSaved(saved: DealSaved) {
     setForm(null);
-    if (saved.after === "WON" && saved.before !== "WON" && !saved.handedOver) setHandover({ id: saved.id, title: saved.title });
+    if (saved.after === "WON" && saved.before !== "WON") void followUp.afterWon(saved.id);
     router.refresh();
   }
 
@@ -180,23 +184,21 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
         )}
         {active.key && <ActiveFilterChip label={t("deal", { value: active.label.toLowerCase() })} clearHref={clearHref} />}
         {moving && <span className="text-[12px] text-slate-500" role="status">{t("dangLuu")}</span>}
-        {canCreate && (
-          <button type="button" className={`ml-auto ${BTN_SOLID}`} onClick={() => setForm({ deal: null })}>
-            <PlusIcon /> {t("themDeal")}
-          </button>
-        )}
       </div>
 
       {allDeals.length === 0 ? (
         <div className={`${CARD} flex flex-col items-center gap-2 px-6 py-10 text-center`}>
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-50 text-indigo-600"><Icon name="deal" size={18} /></span>
           <p className="text-[13px] font-medium text-slate-700">{t("khachChuaCoDeal")}</p>
-          {canCreate && <p className="text-[12px] text-slate-500">{t("bamThemDealDeTheo")}</p>}
+          <p className="text-[12px] text-slate-500">{t("dealTaoOPipeline")}</p>
         </div>
       ) : deals.length === 0 ? (
         <TabNoResults onClear={clearAll} />
       ) : view === "table" ? (
-        <DealTable deals={deals} today={today} onOpen={(d) => setForm({ deal: d })} onHandover={(d) => setHandover({ id: d.id, title: d.title })} />
+        <>
+          <DealCards deals={deals} today={today} onOpen={(d) => setForm({ deal: d })} />
+          <DealTable deals={deals} today={today} onOpen={(d) => setForm({ deal: d })} />
+        </>
       ) : (
         <DealKanban stages={data.stages} deals={deals} today={today} onOpen={(d) => setForm({ deal: d })} onDrop={onDrop} />
       )}
@@ -210,6 +212,7 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
           members={members}
           meId={meId}
           deal={form.deal}
+          today={today}
           onClose={() => setForm(null)}
           onSaved={onSaved}
         />
@@ -224,14 +227,19 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
           onConfirm={(reason) => void move(loss.deal, loss.stage, reason)}
         />
       )}
-      {handover && (
-        <DealHandoverDialog
-          dealId={handover.id}
-          dealTitle={handover.title}
-          onClose={() => setHandover(null)}
-          onDone={() => { setHandover(null); router.refresh(); }}
+      {won && (
+        <WonProjectDialog
+          dealTitle={won.deal.title}
+          stageName={won.stage.name}
+          members={members}
+          defaultOwnerId={data.customerOwnerId}
+          today={today}
+          saving={moving}
+          onCancel={() => setWon(null)}
+          onConfirm={(values) => void move(won.deal, won.stage, undefined, values)}
         />
       )}
+      {followUp.node}
     </div>
   );
 }
@@ -239,11 +247,59 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
 const TH = "whitespace-nowrap px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500";
 const TD = "px-3 py-2.5 align-middle text-[13px] text-slate-700";
 
-function DealTable({ deals, today, onOpen, onHandover }: { deals: DealTabRow[]; today: string; onOpen: (d: DealTabRow) => void; onHandover: (d: DealTabRow) => void }) {
+/** Điện thoại (< md): mỗi deal 1 thẻ — dòng 1 mã + tên, dòng 2 dịch vụ + nhãn Đang mở / Thắng / Thua (chữ xuống dòng, không bị cắt). */
+function DealCards({ deals, today, onOpen }: { deals: DealTabRow[]; today: string; onOpen: (d: DealTabRow) => void }) {
   const locale = useAppLocale();
   const t = useTranslations("components.crm.deals.customerDealsTab");
   return (
-    <div className={`${CARD} overflow-x-auto`}>
+    <ul className="space-y-2 md:hidden" aria-label={t("dealCuaKhachHang")}>
+      {deals.map((d) => {
+        const overdue = !!d.followUpDate && d.followUpDate < today && d.status === "OPEN";
+        return (
+          <li key={d.id}>
+            <button
+              type="button"
+              onClick={() => onOpen(d)}
+              className={`${CARD} block w-full px-3.5 py-3 text-left transition-colors hover:bg-slate-50 ${FOCUS_RING}`}
+            >
+              <span className="flex items-start gap-2">
+                <span className="shrink-0 text-[12px] font-semibold tabular-nums leading-5 text-slate-500">{d.code ?? d.key ?? "—"}</span>
+                <span className="min-w-0 flex-1 break-words text-[14px] font-semibold leading-5 text-slate-800">{d.title}</span>
+              </span>
+              <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-slate-600">
+                <span className="min-w-0 break-words">{d.serviceCategory?.name ?? t("chuaCoDichVuThe")}</span>
+                <span aria-hidden className="text-slate-300">•</span>
+                <span title={d.stage?.name}><DealStatusBadge status={d.status} /></span>
+              </span>
+              <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-500">
+                <span className="tabular-nums">{formatDealMoney(d.value, d.currency, locale)}</span>
+                {d.followUpDate && (
+                  <span className={`tabular-nums ${overdue ? "font-semibold text-red-600" : ""}`}>
+                    {t("followUp")}: {formatYmd(d.followUpDate)}
+                    {overdue && <span className="sr-only"> {t("quaHan")}</span>}
+                  </span>
+                )}
+                {d.handover && <span className="min-w-0 break-words">{t("duAn", { value: projectLabel(d, t) })}</span>}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** "PRJ012 · Tên dự án" (người xem không xem được dự án → "đã có dự án"). */
+function projectLabel(d: DealTabRow, t: Translate): string {
+  if (!d.handover) return "";
+  return d.handover.name ? [d.handover.code, d.handover.name].filter(Boolean).join(" · ") : t("daCoDuAn");
+}
+
+function DealTable({ deals, today, onOpen }: { deals: DealTabRow[]; today: string; onOpen: (d: DealTabRow) => void }) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.crm.deals.customerDealsTab");
+  return (
+    <div className={`${CARD} hidden overflow-x-auto md:block`}>
       <table className="w-full min-w-[1000px]">
         <caption className="sr-only">{t("dealCuaKhachHang")}</caption>
         <thead>
@@ -270,10 +326,7 @@ function DealTable({ deals, today, onOpen, onHandover }: { deals: DealTabRow[]; 
                   <button type="button" onClick={() => onOpen(d)} className={`block max-w-full truncate rounded text-left font-semibold text-slate-800 hover:text-blue-700 hover:underline ${FOCUS_RING}`} title={d.title}>
                     {d.title}
                   </button>
-                  {d.status === "WON" && !d.handover && d.canEdit && (
-                    <button type="button" onClick={() => onHandover(d)} className={`mt-1 ${BTN_OUTLINE} h-7 px-2 text-[12px]`}>{t("banGiaoDuAn")}</button>
-                  )}
-                  {d.handover && <span className="mt-0.5 block truncate text-[12px] text-slate-500">{t("duAn", { value: d.handover.name ?? t("daBanGiao") })}</span>}
+                  {d.handover && <span className="mt-0.5 block truncate text-[12px] text-slate-500">{t("duAn", { value: projectLabel(d, t) })}</span>}
                 </td>
                 <td className={TD}>{d.serviceCategory?.name ?? "—"}</td>
                 <td className={TD}><StageChip stage={d.stage} /></td>

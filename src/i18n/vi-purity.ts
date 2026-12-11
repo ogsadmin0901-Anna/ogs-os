@@ -94,7 +94,8 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "Gross",
   "Net",
   "PMAX",
-  // Thuật ngữ CRM anh Thiên An chốt 10/12 (OGS-113): "Deal" thay "Cơ hội", "Pipeline" thay "Phễu bán hàng", "Nguồn lead"
+  // Thuật ngữ CRM anh Thiên An chốt 10/12 (OGS-113): "Deal" (bản ghi deal), "Pipeline" thay "Phễu bán hàng", "Nguồn lead".
+  // OGS-142: nút tạo trong hồ sơ khách tạo Dự án (mã PRJ); bản ghi deal gọi là "Deal".
   "Deal",
   "Pipeline",
   "lead",

@@ -4,6 +4,7 @@
 import type { OsActionMeta } from "./os-actions-model";
 
 const m_activity = () => import("@/actions/activity") as Promise<Record<string, unknown>>;
+const m_all_work = () => import("@/actions/all-work") as Promise<Record<string, unknown>>;
 const m_app_settings = () => import("@/actions/app-settings") as Promise<Record<string, unknown>>;
 const m_breadcrumb = () => import("@/actions/breadcrumb") as Promise<Record<string, unknown>>;
 const m_bugs = () => import("@/actions/bugs") as Promise<Record<string, unknown>>;
@@ -15,9 +16,11 @@ const m_corp_memory = () => import("@/actions/corp-memory") as Promise<Record<st
 const m_crm_campaign = () => import("@/actions/crm-campaign") as Promise<Record<string, unknown>>;
 const m_crm_customer_360 = () => import("@/actions/crm-customer-360") as Promise<Record<string, unknown>>;
 const m_crm_customer_activities = () => import("@/actions/crm-customer-activities") as Promise<Record<string, unknown>>;
+const m_crm_customer_brief = () => import("@/actions/crm-customer-brief") as Promise<Record<string, unknown>>;
 const m_crm_customer_catalogs = () => import("@/actions/crm-customer-catalogs") as Promise<Record<string, unknown>>;
 const m_crm_customer_excel = () => import("@/actions/crm-customer-excel") as Promise<Record<string, unknown>>;
 const m_crm_customer_groups = () => import("@/actions/crm-customer-groups") as Promise<Record<string, unknown>>;
+const m_crm_customer_import = () => import("@/actions/crm-customer-import") as Promise<Record<string, unknown>>;
 const m_crm_customer_info = () => import("@/actions/crm-customer-info") as Promise<Record<string, unknown>>;
 const m_crm_customer_insights = () => import("@/actions/crm-customer-insights") as Promise<Record<string, unknown>>;
 const m_crm_customer_list = () => import("@/actions/crm-customer-list") as Promise<Record<string, unknown>>;
@@ -54,6 +57,7 @@ const m_goal_updates = () => import("@/actions/goal-updates") as Promise<Record<
 const m_goals = () => import("@/actions/goals") as Promise<Record<string, unknown>>;
 const m_human_step = () => import("@/actions/human-step") as Promise<Record<string, unknown>>;
 const m_labels = () => import("@/actions/labels") as Promise<Record<string, unknown>>;
+const m_live_shifts = () => import("@/actions/live-shifts") as Promise<Record<string, unknown>>;
 const m_lookups = () => import("@/actions/lookups") as Promise<Record<string, unknown>>;
 const m_menus = () => import("@/actions/menus") as Promise<Record<string, unknown>>;
 const m_milestones = () => import("@/actions/milestones") as Promise<Record<string, unknown>>;
@@ -65,6 +69,7 @@ const m_product_week = () => import("@/actions/product-week") as Promise<Record<
 const m_products = () => import("@/actions/products") as Promise<Record<string, unknown>>;
 const m_project_activity = () => import("@/actions/project-activity") as Promise<Record<string, unknown>>;
 const m_project_files = () => import("@/actions/project-files") as Promise<Record<string, unknown>>;
+const m_project_import = () => import("@/actions/project-import") as Promise<Record<string, unknown>>;
 const m_project_plan_file = () => import("@/actions/project-plan-file") as Promise<Record<string, unknown>>;
 const m_project_plan = () => import("@/actions/project-plan") as Promise<Record<string, unknown>>;
 const m_project_progress = () => import("@/actions/project-progress") as Promise<Record<string, unknown>>;
@@ -86,6 +91,7 @@ const m_time_insight = () => import("@/actions/time-insight") as Promise<Record<
 const m_time_logs = () => import("@/actions/time-logs") as Promise<Record<string, unknown>>;
 const m_user_card = () => import("@/actions/user-card") as Promise<Record<string, unknown>>;
 const m_weekly_goal = () => import("@/actions/weekly-goal") as Promise<Record<string, unknown>>;
+const m_work_evidence = () => import("@/actions/work-evidence") as Promise<Record<string, unknown>>;
 const m_work_item_agent_guide = () => import("@/actions/work-item-agent-guide") as Promise<Record<string, unknown>>;
 const m_work_item_agent_start = () => import("@/actions/work-item-agent-start") as Promise<Record<string, unknown>>;
 const m_work_item_attachments = () => import("@/actions/work-item-attachments") as Promise<Record<string, unknown>>;
@@ -106,6 +112,7 @@ const m_workload = () => import("@/actions/workload") as Promise<Record<string, 
 /** Mã chức năng → nạp module. */
 export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<string, unknown>>>> = {
   "activity": m_activity,
+  "all-work": m_all_work,
   "app-settings": m_app_settings,
   "breadcrumb": m_breadcrumb,
   "bugs": m_bugs,
@@ -117,9 +124,11 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
   "crm-campaign": m_crm_campaign,
   "crm-customer-360": m_crm_customer_360,
   "crm-customer-activities": m_crm_customer_activities,
+  "crm-customer-brief": m_crm_customer_brief,
   "crm-customer-catalogs": m_crm_customer_catalogs,
   "crm-customer-excel": m_crm_customer_excel,
   "crm-customer-groups": m_crm_customer_groups,
+  "crm-customer-import": m_crm_customer_import,
   "crm-customer-info": m_crm_customer_info,
   "crm-customer-insights": m_crm_customer_insights,
   "crm-customer-list": m_crm_customer_list,
@@ -156,6 +165,7 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
   "goals": m_goals,
   "human-step": m_human_step,
   "labels": m_labels,
+  "live-shifts": m_live_shifts,
   "lookups": m_lookups,
   "menus": m_menus,
   "milestones": m_milestones,
@@ -167,6 +177,7 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
   "products": m_products,
   "project-activity": m_project_activity,
   "project-files": m_project_files,
+  "project-import": m_project_import,
   "project-plan-file": m_project_plan_file,
   "project-plan": m_project_plan,
   "project-progress": m_project_progress,
@@ -188,6 +199,7 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
   "time-logs": m_time_logs,
   "user-card": m_user_card,
   "weekly-goal": m_weekly_goal,
+  "work-evidence": m_work_evidence,
   "work-item-agent-guide": m_work_item_agent_guide,
   "work-item-agent-start": m_work_item_agent_start,
   "work-item-attachments": m_work_item_attachments,
@@ -209,6 +221,7 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
 /** Mô tả từng nhóm chức năng (chú thích đầu file action). */
 export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "activity": "Phạm vi đọc (docs/AUTHZ.md): chỉ hoạt động thuộc space người xem đọc được — không phải thành viên thì không thấy gì. Dữ liệu không thuộc space nào → chỉ ADMIN. Bug gắn work item có security level → chỉ thành viên level đó (kể cả ADMIN).",
+  "all-work": "Màn \"Tất cả việc\" (OGS-141): tải danh sách theo bộ lọc (chuỗi query của URL) từ vị trí `offset` — nút \"Xem thêm\" / đổi bộ lọc. Kiểm quyền \"Xem tất cả việc\" ở dòng đầu; không có quyền → ActionError, không trả dữ liệu.",
   "app-settings": "Cài đặt giao diện (OGS-9): tên ứng dụng, logo, màu chủ đạo — CHỈ admin hệ thống (enum ADMIN hoặc role isAdmin), áp dụng cho mọi người. Logo tải lên trước qua /api/upload-app-logo (cũng chỉ admin) → action này chỉ nhận URL logo do route đó …",
   "breadcrumb": "Nhãn breadcrumb cho segment id (thay chữ \"Detail\"): mã / tên thật của thực thể (src/components/breadcrumb.tsx). Server action là endpoint public → loại thực thể theo WHITELIST, id 1–40 ký tự, và MỖI loại kiểm quyền như trang chi tiết của n…",
   "bugs": "Bug QMS (model Bug, khác work item loại Bug). Đọc (readableQmsWhere): bug thuộc space → thành viên space đó / ADMIN; bug không thuộc space nào → mọi người đã đăng nhập (tracker QMS dùng chung). Ghi: bug gắn space → cần quyền space (\"create…",
@@ -220,9 +233,11 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "crm-campaign": "Chiến dịch tiếp thị (QMSDEV-20, docs/specs/CRM-campaign.md). Quyền (space CRM): xem = thành viên. Tạo = \"customer.create\". Sửa / xoá chiến dịch, thêm / bớt khách, đổi người thực hiện = người phụ trách hoặc người tạo chiến dịch, hoặc \"custo…",
   "crm-customer-360": "Khách hàng là trung tâm (customer 360): thông tin + chỉ số deal / tương tác của 1 khách, danh sách deal của khách. Port phần CRM của arena src/actions/sales/orders-customer.ts — doanh thu / đã thu / công nợ / đơn hàng đã bỏ cùng Bán hàng. …",
   "crm-customer-activities": "Hoạt động chăm sóc khách (gọi, gặp, email, nhắn, ghé thăm, ghi chú) + việc cần làm tiếp, và lịch sử đổi thông tin khách — phục vụ trang khách hàng (khách hàng là trung tâm). Bình luận khách: src/actions/comments.ts. Quyền (docs/crm-sales/D…",
+  "crm-customer-brief": "Brief khách hàng (OGS-134) — khối đầu tab Tổng quan của hồ sơ khách. - Quyền (customer-access.ts): xem brief / lịch sử / 1 bản = xem được khách (thành viên space của khách hoặc ADMIN); lưu / khôi phục = sửa được khách (\"customer.edit\", hoặ…",
   "crm-customer-catalogs": "Danh mục Ngành + Trạng thái hồ sơ khách của space CRM (OGS-57) — làm theo mẫu Nhóm khách / Nguồn lead: theo space, đọc = thành viên space CRM, thêm / sửa / ẩn / sắp xếp / xoá = quản trị space CRM (\"pipeline.manage\", như Nguồn lead). Mục đa…",
   "crm-customer-excel": "Import / Export Excel khách hàng (docs/specs/CRM-lead-dashboard.md 6.8). File đọc / ghi ở client (thư viện xlsx); server nhận bảng chuỗi, kiểm lại TOÀN BỘ (không tin preview của client) rồi mới ghi. Quyền (vai trò trong space): import = \"c…",
   "crm-customer-groups": "Danh mục Nhóm khách hàng của space CRM (EXC-2176) — làm theo mẫu Nguồn lead (crm-leads.ts): theo space, quyền sửa \"pipeline.manage\", nhóm đang có khách thì không xoá được mà \"Ngừng dùng\". Luật thuần: src/lib/crm/customer-group-model.ts.",
+  "crm-customer-import": "Cài đặt CRM → Nhập khách (OGS-92 DATA-04): nhập khách từ SALES Sheet tab \"Customer & Deal Reference\", chế độ chỉ khách. Quyền: CHỈ Admin (isSystemAdmin) — kiểm ĐẦU TIÊN ở MỌI action (xem trước, nhập, hoàn tác, danh sách lô), trước khi đọc …",
   "crm-customer-info": "Hồ sơ khách — tab \"Thông tin & Đầu mối\" (OGS-59). - getCustomerInfo: trường hồ sơ mới (pháp nhân, thương hiệu, website, đối tác, lý do chưa xác định đầu mối, người tạo, ngày tạo / sửa) + 3 trường hoá đơn CHỈ khi có \"customer.billing.view\" …",
   "crm-customer-insights": "Insight KH (EXC-2291): tạo từ nút Gửi phản hồi góc phải (mọi trang), xem ở thẻ \"Insight KH\" của trang khách. Insight thuộc space CRM của khách (không theo trang đang đứng) và không vào bảng Discovery. Quyền (spec mục 8): xem / tìm / tạo = …",
   "crm-customer-list": "Dữ liệu đổi theo thời gian của danh sách Khách hàng (OGS-63): khách, chỉ số deal, giá trị trường tuỳ chỉnh. Trang dựng lần đầu ở máy chủ; nút Làm mới / Thử lại gọi lại action này ở client → mất mạng thì danh sách giữ số cũ + cờ \"Số liệu cũ…",
@@ -234,8 +249,8 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "crm-customer-timeline": "Dòng thời gian hợp nhất của 1 khách (mới nhất trước): deal (tạo / đổi trạng thái…), bình luận deal + khách, hoạt động chăm sóc, lịch sử đổi thông tin. Port từ arena src/actions/sales/orders-customer-timeline.ts — đơn hàng / phiếu thu / ghi…",
   "crm-customer-work": "Tab \"Dự án & Việc\" của hồ sơ khách (OGS-61): gắn dự án / task CÓ SẴN (kể cả ở space khác) vào khách bằng bảng nối (crm_customer_project, crm_customer_work_item), gỡ, tạo task mới gắn khách, đổi trạng thái / hạn ngay trong tab. Đổi trạng th…",
   "crm-deal-import": "Import deal từ file Sale Funnel (Jira CRM export) / file mẫu QMS vào Pipeline của space CRM. 2 bước: xem trước (kiểm dòng + gợi ý ghép giá trị) → ghi (kiểm lại toàn bộ, không tin client). Mã Jira (Khóa issue) lưu ở WorkItem.externalKey: im…",
-  "crm-deals": "Tab Deal trong hồ sơ khách (OGS-60 · CRM-04): đọc deal của khách (bảng + kanban) và bàn giao deal Won sang dự án. Thêm / sửa / đổi stage deal đi qua createWorkItem / updateWorkItem / moveWorkItemToStage (src/actions/work-items.ts) — quyền …",
-  "crm-lead-report": "Dashboard Khai thác khách hàng (Reports → Khai thác KH) — docs/specs/CRM-lead-dashboard.md 7.5. Xem: thành viên space CRM (global ADMIN luôn được). Chỉ tính deal người xem thấy được (security level, không bypass ADMIN). Sản phẩm = Product …",
+  "crm-deals": "Tab Deal trong hồ sơ khách (OGS-60 · CRM-04): đọc deal của khách (bảng + kanban). Thêm / sửa / đổi stage deal đi qua createWorkItem / updateWorkItem / moveWorkItemToStage (src/actions/work-items.ts) — quyền việc trong space CRM như cũ, luậ…",
+  "crm-lead-report": "Dashboard Khai thác khách hàng (Reports → Khai thác KH) — docs/specs/CRM-lead-dashboard.md 7.5. Xem: thành viên space CRM (global ADMIN luôn được). Chỉ tính deal người xem thấy được (security level, không bypass ADMIN). Dịch vụ = Service C…",
   "crm-leads": "Khai thác lead (docs/specs/CRM-lead-dashboard.md): danh mục Nguồn lead của space CRM + danh mục chọn cho form khách / deal / bộ lọc dashboard. Sản phẩm = Product line (Product, dùng chung toàn hệ thống). Đọc: thành viên space CRM. Thêm / s…",
   "crm-partners": "Danh mục Đối tác giới thiệu khách của space CRM (OGS-59) — Cài đặt CRM → Đối tác. Chỉ tên + quan hệ, KHÔNG có tài khoản đăng nhập. Đọc = thành viên space CRM (ô \"Đối tác giới thiệu\" ở hồ sơ khách); thêm / sửa / xoá = quản trị space CRM (\"p…",
   "crm-service-categories": "Danh mục Service Category của deal (OGS-60) — theo space CRM, như Nguồn lead: đọc = thành viên space CRM; thêm / sửa / sắp xếp / ngừng dùng / xoá = \"pipeline.manage\" (mặc định Owner / Quản lý). Đang có deal dùng thì chỉ ngừng dùng, không x…",
@@ -248,7 +263,7 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "epics": "",
   "feedback": "",
   "field-layout": "Field layout theo loại work item. Đọc: thành viên space của loại đó (space lấy từ workItemType, KHÔNG tin spaceId client gửi). Lưu: cấu hình space → \"manage\" (OWNER / ADMIN). Chính sách: docs/AUTHZ.md.",
-  "global-search": "Tìm chung trên thanh trên (OGS-62): khách (tên, mã CUS, Mã cũ KH…), deal (tên, mã DEAL, khoá OGS-…), dự án (tên), task (tên, khoá theo space OGS-…). LỌC QUYỀN Ở SERVER cho cả dòng gợi ý lẫn số đếm — mỗi nhóm đếm bằng ĐÚNG điều kiện dùng để…",
+  "global-search": "Tìm chung trên thanh trên (OGS-62): khách (tên, mã CUS / KH… — OGS-93: bỏ tìm theo Mã cũ), deal (tên, mã DEAL, khoá OGS-…), dự án (tên), task (tên, khoá theo space OGS-…). LỌC QUYỀN Ở SERVER cho cả dòng gợi ý lẫn số đếm — mỗi nhóm đếm bằng…",
   "goal-attachments": "",
   "goal-epics": "Goal ↔ Epic: 1 epic gắn tối đa 1 goal (WorkItem.goalId), CHỈ epic. Gắn/gỡ = sửa epic → ai sửa được epic (thành viên space có \"Sửa việc của người khác\", hoặc \"Sửa việc của mình\" khi mình tạo / được giao / phụ trách epic; xem được security l…",
   "goal-key-results": "Key Result NHẬP TAY — như goal nhưng là lá (không KR con). Trạng thái/điểm/ngày mục tiêu/Current đổi qua update (goal-updates.ts); Target sửa trực tiếp ở đây. Quyền (goal-rules.ts): thêm / xoá KR = sửa goal; sửa KR = sửa được goal, hoặc PI…",
@@ -259,6 +274,7 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "goals": "Goal NHẬP TAY (kiểu Jira): không engine tự tính, không rollup. Trạng thái/điểm đổi qua update (phần 2).",
   "human-step": "Bước NGƯỜI tự thêm của quy trình (docs/superpowers/specs/2026-11-20-workflow-flexible-steps-design.md mục 8) — khung trên panel việc / subtask (components/spaces/work-item-human-step.tsx). Việc ở ai:cho-nguoi + con trỏ ai_step = id bước. C…",
   "labels": "Nhãn của space (docs/AUTHZ.md): xem = thành viên; tạo = quyền create; xoá nhãn = quyền delete; gắn / gỡ nhãn trên item = quyền SỬA item, và nhãn phải thuộc đúng space của item.",
+  "live-shifts": "Ca live của tôi + Check-in (OGS-64). Ca live = sự kiện Lịch có cờ isLiveShift và gắn việc; người được giao = người làm của sự kiện (TimeBlock.userId). Chỉ chính người đó xem danh sách / check-in được — người khác bị chặn bằng ActionError. …",
   "lookups": "Danh mục dùng chung cho picker (sản phẩm, người dùng) — server action là endpoint public nên phải đăng nhập.",
   "menus": "Left Menu tuỳ chỉnh (QMSDEV-14, docs/specs/left-menu.md). - Menu cá nhân: ai đăng nhập cũng tự sửa được, trừ khi profile đang áp dụng bị khoá. - Profile: \"menus.manage\" (admin luôn pass). Gán người = đặt user.menuProfileId (mỗi người tối đ…",
   "milestones": "Mốc dự án (= Epic của dự án — OGS-66): nhóm \"Bàn giao\" (ngày chốt thay đổi, người duyệt, phiên bản đầu ra, link bàn giao, ghi chú hoàn thành) + \"Khách nghiệm thu\" (ngày, người xác nhận phía khách, link BBNT) + nút \"Tạo việc cho Finance\". L…",
@@ -270,6 +286,7 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "products": "",
   "project-activity": "",
   "project-files": "Tab \"File dự án\" (EXC-2061): danh sách link Google Sheet của dự án + thêm / đổi tên / xoá. Chỉ lưu link — không gọi Google API, agent không đọc. Quyền (spec mục 8): xem = ai xem được dự án (loadProjectAccess, giữ luật Riêng tư); thêm / đổi…",
+  "project-import": "Cài đặt space → Nhập dự án (OGS-112): nhập dự án từ SALES Sheet tab \"Customer & Deal Reference\", giữ Project_ID làm mã chính thức. Quyền: CHỈ Admin hệ thống (isSystemAdmin) — kiểm ĐẦU TIÊN ở MỌI action (xem trước, nhập, hoàn tác, danh sách…",
   "project-plan-file": "Xoá File plan của dự án (tải lên ở /api/upload-project-plan-file). Quyền sửa dự án. Plan đã lên giữ nguyên. Bộ nhớ công ty: File plan.md ghi \"đã xoá\" (không xoá file trong bộ nhớ).",
   "project-plan": "Người duyệt (PIC dự án hoặc vai trò hệ thống ADMIN, người thật — isPlanReviewer; bot không bao giờ duyệt) duyệt TỪNG việc Agent PO đề xuất (docs/superpowers/specs/2026-11-17-project-per-item-approval-design.md, luật thuần ở src/lib/project…",
   "project-progress": "Tab \"Tiến độ\" của trang dự án (OGS-66): việc còn mở của các Epic trong dự án chia Quá hạn / Hôm nay / Tuần này (giờ VN), khối Bị chặn kèm lý do, Mốc chưa có người phụ trách. Luật: lib/projects/project-progress-model.ts. Quyền: ai XEM được …",
@@ -291,6 +308,7 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "time-logs": "Time log của work item (docs/AUTHZ.md): xem = xem được item; ghi giờ = quyền SỬA item (userId luôn là người gọi); xoá = người ghi (khi còn xem được item); time log của người khác = quyền \"issue.delete\" (\"Xoá việc của người khác\") của space…",
   "user-card": "Thẻ hồ sơ người dùng (popup khi bấm vào avatar / tên ở mọi nơi). Danh bạ nội bộ: mọi người đã đăng nhập xem được thông tin liên hệ công việc của đồng nghiệp (tên, chức danh, SĐT, email liên hệ, vai trò). KHÔNG trả tên đăng nhập (lộ nửa thô…",
   "weekly-goal": "Hộp thoại \"Goal tuần\" của 1 người (EXC-1797 mục 5) — mở từ tab Toàn đội và dải \"Goal tuần\" của Calendar. Xem Goal tuần của ai: như xem lịch người đó (resolveCalendarPerson — cùng space / Admin, giữ quyền 2 tab). Dự án / US lọc theo quyền đ…",
+  "work-evidence": "\"Thêm bằng chứng\" trên Chi tiết việc (điện thoại — OGS-64): lưu thành bình luận của việc / subtask, mở đầu bằng nhãn \"Bằng chứng\" (src/lib/work-evidence-model.ts). Quyền = quyền bình luận (addComment: xem được việc + \"comment.create\" của s…",
   "work-item-agent-guide": "Ô \"Hướng dẫn chi tiết cho Agent\" trong panel việc (lib/agent/agent-guide-model.ts). Quyền (docs/AUTHZ.md): xem được việc → đọc; sửa = đúng quyền sửa việc như Mô tả (assertWorkItemAccess \"edit\"). API agent KHÔNG có đường ghi ô này (bot chỉ …",
   "work-item-agent-start": "Ô \"Agent bắt đầu từ\" trong Details của panel việc (lib/agent/agent-start-model.ts). Xem được việc → thấy; đổi = quyền sửa việc như các ô khác (assertWorkItemAccess \"edit\"). Bot không đổi được (tên hàm có \"Agent\" → bị chặn ở cổng chức năng …",
   "work-item-attachments": "File đính kèm của work item. File được /api/upload-work-item đẩy lên R2 (key `tasks/<workItemId>-<ms>-<tên>`) rồi mới gắn ở đây. Quyền (docs/AUTHZ.md): - Xem: xem được item (thành viên space + security level). - Gắn file: quyền SỬA item. C…",
@@ -299,7 +317,7 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "work-item-demo-video": "Ô \"Quay video demo\" trong Details của panel việc (lib/agent/demo-video-model.ts). Xem được việc → thấy; đổi = quyền sửa việc như các ô khác (assertWorkItemAccess \"edit\"). API agent KHÔNG có đường ghi ô này (bot chỉ đọc — GET /tasks/KEY-12 …",
   "work-item-intake": "",
   "work-item-links": "Liên kết work item → work item / bug / test case (được phép khác space). Quyền (docs/AUTHZ.md): - Tạo: quyền SỬA item nguồn; đích phải xem được (work item: thành viên space + security level; bug / test case: thuộc space mình đọc được, hoặc…",
-  "work-item-panel": "Ô người làm có nhóm \"Agent\" (bot AI) dưới người thật — trừ space CRM (chỉ người thật như cũ). Ô chọn Epic của panel việc mở thẳng: gồm Epic PO đề xuất chưa duyệt (việc có thể đang nằm trong đó).",
+  "work-item-panel": "Ô người làm có nhóm \"Agent\" (bot AI) dưới người thật — trừ space CRM (chỉ người thật như cũ).",
   "work-item-repos": "Ô \"Repo\" trong panel việc: việc đụng tới những repo nào (work_item.repoKeys) — agent làm nhiều repo, docs/superpowers/specs/2026-11-10-multi-repo-agents-design.md. Quyền (docs/AUTHZ.md): xem được việc → thấy danh sách repo đang dùng (chỉ k…",
   "work-item-sprints": "Danh sách sprint 1 việc đã đi qua (bảng work_item_sprint — trigger DB ghi mỗi lần sprintId đổi, schema.prisma WorkItemSprint). Xem: quyền đọc việc. Gỡ (ghi sai): quyền sửa việc; gỡ đúng sprint hiện tại → việc về backlog qua updateWorkItem …",
   "work-item-targets": "Ô Dự án + Chỉ tiêu phục vụ trong khung chi tiết Epic / Story / Task (EXC-1791). Đổi dự án của Epic ở actions/projects.ts (setEpicProject); Story / Task không có cột dự án — dự án = dự án của Epic cha, đổi bằng ô Epic (updateWorkItem parent…",
@@ -317,6 +335,14 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "read",
   "doc": "Hoạt động gần đây — cần RBAC \"activity.view\" (trang Activity cũng kiểm, guard đi cùng dữ liệu) và chỉ gồm hoạt động trong các space người xem đọc được.",
   "params": "limit?: number"
+ },
+ {
+  "id": "all-work#getAllWork",
+  "module": "all-work",
+  "name": "getAllWork",
+  "kind": "read",
+  "doc": "",
+  "params": "input: { query: string; offset: number }"
  },
  {
   "id": "app-settings#getAppearanceSettings",
@@ -903,6 +929,46 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "params": "spaceId: string"
  },
  {
+  "id": "crm-customer-brief#getCustomerBrief",
+  "module": "crm-customer-brief",
+  "name": "getCustomerBrief",
+  "kind": "read",
+  "doc": "Brief hiện tại + Notes cũ + cờ sửa được.",
+  "params": "customerId: string"
+ },
+ {
+  "id": "crm-customer-brief#saveCustomerBrief",
+  "module": "crm-customer-brief",
+  "name": "saveCustomerBrief",
+  "kind": "write",
+  "doc": "Lưu brief. `baseVersionId` = bản đang sửa (null khi chưa có bản nào).",
+  "params": "customerId: string, input: { content: string; baseVersionId: null | string }"
+ },
+ {
+  "id": "crm-customer-brief#listCustomerBriefVersions",
+  "module": "crm-customer-brief",
+  "name": "listCustomerBriefVersions",
+  "kind": "read",
+  "doc": "Danh sách bản, mới nhất trước.",
+  "params": "customerId: string"
+ },
+ {
+  "id": "crm-customer-brief#getCustomerBriefVersion",
+  "module": "crm-customer-brief",
+  "name": "getCustomerBriefVersion",
+  "kind": "read",
+  "doc": "1 bản (kèm nội dung) — để so với bản hiện tại.",
+  "params": "customerId: string, versionId: string"
+ },
+ {
+  "id": "crm-customer-brief#restoreCustomerBriefVersion",
+  "module": "crm-customer-brief",
+  "name": "restoreCustomerBriefVersion",
+  "kind": "write",
+  "doc": "Khôi phục bản cũ = lưu nội dung bản đó thành bản mới. Trùng nội dung hiện tại → \"unchanged\".",
+  "params": "customerId: string, input: { versionId: string; baseVersionId: null | string }"
+ },
+ {
   "id": "crm-customer-catalogs#listCustomerCatalog",
   "module": "crm-customer-catalogs",
   "name": "listCustomerCatalog",
@@ -916,15 +982,15 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "createCustomerCatalogItem",
   "kind": "write",
   "doc": "Thêm mục vào cuối danh sách; tên trùng trong space (không phân biệt hoa thường) bị chặn.",
-  "params": "kind: 'industry' | 'profileStatus', data: { spaceId: string; name: string }"
+  "params": "kind: 'industry' | 'profileStatus', data: { spaceId: string; name: string; color?: undefined | null | string }"
  },
  {
   "id": "crm-customer-catalogs#updateCustomerCatalogItem",
   "module": "crm-customer-catalogs",
   "name": "updateCustomerCatalogItem",
   "kind": "write",
-  "doc": "Đổi tên / Ngừng dùng (ẩn khỏi ô chọn, khách cũ vẫn giữ) / Dùng lại 1 mục.",
-  "params": "kind: 'industry' | 'profileStatus', id: string, data: { name?: undefined | string; active?: undefined | false | true }"
+  "doc": "Đổi tên / màu (chỉ Trạng thái hồ sơ) / Ngừng dùng (ẩn khỏi ô chọn, khách cũ vẫn giữ) / Dùng lại 1 mục.",
+  "params": "kind: 'industry' | 'profileStatus', id: string, data: { name?: undefined | string; active?: undefined | false | true; color?: undefined | null | string }"
  },
  {
   "id": "crm-customer-catalogs#deleteCustomerCatalogItem",
@@ -1013,6 +1079,22 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "write",
   "doc": "Sắp xếp lại: `orderedIds` = toàn bộ nhóm của space theo thứ tự mới.",
   "params": "spaceId: string, orderedIds: string[]"
+ },
+ {
+  "id": "crm-customer-import#undoCustomerImport",
+  "module": "crm-customer-import",
+  "name": "undoCustomerImport",
+  "kind": "write",
+  "doc": "Hoàn tác cả lô (luật OGS-70) — ghi người / lúc hoàn tác. Có hồ sơ vướng → dừng, trả danh sách, không xoá gì.",
+  "params": "spaceId: string, code: string"
+ },
+ {
+  "id": "crm-customer-import#listCustomerImportBatches",
+  "module": "crm-customer-import",
+  "name": "listCustomerImportBatches",
+  "kind": "read",
+  "doc": "Lịch sử lô Nhập khách của space (mới nhất trước).",
+  "params": "spaceId: string"
  },
  {
   "id": "crm-customer-info#getCustomerInfo",
@@ -1311,6 +1393,14 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "params": "spaceId: string, customerId: string, input: { typeId: string; title: string; description?: undefined | string; assigneeId?: undefined | string; projectId?: undefined | string; epicId?: undefined | string; targetSpaceId?: undefined | string; deadlineAt?: undefined | string; status?: undefined | string; priority?: undefined | string; estimate?: undefined | number; collaboratorIds?: undefined | string[]; reviewerId?: undefined | string; inputLinks?: undefined | string[]; resultLinks?: undefined | string[]; blockedReason?: undefined | string; remindUserIds?: undefined | string[]; remindAt?: undefined | string }"
  },
  {
+  "id": "crm-customer-work#createProjectForCustomer",
+  "module": "crm-customer-work",
+  "name": "createProjectForCustomer",
+  "kind": "write",
+  "doc": "Tạo Dự án (bản ghi Project, mã PRJ kế tiếp) trong space CRM của khách (\"Clients\") và gắn luôn khách — nút tạo của hồ sơ khách tạo thẳng Dự án (OGS-142). Quyền: thành viên space CRM xem được khách + có quyền tạo việc ở space đó (như \"Tạo dự án\" ở tab Dự án). PIC (mặc định ở form = người phụ trách khách) phải là người, thành viên space; Ngày bắt đầu trống → hôm nay (giờ VN).",
+  "params": "spaceId: string, customerId: string, input: { name: string; ownerId?: undefined | null | string; startDate?: undefined | null | string }"
+ },
+ {
   "id": "crm-deal-import#previewDealImport",
   "module": "crm-deal-import",
   "name": "previewDealImport",
@@ -1335,28 +1425,12 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "params": "spaceId: string, customerId: string"
  },
  {
-  "id": "crm-deals#getHandoverOptions",
+  "id": "crm-deals#getDealWonResult",
   "module": "crm-deals",
-  "name": "getHandoverOptions",
+  "name": "getDealWonResult",
   "kind": "read",
-  "doc": "Mở hộp thoại bàn giao: số liệu deal sẽ chép + space tạo được dự án.",
+  "doc": "Gọi ngay sau khi deal vào nhóm Thắng: dự án vừa tạo (để báo \"Đã tạo dự án PRJ…\") + có hỏi đổi trạng thái khách không.",
   "params": "dealId: string"
- },
- {
-  "id": "crm-deals#searchHandoverProjects",
-  "module": "crm-deals",
-  "name": "searchHandoverProjects",
-  "kind": "read",
-  "doc": "Ô \"Chọn dự án có sẵn\": dự án người dùng xem được (mọi space công việc), chưa nhận bàn giao, tìm theo tên.",
-  "params": "dealId: string, query?: undefined | string"
- },
- {
-  "id": "crm-deals#handoverDeal",
-  "module": "crm-deals",
-  "name": "handoverDeal",
-  "kind": "write",
-  "doc": "Bàn giao deal Won sang dự án (chỉ 1 lần): chọn dự án có sẵn hoặc tạo dự án mới (kiểm trùng tên trong space đích), chép NMV target / ngân sách / kỳ đo của deal sang dự án (ghi đè trường deal có giá trị), lưu dự án vào deal. Hai người gửi cùng lúc: khoá dòng deal trong transaction — người sau nhận \"Deal đã bàn giao cho dự án X\".",
-  "params": "input: { dealId: string; mode: 'existing'; projectId: string } | { dealId: string; mode: 'new'; spaceId: string; name: string }"
  },
  {
   "id": "crm-lead-report#getLeadReport",
@@ -1364,7 +1438,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "getLeadReport",
   "kind": "read",
   "doc": "",
-  "params": "spaceId: string, filters: { year: number; period: 'year' | 'q1' | 'q2' | 'q3' | 'q4' | 'm6' | 'm4' | 'm1' | 'm2' | 'm3' | 'm5' | 'm10' | 'm7' | 'm8' | 'm9' | 'm11' | 'm12'; granularity: 'month' | 'week'; productIds: string[]; sourceIds: string[]; leadByIds: string[] }"
+  "params": "spaceId: string, filters: { year: number; period: 'custom' | 'year' | 'q1' | 'q2' | 'q3' | 'q4' | 'm6' | 'm4' | 'm1' | 'm2' | 'm3' | 'm5' | 'm10' | 'm7' | 'm8' | 'm9' | 'm11' | 'm12'; from: null | string; to: null | string; granularity: 'month' | 'week'; serviceIds: string[]; sourceIds: string[]; leadByIds: string[] }"
  },
  {
   "id": "crm-lead-report#getLeadSegmentDeals",
@@ -1372,7 +1446,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "getLeadSegmentDeals",
   "kind": "read",
   "doc": "",
-  "params": "spaceId: string, filters: { year: number; period: 'year' | 'q1' | 'q2' | 'q3' | 'q4' | 'm6' | 'm4' | 'm1' | 'm2' | 'm3' | 'm5' | 'm10' | 'm7' | 'm8' | 'm9' | 'm11' | 'm12'; granularity: 'month' | 'week'; productIds: string[]; sourceIds: string[]; leadByIds: string[] }, segment: { bucket: string; kind: 'source' | 'phase' | 'person'; key: string; part?: undefined | 'open' | 'all' | 'won' }"
+  "params": "spaceId: string, filters: { year: number; period: 'custom' | 'year' | 'q1' | 'q2' | 'q3' | 'q4' | 'm6' | 'm4' | 'm1' | 'm2' | 'm3' | 'm5' | 'm10' | 'm7' | 'm8' | 'm9' | 'm11' | 'm12'; from: null | string; to: null | string; granularity: 'month' | 'week'; serviceIds: string[]; sourceIds: string[]; leadByIds: string[] }, segment: { bucket: string; kind: 'source' | 'phase' | 'person'; key: string; part?: undefined | 'open' | 'all' | 'won' }"
  },
  {
   "id": "crm-leads#getLeadOptions",
@@ -1531,7 +1605,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "module": "crm",
   "name": "getCustomers",
   "kind": "read",
-  "doc": "Khách của space. `search` (OGS-57): tên, mã KH (CUS / KH), Mã cũ, công ty, email, SĐT — không phân biệt hoa thường. Trang Khách hàng nạp cả danh sách 1 lần rồi tìm / lọc / view ở trình duyệt (src/lib/crm/customer-list-filter.ts — cùng luật tìm); số deal mở, việc tới hạn, tương tác gần nhất gộp theo khách ở getCustomerListMetrics (không truy vấn từng dòng).",
+  "doc": "Khách của space. `search` (OGS-57): tên, mã KH (CUS / KH), công ty, email, SĐT — không phân biệt hoa thường (OGS-93: bỏ tìm theo Mã cũ). Trang Khách hàng nạp cả danh sách 1 lần rồi tìm / lọc / view ở trình duyệt (src/lib/crm/customer-list-filter.ts — cùng luật tìm); số deal mở, việc tới hạn, tương tác gần nhất gộp theo khách ở getCustomerListMetrics (không truy vấn từng dòng).",
   "params": "spaceId: string, filters?: undefined | { search?: undefined | string; tag?: undefined | string }"
  },
  {
@@ -1540,7 +1614,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "createCustomer",
   "kind": "write",
   "doc": "",
-  "params": "data: { name: string; email?: undefined | string; phone?: undefined | string; company?: undefined | string; address?: undefined | string; notes?: undefined | string; tags?: undefined | string; spaceId: string; ownerId?: undefined | string; leadSourceId?: undefined | string; legacyCode?: undefined | string; industryId?: undefined | string; profileStatusId?: undefined | string; legalEntity?: undefined | string; brand?: undefined | string; website?: undefined | string; partnerId?: undefined | string; contactUnknownReason?: undefined | string; taxCode?: undefined | string; invoiceName?: undefined | string; billingAddress?: undefined | string }"
+  "params": "data: { name: string; email?: undefined | string; phone?: undefined | string; company?: undefined | string; address?: undefined | string; notes?: undefined | string; tags?: undefined | string; spaceId: string; ownerId?: undefined | string; leadSourceId?: undefined | string; industryId?: undefined | string; profileStatusId?: undefined | string; legalEntity?: undefined | string; brand?: undefined | string; website?: undefined | string; partnerId?: undefined | string; contactUnknownReason?: undefined | string; taxCode?: undefined | string; invoiceName?: undefined | string; billingAddress?: undefined | string; primaryContact?: undefined | { fullName: string; title?: undefined | null | string; phone?: undefined | null | string; email?: undefined | null | string } }"
  },
  {
   "id": "crm#updateCustomer",
@@ -1549,6 +1623,14 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "write",
   "doc": "",
   "params": "id: string, data: Record<string, unknown>"
+ },
+ {
+  "id": "crm#changeCustomerCode",
+  "module": "crm",
+  "name": "changeCustomerCode",
+  "kind": "write",
+  "doc": "Đổi Mã KH (OGS-93) — CHỈ Admin hệ thống (User.role ADMIN), kiểm ở dòng đầu. Mã mới đúng dạng CUS + 3 chữ số, không trùng khách nào trong space (trùng → nêu tên khách đang giữ). 1 transaction: cập nhật mã + nâng bộ đếm CUS bằng GREATEST (không lùi) + ghi Lịch sử thay đổi \"Mã KH: X → Y\". Lỗi → không ghi gì. Deal / dự án / việc / hoạt động nối theo id → không đổi.",
+  "params": "customerId: string, newCode: string"
  },
  {
   "id": "crm#deleteCustomer",
@@ -2543,6 +2625,22 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "params": "workItemId: string, labelId: string"
  },
  {
+  "id": "live-shifts#listMyLiveShifts",
+  "module": "live-shifts",
+  "name": "listMyLiveShifts",
+  "kind": "read",
+  "doc": "Ca live của người đăng nhập: ca hôm nay (kể cả đã qua) + ca trong 7 ngày tới, kèm lần check-in của mình.",
+  "params": ""
+ },
+ {
+  "id": "live-shifts#checkInLiveShift",
+  "module": "live-shifts",
+  "name": "checkInLiveShift",
+  "kind": "read",
+  "doc": "Check-in 1 ca live: chỉ người làm của sự kiện; ca phải còn là ca live gắn việc; trong khung [bắt đầu − 30 phút, hết ca] theo giờ máy chủ. Đã check-in (bấm 2 lần / thử lại sau rớt mạng, kể cả khi 2 lần gửi chạy song song) → trả bản ghi cũ.",
+  "params": "input: { timeBlockId: string; note?: undefined | null | string }"
+ },
+ {
   "id": "lookups#getProducts",
   "module": "lookups",
   "name": "getProducts",
@@ -2723,7 +2821,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "module": "process-templates",
   "name": "listTemplateProjects",
   "kind": "read",
-  "doc": "Bước 2: dự án người gọi xem được; có khách → chỉ dự án đã gắn khách đó (CrmCustomerProject).",
+  "doc": "Bước 2: dự án KHÁCH người gọi xem được — chỉ dự án ở space CRM (Clients); có khách → dự án cùng space với khách và đã gắn khách đó (CrmCustomerProject). Dự án của space phát triển (OGS AI OS) không bao giờ hiện (OGS-131).",
   "params": "customerId: null | string"
  },
  {
@@ -2731,16 +2829,16 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "module": "process-templates",
   "name": "previewTemplateApplication",
   "kind": "read",
-  "doc": "Bước 3: phiên bản mẫu, các bước (kèm việc đã có), Epic của dự án, người phụ trách, lý do không tạo được.",
-  "params": "versionId: string, projectId: string"
+  "doc": "Bước 3: phiên bản mẫu, các bước (kèm việc đã có), nhóm việc của dự án (+ tạo được nhóm mới không), PIC mặc định (OGS-131: người phụ trách khách → người đang áp mẫu), người chọn làm PIC được, lý do không tạo được.",
+  "params": "versionId: string, projectId: string, customerId?: undefined | null | string"
  },
  {
   "id": "process-templates#applyTemplate",
   "module": "process-templates",
   "name": "applyTemplate",
   "kind": "write",
-  "doc": "Tạo việc từ mẫu vào dự án. Kiểm như resolveProjectGroup (quick-create.ts): dự án đọc được, Epic thuộc dự án, quyền tạo việc ở space (planWorkItemCreate). Khách (nếu chọn) phải xem được và đã gắn dự án. Ghi hết trong 1 giao dịch; lỗi bước nào thì không lưu gì.",
-  "params": "input: { versionId: string; projectId: string; epicId: string; startDate: string; stepIds: string[]; customerId?: undefined | null | string; commerceRecordId?: undefined | null | string }"
+  "doc": "Tạo việc từ mẫu vào dự án. Kiểm như resolveProjectGroup (quick-create.ts): dự án đọc được, Epic thuộc dự án, quyền tạo việc ở space (planWorkItemCreate). Khách (bắt buộc) phải xem được, cùng space Clients với dự án và đã gắn dự án. Ghi hết trong 1 giao dịch (kể cả nhóm việc mới); lỗi bước nào thì không lưu gì.",
+  "params": "input: { versionId: string; projectId: string; epicId: string; startDate: string; stepIds: string[]; customerId?: undefined | null | string; picId?: undefined | null | string; assignees?: undefined | Record<string, string | null>; commerceRecordId?: undefined | null | string }"
  },
  {
   "id": "product-roadmap#getRoadmapPanelData",
@@ -2895,6 +2993,22 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "params": "id: string"
  },
  {
+  "id": "project-import#undoProjectImport",
+  "module": "project-import",
+  "name": "undoProjectImport",
+  "kind": "write",
+  "doc": "Hoàn tác cả lô (luật OGS-70): xoá dự án + liên kết khách của lô; khách giữ nguyên; bộ đếm PRJ không lùi. Có dự án vướng → không xoá gì.",
+  "params": "spaceId: string, code: string"
+ },
+ {
+  "id": "project-import#listProjectImportBatches",
+  "module": "project-import",
+  "name": "listProjectImportBatches",
+  "kind": "read",
+  "doc": "Lịch sử lô Nhập dự án của space (mới nhất trước).",
+  "params": "spaceId: string"
+ },
+ {
   "id": "project-plan-file#deleteProjectPlanFile",
   "module": "project-plan-file",
   "name": "deleteProjectPlanFile",
@@ -2939,7 +3053,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "module": "projects",
   "name": "listProjects",
   "kind": "read",
-  "doc": "Tab Projects của space: mọi dự án (chưa kết thúc trước — compareProjects) kèm trạng thái check-in + lựa chọn cho hộp \"Tạo dự án\". Lọc Người phụ trách / Sản phẩm + cách nhóm làm ở giao diện (src/lib/projects/list-view.ts) — 1 space ít dự án.",
+  "doc": "Tab Projects của space: mọi dự án (chưa kết thúc trước — compareProjects) kèm trạng thái check-in + lựa chọn cho hộp \"Tạo dự án\". Lọc Người phụ trách / Khách hàng / Dịch vụ + cách nhóm làm ở giao diện (src/lib/projects/list-view.ts) — 1 space ít dự án.",
   "params": "input: { spaceId: string }"
  },
  {
@@ -2997,6 +3111,14 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "write",
   "doc": "Xoá dự án (chỉ tiêu + liên kết nhóm mất theo). Epic + việc giữ nguyên ở Backlog; việc PO đề xuất rời dự án theo luật chung (releaseFromProject — không còn trang nào để duyệt / khôi phục, và không bot nào tự chạy việc chưa duyệt). Cùng 1 transaction.",
   "params": "input: { id: string }"
+ },
+ {
+  "id": "projects#changeProjectCode",
+  "module": "projects",
+  "name": "changeProjectCode",
+  "kind": "write",
+  "doc": "Đổi mã dự án (OGS-115) — CHỈ Admin hệ thống (kiểm ở dòng đầu; người khác gọi thẳng bị từ chối). Mã mới PRJ + 3 chữ số (cho phép PRJ000), không trùng dự án khác trong space; đổi mã + nâng bộ đếm PRJ (GREATEST, không lùi) + ghi nhật ký trong 1 transaction. Liên kết (việc, nhóm việc, mục tiêu, lịch, chat) nối theo id dự án nên không đổi. Câu lỗi theo ngôn ngữ người dùng.",
+  "params": "input: { projectId: string; newCode: string }"
  },
  {
   "id": "projects#addProjectGroup",
@@ -3099,8 +3221,8 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "module": "quick-create",
   "name": "quickCreateWorkItem",
   "kind": "write",
-  "doc": "Tạo User Story / Task (không Epic; có Sprint thì vào sprint đó, không thì vào Backlog) rồi trả mã để báo \"Đã tạo <mã>\".",
-  "params": "input: { spaceId: string; typeId: string; title: string; deadline?: undefined | string; status?: undefined | string; priority?: undefined | string; estimate?: undefined | number; collaboratorIds?: undefined | string[]; reviewerId?: undefined | string; inputLinks?: undefined | string[]; resultLinks?: undefined | string[]; blockedReason?: undefined | string; remindUserIds?: undefined | string[]; remindAt?: undefined | string; description?: undefined | string; assigneeId?: undefined | string; sprintId?: undefined | string; startDate?: undefined | string; projectId?: undefined | string; epicId?: undefined | string }"
+  "doc": "Tạo User Story / Task (không Epic; có Sprint thì vào sprint đó, không thì vào Backlog) rồi trả mã để báo \"Đã tạo <mã>\". OGS-131: space CRM (Clients) — bắt buộc khách; dự án (nếu chọn) phải đã gắn khách; deal (nếu chọn) là deal của khách. Task + dòng nối khách ↔ task + liên kết \"liên quan\" tới deal ghi trong CÙNG 1 giao dịch (lỗi bước nào thì không lưu gì).",
+  "params": "input: { spaceId: string; typeId: string; title: string; deadline?: undefined | string; status?: undefined | string; priority?: undefined | string; estimate?: undefined | number; collaboratorIds?: undefined | string[]; reviewerId?: undefined | string; inputLinks?: undefined | string[]; resultLinks?: undefined | string[]; blockedReason?: undefined | string; remindUserIds?: undefined | string[]; remindAt?: undefined | string; description?: undefined | string; assigneeId?: undefined | string; sprintId?: undefined | string; startDate?: undefined | string; projectId?: undefined | string; epicId?: undefined | string; customerId?: undefined | string; dealId?: undefined | string }"
  },
  {
   "id": "quick-create#getQuickCreateMenu",
@@ -3123,7 +3245,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "module": "quick-create",
   "name": "searchQuickCreateCustomers",
   "kind": "write",
-  "doc": "Chọn khách cho deal (khi không đứng ở hồ sơ khách): tìm theo tên / mã CUS / Mã cũ trong 1 space CRM, đúng mã đứng đầu, tối đa 20.",
+  "doc": "Chọn khách cho deal (khi không đứng ở hồ sơ khách): tìm theo tên / mã CUS (OGS-93: bỏ tìm theo Mã cũ) trong 1 space CRM, đúng mã đứng đầu, tối đa 20.",
   "params": "spaceId: string, query: string"
  },
  {
@@ -3141,6 +3263,22 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "write",
   "doc": "Nhóm việc (Epic) của dự án người gọi xem được — chọn khi tạo Task trong dự án.",
   "params": "projectId: string"
+ },
+ {
+  "id": "quick-create#listQuickCreateCustomers",
+  "module": "quick-create",
+  "name": "listQuickCreateCustomers",
+  "kind": "write",
+  "doc": "Ô Khách hàng của form tạo task ở space CRM: mọi khách của space (người tạo được việc ở space), xếp theo tên — ô chọn có tìm kiếm.",
+  "params": "spaceId: string"
+ },
+ {
+  "id": "quick-create#listQuickCreateCustomerTargets",
+  "module": "quick-create",
+  "name": "listQuickCreateCustomerTargets",
+  "kind": "write",
+  "doc": "Ô Dự án / Deal khi đã chọn khách (space CRM): dự án CÙNG space đã gắn khách (CrmCustomerProject) người gọi xem được, và deal của khách trong space (security level). Khách chưa có dự án / deal → danh sách rỗng (vẫn tạo task được).",
+  "params": "spaceId: string, customerId: string"
  },
  {
   "id": "release-pending#listPendingReleases",
@@ -3668,7 +3806,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "createTimeBlock",
   "kind": "write",
   "doc": "Tạo sự kiện trên lịch của mình (hoặc lịch người khác — Admin / “Xếp lịch cho người khác”). Gắn subtask → workItemId tự thành việc cha; tiêu đề bỏ trống → tên subtask / work item. Người tham gia nhận thông báo và thấy sự kiện trên lịch của họ.",
-  "params": "input: { title?: undefined | string; notes?: undefined | null | string; startAt: string; endAt: string; color?: undefined | null | 'blue' | 'emerald' | 'violet' | 'rose' | 'cyan' | 'orange' | 'fuchsia' | 'teal' | 'indigo' | 'pink' | 'lime' | 'slate'; attendeeIds?: undefined | string[]; userId?: undefined | null | string; workItemId?: undefined | null | string; subtaskId?: undefined | null | string; productId?: undefined | null | string; googleMeet?: undefined | false | true }"
+  "params": "input: { title?: undefined | string; notes?: undefined | null | string; startAt: string; endAt: string; color?: undefined | null | 'blue' | 'emerald' | 'violet' | 'rose' | 'cyan' | 'orange' | 'fuchsia' | 'teal' | 'indigo' | 'pink' | 'lime' | 'slate'; attendeeIds?: undefined | string[]; userId?: undefined | null | string; workItemId?: undefined | null | string; subtaskId?: undefined | null | string; productId?: undefined | null | string; googleMeet?: undefined | false | true; isLiveShift?: undefined | false | true }"
  },
  {
   "id": "time-blocks#updateTimeBlock",
@@ -3676,7 +3814,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "updateTimeBlock",
   "kind": "write",
   "doc": "Sửa 1 phần sự kiện (kéo / đổi giờ / sửa nội dung / màu / người tham gia / đổi việc gắn). Được sửa: chủ lịch, người tạo. Khoảng giờ kiểm sau khi ghép với giá trị hiện tại.",
-  "params": "id: string, patch: { title?: undefined | string; productId?: undefined | null | string; workItemId?: undefined | null | string; subtaskId?: undefined | null | string; color?: undefined | null | 'blue' | 'emerald' | 'violet' | 'rose' | 'cyan' | 'orange' | 'fuchsia' | 'teal' | 'indigo' | 'pink' | 'lime' | 'slate'; notes?: undefined | null | string; startAt?: undefined | string; endAt?: undefined | string; attendeeIds?: undefined | string[]; googleMeet?: undefined | false | true }"
+  "params": "id: string, patch: { title?: undefined | string; productId?: undefined | null | string; workItemId?: undefined | null | string; subtaskId?: undefined | null | string; color?: undefined | null | 'blue' | 'emerald' | 'violet' | 'rose' | 'cyan' | 'orange' | 'fuchsia' | 'teal' | 'indigo' | 'pink' | 'lime' | 'slate'; notes?: undefined | null | string; startAt?: undefined | string; endAt?: undefined | string; isLiveShift?: undefined | false | true; attendeeIds?: undefined | string[]; googleMeet?: undefined | false | true }"
  },
  {
   "id": "time-blocks#deleteTimeBlock",
@@ -3741,6 +3879,14 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "read",
   "doc": "",
   "params": "input: { person: string; weekStart: string; projectId?: undefined | string }"
+ },
+ {
+  "id": "work-evidence#addWorkEvidence",
+  "module": "work-evidence",
+  "name": "addWorkEvidence",
+  "kind": "write",
+  "doc": "",
+  "params": "input: { task: { kind: 'item' | 'subtask'; id: string }; note?: undefined | null | string; link?: undefined | null | string }"
  },
  {
   "id": "work-item-agent-guide#getWorkItemAgentGuide",
@@ -3972,7 +4118,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "getWorkItems",
   "kind": "read",
   "doc": "",
-  "params": "filters?: undefined | { status?: undefined | string; parentId?: undefined | string; spaceId?: undefined | string; sprintId?: undefined | null | string; excludeEpics?: undefined | false | true; includeProposals?: undefined | false | true }"
+  "params": "filters?: undefined | { status?: undefined | string; parentId?: undefined | string; spaceId?: undefined | string; sprintId?: undefined | null | string; excludeEpics?: undefined | false | true; includeProposals?: undefined | false | true; staffAgentFilter?: undefined | false | true }"
  },
  {
   "id": "work-items#getWorkItem",
@@ -4036,7 +4182,7 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "name": "moveWorkItemToStage",
   "kind": "write",
   "doc": "Kéo deal sang stage khác (Pipeline, kanban tab Deal của khách). Deal vào stage nhóm Lost (Cancel) phải có lý do mất — gửi kèm `lossReason` (hộp thoại lý do) hoặc deal đã có sẵn; thiếu → từ chối, deal giữ stage cũ (OGS-60). Đổi stage ghi stageChangedAt.",
-  "params": "id: string, stageId: null | string, lossReason?: undefined | null | string"
+  "params": "id: string, stageId: null | string, lossReason?: undefined | null | string, wonProject?: undefined | { ownerId?: undefined | null | string; startDate?: undefined | null | string }"
  },
  {
   "id": "work-items#validateRequiredFields",

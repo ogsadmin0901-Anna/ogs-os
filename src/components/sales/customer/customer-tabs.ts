@@ -25,4 +25,7 @@ export function parseComposerMode(raw: string | string[] | undefined): ComposerM
 
 /** id vùng nội dung tab + id từng tab (aria-controls / aria-labelledby). */
 export const CUSTOMER_TABPANEL_ID = "customer-tabpanel";
+
+/** id đầu thẻ khách (OGS-142) — dải tên dính khi cuộn (customer-sticky-title.tsx) theo dõi phần tử này. */
+export const CUSTOMER_CARD_HEADER_ID = "customer-card-header";
 export const customerTabId = (key: CustomerProfileTab) => `customer-tab-${key}`;

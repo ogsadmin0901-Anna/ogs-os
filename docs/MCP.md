@@ -45,9 +45,12 @@ không tự tạo mục mới.
 | `create_customer` / `update_customer` | `createCustomer` / `updateCustomer` (mã CUS, chặn trùng tên, `assertProfileStatusTransition`, ẩn hoá đơn) + `updateCustomerProfile` cho tỉnh / quốc gia |
 | `add_customer_contact` | `createCustomerContact` |
 | `add_customer_activity` | `createCustomerActivity` |
-| `create_deal` / `update_deal` | `createWorkItem` / `updateWorkItem` → `dealCreatePlan` / `dealUpdatePatch` (mã DEAL, stage mặc định, lý do mất bắt buộc khi Lost) |
+| `create_deal` / `update_deal` | `createWorkItem` / `updateWorkItem` → `dealCreatePlan` / `dealUpdatePatch` (mã DEAL, stage mặc định, lý do mất bắt buộc khi Lost); sang Won lần đầu → `planWonDealProject` / `runWonDealProject` tự tạo dự án PRJ (OGS-142) |
 
-**Không làm qua MCP:** xoá khách / deal; hợp đồng, hoá đơn, số tài chính; bàn giao deal → dự án (Won lần đầu chỉ trả câu nhắc + link).
+**Không làm qua MCP:** xoá khách / deal; hợp đồng, hoá đơn, số tài chính.
+**Won lần đầu (OGS-142):** `update_deal` sang stage nhóm Won → hệ thống tự tạo 1 dự án PRJ trong space CRM của khách (gắn khách, tên = tên
+deal, chép dịch vụ / NMV / ngân sách / kỳ đo). `project_pic` (username, trống = người phụ trách khách), `project_start_date` (trống = hôm
+nay). Deal đã có dự án → không tạo thêm; tạo lỗi → deal giữ stage cũ. Câu trả lời có `project_created`.
 Deal Status (Open / Won / Lost) tự tính theo stage — công cụ không nhận.
 
 ### Ví dụ
@@ -119,10 +122,9 @@ Gọi lại với `"name": "khách test mcp"` → lỗi `Đã có khách tên n�
 → lỗi `Nhập lý do mất / tạm dừng trước khi chuyển deal sang Cancel (Lost)`.
 
 ```json
-{ "deal": "DEAL007", "stage": "Sign off" }
+{ "deal": "DEAL007", "stage": "Sign off", "project_pic": "nguyen.a", "project_start_date": "2026-12-15" }
 ```
 ```json
-{ "ok": true, "message": "Đã sửa deal DEAL007 – Nexhub – SEO 2027 (stage Sign off, Won)", "deal": { … },
-  "handover_needed": { "message": "Deal đã Won — cần bàn giao dự án trên web (mở link, bấm \"Bàn giao dự án\"). Công cụ không tự tạo dự án.",
-    "url": "https://os.ogs.vn/spaces/…/customers/…?tab=deals&deal=…" } }
+{ "ok": true, "message": "Đã sửa deal DEAL007 – Nexhub – SEO 2027 (stage Sign off, Won) — đã tạo dự án PRJ023", "deal": { … },
+  "project_created": { "code": "PRJ023", "name": "Nexhub – SEO 2027", "url": "https://os.ogs.vn/spaces/…/projects/…" } }
 ```

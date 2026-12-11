@@ -10,13 +10,16 @@ import { EmptyOptionAvatar, personOption, type PersonOptionSource } from "@/comp
 import { BTN_PRIMARY, BTN_SECONDARY, GoalModal, MODAL_INPUT, MODAL_TEXTAREA, ModalField } from "@/components/goals/goal-modal";
 import { useFormat } from "@/components/i18n/use-format";
 import { DealStatusBadge } from "@/components/crm/deals/deal-format";
+import { defaultWonProject, WonProjectFields, type WonProjectValues } from "@/components/crm/deals/deal-won";
 import { actionErrorMessage } from "@/lib/action-error";
 import { DEAL_CURRENCIES, isValidQuoteUrl, LOSS_REASON_MAX, measureRangeError, NEXT_ACTION_MAX, QUOTE_VERSION_MAX, type DealStatus } from "@/lib/crm/deal-model";
+import { vnToday } from "@/lib/calendar-time";
 import { useTranslations } from "next-intl";
 
 // Form thêm / sửa deal của tab Deal (OGS-60): đủ trường nhập của spec mục 6; Mã, Customer_ID, tuổi deal, thời điểm đổi stage,
-// Deal Status, dự án đã bàn giao chỉ đọc. Lưu qua createWorkItem / updateWorkItem — server kiểm lại mọi luật (lý do mất khi
+// Deal Status, dự án của deal chỉ đọc. Lưu qua createWorkItem / updateWorkItem — server kiểm lại mọi luật (lý do mất khi
 // Cancel, kỳ đo, quyền). Lỗi máy chủ: báo lỗi, form giữ nguyên dữ liệu đã nhập.
+// OGS-142: chọn stage nhóm Thắng cho deal đang mở / thua chưa có dự án → hiện ô "PIC dự án" + "Ngày bắt đầu"; lưu = tự tạo dự án PRJ.
 
 export interface DealSaved {
   id: string;
@@ -35,6 +38,8 @@ interface Props {
   meId: string;
   /** null = thêm deal mới. */
   deal: DealTabRow | null;
+  /** Hôm nay (YYYY-MM-DD giờ VN) — Ngày bắt đầu mặc định của dự án tự tạo khi Thắng. Thiếu → tính ở trình duyệt (giờ VN). */
+  today?: string;
   onClose: () => void;
   onSaved: (saved: DealSaved) => void;
 }
@@ -61,7 +66,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h3 className="col-span-full pt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{children}</h3>;
 }
 
-export function DealFormDialog({ spaceId, customerId, customerName, data, members, meId, deal, onClose, onSaved }: Props) {
+export function DealFormDialog({ spaceId, customerId, customerName, data, members, meId, deal, today, onClose, onSaved }: Props) {
   const tlLibText = useTranslations("common.libText");
   const t = useTranslations("components.crm.deals.dealFormDialog");
   const fmt = useFormat();
@@ -86,16 +91,20 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
   const [measureTo, setMeasureTo] = useState(deal?.measureTo ?? "");
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [wonProject, setWonProject] = useState<WonProjectValues>(() => defaultWonProject(members, data.customerOwnerId, today ?? vnToday()));
 
   const stage = data.stages.find((s) => s.id === stageId) ?? null;
   const status: DealStatus = stage?.status ?? "OPEN";
   const readOnly = deal !== null && !deal.canEdit;
+  // Lần lưu này làm deal vào Thắng lần đầu (deal đang mở / thua, chưa có dự án) → server tự tạo dự án với 2 ô dưới.
+  const createsProject = deal !== null && status === "WON" && deal.status !== "WON" && !deal.handover;
 
   const errors = {
     title: title.trim() ? null : t("nhapTenDeal"),
     lossReason: status === "LOST" && !lossReason.trim() ? t("nhapLyDoMatTam", { value: stage?.name ?? "Cancel" }) : null,
     measure: measureRangeError(measureFrom || null, measureTo || null),
     quoteUrl: quoteUrl.trim() && !isValidQuoteUrl(quoteUrl.trim()) ? tlLibText("QUOTE_URL_ERROR") : null,
+    wonStart: createsProject && !wonProject.startDate ? t("chonNgayBatDau") : null,
   };
   const firstError = Object.values(errors).find(Boolean) ?? null;
   const showError = (key: keyof typeof errors) => (submitted && errors[key] ? <span className="text-red-600">{errors[key]}</span> : null);
@@ -142,7 +151,13 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
     try {
       let id: string;
       if (deal) {
-        await updateWorkItem(deal.id, { ...fields, assigneeId: ownerId || null, leadSourceId: leadSourceId || null, dealValue: value });
+        await updateWorkItem(deal.id, {
+          ...fields,
+          assigneeId: ownerId || null,
+          leadSourceId: leadSourceId || null,
+          dealValue: value,
+          ...(createsProject ? { wonProject: { ownerId: wonProject.ownerId, startDate: wonProject.startDate } } : {}),
+        });
         id = deal.id;
       } else {
         const created = await createWorkItem({
@@ -195,14 +210,18 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
           </div>
           <ReadOnly label={t("tuoiDeal")} value={deal ? t("soNgay", { count: deal.ageDays }) : "—"} />
           <ReadOnly label={t("doiStageLuc")} value={deal ? fmt.dateTime(deal.stageChangedAt) : "—"} />
-          <div>
-            <dt className="text-slate-500">{t("duAnDaBanGiao")}</dt>
+          <div className="min-w-0">
+            <dt className="text-slate-500">{t("duAnCuaDeal")}</dt>
             <dd className="mt-0.5 truncate font-medium text-slate-800">
               {deal?.handover
                 ? deal.handover.name
-                  ? <Link className="text-blue-700 hover:underline" href={`/spaces/${deal.handover.spaceId}/projects/${deal.handover.projectId}`}>{deal.handover.name}</Link>
-                  : t("daBanGiao")
-                : t("chuaBanGiao")}
+                  ? (
+                    <Link className="text-blue-700 hover:underline" href={`/spaces/${deal.handover.spaceId}/projects/${deal.handover.projectId}`}>
+                      {[deal.handover.code, deal.handover.name].filter(Boolean).join(" · ")}
+                    </Link>
+                  )
+                  : t("daCoDuAn")
+                : t("chuaCoDuAn")}
             </dd>
           </div>
         </dl>
@@ -277,6 +296,15 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
           </ModalField>
         </div>
 
+        {createsProject && (
+          <>
+            <SectionTitle>{t("duAnSeTaoKhiLuu")}</SectionTitle>
+            <p className="col-span-full -mt-1 text-[12px] text-slate-500">{t("dealThangTuTaoDuAn")}</p>
+            <WonProjectFields members={members} value={wonProject} onChange={setWonProject} />
+            {showError("wonStart") && <p className="col-span-full text-[12px]">{showError("wonStart")}</p>}
+          </>
+        )}
+
         <SectionTitle>{t("chuyenSangDuAnKhi")}</SectionTitle>
         <ModalField label={t("nMVTarget", { currency })} htmlFor={f("nmv")}>
           <AmountInput id={f("nmv")} value={nmvTarget} onChange={setNmvTarget} />
@@ -292,7 +320,7 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
         </ModalField>
         {deal?.handover && (
           <p className="col-span-full text-[12px] text-slate-500">
-            {t("dealDaBanGiaoSua", { value: deal.handover.at ? t("luc", { value: fmt.dateTime(deal.handover.at) }) : "" })}
+            {t("dealDaCoDuAnSua", { value: deal.handover.at ? t("luc", { value: fmt.dateTime(deal.handover.at) }) : "" })}
           </p>
         )}
         {deal && <p className="col-span-full text-[12px] text-slate-500">{t("taoNgay", { value: fmt.date(deal.createdAt) })}</p>}

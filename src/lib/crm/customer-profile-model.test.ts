@@ -7,6 +7,8 @@ import {
   customerProfileHref,
   parseCustomerProfileView,
   pickProfileStatus,
+  runningCustomerProjects,
+  servingProfileStatus,
   summarizeCustomerWork,
   visibleCustomerProfileTabs,
 } from "@/lib/crm/customer-profile-model";
@@ -103,4 +105,23 @@ test("parseOpenDealId: id hợp lệ mới nhận (OGS-62 ?deal=)", async () => 
   assert.equal(parseOpenDealId(""), null);
   assert.equal(parseOpenDealId("a/b"), null);
   assert.equal(parseOpenDealId("x".repeat(41)), null);
+});
+
+test("OGS-142: khối Dự án ở Tổng quan — dự án đang chạy bỏ Hoàn thành / Tạm dừng / Đã huỷ, giữ thứ tự", () => {
+  const projects = [
+    { id: "a", status: "ON_TRACK" },
+    { id: "b", status: "DONE" },
+    { id: "c", status: "PENDING" },
+    { id: "d", status: "PAUSED" },
+    { id: "e", status: "CANCELLED" },
+    { id: "f", status: "AT_RISK" },
+  ];
+  assert.deepEqual(runningCustomerProjects(projects).map((p) => p.id), ["a", "c", "f"]);
+  assert.deepEqual(runningCustomerProjects([]), []);
+});
+
+test("OGS-142: trạng thái đang phục vụ gợi ý khi deal Thắng = mục Active của danh mục", () => {
+  const statuses = [{ id: "1", name: "Pitching" }, { id: "2", name: " active " }, { id: "3", name: "Inactive/ Closed" }];
+  assert.equal(servingProfileStatus(statuses)?.id, "2");
+  assert.equal(servingProfileStatus([{ id: "1", name: "Pitching" }]), null);
 });

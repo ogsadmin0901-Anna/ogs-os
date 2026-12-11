@@ -17,7 +17,7 @@ import {
   mcpLogText,
   moneyOrNull,
   nameKey,
-  needsHandoverNotice,
+  projectJustCreated,
   noCrmViewMessage,
   pickByName,
   pickPerson,
@@ -174,14 +174,14 @@ test("customer / deal references", () => {
   assert.throws(() => dealRefArg(""), /Thiếu "deal"/);
 });
 
-test("messages: space choice, no CRM permission, history line, Won handover", () => {
+test("messages: space choice, no CRM permission, history line, Won tạo dự án", () => {
   assert.equal(chooseSpaceMessage(["CRM", "SALES"]), "Bạn ở 2 space CRM: CRM, SALES. Hỏi người dùng rồi gọi lại với space (mã space).");
   assert.equal(noCrmViewMessage("CRM"), "Bạn không có quyền xem khách hàng ở space CRM");
   assert.equal(noCrmViewMessage(null), "Bạn không có quyền xem khách hàng ở space CRM nào");
   assert.equal(mcpLogText("Sửa", ["profile_status", "pic", "pic"]), "Sửa trạng thái hồ sơ, PIC");
   assert.equal(mcpLogText("Tạo khách"), "Tạo khách");
-  assert.equal(needsHandoverNotice("OPEN", "WON", false), true);
-  assert.equal(needsHandoverNotice("WON", "WON", false), false);
-  assert.equal(needsHandoverNotice("OPEN", "WON", true), false);
-  assert.equal(needsHandoverNotice("OPEN", "LOST", false), false);
+  // OGS-142: deal sang Won lần đầu tự tạo dự án → báo project_created khi trước chưa có, sau có.
+  assert.equal(projectJustCreated(null, "p1"), true);
+  assert.equal(projectJustCreated("p1", "p1"), false);
+  assert.equal(projectJustCreated(null, null), false);
 });

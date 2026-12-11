@@ -11,8 +11,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
       position="bottom-right"
       closeButton
       gap={10}
-      // Đáy theo --os-toast-bottom (globals.css): ≥ 768px nằm trên nút Gửi phản hồi, không đè nhau (OGS-96).
+      // Đáy theo --os-toast-bottom (globals.css): ≥ 768px nằm trên nút Gửi phản hồi, không đè nhau (OGS-96); < 768px trên thanh đáy.
       offset={{ top: 20, right: 20, left: 20, bottom: "var(--os-toast-bottom, 20px)" }}
+      // Điện thoại (< 600px Sonner dùng mobileOffset): đáy trên thanh điều hướng dưới (OGS-142, --os-toast-bottom < 768px).
+      mobileOffset={{ top: 16, right: 16, left: 16, bottom: "var(--os-toast-bottom, 16px)" }}
       visibleToasts={4}
       icons={{
         success: (

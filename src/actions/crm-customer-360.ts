@@ -71,6 +71,8 @@ export interface Customer360 {
     reassign: boolean;
     deleteOthersActivity: boolean;
     createDeal: boolean;
+    /** OGS-142: nút "Tạo dự án" ở đầu hồ sơ — quyền tạo việc ở space của khách ("issue.create"; createProjectForCustomer kiểm lại). */
+    createProject: boolean;
     comment: boolean;
     /** OGS-58: "customer.finance.view" — thấy / mở tab Hợp đồng & Thanh toán (trang kiểm ở server khi render). */
     financeView: boolean;
@@ -173,6 +175,7 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
       ...customerCan(access.hasSpace, access.userId, customer.owner?.id),
       deleteOthersActivity: access.hasSpace("customer.activity.delete"),
       createDeal: access.hasSpace("issue.create"),
+      createProject: access.hasSpace("issue.create"),
       comment: access.hasSpace("comment.create"),
       financeView: access.hasSpace("customer.finance.view"),
       billingView: access.hasSpace("customer.billing.view"),

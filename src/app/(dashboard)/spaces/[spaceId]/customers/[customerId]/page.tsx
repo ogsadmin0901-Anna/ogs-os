@@ -1,7 +1,5 @@
 import { Suspense } from "react";
 import { notFound, unstable_rethrow } from "next/navigation";
-import { getPipelineStages } from "@/actions/crm";
-import { sortDealStages } from "@/lib/crm/deal-model";
 import { getLeadOptions } from "@/actions/crm-leads";
 import { getCustomerProfile } from "@/actions/crm-customer-profile";
 import { getCustomerCampaigns } from "@/actions/crm-campaign";
@@ -17,7 +15,6 @@ import { getCustomerBrief } from "@/actions/crm-customer-brief";
 import { getCustomerTimeline } from "@/actions/crm-customer-timeline";
 import { getCustomerWork } from "@/actions/crm-customer-work";
 import { getCustomerDealTab } from "@/actions/crm-deals";
-import { getWorkItemTypes } from "@/actions/spaces";
 import { CommentsSection } from "@/components/comments-section";
 import { CrmAccessError } from "@/components/crm/crm-access-error";
 import { loadCrmPeople } from "@/components/crm/crm-people";
@@ -25,6 +22,7 @@ import { CustomerActivities } from "@/components/sales/customer/customer-activit
 import { CustomerDealsTab } from "@/components/crm/deals/customer-deals-tab";
 import { CustomerActivitySections } from "@/components/sales/customer/customer-activity-sections";
 import { CustomerCardHeader } from "@/components/sales/customer/customer-card-header";
+import { CustomerStickyTitle } from "@/components/sales/customer/customer-sticky-title";
 import { CustomerChangeLog } from "@/components/sales/customer/customer-change-log";
 import { CustomerOverviewPanel, type Loaded } from "@/components/sales/customer/customer-overview-panel";
 import { CustomerSidebar } from "@/components/sales/customer/customer-sidebar";
@@ -36,7 +34,7 @@ import { CustomerTabSkeleton } from "@/components/sales/customer/customer-skelet
 import { CARD } from "@/components/sales/customer/customer-styles";
 import { CustomerTabBar } from "@/components/sales/customer/customer-tab-bar";
 import { TabError, TabForbidden } from "@/components/sales/customer/customer-tab-states";
-import { CUSTOMER_TABPANEL_ID, customerTabId, parseComposerMode, type ComposerMode } from "@/components/sales/customer/customer-tabs";
+import { CUSTOMER_CARD_HEADER_ID, CUSTOMER_TABPANEL_ID, customerTabId, parseComposerMode, type ComposerMode } from "@/components/sales/customer/customer-tabs";
 import { CustomerTimelinePanel } from "@/components/sales/customer/customer-timeline-panel";
 import { CustomerLinkedWorkPanel } from "@/components/sales/customer/customer-linked-work-panel";
 import {
@@ -75,7 +73,7 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
     return <CrmAccessError title={tr("khongMoDuocKhachHang")} message={actionErrorMessage(err)} />;
   }
   if (!shell) notFound();
-  const { summary, people, dealTypeId, stages, customFields } = shell;
+  const { summary, people, customFields } = shell;
 
   const base = `/spaces/${spaceId}/customers/${customerId}`;
   const members = people.members.some((m) => m.id === people.me.id) ? people.members : [people.me, ...people.members];
@@ -89,11 +87,11 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
 
   return (
     <div className="space-y-4">
+      {/* OGS-142: cuộn xuống vẫn thấy tên khách (đầu thẻ trôi khỏi màn → dải tên dính trên cùng). */}
+      <CustomerStickyTitle targetId={CUSTOMER_CARD_HEADER_ID} name={summary.customer.name} code={summary.customer.code ?? null} />
       <CustomerCardHeader
         spaceId={spaceId}
         data={summary}
-        dealTypeId={dealTypeId}
-        stages={stages}
         members={members}
         status={pickProfileStatus(summary.customer)}
         statusColor={summary.customer.profileStatus?.color ?? null}
@@ -133,12 +131,7 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
 
 async function loadShell(spaceId: string, customerId: string) {
   // Bước 1: kiểm quyền (getCustomer360 — thành viên space CRM) + khách thuộc space.
-  const [summary, people, types, stagesRaw] = await Promise.all([
-    getCustomer360(spaceId, customerId),
-    loadCrmPeople(spaceId),
-    getWorkItemTypes(spaceId),
-    getPipelineStages(spaceId).then((s) => sortDealStages(s)),
-  ]);
+  const [summary, people] = await Promise.all([getCustomer360(spaceId, customerId), loadCrmPeople(spaceId)]);
   if (!summary) return null;
   // Bước 2 (đã qua kiểm quyền): trường tuỳ chỉnh + lịch sử thay đổi + hồ sơ cho cột trái.
   const [fields, values, changes, leadOptions, profile, access, campaigns, customerStage] = await Promise.all([
@@ -156,8 +149,6 @@ async function loadShell(spaceId: string, customerId: string) {
   return {
     summary,
     people,
-    dealTypeId: types.find((t) => t.name.toLowerCase() === "deal")?.id ?? null,
-    stages: stagesRaw.map((s) => ({ id: s.id, name: s.name })),
     customFields: fields.map((f) => ({ id: f.id, name: f.name, type: f.type, options: f.options })),
     fieldValues: Object.fromEntries(values.map((v) => [v.customField.id, v.value])),
     recentChanges: changes.items.slice(0, 5),
@@ -234,9 +225,8 @@ async function renderTab(tr: Translate, {
   const nowIso = new Date().toISOString();
   switch (view.tab) {
     case "overview": {
-      const [brief, deals, work, last] = await Promise.all([
+      const [brief, work, last] = await Promise.all([
         settle(getCustomerBrief(customerId)),
-        settle(getCustomerDeals(spaceId, customerId)),
         settle(getCustomerWork(spaceId, customerId)),
         settle(getCustomerLastInteraction(spaceId, customerId)),
       ]);
@@ -245,7 +235,6 @@ async function renderTab(tr: Translate, {
           base={base}
           customerId={customerId}
           brief={brief}
-          openDeals={deals.ok ? { ok: true, value: deals.value.filter((d) => d.outcome === "OPEN").length } : { ok: false }}
           work={work}
           lastInteraction={last}
           nowIso={nowIso}

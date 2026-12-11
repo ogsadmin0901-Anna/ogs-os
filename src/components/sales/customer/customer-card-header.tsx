@@ -7,9 +7,10 @@ import { toast } from "sonner";
 import { updateCustomer } from "@/actions/crm";
 import type { Customer360 } from "@/actions/crm-customer-360";
 import { formatVnDate } from "@/components/sales/customer/customer-format";
-import { CreateDealDialog } from "@/components/sales/customer/customer-quick-actions";
+import { CreateCustomerProjectDialog } from "@/components/sales/customer/customer-project-dialog";
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { Avatar, BTN_OUTLINE, CARD, CopyButton, FOCUS_RING, TagChips, splitTags } from "@/components/sales/customer/customer-ui";
+import { CUSTOMER_CARD_HEADER_ID } from "@/components/sales/customer/customer-tabs";
 import { CustomerActionsMenu } from "@/components/sales/customer/customer-actions-menu";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { actionErrorMessage } from "@/lib/action-error";
@@ -18,18 +19,11 @@ import { StatusChip } from "@/components/crm/status-chip";
 import { useTranslations } from "next-intl";
 
 // Đầu thẻ khách hàng (kiểu Bitrix24): avatar lớn, tên sửa tại chỗ, công ty · PIC · khách từ · tags, chip liên hệ
-// (gọi / email / bản đồ + sao chép), thao tác: Tạo deal · menu •••.
-
-interface Option {
-  id: string;
-  name: string;
-}
+// (gọi / email / bản đồ + sao chép), thao tác: Tạo dự án (OGS-142 — nút tạo duy nhất của hồ sơ, tạo Dự án PRJ) · menu •••.
 
 export interface CustomerCardHeaderProps {
   spaceId: string;
   data: Customer360;
-  dealTypeId: string | null;
-  stages: Option[];
   members: { id: string; name: string; avatarUrl?: string | null }[];
   /** Trạng thái hồ sơ (Pipeline Stage — OGS-57); null = chưa có. */
   status?: string | null;
@@ -37,12 +31,12 @@ export interface CustomerCardHeaderProps {
   statusColor?: string | null;
 }
 
-export function CustomerCardHeader({ spaceId, data, dealTypeId, stages, members, status = null, statusColor = null }: CustomerCardHeaderProps) {
+export function CustomerCardHeader({ spaceId, data, members, status = null, statusColor = null }: CustomerCardHeaderProps) {
   const t = useTranslations("components.sales.customer.customerCardHeader");
   const tlProfileStatus = useTranslations("common.profileStatusName");
   const statusKey = status ? profileStatusLabelKey(status) : null;
   const c = data.customer;
-  const [dealOpen, setDealOpen] = useState(false);
+  const [projectOpen, setProjectOpen] = useState(false);
   const tags = splitTags(c.tags);
 
   return (
@@ -53,7 +47,7 @@ export function CustomerCardHeader({ spaceId, data, dealTypeId, stages, members,
       >
         <Icon name="back" size={14} strokeWidth={2} /> {t("danhSachKhachHang")}
       </Link>
-      <header className={`${CARD} px-4 py-4 sm:px-5`}>
+      <header id={CUSTOMER_CARD_HEADER_ID} className={`${CARD} px-4 py-4 sm:px-5`}>
         <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
           <div className="flex min-w-0 flex-1 gap-3.5 sm:gap-4">
             <span className="hidden sm:block">
@@ -111,25 +105,23 @@ export function CustomerCardHeader({ spaceId, data, dealTypeId, stages, members,
           </div>
 
           <div className="flex flex-wrap items-center gap-2 xl:justify-end">
-            {dealTypeId && data.customerPermissions.createDeal && (
-              <button type="button" className={BTN_OUTLINE} onClick={() => setDealOpen(true)}>
-                <Icon name="deal" size={14} className="text-indigo-600" /> {t("taoDeal")}
+            {data.customerPermissions.createProject && (
+              <button type="button" className={BTN_OUTLINE} onClick={() => setProjectOpen(true)}>
+                <Icon name="todo" size={14} className="text-indigo-600" /> {t("taoDuAn")}
               </button>
             )}
             <CustomerActionsMenu spaceId={spaceId} data={data} members={members} />
           </div>
         </div>
       </header>
-      {dealOpen && dealTypeId && (
-        <CreateDealDialog
+      {projectOpen && (
+        <CreateCustomerProjectDialog
           spaceId={spaceId}
           customerId={c.id}
           customerName={c.name}
-          dealTypeId={dealTypeId}
-          stages={stages}
+          ownerId={c.owner?.id ?? null}
           members={members}
-          meId={data.me.id}
-          onClose={() => setDealOpen(false)}
+          onClose={() => setProjectOpen(false)}
         />
       )}
     </div>

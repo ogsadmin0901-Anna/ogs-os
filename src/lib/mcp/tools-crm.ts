@@ -22,14 +22,14 @@ import {
   customerWritePlan,
   dealRefArg,
   dealWritePlan,
-  HANDOVER_NOTICE,
   mcpLogText,
-  needsHandoverNotice,
   noCrmViewMessage,
   pickByName,
   pickPerson,
+  projectJustCreated,
   sent,
   textOrNull,
+  ymdOrNull,
   type CustomerWritePlan,
   type DealWritePlan,
   type PersonOption,
@@ -48,7 +48,8 @@ import { createWorkItem, updateWorkItem } from "@/actions/work-items";
 // gọi lại ĐÚNG server action của Web (createCustomer / updateCustomer: mã CUS, chặn trùng tên, kiểm Active, ẩn hoá đơn; createCustomerContact;
 // createCustomerActivity; createWorkItem / updateWorkItem → dealCreatePlan / dealUpdatePatch: mã DEAL, stage mặc định, luật Lost) dưới quyền
 // người đã kết nối. File này chỉ: chọn space (G1), đổi mã / tên danh mục / username → id, gọt dữ liệu, ghi 1 dòng lịch sử "qua Claude/MCP"
-// (G2). Không xoá; không hợp đồng / hoá đơn; Won lần đầu chỉ nhắc bàn giao trên Web (G4).
+// (G2). Không xoá; không hợp đồng / hoá đơn. Won lần đầu: updateWorkItem tự tạo dự án PRJ (OGS-142) — công cụ chỉ chuyển project_pic /
+// project_start_date và báo project_created.
 
 type Handler = (session: AuthSession, args: ToolArgs) => Promise<unknown>;
 type Space = { id: string; key: string; name: string };
@@ -150,6 +151,7 @@ async function findCustomer(session: AuthSession, args: ToolArgs): Promise<Custo
 
 const DEAL_SELECT = {
   id: true,
+  handoverProject: { select: { id: true, name: true, projectCode: true, spaceId: true } },
   title: true,
   dealCode: true,
   taskNumber: true,
@@ -556,16 +558,28 @@ export const CRM_HANDLERS: Record<string, Handler> = {
     if (plan.keys.length === 0) throw new ToolInputError("Chưa có trường nào để sửa");
     const before = await dealView(hit.id);
     const ids = await dealRefIds(hit.space.id, plan.refs);
-    // updateWorkItem: quyền sửa deal, dealUpdatePatch (Lost bắt buộc lý do, Service Category cùng space), mốc Won / Lost, lịch sử stage.
-    await updateWorkItem(hit.id, { ...plan.fields, ...ids });
+    // OGS-142: PIC + ngày bắt đầu của dự án tự tạo khi deal sang Won lần đầu (không gửi → người phụ trách khách / hôm nay).
+    const projectPic = textOrNull(args, "project_pic", 200);
+    const projectStart = ymdOrNull(args, "project_start_date");
+    const wonProject = {
+      ...(projectPic ? { ownerId: pickPerson("project_pic", projectPic, await spaceMembers(hit.space.id)).id } : {}),
+      ...(projectStart ? { startDate: projectStart } : {}),
+    };
+    // updateWorkItem: quyền sửa deal, dealUpdatePatch (Lost bắt buộc lý do, Service Category cùng space), mốc Won / Lost, lịch sử stage,
+    // Won lần đầu → tạo dự án PRJ cùng giao dịch.
+    await updateWorkItem(hit.id, { ...plan.fields, ...ids, ...(Object.keys(wonProject).length ? { wonProject } : {}) });
     await logDeal(hit.id, session.user.id, mcpLogText("Sửa", plan.keys));
     const after = await dealView(hit.id);
-    const handover = needsHandoverNotice(before.status, after.status, Boolean(after.raw.handoverProjectId));
+    const created = projectJustCreated(before.raw.handoverProjectId, after.raw.handoverProjectId) ? after.raw.handoverProject : null;
     return {
       ok: true,
-      message: `Đã sửa deal ${after.view.code ?? after.view.task_key} – ${after.view.title} (stage ${after.view.stage ?? "—"}, ${after.view.deal_status})`,
+      message: `Đã sửa deal ${after.view.code ?? after.view.task_key} – ${after.view.title} (stage ${after.view.stage ?? "—"}, ${after.view.deal_status})${
+        created ? ` — đã tạo dự án ${created.projectCode ?? created.name}` : ""
+      }`,
       deal: after.view,
-      ...(handover ? { handover_needed: { message: HANDOVER_NOTICE, url: after.view.url } } : {}),
+      ...(created
+        ? { project_created: { code: created.projectCode, name: created.name, url: osUrl(`/spaces/${created.spaceId}/projects/${created.id}`) } }
+        : {}),
     };
   },
 };

@@ -10,6 +10,7 @@ import {
   handoverOverwrites,
   handoverProjectPatch,
   isValidQuoteUrl,
+  isWonTransition,
   lossReasonError,
   LOSS_REASON_REQUIRED,
   measureRangeError,
@@ -17,6 +18,7 @@ import {
   sortDealStages,
   stagePhaseError,
   statusOfPhase,
+  wonProjectOwnerId,
   handoverProjectName,
 } from "@/lib/crm/deal-model";
 import { dealOutcome } from "@/lib/crm/deal-outcome";
@@ -145,6 +147,23 @@ test("OGS-84: kanban deal 7 cột theo đặc tả 10.3, Pending → Open, Cance
     ["Pitching", "Dealing contract", "Sign off", "Active", "inactive /closed", "Pending", "Cancel", "Stage riêng"],
   );
   assert.equal(db[2].name, "Pending");
+});
+
+test("OGS-142: deal vào nhóm Thắng lần đầu mới tự tạo dự án", () => {
+  assert.equal(isWonTransition("OPEN", "WON"), true);
+  assert.equal(isWonTransition("LOST", "WON"), true);
+  // Đổi giữa các stage Thắng (Sign off → Active) hoặc deal đã Thắng từ trước: không tạo (không tạo bù).
+  assert.equal(isWonTransition("WON", "WON"), false);
+  assert.equal(isWonTransition("OPEN", "LOST"), false);
+  assert.equal(isWonTransition("WON", "OPEN"), false);
+});
+
+test("OGS-142: PIC dự án tự tạo — người chọn → người phụ trách khách (còn là thành viên) → trống", () => {
+  assert.equal(wonProjectOwnerId("u1", "u2", true), "u1");
+  assert.equal(wonProjectOwnerId(null, "u2", true), null);
+  assert.equal(wonProjectOwnerId(undefined, "u2", true), "u2");
+  assert.equal(wonProjectOwnerId(undefined, "u2", false), null);
+  assert.equal(wonProjectOwnerId(undefined, null, false), null);
 });
 
 test("OGS-131 handoverProjectName: \"[Khách] · [Dịch vụ]\"; thiếu dịch vụ → tên khách; deal chưa có khách → tên deal", () => {

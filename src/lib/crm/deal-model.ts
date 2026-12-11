@@ -216,6 +216,26 @@ export function handoverProjectPatch(deal: HandoverValues): HandoverProjectPatch
   return out;
 }
 
+// ---------- Deal Thắng tự tạo dự án (OGS-142) ----------
+
+/** Deal vừa vào nhóm Thắng (trước đó Đang mở / Thua) → tự tạo dự án. Thắng → Thắng (đổi giữa các stage Thắng) thì không. */
+export function isWonTransition(before: DealStatus, after: DealStatus): boolean {
+  return after === "WON" && before !== "WON";
+}
+
+/**
+ * PIC của dự án tự tạo: người dùng chọn (null = để trống) → mặc định người phụ trách khách nếu còn là thành viên space → trống.
+ * `chosen` undefined = không gửi (kéo thẻ / MCP / panel không hỏi PIC).
+ */
+export function wonProjectOwnerId(
+  chosen: string | null | undefined,
+  customerOwnerId: string | null | undefined,
+  customerOwnerIsMember: boolean,
+): string | null {
+  if (chosen !== undefined) return chosen;
+  return customerOwnerId && customerOwnerIsMember ? customerOwnerId : null;
+}
+
 /** Nhãn các trường dự án đang có giá trị sẽ bị số của deal ghi đè — để báo trước trong hộp thoại bàn giao. */
 export function handoverOverwrites(
   project: { nmvTarget: number | null; approvedBudget: number | null; measureFrom: string | null; measureTo: string | null },

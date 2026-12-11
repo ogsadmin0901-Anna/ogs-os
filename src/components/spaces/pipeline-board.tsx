@@ -18,6 +18,8 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { isSubmitEnter } from "@/lib/submit-enter";
 import { dealOutcome } from "@/lib/crm/deal-outcome";
 import { DealLossDialog } from "@/components/crm/deals/deal-loss-dialog";
+import { useDealWonFollowUp, WonProjectDialog, type WonProjectValues } from "@/components/crm/deals/deal-won";
+import { vnToday } from "@/lib/calendar-time";
 import { StatusDot } from "@/components/crm/status-chip";
 import { useTranslations } from "next-intl";
 import { useFormat } from "@/components/i18n/use-format";
@@ -32,6 +34,8 @@ interface Deal {
   category: string | null; priority: string; probability: number;
   status: string; dueDate: Date | null; closeDate: Date | null; createdAt: Date;
   customer: { id: string; name: string; company: string | null } | null;
+  /** Người phụ trách khách của deal — PIC mặc định của dự án tự tạo khi kéo sang Thắng (OGS-142). */
+  customerOwnerId?: string | null;
   owner: { id: string; name: string; avatarUrl?: string | null } | null;
   _count: { comments: number };
   /**
@@ -113,6 +117,11 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
   // Kéo deal sang stage nhóm Lost (Cancel) → hỏi lý do mất trước (OGS-60); Huỷ = deal giữ stage cũ.
   const [lossFor, setLossFor] = useState<{ dealId: string; title: string; stageId: string; stageName: string } | null>(null);
   const [lossSaving, setLossSaving] = useState(false);
+  // OGS-142: kéo deal đang mở / thua sang stage nhóm Won → hỏi PIC dự án + Ngày bắt đầu, lưu = tự tạo Dự án PRJ (server), rồi hỏi
+  // chuyển khách sang trạng thái đang phục vụ. Huỷ = deal giữ stage cũ.
+  const [wonFor, setWonFor] = useState<{ dealId: string; title: string; stageId: string; stageName: string; customerOwnerId: string | null } | null>(null);
+  const [wonSaving, setWonSaving] = useState(false);
+  const followUp = useDealWonFollowUp();
 
   const dragSourceStage = useRef<string | null>(null);
   const colRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -135,9 +144,15 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
       if (stageId === dragSourceStage.current) return;
       const dealId = draggingIdRef.current!;
       const target = stages.find((s) => s.id === stageId);
+      const deal = stages.flatMap((s) => s.deals).find((d) => d.id === dealId);
       if (target && dealOutcome("TODO", target.name, target.phase) === "LOST") {
-        const deal = stages.flatMap((s) => s.deals).find((d) => d.id === dealId);
         setLossFor({ dealId, title: deal?.title ?? "", stageId, stageName: target.name });
+        return;
+      }
+      const source = stages.find((s) => s.id === dragSourceStage.current);
+      const fromWon = !!source && dealOutcome("TODO", source.name, source.phase) === "WON";
+      if (target && !fromWon && dealOutcome("TODO", target.name, target.phase) === "WON") {
+        setWonFor({ dealId, title: deal?.title ?? "", stageId, stageName: target.name, customerOwnerId: deal?.customerOwnerId ?? null });
         return;
       }
       try { await moveWorkItemToStage(dealId, stageId); router.refresh(); }
@@ -169,6 +184,19 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
     document.addEventListener("pointermove", onMove); document.addEventListener("pointerup", onUp);
     return () => { document.removeEventListener("pointermove", onMove); document.removeEventListener("pointerup", onUp); cancelAnimationFrame(rafId.current); };
   }, [draggingId, router, openItemPanel, stages, t]);
+
+  async function confirmWon(values: WonProjectValues) {
+    if (!wonFor) return;
+    setWonSaving(true);
+    try {
+      await moveWorkItemToStage(wonFor.dealId, wonFor.stageId, undefined, values);
+      const dealId = wonFor.dealId;
+      setWonFor(null);
+      router.refresh();
+      void followUp.afterWon(dealId);
+    } catch (err) { toast.error(actionErrorMessage(err, t("khongChuyenDuocDeal"))); }
+    finally { setWonSaving(false); }
+  }
 
   async function confirmLoss(reason: string) {
     if (!lossFor) return;
@@ -407,6 +435,19 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
         )}
       </div>
 
+      {wonFor && (
+        <WonProjectDialog
+          dealTitle={wonFor.title}
+          stageName={wonFor.stageName}
+          members={members}
+          defaultOwnerId={wonFor.customerOwnerId}
+          today={vnToday()}
+          saving={wonSaving}
+          onCancel={() => setWonFor(null)}
+          onConfirm={(values) => void confirmWon(values)}
+        />
+      )}
+      {followUp.node}
       {lossFor && (
         <DealLossDialog
           dealTitle={lossFor.title}

@@ -118,8 +118,25 @@ export function visibleCustomerProfileTabs(canViewFinance: boolean): (typeof CUS
 
 // ---------- Dự án & Việc (dữ liệu OGS-61: dự án / task gắn khách qua bảng nối) ----------
 
-/** Dự án "đang chạy" = chưa Hoàn thành và không Tạm dừng. */
-const STOPPED_PROJECT: ReadonlySet<string> = new Set(["DONE", "PAUSED"]);
+/** Dự án "đang chạy" = chưa Hoàn thành, không Tạm dừng, không Đã huỷ. */
+const STOPPED_PROJECT: ReadonlySet<string> = new Set(["DONE", "PAUSED", "CANCELLED"]);
+
+/** Dự án đang chạy của khách (khối "Dự án" ở Tổng quan — OGS-142), giữ thứ tự đầu vào (mới gắn trước). */
+export function runningCustomerProjects<T extends { status: string }>(projects: readonly T[]): T[] {
+  return projects.filter((p) => !STOPPED_PROJECT.has(p.status));
+}
+
+/** Tên trạng thái hồ sơ "đang phục vụ" khách (danh mục chuẩn 10.3 — "Active", VI hiện "Đang hợp tác"). */
+export const SERVING_PROFILE_STATUS = "Active";
+
+/**
+ * Trạng thái hồ sơ để gợi ý khi deal Thắng (OGS-142 — "Chuyển khách sang trạng thái đang phục vụ?"): mục "Active" trong danh mục của
+ * space (so tên không phân biệt hoa thường / khoảng trắng). Không có → null (không hỏi).
+ */
+export function servingProfileStatus<T extends { name: string }>(statuses: readonly T[]): T | null {
+  const key = SERVING_PROFILE_STATUS.toLowerCase();
+  return statuses.find((s) => s.name.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase() === key) ?? null;
+}
 
 export interface WorkSummaryTask extends CustomerWorkTaskFacts {
   id: string;
@@ -150,7 +167,7 @@ export function summarizeCustomerWork<T extends WorkSummaryTask>(
     }
   }
   return {
-    runningProjects: work.projects.filter((p) => !STOPPED_PROJECT.has(p.status)).length,
+    runningProjects: runningCustomerProjects(work.projects).length,
     soon: counts.soon,
     overdue: counts.overdue,
     next,

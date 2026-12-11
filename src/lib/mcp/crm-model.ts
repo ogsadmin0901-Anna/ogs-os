@@ -169,7 +169,7 @@ export const CRM_TOOL_DEFS: readonly ToolDef[] = [
       `${WRITE_MARK} Tạo 1 deal (việc loại Deal) cho khách, đứng tên người dùng (cần quyền tạo work item ở space CRM). Mã DEAL… do hệ thống cấp. ` +
       "Bỏ stage = stage đầu (Pitching). Deal Status (Open / Won / Lost) tự tính theo stage. Stage nhóm Lost (Cancel) bắt buộc loss_reason. " +
       "Deal hiện ở tab Deal của khách và kanban Pipeline.",
-    inputSchema: obj({ customer: CUSTOMER, space: SPACE, title: str("Tên cơ hội (bắt buộc)"), ...DEAL_FIELDS }, ["customer", "title"]),
+    inputSchema: obj({ customer: CUSTOMER, space: SPACE, title: str("Tên deal (bắt buộc)"), ...DEAL_FIELDS }, ["customer", "title"]),
     annotations: WRITE,
   },
   {
@@ -177,9 +177,21 @@ export const CRM_TOOL_DEFS: readonly ToolDef[] = [
     title: "Sửa deal",
     description:
       `${WRITE_MARK} Sửa 1 deal theo mã DEAL / mã việc / id — chỉ gửi trường cần đổi: stage, giá trị, ngày, lý do mất… Không nhận Deal Status ` +
-      "(tự tính theo stage). Sang stage Cancel (Lost) mà deal chưa có lý do → phải gửi loss_reason, không thì bị chặn. Sang nhóm Won lần đầu: " +
-      "stage vẫn đổi, công cụ trả lời nhắc bàn giao dự án trên web kèm link (không tự tạo dự án).",
-    inputSchema: obj({ deal: DEAL, space: SPACE, title: str("Tên cơ hội mới"), ...DEAL_FIELDS }, ["deal"]),
+      "(tự tính theo stage). Sang stage Cancel (Lost) mà deal chưa có lý do → phải gửi loss_reason, không thì bị chặn. Sang nhóm Won (Thắng) " +
+      "lần đầu: hệ thống TỰ TẠO 1 dự án mã PRJ trong space CRM của khách (gắn khách, tên = tên deal, chép dịch vụ / NMV / ngân sách / kỳ đo), " +
+      "PIC = project_pic (bỏ trống = người phụ trách khách), ngày bắt đầu = project_start_date (bỏ trống = hôm nay); deal đã có dự án thì " +
+      "không tạo thêm; tạo dự án lỗi → deal giữ stage cũ. Câu trả lời có project_created (mã PRJ + link).",
+    inputSchema: obj(
+      {
+        deal: DEAL,
+        space: SPACE,
+        title: str("Tên deal mới"),
+        ...DEAL_FIELDS,
+        project_pic: str("Username PIC của dự án tự tạo khi deal sang Won lần đầu — thành viên space; bỏ trống = người phụ trách khách"),
+        project_start_date: str("Ngày bắt đầu của dự án tự tạo khi deal sang Won lần đầu, YYYY-MM-DD (bỏ trống = hôm nay)"),
+      },
+      ["deal"],
+    ),
     annotations: { ...WRITE, idempotentHint: true },
   },
 ];
@@ -453,7 +465,7 @@ export function dealWritePlan(args: ToolArgs): DealWritePlan {
 
 const FIELD_VI: Record<string, string> = {
   name: "tên",
-  title: "tên cơ hội",
+  title: "tên deal",
   pic: "PIC",
   industry: "ngành",
   lead_source: "nguồn lead",
@@ -492,9 +504,7 @@ export function mcpLogText(action: string, keys: readonly string[] = []): string
   return `${action}${fields ? ` ${fields}` : ""}`.slice(0, 1000);
 }
 
-/** Deal vừa sang nhóm Won lần đầu (trước đó chưa Won, chưa bàn giao) → nhắc bàn giao trên Web (G4). */
-export function needsHandoverNotice(before: string, after: string, handedOver: boolean): boolean {
-  return after === "WON" && before !== "WON" && !handedOver;
+/** OGS-142: deal vừa có dự án sau lần sửa này (trước chưa có, sau có — tự tạo khi sang Won lần đầu) → báo project_created. */
+export function projectJustCreated(beforeProjectId: string | null, afterProjectId: string | null): boolean {
+  return !beforeProjectId && !!afterProjectId;
 }
-
-export const HANDOVER_NOTICE = "Deal đã Won — cần bàn giao dự án trên web (mở link, bấm \"Bàn giao dự án\"). Công cụ không tự tạo dự án.";

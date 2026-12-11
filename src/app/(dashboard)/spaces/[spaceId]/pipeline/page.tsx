@@ -38,6 +38,8 @@ export default async function PipelinePage({ params }: { params: Promise<{ space
 
   // Map WorkItem → Deal shape for PipelineBoard, group by stageId
   type WI = typeof workItems[number];
+  // OGS-142: PIC mặc định của dự án tự tạo khi kéo deal sang Thắng = người phụ trách khách.
+  const customerOwner = new Map((customers as { id: string; owner?: { id: string } | null }[]).map((c) => [c.id, c.owner?.id ?? null]));
   // Thanh số liệu Won / Lost theo PHASE của stage (Settings → Pipeline stages) tính ở client (đổi theo bộ lọc, QMSDEV-67).
   const mappedStages = stagesRaw.map((s) => ({
     id: s.id, name: s.name, color: s.color, order: s.order, phase: s.phase as string,
@@ -48,6 +50,7 @@ export default async function PipelinePage({ params }: { params: Promise<{ space
         category: null, priority: w.priority, probability: w.probability ?? 50,
         status: w.status, dueDate: w.deadline as Date | null, closeDate: null, createdAt: w.createdAt as Date,
         customer: w.customer,
+        customerOwnerId: w.customer ? customerOwner.get(w.customer.id) ?? null : null,
         owner: w.assignee,
         _count: { comments: 0 },
         canMove: canMove(w),

@@ -5,16 +5,20 @@ import { ActionError } from "@/lib/action-error";
 import { dealOutcome } from "@/lib/crm/deal-outcome";
 import {
   DEAL_CODE_KEY,
-  findSameNameProject,
   formatDealCode,
-  handoverProjectPatch,
+  isWonTransition,
   lossReasonError,
   measureRangeError,
+  wonProjectOwnerId,
   type DealStatus,
-  type HandoverValues,
 } from "@/lib/crm/deal-model";
-import { projectChatMemberIds, projectChatName } from "@/lib/projects/project-chat-model";
-import { nextProjectCode } from "@/lib/projects/project-code";
+import { createCustomerProject } from "@/lib/crm/customer-project-server";
+import { getSpaceAccess, type AuthzSession } from "@/lib/authz";
+import { getSpaceMemberRole } from "@/lib/permissions";
+import { assertSpaceMemberUser } from "@/lib/work-item-access";
+import { getAgentUserIds } from "@/lib/system-users-server";
+import { hasProjectsSpaceType } from "@/lib/space-types";
+import { vnDateOnly } from "@/lib/vn-time";
 import { DEAL_FIELD_KEYS, type UpdateWorkItemInput } from "@/lib/validations/work-item";
 
 type DealFieldKey = (typeof DEAL_FIELD_KEYS)[number];
@@ -192,104 +196,106 @@ export async function dealUpdatePatch(
   };
 }
 
-// ---------- Bàn giao dự án (OGS-60 bước 2) ----------
+// ---------- Deal Thắng tự tạo dự án (OGS-142 — thay nút "Bàn giao dự án" của OGS-60 bước 2) ----------
 
-export const HANDOVER_DONE = (name: string | null) => (name ? `Deal đã bàn giao cho dự án “${name}”` : "Deal đã bàn giao cho một dự án");
-export const PROJECT_TAKEN = "Dự án này đã nhận bàn giao từ deal khác — chọn dự án khác hoặc tạo mới";
+export const WON_PROJECT_DENIED = "Bạn không có quyền tạo dự án trong không gian này — deal chưa chuyển sang Thắng";
 
-/** `customerId` (dự án mới — OGS-131): khách của deal → gắn dự án mới với khách (CrmCustomerProject) trong cùng giao dịch. */
-export type HandoverTarget =
-  | { mode: "existing"; projectId: string }
-  | { mode: "new"; spaceId: string; name: string; customerId?: string | null };
+/** PIC dự án + Ngày bắt đầu nhập ở form / hộp chuyển Thắng (undefined = không gửi → người phụ trách khách / hôm nay). */
+export interface WonProjectInput {
+  ownerId?: string | null;
+  startDate?: Date | null;
+}
+
+/** Đã kiểm xong (ngoài transaction) — runWonDealProject ghi trong transaction đổi stage. */
+export interface WonProjectPlan {
+  dealId: string;
+  spaceId: string;
+  me: string;
+  ownerId: string | null;
+  startDate: Date;
+}
 
 /**
- * Ghi bàn giao trong 1 transaction (người gọi ĐÃ kiểm quyền sửa deal + xem dự án / tạo dự án ở space đích, deal đang Won):
- * khoá dòng deal (FOR UPDATE) → deal đã có dự án thì báo "Deal đã bàn giao cho dự án X" (2 người gửi cùng lúc: người sau chờ
- * khoá rồi nhận câu này); tạo dự án mới (kiểm trùng tên lần nữa dưới khoá theo space, kèm nhóm chat như createProject) hoặc
- * dùng dự án có sẵn; chép NMV / ngân sách / kỳ đo (trường deal có giá trị) sang dự án; lưu dự án vào deal với điều kiện
- * handoverProjectId đang trống. Dự án đã nhận bàn giao từ deal khác → unique chặn (PROJECT_TAKEN).
+ * Lần đổi stage này có làm deal vào nhóm Thắng lần đầu không (trước đó Đang mở / Thua, chưa có dự án) → kế hoạch tạo dự án; không →
+ * null. Kiểm (chỉ đọc): người đổi tạo được việc ở space của deal (space CRM có mục Dự án); PIC gửi kèm phải là thành viên space,
+ * không gửi → người phụ trách khách (còn là thành viên) → trống; Ngày bắt đầu không gửi → hôm nay (giờ VN).
+ * `prevStageId` / `nextStageId` = stage trước / sau khi lưu. Deal đã Thắng từ trước (dữ liệu cũ) → không tạo bù.
  */
-export async function runHandover(
-  dealId: string,
-  me: string,
-  values: HandoverValues,
-  target: HandoverTarget,
-): Promise<{ id: string; name: string; spaceId: string }> {
-  const patch = handoverProjectPatch(values);
-  const projectData = {
-    ...(patch.nmvTarget !== undefined ? { nmvTarget: patch.nmvTarget } : {}),
-    ...(patch.approvedBudget !== undefined ? { approvedBudget: patch.approvedBudget, budgetCurrency: patch.budgetCurrency } : {}),
-    ...(patch.measureFrom ? { measureFrom: new Date(`${patch.measureFrom}T00:00:00Z`) } : {}),
-    ...(patch.measureTo ? { measureTo: new Date(`${patch.measureTo}T00:00:00Z`) } : {}),
-  };
-  try {
-    return await db.$transaction(async (tx) => {
-      const locked = await tx.$queryRaw<{ handoverProjectId: string | null }[]>`
-        SELECT "handoverProjectId" FROM "work_item" WHERE "id" = ${dealId} FOR UPDATE`;
-      if (locked[0]?.handoverProjectId) {
-        const p = await tx.spaceProject.findUnique({ where: { id: locked[0].handoverProjectId }, select: { name: true } });
-        throw new ActionError(HANDOVER_DONE(p?.name ?? null));
-      }
-      // Dịch vụ / kênh của deal (OGS-35 PRJ-01): dự án mới nhận luôn; dự án có sẵn chỉ nhận khi đang trống (không ghi đè).
-      const deal = await tx.workItem.findUnique({ where: { id: dealId }, select: { serviceCategoryId: true, channel: true } });
-      let project: { id: string; name: string; spaceId: string };
-      if (target.mode === "existing") {
-        const current = await tx.spaceProject.findUnique({ where: { id: target.projectId }, select: { serviceCategoryId: true, channel: true } });
-        project = await tx.spaceProject.update({
-          where: { id: target.projectId },
-          data: {
-            ...projectData,
-            ...(current && !current.serviceCategoryId && deal?.serviceCategoryId ? { serviceCategoryId: deal.serviceCategoryId } : {}),
-            ...(current && !current.channel && deal?.channel ? { channel: deal.channel } : {}),
-          },
-          select: { id: true, name: true, spaceId: true },
-        });
-      } else {
-        await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`project-name:${target.spaceId}`}))`;
-        const names = await tx.spaceProject.findMany({ where: { spaceId: target.spaceId }, select: { id: true, name: true } });
-        const same = findSameNameProject(target.name, names);
-        if (same) throw new ActionError(`Space đích đã có dự án “${same.name}” — chọn “Chọn dự án có sẵn” để dùng dự án đó`);
-        project = await tx.spaceProject.create({
-          data: {
-            spaceId: target.spaceId,
-            name: target.name,
-            // Mã PRJ### (OGS-35) — cùng bộ đếm với "Tạo dự án".
-            projectCode: await nextProjectCode(tx, target.spaceId),
-            createdById: me,
-            visibility: "PUBLIC",
-            serviceCategoryId: deal?.serviceCategoryId ?? null,
-            channel: deal?.channel ?? null,
-            ...projectData,
-            members: { createMany: { data: [{ userId: me }] } },
-          },
-          select: { id: true, name: true, spaceId: true },
-        });
-        // OGS-131: dự án khách tạo trong Clients gắn luôn khách của deal (tab "Dự án & Việc" của hồ sơ khách thấy ngay).
-        if (target.customerId) {
-          await tx.crmCustomerProject.create({ data: { customerId: target.customerId, projectId: project.id, createdById: me } });
-        }
-        // Như createProject: mỗi dự án có 1 nhóm chat riêng (EXC-1561).
-        await tx.chatChannel.create({
-          data: {
-            name: projectChatName(target.name),
-            type: "PRIVATE",
-            kind: "project",
-            createdById: me,
-            projectId: project.id,
-            members: { createMany: { data: projectChatMemberIds(me).map((userId) => ({ userId })) } },
-          },
-          select: { id: true },
-        });
-      }
-      const claimed = await tx.workItem.updateMany({
-        where: { id: dealId, handoverProjectId: null },
-        data: { handoverProjectId: project.id, handoverAt: new Date() },
-      });
-      if (claimed.count !== 1) throw new ActionError(HANDOVER_DONE(null));
-      return project;
-    });
-  } catch (err) {
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") throw new ActionError(PROJECT_TAKEN);
-    throw err;
+export async function planWonDealProject(
+  session: AuthzSession,
+  args: { dealId: string; spaceId: string | null; typeId: string | null; prevStageId: string | null; nextStageId: string | null; input?: WonProjectInput },
+): Promise<WonProjectPlan | null> {
+  if (!args.spaceId || args.prevStageId === args.nextStageId) return null;
+  if (!(await isDealType(db, args.typeId))) return null;
+  const [before, after] = await Promise.all([stageStatus(db, args.prevStageId), stageStatus(db, args.nextStageId)]);
+  if (!isWonTransition(before, after)) return null;
+  const deal = await db.workItem.findUnique({
+    where: { id: args.dealId },
+    select: { handoverProjectId: true, customer: { select: { ownerId: true } } },
+  });
+  if (!deal || deal.handoverProjectId) return null;
+  const access = await getSpaceAccess(session, args.spaceId).catch(() => null);
+  if (!access || !hasProjectsSpaceType(access.spaceType) || !access.canCreate) throw new ActionError(WON_PROJECT_DENIED);
+  const chosen = args.input?.ownerId;
+  if (chosen) {
+    await assertSpaceMemberUser(args.spaceId, chosen, "Người phụ trách");
+    if ((await getAgentUserIds()).has(chosen)) throw new ActionError("Người phụ trách phải là người thật — không chọn bot / agent");
   }
+  const customerOwnerId = deal.customer?.ownerId ?? null;
+  const ownerIsMember = customerOwnerId ? !!(await getSpaceMemberRole(args.spaceId, customerOwnerId)) : false;
+  return {
+    dealId: args.dealId,
+    spaceId: args.spaceId,
+    me: session.user.id,
+    ownerId: wonProjectOwnerId(chosen, customerOwnerId, ownerIsMember),
+    startDate: args.input?.startDate ?? vnDateOnly(),
+  };
+}
+
+const ymd = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
+
+/**
+ * Ghi trong CÙNG transaction với câu đổi stage (lỗi → deal không lưu Thắng): khoá dòng deal (FOR UPDATE) → deal đã có dự án thì thôi
+ * (2 người chuyển Thắng cùng lúc: người sau chờ khoá rồi thấy dự án của người trước — chỉ 1 dự án); tạo dự án trong space CRM của
+ * deal (createCustomerProject: mã PRJ kế tiếp, gắn khách của deal, chép dịch vụ / kênh / NMV / ngân sách / kỳ đo, tên = tên deal);
+ * lưu dự án vào deal (handoverProjectId — 1 deal tối đa 1 dự án, unique). Trả dự án vừa tạo (null = không tạo).
+ */
+export async function runWonDealProject(tx: Prisma.TransactionClient, plan: WonProjectPlan): Promise<{ id: string; name: string; projectCode: string | null } | null> {
+  const locked = await tx.$queryRaw<{ handoverProjectId: string | null }[]>`
+    SELECT "handoverProjectId" FROM "work_item" WHERE "id" = ${plan.dealId} FOR UPDATE`;
+  if (!locked[0] || locked[0].handoverProjectId) return null;
+  const deal = await tx.workItem.findUnique({
+    where: { id: plan.dealId },
+    select: {
+      title: true, customerId: true, serviceCategoryId: true, channel: true, currency: true,
+      nmvTarget: true, approvedBudget: true, measureFrom: true, measureTo: true,
+    },
+  });
+  if (!deal) return null;
+  const project = await createCustomerProject(tx, {
+    spaceId: plan.spaceId,
+    name: deal.title.trim().slice(0, 160) || "Dự án",
+    createdById: plan.me,
+    ownerId: plan.ownerId,
+    startDate: plan.startDate,
+    customerId: deal.customerId,
+    serviceCategoryId: deal.serviceCategoryId,
+    channel: deal.channel,
+    dealValues: {
+      nmvTarget: deal.nmvTarget,
+      approvedBudget: deal.approvedBudget,
+      currency: deal.currency || "VND",
+      measureFrom: ymd(deal.measureFrom),
+      measureTo: ymd(deal.measureTo),
+    },
+  });
+  const claimed = await tx.workItem.updateMany({
+    where: { id: plan.dealId, handoverProjectId: null },
+    data: { handoverProjectId: project.id, handoverAt: new Date() },
+  });
+  if (claimed.count !== 1) throw new ActionError("Deal đã có dự án — tải lại trang");
+  await tx.taskActivity.create({
+    data: { workItemId: plan.dealId, userId: plan.me, field: "handoverProjectId", oldValue: null, newValue: `${project.projectCode ?? ""} ${project.name}`.trim().slice(0, 500) },
+  });
+  return { id: project.id, name: project.name, projectCode: project.projectCode };
 }
