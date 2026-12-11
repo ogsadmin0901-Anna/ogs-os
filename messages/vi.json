@@ -832,7 +832,8 @@
         "quaHan": "Quá hạn",
         "choDuyet": "Chờ duyệt",
         "duKienThuVsDa": "Dự kiến thu so với Đã đối soát",
-        "nguonChuaCo": "Nguồn: chưa có"
+        "nguonChuaCo": "Nguồn: chưa có",
+        "agentAiTask": "Agent AI: {overdue} quá hạn · {review} chờ duyệt"
       },
       "ceoExportButton": {
         "daXuatDong": "Đã xuất {count} dòng",
@@ -6679,6 +6680,21 @@
         "tieuDe": "Ca livestream của tôi",
         "taiLai": "Tải lại"
       }
+    },
+    "workKind": {
+      "nguoi": "Người",
+      "agentAi": "Agent AI",
+      "tatCa": "Tất cả",
+      "locTheoNguoiLam": "Lọc theo người làm",
+      "viecCuaAgentAi": "Việc của Agent AI",
+      "ai": "AI",
+      "viecCuaNguoiN": "Việc của người ({count})",
+      "viecCuaAgentAiN": "Việc của Agent AI ({count})",
+      "khongCoViecCuaNguoi": "Không có việc của người",
+      "khongCoViecCuaAgentAi": "Không có việc của Agent AI",
+      "agentAiStats": "Agent AI: {done}/{total} ({percent}%)",
+      "canhBaoSpacePhatTrien": "Space này chỉ dành cho việc xây OS. Tạo trong dự án của khách?",
+      "chonDuAnKhach": "Chọn dự án khách"
     }
   },
   "hooks": {

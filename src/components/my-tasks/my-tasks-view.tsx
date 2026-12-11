@@ -32,6 +32,10 @@ import { MyTasksTable } from "./my-tasks-table";
 import { RecentlyCompleted } from "./recently-completed";
 import { ScreenEmpty, ScreenError, ScreenLoading, ScreenNoResults } from "@/components/screen-state";
 import { useTranslations } from "next-intl";
+import { AssigneeKindSwitch, WorkKindEmpty } from "@/components/work-kind/assignee-kind-switch";
+import { AgentIdsProvider } from "@/components/work-kind/agent-ids-context";
+import { useWorkKind } from "@/components/work-kind/use-assignee-kind";
+import { countByWorkKind, filterByAssigneeKind, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
 import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
 import { PULL_REFRESH_EVENT } from "@/lib/app-shell/shell-ux-model";
 
@@ -87,9 +91,14 @@ interface MyTasksViewProps {
   /** Phạm vi tài khoản được xem (server tính — Nhân viên chỉ "mine"). */
   scopes: readonly MyWorkScope[];
   side: MyWorkSide;
+  /** OGS-118: bộ chuyển Người / Agent AI / Tất cả. */
+  workKind?: WorkKindContext | null;
 }
 
-export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
+/** Người làm của việc — phân loại Người / Agent AI (OGS-118). */
+const entryAssigneeId = (e: MyWorkEntry) => e.assignee?.id;
+
+export function MyTasksView({ initialData, scopes, side, workKind = null }: MyTasksViewProps) {
   const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
   const t = useTranslations("components.myTasks.myTasksView");
   const [data, setData] = useState<MyWorkData>(initialData);
@@ -158,9 +167,15 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
     changeFilters(DEFAULT_FILTERS);
   }, [changeFilters]);
 
-  const counts = useMemo(() => cardCounts(data.entries, data.today), [data.entries, data.today]);
-  const rows = useMemo(() => visibleEntries(data.entries, { card, filters }, data.today), [data.entries, card, filters, data.today]);
-  const upcoming = useMemo(() => upcomingDeadlines(data.entries, data.today), [data.entries, data.today]);
+  // OGS-118: bộ chuyển lọc trước mọi thẻ đếm / bộ lọc (Của tôi thường chỉ có việc của người; việc agent tới từ "Chờ tôi duyệt" /
+  // phạm vi Toàn công ty).
+  const wk = useWorkKind(workKind, "my-tasks", null, data.entries, entryAssigneeId);
+  const kindCounts = useMemo(() => countByWorkKind(data.entries, wk.kindOf), [data.entries, wk.kindOf]);
+  const entries = useMemo(() => filterByAssigneeKind(data.entries, wk.kind, wk.kindOf), [data.entries, wk.kind, wk.kindOf]);
+  const counts = useMemo(() => cardCounts(entries, data.today), [entries, data.today]);
+  const rows = useMemo(() => visibleEntries(entries, { card, filters }, data.today), [entries, card, filters, data.today]);
+  const upcoming = useMemo(() => upcomingDeadlines(entries, data.today), [entries, data.today]);
+  const kindSwitch = wk.enabled && wk.switchVisible ? <AssigneeKindSwitch value={wk.kind} onChange={wk.setKind} counts={kindCounts} /> : null;
 
   const closeDrawer = useCallback(() => setOpened(null), []);
   const isMobile = useMediaQuery(MOBILE_QUERY, false);
@@ -197,6 +212,7 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
   if (load.status === "loading") list = <ScreenLoading variant="list" rows={6} label={t("dangTaiDanhSachViec")} />;
   else if (load.status === "error") list = <ScreenError title={t("khongTaiDuocDanhSach")} message={load.message} onRetry={() => fetchScope(scope)} />;
   else if (data.entries.length === 0) list = <EmptyState onCreate={() => setCreating(true)} />;
+  else if (entries.length === 0) list = <WorkKindEmpty kind={wk.kind} className="rounded-xl border border-dashed border-slate-200 bg-white" />;
   else if (rows.length === 0) list = <ScreenNoResults hint={t("khongCoViecNaoKhop")} onClear={clearAll} />;
   else
     list = (
@@ -212,7 +228,7 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
   const docked = wide && opened !== null;
 
   return (
-    <>
+    <AgentIdsProvider ids={workKind?.agentIds}>
       <div className="md:hidden">
         {scope !== "mine" && (
           <p className="mb-3 flex flex-wrap items-center gap-x-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
@@ -222,8 +238,9 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
             </button>
           </p>
         )}
+        {kindSwitch && <div className="mb-3">{kindSwitch}</div>}
         <MyTasksMobile
-          entries={data.entries}
+          entries={entries}
           today={data.today}
           counts={counts}
           load={load.status}
@@ -246,8 +263,9 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
 
         <div className={docked ? "grid grid-cols-1 gap-5" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]"}>
           <div className="min-w-0 space-y-3">
+            {kindSwitch}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <MyTasksFilters entries={data.entries} filters={filters} onChange={changeFilters} />
+              <MyTasksFilters entries={entries} filters={filters} onChange={changeFilters} />
               {load.status === "ready" && data.entries.length > 0 && (
                 <p className="text-[12px] tabular-nums text-slate-500" aria-live="polite">
                   {t("viec", { length: rows.length })}
@@ -274,6 +292,6 @@ export function MyTasksView({ initialData, scopes, side }: MyTasksViewProps) {
       ) : (
         <MyTaskDrawer entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} focusStatus={focusStatus} />
       )}
-    </>
+    </AgentIdsProvider>
   );
 }

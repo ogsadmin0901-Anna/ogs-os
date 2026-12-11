@@ -14,6 +14,7 @@ import { listProjects, getProjectDetail } from "@/actions/projects";
 import { TimelineProjectGoals } from "@/components/projects/project-goals";
 import type { ProjectDetail, ProjectSummary } from "@/lib/projects/types";
 import { planReviewRefs } from "@/lib/projects/plan-review-refs";
+import { getDevSpaceCreateGuard, getWorkKindContext } from "@/lib/work-kind/work-kind-server";
 
 const SpaceTimeline = dynamic(() => import("@/components/spaces/space-timeline").then((m) => m.SpaceTimeline), {
   loading: () => <div className="h-96 animate-pulse rounded-xl bg-slate-100" />,
@@ -26,7 +27,8 @@ export default async function SpaceTimelinePage({ params, searchParams }: { para
   const [space, epics, stories, sprints, releases, products, members, workItemTypes, goalData] = await Promise.all([
     getSpace(spaceId),
     getEpics({ spaceId }),
-    getWorkItems({ spaceId }),
+    // OGS-118: nhân viên không nhận việc agent không liên quan (lọc ở server).
+    getWorkItems({ spaceId, staffAgentFilter: true }),
     getSprints(spaceId),
     getReleases(spaceId),
     getProducts(),
@@ -63,11 +65,15 @@ export default async function SpaceTimelinePage({ params, searchParams }: { para
 
   // Người giao được = thành viên space + ADMIN (server nhận ADMIN dù không là thành viên). ADMIN đang xem mà không là
   // thành viên → thêm chính họ, để chọn / mặc định "giao cho người tạo" hoạt động ở mọi space (kể cả space 0 thành viên).
+  const [workKind, createGuard] = space
+    ? await Promise.all([getWorkKindContext(session, space.key), getDevSpaceCreateGuard(space.key)])
+    : [null, null];
+
   let assignable = members;
   if (session.user.role === "ADMIN" && !members.some((m) => m.id === session.user.id)) {
     const me = await db.user.findUnique({ where: { id: session.user.id }, select: { id: true, name: true, role: true, avatarUrl: true } });
     if (me) assignable = [...members, { ...me, isAgent: false }];
   }
 
-  return <SpaceTimeline epics={tlEpics} workItems={tlItems} projectId={detail?.id ?? null} canEditProject={detail?.canEdit ?? false} projectSummaries={summaries.filter((p) => !detail || p.id === detail.id)} projectPicker={projects.length > 0 ? { projects, selectedId: detail?.id ?? null } : null} belowFilters={detail ? <TimelineProjectGoals detail={detail} /> : null} sprints={sprints} releases={releases} products={products} members={assignable} spaceKey={space?.key ?? ""} spaceId={spaceId} workItemTypes={workItemTypes} goals={goalData.goals} canViewGoals={goalData.canView} currentUserId={session.user.id} planReview={detail ? { projectId: detail.id, canReview: detail.plan.canReview, items: planReviewRefs(detail.groups) } : null} />;
+  return <SpaceTimeline epics={tlEpics} workItems={tlItems} projectId={detail?.id ?? null} canEditProject={detail?.canEdit ?? false} workKind={workKind} createGuard={createGuard} projectSummaries={summaries.filter((p) => !detail || p.id === detail.id)} projectPicker={projects.length > 0 ? { projects, selectedId: detail?.id ?? null } : null} belowFilters={detail ? <TimelineProjectGoals detail={detail} /> : null} sprints={sprints} releases={releases} products={products} members={assignable} spaceKey={space?.key ?? ""} spaceId={spaceId} workItemTypes={workItemTypes} goals={goalData.goals} canViewGoals={goalData.canView} currentUserId={session.user.id} planReview={detail ? { projectId: detail.id, canReview: detail.plan.canReview, items: planReviewRefs(detail.groups) } : null} />;
 }

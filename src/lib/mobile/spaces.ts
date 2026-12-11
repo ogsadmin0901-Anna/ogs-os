@@ -36,6 +36,7 @@ export async function spaceBacklog(session: AuthSession, spaceId: string): Promi
   const space = await getSpace(spaceId);
   if (!space) throw new MobileApiError(403, MOBILE_ERROR.SPACE_FORBIDDEN, "forbidden");
   if (!isBacklogSpaceType(space.type)) throw new MobileApiError(400, MOBILE_ERROR.NO_BACKLOG);
-  const [sprints, items] = await Promise.all([getSprints(spaceId), getWorkItems({ spaceId, excludeEpics: true })]);
+  // OGS-118: như Backlog web — nhân viên không nhận việc agent không liên quan (app chưa có bộ chuyển).
+  const [sprints, items] = await Promise.all([getSprints(spaceId), getWorkItems({ spaceId, excludeEpics: true, staffAgentFilter: true })]);
   return toMobileBacklog({ id: space.id, key: space.key, name: space.name }, sprints, items);
 }

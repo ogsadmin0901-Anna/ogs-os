@@ -19,6 +19,7 @@ import { sendWorkItemBackToDiscovery } from "@/components/spaces/intake/work-ite
 import { isProposableTypeName } from "@/lib/intake";
 import { agentsLast, isFirstAgent } from "@/lib/people-options";
 import { AssigneeWithManager, useAssigneePairTitle } from "@/components/spaces/assignee-with-manager";
+import { AiChip } from "@/components/work-kind/assignee-kind-switch";
 import { STATUS_OPTIONS, SUBTASK_STATUS_OPTIONS, statusBadge, statusDot, } from "@/lib/work-item-status";
 import { legacyCode } from "@/lib/work-item-task-code";
 import { TaskCode } from "@/components/spaces/task-fields/task-code";
@@ -98,12 +99,14 @@ interface BacklogRowProps {
   onOpenSubtask: (sub: SubtaskData, parentStoryId: string, parentTitle: string, parentTaskNumber: number | null, parentOwners: ItemOwners) => void;
   expanded: boolean;
   onToggleExpand: (id: string) => void;
+  /** OGS-118: người làm là agent → chip "AI" cạnh người làm. */
+  isAgentWork?: boolean;
 }
 
 export const BacklogRow = memo(function BacklogRow({
   story, spaceKey, spaceId, epics, members, workItemTypes,
   selected, dragging, dropPosition, onSelect, onDragStart, onDragEnd, onDragOverRow, onDropRow, onOpenPanel,
-  onOpenSubtask, expanded, onToggleExpand,
+  onOpenSubtask, expanded, onToggleExpand, isAgentWork = false,
 }: BacklogRowProps) {
   const tlIntakeDecision = useTranslations("common.intake.decision");
   const tlWorkStatus = useTranslations("common.workStatus");
@@ -436,7 +439,7 @@ export const BacklogRow = memo(function BacklogRow({
 
         {/* Assignee — sửa được: bấm mở picker; chỉ xem: bấm avatar mở thẻ hồ sơ. Rộng cố định từ lg (chỗ tên ngắn người phụ trách)
             để các cột thẳng hàng giữa dòng có / không có người phụ trách. */}
-        <div className="relative shrink-0 lg:w-[96px]">
+        <div className="relative flex shrink-0 items-center gap-1 lg:w-[96px]">
           {!canEdit && story.assignee ? (
             <UserCardTrigger userId={story.assignee.id} name={story.assignee.name}>
               <AssigneeWithManager {...storyPair} size={24}>
@@ -458,6 +461,7 @@ export const BacklogRow = memo(function BacklogRow({
             )}
           </button>
           )}
+          {isAgentWork && <AiChip />}
           {editField === "assignee" && (
             <div className="absolute right-0 top-full z-30 mt-1 w-[160px] max-h-[200px] overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
               <button onClick={(e) => { e.stopPropagation(); handleEdit("assigneeId", ""); }}

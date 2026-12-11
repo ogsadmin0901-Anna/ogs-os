@@ -29,6 +29,11 @@ export interface TeamWeekView {
   days: Ymd[];
   today: Ymd;
   members: TeamWeekMember[];
+  /**
+   * OGS-118: dòng của tài khoản agent (bot AI) — chỉ hiện khi bộ chuyển ở "Agent AI" / "Tất cả"; số liệu mặc định chỉ tính `members`
+   * (người thật). Nhân viên không phải Admin: chỉ việc agent họ phụ trách / duyệt. Không có = [].
+   */
+  agents?: TeamWeekMember[];
   /** Dự án của từng việc + Goal tuần của dự án (EXC-1797, EXC-1840); null = không tải được → không gom theo dự án. */
   goals?: TeamWeekGoals | null;
 }
@@ -269,4 +274,25 @@ export function teamViewWithRiskFlag(view: TeamWeekView, change: RiskFlagChange)
     return { ...m, tasks: [...tasks] };
   });
   return touched ? { ...view, members } : view;
+}
+
+// ---------- Người / Agent AI (OGS-118) ----------
+
+/** Dòng theo bộ chuyển: Người = người thật (mặc định), Agent AI = tài khoản agent, Tất cả = cả hai. */
+export function teamMembersOfKind(view: Pick<TeamWeekView, "members" | "agents">, kind: "people" | "agent" | "all"): TeamWeekMember[] {
+  const agents = view.agents ?? [];
+  if (kind === "agent") return [...agents];
+  if (kind === "all") return [...view.members, ...agents];
+  return [...view.members];
+}
+
+/** Số liệu tuần của nhóm dòng: việc xong / tổng việc (đơn vị tính %). */
+export function weekDoneTotal(rows: readonly TeamRow[]): { done: number; total: number } {
+  let done = 0;
+  let total = 0;
+  for (const r of rows) {
+    done += r.stats.doneCount;
+    total += r.stats.units.length;
+  }
+  return { done, total };
 }

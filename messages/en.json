@@ -832,7 +832,8 @@
         "quaHan": "Overdue",
         "choDuyet": "In review",
         "duKienThuVsDa": "Expected receipts vs Reconciled",
-        "nguonChuaCo": "Source: not available"
+        "nguonChuaCo": "Source: not available",
+        "agentAiTask": "AI agents: {overdue} overdue · {review} in review"
       },
       "ceoExportButton": {
         "daXuatDong": "Exported {count} rows",
@@ -6679,6 +6680,21 @@
         "tieuDe": "My live shifts",
         "taiLai": "Reload"
       }
+    },
+    "workKind": {
+      "nguoi": "People",
+      "agentAi": "AI agents",
+      "tatCa": "All",
+      "locTheoNguoiLam": "Filter by assignee",
+      "viecCuaAgentAi": "AI agent work",
+      "ai": "AI",
+      "viecCuaNguoiN": "People's work ({count})",
+      "viecCuaAgentAiN": "AI agent work ({count})",
+      "khongCoViecCuaNguoi": "No work for people",
+      "khongCoViecCuaAgentAi": "No AI agent work",
+      "agentAiStats": "AI agents: {done}/{total} ({percent}%)",
+      "canhBaoSpacePhatTrien": "This space is only for building the OS. Create it in a customer project instead?",
+      "chonDuAnKhach": "Choose customer project"
     }
   },
   "hooks": {

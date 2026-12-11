@@ -13,6 +13,7 @@ import { parseBacklogFilters } from "@/lib/backlog-filter";
 import { ActionError } from "@/lib/action-error";
 import { listProjects } from "@/actions/projects";
 import { SpaceBacklog } from "@/components/spaces/space-backlog";
+import { getWorkKindContext } from "@/lib/work-kind/work-kind-server";
 
 export default async function SpaceDefaultPage({
   params,
@@ -32,8 +33,9 @@ export default async function SpaceDefaultPage({
 
   // Scrum và CRM dùng chung backlog trên WorkItem; CRM thêm pipeline stage (mục theo stage) + khách hàng (ô Customer của deal).
   const isCrm = space.type === "CRM";
-  const [allItems, sprints, members, epics, releases, workItemTypes, stages, customers] = await Promise.all([
-    getWorkItems({ spaceId, excludeEpics: true }),
+  // OGS-118: bộ chuyển Người / Agent AI (space Scrum) — nhân viên không nhận việc agent không liên quan (lọc ở server).
+  const [allItems, sprints, members, epics, releases, workItemTypes, stages, customers, workKind] = await Promise.all([
+    getWorkItems({ spaceId, excludeEpics: true, staffAgentFilter: !isCrm }),
     isCrm ? Promise.resolve([]) : getSprints(spaceId),
     // Ô người làm có nhóm "Agent" (bot AI) dưới người thật — trừ space CRM (deal: chỉ người thật).
     getSpaceMembers(spaceId).then((people) => (isCrm ? withoutSystemUsers(people) : withAgentsLast(people))),
@@ -42,6 +44,7 @@ export default async function SpaceDefaultPage({
     getWorkItemTypes(spaceId),
     isCrm ? getPipelineStages(spaceId).then((s) => sortDealStages(s)) : Promise.resolve([]),
     isCrm ? getCustomers(spaceId) : Promise.resolve([]),
+    isCrm ? Promise.resolve(null) : getWorkKindContext(session, space.key),
   ]);
 
   // Dự án của space (space không có tính năng dự án → ActionError → không hiện nút Dự án).
@@ -68,6 +71,7 @@ export default async function SpaceDefaultPage({
       spaceId={spaceId}
       spaceKey={space.key}
       currentUserId={currentUserId}
+      workKind={workKind}
       // Bộ lọc đọc từ URL (?q=&assignee=me,none&product=&type=&version=&epic=) — reload / chia sẻ link giữ lọc.
       initialFilters={parseBacklogFilters(sp, currentUserId)}
     />

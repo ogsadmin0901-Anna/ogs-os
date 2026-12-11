@@ -29,6 +29,7 @@ import { normalizeSearchQuery, isExactCodeMatch } from "@/lib/search/global-sear
 import { quickCreateKinds, type QuickCreateMenu } from "@/lib/quick-create/quick-create-menu-model";
 import { isCurrentSprint } from "@/lib/agent/sprint-scope";
 import { createWorkItem } from "@/actions/work-items";
+import { getDevSpaceCreateGuard, type DevSpaceCreateGuard } from "@/lib/work-kind/work-kind-server";
 import {
   quickCreateCode,
   quickCreateDescription,
@@ -48,6 +49,8 @@ export interface QuickCreateMember {
 export interface QuickCreateSpaceOptions {
   members: QuickCreateMember[];
   sprints: QuickCreateSprint[];
+  /** OGS-118: space phát triển → dữ liệu cảnh báo khi giao việc cho nhân viên (null / không có = không cảnh báo). */
+  devGuard?: DevSpaceCreateGuard | null;
 }
 
 export interface QuickCreateResult {
@@ -108,7 +111,7 @@ export async function listQuickCreateSpaces(): Promise<QuickCreateSpace[]> {
 export async function listQuickCreateSpaceOptions(spaceId: string): Promise<QuickCreateSpaceOptions> {
   const session = await requireAuth();
   const id = await assertSpaceAccess(session, spaceId, "create");
-  const [rows, sprints] = await Promise.all([
+  const [rows, sprints, space] = await Promise.all([
     db.spaceMember.findMany({
       where: { spaceId: id, user: { locked: false } },
       select: { user: { select: { id: true, name: true, avatarUrl: true } } },
@@ -120,10 +123,12 @@ export async function listQuickCreateSpaceOptions(spaceId: string): Promise<Quic
       take: SPRINT_LIMIT,
       select: { id: true, name: true, status: true, startDate: true, endDate: true },
     }),
+    db.space.findUnique({ where: { id }, select: { key: true } }),
   ]);
   return {
     members: await withAgentsLast(rows.map((r) => r.user)),
     sprints: quickCreateSprints(sprints.map((sp) => ({ ...sp, current: isCurrentSprint(sp) }))),
+    devGuard: await getDevSpaceCreateGuard(space?.key),
   };
 }
 

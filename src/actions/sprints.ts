@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
+import { getAgentAssigneeIds } from "@/lib/work-kind/work-kind-server";
+import { staffCanSeeWork } from "@/lib/work-kind/work-kind-model";
 import { cached, invalidateCache } from "@/lib/cache";
 import { nextSprintFor } from "@/lib/sprint-carryover";
 import { ActionError } from "@/lib/action-error";
@@ -21,6 +23,7 @@ import {
   assertWorkItemAccess,
   canAccessSpace,
   isId,
+  isSystemAdmin,
   securityLevelWhere,
 } from "@/lib/authz";
 import { IN_DELIVERY, INTAKE_CONFLICT } from "@/lib/intake";
@@ -84,7 +87,7 @@ async function memberSecurityLevelIds(userId: string): Promise<Set<string>> {
 export async function getSprints(spaceId: string) {
   const session = await requireAuth();
   if (!(await canAccessSpace(session, spaceId))) return [];
-  const sprints = await cached(`sprints:${spaceId}:v5`, 30, () =>
+  const sprints = await cached(`sprints:${spaceId}:v6`, 30, () =>
     db.sprint.findMany({
       where: { spaceId },
       include: {
@@ -97,6 +100,8 @@ export async function getSprints(spaceId: string) {
           where: visibleWorkWhere(),
           select: {
             id: true, title: true, status: true, priority: true, points: true, taskNumber: true, securityLevelId: true,
+            // OGS-118: lọc việc agent cho nhân viên sau khi đọc cache (Người phụ trách / người duyệt vẫn thấy).
+            assigneeId: true, managerId: true, reviewerId: true, planReviewedById: true,
             assignee: { select: { id: true, name: true, avatarUrl: true } },
             // Loại việc — trang Sprints mở danh sách việc ngay trên thẻ sprint (owner 2026-11-05).
             workItemType: { select: { id: true, name: true, icon: true, color: true } },
@@ -106,10 +111,16 @@ export async function getSprints(spaceId: string) {
       orderBy: { createdAt: "asc" },
     }),
   );
+  // OGS-118: nhân viên không phải Admin chỉ thấy việc agent mà họ phụ trách / duyệt — cache dùng chung nên lọc SAU khi đọc cache.
+  const viewer = { userId: session.user.id, isAdmin: isSystemAdmin(session) };
+  const agentIds = viewer.isAdmin ? new Set<string>() : await getAgentAssigneeIds();
+  const staffFiltered = agentIds.size
+    ? sprints.map((s) => ({ ...s, workItems: s.workItems.filter((w) => staffCanSeeWork(viewer, agentIds, w)) }))
+    : sprints;
   // Cache dùng chung → lọc security level theo người xem SAU khi đọc cache (item có level chỉ thành viên level thấy).
-  if (!sprints.some((s) => s.workItems.some((w) => w.securityLevelId))) return sprints;
+  if (!staffFiltered.some((s) => s.workItems.some((w) => w.securityLevelId))) return staffFiltered;
   const levels = await memberSecurityLevelIds(session.user.id);
-  return sprints.map((s) => ({
+  return staffFiltered.map((s) => ({
     ...s,
     workItems: s.workItems.filter((w) => !w.securityLevelId || levels.has(w.securityLevelId)),
   }));

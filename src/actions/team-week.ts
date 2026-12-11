@@ -12,6 +12,8 @@ import type { TeamWeekMember, TeamWeekTask, TeamWeekView } from "@/lib/team-week
 import { requireAuth } from "@/lib/require-auth";
 import { loadTeamWeekGoals } from "@/lib/team-week/weekly-goal";
 import { goalWorkItemIds } from "@/lib/team-week/weekly-goal-model";
+import { unitItemId } from "@/lib/team-week/model";
+import { getAgentAssigneeIds } from "@/lib/work-kind/work-kind-server";
 
 // Calendar → tab "Toàn đội" (src/lib/team-week/model.ts): công việc tuần của MỌI người mình xem được lịch (cùng space /
 // Admin: mọi người — như bộ chọn người của Lịch), mỗi người = tập việc của tab Công việc tuần (loadWeekTasks chế độ
@@ -67,6 +69,66 @@ const slim = (t: TeamWeekTask): TeamWeekTask => ({
   typeName: t.typeName,
 });
 
+/**
+ * OGS-118: việc agent nhân viên được thấy = việc họ là Người phụ trách / người duyệt (code / plan). Trả tập id việc (subtask → việc cha)
+ * trong `itemIds` mà người xem liên quan. Admin không gọi hàm này (thấy hết).
+ */
+async function relatedAgentItemIds(viewerId: string, itemIds: readonly string[]): Promise<Set<string>> {
+  if (itemIds.length === 0) return new Set();
+  const rows = await db.workItem.findMany({
+    where: { id: { in: [...new Set(itemIds)] }, OR: [{ managerId: viewerId }, { reviewerId: viewerId }, { planReviewedById: viewerId }] },
+    select: { id: true },
+  });
+  return new Set(rows.map((r) => r.id));
+}
+
+/**
+ * Dòng của tài khoản agent (OGS-118 — bộ chuyển "Agent AI" của Toàn đội). Admin: mọi agent có việc trong tuần. Nhân viên: chỉ việc
+ * agent mình phụ trách / duyệt; không liên quan việc agent nào → không tải (tránh truy vấn thừa).
+ */
+async function loadAgentMembers(
+  access: Awaited<ReturnType<typeof requireCalendarAccess>>,
+  weekStart: Ymd,
+  today: Ymd,
+  now: Date,
+  snapshots: Map<string, SnapshotRow>,
+): Promise<TeamWeekMember[]> {
+  const agentIds = [...(await getAgentAssigneeIds())];
+  if (agentIds.length === 0) return [];
+  if (!access.isAdmin) {
+    const related = await db.workItem.count({
+      where: {
+        assigneeId: { in: agentIds },
+        OR: [{ managerId: access.actorId }, { reviewerId: access.actorId }, { planReviewedById: access.actorId }],
+      },
+    });
+    if (related === 0) return [];
+  }
+  const agents = await db.user.findMany({
+    where: { AND: [viewablePeopleWhere(access), { id: { in: agentIds } }] },
+    select: { id: true, name: true, avatarUrl: true },
+    orderBy: { name: "asc" },
+    take: MAX_PEOPLE,
+  });
+  const members = await mapLimit(agents, CONCURRENCY, async (person): Promise<TeamWeekMember> => {
+    try {
+      const week = await loadWeekTasks(access, person.id, weekStart, today, now);
+      let tasks = week.tasks.map(slim);
+      if (!access.isAdmin) {
+        const related = await relatedAgentItemIds(access.actorId, tasks.map(unitItemId));
+        tasks = tasks.filter((t) => related.has(unitItemId(t)));
+      }
+      for (const row of week.snapshots) snapshots.set(row.itemKey, row);
+      return { person, tasks };
+    } catch (err) {
+      console.error(`[team-week] tải tuần của agent ${person.id} thất bại`, err);
+      return { person, tasks: null };
+    }
+  });
+  // Nhân viên: agent không còn việc liên quan nào trong tuần thì bỏ dòng.
+  return access.isAdmin ? members : members.filter((m) => m.tasks === null || m.tasks.length > 0);
+}
+
 export async function getTeamWeek(input: { weekStart: Ymd }): Promise<TeamWeekView> {
   const parsed = parseInput(schema, input);
   const access = await requireCalendarAccess();
@@ -93,13 +155,19 @@ export async function getTeamWeek(input: { weekStart: Ymd }): Promise<TeamWeekVi
     }
   });
 
+  // OGS-118: dòng của agent (chỉ hiện khi chọn "Agent AI" / "Tất cả"). Lỗi thì tab vẫn hiện người thật.
+  const agents = await loadAgentMembers(access, weekStart, today, now, snapshots).catch((err: unknown) => {
+    console.error("[team-week] tải việc của agent thất bại", err);
+    return [] as TeamWeekMember[];
+  });
+
   // Tuần đang chạy → chụp điểm hôm nay như khi mở Công việc tuần (burndown các ngày sau có số).
   if (weekStart === calendarWeekStart(today) && snapshots.size > 0) {
     await upsertSnapshots([...snapshots.values()], today).catch((err: unknown) => console.error("[team-week] chụp tiến độ thất bại", err));
   }
 
   // Goal tuần lỗi thì tab vẫn hiện (danh sách không gom nhóm), không chặn cả tab.
-  const itemIds = members.flatMap((m) => goalWorkItemIds(m.tasks ?? []));
+  const itemIds = [...members, ...agents].flatMap((m) => goalWorkItemIds(m.tasks ?? []));
   const goals = await requireAuth()
     .then((session) => loadTeamWeekGoals(session, weekStart, itemIds))
     .catch((err: unknown) => {
@@ -107,5 +175,5 @@ export async function getTeamWeek(input: { weekStart: Ymd }): Promise<TeamWeekVi
       return null;
     });
 
-  return { weekStart, days: weekDays(weekStart), today, members, goals };
+  return { weekStart, days: weekDays(weekStart), today, members, agents, goals };
 }

@@ -80,6 +80,10 @@ import { managerIdForCreate, NewItemManagerPicker } from "@/components/spaces/wo
 import { defaultManagerByHuman, usesManager } from "@/lib/work-item-manager-model";
 import { isClosedStatus } from "@/lib/work-item-status";
 import { useTranslations } from "next-intl";
+import { AiChip, AssigneeKindSwitch, WorkKindEmpty } from "@/components/work-kind/assignee-kind-switch";
+import { DevSpaceStaffWarning, type DevSpaceGuardData } from "@/components/work-kind/dev-space-staff-warning";
+import { useWorkKind } from "@/components/work-kind/use-assignee-kind";
+import { countByWorkKind, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
 const WorkItemDetailPanel = lazy(() => import("@/components/spaces/work-item-detail-panel").then((m) => ({ default: m.WorkItemDetailPanel })));
 const EpicDetailPanel = lazy(() => import("@/components/spaces/epic-detail-panel").then((m) => ({ default: m.EpicDetailPanel })));
 
@@ -170,7 +174,10 @@ function toggleInSet(set: Set<string>, id: string): Set<string> {
   return next;
 }
 
-export function SpaceTimeline({ epics, workItems, sprints, releases, products, members, spaceKey, spaceId, workItemTypes = [], goals = [], canViewGoals = true, currentUserId = null, projectId = null, projectPicker = null, projectSummaries = [], belowFilters = null, planReview = null, canEditProject = false }: {
+/** Người làm của việc — phân loại Người / Agent AI (OGS-118). */
+const timelineAssigneeId = (w: WorkItemData) => w.assignee?.id ?? w.assigneeId;
+
+export function SpaceTimeline({ epics, workItems, sprints, releases, products, members, spaceKey, spaceId, workItemTypes = [], goals = [], canViewGoals = true, currentUserId = null, projectId = null, projectPicker = null, projectSummaries = [], belowFilters = null, planReview = null, canEditProject = false, workKind = null, createGuard = null }: {
   epics: Epic[]; workItems: WorkItemData[]; sprints: Sprint[]; releases: Release[];
   products: Product[]; members: Member[]; spaceKey: string; spaceId?: string;
   workItemTypes?: { id: string; name: string; icon: string; color: string }[];
@@ -198,6 +205,10 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
   planReview?: { projectId: string; canReview: boolean; items: Record<string, PlanReviewRef> } | null;
   /** Timeline dự án: người xem sửa được dự án → menu ⋯ của epic có "Bỏ khỏi dự án" (owner 2026-11-27). Server vẫn kiểm. */
   canEditProject?: boolean;
+  /** OGS-118: bộ chuyển Người / Agent AI / Tất cả (lọc việc con, epic giữ nguyên làm khung). null = không có. */
+  workKind?: WorkKindContext | null;
+  /** OGS-118: space phát triển → cảnh báo khi việc con mới giao cho nhân viên. */
+  createGuard?: DevSpaceGuardData | null;
 }) {
   const tr = useTranslations("components.spaces.spaceTimeline");
   const monthTitle = useMonthTitle();
@@ -590,7 +601,10 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
     });
   }, [epics, search, epicFilter, productFilter, selectedGoal, focusOn, showCompleted, displayMonths, assigneeFilter, matchesPerson, workItems, keptAfterCreate]);
 
-  const baseItems = useMemo(() => workItems.filter((s) => {
+  // OGS-118: bộ chuyển — lọc việc con theo người làm (sau bộ lọc thường); số trên nút = số việc qua bộ lọc thường.
+  const wk = useWorkKind(workKind, "timeline", spaceId, workItems, timelineAssigneeId);
+  const { kind: assigneeKind, kindOf: kindOfItem } = wk;
+  const baseItemsAllKinds = useMemo(() => workItems.filter((s) => {
     if (!keptAfterCreate(s) && !matchesPerson(s)) return false;
     if (search && !s.title.toLowerCase().includes(search.toLowerCase())) return false;
     // Việc con của epic: mọi loại (Story / Task / Bug…) trừ Epic.
@@ -600,6 +614,11 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
     if (!matchesGoalSelection(s.parentId ? epicGoalById.get(s.parentId) : null, selectedGoal)) return false;
     return true;
   }), [workItems, search, matchesPerson, keptAfterCreate, productFilter, workTypeFilter, selectedGoal, epicGoalById, epicProductById]);
+  const kindCounts = useMemo(() => countByWorkKind(baseItemsAllKinds, kindOfItem), [baseItemsAllKinds, kindOfItem]);
+  const baseItems = useMemo(
+    () => (assigneeKind === "all" ? baseItemsAllKinds : baseItemsAllKinds.filter((s) => keptAfterCreate(s) || kindOfItem(s) === assigneeKind)),
+    [baseItemsAllKinds, assigneeKind, kindOfItem, keptAfterCreate],
+  );
   // "Chỉ việc trong tháng" lọc tiếp trên kết quả các bộ lọc trên (kèm tháng có kế hoạch cho bộ chọn tháng).
   const { epics: filteredEpics, items: filteredItems, busyMonths } = useMonthScope({ epics: baseEpics, items: baseItems, sprintById, plan: focusOn, nav, keepIds: createdIds });
   // Số bộ lọc trong trang đang bật (nút "Bộ lọc (n)" trên điện thoại). Dự án / goal là ngữ cảnh trên URL — không tính, "Xoá lọc" không đụng.
@@ -1183,6 +1202,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
             <>
               <RiskFlagBadge item={item} />
               <button onClick={() => openItemPanel(item.id)} className={`min-w-0 truncate text-[12px] font-medium hover:text-blue-600 flex-1 text-left ${focus && done ? "text-slate-500" : "text-slate-700"}`}>{item.title}</button>
+              {wk.enabled && kindOfItem(item) === "agent" && <AiChip />}
             </>
           )}
           {/* Sprint selector — xem theo goal, việc chưa lên lịch: nút hiện "Chưa lên lịch" (bấm để chọn sprint) */}
@@ -1393,6 +1413,8 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
                       members={members} className="w-[150px]" />
                   )}
                 </div>
+                {/* OGS-118: space phát triển + việc con giao cho nhân viên → cảnh báo (vẫn tạo được). */}
+                <DevSpaceStaffWarning guard={createGuard} assigneeId={newChildAssigneeId()} className="py-1.5 text-[11px]" />
               </div>
               <div />
             </div>
@@ -1522,6 +1544,14 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
           </div>
         )}
       </div>
+
+      {/* OGS-118: bộ chuyển Người | Agent AI | Tất cả — 1 hàng ngay trên danh sách, ngoài Bộ lọc. */}
+      {wk.enabled && wk.switchVisible && (
+        <AssigneeKindSwitch value={assigneeKind} onChange={wk.setKind} counts={kindCounts} />
+      )}
+      {wk.enabled && assigneeKind !== "all" && kindCounts.all > 0 && kindCounts[assigneeKind] === 0 && (
+        <WorkKindEmpty kind={assigneeKind} className="rounded-lg border border-dashed border-slate-200 bg-white" />
+      )}
 
       {belowFilters}
 

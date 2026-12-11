@@ -40,6 +40,9 @@ import { useFormat } from "@/components/i18n/use-format";
 import type { BoundFormat } from "@/lib/locale-format";
 import { QuickCreateExtraSection } from "@/components/quick-create/quick-create-extra-fields";
 import { EMPTY_QUICK_CREATE_EXTRA, quickCreateExtraBlocked, quickCreateExtraInput, type QuickCreateExtra } from "@/lib/quick-create-extra";
+import { AssigneeKindSwitch, WorkKindGroupHeader, workKindEmptyText } from "@/components/work-kind/assignee-kind-switch";
+import { useWorkKind } from "@/components/work-kind/use-assignee-kind";
+import { countByWorkKind, splitByWorkKind, WORK_KIND_GROUPS, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
 
 interface WorkItemType { id: string; name: string; icon: string; color: string }
 interface Story extends ItemOwners {
@@ -88,6 +91,9 @@ const PRIORITY_ICON: Record<string, { icon: string; color: string }> = {
   LOW: { icon: "↓", color: "text-blue-400" },
 };
 
+/** Người làm của việc — phân loại Người / Agent AI (OGS-118). Ngoài component để ổn định. */
+const storyAssigneeId = (s: { assignee: { id: string } | null }) => s.assignee?.id;
+
 function formatEstimate(hours: number | null): string {
   if (!hours) return "0m";
   if (hours < 1) return `${Math.round(hours * 60)}m`;
@@ -100,7 +106,7 @@ function formatSprintDate(d: Date | string | null, fmt: BoundFormat): string {
   return fmt.dayMonth(d);
 }
 
-export function SpaceBacklog({ workItems, sprints, members, epics, releases, workItemTypes = [], stages = [], customers = [], spaceId, spaceKey, currentUserId = null, initialFilters, projects = [] }: {
+export function SpaceBacklog({ workItems, sprints, members, epics, releases, workItemTypes = [], stages = [], customers = [], spaceId, spaceKey, currentUserId = null, initialFilters, projects = [], workKind = null }: {
   workItems: Story[]; sprints: Sprint[]; members: Member[]; epics: Epic[]; releases: Release[];
   workItemTypes?: WorkItemType[];
   /** Space CRM: pipeline stage (backlog chia mục theo stage) + khách hàng (ô Customer của deal). Rỗng = space Scrum. */
@@ -112,9 +118,12 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   initialFilters?: BacklogFilters;
   /** Dự án của space (kèm epicIds) để nhóm việc theo dự án; rỗng = không hiện nút Dự án. */
   projects?: { id: string; name: string; epicIds: string[] }[];
+  /** OGS-118: bộ chuyển Người / Agent AI / Tất cả (null = không có — space CRM). */
+  workKind?: WorkKindContext | null;
 }) {
   const tlWorkStatus = useTranslations("common.workStatus");
   const tr = useTranslations("components.spaces.spaceBacklog");
+  const tWorkKind = useTranslations("components.workKind");
   const fmt = useFormat();
   const router = useRouter();
   // Nút ghi theo vai trò của space (server vẫn kiểm lại): Người xem không thấy Create / sprint actions.
@@ -241,7 +250,10 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   // Filters (state + đồng bộ URL) — logic khớp ở lib/backlog-filter (AND giữa các bộ lọc).
   const filterState = useBacklogFilters(initialFilters, currentUserId);
   const { filters } = filterState;
-  const isFiltering = countActiveFilters(filters) > 0;
+  // OGS-118: bộ chuyển Người / Agent AI / Tất cả — lọc SAU bộ lọc thường; số trên nút = số việc qua bộ lọc thường.
+  const wk = useWorkKind(workKind, "backlog", spaceId, workItems, storyAssigneeId);
+  const { kind: assigneeKind, kindOf: kindOfStory } = wk;
+  const isFiltering = countActiveFilters(filters) > 0 || (workKind !== null && wk.switchVisible && wk.kind !== "all");
 
   // Sản phẩm (theo epic) + người phụ trách + loại công việc xuất hiện trong backlog (dựng bộ lọc).
   const productOptions = useMemo(() => collectProducts(workItems), [workItems]);
@@ -295,9 +307,14 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     setExpandedRows((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   }, []);
 
-  const filterStories = useCallback((list: Story[]): Story[] =>
+  const filterStoriesBase = useCallback((list: Story[]): Story[] =>
     list.filter((s) => s.workItemType?.name.toLowerCase() !== "epic" && matchesBacklogFilters(s, filters, spaceKey)),
   [filters, spaceKey]);
+  const filterStories = useCallback((list: Story[]): Story[] => {
+    const base = filterStoriesBase(list);
+    return assigneeKind === "all" ? base : base.filter((s) => kindOfStory(s) === assigneeKind);
+  }, [filterStoriesBase, assigneeKind, kindOfStory]);
+  const kindCounts = useMemo(() => countByWorkKind(filterStoriesBase(sectionPool), kindOfStory), [filterStoriesBase, sectionPool, kindOfStory]);
   // Việc đang hiện (qua bộ lọc, trong các section đang vẽ — kể cả section đang thu gọn).
   const visibleStories = useMemo(() => filterStories(sectionPool), [filterStories, sectionPool]);
   const estimateTotals = useMemo(() => {
@@ -469,6 +486,23 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     return groups;
   }
 
+  // Dòng việc của 1 mục (theo dự án / Epic / danh sách phẳng như lựa chọn ở thanh lọc).
+  function renderSectionRows(list: Story[]) {
+    if (groupByProject && projects.length > 0) {
+      return groupByProjectFn(list).map((g) => (
+        <div key={g.id}>
+          <div className="flex items-center gap-2 bg-sky-50/70 px-4 py-1.5 border-b border-slate-100">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth="2" strokeLinecap="round"><path d="M3 7h18v13H3zM8 7V4h8v3" /></svg>
+            <span className="text-[11px] font-semibold text-sky-700">{g.title}</span>
+            <span className="text-[10px] text-slate-400">({g.workItems.length})</span>
+          </div>
+          {groupByEpic ? renderEpicGroups(g.workItems) : g.workItems.map(renderRow)}
+        </div>
+      ));
+    }
+    return groupByEpic ? renderEpicGroups(list) : list.map(renderRow);
+  }
+
   function renderEpicGroups(list: Story[]) {
     return groupByEpicFn(list).map((g) => (
       <div key={g.title}>
@@ -492,7 +526,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
         onSelect={toggleSelect} onDragStart={onDragStart} onDragEnd={onDragEnd}
         onDragOverRow={onDragOverRow} onDropRow={onDropRow}
         onOpenPanel={openItemPanel} onOpenSubtask={openSubtaskPanel}
-        expanded={expandedRows.has(story.id)} onToggleExpand={toggleExpand} />
+        expanded={expandedRows.has(story.id)} onToggleExpand={toggleExpand}
+        isAgentWork={wk.enabled && kindOfStory(story) === "agent"} />
     );
   }
 
@@ -634,27 +669,27 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
 
         {!collapsed && (
           <div>
-            {groupByProject && projects.length > 0 ? (
-              groupByProjectFn(sectionStories).map((g) => (
-                <div key={g.id}>
-                  <div className="flex items-center gap-2 bg-sky-50/70 px-4 py-1.5 border-b border-slate-100">
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth="2" strokeLinecap="round"><path d="M3 7h18v13H3zM8 7V4h8v3" /></svg>
-                    <span className="text-[11px] font-semibold text-sky-700">{g.title}</span>
-                    <span className="text-[10px] text-slate-400">({g.workItems.length})</span>
-                  </div>
-                  {groupByEpic ? renderEpicGroups(g.workItems) : g.workItems.map(renderRow)}
-                </div>
-              ))
-            ) : groupByEpic ? (
-              renderEpicGroups(sectionStories)
-            ) : (
-              sectionStories.map(renderRow)
-            )}
+            {/* OGS-118: chế độ "Tất cả" → 2 nhóm "Việc của người (n)" / "Việc của Agent AI (n)", thu gọn được (nhớ trong trình duyệt). */}
+            {wk.enabled && wk.switchVisible && assigneeKind === "all"
+              ? (() => {
+                  const groups = splitByWorkKind(sectionStories, kindOfStory);
+                  return WORK_KIND_GROUPS.filter((k) => groups[k].length > 0).map((k) => (
+                    <div key={k} data-backlog-kind-group={k}>
+                      <div className={`border-b border-slate-100 px-3 py-1.5 sm:px-4 ${k === "agent" ? "bg-violet-50/60" : "bg-slate-50/80"}`}>
+                        <WorkKindGroupHeader kind={k} count={groups[k].length} collapsed={wk.collapsed.has(k)} onToggle={() => wk.toggleCollapsed(k)} />
+                      </div>
+                      {!wk.collapsed.has(k) && renderSectionRows(groups[k])}
+                    </div>
+                  ));
+                })()
+              : renderSectionRows(sectionStories)}
 
             {sectionStories.length === 0 && (
               <div className={`flex h-14 items-center justify-center gap-2 text-[11px] ${isOver ? "text-blue-500 bg-blue-50/50" : "text-slate-400"}`}>
                 {isOver ? (
                   <><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>{tr("dropHere")}</>
+                ) : wk.enabled && assigneeKind !== "all" && filterStoriesBase(allSectionStories).length > 0 ? (
+                  <>{workKindEmptyText(tWorkKind, assigneeKind)}</>
                 ) : totalAll > 0 ? (
                   <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>{tr("noMatchingItems")}</>
                 ) : (
@@ -706,6 +741,11 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
         scrum={stages.length === 0} groupByEpic={groupByEpic} onToggleGroupByEpic={() => setGroupByEpic((g) => !g)}
         hasProjects={projects.length > 0} groupByProject={groupByProject} onToggleGroupByProject={() => setGroupByProject((g) => !g)}
         workStages={stageOptions} estimate={estimateTotals} />
+
+      {/* OGS-118: bộ chuyển Người | Agent AI | Tất cả — 1 hàng ngay trên danh sách, ngoài Bộ lọc. */}
+      {wk.enabled && wk.switchVisible && (
+        <AssigneeKindSwitch value={assigneeKind} onChange={wk.setKind} counts={kindCounts} />
+      )}
 
       {/* Bulk action bar */}
       {selectedIds.size > 0 && (canEditItems || canDeleteItems) && (

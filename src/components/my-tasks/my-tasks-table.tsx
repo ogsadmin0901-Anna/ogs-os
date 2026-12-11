@@ -11,6 +11,8 @@ import { deadlineBucket } from "./my-work-groups";
 import { PRIORITY_LABEL, STATUS_LABEL, deadlineHint, deadlineText } from "./my-work-format";
 import { entryKey } from "./my-work-cards-model";
 import { useTranslations } from "next-intl";
+import { AiChip } from "@/components/work-kind/assignee-kind-switch";
+import { useIsAgentAssignee } from "@/components/work-kind/agent-ids-context";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { DataTable, type DataColumn } from "@/components/os/data-table";
 import { PRIORITY_ORDER } from "./my-work-format";
@@ -51,6 +53,7 @@ function DeadlineCell({ entry, today }: { entry: MyWorkEntry; today: Ymd }) {
 
 function NameCell({ entry, showAssignee, onOpen }: { entry: MyWorkEntry; showAssignee: boolean; onOpen: (entry: MyWorkEntry) => void }) {
   const t = useTranslations("components.myTasks.myTasksTable");
+  const isAgent = useIsAgentAssignee(entry.assignee?.id);
   const context: string[] = [];
   if (entry.kind === "subtask") context.push(t("subtaskThuoc", { title: entry.parent.title }));
   if (showAssignee) context.push(entry.assignee ? t("giaoCho", { name: entry.assignee.name }) : t("chuaGiao"));
@@ -70,6 +73,7 @@ function NameCell({ entry, showAssignee, onOpen }: { entry: MyWorkEntry; showAss
             {entry.title}
           </span>
         </button>
+        {isAgent && <AiChip className="ml-1 align-middle" />}
         {(context.length > 0 || entry.waitingForMe) && (
           <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-slate-500">
             {entry.waitingForMe && (

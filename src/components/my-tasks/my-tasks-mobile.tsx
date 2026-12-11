@@ -8,6 +8,8 @@ import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/screen-sta
 import { DEFAULT_FILTERS, MY_WORK_CARDS, entryKey, visibleEntries, type MyWorkCard, type MyWorkCardCounts } from "./my-work-cards-model";
 import { STATUS_CHIP, STATUS_LABEL, deadlineHint, deadlineText } from "./my-work-format";
 import { useTranslations } from "next-intl";
+import { AiChip } from "@/components/work-kind/assignee-kind-switch";
+import { useIsAgentAssignee } from "@/components/work-kind/agent-ids-context";
 import type { Translate } from "@/i18n/translate";
 import { useAppLocale } from "@/components/i18n/use-format";
 
@@ -30,12 +32,14 @@ function TaskCard({ entry, today, onOpen }: { entry: MyWorkEntry; today: Ymd; on
   const tFormat = useTranslations("components.myTasks.myWorkFormat");
   const locale = useAppLocale();
   const overdue = entry.deadline !== null && entry.deadline < today && entry.status !== "DONE";
+  const isAgent = useIsAgentAssignee(entry.assignee?.id);
   return (
     <li className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm" data-mobile-task-card>
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 break-words text-[15px] font-semibold leading-snug text-slate-900">
           {entry.key && <span className="mr-1.5 font-mono text-[12px] font-semibold text-slate-500">{entry.key}</span>}
           {entry.title}
+          {isAgent && <AiChip className="ml-1.5 align-middle" />}
         </p>
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold ${STATUS_CHIP[entry.status]}`}>{STATUS_LABEL(tFormat)[entry.status]}</span>
       </div>

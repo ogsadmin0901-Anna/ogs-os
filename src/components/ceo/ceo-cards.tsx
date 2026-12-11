@@ -54,6 +54,7 @@ export function CeoCards({ overview, q }: { overview: CeoOverview; q: Filters })
   const tlCeoKindSource = useTranslations("common.ceoKindSource");
   const tlCeo = useTranslations("common.ceo");
   const t = useTranslations("components.ceo.ceoCards");
+  const fmt = useFormat();
   const period = t("ky", { value: periodLabel(q) });
   const updated = t("capNhatLuc", { updatedAt: overview.updatedAt });
   const { cards } = overview;
@@ -97,6 +98,12 @@ export function CeoCards({ overview, q }: { overview: CeoOverview; q: Filters })
           <Value kind="overdue" summary={cards.overdue} q={q} label={t("quaHan")} />
           <Value kind="review" summary={cards.review} q={q} label={t("choDuyet")} />
         </div>
+        {/* OGS-118: số trên thẻ chỉ tính việc của Người; Admin có thêm dòng phụ việc của Agent AI. */}
+        {overview.agentTasks && (
+          <p className="mt-2 text-[11px] text-violet-700" data-agent-stats>
+            {t("agentAiTask", { overdue: fmt.number(overview.agentTasks.overdue), review: overview.agentTasks.review === null ? "–" : fmt.number(overview.agentTasks.review) })}
+          </p>
+        )}
       </Shell>
       <Shell
         title={t("duKienThuVsDa")}

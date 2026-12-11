@@ -16,6 +16,7 @@ import { loadWaiting } from "@/lib/waiting/waiting-load";
 import { WaitingSections } from "@/components/waiting/waiting-sections";
 import { WorkWeekBoard } from "@/components/calendar/work-week/work-week-board";
 import { MyTasksView } from "@/components/my-tasks/my-tasks-view";
+import { getWorkKindContext } from "@/lib/work-kind/work-kind-server";
 import { ScreenErrorRefresh } from "@/components/screen-state";
 import { getProductWeek } from "@/actions/product-week";
 import { ProductWeekBoard } from "@/components/calendar/product-week/product-week-board";
@@ -131,11 +132,14 @@ async function WorkWeekTab({ date, requested, today }: { date: string; requested
 async function TeamWeekTab({ date, today, group }: { date: string; today: string; group: CalendarPageParams["group"] }) {
   const t = await getTranslations("app.dashboard.calendar.page");
   const weekStart = calendarWeekStart(date);
-  const loaded = await getTeamWeek({ weekStart })
-    .then((view) => ({ view, error: null }))
-    .catch((err: unknown) => ({ view: null, error: actionErrorMessage(err, t("khongTaiDuocCongViec")) }));
+  const [loaded, workKind] = await Promise.all([
+    getTeamWeek({ weekStart })
+      .then((view) => ({ view, error: null }))
+      .catch((err: unknown) => ({ view: null, error: actionErrorMessage(err, t("khongTaiDuocCongViec")) })),
+    requireAuth().then((session) => getWorkKindContext(session)),
+  ]);
   return (
-    <TeamWeekBoard initialView={loaded.view} initialError={loaded.error} initialWeekStart={weekStart} initialGroup={parseTeamGroup(group)} today={today} />
+    <TeamWeekBoard initialView={loaded.view} initialError={loaded.error} initialWeekStart={weekStart} initialGroup={parseTeamGroup(group)} today={today} workKind={workKind} />
   );
 }
 
@@ -158,8 +162,9 @@ async function MyTasksTab({ today }: { today: string }) {
     }),
     loadMyWorkSide(session, today),
   ]);
+  const workKind = await getWorkKindContext(session);
   if (!data) return <ScreenErrorRefresh title={t("khongTaiDuocViecCua")} message={t("daCoLoiKhiTai2")} />;
-  return <MyTasksView initialData={data} scopes={scopes} side={side} />;
+  return <MyTasksView initialData={data} scopes={scopes} side={side} workKind={workKind} />;
 }
 
 /** Tab "Theo sản phẩm" — tải tuần đầu tiên trên server; lỗi → board tự hiện lỗi + thử lại. */

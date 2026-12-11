@@ -12,6 +12,8 @@ import {
   countByStatus,
   filterTeamRows,
   teamAverage,
+  teamMembersOfKind,
+  weekDoneTotal,
   type TeamFilter,
   type TeamGroupMode,
   teamViewWithRiskFlag,
@@ -27,6 +29,10 @@ import { WeeklyGoalDialog } from "@/components/calendar/weekly-goal/weekly-goal-
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { AgentStatsLine, AssigneeKindSwitch, WorkKindEmpty } from "@/components/work-kind/assignee-kind-switch";
+import { AgentIdsProvider } from "@/components/work-kind/agent-ids-context";
+import { useAssigneeKind } from "@/components/work-kind/use-assignee-kind";
+import { defaultAssigneeKind, showAssigneeKindSwitch, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
 
 // Calendar → tab "Toàn đội" (?view=team&date=<T2>): công việc tuần của mọi người mình xem được — mỗi người 1 dòng với % tuần
 // so với nhịp, On track / Rủi ro / Off track (src/lib/team-week/model.ts). Chỉ xem; bấm tên việc → side panel chi tiết.
@@ -61,11 +67,13 @@ interface TeamWeekBoardProps {
   initialWeekStart: Ymd;
   initialGroup: TeamGroupMode;
   today: Ymd;
+  /** OGS-118: bộ chuyển Người / Agent AI / Tất cả (mặc định Người — chỉ người thật, số liệu chỉ tính Người). */
+  workKind?: WorkKindContext | null;
 }
 
 type Loaded = { view: TeamWeekView | null; error: string | null };
 
-export function TeamWeekBoard({ initialView, initialError, initialWeekStart, initialGroup, today }: TeamWeekBoardProps) {
+export function TeamWeekBoard({ initialView, initialError, initialWeekStart, initialGroup, today, workKind = null }: TeamWeekBoardProps) {
   const tlLibText = useTranslations("common.libText");
   const locale = useAppLocale();
   const tWorkWeekFormat = useTranslations("components.calendar.workWeek.workWeekFormat");
@@ -117,8 +125,23 @@ export function TeamWeekBoard({ initialView, initialError, initialWeekStart, ini
   }, [weekStart, currentWeek, group]);
 
   const view = loaded.view;
-  const rows = useMemo(() => (view ? buildTeamRows(view) : []), [view]);
-  const projectRows = useMemo(() => (view?.goals ? buildProjectRows(view) : []), [view]);
+  // OGS-118: bộ chuyển — Người (mặc định) chỉ người thật; Agent AI = tài khoản agent; Tất cả = cả hai. Số liệu theo dòng đang hiện.
+  const agentRows = useMemo(() => (view ? buildTeamRows({ ...view, members: teamMembersOfKind(view, "agent") }) : []), [view]);
+  const isAdmin = !!workKind?.isAdmin;
+  const kindSwitchVisible = !!workKind && showAssigneeKindSwitch({ isAdmin, agentCount: agentRows.length });
+  const kindState = useAssigneeKind({
+    userId: workKind?.userId ?? "",
+    page: "team-week",
+    fallback: defaultAssigneeKind({ isAdmin, isDevSpace: false }),
+    switchVisible: kindSwitchVisible,
+  });
+  const kind = kindState.kind;
+  const kindView = useMemo(() => (view ? { ...view, members: teamMembersOfKind(view, kind) } : null), [view, kind]);
+  const rows = useMemo(() => (kindView ? buildTeamRows(kindView) : []), [kindView]);
+  const projectRows = useMemo(() => (kindView?.goals ? buildProjectRows(kindView) : []), [kindView]);
+  const peopleActive = useMemo(() => (view ? buildTeamRows(view).filter((r) => r.stats.status !== "idle").length : 0), [view]);
+  const agentActive = agentRows.filter((r) => r.stats.status !== "idle").length;
+  const agentTotals = weekDoneTotal(agentRows);
   const byProject = group === "project";
   const counts = useMemo(() => countByStatus(byProject ? projectRows : rows), [byProject, projectRows, rows]);
   const avg = teamAverage(rows);
@@ -173,6 +196,7 @@ export function TeamWeekBoard({ initialView, initialError, initialWeekStart, ini
     );
 
   return (
+    <AgentIdsProvider ids={workKind?.agentIds}>
     <div className="min-w-0 space-y-3" data-team-week>
       <header className="flex flex-wrap items-center gap-x-2 gap-y-2 rounded-lg border border-slate-200 bg-white p-2.5 sm:p-3">
         <div className="flex items-center">
@@ -231,6 +255,16 @@ export function TeamWeekBoard({ initialView, initialError, initialWeekStart, ini
           })}
         </div>
       </header>
+
+      {/* OGS-118: bộ chuyển Người | Agent AI | Tất cả — 1 hàng ngay trên danh sách. Admin có thêm dòng số liệu Agent AI. */}
+      {kindSwitchVisible && (
+        <AssigneeKindSwitch
+          value={kind}
+          onChange={kindState.setKind}
+          counts={{ people: peopleActive, agent: agentActive, all: peopleActive + agentActive }}
+          trailing={isAdmin && agentTotals.total > 0 ? <AgentStatsLine done={agentTotals.done} total={agentTotals.total} /> : null}
+        />
+      )}
 
       {loaded.error && (
         <p role="alert" className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[13px] text-rose-700">
@@ -297,7 +331,7 @@ export function TeamWeekBoard({ initialView, initialError, initialWeekStart, ini
             ))
           ) : (
             <>
-              {shown.length === 0 ? emptyNote : renderRows(shown)}
+              {shown.length === 0 ? (kind !== "people" && active.length === 0 ? <WorkKindEmpty kind={kind} /> : emptyNote) : renderRows(shown)}
               {filter === "all" && idleToggle(idle)}
             </>
           )}
@@ -306,5 +340,6 @@ export function TeamWeekBoard({ initialView, initialError, initialWeekStart, ini
       {panel.element}
       {goalPerson && view && <WeeklyGoalDialog person={goalPerson} project={goalPerson.project} weekStart={view.weekStart} onClose={() => setGoalPerson(null)} />}
     </div>
+    </AgentIdsProvider>
   );
 }

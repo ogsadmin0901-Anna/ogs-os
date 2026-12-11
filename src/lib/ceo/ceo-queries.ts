@@ -9,6 +9,8 @@ import { loadDepartmentParents } from "@/lib/hr/queries";
 import { withDescendants } from "@/lib/hr/hr-model";
 import { GOAL_STATUS_META } from "@/lib/goal-status";
 import { addDays, type Ymd } from "@/lib/calendar-time";
+import { getAgentAssigneeIds } from "@/lib/work-kind/work-kind-server";
+import { workKindWhere, type WorkKind } from "@/lib/work-kind/work-kind-model";
 import {
   CEO_CANDIDATE_CAP,
   CEO_NO_REVIEW_REASON,
@@ -160,8 +162,13 @@ async function projectIds(session: AuthzSession, f: CeoFilters, today: Ymd): Pro
   return selectCardIds({ kind: "projects", rows: facts }, f, today);
 }
 
-async function taskIds(session: AuthzSession, kind: "overdue" | "review", f: CeoFilters, today: Ymd): Promise<string[]> {
-  const and: Prisma.WorkItemWhereInput[] = [taskWhere(session), ...personWhere("assigneeId", f)];
+/**
+ * OGS-118: thẻ Task chỉ tính việc của NGƯỜI (người làm là người thật / chưa có người làm) — thẻ, danh sách, CSV cùng 1 hàm nên khớp nhau.
+ * Việc của Agent AI đếm riêng (`workKind` = "agent") cho dòng phụ của Admin.
+ */
+async function taskIds(session: AuthzSession, kind: "overdue" | "review", f: CeoFilters, today: Ymd, workKind: WorkKind = "people"): Promise<string[]> {
+  const agentIds = [...(await getAgentAssigneeIds())];
+  const and: Prisma.WorkItemWhereInput[] = [taskWhere(session), workKindWhere(workKind, agentIds), ...personWhere("assigneeId", f)];
   if (kind === "overdue") {
     const lastDay = addDays(today, -1) < f.to ? addDays(today, -1) : f.to;
     and.push({ status: { notIn: closedTaskStatuses(ALL_TASK_STATUSES) as WorkItemStatus[] } });
@@ -313,6 +320,8 @@ export interface CeoOverview {
   /** "hh:mm" giờ VN lúc tính. */
   updatedAt: string;
   cards: Record<CeoListKind, CardSummary>;
+  /** OGS-118: số Task của Agent AI (quá hạn / chờ duyệt) — chỉ Admin; người khác null. Thẻ chính chỉ tính việc của Người. */
+  agentTasks?: { overdue: number; review: number | null } | null;
 }
 
 const summary = (r: CardResult): CardSummary => (r.available ? { available: true, count: r.ids.length } : { available: false, reason: r.reason });
@@ -323,5 +332,15 @@ export async function loadOverview(session: AuthzSession, f: CeoFilters, today: 
   const [deals, projects, overdue, review] = await Promise.all(
     (["deals", "projects", "overdue", "review"] as const).map((k) => cardIds(session, k, f, today, anySpace)),
   );
-  return { updatedAt: clock, cards: { deals: summary(deals), projects: summary(projects), overdue: summary(overdue), review: summary(review) } };
+  const agentTasks = isSystemAdmin(session)
+    ? await Promise.all([
+        taskIds(session, "overdue", f, today, "agent"),
+        hasReviewStatus(ALL_TASK_STATUSES) ? taskIds(session, "review", f, today, "agent") : Promise.resolve(null),
+      ]).then(([o, r]) => ({ overdue: o.length, review: r ? r.length : null }))
+    : null;
+  return {
+    updatedAt: clock,
+    cards: { deals: summary(deals), projects: summary(projects), overdue: summary(overdue), review: summary(review) },
+    agentTasks,
+  };
 }

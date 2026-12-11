@@ -19,6 +19,9 @@ import { useTranslations } from "next-intl";
 import { legacyCode, matchesWorkItemQuery } from "@/lib/work-item-task-code";
 import { TaskCode } from "@/components/spaces/task-fields/task-code";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
+import { AiChip, AssigneeKindSwitch, WorkKindEmpty, WorkKindGroupHeader } from "@/components/work-kind/assignee-kind-switch";
+import { useWorkKind } from "@/components/work-kind/use-assignee-kind";
+import { countByWorkKind, splitByWorkKind, WORK_KIND_GROUPS, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
 
 interface Story {
   id: string;
@@ -56,6 +59,9 @@ const COLUMNS = WORK_ITEM_STATUSES.map((status) => ({
 const BOARD_GRID = "grid grid-cols-1 gap-3 md:grid-flow-col md:auto-cols-[minmax(200px,1fr)] md:overflow-x-auto md:pb-1";
 
 /** Màu cột pha trong suốt — accent có thể là hex hoặc var(--brand-*) (cột theo màu chủ đạo, OGS-9) nên không ghép mã alpha hex được. */
+/** Người làm của thẻ — phân loại Người / Agent AI (OGS-118). */
+const storyAssigneeId = (s: Story) => s.assignee?.id;
+
 function tint(color: string, percent: number): string {
   return `color-mix(in srgb, ${color} ${percent}%, transparent)`;
 }
@@ -73,8 +79,10 @@ function StatusIcon({ type, size = 12 }: { type: string; size?: number }) {
   }
 }
 
-export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceKey }: {
+export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceKey, workKind = null }: {
   workItems: Story[]; members: Member[]; spaceId: string; spaceKey: string;
+  /** OGS-118: bộ chuyển Người / Agent AI / Tất cả. */
+  workKind?: WorkKindContext | null;
 }) {
   const tr = useTranslations("components.spaces.spaceBoard");
   const tlWorkStatus = useTranslations("common.workStatus");
@@ -116,24 +124,30 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
 
   if (initialStories !== stories && !draggingId && !updating) setStories(initialStories);
 
+  // OGS-118: bộ chuyển (lọc sau bộ lọc thường; "Tất cả" → mỗi cột chia 2 phần Người / Agent AI, thu gọn được).
+  const wk = useWorkKind(workKind, "board", spaceId, stories, storyAssigneeId);
+  const { kind: assigneeKind, kindOf } = wk;
+  const splitMode = wk.enabled && wk.switchVisible && assigneeKind === "all";
+
   // Filter stories once, and group by status — avoids re-filtering 3-6× per render
   // across columns/swimlanes. Keyed on the data + active filters.
-  const { filtered, byStatus } = useMemo(() => {
-    const list = stories.filter((s) => {
+  const { filtered, byStatus, kindCounts } = useMemo(() => {
+    const base = stories.filter((s) => {
       // Tìm theo tên, mã TASK-#### hoặc mã cũ (OGS-35).
       if (search && !matchesWorkItemQuery(s, legacyCode(spaceKey, s.taskNumber), search)) return false;
       if (filterAssignee !== "all" && s.assignee?.id !== filterAssignee) return false;
       if (filterPriority !== "all" && s.priority !== filterPriority) return false;
       return true;
     });
+    const list = assigneeKind === "all" ? base : base.filter((s) => kindOf(s) === assigneeKind);
     const map = new Map<string, Story[]>();
     for (const col of COLUMNS) map.set(col.status, []);
     for (const s of list) {
       const bucket = map.get(s.status);
       if (bucket) bucket.push(s);
     }
-    return { filtered: list, byStatus: map };
-  }, [stories, search, filterAssignee, filterPriority, spaceKey]);
+    return { filtered: list, byStatus: map, kindCounts: countByWorkKind(base, kindOf) };
+  }, [stories, search, filterAssignee, filterPriority, spaceKey, assigneeKind, kindOf]);
 
   // Drag logic (same rAF pattern)
   useEffect(() => {
@@ -216,6 +230,57 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
 
   function taskKey(s: Story) { return legacyCode(spaceKey, s.taskNumber); }
 
+  function renderCard(story: Story, col: (typeof COLUMNS)[number]) {
+    const isDraggedCard = draggingId === story.id;
+    const key = taskKey(story);
+    const doneSub = story.subtasks.filter((st) => st.status === "DONE").length;
+    const totalSub = story._count.subtasks;
+    return (
+      <div key={story.id} onPointerDown={(e) => handlePointerDown(e, story)} className="group relative touch-none"
+        style={{ opacity: isDraggedCard ? 0.25 : 1, transform: isDraggedCard ? "scale(0.95)" : "scale(1)", transition: "all 0.2s cubic-bezier(0.2,0,0,1)" }}>
+        <div className="relative cursor-grab overflow-hidden rounded-lg bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] hover:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.1)] hover:-translate-y-0.5 active:cursor-grabbing transition-[transform,box-shadow] duration-150"
+          style={{ boxShadow: isDraggedCard ? `0 0 0 2px ${tint(col.accent, 13)}` : undefined, borderLeft: `3px solid ${story.priority === "HIGH" ? "#ef4444" : story.priority === "MEDIUM" ? "#f59e0b" : "#94a3b8"}` }}>
+          <div className="absolute left-0 top-0 h-full w-[3px] rounded-l-lg" style={{ background: col.accent, opacity: 0.3 }} />
+          <div className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded opacity-0 transition-opacity group-hover:opacity-60">
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="#94a3b8"><circle cx="3" cy="2" r="1"/><circle cx="7" cy="2" r="1"/><circle cx="3" cy="5" r="1"/><circle cx="7" cy="5" r="1"/><circle cx="3" cy="8" r="1"/><circle cx="7" cy="8" r="1"/></svg>
+          </div>
+          <div className="px-3 py-2.5 pl-4" onClick={() => { if (!didDrag.current && !draggingId) router.push(`/spaces/${spaceId}/work-items/${story.id}`); }}>
+            {/* role=link chỉ bọc phần tiêu đề — avatar (nút mở hồ sơ) không được lồng trong link */}
+            <div role="link" tabIndex={0}>
+              <div className="mb-1.5 flex items-center gap-1.5">
+                <TaskCode taskCode={story.taskCode} legacy={key} className="text-[10px] font-semibold text-slate-400" />
+                <RiskFlagBadge item={story} />
+                <span className={`ml-auto inline-flex rounded-full border px-2 py-[2px] text-[10px] font-semibold ${PRIORITY_BADGE[story.priority] ?? "bg-slate-100 text-slate-500"}`}>{priorityLabel(story.priority)}</span>
+              </div>
+              <p className="mb-2 line-clamp-2 text-[12px] font-medium leading-[1.4] text-slate-800">{story.title}</p>
+            </div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {story.points > 0 && <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-slate-100 px-1 text-[10px] font-bold text-slate-500">{story.points}</span>}
+                {totalSub > 0 && <span className="text-[10px] text-slate-400">{doneSub}/{totalSub}</span>}
+              </div>
+              {story.assignee && (
+                <span className="flex items-center gap-1">
+                  {/* OGS-118: chip "AI" cạnh người làm của việc agent. */}
+                  {wk.enabled && kindOf(story) === "agent" && <AiChip />}
+                  <UserCardTrigger userId={story.assignee.id} name={story.assignee.name}>
+                    {/* Thẻ hẹp → chỉ cặp avatar, không hiện tên ngắn người phụ trách */}
+                    <AssigneeWithManager assignee={story.assignee} manager={story.manager} size={18} showName={false}>
+                      <UserAvatar name={story.assignee.name} avatarUrl={story.assignee.avatarUrl}
+                        title={assigneePairTitle({ assignee: story.assignee, manager: story.manager })}
+                        className="flex h-[18px] w-[18px] items-center justify-center rounded-full text-[7px] font-bold text-white"
+                        style={story.assignee.avatarUrl ? undefined : { background: col.accent, opacity: 0.7 }} />
+                    </AssigneeWithManager>
+                  </UserCardTrigger>
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       {/* Filter bar */}
@@ -241,6 +306,14 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
           {tr("swimlanes")}
         </button>
       </div>
+
+      {/* OGS-118: bộ chuyển Người | Agent AI | Tất cả — 1 hàng ngay trên bảng, ngoài thanh lọc. */}
+      {wk.enabled && wk.switchVisible && (
+        <AssigneeKindSwitch className="mb-3" value={assigneeKind} onChange={wk.setKind} counts={kindCounts} />
+      )}
+      {wk.enabled && assigneeKind !== "all" && filtered.length === 0 && kindCounts.all > 0 && (
+        <WorkKindEmpty kind={assigneeKind} className="mb-3 rounded-lg border border-dashed border-slate-200 bg-white" />
+      )}
 
       {/* Board */}
       {swimlane === "assignee" ? (
@@ -275,6 +348,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
                       className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-slate-200 to-slate-300 text-[10px] font-bold text-slate-700 shadow-sm" />
                     <span className={`text-[13px] font-semibold text-slate-800 ${lane.id === "unassigned" ? "" : "group-hover/user:underline"}`}>{lane.name}</span>
                   </UserCardTrigger>
+                  {wk.enabled && lane.workItems[0] && kindOf(lane.workItems[0]) === "agent" && <AiChip />}
                   <span className="inline-flex rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">{tr("tasksN", { count: lane.workItems.length })}</span>
                 </div>
                 <div className={`${BOARD_GRID.replace("gap-3", "gap-px")} bg-slate-100`}>
@@ -294,6 +368,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
                                 <div className="flex items-center gap-1 mb-0.5">
                                   <TaskCode taskCode={story.taskCode} legacy={key} className="text-[9px] text-slate-400 font-mono" />
                                   <RiskFlagBadge item={story} />
+                                  {wk.enabled && kindOf(story) === "agent" && <AiChip />}
                                   <span className={`ml-auto inline-flex rounded-full border px-1.5 py-[1px] text-[9px] font-semibold ${PRIORITY_BADGE[story.priority] ?? ""}`}>{priorityLabel(story.priority)[0]}</span>
                                 </div>
                                 <p className="text-[11px] font-medium text-slate-700 line-clamp-2">{story.title}</p>
@@ -341,52 +416,18 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
 
               {/* Cards */}
               <div className="flex-1 space-y-1.5 px-2 pb-2" style={{ minHeight: isDragging ? "120px" : "60px" }}>
-                {colStories.map((story) => {
-                  const isDraggedCard = draggingId === story.id;
-                  const key = taskKey(story);
-                  const doneSub = story.subtasks.filter((st) => st.status === "DONE").length;
-                  const totalSub = story._count.subtasks;
-                  return (
-                    <div key={story.id} onPointerDown={(e) => handlePointerDown(e, story)} className="group relative touch-none"
-                      style={{ opacity: isDraggedCard ? 0.25 : 1, transform: isDraggedCard ? "scale(0.95)" : "scale(1)", transition: "all 0.2s cubic-bezier(0.2,0,0,1)" }}>
-                      <div className="relative cursor-grab overflow-hidden rounded-lg bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] hover:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.1)] hover:-translate-y-0.5 active:cursor-grabbing transition-[transform,box-shadow] duration-150"
-                        style={{ boxShadow: isDraggedCard ? `0 0 0 2px ${tint(col.accent, 13)}` : undefined, borderLeft: `3px solid ${story.priority === "HIGH" ? "#ef4444" : story.priority === "MEDIUM" ? "#f59e0b" : "#94a3b8"}` }}>
-                        <div className="absolute left-0 top-0 h-full w-[3px] rounded-l-lg" style={{ background: col.accent, opacity: 0.3 }} />
-                        <div className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded opacity-0 transition-opacity group-hover:opacity-60">
-                          <svg width="10" height="10" viewBox="0 0 10 10" fill="#94a3b8"><circle cx="3" cy="2" r="1"/><circle cx="7" cy="2" r="1"/><circle cx="3" cy="5" r="1"/><circle cx="7" cy="5" r="1"/><circle cx="3" cy="8" r="1"/><circle cx="7" cy="8" r="1"/></svg>
+                {splitMode
+                  ? (() => {
+                      const groups = splitByWorkKind(colStories, kindOf);
+                      return WORK_KIND_GROUPS.map((k) => (
+                        <div key={k} className="space-y-1.5" data-board-kind-group={k}>
+                          <WorkKindGroupHeader kind={k} count={groups[k].length} collapsed={wk.collapsed.has(k)} onToggle={() => wk.toggleCollapsed(k)}
+                            className="rounded px-1 pt-1 text-[11px]" />
+                          {!wk.collapsed.has(k) && groups[k].map((story) => renderCard(story, col))}
                         </div>
-                        <div className="px-3 py-2.5 pl-4" onClick={() => { if (!didDrag.current && !draggingId) router.push(`/spaces/${spaceId}/work-items/${story.id}`); }}>
-                          {/* role=link chỉ bọc phần tiêu đề — avatar (nút mở hồ sơ) không được lồng trong link */}
-                          <div role="link" tabIndex={0}>
-                            <div className="mb-1.5 flex items-center gap-1.5">
-                              <TaskCode taskCode={story.taskCode} legacy={key} className="text-[10px] font-semibold text-slate-400" />
-                              <RiskFlagBadge item={story} />
-                              <span className={`ml-auto inline-flex rounded-full border px-2 py-[2px] text-[10px] font-semibold ${PRIORITY_BADGE[story.priority] ?? "bg-slate-100 text-slate-500"}`}>{priorityLabel(story.priority)}</span>
-                            </div>
-                            <p className="mb-2 line-clamp-2 text-[12px] font-medium leading-[1.4] text-slate-800">{story.title}</p>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              {story.points > 0 && <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-slate-100 px-1 text-[10px] font-bold text-slate-500">{story.points}</span>}
-                              {totalSub > 0 && <span className="text-[10px] text-slate-400">{doneSub}/{totalSub}</span>}
-                            </div>
-                            {story.assignee && (
-                              <UserCardTrigger userId={story.assignee.id} name={story.assignee.name}>
-                                {/* Thẻ hẹp → chỉ cặp avatar, không hiện tên ngắn người phụ trách */}
-                                <AssigneeWithManager assignee={story.assignee} manager={story.manager} size={18} showName={false}>
-                                  <UserAvatar name={story.assignee.name} avatarUrl={story.assignee.avatarUrl}
-                                    title={assigneePairTitle({ assignee: story.assignee, manager: story.manager })}
-                                    className="flex h-[18px] w-[18px] items-center justify-center rounded-full text-[7px] font-bold text-white"
-                                    style={story.assignee.avatarUrl ? undefined : { background: col.accent, opacity: 0.7 }} />
-                                </AssigneeWithManager>
-                              </UserCardTrigger>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                      ));
+                    })()
+                  : colStories.map((story) => renderCard(story, col))}
 
                 {isDragging && isValidTarget && (
                   <div className="flex items-center justify-center rounded-lg border-2 border-dashed transition-all duration-200"

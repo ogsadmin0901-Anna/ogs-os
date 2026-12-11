@@ -56,6 +56,7 @@ export const I18N_SCOPE_DIRS: readonly string[] = [
   "src/components/spaces/task-fields",
   "src/components/users/user-card",
   "src/components/waiting",
+  "src/components/work-kind",
 ];
 
 /** File lẻ (thư mục chứa còn file chưa dịch — đợt 2). */

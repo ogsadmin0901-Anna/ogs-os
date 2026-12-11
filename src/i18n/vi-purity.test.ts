@@ -16,6 +16,8 @@ const root = join(__dirname, "..", "..");
 const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   // Pipeline Stage chuẩn "Cancel"
   "components.crm.deals.dealFormDialog.batBuocKhiDealO",
+  // OGS-118: câu cảnh báo đúng nguyên văn spec ("Space này chỉ dành cho việc xây OS…") — "Space" là tên mục trên menu.
+  "components.workKind.canhBaoSpacePhatTrien",
 ]);
 
 /**

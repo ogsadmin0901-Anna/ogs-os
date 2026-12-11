@@ -56,6 +56,7 @@ import {
   quickCreateExtraBlocked,
   type QuickCreateExtra,
 } from "@/components/quick-create/quick-create-extra-fields";
+import { DevSpaceStaffWarning } from "@/components/work-kind/dev-space-staff-warning";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 
@@ -620,6 +621,8 @@ export function QuickCreateDialog({
                 {tr("khongTaiDuocDanhSach2")}
               </p>
             )}
+            {/* OGS-118: space phát triển + người làm là nhân viên → cảnh báo (vẫn tạo được). */}
+            <DevSpaceStaffWarning guard={options?.devGuard} assigneeId={assigneeId} className="-mt-2" />
 
             <div className="rounded-lg border border-slate-200">
               <button

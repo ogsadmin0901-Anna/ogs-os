@@ -13,8 +13,10 @@ import {
   sortUnits,
   taskProjectId,
   teamAverage,
+  teamMembersOfKind,
   teamViewWithRiskFlag,
   unitItemId,
+  weekDoneTotal,
   type TeamWeekTask,
 } from "@/lib/team-week/model";
 import type { TeamWeekGoals } from "@/lib/team-week/weekly-goal-model";
@@ -231,4 +233,19 @@ test("teamViewWithRiskFlag: subtask trùng id không bị vá; không ai có vi�
   const view = { weekStart: DAYS[0], days: DAYS, today: TODAY, members: [member("u1", "An", [task("a", 40, { kind: "subtask" })])] };
   assert.equal(teamViewWithRiskFlag(view, { workItemId: "a", atRisk: true, riskNote: "R" }), view);
   assert.equal(teamViewWithRiskFlag(view, { workItemId: "zz", atRisk: false, riskNote: null }), view);
+});
+
+test("OGS-118: bộ chuyển Người / Agent AI / Tất cả chọn dòng; số liệu mặc định chỉ người thật", () => {
+  const view = {
+    members: [member("u1", "Toàn", [task("a", 100), task("b", 0)])],
+    agents: [member("bot", "Agent Dev", [task("c", 100), task("d", 100), task("e", 0)])],
+  };
+  assert.deepEqual(teamMembersOfKind(view, "people").map((m) => m.person.id), ["u1"]);
+  assert.deepEqual(teamMembersOfKind(view, "agent").map((m) => m.person.id), ["bot"]);
+  assert.deepEqual(teamMembersOfKind(view, "all").map((m) => m.person.id), ["u1", "bot"]);
+  assert.deepEqual(teamMembersOfKind({ members: view.members }, "agent"), []);
+  const agentRows = buildTeamRows({ members: teamMembersOfKind(view, "agent"), days: DAYS, today: TODAY });
+  assert.deepEqual(weekDoneTotal(agentRows), { done: 2, total: 3 });
+  const peopleRows = buildTeamRows({ members: teamMembersOfKind(view, "people"), days: DAYS, today: TODAY });
+  assert.deepEqual(weekDoneTotal(peopleRows), { done: 1, total: 2 });
 });

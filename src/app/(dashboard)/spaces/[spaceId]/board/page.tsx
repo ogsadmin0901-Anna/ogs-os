@@ -5,6 +5,7 @@ import { withAgentsLast } from "@/lib/system-users-server";
 import { requireAuth } from "@/lib/require-auth";
 import { canAccessSpace } from "@/lib/authz";
 import { SpaceBoard } from "@/components/spaces/space-board";
+import { getWorkKindContext } from "@/lib/work-kind/work-kind-server";
 
 // Board 6 cột trạng thái (OGS-35): Cần làm · Đang làm · Chờ duyệt · Xong · Bị chặn · Hủy. Cùng bản ghi việc với Backlog / Calendar /
 // CRM — đổi trạng thái ở đâu cũng thấy ở đây. Kéo thẻ = updateWorkItem (máy chủ kiểm PIC / lý do bị chặn / minh chứng).
@@ -15,9 +16,11 @@ export default async function SpaceBoardPage({ params }: { params: Promise<{ spa
   if (!(await canAccessSpace(session, spaceId))) notFound();
   const space = await getSpace(spaceId);
   if (!space) notFound();
-  const [items, members] = await Promise.all([
-    getWorkItems({ spaceId, excludeEpics: true }),
+  // OGS-118: bộ chuyển Người / Agent AI — nhân viên không nhận việc agent không liên quan (lọc ở server).
+  const [items, members, workKind] = await Promise.all([
+    getWorkItems({ spaceId, excludeEpics: true, staffAgentFilter: true }),
     getSpaceMembers(spaceId).then(withAgentsLast),
+    getWorkKindContext(session, space.key),
   ]);
   const workItems = items.map((w) => ({
     id: w.id,
@@ -42,6 +45,7 @@ export default async function SpaceBoardPage({ params }: { params: Promise<{ spa
       members={members.map((m) => ({ id: m.id, name: m.name, role: m.role ?? "", avatarUrl: m.avatarUrl }))}
       spaceId={spaceId}
       spaceKey={space.key}
+      workKind={workKind}
     />
   );
 }

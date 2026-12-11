@@ -79,6 +79,7 @@ import { assertSpaceMemberIds, assertStatusGate, statusGateErrorOf } from "@/lib
 import { isClosedStatus } from "@/lib/work-item-status";
 import { nextBlockedReason, patchTouchesStatusGate } from "@/lib/work-item-status-model";
 import { inTransaction, patchTouchesReminder, syncWorkReminders, syncWorkRemindersMany } from "@/lib/work-reminder";
+import { staffVisibleWorkWhereFor } from "@/lib/work-kind/work-kind-server";
 
 // Quyền: docs/AUTHZ.md. Mọi action kiểm quyền bằng @/lib/authz ngay sau requireAuth(), input client đi qua whitelist
 // zod (@/lib/validations/work-item) — không spread input vào Prisma, mọi FK phải thuộc đúng space của item.
@@ -190,6 +191,11 @@ export async function getWorkItems(filters?: {
   excludeEpics?: boolean;
   /** Gồm cả việc PO đề xuất chưa duyệt (chỉ trang dự án — nơi duyệt). Mặc định ẩn. */
   includeProposals?: boolean;
+  /**
+   * OGS-118: danh sách việc (Backlog / Bảng / Timeline) — nhân viên không phải Admin không nhận việc của agent, trừ việc họ là Người
+   * phụ trách / người duyệt (src/lib/work-kind). Mặc định không lọc (trang dự án, báo cáo… giữ như cũ).
+   */
+  staffAgentFilter?: boolean;
 }) {
   const session = await requireAuth();
   // Xem được = security level + thành viên space (ADMIN: mọi space). Người ngoài space không thấy gì.
@@ -206,6 +212,7 @@ export async function getWorkItems(filters?: {
   const sprintId = assertOptionalId(filters?.sprintId, "sprintId"); // null = chưa vào sprint nào (backlog)
   if (sprintId !== undefined) and.push({ sprintId });
   if (filters?.excludeEpics) and.push({ workItemType: { isNot: { name: "Epic" } } });
+  if (filters?.staffAgentFilter) and.push(await staffVisibleWorkWhereFor(session));
 
   const rows = await db.workItem.findMany({
     where: { AND: and },

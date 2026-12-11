@@ -7,6 +7,8 @@ import type { BurndownPoint } from "@/lib/work-week/burndown";
 import { groupUnitsByProject, isUnitDone, isUnitOverdue, sortUnits, unitItemId, type TeamRow, type TeamStatus, type TeamWeekTask } from "@/lib/team-week/model";
 import { projectGoalLine, type TeamGoalProject, type TeamWeekGoals } from "@/lib/team-week/weekly-goal-model";
 import { OptionAvatar } from "@/components/ui/person-option";
+import { AiChip } from "@/components/work-kind/assignee-kind-switch";
+import { useIsAgentAssignee } from "@/components/work-kind/agent-ids-context";
 import { RiskFlagBadge } from "@/components/spaces/risk-flag-badge";
 import { projectHref } from "@/components/projects/project-ui";
 import { useTranslations } from "next-intl";
@@ -183,6 +185,8 @@ export function TeamWeekRow({ row, today, weekStart, open, onToggle, onOpenItem,
   const tlTeamWeek = useTranslations("common.teamWeek");
   const tr = useTranslations("components.calendar.teamWeek.teamWeekRow");
   const { person, tasks } = row.member;
+  // OGS-118: dòng của tài khoản agent (Toàn đội ở chế độ Agent AI / Tất cả) → chip "AI" cạnh tên.
+  const isAgent = useIsAgentAssignee(person.id);
   const s = row.stats;
   const style = TEAM_STATUS(tr)[s.status];
   const panelId = `team-row-${groupKey ? `${groupKey}-` : ""}${person.id}`;
@@ -202,6 +206,7 @@ export function TeamWeekRow({ row, today, weekStart, open, onToggle, onOpenItem,
         <span className="flex min-w-0 items-center gap-2">
           <OptionAvatar name={person.name} avatarUrl={person.avatarUrl} className="h-7 w-7 text-[10px]" />
           <span className="min-w-0 truncate text-[13px] font-semibold text-slate-800">{person.name}</span>
+          {isAgent && <AiChip />}
         </span>
         <span className="justify-self-end md:justify-self-start">
           <StatusChip status={s.status} />
