@@ -33,6 +33,8 @@ import { MyTasksHeader } from "./my-tasks-header";
 import { MyTasksSide } from "./my-tasks-side";
 import { MyTasksTable } from "./my-tasks-table";
 import { RecentlyCompleted } from "./recently-completed";
+import { MyAiList, MyDealsList, MyWorkSectionTabs } from "./my-work-sections";
+import { availableSections, sectionOrDefault, type MyWorkSection } from "@/lib/my-work-sections-model";
 import { ScreenEmpty, ScreenError, ScreenLoading, ScreenNoResults } from "@/components/screen-state";
 import { useTranslations } from "next-intl";
 import { AssigneeKindSwitch, WorkKindEmpty } from "@/components/work-kind/assignee-kind-switch";
@@ -52,6 +54,9 @@ import type { CompleteTaskHandlers } from "@/components/complete-task/use-comple
 // (MyTaskMobileDetail) thay cho drawer. Bản máy tính ẩn ở khung hẹp (và ngược lại) — chung dữ liệu / tải lại / phạm vi.
 // Nút "Hoàn thành" 1 chạm (OGS-136) trên thẻ / dòng / chi tiết: Xong → thẻ biến ngay khỏi danh sách (ẩn tại chỗ rồi tải lại);
 // Hoàn tác → hiện lại; thiếu minh chứng → mở chi tiết việc.
+// OGS-151: 3 tab (máy tính + điện thoại) — Việc của tôi (task của người, không gồm Deal; thẻ đếm, phạm vi, bộ chuyển Người / Agent, bộ
+// lọc chỉ ở tab này) · Deal tôi phụ trách (bấm = mở Deal ở hồ sơ khách) · AI cần tôi xử lý (chỉ Admin hệ thống — data.ai khác null).
+// Tab mặc định: Việc của tôi (không lưu).
 
 const MOBILE_QUERY = "(max-width: 767px)";
 
@@ -135,6 +140,7 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
   // Máy tính: panel chi tiết gắn bên phải (2 cột) → tạm ẩn cột phải (lịch hôm nay / hạn 7 ngày) cho bảng đủ rộng.
   const wide = useMediaQuery("(min-width: 1024px)", false);
   const [creating, setCreating] = useState(false);
+  const [section, setSection] = useState<MyWorkSection>("tasks");
   /** Việc vừa bấm Hoàn thành — ẩn ngay trong lúc chờ tải lại (entryKey). */
   const [completedKeys, setCompletedKeys] = useState<ReadonlySet<string>>(new Set());
   const requestRef = useRef(0);
@@ -192,8 +198,8 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
     changeFilters(DEFAULT_FILTERS);
   }, [changeFilters]);
 
-  // OGS-118: bộ chuyển lọc trước mọi thẻ đếm / bộ lọc (Của tôi thường chỉ có việc của người; việc agent tới từ "Chờ tôi duyệt" /
-  // phạm vi Toàn công ty).
+  // OGS-118: bộ chuyển lọc trước mọi thẻ đếm / bộ lọc (Của tôi thường chỉ có việc của người; việc agent tới từ phạm vi Team / Toàn
+  // công ty — việc agent chờ tôi xử lý ở tab AI, OGS-151).
   const wk = useWorkKind(workKind, "my-tasks", null, data.entries, entryAssigneeId);
   const kindCounts = useMemo(() => countByWorkKind(data.entries, wk.kindOf), [data.entries, wk.kindOf]);
   const entries = useMemo(
@@ -206,6 +212,12 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
   const kindSwitch = wk.enabled && wk.switchVisible ? <AssigneeKindSwitch value={wk.kind} onChange={wk.setKind} counts={kindCounts} /> : null;
 
   const closeDrawer = useCallback(() => setOpened(null), []);
+  const sections = useMemo(() => availableSections(data.ai !== null), [data.ai]);
+  const activeSection = sectionOrDefault(section, sections);
+  const changeSection = useCallback((next: MyWorkSection) => {
+    setSection(next);
+    setOpened(null);
+  }, []);
   const isMobile = useMediaQuery(MOBILE_QUERY, false);
   const router = useRouter();
   // OGS-141: Toàn công ty của người xem không là thành viên mọi space → mở trang chỉ xem (panel cần quyền của space).
@@ -291,70 +303,92 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
       />
     );
   const docked = wide && opened !== null;
+  const listError = load.status === "error" ? load.message : null;
+  // Tab Deal / AI: cùng danh sách cho máy tính và điện thoại.
+  const sectionList =
+    activeSection === "deals" ? (
+      <MyDealsList deals={data.deals} load={load.status} errorMessage={listError} onRetry={() => fetchScope(scope)} />
+    ) : activeSection === "ai" ? (
+      <MyAiList entries={data.ai ?? []} load={load.status} errorMessage={listError} onRetry={() => fetchScope(scope)} />
+    ) : null;
+
+  const mobileTasks = (
+    <>
+      {scope !== "mine" && (
+        <p className="mb-3 flex flex-wrap items-center gap-x-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
+          {scope === "team" ? t("dangXemViecCaTeam") : t("dangXemViecToanCongTy")}
+          <button type="button" onClick={() => changeScope("mine")} className="inline-flex h-11 items-center font-semibold underline">
+            {t("chiViecCuaToi")}
+          </button>
+          {scope === "company" && allWork && <AllWorkLink className="inline-flex h-11 items-center gap-1 font-semibold underline" />}
+        </p>
+      )}
+      {kindSwitch && <div className="mb-3">{kindSwitch}</div>}
+      <MyTasksMobile
+        entries={entries}
+        today={data.today}
+        counts={counts}
+        load={load.status}
+        errorMessage={listError}
+        onRetry={() => fetchScope(scope)}
+        onOpen={openEntry}
+        complete={completeHandlers}
+      />
+    </>
+  );
+
+  const desktopTasks = (
+    <>
+      {scope === "company" && allWork && (
+        <p className="flex flex-wrap items-center gap-x-2 rounded-lg bg-blue-50 px-3 py-2 text-[13px] text-blue-900" data-company-scope-note>
+          {t("dangXemViecToanCongTy")}
+          <AllWorkLink className="inline-flex items-center gap-1 font-semibold text-blue-700 underline hover:text-blue-800" />
+        </p>
+      )}
+      {kindSwitch}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <MyTasksFilters entries={entries} filters={filters} onChange={changeFilters} />
+        {load.status === "ready" && data.entries.length > 0 && (
+          <p className="text-[12px] tabular-nums text-slate-500" aria-live="polite">
+            {t("viec", { length: rows.length })}
+          </p>
+        )}
+      </div>
+      {list}
+      {load.status === "ready" && data.capped && (
+        <p role="note" className="text-[12px] text-slate-500">
+          {t("coRatNhieuViecDang", { MY_WORK_OPEN_CAP })}
+        </p>
+      )}
+      {load.status === "ready" && data.scope === "mine" && data.recentlyDone.length > 0 && !isFiltered(filters) && card === null && (
+        <RecentlyCompleted tasks={data.recentlyDone} />
+      )}
+    </>
+  );
 
   return (
     <AgentIdsProvider ids={workKind?.agentIds}>
       <div className="md:hidden">
-        {scope !== "mine" && (
-          <p className="mb-3 flex flex-wrap items-center gap-x-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
-            {scope === "team" ? t("dangXemViecCaTeam") : t("dangXemViecToanCongTy")}
-            <button type="button" onClick={() => changeScope("mine")} className="inline-flex h-11 items-center font-semibold underline">
-              {t("chiViecCuaToi")}
-            </button>
-            {scope === "company" && allWork && <AllWorkLink className="inline-flex h-11 items-center gap-1 font-semibold underline" />}
-          </p>
-        )}
-        {kindSwitch && <div className="mb-3">{kindSwitch}</div>}
-        <MyTasksMobile
-          entries={entries}
-          today={data.today}
-          counts={counts}
-          load={load.status}
-          errorMessage={load.status === "error" ? load.message : null}
-          onRetry={() => fetchScope(scope)}
-          onOpen={openEntry}
-          complete={completeHandlers}
-        />
+        <MyWorkSectionTabs sections={sections} value={activeSection} onChange={changeSection} className="mb-3 w-full" />
+        {activeSection === "tasks" ? mobileTasks : sectionList}
       </div>
       <div className="hidden space-y-5 animate-fade-in md:block">
-        <MyTasksHeader
-          today={data.today}
-          scopes={scopes}
-          scope={scope}
-          onScopeChange={changeScope}
-          counts={counts}
-          card={card}
-          onCardToggle={toggleCard}
-          load={load.status}
-        />
+        <MyWorkSectionTabs sections={sections} value={activeSection} onChange={changeSection} />
+        {activeSection === "tasks" && (
+          <MyTasksHeader
+            today={data.today}
+            scopes={scopes}
+            scope={scope}
+            onScopeChange={changeScope}
+            counts={counts}
+            card={card}
+            onCardToggle={toggleCard}
+            load={load.status}
+          />
+        )}
 
         <div className={docked ? "grid grid-cols-1 gap-5" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]"}>
-          <div className="min-w-0 space-y-3">
-            {scope === "company" && allWork && (
-              <p className="flex flex-wrap items-center gap-x-2 rounded-lg bg-blue-50 px-3 py-2 text-[13px] text-blue-900" data-company-scope-note>
-                {t("dangXemViecToanCongTy")}
-                <AllWorkLink className="inline-flex items-center gap-1 font-semibold text-blue-700 underline hover:text-blue-800" />
-              </p>
-            )}
-            {kindSwitch}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <MyTasksFilters entries={entries} filters={filters} onChange={changeFilters} />
-              {load.status === "ready" && data.entries.length > 0 && (
-                <p className="text-[12px] tabular-nums text-slate-500" aria-live="polite">
-                  {t("viec", { length: rows.length })}
-                </p>
-              )}
-            </div>
-            {list}
-            {load.status === "ready" && data.capped && (
-              <p role="note" className="text-[12px] text-slate-500">
-                {t("coRatNhieuViecDang", { MY_WORK_OPEN_CAP })}
-              </p>
-            )}
-            {load.status === "ready" && data.scope === "mine" && data.recentlyDone.length > 0 && !isFiltered(filters) && card === null && (
-              <RecentlyCompleted tasks={data.recentlyDone} />
-            )}
-          </div>
+          <div className="min-w-0 space-y-3">{activeSection === "tasks" ? desktopTasks : sectionList}</div>
           {!docked && <MyTasksSide side={side} today={data.today} upcoming={upcoming} load={load.status} onOpen={openEntry} />}
         </div>
 

@@ -29,7 +29,7 @@ export interface MyWorkNamed {
 
 /**
  * Phạm vi xem của tab My Tasks (OGS-56): "mine" = việc giao cho tôi; "team" = thêm việc giao cho thành viên phòng tôi làm Trưởng
- * phòng (+ phòng con); "company" = mọi việc tôi đọc được (admin hệ thống). Mọi phạm vi đều gồm việc chờ tôi duyệt. Server kiểm quyền.
+ * phòng (+ phòng con); "company" = mọi việc tôi đọc được (admin hệ thống). Mọi phạm vi đều gồm việc chờ tôi duyệt (Người duyệt = tôi). Server kiểm quyền.
  */
 export type MyWorkScope = "mine" | "team" | "company";
 
@@ -84,7 +84,7 @@ interface MyWorkBase {
   customer: MyWorkNamed | null;
   /** Người được giao. */
   assignee: MyWorkNamed | null;
-  /** Thuộc tập "Chờ tôi" (người xem phải duyệt / xử lý — src/lib/waiting/waiting-load.ts loadWaitingTargets). */
+  /** Thẻ "Chờ tôi duyệt" (OGS-151): Người duyệt = người xem và đang Chờ duyệt (IN_REVIEW). Subtask luôn false (không có Người duyệt). */
   waitingForMe: boolean;
 }
 
@@ -119,6 +119,46 @@ export interface MyWorkDoneEntry {
   doneAt: string;
 }
 
+/** Deal tôi phụ trách còn mở (tab "Deal tôi phụ trách" — OGS-151). Bấm = mở Deal ở hồ sơ khách (`href`). */
+export interface MyWorkDealEntry {
+  id: string;
+  /** Mã deal (DEAL001) — chưa có thì mã việc; null nếu cả hai đều chưa có. */
+  code: string | null;
+  title: string;
+  space: MyWorkSpace;
+  customer: MyWorkNamed | null;
+  /** Pipeline Stage hiện tại. */
+  stage: { name: string; color: string } | null;
+  /** Ngày dự kiến chốt "YYYY-MM-DD". */
+  expectedCloseDate: Ymd | null;
+  dealValue: number | null;
+  currency: string | null;
+  /** Tab Deal của hồ sơ khách mở sẵn deal; deal chưa gắn khách → trang việc. */
+  href: string;
+}
+
+/** Nhóm việc agent của trang "Chờ tôi": chờ duyệt code · bước người · Cần người · PO đề xuất. */
+export type MyWorkAiGroup = "codeReview" | "humanStep" | "needsHuman" | "planProposal";
+
+/** 1 dòng tab "AI cần tôi xử lý" (chỉ Admin hệ thống — OGS-151). Bấm = mở `href` (như trang "Chờ tôi"). */
+export interface MyWorkAiEntry {
+  key: string;
+  group: MyWorkAiGroup;
+  /** "OGS-12" — nhóm PO đề xuất: null. */
+  code: string | null;
+  /** Tên việc; nhóm PO đề xuất: tên dự án. */
+  title: string;
+  spaceName: string;
+  /** Tên bước người đang chờ (nhóm humanStep). */
+  stepTitle: string | null;
+  /** Số việc PO đề xuất đang chờ (nhóm planProposal). */
+  count: number | null;
+  isSubtask: boolean;
+  /** ISO instant — chờ từ lúc nào. */
+  since: string;
+  href: string;
+}
+
 export interface MyWorkData {
   /** Phạm vi đã tải. */
   scope: MyWorkScope;
@@ -134,6 +174,10 @@ export interface MyWorkData {
   recentlyDone: MyWorkDoneEntry[];
   /** Số việc / subtask vượt trần → chỉ hiện phần đầu. */
   capped: boolean;
+  /** Tab "Deal tôi phụ trách": Deal còn mở của chính người xem (mọi phạm vi). */
+  deals: MyWorkDealEntry[];
+  /** Tab "AI cần tôi xử lý" — null = người xem không phải Admin hệ thống (không có tab). */
+  ai: MyWorkAiEntry[] | null;
 }
 
 /** Trần số work item / subtask mở mỗi loại (loader cắt, UI báo). */

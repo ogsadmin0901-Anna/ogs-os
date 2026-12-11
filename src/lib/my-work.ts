@@ -6,15 +6,20 @@ import { calendarWeekStart, vnInstant, vnToday } from "@/lib/calendar-time";
 import { splitBlockSeconds } from "@/lib/calendar-task-metrics";
 import { IN_DELIVERY } from "@/lib/intake";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
-import { readableSpaceWhere, readableWorkItemWhere, securityLevelWhere, type AuthzSession } from "@/lib/authz";
+import { isSystemAdmin, readableSpaceWhere, readableWorkItemWhere, securityLevelWhere, type AuthzSession } from "@/lib/authz";
 import { visibleWorkItemWhere } from "@/lib/time-block-access";
 import { ITEM_TYPE, NOT_EPIC, OPEN, PERSON, dateOnly, itemKey } from "@/lib/time-block-queries";
 import { findChecklistCounts, findTaskMinutesAcrossSpaces, NO_MINUTES } from "@/lib/time-block-task-minutes";
 import type { CalendarChecklistCount, CalendarMinutes } from "@/lib/time-block-types";
-import type { WaitingTargets } from "@/lib/waiting/waiting-load";
+import { loadWaiting } from "@/lib/waiting/waiting-load";
+import { planReviewHref } from "@/lib/waiting/waiting-where";
+import { dealHref } from "@/lib/search/global-search-model";
+import { DEAL_TYPE_NAME, aiEntriesOf, isOpenDeal, isWaitingForReviewer } from "@/lib/my-work-sections-model";
 import {
   MY_WORK_OPEN_CAP,
+  type MyWorkAiEntry,
   type MyWorkData,
+  type MyWorkDealEntry,
   type MyWorkNamed,
   type MyWorkScope,
   type MyWorkDoneEntry,
@@ -29,11 +34,18 @@ import {
 // việc của tôi). Subtask theo quyền + Discovery của việc cha. Mỗi việc kèm số liệu thời gian từ khối trên Calendar của
 // space đó (src/lib/time-block-task-minutes.ts — cùng luật với Calendar) + checklist + khối kế tiếp.
 // Server-only, không "use server" (page gọi thẳng sau requireAuth). Mọi truy vấn có trần; vượt trần → log + cờ `capped`.
-// OGS-56: phạm vi xem (`query.assignees` — Team / Toàn công ty, kiểm quyền ở src/lib/my-work-scope.ts) + việc chờ tôi duyệt
-// (`query.waiting` — tập tab "Chờ tôi", không lọc theo người được giao / trạng thái / Discovery) + dự án, khách hàng, người làm.
+// OGS-56: phạm vi xem (`query.assignees` — Team / Toàn công ty, kiểm quyền ở src/lib/my-work-scope.ts) + việc chờ tôi duyệt + dự án,
+// khách hàng, người làm.
+// OGS-151: tách 3 tab (luật: src/lib/my-work-sections-model.ts) — `entries` = task của người, KHÔNG gồm Deal; "Chờ tôi duyệt" = việc
+// có Người duyệt = tôi và đang Chờ duyệt (IN_REVIEW, không theo người được giao); `deals` = Deal tôi phụ trách còn mở (mọi phạm vi);
+// `ai` = việc agent cần chính tôi (dữ liệu trang "Chờ tôi" — loadWaiting), chỉ Admin hệ thống (không tính quyền "Xem tất cả việc");
+// người khác: null (không có tab).
 
 /** Trần số việc / subtask mở lấy về (mỗi loại). */
 const OPEN_CAP = MY_WORK_OPEN_CAP;
+/** Trần Deal của tôi đọc về (gồm cả Deal đã đóng — lọc còn mở ở đây) và số Deal mở trả về. */
+const DEAL_READ_CAP = 1000;
+const DEAL_OPEN_CAP = MY_WORK_OPEN_CAP;
 /** Trần khối chưa kết thúc (tìm khối kế tiếp) và khối của tôi trong tuần. */
 const NEXT_BLOCK_CAP = 2000;
 const WEEK_BLOCK_CAP = 1000;
@@ -66,6 +78,7 @@ const ITEM_SELECT = {
   workItemType: ITEM_TYPE,
   parent: PARENT_SELECT,
   assignee: PERSON,
+  reviewerId: true,
   customer: NAMED_SELECT,
   crmCustomerLinks: LINKED_CUSTOMER,
   projectGroup: PROJECT_OF,
@@ -115,6 +128,9 @@ function scopeItemWhere(session: AuthzSession, companyWide: boolean): Prisma.Wor
   return { AND: [securityLevelWhere(session.user.id), IN_DELIVERY, visibleWorkWhere(), { spaceId: { not: null } }] };
 }
 
+/** Không phải Deal (Deal ở tab riêng — OGS-151). */
+const NOT_DEAL: Prisma.WorkItemWhereInput = { OR: [{ typeId: null }, { workItemType: { name: { not: DEAL_TYPE_NAME } } }] };
+
 function warnCapped(what: string, cap: number) {
   console.warn(`[my-work] ${what} vượt trần ${cap} — chỉ dùng ${cap} dòng đầu`);
 }
@@ -127,13 +143,12 @@ function capRows<T>(rows: T[], cap: number, what: string): { rows: T[]; capped: 
 }
 
 /**
- * Phạm vi tải: `assignees` = người được giao (Của tôi: [tôi]; Team: thành viên team; "all" = Toàn công ty — mọi việc đọc được);
- * `waiting` = việc chờ tôi duyệt (luôn kèm, ở mọi phạm vi). Người gọi đã kiểm quyền phạm vi.
+ * Phạm vi tải: `assignees` = người được giao (Của tôi: [tôi]; Team: thành viên team; "all" = Toàn công ty — mọi việc đọc được).
+ * Việc chờ tôi duyệt (Người duyệt = tôi, đang Chờ duyệt) luôn kèm, ở mọi phạm vi. Người gọi đã kiểm quyền phạm vi.
  */
 export interface MyWorkQuery {
   scope: MyWorkScope;
   assignees: readonly string[] | "all";
-  waiting: WaitingTargets;
   /** Toàn công ty (OGS-141): đọc việc ở mọi space, không chỉ space tôi là thành viên — người gọi đã kiểm quyền. */
   companyWide?: boolean;
 }
@@ -144,13 +159,15 @@ const assigneeWhere = (assignees: MyWorkQuery["assignees"]) => (assignees === "a
 
 function findOpenItems(session: AuthzSession, assignees: MyWorkQuery["assignees"], companyWide: boolean) {
   return db.workItem.findMany({
-    where: { AND: [scopeItemWhere(session, companyWide), NOT_EPIC, { status: OPEN }, assigneeWhere(assignees)] },
+    where: { AND: [scopeItemWhere(session, companyWide), NOT_EPIC, NOT_DEAL, { status: OPEN }, assigneeWhere(assignees)] },
     select: ITEM_SELECT,
     orderBy: [...ORDER_BY_DEADLINE],
     take: OPEN_CAP + 1,
   });
 }
 
+// Subtask của Deal vẫn ở tab Việc của tôi (OGS-151): đó là việc của người (vd gọi khách), bấm mở panel việc như subtask khác;
+// tab Deal chỉ liệt kê chính Deal, bỏ ở đây thì người được giao subtask (không phụ trách Deal) mất việc.
 function findOpenSubtasks(session: AuthzSession, assignees: MyWorkQuery["assignees"], companyWide: boolean) {
   return db.subtask.findMany({
     where: { AND: [{ status: OPEN, workItem: scopeItemWhere(session, companyWide) }, assigneeWhere(assignees)] },
@@ -160,24 +177,84 @@ function findOpenSubtasks(session: AuthzSession, assignees: MyWorkQuery["assigne
   });
 }
 
-/** Việc chờ tôi duyệt (đúng tập tab "Chờ tôi" — đã lọc quyền đọc ở đó, ở đây kiểm lại readableWorkItemWhere). */
-async function findWaitingItems(session: AuthzSession, ids: readonly string[]): Promise<ItemRow[]> {
-  if (ids.length === 0) return [];
+/**
+ * Việc chờ tôi duyệt (OGS-151): Người duyệt = tôi và đang Chờ duyệt (IN_REVIEW) — không theo người được giao, không gồm Deal. Việc
+ * agent chờ tôi duyệt code / Cần người… không ở đây (tab AI). Subtask không có Người duyệt.
+ */
+function findWaitingItems(session: AuthzSession): Promise<ItemRow[]> {
   return db.workItem.findMany({
-    where: { AND: [readableWorkItemWhere(session), { spaceId: { not: null } }, { id: { in: [...ids] } }] },
+    where: { AND: [myReadableItemWhere(session), NOT_EPIC, NOT_DEAL, { reviewerId: session.user.id, status: "IN_REVIEW" }] },
     select: ITEM_SELECT,
     orderBy: [...ORDER_BY_DEADLINE],
     take: OPEN_CAP,
   });
 }
 
-async function findWaitingSubtasks(session: AuthzSession, ids: readonly string[]): Promise<SubtaskRow[]> {
-  if (ids.length === 0) return [];
-  return db.subtask.findMany({
-    where: { id: { in: [...ids] }, workItem: readableWorkItemWhere(session) },
-    select: SUBTASK_SELECT,
-    orderBy: [...ORDER_BY_DEADLINE],
-    take: OPEN_CAP,
+// ---------- Deal tôi phụ trách ----------
+
+const DEAL_SELECT = {
+  id: true,
+  title: true,
+  status: true,
+  dealCode: true,
+  taskNumber: true,
+  taskCode: true,
+  expectedCloseDate: true,
+  dealValue: true,
+  currency: true,
+  space: SPACE_SELECT,
+  customer: NAMED_SELECT,
+  stage: { select: { name: true, phase: true, color: true } },
+} satisfies Prisma.WorkItemSelect;
+
+/**
+ * Deal tôi phụ trách còn mở (OGS-151): Người phụ trách = tôi, Deal chưa có Người phụ trách thì Người được giao = tôi (isMyDeal); còn mở
+ * theo luật Deal Status của CRM (isOpenDeal — tên stage cố định / phase). Chỉ Deal tôi đọc được. Ngày dự kiến chốt sớm trước.
+ */
+async function findMyDeals(session: AuthzSession): Promise<MyWorkDealEntry[]> {
+  const me = session.user.id;
+  const rows = await db.workItem.findMany({
+    where: {
+      AND: [
+        readableWorkItemWhere(session),
+        { spaceId: { not: null }, workItemType: { name: DEAL_TYPE_NAME } },
+        { OR: [{ ownerId: me }, { ownerId: null, assigneeId: me }] },
+      ],
+    },
+    select: DEAL_SELECT,
+    orderBy: [{ expectedCloseDate: { sort: "asc", nulls: "last" } }, { updatedAt: "desc" }, { id: "asc" }],
+    take: DEAL_READ_CAP + 1,
+  });
+  const { rows: read } = capRows(rows, DEAL_READ_CAP, "deal của tôi");
+  const { rows: open } = capRows(read.filter(isOpenDeal), DEAL_OPEN_CAP, "deal mở của tôi");
+  return open.flatMap((row): MyWorkDealEntry[] =>
+    row.space
+      ? [{
+          id: row.id,
+          code: row.dealCode ?? itemKey(row),
+          title: row.title,
+          space: row.space,
+          customer: named(row.customer),
+          stage: row.stage ? { name: row.stage.name, color: row.stage.color } : null,
+          expectedCloseDate: row.expectedCloseDate ? dateOnly(row.expectedCloseDate) : null,
+          dealValue: row.dealValue,
+          currency: row.currency,
+          href: dealHref(row.space.id, row.id, row.customer?.id),
+        }]
+      : [],
+  );
+}
+
+// ---------- AI cần tôi xử lý ----------
+
+/** Việc agent cần chính tôi xử lý — đúng dữ liệu trang "Chờ tôi" (loadWaiting, không thêm luật). */
+async function findMyAiWork(session: AuthzSession): Promise<MyWorkAiEntry[]> {
+  const data = await loadWaiting(session);
+  return aiEntriesOf({
+    codeReview: data.codeReview,
+    humanSteps: data.humanSteps,
+    needsHuman: data.needsHuman,
+    proposals: data.planProposals.map((g) => ({ ...g, href: planReviewHref(g.spaceId, g.projectId) })),
   });
 }
 
@@ -275,7 +352,7 @@ async function findRecentlyDone(session: AuthzSession): Promise<MyWorkDoneEntry[
   const userId = session.user.id;
   const [items, subtasks] = await Promise.all([
     db.workItem.findMany({
-      where: { AND: [myReadableItemWhere(session), NOT_EPIC, { assigneeId: userId, status: "DONE" }] },
+      where: { AND: [myReadableItemWhere(session), NOT_EPIC, NOT_DEAL, { assigneeId: userId, status: "DONE" }] },
       select: { id: true, title: true, taskNumber: true, taskCode: true, updatedAt: true, space: SPACE_SELECT },
       orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
       take: DONE_LIMIT,
@@ -337,8 +414,8 @@ interface Extras {
   minutes: Awaited<ReturnType<typeof findTaskMinutesAcrossSpaces>>;
   checklists: Map<string, CalendarChecklistCount>;
   next: NextBlocks;
-  waitingItems: ReadonlySet<string>;
-  waitingSubtasks: ReadonlySet<string>;
+  /** Người xem — thẻ "Chờ tôi duyệt" (Người duyệt = người xem). */
+  viewerId: string;
 }
 
 const NO_CHECKLIST: CalendarChecklistCount = { done: 0, total: 0 };
@@ -360,7 +437,7 @@ function toItemEntry(row: ItemRow, extras: Extras): MyWorkItemEntry | null {
     project: named(row.projectGroup?.project ?? row.parent?.projectGroup?.project),
     customer: named(row.customer ?? row.crmCustomerLinks[0]?.customer),
     assignee: named(row.assignee),
-    waitingForMe: extras.waitingItems.has(row.id),
+    waitingForMe: isWaitingForReviewer(row, extras.viewerId),
     deadline: row.deadline ? dateOnly(row.deadline) : null,
     deadlineFromParent: false,
     checklist: extras.checklists.get(row.id) ?? NO_CHECKLIST,
@@ -388,7 +465,7 @@ function toSubtaskEntry(row: SubtaskRow, extras: Extras): MyWorkSubtaskEntry | n
     project: named(parent.projectGroup?.project ?? parent.parent?.projectGroup?.project),
     customer: named(parent.customer ?? parent.crmCustomerLinks[0]?.customer),
     assignee: named(row.assignee),
-    waitingForMe: extras.waitingSubtasks.has(row.id),
+    waitingForMe: false,
     deadline: deadline ? dateOnly(deadline) : null,
     deadlineFromParent: row.deadline === null && parent.deadline !== null,
     ...timeFields(row.estimate, extras.minutes.subtasks.get(row.id)),
@@ -398,22 +475,24 @@ function toSubtaskEntry(row: SubtaskRow, extras: Extras): MyWorkSubtaskEntry | n
 }
 
 /**
- * Dữ liệu trang "Việc của tôi" của người đăng nhập (`session` từ requireAuth). Tối đa ~9 truy vấn cố định — không N+1:
- * việc mở + subtask mở → (phút theo khối · checklist · khối kế tiếp) song song; giờ tuần này + vừa xong song song.
+ * Dữ liệu trang "Việc của tôi" của người đăng nhập (`session` từ requireAuth). Số truy vấn cố định — không N+1:
+ * việc mở + subtask mở + chờ tôi duyệt + Deal của tôi (+ tab AI) → (phút theo khối · checklist · khối kế tiếp) song song; giờ tuần này
+ * + vừa xong song song.
  */
 export async function loadMyWork(session: AuthzSession, query: MyWorkQuery, now: Date = new Date()): Promise<MyWorkData> {
   const today = vnToday(now);
   const weekStart = calendarWeekStart(today);
-  const [itemResult, subtaskResult, waitingItemRows, waitingSubtaskRows, weekSpentMinutes, recentlyDone] = await Promise.all([
+  const [itemResult, subtaskResult, waitingItemRows, weekSpentMinutes, recentlyDone, deals, ai] = await Promise.all([
     findOpenItems(session, query.assignees, query.companyWide === true).then((rows) => capRows(rows, OPEN_CAP, "work item mở")),
     findOpenSubtasks(session, query.assignees, query.companyWide === true).then((rows) => capRows(rows, OPEN_CAP, "subtask mở")),
-    findWaitingItems(session, query.waiting.itemIds),
-    findWaitingSubtasks(session, query.waiting.subtaskIds),
+    findWaitingItems(session),
     findWeekSpentMinutes(session, vnInstant(weekStart, 0), now),
     findRecentlyDone(session),
+    findMyDeals(session),
+    isSystemAdmin(session) ? findMyAiWork(session) : Promise.resolve(null),
   ]);
   const itemRows = mergeById(itemResult.rows, waitingItemRows);
-  const subtaskRows = mergeById(subtaskResult.rows, waitingSubtaskRows);
+  const subtaskRows = subtaskResult.rows;
   const itemIds = itemRows.map((row) => row.id);
   const subtaskIds = subtaskRows.map((row) => row.id);
   const [minutes, checklists, next] = await Promise.all([
@@ -425,8 +504,7 @@ export async function loadMyWork(session: AuthzSession, query: MyWorkQuery, now:
     minutes,
     checklists,
     next,
-    waitingItems: new Set(query.waiting.itemIds),
-    waitingSubtasks: new Set(query.waiting.subtaskIds),
+    viewerId: session.user.id,
   };
   const entries: MyWorkEntry[] = [
     ...itemRows.flatMap((row) => toItemEntry(row, extras) ?? []),
@@ -441,5 +519,7 @@ export async function loadMyWork(session: AuthzSession, query: MyWorkQuery, now:
     weekSpentMinutes,
     recentlyDone,
     capped: itemResult.capped || subtaskResult.capped,
+    deals,
+    ai,
   };
 }

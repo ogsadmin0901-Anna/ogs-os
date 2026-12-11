@@ -36,7 +36,8 @@ import { LiveShiftView } from "@/components/live-shift/live-shift-view";
 // ?person=<userId> = lịch người khác (cùng space / Admin xem được; Admin / OWNER xếp lịch hộ — như tab Calendar cũ).
 // ?view=week → tab "Tuần làm việc" (docs/calendar/WORK-WEEK.md): tiến độ việc + Daily Report.
 // ?view=tasks → tab "My Tasks" (trang /my-tasks cũ gộp vào, /my-tasks chuyển hướng tới đây): 3 thẻ Hôm nay / Quá hạn / Chờ tôi
-// duyệt + danh sách việc có lọc + cột phải; phạm vi Của tôi / Team / Toàn công ty theo tài khoản (OGS-56). Dữ liệu: src/lib/my-work.ts,
+// duyệt + danh sách việc có lọc + cột phải; phạm vi Của tôi / Team / Toàn công ty theo tài khoản (OGS-56). OGS-151: 3 tab Việc của tôi ·
+// Deal tôi phụ trách · AI cần tôi xử lý (tab AI chỉ Admin hệ thống — server chỉ nạp khi isSystemAdmin). Dữ liệu: src/lib/my-work.ts,
 // my-work-scope.ts, my-work-side.ts · UI: src/components/my-tasks.
 // ?view=team → tab "Toàn đội": công việc tuần của mọi người mình xem được, mỗi người 1 dòng (On track / Rủi ro / Off track);
 // &group=project = mỗi dự án 1 dòng (EXC-1840).

@@ -8,7 +8,7 @@ import type { Translate } from "@/i18n/translate";
 // 3 thẻ đếm + bộ lọc của tab My Tasks (OGS-56) — THUẦN, có test (my-work-cards-model.test.ts).
 //  - Hôm nay: việc chưa Hoàn thành, hạn = hôm nay theo giờ VN (`today` từ vnToday — @/lib/calendar-time).
 //  - Quá hạn: việc chưa Hoàn thành, hạn trước hôm nay. Việc chưa có hạn không vào 2 nhóm này.
-//  - Chờ tôi duyệt: việc thuộc tập tab "Chờ tôi" của người xem (entry.waitingForMe — server tính bằng loadWaitingTargets).
+//  - Chờ tôi duyệt: việc có Người duyệt = người xem và đang Chờ duyệt (entry.waitingForMe — server tính, OGS-151; việc agent ở tab AI).
 // 1 việc có thể ở nhiều thẻ; danh sách và tổng chỉ tính mỗi việc 1 lần.
 
 export type MyWorkCard = "today" | "overdue" | "waiting";

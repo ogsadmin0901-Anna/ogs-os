@@ -14,10 +14,12 @@ import type { Translate } from "@/i18n/translate";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
+import { MyWorkKindIcon } from "./my-work-sections";
 
 // "Việc của tôi" trên điện thoại (OGS-64, khung < md): 3 tab Hôm nay / Quá hạn / Chờ tôi duyệt — thanh ngang cố định, mỗi lần
 // hiện 1 tab. Thẻ việc: tên · khách · dự án · hạn (giờ VN) · trạng thái · nút "Hoàn thành" (OGS-136, chỉ người được bấm) + "Mở việc" (≥ 44 px). Dữ liệu dùng chung với bản
-// máy tính (MyTasksView — src/lib/my-work.ts); trạng thái tải / lỗi / thử lại theo phạm vi đang xem.
+// máy tính (MyTasksView — src/lib/my-work.ts); trạng thái tải / lỗi / thử lại theo phạm vi đang xem. OGS-151: nằm trong tab "Việc của
+// tôi" (thanh tab Việc / Deal / AI ở trên — my-work-sections.tsx); thẻ có biểu tượng loại Việc.
 
 interface MyTasksMobileProps {
   entries: readonly MyWorkEntry[];
@@ -45,7 +47,8 @@ function TaskCard({ entry, today, onOpen, complete }: {
   return (
     <li className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm" data-mobile-task-card>
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 break-words text-[15px] font-semibold leading-snug text-slate-900">
+        <MyWorkKindIcon kind="task" />
+        <p className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-slate-900">
           {entry.key && <span className="mr-1.5 font-mono text-[12px] font-semibold text-slate-500">{entry.key}</span>}
           {entry.title}
           {isAgent && <AiChip className="ml-1.5 align-middle" />}

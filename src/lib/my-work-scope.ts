@@ -6,12 +6,12 @@ import { canViewAllWorkItems } from "@/lib/all-work/all-work-access";
 import { loadMyWork } from "@/lib/my-work";
 import { MY_WORK_SCOPE_DENIED, availableScopes, teamDepartmentIds, teamMemberUserIds } from "@/lib/my-work-scope-model";
 import type { MyWorkData, MyWorkScope } from "@/lib/my-work-types";
-import { loadWaitingTargets } from "@/lib/waiting/waiting-load";
 
 // Phạm vi xem của tab My Tasks (OGS-56) — kiểm ở SERVER theo tài khoản đăng nhập (không có ô giả lập vai trò). Luật: my-work-scope-model.ts.
 // Team = Trưởng phòng trên Sơ đồ tổ chức (HrDepartment.headEmployeeId → Employee.userId), Toàn công ty = Admin hệ thống hoặc quyền
 // "Xem tất cả việc" (OGS-141 — canViewAllWorkItems; Toàn công ty đọc việc ở MỌI space, kể cả space chưa là thành viên, vẫn theo Mức
-// bảo mật — src/lib/my-work.ts). Phạm vi không được phép → ActionError.
+// bảo mật — src/lib/my-work.ts). Phạm vi không được phép → ActionError. Tab "AI cần tôi xử lý" (OGS-151) không theo phạm vi: loadMyWork
+// tự kiểm Admin hệ thống.
 
 /** Tài khoản của thành viên team (gồm chính tôi) — rỗng = tôi không làm Trưởng phòng nào. */
 async function loadTeamUserIds(userId: string): Promise<string[]> {
@@ -55,9 +55,8 @@ async function scopeAssignees(session: AuthzSession, scope: MyWorkScope): Promis
   return team;
 }
 
-/** Dữ liệu My Tasks theo phạm vi — kiểm quyền phạm vi trước, rồi nạp việc trong phạm vi + việc chờ tôi duyệt. */
+/** Dữ liệu My Tasks theo phạm vi — kiểm quyền phạm vi trước, rồi nạp việc trong phạm vi + việc chờ tôi duyệt + Deal + tab AI (Admin). */
 export async function loadMyWorkForScope(session: AuthzSession, scope: MyWorkScope, now: Date = new Date()): Promise<MyWorkData> {
   const assignees = await scopeAssignees(session, scope);
-  const waiting = await loadWaitingTargets(session);
-  return loadMyWork(session, { scope, assignees, waiting, companyWide: scope === "company" }, now);
+  return loadMyWork(session, { scope, assignees, companyWide: scope === "company" }, now);
 }
