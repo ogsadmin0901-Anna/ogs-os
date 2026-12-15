@@ -16,9 +16,6 @@ export const ALL_CATEGORIES = "all";
 export const MSG = {
   templateNotFound: "Mẫu quy trình không tồn tại hoặc đã ngừng dùng",
   projectNotFound: "Dự án không tồn tại hoặc bạn không xem được",
-  noEpic: "Dự án chưa có Epic. Tạo Epic ở trang dự án trước",
-  epicRequired: "Chọn nhóm việc (Epic) của dự án",
-  epicNotInProject: "Nhóm việc (Epic) không thuộc dự án đã chọn",
   noSteps: "Chọn ít nhất 1 việc để tạo",
   stepUnknown: "Việc đã chọn không thuộc mẫu này — tải lại xem trước",
   conflict: "Mẫu vừa được áp, tải lại xem trước",
@@ -34,8 +31,6 @@ export const MSG = {
   picNotMember: "PIC phải là thành viên space của dự án",
   customerRequired: "Chọn khách hàng",
   notCustomerProject: "Chỉ áp mẫu vào dự án của khách trong space Clients — chọn dự án của khách",
-  noEpicType: "Space của dự án không có loại Epic — không tạo được nhóm việc mới",
-  groupsFull: "Dự án đã đủ số nhóm việc tối đa — chọn nhóm có sẵn",
 } as const;
 
 /** Tab "Dự án & Việc" của hồ sơ khách (?tab= — customer-profile-model.ts). */
@@ -112,20 +107,8 @@ export function resolveStepAssignee(input: {
 /** Số nhóm việc (Epic) tối đa của 1 dự án — dùng chung với trang dự án (src/actions/projects.ts). */
 export const PROJECT_GROUPS_MAX = 30;
 
-/** Giá trị "Tạo nhóm việc mới" ở ô Nhóm việc (tên nhóm = tên mẫu). */
+/** Giá trị "Tạo nhóm việc mới" cũ của ô Nhóm việc — OGS-163 bỏ ô; API cũ còn gửi thì máy chủ hiểu là Epic chung của dự án. */
 export const NEW_EPIC = "__new__";
-
-/**
- * Nhóm việc mặc định (góp ý 11/12): nhóm của dự án trùng tên mẫu (áp lại cùng mẫu) → nhóm đó; không có → "Tạo nhóm việc mới" theo tên
- * mẫu (khi space có loại Epic); không tạo được → nhóm đầu của dự án; không có gì → "".
- */
-export function defaultEpicChoice(epics: readonly { id: string; title: string }[], templateName: string, canCreateEpic: boolean): string {
-  const name = templateName.trim().toLocaleLowerCase("vi");
-  const same = epics.find((e) => e.title.trim().toLocaleLowerCase("vi") === name);
-  if (same) return same.id;
-  if (canCreateEpic) return NEW_EPIC;
-  return epics[0]?.id ?? "";
-}
 
 /** Người làm của bước: PROJECT_LEAD → PIC "Phụ trách" (người phụ trách khách / dự án — defaultPicId, hoặc người áp mẫu chọn). */
 export function stepAssigneeId(picRole: string | null | undefined, projectLeadId: string | null | undefined): string | null {
@@ -187,9 +170,8 @@ export function submitLabel(selectedCount: number, pendingCount: number, submitt
   return `Tạo ${selectedCount} việc`;
 }
 
-/** Nút xác nhận bấm được: có Epic, có ít nhất 1 việc tích, không bị chặn, không đang gửi. */
+/** Nút xác nhận bấm được: có ít nhất 1 việc tích, ngày hợp lệ, không bị chặn, không đang gửi (OGS-163: không còn chọn nhóm việc). */
 export function canSubmitApply(input: {
-  epicId: string;
   selectedCount: number;
   pendingCount: number;
   startDate: string;
@@ -197,7 +179,6 @@ export function canSubmitApply(input: {
   submitting: boolean;
 }): boolean {
   return (
-    !!input.epicId &&
     input.pendingCount > 0 &&
     input.selectedCount > 0 &&
     isYmd(input.startDate) &&
@@ -217,11 +198,6 @@ export function stepDescriptionHtml(stepDescription: string | null | undefined, 
 export function filterTemplatesByCategory<T extends { serviceCategoryId: string | null }>(templates: readonly T[], categoryId: string): T[] {
   if (!categoryId || categoryId === ALL_CATEGORIES) return [...templates];
   return templates.filter((t) => t.serviceCategoryId === categoryId);
-}
-
-/** Epic mặc định: Epic đầu tiên theo thứ tự của dự án (danh sách đã xếp theo sortOrder). */
-export function defaultEpicId(epics: readonly { id: string }[]): string {
-  return epics[0]?.id ?? "";
 }
 
 /**

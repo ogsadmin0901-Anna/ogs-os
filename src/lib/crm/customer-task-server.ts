@@ -11,12 +11,20 @@ import { quickCreateDescription } from "@/lib/quick-create/quick-create-model";
 import { LINK_NOT_FOUND, taskCode } from "@/lib/crm/customer-work-model";
 import { CLIENTS_NOT_FOUND, clientsTargetProblem, clientsTaskTypeId, customerTaskPlacementProblem } from "@/lib/crm/customer-task-target-model";
 import { finishWorkItemCreate, planWorkItemCreate, writeWorkItem, type WorkItemCreatePlan } from "@/lib/work-item-create";
+import {
+  finishProjectDefaultEpic,
+  planProjectDefaultEpic,
+  withProjectEpic,
+  writeProjectDefaultEpic,
+  type ProjectEpicPlan,
+} from "@/lib/projects/project-default-epic";
 
 // Tạo / gắn task chuẩn cho 1 khách CRM (OGS-61, OGS-65) — dùng chung cho tab "Dự án & Việc" (createCustomerTask) và follow up của
 // tương tác (createCustomerActivity). Tách 3 bước như src/lib/work-item-create.ts để tạo task + dòng nối khách ↔ task (+ tương tác)
 // nằm CÙNG MỘT GIAO DỊCH: kiểm quyền (space gốc, loại việc, Epic thuộc dự án đã gắn khách, người làm là thành viên) xong mới ghi.
 // OGS-150: nơi lưu LUÔN là space CRM của khách ("Clients"), loại Task — space / dự án / loại khác gửi lên đều bị chặn (luật thuần:
 // customer-task-target-model.ts).
+// OGS-163: không bắt chọn nhóm việc — có dự án thì task vào Epic chung của dự án (tên = tên dự án, chưa có thì tạo cùng giao dịch).
 // Server-only, KHÔNG "use server".
 
 type Tx = Prisma.TransactionClient;
@@ -51,7 +59,10 @@ export const customerTaskSchema = z.strictObject({
   title: z.string().trim().min(1, "nhập tên task"),
   description: z.string().max(1_000_000).optional(),
   assigneeId: z.string().min(1).max(64).optional(),
-  /** Có dự án (của khách, trong Clients) → task dưới Epic `epicId` (bắt buộc) của dự án. Không có → lưu thẳng vào Clients. */
+  /**
+   * Có dự án (của khách, trong Clients) → task dưới Epic chung của dự án (OGS-163; `epicId` chỉ còn cho API cũ — phải là nhóm của dự án).
+   * Không có → lưu thẳng vào Clients.
+   */
   projectId: z.string().min(1).max(64).optional(),
   epicId: z.string().min(1).max(64).optional(),
   /** Giữ để tương thích API cũ: chỉ nhận space Clients của khách (OGS-150). */
@@ -74,13 +85,13 @@ export const customerTaskSchema = z.strictObject({
 });
 
 export const PROJECT_NOT_LINKED = "Dự án chưa gắn khách này — gắn dự án trước rồi tạo task";
-export const EPIC_REQUIRED = "Chọn nhóm việc (Epic) của dự án";
-export const EPIC_NOT_IN_PROJECT = "Nhóm việc (Epic) không thuộc dự án đã chọn";
 export const FOLLOW_UP_ASSIGNEE_REQUIRED = "Chọn PIC (người làm) cho task follow up";
 export const FOLLOW_UP_DEADLINE_REQUIRED = "Chọn hạn cho task follow up";
 
 export interface CustomerTaskPlan {
   readonly work: WorkItemCreatePlan;
+  /** Nhóm nhận task khi có dự án (Epic chung — OGS-163); null = không gắn dự án. */
+  readonly group: ProjectEpicPlan | null;
   readonly customerId: string;
   readonly userId: string;
 }
@@ -132,7 +143,7 @@ export async function planCustomerTask(
   const early = customerTaskPlacementProblem({ clientsSpaceId: target.spaceId, taskTypeId: target.typeId, targetSpaceId: data.targetSpaceId, typeId: data.typeId });
   if (early) throw new ActionError(early);
 
-  let parentId: string | undefined;
+  let group: ProjectEpicPlan | null = null;
   if (data.projectId) {
     const { project } = await visibleProject(session, data.projectId);
     const linked = await db.crmCustomerProject.findUnique({
@@ -142,10 +153,9 @@ export async function planCustomerTask(
     if (!linked) throw new ActionError(PROJECT_NOT_LINKED);
     const outside = customerTaskPlacementProblem({ clientsSpaceId: target.spaceId, taskTypeId: target.typeId, projectSpaceId: project.spaceId });
     if (outside) throw new ActionError(outside);
-    if (!data.epicId) throw new ActionError(EPIC_REQUIRED);
-    const epic = await db.spaceProjectEpic.findFirst({ where: { workItemId: data.epicId, projectId: project.id }, select: { workItemId: true } });
-    if (!epic) throw new ActionError(EPIC_NOT_IN_PROJECT);
-    parentId = epic.workItemId;
+    const info = await db.spaceProject.findUnique({ where: { id: project.id }, select: { name: true, productId: true } });
+    if (!info) throw new ActionError(LINK_NOT_FOUND);
+    group = await planProjectDefaultEpic(session, { id: project.id, spaceId: project.spaceId, ...info }, data.epicId);
   }
   const targetSpaceId = target.spaceId;
   const typeId = target.typeId;
@@ -163,7 +173,7 @@ export async function planCustomerTask(
     title: data.title,
     description: quickCreateDescription(data.description),
     assigneeId: data.assigneeId,
-    parentId,
+    parentId: group?.epicId ?? undefined,
     deadlineAt,
     status: data.status,
     priority: data.priority,
@@ -177,18 +187,24 @@ export async function planCustomerTask(
     remindUserIds: data.remindUserIds,
     remindAt: data.remindAt || undefined,
   });
-  return { work, customerId: customer.id, userId: session.user.id };
+  return { work, group, customerId: customer.id, userId: session.user.id };
 }
 
-/** Bước ghi (trong transaction của nơi gọi): task + dòng nối khách ↔ task. */
-export async function writeCustomerTask(tx: Tx, plan: CustomerTaskPlan): Promise<WorkItem> {
-  const item = await writeWorkItem(tx, plan.work);
+/** Task vừa ghi + Epic chung vừa tạo cho dự án (null = dùng nhóm có sẵn / không gắn dự án). */
+export type CustomerTaskWritten = WorkItem & { readonly newProjectEpic?: WorkItem | null };
+
+/** Bước ghi (trong transaction của nơi gọi): Epic chung của dự án (nếu cần tạo) + task + dòng nối khách ↔ task. */
+export async function writeCustomerTask(tx: Tx, plan: CustomerTaskPlan): Promise<CustomerTaskWritten> {
+  const epic = plan.group ? await writeProjectDefaultEpic(tx, plan.group) : null;
+  const work = epic && !plan.group?.epicId ? withProjectEpic(plan.work, epic.epicId) : plan.work;
+  const item = await writeWorkItem(tx, work);
   await tx.crmCustomerWorkItem.create({ data: { customerId: plan.customerId, workItemId: item.id, createdById: plan.userId } });
-  return item;
+  return Object.assign(item, { newProjectEpic: epic?.created ?? null });
 }
 
-/** Sau khi giao dịch xong: automation / thông báo trong OS của task, trả mã task. */
-export async function finishCustomerTask(plan: CustomerTaskPlan, item: WorkItem): Promise<{ id: string; code: string; spaceId: string }> {
+/** Sau khi giao dịch xong: automation / thông báo trong OS của Epic chung vừa tạo (nếu có) và của task, trả mã task. */
+export async function finishCustomerTask(plan: CustomerTaskPlan, item: CustomerTaskWritten): Promise<{ id: string; code: string; spaceId: string }> {
+  if (plan.group) await finishProjectDefaultEpic(plan.group, item.newProjectEpic ?? null);
   await finishWorkItemCreate(plan.work, item);
   const space = await db.space.findUnique({ where: { id: plan.work.spaceId }, select: { key: true } });
   // Mã chính TASK-#### (OGS-35); DB chưa đánh số → mã cũ KEY-n.

@@ -2,8 +2,8 @@
 
 // Các ô của form "Tạo task" gắn khách (OGS-61) — dùng chung cho hộp thoại Tạo task ở tab "Dự án & Việc" / nút Tạo nhanh và task follow up
 // của tương tác (OGS-65, bắt buộc PIC + Hạn). OGS-150: nơi lưu cố định là space Clients của khách, loại cố định là Task → KHÔNG có ô Space,
-// ô Loại. Khách (chỉ đọc) · Dự án của khách trong Clients (tuỳ chọn; đúng 1 dự án thì chọn sẵn) → Nhóm việc (1 nhóm tự chọn, ẩn ô) · Tên ·
-// Mô tả · Người làm · Hạn ngày giờ GMT+7 · mục "Thêm thông tin" giống hộp Tạo nhanh (OGS-35). Clients không dùng được (chưa có loại Task /
+// ô Loại. Khách (chỉ đọc) · Dự án của khách trong Clients (tuỳ chọn; đúng 1 dự án thì chọn sẵn — OGS-163: không còn ô Nhóm việc, máy chủ
+// gắn task vào Epic chung của dự án) · Tên · Mô tả · Người làm · Hạn ngày giờ GMT+7 · mục "Thêm thông tin" giống hộp Tạo nhanh (OGS-35). Clients không dùng được (chưa có loại Task /
 // không có quyền) → hiện lỗi rõ, không cho lưu. Luật thuần: src/lib/crm/customer-task-target-model.ts.
 // Dữ liệu form nằm ở nơi gọi (draft + setDraft) để nơi gọi gửi cùng thao tác lưu của mình.
 
@@ -13,11 +13,11 @@ import { CustomSelect } from "@/components/custom-select";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { EmptyOptionAvatar, personOptions } from "@/components/ui/person-option";
 import { FOCUS_RING } from "@/components/sales/customer/customer-styles";
-import { getCustomerTaskTarget, listCustomerProjectEpics, type CustomerProjectEpic } from "@/actions/crm-customer-work";
+import { getCustomerTaskTarget } from "@/actions/crm-customer-work";
 import { listQuickCreateSpaceOptions, type QuickCreateSpaceOptions } from "@/actions/quick-create";
 import { actionErrorMessage } from "@/lib/action-error";
 import { parseVnDateTimeInput } from "@/lib/crm/customer-work-model";
-import { clientsProjects, defaultCustomerTaskProjectId, pickProjectEpic } from "@/lib/crm/customer-task-target-model";
+import { clientsProjects, defaultCustomerTaskProjectId } from "@/lib/crm/customer-task-target-model";
 import { quickCreateDescription } from "@/lib/quick-create/quick-create-model";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 import { cn } from "@/lib/utils";
@@ -48,7 +48,6 @@ export interface CustomerTaskProject {
 
 export interface CustomerTaskDraft {
   projectId: string;
-  epicId: string;
   /** Loại Task của space Clients — form tự điền khi xác định được nơi lưu ("" = chưa xác định). */
   typeId: string;
   /** Lý do không lưu được vào Clients (chưa có loại Task / không có quyền…) — "" = không có. */
@@ -63,7 +62,7 @@ export interface CustomerTaskDraft {
 }
 
 export function emptyCustomerTaskDraft(): CustomerTaskDraft {
-  return { projectId: NO_PROJECT, epicId: "", typeId: "", targetError: "", title: "", description: "", assigneeId: "", deadline: "", extra: EMPTY_QUICK_CREATE_EXTRA };
+  return { projectId: NO_PROJECT, typeId: "", targetError: "", title: "", description: "", assigneeId: "", deadline: "", extra: EMPTY_QUICK_CREATE_EXTRA };
 }
 
 /** Bắt buộc PIC + Hạn (task follow up của tương tác). */
@@ -76,7 +75,6 @@ export interface TaskRequirements {
 export function customerTaskDraftProblem(tr: Translate, d: CustomerTaskDraft, req: TaskRequirements = {}): string | null {
   if (d.targetError) return d.targetError;
   if (!d.typeId) return tr("dangXacDinhNoiLuu");
-  if (d.projectId && !d.epicId) return tr("chonNhomViecEpicCua");
   if (!d.title.trim()) return tr("nhapTenTask");
   if (req.assignee && !d.assigneeId) return tr("chonPICNguoiLam");
   const due = parseVnDateTimeInput(d.deadline);
@@ -95,7 +93,6 @@ export function customerTaskDraftToInput(d: CustomerTaskDraft) {
     description: quickCreateDescription(d.description),
     assigneeId: d.assigneeId || undefined,
     projectId: d.projectId || undefined,
-    epicId: d.projectId ? d.epicId : undefined,
     deadlineAt: due ? due.toISOString() : undefined,
     // OGS-35 — máy chủ kiểm điều kiện trạng thái (PIC / lý do bị chặn / minh chứng) và báo lỗi tiếng Việt.
     status: d.extra.status,
@@ -140,16 +137,13 @@ export function CustomerTaskFields({
   const nameId = useId();
   const deadlineId = useId();
   const projectLabelId = useId();
-  const epicLabelId = useId();
   const assigneeLabelId = useId();
 
   const [target, setTarget] = useState<Loadable<{ spaceId: string; spaceType: string; typeId: string }>>({ status: "loading" });
-  const [epics, setEpics] = useState<{ projectId: string; state: Loadable<CustomerProjectEpic[]> } | null>(null);
   const [options, setOptions] = useState<{ spaceId: string; state: Loadable<QuickCreateSpaceOptions> } | null>(null);
   const [showExtra, setShowExtra] = useState(false);
   /** Dự án form tự chọn (khách có đúng 1 dự án trong Clients) — chỉ chọn 1 lần khi mở form. */
-  const autoProject = useRef<{ done: boolean; id: string }>({ done: false, id: "" });
-  const [autoProjectId, setAutoProjectId] = useState("");
+  const autoProject = useRef(false);
   const set = (patch: Partial<CustomerTaskDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
   // Nơi lưu = space Clients của khách + loại Task; lỗi (chưa có loại Task / không có quyền) → hiện lỗi, không cho lưu.
@@ -190,45 +184,17 @@ export function CustomerTaskFields({
 
   // Chỉ dự án của khách nằm trong Clients.
   const projectList = useMemo(() => clientsProjects(projects ?? [], spaceId), [projects, spaceId]);
-  const project = projectList.find((p) => p.id === draft.projectId) ?? null;
 
   // Khách có đúng 1 dự án trong Clients → chọn sẵn (1 lần, khi danh sách dự án đã tải).
   const projectsLoaded = projects !== null;
   useEffect(() => {
-    if (!projectsLoaded || autoProject.current.done) return;
-    autoProject.current.done = true;
+    if (!projectsLoaded || autoProject.current) return;
+    autoProject.current = true;
     const id = defaultCustomerTaskProjectId(projectList);
     if (!id) return;
-    autoProject.current.id = id;
-    setAutoProjectId(id);
     setDraft((d) => (d.projectId ? d : { ...d, projectId: id }));
   }, [projectsLoaded, projectList, setDraft]);
 
-  // Chọn dự án → nạp nhóm việc (Epic): 1 nhóm tự chọn; dự án tự chọn mà chưa có nhóm → bỏ dự án (lưu thẳng vào Clients).
-  const projectId = draft.projectId;
-  useEffect(() => {
-    setDraft((d) => ({ ...d, epicId: "" }));
-    if (!projectId) return;
-    let alive = true;
-    setEpics({ projectId, state: { status: "loading" } });
-    listCustomerProjectEpics(spaceId, customerId, projectId)
-      .then((value) => {
-        if (!alive) return;
-        setEpics({ projectId, state: { status: "ready", value } });
-        const pick = pickProjectEpic(value, projectId === autoProject.current.id);
-        if (pick.dropProject) setDraft((d) => (d.projectId === projectId ? { ...d, projectId: NO_PROJECT, epicId: "" } : d));
-        else if (pick.epicId) setDraft((d) => (d.projectId === projectId ? { ...d, epicId: pick.epicId } : d));
-      })
-      .catch((err: unknown) => alive && setEpics({ projectId, state: { status: "error", message: actionErrorMessage(err) } }));
-    return () => {
-      alive = false;
-    };
-  }, [projectId, spaceId, customerId, setDraft]);
-
-  const epicState = epics?.projectId === projectId ? epics.state : null;
-  const epicList = epicState?.status === "ready" ? epicState.value : [];
-  const showEpicField =
-    !!project && (epicState?.status === "error" || (epicState?.status === "ready" && pickProjectEpic(epicList, project.id === autoProjectId).showEpicField));
   const memberState = targetSpaceId && options?.spaceId === targetSpaceId ? options.state : null;
   const members = useMemo(() => (memberState?.status === "ready" ? memberState.value.members : []), [memberState]);
   // OGS-132: Task của staff (space CRM / người làm là người thật) → form gọn: ẩn "Giờ công dự kiến" và bỏ giá trị đã nhập.
@@ -286,26 +252,6 @@ export function CustomerTaskFields({
           />
         </div>
       </div>
-
-      {showEpicField && (
-        <div className="min-w-0 sm:max-w-[50%] sm:pr-2">
-          <span id={epicLabelId} className={TASK_LABEL}>
-            {tr("nhomViecEpic")} {star}
-          </span>
-          <CustomSelect
-            value={draft.epicId}
-            onChange={(v) => set({ epicId: v })}
-            options={epicList.map((ep) => ({ value: ep.id, label: ep.code ? `${ep.code} ${ep.title}` : ep.title }))}
-            placeholder={tr("chonNhomViec")}
-            aria-labelledby={epicLabelId}
-            alwaysSearchable
-            emptyText={tr("khongCoNhomViecNao")}
-            disabled={disabled || epicState?.status !== "ready" || epicList.length === 0}
-          />
-          {epicState?.status === "ready" && epicList.length === 0 && <p className="mt-1 text-[12px] text-amber-700">{tr("duAnChuaCoNhom")}</p>}
-          {epicState?.status === "error" && <p className="mt-1 text-[12px] text-red-700">{epicState.message}</p>}
-        </div>
-      )}
 
       <div>
         <label htmlFor={nameId} className={TASK_LABEL}>

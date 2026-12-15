@@ -21,11 +21,9 @@ import { useRoadmapPanel } from "@/components/roadmap/roadmap-panel-host";
 import { QuickCreateCustomerFlow, QuickCreateCustomerTaskFlow, QuickCreateDealFlow } from "@/components/quick-create/quick-create-flows";
 import {
   getQuickCreateMenu,
-  listQuickCreateProjectEpics,
   listQuickCreateSpaceOptions,
   listQuickCreateSpaces,
   quickCreateWorkItem,
-  type QuickCreateEpicOption,
   type QuickCreateResult,
   type QuickCreateSpaceOptions,
 } from "@/actions/quick-create";
@@ -61,7 +59,6 @@ import { DevSpaceStaffWarning } from "@/components/work-kind/dev-space-staff-war
 import {
   EMPTY_QUICK_CREATE_CUSTOMER,
   QuickCreateCustomerFields,
-  quickCreateCustomerBlocked,
   type QuickCreateCustomerValue,
 } from "@/components/quick-create/quick-create-customer-fields";
 import { useTranslations } from "next-intl";
@@ -253,11 +250,10 @@ type SpacesState = { status: "loading" } | { status: "error"; message: string } 
 type OptionsState = { spaceId: string; status: "loading" | "ready" | "error" } & QuickCreateSpaceOptions;
 const NO_OPTIONS: QuickCreateSpaceOptions = { members: [], sprints: [] };
 
-type EpicsState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; epics: QuickCreateEpicOption[] };
-
 /**
  * Hộp tạo nhanh — nạp lại danh sách space mỗi lần mở (quyền / space mới đổi đều thấy). `project` (OGS-62, đang ở trang dự án) →
- * điền sẵn dự án: space khoá theo dự án, chọn nhóm việc (Epic) của dự án; chọn "Không gắn dự án" để tạo như bình thường.
+ * điền sẵn dự án: space khoá theo dự án, việc vào Epic chung của dự án do máy chủ tự gắn (OGS-163 — không còn ô Nhóm việc); chọn
+ * "Không gắn dự án" để tạo như bình thường.
  */
 export function QuickCreateDialog({
   onClose,
@@ -279,7 +275,6 @@ export function QuickCreateDialog({
   const sprintLabelId = useId();
   const startDateId = useId();
   const projectLabelId = useId();
-  const epicLabelId = useId();
   const panelRef = useFocusTrap<HTMLDivElement>({ active: true });
 
   const [spacesState, setSpacesState] = useState<SpacesState>({ status: "loading" });
@@ -296,9 +291,7 @@ export function QuickCreateDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [projectId, setProjectId] = useState(project?.id ?? NO_PROJECT);
-  const [epicsState, setEpicsState] = useState<EpicsState | null>(null);
-  const [epicId, setEpicId] = useState("");
-  // OGS-131: space CRM (Clients) — khách (bắt buộc) + dự án / nhóm việc / deal của khách.
+  // OGS-131: space CRM (Clients) — khách (bắt buộc) + dự án của khách (OGS-163: bỏ ô Nhóm việc / Deal).
   const [customerValue, setCustomerValue] = useState<QuickCreateCustomerValue>(EMPTY_QUICK_CREATE_CUSTOMER);
   const [customerError, setCustomerError] = useState<string | null>(null);
   const onCustomerChange = useCallback((next: SetStateAction<QuickCreateCustomerValue>) => {
@@ -332,23 +325,6 @@ export function QuickCreateDialog({
     // Chỉ nạp 1 lần khi mở hộp; chuyển trang trong lúc mở không đổi space đã chọn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Điền sẵn dự án → nạp nhóm việc (Epic) của dự án 1 lần; chỉ 1 nhóm thì chọn luôn.
-  useEffect(() => {
-    if (!project) return;
-    let alive = true;
-    setEpicsState({ status: "loading" });
-    listQuickCreateProjectEpics(project.id)
-      .then((epics) => {
-        if (!alive) return;
-        setEpicsState({ status: "ready", epics });
-        if (epics.length === 1) setEpicId(epics[0].id);
-      })
-      .catch((err: unknown) => alive && setEpicsState({ status: "error", message: actionErrorMessage(err, tr("khongTaiDuocNhomViec")) }));
-    return () => {
-      alive = false;
-    };
-  }, [project, tr]);
 
   const onProjectChange = (next: string) => {
     setProjectId(next);
@@ -420,10 +396,7 @@ export function QuickCreateDialog({
   // Thiếu khách (space CRM) KHÔNG khoá nút: bấm Tạo → báo "Chọn khách hàng" ngay dưới ô (OGS-131 AC2).
   const canSubmit =
     canSubmitQuickCreate({ spaceId, typeId, title, saving }) &&
-    (!inProject || !!epicId) &&
-    !(crmSpace && quickCreateCustomerBlocked(customerValue)) &&
     !quickCreateExtraBlocked(extra);
-  const epicList = epicsState?.status === "ready" ? epicsState.epics : [];
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -444,9 +417,7 @@ export function QuickCreateDialog({
         sprintId: (!compact && sprintId) || undefined,
         startDate: startDate || undefined,
         projectId: inProject ? project?.id : crmSpace ? customerValue.projectId || undefined : undefined,
-        epicId: inProject ? epicId : crmSpace && customerValue.projectId ? customerValue.epicId : undefined,
         customerId: crmSpace ? customerValue.customerId : undefined,
-        dealId: crmSpace ? customerValue.dealId || undefined : undefined,
         status: extra.status,
         priority: extra.priority,
         deadline: extra.deadline || undefined,
@@ -527,27 +498,6 @@ export function QuickCreateDialog({
                     disabled={saving}
                   />
                 </div>
-                {inProject && (
-                  <div className="min-w-0">
-                    <span id={epicLabelId} className={LABEL}>
-                      {tr("nhomViecEpic")} <span className="text-red-600">*</span>
-                    </span>
-                    <CustomSelect
-                      value={epicId}
-                      onChange={setEpicId}
-                      options={epicList.map((ep) => ({ value: ep.id, label: ep.label }))}
-                      placeholder={epicsState?.status === "loading" ? tr("dangTai") : tr("chonNhomViec")}
-                      aria-labelledby={epicLabelId}
-                      alwaysSearchable
-                      emptyText={tr("khongCoNhomViecNao")}
-                      disabled={saving || epicsState?.status !== "ready" || epicList.length === 0}
-                    />
-                    {epicsState?.status === "ready" && epicList.length === 0 && (
-                      <p className="mt-1 text-[12px] text-amber-700">{tr("duAnChuaCoNhom")}</p>
-                    )}
-                    {epicsState?.status === "error" && <p className="mt-1 text-[12px] text-red-700">{epicsState.message}</p>}
-                  </div>
-                )}
               </div>
             )}
             <div className="grid gap-4 sm:grid-cols-2">

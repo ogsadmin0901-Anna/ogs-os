@@ -48,26 +48,10 @@ export function clientsProjects<T extends { spaceId: string }>(projects: readonl
   return projects.filter((p) => p.spaceId === clientsSpaceId);
 }
 
-/** Dự án chọn sẵn khi mở form: khách có đúng 1 dự án trong Clients → dự án đó; 0 hoặc nhiều → "" (lưu thẳng vào Clients). */
+/**
+ * Dự án chọn sẵn khi mở form: khách có đúng 1 dự án trong Clients → dự án đó (task vào Epic chung của dự án — OGS-163); 0 hoặc nhiều →
+ * "" (lưu thẳng vào Clients).
+ */
 export function defaultCustomerTaskProjectId(projects: readonly { id: string }[]): string {
   return projects.length === 1 ? projects[0].id : "";
-}
-
-export interface ProjectEpicPick {
-  /** Nhóm việc chọn sẵn ("" = chưa chọn). */
-  epicId: string;
-  /** Hiện ô "Nhóm việc" (chỉ khi phải chọn, hoặc để báo dự án chưa có nhóm). */
-  showEpicField: boolean;
-  /** Bỏ dự án đã tự chọn (dự án chưa có nhóm nào — máy chủ bắt chọn nhóm) → task lưu thẳng vào Clients. */
-  dropProject: boolean;
-}
-
-/**
- * Nhóm việc khi đã có dự án: 1 nhóm → tự chọn, ẩn ô; nhiều nhóm → hiện ô để chọn; chưa có nhóm → dự án do form tự chọn thì bỏ dự án
- * (lưu vào Clients), dự án người dùng tự chọn thì hiện ô kèm lời báo.
- */
-export function pickProjectEpic(epics: readonly { id: string }[], projectAutoPicked: boolean): ProjectEpicPick {
-  if (epics.length === 1) return { epicId: epics[0].id, showEpicField: false, dropProject: false };
-  if (epics.length === 0) return { epicId: "", showEpicField: !projectAutoPicked, dropProject: projectAutoPicked };
-  return { epicId: "", showEpicField: true, dropProject: false };
 }

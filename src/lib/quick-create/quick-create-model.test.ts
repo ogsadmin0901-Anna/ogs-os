@@ -35,14 +35,14 @@ test("quickCreateTypes: chỉ giữ User Story + Task, User Story đứng trư�
   ]);
   assert.deepEqual(types, [
     { id: "s1", kind: "story", label: "User Story" },
-    { id: "t", kind: "task", label: "Task" },
+    { id: "t", kind: "task", label: "Việc chính" },
   ]);
 });
 
 test("quickCreateTypes: space CRM chỉ có Deal → rỗng; space chỉ có Task → chỉ Task", () => {
   assert.deepEqual(quickCreateTypes([{ id: "d", name: "Deal" }]), []);
   assert.deepEqual(quickCreateTypes([]), []);
-  assert.deepEqual(quickCreateTypes([{ id: "t", name: "Task" }]), [{ id: "t", kind: "task", label: "Task" }]);
+  assert.deepEqual(quickCreateTypes([{ id: "t", name: "Task" }]), [{ id: "t", kind: "task", label: "Việc chính" }]);
 });
 
 test("spaceIdFromPath: lấy id space từ đường dẫn, ngoài space → null", () => {

@@ -19,13 +19,11 @@ import {
 } from "@/actions/process-templates";
 import {
   ALL_CATEGORIES,
-  NEW_EPIC,
   appliedNotice,
   applyBulkPic,
   canSubmitApply,
   customerOptionLabel,
   customerProjectsHref,
-  defaultEpicChoice,
   filterTemplatesByCategory,
   formatYmd,
   groupSteps,
@@ -300,8 +298,6 @@ function StepRow({
 function PreviewStep({
   preview,
   customerLabel,
-  epicId,
-  onEpic,
   assignees,
   onAssignee,
   bulkPic,
@@ -317,8 +313,6 @@ function PreviewStep({
   preview: TemplatePreview;
   /** Khách sẽ gắn vào việc. */
   customerLabel: string | null;
-  epicId: string;
-  onEpic: (v: string) => void;
   /** PIC từng việc (stepId → userId, "" = Chưa giao) — mặc định người phụ trách khách / người áp mẫu (OGS-131), sửa được từng dòng. */
   assignees: Readonly<Record<string, string>>;
   onAssignee: (stepId: string, picId: string) => void;
@@ -345,10 +339,6 @@ function PreviewStep({
   const people = preview.lead && !preview.members.some((m) => m.id === preview.lead?.id) ? [preview.lead, ...preview.members] : preview.members;
   const personOptions: CustomSelectOption[] = people.map((m) => ({ value: m.id, label: m.name }));
   const rowOptions: CustomSelectOption[] = [{ value: "", label: tlLibText("PIC_EMPTY_LABEL") }, ...personOptions];
-  const epicOptions: CustomSelectOption[] = [
-    ...preview.epics.map((e) => ({ value: e.id, label: e.label })),
-    ...(preview.canCreateEpic ? [{ value: NEW_EPIC, label: tr("taoNhomViecMoi", { name: preview.template.name }) }] : []),
-  ];
   return (
     <div className="space-y-4">
       <div className="text-[13px] text-slate-700">
@@ -377,17 +367,6 @@ function PreviewStep({
         </p>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField label={tr("nhomViecEpic")}>
-          {(id) =>
-            epicOptions.length === 0 ? (
-              <p data-apply-template-no-epic role="alert" className={ALERT_ERROR}>
-                {tr("duAnChuaCoEpic")}
-              </p>
-            ) : (
-              <CustomSelect aria-labelledby={id} value={epicId} onChange={onEpic} options={epicOptions} disabled={disabled} />
-            )
-          }
-        </SelectField>
         <div className="min-w-0 space-y-1.5">
           <label htmlFor={startId} className={FIELD_LABEL}>
             {tr("ngayBatDau")}
@@ -500,7 +479,6 @@ export function ApplyTemplateDialog({
   const [targetNotice, setTargetNotice] = useState<string | null>(null);
   const [preview, setPreview] = useState<TemplatePreview | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
-  const [epicId, setEpicId] = useState("");
   const [assignees, setAssignees] = useState<Record<string, string>>({});
   const [bulkPic, setBulkPic] = useState("");
   const [startDate, setStartDate] = useState(() => vnToday());
@@ -511,7 +489,7 @@ export function ApplyTemplateDialog({
   /** Số lần đổi khách — để bỏ danh sách dự án về muộn của lần chọn cũ. */
   const projectsRequest = useRef(0);
 
-  /** Tải xem trước; `keep` = tải lại sau lỗi (giữ nhóm việc / PIC / việc đã tích nếu còn hợp lệ). */
+  /** Tải xem trước; `keep` = tải lại sau lỗi (giữ PIC / việc đã tích nếu còn hợp lệ). */
   const loadPreview = async (
     keep: boolean,
     ids: { versionId: string; projectId: string; customerId: string } = { versionId, projectId, customerId },
@@ -521,11 +499,9 @@ export function ApplyTemplateDialog({
     try {
       const data = await previewTemplateApplication(ids.versionId, ids.projectId, ids.customerId || null);
       const open = pendingStepIds(data.steps, data.steps.filter((s) => s.existing).map((s) => s.id));
-      const epicValues = new Set([...data.epics.map((e) => e.id), ...(data.canCreateEpic ? [NEW_EPIC] : [])]);
       const people = new Set(data.members.map((m) => m.id).concat(data.lead ? [data.lead.id] : []));
       const fresh = initialAssignees(data.steps, data.lead?.id);
       setPreview(data);
-      setEpicId((prev) => (keep && epicValues.has(prev) ? prev : defaultEpicChoice(data.epics, data.template.name, data.canCreateEpic)));
       // PIC từng dòng: mặc định người phụ trách khách → người áp mẫu; tải lại sau lỗi thì giữ người đã chọn (còn là thành viên).
       setAssignees((prev) =>
         keep ? Object.fromEntries(Object.entries(fresh).map(([id, v]) => [id, id in prev && (prev[id] === "" || people.has(prev[id])) ? prev[id] : v])) : fresh,
@@ -639,7 +615,6 @@ export function ApplyTemplateDialog({
       const res = await applyTemplate({
         versionId: preview.template.versionId,
         projectId: preview.project.id,
-        epicId,
         customerId: customerId || null,
         startDate,
         stepIds: selectedIds,
@@ -663,9 +638,8 @@ export function ApplyTemplateDialog({
   };
 
   const missingPic = preview ? stepsMissingPic(preview.steps, selectedIds, assignees).length : 0;
-  const noEpic = !!preview && preview.epics.length === 0 && !preview.canCreateEpic;
-  const blocked = !preview || !!preview.blocker || noEpic || missingPic > 0;
-  const canSubmit = canSubmitApply({ epicId, selectedCount, pendingCount: pending.length, startDate, blocked, submitting });
+  const blocked = !preview || !!preview.blocker || missingPic > 0;
+  const canSubmit = canSubmitApply({ selectedCount, pendingCount: pending.length, startDate, blocked, submitting });
   const customerLabel = (() => {
     const c = customers.find((x) => x.id === customerId);
     return c ? customerOptionLabel(c) : (preset?.customer?.label ?? null);
@@ -731,8 +705,6 @@ export function ApplyTemplateDialog({
       <PreviewStep
         preview={preview}
         customerLabel={customerLabel}
-        epicId={epicId}
-        onEpic={setEpicId}
         assignees={assignees}
         onAssignee={(id, v) => setAssignees((prev) => ({ ...prev, [id]: v }))}
         bulkPic={bulkPic}

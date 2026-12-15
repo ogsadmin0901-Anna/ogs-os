@@ -9,7 +9,6 @@ import {
   clientsTaskTypeId,
   customerTaskPlacementProblem,
   defaultCustomerTaskProjectId,
-  pickProjectEpic,
   PROJECT_NOT_IN_CLIENTS,
   TARGET_NOT_CLIENTS,
   TYPE_NOT_TASK,
@@ -58,13 +57,4 @@ test("dự án chọn sẵn: đúng 1 dự án → chọn; 0 hoặc nhiều → 
   assert.equal(defaultCustomerTaskProjectId([{ id: "a" }]), "a");
   assert.equal(defaultCustomerTaskProjectId([]), "");
   assert.equal(defaultCustomerTaskProjectId([{ id: "a" }, { id: "b" }]), "");
-});
-
-test("nhóm việc: 1 nhóm tự chọn + ẩn ô; nhiều nhóm hiện ô; chưa có nhóm thì bỏ dự án tự chọn", () => {
-  assert.deepEqual(pickProjectEpic([{ id: "e1" }], true), { epicId: "e1", showEpicField: false, dropProject: false });
-  assert.deepEqual(pickProjectEpic([{ id: "e1" }], false), { epicId: "e1", showEpicField: false, dropProject: false });
-  assert.deepEqual(pickProjectEpic([{ id: "e1" }, { id: "e2" }], true), { epicId: "", showEpicField: true, dropProject: false });
-  assert.deepEqual(pickProjectEpic([], true), { epicId: "", showEpicField: false, dropProject: true });
-  // Người dùng tự chọn dự án chưa có nhóm → giữ dự án, hiện ô kèm lời báo (không âm thầm đổi lựa chọn).
-  assert.deepEqual(pickProjectEpic([], false), { epicId: "", showEpicField: true, dropProject: false });
 });

@@ -4,8 +4,9 @@
 // → xem trước (Epic, Ngày bắt đầu, bỏ tích việc) → tạo. Việc thuộc dự án qua Epic (SpaceProjectEpic) như Tạo nhanh (resolveProjectGroup).
 // Quyền (spec mục 8): xem mẫu = mọi người đăng nhập; dự án = readableProjectWhere; tạo = "create" ở space của dự án (planWorkItemCreate).
 // OGS-131 (góp ý 11/12): chỉ áp vào dự án KHÁCH trong space Clients (CRM) — bắt buộc chọn khách, dự án cùng space với khách; không bao
-// giờ cho dự án của space phát triển (OGS AI OS). Thành viên Clients có quyền tạo việc là áp được (không cần quyền sửa khách). Nhóm việc
-// chọn có sẵn hoặc "Tạo nhóm việc mới" theo tên mẫu; PIC mặc định người phụ trách khách → người đang áp mẫu, sửa được từng việc.
+// giờ cho dự án của space phát triển (OGS AI OS). Thành viên Clients có quyền tạo việc là áp được (không cần quyền sửa khách). OGS-163:
+// không còn ô Nhóm việc — việc vào Epic chung của dự án (tên = tên dự án, chưa có thì tạo cùng giao dịch; src/lib/projects/project-default-epic.ts),
+// không tạo nhóm theo tên mẫu nữa. PIC mặc định người phụ trách khách → người đang áp mẫu, sửa được từng việc.
 // Tạo việc dùng lõi chung (src/lib/work-item-create.ts): kiểm hết → 1 giao dịch ghi việc + dòng ghi đã áp + dòng khách ↔ task.
 // unique (dự án, bước) chống tạo trùng: bấm 2 lần / 2 người cùng bấm → cả giao dịch hoàn lại. Luật thuần: src/lib/process-templates/apply-model.ts.
 
@@ -15,17 +16,22 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
-import { canAccessSpace, isId, listReadableSpaceIds, readableWorkItemWhere } from "@/lib/authz";
+import { canAccessSpace, isId, listReadableSpaceIds } from "@/lib/authz";
 import { parseInput } from "@/lib/validations/goal";
-import { IN_DELIVERY } from "@/lib/intake";
 import { readableProjectWhere } from "@/lib/projects/project-access";
 import { serviceCategoryOptions } from "@/lib/projects/project-business";
 import { loadCustomerAccess, loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { taskCode } from "@/lib/crm/customer-work-model";
 import { displayCode, legacyCode } from "@/lib/work-item-task-code";
 import { quickCreateTypes } from "@/lib/quick-create/quick-create-model";
-import { EPIC_TYPE_NAME } from "@/lib/epic-type";
 import { finishWorkItemCreate, planWorkItemCreate, writeWorkItem, type WorkItemCreatePlan } from "@/lib/work-item-create";
+import {
+  EPIC_NOT_IN_PROJECT,
+  finishProjectDefaultEpic,
+  planProjectDefaultEpic,
+  withProjectEpic,
+  writeProjectDefaultEpic,
+} from "@/lib/projects/project-default-epic";
 import { ensureProcessTemplatesSeeded } from "@/lib/process-templates/apply-server";
 import { requireCommerceView } from "@/lib/commerce/commerce-access";
 import { isYmd } from "@/lib/calendar-time";
@@ -33,7 +39,6 @@ import { withAgentsForSpace } from "@/lib/system-users-server";
 import {
   MSG,
   NEW_EPIC,
-  PROJECT_GROUPS_MAX,
   defaultPicId,
   isTemplateApplyConflict,
   resolveStepAssignee,
@@ -235,11 +240,6 @@ async function taskTypeId(spaceId: string): Promise<string | null> {
   return quickCreateTypes(types).find((t) => t.kind === "task")?.id ?? null;
 }
 
-/** Loại Epic của space dự án (null = space không có) — để "Tạo nhóm việc mới". */
-async function epicTypeId(spaceId: string): Promise<string | null> {
-  return (await db.workItemType.findFirst({ where: { spaceId, name: EPIC_TYPE_NAME }, select: { id: true } }))?.id ?? null;
-}
-
 /** Việc đã tạo từ các bước của phiên bản trong dự án: stepId → việc. */
 async function existingApplications(projectId: string, stepIds: string[]) {
   const rows = await db.projectTemplateApplication.findMany({
@@ -250,39 +250,26 @@ async function existingApplications(projectId: string, stepIds: string[]) {
 }
 
 /**
- * Bước 3: phiên bản mẫu, các bước (kèm việc đã có), nhóm việc của dự án (+ tạo được nhóm mới không), PIC mặc định (OGS-131: người phụ
- * trách khách → người đang áp mẫu), người chọn làm PIC được, lý do không tạo được.
+ * Bước 3: phiên bản mẫu, các bước (kèm việc đã có), PIC mặc định (OGS-131: người phụ trách khách → người đang áp mẫu), người chọn làm PIC
+ * được, lý do không tạo được. OGS-163: không còn chọn nhóm việc (việc vào Epic chung của dự án).
  */
 export async function previewTemplateApplication(versionId: string, projectId: string, customerId?: string | null): Promise<TemplatePreview> {
   const session = await requireAuth();
   const [version, project, customer] = await Promise.all([loadVersion(versionId), loadProject(session, projectId), requiredCustomer(session, customerId)]);
   assertCustomerProject(project, customer);
-  const [{ lead, source }, epicRows, existing, canCreate, typeId, members, epicType, groupCount] = await Promise.all([
+  const [{ lead, source }, existing, canCreate, typeId, members] = await Promise.all([
     defaultLead(session, project.spaceId, customer.owner),
-    db.spaceProjectEpic.findMany({
-      where: { projectId: project.id, workItem: { AND: [readableWorkItemWhere(session), IN_DELIVERY] } },
-      orderBy: { sortOrder: "asc" },
-      select: { workItem: { select: { id: true, title: true, taskCode: true, taskNumber: true, space: { select: { key: true } } } } },
-    }),
     existingApplications(project.id, version.steps.map((s) => s.id)),
     canAccessSpace(session, project.spaceId, "create"),
     taskTypeId(project.spaceId),
     picOptions(project.spaceId),
-    epicTypeId(project.spaceId),
-    db.spaceProjectEpic.count({ where: { projectId: project.id } }),
   ]);
-  const epics = epicRows.map(({ workItem: w }) => {
-    const code = w.taskCode ?? taskCode(w.space?.key, w.taskNumber);
-    return { id: w.id, label: code ? `${code} ${w.title}` : w.title, title: w.title };
-  });
   return {
     template: { id: version.template.id, name: version.template.name, versionId: version.id, version: version.version },
     project: { id: project.id, name: project.name, code: project.projectCode, spaceId: project.spaceId, spaceName: project.space.name },
     lead,
     leadSource: source,
     members,
-    epics,
-    canCreateEpic: canCreate && !!epicType && groupCount < PROJECT_GROUPS_MAX,
     steps: version.steps.map((s) => {
       const assigneeId = stepAssigneeId(s.picRole, lead?.id);
       return {
@@ -305,8 +292,11 @@ export async function previewTemplateApplication(versionId: string, projectId: s
 const applySchema = z.strictObject({
   versionId: z.string().min(1).max(64),
   projectId: z.string().min(1).max(64),
-  /** Id nhóm việc có sẵn của dự án, hoặc NEW_EPIC = tạo nhóm việc mới mang tên mẫu. */
-  epicId: z.string().max(64),
+  /**
+   * OGS-163: hộp thoại không gửi nữa — việc vào Epic chung của dự án. API cũ còn gửi: id nhóm có sẵn của dự án → nhóm đó; "" / NEW_EPIC
+   * (trước là "tạo nhóm theo tên mẫu") → Epic chung.
+   */
+  epicId: z.string().max(64).optional(),
   customerId: z.string().min(1).max(64).nullable().optional(),
   startDate: z.string().max(10),
   stepIds: z.array(z.string().min(1).max(64)).max(200),
@@ -339,9 +329,9 @@ async function commerceRecordMatches(recordId: string | null | undefined, custom
 }
 
 /**
- * Tạo việc từ mẫu vào dự án. Kiểm như resolveProjectGroup (quick-create.ts): dự án đọc được, Epic thuộc dự án, quyền tạo việc ở space
- * (planWorkItemCreate). Khách (bắt buộc) phải xem được, cùng space Clients với dự án và đã gắn dự án. Ghi hết trong 1 giao dịch (kể cả
- * nhóm việc mới); lỗi bước nào thì không lưu gì.
+ * Tạo việc từ mẫu vào dự án: dự án đọc được, quyền tạo việc ở space (planWorkItemCreate), việc vào Epic chung của dự án (OGS-163).
+ * Khách (bắt buộc) phải xem được, cùng space Clients với dự án và đã gắn dự án. Ghi hết trong 1 giao dịch (kể cả Epic chung mới tạo);
+ * lỗi bước nào thì không lưu gì.
  */
 export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult> {
   const session = await requireAuth();
@@ -362,28 +352,6 @@ export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult
       select: { projectId: true },
     }));
   if (!linked) throw new ActionError(MSG.customerNotLinked);
-
-  // Nhóm việc: có sẵn của dự án, hoặc tạo mới (tên = tên mẫu) — kiểm loại Epic + số nhóm tối đa trước khi ghi.
-  if (!data.epicId) throw new ActionError(MSG.epicRequired);
-  let epicPlan: WorkItemCreatePlan | null = null;
-  let epicId: string | null = null;
-  if (data.epicId === NEW_EPIC) {
-    const epicType = await epicTypeId(project.spaceId);
-    if (!epicType) throw new ActionError(MSG.noEpicType);
-    if ((await db.spaceProjectEpic.count({ where: { projectId: project.id } })) >= PROJECT_GROUPS_MAX) throw new ActionError(MSG.groupsFull);
-    epicPlan = await planWorkItemCreate(session, {
-      spaceId: project.spaceId,
-      typeId: epicType,
-      title: version.template.name,
-      status: "TODO",
-      productId: project.productId ?? undefined,
-    });
-  } else {
-    if (!isId(data.epicId)) throw new ActionError(MSG.epicRequired);
-    const epic = await db.spaceProjectEpic.findFirst({ where: { workItemId: data.epicId, projectId: project.id }, select: { workItemId: true } });
-    if (!epic) throw new ActionError(MSG.epicNotInProject);
-    epicId = epic.workItemId;
-  }
 
   const typeId = await taskTypeId(project.spaceId);
   if (!typeId) throw new ActionError(MSG.noTaskType);
@@ -413,6 +381,12 @@ export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult
     throw new ActionError(MSG.picRequired);
   }
 
+  // Nhóm nhận việc (OGS-163): Epic chung của dự án — chưa có thì lập kế hoạch tạo (ghi cùng giao dịch với các việc).
+  if (!(await canAccessSpace(session, project.spaceId, "create"))) throw new ActionError(MSG.createDenied);
+  const requestedEpicId = data.epicId && data.epicId !== NEW_EPIC ? data.epicId : null;
+  const group = await planProjectDefaultEpic(session, project, requestedEpicId);
+  const epicId = group.epicId;
+
   // Kiểm hết (chỉ đọc) trước khi ghi: quyền tạo ở space, Epic cùng space + xem được, người làm là thành viên.
   const plans: { stepId: string; plan: WorkItemCreatePlan }[] = [];
   for (const stepId of selection.stepIds) {
@@ -436,18 +410,11 @@ export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult
   try {
     ({ items, newEpic } = await db.$transaction(
       async (tx) => {
-        let parentId = epicId;
-        let newEpic: WorkItem | null = null;
-        if (epicPlan) {
-          // Nhóm việc mới: tạo Epic rồi gắn cuối danh sách nhóm của dự án (như addProjectGroup), các việc nằm dưới nhóm này.
-          newEpic = await writeWorkItem(tx, epicPlan);
-          const last = await tx.spaceProjectEpic.aggregate({ where: { projectId: project.id }, _max: { sortOrder: true } });
-          await tx.spaceProjectEpic.create({ data: { workItemId: newEpic.id, projectId: project.id, sortOrder: (last._max.sortOrder ?? -1) + 1 } });
-          parentId = newEpic.id;
-        }
+        // Epic chung: có sẵn → dùng; chưa có → tạo + gắn cuối danh sách nhóm của dự án (khoá theo dự án, không sinh trùng).
+        const { epicId: parentId, created: newEpic } = await writeProjectDefaultEpic(tx, group);
         const out: WorkItem[] = [];
         for (const { stepId, plan } of plans) {
-          const item = await writeWorkItem(tx, { ...plan, data: { ...plan.data, parentId } });
+          const item = await writeWorkItem(tx, epicId ? plan : withProjectEpic(plan, parentId));
           await tx.projectTemplateApplication.create({
             data: { projectId: project.id, versionId: version.id, stepId, workItemId: item.id, createdById: session.user.id },
           });
@@ -460,11 +427,11 @@ export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult
     ));
   } catch (err) {
     if (isUniqueViolation(err) && isTemplateApplyConflict((err as Prisma.PrismaClientKnownRequestError).meta)) throw new ActionError(MSG.conflict);
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2003") throw new ActionError(MSG.epicNotInProject);
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2003") throw new ActionError(EPIC_NOT_IN_PROJECT);
     throw err;
   }
 
-  if (epicPlan && newEpic) await finishWorkItemCreate(epicPlan, newEpic);
+  await finishProjectDefaultEpic(group, newEpic);
   for (let i = 0; i < items.length; i++) await finishWorkItemCreate(plans[i].plan, items[i]);
   revalidatePath(`/spaces/${project.spaceId}/projects`);
   revalidatePath(`/spaces/${access.customer.spaceId}/customers/${customerId}`);

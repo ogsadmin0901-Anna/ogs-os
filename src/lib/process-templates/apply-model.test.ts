@@ -4,15 +4,12 @@ import {
   ALL_CATEGORIES,
   MSG,
   PIC_ROLE_PROJECT_LEAD,
-  NEW_EPIC,
   appliedNotice,
   applyBulkPic,
   CUSTOMER_PROJECTS_TAB,
   canSubmitApply,
   customerOptionLabel,
   customerProjectsHref,
-  defaultEpicChoice,
-  defaultEpicId,
   defaultPicId,
   filterTemplatesByCategory,
   formatYmd,
@@ -90,10 +87,9 @@ test("submitLabel: Tạo n việc / Đang tạo… / Đã đủ việc", () => {
   assert.equal(submitLabel(0, 0, false), "Đã đủ việc");
 });
 
-test("canSubmitApply: khoá khi thiếu Epic, tích 0 việc, đủ việc, bị chặn, đang gửi, ngày sai", () => {
-  const ok = { epicId: "e1", selectedCount: 2, pendingCount: 6, startDate: "2026-12-09", blocked: false, submitting: false };
+test("canSubmitApply: khoá khi tích 0 việc, đủ việc, bị chặn, đang gửi, ngày sai (OGS-163: không cần chọn nhóm việc)", () => {
+  const ok = { selectedCount: 2, pendingCount: 6, startDate: "2026-12-09", blocked: false, submitting: false };
   assert.equal(canSubmitApply(ok), true);
-  assert.equal(canSubmitApply({ ...ok, epicId: "" }), false);
   assert.equal(canSubmitApply({ ...ok, selectedCount: 0 }), false);
   assert.equal(canSubmitApply({ ...ok, pendingCount: 0 }), false);
   assert.equal(canSubmitApply({ ...ok, blocked: true }), false);
@@ -119,9 +115,7 @@ test("filterTemplatesByCategory: Tất cả → mọi mẫu; giá trị cụ th�
   assert.deepEqual(filterTemplatesByCategory(list, "none").map((t) => t.id), []);
 });
 
-test("defaultEpicId / formatYmd", () => {
-  assert.equal(defaultEpicId([{ id: "e1" }, { id: "e2" }]), "e1");
-  assert.equal(defaultEpicId([]), "");
+test("formatYmd", () => {
   assert.equal(formatYmd("2026-12-09"), "09/12/2026");
 });
 
@@ -206,14 +200,3 @@ test("OGS-131 resolveStepAssignee: chọn từng dòng → ô PIC chung → mặ
   assert.equal(resolveStepAssignee({ ...base, picRole: null, assignees: { a: "toan" } }), "toan");
 });
 
-test("OGS-131 defaultEpicChoice: nhóm trùng tên mẫu → nhóm đó; không có → Tạo nhóm việc mới; không tạo được → nhóm đầu", () => {
-  const epics = [
-    { id: "e1", title: "Setup" },
-    { id: "e2", title: "E-commerce · Vận hành tuần " },
-  ];
-  assert.equal(defaultEpicChoice(epics, "e-commerce · vận hành tuần", true), "e2");
-  assert.equal(defaultEpicChoice(epics, "UGC Booking", true), NEW_EPIC);
-  assert.equal(defaultEpicChoice(epics, "UGC Booking", false), "e1");
-  assert.equal(defaultEpicChoice([], "UGC Booking", true), NEW_EPIC);
-  assert.equal(defaultEpicChoice([], "UGC Booking", false), "");
-});

@@ -6,7 +6,7 @@ export type QuickCreateKind = "story" | "task";
 export interface QuickCreateType {
   id: string;
   kind: QuickCreateKind;
-  /** Nhãn trên ô Loại: "User Story" / "Task" (không dùng tên gốc trong space, vd "Story"). */
+  /** Nhãn trên ô Loại: "User Story" / "Việc chính" (loại Task — OGS-163; không dùng tên gốc trong space, vd "Story"). */
   label: string;
 }
 
@@ -42,7 +42,8 @@ export function quickCreateCodeLabel(code: string | null | undefined, name: stri
 
 const STORY_TYPE = /^(user )?story$/i;
 const TASK_TYPE = /^task$/i;
-const KIND_LABEL: Record<QuickCreateKind, string> = { story: "User Story", task: "Task" };
+// OGS-163: loại Task hiện "Việc chính" ở form tạo việc (thuật ngữ OGS-161); nơi khác vẫn ghi "Task".
+const KIND_LABEL: Record<QuickCreateKind, string> = { story: "User Story", task: "Việc chính" };
 
 export const QUICK_CREATE_DEFAULT_KIND: QuickCreateKind = "story";
 

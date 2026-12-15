@@ -60,10 +60,6 @@ export interface TemplatePreview {
   leadSource: "customer" | "applier" | "none";
   /** Người chọn làm PIC được (thành viên còn hoạt động của space dự án; bot AI cuối danh sách). */
   members: { id: string; name: string }[];
-  /** Nhóm việc (Epic) của dự án (thứ tự sortOrder); `title` = tên nhóm (so với tên mẫu để chọn mặc định). */
-  epics: { id: string; label: string; title: string }[];
-  /** Tạo được nhóm việc mới theo tên mẫu (space có loại Epic, dự án chưa đủ số nhóm tối đa). */
-  canCreateEpic: boolean;
   steps: TemplatePreviewStep[];
   existingCount: number;
   /** Lý do không tạo được (thiếu quyền tạo việc / space không có loại Task); null = tạo được. */

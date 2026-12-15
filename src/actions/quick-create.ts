@@ -3,7 +3,7 @@
 // Nút "+ Tạo nhanh" trên thanh trên (EXC-1731 → OGS-71 → OGS-62): danh sách space tạo được User Story / Task, thành viên + sprint
 // của space để chọn người làm / sprint, và tạo việc — tạo thật bằng createWorkItem (kiểm quyền tạo + người làm là thành viên), ở đây
 // chỉ chặn thêm loại việc. OGS-62: menu Khách / Deal / Task theo quyền (getQuickCreateMenu — quyền tính Ở SERVER), dữ liệu cho form
-// Khách (OGS-57) / Deal (OGS-60) dùng lại ở thanh trên, điền sẵn dự án cho Task (projectId + nhóm việc Epic).
+// Khách (OGS-57) / Deal (OGS-60) dùng lại ở thanh trên, điền sẵn dự án cho Task (projectId — OGS-163: việc vào Epic chung của dự án).
 
 import { z } from "zod";
 import { quickCreateExtraShape } from "@/lib/quick-create-extra";
@@ -30,6 +30,13 @@ import { quickCreateKinds, type QuickCreateMenu } from "@/lib/quick-create/quick
 import { isCurrentSprint } from "@/lib/agent/sprint-scope";
 import { finishWorkItemCreate, planWorkItemCreate, writeWorkItem } from "@/lib/work-item-create";
 import { getDevSpaceCreateGuard, type DevSpaceCreateGuard } from "@/lib/work-kind/work-kind-server";
+import {
+  finishProjectDefaultEpic,
+  planProjectDefaultEpic,
+  withProjectEpic,
+  writeProjectDefaultEpic,
+  type ProjectEpicPlan,
+} from "@/lib/projects/project-default-epic";
 import {
   QUICK_CREATE_CUSTOMER_REQUIRED,
   quickCreateCode,
@@ -157,10 +164,16 @@ const createSchema = z.strictObject({
   sprintId: z.string().min(1).max(64).optional(),
   /** Ngày làm "YYYY-MM-DD" → startDate (ô "Start Date" ở màn chi tiết); createWorkItem kiểm ngày hợp lệ. */
   startDate: z.string().max(10).optional(),
-  /** OGS-62: tạo trong dự án (điền sẵn khi đang ở trang dự án) → việc là con của nhóm việc (Epic) `epicId` của dự án. */
+  /**
+   * OGS-62: tạo trong dự án → việc là con của 1 nhóm việc (Epic) của dự án. OGS-163: form không còn ô Nhóm việc — không gửi `epicId` thì
+   * máy chủ dùng Epic chung của dự án (tên = tên dự án, chưa có thì tạo); `epicId` chỉ còn cho API cũ, phải là nhóm của dự án.
+   */
   projectId: z.string().min(1).max(64).optional(),
   epicId: z.string().min(1).max(64).optional(),
-  /** OGS-131: space CRM (Clients) — khách (bắt buộc ở form), deal của khách (tuỳ chọn). Space khác → không nhận. */
+  /**
+   * OGS-131: space CRM (Clients) — khách (bắt buộc ở form), deal của khách (tuỳ chọn). Space khác → không nhận. OGS-163: form bỏ ô Deal;
+   * `dealId` chỉ còn cho API cũ.
+   */
   customerId: z.string().min(1).max(64).optional(),
   dealId: z.string().min(1).max(64).optional(),
   // OGS-35 — mục "Thêm thông tin": createWorkItem kiểm giá trị (trạng thái + điều kiện PIC / lý do, link http(s), người là thành viên).
@@ -171,7 +184,8 @@ const createSchema = z.strictObject({
 /**
  * Tạo User Story / Task (không Epic; có Sprint thì vào sprint đó, không thì vào Backlog) rồi trả mã để báo "Đã tạo <mã>".
  * OGS-131: space CRM (Clients) — bắt buộc khách; dự án (nếu chọn) phải đã gắn khách; deal (nếu chọn) là deal của khách. Task + dòng nối
- * khách ↔ task + liên kết "liên quan" tới deal ghi trong CÙNG 1 giao dịch (lỗi bước nào thì không lưu gì).
+ * khách ↔ task + liên kết "liên quan" tới deal ghi trong CÙNG 1 giao dịch (lỗi bước nào thì không lưu gì). OGS-163: có dự án → việc vào
+ * Epic chung của dự án; Epic chung chưa có thì tạo + gắn vào dự án trong cùng giao dịch đó.
  */
 export async function quickCreateWorkItem(input: unknown): Promise<QuickCreateResult> {
   const session = await requireAuth();
@@ -185,7 +199,7 @@ export async function quickCreateWorkItem(input: unknown): Promise<QuickCreateRe
     if (sprint?.status === "COMPLETED") throw new ActionError(SPRINT_CLOSED);
   }
   const customer = await resolveTaskCustomer(session, spaceId, data.customerId, data.dealId);
-  const inProject = data.projectId ? await resolveProjectGroup(session, spaceId, data.projectId, data.epicId) : null;
+  const project = data.projectId ? await resolveProject(session, spaceId, data.projectId) : null;
   if (customer && data.projectId) {
     const linked = await db.crmCustomerProject.findUnique({
       where: { customerId_projectId: { customerId: customer.customerId, projectId: data.projectId } },
@@ -193,6 +207,8 @@ export async function quickCreateWorkItem(input: unknown): Promise<QuickCreateRe
     });
     if (!linked) throw new ActionError(PROJECT_NOT_OF_CUSTOMER);
   }
+  // OGS-163: nhóm nhận việc = Epic chung của dự án (chưa có thì tạo cùng giao dịch) — kiểm quyền tạo ở space trước khi lập kế hoạch Epic.
+  const group: ProjectEpicPlan | null = project ? await planProjectDefaultEpic(session, project, data.epicId) : null;
   const plan = await planWorkItemCreate(session, {
     spaceId,
     typeId: data.typeId,
@@ -202,8 +218,8 @@ export async function quickCreateWorkItem(input: unknown): Promise<QuickCreateRe
     assigneeId: data.assigneeId,
     sprintId: data.sprintId,
     startDate: data.startDate || undefined,
-    parentId: inProject?.epicId,
-    productId: inProject?.productId ?? undefined,
+    parentId: group?.epicId ?? undefined,
+    productId: project?.productId ?? undefined,
     status: data.status,
     priority: data.priority,
     deadline: data.deadline || undefined,
@@ -217,16 +233,18 @@ export async function quickCreateWorkItem(input: unknown): Promise<QuickCreateRe
     remindUserIds: data.remindUserIds,
     remindAt: data.remindAt || undefined,
   });
-  const item = await db.$transaction(async (tx) => {
-    const created = await writeWorkItem(tx, plan);
+  const { item, epic } = await db.$transaction(async (tx) => {
+    const epic = group ? await writeProjectDefaultEpic(tx, group) : null;
+    const created = await writeWorkItem(tx, epic && !group?.epicId ? withProjectEpic(plan, epic.epicId) : plan);
     if (customer) {
       await tx.crmCustomerWorkItem.create({ data: { customerId: customer.customerId, workItemId: created.id, createdById: session.user.id } });
       if (customer.dealId) {
         await tx.workItemLink.create({ data: { sourceId: created.id, linkType: "RELATES_TO", targetWorkItemId: customer.dealId } });
       }
     }
-    return created;
+    return { item: created, epic };
   });
+  if (group && epic) await finishProjectDefaultEpic(group, epic.created);
   await finishWorkItemCreate(plan, item);
   const space = await db.space.findUnique({ where: { id: spaceId }, select: { key: true } });
   // Mã chính TASK-#### (OGS-35); DB chưa đánh số → mã cũ KEY-n.
@@ -237,8 +255,6 @@ export async function quickCreateWorkItem(input: unknown): Promise<QuickCreateRe
 
 const PROJECT_NOT_FOUND = "Dự án không tồn tại hoặc bạn không xem được";
 const PROJECT_SPACE_MISMATCH = "Dự án không thuộc space đã chọn";
-const EPIC_REQUIRED = "Chọn nhóm việc (Epic) của dự án";
-const EPIC_NOT_IN_PROJECT = "Nhóm việc (Epic) không thuộc dự án đã chọn";
 const NOT_CRM = "Chỉ tạo được ở space CRM";
 const CUSTOMER_ONLY_CRM = "Chỉ gắn khách / deal cho việc ở space CRM";
 const CUSTOMER_NOT_IN_SPACE = "Khách hàng không thuộc space đã chọn";
@@ -250,24 +266,20 @@ const TARGET_LIMIT = 200;
 const DEAL_DENIED = "Bạn không có quyền tạo deal ở space này";
 const CUSTOMER_PICK_LIMIT = 20;
 
-/** Dự án người gọi xem được, thuộc đúng space, và Epic là nhóm việc của dự án → id Epic (cha của việc mới) + sản phẩm dự án. */
-async function resolveProjectGroup(
+/** Dự án người gọi xem được, thuộc đúng space (OGS-163: không còn bắt chọn nhóm việc — máy chủ dùng Epic chung của dự án). */
+async function resolveProject(
   session: Awaited<ReturnType<typeof requireAuth>>,
   spaceId: string,
   projectId: string,
-  epicId: string | undefined,
-): Promise<{ epicId: string; productId: string | null }> {
+): Promise<{ id: string; name: string; spaceId: string; productId: string | null }> {
   if (!isId(projectId)) throw new ActionError(PROJECT_NOT_FOUND);
   const project = await db.spaceProject.findFirst({
     where: { AND: [await readableProjectWhere(session), { id: projectId }] },
-    select: { id: true, spaceId: true, productId: true },
+    select: { id: true, name: true, spaceId: true, productId: true },
   });
   if (!project) throw new ActionError(PROJECT_NOT_FOUND);
   if (project.spaceId !== spaceId) throw new ActionError(PROJECT_SPACE_MISMATCH);
-  if (!epicId || !isId(epicId)) throw new ActionError(EPIC_REQUIRED);
-  const link = await db.spaceProjectEpic.findFirst({ where: { workItemId: epicId, projectId: project.id }, select: { workItemId: true } });
-  if (!link) throw new ActionError(EPIC_NOT_IN_PROJECT);
-  return { epicId: link.workItemId, productId: project.productId };
+  return project;
 }
 
 /**
