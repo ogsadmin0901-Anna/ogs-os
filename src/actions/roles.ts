@@ -242,6 +242,9 @@ export async function assignUserRoles(userId: string, roleIds: string[]) {
  * không còn role hệ thống nào → giữ nguyên. Đổi sang / khỏi ADMIN đã bị chặn ở trên nếu người gọi không phải ADMIN.
  */
 async function syncEnumRoleFromAssignments(userId: string, currentEnum: string): Promise<void> {
+  // Bot (enum SYSTEM) giữ nguyên SYSTEM dù được gán role ở /roles: 11/12 gán qa + dev cho 5 bot → enum SYSTEM bị ghi thành QA → OGS-146
+  // chặn space Dự án (chỉ SYSTEM được miễn) → bot không thấy việc, Agent Dev đứng 3 ngày (15/12). Role gán vẫn cộng quyền như thường.
+  if (currentEnum === "SYSTEM") return;
   const systemRoles = await db.userRoleAssignment.findMany({
     where: { userId, role: { isSystem: true } },
     select: { role: { select: { key: true, sortOrder: true } } },
