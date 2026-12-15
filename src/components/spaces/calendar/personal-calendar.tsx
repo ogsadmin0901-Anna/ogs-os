@@ -144,7 +144,7 @@ export function PersonalCalendar({ context, initialDate, initialPerson, initialD
     person: initialPerson,
     data: initialData,
   }));
-  const { shown, loading, error, retry, updateBlocks, upsertBlock, removeBlock } = useCalendarRange({
+  const { shown, loading, error, retry, reload, updateBlocks, upsertBlock, removeBlock } = useCalendarRange({
     initial: initialShown,
     request: { range: week, person },
   });
@@ -266,6 +266,11 @@ export function PersonalCalendar({ context, initialDate, initialPerson, initialD
     },
     [updateBlocks, patchDeadlines, bumpTasks],
   );
+  // Đổi hạn (ngày + giờ — OGS-152) trong popup → tải lại tuần (chip hạn chót đổi ngày / giờ) + panel việc.
+  const onTaskDueChanged = useCallback(() => {
+    reload();
+    bumpTasks();
+  }, [reload, bumpTasks]);
   // Đã lưu trạng thái / % trong popup → % trên chip hạn chót + khối đổi ngay (không tải lại tuần).
   const onTaskProgress = useCallback(
     (updates: TaskProgressUpdate[]) => {
@@ -448,6 +453,7 @@ export function PersonalCalendar({ context, initialDate, initialPerson, initialD
           onTaskTitle={setTaskTitle}
           onTaskChanged={onTaskChanged}
           onTaskProgress={onTaskProgress}
+          onTaskDueChanged={onTaskDueChanged}
           onShowBlock={openBlock}
           taskSchedule={readOnlyReason ? undefined : taskSchedule}
         />

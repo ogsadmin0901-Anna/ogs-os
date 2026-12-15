@@ -61,6 +61,8 @@ interface MyWorkBase {
   sprint: { id: string; name: string } | null;
   /** Hạn chót "YYYY-MM-DD" dùng để xếp nhóm — subtask chưa có hạn lấy hạn của việc cha. */
   deadline: Ymd | null;
+  /** Giờ hạn "HH:mm" (GMT+7 — OGS-152) của `deadline`; null / thiếu = chỉ ngày (hạn 23:59). */
+  deadlineTime?: string | null;
   /** `deadline` là hạn của việc cha (subtask chưa đặt hạn riêng). */
   deadlineFromParent: boolean;
   /** Ước lượng (giờ) — null = chưa ước lượng. */

@@ -42,7 +42,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
  * Mục "Phối hợp & kết quả" của panel việc (OGS-35): người phối hợp, người duyệt, link đầu vào / kết quả, nhắc ai / lúc nào (GMT+7),
  * lý do bị chặn (khi Bị chặn). Mỗi ô lưu ngay (autoSave của panel — lỗi máy chủ hiện toast, ô trả về giá trị cũ).
  */
-export function TaskExtraSection({ item, status, members, readOnly, autoSave, onEditBlockedReason }: {
+export function TaskExtraSection({ item, status, members, readOnly, autoSave, onEditBlockedReason, hideResultLinks = false }: {
   item: TaskExtraValues;
   status: string;
   members: readonly Person[];
@@ -50,6 +50,8 @@ export function TaskExtraSection({ item, status, members, readOnly, autoSave, on
   autoSave: (patch: Record<string, unknown>, revert?: () => void) => Promise<void>;
   /** Sửa lý do bị chặn (mở hộp nhập lý do của panel). */
   onEditBlockedReason: () => void;
+  /** OGS-152: Task đã có mục "Kết quả" ở đầu trang → bỏ dòng Link kết quả ở đây. */
+  hideResultLinks?: boolean;
 }) {
   const t = useTranslations("components.spaces.taskFields.taskExtraSection");
   const [collaboratorIds, setCollaboratorIds] = useState<string[]>(item.collaboratorIds ?? []);
@@ -103,10 +105,12 @@ export function TaskExtraSection({ item, status, members, readOnly, autoSave, on
           <LinksField label={t("linkDauVao")} value={inputLinks} disabled={readOnly}
             onSave={(links) => save(links, inputLinks, setInputLinks, { inputLinks: links })} />
         </Row>
-        <Row label={t("linkKetQua")}>
-          <LinksField label={t("linkKetQua")} value={resultLinks} disabled={readOnly}
-            onSave={(links) => save(links, resultLinks, setResultLinks, { resultLinks: links })} />
-        </Row>
+        {!hideResultLinks && (
+          <Row label={t("linkKetQua")}>
+            <LinksField label={t("linkKetQua")} value={resultLinks} disabled={readOnly}
+              onSave={(links) => save(links, resultLinks, setResultLinks, { resultLinks: links })} />
+          </Row>
+        )}
         <Row label={t("nhacAi")}>
           <PeopleMultiField label={t("nhacAi")} value={remindUserIds} members={members} disabled={readOnly}
             onSave={(ids) => save(ids, remindUserIds, setRemindUserIds, { remindUserIds: ids })} />

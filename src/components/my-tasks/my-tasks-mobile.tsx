@@ -62,7 +62,7 @@ function TaskCard({ entry, today, onOpen, complete }: {
         <span className="text-slate-500">{t("han")} </span>
         {entry.deadline ? (
           <span className={overdue ? "font-semibold text-red-600" : "font-medium text-slate-800"}>
-            {deadlineText(tFormat, entry.deadline, today, locale)}
+            {deadlineText(tFormat, entry.deadline, today, locale, entry.deadlineTime)}
             {entry.deadlineFromParent && <span className="font-normal text-slate-500"> · {t("theoViecCha")}</span>}
           </span>
         ) : (

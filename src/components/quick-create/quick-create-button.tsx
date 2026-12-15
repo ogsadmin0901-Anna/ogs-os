@@ -65,7 +65,7 @@ import {
   type QuickCreateCustomerValue,
 } from "@/components/quick-create/quick-create-customer-fields";
 import { useTranslations } from "next-intl";
-import { compactAssignee, compactFormActive, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
+import { compactAssignee, compactFormActive, compactToggleKind, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
 import type { Translate } from "@/i18n/translate";
 
 // Máy tính / tablet: nút "+ Tạo nhanh" trên thanh trên. Điện thoại (< 768px — OGS-74 / UX-05): nút tròn nổi 56px góc phải dưới, nằm
@@ -402,11 +402,12 @@ export function QuickCreateDialog({
   const typeKind = space?.types.find((t) => t.id === typeId)?.kind;
   const compactRule = isCompactWorkItem(
     { typeName: typeKind === "task" ? "Task" : typeKind ?? null },
-    { type: space?.type },
+    { type: space?.type, key: space?.key },
     compactAssignee(assigneeId, options?.members ?? []),
   );
   const [showAdvanced, setShowAdvanced] = useState(false);
   const compact = compactFormActive(compactRule, showAdvanced);
+  const toggleKind = compactToggleKind(compactRule, { isSystemAdmin: !!options?.viewerIsAdmin, canEdit: true });
   const assigneeOptions = useMemo(
     () => [{ value: "", label: tr("chuaGiao"), leading: <EmptyOptionAvatar /> }, ...personOptions(options?.members ?? [])],
     [options?.members, tr],
@@ -700,10 +701,13 @@ export function QuickCreateDialog({
                 </div>
               )}
             </div>
-            {compactRule && options?.viewerIsAdmin && (
-              <button type="button" onClick={() => setShowAdvanced((v) => !v)} aria-pressed={showAdvanced}
+            {/* OGS-132 / OGS-152: mở lại ô đã ẩn của form gọn (không lưu) — Admin: "Hiện trường nâng cao"; người tạo: "Thêm trường". */}
+            {toggleKind && (
+              <button type="button" onClick={() => setShowAdvanced((v) => !v)} aria-pressed={showAdvanced} data-compact-toggle={toggleKind}
                 className="text-[12px] font-medium text-blue-600 hover:text-blue-700 hover:underline">
-                {showAdvanced ? tr("anTruongNangCao") : tr("hienTruongNangCao")}
+                {toggleKind === "admin"
+                  ? (showAdvanced ? tr("anTruongNangCao") : tr("hienTruongNangCao"))
+                  : (showAdvanced ? tr("anBotTruong") : tr("themTruong"))}
               </button>
             )}
 

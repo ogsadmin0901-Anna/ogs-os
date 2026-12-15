@@ -15,6 +15,7 @@ import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
 import type { CompleteTaskChange } from "@/components/complete-task/use-complete-task";
+import { withDueTime } from "@/lib/work-item-deadline-model";
 
 // Danh sách của panel "Việc cần làm": SUBTASK ưu tiên — subtask gom dưới việc cha (dòng cha là tiêu đề, không kéo được,
 // "x/y subtask" = số subtask đã xếp lịch / số subtask chưa xong, ô checklist = subtask đã xong / tổng), mỗi subtask là
@@ -85,7 +86,7 @@ function TaskRow({ task, today, meId, disabledReason, onSchedule, onDragStart, o
           {unscheduled && <UnscheduledBadge />}
           {task.deadline && (
             <span className={`ml-auto shrink-0 text-[11px] font-medium ${overdue ? "text-red-600" : "text-slate-500"}`}>
-              {overdue ? t("quaHan") : t("han")} {formatDayMonth(task.deadline, locale)}
+              {overdue ? t("quaHan") : t("han")} {withDueTime(formatDayMonth(task.deadline, locale), task.deadlineTime)}
             </span>
           )}
         </div>

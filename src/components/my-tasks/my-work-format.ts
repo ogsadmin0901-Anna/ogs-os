@@ -4,6 +4,7 @@ import { formatHm } from "@/lib/calendar-task-metrics";
 import type { MyWorkEntry, MyWorkNextBlock } from "@/lib/my-work-types";
 import type { Translate } from "@/i18n/translate";
 import type { AppLocale } from "@/i18n/locale";
+import { withDueTime } from "@/lib/work-item-deadline-model";
 
 // Câu chữ gọn cho dòng "Việc của tôi" — THUẦN, giờ VN (src/lib/calendar-time.ts) nên server / client ra cùng chữ.
 
@@ -58,24 +59,24 @@ export function deadlineRelative(t: Translate, deadline: Ymd, today: Ymd): strin
   return days === 0 ? t("homNay") : days > 0 ? t("conNgay", { days }) : t("quaHanNgay", { value: -days });
 }
 
-/** "Hôm nay" · "Ngày mai" · "Hôm qua" · "24/10". */
-export function deadlineText(t: Translate, deadline: Ymd, today: Ymd, locale: AppLocale): string {
-  if (deadline === today) return t("homNay2");
-  if (deadline === addDays(today, 1)) return t("ngayMai");
-  if (deadline === addDays(today, -1)) return t("homQua");
-  return formatDayMonth(deadline, locale);
+/** "Hôm nay" · "Ngày mai" · "Hôm qua" · "24/10" — có giờ hạn (OGS-152) thì thêm " 14:00". */
+export function deadlineText(t: Translate, deadline: Ymd, today: Ymd, locale: AppLocale, time?: string | null): string {
+  if (deadline === today) return withDueTime(t("homNay2"), time);
+  if (deadline === addDays(today, 1)) return withDueTime(t("ngayMai"), time);
+  if (deadline === addDays(today, -1)) return withDueTime(t("homQua"), time);
+  return withDueTime(formatDayMonth(deadline, locale), time);
 }
 
 /** Tooltip của hạn: "Hạn 24/10 · còn 2 ngày" / "Hạn 20/10 · quá hạn 2 ngày" (+ "của việc cha"). */
 export function deadlineHint(
   t: Translate,
-  entry: Pick<MyWorkEntry, "deadline" | "deadlineFromParent">,
+  entry: Pick<MyWorkEntry, "deadline" | "deadlineFromParent" | "deadlineTime">,
   today: Ymd,
   locale: AppLocale,
 ): string {
   if (!entry.deadline) return t("chuaCoHan");
   const owner = entry.deadlineFromParent ? t("cuaViecCha") : "";
-  return t("han", { value: formatDayMonth(entry.deadline, locale), owner, value2: deadlineRelative(t, entry.deadline, today) });
+  return t("han", { value: withDueTime(formatDayMonth(entry.deadline, locale), entry.deadlineTime), owner, value2: deadlineRelative(t, entry.deadline, today) });
 }
 
 /** Ngày của khối: "Hôm nay" · "Mai" · "T5" (≤ 6 ngày tới) · "T5 30/10". */

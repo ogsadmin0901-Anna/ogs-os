@@ -48,7 +48,7 @@ function DeadlineCell({ entry, today }: { entry: MyWorkEntry; today: Ymd }) {
       className={`whitespace-nowrap tabular-nums ${tone} ${entry.deadlineFromParent ? "underline decoration-dotted underline-offset-2" : ""}`}
     >
       {bucket === "overdue" && <span className="sr-only">{t("quaHan")} </span>}
-      {deadlineText(tMyWorkFormat, entry.deadline, today, locale)}
+      {deadlineText(tMyWorkFormat, entry.deadline, today, locale, entry.deadlineTime)}
     </span>
   );
 }

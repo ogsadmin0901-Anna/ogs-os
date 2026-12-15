@@ -36,6 +36,8 @@ export function useCalendarRange({ initial, request }: { initial: ShownRange; re
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const requestRef = useRef(0);
+  // reload(): tải lại tuần đang xem kể cả khi đã có dữ liệu (vd đổi hạn việc trong popup — OGS-152).
+  const forceRef = useRef(false);
   const shownRef = useRef(shown);
   useEffect(() => {
     shownRef.current = shown;
@@ -47,7 +49,9 @@ export function useCalendarRange({ initial, request }: { initial: ShownRange; re
   // Đồng bộ dữ liệu với thứ đang xem (đổi tuần / người).
   useEffect(() => {
     const requestId = ++requestRef.current;
-    if (covers(shownRef.current, { range: { from, to }, person })) {
+    const force = forceRef.current;
+    forceRef.current = false;
+    if (!force && covers(shownRef.current, { range: { from, to }, person })) {
       setLoading(false);
       setError(null);
       return;
@@ -69,6 +73,10 @@ export function useCalendarRange({ initial, request }: { initial: ShownRange; re
   }, [from, to, person, retryKey, t]);
 
   const retry = useCallback(() => setRetryKey((key) => key + 1), []);
+  const reload = useCallback(() => {
+    forceRef.current = true;
+    setRetryKey((key) => key + 1);
+  }, []);
 
   const updateBlocks = useCallback((update: BlocksUpdater) => {
     setShown((current) => ({ ...current, data: { ...current.data, blocks: update(current.data.blocks) } }));
@@ -93,5 +101,5 @@ export function useCalendarRange({ initial, request }: { initial: ShownRange; re
     [updateBlocks],
   );
 
-  return { shown, loading, error, retry, updateBlocks, upsertBlock, removeBlock };
+  return { shown, loading, error, retry, reload, updateBlocks, upsertBlock, removeBlock };
 }

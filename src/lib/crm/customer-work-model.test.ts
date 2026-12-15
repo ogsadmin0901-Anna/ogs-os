@@ -39,6 +39,9 @@ test("deadlineWrite: lưu ngày giờ ghi luôn ô ngày (AC5)", () => {
   // 00:30 GMT+7 vẫn là ngày 09 (UTC còn là 08).
   assert.deepEqual(deadlineWrite(null, { deadlineAt: vn("2026-12-09T00:30:00") }).deadline, day("2026-12-09"));
   assert.deepEqual(deadlineWrite({ deadlineAt: at }, { deadlineAt: null }), { deadlineAt: null, deadline: null });
+  // OGS-152: xoá giờ, giữ ngày → chỉ còn ngày (hạn 23:59).
+  assert.deepEqual(deadlineWrite({ deadlineAt: at }, { deadlineAt: null, deadline: day("2026-12-09") }), { deadlineAt: null, deadline: day("2026-12-09") });
+  assert.deepEqual(deadlineWrite({ deadlineAt: at }, { deadlineAt: null, deadline: null }), { deadlineAt: null, deadline: null });
 });
 
 test("deadlineWrite: sửa ô ngày cũ giữ giờ, dời ngày; xoá ngày xoá luôn giờ", () => {

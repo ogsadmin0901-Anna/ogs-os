@@ -254,6 +254,9 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
     [fetchScope, scope, tMyWorkFormat],
   );
 
+  // OGS-152: đổi hạn (ngày + giờ) trong chi tiết → tải lại danh sách (cột Hạn hiện giờ mới).
+  const onDueChanged = useCallback(() => fetchScope(scope, true), [fetchScope, scope]);
+
   const markCompleted = useCallback((key: string, hidden: boolean) => {
     setCompletedKeys((current) => {
       const next = new Set(current);
@@ -395,9 +398,9 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
         {creating && <QuickCreateDialog onClose={() => setCreating(false)} onCreated={onCreated} />}
       </div>
       {isMobile && opened ? (
-        <MyTaskMobileDetail key={`${opened.kind}-${opened.id}`} entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} complete={completeHandlers} />
+        <MyTaskMobileDetail key={`${opened.kind}-${opened.id}`} entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} onDueChanged={onDueChanged} complete={completeHandlers} />
       ) : (
-        <MyTaskDrawer entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} focusStatus={focusStatus} complete={completeHandlers} />
+        <MyTaskDrawer entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} onDueChanged={onDueChanged} focusStatus={focusStatus} complete={completeHandlers} />
       )}
     </AgentIdsProvider>
   );

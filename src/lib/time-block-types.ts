@@ -125,6 +125,8 @@ export interface CalendarTask {
   estimate: number | null;
   /** Hạn chót "YYYY-MM-DD". */
   deadline: Ymd | null;
+  /** Giờ hạn "HH:mm" (GMT+7 — OGS-152); null / thiếu = chỉ ngày (hạn 23:59). */
+  deadlineTime?: string | null;
   /** Tổng phút đã xếp lịch cho việc này (mọi block, mọi tuần) = spentMinutes + upcomingMinutes. */
   scheduledMinutes: number;
   /** Phút ĐÃ làm: khối đã diễn ra (khối đang diễn ra tính tới lúc tải) — mọi tuần, mọi người. */
@@ -203,6 +205,8 @@ export interface CalendarTaskDetail {
   /** Tổng ước lượng (giờ) các subtask — chỉ work item có subtask. */
   subtaskEstimate: number | null;
   deadline: Ymd | null;
+  /** Giờ hạn "HH:mm" (GMT+7 — OGS-152); null / thiếu = chỉ ngày. */
+  deadlineTime?: string | null;
   /** Work item để mở trang chi tiết (subtask → việc cha). */
   workItemId: string;
   /** Space của work item — link trang chi tiết. */
@@ -234,6 +238,8 @@ export interface CalendarDeadline {
   type: CalendarWorkItemType | null;
   /** "YYYY-MM-DD". */
   deadline: Ymd;
+  /** Giờ hạn "HH:mm" (GMT+7 — OGS-152); null / thiếu = chỉ ngày. */
+  deadlineTime?: string | null;
   assignee: CalendarPerson | null;
   /** Space của việc (subtask: của việc cha) — link trang chi tiết. */
   spaceId: string | null;

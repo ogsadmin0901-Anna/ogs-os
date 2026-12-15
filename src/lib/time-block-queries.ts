@@ -7,6 +7,7 @@ import { isCalendarEventColor } from "@/lib/calendar-event-colors";
 import { IN_DELIVERY } from "@/lib/intake";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
 import { taskPercent } from "@/lib/work-week/progress";
+import { dueTimeOf } from "@/lib/work-item-deadline-model";
 import {
   accessibleSpaceIds,
   calendarItemWhere,
@@ -116,6 +117,7 @@ const DEADLINE_SELECT = {
   status: true,
   taskNumber: true, taskCode: true,
   deadline: true,
+  deadlineAt: true,
   securityLevelId: true,
   space: SPACE_KEY,
   workItemType: ITEM_TYPE,
@@ -422,6 +424,7 @@ export async function findRangeDeadlines(
           status: row.status,
           type: row.workItemType,
           deadline: dateOnly(row.deadline),
+          deadlineTime: dueTimeOf(row.deadlineAt),
           assignee: row.assignee,
           spaceId: row.spaceId,
           kind: "item",

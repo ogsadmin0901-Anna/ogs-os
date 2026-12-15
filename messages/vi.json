@@ -4910,7 +4910,9 @@
         "yeuCauNguoiDungViec": "Yêu cầu người dùng / Việc",
         "chonKhachHang": "Chọn khách hàng",
         "hienTruongNangCao": "Hiện trường nâng cao",
-        "anTruongNangCao": "Ẩn trường nâng cao"
+        "anTruongNangCao": "Ẩn trường nâng cao",
+        "themTruong": "Thêm trường",
+        "anBotTruong": "Thu gọn trường"
       },
       "quickCreateExtraFields": {
         "khanCap": "Khẩn cấp",
@@ -6246,7 +6248,8 @@
           "dong": "Đóng",
           "moTrangViecCha": "Mở trang việc cha",
           "moTrangChiTiet": "Mở trang chi tiết",
-          "viecCon": "Việc con"
+          "viecCon": "Việc con",
+          "hanChot": "Hạn"
         },
         "taskDetailSections": {
           "trangThai": "Trạng thái",
@@ -6854,6 +6857,12 @@
           "daHuy": "Đã hủy",
           "daGuiDaDoc": "Đã gửi · Đã đọc",
           "daGuiChuaDoc": "Đã gửi · Chưa đọc"
+        },
+        "deadlineInput": {
+          "ngayHan": "Ngày hạn",
+          "gioHan": "Giờ hạn",
+          "deTrongGio": "Để trống giờ thì hạn tính đến 23:59",
+          "hanKhongHopLe": "Hạn không hợp lệ"
         }
       },
       "taskPlanSection": {
@@ -7276,7 +7285,10 @@
         "khamPha": "Khám phá",
         "khoMa": "Kho mã",
         "hienTruongNangCao": "Hiện trường nâng cao",
-        "anTruongNangCao": "Ẩn trường nâng cao"
+        "anTruongNangCao": "Ẩn trường nâng cao",
+        "themTruong": "Thêm trường",
+        "anBotTruong": "Thu gọn trường",
+        "ketQua": "Kết quả"
       },
       "workItemHumanStep": {
         "chiHoacAdminBamDuoc": "Chỉ {value} (hoặc quản trị viên) bấm được",
@@ -7461,7 +7473,9 @@
         "close": "Xong",
         "biChanCanLyDo": "Trạng thái Bị chặn cần lý do — nhập lý do rồi bấm Enter ở ô tên việc để tạo.",
         "hienTruongNangCao": "Hiện trường nâng cao",
-        "anTruongNangCao": "Ẩn trường nâng cao"
+        "anTruongNangCao": "Ẩn trường nâng cao",
+        "themTruong": "Thêm trường",
+        "anBotTruong": "Thu gọn trường"
       },
       "spaceBoard": {
         "movedTo": "Đã chuyển sang “{status}”",

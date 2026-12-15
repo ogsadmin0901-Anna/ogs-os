@@ -73,7 +73,10 @@ import { TaskCode } from "@/components/spaces/task-fields/task-code";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 import { useAppLocale } from "@/components/i18n/use-format";
-import { compactAssignee, compactDetailFields, compactFormActive, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
+import { compactAssignee, compactDetailFields, compactFormActive, compactToggleKind, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
+import { dueValueOf, type DuePatch, type DueValue } from "@/lib/work-item-deadline-model";
+import { DeadlineInput } from "@/components/spaces/task-fields/deadline-input";
+import { LinksField } from "@/components/spaces/task-fields/links-field";
 import type { WorkItemCompactContext } from "@/actions/work-items";
 
 interface TestCase { id: string; tcNumber: number; title: string; status: string; product: { name: string } | null }
@@ -93,6 +96,8 @@ interface Story extends TaskExtraValues {
   /** Mô tả rủi ro (EXC-1786) — null = chưa ghi (việc cũ gắn cờ từ bản 1). */
   riskNote?: string | null;
   deadline: Date | string | null;
+  /** Hạn có giờ (OGS-61) — có thì ô Hạn hiện cả giờ (OGS-152). */
+  deadlineAt?: Date | string | null;
   parent: { id: string; title: string; product?: { id: string; name: string } | null } | null;
   goal: { id: string; title: string } | null;
   assignee: { id: string; name: string; avatarUrl?: string | null } | null;
@@ -217,13 +222,16 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   const owners = { reporterId: reporterId || null, assigneeId: assigneeId || null, ownerId: item.ownerId ?? null };
   const byProject = projectEditor && canOn("issue.edit_own");
   const canEditItem = byProject || canOn("issue.edit", owners);
+  // OGS-152: Task → đầu trang (ngay dưới tên việc) là Người làm · Hạn (ngày + giờ) · Việc cần làm (Mô tả) · Kết quả (link kết quả).
+  const isTaskItem = /^task$/i.test((item.workItemType?.name ?? "").trim());
   const [epicId, setEpicId] = useState(item.parent?.id ?? "");
   // OGS-132: Task của staff (space CRM / người làm là người thật) → form gọn: ẩn ô agent / Scrum (dữ liệu giữ nguyên). Đổi người làm
   // là đổi form ngay. Admin hệ thống bấm "Hiện trường nâng cao" → hiện lại đủ (không lưu lựa chọn).
   const ctx = item.compactContext;
   const compactRule = isCompactWorkItem(
     { typeName: item.workItemType?.name },
-    { type: ctx?.spaceType },
+    // spaceKey thiếu (ngữ cảnh cũ) → undefined = theo luật cũ; có → Task ở space khác OGS luôn gọn (OGS-152).
+    { type: ctx?.spaceType, key: ctx ? ctx.spaceKey : undefined },
     compactAssignee(
       assigneeId,
       [...(ctx?.agentUserIds ?? []).map((id) => ({ id, isAgent: true })), ...members],
@@ -232,7 +240,8 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   );
   const [showAdvanced, setShowAdvanced] = useState(false);
   const compact = compactFormActive(compactRule, showAdvanced);
-  const canShowAdvanced = compactRule && !!ctx?.viewerIsSystemAdmin;
+  // Nút mở lại nhóm ô ẩn (không lưu): Admin hệ thống — "Hiện trường nâng cao" (như cũ); người sửa được việc — "Thêm trường" (OGS-152).
+  const toggleKind = compactToggleKind(compactRule, { isSystemAdmin: !!ctx?.viewerIsSystemAdmin, canEdit: canEditItem });
   useEffect(() => { onCompactChange?.(compact); }, [compact]); // eslint-disable-line react-hooks/exhaustive-deps
   // EXC-1791: Dự án + Chỉ tiêu phục vụ (Epic / Story / Task, space có mục Dự án). Story / Task: ô Dự án lọc ô Epic; đổi dự án mà Epic
   // đang chọn không thuộc dự án mới → xoá trống ô Epic (chưa lưu — dự án chỉ lưu khi chọn Epic).
@@ -244,7 +253,9 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   const [description, setDescription] = useState(item.description ?? "");
   const [savedDescription, setSavedDescription] = useState(item.description ?? "");
   const [editingDescription, setEditingDescription] = useState(false);
-  const [deadline, setDeadline] = useState(item.deadline ? new Date(item.deadline).toISOString().split("T")[0] : "");
+  // OGS-152: Hạn = ngày + giờ (giờ trống → 23:59, chỉ hiện ngày). `deadline` = phần ngày (Kế hoạch, Nhắc hạn dùng).
+  const [due, setDue] = useState<DueValue>(() => dueValueOf(item));
+  const deadline = due.date;
   const [startDate, setStartDate] = useState((item as Story & { startDate?: Date | string | null }).startDate ? new Date((item as Story & { startDate?: Date | string | null }).startDate as string).toISOString().split("T")[0] : "");
   // CRM / Deal: Doanh thu dự kiến, Win %, Stage, Customer, Ngày lắp đặt (chỉ hiện với loại "Deal").
   type DealItem = { productId?: string | null; affectsVersion?: { id: string } | null; dealValue?: number | null; probability?: number | null; stage?: { id: string } | null; customer?: { id: string } | null; installDate?: Date | string | null };
@@ -281,7 +292,12 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   const onReleaseChange      = (v: string) => { const prev = releaseId; setReleaseId(v); autoSave({ releaseId: v || null }, () => setReleaseId(prev)); };
   const onEstimateChange     = (v: string) => { setEstimate(v);                autoSave({ estimate: v ? parseFloat(v) : null }); };
   const onPointsChange       = (v: string) => { setPoints(v);                  autoSave({ points: v ? parseInt(v) : 0 }); };
-  const onDeadlineChange     = (v: string) => { setDeadline(v);                autoSave({ deadline: v || null }); };
+  async function onDueSave(patch: DuePatch, next: DueValue): Promise<boolean> {
+    const prev = due;
+    setDue(next);
+    try { await updateWorkItem(item.id, { ...patch }); router.refresh(); return true; }
+    catch (err) { setDue(prev); toastActionError(err); return false; }
+  }
   const onStartDateChange    = (v: string) => { setStartDate(v);               autoSave({ startDate: v || null }); };
   const onTimeSpentChange    = (v: string) => { setTimeSpent(v);               autoSave({ timeSpent: v ? parseFloat(v) : 0 }); };
   const onTimeRemainingChange = (v: string) => { setTimeRemaining(v);          autoSave({ timeRemaining: v ? parseFloat(v) : null }); };
@@ -378,7 +394,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
     estimate, setEstimate: onEstimateChange,
     points, setPoints: onPointsChange,
     description, setDescription,
-    deadline, setDeadline: onDeadlineChange,
+    due, onDueSave,
     startDate, setStartDate: onStartDateChange,
     reporterId, setReporterId: onReporterChange,
     releaseId, setReleaseId: onReleaseChange,
@@ -421,10 +437,24 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   );
 
   // Nhắc hạn + mục Người phối hợp / duyệt / link: vị trí khác nhau giữa form đầy đủ và form gọn (OGS-132).
-  const reminderRow = <WorkReminderRow key={`reminder:${item.id}`} workItemId={item.id} refreshKey={`${deadline}|${assigneeId}|${status}`} />;
+  const reminderRow = <WorkReminderRow key={`reminder:${item.id}`} workItemId={item.id} refreshKey={`${due.date}|${due.time}|${assigneeId}|${status}`} />;
   const taskExtra = (
     <TaskExtraSection key={`extra:${item.id}`} item={item} status={status} members={humansOnly(members)} readOnly={!canEditItem}
-      autoSave={autoSave} onEditBlockedReason={() => setBlockedDialog(true)} />
+      autoSave={autoSave} onEditBlockedReason={() => setBlockedDialog(true)} hideResultLinks={isTaskItem} />
+  );
+  // Mục Mô tả (Task: "Việc cần làm" ở đầu trang — giữ nhãn Mô tả).
+  const descriptionSection = usesRiskFlag(item.workItemType?.name) ? (
+    <WorkItemRiskFlag key={item.id} workItemId={item.id} initialAtRisk={item.atRisk ?? false} initialRiskNote={item.riskNote ?? null}
+      readOnly={!canEditItem} onSaved={(saved) => { onRiskFlagChange?.({ workItemId: item.id, ...saved }); router.refresh(); }}>
+      {({ aside, block }) => (
+        <Section title={tr("description")} aside={aside}>
+          {block}
+          {descriptionBody}
+        </Section>
+      )}
+    </WorkItemRiskFlag>
+  ) : (
+    <Section title={tr("description")}>{descriptionBody}</Section>
   );
 
   if (deletedKey) {
@@ -474,6 +504,16 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
             onIntakeChanged={(next) => { intakeCtl.applyExternal(next); router.refresh(); }} />
         </div>
         <InlineTitle title={item.title} onSave={saveTitle} readOnly={!canEditItem} textClassName="text-[20px] font-bold leading-tight tracking-[-0.01em] text-slate-900" />
+        {/* OGS-152: Task — ngay dưới tên việc: Người làm · Hạn (ngày + giờ) · Việc cần làm (Mô tả) · Kết quả. */}
+        {isTaskItem && (
+          <fieldset disabled={!canEditItem} className="min-w-0 space-y-1" data-task-head>
+            <LayoutFields {...layoutFieldsCommon} forceKeys={["sys:assignee", "sys:deadline"]} />
+            {descriptionSection}
+            <Section title={tr("ketQua")}>
+              <TaskResultLinks key={`result:${item.id}`} initial={item.resultLinks ?? []} label={tr("ketQua")} readOnly={!canEditItem} autoSave={autoSave} />
+            </Section>
+          </fieldset>
+        )}
         {/* OGS-136: nút chính "Đánh dấu hoàn thành" / "Gửi duyệt" — chỉ người làm / người phụ trách / Admin, không phải việc của Agent. */}
         {inDelivery && !isDealItem && (
           <CompleteTaskButton
@@ -492,7 +532,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
               <span className="font-medium text-slate-600">{item.sprint.name}</span>
             </span>
           )}
-          {item.assignee && (
+          {item.assignee && !isTaskItem && (
             <UserCardTrigger userId={item.assignee.id} name={item.assignee.name} className="gap-1.5">
               <UserAvatar name={item.assignee.name} avatarUrl={item.assignee.avatarUrl} className="flex h-4 w-4 items-center justify-center rounded-full bg-blue-500 text-[7px] font-bold text-white" />
               <span className="font-medium text-slate-600 hover:underline">{item.assignee.name}</span>
@@ -507,27 +547,15 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
 
       {/* === Description === (không sửa được item này → fieldset khoá mọi nút / ô sửa; server vẫn kiểm) */}
       <fieldset disabled={!canEditItem} className="min-w-0 space-y-1">
-      {/* Cờ rủi ro (Story / Task — EXC-1786): nhãn ở đầu mục Mô tả, mô tả rủi ro / ô nhập nằm trên nội dung Mô tả. */}
-      {usesRiskFlag(item.workItemType?.name) ? (
-        <WorkItemRiskFlag key={item.id} workItemId={item.id} initialAtRisk={item.atRisk ?? false} initialRiskNote={item.riskNote ?? null}
-          readOnly={!canEditItem} onSaved={(saved) => { onRiskFlagChange?.({ workItemId: item.id, ...saved }); router.refresh(); }}>
-          {({ aside, block }) => (
-            <Section title={tr("description")} aside={aside}>
-              {block}
-              {descriptionBody}
-            </Section>
-          )}
-        </WorkItemRiskFlag>
-      ) : (
-        <Section title={tr("description")}>{descriptionBody}</Section>
-      )}
+      {/* Cờ rủi ro (Story / Task — EXC-1786): nhãn ở đầu mục Mô tả, mô tả rủi ro / ô nhập nằm trên nội dung Mô tả. Task: đã ở đầu trang. */}
+      {!isTaskItem && descriptionSection}
 
       {/* === Hướng dẫn chi tiết cho Agent (dưới Mô tả): người giao viết cách làm, bot đọc nguyên văn — work-item-agent-guide.tsx === */}
       {!isDealItem && !compact && <WorkItemAgentGuide key={`guide:${item.id}`} workItemId={item.id} />}
 
       {/* === Card 2: Item details (everything except description + time tracking) === */}
       <Section title={tr("details")}>
-        <LayoutFields {...layoutFieldsCommon} excludeKeys={["sys:description", "sys:timeSpent"]} />
+        <LayoutFields {...layoutFieldsCommon} excludeKeys={isTaskItem ? ["sys:description", "sys:timeSpent", "sys:assignee", "sys:deadline"] : ["sys:description", "sys:timeSpent"]} />
         {/* Form gọn (OGS-132): Nhắc hạn đứng ngay sau Hạn chót, rồi % tiến độ. */}
         {compact && inDelivery && reminderRow}
         {/* % tiến độ (như Công việc tuần: không Epic / Discovery): có subtask → theo checklist, không → nhập tay. */}
@@ -552,12 +580,15 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
         )}
       </Section>
       </fieldset>
-      {/* OGS-132: chỉ Admin hệ thống — hiện / ẩn lại các ô đã ẩn của form gọn trên màn đang mở (không lưu). */}
-      {canShowAdvanced && (
+      {/* OGS-132 / OGS-152: hiện / ẩn lại các ô đã ẩn của form gọn trên màn đang mở (không lưu) — Admin hệ thống: "Hiện trường nâng
+          cao"; người sửa được việc: "Thêm trường". */}
+      {toggleKind && (
         <div className="px-1 pb-1">
-          <button type="button" onClick={() => setShowAdvanced((v) => !v)} aria-pressed={showAdvanced}
+          <button type="button" onClick={() => setShowAdvanced((v) => !v)} aria-pressed={showAdvanced} data-compact-toggle={toggleKind}
             className="text-[12px] font-medium text-blue-600 hover:text-blue-700 hover:underline">
-            {showAdvanced ? tr("anTruongNangCao") : tr("hienTruongNangCao")}
+            {toggleKind === "admin"
+              ? (showAdvanced ? tr("anTruongNangCao") : tr("hienTruongNangCao"))
+              : (showAdvanced ? tr("anBotTruong") : tr("themTruong"))}
           </button>
         </div>
       )}
@@ -679,6 +710,22 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   );
 }
 
+// ========== Kết quả (OGS-152) ==========
+
+/** "Kết quả" ở đầu trang Task: link kết quả đang có (WorkItem.resultLinks — OGS-35), lưu ngay; lỗi → trả về danh sách cũ. */
+function TaskResultLinks({ initial, label, readOnly, autoSave }: {
+  initial: readonly string[];
+  label: string;
+  readOnly: boolean;
+  autoSave: (patch: Record<string, unknown>, revert?: () => void) => Promise<void>;
+}) {
+  const [links, setLinks] = useState<string[]>([...initial]);
+  return (
+    <LinksField label={label} value={links} disabled={readOnly}
+      onSave={(next) => { const prev = links; setLinks(next); void autoSave({ resultLinks: next }, () => setLinks(prev)); }} />
+  );
+}
+
 // ========== Discovery (intake) trong ô Status ==========
 
 const SEND_BACK_OPTION = "__intake:SEND_BACK";
@@ -726,7 +773,7 @@ function IntakeStatusSelect({ ctl }: { ctl: WorkItemIntakeController }) {
 // Default field order when no layout config is provided
 const DEFAULT_CONTEXT_FIELDS = ["sys:status", "sys:priority", "sys:assignee", "sys:reporter", "sys:epic", "sys:release", "sys:estimate", "sys:points", "sys:startDate", "sys:deadline", "sys:timeSpent"];
 
-function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, setStatus, priority, setPriority, assigneeId, setAssigneeId, epicId, setEpicId, estimate, setEstimate, points, setPoints, description, setDescription, deadline, setDeadline, startDate, setStartDate, reporterId, setReporterId, releaseId, setReleaseId, timeSpent, setTimeSpent, timeRemaining, setTimeRemaining, productId, onProductChange, productOptions, dealValue, setDealValue, onDealValueChange, probability, setProbability, onProbabilityChange, installDate, onInstallDateChange, stageId, onStageChange, customerId, onCustomerChange, affectsVersionId, onAffectsVersionChange, members, epics, releases, stages, customers, item, intakeCtl, spaceId, projectFieldKind, compact = null }: {
+function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys, status, setStatus, priority, setPriority, assigneeId, setAssigneeId, epicId, setEpicId, estimate, setEstimate, points, setPoints, description, setDescription, due, onDueSave, startDate, setStartDate, reporterId, setReporterId, releaseId, setReleaseId, timeSpent, setTimeSpent, timeRemaining, setTimeRemaining, productId, onProductChange, productOptions, dealValue, setDealValue, onDealValueChange, probability, setProbability, onProbabilityChange, installDate, onInstallDateChange, stageId, onStageChange, customerId, onCustomerChange, affectsVersionId, onAffectsVersionChange, members, epics, releases, stages, customers, item, intakeCtl, spaceId, projectFieldKind, compact = null }: {
   layout?: FieldLayoutItem[];
   /** OGS-132: form gọn → chỉ các ô giữ, đúng thứ tự (lib/work-item-compact-form-model.ts); null = đầy đủ. */
   compact?: { showCustomer: boolean } | null;
@@ -736,6 +783,8 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
   extraRenderers?: Record<string, FieldRenderer>;
   excludeKeys?: string[];
   onlyKeys?: string[];
+  /** OGS-152: đúng các ô này, đúng thứ tự (không theo bố cục đã lưu) — khối đầu trang của Task. */
+  forceKeys?: string[];
   status: string; setStatus: (v: string) => void;
   priority: string; setPriority: (v: string) => void;
   assigneeId: string; setAssigneeId: (v: string) => void;
@@ -743,7 +792,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
   estimate: string; setEstimate: (v: string) => void;
   points: string; setPoints: (v: string) => void;
   description: string; setDescription: (v: string) => void;
-  deadline: string; setDeadline: (v: string) => void;
+  due: DueValue; onDueSave: (patch: DuePatch, next: DueValue) => Promise<boolean>;
   startDate: string; setStartDate: (v: string) => void;
   reporterId: string; setReporterId: (v: string) => void;
   releaseId: string; setReleaseId: (v: string) => void;
@@ -864,13 +913,11 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
       ),
       hasValue: () => !!startDate,
     },
+    // OGS-152: ngày + giờ (giờ trống → hạn 23:59).
     "sys:deadline": {
       label: tr("dueDate"),
-      render: () => (
-        <Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)}
-          className="h-9 text-[13px]" />
-      ),
-      hasValue: () => !!deadline,
+      render: () => <DeadlineInput value={due} onSave={onDueSave} inputClassName="h-8 text-[13px]" />,
+      hasValue: () => !!due.date,
     },
     "sys:release": {
       label: tr("fixVersions"),
@@ -1043,8 +1090,9 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
   }
   // Người phụ trách (US / Task / Bug): luôn hiện ngay dưới Assignee, không phụ thuộc bố cục đã lưu (có renderer = loại dùng ô này).
   if (fieldRenderers[MANAGER_FIELD_KEY] && !onlyKeys && !excludeKeys?.includes(MANAGER_FIELD_KEY) && !allFields.some((f) => f.fieldKey === MANAGER_FIELD_KEY)) {
+    // Task (OGS-152): ô Người làm đã lên đầu trang → Người phụ trách đứng đầu mục Chi tiết.
     const anchor = allFields.findIndex((f) => f.fieldKey === "sys:assignee");
-    const at = anchor < 0 ? allFields.length : anchor + 1;
+    const at = anchor < 0 ? (excludeKeys?.includes("sys:assignee") ? 0 : allFields.length) : anchor + 1;
     allFields = [...allFields.slice(0, at), { fieldKey: MANAGER_FIELD_KEY, isFullWidth: false }, ...allFields.slice(at)];
   }
   if (projectFieldKind && fieldRenderers[PROJECT_FIELD_KEY] && !onlyKeys && !excludeKeys?.includes(PROJECT_FIELD_KEY)) {
@@ -1064,6 +1112,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, status, s
   // Goal chỉ gắn với Epic ("Epic" = EPIC_TYPE_NAME; không import được vì file đó dùng db) —
   // ẩn cả khi layout mặc định chưa tải xong / layout cũ còn lưu sys:goal cho story/task/bug.
   if (item.workItemType?.name !== "Epic") allFields = allFields.filter((f) => f.fieldKey !== "sys:goal");
+  if (forceKeys) allFields = forceKeys.filter((key) => !!fieldRenderers[key]).map((fieldKey) => ({ fieldKey, isFullWidth: false }));
 
   // Jira-style: minimal chrome on inputs — no border/bg until hover/focus
   const ghostClass = "[&_button]:h-8 [&_button]:border-transparent [&_button]:bg-transparent [&_button]:px-2 [&_button:hover]:bg-slate-100 [&_input]:h-8 [&_input]:border-transparent [&_input]:bg-transparent [&_input]:px-2 [&_input:hover]:bg-slate-100 [&_input:focus]:bg-white [&_input:focus]:border-blue-400 [&_textarea]:border-transparent [&_textarea]:bg-transparent [&_textarea:hover]:bg-slate-100 [&_textarea:focus]:bg-white [&_textarea:focus]:border-blue-400";

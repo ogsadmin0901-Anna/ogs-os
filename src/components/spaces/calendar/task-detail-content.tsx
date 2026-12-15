@@ -20,6 +20,8 @@ import { detailProgress } from "./task-quick-progress";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
+import { TaskDueField } from "@/components/spaces/task-fields/task-due-field";
+import { withDueTime } from "@/lib/work-item-deadline-model";
 import type { CompleteTaskChange, CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 
 // Nội dung popup chi tiết 1 việc trên Calendar (nằm trong khung CalendarModal của BlockDialog): mã + loại + việc cha,
@@ -38,6 +40,8 @@ interface TaskDetailContentProps {
   onChanged: (change: TaskStatusChange) => void;
   /** Đã lưu trạng thái / % → % mới cho chip hạn chót / khối trên lưới. */
   onProgress?: (updates: TaskProgressUpdate[]) => void;
+  /** Đã đổi hạn (ngày + giờ — OGS-152) → lịch / danh sách tải lại. */
+  onDueChanged?: () => void;
   /** Lịch tạo được khối → subtask trong checklist kéo được xuống lưới / bấm Xếp lịch. */
   schedule?: TaskScheduleHandlers;
 }
@@ -70,7 +74,7 @@ function Context({ detail }: { detail: CalendarTaskDetail }) {
           ) : (
             t("chuaGiao")
           )}
-          {detail.deadline && t("han", { value: formatDayMonth(detail.deadline, locale) })}
+          {detail.deadline && t("han", { value: withDueTime(formatDayMonth(detail.deadline, locale), detail.deadlineTime) })}
         </span>
       </p>
       {detail.parent && (
@@ -97,8 +101,10 @@ function MarkerColor({ detail }: { detail: CalendarTaskDetail }) {
   );
 }
 
-function DetailBody({ detail, pendingId, onChange, onProgress, schedule, complete }: {
+function DetailBody({ detail, pendingId, onChange, onProgress, schedule, complete, onDueSaved }: {
   detail: CalendarTaskDetail;
+  /** Đã lưu hạn mới (OGS-152). */
+  onDueSaved: () => void;
   pendingId: string | null;
   onChange: (change: TaskStatusChange) => void;
   onProgress: (percent: number, target?: CalendarTaskRef) => void;
@@ -128,6 +134,14 @@ function DetailBody({ detail, pendingId, onChange, onProgress, schedule, complet
     <>
       <Context detail={detail} />
       <CompleteTaskButton task={{ ...detail.ref, status: detail.status, title: detail.title }} variant="primary" className="w-full sm:w-auto" {...complete} />
+      {/* OGS-152: hạn ngày + giờ sửa ngay trong popup (work item; subtask chỉ có ngày — sửa ở trang việc cha). */}
+      {detail.ref.kind === "item" && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-[12px] font-medium text-slate-500">{t("hanChot")}</span>
+          <TaskDueField workItemId={detail.ref.id} deadline={detail.deadline} deadlineTime={detail.deadlineTime ?? null}
+            disabled={!detail.canEdit} onSaved={onDueSaved} className="w-full sm:w-[260px]" />
+        </div>
+      )}
       <Section title={t("tienDo")}>
         <StatusControl
           status={detail.status}
@@ -171,9 +185,13 @@ function DetailBody({ detail, pendingId, onChange, onProgress, schedule, complet
   );
 }
 
-export function TaskDetailContent({ task, onClose, onBack, onTitle, onChanged, onProgress, schedule }: TaskDetailContentProps) {
+export function TaskDetailContent({ task, onClose, onBack, onTitle, onChanged, onProgress, onDueChanged, schedule }: TaskDetailContentProps) {
   const t = useTranslations("components.spaces.calendar.taskDetailContent");
   const { detail, loading, error, retry, pendingId, changeStatus, changeProgress } = useTaskDetail(task, onChanged, onProgress);
+  const dueSaved = () => {
+    retry();
+    onDueChanged?.();
+  };
   const href = detail ? workItemHref(detail.spaceId, detail.workItemId) : null;
   const bodyRef = useRef<HTMLDivElement>(null);
   // Nút Hoàn thành ở đầu: tải lại chi tiết + báo lưới / danh sách (như đổi trạng thái trong popup).
@@ -216,6 +234,7 @@ export function TaskDetailContent({ task, onClose, onBack, onTitle, onChanged, o
               onProgress={(percent, target) => void changeProgress(percent, target)}
               schedule={schedule}
               complete={complete}
+              onDueSaved={dueSaved}
             />
           )}
         </div>

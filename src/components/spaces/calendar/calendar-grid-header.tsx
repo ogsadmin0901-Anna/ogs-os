@@ -16,6 +16,7 @@ import { useUnscheduled } from "./calendar-unscheduled";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { withDueTime } from "@/lib/work-item-deadline-model";
 
 /** Số hạn chót hiện mỗi ngày khi thu gọn. */
 const DEADLINES_COLLAPSED = 3;
@@ -103,14 +104,14 @@ function parentLabel(t: Translate, item: CalendarDeadline): string | null {
 
 function deadlineLabel(t: Translate, item: CalendarDeadline, unscheduled: boolean, locale: AppLocale): string {
   const kind = item.kind === "subtask" ? "subtask" : null;
-  const parts = [t("hanChot", { value: formatDayMonth(item.deadline, locale) }), kind, item.key, item.title, parentLabel(t, item)];
+  const parts = [t("hanChot", { value: withDueTime(formatDayMonth(item.deadline, locale), item.deadlineTime) }), kind, item.key, item.title, parentLabel(t, item)];
   parts.push(item.status === "DONE" ? t("daXong") : t("hoanThanh", { progress: item.progress }));
   if (unscheduled) parts.push(t("chuaXepLichTuanNay"));
   return parts.filter(Boolean).join(", ");
 }
 
 function deadlineTooltip(t: Translate, item: CalendarDeadline, unscheduled: boolean): string {
-  const head = `${item.key ? `${item.key} · ` : ""}${item.title}`;
+  const head = `${item.deadlineTime ? `${item.deadlineTime} · ` : ""}${item.key ? `${item.key} · ` : ""}${item.title}`;
   const parent = parentLabel(t, item);
   const lines = [
     head,
@@ -186,6 +187,8 @@ export function DeadlineChip({ item, onOpen, onDrag }: {
       <span className="inline-flex shrink-0 rounded-[3px] bg-white p-px">
         <CalendarItemIcon kind={item.kind} type={item.type} size={11} />
       </span>
+      {/* OGS-152: hạn có giờ → hiện giờ trước tên (vd 14:00). */}
+      {item.deadlineTime && <span data-deadline-time className="shrink-0 font-semibold tabular-nums">{item.deadlineTime}</span>}
       <span className={`min-w-0 flex-1 truncate font-medium ${done ? "line-through" : ""}`}>{item.title}</span>
       {unscheduled && (
         <span data-unscheduled-icon className="inline-flex shrink-0 rounded-full bg-amber-400 p-px text-amber-950">

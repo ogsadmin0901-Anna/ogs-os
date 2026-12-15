@@ -14,6 +14,7 @@ import type { CalendarChecklistCount, CalendarMinutes } from "@/lib/time-block-t
 import { loadWaiting } from "@/lib/waiting/waiting-load";
 import { planReviewHref } from "@/lib/waiting/waiting-where";
 import { dealHref } from "@/lib/search/global-search-model";
+import { dueTimeOf } from "@/lib/work-item-deadline-model";
 import { DEAL_TYPE_NAME, aiEntriesOf, isOpenDeal, isWaitingForReviewer } from "@/lib/my-work-sections-model";
 import {
   MY_WORK_OPEN_CAP,
@@ -73,6 +74,7 @@ const ITEM_SELECT = {
   taskNumber: true, taskCode: true,
   estimate: true,
   deadline: true,
+  deadlineAt: true,
   space: SPACE_SELECT,
   sprint: SPRINT_SELECT,
   workItemType: ITEM_TYPE,
@@ -101,6 +103,7 @@ const SUBTASK_SELECT = {
       title: true,
       taskNumber: true, taskCode: true,
       deadline: true,
+      deadlineAt: true,
       space: SPACE_SELECT,
       sprint: SPRINT_SELECT,
       customer: NAMED_SELECT,
@@ -439,6 +442,7 @@ function toItemEntry(row: ItemRow, extras: Extras): MyWorkItemEntry | null {
     assignee: named(row.assignee),
     waitingForMe: isWaitingForReviewer(row, extras.viewerId),
     deadline: row.deadline ? dateOnly(row.deadline) : null,
+    deadlineTime: dueTimeOf(row.deadlineAt),
     deadlineFromParent: false,
     checklist: extras.checklists.get(row.id) ?? NO_CHECKLIST,
     ...timeFields(row.estimate, extras.minutes.items.get(row.id)),
@@ -467,6 +471,8 @@ function toSubtaskEntry(row: SubtaskRow, extras: Extras): MyWorkSubtaskEntry | n
     assignee: named(row.assignee),
     waitingForMe: false,
     deadline: deadline ? dateOnly(deadline) : null,
+    // Subtask chỉ có ngày; mượn hạn việc cha thì mượn cả giờ (OGS-152).
+    deadlineTime: row.deadline === null ? dueTimeOf(parent.deadlineAt) : null,
     deadlineFromParent: row.deadline === null && parent.deadline !== null,
     ...timeFields(row.estimate, extras.minutes.subtasks.get(row.id)),
     nextBlock: extras.next.subtasks.get(row.id) ?? null,

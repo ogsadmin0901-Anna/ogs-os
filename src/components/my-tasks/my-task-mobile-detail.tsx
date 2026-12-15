@@ -27,6 +27,7 @@ import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
+import { TaskDueField } from "@/components/spaces/task-fields/task-due-field";
 
 // Chi tiết việc trên điện thoại (OGS-64) — màn toàn khung mở từ nút "Mở việc" của thẻ việc: tên, mã, khách · dự án, hạn (giờ VN),
 // trạng thái, người được giao, nội dung cần làm. Nút "Đánh dấu hoàn thành" / "Gửi duyệt" ở đầu (OGS-136). Thanh đáy:
@@ -242,9 +243,11 @@ interface MyTaskMobileDetailProps {
   onChanged: (entry: MyWorkEntry, change: TaskStatusChange) => void;
   /** Nút Hoàn thành 1 chạm (OGS-136) — báo danh sách bỏ / hiện lại thẻ. */
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
+  /** Đã đổi hạn (ngày + giờ — OGS-152) → tải lại danh sách. */
+  onDueChanged?: () => void;
 }
 
-export function MyTaskMobileDetail({ entry, today, onClose, onChanged, complete }: MyTaskMobileDetailProps) {
+export function MyTaskMobileDetail({ entry, today, onClose, onChanged, onDueChanged, complete }: MyTaskMobileDetailProps) {
   const t = useTranslations("components.myTasks.myTaskMobileDetail");
   const tFormat = useTranslations("components.myTasks.myWorkFormat");
   const locale = useAppLocale();
@@ -326,9 +329,20 @@ export function MyTaskMobileDetail({ entry, today, onClose, onChanged, complete 
               {entry.customer?.name ?? t("chuaCoKhach")} · {entry.project?.name ?? t("khongThuocDuAn")}
             </Field>
             <Field label={t("han")}>
-              {entry.deadline ? (
+              {entry.kind === "item" && detail ? (
+                // OGS-152: work item — sửa ngày + giờ bằng chạm (ô gốc của trình duyệt); subtask chỉ có ngày.
+                <div className="space-y-1">
+                  <TaskDueField workItemId={entry.id} deadline={detail.deadline} deadlineTime={detail.deadlineTime ?? null}
+                    disabled={!canEdit} onSaved={() => { retry(); onDueChanged?.(); }} className="w-full" inputClassName="h-11 text-[15px]" />
+                  {detail.deadline && (
+                    <p className={`text-[12px] ${detail.deadline < today && !isClosedStatus(status) ? "font-semibold text-red-600" : "text-slate-500"}`}>
+                      {deadlineRelative(tFormat, detail.deadline, today)}
+                    </p>
+                  )}
+                </div>
+              ) : entry.deadline ? (
                 <span className={overdue ? "font-semibold text-red-600" : ""}>
-                  {deadlineText(tFormat, entry.deadline, today, locale)} · {deadlineRelative(tFormat, entry.deadline, today)}
+                  {deadlineText(tFormat, entry.deadline, today, locale, entry.deadlineTime)} · {deadlineRelative(tFormat, entry.deadline, today)}
                   {entry.deadlineFromParent && <span className="font-normal text-slate-500"> · {t("theoViecCha")}</span>}
                 </span>
               ) : (

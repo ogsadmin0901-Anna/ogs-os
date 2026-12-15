@@ -1,4 +1,5 @@
 import { Prisma, type Priority } from "@prisma/client";
+import { dueTimeOf } from "@/lib/work-item-deadline-model";
 import { db } from "@/lib/db";
 import { calendarTaskWhere, visibleWorkItemIds, visibleWorkItemWhere, type CalendarAccess } from "@/lib/time-block-access";
 import { IN_DELIVERY } from "@/lib/intake";
@@ -52,6 +53,7 @@ const TASK_SELECT = {
   taskNumber: true, taskCode: true,
   estimate: true,
   deadline: true,
+  deadlineAt: true,
   space: SPACE_KEY,
   workItemType: ITEM_TYPE,
   assignee: PERSON,
@@ -244,6 +246,7 @@ function toItemTask(row: TaskRow, extras: TaskExtras): CalendarTask {
     assignee: row.assignee,
     estimate: row.estimate,
     deadline: row.deadline ? dateOnly(row.deadline) : null,
+    deadlineTime: dueTimeOf(row.deadlineAt),
     ...timeFields(extras.minutes.items.get(row.id)),
     checklist: extras.checklists.get(row.id) ?? NO_CHECKLIST,
     kind: "item",

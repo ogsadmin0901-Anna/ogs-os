@@ -21,6 +21,8 @@ import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
+import { withDueTime } from "@/lib/work-item-deadline-model";
+import { TaskDueField } from "@/components/spaces/task-fields/task-due-field";
 
 // Drawer phải (portal — SidePanel) của "Việc của tôi": dùng lại chi tiết việc của Calendar (getCalendarTaskDetail +
 // các phần của popup: tiến độ, thời gian, checklist, khối đã xếp) trong khung panel phẳng (PanelSection / FieldRow).
@@ -40,6 +42,8 @@ interface MyTaskDrawerProps {
   focusStatus?: boolean;
   /** Nút "Đánh dấu hoàn thành" / "Gửi duyệt" ở đầu chi tiết (OGS-136). */
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
+  /** Đã đổi hạn (ngày + giờ — OGS-152) → tải lại danh sách. */
+  onDueChanged?: () => void;
 }
 
 /** Thanh tiêu đề kiểu Jira: icon + mã + loại (tên đầy đủ nằm ở thân drawer; trình đọc màn hình vẫn nghe tên). */
@@ -61,7 +65,7 @@ function calendarHref(entry: MyWorkEntry): string {
   return entry.nextBlock ? `${base}?date=${blockDay(entry.nextBlock)}` : base;
 }
 
-function Fields({ entry, detail, today }: { entry: MyWorkEntry; detail: CalendarTaskDetail | null; today: Ymd }) {
+function Fields({ entry, detail, today, onDueSaved }: { entry: MyWorkEntry; detail: CalendarTaskDetail | null; today: Ymd; onDueSaved: () => void }) {
   const locale = useAppLocale();
   const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
   const t = useTranslations("components.myTasks.myTaskDrawer");
@@ -88,9 +92,20 @@ function Fields({ entry, detail, today }: { entry: MyWorkEntry; detail: Calendar
         <span className="text-[13px] text-slate-700">{entry.sprint?.name ?? <span className="text-slate-500">{t("backlog")}</span>}</span>
       </FieldRow>
       <FieldRow label={t("han")}>
-        {entry.deadline ? (
+        {entry.kind === "item" && detail ? (
+          // OGS-152: work item — sửa ngày + giờ ngay tại đây (subtask chỉ có ngày, sửa ở trang việc cha).
+          <div className="space-y-1">
+            <TaskDueField workItemId={entry.id} deadline={detail.deadline} deadlineTime={detail.deadlineTime ?? null}
+              disabled={!detail.canEdit} onSaved={onDueSaved} />
+            {detail.deadline && (
+              <p className={`text-[12px] ${detail.deadline < today ? "font-semibold text-red-600" : "text-slate-500"}`}>
+                {deadlineRelative(tMyWorkFormat, detail.deadline, today)}
+              </p>
+            )}
+          </div>
+        ) : entry.deadline ? (
           <span className="text-[13px] text-slate-700" title={deadlineHint(tMyWorkFormat, entry, today, locale)}>
-            {formatDayMonth(entry.deadline, locale)}{" "}
+            {withDueTime(formatDayMonth(entry.deadline, locale), entry.deadlineTime)}{" "}
             <span className={entry.deadline < today ? "font-semibold text-red-600" : "text-slate-500"}>
               · {deadlineRelative(tMyWorkFormat, entry.deadline, today)}
             </span>
@@ -184,7 +199,7 @@ function DetailPlaceholder({ error, onRetry }: { error: string | null; onRetry: 
   );
 }
 
-function DrawerBody({ entry, today, onChanged, focusStatus = false, complete }: Omit<MyTaskDrawerProps, "entry" | "onClose"> & { entry: MyWorkEntry }) {
+function DrawerBody({ entry, today, onChanged, onDueChanged, focusStatus = false, complete }: Omit<MyTaskDrawerProps, "entry" | "onClose"> & { entry: MyWorkEntry }) {
   const t = useTranslations("components.myTasks.myTaskDrawer");
   // Chi tiết việc dùng chung với Calendar cá nhân (không còn theo space — quyền theo space của chính việc).
   const { detail, error, retry, pendingId, changeStatus } = useTaskDetail(
@@ -238,7 +253,7 @@ function DrawerBody({ entry, today, onChanged, focusStatus = false, complete }: 
           {t("moTrongCalendar")}
         </Link>
       </div>
-      <Fields entry={entry} detail={detail} today={today} />
+      <Fields entry={entry} detail={detail} today={today} onDueSaved={() => { retry(); onDueChanged?.(); }} />
       {detail ? (
         <DetailSections detail={detail} pendingId={pendingId} onChange={changeStatus} />
       ) : (
@@ -248,7 +263,7 @@ function DrawerBody({ entry, today, onChanged, focusStatus = false, complete }: 
   );
 }
 
-export function MyTaskDrawer({ entry, today, onClose, onChanged, focusStatus = false, complete }: MyTaskDrawerProps) {
+export function MyTaskDrawer({ entry, today, onClose, onChanged, onDueChanged, focusStatus = false, complete }: MyTaskDrawerProps) {
   return (
     <SidePanel
       open={entry !== null}
@@ -258,7 +273,7 @@ export function MyTaskDrawer({ entry, today, onClose, onChanged, focusStatus = f
       // Máy tính: panel 2 cột bên phải danh sách (OGS-74).
       dockKey="my-tasks"
     >
-      {entry && <DrawerBody key={`${entry.kind}-${entry.id}`} entry={entry} today={today} onChanged={onChanged} focusStatus={focusStatus} complete={complete} />}
+      {entry && <DrawerBody key={`${entry.kind}-${entry.id}`} entry={entry} today={today} onChanged={onChanged} onDueChanged={onDueChanged} focusStatus={focusStatus} complete={complete} />}
     </SidePanel>
   );
 }

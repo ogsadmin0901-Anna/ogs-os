@@ -307,6 +307,8 @@ interface BlockDialogProps {
   onTaskChanged: (change: TaskStatusChange) => void;
   /** Đã lưu trạng thái / % trong popup → % mới cho chip hạn chót / khối. */
   onTaskProgress: (updates: TaskProgressUpdate[]) => void;
+  /** Đã đổi hạn (ngày + giờ — OGS-152) trong popup việc → tải lại tuần / danh sách. */
+  onTaskDueChanged?: () => void;
   /** Quay lại popup chi tiết của 1 khối. */
   onShowBlock: (blockId: string) => void;
   /** Lịch tạo được khối → subtask trong popup việc kéo xuống lưới / Xếp lịch. */
@@ -331,6 +333,7 @@ export function BlockDialog({
   onTaskTitle,
   onTaskChanged,
   onTaskProgress,
+  onTaskDueChanged,
   onShowBlock,
   taskSchedule,
 }: BlockDialogProps) {
@@ -357,6 +360,7 @@ export function BlockDialog({
           onTitle={onTaskTitle}
           onChanged={onTaskChanged}
           onProgress={onTaskProgress}
+          onDueChanged={onTaskDueChanged}
           schedule={schedule}
         />
       </CalendarModal>

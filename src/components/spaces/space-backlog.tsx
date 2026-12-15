@@ -39,7 +39,7 @@ import { useTranslations } from "next-intl";
 import { useFormat } from "@/components/i18n/use-format";
 import type { BoundFormat } from "@/lib/locale-format";
 import { QuickCreateExtraSection } from "@/components/quick-create/quick-create-extra-fields";
-import { compactFormActive, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
+import { compactFormActive, compactToggleKind, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
 import { EMPTY_QUICK_CREATE_EXTRA, quickCreateExtraBlocked, quickCreateExtraInput, type QuickCreateExtra } from "@/lib/quick-create-extra";
 import { AssigneeKindSwitch, WorkKindGroupHeader, workKindEmptyText } from "@/components/work-kind/assignee-kind-switch";
 import { useWorkKind } from "@/components/work-kind/use-assignee-kind";
@@ -156,9 +156,11 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   const createUsesManager = stages.length === 0 && usesManager(workItemTypes.find((t) => t.id === createTypeId)?.name);
   const [creating, setCreating] = useState(false);
   // OGS-132: Task tạo ở space CRM (chưa có người làm) → form gọn: ẩn "Giờ công dự kiến" (không gửi lên). Admin hiện lại được.
-  const createCompactRule = isCompactWorkItem({ typeName: createTypeName() }, { type: spaceType }, null);
+  const createCompactRule = isCompactWorkItem({ typeName: createTypeName() }, { type: spaceType, key: spaceKey }, null);
   const [createShowAdvanced, setCreateShowAdvanced] = useState(false);
   const createCompact = compactFormActive(createCompactRule, createShowAdvanced);
+  // OGS-152: người tạo (không phải Admin) mở lại ô ẩn bằng "Thêm trường"; Admin giữ "Hiện trường nâng cao".
+  const createToggleKind = compactToggleKind(createCompactRule, { isSystemAdmin: viewerIsAdmin, canEdit: true });
   /** Loại việc ô tạo nhanh sẽ tạo — như handleCreate: space có stage → Deal, không thì loại đang chọn. */
   function createTypeName(): string | null {
     const typeId = stages.length > 0
@@ -732,10 +734,12 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
                   )}
                 </div>
                 <QuickCreateExtraSection className="mt-2" value={createExtra} onChange={setCreateExtra} members={members} disabled={creating} hideEstimate={createCompact} />
-                {createCompactRule && viewerIsAdmin && (
-                  <button type="button" onClick={() => setCreateShowAdvanced((v) => !v)} aria-pressed={createShowAdvanced}
+                {createToggleKind && (
+                  <button type="button" onClick={() => setCreateShowAdvanced((v) => !v)} aria-pressed={createShowAdvanced} data-compact-toggle={createToggleKind}
                     className="mt-1.5 text-[12px] font-medium text-blue-600 hover:text-blue-700 hover:underline">
-                    {createShowAdvanced ? tr("anTruongNangCao") : tr("hienTruongNangCao")}
+                    {createToggleKind === "admin"
+                      ? (createShowAdvanced ? tr("anTruongNangCao") : tr("hienTruongNangCao"))
+                      : (createShowAdvanced ? tr("anBotTruong") : tr("themTruong"))}
                   </button>
                 )}
                 {createExtra.status === "BLOCKED" && !createExtra.blockedReason.trim() ? (

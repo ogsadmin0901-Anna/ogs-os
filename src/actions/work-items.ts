@@ -328,7 +328,7 @@ export async function getWorkItem(id: string) {
   if (!item) return null;
   // OGS-132: ngữ cảnh "form gọn" (Task của staff / space Clients) cho mọi màn mở panel — lib/work-item-compact-form-model.ts.
   const [space, agentIds, freelancers, collaborators] = await Promise.all([
-    item.spaceId ? db.space.findUnique({ where: { id: item.spaceId }, select: { type: true } }) : null,
+    item.spaceId ? db.space.findUnique({ where: { id: item.spaceId }, select: { type: true, key: true } }) : null,
     getAgentUserIds(),
     // OGS-145: freelancer làm Người phối hợp (kể cả đã ẩn — việc cũ vẫn hiện tên).
     freelancerViewsOf(item.freelancerIds, { userId: session.user.id, isAdmin: isSystemAdmin(session) }),
@@ -339,6 +339,7 @@ export async function getWorkItem(id: string) {
   ]);
   const compactContext: WorkItemCompactContext = {
     spaceType: space?.type ?? null,
+    spaceKey: space?.key ?? null,
     assigneeIsAgent: !!item.assignee && agentIds.has(item.assignee.id),
     agentUserIds: [...agentIds],
     viewerIsSystemAdmin: isSystemAdmin(session),
@@ -353,6 +354,8 @@ export async function getWorkItem(id: string) {
 /** Ngữ cảnh form gọn của 1 việc (OGS-132): loại space, người làm hiện tại có phải agent, người xem có phải Admin hệ thống. */
 export interface WorkItemCompactContext {
   spaceType: string | null;
+  /** Mã space (OGS-152: Task ở space khác "OGS" luôn form gọn). */
+  spaceKey: string | null;
   assigneeIsAgent: boolean;
   /** Id các bot AI (đổi người làm trên panel → biết ngay người mới có phải agent, kể cả màn không đánh dấu isAgent). */
   agentUserIds: string[];

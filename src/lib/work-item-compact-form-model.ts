@@ -1,10 +1,12 @@
 // OGS-132: "form gọn" cho Task của staff — luật THUẦN dùng chung mọi màn (panel / trang chi tiết, Tạo nhanh, form tạo ở Backlog),
 // test: work-item-compact-form-model.test.ts. Chỉ ẨN trên giao diện — dữ liệu (Sprint, Points, Estimate…) giữ nguyên trong DB.
 //
-// Form gọn khi: loại việc = Task VÀ (space loại CRM — space Clients — HOẶC người làm là người thật). Task chưa có người làm: ở space
-// CRM gọn, space khác đầy đủ. Story / Bug / Epic / Deal / Subtask luôn đầy đủ. Admin hệ thống có nút "Hiện trường nâng cao" (không lưu).
+// Form gọn khi: loại việc = Task VÀ (space KHÔNG phải OGS AI OS — OGS-152 — HOẶC space loại CRM — space Clients — HOẶC người làm là
+// người thật). Ở space OGS: Task giao Agent / chưa giao → đầy đủ, giao người thật → gọn. Story / Bug / Epic / Deal / Subtask luôn đầy đủ.
+// Mở lại nhóm ô ẩn trên màn đang mở (không lưu): Admin hệ thống — "Hiện trường nâng cao"; người sửa được việc — "Thêm trường" (OGS-152).
 
 import { PROJECT_FIELD_KEY } from "@/lib/projects/work-item-targets-model";
+import { spaceAllowsAgents } from "@/lib/people-options";
 
 /** Loại space có form gọn cho mọi Task (Clients = space CRM — OGS-131). */
 export const COMPACT_FORM_SPACE_TYPE = "CRM";
@@ -18,6 +20,11 @@ export interface CompactFormItem {
 export interface CompactFormSpace {
   /** Space.type ("SCRUM" / "CRM" / "DISCOVERY"…). */
   type: string | null | undefined;
+  /**
+   * Mã space (OGS-152): khác "OGS" (space OGS AI OS — AGENT_SPACE_KEY) → Task luôn gọn. Không truyền (undefined) = chưa biết mã → theo
+   * luật cũ (CRM / người làm là người thật).
+   */
+  key?: string | null;
 }
 export interface CompactFormAssignee {
   isAgent: boolean;
@@ -31,7 +38,19 @@ export function isCompactWorkItem(
 ): boolean {
   if (!item.typeName || !TASK_TYPE.test(item.typeName.trim())) return false;
   if (space?.type === COMPACT_FORM_SPACE_TYPE) return true;
+  if (space?.key !== undefined && !spaceAllowsAgents(space.key)) return true;
   return !!assignee && !assignee.isAgent;
+}
+
+/**
+ * Nút mở lại nhóm ô đã ẩn của form gọn (không lưu) — null = không hiện nút. Admin hệ thống giữ nút "Hiện trường nâng cao" như cũ;
+ * người sửa được việc (không phải Admin) có nút "Thêm trường" (OGS-152). Form không gọn theo luật → không có nút.
+ */
+export type CompactToggleKind = "admin" | "addFields";
+export function compactToggleKind(compactRule: boolean, viewer: { isSystemAdmin: boolean; canEdit: boolean }): CompactToggleKind | null {
+  if (!compactRule) return null;
+  if (viewer.isSystemAdmin) return "admin";
+  return viewer.canEdit ? "addFields" : null;
 }
 
 /**

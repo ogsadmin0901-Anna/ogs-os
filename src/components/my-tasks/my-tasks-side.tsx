@@ -88,8 +88,8 @@ function UpcomingDeadlines({ entries, today, onOpen }: { entries: readonly MyWor
         <ul className="space-y-1.5">
           {shown.map((entry) => (
             <li key={entryKey(entry)} className="flex min-w-0 items-baseline gap-2 text-[12px]">
-              <span className={`w-[64px] shrink-0 tabular-nums ${entry.deadline === today ? "font-semibold text-amber-700" : "text-slate-500"}`}>
-                {entry.deadline ? deadlineText(tMyWorkFormat, entry.deadline, today, locale) : ""}
+              <span className={`w-[96px] shrink-0 tabular-nums ${entry.deadline === today ? "font-semibold text-amber-700" : "text-slate-500"}`}>
+                {entry.deadline ? deadlineText(tMyWorkFormat, entry.deadline, today, locale, entry.deadlineTime) : ""}
               </span>
               <button
                 type="button"

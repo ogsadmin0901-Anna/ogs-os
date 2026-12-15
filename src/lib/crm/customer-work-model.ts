@@ -49,7 +49,8 @@ export function effectiveDeadline(task: { deadline?: Date | string | null; deadl
 
 /**
  * Ô ngày cũ + ô ngày giờ cần ghi khi sửa task (updateWorkItem / createWorkItem). `undefined` = không đụng.
- *  - Gửi "Hạn (ngày giờ)": ghi luôn ô ngày = ngày GMT+7 của nó; gửi null → xoá cả hai.
+ *  - Gửi "Hạn (ngày giờ)": ghi luôn ô ngày = ngày GMT+7 của nó; gửi null → xoá cả hai — trừ khi gửi kèm ngày (OGS-152: ô Hạn xoá
+ *    giờ, giữ ngày) → chỉ còn ngày, hạn tính 23:59.
  *  - Chỉ sửa ô ngày cũ (Backlog, panel việc…) mà task đang có giờ: giữ giờ, dời sang ngày mới (cùng ngày thì không đổi); xoá ngày →
  *    xoá luôn giờ. Như vậy hai ô không bao giờ lệch ngày.
  */
@@ -57,6 +58,8 @@ export function deadlineWrite(
   current: { deadlineAt: Date | null } | null,
   patch: { deadline?: Date | null; deadlineAt?: Date | null },
 ): { deadline?: Date | null; deadlineAt?: Date | null } {
+  // OGS-152: xoá giờ nhưng giữ ngày (ô Hạn để trống giờ) → chỉ còn ngày, hạn tính 23:59.
+  if (patch.deadlineAt === null && patch.deadline) return { deadlineAt: null, deadline: patch.deadline };
   if (patch.deadlineAt !== undefined) {
     return { deadlineAt: patch.deadlineAt, deadline: patch.deadlineAt ? vnDateOf(patch.deadlineAt) : null };
   }

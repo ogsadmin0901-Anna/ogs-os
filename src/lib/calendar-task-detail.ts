@@ -6,6 +6,7 @@ import { ActionError } from "@/lib/action-error";
 import { assertUsableItem, canEditBlock, visibleWorkItemIds, type CalendarAccess, type SecuredWorkItem } from "@/lib/time-block-access";
 import { ITEM_TYPE, PERSON, PERSON_AVATAR, SPACE_KEY, dateOnly, itemKey } from "@/lib/time-block-queries";
 import { findTaskMinutes, NO_MINUTES } from "@/lib/time-block-task-minutes";
+import { dueTimeOf } from "@/lib/work-item-deadline-model";
 import type {
   CalendarChecklistItem,
   CalendarTaskDetail,
@@ -43,6 +44,7 @@ const ROOT_ITEM_SELECT = {
   estimate: true,
   progress: true,
   deadline: true,
+  deadlineAt: true,
   spaceId: true,
   securityLevelId: true,
   reporterId: true,
@@ -220,6 +222,7 @@ export async function buildCalendarTaskDetail(access: CalendarAccess, task: Load
     progress: item.progress,
     subtaskEstimate: subtaskEstimate(item),
     deadline: item.deadline ? dateOnly(item.deadline) : null,
+    deadlineTime: dueTimeOf(item.deadlineAt),
     parent: null,
     time: minutes.items.get(item.id) ?? NO_MINUTES,
     subtaskTime: item.subtasks.length > 0 ? (minutes.itemSubtasks.get(item.id) ?? NO_MINUTES) : null,

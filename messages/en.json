@@ -4910,7 +4910,9 @@
         "yeuCauNguoiDungViec": "User Story / Task",
         "chonKhachHang": "Choose a customer",
         "hienTruongNangCao": "Show advanced fields",
-        "anTruongNangCao": "Hide advanced fields"
+        "anTruongNangCao": "Hide advanced fields",
+        "themTruong": "Add fields",
+        "anBotTruong": "Show fewer fields"
       },
       "quickCreateExtraFields": {
         "khanCap": "Urgent",
@@ -6246,7 +6248,8 @@
           "dong": "Close",
           "moTrangViecCha": "Open parent task page",
           "moTrangChiTiet": "Open details page",
-          "viecCon": "Subtask"
+          "viecCon": "Subtask",
+          "hanChot": "Due"
         },
         "taskDetailSections": {
           "trangThai": "Status",
@@ -6854,6 +6857,12 @@
           "daHuy": "Cancelled",
           "daGuiDaDoc": "Sent · Read",
           "daGuiChuaDoc": "Sent · Unread"
+        },
+        "deadlineInput": {
+          "ngayHan": "Due date",
+          "gioHan": "Due time",
+          "deTrongGio": "Leave time empty to make it due at 23:59",
+          "hanKhongHopLe": "Invalid due date"
         }
       },
       "taskPlanSection": {
@@ -7276,7 +7285,10 @@
         "khamPha": "Discovery",
         "khoMa": "Repo",
         "hienTruongNangCao": "Show advanced fields",
-        "anTruongNangCao": "Hide advanced fields"
+        "anTruongNangCao": "Hide advanced fields",
+        "themTruong": "Add fields",
+        "anBotTruong": "Show fewer fields",
+        "ketQua": "Result"
       },
       "workItemHumanStep": {
         "chiHoacAdminBamDuoc": "Only {value} (or an admin) can click this",
@@ -7461,7 +7473,9 @@
         "close": "Done",
         "biChanCanLyDo": "Blocked status needs a reason — enter the reason, then press Enter in the task name field to create.",
         "hienTruongNangCao": "Show advanced fields",
-        "anTruongNangCao": "Hide advanced fields"
+        "anTruongNangCao": "Hide advanced fields",
+        "themTruong": "Add fields",
+        "anBotTruong": "Show fewer fields"
       },
       "spaceBoard": {
         "movedTo": "Moved to “{status}”",

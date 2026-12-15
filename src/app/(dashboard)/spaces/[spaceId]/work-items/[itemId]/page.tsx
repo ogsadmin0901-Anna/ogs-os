@@ -53,7 +53,7 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
   // OGS-132: Task của staff → form gọn (ẩn cả Interactive Spec); panel tự đổi khi đổi người làm / Admin bấm "Hiện trường nâng cao".
   const initialCompact = isCompactWorkItem(
     { typeName: item.workItemType?.name },
-    { type: item.compactContext.spaceType },
+    { type: item.compactContext.spaceType, key: item.compactContext.spaceKey },
     item.assignee ? { isAgent: item.compactContext.assigneeIsAgent } : null,
   );
 

@@ -7,6 +7,7 @@ import {
   compactAssignee,
   compactDetailFields,
   compactFormActive,
+  compactToggleKind,
   isCompactWorkItem,
 } from "./work-item-compact-form-model";
 
@@ -75,4 +76,35 @@ test("compactDetailFields: giữ đúng thứ tự spec, bỏ ô Scrum / agent, 
 test("compactDetailFields: ô không dùng được (không có Dự án / Khách hàng) thì bỏ", () => {
   const out = compactDetailFields([{ fieldKey: "sys:status" }], (k) => k !== "sys:project" && k !== "sys:customer", (fieldKey) => ({ fieldKey }), () => false);
   assert.deepEqual(out.map((f) => f.fieldKey), COMPACT_DETAIL_FIELD_KEYS.filter((k) => k !== "sys:project" && k !== "sys:customer"));
+});
+
+test("OGS-152: Task ở space không phải OGS (CRM / HR & FIN / space khác) luôn gọn — mọi người làm", () => {
+  for (const space of [{ type: "CRM", key: "CRM" }, { type: "HR_FIN", key: "HRF" }, { type: "SCRUM", key: "EXC" }]) {
+    assert.equal(isCompactWorkItem({ typeName: "Task" }, space, agent), true, space.key);
+    assert.equal(isCompactWorkItem({ typeName: "Task" }, space, human), true, space.key);
+    assert.equal(isCompactWorkItem({ typeName: "Task" }, space, null), true, space.key);
+  }
+  // Mã space trống (space chưa có mã) cũng không phải OGS.
+  assert.equal(isCompactWorkItem({ typeName: "Task" }, { type: "SCRUM", key: "" }, agent), true);
+});
+
+test("OGS-152: space OGS — Task giao Agent / chưa giao đầy đủ, giao người thật gọn như cũ", () => {
+  const OGS = { type: "SCRUM", key: "OGS" };
+  assert.equal(isCompactWorkItem({ typeName: "Task" }, OGS, agent), false);
+  assert.equal(isCompactWorkItem({ typeName: "Task" }, OGS, null), false);
+  assert.equal(isCompactWorkItem({ typeName: "Task" }, OGS, human), true);
+  assert.equal(isCompactWorkItem({ typeName: "Task" }, { type: "SCRUM", key: "ogs" }, agent), false);
+});
+
+test("OGS-152: không đổi luật cho loại việc khác Task", () => {
+  for (const typeName of ["Story", "Bug", "Epic", "Deal"]) {
+    assert.equal(isCompactWorkItem({ typeName }, { type: "SCRUM", key: "EXC" }, human), false, typeName);
+  }
+});
+
+test("compactToggleKind: Admin giữ Hiện trường nâng cao; người sửa được việc có Thêm trường; còn lại không nút", () => {
+  assert.equal(compactToggleKind(true, { isSystemAdmin: true, canEdit: true }), "admin");
+  assert.equal(compactToggleKind(true, { isSystemAdmin: false, canEdit: true }), "addFields");
+  assert.equal(compactToggleKind(true, { isSystemAdmin: false, canEdit: false }), null);
+  assert.equal(compactToggleKind(false, { isSystemAdmin: true, canEdit: true }), null);
 });
