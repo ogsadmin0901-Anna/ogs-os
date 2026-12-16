@@ -69,6 +69,9 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   fields: "truong",
   layout: "boCuc",
   "work-types": "loaiViec",
+  // OGS-148: space HR & FIN.
+  approvals: "pheDuyet",
+  recurring: "mauViecDinhKy",
   "pipeline-stages": "giaiDoanBanHang",
   "customer-stages": "stageKhachHang",
   "customer-fields": "truongKhachHang",

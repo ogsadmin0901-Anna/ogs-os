@@ -78,6 +78,9 @@ import { dueValueOf, type DuePatch, type DueValue } from "@/lib/work-item-deadli
 import { DeadlineInput } from "@/components/spaces/task-fields/deadline-input";
 import { LinksField } from "@/components/spaces/task-fields/links-field";
 import type { WorkItemCompactContext } from "@/actions/work-items";
+import { HrFinFieldsSection } from "@/components/hr-fin/hr-fin-fields-section";
+import { SensitiveNumberWarning } from "@/components/hr-fin/sensitive-number-warning";
+import { isHrFinSpaceType, workStatusNamespace } from "@/lib/hr-fin/hr-fin-model";
 
 interface TestCase { id: string; tcNumber: number; title: string; status: string; product: { name: string } | null }
 interface WorkItemType { id: string; name: string; icon: string; color: string }
@@ -167,7 +170,9 @@ interface Props {
 export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprints = [], releases = [], stages = [], customers = [], spaceId, spaceKey = "", fieldLayout: fieldLayoutProp, projectEditor = false, onOpenItem, onOpenSubtask, onDeleted, onRiskFlagChange, onCompactChange }: Props) {
   const tlLibText = useTranslations("common.libText");
   const locale = useAppLocale();
-  const tlWorkStatus = useTranslations("common.workStatus");
+  // OGS-148: space HR & FIN đổi tên hiển thị trạng thái (Hoàn thành, Tạm hoãn) — enum giữ nguyên.
+  const tlWorkStatus = useTranslations(workStatusNamespace(item.compactContext?.spaceType));
+  const isHrFin = isHrFinSpaceType(item.compactContext?.spaceType);
   const tWorkItemProjectFields = useTranslations("components.projects.workItemProjectFields");
   const tr = useTranslations("components.spaces.workItemDetailPanel");
   const router = useRouter();
@@ -419,6 +424,8 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
       {editingDescription ? (
         <>
           <RichTextEditor value={description} onChange={setDescription} autoFocus upload={{ kind: "workItem", entityId: item.id }} />
+          {/* OGS-148: mô tả việc HR & FIN có dãy giống số tài khoản / CCCD → cảnh báo vàng (vẫn lưu được). */}
+          {isHrFin && <SensitiveNumberWarning text={description} className="mt-2" />}
           {/* Sticky: mô tả dài vẫn thấy nút Save trong side panel (không phải cuộn tìm). */}
           <div className="sticky bottom-0 z-10 -mx-1 mt-2 flex items-center gap-2 bg-white px-1 py-2">
             <Button onClick={saveDescription} disabled={saving || !descriptionDirty} className="h-8 bg-blue-600 px-3 text-[12px] font-medium hover:bg-blue-700 disabled:opacity-50">{saving ? tr("saving") : tr("save")}</Button>
@@ -433,6 +440,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
             : <span className="text-slate-400">{tr("addADescription")}</span>}
         </button>
       )}
+      {!editingDescription && isHrFin && <SensitiveNumberWarning text={savedDescription} className="mt-1" />}
     </>
   );
 
@@ -591,6 +599,12 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
               : (showAdvanced ? tr("anBotTruong") : tr("themTruong"))}
           </button>
         </div>
+      )}
+
+      {/* === OGS-148: Kỳ / Nhóm / Link tài liệu / Nhân viên liên quan (space HR & FIN) === */}
+      {isHrFin && (
+        <HrFinFieldsSection key={`hrfin:${item.id}`} item={item as Parameters<typeof HrFinFieldsSection>[0]["item"]} spaceId={spaceId}
+          readOnly={!canEditItem} autoSave={autoSave} />
       )}
 
       {/* === OGS-66: mốc (Epic thuộc dự án) — Bàn giao + Khách nghiệm thu + nút Tạo việc cho Finance === */}
@@ -815,7 +829,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
   intakeCtl: WorkItemIntakeController;
 }) {
   const tlIntakeDecision = useTranslations("common.intake.decision");
-  const tlWorkStatus = useTranslations("common.workStatus");
+  const tlWorkStatus = useTranslations(workStatusNamespace(item.compactContext?.spaceType));
   const tr = useTranslations("components.spaces.workItemDetailPanel");
   const inDelivery = intakeCtl.intake === "ACCEPTED";
   // Build field renderer map

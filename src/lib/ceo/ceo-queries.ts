@@ -413,7 +413,7 @@ export async function loadOverview(session: AuthzSession, f: CeoFilters, today: 
     Promise.all((["deals", "projects", "overdue", "review"] as const).map((k) => cardIds(session, k, f, today, anySpace))),
     loadCustomerSummary(session, f),
     anySpace ? dealsWithoutDueCount(session, f) : Promise.resolve(null),
-    canViewAllWorkItems(session).then((ok) => (ok ? countUnassignedWork() : null)),
+    canViewAllWorkItems(session).then((ok) => (ok ? countUnassignedWork(session) : null)),
   ]);
   const agentTasks = isSystemAdmin(session)
     ? await Promise.all([

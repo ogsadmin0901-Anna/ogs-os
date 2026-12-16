@@ -36,6 +36,12 @@ test("isCompactWorkItem: chỉ loại Task — Story / Bug / Epic / Deal / Subta
   assert.equal(isCompactWorkItem({ typeName: "task" }, SCRUM, human), true);
 });
 
+test("isCompactWorkItem: space HR & FIN — mọi loại việc dùng form gọn (OGS-148)", () => {
+  for (const typeName of ["Việc HR", "Việc FIN", "Việc định kỳ", "Hồ sơ/Phê duyệt", null]) {
+    assert.equal(isCompactWorkItem({ typeName }, { type: "HR_FIN" }, null), true, String(typeName));
+  }
+});
+
 test("compactAssignee: theo danh sách người, rồi người làm ban đầu, còn lại coi là người thật", () => {
   const people = [{ id: "u1", isAgent: false }, { id: "bot", isAgent: true }];
   assert.equal(compactAssignee("", people), null);

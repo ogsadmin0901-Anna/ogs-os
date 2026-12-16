@@ -43,12 +43,12 @@ const STORY_STATUS_OF_BUG: Record<string, "TODO" | "IN_PROGRESS" | "DONE"> = { N
  * Đổi trạng thái việc liên kết theo bug. Đi qua bước kiểm trạng thái như mọi đường đổi khác (OGS-84 — PIC, minh chứng…):
  * việc không đạt → giữ nguyên trạng thái việc, ghi log; bug vẫn lưu / đóng bình thường.
  */
-async function syncLinkedItemStatus(workItemId: string, bugStatus: string, bugId: string): Promise<void> {
+async function syncLinkedItemStatus(session: AuthSession, workItemId: string, bugStatus: string, bugId: string): Promise<void> {
   const storyStatus = STORY_STATUS_OF_BUG[bugStatus];
   if (!storyStatus) return;
   const row = await db.workItem.findUnique({
     where: { id: workItemId },
-    select: { id: true, status: true, assigneeId: true, blockedReason: true, typeId: true, resultLinks: true },
+    select: { id: true, spaceId: true, status: true, assigneeId: true, reviewerId: true, blockedReason: true, typeId: true, resultLinks: true },
   });
   if (!row || row.status === storyStatus) return;
   const gateError = await statusGateErrorOf({
@@ -59,6 +59,7 @@ async function syncLinkedItemStatus(workItemId: string, bugStatus: string, bugId
     typeId: row.typeId,
     resultLinks: row.resultLinks,
     statusChanged: true,
+    approval: { spaceId: row.spaceId, fromStatus: row.status, assigneeId: row.assigneeId, reviewerId: row.reviewerId, actor: session },
   });
   if (gateError) {
     console.warn(`[bugs] Bug ${bugId} → ${bugStatus}: không đổi việc liên kết ${row.id} sang ${storyStatus} — ${gateError}`);
@@ -271,7 +272,7 @@ export async function updateBug(id: string, data: Record<string, unknown>) {
 
   // Sync linked story status when bug status changes (quyền sửa work item đã kiểm ở trên). Chạy SAU đồng bộ người được giao để
   // bước kiểm thấy PIC mới.
-  if (linkedItem && validated.status) await syncLinkedItemStatus(linkedItem.id, validated.status, id);
+  if (linkedItem && validated.status) await syncLinkedItemStatus(session, linkedItem.id, validated.status, id);
 
   revalidatePath("/bugs");
   revalidatePath(`/bugs/${id}`);

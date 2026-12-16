@@ -9,9 +9,9 @@ import { parseAllWorkQuery, parseOffset, type AllWorkPage } from "@/lib/all-work
 // Kiểm quyền "Xem tất cả việc" ở dòng đầu; không có quyền → ActionError, không trả dữ liệu.
 
 export async function getAllWork(input: { query: string; offset: number }): Promise<AllWorkPage> {
-  await requireAllWorkViewer();
+  const session = await requireAllWorkViewer();
   const offset = parseOffset(input?.offset);
   if (offset === null || typeof input?.query !== "string" || input.query.length > 4000) throw new ActionError("Dữ liệu không hợp lệ");
   const params = Object.fromEntries(new URLSearchParams(input.query));
-  return loadAllWorkPage(parseAllWorkQuery(params), offset);
+  return loadAllWorkPage(session, parseAllWorkQuery(params), offset);
 }

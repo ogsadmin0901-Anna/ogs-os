@@ -43,6 +43,15 @@ test("bộ tab CRM khớp bản đối chiếu CRM_DEFAULT_TABS trong space-tab-
   assert.deepEqual(pairs, baseSpaceMenu("CRM", false).map((t) => [t.label, t.suffix]));
 });
 
+test("baseSpaceMenu: space HR & FIN = Việc · Phê duyệt · Cài đặt (không Sprint / Release / Backlog / Pipeline — OGS-148)", () => {
+  const base = baseSpaceMenu("HR_FIN", false);
+  assert.deepEqual(base.map((t) => t.code), ["board", "approvals", "settings"]);
+  assert.deepEqual(suffixes(base), ["/board", "/approvals", "/settings"]);
+  assert.equal(base.find((t) => t.code === "board")?.labelKey, "work");
+  // Cấu hình menu cũ có mã Sprints / Backlog → bỏ qua, không hiện.
+  assert.deepEqual(applySpaceMenuConfig(base, { order: ["sprints", "backlog", "approvals"], hidden: [] }).map((t) => t.code), ["approvals", "board", "settings"]);
+});
+
 test("baseSpaceMenu: space không phải Scrum → không có Discovery / Roadmap / Projects / Workload", () => {
   const base = baseSpaceMenu("DISCOVERY", false);
   assert.deepEqual(labels(base), ["Backlog", "Board", "Daily", "Timeline", "Sprints", "Releases", "Search", "Settings"]);

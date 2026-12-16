@@ -2,6 +2,7 @@ import "server-only";
 import { STAGE_SELECT, stageOfRow } from "@/lib/work-stage-select";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { hrFinHiddenWhere } from "@/lib/hr-fin/hr-fin-access";
 import { calendarWeekStart, vnInstant, vnToday } from "@/lib/calendar-time";
 import { splitBlockSeconds } from "@/lib/calendar-task-metrics";
 import { IN_DELIVERY } from "@/lib/intake";
@@ -127,8 +128,9 @@ function myReadableItemWhere(session: AuthzSession): Prisma.WorkItemWhereInput {
  * (như Admin hệ thống trước đây); Mức bảo mật vẫn áp (việc có Mức bảo mật chỉ xem ở màn Tất cả việc). Phạm vi khác: như cũ.
  */
 function scopeItemWhere(session: AuthzSession, companyWide: boolean): Prisma.WorkItemWhereInput {
-  if (!companyWide) return myReadableItemWhere(session);
-  return { AND: [securityLevelWhere(session.user.id), IN_DELIVERY, visibleWorkWhere(), { spaceId: { not: null } }] };
+  // OGS-148: mọi phạm vi AND lớp chặn HR & FIN — "Toàn công ty" không mở space HR & FIN (chỉ Admin hệ thống + thành viên).
+  if (!companyWide) return { AND: [myReadableItemWhere(session), hrFinHiddenWhere(session)] };
+  return { AND: [securityLevelWhere(session.user.id), IN_DELIVERY, visibleWorkWhere(), { spaceId: { not: null } }, hrFinHiddenWhere(session)] };
 }
 
 /** Không phải Deal (Deal ở tab riêng — OGS-151). */

@@ -43,6 +43,13 @@ const NAV_BY_TYPE = (t: Translate): Record<string, { href: string; label: string
     { href: "/project-import", label: t("nhapDuAn"), adminOnly: true },
     { href: "/enterprise", label: t("enterprise") },
   ],
+  // OGS-148: space HR & FIN — không có trường / bố cục / Enterprise; thêm "Mẫu việc định kỳ".
+  HR_FIN: [
+    { href: "", label: t("general") },
+    { href: "/roles", label: t("vaiTroPhanQuyen") },
+    { href: "/work-types", label: t("workTypes") },
+    { href: "/recurring", label: t("mauViecDinhKy") },
+  ],
 });
 
 export function SettingsNav({ spaceId, spaceType, isAdmin = false }: { spaceId: string; spaceType: string; isAdmin?: boolean }) {

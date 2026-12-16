@@ -14,6 +14,7 @@ import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
 import { isSystemAdmin, listReadableSpaceIds, readableWorkItemWhere } from "@/lib/authz";
 import { readableProjectWhere } from "@/lib/projects/project-access";
+import { hrFinHiddenWhere } from "@/lib/hr-fin/hr-fin-access";
 import { IN_DELIVERY } from "@/lib/intake";
 import { taskCode } from "@/lib/crm/customer-work-model";
 import { normalizeTaskCode } from "@/lib/work-item-task-code";
@@ -77,7 +78,8 @@ export async function searchGlobal(query: unknown): Promise<GlobalSearchResult> 
       select: { id: true },
     });
     const crmSpaceIds = crmSpaces.map((s) => s.id);
-    const canWork = readableWorkItemWhere(session);
+    // OGS-148: AND thêm lớp chặn HR & FIN (việc HR & FIN chỉ Admin hệ thống + thành viên space đó tìm thấy).
+    const canWork: Prisma.WorkItemWhereInput = { AND: [readableWorkItemWhere(session), hrFinHiddenWhere(session)] };
 
     // ---------- Khách ----------
     const customerScope: Prisma.CrmCustomerWhereInput = { spaceId: { in: crmSpaceIds } };

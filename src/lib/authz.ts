@@ -19,6 +19,8 @@ import {
   type SpacePermission,
 } from "@/lib/permissions";
 import { decideOwnedAccess, isOwnedBy } from "@/lib/space-decision";
+import { isAiCaller } from "@/lib/hr-fin/hr-fin-access";
+import { isHrFinSpaceType } from "@/lib/hr-fin/hr-fin-model";
 import { OWN_PERMISSION, resolveSpacePermission } from "@/lib/space-permissions";
 import { allowedSpaceTypeWhere, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 import {
@@ -95,8 +97,14 @@ interface SpaceAccess {
 /**
  * null = không xem được (không phải thành viên / space không tồn tại / space loại Dự án mà người gọi thiếu quyền "Xem Dự án & Công
  * việc" — OGS-146, session.user.blockedSpaceTypes). 1–3 query.
+ * OGS-148: agent / MCP (kể cả bot toàn quyền) không bao giờ vào được space HR & FIN — coi như không tồn tại.
  */
 async function readableSpace(session: AuthzSession, spaceId: string): Promise<SpaceAccess | null> {
+  const access = await readableSpaceOf(session, spaceId);
+  return access && isAiCaller() && isHrFinSpaceType(access.spaceType) ? null : access;
+}
+
+async function readableSpaceOf(session: AuthzSession, spaceId: string): Promise<SpaceAccess | null> {
   if (isSystemAdmin(session)) {
     const [space, membership] = await Promise.all([
       db.space.findUnique({ where: { id: spaceId }, select: { type: true } }),
@@ -278,12 +286,24 @@ export async function assertOwnedBulkAccess(
 
 // ---------- Truy vấn nhiều space (danh sách toàn cục) ----------
 
-/** Id các space người gọi được đọc (bỏ space loại bị chặn — OGS-146). ADMIN → "ALL" (không giới hạn). */
+/**
+ * Id các space người gọi được đọc (bỏ space loại bị chặn — OGS-146). ADMIN → "ALL" (không giới hạn).
+ * Agent / MCP: luôn là danh sách, không gồm space HR & FIN (OGS-148).
+ */
 export async function listReadableSpaceIds(session: AuthzSession): Promise<string[] | "ALL"> {
-  if (isSystemAdmin(session)) return "ALL";
+  const ai = isAiCaller();
+  if (isSystemAdmin(session)) {
+    if (!ai) return "ALL";
+    const rows = await db.space.findMany({ where: { type: { not: "HR_FIN" } }, select: { id: true } });
+    return rows.map((row) => row.id);
+  }
   const blocked = session.user.blockedSpaceTypes;
+  const spaceFilters: Prisma.SpaceWhereInput[] = [
+    ...(blocked?.length ? [allowedSpaceTypeWhere(blocked)] : []),
+    ...(ai ? [{ type: { not: "HR_FIN" as const } }] : []),
+  ];
   const rows = await db.spaceMember.findMany({
-    where: { userId: session.user.id, ...(blocked?.length ? { space: allowedSpaceTypeWhere(blocked) } : {}) },
+    where: { userId: session.user.id, ...(spaceFilters.length ? { space: { AND: spaceFilters } } : {}) },
     select: { spaceId: true },
   });
   return rows.map((row) => row.spaceId);
@@ -296,8 +316,10 @@ export async function listReadableSpaceIds(session: AuthzSession): Promise<strin
  * Work item: dùng readableWorkItemWhere.
  */
 export function readableSpaceWhere(session: AuthzSession): { AND?: Array<{ space: Prisma.SpaceWhereInput }> } {
-  if (isSystemAdmin(session)) return {};
-  return { AND: [{ space: { members: { some: { userId: session.user.id } }, ...allowedSpaceWhere(session) } }] };
+  // OGS-148: agent / MCP không thấy dữ liệu của space HR & FIN.
+  const ai: Array<{ space: Prisma.SpaceWhereInput }> = isAiCaller() ? [{ space: { type: { not: "HR_FIN" } } }] : [];
+  if (isSystemAdmin(session)) return ai.length ? { AND: ai } : {};
+  return { AND: [{ space: { members: { some: { userId: session.user.id } }, ...allowedSpaceWhere(session) } }, ...ai] };
 }
 
 // ---------- Work item / subtask ----------

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
+import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,11 +16,11 @@ import { spaceHomeHref } from "@/lib/space-types";
 /** Mã space tối đa 3 ký tự (khớp createSpace). */
 const SPACE_KEY_MAX = 3;
 
+// Chữ hiển thị (tên / mô tả mẫu) lấy theo khoá dịch `templates.<type>.*`. HR & FIN (OGS-148): luôn riêng tư — chỉ thành viên + Admin.
 const TEMPLATES = [
   {
     type: "SCRUM",
-    name: "Scrum",
-    description: "Sprint-based project management with board, backlog, sprints, epics, and releases.",
+    privateOnly: false,
     color: "border-blue-300 bg-blue-50",
     selectedColor: "border-blue-500 bg-blue-50 ring-2 ring-blue-200",
     iconBg: "bg-blue-600",
@@ -30,8 +32,7 @@ const TEMPLATES = [
   },
   {
     type: "CRM",
-    name: "CRM",
-    description: "Customer management, sales pipeline with drag-and-drop, and deal tracking.",
+    privateOnly: false,
     color: "border-green-300 bg-green-50",
     selectedColor: "border-green-500 bg-green-50 ring-2 ring-green-200",
     iconBg: "bg-green-600",
@@ -41,16 +42,29 @@ const TEMPLATES = [
       </svg>
     ),
   },
-];
+  {
+    type: "HR_FIN",
+    privateOnly: true,
+    color: "border-amber-300 bg-amber-50",
+    selectedColor: "border-amber-500 bg-amber-50 ring-2 ring-amber-200",
+    iconBg: "bg-amber-600",
+    icon: (
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18" /><path d="M8 15h3" /><path d="M14 15h2" />
+      </svg>
+    ),
+  },
+] as const;
 
 /** `allowedTypes`: loại space người xem tạo được (OGS-146: thiếu quyền Xem Dự án & Công việc → không có Scrum). */
 export function NewSpaceForm({ allowedTypes }: { allowedTypes: readonly string[] }) {
+  const t = useTranslations("app.dashboard.spaces.new.newSpaceForm");
   const router = useRouter();
-  const templates = TEMPLATES.filter((t) => allowedTypes.includes(t.type));
+  const templates = TEMPLATES.filter((tpl) => allowedTypes.includes(tpl.type));
   // Chỉ 1 mẫu → vào thẳng form, bỏ bước chọn mẫu.
   const hasChoice = templates.length > 1;
   const [step, setStep] = useState<"template" | "form">(hasChoice ? "template" : "form");
-  const [selectedType, setSelectedType] = useState(templates[0]?.type ?? "CRM");
+  const [selectedType, setSelectedType] = useState<string>(templates[0]?.type ?? "CRM");
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
   const [description, setDescription] = useState("");
@@ -62,10 +76,10 @@ export function NewSpaceForm({ allowedTypes }: { allowedTypes: readonly string[]
     setLoading(true);
     try {
       const space = await createSpace({ name: name.trim(), key: key.trim(), description: description || undefined, type: selectedType });
-      toast.success("Space created");
+      toast.success(t("daTaoSpace"));
       router.push(spaceHomeHref(space.id));
     } catch (err) {
-      toast.error(actionErrorMessage(err, "Failed to create space"));
+      toast.error(actionErrorMessage(err, t("khongTaoDuocSpace")));
     } finally {
       setLoading(false);
     }
@@ -75,18 +89,18 @@ export function NewSpaceForm({ allowedTypes }: { allowedTypes: readonly string[]
     return (
       <div className="mx-auto max-w-3xl space-y-8 animate-fade-in">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Create a Space</h1>
-          <p className="mt-1 text-[14px] text-slate-500">Choose a template to get started</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t("taoSpace")}</h1>
+          <p className="mt-1 text-[14px] text-slate-500">{t("chonMauDeBatDau")}</p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          {templates.map((t) => {
-            const isSelected = selectedType === t.type;
+        <div className={`grid gap-4 ${templates.length >= 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+          {templates.map((tpl) => {
+            const isSelected = selectedType === tpl.type;
             return (
             <button
-              key={t.type}
-              onClick={() => { setSelectedType(t.type); setStep("form"); }}
-              className={`group relative rounded-xl border-2 p-6 text-left transition-all duration-200 hover:shadow-xl hover:scale-[1.04] hover:-translate-y-1 ${isSelected ? t.selectedColor : t.color}`}
+              key={tpl.type}
+              onClick={() => { setSelectedType(tpl.type); setStep("form"); }}
+              className={`group relative rounded-xl border-2 p-6 text-left transition-all duration-200 hover:shadow-xl hover:scale-[1.04] hover:-translate-y-1 ${isSelected ? tpl.selectedColor : tpl.color}`}
             >
               {/* Selected checkmark */}
               {isSelected && (
@@ -94,11 +108,12 @@ export function NewSpaceForm({ allowedTypes }: { allowedTypes: readonly string[]
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="text-green-600"><path d="M20 6L9 17l-5-5" /></svg>
                 </div>
               )}
-              <div className={`mb-4 flex h-14 w-14 items-center justify-center rounded-xl ${t.iconBg} shadow-lg transition-transform duration-200 group-hover:scale-110`}>
-                {t.icon}
+              <div className={`mb-4 flex h-14 w-14 items-center justify-center rounded-xl ${tpl.iconBg} shadow-lg transition-transform duration-200 group-hover:scale-110`}>
+                {tpl.icon}
               </div>
-              <h3 className="text-[16px] font-bold text-slate-900 mb-1.5">{t.name}</h3>
-              <p className="text-[13px] text-slate-600 leading-[1.6]">{t.description}</p>
+              <h3 className="text-[16px] font-bold text-slate-900 mb-1.5">{t(`templates.${tpl.type}.name`)}</h3>
+              <p className="text-[13px] text-slate-600 leading-[1.6]">{t(`templates.${tpl.type}.description`)}</p>
+              {tpl.privateOnly && <PrivateNote label={t("riengTu")} hint={t("riengTuGoiY")} />}
             </button>
             );
           })}
@@ -107,43 +122,54 @@ export function NewSpaceForm({ allowedTypes }: { allowedTypes: readonly string[]
     );
   }
 
-  const template = templates.find((t) => t.type === selectedType) ?? TEMPLATES.find((t) => t.type === selectedType)!;
+  const template = templates.find((tpl) => tpl.type === selectedType) ?? TEMPLATES.find((tpl) => tpl.type === selectedType)!;
 
   return (
     <div className="mx-auto max-w-lg space-y-6 animate-fade-in">
       {hasChoice && (
         <button onClick={() => setStep("template")} className="inline-flex items-center gap-1 text-[13px] text-slate-500 hover:text-slate-700">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M10 12L6 8L10 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          Back to templates
+          {t("quayLaiChonMau")}
         </button>
       )}
 
       <div className="flex items-center gap-3">
         <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${template.iconBg} shadow-lg`}>{template.icon}</div>
         <div>
-          <h1 className="text-xl font-bold text-slate-900">New {template.name} Space</h1>
-          <p className="text-[12px] text-slate-500 leading-[1.5]">{template.description}</p>
+          <h1 className="text-xl font-bold text-slate-900">{t("spaceMoi", { name: t(`templates.${template.type}.name`) })}</h1>
+          <p className="text-[12px] text-slate-500 leading-[1.5]">{t(`templates.${template.type}.description`)}</p>
+          {template.privateOnly && <PrivateNote label={t("riengTu")} hint={t("riengTuGoiY")} />}
         </div>
       </div>
 
       <form onSubmit={handleSubmit} className="rounded-xl border border-slate-200/60 bg-white p-6 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] space-y-5">
         <div className="space-y-2">
-          <Label className="text-[13px] font-medium text-slate-700">Space Name *</Label>
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Arena App" required className="h-11 rounded-lg text-[14px] border-slate-200 focus:border-blue-400 focus:ring-blue-100" />
+          <Label className="text-[13px] font-medium text-slate-700">{t("tenSpace")}</Label>
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("vdArenaApp")} required className="h-11 rounded-lg text-[14px] border-slate-200 focus:border-blue-400 focus:ring-blue-100" />
         </div>
         <div className="space-y-2">
-          <Label className="text-[13px] font-medium text-slate-700">Mã * <span className="font-normal text-slate-500">(tối đa 3 ký tự, đứng đầu mã việc — vd EXC-12)</span></Label>
+          <Label className="text-[13px] font-medium text-slate-700">{t("ma")} <span className="font-normal text-slate-500">{t("maGoiY")}</span></Label>
           <Input value={key} onChange={(e) => setKey(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, SPACE_KEY_MAX))}
-            placeholder="VD: EXC" required maxLength={SPACE_KEY_MAX} className="h-11 rounded-lg text-[14px] font-mono uppercase border-slate-200 focus:border-blue-400 focus:ring-blue-100" />
+            placeholder={t("vdExc")} required maxLength={SPACE_KEY_MAX} className="h-11 rounded-lg text-[14px] font-mono uppercase border-slate-200 focus:border-blue-400 focus:ring-blue-100" />
         </div>
         <div className="space-y-2">
-          <Label className="text-[13px] font-medium text-slate-700">Description</Label>
-          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What is this space for?" rows={3} className="rounded-lg text-[13px] leading-[1.6] border-slate-200 focus:border-blue-400 focus:ring-blue-100" />
+          <Label className="text-[13px] font-medium text-slate-700">{t("moTa")}</Label>
+          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("spaceDungDeLamGi")} rows={3} className="rounded-lg text-[13px] leading-[1.6] border-slate-200 focus:border-blue-400 focus:ring-blue-100" />
         </div>
         <Button type="submit" disabled={loading} className="h-11 w-full rounded-lg bg-blue-600 text-[14px] font-semibold hover:bg-blue-700 shadow-md hover:shadow-lg transition-all">
-          {loading ? "Creating..." : "Create Space"}
+          {loading ? t("dangTao") : t("taoSpaceNut")}
         </Button>
       </form>
     </div>
+  );
+}
+
+/** Ghi chú "Riêng tư" của mẫu HR & FIN. */
+function PrivateNote({ label, hint }: { label: string; hint: string }) {
+  return (
+    <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200" title={hint}>
+      <Lock className="h-3 w-3" aria-hidden />{label}
+      <span className="sr-only"> — {hint}</span>
+    </p>
   );
 }

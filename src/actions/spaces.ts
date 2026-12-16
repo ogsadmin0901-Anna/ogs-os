@@ -33,6 +33,8 @@ import { MEMBER_ROLE_KEY, OWNER_ROLE_KEY } from "@/lib/space-permissions";
 import { assertNotLastOwner, ensureSpaceRoles, requireSpaceRole } from "@/lib/space-roles";
 import { reviewSpacesLast } from "@/lib/review-accounts";
 import { isReviewSpace } from "@/lib/review-accounts-server";
+import { hrFinHiddenSpaceWhere } from "@/lib/hr-fin/hr-fin-access";
+import { seedHrFinSpace } from "@/lib/hr-fin/hr-fin-server";
 
 // Quyền (docs/AUTHZ.md): xem space (thông tin, thành viên, loại work item) = thành viên hoặc ADMIN; cấu hình space
 // (tên / mô tả, thành viên, loại work item, xoá space) = "manage" ("space.manage": Owner, vai trò được cấp, ADMIN).
@@ -100,8 +102,15 @@ export async function getSpaces() {
   const isAdmin = session.user.role === "ADMIN";
 
   const spaces = await db.space.findMany({
+    // OGS-148: menu space — space HR & FIN chỉ Admin hệ thống + thành viên; agent / MCP không bao giờ thấy.
     // OGS-146: bỏ space loại Dự án khi thiếu quyền "Xem Dự án & Công việc" (menu, chip chọn space, danh sách Spaces).
-    where: isAdmin ? {} : { members: { some: { userId: session.user.id } }, ...allowedSpaceWhere(session) },
+    where: {
+      AND: [
+        isAdmin ? {} : { members: { some: { userId: session.user.id } } },
+        isAdmin ? {} : allowedSpaceWhere(session),
+        hrFinHiddenSpaceWhere(session),
+      ],
+    },
     include: {
       members: { include: { user: { select: { id: true, name: true, username: true } } } },
       // Số work item = việc đã quyết định làm (đề xuất ở Discovery / Không làm, việc PO đề xuất chưa duyệt không tính).
@@ -172,8 +181,10 @@ export async function createSpace(data: { name: string; key: string; description
   }
 
   // Auto-create default work item types — CRM gets Deal (+ Epic / Task: dự án khách + task của staff — OGS-131),
-  // Scrum gets Epic/Story/Task/Bug
-  if (type === "CRM") {
+  // Scrum gets Epic/Story/Task/Bug, HR & FIN (OGS-148) gets 4 loại việc + mẫu việc định kỳ nạp sẵn.
+  if (type === "HR_FIN") {
+    await seedHrFinSpace(space.id);
+  } else if (type === "CRM") {
     await db.workItemType.createMany({
       data: [
         { name: "Deal", icon: "💰", color: "#22c55e", sortOrder: 0, spaceId: space.id },

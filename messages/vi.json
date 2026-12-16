@@ -320,6 +320,41 @@
           "banChuaThamGiaSpace": "Bạn chưa tham gia không gian nào",
           "taoSpaceDauTienDe": "Tạo không gian đầu tiên để bắt đầu.",
           "nhoOwnerCuaSpaceThem": "Nhờ Chủ không gian thêm bạn vào làm thành viên."
+        },
+        "new": {
+          "newSpaceForm": {
+            "taoSpace": "Tạo không gian",
+            "chonMauDeBatDau": "Chọn mẫu để bắt đầu",
+            "riengTu": "Riêng tư",
+            "riengTuGoiY": "Chỉ thành viên và quản trị viên thấy — quyền “Xem mọi việc” không mở được",
+            "quayLaiChonMau": "Quay lại chọn mẫu",
+            "spaceMoi": "Không gian {name} mới",
+            "tenSpace": "Tên không gian *",
+            "vdArenaApp": "VD: Ứng dụng Arena",
+            "ma": "Mã *",
+            "maGoiY": "(tối đa 3 ký tự, đứng đầu mã việc — vd EXC-12)",
+            "vdExc": "VD: EXC",
+            "moTa": "Mô tả",
+            "spaceDungDeLamGi": "Không gian này dùng để làm gì?",
+            "dangTao": "Đang tạo…",
+            "taoSpaceNut": "Tạo không gian",
+            "daTaoSpace": "Đã tạo không gian",
+            "khongTaoDuocSpace": "Không tạo được không gian",
+            "templates": {
+              "SCRUM": {
+                "name": "Scrum",
+                "description": "Quản lý dự án theo sprint: bảng, danh sách việc chờ, sprint, nhóm việc lớn và bản phát hành."
+              },
+              "CRM": {
+                "name": "CRM",
+                "description": "Quản lý khách hàng, pipeline bán hàng kéo thả và theo dõi deal."
+              },
+              "HR_FIN": {
+                "name": "Nhân sự & Tài chính",
+                "description": "Việc định kỳ của Nhân sự và Tài chính: chấm công, lương, BHXH, thuế, đối soát — có luồng phê duyệt."
+              }
+            }
+          }
         }
       },
       "loading": {
@@ -526,7 +561,9 @@
       "mau": "Mẫu",
       "thiTruong": "Thị trường",
       "phanQuyen": "Phân quyền",
-      "tatCaViec": "Tất cả việc"
+      "tatCaViec": "Tất cả việc",
+      "pheDuyet": "Phê duyệt",
+      "mauViecDinhKy": "Mẫu việc định kỳ"
     },
     "calendar": {
       "productWeek": {
@@ -7946,7 +7983,8 @@
         "lyDoThatBaiChien": "Lý do thất bại (Chiến dịch)",
         "customerFields": "Trường khách hàng",
         "nhapKhach": "Nhập khách",
-        "caiDatSpace": "Cài đặt không gian"
+        "caiDatSpace": "Cài đặt không gian",
+        "mauViecDinhKy": "Mẫu việc định kỳ"
       },
       "sheet": {
         "columnFilterPopover": {
@@ -8743,6 +8781,166 @@
         "chuaCoBinhLuan": "Chưa có bình luận."
       }
     },
+    "hrFin": {
+      "sensitiveNumberWarning": {
+        "canhBao": "Không ghi số tài khoản / CCCD vào việc — để ở module Nhân sự / Tài chính"
+      },
+      "employeeMultiField": {
+        "nhanVienLienQuan": "Nhân viên liên quan",
+        "chuaChon": "Chưa chọn",
+        "timNhanVien": "Tìm nhân viên…",
+        "chuaCoHoSo": "Chưa có hồ sơ nhân viên"
+      },
+      "periodField": {
+        "khongCoKy": "Không có kỳ",
+        "thang": "Tháng",
+        "quy": "Quý",
+        "nam": "Năm",
+        "loaiKy": "Loại kỳ",
+        "ky": "Kỳ"
+      },
+      "hrFinFieldsSection": {
+        "hrFin": "Nhân sự & Tài chính",
+        "ky": "Kỳ",
+        "nhom": "Nhóm",
+        "chuaChon": "Chưa chọn",
+        "nhomHr": "Nhân sự (HR)",
+        "nhomFin": "Tài chính (FIN)",
+        "linkTaiLieu": "Link tài liệu",
+        "danLinkDriveHoacModule": "Dán link Google Drive hoặc trang Nhân sự / Tài chính",
+        "mo": "Mở",
+        "linkPhaiLaHttp": "Link không hợp lệ — dán địa chỉ web đầy đủ (vd link Google Drive)",
+        "nhanVienLienQuan": "Nhân viên liên quan",
+        "khongLuuDuoc": "Không lưu được"
+      },
+      "hrFinCreateDialog": {
+        "taoViec": "Tạo việc",
+        "tenViec": "Tên việc",
+        "vdChayLuongThang": "VD: Chạy lương tháng 12",
+        "loaiViec": "Loại việc",
+        "nhom": "Nhóm",
+        "chuaChon": "Chưa chọn",
+        "nhomHr": "Nhân sự (HR)",
+        "nhomFin": "Tài chính (FIN)",
+        "nguoiLam": "Người làm",
+        "nguoiDuyet": "Người duyệt",
+        "deTrongChuSpaceDuyet": "Để trống: chủ không gian duyệt",
+        "han": "Hạn",
+        "ky": "Kỳ",
+        "linkTaiLieu": "Link tài liệu",
+        "danLinkDriveHoacModule": "Dán link Google Drive hoặc trang Nhân sự / Tài chính",
+        "linkPhaiLaHttp": "Link không hợp lệ — dán địa chỉ web đầy đủ (vd link Google Drive)",
+        "nhanVienLienQuan": "Nhân viên liên quan",
+        "moTa": "Mô tả",
+        "moTaGoiY": "Ghi việc cần làm — không ghi lương, số tài khoản, CCCD",
+        "huy": "Hủy",
+        "tao": "Tạo việc",
+        "dangTao": "Đang tạo…",
+        "daTaoViec": "Đã tạo việc",
+        "khongTaoDuoc": "Không tạo được việc"
+      },
+      "hrFinWorkView": {
+        "cheDoXem": "Chế độ xem",
+        "danhSach": "Danh sách",
+        "bang": "Bảng",
+        "nhom": "Nhóm",
+        "ky": "Kỳ",
+        "tatCaNhom": "Tất cả nhóm",
+        "nhomHr": "Nhân sự (HR)",
+        "nhomFin": "Tài chính (FIN)",
+        "chuaCoNhom": "Chưa có nhóm",
+        "tatCaKy": "Tất cả kỳ",
+        "khongCoKy": "Không có kỳ",
+        "soViec": "{count} việc",
+        "taoViec": "Tạo việc",
+        "chuaCoViec": "Chưa có việc nào — bấm “Tạo việc” để bắt đầu",
+        "khongCoViecKhop": "Không có việc khớp bộ lọc",
+        "ma": "Mã",
+        "ten": "Tên",
+        "nguoiLam": "Người làm",
+        "nguoiDuyet": "Người duyệt",
+        "han": "Hạn",
+        "trangThai": "Trạng thái",
+        "chuaGan": "Chưa gán",
+        "chuSpace": "Chủ không gian"
+      },
+      "hrFinApprovalsView": {
+        "pheDuyet": "Phê duyệt",
+        "moTa": "Việc đang chờ duyệt. Chỉ người duyệt của việc (để trống thì chủ không gian) hoặc quản trị viên bấm Duyệt được.",
+        "khongCoViecChoDuyet": "Không có việc chờ duyệt",
+        "ten": "Tên việc",
+        "nguoiLam": "Người làm",
+        "nguoiDuyet": "Người duyệt",
+        "han": "Hạn",
+        "thaoTac": "Thao tác",
+        "chuaGan": "Chưa gán",
+        "chuSpace": "Chủ không gian",
+        "duyet": "Duyệt",
+        "traLai": "Trả lại",
+        "dangLuu": "Đang lưu…",
+        "daDuyet": "Đã duyệt — việc chuyển sang Hoàn thành",
+        "daTraLai": "Đã trả lại — việc về Đang làm",
+        "khongLuuDuoc": "Không lưu được"
+      },
+      "hrFinTemplatesManager": {
+        "mauViecDinhKy": "Mẫu việc định kỳ",
+        "moTa": "Các việc lặp lại theo tháng / quý / năm của Nhân sự & Tài chính. Bật / tắt từng mẫu; hạn tính theo kỳ của việc.",
+        "chiChuSpaceSua": "Chỉ chủ không gian hoặc quản trị viên sửa được mẫu.",
+        "themMau": "Thêm mẫu",
+        "suaMauTieuDe": "Sửa mẫu",
+        "chuaCoMau": "Chưa có mẫu nào",
+        "tenMau": "Tên mẫu",
+        "nhom": "Nhóm",
+        "nhomHr": "Nhân sự (HR)",
+        "nhomFin": "Tài chính (FIN)",
+        "loaiViec": "Loại việc",
+        "chuKyCot": "Chu kỳ",
+        "han": "Hạn",
+        "nguoiLamMacDinh": "Người làm mặc định",
+        "nguoiDuyetMacDinh": "Người duyệt mặc định",
+        "bat": "Bật",
+        "thaoTac": "Thao tác",
+        "batTatMau": "Bật / tắt mẫu {name}",
+        "suaMau": "Sửa mẫu {name}",
+        "xoaMau": "Xoá mẫu {name}",
+        "xoaMauTieuDe": "Xoá mẫu việc định kỳ?",
+        "xoaMauMoTa": "Mẫu “{name}” sẽ bị xoá. Việc đã tạo trước đó không đổi.",
+        "xoa": "Xoá",
+        "daXoaMau": "Đã xoá mẫu",
+        "khongXoaDuoc": "Không xoá được",
+        "daLuuMau": "Đã lưu mẫu",
+        "khongLuuDuoc": "Không lưu được",
+        "chuaChon": "Chưa chọn",
+        "thangHan": "Tháng hạn",
+        "ngayHan": "Ngày hạn",
+        "ngayCuoiThang": "Cuối tháng",
+        "ngaySo": "Ngày {day}",
+        "trongThang": "Trong tháng của kỳ",
+        "thangSau": "Tháng sau",
+        "thangDauQuySau": "Tháng đầu quý sau",
+        "thangNamSau": "Tháng {month} năm sau",
+        "khiCan": "Khi cần",
+        "cuoiThang": "Cuối tháng",
+        "ngayTrongThang": "Ngày {day} trong tháng",
+        "cuoiThangSau": "Cuối tháng sau",
+        "ngayThangSau": "Ngày {day} tháng sau",
+        "cuoiThangDauQuySau": "Cuối tháng đầu quý sau",
+        "ngayThangDauQuySau": "Ngày {day} tháng đầu quý sau",
+        "cuoiThangNamSau": "Cuối tháng {month} năm sau",
+        "ngayThangNamSau": "Ngày {day}/{month} năm sau",
+        "hanXemTruoc": "Hạn: {rule}",
+        "dangBat": "Đang bật",
+        "huy": "Hủy",
+        "luu": "Lưu",
+        "dangLuu": "Đang lưu…",
+        "chuKy": {
+          "MONTH": "Tháng",
+          "QUARTER": "Quý",
+          "YEAR": "Năm",
+          "ON_DEMAND": "Khi cần"
+        }
+      }
+    },
     "freelancers": {
       "freelancerUi": {
         "freelancer": "Freelancer",
@@ -9476,7 +9674,8 @@
       "sheets": "Bảng tính",
       "dashboard": "Bảng tổng quan",
       "workload": "Khối lượng việc",
-      "work": "Việc"
+      "work": "Việc",
+      "approvals": "Phê duyệt"
     },
     "priority": {
       "CRITICAL": "Khẩn cấp",
@@ -9925,6 +10124,14 @@
       "type": "Loại việc",
       "labels": "Nhãn",
       "timeSpent": "Theo dõi thời gian"
+    },
+    "workStatusHrFin": {
+      "TODO": "Cần làm",
+      "IN_PROGRESS": "Đang làm",
+      "IN_REVIEW": "Chờ duyệt",
+      "DONE": "Hoàn thành",
+      "BLOCKED": "Tạm hoãn",
+      "CANCELLED": "Hủy"
     }
   },
   "serverErrors": {
@@ -11008,6 +11215,26 @@
     "spaceCuaDuAnKhongEpic": "Không gian của dự án không có loại Nhóm việc — không tạo được nhóm việc mới",
     "duAnDaDuSoNhom": "Dự án đã đủ số nhóm việc tối đa — chọn nhóm có sẵn",
     "banKhongCoQuyenXemTatCaViec": "Bạn không có quyền xem tất cả việc",
+    "quyTacHanKhongHopLe": "Quy tắc hạn không hợp lệ",
+    "nhapTenMau": "Nhập tên mẫu",
+    "tenMauToiDaKyTu": "Tên mẫu tối đa {max} ký tự",
+    "linkTaiLieuPhaiBat": "Link tài liệu không hợp lệ — dán địa chỉ web đầy đủ",
+    "kyKhongDungDang": "Kỳ không đúng dạng (tháng 2026-12, quý 2026-Q4, năm 2026)",
+    "chonLoaiKyTruoc": "Chọn loại kỳ (Tháng / Quý / Năm) trước khi nhập kỳ",
+    "kyNhomLinkTai": "Kỳ, Nhóm, Link tài liệu, Nhân viên liên quan chỉ dùng ở không gian Nhân sự & Tài chính",
+    "chiChuyenSangHoan": "Chỉ chuyển sang “Hoàn thành” từ “Chờ duyệt”",
+    "nguoiLamKhongTu": "Người làm không tự duyệt việc của mình",
+    "chiNguoiDuyetCua": "Chỉ người duyệt của việc (để trống thì chủ không gian) hoặc quản trị viên mới chuyển sang “Hoàn thành”",
+    "khongGiaoViecHr": "Không giao việc Nhân sự & Tài chính cho Agent AI (người làm / người duyệt phải là người thật)",
+    "chiChuSpaceHoac": "Chỉ chủ không gian hoặc quản trị viên mới sửa được mẫu việc định kỳ",
+    "mauViecDinhKyKhong": "Mẫu việc định kỳ không tồn tại",
+    "nhanVienKhongTonTai": "Nhân viên không tồn tại",
+    "spaceNayKhongPhai": "Không gian này không phải không gian Nhân sự & Tài chính",
+    "khongDoiDuocLoai": "Không đổi được loại không gian sang / khỏi Nhân sự & Tài chính",
+    "duyetLaBuocRieng": "Duyệt là bước riêng — không đổi người làm / người duyệt cùng lúc với chuyển sang “Hoàn thành”",
+    "viecDangChoDuyetChi": "Việc đang chờ duyệt — chỉ chủ không gian hoặc quản trị viên đổi được người duyệt",
+    "viecKhongConOChoDuyet": "Việc không còn ở “Chờ duyệt” — tải lại trang",
+    "chiNguoiDuyetCuaB": "Chỉ người duyệt của việc (để trống thì chủ không gian) hoặc quản trị viên mới duyệt / trả lại việc này",
     "banKhongCoQuyenXemDuAn": "Bạn không có quyền xem Dự án & Công việc",
     "banKhongCoQuyenXemDataHub": "Bạn không có quyền xem Data Hub",
     "banKhongCoQuyenXemNhanSu": "Bạn không có quyền xem Nhân sự & Phân quyền",

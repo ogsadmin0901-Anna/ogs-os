@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
+import { HR_FIN_EXCLUDED_WHERE } from "@/lib/hr-fin/hr-fin-model";
 import { db } from "@/lib/db";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
 import { notHeldByPlanWhere } from "@/lib/projects/plan-item";
@@ -74,7 +75,8 @@ function inProjectsWhere(projectIds: readonly string[]): Prisma.WorkItemWhereInp
 const NOT_EPIC: Prisma.WorkItemWhereInput = { OR: [{ typeId: null }, { workItemType: { is: { name: { not: EPIC_TYPE_NAME } } } }] };
 
 function itemWhere(scope: Prisma.WorkItemWhereInput, spaceIds: readonly string[]): Prisma.WorkItemWhereInput {
-  return { AND: [scope, { spaceId: { in: [...spaceIds] } }, { securityLevelId: null }, { intake: "ACCEPTED" }, notHeldByPlanWhere(), NOT_EPIC] };
+  // OGS-148: bộ nhớ (Tình hình hiện tại) không bao giờ chứa việc HR & FIN.
+  return { AND: [scope, { spaceId: { in: [...spaceIds] } }, { securityLevelId: null }, { intake: "ACCEPTED" }, notHeldByPlanWhere(), NOT_EPIC, HR_FIN_EXCLUDED_WHERE] };
 }
 
 function toItem(row: ItemRow): SituationItem[] {

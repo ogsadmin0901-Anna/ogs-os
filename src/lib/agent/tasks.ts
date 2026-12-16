@@ -466,8 +466,11 @@ export async function listUnstartedTasks(
 export async function listAgentSpaces(session: AuthzSession) {
   const admin = isSystemAdmin(session);
   const rows = await db.space.findMany({
+    // OGS-148: bot (kể cả toàn quyền) không bao giờ thấy space HR & FIN.
     // OGS-146: space loại Dự án mà người gọi thiếu quyền "Xem Dự án & Công việc" → không liệt kê (như mọi chỗ khác).
-    where: admin ? {} : { members: { some: { userId: session.user.id } }, AND: [allowedSpaceWhere(session)] },
+    where: {
+      AND: [admin ? {} : { members: { some: { userId: session.user.id } }, AND: [allowedSpaceWhere(session)] }, { type: { not: "HR_FIN" } }],
+    },
     orderBy: { key: "asc" },
     select: {
       key: true,

@@ -36,6 +36,14 @@ const priorityEnum = z.enum(["HIGH", "MEDIUM", "LOW", "CRITICAL"]);
 const severityEnum = z.enum(["CRITICAL", "MAJOR", "MINOR"]);
 const environmentEnum = z.enum(["BETA", "PRODUCTION"]);
 
+/** OGS-148 — trường việc HR & FIN (kiểm định dạng + chỉ ở space HR_FIN: lib/hr-fin/hr-fin-server.ts hrFinFieldsData). */
+const hrFinFieldShape = {
+  periodType: z.enum(["MONTH", "QUARTER", "YEAR"]).nullable(),
+  periodKey: z.string().max(20).nullable(),
+  opsGroup: z.enum(["HR", "FIN"]).nullable(),
+  docUrl: z.string().max(2100).nullable(),
+};
+
 /** Id FK do client gửi: chuỗi 1–40 ký tự; null / "" = gỡ liên kết. Việc kiểm cùng space làm ở action. */
 const fkId = z
   .union([z.string().max(ID_MAX_LENGTH), z.null()])
@@ -229,6 +237,7 @@ export const updateWorkItemSchema = z
     wonProject: wonProjectSchema,
     /** Hạn (ngày giờ) — OGS-61. Action ghi luôn ô `deadline` theo ngày GMT+7 (src/lib/crm/customer-work-model.ts deadlineWrite). */
     deadlineAt: instantDate,
+    ...hrFinFieldShape,
   })
   .partial();
 export type UpdateWorkItemInput = z.infer<typeof updateWorkItemSchema>;
@@ -276,6 +285,7 @@ export const createWorkItemSchema = z.strictObject({
   epicOutput: optionalText(5000).optional(),
   deliveryDate: ymdDate.optional(),
   ...z.object(dealFieldShape).partial().shape,
+  ...z.object(hrFinFieldShape).partial().shape,
 });
 export type CreateWorkItemInput = z.input<typeof createWorkItemSchema>;
 
@@ -310,6 +320,9 @@ export const updateSubtaskSchema = z
   .partial();
 
 export const bulkStatusSchema = statusEnum;
+
+/** Nút ở tab Phê duyệt của space HR & FIN (OGS-148). */
+export const hrFinDecisionSchema = z.enum(["approve", "return"]);
 
 // ---------- Field layout ----------
 

@@ -20,6 +20,7 @@ import { vnDateFromYMD } from "@/lib/vn-time";
 import { vnToday } from "@/lib/calendar-time";
 import { botCreatedPlanState } from "@/lib/projects/plan-item";
 import { assertSpaceMemberIds, assertStatusGate } from "@/lib/work-item-status-gate";
+import { assertNoAgentOnHrFin, hrFinFieldsData, spaceTypeOf } from "@/lib/hr-fin/hr-fin-server";
 import { assertFreelancerIds } from "@/lib/freelancers/freelancer-server";
 import { assertNoNewAgents } from "@/lib/system-users-server";
 
@@ -91,6 +92,11 @@ export interface CreateWorkItemData {
   remindAt?: string | null;
   epicOutput?: string | null;
   deliveryDate?: string | null;
+  // OGS-148: việc HR & FIN
+  periodType?: "MONTH" | "QUARTER" | "YEAR" | null;
+  periodKey?: string | null;
+  opsGroup?: "HR" | "FIN" | null;
+  docUrl?: string | null;
 }
 
 /**
@@ -230,6 +236,9 @@ export async function planWorkItemCreate(session: AuthSession, raw: CreateWorkIt
   await assertNoNewAgents(spaceId, [assigneeId], []);
   const typeName = await typeNameOf(typeId);
   const extra = await taskExtraFieldsForCreate(spaceId, input);
+  // OGS-148: việc HR & FIN không giao cho bot AI; Kỳ / Nhóm / Link tài liệu chỉ ở space HR & FIN.
+  await assertNoAgentOnHrFin(spaceId, [assigneeId, extra.reviewerId]);
+  const hrFin = hrFinFieldsData(await spaceTypeOf(spaceId), input);
   // Điều kiện trạng thái đích (OGS-35): Đang làm / Chờ duyệt / Xong cần PIC, Bị chặn cần lý do, Xong cần minh chứng nếu loại bắt buộc.
   await assertStatusGate({
     workItemId: null,
@@ -239,6 +248,8 @@ export async function planWorkItemCreate(session: AuthSession, raw: CreateWorkIt
     typeId: typeId ?? null,
     resultLinks: extra.resultLinks,
     statusChanged: true,
+    // OGS-148: tạo việc HR & FIN thẳng ở Hoàn thành bị chặn (chỉ vào Hoàn thành từ Chờ duyệt).
+    approval: { spaceId, fromStatus: null, assigneeId: null, reviewerId: null, actor: session },
   });
   const managerId = await managerForCreate(session, {
     spaceId,
@@ -292,6 +303,7 @@ export async function planWorkItemCreate(session: AuthSession, raw: CreateWorkIt
       ...(deal ? deal.data : {}),
       ...extra,
       blockedReason: input.status === "BLOCKED" ? extra.blockedReason : null,
+      ...hrFin,
       planState,
     },
   };

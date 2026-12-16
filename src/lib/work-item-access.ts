@@ -5,6 +5,7 @@ import { ActionError } from "@/lib/action-error";
 import { assertId } from "@/lib/ids";
 import { decideOwnedAccess, isOwnedBy } from "@/lib/space-decision";
 import { myProjectItemIds } from "@/lib/projects/project-item-access";
+import { hrFinHiddenWhere, isAiCaller } from "@/lib/hr-fin/hr-fin-access";
 import { allowedSpaceTypeWhere, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 import {
   getSpaceMemberRole,
@@ -54,9 +55,11 @@ export type AccessibleWorkItem = Prisma.WorkItemGetPayload<{ select: typeof WORK
  */
 export function readableWorkItemWhere(session: AuthzSession): Prisma.WorkItemWhereInput {
   const security = securityLevelWhere(session.user.id);
-  if (isSystemAdmin(session)) return { AND: [security] };
+  // OGS-148: agent / MCP (kể cả bot toàn quyền ADMIN) không bao giờ đọc việc của space HR & FIN — mọi đường đọc của agent đi qua đây.
+  const hrFin = isAiCaller() ? [hrFinHiddenWhere(session)] : [];
+  if (isSystemAdmin(session)) return { AND: [security, ...hrFin] };
   const allowed = allowedSpaceTypeWhere(session.user.blockedSpaceTypes);
-  return { AND: [security, { space: { members: { some: { userId: session.user.id } }, ...allowed } }] };
+  return { AND: [security, { space: { members: { some: { userId: session.user.id } }, ...allowed } }, ...hrFin] };
 }
 
 /**

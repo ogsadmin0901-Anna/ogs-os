@@ -77,6 +77,7 @@ model WorkItemType {
   workItems    WorkItem[]
   customFields CustomFieldWorkItemType[]
   fieldLayouts SpaceFieldLayout[]
+  hrFinTemplates HrFinTemplate[]
 
   @@unique([spaceId, name])
   @@index([spaceId])
@@ -267,6 +268,30 @@ enum SpaceType {
   SCRUM // Sprint-based project management (any industry)
   DISCOVERY // Product Discovery & Planning
   CRM // Customer Relationship Management
+  /// Mẫu "HR & FIN" (OGS-148): việc vận hành Nhân sự / Tài chính — luôn Riêng tư (chỉ Admin + thành viên), agent không bao giờ đọc.
+  /// Luật: src/lib/hr-fin/hr-fin-model.ts. Không đổi được loại space sang / khỏi HR_FIN (trigger prisma/sql/2026-12-11-ogs148-hr-fin.sql).
+  HR_FIN
+}
+
+/// Kỳ của việc HR & FIN (OGS-148). periodKey: MONTH "2026-12", QUARTER "2026-Q4", YEAR "2026".
+enum HrFinPeriodType {
+  MONTH
+  QUARTER
+  YEAR
+}
+
+/// Nhóm việc HR & FIN (OGS-148).
+enum HrFinGroup {
+  HR
+  FIN
+}
+
+/// Chu kỳ mẫu việc định kỳ (OGS-148). ON_DEMAND = "Khi cần" — không tự sinh.
+enum HrFinCycle {
+  MONTH
+  QUARTER
+  YEAR
+  ON_DEMAND
 }
 
 model Space {
@@ -308,6 +333,8 @@ model Space {
 
   // Task types
   workItemTypes WorkItemType[]
+  /// Mẫu việc định kỳ của space HR & FIN (OGS-148).
+  hrFinTemplates HrFinTemplate[]
 
   // QMS
   bugs      Bug[]
@@ -1198,6 +1225,16 @@ model WorkItem {
   customerAcceptor  String?   @map("customer_acceptor") @db.VarChar(200)
   /// Link biên bản nghiệm thu (BBNT).
   acceptanceDocUrl  String?   @map("acceptance_doc_url") @db.VarChar(2000)
+  /// ── OGS-148: trường của việc ở space HR & FIN (trống với space khác; máy chủ chặn ghi ở space khác). Người duyệt = reviewerId.
+  ///    Luật: src/lib/hr-fin/hr-fin-model.ts. CHECK định dạng: prisma/sql/2026-12-11-ogs148-hr-fin.sql.
+  periodType        HrFinPeriodType? @map("period_type")
+  /// "2026-12" (tháng) / "2026-Q4" (quý) / "2026" (năm) — khớp periodType.
+  periodKey         String?   @map("period_key") @db.VarChar(10)
+  opsGroup          HrFinGroup? @map("ops_group")
+  /// 1 link tài liệu (Drive / module) — chỉ http/https.
+  docUrl            String?   @map("doc_url") @db.VarChar(2000)
+  /// Nhân viên liên quan (chỉ lưu id hồ sơ — tên đọc từ hồ sơ).
+  relatedEmployees  WorkItemEmployee[]
   /// Việc Finance của mốc (tối đa 1 — UNIQUE INDEX "work_item_finance_work_item_uq" ở prisma/sql/bootstrap.sql; @unique ở đây thì
   /// db push báo "có thể mất dữ liệu"). Việc Finance bị xoá → null → bấm lại tạo việc mới.
   financeWorkItemId String?   @map("finance_work_item_id") @db.VarChar(30)
@@ -1911,6 +1948,9 @@ model User {
   appSettingsUpdated  AppSetting[]  @relation("AppSettingUpdatedBy")
   /// Người duyệt của mốc (Epic) — OGS-66.
   milestonesApproved  WorkItem[]    @relation("MilestoneApprover")
+  /// Người làm / người duyệt mặc định của mẫu việc định kỳ HR & FIN (OGS-148).
+  hrFinTemplatesAssigned  HrFinTemplate[] @relation("HrFinTemplateAssignee")
+  hrFinTemplatesApproving HrFinTemplate[] @relation("HrFinTemplateApprover")
   /// Nhắc hạn trong app gửi cho người này (OGS-66).
   workReminders       WorkReminder[] @relation("WorkReminderRecipient")
   personalMenu        UserMenu?
@@ -4814,6 +4854,8 @@ model Employee {
   taxInsurance      EmployeeTaxInsurance?
   secondaryDepartments EmployeeDepartment[]
   headOfDepartments    HrDepartment[]       @relation("HrDepartmentHead")
+  /// Việc HR & FIN có nhắc tới nhân viên này (OGS-148).
+  relatedWorkItems     WorkItemEmployee[]
 
   @@index([departmentId])
   @@index([managerId])
@@ -6109,6 +6151,48 @@ model KpiUsage {
 
   @@unique([kpiId, path])
   @@map("kpi_usage")
+}
+
+// ==================== HR & FIN (OGS-148) ====================
+
+/// Nhân viên liên quan của 1 việc HR & FIN: chỉ nối id (không chép tên / dữ liệu hồ sơ).
+model WorkItemEmployee {
+  workItemId String   @map("work_item_id") @db.VarChar(30)
+  workItem   WorkItem @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  employeeId String   @map("employee_id") @db.VarChar(30)
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@id([workItemId, employeeId])
+  @@index([employeeId])
+  @@map("work_item_employee")
+}
+
+/// Mẫu việc định kỳ của space HR & FIN (OGS-148). Đợt 1 chỉ lưu + sửa ở Cài đặt; tự sinh việc là đợt 2.
+/// Quy tắc hạn (src/lib/hr-fin/hr-fin-model.ts dueDateOf): hạn = ngày `dueDay` (null = ngày cuối tháng) của tháng (tháng cuối của
+/// kỳ + dueMonthOffset). Tháng: 0 = tháng này, 1 = tháng sau. Quý: 1 = tháng đầu quý sau. Năm: 3 = tháng 3 năm sau. ON_DEMAND: cả 2 null.
+model HrFinTemplate {
+  id             String        @id @default(cuid(2)) @db.VarChar(30)
+  spaceId        String        @map("space_id") @db.VarChar(30)
+  space          Space         @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  name           String        @db.VarChar(200)
+  group          HrFinGroup
+  typeId         String?       @map("type_id") @db.VarChar(30)
+  workItemType   WorkItemType? @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  cycle          HrFinCycle
+  dueMonthOffset Int?          @map("due_month_offset")
+  dueDay         Int?          @map("due_day")
+  assigneeId     String?       @map("assignee_id") @db.VarChar(30)
+  assignee       User?         @relation("HrFinTemplateAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  approverId     String?       @map("approver_id") @db.VarChar(30)
+  approver       User?         @relation("HrFinTemplateApprover", fields: [approverId], references: [id], onDelete: SetNull)
+  enabled        Boolean       @default(true)
+  sortOrder      Int           @default(0) @map("sort_order")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([spaceId])
+  @@map("hr_fin_template")
 }
 
 /// Danh bạ Freelancer bên ngoài (OGS-145) — dùng chung toàn công ty, KHÔNG có tài khoản / không nhận thông báo / không thấy dữ liệu.

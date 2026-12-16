@@ -1,6 +1,8 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { isId } from "@/lib/ids";
+import { isHrFinSpaceType } from "@/lib/hr-fin/hr-fin-model";
+import { getAgentUserIds } from "@/lib/system-users-server";
 
 // Engine automation / SLA / notification rule của space, chạy SAU khi work item đổi (createWorkItem / updateWorkItem).
 // Chuyển từ src/actions/enterprise.ts ("use server") sang đây: các hàm nhận workItemId / spaceId / actorId tuỳ ý và
@@ -23,6 +25,13 @@ function evalConditions(conditions: RuleCondition[], ctx: Record<string, unknown
     }
   }
   return true;
+}
+
+/** Space HR & FIN: bỏ hành động đặt Hoàn thành (chỉ người duyệt chuyển được) và giao việc cho agent AI. */
+function hrFinBlockedAction(action: RuleAction, agentIds: ReadonlySet<string>): boolean {
+  if (action.type === "set_status") return action.params.status === "DONE";
+  if (action.type === "assign") return typeof action.params.assigneeId === "string" && agentIds.has(action.params.assigneeId);
+  return false;
 }
 
 async function executeAction(action: RuleAction, workItemId: string) {
@@ -51,12 +60,17 @@ export async function runAutomation(trigger: string, spaceId: string, workItemId
   const rules = await db.automationRule.findMany({
     where: { spaceId, trigger, enabled: true },
   });
+  if (rules.length === 0) return;
+  // OGS-148: space HR & FIN — automation không được đi vòng luật duyệt (ghi thẳng Hoàn thành) hay giao việc cho agent AI.
+  const hrFin = isHrFinSpaceType((await db.space.findUnique({ where: { id: spaceId }, select: { type: true } }))?.type);
+  const agentIds: ReadonlySet<string> = hrFin ? await getAgentUserIds() : new Set<string>();
   for (const rule of rules) {
     try {
       const conditions = JSON.parse(rule.conditions) as RuleCondition[];
       if (!evalConditions(conditions, ctx)) continue;
       const actions = JSON.parse(rule.actions) as RuleAction[];
       for (const action of actions) {
+        if (hrFin && hrFinBlockedAction(action, agentIds)) continue;
         await executeAction(action, workItemId);
       }
     } catch (err) {

@@ -149,7 +149,6 @@ export const I18N_DEFERRED: readonly string[] = [
   "src/app/(dashboard)/activity",
   "src/app/(dashboard)/notifications/send",
   "src/app/(dashboard)/products",
-  "src/app/(dashboard)/spaces/new",
   // OGS-147: trang /users (User Management) + /users/menus đã dịch — chỉ còn Agent AI (/users/agents) hoãn.
   "src/app/(dashboard)/users/agents",
   "src/components/activity-timeline.tsx",

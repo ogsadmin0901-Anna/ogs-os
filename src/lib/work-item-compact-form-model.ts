@@ -1,8 +1,9 @@
 // OGS-132: "form gọn" cho Task của staff — luật THUẦN dùng chung mọi màn (panel / trang chi tiết, Tạo nhanh, form tạo ở Backlog),
 // test: work-item-compact-form-model.test.ts. Chỉ ẨN trên giao diện — dữ liệu (Sprint, Points, Estimate…) giữ nguyên trong DB.
 //
-// Form gọn khi: loại việc = Task VÀ (space KHÔNG phải OGS AI OS — OGS-152 — HOẶC space loại CRM — space Clients — HOẶC người làm là
-// người thật). Ở space OGS: Task giao Agent / chưa giao → đầy đủ, giao người thật → gọn. Story / Bug / Epic / Deal / Subtask luôn đầy đủ.
+// Form gọn khi: space HR & FIN (OGS-148 — mọi loại việc), hoặc loại việc = Task VÀ (space KHÔNG phải OGS AI OS — OGS-152 — HOẶC
+// space loại CRM — space Clients — HOẶC người làm là người thật). Ở space OGS: Task giao Agent / chưa giao → đầy đủ, giao người thật
+// → gọn. Ngoài HR & FIN: Story / Bug / Epic / Deal / Subtask luôn đầy đủ.
 // Mở lại nhóm ô ẩn trên màn đang mở (không lưu): Admin hệ thống — "Hiện trường nâng cao"; người sửa được việc — "Thêm trường" (OGS-152).
 
 import { PROJECT_FIELD_KEY } from "@/lib/projects/work-item-targets-model";
@@ -36,6 +37,8 @@ export function isCompactWorkItem(
   space: CompactFormSpace | null | undefined,
   assignee: CompactFormAssignee | null | undefined,
 ): boolean {
+  // OGS-148: space HR & FIN không có Sprint / Release / agent → mọi việc dùng form gọn.
+  if (space?.type === "HR_FIN") return true;
   if (!item.typeName || !TASK_TYPE.test(item.typeName.trim())) return false;
   if (space?.type === COMPACT_FORM_SPACE_TYPE) return true;
   if (space?.key !== undefined && !spaceAllowsAgents(space.key)) return true;

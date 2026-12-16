@@ -24,6 +24,8 @@ export const SPACE_MENU_CODES = [
   "pipeline",
   "sheets",
   "dashboard",
+  // Space HR & FIN (OGS-148): tab Phê duyệt (việc Chờ duyệt).
+  "approvals",
   "settings",
 ] as const;
 
@@ -98,6 +100,17 @@ const CRM_ITEMS: readonly SpaceMenuItem[] = [
 ];
 const CRM_TYPE = "CRM";
 
+/**
+ * Menu space HR & FIN (OGS-148): Việc (Danh sách / Bảng — trang /board) · Phê duyệt · Cài đặt. Không có Sprint, Release, Backlog,
+ * Pipeline, Discovery… (trang /spaces/<id> của space này chuyển sang Việc).
+ */
+const HR_FIN_ITEMS: readonly SpaceMenuItem[] = [
+  { code: "board", label: "Việc", suffix: "/board", labelKey: "work" },
+  { code: "approvals", label: "Phê duyệt", suffix: "/approvals" },
+  { code: "settings", label: "Settings", suffix: "/settings" },
+];
+const HR_FIN_TYPE = "HR_FIN";
+
 export function isSpaceMenuCode(value: unknown): value is SpaceMenuCode {
   return typeof value === "string" && (SPACE_MENU_CODES as readonly string[]).includes(value);
 }
@@ -109,6 +122,7 @@ export function isSpaceMenuCode(value: unknown): value is SpaceMenuCode {
  */
 export function baseSpaceMenu(spaceType: string, feedbackAsDiscovery: boolean): SpaceMenuItem[] {
   if (spaceType === CRM_TYPE) return [...CRM_ITEMS];
+  if (spaceType === HR_FIN_TYPE) return [...HR_FIN_ITEMS];
   let items = [...DEFAULT_ITEMS];
   if (feedbackAsDiscovery) {
     items = items

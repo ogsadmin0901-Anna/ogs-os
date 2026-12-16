@@ -33,6 +33,7 @@ import {
 import { parseInput } from "@/lib/validations/goal";
 import {
   bulkStatusSchema,
+  hrFinDecisionSchema,
   createSubtaskSchema,
   moveLossReasonSchema,
   specHtmlSchema,
@@ -84,6 +85,15 @@ import { isClosedStatus } from "@/lib/work-item-status";
 import { nextBlockedReason, patchTouchesStatusGate } from "@/lib/work-item-status-model";
 import { inTransaction, patchTouchesReminder, syncWorkReminders, syncWorkRemindersMany } from "@/lib/work-reminder";
 import { staffVisibleWorkWhereFor } from "@/lib/work-kind/work-kind-server";
+import {
+  assertHrFinDecision,
+  assertHrFinPeopleChange,
+  assertNoAgentOnHrFin,
+  hrFinFieldsData,
+  spaceTypeOf,
+  type HrFinFieldsData,
+} from "@/lib/hr-fin/hr-fin-server";
+import { hrFinDecisionStatus, type HrFinDecision } from "@/lib/hr-fin/hr-fin-model";
 
 // Quyền: docs/AUTHZ.md. Mọi action kiểm quyền bằng @/lib/authz ngay sau requireAuth(), input client đi qua whitelist
 // zod (@/lib/validations/work-item) — không spread input vào Prisma, mọi FK phải thuộc đúng space của item.
@@ -464,6 +474,9 @@ async function workItemUpdateData(
     // OGS-145: space không phải OGS → không chọn Agent MỚI làm Người làm / Người phối hợp.
     assertNoNewAgents(spaceId, [...(patch.collaboratorIds ?? []), assigneeId], [...(people?.collaboratorIds ?? []), item.assigneeId]),
   ]);
+  // OGS-148: việc HR & FIN không giao cho bot AI; Kỳ / Nhóm / Link tài liệu chỉ ở space HR & FIN (định dạng kiểm ở hrFinFieldsData).
+  await assertNoAgentOnHrFin(spaceId, [assigneeId, reviewerId]);
+  const hrFinFields = await hrFinPatchData(item.id, spaceId, patch);
   // Đổi giờ nhắc / người nhắc → nhắc lại theo giờ mới (lib/work-item-reminder.ts).
   const remindReset = patch.remindAt !== undefined || patch.remindUserIds !== undefined ? { remindSentAt: null } : {};
   // Liệt kê TƯỜNG MINH (patch đã qua whitelist zod; FK / người đã kiểm cùng space ở trên).
@@ -488,7 +501,18 @@ async function workItemUpdateData(
     inputLinks: patch.inputLinks, resultLinks: patch.resultLinks, remindAt: patch.remindAt,
     epicOutput: patch.epicOutput === undefined ? undefined : patch.epicOutput?.trim() || null,
     deliveryDate: patch.deliveryDate,
+    ...hrFinFields,
   };
+}
+
+/** Trường HR & FIN của bản sửa (OGS-148) — chỉ đọc loại space / kỳ hiện tại khi bản sửa có đụng tới. */
+async function hrFinPatchData(workItemId: string, spaceId: string | null, patch: UpdateWorkItemInput): Promise<HrFinFieldsData> {
+  if (patch.periodType === undefined && patch.periodKey === undefined && patch.opsGroup === undefined && patch.docUrl === undefined) return {};
+  const [spaceType, row] = await Promise.all([
+    spaceTypeOf(spaceId),
+    db.workItem.findUnique({ where: { id: workItemId }, select: { periodType: true, periodKey: true } }),
+  ]);
+  return hrFinFieldsData(spaceType, patch, row ?? undefined);
 }
 
 /**
@@ -553,6 +577,28 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
   const session = await requireAuth();
   // Xem được (security level + thành viên space; item không thuộc space → chỉ ADMIN) + quyền sửa trong space.
   const target = await assertWorkItemAccess(session, id, "edit");
+  return applyWorkItemUpdate(session, target, data);
+}
+
+/**
+ * Tab Phê duyệt của space HR & FIN (OGS-148): Duyệt (Chờ duyệt → Hoàn thành) / Trả lại (Chờ duyệt → Đang làm). Không đòi quyền sửa việc
+ * của space (vai trò "Thành viên" chỉ sửa việc của mình) — người duyệt chỉ cần xem được việc + đúng là người được duyệt
+ * (assertHrFinDecision, cùng luật với nút trên màn). Lưu qua cùng lõi với updateWorkItem: luật trạng thái, lịch sử, thông báo, automation.
+ */
+export async function decideHrFinApproval(id: string, decision: HrFinDecision) {
+  const session = await requireAuth();
+  const target = await assertWorkItemAccess(session, id, "read");
+  const choice = parseInput(hrFinDecisionSchema, decision);
+  const row = await db.workItem.findUnique({ where: { id: target.id }, select: { status: true, assigneeId: true, reviewerId: true } });
+  if (!row) throw new ActionError(WORK_ITEM_NOT_FOUND);
+  await assertHrFinDecision({ spaceId: target.spaceId, ...row }, session);
+  const item = await applyWorkItemUpdate(session, target, { status: hrFinDecisionStatus(choice) });
+  if (item.spaceId) revalidatePath(`/spaces/${item.spaceId}/approvals`);
+  return { id: item.id, status: item.status };
+}
+
+/** Lõi sửa việc (người gọi đã kiểm quyền trên `target`). KHÔNG export — chỉ gọi từ action trong file này. */
+async function applyWorkItemUpdate(session: AuthSession, target: AccessibleWorkItem, data: Record<string, unknown>) {
   const patch = parseInput(updateWorkItemSchema, withoutIntakeFields(data));
   const updateData = await workItemUpdateData(session, target, patch);
   // Việc đang trong dây chuyền AI: người báo cáo / item cha quyết định ai duyệt code → chỉ người duyệt code hiện tại đổi được.
@@ -564,9 +610,18 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
   // Giá trị cũ cho activity log + intake (đọc SAU khi đã kiểm quyền).
   const current = await db.workItem.findUnique({
     where: { id: target.id },
-    select: { intake: true, status: true, priority: true, assigneeId: true, reporterId: true, managerId: true, parentId: true, sprintId: true, estimate: true, deadline: true, deliveryDate: true, points: true, title: true, stageId: true, rootCause: true, solution: true, expectedSolveDate: true, planState: true, discoveryProjectId: true, description: true, typeId: true, atRisk: true, riskNote: true, blockedReason: true, resultLinks: true, deadlineAt: true },
+    select: { intake: true, status: true, reviewerId: true, priority: true, assigneeId: true, reporterId: true, managerId: true, parentId: true, sprintId: true, estimate: true, deadline: true, deliveryDate: true, points: true, title: true, stageId: true, rootCause: true, solution: true, expectedSolveDate: true, planState: true, discoveryProjectId: true, description: true, typeId: true, atRisk: true, riskNote: true, blockedReason: true, resultLinks: true, deadlineAt: true },
   });
   if (!current) throw new ActionError(WORK_ITEM_NOT_FOUND);
+  // OGS-148: việc HR & FIN — không đổi người làm / người duyệt cùng lúc với duyệt; đang Chờ duyệt chỉ chủ space / Admin đổi người duyệt.
+  await assertHrFinPeopleChange({
+    spaceId: target.spaceId,
+    actor: session,
+    current,
+    nextStatus: patch.status,
+    nextAssigneeId: updateData.assigneeId as string | null | undefined,
+    nextReviewerId: updateData.reviewerId as string | null | undefined,
+  });
   // OGS-35: lý do bị chặn theo trạng thái sau khi lưu + điều kiện trạng thái đích (PIC / lý do / minh chứng).
   const nextStatus = patch.status ?? current.status;
   const blockedReason = nextBlockedReason({ nextStatus, patchReason: patch.blockedReason, currentReason: current.blockedReason });
@@ -580,6 +635,8 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
       typeId: updateData.typeId !== undefined ? (updateData.typeId as string | null) : current.typeId,
       resultLinks: patch.resultLinks ?? current.resultLinks,
       statusChanged: patch.status !== undefined && patch.status !== current.status,
+      // OGS-148: luật duyệt xét người làm / người duyệt ĐANG CÓ trong DB (không theo bản sửa).
+      approval: { spaceId: target.spaceId, fromStatus: current.status, assigneeId: current.assigneeId, reviewerId: current.reviewerId, actor: session },
     });
   }
   // OGS-61: "Hạn (ngày giờ)" ↔ ô Hạn (ngày) cũ luôn cùng ngày GMT+7 (lib/crm/customer-work-model.ts deadlineWrite).
@@ -1113,14 +1170,17 @@ export async function bulkMoveToSprintAction(ids: string[], sprintId: string | n
 }
 
 /** Đổi trạng thái hàng loạt (OGS-35): việc nào sai điều kiện trạng thái đích → báo lỗi, không đổi việc nào. */
-async function assertBulkStatusGate(itemIds: string[], nextStatus: string): Promise<void> {
+async function assertBulkStatusGate(session: AuthSession, itemIds: string[], nextStatus: string): Promise<void> {
   const rows = await db.workItem.findMany({
     where: { id: { in: itemIds } },
-    select: { id: true, status: true, assigneeId: true, blockedReason: true, typeId: true, resultLinks: true, taskCode: true, taskNumber: true, space: { select: { key: true } } },
+    select: { id: true, spaceId: true, status: true, assigneeId: true, reviewerId: true, blockedReason: true, typeId: true, resultLinks: true, taskCode: true, taskNumber: true, space: { select: { key: true } } },
   });
   for (const row of rows) {
     if (row.status === nextStatus) continue;
-    const error = await statusGateErrorOf({ workItemId: row.id, status: nextStatus, assigneeId: row.assigneeId, blockedReason: row.blockedReason, typeId: row.typeId, resultLinks: row.resultLinks, statusChanged: true });
+    const error = await statusGateErrorOf({
+      workItemId: row.id, status: nextStatus, assigneeId: row.assigneeId, blockedReason: row.blockedReason, typeId: row.typeId, resultLinks: row.resultLinks, statusChanged: true,
+      approval: { spaceId: row.spaceId, fromStatus: row.status, assigneeId: row.assigneeId, reviewerId: row.reviewerId, actor: session },
+    });
     if (error) {
       const code = row.taskCode ?? (row.space && row.taskNumber != null ? `${row.space.key}-${row.taskNumber}` : row.id);
       throw new ActionError(`${code}: ${error}`);
@@ -1137,7 +1197,7 @@ export async function bulkUpdateStatusAction(ids: string[], status: string) {
   // Discovery: item chưa quyết định làm không rời TO DO (WHERE IN_DELIVERY chặn cả lần đua với "Đưa về Discovery";
   // item chưa ACCEPTED luôn ở TO DO nên bỏ qua chúng không làm sai kết quả).
   await assertInDelivery(itemIds, { status: nextStatus });
-  await assertBulkStatusGate(itemIds, nextStatus);
+  await assertBulkStatusGate(session, itemIds, nextStatus);
   // CHỦ ĐÍCH: bulk chỉ đổi status. KHÁC updateWorkItem (single) ở chỗ
   // KHÔNG sync linked Bug status, KHÔNG chạy SLA, KHÔNG emit notification — để tránh
   // N lần side-effect nặng/khó đảm bảo nhất quán trong 1 batch. Nếu cần các side-effect này

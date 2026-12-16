@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getWorkItems } from "@/actions/work-items";
 import { getEpics } from "@/actions/epics";
 import { getSprints } from "@/actions/sprints";
@@ -15,6 +15,7 @@ import { listProjects } from "@/actions/projects";
 import { SpaceBacklog } from "@/components/spaces/space-backlog";
 import { getWorkKindContext } from "@/lib/work-kind/work-kind-server";
 import { isSystemAdmin } from "@/lib/permissions";
+import { isHrFinSpaceType } from "@/lib/hr-fin/hr-fin-model";
 
 export default async function SpaceDefaultPage({
   params,
@@ -31,6 +32,8 @@ export default async function SpaceDefaultPage({
   const currentUserId = session.user.id;
   const space = await getSpace(spaceId);
   if (!space) notFound();
+  // Space HR & FIN (OGS-148) không có Backlog — mở tab Việc.
+  if (isHrFinSpaceType(space.type)) redirect(`/spaces/${spaceId}/board`);
 
   // Scrum và CRM dùng chung backlog trên WorkItem; CRM thêm pipeline stage (mục theo stage) + khách hàng (ô Customer của deal).
   const isCrm = space.type === "CRM";

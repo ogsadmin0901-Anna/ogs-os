@@ -320,6 +320,41 @@
           "banChuaThamGiaSpace": "You haven't joined any space yet",
           "taoSpaceDauTienDe": "Create your first space to get started.",
           "nhoOwnerCuaSpaceThem": "Ask a space Owner to add you as a member."
+        },
+        "new": {
+          "newSpaceForm": {
+            "taoSpace": "Create a Space",
+            "chonMauDeBatDau": "Choose a template to get started",
+            "riengTu": "Private",
+            "riengTuGoiY": "Only members and Admins can see it — “view all work” doesn't unlock it",
+            "quayLaiChonMau": "Back to templates",
+            "spaceMoi": "New {name} Space",
+            "tenSpace": "Space name *",
+            "vdArenaApp": "e.g. Arena App",
+            "ma": "Key *",
+            "maGoiY": "(up to 3 characters, prefixes item keys — e.g. EXC-12)",
+            "vdExc": "e.g. EXC",
+            "moTa": "Description",
+            "spaceDungDeLamGi": "What is this space for?",
+            "dangTao": "Creating...",
+            "taoSpaceNut": "Create Space",
+            "daTaoSpace": "Space created",
+            "khongTaoDuocSpace": "Failed to create space",
+            "templates": {
+              "SCRUM": {
+                "name": "Scrum",
+                "description": "Sprint-based project management with board, backlog, sprints, epics, and releases."
+              },
+              "CRM": {
+                "name": "CRM",
+                "description": "Customer management, sales pipeline with drag-and-drop, and deal tracking."
+              },
+              "HR_FIN": {
+                "name": "HR & FIN",
+                "description": "Recurring HR and Finance work: timesheets, payroll, social insurance, taxes, reconciliation — with an approval flow."
+              }
+            }
+          }
         }
       },
       "loading": {
@@ -526,7 +561,9 @@
       "mau": "Templates",
       "thiTruong": "Market",
       "phanQuyen": "Permissions",
-      "tatCaViec": "All work"
+      "tatCaViec": "All work",
+      "pheDuyet": "Approvals",
+      "mauViecDinhKy": "Recurring templates"
     },
     "calendar": {
       "productWeek": {
@@ -7946,7 +7983,8 @@
         "lyDoThatBaiChien": "Loss reasons (Campaigns)",
         "customerFields": "Customer fields",
         "nhapKhach": "Import customers",
-        "caiDatSpace": "Space settings"
+        "caiDatSpace": "Space settings",
+        "mauViecDinhKy": "Recurring templates"
       },
       "sheet": {
         "columnFilterPopover": {
@@ -8743,6 +8781,166 @@
         "chuaCoBinhLuan": "No comments yet."
       }
     },
+    "hrFin": {
+      "sensitiveNumberWarning": {
+        "canhBao": "Don't put bank account / ID numbers in work items — keep them in the HR / Finance module"
+      },
+      "employeeMultiField": {
+        "nhanVienLienQuan": "Related employees",
+        "chuaChon": "None",
+        "timNhanVien": "Search employees…",
+        "chuaCoHoSo": "No employee profiles"
+      },
+      "periodField": {
+        "khongCoKy": "No period",
+        "thang": "Month",
+        "quy": "Quarter",
+        "nam": "Year",
+        "loaiKy": "Period type",
+        "ky": "Period"
+      },
+      "hrFinFieldsSection": {
+        "hrFin": "HR & Finance",
+        "ky": "Period",
+        "nhom": "Group",
+        "chuaChon": "None",
+        "nhomHr": "HR",
+        "nhomFin": "Finance (FIN)",
+        "linkTaiLieu": "Document link",
+        "danLinkDriveHoacModule": "Paste a Google Drive link or an HR / Finance module page",
+        "mo": "Open",
+        "linkPhaiLaHttp": "Invalid link — paste a full web address starting with http:// or https://",
+        "nhanVienLienQuan": "Related employees",
+        "khongLuuDuoc": "Couldn't save"
+      },
+      "hrFinCreateDialog": {
+        "taoViec": "New work item",
+        "tenViec": "Title",
+        "vdChayLuongThang": "e.g. December payroll",
+        "loaiViec": "Work type",
+        "nhom": "Group",
+        "chuaChon": "None",
+        "nhomHr": "HR",
+        "nhomFin": "Finance (FIN)",
+        "nguoiLam": "Assignee",
+        "nguoiDuyet": "Approver",
+        "deTrongChuSpaceDuyet": "Leave empty: the space owner approves",
+        "han": "Due date",
+        "ky": "Period",
+        "linkTaiLieu": "Document link",
+        "danLinkDriveHoacModule": "Paste a Google Drive link or an HR / Finance module page",
+        "linkPhaiLaHttp": "Invalid link — paste a full web address starting with http:// or https://",
+        "nhanVienLienQuan": "Related employees",
+        "moTa": "Description",
+        "moTaGoiY": "Describe the work — no salary, bank account or ID numbers",
+        "huy": "Cancel",
+        "tao": "Create",
+        "dangTao": "Creating…",
+        "daTaoViec": "Work item created",
+        "khongTaoDuoc": "Couldn't create the work item"
+      },
+      "hrFinWorkView": {
+        "cheDoXem": "View",
+        "danhSach": "List",
+        "bang": "Board",
+        "nhom": "Group",
+        "ky": "Period",
+        "tatCaNhom": "All groups",
+        "nhomHr": "HR",
+        "nhomFin": "Finance (FIN)",
+        "chuaCoNhom": "No group",
+        "tatCaKy": "All periods",
+        "khongCoKy": "No period",
+        "soViec": "{count, plural, one {# item} other {# items}}",
+        "taoViec": "New work item",
+        "chuaCoViec": "No work items yet — click “New work item” to start",
+        "khongCoViecKhop": "No work items match the filters",
+        "ma": "Key",
+        "ten": "Title",
+        "nguoiLam": "Assignee",
+        "nguoiDuyet": "Approver",
+        "han": "Due",
+        "trangThai": "Status",
+        "chuaGan": "Unassigned",
+        "chuSpace": "Space owner"
+      },
+      "hrFinApprovalsView": {
+        "pheDuyet": "Approvals",
+        "moTa": "Work items awaiting approval. Only the item's approver (or the space owner when empty) or an Admin can approve.",
+        "khongCoViecChoDuyet": "No items awaiting approval",
+        "ten": "Title",
+        "nguoiLam": "Assignee",
+        "nguoiDuyet": "Approver",
+        "han": "Due",
+        "thaoTac": "Actions",
+        "chuaGan": "Unassigned",
+        "chuSpace": "Space owner",
+        "duyet": "Approve",
+        "traLai": "Send back",
+        "dangLuu": "Saving…",
+        "daDuyet": "Approved — the item is now Completed",
+        "daTraLai": "Sent back — the item is In progress again",
+        "khongLuuDuoc": "Couldn't save"
+      },
+      "hrFinTemplatesManager": {
+        "mauViecDinhKy": "Recurring templates",
+        "moTa": "Recurring HR & Finance work by month / quarter / year. Turn each template on or off; due dates follow the item's period.",
+        "chiChuSpaceSua": "Only the space owner or an Admin can edit templates.",
+        "themMau": "Add template",
+        "suaMauTieuDe": "Edit template",
+        "chuaCoMau": "No templates yet",
+        "tenMau": "Template name",
+        "nhom": "Group",
+        "nhomHr": "HR",
+        "nhomFin": "Finance (FIN)",
+        "loaiViec": "Work type",
+        "chuKyCot": "Cycle",
+        "han": "Due",
+        "nguoiLamMacDinh": "Default assignee",
+        "nguoiDuyetMacDinh": "Default approver",
+        "bat": "On",
+        "thaoTac": "Actions",
+        "batTatMau": "Turn template {name} on / off",
+        "suaMau": "Edit template {name}",
+        "xoaMau": "Delete template {name}",
+        "xoaMauTieuDe": "Delete recurring template?",
+        "xoaMauMoTa": "Template “{name}” will be deleted. Existing work items are not affected.",
+        "xoa": "Delete",
+        "daXoaMau": "Template deleted",
+        "khongXoaDuoc": "Couldn't delete",
+        "daLuuMau": "Template saved",
+        "khongLuuDuoc": "Couldn't save",
+        "chuaChon": "None",
+        "thangHan": "Due month",
+        "ngayHan": "Due day",
+        "ngayCuoiThang": "Last day",
+        "ngaySo": "Day {day}",
+        "trongThang": "Same month",
+        "thangSau": "Next month",
+        "thangDauQuySau": "First month of next quarter",
+        "thangNamSau": "Month {month} of next year",
+        "khiCan": "On demand",
+        "cuoiThang": "End of month",
+        "ngayTrongThang": "Day {day} of the month",
+        "cuoiThangSau": "End of next month",
+        "ngayThangSau": "Day {day} of next month",
+        "cuoiThangDauQuySau": "End of the first month of next quarter",
+        "ngayThangDauQuySau": "Day {day} of the first month of next quarter",
+        "cuoiThangNamSau": "End of month {month} of next year",
+        "ngayThangNamSau": "{month}/{day} of next year",
+        "hanXemTruoc": "Due: {rule}",
+        "dangBat": "Enabled",
+        "huy": "Cancel",
+        "luu": "Save",
+        "dangLuu": "Saving…",
+        "chuKy": {
+          "MONTH": "Monthly",
+          "QUARTER": "Quarterly",
+          "YEAR": "Yearly",
+          "ON_DEMAND": "On demand"
+        }
+      }
+    },
     "freelancers": {
       "freelancerUi": {
         "freelancer": "Freelancer",
@@ -9476,7 +9674,8 @@
       "sheets": "Sheets",
       "dashboard": "Dashboard",
       "workload": "Workload",
-      "work": "Tasks"
+      "work": "Tasks",
+      "approvals": "Approvals"
     },
     "priority": {
       "CRITICAL": "Critical",
@@ -9925,6 +10124,14 @@
       "type": "Type",
       "labels": "Labels",
       "timeSpent": "Time Tracking"
+    },
+    "workStatusHrFin": {
+      "TODO": "To do",
+      "IN_PROGRESS": "In progress",
+      "IN_REVIEW": "Awaiting approval",
+      "DONE": "Completed",
+      "BLOCKED": "On hold",
+      "CANCELLED": "Cancelled"
     }
   },
   "serverErrors": {
@@ -11008,6 +11215,26 @@
     "spaceCuaDuAnKhongEpic": "The project's space has no Epic type — a new task group can't be created",
     "duAnDaDuSoNhom": "The project already has the maximum number of task groups — choose an existing group",
     "banKhongCoQuyenXemTatCaViec": "You can't view all work",
+    "quyTacHanKhongHopLe": "Invalid due rule",
+    "nhapTenMau": "Enter a template name",
+    "tenMauToiDaKyTu": "Template name is at most {max} characters",
+    "linkTaiLieuPhaiBat": "The document link must start with http:// or https://",
+    "kyKhongDungDang": "Invalid period (month 2026-12, quarter 2026-Q4, year 2026)",
+    "chonLoaiKyTruoc": "Choose a period type (Month / Quarter / Year) first",
+    "kyNhomLinkTai": "Period, Group, Document link and Related employees are only for HR & FIN spaces",
+    "chiChuyenSangHoan": "Items can only move to “Completed” from “Awaiting approval”",
+    "nguoiLamKhongTu": "The assignee can't approve their own item",
+    "chiNguoiDuyetCua": "Only the item's approver (or the space owner when empty) or an Admin can move it to “Completed”",
+    "khongGiaoViecHr": "HR & FIN items can't be assigned to AI agents (assignee / approver must be a person)",
+    "chiChuSpaceHoac": "Only the space owner or an Admin can edit recurring templates",
+    "mauViecDinhKyKhong": "Recurring template not found",
+    "nhanVienKhongTonTai": "Employee not found",
+    "spaceNayKhongPhai": "This is not an HR & FIN space",
+    "khongDoiDuocLoai": "A space can't be changed to or from HR & FIN",
+    "duyetLaBuocRieng": "Approval is a separate step — don't change the assignee / approver while moving to “Completed”",
+    "viecDangChoDuyetChi": "The item is awaiting approval — only the space owner or an Admin can change the approver",
+    "viecKhongConOChoDuyet": "The item is no longer “Awaiting approval” — reload the page",
+    "chiNguoiDuyetCuaB": "Only the item's approver (or the space owner when empty) or an Admin can approve / return this item",
     "banKhongCoQuyenXemDuAn": "You don't have access to Projects & Tasks",
     "banKhongCoQuyenXemDataHub": "You don't have access to Data Hub",
     "banKhongCoQuyenXemNhanSu": "You don't have access to People & Permissions",

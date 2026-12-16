@@ -7,6 +7,7 @@ import { ActionError } from "@/lib/action-error";
 import { isSystemAdmin } from "@/lib/permissions";
 import { readableWorkItemWhere, WORK_ITEM_NOT_FOUND } from "@/lib/authz";
 import { getAgentUserIds } from "@/lib/system-users-server";
+import { isHrFinSpaceType } from "@/lib/hr-fin/hr-fin-model";
 import { parseInput } from "@/lib/validations/goal";
 import { isClosedStatus, WORK_ITEM_STATUSES, type WorkStatus } from "@/lib/work-item-status";
 import { STATUS_GATE_MSG } from "@/lib/work-item-status-model";
@@ -52,7 +53,7 @@ interface CompleteSubject {
   blockedReason: string | null;
 }
 
-const ITEM_SELECT = { id: true, status: true, assigneeId: true, managerId: true, reviewerId: true, approverId: true, blockedReason: true } as const;
+const ITEM_SELECT = { id: true, status: true, assigneeId: true, managerId: true, reviewerId: true, approverId: true, blockedReason: true, space: { select: { type: true } } } as const;
 const SUBTASK_SELECT = { id: true, status: true, assigneeId: true, managerId: true, workItem: { select: { managerId: true } } } as const;
 
 async function loadSubjects(session: AuthSession, refs: readonly CompleteTaskRef[]): Promise<CompleteSubject[]> {
@@ -70,7 +71,8 @@ async function loadSubjects(session: AuthSession, refs: readonly CompleteTaskRef
       status: row.status,
       assigneeId: row.assigneeId,
       managerId: row.managerId,
-      mode: completeModeOf("item", [row.reviewerId, row.approverId]),
+      // OGS-148: space HR & FIN luôn qua bước Chờ duyệt (vào Hoàn thành chỉ từ Chờ duyệt) → nút là "Gửi duyệt".
+      mode: isHrFinSpaceType(row.space?.type) ? ("review" as const) : completeModeOf("item", [row.reviewerId, row.approverId]),
       blockedReason: row.blockedReason,
     })),
     ...subtasks.map((row) => ({

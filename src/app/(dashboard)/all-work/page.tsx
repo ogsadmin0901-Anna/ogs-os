@@ -11,17 +11,17 @@ import { AllWorkView } from "@/components/all-work/all-work-view";
 // mở thẳng /all-work?assignee=none). Đang tải: loading.tsx.
 
 export default async function AllWorkPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
-  await allWorkPageSession();
+  const session = await allWorkPageSession();
   const t = await getTranslations("app.dashboard.allWork.page");
   const query = parseAllWorkQuery(await searchParams);
   const [page, options] = await Promise.all([
-    loadAllWorkPage(query, 0)
+    loadAllWorkPage(session, query, 0)
       .then((p) => ({ page: p, error: null }))
       .catch((err: unknown) => {
         console.error("[all-work] tải danh sách thất bại:", err);
         return { page: null, error: actionErrorMessage(err, t("khongTaiDuoc")) };
       }),
-    loadAllWorkOptions().catch((err: unknown) => {
+    loadAllWorkOptions(session).catch((err: unknown) => {
       console.error("[all-work] tải lựa chọn bộ lọc thất bại:", err);
       return { assignees: [], customers: [], projects: [], spaces: [], freelancers: [] };
     }),

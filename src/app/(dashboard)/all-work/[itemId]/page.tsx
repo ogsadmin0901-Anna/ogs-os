@@ -11,7 +11,7 @@ export default async function AllWorkItemPage({ params }: { params: Promise<{ it
   const session = await allWorkPageSession();
   const { itemId } = await params;
   if (!isId(itemId)) notFound();
-  const item = await loadAllWorkDetail(itemId);
+  const item = await loadAllWorkDetail(session, itemId);
   if (!item) notFound();
   const access = await allWorkViewerAccess(session, item);
   return <AllWorkDetail item={item} access={access} />;

@@ -21,6 +21,8 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   // OGS-130: "@all" là cú pháp nhắc cả kênh trong ô soạn tin; "release_manager" là ví dụ mã định danh vai trò (a-z, _).
   "components.chat.chatComposer.all",
   "components.roles.roleCreateDialog.releaseManager",
+  // OGS-148: câu cảnh báo đúng nguyên văn spec ("… để ở module Nhân sự / Tài chính").
+  "components.hrFin.sensitiveNumberWarning.canhBao",
 ]);
 
 /**

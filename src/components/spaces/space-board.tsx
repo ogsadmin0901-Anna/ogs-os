@@ -81,13 +81,15 @@ function StatusIcon({ type, size = 12 }: { type: string; size?: number }) {
   }
 }
 
-export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceKey, workKind = null }: {
+export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceKey, workKind = null, statusNamespace = "common.workStatus" }: {
   workItems: Story[]; members: Member[]; spaceId: string; spaceKey: string;
   /** OGS-118: bộ chuyển Người / Agent AI / Tất cả. */
   workKind?: WorkKindContext | null;
+  /** Tên cột / trạng thái — space HR & FIN (OGS-148) đổi tên hiển thị (Hoàn thành, Tạm hoãn): lib/hr-fin/hr-fin-model.ts workStatusNamespace. */
+  statusNamespace?: "common.workStatus" | "common.workStatusHrFin";
 }) {
   const tr = useTranslations("components.spaces.spaceBoard");
-  const tlWorkStatus = useTranslations("common.workStatus");
+  const tlWorkStatus = useTranslations(statusNamespace);
   const tlPriority = useTranslations("common.priority");
   const assigneePairTitle = useAssigneePairTitle();
   const colLabel = (status: string) => tlWorkStatus(status);

@@ -4,6 +4,8 @@ import { requireAuth } from "@/lib/require-auth";
 import { getSpaceAccess } from "@/lib/authz";
 import { filterVisibleWorkItems } from "@/lib/permissions";
 import { ActionError } from "@/lib/action-error";
+import { isAiCaller } from "@/lib/hr-fin/hr-fin-access";
+import { hrFinVisibilityWhere } from "@/lib/hr-fin/hr-fin-model";
 import { allowedSpaceTypeWhere, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 import { calendarTaskScopeWhere } from "@/lib/calendar-task-scope-model";
 
@@ -151,6 +153,8 @@ export function calendarItemWhere(access: CalendarAccess, spaceId?: string | nul
   return {
     AND: [
       accessibleItemWhere(access),
+      // OGS-148: việc HR & FIN chỉ Admin hệ thống + thành viên space đó thấy trên Lịch (agent / MCP không bao giờ).
+      hrFinVisibilityWhere({ userId: access.actorId, isAdmin: access.isAdmin, isAi: isAiCaller() }),
       { space: { type: { notIn: ["CRM", "DISCOVERY"] } } },
       ...(spaceId ? [{ spaceId }] : []),
     ],
@@ -163,7 +167,14 @@ export function calendarItemWhere(access: CalendarAccess, spaceId?: string | nul
  * bỏ cả space CRM thì Lịch của họ không còn việc có hạn nào. `spaceId` = chỉ 1 space.
  */
 export function calendarTaskWhere(access: CalendarAccess, spaceId?: string | null): Prisma.WorkItemWhereInput {
-  return { AND: [accessibleItemWhere(access), ...calendarTaskScopeWhere(spaceId)] };
+  return {
+    AND: [
+      accessibleItemWhere(access),
+      // OGS-148: như calendarItemWhere — việc HR & FIN chỉ Admin hệ thống + thành viên space đó thấy (agent / MCP không bao giờ).
+      hrFinVisibilityWhere({ userId: access.actorId, isAdmin: access.isAdmin, isAi: isAiCaller() }),
+      ...calendarTaskScopeWhere(spaceId),
+    ],
+  };
 }
 
 async function canAccessSpace(access: CalendarAccess, spaceId: string | null): Promise<boolean> {

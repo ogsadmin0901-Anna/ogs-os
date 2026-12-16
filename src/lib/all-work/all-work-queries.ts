@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { readableWorkItemWhere, workItemDeniedReason, type AuthzSession } from "@/lib/authz";
 import { vnToday, type Ymd } from "@/lib/calendar-time";
 import { getAgentAssigneeIds } from "@/lib/work-kind/work-kind-server";
+import { hrFinHiddenSpaceWhere, hrFinHiddenWhere } from "@/lib/hr-fin/hr-fin-access";
 import {
   ALL_WORK_PAGE_SIZE,
   ALL_WORK_SHORTCUTS,
@@ -25,6 +26,8 @@ import {
 
 // Truy vấn màn "Tất cả việc" (OGS-141). Server-only, KHÔNG "use server" — người gọi (trang / src/actions/all-work.ts / Tổng quan CEO)
 // đã kiểm quyền "Xem tất cả việc" (src/lib/all-work/all-work-access.ts). Lọc, xếp, cắt trang và đếm đều ở DB.
+// OGS-148: quyền "Xem tất cả việc" KHÔNG mở space HR & FIN — mọi truy vấn ở đây AND thêm hrFinHiddenWhere(người xem) (chỉ Admin hệ thống +
+// thành viên space đó thấy việc HR & FIN): danh sách, số đếm, nhóm, thẻ CEO "Chưa gán người", lựa chọn bộ lọc, trang chi tiết.
 
 const NAMED = { select: { id: true, name: true } } as const;
 const PROJECT_OF = { select: { project: NAMED } } as const;
@@ -70,17 +73,22 @@ function toRow(r: RowData): AllWorkRow | null {
 interface Ctx {
   today: Ymd;
   agentIds: string[];
+  /** Lớp chặn HR & FIN của người xem (OGS-148). */
+  hidden: Prisma.WorkItemWhereInput;
 }
 
-async function contextFor(now: Date): Promise<Ctx> {
-  return { today: vnToday(now), agentIds: [...(await getAgentAssigneeIds())] };
+async function contextFor(session: AuthzSession, now: Date): Promise<Ctx> {
+  return { today: vnToday(now), agentIds: [...(await getAgentAssigneeIds())], hidden: hrFinHiddenWhere(session) };
 }
 
-const countOf = (q: AllWorkQuery, ctx: Ctx) => db.workItem.count({ where: allWorkWhere(q, ctx) });
+/** Điều kiện bộ lọc + lớp chặn HR & FIN. */
+const whereOf = (q: AllWorkQuery, ctx: Ctx): Prisma.WorkItemWhereInput => ({ AND: [allWorkWhere(q, ctx), ctx.hidden] });
+
+const countOf = (q: AllWorkQuery, ctx: Ctx) => db.workItem.count({ where: whereOf(q, ctx) });
 
 async function groupCounts(q: AllWorkQuery, ctx: Ctx): Promise<AllWorkGroupCount[]> {
   if (q.group === "none") return [];
-  const where = allWorkWhere(q, ctx);
+  const where = whereOf(q, ctx);
   if (q.group === "assignee") {
     const rows = await db.workItem.groupBy({ by: ["assigneeId"], where, _count: { _all: true } });
     return rows.map((r) => ({ id: r.assigneeId, count: r._count._all }));
@@ -102,11 +110,11 @@ async function countsFor(q: AllWorkQuery, ctx: Ctx): Promise<AllWorkCounts> {
 }
 
 /** 1 trang (ALL_WORK_PAGE_SIZE dòng) từ vị trí `offset`; lần đầu (offset 0) kèm số đếm (tổng, lối tắt, Người / Agent AI, nhóm). */
-export async function loadAllWorkPage(q: AllWorkQuery, offset: number, now: Date = new Date()): Promise<AllWorkPage> {
-  const ctx = await contextFor(now);
+export async function loadAllWorkPage(session: AuthzSession, q: AllWorkQuery, offset: number, now: Date = new Date()): Promise<AllWorkPage> {
+  const ctx = await contextFor(session, now);
   const [data, counts] = await Promise.all([
     db.workItem.findMany({
-      where: allWorkWhere(q, ctx),
+      where: whereOf(q, ctx),
       select: ROW_SELECT,
       orderBy: allWorkOrderBy(q.group),
       skip: offset,
@@ -119,8 +127,8 @@ export async function loadAllWorkPage(q: AllWorkQuery, offset: number, now: Date
 }
 
 /** Số việc chưa gán người (việc của Người, chưa Xong / chưa Hủy) — thẻ Tổng quan CEO; cùng điều kiện với lối tắt "Chưa gán người". */
-export async function countUnassignedWork(now: Date = new Date()): Promise<number> {
-  return countOf({ ...DEFAULT_ALL_WORK_QUERY, assignee: [NONE] }, await contextFor(now));
+export async function countUnassignedWork(session: AuthzSession, now: Date = new Date()): Promise<number> {
+  return countOf({ ...DEFAULT_ALL_WORK_QUERY, assignee: [NONE] }, await contextFor(session, now));
 }
 
 // ---------- Lựa chọn của bộ lọc ----------
@@ -131,13 +139,13 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
  * Lựa chọn: người làm = tài khoản chưa khoá + người đang được giao việc (kể cả đã khoá), đánh dấu agent; khách = khách đang gắn ít nhất
  * 1 việc; dự án và không gian = tất cả (trừ không gian đã ngừng); freelancer = cả danh bạ (kể cả đã ẩn — OGS-145).
  */
-export async function loadAllWorkOptions(): Promise<AllWorkOptions> {
-  const base = allWorkBaseWhere();
+export async function loadAllWorkOptions(session: AuthzSession): Promise<AllWorkOptions> {
+  const base: Prisma.WorkItemWhereInput = { AND: [allWorkBaseWhere(), hrFinHiddenWhere(session)] };
   const [assigneeIds, customerIds, projects, spaces, agentIds, freelancers] = await Promise.all([
     db.workItem.groupBy({ by: ["assigneeId"], where: { AND: [base, { assigneeId: { not: null } }] } }),
     db.workItem.groupBy({ by: ["customerId"], where: { AND: [base, { customerId: { not: null } }] } }),
     db.spaceProject.findMany({ select: { id: true, name: true, space: { select: { name: true } } }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
-    db.space.findMany({ where: { type: { not: "DISCOVERY" } }, select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
+    db.space.findMany({ where: { AND: [{ type: { not: "DISCOVERY" } }, hrFinHiddenSpaceWhere(session)] }, select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
     getAgentAssigneeIds(),
     db.freelancer.findMany({ select: { id: true, name: true, archivedAt: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: 2000 }),
   ]);
@@ -204,11 +212,11 @@ const DETAIL_SELECT = {
 export type AllWorkDetailData = Prisma.WorkItemGetPayload<{ select: typeof DETAIL_SELECT }>;
 
 /**
- * Việc theo id cho trang chi tiết chỉ xem — KHÔNG lọc thành viên space / Mức bảo mật (người gọi đã kiểm quyền "Xem tất cả việc").
- * Chỉ việc thuộc 1 space; không có → null.
+ * Việc theo id cho trang chi tiết chỉ xem — KHÔNG lọc thành viên space / Mức bảo mật (người gọi đã kiểm quyền "Xem tất cả việc"),
+ * TRỪ space HR & FIN (OGS-148: chỉ Admin hệ thống + thành viên). Chỉ việc thuộc 1 space; không có / không được xem → null.
  */
-export async function loadAllWorkDetail(id: string): Promise<AllWorkDetailData | null> {
-  return db.workItem.findFirst({ where: { id, spaceId: { not: null } }, select: DETAIL_SELECT });
+export async function loadAllWorkDetail(session: AuthzSession, id: string): Promise<AllWorkDetailData | null> {
+  return db.workItem.findFirst({ where: { AND: [{ id, spaceId: { not: null } }, hrFinHiddenWhere(session)] }, select: DETAIL_SELECT });
 }
 
 /**
