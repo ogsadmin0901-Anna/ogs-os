@@ -2064,6 +2064,13 @@ model User {
   annexesCreated         Annex[]                  @relation("AnnexCreatedBy")
   annexesCeoApproved     Annex[]                  @relation("AnnexCeoApprovedBy")
   quoteConfirmationsRecorded QuoteConfirmation[]  @relation("QuoteConfirmationRecordedBy")
+  // ── Ngân sách và yêu cầu chi (OGS-178) ──
+  budgetPlansCreated     BudgetPlan[]             @relation("BudgetPlanCreatedBy")
+  budgetPlansSubmitted   BudgetPlan[]             @relation("BudgetPlanSubmittedBy")
+  budgetPlansApproved    BudgetPlan[]             @relation("BudgetPlanApprovedBy")
+  budgetsSubmitted       Budget[]                 @relation("BudgetSubmittedBy")
+  budgetsApproved        Budget[]                 @relation("BudgetApprovedBy")
+  spendRequests          SpendRequest[]           @relation("SpendRequestRequestedBy")
 
   // ── Finance (OGS-69) ──
   finCostCentersCreated FinCostCenter[]      @relation("FinCostCenterCreator")
@@ -3647,6 +3654,8 @@ model SpaceProject {
   contractStatus    String?             @map("contract_status") @db.VarChar(60)
   /// Phụ lục trỏ tới dự án này (annexes.project_id).
   issuedAnnex       Annex?              @relation("AnnexIssuedProject")
+  /// Ngân sách V6.3 gắn dự án này (OGS-178).
+  budgets           Budget[]
 
   @@unique([spaceId, projectCode])
   @@index([spaceId])
@@ -4297,6 +4306,8 @@ model CustomerBrand {
   quotes    Quote[]
   /// Phụ lục V6.3 của nhãn (OGS-177).
   annexes   Annex[]
+  /// Kế hoạch ngân sách theo kỳ của nhãn (OGS-178).
+  budgetPlans BudgetPlan[]
 
   @@index([customerId])
   @@map("customer_brand")
@@ -6601,4 +6612,97 @@ model Freelancer {
 
   @@index([createdById])
   @@map("freelancer")
+}
+
+// ==================== Ngân sách và yêu cầu chi (OGS-178) ====================
+// Đứng riêng — KHÔNG thay Thu chi CRM, ngân sách dự án OGS-60, ngân sách chiến dịch Ads, kế hoạch Finance theo tháng. Bảng `plan` (lộ trình)
+// là thứ khác. Luật thuần: src/lib/budgets/budget-model.ts · kho ghi: budget-store.ts · CHECK: prisma/sql/2026-12-19-ogs178-budgets.sql.
+
+/// Trạng thái chung của kế hoạch và ngân sách: Nháp → (Manager trong team duyệt để trình) Đã trình → (CEO duyệt) Đã duyệt. CEO duyệt thẳng
+/// từ Nháp được. Sửa Hạn mức ngân sách → về Nháp.
+enum BudgetStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+}
+
+/// Kết quả hệ thống tự ra cho 1 yêu cầu chi: Được chi / Bị chặn / Vượt hạn mức – trình lại.
+enum SpendResult {
+  APPROVED
+  BLOCKED
+  OVER_LIMIT
+}
+
+/// Kế hoạch ngân sách = gói chi của 1 Nhãn khách trong 1 kỳ (YYYY-MM). Mỗi nhãn 1 kế hoạch / kỳ.
+model BudgetPlan {
+  id            String        @id @default(cuid(2)) @db.VarChar(30)
+  brandId       String        @map("brand_id") @db.VarChar(30)
+  brand         CustomerBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  /// Kỳ dạng YYYY-MM (CHECK ở file SQL).
+  period        String        @db.VarChar(7)
+  status        BudgetStatus  @default(DRAFT)
+  createdById   String        @map("created_by") @db.VarChar(30)
+  createdBy     User          @relation("BudgetPlanCreatedBy", fields: [createdById], references: [id])
+  submittedById String?       @map("submitted_by") @db.VarChar(30)
+  submittedBy   User?         @relation("BudgetPlanSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
+  submittedAt   DateTime?     @map("submitted_at") @db.Timestamptz(3)
+  approvedById  String?       @map("approved_by") @db.VarChar(30)
+  approvedBy    User?         @relation("BudgetPlanApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt    DateTime?     @map("approved_at") @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  budgets Budget[]
+
+  @@unique([brandId, period])
+  @@map("budget_plans")
+}
+
+/// Ngân sách của 1 dự án PRJ trong 1 kế hoạch. brand_id / period chép theo kế hoạch. Tiền VND số nguyên.
+/// Còn được dùng = amount_limit − committed − used. Chỉ yêu cầu chi Được chi mới cộng committed (khoá dòng SELECT … FOR UPDATE).
+/// used = 0 tới khi có bước ghi chi thật.
+model Budget {
+  id            String       @id @default(cuid(2)) @db.VarChar(30)
+  planId        String       @map("plan_id") @db.VarChar(30)
+  plan          BudgetPlan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  brandId       String       @map("brand_id") @db.VarChar(30)
+  projectId     String       @map("project_id") @db.VarChar(30)
+  project       SpaceProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  period        String       @db.VarChar(7)
+  amountLimit   BigInt       @map("amount_limit")
+  committed     BigInt       @default(0)
+  used          BigInt       @default(0)
+  status        BudgetStatus @default(DRAFT)
+  submittedById String?      @map("submitted_by") @db.VarChar(30)
+  submittedBy   User?        @relation("BudgetSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
+  submittedAt   DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  approvedById  String?      @map("approved_by") @db.VarChar(30)
+  approvedBy    User?        @relation("BudgetApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt    DateTime?    @map("approved_at") @db.Timestamptz(3)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  spendRequests SpendRequest[]
+
+  @@unique([planId, projectId])
+  @@index([brandId, period])
+  @@index([projectId])
+  @@map("budgets")
+}
+
+/// Yêu cầu chi — mọi kết quả (kể cả Bị chặn, Vượt hạn mức) đều ghi 1 dòng. decided_at = lúc tạo. Chỉ Được chi mới cộng committed.
+model SpendRequest {
+  id            String      @id @default(cuid(2)) @db.VarChar(30)
+  budgetId      String      @map("budget_id") @db.VarChar(30)
+  budget        Budget      @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  item          String      @db.VarChar(500)
+  amount        BigInt
+  result        SpendResult
+  requestedById String      @map("requested_by") @db.VarChar(30)
+  requestedBy   User        @relation("SpendRequestRequestedBy", fields: [requestedById], references: [id])
+  decidedAt     DateTime    @map("decided_at") @db.Timestamptz(3)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([budgetId])
+  @@index([requestedById])
+  @@map("spend_requests")
 }

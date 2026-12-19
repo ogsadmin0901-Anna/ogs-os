@@ -10,6 +10,7 @@
 // Còn được dùng = Hạn mức − Đã cam kết − Đã dùng (Đã dùng = 0 tới khi có bước ghi chi thật).
 
 import { ActionError } from "@/lib/action-error";
+import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 
 // ---------- Trạng thái ----------
 
@@ -71,7 +72,7 @@ export const limitCoversSpent = (newLimit: number, b: Pick<BudgetMoney, "committ
 
 // ---------- Người gọi ----------
 
-/** Nhóm vai trò của người gọi (OGS-174) + nhóm khách của họ. */
+/** Nhóm vai trò của người gọi (OGS-174) + team khách của họ. */
 export interface BudgetActor {
   userId: string;
   /** Vai trò ceo + Quản trị (không tính bot). */
@@ -79,19 +80,37 @@ export interface BudgetActor {
   finance: boolean;
   manager: boolean;
   staff: boolean;
-  /** Nhóm dùng cho khách (Manager: phòng mình trưởng + phòng con; Staff: phòng ban chính). */
+  /** Team dùng cho khách (Manager: team mình quản lý + team mình; Staff: team mình — workViewScopeOf). */
   clientTeamIds: readonly string[];
 }
 
-/** Khách của Nhãn: người phụ trách + phòng ban chính của người phụ trách (= nhóm của khách, OGS-174). */
-export interface BudgetCustomerFacts {
-  ownerId: string | null;
-  ownerDeptId: string | null;
+/**
+ * Từ phạm vi xem đã gắn vào session (session.user.workScope): "all" = CEO / Quản trị. Tài khoản bot (enum SYSTEM — phạm vi "all") không
+ * tính là CEO: chỉ xem như Finance, không duyệt / không gửi yêu cầu chi.
+ */
+export function budgetActorOf(userId: string, scope: WorkViewScope, isBot = false): BudgetActor {
+  if (isBot) return { userId, ceo: false, finance: true, manager: false, staff: false, clientTeamIds: [] };
+  if (scope.kind === "all") return { userId, ceo: true, finance: false, manager: false, staff: false, clientTeamIds: [] };
+  return {
+    userId,
+    ceo: false,
+    finance: scope.groups.includes("finance"),
+    manager: scope.groups.includes("manager"),
+    staff: scope.groups.includes("staff"),
+    clientTeamIds: scope.clientTeamIds,
+  };
 }
 
+/** Khách sở hữu Nhãn: người phụ trách + team phụ trách của khách (crm_customer.team_id — bảng teams, OGS-174). */
+export interface BudgetCustomerFacts {
+  ownerId: string | null;
+  teamId: string | null;
+}
+
+/** Khách thuộc team của người gọi (hoặc người gọi phụ trách khách) — cùng luật canOpenCustomer. */
 export function isBudgetCustomerInTeam(actor: BudgetActor, customer: BudgetCustomerFacts): boolean {
   if (customer.ownerId && customer.ownerId === actor.userId) return true;
-  return customer.ownerDeptId !== null && actor.clientTeamIds.includes(customer.ownerDeptId);
+  return customer.teamId !== null && actor.clientTeamIds.includes(customer.teamId);
 }
 
 export type BudgetAction =
@@ -169,9 +188,9 @@ export const BUDGET_MSG = {
   brandNotFound: "Không tìm thấy nhãn của khách",
   planNotFound: "Không tìm thấy kế hoạch ngân sách",
   budgetNotFound: "Không tìm thấy ngân sách",
-  projectNotFound: "Không tìm thấy dự án {project}",
+  projectNotFound: "Dự án {project} không tồn tại — chọn dự án PRJ khác",
   forbidden: "Bạn không có quyền làm thao tác này với ngân sách của khách này",
-  wrongStatus: "Đang ở trạng thái “{status}” — không duyệt được nữa, tải lại trang",
+  wrongStatus: "Ngân sách đang ở trạng thái “{status}” — không duyệt được nữa, tải lại trang",
   planNotApproved: "Kế hoạch của ngân sách này chưa được CEO duyệt — duyệt kế hoạch trước",
   planExists: "Nhãn này đã có kế hoạch cho kỳ {period}",
   projectDuplicate: "Một dự án chỉ có 1 ngân sách trong kế hoạch",

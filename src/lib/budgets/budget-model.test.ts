@@ -4,6 +4,7 @@ import {
   BUDGET_MSG,
   BudgetError,
   approveStep,
+  budgetActorOf,
   budgetCan,
   budgetDto,
   budgetRemaining,
@@ -40,7 +41,7 @@ const managerIn = actor({ manager: true, clientTeamIds: ["d1", "d1a"] });
 const managerOut = actor({ manager: true, clientTeamIds: ["d2"] });
 const staffIn = actor({ staff: true, clientTeamIds: ["d1"] });
 const staffOut = actor({ staff: true, clientTeamIds: ["d2"] });
-const customer = { ownerId: "owner", ownerDeptId: "d1" };
+const customer = { ownerId: "owner", teamId: "d1" };
 
 const approved = (over: Partial<SpendFacts> = {}): SpendFacts => ({
   budgetStatus: "APPROVED",
@@ -193,4 +194,29 @@ test("Dữ liệu trả về: Manager / Staff không thấy Đã cam kết, Đã
   const spend = { id: "s1", budgetId: "b1", item: "x", amount: 1, result: "APPROVED" as const, requestedById: "u1", decidedAt: new Date(0) };
   assert.deepEqual(Object.keys(spendDto(spend, row, false)).sort(), ["id", "result", "result_label"]);
   assert.equal((spendDto(spend, row, true) as Record<string, unknown>).remaining, 5);
+});
+
+test("Người gọi từ phạm vi xem (OGS-174): CEO / Quản trị = ceo; bot chỉ xem; Manager / Staff mang team khách theo team_id", () => {
+  assert.equal(budgetActorOf("u1", { kind: "all" }).ceo, true);
+  const bot = budgetActorOf("bot", { kind: "all" }, true);
+  assert.equal(bot.ceo, false);
+  assert.equal(budgetCan(bot, customer, "final-approve"), false);
+  assert.equal(budgetCan(bot, customer, "spend"), false);
+  const mgr = budgetActorOf("u2", {
+    kind: "limited",
+    userId: "u2",
+    groups: ["manager"],
+    clientTeamIds: ["d1"],
+    internalTeamIds: ["d1"],
+    ownTeamId: "d1",
+  });
+  assert.deepEqual([mgr.ceo, mgr.manager, mgr.staff, mgr.finance], [false, true, false, false]);
+  assert.equal(budgetCan(mgr, customer, "spend"), true);
+  assert.equal(budgetCan(mgr, { ownerId: null, teamId: "d9" }, "spend"), false);
+  assert.equal(budgetCan(mgr, { ownerId: "u2", teamId: null }, "spend"), true, "người phụ trách khách luôn tính là trong team");
+  assert.equal(budgetCan(mgr, customer, "view-report"), false);
+  const fin = budgetActorOf("u3", { kind: "limited", userId: "u3", groups: ["finance"], clientTeamIds: [], internalTeamIds: [], ownTeamId: null });
+  assert.equal(budgetCan(fin, customer, "view-report"), true);
+  assert.equal(seesBudgetNumbers(fin), true);
+  for (const a of ["edit", "submit", "final-approve", "spend"] as BudgetAction[]) assert.equal(budgetCan(fin, customer, a), false, a);
 });
