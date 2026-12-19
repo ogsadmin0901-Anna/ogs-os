@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import type { AuthzSession } from "@/lib/authz";
 import { canViewAllWorkItems } from "@/lib/all-work/all-work-access";
-import { loadMyWork } from "@/lib/my-work";
+import { loadMyWork, type MyWorkQuery } from "@/lib/my-work";
 import { MY_WORK_SCOPE_DENIED, availableScopes, teamDepartmentIds, teamMemberUserIds } from "@/lib/my-work-scope-model";
 import type { MyWorkData, MyWorkScope } from "@/lib/my-work-types";
 
@@ -55,8 +55,16 @@ async function scopeAssignees(session: AuthzSession, scope: MyWorkScope): Promis
   return team;
 }
 
-/** Dữ liệu My Tasks theo phạm vi — kiểm quyền phạm vi trước, rồi nạp việc trong phạm vi + việc chờ tôi duyệt + Deal + tab AI (Admin). */
-export async function loadMyWorkForScope(session: AuthzSession, scope: MyWorkScope, now: Date = new Date()): Promise<MyWorkData> {
+/**
+ * Dữ liệu My Tasks theo phạm vi — kiểm quyền phạm vi trước, rồi nạp việc trong phạm vi + việc chờ tôi duyệt + Deal + tab AI (Admin).
+ * OGS-173: `plan` = chế độ Ngày / Tuần / Tháng + ngày mốc → tải theo khoảng ngày đó (thiếu = Ngày của hôm nay).
+ */
+export async function loadMyWorkForScope(
+  session: AuthzSession,
+  scope: MyWorkScope,
+  now: Date = new Date(),
+  plan: MyWorkQuery["plan"] = null,
+): Promise<MyWorkData> {
   const assignees = await scopeAssignees(session, scope);
-  return loadMyWork(session, { scope, assignees, companyWide: scope === "company" }, now);
+  return loadMyWork(session, { scope, assignees, companyWide: scope === "company", plan }, now);
 }

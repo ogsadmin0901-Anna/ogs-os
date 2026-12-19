@@ -17,6 +17,7 @@ import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
 import { localizeServerError } from "@/i18n/server-errors.server";
 import { CUSTOMER_NOT_FOUND, loadCustomerPolicy } from "@/lib/crm/customer-access";
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { CUSTOMER_REASSIGN_DENIED, customerDeniedMessage, isOwnerChange } from "@/lib/crm/customer-permissions";
 import { asLogValue, customerPatchSchema } from "@/lib/crm/customer-patch";
 import { customFieldIdOfColumn } from "@/lib/crm/customer-list-columns";
@@ -129,7 +130,8 @@ export async function updateCustomerCells(spaceId: string, cells: SheetCellInput
   // Id Product line lạ (quá dài / quá nhiều) không đem đi truy vấn — ô đó báo lỗi ở bước kiểm từng ô.
   const productIds = [...new Set(values("productLines").flatMap(productLineIds))].filter((x) => x.length <= 40).slice(0, 5000);
   const [customers, fields, fieldRows, members, sources, systemIds, customerGroups, products, currentLines, stages] = await Promise.all([
-    db.crmCustomer.findMany({ where: { id: { in: ids }, spaceId: sid }, select: CUSTOMER_SELECT }),
+    // OGS-174: khách ngoài phạm vi mở hồ sơ (team khác) → ô báo CUSTOMER_NOT_FOUND như khách không có.
+    db.crmCustomer.findMany({ where: { AND: [{ id: { in: ids }, spaceId: sid }, customerViewWhere(session.user.workScope)] }, select: CUSTOMER_SELECT }),
     fieldIds.length ? db.customField.findMany({ where: { id: { in: fieldIds }, spaceId: sid, entity: "customer" }, select: { id: true, name: true, type: true, options: true } }) : [],
     fieldIds.length
       ? db.customFieldValue.findMany({ where: { customerId: { in: ids }, customFieldId: { in: fieldIds } }, select: { customerId: true, customFieldId: true, value: true } })

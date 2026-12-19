@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
-import { assertSpaceAccess, canAccessSpace, securityLevelWhere } from "@/lib/authz";
+import { assertSpaceAccess, canAccessSpace } from "@/lib/authz";
 import { parseInput } from "@/lib/validations/goal";
 import { requireSales } from "@/lib/sales/access";
 
@@ -48,7 +48,7 @@ export async function listServiceCategories(spaceId: string): Promise<ServiceCat
   const access = await requireSales(spaceId);
   const rows = await db.crmServiceCategory.findMany({
     where: { spaceId: access.spaceId },
-    select: { id: true, name: true, active: true, order: true, _count: { select: { deals: { where: securityLevelWhere(access.userId) } } } },
+    select: { id: true, name: true, active: true, order: true, _count: { select: { deals: { where: access.itemWhere } } } },
     orderBy: [{ order: "asc" }, { name: "asc" }],
   });
   return rows.map(({ _count, ...r }) => ({ ...r, deals: _count.deals }));

@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import type { WorkItemStatus } from "@prisma/client";
 import { completeTaskFromButton, undoCompleteFromButton } from "@/actions/complete-task";
 import { actionErrorMessage } from "@/lib/action-error";
-import type { CompleteMode, CompleteTaskRef } from "@/lib/complete-task-model";
+import { isReviewMode, type CompleteMode, type CompleteTaskRef } from "@/lib/complete-task-model";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 // Thao tác nút "Hoàn thành" / "Gửi duyệt" dùng chung (OGS-136): còn việc con chưa xong → hỏi "Còn n việc con chưa xong, vẫn hoàn
@@ -51,7 +51,7 @@ export function useCompleteTask() {
       setPending(true);
       // Chữ dùng sau khi nút có thể đã gỡ (Hoàn tác trên toast).
       const text = {
-        done: mode === "review" ? t("daGuiDuyet") : t("daHoanThanh"),
+        done: isReviewMode(mode) ? t("daGuiDuyet") : t("daHoanThanh"),
         undo: t("hoanTac"),
         undone: t("daHoanTac"),
         undoFailed: t("khongHoanTacDuoc"),
@@ -109,8 +109,8 @@ export function useCompleteTask() {
   const dialog = (
     <ConfirmDialog
       open={ask !== null}
-      title={ask?.mode === "review" ? t("conViecConGuiDuyet", { count: ask?.count ?? 0 }) : t("conViecCon", { count: ask?.count ?? 0 })}
-      confirmLabel={ask?.mode === "review" ? t("vanGuiDuyet") : t("vanHoanThanh")}
+      title={(ask && isReviewMode(ask.mode)) ? t("conViecConGuiDuyet", { count: ask?.count ?? 0 }) : t("conViecCon", { count: ask?.count ?? 0 })}
+      confirmLabel={(ask && isReviewMode(ask.mode)) ? t("vanGuiDuyet") : t("vanHoanThanh")}
       cancelLabel={t("huy")}
       onConfirm={() => close(true)}
       onCancel={() => close(false)}

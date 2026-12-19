@@ -1,5 +1,6 @@
 "use server";
 
+import { workViewWhere } from "@/lib/tasks/work-view-model";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -64,7 +65,7 @@ export async function getReleases(spaceId: string) {
     include: {
       workItems: {
         // Item có security level chỉ thành viên level thấy (như getWorkItems).
-        where: securityLevelWhere(session.user.id),
+        where: { AND: [securityLevelWhere(session.user.id), workViewWhere(session.user.workScope)] },
         select: RELEASE_ITEM_SELECT,
         orderBy: { backlogOrder: "asc" },
       },
@@ -83,7 +84,7 @@ export async function getRelease(id: string) {
     where: { id },
     include: {
       workItems: {
-        where: securityLevelWhere(session.user.id),
+        where: { AND: [securityLevelWhere(session.user.id), workViewWhere(session.user.workScope)] },
         select: RELEASE_ITEM_SELECT,
         orderBy: { backlogOrder: "asc" },
       },

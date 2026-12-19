@@ -278,6 +278,14 @@ export function ReadonlyField({ label, value, className }: { label: string; valu
 
 // ---------- Thanh tìm + lọc ----------
 
+/** Bộ lọc phụ của thanh tìm / lọc. */
+export interface ExtraFilter {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: readonly CustomSelectOption[];
+}
+
 export function ListToolbar({
   search,
   onSearch,
@@ -286,6 +294,7 @@ export function ListToolbar({
   filter,
   onFilter,
   filterOptions,
+  extraFilter,
   action,
 }: {
   search: string;
@@ -295,6 +304,8 @@ export function ListToolbar({
   filter?: string;
   onFilter?: (v: string) => void;
   filterOptions?: readonly CustomSelectOption[];
+  /** Bộ lọc thứ hai (vd Loại doanh thu của hóa đơn — OGS-182). "" = tất cả. */
+  extraFilter?: ExtraFilter;
   action?: ReactNode;
 }) {
   const t = useTranslations("components.finance.financeUi");
@@ -314,6 +325,17 @@ export function ListToolbar({
           onChange={onFilter}
           options={[{ value: "", label: t("tatCa") }, ...filterOptions]}
           aria-label={filterLabel}
+        />
+      )}
+      {extraFilter && (
+        <CustomSelect
+          variant="filter"
+          label={extraFilter.label}
+          allValue=""
+          value={extraFilter.value}
+          onChange={extraFilter.onChange}
+          options={[{ value: "", label: t("tatCa") }, ...extraFilter.options]}
+          aria-label={extraFilter.label}
         />
       )}
       {action && <div className="ml-auto">{action}</div>}

@@ -14,7 +14,13 @@ import { RichTextEditor } from "@/components/rich-text-editor";
 import { EmptyOptionAvatar, personOptions } from "@/components/ui/person-option";
 import { FOCUS_RING } from "@/components/sales/customer/customer-styles";
 import { getCustomerTaskTarget } from "@/actions/crm-customer-work";
-import { listQuickCreateSpaceOptions, type QuickCreateSpaceOptions } from "@/actions/quick-create";
+import {
+  listQuickCreateCustomerTargets,
+  listQuickCreateSpaceOptions,
+  type QuickCreateBrandOption,
+  type QuickCreateSpaceOptions,
+} from "@/actions/quick-create";
+import { BrandPicker } from "@/components/quick-create/brand-picker";
 import { actionErrorMessage } from "@/lib/action-error";
 import { parseVnDateTimeInput } from "@/lib/crm/customer-work-model";
 import { clientsProjects, defaultCustomerTaskProjectId } from "@/lib/crm/customer-task-target-model";
@@ -48,6 +54,9 @@ export interface CustomerTaskProject {
 
 export interface CustomerTaskDraft {
   projectId: string;
+  /** OGS-171: Nhãn của khách (bắt buộc) + Dịch vụ (tuỳ chọn). */
+  brandId: string;
+  serviceId: string;
   /** Loại Task của space Clients — form tự điền khi xác định được nơi lưu ("" = chưa xác định). */
   typeId: string;
   /** Lý do không lưu được vào Clients (chưa có loại Task / không có quyền…) — "" = không có. */
@@ -62,7 +71,18 @@ export interface CustomerTaskDraft {
 }
 
 export function emptyCustomerTaskDraft(): CustomerTaskDraft {
-  return { projectId: NO_PROJECT, typeId: "", targetError: "", title: "", description: "", assigneeId: "", deadline: "", extra: EMPTY_QUICK_CREATE_EXTRA };
+  return {
+    projectId: NO_PROJECT,
+    brandId: "",
+    serviceId: "",
+    typeId: "",
+    targetError: "",
+    title: "",
+    description: "",
+    assigneeId: "",
+    deadline: "",
+    extra: EMPTY_QUICK_CREATE_EXTRA,
+  };
 }
 
 /** Bắt buộc PIC + Hạn (task follow up của tương tác). */
@@ -75,6 +95,7 @@ export interface TaskRequirements {
 export function customerTaskDraftProblem(tr: Translate, d: CustomerTaskDraft, req: TaskRequirements = {}): string | null {
   if (d.targetError) return d.targetError;
   if (!d.typeId) return tr("dangXacDinhNoiLuu");
+  if (!d.brandId) return tr("chonNhan");
   if (!d.title.trim()) return tr("nhapTenTask");
   if (req.assignee && !d.assigneeId) return tr("chonPICNguoiLam");
   const due = parseVnDateTimeInput(d.deadline);
@@ -93,6 +114,8 @@ export function customerTaskDraftToInput(d: CustomerTaskDraft) {
     description: quickCreateDescription(d.description),
     assigneeId: d.assigneeId || undefined,
     projectId: d.projectId || undefined,
+    brandId: d.brandId || undefined,
+    serviceId: d.serviceId || undefined,
     deadlineAt: due ? due.toISOString() : undefined,
     // OGS-35 — máy chủ kiểm điều kiện trạng thái (PIC / lý do bị chặn / minh chứng) và báo lỗi tiếng Việt.
     status: d.extra.status,
@@ -138,6 +161,8 @@ export function CustomerTaskFields({
   const deadlineId = useId();
   const projectLabelId = useId();
   const assigneeLabelId = useId();
+  const serviceLabelId = useId();
+  const tlArea = useTranslations("common.workArea");
 
   const [target, setTarget] = useState<Loadable<{ spaceId: string; spaceType: string; typeId: string }>>({ status: "loading" });
   const [options, setOptions] = useState<{ spaceId: string; state: Loadable<QuickCreateSpaceOptions> } | null>(null);
@@ -181,6 +206,22 @@ export function CustomerTaskFields({
       alive = false;
     };
   }, [targetSpaceId]);
+
+  // OGS-171: nhãn (chưa ẩn) + dịch vụ của khách trong Clients.
+  const [catalog, setCatalog] = useState<{ key: string; brands: QuickCreateBrandOption[]; services: { id: string; label: string }[] } | null>(null);
+  const catalogKey = targetSpaceId ? `${targetSpaceId}:${customerId}` : null;
+  useEffect(() => {
+    if (!targetSpaceId) return;
+    let alive = true;
+    const key = `${targetSpaceId}:${customerId}`;
+    listQuickCreateCustomerTargets(targetSpaceId, customerId)
+      .then((v) => alive && setCatalog({ key, brands: v.brands, services: v.services }))
+      .catch(() => alive && setCatalog({ key, brands: [], services: [] }));
+    return () => {
+      alive = false;
+    };
+  }, [targetSpaceId, customerId]);
+  const catalogReady = catalog && catalog.key === catalogKey ? catalog : null;
 
   // Chỉ dự án của khách nằm trong Clients.
   const projectList = useMemo(() => clientsProjects(projects ?? [], spaceId), [projects, spaceId]);
@@ -230,6 +271,11 @@ export function CustomerTaskFields({
 
   return (
     <div className="space-y-4">
+      {/* OGS-171: việc của khách luôn ở Không gian Clients (chỉ đọc). */}
+      <div className="min-w-0" data-customer-task-area>
+        <span className={TASK_LABEL}>{tr("khongGian")}</span>
+        <p className="flex h-10 items-center truncate rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700">{tlArea("CLIENTS")}</p>
+      </div>
       <div className={cn("grid gap-4", customerName !== undefined && "sm:grid-cols-2")}>
         {customerName !== undefined && (
           <div className="min-w-0">
@@ -249,6 +295,36 @@ export function CustomerTaskFields({
             aria-labelledby={projectLabelId}
             emptyText={tr("khongCoDuAnNao")}
             disabled={disabled || projects === null}
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <BrandPicker
+          spaceId={targetSpaceId ?? spaceId}
+          customerId={customerId}
+          brands={catalogReady ? catalogReady.brands : null}
+          value={draft.brandId}
+          onChange={(brandId) => set({ brandId })}
+          onBrandAdded={(brand) =>
+            setCatalog((c) => (c ? { ...c, brands: [...c.brands.filter((b) => b.id !== brand.id), brand].sort((a, b) => a.name.localeCompare(b.name, "vi")) } : c))
+          }
+          disabled={disabled}
+          placeholder={catalogReady ? undefined : tr("dangTai")}
+        />
+        <div className="min-w-0">
+          <span id={serviceLabelId} className={TASK_LABEL}>
+            {tr("dichVu")}
+          </span>
+          <CustomSelect
+            value={draft.serviceId}
+            onChange={(v) => set({ serviceId: v })}
+            options={[{ value: "", label: tr("khongChonDichVu") }, ...(catalogReady?.services ?? []).map((sv) => ({ value: sv.id, label: sv.label }))]}
+            placeholder={catalogReady ? tr("khongChonDichVu") : tr("dangTai")}
+            aria-labelledby={serviceLabelId}
+            alwaysSearchable
+            emptyText={tr("khongCoAiKhop")}
+            disabled={disabled || !catalogReady}
           />
         </div>
       </div>

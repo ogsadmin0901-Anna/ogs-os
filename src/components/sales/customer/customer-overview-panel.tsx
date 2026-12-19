@@ -5,6 +5,8 @@ import type { CustomerBriefData } from "@/actions/crm-customer-brief";
 import type { CustomerWork } from "@/actions/crm-customer-work";
 import { projectHref, workItemHref } from "@/components/projects/project-ui";
 import { CustomerBriefBlock } from "@/components/sales/customer/customer-brief-block";
+import { CustomerBrandsBlock } from "@/components/sales/customer/customer-brands-block";
+import { CustomerQuotesBlock } from "@/components/sales/customer/customer-quotes-block";
 import { formatVnDate } from "@/components/sales/customer/customer-format";
 import { Icon, type IconName } from "@/components/sales/customer/customer-icons";
 import { CARD, FOCUS_RING } from "@/components/sales/customer/customer-styles";
@@ -67,6 +69,10 @@ export function CustomerOverviewPanel({ base, customerId, brief, work, lastInter
           <TabError compact />
         </section>
       )}
+      {/* OGS-171: Nhãn (brand) của khách — chọn khi tạo việc Clients. */}
+      <CustomerBrandsBlock customerId={customerId} />
+      {/* OGS-176: Báo giá có phiên bản theo Nhãn — duyệt, gửi khách, lưu xác nhận của khách. */}
+      <CustomerQuotesBlock customerId={customerId} />
 
       <Block title={t("duAn")} icon="todo" goLabel={t("diToiDuAn")} goHref={customerProfileHref(base, "work")}>
         {work.ok ? <RunningProjects projects={work.value.projects} /> : <TabError compact />}

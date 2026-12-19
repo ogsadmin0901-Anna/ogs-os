@@ -246,6 +246,24 @@ test("decideSpaceAccess: ADMIN được hết, người ngoài không được g
   for (const level of ["manage", "delete", "sprint.delete", "issue.decide"] as const) assert.equal(decideSpaceAccess(actor(owner), level), true);
 });
 
+test("decideSpaceAccess: Finance chỉ đọc hồ sơ khách (OGS-174) — tắt mọi quyền ghi customer.*, kể cả Owner / ADMIN; quyền xem giữ", () => {
+  const owner = buildSpaceMembership("OWNER", "CRM", role("owner", []));
+  const member = buildSpaceMembership("MEMBER", "CRM", role("m", ["customer.create", "customer.edit", "customer.delete", "customer.export", "issue.create"]));
+  for (const m of [owner, member]) {
+    const fin: SpaceActor = { ...actor(m), customerReadOnly: true };
+    for (const key of ["customer.create", "customer.edit", "customer.edit_own", "customer.delete", "customer.delete_own"]) {
+      assert.equal(decideSpaceAccess(fin, key as SpacePermission), false, key);
+    }
+    assert.equal(decideSpaceAccess(fin, "customer.export"), true);
+    assert.equal(decideSpaceAccess(fin, "issue.create"), true);
+    assert.equal(decideSpaceAccess(fin, "read"), true);
+    assert.equal(effectiveSpacePermissions(fin, "CRM").includes("customer.create"), false);
+    assert.equal(decideSpaceAccess(actor(m), "customer.create"), true);
+  }
+  assert.equal(decideSpaceAccess({ ...actor(null, true), customerReadOnly: true }, "customer.create"), false);
+  assert.equal(decideSpaceAccess({ ...actor(null, true), customerReadOnly: true }, "manage"), true);
+});
+
 test("decideSpaceAccess: theo ma trận vai trò (vai trò tuỳ chỉnh, key cũ ánh xạ đúng)", () => {
   const accountant = buildSpaceMembership("MEMBER", "CRM", role("ke-toan", ["sales.view", "sales.cash.view", "sales.cash.cancel", "customer.edit"]));
   assert.equal(decideSpaceAccess(actor(accountant), "sales.cash.cancel"), true);

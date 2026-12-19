@@ -4,7 +4,6 @@ import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
 import { assertWorkItemAccess } from "@/lib/authz";
-import { securityLevelWhere } from "@/lib/permissions";
 import { assertSalesId, requireSales } from "@/lib/sales/access";
 import { dealOutcome } from "@/lib/crm/deal-outcome";
 import { dealAgeDays, sortDealStages, type DealChannel, type DealStatus } from "@/lib/crm/deal-model";
@@ -80,12 +79,12 @@ const ymd = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10)
 export async function getCustomerDealTab(spaceId: string, customerId: string): Promise<DealTabData> {
   const access = await requireSales(spaceId);
   const id = assertSalesId(customerId, "customerId");
-  const customer = await db.crmCustomer.findFirst({ where: { id, spaceId: access.spaceId }, select: { code: true, ownerId: true } });
+  const customer = await db.crmCustomer.findFirst({ where: { AND: [{ id, spaceId: access.spaceId }, access.customerWhere] }, select: { code: true, ownerId: true } });
   if (!customer) throw new ActionError("Khách hàng không thuộc space này");
   const session = await requireAuth();
   const [rows, stages, categories, sources, dealType] = await Promise.all([
     db.workItem.findMany({
-      where: { AND: [{ spaceId: access.spaceId, customerId: id, workItemType: { name: "Deal" } }, securityLevelWhere(access.userId)] },
+      where: { AND: [{ spaceId: access.spaceId, customerId: id, workItemType: { name: "Deal" } }, access.itemWhere] },
       select: {
         id: true, title: true, taskNumber: true, dealCode: true, status: true, dealValue: true, currency: true, createdAt: true,
         channel: true, leadSourceId: true, expectedCloseDate: true, followUpDate: true, nextAction: true, quoteUrl: true, quoteVersion: true,

@@ -5,12 +5,12 @@ import { ActionError } from "@/lib/action-error";
 import { isSystemAdmin, type AuthzSession } from "@/lib/permissions";
 import { OWNER_ROLE_KEY } from "@/lib/space-permissions";
 import { getAgentUserIds } from "@/lib/system-users-server";
+import { approvalActorOf } from "@/lib/task-approval-server";
 import {
   HR_FIN_DEFAULT_TEMPLATES,
   HR_FIN_MSG,
   HR_FIN_WORK_TYPES,
   hrFinApprovalError,
-  hrFinDecisionError,
   hrFinPeopleChangeError,
   isHrFinSpaceType,
   isHttpUrl,
@@ -73,21 +73,21 @@ export interface HrFinGateTarget {
   actor: AuthzSession;
 }
 
-/** Lỗi luật duyệt HR & FIN (chỉ khi CHUYỂN sang Hoàn thành ở space HR_FIN) hoặc null. Space khác: không đọc thêm gì ngoài loại space. */
+/**
+ * Lỗi luật duyệt HR & FIN (chỉ khi CHUYỂN sang Hoàn thành ở space HR_FIN) hoặc null. OGS-172: chỉ CEO / Quản trị chốt Hoàn thành. Space
+ * khác: không đọc thêm gì ngoài loại space.
+ */
 export async function hrFinApprovalErrorOf(target: HrFinGateTarget): Promise<string | null> {
   if (!target.statusChanged || target.toStatus !== "DONE" || !target.spaceId) return null;
   if (!(await isHrFinSpace(target.spaceId))) return null;
-  const { memberIds, ownerIds } = await spaceOwnersAndMembers(target.spaceId);
+  const actor = await approvalActorOf(target.actor);
   return hrFinApprovalError({
     fromStatus: target.fromStatus,
     toStatus: target.toStatus,
     statusChanged: target.statusChanged,
     actorId: target.actor.user.id,
-    actorIsAdmin: isSystemAdmin(target.actor),
+    actorIsCeo: actor.isCeo,
     assigneeId: target.assigneeId,
-    reviewerId: target.reviewerId,
-    reviewerIsMember: !!target.reviewerId && memberIds.has(target.reviewerId),
-    ownerIds,
   });
 }
 
@@ -115,28 +115,6 @@ export async function assertHrFinPeopleChange(input: {
     reviewerChanged,
     actorIsAdmin: false,
     actorIsOwner: ownerIds.includes(input.actor.user.id),
-  });
-  if (error) throw new ActionError(error);
-}
-
-/**
- * Bấm Duyệt / Trả lại ở tab Phê duyệt: việc phải ở space HR & FIN, đang Chờ duyệt, người bấm là người được duyệt (hrFinDecisionError —
- * cùng luật với nút trên màn). Ném ActionError khi sai. Người gọi tự kiểm quyền xem việc trước.
- */
-export async function assertHrFinDecision(
-  item: { spaceId: string | null; status: string; assigneeId: string | null; reviewerId: string | null },
-  actor: AuthzSession,
-): Promise<void> {
-  if (!item.spaceId || !(await isHrFinSpace(item.spaceId))) throw new ActionError(HR_FIN_MSG.notHrFinSpace);
-  const { memberIds, ownerIds } = await spaceOwnersAndMembers(item.spaceId);
-  const error = hrFinDecisionError({
-    fromStatus: item.status,
-    actorId: actor.user.id,
-    actorIsAdmin: isSystemAdmin(actor),
-    assigneeId: item.assigneeId,
-    reviewerId: item.reviewerId,
-    reviewerIsMember: !!item.reviewerId && memberIds.has(item.reviewerId),
-    ownerIds,
   });
   if (error) throw new ActionError(error);
 }

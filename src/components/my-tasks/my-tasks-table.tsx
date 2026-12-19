@@ -1,6 +1,7 @@
 "use client";
 
 import { isClosedStatus } from "@/lib/work-item-status";
+import { isOverdueEntry } from "@/lib/my-work-plan-model";
 import { WORK_ITEM_STATUS_BADGE } from "@/lib/constants";
 import type { Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry } from "@/lib/my-work-types";
@@ -33,12 +34,14 @@ function Empty({ label }: { label: string }) {
   );
 }
 
-function DeadlineCell({ entry, today }: { entry: MyWorkEntry; today: Ymd }) {
+function DeadlineCell({ entry, today, now }: { entry: MyWorkEntry; today: Ymd; now?: Date }) {
   const locale = useAppLocale();
   const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
   const t = useTranslations("components.myTasks.myTasksTable");
   if (!entry.deadline) return <Empty label={t("chuaCoHan")} />;
-  const bucket = isClosedStatus(entry.status) ? "done" : deadlineBucket(entry.deadline, today);
+  const byDay = isClosedStatus(entry.status) ? "done" : deadlineBucket(entry.deadline, today);
+  // OGS-173: có `now` → Quá hạn theo giờ VN (hạn có giờ so đúng giờ, hạn chỉ ngày từ 00:00 hôm sau).
+  const bucket = now && byDay !== "done" && isOverdueEntry(entry, now) ? "overdue" : now && byDay === "overdue" ? "today" : byDay;
   const tone = bucket === "overdue" ? "font-semibold text-red-600" : bucket === "today" ? "font-semibold text-amber-700" : "text-slate-600";
   return (
     <span
@@ -103,6 +106,10 @@ interface TableProps {
   onStatus?: (entry: MyWorkEntry) => void;
   /** Nút "Hoàn thành" của từng dòng (OGS-136). */
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
+  /** OGS-173: mốc tính Quá hạn theo giờ VN (thiếu = theo ngày như cũ). */
+  now?: Date;
+  /** Mã bảng (lưu cột hiển thị) — mặc định "my-tasks". */
+  tableId?: string;
 }
 
 function StatusCell({ entry }: { entry: MyWorkEntry }) {
@@ -125,7 +132,7 @@ function StatusCell({ entry }: { entry: MyWorkEntry }) {
  * cố định khi cuộn, chọn cột hiển thị, ↑ ↓ + Enter mở panel. Điện thoại: thẻ (tên đậm · dự án · khách · hạn · chip trạng thái),
  * bấm thẻ mở chi tiết, vuốt trái = đổi trạng thái, vuốt phải = mở.
  */
-export function MyTasksTable({ entries, today, showAssignee, onOpen, activeKey = null, onStatus, complete }: TableProps) {
+export function MyTasksTable({ entries, today, showAssignee, onOpen, activeKey = null, onStatus, complete, now, tableId = "my-tasks" }: TableProps) {
   const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
   const t = useTranslations("components.myTasks.myTasksTable");
   const priorityLabel = PRIORITY_LABEL(tMyWorkFormat);
@@ -173,7 +180,7 @@ export function MyTasksTable({ entries, today, showAssignee, onOpen, activeKey =
       header: t("han"),
       width: "w-[96px]",
       sortValue: (e) => e.deadline ?? null,
-      cell: (e) => <DeadlineCell entry={e} today={today} />,
+      cell: (e) => <DeadlineCell entry={e} today={today} now={now} />,
     },
     {
       key: "priority",
@@ -209,7 +216,7 @@ export function MyTasksTable({ entries, today, showAssignee, onOpen, activeKey =
 
   return (
     <DataTable
-      id="my-tasks"
+      id={tableId}
       ariaLabel={t("danhSachViec")}
       columns={columns}
       rows={entries}

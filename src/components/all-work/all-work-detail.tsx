@@ -38,6 +38,7 @@ function Card({ title, children, aside }: { title: string; children: ReactNode; 
 export function AllWorkDetail({ item, access }: { item: AllWorkDetailData; access: { canOpen: boolean; canEdit: boolean } }) {
   const t = useTranslations("components.allWork.allWorkDetail");
   const tPriority = useTranslations("common.priority");
+  const tlArea = useTranslations("common.workArea");
   const fmt = useFormat();
   const key = workKey(item);
   const project = item.projectGroup?.project ?? item.parent?.projectGroup?.project ?? null;
@@ -95,9 +96,12 @@ export function AllWorkDetail({ item, access }: { item: AllWorkDetailData; acces
 
       <Card title={t("thongTin")}>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Field label={t("khongGianViec")}>{item.area ? tlArea(item.area) : none}</Field>
           <Field label={t("khongGian")}>{item.space?.name ?? none}</Field>
           <Field label={t("duAn")}>{project?.name ?? none}</Field>
-          <Field label={t("khachHang")}>{item.customer?.name ?? none}</Field>
+          <Field label={t("khachHang")}>{item.customer?.name ?? item.crmCustomerLinks[0]?.customer.name ?? none}</Field>
+          <Field label={t("nhan")}>{item.brand?.name ?? none}</Field>
+          <Field label={t("dichVu")}>{item.service?.name ?? none}</Field>
           <Field label={t("nguoiLam")}>{item.assignee?.name ?? <span className="font-medium italic text-amber-700">{t("chuaGan")}</span>}</Field>
           <Field label={t("nguoiTao")}>{item.reporter?.name ?? none}</Field>
           <Field label={t("nguoiPhuTrach")}>{item.manager?.name ?? none}</Field>

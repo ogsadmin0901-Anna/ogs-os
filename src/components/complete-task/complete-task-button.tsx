@@ -4,11 +4,13 @@ import { useState, type MouseEvent } from "react";
 import { Check, CheckCircle2, LoaderCircle, Send } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { WorkItemStatus } from "@prisma/client";
-import { completeButtonVisible, type CompleteTaskRef } from "@/lib/complete-task-model";
+import { toast } from "sonner";
+import { completeButtonVisible, isReviewMode, type CompleteTaskRef } from "@/lib/complete-task-model";
+import { SubmitReviewDialog } from "@/components/task-review/submit-review-dialog";
 import { useCompleteMode } from "./complete-eligibility";
 import { useCompleteTask, type CompleteTaskChange, type CompleteTaskHandlers } from "./use-complete-task";
 
-// Nút "Hoàn thành" / "Gửi duyệt" 1 chạm (OGS-136) — đặt cạnh "Mở việc" trên thẻ việc và ở đầu chi tiết việc. Chỉ hiện khi server
+// Nút "Hoàn thành" / "Gửi duyệt" 1 chạm (OGS-136; OGS-153: việc có Người duyệt → nút "Gửi duyệt" mở hộp nhập kết quả) — đặt cạnh "Mở việc" trên thẻ việc và ở đầu chi tiết việc. Chỉ hiện khi server
 // cho bấm (người làm / người phụ trách / Admin, không phải việc của Agent) và việc chưa Xong / Hủy. Đang lưu → khoá nút.
 //   card    — thẻ điện thoại (cao 44 px, cạnh "Mở việc")
 //   compact — dòng bảng / thẻ nhỏ (chữ + icon)
@@ -37,11 +39,12 @@ export function CompleteTaskButton({ task, variant = "compact", className = "", 
   const { run, pending, dialog } = useCompleteTask();
   // Trạng thái vừa đổi tại chỗ (màn cha chưa kịp tải lại) — màn cha gửi trạng thái mới thì dùng của màn cha.
   const [local, setLocal] = useState<{ base: WorkItemStatus; status: WorkItemStatus } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const status = local && local.base === task.status ? local.status : task.status;
 
   if (!mode || !completeButtonVisible(status, mode)) return dialog;
 
-  const review = mode === "review";
+  const review = isReviewMode(mode);
   const label = review ? t("guiDuyet") : variant === "primary" ? t("danhDauHoanThanh") : t("hoanThanh");
   const aria = task.title ? (review ? t("guiDuyetViec", { title: task.title }) : t("hoanThanhViec", { title: task.title })) : label;
   const Icon = review ? Send : variant === "primary" ? CheckCircle2 : Check;
@@ -50,6 +53,11 @@ export function CompleteTaskButton({ task, variant = "compact", className = "", 
     // Thẻ / dòng bấm được (mở chi tiết, kéo thả) — nút không mở thẻ.
     e.stopPropagation();
     e.preventDefault();
+    // OGS-153: việc có Người duyệt → mở hộp Gửi duyệt (bắt buộc kết quả), không đổi trạng thái 1 chạm.
+    if (mode === "submit") {
+      setSubmitting(true);
+      return;
+    }
     const base = task.status;
     void run(task, mode, {
       onEvidence,
@@ -81,6 +89,19 @@ export function CompleteTaskButton({ task, variant = "compact", className = "", 
         {variant !== "icon" && <span className="truncate">{pending ? t("dangLuu") : label}</span>}
       </button>
       {dialog}
+      <SubmitReviewDialog
+        open={submitting}
+        workItemId={task.id}
+        title={task.title}
+        onCancel={() => setSubmitting(false)}
+        onSubmitted={(result) => {
+          const base = task.status;
+          setSubmitting(false);
+          setLocal({ base, status: result.to });
+          toast.success(t("daGuiDuyet"));
+          onCompleted?.({ task, from: result.from as WorkItemStatus, to: result.to });
+        }}
+      />
     </>
   );
 }

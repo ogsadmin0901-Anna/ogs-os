@@ -10,7 +10,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import { CustomSelect } from "@/components/custom-select";
 import { MultiSelectFilter } from "@/components/filters/multi-select-filter";
-import { ScreenError, ScreenLoading, ScreenNoResults } from "@/components/screen-state";
+import { ScreenEmpty, ScreenError, ScreenLoading, ScreenNoResults } from "@/components/screen-state";
 import { AssigneeKindSwitch } from "@/components/work-kind/assignee-kind-switch";
 import { useFormat } from "@/components/i18n/use-format";
 import {
@@ -163,7 +163,10 @@ export function AllWorkView({
   else if (load.status === "error" || !data) {
     body = <ScreenError title={t("khongTaiDuoc")} message={load.status === "error" ? load.message : undefined} onRetry={() => fetchFirst(query)} />;
   } else if (data.rows.length === 0) {
-    body = <ScreenNoResults title={t("khongCoViecNaoKhop")} onClear={filtered ? () => changeQuery(clearAllWorkFilters(query)) : undefined} />;
+    // Đang lọc mà rỗng → "Không có kết quả" + Xoá bộ lọc; không lọc → "Chưa có dữ liệu" (OGS-167).
+    body = filtered
+      ? <ScreenNoResults title={t("khongCoViecNaoKhop")} onClear={() => changeQuery(clearAllWorkFilters(query))} />
+      : <ScreenEmpty title={t("chuaCoViecDangMo")} hint={t("goiYChuaCoViec")} />;
   } else {
     body = (
       <>

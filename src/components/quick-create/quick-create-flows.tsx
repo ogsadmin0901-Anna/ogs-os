@@ -3,7 +3,7 @@
 // Các bước của "+ Tạo nhanh" → Khách / Deal / Task-gắn-khách (OGS-62). Mỗi loại mở lại ĐÚNG form của tab gốc:
 //  - Khách: CreateCustomerModal (OGS-57) — chọn space CRM nếu có nhiều; lưu xong mở hồ sơ khách vừa tạo.
 //  - Deal: DealFormDialog (OGS-60) — đang ở hồ sơ khách thì điền sẵn khách, không thì chọn khách trước; lưu xong mở hồ sơ deal.
-//  - Task ở hồ sơ khách: CreateCustomerTaskDialog (OGS-61) — điền sẵn khách, lưu vào space Clients của khách (OGS-150), chọn được dự án của khách trong Clients.
+//  - Task ở hồ sơ khách: OGS-171 — dùng chung hộp Tạo việc (quick-create-button.tsx), điền sẵn Clients + khách.
 // Không có ô nhập mã tay (mã CUS / DEAL do hệ thống cấp). Quyền: server kiểm lại ở từng action.
 
 import { useEffect, useId, useState } from "react";
@@ -13,15 +13,12 @@ import { CustomSelect } from "@/components/custom-select";
 import { BTN_SECONDARY, GoalModal, MODAL_INPUT, ModalField } from "@/components/goals/goal-modal";
 import { CreateCustomerModal } from "@/components/spaces/customer-list";
 import { DealFormDialog } from "@/components/crm/deals/deal-form-dialog";
-import { CreateCustomerTaskDialog } from "@/components/sales/customer/customer-linked-work-dialogs";
 import {
   getQuickCreateCustomerForm,
   getQuickCreateDealForm,
   searchQuickCreateCustomers,
   type QuickCreateCustomerOption,
-  type QuickCreateResult,
 } from "@/actions/quick-create";
-import { getCustomerWork, type CustomerWorkProject } from "@/actions/crm-customer-work";
 import { actionErrorMessage } from "@/lib/action-error";
 import { customerHref, dealHref } from "@/lib/search/global-search-model";
 import { preferredSpaceId, type QuickCreateMenu, type QuickCreateSpaceRef } from "@/lib/quick-create/quick-create-menu-model";
@@ -289,42 +286,6 @@ export function QuickCreateDealFlow({
       onSaved={(saved) => {
         onClose();
         router.push(dealHref(picked.spaceId, saved.id, picked.customerId));
-      }}
-    />
-  );
-}
-
-// ---------- Task gắn khách (đang ở hồ sơ khách) ----------
-
-export function QuickCreateCustomerTaskFlow({
-  customer,
-  onClose,
-  onCreated,
-}: {
-  customer: NonNullable<QuickCreateMenu["customer"]>;
-  onClose: () => void;
-  onCreated: (created: QuickCreateResult) => void;
-}) {
-  const tr = useTranslations("components.quickCreate.quickCreateFlows");
-  const router = useRouter();
-  const projects = useLoad<CustomerWorkProject[]>(
-    `${customer.spaceId}:${customer.id}`,
-    () => getCustomerWork(customer.spaceId, customer.id).then((w) => w.projects),
-    tr("khongMoDuocFormTao"),
-  );
-  if (!projects || projects.status !== "ready") return <StatusDialog title={tr("taoTask")} state={projects ?? { status: "loading" }} onClose={onClose} />;
-  return (
-    <CreateCustomerTaskDialog
-      spaceId={customer.spaceId}
-      customerId={customer.id}
-      customerName={customer.name}
-      projects={projects.value}
-      onClose={onClose}
-      onCreated={(created) => {
-        onCreated(created);
-        onClose();
-        // Tab Dự án & Việc của hồ sơ đang mở thấy ngay task vừa tạo.
-        router.refresh();
       }}
     />
   );

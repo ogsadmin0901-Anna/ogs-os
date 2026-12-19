@@ -60,6 +60,9 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "YouTube",
   "Instagram",
   "Finance",
+  // OGS-171: tên 4 Không gian của việc (Clients · Finance · People · Nội bộ) giữ nguyên theo spec
+  "Clients",
+  "People",
   // Từ mượn quen dùng trong tiếng Việt công sở (bảng thuật ngữ giữ "Chat"; Agent / AI là tên tính năng)
   "Chat",
   "Agent",

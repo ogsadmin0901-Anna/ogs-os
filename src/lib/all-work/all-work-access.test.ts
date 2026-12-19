@@ -24,7 +24,8 @@ test("quyền có trong catalog + module; mặc định CHỈ vai trò CEO có",
   const holders = Object.entries(DEFAULT_ROLE_GRANTS)
     .filter(([, grants]) => (grants as readonly string[]).includes(PERM))
     .map(([role]) => role);
-  assert.deepEqual(holders, ["ceo"]);
+  // OGS-166: vai trò CEO của V6.3 (v63_ceo) cũng có — cùng người CEO, gán theo cột Vai trò V6.3.
+  assert.deepEqual(holders, ["ceo", "v63_ceo"]);
 });
 
 test("CEO (không Admin) và Admin hệ thống có quyền; nhân viên thường / HR / Kế toán không có", () => {

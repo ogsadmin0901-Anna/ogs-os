@@ -25,6 +25,7 @@ import {
   type CompleteTaskKind,
   type CompleteTaskRef,
 } from "@/lib/complete-task-model";
+import { TASK_REVIEW_MSG } from "@/lib/task-review-model";
 
 // Nút "Hoàn thành" / "Gửi duyệt" 1 chạm (OGS-136) — luật: src/lib/complete-task-model.ts. Server kiểm RIÊNG cho nút này: người làm /
 // người phụ trách / Admin hệ thống, không phải việc của Agent. Ghi trạng thái vẫn qua updateWorkItem (status gate, Bug liên kết,
@@ -53,7 +54,10 @@ interface CompleteSubject {
   blockedReason: string | null;
 }
 
-const ITEM_SELECT = { id: true, status: true, assigneeId: true, managerId: true, reviewerId: true, approverId: true, blockedReason: true, space: { select: { type: true } } } as const;
+const ITEM_SELECT = {
+  id: true, status: true, assigneeId: true, managerId: true, reviewerId: true, approverId: true, blockedReason: true,
+  space: { select: { type: true } },
+} as const;
 const SUBTASK_SELECT = { id: true, status: true, assigneeId: true, managerId: true, workItem: { select: { managerId: true } } } as const;
 
 async function loadSubjects(session: AuthSession, refs: readonly CompleteTaskRef[]): Promise<CompleteSubject[]> {
@@ -71,8 +75,8 @@ async function loadSubjects(session: AuthSession, refs: readonly CompleteTaskRef
       status: row.status,
       assigneeId: row.assigneeId,
       managerId: row.managerId,
-      // OGS-148: space HR & FIN luôn qua bước Chờ duyệt (vào Hoàn thành chỉ từ Chờ duyệt) → nút là "Gửi duyệt".
-      mode: isHrFinSpaceType(row.space?.type) ? ("review" as const) : completeModeOf("item", [row.reviewerId, row.approverId]),
+      // OGS-153 / OGS-172: có Người duyệt hoặc space HR & FIN (trình thẳng CEO) → nút "Gửi duyệt" mở hộp Trình (kết quả bắt buộc).
+      mode: completeModeOf("item", row, { hrFin: isHrFinSpaceType(row.space?.type) }),
       blockedReason: row.blockedReason,
     })),
     ...subtasks.map((row) => ({
@@ -145,6 +149,8 @@ export async function completeTaskFromButton(input: { task: CompleteTaskRef; for
   const { task, force } = parseInput(completeSchema, input);
   const subject = await loadAllowedSubject(session, task);
   if (!completeButtonVisible(subject.status, subject.mode)) throw new ActionError(COMPLETE_TASK_MSG.alreadyClosed);
+  // OGS-153: việc có Người duyệt gửi qua hộp Gửi duyệt (bắt buộc kết quả — src/actions/task-review.ts submitTaskForReview).
+  if (subject.mode === "submit") throw new ActionError(TASK_REVIEW_MSG.needResult);
   if (!force) {
     const openChildren = await openChildrenOf(task);
     if (openChildren > 0) return { result: "confirm", openChildren };

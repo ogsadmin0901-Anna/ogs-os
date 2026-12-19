@@ -5,7 +5,9 @@ import { isClosedStatus } from "@/lib/work-item-status";
 // client (src/components/complete-task/*):
 //   - Ai thấy / bấm được: người làm, người phụ trách, Admin hệ thống. Việc giao cho Agent → không có nút (đi dây chuyền agent).
 //   - Việc đã gán Người duyệt → nút "Gửi duyệt" (→ Chờ duyệt); không → "Hoàn thành" (→ Xong). Việc con (subtask) luôn "Hoàn thành".
-//   - Việc đã Xong / Hủy → không hiện nút; việc có Người duyệt đang Chờ duyệt → không hiện (đang chờ người duyệt).
+//     OGS-153 / OGS-172: có Người duyệt (reviewerId) hoặc space HR & FIN → "submit" = mở hộp Gửi duyệt / Trình (bắt buộc kết quả —
+//     src/components/task-review/submit-review-dialog.tsx), không đổi trạng thái 1 chạm. Người duyệt mốc (approverId) giữ 1 chạm.
+//   - Việc đã Xong / Hủy → không hiện nút; việc đang Chờ duyệt → không hiện (chốt bằng khối duyệt 2 cấp).
 //   - Còn việc con chưa xong → hỏi xác nhận trước. Hoàn tác = trả đúng trạng thái trước khi bấm (chỉ khi việc còn ở trạng thái nút đặt).
 
 export type CompleteTaskKind = "item" | "subtask";
@@ -15,8 +17,11 @@ export interface CompleteTaskRef {
   id: string;
 }
 
-/** "complete" = nút Hoàn thành (→ Xong) · "review" = nút Gửi duyệt (→ Chờ duyệt). */
-export type CompleteMode = "complete" | "review";
+/**
+ * "complete" = nút Hoàn thành (→ Xong) · "review" = nút Gửi duyệt 1 chạm (→ Chờ duyệt — HR & FIN, Người duyệt mốc) ·
+ * "submit" = nút Gửi duyệt mở hộp nhập kết quả (OGS-153).
+ */
+export type CompleteMode = "complete" | "review" | "submit";
 
 /** Số ref tối đa trong 1 lần hỏi quyền (1 danh sách thẻ). */
 export const COMPLETE_ELIGIBILITY_MAX = 300;
@@ -49,20 +54,35 @@ export function completeDeniedReason(input: CompleteEligibilityInput): string | 
   return COMPLETE_TASK_MSG.denied;
 }
 
-/** Kiểu nút theo Người duyệt (việc con không có Người duyệt). */
-export function completeModeOf(kind: CompleteTaskKind, reviewerIds: readonly (string | null | undefined)[]): CompleteMode {
-  return kind === "item" && reviewerIds.some((id) => !!id) ? "review" : "complete";
+/**
+ * Kiểu nút theo Người duyệt (việc con không có Người duyệt). OGS-172: việc có Người duyệt hoặc ở space HR & FIN (trình thẳng CEO, không
+ * phải chọn Người duyệt) → "submit" (hộp Trình có kết quả). Người duyệt mốc (approverId) → "review" 1 chạm. Còn lại → "complete".
+ */
+export function completeModeOf(
+  kind: CompleteTaskKind,
+  people: { reviewerId?: string | null; approverId?: string | null },
+  opts: { hrFin?: boolean } = {},
+): CompleteMode {
+  if (kind !== "item") return "complete";
+  if (opts.hrFin || people.reviewerId) return "submit";
+  return people.approverId ? "review" : "complete";
 }
+
+/** Nút gửi sang Chờ duyệt (1 chạm hoặc mở hộp). */
+export const isReviewMode = (mode: CompleteMode): boolean => mode !== "complete";
 
 /** Trạng thái đích của nút. */
 export function completeTargetStatus(mode: CompleteMode): "DONE" | "IN_REVIEW" {
-  return mode === "review" ? "IN_REVIEW" : "DONE";
+  return isReviewMode(mode) ? "IN_REVIEW" : "DONE";
 }
 
-/** Nút có hiện ở trạng thái hiện tại không. */
+/**
+ * Nút có hiện ở trạng thái hiện tại không. Việc đang Chờ duyệt → không hiện ở mọi kiểu nút (OGS-172: chốt Hoàn thành bằng nút Duyệt của
+ * khối duyệt 2 cấp — máy chủ cũng khoá Chờ duyệt → Hoàn thành).
+ */
 export function completeButtonVisible(status: WorkItemStatus | string, mode: CompleteMode): boolean {
-  if (isClosedStatus(status)) return false;
-  return !(mode === "review" && status === "IN_REVIEW");
+  void mode;
+  return !isClosedStatus(status) && status !== "IN_REVIEW";
 }
 
 /** Số việc con chưa xong (chưa Xong / Hủy). */

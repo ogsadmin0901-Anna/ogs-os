@@ -83,6 +83,8 @@ const nextConfig: NextConfig = {
     middlewareClientMaxBodySize: 25 * 1024 * 1024,
     // Server action mặc định nhận ≤ 1MB — import Excel khách hàng gửi tối đa 5.000 dòng (file ≤ 5MB).
     serverActions: { bodySizeLimit: "5mb" },
+    // OGS-166: forbidden() → màn Không có quyền (src/app/forbidden.tsx, HTTP 403) khi mở link ngoài quyền (src/lib/rbac/forbidden.ts).
+    authInterrupts: true,
   },
 };
 

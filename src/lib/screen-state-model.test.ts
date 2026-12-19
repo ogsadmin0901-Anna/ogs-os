@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  resolveListState,
   classifyLoadFailure,
   formatSyncTime,
   initialSyncState,
@@ -91,4 +92,13 @@ test("nextPartState: phần số liệu lỗi riêng → giữ giá trị + mố
   const ok = nextPartState(first, 7, 20);
   assert.deepEqual(ok, { value: 7, at: 20, failed: false });
   assert.deepEqual(nextPartState(ok, null, 30), { value: 7, at: 20, failed: true });
+});
+
+test("resolveListState (OGS-167): chưa có bản ghi → empty (kể cả đang lọc); lọc ra rỗng → no-results; có dòng → ready", () => {
+  assert.equal(resolveListState(0, 0, false), "empty");
+  assert.equal(resolveListState(0, 0, true), "empty");
+  assert.equal(resolveListState(5, 0, true), "no-results");
+  assert.equal(resolveListState(5, 0, false), "empty");
+  assert.equal(resolveListState(5, 2, true), "ready");
+  assert.equal(resolveListState(5, 5, false), "ready");
 });

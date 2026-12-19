@@ -1,15 +1,17 @@
 "use server";
 
+import { customerViewWhere, withMinimalCustomerContext } from "@/lib/tasks/work-view-model";
 import { closePipelineOnDone, closePipelinesOnDone } from "@/lib/agent/close-on-done";
 import { STAGE_SELECT, stageOfRow } from "@/lib/work-stage-select";
 import { revalidatePath } from "next/cache";
-import type { Prisma, WorkItemIntake } from "@prisma/client";
+import type { Prisma, WorkItemIntake, WorkItemStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { completeParentIfChecklistDone } from "@/lib/work-item-auto-done";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { assertResolveGate, BUG_TYPE_NAME_FILTER } from "@/lib/bug-rules";
 import { ActionError } from "@/lib/action-error";
+import { TASK_REVIEW_MSG } from "@/lib/task-review-model";
 import { normalizeWorkItemTitle } from "@/lib/work-item-title";
 import {
   assertId,
@@ -70,6 +72,7 @@ import { approvingEditFields, planStateActivity, planStateOnParentChange, toPlan
 import { releaseFromProject } from "@/lib/projects/plan-leave";
 import { dropItemTargetsOutside, projectIdOfEpic } from "@/lib/projects/work-item-targets";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
+import { notifyTaskChange } from "@/lib/notifications/task-notify";
 import {
   approveOnHumanEdit,
   finishEditApproval,
@@ -86,14 +89,16 @@ import { nextBlockedReason, patchTouchesStatusGate } from "@/lib/work-item-statu
 import { inTransaction, patchTouchesReminder, syncWorkReminders, syncWorkRemindersMany } from "@/lib/work-reminder";
 import { staffVisibleWorkWhereFor } from "@/lib/work-kind/work-kind-server";
 import {
-  assertHrFinDecision,
   assertHrFinPeopleChange,
   assertNoAgentOnHrFin,
   hrFinFieldsData,
+  isHrFinSpace,
   spaceTypeOf,
   type HrFinFieldsData,
 } from "@/lib/hr-fin/hr-fin-server";
-import { hrFinDecisionStatus, type HrFinDecision } from "@/lib/hr-fin/hr-fin-model";
+import { HR_FIN_MSG, type HrFinDecision } from "@/lib/hr-fin/hr-fin-model";
+import { isDirectApprovalMove, taskReviewLockErrorOf } from "@/lib/task-review-gate";
+import { finishTaskDecision, prepareTaskDecision, recordDirectCeoApproval, undoTaskDecision, type TaskDecisionInput } from "@/lib/task-approval-server";
 
 // Quyền: docs/AUTHZ.md. Mọi action kiểm quyền bằng @/lib/authz ngay sau requireAuth(), input client đi qua whitelist
 // zod (@/lib/validations/work-item) — không spread input vào Prisma, mọi FK phải thuộc đúng space của item.
@@ -259,6 +264,19 @@ export async function getWorkItems(filters?: {
   return rows.map(({ labels, merges, ...row }) => ({ ...row, workStage: stageOfRow({ status: row.status, labels, merges }) }));
 }
 
+/**
+ * Người xem mở được hồ sơ MỌI khách của việc không (khách của Deal + khách gắn). false → panel chỉ hiện tên khách + Nhãn dạng chữ
+ * thường, không link, ẩn khối Deal (OGS-174 mục 7). Việc không có khách → true.
+ */
+async function customerOpenableOf(session: AuthSession, workItemId: string, customerId: string | null): Promise<boolean> {
+  if (session.user.workScope.kind === "all") return true;
+  const links = await db.crmCustomerWorkItem.findMany({ where: { workItemId }, select: { customerId: true } });
+  const ids = [...new Set([...(customerId ? [customerId] : []), ...links.map((l) => l.customerId)])];
+  if (ids.length === 0) return true;
+  const openable = await db.crmCustomer.count({ where: { AND: [{ id: { in: ids } }, customerViewWhere(session.user.workScope)] } });
+  return openable === ids.length;
+}
+
 /** Work item đầy đủ cho panel / trang chi tiết. Không có hoặc không xem được → null (cùng 1 kết quả). */
 export async function getWorkItem(id: string) {
   const session = await requireAuth();
@@ -337,7 +355,7 @@ export async function getWorkItem(id: string) {
   });
   if (!item) return null;
   // OGS-132: ngữ cảnh "form gọn" (Task của staff / space Clients) cho mọi màn mở panel — lib/work-item-compact-form-model.ts.
-  const [space, agentIds, freelancers, collaborators] = await Promise.all([
+  const [space, agentIds, freelancers, collaborators, customerOpenable] = await Promise.all([
     item.spaceId ? db.space.findUnique({ where: { id: item.spaceId }, select: { type: true, key: true } }) : null,
     getAgentUserIds(),
     // OGS-145: freelancer làm Người phối hợp (kể cả đã ẩn — việc cũ vẫn hiện tên).
@@ -346,6 +364,8 @@ export async function getWorkItem(id: string) {
     item.collaboratorIds.length
       ? db.user.findMany({ where: { id: { in: item.collaboratorIds } }, select: { id: true, name: true, avatarUrl: true } })
       : Promise.resolve([]),
+    // OGS-174: việc của khách ngoài phạm vi (Staff được giao việc của khách team khác) → panel chỉ hiện ngữ cảnh tối thiểu.
+    customerOpenableOf(session, item.id, item.customerId),
   ]);
   const compactContext: WorkItemCompactContext = {
     spaceType: space?.type ?? null,
@@ -354,11 +374,13 @@ export async function getWorkItem(id: string) {
     agentUserIds: [...agentIds],
     viewerIsSystemAdmin: isSystemAdmin(session),
   };
-  const extra = { compactContext, freelancers, collaborators };
-  if (!item.parent) return { ...item, ...extra };
+  const extra = { compactContext, freelancers, collaborators, customerOpenable };
+  // OGS-174 mục 7: khách ngoài phạm vi → bỏ trường Deal / tài chính ngay ở máy chủ (không chỉ ẩn ở giao diện).
+  const shown = customerOpenable ? item : withMinimalCustomerContext(item);
+  if (!shown.parent) return { ...shown, ...extra };
   // Item cha bị security level ẩn với người xem → không lộ tiêu đề.
-  const parentVisible = await db.workItem.count({ where: { AND: [{ id: item.parent.id }, readable] } });
-  return parentVisible > 0 ? { ...item, ...extra } : { ...item, parent: null, ...extra };
+  const parentVisible = await db.workItem.count({ where: { AND: [{ id: shown.parent.id }, readable] } });
+  return parentVisible > 0 ? { ...shown, ...extra } : { ...shown, parent: null, ...extra };
 }
 
 /** Ngữ cảnh form gọn của 1 việc (OGS-132): loại space, người làm hiện tại có phải agent, người xem có phải Admin hệ thống. */
@@ -581,24 +603,52 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
 }
 
 /**
- * Tab Phê duyệt của space HR & FIN (OGS-148): Duyệt (Chờ duyệt → Hoàn thành) / Trả lại (Chờ duyệt → Đang làm). Không đòi quyền sửa việc
- * của space (vai trò "Thành viên" chỉ sửa việc của mình) — người duyệt chỉ cần xem được việc + đúng là người được duyệt
- * (assertHrFinDecision, cùng luật với nút trên màn). Lưu qua cùng lõi với updateWorkItem: luật trạng thái, lịch sử, thông báo, automation.
+ * Duyệt / Trả sửa của duyệt 2 cấp (OGS-153 → OGS-172, lib/task-approval-model.ts). Không đòi quyền sửa việc của space — người duyệt chỉ cần
+ * xem được việc + được quyết ở cấp đang chờ (Người duyệt cấp 1 / CEO / Quản trị). prepareTaskDecision ghi dòng task_approvals trong khoá
+ * của việc (người bấm sau cùng lúc → "Việc đã thay đổi, tải lại"). Manager duyệt cấp 1 → việc vẫn Chờ duyệt (chờ CEO); CEO duyệt → Hoàn
+ * thành; Trả sửa → Đang làm. Đổi trạng thái qua cùng lõi với updateWorkItem (luật trạng thái, lịch sử, Bug liên kết, thông báo,
+ * automation), chỉ ghi khi việc còn Chờ duyệt — lỗi thì bỏ dòng duyệt vừa ghi.
  */
-export async function decideHrFinApproval(id: string, decision: HrFinDecision) {
+export async function decideTaskReview(input: TaskDecisionInput): Promise<{ id: string; status: string; level: number }> {
+  const session = await requireAuth();
+  const prepared = await prepareTaskDecision(session, input);
+  let status: string = prepared.row.status;
+  if (prepared.toStatus !== "IN_REVIEW") {
+    try {
+      const item = await applyWorkItemUpdate(session, prepared.target, { status: prepared.toStatus }, { expectStatus: "IN_REVIEW", approvalRecorded: true });
+      status = item.status;
+    } catch (err) {
+      await undoTaskDecision(prepared);
+      throw err;
+    }
+  }
+  await finishTaskDecision(session, prepared);
+  return { id: prepared.row.id, status, level: prepared.level };
+}
+
+/**
+ * Tab Phê duyệt của space HR & FIN (OGS-148 → OGS-172: việc HR & FIN trình thẳng CEO): Duyệt (→ Hoàn thành) / Trả lại (→ Đang làm, bắt
+ * buộc lý do). Cùng luật duyệt 2 cấp với chi tiết việc (decideTaskReview) — chỉ CEO / Quản trị, người làm không tự duyệt.
+ */
+export async function decideHrFinApproval(id: string, decision: HrFinDecision, reason?: string | null) {
   const session = await requireAuth();
   const target = await assertWorkItemAccess(session, id, "read");
   const choice = parseInput(hrFinDecisionSchema, decision);
-  const row = await db.workItem.findUnique({ where: { id: target.id }, select: { status: true, assigneeId: true, reviewerId: true } });
-  if (!row) throw new ActionError(WORK_ITEM_NOT_FOUND);
-  await assertHrFinDecision({ spaceId: target.spaceId, ...row }, session);
-  const item = await applyWorkItemUpdate(session, target, { status: hrFinDecisionStatus(choice) });
-  if (item.spaceId) revalidatePath(`/spaces/${item.spaceId}/approvals`);
-  return { id: item.id, status: item.status };
+  if (!(await isHrFinSpace(target.spaceId))) throw new ActionError(HR_FIN_MSG.notHrFinSpace);
+  return decideTaskReview({ workItemId: target.id, decision: choice === "approve" ? "approve" : "changes", reason });
 }
 
-/** Lõi sửa việc (người gọi đã kiểm quyền trên `target`). KHÔNG export — chỉ gọi từ action trong file này. */
-async function applyWorkItemUpdate(session: AuthSession, target: AccessibleWorkItem, data: Record<string, unknown>) {
+/**
+ * Lõi sửa việc (người gọi đã kiểm quyền trên `target`). KHÔNG export — file "use server" export là thành endpoint.
+ * `expectStatus`: chỉ ghi khi việc còn đúng trạng thái này (đua với người khác → TASK_REVIEW_MSG.stale, không ghi đè).
+ * `approvalRecorded`: nút Duyệt đã ghi dòng task_approvals — không ghi thêm dòng "CEO chuyển thẳng" (OGS-172).
+ */
+async function applyWorkItemUpdate(
+  session: AuthSession,
+  target: AccessibleWorkItem,
+  data: Record<string, unknown>,
+  opts: { expectStatus?: WorkItemStatus; approvalRecorded?: boolean } = {},
+) {
   const patch = parseInput(updateWorkItemSchema, withoutIntakeFields(data));
   const updateData = await workItemUpdateData(session, target, patch);
   // Việc đang trong dây chuyền AI: người báo cáo / item cha quyết định ai duyệt code → chỉ người duyệt code hiện tại đổi được.
@@ -622,6 +672,12 @@ async function applyWorkItemUpdate(session: AuthSession, target: AccessibleWorkI
     nextAssigneeId: updateData.assigneeId as string | null | undefined,
     nextReviewerId: updateData.reviewerId as string | null | undefined,
   });
+  if (opts.expectStatus && current.status !== opts.expectStatus) throw new ActionError(TASK_REVIEW_MSG.stale);
+  // OGS-153 / OGS-172: việc của người đang Chờ duyệt → Hoàn thành chỉ CEO / Quản trị hoặc nút Duyệt (xét người làm ĐANG CÓ).
+  if (patch.status !== undefined && patch.status !== current.status) {
+    const lockError = await taskReviewLockErrorOf({ fromStatus: current.status, assigneeId: current.assigneeId, toStatus: patch.status, actor: session });
+    if (lockError) throw new ActionError(lockError);
+  }
   // OGS-35: lý do bị chặn theo trạng thái sau khi lưu + điều kiện trạng thái đích (PIC / lý do / minh chứng).
   const nextStatus = patch.status ?? current.status;
   const blockedReason = nextBlockedReason({ nextStatus, patchReason: patch.blockedReason, currentReason: current.blockedReason });
@@ -684,7 +740,16 @@ async function applyWorkItemUpdate(session: AuthSession, target: AccessibleWorkI
     input: patch.wonProject,
   });
   const write = async (client: Prisma.TransactionClient | typeof db) => {
-    const row = await client.workItem.update({ where: guardDelivery ? { id: target.id, ...IN_DELIVERY } : { id: target.id }, data: updateData });
+    const where: Prisma.WorkItemWhereUniqueInput = {
+      id: target.id,
+      ...(guardDelivery ? IN_DELIVERY : {}),
+      ...(opts.expectStatus ? { status: opts.expectStatus } : {}),
+    };
+    const row = await client.workItem.update({ where, data: updateData }).catch((err: unknown) => {
+      // Việc vừa bị người khác đổi trạng thái (không còn khớp expectStatus) → không ghi đè.
+      if (opts.expectStatus && (err as { code?: unknown } | null)?.code === "P2025") throw new ActionError(TASK_REVIEW_MSG.stale);
+      throw err;
+    });
     if (syncReminders) await syncWorkReminders(client, target.id);
     if (wonPlan) await runWonDealProject(client as Prisma.TransactionClient, wonPlan);
     return row;
@@ -719,6 +784,10 @@ async function applyWorkItemUpdate(session: AuthSession, target: AccessibleWorkI
   const item = approval?.approvedIds.includes(target.id) ? { ...written, planState: "da-duyet" } : written;
   if (approval) await finishEditApproval(approval);
   if (unlinkGoalId) await logGoalUnlinked(target.id, session.user.id, unlinkGoalId);
+  // OGS-172: CEO / Quản trị đưa việc Chờ duyệt → Hoàn thành bằng đường khác nút Duyệt (Board, PATCH API, MCP…) → ghi dòng duyệt cấp 2.
+  if (!opts.approvalRecorded && isDirectApprovalMove(current.status, item.status)) {
+    await recordDirectCeoApproval([{ id: target.id, assigneeId: current.assigneeId }], session.user.id);
+  }
   // EXC-1791: đổi / bỏ Epic cha → bỏ chỉ tiêu không thuộc dự án của Epic mới (chỉ tiêu phải thuộc dự án hiện tại của việc).
   if (updateData.parentId !== undefined && updateData.parentId !== current.parentId) {
     await dropItemTargetsOutside(db, target.id, await projectIdOfParent((updateData.parentId as string | null) ?? null));
@@ -802,6 +871,18 @@ async function applyWorkItemUpdate(session: AuthSession, target: AccessibleWorkI
     await db.bug.updateMany({ where: { workItemId: target.id }, data: bugFields });
   }
 
+  // OGS-180: thông báo mặc định ở mọi space — đổi người làm → người làm mới; vào Chờ duyệt / đổi người duyệt khi đang Chờ duyệt → người
+  // duyệt. Người đã nhận không nhận thêm thông báo của luật space cho cùng lần lưu (skipUserIds).
+  const notified =
+    item.intake === "ACCEPTED"
+      ? await notifyTaskChange({
+          actor: { id: session.user.id, name: session.user.name },
+          item: { id: target.id, spaceId: item.spaceId, title: item.title },
+          assign: { prevAssigneeId: current.assigneeId, nextAssigneeId: item.assigneeId },
+          review: { prevStatus: current.status, nextStatus: item.status, prevReviewerId: current.reviewerId, nextReviewerId: item.reviewerId },
+        })
+      : [];
+
   // Run automation rules + SLA + notifications — chỉ việc đã quyết định làm (sửa đề xuất ở Discovery: không chạy gì;
   // automation / SLA / thông báo chạy lúc Làm ngay).
   if (item.spaceId && item.intake === "ACCEPTED") {
@@ -827,6 +908,7 @@ async function applyWorkItemUpdate(session: AuthSession, target: AccessibleWorkI
           reporterId: item.reporterId,
           title: `${item.title} updated`,
           summary: patch.status ? `Status → ${item.status}` : "Fields updated",
+          skipUserIds: notified,
         },
       ).catch(() => {}),
     ]);
@@ -1061,6 +1143,14 @@ export async function createSubItem(data: { title: string; workItemId: string; a
     await logSubtaskChanges(tx, created.id, session.user.id, { assigneeId: null, status: created.status }, { assigneeId });
     return created;
   });
+  // OGS-180: giao việc con (checklist) cho người khác → thông báo giao việc, mở việc cha.
+  await notifyTaskChange({
+    actor: { id: session.user.id, name: session.user.name },
+    item: { id: subtask.id, spaceId: parent.spaceId, title: subtask.title },
+    assign: { prevAssigneeId: null, nextAssigneeId: subtask.assigneeId },
+    link: parent.spaceId ? `/spaces/${parent.spaceId}/work-items/${parent.id}` : null,
+    workItemId: parent.id,
+  });
   if (parent.spaceId) revalidatePath(`/spaces/${parent.spaceId}`);
   revalidatePath(`/work-items/${parent.id}`);
   return subtask;
@@ -1106,6 +1196,16 @@ export async function updateSubItem(id: string, data: Record<string, unknown>) {
     await logSubtaskChanges(tx, subtask.id, session.user.id, subtask, { assigneeId, status: patch.status, managerId });
     return row;
   });
+  // OGS-180: đổi người làm việc con → thông báo giao việc cho người mới, mở việc cha.
+  if (assigneeId !== undefined) {
+    await notifyTaskChange({
+      actor: { id: session.user.id, name: session.user.name },
+      item: { id: subtask.id, spaceId: workItem.spaceId, title: updated.title },
+      assign: { prevAssigneeId: subtask.assigneeId, nextAssigneeId: updated.assigneeId },
+      link: workItem.spaceId ? `/spaces/${workItem.spaceId}/work-items/${workItem.id}` : null,
+      workItemId: workItem.id,
+    });
+  }
   // Mọi subtask đã Xong → việc cha tự Xong (owner 2026-11-03).
   if (patch.status === "DONE" && subtask.status !== "DONE") await closePipelineOnDone({ kind: "subtask", id: subtask.id, parentId: workItem.id, spaceId: workItem.spaceId }, session.user.id);
   if (patch.status !== undefined) await completeParentIfChecklistDone(workItem.id);
@@ -1177,10 +1277,13 @@ async function assertBulkStatusGate(session: AuthSession, itemIds: string[], nex
   });
   for (const row of rows) {
     if (row.status === nextStatus) continue;
-    const error = await statusGateErrorOf({
-      workItemId: row.id, status: nextStatus, assigneeId: row.assigneeId, blockedReason: row.blockedReason, typeId: row.typeId, resultLinks: row.resultLinks, statusChanged: true,
-      approval: { spaceId: row.spaceId, fromStatus: row.status, assigneeId: row.assigneeId, reviewerId: row.reviewerId, actor: session },
-    });
+    // OGS-153 / OGS-172: khoá Chờ duyệt → Hoàn thành (như updateWorkItem) + luật HR & FIN (OGS-148).
+    const error =
+      (await taskReviewLockErrorOf({ fromStatus: row.status, assigneeId: row.assigneeId, toStatus: nextStatus, actor: session })) ??
+      (await statusGateErrorOf({
+        workItemId: row.id, status: nextStatus, assigneeId: row.assigneeId, blockedReason: row.blockedReason, typeId: row.typeId, resultLinks: row.resultLinks, statusChanged: true,
+        approval: { spaceId: row.spaceId, fromStatus: row.status, assigneeId: row.assigneeId, reviewerId: row.reviewerId, actor: session },
+      }));
     if (error) {
       const code = row.taskCode ?? (row.space && row.taskNumber != null ? `${row.space.key}-${row.taskNumber}` : row.id);
       throw new ActionError(`${code}: ${error}`);
@@ -1198,6 +1301,8 @@ export async function bulkUpdateStatusAction(ids: string[], status: string) {
   // item chưa ACCEPTED luôn ở TO DO nên bỏ qua chúng không làm sai kết quả).
   await assertInDelivery(itemIds, { status: nextStatus });
   await assertBulkStatusGate(session, itemIds, nextStatus);
+  // OGS-172: trạng thái trước khi đổi — ghi lịch sử "→ Chờ duyệt" (mốc vòng duyệt) + dòng duyệt cấp CEO khi CEO chuyển thẳng Hoàn thành.
+  const before = await db.workItem.findMany({ where: { id: { in: itemIds } }, select: { id: true, status: true, assigneeId: true } });
   // CHỦ ĐÍCH: bulk chỉ đổi status. KHÁC updateWorkItem (single) ở chỗ
   // KHÔNG sync linked Bug status, KHÔNG chạy SLA, KHÔNG emit notification — để tránh
   // N lần side-effect nặng/khó đảm bảo nhất quán trong 1 batch. Nếu cần các side-effect này
@@ -1205,6 +1310,11 @@ export async function bulkUpdateStatusAction(ids: string[], status: string) {
   // Goal nhập tay (Goal v2) → work item KHÔNG còn tác động tới goal.
   // Người duyệt đổi trạng thái việc PO đề xuất chờ duyệt = Duyệt (plan-edit-approve.ts).
   // Rời Bị chặn → xoá lý do (như updateWorkItem).
+  // OGS-180: việc vào Chờ duyệt hàng loạt → báo người duyệt từng việc (trạng thái cũ đọc trước khi đổi).
+  const reviewBefore =
+    nextStatus === "IN_REVIEW"
+      ? await db.workItem.findMany({ where: { id: { in: itemIds }, ...IN_DELIVERY }, select: { id: true, spaceId: true, title: true, status: true, reviewerId: true } })
+      : [];
   const data = nextStatus === "BLOCKED" ? { status: nextStatus } : { status: nextStatus, blockedReason: null };
   // Nhắc hạn (OGS-66): Xong / Hủy → hủy nhắc; mở lại → nhắc lại — cùng giao dịch với câu đổi trạng thái.
   await writeWithEditApproval(session, itemIds, { status: nextStatus }, (client) =>
@@ -1218,7 +1328,35 @@ export async function bulkUpdateStatusAction(ids: string[], status: string) {
     const done = await db.workItem.findMany({ where: { id: { in: itemIds }, status: nextStatus }, select: { id: true, spaceId: true } });
     await closePipelinesOnDone(done, session.user.id);
   }
+  await afterBulkStatusApproval(session, before, nextStatus);
+  for (const row of reviewBefore) {
+    await notifyTaskChange({
+      actor: { id: session.user.id, name: session.user.name },
+      item: row,
+      review: { prevStatus: row.status, nextStatus, prevReviewerId: row.reviewerId, nextReviewerId: row.reviewerId },
+    });
+  }
   revalidatePath("/spaces");
+}
+
+/**
+ * OGS-172 sau đổi hàng loạt: việc vừa vào Chờ duyệt → ghi lịch sử trạng thái (vòng duyệt mới tính từ mốc này); việc Chờ duyệt → Hoàn thành
+ * (chỉ CEO / Quản trị qua được khoá) → ghi dòng duyệt cấp 2. Chỉ tính việc đã thật sự đổi.
+ */
+async function afterBulkStatusApproval(session: AuthSession, before: { id: string; status: string; assigneeId: string | null }[], nextStatus: string) {
+  const moved = before.filter((row) => row.status !== nextStatus);
+  if (moved.length === 0 || (nextStatus !== "IN_REVIEW" && nextStatus !== "DONE")) return;
+  const now = await db.workItem.findMany({ where: { id: { in: moved.map((r) => r.id) }, status: nextStatus as WorkItemStatus }, select: { id: true } });
+  const changed = new Set(now.map((r) => r.id));
+  const rows = moved.filter((r) => changed.has(r.id));
+  if (nextStatus === "IN_REVIEW" && rows.length > 0) {
+    await db.taskActivity.createMany({
+      data: rows.map((r) => ({ workItemId: r.id, userId: session.user.id, field: "status", oldValue: r.status, newValue: "IN_REVIEW" })),
+    }).catch(() => {});
+  }
+  if (nextStatus === "DONE") {
+    await recordDirectCeoApproval(rows.filter((r) => isDirectApprovalMove(r.status, "DONE")), session.user.id);
+  }
 }
 
 // Subtask aliases (subtask is still correct domain term for work item children)

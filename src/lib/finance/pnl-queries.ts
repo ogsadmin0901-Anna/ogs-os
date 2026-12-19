@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireFinanceManage, requireFinanceView } from "@/lib/finance/finance-access";
 import { ymd, type PeriodLogRow } from "@/lib/finance/finance-model";
+import { countsAsRevenue } from "@/lib/finance/finance-catalog";
 import {
   buildPnlReport,
   checkTotals,
@@ -54,7 +55,7 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
   const [invoices, expenses, plan, options, totals] = await Promise.all([
     db.finInvoice.findMany({
       where: { issueDate: range, ...(scope ? { contract: { is: scope } } : {}) },
-      select: { id: true, code: true, amountExVat: true, contractId: true, contract: { select: { code: true, projectId: true } } },
+      select: { id: true, code: true, amountExVat: true, revenueType: true, contractId: true, contract: { select: { code: true, projectId: true } } },
       orderBy: [{ issueDate: "asc" }, { code: "asc" }],
     }),
     db.finExpense.findMany({
@@ -67,7 +68,8 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
     hasAnyFilter(filters)
       ? Promise.resolve(null)
       : Promise.all([
-          db.finInvoice.aggregate({ where: { issueDate: range }, _sum: { amountExVat: true } }),
+          // Kiểm tổng: chỉ hóa đơn loại Doanh thu (OGS-182 — Đặt cọc / Thu hộ không phải doanh thu).
+          db.finInvoice.aggregate({ where: { issueDate: range, revenueType: "REVENUE" }, _sum: { amountExVat: true } }),
           db.finExpense.aggregate({ where: { date: range }, _sum: { amountExVat: true } }),
         ]),
   ]);
@@ -75,14 +77,15 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
   const report = buildPnlReport({
     period,
     filters,
-    invoices: invoices.map((i) => ({ amountExVat: num(i.amountExVat) })),
+    invoices: invoices.map((i) => ({ amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
     expenses: expenses.map((e) => ({ amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null })),
     plan: plan.map((p) => ({ month: p.month, lineKey: p.lineKey, amount: num(p.amount) })),
   });
   const check = totals ? checkTotals(report.actuals, num(totals[0]._sum.amountExVat), num(totals[1]._sum.amountExVat)) : null;
 
   const noCc = expenses.filter((e) => !e.costCenter);
-  const noProject = invoices.filter((i) => !i.contract.projectId);
+  // "Chưa phân loại" chỉ liệt kê hóa đơn được tính vào Doanh thu (OGS-182).
+  const noProject = invoices.filter((i) => countsAsRevenue(i.revenueType) && !i.contract.projectId);
   return {
     periodKey: period.key,
     filters,

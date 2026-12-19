@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { changeLogWhere } from "@/lib/crm/customer-change-log-where";
 import { assertSalesId, assertSpacePermission, requireSales, type SalesAccess } from "@/lib/sales/access";
-import { securityLevelWhere, spaceDeniedMessage } from "@/lib/permissions";
+import { spaceDeniedMessage } from "@/lib/permissions";
 import { parseInput } from "@/lib/validations/goal";
 import { vnDateFromYMD, vnDateOnly } from "@/lib/vn-time";
 import { ActionError } from "@/lib/action-error";
@@ -214,7 +214,10 @@ async function requireCustomer(
   const customer = await db.crmCustomer.findUnique({ where: { id }, select: { spaceId: true, ownerId: true } });
   if (!customer) throw new ActionError(notFound);
   try {
-    return { access: await requireSales(customer.spaceId), customerId: id, ownerId: customer.ownerId };
+    const access = await requireSales(customer.spaceId);
+    // OGS-174: khách ngoài phạm vi xem theo vai trò → cùng câu "không tồn tại".
+    if (!(await db.crmCustomer.count({ where: { AND: [{ id }, access.customerWhere] } }))) throw new ActionError(notFound);
+    return { access, customerId: id, ownerId: customer.ownerId };
   } catch (err) {
     // requireSales (không truyền quyền) chỉ ném ActionError khi chưa đăng nhập / không phải thành viên / space không
     // phải CRM — cả 3 đều không được biết khách có tồn tại hay không.
@@ -230,7 +233,7 @@ async function assertRefs(access: SalesAccess, data: { dealId?: string | null; f
       where: {
         AND: [
           { id: data.dealId, spaceId: access.spaceId, workItemType: { name: "Deal" } },
-          securityLevelWhere(access.userId),
+          access.itemWhere,
         ],
       },
       select: { id: true },

@@ -32,6 +32,7 @@ import { AgentWorkflowRow } from "@/components/spaces/agent-workflow-field";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
+import { TaskTargetLine } from "@/components/spaces/task-target-line";
 import type { WorkItemStatus } from "@prisma/client";
 
 interface SubtaskData {
@@ -180,6 +181,8 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
           </div>
         </div>
         <h1 className="text-[18px] font-bold text-slate-900 leading-snug">{subtask.title}</h1>
+        {/* OGS-171: việc con mang đích của việc cha (chỉ đọc). */}
+        <TaskTargetLine workItemId={subtask.parentStoryId} inherited />
         {/* OGS-136: "Đánh dấu hoàn thành" 1 chạm — việc con không hỏi xác nhận; chỉ người làm / người phụ trách / Admin. */}
         <div className="pt-2 empty:hidden">
           <CompleteTaskButton

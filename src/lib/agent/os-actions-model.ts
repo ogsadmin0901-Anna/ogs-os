@@ -59,6 +59,8 @@ export const OS_BLOCKED_MODULES: readonly RegExp[] = [
   /^company-hub/,
   // Danh bạ Freelancer (OGS-145): SĐT / email người ngoài — chưa mở cho API agent / MCP (spec mục 2).
   /^freelancers$/,
+  // Báo giá (OGS-176): luồng ra tiền — duyệt, gửi khách, lưu xác nhận của khách chỉ do người làm.
+  /^crm-customer-quotes$/,
 ];
 
 /**

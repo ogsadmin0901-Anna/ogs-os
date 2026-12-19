@@ -1,7 +1,6 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { securityLevelWhere } from "@/lib/permissions";
 import { requireSales } from "@/lib/sales/access";
 import { dealOutcome } from "@/lib/crm/deal-outcome";
 import { OPEN_STATUS } from "@/lib/work-item-status";
@@ -64,7 +63,7 @@ export async function getCustomerListMetrics(spaceId: string): Promise<CustomerL
           status: OPEN_STATUS,
           OR: [{ stageId: null }, { stageId: { notIn: closedStageIds.length ? closedStageIds : ["-"] } }],
         },
-        securityLevelWhere(access.userId),
+        access.itemWhere,
       ],
     },
     _count: { _all: true },

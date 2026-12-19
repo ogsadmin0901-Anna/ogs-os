@@ -20,9 +20,11 @@ import { vnDateFromYMD } from "@/lib/vn-time";
 import { vnToday } from "@/lib/calendar-time";
 import { botCreatedPlanState } from "@/lib/projects/plan-item";
 import { assertSpaceMemberIds, assertStatusGate } from "@/lib/work-item-status-gate";
-import { assertNoAgentOnHrFin, hrFinFieldsData, spaceTypeOf } from "@/lib/hr-fin/hr-fin-server";
+import { assertNoAgentOnHrFin, hrFinFieldsData } from "@/lib/hr-fin/hr-fin-server";
 import { assertFreelancerIds } from "@/lib/freelancers/freelancer-server";
 import { assertNoNewAgents } from "@/lib/system-users-server";
+import { areaFieldsOf } from "@/lib/tasks/task-area-model";
+import { notifyTaskChange } from "@/lib/notifications/task-notify";
 
 // Tạo work item tách 3 bước (OGS-65) để nơi gọi ghi thêm dữ liệu CÙNG MỘT GIAO DỊCH với task (vd tạo task follow up + dòng nối khách
 // ↔ task + tương tác khách — lỗi bước nào thì không lưu gì):
@@ -238,7 +240,11 @@ export async function planWorkItemCreate(session: AuthSession, raw: CreateWorkIt
   const extra = await taskExtraFieldsForCreate(spaceId, input);
   // OGS-148: việc HR & FIN không giao cho bot AI; Kỳ / Nhóm / Link tài liệu chỉ ở space HR & FIN.
   await assertNoAgentOnHrFin(spaceId, [assigneeId, extra.reviewerId]);
-  const hrFin = hrFinFieldsData(await spaceTypeOf(spaceId), input);
+  const spaceInfo = await db.space.findUnique({ where: { id: spaceId }, select: { type: true, key: true } });
+  const hrFin = hrFinFieldsData(spaceInfo?.type ?? null, input);
+  // OGS-171: Không gian + workspace suy từ space (mọi đường tạo: áp mẫu quy trình, mobile, API agent / MCP…). Hàm tạo lõi
+  // (src/lib/tasks/create-task-core.ts) ghi đè khi người tạo chọn Không gian.
+  const areaFields = areaFieldsOf({ spaceType: spaceInfo?.type, spaceKey: spaceInfo?.key, opsGroup: hrFin.opsGroup ?? null, typeName });
   // Điều kiện trạng thái đích (OGS-35): Đang làm / Chờ duyệt / Xong cần PIC, Bị chặn cần lý do, Xong cần minh chứng nếu loại bắt buộc.
   await assertStatusGate({
     workItemId: null,
@@ -304,6 +310,7 @@ export async function planWorkItemCreate(session: AuthSession, raw: CreateWorkIt
       ...extra,
       blockedReason: input.status === "BLOCKED" ? extra.blockedReason : null,
       ...hrFin,
+      ...areaFields,
       planState,
     },
   };
@@ -372,6 +379,18 @@ export async function finishWorkItemCreate(plan: WorkItemCreatePlan, item: WorkI
   if (item.leadDate && item.stageId) await syncLeadMilestones(item.id, item.stageId);
   if (isBugWorkItemTypeName(plan.typeName)) revalidatePath(`/spaces/${spaceId}/bugs`);
 
+  // OGS-180: thông báo mặc định ở mọi space — người được giao + người duyệt (tạo thẳng ở Chờ duyệt). Đề xuất Discovery chưa quyết định
+  // làm thì chưa báo. Người đã nhận thông báo này không nhận thêm thông báo "item_created" của luật space.
+  const notified =
+    item.intake === "ACCEPTED"
+      ? await notifyTaskChange({
+          actor: { id: session.user.id, name: session.user.name },
+          item,
+          assign: { prevAssigneeId: null, nextAssigneeId: item.assigneeId },
+          review: { prevStatus: null, nextStatus: item.status, prevReviewerId: null, nextReviewerId: item.reviewerId },
+        })
+      : [];
+
   // Fire events for new work item
   const enterprise = await import("@/lib/enterprise-engine");
   await Promise.all([
@@ -385,6 +404,7 @@ export async function finishWorkItemCreate(plan: WorkItemCreatePlan, item: WorkI
       reporterId: item.reporterId,
       title: `New work item: ${item.title}`,
       summary: item.title,
+      skipUserIds: notified,
     }).catch(() => {}),
   ]);
 

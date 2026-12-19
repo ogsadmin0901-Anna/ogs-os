@@ -1,6 +1,8 @@
 import { notFound, unstable_rethrow } from "next/navigation";
 import { ScreenErrorRefresh, ScreenForbidden } from "@/components/screen-state";
 import { ContractDetailView } from "@/components/finance/finance-detail";
+import { ContractSignBlock } from "@/components/finance/annex-ui";
+import { contractIssueViewFor } from "@/lib/annexes/annex-server";
 import { actionErrorMessage } from "@/lib/action-error";
 import { isId } from "@/lib/ids";
 import { financeViewerOf } from "@/lib/finance/finance-access";
@@ -20,8 +22,14 @@ export default async function FinanceContractPage({ params }: { params: Promise<
   if (!viewer.canView) return <ScreenForbidden title={t("banKhongCoQuyenXem")} />;
   if (!isId(id)) notFound();
   try {
-    const [detail, options] = await Promise.all([loadContractDetail(id), viewer.canManage ? loadFinanceOptions() : null]);
-    return <ContractDetailView {...detail} options={options} />;
+    const [detail, options, issue] = await Promise.all([loadContractDetail(id), viewer.canManage ? loadFinanceOptions() : null, contractIssueViewFor(session, id)]);
+    // OGS-177: khối File hai bên ký · Cấp PRJ (ẩn với hợp đồng loại Phụ lục cũ).
+    return (
+      <>
+        <ContractDetailView {...detail} options={options} />
+        <ContractSignBlock view={issue} />
+      </>
+    );
   } catch (err) {
     unstable_rethrow(err);
     if (actionErrorMessage(err) === FIN_MSG.notFound) notFound();

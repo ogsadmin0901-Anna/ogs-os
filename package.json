@@ -14,8 +14,10 @@
     "bootstrap:admin": "tsx prisma/bootstrap-admin.ts",
     "import:legacy": "tsx scripts/import-legacy.ts",
     "import:rollback": "tsx scripts/import-rollback.ts",
+    "data:v63": "tsx scripts/data-v63.ts",
     "test:e2e": "playwright test",
-    "db:bootstrap": "prisma db execute --file prisma/sql/bootstrap.sql --schema prisma/schema.prisma && prisma db execute --file prisma/sql/agent-workflows.sql --schema prisma/schema.prisma"
+    "db:bootstrap": "prisma db execute --file prisma/sql/bootstrap.sql --schema prisma/schema.prisma && prisma db execute --file prisma/sql/agent-workflows.sql --schema prisma/schema.prisma",
+    "db:sql": "for f in $(ls prisma/sql/20*.sql | sort); do echo \"▶ $f\"; prisma db execute --file \"$f\" --schema prisma/schema.prisma || exit 1; done"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.1",

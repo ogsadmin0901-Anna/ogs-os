@@ -80,6 +80,25 @@ export function legReachesOgs(route: string): boolean {
   return route === "CLIENT_OGS" || route === "PARTNER_OGS";
 }
 
+/**
+ * Loại doanh thu của hóa đơn (OGS-182, cột fin_invoice.revenue_type — enum FinRevenueType). Chỉ "Doanh thu" được cộng vào Doanh thu
+ * ghi nhận: báo cáo DT/CP/LN (pnl-model.ts actualsOf) và KPI doanh thu của Tổng quan CEO (goal-business-model.ts sumRevenue).
+ * Đặt cọc và tiền thu hộ (TK 3388) không phải doanh thu. Chữ hiển thị: messages common.finRevenueType.
+ */
+export const REVENUE_TYPES = ["REVENUE", "DEPOSIT", "COLLECTION_3388"] as const;
+export type RevenueType = (typeof REVENUE_TYPES)[number];
+export const DEFAULT_REVENUE_TYPE: RevenueType = "REVENUE";
+export const REVENUE_TYPE_LABEL: Record<RevenueType, string> = {
+  REVENUE: "Doanh thu",
+  DEPOSIT: "Đặt cọc",
+  COLLECTION_3388: "Thu hộ (TK 3388)",
+};
+
+/** Hóa đơn này có được cộng vào Doanh thu ghi nhận / KPI doanh thu không (chỉ loại "Doanh thu"). */
+export function countsAsRevenue(type: string): boolean {
+  return type === "REVENUE";
+}
+
 /** Chiều giao dịch ngân hàng. */
 export const BANK_DIRECTIONS = ["IN", "OUT"] as const;
 export type BankDirection = (typeof BANK_DIRECTIONS)[number];
@@ -100,6 +119,8 @@ export const DEFAULT_VAT_RATE = 10;
 /** Tab của /finance (?tab=). */
 export const FINANCE_TABS = [
   { key: "contracts", label: "Hợp đồng" },
+  // OGS-177: Phụ lục V6.3 (Khách + Nhãn + Báo giá → CEO duyệt → file hai bên ký → Cấp PRJ).
+  { key: "annexes", label: "Phụ lục" },
   { key: "invoices", label: "Hóa đơn" },
   { key: "expenses", label: "Khoản chi" },
   { key: "bank", label: "Giao dịch NH" },

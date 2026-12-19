@@ -1,0 +1,303 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { MyWorkEntry, MyWorkItemEntry } from "@/lib/my-work-types";
+import {
+  DEFAULT_PLAN_FILTERS,
+  buildPlan,
+  cellPreview,
+  groupByDay,
+  isOverdueEntry,
+  mergePlanState,
+  monthGrid,
+  parsePlanApiQuery,
+  parsePlanPrefs,
+  planApiDto,
+  planCounts,
+  planDayOf,
+  planRange,
+  planStateFromParams,
+  rangeInstants,
+  shiftAnchor,
+  writePlanParams,
+  type PlanFilters,
+} from "./my-work-plan-model";
+
+/** Thời điểm theo giờ VN. */
+const vn = (local: string) => new Date(`${local}+07:00`);
+
+let seq = 0;
+function entry(over: Partial<MyWorkItemEntry> = {}): MyWorkItemEntry {
+  seq += 1;
+  return {
+    kind: "item",
+    id: `w${seq}`,
+    key: `OGS-${seq}`,
+    title: `Việc ${seq}`,
+    status: "TODO",
+    priority: "MEDIUM",
+    type: null,
+    space: { id: "s1", key: "OGS", name: "OGS" },
+    sprint: null,
+    epic: null,
+    project: null,
+    customer: null,
+    assignee: null,
+    waitingForMe: false,
+    workspace: "client",
+    closedAt: null,
+    deadline: null,
+    deadlineTime: null,
+    deadlineFromParent: false,
+    checklist: { done: 0, total: 0 },
+    estimate: null,
+    spentMinutes: 0,
+    upcomingMinutes: 0,
+    remainingMinutes: null,
+    overrunMinutes: 0,
+    nextBlock: null,
+    workItemId: `w${seq}`,
+    ...over,
+  };
+}
+
+// ---------- Khoảng ngày ----------
+
+test("planRange: Ngày 1 ngày · Tuần T2 → CN · Tháng ngày 1 → cuối tháng", () => {
+  assert.deepEqual(planRange("day", "2026-12-19"), { start: "2026-12-19", end: "2026-12-19" });
+  // 19/12/2026 là Thứ 7 → tuần 14/12 (T2) – 20/12 (CN).
+  assert.deepEqual(planRange("week", "2026-12-19"), { start: "2026-12-14", end: "2026-12-20" });
+  assert.deepEqual(planRange("week", "2026-12-20"), { start: "2026-12-14", end: "2026-12-20" });
+  assert.deepEqual(planRange("month", "2026-12-19"), { start: "2026-12-01", end: "2026-12-31" });
+  assert.deepEqual(planRange("month", "2028-02-10"), { start: "2028-02-01", end: "2028-02-29" });
+});
+
+test("shiftAnchor: khoảng trước / sau", () => {
+  assert.equal(shiftAnchor("day", "2026-12-31", 1), "2027-01-01");
+  assert.equal(shiftAnchor("week", "2026-12-19", -1), "2026-12-07");
+  assert.equal(shiftAnchor("week", "2026-12-19", 1), "2026-12-21");
+  assert.equal(shiftAnchor("month", "2026-12-19", 1), "2027-01-01");
+  assert.equal(shiftAnchor("month", "2026-03-31", -1), "2026-02-01");
+});
+
+test("monthGrid: đủ tuần T2 → CN chứa cả tháng", () => {
+  const grid = monthGrid("2026-12-19");
+  assert.equal(grid.length, 35);
+  assert.equal(grid[0], "2026-11-30");
+  assert.equal(grid[34], "2027-01-03");
+  // Tháng 2/2027 bắt đầu T2, 28 ngày → đúng 4 hàng.
+  assert.equal(monthGrid("2027-02-10").length, 28);
+});
+
+test("rangeInstants: [00:00 ngày đầu, 00:00 sau ngày cuối) giờ VN", () => {
+  const { from, to } = rangeInstants(planRange("week", "2026-12-19"));
+  assert.equal(from.toISOString(), "2026-12-13T17:00:00.000Z");
+  assert.equal(to.toISOString(), "2026-12-20T17:00:00.000Z");
+});
+
+// ---------- Quá hạn theo giờ VN ----------
+
+test("Quá hạn: hạn chỉ có ngày → quá hạn từ 00:00 (VN) hôm sau", () => {
+  const e = entry({ deadline: "2026-12-19" });
+  assert.equal(isOverdueEntry(e, vn("2026-12-19T23:59:59")), false);
+  assert.equal(isOverdueEntry(e, vn("2026-12-20T00:00:00")), true);
+  // 23:30 UTC ngày 19 = 06:30 VN ngày 20 → đã quá hạn (không tính theo giờ máy chủ UTC).
+  assert.equal(isOverdueEntry(e, new Date("2026-12-19T23:30:00Z")), true);
+  assert.equal(isOverdueEntry(e, new Date("2026-12-19T16:30:00Z")), false);
+});
+
+test("Quá hạn: hạn có giờ (OGS-152) → so đúng giờ VN", () => {
+  const e = entry({ deadline: "2026-12-19", deadlineTime: "14:00" });
+  assert.equal(isOverdueEntry(e, vn("2026-12-19T13:59:00")), false);
+  assert.equal(isOverdueEntry(e, vn("2026-12-19T14:00:00")), false);
+  assert.equal(isOverdueEntry(e, vn("2026-12-19T14:00:01")), true);
+});
+
+test("Quá hạn là cờ: việc đã đóng / chưa có hạn không quá hạn; trạng thái gốc giữ nguyên", () => {
+  const now = vn("2026-12-25T09:00:00");
+  assert.equal(isOverdueEntry(entry({ deadline: "2026-12-01", status: "DONE" }), now), false);
+  assert.equal(isOverdueEntry(entry({ deadline: "2026-12-01", status: "CANCELLED" }), now), false);
+  assert.equal(isOverdueEntry(entry({ deadline: null }), now), false);
+  const blocked = entry({ deadline: "2026-12-01", status: "BLOCKED" });
+  assert.equal(isOverdueEntry(blocked, now), true);
+  assert.equal(blocked.status, "BLOCKED");
+});
+
+// ---------- Thuộc khoảng + đếm ----------
+
+test("planDayOf: hạn trong khoảng · đã đóng theo ngày hoàn thành · Ngày hôm nay kéo việc quá hạn", () => {
+  const week = planRange("week", "2026-12-19");
+  const today = "2026-12-19";
+  assert.equal(planDayOf(entry({ deadline: "2026-12-16" }), week, "week", today), "2026-12-16");
+  assert.equal(planDayOf(entry({ deadline: "2026-12-10" }), week, "week", today), null);
+  // Đóng ngoài khoảng theo hạn nhưng hoàn thành trong khoảng (giờ VN: 18/12 23:30 UTC = 19/12 06:30 VN).
+  const late = entry({ deadline: "2026-12-01", status: "DONE", closedAt: "2026-12-18T23:30:00.000Z" });
+  assert.equal(planDayOf(late, week, "week", today), "2026-12-19");
+  // Đóng, không có hạn, hoàn thành ngoài khoảng → không thuộc.
+  assert.equal(planDayOf(entry({ status: "DONE", closedAt: "2026-12-01T03:00:00.000Z" }), week, "week", today), null);
+  // Ngày của hôm nay: việc chưa đóng hạn trước hôm nay vào Ngày hôm nay; Ngày khác thì không.
+  const old = entry({ deadline: "2026-12-10" });
+  assert.equal(planDayOf(old, planRange("day", today), "day", today), today);
+  assert.equal(planDayOf(old, planRange("day", "2026-12-18"), "day", today), null);
+  // Việc đã đóng hạn trước hôm nay không bị kéo vào Ngày hôm nay.
+  assert.equal(planDayOf(entry({ deadline: "2026-12-10", status: "DONE", closedAt: null }), planRange("day", today), "day", today), null);
+});
+
+test("planCounts: Tất cả = Chưa xong + Hoàn thành; Quá hạn nằm trong Chưa xong", () => {
+  const now = vn("2026-12-19T10:00:00");
+  const counts = planCounts(
+    [
+      entry({ deadline: "2026-12-18" }), // chưa xong, quá hạn
+      entry({ deadline: "2026-12-19", deadlineTime: "09:00" }), // chưa xong, quá hạn theo giờ
+      entry({ deadline: "2026-12-19" }), // chưa xong
+      entry({ deadline: "2026-12-17", status: "DONE", closedAt: "2026-12-17T02:00:00Z" }),
+      entry({ deadline: "2026-12-16", status: "CANCELLED", closedAt: "2026-12-16T02:00:00Z" }),
+    ],
+    now,
+  );
+  assert.deepEqual(counts, { all: 5, open: 3, done: 2, overdue: 2 });
+});
+
+function weekFixture() {
+  return [
+    entry({ deadline: "2026-12-15", priority: "HIGH", workspace: "client" }), // P1 client, quá hạn
+    entry({ deadline: "2026-12-19", priority: "HIGH", workspace: "client" }), // P1 client
+    entry({ deadline: "2026-12-20", priority: "HIGH", workspace: "people" }), // P1 people
+    entry({ deadline: "2026-12-16", priority: "CRITICAL", workspace: "client" }), // P0 client, quá hạn
+    entry({ deadline: "2026-12-17", priority: "HIGH", workspace: "client", status: "DONE", closedAt: "2026-12-17T03:00:00Z" }),
+    entry({ deadline: "2026-12-18", priority: "LOW", workspace: "client", status: "IN_REVIEW" }), // Thấp, quá hạn
+    entry({ deadline: "2026-12-30", priority: "HIGH", workspace: "client" }), // ngoài tuần
+    entry({ deadline: null, priority: "HIGH", workspace: "client" }), // chưa có hạn
+  ];
+}
+
+test("buildPlan Tuần: đếm theo khoảng, ô trạng thái chỉ lọc danh sách", () => {
+  const now = vn("2026-12-19T10:00:00");
+  const all = buildPlan(weekFixture(), { view: "week", anchor: "2026-12-19", filters: DEFAULT_PLAN_FILTERS, now });
+  assert.deepEqual(all.counts, { all: 6, open: 5, done: 1, overdue: 3 });
+  assert.deepEqual(all.progress, { done: 1, total: 6, percent: 16 });
+  assert.equal(all.entries.length, 6);
+  assert.deepEqual(all.noDeadline, [], "Tuần không có nhóm Chưa có hạn");
+
+  const overdue = buildPlan(weekFixture(), { view: "week", anchor: "2026-12-19", filters: { ...DEFAULT_PLAN_FILTERS, status: "overdue" }, now });
+  assert.equal(overdue.entries.length, 3);
+  assert.deepEqual(overdue.counts, all.counts, "số đếm không đổi theo ô đang chọn");
+  // Việc quá hạn vẫn giữ trạng thái gốc (IN_REVIEW).
+  assert.ok(overdue.entries.some((e) => e.status === "IN_REVIEW"));
+
+  const done = buildPlan(weekFixture(), { view: "week", anchor: "2026-12-19", filters: { ...DEFAULT_PLAN_FILTERS, status: "done" }, now });
+  assert.equal(done.entries.length, 1);
+  assert.equal(done.entries[0].status, "DONE");
+});
+
+test("buildPlan: ô lọc + P1 + 1 Không gian → chỉ việc khớp cả 3; số đếm + tiến độ theo ưu tiên / Không gian", () => {
+  const now = vn("2026-12-19T10:00:00");
+  const filters: PlanFilters = { status: "open", priorities: ["P1"], workspace: "client" };
+  const plan = buildPlan(weekFixture(), { view: "week", anchor: "2026-12-19", filters, now });
+  assert.deepEqual(plan.counts, { all: 3, open: 2, done: 1, overdue: 1 });
+  assert.deepEqual(plan.progress, { done: 1, total: 3, percent: 33 });
+  assert.equal(plan.entries.length, 2);
+  for (const e of plan.entries) {
+    assert.equal(e.priority, "HIGH");
+    assert.equal(e.workspace, "client");
+    assert.notEqual(e.status, "DONE");
+  }
+  // Bộ lọc ưu tiên trống = mọi mức (kể cả Thấp).
+  const any = buildPlan(weekFixture(), { view: "week", anchor: "2026-12-19", filters: { ...DEFAULT_PLAN_FILTERS, workspace: "client" }, now });
+  assert.equal(any.counts.all, 5);
+  // P0 + P1: không gồm Thấp.
+  const p01 = buildPlan(weekFixture(), { view: "week", anchor: "2026-12-19", filters: { ...DEFAULT_PLAN_FILTERS, priorities: ["P0", "P1"] }, now });
+  assert.equal(p01.counts.all, 5);
+});
+
+test("buildPlan Ngày: hạn hôm nay + quá hạn + nhóm Chưa có hạn (ô Hoàn thành / Quá hạn thì ẩn nhóm)", () => {
+  const now = vn("2026-12-19T10:00:00");
+  const plan = buildPlan(weekFixture(), { view: "day", anchor: "2026-12-19", filters: DEFAULT_PLAN_FILTERS, now });
+  // Hạn 19/12 + 3 việc chưa xong quá hạn (15, 16, 18/12). Việc DONE 17/12 không thuộc (hạn + ngày xong đều 17/12).
+  assert.deepEqual(plan.counts, { all: 4, open: 4, done: 0, overdue: 3 });
+  assert.equal(plan.noDeadline.length, 1);
+  const done = buildPlan(weekFixture(), { view: "day", anchor: "2026-12-19", filters: { ...DEFAULT_PLAN_FILTERS, status: "done" }, now });
+  assert.equal(done.noDeadline.length, 0);
+  // Ngày khác hôm nay: chỉ việc hạn đúng ngày đó.
+  const other = buildPlan(weekFixture(), { view: "day", anchor: "2026-12-20", filters: DEFAULT_PLAN_FILTERS, now });
+  assert.equal(other.counts.all, 1);
+});
+
+test("buildPlan Tháng: hơn 300 việc vẫn đếm đủ, ô lịch tối đa 3 tên + \"+N\"", () => {
+  const now = vn("2026-12-01T08:00:00");
+  const many = Array.from({ length: 450 }, (_, i) => entry({ deadline: `2026-12-${String((i % 31) + 1).padStart(2, "0")}` }));
+  const plan = buildPlan(many, { view: "month", anchor: "2026-12-19", filters: DEFAULT_PLAN_FILTERS, now });
+  assert.equal(plan.counts.all, 450);
+  const byDay = groupByDay(plan.entries, plan.days);
+  const first = byDay.get("2026-12-01") ?? [];
+  assert.equal(first.length, 15);
+  const preview = cellPreview(first);
+  assert.equal(preview.shown.length, 3);
+  assert.equal(preview.more, 12);
+  assert.deepEqual(cellPreview(first.slice(0, 2)), { shown: first.slice(0, 2), more: 0 });
+});
+
+// ---------- Tham số API ----------
+
+test("parsePlanApiQuery: mặc định, chuẩn hoá ưu tiên, sai → lỗi (422)", () => {
+  const ok = parsePlanApiQuery({}, "2026-12-19");
+  assert.deepEqual(ok, { query: { scope: "mine", view: "day", from: "2026-12-19", status: "all", priorities: [], workspace: null } });
+  const full = parsePlanApiQuery({ scope: "team", view: "month", from: "2026-11-05", status: "overdue", priority: "p1, P0", workspace: "people" }, "2026-12-19");
+  assert.deepEqual(full, { query: { scope: "team", view: "month", from: "2026-11-05", status: "overdue", priorities: ["P0", "P1"], workspace: "people" } });
+  for (const bad of [
+    { view: "year" },
+    { from: "2026-02-30" },
+    { from: "19/12/2026" },
+    { status: "closed" },
+    { priority: "P3" },
+    { priority: "P1,," + "X" },
+    { workspace: "sales" },
+    { scope: "everyone" },
+    { foo: "1" },
+  ]) {
+    assert.ok("error" in parsePlanApiQuery(bad, "2026-12-19"), JSON.stringify(bad));
+  }
+});
+
+test("planApiDto: việc quá hạn có cờ overdue, status giữ trạng thái gốc", () => {
+  const now = vn("2026-12-19T10:00:00");
+  const parsed = parsePlanApiQuery({ view: "week", from: "2026-12-19" }, "2026-12-19");
+  assert.ok("query" in parsed);
+  const plan = buildPlan<MyWorkEntry>(weekFixture(), { view: "week", anchor: "2026-12-19", filters: DEFAULT_PLAN_FILTERS, now });
+  const dto = planApiDto(parsed.query, plan, now, false) as { counts: unknown; tasks: Record<string, unknown>[]; range: unknown };
+  assert.deepEqual(dto.counts, { all: 6, open: 5, done: 1, overdue: 3 });
+  assert.deepEqual(dto.range, { start: "2026-12-14", end: "2026-12-20" });
+  const review = dto.tasks.find((t) => t.status === "IN_REVIEW");
+  assert.equal(review?.overdue, true);
+  assert.equal(review?.priority_level, null, "Thấp không có mức P");
+  assert.equal(dto.tasks.find((t) => t.priority === "CRITICAL")?.priority_level, "P0");
+});
+
+// ---------- URL + localStorage ----------
+
+test("URL: đọc / ghi trạng thái màn, giữ ?view=tasks, bỏ khoá mặc định", () => {
+  const params = new URLSearchParams("view=tasks&person=u1");
+  const written = writePlanParams(params, {
+    view: "week",
+    date: "2026-12-10",
+    today: "2026-12-19",
+    filters: { status: "overdue", priorities: ["P0", "P2"], workspace: "client" },
+    scope: "team",
+  });
+  assert.equal(written.toString(), "view=tasks&person=u1&plan=week&date=2026-12-10&status=overdue&priority=P0%2CP2&ws=client&scope=team");
+  const back = planStateFromParams((n) => written.get(n));
+  assert.deepEqual(back, { view: "week", date: "2026-12-10", status: "overdue", priorities: ["P0", "P2"], workspace: "client", scope: "team" });
+  const plain = writePlanParams(written, { view: "day", date: "2026-12-19", today: "2026-12-19", filters: DEFAULT_PLAN_FILTERS, scope: "mine" });
+  assert.equal(plain.toString(), "view=tasks&person=u1&plan=day");
+  // Giá trị lạ trên URL → bỏ qua.
+  assert.deepEqual(planStateFromParams((n) => ({ plan: "year", date: "x", status: "?", priority: "P9", ws: "zzz", scope: "god" })[n]), {});
+});
+
+test("localStorage: đọc lựa chọn đã lưu, phạm vi không còn quyền → Của tôi; URL thắng đã lưu", () => {
+  assert.deepEqual(parsePlanPrefs("rác", ["mine"]), { scope: "mine", view: "day", filters: DEFAULT_PLAN_FILTERS });
+  const saved = parsePlanPrefs({ scope: "team", view: "month", filters: { status: "done", priorities: ["P2", "P9"], workspace: "people" } }, ["mine", "team"]);
+  assert.deepEqual(saved, { scope: "team", view: "month", filters: { status: "done", priorities: ["P2"], workspace: "people" } });
+  assert.equal(parsePlanPrefs({ scope: "team" }, ["mine"]).scope, "mine");
+  const merged = mergePlanState({ view: "week", workspace: null }, saved, ["mine", "team"]);
+  assert.deepEqual(merged, { scope: "team", view: "week", filters: { status: "done", priorities: ["P2"], workspace: null } });
+  assert.equal(mergePlanState({ scope: "company" }, saved, ["mine", "team"]).scope, "team");
+});
