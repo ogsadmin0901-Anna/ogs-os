@@ -1254,6 +1254,8 @@ model WorkItem {
   teamId            String?        @map("team_id") @db.VarChar(30)
   team              HrDepartment?  @relation("WorkItemTeam", fields: [teamId], references: [id], onDelete: SetNull)
   idempotencyKeys   IdempotencyKey[]
+  /// Các lần duyệt 2 cấp (OGS-172 — cấp 1 Manager, cấp 2 CEO).
+  taskApprovals     TaskApproval[]
   /// Việc Finance của mốc (tối đa 1 — UNIQUE INDEX "work_item_finance_work_item_uq" ở prisma/sql/bootstrap.sql; @unique ở đây thì
   /// db push báo "có thể mất dữ liệu"). Việc Finance bị xoá → null → bấm lại tạo việc mới.
   financeWorkItemId String?   @map("finance_work_item_id") @db.VarChar(30)
@@ -1261,6 +1263,8 @@ model WorkItem {
   financeOf         WorkItem[] @relation("MilestoneFinanceTask")
   /// Nhắc hạn trong app của việc / mốc này (OGS-66).
   workReminders     WorkReminder[]
+  /// Thông báo trong app nói về việc này (OGS-180) — dùng để lọc quyền lúc đọc (dự án Riêng tư, space HR & FIN).
+  notifications     Notification[]
   releaseId        String?   @db.VarChar(30)
   release          Release?  @relation("WorkItemFixVersion", fields: [releaseId], references: [id], onDelete: SetNull)
   affectsVersionId String?   @db.VarChar(30)
@@ -1891,6 +1895,8 @@ model User {
   testRounds        TestRound[]
   comments          Comment[]
   notifications     Notification[]
+  /// Cài đặt nhận thông báo trong app theo nhóm (OGS-180) — chưa có dòng = bật hết.
+  notificationSetting NotificationSetting?
 
   // Product Discovery
   ownedGoals             Goal[]                @relation("GoalOwner")
@@ -2016,6 +2022,8 @@ model User {
   hrAccessLogs         HrAccessLog[]     @relation("HrAccessLogActor")
   /// Khoá chống trùng khi tạo việc (OGS-171).
   idempotencyKeys      IdempotencyKey[]
+  /// Các lần duyệt việc người này quyết (OGS-172).
+  taskApprovals        TaskApproval[]    @relation("TaskApprovalApprover")
   /// Lời mời vào cuộc họp riêng tư (Biên bản họp).
 
   @@index([menuProfileId])
@@ -3175,14 +3183,35 @@ model MobileDevice {
   @@map("mobile_device")
 }
 
+/// Nhóm thông báo trong app (OGS-180). API trả ra dưới tên `type`; cột `type` cũ của Notification giữ làm loại chi tiết.
+/// approve và system luôn bật (không tắt được ở cài đặt). Luật: src/lib/notifications/notification-model.ts.
+enum NotificationCategory {
+  approve
+  assign
+  due
+  chat
+  system
+}
+
 model Notification {
   id        String   @id @default(cuid(2)) @db.VarChar(30)
+  /// Loại chi tiết (task_assigned, mention, deadline_reminder…). Nhóm nằm ở `category`.
   type      String   @db.VarChar(50)
   title     String   @db.VarChar(255)
   message   String   @db.Text
   link      String?  @db.VarChar(500)
+  /// Luôn ghi cùng lúc với readAt (trigger ogs_notification_read_at — prisma/sql/2026-12-19-ogs180-notifications.sql).
   read      Boolean  @default(false)
   createdAt DateTime @default(now()) @db.Timestamptz()
+  /// Nhóm (OGS-180): approve | assign | due | chat | system.
+  category  NotificationCategory @default(system)
+  /// Dòng ngắn nói thông báo thuộc đâu, vd "Tên space · TASK-0012" (OGS-180).
+  context   String?   @db.VarChar(255)
+  /// Lúc đọc (null = chưa đọc). Không có chiều ngược lại.
+  readAt    DateTime? @map("read_at") @db.Timestamptz()
+  /// Việc mà thông báo nói tới — lọc quyền lúc đọc (dự án Riêng tư, space HR & FIN). Việc bị xoá → null (link mở màn "không tìm thấy").
+  workItemId String?   @map("work_item_id") @db.VarChar(30)
+  workItem   WorkItem? @relation(fields: [workItemId], references: [id], onDelete: SetNull)
 
   userId String @db.VarChar(30)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -3191,7 +3220,21 @@ model Notification {
 
   @@index([userId, read])
   @@index([userId, createdAt])
+  @@index([userId, category, createdAt])
+  @@index([workItemId])
   @@map("notification")
+}
+
+/// Cài đặt thông báo trong app của 1 người (OGS-180). Chưa có dòng = bật hết. approve / system không có cột (luôn bật).
+model NotificationSetting {
+  userId    String   @id @map("user_id") @db.VarChar(30)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assign    Boolean  @default(true)
+  due       Boolean  @default(true)
+  chat      Boolean  @default(true)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("notification_settings")
 }
 
 // ==================== KPI (per-product, monthly) ====================
@@ -4212,6 +4255,30 @@ model IdempotencyKey {
   @@id([userId, key])
   @@index([createdAt])
   @@map("idempotency_key")
+}
+
+/// Quyết định của 1 cấp duyệt (OGS-172). 1 = Manager (Người duyệt chọn lúc Trình), 2 = CEO (vai trò ceo / Quản trị).
+/// Cấp đang chờ KHÔNG lưu cột: suy ra từ các dòng của vòng hiện tại (decided_at sau lần gần nhất việc vào Chờ duyệt) —
+/// src/lib/task-approval-model.ts. CHECK level / lý do: prisma/sql/2026-12-19-ogs172-task-approvals.sql.
+model TaskApproval {
+  id         String               @id @default(cuid(2)) @db.VarChar(30)
+  taskId     String               @map("task_id") @db.VarChar(30)
+  task       WorkItem             @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  level      Int                  @db.SmallInt
+  approverId String               @map("approver_id") @db.VarChar(30)
+  approver   User                 @relation("TaskApprovalApprover", fields: [approverId], references: [id])
+  decision   TaskApprovalDecision
+  /// Bắt buộc khi CHANGES_REQUESTED (còn chữ sau khi bỏ khoảng trắng hai đầu).
+  reason     String?              @db.Text
+  decidedAt  DateTime             @default(now()) @map("decided_at") @db.Timestamptz(3)
+
+  @@index([taskId, decidedAt])
+  @@map("task_approvals")
+}
+
+enum TaskApprovalDecision {
+  APPROVED
+  CHANGES_REQUESTED
 }
 
 enum CustomerActivityType {

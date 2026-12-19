@@ -13,12 +13,14 @@ import type { RealtimeEvent } from "@/lib/realtime-events";
 import { DesktopNotifyQuickToggle } from "@/components/notifications/desktop-notify-quick-toggle";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { NotificationGroupFilter, type NotificationGroupChoice } from "@/components/notifications/notification-group-filter";
 
 interface Notification {
   id: string;
   type: string;
   title: string;
   message: string;
+  context: string | null;
   link: string | null;
   read: boolean;
   createdAt: Date;
@@ -47,6 +49,9 @@ export function NotificationBell() {
   const [count, setCount] = useState(0);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(false);
+  // Bộ lọc nhóm (OGS-180) — giữ khi đóng / mở lại chuông.
+  const [group, setGroup] = useState<NotificationGroupChoice>("all");
+  const groupRef = useRef(group);
   const ref = useRef<HTMLDivElement>(null);
 
   // Unread count + new-notification signal from the shared realtime stream
@@ -55,11 +60,14 @@ export function NotificationBell() {
   useEffect(() => {
     openRef.current = open;
   }, [open]);
+  useEffect(() => {
+    groupRef.current = group;
+  }, [group]);
   const onRealtime = useCallback((event: RealtimeEvent) => {
     if (event.type === "notification_count") setCount(event.count);
     if (event.type === "notification_new" && openRef.current) {
       // Dropdown is open → show the new item right away.
-      getNotifications()
+      getNotifications(groupRef.current)
         .then(setNotifications)
         .catch((err) => console.error("[notifications] refresh failed:", err));
     }
@@ -75,16 +83,27 @@ export function NotificationBell() {
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
+  async function load(next: NotificationGroupChoice) {
+    setLoading(true);
+    try {
+      const data = await getNotifications(next);
+      // Lượt tải cũ về sau lượt mới (bấm đổi nhóm nhanh) → bỏ.
+      if (groupRef.current === next) setNotifications(data);
+    } catch { /* ignore */ }
+    setLoading(false);
+  }
+
   async function handleOpen() {
     setOpen(!open);
-    if (!open) {
-      setLoading(true);
-      try {
-        const data = await getNotifications();
-        setNotifications(data);
-      } catch { /* ignore */ }
-      setLoading(false);
-    }
+    if (!open) await load(group);
+  }
+
+  function handleGroup(next: NotificationGroupChoice) {
+    if (next === group) return;
+    groupRef.current = next;
+    setGroup(next);
+    setNotifications([]);
+    void load(next);
   }
 
   async function handleMarkAllRead() {
@@ -199,6 +218,8 @@ export function NotificationBell() {
             </div>
           </div>
 
+          <NotificationGroupFilter value={group} onChange={handleGroup} compact />
+
           {/* List */}
           <div className="max-h-[400px] overflow-y-auto">
             {loading ? (
@@ -206,7 +227,7 @@ export function NotificationBell() {
                 <div className="h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
               </div>
             ) : notifications.length === 0 ? (
-              <div className="py-8 text-center text-[13px] text-slate-500">{t("chuaCoThongBao")}</div>
+              <div className="py-8 text-center text-[13px] text-slate-500">{group === "all" ? t("chuaCoThongBao") : t("khongCoThongBao")}</div>
             ) : (
               notifications.slice(0, 10).map((notif) => (
                 <div key={notif.id} className={`group relative ${!notif.read ? "bg-blue-50/30" : ""}`} data-notification={notif.id}>
@@ -224,7 +245,10 @@ export function NotificationBell() {
                       {notif.title}
                     </p>
                     <p className="mt-0.5 truncate text-[11px] text-slate-500">{notif.message}</p>
-                    <p className="mt-1 text-[10px] text-slate-400">{formatDate(notif.createdAt, locale)}</p>
+                    <p className="mt-1 truncate text-[10px] text-slate-400">
+                      {notif.context ? <span data-notification-context>{notif.context} · </span> : null}
+                      {formatDate(notif.createdAt, locale)}
+                    </p>
                   </div>
                   {!notif.read && (
                     <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-500" aria-label={t("chuaDoc")} role="img" />

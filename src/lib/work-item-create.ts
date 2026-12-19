@@ -24,6 +24,7 @@ import { assertNoAgentOnHrFin, hrFinFieldsData } from "@/lib/hr-fin/hr-fin-serve
 import { assertFreelancerIds } from "@/lib/freelancers/freelancer-server";
 import { assertNoNewAgents } from "@/lib/system-users-server";
 import { areaFieldsOf } from "@/lib/tasks/task-area-model";
+import { notifyTaskChange } from "@/lib/notifications/task-notify";
 
 // Tạo work item tách 3 bước (OGS-65) để nơi gọi ghi thêm dữ liệu CÙNG MỘT GIAO DỊCH với task (vd tạo task follow up + dòng nối khách
 // ↔ task + tương tác khách — lỗi bước nào thì không lưu gì):
@@ -378,6 +379,18 @@ export async function finishWorkItemCreate(plan: WorkItemCreatePlan, item: WorkI
   if (item.leadDate && item.stageId) await syncLeadMilestones(item.id, item.stageId);
   if (isBugWorkItemTypeName(plan.typeName)) revalidatePath(`/spaces/${spaceId}/bugs`);
 
+  // OGS-180: thông báo mặc định ở mọi space — người được giao + người duyệt (tạo thẳng ở Chờ duyệt). Đề xuất Discovery chưa quyết định
+  // làm thì chưa báo. Người đã nhận thông báo này không nhận thêm thông báo "item_created" của luật space.
+  const notified =
+    item.intake === "ACCEPTED"
+      ? await notifyTaskChange({
+          actor: { id: session.user.id, name: session.user.name },
+          item,
+          assign: { prevAssigneeId: null, nextAssigneeId: item.assigneeId },
+          review: { prevStatus: null, nextStatus: item.status, prevReviewerId: null, nextReviewerId: item.reviewerId },
+        })
+      : [];
+
   // Fire events for new work item
   const enterprise = await import("@/lib/enterprise-engine");
   await Promise.all([
@@ -391,6 +404,7 @@ export async function finishWorkItemCreate(plan: WorkItemCreatePlan, item: WorkI
       reporterId: item.reporterId,
       title: `New work item: ${item.title}`,
       summary: item.title,
+      skipUserIds: notified,
     }).catch(() => {}),
   ]);
 

@@ -9,7 +9,15 @@ import { can } from "@/lib/rbac/can";
 import { ActionError } from "@/lib/action-error";
 import { assertId } from "@/lib/ids";
 import { parseInput } from "@/lib/validations/goal";
-import { visibleNotificationWhere } from "@/lib/notification-visibility";
+import { listNotifications, markAllNotificationsRead, markNotificationRead } from "@/lib/notifications/notification-server";
+import { loadNotificationSettings, saveNotificationSettings } from "@/lib/notifications/notification-access";
+import {
+  NOTIFICATION_GROUP_INVALID,
+  parseGroupParam,
+  parseSettingsPatch,
+  toSettingsApi,
+  type NotificationSettingsApi,
+} from "@/lib/notifications/notification-model";
 
 // Tạo thông báo từ server (sau khi action đã tự kiểm quyền): createNotification ở @/lib/notify (server-only).
 
@@ -20,26 +28,23 @@ const HISTORY_LIMIT = 500;
 /** Các dòng của cùng 1 lần gửi được ghi trong 1 createMany → createdAt lệch nhau rất ít. */
 const SAME_BATCH_MS = 2000;
 
-export async function getNotifications() {
+/**
+ * Thông báo mới nhất của người gọi cho chuông / trang /notifications (OGS-180: lọc theo nhóm — `group` trống / "all" = mọi nhóm).
+ * Ẩn thông báo người gọi không còn quyền xem (OGS-146 space loại Dự án; OGS-180 dự án Riêng tư, HR & FIN).
+ */
+export async function getNotifications(group?: string | null) {
   const session = await requireAuth();
-
-  // OGS-146: ẩn thông báo trỏ vào space loại Dự án khi thiếu quyền "Xem Dự án & Công việc".
-  return db.notification.findMany({
-    where: { userId: session.user.id, AND: [await visibleNotificationWhere(session.user.blockedSpaceTypes)] },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
+  const parsed = parseGroupParam(group);
+  if (!parsed.ok) throw new ActionError(NOTIFICATION_GROUP_INVALID);
+  return listNotifications(session.user, { group: parsed.group });
 }
 
 export async function markAsRead(id: string) {
   const session = await requireAuth();
   const notificationId = assertId(id, "Mã thông báo");
 
-  // updateMany + ràng buộc userId → chỉ đánh dấu noti của chính mình (id không thuộc user → count 0, không throw).
-  await db.notification.updateMany({
-    where: { id: notificationId, userId: session.user.id },
-    data: { read: true },
-  });
+  // Chỉ đánh dấu noti của chính mình (id không thuộc user → không làm gì, không throw). Ghi read + read_at cùng lúc (OGS-180).
+  await markNotificationRead(session.user, notificationId);
 
   revalidatePath("/notifications");
 }
@@ -47,12 +52,24 @@ export async function markAsRead(id: string) {
 export async function markAllAsRead() {
   const session = await requireAuth();
 
-  await db.notification.updateMany({
-    where: { userId: session.user.id, read: false },
-    data: { read: true },
-  });
+  await markAllNotificationsRead(session.user);
 
   revalidatePath("/notifications");
+}
+
+/** Cài đặt thông báo trong app của người gọi (thẻ "Cài đặt thông báo" ở Hồ sơ — OGS-180). */
+export async function getMyNotificationSettings(): Promise<NotificationSettingsApi> {
+  const session = await requireAuth();
+  return toSettingsApi(await loadNotificationSettings(session.user.id));
+}
+
+/** Bật / tắt nhóm Giao việc / Nhắc hạn / Chat của người gọi. Duyệt, Hệ thống luôn bật (gửi false → lỗi). */
+export async function updateMyNotificationSettings(patch: Record<string, unknown>): Promise<NotificationSettingsApi> {
+  const session = await requireAuth();
+  const body = patch && typeof patch === "object" && !Array.isArray(patch) ? patch : {};
+  const parsed = parseSettingsPatch(body);
+  if (!parsed.ok) throw new ActionError(parsed.error);
+  return toSettingsApi(await saveNotificationSettings(session.user.id, parsed.patch));
 }
 
 /** Xoá 1 thông báo của chính mình (id không thuộc mình → không làm gì). */

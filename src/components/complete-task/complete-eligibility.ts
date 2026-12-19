@@ -52,6 +52,12 @@ function request(ref: CompleteTaskRef) {
   if (!timer) timer = setTimeout(() => void flush(), BATCH_DELAY_MS);
 }
 
+/** Hỏi lại kiểu nút của 1 việc ngay (vd vừa đổi Người duyệt ở chi tiết việc — OGS-153), bỏ kết quả đang nhớ. */
+export function refreshCompleteMode(ref: CompleteTaskRef) {
+  cache.delete(completeRefKey(ref));
+  request(ref);
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {

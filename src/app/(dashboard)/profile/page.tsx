@@ -5,12 +5,21 @@ import { ChangePasswordCard } from "@/components/profile/change-password-card";
 import { LanguageCard } from "@/components/profile/language-card";
 import { DesktopNotifyCard } from "@/components/profile/desktop-notify-card";
 import { ConnectedAppsCard } from "@/components/profile/connected-apps-card";
+import { NotificationSettingsCard } from "@/components/profile/notification-settings-card";
 import { listMcpConnections } from "@/actions/mcp-oauth";
+import { getMyNotificationSettings } from "@/actions/notifications";
 import { getTranslations } from "next-intl/server";
 
 export default async function ProfilePage() {
   const t = await getTranslations("app.dashboard.profile.page");
-  const [profile, connections] = await Promise.all([getProfile(), listMcpConnections().catch(() => [])]);
+  const [profile, connections, notifySettings] = await Promise.all([
+    getProfile(),
+    listMcpConnections().catch(() => []),
+    getMyNotificationSettings().catch((err: unknown) => {
+      console.error("[profile] tải cài đặt thông báo thất bại:", err);
+      return null;
+    }),
+  ]);
   if (!profile) return null;
 
   return (
@@ -26,6 +35,7 @@ export default async function ProfilePage() {
       </div>
       <LanguageCard />
       <DesktopNotifyCard userId={profile.id} />
+      <NotificationSettingsCard initial={notifySettings} />
       <ConnectedAppsCard initial={connections} />
     </div>
   );

@@ -3749,23 +3749,36 @@
         "khongXoaDuocThongBao": "Không xoá được thông báo",
         "thongBaoChuaDoc": "Thông báo — {count} chưa đọc",
         "thongBao": "Thông báo",
-        "danhDauDaDoc": "Đánh dấu đã đọc",
+        "danhDauDaDoc": "Đánh dấu tất cả đã đọc",
         "xoaDaDoc": "Xoá đã đọc",
         "xemTatCa": "Xem tất cả",
         "chuaCoThongBao": "Chưa có thông báo",
         "chuaDoc": "Chưa đọc",
         "xoaThongBao": "Xoá thông báo: {title}",
-        "xoa": "Xoá"
+        "xoa": "Xoá",
+        "khongCoThongBao": "Không có thông báo"
       },
       "notificationList": {
         "khongXoaDuocThongBao": "Không xoá được thông báo",
         "khongDanhDauDuocThu": "Không đánh dấu được — thử lại",
         "xoaDaDoc": "Xoá đã đọc",
-        "danhDauDaDoc": "Đánh dấu đã đọc",
+        "danhDauDaDoc": "Đánh dấu tất cả đã đọc",
         "chuaCoThongBao": "Chưa có thông báo",
         "banDaXemHetThong": "Bạn đã xem hết thông báo.",
         "xoaThongBao": "Xoá thông báo: {title}",
-        "xoa": "Xoá"
+        "xoa": "Xoá",
+        "khongCoThongBao": "Không có thông báo"
+      },
+      "notificationGroupFilter": {
+        "locTheoNhom": "Lọc theo nhóm thông báo",
+        "nhom": {
+          "all": "Tất cả",
+          "approve": "Duyệt",
+          "assign": "Giao việc",
+          "due": "Nhắc hạn",
+          "chat": "Chat",
+          "system": "Hệ thống"
+        }
       }
     },
     "os": {
@@ -4014,6 +4027,25 @@
       "languageCard": {
         "ngonNgu": "Ngôn ngữ",
         "ngonNguHienThi": "Ngôn ngữ hiển thị của menu, nút và thông báo. Dữ liệu bạn nhập giữ nguyên."
+      },
+      "notificationSettingsCard": {
+        "caiDatThongBao": "Cài đặt thông báo",
+        "chonNhomThongBao": "Chọn nhóm thông báo bạn muốn nhận trong chuông. Áp dụng cho tài khoản, trên mọi thiết bị.",
+        "luonBat": "Luôn bật",
+        "khongLuuDuocCaiDat": "Không lưu được cài đặt thông báo — thử lại",
+        "khongTaiDuocCaiDat": "Không tải được cài đặt thông báo — tải lại trang",
+        "nhom": {
+          "approve": "Duyệt",
+          "assign": "Giao việc",
+          "due": "Nhắc hạn",
+          "chat": "Chat",
+          "system": "Hệ thống"
+        },
+        "goiY": {
+          "assign": "Khi có người giao việc cho bạn hoặc đổi người làm sang bạn",
+          "due": "Nhắc lúc 09:00 ngày đến hạn và nhắc việc bạn được chọn",
+          "chat": "Bình luận mới và khi có người nhắc tên bạn"
+        }
       }
     },
     "projects": {
@@ -8755,19 +8787,19 @@
     },
     "completeTask": {
       "hoanThanh": "Hoàn thành",
-      "guiDuyet": "Gửi duyệt",
+      "guiDuyet": "Trình duyệt",
       "danhDauHoanThanh": "Đánh dấu hoàn thành",
       "hoanThanhViec": "Hoàn thành: {title}",
-      "guiDuyetViec": "Gửi duyệt: {title}",
+      "guiDuyetViec": "Trình duyệt: {title}",
       "dangLuu": "Đang lưu…",
       "daHoanThanh": "Đã hoàn thành",
-      "daGuiDuyet": "Đã gửi duyệt",
+      "daGuiDuyet": "Đã trình duyệt",
       "hoanTac": "Hoàn tác",
       "daHoanTac": "Đã hoàn tác",
       "conViecCon": "Còn {count} việc con chưa xong, vẫn hoàn thành?",
-      "conViecConGuiDuyet": "Còn {count} việc con chưa xong, vẫn gửi duyệt?",
+      "conViecConGuiDuyet": "Còn {count} việc con chưa xong, vẫn trình duyệt?",
       "vanHoanThanh": "Vẫn hoàn thành",
-      "vanGuiDuyet": "Vẫn gửi duyệt",
+      "vanGuiDuyet": "Vẫn trình duyệt",
       "huy": "Huỷ",
       "canLinkKetQua": "Việc này cần link kết quả trước khi hoàn thành",
       "khongHoanThanhDuoc": "Không hoàn thành được, thử lại",
@@ -8940,7 +8972,7 @@
       },
       "hrFinApprovalsView": {
         "pheDuyet": "Phê duyệt",
-        "moTa": "Việc đang chờ duyệt. Chỉ người duyệt của việc (để trống thì chủ không gian) hoặc quản trị viên bấm Duyệt được.",
+        "moTa": "Việc đang chờ duyệt. Việc HR & FIN trình thẳng CEO — chỉ CEO hoặc quản trị viên bấm Duyệt / Trả lại được.",
         "khongCoViecChoDuyet": "Không có việc chờ duyệt",
         "ten": "Tên việc",
         "nguoiLam": "Người làm",
@@ -8948,13 +8980,13 @@
         "han": "Hạn",
         "thaoTac": "Thao tác",
         "chuaGan": "Chưa gán",
-        "chuSpace": "Chủ không gian",
         "duyet": "Duyệt",
         "traLai": "Trả lại",
         "dangLuu": "Đang lưu…",
         "daDuyet": "Đã duyệt — việc chuyển sang Hoàn thành",
         "daTraLai": "Đã trả lại — việc về Đang làm",
-        "khongLuuDuoc": "Không lưu được"
+        "khongLuuDuoc": "Không lưu được",
+        "ceo": "CEO"
       },
       "hrFinTemplatesManager": {
         "mauViecDinhKy": "Mẫu việc định kỳ",
@@ -9039,6 +9071,87 @@
         "huy": "Huỷ",
         "dangLuu": "Đang lưu…",
         "luu": "Lưu"
+      }
+    },
+    "taskReview": {
+      "submitDialog": {
+        "dong": "Đóng",
+        "khongTaiDuoc": "Không tải được thông tin trình duyệt",
+        "dangTai": "Đang tải…",
+        "ketQua": "Kết quả",
+        "ketQuaGoiY": "Cần ít nhất 1 trong 3: link, file hoặc ghi chú",
+        "link": "Link kết quả",
+        "linkKhongHopLe": "Link không hợp lệ — dán link bắt đầu bằng http:// hoặc https://",
+        "dinhKemFile": "Đính kèm file",
+        "dangTaiFile": "Đang tải file…",
+        "boFile": "Bỏ file {name}",
+        "toiDaFile": "Tối đa {max} file mỗi lần gửi",
+        "fileQuaLon": "{name} quá lớn (tối đa {max}MB)",
+        "ghiChu": "Ghi chú",
+        "ghiChuGoiY": "Đã làm gì, cần người duyệt xem gì…",
+        "chonNguoiDuyet": "Chọn người duyệt",
+        "conViecCon": "Còn {count} việc con chưa xong",
+        "canThemKetQua": "Cần thêm ít nhất 1 kết quả",
+        "huy": "Huỷ",
+        "gui": "Gửi",
+        "dangGui": "Đang gửi…",
+        "khongGuiDuoc": "Không trình duyệt được, thử lại",
+        "linkGoiY": "https://…",
+        "trinhDuyet": "Trình duyệt",
+        "daCoKetQua": "Đã có kết quả lưu trước — có thể thêm link, file hoặc ghi chú",
+        "trinhThangCeo": "Việc HR & FIN trình thẳng CEO duyệt — không cần chọn Người duyệt.",
+        "nguoiDuyetCapMot": "Người duyệt (cấp 1)",
+        "haiCapGoiY": "Người duyệt cấp 1 duyệt xong, việc chờ CEO duyệt mới Hoàn thành."
+      },
+      "changeRequestDialog": {
+        "yeuCauSua": "Trả sửa",
+        "lyDo": "Lý do cần sửa",
+        "lyDoGoiY": "Cần sửa gì, sửa thế nào…",
+        "batBuocLyDo": "Bắt buộc nhập lý do",
+        "huy": "Huỷ",
+        "guiYeuCau": "Gửi",
+        "dangGui": "Đang gửi…"
+      },
+      "head": {
+        "duyet": "Duyệt",
+        "dangLuu": "Đang lưu…",
+        "daDuyet": "Đã duyệt — việc chuyển sang Hoàn thành",
+        "khongLuuDuoc": "Không lưu được, thử lại",
+        "canSua": "Cần sửa:",
+        "daDuyetCapMot": "Đã duyệt cấp 1 — việc chờ CEO duyệt",
+        "daTraSua": "Đã trả sửa — việc về Đang làm",
+        "khongTaiDuoc": "Không tải được khối duyệt",
+        "thuLai": "Thử lại",
+        "duyetHaiCap": "Duyệt 2 cấp",
+        "choManager": "Chờ Quản lý duyệt",
+        "choCeo": "Chờ CEO",
+        "daTrinhLuc": "Đã trình lúc {time}",
+        "viecDaThayDoi": "Việc đã thay đổi, tải lại",
+        "taiLai": "Tải lại",
+        "traSua": "Trả sửa",
+        "capMotManager": "Cấp 1 · Quản lý",
+        "capHaiCeo": "Cấp 2 · CEO",
+        "ceo": "CEO",
+        "cho": "Chờ",
+        "daDuyetLuc": "Đã duyệt {time}",
+        "daDuyetNgan": "Đã duyệt",
+        "boQuaHrFin": "Bỏ qua (HR & FIN trình thẳng CEO)",
+        "boQuaTrinhThang": "Bỏ qua (trình thẳng CEO)"
+      },
+      "submitButton": {
+        "trinhDuyet": "Trình duyệt",
+        "daTrinh": "Đã trình duyệt"
+      },
+      "resultForm": {
+        "noiDung": "Kết quả",
+        "noiDungGoiY": "Đã làm được gì…",
+        "link": "Link kết quả",
+        "linkKhongHopLe": "Link không hợp lệ — dán link bắt đầu bằng http:// hoặc https://",
+        "luuKetQua": "Lưu kết quả",
+        "dangLuu": "Đang lưu…",
+        "daLuu": "Đã lưu kết quả",
+        "khongLuuDuoc": "Không lưu được kết quả, thử lại",
+        "linkGoiY": "https://…"
       }
     }
   },
@@ -11383,6 +11496,39 @@
     "giaTriCuaTruongKhongHopLe": "Giá trị của trường {field} không hợp lệ",
     "thamSoTimKiemKhongHopLe": "Tham số tìm kiếm không hợp lệ",
     "emailNhanHoaDonKhongDung": "Email nhận hoá đơn không đúng dạng (vd ten@congty.com)",
-    "hanThanhToanPhaiLaSoNgay": "Hạn thanh toán phải là số ngày nguyên từ 0 đến 3650"
+    "hanThanhToanPhaiLaSoNgay": "Hạn thanh toán phải là số ngày nguyên từ 0 đến 3650",
+    "canThemItNhatMotKetQua": "Cần thêm ít nhất 1 kết quả",
+    "chonNguoiDuyetTruocKhiGui": "Chọn Người duyệt trước khi gửi",
+    "nguoiDuyetPhaiLaNguoiThat": "Người duyệt phải là người thật, không phải Agent",
+    "viecNayKhongDungLuongGuiDuyet": "Việc này không dùng luồng Gửi duyệt — dùng nút Hoàn thành",
+    "viecDangChoDuyetTaiLai": "Việc đang chờ duyệt — tải lại trang",
+    "taskDaThayDoiTaiLai": "Việc đã thay đổi, tải lại",
+    "nhapLyDoCanSua": "Nhập lý do cần sửa",
+    "lyDoToiDaHaiNghinKyTu": "Lý do tối đa 2000 ký tự",
+    "fileDinhKemKhongHopLeTaiLai": "File đính kèm không hợp lệ — tải lại file rồi gửi lại",
+    "thieuNoiDungGuiDuyet": "Thiếu nội dung gửi duyệt",
+    "thieuQuyetDinh": "Thiếu quyết định",
+    "toiDaFileGuiDuyet": "Tối đa {REVIEWFILESMAX} file",
+    "tenFileBatBuoc": "Tên file bắt buộc",
+    "tenFileToiDaKyTu": "Tên file tối đa 255 ký tự",
+    "duongDanFileQuaDai": "Đường dẫn file quá dài",
+    "linkKhongHopLeDanLink": "Link không hợp lệ — dán link bắt đầu bằng http:// hoặc https://",
+    "nguoiDuyetKhongDuocLa": "Người duyệt không được là chính người làm",
+    "chiNguoiDuyetDaChonCeo": "Chỉ Người duyệt đã chọn, CEO hoặc Quản trị được duyệt cấp 1",
+    "chiCeoHoacQuanTriDuyetCapCeo": "Chỉ CEO hoặc Quản trị được duyệt cấp CEO",
+    "viecDangChoDuyetChiCeo": "Việc đang chờ duyệt — chỉ CEO hoặc Quản trị được chuyển sang Hoàn thành (dùng nút Duyệt)",
+    "viecCuaAgentKhongDuyetHaiCap": "Việc của Agent AI không theo luồng duyệt 2 cấp",
+    "chiNguoiLamHoacNguoiCoQuyenTrinh": "Chỉ người làm hoặc người có quyền sửa việc được trình",
+    "nhapNoiDungBinhLuan": "Nhập nội dung bình luận",
+    "binhLuanToiDaNamNghin": "Bình luận tối đa 5000 ký tự",
+    "nhapKetQuaHoacLink": "Nhập kết quả hoặc link kết quả",
+    "ketQuaToiDaHaiNghin": "Kết quả tối đa 2000 ký tự",
+    "toiDaMuoiLinkKetQua": "Tối đa 10 link kết quả",
+    "viecHrFinTrinhThangCeo": "Việc HR & FIN trình thẳng CEO — chỉ CEO hoặc Quản trị chuyển sang “Hoàn thành”",
+    "nhomThongBaoKhongHopLe": "Nhóm thông báo không hợp lệ — chọn Duyệt, Giao việc, Nhắc hạn, Chat hoặc Hệ thống",
+    "duyetVaHeThongLuonBat": "Duyệt và Hệ thống luôn bật, không tắt được",
+    "khongCoCaiDatThongBaoNay": "Không có cài đặt thông báo này",
+    "giaTriCaiDatThongBao": "Giá trị cài đặt thông báo phải là bật hoặc tắt",
+    "chuaChonCaiDatThongBao": "Chưa chọn cài đặt thông báo nào để lưu"
   }
 }
