@@ -1,7 +1,7 @@
 import "server-only";
 import { runAsReminderSweep } from "@/lib/private-work";
 import { db } from "@/lib/db";
-import { createNotification } from "@/lib/notify";
+import { createNotification, prepareNotification } from "@/lib/notify";
 import { isClosedStatus } from "@/lib/work-item-status";
 import { displayCode, legacyCode } from "@/lib/work-item-task-code";
 import { REMINDER_BATCH, reminderNotification, reminderRecipients, sweepDue, TASK_REMINDER_TYPE } from "@/lib/work-item-reminder-model";
@@ -127,15 +127,18 @@ async function sendDueDeadlineReminders(now: Date): Promise<number> {
       const code = displayCode(item, legacyCode(item.space?.key, item.taskNumber)) || item.title;
       const { title, message } = deadlineReminderNotification({ isEpic: facts.isEpic, code, title: item.title, dueDay: dueDayOf(facts) as string });
       const link = item.spaceId ? `/spaces/${item.spaceId}/work-items/${item.id}` : null;
+      // OGS-180: nhóm "due" — người nhận tắt Nhắc hạn ở Hồ sơ, hoặc không còn xem được việc (dự án Riêng tư, HR & FIN) → hủy nhắc, không gửi.
+      const data = await prepareNotification({ userId: row.recipientId, type: DEADLINE_REMINDER_TYPE, group: "due", title, message, link, workItemId: item.id });
+      if (!data) {
+        await db.workReminder.updateMany({ where: { id: row.id, status: "PENDING" }, data: { status: "CANCELLED", cancelledAt: now } });
+        continue;
+      }
       // Giành dòng + tạo Chuông + nối Chuông trong 1 giao dịch: tạo Chuông lỗi → dòng về lại Chờ gửi (không bao giờ "Đã gửi" mà
       // không có Chuông); tiến trình khác giành trước → count 0 → không tạo gì.
       const delivered = await db.$transaction(async (tx) => {
         const claimed = await tx.workReminder.updateMany({ where: { id: row.id, status: "PENDING" }, data: { status: "SENT", sentAt: now } });
         if (claimed.count === 0) return false;
-        const notification = await tx.notification.create({
-          data: { userId: row.recipientId, type: DEADLINE_REMINDER_TYPE, title, message, link },
-          select: { id: true },
-        });
+        const notification = await tx.notification.create({ data, select: { id: true } });
         await tx.workReminder.update({ where: { id: row.id }, data: { notificationId: notification.id } });
         return true;
       });

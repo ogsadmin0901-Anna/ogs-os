@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { isId } from "@/lib/ids";
 import { isHrFinSpaceType } from "@/lib/hr-fin/hr-fin-model";
 import { getAgentUserIds } from "@/lib/system-users-server";
+import { createNotifications } from "@/lib/notify";
 
 // Engine automation / SLA / notification rule của space, chạy SAU khi work item đổi (createWorkItem / updateWorkItem).
 // Chuyển từ src/actions/enterprise.ts ("use server") sang đây: các hàm nhận workItemId / spaceId / actorId tuỳ ý và
@@ -129,6 +130,8 @@ export async function emitNotifications(event: string, spaceId: string, workItem
   reporterId?: string | null;
   title: string;
   summary?: string;
+  /** OGS-180: người đã nhận thông báo mặc định của cùng sự kiện (giao việc / đến lượt duyệt) — luật space không báo trùng. */
+  skipUserIds?: readonly string[];
 }) {
   const rules = await db.notificationRule.findMany({
     where: { spaceId, event, enabled: true },
@@ -149,20 +152,23 @@ export async function emitNotifications(event: string, spaceId: string, workItem
     } catch { /* rule hỏng → bỏ qua */ }
   }
 
-  // Không báo cho chính người thao tác.
+  // Không báo cho chính người thao tác, và người đã nhận thông báo mặc định của cùng lần lưu (OGS-180).
   recipientSet.delete(ctx.actorId);
+  for (const id of ctx.skipUserIds ?? []) recipientSet.delete(id);
   const recipients = await visibleRecipients([...recipientSet], spaceId, workItemId);
   if (recipients.length === 0) return;
 
-  const notifications = recipients.map((userId) => ({
-    userId,
-    type: event,
-    title: ctx.title,
-    message: ctx.summary ?? event,
-    link: `/spaces/${spaceId}/work-items/${workItemId}`,
-  }));
-
-  await db.notification.createMany({ data: notifications });
+  // OGS-180: qua createNotifications — nhóm "system", cài đặt + lọc dự án Riêng tư / HR & FIN của người nhận, ngữ cảnh space · mã.
+  await createNotifications(
+    recipients.map((userId) => ({
+      userId,
+      type: event,
+      title: ctx.title,
+      message: ctx.summary ?? event,
+      link: `/spaces/${spaceId}/work-items/${workItemId}`,
+      workItemId,
+    })),
+  );
 }
 
 /** Bắt đầu / dừng theo dõi SLA khi work item đổi trạng thái. Gọi từ updateWorkItem. */

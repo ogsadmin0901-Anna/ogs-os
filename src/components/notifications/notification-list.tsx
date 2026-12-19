@@ -1,5 +1,6 @@
 "use client";
 
+import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { actionErrorMessage } from "@/lib/action-error";
@@ -9,12 +10,14 @@ import { Button } from "@/components/ui/button";
 import { markAsRead, markAllAsRead, deleteNotification, deleteReadNotifications } from "@/actions/notifications";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { NotificationGroupFilter, type NotificationGroupChoice } from "@/components/notifications/notification-group-filter";
 
 interface Notification {
   id: string;
   type: string;
   title: string;
   message: string;
+  context: string | null;
   link: string | null;
   read: boolean;
   createdAt: Date;
@@ -35,10 +38,17 @@ const TYPE_ICON: Record<string, string> = {
   mention: "bg-blue-100 text-blue-600",
 };
 
-export function NotificationList({ notifications }: { notifications: Notification[] }) {
+export function NotificationList({ notifications, group }: { notifications: Notification[]; group: NotificationGroupChoice }) {
   const locale = useAppLocale();
   const t = useTranslations("components.notifications.notificationList");
   const router = useRouter();
+  const [switching, startSwitch] = useTransition();
+
+  // Đổi nhóm lọc (OGS-180): ghi lên URL (?type=…) để trang tải lại danh sách ở máy chủ; "Tất cả" = bỏ tham số.
+  function handleGroup(next: NotificationGroupChoice) {
+    if (next === group) return;
+    startSwitch(() => router.replace(next === "all" ? "/notifications" : `/notifications?type=${next}`, { scroll: false }));
+  }
   const hasUnread = notifications.some((n) => !n.read);
   const hasRead = notifications.some((n) => n.read);
 
@@ -78,7 +88,8 @@ export function NotificationList({ notifications }: { notifications: Notificatio
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" aria-busy={switching || undefined}>
+      <NotificationGroupFilter value={group} onChange={handleGroup} disabled={switching} />
       {(hasUnread || hasRead) && (
         <div className="flex justify-end gap-2">
           {hasRead && (
@@ -108,8 +119,14 @@ export function NotificationList({ notifications }: { notifications: Notificatio
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" className="mb-3 text-slate-300" strokeLinecap="round">
               <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0" />
             </svg>
-            <p className="text-[14px] font-medium text-slate-500">{t("chuaCoThongBao")}</p>
-            <p className="mt-1 text-[12px] text-slate-500">{t("banDaXemHetThong")}</p>
+            {group === "all" ? (
+              <>
+                <p className="text-[14px] font-medium text-slate-500">{t("chuaCoThongBao")}</p>
+                <p className="mt-1 text-[12px] text-slate-500">{t("banDaXemHetThong")}</p>
+              </>
+            ) : (
+              <p className="text-[14px] font-medium text-slate-500">{t("khongCoThongBao")}</p>
+            )}
           </div>
         </div>
       ) : (
@@ -130,7 +147,10 @@ export function NotificationList({ notifications }: { notifications: Notificatio
                   {notif.title}
                 </p>
                 <p className="mt-0.5 text-[12px] text-slate-500">{notif.message}</p>
-                <p className="mt-1 text-[11px] text-slate-400">{formatDate(notif.createdAt, locale)}</p>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  {notif.context ? <span data-notification-context>{notif.context} · </span> : null}
+                  {formatDate(notif.createdAt, locale)}
+                </p>
               </div>
               {!notif.read && (
                 <div className="mt-2 h-2 w-2 shrink-0 rounded-full bg-blue-500" />

@@ -3744,23 +3744,36 @@
         "khongXoaDuocThongBao": "Couldn't delete the notification",
         "thongBaoChuaDoc": "Notifications — {count} unread",
         "thongBao": "Notifications",
-        "danhDauDaDoc": "Mark as read",
+        "danhDauDaDoc": "Mark all as read",
         "xoaDaDoc": "Clear read",
         "xemTatCa": "View all",
         "chuaCoThongBao": "No notifications yet",
         "chuaDoc": "Unread",
         "xoaThongBao": "Delete notification: {title}",
-        "xoa": "Delete"
+        "xoa": "Delete",
+        "khongCoThongBao": "No notifications"
       },
       "notificationList": {
         "khongXoaDuocThongBao": "Couldn't delete the notification",
         "khongDanhDauDuocThu": "Couldn't mark — try again",
         "xoaDaDoc": "Clear read",
-        "danhDauDaDoc": "Mark as read",
+        "danhDauDaDoc": "Mark all as read",
         "chuaCoThongBao": "No notifications yet",
         "banDaXemHetThong": "You've seen all notifications.",
         "xoaThongBao": "Delete notification: {title}",
-        "xoa": "Delete"
+        "xoa": "Delete",
+        "khongCoThongBao": "No notifications"
+      },
+      "notificationGroupFilter": {
+        "locTheoNhom": "Filter by notification group",
+        "nhom": {
+          "all": "All",
+          "approve": "Approvals",
+          "assign": "Assigned",
+          "due": "Due",
+          "chat": "Chat",
+          "system": "System"
+        }
       }
     },
     "os": {
@@ -4009,6 +4022,25 @@
       "languageCard": {
         "ngonNgu": "Language",
         "ngonNguHienThi": "Display language for menus, buttons and messages. The data you enter stays unchanged."
+      },
+      "notificationSettingsCard": {
+        "caiDatThongBao": "Notification settings",
+        "chonNhomThongBao": "Choose which notification groups show up in the bell. Applies to your account on every device.",
+        "luonBat": "Always on",
+        "khongLuuDuocCaiDat": "Couldn't save notification settings — try again",
+        "khongTaiDuocCaiDat": "Couldn't load notification settings — reload the page",
+        "nhom": {
+          "approve": "Approvals",
+          "assign": "Assigned",
+          "due": "Due",
+          "chat": "Chat",
+          "system": "System"
+        },
+        "goiY": {
+          "assign": "When someone assigns a task to you or changes the assignee to you",
+          "due": "Reminders at 09:00 on the due day and task reminders you're picked for",
+          "chat": "New comments and when someone mentions you"
+        }
       }
     },
     "projects": {
@@ -11346,6 +11378,11 @@
     "dealKhongThuocKhachDaChon": "The deal doesn't belong to the selected client",
     "thoiDiemKhongHopLe": "Invalid date and time",
     "chiCeoHoacAdminGanNhom": "Only the CEO or an Admin can assign a team to a customer",
-    "nhomPhuTrachKhongTonTai": "This team doesn't exist or is no longer active — choose another team"
+    "nhomPhuTrachKhongTonTai": "This team doesn't exist or is no longer active — choose another team",
+    "nhomThongBaoKhongHopLe": "Invalid notification group — pick approve, assign, due, chat or system",
+    "duyetVaHeThongLuonBat": "Approvals and System are always on and can't be turned off",
+    "khongCoCaiDatThongBaoNay": "This notification setting doesn't exist",
+    "giaTriCaiDatThongBao": "Notification setting values must be on or off",
+    "chuaChonCaiDatThongBao": "No notification setting selected to save"
   }
 }

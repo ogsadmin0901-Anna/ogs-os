@@ -23,8 +23,8 @@ async function loadTodayEvents(today: Ymd): Promise<MyWorkTodayEvent[]> {
 }
 
 async function loadNotices(session: AuthzSession): Promise<MyWorkNotice[]> {
-  // OGS-146: bỏ thông báo trỏ vào space loại Dự án khi thiếu quyền "Xem Dự án & Công việc" (như chuông).
-  const visible = await visibleNotificationWhere(session.user.blockedSpaceTypes);
+  // OGS-146 / OGS-180: cùng luật ẩn với chuông (space loại Dự án bị chặn, dự án Riêng tư, HR & FIN).
+  const visible = await visibleNotificationWhere(session.user);
   const rows = await db.notification.findMany({
     where: { userId: session.user.id, read: false, AND: [visible] },
     orderBy: { createdAt: "desc" },

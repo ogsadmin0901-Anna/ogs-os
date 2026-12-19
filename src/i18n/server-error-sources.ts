@@ -1157,4 +1157,9 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   viecConLayKhongGian: "Việc con lấy Không gian, khách, nhãn, dự án, dịch vụ của việc cha — sửa ở việc cha",
   dealKhongThuocKhachDaChon: "Deal không thuộc khách đã chọn",
   thoiDiemKhongHopLe: "Thời điểm không hợp lệ",
+  nhomThongBaoKhongHopLe: "Nhóm thông báo không hợp lệ — chọn approve, assign, due, chat hoặc system",
+  duyetVaHeThongLuonBat: "Duyệt và Hệ thống luôn bật, không tắt được",
+  khongCoCaiDatThongBaoNay: "Không có cài đặt thông báo này",
+  giaTriCaiDatThongBao: "Giá trị cài đặt thông báo phải là bật hoặc tắt",
+  chuaChonCaiDatThongBao: "Chưa chọn cài đặt thông báo nào để lưu",
 };

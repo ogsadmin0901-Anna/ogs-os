@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma, WorkItemIntake } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
+import { createNotifications, type NotificationInput } from "@/lib/notify";
 import {
   assertCanEditWorkItem,
   readableWorkItemWhere,
@@ -264,7 +265,7 @@ async function acceptEffects(spaceId: string, actorId: string, rows: IntakeDecis
       .catch(logEffectError("sla", row.id));
   }
   const specs = await ruleRecipients(spaceId, "item_created");
-  const data: Prisma.NotificationCreateManyInput[] = [];
+  const data: NotificationInput[] = [];
   for (const row of rows) {
     const candidates = [...resolveRecipients(specs, row), ...(row.reporterId ? [row.reporterId] : [])].filter((id) => id !== actorId);
     const recipients = await visibleUserIds(candidates, spaceId, row.securityLevelId);
@@ -278,12 +279,13 @@ async function acceptEffects(spaceId: string, actorId: string, rows: IntakeDecis
       });
     }
   }
-  if (data.length > 0) await db.notification.createMany({ data });
+  // OGS-180: qua createNotifications — nhóm duyệt, lọc dự án Riêng tư / HR & FIN, ngữ cảnh space · mã.
+  if (data.length > 0) await createNotifications(data);
 }
 
 /** DECLINE: người đề xuất (nếu không phải người quyết định) nhận `intake_declined` kèm lý do. */
 async function declineEffects(spaceId: string, actorId: string, rows: IntakeDecisionRow[], reason: string): Promise<void> {
-  const data: Prisma.NotificationCreateManyInput[] = [];
+  const data: NotificationInput[] = [];
   for (const row of rows) {
     if (!row.reporterId || row.reporterId === actorId) continue;
     const visible = await visibleUserIds([row.reporterId], spaceId, row.securityLevelId);
@@ -296,7 +298,8 @@ async function declineEffects(spaceId: string, actorId: string, rows: IntakeDeci
       link: itemLink(spaceId, row.id),
     });
   }
-  if (data.length > 0) await db.notification.createMany({ data });
+  // OGS-180: qua createNotifications — nhóm duyệt, lọc dự án Riêng tư / HR & FIN, ngữ cảnh space · mã.
+  if (data.length > 0) await createNotifications(data);
 }
 
 /**
