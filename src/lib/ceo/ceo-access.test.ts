@@ -19,7 +19,8 @@ test("quyền 'Xem Tổng quan CEO' có trong catalog, mặc định CHỈ vai t
   const holders = Object.entries(DEFAULT_ROLE_GRANTS)
     .filter(([, grants]) => (grants as readonly string[]).includes(CEO_PERMISSION))
     .map(([role]) => role);
-  assert.deepEqual(holders, ["ceo"]);
+  // OGS-166: vai trò CEO của V6.3 (v63_ceo) cũng có — cùng người CEO, gán theo cột Vai trò V6.3.
+  assert.deepEqual(holders, ["ceo", "v63_ceo"]);
 });
 
 test("menu Tổng quan CEO: có quyền mới thấy, không có quyền thì ẩn", () => {

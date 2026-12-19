@@ -137,3 +137,60 @@ chỉ Admin hệ thống. **Mỗi dòng = 1 dự án**, Project_ID = mã dự á
 | `project-import-fixtures.ts` | Bộ mẫu giả 21 dòng PRJ001–PRJ021 + bộ lỗi |
 | `project-import.db.test.ts` | AC1–AC5 trên Postgres thật (chỉ chạy khi có `PROJECT_IMPORT_TEST_DATABASE_URL`, từ chối DB `ogs_os*`) |
 | `src/actions/project-import.ts` | Server actions (kiểm Admin hệ thống đầu tiên) |
+
+## Chuyển dữ liệu cũ sang V6.3 có duyệt (OGS-182)
+
+Lệnh `npm run data:v63` — sửa giá trị cột của **dòng đang có** trên OS (không tạo / xoá dòng), mỗi lần chuyển có bảng đối chiếu Excel để
+Anna duyệt ngoài hệ thống. Không nhập Google Sheet.
+
+```bash
+# 1. Xem trước — CHỈ ĐỌC (transaction READ ONLY), chạy được ở mọi DB kể cả production. Xuất DOI-CHIEU-V63-<ngày>-<giờ>.xlsx
+npm run data:v63 -- preview [--only invoice-revenue-type | OGS-180] [--out ./doi-chieu]
+# 2. Anna sửa cột "Giá trị mới" ở sheet "Đối chiếu" (nhận mã hoặc chữ: Doanh thu / Đặt cọc / Thu hộ (TK 3388)), gửi lại file.
+# 3. Áp đúng file đã duyệt — BẮT BUỘC --approved-by. Người có quyền DB production chạy, sau khi Anna duyệt.
+npm run data:v63 -- apply --file ./doi-chieu/da-duyet.xlsx --approved-by "Anna" [--approved-at "2026-12-20 09:30"] [--by "Tên người chạy"]
+# 4. Hoàn tác theo lô (cũng phải có người duyệt)
+npm run data:v63 -- rollback --batch IMP-20261220-001 --approved-by "Anna"
+```
+
+| Tình huống | Xử lý |
+|---|---|
+| apply / rollback thiếu `--approved-by` | Từ chối trước khi mở DB, không ghi gì |
+| File thiếu cột, bảng / cột không có trong danh sách được chuyển, Giá trị mới sai, dòng trùng | Dừng cả lô, liệt kê dòng lỗi |
+| Giá trị cũ trong file không còn khớp DB / dòng không còn | Dừng cả lô (1 transaction, khoá dòng FOR UPDATE), không áp dòng nào, liệt kê dòng lệch |
+| Dòng Giá trị mới = Giá trị cũ | Bỏ qua (không ghi, không liên kết) |
+| Áp xong | 1 lô `import_batch` (kind `DATA_FIX_V63`, mã IMP-…, `confirmedAt` = giờ duyệt, summary có từng ô cũ → mới + số dòng bảng trước / sau), 1 `import_record` / ô đã đổi (source `DATA_FIX`, entityType `FIELD_UPDATE`), 1 dòng `audit_log` (`data_fix.apply`: người duyệt, giờ duyệt, mã lô, số dòng, file + sha256, người chạy) |
+| Số dòng bảng giảm sau khi ghi | Huỷ cả lô (lệnh chỉ UPDATE — chốt an toàn) |
+| Hoàn tác | Cả lô hoặc không ô nào: ô đã bị sửa tiếp sau khi áp → dừng, liệt kê; dòng đã bị xoá → bỏ qua. Ghi `audit_log` `data_fix.rollback`. `npm run import:rollback` trên lô này báo dùng lệnh trên |
+
+Chốt "chỉ DB giả" (`importRefusal`) vẫn giữ cho `import:legacy` / `import:rollback`; chỉ lệnh `data:v63 apply | rollback` có
+`--approved-by` mới được ghi DB production.
+
+Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). Hiện có:
+
+- `invoice-revenue-type` (OGS-182, mục áp): gắn Loại doanh thu cho hóa đơn cũ — đề xuất mặc định "Doanh thu" (giá trị db push điền),
+  Ghi chú có hợp đồng, số HĐ, ngày, tiền trước VAT để Anna nhận ra khoản Đặt cọc / Thu hộ.
+- `ogs180-notification-category`, `-read-at`, `-work-item`, `-context` (OGS-180, **chỉ xem trước**, `data-fix-ogs180.ts`): dựng cũ → mới
+  đúng như 7 câu UPDATE của `prisma/sql/2026-12-19-ogs180-notifications.sql` (nhóm theo loại, giờ đọc = giờ tạo, gắn việc theo link,
+  dòng ngữ cảnh). Chọn cả 4 bằng `--only OGS-180`.
+
+**Mục chỉ xem trước** (`previewOnly`): file SQL của US tự chạy khi phát hành (không sửa file). Dòng ra sheet riêng **"Chỉ xem trước"**
+(lệnh `apply` chỉ đọc sheet "Đối chiếu" và từ chối dòng của mục này). Chỉ lấy dòng câu UPDATE sẽ đổi → file đã chạy rồi thì 0 dòng. DB
+chưa có cột (chưa db push) → chạy `proposalSqlBeforePush` (giá trị cũ = giá trị db push điền). Luật phát hành: README gốc, mục CI/CD.
+Đã kiểm trên Postgres thật: xem trước (cả trước và sau db push) khớp đúng từng ô file SQL đổi, DB không đổi; chạy file xong → 0 dòng.
+
+Thêm lần chuyển mới:
+- Sửa dữ liệu bằng lệnh áp có duyệt: 1 mục trong `DATA_FIX_CONVERSIONS` (bảng, cột, kiểu, giá trị được phép, câu SELECT đề xuất 5 cột
+  `id, code, old, new, note`). Lần chuyển mà DB chưa có cột và không có `proposalSqlBeforePush` → xem trước tự bỏ qua, ghi lý do.
+- US có file SQL sửa dòng cũ (OGS-168, 169, 171…): mục `previewOnly: true` + `sqlFile` + câu SELECT chỉ lấy dòng câu UPDATE sẽ đổi (+
+  `proposalSqlBeforePush` nếu cột do db push tạo), kèm test so với file SQL như `data-fix-conversions.test.ts`. Không bỏ câu UPDATE khỏi
+  file SQL.
+
+| File | Việc |
+|---|---|
+| `data-fix-conversions.ts` | Danh sách lần chuyển + cột được phép sửa (thuần) |
+| `data-fix-ogs180.ts` | Mục chỉ xem trước của OGS-180 (thuần) |
+| `data-fix-model.ts` | Bảng đối chiếu (dựng / đọc lại), kiểm dòng, so giá trị cũ, chặn chạy, giờ duyệt, nội dung audit (thuần) |
+| `data-fix.ts` | Khung xem trước / áp / hoàn tác qua `DataFixStore` |
+| `data-fix-db.ts`, `data-fix-memory.ts` | Bản Prisma (DB thật) / bản bộ nhớ (test) |
+| `data-fix-cli.ts`, `scripts/data-v63.ts` | Lệnh |

@@ -2,9 +2,12 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { GoalIcon, GoalStatusLozenge, KeyResultIcon, PersonAvatar } from "@/components/goals/goal-ui";
 import { KrProgress } from "@/components/goals/kr-progress";
-import { fmtDateVN, fmtRelativeVi } from "@/lib/date-range";
+import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
+import { useFormat } from "@/components/i18n/use-format";
+import { fmtDateVN } from "@/lib/date-range";
 import type { FilteredGoalNode } from "@/lib/goal-tree-filter";
 import type { GoalKrItem, GoalListNode } from "@/lib/goal-types";
 
@@ -31,6 +34,7 @@ const INDENT_CELLS = "pl-[calc(var(--depth)*12px_+_28px)] md:pl-0";
 const ROW = "group border-b border-slate-100 px-3 py-2 transition-colors md:flex md:items-center md:gap-3 md:px-4";
 
 export function GoalRow({ node, depth, actions }: { node: FilteredGoalNode; depth: number; actions: RowActions }) {
+  const t = useTranslations("components.goals.goalListRows");
   const hasKids = node.children.length > 0 || node.visibleKrs.length > 0;
   const isOpen = hasKids && actions.isOpen(node.id);
   const goalRef: GoalRef = { id: node.id, title: node.title, canEdit: node.canEdit };
@@ -43,7 +47,7 @@ export function GoalRow({ node, depth, actions }: { node: FilteredGoalNode; dept
           <button
             type="button"
             onClick={() => hasKids && actions.toggle(node.id)}
-            aria-label={isOpen ? "Thu gọn" : "Mở rộng"}
+            aria-label={isOpen ? t("thuGon") : t("moRong")}
             aria-expanded={hasKids ? isOpen : undefined}
             tabIndex={hasKids ? 0 : -1}
             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded text-slate-500 transition-colors hover:bg-slate-200/60 hover:text-slate-800 ${hasKids ? "" : "invisible"}`}
@@ -65,12 +69,12 @@ export function GoalRow({ node, depth, actions }: { node: FilteredGoalNode; dept
           {/* Thao tác nhanh: chỉ desktop (hover). Mobile dùng trang chi tiết. */}
           <div className="hidden shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 md:flex">
             {node.canEdit && (
-              <IconButton label="Thêm Key Result" onClick={() => actions.onAddKr(goalRef)}>
+              <IconButton label={t("themKeyResult")} onClick={() => actions.onAddKr(goalRef)}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 17l6-6 4 4 8-8" /><path d="M17 7h4v4" /></svg>
               </IconButton>
             )}
             {actions.canCreate && (
-              <IconButton label="Thêm goal con" onClick={() => actions.onAddChild(node.id)}>
+              <IconButton label={t("themGoalCon")} onClick={() => actions.onAddChild(node.id)}>
                 <PlusIcon />
               </IconButton>
             )}
@@ -129,6 +133,8 @@ function RowCells({
   epicCount?: number;
   lastUpdateAt: Date | null;
 }) {
+  const t = useTranslations("components.goals.goalListRows");
+  const fmt = useFormat();
   const due = fmtDateVN(endDate);
   return (
     <>
@@ -136,16 +142,16 @@ function RowCells({
         <GoalStatusLozenge status={status} score={score} />
       </div>
       <div className="shrink-0 text-[12px] tabular-nums text-slate-600 md:w-[92px]">
-        {due ?? <span className="text-slate-400" aria-label="Chưa đặt ngày mục tiêu">—</span>}
+        {due ?? <span className="text-slate-400" aria-label={t("chuaDatNgayMucTieu")}>—</span>}
       </div>
       <div className="ml-auto flex shrink-0 justify-center md:ml-0 md:w-[64px]">
         <PersonAvatar person={owner} size={24} />
       </div>
       <div className="hidden w-[48px] shrink-0 text-center text-[12px] tabular-nums text-slate-600 lg:block">
-        {epicCount == null ? null : epicCount > 0 ? epicCount : <span className="text-slate-400" aria-label="Không có">—</span>}
+        {epicCount == null ? null : epicCount > 0 ? epicCount : <span className="text-slate-400" aria-label={t("khongCo")}>—</span>}
       </div>
       <div className="hidden w-[92px] shrink-0 text-[12px] text-slate-500 xl:block" suppressHydrationWarning>
-        {lastUpdateAt ? fmtRelativeVi(lastUpdateAt) : "Chưa cập nhật"}
+        {lastUpdateAt ? fmt.relative(lastUpdateAt) : t("chuaCapNhat")}
       </div>
     </>
   );
@@ -171,28 +177,26 @@ export function PlusIcon() {
   );
 }
 
+/**
+ * Danh sách mục tiêu rỗng — bộ trạng thái dùng chung (OGS-63 / OGS-167): đang lọc → "Không có kết quả" + Xoá bộ lọc; chưa có mục tiêu
+ * nào → "Chưa có dữ liệu" + nút Tạo (chỉ khi người xem có quyền tạo).
+ */
 export function EmptyState({ filtering, canCreate, onCreate, onClear }: { filtering: boolean; canCreate: boolean; onCreate: () => void; onClear: () => void }) {
-  if (filtering) {
-    return (
-      <div className="px-4 py-12 text-center">
-        <p className="text-[13px] text-slate-600">Không có goal nào khớp bộ lọc.</p>
-        <button type="button" onClick={onClear} className="mt-2 text-[13px] font-medium text-blue-600 hover:underline">Xoá lọc</button>
-      </div>
-    );
-  }
+  const t = useTranslations("components.goals.goalListRows");
+  if (filtering) return <ScreenNoResults hint={t("khongCoGoalKhop")} onClear={onClear} />;
   return (
-    <div className="px-4 py-14 text-center">
-      <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-orange-50">
-        <GoalIcon isParent size={20} />
-      </div>
-      <p className="mt-3 text-[14px] font-semibold text-slate-800">Chưa có goal nào</p>
-      <p className="mt-1 text-[13px] text-slate-500">Tạo goal đầu tiên, thêm Key Result rồi gắn các Epic để theo dõi.</p>
-      {canCreate && (
-        <button type="button" onClick={onCreate} className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-md bg-blue-600 px-4 text-[13px] font-semibold text-white hover:bg-blue-700">
-          <PlusIcon />
-          Tạo goal
-        </button>
-      )}
-    </div>
+    <ScreenEmpty
+      icon={<GoalIcon isParent size={20} />}
+      title={t("chuaCoGoalNao")}
+      hint={t("taoGoalDauTien")}
+      action={
+        canCreate ? (
+          <button type="button" onClick={onCreate} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-blue-600 px-4 text-[13px] font-semibold text-white hover:bg-blue-700">
+            <PlusIcon />
+            {t("taoGoal")}
+          </button>
+        ) : undefined
+      }
+    />
   );
 }

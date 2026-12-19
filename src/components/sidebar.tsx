@@ -4,8 +4,12 @@ import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStor
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
+  Bell,
+  Briefcase,
   Building2,
   CalendarDays,
+  Clock,
+  House,
   ChevronUp,
   Database,
   FolderKanban,
@@ -14,7 +18,9 @@ import {
   ClipboardList,
   ListChecks,
   LogOut,
+  MapIcon,
   MessageSquare,
+  MessageSquarePlus,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -30,7 +36,10 @@ import { useChatUnreadCounts } from "@/components/chat/realtime-chat-provider";
 import { LanguageSwitch } from "@/components/i18n/language-switch";
 import { MenuIcon } from "@/components/menu/menu-icon";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { CALENDAR_HREF, activeAppNavKey, isCalendarPage, type AppNavKey, type ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { CALENDAR_HREF, activeAppNavKey, isCalendarPage, type ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { activeV63NavKey, type V63TabLink } from "@/lib/app-shell/v63-nav-model";
+import type { ShellNavItem, ShellNavKey } from "@/lib/app-shell/shell-nav-model";
+import { OPEN_FEEDBACK_EVENT } from "@/components/feedback-widget";
 import { activeMenuHref, type ResolvedMenuSection } from "@/lib/menu/menu-layout";
 import { SIDEBAR_COLLAPSED_KEY, parseSidebarCollapsed } from "@/lib/app-shell/shell-ux-model";
 import { OsTooltip } from "@/components/ui/os-tooltip";
@@ -44,16 +53,13 @@ import { useTranslations } from "next-intl";
 // Dùng chung cho desktop (cố định 240px) và menu "Thêm" trượt trên điện thoại (src/components/mobile-nav.tsx).
 // OGS-74: máy tính (≥ 1024px) thu gọn được thành cột icon 64px (nhớ trên máy — localStorage); tablet (768–1023px) luôn là cột icon.
 
-export interface ShellNavItem {
-  key: AppNavKey;
-  num: string | null;
-  label: string;
-  href: string;
-}
+export type { ShellNavItem };
 
 export interface AppShellProps {
-  /** Mục người xem được thấy, link đã chốt (01 / 02 → space đầu tiên). */
+  /** Mục người xem được thấy, link đã chốt (01 / 02 → space đầu tiên). Có vai trò V6.3 → menu V6.3 theo vai trò (OGS-166). */
   navItems: ShellNavItem[];
+  /** Thanh dưới V6.3 của vai trò (OGS-166); null / không có = người dùng cũ (thanh dưới cũ). */
+  v63Tabs?: V63TabLink[] | null;
   /** Space người xem có (thứ tự danh sách space) — biết trang space thuộc 01 hay 02, liệt kê ở menu người dùng. */
   spaces: ShellSpace[];
   user: { name: string; avatarUrl: string | null; roleText: string };
@@ -129,7 +135,22 @@ function modeClasses(mode: SidebarMode) {
   return { full: "hidden lg:block", width: "w-16 lg:w-60" };
 }
 
-const NAV_ICON: Record<AppNavKey, LucideIcon> = {
+const NAV_ICON: Record<ShellNavKey, LucideIcon> = {
+  // Menu V6.3 (OGS-166)
+  "ceo-overview": LayoutDashboard,
+  home: House,
+  "finance-home": Wallet,
+  "people-home": UserRound,
+  tasks: ListChecks,
+  calendar: CalendarDays,
+  attendance: Clock,
+  clients: Users,
+  "commercial-ops": Briefcase,
+  people: UserCog,
+  notifications: Bell,
+  feedback: MessageSquarePlus,
+  "module-map": MapIcon,
+  // Menu cũ (+ finance / data-hub / company-hub / chat dùng chung)
   "my-work": ListChecks,
   "all-work": ClipboardList,
   crm: Users,
@@ -155,6 +176,7 @@ function IconTip({ label, children, mode }: { label: string; children: React.Rea
 
 export function AppSidebar({
   navItems,
+  v63Tabs,
   spaces,
   user,
   userMenu,
@@ -173,8 +195,11 @@ export function AppSidebar({
   const branding = useBranding();
   const unread = useChatUnreadCounts(chatUnread);
   const totalUnread = Object.values(unread).reduce((s, n) => s + n, 0);
-  const active = activeAppNavKey(pathname, search, spaces);
-  const calendarOn = showCalendar && isCalendarPage(pathname, search);
+  // OGS-166: menu V6.3 có mục sáng theo luật riêng (Công việc / Lịch, Clients, People…); Lịch đã nằm trong menu nên không thêm mục Lịch riêng.
+  const isV63 = !!v63Tabs;
+  const active: ShellNavKey | null = isV63 ? activeV63NavKey(pathname, search, spaces) : activeAppNavKey(pathname, search, spaces);
+  const withCalendar = showCalendar && !isV63;
+  const calendarOn = withCalendar && isCalendarPage(pathname, search);
   const mc = modeClasses(mode);
   const collapsed = mode === "collapsed";
 
@@ -220,12 +245,16 @@ export function AppSidebar({
       <nav aria-label={t("dieuHuong")} className="mt-6 min-h-0 flex-1 overflow-y-auto px-3 pb-3 scrollbar-thin">
         <p className={cn("mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/60", mc.full)}>{t("dieuHuong")}</p>
         <ul className="space-y-1">
-          {navItems.map((item) => {
+          {navItems.map((item, index) => {
             const on = item.key === active;
+            // Menu V6.3: vạch mảnh giữa các nhóm (dấu · của Mockup).
+            const divider = index > 0 && item.group !== undefined && item.group !== navItems[index - 1].group && (
+              <li key={`group-${item.group}`} role="separator" aria-hidden className="mx-2 my-2 border-t border-white/10" />
+            );
             const badge = item.key === "chat" && totalUnread > 0 ? totalUnread : 0;
             const Icon = NAV_ICON[item.key];
             const title = item.label; // OGS-88: chỉ hiện chữ, số mục (num) dùng nội bộ
-            const calendarItem = showCalendar && item.key === "my-work" && (
+            const calendarItem = withCalendar && item.key === "my-work" && (
               <li key="calendar">
                 <Link
                   href={CALENDAR_HREF}
@@ -242,15 +271,20 @@ export function AppSidebar({
               </li>
             );
             return [
+              divider,
               <li key={item.key}>
                 <IconTip label={title} mode={mode}>
-                  <Link
+                  <NavLink
                     href={item.href}
-                    onClick={onNavigate}
+                    onClick={() => {
+                      onNavigate?.();
+                      // Gửi góp ý (menu V6.3): mở hộp góp ý thay vì chuyển trang.
+                      if (item.action === "feedback") window.dispatchEvent(new Event(OPEN_FEEDBACK_EVENT));
+                    }}
                     aria-current={on ? "page" : undefined}
                     aria-label={mode === "expanded" ? undefined : title}
                     className={cn(
-                      "relative flex h-9 w-full items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+                      "relative flex h-9 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
                       mode === "auto" && "justify-center lg:justify-start",
                       collapsed && "justify-center",
                       on ? "bg-[#2F5A3F] font-semibold text-white" : "text-white/75 hover:bg-white/5 hover:text-white",
@@ -269,7 +303,7 @@ export function AppSidebar({
                         {badge > 99 ? "99+" : badge}
                       </span>
                     )}
-                  </Link>
+                  </NavLink>
                 </IconTip>
               </li>,
               calendarItem,
@@ -288,6 +322,29 @@ export function AppSidebar({
         mode={mode}
       />
     </aside>
+  );
+}
+
+/** Mục menu: có link → Link; không (Gửi góp ý của menu V6.3) → nút. */
+function NavLink({
+  href,
+  children,
+  ...rest
+}: { href: string | null; children: React.ReactNode; onClick: () => void; className: string } & Pick<
+  React.AriaAttributes,
+  "aria-current" | "aria-label"
+>) {
+  if (href) {
+    return (
+      <Link href={href} {...rest}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" {...rest} aria-current={undefined} aria-haspopup="dialog">
+      {children}
+    </button>
   );
 }
 

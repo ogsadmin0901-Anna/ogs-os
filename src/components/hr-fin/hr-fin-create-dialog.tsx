@@ -10,7 +10,7 @@ import { CustomSelect } from "@/components/custom-select";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { createHrFinWorkItem, listHrFinEmployeeOptions } from "@/actions/hr-fin";
 import { actionErrorMessage } from "@/lib/action-error";
-import { isHttpUrl, type HrFinGroupValue } from "@/lib/hr-fin/hr-fin-model";
+import { hrFinWorkTypeLabelKey, isHttpUrl, type HrFinGroupValue } from "@/lib/hr-fin/hr-fin-model";
 import { EmployeeMultiField, type EmployeeOption } from "@/components/hr-fin/employee-multi-field";
 import { PeriodField, type PeriodValue } from "@/components/hr-fin/period-field";
 import { SensitiveNumberWarning } from "@/components/hr-fin/sensitive-number-warning";
@@ -64,6 +64,7 @@ function DialogBody({ onClose, spaceId, members, workTypes, defaultGroup }: {
   defaultGroup: HrFinGroupValue | null;
 }) {
   const t = useTranslations("components.hrFin.hrFinCreateDialog");
+  const tType = useTranslations("common.hrFinWorkType");
   const router = useRouter();
   const titleId = useId();
   const nameId = useId();
@@ -148,7 +149,7 @@ function DialogBody({ onClose, spaceId, members, workTypes, defaultGroup }: {
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t("loaiViec")}>
               <CustomSelect value={typeId} onChange={setTypeId} aria-label={t("loaiViec")}
-                options={workTypes.map((w) => ({ value: w.id, label: w.name }))} />
+                options={workTypes.map((w) => { const key = hrFinWorkTypeLabelKey(w.name); return { value: w.id, label: key ? tType(key) : w.name }; })} />
             </Field>
             <Field label={t("nhom")}>
               <CustomSelect value={group} onChange={setGroup} aria-label={t("nhom")}

@@ -401,6 +401,63 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
   };
 }
 
+// ---------- Bước 1 (việc hệ thống tự sinh) ----------
+
+/** Việc hệ thống tự sinh theo luật nghiệp vụ (vd "Soạn phụ lục" khi khách xác nhận báo giá — OGS-176). */
+export interface AutoTaskInput {
+  spaceId: string;
+  typeId: string | null;
+  title: string;
+  description: string;
+  area: WorkAreaValue;
+  workspace: WorkWorkspaceValue;
+  customerId: string | null;
+  brandId: string | null;
+  opsGroup: "HR" | "FIN" | null;
+  /** Hạn ngày "YYYY-MM-DD". */
+  deadline: string | null;
+  docUrl: string | null;
+}
+
+/**
+ * Kế hoạch tạo việc hệ thống tự sinh — KHÔNG kiểm quyền Không gian / thành viên space của người gọi (luật nghiệp vụ đã quyết việc phải có,
+ * vd Quản lý lưu xác nhận báo giá sinh việc FIN dù không ở space HR & FIN). Chỉ dùng cho việc do hệ thống sinh, nơi gọi đã kiểm quyền thao
+ * tác gốc. Người tạo = người gọi, chưa giao ai, trạng thái Cần làm. Ghi bằng writeTaskCore trong giao dịch của nơi gọi, xong gọi finishTaskCore.
+ */
+export function planAutoTaskCore(session: AuthSession, input: AutoTaskInput): TaskCorePlan {
+  const description = quickCreateDescription(input.description) ?? null;
+  return {
+    work: {
+      session,
+      spaceId: input.spaceId,
+      title: input.title,
+      typeName: null,
+      description,
+      isDeal: false,
+      data: {
+        title: input.title,
+        spaceId: input.spaceId,
+        reporterId: session.user.id,
+        intake: "ACCEPTED",
+        description,
+        typeId: input.typeId,
+        status: "TODO",
+        priority: "MEDIUM",
+        deadline: input.deadline ? new Date(`${input.deadline}T00:00:00Z`) : null,
+        area: input.area,
+        workspace: input.workspace,
+        brandId: input.brandId,
+        ...(input.opsGroup ? { opsGroup: input.opsGroup } : {}),
+        ...(input.docUrl ? { docUrl: input.docUrl } : {}),
+      },
+    },
+    group: null,
+    customerId: input.customerId,
+    dealId: null,
+    userId: session.user.id,
+  };
+}
+
 // ---------- Bước 2: ghi (trong giao dịch của nơi gọi) ----------
 
 export type TaskCoreWritten = WorkItem & { readonly newProjectEpic?: WorkItem | null };

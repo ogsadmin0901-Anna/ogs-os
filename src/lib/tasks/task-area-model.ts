@@ -14,14 +14,15 @@ export const isWorkArea = (v: unknown): v is WorkAreaValue => typeof v === "stri
 
 // ---------- Vai trò → Không gian được chọn khi tạo (spec mục 8) ----------
 
-/** Vai trò toàn app (Role.key). Kế toán có sẵn = "accountant"; "finance" nhận thêm nếu sau này tạo role đó. */
+/** Vai trò toàn app (Role.key). Kế toán có sẵn = "accountant"; "finance" nhận thêm nếu sau này tạo role đó. Vai V6.3 (OGS-166, tiền tố
+ * v63_) tính như vai cũ cùng nghĩa. */
 export const CEO_ROLE_KEY = "ceo";
-export const FINANCE_ROLE_KEYS: readonly string[] = ["accountant", "finance"];
+export const CEO_ROLE_KEYS: readonly string[] = [CEO_ROLE_KEY, "v63_ceo"];
+export const FINANCE_ROLE_KEYS: readonly string[] = ["accountant", "finance", "v63_fin"];
 /** People = HR Admin (OGS-168). */
-export const PEOPLE_ROLE_KEYS: readonly string[] = ["hr_admin"];
-/** Manager = vai Commercial Manager gán ở Tài khoản & quyền (OGS-174, Anna chốt 19/12). Tạo / chọn việc như Staff (Clients + Nội bộ). */
-export const MANAGER_ROLE_KEY = "commercial_manager";
-export const MANAGER_ROLE_KEYS: readonly string[] = [MANAGER_ROLE_KEY];
+export const PEOPLE_ROLE_KEYS: readonly string[] = ["hr_admin", "v63_ppl"];
+/** Manager = vai Commercial Manager V6.3 (v63_mgr của OGS-166, Anna chốt 19/12 — không tạo vai riêng). Tạo / chọn việc như Staff. */
+export const MANAGER_ROLE_KEYS: readonly string[] = ["v63_mgr"];
 
 export interface AreaActor {
   /** Admin hệ thống (enum ADMIN hoặc role isAdmin). */
@@ -35,7 +36,7 @@ const STAFF_AREAS: readonly WorkAreaValue[] = ["CLIENTS", "INTERNAL"];
 const FINANCE_AREAS: readonly WorkAreaValue[] = ["FINANCE", "CLIENTS", "INTERNAL"];
 const PEOPLE_AREAS: readonly WorkAreaValue[] = ["PEOPLE", "INTERNAL"];
 
-const isCeoOrAdmin = (a: AreaActor) => a.isAdmin || a.roleKeys.includes(CEO_ROLE_KEY);
+const isCeoOrAdmin = (a: AreaActor) => a.isAdmin || a.roleKeys.some((k) => CEO_ROLE_KEYS.includes(k));
 const hasFinanceRole = (a: AreaActor) => a.roleKeys.some((k) => FINANCE_ROLE_KEYS.includes(k));
 const hasPeopleRole = (a: AreaActor) => a.roleKeys.some((k) => PEOPLE_ROLE_KEYS.includes(k));
 

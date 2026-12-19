@@ -218,7 +218,7 @@ export async function commitCustomerImport(spaceId: string, table: string[][], m
   }
 
   const userId = session.user.id;
-  // OGS-174: khách mới do Manager / Staff nhập gắn team = phòng ban chính của người nhập (CEO / Admin: chưa gắn team).
+  // OGS-174: khách mới gắn team V6.3 của người nhập (User.team_id; không có team → chưa gắn).
   const teamId = newCustomerTeamId(session.user.workScope);
   // Khách mới từ file nhận Trạng thái hồ sơ mặc định (Pitching — OGS-57).
   const profileStatusId = todo.some((t) => t.status === "create") ? await defaultProfileStatusFor(sid) : null;

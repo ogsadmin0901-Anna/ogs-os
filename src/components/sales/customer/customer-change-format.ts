@@ -11,6 +11,7 @@ import type { Translate } from "@/i18n/translate";
 import { CUSTOMER_CODE_FIELD } from "@/lib/crm/customer-code-model";
 import { VIA_CLAUDE_FIELD } from "@/lib/mcp/via-claude";
 import { isClientStatus } from "@/lib/crm/client-status-model";
+import { CUSTOMER_QUOTE_FIELD } from "@/lib/quotes/quote-model";
 
 const FIELD_LABEL = (t: Translate): Record<string, string> => ({
   name: t("ten"),
@@ -66,12 +67,21 @@ const FIELD_LABEL = (t: Translate): Record<string, string> => ({
   created: t("taoKhachHang"),
   // OGS-77: thao tác qua connector MCP (src/lib/mcp/tools-crm.ts) — 1 dòng "Thao tác qua Claude/MCP: Sửa trạng thái hồ sơ".
   [VIA_CLAUDE_FIELD]: t("thaoTacQuaClaudeMcp"),
+  // OGS-176: việc của báo giá (tạo, duyệt, gửi, khách xác nhận, lần xác nhận bị từ chối) — 1 dòng "Báo giá: <nhãn> v2 — …".
+  [CUSTOMER_QUOTE_FIELD]: t("baoGia"),
 });
 
 /** Dòng "thao tác qua Claude/MCP" (OGS-77) → chữ cả dòng (không có giá trị cũ → mới); dòng khác → null. */
 export function viaClaudeChangeText(t: Translate, field: string, newValue: string | null): string | null {
   if (field !== VIA_CLAUDE_FIELD) return null;
   const label = FIELD_LABEL(t)[VIA_CLAUDE_FIELD];
+  return newValue ? `${label}: ${newValue}` : label;
+}
+
+/** Dòng báo giá (OGS-176) → chữ cả dòng "Báo giá: …" (nội dung lưu sẵn ở newValue); dòng khác → null. */
+export function quoteChangeText(t: Translate, field: string, newValue: string | null): string | null {
+  if (field !== CUSTOMER_QUOTE_FIELD) return null;
+  const label = FIELD_LABEL(t)[CUSTOMER_QUOTE_FIELD];
   return newValue ? `${label}: ${newValue}` : label;
 }
 

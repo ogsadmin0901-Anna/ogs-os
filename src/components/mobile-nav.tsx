@@ -59,17 +59,20 @@ export function MobileNavDrawer({ open, onClose, shell }: { open: boolean; onClo
           </Suspense>
         </div>
         <div className="shrink-0 space-y-0.5 border-t border-white/10 px-3 py-2">
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              window.dispatchEvent(new Event(OPEN_FEEDBACK_EVENT));
-            }}
-            className={EXTRA_ITEM}
-          >
-            <MessageSquarePlus size={16} className="shrink-0" aria-hidden />
-            {t("guiGopY")}
-          </button>
+          {/* OGS-166: menu V6.3 đã có mục "Gửi góp ý" trong danh sách → không lặp lại ở đây. */}
+          {!shell.v63Tabs && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                window.dispatchEvent(new Event(OPEN_FEEDBACK_EVENT));
+              }}
+              className={EXTRA_ITEM}
+            >
+              <MessageSquarePlus size={16} className="shrink-0" aria-hidden />
+              {t("guiGopY")}
+            </button>
+          )}
           <InstallAppMenuItem className={EXTRA_ITEM} />
         </div>
       </div>

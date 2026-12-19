@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Ymd } from "@/lib/calendar-time";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -8,28 +9,32 @@ import { ArrowRight, CheckCircle2, Plus } from "lucide-react";
 import { ALL_WORK_PATH, allWorkItemHref } from "@/lib/all-work/all-work-model";
 import { getMyTasks } from "@/actions/my-tasks";
 import { actionErrorMessage } from "@/lib/action-error";
-import { MY_WORK_OPEN_CAP, type MyWorkData, type MyWorkEntry, type MyWorkScope, type MyWorkSide } from "@/lib/my-work-types";
+import type { MyWorkData, MyWorkEntry, MyWorkScope, MyWorkSide } from "@/lib/my-work-types";
 import type { TaskStatusChange } from "@/components/spaces/calendar/use-task-detail";
 import { QuickCreateDialog } from "@/components/quick-create/quick-create-button";
 import { STATUS_LABEL } from "./my-work-format";
+import { entryKey, upcomingDeadlines } from "./my-work-cards-model";
 import {
-  entryKey,
-  DEFAULT_FILTERS,
-  MY_TASKS_PREFS_KEY,
-  cardCounts,
-  isFiltered,
-  parseMyTasksPrefs,
-  upcomingDeadlines,
-  visibleEntries,
-  type MyTasksPrefs,
-  type MyWorkCard,
-  type MyWorkFilters,
-} from "./my-work-cards-model";
+  DEFAULT_PLAN_FILTERS,
+  MY_PLAN_PREFS_KEY,
+  buildPlan,
+  groupByDay,
+  mergePlanState,
+  parsePlanPrefs,
+  planRange,
+  planStateFromParams,
+  shiftAnchor,
+  writePlanParams,
+  type MyPlanPrefs,
+  type PlanFilters,
+  type PlanStatus,
+  type PlanView,
+} from "@/lib/my-work-plan-model";
+import { NoDeadlineGroup, PlanFacets, PlanMonthGrid, PlanProgress, PlanStatusCells, PlanToolbar, PlanWeekGrid } from "./my-work-plan";
 import { MyTaskDrawer } from "./my-task-drawer";
 import { MyTaskMobileDetail } from "./my-task-mobile-detail";
 import { MyTasksMobile } from "./my-tasks-mobile";
-import { MyTasksFilters } from "./my-tasks-filters";
-import { MyTasksHeader } from "./my-tasks-header";
+import { MyTasksHeader, ScopeToggle } from "./my-tasks-header";
 import { MyTasksSide } from "./my-tasks-side";
 import { MyTasksTable } from "./my-tasks-table";
 import { RecentlyCompleted } from "./recently-completed";
@@ -57,6 +62,11 @@ import type { CompleteTaskHandlers } from "@/components/complete-task/use-comple
 // OGS-151: 3 tab (máy tính + điện thoại) — Việc của tôi (task của người, không gồm Deal; thẻ đếm, phạm vi, bộ chuyển Người / Agent, bộ
 // lọc chỉ ở tab này) · Deal tôi phụ trách (bấm = mở Deal ở hồ sơ khách) · AI cần tôi xử lý (chỉ Admin hệ thống — data.ai khác null).
 // Tab mặc định: Việc của tôi (không lưu).
+// OGS-173: tab Việc của tôi = kế hoạch Ngày (mặc định — dòng việc cũ + nhóm "Chưa có hạn") / Tuần (7 cột T2 → CN) / Tháng (lịch, bấm ô →
+// Ngày), có khoảng trước / sau · 4 ô lọc Tất cả / Chưa xong / Hoàn thành / Quá hạn (có số) thay 3 thẻ cũ · lọc P0–P2 + Không gian ·
+// thanh tiến độ. Đổi chế độ / ngày / phạm vi → tải lại theo khoảng ngày (getMyTasks); ô lọc / ưu tiên / Không gian lọc ở client
+// (my-work-plan-model.ts — cùng luật với GET /api/v1/tasks). Lựa chọn lưu trên URL (?plan=&date=&status=&priority=&ws=&scope=) +
+// localStorage (trừ ngày). Bộ lọc Hạn / Dự án / Khách / Trạng thái cũ bỏ (chế độ xem + ô lọc thay thế).
 
 const MOBILE_QUERY = "(max-width: 767px)";
 
@@ -65,28 +75,46 @@ const PRIMARY_BUTTON = `inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-
 
 type LoadState = { status: "ready" } | { status: "loading" } | { status: "error"; message: string };
 
-function readPrefs(scopes: readonly MyWorkScope[]): MyTasksPrefs {
+/** Kế hoạch đang xem (OGS-173) — chế độ + ngày mốc + bộ lọc + phạm vi. */
+export interface MyPlanInitial {
+  view: PlanView;
+  date: Ymd;
+  filters: PlanFilters;
+  scope: MyWorkScope;
+  /** URL đã ghi trạng thái màn (khi đó không lấy lựa chọn đã lưu đè lên). */
+  fromUrl: boolean;
+}
+
+function readPrefs(scopes: readonly MyWorkScope[]): MyPlanPrefs {
   try {
-    return parseMyTasksPrefs(JSON.parse(window.localStorage.getItem(MY_TASKS_PREFS_KEY) ?? "null"), scopes);
+    return parsePlanPrefs(JSON.parse(window.localStorage.getItem(MY_PLAN_PREFS_KEY) ?? "null"), scopes);
   } catch {
-    return parseMyTasksPrefs(null, scopes);
+    return parsePlanPrefs(null, scopes);
   }
 }
 
-function writePrefs(prefs: MyTasksPrefs) {
+function writePrefs(prefs: MyPlanPrefs) {
   try {
-    window.localStorage.setItem(MY_TASKS_PREFS_KEY, JSON.stringify(prefs));
+    window.localStorage.setItem(MY_PLAN_PREFS_KEY, JSON.stringify(prefs));
   } catch {
-    // Chặn lưu (chế độ riêng tư…) → chỉ nhớ trong lần mở trang này.
+    // Chặn lưu (chế độ riêng tư…) → chỉ nhớ trên URL.
   }
 }
 
-function EmptyState({ onCreate }: { onCreate: () => void }) {
+/** Ghi trạng thái màn lên URL (không tải lại trang, không thêm lịch sử). */
+function writeUrl(state: { view: PlanView; date: Ymd; today: Ymd; filters: PlanFilters; scope: MyWorkScope }) {
+  const url = new URL(window.location.href);
+  url.search = writePlanParams(url.searchParams, state).toString();
+  if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+}
+
+function EmptyState({ onCreate, view }: { onCreate: () => void; view: PlanView }) {
   const t = useTranslations("components.myTasks.myTasksView");
+  const tPlan = useTranslations("components.myTasks.myWorkPlan");
   return (
     <ScreenEmpty
       icon={<CheckCircle2 size={22} className="text-emerald-600" />}
-      title={t("chuaCoViecNao")}
+      title={view === "day" ? tPlan("khongCoViecNgay") : view === "week" ? tPlan("khongCoViecTuan") : tPlan("khongCoViecThang")}
       hint={t("viecDuocGiaoChoBan")}
       action={
         <button type="button" onClick={onCreate} aria-haspopup="dialog" className={PRIMARY_BUTTON}>
@@ -110,6 +138,8 @@ interface MyTasksViewProps {
    * ở phạm vi Toàn công ty bằng trang chỉ xem (/all-work/<id>) thay cho panel (người xem không là thành viên mọi space).
    */
   allWork?: { readOnlyOpen: boolean } | null;
+  /** OGS-173: kế hoạch đọc từ URL trên server (chế độ, ngày, bộ lọc, phạm vi). */
+  initialPlan?: MyPlanInitial;
 }
 
 /** Người làm của việc — phân loại Người / Agent AI (OGS-118). */
@@ -126,13 +156,15 @@ function AllWorkLink({ className }: { className?: string }) {
   );
 }
 
-export function MyTasksView({ initialData, scopes, side, workKind = null, allWork = null }: MyTasksViewProps) {
+export function MyTasksView({ initialData, scopes, side, workKind = null, allWork = null, initialPlan }: MyTasksViewProps) {
   const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
   const t = useTranslations("components.myTasks.myTasksView");
+  const tPlan = useTranslations("components.myTasks.myWorkPlan");
   const [data, setData] = useState<MyWorkData>(initialData);
   const [scope, setScope] = useState<MyWorkScope>(initialData.scope);
-  const [filters, setFilters] = useState<MyWorkFilters>(DEFAULT_FILTERS);
-  const [card, setCard] = useState<MyWorkCard | null>(null);
+  const [view, setView] = useState<PlanView>(initialPlan?.view ?? initialData.plan?.view ?? "day");
+  const [anchor, setAnchor] = useState<Ymd>(initialPlan?.date ?? initialData.plan?.from ?? initialData.today);
+  const [filters, setFilters] = useState<PlanFilters>(initialPlan?.filters ?? DEFAULT_PLAN_FILTERS);
   const [load, setLoad] = useState<LoadState>({ status: "ready" });
   const [opened, setOpened] = useState<MyWorkEntry | null>(null);
   /** Mở từ thao tác vuốt trái (điện thoại) → panel cuộn tới phần đổi trạng thái. */
@@ -144,15 +176,17 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
   /** Việc vừa bấm Hoàn thành — ẩn ngay trong lúc chờ tải lại (entryKey). */
   const [completedKeys, setCompletedKeys] = useState<ReadonlySet<string>>(new Set());
   const requestRef = useRef(0);
+  const today = data.today;
 
-  /** Tải phạm vi `next`. quiet = giữ danh sách đang hiện trong lúc tải (sau khi đổi trạng thái / tạo việc). */
-  const fetchScope = useCallback((next: MyWorkScope, quiet = false) => {
+  /** Tải phạm vi + kế hoạch. quiet = giữ danh sách đang hiện trong lúc tải (sau khi đổi trạng thái / tạo việc). */
+  const fetchPlan = useCallback((next: { scope: MyWorkScope; view: PlanView; from: Ymd }, quiet = false) => {
     const request = ++requestRef.current;
     if (!quiet) setLoad({ status: "loading" });
-    getMyTasks({ scope: next })
+    getMyTasks(next)
       .then((loaded) => {
         if (request !== requestRef.current) return;
         setData(loaded);
+        setCompletedKeys(new Set());
         setLoad({ status: "ready" });
       })
       .catch((err: unknown) => {
@@ -163,42 +197,70 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
       });
   }, [t]);
 
-  // Đọc lựa chọn đã lưu sau khi gắn vào trang (server không có localStorage → tránh lệch HTML lúc hydrate). Phạm vi đã lưu khác
-  // "Của tôi" (và còn được phép) → tải lại theo phạm vi đó.
+  // Đọc lựa chọn sau khi gắn vào trang (server không có localStorage → tránh lệch HTML lúc hydrate): URL thắng; URL chưa ghi gì →
+  // lấy lựa chọn đã lưu. Khác dữ liệu server đã tải (chế độ / phạm vi) → tải lại. CHỈ 1 lần: đổi VI | EN (router.refresh) đổi `t` /
+  // `scopes` / initialData — chạy lại sẽ đè bộ lọc + chế độ đang chọn và tải lại cả kế hoạch (OGS-167).
+  const prefsLoadedRef = useRef(false);
   useEffect(() => {
-    const prefs = readPrefs(scopes);
-    setFilters(prefs.filters);
-    if (prefs.scope !== initialData.scope) {
-      setScope(prefs.scope);
-      fetchScope(prefs.scope);
+    if (prefsLoadedRef.current) return;
+    prefsLoadedRef.current = true;
+    const saved = readPrefs(scopes);
+    const url = planStateFromParams((name) => new URLSearchParams(window.location.search).get(name));
+    const merged = initialPlan?.fromUrl ? mergePlanState(url, saved, scopes) : saved;
+    const date = url.date ?? initialData.plan?.from ?? initialData.today;
+    setScope(merged.scope);
+    setView(merged.view);
+    setAnchor(date);
+    setFilters(merged.filters);
+    const loadedPlan = initialData.plan;
+    const sameRange = loadedPlan && planRange(loadedPlan.view, loadedPlan.from).start === planRange(merged.view, date).start && loadedPlan.view === merged.view;
+    if (merged.scope !== initialData.scope || !sameRange) fetchPlan({ scope: merged.scope, view: merged.view, from: date });
+  }, [scopes, initialData, initialPlan?.fromUrl, fetchPlan]);
+
+  // Lưu lựa chọn: URL (chế độ, ngày, bộ lọc, phạm vi) + trình duyệt (trừ ngày — quay lại sau vẫn mở hôm nay).
+  const persist = useCallback(
+    (next: { view: PlanView; date: Ymd; filters: PlanFilters; scope: MyWorkScope }) => {
+      writePrefs({ scope: next.scope, view: next.view, filters: next.filters });
+      writeUrl({ ...next, today });
+    },
+    [today],
+  );
+  const persistRef = useRef(persist);
+  useEffect(() => {
+    persistRef.current = persist;
+  });
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
     }
-  }, [scopes, initialData.scope, fetchScope]);
+    persistRef.current({ view, date: anchor, filters, scope });
+  }, [view, anchor, filters, scope]);
 
-  const changeScope = useCallback(
-    (next: MyWorkScope) => {
-      setScope(next);
-      writePrefs({ scope: next, filters });
-      fetchScope(next);
+  const goTo = useCallback(
+    (next: { view?: PlanView; date?: Ymd; scope?: MyWorkScope }) => {
+      const nv = next.view ?? view;
+      const nd = next.date ?? anchor;
+      const ns = next.scope ?? scope;
+      setView(nv);
+      setAnchor(nd);
+      setScope(ns);
+      setOpened(null);
+      fetchPlan({ scope: ns, view: nv, from: nd });
     },
-    [filters, fetchScope],
+    [view, anchor, scope, fetchPlan],
   );
+  const changeScope = useCallback((next: MyWorkScope) => goTo({ scope: next }), [goTo]);
+  const changeView = useCallback((next: PlanView) => goTo({ view: next }), [goTo]);
+  const step = useCallback((dir: -1 | 1) => goTo({ date: shiftAnchor(view, anchor, dir) }), [goTo, view, anchor]);
+  const goToday = useCallback(() => goTo({ date: today }), [goTo, today]);
+  const pickDay = useCallback((day: Ymd) => goTo({ view: "day", date: day }), [goTo]);
+  const changeStatus = useCallback((status: PlanStatus) => setFilters((f) => ({ ...f, status })), []);
+  const clearFilters = useCallback(() => setFilters(DEFAULT_PLAN_FILTERS), []);
+  const reload = useCallback((quiet = false) => fetchPlan({ scope, view, from: anchor }, quiet), [fetchPlan, scope, view, anchor]);
 
-  const changeFilters = useCallback(
-    (next: MyWorkFilters) => {
-      setFilters(next);
-      writePrefs({ scope, filters: next });
-    },
-    [scope],
-  );
-
-  const toggleCard = useCallback((next: MyWorkCard) => setCard((current) => (current === next ? null : next)), []);
-
-  const clearAll = useCallback(() => {
-    setCard(null);
-    changeFilters(DEFAULT_FILTERS);
-  }, [changeFilters]);
-
-  // OGS-118: bộ chuyển lọc trước mọi thẻ đếm / bộ lọc (Của tôi thường chỉ có việc của người; việc agent tới từ phạm vi Team / Toàn
+  // OGS-118: bộ chuyển lọc trước mọi ô đếm / bộ lọc (Của tôi thường chỉ có việc của người; việc agent tới từ phạm vi Team / Toàn
   // công ty — việc agent chờ tôi xử lý ở tab AI, OGS-151).
   const wk = useWorkKind(workKind, "my-tasks", null, data.entries, entryAssigneeId);
   const kindCounts = useMemo(() => countByWorkKind(data.entries, wk.kindOf), [data.entries, wk.kindOf]);
@@ -206,10 +268,22 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
     () => filterByAssigneeKind(data.entries, wk.kind, wk.kindOf).filter((e) => !completedKeys.has(entryKey(e))),
     [data.entries, wk.kind, wk.kindOf, completedKeys],
   );
-  const counts = useMemo(() => cardCounts(entries, data.today), [entries, data.today]);
-  const rows = useMemo(() => visibleEntries(entries, { card, filters }, data.today), [entries, card, filters, data.today]);
-  const upcoming = useMemo(() => upcomingDeadlines(entries, data.today), [entries, data.today]);
+  const now = useMemo(() => new Date(data.loadedAt), [data.loadedAt]);
+  // Dữ liệu đang hiện là của chế độ / ngày nào (trong lúc tải chế độ mới vẫn giữ dữ liệu cũ).
+  const shownView = data.plan?.view ?? view;
+  const shownAnchor = data.plan?.from ?? anchor;
+  const plan = useMemo(
+    () => buildPlan(entries, { view: shownView, anchor: shownAnchor, filters, now }),
+    [entries, shownView, shownAnchor, filters, now],
+  );
+  const basePlan = useMemo(
+    () => buildPlan(entries, { view: shownView, anchor: shownAnchor, filters: DEFAULT_PLAN_FILTERS, now }),
+    [entries, shownView, shownAnchor, now],
+  );
+  const byDay = useMemo(() => groupByDay(plan.entries, plan.days), [plan]);
+  const upcoming = useMemo(() => upcomingDeadlines(entries, today), [entries, today]);
   const kindSwitch = wk.enabled && wk.switchVisible ? <AssigneeKindSwitch value={wk.kind} onChange={wk.setKind} counts={kindCounts} /> : null;
+  const filtered = filters.status !== "all" || filters.priorities.length > 0 || filters.workspace !== null;
 
   const closeDrawer = useCallback(() => setOpened(null), []);
   const sections = useMemo(() => availableSections(data.ai !== null), [data.ai]);
@@ -239,23 +313,23 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
     setOpened(entry);
   }, [readOnlyOpen, router]);
 
-  // Kéo xuống để làm mới (điện thoại — OGS-74): tải lại danh sách, giữ danh sách đang hiện trong lúc tải.
+  // Kéo xuống để làm mới (điện thoại — OGS-74): tải lại, giữ dữ liệu đang hiện trong lúc tải.
   useEffect(() => {
-    const onPull = () => fetchScope(scope, true);
+    const onPull = () => reload(true);
     window.addEventListener(PULL_REFRESH_EVENT, onPull);
     return () => window.removeEventListener(PULL_REFRESH_EVENT, onPull);
-  }, [fetchScope, scope]);
+  }, [reload]);
 
   const onChanged = useCallback(
     (entry: MyWorkEntry, change: TaskStatusChange) => {
       if (change.task.kind === entry.kind && change.task.id === entry.id) toast.success(`${entry.title}: ${STATUS_LABEL(tMyWorkFormat)[change.status]}`);
-      fetchScope(scope, true);
+      reload(true);
     },
-    [fetchScope, scope, tMyWorkFormat],
+    [reload, tMyWorkFormat],
   );
 
-  // OGS-152: đổi hạn (ngày + giờ) trong chi tiết → tải lại danh sách (cột Hạn hiện giờ mới).
-  const onDueChanged = useCallback(() => fetchScope(scope, true), [fetchScope, scope]);
+  // OGS-152: đổi hạn (ngày + giờ) trong chi tiết → tải lại (việc có thể sang ngày khác).
+  const onDueChanged = useCallback(() => reload(true), [reload]);
 
   const markCompleted = useCallback((key: string, hidden: boolean) => {
     setCompletedKeys((current) => {
@@ -266,78 +340,127 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
     });
   }, []);
 
-  /** Nút Hoàn thành của 1 việc (thẻ điện thoại, dòng bảng, chi tiết). */
+  /**
+   * Nút Hoàn thành của 1 việc (thẻ điện thoại, dòng bảng, chi tiết). OGS-173: việc xong vẫn thuộc kế hoạch (ô Hoàn thành) → không ẩn
+   * khi đang xem ô Hoàn thành / Tất cả; ô Chưa xong / Quá hạn thì ẩn ngay trong lúc chờ tải lại.
+   */
   const completeHandlers = useCallback(
     (entry: MyWorkEntry): CompleteTaskHandlers => ({
       onCompleted: (change) => {
-        if (isClosedStatus(change.to)) markCompleted(entryKey(entry), true);
-        fetchScope(scope, true);
+        if (isClosedStatus(change.to) && (filters.status === "open" || filters.status === "overdue")) markCompleted(entryKey(entry), true);
+        reload(true);
       },
       onUndone: () => {
         markCompleted(entryKey(entry), false);
-        fetchScope(scope, true);
+        reload(true);
       },
       onEvidence: () => openEntry(entry),
     }),
-    [fetchScope, markCompleted, openEntry, scope],
+    [reload, markCompleted, openEntry, filters.status],
   );
 
   const onCreated = useCallback(() => {
     toast.success(t("daTaoViec"));
-    fetchScope(scope, true);
-  }, [fetchScope, scope, t]);
+    reload(true);
+  }, [reload, t]);
 
-  let list;
-  if (load.status === "loading") list = <ScreenLoading variant="list" rows={6} label={t("dangTaiDanhSachViec")} />;
-  else if (load.status === "error") list = <ScreenError title={t("khongTaiDuocDanhSach")} message={load.message} onRetry={() => fetchScope(scope)} />;
-  else if (data.entries.length === 0) list = <EmptyState onCreate={() => setCreating(true)} />;
-  else if (entries.length === 0) list = <WorkKindEmpty kind={wk.kind} className="rounded-xl border border-dashed border-slate-200 bg-white" />;
-  else if (rows.length === 0) list = <ScreenNoResults hint={t("khongCoViecNaoKhop")} onClear={clearAll} />;
-  else
-    list = (
-      <MyTasksTable
-        entries={rows}
-        today={data.today}
-        showAssignee={data.scope !== "mine"}
-        onOpen={openEntry}
-        onStatus={openStatus}
-        activeKey={opened ? entryKey(opened) : null}
-        complete={completeHandlers}
-      />
-    );
-  const docked = wide && opened !== null;
   const listError = load.status === "error" ? load.message : null;
+  const planLoad = load.status;
+  const isEmpty = basePlan.counts.all === 0 && basePlan.noDeadline.length === 0;
+  const noResults = plan.entries.length === 0 && plan.noDeadline.length === 0;
+
+  /** Trạng thái chung (tải / lỗi / trống / không khớp) — null = có dữ liệu để vẽ. */
+  let stateBlock: ReactNode = null;
+  if (load.status === "loading") stateBlock = <ScreenLoading variant="list" rows={6} label={tPlan("dangTai")} />;
+  else if (load.status === "error") stateBlock = <ScreenError title={tPlan("khongTaiDuoc")} message={load.message} onRetry={() => reload()} />;
+  else if (data.entries.length === 0 || isEmpty) stateBlock = <EmptyState onCreate={() => setCreating(true)} view={shownView} />;
+  else if (entries.length === 0) stateBlock = <WorkKindEmpty kind={wk.kind} className="rounded-xl border border-dashed border-slate-200 bg-white" />;
+  else if (noResults) stateBlock = <ScreenNoResults hint={tPlan("khongKhop")} onClear={clearFilters} />;
+
+  const showAssignee = data.scope !== "mine";
+  let desktopBody: ReactNode = stateBlock;
+  if (!stateBlock) {
+    if (shownView === "week") desktopBody = <PlanWeekGrid anchor={shownAnchor} today={today} now={now} byDay={byDay} onOpen={openEntry} />;
+    else if (shownView === "month") desktopBody = <PlanMonthGrid anchor={shownAnchor} today={today} now={now} byDay={byDay} onPickDay={pickDay} />;
+    else
+      desktopBody = (
+        <div className="space-y-3">
+          {plan.entries.length > 0 && (
+            <MyTasksTable
+              entries={plan.entries}
+              today={today}
+              now={now}
+              showAssignee={showAssignee}
+              onOpen={openEntry}
+              onStatus={openStatus}
+              activeKey={opened ? entryKey(opened) : null}
+              complete={completeHandlers}
+            />
+          )}
+          <NoDeadlineGroup count={plan.noDeadline.length}>
+            <MyTasksTable
+              entries={plan.noDeadline}
+              today={today}
+              now={now}
+              showAssignee={showAssignee}
+              onOpen={openEntry}
+              onStatus={openStatus}
+              activeKey={opened ? entryKey(opened) : null}
+              complete={completeHandlers}
+            />
+          </NoDeadlineGroup>
+        </div>
+      );
+  }
+
+  const docked = wide && opened !== null;
   // Tab Deal / AI: cùng danh sách cho máy tính và điện thoại.
   const sectionList =
     activeSection === "deals" ? (
-      <MyDealsList deals={data.deals} load={load.status} errorMessage={listError} onRetry={() => fetchScope(scope)} />
+      <MyDealsList deals={data.deals} load={load.status} errorMessage={listError} onRetry={() => reload()} />
     ) : activeSection === "ai" ? (
-      <MyAiList entries={data.ai ?? []} load={load.status} errorMessage={listError} onRetry={() => fetchScope(scope)} />
+      <MyAiList entries={data.ai ?? []} load={load.status} errorMessage={listError} onRetry={() => reload()} />
     ) : null;
 
+  const cappedNote = load.status === "ready" && data.capped && (
+    <p role="note" className="text-[12px] text-slate-500">
+      {tPlan("coRatNhieu")}
+    </p>
+  );
+
   const mobileTasks = (
-    <>
-      {scope !== "mine" && (
-        <p className="mb-3 flex flex-wrap items-center gap-x-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
-          {scope === "team" ? t("dangXemViecCaTeam") : t("dangXemViecToanCongTy")}
-          <button type="button" onClick={() => changeScope("mine")} className="inline-flex h-11 items-center font-semibold underline">
-            {t("chiViecCuaToi")}
-          </button>
-          {scope === "company" && allWork && <AllWorkLink className="inline-flex h-11 items-center gap-1 font-semibold underline" />}
+    <div className="space-y-3">
+      <PlanToolbar view={view} anchor={anchor} today={today} disabled={load.status === "loading"} onView={changeView} onStep={step} onToday={goToday} compact />
+      {scopes.length > 1 && (
+        <div className="overflow-x-auto">
+          <ScopeToggle scopes={scopes} value={scope} disabled={load.status === "loading"} onChange={changeScope} />
+        </div>
+      )}
+      {scope === "company" && allWork && (
+        <p className="flex flex-wrap items-center gap-x-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
+          {t("dangXemViecToanCongTy")}
+          <AllWorkLink className="inline-flex h-11 items-center gap-1 font-semibold underline" />
         </p>
       )}
-      {kindSwitch && <div className="mb-3">{kindSwitch}</div>}
-      <MyTasksMobile
-        entries={entries}
-        today={data.today}
-        counts={counts}
-        load={load.status}
-        errorMessage={listError}
-        onRetry={() => fetchScope(scope)}
-        onOpen={openEntry}
-        complete={completeHandlers}
-      />
-    </>
+      {kindSwitch}
+      <PlanStatusCells counts={plan.counts} value={filters.status} load={planLoad} onChange={changeStatus} compact />
+      <PlanFacets filters={filters} onChange={setFilters} compact />
+      <PlanProgress progress={plan.progress} load={planLoad} />
+      {stateBlock ?? (
+        <MyTasksMobile
+          view={shownView}
+          entries={plan.entries}
+          byDay={byDay}
+          noDeadline={plan.noDeadline}
+          today={today}
+          now={now}
+          onOpen={openEntry}
+          onPickDay={pickDay}
+          complete={completeHandlers}
+        />
+      )}
+      {cappedNote}
+    </div>
   );
 
   const desktopTasks = (
@@ -349,21 +472,19 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
         </p>
       )}
       {kindSwitch}
+      <PlanStatusCells counts={plan.counts} value={filters.status} load={planLoad} onChange={changeStatus} />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <MyTasksFilters entries={entries} filters={filters} onChange={changeFilters} />
-        {load.status === "ready" && data.entries.length > 0 && (
-          <p className="text-[12px] tabular-nums text-slate-500" aria-live="polite">
-            {t("viec", { length: rows.length })}
-          </p>
+        <PlanFacets filters={filters} onChange={setFilters} />
+        {filtered && load.status === "ready" && (
+          <button type="button" onClick={clearFilters} className="text-[12px] font-semibold text-blue-700 hover:underline">
+            {tPlan("xoaBoLoc")}
+          </button>
         )}
       </div>
-      {list}
-      {load.status === "ready" && data.capped && (
-        <p role="note" className="text-[12px] text-slate-500">
-          {t("coRatNhieuViecDang", { MY_WORK_OPEN_CAP })}
-        </p>
-      )}
-      {load.status === "ready" && data.scope === "mine" && data.recentlyDone.length > 0 && !isFiltered(filters) && card === null && (
+      <PlanProgress progress={plan.progress} load={planLoad} />
+      {desktopBody}
+      {cappedNote}
+      {load.status === "ready" && shownView === "day" && data.scope === "mine" && data.recentlyDone.length > 0 && !filtered && (
         <RecentlyCompleted tasks={data.recentlyDone} />
       )}
     </>
@@ -378,29 +499,22 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
       <div className="hidden space-y-5 animate-fade-in md:block">
         <MyWorkSectionTabs sections={sections} value={activeSection} onChange={changeSection} />
         {activeSection === "tasks" && (
-          <MyTasksHeader
-            today={data.today}
-            scopes={scopes}
-            scope={scope}
-            onScopeChange={changeScope}
-            counts={counts}
-            card={card}
-            onCardToggle={toggleCard}
-            load={load.status}
-          />
+          <MyTasksHeader today={today} scopes={scopes} scope={scope} onScopeChange={changeScope} load={load.status}>
+            <PlanToolbar view={view} anchor={anchor} today={today} disabled={load.status === "loading"} onView={changeView} onStep={step} onToday={goToday} />
+          </MyTasksHeader>
         )}
 
         <div className={docked ? "grid grid-cols-1 gap-5" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]"}>
           <div className="min-w-0 space-y-3">{activeSection === "tasks" ? desktopTasks : sectionList}</div>
-          {!docked && <MyTasksSide side={side} today={data.today} upcoming={upcoming} load={load.status} onOpen={openEntry} />}
+          {!docked && <MyTasksSide side={side} today={today} upcoming={upcoming} load={load.status} onOpen={openEntry} />}
         </div>
 
         {creating && <QuickCreateDialog onClose={() => setCreating(false)} onCreated={onCreated} />}
       </div>
       {isMobile && opened ? (
-        <MyTaskMobileDetail key={`${opened.kind}-${opened.id}`} entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} onDueChanged={onDueChanged} complete={completeHandlers} />
+        <MyTaskMobileDetail key={`${opened.kind}-${opened.id}`} entry={opened} today={today} onClose={closeDrawer} onChanged={onChanged} onDueChanged={onDueChanged} complete={completeHandlers} />
       ) : (
-        <MyTaskDrawer entry={opened} today={data.today} onClose={closeDrawer} onChanged={onChanged} onDueChanged={onDueChanged} focusStatus={focusStatus} complete={completeHandlers} />
+        <MyTaskDrawer entry={opened} today={today} onClose={closeDrawer} onChanged={onChanged} onDueChanged={onDueChanged} focusStatus={focusStatus} complete={completeHandlers} />
       )}
     </AgentIdsProvider>
   );

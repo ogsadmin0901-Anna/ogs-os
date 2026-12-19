@@ -20,10 +20,12 @@ import {
   loadPeriodRows,
   loadVendorRows,
 } from "@/lib/finance/finance-queries";
-import { requireAuth } from "@/lib/require-auth";
+import { requireAuth, type AuthSession } from "@/lib/require-auth";
+import { AnnexesTab } from "@/components/finance/annex-ui";
+import { annexListFor } from "@/lib/annexes/annex-server";
 import { getTranslations } from "next-intl/server";
 
-// 05 · Báo cáo & Tài chính (OGS-69 FIN-01/02): 6 tab trên URL (?tab=) — Hợp đồng · Hóa đơn · Khoản chi · Giao dịch NH · Nhà cung cấp
+// 05 · Báo cáo & Tài chính (OGS-69 FIN-01/02): các tab trên URL (?tab=) — Hợp đồng · Phụ lục V6.3 (OGS-177) · Hóa đơn · Khoản chi · Giao dịch NH · Nhà cung cấp
 // · Khóa kỳ. Máy chủ kiểm finance.view TRƯỚC khi đọc gì; không có quyền → "Không có quyền", HTML không có con số nào.
 // Nút Thêm / Sửa / Xóa / Chốt kỳ chỉ khi có finance.manage (action kiểm lại). Lỗi tải → thông báo + Thử lại.
 // OGS-85: tab "Doanh thu / Chi phí / Lợi nhuận" (?tab=pnl&period=&customer=&project=&service=&source=&cc=) và nhật ký Khóa kỳ; 2 tab này
@@ -47,7 +49,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   const tabs = FINANCE_TABS.map((x) => ({ key: x.key, label: tTab(x.key), href: `/finance?tab=${x.key}` }));
   let body: ReactNode;
   try {
-    body = await renderTab(tab, viewer, params, locale);
+    body = await renderTab(tab, viewer, params, locale, session);
   } catch (err) {
     unstable_rethrow(err);
     console.error("[finance] tải tab lỗi", err);
@@ -66,7 +68,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   );
 }
 
-async function renderTab(tab: FinanceTab, viewer: FinanceViewer, params: Record<string, string | undefined>, locale: FinLocale) {
+async function renderTab(tab: FinanceTab, viewer: FinanceViewer, params: Record<string, string | undefined>, locale: FinLocale, session: AuthSession) {
   const canManage = viewer.canManage;
   // Lựa chọn cho form (dự án, cost center, NCC, hợp đồng, BNK) chỉ nạp khi người xem được thêm / sửa.
   const options = () => (canManage ? loadFinanceOptions() : Promise.resolve(null));
@@ -74,6 +76,11 @@ async function renderTab(tab: FinanceTab, viewer: FinanceViewer, params: Record<
     case "contracts": {
       const [rows, opts] = await Promise.all([loadContractRows(), options()]);
       return <ContractsTab rows={rows} options={opts} canManage={canManage} />;
+    }
+    case "annexes": {
+      // OGS-177: ?tab=annexes&task=<id việc Soạn phụ lục> mở sẵn hộp Tạo phụ lục, tự điền theo việc.
+      const view = await annexListFor(session);
+      return <AnnexesTab annexes={view.annexes} canCreate={view.can.create} prefillTaskId={params.task ?? null} />;
     }
     case "invoices": {
       const [rows, opts] = await Promise.all([loadInvoiceRows(), options()]);

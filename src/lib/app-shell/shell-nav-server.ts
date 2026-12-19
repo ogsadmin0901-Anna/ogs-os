@@ -1,0 +1,53 @@
+import "server-only";
+import { getTranslations } from "next-intl/server";
+import { getUserGrants } from "@/lib/rbac/can";
+import { hasPermission, permissionKeysOf } from "@/lib/rbac/permission-model";
+import { blockedSpaceTypesOf, DATA_HUB_VIEW_PERMISSION, HR_VIEW_PERMISSION } from "@/lib/rbac/project-gate-model";
+import { parseV63Role } from "@/lib/rbac/v63-model";
+import type { PermissionKey } from "@/lib/rbac/catalog";
+import { hubViewerOf } from "@/lib/company-hub/hub-access";
+import type { ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { buildShellNav, type ShellNav } from "@/lib/app-shell/shell-nav-model";
+
+// Menu của khung app cho 1 người (OGS-166) — layout dashboard (sidebar, thanh dưới, tab Home) và GET /me (web + app) dùng CHUNG hàm này
+// nên menu trên web và API luôn khớp. Quyền thực tế đọc 1 lần / request (getUserGrants cache).
+
+export interface LoadedShellNav extends ShellNav {
+  /** Khoá quyền thực tế theo thứ tự catalog (Admin: mọi khoá thường). */
+  permissions: PermissionKey[];
+  isAdmin: boolean;
+}
+
+/** `locale` = ngôn ngữ nhãn (GET /me của app không có cookie → truyền User.locale); bỏ trống = ngôn ngữ của request. */
+export async function loadShellNav(userId: string, spaces: readonly ShellSpace[], locale?: string): Promise<LoadedShellNav> {
+  const [grants, hubViewer, tNav, tV63] = await Promise.all([
+    getUserGrants(userId),
+    hubViewerOf(userId),
+    locale ? getTranslations({ locale, namespace: "common.nav" }) : getTranslations("common.nav"),
+    locale ? getTranslations({ locale, namespace: "common.v63Nav" }) : getTranslations("common.v63Nav"),
+  ]);
+  const permissions = permissionKeysOf(grants);
+  const permKeys = new Set<string>(permissions);
+  const nav = buildShellNav({
+    v63Role: parseV63Role(grants.v63Role),
+    has: (perm) => hasPermission(grants, perm),
+    // Menu cũ (giữ nguyên luật cổng của layout trước OGS-166).
+    legacyAccess: {
+      // 03 theo "ceo.view" (OGS-36); 05 Báo cáo & Tài chính: finance.view / finance.manage (OGS-69); 04 Commerce: commerce.view / manage.
+      ceoView: permKeys.has("ceo.view"),
+      financeView: permKeys.has("finance.view") || permKeys.has("finance.manage"),
+      commerceView: permKeys.has("commerce.view") || permKeys.has("commerce.manage"),
+      // 08 Company Hub theo "companyHub.view" (OGS-34) — tài khoản hệ thống (bot / duyệt app) không thấy.
+      companyHubView: hubViewer.canView,
+      // OGS-141: "Tất cả việc" — Admin hệ thống hoặc quyền "Xem tất cả việc".
+      allWorkView: permKeys.has("work_items.view_all"),
+      // OGS-146: 02 Dự án & Công việc / 07 Data Hub / 06 Nhân sự theo quyền (bot không bị chặn Dự án — canViewProjectArea).
+      projectsView: blockedSpaceTypesOf(grants).length === 0,
+      dataHubView: permKeys.has(DATA_HUB_VIEW_PERMISSION),
+      hrView: permKeys.has(HR_VIEW_PERMISSION) || permKeys.has("hr.manage"),
+    },
+    spaces,
+    label: (key, v63) => (v63 ? tV63(`label.${key}`) : tNav(`label.${key}`)),
+  });
+  return { ...nav, permissions, isAdmin: grants.isAdmin };
+}

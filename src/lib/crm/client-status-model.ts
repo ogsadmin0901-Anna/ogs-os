@@ -5,7 +5,7 @@
 // - Vào CANCELLED bắt buộc lý do (cắt khoảng trắng, ≤ 500 ký tự). Rời CANCELLED giữ lý do cũ để tra cứu.
 // - Danh mục "Trạng thái hồ sơ" cũ chỉ còn để màn cũ hiển thị: tên cũ → trạng thái mới (Anna chốt 19/12), trạng thái mới → tên cũ
 //   (ánh xạ ngược, để màn cũ hiện đúng tới khi có US chuyển hẳn bộ lọc / màu / kanban sang 5 trạng thái).
-// - Tạo khách / Nhãn qua API: chỉ CEO (role ceo hoặc Admin hệ thống) và Manager (role commercial_manager); Finance kiêm vai khác vẫn
+// - Tạo khách / Nhãn qua API: chỉ CEO (role ceo hoặc Admin hệ thống) và Manager (vai v63_mgr của OGS-166); Finance kiêm vai khác vẫn
 //   chỉ đọc (OGS-174); bot chỉ xem.
 
 import { profileStatusLabelKey } from "@/lib/crm/customer-catalog-model";
@@ -141,7 +141,7 @@ export const needsActiveRule = (from: ClientStatusValue | null, to: ClientStatus
 // ---------- Quyền tạo ----------
 
 /**
- * Ai tạo được khách / nhãn qua API (spec mục 8): CEO (role ceo hoặc Admin hệ thống → phạm vi "all") và Manager (role commercial_manager).
+ * Ai tạo được khách / nhãn qua API (spec mục 8): CEO (role ceo / v63_ceo hoặc Admin hệ thống → phạm vi "all") và Manager (vai v63_mgr — OGS-166, cùng bảng quyền client.create / brand.create).
  * Staff, Finance (kể cả kiêm Manager — chỉ đọc, OGS-174), People → không. Bot (enum SYSTEM) chỉ xem.
  */
 export function canCreateClient(scope: WorkViewScope, isBot: boolean): boolean {

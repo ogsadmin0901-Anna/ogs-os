@@ -1242,6 +1242,8 @@ model WorkItem {
   /// Nhãn (brand) của khách — bắt buộc khi tạo việc Clients; việc Clients cũ có thể trống.
   brandId           String?        @map("brand_id") @db.VarChar(30)
   brand             CustomerBrand? @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  /// Phụ lục V6.3 tạo từ việc "Soạn phụ lục" này (OGS-177).
+  annexesFromTask   Annex[]        @relation("AnnexSourceTask")
   /// Dịch vụ (dùng lại Service Category của CRM). Khác serviceCategoryId (trường riêng của Deal).
   serviceId         String?             @map("service_id") @db.VarChar(30)
   service           CrmServiceCategory? @relation("WorkItemService", fields: [serviceId], references: [id], onDelete: SetNull)
@@ -2020,6 +2022,16 @@ model User {
   employeeSalaryEdits  EmployeeSalary[]  @relation("EmployeeSalaryCreator")
   employeeTaxEdits     EmployeeTaxInsurance[] @relation("EmployeeTaxInsuranceEditor")
   hrAccessLogs         HrAccessLog[]     @relation("HrAccessLogActor")
+  // ── Vai trò V6.3 (OGS-166, Anna duyệt phương án A: chỉ thêm, giữ cột role cũ) ──
+  /// ceo | mgr | staff | fin | ppl (CHECK ở prisma/sql/2026-12-19-ogs166-v63-roles.sql). null = người dùng cũ: menu + quyền như trước.
+  /// Chỉ đổi qua setV63Role (src/lib/rbac/v63-admin.ts) — đồng bộ đúng 1 vai trò v63_* trong user_role_assignment + ghi audit_log.
+  v63Role              String?           @map("v63_role") @db.VarChar(10)
+  /// Team V6.3 (bảng teams). Đổi qua setTeam (ghi audit_log).
+  teamId               String?           @map("team_id") @db.VarChar(30)
+  team                 Team?             @relation("TeamMembers", fields: [teamId], references: [id], onDelete: SetNull)
+  managedTeams         Team[]            @relation("TeamManager")
+  /// Quyền riêng từng người (OGS-166) — quyền thực tế = role cũ + role v63_* + dòng còn hiệu lực ở đây.
+  userPermissions      UserPermission[]  @relation("UserPermissionUser")
   /// Khoá chống trùng khi tạo việc (OGS-171).
   idempotencyKeys      IdempotencyKey[]
   /// Các lần duyệt việc người này quyết (OGS-172).
@@ -2027,6 +2039,7 @@ model User {
   /// Lời mời vào cuộc họp riêng tư (Biên bản họp).
 
   @@index([menuProfileId])
+  @@index([teamId])
   @@map("user")
 
   // ── CRM (khôi phục từ arena-qms) ──
@@ -2045,6 +2058,14 @@ model User {
   customerInsights       CustomerInsight[]        @relation("CustomerInsightCreatedBy")
   customerFollowUps      CustomerActivity[]       @relation("CustomerActivityAssignee")
   customerChangeLogs     CustomerChangeLog[]      @relation("CustomerChangeLogUser")
+  // ── Báo giá theo Nhãn (OGS-176) ──
+  quotesCreated          Quote[]                  @relation("QuoteCreatedBy")
+  quotesMgrApproved      Quote[]                  @relation("QuoteMgrApprovedBy")
+  quotesCeoApproved      Quote[]                  @relation("QuoteCeoApprovedBy")
+  /// Phụ lục V6.3 (OGS-177): người tạo / CEO duyệt.
+  annexesCreated         Annex[]                  @relation("AnnexCreatedBy")
+  annexesCeoApproved     Annex[]                  @relation("AnnexCeoApprovedBy")
+  quoteConfirmationsRecorded QuoteConfirmation[]  @relation("QuoteConfirmationRecordedBy")
 
   // ── Finance (OGS-69) ──
   finCostCentersCreated FinCostCenter[]      @relation("FinCostCenterCreator")
@@ -2098,6 +2119,67 @@ model User {
   hubMarketUpdatesUpdated HubMarketUpdate[]    @relation("HubMarketUpdateUpdatedBy")
   hubMarketUpdatesApproved HubMarketUpdate[]   @relation("HubMarketUpdateApprovedBy")
   hubFilesUploaded        HubFile[]            @relation("HubFileUploadedBy")
+}
+
+// ==================== V6.3: team, quyền riêng, nhật ký (OGS-166) ====================
+// Thêm mới, không đụng dữ liệu cũ. Quay lui: prisma/sql/manual/2026-12-19-ogs166-v63-roles-rollback.sql. Hàm ghi (có audit_log):
+// src/lib/rbac/v63-admin.ts.
+
+/// Team V6.3 (Anna 19/12): Manager là vai trò Commercial Manager được gán, không suy ra từ sơ đồ HR. Không xoá cứng — lưu trữ = archivedAt.
+model Team {
+  id         String    @id @default(cuid(2)) @db.VarChar(30)
+  name       String    @db.VarChar(120)
+  managerId  String?   @map("manager_id") @db.VarChar(30)
+  manager    User?     @relation("TeamManager", fields: [managerId], references: [id], onDelete: SetNull)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz()
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  createdBy  String?   @map("created_by") @db.VarChar(30)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+  updatedBy  String?   @map("updated_by") @db.VarChar(30)
+
+  members User[] @relation("TeamMembers")
+  /// Khách gắn team này (OGS-174).
+  customers CrmCustomer[] @relation("CustomerTeam")
+
+  @@index([managerId])
+  @@map("teams")
+}
+
+/// Quyền riêng từng người. Thu hồi = revokedAt (không xoá dòng). Mỗi (user_id, permission) tối đa 1 dòng còn hiệu lực — UNIQUE INDEX một
+/// phần "user_permissions_active_uq" (prisma/sql/bootstrap.sql + file SQL OGS-166; db push không tạo được index một phần).
+model UserPermission {
+  id         String    @id @default(cuid(2)) @db.VarChar(30)
+  userId     String    @map("user_id") @db.VarChar(30)
+  user       User      @relation("UserPermissionUser", fields: [userId], references: [id], onDelete: Cascade)
+  /// Khoá quyền trong catalog (src/lib/rbac/catalog.ts).
+  permission String    @db.VarChar(80)
+  grantedBy  String?   @map("granted_by") @db.VarChar(30)
+  grantedAt  DateTime  @default(now()) @map("granted_at") @db.Timestamptz()
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz()
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  createdBy  String?   @map("created_by") @db.VarChar(30)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+  updatedBy  String?   @map("updated_by") @db.VarChar(30)
+
+  @@index([userId])
+  @@map("user_permissions")
+}
+
+/// Nhật ký thay đổi quan trọng (OGS-166): đổi v63_role, team, cấp / thu quyền riêng, tạo / lưu trữ team. Không khoá ngoại: nhật ký giữ
+/// nguyên khi người / bản ghi bị xoá. actor_id null = script / hệ thống.
+model AuditLog {
+  id         String   @id @default(cuid(2)) @db.VarChar(30)
+  actorId    String?  @map("actor_id") @db.VarChar(30)
+  action     String   @db.VarChar(60)
+  entityType String   @map("entity_type") @db.VarChar(40)
+  entityId   String   @map("entity_id") @db.VarChar(30)
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("audit_log")
 }
 
 /// Ứng dụng đăng ký qua OAuth Dynamic Client Registration (vd Claude connector) — src/lib/mcp/oauth.ts. id = client_id.
@@ -3506,7 +3588,7 @@ model SpaceProject {
   /// Việc đã tạo từ mẫu quy trình (OGS-67) — 1 dòng / bước mẫu.
   templateApplications ProjectTemplateApplication[]
   /// Hợp đồng / phụ lục Finance của dự án (OGS-69).
-  finContracts     FinContract[]
+  finContracts     FinContract[] @relation("FinContractProject")
   /// Hồ sơ vận hành Commerce của dự án (OGS-80).
   commerceOpsRecords CommerceOpsRecord[]
   /// Goal liên kết dự án này (OGS-78).
@@ -3555,6 +3637,18 @@ model SpaceProject {
 
   /// Nhật ký đổi mã dự án (OGS-115) — chỉ lưu, chưa có màn xem.
   codeLogs          SpaceProjectCodeLog[]
+
+  /// OGS-177 — PRJ cấp sau khi ký: theo phụ lục V6.3 (annex_id) HOẶC theo hợp đồng không có phụ lục (contract_id). Khoá duy nhất = chốt
+  /// chặn cấp trùng (bấm 2 lần / 2 người cùng lúc). Dự án tạo theo cách cũ để trống cả hai. Luật: src/lib/annexes/annex-model.ts.
+  annexId           String?             @unique @map("annex_id") @db.VarChar(30)
+  annex             Annex?              @relation("ProjectIssuedFromAnnex", fields: [annexId], references: [id], onDelete: SetNull)
+  contractId        String?             @unique @map("contract_id") @db.VarChar(30)
+  contract          FinContract?        @relation("ProjectIssuedFromContract", fields: [contractId], references: [id], onDelete: SetNull)
+  /// Status HĐ của PRJ — 1 trong 8 chữ CONTRACT_STATUSES (src/lib/finance/finance-catalog.ts; CHECK ở prisma/sql/2026-12-19-ogs177-annexes.sql).
+  /// Cấp PRJ ghi "Đang thực hiện". Không đồng bộ với cột status của hợp đồng. Dự án cũ: null.
+  contractStatus    String?             @map("contract_status") @db.VarChar(60)
+  /// Phụ lục trỏ tới dự án này (annexes.project_id).
+  issuedAnnex       Annex?              @relation("AnnexIssuedProject")
 
   @@unique([spaceId, projectCode])
   @@index([spaceId])
@@ -4201,6 +4295,10 @@ model CustomerBrand {
   createdById String?   @map("created_by_id") @db.VarChar(30)
 
   workItems WorkItem[]
+  /// Báo giá có phiên bản của nhãn (OGS-176).
+  quotes    Quote[]
+  /// Phụ lục V6.3 của nhãn (OGS-177).
+  annexes   Annex[]
 
   /// OGS-169: Ngành (dùng chung danh mục Ngành của khách), kênh bán, người phụ trách nhãn, link logo (chỉ đường link, chưa upload).
   industryId String?        @map("industry_id") @db.VarChar(30)
@@ -4241,6 +4339,123 @@ enum ClientStatus {
 enum CrmContactType {
   COMMERCIAL
   FINANCE
+}
+
+/// Trạng thái báo giá (OGS-176): Nháp → Chờ quản lý rà → Chờ CEO duyệt → CEO đã duyệt (từ đây khoá file) → Đã gửi khách → Khách xác nhận.
+/// Đã thay thế = có phiên bản mới hơn. Luật chuyển: src/lib/quotes/quote-model.ts.
+enum QuoteStatus {
+  DRAFT
+  PENDING_MANAGER
+  PENDING_CEO
+  CEO_APPROVED
+  SENT
+  CONFIRMED
+  SUPERSEDED
+}
+
+/// Kết quả xác nhận của khách (OGS-176). Bảng chỉ lưu VALID; lần xác nhận sai phiên bản chỉ ghi lịch sử của khách (spec mục 12).
+enum QuoteConfirmationResult {
+  VALID
+  WRONG_VERSION
+}
+
+/// Báo giá có phiên bản theo Nhãn của khách (OGS-176). Phiên bản tăng theo nhãn, bắt đầu 1. Từ CEO đã duyệt trở đi không sửa được file
+/// (trigger quotes_read_only ở prisma/sql/2026-12-19-ogs176-quotes.sql). Chuyển trạng thái luôn có điều kiện status = trạng thái cũ.
+model Quote {
+  id             String       @id @default(cuid(2)) @db.VarChar(30)
+  clientId       String       @map("client_id") @db.VarChar(30)
+  client         CrmCustomer  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  brandId        String       @map("brand_id") @db.VarChar(30)
+  brand          CustomerBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  version        Int
+  fileUrl        String       @map("file_url") @db.VarChar(2000)
+  status         QuoteStatus  @default(DRAFT)
+  createdById    String       @map("created_by") @db.VarChar(30)
+  createdBy      User         @relation("QuoteCreatedBy", fields: [createdById], references: [id])
+  mgrApprovedById String?     @map("mgr_approved_by") @db.VarChar(30)
+  mgrApprovedBy  User?        @relation("QuoteMgrApprovedBy", fields: [mgrApprovedById], references: [id], onDelete: SetNull)
+  mgrApprovedAt  DateTime?    @map("mgr_approved_at") @db.Timestamptz(3)
+  ceoApprovedById String?     @map("ceo_approved_by") @db.VarChar(30)
+  ceoApprovedBy  User?        @relation("QuoteCeoApprovedBy", fields: [ceoApprovedById], references: [id], onDelete: SetNull)
+  ceoApprovedAt  DateTime?    @map("ceo_approved_at") @db.Timestamptz(3)
+  sentAt         DateTime?    @map("sent_at") @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  confirmation QuoteConfirmation?
+  /// Phụ lục V6.3 soạn theo báo giá này (OGS-177).
+  annexes      Annex[]
+
+  @@unique([brandId, version])
+  @@index([clientId])
+  @@map("quotes")
+}
+
+/// Trạng thái phụ lục V6.3 (OGS-177): Nháp → Chờ CEO duyệt → CEO đã duyệt → Đã ký → Đã cấp PRJ. Luật chuyển: src/lib/annexes/annex-model.ts.
+enum AnnexStatus {
+  DRAFT
+  SUBMITTED
+  CEO_APPROVED
+  SIGNED
+  PROJECT_ISSUED
+}
+
+/// Phụ lục V6.3 (OGS-177) — gắn Khách + Nhãn (+ Báo giá), CHƯA có dự án; ký xong mới Cấp PRJ (project_id, khoá duy nhất). Khác phụ lục cũ
+/// (hợp đồng loại Phụ lục CON### — FinContract kind ANNEX, giữ nguyên). Số phụ lục Finance tự gõ, duy nhất. Chỉ sửa nội dung khi Nháp
+/// (trigger annexes_read_only ở prisma/sql/2026-12-19-ogs177-annexes.sql). Kho ghi: src/lib/annexes/annex-store.ts.
+model Annex {
+  id              String        @id @default(cuid(2)) @db.VarChar(30)
+  clientId        String        @map("client_id") @db.VarChar(30)
+  client          CrmCustomer   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  brandId         String        @map("brand_id") @db.VarChar(30)
+  brand           CustomerBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  quoteId         String?       @map("quote_id") @db.VarChar(30)
+  quote           Quote?        @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  /// Việc "Soạn phụ lục" nguồn (OGS-176) — không bắt buộc.
+  sourceTaskId    String?       @map("source_task_id") @db.VarChar(30)
+  sourceTask      WorkItem?     @relation("AnnexSourceTask", fields: [sourceTaskId], references: [id], onDelete: SetNull)
+  number          String        @unique @db.VarChar(60)
+  status          AnnexStatus   @default(DRAFT)
+  finalFileUrl    String?       @map("final_file_url") @db.VarChar(2000)
+  ceoApprovedAt   DateTime?     @map("ceo_approved_at") @db.Timestamptz(3)
+  ceoApprovedById String?       @map("ceo_approved_by") @db.VarChar(30)
+  ceoApprovedBy   User?         @relation("AnnexCeoApprovedBy", fields: [ceoApprovedById], references: [id], onDelete: SetNull)
+  signedFileUrl   String?       @map("signed_file_url") @db.VarChar(2000)
+  signedAt        DateTime?     @map("signed_at") @db.Timestamptz(3)
+  projectId       String?       @unique @map("project_id") @db.VarChar(30)
+  project         SpaceProject? @relation("AnnexIssuedProject", fields: [projectId], references: [id], onDelete: SetNull)
+  createdById     String        @map("created_by") @db.VarChar(30)
+  createdBy       User          @relation("AnnexCreatedBy", fields: [createdById], references: [id])
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  /// Dự án trỏ ngược về phụ lục (space_project.annex_id).
+  issuedProject   SpaceProject? @relation("ProjectIssuedFromAnnex")
+
+  @@index([clientId])
+  @@index([brandId])
+  @@index([quoteId])
+  @@index([sourceTaskId])
+  @@index([status])
+  @@map("annexes")
+}
+
+/// Xác nhận của khách cho 1 báo giá (OGS-176) — tối đa 1 dòng / báo giá (khoá duy nhất quote_id): lưu nhiều lần, kể cả song song, vẫn
+/// chỉ 1 dòng và 1 việc Soạn phụ lục (appendix_task_id — không khoá ngoại: việc bị xoá thì xác nhận vẫn còn).
+model QuoteConfirmation {
+  id               String                  @id @default(cuid(2)) @db.VarChar(30)
+  quoteId          String                  @unique @map("quote_id") @db.VarChar(30)
+  quote            Quote                   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  confirmedVersion Int                     @map("confirmed_version")
+  confirmedAt      DateTime                @map("confirmed_at") @db.Timestamptz(3)
+  confirmerName    String                  @map("confirmer_name") @db.VarChar(200)
+  evidenceUrl      String?                 @map("evidence_url") @db.VarChar(2000)
+  recordedById     String                  @map("recorded_by") @db.VarChar(30)
+  recordedBy       User                    @relation("QuoteConfirmationRecordedBy", fields: [recordedById], references: [id])
+  result           QuoteConfirmationResult @default(VALID)
+  appendixTaskId   String?                 @map("appendix_task_id") @db.VarChar(30)
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("quote_confirmations")
 }
 
 /// Khoá chống trùng khi tạo việc (OGS-171): cùng người + cùng khoá trong 24 giờ → trả lại đúng việc đã tạo.
@@ -4404,6 +4619,10 @@ model CrmCustomer {
   projectLinks         CrmCustomerProject[]
   /// Nhãn (brand) của khách (OGS-171).
   brands               CustomerBrand[]
+  /// Báo giá theo Nhãn (OGS-176).
+  quotes               Quote[]
+  /// Phụ lục V6.3 (OGS-177).
+  annexes              Annex[]
   /// Hồ sơ vận hành Commerce của khách (OGS-80).
   commerceOpsRecords   CommerceOpsRecord[]
   /// Chiến dịch Media Ads của khách (OGS-81).
@@ -4430,11 +4649,12 @@ model CrmCustomer {
   taxCode              String?                 @db.VarChar(50)
   invoiceName          String?                 @db.VarChar(300)
   billingAddress       String?                 @db.Text
-  /// Team phụ trách khách (OGS-174, Anna chốt 16/12 + 19/12) — cùng danh mục phòng ban với work_item.team_id. Manager / Staff chỉ mở
-  /// khách gắn team mình (src/lib/tasks/work-view-model.ts customerViewWhere). null = chưa gắn team: chỉ CEO, Finance, người phụ trách
-  /// thấy. Khách mới do Manager / Staff tạo tự gán phòng ban chính của người tạo; CEO / Admin đổi ở đầu hồ sơ khách. Phòng bị xoá → null.
+  /// Team phụ trách khách (OGS-174, Anna chốt 19/12) — bảng teams V6.3 (OGS-166), KHÔNG phải phòng ban HR. Manager (vai v63_mgr, team
+  /// = teams.manager_id) / Staff (User.team_id) chỉ mở khách gắn team mình (src/lib/tasks/work-view-model.ts customerViewWhere).
+  /// null = chưa gắn team: chỉ CEO, Finance, người phụ trách thấy (khách cũ không gắn hàng loạt — Anna gắn từng khách). Khách mới nhận
+  /// team của người tạo (User.team_id). CEO / Admin đổi ở hồ sơ khách. Team bị xoá → null. Chỉ 1 cột team_id trên khách (gộp OGS-169/170).
   teamId               String?                 @map("team_id") @db.VarChar(30)
-  team                 HrDepartment?           @relation("CustomerTeam", fields: [teamId], references: [id], onDelete: SetNull)
+  team                 Team?                   @relation("CustomerTeam", fields: [teamId], references: [id], onDelete: SetNull)
   /// Trạng thái khách V6.3 (OGS-169) — NGUỒN ĐÚNG. "Trạng thái hồ sơ" cũ (profileStatusId) chỉ còn để màn cũ hiển thị, luôn được ghi
   /// theo ánh xạ ngược cùng lúc (setCustomerStatus). Đã hủy bắt buộc có lý do (CHECK crm_customer_cancel_reason_chk, file SQL OGS-169).
   status               ClientStatus            @default(PITCHING) @map("status")
@@ -4915,8 +5135,6 @@ model HrDepartment {
   jobTitles   HrJobTitle[]
   /// Việc gắn team này (OGS-171).
   workItems   WorkItem[] @relation("WorkItemTeam")
-  /// Khách gắn team này (OGS-174).
-  customers   CrmCustomer[] @relation("CustomerTeam")
 
   @@index([parentId])
   @@index([headEmployeeId])
@@ -5547,7 +5765,7 @@ model FinContract {
   annexes            FinContract[] @relation("FinContractAnnex")
   /// Dự án (PRJ). Form bắt buộc chọn; xoá dự án → NULL (hợp đồng vẫn giữ).
   projectId          String?       @db.VarChar(30)
-  project            SpaceProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  project            SpaceProject? @relation("FinContractProject", fields: [projectId], references: [id], onDelete: SetNull)
   title              String        @db.VarChar(300)
   status             String        @db.VarChar(60)
   billingFrequency   String        @db.VarChar(60)
@@ -5567,6 +5785,11 @@ model FinContract {
   owner              User?         @relation("FinContractOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   docUrl             String?       @db.VarChar(1000)
   note               String?       @db.Text
+  /// OGS-177: file hợp đồng hai bên đã ký + lúc tải lên. Có file mới Cấp PRJ được (hợp đồng không có phụ lục V6.3).
+  signedFileUrl      String?       @map("signed_file_url") @db.VarChar(2000)
+  signedAt           DateTime?     @map("signed_at") @db.Timestamptz(3)
+  /// PRJ cấp theo hợp đồng này (space_project.contract_id) — tối đa 1.
+  issuedProject      SpaceProject? @relation("ProjectIssuedFromContract")
   createdById        String?       @db.VarChar(30)
   createdBy          User?         @relation("FinContractCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt          DateTime      @default(now()) @db.Timestamptz()
@@ -5584,6 +5807,14 @@ model FinContract {
   @@map("fin_contract")
 }
 
+/// OGS-182: loại tiền của hóa đơn. Chỉ REVENUE cộng vào Doanh thu ghi nhận (báo cáo DT/CP/LN, KPI doanh thu CEO) — luật ở
+/// src/lib/finance/finance-catalog.ts countsAsRevenue.
+enum FinRevenueType {
+  REVENUE // Doanh thu
+  DEPOSIT // Đặt cọc
+  COLLECTION_3388 // Thu hộ (TK 3388)
+}
+
 /// Hóa đơn INV-YYYY-### — đúng 1 hợp đồng (khóa ngoại không rỗng). Khóa kỳ theo issueDate.
 model FinInvoice {
   id          String      @id @default(cuid(2)) @db.VarChar(30)
@@ -5597,6 +5828,9 @@ model FinInvoice {
   vatRate     Decimal     @default(10) @db.Decimal(5, 2)
   docUrl      String?     @db.VarChar(1000)
   note        String?     @db.Text
+  /// OGS-182: Loại doanh thu — bắt buộc, mặc định REVENUE. Hóa đơn cũ được gắn lại qua lệnh chuyển dữ liệu có duyệt
+  /// (npm run data:v63 — src/lib/import/data-fix*.ts), không sửa bằng SQL tự chạy.
+  revenueType FinRevenueType @default(REVENUE) @map("revenue_type")
   createdById String?     @db.VarChar(30)
   createdBy   User?       @relation("FinInvoiceCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt   DateTime    @default(now()) @db.Timestamptz()

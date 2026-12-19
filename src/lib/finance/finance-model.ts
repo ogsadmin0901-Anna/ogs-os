@@ -7,9 +7,12 @@ import {
   COLLECTION_ROUTES,
   CONTRACT_KINDS,
   CONTRACT_STATUSES,
+  DEFAULT_REVENUE_TYPE,
   LEG_ROUTES,
   REVENUE_RECOGNITIONS,
+  REVENUE_TYPES,
   legReachesOgs,
+  type RevenueType,
 } from "@/lib/finance/finance-catalog";
 import type { PaymentStatus } from "@/lib/finance/finance-formulas";
 
@@ -21,6 +24,7 @@ export const FIN_MSG = {
   notFound: "Không tìm thấy bản ghi Finance",
   annexOfAnnex: "Không tạo được Phụ lục của một Phụ lục — chọn hợp đồng gốc",
   annexNeedsParent: "Phụ lục phải chọn hợp đồng gốc",
+  annexNeedsProject: "Chưa chọn Dự án",
   annexProjectMismatch: "Hợp đồng gốc phải cùng dự án với phụ lục",
   annexSelfParent: "Hợp đồng gốc không được là chính nó",
   contractHasAnnexes: "Hợp đồng đang có phụ lục — không đổi được sang Phụ lục hay đổi dự án",
@@ -107,6 +111,8 @@ export interface InvoiceRow {
   vatRate: number;
   docUrl: string | null;
   note: string | null;
+  /** OGS-182: Loại doanh thu — chỉ "REVENUE" cộng vào Doanh thu ghi nhận / KPI. */
+  revenueType: RevenueType;
   gross: number;
   received: number;
   outstanding: number;
@@ -333,7 +339,8 @@ export const contractSchema = z
   .object({
     kind: oneOf(CONTRACT_KINDS, "Loại HĐ"),
     parentContractId: optionalId,
-    projectId: requiredId("Dự án"),
+    // OGS-177: hợp đồng ký trước, Cấp PRJ sau → Hợp đồng được để trống dự án; Phụ lục cũ (CON###) vẫn bắt buộc (cùng dự án với gốc).
+    projectId: optionalId,
     title: requiredText(300, "Tên hợp đồng"),
     status: oneOf(CONTRACT_STATUSES, "Contract Status"),
     billingFrequency: oneOf(BILLING_FREQUENCIES, "Billing Frequency"),
@@ -352,6 +359,7 @@ export const contractSchema = z
   })
   .superRefine((v, ctx) => {
     if (v.kind === "ANNEX" && !v.parentContractId) ctx.addIssue({ code: "custom", message: FIN_MSG.annexNeedsParent, path: ["parentContractId"] });
+    if (v.kind === "ANNEX" && !v.projectId) ctx.addIssue({ code: "custom", message: FIN_MSG.annexNeedsProject, path: ["projectId"] });
     if (v.collectionRoute === "PARTNER" && !v.partnerVendorId) ctx.addIssue({ code: "custom", message: FIN_MSG.partnerRequired, path: ["partnerVendorId"] });
     if (v.startDate && v.endDate && v.endDate < v.startDate) ctx.addIssue({ code: "custom", message: FIN_MSG.endBeforeStart, path: ["endDate"] });
   })
@@ -373,6 +381,8 @@ export const invoiceSchema = z
     vatRate: vatRate.nullish().transform((v) => (v === undefined ? null : v)),
     docUrl,
     note: text(4000, "Ghi chú"),
+    /** OGS-182: không gửi (lời gọi cũ) → Doanh thu. */
+    revenueType: oneOf(REVENUE_TYPES, "Loại doanh thu").default(DEFAULT_REVENUE_TYPE),
   })
   .superRefine((v, ctx) => {
     if (v.issueDate && v.dueDate && v.dueDate < v.issueDate) ctx.addIssue({ code: "custom", message: FIN_MSG.dueBeforeIssue, path: ["dueDate"] });

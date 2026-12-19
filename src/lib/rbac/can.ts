@@ -1,10 +1,11 @@
 import { cache } from "react";
 import { db } from "@/lib/db";
 import type { PermissionKey } from "@/lib/rbac/catalog";
-import { hasPermission, permissionKeysOf, type UserGrants } from "@/lib/rbac/permission-model";
+import { hasPermission, mergePermissionKeys, permissionKeysOf, type UserGrants } from "@/lib/rbac/permission-model";
 
 /**
- * Quyền của 1 user (server-only): cờ admin + key quyền của mọi role được gán. Cache theo request (React cache) để tránh query N lần.
+ * Quyền của 1 user (server-only): cờ admin + key quyền của mọi role được gán (role cũ + role v63_*) + quyền riêng còn hiệu lực
+ * (user_permissions, OGS-166). Cache theo request (React cache) để tránh query N lần.
  * ADMIN (enum User.role === "ADMIN" HOẶC role isAdmin) có mọi quyền THƯỜNG; quyền "chỉ gán" (EXPLICIT_ONLY_PERMISSIONS — lương,
  * OGS-68) admin không tự có (luật ở permission-model.ts).
  */
@@ -13,6 +14,8 @@ export const getUserGrants = cache(async (userId: string): Promise<UserGrants> =
     where: { id: userId },
     select: {
       role: true,
+      v63Role: true,
+      userPermissions: { where: { revokedAt: null }, select: { permission: true } },
       roleAssignments: {
         select: {
           role: {
@@ -25,15 +28,17 @@ export const getUserGrants = cache(async (userId: string): Promise<UserGrants> =
       },
     },
   });
-  if (!user) return { isAdmin: false, isSystem: false, keys: new Set() };
-  const keys = new Set<string>();
-  for (const a of user.roleAssignments) {
-    for (const rp of a.role.rolePermissions) keys.add(rp.permission.key);
-  }
+  if (!user) return { isAdmin: false, isSystem: false, keys: new Set(), v63Role: null };
+  const keys = mergePermissionKeys(
+    user.roleAssignments.flatMap((a) => a.role.rolePermissions.map((rp) => rp.permission.key)),
+    user.userPermissions.map((p) => p.permission),
+  );
   return {
     isAdmin: user.role === "ADMIN" || user.roleAssignments.some((a) => a.role.isAdmin),
     isSystem: user.role === "SYSTEM",
     keys,
+    // Bot không bao giờ theo menu V6.3 (spec mục 9) — kể cả khi cột bị ghi tay.
+    v63Role: user.role === "SYSTEM" ? null : user.v63Role,
   };
 });
 

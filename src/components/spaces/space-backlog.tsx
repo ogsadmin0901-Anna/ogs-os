@@ -37,6 +37,8 @@ import { usesManager } from "@/lib/work-item-manager-model";
 import { WORK_ITEM_STATUSES, isClosedStatus, statusBadge } from "@/lib/work-item-status";
 import { useTranslations } from "next-intl";
 import { useFormat } from "@/components/i18n/use-format";
+import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
+import { resolveListState } from "@/lib/screen-state-model";
 import type { BoundFormat } from "@/lib/locale-format";
 import { QuickCreateExtraSection } from "@/components/quick-create/quick-create-extra-fields";
 import { compactFormActive, compactToggleKind, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
@@ -334,6 +336,12 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   const kindCounts = useMemo(() => countByWorkKind(filterStoriesBase(sectionPool), kindOfStory), [filterStoriesBase, sectionPool, kindOfStory]);
   // Việc đang hiện (qua bộ lọc, trong các section đang vẽ — kể cả section đang thu gọn).
   const visibleStories = useMemo(() => filterStories(sectionPool), [filterStories, sectionPool]);
+  // 5 trạng thái dùng chung (OGS-167): chưa có việc nào trong các mục đang vẽ → "Chưa có dữ liệu"; bộ lọc thường ra rỗng → "Không có
+  // kết quả" + Xoá bộ lọc. Bộ chuyển Người / Agent AI có câu rỗng riêng trong từng mục (workKindEmptyText).
+  const listState = useMemo(
+    () => resolveListState(sectionPool.length, filterStoriesBase(sectionPool).length, countActiveFilters(filters) > 0),
+    [sectionPool, filterStoriesBase, filters],
+  );
   const estimateTotals = useMemo(() => {
     const sum = (list: Story[]) => list.reduce((acc, st) => acc + (st.estimate ?? 0), 0);
     return { shown: formatEstimate(sum(visibleStories)), total: formatEstimate(sum(sectionPool)) };
@@ -759,6 +767,15 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     );
   }
 
+  // Nút Tạo của trạng thái "Chưa có dữ liệu": mở ô tạo nhanh ở mục đầu (Việc chưa xếp, hoặc giai đoạn đầu của CRM).
+  const firstSectionId = stages.length > 0 ? `stage-${stages[0].id}` : "backlog";
+  const openFirstQuickCreate = () => {
+    setCreateSection(firstSectionId);
+    setCreateTitle("");
+    setCreateExtra(EMPTY_QUICK_CREATE_EXTRA);
+    setCreateTypeId(workItemTypes[0]?.id ?? "");
+  };
+
   return (
     <div className="space-y-3">
       <BacklogFilterBar {...filterState} people={assigneeOptions} managers={managerOptions} currentUserId={currentUserId}
@@ -771,6 +788,21 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
       {wk.enabled && wk.switchVisible && (
         <AssigneeKindSwitch value={assigneeKind} onChange={wk.setKind} counts={kindCounts} />
       )}
+
+      {listState === "empty" && (
+        <ScreenEmpty
+          title={stages.length > 0 ? tr("chuaCoDealNao") : tr("chuaCoViecNao")}
+          hint={stages.length > 0 ? tr("goiYTaoDeal") : tr("goiYTaoViec")}
+          action={canCreateItems ? (
+            <button type="button" onClick={openFirstQuickCreate}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-[13px] font-semibold text-white shadow-sm hover:bg-blue-700">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M8 3v10M3 8h10" /></svg>
+              {stages.length > 0 ? tr("taoDeal") : tr("taoViec")}
+            </button>
+          ) : undefined}
+        />
+      )}
+      {listState === "no-results" && <ScreenNoResults hint={tr("noMatchingItems")} onClear={filterState.clearFilters} />}
 
       {/* Bulk action bar */}
       {selectedIds.size > 0 && (canEditItems || canDeleteItems) && (
@@ -811,7 +843,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
       {bulkDeleteDialog}
 
       {/* CRM: mục theo pipeline stage */}
-      {stages.length > 0 && (
+      {listState !== "no-results" && stages.length > 0 && (
         <>
           {stages.map((st) => renderSection(st.name, `stage-${st.id}`, workItems.filter((s) => (s.stageId ?? null) === st.id), null))}
           {renderSection(tr("noStage"), "stage-null", workItems.filter((s) => !s.stageId), null)}
@@ -819,13 +851,13 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
       )}
 
       {/* Scrum: sprint sections */}
-      {stages.length === 0 && activeSprints.map((sprint) => {
+      {listState !== "no-results" && stages.length === 0 && activeSprints.map((sprint) => {
         const sprintStories = workItems.filter((s) => s.sprintId === sprint.id);
         return renderSection(sprint.name, sprint.id, sprintStories, sprint.id, sprint);
       })}
 
       {/* Backlog section */}
-      {stages.length === 0 && renderSection(tr("backlog"), "backlog", backlogStories, null)}
+      {listState !== "no-results" && stages.length === 0 && renderSection(tr("backlog"), "backlog", backlogStories, null)}
 
       {/* Create sprint inline form — tên + ngày điền sẵn theo sprint cuối (sửa được) */}
       {creatingSprint && (

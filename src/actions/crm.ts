@@ -266,7 +266,7 @@ async function resolveCatalogChange(
 
 /**
  * Nhóm phụ trách gửi kèm khi tạo / sửa khách (OGS-169). Không gửi → undefined (giữ mặc định / không đổi). "" / null → bỏ nhóm.
- * CEO / Admin chọn mọi nhóm đang dùng; Manager / Staff khi TẠO khách chỉ chọn nhóm mình (phạm vi xem khách), khi SỬA thì không đổi được
+ * Nhóm = team V6.3 (bảng teams — OGS-166/174). CEO / Admin chọn mọi team chưa lưu trữ; Manager / Staff khi TẠO khách chỉ chọn nhóm mình (phạm vi xem khách), khi SỬA thì không đổi được
  * (canSetCustomerTeam — OGS-174). Nhóm không tồn tại → câu lỗi riêng.
  */
 async function resolveCustomerTeam(
@@ -282,13 +282,13 @@ async function resolveCustomerTeam(
     throw new ActionError(WORK_VIEW_MSG.customerTeamDenied);
   }
   if (next === null) return { id: null, name: null };
-  const team = isId(next) ? await db.hrDepartment.findFirst({ where: { id: next, isActive: true }, select: { id: true, name: true } }) : null;
+  const team = isId(next) ? await db.team.findFirst({ where: { id: next, archivedAt: null }, select: { id: true, name: true } }) : null;
   if (!team) throw new ActionError(WORK_VIEW_MSG.customerTeamNotFound);
   return team;
 }
 
 const teamName = async (id: string): Promise<string | null> =>
-  (await db.hrDepartment.findUnique({ where: { id }, select: { name: true } }))?.name ?? null;
+  (await db.team.findUnique({ where: { id }, select: { name: true } }))?.name ?? null;
 
 export async function createCustomer(data: {
   name: string; email?: string; phone?: string; company?: string;
@@ -355,7 +355,7 @@ export async function createCustomer(data: {
         ...info,
         partnerId: partner?.id ?? null,
         createdById: session.user.id,
-        // OGS-174: khách do Manager / Staff tạo gắn team = phòng ban chính của người tạo (CEO / Admin: chưa gắn team).
+        // OGS-174: khách mới gắn team V6.3 của người tạo (User.team_id; không có team → chưa gắn); OGS-169: gửi kèm team_id thì dùng team đó.
         teamId: team !== undefined ? team.id : newCustomerTeamId(session.user.workScope),
         spaceId,
         code: await nextCustomerCode(tx, spaceId),

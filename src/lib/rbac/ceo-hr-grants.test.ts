@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_ROLE_GRANTS, PERMISSIONS, type PermissionKey } from "./catalog";
+import { DEFAULT_ROLE_GRANTS, PERMISSIONS, V63_PERMISSION_KEYS, type PermissionKey } from "./catalog";
 import { hasPermission, type UserGrants } from "./permission-model";
 import { visibleAppNav } from "@/lib/app-shell/app-nav-model";
 
@@ -13,7 +13,8 @@ const root = process.cwd();
 const read = (rel: string) => readFileSync(join(root, rel), "utf8");
 
 const SQL_FILE = "prisma/sql/2026-12-10-ogs87-ceo-hr-perms.sql";
-const VIEW_KEYS = PERMISSIONS.map((p) => p.key).filter((k) => k.endsWith(".view"));
+// OGS-166: khoá của bảng quyền V6.3 chỉ cấp cho 5 vai trò v63_* — vai trò CEO cũ không đổi (AC7), nên không tính ở đây.
+const VIEW_KEYS = PERMISSIONS.map((p) => p.key).filter((k) => k.endsWith(".view") && !V63_PERMISSION_KEYS.includes(k));
 const STAFF_ROLES = ["qa", "dev", "sale", "operation"] as const;
 /** *.view thêm sau OGS-87 — CEO được cấp ở DB bằng prisma/sql/2026-12-11-ogs146-projects-datahub-view.sql (OGS-146). */
 const LATER_VIEW_KEYS = ["projects.view", "datahub.view", "hr.view"] as const;

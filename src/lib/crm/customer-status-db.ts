@@ -1,7 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { ActionError } from "@/lib/action-error";
 import { defaultProfileStatusId } from "@/lib/crm/customer-catalog-model";
-import { activeBlockedMessage, missingForActive } from "@/lib/crm/customer-info-model";
+import { activeBlockedMessage } from "@/lib/crm/customer-info-model";
+import { customerActiveMissing } from "@/lib/crm/customer-active-check";
 import {
   CLIENT_STATUS_MSG,
   DEFAULT_CLIENT_STATUS,
@@ -15,9 +16,9 @@ import {
 } from "@/lib/crm/client-status-model";
 
 // OGS-169 — Hàm ghi trạng thái khách DUY NHẤT. Mọi đường đổi trạng thái (PATCH /api/v1/clients/:id, form hồ sơ / popup Sửa / chọn nhanh ở
-// thẻ khách — đều qua createCustomer / updateCustomer trong src/actions/crm.ts, MCP cũng gọi 2 action đó) đi qua planCustomerStatus /
-// setCustomerStatus TRONG transaction ghi khách:
-//   - kiểm 5 trạng thái, lý do hủy (client-status-model.ts) và luật Active cũ (pháp nhân / PIC / đầu mối chính — customer-info-model.ts);
+// thẻ khách — đều qua createCustomer / updateCustomer trong src/actions/crm.ts, MCP cũng gọi 2 action đó; khách xác nhận báo giá tự chuyển
+// Active — tryActivateCustomer ở src/lib/quotes/quote-store.ts, OGS-176) đi qua planCustomerStatus / setCustomerStatus TRONG transaction:
+//   - kiểm 5 trạng thái, lý do hủy (client-status-model.ts) và luật Active cũ (pháp nhân / PIC / đầu mối chính — customer-active-check.ts);
 //   - ghi status mới + "Trạng thái hồ sơ" cũ theo ánh xạ ngược (màn cũ hiện đúng) + lý do hủy, cùng 1 lệnh → không có 2 trạng thái lệch nhau;
 //   - ghi Lịch sử thay đổi (status, profileStatus, cancelReason).
 // Sheet / nhập Excel / nhập Sale Funnel KHÔNG đổi trạng thái (khách mới nhận mặc định PITCHING + mục "Pitching" — defaultProfileStatusId chỉ
@@ -97,14 +98,13 @@ export async function planCustomerStatus(tx: Tx, input: PlanCustomerStatusInput)
   if (problem) throw new ActionError(problem);
 
   if (needsActiveRule(from, to)) {
-    const hasActivePrimaryContact = input.customerId
-      ? (await tx.crmCustomerContact.count({ where: { customerId: input.customerId, isPrimary: true, isActive: true } })) > 0
-      : input.active.newPrimaryContact === true;
-    const missing = missingForActive({
+    // Luật Active hiện có (customer-active-check.ts) — cùng hàm với khách xác nhận báo giá (OGS-176).
+    const missing = await customerActiveMissing(tx, {
+      customerId: input.customerId,
       legalEntity: input.active.legalEntity,
       ownerId: input.active.ownerId,
       contactUnknownReason: input.active.contactUnknownReason,
-      hasActivePrimaryContact,
+      newPrimaryContact: input.active.newPrimaryContact,
     });
     if (missing.length > 0) throw new ActionError(activeBlockedMessage(missing));
   }

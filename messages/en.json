@@ -385,6 +385,14 @@
         },
         "error": {
           "coLoiKhiDocDu": "Something went wrong while loading Finance data. Click Retry — if it still fails, tell an administrator."
+        },
+        "annexes": {
+          "id": {
+            "page": {
+              "banKhongCoQuyenXem": "You don't have access to annexes",
+              "coLoiKhiDoc": "Couldn't load the annex. Click Retry — if it keeps failing, tell an administrator."
+            }
+          }
         }
       },
       "chat": {
@@ -563,7 +571,15 @@
       "phanQuyen": "Permissions",
       "tatCaViec": "All work",
       "pheDuyet": "Approvals",
-      "mauViecDinhKy": "Recurring templates"
+      "mauViecDinhKy": "Recurring templates",
+      "phuLuc": "Annexes",
+      "tongQuan": "Overview",
+      "trangChu": "Home",
+      "chamCongOt": "Attendance & OT",
+      "banDoModule": "Module & permission map",
+      "ceoOverview": "CEO Overview",
+      "trangChuFinance": "Finance Home",
+      "trangChuPeople": "People Home"
     },
     "calendar": {
       "productWeek": {
@@ -2806,7 +2822,9 @@
         "changThu2": "Collection legs",
         "chiChangCoDichOGS": "Only legs ending at OGS and matched to an incoming bank transaction count as Received by OGS.",
         "themChang": "Add leg",
-        "chuaCoChangThu": "No collection legs yet"
+        "chuaCoChangThu": "No collection legs yet",
+        "loaiDoanhThu": "Revenue type",
+        "khongTinhDoanhThu": "This invoice is not counted in recognised revenue or KPIs."
       },
       "financeForms": {
         "daLuuNhaCungCap": "Vendor saved",
@@ -2876,7 +2894,9 @@
         "taiKhoan": "Account",
         "doiTacGiaoDich": "Counterparty",
         "maThamChieu": "Reference",
-        "tienD": "VND {value}"
+        "tienD": "VND {value}",
+        "loaiDoanhThu": "Revenue type",
+        "loaiDoanhThuHint": "Only \"Revenue\" counts toward recognised revenue and KPIs. Deposits and collections on behalf (acc. 3388) do not."
       },
       "financeTabs": {
         "dong": "{length} / {length2} rows",
@@ -2938,7 +2958,78 @@
         "nhaCungCapDungCho": "Vendors are used for expenses and as collecting partners on contracts.",
         "timMaVENTenMa": "Search VEN code, name, tax code…",
         "outstanding": "Outstanding",
-        "daysOverdue": "Days Overdue"
+        "daysOverdue": "Days Overdue",
+        "loaiDoanhThu": "Revenue type"
+      },
+      "annexes": {
+        "hoacDanLink": "or paste a link",
+        "chonFileHoacLink": "Choose a file or paste a link",
+        "khongTaiDuocFile": "Couldn't upload the file — try again",
+        "daLuuFile": "File saved",
+        "canFileHaiBenKy": "Needs the file signed by both parties",
+        "daCapPRJ": "Issued {code} — {count} pre-signing tasks moved into the project",
+        "daCoPRJ": "{code} already exists — no new project created",
+        "capPRJ": "Issue PRJ",
+        "soPhuLuc": "Annex number",
+        "khachNhan": "Client · Brand",
+        "baoGia": "Quote",
+        "baoGiaV": "Quote v{version}",
+        "trangThai": "Status",
+        "prj": "Project (PRJ)",
+        "capNhat": "Updated",
+        "taoPhuLuc": "New annex",
+        "chuaCoPhuLuc": "No V6.3 annexes yet",
+        "chuaCoPhuLucGoiY": "Create an annex from a Draft annex task (created when the client confirms a quote) or pick a Client · Brand.",
+        "phuLucV63": "V6.3 annexes",
+        "dong": "{shown} / {total} annexes",
+        "timPhuLuc": "Search annex number, client, brand, PRJ…",
+        "mo": "Open",
+        "khongTaiDuoc": "Couldn't load data — try again",
+        "nhapSoPhuLuc": "Enter the annex number",
+        "chonNhan": "Choose the client's brand",
+        "daTaoPhuLuc": "Draft annex created",
+        "taoNhap": "Create draft",
+        "dangTai": "Loading…",
+        "viecSoanPhuLuc": "Draft annex task (optional)",
+        "tuDienTheoViec": "Client · Brand · Quote filled from the task: {label}",
+        "soPhuLucGoiY": "Finance sets the number; it must be unique.",
+        "khach": "Client",
+        "nhan": "Brand",
+        "viecNguon": "Source task",
+        "fileBanCuoi": "Final annex file",
+        "ceoDuyet": "CEO approval",
+        "nguoiNgay": "{name} · {date}",
+        "fileHaiBenKy": "File signed by both parties",
+        "trangThaiHD": "Project contract status",
+        "nguoiTao": "Created by",
+        "danhSachPhuLuc": "Annex list",
+        "phuLucSo": "Annex {number}",
+        "buocTiepTheo": "Next step",
+        "daLuu": "Saved",
+        "luuSo": "Save number",
+        "doiFileBanCuoi": "Replace the final annex file",
+        "luuFileBanCuoi": "Save final file",
+        "daTrinh": "Submitted to the CEO",
+        "trinhCEO": "Submit to CEO",
+        "canFileBanCuoi": "Add the final annex file before submitting",
+        "daDuyet": "Annex approved",
+        "duyet": "Approve",
+        "choCEODuyet": "Waiting for CEO approval.",
+        "luuFileKy": "Save signed file",
+        "daCapPRJLink": "Project issued:",
+        "chuaDenBuocCap": "A PRJ can only be issued once the annex is signed",
+        "fileKyCapPRJ": "Signed file · Issue PRJ",
+        "fileKyCapPRJGoiY": "Contract without an annex: upload the file signed by both parties, then issue the PRJ — one project per contract.",
+        "chuaCo": "None yet",
+        "doiFileHaiBenKy": "Replace the signed file",
+        "nhanKhiCap": "Client brand for the project",
+        "status": {
+          "DRAFT": "Draft",
+          "SUBMITTED": "Awaiting CEO",
+          "CEO_APPROVED": "CEO approved",
+          "SIGNED": "Signed",
+          "PROJECT_ISSUED": "PRJ issued"
+        }
       }
     },
     "goals": {
@@ -3060,6 +3151,45 @@
         "inProgress": "In progress",
         "done": "Done",
         "cancelled": "Cancelled"
+      },
+      "goalList": {
+        "tieuDe": "Goals",
+        "moTa": "Manually entered goals — score progress like Jira, split into Key Results, link to epics",
+        "taoGoal": "Create goal",
+        "timGoalHoacKr": "Search goals or KRs…",
+        "timGoalHoacKrNhan": "Search goals or KRs",
+        "phuTrach": "Owner",
+        "tatCa": "All",
+        "cuaToi": "Mine (goals + KRs)",
+        "goalChuaGan": "Unassigned goals",
+        "trangThai": "Status",
+        "dangTheoDoi": "Tracking (not done / cancelled)",
+        "sanPham": "Product",
+        "khongGanSanPham": "No product",
+        "ngayMucTieu": "Target date",
+        "moiThoiDiem": "Any time",
+        "chuaDatNgay": "No date set",
+        "xoaLoc": "Clear filters",
+        "demLoc": "{shown} / {total} goals",
+        "dem": "{total} goals",
+        "danhSachGoal": "Goal list",
+        "cotGoal": "Goal",
+        "cotPic": "PIC",
+        "cotEpic": "Epics",
+        "cotCapNhat": "Updated"
+      },
+      "goalListRows": {
+        "thuGon": "Collapse",
+        "moRong": "Expand",
+        "themKeyResult": "Add Key Result",
+        "themGoalCon": "Add sub-goal",
+        "chuaDatNgayMucTieu": "No target date",
+        "khongCo": "None",
+        "chuaCapNhat": "Not updated yet",
+        "khongCoGoalKhop": "No goals match the filters.",
+        "chuaCoGoalNao": "No goals yet",
+        "taoGoalDauTien": "Create your first goal, add Key Results, then link epics to track progress.",
+        "taoGoal": "Create goal"
       }
     },
     "hr": {
@@ -3721,6 +3851,46 @@
         "viecChoDuyet": "{count} items waiting for review",
         "choTu": "Waiting since {time}",
         "viecCon": "Subtask"
+      },
+      "myWorkPlan": {
+        "cheDoXem": "View mode",
+        "ngay": "Day",
+        "tuan": "Week",
+        "thang": "Month",
+        "ngayTruoc": "Previous day",
+        "ngaySau": "Next day",
+        "tuanTruoc": "Previous week",
+        "tuanSau": "Next week",
+        "thangTruoc": "Previous month",
+        "thangSau": "Next month",
+        "homNay": "Today",
+        "tuanNay": "This week",
+        "thangNay": "This month",
+        "statusAll": "All",
+        "statusOpen": "Not done",
+        "statusDone": "Done",
+        "statusOverdue": "Overdue",
+        "locTheoTrangThai": "Filter by status",
+        "dangTai": "Loading task plan…",
+        "chuaTaiDuoc": "Not loaded",
+        "uuTien": "Priority",
+        "khongGian": "Workspace",
+        "moiKhongGian": "All workspaces",
+        "tienDo": "Progress",
+        "tienDoValue": "{done}/{total} done · {percent}%",
+        "chuaCoHan": "No due date",
+        "lichTuan": "Week calendar",
+        "lichThang": "Month calendar",
+        "ngayCount": "{date} · {count} tasks",
+        "xemNgay": "View {date} · {count} tasks",
+        "themN": "+{count}",
+        "khongTaiDuoc": "Couldn't load the task plan",
+        "coRatNhieu": "This range has a lot of tasks — only the first part is shown. Pick a shorter range or add filters.",
+        "xoaBoLoc": "Clear filters",
+        "khongCoViecNgay": "No tasks on this day yet",
+        "khongCoViecTuan": "No tasks this week yet",
+        "khongCoViecThang": "No tasks this month yet",
+        "khongKhop": "No tasks match the filters. Change the status, priority or workspace filter to see more."
       }
     },
     "notifications": {
@@ -3866,7 +4036,10 @@
           "crm": "Customers",
           "projects": "Projects",
           "calendar": "Calendar",
-          "notifications": "Notifications"
+          "notifications": "Notifications",
+          "tasks": "Tasks",
+          "clients": "Clients",
+          "people": "People"
         }
       },
       "networkStatus": {
@@ -3884,6 +4057,13 @@
         "dangBat": "{count, plural, one {# filter on} other {# filters on}}",
         "xoaLoc": "Clear filters",
         "dong": "Close"
+      },
+      "noAccess": {
+        "title": "You don't have permission to view this page",
+        "home": "Back to Home"
+      },
+      "underConstruction": {
+        "message": "This page is under construction. Content will arrive in a later update."
       }
     },
     "pagination": {
@@ -5329,7 +5509,8 @@
             "PAUSED": "Paused",
             "INACTIVE": "Inactive",
             "CANCELLED": "Cancelled"
-          }
+          },
+          "baoGia": "Quote"
         },
         "customerChangeLog": {
           "khongTaiThemDuoc": "Couldn't load more",
@@ -5935,6 +6116,63 @@
           "an": "Hide",
           "tenNhanMoi": "New brand name",
           "themNhan": "Add brand"
+        },
+        "customerQuotesBlock": {
+          "baoGia": "Quotes",
+          "dangTai": "Loading…",
+          "khongTaiDuoc": "Couldn't load quotes",
+          "thuLai": "Try again",
+          "chuaCoNhan": "This customer has no brands yet — add one in the Brands block, then create a quote.",
+          "chuaCoBaoGia": "No quotes yet.",
+          "nhanDaAn": "Brand hidden",
+          "taoBaoGia": "Create quote",
+          "phienBanMoi": "New version",
+          "nop": "Submit",
+          "duyetDeTrinh": "Approve for CEO",
+          "duyet": "Approve",
+          "guiKhach": "Send to customer",
+          "luuXacNhan": "Record confirmation",
+          "xemFile": "View file",
+          "banSo": "Version {version}",
+          "chiDoc": "Read-only",
+          "nguoiTao": "Created: {name} · {date}",
+          "quanLyDuyet": "Manager approved: {name} · {date}",
+          "ceoDuyet": "CEO approved: {name} · {date}",
+          "daGui": "Sent: {date}",
+          "khachXacNhan": "Customer confirmed version {version}: {name} · {date}",
+          "bangChung": "Evidence",
+          "daCapNhat": "Quote updated",
+          "chuaLuuDuoc": "Couldn't save — try again",
+          "daLuu": "Quote saved",
+          "huy": "Cancel",
+          "luu": "Save",
+          "taoBaoGiaCho": "Create quote — {brand}",
+          "phienBanMoiCho": "New version — {brand} (version {version})",
+          "fileBaoGia": "Quote file",
+          "hoacDanLink": "Or paste a link (Google Drive…)",
+          "boTrongDungFileCu": "Leave empty to reuse the previous version's file.",
+          "chonFileHoacLink": "Choose a file or paste the quote link",
+          "khongTaiDuocFile": "Couldn't upload the file — try again",
+          "luuXacNhanCho": "Record customer confirmation — {brand} version {version}",
+          "chiNhanDungPhienBan": "Only a confirmation of the version sent to the customer (version {version}) is accepted. Saving creates a Draft appendix task for Finance.",
+          "phienBanKhachXacNhan": "Version confirmed by customer",
+          "ngayXacNhan": "Confirmation date",
+          "tenNguoiXacNhan": "Confirmed by (customer side)",
+          "fileBangChung": "Evidence file (email, message, minutes…)",
+          "nhapTenNguoiXacNhan": "Enter who confirmed on the customer side",
+          "chonFileBangChung": "Choose a file or paste a link as confirmation evidence",
+          "daLuuXacNhan": "Customer confirmation saved",
+          "daLuuXacNhanCoViec": "Confirmation saved — appendix task {code} created",
+          "daCoXacNhan": "This quote was already confirmed — no new task created",
+          "status": {
+            "DRAFT": "Draft",
+            "PENDING_MANAGER": "Waiting for manager review",
+            "PENDING_CEO": "Waiting for CEO approval",
+            "CEO_APPROVED": "CEO approved",
+            "SENT": "Sent to customer",
+            "CONFIRMED": "Customer confirmed",
+            "SUPERSEDED": "Superseded"
+          }
         }
       },
       "reports": {
@@ -7588,7 +7826,13 @@
         "hienTruongNangCao": "Show advanced fields",
         "anTruongNangCao": "Hide advanced fields",
         "themTruong": "Add fields",
-        "anBotTruong": "Show fewer fields"
+        "anBotTruong": "Show fewer fields",
+        "chuaCoViecNao": "No work items yet",
+        "chuaCoDealNao": "No deals yet",
+        "goiYTaoViec": "Create your first work item in the Backlog, then drag it into a sprint when you're ready to work on it.",
+        "goiYTaoDeal": "Create your first deal in the first Pipeline stage, then drag it to the next stage as it progresses.",
+        "taoViec": "Create work item",
+        "taoDeal": "Create deal"
       },
       "spaceBoard": {
         "movedTo": "Moved to “{status}”",
@@ -7607,7 +7851,11 @@
         "moveToStatus": "Move to “{status}”",
         "noTasks": "No tasks",
         "quickCreatePlaceholder": "Task title + Enter",
-        "create": "Create"
+        "create": "Create",
+        "chuaCoViecNao": "No work items yet",
+        "goiYTaoViec": "Create your first work item in the To do column, then drag the card to another column when its status changes.",
+        "taoViec": "Create work item",
+        "khongCoViecKhop": "No work items match the filters"
       },
       "spaceDaily": {
         "locBang": "Filter daily work",
@@ -8851,7 +9099,9 @@
         "khongTinhViecXong": "Done / Cancelled work is hidden — pick them in Status to see them.",
         "freelancer": "Freelancer",
         "moiFreelancer": "All freelancers",
-        "daAn": "hidden"
+        "daAn": "hidden",
+        "chuaCoViecDangMo": "No open work items yet",
+        "goiYChuaCoViec": "Work items created in spaces, projects or customers will show up here."
       },
       "allWorkDetail": {
         "tatCaViec": "All work",
@@ -8959,7 +9209,6 @@
         "khongCoKy": "No period",
         "soViec": "{count, plural, one {# item} other {# items}}",
         "taoViec": "New work item",
-        "chuaCoViec": "No work items yet — click “New work item” to start",
         "khongCoViecKhop": "No work items match the filters",
         "ma": "Key",
         "ten": "Title",
@@ -8968,7 +9217,9 @@
         "han": "Due",
         "trangThai": "Status",
         "chuaGan": "Unassigned",
-        "chuSpace": "Space owner"
+        "chuSpace": "Space owner",
+        "chuaCoViecNao": "No work items yet",
+        "goiYTaoViec": "Create your first HR / Finance work item, or turn on recurring templates in Settings so items are created each period."
       },
       "hrFinApprovalsView": {
         "pheDuyet": "Approvals",
@@ -8986,6 +9237,7 @@
         "daDuyet": "Approved — the item is now Completed",
         "daTraLai": "Sent back — the item is In progress again",
         "khongLuuDuoc": "Couldn't save",
+        "goiYChoDuyet": "Items moved to Awaiting approval show up here so the approver can Approve or Return them.",
         "ceo": "CEO"
       },
       "hrFinTemplatesManager": {
@@ -9509,7 +9761,14 @@
         "profile": "My profile",
         "bugs": "Bugs",
         "testCases": "Test Cases",
-        "feedback": "Feedback"
+        "feedback": "Feedback",
+        "ceoOverview": "CEO Overview",
+        "homeOverview": "Home",
+        "financeHome": "Finance Home",
+        "peopleHome": "People Home",
+        "attendance": "Attendance & OT",
+        "commercialOps": "Commercial Operations",
+        "moduleMap": "Module & permission map"
       }
     },
     "menu": {
@@ -9937,7 +10196,8 @@
       "bank": "Bank transactions",
       "vendors": "Vendors",
       "pnl": "Revenue / Cost / Profit",
-      "locks": "Period locks"
+      "locks": "Period locks",
+      "annexes": "Annexes"
     },
     "finContractStatus": {
       "REVIEW": "Contract under review",
@@ -10055,7 +10315,21 @@
         "companyHub_view": "View Company Hub: see item 08, view Internal and Shareable documents",
         "companyHub_manage": "Manage Company Hub: add / edit / delete documents, templates, training, newsletters; approve Market Updates (includes View)",
         "companyHub_core_view": "View Company Hub core internal documents: see, create and edit core internal records",
-        "work_items_view_all": "View all work: see the All work menu, read-only view of every work item in every space (including spaces you are not a member of and items with a security level)"
+        "work_items_view_all": "View all work: see the All work menu, read-only view of every work item in every space (including spaces you are not a member of and items with a security level)",
+        "ceo_overview": "View CEO Overview (CEO's overview page)",
+        "modulemap_view": "View the module & permission map",
+        "people_view": "View People: see the People menu and People Home",
+        "clients_view": "View Clients: see the Clients menu (Manager / Staff: own team's clients)",
+        "clients_view_all": "View all clients of every team",
+        "clients_edit": "Edit client profiles (CUS)",
+        "client_create": "Create Client",
+        "brand_create": "Create Brand",
+        "commercial_ops_view": "View Commercial Operations",
+        "prj_issue": "Issue PRJ codes",
+        "money_collected_view": "View Collected, Receivable, Budget",
+        "contract_value_view": "View contract value (Manager / Staff: within scope)",
+        "task_approve_submit": "Approve tasks for submission to the CEO (Manager)",
+        "task_approve_final": "Final approval (CEO)"
       },
       "module": {
         "goals": "Goals",
@@ -10074,7 +10348,11 @@
         "commerce": "Commerce Operations",
         "datahub": "Data Hub",
         "companyHub": "Company Hub",
-        "workItems": "All work"
+        "workItems": "All work",
+        "clients": "Clients",
+        "commercialOps": "Commercial Operations",
+        "people": "People",
+        "approvals": "Task approval"
       },
       "space": {
         "space_view": {
@@ -10327,11 +10605,57 @@
       "BLOCKED": "On hold",
       "CANCELLED": "Cancelled"
     },
+    "finRevenueType": {
+      "REVENUE": "Revenue",
+      "DEPOSIT": "Deposit",
+      "COLLECTION_3388": "Collection on behalf (acc. 3388)"
+    },
+    "hrFinWorkType": {
+      "hr": "HR task",
+      "fin": "Finance task",
+      "recurring": "Recurring task",
+      "approval": "Records / Approval"
+    },
+    "v63Nav": {
+      "label": {
+        "ceo-overview": "CEO Overview",
+        "home": "Home",
+        "finance-home": "Finance Home",
+        "people-home": "People Home",
+        "tasks": "Tasks",
+        "calendar": "Calendar",
+        "attendance": "Attendance & OT",
+        "clients": "Clients",
+        "finance": "Finance",
+        "commercial-ops": "Commercial Operations",
+        "people": "People",
+        "data-hub": "Data warehouse",
+        "company-hub": "Company Hub",
+        "chat": "Chat",
+        "notifications": "Notifications",
+        "feedback": "Send feedback",
+        "module-map": "Module & permission map"
+      },
+      "role": {
+        "ceo": "CEO",
+        "mgr": "Commercial Manager",
+        "staff": "Commercial Staff",
+        "fin": "Finance",
+        "ppl": "People"
+      }
+    },
     "workArea": {
       "CLIENTS": "Clients",
       "FINANCE": "Finance",
       "PEOPLE": "People",
       "INTERNAL": "Internal"
+    },
+    "workWorkspace": {
+      "business": "Internal – Business",
+      "ai_os": "Internal – Ogs OS",
+      "client": "Clients",
+      "finance_legal": "Finance – Legal",
+      "people": "People"
     }
   },
   "serverErrors": {
@@ -11453,6 +11777,12 @@
     "taskCuaKhachChiLuuVaoClients": "Customer tasks can only be saved in the Clients space — not in another space",
     "duAnKhongNamTrongClients": "The project isn't in the Clients space — choose another project or leave it empty",
     "taskCuaKhachChiLoaiTask": "Customer tasks can only use the Task type",
+    "vaiTroMoiGanOCot": "V6.3 roles (CEO, Commercial Manager, Commercial Staff, Finance, People) are set in the user's V6.3 role field, not here",
+    "vaiTroMoiKhongHopLe": "Invalid V6.3 role",
+    "botKhongGanVaiTroMoi": "System accounts (bots) can't have a V6.3 role",
+    "khongTimThayTeamHoac": "Team not found or archived",
+    "tenTeamLaBatBuoc": "Team name is required",
+    "khoaQuyenKhongCoTrong": "This permission key isn't in the catalog",
     "chonKhongGianChoViec": "Choose an area for the task",
     "vaiTroCuaBanKhongDuocTao": "Your role can't create tasks in this area",
     "chonNhanCuaKhach": "Choose the client's brand",
@@ -11497,6 +11827,50 @@
     "thamSoTimKiemKhongHopLe": "Invalid search parameters",
     "emailNhanHoaDonKhongDung": "Billing email is not valid (e.g. accounting@company.com)",
     "hanThanhToanPhaiLaSoNgay": "Payment term must be a whole number of days from 0 to 3650",
+    "cheDoXemKhongHopLe": "Invalid view mode",
+    "khongTimThayBaoGia": "Quote not found",
+    "khongTimThayNhanCuaKhach": "Customer brand not found",
+    "banKhongCoQuyenBaoGia": "You don't have permission to do this on this customer's quote",
+    "baoGiaDangOTrangThai": "The quote is in status “{status}” — this action isn't allowed, reload the page",
+    "baoGiaDaDuocCeoDuyet": "The quote has been approved by the CEO — read-only, the file can't be changed",
+    "nhanNayDaCoBaoGia": "This brand already has a quote — use New version on the latest one",
+    "nhanNayDaAnHienLai": "This brand is hidden — show it again before creating a quote",
+    "chiTaoPhienBanMoiTuBanMoiNhat": "New versions can only be created from the brand's latest version — reload the page",
+    "khachDaXacNhanBaoGia": "The customer has confirmed this quote — no new version can be created",
+    "vuaCoNguoiTaoPhienBanMoi": "Someone just created a new version for this brand — reload the page",
+    "chonFileBaoGia": "Choose the quote file",
+    "fileBaoGiaKhongHopLe": "Invalid file — upload a file or paste a link starting with http:// or https://",
+    "khachXacNhanSaiPhienBan": "The customer confirmed version {confirmed} but the quote sent is version {version} — confirmation not saved",
+    "baoGiaChuaGuiKhach": "The quote hasn't been sent to the customer — confirmation can't be saved",
+    "baoGiaDaCoPhienBanMoi": "This quote has a newer version — confirmation can't be saved",
+    "phienBanXacNhanPhaiLaSoNguyen": "The confirmed version must be a whole number from 1",
+    "ngayKhachXacNhanKhongHopLe": "Invalid confirmation date",
+    "nhapTenNguoiXacNhanPhiaKhach": "Enter who confirmed on the customer side",
+    "tenNguoiXacNhanToiDa": "Confirmer name can be at most 200 characters",
+    "taiFileBangChungXacNhan": "Upload the customer's confirmation evidence",
+    "chuaCoSpaceHrFinPhuLuc": "There is no HR & FIN space for the appendix task — ask an admin to create one first",
+    "khachChuaChuyenActive": "The customer wasn't moved to Active — missing: {missing}",
+    "danhMucChuaCoActive": "The profile status list has no Active status — the customer keeps the current status",
+    "khongTimThayPhuLuc": "Annex not found",
+    "banKhongCoQuyenPhuLuc": "You don't have permission for this annex / contract action",
+    "chiCeoDuyetPhuLuc": "Only the CEO can approve annexes",
+    "phuLucDangOTrangThai": "The annex is “{status}” — this action isn't available, reload the page",
+    "phuLucDaTrinhChiDoc": "The annex has been submitted — it can only be edited as a Draft",
+    "soPhuLucDaTonTai": "Annex number already exists",
+    "nhapSoPhuLuc": "Enter the annex number",
+    "soPhuLucToiDa": "Annex number is at most 60 characters",
+    "chonNhanCuaKhachHang": "Choose the client's brand",
+    "nhanDaAnSoanPhuLuc": "This brand is hidden — unhide it before drafting an annex",
+    "baoGiaKhongThuocNhan": "The quote doesn't belong to the selected brand",
+    "khongTimThayViecSoanPhuLuc": "Draft annex task not found",
+    "viecSoanPhuLucKhongKhop": "The Draft annex task doesn't match the selected client / brand",
+    "taiFilePhuLucTruocKhiTrinh": "Upload the final annex file before submitting to the CEO",
+    "canFileHaiBenKy": "Needs the file signed by both parties",
+    "hopDongPhuLucCuKhongCap": "Old-style annex contracts can't issue a PRJ — issue from the main contract or a V6.3 annex",
+    "hopDongChuaCoNhan": "The contract has no brand — choose one when issuing the PRJ",
+    "hopDongDaCapPrj": "The contract already issued a PRJ — its project and type can't change",
+    "truongKhongHoTro": "Unsupported field: {field}",
+    "duAnTheoPhuLucChiCap": "Projects for annexes / contracts are only issued via the Issue PRJ button",
     "canThemItNhatMotKetQua": "Add at least 1 result",
     "chonNguoiDuyetTruocKhiGui": "Choose a reviewer before sending",
     "nguoiDuyetPhaiLaNguoiThat": "The reviewer must be a person, not an Agent",

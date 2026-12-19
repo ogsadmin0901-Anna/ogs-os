@@ -9,6 +9,7 @@ import { ActionError } from "@/lib/action-error";
 import { assertId, assertIdArray } from "@/lib/ids";
 import { isSystemAdmin } from "@/lib/permissions";
 import { ENUM_ROLE_TO_KEY, PERMISSIONS } from "@/lib/rbac/catalog";
+import { isV63RoleKey } from "@/lib/rbac/v63-model";
 import { ADMIN_ONLY_ROLE_INFO, ADMIN_ROLE_LOCKED, isRoleColorKey, roleDeleteBlock, roleInfoChanges } from "@/lib/rbac/role-admin-model";
 
 /** Key quyền toàn app hiện hành. Dòng permission cũ còn trong DB (vd sales.* — đã chuyển vào vai trò của space) bị bỏ qua. */
@@ -197,6 +198,8 @@ export async function setRolePermission(roleId: string, permKey: string, granted
  * Chống leo thang: không phải global ADMIN (enum, đọc từ DB) thì không tự đổi role của chính mình; chỉ ADMIN được thêm / gỡ
  * role isAdmin hoặc đổi role của một tài khoản admin (enum ADMIN hoặc đang giữ role isAdmin). Mọi roleId phải tồn tại.
  */
+const V63_ROLE_VIA_COLUMN = "Vai trò V6.3 (CEO, Commercial Manager, Commercial Staff, Finance, People) gán ở ô Vai trò V6.3 của người dùng, không gán ở đây";
+
 export async function assignUserRoles(userId: string, roleIds: string[]) {
   const session = await requirePermission("roles.manage");
   const targetId = assertId(userId, "Mã user");
@@ -205,7 +208,7 @@ export async function assignUserRoles(userId: string, roleIds: string[]) {
   if (targetId === session.user.id && !actorIsAdmin) throw new ActionError(SELF_ASSIGN_DENIED);
   const target = await db.user.findUnique({
     where: { id: targetId },
-    select: { id: true, role: true, roleAssignments: { select: { roleId: true, role: { select: { isAdmin: true } } } } },
+    select: { id: true, role: true, roleAssignments: { select: { roleId: true, role: { select: { isAdmin: true, key: true } } } } },
   });
   if (!target) throw new ActionError("User không tồn tại");
 
@@ -216,8 +219,10 @@ export async function assignUserRoles(userId: string, roleIds: string[]) {
   const want = new Set(wanted);
   const toAdd = wanted.filter((r) => !have.has(r));
   const toRemove = target.roleAssignments.filter((a) => !want.has(a.roleId));
-  const added = toAdd.length ? await db.role.findMany({ where: { id: { in: toAdd } }, select: { id: true, isAdmin: true } }) : [];
+  const added = toAdd.length ? await db.role.findMany({ where: { id: { in: toAdd } }, select: { id: true, isAdmin: true, key: true } }) : [];
   if (added.length !== toAdd.length) throw new ActionError("Role không tồn tại");
+  // OGS-166: 5 vai trò v63_* đi theo cột "Vai trò V6.3" của người dùng (setV63Role — đồng bộ + ghi audit_log), không gán / gỡ tay ở đây.
+  if (added.some((r) => isV63RoleKey(r.key)) || toRemove.some((a) => isV63RoleKey(a.role.key))) throw new ActionError(V63_ROLE_VIA_COLUMN);
   const touchesAdminRole = added.some((r) => r.isAdmin) || toRemove.some((a) => a.role.isAdmin);
   if (touchesAdminRole && !actorIsAdmin) throw new ActionError(ADMIN_ROLE_ONLY);
 

@@ -1,0 +1,182 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { V63_ROLE_GRANTS, type PermissionKey } from "@/lib/rbac/catalog";
+import { hasPermission, type UserGrants } from "@/lib/rbac/permission-model";
+import { V63_ROLES, v63RoleKey, type V63Role } from "@/lib/rbac/v63-model";
+import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
+import {
+  activeV63NavKey,
+  activeV63Tab,
+  v63BottomTabs,
+  v63GateAllows,
+  v63Menu,
+  v63RouteGate,
+  V63_NAV,
+  V63_OVERVIEW,
+  type V63GateContext,
+  type V63NavKey,
+} from "./v63-nav-model";
+
+// OGS-166 AC1 / AC2 / AC3 / AC7: menu trái, thanh dưới, tab Home theo vai trò và chặn link ngoài quyền.
+
+const grantsOf = (role: V63Role, extra: PermissionKey[] = []): UserGrants => ({
+  isAdmin: false,
+  isSystem: false,
+  keys: new Set([...V63_ROLE_GRANTS[v63RoleKey(role)], ...extra]),
+  v63Role: role,
+});
+const hasOf = (role: V63Role) => (perm: PermissionKey) => hasPermission(grantsOf(role), perm);
+
+/** Bảng mục 7 của spec (dấu · = nhóm). */
+const SPEC_MENU: Record<V63Role, V63NavKey[][]> = {
+  ceo: [
+    ["ceo-overview"],
+    ["tasks", "calendar", "attendance"],
+    ["clients", "finance", "commercial-ops", "people", "data-hub"],
+    ["company-hub", "chat", "notifications", "feedback", "module-map"],
+  ],
+  mgr: [["home"], ["tasks", "calendar", "attendance"], ["clients"], ["company-hub", "chat", "notifications", "feedback"]],
+  staff: [["home"], ["tasks", "calendar", "attendance"], ["clients"], ["company-hub", "chat", "notifications", "feedback"]],
+  fin: [["finance-home"], ["tasks", "calendar", "attendance"], ["finance", "clients", "commercial-ops"], ["company-hub", "chat", "notifications", "feedback"]],
+  ppl: [["people-home"], ["tasks", "calendar", "attendance"], ["people"], ["company-hub", "chat", "notifications", "feedback"]],
+};
+
+test("AC1: menu trái của từng vai trò đúng bảng mục 7 (thứ tự + nhóm) với quyền mặc định của vai trò", () => {
+  for (const role of V63_ROLES) {
+    const menu = v63Menu(role, hasOf(role));
+    const groups: V63NavKey[][] = [];
+    for (const item of menu) (groups[item.group] ??= []).push(item.key);
+    assert.deepEqual(groups, SPEC_MENU[role], role);
+  }
+});
+
+test("AC2: dòng đầu là trang tổng quan của vai trò (W01 / W02 / W34 / W35), chỉ 1 dòng tổng quan", () => {
+  const expected: Record<V63Role, [V63NavKey, string]> = {
+    ceo: ["ceo-overview", "/overview/ceo"],
+    mgr: ["home", "/overview/home"],
+    staff: ["home", "/overview/home"],
+    fin: ["finance-home", "/overview/finance"],
+    ppl: ["people-home", "/overview/people"],
+  };
+  for (const role of V63_ROLES) {
+    const menu = v63Menu(role, hasOf(role));
+    assert.equal(menu[0].key, expected[role][0], role);
+    assert.equal(menu[0].href, expected[role][1], role);
+    assert.equal(menu[0].overview, true);
+    assert.equal(menu.filter((i) => i.overview).length, 1);
+    assert.equal(V63_OVERVIEW[role], expected[role][0]);
+  }
+});
+
+test("AC1: thanh dưới 5 mục đúng vai trò; mục đầu là nút mở menu chính", () => {
+  const links = { projects: "/projects", clients: "/spaces/s1/customers" };
+  const keys = (role: V63Role) => v63BottomTabs(role, hasOf(role), links).map((t) => t.key);
+  assert.deepEqual(keys("ceo"), ["home", "tasks", "projects", "clients", "notifications"]);
+  for (const role of ["mgr", "staff", "fin"] as const) assert.deepEqual(keys(role), ["home", "tasks", "calendar", "clients", "notifications"], role);
+  assert.deepEqual(keys("ppl"), ["home", "tasks", "people", "calendar", "notifications"]);
+  const ceo = v63BottomTabs("ceo", hasOf("ceo"), links);
+  assert.equal(ceo[0].href, null);
+  assert.equal(ceo[1].href, MY_WORK_HREF);
+  assert.equal(ceo[3].href, "/spaces/s1/customers");
+});
+
+test("menu: mục thiếu quyền (vd quyền bị thu) bị bỏ; Clients dùng link space CRM layout truyền vào; Gửi góp ý là hành động", () => {
+  const menu = v63Menu("staff", (p) => p !== "clients.view", { clients: "/spaces/x/customers" });
+  assert.ok(!menu.some((i) => i.key === "clients"));
+  const withClients = v63Menu("staff", hasOf("staff"), { clients: "/spaces/x/customers" });
+  assert.equal(withClients.find((i) => i.key === "clients")?.href, "/spaces/x/customers");
+  const feedback = withClients.find((i) => i.key === "feedback");
+  assert.equal(feedback?.href, null);
+  assert.equal(feedback?.action, "feedback");
+});
+
+test("People không thấy Clients ở menu / thanh dưới; Commercial Staff không thấy Finance, Kho dữ liệu, Bản đồ module", () => {
+  const ppl = v63Menu("ppl", hasOf("ppl")).map((i) => i.key);
+  assert.ok(!ppl.includes("clients"));
+  const staff = v63Menu("staff", hasOf("staff")).map((i) => i.key);
+  for (const k of ["finance", "data-hub", "module-map", "commercial-ops", "people"] as const) assert.ok(!staff.includes(k), k);
+});
+
+test("mục đang mở: Việc / Lịch cùng /calendar, Clients theo space CRM, People = khu /hr, trang tổng quan", () => {
+  const spaces = [
+    { id: "crm1", name: "Clients", type: "CRM" },
+    { id: "dev1", name: "Dev", type: "SCRUM" },
+  ];
+  assert.equal(activeV63NavKey("/calendar", "view=tasks", spaces), "tasks");
+  assert.equal(activeV63NavKey("/calendar", "", spaces), "calendar");
+  assert.equal(activeV63NavKey("/spaces/crm1/pipeline", "", spaces), "clients");
+  assert.equal(activeV63NavKey("/spaces/dev1/backlog", "", spaces), null);
+  assert.equal(activeV63NavKey("/spaces/zz/customers/abc", "", []), "clients");
+  assert.equal(activeV63NavKey("/hr/employees", "", spaces), "people");
+  assert.equal(activeV63NavKey("/overview/finance", "", spaces), "finance-home");
+  assert.equal(activeV63NavKey("/finance", "tab=invoices", spaces), "finance");
+  assert.equal(activeV63NavKey("/goals", "", spaces), null);
+});
+
+test("thanh dưới sáng: menu mở → Trang chủ; Khách hàng chỉ ở danh sách / hồ sơ khách; trang ngoài thanh → Trang chủ", () => {
+  const spaces = [{ id: "crm1", name: "Clients", type: "CRM" }];
+  const tabs = v63BottomTabs("mgr", hasOf("mgr"), { projects: "/projects", clients: "/spaces/crm1/customers" });
+  assert.equal(activeV63Tab(tabs, "/calendar", "view=tasks", spaces, false, false), "tasks");
+  assert.equal(activeV63Tab(tabs, "/calendar", "view=tasks", spaces, false, true), "home");
+  assert.equal(activeV63Tab(tabs, "/spaces/crm1/customers/c1", "", spaces, false, false), "clients");
+  assert.equal(activeV63Tab(tabs, "/spaces/crm1/pipeline", "", spaces, false, false), "home");
+  assert.equal(activeV63Tab(tabs, "/notifications", "", spaces, false, false), "notifications");
+  assert.equal(activeV63Tab(tabs, "/goals", "", spaces, false, false), "home");
+  const ceoTabs = v63BottomTabs("ceo", hasOf("ceo"), { projects: "/projects", clients: "/crm" });
+  assert.equal(activeV63Tab(ceoTabs, "/spaces/dev1/backlog", "", spaces, true, false), "projects");
+});
+
+// ---------- Chặn link ngoài quyền ----------
+
+const ctxOf = (role: V63Role | null, extra: Partial<V63GateContext> = {}): V63GateContext => ({
+  isV63: role !== null,
+  has: role ? hasOf(role) : () => false,
+  ...extra,
+});
+const allows = (path: string, ctx: V63GateContext) => {
+  const gate = v63RouteGate(path);
+  return gate === null || v63GateAllows(gate, ctx);
+};
+
+test("AC3: Commercial Staff mở thẳng /finance…, Kho dữ liệu, trang tạm ngoài quyền, hồ sơ khu People → bị chặn", () => {
+  const staff = ctxOf("staff");
+  for (const path of ["/finance", "/finance?tab=invoices", "/finance/contracts/abc", "/data-hub", "/data-hub?tab=kpi&kpi=k1", "/overview/ceo", "/module-map", "/commercial-ops", "/overview/finance", "/ceo", "/commerce", "/all-work/x1", "/projects", "/users", "/roles"]) {
+    assert.equal(allows(path, staff), false, path);
+  }
+  // Hồ sơ người khác ở khu People: chặn; hồ sơ của chính mình: mở được (như /profile).
+  assert.equal(allows("/hr/employees/e1", staff), false);
+  assert.equal(allows("/hr/employees/e1", ctxOf("staff", { selfEmployee: true })), true);
+  // Space không tồn tại = cùng màn Không có quyền (không lộ bản ghi nào có thật); space Dự án thiếu projects.view: chặn.
+  assert.equal(allows("/spaces/ghost/backlog", ctxOf("staff", { spaceType: null })), false);
+  assert.equal(allows("/spaces/dev1/backlog", ctxOf("staff", { spaceType: "SCRUM" })), false);
+  assert.equal(allows("/spaces/crm1/customers/c1", ctxOf("staff", { spaceType: "CRM" })), true);
+});
+
+test("vai trò được mở đúng khu của mình", () => {
+  for (const path of ["/finance", "/overview/finance", "/commercial-ops", "/crm"]) assert.equal(allows(path, ctxOf("fin")), true, path);
+  for (const path of ["/overview/ceo", "/data-hub", "/module-map", "/finance", "/hr/employees", "/projects", "/ceo"]) assert.equal(allows(path, ctxOf("ceo")), true, path);
+  for (const path of ["/hr/employees", "/hr/org", "/overview/people", "/company-hub"]) assert.equal(allows(path, ctxOf("ppl")), true, path);
+  assert.equal(allows("/crm", ctxOf("ppl")), false);
+  assert.equal(allows("/spaces/crm1/customers", ctxOf("ppl", { spaceType: "CRM" })), false);
+  // Trang chung: không chặn theo đường dẫn.
+  for (const path of ["/calendar", "/chat", "/notifications", "/overview/home", "/attendance", "/profile"]) assert.equal(allows(path, ctxOf("ppl")), true, path);
+});
+
+test("AC7: người chưa có vai trò V6.3 không bị chặn mới ở trang có sẵn (trang tự kiểm như cũ); trang tạm V6.3 vẫn kiểm quyền", () => {
+  const legacy = ctxOf(null);
+  for (const path of ["/finance", "/data-hub", "/hr/employees/e1", "/crm", "/projects", "/ceo", "/users"]) assert.equal(allows(path, legacy), true, path);
+  assert.equal(allows("/spaces/ghost", ctxOf(null, { spaceType: null })), true);
+  for (const path of ["/overview/ceo", "/module-map", "/commercial-ops", "/overview/people"]) assert.equal(allows(path, legacy), false, path);
+  // Admin hệ thống (has = mọi khoá thường) mở được trang tạm.
+  const admin: V63GateContext = { isV63: false, has: (p) => hasPermission({ isAdmin: true, isSystem: false, keys: new Set() }, p) };
+  for (const path of ["/overview/ceo", "/module-map", "/commercial-ops"]) assert.equal(allows(path, admin), true, path);
+});
+
+test("trang tạm kiểm đúng quyền của mục menu (cùng 1 khoá ở menu và ở máy chủ)", () => {
+  for (const def of Object.values(V63_NAV)) {
+    if (!def.placeholder || !def.href || def.anyOf.length === 0) continue;
+    const gate = v63RouteGate(def.href);
+    assert.ok(gate && gate.kind === "perm" && gate.scope === "all", def.key);
+    assert.deepEqual([...gate.anyOf], [...def.anyOf], def.key);
+  }
+});

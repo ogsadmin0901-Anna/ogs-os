@@ -1,7 +1,7 @@
 -- Ogs OS — OGS-169 (V6.3 P1 · 04): Clients — 5 trạng thái khách, lý do hủy, Brand mở rộng. Phần db push không làm.
 -- Cột / enum mới do `prisma db push` tạo từ prisma/schema.prisma: crm_customer.status (enum "ClientStatus", NOT NULL, mặc định PITCHING),
 -- cancel_reason, billing_email, payment_term; crm_customer_contact.type (enum "CrmContactType"); customer_brand.industry_id / channels
--- (enum "BrandChannel"[]) / pic_id / logo_url. crm_customer.team_id + vai trò commercial_manager đã có từ file OGS-174 (không thêm lại).
+-- (enum "BrandChannel"[]) / pic_id / logo_url. crm_customer.team_id (→ bảng teams) có từ OGS-174; vai Manager = v63_mgr của OGS-166 (không thêm vai mới).
 -- File này (chạy 1 lần, sau db push):
 --   1. Đổi trạng thái khách cũ từ 7 "Trạng thái hồ sơ" sang 5 trạng thái (Anna chốt 19/12) — cùng luật src/lib/crm/client-status-model.ts:
 --        Pitching, Dealing contract → PITCHING · Sign off, Active → ACTIVE · Pending → PAUSED · Inactive/Closed → INACTIVE · Cancel → CANCELLED.

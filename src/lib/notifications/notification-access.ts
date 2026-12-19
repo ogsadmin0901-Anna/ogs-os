@@ -2,6 +2,8 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { manageableSpaceIds } from "@/lib/projects/project-access";
+import { loadWorkViewScope } from "@/lib/tasks/work-view-server";
+import { workViewWhere } from "@/lib/tasks/work-view-model";
 import {
   DEFAULT_SETTINGS,
   groupEnabled,
@@ -34,12 +36,18 @@ export async function recipientViewer(userId: string): Promise<NotificationViewe
 /** Điều kiện Prisma trên notification: chỉ thông báo về việc người này còn xem được (dự án Riêng tư, HR & FIN). */
 export async function notificationItemWhereFor(userId: string, role: string | null | undefined): Promise<Prisma.NotificationWhereInput> {
   if (role === "ADMIN") return {};
-  return notificationItemWhere(await notificationViewerFor(userId, role));
+  const [viewer, scope] = await Promise.all([notificationViewerFor(userId, role), loadWorkViewScope(userId)]);
+  const base = notificationItemWhere(viewer);
+  // OGS-174: cùng luật xem việc theo Không gian (bảng quyền V6.3) — không lộ tên việc ngoài quyền qua thông báo.
+  const v63 = workViewWhere(scope);
+  if (Object.keys(v63).length === 0) return base;
+  return { AND: [base, { OR: [{ workItemId: null }, { workItem: { is: v63 } }] }] };
 }
 
 /** Người nhận còn xem được việc `workItemId` (luật lọc lúc gửi — cùng điều kiện với lúc đọc). */
 export async function viewerSeesItem(viewer: NotificationViewer, workItemId: string): Promise<boolean> {
-  const count = await db.workItem.count({ where: { AND: [{ id: workItemId }, itemVisibleWhere(viewer)] } });
+  const scope = await loadWorkViewScope(viewer.userId);
+  const count = await db.workItem.count({ where: { AND: [{ id: workItemId }, itemVisibleWhere(viewer), workViewWhere(scope)] } });
   return count > 0;
 }
 

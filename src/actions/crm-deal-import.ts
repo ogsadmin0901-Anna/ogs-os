@@ -315,7 +315,7 @@ export async function commitDealImport(
                 phone: r.phone, address: r.address, leadSourceId,
                 ownerId: defaultCustomerOwner(customerPolicy?.has ?? (() => false), userId, ownerId),
                 createdById: userId,
-                // OGS-174: khách mới gắn team = phòng ban chính của người import (Manager / Staff).
+                // OGS-174: khách mới gắn team V6.3 của người import (User.team_id).
                 teamId: newCustomerTeamId(session.user.workScope),
               },
               select: { id: true, name: true },

@@ -68,7 +68,7 @@ function assertNotBot(session: AuthSession): void {
   if (isBot(session)) throw new ActionError(CLIENT_STATUS_MSG.readOnly);
 }
 
-/** Tạo khách / nhãn: chỉ CEO (role ceo hoặc Admin hệ thống) và Commercial Manager. */
+/** Tạo khách / nhãn: chỉ CEO (role ceo / v63_ceo hoặc Admin hệ thống) và Commercial Manager (v63_mgr). */
 function assertCanCreate(session: AuthSession): void {
   if (!canCreateClient(session.user.workScope, isBot(session))) throw new ActionError(CLIENT_STATUS_MSG.createDenied);
 }

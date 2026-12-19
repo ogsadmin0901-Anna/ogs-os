@@ -14,6 +14,7 @@ const vi = {
   tabLabel: "Doanh thu / Chi phí / Lợi nhuận",
   title: "Doanh thu / Chi phí / Lợi nhuận",
   subtitle: "Kế hoạch so với Thực tế. Số trước VAT, đọc thẳng từ hóa đơn và khoản chi trên Ogs OS. Doanh thu tính theo ngày hóa đơn.",
+  revenueNote: "Không gồm Đặt cọc, Thu hộ",
   periodKind: { month: "Tháng", quarter: "Quý", year: "Năm" },
   periodKindLabel: "Loại kỳ",
   periodLabel: "Kỳ",
@@ -50,7 +51,7 @@ const vi = {
   check: {
     title: "Kiểm tổng",
     subtitle: "So số trên báo cáo với tổng đọc thẳng từ hóa đơn / khoản chi trong kỳ.",
-    revenue: "Doanh thu báo cáo so với tổng hóa đơn trước VAT",
+    revenue: "Doanh thu báo cáo so với tổng hóa đơn loại Doanh thu trước VAT",
     expense: "Giá vốn + Chi phí CC + Chưa phân loại so với tổng khoản chi trước VAT",
     report: "Báo cáo",
     source: "Chứng từ",
@@ -114,6 +115,7 @@ const en: FinMessages = {
   tabLabel: "Revenue / Costs / Profit",
   title: "Revenue / Costs / Profit",
   subtitle: "Plan vs Actual. Amounts before VAT, read directly from invoices and expenses in Ogs OS. Revenue is counted by invoice date.",
+  revenueNote: "Excludes deposits and collections on behalf",
   periodKind: { month: "Month", quarter: "Quarter", year: "Year" },
   periodKindLabel: "Period type",
   periodLabel: "Period",
@@ -150,7 +152,7 @@ const en: FinMessages = {
   check: {
     title: "Totals check",
     subtitle: "Compares the report with totals read directly from invoices / expenses in the period.",
-    revenue: "Report revenue vs total invoices before VAT",
+    revenue: "Report revenue vs total Revenue-type invoices before VAT",
     expense: "COGS + CC costs + Unclassified vs total expenses before VAT",
     report: "Report",
     source: "Records",

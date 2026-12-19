@@ -6,7 +6,7 @@ import { humanUserWhere } from "@/lib/system-users";
 import { vnDateOnly } from "@/lib/vn-time";
 import { requireFinanceView } from "@/lib/finance/finance-access";
 import { contractFacts, invoiceFacts, legCountsAsReceived, type InvoiceFacts } from "@/lib/finance/finance-formulas";
-import { DEFAULT_COST_CENTER_CODE } from "@/lib/finance/finance-catalog";
+import { DEFAULT_COST_CENTER_CODE, type RevenueType } from "@/lib/finance/finance-catalog";
 import { recentMonths } from "@/lib/finance/period-lock";
 import {
   FIN_MSG,
@@ -150,6 +150,7 @@ function toInvoiceRow(inv: InvoiceSource, today: Date): InvoiceRow {
     vatRate: num(inv.vatRate),
     docUrl: inv.docUrl,
     note: inv.note,
+    revenueType: inv.revenueType,
     gross: f.gross,
     received: f.received,
     outstanding: f.outstanding,
@@ -167,17 +168,17 @@ export async function loadInvoiceRows(where: Prisma.FinInvoiceWhereInput = {}): 
 }
 
 /**
- * Hóa đơn có ngày hóa đơn trong [from, to] (YYYY-MM-DD, gồm 2 đầu) — chỉ ngày + tiền trước VAT. Dùng cho mục tiêu doanh thu của
- * Tổng quan CEO (OGS-78): cộng theo kỳ đo ở src/lib/ceo/goal-business-model.ts sumRevenue. Tự kiểm finance.view như mọi loader.
- * Hóa đơn hiện chưa có trạng thái hủy → lấy hết.
+ * Hóa đơn có ngày hóa đơn trong [from, to] (YYYY-MM-DD, gồm 2 đầu) — ngày + tiền trước VAT + loại doanh thu. Dùng cho mục tiêu doanh
+ * thu của Tổng quan CEO (OGS-78): cộng theo kỳ đo ở src/lib/ceo/goal-business-model.ts sumRevenue (chỉ cộng loại Doanh thu — OGS-182).
+ * Tự kiểm finance.view như mọi loader. Hóa đơn hiện chưa có trạng thái hủy → lấy hết.
  */
-export async function loadInvoiceRevenueRows(from: string, to: string): Promise<{ issueDate: string | null; amountExVat: number }[]> {
+export async function loadInvoiceRevenueRows(from: string, to: string): Promise<{ issueDate: string | null; amountExVat: number; revenueType: RevenueType }[]> {
   await requireFinanceView();
   const rows = await db.finInvoice.findMany({
     where: { issueDate: { gte: new Date(`${from}T00:00:00.000Z`), lte: new Date(`${to}T00:00:00.000Z`) } },
-    select: { issueDate: true, amountExVat: true },
+    select: { issueDate: true, amountExVat: true, revenueType: true },
   });
-  return rows.map((r) => ({ issueDate: ymd(r.issueDate), amountExVat: num(r.amountExVat) }));
+  return rows.map((r) => ({ issueDate: ymd(r.issueDate), amountExVat: num(r.amountExVat), revenueType: r.revenueType }));
 }
 
 const legInclude = { bankTransaction: { select: { code: true, direction: true } } } satisfies Prisma.FinInvoiceLegInclude;
