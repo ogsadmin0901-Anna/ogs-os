@@ -7,19 +7,21 @@ import { ActionError } from "@/lib/action-error";
 import { requireFinanceManage } from "@/lib/finance/finance-access";
 import { nextFinanceCode } from "@/lib/finance/finance-codes";
 import { contractSchema, FIN_MSG, idSchema, parseFinanceInput, type ContractInput } from "@/lib/finance/finance-model";
+import { contractEditProblem } from "@/lib/annexes/annex-model";
 
 // Hợp đồng / Phụ lục CON### (OGS-69). Chỉ finance.manage. Hợp đồng KHÔNG bị khóa kỳ.
-//  - Phụ lục: bắt buộc hợp đồng gốc, gốc phải là Hợp đồng (không có phụ lục của phụ lục) và cùng dự án.
+//  - Hợp đồng: dự án để trống được (OGS-177 — ký xong mới Cấp PRJ ở chi tiết hợp đồng); đã Cấp PRJ thì không đổi dự án / loại được.
+//  - Phụ lục: bắt buộc hợp đồng gốc + dự án, gốc phải là Hợp đồng (không có phụ lục của phụ lục) và cùng dự án.
 //  - Xóa bị chặn khi còn hóa đơn, phụ lục hoặc khoản chi gắn vào (khóa ngoại Restrict là chốt chặn cuối).
 
 type Tx = Prisma.TransactionClient;
 
 async function assertContractRefs(tx: Tx, data: ContractInput, selfId: string | null): Promise<void> {
   const [project, costCenter] = await Promise.all([
-    tx.spaceProject.findUnique({ where: { id: data.projectId }, select: { id: true } }),
+    data.projectId ? tx.spaceProject.findUnique({ where: { id: data.projectId }, select: { id: true } }) : null,
     tx.finCostCenter.findUnique({ where: { id: data.costCenterId }, select: { id: true } }),
   ]);
-  if (!project) throw new ActionError("Không tìm thấy dự án");
+  if (data.projectId && !project) throw new ActionError("Không tìm thấy dự án");
   if (!costCenter) throw new ActionError("Không tìm thấy Cost Center");
   if (data.partnerVendorId && !(await tx.finVendor.findUnique({ where: { id: data.partnerVendorId }, select: { id: true } }))) {
     throw new ActionError("Không tìm thấy đối tác (nhà cung cấp)");
@@ -76,8 +78,14 @@ export async function updateFinContract(id: unknown, input: unknown): Promise<vo
   const contractId = parseFinanceInput(idSchema, id);
   const data = parseFinanceInput(contractSchema, input);
   await db.$transaction(async (tx) => {
-    const old = await tx.finContract.findUnique({ where: { id: contractId }, select: { projectId: true, _count: { select: { annexes: true } } } });
+    const old = await tx.finContract.findUnique({
+      where: { id: contractId },
+      select: { projectId: true, issuedProject: { select: { id: true } }, _count: { select: { annexes: true } } },
+    });
     if (!old) throw new ActionError(FIN_MSG.notFound);
+    // OGS-177: hợp đồng đã Cấp PRJ → giữ nguyên dự án đã cấp + loại Hợp đồng.
+    const locked = contractEditProblem(old.issuedProject?.id ?? null, { kind: data.kind, projectId: data.projectId });
+    if (locked) throw new ActionError(locked);
     // Hợp đồng đang có phụ lục: không thành Phụ lục được (phụ lục của phụ lục), không đổi dự án (phụ lục phải cùng dự án).
     if (old._count.annexes > 0 && (data.kind === "ANNEX" || old.projectId !== data.projectId)) throw new ActionError(FIN_MSG.contractHasAnnexes);
     await assertContractRefs(tx, data, contractId);

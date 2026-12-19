@@ -100,6 +100,7 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   finance: "baoCaoTaiChinh",
   contracts: "hopDong",
   invoices: "hoaDon",
+  annexes: "phuLuc",
   hr: "nhanSu",
   employees: "nhanVien",
   org: "soDoToChuc",

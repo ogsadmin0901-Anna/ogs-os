@@ -3,7 +3,6 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { securityLevelWhere } from "@/lib/permissions";
 import { requireSales, type SalesAccess } from "@/lib/sales/access";
 import { parseInput } from "@/lib/validations/goal";
 import { vnDateFromYMD } from "@/lib/vn-time";
@@ -49,13 +48,13 @@ const filtersSchema = z.object({
 });
 
 /** Deal của space, trong kỳ (Ngày nhận lead; trống → ngày tạo), thoả lọc dịch vụ / nguồn / người, người xem thấy được. */
-function dealWhere(spaceId: string, viewerId: string, f: LeadReportFilters, from: Ymd, to: Ymd): Prisma.WorkItemWhereInput {
+function dealWhere(spaceId: string, viewerWhere: Prisma.WorkItemWhereInput, f: LeadReportFilters, from: Ymd, to: Ymd): Prisma.WorkItemWhereInput {
   const start = vnDateFromYMD(from);
   const end = vnDateFromYMD(to);
   const createdFrom = new Date(`${from}T00:00:00+07:00`);
   const createdTo = new Date(Date.parse(`${to}T00:00:00+07:00`) + 86_400_000);
   const and: Prisma.WorkItemWhereInput[] = [
-    securityLevelWhere(viewerId),
+    viewerWhere,
     { OR: [{ leadDate: { gte: start, lte: end } }, { leadDate: null, createdAt: { gte: createdFrom, lt: createdTo } }] },
   ];
   const named = (ids: string[]) => ids.filter((x) => x !== NONE_KEY);
@@ -99,7 +98,7 @@ interface LoadedDeal {
 
 /** Deal của kỳ thoả bộ lọc. */
 async function loadLeadRows(access: SalesAccess, f: LeadReportFilters, from: Ymd, to: Ymd): Promise<LoadedDeal[]> {
-  const deals = await db.workItem.findMany({ where: dealWhere(access.spaceId, access.userId, f, from, to), select: DEAL_SELECT, take: MAX_ROWS });
+  const deals = await db.workItem.findMany({ where: dealWhere(access.spaceId, access.itemWhere, f, from, to), select: DEAL_SELECT, take: MAX_ROWS });
   return deals.map((d) => ({ deal: d, row: toRow(d) }));
 }
 
@@ -157,13 +156,13 @@ export async function getLeadReport(
     loadLeadRows(access, f, range.from, range.to),
     loadEntities(access.spaceId),
     db.workItem.findFirst({
-      where: { AND: [{ spaceId: access.spaceId, workItemType: { name: DEAL_TYPE } }, securityLevelWhere(access.userId)] },
+      where: { AND: [{ spaceId: access.spaceId, workItemType: { name: DEAL_TYPE } }, access.itemWhere] },
       select: { createdAt: true, leadDate: true },
       orderBy: { createdAt: "asc" },
     }),
     // OGS-100: khách của space chưa có deal nào (người xem thấy được) — dòng nhắc dưới thẻ "Số lượng Lead" (1 lead = 1 deal).
     db.crmCustomer.count({
-      where: { spaceId: access.spaceId, workItems: { none: { AND: [{ workItemType: { name: DEAL_TYPE } }, securityLevelWhere(access.userId)] } } },
+      where: { spaceId: access.spaceId, workItems: { none: { AND: [{ workItemType: { name: DEAL_TYPE } }, access.itemWhere] } } },
     }),
     db.crmServiceCategory.findMany({ where: { spaceId: access.spaceId }, select: { id: true, name: true, active: true }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
   ]);

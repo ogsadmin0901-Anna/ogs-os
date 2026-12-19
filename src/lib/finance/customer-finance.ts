@@ -1,4 +1,5 @@
 import "server-only";
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { assertId, assertSpaceAccess } from "@/lib/authz";
@@ -36,7 +37,8 @@ export async function loadCustomerFinance(spaceId: string, customerId: string): 
   const session = await requireAuth();
   const sid = await assertSpaceAccess(session, spaceId, "customer.finance.view");
   const cid = assertId(customerId, "customerId");
-  const customer = await db.crmCustomer.findFirst({ where: { id: cid, spaceId: sid }, select: { id: true } });
+  // OGS-174: khách ngoài phạm vi xem theo vai trò (team khác / People) → như không có.
+  const customer = await db.crmCustomer.findFirst({ where: { AND: [{ id: cid, spaceId: sid }, customerViewWhere(session.user.workScope)] }, select: { id: true } });
   if (!customer) throw new ActionError(CUSTOMER_NOT_FOUND);
 
   const links = await db.crmCustomerProject.findMany({ where: { customerId: cid }, select: { projectId: true } });

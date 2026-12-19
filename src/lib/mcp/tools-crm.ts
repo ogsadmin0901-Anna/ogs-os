@@ -1,4 +1,5 @@
 import "server-only";
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { listReadableSpaceIds, readableWorkItemWhere } from "@/lib/authz";
@@ -132,6 +133,8 @@ async function findCustomer(session: AuthSession, args: ToolArgs): Promise<Custo
       spaceId: { in: spaces.map((s) => s.id) },
       // OGS-93: chỉ id / mã khách (bỏ tìm theo Mã cũ).
       OR: [{ id: ref }, { code: { equals: ref, mode: "insensitive" } }],
+      // OGS-174: khách ngoài phạm vi xem theo vai trò (team khác / People) → như không có.
+      AND: [customerViewWhere(session.user.workScope)],
     },
     select: { id: true, spaceId: true, code: true, name: true },
     take: 20,

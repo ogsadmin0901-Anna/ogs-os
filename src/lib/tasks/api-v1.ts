@@ -44,7 +44,10 @@ function errorResponse(err: unknown): NextResponse {
   if (err instanceof ApiV1Error) return NextResponse.json({ error: err.message }, { status: err.status, headers: noStore });
   if (err instanceof ActionError) {
     const message = actionErrorMessage(err, err.message);
-    return NextResponse.json({ error: message }, { status: taskApiErrorStatus(err.message), headers: noStore });
+    // Lỗi có mã HTTP riêng (vd QuoteError của Báo giá — OGS-176: 409 sai trạng thái, 422 sai phiên bản) → dùng mã đó.
+    const own = (err as { httpStatus?: unknown }).httpStatus;
+    const status = typeof own === "number" && own >= 400 && own < 600 ? own : taskApiErrorStatus(err.message);
+    return NextResponse.json({ error: message }, { status, headers: noStore });
   }
   console.error("[api-v1]", err);
   return NextResponse.json({ error: API_MSG.serverError }, { status: 500, headers: noStore });

@@ -152,7 +152,9 @@ async function resolveGoalParent(ref: ParentRef): Promise<ParentScope | null> {
 async function resolveCustomerParent(ref: ParentRef): Promise<ParentScope | null> {
   const customer = await db.crmCustomer.findUnique({ where: { id: ref.id }, select: { spaceId: true, name: true } });
   if (!customer) return null;
-  await requireSales(customer.spaceId);
+  const access = await requireSales(customer.spaceId);
+  // OGS-174: bình luận hồ sơ khách theo cùng phạm vi mở hồ sơ (team / vai trò).
+  if (!(await db.crmCustomer.count({ where: { AND: [{ id: ref.id }, access.customerWhere] } }))) return null;
   return {
     ref, spaceId: customer.spaceId, workItemId: null, link: `/spaces/${customer.spaceId}/customers/${ref.id}`,
     title: customer.name, code: null, watcherIds: [], notice: null,

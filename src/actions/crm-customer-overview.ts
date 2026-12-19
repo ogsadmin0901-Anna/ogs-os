@@ -17,7 +17,7 @@ export interface CustomerLastInteraction {
 async function customerInSpace(spaceId: string, customerId: string) {
   const access = await requireSales(spaceId);
   const id = assertSalesId(customerId, "customerId");
-  const found = await db.crmCustomer.findFirst({ where: { id, spaceId: access.spaceId }, select: { id: true } });
+  const found = await db.crmCustomer.findFirst({ where: { AND: [{ id, spaceId: access.spaceId }, access.customerWhere] }, select: { id: true } });
   if (!found) throw new ActionError("Khách hàng không thuộc space này");
   return { id };
 }

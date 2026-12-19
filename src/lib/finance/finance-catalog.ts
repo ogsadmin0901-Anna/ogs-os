@@ -100,6 +100,8 @@ export const DEFAULT_VAT_RATE = 10;
 /** Tab của /finance (?tab=). */
 export const FINANCE_TABS = [
   { key: "contracts", label: "Hợp đồng" },
+  // OGS-177: Phụ lục V6.3 (Khách + Nhãn + Báo giá → CEO duyệt → file hai bên ký → Cấp PRJ).
+  { key: "annexes", label: "Phụ lục" },
   { key: "invoices", label: "Hóa đơn" },
   { key: "expenses", label: "Khoản chi" },
   { key: "bank", label: "Giao dịch NH" },

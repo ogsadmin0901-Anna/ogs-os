@@ -11,7 +11,7 @@ import { formatVnDateTime } from "@/components/sales/customer/customer-format";
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { CollapsibleCard, FOCUS_RING } from "@/components/sales/customer/customer-ui";
 import { InlineField, InlineSelectField } from "@/components/sales/customer/inline-field";
-import { changeFieldLabel, changeValueLabel, viaClaudeChangeText, type ChangeNameMaps } from "@/components/sales/customer/customer-change-format";
+import { changeFieldLabel, changeValueLabel, quoteChangeText, viaClaudeChangeText, type ChangeNameMaps } from "@/components/sales/customer/customer-change-format";
 import { actionErrorMessage } from "@/lib/action-error";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import type { LeadOptions } from "@/actions/crm-leads";
@@ -186,6 +186,8 @@ export function ChangeText({ log, maps }: { log: CustomerChangeLogItem; maps: Ch
   if (log.field === "created") return <p className="font-medium text-slate-800">{t("taoKhachHang")}</p>;
   const viaClaude = viaClaudeChangeText(tCustomerChangeFormat, log.field, log.newValue);
   if (viaClaude) return <p className="break-words font-medium text-violet-700">{viaClaude}</p>;
+  const quote = quoteChangeText(tCustomerChangeFormat, log.field, log.newValue);
+  if (quote) return <p className="break-words text-slate-700">{quote}</p>;
   const before = changeValueLabel(tCustomerChangeFormat, log.field, log.oldValue, maps);
   const after = changeValueLabel(tCustomerChangeFormat, log.field, log.newValue, maps);
   return (

@@ -152,7 +152,8 @@ export function ContractFormDialog({ open, onClose, initial, options }: DialogPr
         {f.kind === "ANNEX" && (
           <SelectField label={t("hopDongGoc")} value={f.parentContractId} onChange={pickParent} options={parents} className="sm:col-span-1 lg:col-span-3" />
         )}
-        <SelectField label={t("duAnPRJ")} value={f.projectId} onChange={(v) => set("projectId", v)} options={options.projects} className="sm:col-span-2" />
+        {/* OGS-177: Hợp đồng để trống dự án được — ký xong bấm Cấp PRJ ở chi tiết hợp đồng. Phụ lục cũ vẫn bắt buộc. */}
+        <SelectField label={t("duAnPRJ")} value={f.projectId} onChange={(v) => set("projectId", v)} options={options.projects} className="sm:col-span-2" allowEmpty={f.kind === "CONTRACT"} />
         <TextField label={t("tenHopDong")} value={f.title} onChange={(v) => set("title", v)} className="sm:col-span-2" />
         <SelectField label={t("contractStatus")} value={f.status} onChange={(v) => set("status", v)} options={CONTRACT_STATUSES.map((v) => ({ value: v, label: vl.contractStatus(v) }))} />
         <SelectField label={t("billingFrequency")} value={f.billingFrequency} onChange={(v) => set("billingFrequency", v)} options={BILLING_FREQUENCIES.map((v) => ({ value: v, label: vl.billingFrequency(v) }))} />

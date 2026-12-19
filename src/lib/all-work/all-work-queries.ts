@@ -5,6 +5,7 @@ import { readableWorkItemWhere, workItemDeniedReason, type AuthzSession } from "
 import { vnToday, type Ymd } from "@/lib/calendar-time";
 import { getAgentAssigneeIds } from "@/lib/work-kind/work-kind-server";
 import { hrFinHiddenSpaceWhere, hrFinHiddenWhere } from "@/lib/hr-fin/hr-fin-access";
+import { workViewWhere } from "@/lib/tasks/work-view-model";
 import {
   ALL_WORK_PAGE_SIZE,
   ALL_WORK_SHORTCUTS,
@@ -28,6 +29,13 @@ import {
 // đã kiểm quyền "Xem tất cả việc" (src/lib/all-work/all-work-access.ts). Lọc, xếp, cắt trang và đếm đều ở DB.
 // OGS-148: quyền "Xem tất cả việc" KHÔNG mở space HR & FIN — mọi truy vấn ở đây AND thêm hrFinHiddenWhere(người xem) (chỉ Admin hệ thống +
 // thành viên space đó thấy việc HR & FIN): danh sách, số đếm, nhóm, thẻ CEO "Chưa gán người", lựa chọn bộ lọc, trang chi tiết.
+// OGS-174: "Xem tất cả việc" chỉ GOM việc người xem đã được thấy theo bảng quyền V6.3 — lớp chặn `viewerWhere` = HR & FIN + vai trò ×
+// Không gian (workViewWhere; CEO / Admin = không giới hạn).
+
+/** Lớp chặn của người xem ở mọi truy vấn màn này (OGS-148 + OGS-174). */
+function viewerWhere(session: AuthzSession): Prisma.WorkItemWhereInput {
+  return { AND: [hrFinHiddenWhere(session), workViewWhere(session.user.workScope)] };
+}
 
 const NAMED = { select: { id: true, name: true } } as const;
 const PROJECT_OF = { select: { project: NAMED } } as const;
@@ -73,12 +81,12 @@ function toRow(r: RowData): AllWorkRow | null {
 interface Ctx {
   today: Ymd;
   agentIds: string[];
-  /** Lớp chặn HR & FIN của người xem (OGS-148). */
+  /** Lớp chặn của người xem: HR & FIN (OGS-148) + bảng quyền V6.3 (OGS-174). */
   hidden: Prisma.WorkItemWhereInput;
 }
 
 async function contextFor(session: AuthzSession, now: Date): Promise<Ctx> {
-  return { today: vnToday(now), agentIds: [...(await getAgentAssigneeIds())], hidden: hrFinHiddenWhere(session) };
+  return { today: vnToday(now), agentIds: [...(await getAgentAssigneeIds())], hidden: viewerWhere(session) };
 }
 
 /** Điều kiện bộ lọc + lớp chặn HR & FIN. */
@@ -140,7 +148,7 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
  * 1 việc; dự án và không gian = tất cả (trừ không gian đã ngừng); freelancer = cả danh bạ (kể cả đã ẩn — OGS-145).
  */
 export async function loadAllWorkOptions(session: AuthzSession): Promise<AllWorkOptions> {
-  const base: Prisma.WorkItemWhereInput = { AND: [allWorkBaseWhere(), hrFinHiddenWhere(session)] };
+  const base: Prisma.WorkItemWhereInput = { AND: [allWorkBaseWhere(), viewerWhere(session)] };
   const [assigneeIds, customerIds, projects, spaces, agentIds, freelancers] = await Promise.all([
     db.workItem.groupBy({ by: ["assigneeId"], where: { AND: [base, { assigneeId: { not: null } }] } }),
     db.workItem.groupBy({ by: ["customerId"], where: { AND: [base, { customerId: { not: null } }] } }),
@@ -221,7 +229,7 @@ export type AllWorkDetailData = Prisma.WorkItemGetPayload<{ select: typeof DETAI
  * TRỪ space HR & FIN (OGS-148: chỉ Admin hệ thống + thành viên). Chỉ việc thuộc 1 space; không có / không được xem → null.
  */
 export async function loadAllWorkDetail(session: AuthzSession, id: string): Promise<AllWorkDetailData | null> {
-  return db.workItem.findFirst({ where: { AND: [{ id, spaceId: { not: null } }, hrFinHiddenWhere(session)] }, select: DETAIL_SELECT });
+  return db.workItem.findFirst({ where: { AND: [{ id, spaceId: { not: null } }, viewerWhere(session)] }, select: DETAIL_SELECT });
 }
 
 /**

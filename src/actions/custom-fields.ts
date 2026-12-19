@@ -1,5 +1,6 @@
 "use server";
 
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { revalidatePath } from "next/cache";
 import { CustomFieldType } from "@prisma/client";
 import { z } from "zod";
@@ -272,7 +273,8 @@ export async function getCustomerCustomFields(spaceId: string) {
 export async function getCustomerFieldValues(customerId: string) {
   const session = await requireAuth();
   if (!isId(customerId)) return [];
-  const customer = await db.crmCustomer.findUnique({ where: { id: customerId }, select: { spaceId: true } });
+  // OGS-174: khách ngoài phạm vi xem theo vai trò (team khác / People) → như không có.
+  const customer = await db.crmCustomer.findFirst({ where: { AND: [{ id: customerId }, customerViewWhere(session.user.workScope)] }, select: { spaceId: true } });
   if (!customer || !(await canAccessSpace(session, customer.spaceId, "read"))) return [];
   return db.customFieldValue.findMany({
     where: { customerId, customField: { spaceId: customer.spaceId, entity: "customer" } },
@@ -319,7 +321,8 @@ export async function setCustomerFieldValue(customerId: string, customFieldId: s
   const id = assertId(customerId, "customerId");
   const fieldId = assertId(customFieldId, "customFieldId");
   const [customer, field] = await Promise.all([
-    db.crmCustomer.findUnique({ where: { id }, select: { spaceId: true, ownerId: true } }),
+    // OGS-174: khách ngoài phạm vi xem theo vai trò → "không tồn tại".
+    db.crmCustomer.findFirst({ where: { AND: [{ id }, customerViewWhere(session.user.workScope)] }, select: { spaceId: true, ownerId: true } }),
     db.customField.findUnique({ where: { id: fieldId }, select: FIELD_DEF_SELECT }),
   ]);
   if (!customer) throw new ActionError("Khách hàng không tồn tại");

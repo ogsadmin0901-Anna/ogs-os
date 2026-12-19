@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { assertId, isId } from "@/lib/ids";
 import { decideSpaceAccess, getSpaceMembership, isSystemAdmin, type AuthzSession } from "@/lib/permissions";
+import { customerViewWhere, isCustomerReadOnly, isCustomerWriteKey } from "@/lib/tasks/work-view-model";
 import {
   CUSTOMER_REASSIGN_DENIED,
   customerCan,
@@ -39,7 +40,10 @@ export async function loadCustomerPolicy(session: AuthzSession, spaceId: unknown
     isAdmin ? db.space.findUnique({ where: { id: spaceId }, select: { id: true } }) : null,
   ]);
   if (!membership && !(isAdmin && space)) return null;
-  const has: HasSpacePermission = (key) => decideSpaceAccess({ userId, spaceId, isAdmin, membership }, key);
+  // OGS-174: Finance chỉ đọc hồ sơ khách — quyền sửa customer.* luôn tắt.
+  const readOnly = isCustomerReadOnly(session.user.workScope);
+  const has: HasSpacePermission = (key) =>
+    !(readOnly && isCustomerWriteKey(key)) && decideSpaceAccess({ userId, spaceId, isAdmin, membership }, key);
   return { spaceId, userId, has, can: (ownerId) => customerCan(has, userId, ownerId) };
 }
 
@@ -50,12 +54,16 @@ export interface CustomerAccess {
 }
 
 /**
- * Nạp khách + quyền của người gọi trên khách đó. Không có khách và không phải thành viên space của khách cho ra CÙNG 1
- * câu `notFound` (không lộ khách nào có thật).
+ * Nạp khách + quyền của người gọi trên khách đó. Không có khách, không phải thành viên space của khách, hoặc khách ngoài phạm vi xem
+ * theo vai trò (OGS-174 — customerViewWhere) cho ra CÙNG 1 câu `notFound` (không lộ khách nào có thật).
  */
 export async function loadCustomerAccess(session: AuthzSession, customerId: unknown, notFound = CUSTOMER_NOT_FOUND): Promise<CustomerAccess> {
   const id = assertId(customerId, "Khách hàng");
-  const customer = await db.crmCustomer.findUnique({ where: { id }, select: { id: true, spaceId: true, ownerId: true } });
+  // OGS-174: khách ngoài phạm vi (team khác với Manager / Staff, mọi khách với People) → cùng câu "không tồn tại".
+  const customer = await db.crmCustomer.findFirst({
+    where: { AND: [{ id }, customerViewWhere(session.user.workScope)] },
+    select: { id: true, spaceId: true, ownerId: true },
+  });
   if (!customer) throw new ActionError(notFound);
   const policy = await loadCustomerPolicy(session, customer.spaceId);
   if (!policy) throw new ActionError(notFound);

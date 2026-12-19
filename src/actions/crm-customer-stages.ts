@@ -102,7 +102,10 @@ export async function moveCustomerStage(input: { spaceId: string; customerId: st
   const data = parseInput(z.object({ spaceId: id, customerId: id, stageId: id }), input);
   const access = await requireSales(data.spaceId);
   const [customer, stages] = await Promise.all([
-    db.crmCustomer.findFirst({ where: { id: data.customerId, spaceId: access.spaceId }, select: { id: true, ownerId: true, customerStageId: true } }),
+    db.crmCustomer.findFirst({
+      where: { AND: [{ id: data.customerId, spaceId: access.spaceId }, access.customerWhere] },
+      select: { id: true, ownerId: true, customerStageId: true },
+    }),
     ensureStages(access.spaceId),
   ]);
   if (!customer) throw new ActionError(CUSTOMER_NOT_FOUND);
@@ -155,7 +158,10 @@ export async function moveCustomerStage(input: { spaceId: string; customerId: st
 export async function getCustomerStageName(spaceId: string, customerId: string): Promise<string | null> {
   const data = parseInput(z.object({ spaceId: id, customerId: id }), { spaceId, customerId });
   const access = await requireSales(data.spaceId);
-  const customer = await db.crmCustomer.findFirst({ where: { id: data.customerId, spaceId: access.spaceId }, select: { customerStageId: true } });
+  const customer = await db.crmCustomer.findFirst({
+    where: { AND: [{ id: data.customerId, spaceId: access.spaceId }, access.customerWhere] },
+    select: { customerStageId: true },
+  });
   if (!customer) return null;
   const stages = await ensureStages(access.spaceId);
   const sid = effectiveStageId(customer.customerStageId, stages);

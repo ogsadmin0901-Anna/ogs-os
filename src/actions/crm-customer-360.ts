@@ -5,7 +5,6 @@ import { db } from "@/lib/db";
 import { assertSalesId, requireSales, type SalesAccess, type SalesPermission } from "@/lib/sales/access";
 import { vnDateOnly } from "@/lib/vn-time";
 import { ActionError } from "@/lib/action-error";
-import { securityLevelWhere } from "@/lib/permissions";
 import { customerCan } from "@/lib/crm/customer-permissions";
 import { changeLogWhere } from "@/lib/crm/customer-change-log-where";
 import { dealOutcome, type DealOutcome } from "@/lib/crm/deal-outcome";
@@ -95,9 +94,9 @@ export interface CustomerDealRow extends DealRef {
   deadline: string | null;
 }
 
-/** Deal của khách mà userId xem được (security level). */
-const DEAL_WHERE = (spaceId: string, customerId: string, userId: string): Prisma.WorkItemWhereInput => ({
-  AND: [{ spaceId, customerId, workItemType: { name: "Deal" } }, securityLevelWhere(userId)],
+/** Deal của khách mà người xem thấy (Mức bảo mật + bảng quyền V6.3 — SalesAccess.itemWhere). */
+const DEAL_WHERE = (spaceId: string, customerId: string, itemWhere: Prisma.WorkItemWhereInput): Prisma.WorkItemWhereInput => ({
+  AND: [{ spaceId, customerId, workItemType: { name: "Deal" } }, itemWhere],
 });
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
@@ -110,7 +109,7 @@ const maxIso = (...dates: (Date | null | undefined)[]): string | null => {
 async function requireCustomerInSpace(spaceId: string, customerId: string): Promise<{ access: SalesAccess; customerId: string }> {
   const access = await requireSales(spaceId);
   const id = assertSalesId(customerId, "customerId");
-  const found = await db.crmCustomer.findFirst({ where: { id, spaceId: access.spaceId }, select: { id: true } });
+  const found = await db.crmCustomer.findFirst({ where: { AND: [{ id, spaceId: access.spaceId }, access.customerWhere] }, select: { id: true } });
   if (!found) throw new ActionError("Khách hàng không thuộc space này");
   return { access, customerId: id };
 }
@@ -120,7 +119,7 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
   const access = await requireSales(spaceId);
   const id = assertSalesId(customerId, "customerId");
   const customer = await db.crmCustomer.findFirst({
-    where: { id, spaceId: access.spaceId },
+    where: { AND: [{ id, spaceId: access.spaceId }, access.customerWhere] },
     select: {
       id: true,
       name: true,
@@ -143,7 +142,7 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
   const today = vnDateOnly();
   const [deals, lastActivity, lastComment, counts] = await Promise.all([
     db.workItem.findMany({
-      where: DEAL_WHERE(access.spaceId, id, access.userId),
+      where: DEAL_WHERE(access.spaceId, id, access.itemWhere),
       select: { status: true, dealValue: true, stage: { select: { name: true, phase: true } } },
     }),
     db.customerActivity.aggregate({ where: { customerId: id }, _max: { occurredAt: true } }),
@@ -174,7 +173,8 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
     customerPermissions: {
       ...customerCan(access.hasSpace, access.userId, customer.owner?.id),
       deleteOthersActivity: access.hasSpace("customer.activity.delete"),
-      createDeal: access.hasSpace("issue.create"),
+      // OGS-174: Finance chỉ đọc hồ sơ khách — không tạo Deal từ hồ sơ.
+      createDeal: access.hasSpace("issue.create") && !access.customerReadOnly,
       createProject: access.hasSpace("issue.create"),
       comment: access.hasSpace("comment.create"),
       financeView: access.hasSpace("customer.finance.view"),
@@ -190,7 +190,7 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
 export async function getCustomerDeals(spaceId: string, customerId: string): Promise<CustomerDealRow[]> {
   const { access, customerId: id } = await requireCustomerInSpace(spaceId, customerId);
   const deals = await db.workItem.findMany({
-    where: DEAL_WHERE(access.spaceId, id, access.userId),
+    where: DEAL_WHERE(access.spaceId, id, access.itemWhere),
     select: {
       id: true,
       title: true,

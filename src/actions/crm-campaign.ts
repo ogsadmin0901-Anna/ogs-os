@@ -1,5 +1,6 @@
 "use server";
 
+import { workViewWhere } from "@/lib/tasks/work-view-model";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -157,7 +158,7 @@ export async function getCampaign(spaceId: string, campaignId: string): Promise<
   // Deal ẩn theo security level → không lộ tiêu đề deal người xem không được thấy.
   const dealIds = c.contacts.map((x) => x.dealId).filter((x): x is string => !!x);
   const visibleDeals = dealIds.length
-    ? new Set((await db.workItem.findMany({ where: { id: { in: dealIds }, ...securityLevelWhere(access.userId) }, select: { id: true } })).map((d) => d.id))
+    ? new Set((await db.workItem.findMany({ where: { id: { in: dealIds }, ...access.itemWhere }, select: { id: true } })).map((d) => d.id))
     : new Set<string>();
   return {
     id: c.id,
@@ -400,7 +401,7 @@ export async function linkCampaignContactDeal(contactId: string, dealId: string 
   let dealLabel: string | null = null;
   if (id) {
     const deal = await db.workItem.findFirst({
-      where: { id, spaceId: contact.campaign.spaceId, customerId: contact.customerId, ...securityLevelWhere(access.userId) },
+      where: { id, spaceId: contact.campaign.spaceId, customerId: contact.customerId, ...access.itemWhere },
       select: { title: true, taskNumber: true, space: { select: { key: true } } },
     });
     if (!deal) throw new ActionError("Deal không thuộc khách này");
@@ -426,7 +427,7 @@ export async function linkCampaignContactDeal(contactId: string, dealId: string 
 export async function getCustomerDealOptions(contactId: string) {
   const { access, contact } = await loadContact(contactId);
   const deals = await db.workItem.findMany({
-    where: { spaceId: contact.campaign.spaceId, customerId: contact.customerId, workItemType: { name: "Deal" }, ...securityLevelWhere(access.userId) },
+    where: { spaceId: contact.campaign.spaceId, customerId: contact.customerId, workItemType: { name: "Deal" }, ...access.itemWhere },
     select: { id: true, title: true, taskNumber: true, space: { select: { key: true } }, stage: { select: { name: true } } },
     orderBy: { createdAt: "desc" },
     take: 100,
@@ -499,7 +500,10 @@ export async function deleteCampaignReason(id: string) {
 export async function getDealCampaigns(dealId: string) {
   if (typeof dealId !== "string" || !dealId || dealId.length > 40) return [];
   const session = await requireAuth();
-  const deal = await db.workItem.findFirst({ where: { id: dealId, ...securityLevelWhere(session.user.id) }, select: { spaceId: true } });
+  const deal = await db.workItem.findFirst({
+    where: { AND: [{ id: dealId }, securityLevelWhere(session.user.id), workViewWhere(session.user.workScope)] },
+    select: { spaceId: true },
+  });
   if (!deal?.spaceId || !(await canAccessSpace(session, deal.spaceId, "read"))) return [];
   return db.crmCampaignContact.findMany({
     where: { dealId, campaign: { spaceId: deal.spaceId } },

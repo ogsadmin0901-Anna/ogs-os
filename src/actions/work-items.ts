@@ -1,5 +1,6 @@
 "use server";
 
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { closePipelineOnDone, closePipelinesOnDone } from "@/lib/agent/close-on-done";
 import { STAGE_SELECT, stageOfRow } from "@/lib/work-stage-select";
 import { revalidatePath } from "next/cache";
@@ -263,6 +264,19 @@ export async function getWorkItems(filters?: {
   return rows.map(({ labels, merges, ...row }) => ({ ...row, workStage: stageOfRow({ status: row.status, labels, merges }) }));
 }
 
+/**
+ * Người xem mở được hồ sơ MỌI khách của việc không (khách của Deal + khách gắn). false → panel chỉ hiện tên khách + Nhãn dạng chữ
+ * thường, không link, ẩn khối Deal (OGS-174 mục 7). Việc không có khách → true.
+ */
+async function customerOpenableOf(session: AuthSession, workItemId: string, customerId: string | null): Promise<boolean> {
+  if (session.user.workScope.kind === "all") return true;
+  const links = await db.crmCustomerWorkItem.findMany({ where: { workItemId }, select: { customerId: true } });
+  const ids = [...new Set([...(customerId ? [customerId] : []), ...links.map((l) => l.customerId)])];
+  if (ids.length === 0) return true;
+  const openable = await db.crmCustomer.count({ where: { AND: [{ id: { in: ids } }, customerViewWhere(session.user.workScope)] } });
+  return openable === ids.length;
+}
+
 /** Work item đầy đủ cho panel / trang chi tiết. Không có hoặc không xem được → null (cùng 1 kết quả). */
 export async function getWorkItem(id: string) {
   const session = await requireAuth();
@@ -341,7 +355,7 @@ export async function getWorkItem(id: string) {
   });
   if (!item) return null;
   // OGS-132: ngữ cảnh "form gọn" (Task của staff / space Clients) cho mọi màn mở panel — lib/work-item-compact-form-model.ts.
-  const [space, agentIds, freelancers, collaborators] = await Promise.all([
+  const [space, agentIds, freelancers, collaborators, customerOpenable] = await Promise.all([
     item.spaceId ? db.space.findUnique({ where: { id: item.spaceId }, select: { type: true, key: true } }) : null,
     getAgentUserIds(),
     // OGS-145: freelancer làm Người phối hợp (kể cả đã ẩn — việc cũ vẫn hiện tên).
@@ -350,6 +364,8 @@ export async function getWorkItem(id: string) {
     item.collaboratorIds.length
       ? db.user.findMany({ where: { id: { in: item.collaboratorIds } }, select: { id: true, name: true, avatarUrl: true } })
       : Promise.resolve([]),
+    // OGS-174: việc của khách ngoài phạm vi (Staff được giao việc của khách team khác) → panel chỉ hiện ngữ cảnh tối thiểu.
+    customerOpenableOf(session, item.id, item.customerId),
   ]);
   const compactContext: WorkItemCompactContext = {
     spaceType: space?.type ?? null,
@@ -358,7 +374,7 @@ export async function getWorkItem(id: string) {
     agentUserIds: [...agentIds],
     viewerIsSystemAdmin: isSystemAdmin(session),
   };
-  const extra = { compactContext, freelancers, collaborators };
+  const extra = { compactContext, freelancers, collaborators, customerOpenable };
   if (!item.parent) return { ...item, ...extra };
   // Item cha bị security level ẩn với người xem → không lộ tiêu đề.
   const parentVisible = await db.workItem.count({ where: { AND: [{ id: item.parent.id }, readable] } });
