@@ -28,20 +28,27 @@ test("việc giao cho Agent → không có nút, kể cả Admin / người ph�
 });
 
 test("có Người duyệt → Gửi duyệt (Chờ duyệt); không → Hoàn thành (Xong); việc con luôn Hoàn thành", () => {
-  assert.equal(completeModeOf("item", [null, undefined]), "complete");
-  assert.equal(completeModeOf("item", ["r1", null]), "review");
-  assert.equal(completeModeOf("subtask", ["r1"]), "complete");
+  assert.equal(completeModeOf("item", { reviewerId: null, approverId: undefined }), "complete");
+  // OGS-153 / OGS-172: Người duyệt hoặc HR & FIN (trình thẳng CEO) → hộp Gửi duyệt có kết quả; Người duyệt mốc giữ 1 chạm.
+  assert.equal(completeModeOf("item", { reviewerId: "r1", approverId: null }), "submit");
+  assert.equal(completeModeOf("item", { reviewerId: null }, { hrFin: true }), "submit");
+  assert.equal(completeModeOf("item", { reviewerId: "r1" }, { hrFin: true }), "submit");
+  assert.equal(completeModeOf("item", { reviewerId: null, approverId: "a1" }), "review");
+  assert.equal(completeModeOf("subtask", { reviewerId: "r1" }), "complete");
   assert.equal(completeTargetStatus("complete"), "DONE");
   assert.equal(completeTargetStatus("review"), "IN_REVIEW");
+  assert.equal(completeTargetStatus("submit"), "IN_REVIEW");
 });
 
-test("nút ẩn khi việc đã Xong / Hủy, hoặc đang Chờ duyệt mà có Người duyệt", () => {
+test("nút ẩn khi việc đã Xong / Hủy, hoặc đang Chờ duyệt (OGS-172: chốt bằng khối duyệt 2 cấp)", () => {
   assert.equal(completeButtonVisible("TODO", "complete"), true);
-  assert.equal(completeButtonVisible("IN_REVIEW", "complete"), true);
+  assert.equal(completeButtonVisible("IN_REVIEW", "complete"), false);
   assert.equal(completeButtonVisible("DONE", "complete"), false);
   assert.equal(completeButtonVisible("CANCELLED", "review"), false);
   assert.equal(completeButtonVisible("IN_REVIEW", "review"), false);
   assert.equal(completeButtonVisible("BLOCKED", "review"), true);
+  assert.equal(completeButtonVisible("IN_REVIEW", "submit"), false);
+  assert.equal(completeButtonVisible("IN_PROGRESS", "submit"), true);
 });
 
 test("đếm việc con chưa xong; hoàn tác chỉ khi việc còn ở trạng thái nút đặt", () => {

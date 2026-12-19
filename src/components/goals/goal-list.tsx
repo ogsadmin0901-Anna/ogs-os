@@ -93,6 +93,7 @@ export function GoalList({
   openCreateBusiness = false,
 }: GoalListProps) {
   const baseline = useMemo<GoalTreeFilters>(() => ({ ...EMPTY_FILTERS, ...defaultFilters }), [defaultFilters]);
+  const t = useTranslations("components.goals.goalList");
   const tStatus = useTranslations("common.goalStatus");
   const [filters, setFilters] = useState<GoalTreeFilters>(() => ({ ...baseline, ...initialFilters }));
   // Theo dõi goal ĐANG THU GỌN (mặc định mở hết) → goal con / KR mới thêm hiện ra ngay.
@@ -150,10 +151,8 @@ export function GoalList({
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Goals</h1>
-          <p className="mt-1 text-[14px] text-slate-500">
-            Mục tiêu nhập tay — chấm điểm tiến độ như Jira, chia Key Result, gắn với các Epic
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t("tieuDe")}</h1>
+          <p className="mt-1 text-[14px] text-slate-500">{t("moTa")}</p>
         </div>
         {canCreate && (
           <button
@@ -162,7 +161,7 @@ export function GoalList({
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
           >
             <PlusIcon />
-            Tạo goal
+            {t("taoGoal")}
           </button>
         )}
       </div>
@@ -172,8 +171,8 @@ export function GoalList({
         <div className="relative w-full sm:w-[220px]">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" className="absolute left-2 top-1/2 -translate-y-1/2" aria-hidden><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
           <Input
-            placeholder="Tìm goal hoặc KR…"
-            aria-label="Tìm goal hoặc KR"
+            placeholder={t("timGoalHoacKr")}
+            aria-label={t("timGoalHoacKrNhan")}
             value={filters.query}
             onChange={(e) => setFilter("query")(e.target.value)}
             className="h-8 pl-7 text-[12px]"
@@ -181,24 +180,24 @@ export function GoalList({
         </div>
         <CustomSelect
           variant="filter"
-          label="Phụ trách"
+          label={t("phuTrach")}
           value={filters.ownerId}
           onChange={setFilter("ownerId")}
           options={[
-            { value: ALL, label: "Tất cả" },
-            { value: currentUserId, label: "Của tôi (goal + KR)" },
+            { value: ALL, label: t("tatCa") },
+            { value: currentUserId, label: t("cuaToi") },
             ...owners.filter((o) => o.id !== currentUserId).map((o) => personOption(o)),
-            { value: NONE, label: "Goal chưa gán" },
+            { value: NONE, label: t("goalChuaGan") },
           ]}
         />
         <CustomSelect
           variant="filter"
-          label="Trạng thái"
+          label={t("trangThai")}
           value={filters.status}
           onChange={setFilter("status")}
           options={[
-            { value: ALL, label: "Tất cả" },
-            { value: OPEN, label: "Đang theo dõi (chưa xong/huỷ)" },
+            { value: ALL, label: t("tatCa") },
+            { value: OPEN, label: t("dangTheoDoi") },
             ...GOAL_STATUSES.map((s) => {
               const label = tStatus(`${s}.label`);
               const hint = tStatus(`${s}.hint`);
@@ -209,26 +208,26 @@ export function GoalList({
         {productOptions.length > 0 && (
           <CustomSelect
             variant="filter"
-            label="Sản phẩm"
+            label={t("sanPham")}
             value={filters.productId}
             onChange={setFilter("productId")}
             options={[
-              { value: ALL, label: "Tất cả" },
+              { value: ALL, label: t("tatCa") },
               ...productOptions.map((p) => ({ value: p.id, label: p.name })),
-              { value: NONE, label: "Không gắn sản phẩm" },
+              { value: NONE, label: t("khongGanSanPham") },
             ]}
           />
         )}
         {quarters.length > 0 && (
           <CustomSelect
             variant="filter"
-            label="Ngày mục tiêu"
+            label={t("ngayMucTieu")}
             value={filters.quarter}
             onChange={setFilter("quarter")}
             options={[
-              { value: ALL, label: "Mọi thời điểm" },
+              { value: ALL, label: t("moiThoiDiem") },
               ...quarters.map((q) => ({ value: q, label: q })),
-              { value: NONE, label: "Chưa đặt ngày" },
+              { value: NONE, label: t("chuaDatNgay") },
             ]}
           />
         )}
@@ -238,42 +237,42 @@ export function GoalList({
             onClick={() => setFilters(EMPTY_FILTERS)}
             className="h-8 rounded-md px-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50"
           >
-            Xoá lọc
+            {t("xoaLoc")}
           </button>
         )}
         <span className="ml-auto text-[12px] text-slate-500" aria-live="polite">
-          {filtering ? `${shown} / ${total} goal` : `${total} goal`}
+          {filtering ? t("demLoc", { shown, total }) : t("dem", { total })}
         </span>
       </div>
 
-      {/* Bảng cây goal */}
-      <div className="rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]" role="list" aria-label="Danh sách goal">
+      {/* Bảng cây goal — rỗng thì hiện trạng thái dùng chung (OGS-167) thay cho bảng. */}
+      {visible.length === 0 ? (
+        <EmptyState filtering={filtering} canCreate={canCreate} onCreate={() => setCreateFor({ parentId: null })} onClear={() => setFilters(EMPTY_FILTERS)} />
+      ) : (
+      <div className="rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]" role="list" aria-label={t("danhSachGoal")}>
         <div className="hidden items-center gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 md:flex">
-          <span className="min-w-0 flex-1">Goal</span>
-          <span className="w-[136px] shrink-0">Trạng thái</span>
-          <span className="w-[92px] shrink-0">Ngày mục tiêu</span>
-          <span className="w-[64px] shrink-0 text-center">PIC</span>
-          <span className="hidden w-[48px] shrink-0 text-center lg:block">Epic</span>
-          <span className="hidden w-[92px] shrink-0 xl:block">Cập nhật</span>
+          <span className="min-w-0 flex-1">{t("cotGoal")}</span>
+          <span className="w-[136px] shrink-0">{t("trangThai")}</span>
+          <span className="w-[92px] shrink-0">{t("ngayMucTieu")}</span>
+          <span className="w-[64px] shrink-0 text-center">{t("cotPic")}</span>
+          <span className="hidden w-[48px] shrink-0 text-center lg:block">{t("cotEpic")}</span>
+          <span className="hidden w-[92px] shrink-0 xl:block">{t("cotCapNhat")}</span>
         </div>
 
-        {visible.length === 0 ? (
-          <EmptyState filtering={filtering} canCreate={canCreate} onCreate={() => setCreateFor({ parentId: null })} onClear={() => setFilters(EMPTY_FILTERS)} />
-        ) : (
-          visible.map((n) => <GoalRow key={n.id} node={n} depth={0} actions={actions} />)
-        )}
+        {visible.map((n) => <GoalRow key={n.id} node={n} depth={0} actions={actions} />)}
 
-        {canCreate && visible.length > 0 && (
+        {canCreate && (
           <button
             type="button"
             onClick={() => setCreateFor({ parentId: null })}
             className="flex w-full items-center gap-2 rounded-b-xl border-t border-dashed border-slate-200 px-4 py-2.5 text-[13px] font-medium text-slate-500 transition-colors hover:bg-blue-50/40 hover:text-blue-600"
           >
             <PlusIcon />
-            Tạo goal
+            {t("taoGoal")}
           </button>
         )}
       </div>
+      )}
 
       {createFor && (
         <GoalCreateDialog

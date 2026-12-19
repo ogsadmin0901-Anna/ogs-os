@@ -236,6 +236,14 @@ const OTHER_PAGE_TITLES: readonly (readonly [path: string, title: string, id: st
   ["/bugs", "Bugs", "bugs"],
   ["/test-cases", "Test Cases", "testCases"],
   ["/feedback", "Phản hồi", "feedback"],
+  // OGS-166: trang tạm của menu V6.3 (tên chung — không tên bản ghi).
+  ["/overview/ceo", "CEO Overview", "ceoOverview"],
+  ["/overview/home", "Trang chủ", "homeOverview"],
+  ["/overview/finance", "Trang chủ Finance", "financeHome"],
+  ["/overview/people", "Trang chủ People", "peopleHome"],
+  ["/attendance", "Chấm công & OT", "attendance"],
+  ["/commercial-ops", "Commercial Operations", "commercialOps"],
+  ["/module-map", "Bản đồ module & quyền", "moduleMap"],
 ];
 
 export interface BannerInfo {

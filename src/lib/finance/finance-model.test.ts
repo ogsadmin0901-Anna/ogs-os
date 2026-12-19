@@ -36,8 +36,9 @@ test("Hợp đồng hợp lệ; Phụ lục phải có hợp đồng gốc; Hợ
   assert.equal(parseFinanceInput(contractSchema, { ...CONTRACT, kind: "ANNEX", parentContractId: "x1" }).parentContractId, "x1");
 });
 
-test("Hợp đồng: bắt buộc dự án, danh mục đúng chữ, ngày kết thúc ≥ bắt đầu, đối tác khi thu qua đối tác", () => {
-  assert.throws(() => parseFinanceInput(contractSchema, { ...CONTRACT, projectId: "" }), /Dự án/);
+test("Hợp đồng: dự án để trống được (Cấp PRJ sau khi ký — OGS-177), Phụ lục cũ bắt buộc dự án; danh mục đúng chữ, ngày kết thúc ≥ bắt đầu, đối tác khi thu qua đối tác", () => {
+  assert.equal(parseFinanceInput(contractSchema, { ...CONTRACT, projectId: "" }).projectId, null);
+  assert.throws(() => parseFinanceInput(contractSchema, { ...CONTRACT, kind: "ANNEX", parentContractId: "x1", projectId: "" }), /Dự án/);
   assert.throws(() => parseFinanceInput(contractSchema, { ...CONTRACT, status: "Lạ" }), /Contract Status/);
   assert.throws(() => parseFinanceInput(contractSchema, { ...CONTRACT, startDate: "2027-02-01", endDate: "2027-01-31" }), lit(FIN_MSG.endBeforeStart));
   assert.ok(parseFinanceInput(contractSchema, { ...CONTRACT, startDate: "2027-02-01", endDate: "2027-02-01" }));

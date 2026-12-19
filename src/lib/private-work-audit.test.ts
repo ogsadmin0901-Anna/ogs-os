@@ -46,6 +46,7 @@ const RAW_SQL_REVIEWED: Record<string, string> = {
   "src/lib/crm/deal-server.ts": "số DEAL kế tiếp + khoá dòng — không trả nội dung việc",
   "src/lib/import/prisma-store.ts": "nhập / hoàn tác dữ liệu hệ thống (admin), không trả việc cho người xem",
   "src/lib/import/project-import-db.ts": "nhập dự án (admin) — băm / khoá theo id",
+  "src/lib/import/data-fix-db.ts": "chuyển dữ liệu cũ V6.3 (OGS-182, lệnh admin `npm run data:v63`) — không trả việc cho người xem",
   "src/lib/agent/discovery.ts": "chỉ lấy id ứng viên, đọc lại bằng `db` (đã lọc)",
   "src/lib/search/search-core.ts": "tìm không dấu (OGS-181): chỉ lấy id khớp chữ, dòng + số đếm đọc lại bằng `db` AND privateWorkWhere",
   "src/lib/agent/task-ref.ts": "khoá dòng FOR UPDATE sau khi đã kiểm quyền",

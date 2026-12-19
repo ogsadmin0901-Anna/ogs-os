@@ -1,0 +1,340 @@
+import type { PermissionKey } from "@/lib/rbac/catalog";
+import type { V63Role } from "@/lib/rbac/v63-model";
+import { CALENDAR_HREF, MY_WORK_HREF, spaceIdOfPath, type ShellSpace } from "@/lib/app-shell/app-nav-model";
+
+// Menu V6.3 theo vai trò (OGS-166, spec mục 7 — Mockup V6.3, Anna 19/12). THUẦN — 1 model dùng chung cho sidebar máy tính, menu chính
+// trên điện thoại (tab Trang chủ), thanh dưới và GET /me. Test: v63-nav-model.test.ts.
+// Người chưa có v63_role dùng model cũ (app-nav-model.ts) — không đi qua file này.
+// Mục chưa có trang thật (W01, W02, W34, W35, Chấm công & OT, Commercial Operations, Bản đồ module) trỏ tới trang tạm "Đang xây dựng"
+// (src/app/(dashboard)/…/page.tsx) — trang tạm vẫn kiểm quyền ở máy chủ. Mục đã có trang trỏ tới trang có sẵn.
+
+export type V63NavKey =
+  | "ceo-overview"
+  | "home"
+  | "finance-home"
+  | "people-home"
+  | "tasks"
+  | "calendar"
+  | "attendance"
+  | "clients"
+  | "finance"
+  | "commercial-ops"
+  | "people"
+  | "data-hub"
+  | "company-hub"
+  | "chat"
+  | "notifications"
+  | "feedback"
+  | "module-map";
+
+export interface V63NavDef {
+  key: V63NavKey;
+  /** Link mặc định; null = không phải trang (Gửi góp ý mở hộp góp ý). Clients được layout thay bằng space CRM đầu tiên. */
+  href: string | null;
+  /** Cần ÍT NHẤT 1 quyền trong danh sách; [] = ai đăng nhập cũng thấy. */
+  anyOf: readonly PermissionKey[];
+  /** Hành động thay cho link. */
+  action?: "feedback";
+  /** Trang tạm "Đang xây dựng". */
+  placeholder?: boolean;
+}
+
+/** Đường dẫn trang tổng quan / trang tạm. */
+export const V63_HREF = {
+  ceoOverview: "/overview/ceo",
+  home: "/overview/home",
+  financeHome: "/overview/finance",
+  peopleHome: "/overview/people",
+  attendance: "/attendance",
+  commercialOps: "/commercial-ops",
+  moduleMap: "/module-map",
+  people: "/hr/employees",
+  clients: "/crm",
+  notifications: "/notifications",
+} as const;
+
+export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
+  "ceo-overview": { key: "ceo-overview", href: V63_HREF.ceoOverview, anyOf: ["ceo.overview"], placeholder: true },
+  home: { key: "home", href: V63_HREF.home, anyOf: [], placeholder: true },
+  "finance-home": { key: "finance-home", href: V63_HREF.financeHome, anyOf: ["finance.view", "finance.manage"], placeholder: true },
+  "people-home": { key: "people-home", href: V63_HREF.peopleHome, anyOf: ["people.view"], placeholder: true },
+  tasks: { key: "tasks", href: MY_WORK_HREF, anyOf: [] },
+  calendar: { key: "calendar", href: CALENDAR_HREF, anyOf: [] },
+  attendance: { key: "attendance", href: V63_HREF.attendance, anyOf: [], placeholder: true },
+  clients: { key: "clients", href: V63_HREF.clients, anyOf: ["clients.view"] },
+  finance: { key: "finance", href: "/finance", anyOf: ["finance.view", "finance.manage"] },
+  "commercial-ops": { key: "commercial-ops", href: V63_HREF.commercialOps, anyOf: ["commercial_ops.view"], placeholder: true },
+  people: { key: "people", href: V63_HREF.people, anyOf: ["people.view"] },
+  // "Kho dữ liệu" = Data Hub có sẵn (OGS-83).
+  "data-hub": { key: "data-hub", href: "/data-hub", anyOf: ["datahub.view"] },
+  "company-hub": { key: "company-hub", href: "/company-hub", anyOf: ["companyHub.view", "companyHub.manage"] },
+  chat: { key: "chat", href: "/chat", anyOf: [] },
+  notifications: { key: "notifications", href: V63_HREF.notifications, anyOf: [] },
+  feedback: { key: "feedback", href: null, anyOf: [], action: "feedback" },
+  "module-map": { key: "module-map", href: V63_HREF.moduleMap, anyOf: ["modulemap.view"], placeholder: true },
+};
+
+const COMMON_WORK: readonly V63NavKey[] = ["tasks", "calendar", "attendance"];
+const COMMON_TAIL: readonly V63NavKey[] = ["company-hub", "chat", "notifications", "feedback"];
+
+/** Menu trái theo vai trò — mỗi mảng con là 1 nhóm (dấu · trong spec). Nhóm đầu = trang tổng quan của vai trò. */
+export const V63_ROLE_MENU: Readonly<Record<V63Role, readonly (readonly V63NavKey[])[]>> = {
+  ceo: [["ceo-overview"], COMMON_WORK, ["clients", "finance", "commercial-ops", "people", "data-hub"], [...COMMON_TAIL, "module-map"]],
+  mgr: [["home"], COMMON_WORK, ["clients"], COMMON_TAIL],
+  staff: [["home"], COMMON_WORK, ["clients"], COMMON_TAIL],
+  fin: [["finance-home"], COMMON_WORK, ["finance", "clients", "commercial-ops"], COMMON_TAIL],
+  ppl: [["people-home"], COMMON_WORK, ["people"], COMMON_TAIL],
+};
+
+/** Trang tổng quan (dòng đầu tab Home): CEO = W01, Manager / Staff = W02, Finance = W34, People = W35. */
+export const V63_OVERVIEW: Readonly<Record<V63Role, V63NavKey>> = {
+  ceo: "ceo-overview",
+  mgr: "home",
+  staff: "home",
+  fin: "finance-home",
+  ppl: "people-home",
+};
+
+export interface V63MenuItem {
+  key: V63NavKey;
+  href: string | null;
+  /** Chỉ số nhóm (0 = trang tổng quan) — sidebar kẻ vạch giữa các nhóm. */
+  group: number;
+  action?: "feedback";
+  /** Dòng đầu = trang tổng quan của vai trò. */
+  overview: boolean;
+}
+
+/** Có quyền xem mục không (has = hàm kiểm quyền thực tế đã gộp role cũ + role v63 + quyền riêng; Admin có mọi khoá). */
+export function v63ItemAllowed(def: Pick<V63NavDef, "anyOf">, has: (perm: PermissionKey) => boolean): boolean {
+  return def.anyOf.length === 0 || def.anyOf.some(has);
+}
+
+/**
+ * Menu của 1 vai trò, bỏ mục người xem thiếu quyền (vd quyền bị thu riêng). `hrefOverride` thay link (Clients → space CRM đầu tiên).
+ */
+export function v63Menu(
+  role: V63Role,
+  has: (perm: PermissionKey) => boolean,
+  hrefOverride: Partial<Record<V63NavKey, string>> = {},
+): V63MenuItem[] {
+  const out: V63MenuItem[] = [];
+  V63_ROLE_MENU[role].forEach((keys, group) => {
+    for (const key of keys) {
+      const def = V63_NAV[key];
+      if (!v63ItemAllowed(def, has)) continue;
+      out.push({
+        key,
+        href: hrefOverride[key] ?? def.href,
+        group,
+        ...(def.action && { action: def.action }),
+        overview: key === V63_OVERVIEW[role],
+      });
+    }
+  });
+  return out;
+}
+
+// ---------- Thanh dưới điện thoại ----------
+
+export type V63TabKey = "home" | "tasks" | "projects" | "clients" | "calendar" | "people" | "notifications";
+
+/** 5 mục theo vai trò; mục đầu (Trang chủ) là nút mở menu chính. */
+export const V63_ROLE_TABS: Readonly<Record<V63Role, readonly V63TabKey[]>> = {
+  ceo: ["home", "tasks", "projects", "clients", "notifications"],
+  mgr: ["home", "tasks", "calendar", "clients", "notifications"],
+  staff: ["home", "tasks", "calendar", "clients", "notifications"],
+  fin: ["home", "tasks", "calendar", "clients", "notifications"],
+  ppl: ["home", "tasks", "people", "calendar", "notifications"],
+};
+
+const TAB_PERMS: Readonly<Record<V63TabKey, readonly PermissionKey[]>> = {
+  home: [],
+  tasks: [],
+  projects: ["projects.view"],
+  clients: ["clients.view"],
+  calendar: [],
+  people: ["people.view"],
+  notifications: [],
+};
+
+export interface V63TabLink {
+  key: V63TabKey;
+  /** null = nút mở menu chính (Trang chủ). */
+  href: string | null;
+}
+
+/** Mục thanh dưới + link (projects / clients theo space người xem có — layout truyền vào). Thiếu quyền → bỏ mục. */
+export function v63BottomTabs(
+  role: V63Role,
+  has: (perm: PermissionKey) => boolean,
+  links: { projects: string; clients: string },
+): V63TabLink[] {
+  const href: Record<V63TabKey, string | null> = {
+    home: null,
+    tasks: MY_WORK_HREF,
+    projects: links.projects,
+    clients: links.clients,
+    calendar: CALENDAR_HREF,
+    people: V63_HREF.people,
+    notifications: V63_HREF.notifications,
+  };
+  return V63_ROLE_TABS[role]
+    .filter((key) => TAB_PERMS[key].length === 0 || TAB_PERMS[key].some(has))
+    .map((key) => ({ key, href: href[key] }));
+}
+
+// ---------- Mục đang mở ----------
+
+/** Trang chỉ có ở space CRM (khi chưa biết loại space). */
+const CRM_SECTIONS = new Set(["customers", "customer-kanban", "pipeline", "campaigns", "sheets"]);
+
+function startsWith(pathname: string, base: string): boolean {
+  return pathname === base || pathname.startsWith(`${base}/`);
+}
+
+/** Đường dẫn thuộc khu Clients (/crm, mọi trang của space CRM). */
+export function isClientsPath(pathname: string, spaces: readonly ShellSpace[]): boolean {
+  if (startsWith(pathname, "/crm")) return true;
+  const spaceId = spaceIdOfPath(pathname);
+  if (!spaceId) return false;
+  const type = spaces.find((s) => s.id === spaceId)?.type;
+  if (type) return type === "CRM";
+  const section = /^\/spaces\/[^/]+\/([^/?#]+)/.exec(pathname)?.[1];
+  return !!section && CRM_SECTIONS.has(section);
+}
+
+const PREFIX_KEYS: readonly (readonly [string, V63NavKey])[] = [
+  [V63_HREF.ceoOverview, "ceo-overview"],
+  [V63_HREF.home, "home"],
+  [V63_HREF.financeHome, "finance-home"],
+  [V63_HREF.peopleHome, "people-home"],
+  [V63_HREF.attendance, "attendance"],
+  ["/finance", "finance"],
+  [V63_HREF.commercialOps, "commercial-ops"],
+  ["/hr", "people"],
+  ["/data-hub", "data-hub"],
+  ["/company-hub", "company-hub"],
+  ["/chat", "chat"],
+  ["/notifications", "notifications"],
+  [V63_HREF.moduleMap, "module-map"],
+];
+
+/** Mục menu V6.3 đang mở theo URL (null = trang ngoài menu: Goals, Hồ sơ…). `search` = query (Việc và Lịch cùng /calendar). */
+export function activeV63NavKey(pathname: string, search: string, spaces: readonly ShellSpace[]): V63NavKey | null {
+  if (pathname === "/") return "tasks";
+  if (startsWith(pathname, CALENDAR_HREF)) {
+    const view = new URLSearchParams(search).get("view");
+    return pathname.replace(/\/$/, "") === CALENDAR_HREF && (view === "tasks" || view === "live") ? "tasks" : "calendar";
+  }
+  if (isClientsPath(pathname, spaces)) return "clients";
+  for (const [base, key] of PREFIX_KEYS) if (startsWith(pathname, base)) return key;
+  return null;
+}
+
+/** Trang danh sách / hồ sơ khách — mục "Khách hàng" của thanh dưới chỉ sáng ở đây (như thanh dưới cũ). */
+const CUSTOMER_PAGE = /^\/spaces\/[^/]+\/customers(\/|$)/;
+
+/**
+ * Mục thanh dưới đang sáng. `projectsActive` = trang thuộc khu Dự án (layout tính bằng activeAppNavKey cũ). Trang chủ sáng khi menu
+ * chính đang mở hoặc không mục nào khác sáng.
+ */
+export function activeV63Tab(
+  tabs: readonly V63TabLink[],
+  pathname: string,
+  search: string,
+  spaces: readonly ShellSpace[],
+  projectsActive: boolean,
+  menuOpen: boolean,
+): V63TabKey {
+  if (menuOpen) return "home";
+  const nav = activeV63NavKey(pathname, search, spaces);
+  const on: Record<V63TabKey, boolean> = {
+    home: false,
+    tasks: nav === "tasks",
+    calendar: nav === "calendar",
+    projects: projectsActive,
+    clients: nav === "clients" && (CUSTOMER_PAGE.test(pathname) || startsWith(pathname, "/crm")),
+    people: nav === "people",
+    notifications: nav === "notifications",
+  };
+  return tabs.find((t) => t.key !== "home" && on[t.key])?.key ?? "home";
+}
+
+// ---------- Chặn link ngoài quyền (máy chủ) ----------
+
+/**
+ * Luật chặn theo đường dẫn. scope "all" = trang mới của V6.3 (trang tạm) — kiểm với MỌI người (Admin qua bypass); "v63" = trang có sẵn
+ * — chỉ chặn bằng màn Không có quyền với người có v63_role (người dùng cũ giữ cách chặn cũ — AC7).
+ */
+export type V63RouteGate =
+  | { kind: "perm"; anyOf: readonly PermissionKey[]; scope: "all" | "v63" }
+  /** Hồ sơ nhân viên: của chính mình luôn mở được (như /profile); người khác cần quyền People. */
+  | { kind: "employee"; employeeId: string; anyOf: readonly PermissionKey[] }
+  /** Trang trong 1 space: không tồn tại → chặn; loại Dự án → projects.view; CRM → clients.view (chỉ người có v63_role). */
+  | { kind: "space"; spaceId: string };
+
+export const V63_ROUTE_RULES: readonly (readonly [prefix: string, anyOf: readonly PermissionKey[], scope: "all" | "v63"])[] = [
+  [V63_HREF.ceoOverview, ["ceo.overview"], "all"],
+  [V63_HREF.financeHome, ["finance.view", "finance.manage"], "all"],
+  [V63_HREF.peopleHome, ["people.view"], "all"],
+  [V63_HREF.commercialOps, ["commercial_ops.view"], "all"],
+  [V63_HREF.moduleMap, ["modulemap.view"], "all"],
+  ["/finance", ["finance.view", "finance.manage"], "v63"],
+  ["/data-hub", ["datahub.view"], "v63"],
+  ["/hr", ["people.view"], "v63"],
+  ["/crm", ["clients.view"], "v63"],
+  ["/ceo", ["ceo.view"], "v63"],
+  ["/commerce", ["commerce.view", "commerce.manage"], "v63"],
+  ["/all-work", ["work_items.view_all"], "v63"],
+  ["/projects", ["projects.view"], "v63"],
+  ["/company-hub", ["companyHub.view", "companyHub.manage"], "v63"],
+  ["/users", ["users.view"], "v63"],
+  ["/roles", ["roles.view"], "v63"],
+];
+
+const EMPLOYEE_PATH = /^\/hr\/employees\/([^/?#]+)/;
+
+/** Luật chặn của 1 đường dẫn (null = không chặn theo đường dẫn — trang tự kiểm như cũ). */
+export function v63RouteGate(pathname: string): V63RouteGate | null {
+  // Bỏ ?query / #hash nếu có (middleware chỉ gắn đường dẫn, nhưng hàm nhận cả URL đầy đủ).
+  const path = pathname.split(/[?#]/, 1)[0];
+  const employee = EMPLOYEE_PATH.exec(path);
+  if (employee) return { kind: "employee", employeeId: employee[1], anyOf: ["people.view"] };
+  const spaceId = spaceIdOfPath(path);
+  if (spaceId) return { kind: "space", spaceId };
+  for (const [prefix, anyOf, scope] of V63_ROUTE_RULES) if (startsWith(path, prefix)) return { kind: "perm", anyOf, scope };
+  return null;
+}
+
+export interface V63GateContext {
+  /** Người xem có v63_role. */
+  isV63: boolean;
+  has: (perm: PermissionKey) => boolean;
+  /** kind "employee": hồ sơ là của chính người xem. */
+  selfEmployee?: boolean;
+  /** kind "space": loại space (null = không tồn tại / id lạ). */
+  spaceType?: string | null;
+}
+
+/** Loại space thuộc khu Dự án & Công việc (cùng PROJECT_AREA_SPACE_TYPES của OGS-146). */
+const PROJECT_SPACE_TYPES = new Set(["SCRUM", "DISCOVERY"]);
+
+/** Cho qua không. Không lộ gì: không có quyền, bản ghi không tồn tại → cùng "deny" (cùng 1 màn Không có quyền). */
+export function v63GateAllows(gate: V63RouteGate, ctx: V63GateContext): boolean {
+  const anyOf = (perms: readonly PermissionKey[]) => perms.some(ctx.has);
+  switch (gate.kind) {
+    case "perm":
+      if (gate.scope === "v63" && !ctx.isV63) return true;
+      return anyOf(gate.anyOf);
+    case "employee":
+      if (!ctx.isV63 || ctx.selfEmployee) return true;
+      return anyOf(gate.anyOf);
+    case "space":
+      if (!ctx.isV63) return true;
+      if (!ctx.spaceType) return false;
+      if (PROJECT_SPACE_TYPES.has(ctx.spaceType)) return ctx.has("projects.view");
+      if (ctx.spaceType === "CRM") return ctx.has("clients.view");
+      return true;
+  }
+}

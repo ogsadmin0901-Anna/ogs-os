@@ -1,0 +1,110 @@
+// Danh sách các lần chuyển dữ liệu cũ sang mô hình V6.3 (OGS-182) — THUẦN (chỉ hằng + câu SQL cố định, không đụng DB).
+// Lệnh `npm run data:v63` (data-fix-cli.ts) chỉ được sửa đúng các cột khai ở đây: bảng / cột / kiểu trong file Excel đã duyệt phải
+// khớp 1 mục, nếu không thì dừng cả lô. Tên bảng / cột / kiểu chỉ lấy từ đây (không bao giờ lấy từ file) rồi mới ghép vào câu SQL.
+//
+// Có 2 loại mục:
+//   - Mục áp (vd hoá đơn cũ OGS-182): xem trước → Anna sửa cột "Giá trị mới" → `apply` có người duyệt → hoàn tác theo lô.
+//   - Mục CHỈ XEM TRƯỚC (`previewOnly`, vd OGS-180): file SQL của US tự chạy khi phát hành (không sửa file đó). Mục này dựng bảng cũ → mới
+//     ĐÚNG như các câu UPDATE của file để Anna duyệt TRƯỚC khi phát hành; không có bước áp (lệnh apply từ chối dòng của mục này).
+//     File SQL đã chạy rồi → 0 dòng. DB chưa có cột (chưa db push của bản phát hành) → dùng `proposalSqlBeforePush` (giá trị cũ = giá
+//     trị db push sẽ điền).
+//
+// US có file SQL sửa dòng cũ (OGS-168, 169, 171…) tự thêm mục chỉ xem trước của mình TRƯỚC khi gộp:
+//   1. Thêm mục vào DATA_FIX_CONVERSIONS: `previewOnly: true`, `sqlFile`, `field` (bảng, cột) + `proposalSql` (SELECT chỉ đọc trả đúng 5
+//      cột "id", "code", "old", "new", "note", chỉ các dòng câu UPDATE sẽ đổi) + `proposalSqlBeforePush` nếu cột do db push tạo.
+//   2. Thêm test so mục với câu UPDATE của file SQL (xem data-fix-conversions.test.ts) và dòng trong src/lib/import/README.md.
+
+import { OGS180_CONVERSIONS } from "@/lib/import/data-fix-ogs180";
+
+/** Cột được phép sửa qua lệnh chuyển dữ liệu. */
+export interface FieldSpec {
+  /** Tên bảng Postgres (đúng @@map). */
+  table: string;
+  /** Tên cột Postgres (đúng @map). */
+  column: string;
+  /** Tên hiển thị trong file / báo cáo. */
+  label: string;
+  /** Kiểu Postgres để ép kiểu khi ghi (enum: tên enum trong ngoặc kép). */
+  pgType: string;
+  /** Cột mã hiển thị (vd "code") — null = bảng không có mã. */
+  codeColumn: string | null;
+  /** Giá trị mới được phép (mã lưu DB) → các cách viết được chấp nhận trong file (so không dấu, không phân biệt hoa thường). null = tự do. */
+  allowed: Readonly<Record<string, readonly string[]>> | null;
+  /** Cột cho phép trống (ô trống = NULL). */
+  nullable: boolean;
+}
+
+export interface DataFixConversion {
+  /** Mã ngắn, dùng ở tham số --only. */
+  key: string;
+  /** US gốc. */
+  ticket: string;
+  /** Mô tả cho người duyệt. */
+  title: string;
+  field: FieldSpec;
+  /** SELECT chỉ đọc: "id", "code", "old", "new", "note" (đều là text). Sắp xếp cố định. */
+  proposalSql: string;
+  /** Chỉ xem trước: file SQL tự chạy khi phát hành sửa dòng cũ, lệnh không áp. */
+  previewOnly?: boolean;
+  /** File SQL tự chạy có câu UPDATE mà mục chỉ xem trước mô phỏng. */
+  sqlFile?: string;
+  /** Câu đề xuất khi DB chưa có cột (chưa db push): giá trị cũ = giá trị db push sẽ điền. Không có → bỏ qua mục, ghi lý do. */
+  proposalSqlBeforePush?: string;
+}
+
+export const REVENUE_TYPE_FIELD: FieldSpec = {
+  table: "fin_invoice",
+  column: "revenue_type",
+  label: "Hóa đơn · Loại doanh thu",
+  pgType: '"FinRevenueType"',
+  codeColumn: "code",
+  allowed: {
+    REVENUE: ["Doanh thu"],
+    DEPOSIT: ["Đặt cọc", "Dat coc"],
+    COLLECTION_3388: ["Thu hộ (TK 3388)", "Thu hộ", "Thu ho", "3388", "TK 3388"],
+  },
+  nullable: false,
+};
+
+/** Định dạng tiền 1.234.567 trong câu SQL đề xuất. */
+const vnd = (expr: string) => `replace(to_char(${expr}, 'FM999,999,999,999,999,990'), ',', '.') || ' ₫ trước VAT'`;
+
+export const DATA_FIX_CONVERSIONS: readonly DataFixConversion[] = [
+  {
+    key: "invoice-revenue-type",
+    ticket: "OGS-182",
+    title: "Gắn Loại doanh thu cho hóa đơn cũ (Doanh thu / Đặt cọc / Thu hộ TK 3388) — mặc định Doanh thu, Anna sửa cột Giá trị mới",
+    field: REVENUE_TYPE_FIELD,
+    proposalSql: `
+      SELECT i."id"::text AS "id",
+             i."code"::text AS "code",
+             i."revenue_type"::text AS "old",
+             i."revenue_type"::text AS "new",
+             concat_ws(' · ',
+               concat_ws(' ', c."code", nullif(btrim(c."title"), '')),
+               CASE WHEN nullif(btrim(i."invoiceNo"), '') IS NOT NULL THEN 'Số HĐ ' || btrim(i."invoiceNo") END,
+               CASE WHEN i."issueDate" IS NOT NULL THEN 'Ngày ' || to_char(i."issueDate", 'YYYY-MM-DD') ELSE 'Chưa có ngày' END,
+               ${vnd(`i."amountExVat"`)},
+               nullif(left(btrim(i."note"), 200), '')
+             ) AS "note"
+        FROM "fin_invoice" i
+        JOIN "fin_contract" c ON c."id" = i."contractId"
+       ORDER BY i."issueDate" ASC NULLS LAST, i."code" ASC`,
+  },
+  // OGS-180 (đã trên develop): chỉ xem trước — file SQL tự chạy khi phát hành.
+  ...OGS180_CONVERSIONS,
+];
+
+export function conversionByKey(key: string): DataFixConversion | undefined {
+  return DATA_FIX_CONVERSIONS.find((c) => c.key === key);
+}
+
+/** Mục khai báo của (bảng, cột) — chỉ cột của mục ÁP mới được sửa (mục chỉ xem trước không bao giờ được ghi bằng lệnh). */
+export function fieldOf(table: string, column: string): FieldSpec | undefined {
+  return DATA_FIX_CONVERSIONS.find((c) => !c.previewOnly && c.field.table === table && c.field.column === column)?.field;
+}
+
+/** Mục chỉ xem trước của (bảng, cột) — để báo lỗi rõ khi file đã duyệt có dòng của mục này. */
+export function previewOnlyConversionOf(table: string, column: string): DataFixConversion | undefined {
+  return DATA_FIX_CONVERSIONS.find((c) => c.previewOnly && c.field.table === table && c.field.column === column);
+}

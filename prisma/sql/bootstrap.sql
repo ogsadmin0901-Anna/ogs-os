@@ -131,6 +131,11 @@ CREATE TRIGGER "hr_employee_salary_append_only"
 CREATE UNIQUE INDEX IF NOT EXISTS "crm_customer_contact_primary_uq"
   ON "crm_customer_contact" ("customerId") WHERE "isPrimary";
 
+-- ── Quyền riêng từng người (OGS-166): mỗi (người, quyền) tối đa 1 dòng còn hiệu lực ───
+-- Thu hồi = revoked_at (không xoá dòng). Server đã kiểm (src/lib/rbac/v63-admin.ts grantPermission); index này chặn 2 lượt cấp cùng lúc.
+CREATE UNIQUE INDEX IF NOT EXISTS "user_permissions_active_uq"
+  ON "user_permissions" ("user_id", "permission") WHERE "revoked_at" IS NULL;
+
 -- ── Mốc dự án & nhắc hạn (OGS-66) ──────────────────────────────────────────────
 -- Mỗi mốc (Epic) tối đa 1 việc Finance: 2 người bấm "Tạo việc cho Finance" cùng lúc → lượt sau vướng index này, mở lại việc đã có
 -- (src/actions/milestones.ts). db push không thêm được unique trên cột đã có (báo "có thể mất dữ liệu") nên tạo ở đây.

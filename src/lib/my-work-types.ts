@@ -88,6 +88,10 @@ interface MyWorkBase {
   assignee: MyWorkNamed | null;
   /** Thẻ "Chờ tôi duyệt" (OGS-151): Người duyệt = người xem và đang Chờ duyệt (IN_REVIEW). Subtask luôn false (không có Người duyệt). */
   waitingForMe: boolean;
+  /** Không gian (workspace — OGS-171) của việc; subtask theo việc cha. null / thiếu = chưa gán. */
+  workspace?: string | null;
+  /** Việc đã đóng: lúc hoàn thành ≈ lần cập nhật cuối (ISO). Chưa đóng → null / thiếu (OGS-173). */
+  closedAt?: string | null;
 }
 
 export interface MyWorkItemEntry extends MyWorkBase {
@@ -182,6 +186,11 @@ export interface MyWorkData {
   deals: MyWorkDealEntry[];
   /** Tab "AI cần tôi xử lý" — null = người xem không phải Admin hệ thống (không có tab). */
   ai: MyWorkAiEntry[] | null;
+  /**
+   * OGS-173: kế hoạch đã tải — chế độ + ngày mốc. `entries` gồm mọi việc trong khoảng của chế độ đó (không trần 300; lọc ưu tiên /
+   * Không gian / ô trạng thái ở client — my-work-plan-model.ts) + việc chưa xong hạn 7 ngày tới (cột phải) + "Chưa có hạn" (Ngày).
+   */
+  plan?: { view: "day" | "week" | "month"; from: Ymd } | null;
 }
 
 /** Trần số work item / subtask mở mỗi loại (loader cắt, UI báo). */

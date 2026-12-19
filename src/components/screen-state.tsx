@@ -13,7 +13,7 @@ import { useTranslations } from "next-intl";
 // 5 trạng thái màn hình dùng chung (OGS-63 mục 5) cho CRM, Việc của tôi, Dự án (và Tổng quan CEO khi có):
 //  - ScreenLoading: khung chờ — KHÔNG hiện số (không ai đọc nhầm số 0 lúc đang tải).
 //  - ScreenEmpty: tải xong, không lọc, rỗng — gợi ý bước tiếp + nút Tạo (chỉ truyền khi người xem có quyền).
-//  - ScreenNoResults: tải xong, đang lọc, rỗng — nút "Xóa bộ lọc".
+//  - ScreenNoResults: tải xong, đang lọc, rỗng — nút "Xoá bộ lọc".
 //  - ScreenError (tải lần đầu lỗi) / StaleDataNotice (đã có số cũ trong phiên: giữ số + cờ "Số liệu cũ – cập nhật lúc hh:mm") + Thử lại.
 //  - ScreenForbidden: máy chủ từ chối — không hiện nội dung / tên bản ghi, nút về trang an toàn (Việc của tôi).
 // Chọn trạng thái: resolveScreenState (src/lib/screen-state-model.ts). Dữ liệu tải ở client: useSessionSync (src/hooks/use-session-sync.ts).
@@ -134,7 +134,7 @@ export function ScreenEmpty({
   );
 }
 
-/** Không có kết quả (đang lọc mà rỗng): nút "Xóa bộ lọc". */
+/** Không có kết quả (đang lọc mà rỗng): nút "Xoá bộ lọc". */
 export function ScreenNoResults({
   title: titleProp,
   hint,

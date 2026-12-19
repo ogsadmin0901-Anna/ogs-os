@@ -9,6 +9,7 @@ import { importSales } from "@/lib/import/sales";
 import { importHr } from "@/lib/import/hr";
 import type { BatchRow, CrmSpaceRef, ImportStore, ImportTx, RollbackBlocker, RollbackOutcome } from "@/lib/import/store";
 import type { BatchSummary, SourceKey, SourceResult } from "@/lib/import/types";
+import { DATA_FIX_KIND } from "@/lib/import/data-fix-model";
 
 /** Chuẩn bị chạy 1 nguồn (trước khi tạo lô): lỗi cấu hình → dừng, không ghi gì. Trả hàm ghi trong transaction. */
 type SourceRunner = (
@@ -136,6 +137,10 @@ export async function rollbackBatch(store: ImportStore, code: string, now: Date 
     return { ok: false, error: `Lô ${batch.code} đã hoàn tác lúc ${batch.rolledBackAt?.toISOString() ?? "?"}`, blockers: [] };
   }
   if (batch.status === "RUNNING") return { ok: false, error: `Lô ${batch.code} đang chạy — chờ chạy xong rồi hoàn tác`, blockers: [] };
+  // Lô chuyển dữ liệu V6.3 (OGS-182) chỉ sửa giá trị ô, không tạo bản ghi → hoàn tác bằng lệnh riêng (trả ô về giá trị cũ, có người duyệt).
+  if (batch.kind === DATA_FIX_KIND) {
+    return { ok: false, error: `Lô ${batch.code} là lô chuyển dữ liệu V6.3 — hoàn tác bằng: npm run data:v63 -- rollback --batch ${batch.code} --approved-by "<tên người duyệt>"`, blockers: [] };
+  }
   const outcome = await store.rollback(batch.id, now, by);
   if (outcome.blockers.length) {
     return { ok: false, error: `Không hoàn tác lô ${batch.code}: ${outcome.blockers.length} bản ghi đã bị sửa / đang được dùng — không xoá gì`, blockers: outcome.blockers };

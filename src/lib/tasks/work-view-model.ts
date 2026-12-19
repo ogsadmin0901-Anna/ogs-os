@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import {
-  CEO_ROLE_KEY,
+  CEO_ROLE_KEYS,
   FINANCE_ROLE_KEYS,
   MANAGER_ROLE_KEYS,
   PEOPLE_ROLE_KEYS,
@@ -12,63 +12,70 @@ import {
 // readableWorkItemWhere / loadVisibleWorkItem, filterVisibleWorkItems, Lịch, Tất cả việc, Việc của tôi, tìm kiếm, số đếm, API /api/v1/tasks.
 // Lớp này CHỒNG LÊN luật cũ (thành viên space + Mức bảo mật + luật HR & FIN của OGS-148), không thay. Test: work-view-model.test.ts.
 //
-// Vai trò (spec mục 8 + Anna chốt 19/12): CEO = role "ceo" hoặc Admin hệ thống · Finance = kế toán · People = HR Admin · Manager = vai
-// Commercial Manager (role "commercial_manager", gán ở Tài khoản & quyền — KHÔNG suy ra từ trưởng phòng) · Staff = người còn lại.
+// Vai trò (spec mục 8 + Anna chốt 19/12): CEO = role "ceo" / "v63_ceo" hoặc Admin hệ thống · Finance = kế toán / v63_fin · People = HR
+// Admin / v63_ppl · Manager = Commercial Manager (v63_mgr của OGS-166 — KHÔNG suy ra từ trưởng phòng HR) · Staff = người còn lại.
 // Nhiều vai trò → hợp quyền. Bot (enum SYSTEM) giữ luật cũ (không áp lớp này).
 //
+// Team = bảng teams V6.3 (OGS-166), KHÔNG phải phòng ban HR (Anna chốt 19/12): team của người = User.team_id; team của Manager = các team
+// có teams.manager_id = mình (+ team của chính mình). Team lưu trữ (archived_at) không tính. Commercial Manager không liên quan HR, HR không
+// liên quan khách.
+//
 // Bảng quyền:
-//  - Nội bộ (area INTERNAL hoặc chưa có area): CEO tất cả · Manager việc gắn team mình, hoặc người làm / người tạo thuộc team mình ·
-//    Staff / Finance / People chỉ việc mình tạo hoặc được giao.
-//  - Clients (workspace client = Commercial): CEO tất cả · Manager / Staff việc của khách team mình (team_id của khách) hoặc việc gắn
-//    team mình (team_id của việc), trừ việc Riêng tư · Finance không · People không.
+//  - Nội bộ (area INTERNAL hoặc chưa có area): CEO tất cả · Manager việc có người làm / người tạo thuộc team mình · Staff / Finance /
+//    People chỉ việc mình tạo hoặc được giao.
+//  - Clients (workspace client = Commercial): CEO tất cả · Manager / Staff việc của khách team mình (crm_customer.team_id) hoặc khách mình
+//    phụ trách, trừ việc Riêng tư · Finance không · People không.
 //  - Clients, việc FIN gắn khách (workspace finance_legal): CEO / Finance mọi khách · Manager / Staff như Clients.
 //  - Finance (area FINANCE): CEO, Finance. People (area PEOPLE): CEO, People.
 //  - Luôn thấy: việc mình là người làm, người tạo hoặc người phụ trách Deal; việc có việc con (bảng Subtask) mình làm / tạo — việc con đi theo việc cha, không
 //    mở được việc cha thì không mở được việc con của mình.
-// Team gắn trên TỪNG khách (crm_customer.team_id) và TỪNG việc (work_item.team_id) — Anna chốt 16/12 và 19/12, không suy ra từ phòng ban
-// của người phụ trách. Khách chưa gắn team: chỉ CEO, Finance và người phụ trách khách thấy. Người phụ trách khách luôn thấy khách mình.
-// Team của người = phòng ban chính (hồ sơ nhân viên). Staff: phòng đó. Manager: phòng đó + các phòng con.
+// Khách chưa gắn team: chỉ CEO, Finance và người phụ trách khách thấy. work_item.team_id (OGS-171) đang trỏ phòng ban HR nên KHÔNG dùng ở
+// đây (khác danh mục với teams).
 
 export type ViewGroup = "ceo" | "finance" | "people" | "manager" | "staff";
 
-/** Dữ liệu người xem nạp từ DB (mỗi lượt đọc nạp lại — đổi phòng ban / vai trò có hiệu lực ngay). */
+/** Dữ liệu người xem nạp từ DB (mỗi lượt đọc nạp lại — đổi team / vai trò có hiệu lực ngay). */
 export interface ViewerFacts {
   userId: string;
   /** Admin hệ thống: enum ADMIN hoặc role có isAdmin — tính là CEO. */
   isAdmin: boolean;
   /** Tài khoản bot (enum SYSTEM): giữ luật cũ. */
   isBot: boolean;
-  /** Key các role toàn app được gán. */
+  /** Key các role toàn app được gán (gồm role v63_* đồng bộ theo User.v63_role). */
   roleKeys: readonly string[];
-  /** Phòng ban chính (sơ đồ HR) = team của người. */
-  primaryDeptId: string | null;
-  /** Cây phòng ban (chỉ cần khi là Manager — tính phòng con). */
-  departments: readonly { id: string; parentId: string | null }[];
+  /** Team V6.3 của người (User.team_id, team chưa lưu trữ). */
+  teamId: string | null;
+  /** Các team (chưa lưu trữ) người này là Manager (teams.manager_id). */
+  managedTeamIds: readonly string[];
 }
 
 /** Phạm vi xem đã tính sẵn — gắn vào session mỗi lượt xác thực. "all" = không giới hạn thêm (CEO / Admin / bot). */
 export type WorkViewScope =
-  | { kind: "all" }
+  | {
+      kind: "all";
+      /** Team của người (gán cho khách người này tạo). Bot / không có team → null. */
+      ownTeamId?: string | null;
+    }
   | {
       kind: "limited";
       userId: string;
       groups: readonly ViewGroup[];
-      /** Team dùng cho khách / việc Clients: Manager → phòng ban chính + phòng con; Staff → phòng ban chính. */
+      /** Team dùng cho khách / việc Clients: Manager → team mình quản lý + team mình; Staff → team mình. */
       clientTeamIds: readonly string[];
-      /** Team dùng cho Nội bộ: chỉ Manager (phòng ban chính + phòng con). */
+      /** Team dùng cho Nội bộ: chỉ Manager (team mình quản lý + team mình). */
       internalTeamIds: readonly string[];
-      /** Phòng ban chính của người xem — gán cho khách người này tạo (Manager / Staff). */
+      /** Team của người xem — gán cho khách người này tạo. */
       ownTeamId: string | null;
     };
 
 export const ALL_VIEW_SCOPE: WorkViewScope = { kind: "all" };
 
 /**
- * Nhóm vai trò theo spec mục 8. Cùng cách gộp với allowedAreas (OGS-171): Manager = có role commercial_manager; có role khác kế toán /
- * HR Admin / Commercial Manager (hoặc chưa có role nào) → thêm Staff; nhiều vai trò → hợp quyền.
+ * Nhóm vai trò theo spec mục 8. Cùng cách gộp với allowedAreas (OGS-171): Manager = có role v63_mgr; có role khác kế toán / HR Admin /
+ * Commercial Manager (hoặc chưa có role nào) → thêm Staff; nhiều vai trò → hợp quyền.
  */
 export function viewGroupsOf(input: { isAdmin: boolean; roleKeys: readonly string[] }): ViewGroup[] {
-  if (input.isAdmin || input.roleKeys.includes(CEO_ROLE_KEY)) return ["ceo"];
+  if (input.isAdmin || input.roleKeys.some((k) => CEO_ROLE_KEYS.includes(k))) return ["ceo"];
   const groups: ViewGroup[] = [];
   if (input.roleKeys.some((k) => FINANCE_ROLE_KEYS.includes(k))) groups.push("finance");
   if (input.roleKeys.some((k) => PEOPLE_ROLE_KEYS.includes(k))) groups.push("people");
@@ -78,34 +85,17 @@ export function viewGroupsOf(input: { isAdmin: boolean; roleKeys: readonly strin
   return groups;
 }
 
-/** Các phòng `rootIds` + mọi phòng con cháu (chịu được dữ liệu vòng lặp). */
-export function deptSubtree(rootIds: readonly string[], departments: readonly { id: string; parentId: string | null }[]): string[] {
-  const children = new Map<string, string[]>();
-  for (const d of departments) {
-    if (!d.parentId) continue;
-    const list = children.get(d.parentId) ?? [];
-    list.push(d.id);
-    children.set(d.parentId, list);
-  }
-  const seen = new Set<string>();
-  const stack = [...rootIds];
-  while (stack.length > 0) {
-    const id = stack.pop() as string;
-    if (seen.has(id)) continue;
-    seen.add(id);
-    stack.push(...(children.get(id) ?? []));
-  }
-  return [...seen].sort();
-}
-
 export function workViewScopeOf(facts: ViewerFacts): WorkViewScope {
   if (facts.isBot) return ALL_VIEW_SCOPE;
   const groups = viewGroupsOf({ isAdmin: facts.isAdmin, roleKeys: facts.roleKeys });
-  if (groups.includes("ceo")) return ALL_VIEW_SCOPE;
-  const own = facts.primaryDeptId ? [facts.primaryDeptId] : [];
-  const managed = groups.includes("manager") ? deptSubtree(own, facts.departments) : [];
-  const clientTeamIds = groups.includes("manager") ? managed : groups.includes("staff") ? own : [];
-  return { kind: "limited", userId: facts.userId, groups, clientTeamIds, internalTeamIds: managed, ownTeamId: facts.primaryDeptId };
+  const isManager = groups.includes("manager");
+  // Manager chưa là thành viên team nào nhưng quản lý đúng 1 team → coi team đó là team của mình (khách mới tạo nhận team này).
+  const ownTeamId = facts.teamId ?? (isManager && facts.managedTeamIds.length === 1 ? facts.managedTeamIds[0] : null);
+  if (groups.includes("ceo")) return { kind: "all", ownTeamId };
+  const own = facts.teamId ? [facts.teamId] : [];
+  const managed = isManager ? [...new Set([...facts.managedTeamIds, ...own])].sort() : [];
+  const clientTeamIds = isManager ? managed : groups.includes("staff") ? own : [];
+  return { kind: "limited", userId: facts.userId, groups, clientTeamIds, internalTeamIds: managed, ownTeamId };
 }
 
 // ---------- Việc ----------
@@ -114,16 +104,15 @@ export function workViewScopeOf(facts: ViewerFacts): WorkViewScope {
 export interface ViewItemFacts {
   area: WorkAreaValue | null;
   workspace: WorkWorkspaceValue | null;
-  teamId: string | null;
   assigneeId: string | null;
   reporterId: string | null;
   /** Người phụ trách Deal (cột ownerId) — tính như người làm. */
   ownerId?: string | null;
   /** Riêng tư = việc có Mức bảo mật. */
   isPrivate: boolean;
-  /** Phòng ban chính của người làm / người tạo. */
-  assigneeDeptId: string | null;
-  reporterDeptId: string | null;
+  /** Team V6.3 (User.team_id) của người làm / người tạo. */
+  assigneeTeamId: string | null;
+  reporterTeamId: string | null;
   /** team_id của từng khách của việc — khách gắn (bảng gắn khách) + khách của Deal (null = khách chưa gắn team). */
   customerTeamIds: readonly (string | null)[];
   /** Người phụ trách của từng khách gắn với việc — người phụ trách luôn tính là team của khách đó. */
@@ -147,16 +136,11 @@ export function canViewWorkItem(scope: WorkViewScope, item: ViewItemFacts): bool
     if (!has(scope, "manager") && !has(scope, "staff")) return false;
     if (item.isPrivate) return false;
     if (item.customerOwnerIds.includes(scope.userId)) return true;
-    return [item.teamId, ...item.customerTeamIds].some((t) => t !== null && scope.clientTeamIds.includes(t));
+    return item.customerTeamIds.some((t) => t !== null && scope.clientTeamIds.includes(t));
   }
   if (!has(scope, "manager")) return false;
   const teams = scope.internalTeamIds;
-  return [item.teamId, item.assigneeDeptId, item.reporterDeptId].some((t) => t !== null && teams.includes(t));
-}
-
-/** Điều kiện Prisma trên User: phòng ban chính thuộc `ids`. */
-function userInDepts(ids: readonly string[]): Prisma.UserWhereInput {
-  return { employee: { is: { departmentId: { in: [...ids] } } } };
+  return [item.assigneeTeamId, item.reporterTeamId].some((t) => t !== null && teams.includes(t));
 }
 
 /**
@@ -182,16 +166,12 @@ export function workViewWhere(scope: WorkViewScope): Prisma.WorkItemWhereInput {
       { crmCustomerLinks: { some: { customer: { OR: customer } } } },
       { customer: { is: { OR: customer } } },
     ];
-    if (teams.length > 0) ofItem.push({ teamId: { in: [...teams] } });
     or.push({ area: "CLIENTS", securityLevelId: null, OR: ofItem });
   }
   if (has(scope, "manager") && scope.internalTeamIds.length > 0) {
-    const teams = scope.internalTeamIds;
+    const inTeams: Prisma.UserWhereInput = { teamId: { in: [...scope.internalTeamIds] } };
     or.push({
-      AND: [
-        { OR: [{ area: "INTERNAL" }, { area: null }] },
-        { OR: [{ teamId: { in: [...teams] } }, { assignee: { is: userInDepts(teams) } }, { reporter: { is: userInDepts(teams) } }] },
-      ],
+      AND: [{ OR: [{ area: "INTERNAL" }, { area: null }] }, { OR: [{ assignee: { is: inTeams } }, { reporter: { is: inTeams } }] }],
     });
   }
   return { AND: [{ OR: or }] };
@@ -221,12 +201,11 @@ export function customerViewWhere(scope: WorkViewScope): Prisma.CrmCustomerWhere
 }
 
 /**
- * team_id gán cho khách MỚI do người này tạo (OGS-170 / OGS-174): Manager / Staff → phòng ban chính của người tạo (để còn thấy khách
- * mình vừa tạo theo team); CEO / Admin / bot / người không có phòng → null (CEO / Admin gắn team sau ở hồ sơ khách).
+ * team_id gán cho khách MỚI do người này tạo (Anna chốt 19/12): team của người tạo theo bảng teams (User.team_id; Manager chưa vào team
+ * nào mà quản lý đúng 1 team → team đó). Bot / người không có team → null (CEO / Admin gắn team sau ở hồ sơ khách).
  */
 export function newCustomerTeamId(scope: WorkViewScope): string | null {
-  if (scope.kind === "all") return null;
-  return has(scope, "manager") || has(scope, "staff") ? scope.ownTeamId : null;
+  return scope.ownTeamId ?? null;
 }
 
 /**

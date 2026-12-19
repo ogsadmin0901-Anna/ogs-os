@@ -12,6 +12,7 @@ import { isId } from "@/lib/ids";
 import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 import { deniedRedirectHref, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 import { SpaceUnavailable } from "@/components/spaces/space-unavailable";
+import { enforceRouteGate } from "@/lib/rbac/forbidden";
 
 export default async function SpaceLayout({
   children,
@@ -26,6 +27,9 @@ export default async function SpaceLayout({
   // KHÔNG render children: nội dung trang không tới người ngoài. ADMIN xem mọi space. Layout và page render SONG SONG, nên page /
   // server action vẫn phải tự kiểm quyền dữ liệu của mình — guard này chỉ chặn phần hiển thị của mọi trang dưới /spaces/[spaceId].
   const session = await requireAuth();
+  // OGS-166: người có vai trò V6.3 — space không tồn tại, space Dự án thiếu projects.view, space CRM thiếu clients.view → màn Không có
+  // quyền ngay tại link (chuyển trang trong app; mở thẳng link đã chặn ở layout dashboard với HTTP 403). Người dùng cũ: như dưới.
+  await enforceRouteGate(session.user.id, `/spaces/${spaceId}`);
   // OGS-146: space loại Dự án mà người xem thiếu quyền "Xem Dự án & Công việc" (gõ thẳng URL / link cũ) → về Trang chủ kèm thông báo
   // "Không có quyền". Dữ liệu vẫn do từng page / action tự chặn (authz coi space này như không phải thành viên).
   if (session.user.blockedSpaceTypes.length > 0 && isId(spaceId)) {

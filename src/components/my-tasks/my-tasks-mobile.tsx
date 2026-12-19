@@ -1,49 +1,55 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import type { Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import { PrivateWorkBadge } from "@/components/spaces/private-work-toggle";
-import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/screen-state";
-import { DEFAULT_FILTERS, MY_WORK_CARDS, entryKey, visibleEntries, type MyWorkCard, type MyWorkCardCounts } from "./my-work-cards-model";
+import { isOverdueEntry, type PlanView } from "@/lib/my-work-plan-model";
+import { entryKey } from "./my-work-cards-model";
 import { STATUS_CHIP, STATUS_LABEL, deadlineHint, deadlineText } from "./my-work-format";
+import { NoDeadlineGroup, PlanDayList } from "./my-work-plan";
 import { useTranslations } from "next-intl";
 import { AiChip } from "@/components/work-kind/assignee-kind-switch";
 import { useIsAgentAssignee } from "@/components/work-kind/agent-ids-context";
-import type { Translate } from "@/i18n/translate";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 import { MyWorkKindIcon } from "./my-work-sections";
 
-// "Việc của tôi" trên điện thoại (OGS-64, khung < md): 3 tab Hôm nay / Quá hạn / Chờ tôi duyệt — thanh ngang cố định, mỗi lần
-// hiện 1 tab. Thẻ việc: tên · khách · dự án · hạn (giờ VN) · trạng thái · nút "Hoàn thành" (OGS-136, chỉ người được bấm) + "Mở việc" (≥ 44 px). Dữ liệu dùng chung với bản
+// "Việc của tôi" trên điện thoại (OGS-64, khung < md). OGS-173: kế hoạch Ngày / Tuần / Tháng như bản máy tính — Ngày: thẻ việc +
+// nhóm "Chưa có hạn" thu gọn; Tuần / Tháng: danh sách nhóm theo ngày (spec cho phép thay lưới trên điện thoại). Thẻ việc: tên · khách · dự án · hạn (giờ VN) · trạng thái · nút "Hoàn thành" (OGS-136, chỉ người được bấm) + "Mở việc" (≥ 44 px). Dữ liệu dùng chung với bản
 // máy tính (MyTasksView — src/lib/my-work.ts); trạng thái tải / lỗi / thử lại theo phạm vi đang xem. OGS-151: nằm trong tab "Việc của
 // tôi" (thanh tab Việc / Deal / AI ở trên — my-work-sections.tsx); thẻ có biểu tượng loại Việc.
 
 interface MyTasksMobileProps {
+  view: PlanView;
+  /** Việc trong khoảng đang xem, đã lọc (thứ tự hiện). */
   entries: readonly MyWorkEntry[];
+  /** Việc theo ngày xếp (Tuần / Tháng). */
+  byDay: ReadonlyMap<Ymd, MyWorkEntry[]>;
+  /** Nhóm "Chưa có hạn" (chỉ Ngày). */
+  noDeadline: readonly MyWorkEntry[];
   today: Ymd;
-  counts: MyWorkCardCounts;
-  load: "ready" | "loading" | "error";
-  errorMessage: string | null;
-  onRetry: () => void;
+  now: Date;
   onOpen: (entry: MyWorkEntry) => void;
+  /** Tháng: bấm ngày → Ngày của ngày đó. */
+  onPickDay: (day: Ymd) => void;
   /** Nút "Hoàn thành" trên thẻ (OGS-136): bỏ thẻ khỏi danh sách / hoàn tác / mở chi tiết khi thiếu minh chứng. */
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
 }
 
-function TaskCard({ entry, today, onOpen, complete }: {
+export function TaskCard({ entry, today, now, onOpen, complete }: {
   entry: MyWorkEntry;
   today: Ymd;
+  now: Date;
   onOpen: (entry: MyWorkEntry) => void;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
 }) {
   const t = useTranslations("components.myTasks.myTasksMobile");
   const tFormat = useTranslations("components.myTasks.myWorkFormat");
   const locale = useAppLocale();
-  const overdue = entry.deadline !== null && entry.deadline < today && entry.status !== "DONE";
+  // OGS-173: Quá hạn là cờ theo giờ VN (hạn có giờ so đúng giờ) — trạng thái gốc vẫn hiện ở chip.
+  const overdue = isOverdueEntry(entry, now);
   const isAgent = useIsAgentAssignee(entry.assignee?.id);
   return (
     <li className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm" data-mobile-task-card>
@@ -90,59 +96,16 @@ function TaskCard({ entry, today, onOpen, complete }: {
   );
 }
 
-const EMPTY_HINT = (t: Translate): Record<MyWorkCard, string> => ({
-  today: t("emptyToday"),
-  overdue: t("emptyOverdue"),
-  waiting: t("emptyWaiting"),
-});
-
-export function MyTasksMobile({ entries, today, counts, load, errorMessage, onRetry, onOpen, complete }: MyTasksMobileProps) {
-  const t = useTranslations("components.myTasks.myTasksMobile");
-  const tCards = useTranslations("components.myTasks.myWorkCardsModel");
-  const cards = MY_WORK_CARDS(tCards);
-  const [tab, setTab] = useState<MyWorkCard>("today");
-  const rows = useMemo(() => visibleEntries(entries, { card: tab, filters: DEFAULT_FILTERS }, today), [entries, tab, today]);
-
-  let body;
-  if (load === "loading") body = <ScreenLoading variant="list" rows={4} label={t("dangTai")} />;
-  else if (load === "error") body = <ScreenError title={t("khongTaiDuoc")} message={errorMessage ?? undefined} onRetry={onRetry} />;
-  else if (rows.length === 0) body = <ScreenEmpty title={t("khongCoViec")} hint={EMPTY_HINT(t)[tab]} />;
-  else {
-    body = (
-      <ul className="space-y-2.5" aria-label={cards.find((c) => c.id === tab)?.label}>
-        {rows.map((entry) => (
-          <TaskCard key={entryKey(entry)} entry={entry} today={today} onOpen={onOpen} complete={complete} />
-        ))}
-      </ul>
-    );
-  }
-
+/** Phần thân kế hoạch trên điện thoại (đã có dữ liệu — tải / lỗi / trống do MyTasksView lo). */
+export function MyTasksMobile({ view, entries, byDay, noDeadline, today, now, onOpen, onPickDay, complete }: MyTasksMobileProps) {
+  const card = (entry: MyWorkEntry) => <TaskCard key={entryKey(entry)} entry={entry} today={today} now={now} onOpen={onOpen} complete={complete} />;
+  if (view !== "day") return <PlanDayList byDay={byDay} today={today} renderEntry={card} onPickDay={view === "month" ? onPickDay : undefined} />;
   return (
     <div className="space-y-3" data-my-tasks-mobile>
-      <div role="tablist" aria-label={t("nhomViec")} className="sticky top-0 z-10 grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
-        {cards.map(({ id, label }) => {
-          const active = id === tab;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              data-mobile-tab={id}
-              onClick={() => setTab(id)}
-              className={`flex h-11 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
-                active ? "bg-white text-blue-700 shadow-sm" : "text-slate-600"
-              }`}
-            >
-              <span className="min-w-0 text-center leading-tight">{label}</span>
-              {load === "ready" && (
-                <span className={`shrink-0 tabular-nums ${id === "overdue" && counts.overdue > 0 ? "text-red-600" : ""}`}>{counts[id]}</span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-      <div role="tabpanel">{body}</div>
+      {entries.length > 0 && <ul className="space-y-2.5">{entries.map(card)}</ul>}
+      <NoDeadlineGroup count={noDeadline.length}>
+        <ul className="space-y-2.5">{noDeadline.map(card)}</ul>
+      </NoDeadlineGroup>
     </div>
   );
 }

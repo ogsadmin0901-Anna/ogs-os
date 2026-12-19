@@ -2,6 +2,10 @@
 // Trường lạ → lỗi 400 nói rõ tên trường (không âm thầm bỏ qua). Kiểu / giá trị do hàm lõi kiểm (zod + luật nghiệp vụ).
 
 import { TASK_AREA_MSG } from "@/lib/tasks/task-area-model";
+import { TASK_APPROVAL_MSG } from "@/lib/task-approval-model";
+import { TASK_REVIEW_MSG } from "@/lib/task-review-model";
+import { COMPLETE_TASK_MSG } from "@/lib/complete-task-model";
+import { HR_FIN_MSG } from "@/lib/hr-fin/hr-fin-model";
 
 export const API_MSG = {
   bodyInvalid: "Dữ liệu gửi lên không hợp lệ",
@@ -101,16 +105,37 @@ export function subtaskCreateInput(body: Record<string, unknown>): ApiMapResult 
 
 // ---------- Mã HTTP theo câu lỗi ----------
 
-const FORBIDDEN_EXACT: ReadonlySet<string> = new Set([TASK_AREA_MSG.areaDenied, API_MSG.crossSite]);
+const FORBIDDEN_EXACT: ReadonlySet<string> = new Set([
+  TASK_AREA_MSG.areaDenied,
+  API_MSG.crossSite,
+  // OGS-172 — duyệt 2 cấp: không được quyết ở cấp đang chờ / tự duyệt / không được trình / khoá Chờ duyệt → Hoàn thành.
+  TASK_APPROVAL_MSG.level1Denied,
+  TASK_APPROVAL_MSG.level2Denied,
+  TASK_APPROVAL_MSG.selfApprove,
+  TASK_APPROVAL_MSG.lockedDone,
+  TASK_APPROVAL_MSG.submitDenied,
+  TASK_APPROVAL_MSG.agentTask,
+  HR_FIN_MSG.ceoOnly,
+  HR_FIN_MSG.notHrFinSpace,
+  COMPLETE_TASK_MSG.denied,
+]);
+/** 409: việc đã đổi trong lúc đang xem (2 người duyệt cùng lúc, đã trình / đã đóng). */
+const CONFLICT_EXACT: ReadonlySet<string> = new Set([
+  TASK_APPROVAL_MSG.stale,
+  TASK_REVIEW_MSG.stale,
+  TASK_REVIEW_MSG.alreadyInReview,
+  COMPLETE_TASK_MSG.alreadyClosed,
+]);
 const NOT_FOUND_EXACT: ReadonlySet<string> = new Set([
   TASK_AREA_MSG.customerNotFound,
   TASK_AREA_MSG.brandNotFound,
   "Mục này không tồn tại hoặc đã bị xoá",
 ]);
 
-/** Câu lỗi nghiệp vụ → mã HTTP: 401 hết phiên, 403 thiếu quyền, 404 không thấy, còn lại 400. */
+/** Câu lỗi nghiệp vụ → mã HTTP: 401 hết phiên, 403 thiếu quyền, 404 không thấy, 409 việc đã đổi, còn lại 400. */
 export function taskApiErrorStatus(message: string): number {
   if (message === "Unauthorized" || message === "Account is locked") return 401;
+  if (CONFLICT_EXACT.has(message)) return 409;
   if (FORBIDDEN_EXACT.has(message) || /^Bạn (chưa được cấp quyền|không có quyền|chưa có quyền|chỉ )/.test(message)) return 403;
   if (NOT_FOUND_EXACT.has(message) || /^Không tìm thấy|không tồn tại/.test(message)) return 404;
   return 400;
@@ -195,3 +220,47 @@ export const AREA_LABEL: Readonly<Record<string, string>> = {
   PEOPLE: "People",
   INTERNAL: "Nội bộ",
 };
+
+// ---------- Trình / duyệt 2 cấp / kết quả / bình luận (OGS-172) ----------
+
+/** Thân POST /api/v1/tasks/:id/submit {reviewer_id?} → đầu vào submitTaskForReview (kết quả phải lưu trước qua /result). */
+export function submitInput(body: Record<string, unknown>): ApiMapResult {
+  for (const key of Object.keys(body)) if (key !== "reviewer_id") return { error: API_MSG.unknownField.replace("{field}", key) };
+  return { input: { reviewerId: body.reviewer_id ?? null } };
+}
+
+/** Thân POST /api/v1/tasks/:id/request-changes {reason}. */
+export function requestChangesInput(body: Record<string, unknown>): ApiMapResult {
+  for (const key of Object.keys(body)) if (key !== "reason" && key !== "level") return { error: API_MSG.unknownField.replace("{field}", key) };
+  return { input: { reason: body.reason ?? null, expectedLevel: body.level ?? null } };
+}
+
+/** Thân POST /api/v1/tasks/:id/approve {level?} — level = cấp người gọi đang thấy chờ (khác → 409). */
+export function approveInput(body: Record<string, unknown>): ApiMapResult {
+  for (const key of Object.keys(body)) if (key !== "level") return { error: API_MSG.unknownField.replace("{field}", key) };
+  return { input: { expectedLevel: body.level ?? null } };
+}
+
+/** Thân POST /api/v1/tasks/:id/result {text?, links?}. */
+export function resultInput(body: Record<string, unknown>): ApiMapResult {
+  for (const key of Object.keys(body)) if (key !== "text" && key !== "links") return { error: API_MSG.unknownField.replace("{field}", key) };
+  return { input: { text: body.text ?? null, links: body.links ?? null } };
+}
+
+/** Thân POST /api/v1/tasks/:id/comments {body}. */
+export function commentInput(body: Record<string, unknown>): ApiMapResult {
+  for (const key of Object.keys(body)) if (key !== "body") return { error: API_MSG.unknownField.replace("{field}", key) };
+  return { input: { body: body.body } };
+}
+
+export interface CommentDtoSource {
+  id: string;
+  content: string;
+  createdAt: Date;
+  author: { id: string; name: string };
+}
+
+/** Bình luận trả về (snake_case). `body` = HTML đã lưu (bình luận của màn web là rich text). */
+export function commentDto(c: CommentDtoSource) {
+  return { id: c.id, body: c.content, created_at: c.createdAt.toISOString(), author: { id: c.author.id, name: c.author.name } };
+}

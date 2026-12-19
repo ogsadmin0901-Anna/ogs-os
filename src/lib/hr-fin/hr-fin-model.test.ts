@@ -1,15 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  canApproveHrFin,
+  hrFinWorkTypeLabelKey,
   dueDateOf,
-  effectiveApproverIds,
   HR_FIN_DEFAULT_TEMPLATES,
   HR_FIN_MSG,
   HR_FIN_WORK_TYPES,
   hasSensitiveNumber,
   hrFinApprovalError,
-  hrFinDecisionError,
   hrFinDecisionStatus,
   hrFinPeopleChangeError,
   hrFinSpaceVisibilityWhere,
@@ -101,54 +99,33 @@ const base: HrFinApprovalInput = {
   fromStatus: "IN_REVIEW",
   toStatus: "DONE",
   statusChanged: true,
-  actorId: "B",
-  actorIsAdmin: false,
+  actorId: "CEO",
+  actorIsCeo: true,
   assigneeId: "A",
-  reviewerId: "B",
-  reviewerIsMember: true,
-  ownerIds: ["O"],
 };
 
-test("luật duyệt: chỉ người duyệt chuyển Chờ duyệt → Hoàn thành (AC2)", () => {
+test("luật duyệt (OGS-172): việc HR & FIN trình thẳng CEO — chỉ CEO / Quản trị chuyển Chờ duyệt → Hoàn thành", () => {
   assert.equal(hrFinApprovalError(base), null);
+  // Người duyệt cũ / chủ space không phải CEO → mất quyền chốt (AC3 của OGS-172).
+  assert.equal(hrFinApprovalError({ ...base, actorId: "B", actorIsCeo: false }), HR_FIN_MSG.ceoOnly);
+  assert.equal(hrFinApprovalError({ ...base, actorId: "O", actorIsCeo: false }), HR_FIN_MSG.ceoOnly);
+  // Người làm không tự duyệt — kể cả CEO / Quản trị (OGS-148 AC2 giữ nguyên).
   assert.equal(hrFinApprovalError({ ...base, actorId: "A" }), HR_FIN_MSG.selfApprove);
-  assert.equal(hrFinApprovalError({ ...base, actorId: "C" }), HR_FIN_MSG.notApprover);
-  assert.equal(hrFinApprovalError({ ...base, actorId: "O" }), HR_FIN_MSG.notApprover);
-  assert.equal(hrFinApprovalError({ ...base, actorId: "Z", actorIsAdmin: true }), null);
-  // Người làm là Admin vẫn duyệt được (spec: trừ Admin).
-  assert.equal(hrFinApprovalError({ ...base, actorId: "A", actorIsAdmin: true }), null);
+  assert.equal(hrFinApprovalError({ ...base, actorId: "A", actorIsCeo: false }), HR_FIN_MSG.selfApprove);
 });
 
-test("luật duyệt: vào Hoàn thành chỉ từ Chờ duyệt, kể cả Admin (AC3)", () => {
+test("luật duyệt: vào Hoàn thành chỉ từ Chờ duyệt, kể cả CEO / Quản trị (AC3)", () => {
   assert.equal(hrFinApprovalError({ ...base, fromStatus: "IN_PROGRESS" }), HR_FIN_MSG.onlyFromReview);
-  assert.equal(hrFinApprovalError({ ...base, fromStatus: "TODO", actorIsAdmin: true }), HR_FIN_MSG.onlyFromReview);
+  assert.equal(hrFinApprovalError({ ...base, fromStatus: "TODO" }), HR_FIN_MSG.onlyFromReview);
   assert.equal(hrFinApprovalError({ ...base, fromStatus: null }), HR_FIN_MSG.onlyFromReview);
   // Đổi trạng thái khác / không đổi trạng thái → không xét.
   assert.equal(hrFinApprovalError({ ...base, toStatus: "IN_PROGRESS", fromStatus: "IN_REVIEW", actorId: "A" }), null);
-  assert.equal(hrFinApprovalError({ ...base, statusChanged: false, fromStatus: "DONE", actorId: "C" }), null);
+  assert.equal(hrFinApprovalError({ ...base, statusChanged: false, fromStatus: "DONE", actorId: "C", actorIsCeo: false }), null);
 });
 
-test("nút Duyệt / Trả lại ở tab Phê duyệt: cùng luật với nút hiện trên màn (AC2)", () => {
-  const decision = { fromStatus: base.fromStatus, actorId: "B", actorIsAdmin: false, assigneeId: "A", reviewerId: "B", reviewerIsMember: true, ownerIds: ["O"] };
+test("nút ở tab Phê duyệt: Duyệt → Hoàn thành, Trả lại → Đang làm", () => {
   assert.equal(hrFinDecisionStatus("approve"), "DONE");
   assert.equal(hrFinDecisionStatus("return"), "IN_PROGRESS");
-  // B (người duyệt, vai trò Thành viên — không cần quyền sửa việc người khác) duyệt được.
-  assert.equal(hrFinDecisionError(decision), null);
-  assert.equal(canApproveHrFin(decision), true);
-  assert.equal(hrFinDecisionError({ ...decision, actorId: "A" }), HR_FIN_MSG.selfApprove);
-  assert.equal(hrFinDecisionError({ ...decision, actorId: "C" }), HR_FIN_MSG.notDecider);
-  assert.equal(hrFinDecisionError({ ...decision, actorId: "Z", actorIsAdmin: true }), null);
-  // Người duyệt trống → chủ space; việc đã rời Chờ duyệt → tải lại.
-  assert.equal(hrFinDecisionError({ ...decision, actorId: "O", reviewerId: null, reviewerIsMember: false }), null);
-  assert.equal(hrFinDecisionError({ ...decision, fromStatus: "IN_PROGRESS" }), HR_FIN_MSG.notInReview);
-  assert.equal(hrFinDecisionError({ ...decision, fromStatus: "DONE", actorIsAdmin: true }), HR_FIN_MSG.notInReview);
-  // Nút hiện ⇔ máy chủ cho (với việc đang Chờ duyệt).
-  for (const actorId of ["A", "B", "C", "O"]) {
-    for (const reviewerId of ["B", null]) {
-      const input = { ...decision, actorId, reviewerId, reviewerIsMember: reviewerId !== null };
-      assert.equal(canApproveHrFin(input), hrFinDecisionError(input) === null, `${actorId}/${reviewerId}`);
-    }
-  }
 });
 
 test("không tự đặt mình làm người duyệt / đổi người làm rồi duyệt trong 1 lần lưu (AC2)", () => {
@@ -170,16 +147,6 @@ test("việc đang Chờ duyệt: chỉ chủ space / Admin đổi người duy�
   // Trạng thái khác: thành viên đổi người duyệt bình thường; đổi người làm lúc Chờ duyệt không bị chặn.
   assert.equal(hrFinPeopleChangeError({ ...change, currentStatus: "IN_PROGRESS" }), null);
   assert.equal(hrFinPeopleChangeError({ ...change, reviewerChanged: false, assigneeChanged: true }), null);
-});
-
-test("người duyệt trống / đã rời space → chủ space duyệt (spec mục 9)", () => {
-  assert.deepEqual(effectiveApproverIds(null, false, ["O1", "O2"]), ["O1", "O2"]);
-  assert.deepEqual(effectiveApproverIds("B", false, ["O"]), ["O"]);
-  assert.equal(hrFinApprovalError({ ...base, reviewerId: null, actorId: "O" }), null);
-  assert.equal(hrFinApprovalError({ ...base, reviewerIsMember: false, actorId: "O" }), null);
-  assert.equal(hrFinApprovalError({ ...base, reviewerIsMember: false, actorId: "B" }), HR_FIN_MSG.notApprover);
-  // Chủ space là người làm → không tự duyệt.
-  assert.equal(canApproveHrFin({ ...base, reviewerId: null, actorId: "O", assigneeId: "O" }), false);
 });
 
 test("ai thấy HR_FIN: Admin + thành viên; agent không bao giờ (AC4, AC5)", () => {
@@ -212,4 +179,13 @@ test("kỳ hiển thị + lựa chọn kỳ", () => {
   assert.equal(q.length, 12);
   assert.equal(q[0], "2025-Q1");
   assert.equal(q[11], "2027-Q4");
+});
+
+test("loại việc nạp sẵn hiện theo ngôn ngữ; tên đã đổi / tự thêm giữ nguyên (OGS-167)", () => {
+  assert.equal(hrFinWorkTypeLabelKey("Việc HR"), "hr");
+  assert.equal(hrFinWorkTypeLabelKey("  việc   fin "), "fin");
+  assert.equal(hrFinWorkTypeLabelKey("Việc định kỳ"), "recurring");
+  assert.equal(hrFinWorkTypeLabelKey("Hồ sơ/Phê duyệt"), "approval");
+  assert.equal(hrFinWorkTypeLabelKey("Việc HR riêng"), null);
+  assert.equal(hrFinWorkTypeLabelKey("Task"), null);
 });

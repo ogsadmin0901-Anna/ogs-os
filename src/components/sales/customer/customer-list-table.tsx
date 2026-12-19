@@ -148,7 +148,7 @@ interface CustomerListTableProps {
   showSales?: boolean;
   /** Nút Thêm khách cho màn "Chưa có dữ liệu" — chỉ truyền khi người xem có quyền tạo. */
   emptyAction?: ReactNode;
-  /** Xoá ô tìm kiếm (nằm ở trang cha) khi bấm "Xóa bộ lọc". */
+  /** Xoá ô tìm kiếm (nằm ở trang cha) khi bấm "Xoá bộ lọc". */
   onClearSearch?: () => void;
   /** Nguồn lead + nhóm khách cho bộ lọc / cột. */
   leadOptions?: LeadOptions;

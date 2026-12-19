@@ -31,6 +31,20 @@ export function resolveScreenState(input: ScreenStateInput): ScreenStateKind {
   return input.filtered ? "no-results" : "empty";
 }
 
+/**
+ * Danh sách đã tải xong (dữ liệu dựng sẵn ở máy chủ / đã có trong trang) — rỗng thì là trạng thái nào (OGS-167):
+ *  - chưa có bản ghi nào (`total` = 0) → "empty" (Chưa có dữ liệu + gợi ý bước tiếp), kể cả khi đang bật bộ lọc;
+ *  - có bản ghi nhưng lọc / tìm ra rỗng → "no-results" (Không có kết quả + Xoá bộ lọc);
+ *  - còn lại → "ready".
+ * `shown` = số dòng còn lại sau bộ lọc; `filtered` = đang bật bộ lọc / ô tìm.
+ */
+export function resolveListState(total: number, shown: number, filtered: boolean): "empty" | "no-results" | "ready" {
+  if (total <= 0) return "empty";
+  const kind = resolveScreenState({ loading: false, failed: false, hasData: true, count: shown, filtered });
+  // Có bản ghi mà không lọc vẫn rỗng (vd tất cả nằm ở mục không vẽ) → coi như chưa có dữ liệu để xem.
+  return kind === "no-results" || kind === "empty" ? kind : "ready";
+}
+
 /** Có được hiện số (đếm, tổng…) không: chỉ khi đã có dữ liệu thật — Đang tải / Lỗi lần đầu / Không quyền thì không hiện số 0. */
 export const showsNumbers = (kind: ScreenStateKind): boolean =>
   kind === "ready" || kind === "stale" || kind === "empty" || kind === "no-results";

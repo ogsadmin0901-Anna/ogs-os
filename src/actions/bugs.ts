@@ -26,6 +26,8 @@ import {
 import { readableQmsWhere } from "@/lib/qms-access";
 import { IN_DELIVERY } from "@/lib/intake";
 import { statusGateErrorOf } from "@/lib/work-item-status-gate";
+import { isDirectApprovalMove, taskReviewLockErrorOf } from "@/lib/task-review-gate";
+import { recordDirectCeoApproval } from "@/lib/task-approval-server";
 
 // Bug QMS (model Bug, khác work item loại Bug). Đọc (readableQmsWhere): bug thuộc space → thành viên space đó / ADMIN;
 // bug không thuộc space nào → mọi người đã đăng nhập (tracker QMS dùng chung).
@@ -51,7 +53,9 @@ async function syncLinkedItemStatus(session: AuthSession, workItemId: string, bu
     select: { id: true, spaceId: true, status: true, assigneeId: true, reviewerId: true, blockedReason: true, typeId: true, resultLinks: true },
   });
   if (!row || row.status === storyStatus) return;
-  const gateError = await statusGateErrorOf({
+  // OGS-153 / OGS-172: việc của người đang Chờ duyệt → Hoàn thành chỉ CEO / Quản trị.
+  const lockError = await taskReviewLockErrorOf({ fromStatus: row.status, assigneeId: row.assigneeId, toStatus: storyStatus, actor: session });
+  const gateError = lockError ?? await statusGateErrorOf({
     workItemId: row.id,
     status: storyStatus,
     assigneeId: row.assigneeId,
@@ -67,7 +71,9 @@ async function syncLinkedItemStatus(session: AuthSession, workItemId: string, bu
   }
   // Discovery: item chưa quyết định làm không đổi trạng thái theo bug (thực tế không xảy ra — có Bug liên kết thì
   // không đưa về Discovery được).
-  await db.workItem.updateMany({ where: { id: row.id, ...IN_DELIVERY }, data: { status: storyStatus } });
+  const moved = await db.workItem.updateMany({ where: { id: row.id, ...IN_DELIVERY }, data: { status: storyStatus } });
+  // OGS-172: CEO / Quản trị đóng Bug → việc Chờ duyệt sang Hoàn thành → ghi dòng duyệt cấp 2.
+  if (moved.count > 0 && isDirectApprovalMove(row.status, storyStatus)) await recordDirectCeoApproval([row], session.user.id);
 }
 
 /** Id bug nếu người gọi xem được, ngược lại null (đọc: trả rỗng / null thay vì báo lỗi). */

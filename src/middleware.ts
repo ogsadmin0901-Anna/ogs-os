@@ -1,5 +1,7 @@
 import NextAuth from "next-auth";
+import { NextResponse } from "next/server";
 import { authConfig } from "@/lib/auth.config";
+import { PATHNAME_HEADER } from "@/lib/app-shell/request-path";
 
 // Edge-light instance (chỉ authConfig — không Credentials/bcrypt/db) → middleware nhẹ.
 const { auth } = NextAuth(authConfig);
@@ -20,11 +22,13 @@ export default auth((req) => {
   const isMcpPublic = path === "/api/mcp" || path.startsWith("/api/oauth/") || path.startsWith("/.well-known/");
   // Báo phát hành từ deploy-prod.sh (POST /api/ops/released): tự xác thực Bearer OPS_RELEASE_TOKEN trong route (src/lib/agent/release-model.ts).
   const isOpsApi = path.startsWith("/api/ops/");
+  // OGS-166: đăng nhập / đăng xuất / người đang đăng nhập của API v1 — route tự trả 401 JSON (login không cần phiên).
+  const isV1AuthApi = path.startsWith("/api/v1/auth/") || path === "/api/v1/me";
   const isApi = path.startsWith("/api");
   const hasValidSession = !!req.auth?.user?.id;
 
   // Always allow auth API + force-logout
-  if (isAuthApi || isForceLogout || isAgentApi || isMobileApi || isMobileRealtime || isMcpPublic || isOpsApi) return;
+  if (isAuthApi || isForceLogout || isAgentApi || isMobileApi || isMobileRealtime || isMcpPublic || isOpsApi || isV1AuthApi) return;
 
   // Protect other API routes
   if (isApi && !hasValidSession) {
@@ -43,6 +47,11 @@ export default auth((req) => {
     if (path === "/oauth/authorize") login.searchParams.set("next", `${path}${req.nextUrl.search}`);
     return Response.redirect(login);
   }
+
+  // OGS-166: đường dẫn thật cho layout chặn link ngoài quyền (src/lib/rbac/forbidden.ts) — luôn ghi đè header trình duyệt gửi lên.
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set(PATHNAME_HEADER, path);
+  return NextResponse.next({ request: { headers: requestHeaders } });
 });
 
 export const config = {

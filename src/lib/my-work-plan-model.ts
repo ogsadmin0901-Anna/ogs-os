@@ -1,0 +1,453 @@
+import type { Priority } from "@prisma/client";
+import { isClosedStatus } from "@/lib/work-item-status";
+import { addDays, calendarWeekStart, isYmd, vnInstant, vnYmd, type Ymd } from "@/lib/calendar-time";
+import { addMonths, daysInMonth, monthGridDays, monthStart } from "@/lib/calendar-month";
+import { WORK_WORKSPACES, type WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
+import { isMyWorkScope, type MyWorkEntry, type MyWorkScope } from "@/lib/my-work-types";
+
+// OGS-173 — kế hoạch Ngày / Tuần / Tháng của tab "Việc của tôi" (Calendar ?view=tasks) + GET /api/v1/tasks. THUẦN (client + server
+// dùng chung), test: my-work-plan-model.test.ts. Luật (spec mục 5):
+//  - Khoảng đang xem: Ngày = 1 ngày; Tuần = T2 → CN; Tháng = ngày 1 → ngày cuối tháng (giờ VN).
+//  - Hoàn thành = việc đã đóng (Xong / Hủy — isClosedStatus), có hạn HOẶC ngày hoàn thành nằm trong khoảng.
+//  - Chưa xong = việc chưa đóng, hạn trong khoảng (Ngày của hôm nay: thêm việc chưa đóng quá hạn từ trước).
+//  - Quá hạn là CỜ (không phải trạng thái): chưa đóng và hạn < bây giờ. Hạn chỉ có ngày → quá hạn từ 00:00 (giờ VN) hôm sau; hạn có
+//    giờ (OGS-152) → so đúng giờ.
+//  - Tất cả = Chưa xong + Hoàn thành. Số đếm tính SAU lọc ưu tiên + Không gian, KHÔNG theo ô trạng thái đang chọn.
+//  - P0 / P1 / P2 = Priority Cao nhất / Cao / Trung bình; bỏ trống = mọi mức.
+//  - "Chưa có hạn" (chỉ ở Ngày): việc chưa đóng không có hạn — nhóm riêng, không vào số đếm / tiến độ.
+
+export type PlanView = "day" | "week" | "month";
+export const PLAN_VIEWS: readonly PlanView[] = ["day", "week", "month"];
+export const isPlanView = (v: unknown): v is PlanView => typeof v === "string" && (PLAN_VIEWS as readonly string[]).includes(v);
+
+export type PlanStatus = "all" | "open" | "done" | "overdue";
+export const PLAN_STATUSES: readonly PlanStatus[] = ["all", "open", "done", "overdue"];
+export const isPlanStatus = (v: unknown): v is PlanStatus => typeof v === "string" && (PLAN_STATUSES as readonly string[]).includes(v);
+
+export type PlanPriority = "P0" | "P1" | "P2";
+export const PLAN_PRIORITIES: readonly PlanPriority[] = ["P0", "P1", "P2"];
+export const PLAN_PRIORITY_VALUE: Readonly<Record<PlanPriority, Priority>> = { P0: "CRITICAL", P1: "HIGH", P2: "MEDIUM" };
+export const isPlanPriority = (v: unknown): v is PlanPriority => typeof v === "string" && (PLAN_PRIORITIES as readonly string[]).includes(v);
+
+/** Mức P của 1 Priority (Thấp → null: không có ô riêng). */
+export function planPriorityOf(priority: Priority): PlanPriority | null {
+  return PLAN_PRIORITIES.find((p) => PLAN_PRIORITY_VALUE[p] === priority) ?? null;
+}
+
+export const PLAN_WORKSPACES: readonly WorkWorkspaceValue[] = WORK_WORKSPACES;
+export const isPlanWorkspace = (v: unknown): v is WorkWorkspaceValue =>
+  typeof v === "string" && (PLAN_WORKSPACES as readonly string[]).includes(v);
+
+// ---------- Khoảng ngày ----------
+
+export interface PlanRange {
+  /** Ngày đầu (tính cả). */
+  start: Ymd;
+  /** Ngày cuối (tính cả). */
+  end: Ymd;
+}
+
+/** Khoảng của chế độ `view` chứa ngày `anchor`. */
+export function planRange(view: PlanView, anchor: Ymd): PlanRange {
+  if (view === "day") return { start: anchor, end: anchor };
+  if (view === "week") {
+    const start = calendarWeekStart(anchor);
+    return { start, end: addDays(start, 6) };
+  }
+  const start = monthStart(anchor);
+  const [y, m] = start.split("-").map(Number);
+  return { start, end: addDays(start, daysInMonth(y, m) - 1) };
+}
+
+/** Khoảng trước / sau (step = -1 / 1). Tháng: về ngày 1 của tháng kia. */
+export function shiftAnchor(view: PlanView, anchor: Ymd, step: number): Ymd {
+  if (view === "day") return addDays(anchor, step);
+  if (view === "week") return addDays(calendarWeekStart(anchor), 7 * step);
+  return addMonths(monthStart(anchor), step);
+}
+
+/** Các ngày của khoảng (Tuần: 7 cột T2 → CN). */
+export function rangeDays(range: PlanRange): Ymd[] {
+  const days: Ymd[] = [];
+  for (let day = range.start; day <= range.end; day = addDays(day, 1)) days.push(day);
+  return days;
+}
+
+/** Lưới tháng (T2 → CN, đủ tuần chứa cả tháng — 4 đến 6 hàng). */
+export function monthGrid(anchor: Ymd): Ymd[] {
+  const { start, end } = planRange("month", anchor);
+  const all = monthGridDays(start);
+  const lastWeekStart = calendarWeekStart(end);
+  return all.filter((day) => day < addDays(lastWeekStart, 7));
+}
+
+/** Khoảng thời điểm [00:00 ngày đầu, 00:00 sau ngày cuối) giờ VN — để lọc ngày hoàn thành trên DB. */
+export function rangeInstants(range: PlanRange): { from: Date; to: Date } {
+  return { from: vnInstant(range.start, 0), to: vnInstant(addDays(range.end, 1), 0) };
+}
+
+// ---------- Quá hạn / hoàn thành ----------
+
+type DueEntry = Pick<MyWorkEntry, "deadline" | "deadlineTime">;
+type PlanEntry = Pick<MyWorkEntry, "status" | "deadline" | "deadlineTime" | "priority" | "workspace" | "closedAt">;
+
+const HM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/** Mốc bắt đầu quá hạn (ms): có giờ → đúng giờ đó (GMT+7); chỉ ngày → 00:00 hôm sau (GMT+7). Chưa có hạn → null. */
+export function overdueFromMs(entry: DueEntry): number | null {
+  if (!entry.deadline) return null;
+  const hm = entry.deadlineTime ? HM.exec(entry.deadlineTime) : null;
+  if (hm) return vnInstant(entry.deadline, Number(hm[1]) * 60 + Number(hm[2])).getTime();
+  return vnInstant(addDays(entry.deadline, 1), 0).getTime();
+}
+
+/** Cờ Quá hạn: chưa đóng và hạn < bây giờ (giờ VN). Không đổi trạng thái gốc của việc. */
+export function isOverdueEntry(entry: Pick<MyWorkEntry, "status" | "deadline" | "deadlineTime">, now: Date): boolean {
+  if (isClosedStatus(entry.status)) return false;
+  const from = overdueFromMs(entry);
+  if (from === null) return false;
+  // Hạn có giờ: quá hạn khi hạn < bây giờ; chỉ ngày: từ đúng 00:00 hôm sau.
+  return entry.deadlineTime ? from < now.getTime() : from <= now.getTime();
+}
+
+/** Ngày hoàn thành (giờ VN) của việc đã đóng; chưa đóng / không rõ → null. */
+export function closedDayOf(entry: Pick<MyWorkEntry, "status" | "closedAt">): Ymd | null {
+  if (!isClosedStatus(entry.status) || !entry.closedAt) return null;
+  const at = new Date(entry.closedAt);
+  return Number.isNaN(at.getTime()) ? null : vnYmd(at);
+}
+
+const inside = (day: Ymd | null | undefined, range: PlanRange): boolean => !!day && day >= range.start && day <= range.end;
+
+/**
+ * Ngày việc được xếp vào trong khoảng (cột Tuần / ô Tháng), null = không thuộc khoảng:
+ *  - hạn trong khoảng → ngày hạn;
+ *  - đã đóng, ngày hoàn thành trong khoảng → ngày hoàn thành;
+ *  - chế độ Ngày của hôm nay: việc chưa đóng hạn trước hôm nay (quá hạn) → hôm nay.
+ */
+export function planDayOf(entry: PlanEntry, range: PlanRange, view: PlanView, today: Ymd): Ymd | null {
+  const deadline = entry.deadline;
+  if (deadline && inside(deadline, range)) return deadline;
+  if (isClosedStatus(entry.status)) {
+    const closed = closedDayOf(entry);
+    return closed && inside(closed, range) ? closed : null;
+  }
+  if (view === "day" && range.start === today && deadline && deadline < today) return today;
+  return null;
+}
+
+/** Việc của nhóm "Chưa có hạn" (chỉ ở Ngày): chưa đóng, không có hạn. */
+export const isNoDeadlineEntry = (entry: PlanEntry): boolean => !isClosedStatus(entry.status) && !entry.deadline;
+
+// ---------- Bộ lọc + đếm ----------
+
+export interface PlanFilters {
+  status: PlanStatus;
+  /** Rỗng = mọi mức. */
+  priorities: readonly PlanPriority[];
+  /** null = mọi Không gian. */
+  workspace: WorkWorkspaceValue | null;
+}
+
+export const DEFAULT_PLAN_FILTERS: PlanFilters = { status: "all", priorities: [], workspace: null };
+
+/** Khớp lọc ưu tiên + Không gian (không xét ô trạng thái). */
+export function matchesPlanFacets(entry: PlanEntry, filters: Pick<PlanFilters, "priorities" | "workspace">): boolean {
+  if (filters.priorities.length > 0) {
+    const level = planPriorityOf(entry.priority);
+    if (level === null || !filters.priorities.includes(level)) return false;
+  }
+  return filters.workspace === null || entry.workspace === filters.workspace;
+}
+
+/** Việc thuộc ô trạng thái. */
+export function matchesPlanStatus(entry: PlanEntry, status: PlanStatus, now: Date): boolean {
+  if (status === "all") return true;
+  if (status === "done") return isClosedStatus(entry.status);
+  if (status === "open") return !isClosedStatus(entry.status);
+  return isOverdueEntry(entry, now);
+}
+
+export interface PlanCounts {
+  all: number;
+  open: number;
+  done: number;
+  overdue: number;
+}
+
+export function planCounts(entries: readonly PlanEntry[], now: Date): PlanCounts {
+  const counts: PlanCounts = { all: 0, open: 0, done: 0, overdue: 0 };
+  for (const entry of entries) {
+    if (isClosedStatus(entry.status)) counts.done += 1;
+    else {
+      counts.open += 1;
+      if (isOverdueEntry(entry, now)) counts.overdue += 1;
+    }
+  }
+  counts.all = counts.open + counts.done;
+  return counts;
+}
+
+/** Tiến độ Hoàn thành / Tổng (phần trăm làm tròn xuống; tổng 0 → 0). */
+export function planProgress(counts: PlanCounts): { done: number; total: number; percent: number } {
+  return { done: counts.done, total: counts.all, percent: counts.all === 0 ? 0 : Math.floor((counts.done * 100) / counts.all) };
+}
+
+export interface PlanResult<E> {
+  range: PlanRange;
+  /** Việc trong khoảng, khớp đủ bộ lọc (cả ô trạng thái). */
+  entries: E[];
+  /** Ngày xếp của từng việc trong `entries` (cùng thứ tự). */
+  days: Map<E, Ymd>;
+  counts: PlanCounts;
+  progress: { done: number; total: number; percent: number };
+  /** Nhóm "Chưa có hạn" (chỉ Ngày; ô Hoàn thành / Quá hạn → rỗng). */
+  noDeadline: E[];
+}
+
+/** Áp kế hoạch lên danh sách việc đã tải: khoảng → ưu tiên + Không gian (đếm) → ô trạng thái (danh sách). */
+export function buildPlan<E extends PlanEntry>(
+  entries: readonly E[],
+  opts: { view: PlanView; anchor: Ymd; filters: PlanFilters; now: Date },
+): PlanResult<E> {
+  const range = planRange(opts.view, opts.anchor);
+  const today = vnYmd(opts.now);
+  const days = new Map<E, Ymd>();
+  const inRangeEntries: E[] = [];
+  for (const entry of entries) {
+    if (!matchesPlanFacets(entry, opts.filters)) continue;
+    const day = planDayOf(entry, range, opts.view, today);
+    if (day === null) continue;
+    days.set(entry, day);
+    inRangeEntries.push(entry);
+  }
+  const counts = planCounts(inRangeEntries, opts.now);
+  const list = inRangeEntries.filter((e) => matchesPlanStatus(e, opts.filters.status, opts.now));
+  const listed = new Map<E, Ymd>();
+  for (const e of list) listed.set(e, days.get(e) as Ymd);
+  const noDeadline =
+    opts.view === "day" && (opts.filters.status === "all" || opts.filters.status === "open")
+      ? entries.filter((e) => isNoDeadlineEntry(e) && matchesPlanFacets(e, opts.filters))
+      : [];
+  return { range, entries: list, days: listed, counts, progress: planProgress(counts), noDeadline };
+}
+
+/** Gom việc theo ngày xếp (giữ thứ tự trong ngày). */
+export function groupByDay<E>(entries: readonly E[], days: ReadonlyMap<E, Ymd>): Map<Ymd, E[]> {
+  const out = new Map<Ymd, E[]>();
+  for (const entry of entries) {
+    const day = days.get(entry);
+    if (!day) continue;
+    const list = out.get(day);
+    if (list) list.push(entry);
+    else out.set(day, [entry]);
+  }
+  return out;
+}
+
+/** Ô lịch tháng: tối đa `max` tên việc, phần còn lại "+N". */
+export function cellPreview<E>(entries: readonly E[], max = 3): { shown: E[]; more: number } {
+  return { shown: entries.slice(0, max), more: Math.max(0, entries.length - max) };
+}
+
+// ---------- Tham số (URL trang + GET /api/v1/tasks) ----------
+
+export interface PlanQuery {
+  scope: MyWorkScope;
+  view: PlanView;
+  from: Ymd;
+  status: PlanStatus;
+  priorities: PlanPriority[];
+  workspace: WorkWorkspaceValue | null;
+}
+
+export const PLAN_QUERY_MSG = {
+  scope: "Tham số scope không hợp lệ (mine | team | company)",
+  view: "Tham số view không hợp lệ (day | week | month)",
+  from: "Tham số from phải là ngày YYYY-MM-DD",
+  status: "Tham số status không hợp lệ (all | open | done | overdue)",
+  priority: "Tham số priority không hợp lệ (P0, P1, P2 — cách nhau bằng dấu phẩy)",
+  workspace: "Tham số workspace không hợp lệ",
+  unknown: "Tham số không hỗ trợ: {name}",
+} as const;
+
+const API_PARAMS: readonly string[] = ["scope", "view", "from", "status", "priority", "workspace"];
+
+type RawParams = Readonly<Record<string, string | null | undefined>>;
+
+const blank = (v: string | null | undefined): v is null | undefined | "" => v === null || v === undefined || v.trim() === "";
+
+function parsePriorities(raw: string): PlanPriority[] | null {
+  const parts = raw.split(",").map((p) => p.trim().toUpperCase()).filter(Boolean);
+  if (parts.some((p) => !isPlanPriority(p))) return null;
+  return PLAN_PRIORITIES.filter((p) => parts.includes(p));
+}
+
+/**
+ * Tham số GET /api/v1/tasks — sai → lỗi (route trả 422). Thiếu: scope = mine, view = day, from = hôm nay, status = all, priority = mọi
+ * mức, workspace = mọi Không gian. Tham số lạ → lỗi (không âm thầm bỏ qua).
+ */
+export function parsePlanApiQuery(params: RawParams, today: Ymd): { query: PlanQuery } | { error: string } {
+  for (const name of Object.keys(params)) if (!API_PARAMS.includes(name)) return { error: PLAN_QUERY_MSG.unknown.replace("{name}", name) };
+  const { scope, view, from, status, priority, workspace } = params;
+  if (!blank(scope) && !isMyWorkScope(scope)) return { error: PLAN_QUERY_MSG.scope };
+  if (!blank(view) && !isPlanView(view)) return { error: PLAN_QUERY_MSG.view };
+  if (!blank(from) && !isYmd(from)) return { error: PLAN_QUERY_MSG.from };
+  if (!blank(status) && !isPlanStatus(status)) return { error: PLAN_QUERY_MSG.status };
+  if (!blank(workspace) && !isPlanWorkspace(workspace)) return { error: PLAN_QUERY_MSG.workspace };
+  const priorities = blank(priority) ? [] : parsePriorities(priority);
+  if (priorities === null) return { error: PLAN_QUERY_MSG.priority };
+  return {
+    query: {
+      scope: blank(scope) ? "mine" : (scope as MyWorkScope),
+      view: blank(view) ? "day" : (view as PlanView),
+      from: blank(from) ? today : from,
+      status: blank(status) ? "all" : (status as PlanStatus),
+      priorities,
+      workspace: blank(workspace) ? null : (workspace as WorkWorkspaceValue),
+    },
+  };
+}
+
+/** Trạng thái màn lưu trên URL (?plan=&date=&status=&priority=&ws=&scope=) — giá trị lạ → bỏ (dùng mặc định / đã lưu). */
+export interface PlanUrlState {
+  view?: PlanView;
+  date?: Ymd;
+  status?: PlanStatus;
+  priorities?: PlanPriority[];
+  workspace?: WorkWorkspaceValue | null;
+  scope?: MyWorkScope;
+}
+
+const first = (v: string | readonly string[] | null | undefined): string | undefined =>
+  Array.isArray(v) ? (v[0] as string | undefined) : ((v as string | null | undefined) ?? undefined);
+
+/** Đọc trạng thái màn từ URL (trang hoặc URLSearchParams). Chỉ trả khoá có giá trị hợp lệ. */
+export function planStateFromParams(get: (name: string) => string | readonly string[] | null | undefined): PlanUrlState {
+  const state: PlanUrlState = {};
+  const view = first(get("plan"));
+  if (isPlanView(view)) state.view = view;
+  const date = first(get("date"));
+  if (isYmd(date)) state.date = date;
+  const status = first(get("status"));
+  if (isPlanStatus(status)) state.status = status;
+  const priority = first(get("priority"));
+  if (priority !== undefined) {
+    const parsed = priority === "" ? [] : parsePriorities(priority);
+    if (parsed) state.priorities = parsed;
+  }
+  const ws = first(get("ws"));
+  if (ws !== undefined) {
+    if (ws === "" || ws === "all") state.workspace = null;
+    else if (isPlanWorkspace(ws)) state.workspace = ws;
+  }
+  const scope = first(get("scope"));
+  if (isMyWorkScope(scope)) state.scope = scope;
+  return state;
+}
+
+/** Ghi trạng thái màn vào URL (giữ các tham số khác như ?view=tasks). Mặc định thì bỏ khoá cho URL gọn. */
+export function writePlanParams(
+  params: URLSearchParams,
+  state: { view: PlanView; date: Ymd; today: Ymd; filters: PlanFilters; scope: MyWorkScope },
+): URLSearchParams {
+  const next = new URLSearchParams(params);
+  next.set("plan", state.view);
+  if (state.date === state.today) next.delete("date");
+  else next.set("date", state.date);
+  if (state.filters.status === "all") next.delete("status");
+  else next.set("status", state.filters.status);
+  if (state.filters.priorities.length === 0) next.delete("priority");
+  else next.set("priority", state.filters.priorities.join(","));
+  if (state.filters.workspace === null) next.delete("ws");
+  else next.set("ws", state.filters.workspace);
+  if (state.scope === "mine") next.delete("scope");
+  else next.set("scope", state.scope);
+  return next;
+}
+
+// ---------- Lưu trong trình duyệt ----------
+
+export const MY_PLAN_PREFS_KEY = "ogs.myTasks.plan.v1";
+
+export interface MyPlanPrefs {
+  scope: MyWorkScope;
+  view: PlanView;
+  filters: PlanFilters;
+}
+
+/** Đọc lựa chọn đã lưu (JSON bất kỳ). Phạm vi không còn được phép → "Của tôi"; giá trị lạ → mặc định. */
+export function parsePlanPrefs(raw: unknown, allowed: readonly MyWorkScope[]): MyPlanPrefs {
+  const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const f = obj.filters && typeof obj.filters === "object" ? (obj.filters as Record<string, unknown>) : {};
+  const priorities = Array.isArray(f.priorities) ? PLAN_PRIORITIES.filter((p) => (f.priorities as unknown[]).includes(p)) : [];
+  return {
+    scope: isMyWorkScope(obj.scope) && allowed.includes(obj.scope) ? obj.scope : "mine",
+    view: isPlanView(obj.view) ? obj.view : "day",
+    filters: {
+      status: isPlanStatus(f.status) ? f.status : "all",
+      priorities,
+      workspace: isPlanWorkspace(f.workspace) ? f.workspace : null,
+    },
+  };
+}
+
+/** Ghép: URL thắng, thiếu thì lấy đã lưu. Phạm vi trên URL không được phép → đã lưu. */
+export function mergePlanState(url: PlanUrlState, saved: MyPlanPrefs, allowed: readonly MyWorkScope[]): MyPlanPrefs {
+  return {
+    scope: url.scope && allowed.includes(url.scope) ? url.scope : saved.scope,
+    view: url.view ?? saved.view,
+    filters: {
+      status: url.status ?? saved.filters.status,
+      priorities: url.priorities ?? saved.filters.priorities,
+      workspace: url.workspace !== undefined ? url.workspace : saved.filters.workspace,
+    },
+  };
+}
+
+/** URL có ghi trạng thái màn không (có thì không lấy lựa chọn đã lưu đè lên). */
+export const hasPlanState = (url: PlanUrlState): boolean => Object.keys(url).length > 0;
+
+// ---------- Dữ liệu trả về của GET /api/v1/tasks (snake_case) ----------
+
+function entryDto(entry: MyWorkEntry, now: Date, day: Ymd | null): Record<string, unknown> {
+  return {
+    id: entry.id,
+    kind: entry.kind === "item" ? "task" : "subtask",
+    code: entry.key,
+    title: entry.title,
+    status: entry.status,
+    priority: entry.priority,
+    priority_level: planPriorityOf(entry.priority),
+    workspace: entry.workspace ?? null,
+    space: entry.space,
+    parent: entry.kind === "subtask" ? entry.parent : null,
+    work_item_id: entry.workItemId,
+    project: entry.project,
+    client: entry.customer,
+    pic: entry.assignee,
+    due_date: entry.deadline,
+    due_time: entry.deadlineTime ?? null,
+    overdue: isOverdueEntry(entry, now),
+    closed_at: entry.closedAt ?? null,
+    day,
+  };
+}
+
+/** Kết quả kế hoạch → JSON của GET /api/v1/tasks. */
+export function planApiDto(query: PlanQuery, result: PlanResult<MyWorkEntry>, now: Date, capped: boolean): Record<string, unknown> {
+  return {
+    scope: query.scope,
+    view: query.view,
+    from: query.from,
+    range: result.range,
+    status: query.status,
+    priority: query.priorities,
+    workspace: query.workspace,
+    counts: result.counts,
+    progress: result.progress,
+    tasks: result.entries.map((e) => entryDto(e, now, result.days.get(e) ?? null)),
+    no_deadline: result.noDeadline.map((e) => entryDto(e, now, null)),
+    capped,
+  };
+}

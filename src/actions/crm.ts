@@ -321,7 +321,7 @@ export async function createCustomer(data: {
         ...info,
         partnerId: partner?.id ?? null,
         createdById: session.user.id,
-        // OGS-174: khách do Manager / Staff tạo gắn team = phòng ban chính của người tạo (CEO / Admin: chưa gắn team).
+        // OGS-174: khách mới gắn team V6.3 của người tạo (User.team_id; không có team → chưa gắn).
         teamId: newCustomerTeamId(session.user.workScope),
         spaceId,
         code: await nextCustomerCode(tx, spaceId),

@@ -26,12 +26,12 @@ const vi = bizMessages("vi");
 
 test("AC1: doanh thu = tổng hóa đơn trước VAT có ngày trong kỳ đo (gồm 2 đầu), bỏ hóa đơn chưa có ngày", () => {
   const invoices = [
-    { issueDate: "2025-12-31", amountExVat: 999 },
-    { issueDate: "2026-01-01", amountExVat: 100_000_000 },
-    { issueDate: "2026-06-15", amountExVat: 250_000_000 },
-    { issueDate: "2026-12-31", amountExVat: 50_000_000 },
-    { issueDate: "2027-01-01", amountExVat: 777 },
-    { issueDate: null, amountExVat: 555 },
+    { issueDate: "2025-12-31", amountExVat: 999, revenueType: "REVENUE" },
+    { issueDate: "2026-01-01", amountExVat: 100_000_000, revenueType: "REVENUE" },
+    { issueDate: "2026-06-15", amountExVat: 250_000_000, revenueType: "REVENUE" },
+    { issueDate: "2026-12-31", amountExVat: 50_000_000, revenueType: "REVENUE" },
+    { issueDate: "2027-01-01", amountExVat: 777, revenueType: "REVENUE" },
+    { issueDate: null, amountExVat: 555, revenueType: "REVENUE" },
   ];
   const revenue = sumRevenue(invoices, "2026-01-01", "2026-12-31");
   assert.equal(revenue, 400_000_000);
@@ -39,6 +39,23 @@ test("AC1: doanh thu = tổng hóa đơn trước VAT có ngày trong kỳ đo (
   assert.deepEqual(outcome, { kind: "value", value: 400_000_000 });
   const a = attainmentFor(outcome, 1_000_000_000, "HIGHER_BETTER");
   assert.deepEqual(a, { diff: -600_000_000, pct: 40, achieved: false });
+});
+
+test("OGS-182 AC2: hóa đơn Đặt cọc 100 triệu + Thu hộ (TK 3388) 50 triệu không cộng vào KPI doanh thu", () => {
+  const invoices = [
+    { issueDate: "2027-03-01", amountExVat: 200_000_000, revenueType: "REVENUE" },
+    { issueDate: "2027-03-02", amountExVat: 100_000_000, revenueType: "DEPOSIT" },
+    { issueDate: "2027-03-03", amountExVat: 50_000_000, revenueType: "COLLECTION_3388" },
+  ];
+  const revenue = sumRevenue(invoices, "2027-01-01", "2027-12-31");
+  assert.equal(revenue, 200_000_000);
+  assert.deepEqual(attainmentFor(outcomeOf("FINANCE_REVENUE", revenue), 17_000_000_000, "HIGHER_BETTER"), {
+    diff: 200_000_000 - 17_000_000_000,
+    pct: 1.2,
+    achieved: false,
+  });
+  // Chỉ có Đặt cọc / Thu hộ → doanh thu 0 (không phải "Chưa có").
+  assert.equal(sumRevenue(invoices.slice(1), "2027-01-01", "2027-12-31"), 0);
 });
 
 test("kỳ đo không có hóa đơn → kết quả 0 (khác Chưa có)", () => {

@@ -5,6 +5,7 @@
 
 import { z } from "zod";
 import { isYmd, vnYmd, type Ymd } from "@/lib/calendar-time";
+import { countsAsRevenue } from "@/lib/finance/finance-catalog";
 import { formatVnd } from "@/lib/finance/finance-format";
 import { vnTimeString } from "@/lib/vn-time";
 import type { BizLocale, BizMessages } from "@/lib/ceo/goal-business-i18n";
@@ -91,12 +92,18 @@ export interface RevenueInvoice {
   /** Ngày hóa đơn "YYYY-MM-DD" (cột @db.Date — đã là ngày lịch VN); null = chưa có ngày → không tính. */
   issueDate: Ymd | null;
   amountExVat: number;
+  /** OGS-182: Loại doanh thu — chỉ "REVENUE" được cộng; Đặt cọc / Thu hộ (TK 3388) không tính vào KPI. */
+  revenueType: string;
 }
 
-/** Tổng tiền hóa đơn trước VAT có ngày hóa đơn trong [start, end] (gồm 2 đầu). Hóa đơn hiện không có trạng thái hủy. */
+/**
+ * Tổng tiền hóa đơn loại Doanh thu, trước VAT, có ngày hóa đơn trong [start, end] (gồm 2 đầu). Đặt cọc / Thu hộ không cộng (OGS-182).
+ * Hóa đơn hiện không có trạng thái hủy.
+ */
 export function sumRevenue(invoices: readonly RevenueInvoice[], start: Ymd, end: Ymd): number {
   let total = 0;
   for (const inv of invoices) {
+    if (!countsAsRevenue(inv.revenueType)) continue;
     if (inv.issueDate && inv.issueDate >= start && inv.issueDate <= end) total += inv.amountExVat;
   }
   return total;
