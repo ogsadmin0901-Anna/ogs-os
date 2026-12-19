@@ -7,6 +7,7 @@
 
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
 import { getEffectivePermissions } from "@/lib/rbac/can";
@@ -63,10 +64,13 @@ export async function searchInsightCustomers(input: { query?: string }): Promise
   const q = typeof input?.query === "string" ? input.query.trim().slice(0, 100) : "";
   const spaceName = new Map(spaces.map((s) => [s.id, s.name]));
   const withSpace = showInsightSpaceName(spaces.length);
+  const session = await requireAuth();
   const rows = await db.crmCustomer.findMany({
     where: {
       AND: [
         { spaceId: { in: spaces.map((s) => s.id) } },
+        // OGS-174: chỉ khách người gọi mở được hồ sơ.
+        customerViewWhere(session.user.workScope),
         q
           ? {
               OR: [

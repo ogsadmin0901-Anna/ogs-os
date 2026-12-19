@@ -1,6 +1,6 @@
 "use server";
 
-import { customerViewWhere } from "@/lib/tasks/work-view-model";
+import { customerViewWhere, withMinimalCustomerContext } from "@/lib/tasks/work-view-model";
 import { closePipelineOnDone, closePipelinesOnDone } from "@/lib/agent/close-on-done";
 import { STAGE_SELECT, stageOfRow } from "@/lib/work-stage-select";
 import { revalidatePath } from "next/cache";
@@ -375,10 +375,12 @@ export async function getWorkItem(id: string) {
     viewerIsSystemAdmin: isSystemAdmin(session),
   };
   const extra = { compactContext, freelancers, collaborators, customerOpenable };
-  if (!item.parent) return { ...item, ...extra };
+  // OGS-174 mục 7: khách ngoài phạm vi → bỏ trường Deal / tài chính ngay ở máy chủ (không chỉ ẩn ở giao diện).
+  const shown = customerOpenable ? item : withMinimalCustomerContext(item);
+  if (!shown.parent) return { ...shown, ...extra };
   // Item cha bị security level ẩn với người xem → không lộ tiêu đề.
-  const parentVisible = await db.workItem.count({ where: { AND: [{ id: item.parent.id }, readable] } });
-  return parentVisible > 0 ? { ...item, ...extra } : { ...item, parent: null, ...extra };
+  const parentVisible = await db.workItem.count({ where: { AND: [{ id: shown.parent.id }, readable] } });
+  return parentVisible > 0 ? { ...shown, ...extra } : { ...shown, parent: null, ...extra };
 }
 
 /** Ngữ cảnh form gọn của 1 việc (OGS-132): loại space, người làm hiện tại có phải agent, người xem có phải Admin hệ thống. */

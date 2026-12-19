@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { setCustomerFieldValue } from "@/actions/custom-fields";
+import { listCustomerTeamOptions, setCustomerTeam, type CustomerTeamOption } from "@/actions/crm-customer-team";
 import type { CustomerChangeLogItem } from "@/actions/crm-customer-activities";
 import type { Customer360 } from "@/actions/crm-customer-360";
 import { formatVnDateTime } from "@/components/sales/customer/customer-format";
@@ -80,6 +81,38 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
     [members, customFields, c.owner, leadOptions],
   );
 
+  // OGS-174: nhóm phụ trách của khách — ai mở được hồ sơ cũng thấy; chỉ CEO / Admin đổi (server kiểm lại).
+  const canSetTeam = data.customerPermissions.setTeam;
+  const [teamOptions, setTeamOptions] = useState<CustomerTeamOption[]>([]);
+  useEffect(() => {
+    if (!canSetTeam) return;
+    let alive = true;
+    listCustomerTeamOptions()
+      .then((rows) => {
+        if (alive) setTeamOptions(rows);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [canSetTeam]);
+  const teamSelect = [
+    { value: "", label: t("chuaGanNhom") },
+    ...(c.team && !teamOptions.some((o) => o.id === c.team?.id) ? [{ value: c.team.id, label: c.team.name }] : []),
+    ...teamOptions.map((o) => ({ value: o.id, label: o.name })),
+  ];
+
+  async function saveTeam(value: string) {
+    try {
+      await setCustomerTeam(c.id, value || null);
+      toast.success(t("daGanNhom"));
+      router.refresh();
+    } catch (err) {
+      toast.error(actionErrorMessage(err, t("khongDoiDuocNhom")));
+      throw err;
+    }
+  }
+
   async function saveCustom(fieldId: string, value: string) {
     try {
       await setCustomerFieldValue(c.id, fieldId, value);
@@ -97,6 +130,18 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
 
       {/* Insight KH (EXC-2291) — OGS-16: chuyển từ popup Kanban (đã bỏ) sang trang khách. */}
       {prof && <CustomerInsightsCard customerId={c.id} />}
+
+      <CollapsibleCard id="team" title={t("nhomPhuTrach")} icon={<Icon name="building" size={14} />} bodyClassName="px-4 pb-3 pt-0">
+        <InlineSelectField
+          label={t("nhomPhuTrach")}
+          emptyLabel={t("chuaGanNhom")}
+          value={c.team?.id ?? ""}
+          canEdit={canSetTeam}
+          options={teamSelect}
+          onSave={saveTeam}
+        />
+        {!c.team && <p className="mt-1 text-[12px] text-slate-500">{t("goiYNhom")}</p>}
+      </CollapsibleCard>
 
       {customFields.length > 0 && (
         <CollapsibleCard id="custom" title={t("truongTuyChinh")} icon={<Icon name="note" size={14} />} mobileCollapsed bodyClassName="px-4 pb-3 pt-0" meta={customFields.length}>

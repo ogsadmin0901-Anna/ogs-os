@@ -42,6 +42,8 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   banKhongCoQuyenFinance: "Bạn không có quyền Finance",
   banKhongCoQuyenGhi: "Bạn không có quyền ghi mục này — cần sửa được goal, hoặc là PIC của một Key Result trong goal",
   banKhongCoQuyenMoHoSoKhach: "Bạn không có quyền mở hồ sơ khách này — khách thuộc nhóm khác",
+  chiCeoHoacAdminGanNhom: "Chỉ CEO hoặc Admin được gắn nhóm phụ trách cho khách",
+  nhomPhuTrachKhongTonTai: "Nhóm phụ trách không tồn tại hoặc đã ngừng dùng — chọn nhóm khác",
   banKhongCoQuyenQuan: "Bạn không có quyền quản lý nhân sự",
   banKhongCoQuyenSua: "Bạn không có quyền sửa dự án này",
   banKhongCoQuyenSuaB: "Bạn không có quyền sửa goal này — cần quyền “Sửa goal của mình” (khi là PIC hoặc người tạo goal) hoặc “Sửa goal của người khác”",

@@ -1,6 +1,6 @@
 "use server";
 
-import { customerViewWhere, workViewWhere } from "@/lib/tasks/work-view-model";
+import { customerViewWhere, newCustomerTeamId, workViewWhere } from "@/lib/tasks/work-view-model";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -321,6 +321,8 @@ export async function createCustomer(data: {
         ...info,
         partnerId: partner?.id ?? null,
         createdById: session.user.id,
+        // OGS-174: khách mới gắn team V6.3 của người tạo (User.team_id; không có team → chưa gắn).
+        teamId: newCustomerTeamId(session.user.workScope),
         spaceId,
         code: await nextCustomerCode(tx, spaceId),
         normalizedName: normalizeCustomerName(d.name),
@@ -543,7 +545,11 @@ export async function deleteCustomers(spaceId: string, ids: string[]): Promise<B
   if (!policy) throw new ActionError(CUSTOMER_NOT_FOUND);
   const sid = policy.spaceId;
 
-  const customers = await db.crmCustomer.findMany({ where: { id: { in: wanted }, spaceId: sid }, select: { id: true, name: true, ownerId: true } });
+  // OGS-174: khách ngoài phạm vi mở hồ sơ (team khác / People) coi như không có — báo CUSTOMER_NOT_FOUND, không lộ tên.
+  const customers = await db.crmCustomer.findMany({
+    where: { AND: [{ id: { in: wanted }, spaceId: sid }, customerViewWhere(session.user.workScope)] },
+    select: { id: true, name: true, ownerId: true },
+  });
   const found = new Set(customers.map((c) => c.id));
 
   const result: BulkDeleteCustomersResult = {

@@ -63,10 +63,10 @@ interface CustomerRef extends QuoteCustomerFacts {
   spaceId: string;
 }
 
-const CUSTOMER_SELECT = { id: true, name: true, spaceId: true, ownerId: true, owner: { select: { employee: { select: { departmentId: true } } } } } as const;
+const CUSTOMER_SELECT = { id: true, name: true, spaceId: true, ownerId: true, teamId: true } as const;
 
-function customerRef(c: { id: string; name: string; spaceId: string; ownerId: string | null; owner: { employee: { departmentId: string | null } | null } | null }): CustomerRef {
-  return { id: c.id, name: c.name, spaceId: c.spaceId, ownerId: c.ownerId, ownerDeptId: c.owner?.employee?.departmentId ?? null };
+function customerRef(c: { id: string; name: string; spaceId: string; ownerId: string | null; teamId: string | null }): CustomerRef {
+  return { id: c.id, name: c.name, spaceId: c.spaceId, ownerId: c.ownerId, teamId: c.teamId };
 }
 
 /**

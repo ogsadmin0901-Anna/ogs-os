@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma, type WorkItem } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { ActionError } from "@/lib/action-error";
 import { allowedSpaceWhere, readableWorkItemWhere } from "@/lib/authz";
 import { buildSpaceMembership, decideSpaceAccess, fallbackRoleKey } from "@/lib/space-decision";
@@ -289,7 +290,10 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
   if (area === "CLIENTS") {
     const customer =
       opts.customer ??
-      (isId(customerId) ? await db.crmCustomer.findUnique({ where: { id: customerId }, select: { id: true, spaceId: true } }) : null);
+      // OGS-174: chỉ khách người tạo mở được hồ sơ (khách team khác → như không có).
+      (isId(customerId)
+        ? await db.crmCustomer.findFirst({ where: { AND: [{ id: customerId }, customerViewWhere(session.user.workScope)] }, select: { id: true, spaceId: true } })
+        : null);
     if (!customer) throw new ActionError(TASK_AREA_MSG.customerNotFound);
     // Space Clients của khách: là CRM, có loại Task, người gọi có quyền tạo việc (OGS-150).
     await resolveClientsTaskTarget(session, customer);

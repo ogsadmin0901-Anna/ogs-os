@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
+import { customerViewWhere, newCustomerTeamId } from "@/lib/tasks/work-view-model";
 import { assertSpaceAccess, canAccessSpace, isOwnedBy } from "@/lib/authz";
 import { securityLevelWhere, userHasPermission } from "@/lib/permissions";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
@@ -237,7 +238,11 @@ export async function commitDealImport(
   }
 
   // Khách có sẵn: theo SĐT chuẩn hoá, rồi theo tên (bỏ dấu).
-  const customers = await db.crmCustomer.findMany({ where: { spaceId: sid }, select: { id: true, name: true, phone: true } });
+  // OGS-174: chỉ ghép deal vào khách người import mở được (Manager / Staff: khách team mình hoặc mình phụ trách).
+  const customers = await db.crmCustomer.findMany({
+    where: { AND: [{ spaceId: sid }, customerViewWhere(session.user.workScope)] },
+    select: { id: true, name: true, phone: true },
+  });
   const byPhone = new Map<string, string>();
   const byName = new Map<string, string>();
   for (const c of customers) {
@@ -310,6 +315,8 @@ export async function commitDealImport(
                 phone: r.phone, address: r.address, leadSourceId,
                 ownerId: defaultCustomerOwner(customerPolicy?.has ?? (() => false), userId, ownerId),
                 createdById: userId,
+                // OGS-174: khách mới gắn team V6.3 của người import (User.team_id).
+                teamId: newCustomerTeamId(session.user.workScope),
               },
               select: { id: true, name: true },
             });

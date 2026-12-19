@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { ActionError } from "@/lib/action-error";
 import { assertWorkItemAccess } from "@/lib/authz";
 import { isId } from "@/lib/ids";
@@ -86,7 +87,7 @@ export async function updateTaskCore(session: AuthSession, workItemId: string, r
   const nextCustomerId = patch.customerId ?? currentCustomerId;
   if (customerChanged) {
     const customer = isId(patch.customerId)
-      ? await db.crmCustomer.findFirst({ where: { id: patch.customerId, spaceId }, select: { id: true } })
+      ? await db.crmCustomer.findFirst({ where: { AND: [{ id: patch.customerId, spaceId }, customerViewWhere(session.user.workScope)] }, select: { id: true } })
       : null;
     if (area !== "CLIENTS") throw new ActionError(TASK_AREA_MSG.customerOnlyClients);
     if (!customer) throw new ActionError(TASK_AREA_MSG.customerNotFound);

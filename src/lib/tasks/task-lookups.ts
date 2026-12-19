@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { isId } from "@/lib/ids";
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import type { AuthSession } from "@/lib/require-auth";
 import { readableProjectWhere } from "@/lib/projects/project-access";
 import { withoutSystemUsers } from "@/lib/system-users-server";
@@ -29,7 +30,10 @@ export async function loadTaskLookups(session: AuthSession, query: LookupQuery) 
   let customer: { id: string; spaceId: string } | null = null;
   if (query.clientId) {
     customer = isId(query.clientId)
-      ? await db.crmCustomer.findFirst({ where: { id: query.clientId, spaceId: { in: clientsSpaceIds } }, select: { id: true, spaceId: true } })
+      ? await db.crmCustomer.findFirst({
+          where: { AND: [{ id: query.clientId, spaceId: { in: clientsSpaceIds } }, customerViewWhere(session.user.workScope)] },
+          select: { id: true, spaceId: true },
+        })
       : null;
     if (!customer) throw new ActionError(TASK_AREA_MSG.customerNotFound);
   }
@@ -44,7 +48,8 @@ export async function loadTaskLookups(session: AuthSession, query: LookupQuery) 
 
   const [clients, brands, projects, services, members, teams] = await Promise.all([
     db.crmCustomer.findMany({
-      where: { spaceId: { in: clientsSpaceIds } },
+      // OGS-174: chỉ khách người tạo mở được (Finance: mọi khách; Manager / Staff: khách team mình hoặc mình phụ trách).
+      where: { AND: [{ spaceId: { in: clientsSpaceIds } }, customerViewWhere(session.user.workScope)] },
       select: { id: true, name: true, code: true, spaceId: true },
       orderBy: [{ name: "asc" }, { id: "asc" }],
       take: LIST_LIMIT,

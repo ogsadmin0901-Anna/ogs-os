@@ -83,16 +83,16 @@ export function quoteActorOf(userId: string, scope: WorkViewScope, isBot = false
   };
 }
 
-/** Khách của báo giá: người phụ trách + phòng ban chính của người phụ trách (= nhóm của khách, OGS-174). */
+/** Khách của báo giá: người phụ trách + nhóm phụ trách của khách (crm_customer.team_id — bảng teams, OGS-174). */
 export interface QuoteCustomerFacts {
   ownerId: string | null;
-  ownerDeptId: string | null;
+  teamId: string | null;
 }
 
 /** Khách thuộc nhóm của người gọi (hoặc người gọi phụ trách khách). */
 export function isCustomerInTeam(actor: QuoteActor, customer: QuoteCustomerFacts): boolean {
   if (customer.ownerId && customer.ownerId === actor.userId) return true;
-  return customer.ownerDeptId !== null && actor.clientTeamIds.includes(customer.ownerDeptId);
+  return customer.teamId !== null && actor.clientTeamIds.includes(customer.teamId);
 }
 
 /** Người gọi được làm `action` trên báo giá của khách này không (spec mục 8). */

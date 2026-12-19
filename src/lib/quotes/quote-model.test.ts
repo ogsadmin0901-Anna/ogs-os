@@ -31,6 +31,7 @@ const limited = (groups: ("finance" | "people" | "manager" | "staff")[], teams: 
   groups,
   clientTeamIds: teams,
   internalTeamIds: groups.includes("manager") ? teams : [],
+  ownTeamId: teams[0] ?? null,
 });
 
 const ceo = quoteActorOf("u1", { kind: "all" });
@@ -39,13 +40,13 @@ const staff = quoteActorOf("u1", limited(["staff"], ["team-a"]));
 const manager = quoteActorOf("u1", limited(["manager"], ["team-a", "team-a1"]));
 const people = quoteActorOf("u1", limited(["people"]));
 
-const teamA = { ownerId: "owner", ownerDeptId: "team-a" };
-const teamA1 = { ownerId: "owner", ownerDeptId: "team-a1" };
-const teamB = { ownerId: "owner", ownerDeptId: "team-b" };
-const mine = { ownerId: "u1", ownerDeptId: null };
+const teamA = { ownerId: "owner", teamId: "team-a" };
+const teamA1 = { ownerId: "owner", teamId: "team-a1" };
+const teamB = { ownerId: "owner", teamId: "team-b" };
+const mine = { ownerId: "u1", teamId: null };
 
 const ALL: QuoteAction[] = ["view", "create", "edit", "new-version", "submit", "mgr-approve", "ceo-approve", "send", "confirm"];
-const allowed = (actor: QuoteActor, customer: { ownerId: string | null; ownerDeptId: string | null }) =>
+const allowed = (actor: QuoteActor, customer: { ownerId: string | null; teamId: string | null }) =>
   ALL.filter((a) => quoteCan(actor, customer, a));
 
 test("quyền: CEO làm được mọi bước, kể cả khách nhóm khác", () => {

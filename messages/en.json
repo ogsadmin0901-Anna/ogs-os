@@ -5488,6 +5488,7 @@
           "website": "Website",
           "thaoTacQuaClaudeMcp": "Action via Claude/MCP",
           "maKH": "Customer code",
+          "nhomPhuTrach": "Team",
           "baoGia": "Quote"
         },
         "customerChangeLog": {
@@ -5815,7 +5816,12 @@
           "xemTatCaThayDoi": "View all {changes} changes",
           "taoKhachHang": "Customer created",
           "trong2": "empty",
-          "doiThanh": "changed to"
+          "doiThanh": "changed to",
+          "nhomPhuTrach": "Team",
+          "chuaGanNhom": "No team",
+          "daGanNhom": "Team updated",
+          "khongDoiDuocNhom": "Couldn't update the team",
+          "goiYNhom": "Customers without a team are visible only to the CEO, Finance and the customer's owner."
         },
         "customerSkeletons": {
           "dangTai": "Loading",
@@ -11762,6 +11768,8 @@
     "viecConLayKhongGian": "Subtasks use the parent's area, client, brand, project and service — edit the parent task",
     "dealKhongThuocKhachDaChon": "The deal doesn't belong to the selected client",
     "thoiDiemKhongHopLe": "Invalid date and time",
+    "chiCeoHoacAdminGanNhom": "Only the CEO or an Admin can assign a team to a customer",
+    "nhomPhuTrachKhongTonTai": "This team doesn't exist or is no longer active — choose another team",
     "cheDoXemKhongHopLe": "Invalid view mode",
     "khongTimThayBaoGia": "Quote not found",
     "khongTimThayNhanCuaKhach": "Customer brand not found",

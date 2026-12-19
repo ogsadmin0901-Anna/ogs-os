@@ -281,10 +281,11 @@ export async function deleteCampaign(campaignId: string) {
 
 /** Khách của space để chọn thêm vào chiến dịch (kèm cờ đã có trong chiến dịch). */
 export async function getPickableCustomers(campaignId: string): Promise<(PickableCustomer & { inCampaign: boolean })[]> {
-  const { campaign } = await loadManagedCampaign(campaignId);
+  const { access, campaign } = await loadManagedCampaign(campaignId);
   const [rows, existing] = await Promise.all([
     db.crmCustomer.findMany({
-      where: { spaceId: campaign.spaceId },
+      // OGS-174: chỉ khách người gọi mở được hồ sơ (Manager / Staff: khách team mình hoặc mình phụ trách).
+      where: { AND: [{ spaceId: campaign.spaceId }, access.customerWhere] },
       select: {
         id: true, code: true, name: true, phone: true, province: true, contactType: true, ownerId: true, leadSourceId: true,
         productLines: { select: { productId: true } },
@@ -302,7 +303,7 @@ export async function getPickableCustomers(campaignId: string): Promise<(Pickabl
 export async function addCampaignContacts(campaignId: string, customerIds: string[]): Promise<{ added: number; skipped: number }> {
   const { access, campaign } = await loadManagedCampaign(campaignId);
   const ids = [...new Set(parseInput(z.array(idSchema).min(1, "Chọn ít nhất 1 khách").max(5000, "Tối đa 5.000 khách mỗi lần"), customerIds))];
-  const valid = await db.crmCustomer.findMany({ where: { id: { in: ids }, spaceId: campaign.spaceId }, select: { id: true } });
+  const valid = await db.crmCustomer.findMany({ where: { AND: [{ id: { in: ids }, spaceId: campaign.spaceId }, access.customerWhere] }, select: { id: true } });
   if (valid.length !== ids.length) throw new ActionError("Có khách không thuộc space này");
   const r = await db.crmCampaignContact.createMany({
     data: ids.map((customerId) => ({ campaignId: campaign.id, customerId, assigneeId: campaign.ownerId, addedById: access.userId })),

@@ -14,6 +14,7 @@ import {
   type BuiltInSpaceRoleKey,
   type SpacePermission,
 } from "@/lib/space-permissions";
+import { isCustomerWriteKey } from "@/lib/tasks/work-view-model";
 
 // Quyết định quyền trong space — phần THUẦN (không DB, không server-only) để unit test được. Nạp dữ liệu + API cho
 // server action ở @/lib/permissions và @/lib/authz (re-export mọi thứ ở đây). Mô hình: docs/SPACE-ROLES.md.
@@ -65,6 +66,11 @@ export interface SpaceActor {
   isAdmin: boolean;
   /** null = không phải thành viên. */
   membership: SpaceMembership | null;
+  /**
+   * OGS-174: Finance chỉ đọc hồ sơ khách (isCustomerReadOnly của bảng quyền V6.3) — mọi quyền ghi customer.* (tạo / sửa / xoá / nhập…)
+   * bị tắt, kể cả Owner space. Không truyền = false.
+   */
+  customerReadOnly?: boolean;
 }
 
 /** Dòng SpaceRole tối thiểu để dựng membership. */
@@ -145,10 +151,11 @@ export function buildSpaceMembership(enumRole: SpaceMemberRole, spaceType: strin
 
 /** ADMIN được hết; không phải thành viên không được gì; Owner được hết; còn lại theo ma trận của vai trò. */
 export function decideSpaceAccess(actor: SpaceActor, level: AccessLevel): boolean {
+  const key = resolveSpacePermission(level);
+  if (actor.customerReadOnly && isCustomerWriteKey(key)) return false;
   if (actor.isAdmin) return true;
   const membership = actor.membership;
   if (!membership) return false;
-  const key = resolveSpacePermission(level);
   return key === "space.view" || membership.isOwner || membership.permissions.has(key);
 }
 
@@ -170,7 +177,8 @@ export function isOwnedBy(userId: string, ...ownerIds: (string | null | undefine
 
 /** Quyền hiệu lực (để gửi xuống UI). ADMIN = mọi quyền áp cho loại space; không phải thành viên = []. */
 export function effectiveSpacePermissions(actor: SpaceActor, spaceType: string): SpacePermission[] {
-  if (actor.isAdmin) return applicableSpacePermissions(spaceType);
+  const keys = applicableSpacePermissions(spaceType).filter((key) => !(actor.customerReadOnly && isCustomerWriteKey(key)));
+  if (actor.isAdmin) return keys;
   const membership = actor.membership;
-  return membership ? applicableSpacePermissions(spaceType).filter((key) => membership.permissions.has(key)) : [];
+  return membership ? keys.filter((key) => membership.permissions.has(key)) : [];
 }

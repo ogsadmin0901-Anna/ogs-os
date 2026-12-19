@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { quickCreateExtraShape } from "@/lib/quick-create-extra";
 import { db } from "@/lib/db";
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
 import { allowedSpaceWhere, assertSpaceAccess, canAccessSpace, readableWorkItemWhere } from "@/lib/authz";
@@ -360,7 +361,8 @@ export async function searchQuickCreateCustomers(spaceId: string, query: string)
   const q = normalizeSearchQuery(query);
   const contains = { contains: q, mode: "insensitive" as const };
   const rows = await db.crmCustomer.findMany({
-    where: { spaceId: id, ...(q ? { OR: [{ name: contains }, { code: contains }] } : {}) },
+    // OGS-174: chỉ khách người gọi mở được (Manager / Staff: khách team mình hoặc mình phụ trách).
+    where: { AND: [{ spaceId: id, ...(q ? { OR: [{ name: contains }, { code: contains }] } : {}) }, customerViewWhere(session.user.workScope)] },
     select: { id: true, name: true, code: true },
     orderBy: { name: "asc" },
     take: CUSTOMER_PICK_LIMIT,
@@ -381,7 +383,7 @@ export async function getQuickCreateDealForm(
   const data = await getCustomerDealTab(spaceId, customerId);
   if (!data.canCreate || !data.dealTypeId) throw new ActionError(DEAL_DENIED);
   const [customer, people] = await Promise.all([
-    db.crmCustomer.findFirst({ where: { id: customerId, spaceId }, select: { name: true } }),
+    db.crmCustomer.findFirst({ where: { AND: [{ id: customerId, spaceId }, customerViewWhere(session.user.workScope)] }, select: { name: true } }),
     getSpaceMembers(spaceId).then(withoutSystemUsers),
   ]);
   const members = toPeople(people);
@@ -430,7 +432,8 @@ export async function listQuickCreateCustomers(spaceId: string): Promise<QuickCr
   const id = await assertSpaceAccess(session, spaceId, "create");
   await assertCrmSpace(id);
   return db.crmCustomer.findMany({
-    where: { spaceId: id },
+    // OGS-174: chỉ khách người tạo mở được (Finance: mọi khách — việc FIN; Manager / Staff: khách team mình hoặc mình phụ trách).
+    where: { AND: [{ spaceId: id }, customerViewWhere(session.user.workScope)] },
     select: { id: true, name: true, code: true },
     orderBy: [{ name: "asc" }, { id: "asc" }],
     take: CUSTOMER_LIST_LIMIT,

@@ -13,6 +13,7 @@
 import { revalidatePath } from "next/cache";
 import { Prisma, type WorkItem } from "@prisma/client";
 import { z } from "zod";
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
@@ -109,7 +110,8 @@ export async function listTemplateCustomers(): Promise<TemplateCustomerOption[]>
   const session = await requireAuth();
   const readable = await listReadableSpaceIds(session);
   return db.crmCustomer.findMany({
-    where: { space: { type: "CRM", ...(readable === "ALL" ? {} : { id: { in: readable } }) } },
+    // OGS-174: chỉ khách người xem mở được hồ sơ.
+    where: { AND: [{ space: { type: "CRM", ...(readable === "ALL" ? {} : { id: { in: readable } }) } }, customerViewWhere(session.user.workScope)] },
     orderBy: [{ name: "asc" }, { id: "asc" }],
     take: PICK_LIMIT,
     select: { id: true, name: true, code: true, spaceId: true },
