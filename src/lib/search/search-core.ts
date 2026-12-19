@@ -42,10 +42,9 @@ import {
   type SearchGroupKey,
   type SearchHit,
 } from "@/lib/search/global-search-model";
-import { customerScopeWhere, searchGroupWhere, textMatchWhere, workPermissionWhere } from "@/lib/search/search-core-model";
+import { customerScopeWhere, exactCodeFilter, searchGroupWhere, textMatchWhere, workPermissionWhere } from "@/lib/search/search-core-model";
 
 const DEAL_TYPE = "Deal";
-const insensitive = "insensitive" as const;
 /** Trần số id khớp chữ lấy từ SQL mỗi nhóm (chặn danh sách id quá dài khi từ khoá quá chung). Số đếm tính trong các id này. */
 const MATCH_ID_CAP = 5000;
 
@@ -141,9 +140,10 @@ export async function searchCore(session: AuthSession, rawQuery: unknown, opts: 
   const limit = Math.max(1, Math.min(opts.limit, SEARCH_FETCH_LIMIT));
   const want = (k: SearchGroupKey) => wanted.includes(k);
 
-  const equals = { equals: q, mode: insensitive };
+  // Đúng mã: từ khoá có % _ \ thì so `=` (Prisma dịch insensitive thành ILIKE không escape — spec mục 9).
+  const equals = exactCodeFilter(q);
   const key = parseSearchTaskKey(q);
-  const keyMatch: Prisma.WorkItemWhereInput | null = key ? { space: { key: { equals: key.key, mode: insensitive } }, taskNumber: key.number } : null;
+  const keyMatch: Prisma.WorkItemWhereInput | null = key ? { space: { key: exactCodeFilter(key.key) }, taskNumber: key.number } : null;
 
   // Space người gọi xem được (thành viên; ADMIN: mọi space) → space CRM của khách / deal.
   const readable = await listReadableSpaceIds(session);

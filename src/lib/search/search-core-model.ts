@@ -33,6 +33,15 @@ export function parseSearchType(raw: string | null | undefined): { type: SearchA
 // Mỗi nhóm: dòng và số đếm dùng CÙNG 1 điều kiện = quyền xem (AND) khớp chữ. Khớp chữ = id lấy từ SQL bỏ dấu (search-core.ts) HOẶC
 // đúng mã (mã cũ KEY-n / TASK-#### / mã khách / DEAL / PRJ). Luôn bọc `{ AND: [...] }` để spread của người gọi không ghi đè.
 
+/**
+ * Điều kiện Prisma "đúng mã" (mã khách / DEAL / PRJ / khoá space). Prisma dịch `equals` + `mode: "insensitive"` thành ILIKE và KHÔNG
+ * escape % _ \ → từ khoá "%%" / "CUS00_" sẽ thành ký tự đại diện (spec mục 9). Từ khoá có % _ \ → so đúng từng ký tự (`=`, phân biệt
+ * hoa thường); còn lại → không phân biệt hoa thường như cũ.
+ */
+export function exactCodeFilter(value: string): { equals: string; mode?: "insensitive" } {
+  return /[\\%_]/.test(value) ? { equals: value } : { equals: value, mode: "insensitive" };
+}
+
 /** Khớp chữ: id từ SQL bỏ dấu, hoặc 1 trong các điều kiện đúng mã. */
 export function textMatchWhere<W extends object>(matchIds: readonly string[], codeMatches: readonly W[] = []): { OR: (W | { id: { in: string[] } })[] } {
   return { OR: [{ id: { in: [...matchIds] } }, ...codeMatches] };

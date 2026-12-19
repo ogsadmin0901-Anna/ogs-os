@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   customerScopeWhere,
+  exactCodeFilter,
   parseSearchType,
   searchGroupWhere,
   textMatchWhere,
@@ -148,6 +149,16 @@ test("textMatchWhere: khớp chữ HOẶC đúng mã; searchGroupWhere luôn AND
   assert.equal(matches({ id: "b", spaceId: "s1", taskCode: "TASK-0007" }, where), true);
   assert.equal(matches({ id: "b", spaceId: "s2", taskCode: "TASK-0007" }, where), false);
   assert.equal(matches({ id: "c", spaceId: "s1", taskCode: null }, where), false);
+});
+
+test("exactCodeFilter: từ khoá có % _ \\ so đúng từng ký tự (không ILIKE) — mục 9; còn lại không phân biệt hoa thường", () => {
+  assert.deepEqual(exactCodeFilter("CUS001"), { equals: "CUS001", mode: "insensitive" });
+  assert.deepEqual(exactCodeFilter("prj12"), { equals: "prj12", mode: "insensitive" });
+  for (const q of ["%%", "CUS00_", "cus%", "a\\b", "A_"]) {
+    const f = exactCodeFilter(q);
+    assert.deepEqual(f, { equals: q }, q);
+    assert.equal("mode" in f, false, `${q}: không được dùng mode insensitive (Prisma → ILIKE không escape)`);
+  }
 });
 
 // ---------- JSON API ----------
