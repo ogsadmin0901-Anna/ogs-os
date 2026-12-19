@@ -164,8 +164,12 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
   }, [t]);
 
   // Đọc lựa chọn đã lưu sau khi gắn vào trang (server không có localStorage → tránh lệch HTML lúc hydrate). Phạm vi đã lưu khác
-  // "Của tôi" (và còn được phép) → tải lại theo phạm vi đó.
+  // "Của tôi" (và còn được phép) → tải lại theo phạm vi đó. CHỈ 1 lần: đổi VI | EN (router.refresh) đổi `t` / `scopes` — chạy lại sẽ đè
+  // bộ lọc + thẻ đang chọn và tải lại cả danh sách (OGS-167).
+  const prefsLoadedRef = useRef(false);
   useEffect(() => {
+    if (prefsLoadedRef.current) return;
+    prefsLoadedRef.current = true;
     const prefs = readPrefs(scopes);
     setFilters(prefs.filters);
     if (prefs.scope !== initialData.scope) {

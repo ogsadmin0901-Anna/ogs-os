@@ -24,6 +24,15 @@ export const HR_FIN_WORK_TYPES: readonly { key: HrFinWorkTypeKey; name: string; 
   { key: "approval", name: "Hồ sơ/Phê duyệt", icon: "📝", color: "#f59e0b" },
 ];
 
+/**
+ * Khoá dịch (messages common.hrFinWorkType.<khoá>) của loại việc nạp sẵn theo TÊN đang lưu (OGS-167): tên loại việc là dữ liệu tiếng
+ * Việt nạp lúc tạo space — xem bằng EN vẫn hiện đúng chữ, kể cả space cũ. Tên quản trị space đã đổi / tự thêm → null (hiện đúng tên).
+ */
+export function hrFinWorkTypeLabelKey(name: string): HrFinWorkTypeKey | null {
+  const norm = name.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+  return HR_FIN_WORK_TYPES.find((w) => w.name.toLowerCase() === norm)?.key ?? null;
+}
+
 export const HR_FIN_GROUPS = ["HR", "FIN"] as const;
 export type HrFinGroupValue = (typeof HR_FIN_GROUPS)[number];
 export const HR_FIN_PERIOD_TYPES = ["MONTH", "QUARTER", "YEAR"] as const;

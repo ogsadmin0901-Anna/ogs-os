@@ -24,6 +24,9 @@ import { useWorkKind } from "@/components/work-kind/use-assignee-kind";
 import { countByWorkKind, splitByWorkKind, WORK_KIND_GROUPS, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
 import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
 import type { CompleteTaskChange } from "@/components/complete-task/use-complete-task";
+import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
+import { resolveListState } from "@/lib/screen-state-model";
+import { useSpaceCan } from "@/components/spaces/space-permissions-context";
 
 interface Story {
   id: string;
@@ -95,6 +98,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
   const colLabel = (status: string) => tlWorkStatus(status);
   const priorityLabel = (p: string) => (["CRITICAL", "HIGH", "MEDIUM", "LOW"].includes(p) ? tlPriority(p) : p);
   const router = useRouter();
+  const canCreate = useSpaceCan(spaceId)("issue.create");
   const [stories, setStories] = useState(initialStories);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<string | null>(null);
@@ -152,6 +156,12 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
     }
     return { filtered: list, byStatus: map, kindCounts: countByWorkKind(base, kindOf) };
   }, [stories, search, filterAssignee, filterPriority, spaceKey, assigneeKind, kindOf]);
+
+  // 5 trạng thái dùng chung (OGS-167): bảng chưa có việc nào → "Chưa có dữ liệu" (giữ các cột để tạo nhanh); bộ lọc ra rỗng → "Không có
+  // kết quả" + Xoá bộ lọc thay cho bảng. Bộ chuyển Người / Agent AI có câu rỗng riêng (WorkKindEmpty).
+  const filtering = search !== "" || filterAssignee !== "all" || filterPriority !== "all";
+  const listState = resolveListState(stories.length, kindCounts.all, filtering);
+  const clearFilters = () => { setSearch(""); setFilterAssignee("all"); setFilterPriority("all"); };
 
   // Drag logic (same rAF pattern)
   useEffect(() => {
@@ -317,8 +327,8 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
         <div className="w-full sm:w-[120px]">
           <CustomSelect value={filterPriority} onChange={setFilterPriority} options={[{ value: "all", label: tr("allPriorities") }, { value: "HIGH", label: tlPriority("HIGH") }, { value: "MEDIUM", label: tlPriority("MEDIUM") }, { value: "LOW", label: tlPriority("LOW") }]} />
         </div>
-        {(search || filterAssignee !== "all" || filterPriority !== "all") && (
-          <button onClick={() => { setSearch(""); setFilterAssignee("all"); setFilterPriority("all"); }} className="text-[11px] font-medium text-blue-600 hover:underline">{tr("clearFilters")}</button>
+        {filtering && (
+          <button onClick={clearFilters} className="text-[11px] font-medium text-blue-600 hover:underline">{tr("clearFilters")}</button>
         )}
         <button onClick={() => setSwimlane(swimlane === "none" ? "assignee" : "none")}
           className={`ml-auto flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${swimlane === "assignee" ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}>
@@ -334,9 +344,25 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
       {wk.enabled && assigneeKind !== "all" && filtered.length === 0 && kindCounts.all > 0 && (
         <WorkKindEmpty kind={assigneeKind} className="mb-3 rounded-lg border border-dashed border-slate-200 bg-white" />
       )}
+      {listState === "empty" && (
+        <ScreenEmpty
+          className="mb-3"
+          title={tr("chuaCoViecNao")}
+          hint={tr("goiYTaoViec")}
+          action={canCreate ? (
+            <button type="button" onClick={() => { setQuickCreateCol("TODO"); setQuickCreateTitle(""); }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-[13px] font-semibold text-white shadow-sm hover:bg-blue-700">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M8 3v10M3 8h10" /></svg>
+              {tr("taoViec")}
+            </button>
+          ) : undefined}
+        />
+      )}
 
       {/* Board */}
-      {swimlane === "assignee" ? (
+      {listState === "no-results" ? (
+        <ScreenNoResults hint={tr("khongCoViecKhop")} onClear={clearFilters} />
+      ) : swimlane === "assignee" ? (
         // Swimlane mode: group by assignee, each row = 1 person
         <div className="space-y-3" style={{ userSelect: draggingId ? "none" : undefined }}>
           {/* Column headers */}

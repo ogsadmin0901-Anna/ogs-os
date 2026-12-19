@@ -3062,6 +3062,45 @@
         "inProgress": "Đang làm",
         "done": "Xong",
         "cancelled": "Hủy"
+      },
+      "goalList": {
+        "tieuDe": "Mục tiêu",
+        "moTa": "Mục tiêu nhập tay — chấm điểm tiến độ như Jira, chia kết quả then chốt, gắn với các nhóm việc",
+        "taoGoal": "Tạo mục tiêu",
+        "timGoalHoacKr": "Tìm mục tiêu hoặc KR…",
+        "timGoalHoacKrNhan": "Tìm mục tiêu hoặc KR",
+        "phuTrach": "Phụ trách",
+        "tatCa": "Tất cả",
+        "cuaToi": "Của tôi (mục tiêu + KR)",
+        "goalChuaGan": "Mục tiêu chưa gán",
+        "trangThai": "Trạng thái",
+        "dangTheoDoi": "Đang theo dõi (chưa xong / huỷ)",
+        "sanPham": "Sản phẩm",
+        "khongGanSanPham": "Không gắn sản phẩm",
+        "ngayMucTieu": "Ngày mục tiêu",
+        "moiThoiDiem": "Mọi thời điểm",
+        "chuaDatNgay": "Chưa đặt ngày",
+        "xoaLoc": "Xoá lọc",
+        "demLoc": "{shown} / {total} mục tiêu",
+        "dem": "{total} mục tiêu",
+        "danhSachGoal": "Danh sách mục tiêu",
+        "cotGoal": "Mục tiêu",
+        "cotPic": "PIC",
+        "cotEpic": "Nhóm việc",
+        "cotCapNhat": "Cập nhật"
+      },
+      "goalListRows": {
+        "thuGon": "Thu gọn",
+        "moRong": "Mở rộng",
+        "themKeyResult": "Thêm kết quả then chốt",
+        "themGoalCon": "Thêm mục tiêu con",
+        "chuaDatNgayMucTieu": "Chưa đặt ngày mục tiêu",
+        "khongCo": "Không có",
+        "chuaCapNhat": "Chưa cập nhật",
+        "khongCoGoalKhop": "Không có mục tiêu nào khớp bộ lọc.",
+        "chuaCoGoalNao": "Chưa có mục tiêu nào",
+        "taoGoalDauTien": "Tạo mục tiêu đầu tiên, thêm kết quả then chốt rồi gắn các nhóm việc để theo dõi.",
+        "taoGoal": "Tạo mục tiêu"
       }
     },
     "hr": {
@@ -5964,7 +6003,7 @@
       }
     },
     "screenState": {
-      "xoaBoLoc": "Xóa bộ lọc",
+      "xoaBoLoc": "Xoá bộ lọc",
       "dangThuLai": "Đang thử lại…",
       "thuLai": "Thử lại",
       "dangLamMoi": "Đang làm mới…",
@@ -7578,7 +7617,13 @@
         "hienTruongNangCao": "Hiện trường nâng cao",
         "anTruongNangCao": "Ẩn trường nâng cao",
         "themTruong": "Thêm trường",
-        "anBotTruong": "Thu gọn trường"
+        "anBotTruong": "Thu gọn trường",
+        "chuaCoViecNao": "Chưa có việc nào",
+        "chuaCoDealNao": "Chưa có deal nào",
+        "goiYTaoViec": "Tạo việc đầu tiên ở mục Việc chưa xếp, rồi kéo vào sprint khi sẵn sàng làm.",
+        "goiYTaoDeal": "Tạo deal đầu tiên ở giai đoạn đầu của Pipeline, rồi kéo sang giai đoạn tiếp theo khi deal tiến triển.",
+        "taoViec": "Tạo việc",
+        "taoDeal": "Tạo deal"
       },
       "spaceBoard": {
         "movedTo": "Đã chuyển sang “{status}”",
@@ -7597,7 +7642,11 @@
         "moveToStatus": "Chuyển sang “{status}”",
         "noTasks": "Chưa có việc",
         "quickCreatePlaceholder": "Tên việc + Enter",
-        "create": "Tạo"
+        "create": "Tạo",
+        "chuaCoViecNao": "Chưa có việc nào",
+        "goiYTaoViec": "Tạo việc đầu tiên ở cột Cần làm, rồi kéo thẻ sang cột khác khi đổi trạng thái.",
+        "taoViec": "Tạo việc",
+        "khongCoViecKhop": "Không có việc khớp bộ lọc"
       },
       "spaceDaily": {
         "locBang": "Lọc bảng việc hằng ngày",
@@ -8841,7 +8890,9 @@
         "khongTinhViecXong": "Không tính việc đã Xong / đã Hủy — chọn ở ô Trạng thái nếu cần xem.",
         "freelancer": "Freelancer",
         "moiFreelancer": "Mọi freelancer",
-        "daAn": "đã ẩn"
+        "daAn": "đã ẩn",
+        "chuaCoViecDangMo": "Chưa có việc nào đang mở",
+        "goiYChuaCoViec": "Việc tạo ở các không gian, dự án hay khách hàng sẽ hiện ở đây."
       },
       "allWorkDetail": {
         "tatCaViec": "Tất cả việc",
@@ -8949,7 +9000,6 @@
         "khongCoKy": "Không có kỳ",
         "soViec": "{count} việc",
         "taoViec": "Tạo việc",
-        "chuaCoViec": "Chưa có việc nào — bấm “Tạo việc” để bắt đầu",
         "khongCoViecKhop": "Không có việc khớp bộ lọc",
         "ma": "Mã",
         "ten": "Tên",
@@ -8958,7 +9008,9 @@
         "han": "Hạn",
         "trangThai": "Trạng thái",
         "chuaGan": "Chưa gán",
-        "chuSpace": "Chủ không gian"
+        "chuSpace": "Chủ không gian",
+        "chuaCoViecNao": "Chưa có việc nào",
+        "goiYTaoViec": "Tạo việc Nhân sự / Tài chính đầu tiên, hoặc bật mẫu việc định kỳ ở Cài đặt để việc tự tạo theo kỳ."
       },
       "hrFinApprovalsView": {
         "pheDuyet": "Phê duyệt",
@@ -8976,6 +9028,7 @@
         "daDuyet": "Đã duyệt — việc chuyển sang Hoàn thành",
         "daTraLai": "Đã trả lại — việc về Đang làm",
         "khongLuuDuoc": "Không lưu được",
+        "goiYChoDuyet": "Việc chuyển sang Chờ duyệt sẽ hiện ở đây để người duyệt Duyệt hoặc Trả lại.",
         "ceo": "CEO"
       },
       "hrFinTemplatesManager": {
@@ -10334,6 +10387,12 @@
       "DONE": "Hoàn thành",
       "BLOCKED": "Tạm hoãn",
       "CANCELLED": "Hủy"
+    },
+    "hrFinWorkType": {
+      "hr": "Việc HR",
+      "fin": "Việc FIN",
+      "recurring": "Việc định kỳ",
+      "approval": "Hồ sơ/Phê duyệt"
     },
     "v63Nav": {
       "label": {

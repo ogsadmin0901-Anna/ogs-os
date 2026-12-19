@@ -65,7 +65,7 @@ export const I18N_DEFERRED: readonly string[] = [
   "src/components/export-pdf-button.tsx",
   "src/components/quality",
   "src/components/test-cases",
-  // Đợt 3 — Goals (Mục tiêu) — màn quản trị
+  // Đợt 3 — Goals (Mục tiêu) — màn quản trị. OGS-167: danh sách /goals (goal-list, goal-list-rows) đã dịch.
   "src/app/(dashboard)/goals",
   "src/components/goals/action-items.tsx",
   "src/components/goals/goal-attachments.tsx",
@@ -75,8 +75,6 @@ export const I18N_DEFERRED: readonly string[] = [
   "src/components/goals/goal-detail-sidebar.tsx",
   "src/components/goals/goal-detail-view.tsx",
   "src/components/goals/goal-epics-tab.tsx",
-  "src/components/goals/goal-list-rows.tsx",
-  "src/components/goals/goal-list.tsx",
   "src/components/goals/goal-update-composer.tsx",
   "src/components/goals/goal-update-counter.tsx",
   "src/components/goals/goal-update-current-field.tsx",

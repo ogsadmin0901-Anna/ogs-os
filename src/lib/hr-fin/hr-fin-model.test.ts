@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  hrFinWorkTypeLabelKey,
   dueDateOf,
   HR_FIN_DEFAULT_TEMPLATES,
   HR_FIN_MSG,
@@ -178,4 +179,13 @@ test("kỳ hiển thị + lựa chọn kỳ", () => {
   assert.equal(q.length, 12);
   assert.equal(q[0], "2025-Q1");
   assert.equal(q[11], "2027-Q4");
+});
+
+test("loại việc nạp sẵn hiện theo ngôn ngữ; tên đã đổi / tự thêm giữ nguyên (OGS-167)", () => {
+  assert.equal(hrFinWorkTypeLabelKey("Việc HR"), "hr");
+  assert.equal(hrFinWorkTypeLabelKey("  việc   fin "), "fin");
+  assert.equal(hrFinWorkTypeLabelKey("Việc định kỳ"), "recurring");
+  assert.equal(hrFinWorkTypeLabelKey("Hồ sơ/Phê duyệt"), "approval");
+  assert.equal(hrFinWorkTypeLabelKey("Việc HR riêng"), null);
+  assert.equal(hrFinWorkTypeLabelKey("Task"), null);
 });

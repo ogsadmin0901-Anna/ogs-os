@@ -8,7 +8,10 @@ import { Button } from "@/components/ui/button";
 import { CustomSelect } from "@/components/custom-select";
 import { SpaceBoard } from "@/components/spaces/space-board";
 import { HrFinCreateDialog } from "@/components/hr-fin/hr-fin-create-dialog";
-import { comparePeriodKeys, formatPeriodKey } from "@/lib/hr-fin/hr-fin-model";
+import { comparePeriodKeys, formatPeriodKey, hrFinWorkTypeLabelKey } from "@/lib/hr-fin/hr-fin-model";
+import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
+import { resolveListState } from "@/lib/screen-state-model";
+import { useSpaceCan } from "@/components/spaces/space-permissions-context";
 import { statusBadge } from "@/lib/work-item-status";
 
 type Person = { id: string; name: string; avatarUrl?: string | null };
@@ -55,6 +58,8 @@ export function HrFinWorkView({ items, members, spaceId, spaceKey, workTypes }: 
 }) {
   const t = useTranslations("components.hrFin.hrFinWorkView");
   const tStatus = useTranslations("common.workStatusHrFin");
+  const tType = useTranslations("common.hrFinWorkType");
+  const canCreate = useSpaceCan(spaceId)("issue.create");
   const [view, setView] = useState<"list" | "board">("list");
   const [group, setGroup] = useState("all");
   const [period, setPeriod] = useState("all");
@@ -70,6 +75,15 @@ export function HrFinWorkView({ items, members, spaceId, spaceKey, workTypes }: 
       && (period === "all" || (period === "none" ? !i.periodKey : i.periodKey === period))),
     [items, group, period],
   );
+  // 5 trạng thái dùng chung (OGS-167) cho cả Danh sách lẫn Bảng: chưa có việc → "Chưa có dữ liệu" (+ Tạo việc khi có quyền); lọc Nhóm / Kỳ
+  // ra rỗng → "Không có kết quả" + Xoá bộ lọc.
+  const listState = resolveListState(items.length, filtered.length, group !== "all" || period !== "all");
+  const clearFilters = () => { setGroup("all"); setPeriod("all"); };
+  // Loại việc nạp sẵn (tên chưa đổi) hiện theo ngôn ngữ; tên quản trị space tự đặt / đã đổi giữ nguyên.
+  const typeLabel = (name: string) => {
+    const key = hrFinWorkTypeLabelKey(name);
+    return key ? tType(key) : name;
+  };
   const nameOf = useMemo(() => new Map(members.map((m) => [m.id, m.name])), [members]);
   const humans = useMemo(() => members.filter((m) => !m.isAgent).map((m) => ({ id: m.id, name: m.name })), [members]);
   const boardMembers = useMemo(() => members.map(({ id, name, role, avatarUrl }) => ({ id, name, role, avatarUrl })), [members]);
@@ -107,49 +121,59 @@ export function HrFinWorkView({ items, members, spaceId, spaceKey, workTypes }: 
         </div>
       </div>
 
-      {view === "board" ? (
+      {listState !== "ready" ? (
+        <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
+          {listState === "empty" ? (
+            <ScreenEmpty
+              title={t("chuaCoViecNao")}
+              hint={t("goiYTaoViec")}
+              action={canCreate ? (
+                <Button size="sm" onClick={() => setCreating(true)}><Plus className="mr-1 h-3.5 w-3.5" />{t("taoViec")}</Button>
+              ) : undefined}
+            />
+          ) : (
+            <ScreenNoResults hint={t("khongCoViecKhop")} onClear={clearFilters} />
+          )}
+        </div>
+      ) : view === "board" ? (
         <div className="min-h-0 flex-1">
           <SpaceBoard workItems={filtered} members={boardMembers} spaceId={spaceId} spaceKey={spaceKey} workKind={null} statusNamespace="common.workStatusHrFin" />
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
-          {filtered.length === 0 ? (
-            <p className="py-12 text-center text-[13px] text-slate-500">{items.length === 0 ? t("chuaCoViec") : t("khongCoViecKhop")}</p>
-          ) : (
-            <table className="w-full text-[13px]">
-              <thead>
-                <tr className="border-b border-slate-200 text-left text-[11px] uppercase tracking-wide text-slate-500">
-                  <th className="py-2 pr-3 font-medium">{t("ma")}</th>
-                  <th className="py-2 pr-3 font-medium">{t("ten")}</th>
-                  <th className="py-2 pr-3 font-medium">{t("nhom")}</th>
-                  <th className="py-2 pr-3 font-medium">{t("ky")}</th>
-                  <th className="py-2 pr-3 font-medium">{t("nguoiLam")}</th>
-                  <th className="py-2 pr-3 font-medium">{t("nguoiDuyet")}</th>
-                  <th className="py-2 pr-3 font-medium">{t("han")}</th>
-                  <th className="py-2 font-medium">{t("trangThai")}</th>
+          <table className="w-full text-[13px]">
+            <thead>
+              <tr className="border-b border-slate-200 text-left text-[11px] uppercase tracking-wide text-slate-500">
+                <th className="py-2 pr-3 font-medium">{t("ma")}</th>
+                <th className="py-2 pr-3 font-medium">{t("ten")}</th>
+                <th className="py-2 pr-3 font-medium">{t("nhom")}</th>
+                <th className="py-2 pr-3 font-medium">{t("ky")}</th>
+                <th className="py-2 pr-3 font-medium">{t("nguoiLam")}</th>
+                <th className="py-2 pr-3 font-medium">{t("nguoiDuyet")}</th>
+                <th className="py-2 pr-3 font-medium">{t("han")}</th>
+                <th className="py-2 font-medium">{t("trangThai")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((i) => (
+                <tr key={i.id} className="border-b border-slate-100 hover:bg-slate-50">
+                  <td className="whitespace-nowrap py-2 pr-3 font-mono text-[12px] text-slate-500">{i.taskCode ?? (i.taskNumber ? `${spaceKey}-${i.taskNumber}` : "")}</td>
+                  <td className="py-2 pr-3">
+                    <Link href={`/spaces/${spaceId}/work-items/${i.id}`} className="font-medium text-slate-900 hover:text-blue-600 hover:underline">{i.title}</Link>
+                    {i.workItemType && <span className="ml-2 text-[11px] text-slate-400">{typeLabel(i.workItemType.name)}</span>}
+                  </td>
+                  <td className="py-2 pr-3 text-slate-600">{i.opsGroup === "HR" ? t("nhomHr") : i.opsGroup === "FIN" ? t("nhomFin") : "—"}</td>
+                  <td className="whitespace-nowrap py-2 pr-3 text-slate-600">{formatPeriodKey(i.periodKey) || "—"}</td>
+                  <td className="py-2 pr-3 text-slate-600">{i.assignee?.name ?? t("chuaGan")}</td>
+                  <td className="py-2 pr-3 text-slate-600">{i.reviewerId ? (nameOf.get(i.reviewerId) ?? "—") : t("chuSpace")}</td>
+                  <td className="whitespace-nowrap py-2 pr-3 text-slate-600">{dmy(i.deadline) || "—"}</td>
+                  <td className="py-2">
+                    <span className={`inline-flex rounded border px-1.5 py-0.5 text-[11px] font-medium ${statusBadge(i.status)}`}>{tStatus(i.status)}</span>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {filtered.map((i) => (
-                  <tr key={i.id} className="border-b border-slate-100 hover:bg-slate-50">
-                    <td className="whitespace-nowrap py-2 pr-3 font-mono text-[12px] text-slate-500">{i.taskCode ?? (i.taskNumber ? `${spaceKey}-${i.taskNumber}` : "")}</td>
-                    <td className="py-2 pr-3">
-                      <Link href={`/spaces/${spaceId}/work-items/${i.id}`} className="font-medium text-slate-900 hover:text-blue-600 hover:underline">{i.title}</Link>
-                      {i.workItemType && <span className="ml-2 text-[11px] text-slate-400">{i.workItemType.name}</span>}
-                    </td>
-                    <td className="py-2 pr-3 text-slate-600">{i.opsGroup === "HR" ? t("nhomHr") : i.opsGroup === "FIN" ? t("nhomFin") : "—"}</td>
-                    <td className="whitespace-nowrap py-2 pr-3 text-slate-600">{formatPeriodKey(i.periodKey) || "—"}</td>
-                    <td className="py-2 pr-3 text-slate-600">{i.assignee?.name ?? t("chuaGan")}</td>
-                    <td className="py-2 pr-3 text-slate-600">{i.reviewerId ? (nameOf.get(i.reviewerId) ?? "—") : t("chuSpace")}</td>
-                    <td className="whitespace-nowrap py-2 pr-3 text-slate-600">{dmy(i.deadline) || "—"}</td>
-                    <td className="py-2">
-                      <span className={`inline-flex rounded border px-1.5 py-0.5 text-[11px] font-medium ${statusBadge(i.status)}`}>{tStatus(i.status)}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
 

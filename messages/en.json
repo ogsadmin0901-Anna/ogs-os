@@ -3062,6 +3062,45 @@
         "inProgress": "In progress",
         "done": "Done",
         "cancelled": "Cancelled"
+      },
+      "goalList": {
+        "tieuDe": "Goals",
+        "moTa": "Manually entered goals — score progress like Jira, split into Key Results, link to epics",
+        "taoGoal": "Create goal",
+        "timGoalHoacKr": "Search goals or KRs…",
+        "timGoalHoacKrNhan": "Search goals or KRs",
+        "phuTrach": "Owner",
+        "tatCa": "All",
+        "cuaToi": "Mine (goals + KRs)",
+        "goalChuaGan": "Unassigned goals",
+        "trangThai": "Status",
+        "dangTheoDoi": "Tracking (not done / cancelled)",
+        "sanPham": "Product",
+        "khongGanSanPham": "No product",
+        "ngayMucTieu": "Target date",
+        "moiThoiDiem": "Any time",
+        "chuaDatNgay": "No date set",
+        "xoaLoc": "Clear filters",
+        "demLoc": "{shown} / {total} goals",
+        "dem": "{total} goals",
+        "danhSachGoal": "Goal list",
+        "cotGoal": "Goal",
+        "cotPic": "PIC",
+        "cotEpic": "Epics",
+        "cotCapNhat": "Updated"
+      },
+      "goalListRows": {
+        "thuGon": "Collapse",
+        "moRong": "Expand",
+        "themKeyResult": "Add Key Result",
+        "themGoalCon": "Add sub-goal",
+        "chuaDatNgayMucTieu": "No target date",
+        "khongCo": "None",
+        "chuaCapNhat": "Not updated yet",
+        "khongCoGoalKhop": "No goals match the filters.",
+        "chuaCoGoalNao": "No goals yet",
+        "taoGoalDauTien": "Create your first goal, add Key Results, then link epics to track progress.",
+        "taoGoal": "Create goal"
       }
     },
     "hr": {
@@ -7578,7 +7617,13 @@
         "hienTruongNangCao": "Show advanced fields",
         "anTruongNangCao": "Hide advanced fields",
         "themTruong": "Add fields",
-        "anBotTruong": "Show fewer fields"
+        "anBotTruong": "Show fewer fields",
+        "chuaCoViecNao": "No work items yet",
+        "chuaCoDealNao": "No deals yet",
+        "goiYTaoViec": "Create your first work item in the Backlog, then drag it into a sprint when you're ready to work on it.",
+        "goiYTaoDeal": "Create your first deal in the first Pipeline stage, then drag it to the next stage as it progresses.",
+        "taoViec": "Create work item",
+        "taoDeal": "Create deal"
       },
       "spaceBoard": {
         "movedTo": "Moved to “{status}”",
@@ -7597,7 +7642,11 @@
         "moveToStatus": "Move to “{status}”",
         "noTasks": "No tasks",
         "quickCreatePlaceholder": "Task title + Enter",
-        "create": "Create"
+        "create": "Create",
+        "chuaCoViecNao": "No work items yet",
+        "goiYTaoViec": "Create your first work item in the To do column, then drag the card to another column when its status changes.",
+        "taoViec": "Create work item",
+        "khongCoViecKhop": "No work items match the filters"
       },
       "spaceDaily": {
         "locBang": "Filter daily work",
@@ -8841,7 +8890,9 @@
         "khongTinhViecXong": "Done / Cancelled work is hidden — pick them in Status to see them.",
         "freelancer": "Freelancer",
         "moiFreelancer": "All freelancers",
-        "daAn": "hidden"
+        "daAn": "hidden",
+        "chuaCoViecDangMo": "No open work items yet",
+        "goiYChuaCoViec": "Work items created in spaces, projects or customers will show up here."
       },
       "allWorkDetail": {
         "tatCaViec": "All work",
@@ -8949,7 +9000,6 @@
         "khongCoKy": "No period",
         "soViec": "{count, plural, one {# item} other {# items}}",
         "taoViec": "New work item",
-        "chuaCoViec": "No work items yet — click “New work item” to start",
         "khongCoViecKhop": "No work items match the filters",
         "ma": "Key",
         "ten": "Title",
@@ -8958,7 +9008,9 @@
         "han": "Due",
         "trangThai": "Status",
         "chuaGan": "Unassigned",
-        "chuSpace": "Space owner"
+        "chuSpace": "Space owner",
+        "chuaCoViecNao": "No work items yet",
+        "goiYTaoViec": "Create your first HR / Finance work item, or turn on recurring templates in Settings so items are created each period."
       },
       "hrFinApprovalsView": {
         "pheDuyet": "Approvals",
@@ -8976,6 +9028,7 @@
         "daDuyet": "Approved — the item is now Completed",
         "daTraLai": "Sent back — the item is In progress again",
         "khongLuuDuoc": "Couldn't save",
+        "goiYChoDuyet": "Items moved to Awaiting approval show up here so the approver can Approve or Return them.",
         "ceo": "CEO"
       },
       "hrFinTemplatesManager": {
@@ -10334,6 +10387,12 @@
       "DONE": "Completed",
       "BLOCKED": "On hold",
       "CANCELLED": "Cancelled"
+    },
+    "hrFinWorkType": {
+      "hr": "HR task",
+      "fin": "Finance task",
+      "recurring": "Recurring task",
+      "approval": "Records / Approval"
     },
     "v63Nav": {
       "label": {

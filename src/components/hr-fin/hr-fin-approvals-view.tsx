@@ -11,6 +11,7 @@ import { decideHrFinApproval } from "@/actions/work-items";
 import { ChangeRequestDialog } from "@/components/task-review/change-request-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
 import type { HrFinApprovalRow } from "@/lib/hr-fin/hr-fin-approvals";
+import { ScreenEmpty } from "@/components/screen-state";
 
 function dmy(ymd: string | null): string {
   if (!ymd) return "—";
@@ -55,7 +56,8 @@ export function HrFinApprovalsView({ rows, spaceId, spaceKey }: { rows: HrFinApp
         <p className="text-[12px] text-slate-500">{t("moTa")}</p>
       </div>
       {rows.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-200 py-12 text-center text-[13px] text-slate-500">{t("khongCoViecChoDuyet")}</div>
+        // Chưa có việc chờ duyệt (danh sách không có bộ lọc) — trạng thái "Chưa có dữ liệu" dùng chung (OGS-167).
+        <ScreenEmpty icon={<CheckCircle2 size={22} />} title={t("khongCoViecChoDuyet")} hint={t("goiYChoDuyet")} />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-[13px]">
