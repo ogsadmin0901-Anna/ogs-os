@@ -192,6 +192,11 @@ const DETAIL_SELECT = {
   space: { select: { id: true, name: true, key: true } },
   sprint: { select: { name: true } },
   customer: NAMED,
+  // OGS-171: Không gian + đích (khách của việc Clients nằm ở bảng nối khách ↔ việc).
+  area: true,
+  brand: { select: { name: true } },
+  service: { select: { name: true } },
+  crmCustomerLinks: { select: { customer: NAMED }, orderBy: { createdAt: "asc" }, take: 1 },
   assignee: PERSON,
   reporter: PERSON,
   manager: PERSON,

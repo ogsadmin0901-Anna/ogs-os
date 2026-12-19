@@ -4941,7 +4941,13 @@
         "hienTruongNangCao": "Hiện trường nâng cao",
         "anTruongNangCao": "Ẩn trường nâng cao",
         "themTruong": "Thêm trường",
-        "anBotTruong": "Thu gọn trường"
+        "anBotTruong": "Thu gọn trường",
+        "khongGian": "Không gian",
+        "noiLuu": "Nơi lưu",
+        "chonNoiLuu": "Chọn nơi lưu",
+        "chonKhongGian": "Chọn Không gian cho việc",
+        "khongCoNoiLuu": "Chưa có nơi lưu nào bạn tạo được việc ở Không gian này — nhờ Quản trị cấp quyền",
+        "chonNhan": "Chọn nhãn của khách"
       },
       "quickCreateExtraFields": {
         "khanCap": "Khẩn cấp",
@@ -5000,7 +5006,17 @@
         "chonKhachTruoc": "Chọn khách trước",
         "khachChuaCoDuAn": "Khách chưa có dự án ở không gian này — vẫn tạo được việc.",
         "khongTaiDuocDuAn": "Không tải được dự án / deal của khách",
-        "khongCoMucNaoKhop": "Không có mục nào khớp"
+        "khongCoMucNaoKhop": "Không có mục nào khớp",
+        "nhan": "Nhãn",
+        "themNhan": "Thêm nhãn",
+        "tenNhanMoi": "Tên nhãn mới",
+        "luuNhan": "Lưu",
+        "huy": "Huỷ",
+        "chonNhan": "Chọn nhãn",
+        "khachChuaCoNhan": "Khách chưa có nhãn — bấm Thêm nhãn",
+        "chuaThemDuocNhan": "Chưa thêm được nhãn — thử lại",
+        "dichVu": "Dịch vụ",
+        "khongChonDichVu": "Không chọn dịch vụ"
       }
     },
     "richTextEditor": {
@@ -5640,7 +5656,11 @@
           "dangXacDinhNoiLuu": "Đang xác định nơi lưu việc…",
           "khongXacDinhDuocNoiLuu": "Không xác định được nơi lưu việc của khách — đóng hộp và thử lại",
           "chuaTaoDuocViecChoKhach": "Chưa tạo được việc cho khách này",
-          "noiDung": "Nội dung"
+          "noiDung": "Nội dung",
+          "chonNhan": "Chọn nhãn của khách",
+          "khongGian": "Không gian",
+          "dichVu": "Dịch vụ",
+          "khongChonDichVu": "Không chọn dịch vụ"
         },
         "customerTimelinePanel": {
           "chuaCoTuongTacNao": "Chưa có tương tác nào với khách này.",
@@ -5842,6 +5862,22 @@
           "ngayBatDau": "Ngày bắt đầu",
           "daTaoDuAn": "Đã tạo dự án {code}",
           "khongTaoDuocDuAn": "Không tạo được dự án"
+        },
+        "customerBrandsBlock": {
+          "nhan": "Nhãn",
+          "dangTai": "Đang tải…",
+          "khongTaiDuoc": "Không tải được danh sách nhãn",
+          "chuaLuuDuoc": "Chưa lưu được — thử lại",
+          "chuaCoNhan": "Khách chưa có nhãn nào.",
+          "tenNhan": "Tên nhãn",
+          "luu": "Lưu",
+          "huy": "Huỷ",
+          "daAn": "Đã ẩn",
+          "doiTen": "Đổi tên",
+          "hienLai": "Hiện lại",
+          "an": "Ẩn",
+          "tenNhanMoi": "Tên nhãn mới",
+          "themNhan": "Thêm nhãn"
         }
       },
       "reports": {
@@ -8229,6 +8265,14 @@
       "spaceUnavailable": {
         "tieuDe": "Bạn không có quyền xem hoặc trang không còn tồn tại",
         "lienHeQuanTri": "Liên hệ quản trị nếu cần."
+      },
+      "taskTargetLine": {
+        "khongGian": "Không gian",
+        "khach": "Khách",
+        "nhan": "Nhãn",
+        "duAn": "Dự án",
+        "dichVu": "Dịch vụ",
+        "theoViecCha": "Theo việc cha"
       }
     },
     "ui": {
@@ -8760,7 +8804,7 @@
         "uuTien": "Ưu tiên",
         "mucBaoMat": "Mức bảo mật: {name}",
         "thongTin": "Thông tin",
-        "khongGian": "Không gian",
+        "khongGian": "Nơi lưu",
         "duAn": "Dự án",
         "khachHang": "Khách hàng",
         "nguoiLam": "Người làm",
@@ -8778,7 +8822,10 @@
         "viecCon": "Việc con",
         "khongCoViecCon": "Không có việc con.",
         "binhLuanGanDay": "Bình luận gần đây",
-        "chuaCoBinhLuan": "Chưa có bình luận."
+        "chuaCoBinhLuan": "Chưa có bình luận.",
+        "khongGianViec": "Không gian",
+        "nhan": "Nhãn",
+        "dichVu": "Dịch vụ"
       }
     },
     "hrFin": {
@@ -10132,6 +10179,12 @@
       "DONE": "Hoàn thành",
       "BLOCKED": "Tạm hoãn",
       "CANCELLED": "Hủy"
+    },
+    "workArea": {
+      "CLIENTS": "Clients",
+      "FINANCE": "Finance",
+      "PEOPLE": "People",
+      "INTERNAL": "Nội bộ"
     }
   },
   "serverErrors": {
@@ -11251,6 +11304,29 @@
     "banChuaCoQuyenTaoViecClients": "Bạn chưa có quyền tạo việc ở không gian Khách hàng (CRM) — nhờ chủ không gian cấp quyền",
     "taskCuaKhachChiLuuVaoClients": "Việc của khách chỉ lưu vào không gian Khách hàng (CRM) — không lưu sang không gian khác",
     "duAnKhongNamTrongClients": "Dự án không nằm trong không gian Khách hàng (CRM) — chọn dự án khác hoặc để trống",
-    "taskCuaKhachChiLoaiTask": "Việc của khách chỉ tạo được loại Việc"
+    "taskCuaKhachChiLoaiTask": "Việc của khách chỉ tạo được loại Việc",
+    "chonKhongGianChoViec": "Chọn Không gian cho việc",
+    "vaiTroCuaBanKhongDuocTao": "Vai trò của bạn không được tạo việc ở Không gian này",
+    "chonNhanCuaKhach": "Chọn nhãn của khách",
+    "nhanKhongThuocKhach": "Nhãn không thuộc khách đã chọn",
+    "nhanNayDaAn": "Nhãn này đã ẩn — chọn nhãn khác",
+    "chiGanKhachNhanCho": "Chỉ gắn khách, nhãn cho việc ở Không gian Clients",
+    "chonSpaceChoViec": "Chọn nơi lưu cho việc",
+    "spaceDaChonKhongThuoc": "Nơi lưu đã chọn không thuộc Không gian này hoặc bạn không tạo được việc ở đó",
+    "chuaCoSpaceClients": "Chưa có nơi lưu Clients nào bạn tạo được việc — nhờ Quản trị thêm bạn vào",
+    "chuaCoSpaceHrFin": "Chưa có nơi lưu HR & FIN nào bạn tạo được việc — nhờ Quản trị thêm bạn vào",
+    "banChuaLaThanhVienSpace": "Bạn chưa là thành viên nơi lưu dự án nào tạo được việc — nhờ Quản trị thêm bạn vào",
+    "dichVuKhongTonTaiHoacNgung": "Dịch vụ không tồn tại hoặc đã ngừng dùng",
+    "teamKhongTonTaiHoacNgung": "Nhóm không tồn tại hoặc đã ngừng dùng",
+    "khongDoiDuocKhongGian": "Không đổi được Không gian của việc đã tạo",
+    "spaceChuaCoMucBaoMat": "Nơi lưu chưa có Mức bảo mật nào bạn thuộc — chưa đặt riêng tư được",
+    "khoaChongTrungKhongHop": "Khoá chống trùng không hợp lệ (1–100 ký tự chữ, số, dấu - _ : .)",
+    "nhapTenNhan": "Nhập tên nhãn",
+    "tenNhanToiDa": "Tên nhãn tối đa 120 ký tự",
+    "khachDaCoNhanTen": "Khách đã có nhãn tên này",
+    "nhanKhongTonTai": "Nhãn không tồn tại hoặc đã bị xoá",
+    "viecConLayKhongGian": "Việc con lấy Không gian, khách, nhãn, dự án, dịch vụ của việc cha — sửa ở việc cha",
+    "dealKhongThuocKhachDaChon": "Deal không thuộc khách đã chọn",
+    "thoiDiemKhongHopLe": "Thời điểm không hợp lệ"
   }
 }

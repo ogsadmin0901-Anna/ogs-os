@@ -1,5 +1,6 @@
 "use client";
 
+import { TaskTargetLine } from "@/components/spaces/task-target-line";
 import React, { useState, useEffect, useMemo } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -512,6 +513,8 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
             onIntakeChanged={(next) => { intakeCtl.applyExternal(next); router.refresh(); }} />
         </div>
         <InlineTitle title={item.title} onSave={saveTitle} readOnly={!canEditItem} textClassName="text-[20px] font-bold leading-tight tracking-[-0.01em] text-slate-900" />
+        {/* OGS-171: Không gian · Khách · Nhãn · Dự án · Dịch vụ (cùng bản ghi với mọi danh sách). */}
+        <TaskTargetLine workItemId={item.id} />
         {/* OGS-152: Task — ngay dưới tên việc: Người làm · Hạn (ngày + giờ) · Việc cần làm (Mô tả) · Kết quả. */}
         {isTaskItem && (
           <fieldset disabled={!canEditItem} className="min-w-0 space-y-1" data-task-head>
