@@ -7,6 +7,7 @@ import { decideOwnedAccess, isOwnedBy } from "@/lib/space-decision";
 import { myProjectItemIds } from "@/lib/projects/project-item-access";
 import { hrFinHiddenWhere, isAiCaller } from "@/lib/hr-fin/hr-fin-access";
 import { allowedSpaceTypeWhere, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
+import { workViewWhere } from "@/lib/tasks/work-view-model";
 import {
   getSpaceMemberRole,
   getSpaceMembership,
@@ -49,7 +50,7 @@ export type AccessibleWorkItem = Prisma.WorkItemGetPayload<{ select: typeof WORK
 /**
  * Điều kiện Prisma "người gọi xem được work item": security level (không bypass ADMIN) VÀ
  * (ADMIN: mọi item, kể cả item không thuộc space; người khác: item thuộc space mình là thành viên, trừ space loại Dự án khi thiếu
- * quyền "Xem Dự án & Công việc" — OGS-146).
+ * quyền "Xem Dự án & Công việc" — OGS-146) VÀ bảng quyền V6.3 theo vai trò × Không gian (OGS-174, work-view-model.ts).
  * Luôn có dạng `{ AND: [...] }` (spread cạnh `OR` / `space` của người gọi không ghi đè được), nhưng hãy gộp bằng
  * `{ AND: [readableWorkItemWhere(session), filterCuaBan] }`. Subtask: `{ workItem: readableWorkItemWhere(session) }`.
  */
@@ -59,7 +60,9 @@ export function readableWorkItemWhere(session: AuthzSession): Prisma.WorkItemWhe
   const hrFin = isAiCaller() ? [hrFinHiddenWhere(session)] : [];
   if (isSystemAdmin(session)) return { AND: [security, ...hrFin] };
   const allowed = allowedSpaceTypeWhere(session.user.blockedSpaceTypes);
-  return { AND: [security, { space: { members: { some: { userId: session.user.id } }, ...allowed } }, ...hrFin] };
+  // OGS-174: bảng quyền V6.3 (vai trò × Không gian) chồng lên thành viên space + Mức bảo mật. CEO / Admin / bot: {} (không giới hạn thêm).
+  const byRole = workViewWhere(session.user.workScope);
+  return { AND: [security, { space: { members: { some: { userId: session.user.id } }, ...allowed } }, byRole, ...hrFin] };
 }
 
 /**

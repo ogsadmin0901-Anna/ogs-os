@@ -5,6 +5,7 @@ import { WORK_ITEM_STATUS_BADGE } from "@/lib/constants";
 import type { Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import { CalendarItemIcon } from "@/components/spaces/calendar/calendar-type-icon";
+import { PrivateWorkBadge } from "@/components/spaces/private-work-toggle";
 import { PriorityGlyph } from "@/components/spaces/intake/work-item-intake-row-parts";
 import { WorkStageChip } from "@/components/spaces/work-stage-chip";
 import { deadlineBucket } from "./my-work-groups";
@@ -72,6 +73,7 @@ function NameCell({ entry, showAssignee, onOpen }: { entry: MyWorkEntry; showAss
           className={`max-w-full rounded text-left ${FOCUS_RING}`}
         >
           <span className="line-clamp-2 break-words text-[13px] font-medium leading-snug text-slate-800 group-hover:text-blue-700">
+            {entry.kind === "item" && entry.isPrivate && <PrivateWorkBadge className="mr-1 align-[-1px]" />}
             {entry.title}
           </span>
         </button>

@@ -4941,7 +4941,13 @@
         "hienTruongNangCao": "Show advanced fields",
         "anTruongNangCao": "Hide advanced fields",
         "themTruong": "Add fields",
-        "anBotTruong": "Show fewer fields"
+        "anBotTruong": "Show fewer fields",
+        "khongGian": "Area",
+        "noiLuu": "Space",
+        "chonNoiLuu": "Choose a space",
+        "chonKhongGian": "Choose an area for the task",
+        "khongCoNoiLuu": "No space in this area where you can create tasks — ask an administrator for access",
+        "chonNhan": "Choose the client's brand"
       },
       "quickCreateExtraFields": {
         "khanCap": "Urgent",
@@ -5000,7 +5006,17 @@
         "chonKhachTruoc": "Choose a customer first",
         "khachChuaCoDuAn": "This customer has no project in this space yet — you can still create the task.",
         "khongTaiDuocDuAn": "Couldn't load the customer's projects / deals",
-        "khongCoMucNaoKhop": "No matching items"
+        "khongCoMucNaoKhop": "No matching items",
+        "nhan": "Brand",
+        "themNhan": "Add brand",
+        "tenNhanMoi": "New brand name",
+        "luuNhan": "Save",
+        "huy": "Cancel",
+        "chonNhan": "Choose a brand",
+        "khachChuaCoNhan": "No brands yet — click Add brand",
+        "chuaThemDuocNhan": "Couldn't add the brand — try again",
+        "dichVu": "Service",
+        "khongChonDichVu": "No service"
       }
     },
     "richTextEditor": {
@@ -5264,7 +5280,8 @@
           "nhan": "Tags",
           "website": "Website",
           "thaoTacQuaClaudeMcp": "Action via Claude/MCP",
-          "maKH": "Customer code"
+          "maKH": "Customer code",
+          "nhomPhuTrach": "Team"
         },
         "customerChangeLog": {
           "khongTaiThemDuoc": "Couldn't load more",
@@ -5591,7 +5608,12 @@
           "xemTatCaThayDoi": "View all {changes} changes",
           "taoKhachHang": "Customer created",
           "trong2": "empty",
-          "doiThanh": "changed to"
+          "doiThanh": "changed to",
+          "nhomPhuTrach": "Team",
+          "chuaGanNhom": "No team",
+          "daGanNhom": "Team updated",
+          "khongDoiDuocNhom": "Couldn't update the team",
+          "goiYNhom": "Customers without a team are visible only to the CEO, Finance and the customer's owner."
         },
         "customerSkeletons": {
           "dangTai": "Loading",
@@ -5640,7 +5662,11 @@
           "dangXacDinhNoiLuu": "Working out where to save the task…",
           "khongXacDinhDuocNoiLuu": "Couldn't work out where to save this customer's task — close the dialog and try again",
           "chuaTaoDuocViecChoKhach": "Can't create a task for this customer yet",
-          "noiDung": "Content"
+          "noiDung": "Content",
+          "chonNhan": "Choose the client's brand",
+          "khongGian": "Area",
+          "dichVu": "Service",
+          "khongChonDichVu": "No service"
         },
         "customerTimelinePanel": {
           "chuaCoTuongTacNao": "No interactions with this customer yet.",
@@ -5842,6 +5868,22 @@
           "ngayBatDau": "Start date",
           "daTaoDuAn": "Project {code} created",
           "khongTaoDuocDuAn": "Couldn't create the project"
+        },
+        "customerBrandsBlock": {
+          "nhan": "Brands",
+          "dangTai": "Loading…",
+          "khongTaiDuoc": "Couldn't load brands",
+          "chuaLuuDuoc": "Couldn't save — try again",
+          "chuaCoNhan": "This client has no brands yet.",
+          "tenNhan": "Brand name",
+          "luu": "Save",
+          "huy": "Cancel",
+          "daAn": "Hidden",
+          "doiTen": "Rename",
+          "hienLai": "Show again",
+          "an": "Hide",
+          "tenNhanMoi": "New brand name",
+          "themNhan": "Add brand"
         }
       },
       "reports": {
@@ -5932,6 +5974,12 @@
       "lich": "Calendar"
     },
     "spaces": {
+      "privateWorkToggle": {
+        "riengTu": "Private",
+        "moTa": "Only you can see this task — no one else (including the CEO / Admins) and no AI can see it",
+        "tatTruocKhiGiao": "Turn off Private before assigning to someone else",
+        "viecRiengTu": "Private task — only you can see it"
+      },
       "agentChecksField": {
         "khongLuuDuocLuaChon": "Couldn't save the selection"
       },
@@ -8229,6 +8277,14 @@
       "spaceUnavailable": {
         "tieuDe": "You don't have access or this page no longer exists",
         "lienHeQuanTri": "Contact an administrator if you need access."
+      },
+      "taskTargetLine": {
+        "khongGian": "Area",
+        "khach": "Client",
+        "nhan": "Brand",
+        "duAn": "Project",
+        "dichVu": "Service",
+        "theoViecCha": "From parent task"
       }
     },
     "ui": {
@@ -8778,7 +8834,10 @@
         "viecCon": "Subtasks",
         "khongCoViecCon": "No subtasks.",
         "binhLuanGanDay": "Recent comments",
-        "chuaCoBinhLuan": "No comments yet."
+        "chuaCoBinhLuan": "No comments yet.",
+        "khongGianViec": "Area",
+        "nhan": "Brand",
+        "dichVu": "Service"
       }
     },
     "hrFin": {
@@ -10132,9 +10191,19 @@
       "DONE": "Completed",
       "BLOCKED": "On hold",
       "CANCELLED": "Cancelled"
+    },
+    "workArea": {
+      "CLIENTS": "Clients",
+      "FINANCE": "Finance",
+      "PEOPLE": "People",
+      "INTERNAL": "Internal"
     }
   },
   "serverErrors": {
+    "agentKhongTaoBatDuocViecRiengTu": "Agents can't create or turn on Private tasks",
+    "chiNguoiTaoViecMoiBatTatRiengTu": "Only the task's creator can turn Private on / off",
+    "tatRiengTuTruocKhiDoiNguoiTaoViec": "Turn off Private before changing the task's creator",
+    "tatRiengTuTruocKhiGiaoChoNguoiKhac": "Turn off Private before assigning to someone else",
     "accountIsLocked": "Account is locked",
     "adminAccessRequired": "Admin access required",
     "adminChuaChonSpaceFinance": "The admin hasn't picked a Finance space yet",
@@ -10170,6 +10239,7 @@
     "banKhongCoQuyenCheck": "You don't have permission to check in to this project",
     "banKhongCoQuyenFinance": "You don't have Finance permission",
     "banKhongCoQuyenGhi": "You can't write this entry — you need to be able to edit the goal, or be the PIC of a Key Result in it",
+    "banKhongCoQuyenMoHoSoKhach": "You don't have access to this customer profile — the customer belongs to another team",
     "banKhongCoQuyenQuan": "You don't have permission to manage HR",
     "banKhongCoQuyenSua": "You don't have permission to edit this project",
     "banKhongCoQuyenSuaB": "You can't edit this goal — you need “Edit goals (own)” (as PIC or creator) or “Edit goals (others')”",
@@ -11251,6 +11321,31 @@
     "banChuaCoQuyenTaoViecClients": "You don't have permission to create tasks in the Clients space — ask the Clients space owner for access",
     "taskCuaKhachChiLuuVaoClients": "Customer tasks can only be saved in the Clients space — not in another space",
     "duAnKhongNamTrongClients": "The project isn't in the Clients space — choose another project or leave it empty",
-    "taskCuaKhachChiLoaiTask": "Customer tasks can only use the Task type"
+    "taskCuaKhachChiLoaiTask": "Customer tasks can only use the Task type",
+    "chonKhongGianChoViec": "Choose an area for the task",
+    "vaiTroCuaBanKhongDuocTao": "Your role can't create tasks in this area",
+    "chonNhanCuaKhach": "Choose the client's brand",
+    "nhanKhongThuocKhach": "The brand doesn't belong to the selected client",
+    "nhanNayDaAn": "This brand is hidden — choose another one",
+    "chiGanKhachNhanCho": "Clients and brands can only be set on tasks in the Clients area",
+    "chonSpaceChoViec": "Choose a space for the task",
+    "spaceDaChonKhongThuoc": "The selected space isn't in this area or you can't create tasks there",
+    "chuaCoSpaceClients": "No Clients space where you can create tasks — ask an administrator to add you",
+    "chuaCoSpaceHrFin": "No HR & FIN space where you can create tasks — ask an administrator to add you",
+    "banChuaLaThanhVienSpace": "You aren't a member of any project space where you can create tasks — ask an administrator to add you",
+    "dichVuKhongTonTaiHoacNgung": "The service doesn't exist or is no longer used",
+    "teamKhongTonTaiHoacNgung": "The team doesn't exist or is no longer active",
+    "khongDoiDuocKhongGian": "The area of an existing task can't be changed",
+    "spaceChuaCoMucBaoMat": "This space has no security level you belong to — can't make the task private",
+    "khoaChongTrungKhongHop": "Invalid idempotency key (1–100 letters, digits or - _ : .)",
+    "nhapTenNhan": "Enter a brand name",
+    "tenNhanToiDa": "Brand name can be at most 120 characters",
+    "khachDaCoNhanTen": "This client already has a brand with this name",
+    "nhanKhongTonTai": "The brand doesn't exist or was deleted",
+    "viecConLayKhongGian": "Subtasks use the parent's area, client, brand, project and service — edit the parent task",
+    "dealKhongThuocKhachDaChon": "The deal doesn't belong to the selected client",
+    "thoiDiemKhongHopLe": "Invalid date and time",
+    "chiCeoHoacAdminGanNhom": "Only the CEO or an Admin can assign a team to a customer",
+    "nhomPhuTrachKhongTonTai": "This team doesn't exist or is no longer active — choose another team"
   }
 }

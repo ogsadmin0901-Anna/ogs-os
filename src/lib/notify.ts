@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { db, dbUnscoped } from "@/lib/db";
+import { workItemIdsInLink } from "@/lib/private-work-model";
 
 // Tạo thông báo in-app cho 1 người. Server-only, KHÔNG "use server": hàm này không kiểm quyền người gọi,
 // nên không bao giờ được thành endpoint. Chỉ server action / helper server gọi, SAU khi đã tự kiểm quyền.
@@ -19,11 +20,27 @@ const notificationSchema = z.object({
 
 export type NotificationInput = z.input<typeof notificationSchema>;
 
+/**
+ * OGS-175: thông báo trỏ tới việc Riêng tư (hoặc việc con của nó) mà người nhận không phải người tạo → không ghi (người đó không được
+ * biết việc tồn tại). Thông báo cũ thì ẩn lúc đọc (src/lib/db.ts).
+ */
+async function aboutHiddenPrivateWork(userId: string, link: string | null | undefined): Promise<boolean> {
+  const ids = workItemIdsInLink(link);
+  if (ids.length === 0) return false;
+  const rows = await dbUnscoped.workItem.findMany({
+    where: { id: { in: ids } },
+    select: { isPrivate: true, reporterId: true, parent: { select: { isPrivate: true, reporterId: true } } },
+  });
+  const hidden = (r: { isPrivate: boolean; reporterId: string | null } | null) => !!r && r.isPrivate && r.reporterId !== userId;
+  return rows.some((row) => hidden(row) || hidden(row.parent));
+}
+
 /** Ghi 1 thông báo. Input sai dạng → Error (lỗi lập trình của server, không phải lỗi người dùng). */
 export async function createNotification(input: NotificationInput) {
   const parsed = notificationSchema.safeParse(input);
   if (!parsed.success) throw new Error(`createNotification: dữ liệu không hợp lệ (${parsed.error.issues[0]?.path.join(".")})`);
   const { userId, type, title, message, link } = parsed.data;
+  if (await aboutHiddenPrivateWork(userId, link)) return null;
   return db.notification.create({ data: { userId, type, title, message, link: link ?? null } });
 }
 
@@ -36,6 +53,7 @@ export async function createOrMergeNotification(input: NotificationInput, merge:
   const parsed = notificationSchema.safeParse(input);
   if (!parsed.success) throw new Error(`createOrMergeNotification: dữ liệu không hợp lệ (${parsed.error.issues[0]?.path.join(".")})`);
   const { userId, type, title, message, link } = parsed.data;
+  if (await aboutHiddenPrivateWork(userId, link)) return null;
   const recent = await db.notification.findFirst({
     where: { userId, type, title, read: false, message: { startsWith: merge.prefix }, createdAt: { gte: new Date(Date.now() - merge.withinMs) } },
     orderBy: { createdAt: "desc" },

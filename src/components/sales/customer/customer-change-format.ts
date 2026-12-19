@@ -42,6 +42,8 @@ const FIELD_LABEL = (t: Translate): Record<string, string> => ({
   // OGS-57 — Ngành + Trạng thái hồ sơ lưu sẵn tên lúc đổi.
   [CUSTOMER_INDUSTRY_FIELD]: t("nganh"),
   [CUSTOMER_PROFILE_STATUS_FIELD]: t("trangThaiHoSo"),
+  // OGS-174 — nhóm phụ trách (crm-customer-team.ts) lưu sẵn tên nhóm lúc đổi.
+  teamId: t("nhomPhuTrach"),
   // OGS-59 — hồ sơ khách; Đối tác + Đầu mối chính lưu sẵn tên lúc đổi. 3 trường hoá đơn: server chỉ trả dòng cho người có quyền.
   legalEntity: t("phapNhanKyHD"),
   brand: t("thuongHieu"),

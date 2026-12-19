@@ -3,6 +3,7 @@ import { STAGE_SELECT, stageOfRow } from "@/lib/work-stage-select";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { hrFinHiddenWhere } from "@/lib/hr-fin/hr-fin-access";
+import { workViewWhere } from "@/lib/tasks/work-view-model";
 import { calendarWeekStart, vnInstant, vnToday } from "@/lib/calendar-time";
 import { splitBlockSeconds } from "@/lib/calendar-task-metrics";
 import { IN_DELIVERY } from "@/lib/intake";
@@ -85,6 +86,7 @@ const ITEM_SELECT = {
   customer: NAMED_SELECT,
   crmCustomerLinks: LINKED_CUSTOMER,
   projectGroup: PROJECT_OF,
+  isPrivate: true,
   // Giai đoạn việc agent làm (Chờ duyệt / Chờ phát hành… — lib/work-stage-model.ts).
   ...STAGE_SELECT,
 } satisfies Prisma.WorkItemSelect;
@@ -130,7 +132,17 @@ function myReadableItemWhere(session: AuthzSession): Prisma.WorkItemWhereInput {
 function scopeItemWhere(session: AuthzSession, companyWide: boolean): Prisma.WorkItemWhereInput {
   // OGS-148: mọi phạm vi AND lớp chặn HR & FIN — "Toàn công ty" không mở space HR & FIN (chỉ Admin hệ thống + thành viên).
   if (!companyWide) return { AND: [myReadableItemWhere(session), hrFinHiddenWhere(session)] };
-  return { AND: [securityLevelWhere(session.user.id), IN_DELIVERY, visibleWorkWhere(), { spaceId: { not: null } }, hrFinHiddenWhere(session)] };
+  // OGS-174: "Toàn công ty" chỉ gom việc người xem đã được thấy theo bảng quyền V6.3 (vai trò × Không gian) — không mở rộng.
+  return {
+    AND: [
+      securityLevelWhere(session.user.id),
+      IN_DELIVERY,
+      visibleWorkWhere(),
+      { spaceId: { not: null } },
+      hrFinHiddenWhere(session),
+      workViewWhere(session.user.workScope),
+    ],
+  };
 }
 
 /** Không phải Deal (Deal ở tab riêng — OGS-151). */
@@ -451,6 +463,7 @@ function toItemEntry(row: ItemRow, extras: Extras): MyWorkItemEntry | null {
     nextBlock: extras.next.items.get(row.id) ?? null,
     workItemId: row.id,
     workStage: stageOfRow(row),
+    isPrivate: row.isPrivate,
   };
 }
 

@@ -1,0 +1,316 @@
+// OGS-171 — Không gian (area) của việc: luật THUẦN dùng chung server (hàm tạo lõi, API /api/v1, các đường tạo cũ) + form + test.
+// Không gian là TRƯỜNG của việc (không phải space): Clients / Finance / People / Nội bộ. Space thật theo Không gian:
+//   Clients → space CRM · Finance / People → space HR_FIN · Nội bộ → space SCRUM mà người tạo là thành viên.
+// workspace tự suy ra (workspaceFor). Dữ liệu cũ gán bằng prisma/sql/2026-12-19-ogs171-task-area.sql — CÙNG luật với areaOfSpace.
+// Test: task-area-model.test.ts.
+
+export const WORK_AREAS = ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"] as const;
+export type WorkAreaValue = (typeof WORK_AREAS)[number];
+
+export const WORK_WORKSPACES = ["business", "ai_os", "client", "finance_legal", "people"] as const;
+export type WorkWorkspaceValue = (typeof WORK_WORKSPACES)[number];
+
+export const isWorkArea = (v: unknown): v is WorkAreaValue => typeof v === "string" && (WORK_AREAS as readonly string[]).includes(v);
+
+// ---------- Vai trò → Không gian được chọn khi tạo (spec mục 8) ----------
+
+/** Vai trò toàn app (Role.key). Kế toán có sẵn = "accountant"; "finance" nhận thêm nếu sau này tạo role đó. */
+export const CEO_ROLE_KEY = "ceo";
+export const FINANCE_ROLE_KEYS: readonly string[] = ["accountant", "finance"];
+/** People = HR Admin (OGS-168). */
+export const PEOPLE_ROLE_KEYS: readonly string[] = ["hr_admin"];
+/** Manager = vai Commercial Manager gán ở Tài khoản & quyền (OGS-174, Anna chốt 19/12). Tạo / chọn việc như Staff (Clients + Nội bộ). */
+export const MANAGER_ROLE_KEY = "commercial_manager";
+export const MANAGER_ROLE_KEYS: readonly string[] = [MANAGER_ROLE_KEY];
+
+export interface AreaActor {
+  /** Admin hệ thống (enum ADMIN hoặc role isAdmin). */
+  isAdmin: boolean;
+  /** Key các role được gán. */
+  roleKeys: readonly string[];
+}
+
+const ALL_AREAS: readonly WorkAreaValue[] = WORK_AREAS;
+const STAFF_AREAS: readonly WorkAreaValue[] = ["CLIENTS", "INTERNAL"];
+const FINANCE_AREAS: readonly WorkAreaValue[] = ["FINANCE", "CLIENTS", "INTERNAL"];
+const PEOPLE_AREAS: readonly WorkAreaValue[] = ["PEOPLE", "INTERNAL"];
+
+const isCeoOrAdmin = (a: AreaActor) => a.isAdmin || a.roleKeys.includes(CEO_ROLE_KEY);
+const hasFinanceRole = (a: AreaActor) => a.roleKeys.some((k) => FINANCE_ROLE_KEYS.includes(k));
+const hasPeopleRole = (a: AreaActor) => a.roleKeys.some((k) => PEOPLE_ROLE_KEYS.includes(k));
+
+/**
+ * Không gian người gọi được chọn khi tạo việc, theo thứ tự Clients → Finance → People → Nội bộ.
+ * CEO / Admin: cả 4. Kế toán: Finance, Clients, Nội bộ. HR Admin: People, Nội bộ. Vai trò khác (Manager / Staff) hoặc chưa có vai trò:
+ * Clients, Nội bộ. Có nhiều vai trò → gộp.
+ */
+export function allowedAreas(actor: AreaActor): WorkAreaValue[] {
+  if (isCeoOrAdmin(actor)) return [...ALL_AREAS];
+  const picked = new Set<WorkAreaValue>();
+  const special = new Set([...FINANCE_ROLE_KEYS, ...PEOPLE_ROLE_KEYS]);
+  if (hasFinanceRole(actor)) FINANCE_AREAS.forEach((a) => picked.add(a));
+  if (hasPeopleRole(actor)) PEOPLE_AREAS.forEach((a) => picked.add(a));
+  const hasOtherRole = actor.roleKeys.some((k) => !special.has(k));
+  if (hasOtherRole || actor.roleKeys.length === 0) STAFF_AREAS.forEach((a) => picked.add(a));
+  return ALL_AREAS.filter((a) => picked.has(a));
+}
+
+/** Vai trò Finance (kế toán, không phải CEO / Admin) tạo việc ở Clients → workspace finance_legal. */
+export function isFinanceCreator(actor: AreaActor): boolean {
+  return hasFinanceRole(actor) && !isCeoOrAdmin(actor);
+}
+
+// ---------- Suy ra workspace / Không gian / loại space ----------
+
+/** Mã space nội bộ xây OS — việc Nội bộ ở đây là ai_os (cùng mã với AGENT_SPACE_KEY). */
+export const AI_OS_SPACE_KEY = "OGS";
+
+export function workspaceFor(area: WorkAreaValue, ctx: { spaceKey?: string | null; financeCreator?: boolean }): WorkWorkspaceValue {
+  switch (area) {
+    case "CLIENTS":
+      return ctx.financeCreator ? "finance_legal" : "client";
+    case "FINANCE":
+      return "finance_legal";
+    case "PEOPLE":
+      return "people";
+    default:
+      return (ctx.spaceKey ?? "").trim().toUpperCase() === AI_OS_SPACE_KEY ? "ai_os" : "business";
+  }
+}
+
+/** Tên loại việc nhân sự nạp sẵn ở space HR & FIN (OGS-148) — dùng khi việc chưa có Nhóm HR / FIN. */
+export const HR_WORK_TYPE_NAME = "Việc HR";
+/** Tên loại việc tài chính nạp sẵn ở space HR & FIN. */
+export const FIN_WORK_TYPE_NAME = "Việc FIN";
+
+/**
+ * Không gian suy từ space (đường tạo cũ: áp mẫu quy trình, mobile, API agent, nhập file…). CRM → Clients; HR_FIN → People nếu là việc
+ * nhân sự (Nhóm HR, hoặc chưa có nhóm mà loại "Việc HR"), còn lại Finance; space khác / không có space → Nội bộ.
+ */
+export function areaOfSpace(input: { spaceType: string | null | undefined; opsGroup?: string | null; typeName?: string | null }): WorkAreaValue {
+  if (input.spaceType === "CRM") return "CLIENTS";
+  if (input.spaceType === "HR_FIN") {
+    if (input.opsGroup === "HR") return "PEOPLE";
+    if (!input.opsGroup && input.typeName === HR_WORK_TYPE_NAME) return "PEOPLE";
+    return "FINANCE";
+  }
+  return "INTERNAL";
+}
+
+/** Không gian + workspace của 1 việc theo space (dùng chung cho mọi đường tạo). */
+export function areaFieldsOf(input: {
+  spaceType: string | null | undefined;
+  spaceKey?: string | null;
+  opsGroup?: string | null;
+  typeName?: string | null;
+  financeCreator?: boolean;
+}): { area: WorkAreaValue; workspace: WorkWorkspaceValue } {
+  const area = areaOfSpace(input);
+  return { area, workspace: workspaceFor(area, input) };
+}
+
+/** Loại space thật của Không gian. */
+export function spaceTypeForArea(area: WorkAreaValue): "CRM" | "HR_FIN" | "SCRUM" {
+  if (area === "CLIENTS") return "CRM";
+  if (area === "FINANCE" || area === "PEOPLE") return "HR_FIN";
+  return "SCRUM";
+}
+
+/** Nhóm HR / FIN ghi cho việc ở space HR & FIN theo Không gian (People → HR, Finance → FIN). */
+export function hrFinGroupOf(area: WorkAreaValue): "HR" | "FIN" | null {
+  if (area === "PEOPLE") return "HR";
+  if (area === "FINANCE") return "FIN";
+  return null;
+}
+
+// ---------- Câu báo lỗi (máy chủ + form dùng chung) ----------
+
+export const TASK_AREA_MSG = {
+  areaRequired: "Chọn Không gian cho việc",
+  areaDenied: "Vai trò của bạn không được tạo việc ở Không gian này",
+  customerRequired: "Chọn khách hàng",
+  brandRequired: "Chọn nhãn của khách",
+  brandNotOfCustomer: "Nhãn không thuộc khách đã chọn",
+  brandArchived: "Nhãn này đã ẩn — chọn nhãn khác",
+  customerOnlyClients: "Chỉ gắn khách, nhãn cho việc ở Không gian Clients",
+  spaceRequired: "Chọn space cho việc",
+  spaceNotInArea: "Space đã chọn không thuộc Không gian này hoặc bạn không tạo được việc ở đó",
+  noClientsSpace: "Chưa có space Clients nào bạn tạo được việc — nhờ Quản trị thêm bạn vào space",
+  noHrFinSpace: "Chưa có space HR & FIN nào bạn tạo được việc — nhờ Quản trị thêm bạn vào space",
+  noInternalSpace: "Bạn chưa là thành viên space dự án nào tạo được việc — nhờ Quản trị thêm bạn vào space",
+  customerNotFound: "Khách hàng không tồn tại hoặc bạn không xem được",
+  serviceNotFound: "Dịch vụ không tồn tại hoặc đã ngừng dùng",
+  teamNotFound: "Team không tồn tại hoặc đã ngừng dùng",
+  areaLocked: "Không đổi được Không gian của việc đã tạo",
+  privateNoLevel: "Space chưa có Mức bảo mật nào bạn thuộc — chưa đặt riêng tư được",
+  idempotencyInvalid: "Khoá chống trùng không hợp lệ (1–100 ký tự chữ, số, dấu - _ : .)",
+  brandNameRequired: "Nhập tên nhãn",
+  brandNameTooLong: "Tên nhãn tối đa 120 ký tự",
+  brandDuplicate: "Khách đã có nhãn tên này",
+  brandNotFound: "Nhãn không tồn tại hoặc đã bị xoá",
+  subtaskTargetLocked: "Việc con lấy Không gian, khách, nhãn, dự án, dịch vụ của việc cha — sửa ở việc cha",
+} as const;
+
+export function noSpaceMessage(area: WorkAreaValue): string {
+  if (area === "CLIENTS") return TASK_AREA_MSG.noClientsSpace;
+  if (area === "INTERNAL") return TASK_AREA_MSG.noInternalSpace;
+  return TASK_AREA_MSG.noHrFinSpace;
+}
+
+// ---------- Chọn space theo Không gian ----------
+
+/**
+ * Space của việc: gửi kèm → phải nằm trong danh sách được phép; không gửi → tự chọn khi chỉ có 1; 0 space → lỗi "chưa có space";
+ * nhiều space → bắt chọn.
+ */
+export function pickAreaSpace(
+  area: WorkAreaValue,
+  candidateIds: readonly string[],
+  requested: string | null | undefined,
+): { spaceId: string } | { error: string } {
+  if (candidateIds.length === 0) return { error: noSpaceMessage(area) };
+  if (requested) return candidateIds.includes(requested) ? { spaceId: requested } : { error: TASK_AREA_MSG.spaceNotInArea };
+  if (candidateIds.length === 1) return { spaceId: candidateIds[0] };
+  return { error: TASK_AREA_MSG.spaceRequired };
+}
+
+// ---------- Khách → Nhãn ----------
+
+export interface TargetCheckInput {
+  area: WorkAreaValue;
+  customerId?: string | null;
+  brandId?: string | null;
+  /** Khách của nhãn đã gửi (null = không tìm thấy nhãn). Chỉ cần khi có brandId. */
+  brand?: { customerId: string; archived: boolean } | null;
+  /** Đang sửa việc cũ (không phải tạo): Nhãn chỉ bắt buộc khi đổi khách. */
+  editing?: { customerChanged: boolean };
+}
+
+/** Lỗi chuỗi Khách → Nhãn (null = hợp lệ). Spec AC1 + mục 9. */
+export function targetProblem(input: TargetCheckInput): string | null {
+  if (input.area !== "CLIENTS") {
+    return input.customerId || input.brandId ? TASK_AREA_MSG.customerOnlyClients : null;
+  }
+  if (!input.customerId) return TASK_AREA_MSG.customerRequired;
+  const brandRequired = !input.editing || input.editing.customerChanged;
+  if (!input.brandId) return brandRequired ? TASK_AREA_MSG.brandRequired : null;
+  if (!input.brand || input.brand.customerId !== input.customerId) return TASK_AREA_MSG.brandNotOfCustomer;
+  if (input.brand.archived && brandRequired) return TASK_AREA_MSG.brandArchived;
+  return null;
+}
+
+// ---------- Form: đổi lựa chọn phía trên → xoá phía dưới (AC2) ----------
+
+export interface TaskTargetDraft {
+  area: WorkAreaValue | "";
+  spaceId: string;
+  customerId: string;
+  brandId: string;
+  projectId: string;
+  serviceId: string;
+}
+
+export const EMPTY_TASK_TARGET: TaskTargetDraft = { area: "", spaceId: "", customerId: "", brandId: "", projectId: "", serviceId: "" };
+
+/** Đổi Không gian: xoá mọi ô phía dưới. */
+export function withArea(draft: TaskTargetDraft, area: WorkAreaValue | ""): TaskTargetDraft {
+  if (area === draft.area) return draft;
+  return { ...EMPTY_TASK_TARGET, area };
+}
+
+/** Đổi space: xoá khách và các ô theo khách. */
+export function withSpace(draft: TaskTargetDraft, spaceId: string): TaskTargetDraft {
+  if (spaceId === draft.spaceId) return draft;
+  return { ...EMPTY_TASK_TARGET, area: draft.area, spaceId };
+}
+
+/** Đổi Khách: xoá Nhãn, Dự án, Dịch vụ. */
+export function withCustomer(draft: TaskTargetDraft, customerId: string): TaskTargetDraft {
+  if (customerId === draft.customerId) return draft;
+  return { ...draft, customerId, brandId: "", projectId: "", serviceId: "" };
+}
+
+/** Lỗi thiếu của form trước khi gửi (null = đủ). */
+export function targetDraftProblem(draft: TaskTargetDraft): string | null {
+  if (!draft.area) return TASK_AREA_MSG.areaRequired;
+  if (!draft.spaceId) return TASK_AREA_MSG.spaceRequired;
+  if (draft.area !== "CLIENTS") return null;
+  if (!draft.customerId) return TASK_AREA_MSG.customerRequired;
+  if (!draft.brandId) return TASK_AREA_MSG.brandRequired;
+  return null;
+}
+
+// ---------- Khoá chống trùng ----------
+
+export const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
+const IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9\-_:.]{1,100}$/;
+
+/** Khoá gửi lên: trống → null (không chống trùng); sai dạng → "invalid". */
+export function normalizeIdempotencyKey(raw: unknown): string | null | "invalid" {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== "string") return "invalid";
+  const key = raw.trim();
+  if (!key) return null;
+  return IDEMPOTENCY_KEY_RE.test(key) ? key : "invalid";
+}
+
+/** Khoá còn hiệu lực (chưa quá 24 giờ). */
+export function isFreshIdempotency(createdAt: Date, now: Date): boolean {
+  return now.getTime() - createdAt.getTime() < IDEMPOTENCY_TTL_MS;
+}
+
+// ---------- Tên nhãn ----------
+
+export const BRAND_NAME_MAX = 120;
+
+/** Tên nhãn đã làm sạch (bỏ khoảng trắng thừa) hoặc câu lỗi. */
+export function cleanBrandName(raw: unknown): { name: string } | { error: string } {
+  const name = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim() : "";
+  if (!name) return { error: TASK_AREA_MSG.brandNameRequired };
+  if (name.length > BRAND_NAME_MAX) return { error: TASK_AREA_MSG.brandNameTooLong };
+  return { name };
+}
+
+/** So tên nhãn không phân biệt hoa thường / khoảng trắng thừa. */
+export function sameBrandName(a: string, b: string): boolean {
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLocaleLowerCase("vi");
+  return norm(a) === norm(b);
+}
+
+// ---------- is_private → Mức bảo mật ----------
+
+/**
+ * Mức "riêng tư nhất" cho is_private = true (G5): trong các Mức bảo mật của space mà NGƯỜI TẠO thuộc (để họ vẫn thấy việc), lấy mức ít
+ * người nhất; bằng nhau → mức xếp sau cùng (sortOrder lớn hơn). Không có mức nào → null (máy chủ báo lỗi).
+ */
+export function pickPrivateLevel(levels: readonly { id: string; sortOrder: number; memberCount: number; isMember: boolean }[]): string | null {
+  const mine = levels.filter((l) => l.isMember);
+  if (mine.length === 0) return null;
+  return [...mine].sort((a, b) => a.memberCount - b.memberCount || b.sortOrder - a.sortOrder)[0].id;
+}
+
+// ---------- Form: lựa chọn ban đầu ----------
+
+export interface AreaChoice {
+  area: WorkAreaValue;
+  spaces: readonly { id: string }[];
+}
+
+/** Space tự chọn khi Không gian chỉ có 1 space. */
+export function autoSpaceId(spaces: readonly { id: string }[]): string {
+  return spaces.length === 1 ? spaces[0].id : "";
+}
+
+/**
+ * Lựa chọn khi mở form: Không gian gợi ý (hồ sơ khách → Clients) / Không gian chứa space đang mở / Không gian duy nhất; space gợi ý nếu
+ * thuộc Không gian đó, không thì tự chọn khi chỉ có 1; khách gợi ý chỉ cho Clients.
+ */
+export function initialTaskTarget(areas: readonly AreaChoice[], hint: { area?: WorkAreaValue | null; spaceId?: string | null; customerId?: string | null }): TaskTargetDraft {
+  let area: WorkAreaValue | "" = hint.area && areas.some((a) => a.area === hint.area) ? hint.area : "";
+  if (!area && hint.spaceId) area = areas.find((a) => a.spaces.some((s) => s.id === hint.spaceId))?.area ?? "";
+  if (!area && areas.length === 1) area = areas[0].area;
+  if (!area) return { ...EMPTY_TASK_TARGET };
+  const spaces = areas.find((a) => a.area === area)?.spaces ?? [];
+  const spaceId = hint.spaceId && spaces.some((s) => s.id === hint.spaceId) ? hint.spaceId : autoSpaceId(spaces);
+  return { ...EMPTY_TASK_TARGET, area, spaceId, customerId: area === "CLIENTS" && spaceId ? (hint.customerId ?? "") : "" };
+}

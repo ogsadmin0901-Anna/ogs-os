@@ -1,4 +1,5 @@
 import "server-only";
+import { runAsReminderSweep } from "@/lib/private-work";
 import { db } from "@/lib/db";
 import { createNotification } from "@/lib/notify";
 import { isClosedStatus } from "@/lib/work-item-status";
@@ -33,8 +34,11 @@ export function claimReminderSweep(nowMs: number = Date.now()): boolean {
 
 /** Quét + gửi các nhắc việc đã tới giờ. Lỗi chỉ ghi log. */
 export async function sendDueTaskReminders(now: Date = new Date()): Promise<number> {
-  const deadline = await sendDueDeadlineReminders(now);
-  return deadline + (await sendDueManualReminders(now));
+  // OGS-175: chạy nền (không người xem) → thấy cả việc Riêng tư để chủ việc vẫn được nhắc; người khác bị chặn ở createNotification.
+  return runAsReminderSweep(async () => {
+    const deadline = await sendDueDeadlineReminders(now);
+    return deadline + (await sendDueManualReminders(now));
+  });
 }
 
 /** Nhắc việc tự chọn giờ (OGS-35: "Nhắc ai" + "Nhắc lúc"). */

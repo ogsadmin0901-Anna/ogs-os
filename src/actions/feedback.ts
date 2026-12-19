@@ -520,7 +520,10 @@ export async function updateFeedback(id: string, data: FeedbackPatch): Promise<{
   await db.$transaction([
     db.idea.update({ where: { id: feedback.id }, data: clean }),
     ...(dropTargets ? [db.ideaTarget.deleteMany({ where: { ideaId: feedback.id } })] : []),
-    ...(syncAssignee ? linked.map((item) => db.workItem.update({ where: { id: item.id }, data: { assigneeId } })) : []),
+    // OGS-175: việc Riêng tư chỉ giao cho người tạo (hoặc bỏ trống) → không đồng bộ người làm khác sang.
+    ...(syncAssignee
+      ? linked.map((item) => db.workItem.updateMany({ where: { id: item.id, ...(assigneeId ? { OR: [{ isPrivate: false }, { reporterId: assigneeId }] } : {}) }, data: { assigneeId } }))
+      : []),
     // Đổi epic → work item đã tạo (trong space của bảng) chuyển sang epic mới.
     ...(syncEpic ? linkedHere.map((item) => db.workItem.update({ where: { id: item.id }, data: { parentId: epicId ?? null } })) : []),
     ...(syncEpic ? linkedHere.map((item) => dropItemTargetsOutside(db, item.id, epicProjectId)) : []),

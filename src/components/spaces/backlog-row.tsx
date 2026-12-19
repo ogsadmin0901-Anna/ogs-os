@@ -1,5 +1,6 @@
 "use client";
 
+import { PrivateWorkBadge } from "@/components/spaces/private-work-toggle";
 import { Fragment, useState, memo, useEffect, useRef, useCallback, useMemo } from "react";
 import { WorkStageChip } from "@/components/spaces/work-stage-chip";
 import type { WorkStageView } from "@/lib/work-stage-model";
@@ -73,6 +74,8 @@ interface Story extends ItemOwners {
   /** Cờ rủi ro + mô tả (Story / Task — EXC-1786); icon cạnh tiêu đề. */
   atRisk?: boolean;
   riskNote?: string | null;
+  /** Việc Riêng tư (OGS-175) — khoá cạnh tiêu đề (chỉ người tạo thấy được việc). */
+  isPrivate?: boolean;
   /** Giai đoạn tính ra (Chờ duyệt / Chờ phát hành… — getWorkItems, lib/work-stage-model.ts); null = việc thường. */
   workStage?: WorkStageView | null;
 }
@@ -268,6 +271,7 @@ export const BacklogRow = memo(function BacklogRow({
         </button>
 
         <RiskFlagBadge item={story} />
+        {story.isPrivate && <PrivateWorkBadge />}
 
         <button onClick={() => onOpenPanel(story.id)} className="flex-1 min-w-0 truncate text-[13px] font-medium text-slate-800 hover:text-blue-600 text-left">
           {story.title}

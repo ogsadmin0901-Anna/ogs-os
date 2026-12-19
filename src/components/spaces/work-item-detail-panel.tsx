@@ -1,5 +1,6 @@
 "use client";
 
+import { TaskTargetLine } from "@/components/spaces/task-target-line";
 import React, { useState, useEffect, useMemo } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -43,6 +44,8 @@ import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger"
 import { PanelSection as Section } from "@/components/panel/panel-kit";
 import { PlanEditHint } from "@/components/spaces/plan-edit-hint";
 import { InlineTitle } from "@/components/panel/inline-title";
+import { PrivateWorkBadge, PrivateWorkToggle } from "@/components/spaces/private-work-toggle";
+import { privateAssigneeBlocked } from "@/lib/private-work-model";
 import { EpicGoalPicker } from "@/components/goals/link-epic-dialog";
 import { DealCampaignsLine } from "@/components/crm/campaign/deal-campaigns-line";
 import { DEAL_LEAD_FIELD_KEYS, useDealLeadFields } from "@/components/crm/deal-lead-fields";
@@ -113,6 +116,15 @@ interface Story extends TaskExtraValues {
   compactContext?: WorkItemCompactContext;
   /** Khách hàng của việc (Deal; Task ở space CRM — OGS-132). */
   customer?: { id: string; name: string; company?: string | null } | null;
+  /**
+   * OGS-174: false = người xem không mở được hồ sơ khách của việc (Staff được giao việc của khách team khác) → chỉ hiện tên khách
+   * dạng chữ thường, không link, ẩn khối Deal (getWorkItem). Không có = như cũ.
+   */
+  customerOpenable?: boolean;
+  /** Việc Riêng tư (OGS-175) — chỉ người tạo thấy. */
+  isPrivate?: boolean;
+  /** Người xem là người tạo việc (getWorkItem) → thấy / đổi được ô "Riêng tư". Thiếu → ẩn ô. */
+  viewerIsCreator?: boolean;
   sprint: { id: string; name: string } | null;
   release: { id: string; name: string } | null;
   workItemType: WorkItemType | null;
@@ -293,6 +305,14 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   const onPriorityChange     = (v: string) => { const prev = priority; setPriority(v); autoSave({ priority: v }, () => setPriority(prev)); };
   const onAssigneeChange     = (v: string) => { const prev = assigneeId; setAssigneeId(v); autoSave({ assigneeId: v || null }, () => setAssigneeId(prev)); };
   const onReporterChange     = (v: string) => { const prev = reporterId; setReporterId(v); autoSave({ reporterId: v || null }, () => setReporterId(prev)); };
+  // OGS-175: Riêng tư — chỉ người tạo đổi; bật mà người làm là người khác → báo ngay dưới ô (máy chủ cũng chặn).
+  const [isPrivate, setIsPrivate] = useState(!!item.isPrivate);
+  const privateBlocked = privateAssigneeBlocked({ isPrivate, assigneeId, ownerId: reporterId || null });
+  const onPrivateChange      = (v: boolean) => {
+    const prev = isPrivate; setIsPrivate(v);
+    if (privateAssigneeBlocked({ isPrivate: v, assigneeId, ownerId: reporterId || null })) return;
+    autoSave({ isPrivate: v }, () => setIsPrivate(prev));
+  };
   const onEpicChange         = (v: string) => { const prev = epicId; setEpicId(v); void autoSave({ parentId: v || null }, () => setEpicId(prev)).then(projectFields.reload); };
   const onReleaseChange      = (v: string) => { const prev = releaseId; setReleaseId(v); autoSave({ releaseId: v || null }, () => setReleaseId(prev)); };
   const onEstimateChange     = (v: string) => { setEstimate(v);                autoSave({ estimate: v ? parseFloat(v) : null }); };
@@ -511,7 +531,17 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
           <WorkItemActionsMenu workItemId={item.id} spaceId={spaceId} onDeleted={handleDeleted}
             onIntakeChanged={(next) => { intakeCtl.applyExternal(next); router.refresh(); }} />
         </div>
-        <InlineTitle title={item.title} onSave={saveTitle} readOnly={!canEditItem} textClassName="text-[20px] font-bold leading-tight tracking-[-0.01em] text-slate-900" />
+        <div className="flex items-start gap-1.5">
+          {item.isPrivate && <PrivateWorkBadge className="mt-1.5" />}
+          <div className="min-w-0 flex-1">
+            <InlineTitle title={item.title} onSave={saveTitle} readOnly={!canEditItem} textClassName="text-[20px] font-bold leading-tight tracking-[-0.01em] text-slate-900" />
+          </div>
+        </div>
+        {/* OGS-171: Không gian · Khách · Nhãn · Dự án · Dịch vụ (cùng bản ghi với mọi danh sách). */}
+        <TaskTargetLine workItemId={item.id} />
+        {item.viewerIsCreator && (
+          <PrivateWorkToggle checked={isPrivate} onChange={onPrivateChange} disabled={!canEditItem} assigneeBlocked={privateBlocked} />
+        )}
         {/* OGS-152: Task — ngay dưới tên việc: Người làm · Hạn (ngày + giờ) · Việc cần làm (Mô tả) · Kết quả. */}
         {isTaskItem && (
           <fieldset disabled={!canEditItem} className="min-w-0 space-y-1" data-task-head>
@@ -985,8 +1015,12 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
     },
     "sys:customer": {
       label: tr("customer"),
-      // Bấm "Xem" → mở trang khách hàng ở tab mới.
-      render: () => (
+      // Bấm "Xem" → mở trang khách hàng ở tab mới. OGS-174: khách ngoài phạm vi → chỉ tên khách, không đổi được, không link.
+      render: () => item.customerOpenable === false ? (
+        <span className="block truncate py-1.5 text-[13px] font-medium text-slate-700" data-customer-minimal>
+          {item.customer ? (item.customer.company ? `${item.customer.name} (${item.customer.company})` : item.customer.name) : tr("noCustomer")}
+        </span>
+      ) : (
         <div className="flex min-w-0 items-center gap-1">
           <div className="min-w-0 flex-1">
             <CustomSelect value={customerId} onChange={onCustomerChange} placeholder={tr("noCustomer")}
@@ -1095,6 +1129,11 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
   if (item.workItemType?.name !== "Deal") {
     const DEAL_FIELD_KEYS = ["sys:dealValue", "sys:quantity", "sys:product", "sys:currency", "sys:probability", "sys:stage", "sys:customer", "sys:paymentDate", "sys:installDate", ...DEAL_LEAD_FIELD_KEYS];
     allFields = allFields.filter((f) => !DEAL_FIELD_KEYS.includes(f.fieldKey));
+  }
+  // OGS-174: khách ngoài phạm vi (ngữ cảnh tối thiểu) → ẩn khối Deal, chỉ giữ tên khách.
+  if (item.customerOpenable === false) {
+    const DEAL_BLOCK_KEYS = ["sys:dealValue", "sys:quantity", "sys:product", "sys:currency", "sys:probability", "sys:stage", "sys:paymentDate", "sys:installDate", ...DEAL_LEAD_FIELD_KEYS];
+    allFields = allFields.filter((f) => !DEAL_BLOCK_KEYS.includes(f.fieldKey));
   }
   if (item.workItemType?.name === "Deal") allFields = dealFieldOrder(allFields);
   if (item.workItemType?.name !== "Deal" && item.workItemType?.name !== "Epic" && !onlyKeys && !excludeKeys?.includes("sys:itemProduct")) {

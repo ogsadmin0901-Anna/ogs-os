@@ -238,6 +238,8 @@ export const updateWorkItemSchema = z
     /** Hạn (ngày giờ) — OGS-61. Action ghi luôn ô `deadline` theo ngày GMT+7 (src/lib/crm/customer-work-model.ts deadlineWrite). */
     deadlineAt: instantDate,
     ...hrFinFieldShape,
+    /** Việc Riêng tư (OGS-175) — chỉ người tạo bật / tắt (kiểm ở action, src/lib/private-work-model.ts privateWriteError). */
+    isPrivate: z.boolean(),
   })
   .partial();
 export type UpdateWorkItemInput = z.infer<typeof updateWorkItemSchema>;
@@ -286,6 +288,8 @@ export const createWorkItemSchema = z.strictObject({
   deliveryDate: ymdDate.optional(),
   ...z.object(dealFieldShape).partial().shape,
   ...z.object(hrFinFieldShape).partial().shape,
+  /** Việc Riêng tư (OGS-175): chỉ người tạo thấy; người làm phải là người tạo hoặc trống. */
+  isPrivate: z.boolean().optional(),
 });
 export type CreateWorkItemInput = z.input<typeof createWorkItemSchema>;
 

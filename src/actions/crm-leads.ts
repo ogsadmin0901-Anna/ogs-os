@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
-import { assertSpaceAccess, canAccessSpace, securityLevelWhere } from "@/lib/authz";
+import { assertSpaceAccess, canAccessSpace } from "@/lib/authz";
 import { parseInput } from "@/lib/validations/goal";
 import { requireSales } from "@/lib/sales/access";
 import type { LeadPhase } from "@/lib/crm/lead-phase";
@@ -107,7 +107,7 @@ export async function listLeadSources(spaceId: string) {
       color: true,
       active: true,
       order: true,
-      _count: { select: { customers: true, deals: { where: securityLevelWhere(access.userId) } } },
+      _count: { select: { customers: true, deals: { where: access.itemWhere } } },
     },
     orderBy: [{ order: "asc" }, { name: "asc" }],
   });

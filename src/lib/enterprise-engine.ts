@@ -43,7 +43,11 @@ async function executeAction(action: RuleAction, workItemId: string) {
       await db.workItem.update({ where: { id: workItemId }, data: { priority: action.params.priority as never } });
       break;
     case "assign":
-      await db.workItem.update({ where: { id: workItemId }, data: { assigneeId: action.params.assigneeId as string } });
+      // OGS-175: việc Riêng tư chỉ giao cho người tạo → automation không giao việc Riêng tư cho người khác.
+      await db.workItem.updateMany({
+        where: { id: workItemId, OR: [{ isPrivate: false }, { reporterId: action.params.assigneeId as string }] },
+        data: { assigneeId: action.params.assigneeId as string },
+      });
       break;
     case "add_comment":
       // Stub: needs Comment model

@@ -3,7 +3,6 @@
 import type { Prisma } from "@prisma/client";
 import { changeLogWhere } from "@/lib/crm/customer-change-log-where";
 import { db } from "@/lib/db";
-import { securityLevelWhere } from "@/lib/permissions";
 import { assertSalesId, requireSales } from "@/lib/sales/access";
 import { formatVnd } from "@/lib/sales/money";
 import { ActionError } from "@/lib/action-error";
@@ -106,13 +105,13 @@ export async function getCustomerTimeline(
   const tCustomerChangeFormat = await getTranslations("components.sales.customer.customerChangeFormat");
   const access = await requireSales(spaceId);
   const id = assertSalesId(customerId, "customerId");
-  const customer = await db.crmCustomer.findFirst({ where: { id, spaceId: access.spaceId }, select: { id: true } });
+  const customer = await db.crmCustomer.findFirst({ where: { AND: [{ id, spaceId: access.spaceId }, access.customerWhere] }, select: { id: true } });
   if (!customer) throw new ActionError("Khách hàng không thuộc space này");
   const sid = access.spaceId;
   const take = Math.min(MAX_LIMIT, Math.max(5, Math.floor(Number(limit) || 30))) + 1;
   const base = `/spaces/${sid}`;
   const dealWhere: Prisma.WorkItemWhereInput = {
-    AND: [{ spaceId: sid, customerId: id, workItemType: { name: "Deal" } }, securityLevelWhere(access.userId)],
+    AND: [{ spaceId: sid, customerId: id, workItemType: { name: "Deal" } }, access.itemWhere],
   };
   const plan = timelineQueryPlan(parseInteractionFilter(filter));
   const none = Promise.resolve([] as never[]);

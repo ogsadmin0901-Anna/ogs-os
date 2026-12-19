@@ -102,7 +102,10 @@ export async function moveCustomerStage(input: { spaceId: string; customerId: st
   const data = parseInput(z.object({ spaceId: id, customerId: id, stageId: id }), input);
   const access = await requireSales(data.spaceId);
   const [customer, stages] = await Promise.all([
-    db.crmCustomer.findFirst({ where: { id: data.customerId, spaceId: access.spaceId }, select: { id: true, ownerId: true, customerStageId: true } }),
+    db.crmCustomer.findFirst({
+      where: { AND: [{ id: data.customerId, spaceId: access.spaceId }, access.customerWhere] },
+      select: { id: true, ownerId: true, customerStageId: true },
+    }),
     ensureStages(access.spaceId),
   ]);
   if (!customer) throw new ActionError(CUSTOMER_NOT_FOUND);
@@ -155,7 +158,10 @@ export async function moveCustomerStage(input: { spaceId: string; customerId: st
 export async function getCustomerStageName(spaceId: string, customerId: string): Promise<string | null> {
   const data = parseInput(z.object({ spaceId: id, customerId: id }), { spaceId, customerId });
   const access = await requireSales(data.spaceId);
-  const customer = await db.crmCustomer.findFirst({ where: { id: data.customerId, spaceId: access.spaceId }, select: { customerStageId: true } });
+  const customer = await db.crmCustomer.findFirst({
+    where: { AND: [{ id: data.customerId, spaceId: access.spaceId }, access.customerWhere] },
+    select: { customerStageId: true },
+  });
   if (!customer) return null;
   const stages = await ensureStages(access.spaceId);
   const sid = effectiveStageId(customer.customerStageId, stages);
@@ -167,7 +173,8 @@ export async function getCustomerStageName(spaceId: string, customerId: string):
 export async function listCustomerStages(input: { spaceId: string }): Promise<CustomerStageOption[]> {
   const access = await requireSales(parseInput(z.object({ spaceId: id }), input).spaceId);
   const stages = await ensureStages(access.spaceId);
-  const counts = await db.crmCustomer.groupBy({ by: ["customerStageId"], where: { spaceId: access.spaceId }, _count: { _all: true } });
+  // OGS-174: chỉ đếm khách người xem mở được (không lộ số khách team khác).
+  const counts = await db.crmCustomer.groupBy({ by: ["customerStageId"], where: { AND: [{ spaceId: access.spaceId }, access.customerWhere] }, _count: { _all: true } });
   const stageIds = new Set(stages.map((s) => s.id));
   const byStage = new Map<string, number>();
   for (const c of counts) {

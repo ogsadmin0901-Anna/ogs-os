@@ -344,7 +344,7 @@ const listReportsSchema = z.object({ date: ymdSchema });
 /** Báo cáo ngày của mọi người (đã nộp / chưa nộp) — mọi người xem được của nhau. */
 export async function listDailyReports(input: { date: Ymd }): Promise<DailyReportListItem[]> {
   const { date } = parseInput(listReportsSchema, input);
-  await requireAuth();
+  const session = await requireAuth();
   const now = new Date();
   const users = await db.user.findMany({
     // Tài khoản hệ thống (admin) không phải nhân viên → không có trong danh sách báo cáo ngày.
@@ -357,7 +357,7 @@ export async function listDailyReports(input: { date: Ymd }): Promise<DailyRepor
     select: { userId: true, results: true, attachments: true, auto: true, submittedAt: true },
   });
   const byUser = new Map(reports.map((report) => [report.userId, report]));
-  const live = await findDayMinutesByUser(ids.filter((id) => !byUser.has(id)), dayRange(date), now);
+  const live = await findDayMinutesByUser(ids.filter((id) => !byUser.has(id)), dayRange(date), now, session.user.id);
   const items = users.map((user): DailyReportListItem => {
     const report = byUser.get(user.id);
     if (!report) {

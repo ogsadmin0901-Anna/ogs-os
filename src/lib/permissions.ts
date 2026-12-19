@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { isId } from "@/lib/ids";
 import { LEGACY_SCHEME_KEYS, type AccessLevel, type LegacySchemeKey } from "@/lib/space-permissions";
+import { idsInWorkView, loadWorkViewScope } from "@/lib/tasks/work-view-server";
+import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 import {
   buildSpaceMembership,
   decideOwnedAccess,
@@ -72,6 +74,11 @@ export interface AuthzSession extends VerifiedSessionBrand {
      * không phải thành viên.
      */
     blockedSpaceTypes: readonly SpaceType[];
+    /**
+     * OGS-174: phạm vi xem việc theo bảng quyền V6.3 (vai trò × Không gian). requireAuth tính lại mỗi lượt xác thực
+     * (src/lib/tasks/work-view-server.ts); readableWorkItemWhere và các đường đọc ngoài space AND thêm workViewWhere(workScope).
+     */
+    workScope: WorkViewScope;
   };
 }
 
@@ -164,14 +171,32 @@ export function securityLevelWhere(userId: string): Prisma.WorkItemWhereInput {
   return { AND: [{ OR: [{ securityLevelId: null }, { securityLevel: { members: { some: { userId } } } }] }] };
 }
 
+// ---------- Việc Riêng tư (OGS-175) — không bypass ADMIN / CEO ----------
+// 2 bản của 1 hàm lọc dùng chung: cho người (chỉ người tạo thấy việc Riêng tư) và cho agent / bot / MCP / connector (luôn loại).
+// Client `db` (src/lib/db.ts) đã TỰ gắn điều kiện này vào mọi truy vấn theo người xem của request — gọi tay chỉ khi cần điều kiện tường
+// minh (vd SQL thô / client gốc không lọc). Luật + test: src/lib/private-work-model.ts.
+export {
+  privateWorkWhereForUser as privateWorkWhere,
+  privateWorkWhereForAgent as agentPrivateWorkWhere,
+} from "@/lib/private-work-model";
+
 /**
- * Chỉ kiểm security level, KHÔNG kiểm thành viên space hay sự tồn tại (item không có thì trả true).
+ * Id trong `ids` mà userId thấy theo bảng quyền V6.3 (OGS-174, vai trò × Không gian). CEO / Admin / bot: trả nguyên. 1 query cho cả lô.
+ */
+async function workViewAllowedIds(ids: readonly string[], userId: string): Promise<Set<string>> {
+  return idsInWorkView(await loadWorkViewScope(userId), ids);
+}
+
+/**
+ * Kiểm security level + bảng quyền V6.3 (OGS-174), KHÔNG kiểm thành viên space hay sự tồn tại (item không có thì trả true).
  * Kiểm đủ (tồn tại + space + level) thì dùng loadVisibleWorkItem / assertWorkItemAccess.
  */
 export async function canUserSeeWorkItem(workItemId: string, userId: string): Promise<boolean> {
   if (!isId(workItemId) || !isId(userId)) return false;
   const item = await db.workItem.findUnique({ where: { id: workItemId }, select: { securityLevelId: true } });
-  if (!item?.securityLevelId) return true;
+  if (!item) return true;
+  if (!(await workViewAllowedIds([workItemId], userId)).has(workItemId)) return false;
+  if (!item.securityLevelId) return true;
   const member = await db.securityLevelMember.findFirst({
     where: { securityLevelId: item.securityLevelId, userId },
     select: { id: true },
@@ -179,17 +204,22 @@ export async function canUserSeeWorkItem(workItemId: string, userId: string): Pr
   return member !== null;
 }
 
-/** Bỏ các item có security level mà userId không thuộc (1 query cho cả lô). KHÔNG lọc theo thành viên space. */
+/**
+ * Bỏ các item có security level mà userId không thuộc, và item ngoài bảng quyền V6.3 của userId (OGS-174). 1–2 query cho cả lô.
+ * KHÔNG lọc theo thành viên space.
+ */
 export async function filterVisibleWorkItems<T extends { id: string; securityLevelId?: string | null }>(
   items: T[],
   userId: string,
 ): Promise<T[]> {
-  const levelIds = [...new Set(items.map((item) => item.securityLevelId).filter((id): id is string => !!id))];
-  if (levelIds.length === 0) return items;
+  const byScope = await workViewAllowedIds(items.map((item) => item.id), userId);
+  const inScope = items.filter((item) => byScope.has(item.id));
+  const levelIds = [...new Set(inScope.map((item) => item.securityLevelId).filter((id): id is string => !!id))];
+  if (levelIds.length === 0) return inScope;
   const memberships = await db.securityLevelMember.findMany({
     where: { userId, securityLevelId: { in: levelIds } },
     select: { securityLevelId: true },
   });
   const allowed = new Set(memberships.map((m) => m.securityLevelId));
-  return items.filter((item) => !item.securityLevelId || allowed.has(item.securityLevelId));
+  return inScope.filter((item) => !item.securityLevelId || allowed.has(item.securityLevelId));
 }

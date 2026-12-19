@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
 import { assertSpaceAccess } from "@/lib/authz";
-import { userHasPermission } from "@/lib/permissions";
+import { customerViewWhere, newCustomerTeamId, type WorkViewScope } from "@/lib/tasks/work-view-model";
 import { parseInput } from "@/lib/validations/goal";
 import { nextCustomerCode } from "@/lib/crm/codes";
 import { nameKeyChanged, normalizeCustomerName } from "@/lib/crm/customer-name";
@@ -61,7 +61,11 @@ export interface CustomerExcelMeta {
   customFields: { name: string; type: string; options: string[]; required: boolean }[];
 }
 
-async function loadContext(spaceId: string): Promise<ImportContext> {
+/**
+ * Danh mục + khách có sẵn để ghép dòng. OGS-174: chỉ khách người import mở được (customerViewWhere — Manager / Staff khách team mình) — dòng
+ * trùng khách ngoài phạm vi không được ghép để cập nhật.
+ */
+async function loadContext(spaceId: string, scope: WorkViewScope): Promise<ImportContext> {
   const [sources, members, customFields, existing] = await Promise.all([
     db.crmLeadSource.findMany({ where: { spaceId }, select: { id: true, name: true, active: true } }),
     db.spaceMember.findMany({ where: { spaceId }, select: { user: { select: { id: true, username: true, name: true } } } }),
@@ -70,7 +74,11 @@ async function loadContext(spaceId: string): Promise<ImportContext> {
       select: { id: true, name: true, type: true, options: true, required: true },
       orderBy: { sortOrder: "asc" },
     }),
-    db.crmCustomer.findMany({ where: { spaceId }, select: { id: true, code: true, name: true, phone: true, email: true, ownerId: true }, orderBy: { createdAt: "asc" } }),
+    db.crmCustomer.findMany({
+      where: { AND: [{ spaceId }, customerViewWhere(scope)] },
+      select: { id: true, code: true, name: true, phone: true, email: true, ownerId: true },
+      orderBy: { createdAt: "asc" },
+    }),
   ]);
   return {
     sources,
@@ -89,12 +97,12 @@ async function requireCrmSpace(spaceId: string): Promise<{ spaceId: string; user
 }
 
 export async function getCustomerExcelMeta(spaceId: string): Promise<CustomerExcelMeta> {
-  const { spaceId: sid, userId } = await requireCrmSpace(spaceId);
-  const [canImport, canUpdate, canExport] = await Promise.all([
-    userHasPermission(userId, sid, "customer.create"),
-    userHasPermission(userId, sid, "customer.edit_own"),
-    userHasPermission(userId, sid, "customer.export"),
-  ]);
+  const session = await requireAuth();
+  const { spaceId: sid } = await requireCrmSpace(spaceId);
+  // OGS-174: cờ theo cùng lớp kiểm quyền với máy chủ (Finance chỉ đọc → không nhập / cập nhật được).
+  const policy = await loadCustomerPolicy(session, sid);
+  const has = policy?.has ?? (() => false);
+  const [canImport, canUpdate, canExport] = [has("customer.create"), has("customer.edit_own"), has("customer.export")];
   if (!canImport) return { canImport, canUpdate, canExport, sources: [], members: [], customFields: [] };
   const [sources, members, fields] = await Promise.all([
     db.crmLeadSource.findMany({ where: { spaceId: sid, active: true }, select: { name: true }, orderBy: { order: "asc" } }),
@@ -149,7 +157,7 @@ export async function previewCustomerImport(spaceId: string, table: string[][]):
   const sid = await assertSpaceAccess(session, spaceId, "customer.create");
   await requireCrmSpace(sid);
   const rows = parseInput(tableSchema, table);
-  const [ctx, policy] = await Promise.all([loadContext(sid), loadCustomerPolicy(session, sid)]);
+  const [ctx, policy] = await Promise.all([loadContext(sid, session.user.workScope), loadCustomerPolicy(session, sid)]);
   const parsed = parseCustomerImport(rows, ctx);
   const guarded = guardExistingRows(parsed.rows, updateGuard(ctx, policy));
   return { fileError: parsed.fileError, ignoredHeaders: parsed.ignoredHeaders, rows: guarded.map(previewRow) };
@@ -191,7 +199,7 @@ export async function commitCustomerImport(spaceId: string, table: string[][], m
   await requireCrmSpace(sid);
   const m = parseInput(modeSchema, mode);
   if (m === "update") await assertSpaceAccess(session, sid, "customer.edit_own");
-  const [ctx, policy] = await Promise.all([loadContext(sid), loadCustomerPolicy(session, sid)]);
+  const [ctx, policy] = await Promise.all([loadContext(sid, session.user.workScope), loadCustomerPolicy(session, sid)]);
   const parsed = parseCustomerImport(parseInput(tableSchema, table), ctx);
   if (parsed.fileError) throw new ActionError(parsed.fileError);
   // Dòng trùng khách của người khác / đổi người phụ trách mà không có "customer.edit" → dòng lỗi (không ghi).
@@ -210,6 +218,8 @@ export async function commitCustomerImport(spaceId: string, table: string[][], m
   }
 
   const userId = session.user.id;
+  // OGS-174: khách mới do Manager / Staff nhập gắn team = phòng ban chính của người nhập (CEO / Admin: chưa gắn team).
+  const teamId = newCustomerTeamId(session.user.workScope);
   // Khách mới từ file nhận Trạng thái hồ sơ mặc định (Pitching — OGS-57).
   const profileStatusId = todo.some((t) => t.status === "create") ? await defaultProfileStatusFor(sid) : null;
   for (let i = 0; i < todo.length; i += BATCH) {
@@ -241,7 +251,7 @@ export async function commitCustomerImport(spaceId: string, table: string[][], m
             // Không ghi người phụ trách mà người import không có "customer.edit" → người import phụ trách.
             const ownerId = defaultCustomerOwner(policy?.has ?? (() => false), userId, provided.ownerId);
             const created = await tx.crmCustomer.create({
-              data: { spaceId: sid, code: await nextCustomerCode(tx, sid), name: d.name!, normalizedName: normalizeCustomerName(d.name!), profileStatusId, ...provided, ownerId, createdById: userId },
+              data: { spaceId: sid, code: await nextCustomerCode(tx, sid), name: d.name!, normalizedName: normalizeCustomerName(d.name!), profileStatusId, ...provided, ownerId, teamId, createdById: userId },
               select: { id: true, name: true },
             });
             customerId = created.id;
@@ -315,7 +325,8 @@ export async function exportCustomers(spaceId: string, customerIds: string[] | n
 
   const [customers, fields, metrics] = await Promise.all([
     db.crmCustomer.findMany({
-      where: { spaceId: sid, ...(ids ? { id: { in: ids } } : {}) },
+      // OGS-174: chỉ khách người xuất mở được (Manager / Staff: khách team mình hoặc mình phụ trách; People: không khách nào).
+      where: { AND: [{ spaceId: sid, ...(ids ? { id: { in: ids } } : {}) }, customerViewWhere(session.user.workScope)] },
       select: {
         id: true, code: true, name: true, phone: true, email: true, company: true, address: true, province: true, tags: true, notes: true, createdAt: true,
         leadSource: { select: { name: true } },
