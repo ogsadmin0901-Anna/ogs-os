@@ -19,6 +19,9 @@ export const CEO_ROLE_KEY = "ceo";
 export const FINANCE_ROLE_KEYS: readonly string[] = ["accountant", "finance"];
 /** People = HR Admin (OGS-168). */
 export const PEOPLE_ROLE_KEYS: readonly string[] = ["hr_admin"];
+/** Manager = vai Commercial Manager gán ở Tài khoản & quyền (OGS-174, Anna chốt 19/12). Tạo / chọn việc như Staff (Clients + Nội bộ). */
+export const MANAGER_ROLE_KEY = "commercial_manager";
+export const MANAGER_ROLE_KEYS: readonly string[] = [MANAGER_ROLE_KEY];
 
 export interface AreaActor {
   /** Admin hệ thống (enum ADMIN hoặc role isAdmin). */

@@ -173,7 +173,8 @@ export async function getCustomerStageName(spaceId: string, customerId: string):
 export async function listCustomerStages(input: { spaceId: string }): Promise<CustomerStageOption[]> {
   const access = await requireSales(parseInput(z.object({ spaceId: id }), input).spaceId);
   const stages = await ensureStages(access.spaceId);
-  const counts = await db.crmCustomer.groupBy({ by: ["customerStageId"], where: { spaceId: access.spaceId }, _count: { _all: true } });
+  // OGS-174: chỉ đếm khách người xem mở được (không lộ số khách team khác).
+  const counts = await db.crmCustomer.groupBy({ by: ["customerStageId"], where: { AND: [{ spaceId: access.spaceId }, access.customerWhere] }, _count: { _all: true } });
   const stageIds = new Set(stages.map((s) => s.id));
   const byStage = new Map<string, number>();
   for (const c of counts) {

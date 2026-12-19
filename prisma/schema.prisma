@@ -4324,6 +4324,11 @@ model CrmCustomer {
   taxCode              String?                 @db.VarChar(50)
   invoiceName          String?                 @db.VarChar(300)
   billingAddress       String?                 @db.Text
+  /// Team phụ trách khách (OGS-174, Anna chốt 16/12 + 19/12) — cùng danh mục phòng ban với work_item.team_id. Manager / Staff chỉ mở
+  /// khách gắn team mình (src/lib/tasks/work-view-model.ts customerViewWhere). null = chưa gắn team: chỉ CEO, Finance, người phụ trách
+  /// thấy. Khách mới do Manager / Staff tạo tự gán phòng ban chính của người tạo; CEO / Admin đổi ở đầu hồ sơ khách. Phòng bị xoá → null.
+  teamId               String?                 @map("team_id") @db.VarChar(30)
+  team                 HrDepartment?           @relation("CustomerTeam", fields: [teamId], references: [id], onDelete: SetNull)
   /// Người tạo — tự ghi khi tạo (khách cũ: null).
   createdById          String?                 @db.VarChar(30)
   createdBy            User?                   @relation("CustomerCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
@@ -4347,6 +4352,7 @@ model CrmCustomer {
   @@index([referrerId])
   @@index([partnerId])
   @@index([createdById])
+  @@index([teamId])
   @@map("crm_customer")
 }
 
@@ -4789,6 +4795,8 @@ model HrDepartment {
   jobTitles   HrJobTitle[]
   /// Việc gắn team này (OGS-171).
   workItems   WorkItem[] @relation("WorkItemTeam")
+  /// Khách gắn team này (OGS-174).
+  customers   CrmCustomer[] @relation("CustomerTeam")
 
   @@index([parentId])
   @@index([headEmployeeId])

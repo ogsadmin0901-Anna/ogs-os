@@ -182,6 +182,9 @@ export const SYSTEM_ROLES: { key: string; name: string; description: string; isA
   { key: "ceo", name: "CEO", description: "Giám đốc: quản lý hồ sơ NV + xem / sửa lương, thuế & bảo hiểm", isAdmin: false, sortOrder: 7 },
   // OGS-69: Kế toán — xem + quản lý Finance. Không tự gán cho ai (gán tay ở /roles).
   { key: "accountant", name: "Kế toán", description: "Finance: hợp đồng, hóa đơn, khoản chi, giao dịch NH, công nợ, chốt kỳ", isAdmin: false, sortOrder: 8 },
+  // OGS-174: Manager của bảng quyền V6.3 — thấy việc / khách của team mình (phòng ban chính + phòng con). Không tự gán cho ai (gán tay
+  // ở Tài khoản & quyền). DB đang chạy: prisma/sql/2026-12-19-ogs174-customer-team.sql.
+  { key: "commercial_manager", name: "Commercial Manager", description: "Quản lý thương mại: xem việc và khách của team mình", isAdmin: false, sortOrder: 9 },
 ];
 
 /** Map enum UserRole hiện tại → key system role (backfill UserRoleAssignment). */
@@ -257,6 +260,8 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "hr.view",
   ],
   accountant: ["finance.view", "finance.manage", "companyHub.view"],
+  // OGS-174: như Business Development (sale). DB đang chạy: prisma/sql/2026-12-19-ogs174-customer-team.sql.
+  commercial_manager: ["spaces.create", "goals.edit_own", "goals.view", "activity.view", "products.view", "companyHub.view"],
   operation: [
     "spaces.create",
     "goals.edit_own",

@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { assertId, isId } from "@/lib/ids";
 import { decideSpaceAccess, getSpaceMembership, isSystemAdmin, type AuthzSession } from "@/lib/permissions";
-import { customerViewWhere, isCustomerReadOnly, isCustomerWriteKey } from "@/lib/tasks/work-view-model";
+import { customerViewWhere, isCustomerReadOnly } from "@/lib/tasks/work-view-model";
 import {
   CUSTOMER_REASSIGN_DENIED,
   customerCan,
@@ -41,9 +41,8 @@ export async function loadCustomerPolicy(session: AuthzSession, spaceId: unknown
   ]);
   if (!membership && !(isAdmin && space)) return null;
   // OGS-174: Finance chỉ đọc hồ sơ khách — quyền sửa customer.* luôn tắt.
-  const readOnly = isCustomerReadOnly(session.user.workScope);
-  const has: HasSpacePermission = (key) =>
-    !(readOnly && isCustomerWriteKey(key)) && decideSpaceAccess({ userId, spaceId, isAdmin, membership }, key);
+  const customerReadOnly = isCustomerReadOnly(session.user.workScope);
+  const has: HasSpacePermission = (key) => decideSpaceAccess({ userId, spaceId, isAdmin, membership, customerReadOnly }, key);
   return { spaceId, userId, has, can: (ownerId) => customerCan(has, userId, ownerId) };
 }
 

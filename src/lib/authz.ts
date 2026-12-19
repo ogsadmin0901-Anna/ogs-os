@@ -23,6 +23,7 @@ import { isAiCaller } from "@/lib/hr-fin/hr-fin-access";
 import { isHrFinSpaceType } from "@/lib/hr-fin/hr-fin-model";
 import { OWN_PERMISSION, resolveSpacePermission } from "@/lib/space-permissions";
 import { allowedSpaceTypeWhere, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
+import { isCustomerReadOnly } from "@/lib/tasks/work-view-model";
 import {
   assertCanEditWorkItem,
   loadVisibleWorkItem,
@@ -131,7 +132,14 @@ export function isSpaceTypeBlockedFor(session: AuthzSession, type: string | null
 }
 
 function actorOf(session: AuthzSession, access: SpaceAccess): SpaceActor {
-  return { userId: session.user.id, spaceId: access.spaceId, isAdmin: access.isAdmin, membership: access.membership };
+  return {
+    userId: session.user.id,
+    spaceId: access.spaceId,
+    isAdmin: access.isAdmin,
+    membership: access.membership,
+    // OGS-174: Finance chỉ đọc hồ sơ khách — mọi assertSpaceAccess(…, "customer.create" / edit / delete / import…) đều chặn.
+    customerReadOnly: isCustomerReadOnly(session.user.workScope),
+  };
 }
 
 /** Space xem được VÀ có quyền `level` — ngược lại ném `notFound` (không xem được) hoặc câu thiếu quyền. */

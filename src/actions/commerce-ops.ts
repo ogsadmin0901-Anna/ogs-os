@@ -8,6 +8,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { isId, listReadableSpaceIds } from "@/lib/authz";
@@ -99,7 +100,8 @@ export async function listCommerceOps(tab: CommerceTab, filter: OpsFilter): Prom
 /** Khách người dùng xem được (thành viên space CRM của khách / ADMIN). */
 async function readableCustomerWhere(session: AuthSession): Promise<Prisma.CrmCustomerWhereInput> {
   const readable = await listReadableSpaceIds(session);
-  return { space: { type: "CRM", ...(readable === "ALL" ? {} : { id: { in: readable } }) } };
+  // OGS-174: AND phạm vi mở hồ sơ khách (Manager / Staff: khách team mình hoặc mình phụ trách).
+  return { AND: [{ space: { type: "CRM", ...(readable === "ALL" ? {} : { id: { in: readable } }) } }, customerViewWhere(session.user.workScope)] };
 }
 
 /** Lựa chọn của form tạo / sửa. Khách và dự án chọn độc lập (không bắt buộc đã gắn với nhau — spec mục 12). */

@@ -5,7 +5,6 @@ import { readableWorkItemWhere, workItemDeniedReason, type AuthzSession } from "
 import { vnToday, type Ymd } from "@/lib/calendar-time";
 import { getAgentAssigneeIds } from "@/lib/work-kind/work-kind-server";
 import { hrFinHiddenSpaceWhere, hrFinHiddenWhere } from "@/lib/hr-fin/hr-fin-access";
-import { workViewWhere } from "@/lib/tasks/work-view-model";
 import {
   ALL_WORK_PAGE_SIZE,
   ALL_WORK_SHORTCUTS,
@@ -29,12 +28,13 @@ import {
 // đã kiểm quyền "Xem tất cả việc" (src/lib/all-work/all-work-access.ts). Lọc, xếp, cắt trang và đếm đều ở DB.
 // OGS-148: quyền "Xem tất cả việc" KHÔNG mở space HR & FIN — mọi truy vấn ở đây AND thêm hrFinHiddenWhere(người xem) (chỉ Admin hệ thống +
 // thành viên space đó thấy việc HR & FIN): danh sách, số đếm, nhóm, thẻ CEO "Chưa gán người", lựa chọn bộ lọc, trang chi tiết.
-// OGS-174: "Xem tất cả việc" chỉ GOM việc người xem đã được thấy theo bảng quyền V6.3 — lớp chặn `viewerWhere` = HR & FIN + vai trò ×
-// Không gian (workViewWhere; CEO / Admin = không giới hạn).
+// OGS-174: "Xem tất cả việc" chỉ GOM việc người xem đã được thấy (spec mục 8) — CEO / Admin (phạm vi "all"): như OGS-141 (mọi việc trừ
+// HR & FIN). Người khác: đúng tập readableWorkItemWhere (thành viên space + Mức bảo mật + vai trò × Không gian), không mở rộng.
 
 /** Lớp chặn của người xem ở mọi truy vấn màn này (OGS-148 + OGS-174). */
 function viewerWhere(session: AuthzSession): Prisma.WorkItemWhereInput {
-  return { AND: [hrFinHiddenWhere(session), workViewWhere(session.user.workScope)] };
+  if (session.user.workScope.kind === "all") return { AND: [hrFinHiddenWhere(session)] };
+  return { AND: [hrFinHiddenWhere(session), readableWorkItemWhere(session)] };
 }
 
 const NAMED = { select: { id: true, name: true } } as const;

@@ -8,6 +8,7 @@ import { ActionError } from "@/lib/action-error";
 import { customerCan } from "@/lib/crm/customer-permissions";
 import { changeLogWhere } from "@/lib/crm/customer-change-log-where";
 import { dealOutcome, type DealOutcome } from "@/lib/crm/deal-outcome";
+import { canSetCustomerTeam } from "@/lib/tasks/work-view-model";
 
 // Khách hàng là trung tâm (customer 360): thông tin + chỉ số deal / tương tác của 1 khách, danh sách deal của khách.
 // Port phần CRM của arena src/actions/sales/orders-customer.ts — doanh thu / đã thu / công nợ / đơn hàng đã bỏ cùng Bán hàng.
@@ -49,6 +50,8 @@ export interface Customer360 {
     leadSource: { id: string; name: string } | null;
     /** Nhóm khách hàng (EXC-2176) — null = chưa có nhóm. */
     customerGroup: { id: string; name: string } | null;
+    /** OGS-174: nhóm phụ trách (team_id) — Manager / Staff chỉ mở khách gắn nhóm mình. null = chưa gắn nhóm. */
+    team: { id: string; name: string } | null;
   };
   metrics: {
     /** Σ doanh thu dự kiến (dealValue) của deal đang mở. */
@@ -79,6 +82,8 @@ export interface Customer360 {
     billingView: boolean;
     /** OGS-93: Admin hệ thống — thấy nút đổi Mã KH (server kiểm lại ở changeCustomerCode). */
     changeCode: boolean;
+    /** OGS-174: CEO / Admin gắn / đổi nhóm phụ trách (server kiểm lại ở setCustomerTeam). */
+    setTeam: boolean;
   };
   permissions: SalesPermission[];
   me: PersonRef;
@@ -136,6 +141,7 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
       profileStatus: { select: { id: true, name: true, color: true } },
       leadSource: { select: { id: true, name: true } },
       customerGroup: { select: { id: true, name: true } },
+      team: { select: { id: true, name: true } },
     },
   });
   if (!customer) return null;
@@ -180,6 +186,7 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
       financeView: access.hasSpace("customer.finance.view"),
       billingView: access.hasSpace("customer.billing.view"),
       changeCode: access.isSystemAdmin,
+      setTeam: canSetCustomerTeam(access.workScope, false),
     },
     permissions: access.permissions,
     me: { id: access.userId, name: access.userName },

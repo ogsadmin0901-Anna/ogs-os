@@ -5280,7 +5280,8 @@
           "nhan": "Nhãn",
           "website": "Website",
           "thaoTacQuaClaudeMcp": "Thao tác qua Claude/MCP",
-          "maKH": "Mã KH"
+          "maKH": "Mã KH",
+          "nhomPhuTrach": "Nhóm phụ trách"
         },
         "customerChangeLog": {
           "khongTaiThemDuoc": "Không tải thêm được",
@@ -5607,7 +5608,12 @@
           "xemTatCaThayDoi": "Xem tất cả {changes} thay đổi",
           "taoKhachHang": "Tạo khách hàng",
           "trong2": "trống",
-          "doiThanh": "đổi thành"
+          "doiThanh": "đổi thành",
+          "nhomPhuTrach": "Nhóm phụ trách",
+          "chuaGanNhom": "Chưa gắn nhóm",
+          "daGanNhom": "Đã đổi nhóm phụ trách",
+          "khongDoiDuocNhom": "Không đổi được nhóm phụ trách",
+          "goiYNhom": "Khách chưa gắn nhóm: chỉ CEO, Finance và người phụ trách khách thấy."
         },
         "customerSkeletons": {
           "dangTai": "Đang tải",
@@ -11328,6 +11334,8 @@
     "nhanKhongTonTai": "Nhãn không tồn tại hoặc đã bị xoá",
     "viecConLayKhongGian": "Việc con lấy Không gian, khách, nhãn, dự án, dịch vụ của việc cha — sửa ở việc cha",
     "dealKhongThuocKhachDaChon": "Deal không thuộc khách đã chọn",
-    "thoiDiemKhongHopLe": "Thời điểm không hợp lệ"
+    "thoiDiemKhongHopLe": "Thời điểm không hợp lệ",
+    "chiCeoHoacAdminGanNhom": "Chỉ CEO hoặc Quản trị viên được gắn nhóm phụ trách cho khách",
+    "nhomPhuTrachKhongTonTai": "Nhóm phụ trách không tồn tại hoặc đã ngừng dùng — chọn nhóm khác"
   }
 }
