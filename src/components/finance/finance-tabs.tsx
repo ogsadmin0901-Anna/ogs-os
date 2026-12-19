@@ -11,7 +11,7 @@ import { deleteFinExpense } from "@/actions/finance-expenses";
 import { deleteFinBankTransaction } from "@/actions/finance-bank";
 import { deleteFinVendor } from "@/actions/finance-vendors";
 import { lockFinPeriod, unlockFinPeriod } from "@/actions/finance-periods";
-import { CONTRACT_STATUSES, type BankDirection, type ContractKind } from "@/lib/finance/finance-catalog";
+import { CONTRACT_STATUSES, REVENUE_TYPES, type BankDirection, type ContractKind } from "@/lib/finance/finance-catalog";
 import { PAYMENT_STATUS } from "@/lib/finance/finance-formulas";
 import { monthLabel, normalizeUnlockReason, UNLOCK_REASON_MAX } from "@/lib/finance/period-lock";
 import { finMessages, fmt, type FinLocale } from "@/lib/finance/pnl-i18n";
@@ -31,6 +31,7 @@ import {
   useFinFmt,
   useFinValueLabels,
   usePaymentStatusLabel,
+  type ExtraFilter,
   type FinFmt,
 } from "@/components/finance/finance-ui";
 import { useTranslations } from "next-intl";
@@ -67,6 +68,7 @@ function ListFrame<T>({
   filter,
   setFilter,
   filterOptions,
+  extraFilter,
 }: {
   title: string;
   emptyTitle: string;
@@ -86,6 +88,7 @@ function ListFrame<T>({
   filter?: string;
   setFilter?: (v: string) => void;
   filterOptions?: readonly { value: string; label: string }[];
+  extraFilter?: ExtraFilter;
 }) {
   const tr = useTranslations("components.finance.financeTabs");
   const add = onAdd ? <AddButton label={addLabel} onClick={onAdd} /> : null;
@@ -100,6 +103,7 @@ function ListFrame<T>({
         filter={filter}
         onFilter={setFilter}
         filterOptions={filterOptions}
+        extraFilter={extraFilter}
         action={add}
       />
       {filtered.length === 0 ? (
@@ -107,6 +111,7 @@ function ListFrame<T>({
           onClear={() => {
             setSearch("");
             setFilter?.("");
+            extraFilter?.onChange("");
           }}
         />
       ) : (
@@ -204,15 +209,24 @@ export function InvoicesTab({ rows, options, canManage }: { rows: InvoiceRow[]; 
   const tr = useTranslations("components.finance.financeTabs");
   const f = useFinFmt();
   const paymentLabel = usePaymentStatusLabel();
+  const vl = useFinValueLabels();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
+  const [revenueType, setRevenueType] = useState("");
   const [adding, setAdding] = useState(false);
-  const filtered = rows.filter((r) => (!filter || r.paymentStatus === filter) && matchSearch(search, r.code, r.contractCode, r.contractTitle, r.invoiceNo));
+  const filtered = rows.filter(
+    (r) =>
+      (!filter || r.paymentStatus === filter) &&
+      (!revenueType || r.revenueType === revenueType) &&
+      matchSearch(search, r.code, r.contractCode, r.contractTitle, r.invoiceNo),
+  );
   const columns: OsColumn<InvoiceRow>[] = [
     { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <Link href={`/finance/invoices/${r.id}`} className="font-semibold text-[#1E3A2B] hover:underline">{r.code}</Link>, mobileCell: (r) => r.code },
     { key: "con", header: "CON", cell: (r) => <Link href={`/finance/contracts/${r.contractId}`} className="hover:underline" title={r.contractTitle}>{r.contractCode}</Link>, mobileCell: (r) => r.contractCode },
     { key: "issue", header: tr("ngay"), cell: (r) => f.ymd(r.issueDate) },
     { key: "due", header: tr("han"), cell: (r) => f.ymd(r.dueDate) },
+    // OGS-182: Đặt cọc / Thu hộ hiện chip vàng — không tính vào Doanh thu ghi nhận / KPI.
+    { key: "revenueType", header: tr("loaiDoanhThu"), cell: (r) => <StatusChip label={vl.revenueType(r.revenueType)} tone={r.revenueType === "REVENUE" ? "green" : "yellow"} /> },
     { key: "gross", header: tr("gomVAT"), className: "text-right", cell: (r) => money(f, r.gross) },
     { key: "received", header: tr("daVeOGS"), className: "text-right", cell: (r) => money(f, r.received) },
     { key: "outstanding", header: tr("outstanding"), className: "text-right", cell: (r) => money(f, r.outstanding) },
@@ -238,6 +252,7 @@ export function InvoicesTab({ rows, options, canManage }: { rows: InvoiceRow[]; 
         filter={filter}
         setFilter={setFilter}
         filterOptions={Object.values(PAYMENT_STATUS).filter((v) => v !== PAYMENT_STATUS.NO_INVOICE).map((v) => ({ value: v, label: paymentLabel(v) }))}
+        extraFilter={{ label: tr("loaiDoanhThu"), value: revenueType, onChange: setRevenueType, options: REVENUE_TYPES.map((v) => ({ value: v, label: vl.revenueType(v) })) }}
       />
       {adding && options && <InvoiceFormDialog open initial={null} options={options} onClose={() => setAdding(false)} />}
     </>

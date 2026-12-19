@@ -7,9 +7,12 @@ import {
   COLLECTION_ROUTES,
   CONTRACT_KINDS,
   CONTRACT_STATUSES,
+  DEFAULT_REVENUE_TYPE,
   LEG_ROUTES,
   REVENUE_RECOGNITIONS,
+  REVENUE_TYPES,
   legReachesOgs,
+  type RevenueType,
 } from "@/lib/finance/finance-catalog";
 import type { PaymentStatus } from "@/lib/finance/finance-formulas";
 
@@ -108,6 +111,8 @@ export interface InvoiceRow {
   vatRate: number;
   docUrl: string | null;
   note: string | null;
+  /** OGS-182: Loại doanh thu — chỉ "REVENUE" cộng vào Doanh thu ghi nhận / KPI. */
+  revenueType: RevenueType;
   gross: number;
   received: number;
   outstanding: number;
@@ -376,6 +381,8 @@ export const invoiceSchema = z
     vatRate: vatRate.nullish().transform((v) => (v === undefined ? null : v)),
     docUrl,
     note: text(4000, "Ghi chú"),
+    /** OGS-182: không gửi (lời gọi cũ) → Doanh thu. */
+    revenueType: oneOf(REVENUE_TYPES, "Loại doanh thu").default(DEFAULT_REVENUE_TYPE),
   })
   .superRefine((v, ctx) => {
     if (v.issueDate && v.dueDate && v.dueDate < v.issueDate) ctx.addIssue({ code: "custom", message: FIN_MSG.dueBeforeIssue, path: ["dueDate"] });

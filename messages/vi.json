@@ -2817,7 +2817,9 @@
         "changThu2": "Chặng thu",
         "chiChangCoDichOGS": "Chỉ chặng có đích OGS và đã nối giao dịch NH chiều Vào mới tính vào Đã về OGS.",
         "themChang": "Thêm chặng",
-        "chuaCoChangThu": "Chưa có chặng thu"
+        "chuaCoChangThu": "Chưa có chặng thu",
+        "loaiDoanhThu": "Loại doanh thu",
+        "khongTinhDoanhThu": "Hóa đơn này không được tính vào Doanh thu ghi nhận và KPI."
       },
       "financeForms": {
         "daLuuNhaCungCap": "Đã lưu nhà cung cấp",
@@ -2887,7 +2889,9 @@
         "taiKhoan": "Tài khoản",
         "doiTacGiaoDich": "Đối tác giao dịch",
         "maThamChieu": "Mã tham chiếu",
-        "tienD": "{value} ₫"
+        "tienD": "{value} ₫",
+        "loaiDoanhThu": "Loại doanh thu",
+        "loaiDoanhThuHint": "Chỉ \"Doanh thu\" được tính vào Doanh thu ghi nhận và KPI. Đặt cọc, Thu hộ (TK 3388) không tính."
       },
       "financeTabs": {
         "dong": "{length} / {length2} dòng",
@@ -2949,7 +2953,8 @@
         "nhaCungCapDungCho": "Nhà cung cấp dùng cho khoản chi và làm đối tác thu hộ của hợp đồng.",
         "timMaVENTenMa": "Tìm mã VEN, tên, mã số thuế…",
         "outstanding": "Còn phải thu",
-        "daysOverdue": "Số ngày quá hạn"
+        "daysOverdue": "Số ngày quá hạn",
+        "loaiDoanhThu": "Loại doanh thu"
       },
       "annexes": {
         "hoacDanLink": "hoặc dán link",
@@ -10571,6 +10576,11 @@
       "DONE": "Hoàn thành",
       "BLOCKED": "Tạm hoãn",
       "CANCELLED": "Hủy"
+    },
+    "finRevenueType": {
+      "REVENUE": "Doanh thu",
+      "DEPOSIT": "Đặt cọc",
+      "COLLECTION_3388": "Thu hộ (TK 3388)"
     },
     "hrFinWorkType": {
       "hr": "Việc HR",

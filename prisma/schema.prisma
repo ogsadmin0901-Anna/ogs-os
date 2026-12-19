@@ -5754,6 +5754,14 @@ model FinContract {
   @@map("fin_contract")
 }
 
+/// OGS-182: loại tiền của hóa đơn. Chỉ REVENUE cộng vào Doanh thu ghi nhận (báo cáo DT/CP/LN, KPI doanh thu CEO) — luật ở
+/// src/lib/finance/finance-catalog.ts countsAsRevenue.
+enum FinRevenueType {
+  REVENUE // Doanh thu
+  DEPOSIT // Đặt cọc
+  COLLECTION_3388 // Thu hộ (TK 3388)
+}
+
 /// Hóa đơn INV-YYYY-### — đúng 1 hợp đồng (khóa ngoại không rỗng). Khóa kỳ theo issueDate.
 model FinInvoice {
   id          String      @id @default(cuid(2)) @db.VarChar(30)
@@ -5767,6 +5775,9 @@ model FinInvoice {
   vatRate     Decimal     @default(10) @db.Decimal(5, 2)
   docUrl      String?     @db.VarChar(1000)
   note        String?     @db.Text
+  /// OGS-182: Loại doanh thu — bắt buộc, mặc định REVENUE. Hóa đơn cũ được gắn lại qua lệnh chuyển dữ liệu có duyệt
+  /// (npm run data:v63 — src/lib/import/data-fix*.ts), không sửa bằng SQL tự chạy.
+  revenueType FinRevenueType @default(REVENUE) @map("revenue_type")
   createdById String?     @db.VarChar(30)
   createdBy   User?       @relation("FinInvoiceCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt   DateTime    @default(now()) @db.Timestamptz()

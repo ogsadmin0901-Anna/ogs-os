@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FormGrid, OS_ACTION_CLASS, OsTable, SectionCard, StatusChip, type OsColumn } from "@/components/os/os-ui";
 import { deleteFinContract } from "@/actions/finance-contracts";
 import { deleteFinInvoice, deleteFinInvoiceLeg } from "@/actions/finance-invoices";
-import { type CollectionRoute, type ContractKind, type LegRoute } from "@/lib/finance/finance-catalog";
+import { countsAsRevenue, type CollectionRoute, type ContractKind, type LegRoute } from "@/lib/finance/finance-catalog";
 import type { ContractRow, ExpenseRow, FinanceOptions, FinanceViewer, InvoiceRow, LegRow } from "@/lib/finance/finance-model";
 import { ContractFormDialog, InvoiceFormDialog, LegFormDialog } from "@/components/finance/finance-forms";
 import {
@@ -212,6 +212,8 @@ export function ContractDetailView({
 export function InvoiceDetailView({ invoice: inv, legs, viewer, options }: { invoice: InvoiceRow; legs: LegRow[]; viewer: FinanceViewer; options: FinanceOptions | null }) {
   const t = useTranslations("components.finance.financeDetail");
   const f = useFinFmt();
+  const vl = useFinValueLabels();
+  const isRevenue = countsAsRevenue(inv.revenueType);
   const tlLegRoute = useTranslations("common.legRoute");
   const [editing, setEditing] = useState(false);
   const [leg, setLeg] = useState<{ row: LegRow | null } | null>(null);
@@ -280,6 +282,7 @@ export function InvoiceDetailView({ invoice: inv, legs, viewer, options }: { inv
             { label: t("hanThanhToan"), value: f.ymd(inv.dueDate) },
             { label: t("tienTruocVAT"), value: money(t, f, inv.amountExVat) },
             { label: "VAT%", value: `${inv.vatRate}%` },
+            { label: t("loaiDoanhThu"), value: <StatusChip label={vl.revenueType(inv.revenueType)} tone={isRevenue ? "green" : "yellow"} /> },
             { label: t("chungTu"), value: <DocLink url={inv.docUrl} /> },
             { label: t("ghiChu"), value: inv.note ?? "—" },
           ]}
@@ -293,6 +296,11 @@ export function InvoiceDetailView({ invoice: inv, legs, viewer, options }: { inv
             <ReadonlyField label={t("paymentStatus")} value={<PaymentChip status={inv.paymentStatus} />} />
           </FormGrid>
         </div>
+        {!isRevenue && (
+          <p role="note" className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+            {t("khongTinhDoanhThu")}
+          </p>
+        )}
         {inv.overReceived && (
           <p role="status" className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
             {t("tongCacChangVeOGS")}

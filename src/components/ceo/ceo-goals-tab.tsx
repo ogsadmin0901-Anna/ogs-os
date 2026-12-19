@@ -4,19 +4,13 @@ import { AlertTriangle, Plus, Target } from "lucide-react";
 import type { Ymd } from "@/lib/calendar-time";
 import type { AuthzSession } from "@/lib/permissions";
 import { bizMessages, type BizLocale, type BizMessages } from "@/lib/ceo/goal-business-i18n";
-import {
-  formatPeriod,
-  formatTargetLabel,
-  formatUpdated,
-  formatYmdShort,
-  sourceLabel,
-} from "@/lib/ceo/goal-business-model";
+import { formatPeriod, formatTargetLabel, sourceLabel } from "@/lib/ceo/goal-business-model";
 import { loadBusinessTab } from "@/lib/ceo/goal-business-server";
-import type { BizDecisionView, BizGoalView } from "@/lib/ceo/goal-business-types";
-import { KpiGrid, OS_ACTION_CLASS, OsTable, SectionCard, StatusChip, type OsColumn } from "@/components/os/os-ui";
+import type { BizGoalView } from "@/lib/ceo/goal-business-types";
+import { KpiGrid, OS_ACTION_CLASS, SectionCard } from "@/components/os/os-ui";
+import { CeoDecisionTable, CeoGoalTable } from "@/components/ceo/ceo-goals-tables";
 import { ScreenEmpty } from "@/components/screen-state";
-import { BizDiff, BizPct, BizResult, BizTarget } from "@/components/ceo/biz-values";
-import { cn } from "@/lib/utils";
+import { BizPct, BizResult, BizTarget } from "@/components/ceo/biz-values";
 
 // Tab "Mục tiêu kinh doanh" của Tổng quan CEO (OGS-78, spec 03.2): 3 thẻ KPI + bảng mục tiêu + khối Việc cần quyết.
 // Server component — trang đã qua cổng ceoPageAccess (ceo.view) trước khi render. Số tiền theo finance.view (loader đã ẩn).
@@ -64,14 +58,7 @@ export async function CeoGoalsTab({ session, today, locale }: { session: AuthzSe
       </KpiGrid>
 
       <SectionCard title={t.table.title} subtitle={t.table.subtitle} action={<UpdateButton t={t} />}>
-        <OsTable
-          columns={goalColumns(t, locale)}
-          rows={data.goals}
-          rowKey={(g) => g.id}
-          openHref={(g) => goalHref(g.id)}
-          openLabel={t.table.open}
-          mobileOpenLabel={t.table.mobileOpen}
-        />
+        <CeoGoalTable goals={data.goals} locale={locale} />
       </SectionCard>
 
       <SectionCard title={t.decisions.title} subtitle={t.decisions.subtitle}>
@@ -93,69 +80,10 @@ export async function CeoGoalsTab({ session, today, locale }: { session: AuthzSe
             ))}
           </ul>
         )}
-        <OsTable
-          columns={decisionColumns(t)}
-          rows={data.decisions}
-          rowKey={(d) => d.id}
-          openHref={(d) => `${goalHref(d.goal.id)}?tab=decisions`}
-          openLabel={t.table.open}
-          mobileOpenLabel={t.table.mobileOpen}
-          empty={<p className="py-4 text-center text-[12px] text-slate-500">{t.decisions.empty}</p>}
-        />
+        <CeoDecisionTable decisions={data.decisions} locale={locale} />
       </SectionCard>
     </div>
   );
-}
-
-// ---------- Bảng mục tiêu ----------
-
-function goalColumns(t: BizMessages, locale: BizLocale): OsColumn<BizGoalView>[] {
-  return [
-    { key: "goal", header: t.table.goal, mobile: "title", className: "min-w-[180px]", cell: (g) => <span className="font-semibold text-[#1A2B20]">{g.title}</span> },
-    { key: "period", header: t.table.period, className: "whitespace-nowrap", cell: (g) => formatPeriod(g.periodStart, g.periodEnd) },
-    { key: "result", header: t.table.result, className: "whitespace-nowrap", cell: (g) => <BizResult goal={g} t={t} locale={locale} /> },
-    { key: "target", header: t.table.target, className: "whitespace-nowrap", cell: (g) => <BizTarget goal={g} t={t} locale={locale} /> },
-    { key: "diff", header: t.table.diff, className: "whitespace-nowrap", cell: (g) => <BizDiff goal={g} t={t} locale={locale} /> },
-    { key: "pct", header: t.table.pct, className: "whitespace-nowrap", cell: (g) => <BizPct goal={g} t={t} locale={locale} /> },
-    {
-      key: "owner",
-      header: t.table.owner,
-      cell: (g) => (g.owner ? g.owner.name : <span className="font-medium text-red-600">{t.table.noOwner}</span>),
-    },
-    { key: "source", header: t.table.source, className: "min-w-[140px] text-[11px] text-slate-500", cell: (g) => sourceLabel(g.source, t) },
-    {
-      key: "updated",
-      header: t.table.updated,
-      className: "whitespace-nowrap text-[11px] text-slate-500",
-      cell: (g) => formatUpdated(g.updatedAt, g.updatedIsComputed),
-    },
-  ];
-}
-
-// ---------- Việc cần quyết ----------
-
-function decisionColumns(t: BizMessages): OsColumn<BizDecisionView>[] {
-  return [
-    { key: "decision", header: t.decisions.decision, mobile: "title", className: "min-w-[160px]", cell: (d) => <span className="font-semibold text-[#1A2B20]">{d.title}</span> },
-    { key: "status", header: t.decisions.status, mobile: "status", cell: (d) => <StatusChip label={t.decisionStatus[d.status]} tone="yellow" /> },
-    { key: "decider", header: t.decisions.decider, cell: (d) => d.decider?.name ?? t.decisions.none },
-    {
-      key: "due",
-      header: t.decisions.due,
-      className: "whitespace-nowrap",
-      cell: (d) =>
-        d.dueDate ? (
-          <span className={cn("tabular-nums", d.overdue && "font-semibold text-red-600")}>
-            {formatYmdShort(d.dueDate)}
-            {d.overdue && ` · ${t.decisions.overdue}`}
-          </span>
-        ) : (
-          t.decisions.none
-        ),
-    },
-    { key: "reason", header: t.decisions.reason, className: "max-w-[280px]", cell: (d) => <span className="line-clamp-2 break-words">{d.reason || t.decisions.none}</span> },
-    { key: "goal", header: t.decisions.goal, className: "max-w-[220px] text-slate-500", cell: (d) => <span className="line-clamp-2 break-words">{d.goal.title}</span> },
-  ];
 }
 
 // ---------- 3 thẻ KPI ----------
@@ -206,6 +134,7 @@ function RevenueCard({ goal, t, locale }: { goal: BizGoalView | null; t: BizMess
   return (
     <BizCard title={t.cards.revenue} href={goalHref(goal.id)} footer={<CardFooter goal={goal} t={t} />}>
       <BizResult goal={goal} t={t} locale={locale} className="block text-[22px] leading-tight" />
+      <p className="text-[10px] text-slate-500">{t.cards.revenueNote}</p>
       <dl className="mt-1 space-y-0.5 text-[11px] text-slate-600">
         <div className="flex flex-wrap gap-1">
           <dt>{t.cards.target}:</dt>

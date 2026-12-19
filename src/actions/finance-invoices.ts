@@ -31,6 +31,7 @@ async function invoiceData(tx: Tx, data: InvoiceInput) {
     vatRate: data.vatRate ?? Number(contract.vatRate),
     docUrl: data.docUrl,
     note: data.note,
+    revenueType: data.revenueType,
   };
 }
 

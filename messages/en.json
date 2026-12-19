@@ -2817,7 +2817,9 @@
         "changThu2": "Collection legs",
         "chiChangCoDichOGS": "Only legs ending at OGS and matched to an incoming bank transaction count as Received by OGS.",
         "themChang": "Add leg",
-        "chuaCoChangThu": "No collection legs yet"
+        "chuaCoChangThu": "No collection legs yet",
+        "loaiDoanhThu": "Revenue type",
+        "khongTinhDoanhThu": "This invoice is not counted in recognised revenue or KPIs."
       },
       "financeForms": {
         "daLuuNhaCungCap": "Vendor saved",
@@ -2887,7 +2889,9 @@
         "taiKhoan": "Account",
         "doiTacGiaoDich": "Counterparty",
         "maThamChieu": "Reference",
-        "tienD": "VND {value}"
+        "tienD": "VND {value}",
+        "loaiDoanhThu": "Revenue type",
+        "loaiDoanhThuHint": "Only \"Revenue\" counts toward recognised revenue and KPIs. Deposits and collections on behalf (acc. 3388) do not."
       },
       "financeTabs": {
         "dong": "{length} / {length2} rows",
@@ -2949,7 +2953,8 @@
         "nhaCungCapDungCho": "Vendors are used for expenses and as collecting partners on contracts.",
         "timMaVENTenMa": "Search VEN code, name, tax code…",
         "outstanding": "Outstanding",
-        "daysOverdue": "Days Overdue"
+        "daysOverdue": "Days Overdue",
+        "loaiDoanhThu": "Revenue type"
       },
       "annexes": {
         "hoacDanLink": "or paste a link",
@@ -10571,6 +10576,11 @@
       "DONE": "Completed",
       "BLOCKED": "On hold",
       "CANCELLED": "Cancelled"
+    },
+    "finRevenueType": {
+      "REVENUE": "Revenue",
+      "DEPOSIT": "Deposit",
+      "COLLECTION_3388": "Collection on behalf (acc. 3388)"
     },
     "hrFinWorkType": {
       "hr": "HR task",

@@ -34,6 +34,7 @@ const vi = {
   notAchieved: "Chưa đạt",
   cards: {
     revenue: "Doanh thu năm",
+    revenueNote: "Không gồm Đặt cọc, Thu hộ",
     nmv: "NMV theo kênh",
     direct: "Direct",
     pmax: "PMAX",
@@ -94,7 +95,7 @@ const vi = {
     periodStart: "Kỳ đo từ",
     periodEnd: "Kỳ đo đến",
     source: "Nguồn số",
-    sourceHint: "Finance tự lấy tổng hóa đơn trước VAT trong kỳ đo. NMV, tỷ lệ chi phí bán hàng hiện \"Chưa có\".",
+    sourceHint: "Finance tự lấy tổng hóa đơn loại Doanh thu trước VAT trong kỳ đo (không gồm Đặt cọc, Thu hộ). NMV, tỷ lệ chi phí bán hàng hiện \"Chưa có\".",
     projects: "Dự án liên kết",
     projectsHint: "Chỉ hiện dự án bạn xem được.",
     projectsSearch: "Tìm dự án…",
@@ -164,6 +165,7 @@ const en: BizMessages = {
   notAchieved: "Not achieved",
   cards: {
     revenue: "Annual revenue",
+    revenueNote: "Excludes deposits and collections on behalf",
     nmv: "NMV by channel",
     direct: "Direct",
     pmax: "PMAX",
@@ -224,7 +226,7 @@ const en: BizMessages = {
     periodStart: "Period from",
     periodEnd: "Period to",
     source: "Data source",
-    sourceHint: "Finance sums invoices excl. VAT within the period. NMV and selling cost ratio show \"Not available\".",
+    sourceHint: "Finance sums Revenue-type invoices excl. VAT within the period (deposits and collections on behalf excluded). NMV and selling cost ratio show \"Not available\".",
     projects: "Linked projects",
     projectsHint: "Only projects you can view are listed.",
     projectsSearch: "Search projects…",

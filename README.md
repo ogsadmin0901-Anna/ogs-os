@@ -14,16 +14,50 @@ Hệ thống quản lý công việc của OGS. Tách từ Arena QMS (bản deve
 
 Đã bỏ so với Arena QMS: CRM, bán hàng/kho/thu chi, retail, marketing, KPI, HRM/chấm công, giải đấu, đánh giá năng lực, sơ đồ tổ chức, ngân sách, BXH, biên bản họp.
 
-## Chạy local
+## Chạy local (dựng từ đầu)
+
+Cần: Node.js 22, PostgreSQL 16+ (tạo sẵn DB tên **`ogs_os_dev`** — `prisma db seed` chỉ chạy trên DB tên này), Redis (tuỳ chọn — mất Redis
+app vẫn chạy, chỉ tắt cache + giới hạn tần suất).
 
 ```bash
-cp .env.example .env.local   # điền DATABASE_URL, AUTH_SECRET, ...
+cp .env.example .env.local   # điền giá trị — xem bảng biến bên dưới. .env.local bị gitignore, không commit
 npm ci
 npx prisma generate
-npx prisma db push           # DB mới — tạo bảng theo schema
-npx prisma db seed           # quyền + 1 tài khoản admin
-npm run dev
+npx prisma db push           # tạo bảng theo prisma/schema.prisma
+npm run db:bootstrap         # prisma/sql/bootstrap.sql + agent-workflows.sql: index, trigger, cột tìm kiếm mà db push không làm
+npm run db:sql               # chạy MỌI file prisma/sql/20*.sql theo thứ tự tên (gồm các file V6.3 2026-12-19-ogs*.sql) — như bước phát hành
+npx prisma db seed           # quyền + vai trò hệ thống + tài khoản admin (mặc định admin / admin123, đổi bằng SEED_ADMIN_PASSWORD)
+npm run dev                  # http://localhost:3000/login
 ```
+
+- `npm run db:sql` chạy lại được (mỗi file đều "chạy lại an toàn"). Trên máy chủ, bước phát hành tự chạy mỗi file đúng 1 lần (bảng
+  `ogs_sql_applied`) — không chạy tay lệnh này trên production.
+- Tài khoản thử V6.3 (5 vai trò CEO / Quản lý / Nhân viên / Finance / People + 1 team thử; script của OGS-166 — có sau khi OGS-166 gộp
+  vào develop; chỉ DB thử): `OGS_TEST_ENV=1 npx tsx scripts/create-v63-test-accounts.ts` (mật khẩu chung nhập lúc chạy, không lưu
+  trong code). Chạy sau `npx prisma db seed`.
+- Hóa đơn có **Loại doanh thu** (OGS-182): Doanh thu / Đặt cọc / Thu hộ (TK 3388). Báo cáo DT/CP/LN và KPI doanh thu CEO (mục tiêu
+  17.000.000.000 ₫ năm 2027, trước VAT — file `prisma/sql/2026-12-19-ogs182-revenue-type.sql` tạo sẵn) chỉ cộng loại Doanh thu.
+- Chuyển dữ liệu cũ sang V6.3 có Anna duyệt: `npm run data:v63` — xem [src/lib/import/README.md](src/lib/import/README.md) mục
+  "Chuyển dữ liệu cũ sang V6.3". Bản có file SQL sửa dòng cũ: xem "Luật phát hành" ở mục CI/CD.
+
+### Biến môi trường (`.env.example` chỉ là mẫu — repo không chứa key thật; key thật nằm ở env của máy chủ)
+
+| Biến | Bắt buộc | Giá trị |
+|---|---|---|
+| `DATABASE_URL` | Có | `postgresql://<user>:<mật khẩu>@localhost:5432/ogs_os_dev?connection_limit=10` (máy dev) |
+| `AUTH_SECRET` | Có | `openssl rand -base64 33` — mỗi môi trường một giá trị |
+| `NEXTAUTH_URL` | Có | `http://localhost:3000` (dev) / địa chỉ công khai (prod) |
+| `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | Có | `openssl rand -base64 32` — giữ nguyên qua các lần phát hành |
+| `REDIS_URL` | Không | `redis://localhost:6379` |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | Khi cần tải file | Cloudflare R2 (S3) |
+| `NEXT_PUBLIC_APP_NAME`, `FEEDBACK_SPACE_KEY`, `FEEDBACK_SPACE_NAME` | Không | Tên phần mềm, space nhận feedback |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Không | Google Meet cho Calendar (docs/google-meet/SETUP.md) |
+| `OPS_RELEASE_TOKEN` | Không | Báo phát hành (≥ 24 ký tự ngẫu nhiên) |
+| `GITHUB_READ_TOKEN`, `GITHUB_ORG` | Không | Đọc code GitHub qua MCP (chỉ đọc) |
+| `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD` | Không | Tài khoản admin do `prisma db seed` tạo trên DB dev |
+
+Kiểm repo không có key: khi thêm biến mới, chỉ ghi **tên** biến vào `.env.example`; giá trị thật đặt ở `.env.local` (máy mình) hoặc
+`/etc/ogs-os/env.production` (máy chủ, đổi bằng `server/push-env.sh`).
 
 Dữ liệu GIẢ cho Finance (OGS-69 — hợp đồng, hóa đơn, chặng thu, khoản chi, giao dịch NH trải 2026–2027; chỉ DB thử, không chạy
 khi `NODE_ENV=production` hay DB `ogs_os`): `node --import tsx scripts/seed-finance-fake.ts --confirm-fake-db`.
@@ -59,6 +93,24 @@ backup DB → `prisma db push` (đổi schema làm mất dữ liệu = **dừng*
   - OGS-87 (vai trò CEO: mọi quyền Xem + Quản lý vai trò; vai trò HR: Xem Finance + Xem phân quyền — chỉ chèn; quyền Admin đã gỡ
     khỏi CEO / HR sẽ được cấp lại):
     `npx prisma db execute --file prisma/sql/2026-12-10-ogs87-ceo-hr-perms.sql --schema prisma/schema.prisma`
+
+### Luật phát hành: bản có file SQL sửa dòng cũ (V6.3 — OGS-182)
+
+File `prisma/sql/20*.sql` có câu **UPDATE / DELETE dòng đang có** (vd `2026-12-19-ogs180-notifications.sql` đổi nhóm, giờ đọc của
+thông báo cũ) vẫn **tự chạy khi phát hành** như mọi file khác. Vì vào `develop` là phát hành ngay, bản có file loại này phải được Anna
+duyệt **trước khi gộp**:
+
+1. Dev của US thêm 1 **mục chỉ xem trước** vào `npm run data:v63` (`src/lib/import/data-fix-conversions.ts`, `previewOnly: true`) — dựng
+   bảng cũ → mới đúng như các câu UPDATE của file. Thiếu mục này thì không gộp. (OGS-180 đã có mục; OGS-168, 169, 171 tự thêm trước khi gộp.)
+2. Người vận hành chạy xem trước trên DB production (chỉ đọc, không ghi gì) từ nhánh của bản sắp phát hành:
+   `npm run data:v63 -- preview --only <mã US, vd OGS-180> --out ./doi-chieu` → file `DOI-CHIEU-V63-<ngày>-<giờ>.xlsx`, sheet
+   **"Chỉ xem trước"** (bảng, ID, mã, cột, giá trị cũ, giá trị mới, ghi chú). DB chưa có cột mới (chưa db push) thì giá trị cũ là giá trị
+   db push sẽ điền. File SQL đã chạy rồi thì 0 dòng.
+3. Gửi file Excel cho **Anna duyệt**. Anna đồng ý → gộp vào `develop` (phát hành, file SQL tự chạy). Anna **không đồng ý → hoãn phát
+   hành** (không gộp) cho tới khi sửa xong và Anna duyệt lại.
+
+Mục chỉ xem trước **không có bước áp** (lệnh `apply` từ chối dòng của mục này). Sửa dữ liệu cũ bằng lệnh áp có người duyệt (vd Loại doanh
+thu hoá đơn cũ) xem [src/lib/import/README.md](src/lib/import/README.md) mục "Chuyển dữ liệu cũ sang V6.3".
 
 ## Deploy (1 server: nginx + Next + Postgres + Redis)
 

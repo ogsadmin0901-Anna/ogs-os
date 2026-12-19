@@ -119,7 +119,7 @@ const expenses: PnlExpenseFact[] = [
 ];
 
 test("buildPnlReport: Doanh thu / Giá vốn / CC / Chưa phân loại / Lãi gộp / Biên / Lợi nhuận (tháng)", () => {
-  const r = buildPnlReport({ period: parsePeriodKey("2026-10")!, filters: EMPTY_FILTERS, invoices: [{ amountExVat: 90 * M }, { amountExVat: 40 * M }], expenses, plan: plan3 });
+  const r = buildPnlReport({ period: parsePeriodKey("2026-10")!, filters: EMPTY_FILTERS, invoices: [{ amountExVat: 90 * M, revenueType: "REVENUE" }, { amountExVat: 40 * M, revenueType: "REVENUE" }], expenses, plan: plan3 });
   assert.deepEqual(r.rows.map((x) => x.key), ["REVENUE", "COGS", "GROSS", "MARGIN", "CC:CC01", "CC:CC02", "CC:CC03", "CC:CC04", "UNCLASSIFIED", "PROFIT"]);
   assert.deepEqual(rowOf(r, "REVENUE").actual, num(130 * M));
   assert.deepEqual(rowOf(r, "COGS").actual, num(40 * M));
@@ -167,7 +167,7 @@ test("Kế hoạch quý / năm: cộng khi đủ mọi tháng, thiếu tháng n�
   assert.deepEqual(planOf("REVENUE", q3.months, plan3), { t: "missing" });
   assert.deepEqual(planOf("REVENUE", ["2026-09", "2026-10", "2026-11"], plan3), num(300 * M));
   assert.deepEqual(planOf("CC:CC03", ["2026-09", "2026-10", "2026-11"], plan3), { t: "missing" });
-  const r = buildPnlReport({ period: q, filters: EMPTY_FILTERS, invoices: [{ amountExVat: 1 }], expenses: [], plan: plan3 });
+  const r = buildPnlReport({ period: q, filters: EMPTY_FILTERS, invoices: [{ amountExVat: 1, revenueType: "REVENUE" }], expenses: [], plan: plan3 });
   for (const row of r.rows) assert.notEqual(row.plan.t, "num", row.key);
 });
 
@@ -175,7 +175,7 @@ test("Lọc khách / dự án / dịch vụ / kênh → Kế hoạch 'Chưa có'
   const r = buildPnlReport({
     period: parsePeriodKey("2026-09")!,
     filters: { ...EMPTY_FILTERS, customerId: "c1" },
-    invoices: [{ amountExVat: 50 * M }],
+    invoices: [{ amountExVat: 50 * M, revenueType: "REVENUE" }],
     expenses: [{ amountExVat: 10 * M, hasContract: true, ccCode: "CC01" }],
     plan: plan3,
   });
@@ -187,7 +187,7 @@ test("Lọc khách / dự án / dịch vụ / kênh → Kế hoạch 'Chưa có'
 });
 
 test("Lọc Cost Center → chỉ dòng chi phí của CC đó có số, dòng khác '—'", () => {
-  const r = buildPnlReport({ period: parsePeriodKey("2026-10")!, filters: { ...EMPTY_FILTERS, cc: "CC02" }, invoices: [{ amountExVat: 90 * M }], expenses, plan: plan3 });
+  const r = buildPnlReport({ period: parsePeriodKey("2026-10")!, filters: { ...EMPTY_FILTERS, cc: "CC02" }, invoices: [{ amountExVat: 90 * M, revenueType: "REVENUE" }], expenses, plan: plan3 });
   for (const row of r.rows) {
     if (row.key === "CC:CC02") {
       assert.deepEqual(row.actual, num(12 * M));
@@ -210,11 +210,30 @@ test("variance / marginCell", () => {
 });
 
 test("checkTotals: khớp / lệch", () => {
-  const r = buildPnlReport({ period: parsePeriodKey("2026-10")!, filters: EMPTY_FILTERS, invoices: [{ amountExVat: 130 * M }], expenses, plan: [] });
+  const r = buildPnlReport({ period: parsePeriodKey("2026-10")!, filters: EMPTY_FILTERS, invoices: [{ amountExVat: 130 * M, revenueType: "REVENUE" }], expenses, plan: [] });
   const ok = checkTotals(r.actuals, 130 * M, 77 * M);
   assert.equal(ok.revenue.ok && ok.expense.ok, true);
   const bad = checkTotals(r.actuals, 131 * M, 70 * M);
   assert.deepEqual([bad.revenue.ok, bad.revenue.diff, bad.expense.ok, bad.expense.diff], [false, -1 * M, false, 7 * M]);
+});
+
+test("OGS-182 AC2: hóa đơn Đặt cọc 100 triệu + Thu hộ (TK 3388) 50 triệu không cộng vào Doanh thu, Lãi gộp, Lợi nhuận", () => {
+  const invoices = [
+    { amountExVat: 130 * M, revenueType: "REVENUE" },
+    { amountExVat: 100 * M, revenueType: "DEPOSIT" },
+    { amountExVat: 50 * M, revenueType: "COLLECTION_3388" },
+  ];
+  const r = buildPnlReport({ period: parsePeriodKey("2026-10")!, filters: EMPTY_FILTERS, invoices, expenses, plan: plan3 });
+  assert.equal(r.actuals.revenue, 130 * M);
+  const actual = (key: string) => r.rows.find((x) => x.key === key)!.actual;
+  assert.deepEqual(actual("REVENUE"), { t: "num", v: 130 * M });
+  assert.deepEqual(actual("GROSS"), { t: "num", v: 130 * M - 40 * M });
+  // Kiểm tổng so với tổng hóa đơn loại Doanh thu (pnl-queries lọc revenueType = REVENUE) → khớp.
+  assert.equal(checkTotals(r.actuals, 130 * M, 77 * M).revenue.ok, true);
+  // Chỉ có Đặt cọc / Thu hộ → Doanh thu 0, kỳ vẫn có dữ liệu.
+  const onlyDeposit = buildPnlReport({ period: parsePeriodKey("2026-10")!, filters: EMPTY_FILTERS, invoices: invoices.slice(1), expenses: [], plan: [] });
+  assert.equal(onlyDeposit.actuals.revenue, 0);
+  assert.equal(onlyDeposit.empty, false);
 });
 
 // ---------- Hiển thị / xuất ----------
@@ -234,7 +253,7 @@ test("formatCell: Chưa có / — / trống / tiền / % / điểm %", () => {
 });
 
 test("pnlExportMatrix + toCsv: đúng dòng / cột đang hiện, số giữ dạng số, có BOM + CRLF", () => {
-  const r = buildPnlReport({ period: parsePeriodKey("2026-10")!, filters: EMPTY_FILTERS, invoices: [{ amountExVat: 130 * M }], expenses, plan: plan3 });
+  const r = buildPnlReport({ period: parsePeriodKey("2026-10")!, filters: EMPTY_FILTERS, invoices: [{ amountExVat: 130 * M, revenueType: "REVENUE" }], expenses, plan: plan3 });
   const m = pnlExportMatrix(r, vi);
   assert.deepEqual(m[0], ["Chỉ tiêu", "Kế hoạch", "Thực tế", "Chênh lệch", "% đạt"]);
   assert.equal(m.length, r.rows.length + 1);

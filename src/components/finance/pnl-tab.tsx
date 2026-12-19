@@ -219,6 +219,7 @@ function PnlTable({ rows, locale, t }: { rows: PnlRow[]; locale: FinLocale; t: F
                   )}
                 >
                   {rowLabel(r.key, t)}
+                  {r.key === "REVENUE" && <span className="block text-[10px] font-normal text-slate-500">{t.revenueNote}</span>}
                 </th>
                 <td className={cn(td, r.plan.t === "missing" ? "italic text-slate-400" : "text-slate-700")}>{formatCell(r.plan, r.unit, locale, t)}</td>
                 <td className={cn(td, strong ? "font-bold text-[#1A2B20]" : "text-slate-900")}>{formatCell(r.actual, r.unit, locale, t)}</td>

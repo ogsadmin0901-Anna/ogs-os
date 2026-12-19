@@ -18,8 +18,11 @@ import {
   DEFAULT_CONTRACT_STATUS,
   DEFAULT_VAT_RATE,
   LEG_ROUTES,
+  DEFAULT_REVENUE_TYPE,
   REVENUE_RECOGNITIONS,
+  REVENUE_TYPES,
   legReachesOgs,
+  type RevenueType,
 } from "@/lib/finance/finance-catalog";
 import { withVat } from "@/lib/finance/finance-formulas";
 import type { BankRow, ContractRow, ExpenseRow, FinanceOptions, InvoiceRow, LegRow, VendorRow } from "@/lib/finance/finance-model";
@@ -182,6 +185,7 @@ export function ContractFormDialog({ open, onClose, initial, options }: DialogPr
 export function InvoiceFormDialog({ open, onClose, initial, options, contractId }: DialogProps<InvoiceRow> & { options: FinanceOptions; contractId?: string }) {
   const t = useTranslations("components.finance.financeForms");
   const fmt = useFinFmt();
+  const vl = useFinValueLabels();
   const { run, busy } = useFinanceAction();
   const startContract = initial?.contractId ?? contractId ?? "";
   const [f, setF] = useState({
@@ -194,6 +198,8 @@ export function InvoiceFormDialog({ open, onClose, initial, options, contractId 
     vatRate: vatText(initial ? initial.vatRate : options.contracts.find((c) => c.value === startContract)?.vatRate),
     docUrl: initial?.docUrl ?? "",
     note: initial?.note ?? "",
+    // OGS-182: mặc định Doanh thu; Đặt cọc / Thu hộ (TK 3388) không cộng vào Doanh thu ghi nhận / KPI.
+    revenueType: (initial?.revenueType ?? DEFAULT_REVENUE_TYPE) as RevenueType,
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
   function pickContract(id: string) {
@@ -218,6 +224,15 @@ export function InvoiceFormDialog({ open, onClose, initial, options, contractId 
         <MoneyField label={t("tienTruocVAT")} value={f.amountExVat} onChange={(v) => set("amountExVat", v)} />
         <PercentField label="VAT%" value={f.vatRate} onChange={(v) => set("vatRate", v)} placeholder={t("theoHopDong")} />
         <ReadonlyField label={t("gomVATTuTinh")} value={t("tienD", { value: fmt.vnd(withVat(f.amountExVat ?? 0, vat ?? 0)) })} />
+        <div className="min-w-0 sm:col-span-2">
+          <SelectField
+            label={t("loaiDoanhThu")}
+            value={f.revenueType}
+            onChange={(v) => set("revenueType", v as RevenueType)}
+            options={REVENUE_TYPES.map((v) => ({ value: v, label: vl.revenueType(v) }))}
+          />
+          <p className="mt-1 text-[11px] text-slate-500">{t("loaiDoanhThuHint")}</p>
+        </div>
         <TextField label={t("linkChungTuHoaDon")} type="url" value={f.docUrl} onChange={(v) => set("docUrl", v)} placeholder={t("https")} className="sm:col-span-2" />
         <TextAreaField label={t("ghiChu")} value={f.note} onChange={(v) => set("note", v)} className="sm:col-span-2" />
       </FormGrid>

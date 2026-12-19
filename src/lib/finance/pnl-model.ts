@@ -1,4 +1,4 @@
-import { COST_CENTERS } from "@/lib/finance/finance-catalog";
+import { COST_CENTERS, countsAsRevenue } from "@/lib/finance/finance-catalog";
 import { fmt, type FinLocale, type FinMessages } from "@/lib/finance/pnl-i18n";
 import { vnParts } from "@/lib/vn-time";
 
@@ -223,6 +223,8 @@ export function marginCell(gross: PnlCell, revenue: PnlCell): PnlCell {
 
 export interface PnlInvoiceFact {
   amountExVat: number;
+  /** OGS-182: Loại doanh thu — chỉ "REVENUE" cộng vào Doanh thu; Đặt cọc / Thu hộ (TK 3388) bỏ qua (countsAsRevenue). */
+  revenueType: string;
 }
 
 export interface PnlExpenseFact {
@@ -264,7 +266,7 @@ export function actualsOf(invoices: readonly PnlInvoiceFact[], expenses: readonl
   }
   const ccSum = [...cc.values()].reduce((s, v) => s + v, 0);
   return {
-    revenue: invoices.reduce((s, i) => s + i.amountExVat, 0),
+    revenue: invoices.reduce((s, i) => (countsAsRevenue(i.revenueType) ? s + i.amountExVat : s), 0),
     cogs,
     cc,
     unclassified,
