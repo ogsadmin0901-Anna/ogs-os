@@ -10,6 +10,7 @@ import { CUSTOMER_PARTNER_FIELD } from "@/lib/crm/customer-info-model";
 import type { Translate } from "@/i18n/translate";
 import { CUSTOMER_CODE_FIELD } from "@/lib/crm/customer-code-model";
 import { VIA_CLAUDE_FIELD } from "@/lib/mcp/via-claude";
+import { isClientStatus } from "@/lib/crm/client-status-model";
 
 const FIELD_LABEL = (t: Translate): Record<string, string> => ({
   name: t("ten"),
@@ -44,6 +45,11 @@ const FIELD_LABEL = (t: Translate): Record<string, string> => ({
   [CUSTOMER_PROFILE_STATUS_FIELD]: t("trangThaiHoSo"),
   // OGS-174 — nhóm phụ trách (crm-customer-team.ts) lưu sẵn tên nhóm lúc đổi.
   teamId: t("nhomPhuTrach"),
+  // OGS-169 — trạng thái khách 5 giá trị (giá trị = mã, hiện theo ngôn ngữ), lý do hủy, email nhận hoá đơn, hạn thanh toán (ngày).
+  status: t("trangThaiKhach"),
+  cancelReason: t("lyDoHuy"),
+  billingEmail: t("emailNhanHoaDon"),
+  paymentTerm: t("hanThanhToan"),
   // OGS-59 — hồ sơ khách; Đối tác + Đầu mối chính lưu sẵn tên lúc đổi. 3 trường hoá đơn: server chỉ trả dòng cho người có quyền.
   legalEntity: t("phapNhanKyHD"),
   brand: t("thuongHieu"),
@@ -94,6 +100,7 @@ export function changeValueLabel(t: Translate, field: string, value: string | nu
   if (field === "ownerId" || field === "referrerId") return maps.people.get(value) ?? t("nguoiDungKhac");
   if (field === "leadSourceId") return maps.refs?.get(value) ?? t("daXoa");
   if (field === "contactType") return contactTypeLabel(value) || value;
+  if (field === "status" && isClientStatus(value)) return t(`clientStatus.${value}`);
   if (field === "startDate" && ISO_DATE.test(value)) return value.split("-").reverse().join("/");
   if (value === "true") return t("co");
   if (value === "false") return t("khong");

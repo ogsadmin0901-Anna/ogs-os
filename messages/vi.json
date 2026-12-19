@@ -2334,6 +2334,11 @@
         "trong": "— Trống —",
         "khongCoStage": "— Không có giai đoạn —",
         "gpDk": "Lãi gộp DK"
+      },
+      "cancelReasonField": {
+        "lyDoHuy": "Lý do hủy",
+        "viDu": "Vd: khách dừng ngân sách quý này",
+        "batBuocKhiChuyen": "Bắt buộc khi chuyển khách sang Đã hủy (tối đa 500 ký tự)"
       }
     },
     "customSelect": {
@@ -5281,7 +5286,18 @@
           "website": "Website",
           "thaoTacQuaClaudeMcp": "Thao tác qua Claude/MCP",
           "maKH": "Mã KH",
-          "nhomPhuTrach": "Nhóm phụ trách"
+          "nhomPhuTrach": "Nhóm phụ trách",
+          "trangThaiKhach": "Trạng thái khách",
+          "lyDoHuy": "Lý do hủy",
+          "emailNhanHoaDon": "Email nhận hoá đơn",
+          "hanThanhToan": "Hạn thanh toán (ngày)",
+          "clientStatus": {
+            "PITCHING": "Đang chào dịch vụ",
+            "ACTIVE": "Đang hoạt động",
+            "PAUSED": "Tạm hoãn",
+            "INACTIVE": "Ngưng hoạt động",
+            "CANCELLED": "Đã hủy"
+          }
         },
         "customerChangeLog": {
           "khongTaiThemDuoc": "Không tải thêm được",
@@ -5359,7 +5375,8 @@
           "diaChi": "Địa chỉ",
           "tags": "Nhãn",
           "phanCachBangDauPhay": "Phân cách bằng dấu phẩy, VD: vip, doanh nghiệp",
-          "ghiChu": "Ghi chú"
+          "ghiChu": "Ghi chú",
+          "nhapLyDoHuy": "Nhập lý do hủy khi chuyển khách sang Đã hủy"
         },
         "customerInfoPanel": {
           "chuaGan": "Chưa gán",
@@ -5426,7 +5443,9 @@
           "ngayTao": "Ngày tạo:",
           "ngaySua": "Ngày sửa:",
           "danhMucDoiTac": "Danh mục đối tác",
-          "doiMa": "Đổi mã"
+          "doiMa": "Đổi mã",
+          "lyDoHuy": "Lý do hủy",
+          "nhapLyDoHuy": "Nhập lý do hủy khi chuyển khách sang Đã hủy"
         },
         "customerInteractionDialog": {
           "daLuuTuongTac": "Đã lưu tương tác",
@@ -6513,7 +6532,9 @@
         "dienOBenDuoiDeLuuActive": "Điền {count} ô bên dưới để lưu trạng thái Active.",
         "chonPicDeLuuActive": "Chọn PIC nội bộ ở ô bên dưới để lưu trạng thái Active.",
         "hoTen": "Họ tên",
-        "chucVu": "Chức vụ"
+        "chucVu": "Chức vụ",
+        "nhapLyDoHuy": "Nhập lý do hủy khi chuyển khách sang Đã hủy",
+        "luuTrangThai": "Lưu trạng thái"
       },
       "epicDetailPanel": {
         "khongCapNhatDuoc": "Không cập nhật được",
@@ -9583,6 +9604,13 @@
       "pending": "Tạm hoãn",
       "cancel": "Đã hủy"
     },
+    "clientStatus": {
+      "PITCHING": "Đang chào dịch vụ",
+      "ACTIVE": "Đang hoạt động",
+      "PAUSED": "Tạm hoãn",
+      "INACTIVE": "Ngưng hoạt động",
+      "CANCELLED": "Đã hủy"
+    },
     "customerSort": {
       "new": "Mới tạo",
       "touch": "Tương tác gần nhất"
@@ -11336,6 +11364,25 @@
     "dealKhongThuocKhachDaChon": "Deal không thuộc khách đã chọn",
     "thoiDiemKhongHopLe": "Thời điểm không hợp lệ",
     "chiCeoHoacAdminGanNhom": "Chỉ CEO hoặc Quản trị viên được gắn nhóm phụ trách cho khách",
-    "nhomPhuTrachKhongTonTai": "Nhóm phụ trách không tồn tại hoặc đã ngừng dùng — chọn nhóm khác"
+    "nhomPhuTrachKhongTonTai": "Nhóm phụ trách không tồn tại hoặc đã ngừng dùng — chọn nhóm khác",
+    "trangThaiKhachKhongHopLe": "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
+    "nhapLyDoHuyKhiChuyenKhach": "Nhập lý do hủy khi chuyển khách sang Đã hủy",
+    "lyDoHuyToiDa": "Lý do hủy tối đa 500 ký tự",
+    "lyDoHuyKhongHopLe": "Lý do hủy không hợp lệ",
+    "chiGhiLyDoHuyKhiKhach": "Chỉ ghi lý do hủy khi khách ở trạng thái Đã hủy",
+    "trangThaiGuiLenKhongKhop": "Trạng thái gửi lên không khớp trạng thái hồ sơ đã chọn",
+    "banKhongCoQuyenTaoKhachNhan": "Bạn không có quyền tạo khách hoặc nhãn — chỉ CEO và Quản lý thương mại được tạo",
+    "banChiCoQuyenXemKhachHang": "Bạn chỉ có quyền xem khách hàng",
+    "kenhBanKhongHopLe": "Kênh bán không hợp lệ — chỉ nhận SHOPEE, TIKTOK_SHOP, LAZADA, FACEBOOK, WEBSITE, ZALO, OTHERS",
+    "chonLoaiDauMoi": "Chọn loại đầu mối: COMMERCIAL hoặc FINANCE",
+    "loaiDauMoiKhongHopLe": "Loại đầu mối không hợp lệ",
+    "linkLogoPhaiBatDau": "Link logo phải bắt đầu bằng http:// hoặc https:// (tối đa 1000 ký tự)",
+    "nganhKhongTonTaiHoacNgung": "Ngành không tồn tại hoặc đã ngừng dùng",
+    "nguoiPhuTrachKhongThuocKhach": "Người phụ trách không tồn tại hoặc không thuộc không gian khách hàng",
+    "banONhieuSpaceKhach": "Bạn ở nhiều không gian khách hàng — gửi kèm mã không gian",
+    "giaTriCuaTruongKhongHopLe": "Giá trị của trường {field} không hợp lệ",
+    "thamSoTimKiemKhongHopLe": "Tham số tìm kiếm không hợp lệ",
+    "emailNhanHoaDonKhongDung": "Email nhận hoá đơn không đúng dạng (vd ten@congty.com)",
+    "hanThanhToanPhaiLaSoNgay": "Hạn thanh toán phải là số ngày nguyên từ 0 đến 3650"
   }
 }

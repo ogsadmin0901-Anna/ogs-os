@@ -23,6 +23,8 @@ import { StatusChip, withStatusDots } from "@/components/crm/status-chip";
 import { groupSelectOptions } from "@/lib/crm/customer-group-model";
 import { isActiveBlockedMessage, isValidWebsite } from "@/lib/crm/customer-info-model";
 import { DEFAULT_COUNTRY, VN_PROVINCES } from "@/lib/crm/customer-profile";
+import { CancelReasonField } from "@/components/crm/cancel-reason-field";
+import { CLIENT_STATUS_MSG, legacyFormCancelReason } from "@/lib/crm/client-status-model";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 
@@ -56,7 +58,7 @@ const CUSTOMER_KEYS = [
   "tags", "notes",
 ] as const;
 const PROFILE_KEYS = ["country", "province", "startDate", "referrerId", "strengths", "weaknesses"] as const;
-type DraftKey = (typeof CUSTOMER_KEYS)[number] | (typeof PROFILE_KEYS)[number];
+type DraftKey = (typeof CUSTOMER_KEYS)[number] | (typeof PROFILE_KEYS)[number] | "cancelReason";
 type Draft = Record<DraftKey, string>;
 
 function initialDraft(c: Customer360["customer"], info: CustomerInfo, p: CustomerProfile | null): Draft {
@@ -87,6 +89,7 @@ function initialDraft(c: Customer360["customer"], info: CustomerInfo, p: Custome
     referrerId: p?.referrer?.id ?? "",
     strengths: p?.strengths ?? "",
     weaknesses: p?.weaknesses ?? "",
+    cancelReason: c.cancelReason ?? "",
   };
 }
 
@@ -165,7 +168,7 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
   const [editing, setEditing] = useState(false);
   const [d, setD] = useState<Draft>(initial);
   const [saving, setSaving] = useState(false);
-  const [errors, setErrors] = useState<Partial<Record<"name" | "website" | "profileStatusId", string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<"name" | "website" | "profileStatusId" | "cancelReason", string>>>({});
 
   const set = (patch: Partial<Draft>) => {
     setD((prev) => ({ ...prev, ...patch }));
@@ -175,11 +178,19 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
       const next = { ...prev };
       for (const k of keys) delete next[k as keyof typeof next];
       if (keys.some((k) => k === "legalEntity" || k === "ownerId" || k === "contactUnknownReason")) delete next.profileStatusId;
+      if (keys.includes("profileStatusId")) delete next.cancelReason;
       return next;
     });
   };
 
   const ownerOptions = useMemo(() => peopleOptions(tr, members, c.owner), [tr, members, c.owner]);
+  // OGS-169: ô Lý do hủy chỉ hiện khi chọn trạng thái hồ sơ ánh xạ sang Đã hủy (Cancel).
+  const cancelOf = (draft: Draft) =>
+    legacyFormCancelReason({
+      currentStatus: c.status,
+      chosenName: (leadOptions?.profileStatuses ?? []).find((s) => s.id === draft.profileStatusId)?.name ?? null,
+      reason: draft.cancelReason,
+    });
   const referrer = profile?.referrer ?? null;
   const referrerOptions = useMemo(() => peopleOptions(tr, members, referrer), [members, referrer, tr]);
   const statusOptions = useMemo(
@@ -218,6 +229,9 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
     const nextErrors: typeof errors = {};
     if (!d.name.trim()) nextErrors.name = tr("nhapTenKhachHang");
     if (d.website.trim() && !isValidWebsite(d.website)) nextErrors.website = tlLibText("WEBSITE_INVALID");
+    // OGS-169: chọn Cancel (Đã hủy) mà khách chưa ở Đã hủy → bắt buộc lý do.
+    const cancel = cancelOf(d);
+    if (cancel.missing) nextErrors.cancelReason = tr("nhapLyDoHuy");
     if (Object.keys(nextErrors).length > 0) return setErrors(nextErrors);
 
     const changed = (k: DraftKey) => d[k].trim() !== initial[k].trim();
@@ -226,6 +240,7 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
       if ((k === "taxCode" || k === "invoiceName" || k === "billingAddress") && !canBilling) continue;
       if (changed(k)) customerPatch[k] = d[k].trim() || null;
     }
+    if (cancel.value !== undefined && (changed("profileStatusId") || changed("cancelReason"))) customerPatch.cancelReason = cancel.value;
     const profilePatch: CustomerProfilePatch = {};
     for (const k of PROFILE_KEYS) if (changed(k)) profilePatch[k] = d[k].trim() || null;
     if (Object.keys(customerPatch).length === 0 && Object.keys(profilePatch).length === 0) return setEditing(false);
@@ -241,6 +256,7 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
       const source = actionErrorSource(err);
       const msg = actionErrorMessage(err, tr("khongLuuDuocThongTin"));
       if (isActiveBlockedMessage(source)) setErrors({ profileStatusId: msg });
+      else if (source === CLIENT_STATUS_MSG.cancelReasonRequired || source === CLIENT_STATUS_MSG.cancelReasonTooLong) setErrors({ cancelReason: msg });
       else if (source.startsWith("Đã có khách tên này")) setErrors({ name: msg });
       else if (source.startsWith("Website")) setErrors({ website: msg });
       else toast.error(msg);
@@ -318,6 +334,11 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
               hint={tr("chuyenSangActiveCanPhap")}>
               <div className={errors.profileStatusId ? "rounded-lg ring-1 ring-red-400" : ""}>{select("profileStatusId", tr("trangThaiHoSo"), statusOptions)}</div>
             </Field>
+            {cancelOf(d).show && (
+              <div className="sm:col-span-2">
+                <CancelReasonField id={f("cancelReason")} value={d.cancelReason} onChange={(v) => set({ cancelReason: v })} error={errors.cancelReason} className={MODAL_TEXTAREA} />
+              </div>
+            )}
             <Field label={tr("pICNguoiPhuTrach")} hint={canReassign ? undefined : tr("doiPICCanQuyenSua")}>
               {select("ownerId", "PIC", ownerOptions, !canReassign)}
             </Field>
@@ -395,6 +416,7 @@ export function CustomerInfoPanel({ spaceId, data, info, profile, members, leadO
         </Group>
         <Group title={tr("trangThaiPIC")}>
           <Row label={tr("trangThaiHoSo")}>{c.profileStatus ? <StatusChip color={c.profileStatus.color}>{statusText(c.profileStatus.name)}</StatusChip> : EMPTY}</Row>
+          {c.status === "CANCELLED" && <Row label={tr("lyDoHuy")}><span className="whitespace-pre-line">{textOrDash(c.cancelReason)}</span></Row>}
           <Row label="PIC">{textOrDash(c.owner?.name)}</Row>
           <Row label={tr("nhomKhach")}>{textOrDash(c.customerGroup?.name)}</Row>
           {customerStage && <Row label={tr("stageKhachHang")} hint={tr("doiStageOOStage")}>{customerStage}</Row>}

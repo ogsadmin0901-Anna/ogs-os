@@ -487,7 +487,7 @@ export const CRM_HANDLERS: Record<string, Handler> = {
     const plan = customerWritePlan(args, "update");
     if (plan.keys.length === 0) throw new ToolInputError("Chưa có trường nào để sửa");
     const data = { ...plan.text, ...(await customerRefIds(c.spaceId, plan.refs)) };
-    // updateCustomer: quyền sửa khách đó / đổi PIC, chặn trùng tên, assertProfileStatusTransition (Active thiếu trường → lỗi, không lưu gì).
+    // updateCustomer: quyền sửa khách đó / đổi PIC, chặn trùng tên, setCustomerStatus (Active thiếu trường / Đã hủy thiếu lý do → lỗi, không lưu gì).
     if (Object.keys(data).length > 0) await updateCustomer(c.id, data);
     await writeProfile(c.id, plan.profile, Object.keys(data).length > 0 ? `Đã lưu các trường khác của ${c.code ?? c.name}` : `Chưa lưu gì cho ${c.code ?? c.name}`);
     await logCustomer(c.id, session.user.id, mcpLogText("Sửa", plan.keys));

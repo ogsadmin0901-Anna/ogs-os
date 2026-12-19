@@ -1,11 +1,12 @@
 "use server";
 
-import { customerViewWhere, newCustomerTeamId, workViewWhere } from "@/lib/tasks/work-view-model";
+import { canSetCustomerTeam, customerViewWhere, newCustomerTeamId, WORK_VIEW_MSG, workViewWhere, type WorkViewScope } from "@/lib/tasks/work-view-model";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
+import { isId } from "@/lib/ids";
 import { assertId, assertOptionalSameSpaceFk, assertSpaceAccess, assertSpaceMemberUser, canAccessSpace, isSystemAdmin, securityLevelWhere } from "@/lib/authz";
 import {
   assertCustomerCan,
@@ -21,8 +22,8 @@ import { prismaCustomerCodeStore } from "@/lib/crm/customer-code-db";
 import { CUSTOMER_CODE_ADMIN_ONLY } from "@/lib/crm/customer-code-model";
 import { duplicateNameMessage, nameKeyChanged, normalizeCustomerName } from "@/lib/crm/customer-name";
 import { findCustomerNameConflict, lockCustomerNames } from "@/lib/crm/customer-name-db";
-import { defaultProfileStatusFor } from "@/lib/crm/customer-catalogs-db";
-import { CATALOG_LABELS, CUSTOMER_INDUSTRY_FIELD, CUSTOMER_PROFILE_STATUS_FIELD, type CustomerCatalogKind } from "@/lib/crm/customer-catalog-model";
+import { ensureCustomerCatalogs } from "@/lib/crm/customer-catalogs-db";
+import { CATALOG_LABELS, CUSTOMER_INDUSTRY_FIELD, type CustomerCatalogKind } from "@/lib/crm/customer-catalog-model";
 import {
   BILLING_OMIT,
   CUSTOMER_INFO_TEXT_FIELDS,
@@ -34,7 +35,7 @@ import {
   pickCustomerInfoPatch,
   stripBillingFields,
 } from "@/lib/crm/customer-info-model";
-import { assertProfileStatusTransition } from "@/lib/crm/customer-active-db";
+import { planCustomerStatus, setCustomerStatus } from "@/lib/crm/customer-status-db";
 import { canonicalDealStage, stagePhaseError } from "@/lib/crm/deal-model";
 import { parseInput } from "@/lib/validations/goal";
 import { asLogValue, CUSTOMER_FIELDS, customerCreateSchema, customerExtrasSchema, customerPatchSchema, toCustomerPatch } from "@/lib/crm/customer-patch";
@@ -56,7 +57,8 @@ import {
 // Số deal (theo stage, theo khách) chỉ đếm deal người xem thấy (security level, không bypass ADMIN).
 // OGS-59: trường hồ sơ mới (pháp nhân, thương hiệu, website, đối tác, lý do chưa xác định đầu mối, 3 trường hoá đơn) ghi
 // qua createCustomer / updateCustomer. 3 trường hoá đơn: chỉ "customer.billing.view" thấy / sửa — người khác gửi lên thì bỏ
-// qua, dữ liệu trả về bỏ 3 trường. Đổi trạng thái hồ sơ sang Active: assertProfileStatusTransition (hàm kiểm duy nhất).
+// qua, dữ liệu trả về bỏ 3 trường. OGS-169: trạng thái khách (5 giá trị, cột status) + Trạng thái hồ sơ cũ + lý do hủy + luật Active
+// đều qua planCustomerStatus / setCustomerStatus (src/lib/crm/customer-status-db.ts — hàm ghi trạng thái duy nhất).
 // Đổi PIC chỉ đổi ownerId của khách — không đụng người được giao trên task / deal.
 
 // ========== PIPELINE STAGES ==========
@@ -262,6 +264,32 @@ async function resolveCatalogChange(
   return { id: next?.id ?? null, oldName, newName: next?.name ?? null };
 }
 
+/**
+ * Nhóm phụ trách gửi kèm khi tạo / sửa khách (OGS-169). Không gửi → undefined (giữ mặc định / không đổi). "" / null → bỏ nhóm.
+ * CEO / Admin chọn mọi nhóm đang dùng; Manager / Staff khi TẠO khách chỉ chọn nhóm mình (phạm vi xem khách), khi SỬA thì không đổi được
+ * (canSetCustomerTeam — OGS-174). Nhóm không tồn tại → câu lỗi riêng.
+ */
+async function resolveCustomerTeam(
+  scope: WorkViewScope,
+  isBot: boolean,
+  raw: string | null | undefined,
+  mode: "create" | "update",
+): Promise<{ id: string | null; name: string | null } | undefined> {
+  if (raw === undefined) return undefined;
+  const next = raw ?? null;
+  const ceo = canSetCustomerTeam(scope, isBot);
+  if (!ceo && (mode === "update" || next === null || scope.kind === "all" || !scope.clientTeamIds.includes(next))) {
+    throw new ActionError(WORK_VIEW_MSG.customerTeamDenied);
+  }
+  if (next === null) return { id: null, name: null };
+  const team = isId(next) ? await db.hrDepartment.findFirst({ where: { id: next, isActive: true }, select: { id: true, name: true } }) : null;
+  if (!team) throw new ActionError(WORK_VIEW_MSG.customerTeamNotFound);
+  return team;
+}
+
+const teamName = async (id: string): Promise<string | null> =>
+  (await db.hrDepartment.findUnique({ where: { id }, select: { name: true } }))?.name ?? null;
+
 export async function createCustomer(data: {
   name: string; email?: string; phone?: string; company?: string;
   address?: string; notes?: string; tags?: string; spaceId: string; ownerId?: string;
@@ -275,6 +303,11 @@ export async function createCustomer(data: {
    */
   legalEntity?: string; brand?: string; website?: string; partnerId?: string; contactUnknownReason?: string;
   taxCode?: string; invoiceName?: string; billingAddress?: string;
+  /**
+   * OGS-169: trạng thái 5 giá trị (không gửi → theo Trạng thái hồ sơ đã chọn, mặc định PITCHING), lý do hủy (bắt buộc khi Đã hủy), email
+   * nhận hoá đơn, hạn thanh toán (ngày), nhóm phụ trách (CEO / Admin: mọi nhóm; Manager / Staff: nhóm mình).
+   */
+  status?: string; cancelReason?: string | null; billingEmail?: string | null; paymentTerm?: number | null; teamId?: string | null;
   /**
    * OGS-128: đầu mối chính nhập ngay ở form Thêm khách (họ tên, chức vụ, SĐT, email) — tạo cùng transaction với khách, tính
    * là "có đầu mối chính" khi chọn luôn Active.
@@ -298,23 +331,24 @@ export async function createCustomer(data: {
   await assertCustomerRefs(spaceId, d);
   // Ngành tuỳ chọn; Trạng thái hồ sơ bắt buộc khi tạo — không gửi thì mặc định Pitching (danh mục trống → để trống).
   const industry = extras.industryId ? await loadActiveCatalogItem("industry", spaceId, extras.industryId) : null;
-  const status = extras.profileStatusId ? await loadActiveCatalogItem("profileStatus", spaceId, extras.profileStatusId) : null;
-  const profileStatusId = status ? status.id : await defaultProfileStatusFor(spaceId);
+  const legacyStatus = extras.profileStatusId ? await loadActiveCatalogItem("profileStatus", spaceId, extras.profileStatusId) : null;
+  await ensureCustomerCatalogs(spaceId);
+  const isBot = session.user.role === "SYSTEM";
+  const team = await resolveCustomerTeam(session.user.workScope, isBot, extras.teamId, "create");
   const partner = infoInput.partnerId ? await loadPartner(spaceId, infoInput.partnerId) : null;
   // Mã CUS + kiểm trùng tên trong CÙNG transaction: 2 người tạo cùng lúc không trùng mã; cùng tên → người sau nhận lỗi.
   const customer = await db.$transaction(async (tx) => {
     await lockCustomerNames(tx, spaceId);
     const dup = await findCustomerNameConflict(tx, spaceId, d.name);
     if (dup) throw new ActionError(duplicateNameMessage(dup));
-    // Tạo mới chọn luôn Active → cùng luật như chuyển sang Active (đầu mối chính = đầu mối gửi kèm form, nếu có).
-    await assertProfileStatusTransition(tx, {
+    // OGS-169: trạng thái + Trạng thái hồ sơ cũ + lý do hủy qua hàm chung. Tạo mới chọn luôn Active → cùng luật như chuyển sang Active
+    // (đầu mối chính = đầu mối gửi kèm form, nếu có); chọn Đã hủy → phải có lý do.
+    const statusPlan = await planCustomerStatus(tx, {
       customerId: null,
-      currentStatusName: null,
-      nextStatusName: status?.name ?? null,
-      legalEntity: info.legalEntity,
-      ownerId,
-      contactUnknownReason: info.contactUnknownReason,
-      newPrimaryContact: primaryContact !== null,
+      spaceId,
+      current: null,
+      request: { status: extras.status, legacy: legacyStatus, cancelReason: extras.cancelReason },
+      active: { legalEntity: info.legalEntity, ownerId, contactUnknownReason: info.contactUnknownReason, newPrimaryContact: primaryContact !== null },
     });
     const created = await tx.crmCustomer.create({
       data: {
@@ -322,12 +356,12 @@ export async function createCustomer(data: {
         partnerId: partner?.id ?? null,
         createdById: session.user.id,
         // OGS-174: khách do Manager / Staff tạo gắn team = phòng ban chính của người tạo (CEO / Admin: chưa gắn team).
-        teamId: newCustomerTeamId(session.user.workScope),
+        teamId: team !== undefined ? team.id : newCustomerTeamId(session.user.workScope),
         spaceId,
         code: await nextCustomerCode(tx, spaceId),
         normalizedName: normalizeCustomerName(d.name),
         industryId: industry?.id ?? null,
-        profileStatusId,
+        ...statusPlan?.fields,
         leadSourceId: d.leadSourceId ?? null,
         name: d.name,
         email: d.email ?? null,
@@ -368,6 +402,8 @@ export async function updateCustomer(id: string, data: Record<string, unknown>) 
     await assertSpaceMemberUser(before.spaceId, patch.ownerId, "Người phụ trách");
   }
   await assertCustomerRefs(before.spaceId, patch);
+  const team = await resolveCustomerTeam(session.user.workScope, session.user.role === "SYSTEM", extras.teamId, "update");
+  const teamChange = team !== undefined && team.id !== before.teamId ? team : null;
   const [group, lines, industry, status, partner] = await Promise.all([
     resolveGroupChange(before.spaceId, before.customerGroupId, extras.customerGroupId),
     resolveProductLineChange(customerId, extras.productLineIds),
@@ -385,8 +421,8 @@ export async function updateCustomer(id: string, data: Record<string, unknown>) 
     ...(group ? [{ field: CUSTOMER_GROUP_FIELD, oldValue: group.oldName, newValue: group.newName }] : []),
     ...(lines ? [{ field: PRODUCT_LINES_FIELD, oldValue: namesLogValue(lines.oldNames), newValue: namesLogValue(lines.newNames) }] : []),
     ...(industry ? [{ field: CUSTOMER_INDUSTRY_FIELD, oldValue: industry.oldName, newValue: industry.newName }] : []),
-    ...(status ? [{ field: CUSTOMER_PROFILE_STATUS_FIELD, oldValue: status.oldName, newValue: status.newName }] : []),
     ...(partner ? [{ field: CUSTOMER_PARTNER_FIELD, oldValue: partner.oldName, newValue: partner.newName }] : []),
+    ...(teamChange ? [{ field: "teamId", oldValue: before.teamId ? await teamName(before.teamId) : null, newValue: teamChange.name }] : []),
     ...infoChanges.map((field) => ({ field, oldValue: asLogValue(before[field]), newValue: asLogValue(info[field]) })),
   ];
   let customer;
@@ -397,17 +433,6 @@ export async function updateCustomer(id: string, data: Record<string, unknown>) 
         const dup = await findCustomerNameConflict(tx, before.spaceId, patch.name!, customerId);
         if (dup) throw new ActionError(duplicateNameMessage(dup));
       }
-      // Đổi trạng thái hồ sơ sang Active: kiểm theo giá trị SAU khi lưu (gộp cả trường đổi cùng lần lưu này).
-      if (status) {
-        await assertProfileStatusTransition(tx, {
-          customerId,
-          currentStatusName: status.oldName,
-          nextStatusName: status.newName,
-          legalEntity: info.legalEntity !== undefined ? info.legalEntity : before.legalEntity,
-          ownerId: patch.ownerId !== undefined ? patch.ownerId : before.ownerId,
-          contactUnknownReason: info.contactUnknownReason !== undefined ? info.contactUnknownReason : before.contactUnknownReason,
-        });
-      }
       const updated = await tx.crmCustomer.update({
         where: { id: customerId },
         data: {
@@ -417,8 +442,25 @@ export async function updateCustomer(id: string, data: Record<string, unknown>) 
           ...(patch.name !== undefined ? { normalizedName: normalizeCustomerName(patch.name) } : {}),
           ...(group ? { customerGroupId: group.id } : {}),
           ...(industry ? { industryId: industry.id } : {}),
-          ...(status ? { profileStatusId: status.id } : {}),
+          ...(teamChange ? { teamId: teamChange.id } : {}),
         },
+      });
+      // OGS-169: đổi trạng thái (status API / Trạng thái hồ sơ chọn ở màn cũ / lý do hủy) qua hàm ghi chung — kiểm Active theo giá trị SAU
+      // khi lưu (gộp cả trường đổi cùng lần lưu này), Đã hủy bắt buộc lý do, ghi cả Trạng thái hồ sơ cũ theo ánh xạ + lịch sử.
+      const statusPlan = await setCustomerStatus(tx, {
+        customerId,
+        spaceId: before.spaceId,
+        request: {
+          status: extras.status,
+          legacy: status?.id && status.newName ? { id: status.id, name: status.newName } : undefined,
+          cancelReason: extras.cancelReason,
+        },
+        active: {
+          legalEntity: info.legalEntity !== undefined ? info.legalEntity : before.legalEntity,
+          ownerId: patch.ownerId !== undefined ? patch.ownerId : before.ownerId,
+          contactUnknownReason: info.contactUnknownReason !== undefined ? info.contactUnknownReason : before.contactUnknownReason,
+        },
+        userId: session.user.id,
       });
       if (lines) {
         await tx.crmCustomerProductLine.deleteMany({ where: { customerId, productId: { notIn: lines.ids } } });
@@ -434,7 +476,7 @@ export async function updateCustomer(id: string, data: Record<string, unknown>) 
           ].map((c) => ({ ...c, customerId, userId: session.user.id })),
         });
       }
-      return updated;
+      return statusPlan?.changed ? { ...updated, ...statusPlan.fields } : updated;
     });
   } catch (err) {
     // Nhóm / Product line vừa bị xoá đúng lúc lưu → lỗi khoá ngoại (P2003): báo câu dễ hiểu thay cho lỗi chung.

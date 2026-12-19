@@ -2334,6 +2334,11 @@
         "khongCoKetQua": "No results",
         "trong": "— Empty —",
         "khongCoStage": "— No stage —"
+      },
+      "cancelReasonField": {
+        "lyDoHuy": "Cancellation reason",
+        "viDu": "E.g. the customer froze this quarter's budget",
+        "batBuocKhiChuyen": "Required when moving the customer to Cancelled (max 500 characters)"
       }
     },
     "customSelect": {
@@ -5281,7 +5286,18 @@
           "website": "Website",
           "thaoTacQuaClaudeMcp": "Action via Claude/MCP",
           "maKH": "Customer code",
-          "nhomPhuTrach": "Team"
+          "nhomPhuTrach": "Team",
+          "trangThaiKhach": "Customer status",
+          "lyDoHuy": "Cancellation reason",
+          "emailNhanHoaDon": "Billing email",
+          "hanThanhToan": "Payment term (days)",
+          "clientStatus": {
+            "PITCHING": "Pitching",
+            "ACTIVE": "Active",
+            "PAUSED": "Paused",
+            "INACTIVE": "Inactive",
+            "CANCELLED": "Cancelled"
+          }
         },
         "customerChangeLog": {
           "khongTaiThemDuoc": "Couldn't load more",
@@ -5359,7 +5375,8 @@
           "diaChi": "Address",
           "tags": "Tags",
           "phanCachBangDauPhay": "Separate with commas, e.g. vip, enterprise",
-          "ghiChu": "Notes"
+          "ghiChu": "Notes",
+          "nhapLyDoHuy": "Enter a reason when moving the customer to Cancelled"
         },
         "customerInfoPanel": {
           "chuaGan": "Unassigned",
@@ -5426,7 +5443,9 @@
           "ngayTao": "Created on:",
           "ngaySua": "Updated on:",
           "danhMucDoiTac": "Partner catalog",
-          "doiMa": "Change code"
+          "doiMa": "Change code",
+          "lyDoHuy": "Cancellation reason",
+          "nhapLyDoHuy": "Enter a reason when moving the customer to Cancelled"
         },
         "customerInteractionDialog": {
           "daLuuTuongTac": "Interaction saved",
@@ -6513,7 +6532,9 @@
         "dienOBenDuoiDeLuuActive": "Fill in the {count} field(s) below to save the Active status.",
         "chonPicDeLuuActive": "Choose an internal PIC below to save the Active status.",
         "hoTen": "Full name",
-        "chucVu": "Job title"
+        "chucVu": "Job title",
+        "nhapLyDoHuy": "Enter a reason when moving the customer to Cancelled",
+        "luuTrangThai": "Save status"
       },
       "epicDetailPanel": {
         "khongCapNhatDuoc": "Couldn't update",
@@ -9583,6 +9604,13 @@
       "pending": "Pending",
       "cancel": "Cancel"
     },
+    "clientStatus": {
+      "PITCHING": "Pitching",
+      "ACTIVE": "Active",
+      "PAUSED": "Paused",
+      "INACTIVE": "Inactive",
+      "CANCELLED": "Cancelled"
+    },
     "customerSort": {
       "new": "Newest",
       "touch": "Latest interaction"
@@ -11336,6 +11364,25 @@
     "dealKhongThuocKhachDaChon": "The deal doesn't belong to the selected client",
     "thoiDiemKhongHopLe": "Invalid date and time",
     "chiCeoHoacAdminGanNhom": "Only the CEO or an Admin can assign a team to a customer",
-    "nhomPhuTrachKhongTonTai": "This team doesn't exist or is no longer active — choose another team"
+    "nhomPhuTrachKhongTonTai": "This team doesn't exist or is no longer active — choose another team",
+    "trangThaiKhachKhongHopLe": "Invalid customer status — only PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED are accepted",
+    "nhapLyDoHuyKhiChuyenKhach": "Enter a reason when moving the customer to Cancelled",
+    "lyDoHuyToiDa": "Cancellation reason can be at most 500 characters",
+    "lyDoHuyKhongHopLe": "Invalid cancellation reason",
+    "chiGhiLyDoHuyKhiKhach": "A cancellation reason can only be set when the customer is Cancelled",
+    "trangThaiGuiLenKhongKhop": "The status sent doesn't match the selected profile status",
+    "banKhongCoQuyenTaoKhachNhan": "You can't create customers or brands — only the CEO and Commercial Managers can",
+    "banChiCoQuyenXemKhachHang": "You can only view customers",
+    "kenhBanKhongHopLe": "Invalid sales channel — only SHOPEE, TIKTOK_SHOP, LAZADA, FACEBOOK, WEBSITE, ZALO, OTHERS are accepted",
+    "chonLoaiDauMoi": "Pick a contact type: COMMERCIAL or FINANCE",
+    "loaiDauMoiKhongHopLe": "Invalid contact type",
+    "linkLogoPhaiBatDau": "Logo link must start with http:// or https:// (max 1000 characters)",
+    "nganhKhongTonTaiHoacNgung": "Industry doesn't exist or is no longer used",
+    "nguoiPhuTrachKhongThuocKhach": "The owner doesn't exist or isn't in the customer space",
+    "banONhieuSpaceKhach": "You're in several customer spaces — send space_id",
+    "giaTriCuaTruongKhongHopLe": "Invalid value for field {field}",
+    "thamSoTimKiemKhongHopLe": "Invalid search parameters",
+    "emailNhanHoaDonKhongDung": "Billing email is not valid (e.g. accounting@company.com)",
+    "hanThanhToanPhaiLaSoNgay": "Payment term must be a whole number of days from 0 to 3650"
   }
 }

@@ -58,6 +58,7 @@ const CUSTOMER_FIELDS = {
   address: strOrNull("Địa chỉ"),
   legal_entity: strOrNull("Pháp nhân ký HĐ"),
   contact_unknown_reason: strOrNull("Lý do chưa xác định đầu mối (thay cho đầu mối chính khi lên Active)"),
+  cancel_reason: strOrNull("Lý do hủy — BẮT BUỘC khi đổi profile_status sang Cancel (Đã hủy), tối đa 500 ký tự"),
 };
 
 /** Trường deal dùng chung cho tạo / sửa (Deal Status tự tính theo stage — không có ô status). */
@@ -374,6 +375,7 @@ const CUSTOMER_TEXT_KEYS = {
   address: ["address", 2_000],
   legal_entity: ["legalEntity", 300],
   contact_unknown_reason: ["contactUnknownReason", 1_000],
+  cancel_reason: ["cancelReason", 500],
 } as const;
 
 /** Trường hồ sơ ghi qua updateCustomerProfile (Web: khối Hồ sơ). */
