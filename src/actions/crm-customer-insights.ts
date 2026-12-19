@@ -100,6 +100,8 @@ async function loadCustomerForInsight(customerId: string) {
   if (!customer) throw new ActionError(INSIGHT_CUSTOMER_GONE);
   try {
     const access = await requireSales(customer.spaceId);
+    // OGS-174: khách ngoài phạm vi xem theo vai trò → như không phải thành viên.
+    if (!(await db.crmCustomer.count({ where: { AND: [{ id: customer.id }, access.customerWhere] } }))) throw new ActionError(INSIGHT_DENIED);
     return { customer, access };
   } catch (err) {
     if (err instanceof ActionError) throw new ActionError(INSIGHT_DENIED);

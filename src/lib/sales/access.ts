@@ -1,8 +1,16 @@
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
 import { getEffectivePermissions } from "@/lib/rbac/can";
-import { getSpaceMembership, spaceDeniedMessage, type SpacePermission } from "@/lib/permissions";
+import { getSpaceMembership, securityLevelWhere, spaceDeniedMessage, type SpacePermission } from "@/lib/permissions";
+import {
+  customerViewWhere,
+  isCustomerReadOnly,
+  isCustomerWriteKey,
+  workViewWhere,
+  type WorkViewScope,
+} from "@/lib/tasks/work-view-model";
 import { isOwnedBy } from "@/lib/space-decision";
 import { OWN_PERMISSION } from "@/lib/space-permissions";
 import {
@@ -50,6 +58,14 @@ export interface SalesAccess {
    * Key không có cặp "của mình" → như hasSpace.
    */
   canOwn: (permission: SpacePermission, ...ownerIds: (string | null | undefined)[]) => boolean;
+  /** OGS-174: phạm vi xem việc theo vai trò × Không gian (bảng quyền V6.3). */
+  workScope: WorkViewScope;
+  /** Việc người gọi thấy: Mức bảo mật + bảng quyền V6.3 — AND vào mọi truy vấn work item (Deal, việc của khách, số đếm). */
+  itemWhere: Prisma.WorkItemWhereInput;
+  /** Khách người gọi mở được hồ sơ (OGS-174): Manager / Staff khách team mình hoặc mình phụ trách; Finance / CEO mọi khách; People không. */
+  customerWhere: Prisma.CrmCustomerWhereInput;
+  /** Finance: chỉ đọc hồ sơ khách (OGS-174) — quyền customer.* sửa / xoá / tạo bị tắt trong hasSpace / canOwn. */
+  customerReadOnly: boolean;
 }
 
 /** Id nhận từ client: chuỗi 1–40 ký tự (chặn object filter Prisma lọt vào `where`). */
@@ -81,7 +97,11 @@ export async function requireSales(spaceId: unknown, permission?: SalesPermissio
     : ALL_SALES_PERMISSIONS.filter((k) => membership?.permissions.has(k) ?? false);
   const granted = new Set<string>(permissions);
   const allSpace = isAdmin || (membership?.isOwner ?? false);
-  const hasSpace = (p: SpacePermission) => allSpace || p === "space.view" || (membership?.permissions.has(p) ?? false);
+  // OGS-174: Finance chỉ đọc hồ sơ khách — mọi quyền sửa customer.* tắt ở đây (cả khi là Owner space), máy chủ chặn cả khi gọi thẳng.
+  const workScope = session.user.workScope;
+  const customerReadOnly = isCustomerReadOnly(workScope);
+  const hasSpace = (p: SpacePermission) =>
+    !(customerReadOnly && isCustomerWriteKey(p)) && (allSpace || p === "space.view" || (membership?.permissions.has(p) ?? false));
   const userId = session.user.id;
   const access: SalesAccess = {
     spaceId: id,
@@ -97,6 +117,10 @@ export async function requireSales(spaceId: unknown, permission?: SalesPermissio
       const own = OWN_PERMISSION[p];
       return !!own && isOwnedBy(userId, ...ownerIds) && hasSpace(own);
     },
+    workScope,
+    itemWhere: { AND: [securityLevelWhere(userId), workViewWhere(workScope)] },
+    customerWhere: customerViewWhere(workScope),
+    customerReadOnly,
   };
   if (permission) assertSalesPermission(access, permission);
   return access;

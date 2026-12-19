@@ -10223,6 +10223,7 @@
     "banKhongCoQuyenCheck": "Bạn không có quyền check-in dự án này",
     "banKhongCoQuyenFinance": "Bạn không có quyền Finance",
     "banKhongCoQuyenGhi": "Bạn không có quyền ghi mục này — cần sửa được mục tiêu, hoặc là PIC của một Kết quả then chốt trong mục tiêu",
+    "banKhongCoQuyenMoHoSoKhach": "Bạn không có quyền mở hồ sơ khách này — khách thuộc nhóm khác",
     "banKhongCoQuyenQuan": "Bạn không có quyền quản lý nhân sự",
     "banKhongCoQuyenSua": "Bạn không có quyền sửa dự án này",
     "banKhongCoQuyenSuaB": "Bạn không có quyền sửa mục tiêu này — cần quyền “Sửa mục tiêu của mình” (khi là PIC hoặc người tạo mục tiêu) hoặc “Sửa mục tiêu của người khác”",

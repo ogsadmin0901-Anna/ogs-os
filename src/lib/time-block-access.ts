@@ -8,6 +8,7 @@ import { isAiCaller } from "@/lib/hr-fin/hr-fin-access";
 import { hrFinVisibilityWhere } from "@/lib/hr-fin/hr-fin-model";
 import { allowedSpaceTypeWhere, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 import { calendarTaskScopeWhere } from "@/lib/calendar-task-scope-model";
+import { workViewWhere, type WorkViewScope } from "@/lib/tasks/work-view-model";
 
 // Phân quyền Calendar (menu trái → /calendar, QMSDEV-1/7): mỗi người 1 lịch, dùng chung cho mọi space. Giữ luật của
 // tab Calendar cũ trong space, chỉ mở rộng ra mọi space:
@@ -33,6 +34,8 @@ export interface CalendarAccess {
   ownWritable: "all" | ReadonlySet<string>;
   /** OGS-146: loại space bị chặn (thiếu quyền "Xem Dự án & Công việc") — việc của space đó không hiện trên lịch. */
   blockedSpaceTypes: readonly SpaceType[];
+  /** OGS-174: phạm vi xem việc theo vai trò × Không gian (bảng quyền V6.3) của người xem. */
+  workScope: WorkViewScope;
 }
 
 /** Lịch của chính mình chỉ xem (thiếu "Sửa việc của mình"). */
@@ -71,6 +74,7 @@ export async function requireCalendarAccess(): Promise<CalendarAccess> {
     manageable,
     ownWritable,
     blockedSpaceTypes: session.user.blockedSpaceTypes,
+    workScope: session.user.workScope,
   };
 }
 
@@ -139,10 +143,16 @@ export async function accessibleSpaceIds(access: CalendarAccess): Promise<Set<st
   return new Set(rows.map((row) => row.spaceId));
 }
 
-/** Điều kiện Prisma: work item thuộc space người xem truy cập được (Admin: mọi space; bỏ space loại bị chặn — OGS-146). */
+/** Điều kiện Prisma: work item thuộc space người xem truy cập được (Admin: mọi space; bỏ space loại bị chặn — OGS-146) + bảng quyền V6.3. */
 export function accessibleItemWhere(access: CalendarAccess): Prisma.WorkItemWhereInput {
   if (access.isAdmin) return { spaceId: { not: null } };
-  return { space: { members: { some: { userId: access.actorId } }, ...allowedSpaceTypeWhere(access.blockedSpaceTypes) } };
+  return {
+    AND: [
+      { space: { members: { some: { userId: access.actorId } }, ...allowedSpaceTypeWhere(access.blockedSpaceTypes) } },
+      // OGS-174: bảng quyền V6.3 (vai trò × Không gian) — như readableWorkItemWhere.
+      workViewWhere(access.workScope),
+    ],
+  };
 }
 
 /**

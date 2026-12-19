@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
+import { WORK_VIEW_MSG } from "@/lib/tasks/work-view-model";
 import { requireAuth } from "@/lib/require-auth";
 import { assertSpaceMemberUser } from "@/lib/authz";
 import { assertCustomerCan, CUSTOMER_NOT_FOUND, loadCustomerAccess } from "@/lib/crm/customer-access";
@@ -56,7 +57,10 @@ export async function getCustomerProfile(spaceId: string, customerId: string): P
   const access = await requireSales(spaceId);
   if (typeof customerId !== "string" || customerId.length === 0 || customerId.length > 40) return null;
   const c = await db.crmCustomer.findFirst({ where: { id: customerId, spaceId: access.spaceId }, select: PROFILE_SELECT });
-  return c ? shapeProfile(c) : null;
+  if (!c) return null;
+  // OGS-174: khách ngoài phạm vi xem theo vai trò (team khác / People) → báo không có quyền (trang hiện lỗi, không nạp gì thêm).
+  if (!(await db.crmCustomer.count({ where: { AND: [{ id: c.id }, access.customerWhere] } }))) throw new ActionError(WORK_VIEW_MSG.customerDenied);
+  return shapeProfile(c);
 }
 
 const optText = (max: number, label: string) =>

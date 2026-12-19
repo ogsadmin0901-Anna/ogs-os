@@ -1,5 +1,7 @@
 "use server";
 
+import { workViewWhere } from "@/lib/tasks/work-view-model";
+import { idsInWorkView } from "@/lib/tasks/work-view-server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -117,10 +119,13 @@ export async function getSprints(spaceId: string) {
   const staffFiltered = agentIds.size
     ? sprints.map((s) => ({ ...s, workItems: s.workItems.filter((w) => staffCanSeeWork(viewer, agentIds, w)) }))
     : sprints;
+  // OGS-174: bảng quyền V6.3 (vai trò × Không gian) — cache dùng chung nên lọc SAU khi đọc (1 query theo id; CEO / Admin / bot bỏ qua).
+  const inView = await idsInWorkView(session.user.workScope, staffFiltered.flatMap((s) => s.workItems.map((w) => w.id)));
+  const roleFiltered = staffFiltered.map((s) => ({ ...s, workItems: s.workItems.filter((w) => inView.has(w.id)) }));
   // Cache dùng chung → lọc security level theo người xem SAU khi đọc cache (item có level chỉ thành viên level thấy).
-  if (!staffFiltered.some((s) => s.workItems.some((w) => w.securityLevelId))) return staffFiltered;
+  if (!roleFiltered.some((s) => s.workItems.some((w) => w.securityLevelId))) return roleFiltered;
   const levels = await memberSecurityLevelIds(session.user.id);
-  return staffFiltered.map((s) => ({
+  return roleFiltered.map((s) => ({
     ...s,
     workItems: s.workItems.filter((w) => !w.securityLevelId || levels.has(w.securityLevelId)),
   }));
@@ -135,7 +140,7 @@ export async function getSprint(id: string) {
     where: { id },
     include: {
       workItems: {
-        where: { AND: [securityLevelWhere(session.user.id), visibleWorkWhere()] },
+        where: { AND: [securityLevelWhere(session.user.id), workViewWhere(session.user.workScope), visibleWorkWhere()] },
         include: {
           assignee: { select: { id: true, name: true, avatarUrl: true } },
           parent: { select: { id: true, title: true } },
@@ -173,7 +178,12 @@ export async function getSprintDetail(sprintId: string): Promise<SprintDetail | 
     }),
     db.workItem.findMany({
       where: {
-        AND: [{ OR: [{ sprintId }, { sprintHistory: { some: { sprintId } } }] }, securityLevelWhere(session.user.id), visibleWorkWhere()],
+        AND: [
+          { OR: [{ sprintId }, { sprintHistory: { some: { sprintId } } }] },
+          securityLevelWhere(session.user.id),
+          workViewWhere(session.user.workScope),
+          visibleWorkWhere(),
+        ],
       },
       select: {
         id: true, title: true, status: true, priority: true, points: true, taskNumber: true, atRisk: true, riskNote: true,

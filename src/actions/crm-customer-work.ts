@@ -147,7 +147,10 @@ interface CustomerScope {
 async function loadCustomerScope(spaceId: unknown, customerId: unknown): Promise<CustomerScope> {
   const access = await requireSales(spaceId);
   const id = assertSalesId(customerId, "customerId");
-  const customer = await db.crmCustomer.findFirst({ where: { id, spaceId: access.spaceId }, select: { id: true, spaceId: true, name: true, ownerId: true } });
+  const customer = await db.crmCustomer.findFirst({
+    where: { AND: [{ id, spaceId: access.spaceId }, access.customerWhere] },
+    select: { id: true, spaceId: true, name: true, ownerId: true },
+  });
   if (!customer) throw new ActionError("Khách hàng không thuộc space này");
   const session = await requireAuth();
   return {

@@ -10223,6 +10223,7 @@
     "banKhongCoQuyenCheck": "You don't have permission to check in to this project",
     "banKhongCoQuyenFinance": "You don't have Finance permission",
     "banKhongCoQuyenGhi": "You can't write this entry — you need to be able to edit the goal, or be the PIC of a Key Result in it",
+    "banKhongCoQuyenMoHoSoKhach": "You don't have access to this customer profile — the customer belongs to another team",
     "banKhongCoQuyenQuan": "You don't have permission to manage HR",
     "banKhongCoQuyenSua": "You don't have permission to edit this project",
     "banKhongCoQuyenSuaB": "You can't edit this goal — you need “Edit goals (own)” (as PIC or creator) or “Edit goals (others')”",

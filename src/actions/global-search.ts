@@ -8,6 +8,7 @@
 //  - Task: readableWorkItemWhere (thành viên space + security level) — như trang việc; chỉ việc đã vào làm (IN_DELIVERY).
 // Không tìm theo mã TASK / PRJ (OGS-35 bổ sung). Logic thuần: src/lib/search/global-search-model.ts.
 
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
@@ -82,7 +83,8 @@ export async function searchGlobal(query: unknown): Promise<GlobalSearchResult> 
     const canWork: Prisma.WorkItemWhereInput = { AND: [readableWorkItemWhere(session), hrFinHiddenWhere(session)] };
 
     // ---------- Khách ----------
-    const customerScope: Prisma.CrmCustomerWhereInput = { spaceId: { in: crmSpaceIds } };
+    // OGS-174: chỉ khách người xem mở được hồ sơ (Manager / Staff: team mình; People: không; CEO / Finance: mọi khách).
+    const customerScope: Prisma.CrmCustomerWhereInput = { AND: [{ spaceId: { in: crmSpaceIds } }, customerViewWhere(session.user.workScope)] };
     const customerWhere: Prisma.CrmCustomerWhereInput = { AND: [customerScope, { OR: [{ name: contains }, { code: contains }] }] };
     const customerSelect = { id: true, name: true, code: true, spaceId: true, space: { select: { name: true } } } satisfies Prisma.CrmCustomerSelect;
     type CustomerRow = Prisma.CrmCustomerGetPayload<{ select: typeof customerSelect }>;

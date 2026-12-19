@@ -73,7 +73,7 @@ const PRIMARY_FIELD = "primaryContact";
 async function requireCustomerInSpace(spaceId: string, customerId: string) {
   const access = await requireSales(spaceId);
   const id = assertSalesId(customerId, "customerId");
-  const found = await db.crmCustomer.findFirst({ where: { id, spaceId: access.spaceId }, select: { id: true } });
+  const found = await db.crmCustomer.findFirst({ where: { AND: [{ id, spaceId: access.spaceId }, access.customerWhere] }, select: { id: true } });
   if (!found) throw new ActionError(CUSTOMER_NOT_FOUND);
   return { access, customerId: id };
 }

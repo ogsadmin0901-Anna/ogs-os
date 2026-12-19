@@ -114,6 +114,11 @@ interface Story extends TaskExtraValues {
   compactContext?: WorkItemCompactContext;
   /** Khách hàng của việc (Deal; Task ở space CRM — OGS-132). */
   customer?: { id: string; name: string; company?: string | null } | null;
+  /**
+   * OGS-174: false = người xem không mở được hồ sơ khách của việc (Staff được giao việc của khách team khác) → chỉ hiện tên khách
+   * dạng chữ thường, không link, ẩn khối Deal (getWorkItem). Không có = như cũ.
+   */
+  customerOpenable?: boolean;
   sprint: { id: string; name: string } | null;
   release: { id: string; name: string } | null;
   workItemType: WorkItemType | null;
@@ -988,8 +993,12 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
     },
     "sys:customer": {
       label: tr("customer"),
-      // Bấm "Xem" → mở trang khách hàng ở tab mới.
-      render: () => (
+      // Bấm "Xem" → mở trang khách hàng ở tab mới. OGS-174: khách ngoài phạm vi → chỉ tên khách, không đổi được, không link.
+      render: () => item.customerOpenable === false ? (
+        <span className="block truncate py-1.5 text-[13px] font-medium text-slate-700" data-customer-minimal>
+          {item.customer ? (item.customer.company ? `${item.customer.name} (${item.customer.company})` : item.customer.name) : tr("noCustomer")}
+        </span>
+      ) : (
         <div className="flex min-w-0 items-center gap-1">
           <div className="min-w-0 flex-1">
             <CustomSelect value={customerId} onChange={onCustomerChange} placeholder={tr("noCustomer")}
@@ -1098,6 +1107,11 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
   if (item.workItemType?.name !== "Deal") {
     const DEAL_FIELD_KEYS = ["sys:dealValue", "sys:quantity", "sys:product", "sys:currency", "sys:probability", "sys:stage", "sys:customer", "sys:paymentDate", "sys:installDate", ...DEAL_LEAD_FIELD_KEYS];
     allFields = allFields.filter((f) => !DEAL_FIELD_KEYS.includes(f.fieldKey));
+  }
+  // OGS-174: khách ngoài phạm vi (ngữ cảnh tối thiểu) → ẩn khối Deal, chỉ giữ tên khách.
+  if (item.customerOpenable === false) {
+    const DEAL_BLOCK_KEYS = ["sys:dealValue", "sys:quantity", "sys:product", "sys:currency", "sys:probability", "sys:stage", "sys:paymentDate", "sys:installDate", ...DEAL_LEAD_FIELD_KEYS];
+    allFields = allFields.filter((f) => !DEAL_BLOCK_KEYS.includes(f.fieldKey));
   }
   if (item.workItemType?.name === "Deal") allFields = dealFieldOrder(allFields);
   if (item.workItemType?.name !== "Deal" && item.workItemType?.name !== "Epic" && !onlyKeys && !excludeKeys?.includes("sys:itemProduct")) {

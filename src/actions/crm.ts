@@ -1,5 +1,6 @@
 "use server";
 
+import { customerViewWhere, workViewWhere } from "@/lib/tasks/work-view-model";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -94,7 +95,7 @@ export async function getPipelineStages(spaceId: string) {
   return db.crmPipelineStage.findMany({
     where: { spaceId },
     include: {
-      _count: { select: { workItems: { where: securityLevelWhere(session.user.id) } } },
+      _count: { select: { workItems: { where: { AND: [securityLevelWhere(session.user.id), workViewWhere(session.user.workScope)] } } } },
     },
     orderBy: { order: "asc" },
   });
@@ -173,6 +174,8 @@ export async function getCustomers(spaceId: string, filters?: { search?: string;
     [field]: { contains: search, mode: "insensitive" },
   }));
   if (filters?.tag) where.tags = { contains: filters.tag };
+  // OGS-174: chỉ khách người xem mở được hồ sơ (Manager / Staff: team mình hoặc mình phụ trách; People: không; CEO / Finance: mọi khách).
+  where.AND = [customerViewWhere(session.user.workScope)];
 
   const rows = await db.crmCustomer.findMany({
     where,
@@ -187,7 +190,7 @@ export async function getCustomers(spaceId: string, filters?: { search?: string;
       // Cột Product line của Sheet (EXC-2191): id để sửa, tên để hiện.
       productLines: { select: { productId: true, product: { select: { name: true } } } },
       // Deal = WorkItem loại "Deal" (model CrmDeal đã bỏ) mà người xem thấy.
-      _count: { select: { workItems: { where: { AND: [{ workItemType: { name: "Deal" } }, securityLevelWhere(session.user.id)] } } } },
+      _count: { select: { workItems: { where: { AND: [{ workItemType: { name: "Deal" } }, securityLevelWhere(session.user.id), workViewWhere(session.user.workScope)] } } } },
     },
     orderBy: { createdAt: "desc" },
   });

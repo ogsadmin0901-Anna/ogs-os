@@ -73,8 +73,11 @@ function signedIn(find: GlobalResolver): GlobalResolver {
 }
 
 const SPACE_RESOLVERS: Record<SpaceKind, SpaceResolver> = {
-  customer: crmDoc(async (id, spaceId) =>
-    (await db.crmCustomer.findFirst({ where: { id, spaceId }, select: { name: true } }))?.name),
+  // OGS-174: khách ngoài phạm vi xem theo vai trò (team khác / People) → không có tên / link trên đường dẫn đầu trang.
+  customer: async (id, spaceId) => {
+    const access = await requireSales(spaceId);
+    return (await db.crmCustomer.findFirst({ where: { AND: [{ id, spaceId: access.spaceId }, access.customerWhere] }, select: { name: true } }))?.name;
+  },
   campaign: crmDoc(async (id, spaceId) => {
     const c = await db.crmCampaign.findFirst({ where: { id, spaceId }, select: { code: true, name: true } });
     return c && `${c.code} ${c.name}`;
