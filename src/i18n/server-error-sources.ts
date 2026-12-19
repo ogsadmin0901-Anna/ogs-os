@@ -1126,6 +1126,13 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   taskCuaKhachChiLuuVaoClients: "Task của khách chỉ lưu vào space Clients — không lưu sang space khác",
   duAnKhongNamTrongClients: "Dự án không nằm trong space Clients — chọn dự án khác hoặc để trống",
   taskCuaKhachChiLoaiTask: "Task của khách chỉ tạo được loại Task",
+  // OGS-166: vai trò V6.3, team, quyền riêng (src/lib/rbac/v63-model.ts V63_MSG, src/actions/roles.ts).
+  vaiTroMoiGanOCot: "Vai trò V6.3 (CEO, Commercial Manager, Commercial Staff, Finance, People) gán ở ô Vai trò V6.3 của người dùng, không gán ở đây",
+  vaiTroMoiKhongHopLe: "Vai trò V6.3 không hợp lệ",
+  botKhongGanVaiTroMoi: "Tài khoản hệ thống (bot) không gán vai trò V6.3",
+  khongTimThayTeamHoac: "Không tìm thấy team hoặc team đã lưu trữ",
+  tenTeamLaBatBuoc: "Tên team là bắt buộc",
+  khoaQuyenKhongCoTrong: "Khoá quyền không có trong danh mục",
   // OGS-171: Không gian của việc, Khách → Nhãn, khoá chống trùng.
   chonKhongGianChoViec: "Chọn Không gian cho việc",
   vaiTroCuaBanKhongDuocTao: "Vai trò của bạn không được tạo việc ở Không gian này",

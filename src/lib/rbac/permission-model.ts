@@ -7,8 +7,20 @@ export interface UserGrants {
   isAdmin: boolean;
   /** Tài khoản hệ thống (bot AI, enum SYSTEM). */
   isSystem: boolean;
-  /** Key quyền của MỌI role được gán (kể cả role admin). */
+  /** Key quyền của MỌI role được gán (kể cả role admin) + quyền riêng còn hiệu lực (user_permissions — OGS-166). */
   keys: ReadonlySet<string>;
+  /** Vai trò V6.3 (OGS-166): ceo | mgr | staff | fin | ppl; null / không có = người dùng cũ (menu + chặn link như trước). */
+  v63Role?: string | null;
+}
+
+/**
+ * Gộp quyền thực tế (OGS-166): quyền của mọi role được gán (role cũ + role v63_*) + quyền riêng còn hiệu lực (revokedAt = null — người
+ * gọi đã lọc). Thứ tự không quan trọng; trùng thì gộp.
+ */
+export function mergePermissionKeys(roleKeys: Iterable<string>, userPermissionKeys: Iterable<string>): Set<string> {
+  const keys = new Set<string>(roleKeys);
+  for (const k of userPermissionKeys) keys.add(k);
+  return keys;
 }
 
 /**

@@ -9,27 +9,33 @@
 import { Suspense, useCallback, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Bell, CalendarDays, FolderKanban, House, ListChecks, Users, type LucideIcon } from "lucide-react";
+import { Bell, CalendarDays, FolderKanban, House, ListChecks, UserCog, Users, type LucideIcon } from "lucide-react";
 import { useRealtimeEvents } from "@/hooks/use-realtime-events";
 import type { RealtimeEvent } from "@/lib/realtime-events";
-import { activeAppNavKey, type ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { activeAppNavKey, type AppNavKey, type ShellSpace } from "@/lib/app-shell/app-nav-model";
 import { mobileTabs, type MobileTabKey } from "@/lib/app-shell/shell-ux-model";
+import { activeV63Tab, type V63TabKey, type V63TabLink } from "@/lib/app-shell/v63-nav-model";
 import type { AppShellProps, ShellNavItem } from "@/components/sidebar";
 import { MobileNavDrawer } from "@/components/mobile-nav";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
-const ICON: Record<MobileTabKey, LucideIcon> = {
+const ICON: Record<MobileTabKey | V63TabKey, LucideIcon> = {
   home: House,
   "my-work": ListChecks,
+  tasks: ListChecks,
   projects: FolderKanban,
   calendar: CalendarDays,
   crm: Users,
+  clients: Users,
+  people: UserCog,
   notifications: Bell,
 };
 
 interface Props {
   navItems: readonly ShellNavItem[];
+  /** OGS-166: thanh dưới V6.3 của vai trò (5 mục theo Mockup V6.3); không có = thanh dưới cũ. */
+  v63Tabs?: readonly V63TabLink[] | null;
   spaces: readonly ShellSpace[];
   moreOpen: boolean;
   onMore: () => void;
@@ -43,7 +49,13 @@ export function MobileBottomNav({ shell }: { shell: AppShellProps }) {
   const close = useCallback(() => setOpenAt(null), []);
   return (
     <>
-      <MobileTabBar navItems={shell.navItems} spaces={shell.spaces} moreOpen={open} onMore={() => setOpenAt(open ? null : pathname)} />
+      <MobileTabBar
+        navItems={shell.navItems}
+        v63Tabs={shell.v63Tabs}
+        spaces={shell.spaces}
+        moreOpen={open}
+        onMore={() => setOpenAt(open ? null : pathname)}
+      />
       <MobileNavDrawer open={open} onClose={close} shell={shell} />
     </>
   );
@@ -75,11 +87,30 @@ function useUnreadNotifications(): number {
   return count;
 }
 
-function TabBar({ navItems, spaces, moreOpen, onMore, search }: Props & { search: string }) {
+/**
+ * Mục thanh dưới đang hiện. OGS-166: có vai trò V6.3 → đúng 5 mục của vai trò (máy chủ dựng, cùng GET /me); mục đầu "Trang chủ" mở
+ * menu chính (dòng đầu = trang tổng quan của vai trò). Người dùng cũ → thanh dưới cũ (mobileTabs).
+ */
+function tabsFor(
+  { navItems, v63Tabs, spaces, moreOpen }: Pick<Props, "navItems" | "v63Tabs" | "spaces" | "moreOpen">,
+  pathname: string,
+  search: string,
+): { key: MobileTabKey | V63TabKey; href: string | null; active: boolean }[] {
+  const legacyActive = activeAppNavKey(pathname, search, spaces);
+  if (v63Tabs) {
+    const on = activeV63Tab(v63Tabs, pathname, search, spaces, legacyActive === "projects", moreOpen);
+    return v63Tabs.map((tab) => ({ key: tab.key, href: tab.href, active: tab.key === on }));
+  }
+  // Không có vai trò V6.3 → navItems là menu cũ (key AppNavKey, luôn có link).
+  const legacy = navItems.flatMap((i) => (i.href ? [{ key: i.key as AppNavKey, href: i.href }] : []));
+  return mobileTabs(legacy, legacyActive, pathname, moreOpen, search);
+}
+
+function TabBar({ navItems, v63Tabs, spaces, moreOpen, onMore, search }: Props & { search: string }) {
   const t = useTranslations("components.os.mobileTabBar");
   const pathname = usePathname();
   const unread = useUnreadNotifications();
-  const tabs = mobileTabs(navItems, activeAppNavKey(pathname, search, spaces), pathname, moreOpen, search);
+  const tabs = tabsFor({ navItems, v63Tabs, spaces, moreOpen }, pathname, search);
 
   return (
     <nav

@@ -16,6 +16,9 @@ const FIXED_LABELS: Readonly<Record<string, string>> = {
   pipeline: "Pipeline",
   // Tab Daily của space — tên người giao chốt, giữ nguyên ở 2 ngôn ngữ (OGS-20).
   daily: "Daily",
+  // Tên mục menu V6.3 theo Mockup (OGS-166).
+  "commercial-ops": "Commercial Operations",
+  people: "People",
 };
 
 /** Segment → khoá message (namespace BREADCRUMB_NS). */
@@ -104,12 +107,21 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   info: "thongTin",
   templates: "mau",
   market: "thiTruong",
+  // OGS-166: trang tạm của menu V6.3.
+  overview: "tongQuan",
+  home: "trangChu",
+  attendance: "chamCongOt",
+  "module-map": "banDoModule",
 };
 
 /** Nhãn theo đường dẫn (thắng nhãn theo segment): tab "Phân quyền" của 06 Nhân sự là /hr/roles. */
 // i18n-ignore — bảng đường dẫn → khoá
 export const PATH_LABEL_KEYS: Readonly<Record<string, string>> = {
   "hr/roles": "phanQuyen",
+  // OGS-166: trang tổng quan của từng vai trò V6.3.
+  "overview/ceo": "ceoOverview",
+  "overview/finance": "trangChuFinance",
+  "overview/people": "trangChuPeople",
 };
 
 /** Map (không phải object) → segment kiểu "constructor" / "toString" không trúng thuộc tính prototype. */

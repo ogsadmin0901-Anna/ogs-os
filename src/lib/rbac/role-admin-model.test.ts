@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_ROLE_GRANTS, PERMISSIONS, SYSTEM_ROLES } from "./catalog";
+import { DEFAULT_ROLE_GRANTS, PERMISSIONS, SYSTEM_ROLES, V63_PERMISSION_KEYS } from "./catalog";
 import {
   ACCOUNT_TYPE_ROLE_KEYS,
   ADMIN_ROLE_LOCKED,
@@ -64,7 +64,8 @@ test("catalog: role sale hiện tên Business Development, mã nội bộ giữ 
 
 test("CEO: có đủ mọi quyền Xem; quyền còn thiếu đều là quyền sửa (liệt kê trong PR, không tự cấp)", () => {
   const ceo = new Set<string>(DEFAULT_ROLE_GRANTS.ceo);
-  const missing = PERMISSIONS.map((p) => p.key).filter((key) => !ceo.has(key));
+  // OGS-166: khoá V6.3 chỉ cấp cho vai trò v63_* (vai trò CEO cũ không đổi — AC7).
+  const missing = PERMISSIONS.map((p) => p.key).filter((key) => !ceo.has(key) && !V63_PERMISSION_KEYS.includes(key));
   assert.deepEqual(
     missing.filter((key) => key.endsWith(".view")),
     [],

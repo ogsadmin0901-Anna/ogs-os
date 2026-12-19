@@ -6,8 +6,6 @@ import { claimReminderSweep, sendDueTaskReminders } from "@/lib/work-item-remind
 import { requireAuth } from "@/lib/require-auth";
 import { auth, signOut } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { getMyPermissionKeys, isAdminUser } from "@/lib/rbac/can";
-import { DATA_HUB_VIEW_PERMISSION, HR_VIEW_PERMISSION } from "@/lib/rbac/project-gate-model";
 import { DesktopSidebar, type AppShellProps } from "@/components/sidebar";
 import { MobileBottomNav } from "@/components/os/mobile-tab-bar";
 import { KeyboardShortcuts } from "@/components/os/keyboard-shortcuts";
@@ -23,8 +21,6 @@ import { isHiddenSpaceType } from "@/lib/space-types";
 import { FeedbackWidget } from "@/components/feedback-widget";
 import { MainContent } from "@/components/main-content";
 import { roleBadgeText } from "@/components/chat/role-badge";
-import { spaceEntryHref, visibleAppNav, type ShellSpace } from "@/lib/app-shell/app-nav-model";
-import { ensureCompanyHubSeeded, hubViewerOf } from "@/lib/company-hub/hub-access";
 import { PresenceHeartbeat } from "@/components/presence-heartbeat";
 import { RealtimeChatProvider } from "@/components/chat/realtime-chat-provider";
 import { UserCardProvider } from "@/components/users/user-card/user-card-provider";
@@ -35,6 +31,10 @@ import { ensureChatPubSub } from "@/lib/chat-pubsub";
 import { loadMyMenu } from "@/lib/menu/menu-server";
 import { ADMIN_ONLY_PERM, resolveMenu } from "@/lib/menu/menu-layout";
 import { getTranslations } from "next-intl/server";
+import type { ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { ensureCompanyHubSeeded } from "@/lib/company-hub/hub-access";
+import { loadShellNav } from "@/lib/app-shell/shell-nav-server";
+import { enforceRouteGate } from "@/lib/rbac/forbidden";
 import { ChatLocaleProvider } from "@/components/chat/chat-locale";
 import { getChatLocale } from "@/lib/chat/chat-locale-server";
 
@@ -73,17 +73,13 @@ export default async function DashboardLayout({
   // Nhắc việc tới giờ (OGS-35): lần tải trang bất kỳ quét chung (tối đa 1 lần / phút) — lib/work-item-reminder.ts.
   if (claimReminderSweep()) after(() => sendDueTaskReminders());
 
+  // OGS-166: mở thẳng link ngoài quyền (người có vai trò V6.3; trang tạm V6.3 với mọi người) → màn Không có quyền, HTTP 403. Chặn ở ĐÂY
+  // (trước khi trả HTML) nên trang con không render, không lộ tên bản ghi. Luật: v63RouteGate (src/lib/app-shell/v63-nav-model.ts).
+  await enforceRouteGate(dbUser.id);
+
   // Quyền theo PERMISSION (RBAC): mục built-in có `perm` chỉ hiện khi có quyền đó (admin có mọi key).
   // Company Hub (OGS-34): nạp quyền Hub lần đầu (1 lần / lần khởi động) TRƯỚC khi đọc quyền — để mục 08 hiện ngay sau phát hành.
   await ensureCompanyHubSeeded();
-  const [permKeyList, isAdmin, hubViewer] = await Promise.all([
-    getMyPermissionKeys(session.user.id!),
-    isAdminUser(session.user.id!),
-    hubViewerOf(session.user.id!),
-  ]);
-  const permKeys = new Set<string>(permKeyList);
-  // Mục chỉ admin (Cài đặt giao diện — OGS-9) không có key trong catalog quyền → kiểm riêng.
-  const canSee = (perm: string) => (perm === ADMIN_ONLY_PERM ? isAdmin : permKeys.has(perm));
   const myMenu = await loadMyMenu(session.user.id!);
 
   // Menu "+ Tạo nhanh" (OGS-62): loại tạo được tính ở server; lỗi → nút tự hỏi lại ở trình duyệt.
@@ -97,36 +93,20 @@ export default async function DashboardLayout({
   // Space DISCOVERY cũ (đã ngừng — docs/discovery-removal.md) không hiện.
   const spaces: ShellSpace[] = userSpaces.filter((s) => !isHiddenSpaceType(s.type)).map((s) => ({ id: s.id, name: s.name, type: s.type }));
 
-  // 05 Báo cáo & Tài chính: quyền hệ thống "finance.view" (finance.manage có luôn quyền Xem) — OGS-69; admin có qua bypass.
-  // 03 theo "ceo.view" (OGS-36).
-  const financeView = permKeys.has("finance.view") || permKeys.has("finance.manage");
-  // 04 Commerce Operations: "commerce.view" (commerce.manage có luôn quyền Xem) — OGS-80 / OGS-81.
-  const commerceView = permKeys.has("commerce.view") || permKeys.has("commerce.manage");
-  const tNav = await getTranslations("common.nav");
-  // 08 Company Hub theo "companyHub.view" (OGS-34) — tài khoản hệ thống (bot / duyệt app) không thấy.
-  const navItems = visibleAppNav({
-    ceoView: permKeys.has("ceo.view"),
-    financeView,
-    commerceView,
-    companyHubView: hubViewer.canView,
-    // OGS-141: "Tất cả việc" — Admin hệ thống (có mọi key) hoặc vai trò có quyền "Xem tất cả việc" (cùng luật canViewAllWorkItems).
-    allWorkView: permKeys.has("work_items.view_all"),
-    // OGS-146: 02 Dự án & Công việc / 07 Data Hub theo quyền (Admin có mọi key; bot không bị chặn — cùng luật canViewProjectArea).
-    projectsView: authzSession.user.blockedSpaceTypes.length === 0,
-    dataHubView: permKeys.has(DATA_HUB_VIEW_PERMISSION),
-    // 06 Nhân sự & Phân quyền: "hr.view" hoặc "hr.manage" (cùng luật canViewHrArea). Hồ sơ của mình vẫn ở menu tên (/profile).
-    hrView: permKeys.has(HR_VIEW_PERMISSION) || permKeys.has("hr.manage"),
-  }).map((i) => ({
-    key: i.key,
-    num: i.num,
-    label: tNav(`label.${i.key}`),
-    // 01 mở thẳng space CRM đầu tiên người xem có; 02 (OGS-149) mở thẳng khi chỉ có 1 space có dự án (Scrum / CRM), ≥ 2 → trang
-    // chọn space /projects. Không có → trang "Chưa có không gian".
-    href: i.key === "crm" || i.key === "projects" ? spaceEntryHref(i.key, spaces) : i.href,
-  }));
+  // Menu trái / thanh dưới / tab Home dựng ở máy chủ, dùng chung với GET /me (OGS-166): có vai trò V6.3 → menu theo vai trò (Mockup
+  // V6.3); không có → menu cũ 01–09 như trước (app-nav-model.ts).
+  const shellNav = await loadShellNav(session.user.id!, spaces);
+  const permKeys = new Set<string>(shellNav.permissions);
+  const isAdmin = shellNav.isAdmin;
+  // Mục chỉ admin (Cài đặt giao diện — OGS-9) không có key trong catalog quyền → kiểm riêng.
+  const canSee = (perm: string) => (perm === ADMIN_ONLY_PERM ? isAdmin : permKeys.has(perm));
+  const navItems = shellNav.navItems;
   // Menu người dùng = menu cũ (bố cục profile + quyền), bỏ mục đã có trên sidebar (Nhân sự → 06, Tổng quan CEO → 03).
+  // OGS-166: người có vai trò V6.3 bỏ thêm mọi trang đã có trong menu V6.3 (Lịch, Thông báo…); người dùng cũ giữ nguyên như trước.
   const sidebarHrefs = new Set(["/hr/employees", "/hr", "/ceo", "/chat"]);
+  if (shellNav.v63Role) for (const i of navItems) if (i.href) sidebarHrefs.add(i.href.split("?")[0]);
   const tMenu = await getTranslations("common.menu");
+  const tV63 = await getTranslations("common.v63Nav");
   const userMenu = resolveMenu(myMenu.layout, canSee, (key) => (tMenu.has(key) ? tMenu(key) : undefined))
     .map((sec) => ({ ...sec, items: sec.items.filter((it) => !sidebarHrefs.has(it.href)) }))
     .filter((sec) => sec.items.length > 0);
@@ -139,7 +119,13 @@ export default async function DashboardLayout({
   const shell: AppShellProps = {
     navItems,
     spaces,
-    user: { name: dbUser.name || session.user.name || "", avatarUrl: dbUser.avatarUrl, roleText: roleBadgeText(dbUser.role) },
+    user: {
+      name: dbUser.name || session.user.name || "",
+      avatarUrl: dbUser.avatarUrl,
+      // OGS-166: người có vai trò V6.3 hiện tên vai trò V6.3 (CEO, Commercial Manager…) thay loại tài khoản cũ.
+      roleText: shellNav.v63Role ? tV63(`role.${shellNav.v63Role}`) : roleBadgeText(dbUser.role),
+    },
+    v63Tabs: shellNav.v63Tabs,
     userMenu,
     canCreateSpace: permKeys.has("spaces.create"),
     chatUnread: unreadCounts as Record<string, number>,

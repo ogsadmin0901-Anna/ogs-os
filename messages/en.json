@@ -563,7 +563,14 @@
       "phanQuyen": "Permissions",
       "tatCaViec": "All work",
       "pheDuyet": "Approvals",
-      "mauViecDinhKy": "Recurring templates"
+      "mauViecDinhKy": "Recurring templates",
+      "tongQuan": "Overview",
+      "trangChu": "Home",
+      "chamCongOt": "Attendance & OT",
+      "banDoModule": "Module & permission map",
+      "ceoOverview": "CEO Overview",
+      "trangChuFinance": "Finance Home",
+      "trangChuPeople": "People Home"
     },
     "calendar": {
       "productWeek": {
@@ -3861,7 +3868,10 @@
           "crm": "Customers",
           "projects": "Projects",
           "calendar": "Calendar",
-          "notifications": "Notifications"
+          "notifications": "Notifications",
+          "tasks": "Tasks",
+          "clients": "Clients",
+          "people": "People"
         }
       },
       "networkStatus": {
@@ -3879,6 +3889,13 @@
         "dangBat": "{count, plural, one {# filter on} other {# filters on}}",
         "xoaLoc": "Clear filters",
         "dong": "Close"
+      },
+      "noAccess": {
+        "title": "You don't have permission to view this page",
+        "home": "Back to Home"
+      },
+      "underConstruction": {
+        "message": "This page is under construction. Content will arrive in a later update."
       }
     },
     "pagination": {
@@ -9482,7 +9499,14 @@
         "profile": "My profile",
         "bugs": "Bugs",
         "testCases": "Test Cases",
-        "feedback": "Feedback"
+        "feedback": "Feedback",
+        "ceoOverview": "CEO Overview",
+        "homeOverview": "Home",
+        "financeHome": "Finance Home",
+        "peopleHome": "People Home",
+        "attendance": "Attendance & OT",
+        "commercialOps": "Commercial Operations",
+        "moduleMap": "Module & permission map"
       }
     },
     "menu": {
@@ -10021,7 +10045,21 @@
         "companyHub_view": "View Company Hub: see item 08, view Internal and Shareable documents",
         "companyHub_manage": "Manage Company Hub: add / edit / delete documents, templates, training, newsletters; approve Market Updates (includes View)",
         "companyHub_core_view": "View Company Hub core internal documents: see, create and edit core internal records",
-        "work_items_view_all": "View all work: see the All work menu, read-only view of every work item in every space (including spaces you are not a member of and items with a security level)"
+        "work_items_view_all": "View all work: see the All work menu, read-only view of every work item in every space (including spaces you are not a member of and items with a security level)",
+        "ceo_overview": "View CEO Overview (CEO's overview page)",
+        "modulemap_view": "View the module & permission map",
+        "people_view": "View People: see the People menu and People Home",
+        "clients_view": "View Clients: see the Clients menu (Manager / Staff: own team's clients)",
+        "clients_view_all": "View all clients of every team",
+        "clients_edit": "Edit client profiles (CUS)",
+        "client_create": "Create Client",
+        "brand_create": "Create Brand",
+        "commercial_ops_view": "View Commercial Operations",
+        "prj_issue": "Issue PRJ codes",
+        "money_collected_view": "View Collected, Receivable, Budget",
+        "contract_value_view": "View contract value (Manager / Staff: within scope)",
+        "task_approve_submit": "Approve tasks for submission to the CEO (Manager)",
+        "task_approve_final": "Final approval (CEO)"
       },
       "module": {
         "goals": "Goals",
@@ -10040,7 +10078,11 @@
         "commerce": "Commerce Operations",
         "datahub": "Data Hub",
         "companyHub": "Company Hub",
-        "workItems": "All work"
+        "workItems": "All work",
+        "clients": "Clients",
+        "commercialOps": "Commercial Operations",
+        "people": "People",
+        "approvals": "Task approval"
       },
       "space": {
         "space_view": {
@@ -10292,6 +10334,34 @@
       "DONE": "Completed",
       "BLOCKED": "On hold",
       "CANCELLED": "Cancelled"
+    },
+    "v63Nav": {
+      "label": {
+        "ceo-overview": "CEO Overview",
+        "home": "Home",
+        "finance-home": "Finance Home",
+        "people-home": "People Home",
+        "tasks": "Tasks",
+        "calendar": "Calendar",
+        "attendance": "Attendance & OT",
+        "clients": "Clients",
+        "finance": "Finance",
+        "commercial-ops": "Commercial Operations",
+        "people": "People",
+        "data-hub": "Data warehouse",
+        "company-hub": "Company Hub",
+        "chat": "Chat",
+        "notifications": "Notifications",
+        "feedback": "Send feedback",
+        "module-map": "Module & permission map"
+      },
+      "role": {
+        "ceo": "CEO",
+        "mgr": "Commercial Manager",
+        "staff": "Commercial Staff",
+        "fin": "Finance",
+        "ppl": "People"
+      }
     },
     "workArea": {
       "CLIENTS": "Clients",
@@ -11418,6 +11488,12 @@
     "taskCuaKhachChiLuuVaoClients": "Customer tasks can only be saved in the Clients space — not in another space",
     "duAnKhongNamTrongClients": "The project isn't in the Clients space — choose another project or leave it empty",
     "taskCuaKhachChiLoaiTask": "Customer tasks can only use the Task type",
+    "vaiTroMoiGanOCot": "V6.3 roles (CEO, Commercial Manager, Commercial Staff, Finance, People) are set in the user's V6.3 role field, not here",
+    "vaiTroMoiKhongHopLe": "Invalid V6.3 role",
+    "botKhongGanVaiTroMoi": "System accounts (bots) can't have a V6.3 role",
+    "khongTimThayTeamHoac": "Team not found or archived",
+    "tenTeamLaBatBuoc": "Team name is required",
+    "khoaQuyenKhongCoTrong": "This permission key isn't in the catalog",
     "chonKhongGianChoViec": "Choose an area for the task",
     "vaiTroCuaBanKhongDuocTao": "Your role can't create tasks in this area",
     "chonNhanCuaKhach": "Choose the client's brand",

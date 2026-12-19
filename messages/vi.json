@@ -563,7 +563,14 @@
       "phanQuyen": "Phân quyền",
       "tatCaViec": "Tất cả việc",
       "pheDuyet": "Phê duyệt",
-      "mauViecDinhKy": "Mẫu việc định kỳ"
+      "mauViecDinhKy": "Mẫu việc định kỳ",
+      "tongQuan": "Tổng quan",
+      "trangChu": "Trang chủ",
+      "chamCongOt": "Chấm công & OT",
+      "banDoModule": "Bản đồ module & quyền",
+      "ceoOverview": "CEO Overview",
+      "trangChuFinance": "Trang chủ Finance",
+      "trangChuPeople": "Trang chủ People"
     },
     "calendar": {
       "productWeek": {
@@ -3861,7 +3868,10 @@
           "crm": "Khách hàng",
           "projects": "Dự án",
           "calendar": "Lịch",
-          "notifications": "Thông báo"
+          "notifications": "Thông báo",
+          "tasks": "Việc",
+          "clients": "Khách hàng",
+          "people": "People"
         }
       },
       "networkStatus": {
@@ -3879,6 +3889,13 @@
         "dangBat": "{count} bộ lọc đang bật",
         "xoaLoc": "Xóa lọc",
         "dong": "Đóng"
+      },
+      "noAccess": {
+        "title": "Bạn không có quyền xem trang này",
+        "home": "Về Trang chủ"
+      },
+      "underConstruction": {
+        "message": "Trang này đang xây dựng. Nội dung sẽ có ở các bản cập nhật sau."
       }
     },
     "pagination": {
@@ -9482,7 +9499,14 @@
         "profile": "Hồ sơ cá nhân",
         "bugs": "Lỗi",
         "testCases": "Kịch bản kiểm thử",
-        "feedback": "Phản hồi"
+        "feedback": "Phản hồi",
+        "ceoOverview": "CEO Overview",
+        "homeOverview": "Trang chủ",
+        "financeHome": "Trang chủ Finance",
+        "peopleHome": "Trang chủ People",
+        "attendance": "Chấm công & OT",
+        "commercialOps": "Commercial Operations",
+        "moduleMap": "Bản đồ module & quyền"
       }
     },
     "menu": {
@@ -10021,7 +10045,21 @@
         "companyHub_view": "Xem Company Hub: thấy mục 08, xem tài liệu Nội bộ và Có thể chia sẻ",
         "companyHub_manage": "Quản lý Company Hub: thêm / sửa / xoá tài liệu, mẫu, bài đào tạo, bản tin; duyệt Cập nhật thị trường (có luôn quyền Xem)",
         "companyHub_core_view": "Xem tài liệu Nội bộ cốt lõi của Company Hub: thấy, tạo và sửa bản ghi Nội bộ cốt lõi",
-        "work_items_view_all": "Xem tất cả việc: thấy mục Tất cả việc, xem chỉ đọc mọi việc ở mọi không gian (kể cả không gian chưa là thành viên, việc có mức bảo mật)"
+        "work_items_view_all": "Xem tất cả việc: thấy mục Tất cả việc, xem chỉ đọc mọi việc ở mọi không gian (kể cả không gian chưa là thành viên, việc có mức bảo mật)",
+        "ceo_overview": "Xem CEO Overview (trang tổng quan của CEO)",
+        "modulemap_view": "Xem Bản đồ module & quyền",
+        "people_view": "Xem People: thấy mục People và Trang chủ People",
+        "clients_view": "Xem Clients: thấy mục Clients (Manager / Staff: khách team mình)",
+        "clients_view_all": "Xem toàn bộ khách của mọi team",
+        "clients_edit": "Sửa hồ sơ khách (CUS)",
+        "client_create": "Tạo Client",
+        "brand_create": "Tạo Brand",
+        "commercial_ops_view": "Xem Commercial Operations",
+        "prj_issue": "Cấp mã PRJ",
+        "money_collected_view": "Xem Đã thu, Còn phải thu, Ngân sách",
+        "contract_value_view": "Xem Giá trị hợp đồng (Manager / Staff: trong phạm vi)",
+        "task_approve_submit": "Duyệt việc để trình lên CEO (Manager)",
+        "task_approve_final": "Duyệt cuối (CEO)"
       },
       "module": {
         "goals": "Mục tiêu",
@@ -10040,7 +10078,11 @@
         "commerce": "Commerce Operations",
         "datahub": "Data Hub",
         "companyHub": "Company Hub",
-        "workItems": "Tất cả việc"
+        "workItems": "Tất cả việc",
+        "clients": "Clients",
+        "commercialOps": "Commercial Operations",
+        "people": "People",
+        "approvals": "Duyệt việc"
       },
       "space": {
         "space_view": {
@@ -10292,6 +10334,34 @@
       "DONE": "Hoàn thành",
       "BLOCKED": "Tạm hoãn",
       "CANCELLED": "Hủy"
+    },
+    "v63Nav": {
+      "label": {
+        "ceo-overview": "CEO Overview",
+        "home": "Trang chủ",
+        "finance-home": "Trang chủ Finance",
+        "people-home": "Trang chủ People",
+        "tasks": "Công việc",
+        "calendar": "Lịch",
+        "attendance": "Chấm công & OT",
+        "clients": "Clients",
+        "finance": "Finance",
+        "commercial-ops": "Commercial Operations",
+        "people": "People",
+        "data-hub": "Kho dữ liệu",
+        "company-hub": "Company Hub",
+        "chat": "Chat",
+        "notifications": "Notification",
+        "feedback": "Gửi góp ý",
+        "module-map": "Bản đồ module & quyền"
+      },
+      "role": {
+        "ceo": "CEO",
+        "mgr": "Commercial Manager",
+        "staff": "Commercial Staff",
+        "fin": "Finance",
+        "ppl": "People"
+      }
     },
     "workArea": {
       "CLIENTS": "Clients",
@@ -11418,6 +11488,12 @@
     "taskCuaKhachChiLuuVaoClients": "Việc của khách chỉ lưu vào không gian Khách hàng (CRM) — không lưu sang không gian khác",
     "duAnKhongNamTrongClients": "Dự án không nằm trong không gian Khách hàng (CRM) — chọn dự án khác hoặc để trống",
     "taskCuaKhachChiLoaiTask": "Việc của khách chỉ tạo được loại Việc",
+    "vaiTroMoiGanOCot": "Vai trò V6.3 (CEO, Commercial Manager, Commercial Staff, Finance, People) gán ở ô Vai trò V6.3 của người dùng, không gán ở đây",
+    "vaiTroMoiKhongHopLe": "Vai trò V6.3 không hợp lệ",
+    "botKhongGanVaiTroMoi": "Tài khoản hệ thống (bot) không gán vai trò V6.3",
+    "khongTimThayTeamHoac": "Không tìm thấy team hoặc team đã lưu trữ",
+    "tenTeamLaBatBuoc": "Tên team là bắt buộc",
+    "khoaQuyenKhongCoTrong": "Khoá quyền không có trong danh mục",
     "chonKhongGianChoViec": "Chọn Không gian cho việc",
     "vaiTroCuaBanKhongDuocTao": "Vai trò của bạn không được tạo việc ở Không gian này",
     "chonNhanCuaKhach": "Chọn nhãn của khách",

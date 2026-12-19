@@ -29,11 +29,22 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
  * Từ được giữ trong 1 nhóm khoá (tiền tố) — OGS-100: Bảng tổng quan khách hàng giữ thuật ngữ CRM "lead" / "deal" như spec ("Số lượng
  * Lead", "Nguồn lead", "N khách chưa có deal", "1 lead = 1 deal"); chữ tiếng Anh khác trong nhóm này vẫn bị bắt.
  */
+/** Tên mục menu / vai trò V6.3 (OGS-166) giữ nguyên tiếng Anh như Mockup V6.3 (chữ thường — so sánh không phân biệt hoa thường). */
+const V63_NAMES = ["overview", "clients", "client", "brand", "commercial", "operations", "people", "notification", "manager", "staff", "module", "team"];
+
 const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[] }[] = [
   { prefix: "components.crm.leadReport.", words: ["lead", "leads", "deal", "deals"] },
   { prefix: "components.sales.reports.reportsFrame.", words: ["lead"] },
   // OGS-131: hộp bàn giao dùng đúng nhãn spec "Bàn giao deal sang dự án" (Thiên An chốt 11/12).
   { prefix: "components.crm.deals.dealHandoverDialog.", words: ["deal"] },
+  // OGS-166: tên mục menu / vai trò V6.3 đúng nguyên văn Mockup V6.3 + spec (Anna 19/12): "CEO Overview", "Clients", "Commercial
+  // Operations", "People", "Notification", "Bản đồ module & quyền", "Commercial Manager / Staff", "khách team mình", "Client / Brand".
+  { prefix: "common.v63Nav.", words: V63_NAMES },
+  { prefix: "common.nav.page.", words: V63_NAMES },
+  { prefix: "components.breadcrumb.", words: V63_NAMES },
+  { prefix: "components.os.mobileTabBar.tabs.", words: V63_NAMES },
+  { prefix: "common.permissionCatalog.", words: V63_NAMES },
+  { prefix: "serverErrors.", words: V63_NAMES },
 ];
 
 function allowedWord(key: string, word: string): boolean {

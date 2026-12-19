@@ -2020,6 +2020,16 @@ model User {
   employeeSalaryEdits  EmployeeSalary[]  @relation("EmployeeSalaryCreator")
   employeeTaxEdits     EmployeeTaxInsurance[] @relation("EmployeeTaxInsuranceEditor")
   hrAccessLogs         HrAccessLog[]     @relation("HrAccessLogActor")
+  // ── Vai trò V6.3 (OGS-166, Anna duyệt phương án A: chỉ thêm, giữ cột role cũ) ──
+  /// ceo | mgr | staff | fin | ppl (CHECK ở prisma/sql/2026-12-19-ogs166-v63-roles.sql). null = người dùng cũ: menu + quyền như trước.
+  /// Chỉ đổi qua setV63Role (src/lib/rbac/v63-admin.ts) — đồng bộ đúng 1 vai trò v63_* trong user_role_assignment + ghi audit_log.
+  v63Role              String?           @map("v63_role") @db.VarChar(10)
+  /// Team V6.3 (bảng teams). Đổi qua setTeam (ghi audit_log).
+  teamId               String?           @map("team_id") @db.VarChar(30)
+  team                 Team?             @relation("TeamMembers", fields: [teamId], references: [id], onDelete: SetNull)
+  managedTeams         Team[]            @relation("TeamManager")
+  /// Quyền riêng từng người (OGS-166) — quyền thực tế = role cũ + role v63_* + dòng còn hiệu lực ở đây.
+  userPermissions      UserPermission[]  @relation("UserPermissionUser")
   /// Khoá chống trùng khi tạo việc (OGS-171).
   idempotencyKeys      IdempotencyKey[]
   /// Các lần duyệt việc người này quyết (OGS-172).
@@ -2027,6 +2037,7 @@ model User {
   /// Lời mời vào cuộc họp riêng tư (Biên bản họp).
 
   @@index([menuProfileId])
+  @@index([teamId])
   @@map("user")
 
   // ── CRM (khôi phục từ arena-qms) ──
@@ -2096,6 +2107,65 @@ model User {
   hubMarketUpdatesUpdated HubMarketUpdate[]    @relation("HubMarketUpdateUpdatedBy")
   hubMarketUpdatesApproved HubMarketUpdate[]   @relation("HubMarketUpdateApprovedBy")
   hubFilesUploaded        HubFile[]            @relation("HubFileUploadedBy")
+}
+
+// ==================== V6.3: team, quyền riêng, nhật ký (OGS-166) ====================
+// Thêm mới, không đụng dữ liệu cũ. Quay lui: prisma/sql/manual/2026-12-19-ogs166-v63-roles-rollback.sql. Hàm ghi (có audit_log):
+// src/lib/rbac/v63-admin.ts.
+
+/// Team V6.3 (Anna 19/12): Manager là vai trò Commercial Manager được gán, không suy ra từ sơ đồ HR. Không xoá cứng — lưu trữ = archivedAt.
+model Team {
+  id         String    @id @default(cuid(2)) @db.VarChar(30)
+  name       String    @db.VarChar(120)
+  managerId  String?   @map("manager_id") @db.VarChar(30)
+  manager    User?     @relation("TeamManager", fields: [managerId], references: [id], onDelete: SetNull)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz()
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  createdBy  String?   @map("created_by") @db.VarChar(30)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+  updatedBy  String?   @map("updated_by") @db.VarChar(30)
+
+  members User[] @relation("TeamMembers")
+
+  @@index([managerId])
+  @@map("teams")
+}
+
+/// Quyền riêng từng người. Thu hồi = revokedAt (không xoá dòng). Mỗi (user_id, permission) tối đa 1 dòng còn hiệu lực — UNIQUE INDEX một
+/// phần "user_permissions_active_uq" (prisma/sql/bootstrap.sql + file SQL OGS-166; db push không tạo được index một phần).
+model UserPermission {
+  id         String    @id @default(cuid(2)) @db.VarChar(30)
+  userId     String    @map("user_id") @db.VarChar(30)
+  user       User      @relation("UserPermissionUser", fields: [userId], references: [id], onDelete: Cascade)
+  /// Khoá quyền trong catalog (src/lib/rbac/catalog.ts).
+  permission String    @db.VarChar(80)
+  grantedBy  String?   @map("granted_by") @db.VarChar(30)
+  grantedAt  DateTime  @default(now()) @map("granted_at") @db.Timestamptz()
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz()
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  createdBy  String?   @map("created_by") @db.VarChar(30)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+  updatedBy  String?   @map("updated_by") @db.VarChar(30)
+
+  @@index([userId])
+  @@map("user_permissions")
+}
+
+/// Nhật ký thay đổi quan trọng (OGS-166): đổi v63_role, team, cấp / thu quyền riêng, tạo / lưu trữ team. Không khoá ngoại: nhật ký giữ
+/// nguyên khi người / bản ghi bị xoá. actor_id null = script / hệ thống.
+model AuditLog {
+  id         String   @id @default(cuid(2)) @db.VarChar(30)
+  actorId    String?  @map("actor_id") @db.VarChar(30)
+  action     String   @db.VarChar(60)
+  entityType String   @map("entity_type") @db.VarChar(40)
+  entityId   String   @map("entity_id") @db.VarChar(30)
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("audit_log")
 }
 
 /// Ứng dụng đăng ký qua OAuth Dynamic Client Registration (vd Claude connector) — src/lib/mcp/oauth.ts. id = client_id.

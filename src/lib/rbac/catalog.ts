@@ -131,6 +131,23 @@ export const PERMISSIONS = [
     module: "companyHub",
     label: "Xem tài liệu Nội bộ cốt lõi của Company Hub: thấy, tạo và sửa bản ghi Nội bộ cốt lõi",
   },
+
+  // ── V6.3 (OGS-166) — khoá của bảng quyền V6.3 (spec mục 8). Chỉ cấp cho 5 vai trò v63_* (V63_ROLE_GRANTS); vai trò cũ không đổi.
+  // Việc này chỉ nạp khoá: lọc "khách team mình" / "trong phạm vi" và luồng duyệt làm ở các việc sau (OGS-170, 172, 174…).
+  { key: "ceo.overview", module: "ceo", label: "Xem CEO Overview (trang tổng quan của CEO)" },
+  { key: "modulemap.view", module: "roles", label: "Xem Bản đồ module & quyền" },
+  { key: "people.view", module: "people", label: "Xem People: thấy mục People và Trang chủ People" },
+  { key: "clients.view", module: "clients", label: "Xem Clients: thấy mục Clients (Manager / Staff: khách team mình)" },
+  { key: "clients.view_all", module: "clients", label: "Xem toàn bộ khách của mọi team" },
+  { key: "clients.edit", module: "clients", label: "Sửa hồ sơ khách (CUS)" },
+  { key: "client.create", module: "clients", label: "Tạo Client" },
+  { key: "brand.create", module: "clients", label: "Tạo Brand" },
+  { key: "commercial_ops.view", module: "commercialOps", label: "Xem Commercial Operations" },
+  { key: "prj.issue", module: "commercialOps", label: "Cấp mã PRJ" },
+  { key: "money.collected.view", module: "finance", label: "Xem Đã thu, Còn phải thu, Ngân sách" },
+  { key: "contract.value.view", module: "finance", label: "Xem Giá trị hợp đồng (Manager / Staff: trong phạm vi)" },
+  { key: "task.approve_submit", module: "approvals", label: "Duyệt việc để trình lên CEO (Manager)" },
+  { key: "task.approve_final", module: "approvals", label: "Duyệt cuối (CEO)" },
 ] as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
@@ -160,6 +177,10 @@ export const PERMISSION_MODULES: { key: string; label: string }[] = [
   { key: "commerce", label: "Commerce Operations" },
   { key: "datahub", label: "Data Hub" },
   { key: "companyHub", label: "Company Hub" },
+  { key: "clients", label: "Clients" },
+  { key: "commercialOps", label: "Commercial Operations" },
+  { key: "people", label: "People" },
+  { key: "approvals", label: "Duyệt việc" },
 ];
 
 /**
@@ -182,6 +203,13 @@ export const SYSTEM_ROLES: { key: string; name: string; description: string; isA
   { key: "ceo", name: "CEO", description: "Giám đốc: quản lý hồ sơ NV + xem / sửa lương, thuế & bảo hiểm", isAdmin: false, sortOrder: 7 },
   // OGS-69: Kế toán — xem + quản lý Finance. Không tự gán cho ai (gán tay ở /roles).
   { key: "accountant", name: "Kế toán", description: "Finance: hợp đồng, hóa đơn, khoản chi, giao dịch NH, công nợ, chốt kỳ", isAdmin: false, sortOrder: 8 },
+  // OGS-166: 5 vai trò V6.3 (tiền tố v63_ để không trùng ceo / finance / hr có sẵn). KHÔNG gán tay ở /roles: luôn đi theo cột
+  // User.v63_role (setV63Role — src/lib/rbac/v63-admin.ts). DB đang chạy: prisma/sql/2026-12-19-ogs166-v63-roles.sql.
+  { key: "v63_ceo", name: "CEO (V6.3)", description: "V6.3: CEO — xem toàn bộ, duyệt cuối", isAdmin: false, sortOrder: 20 },
+  { key: "v63_mgr", name: "Commercial Manager (V6.3)", description: "V6.3: quản lý khách của team, tạo Client / Brand, duyệt để trình", isAdmin: false, sortOrder: 21 },
+  { key: "v63_staff", name: "Commercial Staff (V6.3)", description: "V6.3: làm việc với khách của team mình", isAdmin: false, sortOrder: 22 },
+  { key: "v63_fin", name: "Finance (V6.3)", description: "V6.3: Finance, Commercial Operations, xem toàn bộ khách (chỉ đọc), cấp PRJ", isAdmin: false, sortOrder: 23 },
+  { key: "v63_ppl", name: "People (V6.3)", description: "V6.3: People (nhân sự)", isAdmin: false, sortOrder: 24 },
 ];
 
 /** Map enum UserRole hiện tại → key system role (backfill UserRoleAssignment). */
@@ -191,6 +219,77 @@ export const ENUM_ROLE_TO_KEY: Record<"ADMIN" | "QA" | "DEV" | "SALE" | "OPERATI
   DEV: "dev",
   SALE: "sale",
   OPERATION: "operation",
+};
+
+/**
+ * Khoá quyền thêm cho bảng quyền V6.3 (OGS-166). Vai trò cũ (ceo, hr, accountant…) KHÔNG được cấp các khoá này (AC7: người chưa có
+ * v63_role giữ quyền như trước); Admin hệ thống vẫn có qua bypass.
+ */
+export const V63_PERMISSION_KEYS: readonly PermissionKey[] = [
+  "ceo.overview",
+  "modulemap.view",
+  "people.view",
+  "clients.view",
+  "clients.view_all",
+  "clients.edit",
+  "client.create",
+  "brand.create",
+  "commercial_ops.view",
+  "prj.issue",
+  "money.collected.view",
+  "contract.value.view",
+  "task.approve_submit",
+  "task.approve_final",
+];
+
+/**
+ * Quyền của 5 vai trò V6.3 theo bảng quyền spec OGS-166 mục 8 (Anna 19/12). Cùng bảng với file SQL
+ * prisma/sql/2026-12-19-ogs166-v63-roles.sql (test v63-grants.test.ts so khớp 2 nơi).
+ *  - Mục chung (Công việc, Lịch, Chấm công & OT, Chat, Notification, Gửi góp ý) không cần quyền; Company Hub cần companyHub.view.
+ *  - People dùng khu Nhân sự có sẵn (/hr) nên CEO / People có thêm hr.view + hr.manage (không có lương — hr.salary thuộc OGS-168).
+ *  - Finance (module) dùng trang /finance có sẵn: Finance có finance.manage, CEO chỉ xem.
+ *  - CEO giữ các quyền xem của vai trò CEO cũ cần cho menu V6.3 (Dự án ở thanh dưới, Kho dữ liệu = Data Hub).
+ */
+export const V63_ROLE_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_fin" | "v63_ppl", PermissionKey[]> = {
+  v63_ceo: [
+    "ceo.overview",
+    "ceo.view",
+    "datahub.view",
+    "modulemap.view",
+    "finance.view",
+    "people.view",
+    "hr.view",
+    "hr.manage",
+    "clients.view",
+    "clients.view_all",
+    "clients.edit",
+    "client.create",
+    "brand.create",
+    "commercial_ops.view",
+    "prj.issue",
+    "money.collected.view",
+    "contract.value.view",
+    "task.approve_final",
+    "projects.view",
+    "work_items.view_all",
+    "users.view",
+    "roles.view",
+    "companyHub.view",
+  ],
+  v63_mgr: ["clients.view", "clients.edit", "client.create", "brand.create", "contract.value.view", "task.approve_submit", "companyHub.view"],
+  v63_staff: ["clients.view", "clients.edit", "contract.value.view", "companyHub.view"],
+  v63_fin: [
+    "finance.view",
+    "finance.manage",
+    "clients.view",
+    "clients.view_all",
+    "commercial_ops.view",
+    "prj.issue",
+    "money.collected.view",
+    "contract.value.view",
+    "companyHub.view",
+  ],
+  v63_ppl: ["people.view", "hr.view", "hr.manage", "companyHub.view"],
 };
 
 /** Quyền mặc định khi seed cho role thường (admin = bypass, không cần grant). Idempotent, chỉ set khi role chưa có grant nào. */
@@ -268,4 +367,6 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "commerce.manage",
     "companyHub.view",
   ],
+  // OGS-166: 5 vai trò V6.3.
+  ...V63_ROLE_GRANTS,
 };
