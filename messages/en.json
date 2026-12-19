@@ -4973,7 +4973,13 @@
         "hienTruongNangCao": "Show advanced fields",
         "anTruongNangCao": "Hide advanced fields",
         "themTruong": "Add fields",
-        "anBotTruong": "Show fewer fields"
+        "anBotTruong": "Show fewer fields",
+        "khongGian": "Area",
+        "noiLuu": "Space",
+        "chonNoiLuu": "Choose a space",
+        "chonKhongGian": "Choose an area for the task",
+        "khongCoNoiLuu": "No space in this area where you can create tasks — ask an administrator for access",
+        "chonNhan": "Choose the client's brand"
       },
       "quickCreateExtraFields": {
         "khanCap": "Urgent",
@@ -5032,7 +5038,17 @@
         "chonKhachTruoc": "Choose a customer first",
         "khachChuaCoDuAn": "This customer has no project in this space yet — you can still create the task.",
         "khongTaiDuocDuAn": "Couldn't load the customer's projects / deals",
-        "khongCoMucNaoKhop": "No matching items"
+        "khongCoMucNaoKhop": "No matching items",
+        "nhan": "Brand",
+        "themNhan": "Add brand",
+        "tenNhanMoi": "New brand name",
+        "luuNhan": "Save",
+        "huy": "Cancel",
+        "chonNhan": "Choose a brand",
+        "khachChuaCoNhan": "No brands yet — click Add brand",
+        "chuaThemDuocNhan": "Couldn't add the brand — try again",
+        "dichVu": "Service",
+        "khongChonDichVu": "No service"
       }
     },
     "richTextEditor": {
@@ -5672,7 +5688,11 @@
           "dangXacDinhNoiLuu": "Working out where to save the task…",
           "khongXacDinhDuocNoiLuu": "Couldn't work out where to save this customer's task — close the dialog and try again",
           "chuaTaoDuocViecChoKhach": "Can't create a task for this customer yet",
-          "noiDung": "Content"
+          "noiDung": "Content",
+          "chonNhan": "Choose the client's brand",
+          "khongGian": "Area",
+          "dichVu": "Service",
+          "khongChonDichVu": "No service"
         },
         "customerTimelinePanel": {
           "chuaCoTuongTacNao": "No interactions with this customer yet.",
@@ -5874,6 +5894,22 @@
           "ngayBatDau": "Start date",
           "daTaoDuAn": "Project {code} created",
           "khongTaoDuocDuAn": "Couldn't create the project"
+        },
+        "customerBrandsBlock": {
+          "nhan": "Brands",
+          "dangTai": "Loading…",
+          "khongTaiDuoc": "Couldn't load brands",
+          "chuaLuuDuoc": "Couldn't save — try again",
+          "chuaCoNhan": "This client has no brands yet.",
+          "tenNhan": "Brand name",
+          "luu": "Save",
+          "huy": "Cancel",
+          "daAn": "Hidden",
+          "doiTen": "Rename",
+          "hienLai": "Show again",
+          "an": "Hide",
+          "tenNhanMoi": "New brand name",
+          "themNhan": "Add brand"
         }
       },
       "reports": {
@@ -8261,6 +8297,14 @@
       "spaceUnavailable": {
         "tieuDe": "You don't have access or this page no longer exists",
         "lienHeQuanTri": "Contact an administrator if you need access."
+      },
+      "taskTargetLine": {
+        "khongGian": "Area",
+        "khach": "Client",
+        "nhan": "Brand",
+        "duAn": "Project",
+        "dichVu": "Service",
+        "theoViecCha": "From parent task"
       }
     },
     "ui": {
@@ -8716,19 +8760,19 @@
     },
     "completeTask": {
       "hoanThanh": "Complete",
-      "guiDuyet": "Send for review",
+      "guiDuyet": "Submit for approval",
       "danhDauHoanThanh": "Mark as complete",
       "hoanThanhViec": "Complete: {title}",
-      "guiDuyetViec": "Send for review: {title}",
+      "guiDuyetViec": "Submit for approval: {title}",
       "dangLuu": "Saving…",
       "daHoanThanh": "Completed",
-      "daGuiDuyet": "Sent for review",
+      "daGuiDuyet": "Submitted for approval",
       "hoanTac": "Undo",
       "daHoanTac": "Undone",
       "conViecCon": "{count} subtasks are not done yet. Complete anyway?",
-      "conViecConGuiDuyet": "{count} subtasks are not done yet. Send for review anyway?",
+      "conViecConGuiDuyet": "{count} subtasks aren't done yet — submit anyway?",
       "vanHoanThanh": "Complete anyway",
-      "vanGuiDuyet": "Send anyway",
+      "vanGuiDuyet": "Submit anyway",
       "huy": "Cancel",
       "canLinkKetQua": "This task needs a result link before it can be completed",
       "khongHoanThanhDuoc": "Couldn't complete, try again",
@@ -8810,7 +8854,10 @@
         "viecCon": "Subtasks",
         "khongCoViecCon": "No subtasks.",
         "binhLuanGanDay": "Recent comments",
-        "chuaCoBinhLuan": "No comments yet."
+        "chuaCoBinhLuan": "No comments yet.",
+        "khongGianViec": "Area",
+        "nhan": "Brand",
+        "dichVu": "Service"
       }
     },
     "hrFin": {
@@ -8898,7 +8945,7 @@
       },
       "hrFinApprovalsView": {
         "pheDuyet": "Approvals",
-        "moTa": "Work items awaiting approval. Only the item's approver (or the space owner when empty) or an Admin can approve.",
+        "moTa": "Tasks waiting for approval. HR & FIN tasks go straight to the CEO — only the CEO or an administrator can approve / send back.",
         "khongCoViecChoDuyet": "No items awaiting approval",
         "ten": "Title",
         "nguoiLam": "Assignee",
@@ -8906,13 +8953,13 @@
         "han": "Due",
         "thaoTac": "Actions",
         "chuaGan": "Unassigned",
-        "chuSpace": "Space owner",
         "duyet": "Approve",
         "traLai": "Send back",
         "dangLuu": "Saving…",
         "daDuyet": "Approved — the item is now Completed",
         "daTraLai": "Sent back — the item is In progress again",
-        "khongLuuDuoc": "Couldn't save"
+        "khongLuuDuoc": "Couldn't save",
+        "ceo": "CEO"
       },
       "hrFinTemplatesManager": {
         "mauViecDinhKy": "Recurring templates",
@@ -8997,6 +9044,87 @@
         "huy": "Cancel",
         "dangLuu": "Saving…",
         "luu": "Save"
+      }
+    },
+    "taskReview": {
+      "submitDialog": {
+        "dong": "Close",
+        "khongTaiDuoc": "Couldn't load the submission form",
+        "dangTai": "Loading…",
+        "ketQua": "Result",
+        "ketQuaGoiY": "Add at least 1 of 3: link, file or note",
+        "link": "Result link",
+        "linkKhongHopLe": "Invalid link — paste a link starting with http:// or https://",
+        "dinhKemFile": "Attach file",
+        "dangTaiFile": "Uploading file…",
+        "boFile": "Remove file {name}",
+        "toiDaFile": "Up to {max} files per submission",
+        "fileQuaLon": "{name} is too large (max {max}MB)",
+        "ghiChu": "Note",
+        "ghiChuGoiY": "What you did, what the reviewer should check…",
+        "chonNguoiDuyet": "Choose reviewer",
+        "conViecCon": "{count} sub-items are not done yet",
+        "canThemKetQua": "Add at least 1 result",
+        "huy": "Cancel",
+        "gui": "Send",
+        "dangGui": "Sending…",
+        "khongGuiDuoc": "Couldn't submit for approval, try again",
+        "linkGoiY": "https://…",
+        "trinhDuyet": "Submit for approval",
+        "daCoKetQua": "A result is already saved — you can add a link, file or note",
+        "trinhThangCeo": "HR & FIN tasks go straight to the CEO — no reviewer needed.",
+        "nguoiDuyetCapMot": "Reviewer (level 1)",
+        "haiCapGoiY": "After the level 1 reviewer approves, the CEO approves to mark it Done."
+      },
+      "changeRequestDialog": {
+        "yeuCauSua": "Request changes",
+        "lyDo": "What needs fixing",
+        "lyDoGoiY": "What to change and how…",
+        "batBuocLyDo": "A reason is required",
+        "huy": "Cancel",
+        "guiYeuCau": "Send",
+        "dangGui": "Sending…"
+      },
+      "head": {
+        "duyet": "Approve",
+        "dangLuu": "Saving…",
+        "daDuyet": "Approved — the task moved to Done",
+        "khongLuuDuoc": "Couldn't save, try again",
+        "canSua": "Needs changes:",
+        "daDuyetCapMot": "Level 1 approved — waiting for the CEO",
+        "daTraSua": "Sent back for changes — the task is In progress again",
+        "khongTaiDuoc": "Couldn't load the approval block",
+        "thuLai": "Try again",
+        "duyetHaiCap": "2-level approval",
+        "choManager": "Waiting for the manager",
+        "choCeo": "Waiting for the CEO",
+        "daTrinhLuc": "Submitted at {time}",
+        "viecDaThayDoi": "The task has changed, reload",
+        "taiLai": "Reload",
+        "traSua": "Request changes",
+        "capMotManager": "Level 1 · Manager",
+        "capHaiCeo": "Level 2 · CEO",
+        "ceo": "CEO",
+        "cho": "Waiting",
+        "daDuyetLuc": "Approved {time}",
+        "daDuyetNgan": "Approved",
+        "boQuaHrFin": "Skipped (HR & FIN goes straight to the CEO)",
+        "boQuaTrinhThang": "Skipped (sent straight to the CEO)"
+      },
+      "submitButton": {
+        "trinhDuyet": "Submit for approval",
+        "daTrinh": "Submitted for approval"
+      },
+      "resultForm": {
+        "noiDung": "Result",
+        "noiDungGoiY": "What was done…",
+        "link": "Result link",
+        "linkKhongHopLe": "Invalid link — paste a link starting with http:// or https://",
+        "luuKetQua": "Save result",
+        "dangLuu": "Saving…",
+        "daLuu": "Result saved",
+        "khongLuuDuoc": "Couldn't save the result, try again",
+        "linkGoiY": "https://…"
       }
     }
   },
@@ -10164,6 +10292,12 @@
       "DONE": "Completed",
       "BLOCKED": "On hold",
       "CANCELLED": "Cancelled"
+    },
+    "workArea": {
+      "CLIENTS": "Clients",
+      "FINANCE": "Finance",
+      "PEOPLE": "People",
+      "INTERNAL": "Internal"
     }
   },
   "serverErrors": {
@@ -11284,6 +11418,57 @@
     "taskCuaKhachChiLuuVaoClients": "Customer tasks can only be saved in the Clients space — not in another space",
     "duAnKhongNamTrongClients": "The project isn't in the Clients space — choose another project or leave it empty",
     "taskCuaKhachChiLoaiTask": "Customer tasks can only use the Task type",
+    "chonKhongGianChoViec": "Choose an area for the task",
+    "vaiTroCuaBanKhongDuocTao": "Your role can't create tasks in this area",
+    "chonNhanCuaKhach": "Choose the client's brand",
+    "nhanKhongThuocKhach": "The brand doesn't belong to the selected client",
+    "nhanNayDaAn": "This brand is hidden — choose another one",
+    "chiGanKhachNhanCho": "Clients and brands can only be set on tasks in the Clients area",
+    "chonSpaceChoViec": "Choose a space for the task",
+    "spaceDaChonKhongThuoc": "The selected space isn't in this area or you can't create tasks there",
+    "chuaCoSpaceClients": "No Clients space where you can create tasks — ask an administrator to add you",
+    "chuaCoSpaceHrFin": "No HR & FIN space where you can create tasks — ask an administrator to add you",
+    "banChuaLaThanhVienSpace": "You aren't a member of any project space where you can create tasks — ask an administrator to add you",
+    "dichVuKhongTonTaiHoacNgung": "The service doesn't exist or is no longer used",
+    "teamKhongTonTaiHoacNgung": "The team doesn't exist or is no longer active",
+    "khongDoiDuocKhongGian": "The area of an existing task can't be changed",
+    "spaceChuaCoMucBaoMat": "This space has no security level you belong to — can't make the task private",
+    "khoaChongTrungKhongHop": "Invalid idempotency key (1–100 letters, digits or - _ : .)",
+    "nhapTenNhan": "Enter a brand name",
+    "tenNhanToiDa": "Brand name can be at most 120 characters",
+    "khachDaCoNhanTen": "This client already has a brand with this name",
+    "nhanKhongTonTai": "The brand doesn't exist or was deleted",
+    "viecConLayKhongGian": "Subtasks use the parent's area, client, brand, project and service — edit the parent task",
+    "dealKhongThuocKhachDaChon": "The deal doesn't belong to the selected client",
+    "thoiDiemKhongHopLe": "Invalid date and time",
+    "canThemItNhatMotKetQua": "Add at least 1 result",
+    "chonNguoiDuyetTruocKhiGui": "Choose a reviewer before sending",
+    "nguoiDuyetPhaiLaNguoiThat": "The reviewer must be a person, not an Agent",
+    "viecNayKhongDungLuongGuiDuyet": "This task doesn't use Send for review — use Complete",
+    "viecDangChoDuyetTaiLai": "This task is already waiting for review — reload the page",
+    "taskDaThayDoiTaiLai": "The task has changed, reload",
+    "nhapLyDoCanSua": "Enter what needs fixing",
+    "lyDoToiDaHaiNghinKyTu": "Reason can be at most 2000 characters",
+    "fileDinhKemKhongHopLeTaiLai": "Invalid attachment — upload the file again and resend",
+    "thieuNoiDungGuiDuyet": "Missing review submission",
+    "thieuQuyetDinh": "Missing decision",
+    "toiDaFileGuiDuyet": "Up to {REVIEWFILESMAX} files",
+    "tenFileBatBuoc": "File name is required",
+    "tenFileToiDaKyTu": "File name can be at most 255 characters",
+    "duongDanFileQuaDai": "File path is too long",
+    "linkKhongHopLeDanLink": "Invalid link — paste a link starting with http:// or https://",
+    "nguoiDuyetKhongDuocLa": "The reviewer can't be the assignee",
+    "chiNguoiDuyetDaChonCeo": "Only the selected reviewer, the CEO or an administrator can approve level 1",
+    "chiCeoHoacQuanTriDuyetCapCeo": "Only the CEO or an administrator can approve the CEO level",
+    "viecDangChoDuyetChiCeo": "This task is waiting for approval — only the CEO or an administrator can move it to Done (use Approve)",
+    "viecCuaAgentKhongDuyetHaiCap": "AI Agent tasks don't use 2-level approval",
+    "chiNguoiLamHoacNguoiCoQuyenTrinh": "Only the assignee or someone who can edit the task can submit it",
+    "nhapNoiDungBinhLuan": "Enter a comment",
+    "binhLuanToiDaNamNghin": "Comments can be at most 5000 characters",
+    "nhapKetQuaHoacLink": "Enter a result or a result link",
+    "ketQuaToiDaHaiNghin": "Result can be at most 2000 characters",
+    "toiDaMuoiLinkKetQua": "Up to 10 result links",
+    "viecHrFinTrinhThangCeo": "HR & FIN tasks go straight to the CEO — only the CEO or an administrator can move them to “Done”",
     "nhomThongBaoKhongHopLe": "Invalid notification group — pick approve, assign, due, chat or system",
     "duyetVaHeThongLuonBat": "Approvals and System are always on and can't be turned off",
     "khongCoCaiDatThongBaoNay": "This notification setting doesn't exist",

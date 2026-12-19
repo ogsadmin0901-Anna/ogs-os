@@ -1,15 +1,17 @@
 "use client";
 
-// OGS-131: ô Khách hàng (bắt buộc) / Dự án của hộp "Tạo việc" khi chọn space CRM ("Clients" — việc làm cho khách). Chọn khách → nạp dự
-// án (cùng space, đã gắn khách). Khách chưa có dự án → để trống, vẫn tạo được việc. OGS-163: bỏ ô Nhóm việc (máy chủ gắn việc vào Epic
-// chung của dự án) và ô Deal. Máy chủ kiểm lại hết (quick-create.ts).
+// OGS-131 / OGS-171: ô Khách hàng → Nhãn (bắt buộc) → Dự án / Dịch vụ (tuỳ chọn) của hộp "Tạo việc" khi Không gian = Clients. Chọn khách → nạp
+// nhãn (chưa ẩn), dự án (cùng space, đã gắn khách), dịch vụ. Đổi khách → xoá Nhãn, Dự án, Dịch vụ (AC2 — withCustomer). Khách chưa có
+// nhãn → nút "Thêm nhãn" (nhập tên, lưu ngay rồi chọn luôn). Máy chủ kiểm lại hết (hàm tạo lõi).
 
 import { useEffect, useId, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
+import { BrandPicker } from "@/components/quick-create/brand-picker";
 import {
   listQuickCreateCustomers,
   listQuickCreateCustomerTargets,
+  type QuickCreateBrandOption,
   type QuickCreateCustomerOption,
   type QuickCreateOption,
 } from "@/actions/quick-create";
@@ -18,12 +20,15 @@ import { customerOptionLabel } from "@/lib/process-templates/apply-model";
 
 export interface QuickCreateCustomerValue {
   customerId: string;
+  brandId: string;
   projectId: string;
+  serviceId: string;
 }
 
-export const EMPTY_QUICK_CREATE_CUSTOMER: QuickCreateCustomerValue = { customerId: "", projectId: "" };
+export const EMPTY_QUICK_CREATE_CUSTOMER: QuickCreateCustomerValue = { customerId: "", brandId: "", projectId: "", serviceId: "" };
 
 type Load<T> = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: T };
+type Targets = { brands: QuickCreateBrandOption[]; projects: QuickCreateOption[]; services: QuickCreateOption[] };
 
 const LABEL = "mb-1.5 block text-[13px] font-semibold text-slate-900";
 const NONE = "";
@@ -34,6 +39,7 @@ export function QuickCreateCustomerFields({
   onChange,
   disabled,
   customerError,
+  brandError,
 }: {
   spaceId: string;
   value: QuickCreateCustomerValue;
@@ -41,13 +47,16 @@ export function QuickCreateCustomerFields({
   disabled: boolean;
   /** Hiện dưới ô Khách hàng khi bấm Tạo mà chưa chọn khách. */
   customerError: string | null;
+  /** Hiện dưới ô Nhãn khi bấm Tạo mà chưa chọn nhãn. */
+  brandError?: string | null;
 }) {
   const tr = useTranslations("components.quickCreate.quickCreateCustomerFields");
   const customerLabelId = useId();
   const projectLabelId = useId();
+  const serviceLabelId = useId();
   const [customers, setCustomers] = useState<Load<QuickCreateCustomerOption[]>>({ status: "loading" });
-  const [targets, setTargets] = useState<Load<{ projects: QuickCreateOption[] }> | null>(null);
-  const { customerId, projectId } = value;
+  const [targets, setTargets] = useState<Load<Targets> | null>(null);
+  const { customerId, brandId, projectId, serviceId } = value;
 
   useEffect(() => {
     let alive = true;
@@ -68,7 +77,7 @@ export function QuickCreateCustomerFields({
     let alive = true;
     setTargets({ status: "loading" });
     listQuickCreateCustomerTargets(spaceId, customerId)
-      .then((data) => alive && setTargets({ status: "ready", data: { projects: data.projects } }))
+      .then((data) => alive && setTargets({ status: "ready", data: { brands: data.brands, projects: data.projects, services: data.services } }))
       .catch((err: unknown) => alive && setTargets({ status: "error", message: actionErrorMessage(err, tr("khongTaiDuocDuAn")) }));
     return () => {
       alive = false;
@@ -81,7 +90,11 @@ export function QuickCreateCustomerFields({
   );
   const ready = targets?.status === "ready" ? targets.data : null;
   const projectOptions = [{ value: NONE, label: tr("khongGanDuAn") }, ...(ready?.projects ?? []).map((p) => ({ value: p.id, label: p.label }))];
+  const serviceOptions = [{ value: NONE, label: tr("khongChonDichVu") }, ...(ready?.services ?? []).map((sv) => ({ value: sv.id, label: sv.label }))];
   const targetPlaceholder = !customerId ? tr("chonKhachTruoc") : targets?.status === "loading" ? tr("dangTai") : undefined;
+
+  // Đổi khách → xoá Nhãn, Dự án, Dịch vụ (AC2).
+  const pickCustomer = (next: string) => onChange((v) => (next === v.customerId ? v : { customerId: next, brandId: NONE, projectId: NONE, serviceId: NONE }));
 
   return (
     <div className="grid gap-4 sm:grid-cols-2" data-quick-create-customer>
@@ -91,7 +104,7 @@ export function QuickCreateCustomerFields({
         </span>
         <CustomSelect
           value={customerId}
-          onChange={(next) => onChange({ customerId: next, projectId: NONE })}
+          onChange={pickCustomer}
           options={customerOptions}
           placeholder={customers.status === "loading" ? tr("dangTai") : tr("chonKhachHang")}
           aria-labelledby={customerLabelId}
@@ -106,6 +119,24 @@ export function QuickCreateCustomerFields({
           </p>
         )}
       </div>
+
+      <BrandPicker
+        spaceId={spaceId}
+        customerId={customerId}
+        brands={ready?.brands ?? null}
+        value={brandId}
+        onChange={(next) => onChange((v) => ({ ...v, brandId: next }))}
+        onBrandAdded={(brand) =>
+          setTargets((t) =>
+            t?.status === "ready"
+              ? { status: "ready", data: { ...t.data, brands: [...t.data.brands.filter((x) => x.id !== brand.id), brand].sort((x, y) => x.name.localeCompare(y.name, "vi")) } }
+              : t,
+          )
+        }
+        disabled={disabled}
+        error={brandError}
+        placeholder={targetPlaceholder}
+      />
 
       <div className="min-w-0">
         <span id={projectLabelId} className={LABEL}>
@@ -123,6 +154,22 @@ export function QuickCreateCustomerFields({
         />
         {ready && ready.projects.length === 0 && <p className="mt-1 text-[12px] text-slate-500">{tr("khachChuaCoDuAn")}</p>}
         {targets?.status === "error" && <p className="mt-1 text-[12px] text-red-700">{targets.message}</p>}
+      </div>
+
+      <div className="min-w-0">
+        <span id={serviceLabelId} className={LABEL}>
+          {tr("dichVu")}
+        </span>
+        <CustomSelect
+          value={serviceId}
+          onChange={(next) => onChange((v) => ({ ...v, serviceId: next }))}
+          options={serviceOptions}
+          placeholder={targetPlaceholder}
+          aria-labelledby={serviceLabelId}
+          alwaysSearchable
+          emptyText={tr("khongCoMucNaoKhop")}
+          disabled={disabled || !ready}
+        />
       </div>
     </div>
   );

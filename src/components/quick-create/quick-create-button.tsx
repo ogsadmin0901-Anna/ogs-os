@@ -18,25 +18,35 @@ import { RichTextEditor } from "@/components/rich-text-editor";
 import { EmptyOptionAvatar, personOptions } from "@/components/ui/person-option";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { useRoadmapPanel } from "@/components/roadmap/roadmap-panel-host";
-import { QuickCreateCustomerFlow, QuickCreateCustomerTaskFlow, QuickCreateDealFlow } from "@/components/quick-create/quick-create-flows";
+import { QuickCreateCustomerFlow, QuickCreateDealFlow } from "@/components/quick-create/quick-create-flows";
 import {
   getQuickCreateMenu,
+  getTaskCreateSetup,
   listQuickCreateSpaceOptions,
-  listQuickCreateSpaces,
   quickCreateWorkItem,
   type QuickCreateResult,
   type QuickCreateSpaceOptions,
+  type TaskCreateArea,
 } from "@/actions/quick-create";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
-  canSubmitQuickCreate,
-  initialQuickCreateSpaceId,
   initialQuickCreateTypeId,
-  quickCreateCustomerError,
   quickCreateDescription,
   spaceIdFromPath,
   type QuickCreateSpace,
 } from "@/lib/quick-create/quick-create-model";
+import {
+  EMPTY_TASK_TARGET,
+  TASK_AREA_MSG,
+  autoSpaceId,
+  initialTaskTarget,
+  targetDraftProblem,
+  withArea,
+  withCustomer,
+  withSpace,
+  type TaskTargetDraft,
+  type WorkAreaValue,
+} from "@/lib/tasks/task-area-model";
 import {
   EMPTY_QUICK_CREATE_MENU,
   quickCreateContextFromPath,
@@ -57,7 +67,6 @@ import {
 } from "@/components/quick-create/quick-create-extra-fields";
 import { DevSpaceStaffWarning } from "@/components/work-kind/dev-space-staff-warning";
 import {
-  EMPTY_QUICK_CREATE_CUSTOMER,
   QuickCreateCustomerFields,
   type QuickCreateCustomerValue,
 } from "@/components/quick-create/quick-create-customer-fields";
@@ -237,7 +246,12 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
       {flow === "deal" && <QuickCreateDealFlow spaces={menu.dealSpaces} currentSpaceId={ctx.spaceId} customer={menu.customer} onClose={close} />}
       {flow === "task" &&
         (menu.customer?.canTask ? (
-          <QuickCreateCustomerTaskFlow customer={menu.customer} onClose={close} onCreated={onCreated} />
+          // OGS-171: hồ sơ khách → cùng form Tạo việc, điền sẵn Clients + khách.
+          <QuickCreateDialog
+            onClose={close}
+            onCreated={onCreated}
+            prefill={{ area: "CLIENTS", spaceId: menu.customer.spaceId, customerId: menu.customer.id }}
+          />
         ) : (
           <QuickCreateDialog onClose={close} onCreated={onCreated} project={menu.project} />
         ))}
@@ -246,29 +260,39 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
   );
 }
 
-type SpacesState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; spaces: QuickCreateSpace[] };
+type SetupState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; areas: TaskCreateArea[] };
 type OptionsState = { spaceId: string; status: "loading" | "ready" | "error" } & QuickCreateSpaceOptions;
 const NO_OPTIONS: QuickCreateSpaceOptions = { members: [], sprints: [] };
 
+/** Khoá chống trùng của 1 lần mở hộp (OGS-171): bấm Lưu nhiều lần / gửi lại sau lỗi mạng vẫn chỉ ra 1 việc. */
+function newIdempotencyKey(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `qc-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 /**
- * Hộp tạo nhanh — nạp lại danh sách space mỗi lần mở (quyền / space mới đổi đều thấy). `project` (OGS-62, đang ở trang dự án) →
- * điền sẵn dự án: space khoá theo dự án, việc vào Epic chung của dự án do máy chủ tự gắn (OGS-163 — không còn ô Nhóm việc); chọn
- * "Không gắn dự án" để tạo như bình thường.
+ * Hộp Tạo việc — OGS-171: ô Không gian đặt đầu tiên (chỉ Không gian vai trò được phép — getTaskCreateSetup). Clients: Khách → Nhãn →
+ * Dự án / Dịch vụ; Finance / People: space HR & FIN; Nội bộ: space dự án đã là thành viên (tự chọn nếu chỉ có 1). Đổi Không gian → xoá
+ * các ô phía dưới; đổi khách → xoá Nhãn, Dự án, Dịch vụ. Lưu gửi kèm khoá chống trùng; nút Lưu khoá trong lúc gửi.
+ * `project` (OGS-62, đang ở trang dự án) → điền sẵn dự án (việc vào Epic chung — OGS-163). `prefill` (hồ sơ khách) → Clients + khách.
  */
 export function QuickCreateDialog({
   onClose,
   onCreated,
   project = null,
+  prefill = null,
 }: {
   onClose: () => void;
   onCreated: (created: QuickCreateResult) => void;
   project?: QuickCreateMenu["project"];
+  prefill?: { area: WorkAreaValue; spaceId?: string; customerId?: string } | null;
 }) {
   const tr = useTranslations("components.quickCreate.quickCreateButton");
+  const tlArea = useTranslations("common.workArea");
   const router = useRouter();
   const pathname = usePathname();
   const titleId = useId();
   const nameId = useId();
+  const areaLabelId = useId();
   const spaceLabelId = useId();
   const typeLabelId = useId();
   const assigneeLabelId = useId();
@@ -277,8 +301,8 @@ export function QuickCreateDialog({
   const projectLabelId = useId();
   const panelRef = useFocusTrap<HTMLDivElement>({ active: true });
 
-  const [spacesState, setSpacesState] = useState<SpacesState>({ status: "loading" });
-  const [spaceId, setSpaceId] = useState("");
+  const [setup, setSetup] = useState<SetupState>({ status: "loading" });
+  const [target, setTarget] = useState<TaskTargetDraft>(EMPTY_TASK_TARGET);
   const [typeId, setTypeId] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -290,50 +314,60 @@ export function QuickCreateDialog({
   const [optionsState, setOptionsState] = useState<OptionsState | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [areaError, setAreaError] = useState<string | null>(null);
   const [projectId, setProjectId] = useState(project?.id ?? NO_PROJECT);
-  // OGS-131: space CRM (Clients) — khách (bắt buộc) + dự án của khách (OGS-163: bỏ ô Nhóm việc / Deal).
-  const [customerValue, setCustomerValue] = useState<QuickCreateCustomerValue>(EMPTY_QUICK_CREATE_CUSTOMER);
   const [customerError, setCustomerError] = useState<string | null>(null);
-  const onCustomerChange = useCallback((next: SetStateAction<QuickCreateCustomerValue>) => {
-    setCustomerValue(next);
-    setCustomerError(null);
-  }, []);
+  const [brandError, setBrandError] = useState<string | null>(null);
+  const [idempotencyKey] = useState(newIdempotencyKey);
+  const spaceId = target.spaceId;
 
-  const spaces = useMemo(() => (spacesState.status === "ready" ? spacesState.spaces : []), [spacesState]);
-  const space = spaces.find((s) => s.id === spaceId) ?? null;
-  const crmSpace = !!space?.requiresCustomer;
-  // Dự án điền sẵn (trang dự án) chỉ dùng ở space thường; dự án ở space CRM chọn theo khách ở ô riêng (QuickCreateCustomerFields).
-  const projectInCrm = !!project && !!spaces.find((s) => s.id === project.spaceId)?.requiresCustomer;
-  const inProject = !!project && !projectInCrm && projectId === project.id;
+  const areas = useMemo(() => (setup.status === "ready" ? setup.areas : []), [setup]);
+  const areaSpaces = useMemo(() => areas.find((a) => a.area === target.area)?.spaces ?? [], [areas, target.area]);
+  const space = areaSpaces.find((s) => s.id === spaceId) ?? null;
+  const clients = target.area === "CLIENTS";
+  // Dự án điền sẵn (trang dự án) chỉ dùng ở Nội bộ; dự án ở Clients chọn theo khách ở ô riêng (QuickCreateCustomerFields).
+  const projectInternal = !!project && !!areas.find((a) => a.area === "INTERNAL")?.spaces.some((s) => s.id === project.spaceId);
+  const inProject = projectInternal && target.area === "INTERNAL" && projectId === project?.id;
+
+  const customerValue: QuickCreateCustomerValue = useMemo(
+    () => ({ customerId: target.customerId, brandId: target.brandId, projectId: target.projectId, serviceId: target.serviceId }),
+    [target.customerId, target.brandId, target.projectId, target.serviceId],
+  );
+  const onCustomerChange = useCallback((next: SetStateAction<QuickCreateCustomerValue>) => {
+    setTarget((t) => {
+      const current = { customerId: t.customerId, brandId: t.brandId, projectId: t.projectId, serviceId: t.serviceId };
+      const v = typeof next === "function" ? next(current) : next;
+      // Đổi khách luôn xoá Nhãn, Dự án, Dịch vụ (AC2).
+      return v.customerId !== t.customerId ? withCustomer(t, v.customerId) : { ...t, ...v };
+    });
+    setCustomerError(null);
+    setBrandError(null);
+  }, []);
 
   useEffect(() => {
     let alive = true;
-    listQuickCreateSpaces()
-      .then((list) => {
+    getTaskCreateSetup()
+      .then(({ areas: list }) => {
         if (!alive) return;
-        setSpacesState({ status: "ready", spaces: list });
-        const initial = initialQuickCreateSpaceId(list, project?.spaceId ?? spaceIdFromPath(pathname));
-        setSpaceId(initial);
-        setTypeId(initialQuickCreateTypeId(list.find((s) => s.id === initial)));
+        setSetup({ status: "ready", areas: list });
+        const hint = prefill ?? (project && list.some((a) => a.area === "INTERNAL" && a.spaces.some((s) => s.id === project.spaceId))
+          ? { area: "INTERNAL" as const, spaceId: project.spaceId }
+          : { spaceId: spaceIdFromPath(pathname) ?? undefined });
+        const initial = initialTaskTarget(list, hint);
+        setTarget(initial);
+        setTypeId(initialQuickCreateTypeId(list.find((a) => a.area === initial.area)?.spaces.find((s) => s.id === initial.spaceId)));
       })
       .catch((err: unknown) => {
-        if (alive) setSpacesState({ status: "error", message: actionErrorMessage(err, tr("khongTaiDuocDanhSach")) });
+        if (alive) setSetup({ status: "error", message: actionErrorMessage(err, tr("khongTaiDuocDanhSach")) });
       });
     return () => {
       alive = false;
     };
-    // Chỉ nạp 1 lần khi mở hộp; chuyển trang trong lúc mở không đổi space đã chọn.
+    // Chỉ nạp 1 lần khi mở hộp; chuyển trang trong lúc mở không đổi lựa chọn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const onProjectChange = (next: string) => {
-    setProjectId(next);
-    setError(null);
-    // Gắn lại dự án → space về đúng space của dự án.
-    if (project && next === project.id && spaceId !== project.spaceId) onSpaceChange(project.spaceId);
-  };
-
-  // Đổi space → nạp lại người làm + sprint của space đó (lựa chọn cũ đã bị xoá ở onSpaceChange).
+  // Đổi space → nạp lại người làm + sprint của space đó (lựa chọn cũ đã bị xoá ở resetBelowSpace).
   useEffect(() => {
     if (!spaceId) return;
     let alive = true;
@@ -357,18 +391,38 @@ export function QuickCreateDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, saving]);
 
-  const onSpaceChange = (next: string) => {
-    if (next === spaceId) return;
-    setSpaceId(next);
-    setTypeId(initialQuickCreateTypeId(spaces.find((s) => s.id === next)));
+  /** Space đổi → bỏ người làm / sprint / người phối hợp của space cũ. */
+  const resetBelowSpace = (nextSpace: QuickCreateSpace | null) => {
+    setTypeId(initialQuickCreateTypeId(nextSpace));
     setAssigneeId("");
     setSprintId("");
-    // Người phối hợp / duyệt / nhắc thuộc space cũ → bỏ chọn.
     setExtra((x) => ({ ...x, collaboratorIds: [], reviewerId: "", remindUserIds: [] }));
-    // Khách / dự án / deal thuộc space CRM cũ → bỏ chọn.
-    setCustomerValue(EMPTY_QUICK_CREATE_CUSTOMER);
     setCustomerError(null);
+    setBrandError(null);
     setError(null);
+  };
+
+  const onAreaChange = (next: WorkAreaValue) => {
+    if (next === target.area) return;
+    const spaces = areas.find((a) => a.area === next)?.spaces ?? [];
+    const nextSpaceId = autoSpaceId(spaces);
+    // Đổi Không gian → xoá mọi ô phía dưới.
+    setTarget({ ...withArea(target, next), spaceId: nextSpaceId });
+    setAreaError(null);
+    resetBelowSpace(spaces.find((s) => s.id === nextSpaceId) ?? null);
+  };
+
+  const onSpaceChange = (next: string) => {
+    if (next === spaceId) return;
+    setTarget(withSpace(target, next));
+    resetBelowSpace(areaSpaces.find((s) => s.id === next) ?? null);
+  };
+
+  const onProjectChange = (next: string) => {
+    setProjectId(next);
+    setError(null);
+    // Gắn lại dự án → space về đúng space của dự án.
+    if (project && next === project.id && spaceId !== project.spaceId) onSpaceChange(project.spaceId);
   };
 
   const options = optionsState?.spaceId === spaceId ? optionsState : null;
@@ -377,7 +431,7 @@ export function QuickCreateDialog({
   // Admin hệ thống bấm "Hiện trường nâng cao" để hiện lại (không lưu).
   const typeKind = space?.types.find((t) => t.id === typeId)?.kind;
   const compactRule = isCompactWorkItem(
-    { typeName: typeKind === "task" ? "Task" : typeKind ?? null },
+    { typeName: typeKind === "task" || !space?.types.length ? "Task" : (typeKind ?? null) },
     { type: space?.type, key: space?.key },
     compactAssignee(assigneeId, options?.members ?? []),
   );
@@ -393,31 +447,34 @@ export function QuickCreateDialog({
     [options?.sprints, tr],
   );
   const pendingPlaceholder = (ready: string) => (!spaceId ? tr("chonSpaceTruoc") : options?.status === "loading" ? tr("dangTai") : ready);
-  // Thiếu khách (space CRM) KHÔNG khoá nút: bấm Tạo → báo "Chọn khách hàng" ngay dưới ô (OGS-131 AC2).
-  const canSubmit =
-    canSubmitQuickCreate({ spaceId, typeId, title, saving }) &&
-    !quickCreateExtraBlocked(extra);
+  // Thiếu Không gian / khách / nhãn KHÔNG khoá nút: bấm Tạo → báo ngay dưới ô (AC1). Chỉ khoá khi thiếu tên / đang gửi.
+  const needsType = (space?.types.length ?? 0) > 1;
+  const canSubmit = !!title.trim() && !saving && (!needsType || !!typeId) && !quickCreateExtraBlocked(extra);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
-    if (quickCreateCustomerError(space, customerValue.customerId)) {
-      setCustomerError(tr("chonKhachHang"));
-      return;
-    }
+    const problem = targetDraftProblem(target);
+    if (problem === TASK_AREA_MSG.areaRequired) return setAreaError(tr("chonKhongGian"));
+    if (problem === TASK_AREA_MSG.spaceRequired) return setError(tr("chonNoiLuu"));
+    if (problem === TASK_AREA_MSG.customerRequired) return setCustomerError(tr("chonKhachHang"));
+    if (problem === TASK_AREA_MSG.brandRequired) return setBrandError(tr("chonNhan"));
     setSaving(true);
     setError(null);
     try {
       const created = await quickCreateWorkItem({
+        area: target.area || undefined,
         spaceId,
-        typeId,
+        typeId: typeId || undefined,
         title: title.trim(),
         description: quickCreateDescription(description),
         assigneeId: assigneeId || undefined,
         sprintId: (!compact && sprintId) || undefined,
         startDate: startDate || undefined,
-        projectId: inProject ? project?.id : crmSpace ? customerValue.projectId || undefined : undefined,
-        customerId: crmSpace ? customerValue.customerId : undefined,
+        projectId: inProject ? project?.id : clients ? target.projectId || undefined : undefined,
+        customerId: clients ? target.customerId : undefined,
+        brandId: clients ? target.brandId : undefined,
+        serviceId: clients ? target.serviceId || undefined : undefined,
         status: extra.status,
         priority: extra.priority,
         deadline: extra.deadline || undefined,
@@ -430,13 +487,14 @@ export function QuickCreateDialog({
         blockedReason: extra.status === "BLOCKED" ? extra.blockedReason.trim() : undefined,
         remindUserIds: extra.remindUserIds.length ? extra.remindUserIds : undefined,
         remindAt: extra.remindAt ? fromVnLocalInput(extra.remindAt) : undefined,
+        idempotencyKey,
       });
       onCreated(created);
-      // Đang xem chính space đó (vd Backlog) → làm mới để thấy việc vừa tạo.
+      // Đang xem chính space đó (vd Backlog, hồ sơ khách) → làm mới để thấy việc vừa tạo.
       if (spaceIdFromPath(pathname) === created.spaceId) router.refresh();
       onClose();
     } catch (err) {
-      // Giữ nguyên dữ liệu đã nhập để sửa rồi bấm lại.
+      // Giữ nguyên dữ liệu đã nhập để sửa rồi bấm lại (cùng khoá chống trùng).
       setError(actionErrorMessage(err, tr("chuaTaoDuocViecThu")));
       setSaving(false);
     }
@@ -451,7 +509,7 @@ export function QuickCreateDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-busy={spacesState.status === "loading" || saving}
+        aria-busy={setup.status === "loading" || saving}
         className="flex max-h-full w-full max-w-2xl flex-col rounded-xl border border-slate-200 bg-white shadow-2xl"
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
@@ -469,19 +527,55 @@ export function QuickCreateDialog({
           </button>
         </div>
 
-        {spacesState.status === "loading" ? (
+        {setup.status === "loading" ? (
           <p className="flex items-center gap-2 px-5 py-8 text-[13px] text-slate-500">
             <LoaderCircle size={14} className="animate-spin" aria-hidden /> {tr("dangTaiDanhSachSpace")}
           </p>
-        ) : spacesState.status === "error" ? (
+        ) : setup.status === "error" ? (
           <p role="alert" className="px-5 py-8 text-[13px] text-red-700">
-            {spacesState.message}
+            {setup.message}
           </p>
-        ) : spaces.length === 0 ? (
+        ) : areas.length === 0 ? (
           <p className="px-5 py-8 text-[13px] text-slate-600">{EMPTY_SPACES(tr)}</p>
         ) : (
           <form id={`${titleId}-form`} onSubmit={submit} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-            {project && !projectInCrm && (
+            {/* OGS-171: Không gian đặt đầu tiên — chỉ Không gian vai trò được phép. */}
+            <div data-quick-create-area>
+              <span id={areaLabelId} className={LABEL}>
+                {tr("khongGian")} <span className="text-red-600">*</span>
+              </span>
+              <div role="radiogroup" aria-labelledby={areaLabelId} className="flex flex-wrap gap-2">
+                {areas.map((a) => (
+                  <button
+                    key={a.area}
+                    type="button"
+                    role="radio"
+                    aria-checked={target.area === a.area}
+                    onClick={() => onAreaChange(a.area)}
+                    disabled={saving}
+                    data-area={a.area}
+                    className={cn(
+                      "h-9 min-w-[96px] flex-1 rounded-lg border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:opacity-60 sm:flex-none",
+                      target.area === a.area ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600 hover:border-slate-300",
+                    )}
+                  >
+                    {tlArea(a.area)}
+                  </button>
+                ))}
+              </div>
+              {areaError && (
+                <p role="alert" className="mt-1 text-[12px] font-medium text-red-700">
+                  {areaError}
+                </p>
+              )}
+              {target.area && areaSpaces.length === 0 && (
+                <p role="alert" className="mt-1 text-[12px] text-red-700">
+                  {tr("khongCoNoiLuu")}
+                </p>
+              )}
+            </div>
+
+            {project && projectInternal && target.area === "INTERNAL" && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="min-w-0">
                   <span id={projectLabelId} className={LABEL}>
@@ -500,49 +594,59 @@ export function QuickCreateDialog({
                 </div>
               </div>
             )}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="min-w-0">
-                <span id={spaceLabelId} className={LABEL}>
-                  {tr("space")} <span className="text-red-600">*</span>
-                </span>
-                <CustomSelect
-                  value={spaceId}
-                  onChange={onSpaceChange}
-                  options={spaces.map((s) => ({ value: s.id, label: s.name }))}
-                  placeholder={tr("chonSpace")}
-                  aria-labelledby={spaceLabelId}
-                  emptyText={tr("khongCoSpaceNaoKhop")}
-                  // Đang gắn dự án → space theo dự án (bỏ gắn để chọn space khác).
-                  disabled={saving || inProject}
-                />
-              </div>
-              <div className="min-w-0">
-                <span id={typeLabelId} className={LABEL}>
-                  {tr("loai")} <span className="text-red-600">*</span>
-                </span>
-                <div role="radiogroup" aria-labelledby={typeLabelId} className="flex h-10 gap-2">
-                  {(space?.types ?? []).map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={typeId === t.id}
-                      onClick={() => setTypeId(t.id)}
-                      disabled={saving}
-                      className={cn(
-                        "flex-1 rounded-lg border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:opacity-60",
-                        typeId === t.id ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600 hover:border-slate-300",
-                      )}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                  {!space && <p className="self-center text-[13px] text-slate-500">{tr("chonSpaceTruoc")}</p>}
-                </div>
-              </div>
-            </div>
 
-            {crmSpace && (
+            {target.area && areaSpaces.length > 0 && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <span id={spaceLabelId} className={LABEL}>
+                    {tr("noiLuu")} <span className="text-red-600">*</span>
+                  </span>
+                  {areaSpaces.length === 1 ? (
+                    <p aria-labelledby={spaceLabelId} className="flex h-10 items-center truncate rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700">
+                      {areaSpaces[0].name}
+                    </p>
+                  ) : (
+                    <CustomSelect
+                      value={spaceId}
+                      onChange={onSpaceChange}
+                      options={areaSpaces.map((s) => ({ value: s.id, label: s.name }))}
+                      placeholder={tr("chonNoiLuu")}
+                      aria-labelledby={spaceLabelId}
+                      emptyText={tr("khongCoSpaceNaoKhop")}
+                      // Đang gắn dự án → space theo dự án (bỏ gắn để chọn space khác).
+                      disabled={saving || inProject}
+                    />
+                  )}
+                </div>
+                {needsType && (
+                  <div className="min-w-0">
+                    <span id={typeLabelId} className={LABEL}>
+                      {tr("loai")} <span className="text-red-600">*</span>
+                    </span>
+                    <div role="radiogroup" aria-labelledby={typeLabelId} className="flex h-10 gap-2">
+                      {(space?.types ?? []).map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={typeId === t.id}
+                          onClick={() => setTypeId(t.id)}
+                          disabled={saving}
+                          className={cn(
+                            "flex-1 rounded-lg border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:opacity-60",
+                            typeId === t.id ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600 hover:border-slate-300",
+                          )}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {clients && spaceId && (
               <QuickCreateCustomerFields
                 key={spaceId}
                 spaceId={spaceId}
@@ -550,6 +654,7 @@ export function QuickCreateDialog({
                 onChange={onCustomerChange}
                 disabled={saving}
                 customerError={customerError}
+                brandError={brandError}
               />
             )}
 
@@ -678,7 +783,7 @@ export function QuickCreateDialog({
           >
             {tr("huy")}
           </button>
-          {spaces.length > 0 && (
+          {areas.length > 0 && (
             <button
               type="submit"
               form={`${titleId}-form`}

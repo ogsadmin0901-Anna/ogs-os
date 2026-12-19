@@ -116,6 +116,7 @@ export const HR_FIN_MSG = {
   reviewerLocked: "Việc đang chờ duyệt — chỉ chủ space hoặc Admin đổi được người duyệt",
   notInReview: "Việc không còn ở “Chờ duyệt” — tải lại trang",
   notDecider: "Chỉ người duyệt của việc (để trống thì chủ space) hoặc Admin mới duyệt / trả lại việc này",
+  ceoOnly: "Việc HR & FIN trình thẳng CEO — chỉ CEO hoặc Quản trị chuyển sang “Hoàn thành”",
 } as const;
 
 /** Quy tắc hạn hợp lệ theo chu kỳ (giống CHECK ở prisma/sql/2026-12-11-ogs148-hr-fin.sql, chặt hơn theo từng chu kỳ). */
@@ -230,36 +231,21 @@ export interface HrFinApprovalInput {
   toStatus: string;
   statusChanged: boolean;
   actorId: string;
-  actorIsAdmin: boolean;
+  /** Người bấm là CEO / Quản trị (vai trò ceo, role isAdmin, enum ADMIN — không tính bot AI). */
+  actorIsCeo: boolean;
   /** Người làm đang có trong DB (TRƯỚC khi lưu — bản sửa đổi người làm không tính). */
   assigneeId: string | null | undefined;
-  /** Người duyệt đang có trong DB (TRƯỚC khi lưu). */
-  reviewerId: string | null | undefined;
-  /** Người duyệt còn là thành viên space (bị xoá khỏi space → quyền duyệt về chủ space). */
-  reviewerIsMember: boolean;
-  /** Chủ space (Owner). */
-  ownerIds: readonly string[];
 }
 
-/** Người được duyệt: Người duyệt của việc (còn trong space); trống / đã rời space → chủ space. */
-export function effectiveApproverIds(reviewerId: string | null | undefined, reviewerIsMember: boolean, ownerIds: readonly string[]): string[] {
-  return reviewerId && reviewerIsMember ? [reviewerId] : [...ownerIds];
-}
-
-/** Người này bấm Duyệt được không (Admin luôn được, người làm không tự duyệt). */
-export function canApproveHrFin(input: Omit<HrFinApprovalInput, "fromStatus" | "toStatus" | "statusChanged">): boolean {
-  if (input.actorIsAdmin) return true;
-  if (input.assigneeId && input.assigneeId === input.actorId) return false;
-  return effectiveApproverIds(input.reviewerId, input.reviewerIsMember, input.ownerIds).includes(input.actorId);
-}
-
-/** Lỗi luật duyệt (tiếng Việt) hoặc null. Chỉ xét lần CHUYỂN sang Hoàn thành (DONE). */
+/**
+ * Lỗi luật duyệt (tiếng Việt) hoặc null. Chỉ xét lần CHUYỂN sang Hoàn thành (DONE): chỉ từ Chờ duyệt, người làm không tự duyệt, và từ
+ * OGS-172 việc HR & FIN trình thẳng CEO → chỉ CEO / Quản trị chốt Hoàn thành (Người duyệt / chủ space không còn quyền chốt).
+ */
 export function hrFinApprovalError(input: HrFinApprovalInput): string | null {
   if (!input.statusChanged || input.toStatus !== "DONE") return null;
   if (input.fromStatus !== "IN_REVIEW") return HR_FIN_MSG.onlyFromReview;
-  if (input.actorIsAdmin) return null;
   if (input.assigneeId && input.assigneeId === input.actorId) return HR_FIN_MSG.selfApprove;
-  return canApproveHrFin(input) ? null : HR_FIN_MSG.notApprover;
+  return input.actorIsCeo ? null : HR_FIN_MSG.ceoOnly;
 }
 
 export type HrFinDecision = "approve" | "return";
@@ -267,17 +253,6 @@ export type HrFinDecision = "approve" | "return";
 /** Trạng thái đích của nút ở tab Phê duyệt: Duyệt → Hoàn thành, Trả lại → Đang làm. */
 export function hrFinDecisionStatus(decision: HrFinDecision): "DONE" | "IN_PROGRESS" {
   return decision === "approve" ? "DONE" : "IN_PROGRESS";
-}
-
-/**
- * Lỗi khi bấm Duyệt / Trả lại ở tab Phê duyệt (cùng luật với nút hiện ở màn — canApproveHrFin) hoặc null. Không đòi quyền sửa việc
- * của space: người duyệt chỉ cần xem được việc. Người làm / người duyệt là giá trị đang có trong DB.
- */
-export function hrFinDecisionError(input: Omit<HrFinApprovalInput, "toStatus" | "statusChanged">): string | null {
-  if (input.fromStatus !== "IN_REVIEW") return HR_FIN_MSG.notInReview;
-  if (input.actorIsAdmin) return null;
-  if (input.assigneeId && input.assigneeId === input.actorId) return HR_FIN_MSG.selfApprove;
-  return canApproveHrFin(input) ? null : HR_FIN_MSG.notDecider;
 }
 
 export interface HrFinPeopleChangeInput {

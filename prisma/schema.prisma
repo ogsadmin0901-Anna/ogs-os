@@ -1235,6 +1235,27 @@ model WorkItem {
   docUrl            String?   @map("doc_url") @db.VarChar(2000)
   /// Nhân viên liên quan (chỉ lưu id hồ sơ — tên đọc từ hồ sơ).
   relatedEmployees  WorkItemEmployee[]
+  /// ── OGS-171: Không gian + đích của việc. area / workspace luôn có (CHECK + trigger điền khi thiếu ở prisma/sql/2026-12-19-ogs171-task-area.sql;
+  ///    để nullable ở đây để mọi đường tạo cũ vẫn chạy). Luật suy ra: src/lib/tasks/task-area-model.ts. Hàm tạo lõi: src/lib/tasks/create-task-core.ts.
+  area              WorkArea?
+  workspace         WorkWorkspace?
+  /// Nhãn (brand) của khách — bắt buộc khi tạo việc Clients; việc Clients cũ có thể trống.
+  brandId           String?        @map("brand_id") @db.VarChar(30)
+  brand             CustomerBrand? @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  /// Dịch vụ (dùng lại Service Category của CRM). Khác serviceCategoryId (trường riêng của Deal).
+  serviceId         String?             @map("service_id") @db.VarChar(30)
+  service           CrmServiceCategory? @relation("WorkItemService", fields: [serviceId], references: [id], onDelete: SetNull)
+  startAt           DateTime?      @map("start_at") @db.Timestamptz(3)
+  /// Chưa có danh mục — chữ tự do (G4).
+  sourceOfGrowth    String?        @map("source_of_growth") @db.VarChar(200)
+  /// "group" của API — chưa có danh mục.
+  taskGroup         String?        @map("task_group") @db.VarChar(200)
+  /// Team trên sơ đồ tổ chức (phòng ban HR).
+  teamId            String?        @map("team_id") @db.VarChar(30)
+  team              HrDepartment?  @relation("WorkItemTeam", fields: [teamId], references: [id], onDelete: SetNull)
+  idempotencyKeys   IdempotencyKey[]
+  /// Các lần duyệt 2 cấp (OGS-172 — cấp 1 Manager, cấp 2 CEO).
+  taskApprovals     TaskApproval[]
   /// Việc Finance của mốc (tối đa 1 — UNIQUE INDEX "work_item_finance_work_item_uq" ở prisma/sql/bootstrap.sql; @unique ở đây thì
   /// db push báo "có thể mất dữ liệu"). Việc Finance bị xoá → null → bấm lại tạo việc mới.
   financeWorkItemId String?   @map("finance_work_item_id") @db.VarChar(30)
@@ -1416,6 +1437,10 @@ model WorkItem {
   @@index([deliveryDate])
   @@unique([spaceId, dealCode])
   @@index([serviceCategoryId])
+  @@index([area])
+  @@index([brandId])
+  @@index([serviceId])
+  @@index([teamId])
   @@map("work_item")
 
   // ── CRM (khôi phục từ arena-qms) ──
@@ -1995,6 +2020,10 @@ model User {
   employeeSalaryEdits  EmployeeSalary[]  @relation("EmployeeSalaryCreator")
   employeeTaxEdits     EmployeeTaxInsurance[] @relation("EmployeeTaxInsuranceEditor")
   hrAccessLogs         HrAccessLog[]     @relation("HrAccessLogActor")
+  /// Khoá chống trùng khi tạo việc (OGS-171).
+  idempotencyKeys      IdempotencyKey[]
+  /// Các lần duyệt việc người này quyết (OGS-172).
+  taskApprovals        TaskApproval[]    @relation("TaskApprovalApprover")
   /// Lời mời vào cuộc họp riêng tư (Biên bản họp).
 
   @@index([menuProfileId])
@@ -4142,6 +4171,77 @@ enum DealChannel {
   PMAX
 }
 
+/// Không gian của việc (OGS-171) — trường của việc, không phải space. Luật: src/lib/tasks/task-area-model.ts.
+enum WorkArea {
+  CLIENTS
+  FINANCE
+  PEOPLE
+  INTERNAL
+}
+
+/// Workspace của việc (OGS-171) — tự suy ra từ Không gian (business / ai_os chỉ khi Nội bộ).
+enum WorkWorkspace {
+  business
+  ai_os
+  client
+  finance_legal
+  people
+}
+
+/// Nhãn (brand) của khách (OGS-171) — chọn khi tạo việc Clients. Quản lý ở hồ sơ khách (thêm / đổi tên / ẩn). Ẩn = archivedAt.
+model CustomerBrand {
+  id          String    @id @default(cuid(2)) @db.VarChar(30)
+  customerId  String    @map("customer_id") @db.VarChar(30)
+  customer    CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name        String    @db.VarChar(120)
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById String?   @map("created_by_id") @db.VarChar(30)
+
+  workItems WorkItem[]
+
+  @@index([customerId])
+  @@map("customer_brand")
+}
+
+/// Khoá chống trùng khi tạo việc (OGS-171): cùng người + cùng khoá trong 24 giờ → trả lại đúng việc đã tạo.
+model IdempotencyKey {
+  userId     String    @map("user_id") @db.VarChar(30)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key        String    @db.VarChar(100)
+  workItemId String?   @map("work_item_id") @db.VarChar(30)
+  workItem   WorkItem? @relation(fields: [workItemId], references: [id], onDelete: SetNull)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([userId, key])
+  @@index([createdAt])
+  @@map("idempotency_key")
+}
+
+/// Quyết định của 1 cấp duyệt (OGS-172). 1 = Manager (Người duyệt chọn lúc Trình), 2 = CEO (vai trò ceo / Quản trị).
+/// Cấp đang chờ KHÔNG lưu cột: suy ra từ các dòng của vòng hiện tại (decided_at sau lần gần nhất việc vào Chờ duyệt) —
+/// src/lib/task-approval-model.ts. CHECK level / lý do: prisma/sql/2026-12-19-ogs172-task-approvals.sql.
+model TaskApproval {
+  id         String               @id @default(cuid(2)) @db.VarChar(30)
+  taskId     String               @map("task_id") @db.VarChar(30)
+  task       WorkItem             @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  level      Int                  @db.SmallInt
+  approverId String               @map("approver_id") @db.VarChar(30)
+  approver   User                 @relation("TaskApprovalApprover", fields: [approverId], references: [id])
+  decision   TaskApprovalDecision
+  /// Bắt buộc khi CHANGES_REQUESTED (còn chữ sau khi bỏ khoảng trắng hai đầu).
+  reason     String?              @db.Text
+  decidedAt  DateTime             @default(now()) @map("decided_at") @db.Timestamptz(3)
+
+  @@index([taskId, decidedAt])
+  @@map("task_approvals")
+}
+
+enum TaskApprovalDecision {
+  APPROVED
+  CHANGES_REQUESTED
+}
+
 enum CustomerActivityType {
   CALL
   MEETING
@@ -4263,6 +4363,8 @@ model CrmCustomer {
   /// Tab "Dự án & Việc" (OGS-61): task / dự án gắn khách — bảng nối, gắn được khác space.
   workItemLinks        CrmCustomerWorkItem[]
   projectLinks         CrmCustomerProject[]
+  /// Nhãn (brand) của khách (OGS-171).
+  brands               CustomerBrand[]
   /// Hồ sơ vận hành Commerce của khách (OGS-80).
   commerceOpsRecords   CommerceOpsRecord[]
   /// Chiến dịch Media Ads của khách (OGS-81).
@@ -4471,6 +4573,8 @@ model CrmServiceCategory {
   createdAt DateTime @default(now()) @db.Timestamptz()
 
   deals WorkItem[]
+  /// Việc (không phải Deal) dùng dịch vụ này (OGS-171).
+  workItems WorkItem[] @relation("WorkItemService")
   /// Dự án dùng dịch vụ này (OGS-35).
   projects SpaceProject[]
   /// Mẫu quy trình của loại dịch vụ này (OGS-67).
@@ -4750,6 +4854,8 @@ model HrDepartment {
   employees   Employee[]           @relation("EmployeePrimaryDepartment")
   memberships EmployeeDepartment[]
   jobTitles   HrJobTitle[]
+  /// Việc gắn team này (OGS-171).
+  workItems   WorkItem[] @relation("WorkItemTeam")
 
   @@index([parentId])
   @@index([headEmployeeId])

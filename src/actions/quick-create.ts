@@ -28,20 +28,12 @@ import { getCustomerDealTab, type DealTabData } from "@/actions/crm-deals";
 import { normalizeSearchQuery, isExactCodeMatch } from "@/lib/search/global-search-model";
 import { quickCreateKinds, type QuickCreateMenu } from "@/lib/quick-create/quick-create-menu-model";
 import { isCurrentSprint } from "@/lib/agent/sprint-scope";
-import { finishWorkItemCreate, planWorkItemCreate, writeWorkItem } from "@/lib/work-item-create";
 import { getDevSpaceCreateGuard, type DevSpaceCreateGuard } from "@/lib/work-kind/work-kind-server";
+import { createTaskCore, listAreaSpaces, loadAreaActor } from "@/lib/tasks/create-task-core";
+import { addCustomerBrand } from "@/lib/tasks/customer-brand-server";
+import { WORK_AREAS, allowedAreas, areaOfSpace, type WorkAreaValue } from "@/lib/tasks/task-area-model";
 import {
-  finishProjectDefaultEpic,
-  planProjectDefaultEpic,
-  withProjectEpic,
-  writeProjectDefaultEpic,
-  type ProjectEpicPlan,
-} from "@/lib/projects/project-default-epic";
-import {
-  QUICK_CREATE_CUSTOMER_REQUIRED,
-  quickCreateCode,
   quickCreateCodeLabel,
-  quickCreateDescription,
   quickCreateSprints,
   quickCreateTypes,
   type QuickCreateSpace,
@@ -73,8 +65,6 @@ export interface QuickCreateResult {
 // Như ROLE_SELECT trong @/lib/permissions (không export) — đủ cho buildSpaceMembership.
 const ROLE_SELECT = { id: true, key: true, name: true, permissions: true } as const;
 
-const TYPE_DENIED = "Space này không có loại User Story / Task — chọn space khác";
-const SPRINT_CLOSED = "Sprint này đã kết thúc — chọn sprint khác hoặc để trống";
 // Đủ cho mọi space đang dùng (sprint chưa kết thúc thường chỉ vài cái); ô chọn có tìm kiếm.
 const SPRINT_LIMIT = 60;
 
@@ -156,8 +146,11 @@ export async function listQuickCreateSpaceOptions(spaceId: string): Promise<Quic
 
 // Giới hạn độ dài tên / mô tả để createWorkItem kiểm (một chỗ chuẩn); ở đây chỉ kiểm kiểu và chặn tên rỗng.
 const createSchema = z.strictObject({
-  spaceId: z.string().min(1).max(64),
-  typeId: z.string().min(1).max(64),
+  /** OGS-171: Không gian (form chọn đầu tiên). Không gửi (API cũ) → suy từ loại space. */
+  area: z.enum(WORK_AREAS).optional(),
+  /** Space thật. Clients: lấy theo khách. Finance / People / Nội bộ: tự chọn khi chỉ có 1. */
+  spaceId: z.string().min(1).max(64).optional(),
+  typeId: z.string().min(1).max(64).optional(),
   title: z.string().trim().min(1, "nhập tên việc"),
   description: z.string().optional(),
   assigneeId: z.string().min(1).max(64).optional(),
@@ -172,146 +165,93 @@ const createSchema = z.strictObject({
   epicId: z.string().min(1).max(64).optional(),
   /**
    * OGS-131: space CRM (Clients) — khách (bắt buộc ở form), deal của khách (tuỳ chọn). Space khác → không nhận. OGS-163: form bỏ ô Deal;
-   * `dealId` chỉ còn cho API cũ.
+   * `dealId` chỉ còn cho API cũ. OGS-171: Nhãn của khách bắt buộc, Dịch vụ tuỳ chọn.
    */
   customerId: z.string().min(1).max(64).optional(),
+  brandId: z.string().min(1).max(64).optional(),
+  serviceId: z.string().min(1).max(64).optional(),
   dealId: z.string().min(1).max(64).optional(),
   // OGS-35 — mục "Thêm thông tin": createWorkItem kiểm giá trị (trạng thái + điều kiện PIC / lý do, link http(s), người là thành viên).
   ...quickCreateExtraShape,
   deadline: z.string().max(10).optional(),
+  /** OGS-171: khoá chống trùng — form tạo 1 khoá mỗi lần mở hộp, bấm Lưu nhiều lần chỉ ra 1 việc. */
+  idempotencyKey: z.string().max(200).optional(),
 });
 
 /**
- * Tạo User Story / Task (không Epic; có Sprint thì vào sprint đó, không thì vào Backlog) rồi trả mã để báo "Đã tạo <mã>".
- * OGS-131: space CRM (Clients) — bắt buộc khách; dự án (nếu chọn) phải đã gắn khách; deal (nếu chọn) là deal của khách. Task + dòng nối
- * khách ↔ task + liên kết "liên quan" tới deal ghi trong CÙNG 1 giao dịch (lỗi bước nào thì không lưu gì). OGS-163: có dự án → việc vào
- * Epic chung của dự án; Epic chung chưa có thì tạo + gắn vào dự án trong cùng giao dịch đó.
+ * Tạo việc từ hộp Tạo nhanh qua HÀM TẠO LÕI (OGS-171 — src/lib/tasks/create-task-core.ts): kiểm Không gian theo vai trò, Khách → Nhãn
+ * (Clients), space thật theo Không gian, dự án (Epic chung — OGS-163), khoá chống trùng. Trả mã để báo "Đã tạo <mã>".
  */
 export async function quickCreateWorkItem(input: unknown): Promise<QuickCreateResult> {
   const session = await requireAuth();
-  const data = parseInput(createSchema, input);
-  const spaceId = await assertSpaceAccess(session, data.spaceId, "create");
-  const type = await db.workItemType.findFirst({ where: { id: data.typeId, spaceId }, select: { name: true } });
-  if (!type || quickCreateTypes([{ id: data.typeId, name: type.name }]).length === 0) throw new ActionError(TYPE_DENIED);
-  // Sprint khác space do planWorkItemCreate chặn; ở đây chặn thêm sprint đã kết thúc (ô chọn không có, nhưng hàm gọi thẳng được).
-  if (data.sprintId) {
-    const sprint = await db.sprint.findFirst({ where: { id: data.sprintId, spaceId }, select: { status: true } });
-    if (sprint?.status === "COMPLETED") throw new ActionError(SPRINT_CLOSED);
+  const { idempotencyKey, area: pickedArea, ...data } = parseInput(createSchema, input);
+  let area = pickedArea;
+  if (!area) {
+    // API cũ (chưa gửi Không gian): suy từ loại space đã chọn.
+    const space = data.spaceId ? await db.space.findUnique({ where: { id: data.spaceId }, select: { type: true } }) : null;
+    area = areaOfSpace({ spaceType: space?.type });
   }
-  const customer = await resolveTaskCustomer(session, spaceId, data.customerId, data.dealId);
-  const project = data.projectId ? await resolveProject(session, spaceId, data.projectId) : null;
-  if (customer && data.projectId) {
-    const linked = await db.crmCustomerProject.findUnique({
-      where: { customerId_projectId: { customerId: customer.customerId, projectId: data.projectId } },
-      select: { projectId: true },
-    });
-    if (!linked) throw new ActionError(PROJECT_NOT_OF_CUSTOMER);
-  }
-  // OGS-163: nhóm nhận việc = Epic chung của dự án (chưa có thì tạo cùng giao dịch) — kiểm quyền tạo ở space trước khi lập kế hoạch Epic.
-  const group: ProjectEpicPlan | null = project ? await planProjectDefaultEpic(session, project, data.epicId) : null;
-  const plan = await planWorkItemCreate(session, {
-    spaceId,
-    typeId: data.typeId,
-    title: data.title,
-    // Editor trống ("<p></p>") không lưu làm mô tả.
-    description: quickCreateDescription(data.description),
-    assigneeId: data.assigneeId,
-    sprintId: data.sprintId,
-    startDate: data.startDate || undefined,
-    parentId: group?.epicId ?? undefined,
-    productId: project?.productId ?? undefined,
-    status: data.status,
-    priority: data.priority,
-    deadline: data.deadline || undefined,
-    estimate: data.estimate,
-    collaboratorIds: data.collaboratorIds,
-    freelancerIds: data.freelancerIds,
-    reviewerId: data.reviewerId,
-    inputLinks: data.inputLinks,
-    resultLinks: data.resultLinks,
-    blockedReason: data.blockedReason,
-    remindUserIds: data.remindUserIds,
-    remindAt: data.remindAt || undefined,
-  });
-  const { item, epic } = await db.$transaction(async (tx) => {
-    const epic = group ? await writeProjectDefaultEpic(tx, group) : null;
-    const created = await writeWorkItem(tx, epic && !group?.epicId ? withProjectEpic(plan, epic.epicId) : plan);
-    if (customer) {
-      await tx.crmCustomerWorkItem.create({ data: { customerId: customer.customerId, workItemId: created.id, createdById: session.user.id } });
-      if (customer.dealId) {
-        await tx.workItemLink.create({ data: { sourceId: created.id, linkType: "RELATES_TO", targetWorkItemId: customer.dealId } });
-      }
-    }
-    return { item: created, epic };
-  });
-  if (group && epic) await finishProjectDefaultEpic(group, epic.created);
-  await finishWorkItemCreate(plan, item);
-  const space = await db.space.findUnique({ where: { id: spaceId }, select: { key: true } });
-  // Mã chính TASK-#### (OGS-35); DB chưa đánh số → mã cũ KEY-n.
-  return { id: item.id, spaceId, code: item.taskCode ?? quickCreateCode(space?.key ?? "", item.taskNumber) };
+  const created = await createTaskCore(session, { ...data, area }, { idempotencyKey });
+  return { id: created.id, spaceId: created.spaceId, code: created.code };
+}
+
+// ---------- OGS-171: form Tạo việc chọn Không gian ----------
+
+export interface TaskCreateArea {
+  area: WorkAreaValue;
+  /** Space thật tạo được việc của Không gian này (Clients: space CRM; Finance / People: HR & FIN; Nội bộ: space dự án là thành viên). */
+  spaces: QuickCreateSpace[];
+}
+
+/** Không gian người gọi được chọn (theo vai trò) + space của từng Không gian. Máy chủ kiểm lại khi lưu. */
+export async function getTaskCreateSetup(): Promise<{ areas: TaskCreateArea[] }> {
+  const session = await requireAuth();
+  const allowed = allowedAreas(await loadAreaActor(session));
+  const areas = await Promise.all(
+    allowed.map(async (area) => {
+      const spaces = await listAreaSpaces(session, area);
+      return {
+        area,
+        spaces: spaces.map((s) => ({
+          id: s.id,
+          name: s.name,
+          key: s.key,
+          type: s.type,
+          // Clients: chỉ loại Task; HR & FIN: máy chủ tự chọn loại theo Không gian (không có ô Loại); Nội bộ: User Story / Task.
+          types: area === "INTERNAL" ? quickCreateTypes(s.types) : area === "CLIENTS" ? quickCreateTypes(s.types).filter((t) => t.kind === "task") : [],
+          requiresCustomer: area === "CLIENTS",
+        })),
+      };
+    }),
+  );
+  return { areas };
+}
+
+export interface QuickCreateBrandOption {
+  id: string;
+  name: string;
+}
+
+/** Thêm nhanh 1 nhãn cho khách từ form Tạo việc (khách chưa có nhãn phù hợp). Cần quyền tạo việc ở space Clients của khách. */
+export async function createQuickBrand(spaceId: string, customerId: string, name: string): Promise<QuickCreateBrandOption> {
+  const session = await requireAuth();
+  const id = await assertSpaceAccess(session, spaceId, "create");
+  await assertCrmSpace(id);
+  const customer = isId(customerId) ? await db.crmCustomer.findFirst({ where: { id: customerId, spaceId: id }, select: { id: true } }) : null;
+  if (!customer) throw new ActionError(CUSTOMER_NOT_IN_SPACE);
+  return addCustomerBrand(session.user.id, customer.id, name);
 }
 
 // ---------- OGS-62: menu Khách / Deal / Task ----------
 
 const PROJECT_NOT_FOUND = "Dự án không tồn tại hoặc bạn không xem được";
-const PROJECT_SPACE_MISMATCH = "Dự án không thuộc space đã chọn";
 const NOT_CRM = "Chỉ tạo được ở space CRM";
-const CUSTOMER_ONLY_CRM = "Chỉ gắn khách / deal cho việc ở space CRM";
 const CUSTOMER_NOT_IN_SPACE = "Khách hàng không thuộc space đã chọn";
-const DEAL_NOT_OF_CUSTOMER = "Deal không thuộc khách đã chọn";
-const PROJECT_NOT_OF_CUSTOMER = "Dự án chưa gắn khách đã chọn";
 /** Đủ cho ô Khách hàng (có tìm kiếm) của space Clients. */
 const CUSTOMER_LIST_LIMIT = 2000;
 const TARGET_LIMIT = 200;
 const DEAL_DENIED = "Bạn không có quyền tạo deal ở space này";
 const CUSTOMER_PICK_LIMIT = 20;
-
-/** Dự án người gọi xem được, thuộc đúng space (OGS-163: không còn bắt chọn nhóm việc — máy chủ dùng Epic chung của dự án). */
-async function resolveProject(
-  session: Awaited<ReturnType<typeof requireAuth>>,
-  spaceId: string,
-  projectId: string,
-): Promise<{ id: string; name: string; spaceId: string; productId: string | null }> {
-  if (!isId(projectId)) throw new ActionError(PROJECT_NOT_FOUND);
-  const project = await db.spaceProject.findFirst({
-    where: { AND: [await readableProjectWhere(session), { id: projectId }] },
-    select: { id: true, name: true, spaceId: true, productId: true },
-  });
-  if (!project) throw new ActionError(PROJECT_NOT_FOUND);
-  if (project.spaceId !== spaceId) throw new ActionError(PROJECT_SPACE_MISMATCH);
-  return project;
-}
-
-/**
- * OGS-131 — khách (và deal) của task tạo ở space CRM. Space CRM: bắt buộc khách (cùng space); deal (nếu có) là Deal cùng space, của đúng
- * khách đó, người gọi xem được. Space khác: không nhận khách / deal (null).
- */
-async function resolveTaskCustomer(
-  session: Awaited<ReturnType<typeof requireAuth>>,
-  spaceId: string,
-  customerId: string | undefined,
-  dealId: string | undefined,
-): Promise<{ customerId: string; dealId: string | null } | null> {
-  const space = await db.space.findUnique({ where: { id: spaceId }, select: { type: true } });
-  if (space?.type !== "CRM") {
-    if (customerId || dealId) throw new ActionError(CUSTOMER_ONLY_CRM);
-    return null;
-  }
-  if (!customerId) throw new ActionError(QUICK_CREATE_CUSTOMER_REQUIRED);
-  const customer = isId(customerId)
-    ? await db.crmCustomer.findFirst({ where: { id: customerId, spaceId }, select: { id: true } })
-    : null;
-  if (!customer) throw new ActionError(CUSTOMER_NOT_IN_SPACE);
-  if (!dealId) return { customerId: customer.id, dealId: null };
-  const deal = isId(dealId)
-    ? await db.workItem.findFirst({
-        where: { AND: [readableWorkItemWhere(session), { id: dealId, spaceId, customerId: customer.id, workItemType: { name: "Deal" } }] },
-        select: { id: true },
-      })
-    : null;
-  if (!deal) throw new ActionError(DEAL_NOT_OF_CUSTOMER);
-  return { customerId: customer.id, dealId: deal.id };
-}
 
 const ctxId = (v: unknown): string | null => (isId(v) ? v : null);
 
@@ -498,25 +438,33 @@ export async function listQuickCreateCustomers(spaceId: string): Promise<QuickCr
 }
 
 /**
- * Ô Dự án / Deal khi đã chọn khách (space CRM): dự án CÙNG space đã gắn khách (CrmCustomerProject) người gọi xem được, và deal của khách
- * trong space (security level). Khách chưa có dự án / deal → danh sách rỗng (vẫn tạo task được).
+ * Ô Nhãn / Dự án / Dịch vụ / Deal khi đã chọn khách (space CRM): nhãn chưa ẩn của khách (OGS-171), dự án CÙNG space đã gắn khách
+ * (CrmCustomerProject) người gọi xem được, dịch vụ còn dùng của space, và deal của khách trong space (security level). Khách chưa có
+ * nhãn → form hiện nút "Thêm nhãn".
  */
 export async function listQuickCreateCustomerTargets(
   spaceId: string,
   customerId: string,
-): Promise<{ projects: QuickCreateOption[]; deals: QuickCreateOption[] }> {
+): Promise<{ brands: QuickCreateBrandOption[]; projects: QuickCreateOption[]; services: QuickCreateOption[]; deals: QuickCreateOption[] }> {
   const session = await requireAuth();
   const id = await assertSpaceAccess(session, spaceId, "create");
   await assertCrmSpace(id);
   const customer = isId(customerId) ? await db.crmCustomer.findFirst({ where: { id: customerId, spaceId: id }, select: { id: true } }) : null;
   if (!customer) throw new ActionError(CUSTOMER_NOT_IN_SPACE);
-  const [projects, deals] = await Promise.all([
+  const [brands, projects, services, deals] = await Promise.all([
+    db.customerBrand.findMany({
+      where: { customerId: customer.id, archivedAt: null },
+      select: { id: true, name: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take: TARGET_LIMIT,
+    }),
     db.spaceProject.findMany({
       where: { AND: [await readableProjectWhere(session), { spaceId: id, crmCustomerLinks: { some: { customerId: customer.id } } }] },
       select: { id: true, name: true, projectCode: true },
       orderBy: [{ projectCode: "asc" }, { name: "asc" }],
       take: TARGET_LIMIT,
     }),
+    db.crmServiceCategory.findMany({ where: { spaceId: id, active: true }, select: { id: true, name: true }, orderBy: [{ order: "asc" }, { name: "asc" }], take: TARGET_LIMIT }),
     db.workItem.findMany({
       where: { AND: [readableWorkItemWhere(session), { spaceId: id, customerId: customer.id, workItemType: { name: "Deal" } }] },
       select: { id: true, title: true, dealCode: true },
@@ -525,7 +473,9 @@ export async function listQuickCreateCustomerTargets(
     }),
   ]);
   return {
+    brands,
     projects: projects.map((p) => ({ id: p.id, label: quickCreateCodeLabel(p.projectCode, p.name) })),
+    services: services.map((sv) => ({ id: sv.id, label: sv.name })),
     deals: deals.map((d) => ({ id: d.id, label: quickCreateCodeLabel(d.dealCode, d.title) })),
   };
 }

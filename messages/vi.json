@@ -4973,7 +4973,13 @@
         "hienTruongNangCao": "Hiện trường nâng cao",
         "anTruongNangCao": "Ẩn trường nâng cao",
         "themTruong": "Thêm trường",
-        "anBotTruong": "Thu gọn trường"
+        "anBotTruong": "Thu gọn trường",
+        "khongGian": "Không gian",
+        "noiLuu": "Nơi lưu",
+        "chonNoiLuu": "Chọn nơi lưu",
+        "chonKhongGian": "Chọn Không gian cho việc",
+        "khongCoNoiLuu": "Chưa có nơi lưu nào bạn tạo được việc ở Không gian này — nhờ Quản trị cấp quyền",
+        "chonNhan": "Chọn nhãn của khách"
       },
       "quickCreateExtraFields": {
         "khanCap": "Khẩn cấp",
@@ -5032,7 +5038,17 @@
         "chonKhachTruoc": "Chọn khách trước",
         "khachChuaCoDuAn": "Khách chưa có dự án ở không gian này — vẫn tạo được việc.",
         "khongTaiDuocDuAn": "Không tải được dự án / deal của khách",
-        "khongCoMucNaoKhop": "Không có mục nào khớp"
+        "khongCoMucNaoKhop": "Không có mục nào khớp",
+        "nhan": "Nhãn",
+        "themNhan": "Thêm nhãn",
+        "tenNhanMoi": "Tên nhãn mới",
+        "luuNhan": "Lưu",
+        "huy": "Huỷ",
+        "chonNhan": "Chọn nhãn",
+        "khachChuaCoNhan": "Khách chưa có nhãn — bấm Thêm nhãn",
+        "chuaThemDuocNhan": "Chưa thêm được nhãn — thử lại",
+        "dichVu": "Dịch vụ",
+        "khongChonDichVu": "Không chọn dịch vụ"
       }
     },
     "richTextEditor": {
@@ -5672,7 +5688,11 @@
           "dangXacDinhNoiLuu": "Đang xác định nơi lưu việc…",
           "khongXacDinhDuocNoiLuu": "Không xác định được nơi lưu việc của khách — đóng hộp và thử lại",
           "chuaTaoDuocViecChoKhach": "Chưa tạo được việc cho khách này",
-          "noiDung": "Nội dung"
+          "noiDung": "Nội dung",
+          "chonNhan": "Chọn nhãn của khách",
+          "khongGian": "Không gian",
+          "dichVu": "Dịch vụ",
+          "khongChonDichVu": "Không chọn dịch vụ"
         },
         "customerTimelinePanel": {
           "chuaCoTuongTacNao": "Chưa có tương tác nào với khách này.",
@@ -5874,6 +5894,22 @@
           "ngayBatDau": "Ngày bắt đầu",
           "daTaoDuAn": "Đã tạo dự án {code}",
           "khongTaoDuocDuAn": "Không tạo được dự án"
+        },
+        "customerBrandsBlock": {
+          "nhan": "Nhãn",
+          "dangTai": "Đang tải…",
+          "khongTaiDuoc": "Không tải được danh sách nhãn",
+          "chuaLuuDuoc": "Chưa lưu được — thử lại",
+          "chuaCoNhan": "Khách chưa có nhãn nào.",
+          "tenNhan": "Tên nhãn",
+          "luu": "Lưu",
+          "huy": "Huỷ",
+          "daAn": "Đã ẩn",
+          "doiTen": "Đổi tên",
+          "hienLai": "Hiện lại",
+          "an": "Ẩn",
+          "tenNhanMoi": "Tên nhãn mới",
+          "themNhan": "Thêm nhãn"
         }
       },
       "reports": {
@@ -8261,6 +8297,14 @@
       "spaceUnavailable": {
         "tieuDe": "Bạn không có quyền xem hoặc trang không còn tồn tại",
         "lienHeQuanTri": "Liên hệ quản trị nếu cần."
+      },
+      "taskTargetLine": {
+        "khongGian": "Không gian",
+        "khach": "Khách",
+        "nhan": "Nhãn",
+        "duAn": "Dự án",
+        "dichVu": "Dịch vụ",
+        "theoViecCha": "Theo việc cha"
       }
     },
     "ui": {
@@ -8716,19 +8760,19 @@
     },
     "completeTask": {
       "hoanThanh": "Hoàn thành",
-      "guiDuyet": "Gửi duyệt",
+      "guiDuyet": "Trình duyệt",
       "danhDauHoanThanh": "Đánh dấu hoàn thành",
       "hoanThanhViec": "Hoàn thành: {title}",
-      "guiDuyetViec": "Gửi duyệt: {title}",
+      "guiDuyetViec": "Trình duyệt: {title}",
       "dangLuu": "Đang lưu…",
       "daHoanThanh": "Đã hoàn thành",
-      "daGuiDuyet": "Đã gửi duyệt",
+      "daGuiDuyet": "Đã trình duyệt",
       "hoanTac": "Hoàn tác",
       "daHoanTac": "Đã hoàn tác",
       "conViecCon": "Còn {count} việc con chưa xong, vẫn hoàn thành?",
-      "conViecConGuiDuyet": "Còn {count} việc con chưa xong, vẫn gửi duyệt?",
+      "conViecConGuiDuyet": "Còn {count} việc con chưa xong, vẫn trình duyệt?",
       "vanHoanThanh": "Vẫn hoàn thành",
-      "vanGuiDuyet": "Vẫn gửi duyệt",
+      "vanGuiDuyet": "Vẫn trình duyệt",
       "huy": "Huỷ",
       "canLinkKetQua": "Việc này cần link kết quả trước khi hoàn thành",
       "khongHoanThanhDuoc": "Không hoàn thành được, thử lại",
@@ -8792,7 +8836,7 @@
         "uuTien": "Ưu tiên",
         "mucBaoMat": "Mức bảo mật: {name}",
         "thongTin": "Thông tin",
-        "khongGian": "Không gian",
+        "khongGian": "Nơi lưu",
         "duAn": "Dự án",
         "khachHang": "Khách hàng",
         "nguoiLam": "Người làm",
@@ -8810,7 +8854,10 @@
         "viecCon": "Việc con",
         "khongCoViecCon": "Không có việc con.",
         "binhLuanGanDay": "Bình luận gần đây",
-        "chuaCoBinhLuan": "Chưa có bình luận."
+        "chuaCoBinhLuan": "Chưa có bình luận.",
+        "khongGianViec": "Không gian",
+        "nhan": "Nhãn",
+        "dichVu": "Dịch vụ"
       }
     },
     "hrFin": {
@@ -8898,7 +8945,7 @@
       },
       "hrFinApprovalsView": {
         "pheDuyet": "Phê duyệt",
-        "moTa": "Việc đang chờ duyệt. Chỉ người duyệt của việc (để trống thì chủ không gian) hoặc quản trị viên bấm Duyệt được.",
+        "moTa": "Việc đang chờ duyệt. Việc HR & FIN trình thẳng CEO — chỉ CEO hoặc quản trị viên bấm Duyệt / Trả lại được.",
         "khongCoViecChoDuyet": "Không có việc chờ duyệt",
         "ten": "Tên việc",
         "nguoiLam": "Người làm",
@@ -8906,13 +8953,13 @@
         "han": "Hạn",
         "thaoTac": "Thao tác",
         "chuaGan": "Chưa gán",
-        "chuSpace": "Chủ không gian",
         "duyet": "Duyệt",
         "traLai": "Trả lại",
         "dangLuu": "Đang lưu…",
         "daDuyet": "Đã duyệt — việc chuyển sang Hoàn thành",
         "daTraLai": "Đã trả lại — việc về Đang làm",
-        "khongLuuDuoc": "Không lưu được"
+        "khongLuuDuoc": "Không lưu được",
+        "ceo": "CEO"
       },
       "hrFinTemplatesManager": {
         "mauViecDinhKy": "Mẫu việc định kỳ",
@@ -8997,6 +9044,87 @@
         "huy": "Huỷ",
         "dangLuu": "Đang lưu…",
         "luu": "Lưu"
+      }
+    },
+    "taskReview": {
+      "submitDialog": {
+        "dong": "Đóng",
+        "khongTaiDuoc": "Không tải được thông tin trình duyệt",
+        "dangTai": "Đang tải…",
+        "ketQua": "Kết quả",
+        "ketQuaGoiY": "Cần ít nhất 1 trong 3: link, file hoặc ghi chú",
+        "link": "Link kết quả",
+        "linkKhongHopLe": "Link không hợp lệ — dán link bắt đầu bằng http:// hoặc https://",
+        "dinhKemFile": "Đính kèm file",
+        "dangTaiFile": "Đang tải file…",
+        "boFile": "Bỏ file {name}",
+        "toiDaFile": "Tối đa {max} file mỗi lần gửi",
+        "fileQuaLon": "{name} quá lớn (tối đa {max}MB)",
+        "ghiChu": "Ghi chú",
+        "ghiChuGoiY": "Đã làm gì, cần người duyệt xem gì…",
+        "chonNguoiDuyet": "Chọn người duyệt",
+        "conViecCon": "Còn {count} việc con chưa xong",
+        "canThemKetQua": "Cần thêm ít nhất 1 kết quả",
+        "huy": "Huỷ",
+        "gui": "Gửi",
+        "dangGui": "Đang gửi…",
+        "khongGuiDuoc": "Không trình duyệt được, thử lại",
+        "linkGoiY": "https://…",
+        "trinhDuyet": "Trình duyệt",
+        "daCoKetQua": "Đã có kết quả lưu trước — có thể thêm link, file hoặc ghi chú",
+        "trinhThangCeo": "Việc HR & FIN trình thẳng CEO duyệt — không cần chọn Người duyệt.",
+        "nguoiDuyetCapMot": "Người duyệt (cấp 1)",
+        "haiCapGoiY": "Người duyệt cấp 1 duyệt xong, việc chờ CEO duyệt mới Hoàn thành."
+      },
+      "changeRequestDialog": {
+        "yeuCauSua": "Trả sửa",
+        "lyDo": "Lý do cần sửa",
+        "lyDoGoiY": "Cần sửa gì, sửa thế nào…",
+        "batBuocLyDo": "Bắt buộc nhập lý do",
+        "huy": "Huỷ",
+        "guiYeuCau": "Gửi",
+        "dangGui": "Đang gửi…"
+      },
+      "head": {
+        "duyet": "Duyệt",
+        "dangLuu": "Đang lưu…",
+        "daDuyet": "Đã duyệt — việc chuyển sang Hoàn thành",
+        "khongLuuDuoc": "Không lưu được, thử lại",
+        "canSua": "Cần sửa:",
+        "daDuyetCapMot": "Đã duyệt cấp 1 — việc chờ CEO duyệt",
+        "daTraSua": "Đã trả sửa — việc về Đang làm",
+        "khongTaiDuoc": "Không tải được khối duyệt",
+        "thuLai": "Thử lại",
+        "duyetHaiCap": "Duyệt 2 cấp",
+        "choManager": "Chờ Quản lý duyệt",
+        "choCeo": "Chờ CEO",
+        "daTrinhLuc": "Đã trình lúc {time}",
+        "viecDaThayDoi": "Việc đã thay đổi, tải lại",
+        "taiLai": "Tải lại",
+        "traSua": "Trả sửa",
+        "capMotManager": "Cấp 1 · Quản lý",
+        "capHaiCeo": "Cấp 2 · CEO",
+        "ceo": "CEO",
+        "cho": "Chờ",
+        "daDuyetLuc": "Đã duyệt {time}",
+        "daDuyetNgan": "Đã duyệt",
+        "boQuaHrFin": "Bỏ qua (HR & FIN trình thẳng CEO)",
+        "boQuaTrinhThang": "Bỏ qua (trình thẳng CEO)"
+      },
+      "submitButton": {
+        "trinhDuyet": "Trình duyệt",
+        "daTrinh": "Đã trình duyệt"
+      },
+      "resultForm": {
+        "noiDung": "Kết quả",
+        "noiDungGoiY": "Đã làm được gì…",
+        "link": "Link kết quả",
+        "linkKhongHopLe": "Link không hợp lệ — dán link bắt đầu bằng http:// hoặc https://",
+        "luuKetQua": "Lưu kết quả",
+        "dangLuu": "Đang lưu…",
+        "daLuu": "Đã lưu kết quả",
+        "khongLuuDuoc": "Không lưu được kết quả, thử lại",
+        "linkGoiY": "https://…"
       }
     }
   },
@@ -10164,6 +10292,12 @@
       "DONE": "Hoàn thành",
       "BLOCKED": "Tạm hoãn",
       "CANCELLED": "Hủy"
+    },
+    "workArea": {
+      "CLIENTS": "Clients",
+      "FINANCE": "Finance",
+      "PEOPLE": "People",
+      "INTERNAL": "Nội bộ"
     }
   },
   "serverErrors": {
@@ -11284,6 +11418,57 @@
     "taskCuaKhachChiLuuVaoClients": "Việc của khách chỉ lưu vào không gian Khách hàng (CRM) — không lưu sang không gian khác",
     "duAnKhongNamTrongClients": "Dự án không nằm trong không gian Khách hàng (CRM) — chọn dự án khác hoặc để trống",
     "taskCuaKhachChiLoaiTask": "Việc của khách chỉ tạo được loại Việc",
+    "chonKhongGianChoViec": "Chọn Không gian cho việc",
+    "vaiTroCuaBanKhongDuocTao": "Vai trò của bạn không được tạo việc ở Không gian này",
+    "chonNhanCuaKhach": "Chọn nhãn của khách",
+    "nhanKhongThuocKhach": "Nhãn không thuộc khách đã chọn",
+    "nhanNayDaAn": "Nhãn này đã ẩn — chọn nhãn khác",
+    "chiGanKhachNhanCho": "Chỉ gắn khách, nhãn cho việc ở Không gian Clients",
+    "chonSpaceChoViec": "Chọn nơi lưu cho việc",
+    "spaceDaChonKhongThuoc": "Nơi lưu đã chọn không thuộc Không gian này hoặc bạn không tạo được việc ở đó",
+    "chuaCoSpaceClients": "Chưa có nơi lưu Clients nào bạn tạo được việc — nhờ Quản trị thêm bạn vào",
+    "chuaCoSpaceHrFin": "Chưa có nơi lưu HR & FIN nào bạn tạo được việc — nhờ Quản trị thêm bạn vào",
+    "banChuaLaThanhVienSpace": "Bạn chưa là thành viên nơi lưu dự án nào tạo được việc — nhờ Quản trị thêm bạn vào",
+    "dichVuKhongTonTaiHoacNgung": "Dịch vụ không tồn tại hoặc đã ngừng dùng",
+    "teamKhongTonTaiHoacNgung": "Nhóm không tồn tại hoặc đã ngừng dùng",
+    "khongDoiDuocKhongGian": "Không đổi được Không gian của việc đã tạo",
+    "spaceChuaCoMucBaoMat": "Nơi lưu chưa có Mức bảo mật nào bạn thuộc — chưa đặt riêng tư được",
+    "khoaChongTrungKhongHop": "Khoá chống trùng không hợp lệ (1–100 ký tự chữ, số, dấu - _ : .)",
+    "nhapTenNhan": "Nhập tên nhãn",
+    "tenNhanToiDa": "Tên nhãn tối đa 120 ký tự",
+    "khachDaCoNhanTen": "Khách đã có nhãn tên này",
+    "nhanKhongTonTai": "Nhãn không tồn tại hoặc đã bị xoá",
+    "viecConLayKhongGian": "Việc con lấy Không gian, khách, nhãn, dự án, dịch vụ của việc cha — sửa ở việc cha",
+    "dealKhongThuocKhachDaChon": "Deal không thuộc khách đã chọn",
+    "thoiDiemKhongHopLe": "Thời điểm không hợp lệ",
+    "canThemItNhatMotKetQua": "Cần thêm ít nhất 1 kết quả",
+    "chonNguoiDuyetTruocKhiGui": "Chọn Người duyệt trước khi gửi",
+    "nguoiDuyetPhaiLaNguoiThat": "Người duyệt phải là người thật, không phải Agent",
+    "viecNayKhongDungLuongGuiDuyet": "Việc này không dùng luồng Gửi duyệt — dùng nút Hoàn thành",
+    "viecDangChoDuyetTaiLai": "Việc đang chờ duyệt — tải lại trang",
+    "taskDaThayDoiTaiLai": "Việc đã thay đổi, tải lại",
+    "nhapLyDoCanSua": "Nhập lý do cần sửa",
+    "lyDoToiDaHaiNghinKyTu": "Lý do tối đa 2000 ký tự",
+    "fileDinhKemKhongHopLeTaiLai": "File đính kèm không hợp lệ — tải lại file rồi gửi lại",
+    "thieuNoiDungGuiDuyet": "Thiếu nội dung gửi duyệt",
+    "thieuQuyetDinh": "Thiếu quyết định",
+    "toiDaFileGuiDuyet": "Tối đa {REVIEWFILESMAX} file",
+    "tenFileBatBuoc": "Tên file bắt buộc",
+    "tenFileToiDaKyTu": "Tên file tối đa 255 ký tự",
+    "duongDanFileQuaDai": "Đường dẫn file quá dài",
+    "linkKhongHopLeDanLink": "Link không hợp lệ — dán link bắt đầu bằng http:// hoặc https://",
+    "nguoiDuyetKhongDuocLa": "Người duyệt không được là chính người làm",
+    "chiNguoiDuyetDaChonCeo": "Chỉ Người duyệt đã chọn, CEO hoặc Quản trị được duyệt cấp 1",
+    "chiCeoHoacQuanTriDuyetCapCeo": "Chỉ CEO hoặc Quản trị được duyệt cấp CEO",
+    "viecDangChoDuyetChiCeo": "Việc đang chờ duyệt — chỉ CEO hoặc Quản trị được chuyển sang Hoàn thành (dùng nút Duyệt)",
+    "viecCuaAgentKhongDuyetHaiCap": "Việc của Agent AI không theo luồng duyệt 2 cấp",
+    "chiNguoiLamHoacNguoiCoQuyenTrinh": "Chỉ người làm hoặc người có quyền sửa việc được trình",
+    "nhapNoiDungBinhLuan": "Nhập nội dung bình luận",
+    "binhLuanToiDaNamNghin": "Bình luận tối đa 5000 ký tự",
+    "nhapKetQuaHoacLink": "Nhập kết quả hoặc link kết quả",
+    "ketQuaToiDaHaiNghin": "Kết quả tối đa 2000 ký tự",
+    "toiDaMuoiLinkKetQua": "Tối đa 10 link kết quả",
+    "viecHrFinTrinhThangCeo": "Việc HR & FIN trình thẳng CEO — chỉ CEO hoặc Quản trị chuyển sang “Hoàn thành”",
     "nhomThongBaoKhongHopLe": "Nhóm thông báo không hợp lệ — chọn Duyệt, Giao việc, Nhắc hạn, Chat hoặc Hệ thống",
     "duyetVaHeThongLuonBat": "Duyệt và Hệ thống luôn bật, không tắt được",
     "khongCoCaiDatThongBaoNay": "Không có cài đặt thông báo này",
