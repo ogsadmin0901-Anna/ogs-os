@@ -3841,6 +3841,46 @@
         "viecChoDuyet": "{count} items waiting for review",
         "choTu": "Waiting since {time}",
         "viecCon": "Subtask"
+      },
+      "myWorkPlan": {
+        "cheDoXem": "View mode",
+        "ngay": "Day",
+        "tuan": "Week",
+        "thang": "Month",
+        "ngayTruoc": "Previous day",
+        "ngaySau": "Next day",
+        "tuanTruoc": "Previous week",
+        "tuanSau": "Next week",
+        "thangTruoc": "Previous month",
+        "thangSau": "Next month",
+        "homNay": "Today",
+        "tuanNay": "This week",
+        "thangNay": "This month",
+        "statusAll": "All",
+        "statusOpen": "Not done",
+        "statusDone": "Done",
+        "statusOverdue": "Overdue",
+        "locTheoTrangThai": "Filter by status",
+        "dangTai": "Loading task plan…",
+        "chuaTaiDuoc": "Not loaded",
+        "uuTien": "Priority",
+        "khongGian": "Workspace",
+        "moiKhongGian": "All workspaces",
+        "tienDo": "Progress",
+        "tienDoValue": "{done}/{total} done · {percent}%",
+        "chuaCoHan": "No due date",
+        "lichTuan": "Week calendar",
+        "lichThang": "Month calendar",
+        "ngayCount": "{date} · {count} tasks",
+        "xemNgay": "View {date} · {count} tasks",
+        "themN": "+{count}",
+        "khongTaiDuoc": "Couldn't load the task plan",
+        "coRatNhieu": "This range has a lot of tasks — only the first part is shown. Pick a shorter range or add filters.",
+        "xoaBoLoc": "Clear filters",
+        "khongCoViecNgay": "No tasks on this day yet",
+        "khongCoViecTuan": "No tasks this week yet",
+        "khongCoViecThang": "No tasks this month yet",
+        "khongKhop": "No tasks match the filters. Change the status, priority or workspace filter to see more."
       }
     },
     "notifications": {
@@ -10565,6 +10605,13 @@
       "FINANCE": "Finance",
       "PEOPLE": "People",
       "INTERNAL": "Internal"
+    },
+    "workWorkspace": {
+      "business": "Internal – Business",
+      "ai_os": "Internal – Ogs OS",
+      "client": "Clients",
+      "finance_legal": "Finance – Legal",
+      "people": "People"
     }
   },
   "serverErrors": {
@@ -11715,6 +11762,7 @@
     "viecConLayKhongGian": "Subtasks use the parent's area, client, brand, project and service — edit the parent task",
     "dealKhongThuocKhachDaChon": "The deal doesn't belong to the selected client",
     "thoiDiemKhongHopLe": "Invalid date and time",
+    "cheDoXemKhongHopLe": "Invalid view mode",
     "khongTimThayBaoGia": "Quote not found",
     "khongTimThayNhanCuaKhach": "Customer brand not found",
     "banKhongCoQuyenBaoGia": "You don't have permission to do this on this customer's quote",

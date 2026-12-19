@@ -2,7 +2,10 @@ import { redirect } from "next/navigation";
 import { CalendarX2 } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { requireAuth } from "@/lib/require-auth";
-import { loadMyWorkForScope, myWorkScopes } from "@/lib/my-work-scope";
+import { myWorkScopes } from "@/lib/my-work-scope";
+import { loadTaskPlanData } from "@/lib/tasks/task-plan";
+import type { MyWorkScope } from "@/lib/my-work-types";
+import { DEFAULT_PLAN_FILTERS, hasPlanState, planStateFromParams } from "@/lib/my-work-plan-model";
 import { loadMyWorkSide } from "@/lib/my-work-side";
 import { getCalendarContext, getCalendarRange } from "@/actions/time-blocks";
 import { getWorkWeek } from "@/actions/work-week";
@@ -38,7 +41,8 @@ import { LiveShiftView } from "@/components/live-shift/live-shift-view";
 // ?view=tasks → tab "My Tasks" (trang /my-tasks cũ gộp vào, /my-tasks chuyển hướng tới đây): 3 thẻ Hôm nay / Quá hạn / Chờ tôi
 // duyệt + danh sách việc có lọc + cột phải; phạm vi Của tôi / Team / Toàn công ty theo tài khoản (OGS-56). OGS-151: 3 tab Việc của tôi ·
 // Deal tôi phụ trách · AI cần tôi xử lý (tab AI chỉ Admin hệ thống — server chỉ nạp khi isSystemAdmin). Dữ liệu: src/lib/my-work.ts,
-// my-work-scope.ts, my-work-side.ts · UI: src/components/my-tasks.
+// my-work-scope.ts, my-work-side.ts · UI: src/components/my-tasks. OGS-173: tab Việc của tôi = kế hoạch Ngày / Tuần / Tháng (?plan=
+// &date=&status=&priority=&ws=&scope=) — tải theo khoảng ngày qua src/lib/tasks/task-plan.ts (cùng hàm với GET /api/v1/tasks).
 // ?view=team → tab "Toàn đội": công việc tuần của mọi người mình xem được, mỗi người 1 dòng (On track / Rủi ro / Off track);
 // &group=project = mỗi dự án 1 dòng (EXC-1840).
 // ?view=live → "Ca live của tôi" (OGS-64, dùng trên điện thoại): ca live giao cho mình + Check-in (src/components/live-shift/).
@@ -47,7 +51,17 @@ import { LiveShiftView } from "@/components/live-shift/live-shift-view";
 /** Tab của trang (KPI tuần đã bỏ cùng module KPI). */
 type PageView = Exclude<CalendarPageView, "kpi">;
 
-type CalendarPageParams = CalendarSearchParams & { group?: string | string[]; product?: string | string[]; month?: string | string[] };
+type CalendarPageParams = CalendarSearchParams & {
+  group?: string | string[];
+  product?: string | string[];
+  month?: string | string[];
+  // OGS-173 — kế hoạch Việc của tôi: chế độ · ô lọc · ưu tiên · Không gian · phạm vi (ngày mốc dùng chung ?date=).
+  plan?: string | string[];
+  status?: string | string[];
+  priority?: string | string[];
+  ws?: string | string[];
+  scope?: string | string[];
+};
 
 const UNAVAILABLE_COPY = (t: Translate) => ({
   calendar: { title: t("khongTaiDuocLich"), body: t("daCoLoiKhiTai") },
@@ -147,29 +161,44 @@ async function TeamWeekTab({ date, today, group }: { date: string; today: string
 }
 
 /**
- * Tab "My Tasks" — phải đăng nhập (requireAuth đọc lại user từ DB, user khoá → chặn). Server tải phạm vi "Của tôi"; phạm vi đã lưu
- * trong trình duyệt (Team / Toàn công ty) do client tải lại qua getMyTasks (server kiểm quyền).
+ * Tab "My Tasks" — phải đăng nhập (requireAuth đọc lại user từ DB, user khoá → chặn). OGS-173: server tải kế hoạch theo URL (?plan=
+ * &date=&scope=; phạm vi không được phép → Của tôi); URL chưa ghi gì thì client lấy lựa chọn đã lưu và tải lại qua getMyTasks.
  */
-async function MyTasksTab({ today }: { today: string }) {
+async function MyTasksTab({ today, params }: { today: string; params: CalendarPageParams }) {
   const t = await getTranslations("app.dashboard.calendar.page");
   if (!(await auth())?.user) redirect("/login");
   const session = await requireAuth();
-  const [data, scopes, side] = await Promise.all([
-    loadMyWorkForScope(session, "mine").catch((err: unknown) => {
-      console.error("[calendar] tải My Tasks thất bại:", err);
-      return null;
-    }),
-    myWorkScopes(session).catch((err: unknown) => {
+  const url = planStateFromParams((name) => params[name as keyof CalendarPageParams]);
+  const [scopes, side] = await Promise.all([
+    myWorkScopes(session).catch((err: unknown): MyWorkScope[] => {
       console.error("[calendar] tải phạm vi My Tasks thất bại:", err);
-      return ["mine" as const];
+      return ["mine"];
     }),
     loadMyWorkSide(session, today),
   ]);
+  const scope = url.scope && scopes.includes(url.scope) ? url.scope : "mine";
+  const view = url.view ?? "day";
+  const date = url.date ?? today;
+  const data = await loadTaskPlanData(session, { scope, view, from: date }).catch((err: unknown) => {
+    console.error("[calendar] tải My Tasks thất bại:", err);
+    return null;
+  });
   const [workKind, viewAll] = await Promise.all([getWorkKindContext(session), canViewAllWorkItems(session)]);
   if (!data) return <ScreenErrorRefresh title={t("khongTaiDuocViecCua")} message={t("daCoLoiKhiTai2")} />;
   // OGS-141: Admin / CEO — link "Mở Tất cả việc" ở Toàn công ty; người không phải Admin hệ thống mở việc bằng trang chỉ xem.
   const allWork = viewAll ? { readOnlyOpen: !isSystemAdmin(session) } : null;
-  return <MyTasksView initialData={data} scopes={scopes} side={side} workKind={workKind} allWork={allWork} />;
+  const initialPlan = {
+    view,
+    date,
+    scope,
+    fromUrl: hasPlanState(url),
+    filters: {
+      status: url.status ?? DEFAULT_PLAN_FILTERS.status,
+      priorities: url.priorities ?? [],
+      workspace: url.workspace ?? null,
+    },
+  };
+  return <MyTasksView initialData={data} scopes={scopes} side={side} workKind={workKind} allWork={allWork} initialPlan={initialPlan} />;
 }
 
 /** Tab "Theo sản phẩm" — tải tuần đầu tiên trên server; lỗi → board tự hiện lỗi + thử lại. */
@@ -206,7 +235,7 @@ async function LiveShiftTab() {
 }
 
 function CalendarTabContent({ view, params, today }: { view: PageView; params: CalendarPageParams; today: string }) {
-  if (view === "tasks") return <MyTasksTab today={today} />;
+  if (view === "tasks") return <MyTasksTab today={today} params={params} />;
   if (view === "live") return <LiveShiftTab />;
   if (view === "waiting") return <WaitingTab />;
   const state = parseCalendarParams(params, today);

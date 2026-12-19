@@ -117,6 +117,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   cauHoiNayDaCo: "Câu hỏi này đã có người trả lời — muốn đổi ý thì viết bình luận",
   cauHoiNayVuaCo: "Câu hỏi này vừa có người trả lời — tải lại trang để xem",
   cauTruyVanKhongHop: "Câu truy vấn không hợp lệ",
+  cheDoXemKhongHopLe: "Chế độ xem không hợp lệ",
   changThuChiNoiDuoc: "Chặng thu chỉ nối được giao dịch ngân hàng chiều Vào",
   channelNotFound: "Channel not found",
   checklistChiCoCanLam: "Checklist chỉ có Cần làm / Đang làm / Xong",

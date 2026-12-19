@@ -3841,6 +3841,46 @@
         "viecChoDuyet": "{count} việc chờ duyệt",
         "choTu": "Chờ từ {time}",
         "viecCon": "Việc con"
+      },
+      "myWorkPlan": {
+        "cheDoXem": "Chế độ xem",
+        "ngay": "Ngày",
+        "tuan": "Tuần",
+        "thang": "Tháng",
+        "ngayTruoc": "Ngày trước",
+        "ngaySau": "Ngày sau",
+        "tuanTruoc": "Tuần trước",
+        "tuanSau": "Tuần sau",
+        "thangTruoc": "Tháng trước",
+        "thangSau": "Tháng sau",
+        "homNay": "Hôm nay",
+        "tuanNay": "Tuần này",
+        "thangNay": "Tháng này",
+        "statusAll": "Tất cả",
+        "statusOpen": "Chưa xong",
+        "statusDone": "Hoàn thành",
+        "statusOverdue": "Quá hạn",
+        "locTheoTrangThai": "Lọc theo trạng thái",
+        "dangTai": "Đang tải kế hoạch việc…",
+        "chuaTaiDuoc": "Chưa tải được",
+        "uuTien": "Ưu tiên",
+        "khongGian": "Không gian",
+        "moiKhongGian": "Mọi không gian",
+        "tienDo": "Tiến độ",
+        "tienDoValue": "{done}/{total} hoàn thành · {percent}%",
+        "chuaCoHan": "Chưa có hạn",
+        "lichTuan": "Lịch tuần",
+        "lichThang": "Lịch tháng",
+        "ngayCount": "{date} · {count} việc",
+        "xemNgay": "Xem ngày {date} · {count} việc",
+        "themN": "+{count}",
+        "khongTaiDuoc": "Không tải được kế hoạch việc",
+        "coRatNhieu": "Khoảng này có rất nhiều việc — chỉ hiện phần đầu. Hãy chọn khoảng ngắn hơn hoặc thêm bộ lọc.",
+        "xoaBoLoc": "Xoá bộ lọc",
+        "khongCoViecNgay": "Ngày này chưa có việc nào",
+        "khongCoViecTuan": "Tuần này chưa có việc nào",
+        "khongCoViecThang": "Tháng này chưa có việc nào",
+        "khongKhop": "Không có việc nào khớp bộ lọc. Đổi ô lọc, ưu tiên hoặc không gian để xem thêm việc."
       }
     },
     "notifications": {
@@ -10565,6 +10605,13 @@
       "FINANCE": "Finance",
       "PEOPLE": "People",
       "INTERNAL": "Nội bộ"
+    },
+    "workWorkspace": {
+      "business": "Nội bộ – Kinh doanh",
+      "ai_os": "Nội bộ – Ogs OS",
+      "client": "Clients",
+      "finance_legal": "Finance – Pháp lý",
+      "people": "People"
     }
   },
   "serverErrors": {
@@ -11715,6 +11762,7 @@
     "viecConLayKhongGian": "Việc con lấy Không gian, khách, nhãn, dự án, dịch vụ của việc cha — sửa ở việc cha",
     "dealKhongThuocKhachDaChon": "Deal không thuộc khách đã chọn",
     "thoiDiemKhongHopLe": "Thời điểm không hợp lệ",
+    "cheDoXemKhongHopLe": "Chế độ xem không hợp lệ",
     "khongTimThayBaoGia": "Không tìm thấy báo giá",
     "khongTimThayNhanCuaKhach": "Không tìm thấy nhãn của khách",
     "banKhongCoQuyenBaoGia": "Bạn không có quyền làm thao tác này với báo giá của khách này",
