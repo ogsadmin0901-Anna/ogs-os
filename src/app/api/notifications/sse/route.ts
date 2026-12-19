@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   const session = await getActiveRouteSession();
   if (!session) return new Response("Unauthorized", { status: 401 });
   const userId = session.user.id;
-  const blocked = session.user.blockedSpaceTypes;
+  const reader = session.user;
 
   let waitTimer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
@@ -35,8 +35,8 @@ export async function GET(request: Request) {
     let pending: ReturnType<typeof setTimeout> | null = null;
     const sendCount = async () => {
       try {
-        // OGS-146: không đếm thông báo trỏ vào space loại Dự án khi thiếu quyền "Xem Dự án & Công việc".
-        const visible = await visibleNotificationWhere(blocked);
+        // OGS-146 / OGS-180: chỉ đếm thông báo còn hiện (space loại Dự án bị chặn, dự án Riêng tư, HR & FIN).
+        const visible = await visibleNotificationWhere(reader);
         const count = await db.notification.count({ where: { userId, read: false, AND: [visible] } });
         sink.send({ count });
       } catch (err) {

@@ -13,6 +13,7 @@ import { NOTIFICATION_MESSAGE_MAX, type RealtimeEvent } from "@/lib/realtime-eve
 import type { SpaceType } from "@prisma/client";
 import { blockedProjectChannelIds } from "@/lib/chat-access";
 import { blockedSpaceIds } from "@/lib/notification-visibility";
+import { notificationItemWhereFor } from "@/lib/notifications/notification-access";
 import { isLinkInSpaces, notificationOutsideSpacesWhere } from "@/lib/rbac/project-gate-model";
 
 export const dynamic = "force-dynamic";
@@ -49,12 +50,17 @@ export async function GET(request: Request) {
   ]);
   clearTimeout(waitTimer);
 
-  return createSseResponse(request.signal, (sink) => openRealtimeStream(sink, userId, session.user.blockedSpaceTypes));
+  return createSseResponse(request.signal, (sink) => openRealtimeStream(sink, userId, session.user.blockedSpaceTypes, session.user.role));
 }
 
 const isHydratedEvent = (event: ChatEvent) => event.type === "new_message" || event.type === "edit_message";
 
-async function openRealtimeStream(sink: SseSink, userId: string, blocked: readonly SpaceType[]): Promise<() => void> {
+async function openRealtimeStream(
+  sink: SseSink,
+  userId: string,
+  blocked: readonly SpaceType[],
+  role: string | null | undefined,
+): Promise<() => void> {
   const send = (event: RealtimeEvent) => sink.send(event);
   // OGS-146: thiếu quyền "Xem Dự án & Công việc" → bỏ tin của kênh dự án thuộc space bị chặn và thông báo trỏ vào space đó. Danh sách
   // nạp lại khi có kênh / space đổi (channel_changed) — không chặn gì (blocked = []) thì không truy vấn.
@@ -103,8 +109,9 @@ async function openRealtimeStream(sink: SseSink, userId: string, blocked: readon
   let countTimer: ReturnType<typeof setTimeout> | null = null;
   const sendCount = async () => {
     try {
-      const visible = notificationOutsideSpacesWhere(await hiddenSpaceIds());
-      const count = await db.notification.count({ where: { userId, read: false, AND: [visible] } });
+      // OGS-180: cùng luật ẩn với chuông — thêm thông báo về việc trong dự án Riêng tư / HR & FIN người này không còn xem được.
+      const [outside, itemWhere] = await Promise.all([hiddenSpaceIds(), notificationItemWhereFor(userId, role)]);
+      const count = await db.notification.count({ where: { userId, read: false, AND: [notificationOutsideSpacesWhere(outside), itemWhere] } });
       send({ type: "notification_count", count });
     } catch (err) {
       console.error("[chat-sse] notification count failed:", err);
@@ -123,7 +130,7 @@ async function openRealtimeStream(sink: SseSink, userId: string, blocked: readon
     try {
       const row = await db.notification.findFirst({
         where: { id: notificationId, userId },
-        select: { type: true, title: true, message: true, link: true },
+        select: { type: true, title: true, message: true, link: true, workItemId: true },
       });
       if (sink.closed) return;
       if (!row) {
@@ -132,6 +139,12 @@ async function openRealtimeStream(sink: SseSink, userId: string, blocked: readon
       }
       // OGS-146: thông báo trỏ vào space bị chặn → không bật popup (chuông cũng đã ẩn).
       if (isLinkInSpaces(row.link, await hiddenSpaceIds())) return;
+      // OGS-180: thông báo về việc người này không còn xem được (dự án Riêng tư, HR & FIN) → không bật popup.
+      if (row.workItemId) {
+        const itemWhere = await notificationItemWhereFor(userId, role);
+        if (Object.keys(itemWhere).length > 0 && (await db.notification.count({ where: { id: notificationId, AND: [itemWhere] } })) === 0) return;
+      }
+      if (sink.closed) return;
       send({
         type: "notification_new",
         notificationId,

@@ -1242,6 +1242,8 @@ model WorkItem {
   financeOf         WorkItem[] @relation("MilestoneFinanceTask")
   /// Nhắc hạn trong app của việc / mốc này (OGS-66).
   workReminders     WorkReminder[]
+  /// Thông báo trong app nói về việc này (OGS-180) — dùng để lọc quyền lúc đọc (dự án Riêng tư, space HR & FIN).
+  notifications     Notification[]
   releaseId        String?   @db.VarChar(30)
   release          Release?  @relation("WorkItemFixVersion", fields: [releaseId], references: [id], onDelete: SetNull)
   affectsVersionId String?   @db.VarChar(30)
@@ -1868,6 +1870,8 @@ model User {
   testRounds        TestRound[]
   comments          Comment[]
   notifications     Notification[]
+  /// Cài đặt nhận thông báo trong app theo nhóm (OGS-180) — chưa có dòng = bật hết.
+  notificationSetting NotificationSetting?
 
   // Product Discovery
   ownedGoals             Goal[]                @relation("GoalOwner")
@@ -3148,14 +3152,35 @@ model MobileDevice {
   @@map("mobile_device")
 }
 
+/// Nhóm thông báo trong app (OGS-180). API trả ra dưới tên `type`; cột `type` cũ của Notification giữ làm loại chi tiết.
+/// approve và system luôn bật (không tắt được ở cài đặt). Luật: src/lib/notifications/notification-model.ts.
+enum NotificationCategory {
+  approve
+  assign
+  due
+  chat
+  system
+}
+
 model Notification {
   id        String   @id @default(cuid(2)) @db.VarChar(30)
+  /// Loại chi tiết (task_assigned, mention, deadline_reminder…). Nhóm nằm ở `category`.
   type      String   @db.VarChar(50)
   title     String   @db.VarChar(255)
   message   String   @db.Text
   link      String?  @db.VarChar(500)
+  /// Luôn ghi cùng lúc với readAt (trigger ogs_notification_read_at — prisma/sql/2026-12-19-ogs180-notifications.sql).
   read      Boolean  @default(false)
   createdAt DateTime @default(now()) @db.Timestamptz()
+  /// Nhóm (OGS-180): approve | assign | due | chat | system.
+  category  NotificationCategory @default(system)
+  /// Dòng ngắn nói thông báo thuộc đâu, vd "Tên space · TASK-0012" (OGS-180).
+  context   String?   @db.VarChar(255)
+  /// Lúc đọc (null = chưa đọc). Không có chiều ngược lại.
+  readAt    DateTime? @map("read_at") @db.Timestamptz()
+  /// Việc mà thông báo nói tới — lọc quyền lúc đọc (dự án Riêng tư, space HR & FIN). Việc bị xoá → null (link mở màn "không tìm thấy").
+  workItemId String?   @map("work_item_id") @db.VarChar(30)
+  workItem   WorkItem? @relation(fields: [workItemId], references: [id], onDelete: SetNull)
 
   userId String @db.VarChar(30)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -3164,7 +3189,21 @@ model Notification {
 
   @@index([userId, read])
   @@index([userId, createdAt])
+  @@index([userId, category, createdAt])
+  @@index([workItemId])
   @@map("notification")
+}
+
+/// Cài đặt thông báo trong app của 1 người (OGS-180). Chưa có dòng = bật hết. approve / system không có cột (luôn bật).
+model NotificationSetting {
+  userId    String   @id @map("user_id") @db.VarChar(30)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assign    Boolean  @default(true)
+  due       Boolean  @default(true)
+  chat      Boolean  @default(true)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("notification_settings")
 }
 
 // ==================== KPI (per-product, monthly) ====================

@@ -3744,23 +3744,36 @@
         "khongXoaDuocThongBao": "Không xoá được thông báo",
         "thongBaoChuaDoc": "Thông báo — {count} chưa đọc",
         "thongBao": "Thông báo",
-        "danhDauDaDoc": "Đánh dấu đã đọc",
+        "danhDauDaDoc": "Đánh dấu tất cả đã đọc",
         "xoaDaDoc": "Xoá đã đọc",
         "xemTatCa": "Xem tất cả",
         "chuaCoThongBao": "Chưa có thông báo",
         "chuaDoc": "Chưa đọc",
         "xoaThongBao": "Xoá thông báo: {title}",
-        "xoa": "Xoá"
+        "xoa": "Xoá",
+        "khongCoThongBao": "Không có thông báo"
       },
       "notificationList": {
         "khongXoaDuocThongBao": "Không xoá được thông báo",
         "khongDanhDauDuocThu": "Không đánh dấu được — thử lại",
         "xoaDaDoc": "Xoá đã đọc",
-        "danhDauDaDoc": "Đánh dấu đã đọc",
+        "danhDauDaDoc": "Đánh dấu tất cả đã đọc",
         "chuaCoThongBao": "Chưa có thông báo",
         "banDaXemHetThong": "Bạn đã xem hết thông báo.",
         "xoaThongBao": "Xoá thông báo: {title}",
-        "xoa": "Xoá"
+        "xoa": "Xoá",
+        "khongCoThongBao": "Không có thông báo"
+      },
+      "notificationGroupFilter": {
+        "locTheoNhom": "Lọc theo nhóm thông báo",
+        "nhom": {
+          "all": "Tất cả",
+          "approve": "Duyệt",
+          "assign": "Giao việc",
+          "due": "Nhắc hạn",
+          "chat": "Chat",
+          "system": "Hệ thống"
+        }
       }
     },
     "os": {
@@ -4009,6 +4022,25 @@
       "languageCard": {
         "ngonNgu": "Ngôn ngữ",
         "ngonNguHienThi": "Ngôn ngữ hiển thị của menu, nút và thông báo. Dữ liệu bạn nhập giữ nguyên."
+      },
+      "notificationSettingsCard": {
+        "caiDatThongBao": "Cài đặt thông báo",
+        "chonNhomThongBao": "Chọn nhóm thông báo bạn muốn nhận trong chuông. Áp dụng cho tài khoản, trên mọi thiết bị.",
+        "luonBat": "Luôn bật",
+        "khongLuuDuocCaiDat": "Không lưu được cài đặt thông báo — thử lại",
+        "khongTaiDuocCaiDat": "Không tải được cài đặt thông báo — tải lại trang",
+        "nhom": {
+          "approve": "Duyệt",
+          "assign": "Giao việc",
+          "due": "Nhắc hạn",
+          "chat": "Chat",
+          "system": "Hệ thống"
+        },
+        "goiY": {
+          "assign": "Khi có người giao việc cho bạn hoặc đổi người làm sang bạn",
+          "due": "Nhắc lúc 09:00 ngày đến hạn và nhắc việc bạn được chọn",
+          "chat": "Bình luận mới và khi có người nhắc tên bạn"
+        }
       }
     },
     "projects": {
@@ -11251,6 +11283,11 @@
     "banChuaCoQuyenTaoViecClients": "Bạn chưa có quyền tạo việc ở không gian Khách hàng (CRM) — nhờ chủ không gian cấp quyền",
     "taskCuaKhachChiLuuVaoClients": "Việc của khách chỉ lưu vào không gian Khách hàng (CRM) — không lưu sang không gian khác",
     "duAnKhongNamTrongClients": "Dự án không nằm trong không gian Khách hàng (CRM) — chọn dự án khác hoặc để trống",
-    "taskCuaKhachChiLoaiTask": "Việc của khách chỉ tạo được loại Việc"
+    "taskCuaKhachChiLoaiTask": "Việc của khách chỉ tạo được loại Việc",
+    "nhomThongBaoKhongHopLe": "Nhóm thông báo không hợp lệ — chọn Duyệt, Giao việc, Nhắc hạn, Chat hoặc Hệ thống",
+    "duyetVaHeThongLuonBat": "Duyệt và Hệ thống luôn bật, không tắt được",
+    "khongCoCaiDatThongBaoNay": "Không có cài đặt thông báo này",
+    "giaTriCaiDatThongBao": "Giá trị cài đặt thông báo phải là bật hoặc tắt",
+    "chuaChonCaiDatThongBao": "Chưa chọn cài đặt thông báo nào để lưu"
   }
 }

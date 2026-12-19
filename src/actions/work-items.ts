@@ -70,6 +70,7 @@ import { approvingEditFields, planStateActivity, planStateOnParentChange, toPlan
 import { releaseFromProject } from "@/lib/projects/plan-leave";
 import { dropItemTargetsOutside, projectIdOfEpic } from "@/lib/projects/work-item-targets";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
+import { notifyTaskChange } from "@/lib/notifications/task-notify";
 import {
   approveOnHumanEdit,
   finishEditApproval,
@@ -802,6 +803,18 @@ async function applyWorkItemUpdate(session: AuthSession, target: AccessibleWorkI
     await db.bug.updateMany({ where: { workItemId: target.id }, data: bugFields });
   }
 
+  // OGS-180: thông báo mặc định ở mọi space — đổi người làm → người làm mới; vào Chờ duyệt / đổi người duyệt khi đang Chờ duyệt → người
+  // duyệt. Người đã nhận không nhận thêm thông báo của luật space cho cùng lần lưu (skipUserIds).
+  const notified =
+    item.intake === "ACCEPTED"
+      ? await notifyTaskChange({
+          actor: { id: session.user.id, name: session.user.name },
+          item: { id: target.id, spaceId: item.spaceId, title: item.title },
+          assign: { prevAssigneeId: current.assigneeId, nextAssigneeId: item.assigneeId },
+          review: { prevStatus: current.status, nextStatus: item.status, prevReviewerId: current.reviewerId, nextReviewerId: item.reviewerId },
+        })
+      : [];
+
   // Run automation rules + SLA + notifications — chỉ việc đã quyết định làm (sửa đề xuất ở Discovery: không chạy gì;
   // automation / SLA / thông báo chạy lúc Làm ngay).
   if (item.spaceId && item.intake === "ACCEPTED") {
@@ -827,6 +840,7 @@ async function applyWorkItemUpdate(session: AuthSession, target: AccessibleWorkI
           reporterId: item.reporterId,
           title: `${item.title} updated`,
           summary: patch.status ? `Status → ${item.status}` : "Fields updated",
+          skipUserIds: notified,
         },
       ).catch(() => {}),
     ]);
@@ -1061,6 +1075,14 @@ export async function createSubItem(data: { title: string; workItemId: string; a
     await logSubtaskChanges(tx, created.id, session.user.id, { assigneeId: null, status: created.status }, { assigneeId });
     return created;
   });
+  // OGS-180: giao việc con (checklist) cho người khác → thông báo giao việc, mở việc cha.
+  await notifyTaskChange({
+    actor: { id: session.user.id, name: session.user.name },
+    item: { id: subtask.id, spaceId: parent.spaceId, title: subtask.title },
+    assign: { prevAssigneeId: null, nextAssigneeId: subtask.assigneeId },
+    link: parent.spaceId ? `/spaces/${parent.spaceId}/work-items/${parent.id}` : null,
+    workItemId: parent.id,
+  });
   if (parent.spaceId) revalidatePath(`/spaces/${parent.spaceId}`);
   revalidatePath(`/work-items/${parent.id}`);
   return subtask;
@@ -1106,6 +1128,16 @@ export async function updateSubItem(id: string, data: Record<string, unknown>) {
     await logSubtaskChanges(tx, subtask.id, session.user.id, subtask, { assigneeId, status: patch.status, managerId });
     return row;
   });
+  // OGS-180: đổi người làm việc con → thông báo giao việc cho người mới, mở việc cha.
+  if (assigneeId !== undefined) {
+    await notifyTaskChange({
+      actor: { id: session.user.id, name: session.user.name },
+      item: { id: subtask.id, spaceId: workItem.spaceId, title: updated.title },
+      assign: { prevAssigneeId: subtask.assigneeId, nextAssigneeId: updated.assigneeId },
+      link: workItem.spaceId ? `/spaces/${workItem.spaceId}/work-items/${workItem.id}` : null,
+      workItemId: workItem.id,
+    });
+  }
   // Mọi subtask đã Xong → việc cha tự Xong (owner 2026-11-03).
   if (patch.status === "DONE" && subtask.status !== "DONE") await closePipelineOnDone({ kind: "subtask", id: subtask.id, parentId: workItem.id, spaceId: workItem.spaceId }, session.user.id);
   if (patch.status !== undefined) await completeParentIfChecklistDone(workItem.id);
@@ -1205,6 +1237,11 @@ export async function bulkUpdateStatusAction(ids: string[], status: string) {
   // Goal nhập tay (Goal v2) → work item KHÔNG còn tác động tới goal.
   // Người duyệt đổi trạng thái việc PO đề xuất chờ duyệt = Duyệt (plan-edit-approve.ts).
   // Rời Bị chặn → xoá lý do (như updateWorkItem).
+  // OGS-180: việc vào Chờ duyệt hàng loạt → báo người duyệt từng việc (trạng thái cũ đọc trước khi đổi).
+  const before =
+    nextStatus === "IN_REVIEW"
+      ? await db.workItem.findMany({ where: { id: { in: itemIds }, ...IN_DELIVERY }, select: { id: true, spaceId: true, title: true, status: true, reviewerId: true } })
+      : [];
   const data = nextStatus === "BLOCKED" ? { status: nextStatus } : { status: nextStatus, blockedReason: null };
   // Nhắc hạn (OGS-66): Xong / Hủy → hủy nhắc; mở lại → nhắc lại — cùng giao dịch với câu đổi trạng thái.
   await writeWithEditApproval(session, itemIds, { status: nextStatus }, (client) =>
@@ -1217,6 +1254,13 @@ export async function bulkUpdateStatusAction(ids: string[], status: string) {
   if (isClosedStatus(nextStatus)) {
     const done = await db.workItem.findMany({ where: { id: { in: itemIds }, status: nextStatus }, select: { id: true, spaceId: true } });
     await closePipelinesOnDone(done, session.user.id);
+  }
+  for (const row of before) {
+    await notifyTaskChange({
+      actor: { id: session.user.id, name: session.user.name },
+      item: row,
+      review: { prevStatus: row.status, nextStatus, prevReviewerId: row.reviewerId, nextReviewerId: row.reviewerId },
+    });
   }
   revalidatePath("/spaces");
 }

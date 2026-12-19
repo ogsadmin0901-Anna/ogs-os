@@ -1126,4 +1126,9 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   taskCuaKhachChiLuuVaoClients: "Task của khách chỉ lưu vào space Clients — không lưu sang space khác",
   duAnKhongNamTrongClients: "Dự án không nằm trong space Clients — chọn dự án khác hoặc để trống",
   taskCuaKhachChiLoaiTask: "Task của khách chỉ tạo được loại Task",
+  nhomThongBaoKhongHopLe: "Nhóm thông báo không hợp lệ — chọn approve, assign, due, chat hoặc system",
+  duyetVaHeThongLuonBat: "Duyệt và Hệ thống luôn bật, không tắt được",
+  khongCoCaiDatThongBaoNay: "Không có cài đặt thông báo này",
+  giaTriCaiDatThongBao: "Giá trị cài đặt thông báo phải là bật hoặc tắt",
+  chuaChonCaiDatThongBao: "Chưa chọn cài đặt thông báo nào để lưu",
 };

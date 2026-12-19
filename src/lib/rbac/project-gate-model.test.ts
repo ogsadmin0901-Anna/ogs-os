@@ -197,11 +197,16 @@ test("máy chủ (review OGS-146): Lịch có việc Clients, MCP / trợ lý, t
   assert.match(read("src/lib/agent/tasks.ts"), /members: \{ some: \{ userId: session\.user\.id \} \}, AND: \[allowedSpaceWhere\(session\)\]/);
   assert.match(read("src/lib/agent/brief.ts"), /\{ type: "SCRUM" \}, allowedSpaceWhere\(session\)/);
   // Thông báo: chuông, cột Việc của tôi, số chưa đọc (2 luồng realtime), popup.
-  assert.match(read("src/actions/notifications.ts"), /await visibleNotificationWhere\(session\.user\.blockedSpaceTypes\)/);
-  assert.match(read("src/lib/my-work-side.ts"), /visibleNotificationWhere\(session\.user\.blockedSpaceTypes\)/);
-  assert.match(read("src/app/api/notifications/sse/route.ts"), /visibleNotificationWhere\(blocked\)/);
+  // OGS-180: chuông / trang / API đọc qua notification-server.ts; visibleNotificationWhere nhận cả session.user (blockedSpaceTypes + vai trò).
+  assert.match(read("src/lib/notification-visibility.ts"), /notificationOutsideSpacesWhere\(spaceIds\)/);
+  assert.match(read("src/lib/notification-visibility.ts"), /blockedSpaceIds\(reader\.blockedSpaceTypes\)/);
+  assert.match(read("src/actions/notifications.ts"), /listNotifications\(session\.user, /);
+  assert.match(read("src/lib/notifications/notification-server.ts"), /await visibleNotificationWhere\(reader\)/);
+  assert.match(read("src/lib/my-work-side.ts"), /visibleNotificationWhere\(session\.user\)/);
+  assert.match(read("src/app/api/notifications/sse/route.ts"), /visibleNotificationWhere\(reader\)/);
   const sse = read("src/app/api/chat/sse/route.ts");
-  assert.match(sse, /notificationOutsideSpacesWhere\(await hiddenSpaceIds\(\)\)/);
+  assert.match(sse, /\[hiddenSpaceIds\(\), notificationItemWhereFor\(userId, role\)\]/);
+  assert.match(sse, /notificationOutsideSpacesWhere\(outside\)/);
   assert.match(sse, /isLinkInSpaces\(row\.link, await hiddenSpaceIds\(\)\)/);
   assert.match(sse, /\(await hiddenChannelSet\(\)\)\.has\(event\.channelId\)/);
   // Chat: số chưa đọc, đẩy thông báo điện thoại.
