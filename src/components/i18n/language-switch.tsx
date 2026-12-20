@@ -62,8 +62,8 @@ export function LanguageSwitch({ tone = "light", className }: { tone?: "light" |
                 "h-6 min-w-8 rounded px-2 transition-colors disabled:cursor-wait",
                 on
                   ? tone === "dark"
-                    ? "bg-white text-[#1E3A2B]"
-                    : "bg-[#1E3A2B] text-white shadow-sm"
+                    ? "bg-white text-os-ink"
+                    : "bg-os-primary text-white shadow-sm"
                   : tone === "dark"
                     ? "text-white/70 hover:text-white"
                     : "text-slate-500 hover:text-slate-800",

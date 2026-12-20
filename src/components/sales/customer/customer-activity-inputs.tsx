@@ -371,7 +371,7 @@ export function FollowUpTaskSection({
             onClick={() => onMode(m.key)}
             disabled={disabled}
             className={cn(
-              "h-8 rounded-full border px-3 text-[12px] font-medium transition-colors",
+              "h-8 rounded-lg border px-3 text-[12px] font-medium transition-colors",
               FOCUS_RING,
               mode === m.key ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
             )}

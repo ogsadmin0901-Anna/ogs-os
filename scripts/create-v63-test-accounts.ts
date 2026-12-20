@@ -1,8 +1,8 @@
 import { config } from "dotenv";
-import { createInterface } from "node:readline";
 import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
 import { describeDb } from "../prisma/db-guard";
+import { askPasswordTwice } from "./read-secret";
 import { createTeam, setTeam, setV63Role } from "../src/lib/rbac/v63-admin";
 import {
   testPasswordProblem,
@@ -34,55 +34,9 @@ if (refusal) {
   process.exit(1);
 }
 
-/** Đọc 1 dòng không hiện ký tự (terminal); stdin không phải terminal (dẫn ống) → đọc dòng kế tiếp. */
-function readSecret(prompt: string, lines: AsyncIterator<string> | null): Promise<string> {
-  if (lines) return lines.next().then((r) => (r.done ? "" : r.value));
-  return new Promise((resolve) => {
-    process.stdout.write(prompt);
-    const stdin = process.stdin;
-    stdin.setRawMode(true);
-    stdin.resume();
-    stdin.setEncoding("utf8");
-    let value = "";
-    const onData = (chunk: string) => {
-      for (const ch of chunk) {
-        if (ch === "\r" || ch === "\n") {
-          stdin.setRawMode(false);
-          stdin.pause();
-          stdin.off("data", onData);
-          process.stdout.write("\n");
-          resolve(value);
-          return;
-        }
-        if (ch === "\u0003") {
-          stdin.setRawMode(false);
-          process.stdout.write("\n");
-          process.exit(130);
-        }
-        if (ch === "\u007f" || ch === "\b") value = value.slice(0, -1);
-        else value += ch;
-      }
-    };
-    stdin.on("data", onData);
-  });
-}
-
-async function askPassword(): Promise<string> {
-  const piped = !process.stdin.isTTY;
-  const lines = piped ? createInterface({ input: process.stdin })[Symbol.asyncIterator]() : null;
-  const password = await readSecret("Mật khẩu cho 5 tài khoản test: ", lines);
-  const confirm = await readSecret("Nhập lại mật khẩu: ", lines);
-  const problem = testPasswordProblem(password, confirm);
-  if (problem) {
-    console.error(`❌ ${problem}.`);
-    process.exit(1);
-  }
-  return password;
-}
-
 async function main() {
   console.log(`DB: ${describeDb(process.env.DATABASE_URL)}`);
-  const password = await askPassword();
+  const password = await askPasswordTwice("Mật khẩu cho 5 tài khoản test: ", testPasswordProblem);
   const passwordHash = await hash(password, 12);
   const db = new PrismaClient();
   try {

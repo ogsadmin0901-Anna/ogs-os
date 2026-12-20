@@ -49,7 +49,7 @@ export function BugTable({ bugs, onRowClick }: { bugs: Bug[]; userRole?: string;
   return (
     <div className="space-y-5">
 
-      <div className="overflow-hidden rounded-xl border border-slate-200/60 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+      <div className="overflow-hidden rounded-xl border border-slate-200/60 bg-white shadow-none">
         <Table>
           <TableHeader>
             <TableRow className="border-slate-100 bg-slate-50/50 hover:bg-slate-50/50">

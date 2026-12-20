@@ -17,7 +17,16 @@ import { useTranslations } from "next-intl";
  * Thanh tab đầu trang: Nhân viên / Sơ đồ tổ chức (OGS-21) / Danh mục (chỉ hr.manage) / Phân quyền (OGS-87 — chỉ roles.view:
  * Admin, CEO, HR; trang /hr/roles tự kiểm lại ở máy chủ).
  */
-export function HrNav({ canManage, canViewRoles }: { canManage: boolean; canViewRoles: boolean }) {
+export function HrNav({
+  canManage,
+  canViewRoles,
+  canReassign = false,
+}: {
+  canManage: boolean;
+  canViewRoles: boolean;
+  /** users.reassign (CEO, People, Admin — OGS-168): tab "Hàng chờ phân công lại". */
+  canReassign?: boolean;
+}) {
   const t = useTranslations("components.hr.hrUi");
   const pathname = usePathname();
   const tabs = [
@@ -25,6 +34,10 @@ export function HrNav({ canManage, canViewRoles }: { canManage: boolean; canView
     { href: "/hr/org", label: t("soDoToChuc") },
     ...(canManage ? [{ href: "/hr/catalog", label: t("danhMuc") }] : []),
     ...(canViewRoles ? [{ href: "/hr/roles", label: t("phanQuyen") }] : []),
+    // OGS-168: người quản lý tài khoản (CEO, People v63_ppl, Admin — cùng nhóm có users.reassign) đi tới trang Tài khoản (/users) từ
+    // khu Nhân sự — menu V6.3 của People không có mục Users riêng.
+    ...(canReassign ? [{ href: "/users", label: t("taiKhoan") }] : []),
+    ...(canReassign ? [{ href: "/hr/reassign", label: t("hangChoPhanCongLai") }] : []),
   ];
   return (
     <nav className="flex gap-1 border-b border-slate-200" aria-label={t("nhanSu")}>

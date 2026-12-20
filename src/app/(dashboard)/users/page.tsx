@@ -18,12 +18,14 @@ export default async function UsersPage() {
   if (!perms.includes("users.view")) redirect("/calendar");
 
   const users = await getAllUsers();
-  // Cờ UI (server vẫn là nơi quyết định): nút Thêm / Sửa / Khoá / Xoá + ô đổi role (đổi role cần roles.manage).
+  // Cờ UI (server vẫn là nơi quyết định): nút Thêm / Sửa / Khoá / Xoá + ô đổi role (roles.manage hoặc users.role — OGS-168) + nút
+  // bật / tắt quyền xem lương (chỉ CEO — users.salary_grant).
   const permissions = {
     canCreate: perms.includes("users.create"),
     canEdit: perms.includes("users.edit"),
     canDelete: perms.includes("users.delete"),
-    canChangeRole: perms.includes("roles.manage"),
+    canChangeRole: perms.includes("roles.manage") || perms.includes("users.role"),
+    canGrantSalary: perms.includes("users.salary_grant"),
   };
 
   const isAdmin = isSystemAdmin(await requireAuth());

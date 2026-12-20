@@ -4,23 +4,24 @@ import { Suspense, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowLeft, ChevronDown, Home, Keyboard, Search } from "lucide-react";
+import { ArrowLeft, ChevronDown, Search } from "lucide-react";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { QuickCreateButton } from "@/components/quick-create/quick-create-button";
 import { GlobalSearch } from "@/components/os/global-search";
-import { OPEN_SEARCH_EVENT, OPEN_SHORTCUTS_EVENT, fireShellEvent } from "@/components/os/shell-events";
-import { useBranding } from "@/components/branding/branding-provider";
-import { OsTooltip } from "@/components/ui/os-tooltip";
+import { OPEN_SEARCH_EVENT } from "@/components/os/shell-events";
+import { BrandMark, useBranding } from "@/components/branding/branding-provider";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { bannerFor, spaceIdOfPath } from "@/lib/app-shell/app-nav-model";
 import { SpaceChip, spaceSwitchFor } from "@/components/os/route-banner";
-import type { AppShellProps } from "@/components/sidebar";
+import { HeaderUserMenu, type AppShellProps } from "@/components/sidebar";
 import type { QuickCreateMenu } from "@/lib/quick-create/quick-create-menu-model";
 import { useTranslations } from "next-intl";
+import { cn } from "@/lib/utils";
 
-// Thanh trên (OGS-71 · OGS-62 · OGS-74 / UX-05).
-// Máy tính / tablet (≥ 768px): Trang chủ (về Việc của tôi) · ô tìm · [bảng phím tắt] · + Tạo nhanh · chuông — như OGS-71.
-// Điện thoại (< 768px): 1 hàng gọn — tiêu đề trang · nút tìm (mở ô tìm full màn). Không còn nút ☰ (menu đầy đủ ở mục
+// Thanh trên (OGS-71 · OGS-62 · OGS-74 / UX-05 · theme tối giản OGS-183).
+// Máy tính / tablet (≥ 768px): nền trắng, cao 64px, lề ngang 24px — logo (về Trang chủ) bên trái · ô Search cao 44px (rộng tối đa 560px, nền xám nhạt, viền 1px, bo 10px) ở giữa, gợi ý "Ctrl K" (mở ô tìm
+// có sẵn — GlobalSearch) · bên phải nút Tạo nhanh màu xanh (cao 44px, bo 10px), chuông 44×44, avatar tròn 40px (menu người dùng). Bảng phím tắt vẫn mở bằng phím "?".
+// Điện thoại (< 768px): 1 hàng gọn — logo + tên app / tên space (tiêu đề trang 26px ở đầu vùng nội dung) · nút tìm (mở ô tìm full màn). Không còn nút ☰ (menu đầy đủ ở mục
 // "Thêm" của thanh đáy — MobileTabBar); "+ Tạo nhanh" thành nút tròn nổi góc phải dưới (QuickCreateButton tự đổi kiểu theo cỡ màn).
 // Không có chuông (OGS-137 / UX-17): thông báo + số chưa đọc nằm ở mục "Thông báo" của thanh đáy. Chuông chỉ ẩn bằng CSS, vẫn gắn
 // trong trang để không đổi hành vi trên máy tính.
@@ -41,32 +42,43 @@ export function AppHeader({ shell, quickCreate = null }: { shell: AppShellProps;
     return () => window.removeEventListener(OPEN_SEARCH_EVENT, onOpen);
   }, [pathname]);
 
+  const { appName, logoUrl } = useBranding();
   return (
-    <header className="shrink-0 border-b border-[#E5EAE6] bg-white pt-[env(safe-area-inset-top)] md:pt-0">
-      <div className="flex h-14 items-center gap-1 pl-4 pr-1 md:gap-3 md:px-6">
+    <header className="shrink-0 border-b border-os-line bg-os-surface pt-[env(safe-area-inset-top)] md:pt-0">
+      <div className="flex h-14 items-center gap-1 pl-4 pr-1 md:h-[var(--os-header-h)] md:gap-4 md:px-[var(--os-header-px)]">
         <Suspense fallback={<MobileTitle shell={shell} search="" />}>
           <MobileTitleLive shell={shell} />
         </Suspense>
+        {/* Logo: rộng bằng menu trái trên máy tính để ô tìm thẳng hàng vùng nội dung; tablet chỉ còn icon. */}
         <Link
           href="/"
-          className="hidden h-8 shrink-0 items-center gap-1.5 rounded-md border border-[#E5EAE6] px-2.5 text-[13px] font-semibold text-[#1E3A2B] transition-colors hover:bg-[#F3F6F4] md:inline-flex"
+          aria-label={appName}
+          className="hidden shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40 md:flex lg:w-[calc(var(--os-sidebar-w)-var(--os-header-px)-1rem)]"
         >
-          <Home size={14} aria-hidden />
-          {t("trangChu")}
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg">
+            <BrandMark src={logoUrl} size={28} priority />
+          </span>
+          <span className="hidden min-w-0 truncate text-[15px] font-semibold text-os-ink lg:block">{appName}</span>
         </Link>
-        <GlobalSearch className="hidden w-80 md:flex" listenShortcut />
-        <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-2">
+        <div className="hidden min-w-0 flex-1 justify-center md:flex">
+          <GlobalSearch className="flex h-[var(--os-search-h)] w-full max-w-[var(--os-search-max)]" listenShortcut shortcutHint />
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0 md:gap-2">
           <button type="button" onClick={() => setSearchAt(pathname)} aria-label={t("timKiem")} aria-haspopup="dialog" className="os-icon-btn md:hidden">
-            <Search size={20} aria-hidden />
+            <Search size={20} strokeWidth={1.75} aria-hidden />
           </button>
-          <OsTooltip label={t("phimTatHint")} side="bottom">
-            <button type="button" onClick={() => fireShellEvent(OPEN_SHORTCUTS_EVENT)} aria-label={t("phimTat")} className="os-icon-btn hidden !h-8 !w-8 lg:inline-flex">
-              <Keyboard size={16} aria-hidden />
-            </button>
-          </OsTooltip>
           <QuickCreateButton initialMenu={quickCreate} />
           <div className="hidden md:block">
             <NotificationBell />
+          </div>
+          <div className="hidden md:block">
+            <HeaderUserMenu
+              user={shell.user}
+              userMenu={shell.userMenu}
+              spaces={shell.spaces}
+              canCreateSpace={shell.canCreateSpace}
+              signOutAction={shell.signOutAction}
+            />
           </div>
         </div>
       </div>
@@ -81,47 +93,44 @@ function MobileTitleLive({ shell }: { shell: AppShellProps }) {
 }
 
 /**
- * Tiêu đề trang trên thanh trên điện thoại ("Khách hàng & CRM", "Thông báo"…). Trang trong 1 space (OGS-100): dòng dưới là tên space
- * (thay cho banner + tiêu đề tên space đã bỏ); người có ≥ 2 space cùng loại bấm cả khối để đổi space.
+ * Đầu thanh trên điện thoại. Theme tối giản (OGS-183, bản dựng thử): tiêu đề trang 26px nằm ở đầu vùng nội dung (PageBanner) nên thanh
+ * trên không lặp tiêu đề — chỉ có logo (về Trang chủ) + tên app; trang trong 1 space (OGS-100) thì thay tên app bằng tên space, người
+ * có ≥ 2 space cùng loại bấm vào tên để đổi space.
  */
 function MobileTitle({ shell, search }: { shell: AppShellProps; search: string }) {
   const pathname = usePathname();
-  const { appName } = useBranding();
+  const { appName, logoUrl } = useBranding();
   const tNav = useTranslations("common.nav");
-  const { title, key } = bannerFor(pathname, search, shell.spaces, appName, tNav);
+  const { key } = bannerFor(pathname, search, shell.spaces, appName, tNav);
   const sw = spaceSwitchFor(pathname, key, shell.spaces);
   const spaceId = spaceIdOfPath(pathname);
-  const rawName = sw?.current.name ?? (spaceId ? shell.spaces.find((s) => s.id === spaceId)?.name : undefined);
-  // Tên space trùng tiêu đề trang → không lặp lại.
-  const spaceName = rawName && rawName.trim().toLowerCase() !== title.trim().toLowerCase() ? rawName : undefined;
-  const heading = <span className="block truncate text-[17px] font-bold leading-tight text-[var(--os-ink)]">{title}</span>;
-  if (!spaceName) return <p className="min-w-0 flex-1 md:hidden">{heading}</p>;
-  const sub = (chevron: boolean) => (
-    <span data-mobile-space-name className="mt-0.5 flex min-w-0 items-center gap-1 text-[12px] font-medium leading-tight text-[var(--os-muted-strong)]">
-      <span className="truncate">{spaceName}</span>
-      {chevron && <ChevronDown size={13} className="shrink-0" aria-hidden />}
-    </span>
-  );
-  if (sw && sw.choices.length >= 2) {
-    return (
-      <SpaceChip
-        {...sw}
-        className="min-w-0 flex-1 md:hidden"
-        triggerClassName="flex min-h-11 w-full min-w-0 flex-col items-start justify-center rounded-md text-left"
-        trigger={
-          <>
-            {heading}
-            {sub(true)}
-          </>
-        }
-      />
-    );
-  }
+  const spaceName = sw?.current.name ?? (spaceId ? shell.spaces.find((s) => s.id === spaceId)?.name : undefined);
+  const nameClass = "block min-w-0 truncate text-[15px] font-semibold leading-tight text-os-ink";
   return (
-    <p className="flex min-w-0 flex-1 flex-col md:hidden">
-      {heading}
-      {sub(false)}
-    </p>
+    <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
+      <Link href="/" aria-label={appName} className="flex h-11 w-9 shrink-0 items-center justify-center rounded-lg">
+        <BrandMark src={logoUrl} size={28} />
+      </Link>
+      {spaceName && sw && sw.choices.length >= 2 ? (
+        <SpaceChip
+          {...sw}
+          className="min-w-0 flex-1"
+          triggerClassName="flex min-h-11 w-full min-w-0 items-center gap-1 rounded-md text-left"
+          trigger={
+            <>
+              <span data-mobile-space-name className={nameClass}>
+                {spaceName}
+              </span>
+              <ChevronDown size={14} className="shrink-0 text-os-muted" aria-hidden />
+            </>
+          }
+        />
+      ) : (
+        <span data-mobile-space-name={spaceName ? "" : undefined} className={cn(nameClass, "flex-1")}>
+          {spaceName ?? appName}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -144,13 +153,13 @@ function MobileSearch({ onClose }: { onClose: () => void }) {
   if (typeof document === "undefined") return null;
   return createPortal(
     <div ref={ref} role="dialog" aria-modal="true" aria-label={t("timKiem")} className="fixed inset-0 z-[65] flex flex-col bg-white pt-[env(safe-area-inset-top)] md:hidden">
-      <div className="flex h-14 shrink-0 items-center gap-1 border-b border-[#E5EAE6] pl-1 pr-3">
+      <div className="flex h-14 shrink-0 items-center gap-1 border-b border-os-line pl-1 pr-3">
         <button type="button" onClick={onClose} aria-label={t("dongTimKiem")} className="os-icon-btn">
           <ArrowLeft size={20} aria-hidden />
         </button>
         <GlobalSearch className="flex h-10 flex-1" autoFocus />
       </div>
-      <p className="px-4 pt-4 text-[14px] text-[var(--os-muted-strong)]">{t("goTenHoacMa")}</p>
+      <p className="px-4 pt-4 text-[14px] text-os-muted">{t("goTenHoacMa")}</p>
     </div>,
     document.body,
   );

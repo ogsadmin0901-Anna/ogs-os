@@ -142,7 +142,7 @@ export function NewSpaceForm({ allowedTypes }: { allowedTypes: readonly string[]
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="rounded-xl border border-slate-200/60 bg-white p-6 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] space-y-5">
+      <form onSubmit={handleSubmit} className="rounded-xl border border-slate-200/60 bg-white p-6 shadow-none space-y-5">
         <div className="space-y-2">
           <Label className="text-[13px] font-medium text-slate-700">{t("tenSpace")}</Label>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("vdArenaApp")} required className="h-11 rounded-lg text-[14px] border-slate-200 focus:border-blue-400 focus:ring-blue-100" />

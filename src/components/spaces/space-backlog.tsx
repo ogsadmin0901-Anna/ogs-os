@@ -573,7 +573,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     return (
       <div key={sectionId}
         onDragOver={(e) => onDragOver(e, sectionId)} onDragLeave={onDragLeave} onDrop={(e) => onDrop(e, sprintId)}
-        className={`rounded-xl border transition-all ${isOver ? "border-blue-400 bg-blue-50/20 shadow-md" : isActive ? "border-blue-200/80 bg-white shadow-[0_2px_8px_-2px_color-mix(in_oklab,var(--brand-500)_12%,transparent)]" : "border-slate-200 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.06)]"}`}
+        className={`rounded-xl border transition-all ${isOver ? "border-blue-400 bg-blue-50/20 shadow-md" : isActive ? "border-blue-200/80 bg-white shadow-[0_2px_8px_-2px_color-mix(in_oklab,var(--brand-500)_12%,transparent)]" : "border-slate-200 bg-white shadow-none"}`}
         style={isActive ? { borderLeftWidth: "3px", borderLeftColor: "var(--brand-500)" } : undefined}>
 
         {/* Section header — left column (name/dates/count/goal) flexes + wraps; right column

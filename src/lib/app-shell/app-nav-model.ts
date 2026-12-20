@@ -53,7 +53,8 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
   { key: "commerce", num: "04", label: "Commerce Operations", href: "/commerce", group: "Commerce", gate: "commerce" },
   { key: "finance", num: "05", label: "Báo cáo & Tài chính", href: "/finance", group: "Tài chính", gate: "finance" },
   { key: "hr", num: "06", label: "Nhân sự & Phân quyền", href: "/hr/employees", group: "Nhân sự", gate: "hr" },
-  { key: "data-hub", num: "07", label: "Data Hub", href: "/data-hub", group: "Dữ liệu", gate: "dataHub" },
+  // OGS-183: tên hiện là "Hệ thống" (trước là Data Hub); đường dẫn giữ /data-hub.
+  { key: "data-hub", num: "07", label: "Hệ thống", href: "/data-hub", group: "Dữ liệu", gate: "dataHub" },
   { key: "company-hub", num: "08", label: "Company Hub", href: "/company-hub", group: "Công ty", gate: "companyHub" },
   { key: "chat", num: "09", label: "Chat", href: "/chat", group: "Trao đổi" },
 ];

@@ -33,7 +33,8 @@ const SPEC_MENU: Record<V63Role, V63NavKey[][]> = {
     ["ceo-overview"],
     ["tasks", "calendar", "attendance"],
     ["clients", "finance", "commercial-ops", "people", "data-hub"],
-    ["company-hub", "chat", "notifications", "feedback", "module-map"],
+    // OGS-183: bỏ Bản đồ module khỏi menu CEO (thành tab "Quyền theo vai trò" của trang Hệ thống).
+    ["company-hub", "chat", "notifications", "feedback"],
   ],
   mgr: [["home"], ["tasks", "calendar", "attendance"], ["clients"], ["company-hub", "chat", "notifications", "feedback"]],
   staff: [["home"], ["tasks", "calendar", "attendance"], ["clients"], ["company-hub", "chat", "notifications", "feedback"]],
@@ -90,11 +91,11 @@ test("menu: mục thiếu quyền (vd quyền bị thu) bị bỏ; Clients dùng
   assert.equal(feedback?.action, "feedback");
 });
 
-test("People không thấy Clients ở menu / thanh dưới; Commercial Staff không thấy Finance, Kho dữ liệu, Bản đồ module", () => {
+test("People không thấy Clients ở menu / thanh dưới; Commercial Staff không thấy Finance, Hệ thống", () => {
   const ppl = v63Menu("ppl", hasOf("ppl")).map((i) => i.key);
   assert.ok(!ppl.includes("clients"));
   const staff = v63Menu("staff", hasOf("staff")).map((i) => i.key);
-  for (const k of ["finance", "data-hub", "module-map", "commercial-ops", "people"] as const) assert.ok(!staff.includes(k), k);
+  for (const k of ["finance", "data-hub", "commercial-ops", "people"] as const) assert.ok(!staff.includes(k), k);
 });
 
 test("mục đang mở: Việc / Lịch cùng /calendar, Clients theo space CRM, People = khu /hr, trang tổng quan", () => {
@@ -111,6 +112,9 @@ test("mục đang mở: Việc / Lịch cùng /calendar, Clients theo space CRM,
   assert.equal(activeV63NavKey("/overview/finance", "", spaces), "finance-home");
   assert.equal(activeV63NavKey("/finance", "tab=invoices", spaces), "finance");
   assert.equal(activeV63NavKey("/goals", "", spaces), null);
+  // OGS-183: link cũ Bản đồ module và tab Quyền theo vai trò sáng mục Hệ thống.
+  assert.equal(activeV63NavKey("/module-map", "", spaces), "data-hub");
+  assert.equal(activeV63NavKey("/data-hub", "tab=roles", spaces), "data-hub");
 });
 
 test("thanh dưới sáng: menu mở → Trang chủ; Khách hàng chỉ ở danh sách / hồ sơ khách; trang ngoài thanh → Trang chủ", () => {

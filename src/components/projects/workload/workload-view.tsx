@@ -100,10 +100,10 @@ function CapacityCell({
         type="button"
         onClick={start}
         aria-label={t("suaNangLucCua", { name: row.name })}
-        className="group inline-flex items-center gap-1 rounded px-1 py-0.5 tabular-nums text-slate-700 hover:bg-[#E8F0EA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A2B]/40"
+        className="group inline-flex items-center gap-1 rounded px-1 py-0.5 tabular-nums text-slate-700 hover:bg-os-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
       >
         {shown}
-        <Pencil size={12} aria-hidden className="text-slate-400 group-hover:text-[#1E3A2B]" />
+        <Pencil size={12} aria-hidden className="text-slate-400 group-hover:text-os-ink" />
       </button>
     );
   }
@@ -182,7 +182,7 @@ export function WorkloadView({ spaceId, options }: { spaceId: string; options: W
       key: "name",
       header: t("nguoiPhuTrach"),
       mobile: "title",
-      cell: (r) => <span className={cn("font-semibold", r.personId ? "text-[#1A2B20]" : "italic text-slate-500")}>{r.personId ? r.name : t("chuaGiao")}</span>,
+      cell: (r) => <span className={cn("font-semibold", r.personId ? "text-os-ink" : "italic text-slate-500")}>{r.personId ? r.name : t("chuaGiao")}</span>,
     },
     { key: "open", header: t("viecMo"), className: "text-right tabular-nums", cell: (r) => r.open },
     { key: "hours", header: t("gioDuKien"), className: "text-right tabular-nums", cell: (r) => formatHours(r.hours, locale) },
@@ -212,7 +212,7 @@ export function WorkloadView({ spaceId, options }: { spaceId: string; options: W
         r.free === null ? (
           <span className="text-slate-400">—</span>
         ) : (
-          <span className={cn("font-semibold", r.free < 0 ? "text-red-600" : "text-[#1E3A2B]")} data-negative={r.free < 0 || undefined}>
+          <span className={cn("font-semibold", r.free < 0 ? "text-red-600" : "text-os-ink")} data-negative={r.free < 0 || undefined}>
             {formatHours(r.free, locale)}
           </span>
         ),
@@ -230,7 +230,7 @@ export function WorkloadView({ spaceId, options }: { spaceId: string; options: W
           <TaskTitleLink
             taskId={task.id}
             href={task.spaceId ? workItemHref(task.spaceId, task.id) : "#"}
-            className="min-w-0 break-words font-medium text-[#1A2B20] hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
+            className="min-w-0 break-words font-medium text-os-ink hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
           >
             {task.title}
           </TaskTitleLink>
@@ -252,7 +252,7 @@ export function WorkloadView({ spaceId, options }: { spaceId: string; options: W
         <button type="button" onClick={() => setWeekStart((w) => shiftWeek(w, -1))} aria-label={t("tuanTruoc")} className={cn(GHOST_BUTTON, "h-7 w-7 px-0")}>
           <ChevronLeft size={16} aria-hidden />
         </button>
-        <span className="min-w-[150px] px-1 text-center text-[13px] font-semibold tabular-nums text-[#1A2B20]" aria-live="polite">
+        <span className="min-w-[150px] px-1 text-center text-[13px] font-semibold tabular-nums text-os-ink" aria-live="polite">
           {formatWeekTitle(weekStart, locale)}
         </span>
         <button type="button" onClick={() => setWeekStart((w) => shiftWeek(w, 1))} aria-label={t("tuanSau")} className={cn(GHOST_BUTTON, "h-7 w-7 px-0")}>

@@ -171,16 +171,16 @@ export function NotificationBell() {
         onClick={handleOpen}
         aria-label={count > 0 ? t("thongBaoChuaDoc", { count }) : t("thongBao")}
         aria-expanded={open}
-        // Mockup V3 (OGS-71): nút vuông 32px viền mảnh trên thanh trên.
-        className={`relative flex h-8 w-8 items-center justify-center rounded-md border border-[#E5EAE6] transition-colors hover:bg-slate-100 ${
-          count > 0 ? "text-slate-700" : "text-slate-500 hover:text-slate-700"
+        // Theme tối giản (OGS-183): nút icon 44×44 không viền trên thanh trên, icon nét mảnh.
+        className={`relative flex h-[var(--os-control-h)] w-[var(--os-control-h)] items-center justify-center rounded-lg transition-colors hover:bg-os-page ${
+          count > 0 ? "text-os-ink" : "text-os-muted hover:text-os-ink"
         }`}
       >
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0" />
         </svg>
         {count > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white shadow-sm">
+          <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-os-danger px-1 text-[10px] font-semibold text-white">
             {count > 99 ? "99+" : count}
           </span>
         )}

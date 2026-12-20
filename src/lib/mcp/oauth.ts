@@ -138,8 +138,8 @@ async function exchangeCode(req: Extract<TokenRequest, { grant: "authorization_c
     const claimed = await tx.mcpAuthCode.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: new Date() } });
     if (claimed.count === 0 || row.expiresAt.getTime() < Date.now()) throw invalidGrant();
     if (!verifyPkce(req.codeVerifier, row.codeChallenge)) throw invalidGrant("code_verifier không khớp");
-    const user = await tx.user.findUnique({ where: { id: row.userId }, select: { locked: true } });
-    if (!user || user.locked) throw invalidGrant("Tài khoản đã bị khoá");
+    const user = await tx.user.findUnique({ where: { id: row.userId }, select: { accountStatus: true } });
+    if (!user || user.accountStatus === "LOCKED") throw invalidGrant("Tài khoản đã bị khoá");
     const grant = await tx.mcpGrant.create({ data: { clientId: row.clientId, userId: row.userId }, select: { id: true } });
     return { grantId: grant.id, userId: row.userId, redirectUri: row.redirectUri, clientName: row.client.name };
   });
@@ -156,7 +156,7 @@ async function refreshTokens(req: Extract<TokenRequest, { grant: "refresh_token"
       kind: true,
       usedAt: true,
       expiresAt: true,
-      grant: { select: { id: true, clientId: true, revokedAt: true, createdAt: true, user: { select: { locked: true } } } },
+      grant: { select: { id: true, clientId: true, revokedAt: true, createdAt: true, user: { select: { accountStatus: true } } } },
     },
   });
   if (!row || row.kind !== "refresh" || row.grant.clientId !== req.clientId || row.grant.revokedAt) throw invalidGrant();
@@ -165,7 +165,7 @@ async function refreshTokens(req: Extract<TokenRequest, { grant: "refresh_token"
     await revokeGrantById(row.grant.id);
     throw invalidGrant();
   }
-  if (row.expiresAt.getTime() < Date.now() || row.grant.user.locked) throw invalidGrant();
+  if (row.expiresAt.getTime() < Date.now() || row.grant.user.accountStatus === "LOCKED") throw invalidGrant();
   if (Date.now() - row.grant.createdAt.getTime() > GRANT_MAX_AGE_MS) {
     await revokeGrantById(row.grant.id);
     throw invalidGrant("Kết nối đã quá hạn — bấm Kết nối lại");

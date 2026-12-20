@@ -21,7 +21,7 @@ const LINK_CLASS = "rounded font-medium text-blue-700 hover:underline focus-visi
 
 function Block({ title, icon, action, children }: { title: string; icon: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label={title} className="rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]">
+    <section aria-label={title} className="rounded-xl border border-slate-200/70 bg-white shadow-none">
       <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5">
         {icon}
         <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-800">{title}</h2>

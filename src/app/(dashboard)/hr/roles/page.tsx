@@ -3,6 +3,7 @@ import { HrNav } from "@/components/hr/hr-ui";
 import { RolesManager } from "@/components/roles/roles-manager";
 import { requireHrDirectoryPage } from "@/lib/hr/access";
 import { loadRolesPageData } from "@/lib/rbac/roles-page-data";
+import { can } from "@/lib/rbac/can";
 import { getTranslations } from "next-intl/server";
 
 // Tab "Phân quyền" của 06 Nhân sự (OGS-87) — dùng lại màn Vai trò (/roles): cần roles.view để vào; sửa cần roles.manage
@@ -12,6 +13,7 @@ export default async function HrRolesPage() {
   const { session, viewer } = await requireHrDirectoryPage();
   const data = await loadRolesPageData(session);
   if (!data) redirect("/hr/employees");
+  const canReassign = await can(session.user.id, "users.reassign");
   return (
     <div className="space-y-5">
       <div>
@@ -20,7 +22,7 @@ export default async function HrRolesPage() {
           {t("vaiTroVaQuyenToan")}
         </p>
       </div>
-      <HrNav canManage={viewer.canManage} canViewRoles />
+      <HrNav canManage={viewer.canManage} canViewRoles canReassign={canReassign} />
       <RolesManager {...data} />
     </div>
   );

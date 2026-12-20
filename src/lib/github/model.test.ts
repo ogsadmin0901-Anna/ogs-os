@@ -8,6 +8,7 @@ import {
   decodeTextContent,
   normalizeRepoPath,
   normalizeSearchQuery,
+  reposOwnedBy,
   treeUnder,
   type TreeItem,
 } from "./model";
@@ -77,4 +78,17 @@ test("quyền đọc repo: đóng mặc định; cần space; cần thành viên
 test("giải mã nội dung base64: file text OK, file nhị phân → null", () => {
   assert.equal(decodeTextContent(Buffer.from("xin chào\n", "utf8").toString("base64")), "xin chào\n");
   assert.equal(decodeTextContent(Buffer.from([0x89, 0x50, 0x00, 0x47]).toString("base64")), null);
+});
+
+test("repo của tài khoản cá nhân: chỉ giữ repo đúng chủ (không phân biệt hoa thường)", () => {
+  const list = [
+    { full_name: "ogsadmin0901-Anna/ogs-os", owner: { login: "ogsadmin0901-Anna" } },
+    { full_name: "Arena-Billiard/arena-qms", owner: { login: "Arena-Billiard" } },
+    { full_name: "OGSADMIN0901-ANNA/ogs-agent", owner: { login: "OGSADMIN0901-ANNA" } },
+  ];
+  assert.deepEqual(
+    reposOwnedBy(list, "ogsadmin0901-anna").map((r) => r.full_name),
+    ["ogsadmin0901-Anna/ogs-os", "OGSADMIN0901-ANNA/ogs-agent"],
+  );
+  assert.deepEqual(reposOwnedBy(list, "khac"), []);
 });

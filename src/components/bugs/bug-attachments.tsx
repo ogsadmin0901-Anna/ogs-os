@@ -58,7 +58,7 @@ export function BugAttachments({ bugId, attachments: initial, userRole }: BugAtt
   }
 
   return (
-    <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+    <Card className="border-0 bg-white shadow-none">
       <CardHeader className="pb-3">
         <CardTitle className="text-base font-semibold text-slate-900">
           Attachments {attachments.length > 0 && `(${attachments.length})`}

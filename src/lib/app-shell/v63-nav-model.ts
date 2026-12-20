@@ -5,8 +5,10 @@ import { CALENDAR_HREF, MY_WORK_HREF, spaceIdOfPath, type ShellSpace } from "@/l
 // Menu V6.3 theo vai trò (OGS-166, spec mục 7 — Mockup V6.3, Anna 19/12). THUẦN — 1 model dùng chung cho sidebar máy tính, menu chính
 // trên điện thoại (tab Trang chủ), thanh dưới và GET /me. Test: v63-nav-model.test.ts.
 // Người chưa có v63_role dùng model cũ (app-nav-model.ts) — không đi qua file này.
-// Mục chưa có trang thật (W01, W02, W34, W35, Chấm công & OT, Commercial Operations, Bản đồ module) trỏ tới trang tạm "Đang xây dựng"
+// Mục chưa có trang thật (trang tổng quan của vai trò, Chấm công & OT, Commercial Operations) trỏ tới trang tạm "Đang xây dựng"
 // (src/app/(dashboard)/…/page.tsx) — trang tạm vẫn kiểm quyền ở máy chủ. Mục đã có trang trỏ tới trang có sẵn.
+// OGS-183: "Kho dữ liệu" đổi tên thành "Hệ thống" (vẫn là /data-hub); "Bản đồ module & quyền" bỏ khỏi menu, thành tab "Quyền theo vai
+// trò" của trang Hệ thống — link cũ /module-map chuyển sang tab đó (vẫn chỉ CEO: luật chặn /module-map giữ nguyên bên dưới).
 
 export type V63NavKey =
   | "ceo-overview"
@@ -24,8 +26,7 @@ export type V63NavKey =
   | "company-hub"
   | "chat"
   | "notifications"
-  | "feedback"
-  | "module-map";
+  | "feedback";
 
 export interface V63NavDef {
   key: V63NavKey;
@@ -47,7 +48,10 @@ export const V63_HREF = {
   peopleHome: "/overview/people",
   attendance: "/attendance",
   commercialOps: "/commercial-ops",
+  /** Link cũ của Bản đồ module (OGS-166) — nay chuyển sang tab Quyền theo vai trò (OGS-183). */
   moduleMap: "/module-map",
+  /** Tab "Quyền theo vai trò" của trang Hệ thống (OGS-183). */
+  roleMatrix: "/data-hub?tab=roles",
   people: "/hr/employees",
   clients: "/crm",
   notifications: "/notifications",
@@ -65,13 +69,12 @@ export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
   finance: { key: "finance", href: "/finance", anyOf: ["finance.view", "finance.manage"] },
   "commercial-ops": { key: "commercial-ops", href: V63_HREF.commercialOps, anyOf: ["commercial_ops.view"], placeholder: true },
   people: { key: "people", href: V63_HREF.people, anyOf: ["people.view"] },
-  // "Kho dữ liệu" = Data Hub có sẵn (OGS-83).
+  // "Hệ thống" (trước là "Kho dữ liệu" — OGS-183) = Data Hub có sẵn (OGS-83).
   "data-hub": { key: "data-hub", href: "/data-hub", anyOf: ["datahub.view"] },
   "company-hub": { key: "company-hub", href: "/company-hub", anyOf: ["companyHub.view", "companyHub.manage"] },
   chat: { key: "chat", href: "/chat", anyOf: [] },
   notifications: { key: "notifications", href: V63_HREF.notifications, anyOf: [] },
   feedback: { key: "feedback", href: null, anyOf: [], action: "feedback" },
-  "module-map": { key: "module-map", href: V63_HREF.moduleMap, anyOf: ["modulemap.view"], placeholder: true },
 };
 
 const COMMON_WORK: readonly V63NavKey[] = ["tasks", "calendar", "attendance"];
@@ -79,7 +82,7 @@ const COMMON_TAIL: readonly V63NavKey[] = ["company-hub", "chat", "notifications
 
 /** Menu trái theo vai trò — mỗi mảng con là 1 nhóm (dấu · trong spec). Nhóm đầu = trang tổng quan của vai trò. */
 export const V63_ROLE_MENU: Readonly<Record<V63Role, readonly (readonly V63NavKey[])[]>> = {
-  ceo: [["ceo-overview"], COMMON_WORK, ["clients", "finance", "commercial-ops", "people", "data-hub"], [...COMMON_TAIL, "module-map"]],
+  ceo: [["ceo-overview"], COMMON_WORK, ["clients", "finance", "commercial-ops", "people", "data-hub"], COMMON_TAIL],
   mgr: [["home"], COMMON_WORK, ["clients"], COMMON_TAIL],
   staff: [["home"], COMMON_WORK, ["clients"], COMMON_TAIL],
   fin: [["finance-home"], COMMON_WORK, ["finance", "clients", "commercial-ops"], COMMON_TAIL],
@@ -217,7 +220,8 @@ const PREFIX_KEYS: readonly (readonly [string, V63NavKey])[] = [
   ["/company-hub", "company-hub"],
   ["/chat", "chat"],
   ["/notifications", "notifications"],
-  [V63_HREF.moduleMap, "module-map"],
+  // Link cũ của Bản đồ module (đang chuyển sang tab Quyền theo vai trò) → mục Hệ thống.
+  [V63_HREF.moduleMap, "data-hub"],
 ];
 
 /** Mục menu V6.3 đang mở theo URL (null = trang ngoài menu: Goals, Hồ sơ…). `search` = query (Việc và Lịch cùng /calendar). */

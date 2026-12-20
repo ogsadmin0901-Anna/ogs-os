@@ -220,3 +220,48 @@ BEGIN
       CHECK ("action" IN ('LOCK', 'UNLOCK') AND ("action" <> 'UNLOCK' OR length(btrim(coalesce("reason", ''))) > 0));
   END IF;
 END $$;
+
+-- ── Tài khoản & hàng chờ phân công lại (OGS-168) ───────────────────────────────────────────────────────────
+-- Cùng nội dung với prisma/sql/2026-12-19-ogs168-account-status.sql (file đó chạy 1 lần; ở đây chạy lại mỗi lần phát hành).
+-- 1) Cột "locked" là bản sao của account_status = 'LOCKED': code ghi cột nào thì trigger chỉnh cột kia cho khớp (code cũ bật / tắt bot
+--    bằng "locked" vẫn đúng). Tài khoản hệ thống (bot, role SYSTEM) không đăng nhập bằng mật khẩu → không có bước Chờ kích hoạt.
+CREATE OR REPLACE FUNCTION ogs_user_account_status_sync() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW."locked" THEN
+      NEW."account_status" := 'LOCKED';
+    ELSIF NEW."account_status" = 'LOCKED' THEN
+      NEW."locked" := true;
+    END IF;
+  ELSIF NEW."account_status" IS DISTINCT FROM OLD."account_status" THEN
+    NEW."locked" := (NEW."account_status" = 'LOCKED');
+  ELSIF NEW."locked" IS DISTINCT FROM OLD."locked" THEN
+    NEW."account_status" := CASE
+      WHEN NEW."locked" THEN 'LOCKED'::"AccountStatus"
+      WHEN OLD."account_status" = 'LOCKED' THEN 'ACTIVE'::"AccountStatus"
+      ELSE OLD."account_status"
+    END;
+  END IF;
+  IF NEW."role" = 'SYSTEM' AND NEW."account_status" = 'PENDING' THEN
+    NEW."account_status" := 'ACTIVE';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS "user_account_status_sync" ON "user";
+CREATE TRIGGER "user_account_status_sync" BEFORE INSERT OR UPDATE OF "locked", "account_status", "role" ON "user"
+  FOR EACH ROW EXECUTE FUNCTION ogs_user_account_status_sync();
+
+-- 2) Mỗi mục hàng chờ trỏ đúng 1 việc HOẶC 1 việc con; không trùng (người bị khóa, việc) khi đang Chờ — khóa lại không tạo trùng.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'reassign_queue_one_task_check') THEN
+    ALTER TABLE "reassign_queue" ADD CONSTRAINT "reassign_queue_one_task_check" CHECK (num_nonnulls("work_item_id", "subtask_id") = 1);
+  END IF;
+END $$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS "reassign_queue_pending_work_item_uq"
+  ON "reassign_queue" ("user_id", "work_item_id") WHERE "status" = 'PENDING' AND "work_item_id" IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "reassign_queue_pending_subtask_uq"
+  ON "reassign_queue" ("user_id", "subtask_id") WHERE "status" = 'PENDING' AND "subtask_id" IS NOT NULL;

@@ -15,7 +15,7 @@ export function WeeklyReport({ data }: { data: WeeklyReportData }) {
   const formatShort = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
   return (
-    <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+    <Card className="border-0 bg-white shadow-none">
       <CardHeader className="pb-3">
         <CardTitle className="text-[13px] font-medium text-slate-500">
           Weekly Report — {formatShort(data.weekStart)} to {formatShort(weekEnd)}

@@ -124,7 +124,7 @@ test("tên mục hiện cho người dùng chỉ có chữ, không có số 01�
     "Commerce Operations",
     "Báo cáo & Tài chính",
     "Nhân sự & Phân quyền",
-    "Data Hub",
+    "Hệ thống",
     "Company Hub",
     "Chat",
   ]);
@@ -137,7 +137,7 @@ test("banner: mục 01–09 chỉ hiện tên, không số; trang cũ lấy tên
     eyebrow: "OGS OS / Khách hàng",
     title: "Khách hàng & CRM",
   });
-  assert.equal(bannerFor("/data-hub", "", SPACES, "OGS OS").title, "Data Hub");
+  assert.equal(bannerFor("/data-hub", "", SPACES, "OGS OS").title, "Hệ thống");
   assert.equal(bannerFor("/calendar", "view=tasks", SPACES, "OGS OS").title, "Việc của tôi");
   assert.equal(bannerFor("/users/agents/x", "", SPACES, "OGS OS").title, "Agent AI");
   assert.equal(bannerFor("/users", "", SPACES, "OGS OS").title, "Users");

@@ -111,6 +111,12 @@
             "nhanSu": "Nhân sự",
             "vaiTroVaQuyenToan": "Vai trò và quyền toàn ứng dụng theo menu. Mỗi người giữ một hoặc nhiều vai trò; quyền là hợp các vai trò. Quản trị viên luôn có mọi quyền."
           }
+        },
+        "reassign": {
+          "page": {
+            "title": "Hàng chờ phân công lại",
+            "subtitle": "Việc của người đã bị khóa — chọn người nhận cho từng việc. Việc vẫn giữ người làm cũ tới khi được giao lại."
+          }
         }
       },
       "notFound": {
@@ -572,6 +578,7 @@
       "tatCaViec": "Tất cả việc",
       "pheDuyet": "Phê duyệt",
       "mauViecDinhKy": "Mẫu việc định kỳ",
+      "hangChoPhanCongLai": "Hàng chờ phân công lại",
       "phuLuc": "Phụ lục",
       "tongQuan": "Tổng quan",
       "trangChu": "Trang chủ",
@@ -579,7 +586,8 @@
       "banDoModule": "Bản đồ module & quyền",
       "ceoOverview": "CEO Overview",
       "trangChuFinance": "Trang chủ Finance",
-      "trangChuPeople": "Trang chủ People"
+      "trangChuPeople": "Trang chủ People",
+      "heThong": "Hệ thống"
     },
     "calendar": {
       "productWeek": {
@@ -3444,7 +3452,9 @@
         "danhMuc": "Danh mục",
         "nhanSu": "Nhân sự",
         "dong": "Đóng",
-        "phanQuyen": "Phân quyền"
+        "phanQuyen": "Phân quyền",
+        "hangChoPhanCongLai": "Hàng chờ phân công lại",
+        "taiKhoan": "Tài khoản"
       },
       "orgChart": {
         "chuaCoPhongBan": "Chưa có phòng ban",
@@ -3963,7 +3973,8 @@
         "dangTim": "Đang tìm…",
         "ketQuaTimKiem": "Kết quả tìm kiếm",
         "ketQua": "{label}: {value} kết quả",
-        "maCu": "Mã cũ"
+        "maCu": "Mã cũ",
+        "phimTatTim": "Ctrl K"
       },
       "osUi": {
         "chuaCoDuLieu": "Chưa có dữ liệu",
@@ -4018,7 +4029,7 @@
         "title": "Không có quyền",
         "area": {
           "projects": "Bạn không có quyền xem Dự án & Công việc. Đã đưa bạn về Trang chủ.",
-          "data-hub": "Bạn không có quyền xem Data Hub. Đã đưa bạn về Trang chủ.",
+          "data-hub": "Bạn không có quyền xem trang Hệ thống. Đã đưa bạn về Trang chủ.",
           "hr": "Bạn không có quyền xem Nhân sự & Phân quyền. Đã đưa bạn về Trang chủ."
         }
       },
@@ -8657,7 +8668,7 @@
         "colActions": "Thao tác",
         "noMatches": "Không có người dùng nào phù hợp",
         "statusLocked": "Đã khoá",
-        "statusActive": "Đang mở",
+        "statusActive": "Đang hoạt động",
         "edit": "Sửa",
         "lock": "Khoá",
         "unlock": "Mở khoá",
@@ -8677,13 +8688,23 @@
         "fieldPassword": "Mật khẩu",
         "fieldPasswordKeep": "Mật khẩu (để trống nếu giữ nguyên)",
         "fieldRole": "Vai trò",
-        "roleChangeNeedsPermission": "— đổi vai trò cần quyền quản lý vai trò",
+        "roleChangeNeedsPermission": "— đổi vai trò cần quyền đổi vai trò",
         "cancel": "Huỷ",
         "saving": "Đang lưu…",
         "update": "Cập nhật",
         "create": "Tạo",
         "deleteTitle": "Xoá người dùng?",
-        "deleteDescription": "Xoá người dùng {name}? Không thể hoàn tác."
+        "deleteDescription": "Xoá người dùng {name}? Không thể hoàn tác.",
+        "statusPending": "Chờ kích hoạt",
+        "lockTitle": "Khóa tài khoản?",
+        "lockDescription": "Khóa {name}? Người này bị đăng xuất ngay và không đăng nhập được nữa. Việc đang mở của người này vào hàng chờ phân công lại để chọn người nhận.",
+        "userLockedQueued": "Đã khóa — {count} việc vào hàng chờ phân công lại",
+        "salaryOn": "Bật xem lương",
+        "salaryOff": "Tắt xem lương",
+        "salaryBadge": "Xem lương",
+        "salaryHint": "Quyền xem lương riêng của người này (chỉ CEO bật / tắt)",
+        "salaryEnabled": "Đã bật quyền xem lương cho {name}",
+        "salaryDisabled": "Đã tắt quyền xem lương riêng của {name}"
       },
       "userActivity": {
         "column": "Hoạt động",
@@ -8704,6 +8725,25 @@
         "filterAll": "Tất cả",
         "filterOnline": "Online",
         "filterOffline": "Offline"
+      },
+      "reassignQueue": {
+        "loading": "Đang tải hàng chờ…",
+        "loadFailed": "Không tải được hàng chờ phân công lại",
+        "forbiddenTitle": "Không có quyền xem hàng chờ phân công lại",
+        "emptyTitle": "Không có việc nào chờ phân công lại",
+        "emptyHint": "Khi khóa một tài khoản, việc đang mở của người đó sẽ hiện ở đây để chọn người nhận.",
+        "colTask": "Việc",
+        "colOldUser": "Người làm cũ",
+        "colQueuedAt": "Ngày vào hàng chờ",
+        "colReceiver": "Người nhận",
+        "subtaskOf": "Việc con của {code}",
+        "pickReceiver": "Chọn người nhận",
+        "noReceiver": "Không có ai Đang hoạt động trong không gian này",
+        "pickFirst": "Chọn người nhận trước",
+        "assign": "Giao",
+        "assigning": "Đang giao…",
+        "assigned": "Đã đổi người làm",
+        "assignFailed": "Không giao được việc"
       }
     },
     "waiting": {
@@ -9006,6 +9046,7 @@
         "ban": "Bạn",
         "roleCua": "Vai trò của {name}",
         "chiAdminDoiDuocRole": "Chỉ Quản trị viên đổi được vai trò này / vai trò của tài khoản này",
+        "chiCeoGanDuocRole": "Chỉ CEO gán / gỡ được vai trò CEO và vai trò có quyền xem lương hoặc cấp lương",
         "canQuyenQuanLyRole": "Cần quyền quản lý vai trò",
         "goRole": "Gỡ vai trò {name}",
         "ganRole": "Gán vai trò {name}",
@@ -9384,6 +9425,16 @@
         "khongLuuDuoc": "Không lưu được kết quả, thử lại",
         "linkGoiY": "https://…"
       }
+    },
+    "dataHub": {
+      "title": "Hệ thống",
+      "tabRoles": "Quyền theo vai trò",
+      "roleMatrix": {
+        "note": "Chỉ để xem: vai trò nào dùng được phân hệ nào (✓ có quyền, – không có quyền).",
+        "role": "Vai trò",
+        "yes": "Có quyền",
+        "no": "Không có quyền"
+      }
     }
   },
   "hooks": {
@@ -9705,7 +9756,7 @@
         "commerce": "Commerce Operations",
         "finance": "Báo cáo & Tài chính",
         "hr": "Nhân sự & Phân quyền",
-        "data-hub": "Data Hub",
+        "data-hub": "Hệ thống",
         "company-hub": "Company Hub",
         "chat": "Chat",
         "all-work": "Tất cả việc"
@@ -10260,6 +10311,9 @@
         "users_create": "Tạo người dùng",
         "users_edit": "Sửa / khoá người dùng, đặt lại mật khẩu",
         "users_delete": "Xoá người dùng",
+        "users_role": "Đổi vai trò (loại tài khoản) của người dùng, tạo người dùng với vai trò bất kỳ trừ Quản trị",
+        "users_reassign": "Hàng chờ phân công lại: xem và chọn người nhận việc của người bị khóa",
+        "users_salary_grant": "Cấp / thu quyền xem lương cho từng người (chỉ CEO — Quản trị không tự có)",
         "menus_manage": "Cấu hình menu trái: tạo bộ menu, gán người dùng",
         "roles_view": "Xem Vai trò & phân quyền (thấy menu)",
         "roles_manage": "Tạo / sửa vai trò, chỉnh phân quyền, gán vai trò cho người dùng",
@@ -10280,7 +10334,7 @@
         "finance_manage": "Quản lý Tài chính: tạo / sửa / xoá hợp đồng, hóa đơn, chặng thu, khoản chi, giao dịch NH, nhà cung cấp; chốt / mở kỳ (có luôn quyền Xem)",
         "commerce_view": "Xem Commerce Operations: thấy mục 04, mở trang Commerce Operations, xem hồ sơ vận hành, chiến dịch quảng cáo, số liệu, nhật ký thay đổi",
         "commerce_manage": "Quản lý Commerce Operations: tạo / sửa / lưu trữ hồ sơ vận hành và chiến dịch quảng cáo, nhập số liệu tay / CSV, chuyển trạng thái (có luôn quyền Xem)",
-        "datahub_view": "Xem Data Hub: thấy mục Data Hub, mở trang Data Hub",
+        "datahub_view": "Xem Hệ thống: thấy mục Hệ thống, mở trang Hệ thống (Data Hub)",
         "datahub_agent_manage": "Sửa Điều khiển Agent: hồ sơ vận hành bot, Dừng / Chạy lại, bật / tắt Chỉ đọc",
         "datahub_kpi_manage": "Từ điển KPI: tạo / sửa KPI, tạo phiên bản, chốt số theo kỳ, thêm / gỡ nơi dùng",
         "datahub_formula_view": "Xem công thức nội bộ (công thức KPI, công thức các trường tự tính)",
@@ -10289,7 +10343,7 @@
         "companyHub_core_view": "Xem tài liệu Nội bộ cốt lõi của Company Hub: thấy, tạo và sửa bản ghi Nội bộ cốt lõi",
         "work_items_view_all": "Xem tất cả việc: thấy mục Tất cả việc, xem chỉ đọc mọi việc ở mọi không gian (kể cả không gian chưa là thành viên, việc có mức bảo mật)",
         "ceo_overview": "Xem CEO Overview (trang tổng quan của CEO)",
-        "modulemap_view": "Xem Bản đồ module & quyền",
+        "modulemap_view": "Xem Quyền theo vai trò (tab của trang Hệ thống)",
         "people_view": "Xem People: thấy mục People và Trang chủ People",
         "clients_view": "Xem Clients: thấy mục Clients (Manager / Staff: khách team mình)",
         "clients_view_all": "Xem toàn bộ khách của mọi team",
@@ -10318,7 +10372,7 @@
         "ceo": "Tổng quan CEO",
         "finance": "Tài chính",
         "commerce": "Commerce Operations",
-        "datahub": "Data Hub",
+        "datahub": "Hệ thống",
         "companyHub": "Company Hub",
         "workItems": "Tất cả việc",
         "clients": "Clients",
@@ -10601,12 +10655,11 @@
         "finance": "Finance",
         "commercial-ops": "Commercial Operations",
         "people": "People",
-        "data-hub": "Kho dữ liệu",
+        "data-hub": "Hệ thống",
         "company-hub": "Company Hub",
         "chat": "Chat",
         "notifications": "Notification",
-        "feedback": "Gửi góp ý",
-        "module-map": "Bản đồ module & quyền"
+        "feedback": "Gửi góp ý"
       },
       "role": {
         "ceo": "CEO",
@@ -11749,6 +11802,22 @@
     "taskCuaKhachChiLuuVaoClients": "Việc của khách chỉ lưu vào không gian Khách hàng (CRM) — không lưu sang không gian khác",
     "duAnKhongNamTrongClients": "Dự án không nằm trong không gian Khách hàng (CRM) — chọn dự án khác hoặc để trống",
     "taskCuaKhachChiLoaiTask": "Việc của khách chỉ tạo được loại Việc",
+    "khongTuKhoaChinhMinh": "Không tự khóa chính mình",
+    "khongTheKhoaAdminCuoiCung": "Không thể khoá, xoá hoặc hạ quyền Quản trị đang hoạt động cuối cùng",
+    "khongTheKhoaCeoCuoiCung": "Không thể khóa hoặc xoá CEO đang hoạt động cuối cùng",
+    "chiCeoDuocCapQuyenLuong": "Chỉ CEO được cấp / thu quyền xem lương",
+    "taiKhoanHeThongKhongCapLuong": "Tài khoản hệ thống không được cấp quyền xem lương",
+    "canQuyenHangChoPhanCong": "Cần quyền xử lý hàng chờ phân công lại",
+    "mucHangChoKhongCon": "Mục hàng chờ không còn — tải lại trang",
+    "mucHangChoDaPhanCong": "Mục này đã được phân công — tải lại trang",
+    "nguoiNhanPhaiDangHoatDong": "Người nhận phải là tài khoản Đang hoạt động và là thành viên không gian của việc",
+    "chonNguoiNhanKhacNguoiBiKhoa": "Chọn người nhận khác người đã bị khóa",
+    "canQuyenDoiVaiTroDeDoi": "Cần quyền đổi vai trò để đổi vai trò của người dùng",
+    "canQuyenDoiVaiTroDeTao": "Cần quyền đổi vai trò để tạo người dùng với vai trò khác {role}",
+    "khongTheGoVaiTroCeoCuoiCung": "Không thể gỡ vai trò CEO của CEO đang hoạt động cuối cùng",
+    "chiCeoDoiDangNhapTaiKhoanLuong": "Chỉ CEO hoặc Quản trị được đổi mật khẩu, tên đăng nhập của tài khoản CEO hoặc có quyền xem lương",
+    "viecDaCoNguoiNhan": "Việc đã có người nhận hoặc đã đóng — đã gỡ khỏi hàng chờ",
+    "chiCeoGanVaiTroCeo": "Chỉ CEO được gán hoặc gỡ vai trò CEO, quyền xem lương và quyền cấp lương",
     "vaiTroMoiGanOCot": "Vai trò V6.3 (CEO, Commercial Manager, Commercial Staff, Finance, People) gán ở ô Vai trò V6.3 của người dùng, không gán ở đây",
     "vaiTroMoiKhongHopLe": "Vai trò V6.3 không hợp lệ",
     "botKhongGanVaiTroMoi": "Tài khoản hệ thống (bot) không gán vai trò V6.3",
@@ -11804,6 +11873,11 @@
     "chuaCoSpaceHrFinPhuLuc": "Chưa có nơi lưu HR & FIN để tạo việc Soạn phụ lục — nhờ Quản trị tạo trước",
     "khachChuaChuyenActive": "Khách chưa chuyển sang Active vì còn thiếu: {missing}",
     "danhMucChuaCoActive": "Danh mục trạng thái hồ sơ chưa có Active — khách giữ trạng thái cũ",
+    "baoGiaDaNopKhongDoiFile": "Báo giá đã nộp — không đổi file được nữa, muốn sửa thì tạo Phiên bản mới",
+    "ngayXacNhanSauHomNay": "Ngày khách xác nhận không được sau hôm nay",
+    "ngayXacNhanTruocNgayGui": "Ngày khách xác nhận ({confirmed}) trước ngày gửi báo giá ({sent}) — kiểm lại ngày",
+    "khachDaXacNhanBaoGiaKhongXoa": "Khách đã xác nhận báo giá — không xoá được khách (giữ dấu xác nhận của khách)",
+    "coKhachDaXacNhanBaoGiaKhongXoa": "Có khách đã xác nhận báo giá ở đây — không xoá được (giữ dấu xác nhận của khách)",
     "khongTimThayPhuLuc": "Không tìm thấy phụ lục",
     "banKhongCoQuyenPhuLuc": "Bạn không có quyền làm thao tác này với phụ lục / hợp đồng",
     "chiCeoDuyetPhuLuc": "Chỉ CEO duyệt được phụ lục",

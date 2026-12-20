@@ -17,7 +17,7 @@ import { useRoleDrafts } from "@/components/permissions/use-role-drafts";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { actionErrorMessage, localizeActionText } from "@/lib/action-error";
 import { EXPLICIT_ONLY_PERMISSIONS } from "@/lib/rbac/catalog";
-import { roleDeleteBlock, type RoleInfo } from "@/lib/rbac/role-admin-model";
+import { CEO_ONLY_GRANT, CEO_ONLY_PERMISSIONS, keepCeoOnlyPermission, roleDeleteBlock, type RoleInfo } from "@/lib/rbac/role-admin-model";
 import { PERMISSION_LABELS_NS } from "@/components/permissions/permission-labels";
 import { GLOBAL_MATRIX_LEGEND, GLOBAL_MODULE_ICONS, GLOBAL_SUMMARY_HIGHLIGHTS, globalMatrixGroups, globalMatrixRules, menuCountPhrase } from "./global-matrix-config";
 import { RoleCreateDialog } from "./role-create-dialog";
@@ -56,6 +56,8 @@ interface RolesManagerProps {
   isAdmin: boolean;
   /** Admin hệ thống (OGS-127) — đổi tên / màu / mô tả, xoá role ở ngăn chi tiết. */
   canEditRoleInfo: boolean;
+  /** OGS-168: CEO — người duy nhất gán / gỡ vai trò CEO và bật / tắt ô quyền cấp lương (máy chủ kiểm lại). */
+  isCeo: boolean;
 }
 
 /**
@@ -63,7 +65,7 @@ interface RolesManagerProps {
  * (docs/permissions-ui/DESIGN.md): sửa theo nháp, "Lưu thay đổi" gọi setRolePermission cho TỪNG ô đã đổi (như trước,
  * khi mỗi ô lưu ngay). Admin (isAdmin) luôn full quyền — cột khoá.
  */
-export function RolesManager({ roles, permissions, users, canManage, canViewUsers, currentUserId, isAdmin, canEditRoleInfo }: RolesManagerProps) {
+export function RolesManager({ roles, permissions, users, canManage, canViewUsers, currentUserId, isAdmin, canEditRoleInfo, isCeo }: RolesManagerProps) {
   const tGlobalMatrixConfig = useTranslations("components.roles.globalMatrixConfig");
   const t = useTranslations("components.roles.rolesManager");
   const router = useRouter();
@@ -82,7 +84,14 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
     setOverrides({});
   }
   const draftRoles = useMemo(() => roles.map((r) => ({ key: r.id, permissions: overrides[r.id] ?? r.permKeys })), [roles, overrides]);
-  const { drafts, setDrafts, dirtyKeys, dirtySet, changeCount, current, saved, setRole } = useRoleDrafts(draftRoles, groups);
+  const { drafts, setDrafts, dirtyKeys, dirtySet, changeCount, current, saved, setRole: setRoleDraft } = useRoleDrafts(draftRoles, groups);
+  // OGS-168: không phải CEO → ô xem lương / cấp lương mờ, không bấm được, di chuột thấy lý do (máy chủ cũng từ chối).
+  // keepCeoOnlyPermission chặn thêm ở nháp phòng khi ô bị đổi qua đường khác.
+  const ceoLockedRows = useMemo(
+    () => (isCeo ? undefined : { keys: new Set(CEO_ONLY_PERMISSIONS), reason: localizeActionText(CEO_ONLY_GRANT) }),
+    [isCeo],
+  );
+  const setRole = (key: string, next: readonly string[]) => setRoleDraft(key, keepCeoOnlyPermission(next, saved(key), isCeo));
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
   const [delTarget, setDelTarget] = useState<Role | null>(null);
@@ -241,6 +250,7 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
           busy={saving}
           onChange={setRole}
           legend={GLOBAL_MATRIX_LEGEND(tGlobalMatrixConfig)}
+          lockedRows={ceoLockedRows}
         />
 
         {canManage && <UnsavedBar changeCount={changeCount} roleNames={dirtyNames} saving={saving} onReset={() => setDrafts({})} onSave={save} />}
@@ -254,6 +264,7 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
           canManage={canManage}
           currentUserId={currentUserId}
           isAdmin={isAdmin}
+          isCeo={isCeo}
         />
       )}
 
@@ -283,6 +294,7 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
           canEditInfo={canEditRoleInfo}
           saving={saving}
           onChangePerms={setRole}
+          lockedRows={ceoLockedRows}
           onSave={(info) => savePanel(openRole, info)}
           onDelete={() => setDelTarget(openRole)}
           onClose={() => setOpenId(null)}

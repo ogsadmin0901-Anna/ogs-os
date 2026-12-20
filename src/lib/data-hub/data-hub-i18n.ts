@@ -7,9 +7,9 @@ import { formatDate } from "@/lib/locale-format";
 export type DataHubLocale = "vi" | "en";
 
 const vi = {
-  "page.title": "Data Hub",
+  "page.title": "Hệ thống",
   "page.note": "Agent Control quản lý các bot AI chạy trong OS. Từ điển KPI giữ định nghĩa KPI theo phiên bản để số quá khứ không đổi.",
-  "page.loadError": "Không tải được dữ liệu Data Hub. Bấm Thử lại — nếu vẫn lỗi, hãy báo quản trị viên.",
+  "page.loadError": "Không tải được dữ liệu trang Hệ thống. Bấm Thử lại — nếu vẫn lỗi, hãy báo quản trị viên.",
   "tab.agents": "Agent Control",
   "tab.kpi": "Từ điển KPI & Công thức",
   "lang.label": "Ngôn ngữ",
@@ -236,9 +236,9 @@ const vi = {
 export type DataHubMsgKey = keyof typeof vi;
 
 const en: Record<DataHubMsgKey, string> = {
-  "page.title": "Data Hub",
+  "page.title": "System",
   "page.note": "Agent Control manages the AI bots running in the OS. The KPI dictionary keeps versioned KPI definitions so past numbers never change.",
-  "page.loadError": "Could not load Data Hub. Press Retry — if it still fails, contact an administrator.",
+  "page.loadError": "Could not load the System page. Press Retry — if it still fails, contact an administrator.",
   "tab.agents": "Agent Control",
   "tab.kpi": "KPI Dictionary & Formulas",
   "lang.label": "Language",

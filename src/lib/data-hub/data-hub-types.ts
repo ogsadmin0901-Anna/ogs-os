@@ -3,12 +3,18 @@
 import type { ControlAction } from "@/lib/agent/control-model";
 import type { KpiGrain } from "@/lib/data-hub/kpi-model";
 
-export type DataHubTab = "agents" | "kpi";
-export const DATA_HUB_TABS: readonly DataHubTab[] = ["agents", "kpi"];
+/** Tab của trang Hệ thống (OGS-183 — trước là Data Hub). "roles" = Quyền theo vai trò, chỉ người có modulemap.view (CEO) thấy. */
+export type DataHubTab = "agents" | "kpi" | "roles";
+export const DATA_HUB_TABS: readonly DataHubTab[] = ["agents", "kpi", "roles"];
 
 export function parseDataHubTab(v: string | string[] | undefined): DataHubTab {
   const s = Array.isArray(v) ? v[0] : v;
-  return s === "kpi" ? "kpi" : "agents";
+  return s === "kpi" || s === "roles" ? s : "agents";
+}
+
+/** Tab người xem thấy: bỏ "Quyền theo vai trò" khi không có quyền xem bảng quyền. */
+export function visibleDataHubTabs(canViewRoles: boolean): DataHubTab[] {
+  return DATA_HUB_TABS.filter((t) => t !== "roles" || canViewRoles);
 }
 
 export interface PersonRef {

@@ -11,7 +11,7 @@ interface TestCaseExcelPanelProps {
 
 export function TestCaseExcelPanel({ testCaseId, fileUrl }: TestCaseExcelPanelProps) {
   return (
-    <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+    <Card className="border-0 bg-white shadow-none">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <CardTitle className="text-[13px] font-semibold text-slate-900">Excel Test Sheet</CardTitle>

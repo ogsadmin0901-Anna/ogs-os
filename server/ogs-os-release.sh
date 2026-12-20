@@ -121,10 +121,15 @@ stop_push() {
 # bảng / index, thêm giá trị enum, ALTER TABLE chỉ gồm ADD …) thì áp trong 1 transaction rồi push lại. Có lệnh khác (DROP, ALTER COLUMN,
 # RENAME, …) → vẫn dừng chờ người như cũ. Dữ liệu cũ vi phạm (trùng giá trị unique, cột NOT NULL không mặc định) → transaction lỗi,
 # Postgres huỷ hết, DB giữ nguyên, lượt phát hành dừng.
+# Ngoại lệ duy nhất: DROP INDEX của index mà prisma/sql/bootstrap.sql tạo lại ("CREATE … INDEX IF NOT EXISTS", bước 4 ngay sau) — Prisma
+# không biết các index đó (unique riêng phần, index GIN…) nên lần db push nào cũng xoá rồi bootstrap dựng lại; đi đường SQL này cũng vậy.
+# 19/12 kẹt 4 lượt (OGS-177 → OGS-174) chỉ vì DROP INDEX "work_item_task_code_uq".
 additive_only() {
-  python3 - "$1" <<'PY'
+  python3 - "$1" "$2" <<'PY'
 import re, sys
 text = open(sys.argv[1], encoding="utf-8").read()
+boot = open(sys.argv[2], encoding="utf-8").read() if len(sys.argv) > 2 and sys.argv[2] else ""
+recreated = set(re.findall(r'CREATE\s+(?:UNIQUE\s+)?INDEX\s+IF\s+NOT\s+EXISTS\s+"?([A-Za-z0-9_]+)"?', boot, re.I))
 # Bỏ chú thích + dòng thông báo của Prisma (nếu lẫn vào stdout).
 NOISE = re.compile(r"^(--|Environment variables loaded|Prisma schema loaded|Datasource )")
 body = "\n".join(l for l in text.splitlines() if l.strip() and not NOISE.match(l.lstrip()))
@@ -141,6 +146,9 @@ ok_single = [
     re.compile(rf"^ALTER TYPE {NAME} ADD VALUE '[^']*'$"),
 ]
 for s in stmts:
+    m = re.match(r'^DROP INDEX "([A-Za-z0-9_]+)"$', s)
+    if m and m.group(1) in recreated:
+        continue
     if re.search(r"\b(DROP|RENAME|TRUNCATE)\b|ALTER COLUMN", s):
         sys.exit(f"lệnh không chỉ thêm: {s[:160]}")
     if any(p.match(s) for p in ok_single):
@@ -149,7 +157,7 @@ for s in stmts:
     if m and all(c.strip().startswith("ADD ") for c in re.split(r",\s*\n", m.group(1))):
         continue
     sys.exit(f"lệnh không chỉ thêm: {s[:160]}")
-print(f"{len(stmts)} lệnh, tất cả chỉ thêm")
+print(f"{len(stmts)} lệnh, tất cả chỉ thêm (DROP INDEX chỉ với index bootstrap.sql dựng lại)")
 PY
 }
 
@@ -161,7 +169,7 @@ if ! db_push; then
     || stop_push "prisma db push dừng và không sinh được SQL để so — bản đang chạy giữ nguyên"
   echo "── SQL Prisma muốn chạy ──"
   cat "$DIFF_SQL"
-  if ! additive_only "$DIFF_SQL"; then
+  if ! additive_only "$DIFF_SQL" "$SNAP/_release/sql/bootstrap.sql"; then
     stop_push "prisma db push dừng: có thay đổi không chỉ thêm (xem SQL ở trên) — bản đang chạy giữ nguyên. Chạy SQL tay đã duyệt rồi phát hành lại"
   fi
   echo "🧩 Thay đổi chỉ thêm — áp trong 1 transaction rồi db push lại"

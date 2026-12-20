@@ -76,11 +76,11 @@ function NameCell({ name, level, url, href }: { name: string; level: TemplateRow
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-1.5">
       {href ? (
-        <Link href={href} className="font-semibold text-[#1A2B20] hover:underline">
+        <Link href={href} className="font-semibold text-os-ink hover:underline">
           {name}
         </Link>
       ) : (
-        <span className="font-semibold text-[#1A2B20]">{name}</span>
+        <span className="font-semibold text-os-ink">{name}</span>
       )}
       <SharingChip level={level} />
       <LinkWarning url={url} />
@@ -291,12 +291,12 @@ export function TrainingTab({ rows, q, canManage, canViewCore, options }: TabPro
           ) : (
             <>
               {pack.length > 0 && (
-                <SectionCard title={t("training.onboardingTitle")} subtitle={t("training.onboardingSubtitle")} className="border-[#377301]">
+                <SectionCard title={t("training.onboardingTitle")} subtitle={t("training.onboardingSubtitle")} className="border-os-accent">
                   <ol className="space-y-2">
                     {pack.map((r, i) => (
-                      <li key={r.id} className="flex flex-col gap-2 rounded-lg border border-[#E5EAE6] bg-[#F3F6F4] p-3 sm:flex-row sm:items-center sm:justify-between">
+                      <li key={r.id} className="flex flex-col gap-2 rounded-lg border border-os-line bg-os-input p-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex min-w-0 items-start gap-2">
-                          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#1E3A2B] text-[11px] font-bold text-white" aria-label={t("training.step", { n: i + 1 })}>
+                          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-os-primary text-[11px] font-bold text-white" aria-label={t("training.step", { n: i + 1 })}>
                             {i + 1}
                           </span>
                           <NameCell name={r.topic} level={r.sharingLevel} url={primaryLinkUrl(r.links)} href={readHref(r)} />

@@ -54,7 +54,7 @@ export function WeekProgressSummary({ person, weekStart, meId }: { person: strin
   return (
     <section
       aria-label={t("tienDoCongViecTuan")}
-      className="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+      className="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-none"
       data-week-progress-summary
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

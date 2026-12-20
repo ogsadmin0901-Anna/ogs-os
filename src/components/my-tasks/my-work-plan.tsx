@@ -333,7 +333,7 @@ function PlanChip({ entry, now, onOpen }: { entry: MyWorkEntry; now: Date; onOpe
       data-plan-item={entry.kind}
       data-task-id={entry.id}
       data-overdue={overdue ? "true" : undefined}
-      className={`flex w-full min-w-0 flex-col gap-1 rounded-lg border bg-white px-2 py-1.5 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-blue-300 ${FOCUS_RING} ${
+      className={`flex w-full min-w-0 flex-col gap-1 rounded-lg border bg-white px-2 py-1.5 text-left shadow-none transition-colors hover:border-blue-300 ${FOCUS_RING} ${
         overdue ? "border-red-200 border-l-[3px] border-l-red-500" : "border-slate-200"
       }`}
     >

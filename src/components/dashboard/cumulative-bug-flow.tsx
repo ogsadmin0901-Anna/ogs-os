@@ -11,7 +11,7 @@ interface FlowEntry {
 
 export function CumulativeBugFlow({ data }: { data: FlowEntry[] }) {
   return (
-    <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+    <Card className="border-0 bg-white shadow-none">
       <CardHeader className="pb-2">
         <CardTitle className="text-[13px] font-medium text-slate-500">
           Cumulative Bug Flow (30 Days)

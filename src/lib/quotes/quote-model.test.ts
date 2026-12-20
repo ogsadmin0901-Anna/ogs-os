@@ -6,6 +6,7 @@ import {
   QuoteError,
   addWorkingDays,
   appendixTaskDescription,
+  canEditQuoteFile,
   canSupersede,
   cleanQuoteFileUrl,
   confirmProblem,
@@ -16,12 +17,14 @@ import {
   quoteAbilities,
   quoteActorOf,
   quoteCan,
+  quoteConfirmBeforeSentMessage,
   quoteDto,
+  quoteFileLockedMessage,
   quoteWrongVersionMessage,
   type QuoteAction,
   type QuoteActor,
 } from "./quote-model";
-import type { WorkViewScope } from "@/lib/tasks/work-view-model";
+import { workViewScopeOf, type ViewerFacts, type WorkViewScope } from "@/lib/tasks/work-view-model";
 
 // OGS-176 — luật thuần của Báo giá. Luồng DB thật (AC1–AC3, gọi song song): quote-store.db.test.ts.
 
@@ -72,11 +75,73 @@ test("AC4: Quản lý duyệt để trình / gửi / lưu xác nhận khách nh�
   assert.equal(quoteCan(manager, teamA, "ceo-approve"), false, "duyệt cuối chỉ CEO");
 });
 
-test("People không thấy báo giá; Finance kiêm Nhân viên: hợp quyền", () => {
+test("People không thấy báo giá; Finance kiêm Quản lý / Nhân viên vẫn CHỈ XEM (cùng luật isCustomerReadOnly OGS-174)", () => {
   assert.deepEqual(allowed(people, teamA), []);
-  const both = quoteActorOf("u1", limited(["finance", "staff"], ["team-a"]));
-  assert.deepEqual(allowed(both, teamA), ["view", "create", "edit", "new-version", "submit"]);
-  assert.deepEqual(allowed(both, teamB), ["view"]);
+  const finStaff = quoteActorOf("u1", limited(["finance", "staff"], ["team-a"]));
+  assert.deepEqual(allowed(finStaff, teamA), ["view"]);
+  assert.deepEqual(allowed(finStaff, teamB), ["view"]);
+  const finManager = quoteActorOf("u1", limited(["finance", "manager"], ["team-a"]));
+  assert.deepEqual(allowed(finManager, teamA), ["view"]);
+  assert.equal(quoteAbilities(finManager, teamA).confirm, false);
+});
+
+// ---------- Vai trò V6.3 (OGS-166): 5 tài khoản test chỉ có role v63_*, team của khách = crm_customer.team_id (spec mục 8) ----------
+
+/** Phạm vi như work-view-server nạp cho tài khoản test V6.3: không vai trò cũ; Team "t1" do v63.mgr quản lý, v63.staff thuộc t1. */
+function v63Actor(code: "ceo" | "mgr" | "staff" | "fin" | "ppl"): QuoteActor {
+  const facts: ViewerFacts = {
+    userId: `v63.${code}`,
+    isAdmin: false,
+    isBot: false,
+    roleKeys: [`v63_${code}`],
+    teamId: code === "mgr" || code === "staff" ? "t1" : null,
+    managedTeamIds: code === "mgr" ? ["t1"] : [],
+  };
+  return quoteActorOf(facts.userId, workViewScopeOf(facts));
+}
+
+/** Khách gắn team t1 do v63.staff phụ trách; khách gắn team t2; khách gắn team t1 do người khác phụ trách. */
+const v63TeamCustomer = { ownerId: "v63.staff", teamId: "t1" };
+const v63OtherTeam = { ownerId: "other", teamId: "t2" };
+const v63SameTeamPeer = { ownerId: "peer", teamId: "t1" };
+
+test("V6.3: 5 vai trò v63_* × các hành động báo giá (AC1, AC4)", () => {
+  const writer = ["view", "create", "edit", "new-version", "submit"];
+  const mgr = [...writer, "mgr-approve", "send", "confirm"];
+  const expected: Record<"ceo" | "mgr" | "staff" | "fin" | "ppl", { team: string[]; other: string[]; peer: string[] }> = {
+    ceo: { team: ALL, other: ALL, peer: ALL },
+    mgr: { team: mgr, other: [], peer: mgr },
+    staff: { team: writer, other: [], peer: writer },
+    fin: { team: ["view"], other: ["view"], peer: ["view"] },
+    ppl: { team: [], other: [], peer: [] },
+  };
+  for (const [code, want] of Object.entries(expected) as [keyof typeof expected, (typeof expected)["ceo"]][]) {
+    const actor = v63Actor(code);
+    assert.deepEqual(allowed(actor, v63TeamCustomer), want.team, `${code} — khách team mình`);
+    assert.deepEqual(allowed(actor, v63OtherTeam), want.other, `${code} — khách team khác`);
+    assert.deepEqual(allowed(actor, v63SameTeamPeer), want.peer, `${code} — khách đồng đội cùng Team`);
+  }
+});
+
+test("V6.3: v63_fin không nộp / duyệt / xác nhận; v63_staff không xác nhận; v63_mgr không duyệt khách ngoài team (AC4)", () => {
+  const fin = v63Actor("fin");
+  for (const a of ["create", "submit", "mgr-approve", "ceo-approve", "confirm"] as QuoteAction[]) assert.equal(quoteCan(fin, v63TeamCustomer, a), false, a);
+  assert.equal(quoteCan(v63Actor("staff"), v63TeamCustomer, "confirm"), false);
+  assert.equal(quoteCan(v63Actor("mgr"), v63OtherTeam, "mgr-approve"), false);
+  assert.equal(quoteCan(v63Actor("mgr"), v63TeamCustomer, "ceo-approve"), false, "duyệt cuối chỉ CEO");
+  assert.equal(quoteCan(v63Actor("ceo"), v63OtherTeam, "ceo-approve"), true);
+});
+
+test("team của khách = team_id gắn trên khách, không suy từ team người phụ trách (spec mục 8)", () => {
+  // Khách gắn team t2 nhưng người phụ trách là v63.staff (thuộc team t1): Manager t1 không duyệt được; người phụ trách vẫn làm việc trên khách của mình.
+  const ownedByT1Member = { ownerId: "v63.staff", teamId: "t2" };
+  assert.equal(quoteCan(v63Actor("mgr"), ownedByT1Member, "mgr-approve"), false);
+  assert.equal(quoteCan(v63Actor("mgr"), ownedByT1Member, "view"), false);
+  assert.equal(quoteCan(v63Actor("staff"), ownedByT1Member, "submit"), true);
+  // Khách chưa gắn team: chỉ CEO và người phụ trách.
+  const noTeam = { ownerId: "other", teamId: null };
+  assert.equal(quoteCan(v63Actor("mgr"), noTeam, "view"), false);
+  assert.equal(quoteCan(v63Actor("ceo"), noTeam, "confirm"), true);
 });
 
 test("bot (tài khoản hệ thống) chỉ xem, kể cả khi phạm vi là toàn bộ", () => {
@@ -104,6 +169,24 @@ test("chỉ đọc từ CEO đã duyệt trở đi; phiên bản mới trừ b�
   assert.equal(canSupersede("SENT"), true);
   assert.equal(canSupersede("CONFIRMED"), false);
   assert.equal(canSupersede("SUPERSEDED"), false);
+});
+
+test("đổi file CHỈ ở Nháp: đã nộp (kể cả chờ Quản lý / CEO) → dùng Phiên bản mới; đã duyệt → chỉ đọc", () => {
+  assert.equal(canEditQuoteFile("DRAFT"), true);
+  for (const s of ["PENDING_MANAGER", "PENDING_CEO", "CEO_APPROVED", "SENT", "CONFIRMED", "SUPERSEDED"] as const) assert.equal(canEditQuoteFile(s), false, s);
+  assert.equal(quoteFileLockedMessage("PENDING_MANAGER"), QUOTE_MSG.fileLocked);
+  assert.equal(quoteFileLockedMessage("PENDING_CEO"), QUOTE_MSG.fileLocked);
+  assert.equal(quoteFileLockedMessage("CEO_APPROVED"), QUOTE_MSG.readOnly);
+});
+
+test("ngày khách xác nhận không trước ngày gửi (theo ngày VN)", () => {
+  const sentAt = new Date("2026-12-18T02:00:00Z"); // 09:00 ngày 18/12 giờ VN
+  const sent = { status: "SENT" as const, version: 2, sentAt };
+  assert.equal(confirmProblem(sent, 2, new Date("2026-12-18T00:00:00+07:00")), null, "cùng ngày gửi");
+  assert.equal(confirmProblem(sent, 2, new Date("2026-12-19T00:00:00+07:00")), null);
+  assert.equal(confirmProblem(sent, 2, new Date("2026-12-17T00:00:00+07:00")), quoteConfirmBeforeSentMessage("2026-12-17", "2026-12-18"));
+  assert.match(quoteConfirmBeforeSentMessage("2026-12-17", "2026-12-18"), /17\/12\/2026.*18\/12\/2026/);
+  assert.equal(confirmProblem(sent, 1, new Date("2026-12-17T00:00:00+07:00")), quoteWrongVersionMessage(1, 2), "sai phiên bản báo trước");
 });
 
 test("AC2: xác nhận sai phiên bản / chưa gửi / đã thay thế → bị chặn; đúng phiên bản đã gửi → nhận", () => {
@@ -134,7 +217,7 @@ test("link file: http(s); file kho Ogs OS phải đúng nhãn", () => {
 });
 
 test("thân /confirm: đủ 4 trường, phiên bản số nguyên ≥ 1, ngày hợp lệ", () => {
-  const ctx = { r2Base: "", brandId: "b1" };
+  const ctx = { r2Base: "", brandId: "b1", now: new Date("2026-12-19T03:00:00Z") };
   const ok = parseConfirmBody({ confirmed_version: 2, confirmed_at: "2026-12-18", confirmer_name: "  Anh  Minh ", evidence_url: "https://x.vn/mail.pdf" }, ctx);
   assert.ok("value" in ok);
   if ("value" in ok) {
@@ -146,6 +229,12 @@ test("thân /confirm: đủ 4 trường, phiên bản số nguyên ≥ 1, ngày 
   assert.deepEqual(parseConfirmBody({ ...base, confirmed_version: 0 }, ctx), { error: QUOTE_MSG.confirmVersionInvalid });
   assert.deepEqual(parseConfirmBody({ ...base, confirmed_version: 1.5 }, ctx), { error: QUOTE_MSG.confirmVersionInvalid });
   assert.deepEqual(parseConfirmBody({ ...base, confirmed_at: "2026-02-30" }, ctx), { error: QUOTE_MSG.confirmDateInvalid });
+  assert.ok("value" in parseConfirmBody({ ...base, confirmed_at: "2026-12-19" }, ctx), "hôm nay được");
+  assert.deepEqual(parseConfirmBody({ ...base, confirmed_at: "2026-12-20" }, ctx), { error: QUOTE_MSG.confirmDateFuture });
+  // 18/12 23:00 UTC = 19/12 06:00 giờ VN → ngày 20/12 giờ VN vẫn là tương lai, 19/12 thì không.
+  const lateUtc = { ...ctx, now: new Date("2026-12-18T23:00:00Z") };
+  assert.ok("value" in parseConfirmBody({ ...base, confirmed_at: "2026-12-19" }, lateUtc));
+  assert.deepEqual(parseConfirmBody({ ...base, confirmed_at: "2026-12-20T01:00:00+07:00" }, lateUtc), { error: QUOTE_MSG.confirmDateFuture });
   assert.deepEqual(parseConfirmBody({ ...base, confirmer_name: " " }, ctx), { error: QUOTE_MSG.confirmerRequired });
   assert.deepEqual(parseConfirmBody({ ...base, evidence_url: "" }, ctx), { error: QUOTE_MSG.evidenceRequired });
   assert.deepEqual(parseConfirmBody({ ...base, result: "VALID" }, ctx), { error: "Trường không hỗ trợ: result" });

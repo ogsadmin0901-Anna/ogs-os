@@ -373,7 +373,7 @@ function TodoForm({
                 type="button"
                 onClick={() => setDue(q.value)}
                 aria-pressed={due === q.value}
-                className={`h-7 rounded-full border px-2.5 text-[12px] font-medium transition-colors ${FOCUS_RING} ${
+                className={`h-7 rounded-lg border px-2.5 text-[12px] font-medium transition-colors ${FOCUS_RING} ${
                   due === q.value ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                 }`}
               >

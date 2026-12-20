@@ -122,7 +122,7 @@ export function DailyTeamReports({ date, refreshKey }: { date: Ymd; refreshKey: 
                     type="button"
                     aria-pressed={filter === f.value}
                     onClick={() => setFilter(f.value)}
-                    className={`rounded-full px-2 py-0.5 text-[12px] font-medium transition-colors ${FOCUS_RING} ${
+                    className={`rounded-lg px-2 py-0.5 text-[12px] font-medium transition-colors ${FOCUS_RING} ${
                       filter === f.value ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     }`}
                   >

@@ -128,7 +128,7 @@ function LinksField({ body }: { body: BodyState }) {
         {links.map((l, i) => {
           const invalid = !!l.url.trim() && !isHttpUrl(l.url.trim());
           return (
-            <li key={l.key} className="rounded-md border border-[#E5EAE6] p-2">
+            <li key={l.key} className="rounded-md border border-os-line p-2">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <span className="hidden shrink-0 text-slate-500 sm:inline-flex">
                   <LinkKindIcon url={l.url} size={14} />
@@ -220,7 +220,7 @@ function FilesField({ body }: { body: BodyState }) {
       {(files.length > 0 || uploading.length > 0) && (
         <ul className="mb-2 space-y-1.5">
           {files.map((f) => (
-            <li key={fileKey(f)} className="flex items-center gap-2 rounded-md border border-[#E5EAE6] px-2 py-1.5 text-[12px]">
+            <li key={fileKey(f)} className="flex items-center gap-2 rounded-md border border-os-line px-2 py-1.5 text-[12px]">
               <Paperclip size={12} aria-hidden className="shrink-0 text-slate-400" />
               <span className="min-w-0 flex-1 truncate text-slate-800">{f.fileName}</span>
               <span className="shrink-0 text-slate-500">{formatFileSize(f.fileSize)}</span>
@@ -237,7 +237,7 @@ function FilesField({ body }: { body: BodyState }) {
             </li>
           ))}
           {uploading.map((u) => (
-            <li key={u.key} role="status" className="flex items-center gap-2 rounded-md border border-dashed border-[#E5EAE6] px-2 py-1.5 text-[12px] text-slate-600">
+            <li key={u.key} role="status" className="flex items-center gap-2 rounded-md border border-dashed border-os-line px-2 py-1.5 text-[12px] text-slate-600">
               <Upload size={12} aria-hidden className="shrink-0 animate-pulse text-slate-400 motion-reduce:animate-none" />
               <span className="min-w-0 flex-1 truncate">{t("common.uploading", { name: u.name })}</span>
               <span className="shrink-0 tabular-nums">{Math.round(u.progress * 100)}%</span>
@@ -418,11 +418,11 @@ export function TrainingForm({ open, onClose, row, options, canViewCore }: BaseP
                 <label
                   key={r.id}
                   className={cn(
-                    "inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[12px]",
-                    on ? "border-[#1E3A2B] bg-[#E1EEDF] text-[#1E3A2B]" : "border-[#E5EAE6] bg-white text-slate-600",
+                    "inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[12px]",
+                    on ? "border-os-accent bg-os-accent-soft text-os-accent-ink" : "border-os-line bg-white text-slate-600",
                   )}
                 >
-                  <input type="checkbox" checked={on} onChange={() => toggleRole(r.id)} className="size-3.5 accent-[#1E3A2B]" />
+                  <input type="checkbox" checked={on} onChange={() => toggleRole(r.id)} className="size-3.5 accent-os-primary" />
                   {r.name}
                 </label>
               );
@@ -432,7 +432,7 @@ export function TrainingForm({ open, onClose, row, options, canViewCore }: BaseP
         </fieldset>
         <BodyFields body={body} />
         <label className="flex min-h-8 items-center gap-2 text-[12px] text-slate-700">
-          <input type="checkbox" checked={inOnboarding} onChange={(e) => setInOnboarding(e.target.checked)} className="size-4 accent-[#1E3A2B]" />
+          <input type="checkbox" checked={inOnboarding} onChange={(e) => setInOnboarding(e.target.checked)} className="size-4 accent-os-primary" />
           {t("training.inOnboarding")}
         </label>
         {inOnboarding && (

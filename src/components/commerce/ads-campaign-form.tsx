@@ -113,7 +113,7 @@ export function AdsCampaignFormDialog({
         <TextAreaField label={ct("field.skuText")} value={skuText} onChange={setSkuText} className="sm:col-span-2" />
         {initial && (
           <label className="flex items-center gap-1.5 text-[12px] text-slate-700 sm:col-span-2">
-            <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} className="size-3.5 accent-[#1E3A2B]" />
+            <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} className="size-3.5 accent-os-primary" />
             {ct("field.archived")}
           </label>
         )}

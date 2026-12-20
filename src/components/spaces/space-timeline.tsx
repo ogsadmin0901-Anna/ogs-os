@@ -1483,7 +1483,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
     <div className="space-y-4">
       {/* Filters — Goal là điều khiển chính, đứng đầu. OGS-116: điện thoại (< md) gom mọi ô lọc vào 1 nút "Bộ lọc (n)", bấm mở ngăn
           ngay dưới (như trang Khách hàng); máy tính giữ 1 hàng như cũ. Các ô lọc chỉ dựng 1 lần (CSS đổi bố cục theo cỡ màn). */}
-      <div className="rounded-xl border border-slate-200/60 bg-white p-3 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+      <div className="rounded-xl border border-slate-200/60 bg-white p-3 shadow-none">
         <div className="flex items-center gap-2 md:hidden">
           <FilterButton open={filtersOpen} count={filterCount} onToggle={() => setFiltersOpen((v) => !v)} controls={filterPanelId} />
           <span className="ml-auto text-[12px] text-slate-500">{tr("epicsItems", { length: filteredEpics.length, length2: filteredItems.length })}</span>
@@ -1569,7 +1569,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
       <TimelineEpicList className="md:hidden" epics={focus ? focus.epics : filteredEpics} onOpen={openEpicPanel} />
 
       {/* Timeline — lưới Gantt chỉ từ md (gồm điện thoại xoay ngang ≥ md) */}
-      <div className="relative hidden overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.06)] md:block">
+      <div className="relative hidden overflow-hidden rounded-xl border border-slate-200 bg-white shadow-none md:block">
         <TimelineMonthToolbar nav={nav} busyMonths={busyMonths} />
         <div className="relative">
         {/* Tay kéo đổi độ rộng cột "Work" — nằm NGOÀI vùng cuộn ngang nên luôn dính ở mép cột */}

@@ -58,7 +58,7 @@ export function TaskRefText({ task }: { task: TaskRefView | null }) {
     );
   }
   return (
-    <Link href={task.href} className="text-[#377301] underline-offset-2 hover:underline" title={task.title ?? undefined}>
+    <Link href={task.href} className="text-os-accent underline-offset-2 hover:underline" title={task.title ?? undefined}>
       <span className="font-medium">{task.code}</span>
       {task.title && <span className="ml-1 text-slate-600">{task.title.length > 60 ? `${task.title.slice(0, 60)}…` : task.title}</span>}
     </Link>
@@ -82,7 +82,7 @@ export function FormulaText({ formula, hidden }: { formula: string | null; hidde
     );
   }
   if (!formula) return <span className="text-slate-400">—</span>;
-  return <code className="whitespace-pre-wrap break-words rounded bg-[#F3F6F4] px-1.5 py-0.5 text-[11px] text-slate-800">{formula}</code>;
+  return <code className="whitespace-pre-wrap break-words rounded bg-os-input px-1.5 py-0.5 text-[11px] text-slate-800">{formula}</code>;
 }
 
 /** Dòng chú thích nhỏ dưới tiêu đề khối. */

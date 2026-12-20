@@ -33,6 +33,16 @@ export const PERMISSIONS = [
   { key: "users.create", module: "users", label: "Tạo user" },
   { key: "users.edit", module: "users", label: "Sửa / khoá user, đặt lại mật khẩu" },
   { key: "users.delete", module: "users", label: "Xoá user" },
+  // OGS-168: đổi vai trò (loại tài khoản) không cần roles.manage nữa — People (vai trò V6.3 v63_ppl) có quyền này. Không cấp được Admin.
+  { key: "users.role", module: "users", label: "Đổi vai trò (loại tài khoản) của user, tạo user với vai trò bất kỳ trừ Admin" },
+  // OGS-168: hàng chờ phân công lại — việc của người bị khóa chờ quản lý chọn người nhận. CEO, People (v63_ppl), Admin (bypass).
+  { key: "users.reassign", module: "users", label: "Hàng chờ phân công lại: xem và chọn người nhận việc của người bị khóa" },
+  // OGS-168: bật / tắt quyền xem lương riêng cho từng người — CHỈ CEO (quyền "chỉ gán": Admin không tự có, bot không bao giờ có).
+  {
+    key: "users.salary_grant",
+    module: "users",
+    label: "Cấp / thu quyền xem lương cho từng người (chỉ CEO — Admin không tự có)",
+  },
   { key: "menus.manage", module: "users", label: "Cấu hình Left Menu: tạo profile menu, gán người dùng" },
 
   // Roles
@@ -154,9 +164,10 @@ export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
 
 /**
  * Quyền CHỈ có khi role được gán thật sự mang quyền đó — Admin (enum ADMIN / role isAdmin) KHÔNG tự có, tài khoản hệ thống (bot)
- * không bao giờ có (OGS-68: lương chỉ HR / CEO, không mở cho API / MCP). Kiểm ở can() (src/lib/rbac/can.ts).
+ * không bao giờ có (OGS-68: lương chỉ HR / CEO, không mở cho API / MCP; OGS-168: cấp quyền lương riêng chỉ CEO). Kiểm ở can()
+ * (src/lib/rbac/can.ts). hr.salary còn có thể đến từ cờ riêng User.salaryAccess (CEO bật — permission-model.ts).
  */
-export const EXPLICIT_ONLY_PERMISSIONS: ReadonlySet<PermissionKey> = new Set<PermissionKey>(["hr.salary"]);
+export const EXPLICIT_ONLY_PERMISSIONS: ReadonlySet<PermissionKey> = new Set<PermissionKey>(["hr.salary", "users.salary_grant"]);
 
 /** Thứ tự + nhãn module (= tên menu) để nhóm trong UI ma trận. */
 export const PERMISSION_MODULES: { key: string; label: string }[] = [
@@ -292,6 +303,18 @@ export const V63_ROLE_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_
   v63_ppl: ["people.view", "hr.view", "hr.manage", "companyHub.view"],
 };
 
+/**
+ * OGS-168 (Anna 19/12): quản lý tài khoản đi theo vai trò V6.3 — People = v63_ppl (KHÔNG dùng HR Admin cũ), CEO = v63_ceo.
+ *  - People: xem / thêm / sửa / đổi vai trò / khóa / mở khóa tài khoản + hàng chờ phân công lại; KHÔNG có lương.
+ *  - CEO ("CEO toàn bộ"): như People + cấp quyền xem lương (users.salary_grant), xem lương (hr.salary) và sửa bảng phân quyền
+ *    (roles.manage — để bật / tắt ô xem lương, việc chỉ CEO làm được). users.view, roles.view đã có ở V63_ROLE_GRANTS.
+ * Vai trò CEO cũ (key "ceo") cũng giữ các quyền này (DEFAULT_ROLE_GRANTS.ceo). DB đang chạy: prisma/sql/2026-12-19-ogs168-account-status.sql.
+ */
+export const V63_ACCOUNT_GRANTS: Record<"v63_ceo" | "v63_ppl", PermissionKey[]> = {
+  v63_ceo: ["users.create", "users.edit", "users.role", "users.reassign", "users.salary_grant", "hr.salary", "roles.manage"],
+  v63_ppl: ["users.view", "users.create", "users.edit", "users.role", "users.reassign"],
+};
+
 /** Quyền mặc định khi seed cho role thường (admin = bypass, không cần grant). Idempotent, chỉ set khi role chưa có grant nào. */
 export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
   qa: [
@@ -354,6 +377,13 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "projects.view",
     "datahub.view",
     "hr.view",
+    // OGS-168: quản lý tài khoản + hàng chờ phân công lại + cấp quyền xem lương (chỉ CEO). DB đã có grant → cấp bằng
+    // prisma/sql/2026-12-19-ogs168-account-status.sql.
+    "users.create",
+    "users.edit",
+    "users.role",
+    "users.reassign",
+    "users.salary_grant",
   ],
   accountant: ["finance.view", "finance.manage", "companyHub.view"],
   operation: [
@@ -367,6 +397,10 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "commerce.manage",
     "companyHub.view",
   ],
-  // OGS-166: 5 vai trò V6.3.
-  ...V63_ROLE_GRANTS,
+  // OGS-166: 5 vai trò V6.3 (+ OGS-168: quản lý tài khoản cho People / CEO V6.3).
+  v63_ceo: [...V63_ROLE_GRANTS.v63_ceo, ...V63_ACCOUNT_GRANTS.v63_ceo],
+  v63_mgr: V63_ROLE_GRANTS.v63_mgr,
+  v63_staff: V63_ROLE_GRANTS.v63_staff,
+  v63_fin: V63_ROLE_GRANTS.v63_fin,
+  v63_ppl: [...V63_ROLE_GRANTS.v63_ppl, ...V63_ACCOUNT_GRANTS.v63_ppl],
 };

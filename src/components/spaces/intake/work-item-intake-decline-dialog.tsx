@@ -105,7 +105,7 @@ export function WorkItemIntakeDeclineDialog({ target, busy, onConfirm, onCancel 
                 return (
                   <button key={chip} type="button" aria-pressed={picked}
                     onClick={() => { setNote((n) => withChip(n, chip)); textareaRef.current?.focus(); }}
-                    className={`rounded-full border px-2.5 py-1 text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${picked
+                    className={`rounded-lg border px-2.5 py-1 text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${picked
                       ? "border-slate-300 bg-slate-800 text-white"
                       : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-white hover:text-slate-800"}`}>
                     {chip}

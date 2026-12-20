@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { db } from "@/lib/db";
 import type { PermissionKey } from "@/lib/rbac/catalog";
-import { hasPermission, mergePermissionKeys, permissionKeysOf, type UserGrants } from "@/lib/rbac/permission-model";
+import { effectiveKeys, hasPermission, mergePermissionKeys, permissionKeysOf, type UserGrants } from "@/lib/rbac/permission-model";
 
 /**
  * Quyền của 1 user (server-only): cờ admin + key quyền của mọi role được gán (role cũ + role v63_*) + quyền riêng còn hiệu lực
@@ -14,6 +14,7 @@ export const getUserGrants = cache(async (userId: string): Promise<UserGrants> =
     where: { id: userId },
     select: {
       role: true,
+      salaryAccess: true,
       v63Role: true,
       userPermissions: { where: { revokedAt: null }, select: { permission: true } },
       roleAssignments: {
@@ -29,16 +30,15 @@ export const getUserGrants = cache(async (userId: string): Promise<UserGrants> =
     },
   });
   if (!user) return { isAdmin: false, isSystem: false, keys: new Set(), v63Role: null };
-  const keys = mergePermissionKeys(
-    user.roleAssignments.flatMap((a) => a.role.rolePermissions.map((rp) => rp.permission.key)),
-    user.userPermissions.map((p) => p.permission),
-  );
+  const isSystem = user.role === "SYSTEM";
+  const roleKeys = user.roleAssignments.flatMap((a) => a.role.rolePermissions.map((rp) => rp.permission.key));
   return {
     isAdmin: user.role === "ADMIN" || user.roleAssignments.some((a) => a.role.isAdmin),
-    isSystem: user.role === "SYSTEM",
-    keys,
+    isSystem,
+    // OGS-166: quyền role + quyền riêng còn hiệu lực; OGS-168: + quyền xem lương CEO bật riêng (User.salaryAccess).
+    keys: effectiveKeys(mergePermissionKeys(roleKeys, user.userPermissions.map((p) => p.permission)), { salaryAccess: user.salaryAccess, isSystem }),
     // Bot không bao giờ theo menu V6.3 (spec mục 9) — kể cả khi cột bị ghi tay.
-    v63Role: user.role === "SYSTEM" ? null : user.v63Role,
+    v63Role: isSystem ? null : user.v63Role,
   };
 });
 
