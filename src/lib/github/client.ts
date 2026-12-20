@@ -4,13 +4,14 @@ import {
   GITHUB_SEARCH_MAX_RESULTS,
   GITHUB_TREE_MAX_ENTRIES,
   decodeTextContent,
+  reposOwnedBy,
   treeUnder,
   type TreeItem,
 } from "@/lib/github/model";
 
 // Client GitHub CHỈ ĐỌC, dùng token server (env GITHUB_READ_TOKEN — fine-grained, quyền Contents: read + Metadata: read
-// trên org GITHUB_ORG, mặc định Arena-Billiard). Người dùng Ogs OS không có token riêng: quyền xem do lib/github/access.ts quyết.
-// Không ghi, không tạo nhánh, không đọc ngoài org.
+// trên chủ repo GITHUB_ORG — org hoặc tài khoản cá nhân, mặc định ogsadmin0901-Anna). Người dùng Ogs OS không có token riêng: quyền
+// xem do lib/github/access.ts quyết. Không ghi, không tạo nhánh, không đọc ngoài GITHUB_ORG.
 
 const API = "https://api.github.com";
 const TIMEOUT_MS = 15_000;
@@ -24,7 +25,7 @@ function token(): string {
 }
 
 export function githubOrg(): string {
-  return (process.env.GITHUB_ORG?.trim() || "Arena-Billiard");
+  return (process.env.GITHUB_ORG?.trim() || "ogsadmin0901-Anna");
 }
 
 /** Repo phải thuộc đúng org — chặn token dùng cho repo ngoài org dù DB có dòng. */
@@ -107,27 +108,40 @@ export interface OrgRepo {
 
 const ORG_REPOS_MAX = 300;
 
-/** Danh sách repo của org (tên, mô tả, private / archived). Tối đa ORG_REPOS_MAX repo, sắp theo tên. */
+interface GhRepo {
+  full_name: string;
+  description: string | null;
+  private: boolean;
+  archived: boolean;
+  default_branch: string;
+  owner: { login: string };
+}
+
+const toOrgRepo = (r: GhRepo): OrgRepo => ({
+  fullName: r.full_name,
+  description: r.description ? r.description.slice(0, 300) : null,
+  private: r.private,
+  archived: r.archived,
+  defaultBranch: r.default_branch,
+});
+
+/**
+ * Danh sách repo của GITHUB_ORG (tên, mô tả, private / archived). Tối đa ORG_REPOS_MAX repo, sắp theo tên.
+ * GITHUB_ORG là org → /orgs/{org}/repos. Là tài khoản cá nhân → /user/repos (thấy cả repo private mà token được quyền:
+ * token của chính chủ hoặc của người được mời), lọc đúng chủ.
+ */
 export async function listOrgRepos(): Promise<{ repos: OrgRepo[]; truncated: boolean }> {
   const org = githubOrg();
+  const account = (await gh(`/users/${encodeURIComponent(org)}`)) as { type?: string };
+  const isOrg = account.type === "Organization";
   const repos: OrgRepo[] = [];
   for (let page = 1; repos.length < ORG_REPOS_MAX; page++) {
-    const data = (await gh(`/orgs/${encodeURIComponent(org)}/repos?per_page=100&page=${page}&sort=full_name`)) as {
-      full_name: string;
-      description: string | null;
-      private: boolean;
-      archived: boolean;
-      default_branch: string;
-    }[];
-    for (const r of data) {
-      repos.push({
-        fullName: r.full_name,
-        description: r.description ? r.description.slice(0, 300) : null,
-        private: r.private,
-        archived: r.archived,
-        defaultBranch: r.default_branch,
-      });
-    }
+    const path = isOrg
+      ? `/orgs/${encodeURIComponent(org)}/repos?per_page=100&page=${page}&sort=full_name`
+      : `/user/repos?affiliation=owner,collaborator,organization_member&per_page=100&page=${page}&sort=full_name`;
+    const data = (await gh(path)) as GhRepo[];
+    const mine = isOrg ? data : reposOwnedBy(data, org);
+    repos.push(...mine.map(toOrgRepo));
     if (data.length < 100) return { repos: repos.slice(0, ORG_REPOS_MAX), truncated: false };
   }
   return { repos: repos.slice(0, ORG_REPOS_MAX), truncated: true };
