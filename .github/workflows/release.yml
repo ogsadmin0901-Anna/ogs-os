@@ -32,7 +32,7 @@ jobs:
       name: production
       url: https://os.ogs.vn
     env:
-      OGS_HOST: 103.153.73.200
+      OGS_HOST: 14.225.215.70
       OGS_USER: ogsdeploy
       STAGE_DIR: /var/www/ogs-os-stage
     steps:
