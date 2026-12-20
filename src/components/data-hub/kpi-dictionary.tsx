@@ -31,7 +31,7 @@ export function KpiListPanel({ rows, canManage }: { rows: readonly KpiListRow[];
   const { t } = useDataHubT();
   const [adding, setAdding] = useState(false);
   const columns: OsColumn<KpiListRow>[] = [
-    { key: "code", header: t("kpi.col.code"), cell: (r) => <span className="font-mono font-semibold text-[#1A2B20]">{r.code}</span> },
+    { key: "code", header: t("kpi.col.code"), cell: (r) => <span className="font-mono font-semibold text-os-ink">{r.code}</span> },
     { key: "name", header: t("kpi.col.name"), mobile: "title", cell: (r) => r.name },
     { key: "grain", header: t("kpi.col.grain"), cell: (r) => t(`kpi.grain.${r.grain}`) },
     { key: "tz", header: t("kpi.col.timezone"), cell: (r) => r.timezone },
@@ -97,7 +97,7 @@ export function ComputedFieldsCard({ fields, formulaHidden }: { fields: readonly
     <SectionCard title={t("kpi.fieldsTitle")} subtitle={t("kpi.fieldsSubtitle")} id="computed-fields">
       <OsTable
         columns={[
-          { key: "name", header: t("kpi.cf.name"), mobile: "title", cell: (f) => <span className="font-semibold text-[#1A2B20]">{f.name}</span> },
+          { key: "name", header: t("kpi.cf.name"), mobile: "title", cell: (f) => <span className="font-semibold text-os-ink">{f.name}</span> },
           {
             key: "file",
             header: t("kpi.cf.file"),
@@ -130,7 +130,7 @@ export function KpiDetailPanel({ detail, canManage }: { detail: KpiDetailView; c
 
   return (
     <div className="min-w-0" data-kpi-detail={detail.code}>
-      <Link href="/data-hub?tab=kpi" className="mb-3 inline-flex text-[12px] font-medium text-[#377301] hover:underline">
+      <Link href="/data-hub?tab=kpi" className="mb-3 inline-flex text-[12px] font-medium text-os-accent hover:underline">
         {t("kpi.back")}
       </Link>
       {!canManage && <Hint className="mb-3">{t("common.viewOnly")}</Hint>}
@@ -176,7 +176,7 @@ export function KpiDetailPanel({ detail, canManage }: { detail: KpiDetailView; c
               mobile: "title",
               cell: (v) => (
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="font-semibold text-[#1A2B20]">{versionLabel(v.versionNo)}</span>
+                  <span className="font-semibold text-os-ink">{versionLabel(v.versionNo)}</span>
                   {current?.id === v.id && <StatusChip label={t("kpi.v.current")} tone="green" />}
                 </span>
               ),
@@ -238,11 +238,11 @@ export function KpiDetailPanel({ detail, canManage }: { detail: KpiDetailView; c
               header: t("kpi.u.path"),
               cell: (u) =>
                 u.path.startsWith("/") ? (
-                  <Link href={u.path} className="break-all text-[#377301] hover:underline">
+                  <Link href={u.path} className="break-all text-os-accent hover:underline">
                     {u.path}
                   </Link>
                 ) : (
-                  <a href={u.path} target="_blank" rel="noopener noreferrer" className="break-all text-[#377301] hover:underline">
+                  <a href={u.path} target="_blank" rel="noopener noreferrer" className="break-all text-os-accent hover:underline">
                     {u.path}
                   </a>
                 ),
@@ -406,7 +406,7 @@ function SnapshotDialog({ detail, onClose }: { detail: KpiDetailView; onClose: (
             type="month"
             value={f.period}
             onChange={(e) => setF((p) => ({ ...p, period: e.target.value }))}
-            className="h-8 w-full rounded-md border border-[#E5EAE6] bg-[#F3F6F4] px-2.5 text-[12px] text-slate-800 focus:border-[#377301] focus:outline-none focus:ring-2 focus:ring-[#377301]/20"
+            className="h-8 w-full rounded-md border border-os-line bg-os-input px-2.5 text-[12px] text-slate-800 focus:border-os-accent focus:outline-none focus:ring-2 focus:ring-os-accent/20"
           />
         </div>
         <TextField label={t("kpi.s.f.value")} value={f.value} onChange={(v) => setF((p) => ({ ...p, value: v.replace(/[^0-9.,-]/g, "") }))} />
@@ -414,7 +414,7 @@ function SnapshotDialog({ detail, onClose }: { detail: KpiDetailView; onClose: (
       </FormGrid>
       <p className="mt-3 text-[12px]" data-snapshot-version>
         {willUse ? (
-          <span className="text-[#1E3A2B]">{t("kpi.s.willUse", { v: versionLabel(willUse.versionNo) })}</span>
+          <span className="text-os-ink">{t("kpi.s.willUse", { v: versionLabel(willUse.versionNo) })}</span>
         ) : (
           <span className="text-red-600">{t("kpi.s.noVersion")}</span>
         )}

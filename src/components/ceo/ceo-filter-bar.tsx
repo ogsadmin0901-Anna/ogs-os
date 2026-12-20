@@ -64,7 +64,7 @@ export function CeoFilterBar({ from, to, team, customer, card, error, today, opt
   const month = monthPeriod(today);
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]" aria-busy={pending}>
+    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-none" aria-busy={pending}>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-[12px] font-medium text-slate-600">
           {tr("tuNgay")}

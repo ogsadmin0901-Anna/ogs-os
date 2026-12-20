@@ -30,7 +30,7 @@ interface SprintBurndownProps {
 export function SprintBurndown({ name, data }: SprintBurndownProps) {
   if (!data || data.series.length === 0) {
     return (
-      <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+      <Card className="border-0 bg-white shadow-none">
         <CardHeader className="pb-2"><CardTitle className="text-[13px] font-medium text-slate-500">Burndown — {name}</CardTitle></CardHeader>
         <CardContent><p className="py-6 text-center text-[12px] text-slate-400">Chưa có sprint đang chạy</p></CardContent>
       </Card>
@@ -44,7 +44,7 @@ export function SprintBurndown({ name, data }: SprintBurndownProps) {
   }));
 
   return (
-    <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+    <Card className="border-0 bg-white shadow-none">
       <CardHeader className="pb-2"><CardTitle className="text-[13px] font-medium text-slate-500">Burndown — {name}</CardTitle></CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={220}>
@@ -74,7 +74,7 @@ export function SprintVelocity({ metrics }: { metrics: SprintMetric[] }) {
   }));
 
   return (
-    <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+    <Card className="border-0 bg-white shadow-none">
       <CardHeader className="pb-2"><CardTitle className="text-[13px] font-medium text-slate-500">Sprint Velocity</CardTitle></CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={220}>

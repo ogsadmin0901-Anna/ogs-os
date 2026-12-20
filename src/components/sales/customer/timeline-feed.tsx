@@ -135,7 +135,7 @@ function FeedItem({ event: e, today, mentionRe }: { event: CustomerEvent; today:
       <span className={`relative z-10 mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white shadow-sm ring-4 ring-[#f1f3f5] ${meta.dot}`}>
         <Icon name={meta.icon} size={15} strokeWidth={2} />
       </span>
-      <article className="min-w-0 flex-1 rounded-lg border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-[0_2px_6px_rgba(15,23,42,0.07)]">
+      <article className="min-w-0 flex-1 rounded-lg border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-none transition-shadow hover:shadow-[0_2px_6px_rgba(15,23,42,0.07)]">
         <header className="flex items-center gap-2 text-[12px]">
           <span className={`font-semibold uppercase tracking-wide ${meta.text} text-[11px]`}>{meta.label}</span>
           <span className="text-slate-500">· {timeOf(e.at)}</span>

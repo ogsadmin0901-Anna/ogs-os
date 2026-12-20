@@ -88,7 +88,7 @@ export function GoalDetailSidebar({
   const meta = GOAL_STATUS_META[goal.status];
 
   return (
-    <aside className="rounded-xl border border-slate-200/70 bg-white px-3 pb-2 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]" aria-label="Chi tiết goal">
+    <aside className="rounded-xl border border-slate-200/70 bg-white px-3 pb-2 shadow-none" aria-label="Chi tiết goal">
       <PanelSection title="Chi tiết">
         <FieldRow label="Trạng thái">
           <div className="flex flex-wrap items-center gap-2">

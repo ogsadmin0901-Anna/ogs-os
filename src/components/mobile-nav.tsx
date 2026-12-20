@@ -16,7 +16,7 @@ import { InstallAppMenuItem } from "@/components/pwa/pwa-client";
 // Thêm 2 mục chỉ có trên điện thoại: Gửi góp ý (nút tròn góc màn hình bị ẩn để không trùng nút tạo nhanh) và Cài app.
 
 const EXTRA_ITEM =
-  "flex min-h-11 w-full items-center gap-2.5 rounded-md px-3 text-left text-[14px] text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60";
+  "flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[14px] text-os-muted transition-colors hover:bg-os-page hover:text-os-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40";
 
 export function MobileNavDrawer({ open, onClose, shell }: { open: boolean; onClose: () => void; shell: AppShellProps }) {
   const t = useTranslations("components.mobileNav");
@@ -43,13 +43,13 @@ export function MobileNavDrawer({ open, onClose, shell }: { open: boolean; onClo
         role="dialog"
         aria-modal="true"
         aria-label={t("menu")}
-        className="absolute inset-y-0 left-0 flex w-[min(300px,85vw)] flex-col bg-[#1E3A2B] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-in slide-in-from-left duration-200"
+        className="absolute inset-y-0 left-0 flex w-[min(300px,85vw)] flex-col bg-os-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-in slide-in-from-left duration-200"
       >
         <button
           type="button"
           onClick={onClose}
           aria-label={t("dongMenu")}
-          className="absolute right-2 top-[calc(env(safe-area-inset-top)+8px)] z-10 flex h-11 w-11 items-center justify-center rounded-md text-white/80 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          className="absolute right-2 top-[calc(env(safe-area-inset-top)+8px)] z-10 flex h-11 w-11 items-center justify-center rounded-lg text-os-muted hover:bg-os-page hover:text-os-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
         >
           <X size={20} aria-hidden />
         </button>
@@ -58,7 +58,7 @@ export function MobileNavDrawer({ open, onClose, shell }: { open: boolean; onClo
             <AppSidebarLive {...shell} onNavigate={onClose} showCalendar className="w-full [&>div:first-child]:pr-12" />
           </Suspense>
         </div>
-        <div className="shrink-0 space-y-0.5 border-t border-white/10 px-3 py-2">
+        <div className="shrink-0 space-y-0.5 border-t border-os-line px-3 py-2">
           {/* OGS-166: menu V6.3 đã có mục "Gửi góp ý" trong danh sách → không lặp lại ở đây. */}
           {!shell.v63Tabs && (
             <button
@@ -69,7 +69,7 @@ export function MobileNavDrawer({ open, onClose, shell }: { open: boolean; onClo
               }}
               className={EXTRA_ITEM}
             >
-              <MessageSquarePlus size={16} className="shrink-0" aria-hidden />
+              <MessageSquarePlus size={16} strokeWidth={1.5} className="shrink-0" aria-hidden />
               {t("guiGopY")}
             </button>
           )}

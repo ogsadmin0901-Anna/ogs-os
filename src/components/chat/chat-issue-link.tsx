@@ -38,7 +38,7 @@ export function ChatIssueLink({ code, text }: { code: string; text: string }) {
       title={t("issue.open", { code })}
       data-issue-code={code}
       aria-busy={busy || undefined}
-      className="rounded bg-[#E8F0EA] px-1 font-mono text-[12px] font-semibold text-[#1E3A2B] underline decoration-[#377301]/40 underline-offset-2 hover:decoration-[#377301]"
+      className="rounded bg-os-soft px-1 font-mono text-[12px] font-semibold text-os-ink underline decoration-os-accent/40 underline-offset-2 hover:decoration-os-accent"
     >
       {text}
     </a>

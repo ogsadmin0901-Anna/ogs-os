@@ -35,5 +35,7 @@ export async function loadRolesPageData(session: AuthSession) {
     isAdmin: session.user.role === "ADMIN",
     /** OGS-127: Admin hệ thống (enum ADMIN hoặc role isAdmin) — đổi tên / màu / mô tả, xoá role. Máy chủ kiểm lại (requireRoleAdmin). */
     canEditRoleInfo: roleAdmin,
+    /** OGS-168: CEO (users.salary_grant) — người duy nhất gán / gỡ vai trò CEO và bật / tắt quyền cấp lương. Máy chủ kiểm lại. */
+    isCeo: perms.includes("users.salary_grant"),
   };
 }

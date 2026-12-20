@@ -12,6 +12,7 @@ import {
   groupTally,
   normalizeSearch,
   pairLevel,
+  rowLocked,
   rowMatches,
   setGroup,
   setPairLevel,
@@ -61,6 +62,11 @@ export interface PermissionMatrixProps {
   onChange: (roleKey: string, next: string[]) => void;
   /** Chú thích ngắn dưới thanh công cụ (giải thích Của mình / Tất cả của màn). */
   legend?: ReactNode;
+  /**
+   * Dòng quyền người xem không được sửa ở MỌI cột (vd ô xem lương / cấp lương chỉ CEO sửa — OGS-168): ô mờ, không bấm
+   * được, di chuột thấy lý do; nút bật / tắt cả nhóm bỏ qua các dòng này.
+   */
+  lockedRows?: { keys: ReadonlySet<string>; reason: string };
 }
 
 const STICKY_COL = "sticky left-0 border-r border-slate-200";
@@ -214,6 +220,12 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
                         >
                           <span className="flex items-center gap-1.5">
                             <span className="text-[12px] text-slate-700 sm:text-[13px]">{row.label}</span>
+                            {rowLocked(row, props.lockedRows?.keys) && (
+                              <span title={props.lockedRows?.reason} className="inline-flex text-slate-400">
+                                <Lock className="h-3 w-3" aria-hidden />
+                                <span className="sr-only">{props.lockedRows?.reason}</span>
+                              </span>
+                            )}
                             {row.hint && <PermissionHint text={row.hint} label={t("moTaQuyen", { label: row.label })} />}
                           </span>
                         </th>
@@ -273,7 +285,7 @@ interface GroupHeaderRowProps extends PermissionMatrixProps {
   onToggle: () => void;
 }
 
-function GroupHeaderRow({ group, groupIcons, roles, rules, current, effective, readOnly, busy, onChange, open, canCollapse, onToggle }: GroupHeaderRowProps) {
+function GroupHeaderRow({ group, groupIcons, roles, rules, current, effective, readOnly, busy, onChange, open, canCollapse, onToggle, lockedRows }: GroupHeaderRowProps) {
   const t = useTranslations("components.permissions.permissionMatrix");
   const Icon = groupIcons?.[group.key];
   return (
@@ -293,7 +305,7 @@ function GroupHeaderRow({ group, groupIcons, roles, rules, current, effective, r
         </button>
       </th>
       {roles.map((role) => {
-        const tally = groupTally(effective.get(role.key) as ReadonlySet<string>, group, rules.alwaysOn);
+        const tally = groupTally(effective.get(role.key) as ReadonlySet<string>, group, rules.alwaysOn, lockedRows?.keys);
         const canToggle = !role.locked && !readOnly && tally.editable;
         const action = tally.full ? t("tatHet") : t("batHet");
         return (
@@ -309,7 +321,7 @@ function GroupHeaderRow({ group, groupIcons, roles, rules, current, effective, r
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => onChange(role.key, setGroup(current(role.key), group, !tally.full, rules.alwaysOn))}
+                  onClick={() => onChange(role.key, setGroup(current(role.key), group, !tally.full, rules.alwaysOn, lockedRows?.keys))}
                   aria-label={t("quyenCho", { action, label: group.label, name: role.name })}
                   className="rounded px-1 py-0.5 text-[11px] font-medium text-blue-700 transition-colors hover:bg-blue-50 disabled:opacity-40"
                 >
@@ -330,8 +342,10 @@ interface MatrixCellProps extends PermissionMatrixProps {
   effective: ReadonlySet<string>;
 }
 
-function MatrixCell({ role, row, effective, rules, current, saved, readOnly, busy, onChange }: MatrixCellProps) {
+function MatrixCell({ role, row, effective, rules, current, saved, readOnly, busy, onChange, lockedRows }: MatrixCellProps) {
   const t = useTranslations("components.permissions.permissionMatrix");
+  // Dòng khoá theo người xem (OGS-168): chỉ áp cho cột sửa được — cột Admin đã khoá sẵn, giữ lý do của cột.
+  const viewerLocked = !role.locked && rowLocked(row, lockedRows?.keys);
   const own = current(role.key);
   const ownSet = new Set(own);
   const changed = !role.locked && cellChanged(ownSet, new Set(saved(role.key)), row);
@@ -341,13 +355,13 @@ function MatrixCell({ role, row, effective, rules, current, saved, readOnly, bus
 
   if (row.kind === "pair") {
     const level = pairLevel(effective, row);
-    title = role.locked ? t("luonCoMoiQuyen", { name: role.name }) : undefined;
+    title = role.locked ? t("luonCoMoiQuyen", { name: role.name }) : viewerLocked ? lockedRows?.reason : undefined;
     content = (
       <LevelPicker
         label={label}
         name={`perm-${role.key}-${row.id}`}
         value={level}
-        disabled={role.locked || readOnly || busy}
+        disabled={role.locked || viewerLocked || readOnly || busy}
         onChange={(next) => onChange(role.key, setPairLevel(own, row, next))}
       />
     );
@@ -361,7 +375,9 @@ function MatrixCell({ role, row, effective, rules, current, saved, readOnly, bus
       ? t("khongTuCoQuyenNay", { name: role.name })
       : role.locked
       ? t("luonCoMoiQuyen", { name: role.name })
-      : fixed
+      : viewerLocked
+        ? lockedRows?.reason
+        : fixed
         ? t("luonBatVoiMoiVai")
         : impliedFrom.length > 0
           ? t("tuCoViVaiTro", { value: impliedFrom.map((key) => `“${rules.labelOf(key)}”`).join(" / ") })
@@ -370,7 +386,7 @@ function MatrixCell({ role, row, effective, rules, current, saved, readOnly, bus
       <CheckCell
         label={label}
         state={state}
-        disabled={excluded || readOnly || busy}
+        disabled={excluded || viewerLocked || readOnly || busy}
         onChange={(on) => onChange(role.key, toggleSingle(own, row.key, on, rules.alwaysOn))}
       />
     );
@@ -382,7 +398,7 @@ function MatrixCell({ role, row, effective, rules, current, saved, readOnly, bus
       className={`relative border-b border-slate-100 px-2 py-1.5 text-center ${changed ? "bg-amber-50" : "group-hover/row:bg-slate-50"}`}
     >
       {changed && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden />}
-      {content}
+      {viewerLocked ? <span className="inline-flex cursor-not-allowed opacity-40">{content}</span> : content}
       {changed && <span className="sr-only">{t("chuaLuuB")}</span>}
     </td>
   );

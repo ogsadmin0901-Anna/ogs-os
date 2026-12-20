@@ -43,9 +43,9 @@ export function MarginCell({ details }: { details: CrossBorderDetails }) {
 
 function CalcBox({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
-    <div className="min-w-0 rounded-lg bg-[#E8F0EA] p-3">
+    <div className="min-w-0 rounded-lg bg-os-soft p-3">
       <p className="truncate text-[11px] font-medium text-slate-600">{label}</p>
-      <div className="mt-1 text-[16px] font-bold leading-tight text-[#1A2B20]">{children}</div>
+      <div className="mt-1 text-[16px] font-bold leading-tight text-os-ink">{children}</div>
       {hint && <p className="mt-1 text-[10px] text-slate-500">{hint}</p>}
     </div>
   );

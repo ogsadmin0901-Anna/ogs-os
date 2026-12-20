@@ -802,7 +802,7 @@ export function EmployeeWizard({
               onClick={() => goTo(index)}
               aria-current={step === index ? "step" : undefined}
               className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors",
+                "inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[12px] font-medium transition-colors",
                 step === index
                   ? "border-blue-600 bg-blue-50 text-blue-700"
                   : index < step

@@ -13,6 +13,7 @@ import { EPIC_TYPE_DEFAULTS } from "@/lib/epic-type";
 import { defaultLeadSources } from "@/lib/crm/lead-sources";
 import { ensureCustomerCatalogs } from "@/lib/crm/customer-catalogs-db";
 import { ActionError } from "@/lib/action-error";
+import { QUOTE_MSG } from "@/lib/quotes/quote-model";
 import { parseInput } from "@/lib/validations/goal";
 import { isCreatableSpaceType } from "@/lib/space-types";
 import {
@@ -237,6 +238,8 @@ export async function deleteSpace(id: string) {
   const spaceId = await assertSpaceAccess(session, id, "read");
   if (!(await canDeleteSpace(session, spaceId))) throw new ActionError("Chỉ Owner của space hoặc Admin mới xoá được space");
   if (await isReviewSpace(spaceId)) throw new ActionError("Space mẫu cho Apple / Google duyệt app Ogs OS — không xoá được");
+  // OGS-176: báo giá đã được khách xác nhận giữ lại (quote_confirmations onDelete Restrict) → báo rõ thay vì lỗi khoá ngoại.
+  if ((await db.quoteConfirmation.count({ where: { quote: { client: { spaceId } } } })) > 0) throw new ActionError(QUOTE_MSG.spaceHasConfirmed);
   await db.space.delete({ where: { id: spaceId } });
   revalidatePath("/spaces");
 }

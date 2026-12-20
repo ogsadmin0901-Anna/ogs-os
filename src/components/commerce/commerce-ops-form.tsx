@@ -135,7 +135,7 @@ function RowsEditor<R extends object>({
       <legend className="mb-1 text-[11px] font-medium text-slate-500">{title}</legend>
       <ul className="space-y-2">
         {rows.map((row, i) => (
-          <li key={i} className="grid grid-cols-1 gap-2 rounded-md border border-[#EEF2EF] p-2 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
+          <li key={i} className="grid grid-cols-1 gap-2 rounded-md border border-os-line p-2 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
             {columns.map((c) => {
               const err = errors[`${prefix}.${i}.${c.key}`];
               return (

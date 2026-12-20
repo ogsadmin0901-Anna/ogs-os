@@ -111,6 +111,12 @@
             "nhanSu": "People",
             "vaiTroVaQuyenToan": "App-wide roles and permissions by menu. Each person holds one or more roles; their permissions are the union of those roles. Admins always have every permission."
           }
+        },
+        "reassign": {
+          "page": {
+            "title": "Reassignment queue",
+            "subtitle": "Tasks of locked accounts — pick a new assignee for each. Tasks keep the previous assignee until reassigned."
+          }
         }
       },
       "notFound": {
@@ -572,6 +578,7 @@
       "tatCaViec": "All work",
       "pheDuyet": "Approvals",
       "mauViecDinhKy": "Recurring templates",
+      "hangChoPhanCongLai": "Reassignment queue",
       "phuLuc": "Annexes",
       "tongQuan": "Overview",
       "trangChu": "Home",
@@ -579,7 +586,8 @@
       "banDoModule": "Module & permission map",
       "ceoOverview": "CEO Overview",
       "trangChuFinance": "Finance Home",
-      "trangChuPeople": "People Home"
+      "trangChuPeople": "People Home",
+      "heThong": "System"
     },
     "calendar": {
       "productWeek": {
@@ -3444,7 +3452,9 @@
         "danhMuc": "Catalogs",
         "nhanSu": "People",
         "dong": "Close",
-        "phanQuyen": "Permissions"
+        "phanQuyen": "Permissions",
+        "hangChoPhanCongLai": "Reassignment queue",
+        "taiKhoan": "Accounts"
       },
       "orgChart": {
         "chuaCoPhongBan": "No departments yet",
@@ -3963,7 +3973,8 @@
         "dangTim": "Searching…",
         "ketQuaTimKiem": "Search results",
         "ketQua": "{label}: {value} results",
-        "maCu": "Legacy code"
+        "maCu": "Legacy code",
+        "phimTatTim": "Ctrl K"
       },
       "osUi": {
         "chuaCoDuLieu": "No data yet",
@@ -4018,7 +4029,7 @@
         "title": "No access",
         "area": {
           "projects": "You don't have access to Projects & Tasks. You've been taken back to Home.",
-          "data-hub": "You don't have access to Data Hub. You've been taken back to Home.",
+          "data-hub": "You don't have access to System. You've been taken back to Home.",
           "hr": "You don't have access to People & Permissions. You've been taken back to Home."
         }
       },
@@ -8683,13 +8694,23 @@
         "fieldPassword": "Password",
         "fieldPasswordKeep": "Password (leave empty to keep current)",
         "fieldRole": "Role",
-        "roleChangeNeedsPermission": "— changing roles requires role management permission",
+        "roleChangeNeedsPermission": "— changing roles needs the change-role permission",
         "cancel": "Cancel",
         "saving": "Saving…",
         "update": "Update",
         "create": "Create",
         "deleteTitle": "Delete user?",
-        "deleteDescription": "Delete user {name}? This cannot be undone."
+        "deleteDescription": "Delete user {name}? This cannot be undone.",
+        "statusPending": "Pending activation",
+        "lockTitle": "Lock account?",
+        "lockDescription": "Lock {name}? They are signed out right away and can no longer sign in. Their open tasks go to the reassignment queue so a new assignee can be picked.",
+        "userLockedQueued": "Locked — {count} tasks moved to the reassignment queue",
+        "salaryOn": "Grant salary access",
+        "salaryOff": "Revoke salary access",
+        "salaryBadge": "Salary access",
+        "salaryHint": "Personal salary access (only the CEO can turn it on / off)",
+        "salaryEnabled": "Salary access granted to {name}",
+        "salaryDisabled": "Personal salary access revoked for {name}"
       },
       "userActivity": {
         "column": "Activity",
@@ -8710,6 +8731,25 @@
         "filterAll": "All",
         "filterOnline": "Online",
         "filterOffline": "Offline"
+      },
+      "reassignQueue": {
+        "loading": "Loading the queue…",
+        "loadFailed": "Couldn't load the reassignment queue",
+        "forbiddenTitle": "You don't have access to the reassignment queue",
+        "emptyTitle": "No tasks waiting to be reassigned",
+        "emptyHint": "When an account is locked, that person's open tasks show up here so you can pick a new assignee.",
+        "colTask": "Task",
+        "colOldUser": "Previous assignee",
+        "colQueuedAt": "Queued on",
+        "colReceiver": "New assignee",
+        "subtaskOf": "Subtask of {code}",
+        "pickReceiver": "Pick an assignee",
+        "noReceiver": "No Active members in this space",
+        "pickFirst": "Pick an assignee first",
+        "assign": "Assign",
+        "assigning": "Assigning…",
+        "assigned": "Assignee changed",
+        "assignFailed": "Couldn't reassign the task"
       }
     },
     "waiting": {
@@ -9012,6 +9052,7 @@
         "ban": "You",
         "roleCua": "Roles of {name}",
         "chiAdminDoiDuocRole": "Only an Admin can change this role / this account's roles",
+        "chiCeoGanDuocRole": "Only the CEO can assign or remove the CEO role and roles with the salary-view or salary-grant permission",
         "canQuyenQuanLyRole": "Requires the manage roles permission",
         "goRole": "Remove role {name}",
         "ganRole": "Assign role {name}",
@@ -9390,6 +9431,16 @@
         "khongLuuDuoc": "Couldn't save the result, try again",
         "linkGoiY": "https://…"
       }
+    },
+    "dataHub": {
+      "title": "System",
+      "tabRoles": "Permissions by role",
+      "roleMatrix": {
+        "note": "View only: which role can use which module (✓ has access, – no access).",
+        "role": "Role",
+        "yes": "Has access",
+        "no": "No access"
+      }
     }
   },
   "hooks": {
@@ -9711,7 +9762,7 @@
         "commerce": "Commerce Operations",
         "finance": "Reports & Finance",
         "hr": "People & Permissions",
-        "data-hub": "Data Hub",
+        "data-hub": "System",
         "company-hub": "Company Hub",
         "chat": "Chat",
         "all-work": "All work"
@@ -10266,6 +10317,9 @@
         "users_create": "Create users",
         "users_edit": "Edit / lock users, reset passwords",
         "users_delete": "Delete users",
+        "users_role": "Change a user's role (account type), create users with any role except Admin",
+        "users_reassign": "Reassignment queue: view and pick new assignees for locked people's tasks",
+        "users_salary_grant": "Grant / revoke salary access per person (CEO only — Admins don't get it automatically)",
         "menus_manage": "Configure the left menu: create menu profiles, assign users",
         "roles_view": "View Roles & permissions (menu visible)",
         "roles_manage": "Create / edit roles, change permissions, assign roles to users",
@@ -10286,7 +10340,7 @@
         "finance_manage": "Manage Finance: create / edit / delete contracts, invoices, collection milestones, expenses, bank transactions, suppliers; close / reopen periods (includes View)",
         "commerce_view": "View Commerce Operations: see item 04, open Commerce, view operation profiles, ad campaigns, metrics, change log",
         "commerce_manage": "Manage Commerce Operations: create / edit / archive operation profiles and ad campaigns, enter metrics manually / via CSV, change status (includes View)",
-        "datahub_view": "View Data Hub: see the Data Hub menu, open the Data Hub page",
+        "datahub_view": "View System: see the System menu item, open the System page (Data Hub)",
         "datahub_agent_manage": "Edit Agent Control: bot operation profile, Stop / Restart, toggle Read-only",
         "datahub_kpi_manage": "KPI dictionary: create / edit KPIs, create versions, lock period figures, add / remove usages",
         "datahub_formula_view": "View internal formulas (KPI formulas, calculated field formulas)",
@@ -10295,7 +10349,7 @@
         "companyHub_core_view": "View Company Hub core internal documents: see, create and edit core internal records",
         "work_items_view_all": "View all work: see the All work menu, read-only view of every work item in every space (including spaces you are not a member of and items with a security level)",
         "ceo_overview": "View CEO Overview (CEO's overview page)",
-        "modulemap_view": "View the module & permission map",
+        "modulemap_view": "View Permissions by role (a tab of the System page)",
         "people_view": "View People: see the People menu and People Home",
         "clients_view": "View Clients: see the Clients menu (Manager / Staff: own team's clients)",
         "clients_view_all": "View all clients of every team",
@@ -10324,7 +10378,7 @@
         "ceo": "CEO overview",
         "finance": "Finance",
         "commerce": "Commerce Operations",
-        "datahub": "Data Hub",
+        "datahub": "System",
         "companyHub": "Company Hub",
         "workItems": "All work",
         "clients": "Clients",
@@ -10605,14 +10659,12 @@
         "attendance": "Attendance & OT",
         "clients": "Clients",
         "finance": "Finance",
-        "commercial-ops": "Commercial Operations",
         "people": "People",
-        "data-hub": "Data warehouse",
+        "data-hub": "System",
         "company-hub": "Company Hub",
         "chat": "Chat",
         "notifications": "Notifications",
-        "feedback": "Send feedback",
-        "module-map": "Module & permission map"
+        "feedback": "Send feedback"
       },
       "role": {
         "ceo": "CEO",
@@ -11759,6 +11811,22 @@
     "taskCuaKhachChiLuuVaoClients": "Customer tasks can only be saved in the Clients space — not in another space",
     "duAnKhongNamTrongClients": "The project isn't in the Clients space — choose another project or leave it empty",
     "taskCuaKhachChiLoaiTask": "Customer tasks can only use the Task type",
+    "khongTuKhoaChinhMinh": "You can't lock your own account",
+    "khongTheKhoaAdminCuoiCung": "You can't lock, delete or demote the last active Admin",
+    "khongTheKhoaCeoCuoiCung": "You can't lock or delete the last active CEO",
+    "chiCeoDuocCapQuyenLuong": "Only the CEO can grant or revoke salary access",
+    "taiKhoanHeThongKhongCapLuong": "System accounts can't be granted salary access",
+    "canQuyenHangChoPhanCong": "You need permission to handle the reassignment queue",
+    "mucHangChoKhongCon": "This queue item no longer exists — reload the page",
+    "mucHangChoDaPhanCong": "This item has already been reassigned — reload the page",
+    "nguoiNhanPhaiDangHoatDong": "The new assignee must be an Active account and a member of the task's space",
+    "chonNguoiNhanKhacNguoiBiKhoa": "Pick someone other than the locked person",
+    "canQuyenDoiVaiTroDeDoi": "You need the change-role permission to change a user's role",
+    "canQuyenDoiVaiTroDeTao": "You need the change-role permission to create a user with a role other than {role}",
+    "khongTheGoVaiTroCeoCuoiCung": "You can't remove the CEO role from the last active CEO",
+    "chiCeoDoiDangNhapTaiKhoanLuong": "Only the CEO or an Admin can change the password or username of a CEO account or an account with salary access",
+    "viecDaCoNguoiNhan": "The task already has a new assignee or is closed — removed from the queue",
+    "chiCeoGanVaiTroCeo": "Only the CEO can assign or remove the CEO role, the salary-view permission and the salary-grant permission",
     "vaiTroMoiGanOCot": "V6.3 roles (CEO, Commercial Manager, Commercial Staff, Finance, People) are set in the user's V6.3 role field, not here",
     "vaiTroMoiKhongHopLe": "Invalid V6.3 role",
     "botKhongGanVaiTroMoi": "System accounts (bots) can't have a V6.3 role",
@@ -11814,6 +11882,11 @@
     "chuaCoSpaceHrFinPhuLuc": "There is no HR & FIN space for the appendix task — ask an admin to create one first",
     "khachChuaChuyenActive": "The customer wasn't moved to Active — missing: {missing}",
     "danhMucChuaCoActive": "The profile status list has no Active status — the customer keeps the current status",
+    "baoGiaDaNopKhongDoiFile": "The quote has been submitted — the file can't be changed; create a new version to make changes",
+    "ngayXacNhanSauHomNay": "The confirmation date can't be later than today",
+    "ngayXacNhanTruocNgayGui": "The confirmation date ({confirmed}) is before the quote was sent ({sent}) — check the date",
+    "khachDaXacNhanBaoGiaKhongXoa": "The customer has confirmed a quote — the customer can't be deleted (the confirmation record is kept)",
+    "coKhachDaXacNhanBaoGiaKhongXoa": "A customer here has confirmed a quote — it can't be deleted (the confirmation record is kept)",
     "khongTimThayPhuLuc": "Annex not found",
     "banKhongCoQuyenPhuLuc": "You don't have permission for this annex / contract action",
     "chiCeoDuyetPhuLuc": "Only the CEO can approve annexes",

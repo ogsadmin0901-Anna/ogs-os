@@ -79,9 +79,10 @@ import type { Translate } from "@/i18n/translate";
 // Máy tính / tablet: nút "+ Tạo nhanh" trên thanh trên. Điện thoại (< 768px — OGS-74 / UX-05): nút tròn nổi 56px góc phải dưới, nằm
 // ngay trên thanh đáy (chừa safe-area iPhone); vùng nội dung có lề đáy (MainContent) để nút không đè nội dung cuối trang.
 const BUTTON_CLASS = cn(
-  "no-print shrink-0 items-center justify-center font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#377301]/50 focus-visible:ring-offset-1",
-  "fixed right-4 bottom-[calc(var(--os-tabbar-h)+env(safe-area-inset-bottom)+16px)] z-40 inline-flex h-14 w-14 rounded-full bg-[#1E3A2B] shadow-[0_6px_20px_-4px_rgba(16,40,24,0.45)] active:bg-[#152B1F]",
-  "md:static md:z-auto md:h-8 md:w-auto md:gap-1 md:rounded-md md:px-2.5 md:text-[13px] md:shadow-none md:hover:bg-[#2F5A3F]",
+  "no-print shrink-0 items-center justify-center font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/50 focus-visible:ring-offset-1",
+  "fixed right-4 bottom-[calc(var(--os-tabbar-h)+env(safe-area-inset-bottom)+16px)] z-40 inline-flex h-14 w-14 rounded-full bg-os-primary shadow-[var(--os-shadow-pop)] active:bg-os-primary-pressed",
+  // Theme tối giản (OGS-183): nút xanh (màu nhấn) cao 44px bo 10px trên thanh trên máy tính.
+  "md:static md:z-auto md:h-[var(--os-control-h)] md:w-auto md:gap-1.5 md:rounded-lg md:px-4 md:text-[14px] md:shadow-none md:hover:bg-os-primary-hover",
 );
 
 const INPUT =
@@ -232,7 +233,7 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
                     onClick={() => pick(kind)}
                     className="flex min-h-11 w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 focus-visible:bg-slate-100 focus-visible:outline-none md:min-h-0"
                   >
-                    <Icon size={16} className="shrink-0 text-[#1E3A2B]" aria-hidden />
+                    <Icon size={16} strokeWidth={1.75} className="shrink-0 text-os-accent" aria-hidden />
                     <span className="min-w-0">
                       <span className="block text-[14px] font-semibold text-slate-900 md:text-[13px]">{tlQuickCreateKind(kind)}</span>
                       <span className="block truncate text-[12px] text-slate-600 md:text-[11px]">{KIND_HINT(tr)[kind]}</span>

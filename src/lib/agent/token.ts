@@ -21,9 +21,9 @@ export async function verifyAgentToken(authorization: string | null): Promise<Ve
   if (!token) return null;
   const row = await db.agentToken.findUnique({
     where: { tokenHash: hashAgentToken(token) },
-    select: { id: true, name: true, userId: true, autoApproveSpec: true, canPlan: true, revokedAt: true, expiresAt: true, user: { select: { locked: true } } },
+    select: { id: true, name: true, userId: true, autoApproveSpec: true, canPlan: true, revokedAt: true, expiresAt: true, user: { select: { accountStatus: true } } },
   });
-  if (!row || row.revokedAt || row.user.locked) return null;
+  if (!row || row.revokedAt || row.user.accountStatus === "LOCKED") return null;
   if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) return null;
   // Ghi lần dùng gần nhất — không chặn request nếu ghi lỗi.
   void db.agentToken.update({ where: { id: row.id }, data: { lastUsedAt: new Date() } }).catch(() => {});

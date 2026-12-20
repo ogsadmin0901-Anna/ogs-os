@@ -646,7 +646,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
       <div className="flex flex-wrap gap-2">
         <button
           onClick={() => setFilters({ ...filters, statuses: [] })}
-          className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-colors ${
+          className={`rounded-lg border px-3 py-1 text-[12px] font-medium transition-colors ${
             filters.statuses.length === 0 ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
           }`}
         >
@@ -658,7 +658,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
             <button
               key={s.value}
               onClick={() => setFilters({ ...filters, statuses: on ? filters.statuses.filter((v) => v !== s.value) : [...filters.statuses, s.value] })}
-              className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-colors ${
+              className={`rounded-lg border px-3 py-1 text-[12px] font-medium transition-colors ${
                 on ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
               }`}
             >
@@ -771,7 +771,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
         <aside
           aria-label={tr("feedbackDetail")}
           data-fab-avoid
-          className={`fixed bottom-0 right-0 top-14 z-30 flex w-full flex-col border-l border-slate-200 bg-white shadow-[-12px_0_32px_-16px_rgba(15,23,42,0.25)] ${DRAWER_W}`}
+          className={`fixed bottom-0 right-0 top-14 md:top-16 z-30 flex w-full flex-col border-l border-slate-200 bg-white shadow-[-12px_0_32px_-16px_rgba(15,23,42,0.25)] ${DRAWER_W}`}
         >
           <div className="flex shrink-0 items-center justify-between gap-3 px-8 pb-2 pt-5">
             <div className="flex min-w-0 items-center gap-2 text-[14px] text-slate-500">

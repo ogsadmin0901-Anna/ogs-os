@@ -422,7 +422,7 @@ function ConfirmDialog({ brand, quote, onClose, onDone }: { brand: Brand; quote:
             <label htmlFor={`${id}-date`} className={LABEL}>
               {t("ngayXacNhan")}
             </label>
-            <input id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={saving} className={INPUT} required />
+            <input id={`${id}-date`} type="date" value={date} max={vnToday()} onChange={(e) => setDate(e.target.value)} disabled={saving} className={INPUT} required />
           </div>
         </div>
         <div>

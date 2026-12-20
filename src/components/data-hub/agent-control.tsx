@@ -59,7 +59,7 @@ export function AgentListPanel({ rows }: { rows: readonly AgentListRow[] }) {
         <span className="flex min-w-0 items-center gap-2">
           <UserAvatar name={r.name} avatarUrl={r.avatarUrl} className="h-6 w-6 rounded-full text-[10px]" />
           <span className="min-w-0">
-            <span className="block truncate font-semibold text-[#1A2B20]">{r.name}</span>
+            <span className="block truncate font-semibold text-os-ink">{r.name}</span>
             <span className="block truncate text-[10px] text-slate-500">@{r.username}</span>
           </span>
         </span>
@@ -116,13 +116,13 @@ export function AgentDetailPanel({ detail, people, canManage }: { detail: AgentD
   const { bot } = detail;
   return (
     <div className="min-w-0" data-agent-detail={bot.id}>
-      <Link href="/data-hub?tab=agents" className="mb-3 inline-flex text-[12px] font-medium text-[#377301] hover:underline">
+      <Link href="/data-hub?tab=agents" className="mb-3 inline-flex text-[12px] font-medium text-os-accent hover:underline">
         {t("ag.back")}
       </Link>
-      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[10px] bg-white p-4 shadow-[0_1px_2px_rgba(16,40,24,0.06)]">
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[10px] bg-white p-4 shadow-none">
         <UserAvatar name={bot.name} avatarUrl={bot.avatarUrl} className="h-10 w-10 rounded-full text-[13px]" />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[16px] font-bold text-[#1A2B20]">{bot.name}</h2>
+          <h2 className="truncate text-[16px] font-bold text-os-ink">{bot.name}</h2>
           <p className="truncate text-[11px] text-slate-500">@{bot.username}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -281,9 +281,9 @@ function ControlCard({ detail, canManage }: { detail: AgentDetailView; canManage
           </div>
           <Hint>{t("ag.stopHint")}</Hint>
         </div>
-        <div className="border-t border-[#EEF2EF] pt-3">
+        <div className="border-t border-os-line pt-3">
           <div className="mb-1 flex items-center justify-between gap-2">
-            <span id={`ro-${detail.bot.id}`} className="text-[12px] font-semibold text-[#1A2B20]">
+            <span id={`ro-${detail.bot.id}`} className="text-[12px] font-semibold text-os-ink">
               {t("ag.readOnly")}
             </span>
             <Switch
@@ -340,7 +340,7 @@ function RunLogCard({ detail }: { detail: AgentDetailView }) {
   const { t, locale } = useDataHubT();
   return (
     <SectionCard title={t("ag.runsTitle")} subtitle={t("ag.runsSubtitle")}>
-      <h3 className="mb-2 text-[12px] font-bold text-[#1A2B20]">{t("ag.liveTitle")}</h3>
+      <h3 className="mb-2 text-[12px] font-bold text-os-ink">{t("ag.liveTitle")}</h3>
       {detail.live.length === 0 ? (
         <Hint className="mb-3">{t("ag.live.empty")}</Hint>
       ) : (
@@ -387,7 +387,7 @@ function SourcesCard({ detail }: { detail: AgentDetailView }) {
   const { t, locale } = useDataHubT();
   return (
     <SectionCard title={t("ag.sourcesTitle")} subtitle={t("ag.sourcesSubtitle")}>
-      <h3 className="mb-2 text-[12px] font-bold text-[#1A2B20]">{t("ag.sources.tasks")}</h3>
+      <h3 className="mb-2 text-[12px] font-bold text-os-ink">{t("ag.sources.tasks")}</h3>
       {detail.sourceTasks.length === 0 ? (
         <Hint className="mb-3">{t("ag.sources.emptyTasks")}</Hint>
       ) : (
@@ -399,7 +399,7 @@ function SourcesCard({ detail }: { detail: AgentDetailView }) {
           ))}
         </ul>
       )}
-      <h3 className="mb-2 text-[12px] font-bold text-[#1A2B20]">{t("ag.sources.memory")}</h3>
+      <h3 className="mb-2 text-[12px] font-bold text-os-ink">{t("ag.sources.memory")}</h3>
       <OsTable
         columns={[
           { key: "at", header: t("ag.runs.time"), cell: (m) => formatDateTime(m.at, locale) },

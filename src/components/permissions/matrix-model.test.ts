@@ -10,6 +10,7 @@ import {
   groupTally,
   pairLabel,
   pairLevel,
+  rowLocked,
   rowMatches,
   normalizeSearch,
   setGroup,
@@ -93,6 +94,33 @@ test("setGroup + groupTally: bật hết nhóm = mọi dòng mức cao nhất; t
   const t2 = groupTally(effectivePermissions(none, rules, keys), work, LOCKED_SPACE_PERMISSIONS);
   assert.equal(t2.granted, 0);
   assert.ok(!t2.full);
+});
+
+test("dòng khoá theo người xem (OGS-168): bật / tắt cả nhóm bỏ qua dòng khoá, nút nhóm không tính dòng khoá", () => {
+  const hr: MatrixGroup = {
+    key: "hr",
+    label: "Nhân sự",
+    rows: [
+      { kind: "single", id: "hr.view", key: "hr.view", label: "Xem hồ sơ" },
+      { kind: "single", id: "hr.salary", key: "hr.salary", label: "Xem lương" },
+      { kind: "pair", id: "hr.edit", ownKey: "hr.edit_own", othersKey: "hr.edit", label: "Sửa hồ sơ" },
+    ],
+  };
+  const locked = new Set(["hr.salary"]);
+  assert.ok(rowLocked(hr.rows[1], locked));
+  assert.ok(!rowLocked(hr.rows[0], locked));
+  assert.ok(!rowLocked(hr.rows[1], undefined));
+  assert.ok(rowLocked(hr.rows[2], new Set(["hr.edit_own"])));
+  // Bật hết: không tự bật ô lương; tắt hết: không tự gỡ ô lương đã có.
+  assert.deepEqual(new Set(setGroup([], hr, true, [], locked)), new Set(["hr.view", "hr.edit", "hr.edit_own"]));
+  assert.deepEqual(new Set(setGroup(["hr.view", "hr.salary"], hr, false, [], locked)), new Set(["hr.salary"]));
+  // Mọi dòng sửa được đã bật → "Tắt hết" dù ô lương (khoá) đang tắt.
+  const on = new Set(["hr.view", "hr.edit", "hr.edit_own"]);
+  assert.ok(groupTally(on, hr, [], locked).full);
+  assert.ok(!groupTally(on, hr, []).full);
+  // Nhóm chỉ còn dòng khoá → không có nút bật / tắt cả nhóm.
+  const onlySalary: MatrixGroup = { ...hr, rows: [hr.rows[1]] };
+  assert.ok(!groupTally(new Set(), onlySalary, [], locked).editable);
 });
 
 test("changedCellCount: đếm theo ô (1 cặp đổi mức = 1 thay đổi)", () => {

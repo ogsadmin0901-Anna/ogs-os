@@ -1,8 +1,10 @@
-import { UnderConstruction } from "@/components/os/under-construction";
+import { redirect } from "next/navigation";
 import { requirePermissionOrForbidden } from "@/lib/rbac/forbidden";
+import { V63_HREF } from "@/lib/app-shell/v63-nav-model";
 
-// Commercial Operations — trang tạm của menu V6.3 (OGS-166). CEO, Finance (commercial_ops.view).
+// Link cũ của Commercial Operations (OGS-166). OGS-186: phân hệ đã bỏ — ai có clients.view thì chuyển về Clients, không có thì màn Không
+// có quyền (403, câu chung — không tên bản ghi). Layout dashboard đã chặn trước bằng luật V63_ROUTE_RULES; ở đây kiểm lại khi chuyển trang.
 export default async function Page() {
-  await requirePermissionOrForbidden("commercial_ops.view");
-  return <UnderConstruction navKey="commercial-ops" />;
+  await requirePermissionOrForbidden("clients.view");
+  redirect(V63_HREF.clients);
 }

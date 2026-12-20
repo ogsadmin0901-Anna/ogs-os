@@ -34,7 +34,7 @@ export function SpaceCard({ space }: { space: SpaceCardData }) {
   const extra = space.members.length - shown.length;
 
   return (
-    <div className="group relative flex h-full flex-col rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_8px_24px_-12px_rgba(15,23,42,0.25)] has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-blue-500/50 has-[a:focus-visible]:ring-offset-2">
+    <div className="group relative flex h-full flex-col rounded-xl border border-slate-200/80 bg-white p-4 shadow-none transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_8px_24px_-12px_rgba(15,23,42,0.25)] has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-blue-500/50 has-[a:focus-visible]:ring-offset-2">
       <div className="flex items-center gap-3">
         <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ${tone.tile}`}>
           <tone.Icon size={18} strokeWidth={2.2} />

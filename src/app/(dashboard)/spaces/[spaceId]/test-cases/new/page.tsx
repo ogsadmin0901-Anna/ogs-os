@@ -41,7 +41,7 @@ export default function NewSpaceTestCasePage() {
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">New Test Case</h1>
         <p className="mt-1 text-[14px] text-slate-500">Create a test case, then edit details on the next page</p>
       </div>
-      <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+      <Card className="border-0 bg-white shadow-none">
         <CardHeader className="pb-4">
           <CardTitle className="text-base font-semibold text-slate-900">Title</CardTitle>
         </CardHeader>

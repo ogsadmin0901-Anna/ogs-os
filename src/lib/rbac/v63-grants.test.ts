@@ -2,15 +2,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_ROLE_GRANTS, PERMISSIONS, SYSTEM_ROLES, V63_PERMISSION_KEYS, V63_ROLE_GRANTS, type PermissionKey } from "./catalog";
+import { DEFAULT_ROLE_GRANTS, PERMISSIONS, SYSTEM_ROLES, V63_ACCOUNT_GRANTS, V63_PERMISSION_KEYS, V63_ROLE_GRANTS, type PermissionKey } from "./catalog";
 import { hasPermission, mergePermissionKeys, type UserGrants } from "./permission-model";
 import { V63_ROLES, v63RoleKey } from "./v63-model";
+import { V63_MATRIX_COLUMNS } from "./v63-role-matrix-model";
 
 // OGS-166: bảng quyền V6.3 (spec mục 8) — catalog ↔ file SQL, vai trò cũ không đổi, quyền thực tế gộp quyền riêng.
 
 const root = process.cwd();
 const SQL = readFileSync(join(root, "prisma/sql/2026-12-19-ogs166-v63-roles.sql"), "utf8");
 const ROLLBACK = readFileSync(join(root, "prisma/sql/manual/2026-12-19-ogs166-v63-roles-rollback.sql"), "utf8");
+const SQL_186 = readFileSync(join(root, "prisma/sql/2026-12-20-ogs186-v63-perm-table.sql"), "utf8");
+const ROLLBACK_186 = readFileSync(join(root, "prisma/sql/manual/2026-12-20-ogs186-v63-perm-table-rollback.sql"), "utf8");
 const code = (sql: string) => sql.replace(/--[^\n]*/g, "");
 const user = (roleKey: string, extra: string[] = []): UserGrants => ({
   isAdmin: false,
@@ -24,7 +27,9 @@ test("5 role v63_* có trong SYSTEM_ROLES + DEFAULT_ROLE_GRANTS; mọi khoá c�
   for (const role of V63_ROLES) {
     const key = v63RoleKey(role);
     assert.ok(SYSTEM_ROLES.some((r) => r.key === key && !r.isAdmin), key);
-    assert.deepEqual(DEFAULT_ROLE_GRANTS[key], V63_ROLE_GRANTS[key]);
+    // OGS-168: v63_ceo / v63_ppl thêm quyền quản lý tài khoản (V63_ACCOUNT_GRANTS — file SQL riêng của OGS-168).
+    const account = (V63_ACCOUNT_GRANTS as Record<string, PermissionKey[]>)[key] ?? [];
+    assert.deepEqual(DEFAULT_ROLE_GRANTS[key], [...V63_ROLE_GRANTS[key], ...account]);
     for (const k of V63_ROLE_GRANTS[key]) assert.ok(catalog.has(k), `${key}: ${k}`);
   }
   for (const k of V63_PERMISSION_KEYS) assert.ok(catalog.has(k), k);
@@ -41,7 +46,10 @@ test("bảng quyền mục 8: ô ✔ / trống của từng vai trò", () => {
   assert.deepEqual(row("clients.view"), [true, true, true, true, false]);
   assert.deepEqual(row("clients.view_all"), [true, false, false, true, false]);
   assert.deepEqual(row("clients.edit"), [true, true, true, false, false]); // Finance: toàn bộ, chỉ đọc (không sửa CUS)
-  assert.deepEqual(row("commercial_ops.view"), [true, false, false, true, false]);
+  // OGS-186: bỏ Commercial Operations — khoá còn trong danh mục nhưng không vai V6.3 nào có; Manager / Staff không có finance.*.
+  assert.deepEqual(row("commercial_ops.view"), [false, false, false, false, false]);
+  assert.deepEqual(row("finance.manage"), [false, false, false, true, false]);
+  assert.deepEqual(row("work_items.view_all"), [true, false, false, false, false]);
   assert.deepEqual(row("money.collected.view"), [true, false, false, true, false]);
   assert.deepEqual(row("contract.value.view"), [true, true, true, true, false]);
   assert.deepEqual(row("client.create"), [true, true, false, false, false]);
@@ -81,20 +89,26 @@ test("file SQL OGS-166: chỉ thêm (không xoá / sửa dữ liệu cũ), chạ
   assert.match(c, /"user_permissions_active_uq" ON "user_permissions" \("user_id", "permission"\) WHERE "revoked_at" IS NULL/);
 });
 
-test("file SQL OGS-166 cấp đúng bảng quyền V63_ROLE_GRANTS cho 5 role, đủ dòng permission cho khoá mới", () => {
+test("file SQL OGS-166 (+ OGS-186) cấp đúng bảng quyền V63_ROLE_GRANTS cho 5 role, đủ dòng permission cho khoá mới", () => {
   const c = code(SQL);
-  const pairs = [...c.matchAll(/\('(v63_\w+)', '([\w.]+)'\)/g)].map((m) => `${m[1]} ${m[2]}`).sort();
+  const pairs = new Set([...c.matchAll(/\('(v63_\w+)', '([\w.]+)'\)/g)].map((m) => `${m[1]} ${m[2]}`));
+  // OGS-186 chạy sau: gỡ các cặp bị xoá, thêm các cặp cấp bù.
+  const s186 = sql186();
+  for (const pair of s186.removed) pairs.delete(pair);
+  for (const pair of s186.added) pairs.add(pair);
   const expected = Object.entries(V63_ROLE_GRANTS)
     .flatMap(([role, keys]) => keys.map((k) => `${role} ${k}`))
     .sort();
-  assert.deepEqual(pairs, expected);
+  assert.deepEqual([...pairs].sort(), expected);
   const roles = [...c.matchAll(/\('(v63_\w+)', '[^']+', '[^']+', \d+\)/g)].map((m) => m[1]).sort();
   assert.deepEqual(roles, V63_ROLES.map(v63RoleKey).sort());
   const permRows = [...c.matchAll(/\('([\w.]+)', '(\w+)', '([^']*)'\)/g)];
   assert.deepEqual(permRows.map((m) => m[1]).sort(), [...V63_PERMISSION_KEYS].sort());
+  // OGS-186 chuyển 2 khoá sang nhóm Clients — cột module trong DB do app cập nhật khi khởi động (sync.ts), file đã chạy không sửa.
+  const moved186: Record<string, string> = { "contract.value.view": "clients", "prj.issue": "clients" };
   for (const [, key, module, label] of permRows) {
     const p = PERMISSIONS.find((x) => x.key === key);
-    assert.equal(p?.module, module, key);
+    assert.equal(p?.module, moved186[key] ?? module, key);
     assert.equal(p?.label, label, key);
   }
 });
@@ -113,4 +127,98 @@ test("file quay lui nằm ở prisma/sql/manual (phát hành không tự chạy)
       assert.ok(key.startsWith("v63_") || V63_PERMISSION_KEYS.includes(key as PermissionKey), key);
     }
   }
+});
+
+// ---------- OGS-186: bảng quyền 8 cột (Anna 20/12) ----------
+
+/** Bảng Anna chốt 20/12: vai → các cột có quyền. */
+const TABLE_186: Record<string, readonly string[]> = {
+  v63_ceo: ["workItems", "ceo", "finance", "datahub", "companyHub", "clients", "people", "approvals"],
+  v63_mgr: ["companyHub", "clients", "approvals"],
+  v63_staff: ["companyHub", "clients"],
+  v63_fin: ["finance", "companyHub", "clients"],
+  v63_ppl: ["companyHub", "people"],
+};
+
+const PAIR = /\('(v63_\w+)', '([\w.]+)'\)/g;
+/** Cặp (vai, khoá) bị xoá / được thêm bởi file OGS-186 (bước 1: commercial_ops.view; bước 2: finance.%; bước 3: VALUES; bước 4: INSERT). */
+function sql186(): { removed: Set<string>; added: Set<string>; step3: string[]; step4: string[] } {
+  const c = code(SQL_186);
+  const insertAt = c.indexOf("INSERT INTO");
+  // Bước 3 = khối VALUES đầu tiên (bước 1–2 dùng IN (…), không tính).
+  const step3 = [...c.slice(c.indexOf("(VALUES"), insertAt).matchAll(PAIR)].map((m) => `${m[1]} ${m[2]}`);
+  const step4 = [...c.slice(insertAt).matchAll(PAIR)].map((m) => `${m[1]} ${m[2]}`);
+  const removed = new Set(step3);
+  removed.add("v63_ceo commercial_ops.view").add("v63_fin commercial_ops.view");
+  for (const role of ["v63_mgr", "v63_staff"]) for (const p of PERMISSIONS) if (p.key.startsWith("finance.")) removed.add(`${role} ${p.key}`);
+  return { removed, added: new Set(step4), step3, step4 };
+}
+
+test("OGS-186: V63_ROLE_GRANTS đúng bảng 8 cột — ô ✓ khi vai có khoá vào phân hệ của cột", () => {
+  for (const role of V63_ROLES) {
+    const key = v63RoleKey(role);
+    const keys = new Set<string>(V63_ROLE_GRANTS[key]);
+    const on = V63_MATRIX_COLUMNS.filter((c) => c.anyOf.some((k) => keys.has(k))).map((c) => c.key);
+    assert.deepEqual(on, [...TABLE_186[key]], key);
+  }
+  // Manager / Staff không còn khoá nào bắt đầu bằng finance.
+  for (const key of ["v63_mgr", "v63_staff"] as const) assert.ok(!V63_ROLE_GRANTS[key].some((k) => k.startsWith("finance.")), key);
+  // Khoá commercial_ops.view vẫn trong danh mục (không bị app tự xoá khỏi vai trò cũ / quyền cấp riêng).
+  assert.ok(PERMISSIONS.some((p) => p.key === "commercial_ops.view"));
+});
+
+test("OGS-186: catalog — Giá trị HĐ, Cấp mã PRJ thuộc Clients; nhóm Nhân sự gộp vào People", () => {
+  const moduleOf = (k: string) => PERMISSIONS.find((p) => p.key === k)?.module;
+  assert.equal(moduleOf("contract.value.view"), "clients");
+  assert.equal(moduleOf("prj.issue"), "clients");
+  for (const k of ["hr.view", "hr.manage", "hr.salary", "people.view"]) assert.equal(moduleOf(k), "people", k);
+  assert.ok(!PERMISSIONS.some((p) => (p.module as string) === "hr"));
+});
+
+test("OGS-186: file SQL chỉ sửa role_permission của role v63_*, chạy lại an toàn, không BEGIN / COMMIT", () => {
+  const c = code(SQL_186);
+  assert.doesNotMatch(c, /^\s*(BEGIN|COMMIT)\s*;/im);
+  assert.doesNotMatch(c, /^\s*\\/m);
+  assert.doesNotMatch(c, /\b(UPDATE|DROP|TRUNCATE|ALTER|CREATE)\b/i);
+  for (const m of c.matchAll(/(DELETE FROM|INSERT INTO) "(\w+)"/g)) assert.equal(m[2], "role_permission", m[0]);
+  assert.equal((c.match(/INSERT INTO/g) ?? []).length, (c.match(/ON CONFLICT DO NOTHING;/g) ?? []).length);
+  // Mọi lệnh chỉ chạm role hệ thống (isSystem, không isAdmin) có key v63_*.
+  const stmts = c.split(";").filter((x) => /\b(DELETE|INSERT)\b/.test(x));
+  assert.equal(stmts.length, 4);
+  for (const st of stmts) assert.match(st, /r\."isSystem" = true AND r\."isAdmin" = false/);
+  for (const m of c.matchAll(/'(v63_\w+)'/g)) assert.ok((V63_ROLES.map(v63RoleKey) as string[]).includes(m[1]), m[1]);
+  assert.doesNotMatch(c, /user_permissions|"user"/);
+});
+
+test("OGS-186: file SQL gỡ khoá ở ô –, cấp khoá ở ô ✓ đúng bảng 8 cột", () => {
+  const { step3, step4 } = sql186();
+  const expectedRemove: string[] = [];
+  const expectedAdd: string[] = [];
+  for (const role of V63_ROLES) {
+    const key = v63RoleKey(role);
+    for (const col of V63_MATRIX_COLUMNS) {
+      if (TABLE_186[key].includes(col.key)) {
+        // Ô ✓: cấp khoá vào phân hệ mà bảng quyền chuẩn có (vd Duyệt việc: CEO = duyệt cuối, Manager = duyệt để trình).
+        for (const k of col.anyOf) if ((V63_ROLE_GRANTS[key] as readonly string[]).includes(k)) expectedAdd.push(`${key} ${k}`);
+      } else {
+        // Ô –: gỡ mọi khoá vào phân hệ (trừ companyHub.manage — không ô – nào ở cột Company Hub).
+        for (const k of col.anyOf) expectedRemove.push(`${key} ${k}`);
+      }
+    }
+  }
+  assert.deepEqual([...step3].sort(), expectedRemove.sort());
+  assert.deepEqual([...step4].sort(), expectedAdd.sort());
+  // Bước 1: gỡ commercial_ops.view đúng 2 vai CEO / Finance.
+  const c = code(SQL_186);
+  assert.match(c, /r\."key" IN \('v63_ceo', 'v63_fin'\)\s+AND p\."key" = 'commercial_ops\.view'/);
+  assert.match(c, /r\."key" IN \('v63_mgr', 'v63_staff'\)\s+AND p\."key" LIKE 'finance\.%'/);
+});
+
+test("OGS-186: file quay lui ở prisma/sql/manual, chỉ trả commercial_ops.view cho CEO / Finance V6.3", () => {
+  const c = code(ROLLBACK_186);
+  assert.doesNotMatch(c, /\b(DELETE|UPDATE|DROP|TRUNCATE|ALTER)\b/i);
+  const pairs = [...c.matchAll(PAIR)].map((m) => `${m[1]} ${m[2]}`).sort();
+  assert.deepEqual(pairs, ["v63_ceo commercial_ops.view", "v63_fin commercial_ops.view"]);
+  assert.match(c, /INSERT INTO "role_permission"/);
+  assert.match(c, /ON CONFLICT DO NOTHING;/);
 });

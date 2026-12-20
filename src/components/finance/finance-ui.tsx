@@ -69,7 +69,7 @@ export function UnverifiedChip() {
 }
 
 export const BTN_GHOST =
-  "inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md border border-[#E5EAE6] bg-white px-2.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md border border-os-line bg-white px-2.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60";
 export const BTN_DANGER =
   "inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md border border-red-200 bg-white px-2.5 text-[11px] font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -271,7 +271,7 @@ export function ReadonlyField({ label, value, className }: { label: string; valu
   return (
     <div className={cn("min-w-0", className)}>
       <p className="mb-1 text-[11px] font-medium text-slate-500">{label}</p>
-      <div className="flex min-h-8 items-center rounded-md border border-dashed border-[#E5EAE6] bg-white px-2.5 text-[12px] tabular-nums text-slate-800">{value}</div>
+      <div className="flex min-h-8 items-center rounded-md border border-dashed border-os-line bg-white px-2.5 text-[12px] tabular-nums text-slate-800">{value}</div>
     </div>
   );
 }
@@ -387,7 +387,7 @@ export function DocLink({ url }: { url: string | null }) {
   const t = useTranslations("components.finance.financeUi");
   if (!url) return <span className="text-slate-400">—</span>;
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className="text-[#377301] underline underline-offset-2 hover:text-[#1E3A2B]">
+    <a href={url} target="_blank" rel="noopener noreferrer" className="text-os-accent underline underline-offset-2 hover:text-os-ink">
       {t("moChungTu")}
     </a>
   );

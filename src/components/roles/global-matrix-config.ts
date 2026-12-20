@@ -22,6 +22,8 @@ export const GLOBAL_MODULE_ICONS: Readonly<Record<string, GroupIcon>> = {
   chat: MessageSquare,
   spaces: LayoutGrid,
   hr: Briefcase,
+  // OGS-186: nhóm Nhân sự gộp vào People.
+  people: Briefcase,
 };
 
 export const GLOBAL_SUMMARY_HIGHLIGHTS = (t: Translate): readonly SummaryHighlight[] => ([{ key: "roles.manage", on: t("chinhPhanQuyen") }]);

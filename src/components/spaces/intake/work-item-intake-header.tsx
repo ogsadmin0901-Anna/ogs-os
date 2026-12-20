@@ -5,6 +5,7 @@ import { DISCOVERY_SECTIONS, type IntakeCounts } from "@/lib/intake";
 import { WorkItemIntakeHelp } from "./work-item-intake-help";
 import type { DiscoverySection } from "./types";
 import { useTranslations } from "next-intl";
+import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
 
 export interface IntakeSelectAll {
   /** Mục cho chọn (không phải "Đã vào Backlog") + có dòng + có quyền. */
@@ -88,7 +89,7 @@ function SectionTabs({ section, counts, shown, panelId, onChange }: SectionTabsP
 
   return (
     <div role="tablist" aria-label="Mục Discovery" onKeyDown={onKeyDown}
-      className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-slate-200/50 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      className={OS_TAB_BAR_CLASS}>
       {DISCOVERY_SECTIONS.map((key) => {
         const active = key === section;
         const count = shown ? `${shown[key]}/${counts[key]}` : String(counts[key]);
@@ -99,9 +100,7 @@ function SectionTabs({ section, counts, shown, panelId, onChange }: SectionTabsP
           <button key={key} ref={(el) => { refs.current[key] = el; }} type="button" role="tab"
             id={`intake-tab-${key}`} aria-selected={active} aria-controls={panelId} tabIndex={active ? 0 : -1}
             onClick={() => onChange(key)}
-            className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${active
-              ? "bg-white text-blue-700 shadow-[0_1px_2px_rgba(15,23,42,0.08)]"
-              : "text-slate-600 hover:bg-white/60 hover:text-slate-900"}`}>
+            className={osTabClass(active)}>
             {tlIntakeSection(key)}
             <span className={`min-w-[18px] rounded-full px-1.5 text-center text-[10px] font-bold leading-4 tabular-nums ${badge}`}>
               {count}

@@ -15,7 +15,7 @@ const goalHref = (id: string) => `/goals/${id}`;
 
 function goalColumns(t: BizMessages, locale: BizLocale): OsColumn<BizGoalView>[] {
   return [
-    { key: "goal", header: t.table.goal, mobile: "title", className: "min-w-[180px]", cell: (g) => <span className="font-semibold text-[#1A2B20]">{g.title}</span> },
+    { key: "goal", header: t.table.goal, mobile: "title", className: "min-w-[180px]", cell: (g) => <span className="font-semibold text-os-ink">{g.title}</span> },
     { key: "period", header: t.table.period, className: "whitespace-nowrap", cell: (g) => formatPeriod(g.periodStart, g.periodEnd) },
     {
       key: "result",
@@ -49,7 +49,7 @@ function goalColumns(t: BizMessages, locale: BizLocale): OsColumn<BizGoalView>[]
 
 function decisionColumns(t: BizMessages): OsColumn<BizDecisionView>[] {
   return [
-    { key: "decision", header: t.decisions.decision, mobile: "title", className: "min-w-[160px]", cell: (d) => <span className="font-semibold text-[#1A2B20]">{d.title}</span> },
+    { key: "decision", header: t.decisions.decision, mobile: "title", className: "min-w-[160px]", cell: (d) => <span className="font-semibold text-os-ink">{d.title}</span> },
     { key: "status", header: t.decisions.status, mobile: "status", cell: (d) => <StatusChip label={t.decisionStatus[d.status]} tone="yellow" /> },
     { key: "decider", header: t.decisions.decider, cell: (d) => d.decider?.name ?? t.decisions.none },
     {

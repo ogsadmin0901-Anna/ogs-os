@@ -10,7 +10,7 @@
 // CEO, Quản lý của nhóm khách. Không đủ quyền → 403.
 
 import { ActionError } from "@/lib/action-error";
-import type { WorkViewScope } from "@/lib/tasks/work-view-model";
+import { isCustomerReadOnly, type WorkViewScope } from "@/lib/tasks/work-view-model";
 
 // ---------- Trạng thái ----------
 
@@ -28,11 +28,20 @@ export const QUOTE_STATUS_LABEL: Record<QuoteStatusValue, string> = {
   SUPERSEDED: "Đã thay thế",
 };
 
-/** Trạng thái còn sửa được file (trước khi CEO duyệt). Cùng danh sách với trigger quotes_read_only (prisma/sql/2026-12-19-ogs176-quotes.sql). */
-export const QUOTE_EDITABLE_STATUSES: readonly QuoteStatusValue[] = ["DRAFT", "PENDING_MANAGER", "PENDING_CEO"];
+/**
+ * Trạng thái còn đổi được file: CHỈ Nháp. Đã nộp thì file đứng yên để Quản lý rà và CEO duyệt đúng một file — muốn sửa thì tạo Phiên bản
+ * mới (spec mục 4). Cùng điều kiện với trigger quotes_read_only (prisma/sql/2026-12-19-ogs176-r2-file-lock.sql).
+ */
+export const QUOTE_EDITABLE_STATUSES: readonly QuoteStatusValue[] = ["DRAFT"];
 
-/** Chỉ đọc: từ CEO đã duyệt trở đi (kể cả Đã thay thế). */
-export const isQuoteReadOnly = (status: QuoteStatusValue): boolean => !QUOTE_EDITABLE_STATUSES.includes(status);
+export const canEditQuoteFile = (status: QuoteStatusValue): boolean => QUOTE_EDITABLE_STATUSES.includes(status);
+
+/** Cờ `read_only` (spec mục 6): từ CEO đã duyệt trở đi (kể cả Đã thay thế). Bản đã nộp chưa duyệt cũng không đổi file được (canEditQuoteFile). */
+export const isQuoteReadOnly = (status: QuoteStatusValue): boolean =>
+  status === "CEO_APPROVED" || status === "SENT" || status === "CONFIRMED" || status === "SUPERSEDED";
+
+/** Câu báo khi đổi file sai trạng thái: đã duyệt → chỉ đọc; đã nộp → dùng Phiên bản mới. */
+export const quoteFileLockedMessage = (status: QuoteStatusValue): string => (isQuoteReadOnly(status) ? QUOTE_MSG.readOnly : QUOTE_MSG.fileLocked);
 
 // ---------- Hành động ----------
 
@@ -62,21 +71,23 @@ export interface QuoteActor {
   finance: boolean;
   manager: boolean;
   staff: boolean;
-  /** Nhóm dùng cho khách (Quản lý: phòng mình trưởng + phòng con; Nhân viên: phòng ban chính). */
+  /** Team dùng cho khách (Quản lý: team mình quản lý + team mình; Nhân viên: team mình) — so với crm_customer.team_id. */
   clientTeamIds: readonly string[];
 }
 
 /**
  * Từ phạm vi xem đã gắn vào session (session.user.workScope): "all" = CEO / Quản trị. Tài khoản bot (enum SYSTEM — phạm vi "all") chỉ XEM:
- * luồng ra tiền, duyệt / gửi / xác nhận phải là người.
+ * luồng ra tiền, duyệt / gửi / xác nhận phải là người. Finance chỉ xem, KỂ CẢ khi kiêm Quản lý / Nhân viên — cùng luật isCustomerReadOnly
+ * của OGS-174 (Finance chỉ đọc hồ sơ khách).
  */
 export function quoteActorOf(userId: string, scope: WorkViewScope, isBot = false): QuoteActor {
   if (isBot) return { userId, ceo: false, finance: true, manager: false, staff: false, clientTeamIds: [] };
   if (scope.kind === "all") return { userId, ceo: true, finance: false, manager: false, staff: false, clientTeamIds: [] };
+  if (isCustomerReadOnly(scope)) return { userId, ceo: false, finance: true, manager: false, staff: false, clientTeamIds: scope.clientTeamIds };
   return {
     userId,
     ceo: false,
-    finance: scope.groups.includes("finance"),
+    finance: false,
     manager: scope.groups.includes("manager"),
     staff: scope.groups.includes("staff"),
     clientTeamIds: scope.clientTeamIds,
@@ -89,7 +100,7 @@ export interface QuoteCustomerFacts {
   teamId: string | null;
 }
 
-/** Khách thuộc nhóm của người gọi (hoặc người gọi phụ trách khách). */
+/** Khách thuộc nhóm của người gọi (hoặc người gọi phụ trách khách) — cùng luật canOpenCustomer (work-view-model.ts). */
 export function isCustomerInTeam(actor: QuoteActor, customer: QuoteCustomerFacts): boolean {
   if (customer.ownerId && customer.ownerId === actor.userId) return true;
   return customer.teamId !== null && actor.clientTeamIds.includes(customer.teamId);
@@ -150,6 +161,7 @@ export const QUOTE_MSG = {
   forbidden: "Bạn không có quyền làm thao tác này với báo giá của khách này",
   wrongStatus: "Báo giá đang ở trạng thái “{status}” — không làm được thao tác này, tải lại trang",
   readOnly: "Báo giá đã được CEO duyệt — chỉ xem, không sửa được file",
+  fileLocked: "Báo giá đã nộp — không đổi file được nữa, muốn sửa thì tạo Phiên bản mới",
   brandHasQuote: "Nhãn này đã có báo giá — dùng nút Phiên bản mới trên bản mới nhất",
   brandArchived: "Nhãn này đã ẩn — hiện lại nhãn trước khi tạo báo giá",
   notLatest: "Chỉ tạo phiên bản mới từ bản mới nhất của nhãn — tải lại trang",
@@ -162,12 +174,16 @@ export const QUOTE_MSG = {
   superseded: "Báo giá này đã có phiên bản mới — chưa lưu được xác nhận",
   confirmVersionInvalid: "Phiên bản khách xác nhận phải là số nguyên từ 1",
   confirmDateInvalid: "Ngày khách xác nhận không hợp lệ",
+  confirmDateFuture: "Ngày khách xác nhận không được sau hôm nay",
+  confirmBeforeSent: "Ngày khách xác nhận ({confirmed}) trước ngày gửi báo giá ({sent}) — kiểm lại ngày",
   confirmerRequired: "Nhập tên người xác nhận phía khách",
   confirmerTooLong: "Tên người xác nhận tối đa 200 ký tự",
   evidenceRequired: "Tải file bằng chứng khách xác nhận",
   noHrFinSpace: "Chưa có space HR & FIN để tạo việc Soạn phụ lục — nhờ Quản trị tạo space trước",
   activeMissing: "Khách chưa chuyển sang Active vì còn thiếu: {missing}",
   activeNoStatus: "Danh mục trạng thái hồ sơ chưa có Active — khách giữ trạng thái cũ",
+  customerHasConfirmed: "Khách đã xác nhận báo giá — không xoá được khách (giữ dấu xác nhận của khách)",
+  spaceHasConfirmed: "Có khách đã xác nhận báo giá ở đây — không xoá được (giữ dấu xác nhận của khách)",
 } as const;
 
 export const quoteWrongStatusMessage = (status: QuoteStatusValue): string => QUOTE_MSG.wrongStatus.replace("{status}", QUOTE_STATUS_LABEL[status]);
@@ -183,14 +199,24 @@ export const quoteBadRequest = (message: string) => new QuoteError(message, 400)
 
 // ---------- Xác nhận của khách ----------
 
+export const quoteConfirmBeforeSentMessage = (confirmedYmd: string, sentYmd: string): string =>
+  QUOTE_MSG.confirmBeforeSent.replace("{confirmed}", formatVnDate(confirmedYmd)).replace("{sent}", formatVnDate(sentYmd));
+
 /**
- * Lý do KHÔNG nhận xác nhận (null = nhận): báo giá phải Đã gửi khách và phiên bản khách xác nhận phải đúng phiên bản của báo giá
- * (spec mục 9). Gọi sau khi đã biết báo giá chưa có xác nhận.
+ * Lý do KHÔNG nhận xác nhận (null = nhận): báo giá phải Đã gửi khách, phiên bản khách xác nhận phải đúng phiên bản của báo giá (spec mục 9)
+ * và ngày khách xác nhận không trước ngày gửi (so theo ngày lịch VN). Gọi sau khi đã biết báo giá chưa có xác nhận.
  */
-export function confirmProblem(quote: { status: QuoteStatusValue; version: number }, confirmedVersion: number): string | null {
+export function confirmProblem(
+  quote: { status: QuoteStatusValue; version: number; sentAt?: Date | null },
+  confirmedVersion: number,
+  confirmedAt?: Date,
+): string | null {
   if (quote.status === "SUPERSEDED") return QUOTE_MSG.superseded;
   if (quote.status !== "SENT") return QUOTE_MSG.notSent;
   if (confirmedVersion !== quote.version) return quoteWrongVersionMessage(confirmedVersion, quote.version);
+  if (confirmedAt && quote.sentAt && vnYmdOf(confirmedAt) < vnYmdOf(quote.sentAt)) {
+    return quoteConfirmBeforeSentMessage(vnYmdOf(confirmedAt), vnYmdOf(quote.sentAt));
+  }
   return null;
 }
 
@@ -265,8 +291,11 @@ export function parseConfirmedAt(raw: unknown): Date | null {
   return Number.isNaN(at.getTime()) ? null : at;
 }
 
-/** POST /quotes/<id>/confirm: { confirmed_version, confirmed_at, confirmer_name, evidence_url }. */
-export function parseConfirmBody(body: Record<string, unknown>, ctx: { r2Base: string; brandId: string }): Parsed<ConfirmBody> {
+/**
+ * POST /quotes/<id>/confirm: { confirmed_version, confirmed_at, confirmer_name, evidence_url }. Ngày khách xác nhận không được sau hôm nay
+ * (giờ VN, `ctx.now` — mặc định lúc gọi); không trước ngày gửi thì kiểm ở confirmProblem (cần báo giá).
+ */
+export function parseConfirmBody(body: Record<string, unknown>, ctx: { r2Base: string; brandId: string; now?: Date }): Parsed<ConfirmBody> {
   const extra = unknownField(body, ["confirmed_version", "confirmed_at", "confirmer_name", "evidence_url"]);
   if (extra) return { error: extra };
   const rawVersion = body.confirmed_version;
@@ -276,6 +305,7 @@ export function parseConfirmBody(body: Record<string, unknown>, ctx: { r2Base: s
   }
   const confirmedAt = parseConfirmedAt(body.confirmed_at);
   if (!confirmedAt) return { error: QUOTE_MSG.confirmDateInvalid };
+  if (vnYmdOf(confirmedAt) > vnYmdOf(ctx.now ?? new Date())) return { error: QUOTE_MSG.confirmDateFuture };
   const confirmerName = typeof body.confirmer_name === "string" ? body.confirmer_name.replace(/\s+/g, " ").trim() : "";
   if (!confirmerName) return { error: QUOTE_MSG.confirmerRequired };
   if (confirmerName.length > CONFIRMER_NAME_MAX) return { error: QUOTE_MSG.confirmerTooLong };

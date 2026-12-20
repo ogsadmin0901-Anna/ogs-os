@@ -51,13 +51,20 @@ export async function checkCredentials(input: unknown): Promise<CredentialsResul
   const { db } = await import("@/lib/db");
   const user = await db.user.findUnique({
     where: { username },
-    select: { id: true, name: true, username: true, password: true, role: true, locked: true },
+    select: { id: true, name: true, username: true, password: true, role: true, accountStatus: true },
   });
 
   // User không tồn tại / sai mật khẩu → cùng một kết quả, cùng thời gian.
   const isValid = await passwordMatches(password, user?.password);
   if (!user || !isValid) return { status: "invalid" };
   // Chỉ báo "bị khoá" khi ĐÚNG mật khẩu → người không biết mật khẩu không dò được tài khoản nào tồn tại / bị khoá.
-  if (user.locked) return { status: "locked" };
+  const { isLockedStatus } = await import("@/lib/users/account-status-model");
+  if (isLockedStatus(user.accountStatus)) return { status: "locked" };
+  // OGS-168: đăng nhập lần đầu thành công → Chờ kích hoạt sang Đang hoạt động (WHERE chặn đè trạng thái vừa bị khóa cùng lúc).
+  if (user.accountStatus === "PENDING") {
+    await db.user
+      .updateMany({ where: { id: user.id, accountStatus: "PENDING" }, data: { accountStatus: "ACTIVE", locked: false } })
+      .catch((err: unknown) => console.error("[auth] không ghi được kích hoạt tài khoản", err)); // lần đăng nhập sau ghi lại
+  }
   return { status: "ok", user: { id: user.id, name: user.name, username: user.username, role: user.role } };
 }

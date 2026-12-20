@@ -52,7 +52,7 @@ export function CeoHeader({ subtitle, active = "ops", locale = "vi" }: { subtitl
       <OsTabs
         ariaLabel={t.tabs.aria}
         active={active}
-        className="mb-0 border border-[#E5EAE6]"
+        className="mb-0 border border-os-line"
         tabs={[
           { key: "ops", label: t.tabs.ops, href: ceoTabHref("ops") },
           { key: "goals", label: t.tabs.goals, href: ceoTabHref("goals") },

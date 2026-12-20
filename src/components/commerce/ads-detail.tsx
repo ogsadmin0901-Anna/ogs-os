@@ -78,7 +78,7 @@ export function AdsCampaignDetailView({
 
   return (
     <div className="min-w-0">
-      <Link href="/commerce?tab=ads" className="mb-3 inline-flex text-[12px] font-semibold text-[#377301] hover:underline">
+      <Link href="/commerce?tab=ads" className="mb-3 inline-flex text-[12px] font-semibold text-os-accent hover:underline">
         {ct("detail.back")}
       </Link>
 
@@ -100,7 +100,7 @@ export function AdsCampaignDetailView({
             {
               label: ct("field.customerId"),
               value: campaign.customer ? (
-                <Link href={`/spaces/${campaign.customer.spaceId}/customers/${campaign.customer.id}`} className="text-[#377301] hover:underline">
+                <Link href={`/spaces/${campaign.customer.spaceId}/customers/${campaign.customer.id}`} className="text-os-accent hover:underline">
                   {campaign.customer.name}
                 </Link>
               ) : null,
@@ -108,7 +108,7 @@ export function AdsCampaignDetailView({
             {
               label: ct("field.projectId"),
               value: campaign.project ? (
-                <Link href={`/spaces/${campaign.project.spaceId}/projects/${campaign.project.id}`} className="text-[#377301] hover:underline">
+                <Link href={`/spaces/${campaign.project.spaceId}/projects/${campaign.project.id}`} className="text-os-accent hover:underline">
                   {campaign.project.code ? `${campaign.project.code} · ` : ""}
                   {campaign.project.name}
                 </Link>
@@ -194,7 +194,7 @@ function Stat({ label, value, warn, note }: { label: string; value: React.ReactN
 function BriefText({ text }: { text: string }) {
   if (/^https?:\/\/\S+$/i.test(text.trim())) {
     return (
-      <a href={text.trim()} target="_blank" rel="noopener noreferrer" className="break-all text-[#377301] underline underline-offset-2">
+      <a href={text.trim()} target="_blank" rel="noopener noreferrer" className="break-all text-os-accent underline underline-offset-2">
         {text.trim()}
       </a>
     );
@@ -318,7 +318,7 @@ function ChangeLogList({ logs }: { logs: ChangeLogRow[] }) {
   const { t: ct, locale } = useCommerceT();
   if (logs.length === 0) return <p className="py-4 text-center text-[12px] text-slate-500">{ct("detail.logEmpty")}</p>;
   return (
-    <ol className="divide-y divide-[#EEF2EF] text-[12px]">
+    <ol className="divide-y divide-os-line text-[12px]">
       {logs.map((l) => {
         const actionKey = `log.action.${l.action}`;
         const what = l.metricDate ? `${ct("log.metricOf", { date: formatYmd(l.metricDate, locale) })} · ` : "";

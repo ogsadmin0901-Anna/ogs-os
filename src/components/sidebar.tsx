@@ -5,24 +5,22 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   Bell,
-  Briefcase,
   Building2,
   CalendarDays,
   Clock,
   House,
   ChevronUp,
-  Database,
   FolderKanban,
   Languages,
   LayoutDashboard,
   ClipboardList,
   ListChecks,
   LogOut,
-  MapIcon,
   MessageSquare,
   MessageSquarePlus,
   PanelLeftClose,
   PanelLeftOpen,
+  Settings2,
   Plus,
   ShoppingBag,
   UserCog,
@@ -46,11 +44,14 @@ import { OsTooltip } from "@/components/ui/os-tooltip";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
-// Sidebar chính theo Mockup V3 (OGS-71): logo + "ĐIỀU HƯỚNG" + Việc của tôi + 01–09 (cố định thứ tự, ẩn theo quyền), đáy là
-// avatar + tên + vai trò. Bấm avatar → menu người dùng chứa các trang cũ không nằm trong 01–09 (Calendar, Goals, Workflow,
+// Sidebar chính theo Mockup V3 (OGS-71): Việc của tôi + 01–09 (cố định thứ tự, ẩn theo quyền) / menu V6.3 theo vai trò (OGS-166).
+// Theme tối giản (OGS-183): nền trắng, kẻ phải 1px, icon nét mảnh; mục đang mở nền xanh nhạt + chữ xanh đậm (--os-accent-soft /
+// --os-accent-ink). Máy tính / tablet: logo nằm ở thanh trên, menu người dùng mở từ avatar ở góc phải thanh trên (HeaderUserMenu).
+// Menu trên điện thoại (mode "expanded"): có logo ở đầu và avatar + tên + vai trò ở đáy.
+// Menu người dùng chứa các trang cũ không nằm trong 01–09 (Calendar, Goals, Workflow,
 // Quality, Agent, Users, Roles, Cài đặt…) theo đúng quyền / bố cục menu cũ (QMSDEV-14), danh sách space, Hồ sơ, Đăng xuất.
 // Kênh chat + tin nhắn riêng đã chuyển vào trang 09 Chat (src/components/chat/chat-channel-nav.tsx).
-// Dùng chung cho desktop (cố định 240px) và menu "Thêm" trượt trên điện thoại (src/components/mobile-nav.tsx).
+// Dùng chung cho desktop (cố định 248px) và menu "Thêm" trượt trên điện thoại (src/components/mobile-nav.tsx).
 // OGS-74: máy tính (≥ 1024px) thu gọn được thành cột icon 64px (nhớ trên máy — localStorage); tablet (768–1023px) luôn là cột icon.
 
 export type { ShellNavItem };
@@ -72,7 +73,7 @@ export interface AppShellProps {
 }
 
 /**
- * Cách hiện sidebar: "expanded" = đầy đủ 240px (menu Thêm trên điện thoại); "auto" = tablet cột icon, máy tính đầy đủ;
+ * Cách hiện sidebar: "expanded" = đầy đủ 248px (menu Thêm trên điện thoại); "auto" = tablet cột icon, máy tính đầy đủ;
  * "collapsed" = cột icon ở mọi cỡ màn (người dùng bấm thu gọn).
  */
 export type SidebarMode = "expanded" | "auto" | "collapsed";
@@ -130,9 +131,9 @@ export function DesktopSidebar(shell: AppShellProps) {
 
 /** Class theo cách hiện: phần chỉ có khi đầy đủ (chữ) / chỉ khi là cột icon. */
 function modeClasses(mode: SidebarMode) {
-  if (mode === "expanded") return { full: "", width: "w-60" };
+  if (mode === "expanded") return { full: "", width: "w-[var(--os-sidebar-w)]" };
   if (mode === "collapsed") return { full: "hidden", width: "w-16" };
-  return { full: "hidden lg:block", width: "w-16 lg:w-60" };
+  return { full: "hidden lg:block", width: "w-16 lg:w-[var(--os-sidebar-w)]" };
 }
 
 const NAV_ICON: Record<ShellNavKey, LucideIcon> = {
@@ -145,11 +146,9 @@ const NAV_ICON: Record<ShellNavKey, LucideIcon> = {
   calendar: CalendarDays,
   attendance: Clock,
   clients: Users,
-  "commercial-ops": Briefcase,
   people: UserCog,
   notifications: Bell,
   feedback: MessageSquarePlus,
-  "module-map": MapIcon,
   // Menu cũ (+ finance / data-hub / company-hub / chat dùng chung)
   "my-work": ListChecks,
   "all-work": ClipboardList,
@@ -159,10 +158,16 @@ const NAV_ICON: Record<ShellNavKey, LucideIcon> = {
   commerce: ShoppingBag,
   finance: Wallet,
   hr: UserCog,
-  "data-hub": Database,
+  "data-hub": Settings2,
   "company-hub": Building2,
   chat: MessageSquare,
 };
+
+/** Mục menu đang mở / không mở (theme tối giản — OGS-183). Mục cao 40px, bo 8px, chữ 14px; icon 18px nét mảnh 1.6px. */
+const NAV_ITEM = "relative flex h-[var(--os-nav-item-h)] w-full items-center gap-2.5 rounded-[var(--os-radius-item)] px-2.5 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40";
+const NAV_ON = "bg-os-accent-soft font-semibold text-os-accent-ink";
+const NAV_OFF = "text-os-muted hover:bg-os-page hover:text-os-ink";
+const NAV_STROKE = 1.6;
 
 /** Chú thích khi rê chuột vào icon (chỉ khi đang là cột icon). */
 function IconTip({ label, children, mode }: { label: string; children: React.ReactElement<Record<string, unknown>>; mode: SidebarMode }) {
@@ -206,50 +211,31 @@ export function AppSidebar({
   return (
     <aside
       data-sidebar-mode={mode}
-      className={cn("relative flex h-full shrink-0 flex-col bg-[#1E3A2B] text-white transition-[width] duration-200", mc.width, className)}
+      className={cn(
+        "relative flex h-full shrink-0 flex-col bg-os-surface text-os-ink transition-[width] duration-200",
+        mode !== "expanded" && "border-r border-os-line",
+        mc.width,
+        className,
+      )}
     >
-      <div className="flex items-center gap-1 px-3 pt-4">
-        <Link href="/" onClick={onNavigate} aria-label={branding.appName} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white">
-            <BrandMark src={branding.logoUrl} size={26} priority />
-          </span>
-          <span className={cn("block min-w-0 truncate text-[15px] font-bold leading-tight text-white", mc.full)}>{branding.appName}</span>
-        </Link>
-        {onToggleCollapsed && !collapsed && (
-          <button
-            type="button"
-            onClick={onToggleCollapsed}
-            aria-label={t("thuGonMenu")}
-            title={t("thuGonMenu")}
-            className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 lg:flex"
-          >
-            <PanelLeftClose size={16} aria-hidden />
-          </button>
-        )}
-      </div>
-      {onToggleCollapsed && collapsed && (
-        <div className="hidden justify-center pt-2 lg:flex">
-          <IconTip label={t("moRongMenu")} mode="collapsed">
-            <button
-              type="button"
-              onClick={onToggleCollapsed}
-              aria-label={t("moRongMenu")}
-              className="flex h-8 w-8 items-center justify-center rounded-md text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-            >
-              <PanelLeftOpen size={16} aria-hidden />
-            </button>
-          </IconTip>
+      {mode === "expanded" && (
+        <div className="flex items-center gap-1 px-3 pt-4">
+          <Link href="/" onClick={onNavigate} aria-label={branding.appName} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg">
+              <BrandMark src={branding.logoUrl} size={28} priority />
+            </span>
+            <span className="block min-w-0 truncate text-[15px] font-semibold leading-tight text-os-ink">{branding.appName}</span>
+          </Link>
         </div>
       )}
 
-      <nav aria-label={t("dieuHuong")} className="mt-6 min-h-0 flex-1 overflow-y-auto px-3 pb-3 scrollbar-thin">
-        <p className={cn("mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/60", mc.full)}>{t("dieuHuong")}</p>
-        <ul className="space-y-1">
+      <nav aria-label={t("dieuHuong")} className={cn("min-h-0 flex-1 overflow-y-auto px-3 pb-3 scrollbar-thin", mode === "expanded" ? "mt-5" : "mt-3")}>
+        <ul className="space-y-0.5">
           {navItems.map((item, index) => {
             const on = item.key === active;
             // Menu V6.3: vạch mảnh giữa các nhóm (dấu · của Mockup).
             const divider = index > 0 && item.group !== undefined && item.group !== navItems[index - 1].group && (
-              <li key={`group-${item.group}`} role="separator" aria-hidden className="mx-2 my-2 border-t border-white/10" />
+              <li key={`group-${item.group}`} role="separator" aria-hidden className="mx-2 my-2 border-t border-os-line" />
             );
             const badge = item.key === "chat" && totalUnread > 0 ? totalUnread : 0;
             const Icon = NAV_ICON[item.key];
@@ -261,11 +247,11 @@ export function AppSidebar({
                   onClick={onNavigate}
                   aria-current={calendarOn ? "page" : undefined}
                   className={cn(
-                    "relative flex h-9 w-full items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
-                    calendarOn ? "bg-[#2F5A3F] font-semibold text-white" : "text-white/75 hover:bg-white/5 hover:text-white",
+                    NAV_ITEM,
+                    calendarOn ? NAV_ON : NAV_OFF,
                   )}
                 >
-                  <CalendarDays size={17} className="shrink-0" aria-hidden />
+                  <CalendarDays size={18} strokeWidth={NAV_STROKE} className="shrink-0" aria-hidden />
                   <span className="min-w-0 flex-1 truncate">{t("lich")}</span>
                 </Link>
               </li>
@@ -284,13 +270,14 @@ export function AppSidebar({
                     aria-current={on ? "page" : undefined}
                     aria-label={mode === "expanded" ? undefined : title}
                     className={cn(
-                      "relative flex h-9 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+                      NAV_ITEM,
+                      "text-left",
                       mode === "auto" && "justify-center lg:justify-start",
                       collapsed && "justify-center",
-                      on ? "bg-[#2F5A3F] font-semibold text-white" : "text-white/75 hover:bg-white/5 hover:text-white",
+                      on ? NAV_ON : NAV_OFF,
                     )}
                   >
-                    {Icon && <Icon size={17} className="shrink-0" aria-hidden />}
+                    {Icon && <Icon size={18} strokeWidth={NAV_STROKE} className="shrink-0" aria-hidden />}
                     <span className={cn("min-w-0 flex-1 truncate", mc.full)}>{title}</span>
                     {badge > 0 && (
                       <span
@@ -312,15 +299,31 @@ export function AppSidebar({
         </ul>
       </nav>
 
-      <UserFooter
-        user={user}
-        userMenu={userMenu}
-        spaces={spaces}
-        canCreateSpace={canCreateSpace}
-        signOutAction={signOutAction}
-        onNavigate={onNavigate}
-        mode={mode}
-      />
+      {mode === "expanded" ? (
+        <UserFooter
+          user={user}
+          userMenu={userMenu}
+          spaces={spaces}
+          canCreateSpace={canCreateSpace}
+          signOutAction={signOutAction}
+          onNavigate={onNavigate}
+        />
+      ) : (
+        onToggleCollapsed && (
+          <div className={cn("hidden border-t border-os-line px-3 py-2 lg:flex", collapsed ? "justify-center" : "justify-end")}>
+            <IconTip label={collapsed ? t("moRongMenu") : t("thuGonMenu")} mode="collapsed">
+              <button
+                type="button"
+                onClick={onToggleCollapsed}
+                aria-label={collapsed ? t("moRongMenu") : t("thuGonMenu")}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-os-muted transition-colors hover:bg-os-page hover:text-os-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+              >
+                {collapsed ? <PanelLeftOpen size={16} strokeWidth={NAV_STROKE} aria-hidden /> : <PanelLeftClose size={16} strokeWidth={NAV_STROKE} aria-hidden />}
+              </button>
+            </IconTip>
+          </div>
+        )
+      )}
     </aside>
   );
 }
@@ -348,24 +351,14 @@ function NavLink({
   );
 }
 
-function UserFooter({
-  user,
-  userMenu,
-  spaces,
-  canCreateSpace,
-  signOutAction,
-  onNavigate,
-  mode,
-}: Pick<AppShellProps, "user" | "userMenu" | "spaces" | "canCreateSpace" | "signOutAction"> & { onNavigate?: () => void; mode: SidebarMode }) {
-  const t = useTranslations("components.sidebar");
-  const mc = modeClasses(mode);
+type UserMenuProps = Pick<AppShellProps, "user" | "userMenu" | "spaces" | "canCreateSpace" | "signOutAction"> & { onNavigate?: () => void };
+
+/** Menu thả mở gắn với đường dẫn lúc mở → đổi trang là tự đóng; bấm ra ngoài / Esc đóng. */
+function useUserMenuOpen() {
   const pathname = usePathname();
-  // Menu mở gắn với đường dẫn lúc mở → đổi trang là tự đóng.
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = openAt === pathname;
-  const setOpen = (v: boolean) => setOpenAt(v ? pathname : null);
   const ref = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     if (!open) return;
     function onDown(e: MouseEvent) {
@@ -381,124 +374,171 @@ function UserFooter({
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+  return { open, ref, setOpen: (v: boolean) => setOpenAt(v ? pathname : null) };
+}
 
-  const close = () => {
-    setOpen(false);
-    onNavigate?.();
-  };
+/** Nội dung menu người dùng: trang cũ theo quyền, space, ngôn ngữ, hồ sơ, đăng xuất. */
+function UserMenuPanel({
+  userMenu,
+  spaces,
+  canCreateSpace,
+  signOutAction,
+  close,
+  className,
+  header,
+}: Omit<UserMenuProps, "user" | "onNavigate"> & { close: () => void; className?: string; header?: React.ReactNode }) {
+  const t = useTranslations("components.sidebar");
+  const pathname = usePathname();
   const activeHref = activeMenuHref(
     pathname,
     userMenu.flatMap((s) => s.items.filter((i) => !i.external).map((i) => i.href)),
   );
   const itemClass = (on: boolean) =>
     cn(
-      "flex h-8 items-center gap-2 rounded-md px-2 text-[12px] transition-colors",
-      on ? "bg-[#E8F0EA] font-semibold text-[#1E3A2B]" : "text-slate-700 hover:bg-slate-50",
+      "flex h-8 items-center gap-2 rounded-lg px-2 text-[12px] transition-colors",
+      on ? "bg-os-accent-soft font-semibold text-os-accent-ink" : "text-slate-700 hover:bg-os-page",
     );
-
   return (
-    <div ref={ref} className="relative border-t border-white/10 px-3 py-3">
-      {open && (
-        <div
-          role="menu"
-          aria-label={t("menuNguoiDung")}
-          className={cn(
-            "absolute z-50 max-h-[min(70vh,560px)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 text-slate-800 shadow-xl scrollbar-thin",
-            mode === "expanded" && "bottom-full left-2 right-2 mb-2",
-            // Cột icon: menu bật sang phải, rộng như sidebar đầy đủ.
-            mode === "collapsed" && "bottom-2 left-full ml-2 w-64",
-            mode === "auto" && "bottom-2 left-full ml-2 w-64 lg:bottom-full lg:left-2 lg:right-2 lg:mb-2 lg:ml-0 lg:w-auto",
-          )}
-        >
-          {userMenu.map((section) => (
-            <div key={section.id} className="mb-1 border-b border-slate-100 pb-1 last:border-b-0">
-              {section.label && <p className="px-2 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">{section.label}</p>}
-              {section.items.map((it) =>
-                it.external ? (
-                  <a key={it.id} href={it.href} target={it.newTab ? "_blank" : undefined} rel="noopener noreferrer" onClick={close} className={itemClass(false)}>
-                    <MenuIcon name={it.icon} className="h-4 w-4 shrink-0 text-slate-400" />
-                    <span className="truncate">{it.label}</span>
-                  </a>
-                ) : (
-                  <Link
-                    key={it.id}
-                    href={it.href}
-                    target={it.newTab ? "_blank" : undefined}
-                    onClick={close}
-                    className={itemClass(activeHref === it.href)}
-                  >
-                    <MenuIcon name={it.icon} className="h-4 w-4 shrink-0 text-slate-400" />
-                    <span className="truncate">{it.label}</span>
-                  </Link>
-                ),
-              )}
-            </div>
-          ))}
-
-          <div className="mb-1 border-b border-slate-100 pb-1">
-            <div className="flex items-center px-2 pb-1 pt-1.5">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{t("spaces")}</p>
-              {canCreateSpace && (
-                <Link href="/spaces/new" onClick={close} title={t("taoSpace")} aria-label={t("taoSpace")} className="ml-auto flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700">
-                  <Plus size={12} aria-hidden />
-                </Link>
-              )}
-            </div>
-            {spaces.map((s) => (
-              <Link key={s.id} href={`/spaces/${s.id}`} onClick={close} className={itemClass(pathname.startsWith(`/spaces/${s.id}`))}>
-                <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-[#1E3A2B] text-[9px] font-bold text-white">
-                  {s.name.charAt(0).toUpperCase()}
-                </span>
-                <span className="truncate">{s.name}</span>
-              </Link>
-            ))}
-            <Link href="/spaces" onClick={close} className={itemClass(pathname === "/spaces")}>
-              <MenuIcon name="layers" className="h-4 w-4 shrink-0 text-slate-400" />
-              <span className="truncate">{t("tatCaSpace")}</span>
-            </Link>
-          </div>
-
-          <div className="flex h-9 items-center gap-2 px-2 text-[12px] text-slate-700">
-            <Languages size={16} className="shrink-0 text-slate-400" aria-hidden />
-            <span className="flex-1 truncate">{t("ngonNgu")}</span>
-            <LanguageSwitch />
-          </div>
-          <Link href="/profile" onClick={close} className={itemClass(pathname.startsWith("/profile"))}>
-            <UserRound size={16} className="shrink-0 text-slate-400" aria-hidden />
-            {t("hoSoCaNhan")}
-          </Link>
-          <form action={signOutAction}>
-            <button type="submit" className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-[12px] font-medium text-red-600 hover:bg-red-50">
-              <LogOut size={16} className="shrink-0" aria-hidden />
-              {t("dangXuat")}
-            </button>
-          </form>
-        </div>
+    <div
+      role="menu"
+      aria-label={t("menuNguoiDung")}
+      className={cn(
+        "absolute z-50 max-h-[min(70vh,560px)] overflow-y-auto rounded-xl border border-os-line bg-os-surface p-2 text-os-ink shadow-xl scrollbar-thin",
+        className,
       )}
+    >
+      {header}
+      {userMenu.map((section) => (
+        <div key={section.id} className="mb-1 border-b border-os-line pb-1 last:border-b-0">
+          {section.label && <p className="px-2 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">{section.label}</p>}
+          {section.items.map((it) =>
+            it.external ? (
+              <a key={it.id} href={it.href} target={it.newTab ? "_blank" : undefined} rel="noopener noreferrer" onClick={close} className={itemClass(false)}>
+                <MenuIcon name={it.icon} className="h-4 w-4 shrink-0 text-slate-400" />
+                <span className="truncate">{it.label}</span>
+              </a>
+            ) : (
+              <Link
+                key={it.id}
+                href={it.href}
+                target={it.newTab ? "_blank" : undefined}
+                onClick={close}
+                className={itemClass(activeHref === it.href)}
+              >
+                <MenuIcon name={it.icon} className="h-4 w-4 shrink-0 text-slate-400" />
+                <span className="truncate">{it.label}</span>
+              </Link>
+            ),
+          )}
+        </div>
+      ))}
+
+      <div className="mb-1 border-b border-os-line pb-1">
+        <div className="flex items-center px-2 pb-1 pt-1.5">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{t("spaces")}</p>
+          {canCreateSpace && (
+            <Link href="/spaces/new" onClick={close} title={t("taoSpace")} aria-label={t("taoSpace")} className="ml-auto flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+              <Plus size={12} aria-hidden />
+            </Link>
+          )}
+        </div>
+        {spaces.map((s) => (
+          <Link key={s.id} href={`/spaces/${s.id}`} onClick={close} className={itemClass(pathname.startsWith(`/spaces/${s.id}`))}>
+            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-os-line text-[9px] font-semibold text-os-muted">
+              {s.name.charAt(0).toUpperCase()}
+            </span>
+            <span className="truncate">{s.name}</span>
+          </Link>
+        ))}
+        <Link href="/spaces" onClick={close} className={itemClass(pathname === "/spaces")}>
+          <MenuIcon name="layers" className="h-4 w-4 shrink-0 text-slate-400" />
+          <span className="truncate">{t("tatCaSpace")}</span>
+        </Link>
+      </div>
+
+      <div className="flex h-9 items-center gap-2 px-2 text-[12px] text-slate-700">
+        <Languages size={16} className="shrink-0 text-slate-400" aria-hidden />
+        <span className="flex-1 truncate">{t("ngonNgu")}</span>
+        <LanguageSwitch />
+      </div>
+      <Link href="/profile" onClick={close} className={itemClass(pathname.startsWith("/profile"))}>
+        <UserRound size={16} className="shrink-0 text-slate-400" aria-hidden />
+        {t("hoSoCaNhan")}
+      </Link>
+      <form action={signOutAction}>
+        <button type="submit" className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-[12px] font-medium text-os-danger hover:bg-os-page">
+          <LogOut size={16} className="shrink-0" aria-hidden />
+          {t("dangXuat")}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+/** Đáy menu trên điện thoại: avatar + tên + vai trò, bấm mở menu người dùng (bật lên trên). */
+function UserFooter({ user, onNavigate, ...menu }: UserMenuProps) {
+  const { open, ref, setOpen } = useUserMenuOpen();
+  const close = () => {
+    setOpen(false);
+    onNavigate?.();
+  };
+  return (
+    <div ref={ref} className="relative border-t border-os-line px-3 py-3">
+      {open && <UserMenuPanel {...menu} close={close} className="bottom-full left-2 right-2 mb-2" />}
       <button
         type="button"
         onClick={() => setOpen(!open)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={mode === "expanded" ? undefined : t("menuTaiKhoanCua", { name: user.name })}
-        title={mode === "expanded" ? undefined : user.name}
-        className={cn(
-          "flex w-full items-center gap-2 rounded-md px-1 py-1 text-left transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
-          mode === "collapsed" && "justify-center",
-          mode === "auto" && "justify-center lg:justify-start",
-        )}
+        className="flex w-full items-center gap-2 rounded-lg px-1 py-1 text-left transition-colors hover:bg-os-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
       >
-        <UserAvatar
-          name={user.name}
-          avatarUrl={user.avatarUrl}
-          className="h-7 w-7 shrink-0 rounded-full bg-[#377301] text-[10px] font-bold text-white"
-        />
-        <span className={cn("min-w-0 flex-1", mc.full)}>
-          <span className="block truncate text-[13px] font-semibold text-white">{user.name}</span>
-          <span className="block truncate text-[11px] text-white/70">{user.roleText}</span>
+        <UserAvatar name={user.name} avatarUrl={user.avatarUrl} className="h-8 w-8 shrink-0 rounded-full bg-os-primary text-[11px] font-bold text-white" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13px] font-semibold text-os-ink">{user.name}</span>
+          <span className="block truncate text-[11px] text-os-muted">{user.roleText}</span>
         </span>
-        <ChevronUp size={14} className={cn("shrink-0 text-white/60 transition-transform", !open && "rotate-180", mc.full)} aria-hidden />
+        <ChevronUp size={14} className={cn("shrink-0 text-os-muted transition-transform", !open && "rotate-180")} aria-hidden />
       </button>
+    </div>
+  );
+}
+
+/** Avatar góc phải thanh trên (máy tính / tablet — theme tối giản OGS-183): bấm mở menu người dùng (thả xuống, canh phải). */
+export function HeaderUserMenu(props: UserMenuProps) {
+  const t = useTranslations("components.sidebar");
+  const { user, onNavigate, ...menu } = props;
+  const { open, ref, setOpen } = useUserMenuOpen();
+  const close = () => {
+    setOpen(false);
+    onNavigate?.();
+  };
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={t("menuTaiKhoanCua", { name: user.name })}
+        title={`${user.name} · ${user.roleText}`}
+        className="flex h-[var(--os-avatar-h)] w-[var(--os-avatar-h)] items-center justify-center rounded-full transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+      >
+        {/* Avatar tròn 40px, nền xanh nhạt (bản dựng thử CEO Overview). */}
+        <UserAvatar name={user.name} avatarUrl={user.avatarUrl} className="h-[var(--os-avatar-h)] w-[var(--os-avatar-h)] shrink-0 rounded-full bg-os-accent-soft text-[13px] font-semibold text-os-accent-ink" />
+      </button>
+      {open && (
+        <UserMenuPanel
+          {...menu}
+          close={close}
+          className="right-0 top-[calc(100%+8px)] w-72"
+          header={
+            <div className="mb-1 border-b border-os-line px-2 pb-2 pt-1">
+              <p className="truncate text-[13px] font-semibold text-os-ink">{user.name}</p>
+              <p className="truncate text-[11px] text-os-muted">{user.roleText}</p>
+            </div>
+          }
+        />
+      )}
     </div>
   );
 }

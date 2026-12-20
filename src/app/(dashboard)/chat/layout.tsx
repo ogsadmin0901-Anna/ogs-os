@@ -19,7 +19,7 @@ export default async function ChatLayout({ children }: { children: React.ReactNo
   ]);
   return (
     <ChatIssueKeysProvider keys={issueKeys}>
-    <div className="flex min-h-0 flex-1 overflow-hidden rounded-[10px] border-l-[3px] border-[#1E3A2B] bg-white shadow-[0_1px_2px_rgba(16,40,24,0.06)]">
+    <div className="flex min-h-0 flex-1 overflow-hidden rounded-[10px] border border-os-line bg-white shadow-none">
       <ChatChannelNav
         currentUserId={session?.user?.id ?? ""}
         channels={channels as ChatNavChannel[]}

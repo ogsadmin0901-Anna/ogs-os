@@ -75,7 +75,7 @@ export function SprintReport({ sprint, spaceKey }: { sprint: SprintData; spaceKe
   const todoWidth = totalStories > 0 ? (todoStories.length / totalStories) * 100 : 0;
 
   return (
-    <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+    <Card className="border-0 bg-white shadow-none">
       <CardHeader className="pb-4">
         <CardTitle className="text-[15px] font-bold text-slate-900 tracking-tight">Sprint Report — {sprint.name}</CardTitle>
         <div className="flex items-center gap-2 mt-0.5">
@@ -99,7 +99,7 @@ export function SprintReport({ sprint, spaceKey }: { sprint: SprintData; spaceKe
         {/* Summary stats — flat white tiles (đồng bộ metric-cards) */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {/* Completion */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-none">
             <div className="flex items-center gap-1.5">
               <span className="inline-block h-2 w-2 rounded-full bg-slate-400" />
               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Completion</span>
@@ -107,7 +107,7 @@ export function SprintReport({ sprint, spaceKey }: { sprint: SprintData; spaceKe
             <p className="mt-1 text-[26px] font-semibold tabular-nums text-slate-900">{completionRate}%</p>
           </div>
           {/* Stories Done */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-none">
             <div className="flex items-center gap-1.5">
               <span className="inline-block h-2 w-2 rounded-full bg-green-500" />
               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Stories Done</span>
@@ -115,7 +115,7 @@ export function SprintReport({ sprint, spaceKey }: { sprint: SprintData; spaceKe
             <p className="mt-1 text-[26px] font-semibold tabular-nums text-green-600">{doneStories.length}<span className="text-[15px] font-normal text-slate-400">/{totalStories}</span></p>
           </div>
           {/* Points */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-none">
             <div className="flex items-center gap-1.5">
               <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Points ({pointsRate}%)</span>
@@ -123,7 +123,7 @@ export function SprintReport({ sprint, spaceKey }: { sprint: SprintData; spaceKe
             <p className="mt-1 text-[26px] font-semibold tabular-nums text-blue-600">{donePoints}<span className="text-[15px] font-normal text-slate-400">/{totalPoints}</span></p>
           </div>
           {/* Incomplete */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-none">
             <div className="flex items-center gap-1.5">
               <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Incomplete</span>

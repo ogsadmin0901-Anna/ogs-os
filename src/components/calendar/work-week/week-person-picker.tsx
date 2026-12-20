@@ -59,7 +59,7 @@ export function WeekPersonPicker({ me, people, value, onChange }: WeekPersonPick
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={t("tuanCua", { value: isMe ? t("toi") : current.name })}
-        className={`inline-flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-full border pl-1.5 pr-2.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 ${
+        className={`inline-flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-lg border pl-1.5 pr-2.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 ${
           open || !isMe ? "border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100" : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
         }`}
       >

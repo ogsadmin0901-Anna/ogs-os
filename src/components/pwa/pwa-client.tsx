@@ -190,7 +190,7 @@ export function InstallAppCard({ className }: { className?: string }) {
   const [guide, setGuide] = useState(false);
   if (kind === "none") return null;
   return (
-    <div role="region" aria-label={t("caiApp")} className={cn("mb-3 flex items-center gap-3 rounded-xl bg-white p-3 shadow-[0_1px_2px_rgba(16,40,24,0.06)] md:hidden", className)}>
+    <div role="region" aria-label={t("caiApp")} className={cn("mb-3 flex items-center gap-3 rounded-xl bg-white p-3 shadow-none md:hidden", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element -- icon tĩnh nhỏ */}
       <img src="/pwa-192.png" alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-lg" />
       <p className="min-w-0 flex-1 text-[14px] leading-snug text-slate-700">{t("caiAppDeMoNhanh")}</p>

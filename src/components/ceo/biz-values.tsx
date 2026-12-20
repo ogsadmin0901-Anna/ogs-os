@@ -28,7 +28,7 @@ function NoMoney({ t, className }: { t: BizMessages; className?: string }) {
 export function BizResult({ goal, t, locale, className }: CellProps) {
   if (goal.moneyHidden) return <NoMoney t={t} className={className} />;
   if (goal.outcome.kind === "missing") return <span className={cn("text-slate-400", className)}>{missingLabel(goal.outcome, t)}</span>;
-  return <span className={cn("font-semibold tabular-nums text-[#1A2B20]", className)}>{formatBizValue(goal.unit, goal.outcome.value, locale)}</span>;
+  return <span className={cn("font-semibold tabular-nums text-os-ink", className)}>{formatBizValue(goal.unit, goal.outcome.value, locale)}</span>;
 }
 
 export function BizTarget({ goal, t, locale, className }: CellProps) {
@@ -41,7 +41,7 @@ export function BizDiff({ goal, t, locale, className }: CellProps) {
   if (goal.moneyHidden) return <NoMoney t={t} className={className} />;
   if (!goal.attainment) return <span className={cn("text-slate-400", className)}>—</span>;
   return (
-    <span className={cn("tabular-nums", goal.attainment.achieved ? "text-[#1E3A2B]" : "text-red-600", className)}>
+    <span className={cn("tabular-nums", goal.attainment.achieved ? "text-os-ink" : "text-red-600", className)}>
       {formatBizDiff(goal.unit, goal.attainment.diff, locale)}
     </span>
   );

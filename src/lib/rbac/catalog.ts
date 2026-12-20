@@ -33,6 +33,16 @@ export const PERMISSIONS = [
   { key: "users.create", module: "users", label: "Tạo user" },
   { key: "users.edit", module: "users", label: "Sửa / khoá user, đặt lại mật khẩu" },
   { key: "users.delete", module: "users", label: "Xoá user" },
+  // OGS-168: đổi vai trò (loại tài khoản) không cần roles.manage nữa — People (vai trò V6.3 v63_ppl) có quyền này. Không cấp được Admin.
+  { key: "users.role", module: "users", label: "Đổi vai trò (loại tài khoản) của user, tạo user với vai trò bất kỳ trừ Admin" },
+  // OGS-168: hàng chờ phân công lại — việc của người bị khóa chờ quản lý chọn người nhận. CEO, People (v63_ppl), Admin (bypass).
+  { key: "users.reassign", module: "users", label: "Hàng chờ phân công lại: xem và chọn người nhận việc của người bị khóa" },
+  // OGS-168: bật / tắt quyền xem lương riêng cho từng người — CHỈ CEO (quyền "chỉ gán": Admin không tự có, bot không bao giờ có).
+  {
+    key: "users.salary_grant",
+    module: "users",
+    label: "Cấp / thu quyền xem lương cho từng người (chỉ CEO — Admin không tự có)",
+  },
   { key: "menus.manage", module: "users", label: "Cấu hình Left Menu: tạo profile menu, gán người dùng" },
 
   // Roles
@@ -73,22 +83,22 @@ export const PERMISSIONS = [
     label: "Xem tất cả việc: thấy mục Tất cả việc, xem chỉ đọc mọi việc ở mọi space (kể cả space chưa là thành viên, việc có Mức bảo mật)",
   },
 
-  // Nhân sự (OGS-13). OGS-146 (Anna chốt 11/12): vào khu 06 Nhân sự & Phân quyền (danh sách NV, sơ đồ tổ chức, hồ sơ người khác) cần
+  // Nhân sự (OGS-13) — OGS-186: nhóm "Nhân sự" gộp vào nhóm People (module "people"); khoá giữ nguyên. OGS-146 (Anna chốt 11/12): vào khu 06 Nhân sự & Phân quyền (danh sách NV, sơ đồ tổ chức, hồ sơ người khác) cần
   // "hr.view" hoặc "hr.manage"; không có → ẩn mục 06, máy chủ chặn. Hồ sơ của chính mình (/profile) ai cũng xem. Bot không bị chặn.
   {
     key: "hr.view",
-    module: "hr",
+    module: "people",
     label: "Xem Nhân sự & Phân quyền: thấy mục Nhân sự & Phân quyền, xem danh sách nhân viên, sơ đồ tổ chức, hồ sơ người khác",
   },
   {
     key: "hr.manage",
-    module: "hr",
+    module: "people",
     label: "Quản lý nhân sự: thêm / sửa hồ sơ NV, xem thông tin cá nhân & hợp đồng, NV nghỉ việc, xuất Excel, danh mục",
   },
   // Lương (OGS-68) — KHÔNG đi theo luật "Admin có mọi quyền": chỉ ai được gán role có quyền này (mặc định "HR", "CEO").
   {
     key: "hr.salary",
-    module: "hr",
+    module: "people",
     label: "Xem / sửa lương, phụ cấp, thuế & bảo hiểm của NV, xuất Excel kèm lương (Admin không tự có — phải gán role)",
   },
 
@@ -142,10 +152,13 @@ export const PERMISSIONS = [
   { key: "clients.edit", module: "clients", label: "Sửa hồ sơ khách (CUS)" },
   { key: "client.create", module: "clients", label: "Tạo Client" },
   { key: "brand.create", module: "clients", label: "Tạo Brand" },
+  // OGS-186: "Cấp mã PRJ" và "Xem Giá trị HĐ" chuyển sang nhóm Clients (trước ở Commercial Operations / Tài chính).
+  { key: "prj.issue", module: "clients", label: "Cấp mã PRJ" },
+  { key: "contract.value.view", module: "clients", label: "Xem Giá trị hợp đồng (Manager / Staff: trong phạm vi)" },
+  // OGS-186: phân hệ Commercial Operations đã bỏ (không còn ở menu, bảng Quyền theo vai trò, trang). Khoá GIỮ trong catalog vì khoá
+  // không còn ở đây bị xoá khi khởi động (sync.ts) — kéo theo vai trò cũ và quyền cấp riêng. Vai trò v63_* không còn khoá này.
   { key: "commercial_ops.view", module: "commercialOps", label: "Xem Commercial Operations" },
-  { key: "prj.issue", module: "commercialOps", label: "Cấp mã PRJ" },
   { key: "money.collected.view", module: "finance", label: "Xem Đã thu, Còn phải thu, Ngân sách" },
-  { key: "contract.value.view", module: "finance", label: "Xem Giá trị hợp đồng (Manager / Staff: trong phạm vi)" },
   { key: "task.approve_submit", module: "approvals", label: "Duyệt việc để trình lên CEO (Manager)" },
   { key: "task.approve_final", module: "approvals", label: "Duyệt cuối (CEO)" },
 ] as const;
@@ -154,9 +167,10 @@ export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
 
 /**
  * Quyền CHỈ có khi role được gán thật sự mang quyền đó — Admin (enum ADMIN / role isAdmin) KHÔNG tự có, tài khoản hệ thống (bot)
- * không bao giờ có (OGS-68: lương chỉ HR / CEO, không mở cho API / MCP). Kiểm ở can() (src/lib/rbac/can.ts).
+ * không bao giờ có (OGS-68: lương chỉ HR / CEO, không mở cho API / MCP; OGS-168: cấp quyền lương riêng chỉ CEO). Kiểm ở can()
+ * (src/lib/rbac/can.ts). hr.salary còn có thể đến từ cờ riêng User.salaryAccess (CEO bật — permission-model.ts).
  */
-export const EXPLICIT_ONLY_PERMISSIONS: ReadonlySet<PermissionKey> = new Set<PermissionKey>(["hr.salary"]);
+export const EXPLICIT_ONLY_PERMISSIONS: ReadonlySet<PermissionKey> = new Set<PermissionKey>(["hr.salary", "users.salary_grant"]);
 
 /** Thứ tự + nhãn module (= tên menu) để nhóm trong UI ma trận. */
 export const PERMISSION_MODULES: { key: string; label: string }[] = [
@@ -171,7 +185,6 @@ export const PERMISSION_MODULES: { key: string; label: string }[] = [
   { key: "spaces", label: "Spaces" },
   { key: "projects", label: "Dự án & Công việc" },
   { key: "workItems", label: "Tất cả việc" },
-  { key: "hr", label: "Nhân sự" },
   { key: "ceo", label: "Tổng quan CEO" },
   { key: "finance", label: "Tài chính" },
   { key: "commerce", label: "Commerce Operations" },
@@ -249,6 +262,8 @@ export const V63_PERMISSION_KEYS: readonly PermissionKey[] = [
  *  - People dùng khu Nhân sự có sẵn (/hr) nên CEO / People có thêm hr.view + hr.manage (không có lương — hr.salary thuộc OGS-168).
  *  - Finance (module) dùng trang /finance có sẵn: Finance có finance.manage, CEO chỉ xem.
  *  - CEO giữ các quyền xem của vai trò CEO cũ cần cho menu V6.3 (Dự án ở thanh dưới, Kho dữ liệu = Data Hub).
+ * OGS-186 (Anna 20/12): bỏ Commercial Operations — CEO / Finance không còn commercial_ops.view; Manager / Staff không có finance.*.
+ * DB đang chạy: prisma/sql/2026-12-20-ogs186-v63-perm-table.sql (test v63-grants.test.ts so khớp bảng sau cùng).
  */
 export const V63_ROLE_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_fin" | "v63_ppl", PermissionKey[]> = {
   v63_ceo: [
@@ -265,7 +280,6 @@ export const V63_ROLE_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_
     "clients.edit",
     "client.create",
     "brand.create",
-    "commercial_ops.view",
     "prj.issue",
     "money.collected.view",
     "contract.value.view",
@@ -283,13 +297,24 @@ export const V63_ROLE_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_
     "finance.manage",
     "clients.view",
     "clients.view_all",
-    "commercial_ops.view",
     "prj.issue",
     "money.collected.view",
     "contract.value.view",
     "companyHub.view",
   ],
   v63_ppl: ["people.view", "hr.view", "hr.manage", "companyHub.view"],
+};
+
+/**
+ * OGS-168 (Anna 19/12): quản lý tài khoản đi theo vai trò V6.3 — People = v63_ppl (KHÔNG dùng HR Admin cũ), CEO = v63_ceo.
+ *  - People: xem / thêm / sửa / đổi vai trò / khóa / mở khóa tài khoản + hàng chờ phân công lại; KHÔNG có lương.
+ *  - CEO ("CEO toàn bộ"): như People + cấp quyền xem lương (users.salary_grant), xem lương (hr.salary) và sửa bảng phân quyền
+ *    (roles.manage — để bật / tắt ô xem lương, việc chỉ CEO làm được). users.view, roles.view đã có ở V63_ROLE_GRANTS.
+ * Vai trò CEO cũ (key "ceo") cũng giữ các quyền này (DEFAULT_ROLE_GRANTS.ceo). DB đang chạy: prisma/sql/2026-12-19-ogs168-account-status.sql.
+ */
+export const V63_ACCOUNT_GRANTS: Record<"v63_ceo" | "v63_ppl", PermissionKey[]> = {
+  v63_ceo: ["users.create", "users.edit", "users.role", "users.reassign", "users.salary_grant", "hr.salary", "roles.manage"],
+  v63_ppl: ["users.view", "users.create", "users.edit", "users.role", "users.reassign"],
 };
 
 /** Quyền mặc định khi seed cho role thường (admin = bypass, không cần grant). Idempotent, chỉ set khi role chưa có grant nào. */
@@ -354,6 +379,13 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "projects.view",
     "datahub.view",
     "hr.view",
+    // OGS-168: quản lý tài khoản + hàng chờ phân công lại + cấp quyền xem lương (chỉ CEO). DB đã có grant → cấp bằng
+    // prisma/sql/2026-12-19-ogs168-account-status.sql.
+    "users.create",
+    "users.edit",
+    "users.role",
+    "users.reassign",
+    "users.salary_grant",
   ],
   accountant: ["finance.view", "finance.manage", "companyHub.view"],
   operation: [
@@ -367,6 +399,10 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "commerce.manage",
     "companyHub.view",
   ],
-  // OGS-166: 5 vai trò V6.3.
-  ...V63_ROLE_GRANTS,
+  // OGS-166: 5 vai trò V6.3 (+ OGS-168: quản lý tài khoản cho People / CEO V6.3).
+  v63_ceo: [...V63_ROLE_GRANTS.v63_ceo, ...V63_ACCOUNT_GRANTS.v63_ceo],
+  v63_mgr: V63_ROLE_GRANTS.v63_mgr,
+  v63_staff: V63_ROLE_GRANTS.v63_staff,
+  v63_fin: V63_ROLE_GRANTS.v63_fin,
+  v63_ppl: [...V63_ROLE_GRANTS.v63_ppl, ...V63_ACCOUNT_GRANTS.v63_ppl],
 };

@@ -169,7 +169,7 @@ export function CustomerDealsTab({ spaceId, base, dealStatus, customerId, custom
                 href={customerProfileHref(base, "deals", { dealStatus: f.key })}
                 scroll={false}
                 aria-current={on ? "true" : undefined}
-                className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
+                className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-3 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
                   on ? "border-slate-800 bg-slate-800 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
                 }`}
               >

@@ -1,22 +1,47 @@
 "use server";
 
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { requireAuth } from "@/lib/require-auth";
 import { requirePermission } from "@/lib/rbac/require";
-import { getMyPermissionKeys, isAdminUser } from "@/lib/rbac/can";
+import { can, getMyPermissionKeys, isAdminUser } from "@/lib/rbac/can";
 import { ActionError } from "@/lib/action-error";
+import { ACCOUNT_MSG } from "@/lib/users/account-status-model";
 import { assertId, assertIdArray } from "@/lib/ids";
 import { isSystemAdmin } from "@/lib/permissions";
 import { ENUM_ROLE_TO_KEY, PERMISSIONS } from "@/lib/rbac/catalog";
+import {
+  ADMIN_ONLY_ROLE_INFO,
+  ADMIN_ROLE_LOCKED,
+  CEO_ONLY_PERMISSION,
+  CEO_ONLY_PERMISSIONS,
+  CEO_ROLE_KEYS,
+  ceoOnlyAssignBlock,
+  ceoOnlyPermissionBlock,
+  isCeoRoleKey,
+  isRoleColorKey,
+  roleDeleteBlock,
+  roleInfoChanges,
+} from "@/lib/rbac/role-admin-model";
 import { isV63RoleKey } from "@/lib/rbac/v63-model";
-import { ADMIN_ONLY_ROLE_INFO, ADMIN_ROLE_LOCKED, isRoleColorKey, roleDeleteBlock, roleInfoChanges } from "@/lib/rbac/role-admin-model";
 
+/** OGS-168 (Anna 19/12): "CEO" = người giữ quyền cấp lương (quyền "chỉ gán" — Admin không tự có). */
+const isCeoActor = (userId: string) => can(userId, CEO_ONLY_PERMISSION);
 /** Key quyền toàn app hiện hành. Dòng permission cũ còn trong DB (vd sales.* — đã chuyển vào vai trò của space) bị bỏ qua. */
 const CATALOG_KEYS: ReadonlySet<string> = new Set(PERMISSIONS.map((p) => p.key));
 
 /** Số role tối đa gán cho 1 user trong 1 lần đặt lại. */
 const MAX_ROLES_PER_USER = 50;
+/** Đủ để kiểm luật gán role: role Admin, role CEO / mang quyền xem lương / cấp lương (OGS-168). */
+const ROLE_GUARD_SELECT = {
+  isAdmin: true,
+  key: true,
+  rolePermissions: {
+    where: { permission: { key: { in: [...CEO_ONLY_PERMISSIONS] } } },
+    select: { permission: { select: { key: true } } },
+  },
+} satisfies Prisma.RoleSelect;
 const ADMIN_ROLE_ONLY = "Chỉ Admin mới được gán hoặc gỡ role Admin, hay đổi role của tài khoản Admin";
 const SELF_ASSIGN_DENIED = "Không tự đổi role của chính mình — nhờ Admin hoặc người quản lý role khác";
 
@@ -169,9 +194,13 @@ export async function deleteRole(id: string) {
   revalidatePath("/hr/roles");
 }
 
-/** Bật/tắt 1 quyền cho 1 role. Admin role (isAdmin) full access → không cho chỉnh. */
+/**
+ * Bật/tắt 1 quyền cho 1 role. Admin role (isAdmin) full access → không cho chỉnh. OGS-168 (Anna 19/12): ô xem lương (hr.salary)
+ * và cấp lương (users.salary_grant) chỉ CEO bật / tắt được — Admin / người có roles.manage bị từ chối (CEO_ONLY_GRANT), kể cả với
+ * vai trò của chính người sửa.
+ */
 export async function setRolePermission(roleId: string, permKey: string, granted: boolean) {
-  await requirePermission("roles.manage");
+  const session = await requirePermission("roles.manage");
   const role = await db.role.findUnique({ where: { id: assertId(roleId, "Mã role") }, select: { id: true, isAdmin: true } });
   if (!role) throw new ActionError("Role không tồn tại");
   if (role.isAdmin) throw new ActionError("Admin role luôn full access — không chỉnh được");
@@ -179,6 +208,8 @@ export async function setRolePermission(roleId: string, permKey: string, granted
   const key = cleanText(permKey, "Permission", 100);
   // Chỉ quyền toàn app trong catalog (quyền trong space — kể cả Bán hàng — cấp ở vai trò của từng space).
   if (!CATALOG_KEYS.has(key)) throw new ActionError("Permission không tồn tại");
+  const ceoBlocked = CEO_ONLY_PERMISSIONS.includes(key) ? ceoOnlyPermissionBlock(await isCeoActor(session.user.id), key) : null;
+  if (ceoBlocked) throw new ActionError(ceoBlocked);
   const perm = await db.permission.findUnique({ where: { key }, select: { id: true } });
   if (!perm) throw new ActionError("Permission không tồn tại");
   if (granted) {
@@ -197,6 +228,7 @@ export async function setRolePermission(roleId: string, permKey: string, granted
  * Đặt lại danh sách role cho 1 user (reconcile add/remove). Cần `roles.manage` (gán role = trao quyền, users.edit KHÔNG đủ).
  * Chống leo thang: không phải global ADMIN (enum, đọc từ DB) thì không tự đổi role của chính mình; chỉ ADMIN được thêm / gỡ
  * role isAdmin hoặc đổi role của một tài khoản admin (enum ADMIN hoặc đang giữ role isAdmin). Mọi roleId phải tồn tại.
+ * OGS-168: gán / gỡ vai trò CEO hoặc vai trò mang quyền cấp lương — CHỈ CEO (cả Admin, kể cả cho chính mình, bị từ chối).
  */
 const V63_ROLE_VIA_COLUMN = "Vai trò V6.3 (CEO, Commercial Manager, Commercial Staff, Finance, People) gán ở ô Vai trò V6.3 của người dùng, không gán ở đây";
 
@@ -208,7 +240,12 @@ export async function assignUserRoles(userId: string, roleIds: string[]) {
   if (targetId === session.user.id && !actorIsAdmin) throw new ActionError(SELF_ASSIGN_DENIED);
   const target = await db.user.findUnique({
     where: { id: targetId },
-    select: { id: true, role: true, roleAssignments: { select: { roleId: true, role: { select: { isAdmin: true, key: true } } } } },
+    select: {
+      id: true,
+      role: true,
+      accountStatus: true,
+      roleAssignments: { select: { roleId: true, role: { select: ROLE_GUARD_SELECT } } },
+    },
   });
   if (!target) throw new ActionError("User không tồn tại");
 
@@ -219,12 +256,27 @@ export async function assignUserRoles(userId: string, roleIds: string[]) {
   const want = new Set(wanted);
   const toAdd = wanted.filter((r) => !have.has(r));
   const toRemove = target.roleAssignments.filter((a) => !want.has(a.roleId));
-  const added = toAdd.length ? await db.role.findMany({ where: { id: { in: toAdd } }, select: { id: true, isAdmin: true, key: true } }) : [];
+  const added = toAdd.length ? await db.role.findMany({ where: { id: { in: toAdd } }, select: { id: true, ...ROLE_GUARD_SELECT } }) : [];
   if (added.length !== toAdd.length) throw new ActionError("Role không tồn tại");
   // OGS-166: 5 vai trò v63_* đi theo cột "Vai trò V6.3" của người dùng (setV63Role — đồng bộ + ghi audit_log), không gán / gỡ tay ở đây.
   if (added.some((r) => isV63RoleKey(r.key)) || toRemove.some((a) => isV63RoleKey(a.role.key))) throw new ActionError(V63_ROLE_VIA_COLUMN);
   const touchesAdminRole = added.some((r) => r.isAdmin) || toRemove.some((a) => a.role.isAdmin);
   if (touchesAdminRole && !actorIsAdmin) throw new ActionError(ADMIN_ROLE_ONLY);
+  const changed = [...added, ...toRemove.map((a) => a.role)].map((r) => ({ key: r.key, permKeys: r.rolePermissions.map((rp) => rp.permission.key) }));
+  if (changed.length) {
+    const ceoBlocked = ceoOnlyAssignBlock(await isCeoActor(session.user.id), changed);
+    if (ceoBlocked) throw new ActionError(ceoBlocked);
+  }
+  // OGS-168: không hạ vai trò CEO của CEO đang hoạt động cuối cùng.
+  if (target.accountStatus !== "LOCKED" && toRemove.some((a) => isCeoRoleKey(a.role.key))) {
+    const keepsCeo = target.roleAssignments.some((a) => isCeoRoleKey(a.role.key) && want.has(a.roleId));
+    const otherCeos = keepsCeo
+      ? 1
+      : await db.user.count({
+          where: { id: { not: target.id }, accountStatus: { not: "LOCKED" }, roleAssignments: { some: { role: { key: { in: [...CEO_ROLE_KEYS] } } } } },
+        });
+    if (otherCeos === 0) throw new ActionError(ACCOUNT_MSG.lastCeoRole);
+  }
 
   if (added.length) {
     await db.userRoleAssignment.createMany({

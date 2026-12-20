@@ -142,10 +142,26 @@ export function toggleSingle(current: readonly string[], key: string, on: boolea
   return [...next];
 }
 
-/** Bật (mức cao nhất) / tắt mọi dòng của 1 nhóm cho 1 vai trò; quyền ngoài nhóm giữ nguyên. Trả mảng mới. */
-export function setGroup(current: readonly string[], group: MatrixGroup, on: boolean, alwaysOn: readonly string[]): string[] {
+/** Dòng bị khoá theo người xem (vd ô lương chỉ CEO sửa — OGS-168): dòng đơn có key trong danh sách, dòng cặp có 1 trong 2 key. */
+export function rowLocked(row: MatrixRow, lockedKeys?: ReadonlySet<string>): boolean {
+  if (!lockedKeys || lockedKeys.size === 0) return false;
+  return row.kind === "pair" ? lockedKeys.has(row.ownKey) || lockedKeys.has(row.othersKey) : lockedKeys.has(row.key);
+}
+
+/**
+ * Bật (mức cao nhất) / tắt mọi dòng của 1 nhóm cho 1 vai trò; quyền ngoài nhóm và dòng bị khoá (lockedKeys) giữ nguyên.
+ * Trả mảng mới.
+ */
+export function setGroup(
+  current: readonly string[],
+  group: MatrixGroup,
+  on: boolean,
+  alwaysOn: readonly string[],
+  lockedKeys?: ReadonlySet<string>,
+): string[] {
   let next: string[] = [...current];
   for (const row of group.rows) {
+    if (rowLocked(row, lockedKeys)) continue;
     if (row.kind === "pair") {
       next = setPairLevel(next, row, on ? "all" : "none");
       continue;
@@ -174,8 +190,13 @@ export interface GroupTally {
   editable: boolean;
 }
 
-export function groupTally(effective: ReadonlySet<string>, group: MatrixGroup, alwaysOn: readonly string[]): GroupTally {
-  const editableRows = group.rows.filter((row) => row.kind === "pair" || !alwaysOn.includes(row.key));
+export function groupTally(
+  effective: ReadonlySet<string>,
+  group: MatrixGroup,
+  alwaysOn: readonly string[],
+  lockedKeys?: ReadonlySet<string>,
+): GroupTally {
+  const editableRows = group.rows.filter((row) => !rowLocked(row, lockedKeys) && (row.kind === "pair" || !alwaysOn.includes(row.key)));
   return {
     granted: group.rows.filter((row) => rowGranted(effective, row)).length,
     total: group.rows.length,

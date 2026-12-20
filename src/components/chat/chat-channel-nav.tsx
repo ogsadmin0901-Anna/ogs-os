@@ -118,7 +118,7 @@ export function ChatChannelNav({
     <aside
       aria-label={t("nav.listLabel")}
       className={cn(
-        "min-h-0 w-full shrink-0 flex-col overflow-y-auto border-[#E5EAE6] bg-white px-2 py-3 scrollbar-thin md:flex md:w-60 md:border-r",
+        "min-h-0 w-full shrink-0 flex-col overflow-y-auto border-os-line bg-white px-2 py-3 scrollbar-thin md:flex md:w-60 md:border-r",
         onChannelPage ? "hidden" : "flex",
       )}
     >
@@ -131,7 +131,7 @@ export function ChatChannelNav({
         <button
           type="button"
           onClick={() => setShowCreateChannel(true)}
-          className="ml-auto flex h-6 w-6 items-center justify-center rounded text-slate-400 transition-colors hover:bg-[#E8F0EA] hover:text-[#1E3A2B]"
+          className="ml-auto flex h-6 w-6 items-center justify-center rounded text-slate-400 transition-colors hover:bg-os-soft hover:text-os-ink"
           title={t("nav.createChannel")}
           aria-label={t("nav.createChannel")}
         >
@@ -167,7 +167,7 @@ export function ChatChannelNav({
                     <button
                       type="button"
                       onClick={() => setShowCreateChannel(true)}
-                      className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-[12px] text-slate-400 transition-colors hover:bg-[#E8F0EA] hover:text-[#1E3A2B]"
+                      className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-[12px] text-slate-400 transition-colors hover:bg-os-soft hover:text-os-ink"
                     >
                       <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
                       {hasGroupChannels ? t("nav.noCompanyChannels") : t("nav.createFirst")}
@@ -203,7 +203,7 @@ export function ChatChannelNav({
                 key={ch.id}
                 className={cn(
                   "group relative flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] font-medium transition-colors",
-                  isActive ? "bg-[#E8F0EA] text-[#1E3A2B]" : "text-slate-700 hover:bg-slate-50 hover:text-slate-800",
+                  isActive ? "bg-os-soft text-os-ink" : "text-slate-700 hover:bg-slate-50 hover:text-slate-800",
                 )}
               >
                 <UserCardTrigger userId={other.id} name={other.name} className="relative z-10 shrink-0">
@@ -217,7 +217,7 @@ export function ChatChannelNav({
                 </UserCardTrigger>
                 <Link
                   href={`/chat/${ch.id}`}
-                  className="flex min-w-0 flex-1 items-center gap-2 after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[#377301]/50"
+                  className="flex min-w-0 flex-1 items-center gap-2 after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-os-accent/50"
                 >
                   <span className="flex-1 truncate">{other.name ?? tr("khongRo")}</span>
                   {unread > 0 ? (
@@ -249,7 +249,7 @@ export function ChatChannelNav({
                 <button
                   type="button"
                   onClick={() => handleStartDM(user.id)}
-                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[#377301]/50"
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-os-accent/50"
                 >
                   <span className={cn("flex-1 truncate", user.online ? "font-medium text-slate-700" : "text-slate-400")}>{user.name ?? tr("khongRo")}</span>
                   <span className={cn("shrink-0 rounded-full px-1 py-0.5 text-[8px] font-semibold", roleBadgeClass(user.role, "bg-green-100 text-green-600"))}>
@@ -271,10 +271,10 @@ function ChannelLink({ channel, active, unread }: { channel: ChatNavChannel; act
       href={`/chat/${channel.id}`}
       className={cn(
         "group flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] font-medium transition-colors",
-        active ? "bg-[#E8F0EA] text-[#1E3A2B]" : "text-slate-700 hover:bg-slate-50 hover:text-slate-900",
+        active ? "bg-os-soft text-os-ink" : "text-slate-700 hover:bg-slate-50 hover:text-slate-900",
       )}
     >
-      <span className={cn("shrink-0", active ? "text-[#377301]" : "text-slate-400")}>
+      <span className={cn("shrink-0", active ? "text-os-accent" : "text-slate-400")}>
         {channel.type === "PRIVATE" || channel.projectId ? (
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V7a4 4 0 018 0v4" /></svg>
         ) : (
@@ -306,7 +306,7 @@ function ProjectGroupHeader({ label, deleted, href, t }: { label: string; delete
           href={href}
           title={t("nav.openProject")}
           aria-label={`${t("nav.openProject")}: ${label}`}
-          className="flex size-5 shrink-0 items-center justify-center rounded text-slate-400 transition-colors hover:bg-[#E8F0EA] hover:text-[#1E3A2B]"
+          className="flex size-5 shrink-0 items-center justify-center rounded text-slate-400 transition-colors hover:bg-os-soft hover:text-os-ink"
         >
           <ArrowUpRight className="size-3" aria-hidden />
         </Link>

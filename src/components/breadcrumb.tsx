@@ -474,7 +474,7 @@ function CrumbItem({ href, label, current }: { href: string | null; label: strin
   }
   if (!href) {
     return (
-      <span title={label} className="block max-w-[180px] truncate text-[#6B7A70] sm:max-w-[280px]">
+      <span title={label} className="block max-w-[180px] truncate text-os-muted sm:max-w-[280px]">
         {content}
       </span>
     );
@@ -483,7 +483,7 @@ function CrumbItem({ href, label, current }: { href: string | null; label: strin
     <Link
       href={href}
       title={label}
-      className="block max-w-[180px] truncate rounded-sm text-[#6B7A70] transition-colors hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 sm:max-w-[280px]"
+      className="block max-w-[180px] truncate rounded-sm text-os-muted transition-colors hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40 sm:max-w-[280px]"
     >
       {content}
     </Link>
@@ -503,7 +503,7 @@ function LabelSkeleton() {
 
 function Chevron() {
   return (
-    <svg aria-hidden="true" width="11" height="11" viewBox="0 0 16 16" fill="none" className="shrink-0 text-[#6B7A70]/60">
+    <svg aria-hidden="true" width="11" height="11" viewBox="0 0 16 16" fill="none" className="shrink-0 text-os-muted/60">
       <path d="M6 4L10 8L6 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
