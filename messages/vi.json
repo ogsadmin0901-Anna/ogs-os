@@ -6255,6 +6255,12 @@
       "lich": "Lịch"
     },
     "spaces": {
+      "privateWorkToggle": {
+        "riengTu": "Riêng tư",
+        "moTa": "Chỉ bạn thấy việc này — người khác (kể cả CEO / Quản trị) và AI đều không thấy",
+        "tatTruocKhiGiao": "Tắt Riêng tư trước khi giao cho người khác",
+        "viecRiengTu": "Việc Riêng tư — chỉ bạn thấy"
+      },
       "agentChecksField": {
         "khongLuuDuocLuaChon": "Không lưu được lựa chọn"
       },
@@ -10683,6 +10689,10 @@
     }
   },
   "serverErrors": {
+    "agentKhongTaoBatDuocViecRiengTu": "Agent không tạo / bật được việc Riêng tư",
+    "chiNguoiTaoViecMoiBatTatRiengTu": "Chỉ người tạo việc mới bật / tắt được Riêng tư",
+    "tatRiengTuTruocKhiDoiNguoiTaoViec": "Tắt Riêng tư trước khi đổi người tạo việc",
+    "tatRiengTuTruocKhiGiaoChoNguoiKhac": "Tắt Riêng tư trước khi giao cho người khác",
     "accountIsLocked": "Tài khoản đã bị khoá",
     "adminAccessRequired": "Cần quyền quản trị",
     "adminChuaChonSpaceFinance": "Quản trị viên chưa chọn không gian Finance",

@@ -3,6 +3,7 @@
 import { ChevronRight } from "lucide-react";
 import type { Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry } from "@/lib/my-work-types";
+import { PrivateWorkBadge } from "@/components/spaces/private-work-toggle";
 import { isOverdueEntry, type PlanView } from "@/lib/my-work-plan-model";
 import { entryKey } from "./my-work-cards-model";
 import { STATUS_CHIP, STATUS_LABEL, deadlineHint, deadlineText } from "./my-work-format";
@@ -56,6 +57,7 @@ export function TaskCard({ entry, today, now, onOpen, complete }: {
         <MyWorkKindIcon kind="task" />
         <p className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-slate-900">
           {entry.key && <span className="mr-1.5 font-mono text-[12px] font-semibold text-slate-500">{entry.key}</span>}
+          {entry.kind === "item" && entry.isPrivate && <PrivateWorkBadge className="mr-1 align-[-1px]" />}
           {entry.title}
           {isAgent && <AiChip className="ml-1.5 align-middle" />}
         </p>

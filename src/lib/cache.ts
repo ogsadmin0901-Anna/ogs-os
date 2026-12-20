@@ -1,4 +1,5 @@
 import { redis } from "@/lib/redis";
+import { runAsSharedReader } from "@/lib/private-work";
 
 /**
  * Cache with Redis — graceful fallback to no-cache if Redis unavailable.
@@ -16,7 +17,8 @@ export async function cached<T>(
     // Redis unavailable — skip cache, query directly
   }
 
-  const data = await fn();
+  // OGS-175: cache dùng chung giữa nhiều người → tính như "không ai", không bao giờ chứa việc Riêng tư.
+  const data = await runAsSharedReader(fn);
 
   try {
     await redis.setex(key, ttlSeconds, JSON.stringify(data));

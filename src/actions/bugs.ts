@@ -273,7 +273,13 @@ export async function updateBug(id: string, data: Record<string, unknown>) {
   if (linkedItem && validated.assigneeId !== undefined) {
     const assigneeId = validated.assigneeId || null;
     const canAssign = !assigneeId || (linkedItem.spaceId !== null && (await userHasPermission(assigneeId, linkedItem.spaceId, "read")));
-    if (canAssign) await db.workItem.update({ where: { id: linkedItem.id }, data: { assigneeId } });
+    // OGS-175: việc Riêng tư chỉ giao cho người tạo → giao cho người khác thì không đồng bộ sang việc.
+    if (canAssign) {
+      await db.workItem.updateMany({
+        where: { id: linkedItem.id, ...(assigneeId ? { OR: [{ isPrivate: false }, { reporterId: assigneeId }] } : {}) },
+        data: { assigneeId },
+      });
+    }
   }
 
   // Sync linked story status when bug status changes (quyền sửa work item đã kiểm ở trên). Chạy SAU đồng bộ người được giao để

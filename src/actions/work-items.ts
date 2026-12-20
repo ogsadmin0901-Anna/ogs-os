@@ -72,6 +72,8 @@ import { approvingEditFields, planStateActivity, planStateOnParentChange, toPlan
 import { releaseFromProject } from "@/lib/projects/plan-leave";
 import { dropItemTargetsOutside, projectIdOfEpic } from "@/lib/projects/work-item-targets";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
+import { privateWriteError } from "@/lib/private-work-model";
+import { isPrivacyAgentCaller } from "@/lib/private-work";
 import { notifyTaskChange } from "@/lib/notifications/task-notify";
 import {
   approveOnHumanEdit,
@@ -374,7 +376,8 @@ export async function getWorkItem(id: string) {
     agentUserIds: [...agentIds],
     viewerIsSystemAdmin: isSystemAdmin(session),
   };
-  const extra = { compactContext, freelancers, collaborators, customerOpenable };
+  // OGS-175: chỉ người tạo thấy / đổi ô "Riêng tư" trên panel.
+  const extra = { compactContext, freelancers, collaborators, customerOpenable, viewerIsCreator: item.reporterId === session.user.id };
   // OGS-174 mục 7: khách ngoài phạm vi → bỏ trường Deal / tài chính ngay ở máy chủ (không chỉ ẩn ở giao diện).
   const shown = customerOpenable ? item : withMinimalCustomerContext(item);
   if (!shown.parent) return { ...shown, ...extra };
@@ -524,6 +527,7 @@ async function workItemUpdateData(
     epicOutput: patch.epicOutput === undefined ? undefined : patch.epicOutput?.trim() || null,
     deliveryDate: patch.deliveryDate,
     ...hrFinFields,
+    isPrivate: patch.isPrivate,
   };
 }
 
@@ -660,9 +664,21 @@ async function applyWorkItemUpdate(
   // Giá trị cũ cho activity log + intake (đọc SAU khi đã kiểm quyền).
   const current = await db.workItem.findUnique({
     where: { id: target.id },
-    select: { intake: true, status: true, reviewerId: true, priority: true, assigneeId: true, reporterId: true, managerId: true, parentId: true, sprintId: true, estimate: true, deadline: true, deliveryDate: true, points: true, title: true, stageId: true, rootCause: true, solution: true, expectedSolveDate: true, planState: true, discoveryProjectId: true, description: true, typeId: true, atRisk: true, riskNote: true, blockedReason: true, resultLinks: true, deadlineAt: true },
+    select: { intake: true, status: true, reviewerId: true, priority: true, assigneeId: true, reporterId: true, managerId: true, parentId: true, sprintId: true, estimate: true, deadline: true, deliveryDate: true, points: true, title: true, stageId: true, rootCause: true, solution: true, expectedSolveDate: true, planState: true, discoveryProjectId: true, description: true, typeId: true, atRisk: true, riskNote: true, blockedReason: true, resultLinks: true, deadlineAt: true, isPrivate: true },
   });
   if (!current) throw new ActionError(WORK_ITEM_NOT_FOUND);
+  // OGS-175: Riêng tư — chỉ người tạo bật / tắt; việc Riêng tư chỉ giao cho người tạo (hoặc trống), không đổi người tạo.
+  const privateError = privateWriteError({
+    actorId: session.user.id,
+    actorIsAgent: isPrivacyAgentCaller(),
+    before: { isPrivate: current.isPrivate, reporterId: current.reporterId, assigneeId: current.assigneeId },
+    after: {
+      isPrivate: patch.isPrivate ?? current.isPrivate,
+      reporterId: updateData.reporterId !== undefined ? (updateData.reporterId as string | null) : current.reporterId,
+      assigneeId: updateData.assigneeId !== undefined ? (updateData.assigneeId as string | null) : current.assigneeId,
+    },
+  });
+  if (privateError) throw new ActionError(privateError);
   // OGS-148: việc HR & FIN — không đổi người làm / người duyệt cùng lúc với duyệt; đang Chờ duyệt chỉ chủ space / Admin đổi người duyệt.
   await assertHrFinPeopleChange({
     spaceId: target.spaceId,

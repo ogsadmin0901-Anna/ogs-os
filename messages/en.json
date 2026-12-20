@@ -6255,6 +6255,12 @@
       "lich": "Calendar"
     },
     "spaces": {
+      "privateWorkToggle": {
+        "riengTu": "Private",
+        "moTa": "Only you can see this task — no one else (including the CEO / Admins) and no AI can see it",
+        "tatTruocKhiGiao": "Turn off Private before assigning to someone else",
+        "viecRiengTu": "Private task — only you can see it"
+      },
       "agentChecksField": {
         "khongLuuDuocLuaChon": "Couldn't save the selection"
       },
@@ -10683,6 +10689,10 @@
     }
   },
   "serverErrors": {
+    "agentKhongTaoBatDuocViecRiengTu": "Agents can't create or turn on Private tasks",
+    "chiNguoiTaoViecMoiBatTatRiengTu": "Only the task's creator can turn Private on / off",
+    "tatRiengTuTruocKhiDoiNguoiTaoViec": "Turn off Private before changing the task's creator",
+    "tatRiengTuTruocKhiGiaoChoNguoiKhac": "Turn off Private before assigning to someone else",
     "accountIsLocked": "Account is locked",
     "adminAccessRequired": "Admin access required",
     "adminChuaChonSpaceFinance": "The admin hasn't picked a Finance space yet",

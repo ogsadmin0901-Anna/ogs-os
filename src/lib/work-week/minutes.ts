@@ -88,16 +88,29 @@ export async function findDailySpent(
   return out;
 }
 
-/** Phút đã qua (tới `now`) của khối trên lịch của từng người trong ngày [from, to) — tổng cho danh sách báo cáo ngày. */
-export async function findDayMinutesByUser(userIds: readonly string[], range: { from: Date; to: Date }, now: Date): Promise<Map<string, number>> {
+/**
+ * Phút đã qua (tới `now`) của khối trên lịch của từng người trong ngày [from, to) — tổng cho danh sách báo cáo ngày. Không tính khối gắn
+ * việc Riêng tư (hoặc subtask của việc Riêng tư) mà `viewerId` không phải người tạo (OGS-175 — SQL thô không qua bộ lọc của `db`).
+ */
+export async function findDayMinutesByUser(
+  userIds: readonly string[],
+  range: { from: Date; to: Date },
+  now: Date,
+  viewerId: string,
+): Promise<Map<string, number>> {
   const ids = [...new Set(userIds)];
   if (ids.length === 0) return new Map();
   const rows = await db.$queryRaw<{ userId: string; seconds: number }[]>`
     SELECT tb."userId" AS "userId",
            COALESCE(SUM(GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (LEAST(tb."endAt", ${now}::timestamptz) - tb."startAt")) / 60) * 60)), 0)::float8 AS "seconds"
     FROM "time_block" tb
+    LEFT JOIN "work_item" w ON w."id" = tb."workItemId"
+    LEFT JOIN "subtask" s ON s."id" = tb."subtaskId"
+    LEFT JOIN "work_item" sw ON sw."id" = s."workItemId"
     WHERE tb."userId" IN (${Prisma.join(ids)})
       AND tb."startAt" >= ${range.from}::timestamptz AND tb."startAt" < ${range.to}::timestamptz
+      AND NOT (COALESCE(w."is_private", false) AND w."reporterId" IS DISTINCT FROM ${viewerId})
+      AND NOT (COALESCE(sw."is_private", false) AND sw."reporterId" IS DISTINCT FROM ${viewerId})
     GROUP BY tb."userId"`;
   return new Map(rows.map((row) => [row.userId, Math.round(Number(row.seconds) / 60)]));
 }

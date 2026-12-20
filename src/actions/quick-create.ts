@@ -55,6 +55,8 @@ export interface QuickCreateSpaceOptions {
   devGuard?: DevSpaceCreateGuard | null;
   /** OGS-132: người xem là Admin hệ thống → có nút "Hiện trường nâng cao" khi form gọn. */
   viewerIsAdmin?: boolean;
+  /** OGS-175: id người đang tạo — ô "Riêng tư" báo lỗi ngay khi người làm là người khác. */
+  viewerId?: string;
 }
 
 export interface QuickCreateResult {
@@ -142,6 +144,7 @@ export async function listQuickCreateSpaceOptions(spaceId: string): Promise<Quic
     sprints: quickCreateSprints(sprints.map((sp) => ({ ...sp, current: isCurrentSprint(sp) }))),
     devGuard: await getDevSpaceCreateGuard(space?.key),
     viewerIsAdmin: isSystemAdmin(session),
+    viewerId: session.user.id,
   };
 }
 
@@ -177,6 +180,8 @@ const createSchema = z.strictObject({
   deadline: z.string().max(10).optional(),
   /** OGS-171: khoá chống trùng — form tạo 1 khoá mỗi lần mở hộp, bấm Lưu nhiều lần chỉ ra 1 việc. */
   idempotencyKey: z.string().max(200).optional(),
+  /** OGS-175: việc Riêng tư — chỉ người tạo thấy; planWorkItemCreate chặn người làm khác người tạo. */
+  isPrivate: z.boolean().optional(),
 });
 
 /**

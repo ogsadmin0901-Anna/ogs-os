@@ -66,6 +66,8 @@ import {
   type QuickCreateExtra,
 } from "@/components/quick-create/quick-create-extra-fields";
 import { DevSpaceStaffWarning } from "@/components/work-kind/dev-space-staff-warning";
+import { PrivateWorkToggle } from "@/components/spaces/private-work-toggle";
+import { privateAssigneeBlocked } from "@/lib/private-work-model";
 import {
   QuickCreateCustomerFields,
   type QuickCreateCustomerValue,
@@ -308,6 +310,8 @@ export function QuickCreateDialog({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
+  // OGS-175: việc Riêng tư — mặc định tắt; bật thì người làm phải là chính mình hoặc trống.
+  const [isPrivate, setIsPrivate] = useState(false);
   const [sprintId, setSprintId] = useState("");
   const [startDate, setStartDate] = useState("");
   const [showExtra, setShowExtra] = useState(false);
@@ -448,9 +452,10 @@ export function QuickCreateDialog({
     [options?.sprints, tr],
   );
   const pendingPlaceholder = (ready: string) => (!spaceId ? tr("chonSpaceTruoc") : options?.status === "loading" ? tr("dangTai") : ready);
+  const privateBlocked = privateAssigneeBlocked({ isPrivate, assigneeId, ownerId: options?.viewerId });
   // Thiếu Không gian / khách / nhãn KHÔNG khoá nút: bấm Tạo → báo ngay dưới ô (AC1). Chỉ khoá khi thiếu tên / đang gửi.
   const needsType = (space?.types.length ?? 0) > 1;
-  const canSubmit = !!title.trim() && !saving && (!needsType || !!typeId) && !quickCreateExtraBlocked(extra);
+  const canSubmit = !!title.trim() && !saving && (!needsType || !!typeId) && !quickCreateExtraBlocked(extra) && !privateBlocked;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -489,6 +494,7 @@ export function QuickCreateDialog({
         remindUserIds: extra.remindUserIds.length ? extra.remindUserIds : undefined,
         remindAt: extra.remindAt ? fromVnLocalInput(extra.remindAt) : undefined,
         idempotencyKey,
+        isPrivate: isPrivate || undefined,
       });
       onCreated(created);
       // Đang xem chính space đó (vd Backlog, hồ sơ khách) → làm mới để thấy việc vừa tạo.
@@ -734,6 +740,9 @@ export function QuickCreateDialog({
             )}
             {/* OGS-118: space phát triển + người làm là nhân viên → cảnh báo (vẫn tạo được). */}
             <DevSpaceStaffWarning guard={options?.devGuard} assigneeId={assigneeId} className="-mt-2" />
+
+            {/* OGS-175: ô "Riêng tư" — chỉ người tạo thấy việc; agent / AI không đọc được. */}
+            <PrivateWorkToggle checked={isPrivate} onChange={setIsPrivate} disabled={saving} assigneeBlocked={privateBlocked} />
 
             <div className="rounded-lg border border-slate-200">
               <button

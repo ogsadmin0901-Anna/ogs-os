@@ -1397,6 +1397,11 @@ model WorkItem {
   securityLevelId String?        @db.VarChar(30)
   securityLevel   SecurityLevel? @relation(fields: [securityLevelId], references: [id], onDelete: SetNull)
 
+  /// Việc Riêng tư (OGS-175): chỉ người tạo (reporterId) thấy — kể cả CEO / Quản trị không thấy; agent / bot / MCP luôn không thấy.
+  /// Tách hẳn với Mức bảo mật (securityLevelId). Lọc lúc ĐỌC ở src/lib/db.ts (src/lib/private-work-model.ts). Việc con / bình luận /
+  /// file / giờ làm ẩn theo việc cha. Bật thì người làm phải là người tạo hoặc trống.
+  isPrivate Boolean @default(false) @map("is_private")
+
   // SLA tracking (item 13)
   slaTracking SlaTracking[]
 
@@ -1427,6 +1432,7 @@ model WorkItem {
   @@index([productId])
   @@index([goalId])
   @@index([securityLevelId])
+  @@index([isPrivate, reporterId])
   @@index([spaceId, leadDate])
   @@index([leadById])
   @@index([releaseId, backlogOrder])

@@ -6,6 +6,10 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  agentKhongTaoBatDuocViecRiengTu: "Agent không tạo / bật được việc Riêng tư",
+  chiNguoiTaoViecMoiBatTatRiengTu: "Chỉ người tạo việc mới bật / tắt được Riêng tư",
+  tatRiengTuTruocKhiDoiNguoiTaoViec: "Tắt Riêng tư trước khi đổi người tạo việc",
+  tatRiengTuTruocKhiGiaoChoNguoiKhac: "Tắt Riêng tư trước khi giao cho người khác",
   accountIsLocked: "Account is locked",
   adminAccessRequired: "Admin access required",
   adminChuaChonSpaceFinance: "Admin chưa chọn space Finance",

@@ -95,6 +95,7 @@ const ITEM_SELECT = {
   customer: NAMED_SELECT,
   crmCustomerLinks: LINKED_CUSTOMER,
   projectGroup: PROJECT_OF,
+  isPrivate: true,
   // Giai đoạn việc agent làm (Chờ duyệt / Chờ phát hành… — lib/work-stage-model.ts).
   ...STAGE_SELECT,
 } satisfies Prisma.WorkItemSelect;
@@ -533,6 +534,7 @@ function toItemEntry(row: ItemRow, extras: Extras): MyWorkItemEntry | null {
     nextBlock: extras.next.items.get(row.id) ?? null,
     workItemId: row.id,
     workStage: stageOfRow(row),
+    isPrivate: row.isPrivate,
   };
 }
 

@@ -111,12 +111,12 @@ function toData(data: RepoInput) {
   };
 }
 
-/** Số việc đang chọn từng key (chỉ key có việc). */
+/** Số việc đang chọn từng key (chỉ key có việc). Không đếm việc Riêng tư (OGS-175 — SQL thô không qua bộ lọc của `db`). */
 async function taskCountsByKey(): Promise<Map<string, number>> {
   const rows = await db.$queryRaw<{ key: string; n: number }[]>`
     SELECT k AS "key", count(*)::int AS "n"
     FROM "work_item", unnest("repoKeys") AS k
-    WHERE cardinality("repoKeys") > 0
+    WHERE cardinality("repoKeys") > 0 AND "is_private" = false
     GROUP BY k`;
   return new Map(rows.map((r) => [r.key, r.n]));
 }
