@@ -4461,10 +4461,12 @@ model Annex {
 
 /// Xác nhận của khách cho 1 báo giá (OGS-176) — tối đa 1 dòng / báo giá (khoá duy nhất quote_id): lưu nhiều lần, kể cả song song, vẫn
 /// chỉ 1 dòng và 1 việc Soạn phụ lục (appendix_task_id — không khoá ngoại: việc bị xoá thì xác nhận vẫn còn).
+/// onDelete Restrict: giữ dấu xác nhận của luồng ra tiền — khách / nhãn / space có báo giá đã được khách xác nhận thì KHÔNG xoá được
+/// (xoá khách / space chặn trước bằng câu báo rõ: src/actions/crm.ts, src/actions/spaces.ts). Báo giá chưa xác nhận vẫn xoá theo khách.
 model QuoteConfirmation {
   id               String                  @id @default(cuid(2)) @db.VarChar(30)
   quoteId          String                  @unique @map("quote_id") @db.VarChar(30)
-  quote            Quote                   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  quote            Quote                   @relation(fields: [quoteId], references: [id], onDelete: Restrict)
   confirmedVersion Int                     @map("confirmed_version")
   confirmedAt      DateTime                @map("confirmed_at") @db.Timestamptz(3)
   confirmerName    String                  @map("confirmer_name") @db.VarChar(200)

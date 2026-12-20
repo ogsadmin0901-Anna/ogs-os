@@ -1202,6 +1202,11 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   chuaCoSpaceHrFinPhuLuc: "Chưa có space HR & FIN để tạo việc Soạn phụ lục — nhờ Quản trị tạo space trước",
   khachChuaChuyenActive: "Khách chưa chuyển sang Active vì còn thiếu: {missing}",
   danhMucChuaCoActive: "Danh mục trạng thái hồ sơ chưa có Active — khách giữ trạng thái cũ",
+  baoGiaDaNopKhongDoiFile: "Báo giá đã nộp — không đổi file được nữa, muốn sửa thì tạo Phiên bản mới",
+  ngayXacNhanSauHomNay: "Ngày khách xác nhận không được sau hôm nay",
+  ngayXacNhanTruocNgayGui: "Ngày khách xác nhận ({confirmed}) trước ngày gửi báo giá ({sent}) — kiểm lại ngày",
+  khachDaXacNhanBaoGiaKhongXoa: "Khách đã xác nhận báo giá — không xoá được khách (giữ dấu xác nhận của khách)",
+  coKhachDaXacNhanBaoGiaKhongXoa: "Có khách đã xác nhận báo giá ở đây — không xoá được (giữ dấu xác nhận của khách)",
   // OGS-177 — Phụ lục V6.3, file hai bên ký, Cấp PRJ (src/lib/annexes/annex-model.ts ANNEX_MSG)
   khongTimThayPhuLuc: "Không tìm thấy phụ lục",
   banKhongCoQuyenPhuLuc: "Bạn không có quyền làm thao tác này với phụ lục / hợp đồng",

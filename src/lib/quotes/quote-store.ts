@@ -10,9 +10,10 @@ import {
   QUOTE_STEPS,
   canSupersede,
   confirmProblem,
-  isQuoteReadOnly,
+  canEditQuoteFile,
   quoteActiveMissingMessage,
   quoteConflict,
+  quoteFileLockedMessage,
   quoteLogText,
   quoteNotFound,
   quoteUnprocessable,
@@ -127,14 +128,21 @@ export async function createNextVersion(db: QuoteDb, input: { quoteId: string; f
   }
 }
 
-/** Đổi file (chỉ trước khi CEO duyệt). Đổi có điều kiện trạng thái → CEO duyệt cùng lúc thì lượt đổi file nhận 409. */
+/**
+ * Đổi file — CHỈ ở Nháp (đã nộp thì Quản lý / CEO duyệt đúng file đã nộp; muốn sửa thì tạo Phiên bản mới) → trạng thái khác 409. Đổi có
+ * điều kiện `status = DRAFT` → nộp cùng lúc thì lượt đổi file nhận 409.
+ */
 export async function updateQuoteFile(db: QuoteDb, input: { quoteId: string; fileUrl: string; userId: string }): Promise<QuoteRowSource> {
   return db.$transaction(async (tx) => {
     const q = await tx.quote.findUnique({ where: { id: input.quoteId }, select: { status: true, clientId: true, version: true, brand: { select: { name: true } } } });
     if (!q) throw quoteNotFound();
-    if (isQuoteReadOnly(q.status as QuoteStatusValue)) throw quoteConflict(QUOTE_MSG.readOnly);
-    const moved = await tx.quote.updateMany({ where: { id: input.quoteId, status: q.status }, data: { fileUrl: input.fileUrl } });
-    if (moved.count !== 1) throw quoteConflict(QUOTE_MSG.readOnly);
+    const status = q.status as QuoteStatusValue;
+    if (!canEditQuoteFile(status)) throw quoteConflict(quoteFileLockedMessage(status));
+    const moved = await tx.quote.updateMany({ where: { id: input.quoteId, status: "DRAFT" }, data: { fileUrl: input.fileUrl } });
+    if (moved.count !== 1) {
+      const now = await tx.quote.findUnique({ where: { id: input.quoteId }, select: { status: true } });
+      throw quoteConflict(quoteFileLockedMessage((now?.status ?? status) as QuoteStatusValue));
+    }
     await log(tx, q.clientId, input.userId, q.brand.name, q.version, QUOTE_LOG.fileChanged);
     return toSource((await tx.quote.findUnique({ where: { id: input.quoteId }, include: QUOTE_INCLUDE }))!);
   });
@@ -266,7 +274,7 @@ export async function confirmQuote(
           if (q.confirmation.confirmedVersion === body.confirmedVersion) return { kind: "replayed", quote: toSource(q) };
           return reject(quoteWrongVersionMessage(body.confirmedVersion, q.version));
         }
-        const problem = confirmProblem({ status, version: q.version }, body.confirmedVersion);
+        const problem = confirmProblem({ status, version: q.version, sentAt: q.sentAt }, body.confirmedVersion, body.confirmedAt);
         if (problem) return reject(problem);
 
         const confirmation = await tx.quoteConfirmation.create({
