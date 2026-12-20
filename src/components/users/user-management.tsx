@@ -20,7 +20,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { createUser, updateUser, deleteUser, toggleLockUser, type UserListRow } from "@/actions/users";
+import { createUser, updateUser, deleteUser, lockUser, unlockUser, setSalaryAccess, type UserListRow } from "@/actions/users";
+import { STATUS_BADGE } from "@/lib/users/account-status-model";
 import { actionErrorMessage } from "@/lib/action-error";
 import { UserContactCell, UserIdentityCell } from "@/components/users/user-cells";
 import { ActivityFilterBar, ActivitySortHeader, UserActivityCell } from "@/components/users/user-activity";
@@ -75,9 +76,19 @@ export interface UserManagementPermissions {
   canCreate: boolean;
   canEdit: boolean;
   canDelete: boolean;
-  /** roles.manage — chọn role khi tạo (không có: role mặc định DEV) + đổi role của user khác (chỉ Admin tự đổi role mình). */
+  /** roles.manage / users.role — chọn role khi tạo (không có: role mặc định DEV) + đổi role của user khác (chỉ Admin tự đổi role mình). */
   canChangeRole: boolean;
+  /** users.salary_grant (chỉ CEO — OGS-168): nút bật / tắt quyền xem lương riêng từng người. */
+  canGrantSalary: boolean;
 }
+
+const STATUS_TONE = {
+  amber: { pill: "bg-amber-50 text-amber-700", dot: "bg-amber-500" },
+  green: { pill: "bg-green-50 text-green-600", dot: "bg-green-500" },
+  red: { pill: "bg-red-50 text-red-600", dot: "bg-red-500" },
+} as const;
+
+type ConfirmState = { kind: "delete" | "lock"; user: User } | null;
 
 const activityRow = (u: User): ActivityRow => ({ isAgent: !!u.isAgent, lastActiveAt: u.lastActiveAt ?? null });
 
@@ -108,7 +119,7 @@ export function UserManagement({
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
   const [activitySort, setActivitySort] = useState<ActivitySort>(null);
   const [tick, setTick] = useState(0);
-  const [confirmTarget, setConfirmTarget] = useState<User | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<ConfirmState>(null);
   const dialogTitleId = useId();
   const dialogRef = useFocusTrap<HTMLDivElement>({ active: dialogOpen });
   // Chỉ ADMIN mới cấp được role Admin / sửa, khoá, xoá tài khoản Admin (server chặn trong actions/users — ở đây chỉ ẩn nút).
@@ -210,7 +221,7 @@ export function UserManagement({
       toast.error(t("cannotDeleteSelf"));
       return;
     }
-    setConfirmTarget(user);
+    setConfirmTarget({ kind: "delete", user });
   }
 
   async function handleDelete(user: User) {
@@ -224,10 +235,32 @@ export function UserManagement({
     }
   }
 
-  async function handleToggleLock(user: User) {
+  async function handleLock(user: User) {
+    setConfirmTarget(null);
     try {
-      const result = await toggleLockUser(user.id);
-      toast.success(result.locked ? t("userLocked") : t("userUnlocked"));
+      const result = await lockUser(user.id);
+      toast.success(result.queued > 0 ? t("userLockedQueued", { count: result.queued }) : t("userLocked"));
+      router.refresh();
+    } catch (err) {
+      toast.error(actionErrorMessage(err, t("actionFailed")));
+    }
+  }
+
+  async function handleUnlock(user: User) {
+    try {
+      await unlockUser(user.id);
+      toast.success(t("userUnlocked"));
+      router.refresh();
+    } catch (err) {
+      toast.error(actionErrorMessage(err, t("actionFailed")));
+    }
+  }
+
+  async function handleSalary(user: User) {
+    const next = !user.salaryAccess;
+    try {
+      await setSalaryAccess(user.id, next);
+      toast.success(next ? t("salaryEnabled", { name: user.name }) : t("salaryDisabled", { name: user.name }));
       router.refresh();
     } catch (err) {
       toast.error(actionErrorMessage(err, t("actionFailed")));
@@ -308,15 +341,19 @@ export function UserManagement({
                   </span>
                 </TableCell>
                 <TableCell>
-                  {user.locked ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600">
-                      <span className="h-1.5 w-1.5 rounded-full bg-red-500" /> {t("statusLocked")}
+                  <div className="flex flex-col items-start gap-1">
+                    <span
+                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_TONE[STATUS_BADGE[user.accountStatus].tone].pill}`}
+                    >
+                      <span className={`h-1.5 w-1.5 rounded-full ${STATUS_TONE[STATUS_BADGE[user.accountStatus].tone].dot}`} />{" "}
+                      {t(STATUS_BADGE[user.accountStatus].key)}
                     </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-600">
-                      <span className="h-1.5 w-1.5 rounded-full bg-green-500" /> {t("statusActive")}
-                    </span>
-                  )}
+                    {user.salaryAccess && (
+                      <span className="inline-flex items-center rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700" title={t("salaryHint")}>
+                        {t("salaryBadge")}
+                      </span>
+                    )}
+                  </div>
                 </TableCell>
                 {showActivity && (
                   <TableCell><UserActivityCell row={activityRow(user)} now={now} /></TableCell>
@@ -325,7 +362,19 @@ export function UserManagement({
                   {fmt.date(user.createdAt)}
                 </TableCell>
                 <TableCell>
-                  <div className="flex gap-1">
+                  <div className="flex flex-wrap gap-1">
+                    {permissions.canGrantSalary && user.role !== "SYSTEM" && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleSalary(user)}
+                        aria-pressed={!!user.salaryAccess}
+                        title={t("salaryHint")}
+                        className="h-8 px-2.5 text-[12px] font-medium text-violet-600 transition-colors hover:bg-violet-50 hover:text-violet-800"
+                      >
+                        {user.salaryAccess ? t("salaryOff") : t("salaryOn")}
+                      </Button>
+                    )}
                     {permissions.canEdit && canManage(user) && (
                       <Button
                         variant="ghost"
@@ -342,14 +391,14 @@ export function UserManagement({
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => handleToggleLock(user)}
+                          onClick={() => (user.accountStatus === "LOCKED" ? handleUnlock(user) : setConfirmTarget({ kind: "lock", user }))}
                           className={`h-8 px-2.5 text-[12px] font-medium transition-colors ${
-                            user.locked
+                            user.accountStatus === "LOCKED"
                               ? "text-green-500 hover:text-green-700 hover:bg-green-50"
                               : "text-amber-500 hover:text-amber-700 hover:bg-amber-50"
                           }`}
                         >
-                          {user.locked ? t("unlock") : t("lock")}
+                          {user.accountStatus === "LOCKED" ? t("unlock") : t("lock")}
                         </Button>
                         )}
                         {permissions.canDelete && (
@@ -461,12 +510,20 @@ export function UserManagement({
 
       <ConfirmDialog
         open={confirmTarget !== null}
-        title={t("deleteTitle")}
-        description={confirmTarget ? t("deleteDescription", { name: confirmTarget.name }) : undefined}
-        confirmLabel={t("delete")}
+        title={confirmTarget?.kind === "lock" ? t("lockTitle") : t("deleteTitle")}
+        description={
+          confirmTarget
+            ? confirmTarget.kind === "lock"
+              ? t("lockDescription", { name: confirmTarget.user.name })
+              : t("deleteDescription", { name: confirmTarget.user.name })
+            : undefined
+        }
+        confirmLabel={confirmTarget?.kind === "lock" ? t("lock") : t("delete")}
         variant="danger"
         onConfirm={() => {
-          if (confirmTarget) handleDelete(confirmTarget);
+          if (!confirmTarget) return;
+          if (confirmTarget.kind === "lock") handleLock(confirmTarget.user);
+          else handleDelete(confirmTarget.user);
         }}
         onCancel={() => setConfirmTarget(null)}
       />

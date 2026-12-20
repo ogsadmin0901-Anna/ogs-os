@@ -40,9 +40,10 @@ async function loadActiveSession(request?: Request) {
   if (!isId(session?.user?.id)) return { status: "anonymous" } as const;
   const user = await db.user.findUnique({
     where: { id: session.user.id },
-    select: { locked: true, role: true },
+    select: { accountStatus: true, role: true },
   });
-  if (!user || user.locked) return { status: "inactive" } as const;
+  // OGS-168: Đã khóa → mọi phiên (cookie Web, token app, bot, connector) bị chặn ngay ở request kế tiếp.
+  if (!user || user.accountStatus === "LOCKED") return { status: "inactive" } as const;
   // OGS-146: khu Dự án & Công việc theo quyền "projects.view" (Admin có qua bypass, bot không bị chặn) — đọc 1 lần / request (cache).
   // OGS-174: phạm vi xem việc theo vai trò × Không gian (bảng quyền V6.3) — tính lại mỗi lượt, không lưu qua request.
   const [blockedSpaceTypes, workScope] = await Promise.all([
@@ -90,6 +91,6 @@ export async function getActiveRouteSession(request?: Request): Promise<AuthSess
 /** User còn tồn tại và không bị khoá. Stream SSE đang mở dùng để kiểm lại định kỳ rồi đóng stream nếu false. */
 export async function isActiveUser(userId: string): Promise<boolean> {
   if (!isId(userId)) return false;
-  const user = await db.user.findUnique({ where: { id: userId }, select: { locked: true } });
-  return user !== null && !user.locked;
+  const user = await db.user.findUnique({ where: { id: userId }, select: { accountStatus: true } });
+  return user !== null && user.accountStatus !== "LOCKED";
 }

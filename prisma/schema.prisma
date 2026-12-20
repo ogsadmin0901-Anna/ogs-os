@@ -1170,6 +1170,8 @@ model WorkItem {
   sprint           Sprint?   @relation(fields: [sprintId], references: [id], onDelete: SetNull)
   /// Các sprint việc đã đi qua (trigger DB ghi mỗi lần sprintId đổi) — WorkItemSprint.
   sprintHistory    WorkItemSprint[]
+  /// Mục hàng chờ phân công lại khi người làm bị khóa (OGS-168).
+  reassignQueue    ReassignQueueItem[]
   estimate         Float? // original estimate (hours)
   timeSpent        Float     @default(0) // total logged time (hours)
   timeRemaining    Float? // remaining estimate (hours), null = auto-calc from estimate - timeSpent
@@ -1509,6 +1511,8 @@ model Subtask {
   /// Khối thời gian trên Calendar đã xếp cho subtask này.
   timeBlocks TimeBlock[]
   activities SubtaskActivity[]
+  /// Mục hàng chờ phân công lại khi người làm bị khóa (OGS-168).
+  reassignQueue ReassignQueueItem[]
 
   @@index([workItemId])
   @@index([assigneeId])
@@ -1833,6 +1837,48 @@ enum TestCaseStatus {
   DONE
 }
 
+/// Trạng thái tài khoản (OGS-168): Chờ kích hoạt / Đang hoạt động / Đã khóa.
+enum AccountStatus {
+  PENDING
+  ACTIVE
+  LOCKED
+}
+
+/// Trạng thái mục hàng chờ phân công lại (OGS-168): Chờ / Đã phân công.
+enum ReassignStatus {
+  PENDING
+  ASSIGNED
+}
+
+/// Hàng chờ phân công lại (OGS-168): khóa 1 tài khoản → mỗi việc / việc con người đó đang làm (chưa Xong / Huỷ) thành 1 mục Chờ.
+/// Việc vẫn giữ người làm cũ tới khi CEO / People (HR Admin) / Admin chọn người nhận (không tự gán). Đúng 1 trong workItemId /
+/// subtaskId (CHECK ở prisma/sql/bootstrap.sql). Không trùng (người bị khóa, việc) khi đang Chờ — unique index một phần ở bootstrap.sql.
+/// Việc lặp (recurrence) chưa có trong code nên chưa có cột. Luật: src/lib/users/reassign-model.ts.
+model ReassignQueueItem {
+  id           String         @id @default(cuid(2)) @db.VarChar(30)
+  /// Người bị khóa (người làm cũ).
+  userId       String         @map("user_id") @db.VarChar(30)
+  user         User           @relation("ReassignQueueUser", fields: [userId], references: [id], onDelete: Cascade)
+  workItemId   String?        @map("work_item_id") @db.VarChar(30)
+  workItem     WorkItem?      @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  subtaskId    String?        @map("subtask_id") @db.VarChar(30)
+  subtask      Subtask?       @relation(fields: [subtaskId], references: [id], onDelete: Cascade)
+  /// Người nhận do quản lý chọn — null tới khi chọn.
+  assignedToId String?        @map("assigned_to") @db.VarChar(30)
+  assignedTo   User?          @relation("ReassignQueueAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  status       ReassignStatus @default(PENDING)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  resolvedAt   DateTime?      @map("resolved_at") @db.Timestamptz()
+  resolvedById String?        @map("resolved_by") @db.VarChar(30)
+  resolvedBy   User?          @relation("ReassignQueueResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@index([workItemId])
+  @@index([subtaskId])
+  @@map("reassign_queue")
+}
+
 enum UserRole {
   ADMIN
   QA
@@ -1850,7 +1896,16 @@ model User {
   username  String    @unique @db.VarChar(50)
   password  String    @db.VarChar(255)
   role      UserRole  @default(DEV)
+  /// Bản sao của accountStatus = LOCKED (OGS-168) — trigger "user_account_status_sync" (prisma/sql/bootstrap.sql) giữ 2 cột khớp nhau
+  /// dù code ghi cột nào. Code mới đọc / ghi accountStatus; các bộ lọc cũ `locked: false` vẫn đúng nhờ trigger.
   locked    Boolean   @default(false)
+  /// Trạng thái tài khoản (OGS-168): PENDING = Chờ kích hoạt (mới tạo, chưa đăng nhập lần nào) → ACTIVE khi đăng nhập lần đầu thành
+  /// công; LOCKED = Đã khóa (chặn đăng nhập, cắt phiên). Luật: src/lib/users/account-status-model.ts. Tài khoản hệ thống (bot) tạo ra
+  /// là ACTIVE (trigger). Dữ liệu cũ chuyển bằng prisma/sql/2026-12-19-ogs168-account-status.sql.
+  accountStatus AccountStatus @default(PENDING) @map("account_status")
+  /// Quyền xem lương bật riêng cho người này (OGS-168) — chỉ CEO bật / tắt (quyền users.salary_grant). Được xem lương = vai trò có
+  /// hr.salary HOẶC cờ này (src/lib/rbac/permission-model.ts). Bot không bao giờ có.
+  salaryAccess  Boolean   @default(false) @map("salary_access")
   lastSeen  DateTime? @db.Timestamptz()
   createdAt DateTime  @default(now()) @db.Timestamptz()
   updatedAt DateTime  @updatedAt @db.Timestamptz()
@@ -2022,6 +2077,10 @@ model User {
   employeeSalaryEdits  EmployeeSalary[]  @relation("EmployeeSalaryCreator")
   employeeTaxEdits     EmployeeTaxInsurance[] @relation("EmployeeTaxInsuranceEditor")
   hrAccessLogs         HrAccessLog[]     @relation("HrAccessLogActor")
+  /// Hàng chờ phân công lại (OGS-168): việc của người này khi bị khóa / người được chọn nhận / người đã xử lý.
+  reassignQueueOwned    ReassignQueueItem[] @relation("ReassignQueueUser")
+  reassignQueueAssigned ReassignQueueItem[] @relation("ReassignQueueAssignee")
+  reassignQueueResolved ReassignQueueItem[] @relation("ReassignQueueResolver")
   // ── Vai trò V6.3 (OGS-166, Anna duyệt phương án A: chỉ thêm, giữ cột role cũ) ──
   /// ceo | mgr | staff | fin | ppl (CHECK ở prisma/sql/2026-12-19-ogs166-v63-roles.sql). null = người dùng cũ: menu + quyền như trước.
   /// Chỉ đổi qua setV63Role (src/lib/rbac/v63-admin.ts) — đồng bộ đúng 1 vai trò v63_* trong user_role_assignment + ghi audit_log.

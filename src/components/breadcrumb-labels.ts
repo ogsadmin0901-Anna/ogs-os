@@ -105,6 +105,7 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   employees: "nhanVien",
   org: "soDoToChuc",
   catalog: "danhMuc",
+  reassign: "hangChoPhanCongLai",
   info: "thongTin",
   templates: "mau",
   market: "thiTruong",

@@ -36,7 +36,7 @@ test("mật khẩu: ≥ 8 ký tự, không khoảng trắng, 2 lần khớp; câ
 test("script: mật khẩu nhập lúc chạy, không in ra log; chạy lại không tạo trùng (upsert theo tên đăng nhập)", () => {
   const src = readFileSync(join(process.cwd(), "scripts/create-v63-test-accounts.ts"), "utf8");
   assert.match(src, /v63TestAccountsRefusal\(process\.env\)/);
-  assert.match(src, /askPassword\(\)/);
+  assert.match(src, /askPasswordTwice\(/); // scripts/read-secret.ts (dùng chung với create-first-ceo.ts — OGS-168)
   assert.match(src, /user\.upsert\(\{\s*where: \{ username: account\.username \}/);
   // Không có console.* nào in biến mật khẩu.
   for (const line of src.split("\n").filter((l) => /console\.(log|error|info|warn)/.test(l))) {

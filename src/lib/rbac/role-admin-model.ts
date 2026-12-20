@@ -20,6 +20,61 @@ export const ACCOUNT_TYPE_ROLE_KEYS: ReadonlySet<string> = new Set(Object.values
 export const ADMIN_ONLY_ROLE_INFO = "Chỉ Admin hệ thống được đổi tên, màu, mô tả hay xoá role";
 export const ADMIN_ROLE_LOCKED = "Role Admin khoá — không đổi tên / xoá được";
 
+// ── OGS-168 (Anna 19/12): chỉ CEO được gán / gỡ vai trò CEO, quyền xem lương và quyền cấp lương ───────────────────────────
+// Admin hệ thống và người có roles.manage KHÔNG tự trao các thứ này (kể cả cho chính mình / cho vai trò của chính mình) — nếu không,
+// họ tự thành "CEO" hoặc tự bật xem lương. "CEO" (người làm) = người giữ users.salary_grant (quyền "chỉ gán": Admin không tự có —
+// catalog.ts; vai trò CEO cũ và vai trò V6.3 v63_ceo đều mang quyền này).
+
+/** Key vai trò RBAC "CEO": vai trò CEO cũ (SYSTEM_ROLES) và vai trò V6.3 v63_ceo (OGS-166 — đi theo cột User.v63_role). */
+export const CEO_ROLE_KEYS: readonly string[] = ["ceo", "v63_ceo"];
+/** Vai trò V6.3 của CEO (giá trị cột User.v63_role). */
+export const V63_CEO_ROLE = "ceo";
+/** Quyền cấp lương — người giữ = "CEO" (người làm). */
+export const CEO_ONLY_PERMISSION = "users.salary_grant";
+/** Quyền chỉ CEO bật / tắt được trên bảng phân quyền (cả quyền riêng từng người): cấp lương + xem lương (Anna 19/12). */
+export const CEO_ONLY_PERMISSIONS: readonly string[] = [CEO_ONLY_PERMISSION, "hr.salary"];
+export const CEO_ONLY_GRANT = "Chỉ CEO được gán hoặc gỡ vai trò CEO, quyền xem lương và quyền cấp lương";
+
+export const isCeoRoleKey = (key: string): boolean => CEO_ROLE_KEYS.includes(key);
+export const isCeoOnlyPermission = (key: string): boolean => CEO_ONLY_PERMISSIONS.includes(key);
+
+export interface CeoOnlyRoleInput {
+  key: string;
+  permKeys: readonly string[];
+}
+
+/** Vai trò chỉ CEO gán / gỡ được: vai trò CEO (cũ hoặc V6.3), hoặc vai trò đang mang quyền xem lương / cấp lương. */
+export function isCeoOnlyRole(role: CeoOnlyRoleInput): boolean {
+  return isCeoRoleKey(role.key) || role.permKeys.some(isCeoOnlyPermission);
+}
+
+/** Gán / gỡ vai trò cho 1 người: đụng vai trò chỉ-CEO mà người làm không phải CEO → câu lỗi; được → null. */
+export function ceoOnlyAssignBlock(actorIsCeo: boolean, changedRoles: readonly CeoOnlyRoleInput[]): string | null {
+  if (actorIsCeo) return null;
+  return changedRoles.some(isCeoOnlyRole) ? CEO_ONLY_GRANT : null;
+}
+
+/**
+ * Bật / tắt 1 ô bảng phân quyền (hoặc cấp / thu quyền riêng 1 người): ô xem lương / cấp lương mà người làm không phải CEO → câu lỗi;
+ * được → null. Áp dụng cho mọi vai trò, kể cả vai trò của chính người sửa.
+ */
+export function ceoOnlyPermissionBlock(actorIsCeo: boolean, permKey: string): string | null {
+  return !actorIsCeo && isCeoOnlyPermission(permKey) ? CEO_ONLY_GRANT : null;
+}
+
+/** Đổi vai trò V6.3 (cột User.v63_role): đặt thành CEO hoặc gỡ CEO mà người làm không phải CEO → câu lỗi; được → null. */
+export function ceoOnlyV63RoleBlock(actorIsCeo: boolean, from: string | null, to: string | null): string | null {
+  if (actorIsCeo || from === to) return null;
+  return from === V63_CEO_ROLE || to === V63_CEO_ROLE ? CEO_ONLY_GRANT : null;
+}
+
+/** Nháp ma trận của người không phải CEO: ô xem lương / cấp lương luôn giữ như bản đã lưu (giao diện không cho đổi). */
+export function keepCeoOnlyPermission(next: readonly string[], saved: readonly string[], actorIsCeo: boolean): string[] {
+  if (actorIsCeo) return [...next];
+  const rest = next.filter((key) => !isCeoOnlyPermission(key));
+  return [...rest, ...CEO_ONLY_PERMISSIONS.filter((key) => saved.includes(key))];
+}
+
 export function roleHasUsersMessage(count: number): string {
   return `Role đang có ${count} người — gỡ hết người khỏi role rồi mới xoá được`;
 }

@@ -35,6 +35,11 @@ npm run dev                  # http://localhost:3000/login
 - Tài khoản thử V6.3 (5 vai trò CEO / Quản lý / Nhân viên / Finance / People + 1 team thử; script của OGS-166 — có sau khi OGS-166 gộp
   vào develop; chỉ DB thử): `OGS_TEST_ENV=1 npx tsx scripts/create-v63-test-accounts.ts` (mật khẩu chung nhập lúc chạy, không lưu
   trong code). Chạy sau `npx prisma db seed`.
+- Tài khoản CEO đầu tiên cho database mới (OGS-168 — chỉ CEO cấp quyền xem lương, gán vai trò CEO, bật / tắt ô "Xem lương" ở bảng phân
+  quyền; Admin không tự làm được): `OGS_BOOTSTRAP_CEO=1 npx tsx scripts/create-first-ceo.ts` (hoặc `OGS_BOOTSTRAP_CEO=1 npm run
+  bootstrap:ceo`). Script in tên DB, hỏi tên đăng nhập / tên hiển thị (hoặc lấy từ `FIRST_CEO_USERNAME` / `FIRST_CEO_NAME`), mật khẩu
+  nhập 2 lần lúc chạy (không lưu, không ghi log), tạo tài khoản Đang hoạt động có vai trò V6.3 CEO. Từ chối, không ghi gì khi: thiếu cờ,
+  DB là production (`ogs_os`), DB đã có CEO đang hoạt động, tên đăng nhập đã có. Chạy sau `npm run db:sql` / `npx prisma db seed`.
 - Hóa đơn có **Loại doanh thu** (OGS-182): Doanh thu / Đặt cọc / Thu hộ (TK 3388). Báo cáo DT/CP/LN và KPI doanh thu CEO (mục tiêu
   17.000.000.000 ₫ năm 2027, trước VAT — file `prisma/sql/2026-12-19-ogs182-revenue-type.sql` tạo sẵn) chỉ cộng loại Doanh thu.
 - Chuyển dữ liệu cũ sang V6.3 có Anna duyệt: `npm run data:v63` — xem [src/lib/import/README.md](src/lib/import/README.md) mục

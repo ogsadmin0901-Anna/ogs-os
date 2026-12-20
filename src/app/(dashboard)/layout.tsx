@@ -58,9 +58,9 @@ export default async function DashboardLayout({
   // Verify user still exists in DB (handles DB reset, deleted user, locked account)
   const dbUser = await db.user.findUnique({
     where: { id: session.user.id! },
-    select: { id: true, locked: true, name: true, avatarUrl: true, role: true }, // name/avatar/role mới nhất (JWT có thể cũ)
+    select: { id: true, accountStatus: true, name: true, avatarUrl: true, role: true }, // name/avatar/role mới nhất (JWT có thể cũ)
   });
-  if (!dbUser || dbUser.locked) {
+  if (!dbUser || dbUser.accountStatus === "LOCKED") {
     redirect("/api/force-logout");
   }
 
