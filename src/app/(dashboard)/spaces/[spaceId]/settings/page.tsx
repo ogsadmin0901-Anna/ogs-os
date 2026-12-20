@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { getSpace, updateSpace, deleteSpace } from "@/actions/spaces";
 import { getCanDeleteSpace } from "@/actions/space-ownership";
+import { MeetingMinutesSetting } from "@/components/spaces/meeting-minutes-setting";
 import { actionErrorMessage } from "@/lib/action-error";
 
 interface SpaceMember {
@@ -169,6 +170,9 @@ export default function SpaceSettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Bắt buộc ghi biên bản AI (OGS-165) — chỉ quản trị space đổi được. */}
+      <MeetingMinutesSetting spaceId={spaceId} />
 
       {/* Members — quản lý ở trang Vai trò & phân quyền (docs/SPACE-ROLES.md) */}
       <Card className="border-0 bg-white shadow-none">

@@ -19,6 +19,7 @@ import { getSpaces } from "@/actions/spaces";
 import { getQuickCreateMenu } from "@/actions/quick-create";
 import { isHiddenSpaceType } from "@/lib/space-types";
 import { FeedbackWidget } from "@/components/feedback-widget";
+import { MeetingRecorderPill } from "@/components/spaces/calendar/meeting-recorder-pill";
 import { MainContent } from "@/components/main-content";
 import { roleBadgeText } from "@/components/chat/role-badge";
 import { PresenceHeartbeat } from "@/components/presence-heartbeat";
@@ -167,6 +168,8 @@ export default async function DashboardLayout({
           </div>
           <MobileBottomNav shell={shell} />
           <FeedbackWidget />
+          {/* Đang ghi âm cuộc họp (OGS-165): đồng hồ + nút Dừng luôn thấy, kể cả khi đã đóng hộp sự kiện. */}
+          <MeetingRecorderPill />
           <KeyboardShortcuts />
           {/* OGS-146: gõ thẳng URL khu không có quyền → máy chủ đưa về Trang chủ kèm ?denied=… → thông báo "Không có quyền". */}
           <Suspense fallback={null}>

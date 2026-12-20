@@ -113,8 +113,6 @@ export type RealtimeEvent =
   | { type: "channel_deleted"; channelId: string }
   | { type: "notification_count"; count: number }
   | NotificationNewEvent
-  /** Được mời vào cuộc họp riêng tư — hộp lời mời góc trên bên phải tự tải (src/components/meet-transcript/meeting-invite-popup.tsx). */
-  | { type: "meeting_invite"; recordingId: string }
   /** First event of every stream: the user the server authenticated it for. */
   | { type: "session"; userId: string }
   /** The user was locked or deleted — the stream closes and must not reconnect. */
@@ -138,7 +136,6 @@ const EVENT_TYPES: ReadonlySet<string> = new Set<RealtimeEventType>([
   "channel_deleted",
   "notification_count",
   "notification_new",
-  "meeting_invite",
   "session",
   "session_ended",
   "resync",

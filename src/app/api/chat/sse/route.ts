@@ -164,11 +164,6 @@ async function openRealtimeStream(
     subscribe(enqueueChat),
     subscribeNotifications((event) => {
       if (event.userId !== userId) return;
-      // Lời mời họp riêng tư: hộp ở góc trên bên phải tự tải lời mời (không phải thông báo chuông → không đổi số).
-      if (event.type === "meeting_invite") {
-        send({ type: "meeting_invite", recordingId: event.recordingId });
-        return;
-      }
       if (event.type === "notification_new") void sendNotificationNew(event.notificationId);
       pushCount();
     }),

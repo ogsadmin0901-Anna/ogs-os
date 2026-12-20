@@ -305,10 +305,15 @@ model Space {
   /// Menu của space (OGS-1): { order: string[], hidden: string[] } theo mã mục (src/lib/space-menu-model.ts).
   /// null = menu mặc định. Chung cho cả space, quản trị space sửa ở Cài đặt → Menu.
   menuConfig  Json?
+  /// Bắt buộc ghi biên bản AI (OGS-165): sự kiện Lịch có Meet của space tự mở khối "Biên bản họp", không có lựa chọn "Không ghi";
+  /// hết giờ mà chưa ghi → nhãn "Chưa có biên bản". Chỉ quản trị space bật / tắt (Cài đặt space).
+  requireMeetingMinutes Boolean @default(false)
   createdAt   DateTime  @default(now()) @db.Timestamptz()
   updatedAt   DateTime  @updatedAt @db.Timestamptz()
 
   members   SpaceMember[]
+  /// Các lần ghi âm cuộc họp trong space (OGS-165).
+  meetingRecordings MeetingRecording[]
   /// Phiên trao đổi yêu cầu với Claude đưa US vào Discovery của space này (DiscussionSession).
   discussionSessions DiscussionSession[]
   workItems WorkItem[]
@@ -1712,7 +1717,8 @@ model TimeBlock {
   /// Người dùng QMS sở hữu sự kiện Google (dùng token của họ để đồng bộ). Không FK: người đó bị xoá → link vẫn dùng được.
   googleOwnerId String? @db.VarChar(30)
 
-  /// Các lần ghi biên bản cuộc họp (bot Recall.ai) — src/lib/meet-transcript/. Mỗi lúc tối đa 1 lần đang hoạt động.
+  /// Các lần ghi âm cuộc họp → biên bản AI (OGS-165, src/lib/meeting-minutes/). Mỗi lúc tối đa 1 lần đang ghi (RECORDING).
+  meetingRecordings MeetingRecording[]
 
   /// Lịch đi giải (EXC-1676): khối do giải tạo — 1 khối / ngày của giải, chỉ sửa ở mục Tổ chức giải
   /// (src/lib/tournament-time-blocks.ts). Xoá giải → xoá theo.
@@ -1773,6 +1779,48 @@ model TimeBlockAttendee {
   @@id([blockId, userId])
   @@index([userId])
   @@map("time_block_attendee")
+}
+
+/// Trạng thái 1 lần ghi âm cuộc họp (OGS-165, luật chuyển: src/lib/meeting-minutes/status-model.ts).
+enum MeetingRecordingStatus {
+  RECORDING
+  UPLOADED
+  TRANSCRIBING
+  SUMMARIZING
+  DONE
+  FAILED
+  CANCELED
+}
+
+/// 1 lần ghi âm cuộc họp trên web (OGS-165): người tạo / tham gia sự kiện Lịch bấm "Ghi âm cuộc họp" → trình duyệt ghi micro →
+/// Dừng thì tải file lên R2 (meeting-recordings/) → Soniox chép lời → Claude viết biên bản + danh sách việc → file nguồn "Họp" trong
+/// Bộ nhớ (thư mục dự án của việc gắn sự kiện, không thì thư mục space ở "Theo space"). Xử lý nền: src/lib/meeting-minutes/pipeline.ts.
+model MeetingRecording {
+  id           String                 @id @default(cuid(2)) @db.VarChar(30)
+  timeBlockId  String                 @db.VarChar(30)
+  timeBlock    TimeBlock              @relation(fields: [timeBlockId], references: [id], onDelete: Cascade)
+  spaceId      String                 @db.VarChar(30)
+  space        Space                  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  /// Dự án của việc gắn với sự kiện (lúc bấm Ghi) — quyết định thư mục Bộ nhớ. Không FK: xoá dự án → biên bản về thư mục space.
+  projectId    String?                @db.VarChar(30)
+  startedById  String                 @db.VarChar(30)
+  startedBy    User                   @relation("MeetingRecordingStartedBy", fields: [startedById], references: [id], onDelete: Cascade)
+  status       MeetingRecordingStatus @default(RECORDING)
+  /// Key R2 của file ghi âm (meeting-recordings/<id>/<ms>-<hex>.<webm|ogg|m4a>) — không có URL công khai.
+  audioKey     String?                @db.VarChar(300)
+  durationSec  Int?
+  transcript   String?                @db.Text
+  minutesMd    String?                @db.Text
+  /// File biên bản trong Bộ nhớ (memory_file, nguồn "meeting"). Không FK: file bị xoá trong Bộ nhớ → link "Xem biên bản" ẩn.
+  memoryFileId String?                @db.VarChar(30)
+  /// Lý do lỗi ngắn (FAILED) — không chứa key / dữ liệu nhạy cảm.
+  error        String?                @db.VarChar(500)
+  createdAt    DateTime               @default(now()) @db.Timestamptz()
+  updatedAt    DateTime               @updatedAt @db.Timestamptz()
+
+  @@index([timeBlockId])
+  @@index([spaceId])
+  @@map("meeting_recording")
 }
 
 /// Check-in ca live (OGS-64, src/actions/live-shifts.ts): người làm của sự kiện bấm Check-in trong khung từ 30 phút trước giờ bắt
@@ -2019,6 +2067,8 @@ model User {
   timeBlockComments   TimeBlockComment[]  @relation("TimeBlockCommentAuthor")
   /// Check-in ca live (OGS-64).
   liveShiftCheckIns   LiveShiftCheckIn[]  @relation("LiveShiftCheckInUser")
+  /// Lần ghi âm cuộc họp do người này bấm Ghi (OGS-165).
+  meetingRecordings   MeetingRecording[]  @relation("MeetingRecordingStartedBy")
   /// Tài khoản Google đã kết nối (tự tạo Google Meet cho sự kiện Calendar — src/lib/google/).
   googleAccount       GoogleAccount?
   // Calendar → Tuần làm việc: báo cáo ngày
@@ -4076,26 +4126,6 @@ model ProjectWeeklyPlanItem {
 /// là nhóm nhạy cảm — chỉ trả cho chính chủ hoặc người có hrm.salary (src/lib/hrm/rules.ts).
 
 /// Khoá nhắc hạn "lười": "run:YYYY-MM-DD" (mỗi ngày 1 lần) hoặc "<người nhận>|<hồ sơ>|<loại>|<ngày đến hạn>" (chống trùng).
-
-// ==================== Biên bản cuộc họp (Recall.ai + Soniox) — docs/meet-transcript/ ====================
-
-/// Trạng thái bot ghi biên bản (đồng bộ theo webhook trạng thái của Recall — src/lib/meet-transcript/status.ts).
-
-/// Bản chép lời chính thức (sau họp).
-
-/// 1 lần ghi 1 cuộc họp: bot vào Google Meet (sự kiện lịch bật "Ghi biên bản" / dán link → "Tham gia ngay"), hoặc người tải
-/// file ghi âm lên (source = UPLOAD — không có bot, Soniox chép lời thẳng từ file).
-
-/// Người được mời vào cuộc họp riêng tư (xem được biên bản). seenAt = đã đóng hộp lời mời ở góc trên bên phải (null = còn hiện).
-
-/// 1 câu chép lời TRỰC TIẾP (đã chốt) — để chống trùng khi Recall gửi lại và lọc câu lặp do quên nhả nút nói.
-
-/// 1 lượt Agent Meeting đọc bản chép lời của 1 cuộc họp → danh sách việc cần làm (user story). Tự tạo khi có bản chính thức; "Tạo lại" →
-/// lượt mới (giữ lịch sử, hiện lượt mới nhất). Trạng thái như lượt viết của Agent Marketing: cho → dang-chay → xong | loi.
-
-/// Webhook Recall đã xử lý (id do Recall cấp) — nhận lại cùng id thì bỏ qua (idempotent).
-
-/// Từ vựng riêng (tên người, sản phẩm, thuật ngữ) → Soniox context.terms giúp chép đúng.
 
 /// Thư viện marketing dùng chung (/marketing → Ảnh / Video): file trên R2, gắn được vào bài của mọi dự án.
 
