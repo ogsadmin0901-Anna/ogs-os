@@ -11,6 +11,13 @@ export const GITHUB_TREE_MAX_ENTRIES = 1_000;
 export const GITHUB_SEARCH_MAX_RESULTS = 20;
 export const GITHUB_SEARCH_QUERY_MAX = 200;
 
+/** Repo có chủ đúng `owner` (so không phân biệt hoa thường). Dùng khi GITHUB_ORG là tài khoản cá nhân: /user/repos trả cả repo
+ * của chủ khác mà token được mời vào, phải lọc lại. */
+export function reposOwnedBy<T extends { owner: { login: string } }>(list: readonly T[], owner: string): T[] {
+  const want = owner.toLowerCase();
+  return list.filter((r) => r.owner.login.toLowerCase() === want);
+}
+
 export function assertRepoFullName(raw: string): string {
   const v = raw.trim();
   if (!REPO_FULL_NAME.test(v)) throw new Error(`Repo "${raw}" phải dạng owner/repo (vd org/ogs-os)`);
