@@ -49,9 +49,7 @@ export type ChatEvent =
 export type NotificationEvent =
   | { type: "notification_new"; userId: string; notificationId: string }
   | { type: "notification_read"; userId: string; notificationId: string | null } // null = mark-all-read
-  | { type: "notification_deleted"; userId: string; notificationId: string }
-  /** Được mời vào cuộc họp riêng tư (src/lib/meet-transcript/meeting-privacy.ts phát bằng pg_notify, không có trigger). */
-  | { type: "meeting_invite"; userId: string; recordingId: string };
+  | { type: "notification_deleted"; userId: string; notificationId: string };
 
 type Subscriber = (event: ChatEvent) => void;
 

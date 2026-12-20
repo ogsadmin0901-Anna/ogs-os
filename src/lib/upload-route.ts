@@ -42,6 +42,7 @@ import { MAX_UPLOAD_BYTES } from "@/lib/upload-guard";
 //   | annexes/       | file phụ lục V6.3 (bản cuối + hai bên ký — OGS-177) | /api/upload-annex | annexes/<annexId>-<ms>-<tên> (lib/annexes/annex-model cleanSignFileUrl) |
 //   | contracts-signed/ | file hợp đồng hai bên ký (OGS-177) | /api/upload-contract-signed | contracts-signed/<contractId>-<ms>-<tên> |
 //   | chat/          | ảnh / video / tệp trong chat | presigned PUT (actions/chat-attachments) | chat/<channelId>/<ms>-<32 hex ngẫu nhiên>-<tên> (lib/chat-attachments-server; xem qua presigned GET, không URL công khai) |
+//   | meeting-recordings/ | file ghi âm cuộc họp (OGS-165) | presigned PUT (actions/meeting-recordings) | meeting-recordings/<recordingId>/<ms>-<32 hex>.<webm|ogg|m4a> (lib/meeting-minutes/store; Soniox đọc qua presigned GET, không URL công khai) |
 
 /** Số upload tối đa / user / phút (riêng với rateLimitApi chung). */
 const UPLOAD_RATE_LIMIT = 30;

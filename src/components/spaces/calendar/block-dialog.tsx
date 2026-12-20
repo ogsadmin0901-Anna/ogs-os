@@ -17,6 +17,7 @@ import { CalendarTypeIcon } from "./calendar-type-icon";
 import type { DraftRange } from "./draft-store";
 import { BlockForm, type BlockFormValues } from "./block-form";
 import { CalendarDiscussion } from "./calendar-discussion";
+import { MeetingMinutesSection } from "./meeting-minutes-section";
 import { TaskDetailContent, type TaskScheduleHandlers } from "./task-detail-content";
 import { TaskQuickProgress } from "./task-quick-progress";
 import type { TaskProgressUpdate, TaskStatusChange } from "./use-task-detail";
@@ -248,6 +249,8 @@ function BlockDetails({ block, meId, onEdit, onClose, onDelete, onOpenTask, onTa
             </DetailRow>
           )}
         </dl>
+        {/* Biên bản họp (OGS-165): ghi âm → chép lời → biên bản trong Bộ nhớ — chỉ sự kiện thuộc space. */}
+        {block.spaceId && <MeetingMinutesSection key={`minutes-${block.id}`} block={block} />}
         {/* Mô tả + bình luận của việc gắn kèm (hoặc của chính sự kiện) — tự tải theo id khối. */}
         <CalendarDiscussion source={{ blockId: block.id }} />
       </ModalBody>
