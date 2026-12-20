@@ -9,6 +9,8 @@ import { CALENDAR_HREF, MY_WORK_HREF, spaceIdOfPath, type ShellSpace } from "@/l
 // (src/app/(dashboard)/…/page.tsx) — trang tạm vẫn kiểm quyền ở máy chủ. Mục đã có trang trỏ tới trang có sẵn.
 // OGS-183: "Kho dữ liệu" đổi tên thành "Hệ thống" (vẫn là /data-hub); "Bản đồ module & quyền" bỏ khỏi menu, thành tab "Quyền theo vai
 // trò" của trang Hệ thống — link cũ /module-map chuyển sang tab đó (vẫn chỉ CEO: luật chặn /module-map giữ nguyên bên dưới).
+// OGS-186: bỏ phân hệ Commercial Operations (gỡ khỏi menu CEO / Finance). Link cũ /commercial-ops: có clients.view → chuyển về Clients,
+// không có → màn Không có quyền (luật chặn bên dưới + trang src/app/(dashboard)/commercial-ops/page.tsx).
 
 export type V63NavKey =
   | "ceo-overview"
@@ -20,7 +22,6 @@ export type V63NavKey =
   | "attendance"
   | "clients"
   | "finance"
-  | "commercial-ops"
   | "people"
   | "data-hub"
   | "company-hub"
@@ -47,6 +48,7 @@ export const V63_HREF = {
   financeHome: "/overview/finance",
   peopleHome: "/overview/people",
   attendance: "/attendance",
+  /** Link cũ của Commercial Operations (bỏ ở OGS-186) — chuyển về Clients. */
   commercialOps: "/commercial-ops",
   /** Link cũ của Bản đồ module (OGS-166) — nay chuyển sang tab Quyền theo vai trò (OGS-183). */
   moduleMap: "/module-map",
@@ -67,7 +69,6 @@ export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
   attendance: { key: "attendance", href: V63_HREF.attendance, anyOf: [], placeholder: true },
   clients: { key: "clients", href: V63_HREF.clients, anyOf: ["clients.view"] },
   finance: { key: "finance", href: "/finance", anyOf: ["finance.view", "finance.manage"] },
-  "commercial-ops": { key: "commercial-ops", href: V63_HREF.commercialOps, anyOf: ["commercial_ops.view"], placeholder: true },
   people: { key: "people", href: V63_HREF.people, anyOf: ["people.view"] },
   // "Hệ thống" (trước là "Kho dữ liệu" — OGS-183) = Data Hub có sẵn (OGS-83).
   "data-hub": { key: "data-hub", href: "/data-hub", anyOf: ["datahub.view"] },
@@ -82,10 +83,10 @@ const COMMON_TAIL: readonly V63NavKey[] = ["company-hub", "chat", "notifications
 
 /** Menu trái theo vai trò — mỗi mảng con là 1 nhóm (dấu · trong spec). Nhóm đầu = trang tổng quan của vai trò. */
 export const V63_ROLE_MENU: Readonly<Record<V63Role, readonly (readonly V63NavKey[])[]>> = {
-  ceo: [["ceo-overview"], COMMON_WORK, ["clients", "finance", "commercial-ops", "people", "data-hub"], COMMON_TAIL],
+  ceo: [["ceo-overview"], COMMON_WORK, ["clients", "finance", "people", "data-hub"], COMMON_TAIL],
   mgr: [["home"], COMMON_WORK, ["clients"], COMMON_TAIL],
   staff: [["home"], COMMON_WORK, ["clients"], COMMON_TAIL],
-  fin: [["finance-home"], COMMON_WORK, ["finance", "clients", "commercial-ops"], COMMON_TAIL],
+  fin: [["finance-home"], COMMON_WORK, ["finance", "clients"], COMMON_TAIL],
   ppl: [["people-home"], COMMON_WORK, ["people"], COMMON_TAIL],
 };
 
@@ -214,7 +215,6 @@ const PREFIX_KEYS: readonly (readonly [string, V63NavKey])[] = [
   [V63_HREF.peopleHome, "people-home"],
   [V63_HREF.attendance, "attendance"],
   ["/finance", "finance"],
-  [V63_HREF.commercialOps, "commercial-ops"],
   ["/hr", "people"],
   ["/data-hub", "data-hub"],
   ["/company-hub", "company-hub"],
@@ -282,7 +282,8 @@ export const V63_ROUTE_RULES: readonly (readonly [prefix: string, anyOf: readonl
   [V63_HREF.ceoOverview, ["ceo.overview"], "all"],
   [V63_HREF.financeHome, ["finance.view", "finance.manage"], "all"],
   [V63_HREF.peopleHome, ["people.view"], "all"],
-  [V63_HREF.commercialOps, ["commercial_ops.view"], "all"],
+  // Link cũ (OGS-186): chỉ ai có clients.view mới qua (trang chuyển về Clients) — mọi người, kể cả người dùng cũ.
+  [V63_HREF.commercialOps, ["clients.view"], "all"],
   [V63_HREF.moduleMap, ["modulemap.view"], "all"],
   ["/finance", ["finance.view", "finance.manage"], "v63"],
   ["/data-hub", ["datahub.view"], "v63"],

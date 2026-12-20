@@ -15,12 +15,13 @@ import { computedFieldsFor, loadKpiDetail, loadKpiList } from "@/lib/data-hub/kp
 import { dt, parseDataHubLocale } from "@/lib/data-hub/data-hub-i18n";
 import { parseDataHubTab, visibleDataHubTabs, type DataHubTab } from "@/lib/data-hub/data-hub-types";
 import { hasAnyPermission } from "@/lib/rbac/forbidden";
+import { loadV63RoleMatrix } from "@/lib/rbac/v63-role-matrix-server";
 import type { AuthSession } from "@/lib/require-auth";
 import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 import { DATA_HUB_DENIED, deniedRedirectHref } from "@/lib/rbac/project-gate-model";
 
 // 07 · Hệ thống (OGS-183 — trước là Data Hub, OGS-83 · DATA-03/04): 3 tab trên URL — ?tab=agents (Agent Control, &bot=<id> mở 1 bot) ·
-// ?tab=kpi (Từ điển KPI & Công thức, &kpi=<id> mở 1 KPI) · ?tab=roles (Quyền theo vai trò — bảng chỉ xem, chỉ người có modulemap.view
+// ?tab=kpi (Từ điển KPI & Công thức, &kpi=<id> mở 1 KPI) · ?tab=roles (Quyền theo vai trò — bảng chỉ xem 5 vai × 8 cột theo quyền thật trong DB (OGS-186), chỉ người có modulemap.view
 // = CEO / Admin như trang Bản đồ module cũ; người khác không thấy tab, mở thẳng link → màn Không có quyền 403). Xem: mọi người dùng đăng nhập (như trước); sửa theo quyền datahub.* (CEO / Admin) — action kiểm lại.
 // Công thức nội bộ không gửi xuống khi thiếu datahub.formula.view. OGS-146: xem cần quyền "datahub.view". Ngôn ngữ: lựa chọn chung VI | EN của người dùng (OGS-73).
 
@@ -53,7 +54,7 @@ export default async function DataHubPage({ searchParams }: { searchParams: Sear
   try {
     body =
       tab === "roles"
-        ? <RoleMatrixPanel />
+        ? <RoleMatrixPanel matrix={await loadV63RoleMatrix()} />
         : tab === "agents"
           ? await renderAgents(access, one(params.bot))
           : await renderKpi(access.viewer, one(params.kpi));
