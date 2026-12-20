@@ -38,8 +38,9 @@ import { enforceRouteGate } from "@/lib/rbac/forbidden";
 import { ChatLocaleProvider } from "@/components/chat/chat-locale";
 import { getChatLocale } from "@/lib/chat/chat-locale-server";
 
-// Khung app theo Mockup V3 (OGS-71): sidebar cố định "Việc của tôi" + 01–09 (src/lib/app-shell/app-nav-model.ts), thanh trên
-// (Trang chủ · ô tìm · + Tạo nhanh · chuông), vùng nội dung có breadcrumb + banner (MainContent).
+// Khung app theo Mockup V3 (OGS-71) + theme tối giản (OGS-183): thanh trên trắng hết bề ngang (logo · ô tìm 44px · Tạo nhanh · chuông
+// · avatar), bên dưới là sidebar cố định (src/lib/app-shell/app-nav-model.ts / v63-nav-model.ts) và vùng nội dung có breadcrumb + tiêu
+// đề trang (MainContent).
 // OGS-74 / UX-05 — 2 bố cục: điện thoại (< 768px) thanh trên 1 hàng + thanh đáy 5 mục + nút tạo nhanh tròn nổi; tablet (768–1023px)
 // bố cục máy tính, sidebar cột icon; máy tính (≥ 1024px) sidebar thu gọn được, phím tắt (KeyboardShortcuts), báo mất mạng. Các trang cũ không thuộc 01–09
 // nằm trong menu người dùng (bấm avatar ở đáy sidebar) — vẫn theo bố cục menu theo profile / cá nhân + quyền cũ (QMSDEV-14).
@@ -139,35 +140,39 @@ export default async function DashboardLayout({
     {/* relative + overflow-hidden ở khung ngoài, relative ở từng vùng cuộn: phần tử absolute không có cha relative (sr-only,
         tooltip…) bám theo vùng cuộn thay vì cả trang — nếu không, document dài hơn màn hình và cuộn tới đáy lộ khoảng trống
         dưới khung (owner 2026-10-30, Công việc tuần / Roles). h-dvh: Safari iOS không tính thanh địa chỉ vào chiều cao. */}
-    <div className="relative flex h-screen overflow-hidden bg-[#EEF2EF] supports-[height:100dvh]:h-dvh">
+    <div className="relative flex h-screen flex-col overflow-hidden bg-os-page supports-[height:100dvh]:h-dvh">
       <PresenceHeartbeat />
       {/* OS notifications (leader tab only) + "(N)" unread prefix on the tab title. Render nothing. */}
       <DesktopNotifier currentUserId={session.user.id!} currentUserName={dbUser.name || session.user.name || null} />
       <TabTitleBadge serverUnreadCounts={unreadCounts as Record<string, number>} />
-      {/* Sidebar cố định khi cuộn (vùng nội dung cuộn riêng) — OGS-74: máy tính 240px thu gọn được thành cột icon (nhớ trên máy),
-          tablet 768–1023px luôn là cột icon; điện thoại → thanh đáy 5 mục (mục "Thêm" mở menu đầy đủ). */}
-      <div className="hidden h-full md:flex">
-        <DesktopSidebar {...shell} />
-      </div>
-      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-        <AppHeader shell={shell} quickCreate={quickCreate} />
-        <DesktopNotifyBanner />
-        <NetworkStatus />
-        {/* Hàng nội dung: <main> cuộn riêng + chỗ gắn panel chi tiết 2 cột của máy tính (SidePanel dockKey — OGS-74). */}
-        <div className="relative flex min-h-0 flex-1">
-          <main id="app-main" className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain">
-            <PullToRefresh />
-            <MainContent spaces={spaces}>{children}</MainContent>
-          </main>
-          <div id={DETAIL_SLOT_ID} className="no-print hidden lg:contents" />
+      {/* Theme tối giản (OGS-183): thanh trên trắng chạy hết bề ngang (logo trái · ô tìm giữa · Tạo nhanh, chuông, avatar phải),
+          bên dưới là menu trái + vùng nội dung. */}
+      <AppHeader shell={shell} quickCreate={quickCreate} />
+      <div className="relative flex min-h-0 flex-1">
+        {/* Sidebar cố định khi cuộn (vùng nội dung cuộn riêng) — OGS-74: máy tính 248px (OGS-183) thu gọn được thành cột icon (nhớ trên máy),
+            tablet 768–1023px luôn là cột icon; điện thoại → thanh đáy 5 mục (mục "Trang chủ" mở menu đầy đủ). */}
+        <div className="hidden h-full md:flex">
+          <DesktopSidebar {...shell} />
         </div>
-        <MobileBottomNav shell={shell} />
-        <FeedbackWidget />
-        <KeyboardShortcuts />
-        {/* OGS-146: gõ thẳng URL khu không có quyền → máy chủ đưa về Trang chủ kèm ?denied=… → thông báo "Không có quyền". */}
-        <Suspense fallback={null}>
-          <AccessDeniedNotice />
-        </Suspense>
+        <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+          <DesktopNotifyBanner />
+          <NetworkStatus />
+          {/* Hàng nội dung: <main> cuộn riêng + chỗ gắn panel chi tiết 2 cột của máy tính (SidePanel dockKey — OGS-74). */}
+          <div className="relative flex min-h-0 flex-1">
+            <main id="app-main" className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain">
+              <PullToRefresh />
+              <MainContent spaces={spaces}>{children}</MainContent>
+            </main>
+            <div id={DETAIL_SLOT_ID} className="no-print hidden lg:contents" />
+          </div>
+          <MobileBottomNav shell={shell} />
+          <FeedbackWidget />
+          <KeyboardShortcuts />
+          {/* OGS-146: gõ thẳng URL khu không có quyền → máy chủ đưa về Trang chủ kèm ?denied=… → thông báo "Không có quyền". */}
+          <Suspense fallback={null}>
+            <AccessDeniedNotice />
+          </Suspense>
+        </div>
       </div>
     </div>
       </UserCardProvider>

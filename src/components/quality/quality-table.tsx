@@ -122,7 +122,7 @@ export function QualityTable({
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3 rounded-xl border border-slate-200/60 bg-white p-3 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+      <div className="flex items-center gap-3 rounded-xl border border-slate-200/60 bg-white p-3 shadow-none">
         <div className="w-[150px]">
           <CustomSelect
             value={String(month)}
@@ -153,7 +153,7 @@ export function QualityTable({
       </div>
 
       {/* Full Ranking Table */}
-      <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+      <Card className="border-0 bg-white shadow-none">
         <CardHeader className="pb-3">
           <CardTitle className="text-[13px] font-medium text-slate-500">
             Full Ranking — {MONTHS[month - 1]} {year}

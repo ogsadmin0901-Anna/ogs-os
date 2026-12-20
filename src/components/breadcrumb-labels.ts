@@ -11,7 +11,6 @@ export const BREADCRUMB_NS = "components.breadcrumb";
 const FIXED_LABELS: Readonly<Record<string, string>> = {
   commerce: "Commerce Operations",
   ads: "Media Ads",
-  "data-hub": "Data Hub",
   "company-hub": "Company Hub",
   pipeline: "Pipeline",
   // Tab Daily của space — tên người giao chốt, giữ nguyên ở 2 ngôn ngữ (OGS-20).
@@ -24,6 +23,8 @@ const FIXED_LABELS: Readonly<Record<string, string>> = {
 /** Segment → khoá message (namespace BREADCRUMB_NS). */
 // i18n-ignore — bảng segment → khoá
 export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
+  // OGS-183: Data Hub hiện tên "Hệ thống / System".
+  "data-hub": "heThong",
   bugs: "loi",
   "all-work": "tatCaViec",
   "test-cases": "kichBanKiemThu",

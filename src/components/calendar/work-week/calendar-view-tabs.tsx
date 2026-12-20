@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { CalendarDays, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
+import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
 
 // 4 tab của trang Calendar: "Lịch" (như cũ) · "Công việc tuần" (?view=week) · "My Tasks" (?view=tasks — trang
 // /my-tasks cũ gộp vào đây, /my-tasks chuyển hướng tới) · "Theo sản phẩm" (?view=product&product=<id>). Giữ ?date và ?person
@@ -52,7 +53,7 @@ export function CalendarViewTabs({ view }: { view: CalendarPageView }) {
     nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
   }, [view]);
   return (
-    <nav ref={navRef} aria-label={t("cheDoXemCalendar")} className="relative inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-slate-200 bg-slate-100/80 p-0.5">
+    <nav ref={navRef} aria-label={t("cheDoXemCalendar")} className={`relative inline-flex ${OS_TAB_BAR_CLASS}`}>
       {TABS(t).map(({ key, label, icon: Icon }) => {
         const active = key === view;
         return (
@@ -61,9 +62,7 @@ export function CalendarViewTabs({ view }: { view: CalendarPageView }) {
             href={tabHref(new URLSearchParams(params.toString()), key)}
             aria-current={active ? "page" : undefined}
             data-calendar-tab={key}
-            className={`inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[13px] sm:px-3 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 ${
-              active ? "bg-white text-blue-700 shadow-sm ring-1 ring-slate-200" : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
-            }`}
+            className={osTabClass(active)}
           >
             <Icon size={14} aria-hidden className="hidden sm:block" />
             {label}

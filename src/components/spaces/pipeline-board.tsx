@@ -338,7 +338,7 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
                   return (
                     <div key={deal.id} onPointerDown={(e) => handlePointerDown(e, deal, stage.id)}
                       className="group touch-none" style={{ opacity: isDrag ? 0.25 : 1, transition: "opacity 0.2s" }}>
-                      <div className={`${deal.canMove ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} rounded-lg bg-white border border-slate-200/60 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] hover:shadow-md transition-all p-2.5 space-y-1.5`}>
+                      <div className={`${deal.canMove ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} rounded-lg bg-white border border-slate-200/60 shadow-none hover:shadow-md transition-all p-2.5 space-y-1.5`}>
                         {/* Title */}
                         <p className="text-[12px] font-semibold text-slate-800 leading-snug">{deal.title}</p>
 

@@ -213,3 +213,16 @@ export function parseHiddenColumns(raw: string | null, hideable: readonly string
     return defaultHidden.filter((k) => hideable.includes(k));
   }
 }
+
+// ---------- Chiều rộng vùng nội dung ----------
+
+/**
+ * Trang bảng / bảng kanban / lịch nhiều cột: bỏ giới hạn rộng 1160px của vùng nội dung (theme tối giản — OGS-183) để bảng bung hết
+ * màn hình. Các trang còn lại rộng tối đa 1160px (--os-content-max).
+ */
+const WIDE_SPACE_TAB = /^\/spaces\/[^/]+\/(feedback|board|timeline|roadmap|sheets|customer-kanban|pipeline|workload|sprints|bugs|test-cases|customers)\/?$/;
+const WIDE_PAGE = /^\/(all-work|calendar|attendance)\/?$/;
+
+export function isWideContentPath(pathname: string): boolean {
+  return WIDE_SPACE_TAB.test(pathname) || WIDE_PAGE.test(pathname);
+}

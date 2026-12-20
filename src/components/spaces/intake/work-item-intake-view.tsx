@@ -207,7 +207,7 @@ export function WorkItemIntakeView({
         points={{ shown: sumPoints(visible), total: sumPoints(lists[section]) }} />
 
       <section aria-label="Discovery"
-        className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.06)]">
+        className="rounded-xl border border-slate-200 bg-white shadow-none">
         <WorkItemIntakeHeader section={section} counts={lists.counts} shown={shown} panelId={panelDomId}
           onChange={changeSection} hint={hint}
           action={canPropose && (

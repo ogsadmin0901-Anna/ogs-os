@@ -217,7 +217,7 @@ export function DataTable<T>({
       )}
 
       {/* Máy tính / tablet */}
-      <div className="hidden max-h-[calc(100dvh-220px)] min-h-[160px] overflow-auto rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] scrollbar-thin md:block">
+      <div className="hidden max-h-[calc(100dvh-220px)] min-h-[160px] overflow-auto rounded-xl border border-slate-200/70 bg-white shadow-none scrollbar-thin md:block">
         <table aria-label={ariaLabel} aria-rowcount={sorted.length} className={cn("w-full border-separate border-spacing-0 text-[13px]", minWidth)}>
           <thead>
             <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-slate-600">
@@ -271,7 +271,7 @@ export function DataTable<T>({
               const active = k === activeKey;
               const focused = index === cursor;
               const checked = !!selection?.selected.has(k);
-              const bg = active ? "bg-[#E8F0EA]" : focused ? "bg-slate-100" : checked ? "bg-blue-50/60" : "bg-white group-hover:bg-slate-50";
+              const bg = active ? "bg-os-soft" : focused ? "bg-slate-100" : checked ? "bg-blue-50/60" : "bg-white group-hover:bg-slate-50";
               return (
                 <tr
                   key={k}
@@ -352,7 +352,7 @@ export function DataTable<T>({
             </>
           );
           const cardCls = cn(
-            "block w-full rounded-xl border bg-white p-3.5 text-left shadow-[0_1px_2px_rgba(16,40,24,0.06)]",
+            "block w-full rounded-xl border bg-white p-3.5 text-left shadow-none",
             k === activeKey ? "border-[var(--os-accent)]" : "border-[var(--os-line)]",
           );
           const clickable = !!onOpen || href !== null;
@@ -413,7 +413,7 @@ function SelectBox({ label, checked, indeterminate = false, disabled = false, on
       disabled={disabled}
       onChange={onChange}
       onClick={(e) => e.stopPropagation()}
-      className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-[var(--os-dark)] disabled:cursor-not-allowed disabled:opacity-40"
+      className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-os-primary disabled:cursor-not-allowed disabled:opacity-40"
     />
   );
 }
@@ -470,7 +470,7 @@ function ColumnPicker<T>({ columns, hideable, hidden, onChange }: { columns: rea
                   checked={on}
                   disabled={!can}
                   onChange={() => onChange(on ? [...hidden, c.key] : hidden.filter((k) => k !== c.key))}
-                  className="h-4 w-4 accent-[var(--os-dark)]"
+                  className="h-4 w-4 accent-os-primary"
                 />
                 <span className="min-w-0 flex-1 truncate">{c.header}</span>
                 {!can && <Check size={12} aria-hidden />}
@@ -535,7 +535,7 @@ function SwipeCard<T>({ row, left, right, children }: { row: T; left?: SwipeActi
           className={cn(
             "absolute inset-0 flex items-center px-4 text-[14px] font-semibold text-white",
             dx < 0 ? "justify-end" : "justify-start",
-            action.tone === "accent" ? "bg-[var(--os-accent)]" : "bg-[var(--os-dark)]",
+            action.tone === "accent" ? "bg-[var(--os-accent)]" : "bg-os-primary",
           )}
         >
           {action.label}

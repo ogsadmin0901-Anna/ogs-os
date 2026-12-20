@@ -37,7 +37,7 @@ export default async function BugDetailPage({
       {/* Right 3 */}
       <div className="lg:col-span-3 space-y-6 lg:sticky lg:top-8 lg:self-start lg:border-l lg:border-slate-100 lg:pl-6">
         <BugAttachments bugId={id} attachments={bug.attachments} userRole={userRole} />
-        <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+        <Card className="border-0 bg-white shadow-none">
           <CardHeader className="pb-4">
             <CardTitle className="text-base font-semibold text-slate-900">
               Comments ({thread.comments.length})

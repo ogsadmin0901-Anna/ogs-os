@@ -66,7 +66,7 @@ export function AnnexStatusChip({ status }: { status: AnnexStatusValue }) {
 
 function ProjectLink({ project }: { project: ProjectRefDto }) {
   return (
-    <Link href={project.href} className="inline-flex items-center gap-1 font-semibold text-[#1E3A2B] hover:underline">
+    <Link href={project.href} className="inline-flex items-center gap-1 font-semibold text-os-ink hover:underline">
       {project.code ?? project.name}
       <ExternalLink size={12} aria-hidden />
     </Link>
@@ -200,7 +200,7 @@ export function AnnexesTab({ annexes, canCreate, prefillTaskId }: { annexes: Ann
       header: t("soPhuLuc"),
       mobile: "title",
       cell: (a) => (
-        <Link href={`/finance/annexes/${a.id}`} className="font-semibold text-[#1E3A2B] hover:underline">
+        <Link href={`/finance/annexes/${a.id}`} className="font-semibold text-os-ink hover:underline">
           {a.number}
         </Link>
       ),
@@ -344,7 +344,7 @@ export function AnnexDetail({ view }: { view: AnnexDetailView }) {
     {
       label: t("baoGia"),
       value: a.quote ? (
-        <a href={a.quote.file_url} target="_blank" rel="noopener noreferrer" className="text-[#377301] underline underline-offset-2">
+        <a href={a.quote.file_url} target="_blank" rel="noopener noreferrer" className="text-os-accent underline underline-offset-2">
           {t("baoGiaV", { version: a.quote.version })}
         </a>
       ) : (

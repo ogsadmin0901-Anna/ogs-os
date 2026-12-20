@@ -35,7 +35,7 @@ export function GoalBusinessPanel({ goalId, data }: { goalId: string; data: Goal
   if (!view && !data.canEditBusiness && !hasLinks) return null;
 
   return (
-    <section aria-label={t.panel.title} className="rounded-xl border border-slate-200/70 bg-white px-4 pb-3 pt-3 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+    <section aria-label={t.panel.title} className="rounded-xl border border-slate-200/70 bg-white px-4 pb-3 pt-3 shadow-none">
       <div className="mb-1 flex items-center justify-between gap-2">
         <h2 className="text-[13px] font-semibold text-slate-800">{t.panel.title}</h2>
         {view && data.canEditBusiness && (

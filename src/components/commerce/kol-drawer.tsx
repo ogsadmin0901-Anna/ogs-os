@@ -294,7 +294,7 @@ export function KolDrawer({ card, canManage, onClose, onCreated }: { card: Creat
           </div>
           {card && (
             <p className="mt-2 text-[11px] text-slate-500">
-              <Link href={projectHref(card.project.spaceId, card.project.id)} className="text-[#377301] underline underline-offset-2">
+              <Link href={projectHref(card.project.spaceId, card.project.id)} className="text-os-accent underline underline-offset-2">
                 {t("detail.openProject")}
               </Link>
             </p>
@@ -311,7 +311,7 @@ export function KolDrawer({ card, canManage, onClose, onCreated }: { card: Creat
             ) : (
               <ol data-commerce-kol-history className="space-y-1.5 text-[12px]">
                 {history.map((h) => (
-                  <li key={h.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-[#EEF2EF] px-2.5 py-1.5">
+                  <li key={h.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-os-line px-2.5 py-1.5">
                     <span className="font-semibold text-slate-800">
                       {t(statusLabelKey(h.fromStatus))} → {t(statusLabelKey(h.toStatus))}
                     </span>

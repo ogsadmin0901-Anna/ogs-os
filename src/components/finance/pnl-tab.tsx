@@ -88,7 +88,7 @@ export function PnlTab({ view, locale, nowIso }: { view: PnlView; locale: FinLoc
             type="button"
             onClick={() => setFiltersOpen((o) => !o)}
             aria-expanded={filtersOpen}
-            className={cn(BTN_GHOST, "sm:hidden", filterCount > 0 && "border-[#377301] text-[#1E3A2B]")}
+            className={cn(BTN_GHOST, "sm:hidden", filterCount > 0 && "border-os-accent text-os-ink")}
           >
             <Filter size={12} aria-hidden /> {t.filters.button}
             {filterCount > 0 && ` · ${filterCount}`}
@@ -141,7 +141,7 @@ export function PnlTab({ view, locale, nowIso }: { view: PnlView; locale: FinLoc
             aria-label={t.filters.cc}
           />
           {filtered && (
-            <button type="button" onClick={() => go(view.periodKey, EMPTY_FILTERS)} className="text-[12px] font-medium text-[#377301] hover:underline">
+            <button type="button" onClick={() => go(view.periodKey, EMPTY_FILTERS)} className="text-[12px] font-medium text-os-accent hover:underline">
               {t.filters.clear}
             </button>
           )}
@@ -181,11 +181,11 @@ function Note({ children }: { children: ReactNode }) {
 function PnlTable({ rows, locale, t }: { rows: PnlRow[]; locale: FinLocale; t: FinMessages }) {
   const th = "px-3 py-2 text-right text-[11px] font-semibold text-slate-600 whitespace-nowrap";
   return (
-    <div className="overflow-x-auto rounded-lg border border-[#E5EAE6] scrollbar-thin">
+    <div className="overflow-x-auto rounded-lg border border-os-line scrollbar-thin">
       <table className="w-full min-w-[600px] border-collapse text-[12px]">
-        <thead className="bg-[#F3F6F4]">
+        <thead className="bg-os-input">
           <tr>
-            <th scope="col" className="sticky left-0 z-10 w-[150px] bg-[#F3F6F4] px-3 py-2 text-left text-[11px] font-semibold text-slate-600 sm:w-[260px]">
+            <th scope="col" className="sticky left-0 z-10 w-[150px] bg-os-input px-3 py-2 text-left text-[11px] font-semibold text-slate-600 sm:w-[260px]">
               {t.cols.line}
             </th>
             <th scope="col" className={th}>
@@ -206,15 +206,15 @@ function PnlTable({ rows, locale, t }: { rows: PnlRow[]; locale: FinLocale; t: F
           {rows.map((r) => {
             const strong = STRONG_ROWS.has(r.key);
             const diffTone =
-              r.diff.t === "num" && r.diff.v !== 0 ? ((r.cost ? r.diff.v < 0 : r.diff.v > 0) ? "text-[#2F7A1F]" : "text-red-600") : "text-slate-800";
+              r.diff.t === "num" && r.diff.v !== 0 ? ((r.cost ? r.diff.v < 0 : r.diff.v > 0) ? "text-os-accent" : "text-red-600") : "text-slate-800";
             const td = "px-3 py-2 text-right tabular-nums whitespace-nowrap";
             return (
-              <tr key={r.key} className={cn("border-t border-[#EEF2EF]", strong && "bg-[#F8FAF8]")}>
+              <tr key={r.key} className={cn("border-t border-os-line", strong && "bg-os-page")}>
                 <th
                   scope="row"
                   className={cn(
                     "sticky left-0 z-10 px-3 py-2 text-left align-top font-medium text-slate-800",
-                    strong ? "bg-[#F8FAF8] font-bold text-[#1A2B20]" : "bg-white",
+                    strong ? "bg-os-page font-bold text-os-ink" : "bg-white",
                     r.key.startsWith("CC:") && "pl-5 font-normal",
                   )}
                 >
@@ -222,7 +222,7 @@ function PnlTable({ rows, locale, t }: { rows: PnlRow[]; locale: FinLocale; t: F
                   {r.key === "REVENUE" && <span className="block text-[10px] font-normal text-slate-500">{t.revenueNote}</span>}
                 </th>
                 <td className={cn(td, r.plan.t === "missing" ? "italic text-slate-400" : "text-slate-700")}>{formatCell(r.plan, r.unit, locale, t)}</td>
-                <td className={cn(td, strong ? "font-bold text-[#1A2B20]" : "text-slate-900")}>{formatCell(r.actual, r.unit, locale, t)}</td>
+                <td className={cn(td, strong ? "font-bold text-os-ink" : "text-slate-900")}>{formatCell(r.actual, r.unit, locale, t)}</td>
                 <td className={cn(td, diffTone)}>{formatCell(r.diff, r.unit, locale, t, { signed: true, points: r.unit === "percent" })}</td>
                 <td className={cn(td, "text-slate-700")}>{formatCell(r.pct, "percent", locale, t)}</td>
               </tr>
@@ -237,7 +237,7 @@ function PnlTable({ rows, locale, t }: { rows: PnlRow[]; locale: FinLocale; t: F
 function CheckCard({ view, locale, t }: { view: PnlView; locale: FinLocale; t: FinMessages }) {
   const money = (v: number) => formatCell({ t: "num", v }, "money", locale, t);
   const line = (label: string, c: PnlCheckLine) => (
-    <li className="flex flex-col gap-1 border-t border-[#EEF2EF] py-2 first:border-t-0 sm:flex-row sm:items-center sm:justify-between">
+    <li className="flex flex-col gap-1 border-t border-os-line py-2 first:border-t-0 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <p className="text-[12px] font-medium text-slate-800">{label}</p>
         <p className="text-[11px] tabular-nums text-slate-500">
@@ -245,7 +245,7 @@ function CheckCard({ view, locale, t }: { view: PnlView; locale: FinLocale; t: F
         </p>
       </div>
       {c.ok ? (
-        <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#2F7A1F]">
+        <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-os-accent">
           <CheckCircle2 size={14} aria-hidden /> {t.check.ok}
         </span>
       ) : (
@@ -274,12 +274,12 @@ function UnclassifiedCard({ view, locale, t }: { view: PnlView; locale: FinLocal
   const money = (v: number) => <span className="tabular-nums">{formatCell({ t: "num", v }, "money", locale, t)}</span>;
   const none = <p className="py-3 text-[12px] text-slate-500">{u.none}</p>;
   const expenseCols: OsColumn<UnclassifiedExpense>[] = [
-    { key: "code", header: u.code, mobile: "title", cell: (r) => <span className="font-semibold text-[#1E3A2B]">{r.code}</span> },
+    { key: "code", header: u.code, mobile: "title", cell: (r) => <span className="font-semibold text-os-ink">{r.code}</span> },
     { key: "date", header: u.date, cell: (r) => formatYmd(r.date) },
     { key: "amount", header: u.amount, className: "text-right", cell: (r) => money(r.amountExVat) },
   ];
   const invoiceCols: OsColumn<UnclassifiedInvoice>[] = [
-    { key: "code", header: u.invoice, mobile: "title", cell: (r) => <span className="font-semibold text-[#1E3A2B]">{r.code}</span> },
+    { key: "code", header: u.invoice, mobile: "title", cell: (r) => <span className="font-semibold text-os-ink">{r.code}</span> },
     { key: "contract", header: u.contract, cell: (r) => r.contractCode },
     { key: "amount", header: u.amount, className: "text-right", cell: (r) => money(r.amountExVat) },
   ];

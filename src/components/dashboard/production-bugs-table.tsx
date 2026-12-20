@@ -24,7 +24,7 @@ interface ProductionBug {
 
 export function ProductionBugsTable({ bugs }: { bugs: ProductionBug[] }) {
   return (
-    <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04),0_1px_2px_-1px_rgba(0,0,0,0.04)]">
+    <Card className="border-0 bg-white shadow-none">
       <CardHeader className="pb-3">
         <div className="flex items-center gap-2">
           <CardTitle className="text-[13px] font-medium text-slate-500">

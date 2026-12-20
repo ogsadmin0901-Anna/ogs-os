@@ -267,7 +267,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
     return (
       <div key={story.id} onPointerDown={(e) => handlePointerDown(e, story)} className="group relative touch-none"
         style={{ opacity: isDraggedCard ? 0.25 : 1, transform: isDraggedCard ? "scale(0.95)" : "scale(1)", transition: "all 0.2s cubic-bezier(0.2,0,0,1)" }}>
-        <div className="relative cursor-grab overflow-hidden rounded-lg bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] hover:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.1)] hover:-translate-y-0.5 active:cursor-grabbing transition-[transform,box-shadow] duration-150"
+        <div className="relative cursor-grab overflow-hidden rounded-lg bg-white shadow-none hover:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.1)] hover:-translate-y-0.5 active:cursor-grabbing transition-[transform,box-shadow] duration-150"
           style={{ boxShadow: isDraggedCard ? `0 0 0 2px ${tint(col.accent, 13)}` : undefined, borderLeft: `3px solid ${story.priority === "HIGH" ? "#ef4444" : story.priority === "MEDIUM" ? "#f59e0b" : "#94a3b8"}` }}>
           <div className="absolute left-0 top-0 h-full w-[3px] rounded-l-lg" style={{ background: col.accent, opacity: 0.3 }} />
           <div className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded opacity-0 transition-opacity group-hover:opacity-60">
@@ -446,7 +446,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
             <div key={col.status} ref={(el) => { colRefs.current[col.status] = el; }}
               className="flex flex-col rounded-xl border transition-all duration-200"
               style={{
-                background: isOver && isValidTarget ? col.accentLight : isDragging && isValidTarget ? `color-mix(in srgb, ${col.accentLight} 50%, white)` : "#f4f6f8",
+                background: isOver && isValidTarget ? col.accentLight : isDragging && isValidTarget ? `color-mix(in srgb, ${col.accentLight} 50%, white)` : "var(--os-input)",
                 borderColor: isOver && isValidTarget ? tint(col.accent, 38) : "#e2e8f0",
                 boxShadow: isOver && isValidTarget ? `inset 0 0 0 2px ${tint(col.accent, 31)}, 0 0 24px -4px ${tint(col.accent, 13)}` : justDropped ? `inset 0 0 0 2px ${tint(col.accent, 19)}` : "0 1px 3px 0 rgba(0,0,0,0.03)",
                 transform: isOver && isValidTarget ? "scale(1.01)" : "scale(1)",

@@ -26,7 +26,7 @@ type Filters = Pick<CeoQuery, "from" | "to" | "team" | "customer">;
 
 function Shell({ title, children, footer, className = "" }: { title: string; children: ReactNode; footer: ReactNode; className?: string }) {
   return (
-    <section className={`flex min-h-[176px] flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${className}`}>
+    <section className={`flex min-h-[176px] flex-col rounded-xl border border-os-line bg-os-surface p-5 ${className}`}>
       <h2 className="text-[13px] font-semibold text-slate-700">{title}</h2>
       <div className="mt-2 flex-1">{children}</div>
       <div className="mt-3 space-y-0.5 border-t border-slate-100 pt-2 text-[11px] text-slate-500">{footer}</div>

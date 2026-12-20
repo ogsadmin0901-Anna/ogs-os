@@ -129,7 +129,7 @@ export function RoadmapTimelineView({ data, filters, state, view, setView, today
           onShowDone={() => state.setFilter("showDone", true)} onClearFilters={state.clearFilters} />
       ) : (
         <div role="region" aria-label="Dòng thời gian roadmap" data-roadmap-timeline
-          className={cn("overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]", LANE_W_VAR)}>
+          className={cn("overflow-hidden rounded-xl border border-slate-200 bg-white shadow-none", LANE_W_VAR)}>
           <TimelineControls axis={axis} laneMode={mode} canViewGoals={data.canViewGoals} atToday={view.from === null}
             onLaneMode={(lanes) => setView({ lanes })} onZoom={(zoom) => setView({ zoom })}
             onShift={(months) => setView({ from: axis.start + months })} onToday={goToday} />

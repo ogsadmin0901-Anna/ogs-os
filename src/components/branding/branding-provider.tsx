@@ -54,7 +54,7 @@ export function BrandMark({
       <span
         aria-hidden
         style={{ width: size, height: size, fontSize: Math.max(8, Math.round(size * 0.34)) }}
-        className={`flex shrink-0 items-center justify-center rounded-md bg-[#1E3A2B] font-bold leading-none text-white ${className}`}
+        className={`flex shrink-0 items-center justify-center rounded-md bg-os-primary font-bold leading-none text-white ${className}`}
       >
         OGS
       </span>

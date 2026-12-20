@@ -98,7 +98,7 @@ export function CustomerCatalogManager({ kind, items, spaceId, canManage }: { ki
                   );
                 })}
                 <button type="button" role="radio" aria-checked={color === null} onClick={() => setColor(null)}
-                  className={`h-7 rounded-full border px-2.5 text-[12px] font-medium ${color === null ? "border-slate-800 text-slate-800" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+                  className={`h-7 rounded-lg border px-2.5 text-[12px] font-medium ${color === null ? "border-slate-800 text-slate-800" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
                   {t("macDinh")}
                 </button>
               </div>

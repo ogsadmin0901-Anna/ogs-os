@@ -167,7 +167,7 @@ export function GoalList({
       </div>
 
       {/* Thanh lọc — cùng kiểu Timeline */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/60 bg-white p-3 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/60 bg-white p-3 shadow-none">
         <div className="relative w-full sm:w-[220px]">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" className="absolute left-2 top-1/2 -translate-y-1/2" aria-hidden><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
           <Input
@@ -249,7 +249,7 @@ export function GoalList({
       {visible.length === 0 ? (
         <EmptyState filtering={filtering} canCreate={canCreate} onCreate={() => setCreateFor({ parentId: null })} onClear={() => setFilters(EMPTY_FILTERS)} />
       ) : (
-      <div className="rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]" role="list" aria-label={t("danhSachGoal")}>
+      <div className="rounded-xl border border-slate-200/70 bg-white shadow-none" role="list" aria-label={t("danhSachGoal")}>
         <div className="hidden items-center gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 md:flex">
           <span className="min-w-0 flex-1">{t("cotGoal")}</span>
           <span className="w-[136px] shrink-0">{t("trangThai")}</span>

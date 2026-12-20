@@ -143,7 +143,7 @@ export function GoalDetailView({
             <GoalDescription goalId={goal.id} value={goal.description} canEdit={canEdit} />
           </section>
 
-          <section className="rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+          <section className="rounded-xl border border-slate-200/70 bg-white shadow-none">
             <div role="tablist" aria-label="Nội dung goal" className="flex gap-1 overflow-x-auto border-b border-slate-100 px-2">
               {tabs.map((t) => {
                 const active = tab === t.key;
@@ -230,7 +230,7 @@ export function GoalDetailView({
         <div className="min-w-0 space-y-4 xl:sticky xl:top-4">
           {business && <GoalBusinessPanel goalId={goal.id} data={business} />}
           <GoalDetailSidebar goal={goal} users={users} products={products} goalOptions={goalOptions} canEdit={canEdit} currentUserId={userId} canEditOthers={permissions.canEditOthers} />
-          <section className="rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]" aria-label="Goal con">
+          <section className="rounded-xl border border-slate-200/70 bg-white shadow-none" aria-label="Goal con">
             <h2 className="flex items-center gap-1.5 px-4 pb-1 pt-3 text-[13px] font-semibold text-slate-800">
               Goal con
               {goal.children.length > 0 && <span className="text-[12px] font-normal text-slate-500">({goal.children.length})</span>}

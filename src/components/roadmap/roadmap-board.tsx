@@ -135,7 +135,7 @@ export function RoadmapBoardGrid(props: BoardProps) {
 
   return (
     <div role="region" aria-label="Bảng roadmap" data-roadmap-board
-      className="snap-x snap-proximity scroll-px-2 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] md:max-h-[calc(100dvh-220px)] md:snap-none md:overflow-y-auto">
+      className="snap-x snap-proximity scroll-px-2 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-none md:max-h-[calc(100dvh-220px)] md:snap-none md:overflow-y-auto">
       <div className="grid gap-x-2 px-2 pb-2" style={style}>
         <div className="col-span-full grid grid-cols-subgrid">
           {columns.map((c) => <ColumnHeader key={c} column={c} count={count(c)} />)}

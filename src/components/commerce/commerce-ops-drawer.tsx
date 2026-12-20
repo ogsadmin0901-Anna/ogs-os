@@ -62,7 +62,7 @@ function FieldValue({ spec, value }: { spec: OpsFieldSpec; value: unknown }) {
   if (spec.kind === "money" || spec.kind === "decimal") return <span className="tabular-nums">{formatNumber(Number(value), locale)}</span>;
   if (spec.kind === "url") {
     return (
-      <a href={String(value)} target="_blank" rel="noopener noreferrer" className="break-all text-[#377301] underline underline-offset-2">
+      <a href={String(value)} target="_blank" rel="noopener noreferrer" className="break-all text-os-accent underline underline-offset-2">
         {String(value)}
       </a>
     );
@@ -123,7 +123,7 @@ export function CommerceOpsDrawer({ row, canManage, onClose }: { row: OpsRecordR
             <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-3">
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{t(`tab.${tab}` as CommerceMsgKey)}</p>
-                <h2 id={titleId} className="break-words text-[16px] font-bold text-[#1A2B20]">
+                <h2 id={titleId} className="break-words text-[16px] font-bold text-os-ink">
                   {row.name}
                 </h2>
                 {row.archived && <StatusChip label={t("flag.archived")} tone="gray" />}
@@ -141,7 +141,7 @@ export function CommerceOpsDrawer({ row, canManage, onClose }: { row: OpsRecordR
                     {
                       label: t("field.projectId"),
                       value: row.project ? (
-                        <Link href={projectHref(row.project.spaceId, row.project.id)} className="text-[#377301] underline underline-offset-2">
+                        <Link href={projectHref(row.project.spaceId, row.project.id)} className="text-os-accent underline underline-offset-2">
                           {label(row.project.code, row.project.name)}
                         </Link>
                       ) : (
@@ -183,7 +183,7 @@ export function CommerceOpsDrawer({ row, canManage, onClose }: { row: OpsRecordR
                         {row.details.evidenceLinks.map((l, i) => (
                           <li key={i} className="break-all">
                             <span className="text-slate-800">{l.label}: </span>
-                            <a href={l.url} target="_blank" rel="noopener noreferrer" className="text-[#377301] underline underline-offset-2">
+                            <a href={l.url} target="_blank" rel="noopener noreferrer" className="text-os-accent underline underline-offset-2">
                               {l.url}
                             </a>
                           </li>

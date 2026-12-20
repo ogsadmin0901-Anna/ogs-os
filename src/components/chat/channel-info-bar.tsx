@@ -34,11 +34,11 @@ export function ChannelInfoBar({
     <>
       <div
         data-channel-info
-        className="flex shrink-0 flex-wrap items-start gap-x-4 gap-y-1 border-b border-slate-100 bg-[#F7FAF8] px-4 py-1.5 text-[12px] text-slate-600 sm:px-5"
+        className="flex shrink-0 flex-wrap items-start gap-x-4 gap-y-1 border-b border-slate-100 bg-os-page px-4 py-1.5 text-[12px] text-slate-600 sm:px-5"
       >
         {purpose && (
           <p className="flex min-w-0 max-w-full items-start gap-1.5">
-            <Target className="mt-0.5 size-3.5 shrink-0 text-[#377301]" aria-hidden />
+            <Target className="mt-0.5 size-3.5 shrink-0 text-os-accent" aria-hidden />
             <span className="min-w-0 break-words">
               <span className="font-semibold text-slate-700">{t("header.purpose")}:</span> {purpose}
             </span>
@@ -56,7 +56,7 @@ export function ChannelInfoBar({
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="ml-auto inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-500 transition-colors hover:bg-white hover:text-[#1E3A2B]"
+            className="ml-auto inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-500 transition-colors hover:bg-white hover:text-os-ink"
           >
             {empty ? <Plus className="size-3" aria-hidden /> : <Pencil className="size-3" aria-hidden />}
             {empty ? t("header.addInfo") : t("header.editInfo")}

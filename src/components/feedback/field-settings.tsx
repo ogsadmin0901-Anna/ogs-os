@@ -68,7 +68,7 @@ export function FieldSettings({ spaceId, column, description, permissions, onClo
     <aside
       aria-label={tr("fieldSettings")}
       data-fab-avoid
-      className="fixed bottom-0 right-0 top-14 z-40 flex w-full flex-col border-l border-slate-200 bg-white shadow-[-12px_0_32px_-16px_rgba(15,23,42,0.25)] sm:w-[440px]"
+      className="fixed bottom-0 right-0 top-14 md:top-16 z-40 flex w-full flex-col border-l border-slate-200 bg-white shadow-[-12px_0_32px_-16px_rgba(15,23,42,0.25)] sm:w-[440px]"
     >
       <div className="flex shrink-0 items-center justify-between px-6 pb-3 pt-5">
         <h2 className="text-[20px] font-bold text-slate-900">{tr("fieldSettings")}</h2>

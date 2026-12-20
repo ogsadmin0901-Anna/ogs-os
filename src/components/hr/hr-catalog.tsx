@@ -16,6 +16,7 @@ import { employeeTypeLabel, toHrLocale } from "@/lib/hr/hr-i18n";
 import type { CatalogOption, CatalogOptions } from "@/lib/hr/queries";
 import { cn } from "@/lib/utils";
 import { useLocale, useTranslations } from "next-intl";
+import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
 
 // S6 — Danh mục Nhân sự (OGS-13, chỉ hr.manage). Thêm / sửa / bật-tắt "Ngừng sử dụng"; nút Xoá chỉ bật khi mục chưa được dùng
 // (server từ chối lại nếu gọi thẳng). Phòng ban KHÔNG hiện / không gửi trưởng phòng (OGS-95, CEO bỏ chữ "Trưởng phòng" trên giao
@@ -187,7 +188,7 @@ export function HrCatalog({
 
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label={t("danhMuc")} className="flex flex-wrap gap-1">
+      <div role="tablist" aria-label={t("danhMuc")} className={OS_TAB_BAR_CLASS}>
         {VISIBLE_CATALOG_KINDS.map((k) => (
           <button
             key={k}
@@ -195,13 +196,10 @@ export function HrCatalog({
             type="button"
             aria-selected={kind === k}
             onClick={() => setKind(k)}
-            className={cn(
-              "rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors",
-              kind === k ? "bg-blue-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50",
-            )}
+            className={osTabClass(kind === k)}
           >
             {kindLabel(k)}
-            <span className={cn("ml-1.5 text-[11px]", kind === k ? "text-blue-100" : "text-slate-400")}>{catalogs[k].length}</span>
+            <span className="text-[11px] font-normal text-os-muted tabular-nums">{catalogs[k].length}</span>
           </button>
         ))}
       </div>

@@ -47,7 +47,7 @@ export function spaceSwitchFor(pathname: string, navKey: string | null, spaces: 
 
 /**
  * Chip chọn space. `trigger` có → nút là nội dung đó (thanh trên điện thoại — OGS-100: tiêu đề trang + tên space ▾, cả khối là
- * vùng bấm ≥ 44px); không có → chip viền trắng trên banner xanh.
+ * vùng bấm ≥ 44px); không có → chip viền mảnh cạnh tiêu đề trang.
  */
 export function SpaceChip({
   current,
@@ -87,12 +87,12 @@ export function SpaceChip({
         title={t("doiSpace")}
         className={
           triggerClassName ??
-          "inline-flex h-7 max-w-[160px] items-center gap-1 rounded-full border border-white/40 px-2.5 text-[11px] font-medium text-white transition-colors hover:bg-white/10 sm:max-w-[220px]"
+          "inline-flex h-8 max-w-[160px] items-center gap-1 rounded-lg border border-os-line bg-os-surface px-2.5 text-[12px] font-medium text-os-ink transition-colors hover:bg-os-page sm:max-w-[220px]"
         }
       >
         {trigger ?? (
           <>
-            <span className="text-white/60">{t("space")}</span>
+            <span className="text-os-muted">{t("space")}</span>
             <span className="truncate">{current.name}</span>
             <ChevronDown size={12} className="shrink-0" aria-hidden />
           </>
@@ -116,7 +116,7 @@ export function SpaceChip({
                   href={hrefFor(s.id)}
                   className={cn(
                     "flex min-h-11 items-center gap-2 rounded-md px-2 text-[14px] md:min-h-8 md:text-[12px]",
-                    on ? "bg-[#E8F0EA] font-semibold text-[#1E3A2B]" : "text-slate-700 hover:bg-slate-50",
+                    on ? "bg-os-accent-soft font-semibold text-os-accent-ink" : "text-slate-700 hover:bg-slate-50",
                   )}
                 >
                   <span className="min-w-0 flex-1 truncate">{s.name}</span>

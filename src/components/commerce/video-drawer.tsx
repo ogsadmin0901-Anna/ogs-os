@@ -197,8 +197,8 @@ export function VideoDrawer({
       header: t("video.v.version"),
       mobile: "title",
       cell: (v) => (
-        <span className="inline-flex items-center gap-1 font-semibold text-[#1A2B20]">
-          {v.reviewStatus === "APPROVED" && <Lock size={12} aria-label={t("video.locked")} className="text-[#1E3A2B]" />}v{v.versionNo}
+        <span className="inline-flex items-center gap-1 font-semibold text-os-ink">
+          {v.reviewStatus === "APPROVED" && <Lock size={12} aria-label={t("video.locked")} className="text-os-ink" />}v{v.versionNo}
         </span>
       ),
     },
@@ -206,7 +206,7 @@ export function VideoDrawer({
       key: "link",
       header: t("video.v.link"),
       cell: (v) => (
-        <a href={v.fileUrl} target="_blank" rel="noopener noreferrer" className="break-all text-[#377301] underline underline-offset-2">
+        <a href={v.fileUrl} target="_blank" rel="noopener noreferrer" className="break-all text-os-accent underline underline-offset-2">
           {v.fileUrl}
         </a>
       ),

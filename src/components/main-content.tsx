@@ -10,6 +10,7 @@ import { bannerFor, type ShellSpace } from "@/lib/app-shell/app-nav-model";
 import { useTranslations } from "next-intl";
 import { InstallAppCard } from "@/components/pwa/pwa-client";
 import { cn } from "@/lib/utils";
+import { isWideContentPath } from "@/lib/app-shell/shell-ux-model";
 
 /** Breadcrumb đọc useSearchParams (?from=, bộ lọc danh sách — OGS-63) → bọc Suspense để trang tĩnh không bị kéo sang render ở client. */
 function Breadcrumb() {
@@ -27,35 +28,32 @@ function Banner({ spaces }: { spaces: readonly ShellSpace[] }) {
   const tNav = useTranslations("common.nav");
   const info = bannerFor(pathname, "", spaces, appName, tNav);
   return (
-    <Suspense fallback={<StaticBanner eyebrow={info.eyebrow} title={info.title} />}>
+    <Suspense fallback={<StaticBanner title={info.title} />}>
       <RouteBanner spaces={spaces} />
     </Suspense>
   );
 }
 
-function StaticBanner({ eyebrow, title }: { eyebrow: string; title: string }) {
+/** Cùng dáng PageBanner (theme tối giản — OGS-183): chỉ tiêu đề, không nền. */
+function StaticBanner({ title }: { title: string }) {
   return (
-    <section className="mb-4 hidden min-h-[72px] items-center rounded-[10px] bg-[var(--os-dark)] px-4 py-3 md:flex md:px-5">
-      <div className="min-w-0">
-        <p className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-white/60">{eyebrow}</p>
-        <p className="mt-0.5 truncate text-[18px] font-bold leading-tight text-white md:text-[22px]">{title}</p>
-      </div>
+    <section className="mb-[var(--os-block-gap)] flex min-h-10 items-center">
+      <p className="min-w-0 truncate text-[length:var(--os-title-size-mobile)] font-semibold leading-tight text-os-ink md:text-[length:var(--os-title-size)]">{title}</p>
     </section>
   );
 }
 
-// Trang bảng rộng (tab Feedback của space): bỏ giới hạn chiều rộng để bảng nhiều cột bung hết màn hình.
-const FULL_WIDTH = /^\/spaces\/[^/]+\/feedback\/?$/;
-
 // Lề: đáy trang chừa --os-page-bottom (globals.css — OGS-100) = chiều cao nút nổi + khoảng cách: điện thoại là nút tròn "+" (56px,
 // cách thanh đáy 16px — OGS-74), máy tính là nút Gửi phản hồi (48px, cách đáy 24px — OGS-96). Cuộn hết trang thì nút không đè thẻ /
-// nút cuối cùng. Chiều rộng tối đa --os-content-max: màn ≥ 1600px nội dung không dàn trải hết ngang.
-const PAD = "px-4 pt-3 pb-[var(--os-page-bottom)] md:px-6";
+// nút cuối cùng. Theme tối giản (OGS-183, số đo bản dựng thử): lề 28px 32px (điện thoại 16px), rộng tối đa --os-content-max (1160px);
+// trang bảng / kanban / lịch nhiều cột bỏ giới hạn rộng (isWideContentPath).
+const PAD = "px-[var(--os-content-px-mobile)] pt-[var(--os-content-px-mobile)] pb-[var(--os-page-bottom)] md:px-[var(--os-content-px)] md:pt-[var(--os-content-py)]";
 
 /**
- * Vùng nội dung của khung (Mockup V3 — OGS-71): nền xám xanh, lề 24px, breadcrumb "OGS OS › …" cách header 12px, banner xanh
- * của trang, nội dung, chân trang nhỏ. 09 Chat: cao bằng phần còn lại của màn hình (danh sách tin tự cuộn bên trong).
- * Điện thoại (< 768px — OGS-100): không có banner và chuỗi breadcrumb (thanh trên đã có tên trang + tên space); chỉ giữ nút Quay lại.
+ * Vùng nội dung của khung (Mockup V3 — OGS-71; theme tối giản — OGS-183): nền trang, lề 24px, breadcrumb "OGS OS › …" cách header
+ * 12px, tiêu đề trang, nội dung, chân trang nhỏ. 09 Chat: cao bằng phần còn lại của màn hình (danh sách tin tự cuộn bên trong).
+ * Điện thoại (< 768px): không có chuỗi breadcrumb, chỉ giữ nút Quay lại (OGS-100); tiêu đề trang 26px hiện ở đầu nội dung (OGS-183 —
+ * thanh trên chỉ còn logo / tên space). Riêng Chat ẩn tiêu đề trên điện thoại để khung tin nhắn đủ cao.
  */
 export function MainContent({ children, spaces }: { children: React.ReactNode; spaces: readonly ShellSpace[] }) {
   const pathname = usePathname();
@@ -63,15 +61,17 @@ export function MainContent({ children, spaces }: { children: React.ReactNode; s
 
   if (pathname === "/chat" || pathname.startsWith("/chat/")) {
     return (
-      <div className="flex h-full min-h-0 flex-col px-3 pt-3 pb-3 md:px-6 md:pb-4">
+      <div className="flex h-full min-h-0 flex-col px-3 pt-3 pb-3 md:px-[var(--os-content-px)] md:pt-[var(--os-content-py)] md:pb-4">
         <ChatCrumb appName={appName} />
-        <Banner spaces={spaces} />
+        <div className="hidden md:block">
+          <Banner spaces={spaces} />
+        </div>
         <div className="flex min-h-[360px] flex-1 flex-col">{children}</div>
       </div>
     );
   }
   return (
-    <div className={cn(PAD, !FULL_WIDTH.test(pathname) && "mx-auto max-w-[var(--os-content-max)]")}>
+    <div className={cn(PAD, !isWideContentPath(pathname) && "mx-auto max-w-[var(--os-content-max)]")}>
       <InstallAppCard />
       <Breadcrumb />
       <Banner spaces={spaces} />

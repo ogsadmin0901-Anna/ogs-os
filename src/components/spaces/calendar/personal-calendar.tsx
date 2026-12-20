@@ -359,7 +359,7 @@ export function PersonalCalendar({ context, initialDate, initialPerson, initialD
       </div>
       <section
         aria-label={t("lich")}
-        className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+        className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-none"
       >
         <div ref={toolbarRef}>
         <CalendarToolbar

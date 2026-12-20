@@ -281,7 +281,7 @@ export default function SprintsPage() {
 
         {/* Create sprint form */}
         {showForm && canManageSprints && (
-          <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+          <Card className="border-0 bg-white shadow-none">
             <CardContent className="pt-5">
               <form onSubmit={handleCreate} className="space-y-4">
                 <div className="space-y-2">
@@ -360,7 +360,7 @@ export default function SprintsPage() {
               return (
                 <Card
                   key={sprint.id}
-                  className={`border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] transition-all ${
+                  className={`border-0 bg-white shadow-none transition-all ${
                     isActive ? "ring-2 ring-blue-200" : ""
                   }`}
                 >

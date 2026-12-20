@@ -79,7 +79,7 @@ export function VideoTab({
       header: t("video.col.title"),
       mobile: "title",
       cell: (r) => (
-        <button type="button" data-commerce-video-open={r.id} onClick={() => setOpenId(r.id)} className="text-left font-semibold text-[#1A2B20] hover:underline">
+        <button type="button" data-commerce-video-open={r.id} onClick={() => setOpenId(r.id)} className="text-left font-semibold text-os-ink hover:underline">
           {r.title}
         </button>
       ),

@@ -85,7 +85,7 @@ export function LinkWarning({ url }: { url: string | null | undefined }) {
 // ---------- Nút ----------
 
 export const BTN_GHOST =
-  "inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md border border-[#E5EAE6] bg-white px-2.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md border border-os-line bg-white px-2.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60";
 export const BTN_DANGER =
   "inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md border border-red-200 bg-white px-2.5 text-[11px] font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -249,14 +249,14 @@ export function HubList<T>({
       <div className="hidden overflow-x-auto rounded-md md:block">
         <table className="w-full border-collapse text-left text-[12px]">
           <thead>
-            <tr className="bg-[#E8F0EA]">
+            <tr className="bg-os-soft">
               {columns.map((c) => (
-                <th key={c.key} scope="col" className={cn("h-8 px-3 text-[11px] font-bold text-[#1A2B20]", c.className)}>
+                <th key={c.key} scope="col" className={cn("h-8 px-3 text-[11px] font-bold text-os-ink", c.className)}>
                   {c.header}
                 </th>
               ))}
               {(actions || rowMenu) && (
-                <th scope="col" className={cn("h-8 px-3 text-right text-[11px] font-bold text-[#1A2B20]", rowMenu && !actions && "w-12")}>
+                <th scope="col" className={cn("h-8 px-3 text-right text-[11px] font-bold text-os-ink", rowMenu && !actions && "w-12")}>
                   <span className="sr-only">{t("common.actions")}</span>
                 </th>
               )}
@@ -267,7 +267,7 @@ export function HubList<T>({
               <tr
                 key={rowKey(row)}
                 onClick={onRowClick ? click(row) : undefined}
-                className={cn("min-h-9 border-b border-[#EEF2EF] bg-white last:border-b-0", onRowClick && "cursor-pointer hover:bg-[#F3F6F4]")}
+                className={cn("min-h-9 border-b border-os-line bg-white last:border-b-0", onRowClick && "cursor-pointer hover:bg-os-input")}
               >
                 {columns.map((c) => (
                   <td key={c.key} className={cn("px-3 py-1.5 align-middle text-slate-700", c.className)}>
@@ -289,9 +289,9 @@ export function HubList<T>({
       </div>
       <ul className="space-y-2 md:hidden">
         {rows.map((row) => (
-          <li key={rowKey(row)} onClick={onRowClick ? click(row) : undefined} className={cn("rounded-lg border border-[#E5EAE6] bg-white p-3", onRowClick && "cursor-pointer")}>
+          <li key={rowKey(row)} onClick={onRowClick ? click(row) : undefined} className={cn("rounded-lg border border-os-line bg-white p-3", onRowClick && "cursor-pointer")}>
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 break-words text-[13px] font-bold text-[#1A2B20]">{titleCol.cell(row)}</div>
+              <div className="min-w-0 break-words text-[13px] font-bold text-os-ink">{titleCol.cell(row)}</div>
               {statusCols.map((c) => (
                 <div key={c.key} className="shrink-0">
                   {c.cell(row)}

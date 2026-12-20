@@ -28,7 +28,7 @@ export function DiscussionSessionList({ sessions, hideProject, onOpen, className
   const headingId = useId();
   return (
     <section aria-labelledby={headingId}
-      className={`rounded-xl border border-slate-200 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.06)] ${className}`}>
+      className={`rounded-xl border border-slate-200 bg-white shadow-none ${className}`}>
       <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5">
         <MessagesSquare size={15} strokeWidth={2} aria-hidden className="text-slate-500" />
         <h2 id={headingId} className="text-[13px] font-semibold text-slate-800">{t("deXuatTuTraoDoi")}</h2>

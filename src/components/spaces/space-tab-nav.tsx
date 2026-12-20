@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useScrollFade } from "@/components/os/use-scroll-fade";
 import { cn } from "@/lib/utils";
+import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
 import type { SpaceMenuItem } from "@/lib/space-menu-model";
 import { useTranslations } from "next-intl";
 
@@ -62,7 +63,7 @@ export function SpaceTabNav({ spaceId, tabs, badges = {} }: SpaceTabNavProps) {
       ref={navRef}
       aria-label={tr("cacTabCuaKhongGian")}
       data-space-tabs
-      className={cn("os-no-scrollbar relative flex gap-1 overflow-x-auto rounded-lg bg-white p-1 shadow-[var(--os-shadow-card)]", fade)}
+      className={cn("relative", OS_TAB_BAR_CLASS, fade)}
     >
       {tabs.map((tab) => {
         const href = `${base}${tab.suffix}`;
@@ -73,12 +74,7 @@ export function SpaceTabNav({ spaceId, tabs, badges = {} }: SpaceTabNavProps) {
           : matches(tab.suffix) && !tabs.some((t) => t.suffix.length > tab.suffix.length && t.suffix.startsWith(tab.suffix) && matches(t.suffix));
         return (
           <Link key={tab.code} href={href} aria-current={isActive ? "page" : undefined}
-            className={cn(
-              "flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md px-3 text-[14px] font-medium transition-colors md:min-h-9 md:text-[13px]",
-              isActive
-                ? "bg-[var(--os-soft)] font-semibold text-[var(--os-dark)] shadow-[inset_0_-2px_0_var(--os-accent)]"
-                : "text-[var(--os-muted-strong)] hover:bg-[var(--os-input)] hover:text-[var(--os-ink)]",
-            )}>
+            className={cn(osTabClass(isActive), "min-h-11 text-[14px] md:min-h-10 md:text-[13px]")}>
             {tm.has(tab.labelKey ?? tab.code) ? tm(tab.labelKey ?? tab.code) : tab.label}
             {(badges[tab.suffix] ?? 0) > 0 && (
               <>

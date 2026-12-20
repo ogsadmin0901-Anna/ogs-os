@@ -586,7 +586,8 @@
       "banDoModule": "Bản đồ module & quyền",
       "ceoOverview": "CEO Overview",
       "trangChuFinance": "Trang chủ Finance",
-      "trangChuPeople": "Trang chủ People"
+      "trangChuPeople": "Trang chủ People",
+      "heThong": "Hệ thống"
     },
     "calendar": {
       "productWeek": {
@@ -3972,7 +3973,8 @@
         "dangTim": "Đang tìm…",
         "ketQuaTimKiem": "Kết quả tìm kiếm",
         "ketQua": "{label}: {value} kết quả",
-        "maCu": "Mã cũ"
+        "maCu": "Mã cũ",
+        "phimTatTim": "Ctrl K"
       },
       "osUi": {
         "chuaCoDuLieu": "Chưa có dữ liệu",
@@ -4027,7 +4029,7 @@
         "title": "Không có quyền",
         "area": {
           "projects": "Bạn không có quyền xem Dự án & Công việc. Đã đưa bạn về Trang chủ.",
-          "data-hub": "Bạn không có quyền xem Data Hub. Đã đưa bạn về Trang chủ.",
+          "data-hub": "Bạn không có quyền xem trang Hệ thống. Đã đưa bạn về Trang chủ.",
           "hr": "Bạn không có quyền xem Nhân sự & Phân quyền. Đã đưa bạn về Trang chủ."
         }
       },
@@ -9423,6 +9425,16 @@
         "khongLuuDuoc": "Không lưu được kết quả, thử lại",
         "linkGoiY": "https://…"
       }
+    },
+    "dataHub": {
+      "title": "Hệ thống",
+      "tabRoles": "Quyền theo vai trò",
+      "roleMatrix": {
+        "note": "Chỉ để xem: vai trò nào dùng được phân hệ nào (✓ có quyền, – không có quyền).",
+        "role": "Vai trò",
+        "yes": "Có quyền",
+        "no": "Không có quyền"
+      }
     }
   },
   "hooks": {
@@ -9744,7 +9756,7 @@
         "commerce": "Commerce Operations",
         "finance": "Báo cáo & Tài chính",
         "hr": "Nhân sự & Phân quyền",
-        "data-hub": "Data Hub",
+        "data-hub": "Hệ thống",
         "company-hub": "Company Hub",
         "chat": "Chat",
         "all-work": "Tất cả việc"
@@ -10322,7 +10334,7 @@
         "finance_manage": "Quản lý Tài chính: tạo / sửa / xoá hợp đồng, hóa đơn, chặng thu, khoản chi, giao dịch NH, nhà cung cấp; chốt / mở kỳ (có luôn quyền Xem)",
         "commerce_view": "Xem Commerce Operations: thấy mục 04, mở trang Commerce Operations, xem hồ sơ vận hành, chiến dịch quảng cáo, số liệu, nhật ký thay đổi",
         "commerce_manage": "Quản lý Commerce Operations: tạo / sửa / lưu trữ hồ sơ vận hành và chiến dịch quảng cáo, nhập số liệu tay / CSV, chuyển trạng thái (có luôn quyền Xem)",
-        "datahub_view": "Xem Data Hub: thấy mục Data Hub, mở trang Data Hub",
+        "datahub_view": "Xem Hệ thống: thấy mục Hệ thống, mở trang Hệ thống (Data Hub)",
         "datahub_agent_manage": "Sửa Điều khiển Agent: hồ sơ vận hành bot, Dừng / Chạy lại, bật / tắt Chỉ đọc",
         "datahub_kpi_manage": "Từ điển KPI: tạo / sửa KPI, tạo phiên bản, chốt số theo kỳ, thêm / gỡ nơi dùng",
         "datahub_formula_view": "Xem công thức nội bộ (công thức KPI, công thức các trường tự tính)",
@@ -10331,7 +10343,7 @@
         "companyHub_core_view": "Xem tài liệu Nội bộ cốt lõi của Company Hub: thấy, tạo và sửa bản ghi Nội bộ cốt lõi",
         "work_items_view_all": "Xem tất cả việc: thấy mục Tất cả việc, xem chỉ đọc mọi việc ở mọi không gian (kể cả không gian chưa là thành viên, việc có mức bảo mật)",
         "ceo_overview": "Xem CEO Overview (trang tổng quan của CEO)",
-        "modulemap_view": "Xem Bản đồ module & quyền",
+        "modulemap_view": "Xem Quyền theo vai trò (tab của trang Hệ thống)",
         "people_view": "Xem People: thấy mục People và Trang chủ People",
         "clients_view": "Xem Clients: thấy mục Clients (Manager / Staff: khách team mình)",
         "clients_view_all": "Xem toàn bộ khách của mọi team",
@@ -10360,7 +10372,7 @@
         "ceo": "Tổng quan CEO",
         "finance": "Tài chính",
         "commerce": "Commerce Operations",
-        "datahub": "Data Hub",
+        "datahub": "Hệ thống",
         "companyHub": "Company Hub",
         "workItems": "Tất cả việc",
         "clients": "Clients",
@@ -10643,12 +10655,11 @@
         "finance": "Finance",
         "commercial-ops": "Commercial Operations",
         "people": "People",
-        "data-hub": "Kho dữ liệu",
+        "data-hub": "Hệ thống",
         "company-hub": "Company Hub",
         "chat": "Chat",
         "notifications": "Notification",
-        "feedback": "Gửi góp ý",
-        "module-map": "Bản đồ module & quyền"
+        "feedback": "Gửi góp ý"
       },
       "role": {
         "ceo": "CEO",

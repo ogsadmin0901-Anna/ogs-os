@@ -63,7 +63,7 @@ function Column({ column, now, flash, ref }: ColumnProps) {
       aria-labelledby={titleId}
       className={cn(
         "flex w-[264px] shrink-0 flex-col rounded-xl border outline-none transition-shadow duration-300",
-        human ? "border-red-200 bg-red-50/60" : "border-slate-200 bg-[#f4f6f8]",
+        human ? "border-red-200 bg-red-50/60" : "border-slate-200 bg-os-input",
         flash && "ring-2 ring-red-400 ring-offset-2",
       )}
     >

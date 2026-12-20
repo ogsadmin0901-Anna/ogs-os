@@ -131,7 +131,7 @@ export function UserRoleAssignment({ roles, users, colors, canManage, currentUse
                   type="button"
                   aria-pressed={active}
                   onClick={() => setRoleFilter(chip.key)}
-                  className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 ${
+                  className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 ${
                     active ? "border-slate-800 bg-slate-800 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                   }`}
                 >
@@ -183,7 +183,7 @@ export function UserRoleAssignment({ roles, users, colors, canManage, currentUse
                         disabled={locked}
                         onClick={() => toggleUserRole(u, r.id)}
                         title={locked ? (!canManage ? t("canQuyenQuanLyRole") : !rowLocked && lockReason === "ceo" ? t("chiCeoGanDuocRole") : t("chiAdminDoiDuocRole")) : on ? t("goRole", { name: r.name }) : t("ganRole", { name: r.name })}
-                        className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 ${
+                        className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 ${
                           on ? color.solid : "border-dashed border-slate-300 bg-white text-slate-500"
                         } ${locked ? "cursor-not-allowed opacity-60" : on ? "hover:opacity-90" : "hover:border-slate-400 hover:bg-slate-50 hover:text-slate-700"}`}
                       >

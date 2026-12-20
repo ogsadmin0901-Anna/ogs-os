@@ -42,9 +42,9 @@ export async function SpaceEntry({ navKey }: { navKey: "crm" | "projects" }) {
           <li key={s.id}>
             <Link
               href={spaceSectionHref(navKey, s.id)}
-              className="flex h-10 items-center gap-2 rounded-md border border-[#E5EAE6] bg-[#F3F6F4] px-3 text-[13px] font-semibold text-[#1A2B20] hover:border-[#1E3A2B]/30"
+              className="flex h-10 items-center gap-2 rounded-md border border-os-line bg-os-input px-3 text-[13px] font-semibold text-os-ink hover:border-os-accent/30"
             >
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#1E3A2B] text-[10px] font-bold text-white">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-os-primary text-[10px] font-bold text-white">
                 {s.name.charAt(0).toUpperCase()}
               </span>
               <span className="min-w-0 flex-1 truncate">{s.name}</span>

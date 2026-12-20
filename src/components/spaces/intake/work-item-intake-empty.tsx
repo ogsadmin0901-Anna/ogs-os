@@ -38,7 +38,7 @@ export function WorkItemIntakeEmpty({ section, filteredOut, onClearFilters, onPr
       )}
       {!filteredOut && section === "proposed" && onPropose && (
         <button type="button" onClick={onPropose} aria-haspopup="dialog"
-          className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-colors hover:border-blue-300 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+          className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 shadow-none transition-colors hover:border-blue-300 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
           <Plus size={13} strokeWidth={2.5} aria-hidden />
           Đề xuất User Story
         </button>

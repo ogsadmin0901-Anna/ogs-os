@@ -586,7 +586,8 @@
       "banDoModule": "Module & permission map",
       "ceoOverview": "CEO Overview",
       "trangChuFinance": "Finance Home",
-      "trangChuPeople": "People Home"
+      "trangChuPeople": "People Home",
+      "heThong": "System"
     },
     "calendar": {
       "productWeek": {
@@ -3972,7 +3973,8 @@
         "dangTim": "Searching…",
         "ketQuaTimKiem": "Search results",
         "ketQua": "{label}: {value} results",
-        "maCu": "Legacy code"
+        "maCu": "Legacy code",
+        "phimTatTim": "Ctrl K"
       },
       "osUi": {
         "chuaCoDuLieu": "No data yet",
@@ -4027,7 +4029,7 @@
         "title": "No access",
         "area": {
           "projects": "You don't have access to Projects & Tasks. You've been taken back to Home.",
-          "data-hub": "You don't have access to Data Hub. You've been taken back to Home.",
+          "data-hub": "You don't have access to System. You've been taken back to Home.",
           "hr": "You don't have access to People & Permissions. You've been taken back to Home."
         }
       },
@@ -9423,6 +9425,16 @@
         "khongLuuDuoc": "Couldn't save the result, try again",
         "linkGoiY": "https://…"
       }
+    },
+    "dataHub": {
+      "title": "System",
+      "tabRoles": "Permissions by role",
+      "roleMatrix": {
+        "note": "View only: which role can use which module (✓ has access, – no access).",
+        "role": "Role",
+        "yes": "Has access",
+        "no": "No access"
+      }
     }
   },
   "hooks": {
@@ -9744,7 +9756,7 @@
         "commerce": "Commerce Operations",
         "finance": "Reports & Finance",
         "hr": "People & Permissions",
-        "data-hub": "Data Hub",
+        "data-hub": "System",
         "company-hub": "Company Hub",
         "chat": "Chat",
         "all-work": "All work"
@@ -10322,7 +10334,7 @@
         "finance_manage": "Manage Finance: create / edit / delete contracts, invoices, collection milestones, expenses, bank transactions, suppliers; close / reopen periods (includes View)",
         "commerce_view": "View Commerce Operations: see item 04, open Commerce, view operation profiles, ad campaigns, metrics, change log",
         "commerce_manage": "Manage Commerce Operations: create / edit / archive operation profiles and ad campaigns, enter metrics manually / via CSV, change status (includes View)",
-        "datahub_view": "View Data Hub: see the Data Hub menu, open the Data Hub page",
+        "datahub_view": "View System: see the System menu item, open the System page (Data Hub)",
         "datahub_agent_manage": "Edit Agent Control: bot operation profile, Stop / Restart, toggle Read-only",
         "datahub_kpi_manage": "KPI dictionary: create / edit KPIs, create versions, lock period figures, add / remove usages",
         "datahub_formula_view": "View internal formulas (KPI formulas, calculated field formulas)",
@@ -10331,7 +10343,7 @@
         "companyHub_core_view": "View Company Hub core internal documents: see, create and edit core internal records",
         "work_items_view_all": "View all work: see the All work menu, read-only view of every work item in every space (including spaces you are not a member of and items with a security level)",
         "ceo_overview": "View CEO Overview (CEO's overview page)",
-        "modulemap_view": "View the module & permission map",
+        "modulemap_view": "View Permissions by role (a tab of the System page)",
         "people_view": "View People: see the People menu and People Home",
         "clients_view": "View Clients: see the Clients menu (Manager / Staff: own team's clients)",
         "clients_view_all": "View all clients of every team",
@@ -10360,7 +10372,7 @@
         "ceo": "CEO overview",
         "finance": "Finance",
         "commerce": "Commerce Operations",
-        "datahub": "Data Hub",
+        "datahub": "System",
         "companyHub": "Company Hub",
         "workItems": "All work",
         "clients": "Clients",
@@ -10643,12 +10655,11 @@
         "finance": "Finance",
         "commercial-ops": "Commercial Operations",
         "people": "People",
-        "data-hub": "Data warehouse",
+        "data-hub": "System",
         "company-hub": "Company Hub",
         "chat": "Chat",
         "notifications": "Notifications",
-        "feedback": "Send feedback",
-        "module-map": "Module & permission map"
+        "feedback": "Send feedback"
       },
       "role": {
         "ceo": "CEO",

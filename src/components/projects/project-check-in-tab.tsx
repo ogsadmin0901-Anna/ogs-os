@@ -125,7 +125,7 @@ function Stepper({ step, onSelect, disabled }: { step: number; onSelect: (i: num
               disabled={disabled}
               onClick={() => onSelect(i)}
               className={cn(
-                "inline-flex h-8 items-center gap-2 rounded-full pl-1 pr-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60",
+                "inline-flex h-8 items-center gap-2 rounded-lg pl-1 pr-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60",
                 active ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100",
               )}
             >

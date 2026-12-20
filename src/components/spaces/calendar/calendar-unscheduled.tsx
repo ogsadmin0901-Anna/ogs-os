@@ -81,7 +81,7 @@ export function UnscheduledCounter({ count, active, onClick }: { count: number; 
       aria-pressed={active}
       aria-label={t("locViecCanLam", { label })}
       title={t("hanChotTrongTuanSprint", { label, value: active ? t("boLoc") : t("xemVaKeoVaoLich") })}
-      className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[13px] font-semibold tabular-nums transition-colors @max-md:h-8 @max-md:px-2 ${FOCUS_RING} ${
+      className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-[13px] font-semibold tabular-nums transition-colors @max-md:h-8 @max-md:px-2 ${FOCUS_RING} ${
         active ? "border-amber-500 bg-amber-100 text-amber-900" : "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
       }`}
     >

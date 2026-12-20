@@ -57,7 +57,7 @@ export function CommerceOpsFilterBar({
         />
       ))}
       <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 text-[12px] text-slate-600">
-        <input type="checkbox" checked={filter.archived} onChange={(e) => set("archived", e.target.checked ? "1" : "")} className="size-3.5 accent-[#1E3A2B]" />
+        <input type="checkbox" checked={filter.archived} onChange={(e) => set("archived", e.target.checked ? "1" : "")} className="size-3.5 accent-os-primary" />
         {t("filter.archived")}
       </label>
       {pending && <span className="text-[11px] text-slate-400">…</span>}
