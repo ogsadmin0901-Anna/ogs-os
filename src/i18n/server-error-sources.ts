@@ -6,6 +6,10 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  agentKhongTaoBatDuocViecRiengTu: "Agent không tạo / bật được việc Riêng tư",
+  chiNguoiTaoViecMoiBatTatRiengTu: "Chỉ người tạo việc mới bật / tắt được Riêng tư",
+  tatRiengTuTruocKhiDoiNguoiTaoViec: "Tắt Riêng tư trước khi đổi người tạo việc",
+  tatRiengTuTruocKhiGiaoChoNguoiKhac: "Tắt Riêng tư trước khi giao cho người khác",
   accountIsLocked: "Account is locked",
   adminAccessRequired: "Admin access required",
   adminChuaChonSpaceFinance: "Admin chưa chọn space Finance",
@@ -1169,7 +1173,6 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   dichVuKhongTonTaiHoacNgung: "Dịch vụ không tồn tại hoặc đã ngừng dùng",
   teamKhongTonTaiHoacNgung: "Team không tồn tại hoặc đã ngừng dùng",
   khongDoiDuocKhongGian: "Không đổi được Không gian của việc đã tạo",
-  spaceChuaCoMucBaoMat: "Space chưa có Mức bảo mật nào bạn thuộc — chưa đặt riêng tư được",
   khoaChongTrungKhongHop: "Khoá chống trùng không hợp lệ (1–100 ký tự chữ, số, dấu - _ : .)",
   nhapTenNhan: "Nhập tên nhãn",
   tenNhanToiDa: "Tên nhãn tối đa 120 ký tự",

@@ -25,6 +25,8 @@ import { assertFreelancerIds } from "@/lib/freelancers/freelancer-server";
 import { assertNoNewAgents } from "@/lib/system-users-server";
 import { areaFieldsOf } from "@/lib/tasks/task-area-model";
 import { notifyTaskChange } from "@/lib/notifications/task-notify";
+import { privateWriteError } from "@/lib/private-work-model";
+import { isPrivacyAgentCaller } from "@/lib/private-work";
 
 // Tạo work item tách 3 bước (OGS-65) để nơi gọi ghi thêm dữ liệu CÙNG MỘT GIAO DỊCH với task (vd tạo task follow up + dòng nối khách
 // ↔ task + tương tác khách — lỗi bước nào thì không lưu gì):
@@ -99,6 +101,8 @@ export interface CreateWorkItemData {
   periodKey?: string | null;
   opsGroup?: "HR" | "FIN" | null;
   docUrl?: string | null;
+  /** Việc Riêng tư (OGS-175): chỉ người tạo thấy; người làm phải là người tạo hoặc trống. */
+  isPrivate?: boolean;
 }
 
 /**
@@ -236,6 +240,15 @@ export async function planWorkItemCreate(session: AuthSession, raw: CreateWorkIt
   ]);
   // OGS-145: Agent chỉ làm Người làm ở space OGS.
   await assertNoNewAgents(spaceId, [assigneeId], []);
+  // OGS-175: việc Riêng tư — người làm là người tạo hoặc trống; agent không tạo được việc Riêng tư.
+  const isPrivate = input.isPrivate === true;
+  const privateError = privateWriteError({
+    actorId: session.user.id,
+    actorIsAgent: isPrivacyAgentCaller(),
+    before: null,
+    after: { isPrivate, reporterId: session.user.id, assigneeId: assigneeId ?? null },
+  });
+  if (privateError) throw new ActionError(privateError);
   const typeName = await typeNameOf(typeId);
   const extra = await taskExtraFieldsForCreate(spaceId, input);
   // OGS-148: việc HR & FIN không giao cho bot AI; Kỳ / Nhóm / Link tài liệu chỉ ở space HR & FIN.
@@ -312,6 +325,7 @@ export async function planWorkItemCreate(session: AuthSession, raw: CreateWorkIt
       ...hrFin,
       ...areaFields,
       planState,
+      isPrivate,
     },
   };
 }

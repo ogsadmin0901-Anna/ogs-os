@@ -171,6 +171,15 @@ export function securityLevelWhere(userId: string): Prisma.WorkItemWhereInput {
   return { AND: [{ OR: [{ securityLevelId: null }, { securityLevel: { members: { some: { userId } } } }] }] };
 }
 
+// ---------- Việc Riêng tư (OGS-175) — không bypass ADMIN / CEO ----------
+// 2 bản của 1 hàm lọc dùng chung: cho người (chỉ người tạo thấy việc Riêng tư) và cho agent / bot / MCP / connector (luôn loại).
+// Client `db` (src/lib/db.ts) đã TỰ gắn điều kiện này vào mọi truy vấn theo người xem của request — gọi tay chỉ khi cần điều kiện tường
+// minh (vd SQL thô / client gốc không lọc). Luật + test: src/lib/private-work-model.ts.
+export {
+  privateWorkWhereForUser as privateWorkWhere,
+  privateWorkWhereForAgent as agentPrivateWorkWhere,
+} from "@/lib/private-work-model";
+
 /**
  * Id trong `ids` mà userId thấy theo bảng quyền V6.3 (OGS-174, vai trò × Không gian). CEO / Admin / bot: trả nguyên. 1 query cho cả lô.
  */

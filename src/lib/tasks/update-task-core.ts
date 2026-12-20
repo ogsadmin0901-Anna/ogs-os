@@ -11,7 +11,7 @@ import { readableProjectWhere } from "@/lib/projects/project-access";
 import { PROJECT_NOT_IN_CLIENTS } from "@/lib/crm/customer-task-target-model";
 import { createSubItem, updateSubItem, updateWorkItem } from "@/actions/work-items";
 import { finishProjectDefaultEpic, planProjectDefaultEpic, writeProjectDefaultEpic } from "@/lib/projects/project-default-epic";
-import { PROJECT_NOT_FOUND, PROJECT_NOT_LINKED, PROJECT_SPACE_MISMATCH, INVALID_TIME, assertService, assertTeam, privateLevelId } from "@/lib/tasks/create-task-core";
+import { PROJECT_NOT_FOUND, PROJECT_NOT_LINKED, PROJECT_SPACE_MISMATCH, INVALID_TIME, assertService, assertTeam } from "@/lib/tasks/create-task-core";
 import { loadTaskTarget, type TaskTarget } from "@/lib/tasks/task-core-read";
 import { TASK_AREA_MSG, WORK_AREAS, areaOfSpace, targetProblem, type WorkAreaValue } from "@/lib/tasks/task-area-model";
 
@@ -144,12 +144,12 @@ export async function updateTaskCore(session: AuthSession, workItemId: string, r
         ? null
         : undefined;
   const teamId = patch.teamId !== undefined ? await assertTeam(patch.teamId) : undefined;
-  const securityLevelId = patch.isPrivate !== undefined ? await privateLevelId(spaceId, session.user.id, patch.isPrivate) : undefined;
   const startAt = instantOrNull(patch.startAt);
 
   // ---- Ghi: trường thường qua updateWorkItem ----
   const std: Record<string, unknown> = {};
-  for (const key of ["title", "description", "status", "priority", "assigneeId", "collaboratorIds", "deadline", "deadlineAt"] as const) {
+  // OGS-175 / OGS-181: is_private = cột tasks.is_private (không phải Mức bảo mật) — updateWorkItem kiểm luật Riêng tư.
+  for (const key of ["title", "description", "status", "priority", "assigneeId", "collaboratorIds", "deadline", "deadlineAt", "isPrivate"] as const) {
     if (patch[key] !== undefined) std[key] = patch[key];
   }
   if (parentPatch) Object.assign(std, parentPatch);
@@ -159,7 +159,6 @@ export async function updateTaskCore(session: AuthSession, workItemId: string, r
     ...(touchesTarget ? { brandId: nextBrandId } : {}),
     ...(serviceId !== undefined ? { serviceId } : {}),
     ...(teamId !== undefined ? { teamId } : {}),
-    ...(securityLevelId !== undefined ? { securityLevelId } : {}),
     ...(startAt !== undefined ? { startAt } : {}),
     ...(patch.sourceOfGrowth !== undefined ? { sourceOfGrowth: patch.sourceOfGrowth || null } : {}),
     ...(patch.group !== undefined ? { taskGroup: patch.group || null } : {}),

@@ -1,7 +1,8 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { db, dbUnscoped } from "@/lib/db";
+import { workItemIdsInLink } from "@/lib/private-work-model";
 import { displayCode, legacyCode } from "@/lib/work-item-task-code";
 import { isGroupEnabledFor, recipientViewer, viewerSeesItem } from "@/lib/notifications/notification-access";
 import {
@@ -37,6 +38,21 @@ const notificationSchema = z.object({
 
 export type NotificationInput = z.input<typeof notificationSchema>;
 
+/**
+ * OGS-175: thông báo trỏ tới việc Riêng tư (hoặc việc con của nó) mà người nhận không phải người tạo → không ghi (người đó không được
+ * biết việc tồn tại). Thông báo cũ thì ẩn lúc đọc (src/lib/db.ts).
+ */
+async function aboutHiddenPrivateWork(userId: string, link: string | null | undefined, workItemId?: string | null): Promise<boolean> {
+  const ids = [...new Set([...workItemIdsInLink(link), ...(workItemId ? [workItemId] : [])])];
+  if (ids.length === 0) return false;
+  const rows = await dbUnscoped.workItem.findMany({
+    where: { id: { in: ids } },
+    select: { isPrivate: true, reporterId: true, parent: { select: { isPrivate: true, reporterId: true } } },
+  });
+  const hidden = (r: { isPrivate: boolean; reporterId: string | null } | null) => !!r && r.isPrivate && r.reporterId !== userId;
+  return rows.some((row) => hidden(row) || hidden(row.parent));
+}
+
 export type PreparedNotification = Prisma.NotificationUncheckedCreateInput & { userId: string; type: string; title: string };
 
 /**
@@ -54,6 +70,7 @@ export async function prepareNotification(input: NotificationInput): Promise<Pre
   let context = parsed.data.context || null;
   let workItemId: string | null = null;
   const refId = parsed.data.workItemId ?? workItemIdFromLink(link);
+  if (await aboutHiddenPrivateWork(userId, link, refId)) return null;
   if (refId) {
     const item = await db.workItem.findUnique({
       where: { id: refId },

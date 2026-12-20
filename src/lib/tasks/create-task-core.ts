@@ -36,7 +36,6 @@ import {
   isFreshIdempotency,
   normalizeIdempotencyKey,
   pickAreaSpace,
-  pickPrivateLevel,
   spaceTypeForArea,
   targetProblem,
   workspaceFor,
@@ -218,18 +217,6 @@ export async function assertTeam(teamId: string | null | undefined): Promise<str
   return row.id;
 }
 
-/** is_private → Mức bảo mật (G5): true = mức riêng tư nhất mà người tạo thuộc; false / trống = không mức. */
-export async function privateLevelId(spaceId: string, userId: string, isPrivate: boolean | undefined): Promise<string | null> {
-  if (!isPrivate) return null;
-  const levels = await db.securityLevel.findMany({
-    where: { spaceId },
-    select: { id: true, sortOrder: true, _count: { select: { members: true } }, members: { where: { userId }, select: { id: true } } },
-  });
-  const picked = pickPrivateLevel(levels.map((l) => ({ id: l.id, sortOrder: l.sortOrder, memberCount: l._count.members, isMember: l.members.length > 0 })));
-  if (!picked) throw new ActionError(TASK_AREA_MSG.privateNoLevel);
-  return picked;
-}
-
 /** Dự án người gọi xem được (đúng space). Clients: phải đã gắn khách. */
 async function resolveProject(session: AuthSession, area: WorkAreaValue, spaceId: string, projectId: string, customerId: string | null) {
   if (!isId(projectId)) throw new ActionError(PROJECT_NOT_FOUND);
@@ -342,10 +329,9 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
 
   const project = input.projectId ? await resolveProject(session, area, spaceId, input.projectId, area === "CLIENTS" ? customerId : null) : null;
   const group = project ? await planProjectDefaultEpic(session, project, input.epicId) : null;
-  const [serviceId, teamId, securityLevelId] = await Promise.all([
+  const [serviceId, teamId] = await Promise.all([
     assertService(input.serviceId, area === "CLIENTS" ? spaceId : null),
     assertTeam(input.teamId),
-    privateLevelId(spaceId, session.user.id, input.isPrivate),
   ]);
   const startAt = parseInstant(input.startAt);
   const deadlineAt = parseInstant(input.deadlineAt);
@@ -374,6 +360,8 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
     blockedReason: input.blockedReason,
     remindUserIds: input.remindUserIds,
     remindAt: input.remindAt || undefined,
+    // OGS-175 / OGS-181: Riêng tư = cột is_private (chỉ người tạo thấy), không phải Mức bảo mật — planWorkItemCreate kiểm luật ghi.
+    isPrivate: input.isPrivate,
     ...(opsGroup ? { opsGroup } : {}),
   });
 
@@ -391,7 +379,6 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
         sourceOfGrowth: input.sourceOfGrowth || null,
         taskGroup: input.group || null,
         teamId,
-        securityLevelId,
       },
     },
     group,

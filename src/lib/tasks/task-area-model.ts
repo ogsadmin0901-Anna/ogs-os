@@ -143,7 +143,6 @@ export const TASK_AREA_MSG = {
   serviceNotFound: "Dịch vụ không tồn tại hoặc đã ngừng dùng",
   teamNotFound: "Team không tồn tại hoặc đã ngừng dùng",
   areaLocked: "Không đổi được Không gian của việc đã tạo",
-  privateNoLevel: "Space chưa có Mức bảo mật nào bạn thuộc — chưa đặt riêng tư được",
   idempotencyInvalid: "Khoá chống trùng không hợp lệ (1–100 ký tự chữ, số, dấu - _ : .)",
   brandNameRequired: "Nhập tên nhãn",
   brandNameTooLong: "Tên nhãn tối đa 120 ký tự",
@@ -276,18 +275,6 @@ export function cleanBrandName(raw: unknown): { name: string } | { error: string
 export function sameBrandName(a: string, b: string): boolean {
   const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLocaleLowerCase("vi");
   return norm(a) === norm(b);
-}
-
-// ---------- is_private → Mức bảo mật ----------
-
-/**
- * Mức "riêng tư nhất" cho is_private = true (G5): trong các Mức bảo mật của space mà NGƯỜI TẠO thuộc (để họ vẫn thấy việc), lấy mức ít
- * người nhất; bằng nhau → mức xếp sau cùng (sortOrder lớn hơn). Không có mức nào → null (máy chủ báo lỗi).
- */
-export function pickPrivateLevel(levels: readonly { id: string; sortOrder: number; memberCount: number; isMember: boolean }[]): string | null {
-  const mine = levels.filter((l) => l.isMember);
-  if (mine.length === 0) return null;
-  return [...mine].sort((a, b) => a.memberCount - b.memberCount || b.sortOrder - a.sortOrder)[0].id;
 }
 
 // ---------- Form: lựa chọn ban đầu ----------
