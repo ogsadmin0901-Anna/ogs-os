@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   Bell,
-  Briefcase,
   Building2,
   CalendarDays,
   Clock,
@@ -147,7 +146,6 @@ const NAV_ICON: Record<ShellNavKey, LucideIcon> = {
   calendar: CalendarDays,
   attendance: Clock,
   clients: Users,
-  "commercial-ops": Briefcase,
   people: UserCog,
   notifications: Bell,
   feedback: MessageSquarePlus,

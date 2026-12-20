@@ -83,22 +83,22 @@ export const PERMISSIONS = [
     label: "Xem tất cả việc: thấy mục Tất cả việc, xem chỉ đọc mọi việc ở mọi space (kể cả space chưa là thành viên, việc có Mức bảo mật)",
   },
 
-  // Nhân sự (OGS-13). OGS-146 (Anna chốt 11/12): vào khu 06 Nhân sự & Phân quyền (danh sách NV, sơ đồ tổ chức, hồ sơ người khác) cần
+  // Nhân sự (OGS-13) — OGS-186: nhóm "Nhân sự" gộp vào nhóm People (module "people"); khoá giữ nguyên. OGS-146 (Anna chốt 11/12): vào khu 06 Nhân sự & Phân quyền (danh sách NV, sơ đồ tổ chức, hồ sơ người khác) cần
   // "hr.view" hoặc "hr.manage"; không có → ẩn mục 06, máy chủ chặn. Hồ sơ của chính mình (/profile) ai cũng xem. Bot không bị chặn.
   {
     key: "hr.view",
-    module: "hr",
+    module: "people",
     label: "Xem Nhân sự & Phân quyền: thấy mục Nhân sự & Phân quyền, xem danh sách nhân viên, sơ đồ tổ chức, hồ sơ người khác",
   },
   {
     key: "hr.manage",
-    module: "hr",
+    module: "people",
     label: "Quản lý nhân sự: thêm / sửa hồ sơ NV, xem thông tin cá nhân & hợp đồng, NV nghỉ việc, xuất Excel, danh mục",
   },
   // Lương (OGS-68) — KHÔNG đi theo luật "Admin có mọi quyền": chỉ ai được gán role có quyền này (mặc định "HR", "CEO").
   {
     key: "hr.salary",
-    module: "hr",
+    module: "people",
     label: "Xem / sửa lương, phụ cấp, thuế & bảo hiểm của NV, xuất Excel kèm lương (Admin không tự có — phải gán role)",
   },
 
@@ -152,10 +152,13 @@ export const PERMISSIONS = [
   { key: "clients.edit", module: "clients", label: "Sửa hồ sơ khách (CUS)" },
   { key: "client.create", module: "clients", label: "Tạo Client" },
   { key: "brand.create", module: "clients", label: "Tạo Brand" },
+  // OGS-186: "Cấp mã PRJ" và "Xem Giá trị HĐ" chuyển sang nhóm Clients (trước ở Commercial Operations / Tài chính).
+  { key: "prj.issue", module: "clients", label: "Cấp mã PRJ" },
+  { key: "contract.value.view", module: "clients", label: "Xem Giá trị hợp đồng (Manager / Staff: trong phạm vi)" },
+  // OGS-186: phân hệ Commercial Operations đã bỏ (không còn ở menu, bảng Quyền theo vai trò, trang). Khoá GIỮ trong catalog vì khoá
+  // không còn ở đây bị xoá khi khởi động (sync.ts) — kéo theo vai trò cũ và quyền cấp riêng. Vai trò v63_* không còn khoá này.
   { key: "commercial_ops.view", module: "commercialOps", label: "Xem Commercial Operations" },
-  { key: "prj.issue", module: "commercialOps", label: "Cấp mã PRJ" },
   { key: "money.collected.view", module: "finance", label: "Xem Đã thu, Còn phải thu, Ngân sách" },
-  { key: "contract.value.view", module: "finance", label: "Xem Giá trị hợp đồng (Manager / Staff: trong phạm vi)" },
   { key: "task.approve_submit", module: "approvals", label: "Duyệt việc để trình lên CEO (Manager)" },
   { key: "task.approve_final", module: "approvals", label: "Duyệt cuối (CEO)" },
 ] as const;
@@ -182,7 +185,6 @@ export const PERMISSION_MODULES: { key: string; label: string }[] = [
   { key: "spaces", label: "Spaces" },
   { key: "projects", label: "Dự án & Công việc" },
   { key: "workItems", label: "Tất cả việc" },
-  { key: "hr", label: "Nhân sự" },
   { key: "ceo", label: "Tổng quan CEO" },
   { key: "finance", label: "Tài chính" },
   { key: "commerce", label: "Commerce Operations" },
@@ -260,6 +262,8 @@ export const V63_PERMISSION_KEYS: readonly PermissionKey[] = [
  *  - People dùng khu Nhân sự có sẵn (/hr) nên CEO / People có thêm hr.view + hr.manage (không có lương — hr.salary thuộc OGS-168).
  *  - Finance (module) dùng trang /finance có sẵn: Finance có finance.manage, CEO chỉ xem.
  *  - CEO giữ các quyền xem của vai trò CEO cũ cần cho menu V6.3 (Dự án ở thanh dưới, Kho dữ liệu = Data Hub).
+ * OGS-186 (Anna 20/12): bỏ Commercial Operations — CEO / Finance không còn commercial_ops.view; Manager / Staff không có finance.*.
+ * DB đang chạy: prisma/sql/2026-12-20-ogs186-v63-perm-table.sql (test v63-grants.test.ts so khớp bảng sau cùng).
  */
 export const V63_ROLE_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_fin" | "v63_ppl", PermissionKey[]> = {
   v63_ceo: [
@@ -276,7 +280,6 @@ export const V63_ROLE_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_
     "clients.edit",
     "client.create",
     "brand.create",
-    "commercial_ops.view",
     "prj.issue",
     "money.collected.view",
     "contract.value.view",
@@ -294,7 +297,6 @@ export const V63_ROLE_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_
     "finance.manage",
     "clients.view",
     "clients.view_all",
-    "commercial_ops.view",
     "prj.issue",
     "money.collected.view",
     "contract.value.view",

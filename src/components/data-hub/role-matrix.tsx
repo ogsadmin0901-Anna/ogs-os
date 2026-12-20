@@ -1,14 +1,15 @@
 import { getTranslations } from "next-intl/server";
-import { v63RoleMatrix } from "@/lib/rbac/v63-role-matrix-model";
+import type { V63RoleMatrix } from "@/lib/rbac/v63-role-matrix-model";
 
 // Tab "Quyền theo vai trò" của trang Hệ thống (OGS-183 — thay trang tạm Bản đồ module & quyền). Bảng CHỈ ĐỂ XEM: hàng = 5 vai trò V6.3,
-// cột = module, ô ✓ / –. Đọc V63_ROLE_GRANTS lúc render (không API / DB). Điện thoại: bảng cuộn ngang trong khung, cột vai trò đứng yên.
+// cột = 8 phân hệ cố định (OGS-186), ô ✓ / –. Trang truyền bảng đã đọc từ quyền thật trong DB (loadV63RoleMatrix). Điện thoại: bảng cuộn
+// ngang trong khung, cột vai trò đứng yên.
 
-export async function RoleMatrixPanel() {
+export async function RoleMatrixPanel({ matrix }: { matrix: V63RoleMatrix }) {
   const t = await getTranslations("components.dataHub.roleMatrix");
   const tRole = await getTranslations("common.v63Nav.role");
   const tModule = await getTranslations("common.permissionCatalog.module");
-  const { roles, modules, cells } = v63RoleMatrix();
+  const { roles, modules, cells } = matrix;
   return (
     <section data-role-matrix className="min-w-0 rounded-xl border border-os-line bg-os-surface">
       <p className="border-b border-os-line px-4 py-3 text-[13px] text-os-muted">{t("note")}</p>
