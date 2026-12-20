@@ -172,8 +172,8 @@ export function NotificationBell() {
         aria-label={count > 0 ? t("thongBaoChuaDoc", { count }) : t("thongBao")}
         aria-expanded={open}
         // Theme tối giản (OGS-183): nút icon 44×44 không viền trên thanh trên, icon nét mảnh.
-        className={`relative flex h-[var(--os-control-h)] w-[var(--os-control-h)] items-center justify-center rounded-lg transition-colors hover:bg-os-page ${
-          count > 0 ? "text-os-ink" : "text-os-muted hover:text-os-ink"
+        className={`relative flex h-[var(--os-control-h)] w-[var(--os-control-h)] items-center justify-center rounded-lg transition-colors hover:bg-os-topbar-hover ${
+          count > 0 ? "text-os-topbar-ink" : "text-os-topbar-muted hover:text-os-topbar-ink"
         }`}
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">

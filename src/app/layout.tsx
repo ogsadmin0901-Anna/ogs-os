@@ -6,6 +6,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { MediaOriginProvider } from "@/components/rich-text/media-origin";
 import { BrandingProvider } from "@/components/branding/branding-provider";
 import { getBranding } from "@/lib/branding";
+import { getRequestUiTheme } from "@/lib/profile-prefs";
 import { PwaRegister } from "@/components/pwa/pwa-client";
 import { ServerErrorLocalizer } from "@/components/i18n/server-error-localizer";
 import { PWA_THEME_COLOR, iosSplashImages } from "@/lib/pwa/pwa-model";
@@ -65,11 +66,15 @@ export default async function RootLayout({
   const branding = await getBranding();
   // Ngôn ngữ giao diện (OGS-73): hồ sơ người dùng → cookie → VI (src/i18n/request.ts).
   const locale = await getLocale();
+  // Theme theo tài khoản (OGS-184): gắn ngay khi trả trang → không nháy; màn đăng nhập / chưa đăng nhập luôn Sáng.
+  const uiTheme = await getRequestUiTheme();
   return (
     <html
       lang={locale}
       // Màu chủ đạo (globals.css: [data-theme] → --brand-*; thang blue-* + primary / ring trỏ vào đó).
       data-theme={branding.themeColor}
+      // Theme của người đang đăng nhập (globals.css: khối "Theme theo tài khoản") — khác data-theme (màu chủ đạo cả công ty).
+      data-ui-theme={uiTheme}
       className={`${fontSans.variable} ${fontMono.variable}`}
       suppressHydrationWarning
     >

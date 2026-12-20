@@ -3,6 +3,8 @@ import { ProfileHeaderCard } from "@/components/profile/profile-header-card";
 import { ProfileInfoForm } from "@/components/profile/profile-info-form";
 import { ChangePasswordCard } from "@/components/profile/change-password-card";
 import { LanguageCard } from "@/components/profile/language-card";
+import { ThemeCard } from "@/components/profile/theme-card";
+import { normalizeUiTheme } from "@/lib/ui-theme-model";
 import { DesktopNotifyCard } from "@/components/profile/desktop-notify-card";
 import { ConnectedAppsCard } from "@/components/profile/connected-apps-card";
 import { NotificationSettingsCard } from "@/components/profile/notification-settings-card";
@@ -34,6 +36,8 @@ export default async function ProfilePage() {
         <ChangePasswordCard />
       </div>
       <LanguageCard />
+      {/* Theme theo tài khoản (OGS-184) — cạnh Ngôn ngữ. */}
+      <ThemeCard initial={normalizeUiTheme(profile.uiTheme)} />
       <DesktopNotifyCard userId={profile.id} />
       <NotificationSettingsCard initial={notifySettings} />
       <ConnectedAppsCard initial={connections} />

@@ -79,8 +79,9 @@ import type { Translate } from "@/i18n/translate";
 const BUTTON_CLASS = cn(
   "no-print shrink-0 items-center justify-center font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/50 focus-visible:ring-offset-1",
   "fixed right-4 bottom-[calc(var(--os-tabbar-h)+env(safe-area-inset-bottom)+16px)] z-40 inline-flex h-14 w-14 rounded-full bg-os-primary shadow-[var(--os-shadow-pop)] active:bg-os-primary-pressed",
-  // Theme tối giản (OGS-183): nút xanh (màu nhấn) cao 44px bo 10px trên thanh trên máy tính.
-  "md:static md:z-auto md:h-[var(--os-control-h)] md:w-auto md:gap-1.5 md:rounded-lg md:px-4 md:text-[14px] md:shadow-none md:hover:bg-os-primary-hover",
+  // Theme tối giản (OGS-183): nút xanh (màu nhấn) cao 44px bo 10px trên thanh trên máy tính. Màu theo token thanh trên (OGS-184):
+  // theme "Thanh trên xanh" → nút trắng chữ màu chủ đạo để vẫn nổi trên nền xanh.
+  "md:static md:z-auto md:h-[var(--os-control-h)] md:w-auto md:gap-1.5 md:rounded-lg md:px-4 md:text-[14px] md:shadow-none md:bg-os-topbar-cta md:text-os-topbar-cta-ink md:hover:bg-os-topbar-cta-hover md:active:bg-os-topbar-cta-pressed",
 );
 
 const INPUT =

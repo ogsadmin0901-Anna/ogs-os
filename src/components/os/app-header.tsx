@@ -44,7 +44,8 @@ export function AppHeader({ shell, quickCreate = null }: { shell: AppShellProps;
 
   const { appName, logoUrl } = useBranding();
   return (
-    <header className="shrink-0 border-b border-os-line bg-os-surface pt-[env(safe-area-inset-top)] md:pt-0">
+    // Màu thanh trên đi qua token --os-topbar-* (OGS-184): Sáng / Tối = nền thẻ; theme "Thanh trên xanh" = nền màu chủ đạo, chữ trắng.
+    <header className="shrink-0 border-b border-os-topbar-line bg-os-topbar pt-[env(safe-area-inset-top)] md:pt-0">
       <div className="flex h-14 items-center gap-1 pl-4 pr-1 md:h-[var(--os-header-h)] md:gap-4 md:px-[var(--os-header-px)]">
         <Suspense fallback={<MobileTitle shell={shell} search="" />}>
           <MobileTitleLive shell={shell} />
@@ -58,13 +59,13 @@ export function AppHeader({ shell, quickCreate = null }: { shell: AppShellProps;
           <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg">
             <BrandMark src={logoUrl} size={28} priority />
           </span>
-          <span className="hidden min-w-0 truncate text-[15px] font-semibold text-os-ink lg:block">{appName}</span>
+          <span className="hidden min-w-0 truncate text-[15px] font-semibold text-os-topbar-ink lg:block">{appName}</span>
         </Link>
         <div className="hidden min-w-0 flex-1 justify-center md:flex">
           <GlobalSearch className="flex h-[var(--os-search-h)] w-full max-w-[var(--os-search-max)]" listenShortcut shortcutHint />
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0 md:gap-2">
-          <button type="button" onClick={() => setSearchAt(pathname)} aria-label={t("timKiem")} aria-haspopup="dialog" className="os-icon-btn md:hidden">
+          <button type="button" onClick={() => setSearchAt(pathname)} aria-label={t("timKiem")} aria-haspopup="dialog" className="os-icon-btn text-os-topbar-muted md:hidden">
             <Search size={20} strokeWidth={1.75} aria-hidden />
           </button>
           <QuickCreateButton initialMenu={quickCreate} />
@@ -105,7 +106,7 @@ function MobileTitle({ shell, search }: { shell: AppShellProps; search: string }
   const sw = spaceSwitchFor(pathname, key, shell.spaces);
   const spaceId = spaceIdOfPath(pathname);
   const spaceName = sw?.current.name ?? (spaceId ? shell.spaces.find((s) => s.id === spaceId)?.name : undefined);
-  const nameClass = "block min-w-0 truncate text-[15px] font-semibold leading-tight text-os-ink";
+  const nameClass = "block min-w-0 truncate text-[15px] font-semibold leading-tight text-os-topbar-ink";
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
       <Link href="/" aria-label={appName} className="flex h-11 w-9 shrink-0 items-center justify-center rounded-lg">
@@ -121,7 +122,7 @@ function MobileTitle({ shell, search }: { shell: AppShellProps; search: string }
               <span data-mobile-space-name className={nameClass}>
                 {spaceName}
               </span>
-              <ChevronDown size={14} className="shrink-0 text-os-muted" aria-hidden />
+              <ChevronDown size={14} className="shrink-0 text-os-topbar-muted" aria-hidden />
             </>
           }
         />

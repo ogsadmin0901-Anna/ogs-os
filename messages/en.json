@@ -4214,6 +4214,14 @@
         "ngonNgu": "Language",
         "ngonNguHienThi": "Display language for menus, buttons and messages. The data you enter stays unchanged."
       },
+      "themeCard": {
+        "theme": "Your theme",
+        "moTa": "Light, Dark or Green top bar — applies to your account only and is kept when you sign in on another device.",
+        "sang": "Light",
+        "toi": "Dark",
+        "thanhTrenXanh": "Green top bar",
+        "khongLuuDuocTheme": "Couldn't save the theme — switched back to the previous one"
+      },
       "notificationSettingsCard": {
         "caiDatThongBao": "Notification settings",
         "chonNhomThongBao": "Choose which notification groups show up in the bell. Applies to your account on every device.",
@@ -11929,6 +11937,7 @@
     "duyetVaHeThongLuonBat": "Approvals and System are always on and can't be turned off",
     "khongCoCaiDatThongBaoNay": "This notification setting doesn't exist",
     "giaTriCaiDatThongBao": "Notification setting values must be on or off",
-    "chuaChonCaiDatThongBao": "No notification setting selected to save"
+    "chuaChonCaiDatThongBao": "No notification setting selected to save",
+    "giaoDienKhongHopLe": "Invalid theme — choose Light, Dark or Green top bar"
   }
 }
