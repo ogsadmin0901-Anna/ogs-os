@@ -167,7 +167,7 @@ export function ContractsTab({ rows, options, canManage }: { rows: ContractRow[]
   const [editing, setEditing] = useState<Editing<ContractRow>>(null);
   const filtered = rows.filter((r) => (!filter || r.status === filter) && matchSearch(search, r.code, r.title, r.project?.code, r.project?.name));
   const columns: OsColumn<ContractRow>[] = [
-    { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <Link href={`/finance/contracts/${r.id}`} className="font-semibold text-[#1E3A2B] hover:underline">{r.code}</Link>, mobileCell: (r) => r.code },
+    { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <Link href={`/finance/contracts/${r.id}`} className="font-semibold text-os-ink hover:underline">{r.code}</Link>, mobileCell: (r) => r.code },
     { key: "project", header: tr("duAnPRJ"), cell: (r) => (r.project ? <span title={r.project.name}>{r.project.code ?? r.project.name}</span> : "—") },
     { key: "title", header: tr("ten"), cell: (r) => <span className="line-clamp-2">{r.title}</span> },
     { key: "kind", header: tr("loai"), cell: (r) => (r.kind === "ANNEX" ? tr("phuLucCua", { value: r.parentCode ?? "—" }) : tlContractKind(r.kind as ContractKind)) },
@@ -221,7 +221,7 @@ export function InvoicesTab({ rows, options, canManage }: { rows: InvoiceRow[]; 
       matchSearch(search, r.code, r.contractCode, r.contractTitle, r.invoiceNo),
   );
   const columns: OsColumn<InvoiceRow>[] = [
-    { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <Link href={`/finance/invoices/${r.id}`} className="font-semibold text-[#1E3A2B] hover:underline">{r.code}</Link>, mobileCell: (r) => r.code },
+    { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <Link href={`/finance/invoices/${r.id}`} className="font-semibold text-os-ink hover:underline">{r.code}</Link>, mobileCell: (r) => r.code },
     { key: "con", header: "CON", cell: (r) => <Link href={`/finance/contracts/${r.contractId}`} className="hover:underline" title={r.contractTitle}>{r.contractCode}</Link>, mobileCell: (r) => r.contractCode },
     { key: "issue", header: tr("ngay"), cell: (r) => f.ymd(r.issueDate) },
     { key: "due", header: tr("han"), cell: (r) => f.ymd(r.dueDate) },
@@ -282,7 +282,7 @@ export function ExpensesTab({ rows, options, canManage, editId }: { rows: Expens
     if (editId) router.replace("/finance?tab=expenses", { scroll: false });
   };
   const columns: OsColumn<ExpenseRow>[] = [
-    { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <span className="font-semibold text-[#1E3A2B]">{r.code}</span> },
+    { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <span className="font-semibold text-os-ink">{r.code}</span> },
     { key: "date", header: tr("ngay"), cell: (r) => f.ymd(r.date) },
     { key: "vendor", header: tr("nhaCungCap"), cell: (r) => r.vendorName ?? "—" },
     { key: "desc", header: tr("noiDung"), cell: (r) => <span className="line-clamp-2">{r.description || "—"}</span> },
@@ -331,7 +331,7 @@ export function BankTab({ rows, canManage }: { rows: BankRow[]; canManage: boole
   const [editing, setEditing] = useState<Editing<BankRow>>(null);
   const filtered = rows.filter((r) => (!filter || r.direction === filter) && matchSearch(search, r.code, r.counterparty, r.content, r.reference, r.account));
   const columns: OsColumn<BankRow>[] = [
-    { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <span className="font-semibold text-[#1E3A2B]">{r.code}</span> },
+    { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <span className="font-semibold text-os-ink">{r.code}</span> },
     { key: "date", header: tr("ngay"), cell: (r) => f.ymd(r.date) },
     {
       key: "dir",
@@ -384,7 +384,7 @@ export function VendorsTab({ rows, canManage }: { rows: VendorRow[]; canManage: 
   const [editing, setEditing] = useState<Editing<VendorRow>>(null);
   const filtered = rows.filter((r) => (!filter || (filter === "1") === r.active) && matchSearch(search, r.code, r.name, r.taxCode, r.contactName));
   const columns: OsColumn<VendorRow>[] = [
-    { key: "code", header: tr("ma"), cell: (r) => <span className="font-semibold text-[#1E3A2B]">{r.code}</span> },
+    { key: "code", header: tr("ma"), cell: (r) => <span className="font-semibold text-os-ink">{r.code}</span> },
     { key: "name", header: tr("ten"), mobile: "title", cell: (r) => r.name },
     { key: "tax", header: tr("maSoThue"), cell: (r) => r.taxCode ?? "—" },
     { key: "contact", header: tr("lienHe"), cell: (r) => [r.contactName, r.phone, r.email].filter(Boolean).join(" · ") || "—" },

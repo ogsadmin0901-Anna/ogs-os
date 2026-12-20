@@ -45,7 +45,7 @@ const columns = (ct: Ct, locale: CommerceLocale): OsColumn<AdsCampaignRow>[] => 
     header: ct("ads.col.name"),
     mobile: "title",
     cell: (r) => (
-      <Link href={`/commerce/ads/${r.id}`} className="font-semibold text-[#1A2B20] hover:underline">
+      <Link href={`/commerce/ads/${r.id}`} className="font-semibold text-os-ink hover:underline">
         {r.name}
       </Link>
     ),

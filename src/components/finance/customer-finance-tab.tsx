@@ -16,11 +16,11 @@ import { useAppLocale } from "@/components/i18n/use-format";
 
 function Code({ href, code, canOpen }: { href: string; code: string; canOpen: boolean }) {
   return canOpen ? (
-    <Link href={href} className="font-semibold text-[#1E3A2B] underline-offset-2 hover:underline">
+    <Link href={href} className="font-semibold text-os-ink underline-offset-2 hover:underline">
       {code}
     </Link>
   ) : (
-    <span className="font-semibold text-[#1E3A2B]">{code}</span>
+    <span className="font-semibold text-os-ink">{code}</span>
   );
 }
 
@@ -29,7 +29,7 @@ function InvoiceBlock({ inv, canOpen }: { inv: CustomerFinanceInvoice; canOpen: 
   const locale = useAppLocale();
   const t = useTranslations("components.finance.customerFinanceTab");
   return (
-    <li className="rounded-md border border-[#E5EAE6] p-2.5">
+    <li className="rounded-md border border-os-line p-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
         <Code href={`/finance/invoices/${inv.id}`} code={inv.code} canOpen={canOpen} />
         <span className="text-slate-500">{t("ngayHan", { value: formatYmd(inv.issueDate, locale), value2: formatYmd(inv.dueDate, locale) })}</span>
@@ -40,7 +40,7 @@ function InvoiceBlock({ inv, canOpen }: { inv: CustomerFinanceInvoice; canOpen: 
         {inv.unverified && <UnverifiedChip />}
       </div>
       {inv.legs.length > 0 ? (
-        <ul className="mt-2 space-y-1 border-l-2 border-[#E8F0EA] pl-3">
+        <ul className="mt-2 space-y-1 border-l-2 border-os-line pl-3">
           {inv.legs.map((leg) => (
             <li key={leg.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
               <span className="font-medium text-slate-700">{tlLegRoute(leg.route as LegRoute) ?? leg.route}</span>

@@ -41,7 +41,7 @@ test("CEO (không phải Admin): có MỌI quyền *.view trong catalog + roles.
   assert.ok(nav.includes("ceo") && nav.includes("finance"), nav.join(","));
 });
 
-test("CEO: không thêm quyền sửa nào ngoài roles.manage (giữ nguyên quyền sửa đã có trước OGS-87)", () => {
+test("CEO: không thêm quyền sửa nào ngoài roles.manage (giữ nguyên quyền sửa đã có trước OGS-87) + quản lý tài khoản OGS-168", () => {
   const manageBefore = [
     "hr.manage",
     "commerce.manage",
@@ -50,9 +50,11 @@ test("CEO: không thêm quyền sửa nào ngoài roles.manage (giữ nguyên qu
     "companyHub.manage",
   ];
   // OGS-141: work_items.view_all là quyền XEM (Tất cả việc, chỉ đọc) — không tính là quyền sửa.
+  // OGS-168: CEO thêm / sửa / đổi vai trò / khóa tài khoản, xử lý hàng chờ phân công lại, cấp quyền xem lương.
+  const accounts = ["users.create", "users.edit", "users.role", "users.reassign", "users.salary_grant"];
   const nonView = DEFAULT_ROLE_GRANTS.ceo.filter((k) => !k.endsWith(".view") && k !== "hr.salary" && k !== "work_items.view_all").sort();
-  assert.deepEqual(nonView, [...manageBefore, "roles.manage"].sort());
-  for (const k of ["finance.manage", "users.edit", "users.create", "users.delete", "notifications.send", "products.edit"] as const) {
+  assert.deepEqual(nonView, [...manageBefore, "roles.manage", ...accounts].sort());
+  for (const k of ["finance.manage", "users.delete", "notifications.send", "products.edit"] as const) {
     assert.equal(can("ceo", k), false, k);
   }
 });
@@ -69,8 +71,10 @@ test("HR: xem 05 Finance (không sửa), xem tab Phân quyền (không sửa, kh
   assert.equal(navKeys("hr").includes("ceo"), false);
 });
 
-test("HR Admin không đổi (OGS-87 không đụng)", () => {
+test("HR Admin không đổi (OGS-87 không đụng; OGS-168: People là vai trò V6.3 v63_ppl, không phải HR Admin)", () => {
   assert.deepEqual(DEFAULT_ROLE_GRANTS.hr_admin, ["hr.manage", "companyHub.view"]);
+  assert.equal(can("hr_admin", "hr.salary"), false);
+  assert.equal(can("hr_admin", "users.salary_grant"), false);
 });
 
 test("nhân viên thường: không có 03, 05, lương, không xem / sửa phân quyền", () => {

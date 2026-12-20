@@ -3,7 +3,7 @@ import { useTranslations } from "next-intl";
 
 // Khung xương khi tải: cả trang (loading.tsx) và nội dung từng tab (Suspense theo ?tab=). Không "use client".
 
-const CARD = "rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)]";
+const CARD = "rounded-xl border border-slate-200/80 bg-white shadow-none";
 
 function Bone({ className = "" }: { className?: string }) {
   return <div className={`animate-pulse rounded-md bg-slate-200/70 ${className}`} />;

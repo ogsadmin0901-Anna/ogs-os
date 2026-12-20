@@ -60,7 +60,7 @@ export function CommerceOpsTab({
       mobile: "title",
       cell: (r) => (
         <span className="inline-flex flex-wrap items-center gap-1.5">
-          <button type="button" data-commerce-open={r.id} onClick={() => setOpenId(r.id)} className="text-left font-semibold text-[#1A2B20] hover:underline">
+          <button type="button" data-commerce-open={r.id} onClick={() => setOpenId(r.id)} className="text-left font-semibold text-os-ink hover:underline">
             {r.name}
           </button>
           {/* E-com hiện chip "Đã lưu trữ" ở cột Cờ. */}

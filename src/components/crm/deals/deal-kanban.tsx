@@ -111,7 +111,7 @@ export function DealKanban({
                         onOpen(d);
                       }}
                       style={{ opacity: drag?.deal.id === d.id ? 0.35 : 1 }}
-                      className={`w-full space-y-1.5 rounded-lg border border-slate-200 bg-white p-2.5 text-left shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-shadow hover:shadow-md ${d.canEdit ? "cursor-grab touch-none active:cursor-grabbing" : "cursor-pointer"} ${FOCUS_RING}`}
+                      className={`w-full space-y-1.5 rounded-lg border border-slate-200 bg-white p-2.5 text-left shadow-none transition-shadow hover:shadow-md ${d.canEdit ? "cursor-grab touch-none active:cursor-grabbing" : "cursor-pointer"} ${FOCUS_RING}`}
                       aria-label={t("moDeal", { value: d.code ?? "", title: d.title })}
                     >
                       <span className="block text-[11px] font-semibold tabular-nums text-slate-500">{d.code ?? d.key ?? "—"}</span>

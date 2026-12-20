@@ -54,7 +54,7 @@ export function StatsCards({ stats }: StatsCardsProps) {
       {cards.map((card, index) => (
         <Card
           key={card.key}
-          className={`card-hover animate-fade-in animate-fade-in-delay-${index + 1} overflow-hidden border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04),0_1px_2px_-1px_rgba(0,0,0,0.04)]`}
+          className={`card-hover animate-fade-in animate-fade-in-delay-${index + 1} overflow-hidden border-0 bg-white shadow-none`}
         >
           <CardContent className="p-5">
             <div className="flex items-center gap-2 mb-3">

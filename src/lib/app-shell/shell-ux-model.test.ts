@@ -7,6 +7,7 @@ import {
   PANEL_MIN_WIDTH,
   clampPanelWidth,
   feedbackFabRight,
+  isWideContentPath,
   isTypingTarget,
   mobileTabs,
   nextRowIndex,
@@ -193,4 +194,16 @@ test("toast nằm trên nút nổi, cách ≥ 12px (--os-toast-bottom trong glob
   const m = css.match(/@media \(min-width: 768px\)\s*\{\s*:root\s*\{\s*--os-toast-bottom:\s*(\d+)px/);
   assert.ok(m, "thiếu --os-toast-bottom cho ≥ 768px");
   assert.ok(Number(m[1]) - (FAB_EDGE + FAB_SIZE) >= 12);
+});
+
+test("isWideContentPath: trang bảng / kanban / lịch bỏ giới hạn 1160px, trang khác giữ (OGS-183)", () => {
+  assert.equal(isWideContentPath("/spaces/abc/feedback"), true);
+  assert.equal(isWideContentPath("/spaces/abc/board"), true);
+  assert.equal(isWideContentPath("/spaces/abc/sprints/"), true);
+  assert.equal(isWideContentPath("/all-work"), true);
+  assert.equal(isWideContentPath("/calendar"), true);
+  assert.equal(isWideContentPath("/spaces/abc/customers/123"), false);
+  assert.equal(isWideContentPath("/all-work/item-1"), false);
+  assert.equal(isWideContentPath("/ceo"), false);
+  assert.equal(isWideContentPath("/data-hub"), false);
 });

@@ -152,7 +152,7 @@ export function CampaignDetailView({ spaceId, campaign, members, sources, produc
               type="button"
               aria-pressed={on}
               onClick={() => setStatusFilter((x) => (on ? x.filter((v) => v !== st.value) : [...x, st.value]))}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors ${on ? "border-blue-500 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[12px] font-medium transition-colors ${on ? "border-blue-500 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
             >
               <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: st.dot }} />
               {tlCrm(`contactStatus.${st.value}`)} <span className="tabular-nums text-slate-500">{s.byStatus[st.value]}</span>

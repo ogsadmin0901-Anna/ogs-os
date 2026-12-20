@@ -36,3 +36,16 @@ export function hasPermission(grants: UserGrants, perm: PermissionKey): boolean 
 export function permissionKeysOf(grants: UserGrants): PermissionKey[] {
   return PERMISSIONS.map((p) => p.key).filter((k) => hasPermission(grants, k));
 }
+
+/** Quyền "Xem lương" (hr.salary) — vai trò, hoặc CEO bật riêng cho người này (User.salaryAccess, OGS-168). */
+export const SALARY_PERMISSION = "hr.salary" satisfies PermissionKey;
+
+/**
+ * Tập key quyền hiệu lực của 1 user: key của mọi role được gán + quyền bật riêng (OGS-168: cờ salaryAccess → hr.salary, cộng thêm
+ * chứ không thay quyền theo vai trò — không ai đang xem lương bị mất quyền). Bot không nhận quyền lương riêng (hasPermission cũng chặn).
+ */
+export function effectiveKeys(roleKeys: Iterable<string>, personal: { salaryAccess: boolean; isSystem: boolean }): Set<string> {
+  const keys = new Set(roleKeys);
+  if (personal.salaryAccess && !personal.isSystem) keys.add(SALARY_PERMISSION);
+  return keys;
+}

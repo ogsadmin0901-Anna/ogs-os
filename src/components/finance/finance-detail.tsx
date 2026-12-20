@@ -75,7 +75,7 @@ function DeleteButton({ label, onDelete, afterHref }: { label: string; onDelete:
 
 function invoiceColumns(t: Translate, f: FinFmt, withContract: boolean): OsColumn<InvoiceRow>[] {
   return [
-    { key: "code", header: t("ma"), mobile: "title", cell: (r) => <Link href={`/finance/invoices/${r.id}`} className="font-semibold text-[#1E3A2B] hover:underline">{r.code}</Link> },
+    { key: "code", header: t("ma"), mobile: "title", cell: (r) => <Link href={`/finance/invoices/${r.id}`} className="font-semibold text-os-ink hover:underline">{r.code}</Link> },
     ...(withContract ? [{ key: "con", header: "CON", cell: (r: InvoiceRow) => r.contractCode }] : []),
     { key: "no", header: t("soHD"), cell: (r) => r.invoiceNo ?? "—" },
     { key: "issue", header: t("ngay"), cell: (r) => f.ymd(r.issueDate) },
@@ -113,7 +113,7 @@ export function ContractDetailView({
   const [addingInvoice, setAddingInvoice] = useState(false);
   const canManage = viewer.canManage && !!options;
   const annexColumns: OsColumn<ContractRow>[] = [
-    { key: "code", header: t("ma"), mobile: "title", cell: (r) => <Link href={`/finance/contracts/${r.id}`} className="font-semibold text-[#1E3A2B] hover:underline">{r.code}</Link> },
+    { key: "code", header: t("ma"), mobile: "title", cell: (r) => <Link href={`/finance/contracts/${r.id}`} className="font-semibold text-os-ink hover:underline">{r.code}</Link> },
     { key: "title", header: t("ten"), cell: (r) => r.title },
     { key: "status", header: t("contractStatus"), cell: (r) => <StatusChip label={vl.contractStatus(r.status)} tone="blue" /> },
     { key: "gross", header: t("giaTriGomVAT"), className: "text-right tabular-nums", cell: (r) => f.vnd(r.gross) },

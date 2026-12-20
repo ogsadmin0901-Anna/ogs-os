@@ -76,8 +76,6 @@ test("CEO: có đủ mọi quyền Xem; quyền còn thiếu đều là quyền 
     "goals.edit",
     "goals.delete_own",
     "goals.delete",
-    "users.create",
-    "users.edit",
     "users.delete",
     "menus.manage",
     "products.create",

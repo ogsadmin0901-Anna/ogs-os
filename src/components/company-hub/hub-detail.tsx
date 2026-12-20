@@ -41,7 +41,7 @@ export interface DetailManage {
 function BackLink({ tab }: { tab: HubTab }) {
   const { t } = useHubT();
   return (
-    <Link href={hubTabHref(tab)} className="mb-3 inline-flex text-[12px] font-medium text-[#377301] hover:underline">
+    <Link href={hubTabHref(tab)} className="mb-3 inline-flex text-[12px] font-medium text-os-accent hover:underline">
       {t("common.back")}
     </Link>
   );
@@ -92,7 +92,7 @@ function Inline({ parts }: { parts: MdInline[] }) {
             );
           case "link":
             return (
-              <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="text-[#377301] underline underline-offset-2">
+              <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="text-os-accent underline underline-offset-2">
                 {p.text}
               </a>
             );
@@ -111,7 +111,7 @@ export function HubMarkdown({ source }: { source: string }) {
     <div className="space-y-3 text-[14px] leading-relaxed text-slate-800">
       {blocks.map((b, i) => {
         if (b.type === "heading") {
-          const cls = b.level === 1 ? "text-[18px] font-bold text-[#1A2B20]" : b.level === 2 ? "pt-1 text-[15px] font-bold text-[#1A2B20]" : "text-[14px] font-semibold";
+          const cls = b.level === 1 ? "text-[18px] font-bold text-os-ink" : b.level === 2 ? "pt-1 text-[15px] font-bold text-os-ink" : "text-[14px] font-semibold";
           const Tag = b.level === 1 ? "h2" : b.level === 2 ? "h3" : "h4";
           return (
             <Tag key={i} className={cls}>
@@ -152,7 +152,7 @@ function HubLinks({ links }: { links: HubLinkRow[] }) {
   const { t } = useHubT();
   if (links.length === 0) return <p className="py-2 text-[13px] text-slate-500">{t("common.linksEmpty")}</p>;
   return (
-    <ul className="divide-y divide-[#EEF2EF]">
+    <ul className="divide-y divide-os-line">
       {links.map((l, i) => (
         <li key={l.id} className="flex flex-wrap items-center gap-2 py-2 text-[13px]">
           <span className="text-slate-500" title={t(`linkKind.${hubLinkKind(l.url)}`)}>
@@ -177,7 +177,7 @@ function HubFiles({ files }: { files: HubFileRow[] }) {
   const { t, date } = useHubT();
   if (files.length === 0) return <p className="py-2 text-[13px] text-slate-500">{t("common.filesEmpty")}</p>;
   return (
-    <ul className="divide-y divide-[#EEF2EF]">
+    <ul className="divide-y divide-os-line">
       {files.map((f) => (
         <li key={f.id} className="flex flex-wrap items-center gap-2 py-2 text-[13px]">
           <Paperclip size={14} aria-hidden className="text-slate-400" />

@@ -31,12 +31,12 @@ test("hasPermission: tài khoản hệ thống (bot) không bao giờ có quyề
   assert.equal(hasPermission(grants({ isSystem: true, keys: new Set(["goals.view"]) }), "goals.view"), true);
 });
 
-test("catalog: chỉ role HR / CEO mặc định mang hr.salary, role admin không phải nguồn quyền lương", () => {
+test("catalog: chỉ role HR / CEO (cũ + V6.3 v63_ceo — OGS-168) mặc định mang hr.salary, role admin không phải nguồn quyền lương", () => {
   const withSalary = Object.entries(DEFAULT_ROLE_GRANTS)
     .filter(([, keys]) => keys.includes("hr.salary"))
     .map(([key]) => key)
     .sort();
-  assert.deepEqual(withSalary, ["ceo", "hr"]);
+  assert.deepEqual(withSalary, ["ceo", "hr", "v63_ceo"]);
   const names = SYSTEM_ROLES.filter((r) => r.key === "hr" || r.key === "ceo").map((r) => [r.name, r.isAdmin]);
   assert.deepEqual(names, [
     ["HR", false],

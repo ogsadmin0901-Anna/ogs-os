@@ -145,7 +145,7 @@ export function CustomerTimelinePanel({ spaceId, customerId, today, meId, member
               type="button"
               aria-pressed={active}
               onClick={() => pickFilter(f.key)}
-              className={`h-7 rounded-full border px-3 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
+              className={`h-7 rounded-lg border px-3 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
                 active ? "border-slate-800 bg-slate-800 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
               }`}
             >

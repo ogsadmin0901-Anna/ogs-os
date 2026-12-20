@@ -10,14 +10,18 @@ import { can } from "@/lib/rbac/can";
 export default async function HrOrgPage() {
   const t = await getTranslations("app.dashboard.hr.org.page");
   const { session, viewer } = await requireHrDirectoryPage();
-  const [data, canViewRoles] = await Promise.all([loadOrgChart(), can(session.user.id, "roles.view")]);
+  const [data, canViewRoles, canReassign] = await Promise.all([
+    loadOrgChart(),
+    can(session.user.id, "roles.view"),
+    can(session.user.id, "users.reassign"),
+  ]);
   return (
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">{t("nhanSu")}</h1>
         <p className="text-[13px] text-slate-500">{t("coCauPhongBan")}</p>
       </div>
-      <HrNav canManage={viewer.canManage} canViewRoles={canViewRoles} />
+      <HrNav canManage={viewer.canManage} canViewRoles={canViewRoles} canReassign={canReassign} />
       <OrgChart departments={data.departments} members={data.members} canManage={viewer.canManage} />
     </div>
   );

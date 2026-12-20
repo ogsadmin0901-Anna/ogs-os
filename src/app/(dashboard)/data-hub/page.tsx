@@ -1,24 +1,27 @@
 import type { ReactNode } from "react";
-import { getLocale } from "next-intl/server";
-import { redirect, unstable_rethrow } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
+import { forbidden, redirect, unstable_rethrow } from "next/navigation";
 import { OsTabs } from "@/components/os/os-ui";
 import { ScreenErrorRefresh, ScreenForbidden } from "@/components/screen-state";
 import { DataHubLocaleProvider } from "@/components/data-hub/data-hub-locale";
 import { AgentDetailPanel, AgentListPanel, AgentNotFound, AgentRuleBanner } from "@/components/data-hub/agent-control";
 import { ComputedFieldsCard, KpiDetailPanel, KpiListPanel, KpiNotFound } from "@/components/data-hub/kpi-dictionary";
+import { RoleMatrixPanel } from "@/components/data-hub/role-matrix";
 import { ActionError, actionErrorMessage } from "@/lib/action-error";
 import { isId } from "@/lib/ids";
 import { requireDataHubView, type DataHubViewer } from "@/lib/data-hub/data-hub-access";
 import { loadAgentDetail, loadAgentList, loadPicOptions } from "@/lib/data-hub/agent-control-queries";
 import { computedFieldsFor, loadKpiDetail, loadKpiList } from "@/lib/data-hub/kpi-queries";
 import { dt, parseDataHubLocale } from "@/lib/data-hub/data-hub-i18n";
-import { DATA_HUB_TABS, parseDataHubTab } from "@/lib/data-hub/data-hub-types";
+import { parseDataHubTab, visibleDataHubTabs, type DataHubTab } from "@/lib/data-hub/data-hub-types";
+import { hasAnyPermission } from "@/lib/rbac/forbidden";
 import type { AuthSession } from "@/lib/require-auth";
 import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 import { DATA_HUB_DENIED, deniedRedirectHref } from "@/lib/rbac/project-gate-model";
 
-// 07 · Data Hub (OGS-83 · DATA-03/04): 2 tab trên URL — ?tab=agents (Agent Control, &bot=<id> mở 1 bot) · ?tab=kpi (Từ điển KPI &
-// Công thức, &kpi=<id> mở 1 KPI). Xem: mọi người dùng đăng nhập (như trước); sửa theo quyền datahub.* (CEO / Admin) — action kiểm lại.
+// 07 · Hệ thống (OGS-183 — trước là Data Hub, OGS-83 · DATA-03/04): 3 tab trên URL — ?tab=agents (Agent Control, &bot=<id> mở 1 bot) ·
+// ?tab=kpi (Từ điển KPI & Công thức, &kpi=<id> mở 1 KPI) · ?tab=roles (Quyền theo vai trò — bảng chỉ xem, chỉ người có modulemap.view
+// = CEO / Admin như trang Bản đồ module cũ; người khác không thấy tab, mở thẳng link → màn Không có quyền 403). Xem: mọi người dùng đăng nhập (như trước); sửa theo quyền datahub.* (CEO / Admin) — action kiểm lại.
 // Công thức nội bộ không gửi xuống khi thiếu datahub.formula.view. OGS-146: xem cần quyền "datahub.view". Ngôn ngữ: lựa chọn chung VI | EN của người dùng (OGS-73).
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -26,7 +29,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function DataHubPage({ searchParams }: { searchParams: SearchParams }) {
-  const [params, appLocale] = await Promise.all([searchParams, getLocale()]);
+  const [params, appLocale, tHub] = await Promise.all([searchParams, getLocale(), getTranslations("components.dataHub")]);
   const locale = parseDataHubLocale(appLocale);
   let access: { session: AuthSession; viewer: DataHubViewer };
   try {
@@ -35,16 +38,25 @@ export default async function DataHubPage({ searchParams }: { searchParams: Sear
     unstable_rethrow(err);
     // OGS-146: thiếu quyền Xem Data Hub (gõ thẳng URL) → về Trang chủ kèm thông báo "Không có quyền".
     if (err instanceof ActionError && err.message === DATA_HUB_DENIED) redirect(deniedRedirectHref(MY_WORK_HREF, "data-hub"));
-    if (err instanceof ActionError) return <ScreenForbidden title={dt("page.title", undefined, locale)} message={actionErrorMessage(err, err.message)} />;
+    if (err instanceof ActionError) return <ScreenForbidden title={tHub("title")} message={actionErrorMessage(err, err.message)} />;
     throw err;
   }
 
   const tab = parseDataHubTab(params.tab);
-  const tabs = DATA_HUB_TABS.map((key) => ({ key, label: dt(key === "agents" ? "tab.agents" : "tab.kpi", undefined, locale), href: `/data-hub?tab=${key}` }));
+  const canViewRoles = await hasAnyPermission(access.session.user.id, ["modulemap.view"]);
+  // Tab Quyền theo vai trò ngoài quyền (gõ thẳng URL) → màn Không có quyền, như link cũ /module-map.
+  if (tab === "roles" && !canViewRoles) forbidden();
+  const tabLabel = (key: DataHubTab) => (key === "roles" ? tHub("tabRoles") : dt(key === "agents" ? "tab.agents" : "tab.kpi", undefined, locale));
+  const tabs = visibleDataHubTabs(canViewRoles).map((key) => ({ key, label: tabLabel(key), href: `/data-hub?tab=${key}` }));
 
   let body: ReactNode;
   try {
-    body = tab === "agents" ? await renderAgents(access, one(params.bot)) : await renderKpi(access.viewer, one(params.kpi));
+    body =
+      tab === "roles"
+        ? <RoleMatrixPanel />
+        : tab === "agents"
+          ? await renderAgents(access, one(params.bot))
+          : await renderKpi(access.viewer, one(params.kpi));
   } catch (err) {
     unstable_rethrow(err);
     console.error("[data-hub] tải tab lỗi", err);
@@ -57,7 +69,7 @@ export default async function DataHubPage({ searchParams }: { searchParams: Sear
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-[12px] text-slate-500">{dt("page.note", undefined, locale)}</p>
         </div>
-        <OsTabs tabs={tabs} active={tab} ariaLabel={dt("page.title", undefined, locale)} />
+        <OsTabs tabs={tabs} active={tab} ariaLabel={tHub("title")} />
         {body}
       </div>
     </DataHubLocaleProvider>

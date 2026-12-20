@@ -49,7 +49,7 @@ export function ProductLineEditor({
       </div>
 
       <div className="max-w-xl">
-        <form onSubmit={handleSubmit} className="space-y-4 self-start rounded-xl border border-slate-200/60 bg-white p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+        <form onSubmit={handleSubmit} className="space-y-4 self-start rounded-xl border border-slate-200/60 bg-white p-4 shadow-none">
           <div className="space-y-2">
             <Label htmlFor="name" className="text-[13px] font-medium text-slate-700">Name</Label>
             <Input id="name" name="name" defaultValue={product.name} required className="h-10 border-slate-200 bg-slate-50/50 text-sm" />

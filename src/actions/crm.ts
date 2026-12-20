@@ -38,6 +38,7 @@ import {
 import { planCustomerStatus, setCustomerStatus } from "@/lib/crm/customer-status-db";
 import { canonicalDealStage, stagePhaseError } from "@/lib/crm/deal-model";
 import { parseInput } from "@/lib/validations/goal";
+import { QUOTE_MSG } from "@/lib/quotes/quote-model";
 import { asLogValue, CUSTOMER_FIELDS, customerCreateSchema, customerExtrasSchema, customerPatchSchema, toCustomerPatch } from "@/lib/crm/customer-patch";
 import {
   CUSTOMER_GROUP_FIELD,
@@ -559,9 +560,19 @@ export async function deleteCustomer(id: string) {
   const access = await loadCustomerAccess(session, id);
   assertCustomerCan(access, "delete");
   const { id: customerId, spaceId } = access.customer;
-  await db.crmCustomer.delete({ where: { id: customerId } });
+  // OGS-176: báo giá đã được khách xác nhận giữ lại (quote_confirmations onDelete Restrict) → báo rõ thay vì lỗi khoá ngoại.
+  if (await hasConfirmedQuote(customerId)) throw new ActionError(QUOTE_MSG.customerHasConfirmed);
+  try {
+    await db.crmCustomer.delete({ where: { id: customerId } });
+  } catch (err) {
+    if (isForeignKeyError(err) && (await hasConfirmedQuote(customerId))) throw new ActionError(QUOTE_MSG.customerHasConfirmed);
+    throw err;
+  }
   revalidatePath(`/spaces/${spaceId}`);
 }
+
+const hasConfirmedQuote = async (customerId: string): Promise<boolean> =>
+  (await db.quoteConfirmation.count({ where: { quote: { clientId: customerId } } })) > 0;
 
 /** Số khách tối đa của 1 lần xoá hàng loạt. */
 const BULK_DELETE_MAX = 500;
@@ -603,10 +614,19 @@ export async function deleteCustomers(spaceId: string, ids: string[]): Promise<B
       result.skipped.push({ id: customer.id, name: customer.name, reason: customerDeniedMessage(policy.has, "delete") });
       continue;
     }
+    if (await hasConfirmedQuote(customer.id)) {
+      result.skipped.push({ id: customer.id, name: customer.name, reason: QUOTE_MSG.customerHasConfirmed });
+      continue;
+    }
     try {
       await db.crmCustomer.delete({ where: { id: customer.id } });
       result.deleted++;
     } catch (err) {
+      // Vừa có xác nhận báo giá (OGS-176 — khoá ngoại Restrict) → bỏ qua kèm lý do.
+      if (isForeignKeyError(err) && (await hasConfirmedQuote(customer.id))) {
+        result.skipped.push({ id: customer.id, name: customer.name, reason: QUOTE_MSG.customerHasConfirmed });
+        continue;
+      }
       // Khách vừa bị người khác xoá (P2025).
       if ((err as { code?: unknown }).code !== "P2025") throw err;
       result.skipped.push({ id: customer.id, name: customer.name, reason: CUSTOMER_NOT_FOUND });

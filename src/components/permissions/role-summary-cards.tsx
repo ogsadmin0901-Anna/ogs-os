@@ -60,7 +60,7 @@ export function RoleSummaryCards({ roles, groups, rules, current, dirtyRoles, hi
           <li
             key={role.key}
             {...clickable}
-            className={`w-[220px] shrink-0 snap-start rounded-lg border bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:w-auto ${
+            className={`w-[220px] shrink-0 snap-start rounded-lg border bg-white px-3 py-2.5 shadow-none sm:w-auto ${
               onSelect
                 ? "cursor-pointer transition-[border-color,box-shadow,background-color] hover:border-blue-300 hover:bg-blue-50/30 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
                 : ""

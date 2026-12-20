@@ -35,7 +35,7 @@ export function NotificationGroupFilter({
             onClick={() => onChange(choice)}
             data-notification-group={choice}
             className={cn(
-              "shrink-0 rounded-full border font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:opacity-60",
+              "shrink-0 rounded-lg border font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:opacity-60",
               compact ? "px-2.5 py-0.5 text-[11px]" : "px-3 py-1 text-[12px]",
               active ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50",
             )}

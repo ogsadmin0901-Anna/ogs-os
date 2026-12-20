@@ -13,6 +13,7 @@ import type { MyWorkSection } from "@/lib/my-work-sections-model";
 import type { Translate } from "@/i18n/translate";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/screen-state";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
 
 // "Việc của tôi" tách 3 tab (OGS-151): Việc của tôi · Deal tôi phụ trách · AI cần tôi xử lý (chỉ Admin hệ thống). Thanh tab ngang dùng
 // chung máy tính + điện thoại; danh sách Deal (bấm = mở Deal ở hồ sơ khách) và danh sách việc AI (bấm = mở việc như trang "Chờ tôi").
@@ -75,7 +76,7 @@ export function MyWorkSectionTabs({
       role="tablist"
       aria-label={t("nhomViec")}
       onKeyDown={onKeyDown}
-      className={cn("flex max-w-full gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-slate-100 p-1 md:inline-flex", className)}
+      className={cn(OS_TAB_BAR_CLASS, "md:inline-flex", className)}
     >
       {sections.map((section) => {
         const active = section === value;
@@ -88,11 +89,7 @@ export function MyWorkSectionTabs({
             tabIndex={active ? 0 : -1}
             data-my-work-section={section}
             onClick={() => !active && onChange(section)}
-            className={cn(
-              "inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors md:h-9",
-              FOCUS_RING,
-              active ? "bg-white text-blue-700 shadow-sm" : "text-slate-600 hover:text-slate-900",
-            )}
+            className={cn(osTabClass(active), "min-h-11 md:min-h-10")}
           >
             <MyWorkKindIcon kind={SECTION_KIND[section]} className="h-5 w-5" />
             {t(section)}
@@ -117,7 +114,7 @@ const ROW_LINK = cn(
   "flex min-h-[56px] items-start gap-3 px-3.5 py-3 transition-colors hover:bg-slate-50 active:bg-slate-100 sm:px-4",
   FOCUS_RING,
 );
-const LIST = "divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]";
+const LIST = "divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-none";
 
 // ---------- Deal tôi phụ trách ----------
 

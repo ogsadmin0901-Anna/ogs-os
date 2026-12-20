@@ -155,7 +155,7 @@ export function PersonPicker({ me, people, value, onChange }: PersonPickerProps)
         aria-expanded={open}
         aria-label={t("lichCua", { name })}
         title={isMe ? t("dangXemLichCuaToi") : t("dangXemLichCua", { name: current.name })}
-        className={`inline-flex h-9 min-w-0 items-center gap-1.5 rounded-full border pl-1.5 pr-2.5 text-[13px] transition-colors @max-[40rem]:gap-1 @max-[40rem]:pr-2 ${FOCUS_RING} focus-visible:ring-offset-1 ${
+        className={`inline-flex h-9 min-w-0 items-center gap-1.5 rounded-lg border pl-1.5 pr-2.5 text-[13px] transition-colors @max-[40rem]:gap-1 @max-[40rem]:pr-2 ${FOCUS_RING} focus-visible:ring-offset-1 ${
           open || !isMe ? "border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100" : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
         }`}
       >

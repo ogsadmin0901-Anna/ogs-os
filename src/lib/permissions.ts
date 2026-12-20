@@ -127,10 +127,10 @@ export async function getSpaceMemberRole(spaceId: string, userId: string): Promi
 export async function userHasPermission(userId: string, spaceId: string, permission: AccessLevel): Promise<boolean> {
   if (!isId(userId) || !isId(spaceId)) return false;
   const [user, membership] = await Promise.all([
-    db.user.findUnique({ where: { id: userId }, select: { role: true, locked: true } }),
+    db.user.findUnique({ where: { id: userId }, select: { role: true, accountStatus: true } }),
     getSpaceMembership(spaceId, userId),
   ]);
-  if (!user || user.locked) return false;
+  if (!user || user.accountStatus === "LOCKED") return false;
   return decideSpaceAccess({ userId, spaceId, isAdmin: user.role === "ADMIN", membership }, permission);
 }
 
@@ -146,10 +146,10 @@ export async function userHasOwnedPermission(
 ): Promise<boolean> {
   if (!isId(userId) || !isId(spaceId)) return false;
   const [user, membership] = await Promise.all([
-    db.user.findUnique({ where: { id: userId }, select: { role: true, locked: true } }),
+    db.user.findUnique({ where: { id: userId }, select: { role: true, accountStatus: true } }),
     getSpaceMembership(spaceId, userId),
   ]);
-  if (!user || user.locked) return false;
+  if (!user || user.accountStatus === "LOCKED") return false;
   return decideOwnedAccess({ userId, spaceId, isAdmin: user.role === "ADMIN", membership }, permission, isOwn);
 }
 

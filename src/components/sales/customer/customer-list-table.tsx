@@ -588,7 +588,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
       <>
       <CustomerCards rows={rows} metrics={metrics} activeId={activeId} onOpen={onOpen} emptyText={noRowsText} statusLabel={statusLabelOf} statusColor={statusColorOf} />
       {/* Máy tính / tablet: bảng cuộn trong khung riêng — header + cột đầu (tên khách) cố định khi cuộn (OGS-74); trang không cuộn ngang. */}
-      <div className="hidden max-h-[calc(100dvh-220px)] min-h-[160px] overflow-auto rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] scrollbar-thin md:block">
+      <div className="hidden max-h-[calc(100dvh-220px)] min-h-[160px] overflow-auto rounded-xl border border-slate-200/70 bg-white shadow-none scrollbar-thin md:block">
         <table className="w-full border-separate border-spacing-0 text-[13px]" style={{ minWidth: Math.max(760, shownColumns.length * 130 + (selection ? 40 : 0)) }} aria-label={tr("danhSachKhachHang")}>
           <thead>
             <tr className="text-left">
@@ -734,7 +734,7 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
                 };
                 const active = c.id === activeId;
                 // Nền đặt ở từng ô (ô cố định khi cuộn ngang cần nền đặc).
-                const bg = active ? "bg-[#E8F0EA]" : rowIndex === cursor ? "bg-slate-100" : checked ? "bg-blue-50/60 group-hover:bg-blue-50" : "bg-white group-hover:bg-slate-50";
+                const bg = active ? "bg-os-soft" : rowIndex === cursor ? "bg-slate-100" : checked ? "bg-blue-50/60 group-hover:bg-blue-50" : "bg-white group-hover:bg-slate-50";
                 return (
                   <tr key={c.id} data-row-index={rowIndex} onClick={() => { setCursor(rowIndex); onOpen(c.id); }} aria-selected={selection ? checked : undefined}
                     aria-current={active ? "true" : undefined}
@@ -848,7 +848,7 @@ function CustomerCards({
             <button
               type="button"
               onClick={() => onOpen(c.id)}
-              className={`block w-full rounded-xl border bg-white p-3.5 text-left shadow-[0_1px_2px_rgba(16,40,24,0.06)] transition-colors active:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--os-accent)] ${
+              className={`block w-full rounded-xl border bg-white p-3.5 text-left shadow-none transition-colors active:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--os-accent)] ${
                 c.id === activeId ? "border-[var(--os-accent)]" : "border-[var(--os-line)]"
               }`}
             >

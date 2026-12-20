@@ -42,6 +42,8 @@ interface RoleDetailPanelProps {
   canEditInfo: boolean;
   saving: boolean;
   onChangePerms: (roleKey: string, next: string[]) => void;
+  /** Dòng quyền người xem không sửa được (ô lương chỉ CEO — OGS-168). */
+  lockedRows?: { keys: ReadonlySet<string>; reason: string };
   /** Lưu: info = null khi tên / màu / mô tả không đổi (hoặc không có quyền đổi). Trả true khi lưu xong hết → đóng ngăn. */
   onSave: (info: RoleInfo | null) => Promise<boolean>;
   onDelete: () => void;
@@ -160,6 +162,7 @@ export function RoleDetailPanel(props: RoleDetailPanelProps) {
             busy={saving}
             onChange={props.onChangePerms}
             legend={props.legend}
+            lockedRows={props.lockedRows}
           />
         </section>
 

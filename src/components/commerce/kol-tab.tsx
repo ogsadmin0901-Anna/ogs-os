@@ -155,10 +155,10 @@ export function KolTab({
                 }
                 onDragLeave={canManage ? () => setOverCol((c) => (c === status ? null : c)) : undefined}
                 onDrop={canManage ? onDrop(status) : undefined}
-                className={cn("flex min-w-0 flex-col rounded-lg bg-[#F1F5F2] p-2 transition-colors", isOver && "bg-[#E1EEDF] ring-2 ring-[#1E3A2B]/30")}
+                className={cn("flex min-w-0 flex-col rounded-lg bg-os-page p-2 transition-colors", isOver && "bg-os-accent-soft ring-2 ring-os-accent/30")}
               >
                 <header className="mb-2 flex items-center justify-between gap-2 px-1">
-                  <h3 className="truncate text-[12px] font-bold text-[#1A2B20]">{t(statusLabelKey(status))}</h3>
+                  <h3 className="truncate text-[12px] font-bold text-os-ink">{t(statusLabelKey(status))}</h3>
                   <span data-commerce-kol-count={status} className="rounded-full bg-white px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600">
                     {stats.byStatus[status]}
                   </span>
@@ -223,14 +223,14 @@ function KolCard({
       onDragStart={canManage ? onDragStart : undefined}
       onDragEnd={canManage ? onDragEnd : undefined}
       className={cn(
-        "min-w-0 rounded-md border bg-white p-2.5 text-[12px] shadow-[0_1px_2px_rgba(16,40,24,0.06)]",
-        card.missingPostUrl ? "border-red-200" : "border-[#E5EAE6]",
+        "min-w-0 rounded-md border bg-white p-2.5 text-[12px] shadow-none",
+        card.missingPostUrl ? "border-red-200" : "border-os-line",
         canManage && "cursor-grab active:cursor-grabbing",
         dragging && "opacity-50",
       )}
     >
       <button type="button" onClick={onOpen} className="block w-full min-w-0 text-left">
-        <span className="block break-words font-semibold text-[#1A2B20] hover:underline">{card.creatorName}</span>
+        <span className="block break-words font-semibold text-os-ink hover:underline">{card.creatorName}</span>
         {card.product && <span className="mt-0.5 block break-words text-slate-600">{card.product}</span>}
         <span className="mt-0.5 block truncate text-[11px] text-slate-500">
           {t("filter.pic")}: {card.pic?.name ?? "—"}
@@ -255,7 +255,7 @@ function KolCard({
         {card.missingPostUrl && <StatusChip label={t("kol.flag.missingPost")} tone="red" />}
         {card.archived && <StatusChip label={t("flag.archived")} tone="gray" />}
         {card.postUrl ? (
-          <a href={card.postUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-[11px] text-[#377301] underline underline-offset-2">
+          <a href={card.postUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-[11px] text-os-accent underline underline-offset-2">
             <ExternalLink size={11} aria-hidden /> {t("kol.card.openPost")}
           </a>
         ) : (

@@ -14,7 +14,7 @@ import { useTranslations } from "next-intl";
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 focus-visible:ring-offset-1";
 const ICON_BTN = `inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200 @max-md:w-8 @max-xs:w-7 ${FOCUS_RING}`;
-const TOGGLE_BTN = `inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full border text-[13px] font-medium transition-colors @max-md:w-8 @min-[80rem]:w-auto @min-[80rem]:px-3 ${FOCUS_RING}`;
+const TOGGLE_BTN = `inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-[13px] font-medium transition-colors @max-md:w-8 @min-[80rem]:w-auto @min-[80rem]:px-3 ${FOCUS_RING}`;
 const TOGGLE_ON = "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100";
 const TOGGLE_OFF = "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900";
 const TOGGLE_LABEL = "@max-[80rem]:sr-only";
@@ -55,7 +55,7 @@ export function CalendarToolbar(props: CalendarToolbarProps) {
             onClick={props.onToday}
             aria-keyshortcuts="t"
             title={t("veTuanNayT")}
-            className={`mr-1 inline-flex h-9 shrink-0 items-center rounded-full border border-slate-300 bg-white px-4 text-[13px] font-semibold text-slate-800 transition-colors hover:bg-slate-50 active:bg-slate-100 @max-md:px-3 @max-xs:mr-0 @max-xs:px-2.5 ${FOCUS_RING}`}
+            className={`mr-1 inline-flex h-9 shrink-0 items-center rounded-lg border border-slate-300 bg-white px-4 text-[13px] font-semibold text-slate-800 transition-colors hover:bg-slate-50 active:bg-slate-100 @max-md:px-3 @max-xs:mr-0 @max-xs:px-2.5 ${FOCUS_RING}`}
           >
             {t("homNay")}
           </button>

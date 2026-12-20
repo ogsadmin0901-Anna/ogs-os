@@ -12,57 +12,52 @@ import { DataTable, type DataColumn } from "@/components/os/data-table";
 // OGS-74). Không dùng hook → dùng được ở server lẫn client component, trừ OsTable (cột là hàm → client component; vỏ của DataTable).
 // Màn nào đặt vào khung thì lấy từ đây, không tự vẽ lại.
 
-/** Bảng màu OGS (Mockup V3). */
+/** Bảng màu OGS — theme tối giản (OGS-183). Giá trị là biến CSS khai ở src/app/globals.css (file token duy nhất). */
 export const OS_COLORS = {
-  /** Nền sidebar, banner, nút chính. */
-  dark: "#1E3A2B",
-  /** Mục sidebar đang mở. */
-  darkActive: "#2F5A3F",
-  /** Xanh logo — gạch chân tab. */
-  accent: "#377301",
-  /** Nền vùng nội dung, kẻ dòng bảng. */
-  page: "#EEF2EF",
-  /** Nền KPI, header bảng. */
-  soft: "#E8F0EA",
-  /** Nền ô tìm, ô nhập, cột kanban. */
-  input: "#F3F6F4",
-  /** Đường kẻ header. */
-  line: "#E5EAE6",
-  /** Chữ phụ (breadcrumb). */
-  muted: "#6B7A70",
-  /** Số KPI. */
-  ink: "#1A2B20",
+  /** Chữ đậm (tên cũ — trước là nền sidebar xanh đậm). */
+  dark: "var(--os-dark)",
+  /** Nền mục menu đang mở. */
+  darkActive: "var(--os-dark-active)",
+  /** Màu nhấn duy nhất — nút chính, gạch chân tab, thanh tiến độ. */
+  accent: "var(--os-accent)",
+  /** Nền trang. */
+  page: "var(--os-page)",
+  /** Nền đầu bảng, ô rê chuột. */
+  soft: "var(--os-soft)",
+  /** Nền ô tìm, cột kanban. */
+  input: "var(--os-input)",
+  /** Viền 1px. */
+  line: "var(--os-line)",
+  /** Chữ phụ. */
+  muted: "var(--os-muted)",
+  /** Chữ chính, số KPI. */
+  ink: "var(--os-ink)",
 } as const;
 
 /** Nút chính nhỏ (góc phải card, "+ Thêm khách"…). Dùng cho <button> / <Link>. */
 export const OS_ACTION_CLASS =
-  "inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md bg-[#1E3A2B] px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#2F5A3F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#377301]/50 disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-lg bg-os-primary px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-os-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/50 disabled:cursor-not-allowed disabled:opacity-60";
 
 // ---------- Banner ----------
 
 /**
- * Banner tiêu đề trang: nền xanh đậm, dòng nhỏ "OGS OS / …", tiêu đề lớn (không kèm số mục — OGS-88 / OGS-100), góc phải có thể có
- * chip. Chỉ hiện từ 768px: điện thoại đã có tiêu đề trên thanh trên (OGS-100 — không lặp tiêu đề).
+ * Tiêu đề trang (theme tối giản — OGS-183): chữ đậm 600 trên nền trang, 32px (điện thoại 26px), không còn banner xanh đậm; dòng
+ * "OGS OS / …" đã có ở breadcrumb nên không lặp. Thanh trên điện thoại chỉ còn logo / tên space nên tiêu đề hiện ở mọi cỡ màn.
+ * Góc phải có thể có chip — chỉ từ 768px (điện thoại: chọn space nằm ở thanh trên). `eyebrow` giữ trong props cho chỗ gọi cũ, không hiện.
  */
-export function PageBanner({ eyebrow, title, right, className }: { eyebrow: string; title: string; right?: ReactNode; className?: string }) {
+export function PageBanner({ title, right, className }: { eyebrow?: string; title: string; right?: ReactNode; className?: string }) {
   return (
-    <section
-      data-os-banner
-      className={cn("mb-4 hidden min-h-[72px] items-center justify-between gap-3 rounded-[10px] bg-[var(--os-dark)] px-4 py-3 md:flex md:px-5", className)}
-    >
-      <div className="min-w-0">
-        <p className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-white/60">{eyebrow}</p>
-        <h1 className="mt-0.5 truncate text-[18px] font-bold leading-tight text-white md:text-[22px]">{title}</h1>
-      </div>
-      {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
+    <section data-os-banner className={cn("mb-[var(--os-block-gap)] flex min-h-10 items-center justify-between gap-3", className)}>
+      <h1 className="min-w-0 truncate text-[length:var(--os-title-size-mobile)] font-semibold leading-tight text-os-ink md:text-[length:var(--os-title-size)]">{title}</h1>
+      {right && <div className="hidden shrink-0 items-center gap-2 md:flex">{right}</div>}
     </section>
   );
 }
 
-/** Chip nhỏ viền trắng mảnh trên banner (vd "Theo quyền"). */
+/** Nhãn nhỏ viền mảnh cạnh tiêu đề trang (vd "Theo quyền"). */
 export function BannerChip({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex h-6 items-center rounded-full border border-white/40 px-2.5 text-[11px] font-medium text-white">{children}</span>
+    <span className="inline-flex h-6 items-center rounded-md border border-os-line bg-os-surface px-2 text-[11px] font-medium text-os-muted">{children}</span>
   );
 }
 
@@ -80,13 +75,16 @@ export interface OsTab {
   chip?: string;
 }
 
-/** Thanh tab dưới banner: nền trắng bo 8px, cao 40px; tab đang chọn chữ đậm xanh, gạch chân 2px xanh logo. Cuộn ngang trong thanh khi hẹp. */
+/**
+ * Thanh tab (theme tối giản — OGS-183): chữ thường 14px, cao 44px, cách nhau 28px, không nền / không dạng viên; tab đang chọn đậm 600
+ * + gạch chân xanh 2px, kẻ 1px dưới cả thanh. Cuộn ngang trong thanh khi hẹp.
+ */
 export function OsTabs({ tabs, active, className, ariaLabel: ariaLabelProp }: { tabs: readonly OsTab[]; active: string; className?: string; ariaLabel?: string }) {
   const tr = useTranslations("components.os.osUi");
   const ariaLabel = ariaLabelProp ?? tr("tab");
   return (
-    <ScrollTabsNav ariaLabel={ariaLabel} activeKey={active} className={cn("mb-4 rounded-lg bg-white px-2", className)}>
-      <ul className="flex h-11 min-w-max items-stretch gap-1 md:h-10">
+    <ScrollTabsNav ariaLabel={ariaLabel} activeKey={active} className={cn("mb-[var(--os-block-gap)] border-b border-os-line", className)}>
+      <ul className="flex h-[var(--os-tab-h)] min-w-max items-stretch gap-[var(--os-tab-gap)]">
         {tabs.map((t) => {
           const on = t.key === active;
           return (
@@ -95,16 +93,16 @@ export function OsTabs({ tabs, active, className, ariaLabel: ariaLabelProp }: { 
                 href={t.href}
                 aria-current={on ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-1.5 border-b-2 px-2.5 text-[12px] transition-colors",
-                  on ? "border-[#377301] font-semibold text-[#1E3A2B]" : "border-transparent text-slate-600 hover:text-slate-900",
-                  t.danger && !on && "text-red-600",
+                  "-mb-px flex items-center gap-1.5 border-b-2 text-[14px] transition-colors",
+                  on ? "border-os-accent font-semibold text-os-ink" : "border-transparent font-medium text-os-muted hover:text-os-ink",
+                  t.danger && !on && "text-os-danger",
                 )}
               >
-                <span className={cn(t.danger && "text-red-600")}>
+                <span className={cn(t.danger && "text-os-danger")}>
                   {t.label}
                   {t.count !== undefined && ` · ${t.count}`}
                 </span>
-                {t.chip && <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold text-amber-700">{t.chip}</span>}
+                {t.chip && <span className="rounded-md border border-os-line px-1.5 py-0.5 text-[10px] font-medium text-os-muted">{t.chip}</span>}
               </Link>
             </li>
           );
@@ -114,9 +112,22 @@ export function OsTabs({ tabs, active, className, ariaLabel: ariaLabelProp }: { 
   );
 }
 
+/**
+ * Thanh tab gạch chân cho thanh tab tự dựng (nút role="tab", link…) — cùng dáng OsTabs (theme tối giản — OGS-183): khung kẻ 1px dưới,
+ * tab chữ thường; tab đang chọn chữ đậm + gạch chân xanh 2px. Không dùng kiểu nút dạng viên / nền xám bọc tab.
+ */
+export const OS_TAB_BAR_CLASS = "os-no-scrollbar flex min-w-0 max-w-full items-stretch gap-[var(--os-tab-gap)] overflow-x-auto border-b border-os-line";
+
+export function osTabClass(on: boolean): string {
+  return cn(
+    "-mb-px inline-flex min-h-[var(--os-tab-h)] shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-accent/40",
+    on ? "border-os-accent font-semibold text-os-ink" : "border-transparent font-medium text-os-muted hover:text-os-ink",
+  );
+}
+
 // ---------- Card ----------
 
-/** Khối nội dung: nền trắng bo 10px, viền trái 3px xanh đậm, số mục nhỏ + tiêu đề đậm, nút hành động góc phải. */
+/** Khối nội dung (thẻ): nền trắng, viền 1px, bo 12px, không bóng; tiêu đề đậm, nút hành động góc phải. */
 export function SectionCard({
   num,
   title,
@@ -141,12 +152,12 @@ export function SectionCard({
   return (
     <section
       id={id}
-      className={cn("mb-4 min-w-0 rounded-[10px] border-l-[3px] border-[#1E3A2B] bg-white p-4 shadow-[0_1px_2px_rgba(16,40,24,0.06)]", className)}
+      className={cn("mb-[var(--os-block-gap)] min-w-0 rounded-xl border border-os-line bg-os-surface p-5", className)}
     >
       <header className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           {num && <p className="text-[10px] font-medium text-slate-500">{num}</p>}
-          <h2 className={cn("text-[16px] font-bold leading-snug", danger ? "text-red-600" : "text-[#1A2B20]")}>{title}</h2>
+          <h2 className={cn("text-[16px] font-semibold leading-snug", danger ? "text-os-danger" : "text-os-ink")}>{title}</h2>
           {subtitle && <p className="mt-0.5 text-[12px] text-slate-500">{subtitle}</p>}
         </div>
         {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
@@ -156,14 +167,76 @@ export function SectionCard({
   );
 }
 
+// ---------- Số / tiền ----------
+
+/**
+ * Tiền đủ chữ số (vd "17.000.000.000 ₫" — không viết tắt): số dạng tabular, ký hiệu ₫ nhỏ hơn và màu xám --os-unit (theme tối giản — OGS-183).
+ * Nhận chuỗi đã định dạng (formatVnd / formatMoney); chuỗi không có "₫" hiện nguyên.
+ */
+export function MoneyText({ value, className, unitClassName }: { value: string; className?: string; unitClassName?: string }) {
+  const i = value.lastIndexOf("₫");
+  if (i < 0) return <span className={cn("tabular-nums", className)}>{value}</span>;
+  return (
+    <span className={cn("tabular-nums", className)}>
+      {value.slice(0, i).trimEnd()}
+      <span className={cn("ml-[0.25em] text-[0.6em] font-medium text-os-unit", unitClassName)}>₫</span>
+      {value.slice(i + 1)}
+    </span>
+  );
+}
+
 // ---------- KPI ----------
 
+/** Màu chấm trạng thái 8px (theme tối giản — OGS-183): đỏ chỉ cho mục gấp nhất, cam, xám; xanh = đạt / tốt. */
+export type OsDotTone = "red" | "orange" | "gray" | "green";
+
+const DOT_CLASS: Record<OsDotTone, string> = {
+  red: "bg-os-danger",
+  orange: "bg-os-warning",
+  gray: "bg-os-neutral-status",
+  green: "bg-os-accent",
+};
+
+/** Chấm trạng thái 8px. */
+export function OsDot({ tone, className }: { tone: OsDotTone; className?: string }) {
+  return <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", DOT_CLASS[tone], className)} />;
+}
+
+/**
+ * Thanh tiến độ của thẻ KPI (bản dựng thử CEO Overview): cao 6px, nền --os-line-soft, phần đã đạt màu nhấn; vạch mục tiêu 2×14px.
+ * `ratio` / `target` là tỉ lệ 0–1 (ngoài khoảng thì kẹp lại).
+ */
+export function KpiProgress({ ratio, target, label }: { ratio: number; target?: number; label?: string }) {
+  const pct = (v: number) => `${Math.round(Math.min(1, Math.max(0, v)) * 1000) / 10}%`;
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(Math.min(1, Math.max(0, ratio)) * 100)}
+      className="relative mt-3 h-1.5 rounded-full bg-os-line-soft"
+    >
+      <div className="h-full rounded-full bg-os-accent" style={{ width: pct(ratio) }} />
+      {target !== undefined && (
+        <span aria-hidden className="absolute top-1/2 h-3.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-os-ink" style={{ left: pct(target) }} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * Thẻ KPI (theme tối giản — OGS-183, số đo bản dựng thử CEO Overview): padding 20px; nhãn 13px; chấm + nhãn thay đổi (tuỳ chọn); số
+ * 26px đậm 600 dạng tabular canh phải (tiền: ₫ 16px màu --os-unit); dòng ước tính / ghi chú; thanh tiến độ có vạch mục tiêu (tuỳ chọn).
+ */
 export function KpiCard({
   label,
   value,
   hint,
   danger,
   chip,
+  change,
+  progress,
 }: {
   label: string;
   value: ReactNode;
@@ -172,34 +245,98 @@ export function KpiCard({
   danger?: boolean;
   /** Chip nhỏ góc phải ("Theo quyền"). */
   chip?: string;
+  /** Chấm + nhãn thay đổi ("+12% so với tháng trước"). */
+  change?: { label: string; tone: OsDotTone };
+  /** Thanh tiến độ: tỉ lệ đã đạt + vạch mục tiêu (0–1). */
+  progress?: { ratio: number; target?: number; label?: string };
 }) {
   return (
-    <div className="min-w-0 rounded-lg bg-[#E8F0EA] p-3">
+    <div className="min-w-0 rounded-xl border border-os-line bg-os-surface p-5">
       <div className="flex items-start justify-between gap-2">
-        <p className="truncate text-[11px] font-medium text-slate-600">{label}</p>
-        {chip && <span className="shrink-0 rounded-full border border-[#1E3A2B]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#1E3A2B]">{chip}</span>}
+        <p className="truncate text-[13px] font-medium text-os-muted">{label}</p>
+        {chip && <span className="shrink-0 rounded-md border border-os-line px-1.5 py-0.5 text-[11px] font-medium text-os-muted">{chip}</span>}
       </div>
-      <p className={cn("mt-1 text-[26px] font-bold leading-tight tabular-nums", danger ? "text-red-600" : "text-[#1A2B20]")}>{value}</p>
-      {hint && <p className="mt-0.5 text-[10px] text-slate-500">{hint}</p>}
+      {change && (
+        <p className="mt-1.5 flex min-w-0 items-center gap-1.5 text-[12px] text-os-muted">
+          <OsDot tone={change.tone} />
+          <span className="truncate">{change.label}</span>
+        </p>
+      )}
+      {/* Số dạng tabular, canh phải (theme tối giản — OGS-183). */}
+      <p className={cn("mt-2 text-right text-[26px] font-semibold leading-tight tabular-nums", danger ? "text-os-danger" : "text-os-ink")}>
+        {typeof value === "string" ? <MoneyText value={value} unitClassName="text-[16px]" /> : value}
+      </p>
+      {hint && <p className="mt-1 text-[12px] text-os-muted">{hint}</p>}
+      {progress && <KpiProgress {...progress} />}
     </div>
   );
 }
 
-/** Hàng KPI: 3 thẻ đều nhau (mặc định) hoặc 2 thẻ / hàng cho thẻ tiền lớn. Mobile xếp 1 cột. */
-export function KpiGrid({ cols = 3, children, className }: { cols?: 2 | 3; children: ReactNode; className?: string }) {
-  return <div className={cn("grid grid-cols-1 gap-3", cols === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2", className)}>{children}</div>;
+/**
+ * Hàng KPI: 4 thẻ (bản dựng thử CEO Overview — 2 cột khi màn dưới 1180px, 1 cột dưới 560px), 3 thẻ đều nhau (mặc định) hoặc 2 thẻ / hàng
+ * cho thẻ tiền lớn. Các thẻ cách nhau 16px.
+ */
+export function KpiGrid({ cols = 3, children, className }: { cols?: 2 | 3 | 4; children: ReactNode; className?: string }) {
+  const colClass = cols === 4 ? "min-[560px]:grid-cols-2 min-[1180px]:grid-cols-4" : cols === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2";
+  return <div className={cn("grid grid-cols-1 gap-4", colClass, className)}>{children}</div>;
+}
+
+// ---------- Key insights ----------
+
+export interface OsInsight {
+  key: string;
+  tone: OsDotTone;
+  /** Việc cần làm. */
+  title: string;
+  /** 1 dòng giải thích (không lặp số của thẻ KPI). */
+  detail?: string;
+  href?: string;
+}
+
+/**
+ * Danh sách Key insights (bản dựng thử CEO Overview): mỗi dòng padding 14px 20px, chấm 8px, tiêu đề 15px đậm 600, dòng giải thích 14px
+ * màu --os-ink-soft; kẻ 1px --os-line-soft giữa các dòng. Không tô nền dòng.
+ */
+export function InsightList({ items, className, ariaLabel }: { items: readonly OsInsight[]; className?: string; ariaLabel?: string }) {
+  return (
+    <ul aria-label={ariaLabel} className={cn("divide-y divide-os-line-soft overflow-hidden rounded-xl border border-os-line bg-os-surface", className)}>
+      {items.map((it) => {
+        const body = (
+          <>
+            <OsDot tone={it.tone} className="mt-[7px]" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold leading-snug text-os-ink">{it.title}</span>
+              {it.detail && <span className="mt-0.5 block text-[14px] leading-snug text-os-ink-soft">{it.detail}</span>}
+            </span>
+          </>
+        );
+        return (
+          <li key={it.key}>
+            {it.href ? (
+              <Link href={it.href} className="flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-os-page">
+                {body}
+              </Link>
+            ) : (
+              <div className="flex items-start gap-3 px-5 py-3.5">{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 // ---------- Chip trạng thái ----------
 
 export type StatusTone = "green" | "gray" | "red" | "yellow" | "blue";
 
+/** Nhãn trạng thái viền mảnh, nền trắng (theme tối giản — OGS-183: màu trạng thái không tô nền). */
 const TONE_CLASS: Record<StatusTone, string> = {
-  green: "bg-[#E1EEDF] text-[#1E3A2B]",
-  gray: "bg-slate-100 text-slate-600",
-  red: "bg-red-50 text-red-600",
-  yellow: "bg-amber-50 text-amber-700",
-  blue: "bg-sky-50 text-sky-700",
+  green: "border-os-accent/30 text-os-accent-ink",
+  gray: "border-os-line text-os-muted",
+  red: "border-red-200 text-os-danger",
+  yellow: "border-amber-200 text-amber-700",
+  blue: "border-sky-200 text-sky-700",
 };
 
 const TONE_BY_LABEL: Record<string, StatusTone> = {
@@ -227,7 +364,7 @@ export function statusTone(label: string): StatusTone {
 
 export function StatusChip({ label, tone }: { label: string; tone?: StatusTone }) {
   return (
-    <span title={label} className={cn("inline-flex max-w-full items-center truncate rounded-full px-2 py-0.5 text-[11px] font-semibold", TONE_CLASS[tone ?? statusTone(label)])}>
+    <span title={label} className={cn("inline-flex max-w-full items-center truncate rounded-md border bg-os-surface px-2 py-0.5 text-[11px] font-medium", TONE_CLASS[tone ?? statusTone(label)])}>
       {label}
     </span>
   );
@@ -291,7 +428,7 @@ export function OsTable<T>({
       cell: (row) => {
         const href = openHref(row);
         return href ? (
-          <Link href={href} className="inline-flex h-7 items-center rounded bg-[#1E3A2B] px-2 text-[11px] font-semibold text-white hover:bg-[#2F5A3F]">
+          <Link href={href} className="inline-flex h-7 items-center rounded-lg bg-os-primary px-2 text-[11px] font-semibold text-white hover:bg-os-primary-hover">
             {openLabel}
           </Link>
         ) : null;
@@ -340,24 +477,24 @@ export function OsKanban({ columns }: { columns: readonly OsKanbanColumn[] }) {
       style={{ ["--os-kanban-cols" as string]: String(Math.max(columns.length, 1)) }}
     >
       {columns.map((col) => (
-        <div key={col.key} className="w-[85%] min-w-0 shrink-0 snap-start rounded-lg bg-[#F3F6F4] p-2 sm:w-auto">
-          <p className="mb-2 px-1 text-[11px] font-bold text-[#1A2B20]">
+        <div key={col.key} className="w-[85%] min-w-0 shrink-0 snap-start rounded-xl bg-os-input p-2 sm:w-auto">
+          <p className="mb-2 px-1 text-[11px] font-semibold text-os-ink">
             {col.title} <span className="font-semibold text-slate-500">{col.cards.length}</span>
           </p>
           <div className="space-y-2">
             {col.cards.map((card) => {
               const body = (
                 <>
-                  <p className="break-words text-[14px] font-bold text-[#1A2B20] md:text-[12px]">{card.title}</p>
+                  <p className="break-words text-[14px] font-semibold text-os-ink md:text-[12px]">{card.title}</p>
                   {card.sub && <p className="mt-0.5 text-[13px] text-slate-600 md:text-[11px]">{card.sub}</p>}
                 </>
               );
               return card.href ? (
-                <Link key={card.id} href={card.href} className="block rounded-md bg-white p-2 shadow-[0_1px_2px_rgba(16,40,24,0.06)] hover:ring-1 hover:ring-[#1E3A2B]/20">
+                <Link key={card.id} href={card.href} className="block rounded-lg border border-os-line bg-os-surface p-2 hover:border-os-accent/40">
                   {body}
                 </Link>
               ) : (
-                <div key={card.id} className="rounded-md bg-white p-2 shadow-[0_1px_2px_rgba(16,40,24,0.06)]">
+                <div key={card.id} className="rounded-lg border border-os-line bg-os-surface p-2">
                   {body}
                 </div>
               );
@@ -389,7 +526,7 @@ export function FormField({ label, htmlFor, children, className }: { label: stri
 }
 
 export const OS_INPUT_CLASS =
-  "h-8 w-full rounded-md border border-[#E5EAE6] bg-[#F3F6F4] px-2.5 text-[12px] text-slate-800 placeholder:text-slate-400 focus:border-[#377301] focus:outline-none focus:ring-2 focus:ring-[#377301]/20";
+  "h-8 w-full rounded-lg border border-os-line bg-os-surface px-2.5 text-[12px] text-slate-800 placeholder:text-slate-400 focus:border-os-accent focus:outline-none focus:ring-2 focus:ring-os-accent/20";
 
 // ---------- Chân trang / Sắp có ----------
 

@@ -72,7 +72,7 @@ export function RoadmapToolbar(props: RoadmapToolbarProps) {
 
   return (
     <div role="search" aria-label="Lọc roadmap"
-      className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/60 bg-white p-3 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] sm:gap-3">
+      className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/60 bg-white p-3 shadow-none sm:gap-3">
       <SegmentedSwitch strong label="Kiểu xem" value={props.view} options={VIEW_OPTIONS} onChange={props.onViewChange} />
       <div className="relative w-full min-w-0 sm:w-[220px]">
         <Search size={14} aria-hidden className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-500" />

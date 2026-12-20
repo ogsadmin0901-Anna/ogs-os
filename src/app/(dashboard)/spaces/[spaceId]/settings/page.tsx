@@ -134,7 +134,7 @@ export default function SpaceSettingsPage() {
       </div>
 
       {/* General Settings */}
-      <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+      <Card className="border-0 bg-white shadow-none">
         <CardHeader className="pb-4">
           <CardTitle className="text-base font-semibold text-slate-900">{t("general")}</CardTitle>
         </CardHeader>
@@ -171,7 +171,7 @@ export default function SpaceSettingsPage() {
       </Card>
 
       {/* Members — quản lý ở trang Vai trò & phân quyền (docs/SPACE-ROLES.md) */}
-      <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+      <Card className="border-0 bg-white shadow-none">
         <CardHeader className="pb-2">
           <CardTitle className="text-[13px] font-semibold text-slate-800">
             {t("members", { length: space.members.length })}
@@ -189,7 +189,7 @@ export default function SpaceSettingsPage() {
 
       {/* Danger Zone — chỉ Owner của space / ADMIN */}
       {canDelete && (
-        <Card className="border-0 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+        <Card className="border-0 bg-white shadow-none">
           <CardHeader className="pb-4">
             <CardTitle className="text-base font-semibold text-red-600">{t("dangerZone")}</CardTitle>
           </CardHeader>

@@ -68,7 +68,7 @@ export function BacklogFilterBar({
 
   return (
     <div role="search" aria-label={tr("filterBacklog")}
-      className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 rounded-lg border border-slate-200/60 bg-white px-3 py-2 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]">
+      className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 rounded-lg border border-slate-200/60 bg-white px-3 py-2 shadow-none">
       <div className="relative min-w-0 sm:min-w-[140px] sm:max-w-[200px]">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" className="absolute left-2 top-1/2 -translate-y-1/2" aria-hidden><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
         <Input placeholder={tr("searchBacklog")} aria-label={tr("searchBacklog")} value={filters.query}

@@ -170,7 +170,7 @@ export async function newVersionFor(session: AuthSession, quoteId: unknown, body
   return quoteDto(created);
 }
 
-/** PATCH /quotes/<id> — đổi file (chỉ trước khi CEO duyệt; sau đó 409). */
+/** PATCH /quotes/<id> — đổi file (chỉ ở Nháp; đã nộp → 409, muốn sửa thì tạo Phiên bản mới). */
 export async function updateQuoteFileFor(session: AuthSession, quoteId: unknown, body: Record<string, unknown>): Promise<QuoteDto> {
   const q = await loadQuoteWithCustomer(quoteId);
   await assertCan(session, q.customer, "edit");

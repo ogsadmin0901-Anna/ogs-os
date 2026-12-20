@@ -40,7 +40,7 @@ export async function CeoGoalsTab({ session, today, locale }: { session: AuthzSe
         title={t.empty.title}
         hint={t.empty.hint}
         action={
-          <Link href={BIZ_UPDATE_HREF} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E3A2B] px-4 text-[13px] font-semibold text-white hover:bg-[#2F5A3F]">
+          <Link href={BIZ_UPDATE_HREF} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-os-primary px-4 text-[13px] font-semibold text-white hover:bg-os-primary-hover">
             <Plus size={14} aria-hidden />
             {t.update}
           </Link>
@@ -90,17 +90,17 @@ export async function CeoGoalsTab({ session, today, locale }: { session: AuthzSe
 
 function BizCard({ title, children, footer, href }: { title: string; children: ReactNode; footer?: ReactNode; href?: string }) {
   return (
-    <section className="flex min-w-0 flex-col rounded-lg bg-[#E8F0EA] p-3">
+    <section className="flex min-w-0 flex-col rounded-lg bg-os-soft p-3">
       <div className="flex items-start justify-between gap-2">
         <h2 className="truncate text-[11px] font-medium text-slate-600">{title}</h2>
         {href && (
-          <Link href={href} className="shrink-0 text-[10px] font-semibold text-[#1E3A2B] hover:underline">
+          <Link href={href} className="shrink-0 text-[10px] font-semibold text-os-ink hover:underline">
             →
           </Link>
         )}
       </div>
       <div className="mt-1 flex-1">{children}</div>
-      {footer && <div className="mt-2 space-y-0.5 border-t border-[#1E3A2B]/10 pt-1.5 text-[10px] text-slate-500">{footer}</div>}
+      {footer && <div className="mt-2 space-y-0.5 border-t border-os-line/10 pt-1.5 text-[10px] text-slate-500">{footer}</div>}
     </section>
   );
 }
@@ -157,9 +157,9 @@ function NmvRow({ label, goal, t, locale }: { label: string; goal: BizGoalView |
   return (
     <div className="rounded-md bg-white/70 px-2 py-1.5">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[12px] font-bold text-[#1A2B20]">{label}</span>
+        <span className="text-[12px] font-bold text-os-ink">{label}</span>
         {goal && (
-          <Link href={goalHref(goal.id)} className="text-[10px] font-semibold text-[#1E3A2B] hover:underline">
+          <Link href={goalHref(goal.id)} className="text-[10px] font-semibold text-os-ink hover:underline">
             →
           </Link>
         )}
@@ -209,7 +209,7 @@ function CostCard({ goal, t, locale }: { goal: BizGoalView | null; t: BizMessage
     goal.moneyHidden || goal.target === null ? <BizTarget goal={goal} t={t} locale={locale} /> : formatTargetLabel(goal.direction, goal.unit, goal.target, locale);
   return (
     <BizCard title={t.cards.cost} href={goalHref(goal.id)} footer={<CardFooter goal={goal} t={t} />}>
-      <p className="text-[22px] font-bold leading-tight tabular-nums text-[#1A2B20]">{target}</p>
+      <p className="text-[22px] font-bold leading-tight tabular-nums text-os-ink">{target}</p>
       <dl className="mt-1 text-[11px] text-slate-600">
         <div className="flex flex-wrap gap-1">
           <dt>{t.cards.result}:</dt>
@@ -229,7 +229,7 @@ export function CeoGoalsTabSkeleton({ label }: { label: string }) {
       <span className="sr-only">{label}</span>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="h-[150px] animate-pulse rounded-lg bg-[#E8F0EA]" />
+          <div key={i} className="h-[150px] animate-pulse rounded-lg bg-os-soft" />
         ))}
       </div>
       <div className="h-64 animate-pulse rounded-[10px] bg-white" />

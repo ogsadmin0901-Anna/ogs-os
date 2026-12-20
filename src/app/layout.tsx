@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Inter } from "next/font/google";
+import { Be_Vietnam_Pro, Geist_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -13,10 +13,13 @@ import "./globals.css";
 
 // Fonts are exposed as CSS variables on <html>; globals.css (@theme) maps them
 // to Tailwind's `font-sans` / `font-mono`, each with a system fallback stack.
-// Inter có đủ dấu tiếng Việt (subset "vietnamese") — font của Mockup V3 (OGS-71).
-const fontSans = Inter({
+// Theme tối giản (OGS-183): Be Vietnam Pro 400 / 500 / 600 / 700, có subset "vietnamese" (dấu tiếng Việt). Font dự phòng (hệ thống)
+// khai ở --font-sans (globals.css); display "swap" → chữ hiện ngay bằng font dự phòng khi font chưa tải xong.
+const fontSans = Be_Vietnam_Pro({
   subsets: ["latin", "vietnamese"],
-  variable: "--font-inter",
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  variable: "--font-be-vietnam-pro",
 });
 
 // Codes such as DH000123, PT000001, APP-1. Secondary font → not preloaded, and

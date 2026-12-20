@@ -9,12 +9,15 @@ import { FALLBACK_ROLE_COLOR, type RoleColor } from "@/components/permissions/ro
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { actionErrorMessage } from "@/lib/action-error";
+import { isCeoOnlyRole } from "@/lib/rbac/role-admin-model";
 import { useTranslations } from "next-intl";
 
 export interface AssignableRole {
   id: string;
+  key: string;
   name: string;
   isAdmin: boolean;
+  permKeys: readonly string[];
 }
 
 export interface AssignableUser {
@@ -33,6 +36,8 @@ interface UserRoleAssignmentProps {
   canManage: boolean;
   currentUserId: string;
   isAdmin: boolean;
+  /** OGS-168: CEO — người duy nhất gán / gỡ vai trò CEO và vai trò có quyền cấp lương. */
+  isCeo: boolean;
 }
 
 const AVATAR = "h-7 w-7 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-[11px] font-bold text-white";
@@ -43,7 +48,7 @@ const NONE = "__none__";
  * Gán role cho user (mỗi user nhiều role, quyền = hợp các role). Bấm chip role để gán / gỡ — lưu ngay bằng
  * assignUserRoles (đặt lại cả danh sách). Tìm theo tên, lọc theo role. Luật chống leo thang khớp actions/roles.ts.
  */
-export function UserRoleAssignment({ roles, users, colors, canManage, currentUserId, isAdmin }: UserRoleAssignmentProps) {
+export function UserRoleAssignment({ roles, users, colors, canManage, currentUserId, isAdmin, isCeo }: UserRoleAssignmentProps) {
   const t = useTranslations("components.roles.userRoleAssignment");
   const [userRoles, setUserRoles] = useState<ReadonlyMap<string, ReadonlySet<string>>>(() => new Map(users.map((u) => [u.id, new Set(u.roleIds)])));
   const [prevUsers, setPrevUsers] = useState(users);
@@ -56,11 +61,15 @@ export function UserRoleAssignment({ roles, users, colors, canManage, currentUse
   }
 
   const adminRoleIds = new Set(roles.filter((r) => r.isAdmin).map((r) => r.id));
+  const ceoOnlyRoleIds = new Set(roles.filter((r) => isCeoOnlyRole(r)).map((r) => r.id));
+  /** Vai trò người đang xem không gán / gỡ được: Admin (chỉ Admin), CEO / có quyền cấp lương (chỉ CEO). */
+  const roleLockReason = (roleId: string): "admin" | "ceo" | null =>
+    adminRoleIds.has(roleId) && !isAdmin ? "admin" : ceoOnlyRoleIds.has(roleId) && !isCeo ? "ceo" : null;
   const canAssignTo = (user: AssignableUser) =>
     canManage && (isAdmin || (user.id !== currentUserId && user.enumRole !== "ADMIN" && !user.roleIds.some((id) => adminRoleIds.has(id))));
 
   async function toggleUserRole(user: AssignableUser, roleId: string) {
-    if (!canAssignTo(user) || (adminRoleIds.has(roleId) && !isAdmin)) return;
+    if (!canAssignTo(user) || roleLockReason(roleId)) return;
     const cur = userRoles.get(user.id) ?? new Set<string>();
     const next = new Set(cur);
     if (next.has(roleId)) next.delete(roleId);
@@ -122,7 +131,7 @@ export function UserRoleAssignment({ roles, users, colors, canManage, currentUse
                   type="button"
                   aria-pressed={active}
                   onClick={() => setRoleFilter(chip.key)}
-                  className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 ${
+                  className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 ${
                     active ? "border-slate-800 bg-slate-800 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                   }`}
                 >
@@ -163,7 +172,8 @@ export function UserRoleAssignment({ roles, users, colors, canManage, currentUse
                 <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("roleCua", { name: u.name })}>
                   {roles.map((r) => {
                     const on = set.has(r.id);
-                    const locked = rowLocked || (r.isAdmin && !isAdmin);
+                    const lockReason = roleLockReason(r.id);
+                    const locked = rowLocked || lockReason !== null;
                     const color = colors.get(r.id) ?? FALLBACK_ROLE_COLOR;
                     return (
                       <button
@@ -172,8 +182,8 @@ export function UserRoleAssignment({ roles, users, colors, canManage, currentUse
                         aria-pressed={on}
                         disabled={locked}
                         onClick={() => toggleUserRole(u, r.id)}
-                        title={locked ? (canManage ? t("chiAdminDoiDuocRole") : t("canQuyenQuanLyRole")) : on ? t("goRole", { name: r.name }) : t("ganRole", { name: r.name })}
-                        className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 ${
+                        title={locked ? (!canManage ? t("canQuyenQuanLyRole") : !rowLocked && lockReason === "ceo" ? t("chiCeoGanDuocRole") : t("chiAdminDoiDuocRole")) : on ? t("goRole", { name: r.name }) : t("ganRole", { name: r.name })}
+                        className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 ${
                           on ? color.solid : "border-dashed border-slate-300 bg-white text-slate-500"
                         } ${locked ? "cursor-not-allowed opacity-60" : on ? "hover:opacity-90" : "hover:border-slate-400 hover:bg-slate-50 hover:text-slate-700"}`}
                       >

@@ -198,7 +198,7 @@ export function BookingDrawer({
         <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-3">
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{eyebrow}</p>
-            <h2 id={titleId} className="break-words text-[16px] font-bold text-[#1A2B20]">
+            <h2 id={titleId} className="break-words text-[16px] font-bold text-os-ink">
               {title}
             </h2>
             {chips && <div className="mt-1 flex flex-wrap gap-1">{chips}</div>}
@@ -235,11 +235,11 @@ export function StatRow({ items }: { items: readonly { key: string; label: strin
       style={{ ["--stat-cols" as string]: String(items.length) }}
     >
       {items.map((it) => (
-        <div key={it.key} data-commerce-stat={it.key} className="min-w-0 rounded-lg bg-[#E8F0EA] p-3">
+        <div key={it.key} data-commerce-stat={it.key} className="min-w-0 rounded-lg bg-os-soft p-3">
           <p className="truncate text-[11px] font-medium text-slate-600" title={it.label}>
             {it.label}
           </p>
-          <p className={cn("mt-1 text-[22px] font-bold leading-tight tabular-nums", it.danger ? "text-red-600" : "text-[#1A2B20]")}>{it.value}</p>
+          <p className={cn("mt-1 text-[22px] font-bold leading-tight tabular-nums", it.danger ? "text-red-600" : "text-os-ink")}>{it.value}</p>
           {it.hint && <p className="mt-0.5 text-[10px] leading-snug text-slate-500">{it.hint}</p>}
         </div>
       ))}

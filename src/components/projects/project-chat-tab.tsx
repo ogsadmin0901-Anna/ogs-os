@@ -445,7 +445,7 @@ function PersonRow({
         checked={checked}
         disabled={disabled}
         onChange={onToggle}
-        className="size-4 shrink-0 rounded border-slate-300 accent-[#1E3A2B]"
+        className="size-4 shrink-0 rounded border-slate-300 accent-os-primary"
       />
       <UserAvatar
         name={person.name}
@@ -455,7 +455,7 @@ function PersonRow({
       <span className="min-w-0 flex-1 truncate text-slate-800">{person.name}</span>
       {person.isMe && <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{t("project.you")}</span>}
       {person.isOwner && (
-        <span className="shrink-0 rounded bg-[#E8F0EA] px-1.5 py-0.5 text-[11px] font-medium text-[#1E3A2B]">{t("project.owner")}</span>
+        <span className="shrink-0 rounded bg-os-soft px-1.5 py-0.5 text-[11px] font-medium text-os-ink">{t("project.owner")}</span>
       )}
       {note && <span className="hidden shrink-0 text-[11px] text-slate-400 sm:inline">{note}</span>}
     </label>

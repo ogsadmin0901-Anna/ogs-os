@@ -35,7 +35,7 @@ export function ScopeToggle({ scopes, value, disabled, onChange }: ScopeTogglePr
       role="radiogroup"
       aria-label={t("phamViXem")}
       onKeyDown={onKeyDown}
-      className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+      className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5 shadow-none"
     >
       {scopes.map((option) => {
         const selected = option === value;

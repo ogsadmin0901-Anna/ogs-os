@@ -119,7 +119,7 @@ function SecurityTab({ spaceId, levels, members, onChange }: { spaceId: string; 
                 return (
                   <button key={m.id}
                     onClick={() => setSelectedUsers(on ? selectedUsers.filter((id) => id !== m.id) : [...selectedUsers, m.id])}
-                    className={`inline-flex items-center gap-1 rounded-full border py-0.5 pl-0.5 pr-2 text-[11px] ${on ? "bg-blue-100 border-blue-300 text-blue-700" : "bg-white border-slate-200 text-slate-600"}`}>
+                    className={`inline-flex items-center gap-1 rounded-lg border py-0.5 pl-0.5 pr-2 text-[11px] ${on ? "bg-blue-100 border-blue-300 text-blue-700" : "bg-white border-slate-200 text-slate-600"}`}>
                     <OptionAvatar name={m.name} avatarUrl={m.avatarUrl} className="h-4 w-4 text-[7px]" />
                     {m.name}
                   </button>
@@ -312,7 +312,7 @@ function NotificationsTab({ spaceId, rules, onChange }: { spaceId: string; rules
                 return (
                   <button key={r}
                     onClick={() => setRecipients(on ? recipients.filter((x) => x !== r) : [...recipients, r])}
-                    className={`rounded-full border px-2 py-0.5 text-[11px] ${on ? "bg-blue-100 border-blue-300 text-blue-700" : "bg-white border-slate-200 text-slate-600"}`}>
+                    className={`rounded-lg border px-2 py-0.5 text-[11px] ${on ? "bg-blue-100 border-blue-300 text-blue-700" : "bg-white border-slate-200 text-slate-600"}`}>
                     {r}
                   </button>
                 );

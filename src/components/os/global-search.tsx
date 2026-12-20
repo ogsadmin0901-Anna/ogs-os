@@ -32,12 +32,15 @@ export function GlobalSearch({
   className,
   autoFocus = false,
   listenShortcut = false,
+  shortcutHint = false,
 }: {
   className?: string;
   /** Ô tìm full màn trên điện thoại: con trỏ vào ô ngay khi mở. */
   autoFocus?: boolean;
   /** Ô trên thanh trên của máy tính: phím "/" hoặc Ctrl/Cmd+K (OPEN_SEARCH_EVENT) đưa con trỏ vào ô. */
   listenShortcut?: boolean;
+  /** Hiện gợi ý phím "Ctrl K" ở cuối ô (thanh trên máy tính — theme tối giản OGS-183). */
+  shortcutHint?: boolean;
 }) {
   const tlLibText = useTranslations("common.libText");
   const tr = useTranslations("components.os.globalSearch");
@@ -169,8 +172,14 @@ export function GlobalSearch({
   const activeId = active >= 0 && hits[active] ? `${listId}-${active}` : undefined;
 
   return (
-    <div ref={wrapRef} className={cn("relative h-8 min-w-0 items-center gap-2 rounded-md bg-[#F3F6F4] px-2.5 focus-within:ring-2 focus-within:ring-[#377301]/30", className)}>
-      <Search size={14} className="shrink-0 text-slate-500" aria-hidden />
+    <div
+      ref={wrapRef}
+      className={cn(
+        "relative h-8 min-w-0 items-center gap-2 rounded-lg border border-os-line bg-os-page px-3 transition-colors focus-within:border-os-accent/50 focus-within:bg-os-surface focus-within:ring-2 focus-within:ring-os-accent/20",
+        className,
+      )}
+    >
+      <Search size={16} strokeWidth={1.75} className="shrink-0 text-os-muted" aria-hidden />
       <input
         ref={inputRef}
         type="search"
@@ -191,8 +200,13 @@ export function GlobalSearch({
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        className="min-w-0 flex-1 bg-transparent text-[13px] text-slate-800 placeholder:text-slate-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+        className="min-w-0 flex-1 bg-transparent text-[14px] text-os-ink placeholder:text-os-muted focus:outline-none [&::-webkit-search-cancel-button]:hidden"
       />
+      {shortcutHint && !value && (
+        <kbd aria-hidden className="hidden shrink-0 rounded-md border border-os-line bg-os-surface px-1.5 py-0.5 font-sans text-[11px] font-medium text-os-muted lg:inline-block">
+          {tr("phimTatTim")}
+        </kbd>
+      )}
       {state.status === "loading" && <LoaderCircle size={14} className="shrink-0 animate-spin text-slate-400" aria-hidden />}
       {value && (
         <button
@@ -299,7 +313,7 @@ function SearchPanel({
                 onMouseEnter={() => onHover(i)}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => onPick(hit)}
-                className={cn("flex cursor-pointer items-start gap-2 px-3 py-1.5", active === i ? "bg-[#EEF4EF]" : "hover:bg-slate-50")}
+                className={cn("flex cursor-pointer items-start gap-2 px-3 py-1.5", active === i ? "bg-os-accent-soft" : "hover:bg-slate-50")}
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-medium text-slate-900">{hit.title}</p>

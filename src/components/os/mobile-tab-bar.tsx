@@ -115,7 +115,7 @@ function TabBar({ navItems, v63Tabs, spaces, moreOpen, onMore, search }: Props &
   return (
     <nav
       aria-label={t("dieuHuongChinh")}
-      className="no-print relative z-30 shrink-0 border-t border-[var(--os-line)] bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="no-print relative z-30 shrink-0 border-t border-os-line bg-os-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="flex h-[var(--os-tabbar-h)] items-stretch">
         {tabs.map((tab) => {
@@ -124,7 +124,7 @@ function TabBar({ navItems, v63Tabs, spaces, moreOpen, onMore, search }: Props &
           const inner = (
             <>
               <span className="relative">
-                <Icon size={22} strokeWidth={tab.active ? 2.4 : 2} aria-hidden />
+                <Icon size={22} strokeWidth={tab.active ? 2 : 1.5} aria-hidden />
                 {badge && (
                   <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white">
                     {badge}
@@ -137,11 +137,11 @@ function TabBar({ navItems, v63Tabs, spaces, moreOpen, onMore, search }: Props &
           );
           const cls = cn(
             "flex h-full min-h-11 w-full flex-col items-center justify-center gap-0.5 px-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--os-accent)]",
-            tab.active ? "font-semibold text-[var(--os-dark)]" : "text-[var(--os-muted-strong)] active:bg-[var(--os-input)]",
+            // Theme tối giản (OGS-183): mục đang chọn chữ + icon xanh.
+            tab.active ? "font-semibold text-os-accent" : "text-os-muted active:bg-os-page",
           );
           return (
             <li key={tab.key} className="relative min-w-0 flex-1">
-              {tab.active && <span aria-hidden className="absolute inset-x-3 top-0 h-[3px] rounded-b bg-[var(--os-accent)]" />}
               {tab.href ? (
                 <Link href={tab.href} aria-current={tab.active ? "page" : undefined} className={cls}>
                   {inner}

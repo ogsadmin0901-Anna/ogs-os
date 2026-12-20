@@ -12,7 +12,7 @@
      fallbacks keep each stack valid if a variable is missing (an unset var()
      invalidates the whole font-family). Mono names Menlo/Consolas explicitly:
      Chrome ignores ui-monospace and its generic `monospace` is Courier (serif). */
-  --font-sans: var(--font-inter, "Inter"), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-be-vietnam-pro, "Be Vietnam Pro"), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-mono: var(--font-geist-mono, "Geist Mono"), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -47,52 +47,54 @@
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  /* Theme tối giản (OGS-183): thẻ bo 12px (rounded-xl / rounded-2xl), nút và ô nhập 10px (rounded-lg = --radius). */
+  --radius-xl: var(--os-radius-card);
+  --radius-2xl: var(--os-radius-card);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 :root {
   /* primary / ring / accent / sidebar-primary / accent-blue / new: theo màu chủ đạo — xem khối "Màu chủ đạo (OGS-9)" bên dưới. */
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
+  /* Biến shadcn trỏ về token theme tối giản (OGS-183 — khối "Theme tối giản" bên dưới). */
+  --background: var(--os-surface);
+  --foreground: var(--os-ink);
+  --card: var(--os-surface);
+  --card-foreground: var(--os-ink);
+  --popover: var(--os-surface);
+  --popover-foreground: var(--os-ink);
+  --secondary: var(--os-page);
+  --secondary-foreground: var(--os-ink);
+  --muted: var(--os-page);
+  --muted-foreground: var(--os-muted);
+  --destructive: var(--os-danger);
+  --border: var(--os-line);
+  --input: var(--os-line);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
+  --radius: var(--os-radius-control);
+  --sidebar: var(--os-surface);
+  --sidebar-foreground: var(--os-ink);
+  --sidebar-accent: var(--os-accent-soft);
+  --sidebar-accent-foreground: var(--os-accent-ink);
+  --sidebar-border: var(--os-line);
 
   /* Design system tokens */
-  --color-bg: #fafbfc;
-  --color-sidebar-dark: #0f172a;
-  --color-sidebar-dark-hover: #1e293b;
-  --color-sidebar-dark-active: #1e293b;
-  --color-card-surface: #ffffff;
-  --color-border-subtle: #e2e8f0;
-  --color-text-primary: #0f172a;
-  --color-text-secondary: #64748b;
+  --color-bg: var(--os-page);
+  --color-sidebar-dark: var(--os-surface);
+  --color-sidebar-dark-hover: var(--os-page);
+  --color-sidebar-dark-active: var(--os-accent-soft);
+  --color-card-surface: var(--os-surface);
+  --color-border-subtle: var(--os-line);
+  --color-text-primary: var(--os-ink);
+  --color-text-secondary: var(--os-muted);
 
   /* Status colors */
-  --color-critical: #dc2626;
-  --color-major: #ea580c;
+  --color-critical: var(--os-danger);
+  --color-major: var(--os-warning);
   --color-minor: #64748b;
   --color-pass: #16a34a;
   --color-fail: #dc2626;
@@ -138,20 +140,21 @@
   --color-azure-950: oklch(28.2% 0.091 267.935);
 }
 
-/* Xanh lá (mặc định — màu logo OGS) */
+/* Xanh lá (mặc định — xanh OGS #377301, theme tối giản OGS-183): 600 = màu nhấn (nút chính, gạch chân tab, thanh tiến độ),
+   50 = nền mục menu đang mở, 700 = chữ mục menu đang mở. */
 :root,
 [data-theme="green"] {
-  --brand-50: oklch(98.2% 0.018 140);
-  --brand-100: oklch(96.2% 0.044 140);
-  --brand-200: oklch(92.5% 0.084 139);
-  --brand-300: oklch(87.1% 0.15 138);
-  --brand-400: oklch(72.3% 0.2 138);
-  --brand-500: oklch(62.7% 0.18 138);
-  --brand-600: oklch(52.7% 0.154 138);
-  --brand-700: oklch(44.8% 0.119 139);
-  --brand-800: oklch(39.3% 0.095 140);
-  --brand-900: oklch(33.5% 0.08 141);
-  --brand-950: oklch(26.6% 0.065 142);
+  --brand-50: #EEF4E6;
+  --brand-100: #DDEBCB;
+  --brand-200: #C2DCA3;
+  --brand-300: #9FC76F;
+  --brand-400: #6FA530;
+  --brand-500: #4C8A0E;
+  --brand-600: #377301;
+  --brand-700: #2C5C01;
+  --brand-800: #234A01;
+  --brand-900: #1C3B01;
+  --brand-950: #112400;
 }
 
 /* Xanh dương (màu cũ của web) */
@@ -221,13 +224,20 @@
   --primary-foreground: oklch(0.985 0 0);
   --ring: var(--brand-500);
   --accent: var(--brand-50);
-  --accent-foreground: var(--brand-800);
+  --accent-foreground: var(--brand-700);
   --sidebar-primary: var(--brand-600);
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-ring: var(--brand-500);
   --color-accent-blue: var(--brand-600);
   --color-accent-blue-hover: var(--brand-700);
   --color-new: var(--brand-600);
+  /* Màu nhấn duy nhất của theme tối giản (OGS-183) theo màu chủ đạo — mặc định xanh OGS #377301. */
+  --os-accent: var(--brand-600);
+  --os-accent-soft: var(--brand-50);
+  --os-accent-ink: var(--brand-700);
+  --os-primary: var(--brand-600);
+  --os-primary-hover: var(--brand-700);
+  --os-primary-pressed: var(--brand-800);
 }
 
 .dark {
@@ -315,25 +325,25 @@
 [data-sonner-toaster] [data-sonner-toast] {
   --border-radius: 12px;
   font-family: var(--font-sans);
-  background: #ffffff;
-  color: #0f172a;
-  border: 1px solid #e2e8f0;
+  background: var(--os-surface);
+  color: var(--os-ink);
+  border: 1px solid var(--os-line);
   padding: 12px 14px 12px 12px;
   gap: 10px;
   align-items: center;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 34px -14px rgba(15, 23, 42, 0.28);
+  box-shadow: var(--os-shadow-pop);
 }
 [data-sonner-toaster] [data-sonner-toast] [data-title] {
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
-  color: #0f172a;
+  color: var(--os-ink);
 }
 [data-sonner-toaster] [data-sonner-toast] [data-description] {
   font-size: 12.5px;
   font-weight: 400;
   line-height: 1.45;
-  color: #64748b;
+  color: var(--os-muted);
   margin-top: 1px;
 }
 [data-sonner-toaster] [data-sonner-toast] [data-icon] {
@@ -345,25 +355,25 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f1f5f9;
-  color: #475569;
+  background: var(--os-gray-100);
+  color: var(--os-gray-600);
 }
-[data-sonner-toaster] [data-sonner-toast][data-type="success"] [data-icon] { background: #ecfdf5; color: #059669; }
-[data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-icon] { background: #fef2f2; color: #dc2626; }
-[data-sonner-toaster] [data-sonner-toast][data-type="warning"] [data-icon] { background: #fffbeb; color: #d97706; }
+[data-sonner-toaster] [data-sonner-toast][data-type="success"] [data-icon] { background: var(--os-accent-soft); color: var(--os-accent); }
+[data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-icon] { background: var(--os-gray-100); color: var(--os-danger); }
+[data-sonner-toaster] [data-sonner-toast][data-type="warning"] [data-icon] { background: var(--os-gray-100); color: var(--os-warning); }
 [data-sonner-toaster] [data-sonner-toast][data-type="info"] [data-icon] { background: var(--brand-50); color: var(--brand-600); }
-[data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-title] { color: #991b1b; }
+[data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-title] { color: var(--os-danger); }
 [data-sonner-toaster] [data-sonner-toast] [data-button] {
   height: 28px;
   padding: 0 10px;
   border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
-  background: #0f172a;
-  color: #ffffff;
+  background: var(--os-ink);
+  color: var(--os-surface);
   transition: background-color 0.15s ease;
 }
-[data-sonner-toaster] [data-sonner-toast] [data-button]:hover { background: #1e293b; }
+[data-sonner-toaster] [data-sonner-toast] [data-button]:hover { background: var(--os-gray-800); }
 [data-sonner-toaster] [data-sonner-toast] [data-button]:focus-visible { outline: 2px solid var(--brand-500); outline-offset: 2px; }
 [data-sonner-toaster] [data-sonner-toast] [data-cancel] {
   height: 28px;
@@ -372,15 +382,15 @@
   font-size: 12px;
   font-weight: 500;
   background: transparent;
-  color: #475569;
+  color: var(--os-gray-600);
 }
-[data-sonner-toaster] [data-sonner-toast] [data-cancel]:hover { background: #f1f5f9; }
+[data-sonner-toaster] [data-sonner-toast] [data-cancel]:hover { background: var(--os-gray-100); }
 [data-sonner-toaster] [data-sonner-toast] [data-close-button] {
-  background: #ffffff;
-  border-color: #e2e8f0;
-  color: #64748b;
+  background: var(--os-surface);
+  border-color: var(--os-line);
+  color: var(--os-muted);
 }
-[data-sonner-toaster] [data-sonner-toast] [data-close-button]:hover { background: #f8fafc; color: #0f172a; }
+[data-sonner-toaster] [data-sonner-toast] [data-close-button]:hover { background: var(--os-page); color: var(--os-ink); }
 
 /* Smooth scrollbar */
 ::-webkit-scrollbar {
@@ -390,11 +400,11 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--os-gray-300);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--os-gray-400);
 }
 
 /* Print styles */
@@ -403,7 +413,7 @@
   aside, .no-print, [data-sonner-toaster] { display: none !important; }
   main { margin: 0 !important; padding: 0 !important; }
   .shadow-sm, .shadow-md, [class*="shadow-"] { box-shadow: none !important; }
-  .border { border-color: #e2e8f0 !important; }
+  .border { border-color: var(--os-line) !important; }
   .animate-fade-in, [class*="animate-"] { animation: none !important; opacity: 1 !important; }
   @page { margin: 1cm; }
 }
@@ -417,35 +427,59 @@
   }
 }
 
-/* ===== Bộ chuẩn chung Ogs OS (design token — OGS-74 / UX-05) =====
-   Màu, chữ, khoảng cách, bo góc của Mockup V3 (OGS-71) gom về 1 chỗ. Code mới dùng biến (var(--os-dark)) hoặc class Tailwind
-   tương ứng (bg-os-dark, text-os-ink, border-os-line…) thay cho mã màu viết tay. Bảng màu JS: OS_COLORS (src/components/os/os-ui.tsx).
-   Chữ phụ: --os-muted-strong (#56655B) đạt tương phản WCAG AA (≥ 4.5:1) trên cả nền trắng lẫn nền trang #EEF2EF. */
+/* ===== Bộ chuẩn chung Ogs OS (design token — OGS-74 / UX-05; theme tối giản — OGS-183) =====
+   MỌI màu, bo góc, font của app khai ở file này. Component chỉ dùng biến (var(--os-ink)) hoặc class Tailwind tương ứng (bg-os-page,
+   text-os-ink, border-os-line, bg-os-primary…) — không viết mã màu trong component. Bảng màu JS: OS_COLORS (src/components/os/os-ui.tsx).
+   Theme tối giản (Anna duyệt 19/12, OGS-183): nền trang #F7F7F5; thẻ / menu trái / thanh trên trắng, viền 1px #E7E7E4, không bóng đổ;
+   bo thẻ 12px, nút + ô nhập 10px; chữ chính #1A1A18, chữ phụ #6B6B66; màu nhấn duy nhất = màu chủ đạo (mặc định xanh OGS #377301 —
+   --os-accent / --os-primary khai cạnh --primary để theo Cài đặt giao diện OGS-9); màu trạng thái chỉ cho chấm 8px / nhãn viền mảnh. */
 :root {
-  --os-dark: #1E3A2B;
-  --os-dark-active: #2F5A3F;
-  --os-dark-pressed: #152B1F;
-  --os-accent: #377301;
-  --os-page: #EEF2EF;
-  --os-soft: #E8F0EA;
-  --os-input: #F3F6F4;
-  --os-line: #E5EAE6;
-  --os-muted: #6B7A70;
-  --os-muted-strong: #56655B;
-  --os-ink: #1A2B20;
-  --os-danger: #DC2626;
-  --os-danger-hover: #B91C1C;
-  --os-danger-soft: #FEF2F2;
+  --os-page: #F7F7F5;
+  --os-surface: #FFFFFF;
+  --os-line: #E7E7E4;
+  --os-ink: #1A1A18;
+  --os-muted: #6B6B66;
+  --os-muted-strong: var(--os-muted);
+  /* Nền xám rất nhạt (đầu bảng, ô nhập, rê chuột) — cùng tông nền trang. */
+  --os-soft: var(--os-page);
+  --os-input: var(--os-page);
+  /* Tên cũ (Mockup V3) — giữ để code cũ không gãy; nay là chữ chính / màu nhấn, không còn nền xanh đậm. */
+  --os-dark: var(--os-ink);
+  --os-dark-active: var(--os-accent-soft);
+  --os-dark-pressed: var(--os-gray-800);
 
-  /* Nút (OGS-100): chính = xanh logo #377301, phụ = trắng viền mảnh, nguy hiểm = đỏ. Màu đậm #1E3A2B dùng cho banner / sidebar. */
-  --os-primary: #377301;
-  --os-primary-hover: #2E6101;
-  --os-primary-pressed: #254E01;
+  /* Màu trạng thái: đỏ (chỉ mục gấp nhất), cam, xám — chấm 8px hoặc nhãn nhỏ viền mảnh, không tô nền cả thẻ / dòng. */
+  --os-danger: #D92D20;
+  --os-danger-hover: #B42318;
+  --os-danger-soft: var(--os-page);
+  --os-warning: #E08A00;
+  --os-neutral-status: #A3A39E;
 
+  /* Thẻ KPI / Key insights (bản dựng thử CEO Overview): đơn vị số #8A8A85, dòng giải thích #5E5E59, kẻ giữa dòng + nền thanh tiến độ
+     #EFEFEC. */
+  --os-unit: #8A8A85;
+  --os-ink-soft: #5E5E59;
+  --os-line-soft: #EFEFEC;
+
+  /* Thang xám ấm của theme — Tailwind slate / gray / zinc / neutral / stone trỏ vào đây (@theme bên dưới). */
+  --os-gray-50: #F7F7F5;
+  --os-gray-100: #F0F0EE;
+  --os-gray-200: #E7E7E4;
+  --os-gray-300: #D4D4D0;
+  --os-gray-400: #A3A39E;
+  --os-gray-500: #6B6B66;
+  --os-gray-600: #55554F;
+  --os-gray-700: #3F3F3B;
+  --os-gray-800: #2B2B28;
+  --os-gray-900: #1A1A18;
+  --os-gray-950: #10100F;
+
+  --os-radius-card: 12px;
+  --os-radius-control: 10px;
   --os-radius-sm: 6px;
-  --os-radius: 8px;
-  --os-radius-lg: 10px;
-  --os-radius-xl: 14px;
+  --os-radius: var(--os-radius-control);
+  --os-radius-lg: var(--os-radius-card);
+  --os-radius-xl: var(--os-radius-card);
 
   --os-space-1: 4px;
   --os-space-2: 8px;
@@ -459,16 +493,35 @@
   --os-text-mobile: 14px;
   --os-text-lg: 16px;
 
-  --os-shadow-card: 0 1px 2px rgba(16, 40, 24, 0.06);
+  /* Không bóng đổ cho thẻ; chỉ lớp nổi (menu thả, hộp thoại, toast) có bóng nhẹ để tách khỏi nền. */
+  --os-shadow-card: 0 0 #0000;
   --os-shadow-pop: 0 12px 40px -8px rgba(0, 0, 0, 0.18);
 
-  /* Khung app */
-  --os-header-h: 56px;
+  /* Khung app theo số đo bản dựng thử CEO Overview (Thiên An 19/12 — OGS-183):
+     thanh trên cao 64px, lề ngang 24px; ô Search cao 44px, rộng tối đa 560px; nút Tạo nhanh cao 44px; chuông 44×44; avatar 40px. */
+  --os-header-h: 64px;
+  --os-header-px: 24px;
+  --os-search-h: 44px;
+  --os-search-max: 560px;
+  --os-control-h: 44px;
+  --os-avatar-h: 40px;
   --os-tabbar-h: 60px;
-  --os-sidebar-w: 240px;
+  /* Menu trái rộng 248px; mục cao 40px, bo 8px, icon 18px nét 1.6px, chữ 14px. */
+  --os-sidebar-w: 248px;
   --os-sidebar-collapsed-w: 64px;
-  /* Màn ≥ 1600px: nội dung không dàn quá rộng. */
-  --os-content-max: 1480px;
+  --os-nav-item-h: 40px;
+  --os-radius-item: 8px;
+  /* Nội dung: lề 28px 32px (điện thoại 16px), rộng tối đa 1160px, các khối cách nhau 20px; tiêu đề trang 32px (điện thoại 26px). */
+  --os-content-max: 1160px;
+  --os-content-py: 28px;
+  --os-content-px: 32px;
+  --os-content-px-mobile: 16px;
+  --os-block-gap: 20px;
+  --os-title-size: 32px;
+  --os-title-size-mobile: 26px;
+  /* Tab: cao 44px, cách nhau 28px, chữ 14px. */
+  --os-tab-h: 44px;
+  --os-tab-gap: 28px;
 
   /* Nút nổi (OGS-100): điện thoại = nút tròn "+" 56px cách thanh đáy 16px; máy tính = nút Gửi phản hồi 48px cách đáy 24px.
      Đáy trang chừa đúng chiều cao nút + khoảng cách + 16px để khi cuộn hết trang nút không đè thẻ / nút cuối cùng. */
@@ -500,7 +553,10 @@
   --color-os-dark: var(--os-dark);
   --color-os-dark-active: var(--os-dark-active);
   --color-os-accent: var(--os-accent);
+  --color-os-accent-soft: var(--os-accent-soft);
+  --color-os-accent-ink: var(--os-accent-ink);
   --color-os-page: var(--os-page);
+  --color-os-surface: var(--os-surface);
   --color-os-soft: var(--os-soft);
   --color-os-input: var(--os-input);
   --color-os-line: var(--os-line);
@@ -508,7 +564,91 @@
   --color-os-ink: var(--os-ink);
   --color-os-primary: var(--os-primary);
   --color-os-primary-hover: var(--os-primary-hover);
+  --color-os-primary-pressed: var(--os-primary-pressed);
   --color-os-danger: var(--os-danger);
+  --color-os-warning: var(--os-warning);
+  --color-os-neutral-status: var(--os-neutral-status);
+  --color-os-unit: var(--os-unit);
+  --color-os-ink-soft: var(--os-ink-soft);
+  --color-os-line-soft: var(--os-line-soft);
+}
+
+/* Theme tối giản (OGS-183) áp cho cả app không sửa từng file:
+   - Thang xám Tailwind (slate / gray / zinc / neutral / stone) → thang xám ấm --os-gray-*.
+   - Nền đỏ / cam nhạt (red / rose / orange / amber 50–100) → nền xám nhạt: không còn thẻ / dòng / khung tô nền đỏ, cam; chữ, viền,
+     chấm trạng thái giữ màu.
+   - Bóng đổ của thẻ (shadow-2xs … shadow-md) → không bóng; lớp nổi (shadow-lg trở lên: menu thả, hộp thoại) giữ bóng. */
+@theme inline {
+  --color-slate-50: var(--os-gray-50);
+  --color-slate-100: var(--os-gray-100);
+  --color-slate-200: var(--os-gray-200);
+  --color-slate-300: var(--os-gray-300);
+  --color-slate-400: var(--os-gray-400);
+  --color-slate-500: var(--os-gray-500);
+  --color-slate-600: var(--os-gray-600);
+  --color-slate-700: var(--os-gray-700);
+  --color-slate-800: var(--os-gray-800);
+  --color-slate-900: var(--os-gray-900);
+  --color-slate-950: var(--os-gray-950);
+  --color-gray-50: var(--os-gray-50);
+  --color-gray-100: var(--os-gray-100);
+  --color-gray-200: var(--os-gray-200);
+  --color-gray-300: var(--os-gray-300);
+  --color-gray-400: var(--os-gray-400);
+  --color-gray-500: var(--os-gray-500);
+  --color-gray-600: var(--os-gray-600);
+  --color-gray-700: var(--os-gray-700);
+  --color-gray-800: var(--os-gray-800);
+  --color-gray-900: var(--os-gray-900);
+  --color-gray-950: var(--os-gray-950);
+  --color-zinc-50: var(--os-gray-50);
+  --color-zinc-100: var(--os-gray-100);
+  --color-zinc-200: var(--os-gray-200);
+  --color-zinc-300: var(--os-gray-300);
+  --color-zinc-400: var(--os-gray-400);
+  --color-zinc-500: var(--os-gray-500);
+  --color-zinc-600: var(--os-gray-600);
+  --color-zinc-700: var(--os-gray-700);
+  --color-zinc-800: var(--os-gray-800);
+  --color-zinc-900: var(--os-gray-900);
+  --color-zinc-950: var(--os-gray-950);
+  --color-neutral-50: var(--os-gray-50);
+  --color-neutral-100: var(--os-gray-100);
+  --color-neutral-200: var(--os-gray-200);
+  --color-neutral-300: var(--os-gray-300);
+  --color-neutral-400: var(--os-gray-400);
+  --color-neutral-500: var(--os-gray-500);
+  --color-neutral-600: var(--os-gray-600);
+  --color-neutral-700: var(--os-gray-700);
+  --color-neutral-800: var(--os-gray-800);
+  --color-neutral-900: var(--os-gray-900);
+  --color-neutral-950: var(--os-gray-950);
+  --color-stone-50: var(--os-gray-50);
+  --color-stone-100: var(--os-gray-100);
+  --color-stone-200: var(--os-gray-200);
+  --color-stone-300: var(--os-gray-300);
+  --color-stone-400: var(--os-gray-400);
+  --color-stone-500: var(--os-gray-500);
+  --color-stone-600: var(--os-gray-600);
+  --color-stone-700: var(--os-gray-700);
+  --color-stone-800: var(--os-gray-800);
+  --color-stone-900: var(--os-gray-900);
+  --color-stone-950: var(--os-gray-950);
+
+  --color-red-50: var(--os-gray-50);
+  --color-red-100: var(--os-gray-100);
+  --color-rose-50: var(--os-gray-50);
+  --color-rose-100: var(--os-gray-100);
+  --color-orange-50: var(--os-gray-50);
+  --color-orange-100: var(--os-gray-100);
+  --color-amber-50: var(--os-gray-50);
+  --color-amber-100: var(--os-gray-100);
+
+  --shadow-2xs: 0 0 #0000;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
 }
 
 @layer components {
@@ -553,7 +693,7 @@
   }
   .os-btn-primary {
     background: var(--os-primary);
-    color: #fff;
+    color: var(--os-surface);
   }
   .os-btn-primary:hover:not(:disabled) {
     background: var(--os-primary-hover);
@@ -562,8 +702,8 @@
     background: var(--os-primary-pressed);
   }
   .os-btn-danger {
-    background: #fff;
-    border-color: #FECACA;
+    background: var(--os-surface);
+    border-color: var(--os-line);
     color: var(--os-danger);
   }
   .os-btn-danger:hover:not(:disabled) {
@@ -577,7 +717,7 @@
     }
   }
   .os-btn-secondary {
-    background: #fff;
+    background: var(--os-surface);
     border-color: var(--os-line);
     color: var(--os-ink);
   }
@@ -607,7 +747,7 @@
     height: 40px;
     flex-shrink: 0;
     border-radius: var(--os-radius);
-    color: #475569;
+    color: var(--os-muted);
     transition: background-color 0.15s ease, color 0.15s ease;
   }
   .os-icon-btn:hover:not(:disabled) {
@@ -652,7 +792,7 @@
   /* Khung xám khi đang tải (skeleton). */
   .os-skeleton {
     border-radius: var(--os-radius-sm);
-    background: linear-gradient(90deg, #e7ece8 25%, #f3f6f4 37%, #e7ece8 63%);
+    background: linear-gradient(90deg, var(--os-gray-100) 25%, var(--os-page) 37%, var(--os-gray-100) 63%);
     background-size: 400% 100%;
     animation: os-skeleton 1.4s ease infinite;
   }

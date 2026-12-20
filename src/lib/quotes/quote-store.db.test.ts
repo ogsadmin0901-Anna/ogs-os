@@ -7,7 +7,7 @@ import { confirmQuote, createFirstQuote, createNextVersion, stepQuote, updateQuo
 
 // OGS-176 trên Postgres THẬT với dữ liệu giả — AC1 (luồng duyệt + khoá file), AC2 (xác nhận sai phiên bản bị chặn, không ghi gì),
 // AC3 (lưu xác nhận nhiều lần, kể cả GỌI SONG SONG → đúng 1 dòng xác nhận, đúng 1 việc Soạn phụ lục, khách đủ thông tin sang Active).
-// Chỉ chạy khi có DB thử (đã prisma db push + prisma/sql/2026-12-19-ogs176-quotes.sql):
+// Chỉ chạy khi có DB thử (đã prisma db push + prisma/sql/2026-12-19-ogs176-quotes.sql rồi 2026-12-19-ogs176-r2-file-lock.sql):
 //   QUOTE_TEST_DATABASE_URL=postgresql://…/agt_x node --import tsx --test src/lib/quotes/quote-store.db.test.ts
 // Từ chối DB thật (tên bắt đầu bằng "ogs_os"). Dữ liệu thử mang hậu tố riêng, xoá sau khi chạy.
 
@@ -76,7 +76,7 @@ async function sentV2(label: string, full: boolean) {
 
 const body = (version: number): ConfirmBody => ({
   confirmedVersion: version,
-  confirmedAt: new Date("2026-12-18T00:00:00+07:00"),
+  confirmedAt: new Date(), // không trước ngày gửi (gửi = lúc chạy test)
   confirmerName: "Anh Minh",
   evidenceUrl: `${R2}/quotes/x-1-email.pdf`,
 });
@@ -113,6 +113,8 @@ before(async () => {
 after(async () => {
   if (skip) return;
   await db.workItem.deleteMany({ where: { spaceId: { in: ids.spaces } } });
+  // Xác nhận giữ dấu (onDelete Restrict) → xoá trước khi xoá khách.
+  await db.quoteConfirmation.deleteMany({ where: { quote: { client: { spaceId: { in: ids.spaces } } } } });
   await db.crmCustomer.deleteMany({ where: { spaceId: { in: ids.spaces } } });
   await db.space.deleteMany({ where: { id: { in: ids.spaces } } });
   await db.customerChangeLog.deleteMany({ where: { userId: { in: ids.users } } });
@@ -136,11 +138,17 @@ test("AC1: tạo v1 → phiên bản mới v2 (v1 Đã thay thế) → nộp →
   await assert.rejects(createNextVersion(db, { quoteId: v1.id, fileUrl: null, userId: staffId }), (err) => httpStatusOf(err) === 409, "chỉ từ bản mới nhất");
 
   await assert.rejects(stepQuote(db, { quoteId: v2.id, action: "mgr-approve", userId: managerId }), (err) => httpStatusOf(err) === 409, "chưa nộp");
+  // Đổi file chỉ ở Nháp.
+  assert.equal((await updateQuoteFile(db, { quoteId: v2.id, fileUrl: file(2), userId: staffId })).fileUrl, file(2));
   assert.equal((await stepQuote(db, { quoteId: v2.id, action: "submit", userId: staffId })).status, "PENDING_MANAGER");
-  await updateQuoteFile(db, { quoteId: v2.id, fileUrl: file(2), userId: staffId });
+  // Đã nộp → không đổi file được (409), cả code lẫn trigger DB: Quản lý rà và CEO duyệt đúng file đã nộp.
+  await assert.rejects(updateQuoteFile(db, { quoteId: v2.id, fileUrl: file(8), userId: staffId }), (err) => httpStatusOf(err) === 409);
+  await assert.rejects(db.quote.update({ where: { id: v2.id }, data: { fileUrl: file(8) } }), "trigger chặn ở Chờ quản lý rà");
   const afterMgr = await stepQuote(db, { quoteId: v2.id, action: "mgr-approve", userId: managerId });
   assert.equal(afterMgr.status, "PENDING_CEO");
   assert.equal(afterMgr.mgrApprovedBy?.id, managerId);
+  await assert.rejects(updateQuoteFile(db, { quoteId: v2.id, fileUrl: file(8), userId: staffId }), (err) => httpStatusOf(err) === 409, "Chờ CEO duyệt");
+  await assert.rejects(db.quote.update({ where: { id: v2.id }, data: { fileUrl: file(8) } }), "trigger chặn ở Chờ CEO duyệt");
   const approved = await stepQuote(db, { quoteId: v2.id, action: "ceo-approve", userId: ceoId });
   assert.equal(approved.status, "CEO_APPROVED");
   assert.equal(approved.ceoApprovedBy?.id, ceoId);
@@ -202,6 +210,28 @@ test("Khách thiếu pháp nhân / PIC / đầu mối chính → vẫn lưu xác
   assert.equal(await appendixTasks(brand.id), 1);
   const c = await db.crmCustomer.findUniqueOrThrow({ where: { id: customer.id }, select: { profileStatus: { select: { name: true } } } });
   assert.equal(c.profileStatus?.name, "Pitching");
+});
+
+test("Ngày khách xác nhận trước ngày gửi → 422, không ghi xác nhận, không sinh việc, vẫn Đã gửi khách", { skip }, async () => {
+  const { brand, v2 } = await sentV2("ngay", true);
+  const early = { ...body(2), confirmedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) };
+  await assert.rejects(confirmQuote(db, { quoteId: v2.id, body: early, userId: managerId }, hooks), (err) => httpStatusOf(err) === 422);
+  assert.equal(await db.quoteConfirmation.count({ where: { quoteId: v2.id } }), 0);
+  assert.equal(await appendixTasks(brand.id), 0);
+  assert.equal((await db.quote.findUniqueOrThrow({ where: { id: v2.id } })).status, "SENT");
+});
+
+test("Khách có báo giá đã xác nhận → không xoá được khách / nhãn (giữ dấu xác nhận)", { skip }, async () => {
+  const { customer, brand, v2 } = await sentV2("xoa", true);
+  await confirmQuote(db, { quoteId: v2.id, body: body(2), userId: managerId }, hooks);
+  await assert.rejects(db.crmCustomer.delete({ where: { id: customer.id } }));
+  await assert.rejects(db.customerBrand.delete({ where: { id: brand.id } }));
+  assert.equal(await db.quoteConfirmation.count({ where: { quoteId: v2.id } }), 1);
+  // Khách chưa có xác nhận vẫn xoá được (báo giá nháp xoá theo).
+  const other = await makeCustomer("xoa2", true);
+  await createFirstQuote(db, { brand: { id: other.brand.id, customerId: other.customer.id, name: other.brand.name }, fileUrl: file(1), userId: staffId });
+  await db.crmCustomer.delete({ where: { id: other.customer.id } });
+  assert.equal(await db.quote.count({ where: { clientId: other.customer.id } }), 0);
 });
 
 test("Việc Soạn phụ lục lỗi → cả giao dịch huỷ: không có dòng xác nhận, báo giá vẫn Đã gửi khách", { skip }, async () => {

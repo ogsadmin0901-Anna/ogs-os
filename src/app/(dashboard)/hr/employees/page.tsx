@@ -10,10 +10,11 @@ import { can } from "@/lib/rbac/can";
 export default async function HrEmployeesPage() {
   const t = await getTranslations("app.dashboard.hr.employees.page");
   const { session, viewer } = await requireHrDirectoryPage();
-  const [catalogs, canSalary, canViewRoles] = await Promise.all([
+  const [catalogs, canSalary, canViewRoles, canReassign] = await Promise.all([
     loadCatalogOptions(),
     canAccessSalary(session.user.id),
     can(session.user.id, "roles.view"),
+    can(session.user.id, "users.reassign"),
   ]);
   return (
     <div className="space-y-5">
@@ -21,7 +22,7 @@ export default async function HrEmployeesPage() {
         <h1 className="text-2xl font-bold text-slate-900">{t("nhanSu")}</h1>
         <p className="text-[13px] text-slate-500">{t("aiLamGiThuocPhong")}</p>
       </div>
-      <HrNav canManage={viewer.canManage} canViewRoles={canViewRoles} />
+      <HrNav canManage={viewer.canManage} canViewRoles={canViewRoles} canReassign={canReassign} />
       <EmployeeList canManage={viewer.canManage} canExport={viewer.canManage || canSalary} catalogs={catalogs} />
     </div>
   );
