@@ -95,7 +95,7 @@ test("URL giữ kỳ, bộ lọc, thẻ và trang (quay lại đúng chỗ)", ()
   assert.equal(href, "/ceo/list?from=2026-12-01&to=2026-12-31&team=t1&card=overdue&page=2");
   const back = parseCeoQuery(Object.fromEntries(new URLSearchParams(href.split("?")[1])), TODAY);
   assert.deepEqual([back.from, back.to, back.team, back.card, back.page], ["2026-12-01", "2026-12-31", "t1", "overdue", 2]);
-  assert.equal(ceoOverviewHref(q), "/ceo?from=2026-12-01&to=2026-12-31&team=t1");
+  assert.equal(ceoOverviewHref(q), "/ceo?tab=ops&from=2026-12-01&to=2026-12-31&team=t1");
 });
 
 test("Deal cần chốt: Open + Hạn ≤ cuối kỳ (gồm quá hạn); không Hạn / Won / Lost không đếm", () => {

@@ -1,13 +1,13 @@
 // node:test — chạy: npx tsx --test src/lib/ceo/ceo-access.test.ts
-// Kiểm quyền Tổng quan CEO (OGS-36): quyền mới có trong catalog, menu ẩn khi không có quyền, và MỌI lối vào (2 trang, mọi server
+// Kiểm quyền Tổng quan CEO (OGS-36): quyền mới có trong catalog, menu ẩn khi không có quyền, và MỌI lối vào (/ceo trả 403 — OGS-188, /ceo/list, mọi server
 // action gồm Xuất CSV) đều qua cổng quyền TRƯỚC khi đọc dữ liệu.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PERMISSIONS, PERMISSION_MODULES, DEFAULT_ROLE_GRANTS } from "@/lib/rbac/catalog";
+import { PERMISSIONS, PERMISSION_MODULES, DEFAULT_ROLE_GRANTS, V63_ROLE_GRANTS } from "@/lib/rbac/catalog";
 import { BUILTIN_MENU, defaultLayout, resolveMenu } from "@/lib/menu/menu-layout";
-import { CEO_PERMISSION, CEO_PATH } from "@/lib/ceo/ceo-overview-model";
+import { CEO_PAGE_PERMISSIONS, CEO_PERMISSION, CEO_PATH } from "@/lib/ceo/ceo-overview-model";
 
 const root = process.cwd();
 const read = (rel: string) => readFileSync(join(root, rel), "utf8");
@@ -40,14 +40,26 @@ test("mọi server action (danh sách, thẻ, Xuất CSV) gọi requireCeoViewer
   for (const [, name, firstLine] of fns) assert.match(firstLine, /await requireCeoViewer\(\)/, `${name} phải kiểm quyền trước`);
 });
 
-test("2 trang (/ceo, /ceo/list) kiểm quyền trước khi nạp dữ liệu, không quyền → màn Không có quyền", () => {
-  for (const rel of ["src/app/(dashboard)/ceo/page.tsx", "src/app/(dashboard)/ceo/list/page.tsx"]) {
-    const src = read(rel);
-    const gate = src.indexOf("await ceoPageAccess()");
-    const deny = src.indexOf("if (!allowed) return <CeoNoAccess />");
-    const firstLoad = Math.min(...["loadFilterOptions(", "loadOverview(", "cardListPage("].map((s) => src.indexOf(s, gate + 1)).filter((i) => i > 0));
-    assert.ok(gate > 0 && deny > gate && firstLoad > deny, `${rel}: kiểm quyền phải đứng trước mọi truy vấn`);
+test("/ceo/list kiểm quyền trước khi nạp dữ liệu, không quyền → màn Không có quyền", () => {
+  const src = read("src/app/(dashboard)/ceo/list/page.tsx");
+  const gate = src.indexOf("await ceoPageAccess()");
+  const deny = src.indexOf("if (!allowed) return <CeoNoAccess />");
+  const firstLoad = Math.min(...["loadFilterOptions(", "cardListPage("].map((s) => src.indexOf(s, gate + 1)).filter((i) => i > 0));
+  assert.ok(gate > 0 && deny > gate && firstLoad > deny, "kiểm quyền phải đứng trước mọi truy vấn");
+});
+
+test("OGS-188 AC6: /ceo (mọi tab) — dòng đầu trả 403 thật khi thiếu ceo.overview lẫn ceo.view, trước khi đọc tab / nạp dữ liệu", () => {
+  assert.deepEqual([...CEO_PAGE_PERMISSIONS], ["ceo.overview", "ceo.view"]);
+  const src = read("src/app/(dashboard)/ceo/page.tsx");
+  const body = src.slice(src.indexOf("export default async function"));
+  const firstStmt = body.split("\n")[1].trim();
+  assert.equal(firstStmt, "const session = await requirePermissionOrForbidden(...CEO_PAGE_PERMISSIONS);");
+  assert.doesNotMatch(src, /CeoNoAccess|ceoPageAccess/);
+  // 4 vai trò V6.3 không phải CEO không có quyền nào trong 2 quyền → 403.
+  for (const role of ["v63_mgr", "v63_staff", "v63_fin", "v63_ppl"] as const) {
+    assert.equal(V63_ROLE_GRANTS[role].some((p) => (CEO_PAGE_PERMISSIONS as readonly string[]).includes(p)), false, role);
   }
+  assert.ok(V63_ROLE_GRANTS.v63_ceo.includes("ceo.overview"));
 });
 
 test("cổng quyền dùng đúng quyền mới và chặn bằng ActionError", () => {

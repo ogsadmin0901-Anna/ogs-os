@@ -12,6 +12,8 @@ import { customerListCodec } from "@/lib/crm/customer-list-query";
 
 /** Quyền mới "Xem Tổng quan CEO" (catalog RBAC). Admin hệ thống luôn có (bypass của can()). */
 export const CEO_PERMISSION = "ceo.view" as const;
+/** OGS-188: trang /ceo (mọi tab) mở cho người có ÍT NHẤT 1 quyền: "Xem CEO Overview" (V6.3) hoặc "Xem Tổng quan CEO". Admin qua bypass. */
+export const CEO_PAGE_PERMISSIONS = ["ceo.overview", "ceo.view"] as const;
 export const CEO_PATH = "/ceo";
 export const CEO_LIST_PATH = "/ceo/list";
 export const CEO_DENIED = "Bạn không có quyền xem Tổng quan CEO";
@@ -155,8 +157,9 @@ export function ceoQueryString(q: Pick<CeoQuery, "from" | "to" | "team" | "custo
   return sp.toString();
 }
 
+/** Tab Điều hành giữ kỳ + bộ lọc. OGS-188: tab mặc định của /ceo là Mục tiêu kinh doanh → link luôn mang ?tab=ops. */
 export const ceoOverviewHref = (q: Pick<CeoQuery, "from" | "to" | "team" | "customer">) =>
-  `${CEO_PATH}?${ceoQueryString({ from: q.from, to: q.to, team: q.team, customer: q.customer })}`;
+  `${CEO_PATH}?tab=ops&${ceoQueryString({ from: q.from, to: q.to, team: q.team, customer: q.customer })}`;
 export const ceoListHref = (q: Pick<CeoQuery, "from" | "to" | "team" | "customer">, card: CeoListKind, page = 1) =>
   `${CEO_LIST_PATH}?${ceoQueryString({ from: q.from, to: q.to, team: q.team, customer: q.customer, card, page })}`;
 

@@ -8,6 +8,7 @@ import { CALENDAR_HREF, MY_WORK_HREF, spaceIdOfPath, type ShellSpace } from "@/l
 // Mục chưa có trang thật (trang tổng quan của vai trò) trỏ tới trang tạm "Đang xây dựng"
 // (src/app/(dashboard)/…/page.tsx) — trang tạm vẫn kiểm quyền ở máy chủ. Mục đã có trang trỏ tới trang có sẵn.
 // OGS-194: Chấm công & OT (/attendance) đã có trang thật — bỏ cờ trang tạm.
+// OGS-188: CEO Overview trỏ trang thật /ceo (6 tab — Tổng quan CEO); trang tạm /overview/ceo đã bỏ.
 // OGS-183: "Kho dữ liệu" đổi tên thành "Hệ thống" (vẫn là /data-hub); "Bản đồ module & quyền" bỏ khỏi menu, thành tab "Quyền theo vai
 // trò" của trang Hệ thống — link cũ /module-map chuyển sang tab đó (vẫn chỉ CEO: luật chặn /module-map giữ nguyên bên dưới).
 // OGS-186: bỏ phân hệ Commercial Operations (gỡ khỏi menu CEO / Finance). Link cũ /commercial-ops: có clients.view → chuyển về Clients,
@@ -44,7 +45,8 @@ export interface V63NavDef {
 
 /** Đường dẫn trang tổng quan / trang tạm. */
 export const V63_HREF = {
-  ceoOverview: "/overview/ceo",
+  /** Tổng quan CEO thật (OGS-188) — trước là trang tạm /overview/ceo. */
+  ceoOverview: "/ceo",
   home: "/overview/home",
   financeHome: "/overview/finance",
   peopleHome: "/overview/people",
@@ -61,7 +63,8 @@ export const V63_HREF = {
 } as const;
 
 export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
-  "ceo-overview": { key: "ceo-overview", href: V63_HREF.ceoOverview, anyOf: ["ceo.overview"], placeholder: true },
+  // OGS-188: cùng quyền với trang /ceo (ceo.overview hoặc ceo.view — CEO_PAGE_PERMISSIONS).
+  "ceo-overview": { key: "ceo-overview", href: V63_HREF.ceoOverview, anyOf: ["ceo.overview", "ceo.view"] },
   home: { key: "home", href: V63_HREF.home, anyOf: [], placeholder: true },
   "finance-home": { key: "finance-home", href: V63_HREF.financeHome, anyOf: ["finance.view", "finance.manage"], placeholder: true },
   "people-home": { key: "people-home", href: V63_HREF.peopleHome, anyOf: ["people.view"], placeholder: true },
@@ -280,7 +283,6 @@ export type V63RouteGate =
   | { kind: "space"; spaceId: string };
 
 export const V63_ROUTE_RULES: readonly (readonly [prefix: string, anyOf: readonly PermissionKey[], scope: "all" | "v63"])[] = [
-  [V63_HREF.ceoOverview, ["ceo.overview"], "all"],
   [V63_HREF.financeHome, ["finance.view", "finance.manage"], "all"],
   [V63_HREF.peopleHome, ["people.view"], "all"],
   // Link cũ (OGS-186): chỉ ai có clients.view mới qua (trang chuyển về Clients) — mọi người, kể cả người dùng cũ.
@@ -290,7 +292,8 @@ export const V63_ROUTE_RULES: readonly (readonly [prefix: string, anyOf: readonl
   ["/data-hub", ["datahub.view"], "v63"],
   ["/hr", ["people.view"], "v63"],
   ["/crm", ["clients.view"], "v63"],
-  ["/ceo", ["ceo.view"], "v63"],
+  // OGS-188: trang /ceo tự trả 403 với MỌI người thiếu quyền (requirePermissionOrForbidden); luật này chặn sớm khi chuyển trang trong app.
+  ["/ceo", ["ceo.overview", "ceo.view"], "v63"],
   ["/commerce", ["commerce.view", "commerce.manage"], "v63"],
   ["/all-work", ["work_items.view_all"], "v63"],
   ["/projects", ["projects.view"], "v63"],

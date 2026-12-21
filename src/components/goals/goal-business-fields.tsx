@@ -11,6 +11,7 @@ import {
   BIZ_SOURCES,
   BIZ_UNITS,
   formatBizValue,
+  isRatioSource,
   resolveBizWrite,
   type BizExisting,
   type BizInput,
@@ -30,6 +31,8 @@ export const EMPTY_BIZ_FORM: BizFormValue = {
   direction: "HIGHER_BETTER",
   target: "",
   targetHidden: false,
+  estimate: "",
+  estimateHidden: false,
   periodStart: "",
   periodEnd: "",
   source: "NONE",
@@ -40,11 +43,15 @@ export const EMPTY_BIZ_FORM: BizFormValue = {
 export function bizPayload(v: BizFormValue): BizInput {
   const raw = v.target.trim();
   const targetValue = raw === "" ? (v.targetHidden ? undefined : null) : Number(raw);
+  // "Ước tính năm trước" (OGS-188): trống = xoá; đang bị ẩn (VND, không có finance.view) mà không nhập → không gửi (giữ số cũ).
+  const rawEstimate = v.estimate.trim();
+  const priorYearEstimate = rawEstimate === "" ? (v.estimateHidden ? undefined : null) : Number(rawEstimate);
   return {
     isBusiness: v.isBusiness,
     unit: v.unit || null,
     direction: v.direction,
     ...(targetValue !== undefined ? { targetValue } : {}),
+    ...(priorYearEstimate !== undefined ? { priorYearEstimate } : {}),
     periodStart: v.periodStart || null,
     periodEnd: v.periodEnd || null,
     source: v.source,
@@ -77,6 +84,7 @@ export function GoalBusinessFields({
   const set = <K extends keyof BizFormValue>(key: K, v: BizFormValue[K]) => onChange({ ...value, [key]: v });
   const moneyLocked = value.unit === "VND" && !ctx.canViewMoney;
   const targetNumber = value.target.trim() === "" ? null : Number(value.target);
+  const estimateNumber = value.estimate.trim() === "" ? null : Number(value.estimate);
 
   return (
     <div className="space-y-4">
@@ -105,10 +113,11 @@ export function GoalBusinessFields({
                 value={value.source}
                 onChange={(s) => {
                   const source = s as BizFormValue["source"];
-                  // Gợi ý đơn vị theo nguồn (doanh thu / NMV = VND, tỷ lệ chi phí = %), chỉ khi chưa chọn đơn vị.
-                  const unit =
-                    value.unit || (source === "SELLING_COST_RATIO" ? "PERCENT" : source === "NONE" ? "" : "VND");
-                  const direction = !value.unit && source === "SELLING_COST_RATIO" ? "LOWER_BETTER" : value.direction;
+                  // Gợi ý đơn vị theo nguồn (doanh thu / NMV = VND, tỷ lệ chi phí / lợi nhuận = %), chỉ khi chưa chọn đơn vị.
+                  // Hướng đo gợi ý: tỷ lệ chi phí = càng thấp càng tốt (Tối đa), tỷ lệ lợi nhuận = càng cao càng tốt (Tối thiểu).
+                  const unit = value.unit || (isRatioSource(source) ? "PERCENT" : source === "NONE" ? "" : "VND");
+                  const direction =
+                    !value.unit && isRatioSource(source) ? (source === "PROFIT_RATIO" ? "HIGHER_BETTER" : "LOWER_BETTER") : value.direction;
                   onChange({ ...value, source, unit: source === "FINANCE_REVENUE" ? "VND" : unit, direction });
                 }}
                 options={BIZ_SOURCES.map((s) => ({ value: s, label: t.source[s] }))}
@@ -119,7 +128,14 @@ export function GoalBusinessFields({
                 aria-labelledby={`${uid}-unit`}
                 value={value.unit}
                 placeholder="—"
-                onChange={(u) => onChange({ ...value, unit: u as BizFormValue["unit"], target: value.unit === u ? value.target : "" })}
+                onChange={(u) =>
+                  onChange({
+                    ...value,
+                    unit: u as BizFormValue["unit"],
+                    target: value.unit === u ? value.target : "",
+                    estimate: value.unit === u ? value.estimate : "",
+                  })
+                }
                 options={BIZ_UNITS.map((u) => ({ value: u, label: t.unitLong[u] }))}
               />
             </ModalField>
@@ -157,6 +173,35 @@ export function GoalBusinessFields({
                   value={value.target}
                   onChange={(e) => set("target", e.target.value)}
                   placeholder={t.form.targetPlaceholder}
+                  className={MODAL_INPUT}
+                />
+              )}
+            </ModalField>
+            <ModalField
+              label={t.form.estimate}
+              htmlFor={`${uid}-estimate`}
+              hint={
+                moneyLocked
+                  ? t.form.targetMoneyLocked
+                  : estimateNumber !== null && Number.isFinite(estimateNumber) && value.unit
+                    ? `= ${formatBizValue(value.unit, estimateNumber, locale)}`
+                    : t.form.estimateHint
+              }
+            >
+              {moneyLocked ? (
+                <p id={`${uid}-estimate`} className="flex h-9 items-center rounded-md border border-dashed border-slate-200 bg-slate-50 px-3 text-[12px] italic text-slate-500">
+                  {t.noMoney}
+                </p>
+              ) : (
+                <input
+                  id={`${uid}-estimate`}
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="any"
+                  value={value.estimate}
+                  onChange={(e) => set("estimate", e.target.value)}
+                  placeholder={t.form.estimatePlaceholder}
                   className={MODAL_INPUT}
                 />
               )}
