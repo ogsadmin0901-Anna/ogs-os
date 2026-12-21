@@ -5,8 +5,9 @@ import { CALENDAR_HREF, MY_WORK_HREF, spaceIdOfPath, type ShellSpace } from "@/l
 // Menu V6.3 theo vai trò (OGS-166, spec mục 7 — Mockup V6.3, Anna 19/12). THUẦN — 1 model dùng chung cho sidebar máy tính, menu chính
 // trên điện thoại (tab Trang chủ), thanh dưới và GET /me. Test: v63-nav-model.test.ts.
 // Người chưa có v63_role dùng model cũ (app-nav-model.ts) — không đi qua file này.
-// Mục chưa có trang thật (trang tổng quan của vai trò, Chấm công & OT, Commercial Operations) trỏ tới trang tạm "Đang xây dựng"
+// Mục chưa có trang thật (trang tổng quan của vai trò) trỏ tới trang tạm "Đang xây dựng"
 // (src/app/(dashboard)/…/page.tsx) — trang tạm vẫn kiểm quyền ở máy chủ. Mục đã có trang trỏ tới trang có sẵn.
+// OGS-194: Chấm công & OT (/attendance) đã có trang thật — bỏ cờ trang tạm.
 // OGS-183: "Kho dữ liệu" đổi tên thành "Hệ thống" (vẫn là /data-hub); "Bản đồ module & quyền" bỏ khỏi menu, thành tab "Quyền theo vai
 // trò" của trang Hệ thống — link cũ /module-map chuyển sang tab đó (vẫn chỉ CEO: luật chặn /module-map giữ nguyên bên dưới).
 // OGS-186: bỏ phân hệ Commercial Operations (gỡ khỏi menu CEO / Finance). Link cũ /commercial-ops: có clients.view → chuyển về Clients,
@@ -66,7 +67,7 @@ export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
   "people-home": { key: "people-home", href: V63_HREF.peopleHome, anyOf: ["people.view"], placeholder: true },
   tasks: { key: "tasks", href: MY_WORK_HREF, anyOf: [] },
   calendar: { key: "calendar", href: CALENDAR_HREF, anyOf: [] },
-  attendance: { key: "attendance", href: V63_HREF.attendance, anyOf: [], placeholder: true },
+  attendance: { key: "attendance", href: V63_HREF.attendance, anyOf: [] },
   clients: { key: "clients", href: V63_HREF.clients, anyOf: ["clients.view"] },
   finance: { key: "finance", href: "/finance", anyOf: ["finance.view", "finance.manage"] },
   people: { key: "people", href: V63_HREF.people, anyOf: ["people.view"] },

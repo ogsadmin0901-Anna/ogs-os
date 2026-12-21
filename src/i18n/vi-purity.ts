@@ -63,6 +63,9 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   // OGS-171: tên 4 Không gian của việc (Clients · Finance · People · Nội bộ) giữ nguyên theo spec
   "Clients",
   "People",
+  // OGS-194: tên nút chấm công "Check IN" / "Check OUT" giữ nguyên theo spec (Mockup V6.3 màn W39)
+  "Check IN",
+  "Check OUT",
   // Từ mượn quen dùng trong tiếng Việt công sở (bảng thuật ngữ giữ "Chat"; Agent / AI là tên tính năng)
   "Chat",
   "Agent",
