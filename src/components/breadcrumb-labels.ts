@@ -107,6 +107,9 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   org: "soDoToChuc",
   catalog: "danhMuc",
   reassign: "hangChoPhanCongLai",
+  // OGS-204: tab People "Tài khoản & quyền" (/hr/accounts) và "Lịch sử hiệu lực lương" (/hr/salary).
+  accounts: "taiKhoanVaQuyen",
+  salary: "lichSuHieuLucLuong",
   info: "thongTin",
   templates: "mau",
   market: "thiTruong",

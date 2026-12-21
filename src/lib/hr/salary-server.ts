@@ -2,7 +2,8 @@ import "server-only";
 import type { HrAccessAction } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
-import { can } from "@/lib/rbac/can";
+import { getUserGrants } from "@/lib/rbac/can";
+import { canSeeSalary } from "@/lib/hr/people-nav-model";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { currentAgentUserId, currentPersonUserId } from "@/lib/agent/context";
 import { currentMcpUserId } from "@/lib/mcp/context";
@@ -30,10 +31,13 @@ function viaApiContext(): boolean {
   return !!(currentAgentUserId() || currentPersonUserId() || currentMcpUserId() || currentMobileUserId());
 }
 
-/** Người này xem / sửa / xuất lương được không (role mang hr.salary; không qua API / MCP). Không ghi log. */
+/**
+ * Người này xem / sửa / xuất lương được không (role mang hr.salary; không qua API / MCP; vai V6.3 cần thêm people.view — OGS-204).
+ * Không ghi log.
+ */
 export async function canAccessSalary(userId: string): Promise<boolean> {
   if (viaApiContext()) return false;
-  return can(userId, "hr.salary");
+  return canSeeSalary(await getUserGrants(userId));
 }
 
 export interface HrAccessEntry {
