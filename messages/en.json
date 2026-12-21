@@ -5880,6 +5880,7 @@
           "kenh": "Channels",
           "statusHD": "Contract status",
           "duAnHopDong": "Projects & contracts",
+          "duAnKhongDuocXem": "{count, plural, one {# project} other {# projects}} you can't view",
           "chuaCoNhanHang": "No brands yet",
           "vnd": "VND {value}"
         },

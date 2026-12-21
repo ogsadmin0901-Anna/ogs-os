@@ -6,6 +6,9 @@
 //  - Giá trị HĐ = tổng valueExVat (chưa VAT) của HĐ + phụ lục, bỏ HĐ "Hủy". Ai xem được khách là thấy (Manager / Staff trong phạm vi).
 //  - Status HĐ của dự án = status của HĐ CHÍNH (kind CONTRACT, không lấy phụ lục) mới nhất: ngày ký mới nhất trước (chưa ký xếp sau), rồi
 //    ngày tạo mới nhất. Chưa có HĐ chính → null ("—").
+//  - Dự án người xem KHÔNG mở được (Riêng tư / space không vào được — luật readableProjectWhere): vẫn cộng vào số tổng của khách, nhưng
+//    không lộ id / mã / tên / Status HĐ từng dự án — gộp thành 1 dòng "N dự án bạn không có quyền xem" (hiddenProjects, chỉ số đếm + tổng
+//    tiền) để tổng các dòng vẫn khớp số tổng. Bảng Nhãn hàng chỉ liệt kê dự án mở được, kèm số dự án bị ẩn (hiddenProjectCount).
 
 import { CONTRACT_STATUSES, CONTRACT_STATUS_CODE, type ContractStatus } from "@/lib/finance/finance-catalog";
 
@@ -143,12 +146,12 @@ export interface OverviewBrandInput {
   projectIds: readonly string[];
 }
 
+/** Dự án người xem mở được (có link trang dự án). Dự án không mở được KHÔNG bao giờ có ở dạng này. */
 export interface OverviewProjectRef {
   id: string;
   code: string | null;
   name: string;
   spaceId: string;
-  canOpen: boolean;
 }
 
 export interface OverviewProjectRow extends OverviewProjectRef, OverviewMoney {
@@ -163,6 +166,13 @@ export interface OverviewBrandRow {
   industry: string | null;
   channels: string[];
   projects: OverviewProjectRef[];
+  /** Số dự án (có việc gắn nhãn) người xem không mở được — chỉ đếm, không lộ tên. */
+  hiddenProjectCount: number;
+}
+
+/** Dòng gộp các dự án người xem không mở được: chỉ số đếm + tổng tiền (không id / mã / tên / Status HĐ). */
+export interface OverviewHiddenProjects extends OverviewMoney {
+  count: number;
 }
 
 export interface CustomerOverviewFull {
@@ -170,13 +180,17 @@ export interface CustomerOverviewFull {
   canSeeMoney: boolean;
   totals: OverviewMoney & { brandCount: number; projectCount: number };
   brands: OverviewBrandRow[];
+  /** Chỉ dự án mở được. */
   projects: OverviewProjectRow[];
+  /** null = không có dự án nào bị ẩn. */
+  hiddenProjects: OverviewHiddenProjects | null;
 }
 
 /** DTO đã cắt theo quyền — người không có money.collected.view không có khoá received / outstanding / budget ở số tổng và từng dự án. */
-export interface CustomerOverview extends Omit<CustomerOverviewFull, "totals" | "projects"> {
+export interface CustomerOverview extends Omit<CustomerOverviewFull, "totals" | "projects" | "hiddenProjects"> {
   totals: MoneyCut<CustomerOverviewFull["totals"]>;
   projects: MoneyCut<OverviewProjectRow>[];
+  hiddenProjects: MoneyCut<OverviewHiddenProjects> | null;
 }
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "vi");
@@ -188,21 +202,26 @@ export function buildCustomerOverview(input: {
   projects: readonly OverviewProjectInput[];
   canSeeMoney: boolean;
 }): CustomerOverview {
-  const projects: OverviewProjectRow[] = [...input.projects]
+  const all = [...input.projects]
     .sort((a, b) => (a.code ?? "").localeCompare(b.code ?? "") || byName(a, b))
     .map((p) => ({
-      id: p.id,
-      code: p.code,
-      name: p.name,
-      spaceId: p.spaceId,
       canOpen: p.canOpen,
-      contractStatus: projectContractStatus(p.contracts),
-      contractValue: contractValueOf(p.contracts),
-      received: p.received,
-      outstanding: p.outstanding,
-      budget: p.approvedBudget,
+      row: {
+        id: p.id,
+        code: p.code,
+        name: p.name,
+        spaceId: p.spaceId,
+        contractStatus: projectContractStatus(p.contracts),
+        contractValue: contractValueOf(p.contracts),
+        received: p.received,
+        outstanding: p.outstanding,
+        budget: p.approvedBudget,
+      } satisfies OverviewProjectRow,
     }));
-  const refs = new Map(projects.map((p) => [p.id, { id: p.id, code: p.code, name: p.name, spaceId: p.spaceId, canOpen: p.canOpen }]));
+  const rows = all.map((p) => p.row);
+  const projects = all.flatMap((p) => (p.canOpen ? [p.row] : []));
+  const hiddenIds = new Set(all.flatMap((p) => (p.canOpen ? [] : [p.row.id])));
+  const refs = new Map(projects.map((p) => [p.id, { id: p.id, code: p.code, name: p.name, spaceId: p.spaceId }]));
   const brands: OverviewBrandRow[] = input.brands
     .filter((b) => !b.archived)
     .sort(byName)
@@ -213,16 +232,12 @@ export function buildCustomerOverview(input: {
       industry: b.industry,
       channels: [...b.channels],
       projects: [...new Set(b.projectIds)].flatMap((id) => refs.get(id) ?? []),
+      hiddenProjectCount: new Set(b.projectIds.filter((id) => hiddenIds.has(id))).size,
     }));
-  const budgets = projects.flatMap((p) => (p.budget == null ? [] : [p.budget]));
-  const totals = {
-    contractValue: projects.reduce((s, p) => s + p.contractValue, 0),
-    received: projects.reduce((s, p) => s + p.received, 0),
-    outstanding: projects.reduce((s, p) => s + p.outstanding, 0),
-    budget: budgets.length > 0 ? budgets.reduce((s, b) => s + b, 0) : null,
-    brandCount: brands.length,
-    projectCount: projects.length,
-  };
+  const hiddenRows = rows.filter((p) => hiddenIds.has(p.id));
+  const hidden = hiddenRows.length > 0 ? { count: hiddenRows.length, ...sumMoney(hiddenRows) } : null;
+  // Số tổng: MỌI dự án gắn khách (kể cả dự án bị ẩn) — tổng các dòng (dự án mở được + dòng gộp) = số tổng.
+  const totals = { ...sumMoney(rows), brandCount: brands.length, projectCount: rows.length };
   const see = input.canSeeMoney;
   return {
     customer: input.customer,
@@ -230,6 +245,18 @@ export function buildCustomerOverview(input: {
     totals: cutCollectedMoney(totals, see),
     brands,
     projects: projects.map((p) => cutCollectedMoney(p, see)),
+    hiddenProjects: hidden ? cutCollectedMoney(hidden, see) : null,
+  };
+}
+
+/** Cộng tiền nhiều dự án. Ngân sách: tổng các dự án có ngân sách, không dự án nào có → null. */
+function sumMoney(rows: readonly OverviewMoney[]): OverviewMoney {
+  const budgets = rows.flatMap((p) => (p.budget == null ? [] : [p.budget]));
+  return {
+    contractValue: rows.reduce((s, p) => s + p.contractValue, 0),
+    received: rows.reduce((s, p) => s + p.received, 0),
+    outstanding: rows.reduce((s, p) => s + p.outstanding, 0),
+    budget: budgets.length > 0 ? budgets.reduce((s, b) => s + b, 0) : null,
   };
 }
 
@@ -259,6 +286,7 @@ export function customerOverviewDto(o: CustomerOverview): Record<string, unknown
       industry: b.industry,
       channels: b.channels,
       projects: b.projects.map(projectRefDto),
+      hidden_project_count: b.hiddenProjectCount,
     })),
     projects: o.projects.map((p) => ({
       ...projectRefDto(p),
@@ -267,5 +295,9 @@ export function customerOverviewDto(o: CustomerOverview): Record<string, unknown
       contract_value: p.contractValue,
       ...money(p),
     })),
+    // Dự án người xem không mở được: chỉ số đếm + tổng tiền, không id / mã / tên.
+    hidden_projects: o.hiddenProjects
+      ? { count: o.hiddenProjects.count, contract_value: o.hiddenProjects.contractValue, ...money(o.hiddenProjects) }
+      : null,
   };
 }

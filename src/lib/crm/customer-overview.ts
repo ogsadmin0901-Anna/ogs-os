@@ -10,8 +10,8 @@ import { buildCustomerOverview, type CustomerOverview, type OverviewBrandInput }
 // OGS-170 — loader DÙNG CHUNG của trang Overview (tab Tổng quan hồ sơ khách) và GET /api/v1/clients/:id/overview.
 //  - Phạm vi: loadCustomerAccess (customerViewWhere + thành viên space CRM của khách). Khách ngoài phạm vi / không tồn tại → cùng 1 câu
 //    CUSTOMER_NOT_FOUND (API trả 404).
-//  - Dự án = dự án gắn khách (crm_customer_project). Dự án người xem không mở được (space khác / Riêng tư) vẫn tính vào số của khách,
-//    chỉ không có link (canOpen = false).
+//  - Dự án = dự án gắn khách (crm_customer_project). Dự án người xem không mở được (space khác / Riêng tư — readableProjectIds) vẫn tính
+//    vào số tổng của khách, nhưng buildCustomerOverview gộp thành 1 dòng không id / mã / tên / Status HĐ (hiddenProjects).
 //  - Nhãn: nhãn đang dùng của khách; cột Dự án = dự án của khách có việc gắn nhãn (work_item.brand_id) — việc là Epic của dự án hoặc việc
 //    con trực tiếp của Epic đó (cùng cách gán việc vào dự án của tab Dự án & Việc).
 //  - Số tiền: Giá trị HĐ ai xem khách cũng thấy; Đã thu / Còn phải thu / Ngân sách chỉ khi có money.collected.view (cắt ở

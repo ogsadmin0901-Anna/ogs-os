@@ -190,10 +190,52 @@ test("Overview API (CEO / Finance): snake_case đủ khoá; Ngân sách tổng =
   assert.deepEqual(Object.keys((dto.projects as Record<string, unknown>[])[0]), [
     "id", "code", "name", "contract_status", "contract_status_code", "contract_value", "received", "outstanding", "budget",
   ]);
-  assert.deepEqual(Object.keys((dto.brands as Record<string, unknown>[])[0]), ["id", "client_name", "name", "industry", "channels", "projects"]);
+  assert.deepEqual(Object.keys((dto.brands as Record<string, unknown>[])[0]), ["id", "client_name", "name", "industry", "channels", "projects", "hidden_project_count"]);
+  assert.equal(dto.hidden_projects, null);
   const empty = buildCustomerOverview({ customer: { id: "c", code: null, name: "K", spaceId: "s" }, canSeeMoney: true, brands: [], projects: [P("x")] });
   assert.equal(empty.totals.budget, null);
   assert.equal(empty.projects[0].contractStatus, null);
+});
+
+function sampleWithHidden(canSee: boolean) {
+  return buildCustomerOverview({
+    customer: { id: "c1", code: "CUS001", name: "Khách A", spaceId: "crm" },
+    canSeeMoney: canSee,
+    brands: [{ id: "b1", name: "Nhãn A", archived: false, industry: null, channels: [], projectIds: ["p1", "bí-mật-1", "bí-mật-2", "bí-mật-1"] }],
+    projects: [
+      P("p1", { approvedBudget: 100, contracts: [C("k1", { valueExVat: 1000, signedDate: "2026-10-01" })], received: 300, outstanding: 800 }),
+      P("bí-mật-1", { code: "PRJ-RIENG", name: "Dự án riêng tư X", canOpen: false, approvedBudget: 40, contracts: [C("k2", { status: REVIEW, valueExVat: 500 })], received: 50, outstanding: 500 }),
+      P("bí-mật-2", { code: "PRJ-KHAC", name: "Dự án space khác", canOpen: false, contracts: [C("k3", { valueExVat: 200 })], received: 0, outstanding: 220 }),
+    ],
+  });
+}
+
+test("Overview: dự án không mở được (Riêng tư / space khác) không lộ id, mã, tên, Status HĐ — gộp 1 dòng, số tổng vẫn đủ", () => {
+  for (const canSee of [true, false]) {
+    const o = sampleWithHidden(canSee);
+    assert.deepEqual(o.projects.map((p) => p.id), ["p1"]);
+    assert.deepEqual(o.brands[0].projects.map((p) => p.id), ["p1"]);
+    assert.equal(o.brands[0].hiddenProjectCount, 2);
+    assert.equal(o.totals.projectCount, 3);
+    assert.equal(o.totals.contractValue, 1700);
+    assert.equal(o.hiddenProjects?.count, 2);
+    assert.equal(o.hiddenProjects?.contractValue, 700);
+    // Tổng các dòng = số tổng.
+    assert.equal(o.projects.reduce((s, p) => s + p.contractValue, 0) + (o.hiddenProjects?.contractValue ?? 0), o.totals.contractValue);
+    for (const json of [JSON.stringify(o), JSON.stringify(customerOverviewDto(o))]) {
+      for (const leak of ["bí-mật", "PRJ-RIENG", "PRJ-KHAC", "Dự án riêng tư X", "Dự án space khác", REVIEW]) {
+        assert.equal(json.includes(leak), false, `${canSee}: ${leak}`);
+      }
+    }
+  }
+  const full = sampleWithHidden(true);
+  assert.deepEqual(full.hiddenProjects, { count: 2, contractValue: 700, received: 50, outstanding: 720, budget: 40 });
+  assert.deepEqual(full.totals, { contractValue: 1700, received: 350, outstanding: 1520, budget: 140, brandCount: 1, projectCount: 3 });
+  assert.deepEqual(customerOverviewDto(full).hidden_projects, { count: 2, contract_value: 700, received: 50, outstanding: 720, budget: 40 });
+  // Không quyền tiền: dòng gộp cũng bỏ khoá Đã thu / Còn phải thu / Ngân sách.
+  const cut = sampleWithHidden(false);
+  assert.deepEqual(cut.hiddenProjects, { count: 2, contractValue: 700 });
+  assert.deepEqual(customerOverviewDto(cut).hidden_projects, { count: 2, contract_value: 700 });
 });
 
 test("Excel khách: Giá trị HĐ luôn có; Đã thu / Còn phải thu / Ngân sách chỉ khi có quyền (AC4)", () => {

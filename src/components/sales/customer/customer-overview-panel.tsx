@@ -160,7 +160,7 @@ function OverviewSection({ data }: { data: CustomerOverview }) {
   const vl = useFinValueLabels();
   const locale = useAppLocale();
   const money = (n: number | null | undefined) => (n == null ? null : t("vnd", { value: formatVnd(n, locale) }));
-  const { totals } = data;
+  const { totals, hiddenProjects: hidden } = data;
   // Cột / ô tiền đã thu: theo khoá có trong DTO (máy chủ đã bỏ khi không có quyền) — không dựa riêng vào cờ.
   const showMoney = "received" in totals;
   return (
@@ -204,7 +204,7 @@ function OverviewSection({ data }: { data: CustomerOverview }) {
                     <td className={TD}>{b.industry ?? DASH}</td>
                     <td className={TD}>{b.channels.length > 0 ? b.channels.map((c) => tChannel(c)).join(", ") : DASH}</td>
                     <td className={TD}>
-                      {b.projects.length === 0 ? (
+                      {b.projects.length === 0 && b.hiddenProjectCount === 0 ? (
                         DASH
                       ) : (
                         <ul className="space-y-0.5">
@@ -213,6 +213,9 @@ function OverviewSection({ data }: { data: CustomerOverview }) {
                               <ProjectName project={p} />
                             </li>
                           ))}
+                          {b.hiddenProjectCount > 0 && (
+                            <li className="text-[12px] italic text-slate-500">{t("duAnKhongDuocXem", { count: b.hiddenProjectCount })}</li>
+                          )}
                         </ul>
                       )}
                     </td>
@@ -226,9 +229,9 @@ function OverviewSection({ data }: { data: CustomerOverview }) {
 
       <div className="min-w-0">
         <h3 className="mb-2 text-[12px] font-semibold text-slate-600">
-          {t("duAnHopDong")} <span className="font-normal tabular-nums text-slate-400">({data.projects.length})</span>
+          {t("duAnHopDong")} <span className="font-normal tabular-nums text-slate-400">({totals.projectCount})</span>
         </h3>
-        {data.projects.length === 0 ? (
+        {data.projects.length === 0 && !hidden ? (
           <EmptyBox label={t("chuaCoDuAn")} />
         ) : (
           <div className="overflow-x-auto rounded-lg border border-slate-200">
@@ -262,6 +265,17 @@ function OverviewSection({ data }: { data: CustomerOverview }) {
                     {showMoney && <td className={`${TD} ${NUM}`}>{money(p.budget) ?? DASH}</td>}
                   </tr>
                 ))}
+                {hidden && (
+                  // Dự án Riêng tư / space người xem không vào được: chỉ số đếm + tổng tiền (máy chủ không gửi tên, mã, Trạng thái HĐ).
+                  <tr className="bg-slate-50/50">
+                    <td className={`${TD} italic text-slate-500`}>{t("duAnKhongDuocXem", { count: hidden.count })}</td>
+                    <td className={TD}>{DASH}</td>
+                    <td className={`${TD} ${NUM}`}>{money(hidden.contractValue)}</td>
+                    {showMoney && <td className={`${TD} ${NUM}`}>{money(hidden.received) ?? DASH}</td>}
+                    {showMoney && <td className={`${TD} ${NUM}`}>{money(hidden.outstanding) ?? DASH}</td>}
+                    {showMoney && <td className={`${TD} ${NUM}`}>{money(hidden.budget) ?? DASH}</td>}
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -271,20 +285,18 @@ function OverviewSection({ data }: { data: CustomerOverview }) {
   );
 }
 
-/** Mã PRJ · tên dự án — link trang dự án khi người xem mở được, không thì chỉ chữ. */
-function ProjectName({ project }: { project: { id: string; code: string | null; name: string; spaceId: string; canOpen: boolean } }) {
+/** Mã PRJ · tên dự án — link trang dự án (máy chủ chỉ gửi dự án người xem mở được). */
+function ProjectName({ project }: { project: { id: string; code: string | null; name: string; spaceId: string } }) {
   const label = (
     <>
       {project.code && <span className="mr-1.5 font-mono text-[12px] font-semibold text-slate-500">{project.code}</span>}
       <span className="break-words">{project.name}</span>
     </>
   );
-  return project.canOpen ? (
+  return (
     <Link href={projectHref(project.spaceId, project.id)} className={`font-semibold text-blue-700 hover:underline ${FOCUS_RING}`}>
       {label}
     </Link>
-  ) : (
-    <span className="font-semibold text-slate-800">{label}</span>
   );
 }
 
