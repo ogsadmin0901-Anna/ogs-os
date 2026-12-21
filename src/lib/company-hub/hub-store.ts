@@ -2,18 +2,25 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { humanUserWhere } from "@/lib/system-users";
 import { canAssignSharingLevel, type SharingLevelCode } from "@/lib/sharing-level";
 import {
+  EMPTY_HUB_FILTERS,
+  HUB_GROUPS,
   companyInfoInput,
   dateOnly,
   firstIssueCode,
   hubMarketWhere,
   hubNamedWhere,
+  hubListWhere,
   hubTopicWhere,
   marketUpdateInput,
+  tallyHubGroups,
   primaryLinkUrl,
   shouldAddTemplateVersion,
   templateInput,
   toYmd,
   trainingInput,
+  type HubFilters,
+  type HubGroupCounts,
+  type HubTab,
   type HubViewer,
 } from "@/lib/company-hub/hub-model";
 
@@ -37,6 +44,10 @@ export class HubStoreError extends Error {
 }
 
 const LIST_LIMIT = 500;
+
+/** Bộ lọc danh sách (OGS-207). Chuỗi = chỉ từ khoá (cách gọi cũ). */
+export type HubListFilters = string | Partial<HubFilters>;
+const filtersOf = (f: HubListFilters = ""): HubFilters => (typeof f === "string" ? { ...EMPTY_HUB_FILTERS, q: f } : { ...EMPTY_HUB_FILTERS, ...f });
 /** File tải lên mà không lưu form quá thời gian này → dọn ở lần lưu sau của chính người tải. */
 const PENDING_FILE_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -63,11 +74,15 @@ export interface HubFileRow {
   createdAt: string;
 }
 
-/** Phần chung của dòng 4 tab (OGS-99). */
+/** Phần chung của dòng 4 tab (OGS-99) + Bộ phận / Nhóm (OGS-207). */
 export interface HubBody {
   content: string | null;
   links: HubLinkRow[];
   files: HubFileRow[];
+  /** all | ceo | commercial | fin | people */
+  department: string;
+  /** Key nhóm của tab; null = tài liệu cũ chưa gắn nhóm. */
+  groupKey: string | null;
 }
 
 export interface InfoRow extends HubBody {
@@ -157,8 +172,10 @@ const BODY_INCLUDE = { links: LINKS_INCLUDE, files: FILES_INCLUDE } as const;
 type LinkRecord = { id: string; url: string; label: string | null };
 type FileRecord = { id: string; fileName: string; fileSize: number; mimeType: string; createdAt: Date; uploadedBy: { name: string } | null };
 
-function bodyOf(r: { content: string | null; links: LinkRecord[]; files: FileRecord[] }): HubBody {
+function bodyOf(r: { content: string | null; links: LinkRecord[]; files: FileRecord[]; department: string; groupKey: string | null }): HubBody {
   return {
+    department: r.department,
+    groupKey: r.groupKey,
     content: r.content,
     links: r.links.map((l) => ({ id: l.id, url: l.url, label: l.label })),
     files: r.files.map((f) => ({
@@ -279,8 +296,9 @@ function infoRow(r: InfoRecord): InfoRow {
   };
 }
 
-export async function listCompanyInfo(db: HubDb, viewer: HubViewer, q = ""): Promise<InfoRow[]> {
-  const rows = await db.hubCompanyInfo.findMany({ where: hubNamedWhere(viewer, q), include: INFO_INCLUDE, orderBy: [{ name: "asc" }], take: LIST_LIMIT });
+export async function listCompanyInfo(db: HubDb, viewer: HubViewer, filters: HubListFilters = ""): Promise<InfoRow[]> {
+  const where = hubListWhere(viewer, "info", filtersOf(filters)) as Prisma.HubCompanyInfoWhereInput;
+  const rows = await db.hubCompanyInfo.findMany({ where, include: INFO_INCLUDE, orderBy: [{ name: "asc" }], take: LIST_LIMIT });
   return rows.map(infoRow);
 }
 
@@ -316,8 +334,9 @@ function templateRow(r: TemplateRecord): TemplateRow {
   };
 }
 
-export async function listTemplates(db: HubDb, viewer: HubViewer, q = ""): Promise<TemplateRow[]> {
-  const rows = await db.hubTemplate.findMany({ where: hubNamedWhere(viewer, q), include: TEMPLATE_INCLUDE, orderBy: [{ name: "asc" }], take: LIST_LIMIT });
+export async function listTemplates(db: HubDb, viewer: HubViewer, filters: HubListFilters = ""): Promise<TemplateRow[]> {
+  const where = hubListWhere(viewer, "templates", filtersOf(filters)) as Prisma.HubTemplateWhereInput;
+  const rows = await db.hubTemplate.findMany({ where, include: TEMPLATE_INCLUDE, orderBy: [{ name: "asc" }], take: LIST_LIMIT });
   return rows.map(templateRow);
 }
 
@@ -371,8 +390,9 @@ function trainingRow(r: TrainingRecord): TrainingRow {
   };
 }
 
-export async function listTraining(db: HubDb, viewer: HubViewer, q = ""): Promise<TrainingRow[]> {
-  const rows = await db.hubTraining.findMany({ where: hubTopicWhere(viewer, q), include: TRAINING_INCLUDE, orderBy: [{ topic: "asc" }], take: LIST_LIMIT });
+export async function listTraining(db: HubDb, viewer: HubViewer, filters: HubListFilters = ""): Promise<TrainingRow[]> {
+  const where = hubListWhere(viewer, "training", filtersOf(filters)) as Prisma.HubTrainingWhereInput;
+  const rows = await db.hubTraining.findMany({ where, include: TRAINING_INCLUDE, orderBy: [{ topic: "asc" }], take: LIST_LIMIT });
   return rows.map(trainingRow);
 }
 
@@ -409,9 +429,9 @@ function marketRow(r: MarketRecord): MarketRow {
   };
 }
 
-export async function listMarketUpdates(db: HubDb, viewer: HubViewer, q = ""): Promise<MarketRow[]> {
+export async function listMarketUpdates(db: HubDb, viewer: HubViewer, filters: HubListFilters = ""): Promise<MarketRow[]> {
   const rows = await db.hubMarketUpdate.findMany({
-    where: hubMarketWhere(viewer, q),
+    where: hubListWhere(viewer, "market", filtersOf(filters)) as Prisma.HubMarketUpdateWhereInput,
     include: MARKET_INCLUDE,
     orderBy: [{ issueDate: "desc" }, { createdAt: "desc" }],
     take: LIST_LIMIT,
@@ -419,10 +439,42 @@ export async function listMarketUpdates(db: HubDb, viewer: HubViewer, q = ""): P
   return rows.map(marketRow);
 }
 
+/**
+ * Số trên chip nhóm của 1 tab (OGS-207): cùng điều kiện quyền + mức chia sẻ (+ Market Chờ duyệt) + từ khoá + mọi bộ lọc khác, KHÔNG
+ * tính chip đang chọn. "Tất cả" gồm cả tài liệu chưa có nhóm. Tài liệu ngoài quyền không được đếm.
+ */
+export async function countHubGroups(db: HubDb, viewer: HubViewer, tab: HubTab, filters: HubListFilters = ""): Promise<HubGroupCounts> {
+  const where = hubListWhere(viewer, tab, filtersOf(filters), false);
+  const count = (extra: object | null): Promise<number> => {
+    const w = extra ? { AND: [...where.AND, extra] } : where;
+    switch (tab) {
+      case "info":
+        return db.hubCompanyInfo.count({ where: w as Prisma.HubCompanyInfoWhereInput });
+      case "templates":
+        return db.hubTemplate.count({ where: w as Prisma.HubTemplateWhereInput });
+      case "training":
+        return db.hubTraining.count({ where: w as Prisma.HubTrainingWhereInput });
+      case "market":
+        return db.hubMarketUpdate.count({ where: w as Prisma.HubMarketUpdateWhereInput });
+    }
+  };
+  const keys = HUB_GROUPS[tab] as readonly string[];
+  const [total, ...perGroup] = await Promise.all([count(null), ...keys.map((k) => count({ groupKey: k }))]);
+  const grouped = keys.map((groupKey, i) => ({ groupKey, count: perGroup[i] }));
+  const ungrouped = total - perGroup.reduce((a, n) => a + n, 0);
+  return tallyHubGroups(tab, [...grouped, { groupKey: null, count: ungrouped }]);
+}
+
 /** Bản tin Chờ duyệt: người không quản lý → null như không tồn tại. */
 export async function getMarketUpdate(db: HubDb, viewer: HubViewer, id: string): Promise<MarketRow | null> {
   const row = await db.hubMarketUpdate.findFirst({ where: { AND: [{ id }, hubMarketWhere(viewer)] }, include: MARKET_INCLUDE });
   return row ? marketRow(row) : null;
+}
+
+/** Nhóm dịch vụ đã dùng trong mẫu người xem thấy — lựa chọn của ô lọc "Nhóm dịch vụ" (tab Templates). */
+export async function listTemplateServiceGroups(db: HubDb, viewer: HubViewer): Promise<string[]> {
+  const groups = await db.hubTemplate.findMany({ where: hubNamedWhere(viewer), select: { serviceGroup: true }, distinct: ["serviceGroup"], orderBy: { serviceGroup: "asc" } });
+  return groups.map((g) => g.serviceGroup);
 }
 
 /** Lựa chọn cho form (chỉ người quản lý): người thật đang hoạt động, vai trò hệ thống, nhóm dịch vụ đã dùng (trong mẫu người xem thấy). */
@@ -474,6 +526,8 @@ export async function saveCompanyInfo(db: HubDb, viewer: HubViewer, raw: unknown
   const data = {
     kind: input.kind,
     name: input.name,
+    department: input.department,
+    groupKey: input.groupKey,
     ownerId: input.ownerId,
     url: primaryLinkUrl(input.links),
     versionLabel: input.versionLabel,
@@ -514,6 +568,8 @@ export async function saveTemplate(db: HubDb, viewer: HubViewer, raw: unknown): 
   const data = {
     name: input.name,
     kind: input.kind,
+    department: input.department,
+    groupKey: input.groupKey,
     serviceGroup: input.serviceGroup,
     ownerId: input.ownerId,
     lastReviewedAt: input.lastReviewedAt ? dateOnly(input.lastReviewedAt) : null,
@@ -564,6 +620,8 @@ export async function saveTraining(db: HubDb, viewer: HubViewer, raw: unknown): 
   const data = {
     topic: input.topic,
     kind: input.kind,
+    department: input.department,
+    groupKey: input.groupKey,
     url: primaryLinkUrl(input.links),
     content: input.content,
     inOnboarding: input.inOnboarding,
@@ -604,6 +662,8 @@ export async function saveMarketUpdate(db: HubDb, viewer: HubViewer, raw: unknow
     issueDate: dateOnly(input.issueDate),
     topic: input.topic,
     category: input.category,
+    department: input.department,
+    groupKey: input.groupKey,
     source: input.source,
     effectiveDate: input.effectiveDate ? dateOnly(input.effectiveDate) : null,
     impact: input.impact,

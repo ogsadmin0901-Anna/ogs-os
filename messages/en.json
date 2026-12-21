@@ -9540,6 +9540,55 @@
       "historyEmptyHint": "Check IN each day when you start work and Check OUT when you leave.",
       "loadError": "Could not load attendance data",
       "viewHistory": "View history"
+    },
+    "companyHub": {
+      "filters": {
+        "department": "Department",
+        "type": "Document type",
+        "from": "Updated from",
+        "to": "To",
+        "clear": "Clear filters",
+        "dateRangeInvalid": "From date is after To date — date filter not applied.",
+        "groupsAria": "Document groups",
+        "allChip": "All ({count})",
+        "chip": "{label} ({count})",
+        "noMatch": "No documents match the filters",
+        "noMatchHint": "Remove some filters or pick another group.",
+        "resultCount": "{count} documents",
+        "barAria": "Document filters"
+      },
+      "fields": {
+        "department": "Department",
+        "group": "Group",
+        "groupHint": "The document shows under this group chip above the list."
+      },
+      "department": {
+        "all": "All departments",
+        "ceo": "CEO",
+        "commercial": "Commercial",
+        "fin": "FIN",
+        "people": "People"
+      },
+      "hubGroup": {
+        "company_profile": "Company profile",
+        "brand": "Brand",
+        "policy": "Rules & policies",
+        "quote_contract": "Quotes & contracts",
+        "sop_ops": "Operations SOP",
+        "sop_fin": "Finance SOP",
+        "os_guide": "OS guide",
+        "ecom_training": "E-commerce training",
+        "reference": "Reference",
+        "shopee": "Shopee",
+        "tiktok": "Tiktok",
+        "metric": "Metric",
+        "ai": "AI",
+        "others": "Others"
+      },
+      "errors": {
+        "departmentInvalid": "Invalid department",
+        "groupRequired": "Choose a group"
+      }
     }
   },
   "hooks": {

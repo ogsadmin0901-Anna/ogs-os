@@ -61,7 +61,9 @@ async function main() {
     { kind: "MASTER_QUOTATION", name: "Master quotation 2026 — bảng giá gốc (giả)", url: doc("spreadsheets", "MQ"), versionLabel: "v3", sharingLevel: "CORE_INTERNAL" },
     { kind: "OTHER", name: "Brand guideline bản cũ (giả)", url: "https://dropbox.com/s/fake-guideline.pdf" },
   ];
-  for (const i of infos) await saveCompanyInfo(db, me, withLinks({ ownerId, ...i }));
+  // OGS-207: Nhóm (bắt buộc) + Bộ phận cho dữ liệu giả.
+  const infoGroup: Record<string, string> = { PROFILE: "company_profile", LOGO: "brand", CREDENTIAL: "company_profile", MASTER_QUOTATION: "company_profile", OTHER: "brand" };
+  for (const i of infos) await saveCompanyInfo(db, me, withLinks({ ownerId, groupKey: infoGroup[i.kind], department: i.kind === "MASTER_QUOTATION" ? "ceo" : "all", ...i }));
 
   // Templates & SOP
   const templates = [
@@ -74,11 +76,11 @@ async function main() {
     { name: "Báo giá cũ 2024 (giả)", kind: "QUOTE", serviceGroup: "Livestream", status: "RETIRED", url: "https://example.com/old-quote.xlsx" },
   ];
   for (const tpl of templates) {
-    const { id } = await saveTemplate(db, me, withLinks({ ownerId, ...tpl }));
+    const { id } = await saveTemplate(db, me, withLinks({ ownerId, groupKey: tpl.kind === "SOP" ? "sop_ops" : "quote_contract", department: "commercial", ...tpl }));
     // 1 mẫu có thêm 2 phiên bản để xem danh sách phiên bản.
     if (tpl.versionLabel === "v4") {
-      await saveTemplate(db, me, withLinks({ id, ownerId, ...tpl, versionLabel: "v5", url: doc("document", "HD2") }));
-      await saveTemplate(db, me, withLinks({ id, ownerId, ...tpl, versionLabel: "v6", url: doc("document", "HD3") }));
+      await saveTemplate(db, me, withLinks({ id, ownerId, groupKey: "quote_contract", department: "commercial", ...tpl, versionLabel: "v5", url: doc("document", "HD2") }));
+      await saveTemplate(db, me, withLinks({ id, ownerId, groupKey: "quote_contract", department: "commercial", ...tpl, versionLabel: "v6", url: doc("document", "HD3") }));
     }
   }
 
@@ -93,7 +95,7 @@ async function main() {
     { topic: "Văn hoá OGS (giả)", kind: "DOC", roleIds: [], url: doc("presentation", "CULTURE"), inOnboarding: true, onboardingOrder: 4 },
     { topic: "Cách tính hoa hồng nội bộ (giả)", kind: "DOC", roleIds: roleId("sale"), content: "# Bí mật\nChỉ cấp quản lý.", sharingLevel: "CORE_INTERNAL" },
   ];
-  for (const tr of trainings) await saveTraining(db, me, withLinks(tr));
+  for (const tr of trainings) await saveTraining(db, me, withLinks({ groupKey: tr.kind === "TEST" ? "ecom_training" : "reference", ...tr }));
 
   // Market Update
   const notion = (slug: string) => `https://www.notion.so/ogs/${slug}`;
@@ -126,7 +128,8 @@ async function main() {
     },
   ];
   for (const u of updates) {
-    const { id } = await saveMarketUpdate(db, me, withLinks(u.data));
+    const marketGroup = ({ SHOPEE: "shopee", TIKTOK: "tiktok", METRIC: "metric", AI: "ai" } as Record<string, string>)[String(u.data.category)] ?? "others";
+    const { id } = await saveMarketUpdate(db, me, withLinks({ groupKey: marketGroup, department: "commercial", ...u.data }));
     if (u.approve) await approveMarketUpdate(db, me, id);
   }
   console.log(`✅ Company Hub (giả): ${infos.length} tài liệu công ty, ${templates.length} mẫu, ${trainings.length} bài đào tạo, ${updates.length} bản tin.`);
