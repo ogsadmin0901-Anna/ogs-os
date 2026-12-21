@@ -40,9 +40,11 @@ import { LiveShiftView } from "@/components/live-shift/live-shift-view";
 // ?view=week → tab "Tuần làm việc" (docs/calendar/WORK-WEEK.md): tiến độ việc + Daily Report.
 // ?view=tasks → tab "My Tasks" (trang /my-tasks cũ gộp vào, /my-tasks chuyển hướng tới đây): 3 thẻ Hôm nay / Quá hạn / Chờ tôi
 // duyệt + danh sách việc có lọc + cột phải; phạm vi Của tôi / Team / Toàn công ty theo tài khoản (OGS-56). OGS-151: 3 tab Việc của tôi ·
-// Deal tôi phụ trách · AI cần tôi xử lý (tab AI chỉ Admin hệ thống — server chỉ nạp khi isSystemAdmin). Dữ liệu: src/lib/my-work.ts,
+// Deal tôi phụ trách · AI cần tôi xử lý (OGS-187: Deal bỏ, AI theo CEO / Admin — xem dưới). Dữ liệu: src/lib/my-work.ts,
 // my-work-scope.ts, my-work-side.ts · UI: src/components/my-tasks. OGS-173: tab Việc của tôi = kế hoạch Ngày / Tuần / Tháng (?plan=
 // &date=&status=&priority=&ws=&scope=) — tải theo khoảng ngày qua src/lib/tasks/task-plan.ts (cùng hàm với GET /api/v1/tasks).
+// OGS-187: bỏ tab Deal tôi phụ trách; tab AI cần tôi xử lý chỉ CEO (ceo / v63_ceo) + Admin hệ thống (loader quyết — hasAiSection,
+// src/lib/my-work-sections-model.ts); vai trò khác chỉ có tab Việc của tôi. ?ws= nhận thêm "client:<id khách>" (lọc 1 khách).
 // ?view=team → tab "Toàn đội": công việc tuần của mọi người mình xem được, mỗi người 1 dòng (On track / Rủi ro / Off track);
 // &group=project = mỗi dự án 1 dòng (EXC-1840).
 // ?view=live → "Ca live của tôi" (OGS-64, dùng trên điện thoại): ca live giao cho mình + Check-in (src/components/live-shift/).

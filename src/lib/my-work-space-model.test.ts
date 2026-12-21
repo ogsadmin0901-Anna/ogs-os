@@ -1,0 +1,178 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { Priority, WorkItemStatus } from "@prisma/client";
+import {
+  CLIENT_PALETTE,
+  carriedFrom,
+  clientColor,
+  compareByDueThenPriority,
+  createPrefillOf,
+  customerIdOfKey,
+  ddmm,
+  entryTags,
+  groupBySpace,
+  isFinClientEntry,
+  isPlanSpaceKey,
+  matchesSearch,
+  normalizeSearch,
+  noteForSearch,
+  spaceAudienceOf,
+  spaceColor,
+  spaceKeyMatches,
+  spaceKeyOf,
+  spaceRowsFor,
+} from "./my-work-space-model";
+
+const A = { id: "cA", name: "An Phát", code: "CUS001" };
+const B = { id: "cB", name: "Bình Minh", code: "CUS002" };
+
+test("spaceKeyOf: việc khách → dòng khách; việc FIN gắn khách → dòng khách; nội bộ theo workspace; trống → Business", () => {
+  assert.equal(spaceKeyOf({ workspace: "client", area: "CLIENTS", customer: A }), "client:cA");
+  assert.equal(spaceKeyOf({ workspace: "finance_legal", area: "CLIENTS", customer: A }), "client:cA");
+  assert.equal(spaceKeyOf({ workspace: "finance_legal", area: "FINANCE", customer: null }), "finance_legal");
+  assert.equal(spaceKeyOf({ workspace: "client", area: "CLIENTS", customer: null }), "client");
+  assert.equal(spaceKeyOf({ workspace: "ai_os", customer: null }), "ai_os");
+  assert.equal(spaceKeyOf({ workspace: "people", customer: null }), "people");
+  assert.equal(spaceKeyOf({ workspace: null, customer: null }), "business");
+  // Thiếu area (dữ liệu cũ): việc finance_legal có khách = FIN gắn khách.
+  assert.equal(isFinClientEntry({ workspace: "finance_legal", customer: A }), true);
+  assert.equal(isFinClientEntry({ workspace: "finance_legal", customer: null }), false);
+});
+
+test("Khoá ô lọc: 5 workspace + client:<id>; client = mọi khách", () => {
+  for (const ok of ["business", "ai_os", "client", "finance_legal", "people", "client:cA", "client:abc_12-x"]) assert.ok(isPlanSpaceKey(ok), ok);
+  for (const bad of ["sales", "client:", "client:a b", "client:<x>", 3, null]) assert.ok(!isPlanSpaceKey(bad), String(bad));
+  assert.equal(customerIdOfKey("client:cA"), "cA");
+  assert.equal(customerIdOfKey("people"), null);
+  assert.ok(spaceKeyMatches("client:cA", "client"));
+  assert.ok(spaceKeyMatches("client", "client"));
+  assert.ok(!spaceKeyMatches("finance_legal", "client"));
+  assert.ok(spaceKeyMatches("people", null));
+  assert.ok(!spaceKeyMatches("client:cB", "client:cA"));
+});
+
+test("AC1: dòng Không gian theo bảng quyền của 5 vai trò (thứ tự Business, AI OS, khách, Finance & Legal, People)", () => {
+  const keys = (rows: ReturnType<typeof spaceRowsFor>) => rows.map((r) => r.key);
+  const ceo = spaceAudienceOf({ kind: "all" });
+  assert.deepEqual(keys(spaceRowsFor(ceo, [B, A])), ["business", "ai_os", "client:cA", "client:cB", "finance_legal", "people"]);
+  const commercial = spaceAudienceOf({ kind: "limited", groups: ["manager"] });
+  assert.deepEqual(keys(spaceRowsFor(commercial, [A])), ["business", "ai_os", "client:cA"]);
+  const staff = spaceAudienceOf({ kind: "limited", groups: ["staff"] });
+  assert.deepEqual(keys(spaceRowsFor(staff, [])), ["business", "ai_os"], "Staff team chưa có khách: chỉ 2 Không gian nội bộ");
+  const finance = spaceAudienceOf({ kind: "limited", groups: ["finance"] });
+  assert.deepEqual(keys(spaceRowsFor(finance, [A])), ["business", "ai_os", "client:cA", "finance_legal"]);
+  const people = spaceAudienceOf({ kind: "limited", groups: ["people"] });
+  assert.deepEqual(keys(spaceRowsFor(people, [A])), ["business", "ai_os", "people"], "People không thấy khách dù có truyền vào");
+  // Nhiều vai trò → hợp.
+  const both = spaceAudienceOf({ kind: "limited", groups: ["finance", "people"] });
+  assert.deepEqual(keys(spaceRowsFor(both, [])), ["business", "ai_os", "finance_legal", "people"]);
+});
+
+test("AC6: màu khách tất định theo mã khách (như nhau mỗi lần tải), nằm trong bảng màu; nội bộ màu cố định", () => {
+  assert.equal(clientColor(A), clientColor({ ...A }));
+  assert.equal(clientColor({ id: "khác-id", code: "CUS001" }), clientColor(A), "theo mã, không theo id");
+  assert.ok(CLIENT_PALETTE.includes(clientColor(A)));
+  assert.equal(clientColor({ id: "cZ", code: null }), clientColor({ id: "cZ" }), "chưa có mã → theo id");
+  assert.equal(spaceColor("business"), spaceColor("business"));
+  assert.notEqual(spaceColor("business"), spaceColor("people"));
+  assert.equal(spaceColor("client:cA", A), clientColor(A));
+  // Các mã khác nhau trải ra nhiều màu.
+  const colors = new Set(Array.from({ length: 40 }, (_, i) => clientColor({ id: `c${i}`, code: `CUS${String(i).padStart(3, "0")}` })));
+  assert.ok(colors.size >= 6);
+});
+
+test("AC7: tìm không phân biệt hoa thường / dấu (kể cả đ/Đ), trong tên hoặc ghi chú", () => {
+  assert.equal(normalizeSearch("  Báo   GIÁ  Đợt 1 "), "bao gia dot 1");
+  assert.ok(matchesSearch({ title: "Báo giá Q1" }, normalizeSearch("bao gia")));
+  assert.ok(matchesSearch({ title: "Họp", note: "gửi BÁO GIÁ" }, normalizeSearch("bao gia")));
+  assert.ok(matchesSearch({ title: "Đào tạo" }, normalizeSearch("dao")));
+  assert.ok(!matchesSearch({ title: "Hợp đồng", note: null }, normalizeSearch("bao gia")));
+  assert.ok(matchesSearch({ title: "bất kỳ" }, ""));
+  assert.equal(noteForSearch("<p>Gửi&nbsp;<b>báo giá</b></p>"), "Gửi báo giá");
+  assert.equal(noteForSearch("<p> </p>"), null);
+  assert.equal((noteForSearch("x".repeat(2000)) ?? "").length, 600);
+});
+
+interface E {
+  title: string;
+  status: WorkItemStatus;
+  priority: Priority;
+  deadline: string | null;
+  deadlineTime?: string | null;
+  workspace?: string | null;
+  area?: string | null;
+  customer: { id: string; name: string; code?: string | null } | null;
+}
+
+const e = (over: Partial<E>): E => ({ title: "Việc", status: "TODO", priority: "MEDIUM", deadline: "2026-12-19", workspace: "business", customer: null, ...over });
+
+test("AC3: chế độ Ngày nhóm theo Không gian theo thứ tự cột trái; Tất cả dự án ẩn nhóm trống; chọn 1 Không gian thì nhóm trống vẫn có", () => {
+  const rows = spaceRowsFor(spaceAudienceOf({ kind: "all" }), [A, B]);
+  const list = [
+    e({ title: "P", workspace: "people" }),
+    e({ title: "FIN A", workspace: "finance_legal", area: "CLIENTS", customer: A }),
+    e({ title: "A1", workspace: "client", area: "CLIENTS", customer: A, status: "DONE" }),
+    e({ title: "Biz", workspace: "business" }),
+    e({ title: "Ngoài cột", workspace: "client", area: "CLIENTS", customer: { id: "cX", name: "Xa", code: "CUS9" } }),
+  ];
+  const all = groupBySpace(list, rows, null);
+  assert.deepEqual(all.map((g) => g.key), ["business", "client:cA", "client:cX", "people"]);
+  const a = all.find((g) => g.key === "client:cA");
+  assert.deepEqual([a?.done, a?.total], [1, 2], "đã xong/tổng; việc FIN gắn khách nằm ở nhóm khách");
+  assert.equal(all.find((g) => g.key === "client:cX")?.customer?.name, "Xa", "khách không có dòng vẫn có nhóm (tên lấy từ việc)");
+  // Chọn 1 Không gian trống → nhóm trống.
+  const empty = groupBySpace(list, rows, "ai_os");
+  assert.deepEqual(empty.map((g) => [g.key, g.total]), [["ai_os", 0]]);
+  // Chọn "mọi khách" → chỉ nhóm khách có việc.
+  assert.deepEqual(groupBySpace(list, rows, "client").map((g) => g.key), ["client:cA", "client:cX"]);
+  // Finance & Legal không nhận việc FIN gắn khách.
+  assert.deepEqual(groupBySpace(list, rows, "finance_legal").map((g) => [g.key, g.total]), [["finance_legal", 0]]);
+});
+
+test("Trong nhóm: sắp theo hạn (có giờ trước, chưa có hạn cuối) rồi theo ưu tiên", () => {
+  const list = [
+    e({ title: "c", deadline: "2026-12-19", priority: "LOW" }),
+    e({ title: "a", deadline: "2026-12-18", priority: "LOW" }),
+    e({ title: "b", deadline: "2026-12-19", priority: "CRITICAL" }),
+    e({ title: "d", deadline: "2026-12-19", deadlineTime: "09:00", priority: "LOW" }),
+    e({ title: "z", deadline: null, priority: "CRITICAL" }),
+  ];
+  assert.deepEqual([...list].sort(compareByDueThenPriority).map((x) => x.title), ["a", "d", "b", "c", "z"]);
+});
+
+test("AC8: Chuyển tiếp từ dd/mm chỉ cho việc chưa xong quá hạn ở Ngày của hôm nay; hạn gốc giữ nguyên", () => {
+  const today = "2026-12-22";
+  const late = e({ deadline: "2026-12-05" });
+  assert.equal(carriedFrom(late, today, today), "2026-12-05");
+  assert.equal(ddmm("2026-12-05"), "05/12");
+  assert.equal(late.deadline, "2026-12-05");
+  assert.equal(carriedFrom(late, "2026-12-21", today), null, "ngày khác hôm nay");
+  assert.equal(carriedFrom(e({ deadline: "2026-12-05", status: "DONE" }), today, today), null);
+  assert.equal(carriedFrom(e({ deadline: today }), today, today), null);
+  assert.equal(carriedFrom(e({ deadline: null }), today, today), null);
+});
+
+test("Nhãn theo đúng thứ tự: FIN · Agent AI · Riêng tư · Quá hạn · trạng thái (≠ Cần làm) · P0/P1/P2", () => {
+  const tags = entryTags(
+    { workspace: "finance_legal", area: "CLIENTS", customer: A, status: "IN_PROGRESS", priority: "CRITICAL", isPrivate: true },
+    { isAgent: true, overdue: true },
+  );
+  assert.deepEqual(tags.map((t) => t.kind), ["fin", "agent", "private", "overdue", "status", "priority"]);
+  assert.deepEqual(tags.at(-1), { kind: "priority", level: "P0" });
+  const plain = entryTags({ workspace: "business", customer: null, status: "TODO", priority: "LOW" }, { isAgent: false, overdue: false });
+  assert.deepEqual(plain, [], "Cần làm + Thấp: không nhãn");
+  assert.deepEqual(
+    entryTags({ workspace: "client", customer: A, status: "TODO", priority: "MEDIUM" }, { isAgent: false, overdue: false }),
+    [{ kind: "priority", level: "P2" }],
+    "việc khách thường không có nhãn FIN",
+  );
+});
+
+test("Nút + của nhóm: điền sẵn Không gian của form Tạo việc (+ khách ở nhóm khách)", () => {
+  assert.deepEqual(createPrefillOf({ workspace: "client", customer: { id: "cA" } }), { area: "CLIENTS", customerId: "cA" });
+  assert.deepEqual(createPrefillOf({ workspace: "client", customer: null }), { area: "CLIENTS" });
+  assert.deepEqual(createPrefillOf({ workspace: "finance_legal", customer: null }), { area: "FINANCE" });
+  assert.deepEqual(createPrefillOf({ workspace: "people", customer: null }), { area: "PEOPLE" });
+  assert.deepEqual(createPrefillOf({ workspace: "ai_os", customer: null }), { area: "INTERNAL" });
+  assert.deepEqual(createPrefillOf({ workspace: "business", customer: null }), { area: "INTERNAL" });
+});
