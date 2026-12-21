@@ -37,6 +37,8 @@ import { loadShellNav } from "@/lib/app-shell/shell-nav-server";
 import { enforceRouteGate } from "@/lib/rbac/forbidden";
 import { ChatLocaleProvider } from "@/components/chat/chat-locale";
 import { getChatLocale } from "@/lib/chat/chat-locale-server";
+import { UiThemeSync } from "@/components/theme/ui-theme-sync";
+import { normalizeUiTheme } from "@/lib/ui-theme-model";
 
 // Khung app theo Mockup V3 (OGS-71) + theme tối giản (OGS-183): thanh trên trắng hết bề ngang (logo · ô tìm 44px · Tạo nhanh · chuông
 // · avatar), bên dưới là sidebar cố định (src/lib/app-shell/app-nav-model.ts / v63-nav-model.ts) và vùng nội dung có breadcrumb + tiêu
@@ -59,7 +61,7 @@ export default async function DashboardLayout({
   // Verify user still exists in DB (handles DB reset, deleted user, locked account)
   const dbUser = await db.user.findUnique({
     where: { id: session.user.id! },
-    select: { id: true, accountStatus: true, name: true, avatarUrl: true, role: true }, // name/avatar/role mới nhất (JWT có thể cũ)
+    select: { id: true, accountStatus: true, name: true, avatarUrl: true, role: true, uiTheme: true }, // name/avatar/role mới nhất (JWT có thể cũ)
   });
   if (!dbUser || dbUser.accountStatus === "LOCKED") {
     redirect("/api/force-logout");
@@ -142,6 +144,8 @@ export default async function DashboardLayout({
         dưới khung (owner 2026-10-30, Công việc tuần / Roles). h-dvh: Safari iOS không tính thanh địa chỉ vào chiều cao. */}
     <div className="relative flex h-screen flex-col overflow-hidden bg-os-page supports-[height:100dvh]:h-dvh">
       <PresenceHeartbeat />
+      {/* OGS-184: đăng nhập xong chuyển trang trong app (layout gốc không tải lại) → gắn theme của người dùng lên <html>. */}
+      <UiThemeSync theme={normalizeUiTheme(dbUser.uiTheme)} />
       {/* OS notifications (leader tab only) + "(N)" unread prefix on the tab title. Render nothing. */}
       <DesktopNotifier currentUserId={session.user.id!} currentUserName={dbUser.name || session.user.name || null} />
       <TabTitleBadge serverUnreadCounts={unreadCounts as Record<string, number>} />

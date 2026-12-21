@@ -1923,6 +1923,10 @@ model User {
   contactEmail String?     @db.VarChar(255)
   /// Ngôn ngữ giao diện (OGS-73): "vi" | "en" — nút VI | EN ở menu người dùng / Hồ sơ cá nhân. Mặc định VI.
   locale       String      @default("vi") @db.VarChar(5)
+  /// Theme giao diện của riêng người này (OGS-184): "light" (Sáng) | "dark" (Tối) | "green-top" (Thanh trên xanh) — mục Theme ở Hồ
+  /// sơ cá nhân. Mặc định Sáng; giá trị lạ đọc ra cũng coi là Sáng (src/lib/ui-theme-model.ts). CHECK 3 giá trị:
+  /// prisma/sql/2026-12-20-ogs184-user-theme.sql; quay lui: prisma/sql/manual/2026-12-20-ogs184-rollback.sql.
+  uiTheme      String      @default("light") @db.VarChar(20)
   /// Năng lực tuần (giờ) cho tab Workload (OGS-79): 1 số áp cho mọi tuần, mọi space. null = chưa nhập ("—"). 0–168, bước 0,5
   /// (CHECK trong SQL 2026-12-10-ogs79-weekly-capacity.sql). Luật: src/lib/projects/workload-model.ts.
   weeklyCapacityHours Decimal? @db.Decimal(4, 1)

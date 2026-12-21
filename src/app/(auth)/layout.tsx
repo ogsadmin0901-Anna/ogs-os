@@ -1,3 +1,5 @@
+import { UiThemeSync } from "@/components/theme/ui-theme-sync";
+
 // KHÔNG redirect khi đã có session ở đây: middleware CỐ Ý cho /login đi qua kể cả khi có session
 // (để user có JWT cũ/không hợp lệ — vd sau khi DB đổi — vẫn vào được form login mà đăng nhập lại).
 // Redirect ở layout sẽ kẹt vòng lặp /login → "/calendar" → requireAuth throw → /login.
@@ -15,6 +17,8 @@ export default function AuthLayout({
       {/* Gradient accent */}
       <div className="absolute -left-40 -top-40 h-80 w-80 rounded-full bg-blue-500/10 blur-3xl" />
       <div className="absolute -bottom-40 -right-40 h-80 w-80 rounded-full bg-blue-700/10 blur-3xl" />
+      {/* Màn đăng nhập luôn dùng theme Sáng (OGS-184) — kể cả khi đăng xuất từ app đang ở theme khác. */}
+      <UiThemeSync theme="light" />
       <div className="relative w-full max-w-md px-4">{children}</div>
     </div>
   );

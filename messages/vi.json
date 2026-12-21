@@ -4219,6 +4219,14 @@
         "ngonNgu": "Ngôn ngữ",
         "ngonNguHienThi": "Ngôn ngữ hiển thị của menu, nút và thông báo. Dữ liệu bạn nhập giữ nguyên."
       },
+      "themeCard": {
+        "theme": "Giao diện của bạn",
+        "moTa": "Sáng, Tối hoặc Thanh trên xanh — chỉ áp cho tài khoản của bạn, đăng nhập máy khác vẫn giữ.",
+        "sang": "Sáng",
+        "toi": "Tối",
+        "thanhTrenXanh": "Thanh trên xanh",
+        "khongLuuDuocTheme": "Không lưu được lựa chọn, đã trả về giao diện cũ"
+      },
       "notificationSettingsCard": {
         "caiDatThongBao": "Cài đặt thông báo",
         "chonNhomThongBao": "Chọn nhóm thông báo bạn muốn nhận trong chuông. Áp dụng cho tài khoản, trên mọi thiết bị.",
@@ -12003,6 +12011,7 @@
     "duyetVaHeThongLuonBat": "Duyệt và Hệ thống luôn bật, không tắt được",
     "khongCoCaiDatThongBaoNay": "Không có cài đặt thông báo này",
     "giaTriCaiDatThongBao": "Giá trị cài đặt thông báo phải là bật hoặc tắt",
-    "chuaChonCaiDatThongBao": "Chưa chọn cài đặt thông báo nào để lưu"
+    "chuaChonCaiDatThongBao": "Chưa chọn cài đặt thông báo nào để lưu",
+    "giaoDienKhongHopLe": "Giao diện không hợp lệ — chọn Sáng, Tối hoặc Thanh trên xanh"
   }
 }
