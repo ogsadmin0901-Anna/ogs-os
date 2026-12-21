@@ -44,3 +44,25 @@ test("mục chỉ xem trước: không bao giờ được ghi bằng lệnh, có
   }
   assert.equal(new Set(DATA_FIX_CONVERSIONS.map((c) => c.key)).size, DATA_FIX_CONVERSIONS.length);
 });
+
+test("OGS-201: mục xem trước thu quyền Finance của HR cũ dùng ĐÚNG điều kiện câu DELETE của file SQL, chỉ đọc, không áp bằng lệnh", async () => {
+  const { OGS201_CONVERSIONS, OGS201_SQL_FILE, OGS201_WHERE } = await import("./data-fix-ogs201");
+  const file = readFileSync(path.join(process.cwd(), OGS201_SQL_FILE), "utf8");
+  const code = file.replace(/--[^\n]*/g, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  // File chỉ có đúng 1 câu ghi: DELETE role_permission với WHERE giống hệt mục xem trước.
+  assert.equal([...code.matchAll(/\b(DELETE|UPDATE|INSERT|ALTER|DROP|TRUNCATE)\b/gi)].length, 1);
+  const where = /DELETE FROM "role_permission" rp\s+USING "role" r, "permission" p\s+WHERE ([\s\S]*?);/.exec(code);
+  assert.ok(where, "không thấy câu DELETE");
+  assert.equal(norm(where[1]), norm(OGS201_WHERE));
+  assert.doesNotMatch(code, /\b(BEGIN|COMMIT)\b/);
+  assert.equal(OGS201_CONVERSIONS.length, 1);
+  for (const c of OGS201_CONVERSIONS) {
+    assert.ok(c.previewOnly && c.sqlFile === OGS201_SQL_FILE);
+    assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+    assert.equal(fieldOf(c.field.table, c.field.column), undefined);
+    assert.equal(previewOnlyConversionOf(c.field.table, c.field.column), c);
+    assert.ok(norm(c.proposalSql).includes(norm(OGS201_WHERE)));
+    assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP)\b/i);
+  }
+});

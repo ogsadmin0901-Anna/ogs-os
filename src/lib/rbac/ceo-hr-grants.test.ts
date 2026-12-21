@@ -59,15 +59,15 @@ test("CEO: không thêm quyền sửa nào ngoài roles.manage (giữ nguyên qu
   }
 });
 
-test("HR: xem 05 Finance (không sửa), xem tab Phân quyền (không sửa, không users.view), thấy lương", () => {
-  assert.equal(can("hr", "finance.view"), true);
+test("HR: KHÔNG còn xem 05 Finance (OGS-201 thu lại), xem tab Phân quyền (không sửa, không users.view), thấy lương", () => {
+  assert.equal(can("hr", "finance.view"), false);
   assert.equal(can("hr", "finance.manage"), false);
   assert.equal(can("hr", "roles.view"), true);
   assert.equal(can("hr", "roles.manage"), false);
   assert.equal(can("hr", "users.view"), false);
   assert.equal(can("hr", "hr.salary"), true);
   assert.equal(can("hr", "ceo.view"), false);
-  assert.ok(navKeys("hr").includes("finance"));
+  assert.equal(navKeys("hr").includes("finance"), false);
   assert.equal(navKeys("hr").includes("ceo"), false);
 });
 
@@ -104,7 +104,12 @@ test("file SQL OGS-87: chỉ chèn (ON CONFLICT DO NOTHING), không xoá / sửa
   const later = new Set<string>(LATER_VIEW_KEYS);
   assert.deepEqual(of("ceo"), [...VIEW_KEYS.filter((k) => !later.has(k)), "roles.manage"].sort());
   assert.deepEqual(of("hr"), ["finance.view", "roles.view"]);
-  for (const [role, key] of pairs) assert.ok((DEFAULT_ROLE_GRANTS[role] as readonly string[]).includes(key), `${role} ${key} phải có trong catalog`);
+  // OGS-201 (Anna 21/12): HR cũ bị thu finance.view — DB đang chạy thu bằng prisma/sql/2026-12-21-ogs201-hr-finance-view.sql.
+  const revokedLater = new Set(["hr finance.view"]);
+  for (const [role, key] of pairs) {
+    if (revokedLater.has(`${role} ${key}`)) continue;
+    assert.ok((DEFAULT_ROLE_GRANTS[role] as readonly string[]).includes(key), `${role} ${key} phải có trong catalog`);
+  }
   // Quyền nào được cấp cũng có dòng tạo sẵn trong bảng permission (DB chưa khởi động bản mới vẫn chạy được).
   const permRows = new Set([...code.matchAll(/\('([\w.]+)', '\w+', '[^']*'\)/g)].map((m) => m[1]));
   for (const [, key] of pairs) assert.ok(permRows.has(key), key);

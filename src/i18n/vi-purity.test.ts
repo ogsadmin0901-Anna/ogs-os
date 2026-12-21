@@ -45,6 +45,10 @@ const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string
   { prefix: "components.os.mobileTabBar.tabs.", words: V63_NAMES },
   { prefix: "common.permissionCatalog.", words: V63_NAMES },
   { prefix: "serverErrors.", words: V63_NAMES },
+  // OGS-201: tên 9 tab Finance đúng nguyên văn Mockup V6.3 màn W09 (Anna 20/12) + "Client" / "Brand" của bộ lọc chung.
+  { prefix: "common.financeTab.", words: ["dashboard", "tasks", "revenue", "invoice", "expense", "payment", "bank", "transactions", "reconciliation", "tracker", "financial", "model"] },
+  { prefix: "components.finance.frame.", words: V63_NAMES },
+  { prefix: "components.finance.dashboard.", words: V63_NAMES },
 ];
 
 function allowedWord(key: string, word: string): boolean {

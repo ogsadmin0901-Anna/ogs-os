@@ -17,6 +17,16 @@ export type ApprovalDecisionValue = "APPROVED" | "CHANGES_REQUESTED";
 
 /** Vai trò toàn app được duyệt cấp CEO (cùng key với OGS-171 — CEO_ROLE_KEY). Quản trị (enum ADMIN / role isAdmin) cũng được. */
 export const APPROVAL_CEO_ROLE_KEY = "ceo";
+/**
+ * OGS-201 (Anna 21/12): CEO V6.3 (v63_ceo — quyền "Duyệt cuối" task.approve_final của bảng quyền OGS-166) duyệt được như CEO cũ, kể cả
+ * việc FIN (HR & FIN trình thẳng cấp CEO). Cùng danh sách CEO_ROLE_KEYS của OGS-171.
+ */
+export const APPROVAL_CEO_ROLE_KEYS: readonly string[] = [APPROVAL_CEO_ROLE_KEY, "v63_ceo"];
+
+/** Có vai trò CEO (cũ hoặc V6.3) không — không tính Quản trị. */
+export function hasCeoApprovalRole(roleKeys: readonly string[]): boolean {
+  return roleKeys.some((k) => APPROVAL_CEO_ROLE_KEYS.includes(k));
+}
 
 export const COMMENT_BODY_MAX = 5000;
 export const RESULT_TEXT_MAX = 2000;

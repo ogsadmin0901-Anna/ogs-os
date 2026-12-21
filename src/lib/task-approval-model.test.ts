@@ -129,3 +129,11 @@ test("bình luận / kết quả: bắt buộc có chữ", () => {
   assert.equal(resultInputError({ links: ["https://a.vn"] }), null);
   assert.equal(resultInputError({ links: Array.from({ length: 11 }, (_, i) => `https://a.vn/${i}`) }), TASK_APPROVAL_MSG.resultLinksTooMany);
 });
+
+test("OGS-201: CEO cũ và CEO V6.3 đều là người duyệt cấp CEO (việc FIN trình thẳng CEO); vai trò khác thì không", async () => {
+  const { hasCeoApprovalRole, skipsManagerLevel } = await import("./task-approval-model");
+  assert.equal(hasCeoApprovalRole(["ceo"]), true);
+  assert.equal(hasCeoApprovalRole(["v63_ceo"]), true);
+  assert.equal(hasCeoApprovalRole(["accountant", "v63_fin", "hr"]), false);
+  assert.equal(skipsManagerLevel({ spaceType: "HR_FIN", reviewerId: "u1", reviewerIsCeo: false }), true);
+});
