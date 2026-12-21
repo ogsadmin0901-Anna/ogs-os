@@ -1,0 +1,466 @@
+import "server-only";
+import type { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { readableWorkItemWhere } from "@/lib/authz";
+import type { AuthSession } from "@/lib/require-auth";
+import { hrFinHiddenWhere } from "@/lib/hr-fin/hr-fin-access";
+import { loadCustomerPolicy } from "@/lib/crm/customer-access";
+import { getAgentUserIds } from "@/lib/system-users-server";
+import { createNotification } from "@/lib/notify";
+import { decideTaskReview } from "@/actions/work-items";
+import { ceoFlagsOf } from "@/lib/task-approval-server";
+import { currentRoundRecords, pendingApprovalLevel } from "@/lib/task-approval-model";
+import { reviewItemCode, reviewItemHref } from "@/lib/task-review-server";
+import { QUOTE_STATUS_LABEL, quoteLogText, quoteProfileHref, CUSTOMER_QUOTE_FIELD } from "@/lib/quotes/quote-model";
+import { returnQuoteFor, stepQuoteFor } from "@/lib/quotes/quote-server";
+import { returnAnnexFor, stepAnnexFor } from "@/lib/annexes/annex-server";
+import { approveBudgetFor, approvePlanFor, returnBudgetFor, returnPlanFor } from "@/lib/budgets/budget-server";
+import { BUDGET_MSG, budgetNotFound } from "@/lib/budgets/budget-model";
+import {
+  APPROVAL_NOTICE,
+  RETURN_LOG,
+  annexWaitsFor,
+  approvalBadRequest,
+  approvalForbidden,
+  approvalIdInvalid,
+  approvalItemId,
+  approvalList,
+  approvalNoReturnStep,
+  approvalStale,
+  approvalViewerOf,
+  budgetWaitStatus,
+  budgetWaitsFor,
+  canRequestChangesAt,
+  parseApprovalItemId,
+  parseChangeReason,
+  quoteApproveAction,
+  quoteWaitStatus,
+  quoteWaitsFor,
+  taskWaitsFor,
+  viewerLevel,
+  type ApprovalItem,
+  type ApprovalKind,
+  type ApprovalPerson,
+  type ApprovalViewer,
+} from "@/lib/approvals/approval-model";
+
+// OGS-179 — lớp gộp "Chờ tôi duyệt" (luật thuần: approval-model.ts). Mỗi nguồn có 1 bộ đọc; Duyệt / Trả sửa gọi hàm sẵn có của nguồn
+// (stepQuoteFor, stepAnnexFor, approvePlanFor, approveBudgetFor, decideTaskReview…) — các hàm đó tự kiểm lại quyền + trạng thái, không tin
+// việc mục đã có trong danh sách. Dùng cho GET /api/v1/approvals/mine, POST /api/v1/approvals/:id/{approve,request-changes}.
+// Server-only, KHÔNG "use server".
+
+/** Trần mỗi nguồn (an toàn — hàng chờ thật nhỏ hơn nhiều). */
+const SOURCE_CAP = 200;
+
+const PERSON = { select: { id: true, name: true } } as const;
+const CUSTOMER = { select: { id: true, name: true, spaceId: true, ownerId: true, teamId: true } } as const;
+
+const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
+const person = (p: { id: string; name: string } | null | undefined): ApprovalPerson | null => (p ? { id: p.id, name: p.name } : null);
+const customerHref = (c: { id: string; spaceId: string }) => `/spaces/${c.spaceId}/customers/${c.id}`;
+
+/** Người xem có hàng chờ duyệt (nút "Chờ tôi duyệt") — null = không thấy nút. */
+export function approvalViewerOfSession(session: AuthSession): ApprovalViewer | null {
+  return approvalViewerOf(session.user.id, session.user.workScope, session.user.role === "SYSTEM");
+}
+
+function viewerOrThrow(session: AuthSession): ApprovalViewer {
+  const viewer = approvalViewerOfSession(session);
+  if (!viewer) throw approvalForbidden();
+  return viewer;
+}
+
+/** Điều kiện khách thuộc team của Manager (người phụ trách hoặc team_id trong team của mình) — lọc sơ ở DB, luật đúng ở approval-model. */
+function managerCustomerWhere(viewer: ApprovalViewer): Prisma.CrmCustomerWhereInput {
+  const or: Prisma.CrmCustomerWhereInput[] = [{ ownerId: viewer.userId }];
+  if (viewer.quote.clientTeamIds.length > 0 || viewer.budget.clientTeamIds.length > 0) {
+    or.push({ teamId: { in: [...new Set([...viewer.quote.clientTeamIds, ...viewer.budget.clientTeamIds])] } });
+  }
+  return { OR: or };
+}
+
+/** Manager còn phải xem được space CRM của khách (như hồ sơ khách — quote-server assertCan). CEO / Quản trị bỏ qua. */
+async function visibleCustomerSpaces(session: AuthSession, viewer: ApprovalViewer, spaceIds: readonly string[]): Promise<Set<string>> {
+  const unique = [...new Set(spaceIds)];
+  if (viewer.kind === "ceo") return new Set(unique);
+  const checks = await Promise.all(unique.map(async (id) => ((await loadCustomerPolicy(session, id)) ? id : null)));
+  return new Set(checks.filter((id): id is string => id !== null));
+}
+
+// ---------- Bộ đọc từng nguồn ----------
+
+async function readQuotes(session: AuthSession, viewer: ApprovalViewer): Promise<ApprovalItem[]> {
+  const status = quoteWaitStatus(viewer);
+  const rows = await db.quote.findMany({
+    where: { status, ...(viewer.kind === "manager" ? { client: managerCustomerWhere(viewer) } : {}) },
+    select: {
+      id: true,
+      version: true,
+      status: true,
+      createdAt: true,
+      mgrApprovedAt: true,
+      createdBy: PERSON,
+      mgrApprovedBy: PERSON,
+      brand: { select: { name: true } },
+      client: CUSTOMER,
+    },
+    orderBy: { createdAt: "asc" },
+    take: SOURCE_CAP,
+  });
+  const spaces = await visibleCustomerSpaces(session, viewer, rows.map((r) => r.client.spaceId));
+  const waiting = rows.filter((r) => spaces.has(r.client.spaceId) && quoteWaitsFor(viewer, { status: r.status, customer: r.client }));
+  // Người nộp (Chờ quản lý rà): dòng lịch sử khách "<nhãn> v<n> — Chờ quản lý rà" mới nhất; Chờ CEO duyệt: Manager đã rà.
+  const submitLogs =
+    status === "PENDING_MANAGER" && waiting.length > 0
+      ? await db.customerChangeLog.findMany({
+          where: {
+            field: CUSTOMER_QUOTE_FIELD,
+            customerId: { in: [...new Set(waiting.map((r) => r.client.id))] },
+            newValue: { in: waiting.map((r) => quoteLogText(r.brand.name, r.version, QUOTE_STATUS_LABEL.PENDING_MANAGER)) },
+          },
+          select: { customerId: true, newValue: true, createdAt: true, user: PERSON },
+          orderBy: { createdAt: "desc" },
+          take: SOURCE_CAP * 5,
+        })
+      : [];
+  return waiting.map((r) => {
+    const log = submitLogs.find((l) => l.customerId === r.client.id && l.newValue === quoteLogText(r.brand.name, r.version, QUOTE_STATUS_LABEL.PENDING_MANAGER));
+    const submittedBy = status === "PENDING_CEO" ? (r.mgrApprovedBy ?? r.createdBy) : (log?.user ?? r.createdBy);
+    const submittedAt = status === "PENDING_CEO" ? (r.mgrApprovedAt ?? r.createdAt) : (log?.createdAt ?? r.createdAt);
+    return {
+      id: approvalItemId("quote", r.id),
+      kind: "quote",
+      title: `${r.client.name} · ${r.brand.name}`,
+      code: `v${r.version}`,
+      context: null,
+      level: viewerLevel(viewer),
+      submittedBy: person(submittedBy),
+      submittedAt: iso(submittedAt),
+      href: quoteProfileHref(r.client.spaceId, r.client.id, r.id),
+      canRequestChanges: canRequestChangesAt(viewer, "quote"),
+    } satisfies ApprovalItem;
+  });
+}
+
+async function readAnnexes(viewer: ApprovalViewer): Promise<ApprovalItem[]> {
+  if (viewer.kind !== "ceo") return [];
+  const rows = await db.annex.findMany({
+    where: { status: "SUBMITTED" },
+    select: { id: true, number: true, status: true, updatedAt: true, createdBy: PERSON, client: { select: { name: true } }, brand: { select: { name: true } } },
+    orderBy: { updatedAt: "asc" },
+    take: SOURCE_CAP,
+  });
+  return rows
+    .filter((r) => annexWaitsFor(viewer, r))
+    .map((r) => ({
+      id: approvalItemId("annex", r.id),
+      kind: "annex",
+      title: `${r.client.name} · ${r.brand.name}`,
+      code: r.number,
+      context: null,
+      level: viewerLevel(viewer),
+      submittedBy: person(r.createdBy),
+      // Phụ lục không lưu giờ trình riêng: lần sửa cuối = lúc trình (sau khi trình phụ lục chỉ đọc).
+      submittedAt: iso(r.updatedAt),
+      href: `/finance/annexes/${r.id}`,
+      canRequestChanges: canRequestChangesAt(viewer, "annex"),
+    }));
+}
+
+const BRAND_CUSTOMER = { select: { name: true, customer: CUSTOMER } } as const;
+
+async function readPlans(session: AuthSession, viewer: ApprovalViewer): Promise<ApprovalItem[]> {
+  const status = budgetWaitStatus(viewer);
+  const rows = await db.budgetPlan.findMany({
+    where: { status, ...(viewer.kind === "manager" ? { brand: { customer: managerCustomerWhere(viewer) } } : {}) },
+    select: { id: true, period: true, status: true, createdAt: true, submittedAt: true, createdBy: PERSON, submittedBy: PERSON, brand: BRAND_CUSTOMER },
+    orderBy: { createdAt: "asc" },
+    take: SOURCE_CAP,
+  });
+  const spaces = await visibleCustomerSpaces(session, viewer, rows.map((r) => r.brand.customer.spaceId));
+  return rows
+    .filter((r) => spaces.has(r.brand.customer.spaceId) && budgetWaitsFor(viewer, { status: r.status, customer: r.brand.customer }))
+    .map((r) => ({
+      id: approvalItemId("plan", r.id),
+      kind: "plan",
+      title: `${r.brand.customer.name} · ${r.brand.name}`,
+      code: r.period,
+      context: null,
+      level: viewerLevel(viewer),
+      submittedBy: person(r.submittedBy ?? r.createdBy),
+      submittedAt: iso(r.submittedAt ?? r.createdAt),
+      href: customerHref(r.brand.customer),
+      canRequestChanges: canRequestChangesAt(viewer, "plan"),
+    }));
+}
+
+async function readBudgets(session: AuthSession, viewer: ApprovalViewer): Promise<ApprovalItem[]> {
+  const status = budgetWaitStatus(viewer);
+  const rows = await db.budget.findMany({
+    where: { status, ...(viewer.kind === "manager" ? { plan: { brand: { customer: managerCustomerWhere(viewer) } } } : {}) },
+    select: {
+      id: true,
+      period: true,
+      status: true,
+      createdAt: true,
+      submittedAt: true,
+      submittedBy: PERSON,
+      project: { select: { name: true, projectCode: true } },
+      plan: { select: { createdBy: PERSON, brand: BRAND_CUSTOMER } },
+    },
+    orderBy: { createdAt: "asc" },
+    take: SOURCE_CAP,
+  });
+  const spaces = await visibleCustomerSpaces(session, viewer, rows.map((r) => r.plan.brand.customer.spaceId));
+  return rows
+    .filter((r) => spaces.has(r.plan.brand.customer.spaceId) && budgetWaitsFor(viewer, { status: r.status, customer: r.plan.brand.customer }))
+    .map((r) => ({
+      id: approvalItemId("budget", r.id),
+      kind: "budget",
+      title: r.project.projectCode ? `${r.project.projectCode} ${r.project.name}` : r.project.name,
+      code: r.period,
+      context: `${r.plan.brand.customer.name} · ${r.plan.brand.name}`,
+      level: viewerLevel(viewer),
+      submittedBy: person(r.submittedBy ?? r.plan.createdBy),
+      submittedAt: iso(r.submittedAt ?? r.createdAt),
+      href: customerHref(r.plan.brand.customer),
+      canRequestChanges: canRequestChangesAt(viewer, "budget"),
+    }));
+}
+
+/**
+ * Việc chờ duyệt người xem XEM ĐƯỢC (cùng lớp đọc với chi tiết việc + chặn HR & FIN như màn Công việc). Cấp đang chờ suy từ task_approvals
+ * của vòng hiện tại (luật OGS-172) — chỉ giữ việc đúng cấp của người xem (taskWaitsFor).
+ */
+async function readTasks(session: AuthSession, viewer: ApprovalViewer): Promise<ApprovalItem[]> {
+  const uid = viewer.userId;
+  const who: Prisma.WorkItemWhereInput =
+    viewer.kind === "manager"
+      ? { reviewerId: uid }
+      : {
+          OR: [
+            { reviewerId: uid },
+            { space: { type: "HR_FIN" } },
+            { area: { in: ["FINANCE", "PEOPLE"] } },
+            { workspace: { in: ["finance_legal", "people"] } },
+          ],
+        };
+  const rows = await db.workItem.findMany({
+    where: {
+      AND: [
+        readableWorkItemWhere(session),
+        hrFinHiddenWhere(session),
+        { status: "IN_REVIEW", spaceId: { not: null } },
+        { OR: [{ assigneeId: null }, { assigneeId: { not: uid } }] },
+        who,
+      ],
+    },
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      spaceId: true,
+      assigneeId: true,
+      reviewerId: true,
+      taskCode: true,
+      taskNumber: true,
+      area: true,
+      workspace: true,
+      space: { select: { key: true, type: true, name: true } },
+    },
+    orderBy: { updatedAt: "asc" },
+    take: SOURCE_CAP,
+  });
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id);
+  const [records, submissions, agentIds, ceoFlags] = await Promise.all([
+    db.taskApproval.findMany({
+      where: { taskId: { in: ids } },
+      select: { taskId: true, level: true, decision: true, approverId: true, decidedAt: true },
+      orderBy: { decidedAt: "asc" },
+      take: SOURCE_CAP * 50,
+    }),
+    db.taskActivity.findMany({
+      where: { workItemId: { in: ids }, field: "status", newValue: "IN_REVIEW" },
+      select: { workItemId: true, createdAt: true, user: PERSON },
+      orderBy: { createdAt: "desc" },
+      take: SOURCE_CAP * 20,
+    }),
+    getAgentUserIds(),
+    ceoFlagsOf(rows.map((r) => r.reviewerId)),
+  ]);
+  const out: ApprovalItem[] = [];
+  for (const r of rows) {
+    const submission = submissions.find((s) => s.workItemId === r.id) ?? null;
+    const round = currentRoundRecords(
+      records.filter((x) => x.taskId === r.id),
+      submission?.createdAt,
+    );
+    const pending = pendingApprovalLevel(
+      { status: r.status, spaceType: r.space?.type, reviewerId: r.reviewerId, reviewerIsCeo: !!r.reviewerId && (ceoFlags.get(r.reviewerId) ?? false) },
+      round,
+    );
+    const waits = taskWaitsFor(viewer, {
+      pending,
+      assigneeId: r.assigneeId,
+      reviewerId: r.reviewerId,
+      assigneeIsAgent: !!r.assigneeId && agentIds.has(r.assigneeId),
+      spaceType: r.space?.type,
+      area: r.area,
+      workspace: r.workspace,
+    });
+    if (!waits || pending === null) continue;
+    out.push({
+      id: approvalItemId("task", r.id),
+      kind: "task",
+      title: r.title,
+      code: reviewItemCode(r) || null,
+      context: r.space?.name ?? null,
+      level: pending,
+      submittedBy: person(submission?.user),
+      submittedAt: iso(submission?.createdAt),
+      href: reviewItemHref(r),
+      canRequestChanges: canRequestChangesAt(viewer, "task"),
+    });
+  }
+  return out;
+}
+
+// ---------- GET /approvals/mine ----------
+
+/** Mọi mục đang chờ người xem duyệt (đã lọc quyền xem) — số đếm = số dòng. Vai khác → 403. */
+export async function listMyApprovals(session: AuthSession): Promise<{ count: number; items: ApprovalItem[] }> {
+  const viewer = viewerOrThrow(session);
+  const groups = await Promise.all([
+    readQuotes(session, viewer),
+    readAnnexes(viewer),
+    readPlans(session, viewer),
+    readBudgets(session, viewer),
+    readTasks(session, viewer),
+  ]);
+  return approvalList(groups.flat());
+}
+
+// ---------- POST /approvals/:id/approve ----------
+
+function parseIdOrThrow(raw: unknown): { kind: ApprovalKind; sourceId: string } {
+  const parsed = parseApprovalItemId(raw);
+  if (!parsed) throw approvalIdInvalid();
+  return parsed;
+}
+
+/** Kế hoạch / ngân sách còn đúng trạng thái người xem đang thấy chờ (CEO: Đã trình, Manager: Nháp) — khác → 409 "đã đổi, tải lại". */
+async function assertBudgetStatus(kind: "plan" | "budget", id: string, viewer: ApprovalViewer): Promise<void> {
+  const row =
+    kind === "plan"
+      ? await db.budgetPlan.findUnique({ where: { id }, select: { status: true } })
+      : await db.budget.findUnique({ where: { id }, select: { status: true } });
+  if (!row) throw budgetNotFound(kind === "plan" ? BUDGET_MSG.planNotFound : BUDGET_MSG.budgetNotFound);
+  if (row.status !== budgetWaitStatus(viewer)) throw approvalStale();
+}
+
+export interface ApprovalDecisionResult {
+  id: string;
+  kind: ApprovalKind;
+  /** Trạng thái sau của nguồn (mã gốc của nguồn). */
+  status: string;
+}
+
+/**
+ * Duyệt ở bước đang chờ người xem — gọi đúng hàm duyệt của nguồn: báo giá mgr-approve / ceo-approve theo vai, phụ lục ceo-approve, kế hoạch
+ * / ngân sách approve (Manager → Đã trình, CEO → Đã duyệt), việc decideTaskReview với cấp đang thấy (khác cấp → 409).
+ */
+export async function approveApprovalFor(session: AuthSession, rawId: unknown): Promise<ApprovalDecisionResult> {
+  const viewer = viewerOrThrow(session);
+  const { kind, sourceId } = parseIdOrThrow(rawId);
+  const id = approvalItemId(kind, sourceId);
+  switch (kind) {
+    case "quote": {
+      const q = await stepQuoteFor(session, sourceId, quoteApproveAction(viewer));
+      return { id, kind, status: q.status };
+    }
+    case "annex": {
+      const a = await stepAnnexFor(session, sourceId, "ceo-approve");
+      return { id, kind, status: a.status };
+    }
+    case "plan": {
+      await assertBudgetStatus("plan", sourceId, viewer);
+      const p = await approvePlanFor(session, sourceId);
+      return { id, kind, status: p.status };
+    }
+    case "budget": {
+      await assertBudgetStatus("budget", sourceId, viewer);
+      const b = await approveBudgetFor(session, sourceId);
+      return { id, kind, status: b.status };
+    }
+    case "task": {
+      const t = await decideTaskReview({ workItemId: sourceId, decision: "approve", expectedLevel: viewerLevel(viewer) });
+      return { id, kind, status: t.status };
+    }
+  }
+}
+
+// ---------- POST /approvals/:id/request-changes ----------
+
+async function notifyReturned(userId: string | null | undefined, session: AuthSession, title: string, reason: string, link: string | null): Promise<void> {
+  if (!userId || userId === session.user.id) return;
+  try {
+    const actor = await db.user.findUnique({ where: { id: session.user.id }, select: { name: true } });
+    await createNotification({
+      userId,
+      type: "task_review_changes",
+      title: APPROVAL_NOTICE.returnedTitle(title),
+      message: APPROVAL_NOTICE.returnedMessage(actor?.name ?? "", reason),
+      link,
+    });
+  } catch (err) {
+    console.error("[approvals] báo trả sửa lỗi", err);
+  }
+}
+
+/**
+ * Trả sửa (lý do bắt buộc — rỗng → 400, không đổi gì). Gọi bước trả về sẵn có của nguồn (spec mục 12): việc → Trả sửa của duyệt 2 cấp (về
+ * Đang làm); báo giá → Phiên bản mới (bản đang chờ → Đã thay thế, bản mới ở Nháp); phụ lục / kế hoạch / ngân sách → về Nháp. Lý do lưu ở
+ * chỗ ghi chú sẵn có (bình luận việc / lịch sử khách / audit_log) và báo người đã trình.
+ */
+export async function requestChangesFor(session: AuthSession, rawId: unknown, body: Record<string, unknown>): Promise<ApprovalDecisionResult> {
+  const viewer = viewerOrThrow(session);
+  const { kind, sourceId } = parseIdOrThrow(rawId);
+  const parsed = parseChangeReason(body.reason);
+  if ("error" in parsed) throw approvalBadRequest(parsed.error);
+  const reason = parsed.value;
+  if (!canRequestChangesAt(viewer, kind)) throw approvalNoReturnStep();
+  const id = approvalItemId(kind, sourceId);
+  switch (kind) {
+    case "task": {
+      const t = await decideTaskReview({ workItemId: sourceId, decision: "changes", reason, expectedLevel: viewerLevel(viewer) });
+      return { id, kind, status: t.status };
+    }
+    case "quote": {
+      const before = await db.quote.findUnique({ where: { id: sourceId }, select: { createdById: true, version: true, brand: { select: { name: true } }, client: { select: { name: true } } } });
+      const out = await returnQuoteFor(session, sourceId, { action: quoteApproveAction(viewer), expectStatus: quoteWaitStatus(viewer), reason });
+      if (before) {
+        const title = `${before.client.name} · ${before.brand.name} v${before.version}`;
+        await notifyReturned(before.createdById, session, title, reason, quoteProfileHref(out.customer.spaceId, out.customer.id, out.quote.id));
+      }
+      return { id, kind, status: out.quote.status };
+    }
+    case "annex": {
+      const a = await returnAnnexFor(session, sourceId, reason, RETURN_LOG.action);
+      await notifyReturned(a.created_by?.id, session, a.number, reason, `/finance/annexes/${a.id}`);
+      return { id, kind, status: a.status };
+    }
+    case "plan": {
+      await assertBudgetStatus("plan", sourceId, viewer);
+      const out = await returnPlanFor(session, sourceId, reason, RETURN_LOG.action);
+      await notifyReturned(out.notifyUserId, session, out.plan.period, reason, null);
+      return { id, kind, status: out.plan.status };
+    }
+    case "budget": {
+      await assertBudgetStatus("budget", sourceId, viewer);
+      const out = await returnBudgetFor(session, sourceId, reason, RETURN_LOG.action);
+      await notifyReturned(out.notifyUserId, session, out.budget.period, reason, null);
+      return { id, kind, status: out.budget.status };
+    }
+  }
+}

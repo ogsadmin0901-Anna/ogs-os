@@ -56,7 +56,8 @@ async function scopeAssignees(session: AuthzSession, scope: MyWorkScope): Promis
 }
 
 /**
- * Dữ liệu My Tasks theo phạm vi — kiểm quyền phạm vi trước, rồi nạp việc trong phạm vi + việc chờ tôi duyệt + Deal + tab AI (Admin).
+ * Dữ liệu My Tasks theo phạm vi — kiểm quyền phạm vi trước, rồi nạp việc trong phạm vi + Deal + tab AI (Admin).
+ * OGS-179: việc chờ tôi duyệt không nạp ở đây nữa — chỉ ở nút "Chờ tôi duyệt" (src/lib/approvals).
  * OGS-173: `plan` = chế độ Ngày / Tuần / Tháng + ngày mốc → tải theo khoảng ngày đó (thiếu = Ngày của hôm nay).
  */
 export async function loadMyWorkForScope(

@@ -42,7 +42,6 @@ function entry(over: Partial<MyWorkItemEntry> = {}): MyWorkItemEntry {
     project: null,
     customer: null,
     assignee: null,
-    waitingForMe: false,
     workspace: "client",
     closedAt: null,
     deadline: null,
