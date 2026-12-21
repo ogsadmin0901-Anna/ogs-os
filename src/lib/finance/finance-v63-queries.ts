@@ -1,21 +1,32 @@
 import "server-only";
-import type { Prisma, WorkItemStatus } from "@prisma/client";
+import type { FinRevenueType, Prisma, WorkItemStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { readableWorkItemWhere } from "@/lib/authz";
 import type { AuthSession } from "@/lib/require-auth";
 import { requireFinanceView } from "@/lib/finance/finance-access";
 import { loadBankRows, loadContractRows, loadExpenseRows, loadInvoiceRows } from "@/lib/finance/finance-queries";
 import { contractStatusOfCode, invoiceStatusMatches, type FinanceFilters } from "@/lib/finance/finance-filter-model";
-import { andWhere, contractScope, expenseScope, invoiceScope, workItemScope } from "@/lib/finance/finance-scope";
-import { buildDashboard, type DashboardView } from "@/lib/finance/finance-dashboard-model";
+import {
+  andWhere,
+  contractScope,
+  dbDay,
+  expenseScope,
+  invoiceDateWhere,
+  invoiceScope,
+  receivedLegWhere,
+  taskDeadlineWhere,
+  unpaidExpenseWhere,
+  workItemScope,
+} from "@/lib/finance/finance-scope";
+import { countsAsRevenue, REVENUE_TYPES } from "@/lib/finance/finance-catalog";
+import { buildDashboard, dashboardPeriod, type DashboardView } from "@/lib/finance/finance-dashboard-model";
 import { ymd, type BankRow, type ContractRow, type ExpenseRow, type InvoiceRow } from "@/lib/finance/finance-model";
 
 // Đọc dữ liệu cho khung 9 tab /finance V6.3 (OGS-201) — server-only, KHÔNG "use server". Mỗi hàm export tự kiểm finance.view trước khi
 // đọc (requireFinanceView — cache theo request). Bộ lọc chung: finance-filter-model.ts; Client / Brand qua dự án: finance-scope.ts.
 
 const num = (d: Prisma.Decimal | number | null | undefined): number => (d == null ? 0 : Number(d));
-const day = (ymdText: string) => new Date(`${ymdText}T00:00:00.000Z`);
-const dateRange = (f: Pick<FinanceFilters, "from" | "to">) => ({ gte: day(f.from), lte: day(f.to) });
+const dateRange = (f: Pick<FinanceFilters, "from" | "to">) => ({ gte: dbDay(f.from), lte: dbDay(f.to) });
 
 // ---------- Lựa chọn Client / Brand ----------
 
@@ -55,51 +66,48 @@ export async function loadScopeOptions(): Promise<ScopeOptions> {
 
 export async function loadDashboardView(f: FinanceFilters): Promise<DashboardView> {
   await requireFinanceView();
-  const to = day(f.to);
-  // Mọi hóa đơn / khoản chi tới ngày To (Phải thu / Phải trả cần cả số cũ); thẻ Doanh thu + bảng P&L lọc tháng trong model.
-  const [invoices, expenses, bank] = await Promise.all([
+  const to = dbDay(f.to);
+  // Thẻ Doanh thu + bảng P&L: chỉ đọc TRỌN 3 tháng kết thúc ở tháng chứa To (khớp tab P&L của cùng tháng).
+  const period = dashboardPeriod(f.to);
+  const periodDates = { gte: dbDay(period.from), lte: dbDay(period.to) };
+  const revenueTypes = REVENUE_TYPES.filter(countsAsRevenue) as FinRevenueType[];
+  const [invoices, expenses, receivables, received, payables, bank] = await Promise.all([
     db.finInvoice.findMany({
-      where: andWhere<Prisma.FinInvoiceWhereInput>({ issueDate: { lte: to } }, invoiceScope(f)),
-      select: {
-        issueDate: true,
-        amountExVat: true,
-        vatRate: true,
-        revenueType: true,
-        legs: { select: { route: true, amount: true, date: true, bankTransaction: { select: { direction: true } } } },
-      },
+      where: andWhere<Prisma.FinInvoiceWhereInput>({ issueDate: periodDates }, invoiceScope(f)),
+      select: { issueDate: true, amountExVat: true, revenueType: true },
     }),
     db.finExpense.findMany({
-      where: andWhere<Prisma.FinExpenseWhereInput>({ date: { lte: to } }, expenseScope(f)),
-      select: {
-        date: true,
-        amountExVat: true,
-        vatRate: true,
-        contractId: true,
-        costCenter: { select: { code: true } },
-        bankTransaction: { select: { date: true, direction: true } },
-      },
+      where: andWhere<Prisma.FinExpenseWhereInput>({ date: periodDates }, expenseScope(f)),
+      select: { date: true, amountExVat: true, contractId: true, costCenter: { select: { code: true } } },
+    }),
+    // Phải thu: chỉ hóa đơn loại Doanh thu có ngày ≤ To (cột số, không kéo chặng); "đã về OGS" cộng ở DB theo hóa đơn.
+    db.finInvoice.findMany({
+      where: andWhere<Prisma.FinInvoiceWhereInput>({ issueDate: { lte: to }, revenueType: { in: revenueTypes } }, invoiceScope(f)),
+      select: { id: true, amountExVat: true, vatRate: true },
+    }),
+    db.finInvoiceLeg.groupBy({
+      by: ["invoiceId"],
+      where: andWhere<Prisma.FinInvoiceLegWhereInput>(receivedLegWhere(f.to), {
+        invoice: { is: andWhere<Prisma.FinInvoiceWhereInput>({ issueDate: { lte: to }, revenueType: { in: revenueTypes } }, invoiceScope(f)) },
+      }),
+      _sum: { amount: true },
+    }),
+    // Phải trả: DB chỉ trả khoản chi tới ngày To mà chưa trả.
+    db.finExpense.findMany({
+      where: andWhere<Prisma.FinExpenseWhereInput>(unpaidExpenseWhere(f.to), expenseScope(f)),
+      select: { amountExVat: true, vatRate: true },
     }),
     // Số dư NH: KHÔNG theo Client / Brand (giao dịch NH không gắn dự án). Cộng ở DB theo chiều.
     db.finBankTransaction.groupBy({ by: ["direction"], where: { date: { lte: to } }, _sum: { amount: true } }),
   ]);
+  const receivedOf = new Map(received.map((r) => [r.invoiceId, num(r._sum.amount)]));
   return buildDashboard({
     to: f.to,
     scoped: !!(f.client || f.brand),
-    invoices: invoices.map((i) => ({
-      issueDate: ymd(i.issueDate),
-      amountExVat: num(i.amountExVat),
-      vatRate: num(i.vatRate),
-      revenueType: i.revenueType,
-      legs: i.legs.map((l) => ({ route: l.route, amount: num(l.amount), date: ymd(l.date)!, bankDirection: l.bankTransaction?.direction ?? null })),
-    })),
-    expenses: expenses.map((e) => ({
-      date: ymd(e.date)!,
-      amountExVat: num(e.amountExVat),
-      vatRate: num(e.vatRate),
-      paidDate: e.bankTransaction && e.bankTransaction.direction === "OUT" ? ymd(e.bankTransaction.date) : null,
-      hasContract: !!e.contractId,
-      ccCode: e.costCenter?.code ?? null,
-    })),
+    invoices: invoices.map((i) => ({ issueDate: ymd(i.issueDate), amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
+    expenses: expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null })),
+    receivables: receivables.map((i) => ({ amountExVat: num(i.amountExVat), vatRate: num(i.vatRate), received: receivedOf.get(i.id) ?? 0 })),
+    payables: payables.map((e) => ({ amountExVat: num(e.amountExVat), vatRate: num(e.vatRate) })),
     // Đã gộp ≤ To ở DB → ngày = To.
     bank: bank.map((b) => ({ date: f.to, direction: b.direction, amount: num(b._sum.amount) })),
   });
@@ -130,7 +138,8 @@ export async function loadFinTasks(session: AuthSession, f: FinanceFilters): Pro
   await requireFinanceView();
   const where = andWhere<Prisma.WorkItemWhereInput>(
     readableWorkItemWhere(session),
-    { area: "FINANCE", deadline: dateRange(f) },
+    { area: "FINANCE" },
+    taskDeadlineWhere(f.from, f.to),
     f.status ? { status: f.status as WorkItemStatus } : null,
     workItemScope(f),
   );
@@ -148,7 +157,8 @@ export async function loadFinTasks(session: AuthSession, f: FinanceFilters): Pro
         space: { select: { key: true } },
         assignee: { select: { name: true } },
       },
-      orderBy: [{ deadline: "asc" }, { createdAt: "asc" }],
+      // Việc chưa có hạn vẫn hiện (taskDeadlineWhere), xếp cuối.
+      orderBy: [{ deadline: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
       take: FIN_TASK_LIMIT,
     }),
     db.workItem.count({ where }),
@@ -169,9 +179,12 @@ export async function loadFinTasks(session: AuthSession, f: FinanceFilters): Pro
 
 // ---------- Tab dùng lại màn cũ ----------
 
-/** Hóa đơn: ngày hóa đơn trong From–To + Client / Brand; Status = Payment Status (tính sẵn → lọc sau khi tính). */
+/**
+ * Hóa đơn: ngày hóa đơn trong From–To (kể cả hóa đơn CHƯA có ngày — invoiceDateWhere) + Client / Brand; Status = Payment Status (tính
+ * sẵn → lọc sau khi tính).
+ */
 export async function loadInvoiceRowsFor(f: FinanceFilters): Promise<InvoiceRow[]> {
-  const rows = await loadInvoiceRows(andWhere<Prisma.FinInvoiceWhereInput>({ issueDate: dateRange(f) }, invoiceScope(f)));
+  const rows = await loadInvoiceRows(andWhere<Prisma.FinInvoiceWhereInput>(invoiceDateWhere(f.from, f.to), invoiceScope(f)));
   return rows.filter((r) => invoiceStatusMatches(f.status, r.paymentStatus));
 }
 

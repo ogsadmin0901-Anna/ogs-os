@@ -40,13 +40,14 @@ export function FinanceTasksTab({ rows, total }: { rows: FinTaskRow[]; total: nu
     },
     { key: "title", header: t("ten"), mobile: "title", cell: (r) => <span className="line-clamp-2">{r.title}</span> },
     { key: "assignee", header: t("nguoiLam"), cell: (r) => r.assigneeName ?? t("chuaGan") },
-    { key: "deadline", header: t("han"), cell: (r) => f.ymd(r.deadline) },
+    { key: "deadline", header: t("han"), cell: (r) => (r.deadline ? f.ymd(r.deadline) : <span className="text-slate-500">{t("chuaCoHan")}</span>) },
     { key: "status", header: t("trangThai"), mobile: "status", cell: (r) => <StatusChip label={tStatus(r.status)} tone={STATUS_TONE[r.status] ?? "gray"} /> },
   ];
   return (
     <SectionCard title={t("tieuDe")} subtitle={t("goiY", { shown: rows.length, total })}>
       <OsTable columns={columns} rows={rows} rowKey={(r) => r.id} openHref={(r) => r.href} mobileOpenLabel={t("moViec")} />
-      {total > rows.length && <p className="mt-2 text-[11px] text-slate-500">{t("conNua", { n: total - rows.length })}</p>}
+      <p className="mt-2 text-[11px] text-slate-500">{t("ghiChuHan")}</p>
+      {total > rows.length && <p className="mt-1 text-[11px] text-slate-500">{t("conNua", { n: total - rows.length })}</p>}
     </SectionCard>
   );
 }

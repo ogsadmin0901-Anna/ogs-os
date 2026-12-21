@@ -1,11 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { andWhere, contractScope, expenseScope, invoiceScope, workItemScope } from "./finance-scope";
+import {
+  andWhere,
+  contractScope,
+  dbDay,
+  expenseScope,
+  invoiceDateWhere,
+  invoiceScope,
+  receivedLegWhere,
+  taskDeadlineWhere,
+  unpaidExpenseWhere,
+  workItemScope,
+} from "./finance-scope";
 
 // OGS-201 (AC7): lọc Client / Brand suy qua Dự án — không đổi DB. Kiểm dạng điều kiện Prisma (hàm thuần).
 
 const brandX = { OR: [{ annex: { is: { brandId: "X" } } }, { issuedAnnex: { is: { brandId: "X" } } }] };
-const hasBrand = { OR: [{ annex: { isNot: null } }, { issuedAnnex: { isNot: null } }] };
+const noBrand = { annexId: null, issuedAnnex: { is: null } };
+const noClient = { crmCustomerLinks: { none: {} }, annexId: null, issuedAnnex: { is: null } };
 
 test("không lọc → null (không thêm điều kiện)", () => {
   const none = { client: null, brand: null };
@@ -19,8 +31,14 @@ test("AC7: Brand = X → hóa đơn có dự án thuộc Brand X (Brand của d�
   assert.deepEqual(invoiceScope({ client: null, brand: "X" }), { contract: { is: { AND: [{ project: { is: brandX } }] } } });
 });
 
-test("AC7: Brand = Không gắn → hóa đơn không có dự án (hoặc dự án không có Brand)", () => {
-  assert.deepEqual(invoiceScope({ client: null, brand: "none" }), { contract: { is: { AND: [{ NOT: { project: { is: hasBrand } } }] } } });
+test("AC7: Brand = Không gắn → hóa đơn không có dự án (projectId NULL) hoặc dự án không có Brand — không dùng NOT trên quan hệ rỗng", () => {
+  const w = invoiceScope({ client: null, brand: "none" });
+  assert.deepEqual(w, { contract: { is: { AND: [{ OR: [{ projectId: null }, { project: { is: noBrand } }] }] } } });
+  assert.ok(!JSON.stringify(w).includes('"NOT"'));
+});
+
+test("Client = Không gắn → dự án không gắn khách, không gắn phụ lục (hoặc không có dự án)", () => {
+  assert.deepEqual(contractScope({ client: "none", brand: null }), { AND: [{ OR: [{ projectId: null }, { project: { is: noClient } }] }] });
 });
 
 test("Client: khách gắn dự án hoặc khách của phụ lục; Client + Brand cùng lúc → AND", () => {
@@ -52,12 +70,43 @@ test("Việc: dự án qua nhóm (epic) của việc hoặc của việc cha", (
   assert.deepEqual(w, {
     AND: [{ OR: [{ projectGroup: { is: { project: { is: brandX } } } }, { parent: { is: { projectGroup: { is: { project: { is: brandX } } } } } }] }],
   });
-  const n = workItemScope({ client: null, brand: "none" })!;
-  assert.ok("AND" in n && Array.isArray(n.AND) && "NOT" in n.AND[0]);
+  // Không gắn: chính việc và việc cha (nếu có) đều không thuộc dự án có Brand — kể cả việc không có nhóm / không có việc cha.
+  const own = { OR: [{ projectGroup: { is: null } }, { projectGroup: { is: { project: { is: noBrand } } } }] };
+  assert.deepEqual(workItemScope({ client: null, brand: "none" }), {
+    AND: [{ AND: [own, { OR: [{ parentId: null }, { parent: { is: own } }] }] }],
+  });
 });
 
 test("andWhere: bỏ phần trống, 1 phần giữ nguyên, nhiều phần gộp AND", () => {
   assert.deepEqual(andWhere(null, {}, undefined), {});
   assert.deepEqual(andWhere({ a: 1 }, null), { a: 1 });
   assert.deepEqual(andWhere<Record<string, unknown>>({ a: 1 }, { b: 2 }), { AND: [{ a: 1 }, { b: 2 }] });
+});
+
+test("Hóa đơn chưa có ngày vẫn hiện ở Revenue & Invoice: lọc From–To gồm cả issueDate NULL", () => {
+  assert.deepEqual(invoiceDateWhere("2026-12-01", "2026-12-31"), {
+    OR: [{ issueDate: { gte: dbDay("2026-12-01"), lte: dbDay("2026-12-31") } }, { issueDate: null }],
+  });
+});
+
+test("Việc FIN chưa có hạn vẫn hiện ở tab Tasks: lọc theo hạn gồm cả deadline NULL", () => {
+  assert.deepEqual(taskDeadlineWhere("2026-12-01", "2026-12-31"), {
+    OR: [{ deadline: { gte: dbDay("2026-12-01"), lte: dbDay("2026-12-31") } }, { deadline: null }],
+  });
+});
+
+test("Phải thu: chặng đã về OGS tới To = đích OGS + nối NH chiều Vào + ngày ≤ To", () => {
+  assert.deepEqual(receivedLegWhere("2026-12-31"), {
+    route: { in: ["CLIENT_OGS", "PARTNER_OGS"] },
+    date: { lte: dbDay("2026-12-31") },
+    bankTransaction: { is: { direction: "IN" } },
+  });
+});
+
+test("Phải trả: khoản chi ≤ To chưa nối NH, hoặc nối NH không phải chiều Ra / trả sau To", () => {
+  const d = dbDay("2026-12-31");
+  assert.deepEqual(unpaidExpenseWhere("2026-12-31"), {
+    date: { lte: d },
+    OR: [{ bankTransactionId: null }, { bankTransaction: { is: { OR: [{ direction: { not: "OUT" } }, { date: { gt: d } }] } } }],
+  });
 });

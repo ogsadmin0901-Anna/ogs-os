@@ -117,6 +117,25 @@
             "title": "Hàng chờ phân công lại",
             "subtitle": "Việc của người đã bị khóa — chọn người nhận cho từng việc. Việc vẫn giữ người làm cũ tới khi được giao lại."
           }
+        },
+        "salary": {
+          "page": {
+            "title": "Lịch sử hiệu lực lương",
+            "subtitle": "Các mức lương của từng nhân viên theo ngày hiệu lực. Mỗi lần xem đều được ghi nhật ký."
+          }
+        },
+        "accounts": {
+          "page": {
+            "title": "Tài khoản & quyền",
+            "subtitle": "Tài khoản đăng nhập, vai trò và quyền của từng người."
+          }
+        },
+        "attendance": {
+          "page": {
+            "title": "Chấm công & OT",
+            "sapCo": "Sắp có",
+            "moTa": "Bảng chấm công và giờ làm thêm (OT) sẽ hiện ở đây khi phần Chấm công xong."
+          }
         }
       },
       "notFound": {
@@ -587,7 +606,9 @@
       "ceoOverview": "CEO Overview",
       "trangChuFinance": "Trang chủ Finance",
       "trangChuPeople": "Trang chủ People",
-      "heThong": "Hệ thống"
+      "heThong": "Hệ thống",
+      "taiKhoanVaQuyen": "Tài khoản & quyền",
+      "lichSuHieuLucLuong": "Lịch sử hiệu lực lương"
     },
     "calendar": {
       "productWeek": {
@@ -3086,6 +3107,8 @@
         "moViec": "Mở việc",
         "chuaCoDuLieu": "Chưa có dữ liệu",
         "chuaCoDuLieuGoiY": "Không có việc FIN nào theo bộ lọc. Chỉ hiện việc bạn xem được ở màn Công việc (cần là thành viên nhóm HR & FIN).",
+        "chuaCoHan": "Chưa có hạn",
+        "ghiChuHan": "Lọc Từ–Đến theo hạn của việc. Việc chưa có hạn luôn hiện, xếp cuối bảng.",
         "conNua": "Còn {n} việc nữa — thu hẹp bộ lọc để xem"
       }
     },
@@ -3333,7 +3356,8 @@
         "xoaBoLoc": "Xoá bộ lọc",
         "themNhanVienDauTien": "Thêm nhân viên đầu tiên",
         "nhanVien": "{total} nhân viên",
-        "sheetNhanVien": "Nhân viên"
+        "sheetNhanVien": "Nhân viên",
+        "ngaySinh": "Ngày sinh"
       },
       "employeeProfile": {
         "kiemNhiem": "Kiêm nhiệm",
@@ -3501,14 +3525,21 @@
         "dangXoa": "Đang xoá…"
       },
       "hrUi": {
-        "nhanVien": "Nhân viên",
-        "soDoToChuc": "Sơ đồ tổ chức",
-        "danhMuc": "Danh mục",
-        "nhanSu": "Nhân sự",
         "dong": "Đóng",
-        "phanQuyen": "Phân quyền",
-        "hangChoPhanCongLai": "Hàng chờ phân công lại",
-        "taiKhoan": "Tài khoản"
+        "people": "People",
+        "tab": {
+          "staff": "All Staff",
+          "org": "Sơ đồ tổ chức",
+          "accounts": "Tài khoản & quyền",
+          "salary": "Lịch sử hiệu lực lương",
+          "attendance": "Chấm công & OT"
+        },
+        "sub": {
+          "accounts": "Tài khoản",
+          "roles": "Phân quyền theo vai trò",
+          "reassign": "Hàng chờ phân công lại",
+          "catalog": "Danh mục"
+        }
       },
       "orgChart": {
         "chuaCoPhongBan": "Chưa có phòng ban",
@@ -3556,6 +3587,13 @@
         "tuTinhLuongCanBan": "Tự tính = lương căn bản + 3 phụ cấp",
         "vdTangLuongDinhKy": "Vd: tăng lương định kỳ, lên cấp, điều chỉnh phụ cấp…",
         "nhanTien": "{label} (₫)"
+      },
+      "salaryHistory": {
+        "nhanVien": "Nhân viên",
+        "chonNhanVien": "Chọn nhân viên",
+        "khongTimThay": "Không tìm thấy nhân viên",
+        "nhacChon": "Chọn 1 nhân viên để xem lịch sử hiệu lực lương của người đó.",
+        "chuaCoNhanVien": "Chưa có nhân viên nào."
       }
     },
     "mainContent": {
@@ -9519,6 +9557,40 @@
         "yes": "Có quyền",
         "no": "Không có quyền"
       }
+    },
+    "attendance": {
+      "tabMine": "Chấm công của tôi",
+      "tabsLabel": "Các thẻ của trang Chấm công & OT",
+      "todayTitle": "Hôm nay",
+      "cardTitle": "Chấm công hôm nay",
+      "checkIn": "Check IN",
+      "checkOut": "Check OUT",
+      "inLabel": "Giờ IN",
+      "outLabel": "Giờ OUT",
+      "saving": "Đang ghi…",
+      "empty": "—",
+      "stateNone": "Hôm nay chưa chấm công",
+      "stateIn": "Đã Check IN, nhớ Check OUT khi về",
+      "stateDone": "Hôm nay đã chấm đủ",
+      "serverTimeNote": "Giờ ghi theo đồng hồ máy chủ, giờ Việt Nam. Không lưu vị trí.",
+      "errorAlreadyIn": "Hôm nay đã Check IN",
+      "errorAlreadyOut": "Hôm nay đã Check OUT",
+      "errorNotIn": "Chưa Check IN",
+      "errorUnauthorized": "Bạn cần đăng nhập lại",
+      "errorGeneric": "Không ghi được giờ chấm công. Thử lại sau ít giây.",
+      "historyTitle": "Lịch sử chấm công",
+      "monthLabel": "Tháng {month}/{year}",
+      "prevMonth": "Tháng trước",
+      "nextMonth": "Tháng sau",
+      "colDate": "Ngày",
+      "colIn": "Giờ IN",
+      "colOut": "Giờ OUT",
+      "colTotal": "Tổng giờ",
+      "total": "{hours} giờ {minutes} phút",
+      "historyEmpty": "Chưa có dữ liệu chấm công tháng này",
+      "historyEmptyHint": "Bấm Check IN mỗi ngày khi bắt đầu làm việc và Check OUT khi về.",
+      "loadError": "Không tải được dữ liệu chấm công",
+      "viewHistory": "Xem lịch sử"
     }
   },
   "hooks": {
@@ -11930,6 +12002,7 @@
     "khoaQuyenKhongCoTrong": "Khoá quyền không có trong danh mục",
     "chonKhongGianChoViec": "Chọn Không gian cho việc",
     "vaiTroCuaBanKhongDuocTao": "Vai trò của bạn không được tạo việc ở Không gian này",
+    "ceoChiXemVaDuyetViecFin": "CEO chỉ xem và duyệt việc Finance — tạo, sửa, xoá việc FIN do Finance, Kế toán hoặc Quản trị làm",
     "chonNhanCuaKhach": "Chọn nhãn của khách",
     "nhanKhongThuocKhach": "Nhãn không thuộc khách đã chọn",
     "nhanNayDaAn": "Nhãn này đã ẩn — chọn nhãn khác",

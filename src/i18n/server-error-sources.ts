@@ -1181,6 +1181,8 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   // OGS-171: Không gian của việc, Khách → Nhãn, khoá chống trùng.
   chonKhongGianChoViec: "Chọn Không gian cho việc",
   vaiTroCuaBanKhongDuocTao: "Vai trò của bạn không được tạo việc ở Không gian này",
+  // OGS-201: CEO chỉ xem / duyệt việc FIN.
+  ceoChiXemVaDuyetViecFin: "CEO chỉ xem và duyệt việc Finance — tạo, sửa, xoá việc FIN do Finance, Kế toán hoặc Quản trị làm",
   chonNhanCuaKhach: "Chọn nhãn của khách",
   nhanKhongThuocKhach: "Nhãn không thuộc khách đã chọn",
   nhanNayDaAn: "Nhãn này đã ẩn — chọn nhãn khác",

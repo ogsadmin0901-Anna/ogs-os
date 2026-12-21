@@ -7,6 +7,7 @@ import {
   customerViewWhere,
   isCustomerReadOnly,
   canSetCustomerTeam,
+  finTaskWriteBlocked,
   isCustomerWriteKey,
   newCustomerTeamId,
   withMinimalCustomerContext,
@@ -431,4 +432,20 @@ test("ngữ cảnh tối thiểu: bỏ trường Deal / tài chính ở máy ch�
   assert.equal(out.title, "Việc");
   assert.equal("quoteUrl" in out, false);
   assert.equal(item.dealValue, 1_000_000);
+});
+
+test("OGS-201: CEO chỉ xem / duyệt việc FIN — tạo / sửa / xoá bị chặn; Finance, Admin, bot, CEO kèm Finance không bị chặn", () => {
+  assert.equal(SCOPES.ceo.kind === "all" && SCOPES.ceo.finTaskReadOnly, true);
+  assert.equal(SCOPES.v63ceo.kind === "all" && SCOPES.v63ceo.finTaskReadOnly, true);
+  for (const key of ["issue.create", "issue.edit", "issue.edit_own", "issue.delete", "issue.delete_own", "space.manage"]) {
+    assert.equal(finTaskWriteBlocked(SCOPES.ceo, "FINANCE", key), true, key);
+    assert.equal(finTaskWriteBlocked(SCOPES.ceo, "PEOPLE", key), false, key);
+  }
+  // Xem, bình luận, duyệt (decideTaskReview chỉ cần quyền xem) vẫn được.
+  assert.equal(finTaskWriteBlocked(SCOPES.ceo, "FINANCE", "space.view"), false);
+  assert.equal(finTaskWriteBlocked(SCOPES.ceo, "FINANCE", "comment.create"), false);
+  for (const who of ["admin", "bot", "fin"]) assert.equal(finTaskWriteBlocked(SCOPES[who], "FINANCE", "issue.edit"), false, who);
+  const ceoFin = workViewScopeOf(viewer("ceoFin", ["ceo", "accountant"]));
+  assert.equal(finTaskWriteBlocked(ceoFin, "FINANCE", "issue.edit"), false);
+  assert.equal(finTaskWriteBlocked(undefined, "FINANCE", "issue.edit"), false);
 });

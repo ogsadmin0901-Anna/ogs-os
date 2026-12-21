@@ -1,42 +1,53 @@
 // Tab Dashboard của /finance V6.3 (OGS-201, màn W09): 4 thẻ số + bảng P&L 3 tháng gần nhất. THUẦN (không DB) — đọc DB ở
-// finance-dashboard-queries.ts. Test: finance-dashboard-model.test.ts.
+// finance-v63-queries.ts (loadDashboardView). Test: finance-dashboard-model.test.ts.
 //
 // Cách tính (spec mục 7 + 12, Anna duyệt 21/12; tiền = số nguyên VND, ngày "YYYY-MM-DD" theo lịch VN):
 //  1. Doanh thu ghi nhận tháng (chưa VAT) = Σ tiền trước VAT của hóa đơn loại Doanh thu (countsAsRevenue — OGS-182) có ngày hóa đơn
-//     trong THÁNG CHỨA NGÀY To. Đặt cọc, Thu hộ (TK 3388) không cộng.
+//     trong THÁNG CHỨA NGÀY To — TRỌN tháng (kể cả ngày sau To), khớp cột tháng đó của tab P&L. Đặt cọc, Thu hộ (TK 3388) không cộng.
 //  2. Số dư ngân hàng = Σ giao dịch NH chiều Vào − Σ chiều Ra có ngày ≤ To (bảng giao dịch NH chưa có cột số dư theo tài khoản).
 //     Không theo bộ lọc Client / Brand (giao dịch NH không gắn dự án).
 //  3. Phải thu (AR) = Σ phần còn phải thu (gồm VAT − đã về OGS tới ngày To) của hóa đơn loại Doanh thu có ngày hóa đơn ≤ To và chưa thu đủ.
-//     "Đã về OGS" như tab Hóa đơn (legCountsAsReceived), chỉ chặng có ngày ≤ To.
+//     "Đã về OGS" như tab Hóa đơn (legCountsAsReceived), chỉ chặng có ngày ≤ To — cộng sẵn ở DB (receivedLegWhere).
 //  4. Phải trả (AP) = Σ tiền gồm VAT của khoản chi có ngày ≤ To mà tới ngày To chưa trả (chưa nối giao dịch NH chiều Ra, hoặc giao dịch
-//     nối có ngày sau To). Khoản chi trả 1 lần (1 giao dịch NH) nên "chưa trả đủ" = chưa trả.
-//  5. Bảng P&L: 3 tháng liền nhau kết thúc ở tháng chứa ngày To — đúng dòng và cách tính số thực tế của tab P&L (buildPnlReport).
+//     nối có ngày sau To) — DB chỉ trả các khoản chi này (unpaidExpenseWhere). Khoản chi trả 1 lần nên "chưa trả đủ" = chưa trả.
+//  5. Bảng P&L: 3 tháng liền nhau (trọn tháng) kết thúc ở tháng chứa ngày To — đúng dòng và cách tính số thực tế của tab P&L
+//     (buildPnlReport).
 
 import { countsAsRevenue } from "@/lib/finance/finance-catalog";
-import { legCountsAsReceived, withVat, type LegFact } from "@/lib/finance/finance-formulas";
+import { withVat } from "@/lib/finance/finance-formulas";
 import { monthBounds, monthOfYmd, monthsEndingAt } from "@/lib/finance/finance-filter-model";
 import { buildPnlReport, EMPTY_FILTERS, parsePeriodKey, type PnlCell, type PnlRowKey } from "@/lib/finance/pnl-model";
 
 /** Số tháng của bảng P&L trên Dashboard. */
 export const DASHBOARD_PNL_MONTHS = 3;
 
+/** Hóa đơn trong khoảng tháng của Dashboard (thẻ Doanh thu + bảng P&L). */
 export interface DashInvoice {
-  /** "YYYY-MM-DD" | null (chưa có ngày hóa đơn — không vào thẻ nào theo ngày). */
+  /** "YYYY-MM-DD" | null (chưa có ngày hóa đơn — không vào tháng nào). */
   issueDate: string | null;
   amountExVat: number;
-  vatRate: number;
   revenueType: string;
-  legs: readonly (LegFact & { date: string })[];
 }
 
+/** Khoản chi trong khoảng tháng của Dashboard (bảng P&L). */
 export interface DashExpense {
   date: string;
   amountExVat: number;
-  vatRate: number;
-  /** Ngày giao dịch NH chiều Ra đã nối; null = chưa trả. */
-  paidDate: string | null;
   hasContract: boolean;
   ccCode: string | null;
+}
+
+/** Hóa đơn Doanh thu có ngày ≤ To (Phải thu): `received` = đã về OGS tới ngày To (DB cộng sẵn). */
+export interface DashReceivable {
+  amountExVat: number;
+  vatRate: number;
+  received: number;
+}
+
+/** Khoản chi tới ngày To chưa trả (Phải trả) — DB đã lọc. */
+export interface DashPayable {
+  amountExVat: number;
+  vatRate: number;
 }
 
 export interface DashBank {
@@ -45,8 +56,14 @@ export interface DashBank {
   amount: number;
 }
 
+/** Khoảng ngày cần đọc cho thẻ Doanh thu + bảng P&L: ngày đầu tháng đầu → ngày cuối tháng chứa To (trọn tháng). */
+export function dashboardPeriod(to: string): { from: string; to: string } {
+  const months = dashboardMonths(to);
+  return { from: monthBounds(months[0]).from, to: monthBounds(months[months.length - 1]).to };
+}
+
 /** Thẻ 1: doanh thu ghi nhận (chưa VAT) của tháng "YYYY-MM". */
-export function revenueOfMonth(invoices: readonly Pick<DashInvoice, "issueDate" | "amountExVat" | "revenueType">[], month: string): number {
+export function revenueOfMonth(invoices: readonly DashInvoice[], month: string): number {
   return invoices.reduce((s, i) => (i.issueDate && monthOfYmd(i.issueDate) === month && countsAsRevenue(i.revenueType) ? s + i.amountExVat : s), 0);
 }
 
@@ -55,24 +72,22 @@ export function bankBalanceAt(rows: readonly DashBank[], to: string): number {
   return rows.reduce((s, r) => (r.date > to ? s : r.direction === "IN" ? s + r.amount : r.direction === "OUT" ? s - r.amount : s), 0);
 }
 
-/** Còn phải thu của 1 hóa đơn tới ngày `to` (gồm VAT − đã về OGS tới ngày đó; âm = thu thừa). */
-export function outstandingAt(inv: Pick<DashInvoice, "amountExVat" | "vatRate" | "legs">, to: string): number {
-  const received = inv.legs.reduce((s, l) => (l.date <= to && legCountsAsReceived(l) ? s + l.amount : s), 0);
-  return withVat(inv.amountExVat, inv.vatRate) - received;
+/** Còn phải thu của 1 hóa đơn (gồm VAT − đã về OGS; âm = thu thừa). */
+export function outstandingOf(inv: DashReceivable): number {
+  return withVat(inv.amountExVat, inv.vatRate) - inv.received;
 }
 
-/** Thẻ 3: Phải thu (AR) tới ngày `to`. */
-export function receivableAt(invoices: readonly DashInvoice[], to: string): number {
-  return invoices.reduce((s, i) => {
-    if (!i.issueDate || i.issueDate > to || !countsAsRevenue(i.revenueType)) return s;
-    const left = outstandingAt(i, to);
+/** Thẻ 3: Phải thu (AR) — chỉ cộng hóa đơn còn thiếu (thu thừa không trừ vào hóa đơn khác). */
+export function receivableOf(rows: readonly DashReceivable[]): number {
+  return rows.reduce((s, r) => {
+    const left = outstandingOf(r);
     return left > 0 ? s + left : s;
   }, 0);
 }
 
-/** Thẻ 4: Phải trả (AP) tới ngày `to`. */
-export function payableAt(expenses: readonly DashExpense[], to: string): number {
-  return expenses.reduce((s, e) => (e.date > to || (e.paidDate !== null && e.paidDate <= to) ? s : s + withVat(e.amountExVat, e.vatRate)), 0);
+/** Thẻ 4: Phải trả (AP) — tiền gồm VAT của các khoản chi chưa trả. */
+export function payableOf(rows: readonly DashPayable[]): number {
+  return rows.reduce((s, e) => s + withVat(e.amountExVat, e.vatRate), 0);
 }
 
 export interface DashPnlRow {
@@ -129,7 +144,7 @@ export interface DashboardView {
   payable: number;
   /** Đang lọc Client / Brand → thẻ Số dư NH ghi chú "Không theo bộ lọc Client / Brand". */
   scoped: boolean;
-  /** Không có hóa đơn, khoản chi, giao dịch NH nào tới ngày To theo bộ lọc → màn báo "Chưa có dữ liệu". */
+  /** Không có hóa đơn, khoản chi, giao dịch NH nào (trong tháng / tới ngày To) theo bộ lọc → màn báo "Chưa có dữ liệu". */
   empty: boolean;
   pnl: DashPnl;
 }
@@ -142,8 +157,11 @@ export function dashboardMonths(to: string): string[] {
 export function buildDashboard(input: {
   to: string;
   scoped: boolean;
+  /** Hóa đơn / khoản chi trong dashboardPeriod(to). */
   invoices: readonly DashInvoice[];
   expenses: readonly DashExpense[];
+  receivables: readonly DashReceivable[];
+  payables: readonly DashPayable[];
   bank: readonly DashBank[];
 }): DashboardView {
   const month = monthOfYmd(input.to);
@@ -152,10 +170,15 @@ export function buildDashboard(input: {
     month,
     revenueMonth: revenueOfMonth(input.invoices, month),
     bankBalance: bankBalanceAt(input.bank, input.to),
-    receivable: receivableAt(input.invoices, input.to),
-    payable: payableAt(input.expenses, input.to),
+    receivable: receivableOf(input.receivables),
+    payable: payableOf(input.payables),
     scoped: input.scoped,
-    empty: input.invoices.length === 0 && input.expenses.length === 0 && input.bank.every((b) => b.date > input.to || b.amount === 0),
+    empty:
+      input.invoices.length === 0 &&
+      input.expenses.length === 0 &&
+      input.receivables.length === 0 &&
+      input.payables.length === 0 &&
+      input.bank.every((b) => b.date > input.to || b.amount === 0),
     pnl: pnlByMonth(dashboardMonths(input.to), input.invoices, input.expenses),
   };
 }

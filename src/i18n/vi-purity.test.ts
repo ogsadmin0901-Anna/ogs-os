@@ -49,6 +49,8 @@ const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string
   { prefix: "common.financeTab.", words: ["dashboard", "tasks", "revenue", "invoice", "expense", "payment", "bank", "transactions", "reconciliation", "tracker", "financial", "model"] },
   { prefix: "components.finance.frame.", words: V63_NAMES },
   { prefix: "components.finance.dashboard.", words: V63_NAMES },
+  // OGS-204: thanh 5 tab People đúng tên Mockup V6.3 màn W10 ("All Staff", nhãn vùng "People").
+  { prefix: "components.hr.hrUi.", words: [...V63_NAMES, "all"] },
 ];
 
 function allowedWord(key: string, word: string): boolean {

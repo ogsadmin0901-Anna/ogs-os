@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { LEG_ROUTES, legReachesOgs } from "@/lib/finance/finance-catalog";
 import { FIN_NONE } from "@/lib/finance/finance-filter-model";
 
 // Lọc Client / Brand của Finance V6.3 (OGS-201) — điều kiện Prisma THUẦN (không đụng DB), dùng chung trang /finance, tab P&L và file xuất.
@@ -19,8 +20,11 @@ function projectBrandIs(brandId: string): Prisma.SpaceProjectWhereInput {
   return { OR: [{ annex: { is: { brandId } } }, { issuedAnnex: { is: { brandId } } }] };
 }
 
-/** Dự án có Brand (bất kỳ). */
-const PROJECT_HAS_BRAND: Prisma.SpaceProjectWhereInput = { OR: [{ annex: { isNot: null } }, { issuedAnnex: { isNot: null } }] };
+/**
+ * Dự án KHÔNG có Brand: không gắn phụ lục V6.3 theo cả 2 chiều (phụ lục luôn có brand_id). Viết dạng khẳng định (cột NULL / quan hệ
+ * rỗng) thay cho NOT { … } — NOT trên quan hệ có thể rỗng dễ loại mất dòng NULL (Review OGS-201).
+ */
+const PROJECT_NO_BRAND: Prisma.SpaceProjectWhereInput = { annexId: null, issuedAnnex: { is: null } };
 
 /** Dự án có Client = `customerId`. */
 function projectClientIs(customerId: string): Prisma.SpaceProjectWhereInput {
@@ -29,30 +33,31 @@ function projectClientIs(customerId: string): Prisma.SpaceProjectWhereInput {
   };
 }
 
-/** Dự án có Client (bất kỳ). */
-const PROJECT_HAS_CLIENT: Prisma.SpaceProjectWhereInput = {
-  OR: [{ crmCustomerLinks: { some: {} } }, { annex: { isNot: null } }, { issuedAnnex: { isNot: null } }],
-};
+/** Dự án KHÔNG có Client: không gắn khách, không gắn phụ lục (phụ lục luôn có client_id). */
+const PROJECT_NO_CLIENT: Prisma.SpaceProjectWhereInput = { crmCustomerLinks: { none: {} }, annexId: null, issuedAnnex: { is: null } };
 
 /**
- * Điều kiện trên "dự án của bản ghi" cho từng ô đang lọc: `match` = dự án phải khớp; `none` = bản ghi KHÔNG được có dự án mang
- * Client / Brand (gồm cả bản ghi không có dự án).
+ * Điều kiện trên "dự án của bản ghi" cho từng ô đang lọc: `match` = dự án phải khớp; `none` = bản ghi không có dự án HOẶC dự án của nó
+ * thoả `lacks` (không có Client / Brand).
  */
-type ProjectCondition = { kind: "match"; where: Prisma.SpaceProjectWhereInput } | { kind: "none"; has: Prisma.SpaceProjectWhereInput };
+type ProjectCondition = { kind: "match"; where: Prisma.SpaceProjectWhereInput } | { kind: "none"; lacks: Prisma.SpaceProjectWhereInput };
 
 export function projectConditions(f: ScopeFilter): ProjectCondition[] {
   const out: ProjectCondition[] = [];
-  if (f.client) out.push(f.client === FIN_NONE ? { kind: "none", has: PROJECT_HAS_CLIENT } : { kind: "match", where: projectClientIs(f.client) });
-  if (f.brand) out.push(f.brand === FIN_NONE ? { kind: "none", has: PROJECT_HAS_BRAND } : { kind: "match", where: projectBrandIs(f.brand) });
+  if (f.client) out.push(f.client === FIN_NONE ? { kind: "none", lacks: PROJECT_NO_CLIENT } : { kind: "match", where: projectClientIs(f.client) });
+  if (f.brand) out.push(f.brand === FIN_NONE ? { kind: "none", lacks: PROJECT_NO_BRAND } : { kind: "match", where: projectBrandIs(f.brand) });
   return out;
 }
 
-/** Hợp đồng theo Client / Brand (qua dự án của hợp đồng). null = không lọc. */
+/** Hợp đồng theo Client / Brand (qua dự án của hợp đồng). null = không lọc. "Không gắn" gồm cả hợp đồng chưa có dự án (projectId NULL). */
 export function contractScope(f: ScopeFilter): Prisma.FinContractWhereInput | null {
   const conds = projectConditions(f);
   if (conds.length === 0) return null;
   return {
-    AND: conds.map((c): Prisma.FinContractWhereInput => (c.kind === "match" ? { project: { is: c.where } } : { NOT: { project: { is: c.has } } })),
+    AND: conds.map(
+      (c): Prisma.FinContractWhereInput =>
+        c.kind === "match" ? { project: { is: c.where } } : { OR: [{ projectId: null }, { project: { is: c.lacks } }] },
+    ),
   };
 }
 
@@ -77,7 +82,46 @@ export function workItemScope(f: ScopeFilter): Prisma.WorkItemWhereInput | null 
   const viaProject = (p: Prisma.SpaceProjectWhereInput): Prisma.WorkItemWhereInput => ({
     OR: [{ projectGroup: { is: { project: { is: p } } } }, { parent: { is: { projectGroup: { is: { project: { is: p } } } } } }],
   });
-  return { AND: conds.map((c) => (c.kind === "match" ? viaProject(c.where) : { NOT: viaProject(c.has) })) };
+  // "Không gắn": chính việc không phải epic của dự án có Client / Brand, VÀ việc cha (nếu có) cũng vậy.
+  const ownLacks = (lacks: Prisma.SpaceProjectWhereInput): Prisma.WorkItemWhereInput => ({
+    OR: [{ projectGroup: { is: null } }, { projectGroup: { is: { project: { is: lacks } } } }],
+  });
+  const lacking = (lacks: Prisma.SpaceProjectWhereInput): Prisma.WorkItemWhereInput => ({
+    AND: [ownLacks(lacks), { OR: [{ parentId: null }, { parent: { is: ownLacks(lacks) } }] }],
+  });
+  return { AND: conds.map((c) => (c.kind === "match" ? viaProject(c.where) : lacking(c.lacks))) };
+}
+
+// ---------- Điều kiện ngày / trạng thái dùng chung (Review OGS-201) ----------
+
+/** Ngày "YYYY-MM-DD" → Date UTC-midnight (quy ước cột @db.Date). */
+export const dbDay = (ymdText: string) => new Date(`${ymdText}T00:00:00.000Z`);
+
+/**
+ * Hóa đơn theo From–To: ngày hóa đơn trong khoảng HOẶC chưa có ngày (ngày xuất không bắt buộc) — để hóa đơn chưa có ngày vẫn hiện, mở
+ * và sửa được ở Revenue & Invoice.
+ */
+export function invoiceDateWhere(from: string, to: string): Prisma.FinInvoiceWhereInput {
+  return { OR: [{ issueDate: { gte: dbDay(from), lte: dbDay(to) } }, { issueDate: null }] };
+}
+
+/** Việc FIN theo From–To (theo hạn): hạn trong khoảng HOẶC chưa có hạn — việc chưa có hạn vẫn hiện ở tab Tasks (xếp cuối). */
+export function taskDeadlineWhere(from: string, to: string): Prisma.WorkItemWhereInput {
+  return { OR: [{ deadline: { gte: dbDay(from), lte: dbDay(to) } }, { deadline: null }] };
+}
+
+/** Chặng thu "đã về OGS" tới ngày `to` (như legCountsAsReceived): đích OGS + nối giao dịch NH chiều Vào + ngày chặng ≤ To. */
+export function receivedLegWhere(to: string): Prisma.FinInvoiceLegWhereInput {
+  return { route: { in: LEG_ROUTES.filter(legReachesOgs) }, date: { lte: dbDay(to) }, bankTransaction: { is: { direction: "IN" } } };
+}
+
+/** Khoản chi có ngày ≤ To mà tới ngày To chưa trả: chưa nối giao dịch NH, hoặc giao dịch nối không phải chiều Ra / có ngày sau To. */
+export function unpaidExpenseWhere(to: string): Prisma.FinExpenseWhereInput {
+  const d = dbDay(to);
+  return {
+    date: { lte: d },
+    OR: [{ bankTransactionId: null }, { bankTransaction: { is: { OR: [{ direction: { not: "OUT" } }, { date: { gt: d } }] } } }],
+  };
 }
 
 /** Gộp điều kiện (bỏ null) bằng AND — không spread để không ghi đè khoá của nhau. */

@@ -4,10 +4,11 @@ import {
   bankBalanceAt,
   buildDashboard,
   dashboardMonths,
-  outstandingAt,
-  payableAt,
+  dashboardPeriod,
+  outstandingOf,
+  payableOf,
   pnlByMonth,
-  receivableAt,
+  receivableOf,
   revenueOfMonth,
   type DashExpense,
   type DashInvoice,
@@ -16,36 +17,40 @@ import {
 // OGS-201: Dashboard /finance V6.3 — 4 thẻ + P&L 3 tháng (dữ liệu giả).
 
 const M = 1_000_000;
-const inv = (issueDate: string | null, amountExVat: number, revenueType = "REVENUE", legs: DashInvoice["legs"] = [], vatRate = 10): DashInvoice => ({
-  issueDate,
-  amountExVat,
-  vatRate,
-  revenueType,
-  legs,
-});
-const exp = (date: string, amountExVat: number, paidDate: string | null = null, hasContract = true, ccCode: string | null = "CC01"): DashExpense => ({
+const inv = (issueDate: string | null, amountExVat: number, revenueType = "REVENUE"): DashInvoice => ({ issueDate, amountExVat, revenueType });
+const exp = (date: string, amountExVat: number, hasContract = true, ccCode: string | null = "CC01"): DashExpense => ({
   date,
   amountExVat,
-  vatRate: 10,
-  paidDate,
   hasContract,
   ccCode,
 });
+const dash = (to: string, invoices: DashInvoice[], extra: Partial<Parameters<typeof buildDashboard>[0]> = {}) =>
+  buildDashboard({ to, scoped: false, invoices, expenses: [], receivables: [], payables: [], bank: [], ...extra });
 
 test("AC1: tháng có REVENUE 100.000.000, DEPOSIT 50.000.000, COLLECTION_3388 30.000.000 → Doanh thu ghi nhận 100.000.000", () => {
   const invoices = [inv("2026-12-05", 100 * M, "REVENUE"), inv("2026-12-10", 50 * M, "DEPOSIT"), inv("2026-12-20", 30 * M, "COLLECTION_3388")];
   assert.equal(revenueOfMonth(invoices, "2026-12"), 100 * M);
-  const view = buildDashboard({ to: "2026-12-31", scoped: false, invoices, expenses: [], bank: [] });
+  const view = dash("2026-12-31", invoices);
   assert.equal(view.month, "2026-12");
   assert.equal(view.revenueMonth, 100_000_000);
   assert.equal(view.empty, false);
-  assert.equal(buildDashboard({ to: "2026-12-31", scoped: true, invoices: [], expenses: [], bank: [] }).empty, true);
+  assert.equal(dash("2026-12-31", [], { scoped: true }).empty, true);
+  assert.equal(dash("2026-12-31", [], { receivables: [{ amountExVat: 1, vatRate: 0, received: 1 }] }).empty, false);
 });
 
-test("Thẻ Doanh thu = tháng chứa ngày To (không phải cả khoảng From–To); hóa đơn chưa có ngày không tính", () => {
-  const invoices = [inv("2026-11-30", 7 * M), inv("2026-12-01", 3 * M), inv(null, 9 * M)];
-  assert.equal(buildDashboard({ to: "2026-12-15", scoped: false, invoices, expenses: [], bank: [] }).revenueMonth, 3 * M);
-  assert.equal(buildDashboard({ to: "2026-11-15", scoped: false, invoices, expenses: [], bank: [] }).revenueMonth, 7 * M);
+test("Thẻ Doanh thu = TRỌN tháng chứa ngày To (kể cả sau To, khớp tab P&L); hóa đơn chưa có ngày không tính", () => {
+  const invoices = [inv("2026-11-30", 7 * M), inv("2026-12-01", 3 * M), inv("2026-12-28", 4 * M), inv(null, 9 * M)];
+  assert.equal(dash("2026-12-15", invoices).revenueMonth, 7 * M);
+  assert.equal(dash("2026-11-15", invoices).revenueMonth, 7 * M);
+  // Cột tháng cuối của bảng P&L = thẻ Doanh thu (cùng trọn tháng).
+  const v = dash("2026-12-15", invoices);
+  const rev = v.pnl.rows.find((r) => r.key === "REVENUE")!.cells.at(-1)!;
+  assert.deepEqual(rev, { t: "num", v: 7 * M });
+});
+
+test("Khoảng đọc DB của thẻ Doanh thu + P&L: đầu tháng đầu → cuối tháng chứa To", () => {
+  assert.deepEqual(dashboardPeriod("2026-12-15"), { from: "2026-10-01", to: "2026-12-31" });
+  assert.deepEqual(dashboardPeriod("2027-02-03"), { from: "2026-12-01", to: "2027-02-28" });
 });
 
 test("Số dư ngân hàng = vào − ra tới ngày To", () => {
@@ -58,31 +63,24 @@ test("Số dư ngân hàng = vào − ra tới ngày To", () => {
   assert.equal(bankBalanceAt(bank, "2026-11-30"), 0);
 });
 
-test("Phải thu (AR): hóa đơn Doanh thu chưa thu đủ tới ngày To (gồm VAT − chặng về OGS có nối NH chiều Vào, ngày ≤ To)", () => {
-  const a = inv("2026-12-01", 100 * M, "REVENUE", [
-    { route: "CLIENT_OGS", amount: 40 * M, bankDirection: "IN", date: "2026-12-10" },
-    { route: "CLIENT_OGS", amount: 70 * M, bankDirection: "IN", date: "2027-01-05" },
-    { route: "CLIENT_PARTNER", amount: 10 * M, bankDirection: null, date: "2026-12-11" },
-  ]);
-  assert.equal(outstandingAt(a, "2026-12-31"), 110 * M - 40 * M);
-  assert.equal(outstandingAt(a, "2027-01-31"), 0);
-  const deposit = inv("2026-12-01", 50 * M, "DEPOSIT");
-  const later = inv("2027-01-01", 10 * M);
-  assert.equal(receivableAt([a, deposit, later], "2026-12-31"), 70 * M);
-  // Thu thừa (âm) không trừ vào số phải thu của hóa đơn khác.
-  const over = inv("2026-12-01", 10 * M, "REVENUE", [{ route: "CLIENT_OGS", amount: 20 * M, bankDirection: "IN", date: "2026-12-02" }]);
-  assert.equal(receivableAt([a, over], "2026-12-31"), 70 * M);
+test("Phải thu (AR): Σ còn phải thu (gồm VAT − đã về OGS tới To) của hóa đơn Doanh thu; thu thừa không trừ vào hóa đơn khác", () => {
+  const a = { amountExVat: 100 * M, vatRate: 10, received: 40 * M };
+  assert.equal(outstandingOf(a), 70 * M);
+  const over = { amountExVat: 10 * M, vatRate: 10, received: 20 * M };
+  const paid = { amountExVat: 10 * M, vatRate: 0, received: 10 * M };
+  assert.equal(receivableOf([a, over, paid]), 70 * M);
+  assert.equal(dash("2026-12-31", [], { receivables: [a, over] }).receivable, 70 * M);
 });
 
-test("Phải trả (AP): khoản chi tới ngày To chưa trả (chưa nối NH chiều Ra, hoặc trả sau To), gồm VAT", () => {
-  const expenses = [exp("2026-12-01", 10 * M), exp("2026-12-02", 20 * M, "2026-12-03"), exp("2026-12-04", 30 * M, "2027-01-02"), exp("2027-01-01", 99 * M)];
-  assert.equal(payableAt(expenses, "2026-12-31"), 11 * M + 33 * M);
+test("Phải trả (AP): Σ tiền gồm VAT của các khoản chi chưa trả (DB đã lọc)", () => {
+  assert.equal(payableOf([{ amountExVat: 10 * M, vatRate: 10 }, { amountExVat: 30 * M, vatRate: 10 }]), 11 * M + 33 * M);
+  assert.equal(dash("2026-12-31", [], { payables: [{ amountExVat: 10 * M, vatRate: 8 }] }).payable, 10_800_000);
 });
 
 test("P&L 3 tháng gần nhất: cùng dòng / cách tính tab P&L, số thực tế từng tháng", () => {
   assert.deepEqual(dashboardMonths("2027-01-15"), ["2026-11", "2026-12", "2027-01"]);
   const invoices = [inv("2026-11-03", 100 * M), inv("2026-12-03", 200 * M), inv("2026-12-04", 50 * M, "DEPOSIT")];
-  const expenses = [exp("2026-12-05", 40 * M), exp("2027-01-05", 5 * M, null, false, "CC02"), exp("2027-01-06", 1 * M, null, false, "CC09"), exp("2027-01-07", 2 * M, null, false, null)];
+  const expenses = [exp("2026-12-05", 40 * M), exp("2027-01-05", 5 * M, false, "CC02"), exp("2027-01-06", 1 * M, false, "CC09"), exp("2027-01-07", 2 * M, false, null)];
   const pnl = pnlByMonth(dashboardMonths("2027-01-15"), invoices, expenses);
   const row = (key: string) => pnl.rows.find((r) => r.key === key)!.cells.map((c) => (c.t === "num" ? c.v : c.t));
   assert.deepEqual(row("REVENUE"), [100 * M, 200 * M, 0]);

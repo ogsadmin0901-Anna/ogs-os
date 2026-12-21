@@ -125,7 +125,10 @@ export interface EmployeeRow {
   workEmail: string | null;
   avatarUrl: string | null;
   status: EmployeeStatusValue;
+  /** Ngày onboard. */
   startDate: string;
+  /** Ngày sinh (YYYY-MM-DD) — dữ liệu nhạy cảm: CHỈ hr.manage; người khác luôn null (máy chủ không đọc — OGS-204). */
+  birthDate: string | null;
   /** Phòng chính. */
   departmentId: string | null;
   departmentName: string | null;
@@ -172,12 +175,17 @@ export async function loadEmployeeRows(viewer: HrViewer): Promise<EmployeeRow[]>
   const where: Prisma.EmployeeWhereInput = viewer.canManage
     ? {}
     : { OR: [{ status: { not: "RESIGNED" } }, { userId: viewer.userId }] };
-  const [rows, contracts] = await Promise.all([
+  const [rows, contracts, births] = await Promise.all([
     db.employee.findMany({ where, select: ROW_SELECT, orderBy: { fullName: "asc" } }),
     viewer.canManage
       ? db.employeeContract.findMany({ select: { employeeId: true, type: true, startDate: true, createdAt: true } })
       : Promise.resolve([]),
+    // Ngày sinh (OGS-204): chỉ đọc khi người xem có hr.manage — người khác không có trường này trong dữ liệu trả về.
+    viewer.canManage
+      ? db.employeePersonal.findMany({ where: { birthDate: { not: null } }, select: { employeeId: true, birthDate: true } })
+      : Promise.resolve([]),
   ]);
+  const birthBy = new Map(births.map((b) => [b.employeeId, b.birthDate]));
   const contractsBy = new Map<string, typeof contracts>();
   for (const c of contracts) contractsBy.set(c.employeeId, [...(contractsBy.get(c.employeeId) ?? []), c]);
   return rows
@@ -190,6 +198,7 @@ export async function loadEmployeeRows(viewer: HrViewer): Promise<EmployeeRow[]>
       avatarUrl: r.user?.avatarUrl ?? null,
       status: r.status,
       startDate: toYmd(r.startDate),
+      birthDate: viewer.canManage ? birthDateOf(birthBy.get(r.id)) : null,
       departmentId: r.departmentId,
       departmentName: r.department?.name ?? null,
       ...secondaryDepartmentsOf(r.secondaryDepartments),
@@ -210,6 +219,10 @@ export async function loadEmployeeRows(viewer: HrViewer): Promise<EmployeeRow[]>
         })),
       contractType: viewer.canManage ? (latestContract(contractsBy.get(r.id) ?? [])?.type ?? null) : null,
     }));
+}
+
+function birthDateOf(value: Date | null | undefined): string | null {
+  return value ? toYmd(value) : null;
 }
 
 function secondaryDepartmentsOf(rows: { departmentId: string; department: { name: string } }[]) {

@@ -117,6 +117,25 @@
             "title": "Reassignment queue",
             "subtitle": "Tasks of locked accounts — pick a new assignee for each. Tasks keep the previous assignee until reassigned."
           }
+        },
+        "salary": {
+          "page": {
+            "title": "Salary effective history",
+            "subtitle": "Each employee's salary levels by effective date. Every view is logged."
+          }
+        },
+        "accounts": {
+          "page": {
+            "title": "Accounts & permissions",
+            "subtitle": "Login accounts, roles and permissions of each person."
+          }
+        },
+        "attendance": {
+          "page": {
+            "title": "Attendance & OT",
+            "sapCo": "Coming soon",
+            "moTa": "Timesheets and overtime (OT) will show here once Attendance is ready."
+          }
         }
       },
       "notFound": {
@@ -587,7 +606,9 @@
       "ceoOverview": "CEO Overview",
       "trangChuFinance": "Finance Home",
       "trangChuPeople": "People Home",
-      "heThong": "System"
+      "heThong": "System",
+      "taiKhoanVaQuyen": "Accounts & permissions",
+      "lichSuHieuLucLuong": "Salary effective history"
     },
     "calendar": {
       "productWeek": {
@@ -3086,6 +3107,8 @@
         "moViec": "Open task",
         "chuaCoDuLieu": "No data",
         "chuaCoDuLieuGoiY": "No FIN tasks match the filters. Only tasks you can see on the Tasks screen are listed (HR & FIN space members).",
+        "chuaCoHan": "No due date",
+        "ghiChuHan": "From–To filters by due date. Tasks without a due date are always listed, at the bottom.",
         "conNua": "{n} more tasks — narrow the filters to see them"
       }
     },
@@ -3333,7 +3356,8 @@
         "xoaBoLoc": "Clear filters",
         "themNhanVienDauTien": "Add the first employee",
         "nhanVien": "{total} employees",
-        "sheetNhanVien": "Employees"
+        "sheetNhanVien": "Employees",
+        "ngaySinh": "Date of birth"
       },
       "employeeProfile": {
         "kiemNhiem": "Concurrent",
@@ -3501,14 +3525,21 @@
         "dangXoa": "Deleting…"
       },
       "hrUi": {
-        "nhanVien": "Employees",
-        "soDoToChuc": "Org chart",
-        "danhMuc": "Catalogs",
-        "nhanSu": "People",
         "dong": "Close",
-        "phanQuyen": "Permissions",
-        "hangChoPhanCongLai": "Reassignment queue",
-        "taiKhoan": "Accounts"
+        "people": "People",
+        "tab": {
+          "staff": "All Staff",
+          "org": "Org chart",
+          "accounts": "Accounts & permissions",
+          "salary": "Salary effective history",
+          "attendance": "Attendance & OT"
+        },
+        "sub": {
+          "accounts": "Accounts",
+          "roles": "Role permissions",
+          "reassign": "Reassignment queue",
+          "catalog": "Catalogs"
+        }
       },
       "orgChart": {
         "chuaCoPhongBan": "No departments yet",
@@ -3556,6 +3587,13 @@
         "tuTinhLuongCanBan": "Auto-calculated = base salary + 3 allowances",
         "vdTangLuongDinhKy": "E.g. periodic raise, promotion, allowance adjustment…",
         "nhanTien": "{label} (VND)"
+      },
+      "salaryHistory": {
+        "nhanVien": "Employee",
+        "chonNhanVien": "Select employee",
+        "khongTimThay": "No employee found",
+        "nhacChon": "Select an employee to see their salary effective history.",
+        "chuaCoNhanVien": "No employees yet."
       }
     },
     "mainContent": {
@@ -9519,6 +9557,40 @@
         "yes": "Has access",
         "no": "No access"
       }
+    },
+    "attendance": {
+      "tabMine": "My attendance",
+      "tabsLabel": "Attendance & OT tabs",
+      "todayTitle": "Today",
+      "cardTitle": "Today's attendance",
+      "checkIn": "Check IN",
+      "checkOut": "Check OUT",
+      "inLabel": "IN time",
+      "outLabel": "OUT time",
+      "saving": "Saving…",
+      "empty": "—",
+      "stateNone": "Not checked in today",
+      "stateIn": "Checked IN, remember to Check OUT when you leave",
+      "stateDone": "Attendance complete for today",
+      "serverTimeNote": "Times follow the server clock, Vietnam time. No location is stored.",
+      "errorAlreadyIn": "Already checked IN today",
+      "errorAlreadyOut": "Already checked OUT today",
+      "errorNotIn": "You have not checked IN yet",
+      "errorUnauthorized": "Please sign in again",
+      "errorGeneric": "Could not record attendance. Try again in a few seconds.",
+      "historyTitle": "Attendance history",
+      "monthLabel": "{month}/{year}",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "colDate": "Date",
+      "colIn": "IN time",
+      "colOut": "OUT time",
+      "colTotal": "Total hours",
+      "total": "{hours}h {minutes}m",
+      "historyEmpty": "No attendance data this month",
+      "historyEmptyHint": "Check IN each day when you start work and Check OUT when you leave.",
+      "loadError": "Could not load attendance data",
+      "viewHistory": "View history"
     }
   },
   "hooks": {
@@ -11930,6 +12002,7 @@
     "khoaQuyenKhongCoTrong": "This permission key isn't in the catalog",
     "chonKhongGianChoViec": "Choose an area for the task",
     "vaiTroCuaBanKhongDuocTao": "Your role can't create tasks in this area",
+    "ceoChiXemVaDuyetViecFin": "CEO can only view and approve Finance tasks — Finance, Accountant or Admin create, edit and delete FIN tasks",
     "chonNhanCuaKhach": "Choose the client's brand",
     "nhanKhongThuocKhach": "The brand doesn't belong to the selected client",
     "nhanNayDaAn": "This brand is hidden — choose another one",

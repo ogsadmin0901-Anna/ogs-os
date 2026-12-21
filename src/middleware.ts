@@ -24,11 +24,13 @@ export default auth((req) => {
   const isOpsApi = path.startsWith("/api/ops/");
   // OGS-166: đăng nhập / đăng xuất / người đang đăng nhập của API v1 — route tự trả 401 JSON (login không cần phiên).
   const isV1AuthApi = path.startsWith("/api/v1/auth/") || path === "/api/v1/me";
+  // OGS-194: Chấm công nhận cả phiên web lẫn token app (như /api/v1/me) — route tự xác thực, tự trả 401 JSON.
+  const isV1AttendanceApi = path.startsWith("/api/v1/attendance/");
   const isApi = path.startsWith("/api");
   const hasValidSession = !!req.auth?.user?.id;
 
   // Always allow auth API + force-logout
-  if (isAuthApi || isForceLogout || isAgentApi || isMobileApi || isMobileRealtime || isMcpPublic || isOpsApi || isV1AuthApi) return;
+  if (isAuthApi || isForceLogout || isAgentApi || isMobileApi || isMobileRealtime || isMcpPublic || isOpsApi || isV1AuthApi || isV1AttendanceApi) return;
 
   // Protect other API routes
   if (isApi && !hasValidSession) {

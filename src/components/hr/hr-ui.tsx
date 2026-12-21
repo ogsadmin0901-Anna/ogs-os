@@ -4,60 +4,87 @@ import { useEffect, useId, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { FolderCog, X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { type EmployeeStatusValue } from "@/lib/hr/hr-model";
+import { activeHrSub, activeHrTab, hrNavTabs, type HrNavAccess } from "@/lib/hr/people-nav-model";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
 // Mảnh giao diện dùng chung của phân hệ Nhân sự (OGS-13).
 
 /**
- * Thanh tab đầu trang: Nhân viên / Sơ đồ tổ chức (OGS-21) / Danh mục (chỉ hr.manage) / Phân quyền (OGS-87 — chỉ roles.view:
- * Admin, CEO, HR; trang /hr/roles tự kiểm lại ở máy chủ).
+ * Thanh 5 tab People (OGS-204, V6.3 màn W10 — thay thanh tab cũ của OGS-13 / 21 / 87 / 168): All Staff · Sơ đồ tổ chức (nút phụ
+ * Danh mục) · Tài khoản & quyền (mục con Tài khoản / Phân quyền theo vai trò / Hàng chờ phân công lại) · Lịch sử hiệu lực lương (chỉ
+ * hr.salary) · Chấm công & OT. Cờ quyền do máy chủ tính (loadHrNavAccess); luật tab: src/lib/hr/people-nav-model.ts. Mỗi trang con tự
+ * kiểm lại quyền ở máy chủ.
  */
-export function HrNav({
-  canManage,
-  canViewRoles,
-  canReassign = false,
-}: {
-  canManage: boolean;
-  canViewRoles: boolean;
-  /** users.reassign (CEO, People, Admin — OGS-168): tab "Hàng chờ phân công lại". */
-  canReassign?: boolean;
-}) {
+export function HrNav({ access }: { access: HrNavAccess }) {
   const t = useTranslations("components.hr.hrUi");
   const pathname = usePathname();
-  const tabs = [
-    { href: "/hr/employees", label: t("nhanVien") },
-    { href: "/hr/org", label: t("soDoToChuc") },
-    ...(canManage ? [{ href: "/hr/catalog", label: t("danhMuc") }] : []),
-    ...(canViewRoles ? [{ href: "/hr/roles", label: t("phanQuyen") }] : []),
-    // OGS-168: người quản lý tài khoản (CEO, People v63_ppl, Admin — cùng nhóm có users.reassign) đi tới trang Tài khoản (/users) từ
-    // khu Nhân sự — menu V6.3 của People không có mục Users riêng.
-    ...(canReassign ? [{ href: "/users", label: t("taiKhoan") }] : []),
-    ...(canReassign ? [{ href: "/hr/reassign", label: t("hangChoPhanCongLai") }] : []),
-  ];
+  const tabs = hrNavTabs(access);
+  const activeKey = activeHrTab(tabs, pathname);
+  const active = tabs.find((tab) => tab.key === activeKey) ?? null;
+  const activeSub = active ? activeHrSub(active.subs, pathname) : null;
+  const extraActive = active?.extra ? activeHrSub([active.extra], pathname) !== null : false;
   return (
-    <nav className="flex gap-1 border-b border-slate-200" aria-label={t("nhanSu")}>
-      {tabs.map((tab) => {
-        const active = pathname.startsWith(tab.href);
-        return (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "-mb-px border-b-2 px-3 py-2 text-[13px] font-medium transition-colors",
-              active ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-800",
-            )}
-          >
-            {tab.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <div className="space-y-2">
+      <nav className="flex gap-1 overflow-x-auto border-b border-slate-200" aria-label={t("people")}>
+        {tabs.map((tab) => {
+          const on = tab.key === activeKey;
+          return (
+            <Link
+              key={tab.key}
+              href={tab.href}
+              aria-current={on ? "page" : undefined}
+              className={cn(
+                "-mb-px shrink-0 border-b-2 px-3 py-2 text-[13px] font-medium transition-colors",
+                on ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-800",
+              )}
+            >
+              {t(`tab.${tab.key}`)}
+            </Link>
+          );
+        })}
+      </nav>
+      {active && (active.subs.length > 1 || active.extra) && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {active.subs.length > 1 && (
+            <nav className="flex flex-wrap gap-1" aria-label={t(`tab.${active.key}`)}>
+              {active.subs.map((sub) => {
+                const on = sub.key === activeSub;
+                return (
+                  <Link
+                    key={sub.key}
+                    href={sub.href}
+                    aria-current={on ? "page" : undefined}
+                    className={cn(
+                      "rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors",
+                      on ? "bg-blue-50 text-blue-700" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800",
+                    )}
+                  >
+                    {t(`sub.${sub.key}`)}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
+          {active.extra && (
+            <Link
+              href={active.extra.href}
+              aria-current={extraActive ? "page" : undefined}
+              className={cn(
+                "ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors",
+                extraActive ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600 hover:bg-slate-50",
+              )}
+            >
+              <FolderCog className="size-3.5" aria-hidden /> {t("sub.catalog")}
+            </Link>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
