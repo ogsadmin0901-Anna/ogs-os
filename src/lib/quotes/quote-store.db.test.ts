@@ -193,7 +193,8 @@ test("AC3: 5 lời gọi /confirm v2 SONG SONG + 1 lần gọi lại → đúng 
   assert.equal(created?.kind === "created" ? created.taskId : null, confirmations[0].appendixTaskId);
   assert.equal(created?.kind === "created" ? created.active.kind : null, "activated");
   assert.equal((await db.quote.findUniqueOrThrow({ where: { id: v2.id } })).status, "CONFIRMED");
-  const c = await db.crmCustomer.findUniqueOrThrow({ where: { id: customer.id }, select: { profileStatus: { select: { name: true } } } });
+  const c = await db.crmCustomer.findUniqueOrThrow({ where: { id: customer.id }, select: { status: true, profileStatus: { select: { name: true } } } });
+  assert.equal(c.status, "ACTIVE", "OGS-169: trạng thái 5 giá trị đổi cùng lúc");
   assert.equal(c.profileStatus?.name, "Active");
   // Báo giá đã Khách xác nhận → không tạo được phiên bản mới.
   await assert.rejects(createNextVersion(db, { quoteId: v2.id, fileUrl: null, userId: staffId }), (err) => httpStatusOf(err) === 409);

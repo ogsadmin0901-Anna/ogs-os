@@ -8,7 +8,6 @@ import type { AuthSession } from "@/lib/require-auth";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { finishTaskCore, planAutoTaskCore, writeTaskCore, type TaskCorePlan, type TaskCoreWritten } from "@/lib/tasks/create-task-core";
 import { FIN_WORK_TYPE_NAME } from "@/lib/tasks/task-area-model";
-import { isActiveProfileStatus } from "@/lib/crm/customer-info-model";
 import {
   APPENDIX_DUE_WORKING_DAYS,
   QUOTE_MSG,
@@ -298,8 +297,9 @@ export async function confirmQuoteFor(session: AuthSession, quoteId: unknown, bo
 }
 
 async function isCustomerActive(customerId: string): Promise<boolean> {
-  const row = await db.crmCustomer.findUnique({ where: { id: customerId }, select: { profileStatus: { select: { name: true } } } });
-  return isActiveProfileStatus(row?.profileStatus?.name ?? null);
+  // OGS-169: trạng thái khách 5 giá trị là nguồn đúng.
+  const row = await db.crmCustomer.findUnique({ where: { id: customerId }, select: { status: true } });
+  return row?.status === "ACTIVE";
 }
 
 /** /api/upload-quote: người gọi soạn được báo giá hoặc lưu được xác nhận cho khách của nhãn → trả id nhãn. */

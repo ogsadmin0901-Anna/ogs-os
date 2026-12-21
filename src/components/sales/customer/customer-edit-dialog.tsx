@@ -14,6 +14,8 @@ import { catalogSelectOptions } from "@/lib/crm/customer-catalog-model";
 import { withStatusDots } from "@/components/crm/status-chip";
 import { isActiveBlockedMessage } from "@/lib/crm/customer-info-model";
 import { useTranslations } from "next-intl";
+import { CancelReasonField } from "@/components/crm/cancel-reason-field";
+import { CLIENT_STATUS_MSG, legacyFormCancelReason } from "@/lib/crm/client-status-model";
 
 // Popup "Sửa thông tin" (menu •••): sửa mọi trường cơ bản cùng lúc — tiện trên mobile khi khối thông tin đang gập.
 // Chỉ gửi các trường đã đổi → updateCustomer ghi lịch sử thay đổi đúng từng trường.
@@ -51,6 +53,9 @@ export function CustomerEditDialog({ spaceId, customer, members, canReassign, on
   const [nameError, setNameError] = useState<string | null>(null);
   // OGS-59: chặn chuyển Active → báo ngay dưới ô Trạng thái hồ sơ.
   const [statusError, setStatusError] = useState<string | null>(null);
+  // OGS-169: chọn Cancel (Đã hủy) → ô Lý do hủy, bắt buộc khi khách chưa ở Đã hủy.
+  const [cancelReason, setCancelReason] = useState(customer.cancelReason ?? "");
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [catalogs, setCatalogs] = useState<Pick<LeadOptions, "industries" | "profileStatuses"> | null>(null);
   useEffect(() => {
     let alive = true;
@@ -66,14 +71,23 @@ export function CustomerEditDialog({ spaceId, customer, members, canReassign, on
     ...members.map((m) => personOption(m)),
   ];
 
+  const cancel = legacyFormCancelReason({
+    currentStatus: customer.status,
+    chosenName: catalogs?.profileStatuses.find((s) => s.id === d.profileStatusId)?.name ?? null,
+    reason: cancelReason,
+  });
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!d.name.trim()) return;
+    if (cancel.missing) return setCancelError(t("nhapLyDoHuy"));
     const patch: Record<string, string | null> = {};
     for (const key of Object.keys(d) as (keyof Draft)[]) {
       const next = d[key].trim();
       if (next !== initial[key].trim()) patch[key] = next || null;
     }
+    const reasonChanged = cancelReason.trim() !== (customer.cancelReason ?? "").trim();
+    if (cancel.value !== undefined && ("profileStatusId" in patch || reasonChanged)) patch.cancelReason = cancel.value;
     if (Object.keys(patch).length === 0) return onClose();
     setSaving(true);
     try {
@@ -86,6 +100,7 @@ export function CustomerEditDialog({ spaceId, customer, members, canReassign, on
       const msg = actionErrorMessage(err, t("khongLuuDuocThongTin"));
       if (source.startsWith("Đã có khách tên này")) setNameError(msg);
       else if (isActiveBlockedMessage(source)) setStatusError(msg);
+      else if (source === CLIENT_STATUS_MSG.cancelReasonRequired || source === CLIENT_STATUS_MSG.cancelReasonTooLong) setCancelError(msg);
       else toast.error(msg);
     } finally {
       setSaving(false);
@@ -120,7 +135,7 @@ export function CustomerEditDialog({ spaceId, customer, members, canReassign, on
             <input id="ce-code" value={customer.code ?? "—"} readOnly disabled title={t("maDoHeThongCap")} className={`${MODAL_INPUT} cursor-not-allowed font-mono opacity-70`} />
           </ModalField>
           <ModalField label={t("trangThaiHoSo")}>
-            <CustomSelect value={d.profileStatusId} onChange={(v) => { set({ profileStatusId: v }); setStatusError(null); }} aria-label={t("trangThaiHoSo")} disabled={!catalogs}
+            <CustomSelect value={d.profileStatusId} onChange={(v) => { set({ profileStatusId: v }); setStatusError(null); setCancelError(null); }} aria-label={t("trangThaiHoSo")} disabled={!catalogs}
               placeholder={catalogs ? t("chuaCo") : t("dangTai")}
               options={withStatusDots(catalogSelectOptions(catalogs?.profileStatuses ?? [], customer.profileStatus?.id, customer.profileStatus ? null : t("chuaCo")), catalogs?.profileStatuses ?? [])} />
             {statusError && <p role="alert" className="text-[12px] text-red-600">{statusError}</p>}
@@ -131,6 +146,9 @@ export function CustomerEditDialog({ spaceId, customer, members, canReassign, on
               options={catalogSelectOptions(catalogs?.industries ?? [], customer.industry?.id, t("chuaChon"))} />
           </ModalField>
         </div>
+        {cancel.show && (
+          <CancelReasonField id="ce-cancel-reason" value={cancelReason} onChange={(v) => { setCancelReason(v); setCancelError(null); }} error={cancelError} className={MODAL_TEXTAREA} />
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <ModalField label={t("soDienThoai")} htmlFor="ce-phone">
             <input id="ce-phone" type="tel" inputMode="tel" value={d.phone} onChange={(e) => set({ phone: e.target.value })} maxLength={50} className={MODAL_INPUT} />

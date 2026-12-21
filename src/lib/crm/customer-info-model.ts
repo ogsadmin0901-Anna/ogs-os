@@ -1,5 +1,5 @@
 // Hồ sơ khách — tab "Thông tin & Đầu mối" (OGS-59). THUẦN (server, client, test):
-//  - luật chuyển trạng thái hồ sơ sang Active (mọi đường đổi trạng thái gọi missingForActive qua src/lib/crm/customer-active-db.ts);
+//  - luật chuyển trạng thái hồ sơ sang Active (OGS-169: mọi đường đổi trạng thái gọi missingForActive qua setCustomerStatus — src/lib/crm/customer-status-db.ts);
 //  - kiểm / chuẩn hoá email, SĐT của đầu mối, website của khách;
 //  - 3 trường hoá đơn (MST, tên xuất hoá đơn, địa chỉ thanh toán) chỉ người có "customer.billing.view" thấy / sửa;
 //  - nhãn vai trò / kênh của đầu mối.
@@ -101,6 +101,9 @@ export const isValidWebsite = (value: string): boolean => /^https?:\/\/\S+$/i.te
 export const EMAIL_INVALID = "Email không đúng dạng (vd ten@congty.com)";
 export const PHONE_INVALID = "SĐT không đúng dạng: 8–15 chữ số, có thể có dấu + ở đầu";
 export const WEBSITE_INVALID = "Website phải bắt đầu bằng http:// hoặc https://";
+export const BILLING_EMAIL_INVALID = "Email nhận hoá đơn không đúng dạng (vd ten@congty.com)";
+export const PAYMENT_TERM_INVALID = "Hạn thanh toán phải là số ngày nguyên từ 0 đến 3650";
+export const PAYMENT_TERM_MAX = 3650;
 
 // ---------- Trường hoá đơn ----------
 
@@ -144,25 +147,35 @@ export const customerInfoSchema = z.object(
     taxCode: optText(50, "MST"),
     invoiceName: optText(300, "Tên xuất hoá đơn"),
     billingAddress: optText(2000, "Địa chỉ thanh toán"),
+    /** OGS-169: email nhận hoá đơn + hạn thanh toán (số ngày ≥ 0). Không thuộc 3 trường hoá đơn ẩn theo quyền. */
+    billingEmail: optText(200, "Email nhận hoá đơn").refine((v) => v == null || isValidEmail(v), BILLING_EMAIL_INVALID),
+    paymentTerm: z
+      .number({ error: PAYMENT_TERM_INVALID })
+      .int(PAYMENT_TERM_INVALID)
+      .min(0, PAYMENT_TERM_INVALID)
+      .max(PAYMENT_TERM_MAX, PAYMENT_TERM_INVALID)
+      .nullish(),
   },
   { error: "Dữ liệu khách hàng không hợp lệ" },
 );
 export type CustomerInfoInput = z.infer<typeof customerInfoSchema>;
 
-/** Trường chữ OGS-59 ghi thẳng vào khách (đổi → 1 dòng lịch sử, giá trị nguyên văn). */
-export const CUSTOMER_INFO_TEXT_FIELDS = ["legalEntity", "brand", "website", "contactUnknownReason", ...BILLING_FIELDS] as const;
+/** Trường OGS-59 / OGS-169 ghi thẳng vào khách (đổi → 1 dòng lịch sử, giá trị nguyên văn). */
+export const CUSTOMER_INFO_TEXT_FIELDS = ["legalEntity", "brand", "website", "contactUnknownReason", ...BILLING_FIELDS, "billingEmail", "paymentTerm"] as const;
 export type CustomerInfoTextField = (typeof CUSTOMER_INFO_TEXT_FIELDS)[number];
 
 /** Chỉ lấy trường client thực sự gửi; bỏ 3 trường hoá đơn khi không có quyền (spec mục 8: "server bỏ qua"). */
-export function pickCustomerInfoPatch(parsed: CustomerInfoInput, canEditBilling: boolean): Partial<Record<CustomerInfoTextField, string | null>> {
-  const out: Partial<Record<CustomerInfoTextField, string | null>> = {};
+export function pickCustomerInfoPatch(parsed: CustomerInfoInput, canEditBilling: boolean): CustomerInfoPatch {
+  const out: Record<string, string | number | null> = {};
   for (const key of CUSTOMER_INFO_TEXT_FIELDS) {
     if (parsed[key] === undefined) continue;
     if (isBillingField(key) && !canEditBilling) continue;
-    out[key] = parsed[key];
+    out[key] = parsed[key] ?? null;
   }
-  return out;
+  return out as CustomerInfoPatch;
 }
+
+export type CustomerInfoPatch = Partial<Record<Exclude<CustomerInfoTextField, "paymentTerm">, string | null>> & { paymentTerm?: number | null };
 
 /** Trường lịch sử thay đổi của Đối tác giới thiệu (giá trị = TÊN đối tác lúc đổi). */
 export const CUSTOMER_PARTNER_FIELD = "partner";
@@ -203,6 +216,8 @@ export const contactInputSchema = z.object(
     channel: z.enum(CONTACT_CHANNELS, { error: "Kênh không hợp lệ" }).nullish().or(z.literal("").transform(() => null)).transform((v) => v ?? null),
     isPrimary: z.boolean({ error: "Đầu mối chính không hợp lệ" }).optional().default(false),
     isActive: z.boolean({ error: "Còn hiệu lực không hợp lệ" }).optional().default(true),
+    /** OGS-169: loại đầu mối Commercial / Finance. Form cũ không gửi → giữ trống (API /clients/:id/contacts bắt buộc). */
+    type: z.enum(["COMMERCIAL", "FINANCE"], { error: "Loại đầu mối không hợp lệ" }).optional(),
   },
   { error: "Dữ liệu đầu mối không hợp lệ" },
 );

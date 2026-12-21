@@ -35,7 +35,9 @@ import type { SpacePermission } from "@/lib/space-permissions";
 import { withCurrentPerson } from "@/lib/system-users";
 import { catalogSelectOptions, defaultProfileStatusId, profileStatusLabelKey } from "@/lib/crm/customer-catalog-model";
 import { StatusChip, withStatusDots } from "@/components/crm/status-chip";
-import { contactFieldErrors, isActiveBlockedMessage, isActiveProfileStatus, missingCodesFromActiveBlockedMessage, type ActiveRequirement } from "@/lib/crm/customer-info-model";
+import { contactFieldErrors, isActiveBlockedMessage, missingCodesFromActiveBlockedMessage, type ActiveRequirement } from "@/lib/crm/customer-info-model";
+import { CLIENT_STATUS_MSG, legacyFormCancelReason, statusFromLegacyName, type ClientStatusValue } from "@/lib/crm/client-status-model";
+import { CancelReasonField } from "@/components/crm/cancel-reason-field";
 import { customerProfileHref } from "@/lib/crm/customer-profile-model";
 import { findDuplicateName } from "@/lib/crm/customer-name";
 import { useTranslations } from "next-intl";
@@ -78,6 +80,9 @@ interface Customer {
   profileStatusId?: string | null;
   // OGS-59 / OGS-128 — Pháp nhân ký HĐ (bắt buộc khi chuyển Active).
   legalEntity?: string | null;
+  // OGS-169 — trạng thái khách 5 giá trị + lý do hủy (chọn Cancel phải nhập lý do).
+  status?: ClientStatusValue;
+  cancelReason?: string | null;
 }
 interface Member { id: string; name: string; avatarUrl?: string | null }
 
@@ -525,6 +530,9 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
   const [nameError, setNameError] = useState<string | null>(null);
   // OGS-59: chặn chuyển Active (thiếu pháp nhân / PIC / đầu mối chính) → báo ngay dưới ô Trạng thái, ô quay về giá trị cũ.
   const [statusError, setStatusError] = useState<string | null>(null);
+  // OGS-169: chọn Cancel (Đã hủy) ở ô Trạng thái → chưa lưu ngay, mở ô Lý do hủy (bắt buộc) + nút Lưu / Huỷ.
+  const [cancelPending, setCancelPending] = useState<{ prev: string; reason: string; error: string | null } | null>(null);
+  const statusNameOf = (id: string) => leadOptions.profileStatuses.find((s) => s.id === id)?.name ?? null;
 
   // Custom fields
   const [customFields, setCustomFields] = useState<CustomFieldDef[]>([]);
@@ -560,18 +568,45 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
     catch (err) { setNameError(actionErrorMessage(err, t("khongLuuDuocTenKhach"))); }
   };
   const onIndustryChange = (v: string) => { setIndustryId(v); autoSave({ industryId: v || null }); };
-  const onStatusChange = async (v: string) => {
-    const prev = profileStatusId;
-    setProfileStatusId(v);
-    setStatusError(null);
-    try { await updateCustomer(customer.id, { profileStatusId: v || null }); router.refresh(); }
-    catch (err) {
+  const saveStatus = async (v: string, prev: string, cancelReason?: string) => {
+    try {
+      await updateCustomer(customer.id, { profileStatusId: v || null, ...(cancelReason !== undefined ? { cancelReason } : {}) });
+      setCancelPending(null);
+      router.refresh();
+    } catch (err) {
       const source = actionErrorSource(err);
       const msg = actionErrorMessage(err, t("khongDoiDuocTrangThai"));
+      if (source === CLIENT_STATUS_MSG.cancelReasonRequired || source === CLIENT_STATUS_MSG.cancelReasonTooLong) {
+        setCancelPending((p) => (p ? { ...p, error: msg } : p));
+        return;
+      }
+      setCancelPending(null);
       setProfileStatusId(prev);
       if (isActiveBlockedMessage(source)) setStatusError(msg);
       else toast.error(msg);
     }
+  };
+  const onStatusChange = async (v: string) => {
+    const prev = cancelPending?.prev ?? profileStatusId;
+    setProfileStatusId(v);
+    setStatusError(null);
+    const cancel = legacyFormCancelReason({ currentStatus: customer.status, chosenName: statusNameOf(v), reason: "" });
+    if (cancel.show && customer.status !== "CANCELLED") {
+      setCancelPending({ prev, reason: "", error: null });
+      return;
+    }
+    setCancelPending(null);
+    await saveStatus(v, prev);
+  };
+  const confirmCancel = async () => {
+    if (!cancelPending) return;
+    const reason = cancelPending.reason.trim();
+    if (!reason) return setCancelPending({ ...cancelPending, error: t("nhapLyDoHuy") });
+    await saveStatus(profileStatusId, cancelPending.prev, reason);
+  };
+  const abortCancel = () => {
+    if (cancelPending) setProfileStatusId(cancelPending.prev);
+    setCancelPending(null);
   };
   const onEmailBlur  = () => autoSave({ email: email || null });
   const onPhoneBlur  = () => autoSave({ phone: phone || null });
@@ -659,6 +694,17 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
             <CustomSelect value={profileStatusId} onChange={(v) => void onStatusChange(v)} placeholder={t("chuaCo")} aria-label={t("trangThaiHoSo")}
               options={withStatusDots(catalogSelectOptions(leadOptions.profileStatuses, customer.profileStatusId, customer.profileStatusId ? null : t("chuaCo")), leadOptions.profileStatuses)} />
           </Row>
+          {cancelPending && (
+            <div className="space-y-2 pb-2 sm:pl-[122px]">
+              <CancelReasonField id={`customer-panel-cancel-${customer.id}`} value={cancelPending.reason} autoFocus error={cancelPending.error}
+                onChange={(v) => setCancelPending({ ...cancelPending, reason: v, error: null })}
+                className="w-full rounded-md border border-slate-200 px-3 py-2 text-[13px] focus:outline-none focus:ring-1 focus:ring-blue-400 resize-none" />
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={abortCancel} className="h-8 rounded-md border border-slate-200 px-3 text-[13px] text-slate-700 hover:bg-slate-50">{t("huy")}</button>
+                <button type="button" onClick={() => void confirmCancel()} className="h-8 rounded-md bg-blue-600 px-3 text-[13px] font-medium text-white hover:bg-blue-700">{t("luuTrangThai")}</button>
+              </div>
+            </div>
+          )}
           {/* Câu báo chặn Active + nút "Nhập ngay" từng thứ còn thiếu (OGS-128) — ngoài Row để nút không nhận kiểu ô chọn. */}
           {statusError && (
             <div role="alert" className="pb-1 pl-[122px] text-[12px] text-red-600">
@@ -829,7 +875,13 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
   // OGS-59: tạo mới chọn luôn Active mà thiếu pháp nhân / PIC / đầu mối chính → báo dưới ô Trạng thái.
   const [createStatusError, setCreateStatusError] = useState<string | null>(null);
   // OGS-128: chọn trạng thái có điều kiện bắt buộc (Active) → hiện ngay dưới Trạng thái ô Pháp nhân ký HĐ + nhóm Đầu mối chính.
-  const needsActiveFields = isActiveProfileStatus(leadOptions.profileStatuses.find((s) => s.id === profileStatusId)?.name);
+  // OGS-169: Sign off cũng là Đang hoạt động (ACTIVE) → cùng điều kiện như Active.
+  const chosenStatusName = leadOptions.profileStatuses.find((s) => s.id === profileStatusId)?.name ?? null;
+  const needsActiveFields = !!chosenStatusName && statusFromLegacyName(chosenStatusName) === "ACTIVE";
+  // OGS-169: chọn Cancel (Đã hủy) khi tạo → bắt buộc lý do hủy.
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const cancel = legacyFormCancelReason({ currentStatus: null, chosenName: chosenStatusName, reason: cancelReason });
   const [legalEntity, setLegalEntity] = useState("");
   const [contact, setContact] = useState({ fullName: "", title: "", phone: "", email: "" });
   const [contactErrors, setContactErrors] = useState<Partial<Record<"fullName" | "email" | "phone", string>>>({});
@@ -847,6 +899,7 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || nameError) return;
+    if (cancel.missing) return setCancelError(t("nhapLyDoHuy"));
     // Đầu mối chính chỉ gửi khi đang ở trạng thái cần (ô đang hiện) và có nhập; kiểm dạng email / SĐT như form Đầu mối.
     const sendContact = needsActiveFields && contactFilled;
     if (sendContact) {
@@ -862,6 +915,7 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
         profileStatusId: profileStatusId || undefined, spaceId,
         legalEntity: needsActiveFields && legalEntity.trim() ? legalEntity.trim() : undefined,
         primaryContact: sendContact ? contact : undefined,
+        cancelReason: cancel.value,
       });
       toast.success(t("daThemKhachHang", { value: created.code ?? "" }).trim());
       onSuccess(created.id);
@@ -870,6 +924,7 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
       const msg = actionErrorMessage(err, t("khongThemDuocKhachHang"));
       if (source.startsWith("Đã có khách tên này")) setServerNameError(msg);
       else if (isActiveBlockedMessage(source)) setCreateStatusError(msg);
+      else if (source === CLIENT_STATUS_MSG.cancelReasonRequired || source === CLIENT_STATUS_MSG.cancelReasonTooLong) setCancelError(msg);
       else toast.error(msg);
     } finally {
       setSaving(false);
@@ -904,6 +959,12 @@ export function CreateCustomerModal({ members, spaceId, leadOptions, customers, 
               <div className="mt-1"><CustomSelect value={profileStatusId} onChange={(v) => { setProfileStatusId(v); setCreateStatusError(null); }} placeholder={t("chonTrangThai")} aria-label={t("trangThaiHoSo")} options={statusOptions} /></div>
               {createStatusError && !needsActiveFields && <p role="alert" className="mt-1 text-[12px] text-red-600">{createStatusError}</p>}
             </div>
+            {cancel.show && (
+              <div className="col-span-2">
+                <CancelReasonField id="cc-cancel-reason" value={cancelReason} onChange={(v) => { setCancelReason(v); setCancelError(null); }} error={cancelError}
+                  className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-blue-400" />
+              </div>
+            )}
             {needsActiveFields && (
               <fieldset className="col-span-2 space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3">
                 <legend className="px-1 text-[12px] font-semibold text-slate-600">{t("canChoTrangThaiActive")}</legend>

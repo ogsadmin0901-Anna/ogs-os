@@ -2109,6 +2109,8 @@ model User {
 
   // ── CRM (khôi phục từ arena-qms) ──
   ownedCustomers    CrmCustomer[]        @relation("CustomerOwner")
+  /// Nhãn của khách mình phụ trách (OGS-169).
+  picBrands         CustomerBrand[]      @relation("CustomerBrandPic")
   referredCustomers CrmCustomer[]        @relation("CustomerReferrer")
   /// Khách do người này tạo (OGS-59).
   createdCustomers  CrmCustomer[]        @relation("CustomerCreatedBy")
@@ -4363,8 +4365,45 @@ model CustomerBrand {
   /// Phụ lục V6.3 của nhãn (OGS-177).
   annexes   Annex[]
 
+  /// OGS-169: Ngành (dùng chung danh mục Ngành của khách), kênh bán, người phụ trách nhãn, link logo (chỉ đường link, chưa upload).
+  industryId String?        @map("industry_id") @db.VarChar(30)
+  industry   CrmIndustry?   @relation(fields: [industryId], references: [id], onDelete: SetNull)
+  channels   BrandChannel[] @default([])
+  picId      String?        @map("pic_id") @db.VarChar(30)
+  pic        User?          @relation("CustomerBrandPic", fields: [picId], references: [id], onDelete: SetNull)
+  logoUrl    String?        @map("logo_url") @db.Text
+
   @@index([customerId])
+  @@index([industryId])
+  @@index([picId])
   @@map("customer_brand")
+}
+
+/// Kênh bán của Nhãn (OGS-169) — 7 giá trị cố định.
+enum BrandChannel {
+  SHOPEE
+  TIKTOK_SHOP
+  LAZADA
+  FACEBOOK
+  WEBSITE
+  ZALO
+  OTHERS
+}
+
+/// Trạng thái khách (OGS-169, V6.3) — 5 giá trị cố định, thay 7 "Trạng thái hồ sơ" cũ. Luật: src/lib/crm/client-status-model.ts.
+/// Mọi đường ghi đi qua setCustomerStatus (src/lib/crm/customer-status-db.ts).
+enum ClientStatus {
+  PITCHING
+  ACTIVE
+  PAUSED
+  INACTIVE
+  CANCELLED
+}
+
+/// Loại đầu mối của khách (OGS-169): Commercial / Finance. Đầu mối cũ để trống.
+enum CrmContactType {
+  COMMERCIAL
+  FINANCE
 }
 
 /// Trạng thái báo giá (OGS-176): Nháp → Chờ quản lý rà → Chờ CEO duyệt → CEO đã duyệt (từ đây khoá file) → Đã gửi khách → Khách xác nhận.
@@ -4683,6 +4722,15 @@ model CrmCustomer {
   /// team của người tạo (User.team_id). CEO / Admin đổi ở hồ sơ khách. Team bị xoá → null. Chỉ 1 cột team_id trên khách (gộp OGS-169/170).
   teamId               String?                 @map("team_id") @db.VarChar(30)
   team                 Team?                   @relation("CustomerTeam", fields: [teamId], references: [id], onDelete: SetNull)
+  /// Trạng thái khách V6.3 (OGS-169) — NGUỒN ĐÚNG. "Trạng thái hồ sơ" cũ (profileStatusId) chỉ còn để màn cũ hiển thị, luôn được ghi
+  /// theo ánh xạ ngược cùng lúc (setCustomerStatus). Đã hủy bắt buộc có lý do (CHECK crm_customer_cancel_reason_chk, file SQL OGS-169).
+  status               ClientStatus            @default(PITCHING) @map("status")
+  /// Lý do hủy — bắt buộc khi status = CANCELLED; rời Đã hủy vẫn giữ để tra cứu.
+  cancelReason         String?                 @map("cancel_reason") @db.Text
+  /// Email nhận hoá đơn (OGS-169).
+  billingEmail         String?                 @map("billing_email") @db.VarChar(200)
+  /// Hạn thanh toán, số ngày ≥ 0 (OGS-169).
+  paymentTerm          Int?                    @map("payment_term")
   /// Người tạo — tự ghi khi tạo (khách cũ: null).
   createdById          String?                 @db.VarChar(30)
   createdBy            User?                   @relation("CustomerCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
@@ -4707,6 +4755,7 @@ model CrmCustomer {
   @@index([partnerId])
   @@index([createdById])
   @@index([teamId])
+  @@index([status])
   @@map("crm_customer")
 }
 
@@ -4745,6 +4794,8 @@ model CrmCustomerContact {
   isActive   Boolean            @default(true)
   createdAt  DateTime           @default(now()) @db.Timestamptz()
   updatedAt  DateTime           @updatedAt @db.Timestamptz()
+  /// Loại đầu mối (OGS-169): Commercial / Finance. Đầu mối cũ = null; tạo qua API /api/v1/clients/:id/contacts thì bắt buộc.
+  type       CrmContactType?    @map("type")
 
   @@index([customerId])
   @@map("crm_customer_contact")
@@ -4797,6 +4848,8 @@ model CrmIndustry {
   createdAt DateTime @default(now()) @db.Timestamptz()
 
   customers CrmCustomer[]
+  /// Nhãn của khách dùng chung danh mục Ngành (OGS-169).
+  brands    CustomerBrand[]
 
   @@unique([spaceId, name])
   @@index([spaceId, order])

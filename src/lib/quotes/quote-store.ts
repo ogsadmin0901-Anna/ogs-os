@@ -1,7 +1,6 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
-import { isActiveProfileStatus } from "@/lib/crm/customer-info-model";
-import { CUSTOMER_PROFILE_STATUS_FIELD } from "@/lib/crm/customer-catalog-model";
-import { profileStatusTransitionMissing } from "@/lib/crm/customer-active-check";
+import { customerActiveMissing } from "@/lib/crm/customer-active-check";
+import { setCustomerStatus } from "@/lib/crm/customer-status-db";
 import {
   CUSTOMER_QUOTE_FIELD,
   QUOTE_LOG,
@@ -191,49 +190,32 @@ export interface ConfirmHooks {
 export type ActiveOutcome =
   | { kind: "activated" }
   | { kind: "already" }
-  | { kind: "missing"; missing: string[]; warning: string }
-  | { kind: "noStatus"; warning: string };
+  | { kind: "missing"; missing: string[]; warning: string };
 
 export type ConfirmOutcome =
   | { kind: "created"; quote: QuoteRowSource; taskId: string; active: ActiveOutcome }
   | { kind: "replayed"; quote: QuoteRowSource };
 
 /**
- * Thử chuyển khách sang Active qua luật OGS-59 (profileStatusTransitionMissing — cùng hàm với assertProfileStatusTransition). Không ném:
- * thiếu thông tin → giữ trạng thái cũ + ghi lịch sử + trả cảnh báo; khách đã Active → giữ nguyên.
+ * Thử chuyển khách sang Đang hoạt động (ACTIVE) qua luật Active hiện có (customerActiveMissing — customer-active-check.ts). Không ném:
+ * thiếu thông tin → giữ trạng thái cũ + ghi lịch sử + trả cảnh báo; khách đã ACTIVE → giữ nguyên. Ghi qua hàm chung setCustomerStatus
+ * (OGS-169): status mới + "Trạng thái hồ sơ" cũ theo ánh xạ ngược + Lịch sử thay đổi — không có 2 trạng thái lệch nhau.
  */
 export async function tryActivateCustomer(tx: Tx, input: { customerId: string; userId: string; logPrefix: { brandName: string; version: number } }): Promise<ActiveOutcome> {
   const c = await tx.crmCustomer.findUnique({
     where: { id: input.customerId },
-    select: { spaceId: true, legalEntity: true, ownerId: true, contactUnknownReason: true, profileStatus: { select: { name: true } } },
+    select: { spaceId: true, legalEntity: true, ownerId: true, contactUnknownReason: true, status: true },
   });
-  if (!c) return { kind: "already" };
-  const current = c.profileStatus?.name ?? null;
-  if (isActiveProfileStatus(current)) return { kind: "already" };
-  const statuses = await tx.crmProfileStatus.findMany({ where: { spaceId: c.spaceId, active: true }, select: { id: true, name: true }, orderBy: { order: "asc" } });
-  const active = statuses.find((s) => isActiveProfileStatus(s.name));
-  const { brandName, version } = input.logPrefix;
-  if (!active) {
-    await log(tx, input.customerId, input.userId, brandName, version, QUOTE_LOG.notActive.replace("{reason}", QUOTE_MSG.activeNoStatus));
-    return { kind: "noStatus", warning: QUOTE_MSG.activeNoStatus };
-  }
-  const missing = await profileStatusTransitionMissing(tx, {
-    customerId: input.customerId,
-    currentStatusName: current,
-    nextStatusName: active.name,
-    legalEntity: c.legalEntity,
-    ownerId: c.ownerId,
-    contactUnknownReason: c.contactUnknownReason,
-  });
+  if (!c || c.status === "ACTIVE") return { kind: "already" };
+  const facts = { legalEntity: c.legalEntity, ownerId: c.ownerId, contactUnknownReason: c.contactUnknownReason };
+  const missing = await customerActiveMissing(tx, { customerId: input.customerId, ...facts });
   if (missing.length > 0) {
+    const { brandName, version } = input.logPrefix;
     const warning = quoteActiveMissingMessage(missing);
     await log(tx, input.customerId, input.userId, brandName, version, QUOTE_LOG.notActive.replace("{reason}", warning));
     return { kind: "missing", missing, warning };
   }
-  await tx.crmCustomer.update({ where: { id: input.customerId }, data: { profileStatusId: active.id } });
-  await tx.customerChangeLog.create({
-    data: { customerId: input.customerId, userId: input.userId, field: CUSTOMER_PROFILE_STATUS_FIELD, oldValue: current, newValue: active.name },
-  });
+  await setCustomerStatus(tx, { customerId: input.customerId, spaceId: c.spaceId, request: { status: "ACTIVE" }, active: facts, userId: input.userId });
   return { kind: "activated" };
 }
 

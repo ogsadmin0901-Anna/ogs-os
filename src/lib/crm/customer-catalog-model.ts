@@ -102,7 +102,13 @@ export function findCatalogByName<T extends { name: string }>(items: readonly T[
  */
 export function defaultProfileStatusId(statuses: readonly CatalogRef[]): string | null {
   const active = statuses.filter((s) => s.active);
-  return (findCatalogByName(active, DEFAULT_PROFILE_STATUS) ?? active.find((s) => catalogKey(s.name) !== "active"))?.id ?? null;
+  // OGS-169: khách mới luôn ở trạng thái Đang chào dịch vụ (PITCHING) → mục dự phòng chỉ lấy mục cũng ánh xạ về PITCHING
+  // (Dealing contract hoặc tên tự thêm), không lấy Sign off / Active / Pending / Inactive / Cancel.
+  const mapsToPitching = (s: CatalogRef) => {
+    const key = profileStatusLabelKey(s.name);
+    return key === null || key === "pitching" || key === "dealingContract";
+  };
+  return (findCatalogByName(active, DEFAULT_PROFILE_STATUS) ?? active.find(mapsToPitching))?.id ?? null;
 }
 
 /**
