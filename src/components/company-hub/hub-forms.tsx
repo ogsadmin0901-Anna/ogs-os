@@ -9,8 +9,10 @@ import { saveHubCompanyInfo, saveHubMarketUpdate, saveHubTemplate, saveHubTraini
 import { actionErrorMessage } from "@/lib/action-error";
 import { isRichHtml } from "@/lib/feedback-description";
 import {
+  HUB_DEPARTMENTS,
   HUB_FILE_EXTENSIONS,
   HUB_FILES_MAX,
+  HUB_GROUPS,
   HUB_LINKS_MAX,
   INFO_KINDS,
   MARKET_CATEGORIES,
@@ -19,6 +21,7 @@ import {
   TRAINING_KINDS,
   checkHubFile,
   isHttpUrl,
+  type HubTab,
 } from "@/lib/company-hub/hub-model";
 import { markdownToHtml } from "@/lib/company-hub/hub-markdown";
 import type { HubBody, HubFormOptions, InfoRow, MarketRow, TemplateRow, TrainingRow } from "@/lib/company-hub/hub-store";
@@ -59,6 +62,39 @@ const userOptions = (options: HubFormOptions, current: { id: string; name: strin
   if (current && !list.some((o) => o.value === current.id)) list.unshift({ value: current.id, label: current.name });
   return list;
 };
+
+// ---------- Bộ phận + Nhóm (OGS-207, chung 4 tab) ----------
+
+/** Bộ phận (mặc định Tất cả bộ phận) + Nhóm (bắt buộc; tài liệu cũ chưa có nhóm → ô trống, phải chọn khi lưu). */
+function useClassify(row: { department: string; groupKey: string | null } | null) {
+  const [department, setDepartment] = useState(row?.department ?? "all");
+  const [groupKey, setGroupKey] = useState(row?.groupKey ?? "");
+  return { department, setDepartment, groupKey, setGroupKey, payload: () => ({ department, groupKey }) };
+}
+
+type ClassifyState = ReturnType<typeof useClassify>;
+
+function ClassifyFields({ tab, state }: { tab: HubTab; state: ClassifyState }) {
+  const { t } = useHubT();
+  return (
+    <>
+      <SelectField
+        label={t("fields.department")}
+        value={state.department}
+        onChange={state.setDepartment}
+        options={HUB_DEPARTMENTS.map((d) => ({ value: d, label: t(`department.${d}`) }))}
+        required
+      />
+      <SelectField
+        label={t("fields.group")}
+        value={state.groupKey}
+        onChange={state.setGroupKey}
+        options={HUB_GROUPS[tab].map((g) => ({ value: g, label: t(`hubGroup.${g}`) }))}
+        required
+      />
+    </>
+  );
+}
 
 // ---------- Phần chung: nội dung + link + file ----------
 
@@ -286,13 +322,14 @@ export function CompanyInfoForm({ open, onClose, row, options, canViewCore }: Ba
   const { run, busy } = useHubAction();
   const body = useHubBody(row);
   const [kind, setKind] = useState(row?.kind ?? "PROFILE");
+  const classify = useClassify(row);
   const [name, setName] = useState(row?.name ?? "");
   const [ownerId, setOwnerId] = useState(row?.owner?.id ?? "");
   const [versionLabel, setVersionLabel] = useState(row?.versionLabel ?? "");
   const [sharingLevel, setSharingLevel] = useState<SharingLevelCode>(row?.sharingLevel ?? DEFAULT_SHARING_LEVEL);
   const save = async () => {
     const res = await run(
-      () => saveHubCompanyInfo({ id: row?.id, kind, name, ownerId, versionLabel, sharingLevel, ...body.payload() }),
+      () => saveHubCompanyInfo({ id: row?.id, kind, name, ownerId, versionLabel, sharingLevel, ...classify.payload(), ...body.payload() }),
       (r) => savedMessage(t, r),
     );
     if (res) onClose();
@@ -310,6 +347,7 @@ export function CompanyInfoForm({ open, onClose, row, options, canViewCore }: Ba
         <TextField label={t("info.name")} value={name} onChange={setName} required />
         <SelectField label={t("common.owner")} value={ownerId} onChange={setOwnerId} options={userOptions(options, row?.owner ?? null)} required />
         <TextField label={t("info.versionLabel")} value={versionLabel} onChange={setVersionLabel} />
+        <ClassifyFields tab="info" state={classify} />
         <BodyFields body={body} />
         <SharingField value={sharingLevel} onChange={setSharingLevel} canViewCore={canViewCore} className="sm:col-span-2" />
         <div className="sm:col-span-2">
@@ -329,6 +367,7 @@ export function TemplateForm({ open, onClose, row, options, canViewCore }: BaseP
   const body = useHubBody(row);
   const [name, setName] = useState(row?.name ?? "");
   const [kind, setKind] = useState(row?.kind ?? "QUOTE");
+  const classify = useClassify(row);
   const [serviceGroup, setServiceGroup] = useState(row?.serviceGroup ?? "");
   const [ownerId, setOwnerId] = useState(row?.owner?.id ?? "");
   const [lastReviewedAt, setLastReviewedAt] = useState(row?.lastReviewedAt ?? "");
@@ -337,7 +376,7 @@ export function TemplateForm({ open, onClose, row, options, canViewCore }: BaseP
   const [sharingLevel, setSharingLevel] = useState<SharingLevelCode>(row?.sharingLevel ?? DEFAULT_SHARING_LEVEL);
   const save = async () => {
     const res = await run(
-      () => saveHubTemplate({ id: row?.id, name, kind, serviceGroup, ownerId, lastReviewedAt, status, versionLabel, sharingLevel, ...body.payload() }),
+      () => saveHubTemplate({ id: row?.id, name, kind, serviceGroup, ownerId, lastReviewedAt, status, versionLabel, sharingLevel, ...classify.payload(), ...body.payload() }),
       (r) => savedMessage(t, r),
     );
     if (res) onClose();
@@ -363,6 +402,7 @@ export function TemplateForm({ open, onClose, row, options, canViewCore }: BaseP
         <SelectField label={t("templates.status")} value={status} onChange={setStatus} options={TEMPLATE_STATUSES.map((s) => ({ value: s, label: t(`templateStatus.${s}`) }))} required />
         <TextField label={t("templates.lastReviewedAt")} value={lastReviewedAt} onChange={setLastReviewedAt} type="date" />
         <TextField label={t("templates.versionLabel")} value={versionLabel} onChange={setVersionLabel} />
+        <ClassifyFields tab="templates" state={classify} />
         <BodyFields body={body} />
         <SharingField value={sharingLevel} onChange={setSharingLevel} canViewCore={canViewCore} className="sm:col-span-2" />
         <div className="space-y-2 sm:col-span-2">
@@ -383,6 +423,7 @@ export function TrainingForm({ open, onClose, row, options, canViewCore }: BaseP
   const body = useHubBody(row);
   const [topic, setTopic] = useState(row?.topic ?? "");
   const [kind, setKind] = useState(row?.kind ?? "DOC");
+  const classify = useClassify(row);
   const [roleIds, setRoleIds] = useState<string[]>(row?.roles.map((r) => r.id) ?? []);
   const [inOnboarding, setInOnboarding] = useState(row?.inOnboarding ?? false);
   const [order, setOrder] = useState(row?.onboardingOrder?.toString() ?? "");
@@ -391,7 +432,7 @@ export function TrainingForm({ open, onClose, row, options, canViewCore }: BaseP
   const save = async () => {
     const onboardingOrder = order.trim() === "" ? null : Number(order);
     const res = await run(
-      () => saveHubTraining({ id: row?.id, topic, kind, roleIds, inOnboarding, onboardingOrder, sharingLevel, ...body.payload() }),
+      () => saveHubTraining({ id: row?.id, topic, kind, roleIds, inOnboarding, onboardingOrder, sharingLevel, ...classify.payload(), ...body.payload() }),
       (r) => savedMessage(t, r),
     );
     if (res) onClose();
@@ -409,6 +450,7 @@ export function TrainingForm({ open, onClose, row, options, canViewCore }: BaseP
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextField label={t("training.topic")} value={topic} onChange={setTopic} className="sm:col-span-2" required />
         <SelectField label={t("training.kind")} value={kind} onChange={setKind} options={TRAINING_KINDS.map((k) => ({ value: k, label: t(`trainingKind.${k}`) }))} required />
+        <ClassifyFields tab="training" state={classify} />
         <fieldset className="min-w-0 sm:col-span-2">
           <legend className="mb-1 text-[11px] font-medium text-slate-500">{t("training.roles")}</legend>
           <div className="flex flex-wrap gap-1.5">
@@ -455,6 +497,12 @@ export function MarketUpdateForm({ open, onClose, row, canViewCore }: Omit<BaseP
   const [issueDate, setIssueDate] = useState(row?.issueDate ?? "");
   const [topic, setTopic] = useState(row?.topic ?? "");
   const [category, setCategory] = useState(row?.category ?? "");
+  const classify = useClassify(row);
+  /** Chưa chọn Nhóm → gợi ý theo Chuyên mục (Shopee / TikTok / Chỉ số / AI → cùng tên, còn lại Others); người nhập đổi được. */
+  const pickCategory = (c: string) => {
+    setCategory(c);
+    if (!classify.groupKey) classify.setGroupKey(({ SHOPEE: "shopee", TIKTOK: "tiktok", METRIC: "metric", AI: "ai" } as Record<string, string>)[c] ?? "others");
+  };
   const [source, setSource] = useState(row?.source ?? "");
   const [effectiveDate, setEffectiveDate] = useState(row?.effectiveDate ?? "");
   const [impact, setImpact] = useState(row?.impact ?? "");
@@ -462,7 +510,7 @@ export function MarketUpdateForm({ open, onClose, row, canViewCore }: Omit<BaseP
   const [sharingLevel, setSharingLevel] = useState<SharingLevelCode>(row?.sharingLevel ?? DEFAULT_SHARING_LEVEL);
   const save = async () => {
     const res = await run(
-      () => saveHubMarketUpdate({ id: row?.id, issueDate, topic, category, source, effectiveDate, impact, followUp, sharingLevel, ...body.payload() }),
+      () => saveHubMarketUpdate({ id: row?.id, issueDate, topic, category, source, effectiveDate, impact, followUp, sharingLevel, ...classify.payload(), ...body.payload() }),
       (r) => savedMessage(t, r),
     );
     if (res) onClose();
@@ -478,9 +526,10 @@ export function MarketUpdateForm({ open, onClose, row, canViewCore }: Omit<BaseP
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextField label={t("market.topic")} value={topic} onChange={setTopic} className="sm:col-span-2" required />
         <TextField label={t("market.issueDate")} value={issueDate} onChange={setIssueDate} type="date" required />
-        <SelectField label={t("market.category")} value={category} onChange={setCategory} options={MARKET_CATEGORIES.map((c) => ({ value: c, label: t(`marketCategory.${c}`) }))} required />
+        <SelectField label={t("market.category")} value={category} onChange={pickCategory} options={MARKET_CATEGORIES.map((c) => ({ value: c, label: t(`marketCategory.${c}`) }))} required />
         <TextField label={t("market.source")} value={source} onChange={setSource} />
         <TextField label={t("market.effectiveDate")} value={effectiveDate} onChange={setEffectiveDate} type="date" />
+        <ClassifyFields tab="market" state={classify} />
         <TextAreaField label={t("market.impact")} value={impact} onChange={setImpact} className="sm:col-span-2" />
         <TextAreaField label={t("market.followUp")} value={followUp} onChange={setFollowUp} className="sm:col-span-2" />
         <BodyFields body={body} />

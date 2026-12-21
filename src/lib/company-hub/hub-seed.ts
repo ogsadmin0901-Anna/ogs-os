@@ -97,6 +97,8 @@ async function seedGuides(db: PrismaClient): Promise<number> {
       seedKey: g.seedKey,
       topic: g.topic,
       kind: "DOC",
+      // OGS-207: bài hướng dẫn có sẵn thuộc nhóm "Hướng dẫn OS" (chỉ khi seed mới; bài đã seed trước đó giữ nhóm trống theo spec).
+      groupKey: "os_guide",
       content: g.content,
       inOnboarding: true,
       onboardingOrder: i + 1,

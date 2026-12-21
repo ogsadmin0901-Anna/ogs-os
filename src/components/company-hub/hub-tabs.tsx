@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ExternalLink, History, Pencil, Trash2 } from "lucide-react";
@@ -17,18 +17,18 @@ import {
 } from "@/actions/company-hub";
 import {
   INFO_KINDS,
-  TEMPLATE_KINDS,
   TEMPLATE_STATUSES,
   groupByKey,
   groupMarketUpdates,
   filledColumns,
   groupTrainingByRole,
+  hasHubFilters,
   hubDetailHref,
-  hubTabHref,
   safeHref,
   onboardingPack,
   primaryLinkUrl,
-  type HubTab,
+  type HubFilters,
+  type HubGroupCounts,
 } from "@/lib/company-hub/hub-model";
 import type { HubFormOptions, InfoRow, MarketRow, TemplateRow, TrainingRow } from "@/lib/company-hub/hub-store";
 import { CompanyInfoForm, MarketUpdateForm, TemplateForm, TrainingForm } from "@/components/company-hub/hub-forms";
@@ -38,9 +38,9 @@ import {
   BTN_GHOST,
   FilterSelect,
   HubEmpty,
+  HubFilterBar,
   HubList,
   HubNoResults,
-  HubSearchBar,
   LinkWarning,
   OpenSourceButton,
   SharingChip,
@@ -50,13 +50,18 @@ import {
   type HubColumn,
 } from "@/components/company-hub/hub-ui";
 
-// 4 tab của /company-hub (OGS-34, OGS-99). Dữ liệu đến từ máy chủ ĐÃ lọc theo quyền + mức chia sẻ + từ khoá (?q=). Ở đây chỉ nhóm, lọc
-// thêm theo Loại / Nhóm dịch vụ / Trạng thái (Templates) và mở form. Bấm dòng → trang chi tiết /company-hub/<tab>/<id>; "Mở nguồn" mở
-// link đầu tiên (ẩn khi không có link). Nút Thêm / Sửa / Xoá / Duyệt chỉ khi canManage (action kiểm lại).
+// 4 tab của /company-hub (OGS-34, OGS-99). Dữ liệu đến từ máy chủ ĐÃ lọc theo quyền + mức chia sẻ + từ khoá + bộ lọc + chip (OGS-207 —
+// mọi bộ lọc nằm trên đường dẫn, máy chủ lọc và đếm số trên chip; ở đây KHÔNG lọc thêm để số dòng luôn = số trên chip). Ở đây chỉ nhóm
+// để hiển thị và mở form. Bấm dòng → trang chi tiết /company-hub/<tab>/<id>; "Mở nguồn" mở link đầu tiên (ẩn khi không có link). Nút
+// Thêm / Sửa / Xoá / Duyệt chỉ khi canManage (action kiểm lại).
 
 interface TabProps<T> {
   rows: T[];
-  q: string;
+  filters: HubFilters;
+  /** Số trên chip nhóm (máy chủ đếm theo quyền + bộ lọc, không tính chip đang chọn). */
+  counts: HubGroupCounts;
+  /** Tab có ít nhất 1 tài liệu người xem thấy (không lọc) — false → màn "chưa có tài liệu". */
+  hasAny: boolean;
   canManage: boolean;
   canViewCore: boolean;
   /** Lựa chọn của form — chỉ có khi canManage. */
@@ -66,10 +71,8 @@ interface TabProps<T> {
 /** Form đang mở: null = đóng; row null = thêm mới. */
 type Editing<T> = { row: T | null } | null;
 
-function useClearSearch(tab: HubTab) {
-  const router = useRouter();
-  return () => router.replace(hubTabHref(tab), { scroll: false });
-}
+/** Màn "chưa có tài liệu" chỉ khi tab thật sự trống và không có bộ lọc nào trên đường dẫn. */
+const isEmptyTab = (hasAny: boolean, filters: HubFilters) => !hasAny && !hasHubFilters(filters);
 
 /** Tên (link trang chi tiết) + chip mức chia sẻ + cảnh báo link. */
 function NameCell({ name, level, url, href }: { name: string; level: TemplateRow["sharingLevel"]; url?: string | null; href?: string }) {
@@ -135,9 +138,8 @@ function DeleteConfirm({ target, onCancel, onConfirm }: { target: { id: string; 
 
 // ---------- Company Info ----------
 
-export function InfoTab({ rows, q, canManage, canViewCore, options }: TabProps<InfoRow>) {
+export function InfoTab({ rows, filters, counts, hasAny, canManage, canViewCore, options }: TabProps<InfoRow>) {
   const { t, date } = useHubT();
-  const clear = useClearSearch("info");
   const [editing, setEditing] = useState<Editing<InfoRow>>(null);
   const [deleting, setDeleting] = useState<InfoRow | null>(null);
   const router = useRouter();
@@ -152,13 +154,13 @@ export function InfoTab({ rows, q, canManage, canViewCore, options }: TabProps<I
   const groups = groupByKey(rows, (r) => r.kind, INFO_KINDS, "OTHER");
   return (
     <>
-      {rows.length === 0 && !q ? (
+      {isEmptyTab(hasAny, filters) ? (
         <HubEmpty title={t("info.emptyTitle")} hint={t(canManage ? "info.emptyHintManager" : "info.emptyHint")} action={add} />
       ) : (
         <>
-          <HubSearchBar tab="info" q={q} placeholder={t("info.searchPlaceholder")} action={add} />
+          <HubFilterBar tab="info" filters={filters} counts={counts} shown={rows.length} placeholder={t("info.searchPlaceholder")} action={add} />
           {rows.length === 0 ? (
-            <HubNoResults onClear={clear} />
+            <HubNoResults tab="info" />
           ) : (
             groups.map((g) => (
               <SectionCard key={g.key} title={t(`infoKind.${g.key}`)} subtitle={t("common.rows", { shown: g.rows.length, total: g.rows.length })}>
@@ -190,18 +192,13 @@ export function InfoTab({ rows, q, canManage, canViewCore, options }: TabProps<I
 
 const TEMPLATE_STATUS_TONE: Record<string, StatusTone> = { DRAFT: "gray", ACTIVE: "green", RETIRED: "red" };
 
-export function TemplatesTab({ rows, q, canManage, canViewCore, options }: TabProps<TemplateRow>) {
+export function TemplatesTab({ rows, filters, counts, hasAny, canManage, canViewCore, options, serviceGroups }: TabProps<TemplateRow> & { serviceGroups: string[] }) {
   const { t, date } = useHubT();
   const router = useRouter();
-  const clearSearch = useClearSearch("templates");
-  const [kind, setKind] = useState("");
-  const [group, setGroup] = useState("");
-  const [status, setStatus] = useState("");
   const [editing, setEditing] = useState<Editing<TemplateRow>>(null);
   const [deleting, setDeleting] = useState<TemplateRow | null>(null);
   const add = canManage ? <AddButton onClick={() => setEditing({ row: null })} /> : undefined;
-  const groupOptions = useMemo(() => [...new Set(rows.map((r) => r.serviceGroup))].sort((a, b) => a.localeCompare(b, "vi")).map((g) => ({ value: g, label: g })), [rows]);
-  const filtered = rows.filter((r) => (!kind || r.kind === kind) && (!group || r.serviceGroup === group) && (!status || r.status === status));
+  const groupOptions = [...new Set([...serviceGroups, ...(filters.service ? [filters.service] : [])])].map((g) => ({ value: g, label: g }));
   const detailHref = (r: TemplateRow) => hubDetailHref("templates", r.id);
   const columns: HubColumn<TemplateRow>[] = [
     { key: "name", header: t("templates.name"), mobile: "title", cell: (r) => <NameCell name={r.name} level={r.sharingLevel} url={primaryLinkUrl(r.links)} href={detailHref(r)} /> },
@@ -212,29 +209,37 @@ export function TemplatesTab({ rows, q, canManage, canViewCore, options }: TabPr
     { key: "reviewed", header: t("templates.lastReviewedAt"), cell: (r) => date(r.lastReviewedAt), className: "whitespace-nowrap" },
     { key: "version", header: t("common.version"), cell: (r) => r.versionLabel ?? t("common.empty") },
   ];
-  const clearAll = () => {
-    setKind("");
-    setGroup("");
-    setStatus("");
-    if (q) clearSearch();
-  };
   return (
     <>
-      {rows.length === 0 && !q ? (
+      {isEmptyTab(hasAny, filters) ? (
         <HubEmpty title={t("templates.emptyTitle")} hint={t(canManage ? "templates.emptyHintManager" : "templates.emptyHint")} action={add} />
       ) : (
-        <SectionCard title={t("templates.title")} subtitle={t("common.rows", { shown: filtered.length, total: rows.length })}>
-          <HubSearchBar tab="templates" q={q} placeholder={t("templates.searchPlaceholder")} action={add}>
-            <FilterSelect label={t("templates.kind")} value={kind} onChange={setKind} options={TEMPLATE_KINDS.map((k) => ({ value: k, label: t(`templateKind.${k}`) }))} />
-            <FilterSelect label={t("templates.serviceGroup")} value={group} onChange={setGroup} options={groupOptions} />
-            <FilterSelect label={t("templates.status")} value={status} onChange={setStatus} options={TEMPLATE_STATUSES.map((s) => ({ value: s, label: t(`templateStatus.${s}`) }))} />
-          </HubSearchBar>
-          {filtered.length === 0 ? (
-            <HubNoResults onClear={clearAll} />
+        <SectionCard title={t("templates.title")}>
+          <HubFilterBar
+            tab="templates"
+            filters={filters}
+            counts={counts}
+            shown={rows.length}
+            placeholder={t("templates.searchPlaceholder")}
+            action={add}
+            extraFilters={(go) => (
+              <>
+                <FilterSelect label={t("templates.serviceGroup")} value={filters.service ?? ""} onChange={(v) => go({ service: v || null })} options={groupOptions} />
+                <FilterSelect
+                  label={t("templates.status")}
+                  value={filters.status ?? ""}
+                  onChange={(v) => go({ status: v || null })}
+                  options={TEMPLATE_STATUSES.map((s) => ({ value: s, label: t(`templateStatus.${s}`) }))}
+                />
+              </>
+            )}
+          />
+          {rows.length === 0 ? (
+            <HubNoResults tab="templates" />
           ) : (
             <HubList
               columns={columns}
-              rows={filtered}
+              rows={rows}
               rowKey={(r) => r.id}
               onRowClick={(r) => router.push(detailHref(r))}
               actions={(r) => (
@@ -258,14 +263,14 @@ export function TemplatesTab({ rows, q, canManage, canViewCore, options }: TabPr
 
 // ---------- Training & Reference ----------
 
-export function TrainingTab({ rows, q, canManage, canViewCore, options }: TabProps<TrainingRow>) {
+export function TrainingTab({ rows, filters, counts, hasAny, canManage, canViewCore, options }: TabProps<TrainingRow>) {
   const { t, date } = useHubT();
-  const clear = useClearSearch("training");
   const [editing, setEditing] = useState<Editing<TrainingRow>>(null);
   const [deleting, setDeleting] = useState<TrainingRow | null>(null);
   const router = useRouter();
   const add = canManage ? <AddButton onClick={() => setEditing({ row: null })} /> : undefined;
-  const pack = onboardingPack(rows);
+  // Gói onboarding chỉ ở màn mặc định (chưa lọc) — đang lọc thì danh sách chỉ gồm tài liệu khớp, đếm khớp chip.
+  const pack = hasHubFilters(filters) ? [] : onboardingPack(rows);
   const groups = groupTrainingByRole(rows);
   const readHref = (r: TrainingRow) => hubDetailHref("training", r.id);
   const actions = (r: TrainingRow) => (
@@ -281,13 +286,13 @@ export function TrainingTab({ rows, q, canManage, canViewCore, options }: TabPro
   ];
   return (
     <>
-      {rows.length === 0 && !q ? (
+      {isEmptyTab(hasAny, filters) ? (
         <HubEmpty title={t("training.emptyTitle")} hint={t(canManage ? "training.emptyHintManager" : "training.emptyHint")} action={add} />
       ) : (
         <>
-          <HubSearchBar tab="training" q={q} placeholder={t("training.searchPlaceholder")} action={add} />
+          <HubFilterBar tab="training" filters={filters} counts={counts} shown={rows.length} placeholder={t("training.searchPlaceholder")} action={add} />
           {rows.length === 0 ? (
-            <HubNoResults onClear={clear} />
+            <HubNoResults tab="training" />
           ) : (
             <>
               {pack.length > 0 && (
@@ -367,9 +372,8 @@ function MarketRowMenu({ row, canManage, onEdit, onDelete }: { row: MarketRow; c
 /** Cột tuỳ chọn của Market Update: ẩn khi mọi bản tin đang hiện đều trống. */
 const MARKET_OPTIONAL = ["source", "effectiveDate", "impact", "followUp"] as const;
 
-export function MarketTab({ rows, q, canManage, canViewCore }: Omit<TabProps<MarketRow>, "options">) {
+export function MarketTab({ rows, filters, counts, hasAny, canManage, canViewCore }: Omit<TabProps<MarketRow>, "options">) {
   const { t, date } = useHubT();
-  const clear = useClearSearch("market");
   const [editing, setEditing] = useState<Editing<MarketRow>>(null);
   const [deleting, setDeleting] = useState<MarketRow | null>(null);
   const router = useRouter();
@@ -404,15 +408,21 @@ export function MarketTab({ rows, q, canManage, canViewCore }: Omit<TabProps<Mar
   ];
   return (
     <>
-      {rows.length === 0 && !q ? (
+      {isEmptyTab(hasAny, filters) ? (
         <HubEmpty title={t("market.emptyTitle")} hint={t(canManage ? "market.emptyHintManager" : "market.emptyHint")} action={add} />
       ) : (
         <>
-          <HubSearchBar tab="market" q={q} placeholder={t("market.searchPlaceholder")} action={add}>
-            {canManage && pending > 0 && <StatusChip label={t("market.pendingCount", { count: pending })} tone="yellow" />}
-          </HubSearchBar>
+          <HubFilterBar
+            tab="market"
+            filters={filters}
+            counts={counts}
+            shown={rows.length}
+            placeholder={t("market.searchPlaceholder")}
+            action={add}
+            extra={canManage && pending > 0 ? <StatusChip label={t("market.pendingCount", { count: pending })} tone="yellow" /> : undefined}
+          />
           {rows.length === 0 ? (
-            <HubNoResults onClear={clear} />
+            <HubNoResults tab="market" />
           ) : (
             groups.map((g) => (
               <SectionCard key={g.key} title={t(`marketCategory.${g.key}`)} subtitle={t("market.count", { count: g.rows.length })}>

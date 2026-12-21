@@ -5,21 +5,22 @@ import { HubError, HubForbidden, HubI18nProvider } from "@/components/company-hu
 import { InfoTab, MarketTab, TemplatesTab, TrainingTab } from "@/components/company-hub/hub-tabs";
 import { hubViewerOf } from "@/lib/company-hub/hub-access";
 import { getHubT } from "@/lib/company-hub/hub-locale";
-import { HUB_TABS, hubTabHref, normalizeHubQuery, parseHubTab, type HubTab, type HubViewer } from "@/lib/company-hub/hub-model";
+import { HUB_TABS, hubTabHref, parseHubFilters, parseHubTab, type HubFilters, type HubSearchParams, type HubTab, type HubViewer } from "@/lib/company-hub/hub-model";
 import { loadHubTab } from "@/lib/company-hub/hub-queries";
 import { requireAuth } from "@/lib/require-auth";
 
 // 08 · Company Hub (OGS-34 HUB-01..04): 4 tab trên URL (?tab=) — Company Info · Templates & SOP · Training & Reference · Market Update;
-// ô tìm ghi ?q=. Máy chủ kiểm companyHub.view TRƯỚC khi đọc gì, rồi chỉ trả bản ghi người xem được thấy (mức chia sẻ — bản Nội bộ cốt
+// ô tìm ghi ?q=; thanh lọc + chip nhóm (OGS-207) ghi dept, type, from, to, group (+ status, service ở Templates) — giá trị sai bỏ qua.
+// Máy chủ kiểm companyHub.view TRƯỚC khi đọc gì, rồi chỉ trả bản ghi người xem được thấy (mức chia sẻ — bản Nội bộ cốt
 // lõi chỉ người có companyHub.core.view). Nút Thêm / Sửa / Xoá / Duyệt chỉ khi có companyHub.manage (action kiểm lại).
 // 5 trạng thái: tải (loading.tsx) · trống · lỗi (Thử lại) · có dữ liệu · không có quyền. Chữ VI / EN theo lựa chọn chung của người dùng (OGS-73).
 
-type SearchParams = Promise<{ tab?: string; q?: string }>;
+type SearchParams = Promise<HubSearchParams>;
 
 export default async function CompanyHubPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const tab = parseHubTab(sp.tab);
-  const q = normalizeHubQuery(sp.q);
+  const filters = parseHubFilters(tab, sp);
   const session = await requireAuth();
   const [{ locale, t }, viewer] = await Promise.all([getHubT(), hubViewerOf(session.user.id)]);
   if (!viewer.canView) {
@@ -31,7 +32,7 @@ export default async function CompanyHubPage({ searchParams }: { searchParams: S
   }
   let body: ReactNode;
   try {
-    body = await renderTab(viewer, tab, q);
+    body = await renderTab(viewer, tab, filters);
   } catch (err) {
     unstable_rethrow(err);
     console.error("[company-hub] tải tab lỗi", err);
@@ -48,14 +49,14 @@ export default async function CompanyHubPage({ searchParams }: { searchParams: S
   );
 }
 
-async function renderTab(viewer: HubViewer, tab: HubTab, q: string) {
-  const { data, options } = await loadHubTab(viewer, tab, q);
-  const common = { q, canManage: viewer.canManage, canViewCore: viewer.canViewCore };
+async function renderTab(viewer: HubViewer, tab: HubTab, filters: HubFilters) {
+  const { data, options, counts, hasAny, serviceGroups } = await loadHubTab(viewer, tab, filters);
+  const common = { filters, counts, hasAny, canManage: viewer.canManage, canViewCore: viewer.canViewCore };
   switch (data.tab) {
     case "info":
       return <InfoTab rows={data.rows} options={options} {...common} />;
     case "templates":
-      return <TemplatesTab rows={data.rows} options={options} {...common} />;
+      return <TemplatesTab rows={data.rows} options={options} serviceGroups={serviceGroups} {...common} />;
     case "training":
       return <TrainingTab rows={data.rows} options={options} {...common} />;
     case "market":

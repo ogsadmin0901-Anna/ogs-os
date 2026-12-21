@@ -47,6 +47,14 @@ function BackLink({ tab }: { tab: HubTab }) {
   );
 }
 
+/** Bộ phận + Nhóm (OGS-207); tài liệu cũ chưa gắn nhóm → "—". */
+function classifyFacts(t: (key: string) => string, row: { department: string; groupKey: string | null }) {
+  return [
+    { label: t("fields.department"), value: t(`department.${row.department}`) },
+    { label: t("fields.group"), value: row.groupKey ? t(`hubGroup.${row.groupKey}`) : t("common.empty") },
+  ];
+}
+
 function Facts({ items }: { items: { label: string; value: ReactNode }[] }) {
   return (
     <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-[12px] sm:grid-cols-2 lg:grid-cols-3">
@@ -248,6 +256,7 @@ export function InfoDetail({ row, manage }: { row: InfoRow; manage: DetailManage
             { label: t("common.owner"), value: row.owner?.name ?? t("common.empty") },
             { label: t("common.version"), value: row.versionLabel ?? t("common.empty") },
             { label: t("common.updatedAt"), value: date(row.updatedAt) },
+            ...classifyFacts(t, row),
           ]}
         />
       </SectionCard>
@@ -308,6 +317,7 @@ export function TemplateDetail({ template, versions, manage }: { template: Templ
             { label: t("templates.lastReviewedAt"), value: date(template.lastReviewedAt) },
             { label: t("common.version"), value: template.versionLabel ?? t("common.empty") },
             { label: t("common.updatedAt"), value: date(template.updatedAt) },
+            ...classifyFacts(t, template),
           ]}
         />
       </SectionCard>
@@ -347,6 +357,8 @@ export function TrainingDetail({ row, manage }: { row: TrainingRow; manage: Deta
           <span className="flex flex-wrap items-center gap-1.5">
             <SharingChip level={row.sharingLevel} />
             <StatusChip label={t(`trainingKind.${row.kind}`)} tone={row.kind === "TEST" ? "yellow" : "blue"} />
+            {row.groupKey && <StatusChip label={t(`hubGroup.${row.groupKey}`)} tone="blue" />}
+            <StatusChip label={`${t("fields.department")}: ${t(`department.${row.department}`)}`} tone="gray" />
             {row.roles.length === 0 ? (
               <StatusChip label={t("training.generalGroup")} tone="gray" />
             ) : (
@@ -428,6 +440,7 @@ export function MarketDetail({ row, manage }: { row: MarketRow; manage: DetailMa
             { label: t("market.approvedByLabel"), value: row.approvedBy ? `${row.approvedBy} · ${date(row.approvedAt)}` : t("common.empty") },
             { label: t("market.impact"), value: multiline(row.impact) },
             { label: t("market.followUp"), value: multiline(row.followUp) },
+            ...classifyFacts(t, row),
           ]}
         />
       </SectionCard>

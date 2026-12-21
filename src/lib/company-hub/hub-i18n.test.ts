@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { HUB_MESSAGES, flattenHubKeys, formatHubDate, hubTranslator } from "./hub-i18n";
+import { flattenHubKeys, formatHubDate } from "./hub-i18n";
+import { HUB_MESSAGES, hubAppTranslator as hubTranslator } from "./hub-i18n-app";
 import { INFO_KINDS, MARKET_CATEGORIES, MARKET_STATUSES, TEMPLATE_KINDS, TEMPLATE_STATUSES, TRAINING_KINDS, HUB_TABS } from "./hub-model";
 import { SHARING_LEVELS } from "@/lib/sharing-level";
 
