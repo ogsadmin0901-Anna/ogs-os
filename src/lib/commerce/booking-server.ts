@@ -5,6 +5,7 @@ import { ActionError } from "@/lib/action-error";
 import type { AuthSession } from "@/lib/require-auth";
 import { humanUserWhere } from "@/lib/system-users";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { readableProjectWhere } from "@/lib/projects/project-access";
 import { financeViewerOf } from "@/lib/finance/finance-access";
 import { ct, type CommerceMsgKey } from "@/lib/commerce/commerce-i18n";
@@ -46,7 +47,8 @@ export async function checkBookingRefs(
   const errors: FieldErrors = {};
   const people = [v.picUserId, v.reviewerUserId ?? ""].filter(Boolean);
   const [customer, project, users] = await Promise.all([
-    db.crmCustomer.findUnique({ where: { id: v.customerId }, select: { spaceId: true } }),
+    // OGS-170: khách ngoài phạm vi xem theo vai trò (customerViewWhere) → như không có.
+    db.crmCustomer.findFirst({ where: { AND: [{ id: v.customerId }, customerViewWhere(session.user.workScope)] }, select: { spaceId: true } }),
     db.spaceProject.findFirst({ where: { AND: [await readableProjectWhere(session), { id: v.projectId }] }, select: { id: true, ownerId: true } }),
     people.length ? db.user.findMany({ where: { ...humanUserWhere(), id: { in: people }, locked: false }, select: { id: true } }) : Promise.resolve([]),
   ]);

@@ -201,6 +201,21 @@ export function customerViewWhere(scope: WorkViewScope): Prisma.CrmCustomerWhere
 }
 
 /**
+ * OGS-170 — dự án gắn khách (bảng nối crm_customer_project) chỉ xem được khi ít nhất 1 khách gắn dự án nằm trong phạm vi xem khách
+ * (canOpenCustomer). Dự án không gắn khách → true (giữ luật xem dự án hiện có). Dùng cho API agent /projects và /projects/:id.
+ */
+export function canViewCustomerProject(scope: WorkViewScope, customers: readonly { ownerId: string | null; teamId: string | null }[]): boolean {
+  return customers.length === 0 || customers.some((c) => canOpenCustomer(scope, c));
+}
+
+/** Điều kiện Prisma cùng luật canViewCustomerProject. {} = không giới hạn. Luôn gộp bằng AND với luật xem dự án hiện có. */
+export function customerProjectViewWhere(scope: WorkViewScope): Prisma.SpaceProjectWhereInput {
+  const customer = customerViewWhere(scope);
+  if (Object.keys(customer).length === 0) return {};
+  return { OR: [{ crmCustomerLinks: { none: {} } }, { crmCustomerLinks: { some: { customer } } }] };
+}
+
+/**
  * team_id gán cho khách MỚI do người này tạo (Anna chốt 19/12): team của người tạo theo bảng teams (User.team_id; Manager chưa vào team
  * nào mà quản lý đúng 1 team → team đó). Bot / người không có team → null (CEO / Admin gắn team sau ở hồ sơ khách).
  */
