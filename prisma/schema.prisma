@@ -6051,6 +6051,11 @@ model HubCompanyInfo {
   versionLabel String?      @map("version_label") @db.VarChar(60)
   /// Nội dung đọc ngay trong OS (HTML của RichTextEditor) — OGS-99.
   content      String?      @db.Text
+  /// Bộ phận (OGS-207) — chỉ để LỌC, không phân quyền: all (Tất cả bộ phận) | ceo | commercial | fin | people. CHECK ở
+  /// prisma/sql/2026-12-21-ogs207-hub-department-group.sql.
+  department   String @default("all") @db.VarChar(20)
+  /// Nhóm (chip) của tab (OGS-207) — key trong HUB_GROUPS (hub-model.ts). Bắt buộc khi Thêm / Sửa; dữ liệu cũ không khớp nhóm → null.
+  groupKey     String? @map("group_key") @db.VarChar(30)
   sharingLevel SharingLevel @default(INTERNAL) @map("sharing_level")
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
@@ -6062,6 +6067,8 @@ model HubCompanyInfo {
   @@index([sharingLevel])
   @@index([ownerId])
   @@index([updatedById])
+  @@index([department])
+  @@index([groupKey])
   @@map("hub_company_info")
 }
 
@@ -6083,6 +6090,11 @@ model HubTemplate {
   versionLabel   String?              @map("version_label") @db.VarChar(60)
   /// Nội dung đọc ngay trong OS (HTML của RichTextEditor) — OGS-99.
   content        String?              @db.Text
+  /// Bộ phận (OGS-207) — chỉ để LỌC, không phân quyền: all (Tất cả bộ phận) | ceo | commercial | fin | people. CHECK ở
+  /// prisma/sql/2026-12-21-ogs207-hub-department-group.sql.
+  department     String @default("all") @db.VarChar(20)
+  /// Nhóm (chip) của tab (OGS-207) — key trong HUB_GROUPS (hub-model.ts). Bắt buộc khi Thêm / Sửa; dữ liệu cũ không khớp nhóm → null.
+  groupKey       String? @map("group_key") @db.VarChar(30)
   sharingLevel   SharingLevel         @default(INTERNAL) @map("sharing_level")
   createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz()
@@ -6095,6 +6107,8 @@ model HubTemplate {
   @@index([sharingLevel])
   @@index([ownerId])
   @@index([updatedById])
+  @@index([department])
+  @@index([groupKey])
   @@map("hub_template")
 }
 
@@ -6128,6 +6142,11 @@ model HubTraining {
   onboardingOrder Int?              @map("onboarding_order")
   /// Mã bài hướng dẫn có sẵn (seed) — null với bài người quản lý tạo.
   seedKey         String?           @unique @map("seed_key") @db.VarChar(40)
+  /// Bộ phận (OGS-207) — chỉ để LỌC, không phân quyền: all (Tất cả bộ phận) | ceo | commercial | fin | people. CHECK ở
+  /// prisma/sql/2026-12-21-ogs207-hub-department-group.sql.
+  department      String @default("all") @db.VarChar(20)
+  /// Nhóm (chip) của tab (OGS-207) — key trong HUB_GROUPS (hub-model.ts). Bắt buộc khi Thêm / Sửa; dữ liệu cũ không khớp nhóm → null.
+  groupKey        String? @map("group_key") @db.VarChar(30)
   sharingLevel    SharingLevel      @default(INTERNAL) @map("sharing_level")
   createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz()
@@ -6139,6 +6158,8 @@ model HubTraining {
 
   @@index([sharingLevel])
   @@index([updatedById])
+  @@index([department])
+  @@index([groupKey])
   @@map("hub_training")
 }
 
@@ -6173,6 +6194,11 @@ model HubMarketUpdate {
   approvedById  String?      @map("approved_by_id") @db.VarChar(30)
   approvedBy    User?        @relation("HubMarketUpdateApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
   approvedAt    DateTime?    @map("approved_at") @db.Timestamptz()
+  /// Bộ phận (OGS-207) — chỉ để LỌC, không phân quyền: all (Tất cả bộ phận) | ceo | commercial | fin | people. CHECK ở
+  /// prisma/sql/2026-12-21-ogs207-hub-department-group.sql.
+  department    String @default("all") @db.VarChar(20)
+  /// Nhóm (chip) của tab (OGS-207) — key trong HUB_GROUPS (hub-model.ts). Bắt buộc khi Thêm / Sửa; dữ liệu cũ không khớp nhóm → null.
+  groupKey      String? @map("group_key") @db.VarChar(30)
   sharingLevel  SharingLevel @default(INTERNAL) @map("sharing_level")
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
@@ -6185,6 +6211,8 @@ model HubMarketUpdate {
   @@index([category, issueDate])
   @@index([approvedById])
   @@index([updatedById])
+  @@index([department])
+  @@index([groupKey])
   @@map("hub_market_update")
 }
 

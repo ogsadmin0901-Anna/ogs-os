@@ -47,6 +47,9 @@ const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string
   { prefix: "serverErrors.", words: V63_NAMES },
   // OGS-204: thanh 5 tab People đúng tên Mockup V6.3 màn W10 ("All Staff", nhãn vùng "People").
   { prefix: "components.hr.hrUi.", words: [...V63_NAMES, "all"] },
+  // OGS-207: Bộ phận + chip nhóm Company Hub đúng tên Mockup V6.3 màn W13 (Anna 21/12): "Commercial", "Đào tạo E-commerce", "Metric",
+  // "Others".
+  { prefix: "components.companyHub.", words: [...V63_NAMES, "commerce", "metric", "others"] },
 ];
 
 function allowedWord(key: string, word: string): boolean {

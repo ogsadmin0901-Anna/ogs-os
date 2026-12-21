@@ -9540,6 +9540,55 @@
       "historyEmptyHint": "Bấm Check IN mỗi ngày khi bắt đầu làm việc và Check OUT khi về.",
       "loadError": "Không tải được dữ liệu chấm công",
       "viewHistory": "Xem lịch sử"
+    },
+    "companyHub": {
+      "filters": {
+        "department": "Bộ phận",
+        "type": "Loại tài liệu",
+        "from": "Cập nhật từ",
+        "to": "Đến",
+        "clear": "Xóa lọc",
+        "dateRangeInvalid": "Ngày Từ đang sau ngày Đến — chưa lọc theo ngày.",
+        "groupsAria": "Nhóm tài liệu",
+        "allChip": "Tất cả ({count})",
+        "chip": "{label} ({count})",
+        "noMatch": "Không có tài liệu khớp bộ lọc",
+        "noMatchHint": "Bỏ bớt bộ lọc hoặc chọn nhóm khác.",
+        "resultCount": "{count} tài liệu",
+        "barAria": "Bộ lọc tài liệu"
+      },
+      "fields": {
+        "department": "Bộ phận",
+        "group": "Nhóm",
+        "groupHint": "Tài liệu hiện ở chip nhóm này trên đầu danh sách."
+      },
+      "department": {
+        "all": "Tất cả bộ phận",
+        "ceo": "CEO",
+        "commercial": "Commercial",
+        "fin": "FIN",
+        "people": "People"
+      },
+      "hubGroup": {
+        "company_profile": "Hồ sơ công ty",
+        "brand": "Thương hiệu",
+        "policy": "Nội quy & chính sách",
+        "quote_contract": "Báo giá & hợp đồng",
+        "sop_ops": "SOP vận hành",
+        "sop_fin": "SOP tài chính",
+        "os_guide": "Hướng dẫn OS",
+        "ecom_training": "Đào tạo E-commerce",
+        "reference": "Tham khảo",
+        "shopee": "Shopee",
+        "tiktok": "Tiktok",
+        "metric": "Metric",
+        "ai": "AI",
+        "others": "Others"
+      },
+      "errors": {
+        "departmentInvalid": "Bộ phận không hợp lệ",
+        "groupRequired": "Chọn nhóm"
+      }
     }
   },
   "hooks": {

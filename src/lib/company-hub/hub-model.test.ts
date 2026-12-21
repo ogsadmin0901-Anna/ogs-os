@@ -144,15 +144,15 @@ test("AC4 (OGS-34) / AC7 (OGS-99): phiên bản theo link chính — tạo mới
 const docLink = [{ url: "https://drive.google.com/drive/folders/1abc" }];
 
 test("nhập liệu: bắt buộc đủ ô, mặc định Nội bộ; mọi link http(s) hợp lệ", () => {
-  const ok = companyInfoInput.safeParse({ kind: "LOGO", name: " Logo ", ownerId: "u1", links: [{ url: " https://dropbox.com/logo.png ", label: "" }] });
+  const ok = companyInfoInput.safeParse({ kind: "LOGO", groupKey: "brand", name: " Logo ", ownerId: "u1", links: [{ url: " https://dropbox.com/logo.png ", label: "" }] });
   assert.ok(ok.success);
   assert.equal(ok.data.sharingLevel, "INTERNAL");
   assert.equal(ok.data.name, "Logo");
   assert.deepEqual(ok.data.links, [{ url: "https://dropbox.com/logo.png", label: null }]);
-  const missing = companyInfoInput.safeParse({ kind: "LOGO", name: "", ownerId: "u1", links: docLink });
+  const missing = companyInfoInput.safeParse({ kind: "LOGO", groupKey: "brand", name: "", ownerId: "u1", links: docLink });
   assert.ok(!missing.success);
   assert.equal(firstIssueCode(missing.error), "nameRequired");
-  const noOwner = templateInput.safeParse({ name: "A", kind: "SOP", serviceGroup: "Live", links: docLink });
+  const noOwner = templateInput.safeParse({ name: "A", kind: "SOP", groupKey: "sop_ops", serviceGroup: "Live", links: docLink });
   assert.ok(!noOwner.success);
   assert.equal(firstIssueCode(noOwner.error), "ownerRequired");
   const badLevel = templateInput.safeParse({ name: "A", kind: "SOP", serviceGroup: "Live", ownerId: "u", links: docLink, sharingLevel: "PUBLIC" });
@@ -162,7 +162,7 @@ test("nhập liệu: bắt buộc đủ ô, mặc định Nội bộ; mọi link
 });
 
 test("AC4 (OGS-99): link không phải http/https → linkInvalid; thiếu cả nội dung / link / file → bodyRequired", () => {
-  const base = { issueDate: "2026-12-01", topic: "Phí sàn", category: "SHOPEE" };
+  const base = { issueDate: "2026-12-01", topic: "Phí sàn", category: "SHOPEE", groupKey: "shopee" };
   const none = marketUpdateInput.safeParse(base);
   assert.ok(!none.success);
   assert.equal(firstIssueCode(none.error), "bodyRequired");
@@ -191,11 +191,11 @@ test("AC4 (OGS-99): link không phải http/https → linkInvalid; thiếu cả 
 });
 
 test("Training: cần nội dung / link / file; ngày / thứ tự sai bị chặn", () => {
-  const none = trainingInput.safeParse({ topic: "A" });
+  const none = trainingInput.safeParse({ topic: "A", groupKey: "reference" });
   assert.ok(!none.success);
   assert.equal(firstIssueCode(none.error), "bodyRequired");
-  assert.ok(trainingInput.safeParse({ topic: "A", content: "# Hi" }).success);
-  assert.ok(trainingInput.safeParse({ topic: "A", links: [{ url: "https://notion.so/x" }] }).success);
+  assert.ok(trainingInput.safeParse({ topic: "A", groupKey: "reference", content: "# Hi" }).success);
+  assert.ok(trainingInput.safeParse({ topic: "A", groupKey: "reference", links: [{ url: "https://notion.so/x" }] }).success);
   assert.ok(!trainingInput.safeParse({ topic: "A", content: "x", onboardingOrder: -1 }).success);
   assert.ok(!templateInput.safeParse({ name: "A", kind: "SOP", serviceGroup: "L", ownerId: "u", links: docLink, lastReviewedAt: "2026-13-45" }).success);
 });
