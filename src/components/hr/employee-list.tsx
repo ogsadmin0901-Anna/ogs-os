@@ -303,14 +303,16 @@ export function EmployeeList({
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-slate-200/70 bg-white">
-        <table className="w-full min-w-[960px] text-[13px]">
+        <table className="w-full min-w-[1180px] text-[13px]">
           <thead>
             <tr className="border-b border-slate-100 bg-slate-50/60 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
               <th className="w-12 px-3 py-2.5" aria-label={tr("anh")} />
               <th className="px-3 py-2.5">{tr("maNV")}</th>
               <th className="px-3 py-2.5">{tr("hoTen")}</th>
-              <th className="px-3 py-2.5">{tr("chucDanh")}</th>
+              <th className="whitespace-nowrap px-3 py-2.5">{tr("ngaySinh")}</th>
               <th className="px-3 py-2.5">{tr("phongBan")}</th>
+              <th className="px-3 py-2.5">{tr("chucDanh")}</th>
+              <th className="whitespace-nowrap px-3 py-2.5">{tr("ngayVaoLam")}</th>
               <th className="px-3 py-2.5">{tr("quanLyTrucTiep")}</th>
               <th className="px-3 py-2.5">{tr("kenhPhuTrach")}</th>
               <th className="px-3 py-2.5">{tr("trangThai")}</th>
@@ -320,7 +322,7 @@ export function EmployeeList({
             {loading && !data
               ? Array.from({ length: 6 }).map((_, i) => (
                   <tr key={i} className="border-b border-slate-50">
-                    {Array.from({ length: 8 }).map((__, j) => (
+                    {Array.from({ length: 10 }).map((__, j) => (
                       <td key={j} className="px-3 py-3">
                         <div className={`h-4 animate-pulse rounded bg-slate-100 ${j === 0 ? "w-8 rounded-full" : "w-24"}`} />
                       </td>
@@ -343,10 +345,13 @@ export function EmployeeList({
                       </Link>
                       {row.workEmail && <div className="text-[11px] text-slate-400">{row.workEmail}</div>}
                     </td>
-                    <td className="px-3 py-2 text-slate-600">{row.jobTitleName ?? "—"}</td>
+                    {/* Ngày sinh: máy chủ chỉ trả cho hr.manage (OGS-204) — người khác luôn "—". */}
+                    <td className="whitespace-nowrap px-3 py-2 text-slate-600">{row.birthDate ? fmt.date(row.birthDate) : "—"}</td>
                     <td className="px-3 py-2 text-slate-600">
                       <DepartmentCell row={row} />
                     </td>
+                    <td className="px-3 py-2 text-slate-600">{row.jobTitleName ?? "—"}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-slate-600">{row.startDate ? fmt.date(row.startDate) : "—"}</td>
                     <td className="px-3 py-2 text-slate-600">{row.managerName ?? "—"}</td>
                     <td className="max-w-[260px] px-3 py-2 text-slate-600">
                       {row.assignments.length === 0 ? (

@@ -150,15 +150,17 @@ test("tab Phân quyền (/hr/roles) và lối /roles cũ dùng chung bộ nạp:
   assert.match(manager, /\{canManage && <UnsavedBar/);
 });
 
-test("HrNav: tab Phân quyền chỉ hiện khi có roles.view; mọi trang 06 truyền cờ", () => {
+test("HrNav: mục Phân quyền chỉ hiện khi có roles.view; mọi trang 06 truyền cờ (OGS-204: 5 tab People)", () => {
+  // Luật tab ở people-nav-model.ts (test: src/lib/hr/people-nav-model.test.ts); HrNav chỉ vẽ theo hrNavTabs.
   const nav = read("src/components/hr/hr-ui.tsx");
-  // Nhãn đi qua bộ chữ chung (OGS-73): khoá components.hr.hrUi.phanQuyen = "Phân quyền".
-  assert.match(nav, /\.\.\.\(canViewRoles \? \[\{ href: "\/hr\/roles", label: t\("phanQuyen"\) \}\] : \[\]\)/);
-  const vi = JSON.parse(read("messages/vi.json")) as { components: { hr: { hrUi: Record<string, string> } } };
-  assert.equal(vi.components.hr.hrUi.phanQuyen, "Phân quyền");
-  for (const rel of ["employees", "org", "catalog"]) {
+  assert.match(nav, /const tabs = hrNavTabs\(access\)/);
+  assert.match(read("src/lib/hr/people-nav-model.ts"), /access\.canViewRoles \? \[\{ key: "roles" as const, href: HR_HREF\.roles \}\] : \[\]/);
+  const vi = JSON.parse(read("messages/vi.json")) as { components: { hr: { hrUi: { sub: Record<string, string> } } } };
+  assert.equal(vi.components.hr.hrUi.sub.roles, "Phân quyền theo vai trò");
+  assert.match(read("src/lib/hr/access.ts"), /canViewRoles: hasPermission\(grants, "roles\.view"\)/);
+  for (const rel of ["employees", "org", "catalog", "roles", "reassign", "accounts", "salary", "attendance"]) {
     const src = read(`src/app/(dashboard)/hr/${rel}/page.tsx`);
-    assert.match(src, /can\(session\.user\.id, "roles\.view"\)/, rel);
-    assert.match(src, /canViewRoles=\{canViewRoles\}/, rel);
+    assert.match(src, /loadHrNavAccess\(session, viewer\)/, rel);
+    assert.match(src, /<HrNav access=\{nav\} \/>/, rel);
   }
 });

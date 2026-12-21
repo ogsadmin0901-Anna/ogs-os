@@ -45,6 +45,8 @@ const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string
   { prefix: "components.os.mobileTabBar.tabs.", words: V63_NAMES },
   { prefix: "common.permissionCatalog.", words: V63_NAMES },
   { prefix: "serverErrors.", words: V63_NAMES },
+  // OGS-204: thanh 5 tab People đúng tên Mockup V6.3 màn W10 ("All Staff", nhãn vùng "People").
+  { prefix: "components.hr.hrUi.", words: [...V63_NAMES, "all"] },
 ];
 
 function allowedWord(key: string, word: string): boolean {

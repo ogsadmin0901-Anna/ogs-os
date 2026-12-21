@@ -1,0 +1,168 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DEFAULT_ROLE_GRANTS, V63_ACCOUNT_GRANTS, V63_ROLE_GRANTS, type PermissionKey } from "@/lib/rbac/catalog";
+import type { UserGrants } from "@/lib/rbac/permission-model";
+import type { V63Role } from "@/lib/rbac/v63-model";
+import {
+  activeHrSub,
+  activeHrTab,
+  canEnterPeopleArea,
+  canManageHr,
+  canSeeSalary,
+  HR_HREF,
+  hrNavTabs,
+  peopleAreaBlocked,
+  type HrNavAccess,
+} from "./people-nav-model";
+
+// OGS-204 — People gom 5 tab (W10). Test tự động cho AC1 / AC2 (bản chạy thử chưa dựng được tài khoản V6.3).
+
+const root = join(__dirname, "..", "..", "..");
+const read = (rel: string) => readFileSync(join(root, rel), "utf8");
+
+function grants(keys: readonly string[], extra: Partial<UserGrants> = {}): UserGrants {
+  return { isAdmin: false, isSystem: false, keys: new Set(keys), v63Role: null, ...extra };
+}
+
+/** Quyền thực tế của 1 vai V6.3 (bảng quyền OGS-166 + quyền tài khoản OGS-168). */
+function v63(role: V63Role, more: readonly PermissionKey[] = []): UserGrants {
+  const key = `v63_${role}` as const;
+  const account = (V63_ACCOUNT_GRANTS as Partial<Record<string, PermissionKey[]>>)[key] ?? [];
+  return grants([...V63_ROLE_GRANTS[key], ...account, ...more], { v63Role: role });
+}
+
+const legacy = (role: keyof typeof DEFAULT_ROLE_GRANTS) => grants(DEFAULT_ROLE_GRANTS[role] ?? []);
+
+test("AC1: vai V6.3 không có people.view bị chặn khỏi khu People; CEO / People vào được", () => {
+  for (const role of ["mgr", "staff", "fin"] as const) {
+    assert.equal(peopleAreaBlocked(v63(role)), true, role);
+    assert.equal(canEnterPeopleArea(v63(role)), false, role);
+  }
+  for (const role of ["ceo", "ppl"] as const) {
+    assert.equal(peopleAreaBlocked(v63(role)), false, role);
+    assert.equal(canEnterPeopleArea(v63(role)), true, role);
+    assert.equal(canManageHr(v63(role)), true, role);
+  }
+});
+
+test("AC1: vai V6.3 thiếu people.view mà có role cũ mang hr.manage / hr.salary vẫn bị chặn (cả quản lý hồ sơ lẫn lương)", () => {
+  const staffWithHr = v63("staff", ["hr.view", "hr.manage", "hr.salary"]);
+  assert.equal(canEnterPeopleArea(staffWithHr), false);
+  assert.equal(canManageHr(staffWithHr), false);
+  assert.equal(canSeeSalary(staffWithHr), false);
+});
+
+test("AC1: người dùng cũ (không có vai V6.3) giữ quyền như trước", () => {
+  // HR / HR Admin (hr.manage), CEO cũ (hr.view) vào được; nhân viên thường không — như OGS-146.
+  assert.equal(canEnterPeopleArea(legacy("hr")), true);
+  assert.equal(canEnterPeopleArea(legacy("hr_admin")), true);
+  assert.equal(canManageHr(legacy("hr_admin")), true);
+  assert.equal(canSeeSalary(legacy("hr")), true);
+  assert.equal(canEnterPeopleArea(grants(["companyHub.view"])), false);
+  assert.equal(peopleAreaBlocked(grants([])), false);
+  // Admin: vào được (bypass), không tự có lương (quyền chỉ gán).
+  const admin = grants([], { isAdmin: true });
+  assert.equal(canEnterPeopleArea(admin), true);
+  assert.equal(canManageHr(admin), true);
+  assert.equal(canSeeSalary(admin), false);
+  // Admin có vai V6.3: people.view qua bypass → không bị chặn. Bot không bao giờ có vai V6.3.
+  assert.equal(canEnterPeopleArea(grants([], { isAdmin: true, v63Role: "staff" })), true);
+  assert.equal(canEnterPeopleArea(grants([], { isSystem: true })), true);
+  // Giá trị v63_role lạ = người dùng cũ.
+  assert.equal(peopleAreaBlocked(grants(["hr.manage"], { v63Role: "xyz" })), false);
+});
+
+test("AC2: lương chỉ người có hr.salary (CEO V6.3 có, People V6.3 không)", () => {
+  assert.equal(canSeeSalary(v63("ceo")), true);
+  assert.equal(canSeeSalary(v63("ppl")), false);
+  assert.equal(canSeeSalary(v63("ppl", ["hr.salary"])), true);
+});
+
+const FULL: HrNavAccess = { canManage: true, canViewRoles: true, canViewUsers: true, canReassign: true, canSalary: true };
+
+test("5 tab đúng thứ tự; mục con / nút phụ đúng chỗ", () => {
+  const tabs = hrNavTabs(FULL);
+  assert.deepEqual(
+    tabs.map((t) => t.key),
+    ["staff", "org", "accounts", "salary", "attendance"],
+  );
+  const org = tabs.find((t) => t.key === "org");
+  assert.deepEqual(org?.extra, { key: "catalog", href: HR_HREF.catalog });
+  const accounts = tabs.find((t) => t.key === "accounts");
+  assert.equal(accounts?.href, HR_HREF.accounts);
+  assert.deepEqual(
+    accounts?.subs.map((s) => s.key),
+    ["accounts", "roles", "reassign"],
+  );
+});
+
+test("AC2: không có hr.salary → không có tab Lương; không hr.manage → không có nút Danh mục", () => {
+  const tabs = hrNavTabs({ ...FULL, canSalary: false, canManage: false });
+  assert.equal(
+    tabs.some((t) => t.key === "salary"),
+    false,
+  );
+  assert.equal(tabs.find((t) => t.key === "org")?.extra, null);
+});
+
+test("tab Tài khoản & quyền: chỉ mục con có quyền; mở mục đầu tiên; không mục nào → ẩn tab", () => {
+  // HR cũ: chỉ roles.view → tab mở thẳng Phân quyền.
+  const hr = hrNavTabs({ canManage: true, canViewRoles: true, canViewUsers: false, canReassign: false, canSalary: true });
+  const accounts = hr.find((t) => t.key === "accounts");
+  assert.equal(accounts?.href, HR_HREF.roles);
+  assert.deepEqual(
+    accounts?.subs.map((s) => s.key),
+    ["roles"],
+  );
+  const none = hrNavTabs({ canManage: false, canViewRoles: false, canViewUsers: false, canReassign: false, canSalary: false });
+  assert.deepEqual(
+    none.map((t) => t.key),
+    ["staff", "org", "attendance"],
+  );
+});
+
+test("AC3: link cũ /hr/catalog, /hr/roles, /hr/reassign tô sáng đúng tab cha", () => {
+  const tabs = hrNavTabs(FULL);
+  assert.equal(activeHrTab(tabs, "/hr/employees"), "staff");
+  assert.equal(activeHrTab(tabs, "/hr/org"), "org");
+  assert.equal(activeHrTab(tabs, "/hr/catalog"), "org");
+  assert.equal(activeHrTab(tabs, "/hr/roles"), "accounts");
+  assert.equal(activeHrTab(tabs, "/hr/reassign"), "accounts");
+  assert.equal(activeHrTab(tabs, "/hr/accounts"), "accounts");
+  assert.equal(activeHrTab(tabs, "/hr/salary?employee=e1"), "salary");
+  assert.equal(activeHrTab(tabs, "/hr/attendance"), "attendance");
+  assert.equal(activeHrTab(tabs, "/hr/organization"), null);
+  const accounts = tabs.find((t) => t.key === "accounts");
+  assert.equal(activeHrSub(accounts?.subs ?? [], "/hr/reassign"), "reassign");
+  assert.equal(activeHrSub(accounts?.subs ?? [], "/hr/roles"), "roles");
+});
+
+test("máy chủ: cổng khu Nhân sự / People, lương, tải hợp đồng đều qua luật V6.3 (AC1, AC2, AC5)", () => {
+  const access = read("src/lib/hr/access.ts");
+  // Trang + action danh sách / sơ đồ: requireHrDirectory(Page) → canViewHrDirectory → canEnterPeopleArea.
+  assert.match(access, /return canEnterPeopleArea\(await getUserGrants\(userId\)\)/);
+  // hr.manage (thêm / sửa hồ sơ, danh mục, ngày sinh, hợp đồng) đi qua canManageHr.
+  assert.match(access, /canManage: canManageHr\(await getUserGrants\(session\.user\.id\)\)/);
+  // Lương: canAccessSalary → canSeeSalary; action getEmployeeSalary vẫn ghi log XEM.
+  const salary = read("src/lib/hr/salary-server.ts");
+  assert.match(salary, /return canSeeSalary\(await getUserGrants\(userId\)\)/);
+  const salaryActions = read("src/actions/hr-salary.ts");
+  assert.match(salaryActions, /requireSalaryAccess\(\{ action: "VIEW", section: "SALARY", employeeId: id \}\)/);
+  assert.match(salaryActions, /logHrAccess\(\{ actorUserId: session\.user\.id, action: "VIEW", section: "SALARY", employeeId: id, result: "ALLOWED" \}\)/);
+  // Tab Lương: chặn + log "bị từ chối" khi thiếu quyền; dữ liệu lương chỉ tải qua SalaryTab (action có log).
+  const page = read("src/app/(dashboard)/hr/salary/page.tsx");
+  assert.match(page, /if \(!nav\.canSalary\) \{\s*await logHrAccess\([^)]*result: "DENIED"/);
+  assert.match(read("src/components/hr/salary-history-view.tsx"), /<SalaryTab key=\{selectedId\} employeeId=\{selectedId\} \/>/);
+  // Tải file hợp đồng lên: hr.manage theo luật V6.3.
+  assert.match(read("src/app/api/upload-hr-contract/route.ts"), /canManageHr\(await getUserGrants\(session\.user\.id\)\)/);
+  // Luật đường dẫn /hr (scope v63) vẫn còn — trang mới dưới /hr cũng được chặn ở layout.
+  assert.match(read("src/lib/app-shell/v63-nav-model.ts"), /\["\/hr", \["people\.view"\], "v63"\]/);
+});
+
+test("AC2: Ngày sinh chỉ đọc / trả về cho hr.manage (lọc ở máy chủ)", () => {
+  const queries = read("src/lib/hr/queries.ts");
+  assert.match(queries, /viewer\.canManage\s*\? db\.employeePersonal\.findMany/);
+  assert.match(queries, /birthDate: viewer\.canManage \? birthDateOf\(birthBy\.get\(r\.id\)\) : null/);
+});

@@ -117,6 +117,25 @@
             "title": "Reassignment queue",
             "subtitle": "Tasks of locked accounts — pick a new assignee for each. Tasks keep the previous assignee until reassigned."
           }
+        },
+        "salary": {
+          "page": {
+            "title": "Salary effective history",
+            "subtitle": "Each employee's salary levels by effective date. Every view is logged."
+          }
+        },
+        "accounts": {
+          "page": {
+            "title": "Accounts & permissions",
+            "subtitle": "Login accounts, roles and permissions of each person."
+          }
+        },
+        "attendance": {
+          "page": {
+            "title": "Attendance & OT",
+            "sapCo": "Coming soon",
+            "moTa": "Timesheets and overtime (OT) will show here once Attendance is ready."
+          }
         }
       },
       "notFound": {
@@ -587,7 +606,9 @@
       "ceoOverview": "CEO Overview",
       "trangChuFinance": "Finance Home",
       "trangChuPeople": "People Home",
-      "heThong": "System"
+      "heThong": "System",
+      "taiKhoanVaQuyen": "Accounts & permissions",
+      "lichSuHieuLucLuong": "Salary effective history"
     },
     "calendar": {
       "productWeek": {
@@ -3284,7 +3305,8 @@
         "xoaBoLoc": "Clear filters",
         "themNhanVienDauTien": "Add the first employee",
         "nhanVien": "{total} employees",
-        "sheetNhanVien": "Employees"
+        "sheetNhanVien": "Employees",
+        "ngaySinh": "Date of birth"
       },
       "employeeProfile": {
         "kiemNhiem": "Concurrent",
@@ -3452,14 +3474,21 @@
         "dangXoa": "Deleting…"
       },
       "hrUi": {
-        "nhanVien": "Employees",
-        "soDoToChuc": "Org chart",
-        "danhMuc": "Catalogs",
-        "nhanSu": "People",
         "dong": "Close",
-        "phanQuyen": "Permissions",
-        "hangChoPhanCongLai": "Reassignment queue",
-        "taiKhoan": "Accounts"
+        "people": "People",
+        "tab": {
+          "staff": "All Staff",
+          "org": "Org chart",
+          "accounts": "Accounts & permissions",
+          "salary": "Salary effective history",
+          "attendance": "Attendance & OT"
+        },
+        "sub": {
+          "accounts": "Accounts",
+          "roles": "Role permissions",
+          "reassign": "Reassignment queue",
+          "catalog": "Catalogs"
+        }
       },
       "orgChart": {
         "chuaCoPhongBan": "No departments yet",
@@ -3507,6 +3536,13 @@
         "tuTinhLuongCanBan": "Auto-calculated = base salary + 3 allowances",
         "vdTangLuongDinhKy": "E.g. periodic raise, promotion, allowance adjustment…",
         "nhanTien": "{label} (VND)"
+      },
+      "salaryHistory": {
+        "nhanVien": "Employee",
+        "chonNhanVien": "Select employee",
+        "khongTimThay": "No employee found",
+        "nhacChon": "Select an employee to see their salary effective history.",
+        "chuaCoNhanVien": "No employees yet."
       }
     },
     "mainContent": {
