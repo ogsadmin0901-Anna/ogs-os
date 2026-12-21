@@ -12,6 +12,7 @@ import { parseInput } from "@/lib/validations/goal";
 import { profileUpdateSchema, type ProfileUpdateInput } from "@/lib/user-profile";
 import { deleteAvatarObject, invalidateAvatarCaches, ownedAvatarKey } from "@/lib/avatar-storage";
 import { revokeAllUserGrants } from "@/lib/mcp/oauth";
+import { isUiTheme } from "@/lib/ui-theme-model";
 
 // Hồ sơ của CHÍNH người đăng nhập. Ảnh đại diện tải lên qua /api/upload-avatar (route lưu luôn avatarUrl);
 // ở đây chỉ có xoá ảnh. Field hồ sơ đi qua whitelist strict (profileUpdateSchema) — không đổi được role / username.
@@ -31,6 +32,7 @@ const PROFILE_SELECT = {
   jobTitle: true,
   contactEmail: true,
   locale: true,
+  uiTheme: true,
 } as const;
 
 export async function getProfile() {
@@ -92,4 +94,17 @@ export async function setMyLocale(locale: string) {
   (await cookies()).set(LOCALE_COOKIE, locale, { path: "/", maxAge: LOCALE_COOKIE_MAX_AGE, sameSite: "lax" });
   revalidatePath("/", "layout");
   return { locale };
+}
+
+/**
+ * Đổi theme giao diện của CHÍNH mình (OGS-184): Sáng | Tối | Thanh trên xanh — lưu hồ sơ (đăng nhập máy khác vẫn giữ). Màn hình đã đổi
+ * theme ngay trước khi gọi (ThemeCard); ở đây chỉ lưu rồi làm mới layout để lần tải sau server gắn đúng theme. Giá trị lạ → lỗi
+ * (tương đương 422), giữ theme cũ.
+ */
+export async function setMyUiTheme(theme: string) {
+  const session = await requireAuth();
+  if (!isUiTheme(theme)) throw new ActionError("Giao diện không hợp lệ — chọn Sáng, Tối hoặc Thanh trên xanh");
+  await db.user.update({ where: { id: session.user.id }, data: { uiTheme: theme } });
+  revalidatePath("/", "layout");
+  return { uiTheme: theme };
 }

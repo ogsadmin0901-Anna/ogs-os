@@ -1,9 +1,7 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { isId } from "@/lib/ids";
+import { getMyProfilePrefs } from "@/lib/profile-prefs";
 import { APP_TIME_ZONE, LOCALE_COOKIE, pickLocale, withFallback, type AppLocale, type MessageTree } from "./locale";
 import vi from "../../messages/vi.json";
 import en from "../../messages/en.json";
@@ -17,17 +15,8 @@ const MESSAGES: Record<AppLocale, MessageTree> = {
   en: withFallback(en as MessageTree, vi as MessageTree),
 };
 
-const profileLocale = cache(async (): Promise<string | null> => {
-  try {
-    const session = await auth();
-    const userId = session?.user?.id;
-    if (!isId(userId)) return null;
-    const user = await db.user.findUnique({ where: { id: userId }, select: { locale: true } });
-    return user?.locale ?? null;
-  } catch {
-    return null;
-  }
-});
+// Đọc chung 1 lần / request với theme (OGS-184) — src/lib/profile-prefs.ts.
+const profileLocale = async (): Promise<string | null> => (await getMyProfilePrefs())?.locale ?? null;
 
 /** Ngôn ngữ của request hiện tại (server component / server action). */
 export const getAppLocale = cache(async (): Promise<AppLocale> => {

@@ -1305,4 +1305,5 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   khongCoCaiDatThongBaoNay: "Không có cài đặt thông báo này",
   giaTriCaiDatThongBao: "Giá trị cài đặt thông báo phải là bật hoặc tắt",
   chuaChonCaiDatThongBao: "Chưa chọn cài đặt thông báo nào để lưu",
+  giaoDienKhongHopLe: "Giao diện không hợp lệ — chọn Sáng, Tối hoặc Thanh trên xanh",
 };
