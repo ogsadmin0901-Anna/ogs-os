@@ -2138,6 +2138,7 @@ model User {
   budgetsSubmitted       Budget[]                 @relation("BudgetSubmittedBy")
   budgetsApproved        Budget[]                 @relation("BudgetApprovedBy")
   spendRequests          SpendRequest[]           @relation("SpendRequestRequestedBy")
+  attendanceLogs         AttendanceLog[]          @relation("AttendanceLogUser")
 
   // ── Finance (OGS-69) ──
   finCostCentersCreated FinCostCenter[]      @relation("FinCostCenterCreator")
@@ -6825,4 +6826,22 @@ model SpendRequest {
   @@index([budgetId])
   @@index([requestedById])
   @@map("spend_requests")
+}
+
+/// Chấm công V6.3 (OGS-194) — 1 dòng / người / ngày công (work_date = ngày lịch giờ VN, UTC-midnight như src/lib/vn-time.ts).
+/// Giờ IN / OUT lấy theo giờ máy chủ. KHÔNG lưu vị trí, IP hay thiết bị. note chừa cho việc sau (chưa có ô nhập).
+/// Luật IN / OUT: src/lib/attendance/attendance-model.ts. SQL thêm CHECK: prisma/sql/2026-12-21-ogs194-attendance-logs.sql.
+model AttendanceLog {
+  id         String    @id @default(cuid(2)) @db.VarChar(30)
+  userId     String    @map("user_id") @db.VarChar(30)
+  user       User      @relation("AttendanceLogUser", fields: [userId], references: [id], onDelete: Cascade)
+  workDate   DateTime  @map("work_date") @db.Date
+  checkInAt  DateTime  @map("check_in_at") @db.Timestamptz(3)
+  checkOutAt DateTime? @map("check_out_at") @db.Timestamptz(3)
+  note       String?
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([userId, workDate])
+  @@map("attendance_logs")
 }

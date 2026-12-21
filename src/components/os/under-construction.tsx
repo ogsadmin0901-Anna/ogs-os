@@ -2,8 +2,8 @@ import { Construction } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import type { V63NavKey } from "@/lib/app-shell/v63-nav-model";
 
-// Trang tạm "Đang xây dựng" (OGS-166) cho mục menu V6.3 chưa có trang thật (W01, W02, W34, W35, Chấm công & OT, Commercial Operations,
-// Bản đồ module). Trang gọi requirePermissionOrForbidden TRƯỚC khi render (trang tạm vẫn kiểm quyền ở máy chủ).
+// Trang tạm "Đang xây dựng" (OGS-166) cho mục menu V6.3 chưa có trang thật (W01, W02, W34, W35, Commercial Operations,
+// Bản đồ module; Chấm công & OT có trang thật từ OGS-194). Trang gọi requirePermissionOrForbidden TRƯỚC khi render (trang tạm vẫn kiểm quyền ở máy chủ).
 
 export async function UnderConstruction({ navKey }: { navKey: V63NavKey }) {
   const t = await getTranslations("components.os.underConstruction");

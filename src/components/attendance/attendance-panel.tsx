@@ -1,0 +1,97 @@
+"use client";
+
+import { useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { OsTable, SectionCard, type OsColumn } from "@/components/os/os-ui";
+import { InlineLoadError, ScreenEmpty, ScreenError, ScreenLoading } from "@/components/screen-state";
+import { AttendanceToday, formatWorkDate } from "@/components/attendance/attendance-today";
+import { useAttendance } from "@/components/attendance/use-attendance";
+import {
+  compareMonth,
+  monthKey,
+  parseMonthParam,
+  shiftMonth,
+  splitMinutes,
+  vnClock,
+  type AttendanceDayApi,
+  type YearMonth,
+} from "@/lib/attendance/attendance-model";
+
+// Tab "Chấm công của tôi" của trang Chấm công & OT (OGS-194): khối hôm nay + lịch sử theo tháng (mặc định tháng này, nút tháng trước /
+// tháng sau — không đi quá tháng này). Mỗi dòng: ngày, giờ IN, giờ OUT ("—" nếu trống), tổng giờ (chỉ khi có đủ IN và OUT).
+
+const NAV_BTN =
+  "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-os-line bg-os-surface text-os-ink transition-colors hover:bg-os-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/50 disabled:cursor-not-allowed disabled:opacity-40";
+
+export function AttendancePanel({ currentMonth }: { currentMonth: string }) {
+  const t = useTranslations("components.attendance");
+  const locale = useLocale();
+  const thisMonth: YearMonth = parseMonthParam(currentMonth, new Date()) ?? { year: 2000, month: 1 };
+  const [ym, setYm] = useState<YearMonth>(thisMonth);
+  const month = monthKey(ym);
+  const { data, loading, loadFailed, busy, actionError, reload, act } = useAttendance(month);
+  const atCurrent = compareMonth(ym, thisMonth) >= 0;
+  const history = data && data.month === month ? data.items : null;
+
+  const columns: OsColumn<AttendanceDayApi>[] = [
+    { key: "date", header: t("colDate"), mobile: "title", cell: (r) => <span className="capitalize">{formatWorkDate(r.work_date, locale, "short")}</span> },
+    { key: "in", header: t("colIn"), cell: (r) => <span className="tabular-nums">{vnClock(r.check_in_at) ?? t("empty")}</span> },
+    { key: "out", header: t("colOut"), cell: (r) => <span className="tabular-nums">{vnClock(r.check_out_at) ?? t("empty")}</span> },
+    {
+      key: "total",
+      header: t("colTotal"),
+      cell: (r) => <span className="tabular-nums">{r.worked_minutes === null ? t("empty") : t("total", splitMinutes(r.worked_minutes))}</span>,
+    },
+  ];
+
+  return (
+    <div data-attendance-panel>
+      <SectionCard title={t("todayTitle")}>
+        {data ? (
+          <AttendanceToday today={data.today} busy={busy} actionError={actionError} onAct={(kind) => void act(kind)} />
+        ) : loading ? (
+          <ScreenLoading rows={1} />
+        ) : loadFailed ? (
+          <InlineLoadError message={t("loadError")} onRetry={() => void reload()} />
+        ) : null}
+      </SectionCard>
+
+      <SectionCard
+        title={t("historyTitle")}
+        action={
+          <div className="flex items-center gap-2">
+            <button type="button" aria-label={t("prevMonth")} title={t("prevMonth")} onClick={() => setYm((v) => shiftMonth(v, -1))} className={NAV_BTN}>
+              <ChevronLeft size={16} aria-hidden />
+            </button>
+            <span data-attendance-month={month} className="min-w-[104px] text-center text-[14px] font-semibold tabular-nums text-os-ink">
+              {t("monthLabel", { month: String(ym.month).padStart(2, "0"), year: ym.year })}
+            </span>
+            <button
+              type="button"
+              aria-label={t("nextMonth")}
+              title={t("nextMonth")}
+              disabled={atCurrent}
+              onClick={() => setYm((v) => shiftMonth(v, 1))}
+              className={NAV_BTN}
+            >
+              <ChevronRight size={16} aria-hidden />
+            </button>
+          </div>
+        }
+      >
+        {history ? (
+          history.length === 0 ? (
+            <ScreenEmpty title={t("historyEmpty")} hint={t("historyEmptyHint")} />
+          ) : (
+            <OsTable columns={columns} rows={history} rowKey={(r) => r.work_date} />
+          )
+        ) : loading ? (
+          <ScreenLoading variant="table" rows={5} />
+        ) : loadFailed ? (
+          <ScreenError title={t("loadError")} onRetry={() => void reload()} />
+        ) : null}
+      </SectionCard>
+    </div>
+  );
+}
