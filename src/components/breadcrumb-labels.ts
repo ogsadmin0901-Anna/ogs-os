@@ -118,6 +118,8 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   home: "trangChu",
   attendance: "chamCongOt",
   "module-map": "banDoModule",
+  // OGS-214: Team của tôi (Commercial Manager — menu Account).
+  team: "teamCuaToi",
 };
 
 /** Nhãn theo đường dẫn (thắng nhãn theo segment): tab "Phân quyền" của 06 Nhân sự là /hr/roles. */
@@ -127,6 +129,8 @@ export const PATH_LABEL_KEYS: Readonly<Record<string, string>> = {
   // OGS-166: trang tổng quan của từng vai trò V6.3.
   "overview/finance": "trangChuFinance",
   "overview/people": "trangChuPeople",
+  // OGS-214: trang Gửi góp ý (/feedback) — khác tab Khám phá của space (/spaces/…/feedback).
+  feedback: "guiGopY",
 };
 
 /** Map (không phải object) → segment kiểu "constructor" / "toString" không trúng thuộc tính prototype. */

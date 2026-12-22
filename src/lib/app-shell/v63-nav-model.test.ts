@@ -35,14 +35,15 @@ const SPEC_MENU: Record<V63Role, V63NavKey[][]> = {
     ["ceo-overview"],
     ["tasks", "calendar", "attendance"],
     // OGS-186: bỏ Commercial Operations.
-    ["clients", "finance", "people", "data-hub"],
-    // OGS-183: bỏ Bản đồ module khỏi menu CEO (thành tab "Quyền theo vai trò" của trang Hệ thống).
-    ["company-hub", "chat", "notifications", "feedback"],
+    // OGS-214: "Hệ thống" chuyển vào menu Account (Cài đặt công ty).
+    ["clients", "finance", "people"],
+    // OGS-183: bỏ Bản đồ module khỏi menu CEO (thành tab "Quyền theo vai trò" của trang Hệ thống). OGS-214: bỏ "Gửi góp ý" (vào Account).
+    ["company-hub", "chat", "notifications"],
   ],
-  mgr: [["home"], ["tasks", "calendar", "attendance"], ["clients"], ["company-hub", "chat", "notifications", "feedback"]],
-  staff: [["home"], ["tasks", "calendar", "attendance"], ["clients"], ["company-hub", "chat", "notifications", "feedback"]],
-  fin: [["finance-home"], ["tasks", "calendar", "attendance"], ["finance", "clients"], ["company-hub", "chat", "notifications", "feedback"]],
-  ppl: [["people-home"], ["tasks", "calendar", "attendance"], ["people"], ["company-hub", "chat", "notifications", "feedback"]],
+  mgr: [["home"], ["tasks", "calendar", "attendance"], ["clients"], ["company-hub", "chat", "notifications"]],
+  staff: [["home"], ["tasks", "calendar", "attendance"], ["clients"], ["company-hub", "chat", "notifications"]],
+  fin: [["finance-home"], ["tasks", "calendar", "attendance"], ["finance", "clients"], ["company-hub", "chat", "notifications"]],
+  ppl: [["people-home"], ["tasks", "calendar", "attendance"], ["people"], ["company-hub", "chat", "notifications"]],
 };
 
 test("AC1: menu trái của từng vai trò đúng bảng mục 7 (thứ tự + nhóm) với quyền mặc định của vai trò", () => {
@@ -85,14 +86,20 @@ test("AC1: thanh dưới 5 mục đúng vai trò; mục đầu là nút mở men
   assert.equal(ceo[3].href, "/spaces/s1/customers");
 });
 
-test("menu: mục thiếu quyền (vd quyền bị thu) bị bỏ; Clients dùng link space CRM layout truyền vào; Gửi góp ý là hành động", () => {
+test("menu: mục thiếu quyền (vd quyền bị thu) bị bỏ; Clients dùng link space CRM layout truyền vào", () => {
   const menu = v63Menu("staff", (p) => p !== "clients.view", { clients: "/spaces/x/customers" });
   assert.ok(!menu.some((i) => i.key === "clients"));
   const withClients = v63Menu("staff", hasOf("staff"), { clients: "/spaces/x/customers" });
   assert.equal(withClients.find((i) => i.key === "clients")?.href, "/spaces/x/customers");
-  const feedback = withClients.find((i) => i.key === "feedback");
-  assert.equal(feedback?.href, null);
-  assert.equal(feedback?.action, "feedback");
+});
+
+test("OGS-214 AC2: không vai nào còn Gửi góp ý ở menu trái; CEO không còn Hệ thống; Chấm công & OT vẫn ở menu trái", () => {
+  for (const role of V63_ROLES) {
+    const keys = v63Menu(role, hasOf(role)).map((i) => i.key);
+    assert.ok(!keys.includes("feedback"), role);
+    assert.ok(keys.includes("attendance"), role);
+  }
+  assert.ok(!v63Menu("ceo", hasOf("ceo")).some((i) => i.key === "data-hub"));
 });
 
 test("People không thấy Clients ở menu / thanh dưới; Commercial Manager / Staff không thấy Finance, Hệ thống, People", () => {

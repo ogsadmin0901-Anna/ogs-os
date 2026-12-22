@@ -53,6 +53,7 @@ import {
 import { commerceViewerOf } from "@/lib/commerce/commerce-access";
 import { parseCommerceLocale } from "@/lib/commerce/commerce-locale";
 import { vnDateOnly } from "@/lib/vn-time";
+import { loadCustomerOverview } from "@/lib/crm/customer-overview";
 import { getTranslations } from "next-intl/server";
 import type { Translate } from "@/i18n/translate";
 
@@ -220,7 +221,9 @@ async function renderTab(tr: Translate, props: TabBodyProps) {
   const nowIso = new Date().toISOString();
   switch (view.tab) {
     case "overview": {
-      const [brief, work, last] = await Promise.all([
+      // OGS-170: Overview (số tổng + bảng Nhãn hàng + bảng Dự án) — loader chung với GET /api/v1/clients/:id/overview, số tiền đã cắt theo quyền.
+      const [overview, brief, work, last] = await Promise.all([
+        settle(requireAuth().then((session) => loadCustomerOverview(session, customerId, spaceId))),
         settle(getCustomerBrief(customerId)),
         settle(getCustomerWork(spaceId, customerId)),
         settle(getCustomerLastInteraction(spaceId, customerId)),
@@ -230,6 +233,7 @@ async function renderTab(tr: Translate, props: TabBodyProps) {
           base={base}
           customerId={customerId}
           brief={brief}
+          overview={overview}
           work={work}
           lastInteraction={last}
           nowIso={nowIso}

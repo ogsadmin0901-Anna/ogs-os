@@ -97,7 +97,9 @@ export const CRM_TOOL_DEFS: readonly ToolDef[] = [
     title: "Chi tiết khách hàng",
     description:
       "Chi tiết 1 khách theo mã CUS / id: thông tin hồ sơ, đầu mối, deal đang mở, dự án, việc tới hạn, hoạt động gần nhất, link. " +
-      "MST / tên xuất hoá đơn / địa chỉ thanh toán chỉ có khi người dùng có quyền \"Xem thông tin hoá đơn khách\".",
+      "MST / tên xuất hoá đơn / địa chỉ thanh toán chỉ có khi người dùng có quyền \"Xem thông tin hoá đơn khách\". " +
+      "money: contract_value (Giá trị HĐ, chưa VAT, bỏ HĐ Hủy) luôn có; received (Đã thu), outstanding (Còn phải thu), budget (Ngân sách) chỉ có " +
+      "khi người dùng có quyền \"Xem Đã thu, Còn phải thu, Ngân sách\" — không có khoá nghĩa là không được xem, KHÔNG phải bằng 0.",
     inputSchema: obj({ customer: CUSTOMER, space: SPACE }, ["customer"]),
     annotations: READ,
   },

@@ -40,7 +40,9 @@
           "khongTaiDuocTuanCua": "Couldn't load the product's week",
           "calendar": "Calendar",
           "khongTaiDuocCaLive": "Couldn't load live shifts. Check your connection, then click Try again.",
-          "caLiveDuocGiaoCho": "Live shifts assigned to you today and upcoming — click Check-in when your shift starts"
+          "caLiveDuocGiaoCho": "Live shifts assigned to you today and upcoming — click Check-in when your shift starts",
+          "moTaBoard": "Tasks by status column on the calendar",
+          "moTaViec": "Task list by schedule"
         }
       },
       "ceo": {
@@ -437,6 +439,22 @@
           "subtitle": "Manage users and their roles",
           "agentAi": "Agent AI"
         }
+      },
+      "feedback": {
+        "page": {
+          "title": "Send feedback",
+          "tabsLabel": "Send feedback page tabs",
+          "tabSend": "Send feedback",
+          "tabMine": "My feedback",
+          "tabInbox": "Feedback inbox",
+          "tabAdmin": "Admin"
+        }
+      },
+      "team": {
+        "page": {
+          "title": "My team",
+          "noiDung": "Team members and the clients the team handles"
+        }
       }
     },
     "layout": {
@@ -628,7 +646,9 @@
       "trangChuPeople": "People Home",
       "heThong": "System",
       "taiKhoanVaQuyen": "Accounts & permissions",
-      "lichSuHieuLucLuong": "Salary effective history"
+      "lichSuHieuLucLuong": "Salary effective history",
+      "teamCuaToi": "My team",
+      "guiGopY": "Send feedback"
     },
     "calendar": {
       "productWeek": {
@@ -893,9 +913,11 @@
       },
       "workWeek": {
         "calendarViewTabs": {
-          "calendar": "Calendar",
-          "toanDoi": "Whole team",
-          "cheDoXemCalendar": "Calendar view mode"
+          "cheDoXemCalendar": "Calendar view mode",
+          "thang": "Month",
+          "tuan": "Week",
+          "board": "Board",
+          "viec": "Tasks"
         },
         "daily": {
           "dailyAttachments": {
@@ -1110,6 +1132,70 @@
     "ceo": {
       "ceoUi": {
         "breadcrumb": "Breadcrumb"
+      },
+      "ceoTasks": {
+        "subtitle": "Completion and overdue rates by person and by client; your tasks, your team's and the Agents'.",
+        "dangTai": "Loading task numbers…",
+        "empty": "No tasks in this period",
+        "filter": {
+          "thang": "Month",
+          "thangTruoc": "Previous month",
+          "thangSau": "Next month",
+          "thangNay": "This month",
+          "khach": "Client",
+          "tatCa": "All",
+          "noiBo": "Internal",
+          "khongTimThayKhach": "No client found",
+          "dangTai": "Loading…"
+        },
+        "cards": {
+          "tongSoViec": "Total tasks",
+          "tongHint": "Tasks due in this period, excluding Agent tasks",
+          "daHoanThanh": "Completed",
+          "treHan": "Overdue",
+          "dungHan": "On time",
+          "pctHoanThanh": "{pct}% completed",
+          "pctTreHan": "{pct}% overdue",
+          "pctDungHan": "{pct}% of completed tasks",
+          "chuaCo": "Not available"
+        },
+        "people": {
+          "title": "Performance by person",
+          "subtitle": "Sorted by total tasks, highest first",
+          "legendDone": "Completed",
+          "legendLate": "Overdue",
+          "tong": "Total {count}",
+          "barLabel": "{name} — {label}: {count}"
+        },
+        "tables": {
+          "mine": "My tasks",
+          "team": "Team tasks",
+          "agent": "Agent tasks",
+          "moTrongCongViec": "Open in Tasks",
+          "shown": "Showing {shown}/{total} tasks — see all in Tasks"
+        },
+        "cols": {
+          "ma": "Code",
+          "viec": "Task",
+          "nguoiPhuTrach": "Owner",
+          "nguCanh": "Context",
+          "hanVn": "Due (VN time)",
+          "trangThai": "Status",
+          "nguoiDuyet": "Reviewer",
+          "agent": "Agent",
+          "giaiDoan": "Stage"
+        },
+        "agentCards": {
+          "subtitle": "The 4 cards show current numbers and ignore the Month filter; the table follows Month and Client",
+          "dangLam": "In progress",
+          "choKiem": "Being checked",
+          "choDuyetCode": "Awaiting CEO code review",
+          "phatHanhTuanNay": "Released this week"
+        },
+        "error": {
+          "title": "Couldn't load task numbers",
+          "message": "Something went wrong while reading data. Click Retry to reload."
+        }
       },
       "ops": {
         "phuDeTab": "Contract value, cash collected, monthly budget and items waiting for CEO approval. All amounts exclude VAT.",
@@ -2802,7 +2888,8 @@
         "outstanding2": "Outstanding",
         "gomVATDaVeOGS": "Incl. VAT − Received by OGS",
         "chuaCoHopDong": "No contracts yet",
-        "hopDongCuaCacDu": "Contracts of projects linked to this customer will appear here."
+        "hopDongCuaCacDu": "Contracts of projects linked to this customer will appear here.",
+        "giaTriGomVAT1": "Value incl. VAT VND {value}"
       },
       "financeUi": {
         "chuaXacMinh": "Unverified",
@@ -3745,7 +3832,7 @@
     "mobileNav": {
       "dongMenu": "Close menu",
       "menu": "Menu",
-      "guiGopY": "Send feedback"
+      "taiKhoan": "Account"
     },
     "myTasks": {
       "myTaskDrawer": {
@@ -5968,7 +6055,22 @@
           "workingFiles": "Working files",
           "chuaCo": "Not available",
           "email": "Email",
-          "briefKhachHang": "Customer brief"
+          "briefKhachHang": "Customer brief",
+          "tongQuanKhachHang": "Client overview",
+          "giaTriHD": "Contract value",
+          "chuaVATBoHDHuy": "Excl. VAT, cancelled contracts excluded",
+          "daThu": "Collected",
+          "conPhaiThu": "Outstanding",
+          "nganSach": "Budget",
+          "nhanHang": "Brands",
+          "khachHang": "Client",
+          "nganh": "Industry",
+          "kenh": "Channels",
+          "statusHD": "Contract status",
+          "duAnHopDong": "Projects & contracts",
+          "duAnKhongDuocXem": "{count, plural, one {# project} other {# projects}} you can't view",
+          "chuaCoNhanHang": "No brands yet",
+          "vnd": "VND {value}"
         },
         "customerQuickActions": {
           "daTaoDeal": "Deal created",
@@ -9668,7 +9770,8 @@
         "role": "Role",
         "yes": "Has access",
         "no": "No access"
-      }
+      },
+      "tabImport": "Initial data import"
     },
     "attendance": {
       "tabMine": "My attendance",
@@ -9702,7 +9805,10 @@
       "historyEmpty": "No attendance data this month",
       "historyEmptyHint": "Check IN each day when you start work and Check OUT when you leave.",
       "loadError": "Could not load attendance data",
-      "viewHistory": "View history"
+      "viewHistory": "View history",
+      "tabMyOt": "My OT",
+      "tabOtApprove": "OT approval",
+      "tabReport": "Reports"
     },
     "companyHub": {
       "filters": {
@@ -9751,6 +9857,44 @@
       "errors": {
         "departmentInvalid": "Invalid department",
         "groupRequired": "Choose a group"
+      }
+    },
+    "accountMenu": {
+      "menuTaiKhoan": "Account menu",
+      "moMenuTaiKhoan": "{name} — open account menu",
+      "dong": "Close",
+      "trangKhac": "Other pages",
+      "dangTai": "Loading…",
+      "luonNhan": "Always on",
+      "khongTaiDuocThongBao": "Couldn't load notification settings — try again later",
+      "item": {
+        "profile": "My profile",
+        "appearance": "Appearance",
+        "language": "Language",
+        "notifications": "Notification settings",
+        "shortcuts": "Keyboard shortcuts",
+        "company-settings": "Company settings",
+        "my-team": "My team",
+        "staff-accounts": "Staff accounts",
+        "help": "Help & feedback",
+        "logout": "Sign out"
+      },
+      "thongBao": {
+        "assign": "Assignments",
+        "approve": "Awaiting approval",
+        "due": "Due reminders",
+        "chat": "Comments & mentions"
+      },
+      "phim": {
+        "timKiem": "Search",
+        "dongCuaSo": "Close window",
+        "taoNhanh": "Quick create",
+        "chuaChot": "Not set yet"
+      },
+      "congTy": {
+        "system": "System",
+        "roles": "Permissions by role",
+        "agents": "Agent Control"
       }
     }
   },
@@ -10096,7 +10240,8 @@
         "peopleHome": "People Home",
         "attendance": "Attendance & OT",
         "commercialOps": "Commercial Operations",
-        "moduleMap": "Module & permission map"
+        "moduleMap": "Module & permission map",
+        "myTeam": "My team"
       }
     },
     "menu": {
@@ -10981,6 +11126,15 @@
       "client": "Clients",
       "finance_legal": "Finance – Legal",
       "people": "People"
+    },
+    "brandChannel": {
+      "SHOPEE": "Shopee",
+      "TIKTOK_SHOP": "TikTok Shop",
+      "LAZADA": "Lazada",
+      "FACEBOOK": "Facebook",
+      "WEBSITE": "Website",
+      "ZALO": "Zalo",
+      "OTHERS": "Others"
     },
     "financeSub": {
       "invoices": "Invoices",
