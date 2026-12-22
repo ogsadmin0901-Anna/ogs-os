@@ -1147,6 +1147,10 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   viecCuaAgentDiTheoDayChuyen: "Việc của Agent đi theo dây chuyền agent — không hoàn thành từ nút này",
   viecDaDongXongHuy: "Việc đã đóng (Xong / Hủy) — tải lại trang",
   viecDaDoiTrangThaiKhac: "Việc đã đổi trạng thái khác — không hoàn tác được",
+  // OGS-189 — thao tác nhanh ở Việc của tôi (src/lib/my-task-quick-model.ts MY_TASK_QUICK_MSG).
+  nhapTenViecQuick: "Nhập tên việc.",
+  viecCuaKhachCanFormDayDu: "Việc của khách cần chọn Khách và Nhãn — bấm “Mở form đầy đủ” để tạo",
+  chiBoTickDuocViecHoanThanh: "Chỉ bỏ đánh dấu được việc đang Hoàn thành — tải lại trang",
   // OGS-150 — task của khách luôn lưu vào space Clients
   khongTimThaySpaceClients: "Không tìm thấy space Clients của khách — nhờ quản trị kiểm tra lại",
   spaceClientsChuaCoLoaiTask: "Space Clients chưa có loại Task — nhờ quản trị bổ sung rồi tạo lại",

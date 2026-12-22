@@ -721,7 +721,7 @@
           "dangLam": "In progress",
           "choDuyet": "In review",
           "hoanThanh": "Done",
-          "biChan": "Blocked",
+          "biChan": "On hold",
           "huy": "Cancelled",
           "khoiLichKhongGanViec": "{base} · Calendar block without a task",
           "han": "Due {key}{title} · {value} · {progress}%",
@@ -3959,7 +3959,7 @@
         "dangLam": "In progress",
         "hoanThanh": "Done",
         "choDuyet": "In review",
-        "biChan": "Blocked",
+        "biChan": "On hold",
         "huy": "Cancelled",
         "khanCap": "Urgent",
         "trungBinh": "Medium",
@@ -4126,6 +4126,59 @@
         "taoViecO": "New task in {name}",
         "chuaCoViecTrongKy": "No tasks in this period.",
         "chuaCoHan": "No due date"
+      },
+      "myTaskQuick": {
+        "dangChoDuyet": "Task is waiting for approval",
+        "viecDaHuy": "Task was cancelled",
+        "khongCoQuyenTick": "Only the assignee, the owner or an admin can tick this task",
+        "boTickMoLai": "Untick to reopen: {title}",
+        "tickHoanThanh": "Mark as done: {title}",
+        "daMoLaiViec": "Task reopened.",
+        "khongMoLaiDuoc": "Couldn't reopen the task, try again",
+        "daHoanThanh": "Done.",
+        "daTrinhDuyet": "Submitted for approval.",
+        "dong": "Close",
+        "stTODO": "To do",
+        "stIN_PROGRESS": "In progress",
+        "stIN_REVIEW": "In review",
+        "stDONE": "Done",
+        "stBLOCKED": "On hold",
+        "stCANCELLED": "Cancelled",
+        "uuTienP0": "P0 · Urgent",
+        "uuTienP1": "P1 · High",
+        "uuTienP2": "P2 · Medium",
+        "uuTienKhac": "Low",
+        "nhapLyDoTamHoan": "Enter the reason for putting it on hold.",
+        "ngayKhongHopLe": "Invalid date or time.",
+        "daLuu": "Saved.",
+        "chuaLuuDuoc": "Couldn't save, try again",
+        "daDoiSang": "Due date moved to {date}.",
+        "chuaDoiDuoc": "Couldn't move the due date, try again",
+        "luu": "Save",
+        "doiSangNgayMai": "Move to tomorrow",
+        "moChiTiet": "Open details",
+        "trangThai": "Status",
+        "lyDoTamHoan": "Reason for on hold",
+        "uuTien": "Priority",
+        "ngay": "Date",
+        "gio": "Due time",
+        "deTrongGio": "Leave the time empty = end of day",
+        "dangTheoHanViecCha": "Following the parent task's due date.",
+        "chuThich": "Cancelled tasks are kept; on-hold tasks are not reopened automatically.",
+        "khongTaiDuocKhongGian": "Couldn't load workspaces, try again",
+        "nhapTenViec": "Enter the task name.",
+        "chuaTaoDuoc": "Couldn't create the task, try again",
+        "viecMoi": "New task",
+        "viecMoiNut": "New task",
+        "dangTaiKhongGian": "Loading workspaces…",
+        "chuaCoKhongGian": "You can't create tasks in any workspace yet — ask an admin for access.",
+        "tenViec": "Task name",
+        "khongGian": "Workspace",
+        "khachCanFormDayDu": "Client tasks need a Client and a Brand. Click “Open full form” to create it.",
+        "moFormDayDu": "Open full form",
+        "ghiChu": "Note",
+        "thaoTacNhanh": "Quick edit: {title}",
+        "thaoTacNhanhNgan": "Quick edit"
       }
     },
     "notifications": {
@@ -5303,7 +5356,7 @@
         "viecConMoGioViet": "Open tasks · Vietnam time · week runs Monday to Sunday",
         "taiLaiTienDo": "Reload progress",
         "taiLai": "Reload",
-        "biChan": "Blocked",
+        "biChan": "On hold",
         "mocChuaCoNguoiPhu": "Milestones without an owner",
         "mocNaoCungDaCo": "Every milestone has an owner",
         "nhacHanQuaChuongLuc": "Due reminders go to the task / milestone PIC via the bell at 09:00 on the due date.",
@@ -6625,7 +6678,7 @@
           "inProgress": "In progress",
           "done": "Done",
           "choDuyet": "In review",
-          "biChan": "Blocked",
+          "biChan": "On hold",
           "huy": "Cancelled",
           "daChepLinkMeet": "Meet link copied",
           "khongChepDuocGiuChuot": "Couldn't copy — long-press the link to copy it",
@@ -7484,7 +7537,7 @@
       },
       "taskFields": {
         "blockedReasonDialog": {
-          "chuyenSangBiChan": "Move to “Blocked”",
+          "chuyenSangBiChan": "Move to “On hold”",
           "lyDoBiChan": "Reason blocked",
           "vdChoKhachGuiFile": "E.g. Waiting for the customer's design files",
           "batBuocNhapLyDo": "A reason is required.",
@@ -8148,7 +8201,7 @@
         "colRemaining": "Remaining",
         "total": "Total",
         "close": "Done",
-        "biChanCanLyDo": "Blocked status needs a reason — enter the reason, then press Enter in the task name field to create.",
+        "biChanCanLyDo": "On hold status needs a reason — enter the reason, then press Enter in the task name field to create.",
         "hienTruongNangCao": "Show advanced fields",
         "anTruongNangCao": "Hide advanced fields",
         "themTruong": "Add fields",
@@ -9859,6 +9912,59 @@
         "groupRequired": "Choose a group"
       }
     },
+    "home": {
+      "tieuDe": "Home",
+      "dangTai": "Loading…",
+      "xemTatCa": "View all",
+      "cardError": "Could not load this card.",
+      "pageError": "Could not load Home",
+      "status": {
+        "TODO": "To do",
+        "IN_PROGRESS": "In progress",
+        "IN_REVIEW": "In review",
+        "BLOCKED": "Blocked",
+        "DONE": "Done",
+        "CANCELLED": "Cancelled"
+      },
+      "tasks": {
+        "title": "Today’s tasks",
+        "empty": "No tasks for today",
+        "homNay": "Due today",
+        "quaHan": "{days, plural, one {# day} other {# days}} overdue"
+      },
+      "customers": {
+        "title": "My clients and projects",
+        "empty": "No clients assigned yet",
+        "soDuAn": "{count, plural, one {# project} other {# projects}}",
+        "giaTriHd": "Contract value"
+      },
+      "notices": {
+        "title": "Company announcements",
+        "empty": "No announcements yet",
+        "moHub": "Open Company Hub",
+        "tab": {
+          "info": "Company Info",
+          "market": "Market Update"
+        }
+      },
+      "onboarding": {
+        "title": "Get started with Ogs OS",
+        "steps": {
+          "findTasks": {
+            "title": "Find your tasks",
+            "hint": "See tasks assigned to you in My work"
+          },
+          "openClients": {
+            "title": "Open clients and projects",
+            "hint": "View the clients and projects your team handles"
+          },
+          "submitResult": {
+            "title": "Submit results",
+            "hint": "Open a task, submit your result and send it for review"
+          }
+        }
+      }
+    },
     "accountMenu": {
       "menuTaiKhoan": "Account menu",
       "moMenuTaiKhoan": "{name} — open account menu",
@@ -9924,7 +10030,7 @@
       "IN_PROGRESS": "In progress",
       "IN_REVIEW": "In review",
       "DONE": "Done",
-      "BLOCKED": "Blocked",
+      "BLOCKED": "On hold",
       "CANCELLED": "Cancelled"
     },
     "workStage": {
@@ -12439,6 +12545,9 @@
     "khongCoQuyenXemMucChoDuyet": "You don't have permission to view items awaiting approval — CEO, Admin or Manager only",
     "maMucChoDuyetKhongHopLe": "Invalid approval item ID",
     "mucDaDuocNguoiKhacXuLy": "This item was already handled by someone else or its status changed — reload the list",
-    "buocDuyetDeTrinhKhongCoTraSua": "The Approve-to-submit step has no Request changes — open details to edit the draft directly"
+    "buocDuyetDeTrinhKhongCoTraSua": "The Approve-to-submit step has no Request changes — open details to edit the draft directly",
+    "nhapTenViecQuick": "Enter the task name.",
+    "viecCuaKhachCanFormDayDu": "Client tasks need a Client and a Brand — click “Open full form” to create it",
+    "chiBoTickDuocViecHoanThanh": "Only Done tasks can be unticked — reload the page"
   }
 }

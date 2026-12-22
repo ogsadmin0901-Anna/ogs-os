@@ -56,6 +56,8 @@ const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string
   { prefix: "components.companyHub.", words: [...V63_NAMES, "commerce", "metric", "others"] },
   // OGS-190: nút "Mở Clients" ở tab Client Overview của CEO Overview — tên mục menu V6.3.
   { prefix: "components.ceo.clientsTab.", words: V63_NAMES },
+  // OGS-196: tên 2 tab Company Hub "Company Info" / "Market Update" ở thẻ Thông báo công ty của Trang chủ — đúng tên tab trên Hub.
+  { prefix: "components.home.notices.tab.", words: ["company", "info", "market", "update"] },
   // OGS-214: tên mục / tab đúng nguyên văn spec khung V6.3 (Anna 22/12): "Team của tôi", "Agent Control" (menu Account), tab "Board"
   // của Lịch, tab "Admin" của trang Gửi góp ý.
   { prefix: "components.accountMenu.", words: [...V63_NAMES, "control"] },
