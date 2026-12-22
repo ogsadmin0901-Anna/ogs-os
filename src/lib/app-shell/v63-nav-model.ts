@@ -67,7 +67,8 @@ export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
   "ceo-overview": { key: "ceo-overview", href: V63_HREF.ceoOverview, anyOf: ["ceo.overview", "ceo.view"] },
   // OGS-196: trang thật (W02), không còn trang tạm — chặn vai ở chính trang (canOpenHome) + GET /api/v1/home.
   home: { key: "home", href: V63_HREF.home, anyOf: [] },
-  "finance-home": { key: "finance-home", href: V63_HREF.financeHome, anyOf: ["finance.view", "finance.manage"], placeholder: true },
+  // OGS-197: trang thật (W34) — chặn vai ở chính trang (canOpenFinanceHomeFor) + GET /api/v1/finance-home; luật đường dẫn vẫn cần Xem Finance.
+  "finance-home": { key: "finance-home", href: V63_HREF.financeHome, anyOf: ["finance.view", "finance.manage"] },
   "people-home": { key: "people-home", href: V63_HREF.peopleHome, anyOf: ["people.view"], placeholder: true },
   tasks: { key: "tasks", href: MY_WORK_HREF, anyOf: [] },
   calendar: { key: "calendar", href: CALENDAR_HREF, anyOf: [] },

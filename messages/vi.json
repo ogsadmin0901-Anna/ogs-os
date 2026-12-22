@@ -9965,6 +9965,49 @@
         }
       }
     },
+    "financeHome": {
+      "tieuDe": "Trang chủ Finance",
+      "dangTai": "Đang tải…",
+      "pageError": "Không tải được Trang chủ Finance",
+      "chuaCoDuLieu": "Chưa có dữ liệu",
+      "xemTatCa": "Xem tất cả",
+      "actions": {
+        "label": "Thao tác nhanh",
+        "addIncome": "+ Nhập Thu",
+        "addExpense": "+ Nhập Chi",
+        "reconcile": "Đối soát ngân hàng"
+      },
+      "stats": {
+        "receivable": "Phải thu",
+        "receivableHint": "Hóa đơn Doanh thu chưa thu đủ tới ngày {date} (gồm VAT)",
+        "payable": "Phải trả",
+        "payableHint": "Khoản chi chưa trả tới ngày {date} (gồm VAT)",
+        "bank": "Số dư ngân hàng",
+        "chuaCoSaoKe": "Chưa có sao kê",
+        "chuaGhiTaiKhoan": "Chưa ghi tài khoản",
+        "openTasks": "Việc mở",
+        "openTasksHint": "Việc Finance chưa xong mà bạn được xem"
+      },
+      "dueTasks": {
+        "title": "Việc sắp đến hạn",
+        "homNay": "Hạn hôm nay",
+        "han": "Hạn {date}"
+      },
+      "attention": {
+        "title": "Công nợ cần chú ý",
+        "soHd": "Số HĐ {no}",
+        "chuaGanKhach": "Chưa gắn khách",
+        "han": "Hạn {date}",
+        "quaHan": "Quá hạn",
+        "sapDenHan": "Sắp đến hạn",
+        "thuMotPhan": "Thu một phần",
+        "conThieu": "Còn thiếu"
+      },
+      "recurring": {
+        "title": "Lịch định kỳ tháng này",
+        "ky": "Kỳ {period}"
+      }
+    },
     "accountMenu": {
       "menuTaiKhoan": "Menu tài khoản",
       "moMenuTaiKhoan": "{name} — mở menu tài khoản",

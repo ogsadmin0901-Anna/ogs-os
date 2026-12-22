@@ -9965,6 +9965,49 @@
         }
       }
     },
+    "financeHome": {
+      "tieuDe": "Finance Home",
+      "dangTai": "Loading…",
+      "pageError": "Couldn't load Finance Home",
+      "chuaCoDuLieu": "No data yet",
+      "xemTatCa": "View all",
+      "actions": {
+        "label": "Quick actions",
+        "addIncome": "+ Record income",
+        "addExpense": "+ Record expense",
+        "reconcile": "Bank reconciliation"
+      },
+      "stats": {
+        "receivable": "Receivables",
+        "receivableHint": "Revenue invoices not fully collected as of {date} (incl. VAT)",
+        "payable": "Payables",
+        "payableHint": "Expenses not yet paid as of {date} (incl. VAT)",
+        "bank": "Bank balance",
+        "chuaCoSaoKe": "No bank statement yet",
+        "chuaGhiTaiKhoan": "No account recorded",
+        "openTasks": "Open tasks",
+        "openTasksHint": "Unfinished Finance tasks you can see"
+      },
+      "dueTasks": {
+        "title": "Tasks due soon",
+        "homNay": "Due today",
+        "han": "Due {date}"
+      },
+      "attention": {
+        "title": "Receivables to watch",
+        "soHd": "Invoice no. {no}",
+        "chuaGanKhach": "No client linked",
+        "han": "Due {date}",
+        "quaHan": "Overdue",
+        "sapDenHan": "Due soon",
+        "thuMotPhan": "Partially collected",
+        "conThieu": "Outstanding"
+      },
+      "recurring": {
+        "title": "Recurring schedule this month",
+        "ky": "Period {period}"
+      }
+    },
     "accountMenu": {
       "menuTaiKhoan": "Account menu",
       "moMenuTaiKhoan": "{name} — open account menu",
