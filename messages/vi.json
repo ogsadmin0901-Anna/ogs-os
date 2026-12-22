@@ -50,29 +50,8 @@
           "dangThuLai": "Đang thử lại…",
           "thuLai": "Thử lại"
         },
-        "list": {
-          "page": {
-            "taiThoiDiemXem": "tại thời điểm xem",
-            "ky": "Kỳ: {value}",
-            "tongQuanCEO": "Tổng quan CEO",
-            "danhSach": "Danh sách · {value}",
-            "nguon": "{scope} · Nguồn: {value}{value2}",
-            "banGhi": " · {total} bản ghi",
-            "quayLaiTongQuan": "← Quay lại Tổng quan",
-            "kyKhongHopLe": "Kỳ không hợp lệ"
-          },
-          "loading": {
-            "dangTaiDanhSach": "Đang tải danh sách"
-          }
-        },
         "loading": {
           "dangTaiTongQuanCEO": "Đang tải Tổng quan CEO"
-        },
-        "page": {
-          "tongQuanCEO": "Tổng quan CEO",
-          "tinhHinhDieuHanhTheo": "Tình hình điều hành theo kỳ — số tự đếm từ dữ liệu có sẵn, chỉ gồm những gì bạn được xem.",
-          "kyKhongHopLe": "Kỳ không hợp lệ",
-          "kyChuaCoDealDu": "Kỳ {value} chưa có deal, dự án hay việc nào cần chú ý với bộ lọc hiện tại."
         }
       },
       "error": {
@@ -1127,90 +1106,110 @@
       }
     },
     "ceo": {
-      "ceoCards": {
-        "moDanhSach": "{value}: {count} — mở danh sách",
-        "xemDanhSach": "Xem danh sách →",
-        "ky": "Kỳ: {value}",
-        "capNhatLuc": "Cập nhật lúc {updatedAt}",
-        "nguon": "Nguồn: {deals}",
-        "nguon2": "Nguồn: {projects}",
-        "taskQuaHanChoDuyet": "Việc quá hạn / chờ duyệt",
-        "quaHanChoDuyetTai": "Quá hạn: {period} · Chờ duyệt: tại thời điểm xem",
-        "nguon3": "Nguồn: {overdue}",
-        "quaHan": "Quá hạn",
-        "choDuyet": "Chờ duyệt",
-        "duKienThuVsDa": "Dự kiến thu so với Đã đối soát",
-        "nguonChuaCo": "Nguồn: chưa có",
-        "agentAiTask": "Agent AI: {overdue} quá hạn · {review} chờ duyệt",
-        "cachDemDeal": "Cách đếm: deal đang mở có Hạn ≤ ngày cuối kỳ (gồm quá hạn); deal chưa có Hạn không tính vào số chính, đếm riêng ở dòng \"chưa có ngày chốt\".",
-        "chuaCoNgayChot": "Chưa có ngày chốt: {count}",
-        "khachHang": "Khách hàng",
-        "tongKhachAria": "Tổng khách: {count}",
-        "khachMoiTrongKy": "+{count} khách mới trong kỳ",
-        "theoTrangThai": "Số khách theo trạng thái hồ sơ",
-        "chuaCoTrangThai": "Chưa có trạng thái",
-        "moDanhSachKhach": "{name}: {count} khách — mở danh sách khách",
-        "chuaCoKhach": "Chưa có khách nào trong các không gian CRM bạn được xem.",
-        "theoPic": "Theo PIC",
-        "theoNguon": "Theo nguồn lead",
-        "khac": "Khác",
-        "chuaCoPic": "Chưa có PIC",
-        "chuaCoNguon": "Chưa có nguồn",
-        "cachDemKhach": "Tổng = khách hiện có (không theo kỳ) · Khách mới = ngày tạo trong {period}",
-        "nguonKhach": "Nguồn: Khách – mọi không gian CRM bạn được xem",
-        "viecChuaGanNguoi": "Việc chưa gán người",
-        "cachDemViecChuaGan": "Cách đếm: việc của người (không tính Agent AI) chưa có người làm, chưa Xong / chưa Hủy, ở mọi không gian — không theo kỳ đang chọn.",
-        "moViecChuaGan": "Việc chưa gán người: {count} — mở Tất cả việc",
-        "moTatCaViec": "Mở Tất cả việc →"
-      },
-      "ceoExportButton": {
-        "daXuatDong": "Đã xuất {count} dòng",
-        "khongXuatDuocCSV": "Không xuất được CSV",
-        "dangXuat": "Đang xuất…",
-        "xuatCSV": "Xuất CSV"
-      },
-      "ceoFilterBar": {
-        "moiTeam": "Mọi nhóm",
-        "ngungSuDung": "{name} (ngừng sử dụng)",
-        "moiKhach": "Mọi khách",
-        "tuNgay": "Từ ngày",
-        "denNgay": "Đến ngày",
-        "thangNay": "Tháng này",
-        "team": "Nhóm",
-        "khongCoTeam": "Không có nhóm",
-        "khach": "Khách",
-        "khongTimThayKhach": "Không tìm thấy khách",
-        "xoaLoc": "Xoá lọc",
-        "dangTai": "Đang tải…"
-      },
-      "ceoListTable": {
-        "khongCoBanGhiNao": "Không có bản ghi nào khớp",
-        "thuDoiKyHoacBo": "Thử đổi kỳ hoặc bỏ bớt bộ lọc nhóm / Khách.",
-        "ketThuc": "Kết thúc",
-        "han": "Hạn",
-        "ma": "Mã",
-        "ten": "Tên",
-        "space": "Không gian",
-        "trangThai": "Trạng thái",
-        "chuaCo": "Chưa có",
-        "dong": "Dòng {first}–{value} / {total}",
-        "phanTrang": "Phân trang",
-        "truoc": "← Trước",
-        "trang": "Trang {page} / {pageCount}",
-        "sau": "Sau →",
-        "picValue": "PIC: {value}",
-        "chuaCoPic": "Chưa có PIC",
-        "dueValue": "{label}: {value}",
-        "danhSachBanGhi": "Danh sách bản ghi"
-      },
       "ceoUi": {
-        "breadcrumb": "Đường dẫn trang",
-        "tongQuanCEO": "Tổng quan CEO",
-        "dieuHanh": "Điều hành",
-        "khongCoQuyenTruyCap": "Không có quyền truy cập",
-        "nhoQuanTriVienGan": "{CEO_DENIED}. Nhờ quản trị viên gán quyền qua Vai trò nếu bạn cần xem.",
-        "veTrangChu": "Về trang chủ",
-        "chonLaiKyOThanh": "{message}. Chọn lại kỳ ở thanh lọc để xem số liệu."
+        "breadcrumb": "Đường dẫn trang"
+      },
+      "ops": {
+        "phuDeTab": "Tiền hợp đồng, tiền đã thu, ngân sách theo tháng và việc đang chờ CEO duyệt. Mọi số tiền tính trước VAT.",
+        "filter": {
+          "thangLabel": "Tháng",
+          "thang": "Tháng {month}/{year}",
+          "trangThaiHd": "Trạng thái HĐ",
+          "moiTrangThai": "Mọi trạng thái",
+          "xoaLoc": "Xoá lọc",
+          "dangTai": "Đang tải…"
+        },
+        "chuaCo": "Chưa có",
+        "cardsAria": "5 thẻ tiền của tháng đang chọn — bấm thẻ để mở danh sách",
+        "cards": {
+          "value": "Giá trị HĐ",
+          "collected": "Đã thu",
+          "receivable": "Còn phải thu",
+          "budget": "Ngân sách",
+          "spent": "Đã chi"
+        },
+        "hint": {
+          "value": "Hợp đồng và phụ lục ký trong tháng",
+          "collected": "{pct} giá trị HĐ đã thu",
+          "receivable": "Hóa đơn xuất đến hết tháng, chưa thu đủ",
+          "budget": "Ngân sách đã duyệt của kỳ",
+          "budgetMissing": "Kỳ này chưa có ngân sách đã duyệt",
+          "spent": "{pct} ngân sách đã chi"
+        },
+        "soHopDong": "{contracts} hợp đồng · {annexes} phụ lục khớp bộ lọc",
+        "list": {
+          "tieuDe": "Danh sách · {card}",
+          "phuDe": "{count} dòng · Nguồn: {source}",
+          "nguon": {
+            "value": "Hợp đồng và phụ lục ký trong tháng",
+            "collected": "chặng thu đã nối giao dịch ngân hàng trong tháng",
+            "receivable": "hóa đơn xuất đến hết tháng chưa thu đủ",
+            "budget": "ngân sách đã duyệt của kỳ",
+            "spent": "yêu cầu chi được chi của các ngân sách trong kỳ"
+          },
+          "dong": "Đóng danh sách",
+          "tong": "Tổng",
+          "trong": "Không có dòng nào khớp bộ lọc.",
+          "ma": "Mã",
+          "ten": "Tên",
+          "loai": "Loại",
+          "hopDong": "Hợp đồng",
+          "phuLuc": "Phụ lục",
+          "trangThaiHd": "Trạng thái HĐ",
+          "ngayKy": "Ngày ký",
+          "giaTriTruocVat": "Giá trị trước VAT",
+          "hoaDon": "Hóa đơn",
+          "giaoDich": "Giao dịch NH",
+          "ngayGiaoDich": "Ngày giao dịch",
+          "tienChang": "Tiền chặng (gồm VAT)",
+          "daThuTruocVat": "Đã thu trước VAT",
+          "ngayXuat": "Ngày xuất",
+          "hanThanhToan": "Hạn thanh toán",
+          "quaHan": "Quá hạn",
+          "conPhaiThuTruocVat": "Còn phải thu trước VAT",
+          "duAn": "Dự án",
+          "khach": "Khách",
+          "nhan": "Nhãn",
+          "nganSach": "Ngân sách",
+          "khoanChi": "Khoản chi",
+          "nguoiYeuCau": "Người yêu cầu",
+          "ngayDuyet": "Ngày được chi",
+          "soTienChi": "Số tiền chi"
+        },
+        "approvals": {
+          "tieuDe": "Chờ CEO duyệt",
+          "phuDe": "{count} mục — cùng danh sách với nút Chờ tôi duyệt",
+          "trong": "Không có mục nào đang chờ duyệt",
+          "viec": "Việc",
+          "tu": "Từ",
+          "loai": "Loại"
+        },
+        "debt": {
+          "tieuDe": "Còn phải thu & quá hạn",
+          "tongQuaHan": "Tổng tiền quá hạn:",
+          "soHoaDon": "({count} hóa đơn đã qua hạn thanh toán mà chưa thu đủ)"
+        },
+        "debtNote": "Còn phải thu là phần đã xuất hóa đơn chưa thu. Phần chưa xuất hóa đơn không tính vào công nợ.",
+        "canQuyenFinance": "Cần quyền Xem tài chính để xem số tiền."
+      },
+      "clientsTab": {
+        "phuDeTab": "Khách theo trạng thái, số khách và doanh thu từ đầu năm đến nay.",
+        "bangTieuDe": "Khách theo trạng thái",
+        "kyDoanhThu": "Doanh thu trước VAT từ {from} đến {to}",
+        "moClients": "Mở Clients",
+        "trong": "Chưa có khách nào trong phạm vi bạn được xem.",
+        "trangThai": "Trạng thái",
+        "soKhach": "Số khách",
+        "doanhThu": "Doanh thu",
+        "tongCong": "Tổng cộng",
+        "chuaCoTrangThai": "Chưa có trạng thái",
+        "khongCoQuyenTien": "Không có quyền xem số tiền",
+        "ghiChuDoanhThu": "Doanh thu = hóa đơn loại Doanh thu gắn được khách (hóa đơn → hợp đồng → dự án → khách). Hóa đơn chưa gắn được khách không tính.",
+        "bieuDoTieuDe": "Tỷ trọng theo trạng thái",
+        "bieuDoPhuDe": "Mỗi trạng thái: % số khách và % doanh thu trên tổng",
+        "bieuDoDongAria": "{status}: {count} số khách, {revenue} doanh thu",
+        "phanTramKhach": "% số khách",
+        "phanTramDoanhThu": "% doanh thu"
       }
     },
     "chat": {
@@ -3027,7 +3026,9 @@
         "timMaVENTenMa": "Tìm mã VEN, tên, mã số thuế…",
         "outstanding": "Còn phải thu",
         "daysOverdue": "Số ngày quá hạn",
-        "loaiDoanhThu": "Loại doanh thu"
+        "loaiDoanhThu": "Loại doanh thu",
+        "chuaCoDuLieu": "Chưa có dữ liệu",
+        "khongCoBanGhiTheoBoLoc": "Không có bản ghi nào theo bộ lọc đang chọn."
       },
       "annexes": {
         "hoacDanLink": "hoặc dán link",
@@ -3098,6 +3099,55 @@
           "SIGNED": "Đã ký",
           "PROJECT_ISSUED": "Đã cấp PRJ"
         }
+      },
+      "frame": {
+        "thanhTab": "Các tab Finance",
+        "mucCon": "Mục con của {tab}",
+        "boLocChung": "Bộ lọc chung",
+        "client": "Client",
+        "brand": "Brand",
+        "tatCa": "Tất cả",
+        "khongGan": "Không gắn",
+        "trangThai": "Trạng thái",
+        "tuDen": "Từ ngày – Đến ngày",
+        "thangNay": "Tháng này",
+        "thangTruoc": "Tháng trước",
+        "xoaBoLoc": "Xóa bộ lọc",
+        "dangTai": "Đang tải dữ liệu Finance…",
+        "daTra": "Đã trả",
+        "chuaTra": "Chưa trả",
+        "dangXayDung": "Đang xây dựng"
+      },
+      "dashboard": {
+        "tinhTheoNgay": "Số liệu tính tới ngày {date} (ngày Đến của bộ lọc).",
+        "doanhThuThang": "Doanh thu ghi nhận tháng (chưa VAT)",
+        "doanhThuGoiY": "Chỉ hóa đơn loại Doanh thu — không gồm Đặt cọc và Thu hộ",
+        "soDuNganHang": "Số dư ngân hàng",
+        "toiNgay": "Tiền vào trừ tiền ra tới ngày {date}",
+        "khongTheoBoLoc": "Không theo bộ lọc Client/Brand",
+        "phaiThu": "Phải thu (AR)",
+        "phaiThuGoiY": "Hóa đơn Doanh thu chưa thu đủ tới ngày {date} (gồm VAT)",
+        "phaiTra": "Phải trả (AP)",
+        "phaiTraGoiY": "Khoản chi chưa trả tới ngày {date} (gồm VAT)",
+        "pnlTieuDe": "P&L 3 tháng gần nhất",
+        "pnlGoiY": "Số thực tế, trước VAT — cùng dòng và cách tính của tab P&L",
+        "chuaCoDuLieu": "Chưa có dữ liệu theo bộ lọc đang chọn."
+      },
+      "tasks": {
+        "tieuDe": "Việc FIN",
+        "goiY": "Việc thuộc Không gian Finance, cùng bản ghi với màn Công việc · {shown}/{total} việc",
+        "ma": "Mã",
+        "ten": "Tên",
+        "nguoiLam": "Người làm",
+        "chuaGan": "Chưa gán",
+        "han": "Hạn",
+        "trangThai": "Trạng thái",
+        "moViec": "Mở việc",
+        "chuaCoDuLieu": "Chưa có dữ liệu",
+        "chuaCoDuLieuGoiY": "Không có việc FIN nào theo bộ lọc. Chỉ hiện việc bạn xem được ở màn Công việc (cần là thành viên nhóm HR & FIN).",
+        "chuaCoHan": "Chưa có hạn",
+        "ghiChuHan": "Lọc Từ–Đến theo hạn của việc. Việc chưa có hạn luôn hiện, xếp cuối bảng.",
+        "conNua": "Còn {n} việc nữa — thu hẹp bộ lọc để xem"
       }
     },
     "goals": {
@@ -3910,21 +3960,13 @@
       "myWorkSections": {
         "nhomViec": "Loại việc",
         "tasks": "Việc của tôi",
-        "deals": "Deal tôi phụ trách",
         "ai": "AI cần tôi xử lý",
         "kindTask": "Việc",
-        "kindDeal": "Deal",
         "kindAi": "Việc của agent AI",
         "dangTai": "Đang tải danh sách…",
         "khongTaiDuoc": "Không tải được danh sách",
-        "dealsEmptyTitle": "Không có Deal nào đang mở",
-        "dealsEmptyHint": "Deal bạn phụ trách (chưa Thắng / Thua) sẽ hiện ở đây.",
         "aiEmptyTitle": "Không có việc AI nào cần bạn xử lý",
         "aiEmptyHint": "Việc agent chờ bạn duyệt mã, bước chờ bạn, việc cần người giao cho bạn và việc PO đề xuất trong dự án bạn phụ trách sẽ hiện ở đây.",
-        "chuaCoKhach": "Chưa có khách",
-        "chuaCoStage": "Chưa có giai đoạn",
-        "duKienChot": "Dự kiến chốt {date}",
-        "soDeal": "{count} Deal đang mở",
         "soViecAi": "{count} việc cần bạn xử lý",
         "groupCodeReview": "Chờ duyệt mã",
         "groupHumanStep": "Bước chờ bạn",
@@ -3973,7 +4015,28 @@
         "khongCoViecNgay": "Ngày này chưa có việc nào",
         "khongCoViecTuan": "Tuần này chưa có việc nào",
         "khongCoViecThang": "Tháng này chưa có việc nào",
-        "khongKhop": "Không có việc nào khớp bộ lọc. Đổi ô lọc, ưu tiên hoặc không gian để xem thêm việc."
+        "khongCoViecKhopKy": "Không có việc khớp bộ lọc trong kỳ này."
+      },
+      "myWorkSpaces": {
+        "lichNho": "Lịch tháng",
+        "thangTruoc": "Tháng trước",
+        "thangSau": "Tháng sau",
+        "ngayCoViec": "{date} · có việc",
+        "khongGianCongViec": "Không gian công việc",
+        "tatCaDuAn": "Tất cả dự án",
+        "timViec": "Tìm việc...",
+        "timViecAria": "Tìm việc theo tên hoặc ghi chú",
+        "xoaTuKhoa": "Xoá từ khoá",
+        "tagFin": "FIN",
+        "tagAgent": "Agent AI",
+        "tagPrivate": "Riêng tư",
+        "tagOverdue": "Quá hạn",
+        "nhanViec": "Nhãn của việc",
+        "chuyenTiepTu": "Chuyển tiếp từ {date}",
+        "daXongTong": "{done}/{total} việc đã xong",
+        "taoViecO": "Tạo việc ở {name}",
+        "chuaCoViecTrongKy": "Chưa có việc trong kỳ này.",
+        "chuaCoHan": "Chưa có hạn"
       }
     },
     "notifications": {
@@ -9920,24 +9983,6 @@
       "notes": "Ghi chú",
       "createdAt": "Ngày tạo"
     },
-    "ceoKind": {
-      "deals": "Deal cần chốt",
-      "projects": "Dự án đang chạy",
-      "overdue": "Việc quá hạn",
-      "review": "Việc chờ duyệt"
-    },
-    "ceoKindSource": {
-      "deals": "Deal – mọi không gian CRM bạn được xem",
-      "projects": "Dự án – mọi không gian bạn được xem",
-      "overdue": "Việc – mọi không gian bạn được xem",
-      "review": "Việc – mọi không gian bạn được xem"
-    },
-    "ceo": {
-      "CEO_NOT_AVAILABLE": "Chưa có",
-      "CEO_NO_REVIEW_REASON": "hệ thống chưa có trạng thái Chờ duyệt",
-      "CEO_NO_SPACE_REASON": "bạn chưa được xem không gian nào",
-      "CEO_REVENUE_REASON": "chưa có nguồn số thu / đối soát"
-    },
     "nav": {
       "label": {
         "my-work": "Việc của tôi",
@@ -10143,11 +10188,6 @@
       "AGENT_PICKS_LABEL": "Để agent chọn",
       "UNTESTED_HEADING": "Chưa kiểm thử được — PIC cần kiểm tay trước khi duyệt",
       "MERGE_CONFLICT_NOTICE": "Chưa gộp — mã xung đột với nhánh phát triển. Agent Dev đang giải xung đột, sau đó kiểm lại (Agent Review → UI/UX → Agent Tester) và cần duyệt lại.",
-      "CEO_DATE_ERROR": "Ngày không hợp lệ",
-      "CEO_DENIED": "Bạn không có quyền xem Tổng quan CEO",
-      "CEO_NOT_AVAILABLE": "Chưa có",
-      "CEO_PERIOD_ERROR": "Từ ngày phải trước hoặc bằng Đến ngày",
-      "CEO_REVENUE_REASON": "chưa có nguồn số thu / đối soát",
       "TASK_GONE": "Việc không còn",
       "TASK_HIDDEN": "Việc bạn không có quyền xem",
       "WEBSITE_INVALID": "Website phải bắt đầu bằng http:// hoặc https://",
@@ -10411,14 +10451,15 @@
       "OUT": "Ra"
     },
     "financeTab": {
-      "contracts": "Hợp đồng",
-      "invoices": "Hóa đơn",
-      "expenses": "Khoản chi",
-      "bank": "Giao dịch NH",
-      "vendors": "Nhà cung cấp",
-      "pnl": "Doanh thu / Chi phí / Lợi nhuận",
-      "locks": "Khóa kỳ",
-      "annexes": "Phụ lục"
+      "dashboard": "Dashboard",
+      "tasks": "Tasks",
+      "revenue": "Revenue & Invoice",
+      "expense": "Expense & Payment",
+      "bank": "Bank Transactions",
+      "reconciliation": "Bank Reconciliation",
+      "arap": "AR & AP Tracker",
+      "pnl": "P&L",
+      "model2027": "Financial Model 2027"
     },
     "finContractStatus": {
       "REVIEW": "Đang review HD",
@@ -10878,6 +10919,15 @@
       "client": "Clients",
       "finance_legal": "Finance – Pháp lý",
       "people": "People"
+    },
+    "financeSub": {
+      "invoices": "Hóa đơn",
+      "contracts": "Hợp đồng",
+      "annexes": "Phụ lục",
+      "expenses": "Khoản chi",
+      "vendors": "Nhà cung cấp",
+      "report": "Báo cáo",
+      "locks": "Khóa kỳ"
     }
   },
   "serverErrors": {
@@ -12027,6 +12077,7 @@
     "khoaQuyenKhongCoTrong": "Khoá quyền không có trong danh mục",
     "chonKhongGianChoViec": "Chọn Không gian cho việc",
     "vaiTroCuaBanKhongDuocTao": "Vai trò của bạn không được tạo việc ở Không gian này",
+    "ceoChiXemVaDuyetViecFin": "CEO chỉ xem và duyệt việc Finance — tạo, sửa, xoá việc FIN do Finance, Kế toán hoặc Quản trị làm",
     "chonNhanCuaKhach": "Chọn nhãn của khách",
     "nhanKhongThuocKhach": "Nhãn không thuộc khách đã chọn",
     "nhanNayDaAn": "Nhãn này đã ẩn — chọn nhãn khác",

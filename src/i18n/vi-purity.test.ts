@@ -45,11 +45,17 @@ const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string
   { prefix: "components.os.mobileTabBar.tabs.", words: V63_NAMES },
   { prefix: "common.permissionCatalog.", words: V63_NAMES },
   { prefix: "serverErrors.", words: V63_NAMES },
+  // OGS-201: tên 9 tab Finance đúng nguyên văn Mockup V6.3 màn W09 (Anna 20/12) + "Client" / "Brand" của bộ lọc chung.
+  { prefix: "common.financeTab.", words: ["dashboard", "tasks", "revenue", "invoice", "expense", "payment", "bank", "transactions", "reconciliation", "tracker", "financial", "model"] },
+  { prefix: "components.finance.frame.", words: V63_NAMES },
+  { prefix: "components.finance.dashboard.", words: V63_NAMES },
   // OGS-204: thanh 5 tab People đúng tên Mockup V6.3 màn W10 ("All Staff", nhãn vùng "People").
   { prefix: "components.hr.hrUi.", words: [...V63_NAMES, "all"] },
   // OGS-207: Bộ phận + chip nhóm Company Hub đúng tên Mockup V6.3 màn W13 (Anna 21/12): "Commercial", "Đào tạo E-commerce", "Metric",
   // "Others".
   { prefix: "components.companyHub.", words: [...V63_NAMES, "commerce", "metric", "others"] },
+  // OGS-190: nút "Mở Clients" ở tab Client Overview của CEO Overview — tên mục menu V6.3.
+  { prefix: "components.ceo.clientsTab.", words: V63_NAMES },
 ];
 
 function allowedWord(key: string, word: string): boolean {

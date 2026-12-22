@@ -1,0 +1,399 @@
+// Tab "Điều hành" của CEO Overview (OGS-190, V6.3 CEO · 02) — luật THUẦN (không db), dùng chung trang và test (ceo-ops-model.test.ts).
+// 5 thẻ: Giá trị HĐ · Đã thu · Còn phải thu · Ngân sách · Đã chi. Thẻ và danh sách mở từ thẻ đi qua CÙNG 1 hàm dựng dòng (opsRows) →
+// số trên thẻ luôn = dòng Tổng của danh sách. Mọi số tiền trước VAT.
+//  - Giá trị HĐ: hợp đồng + phụ lục (FinContract kind CONTRACT / ANNEX) có ngày ký trong tháng.
+//  - Đã thu: chặng thu đích OGS đã nối giao dịch ngân hàng chiều Vào, ngày giao dịch trong tháng; số trước VAT theo hóa đơn
+//    (tiền chặng × trước VAT / gồm VAT của hóa đơn), không lấy số tiền giao dịch.
+//  - Còn phải thu: hóa đơn xuất (issueDate) đến hết tháng mà chưa thu đủ (tính các chặng đã về OGS đến hết tháng) — phần còn lại trước VAT.
+//    Quá hạn: phần còn phải thu có hạn thanh toán đã qua (tháng đã qua: qua hết tháng; tháng này: trước hôm nay).
+//  - Ngân sách / Đã chi (OGS-178): ngân sách đã duyệt của kỳ = tháng; Đã chi = yêu cầu chi "Được chi" của các ngân sách đó. Kỳ không có
+//    ngân sách nào → "Chưa có" (không hiện 0), % "—".
+// Bộ lọc Trạng thái HĐ = cột status của hợp đồng Finance (8 giá trị finance-catalog.ts). Ngân sách khớp khi dự án của ngân sách có hợp
+// đồng ở trạng thái đó.
+
+import { addDays, isYmd, type Ymd } from "@/lib/calendar-time";
+import { CONTRACT_STATUSES, CONTRACT_STATUS_CODE, type ContractStatus } from "@/lib/finance/finance-catalog";
+import { legCountsAsReceived, withVat } from "@/lib/finance/finance-formulas";
+
+export const OPS_CARDS = ["value", "collected", "receivable", "budget", "spent"] as const;
+export type OpsCard = (typeof OPS_CARDS)[number];
+export const isOpsCard = (v: unknown): v is OpsCard => typeof v === "string" && (OPS_CARDS as readonly string[]).includes(v);
+
+/** Nhãn tiếng Việt của thẻ (breadcrumb danh sách — nav-trail-model). Giao diện đọc messages components.ceo.ops.cards.<thẻ>. */
+export const OPS_CARD_LABEL: Readonly<Record<OpsCard, string>> = {
+  value: "Giá trị HĐ",
+  collected: "Đã thu",
+  receivable: "Còn phải thu",
+  budget: "Ngân sách",
+  spent: "Đã chi",
+};
+
+/** Tham số URL của tab Điều hành (breadcrumb OGS-63 chỉ nhớ đúng các tham số này). */
+export const OPS_URL_KEYS = ["tab", "month", "status", "card"] as const;
+
+export type RawParams = Record<string, string | string[] | undefined>;
+const first = (v: string | string[] | undefined): string => (Array.isArray(v) ? (v[0] ?? "") : (v ?? "")).trim();
+
+/** Mã trạng thái HĐ trên URL (REVIEW, SIGNED…) ↔ chữ lưu ở DB. */
+const STATUS_BY_CODE: ReadonlyMap<string, ContractStatus> = new Map(CONTRACT_STATUSES.map((s) => [CONTRACT_STATUS_CODE[s], s]));
+export const contractStatusFromCode = (code: string): ContractStatus | null => STATUS_BY_CODE.get(code) ?? null;
+
+export interface OpsQuery {
+  /** "YYYY-MM". */
+  month: string;
+  /** Trạng thái HĐ (chữ DB); null = mọi trạng thái. */
+  status: ContractStatus | null;
+  card: OpsCard | null;
+}
+
+const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
+export const isMonth = (v: string): boolean => {
+  const m = MONTH_RE.exec(v);
+  return !!m && Number(m[1]) >= 2000 && Number(m[1]) <= 2100;
+};
+
+/**
+ * Đọc URL. Tháng thiếu / sai → tháng chứa `today`; link cũ của OGS-36 (?from=YYYY-MM-DD) → tháng của ngày đó. Trạng thái lạ → mọi
+ * trạng thái. Thẻ lạ → không mở danh sách.
+ */
+export function parseOpsQuery(params: RawParams, today: Ymd): OpsQuery {
+  const rawMonth = first(params.month);
+  const legacyFrom = first(params.from);
+  const month = isMonth(rawMonth) ? rawMonth : isYmd(legacyFrom) && isMonth(legacyFrom.slice(0, 7)) ? legacyFrom.slice(0, 7) : today.slice(0, 7);
+  const card = first(params.card);
+  return { month, status: contractStatusFromCode(first(params.status)), card: isOpsCard(card) ? card : null };
+}
+
+/** Link tab Điều hành giữ tháng + trạng thái (+ thẻ). */
+export function opsHref(q: Pick<OpsQuery, "month" | "status"> & { card?: OpsCard | null }): string {
+  const sp = new URLSearchParams({ tab: "ops", month: q.month });
+  if (q.status) sp.set("status", CONTRACT_STATUS_CODE[q.status]);
+  if (q.card) sp.set("card", q.card);
+  return `/ceo?${sp.toString()}`;
+}
+
+/** "2026-12-31" → "31/12/2026". */
+export const fmtYmd = (d: Ymd): string => d.split("-").reverse().join("/");
+
+/** Ngày đầu / cuối của tháng "YYYY-MM". */
+export function monthBounds(month: string): { from: Ymd; to: Ymd } {
+  const y = Number(month.slice(0, 4));
+  const m = Number(month.slice(5, 7));
+  const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+  return { from: `${month}-01`, to: addDays(next, -1) };
+}
+
+/** Tháng cộng / trừ `delta` tháng. */
+export function shiftMonth(month: string, delta: number): string {
+  const idx = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + delta;
+  return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
+}
+
+/** Lựa chọn ô Tháng: từ tháng 1 của 2 năm trước tới tháng 12 năm nay (mới nhất trước); tháng đang chọn ngoài khoảng vẫn có. */
+export function monthOptions(today: Ymd, selected: string): string[] {
+  const year = Number(today.slice(0, 4));
+  const out: string[] = [];
+  for (let m = `${year}-12`; m >= `${year - 2}-01`; m = shiftMonth(m, -1)) out.push(m);
+  if (!out.includes(selected)) out.push(selected);
+  return out.sort().reverse();
+}
+
+// ---------- Dữ liệu đầu vào (đã đọc từ DB) ----------
+
+export interface OpsContractFact {
+  id: string;
+  code: string;
+  title: string;
+  /** CONTRACT | ANNEX. */
+  kind: string;
+  status: string;
+  signedYmd: Ymd | null;
+  valueExVat: number;
+}
+
+export interface OpsLegFact {
+  id: string;
+  route: string;
+  /** Tiền chặng (gồm VAT như hóa đơn). */
+  amount: number;
+  /** Chiều giao dịch ngân hàng đã nối; null = chưa nối. */
+  bankDirection: string | null;
+  bankYmd: Ymd | null;
+  bankCode: string | null;
+}
+
+export interface OpsInvoiceFact {
+  id: string;
+  code: string;
+  contractCode: string;
+  contractStatus: string;
+  issueYmd: Ymd | null;
+  dueYmd: Ymd | null;
+  amountExVat: number;
+  vatRate: number;
+  legs: readonly OpsLegFact[];
+}
+
+export interface OpsSpendFact {
+  id: string;
+  item: string;
+  amount: number;
+  /** APPROVED (Được chi) | BLOCKED | OVER_LIMIT. */
+  result: string;
+  decidedYmd: Ymd;
+  requesterName: string | null;
+}
+
+export interface OpsBudgetFact {
+  id: string;
+  /** "YYYY-MM". */
+  period: string;
+  /** DRAFT | SUBMITTED | APPROVED. */
+  status: string;
+  amountLimit: number;
+  projectName: string;
+  brandName: string;
+  customerName: string | null;
+  /** Link hồ sơ khách (nơi xem ngân sách của nhãn); null = không mở được. */
+  href: string | null;
+  /** Trạng thái các hợp đồng Finance của dự án (hợp đồng thuộc dự án + hợp đồng đã cấp dự án). */
+  contractStatuses: readonly string[];
+  spends: readonly OpsSpendFact[];
+}
+
+export interface OpsFacts {
+  contracts: readonly OpsContractFact[];
+  invoices: readonly OpsInvoiceFact[];
+  budgets: readonly OpsBudgetFact[];
+}
+
+// ---------- Dòng danh sách ----------
+
+export interface ValueRow {
+  id: string;
+  code: string;
+  title: string;
+  kind: string;
+  status: string;
+  signedYmd: Ymd | null;
+  amount: number;
+  href: string;
+}
+
+export interface CollectedRow {
+  /** id chặng thu. */
+  id: string;
+  invoiceCode: string;
+  contractCode: string;
+  bankCode: string | null;
+  bankYmd: Ymd | null;
+  /** Tiền chặng gồm VAT (để đối chiếu). */
+  gross: number;
+  /** Trước VAT — số cộng vào thẻ. */
+  amount: number;
+  href: string;
+}
+
+export interface ReceivableRow {
+  id: string;
+  code: string;
+  contractCode: string;
+  issueYmd: Ymd | null;
+  dueYmd: Ymd | null;
+  /** Phần chưa thu, trước VAT. */
+  amount: number;
+  overdue: boolean;
+  href: string;
+}
+
+export interface BudgetRow {
+  id: string;
+  projectName: string;
+  brandName: string;
+  customerName: string | null;
+  amount: number;
+  href: string | null;
+}
+
+export interface SpentRow {
+  id: string;
+  item: string;
+  projectName: string;
+  requesterName: string | null;
+  decidedYmd: Ymd;
+  amount: number;
+  href: string | null;
+}
+
+export type OpsRows =
+  | { card: "value"; rows: ValueRow[] }
+  | { card: "collected"; rows: CollectedRow[] }
+  | { card: "receivable"; rows: ReceivableRow[] }
+  | { card: "budget"; rows: BudgetRow[] }
+  | { card: "spent"; rows: SpentRow[] };
+
+const contractHref = (id: string) => `/finance/contracts/${id}`;
+const invoiceHref = (id: string) => `/finance/invoices/${id}`;
+
+const matchesStatus = (filter: ContractStatus | null, status: string): boolean => filter === null || status === filter;
+const inRange = (d: Ymd | null, from: Ymd, to: Ymd): d is Ymd => d !== null && d >= from && d <= to;
+
+/** Tiền chặng (gồm VAT) → trước VAT theo hóa đơn. Hóa đơn 0 đồng → 0. */
+export function legExVat(legAmount: number, invoice: Pick<OpsInvoiceFact, "amountExVat" | "vatRate">): number {
+  const gross = withVat(invoice.amountExVat, invoice.vatRate);
+  return gross > 0 ? Math.round((legAmount * invoice.amountExVat) / gross) : 0;
+}
+
+const legReceived = (l: OpsLegFact) => legCountsAsReceived({ route: l.route, amount: l.amount, bankDirection: l.bankDirection });
+
+/** Ngày dùng để xét quá hạn: tháng đã qua → hết tháng (hạn ≤ ngày cuối tháng là quá hạn); tháng này / sau → hạn trước hôm nay. */
+export function overdueCutoff(monthEnd: Ymd, today: Ymd): Ymd {
+  return monthEnd < today ? addDays(monthEnd, 1) : today;
+}
+
+function valueRows(facts: OpsFacts, q: OpsQuery): ValueRow[] {
+  const { from, to } = monthBounds(q.month);
+  return facts.contracts
+    .filter((c) => inRange(c.signedYmd, from, to) && matchesStatus(q.status, c.status))
+    .map((c) => ({ id: c.id, code: c.code, title: c.title, kind: c.kind, status: c.status, signedYmd: c.signedYmd, amount: c.valueExVat, href: contractHref(c.id) }))
+    .sort((a, b) => (a.signedYmd ?? "").localeCompare(b.signedYmd ?? "") || a.code.localeCompare(b.code));
+}
+
+function collectedRows(facts: OpsFacts, q: OpsQuery): CollectedRow[] {
+  const { from, to } = monthBounds(q.month);
+  const out: CollectedRow[] = [];
+  for (const inv of facts.invoices) {
+    if (!matchesStatus(q.status, inv.contractStatus)) continue;
+    for (const l of inv.legs) {
+      if (!legReceived(l) || !inRange(l.bankYmd, from, to)) continue;
+      out.push({
+        id: l.id,
+        invoiceCode: inv.code,
+        contractCode: inv.contractCode,
+        bankCode: l.bankCode,
+        bankYmd: l.bankYmd,
+        gross: l.amount,
+        amount: legExVat(l.amount, inv),
+        href: invoiceHref(inv.id),
+      });
+    }
+  }
+  return out.sort((a, b) => (a.bankYmd ?? "").localeCompare(b.bankYmd ?? "") || a.invoiceCode.localeCompare(b.invoiceCode) || a.id.localeCompare(b.id));
+}
+
+function receivableRows(facts: OpsFacts, q: OpsQuery, today: Ymd): ReceivableRow[] {
+  const { to } = monthBounds(q.month);
+  const cutoff = overdueCutoff(to, today);
+  const out: ReceivableRow[] = [];
+  for (const inv of facts.invoices) {
+    if (!matchesStatus(q.status, inv.contractStatus) || inv.issueYmd === null || inv.issueYmd > to) continue;
+    const gross = withVat(inv.amountExVat, inv.vatRate);
+    if (gross <= 0) continue;
+    const received = inv.legs.reduce((s, l) => (legReceived(l) && l.bankYmd !== null && l.bankYmd <= to ? s + l.amount : s), 0);
+    const outstanding = gross - received;
+    if (outstanding <= 0) continue;
+    out.push({
+      id: inv.id,
+      code: inv.code,
+      contractCode: inv.contractCode,
+      issueYmd: inv.issueYmd,
+      dueYmd: inv.dueYmd,
+      amount: Math.round((outstanding * inv.amountExVat) / gross),
+      overdue: inv.dueYmd !== null && inv.dueYmd < cutoff,
+      href: invoiceHref(inv.id),
+    });
+  }
+  return out.sort((a, b) => (a.dueYmd ?? "9999").localeCompare(b.dueYmd ?? "9999") || a.code.localeCompare(b.code));
+}
+
+/** Ngân sách đã duyệt của kỳ = tháng, khớp bộ lọc trạng thái HĐ (qua hợp đồng của dự án). */
+function budgetsInScope(facts: OpsFacts, q: OpsQuery): OpsBudgetFact[] {
+  return facts.budgets.filter(
+    (b) => b.period === q.month && b.status === "APPROVED" && (q.status === null || b.contractStatuses.includes(q.status)),
+  );
+}
+
+function budgetRows(facts: OpsFacts, q: OpsQuery): BudgetRow[] {
+  return budgetsInScope(facts, q)
+    .map((b) => ({ id: b.id, projectName: b.projectName, brandName: b.brandName, customerName: b.customerName, amount: b.amountLimit, href: b.href }))
+    .sort((a, b) => (a.customerName ?? "").localeCompare(b.customerName ?? "", "vi") || a.projectName.localeCompare(b.projectName, "vi") || a.id.localeCompare(b.id));
+}
+
+function spentRows(facts: OpsFacts, q: OpsQuery): SpentRow[] {
+  const out: SpentRow[] = [];
+  for (const b of budgetsInScope(facts, q)) {
+    for (const s of b.spends) {
+      if (s.result !== "APPROVED") continue;
+      out.push({ id: s.id, item: s.item, projectName: b.projectName, requesterName: s.requesterName, decidedYmd: s.decidedYmd, amount: s.amount, href: b.href });
+    }
+  }
+  return out.sort((a, b) => a.decidedYmd.localeCompare(b.decidedYmd) || a.id.localeCompare(b.id));
+}
+
+/** HÀM CHUNG: dòng của 1 thẻ (thẻ cộng `amount` các dòng này). */
+export function opsRows(card: OpsCard, facts: OpsFacts, q: OpsQuery, today: Ymd): OpsRows {
+  switch (card) {
+    case "value":
+      return { card, rows: valueRows(facts, q) };
+    case "collected":
+      return { card, rows: collectedRows(facts, q) };
+    case "receivable":
+      return { card, rows: receivableRows(facts, q, today) };
+    case "budget":
+      return { card, rows: budgetRows(facts, q) };
+    case "spent":
+      return { card, rows: spentRows(facts, q) };
+  }
+}
+
+export const sumAmount = (rows: readonly { amount: number }[]): number => rows.reduce((s, r) => s + r.amount, 0);
+
+/** Tỉ lệ; mẫu số 0 → null (hiện "—", không chia cho 0). */
+export const ratioOf = (part: number | null, whole: number | null): number | null =>
+  part === null || whole === null || whole <= 0 ? null : part / whole;
+
+export interface OpsSummary {
+  value: number;
+  collected: number;
+  /** Đã thu / Giá trị HĐ; null khi Giá trị HĐ = 0. */
+  collectedRatio: number | null;
+  receivable: number;
+  /** null = "Chưa có" (kỳ không có ngân sách đã duyệt nào). */
+  budget: number | null;
+  spent: number | null;
+  /** Đã chi / Ngân sách; null → "—". */
+  spentRatio: number | null;
+  /** Số hợp đồng / phụ lục khớp bộ lọc (dòng của thẻ Giá trị HĐ). */
+  contractCount: number;
+  annexCount: number;
+  /** Phần Còn phải thu đã quá hạn. */
+  overdue: { amount: number; count: number };
+}
+
+/** 5 thẻ + dòng số hợp đồng + tổng quá hạn — cộng từ đúng các dòng của opsRows. */
+export function buildOpsSummary(facts: OpsFacts, q: OpsQuery, today: Ymd): OpsSummary {
+  const value = valueRows(facts, q);
+  const collected = sumAmount(collectedRows(facts, q));
+  const receivable = receivableRows(facts, q, today);
+  const budgets = budgetsInScope(facts, q);
+  const hasBudget = budgets.length > 0;
+  const budget = hasBudget ? sumAmount(budgetRows(facts, q)) : null;
+  const spent = hasBudget ? sumAmount(spentRows(facts, q)) : null;
+  const overdueRows = receivable.filter((r) => r.overdue);
+  const valueTotal = sumAmount(value);
+  return {
+    value: valueTotal,
+    collected,
+    collectedRatio: ratioOf(collected, valueTotal),
+    receivable: sumAmount(receivable),
+    budget,
+    spent,
+    spentRatio: ratioOf(spent, budget),
+    contractCount: value.filter((r) => r.kind !== "ANNEX").length,
+    annexCount: value.filter((r) => r.kind === "ANNEX").length,
+    overdue: { amount: sumAmount(overdueRows), count: overdueRows.length },
+  };
+}
+
+/** Câu ghi chú công nợ Anna duyệt (21/12) — giao diện đọc messages components.ceo.ops.debtNote (chữ giống hệt). */
+export const OPS_DEBT_NOTE = "Còn phải thu là phần đã xuất hóa đơn chưa thu. Phần chưa xuất hóa đơn không tính vào công nợ.";

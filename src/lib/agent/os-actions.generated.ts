@@ -9,7 +9,6 @@ const m_app_settings = () => import("@/actions/app-settings") as Promise<Record<
 const m_breadcrumb = () => import("@/actions/breadcrumb") as Promise<Record<string, unknown>>;
 const m_bugs = () => import("@/actions/bugs") as Promise<Record<string, unknown>>;
 const m_calendar_tasks = () => import("@/actions/calendar-tasks") as Promise<Record<string, unknown>>;
-const m_ceo_overview = () => import("@/actions/ceo-overview") as Promise<Record<string, unknown>>;
 const m_code_review = () => import("@/actions/code-review") as Promise<Record<string, unknown>>;
 const m_comments = () => import("@/actions/comments") as Promise<Record<string, unknown>>;
 const m_corp_memory = () => import("@/actions/corp-memory") as Promise<Record<string, unknown>>;
@@ -117,7 +116,6 @@ export const OS_ACTION_MODULES: Readonly<Record<string, () => Promise<Record<str
   "breadcrumb": m_breadcrumb,
   "bugs": m_bugs,
   "calendar-tasks": m_calendar_tasks,
-  "ceo-overview": m_ceo_overview,
   "code-review": m_code_review,
   "comments": m_comments,
   "corp-memory": m_corp_memory,
@@ -226,7 +224,6 @@ export const OS_MODULE_DOCS: Readonly<Record<string, string>> = {
   "breadcrumb": "Nhãn breadcrumb cho segment id (thay chữ \"Detail\"): mã / tên thật của thực thể (src/components/breadcrumb.tsx). Server action là endpoint public → loại thực thể theo WHITELIST, id 1–40 ký tự, và MỖI loại kiểm quyền như trang chi tiết của n…",
   "bugs": "Bug QMS (model Bug, khác work item loại Bug). Đọc (readableQmsWhere): bug thuộc space → thành viên space đó / ADMIN; bug không thuộc space nào → mọi người đã đăng nhập (tracker QMS dùng chung). Ghi: bug gắn space → cần quyền space (\"create…",
   "calendar-tasks": "Việc trên Calendar cá nhân: xem tiến độ / checklist / Ước lượng – Đã làm – Còn lại – Sắp tới, đổi trạng thái việc và tick checklist (subtask). Server action = endpoint POST public → mọi hàm tự validate (zod) + kiểm quyền: xem = space của v…",
-  "ceo-overview": "Tổng quan CEO (OGS-36) — endpoint của thẻ, danh sách chung và Xuất CSV. MỌI hàm kiểm quyền \"Xem Tổng quan CEO\" ở máy chủ (requireCeoViewer) TRƯỚC khi đọc gì; không có quyền → ActionError, không trả dữ liệu. Phạm vi số = dữ liệu người gọi đ…",
   "code-review": "\"Duyệt code\" / \"Góp ý\" khi US ở ai:cho-duyet-code (docs/superpowers/specs/2026-11-10-project-file-pic-discovery-design.md mục 4.3). ĐƯỜNG DUY NHẤT rời bước chờ duyệt code (đường bot /state luôn 403 — HUMAN_ONLY_EDGES). Ai bấm được: canAppr…",
   "comments": "Bình luận gắn với ĐÚNG 1 đối tượng cha. Quyền (docs/AUTHZ.md): - Xem: xem được đối tượng cha — work item / subtask: thành viên space + security level; bug / test case: thành viên space (bug / test case không thuộc space nào = QMS dùng chun…",
   "corp-memory": "Bộ nhớ công ty — trang Users → Agent AI → Bộ nhớ (spec docs/superpowers/specs/2026-11-18-corp-memory-design.md). Quyền: mọi người đăng nhập xem / thêm / sửa / xoá (có lịch sử); bot không dùng được các action này. Thư mục dự án / thư mục sp…",
@@ -487,30 +484,6 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "kind": "write",
   "doc": "Đổi trạng thái (tiến độ) của việc hoặc tick / bỏ tick 1 mục checklist (subtask: DONE ↔ TODO). Work item đi qua updateWorkItem → giữ nguyên lịch sử thay đổi, đồng bộ Bug liên kết, automation, SLA, thông báo. Trả lại chi tiết mới của việc đang xem (`view`, mặc định chính việc vừa đổi).",
   "params": "input: { task: { kind: 'item' | 'subtask'; id: string }; status: 'IN_PROGRESS' | 'TODO' | 'DONE' | 'IN_REVIEW' | 'BLOCKED' | 'CANCELLED'; blockedReason?: undefined | string; view?: undefined | { kind: 'item' | 'subtask'; id: string } }"
- },
- {
-  "id": "ceo-overview#getCeoOverview",
-  "module": "ceo-overview",
-  "name": "getCeoOverview",
-  "kind": "read",
-  "doc": "4 thẻ theo kỳ + bộ lọc.",
-  "params": "input: unknown"
- },
- {
-  "id": "ceo-overview#getCeoList",
-  "module": "ceo-overview",
-  "name": "getCeoList",
-  "kind": "read",
-  "doc": "1 trang danh sách chung của thẻ (`card`). Thẻ \"Chưa có\" → page null + lý do.",
-  "params": "input: unknown"
- },
- {
-  "id": "ceo-overview#exportCeoListCsv",
-  "module": "ceo-overview",
-  "name": "exportCeoListCsv",
-  "kind": "read",
-  "doc": "Xuất CSV toàn bộ danh sách của thẻ — cùng hàm chọn ID với thẻ, nên số dòng = số trên thẻ.",
-  "params": "input: unknown"
  },
  {
   "id": "code-review#approveCode",

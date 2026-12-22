@@ -36,24 +36,11 @@ export type DecisionStatus = (typeof DECISION_STATUSES)[number];
  */
 export const CEO_TABS = ["goals", "ops", "clients", "tasks", "ai", "attendance"] as const;
 export type CeoTab = (typeof CEO_TABS)[number];
-/** Tab chưa làm (hiện "Đang xây dựng") — làm ở V6.3 CEO 02–05. */
-export const CEO_TABS_UNDER_CONSTRUCTION: ReadonlySet<CeoTab> = new Set(["clients", "tasks", "ai", "attendance"]);
-/** Tham số lọc của tab Điều hành (kỳ / Team / Khách) — link cũ trước OGS-188 chỉ có các tham số này, không có `tab`. */
-const CEO_OPS_FILTER_KEYS = ["from", "to", "team", "customer"] as const;
-/**
- * Đọc tab từ URL. `params` = toàn bộ query (tuỳ chọn): thiếu `tab` mà có tham số lọc của Điều hành (from / to / team / customer)
- * → "ops", để bookmark / link cũ `/ceo?from=…&to=…&team=…` vẫn mở đúng tab Điều hành (AC8). /ceo trống và ?tab= lạ → goals.
- */
-export const parseCeoTab = (value: unknown, params?: Readonly<Record<string, unknown>>): CeoTab => {
+/** Tab chưa làm (hiện "Đang xây dựng") — làm ở V6.3 CEO 03–05. Điều hành + Client Overview: OGS-190. */
+export const CEO_TABS_UNDER_CONSTRUCTION: ReadonlySet<CeoTab> = new Set(["tasks", "ai", "attendance"]);
+export const parseCeoTab = (value: unknown): CeoTab => {
   const v = Array.isArray(value) ? value[0] : value;
-  if ((CEO_TABS as readonly unknown[]).includes(v)) return v as CeoTab;
-  const hasTab = v !== undefined && v !== null && v !== "";
-  if (!hasTab && params && CEO_OPS_FILTER_KEYS.some((k) => hasParam(params[k]))) return "ops";
-  return "goals";
-};
-const hasParam = (raw: unknown): boolean => {
-  const v = Array.isArray(raw) ? raw[0] : raw;
-  return typeof v === "string" && v.trim() !== "";
+  return (CEO_TABS as readonly unknown[]).includes(v) ? (v as CeoTab) : "goals";
 };
 /** Link tab: goals = "/ceo" (mặc định — /ceo?tab=goals cũ vẫn chạy), còn lại "/ceo?tab=<key>". */
 export const ceoTabHref = (tab: CeoTab): string => (tab === "goals" ? "/ceo" : `/ceo?tab=${tab}`);

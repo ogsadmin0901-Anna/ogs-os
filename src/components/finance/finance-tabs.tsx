@@ -2,7 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
@@ -15,6 +15,7 @@ import { CONTRACT_STATUSES, REVENUE_TYPES, type BankDirection, type ContractKind
 import { PAYMENT_STATUS } from "@/lib/finance/finance-formulas";
 import { monthLabel, normalizeUnlockReason, UNLOCK_REASON_MAX } from "@/lib/finance/period-lock";
 import { finMessages, fmt, type FinLocale } from "@/lib/finance/pnl-i18n";
+import { withFilterParam } from "@/lib/finance/finance-filter-model";
 import { cn } from "@/lib/utils";
 import type { BankRow, ContractRow, ExpenseRow, FinanceOptions, InvoiceRow, PeriodLogRow, PeriodRow, VendorRow } from "@/lib/finance/finance-model";
 import { BankFormDialog, ContractFormDialog, ExpenseFormDialog, InvoiceFormDialog, VendorFormDialog } from "@/components/finance/finance-forms";
@@ -38,6 +39,8 @@ import { useTranslations } from "next-intl";
 
 // 6 tab của /finance (OGS-69): bảng OsTable + tìm theo mã / tên + lọc theo trạng thái chính + nút Thêm (chỉ finance.manage).
 // Bảng trống → "Chưa có …" + nút Thêm; đang lọc mà rỗng → "Không có kết quả" + Xóa bộ lọc. Lỗi tải: trang (page.tsx) hiện Thử lại.
+// OGS-201: các màn này là tab / mục con của khung 9 tab V6.3 — `inFrame`: máy chủ đã lọc theo bộ lọc chung (Client, Brand, Status,
+// From–To) → ô Status riêng của màn ẩn (ô Status chung thay), bảng rỗng → "Chưa có dữ liệu" theo bộ lọc.
 
 const money = (f: FinFmt, n: number) => <span className="tabular-nums">{f.vnd(n)}</span>;
 
@@ -69,6 +72,7 @@ function ListFrame<T>({
   setFilter,
   filterOptions,
   extraFilter,
+  inFrame,
 }: {
   title: string;
   emptyTitle: string;
@@ -89,9 +93,12 @@ function ListFrame<T>({
   setFilter?: (v: string) => void;
   filterOptions?: readonly { value: string; label: string }[];
   extraFilter?: ExtraFilter;
+  /** OGS-201: nằm trong khung 9 tab — rỗng là "Chưa có dữ liệu" theo bộ lọc chung. */
+  inFrame?: boolean;
 }) {
   const tr = useTranslations("components.finance.financeTabs");
   const add = onAdd ? <AddButton label={addLabel} onClick={onAdd} /> : null;
+  if (rows.length === 0 && inFrame) return <ScreenEmpty title={tr("chuaCoDuLieu")} hint={tr("khongCoBanGhiTheoBoLoc")} action={add ?? undefined} />;
   if (rows.length === 0) return <ScreenEmpty title={emptyTitle} hint={emptyHint} action={add ?? undefined} />;
   return (
     <SectionCard title={title} subtitle={tr("dong", { length: filtered.length, length2: rows.length })}>
@@ -157,7 +164,7 @@ type Editing<T> = { row: T | null } | null;
 
 // ---------- Hợp đồng ----------
 
-export function ContractsTab({ rows, options, canManage }: { rows: ContractRow[]; options: FinanceOptions | null; canManage: boolean }) {
+export function ContractsTab({ rows, options, canManage, inFrame }: { rows: ContractRow[]; options: FinanceOptions | null; canManage: boolean; inFrame?: boolean }) {
   const tr = useTranslations("components.finance.financeTabs");
   const f = useFinFmt();
   const tlContractKind = useTranslations("common.contractKind");
@@ -193,10 +200,11 @@ export function ContractsTab({ rows, options, canManage }: { rows: ContractRow[]
         search={search}
         setSearch={setSearch}
         searchPlaceholder={tr("timMaCONTenDu")}
-        filterLabel={tr("status")}
+        filterLabel={inFrame ? undefined : tr("status")}
         filter={filter}
         setFilter={setFilter}
-        filterOptions={CONTRACT_STATUSES.map((s) => ({ value: s, label: vl.contractStatus(s) }))}
+        filterOptions={inFrame ? undefined : CONTRACT_STATUSES.map((s) => ({ value: s, label: vl.contractStatus(s) }))}
+        inFrame={inFrame}
       />
       {editing && options && <ContractFormDialog open initial={editing.row} options={options} onClose={() => setEditing(null)} />}
     </>
@@ -205,7 +213,7 @@ export function ContractsTab({ rows, options, canManage }: { rows: ContractRow[]
 
 // ---------- Hóa đơn ----------
 
-export function InvoicesTab({ rows, options, canManage }: { rows: InvoiceRow[]; options: FinanceOptions | null; canManage: boolean }) {
+export function InvoicesTab({ rows, options, canManage, inFrame }: { rows: InvoiceRow[]; options: FinanceOptions | null; canManage: boolean; inFrame?: boolean }) {
   const tr = useTranslations("components.finance.financeTabs");
   const f = useFinFmt();
   const paymentLabel = usePaymentStatusLabel();
@@ -248,10 +256,11 @@ export function InvoicesTab({ rows, options, canManage }: { rows: InvoiceRow[]; 
         search={search}
         setSearch={setSearch}
         searchPlaceholder={tr("timMaINVCONSo")}
-        filterLabel={tr("paymentStatus")}
+        filterLabel={inFrame ? undefined : tr("paymentStatus")}
         filter={filter}
         setFilter={setFilter}
-        filterOptions={Object.values(PAYMENT_STATUS).filter((v) => v !== PAYMENT_STATUS.NO_INVOICE).map((v) => ({ value: v, label: paymentLabel(v) }))}
+        filterOptions={inFrame ? undefined : Object.values(PAYMENT_STATUS).filter((v) => v !== PAYMENT_STATUS.NO_INVOICE).map((v) => ({ value: v, label: paymentLabel(v) }))}
+        inFrame={inFrame}
         extraFilter={{ label: tr("loaiDoanhThu"), value: revenueType, onChange: setRevenueType, options: REVENUE_TYPES.map((v) => ({ value: v, label: vl.revenueType(v) })) }}
       />
       {adding && options && <InvoiceFormDialog open initial={null} options={options} onClose={() => setAdding(false)} />}
@@ -265,10 +274,23 @@ export function InvoicesTab({ rows, options, canManage }: { rows: InvoiceRow[]; 
  * `editId` (?edit= — link "Sửa khoản chi" ở khối Chưa phân loại, OGS-85): mở sẵn form sửa khoản chi đó (chỉ khi có finance.manage).
  * Đóng form → bỏ ?edit= khỏi URL.
  */
-export function ExpensesTab({ rows, options, canManage, editId }: { rows: ExpenseRow[]; options: FinanceOptions | null; canManage: boolean; editId?: string | null }) {
+export function ExpensesTab({
+  rows,
+  options,
+  canManage,
+  editId,
+  inFrame,
+}: {
+  rows: ExpenseRow[];
+  options: FinanceOptions | null;
+  canManage: boolean;
+  editId?: string | null;
+  inFrame?: boolean;
+}) {
   const tr = useTranslations("components.finance.financeTabs");
   const f = useFinFmt();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [search, setSearch] = useState("");
   const editRow = editId && canManage && options ? (rows.find((r) => r.id === editId) ?? null) : null;
   const [filter, setFilter] = useState(editRow && !editRow.costCenterCode ? NO_COST_CENTER : "");
@@ -279,7 +301,8 @@ export function ExpensesTab({ rows, options, canManage, editId }: { rows: Expens
   const filtered = rows.filter((r) => ccMatches(r) && matchSearch(search, r.code, r.description, r.vendorName, r.contractCode));
   const closeEditor = () => {
     setEditing(null);
-    if (editId) router.replace("/finance?tab=expenses", { scroll: false });
+    // Bỏ ?edit= nhưng giữ tab + bộ lọc đang chọn (OGS-201).
+    if (editId) router.replace(`/finance?${withFilterParam(searchParams.toString(), {})}`, { scroll: false });
   };
   const columns: OsColumn<ExpenseRow>[] = [
     { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <span className="font-semibold text-os-ink">{r.code}</span> },
@@ -314,6 +337,7 @@ export function ExpensesTab({ rows, options, canManage, editId }: { rows: Expens
         filter={filter}
         setFilter={setFilter}
         filterOptions={costCenters}
+        inFrame={inFrame}
       />
       {editing && options && <ExpenseFormDialog open initial={editing.row} options={options} onClose={closeEditor} />}
     </>
@@ -322,7 +346,7 @@ export function ExpensesTab({ rows, options, canManage, editId }: { rows: Expens
 
 // ---------- Giao dịch NH ----------
 
-export function BankTab({ rows, canManage }: { rows: BankRow[]; canManage: boolean }) {
+export function BankTab({ rows, canManage, inFrame }: { rows: BankRow[]; canManage: boolean; inFrame?: boolean }) {
   const tr = useTranslations("components.finance.financeTabs");
   const f = useFinFmt();
   const tlBankDirection = useTranslations("common.bankDirection");
@@ -369,6 +393,7 @@ export function BankTab({ rows, canManage }: { rows: BankRow[]; canManage: boole
           { value: "IN", label: tr("vao") },
           { value: "OUT", label: tr("ra") },
         ]}
+        inFrame={inFrame}
       />
       {editing && <BankFormDialog open initial={editing.row} onClose={() => setEditing(null)} />}
     </>

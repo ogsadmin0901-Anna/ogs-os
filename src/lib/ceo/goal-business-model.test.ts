@@ -154,20 +154,6 @@ test("OGS-188: 6 tab đúng thứ tự mockup, mặc định goals, ?tab= lạ �
   assert.equal(ceoTabHref("attendance"), "/ceo?tab=attendance");
 });
 
-test("OGS-188 AC8: link cũ của Điều hành (có kỳ / Team / Khách, không có tab) → ops; /ceo trống và ?tab= lạ → goals", () => {
-  const p = (q: string) => Object.fromEntries(new URLSearchParams(q));
-  const old = p("from=2026-12-01&to=2026-12-31&team=t1");
-  assert.equal(parseCeoTab(old.tab, old), "ops");
-  assert.equal(parseCeoTab(undefined, { customer: "c1" }), "ops");
-  assert.equal(parseCeoTab(undefined, { from: ["2026-12-01"] }), "ops");
-  assert.equal(parseCeoTab(undefined, {}), "goals");
-  assert.equal(parseCeoTab(undefined, { from: "", team: "  " }), "goals");
-  assert.equal(parseCeoTab(undefined, { card: "overdue" }), "goals");
-  assert.equal(parseCeoTab("goals", old), "goals", "tab ghi rõ thì theo tab");
-  assert.equal(parseCeoTab("xyz", old), "goals", "?tab= lạ vẫn là goals");
-  assert.equal(parseCeoTab("", old), "ops");
-});
-
 test("OGS-188: 2 nguồn tỷ lệ mới hiện 'Chưa có công thức'", () => {
   for (const source of ["STAFF_COST_RATIO", "PROFIT_RATIO"] as const) {
     assert.deepEqual(outcomeOf(source, 10), { kind: "missing", reason: "formula" });

@@ -288,7 +288,8 @@ export const V63_ROUTE_RULES: readonly (readonly [prefix: string, anyOf: readonl
   // Link cũ (OGS-186): chỉ ai có clients.view mới qua (trang chuyển về Clients) — mọi người, kể cả người dùng cũ.
   [V63_HREF.commercialOps, ["clients.view"], "all"],
   [V63_HREF.moduleMap, ["modulemap.view"], "all"],
-  ["/finance", ["finance.view", "finance.manage"], "v63"],
+  // OGS-201: /finance chặn với MỌI người thiếu quyền Finance (kể cả vai cũ như HR) — trang + mọi trang con (hợp đồng, hóa đơn, phụ lục).
+  ["/finance", ["finance.view", "finance.manage"], "all"],
   ["/data-hub", ["datahub.view"], "v63"],
   ["/hr", ["people.view"], "v63"],
   ["/crm", ["clients.view"], "v63"],

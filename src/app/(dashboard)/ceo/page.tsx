@@ -1,31 +1,36 @@
 import { Suspense } from "react";
+import { getTranslations } from "next-intl/server";
 import { vnToday } from "@/lib/calendar-time";
-import { CEO_TABS_UNDER_CONSTRUCTION, parseCeoTab } from "@/lib/ceo/goal-business-model";
+import { CEO_TABS_UNDER_CONSTRUCTION } from "@/lib/ceo/goal-business-model";
 import { bizMessages, fillTemplate } from "@/lib/ceo/goal-business-i18n";
 import { getBizLocale } from "@/lib/ceo/goal-business-server";
 import { CEO_GOALS_YEAR } from "@/lib/ceo/ceo-goal-cards-model";
 import { CeoGoalsTab, CeoGoalsTabSkeleton } from "@/components/ceo/ceo-goals-tab";
 import { requirePermissionOrForbidden } from "@/lib/rbac/forbidden";
-import { CEO_PAGE_PERMISSIONS, parseCeoQuery, periodLabel, vnClock, type RawParams } from "@/lib/ceo/ceo-overview-model";
-import { loadFilterOptions, loadOverview, resolveFilters } from "@/lib/ceo/ceo-queries";
-import { CeoBreadcrumb, CeoFilterError, CeoHeader, CeoTabSoon } from "@/components/ceo/ceo-ui";
-import { CeoFilterBar } from "@/components/ceo/ceo-filter-bar";
-import { CeoCards } from "@/components/ceo/ceo-cards";
-import { localizeServerError } from "@/i18n/server-errors.server";
-import { getTranslations } from "next-intl/server";
+import { CEO_PAGE_PERMISSIONS, resolveCeoTab, type RawParams } from "@/lib/ceo/ceo-overview-model";
+import { buildOpsSummary, opsHref, opsRows, parseOpsQuery } from "@/lib/ceo/ceo-ops-model";
+import { loadCeoApprovals, loadOpsFacts } from "@/lib/ceo/ceo-ops-server";
+import { loadClientOverview } from "@/lib/ceo/ceo-clients-server";
+import { financeViewerOf } from "@/lib/finance/finance-access";
+import { V63_HREF } from "@/lib/app-shell/v63-nav-model";
+import { CeoBreadcrumb, CeoHeader, CeoTabSoon } from "@/components/ceo/ceo-ui";
+import { CeoOpsFilter } from "@/components/ceo/ceo-ops-filter";
+import { CeoOpsView, type OpsViewData } from "@/components/ceo/ceo-ops-view";
+import { CeoClientsView } from "@/components/ceo/ceo-clients-view";
 
 // Tổng quan CEO = mục menu "CEO Overview" của V6.3 (OGS-188): 6 tab theo Mockup V6.3 — Mục tiêu kinh doanh (mặc định, /ceo hoặc
-// ?tab=goals) · Điều hành (?tab=ops — OGS-36) · Client Overview · Tasks Performance · AI-Powered Management · Chấm công & OT (4 tab sau
-// "Đang xây dựng" — V6.3 CEO 02–05). ?tab= lạ → Mục tiêu kinh doanh.
-// Quyền: máy chủ kiểm TRƯỚC khi đọc tab / nạp gì — cần ceo.overview hoặc ceo.view (Admin qua bypass); thiếu → HTTP 403 thật.
+// ?tab=goals) · Điều hành (?tab=ops — OGS-190) · Client Overview (?tab=clients — OGS-190) · Tasks Performance · AI-Powered Management ·
+// Chấm công & OT (3 tab sau "Đang xây dựng" — V6.3 CEO 03–05). ?tab= lạ → Mục tiêu kinh doanh; link cũ không có tab mà mang bộ lọc của tab
+// Điều hành (?from=…, ?month=…) → Điều hành (resolveCeoTab).
+// Quyền: máy chủ kiểm TRƯỚC khi đọc tab / nạp gì — cần ceo.overview hoặc ceo.view (Admin qua bypass); thiếu → HTTP 403 thật. Số tiền
+// (5 thẻ, danh sách, tổng quá hạn, cột Doanh thu) cần thêm finance.view — thiếu thì không đọc số tiền nào.
 // Đang tải: loading.tsx · Lỗi + Thử lại: error.tsx.
 
 export default async function CeoOverviewPage({ searchParams }: { searchParams: Promise<RawParams> }) {
   const session = await requirePermissionOrForbidden(...CEO_PAGE_PERMISSIONS);
 
   const params = await searchParams;
-  // Link cũ của Điều hành (/ceo?from=…&to=…&team=…, không có tab) → tab ops.
-  const tab = parseCeoTab(params.tab, params);
+  const tab = resolveCeoTab(params);
   const locale = await getBizLocale();
   const bt = bizMessages(locale);
 
@@ -56,45 +61,44 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
     );
   }
 
-  // Tab "Điều hành" (OGS-36): kỳ + Team + Khách đọc từ URL.
-  const t = await getTranslations("app.dashboard.ceo.page");
   const today = vnToday();
-  const q = parseCeoQuery(params, today);
-  // Câu lỗi kỳ theo ngôn ngữ người dùng (OGS-130).
-  const qError = await localizeServerError(q.error);
-  const [options, overview] = await Promise.all([
-    loadFilterOptions(session),
-    q.error ? null : resolveFilters(q).then((f) => loadOverview(session, f, today, vnClock(new Date()))),
-  ]);
-  const allZero =
-    overview !== null && Object.values(overview.cards).every((c) => !c.available || c.count === 0);
+  const finance = await financeViewerOf(session.user.id);
+
+  // Tab "Client Overview" (OGS-190): khách theo 5 trạng thái + doanh thu từ đầu năm đến nay.
+  if (tab === "clients") {
+    const t = await getTranslations("components.ceo.clientsTab");
+    const data = await loadClientOverview(session, today, finance.canView);
+    return (
+      <div className="space-y-5 animate-fade-in">
+        <CeoBreadcrumb items={[{ label: bt.header.title, href: "/ceo" }, { label: bt.tabs.clients }]} />
+        <CeoHeader subtitle={t("phuDeTab")} active="clients" locale={locale} />
+        <CeoClientsView data={data} locale={locale} clientsHref={V63_HREF.clients} />
+      </div>
+    );
+  }
+
+  // Tab "Điều hành" (OGS-190): Tháng + Trạng thái HĐ trên URL; 5 thẻ tiền + danh sách của thẻ đang mở + Chờ CEO duyệt + ghi chú công nợ.
+  const t = await getTranslations("components.ceo.ops");
+  const q = parseOpsQuery(params, today);
+  const [facts, approvals] = await Promise.all([finance.canView ? loadOpsFacts(q) : Promise.resolve(null), loadCeoApprovals(session)]);
+  const data: OpsViewData = {
+    q,
+    money: facts ? { summary: buildOpsSummary(facts, q, today), list: q.card ? opsRows(q.card, facts, q, today) : null } : null,
+    approvals,
+  };
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <CeoBreadcrumb items={[{ label: bt.header.title, href: "/ceo" }, { label: bt.tabs.ops }]} />
-      <CeoHeader subtitle={t("tinhHinhDieuHanhTheo")} active="ops" locale={locale} />
-      <CeoFilterBar
-        key={`${q.from}|${q.to}`}
-        from={q.from}
-        to={q.to}
-        team={q.team}
-        customer={q.customer}
-        error={qError}
-        today={today}
-        options={options}
+      <CeoBreadcrumb
+        items={[
+          { label: bt.header.title, href: "/ceo" },
+          { label: bt.tabs.ops, href: opsHref({ month: q.month, status: q.status }) },
+          ...(q.card ? [{ label: t(`cards.${q.card}`) }] : []),
+        ]}
       />
-      {q.error || !overview ? (
-        <CeoFilterError message={qError ?? t("kyKhongHopLe")} />
-      ) : (
-        <>
-          <CeoCards overview={overview} q={q} />
-          {allZero && (
-            <p className="rounded-lg bg-slate-50 px-4 py-3 text-[13px] text-slate-500">
-              {t("kyChuaCoDealDu", { value: periodLabel(q) })}
-            </p>
-          )}
-        </>
-      )}
+      <CeoHeader subtitle={t("phuDeTab")} active="ops" locale={locale} />
+      <CeoOpsFilter month={q.month} status={q.status} card={q.card} today={today} />
+      <CeoOpsView data={data} locale={locale} />
     </div>
   );
 }

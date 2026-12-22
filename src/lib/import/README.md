@@ -173,6 +173,9 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
 - `ogs180-notification-category`, `-read-at`, `-work-item`, `-context` (OGS-180, **chỉ xem trước**, `data-fix-ogs180.ts`): dựng cũ → mới
   đúng như 7 câu UPDATE của `prisma/sql/2026-12-19-ogs180-notifications.sql` (nhóm theo loại, giờ đọc = giờ tạo, gắn việc theo link,
   dòng ngữ cảnh). Chọn cả 4 bằng `--only OGS-180`.
+- `ogs201-hr-finance-revoke` (OGS-201, **chỉ xem trước**, `data-fix-ogs201.ts`): liệt kê đúng các dòng quyền `finance.view` /
+  `finance.manage` của vai trò hệ thống HR mà `prisma/sql/2026-12-21-ogs201-hr-finance-view.sql` sẽ xoá (Giá trị mới trống = xoá), Ghi chú
+  có số người đang giữ vai trò HR. Chọn bằng `--only OGS-201`.
 
 **Mục chỉ xem trước** (`previewOnly`): file SQL của US tự chạy khi phát hành (không sửa file). Dòng ra sheet riêng **"Chỉ xem trước"**
 (lệnh `apply` chỉ đọc sheet "Đối chiếu" và từ chối dòng của mục này). Chỉ lấy dòng câu UPDATE sẽ đổi → file đã chạy rồi thì 0 dòng. DB
@@ -190,6 +193,7 @@ Thêm lần chuyển mới:
 |---|---|
 | `data-fix-conversions.ts` | Danh sách lần chuyển + cột được phép sửa (thuần) |
 | `data-fix-ogs180.ts` | Mục chỉ xem trước của OGS-180 (thuần) |
+| `data-fix-ogs201.ts` | Mục chỉ xem trước của OGS-201 — thu quyền Finance của HR cũ (thuần) |
 | `data-fix-model.ts` | Bảng đối chiếu (dựng / đọc lại), kiểm dòng, so giá trị cũ, chặn chạy, giờ duyệt, nội dung audit (thuần) |
 | `data-fix.ts` | Khung xem trước / áp / hoàn tác qua `DataFixStore` |
 | `data-fix-db.ts`, `data-fix-memory.ts` | Bản Prisma (DB thật) / bản bộ nhớ (test) |

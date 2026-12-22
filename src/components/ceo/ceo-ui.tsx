@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { Construction, ShieldOff } from "lucide-react";
+import { Construction } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { CEO_TABS, ceoTabHref, type CeoTab } from "@/lib/ceo/goal-business-model";
 import { bizMessages, type BizLocale } from "@/lib/ceo/goal-business-i18n";
 import { OsTabs } from "@/components/os/os-ui";
 
-// Khung chung của Tổng quan CEO (OGS-36): breadcrumb riêng (giữ kỳ + bộ lọc trên link), tiêu đề + tab, màn "Không có quyền".
+// Khung chung của Tổng quan CEO (OGS-36 / OGS-188): breadcrumb riêng (giữ bộ lọc trên link), tiêu đề + tab, màn "Đang xây dựng".
 
 export interface Crumb {
   label: string;
@@ -60,7 +60,7 @@ export function CeoHeader({ subtitle, active, locale = "vi" }: { subtitle: strin
   );
 }
 
-/** Tab chưa làm (Client Overview, Tasks Performance, AI-Powered Management, Chấm công & OT — V6.3 CEO 02–05): "Đang xây dựng". */
+/** Tab chưa làm (Tasks Performance, AI-Powered Management, Chấm công & OT — V6.3 CEO 03–05): "Đang xây dựng". */
 export function CeoTabSoon({ locale = "vi" }: { locale?: BizLocale }) {
   const t = bizMessages(locale);
   return (
@@ -71,33 +71,5 @@ export function CeoTabSoon({ locale = "vi" }: { locale?: BizLocale }) {
       <h2 className="text-[18px] font-semibold text-os-ink">{t.soon.title}</h2>
       <p className="mt-2 max-w-md text-[14px] text-os-muted">{t.soon.message}</p>
     </section>
-  );
-}
-
-/** Không có quyền "Xem Tổng quan CEO" — không nạp / không hiện dữ liệu nào. */
-export function CeoNoAccess() {
-  const tlLibText = useTranslations("common.libText");
-  const t = useTranslations("components.ceo.ceoUi");
-  return (
-    <div className="flex min-h-[50vh] flex-col items-center justify-center text-center">
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-100">
-        <ShieldOff size={26} className="text-slate-500" aria-hidden />
-      </div>
-      <h1 className="text-xl font-bold tracking-tight text-slate-900">{t("khongCoQuyenTruyCap")}</h1>
-      <p className="mt-2 max-w-md text-[14px] text-slate-500">{t("nhoQuanTriVienGan", { CEO_DENIED: tlLibText("CEO_DENIED") })}</p>
-      <Link href="/" className="mt-6 inline-flex h-10 items-center rounded-lg border border-slate-200 bg-white px-5 text-[13px] font-medium text-slate-700 hover:bg-slate-50">
-        {t("veTrangChu")}
-      </Link>
-    </div>
-  );
-}
-
-/** Kỳ sai trên URL → chỉ báo lỗi (thanh lọc cũng báo), không truy vấn. */
-export function CeoFilterError({ message }: { message: string }) {
-  const t = useTranslations("components.ceo.ceoUi");
-  return (
-    <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-6 text-center text-[13px] text-red-700">
-      {t("chonLaiKyOThanh", { message })}
-    </div>
   );
 }
