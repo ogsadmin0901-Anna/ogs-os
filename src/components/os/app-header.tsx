@@ -13,7 +13,8 @@ import { BrandMark, useBranding } from "@/components/branding/branding-provider"
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { bannerFor, spaceIdOfPath } from "@/lib/app-shell/app-nav-model";
 import { SpaceChip, spaceSwitchFor } from "@/components/os/route-banner";
-import { HeaderUserMenu, type AppShellProps } from "@/components/sidebar";
+import { accountDataOf, type AppShellProps } from "@/components/sidebar";
+import { AccountAvatarButton } from "@/components/account/account-menu";
 import type { QuickCreateMenu } from "@/lib/quick-create/quick-create-menu-model";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,8 @@ import { cn } from "@/lib/utils";
 // Thanh trên (OGS-71 · OGS-62 · OGS-74 / UX-05 · theme tối giản OGS-183).
 // Máy tính / tablet (≥ 768px): nền trắng, cao 64px, lề ngang 24px — logo (về Trang chủ) bên trái · ô Search cao 44px (rộng tối đa 560px, nền xám nhạt, viền 1px, bo 10px) ở giữa, gợi ý "Ctrl K" (mở ô tìm
 // có sẵn — GlobalSearch) · bên phải nút Tạo nhanh màu xanh (cao 44px, bo 10px), chuông 44×44, avatar tròn 40px (menu người dùng). Bảng phím tắt vẫn mở bằng phím "?".
-// Điện thoại (< 768px): 1 hàng gọn — logo + tên app / tên space (tiêu đề trang 26px ở đầu vùng nội dung) · nút tìm (mở ô tìm full màn). Không còn nút ☰ (menu đầy đủ ở mục
+// Điện thoại (< 768px): 1 hàng gọn — logo + tên app / tên space (tiêu đề trang 26px ở đầu vùng nội dung) · nút tìm (mở ô tìm full màn) · avatar
+// (menu Account dạng sheet — OGS-214). Không còn nút ☰ (menu đầy đủ ở mục
 // "Thêm" của thanh đáy — MobileTabBar); "+ Tạo nhanh" thành nút tròn nổi góc phải dưới (QuickCreateButton tự đổi kiểu theo cỡ màn).
 // Không có chuông (OGS-137 / UX-17): thông báo + số chưa đọc nằm ở mục "Thông báo" của thanh đáy. Chuông chỉ ẩn bằng CSS, vẫn gắn
 // trong trang để không đổi hành vi trên máy tính.
@@ -72,15 +74,9 @@ export function AppHeader({ shell, quickCreate = null }: { shell: AppShellProps;
           <div className="hidden md:block">
             <NotificationBell />
           </div>
-          <div className="hidden md:block">
-            <HeaderUserMenu
-              user={shell.user}
-              userMenu={shell.userMenu}
-              spaces={shell.spaces}
-              canCreateSpace={shell.canCreateSpace}
-              signOutAction={shell.signOutAction}
-            />
-          </div>
+          {/* OGS-214: avatar mở menu Account — điện thoại dạng sheet từ dưới lên, máy tính / tablet thả xuống (cùng menu với ô Account ở
+              đáy menu trái). Không còn nút VI | EN trên thanh trên: Ngôn ngữ nằm trong menu Account. */}
+          <AccountAvatarButton data={accountDataOf(shell)} />
         </div>
       </div>
       {searchOpen && <MobileSearch onClose={() => setSearchAt(null)} />}

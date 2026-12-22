@@ -244,6 +244,8 @@ const OTHER_PAGE_TITLES: readonly (readonly [path: string, title: string, id: st
   ["/attendance", "Chấm công & OT", "attendance"],
   ["/commercial-ops", "Commercial Operations", "commercialOps"],
   ["/module-map", "Bản đồ module & quyền", "moduleMap"],
+  // OGS-214: Team của tôi (Commercial Manager — mở từ menu Account).
+  ["/team", "Team của tôi", "myTeam"],
 ];
 
 export interface BannerInfo {

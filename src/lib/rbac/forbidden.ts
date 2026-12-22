@@ -8,7 +8,7 @@ import { getActiveRouteSession, requireAuth, type AuthSession } from "@/lib/requ
 import { getUserGrants } from "@/lib/rbac/can";
 import type { PermissionKey } from "@/lib/rbac/catalog";
 import { hasPermission } from "@/lib/rbac/permission-model";
-import { parseV63Role } from "@/lib/rbac/v63-model";
+import { parseV63Role, type V63Role } from "@/lib/rbac/v63-model";
 import { v63GateAllows, v63RouteGate, type V63GateContext } from "@/lib/app-shell/v63-nav-model";
 import { PATHNAME_HEADER } from "@/lib/app-shell/request-path";
 
@@ -58,6 +58,11 @@ export async function requireApiPermission(request: Request | undefined, ...perm
   if (!session) return unauthorizedJson();
   if (!(await hasAnyPermission(session.user.id, perms))) return forbiddenJson();
   return session;
+}
+
+/** Vai trò V6.3 của người này (null = người dùng cũ / bot). Dùng ẩn tab theo vai và chặn link trực tiếp (OGS-214). */
+export async function v63RoleOf(userId: string): Promise<V63Role | null> {
+  return parseV63Role((await getUserGrants(userId)).v63Role);
 }
 
 /** Người này có vai trò V6.3 không (bot không bao giờ có). */

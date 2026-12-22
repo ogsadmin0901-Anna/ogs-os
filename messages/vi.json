@@ -40,7 +40,9 @@
           "khongTaiDuocTuanCua": "Không tải được tuần của sản phẩm",
           "calendar": "Lịch",
           "khongTaiDuocCaLive": "Không tải được ca livestream. Kiểm tra mạng rồi bấm Thử lại.",
-          "caLiveDuocGiaoCho": "Ca livestream được giao cho bạn hôm nay và sắp tới — bấm Check-in khi tới ca"
+          "caLiveDuocGiaoCho": "Ca livestream được giao cho bạn hôm nay và sắp tới — bấm Check-in khi tới ca",
+          "moTaBoard": "Việc theo cột trạng thái trên lịch",
+          "moTaViec": "Danh sách việc theo lịch"
         }
       },
       "ceo": {
@@ -435,6 +437,22 @@
           "subtitle": "Quản lý người dùng và vai trò của họ",
           "agentAi": "Agent AI"
         }
+      },
+      "feedback": {
+        "page": {
+          "title": "Gửi góp ý",
+          "tabsLabel": "Các thẻ của trang Gửi góp ý",
+          "tabSend": "Gửi góp ý",
+          "tabMine": "Góp ý của tôi",
+          "tabInbox": "Hộp góp ý",
+          "tabAdmin": "Admin"
+        }
+      },
+      "team": {
+        "page": {
+          "title": "Team của tôi",
+          "noiDung": "Thành viên team và khách team phụ trách"
+        }
       }
     },
     "layout": {
@@ -626,7 +644,9 @@
       "trangChuPeople": "Trang chủ People",
       "heThong": "Hệ thống",
       "taiKhoanVaQuyen": "Tài khoản & quyền",
-      "lichSuHieuLucLuong": "Lịch sử hiệu lực lương"
+      "lichSuHieuLucLuong": "Lịch sử hiệu lực lương",
+      "teamCuaToi": "Team của tôi",
+      "guiGopY": "Gửi góp ý"
     },
     "calendar": {
       "productWeek": {
@@ -891,9 +911,11 @@
       },
       "workWeek": {
         "calendarViewTabs": {
-          "calendar": "Lịch",
-          "toanDoi": "Toàn đội",
-          "cheDoXemCalendar": "Chế độ xem Lịch"
+          "cheDoXemCalendar": "Chế độ xem Lịch",
+          "thang": "Tháng",
+          "tuan": "Tuần",
+          "board": "Board",
+          "viec": "Việc"
         },
         "daily": {
           "dailyAttachments": {
@@ -3808,7 +3830,7 @@
     "mobileNav": {
       "dongMenu": "Đóng menu",
       "menu": "Menu",
-      "guiGopY": "Gửi góp ý"
+      "taiKhoan": "Tài khoản"
     },
     "myTasks": {
       "myTaskDrawer": {
@@ -9685,7 +9707,8 @@
         "role": "Vai trò",
         "yes": "Có quyền",
         "no": "Không có quyền"
-      }
+      },
+      "tabImport": "Nhập dữ liệu lần đầu"
     },
     "attendance": {
       "tabMine": "Chấm công của tôi",
@@ -9719,7 +9742,10 @@
       "historyEmpty": "Chưa có dữ liệu chấm công tháng này",
       "historyEmptyHint": "Bấm Check IN mỗi ngày khi bắt đầu làm việc và Check OUT khi về.",
       "loadError": "Không tải được dữ liệu chấm công",
-      "viewHistory": "Xem lịch sử"
+      "viewHistory": "Xem lịch sử",
+      "tabMyOt": "OT của tôi",
+      "tabOtApprove": "Duyệt OT",
+      "tabReport": "Báo cáo"
     },
     "companyHub": {
       "filters": {
@@ -9768,6 +9794,44 @@
       "errors": {
         "departmentInvalid": "Bộ phận không hợp lệ",
         "groupRequired": "Chọn nhóm"
+      }
+    },
+    "accountMenu": {
+      "menuTaiKhoan": "Menu tài khoản",
+      "moMenuTaiKhoan": "{name} — mở menu tài khoản",
+      "dong": "Đóng",
+      "trangKhac": "Trang khác",
+      "dangTai": "Đang tải…",
+      "luonNhan": "Luôn nhận",
+      "khongTaiDuocThongBao": "Không tải được cài đặt thông báo — thử lại sau",
+      "item": {
+        "profile": "Hồ sơ cá nhân",
+        "appearance": "Giao diện",
+        "language": "Ngôn ngữ",
+        "notifications": "Cài đặt thông báo",
+        "shortcuts": "Phím tắt",
+        "company-settings": "Cài đặt công ty",
+        "my-team": "Team của tôi",
+        "staff-accounts": "Quản lý tài khoản nhân viên",
+        "help": "Trợ giúp và Gửi góp ý",
+        "logout": "Đăng xuất"
+      },
+      "thongBao": {
+        "assign": "Giao việc",
+        "approve": "Chờ duyệt",
+        "due": "Nhắc hạn",
+        "chat": "Bình luận và nhắc tên"
+      },
+      "phim": {
+        "timKiem": "Tìm kiếm",
+        "dongCuaSo": "Đóng cửa sổ",
+        "taoNhanh": "Tạo nhanh",
+        "chuaChot": "Chưa chốt"
+      },
+      "congTy": {
+        "system": "Hệ thống",
+        "roles": "Quyền theo vai trò",
+        "agents": "Agent Control"
       }
     }
   },
@@ -10114,7 +10178,8 @@
         "peopleHome": "Trang chủ People",
         "attendance": "Chấm công & OT",
         "commercialOps": "Commercial Operations",
-        "moduleMap": "Bản đồ module & quyền"
+        "moduleMap": "Bản đồ module & quyền",
+        "myTeam": "Team của tôi"
       }
     },
     "menu": {

@@ -83,11 +83,13 @@ export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
 };
 
 const COMMON_WORK: readonly V63NavKey[] = ["tasks", "calendar", "attendance"];
-const COMMON_TAIL: readonly V63NavKey[] = ["company-hub", "chat", "notifications", "feedback"];
+// OGS-214: "Gửi góp ý" chuyển vào menu Account (mục Trợ giúp và Gửi góp ý → /feedback) — không còn ở menu trái.
+const COMMON_TAIL: readonly V63NavKey[] = ["company-hub", "chat", "notifications"];
 
 /** Menu trái theo vai trò — mỗi mảng con là 1 nhóm (dấu · trong spec). Nhóm đầu = trang tổng quan của vai trò. */
 export const V63_ROLE_MENU: Readonly<Record<V63Role, readonly (readonly V63NavKey[])[]>> = {
-  ceo: [["ceo-overview"], COMMON_WORK, ["clients", "finance", "people", "data-hub"], COMMON_TAIL],
+  // OGS-214: "Hệ thống" chuyển vào menu Account (Cài đặt công ty) — không còn ở menu trái của CEO.
+  ceo: [["ceo-overview"], COMMON_WORK, ["clients", "finance", "people"], COMMON_TAIL],
   mgr: [["home"], COMMON_WORK, ["clients"], COMMON_TAIL],
   staff: [["home"], COMMON_WORK, ["clients"], COMMON_TAIL],
   fin: [["finance-home"], COMMON_WORK, ["finance", "clients"], COMMON_TAIL],

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, useCallback, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -9,19 +9,15 @@ import {
   CalendarDays,
   Clock,
   House,
-  ChevronUp,
   FolderKanban,
-  Languages,
   LayoutDashboard,
   ClipboardList,
   ListChecks,
-  LogOut,
   MessageSquare,
   MessageSquarePlus,
   PanelLeftClose,
   PanelLeftOpen,
   Settings2,
-  Plus,
   ShoppingBag,
   UserCog,
   UserRound,
@@ -31,14 +27,13 @@ import {
 } from "lucide-react";
 import { BrandMark, useBranding } from "@/components/branding/branding-provider";
 import { useChatUnreadCounts } from "@/components/chat/realtime-chat-provider";
-import { LanguageSwitch } from "@/components/i18n/language-switch";
-import { MenuIcon } from "@/components/menu/menu-icon";
-import { UserAvatar } from "@/components/ui/user-avatar";
+import { AccountCell, type AccountMenuData } from "@/components/account/account-menu";
 import { CALENDAR_HREF, activeAppNavKey, isCalendarPage, type ShellSpace } from "@/lib/app-shell/app-nav-model";
 import { activeV63NavKey, type V63TabLink } from "@/lib/app-shell/v63-nav-model";
 import type { ShellNavItem, ShellNavKey } from "@/lib/app-shell/shell-nav-model";
 import { OPEN_FEEDBACK_EVENT } from "@/components/feedback-widget";
-import { activeMenuHref, type ResolvedMenuSection } from "@/lib/menu/menu-layout";
+import type { ResolvedMenuSection } from "@/lib/menu/menu-layout";
+import type { V63Role } from "@/lib/rbac/v63-model";
 import { SIDEBAR_COLLAPSED_KEY, parseSidebarCollapsed } from "@/lib/app-shell/shell-ux-model";
 import { OsTooltip } from "@/components/ui/os-tooltip";
 import { cn } from "@/lib/utils";
@@ -46,10 +41,10 @@ import { useTranslations } from "next-intl";
 
 // Sidebar chính theo Mockup V3 (OGS-71): Việc của tôi + 01–09 (cố định thứ tự, ẩn theo quyền) / menu V6.3 theo vai trò (OGS-166).
 // Theme tối giản (OGS-183): nền trắng, kẻ phải 1px, icon nét mảnh; mục đang mở nền xanh nhạt + chữ xanh đậm (--os-accent-soft /
-// --os-accent-ink). Máy tính / tablet: logo nằm ở thanh trên, menu người dùng mở từ avatar ở góc phải thanh trên (HeaderUserMenu).
-// Menu trên điện thoại (mode "expanded"): có logo ở đầu và avatar + tên + vai trò ở đáy.
-// Menu người dùng chứa các trang cũ không nằm trong 01–09 (Calendar, Goals, Workflow,
-// Quality, Agent, Users, Roles, Cài đặt…) theo đúng quyền / bố cục menu cũ (QMSDEV-14), danh sách space, Hồ sơ, Đăng xuất.
+// --os-accent-ink). Máy tính / tablet: logo nằm ở thanh trên.
+// OGS-214: ô Account (avatar · tên · vai trò) ở đáy menu trái mở menu Account (src/components/account/account-menu.tsx) — 7 mục chung
+// + mục thêm theo vai; trang cũ không nằm trong menu (Goals, Workflow, Users, Roles, Cài đặt…, danh sách space) ở mục "Trang khác".
+// Menu trên điện thoại (mode "expanded"): có logo ở đầu; Account mở dạng sheet từ nút "Tài khoản" ở đáy (mobile-nav.tsx).
 // Kênh chat + tin nhắn riêng đã chuyển vào trang 09 Chat (src/components/chat/chat-channel-nav.tsx).
 // Dùng chung cho desktop (cố định 248px) và menu "Thêm" trượt trên điện thoại (src/components/mobile-nav.tsx).
 // OGS-74: máy tính (≥ 1024px) thu gọn được thành cột icon 64px (nhớ trên máy — localStorage); tablet (768–1023px) luôn là cột icon.
@@ -64,6 +59,8 @@ export interface AppShellProps {
   /** Space người xem có (thứ tự danh sách space) — biết trang space thuộc 01 hay 02, liệt kê ở menu người dùng. */
   spaces: ShellSpace[];
   user: { name: string; avatarUrl: string | null; roleText: string };
+  /** Vai trò V6.3 (null = người dùng cũ) — mục thêm của menu Account (OGS-214). */
+  v63Role: V63Role | null;
   /** Trang cũ (menu theo profile + quyền, đã bỏ mục có trong 01–09). */
   userMenu: ResolvedMenuSection[];
   canCreateSpace: boolean;
@@ -179,22 +176,28 @@ function IconTip({ label, children, mode }: { label: string; children: React.Rea
   );
 }
 
+/** Dữ liệu menu Account (OGS-214) từ props khung app. */
+export function accountDataOf(shell: AppShellProps): AccountMenuData {
+  return {
+    user: shell.user,
+    v63Role: shell.v63Role,
+    userMenu: shell.userMenu,
+    spaces: shell.spaces,
+    canCreateSpace: shell.canCreateSpace,
+    signOutAction: shell.signOutAction,
+  };
+}
+
 export function AppSidebar({
-  navItems,
-  v63Tabs,
-  spaces,
-  user,
-  userMenu,
-  canCreateSpace,
-  chatUnread,
-  signOutAction,
   search,
   onNavigate,
   className,
   mode = "expanded",
   onToggleCollapsed,
   showCalendar = false,
+  ...shell
 }: AppShellProps & SidebarExtra & { search: string }) {
+  const { navItems, v63Tabs, spaces, chatUnread } = shell;
   const t = useTranslations("components.sidebar");
   const pathname = usePathname();
   const branding = useBranding();
@@ -299,30 +302,22 @@ export function AppSidebar({
         </ul>
       </nav>
 
-      {mode === "expanded" ? (
-        <UserFooter
-          user={user}
-          userMenu={userMenu}
-          spaces={spaces}
-          canCreateSpace={canCreateSpace}
-          signOutAction={signOutAction}
-          onNavigate={onNavigate}
-        />
-      ) : (
-        onToggleCollapsed && (
-          <div className={cn("hidden border-t border-os-line px-3 py-2 lg:flex", collapsed ? "justify-center" : "justify-end")}>
-            <IconTip label={collapsed ? t("moRongMenu") : t("thuGonMenu")} mode="collapsed">
-              <button
-                type="button"
-                onClick={onToggleCollapsed}
-                aria-label={collapsed ? t("moRongMenu") : t("thuGonMenu")}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-os-muted transition-colors hover:bg-os-page hover:text-os-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
-              >
-                {collapsed ? <PanelLeftOpen size={16} strokeWidth={NAV_STROKE} aria-hidden /> : <PanelLeftClose size={16} strokeWidth={NAV_STROKE} aria-hidden />}
-              </button>
-            </IconTip>
-          </div>
-        )
+      {/* OGS-214: ô Account ở đáy menu trái (máy tính / tablet). Menu trên điện thoại (expanded) mở Account dạng sheet bằng nút
+          "Tài khoản" ở đáy (MobileNavDrawer) nên không có ô này. */}
+      {mode !== "expanded" && <AccountCell data={accountDataOf(shell)} layout={collapsed ? "icon" : "auto"} />}
+      {mode !== "expanded" && onToggleCollapsed && (
+        <div className={cn("hidden border-t border-os-line px-3 py-2 lg:flex", collapsed ? "justify-center" : "justify-end")}>
+          <IconTip label={collapsed ? t("moRongMenu") : t("thuGonMenu")} mode="collapsed">
+            <button
+              type="button"
+              onClick={onToggleCollapsed}
+              aria-label={collapsed ? t("moRongMenu") : t("thuGonMenu")}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-os-muted transition-colors hover:bg-os-page hover:text-os-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+            >
+              {collapsed ? <PanelLeftOpen size={16} strokeWidth={NAV_STROKE} aria-hidden /> : <PanelLeftClose size={16} strokeWidth={NAV_STROKE} aria-hidden />}
+            </button>
+          </IconTip>
+        </div>
       )}
     </aside>
   );
@@ -348,197 +343,5 @@ function NavLink({
     <button type="button" {...rest} aria-current={undefined} aria-haspopup="dialog">
       {children}
     </button>
-  );
-}
-
-type UserMenuProps = Pick<AppShellProps, "user" | "userMenu" | "spaces" | "canCreateSpace" | "signOutAction"> & { onNavigate?: () => void };
-
-/** Menu thả mở gắn với đường dẫn lúc mở → đổi trang là tự đóng; bấm ra ngoài / Esc đóng. */
-function useUserMenuOpen() {
-  const pathname = usePathname();
-  const [openAt, setOpenAt] = useState<string | null>(null);
-  const open = openAt === pathname;
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    function onDown(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpenAt(null);
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpenAt(null);
-    }
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-  return { open, ref, setOpen: (v: boolean) => setOpenAt(v ? pathname : null) };
-}
-
-/** Nội dung menu người dùng: trang cũ theo quyền, space, ngôn ngữ, hồ sơ, đăng xuất. */
-function UserMenuPanel({
-  userMenu,
-  spaces,
-  canCreateSpace,
-  signOutAction,
-  close,
-  className,
-  header,
-}: Omit<UserMenuProps, "user" | "onNavigate"> & { close: () => void; className?: string; header?: React.ReactNode }) {
-  const t = useTranslations("components.sidebar");
-  const pathname = usePathname();
-  const activeHref = activeMenuHref(
-    pathname,
-    userMenu.flatMap((s) => s.items.filter((i) => !i.external).map((i) => i.href)),
-  );
-  const itemClass = (on: boolean) =>
-    cn(
-      "flex h-8 items-center gap-2 rounded-lg px-2 text-[12px] transition-colors",
-      on ? "bg-os-accent-soft font-semibold text-os-accent-ink" : "text-slate-700 hover:bg-os-page",
-    );
-  return (
-    <div
-      role="menu"
-      aria-label={t("menuNguoiDung")}
-      className={cn(
-        "absolute z-50 max-h-[min(70vh,560px)] overflow-y-auto rounded-xl border border-os-line bg-os-surface p-2 text-os-ink shadow-xl scrollbar-thin",
-        className,
-      )}
-    >
-      {header}
-      {userMenu.map((section) => (
-        <div key={section.id} className="mb-1 border-b border-os-line pb-1 last:border-b-0">
-          {section.label && <p className="px-2 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">{section.label}</p>}
-          {section.items.map((it) =>
-            it.external ? (
-              <a key={it.id} href={it.href} target={it.newTab ? "_blank" : undefined} rel="noopener noreferrer" onClick={close} className={itemClass(false)}>
-                <MenuIcon name={it.icon} className="h-4 w-4 shrink-0 text-slate-400" />
-                <span className="truncate">{it.label}</span>
-              </a>
-            ) : (
-              <Link
-                key={it.id}
-                href={it.href}
-                target={it.newTab ? "_blank" : undefined}
-                onClick={close}
-                className={itemClass(activeHref === it.href)}
-              >
-                <MenuIcon name={it.icon} className="h-4 w-4 shrink-0 text-slate-400" />
-                <span className="truncate">{it.label}</span>
-              </Link>
-            ),
-          )}
-        </div>
-      ))}
-
-      <div className="mb-1 border-b border-os-line pb-1">
-        <div className="flex items-center px-2 pb-1 pt-1.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{t("spaces")}</p>
-          {canCreateSpace && (
-            <Link href="/spaces/new" onClick={close} title={t("taoSpace")} aria-label={t("taoSpace")} className="ml-auto flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700">
-              <Plus size={12} aria-hidden />
-            </Link>
-          )}
-        </div>
-        {spaces.map((s) => (
-          <Link key={s.id} href={`/spaces/${s.id}`} onClick={close} className={itemClass(pathname.startsWith(`/spaces/${s.id}`))}>
-            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-os-line text-[9px] font-semibold text-os-muted">
-              {s.name.charAt(0).toUpperCase()}
-            </span>
-            <span className="truncate">{s.name}</span>
-          </Link>
-        ))}
-        <Link href="/spaces" onClick={close} className={itemClass(pathname === "/spaces")}>
-          <MenuIcon name="layers" className="h-4 w-4 shrink-0 text-slate-400" />
-          <span className="truncate">{t("tatCaSpace")}</span>
-        </Link>
-      </div>
-
-      <div className="flex h-9 items-center gap-2 px-2 text-[12px] text-slate-700">
-        <Languages size={16} className="shrink-0 text-slate-400" aria-hidden />
-        <span className="flex-1 truncate">{t("ngonNgu")}</span>
-        <LanguageSwitch />
-      </div>
-      <Link href="/profile" onClick={close} className={itemClass(pathname.startsWith("/profile"))}>
-        <UserRound size={16} className="shrink-0 text-slate-400" aria-hidden />
-        {t("hoSoCaNhan")}
-      </Link>
-      <form action={signOutAction}>
-        <button type="submit" className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-[12px] font-medium text-os-danger hover:bg-os-page">
-          <LogOut size={16} className="shrink-0" aria-hidden />
-          {t("dangXuat")}
-        </button>
-      </form>
-    </div>
-  );
-}
-
-/** Đáy menu trên điện thoại: avatar + tên + vai trò, bấm mở menu người dùng (bật lên trên). */
-function UserFooter({ user, onNavigate, ...menu }: UserMenuProps) {
-  const { open, ref, setOpen } = useUserMenuOpen();
-  const close = () => {
-    setOpen(false);
-    onNavigate?.();
-  };
-  return (
-    <div ref={ref} className="relative border-t border-os-line px-3 py-3">
-      {open && <UserMenuPanel {...menu} close={close} className="bottom-full left-2 right-2 mb-2" />}
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className="flex w-full items-center gap-2 rounded-lg px-1 py-1 text-left transition-colors hover:bg-os-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
-      >
-        <UserAvatar name={user.name} avatarUrl={user.avatarUrl} className="h-8 w-8 shrink-0 rounded-full bg-os-primary text-[11px] font-bold text-white" />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-semibold text-os-ink">{user.name}</span>
-          <span className="block truncate text-[11px] text-os-muted">{user.roleText}</span>
-        </span>
-        <ChevronUp size={14} className={cn("shrink-0 text-os-muted transition-transform", !open && "rotate-180")} aria-hidden />
-      </button>
-    </div>
-  );
-}
-
-/** Avatar góc phải thanh trên (máy tính / tablet — theme tối giản OGS-183): bấm mở menu người dùng (thả xuống, canh phải). */
-export function HeaderUserMenu(props: UserMenuProps) {
-  const t = useTranslations("components.sidebar");
-  const { user, onNavigate, ...menu } = props;
-  const { open, ref, setOpen } = useUserMenuOpen();
-  const close = () => {
-    setOpen(false);
-    onNavigate?.();
-  };
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={t("menuTaiKhoanCua", { name: user.name })}
-        title={`${user.name} · ${user.roleText}`}
-        className="flex h-[var(--os-avatar-h)] w-[var(--os-avatar-h)] items-center justify-center rounded-full transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
-      >
-        {/* Avatar tròn 40px, nền xanh nhạt (bản dựng thử CEO Overview). */}
-        <UserAvatar name={user.name} avatarUrl={user.avatarUrl} className="h-[var(--os-avatar-h)] w-[var(--os-avatar-h)] shrink-0 rounded-full bg-os-accent-soft text-[13px] font-semibold text-os-accent-ink" />
-      </button>
-      {open && (
-        <UserMenuPanel
-          {...menu}
-          close={close}
-          className="right-0 top-[calc(100%+8px)] w-72"
-          header={
-            <div className="mb-1 border-b border-os-line px-2 pb-2 pt-1">
-              <p className="truncate text-[13px] font-semibold text-os-ink">{user.name}</p>
-              <p className="truncate text-[11px] text-os-muted">{user.roleText}</p>
-            </div>
-          }
-        />
-      )}
-    </div>
   );
 }
