@@ -1109,6 +1109,70 @@
       "ceoUi": {
         "breadcrumb": "Breadcrumb"
       },
+      "ceoTasks": {
+        "subtitle": "Completion and overdue rates by person and by client; your tasks, your team's and the Agents'.",
+        "dangTai": "Loading task numbers…",
+        "empty": "No tasks in this period",
+        "filter": {
+          "thang": "Month",
+          "thangTruoc": "Previous month",
+          "thangSau": "Next month",
+          "thangNay": "This month",
+          "khach": "Client",
+          "tatCa": "All",
+          "noiBo": "Internal",
+          "khongTimThayKhach": "No client found",
+          "dangTai": "Loading…"
+        },
+        "cards": {
+          "tongSoViec": "Total tasks",
+          "tongHint": "Tasks due in this period, excluding Agent tasks",
+          "daHoanThanh": "Completed",
+          "treHan": "Overdue",
+          "dungHan": "On time",
+          "pctHoanThanh": "{pct}% completed",
+          "pctTreHan": "{pct}% overdue",
+          "pctDungHan": "{pct}% of completed tasks",
+          "chuaCo": "Not available"
+        },
+        "people": {
+          "title": "Performance by person",
+          "subtitle": "Sorted by total tasks, highest first",
+          "legendDone": "Completed",
+          "legendLate": "Overdue",
+          "tong": "Total {count}",
+          "barLabel": "{name} — {label}: {count}"
+        },
+        "tables": {
+          "mine": "My tasks",
+          "team": "Team tasks",
+          "agent": "Agent tasks",
+          "moTrongCongViec": "Open in Tasks",
+          "shown": "Showing {shown}/{total} tasks — see all in Tasks"
+        },
+        "cols": {
+          "ma": "Code",
+          "viec": "Task",
+          "nguoiPhuTrach": "Owner",
+          "nguCanh": "Context",
+          "hanVn": "Due (VN time)",
+          "trangThai": "Status",
+          "nguoiDuyet": "Reviewer",
+          "agent": "Agent",
+          "giaiDoan": "Stage"
+        },
+        "agentCards": {
+          "subtitle": "The 4 cards show current numbers and ignore the Month filter; the table follows Month and Client",
+          "dangLam": "In progress",
+          "choKiem": "Being checked",
+          "choDuyetCode": "Awaiting CEO code review",
+          "phatHanhTuanNay": "Released this week"
+        },
+        "error": {
+          "title": "Couldn't load task numbers",
+          "message": "Something went wrong while reading data. Click Retry to reload."
+        }
+      },
       "ops": {
         "phuDeTab": "Contract value, cash collected, monthly budget and items waiting for CEO approval. All amounts exclude VAT.",
         "filter": {
@@ -3960,21 +4024,13 @@
       "myWorkSections": {
         "nhomViec": "Work type",
         "tasks": "My tasks",
-        "deals": "My deals",
         "ai": "AI needs me",
         "kindTask": "Task",
-        "kindDeal": "Deal",
         "kindAi": "AI agent work",
         "dangTai": "Loading list…",
         "khongTaiDuoc": "Could not load the list",
-        "dealsEmptyTitle": "No open deals",
-        "dealsEmptyHint": "Deals you own (not yet Won / Lost) will show here.",
         "aiEmptyTitle": "No AI work needs you",
         "aiEmptyHint": "Agent work waiting for your code review, steps waiting for you, items needing a human assigned to you and PO proposals in your projects will show here.",
-        "chuaCoKhach": "No customer",
-        "chuaCoStage": "No stage",
-        "duKienChot": "Expected close {date}",
-        "soDeal": "{count} open deals",
         "soViecAi": "{count} items need you",
         "groupCodeReview": "Code review",
         "groupHumanStep": "Your step",
@@ -4023,7 +4079,28 @@
         "khongCoViecNgay": "No tasks on this day yet",
         "khongCoViecTuan": "No tasks this week yet",
         "khongCoViecThang": "No tasks this month yet",
-        "khongKhop": "No tasks match the filters. Change the status, priority or workspace filter to see more."
+        "khongCoViecKhopKy": "No tasks match the filters in this period."
+      },
+      "myWorkSpaces": {
+        "lichNho": "Month calendar",
+        "thangTruoc": "Previous month",
+        "thangSau": "Next month",
+        "ngayCoViec": "{date} · has tasks",
+        "khongGianCongViec": "Workspaces",
+        "tatCaDuAn": "All projects",
+        "timViec": "Search tasks...",
+        "timViecAria": "Search tasks by name or note",
+        "xoaTuKhoa": "Clear search",
+        "tagFin": "FIN",
+        "tagAgent": "Agent AI",
+        "tagPrivate": "Private",
+        "tagOverdue": "Overdue",
+        "nhanViec": "Task labels",
+        "chuyenTiepTu": "Carried over from {date}",
+        "daXongTong": "{done}/{total} tasks done",
+        "taoViecO": "New task in {name}",
+        "chuaCoViecTrongKy": "No tasks in this period.",
+        "chuaCoHan": "No due date"
       }
     },
     "notifications": {

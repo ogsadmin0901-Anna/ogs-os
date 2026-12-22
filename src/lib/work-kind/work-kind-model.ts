@@ -26,6 +26,9 @@ export type WorkKind = "people" | "agent";
 
 export const ASSIGNEE_KINDS: readonly AssigneeKind[] = ["people", "agent", "all"];
 
+/** Tham số URL đặt sẵn bộ chuyển khi mở trang (OGS-191 — vd /calendar?view=tasks&kind=agent từ Tổng quan CEO). */
+export const ASSIGNEE_KIND_PARAM = "kind";
+
 /** Trang có bộ chuyển (phần khoá lưu lựa chọn). */
 export type AssigneeKindPage = "backlog" | "board" | "timeline" | "my-tasks" | "team-week";
 

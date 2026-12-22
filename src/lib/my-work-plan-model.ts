@@ -4,15 +4,20 @@ import { addDays, calendarWeekStart, isYmd, vnInstant, vnYmd, type Ymd } from "@
 import { addMonths, daysInMonth, monthGridDays, monthStart } from "@/lib/calendar-month";
 import { WORK_WORKSPACES, type WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
 import { isMyWorkScope, type MyWorkEntry, type MyWorkScope } from "@/lib/my-work-types";
+import { isFinClientEntry, isPlanSpaceKey, matchesSearch, normalizeSearch, spaceKeyMatches, spaceKeyOf, type PlanSpaceKey } from "@/lib/my-work-space-model";
 
 // OGS-173 — kế hoạch Ngày / Tuần / Tháng của tab "Việc của tôi" (Calendar ?view=tasks) + GET /api/v1/tasks. THUẦN (client + server
 // dùng chung), test: my-work-plan-model.test.ts. Luật (spec mục 5):
 //  - Khoảng đang xem: Ngày = 1 ngày; Tuần = T2 → CN; Tháng = ngày 1 → ngày cuối tháng (giờ VN).
-//  - Hoàn thành = việc đã đóng (Xong / Hủy — isClosedStatus), có hạn HOẶC ngày hoàn thành nằm trong khoảng.
-//  - Chưa xong = việc chưa đóng, hạn trong khoảng (Ngày của hôm nay: thêm việc chưa đóng quá hạn từ trước).
+//  - Việc thuộc khoảng: hạn trong khoảng, HOẶC đã đóng (Xong / Hủy) có ngày hoàn thành trong khoảng (Ngày của hôm nay: thêm việc chưa
+//    đóng quá hạn từ trước).
+//  - OGS-187 — luật đếm mới (áp cho 4 ô số, tiến độ, số ở cột Không gian, lưới Tháng và GET /api/v1/tasks):
+//    Hoàn thành = CHỈ việc Hoàn thành (DONE) · Chưa xong = việc chưa đóng (không gồm Đã hủy) · Tất cả = mọi việc, gồm cả Đã hủy ·
+//    Tiến độ = Hoàn thành ÷ (Tất cả − Đã hủy), mẫu số 0 → 0%.
 //  - Quá hạn là CỜ (không phải trạng thái): chưa đóng và hạn < bây giờ. Hạn chỉ có ngày → quá hạn từ 00:00 (giờ VN) hôm sau; hạn có
 //    giờ (OGS-152) → so đúng giờ.
-//  - Tất cả = Chưa xong + Hoàn thành. Số đếm tính SAU lọc ưu tiên + Không gian, KHÔNG theo ô trạng thái đang chọn.
+//  - Số đếm tính SAU lọc ưu tiên + Không gian + từ khoá tìm, KHÔNG theo ô trạng thái đang chọn.
+//  - Không gian (OGS-187): ô lọc nhận thêm "client:<id khách>" (luật khoá: my-work-space-model.ts — việc FIN gắn khách thuộc dòng khách).
 //  - P0 / P1 / P2 = Priority Cao nhất / Cao / Trung bình; bỏ trống = mọi mức.
 //  - "Chưa có hạn" (chỉ ở Ngày): việc chưa đóng không có hạn — nhóm riêng, không vào số đếm / tiến độ.
 
@@ -35,8 +40,8 @@ export function planPriorityOf(priority: Priority): PlanPriority | null {
 }
 
 export const PLAN_WORKSPACES: readonly WorkWorkspaceValue[] = WORK_WORKSPACES;
-export const isPlanWorkspace = (v: unknown): v is WorkWorkspaceValue =>
-  typeof v === "string" && (PLAN_WORKSPACES as readonly string[]).includes(v);
+/** Giá trị ô lọc Không gian: 5 workspace (OGS-171) hoặc "client:<id khách>" (OGS-187). */
+export const isPlanWorkspace = (v: unknown): v is PlanSpaceKey => isPlanSpaceKey(v);
 
 // ---------- Khoảng ngày ----------
 
@@ -89,7 +94,7 @@ export function rangeInstants(range: PlanRange): { from: Date; to: Date } {
 // ---------- Quá hạn / hoàn thành ----------
 
 type DueEntry = Pick<MyWorkEntry, "deadline" | "deadlineTime">;
-type PlanEntry = Pick<MyWorkEntry, "status" | "deadline" | "deadlineTime" | "priority" | "workspace" | "closedAt">;
+type PlanEntry = Pick<MyWorkEntry, "status" | "deadline" | "deadlineTime" | "priority" | "workspace" | "closedAt" | "customer" | "area" | "title" | "note">;
 
 const HM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -125,7 +130,7 @@ const inside = (day: Ymd | null | undefined, range: PlanRange): boolean => !!day
  *  - đã đóng, ngày hoàn thành trong khoảng → ngày hoàn thành;
  *  - chế độ Ngày của hôm nay: việc chưa đóng hạn trước hôm nay (quá hạn) → hôm nay.
  */
-export function planDayOf(entry: PlanEntry, range: PlanRange, view: PlanView, today: Ymd): Ymd | null {
+export function planDayOf(entry: Pick<MyWorkEntry, "status" | "deadline" | "closedAt">, range: PlanRange, view: PlanView, today: Ymd): Ymd | null {
   const deadline = entry.deadline;
   if (deadline && inside(deadline, range)) return deadline;
   if (isClosedStatus(entry.status)) {
@@ -137,7 +142,7 @@ export function planDayOf(entry: PlanEntry, range: PlanRange, view: PlanView, to
 }
 
 /** Việc của nhóm "Chưa có hạn" (chỉ ở Ngày): chưa đóng, không có hạn. */
-export const isNoDeadlineEntry = (entry: PlanEntry): boolean => !isClosedStatus(entry.status) && !entry.deadline;
+export const isNoDeadlineEntry = (entry: Pick<MyWorkEntry, "status" | "deadline">): boolean => !isClosedStatus(entry.status) && !entry.deadline;
 
 // ---------- Bộ lọc + đếm ----------
 
@@ -145,8 +150,8 @@ export interface PlanFilters {
   status: PlanStatus;
   /** Rỗng = mọi mức. */
   priorities: readonly PlanPriority[];
-  /** null = mọi Không gian. */
-  workspace: WorkWorkspaceValue | null;
+  /** null = mọi Không gian · "client" = mọi khách · "client:<id>" = 1 khách (OGS-187). */
+  workspace: PlanSpaceKey | null;
 }
 
 export const DEFAULT_PLAN_FILTERS: PlanFilters = { status: "all", priorities: [], workspace: null };
@@ -157,40 +162,46 @@ export function matchesPlanFacets(entry: PlanEntry, filters: Pick<PlanFilters, "
     const level = planPriorityOf(entry.priority);
     if (level === null || !filters.priorities.includes(level)) return false;
   }
-  return filters.workspace === null || entry.workspace === filters.workspace;
+  return filters.workspace === null || spaceKeyMatches(spaceKeyOf(entry), filters.workspace);
 }
 
 /** Việc thuộc ô trạng thái. */
 export function matchesPlanStatus(entry: PlanEntry, status: PlanStatus, now: Date): boolean {
   if (status === "all") return true;
-  if (status === "done") return isClosedStatus(entry.status);
+  if (status === "done") return entry.status === "DONE";
   if (status === "open") return !isClosedStatus(entry.status);
   return isOverdueEntry(entry, now);
 }
 
 export interface PlanCounts {
+  /** Mọi việc trong khoảng, gồm cả Đã hủy. */
   all: number;
+  /** Chưa đóng (không gồm Đã hủy). */
   open: number;
+  /** Chỉ Hoàn thành. */
   done: number;
   overdue: number;
+  /** Đã hủy (OGS-187) — chỉ để tính tiến độ, không có ô riêng. */
+  cancelled: number;
 }
 
 export function planCounts(entries: readonly PlanEntry[], now: Date): PlanCounts {
-  const counts: PlanCounts = { all: 0, open: 0, done: 0, overdue: 0 };
+  const counts: PlanCounts = { all: entries.length, open: 0, done: 0, overdue: 0, cancelled: 0 };
   for (const entry of entries) {
-    if (isClosedStatus(entry.status)) counts.done += 1;
+    if (entry.status === "DONE") counts.done += 1;
+    else if (entry.status === "CANCELLED") counts.cancelled += 1;
     else {
       counts.open += 1;
       if (isOverdueEntry(entry, now)) counts.overdue += 1;
     }
   }
-  counts.all = counts.open + counts.done;
   return counts;
 }
 
-/** Tiến độ Hoàn thành / Tổng (phần trăm làm tròn xuống; tổng 0 → 0). */
+/** Tiến độ = Hoàn thành ÷ (Tất cả − Đã hủy) (phần trăm làm tròn xuống; mẫu số 0 → 0%). */
 export function planProgress(counts: PlanCounts): { done: number; total: number; percent: number } {
-  return { done: counts.done, total: counts.all, percent: counts.all === 0 ? 0 : Math.floor((counts.done * 100) / counts.all) };
+  const total = Math.max(0, counts.all - counts.cancelled);
+  return { done: counts.done, total, percent: total === 0 ? 0 : Math.floor((counts.done * 100) / total) };
 }
 
 export interface PlanResult<E> {
@@ -205,17 +216,22 @@ export interface PlanResult<E> {
   noDeadline: E[];
 }
 
-/** Áp kế hoạch lên danh sách việc đã tải: khoảng → ưu tiên + Không gian (đếm) → ô trạng thái (danh sách). */
+/**
+ * Áp kế hoạch lên danh sách việc đã tải: khoảng → ưu tiên + Không gian + từ khoá tìm (đếm) → ô trạng thái (danh sách). `search` =
+ * từ khoá ô Tìm việc (OGS-187 — tên + ghi chú, không dấu); thiếu / rỗng = không lọc.
+ */
 export function buildPlan<E extends PlanEntry>(
   entries: readonly E[],
-  opts: { view: PlanView; anchor: Ymd; filters: PlanFilters; now: Date },
+  opts: { view: PlanView; anchor: Ymd; filters: PlanFilters; now: Date; search?: string },
 ): PlanResult<E> {
   const range = planRange(opts.view, opts.anchor);
   const today = vnYmd(opts.now);
+  const query = normalizeSearch(opts.search);
+  const keep = (entry: E) => matchesPlanFacets(entry, opts.filters) && matchesSearch(entry, query);
   const days = new Map<E, Ymd>();
   const inRangeEntries: E[] = [];
   for (const entry of entries) {
-    if (!matchesPlanFacets(entry, opts.filters)) continue;
+    if (!keep(entry)) continue;
     const day = planDayOf(entry, range, opts.view, today);
     if (day === null) continue;
     days.set(entry, day);
@@ -227,9 +243,42 @@ export function buildPlan<E extends PlanEntry>(
   for (const e of list) listed.set(e, days.get(e) as Ymd);
   const noDeadline =
     opts.view === "day" && (opts.filters.status === "all" || opts.filters.status === "open")
-      ? entries.filter((e) => isNoDeadlineEntry(e) && matchesPlanFacets(e, opts.filters))
+      ? entries.filter((e) => isNoDeadlineEntry(e) && keep(e))
       : [];
   return { range, entries: list, days: listed, counts, progress: planProgress(counts), noDeadline };
+}
+
+/**
+ * Số việc trong kỳ của từng Không gian (cột trái — OGS-187): mọi trạng thái, theo lọc ưu tiên, KHÔNG theo từ khoá tìm / ô Không gian /
+ * ô trạng thái — bấm 1 dòng thì ô Tất cả bằng đúng số của dòng. "Tất cả dự án" (`total`) cộng thêm nhóm "Chưa có hạn" (chỉ chế độ Ngày).
+ */
+export function spaceCounts(
+  entries: readonly PlanEntry[],
+  opts: { view: PlanView; anchor: Ymd; now: Date; priorities: readonly PlanPriority[] },
+): { total: number; byKey: Map<PlanSpaceKey, number> } {
+  const range = planRange(opts.view, opts.anchor);
+  const today = vnYmd(opts.now);
+  const facets = { priorities: opts.priorities, workspace: null };
+  const byKey = new Map<PlanSpaceKey, number>();
+  let total = 0;
+  for (const entry of entries) {
+    if (!matchesPlanFacets(entry, facets)) continue;
+    if (planDayOf(entry, range, opts.view, today) === null) {
+      if (opts.view === "day" && isNoDeadlineEntry(entry)) total += 1;
+      continue;
+    }
+    total += 1;
+    const key = spaceKeyOf(entry);
+    byKey.set(key, (byKey.get(key) ?? 0) + 1);
+  }
+  return { total, byKey };
+}
+
+/** Số của 1 dòng Không gian (dòng "client" chung = mọi khách). */
+export function spaceCountOf(counts: ReadonlyMap<PlanSpaceKey, number>, key: PlanSpaceKey): number {
+  let n = 0;
+  for (const [k, v] of counts) if (spaceKeyMatches(k, key)) n += v;
+  return n;
 }
 
 /** Gom việc theo ngày xếp (giữ thứ tự trong ngày). */
@@ -258,7 +307,7 @@ export interface PlanQuery {
   from: Ymd;
   status: PlanStatus;
   priorities: PlanPriority[];
-  workspace: WorkWorkspaceValue | null;
+  workspace: PlanSpaceKey | null;
 }
 
 export const PLAN_QUERY_MSG = {
@@ -267,7 +316,7 @@ export const PLAN_QUERY_MSG = {
   from: "Tham số from phải là ngày YYYY-MM-DD",
   status: "Tham số status không hợp lệ (all | open | done | overdue)",
   priority: "Tham số priority không hợp lệ (P0, P1, P2 — cách nhau bằng dấu phẩy)",
-  workspace: "Tham số workspace không hợp lệ",
+  workspace: "Tham số workspace không hợp lệ (business | ai_os | client | finance_legal | people | client:<id khách>)",
   unknown: "Tham số không hỗ trợ: {name}",
 } as const;
 
@@ -304,7 +353,7 @@ export function parsePlanApiQuery(params: RawParams, today: Ymd): { query: PlanQ
       from: blank(from) ? today : from,
       status: blank(status) ? "all" : (status as PlanStatus),
       priorities,
-      workspace: blank(workspace) ? null : (workspace as WorkWorkspaceValue),
+      workspace: blank(workspace) ? null : (workspace as PlanSpaceKey),
     },
   };
 }
@@ -315,7 +364,7 @@ export interface PlanUrlState {
   date?: Ymd;
   status?: PlanStatus;
   priorities?: PlanPriority[];
-  workspace?: WorkWorkspaceValue | null;
+  workspace?: PlanSpaceKey | null;
   scope?: MyWorkScope;
 }
 
@@ -420,6 +469,9 @@ function entryDto(entry: MyWorkEntry, now: Date, day: Ymd | null): Record<string
     priority: entry.priority,
     priority_level: planPriorityOf(entry.priority),
     workspace: entry.workspace ?? null,
+    // OGS-187: Không gian của việc (dòng cột trái) — "client:<id khách>" cho việc khách, kể cả việc FIN gắn khách.
+    space_key: spaceKeyOf(entry),
+    fin: isFinClientEntry(entry),
     space: entry.space,
     parent: entry.kind === "subtask" ? entry.parent : null,
     work_item_id: entry.workItemId,
