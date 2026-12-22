@@ -29,7 +29,8 @@ export interface MyWorkNamed {
 
 /**
  * Phạm vi xem của tab My Tasks (OGS-56): "mine" = việc giao cho tôi; "team" = thêm việc giao cho thành viên phòng tôi làm Trưởng
- * phòng (+ phòng con); "company" = mọi việc tôi đọc được (admin hệ thống). Mọi phạm vi đều gồm việc chờ tôi duyệt (Người duyệt = tôi). Server kiểm quyền.
+ * phòng (+ phòng con); "company" = mọi việc tôi đọc được (admin hệ thống). OGS-179: việc chờ tôi duyệt KHÔNG trộn vào nữa — chỉ ở nút
+ * "Chờ tôi duyệt" (src/lib/approvals). Server kiểm quyền.
  */
 export type MyWorkScope = "mine" | "team" | "company";
 
@@ -86,8 +87,6 @@ interface MyWorkBase {
   customer: MyWorkNamed | null;
   /** Người được giao. */
   assignee: MyWorkNamed | null;
-  /** Thẻ "Chờ tôi duyệt" (OGS-151): Người duyệt = người xem và đang Chờ duyệt (IN_REVIEW). Subtask luôn false (không có Người duyệt). */
-  waitingForMe: boolean;
   /** Không gian (workspace — OGS-171) của việc; subtask theo việc cha. null / thiếu = chưa gán. */
   workspace?: string | null;
   /** Việc đã đóng: lúc hoàn thành ≈ lần cập nhật cuối (ISO). Chưa đóng → null / thiếu (OGS-173). */

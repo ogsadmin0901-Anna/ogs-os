@@ -50,29 +50,8 @@
           "dangThuLai": "Retrying…",
           "thuLai": "Try again"
         },
-        "list": {
-          "page": {
-            "taiThoiDiemXem": "at time of viewing",
-            "ky": "Period: {value}",
-            "tongQuanCEO": "CEO overview",
-            "danhSach": "List · {value}",
-            "nguon": "{scope} · Source: {value}{value2}",
-            "banGhi": " · {total} records",
-            "quayLaiTongQuan": "← Back to overview",
-            "kyKhongHopLe": "Invalid period"
-          },
-          "loading": {
-            "dangTaiDanhSach": "Loading list"
-          }
-        },
         "loading": {
           "dangTaiTongQuanCEO": "Loading CEO overview"
-        },
-        "page": {
-          "tongQuanCEO": "CEO overview",
-          "tinhHinhDieuHanhTheo": "Operations by period — figures counted automatically from existing data, only what you are allowed to see.",
-          "kyKhongHopLe": "Invalid period",
-          "kyChuaCoDealDu": "Period {value} has no deals, projects or tasks needing attention with the current filters."
         }
       },
       "error": {
@@ -479,6 +458,45 @@
       "conCauChuaChon": "{missing} questions still unanswered",
       "daChonSanTheoDe": "Pre-selected according to the AI's suggestions — just change the ones you disagree with.",
       "dangChoNguoiLienQuan": "Waiting for the people involved to reply."
+    },
+    "approvals": {
+      "myApprovals": {
+        "nut": "Awaiting my approval",
+        "nutAria": "Awaiting my approval: {count} items",
+        "tieuDe": "Awaiting my approval",
+        "dong": "Close",
+        "dangTai": "Loading items awaiting approval…",
+        "khongTaiDuoc": "Couldn't load the approval list",
+        "trong": "Nothing is waiting for your approval",
+        "loiChung": "Couldn't complete this — try again in a few minutes",
+        "nhom": {
+          "quote": "Quotes",
+          "annex": "Annexes",
+          "plan": "Plans",
+          "budget": "Budgets",
+          "task": "Tasks"
+        },
+        "capMot": "Level 1",
+        "capCeo": "CEO level",
+        "nguoiTrinhNgay": "Submitted by {name} · {date}",
+        "nguoiTrinh": "Submitted by {name}",
+        "ngayTrinh": "Submitted {date}",
+        "moChiTiet": "Open details",
+        "moChiTietAria": "Open details: {title}",
+        "duyet": "Approve",
+        "dangDuyet": "Approving…",
+        "traSua": "Request changes",
+        "khongCoTraSua": "This step has no Request changes — open details to edit the draft",
+        "daDuyet": "Approved: {title}",
+        "daTraSua": "Changes requested: {title}",
+        "traSuaTieuDe": "Request changes: {title}",
+        "lyDo": "Reason for changes",
+        "lyDoGoiY": "Say what needs fixing so the submitter can redo it",
+        "canLyDo": "Enter a reason for the changes",
+        "huy": "Cancel",
+        "guiTraSua": "Send request",
+        "dangGui": "Sending…"
+      }
     },
     "branding": {
       "appearanceSettingsForm": {
@@ -1088,90 +1106,110 @@
       }
     },
     "ceo": {
-      "ceoCards": {
-        "moDanhSach": "{value}: {count} — open list",
-        "xemDanhSach": "View list →",
-        "ky": "Period: {value}",
-        "capNhatLuc": "Updated at {updatedAt}",
-        "nguon": "Source: {deals}",
-        "nguon2": "Source: {projects}",
-        "taskQuaHanChoDuyet": "Overdue / in-review tasks",
-        "quaHanChoDuyetTai": "Overdue: {period} · In review: at time of viewing",
-        "nguon3": "Source: {overdue}",
-        "quaHan": "Overdue",
-        "choDuyet": "In review",
-        "duKienThuVsDa": "Expected receipts vs Reconciled",
-        "nguonChuaCo": "Source: not available",
-        "agentAiTask": "AI agents: {overdue} overdue · {review} in review",
-        "cachDemDeal": "How it's counted: open deals due on or before the last day of the period (incl. overdue); open deals with no due date are not in the main number and are counted separately as \"no close date\".",
-        "chuaCoNgayChot": "No close date: {count}",
-        "khachHang": "Customers",
-        "tongKhachAria": "Total customers: {count}",
-        "khachMoiTrongKy": "+{count} new customers in period",
-        "theoTrangThai": "Customers by profile status",
-        "chuaCoTrangThai": "No status",
-        "moDanhSachKhach": "{name}: {count} customers — open customer list",
-        "chuaCoKhach": "No customers in the CRM spaces you can view.",
-        "theoPic": "By PIC",
-        "theoNguon": "By lead source",
-        "khac": "Other",
-        "chuaCoPic": "No PIC",
-        "chuaCoNguon": "No source",
-        "cachDemKhach": "Total = current customers (not by period) · New = created in {period}",
-        "nguonKhach": "Source: Customers – all CRM spaces you can view",
-        "viecChuaGanNguoi": "Unassigned work",
-        "cachDemViecChuaGan": "How it's counted: people's work (AI agents excluded) with no assignee, not Done / Cancelled, in every space — not limited to the selected period.",
-        "moViecChuaGan": "Unassigned work: {count} — open All work",
-        "moTatCaViec": "Open All work →"
-      },
-      "ceoExportButton": {
-        "daXuatDong": "Exported {count} rows",
-        "khongXuatDuocCSV": "Couldn't export CSV",
-        "dangXuat": "Exporting…",
-        "xuatCSV": "Export CSV"
-      },
-      "ceoFilterBar": {
-        "moiTeam": "All teams",
-        "ngungSuDung": "{name} (no longer used)",
-        "moiKhach": "All customers",
-        "tuNgay": "From date",
-        "denNgay": "To date",
-        "thangNay": "This month",
-        "team": "Team",
-        "khongCoTeam": "No team",
-        "khach": "Customer",
-        "khongTimThayKhach": "No customers found",
-        "xoaLoc": "Clear filters",
-        "dangTai": "Loading…"
-      },
-      "ceoListTable": {
-        "khongCoBanGhiNao": "No matching records",
-        "thuDoiKyHoacBo": "Try another period or remove some Team / Customer filters.",
-        "ketThuc": "End",
-        "han": "Due",
-        "ma": "Code",
-        "ten": "Name",
-        "space": "Space",
-        "trangThai": "Status",
-        "chuaCo": "Not available",
-        "dong": "Rows {first}–{value} / {total}",
-        "phanTrang": "Pagination",
-        "truoc": "← Previous",
-        "trang": "Page {page} / {pageCount}",
-        "sau": "Next →",
-        "picValue": "PIC: {value}",
-        "chuaCoPic": "No PIC yet",
-        "dueValue": "{label}: {value}",
-        "danhSachBanGhi": "Record list"
-      },
       "ceoUi": {
-        "breadcrumb": "Breadcrumb",
-        "tongQuanCEO": "CEO overview",
-        "dieuHanh": "Operations",
-        "khongCoQuyenTruyCap": "Access denied",
-        "nhoQuanTriVienGan": "{CEO_DENIED}. Ask an administrator to grant access via Roles if you need to view this.",
-        "veTrangChu": "Go to home page",
-        "chonLaiKyOThanh": "{message}. Choose the period again in the filter bar to view figures."
+        "breadcrumb": "Breadcrumb"
+      },
+      "ops": {
+        "phuDeTab": "Contract value, cash collected, monthly budget and items waiting for CEO approval. All amounts exclude VAT.",
+        "filter": {
+          "thangLabel": "Month",
+          "thang": "{month}/{year}",
+          "trangThaiHd": "Contract status",
+          "moiTrangThai": "All statuses",
+          "xoaLoc": "Clear filter",
+          "dangTai": "Loading…"
+        },
+        "chuaCo": "Not available",
+        "cardsAria": "5 money cards for the selected month — click a card to open its list",
+        "cards": {
+          "value": "Contract value",
+          "collected": "Collected",
+          "receivable": "Receivable",
+          "budget": "Budget",
+          "spent": "Spent"
+        },
+        "hint": {
+          "value": "Contracts and annexes signed this month",
+          "collected": "{pct} of contract value collected",
+          "receivable": "Invoices issued by month end, not fully collected",
+          "budget": "Approved budgets for the period",
+          "budgetMissing": "No approved budget for this period yet",
+          "spent": "{pct} of budget spent"
+        },
+        "soHopDong": "{contracts} contracts · {annexes} annexes match the filter",
+        "list": {
+          "tieuDe": "List · {card}",
+          "phuDe": "{count} rows · Source: {source}",
+          "nguon": {
+            "value": "contracts and annexes signed this month",
+            "collected": "collection legs matched to a bank transaction this month",
+            "receivable": "invoices issued by month end, not fully collected",
+            "budget": "approved budgets for the period",
+            "spent": "approved spend requests on this period's budgets"
+          },
+          "dong": "Close list",
+          "tong": "Total",
+          "trong": "No rows match the filter.",
+          "ma": "Code",
+          "ten": "Name",
+          "loai": "Type",
+          "hopDong": "Contract",
+          "phuLuc": "Annex",
+          "trangThaiHd": "Contract status",
+          "ngayKy": "Signed on",
+          "giaTriTruocVat": "Value excl. VAT",
+          "hoaDon": "Invoice",
+          "giaoDich": "Bank transaction",
+          "ngayGiaoDich": "Transaction date",
+          "tienChang": "Leg amount (incl. VAT)",
+          "daThuTruocVat": "Collected excl. VAT",
+          "ngayXuat": "Issued on",
+          "hanThanhToan": "Due date",
+          "quaHan": "Overdue",
+          "conPhaiThuTruocVat": "Receivable excl. VAT",
+          "duAn": "Project",
+          "khach": "Client",
+          "nhan": "Brand",
+          "nganSach": "Budget",
+          "khoanChi": "Spend item",
+          "nguoiYeuCau": "Requested by",
+          "ngayDuyet": "Approved on",
+          "soTienChi": "Amount"
+        },
+        "approvals": {
+          "tieuDe": "Waiting for CEO approval",
+          "phuDe": "{count} items — same list as the Awaiting my approval button",
+          "trong": "Nothing is waiting for approval",
+          "viec": "Item",
+          "tu": "From",
+          "loai": "Type"
+        },
+        "debt": {
+          "tieuDe": "Receivables & overdue",
+          "tongQuaHan": "Total overdue:",
+          "soHoaDon": "({count} invoices past due and not fully collected)"
+        },
+        "debtNote": "Receivables are invoiced amounts not yet collected. Amounts not yet invoiced are not counted as debt.",
+        "canQuyenFinance": "You need the View finance permission to see amounts."
+      },
+      "clientsTab": {
+        "phuDeTab": "Clients by status, client count and revenue year to date.",
+        "bangTieuDe": "Clients by status",
+        "kyDoanhThu": "Revenue excl. VAT from {from} to {to}",
+        "moClients": "Open Clients",
+        "trong": "No clients in your scope yet.",
+        "trangThai": "Status",
+        "soKhach": "Clients",
+        "doanhThu": "Revenue",
+        "tongCong": "Total",
+        "chuaCoTrangThai": "No status",
+        "khongCoQuyenTien": "No permission to view amounts",
+        "ghiChuDoanhThu": "Revenue = Revenue-type invoices that can be linked to a client (invoice → contract → project → client). Invoices without a client are not counted.",
+        "bieuDoTieuDe": "Share by status",
+        "bieuDoPhuDe": "Each status: % of clients and % of revenue",
+        "bieuDoDongAria": "{status}: {count} of clients, {revenue} of revenue",
+        "phanTramKhach": "% of clients",
+        "phanTramDoanhThu": "% of revenue"
       }
     },
     "chat": {
@@ -3740,7 +3778,6 @@
         "quaHan": "Overdue",
         "subtaskThuoc": "Subtask · of {title}",
         "chuaGiao": "Unassigned",
-        "choToiDuyet": "Awaiting my review",
         "tenViec": "Task name",
         "duAn": "Project",
         "khachHang": "Customers",
@@ -3759,7 +3796,7 @@
       },
       "myTasksView": {
         "chuaCoViecNao": "No tasks yet",
-        "viecDuocGiaoChoBan": "Tasks assigned to you and tasks awaiting your review will show here, sorted by deadline. Create a new task to get started.",
+        "viecDuocGiaoChoBan": "Tasks assigned to you will show here, sorted by deadline. Items awaiting your approval are under the “Awaiting my approval” button. Create a new task to get started.",
         "taoViec": "Create task",
         "daCoLoiKhiTai": "Something went wrong while loading the task list. Please try again in a few minutes.",
         "daTaoViec": "Task created",
@@ -3775,8 +3812,7 @@
       },
       "myWorkCardsModel": {
         "homNay": "Today",
-        "quaHan": "Overdue",
-        "choToiDuyet": "Awaiting my review"
+        "quaHan": "Overdue"
       },
       "myWorkFormat": {
         "canLam": "To do",
@@ -9883,24 +9919,6 @@
       "notes": "Notes",
       "createdAt": "Created on"
     },
-    "ceoKind": {
-      "deals": "Deals to close",
-      "projects": "Running projects",
-      "overdue": "Overdue tasks",
-      "review": "Tasks in review"
-    },
-    "ceoKindSource": {
-      "deals": "Deals – all CRM spaces you can view",
-      "projects": "Projects – all spaces you can view",
-      "overdue": "Tasks – all spaces you can view",
-      "review": "Tasks – all spaces you can view"
-    },
-    "ceo": {
-      "CEO_NOT_AVAILABLE": "Not available",
-      "CEO_NO_REVIEW_REASON": "the system has no In review status yet",
-      "CEO_NO_SPACE_REASON": "you can't view any space yet",
-      "CEO_REVENUE_REASON": "no source for receipts / reconciliation yet"
-    },
     "nav": {
       "label": {
         "my-work": "My work",
@@ -10106,11 +10124,6 @@
       "AGENT_PICKS_LABEL": "Let the agent choose",
       "UNTESTED_HEADING": "Couldn't be tested — the PIC must check manually before approving",
       "MERGE_CONFLICT_NOTICE": "Not merged — the code conflicts with the develop branch. Agent Dev is resolving the conflict, then it is checked again (Review → UI/UX → Tester) and needs approval again.",
-      "CEO_DATE_ERROR": "Invalid date",
-      "CEO_DENIED": "You don't have permission to view the CEO overview",
-      "CEO_NOT_AVAILABLE": "Not available",
-      "CEO_PERIOD_ERROR": "From date must be on or before To date",
-      "CEO_REVENUE_REASON": "no source for receipts / reconciliation yet",
       "TASK_GONE": "Task no longer exists",
       "TASK_HIDDEN": "Task you don't have permission to view",
       "WEBSITE_INVALID": "Website must start with http:// or https://",
@@ -12131,6 +12144,10 @@
     "khongCoCaiDatThongBaoNay": "This notification setting doesn't exist",
     "giaTriCaiDatThongBao": "Notification setting values must be on or off",
     "chuaChonCaiDatThongBao": "No notification setting selected to save",
-    "giaoDienKhongHopLe": "Invalid theme — choose Light, Dark or Green top bar"
+    "giaoDienKhongHopLe": "Invalid theme — choose Light, Dark or Green top bar",
+    "khongCoQuyenXemMucChoDuyet": "You don't have permission to view items awaiting approval — CEO, Admin or Manager only",
+    "maMucChoDuyetKhongHopLe": "Invalid approval item ID",
+    "mucDaDuocNguoiKhacXuLy": "This item was already handled by someone else or its status changed — reload the list",
+    "buocDuyetDeTrinhKhongCoTraSua": "The Approve-to-submit step has no Request changes — open details to edit the draft directly"
   }
 }

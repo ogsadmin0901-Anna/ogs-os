@@ -180,6 +180,24 @@ export async function updateQuoteFileFor(session: AuthSession, quoteId: unknown,
   return quoteDto(updated);
 }
 
+/**
+ * Trả sửa báo giá (OGS-179 — nút "Chờ tôi duyệt"): báo giá chưa có bước trả về riêng → dùng bước sẵn có "Phiên bản mới" (bản đang chờ →
+ * Đã thay thế, bản mới = version + 1 ở Nháp, cùng file) để người soạn sửa rồi nộp lại; lý do ghi vào lịch sử khách. Chỉ người được duyệt
+ * ở bước đang chờ (`action` — mgr-approve / ceo-approve) và báo giá còn đúng `expectStatus` (khác → 409). Trả về bản Nháp mới + người
+ * đã nộp bản cũ (để báo).
+ */
+export async function returnQuoteFor(
+  session: AuthSession,
+  quoteId: unknown,
+  input: { action: "mgr-approve" | "ceo-approve"; expectStatus: "PENDING_MANAGER" | "PENDING_CEO"; reason: string },
+): Promise<{ quote: QuoteDto; customer: { id: string; name: string; spaceId: string } }> {
+  const q = await loadQuoteWithCustomer(quoteId);
+  await assertCan(session, q.customer, input.action);
+  const created = await createNextVersion(db, { quoteId: q.id, fileUrl: null, userId: session.user.id, expectStatus: input.expectStatus, returnReason: input.reason });
+  refresh(q.customer);
+  return { quote: quoteDto(created), customer: { id: q.customer.id, name: q.customer.name, spaceId: q.customer.spaceId } };
+}
+
 /** POST /quotes/<id>/{submit,mgr-approve,ceo-approve,send}. */
 export async function stepQuoteFor(session: AuthSession, quoteId: unknown, action: QuoteStepAction): Promise<QuoteDto> {
   const q = await loadQuoteWithCustomer(quoteId);

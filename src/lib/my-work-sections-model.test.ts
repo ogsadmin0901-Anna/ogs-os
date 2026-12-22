@@ -5,7 +5,6 @@ import {
   availableSections,
   isMyDeal,
   isOpenDeal,
-  isWaitingForReviewer,
   sectionOrDefault,
   type AiSourceRow,
 } from "./my-work-sections-model";
@@ -19,17 +18,6 @@ test("AC3: không phải Admin chỉ có 2 tab; Admin có thêm tab AI; tab mặ
   assert.equal(sectionOrDefault("ai", availableSections(false)), "tasks");
   assert.equal(sectionOrDefault("ai", availableSections(true)), "ai");
   assert.equal(sectionOrDefault("deals", availableSections(false)), "deals");
-});
-
-test("AC5: Chờ tôi duyệt = Người duyệt là tôi VÀ đang Chờ duyệt", () => {
-  assert.equal(isWaitingForReviewer({ status: "IN_REVIEW", reviewerId: ME }, ME), true);
-  // IN_REVIEW nhưng Người duyệt là người khác / trống → không tính.
-  assert.equal(isWaitingForReviewer({ status: "IN_REVIEW", reviewerId: "u-other" }, ME), false);
-  assert.equal(isWaitingForReviewer({ status: "IN_REVIEW", reviewerId: null }, ME), false);
-  // Người duyệt là tôi nhưng không ở Chờ duyệt → không tính.
-  for (const status of ["TODO", "IN_PROGRESS", "DONE", "BLOCKED", "CANCELLED"]) {
-    assert.equal(isWaitingForReviewer({ status, reviewerId: ME }, ME), false, status);
-  }
 });
 
 test("Deal tôi phụ trách: theo Người phụ trách; chưa có thì theo Người được giao", () => {

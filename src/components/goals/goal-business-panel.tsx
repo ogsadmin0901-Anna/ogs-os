@@ -12,7 +12,7 @@ import { BizDiff, BizPct, BizResult, BizTarget } from "@/components/ceo/biz-valu
 import { BTN_PRIMARY, BTN_SECONDARY, GoalModal } from "@/components/goals/goal-modal";
 import { GoalBusinessFields, bizPayload, useBizFormError } from "@/components/goals/goal-business-fields";
 import { fillTemplate } from "@/lib/ceo/goal-business-i18n";
-import { formatPeriod, formatUpdated, formatYmdShort, sourceLabel, type BizExisting } from "@/lib/ceo/goal-business-model";
+import { formatBizValue, formatPeriod, formatUpdated, formatYmdShort, sourceLabel, type BizExisting } from "@/lib/ceo/goal-business-model";
 import type { BizFormValue, GoalBizPanelData } from "@/lib/ceo/goal-business-types";
 
 // Trang chi tiết goal — phần "Mục tiêu kinh doanh" (OGS-78): số đã tính (kết quả, mức cần đạt, chênh lệch, % đạt — số VND theo
@@ -57,6 +57,15 @@ export function GoalBusinessPanel({ goalId, data }: { goalId: string; data: Goal
           </Row>
           <Row label={t.table.target}>
             <BizTarget goal={view} t={t} locale={locale} />
+          </Row>
+          <Row label={t.form.estimate}>
+            {data.form.estimateHidden ? (
+              <span className="text-[11px] italic text-slate-400">{t.noMoney}</span>
+            ) : data.form.estimate === "" ? (
+              <span className="text-slate-400">{t.panel.notSet}</span>
+            ) : (
+              <span className="tabular-nums">{formatBizValue(view.unit, Number(data.form.estimate), locale)}</span>
+            )}
           </Row>
           <Row label={t.table.diff}>
             <BizDiff goal={view} t={t} locale={locale} />

@@ -9,7 +9,7 @@ import { useAttendance } from "@/components/attendance/use-attendance";
 import { V63_HREF } from "@/lib/app-shell/v63-nav-model";
 
 // Thẻ Check IN / OUT dùng chung (OGS-194) — gắn vào Trang chủ Manager / Staff (/overview/home), Finance (/overview/finance), People
-// (/overview/people). KHÔNG gắn vào Trang chủ CEO (/overview/ceo — AC4); CEO chấm công ở /attendance.
+// (/overview/people). KHÔNG gắn vào Trang chủ CEO (/ceo — AC4); CEO chấm công ở /attendance.
 
 export function AttendanceCard() {
   const t = useTranslations("components.attendance");

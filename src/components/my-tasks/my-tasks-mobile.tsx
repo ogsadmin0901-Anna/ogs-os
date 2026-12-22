@@ -15,6 +15,7 @@ import { useAppLocale } from "@/components/i18n/use-format";
 import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 import { MyWorkKindIcon } from "./my-work-sections";
+import { MyApprovalsButton } from "@/components/approvals/my-approvals-button";
 
 // "Việc của tôi" trên điện thoại (OGS-64, khung < md). OGS-173: kế hoạch Ngày / Tuần / Tháng như bản máy tính — Ngày: thẻ việc +
 // nhóm "Chưa có hạn" thu gọn; Tuần / Tháng: danh sách nhóm theo ngày (spec cho phép thay lưới trên điện thoại). Thẻ việc: tên · khách · dự án · hạn (giờ VN) · trạng thái · nút "Hoàn thành" (OGS-136, chỉ người được bấm) + "Mở việc" (≥ 44 px). Dữ liệu dùng chung với bản
@@ -94,6 +95,12 @@ export function TaskCard({ entry, today, now, onOpen, complete }: {
       </div>
     </li>
   );
+}
+
+/** OGS-179: nút "Chờ tôi duyệt" trên điện thoại (đầu tab Việc của tôi) — bấm xổ danh sách ngay dưới nút, rộng hết khung. */
+export function MyTasksMobileApprovals({ canApprove }: { canApprove: boolean }) {
+  if (!canApprove) return null;
+  return <MyApprovalsButton variant="mobile" />;
 }
 
 /** Phần thân kế hoạch trên điện thoại (đã có dữ liệu — tải / lỗi / trống do MyTasksView lo). */

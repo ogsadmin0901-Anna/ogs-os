@@ -33,7 +33,7 @@ import {
 import { NoDeadlineGroup, PlanFacets, PlanMonthGrid, PlanProgress, PlanStatusCells, PlanToolbar, PlanWeekGrid } from "./my-work-plan";
 import { MyTaskDrawer } from "./my-task-drawer";
 import { MyTaskMobileDetail } from "./my-task-mobile-detail";
-import { MyTasksMobile } from "./my-tasks-mobile";
+import { MyTasksMobile, MyTasksMobileApprovals } from "./my-tasks-mobile";
 import { MyTasksHeader, ScopeToggle } from "./my-tasks-header";
 import { MyTasksSide } from "./my-tasks-side";
 import { MyTasksTable } from "./my-tasks-table";
@@ -67,6 +67,8 @@ import type { CompleteTaskHandlers } from "@/components/complete-task/use-comple
 // thanh tiến độ. Đổi chế độ / ngày / phạm vi → tải lại theo khoảng ngày (getMyTasks); ô lọc / ưu tiên / Không gian lọc ở client
 // (my-work-plan-model.ts — cùng luật với GET /api/v1/tasks). Lựa chọn lưu trên URL (?plan=&date=&status=&priority=&ws=&scope=) +
 // localStorage (trừ ngày). Bộ lọc Hạn / Dự án / Khách / Trạng thái cũ bỏ (chế độ xem + ô lọc thay thế).
+// OGS-179: nút "Chờ tôi duyệt" (CEO / Quản trị / Manager — `canApprove`) ở đầu tab Việc của tôi, máy tính lẫn điện thoại; việc chờ tôi
+// duyệt không còn trộn vào kế hoạch (src/lib/my-work.ts).
 
 const MOBILE_QUERY = "(max-width: 767px)";
 
@@ -140,6 +142,8 @@ interface MyTasksViewProps {
   allWork?: { readOnlyOpen: boolean } | null;
   /** OGS-173: kế hoạch đọc từ URL trên server (chế độ, ngày, bộ lọc, phạm vi). */
   initialPlan?: MyPlanInitial;
+  /** OGS-179: CEO / Quản trị / Manager — nút "Chờ tôi duyệt" (server quyết theo vai trò). */
+  canApprove?: boolean;
 }
 
 /** Người làm của việc — phân loại Người / Agent AI (OGS-118). */
@@ -156,7 +160,7 @@ function AllWorkLink({ className }: { className?: string }) {
   );
 }
 
-export function MyTasksView({ initialData, scopes, side, workKind = null, allWork = null, initialPlan }: MyTasksViewProps) {
+export function MyTasksView({ initialData, scopes, side, workKind = null, allWork = null, initialPlan, canApprove = false }: MyTasksViewProps) {
   const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
   const t = useTranslations("components.myTasks.myTasksView");
   const tPlan = useTranslations("components.myTasks.myWorkPlan");
@@ -430,6 +434,7 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
 
   const mobileTasks = (
     <div className="space-y-3">
+      {isMobile && <MyTasksMobileApprovals canApprove={canApprove} />}
       <PlanToolbar view={view} anchor={anchor} today={today} disabled={load.status === "loading"} onView={changeView} onStep={step} onToday={goToday} compact />
       {scopes.length > 1 && (
         <div className="overflow-x-auto">
@@ -499,7 +504,7 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
       <div className="hidden space-y-5 animate-fade-in md:block">
         <MyWorkSectionTabs sections={sections} value={activeSection} onChange={changeSection} />
         {activeSection === "tasks" && (
-          <MyTasksHeader today={today} scopes={scopes} scope={scope} onScopeChange={changeScope} load={load.status}>
+          <MyTasksHeader today={today} scopes={scopes} scope={scope} onScopeChange={changeScope} load={load.status} canApprove={canApprove && !isMobile}>
             <PlanToolbar view={view} anchor={anchor} today={today} disabled={load.status === "loading"} onView={changeView} onStep={step} onToday={goToday} />
           </MyTasksHeader>
         )}

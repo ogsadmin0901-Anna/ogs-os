@@ -81,14 +81,9 @@ function NameCell({ entry, showAssignee, onOpen }: { entry: MyWorkEntry; showAss
           </span>
         </button>
         {isAgent && <AiChip className="ml-1 align-middle" />}
-        {(context.length > 0 || entry.waitingForMe) && (
+        {context.length > 0 && (
           <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-slate-500">
-            {entry.waitingForMe && (
-              <span className="shrink-0 rounded bg-blue-50 px-1 text-[10px] font-semibold leading-4 text-blue-700 ring-1 ring-inset ring-blue-100">
-                {t("choToiDuyet")}
-              </span>
-            )}
-            {context.length > 0 && <span className="min-w-0 truncate">{context.join(" · ")}</span>}
+            <span className="min-w-0 truncate">{context.join(" · ")}</span>
           </p>
         )}
       </div>
@@ -153,7 +148,6 @@ export function MyTasksTable({ entries, today, showAssignee, onOpen, activeKey =
           </span>
           <span className="min-w-0">
             {e.title}
-            {e.waitingForMe && <span className="ml-1.5 align-middle text-[12px] font-semibold text-blue-700">· {t("choToiDuyet")}</span>}
             {showAssignee && <span className="block text-[13px] font-normal text-slate-600">{e.assignee ? t("giaoCho", { name: e.assignee.name }) : t("chuaGiao")}</span>}
           </span>
         </span>

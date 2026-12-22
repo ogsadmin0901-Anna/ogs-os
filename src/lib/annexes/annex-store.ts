@@ -166,6 +166,24 @@ export async function stepAnnex(db: AnnexDb, input: { annexId: string; action: A
   return readAnnexOrThrow(db, current.id);
 }
 
+/**
+ * Trả sửa (OGS-179 — nút "Chờ tôi duyệt"): phụ lục chưa có bước trả về → dùng trạng thái sẵn có Nháp (Chờ CEO duyệt → Nháp, sửa được lại
+ * rồi trình lại). Đổi có điều kiện `status = SUBMITTED` (đã đổi → 422 sai trạng thái); lý do ghi audit_log trong cùng giao dịch.
+ */
+export async function returnAnnexToDraft(db: AnnexDb, input: { annexId: string; userId: string; reason: string; action: string }): Promise<AnnexRowSource> {
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.annex.updateMany({ where: { id: input.annexId, status: "SUBMITTED" }, data: { status: "DRAFT" } });
+    if (count === 0) {
+      const now = await readAnnexOrThrow(tx, input.annexId);
+      throw annexUnprocessable(annexStepProblem(now.status, "ceo-approve") ?? ANNEX_MSG.readOnly);
+    }
+    await tx.auditLog.create({
+      data: { actorId: input.userId, action: input.action, entityType: "annex", entityId: input.annexId, before: { status: "SUBMITTED" }, after: { status: "DRAFT", reason: input.reason } },
+    });
+    return readAnnexOrThrow(tx, input.annexId);
+  });
+}
+
 /** Tải file hai bên ký (CEO đã duyệt → Đã ký). */
 export async function setAnnexSignedFile(db: AnnexDb, input: { annexId: string; signedFileUrl: string }): Promise<AnnexRowSource> {
   const current = await readAnnexOrThrow(db, input.annexId);

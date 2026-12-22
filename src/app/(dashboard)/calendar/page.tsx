@@ -19,6 +19,7 @@ import { loadWaiting } from "@/lib/waiting/waiting-load";
 import { WaitingSections } from "@/components/waiting/waiting-sections";
 import { WorkWeekBoard } from "@/components/calendar/work-week/work-week-board";
 import { MyTasksView } from "@/components/my-tasks/my-tasks-view";
+import { approvalViewerOfSession } from "@/lib/approvals/approval-server";
 import { getWorkKindContext } from "@/lib/work-kind/work-kind-server";
 import { canViewAllWorkItems } from "@/lib/all-work/all-work-access";
 import { isSystemAdmin } from "@/lib/authz";
@@ -184,6 +185,8 @@ async function MyTasksTab({ today, params }: { today: string; params: CalendarPa
     return null;
   });
   const [workKind, viewAll] = await Promise.all([getWorkKindContext(session), canViewAllWorkItems(session)]);
+  // OGS-179: nút "Chờ tôi duyệt" — CEO / Quản trị / Manager (cùng luật với GET /api/v1/approvals/mine).
+  const canApprove = approvalViewerOfSession(session) !== null;
   if (!data) return <ScreenErrorRefresh title={t("khongTaiDuocViecCua")} message={t("daCoLoiKhiTai2")} />;
   // OGS-141: Admin / CEO — link "Mở Tất cả việc" ở Toàn công ty; người không phải Admin hệ thống mở việc bằng trang chỉ xem.
   const allWork = viewAll ? { readOnlyOpen: !isSystemAdmin(session) } : null;
@@ -198,7 +201,7 @@ async function MyTasksTab({ today, params }: { today: string; params: CalendarPa
       workspace: url.workspace ?? null,
     },
   };
-  return <MyTasksView initialData={data} scopes={scopes} side={side} workKind={workKind} allWork={allWork} initialPlan={initialPlan} />;
+  return <MyTasksView initialData={data} scopes={scopes} side={side} workKind={workKind} allWork={allWork} initialPlan={initialPlan} canApprove={canApprove} />;
 }
 
 /** Tab "Theo sản phẩm" — tải tuần đầu tiên trên server; lỗi → board tự hiện lỗi + thử lại. */

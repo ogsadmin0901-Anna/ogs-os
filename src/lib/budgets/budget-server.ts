@@ -27,6 +27,8 @@ import {
   createPlan,
   createSpendRequest,
   listBrandPlans,
+  returnBudgetToDraft,
+  returnPlanToDraft,
   updateBudgetLimit,
   type PlanWithBudgets,
 } from "@/lib/budgets/budget-store";
@@ -115,6 +117,28 @@ export async function approveBudgetFor(session: AuthSession, budgetId: unknown) 
   const budget = await budgetCustomerOrThrow(budgetId);
   const moved = await approveBudget(db, { budgetId: budget.id, actor, customer: budget.customer });
   return budgetDto(moved, seesBudgetNumbers(actor));
+}
+
+/**
+ * Trả sửa (OGS-179 — nút "Chờ tôi duyệt"): chỉ người duyệt cuối (CEO — budgetCan "final-approve"), Đã trình → Nháp, lý do vào audit_log.
+ * Trả về người đã trình (để báo) + khách của Nhãn.
+ */
+export async function returnPlanFor(session: AuthSession, planId: unknown, reason: string, action: string) {
+  const actor = actorOf(session);
+  const plan = await planCustomerOrThrow(planId);
+  assertCan(actor, plan.customer, "final-approve");
+  const before = await db.budgetPlan.findUnique({ where: { id: plan.id }, select: { submittedById: true, createdById: true } });
+  const moved = await returnPlanToDraft(db, { planId: plan.id, userId: actor.userId, reason, action });
+  return { plan: planView(moved, seesBudgetNumbers(actor)), notifyUserId: before?.submittedById ?? before?.createdById ?? null };
+}
+
+export async function returnBudgetFor(session: AuthSession, budgetId: unknown, reason: string, action: string) {
+  const actor = actorOf(session);
+  const budget = await budgetCustomerOrThrow(budgetId);
+  assertCan(actor, budget.customer, "final-approve");
+  const before = await db.budget.findUnique({ where: { id: budget.id }, select: { submittedById: true, plan: { select: { createdById: true } } } });
+  const moved = await returnBudgetToDraft(db, { budgetId: budget.id, userId: actor.userId, reason, action });
+  return { budget: budgetDto(moved, seesBudgetNumbers(actor)), notifyUserId: before?.submittedById ?? before?.plan.createdById ?? null };
 }
 
 /** PATCH /budgets/:id { amount_limit } — CEO, Manager trong team. Đổi số → về Nháp; thấp hơn Đã cam kết + Đã dùng → 422. */
