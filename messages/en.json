@@ -480,6 +480,45 @@
       "daChonSanTheoDe": "Pre-selected according to the AI's suggestions — just change the ones you disagree with.",
       "dangChoNguoiLienQuan": "Waiting for the people involved to reply."
     },
+    "approvals": {
+      "myApprovals": {
+        "nut": "Awaiting my approval",
+        "nutAria": "Awaiting my approval: {count} items",
+        "tieuDe": "Awaiting my approval",
+        "dong": "Close",
+        "dangTai": "Loading items awaiting approval…",
+        "khongTaiDuoc": "Couldn't load the approval list",
+        "trong": "Nothing is waiting for your approval",
+        "loiChung": "Couldn't complete this — try again in a few minutes",
+        "nhom": {
+          "quote": "Quotes",
+          "annex": "Annexes",
+          "plan": "Plans",
+          "budget": "Budgets",
+          "task": "Tasks"
+        },
+        "capMot": "Level 1",
+        "capCeo": "CEO level",
+        "nguoiTrinhNgay": "Submitted by {name} · {date}",
+        "nguoiTrinh": "Submitted by {name}",
+        "ngayTrinh": "Submitted {date}",
+        "moChiTiet": "Open details",
+        "moChiTietAria": "Open details: {title}",
+        "duyet": "Approve",
+        "dangDuyet": "Approving…",
+        "traSua": "Request changes",
+        "khongCoTraSua": "This step has no Request changes — open details to edit the draft",
+        "daDuyet": "Approved: {title}",
+        "daTraSua": "Changes requested: {title}",
+        "traSuaTieuDe": "Request changes: {title}",
+        "lyDo": "Reason for changes",
+        "lyDoGoiY": "Say what needs fixing so the submitter can redo it",
+        "canLyDo": "Enter a reason for the changes",
+        "huy": "Cancel",
+        "guiTraSua": "Send request",
+        "dangGui": "Sending…"
+      }
+    },
     "branding": {
       "appearanceSettingsForm": {
         "khongKetNoiDuocMay": "Couldn't reach the server, please try again",
@@ -3740,7 +3779,6 @@
         "quaHan": "Overdue",
         "subtaskThuoc": "Subtask · of {title}",
         "chuaGiao": "Unassigned",
-        "choToiDuyet": "Awaiting my review",
         "tenViec": "Task name",
         "duAn": "Project",
         "khachHang": "Customers",
@@ -3759,7 +3797,7 @@
       },
       "myTasksView": {
         "chuaCoViecNao": "No tasks yet",
-        "viecDuocGiaoChoBan": "Tasks assigned to you and tasks awaiting your review will show here, sorted by deadline. Create a new task to get started.",
+        "viecDuocGiaoChoBan": "Tasks assigned to you will show here, sorted by deadline. Items awaiting your approval are under the “Awaiting my approval” button. Create a new task to get started.",
         "taoViec": "Create task",
         "daCoLoiKhiTai": "Something went wrong while loading the task list. Please try again in a few minutes.",
         "daTaoViec": "Task created",
@@ -3775,8 +3813,7 @@
       },
       "myWorkCardsModel": {
         "homNay": "Today",
-        "quaHan": "Overdue",
-        "choToiDuyet": "Awaiting my review"
+        "quaHan": "Overdue"
       },
       "myWorkFormat": {
         "canLam": "To do",
@@ -12131,6 +12168,10 @@
     "khongCoCaiDatThongBaoNay": "This notification setting doesn't exist",
     "giaTriCaiDatThongBao": "Notification setting values must be on or off",
     "chuaChonCaiDatThongBao": "No notification setting selected to save",
-    "giaoDienKhongHopLe": "Invalid theme — choose Light, Dark or Green top bar"
+    "giaoDienKhongHopLe": "Invalid theme — choose Light, Dark or Green top bar",
+    "khongCoQuyenXemMucChoDuyet": "You don't have permission to view items awaiting approval — CEO, Admin or Manager only",
+    "maMucChoDuyetKhongHopLe": "Invalid approval item ID",
+    "mucDaDuocNguoiKhacXuLy": "This item was already handled by someone else or its status changed — reload the list",
+    "buocDuyetDeTrinhKhongCoTraSua": "The Approve-to-submit step has no Request changes — open details to edit the draft directly"
   }
 }

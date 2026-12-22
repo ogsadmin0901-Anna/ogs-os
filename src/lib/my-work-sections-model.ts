@@ -2,10 +2,10 @@ import { dealOutcome } from "@/lib/crm/deal-outcome";
 import type { MyWorkAiEntry, MyWorkAiGroup } from "@/lib/my-work-types";
 
 // "Việc của tôi" tách 3 tab (OGS-151) — luật THUẦN, test: my-work-sections-model.test.ts.
-//  - Việc của tôi: task của người (không gồm Deal) — thẻ Hôm nay / Quá hạn / Chờ tôi duyệt chỉ tính ở đây.
+//  - Việc của tôi: task của người (không gồm Deal).
 //  - Deal tôi phụ trách: Deal có Người phụ trách = tôi (chưa có Người phụ trách thì theo Người được giao), chỉ Deal còn mở.
 //  - AI cần tôi xử lý: chỉ Admin hệ thống — đúng nhóm việc agent trang "Chờ tôi" tính cho người xem (src/lib/waiting/waiting-load.ts).
-// "Chờ tôi duyệt": việc có Người duyệt = tôi và đang Chờ duyệt (IN_REVIEW) — không tính việc agent.
+// OGS-179: "Chờ tôi duyệt" không còn trộn trong danh sách — chỉ ở nút "Chờ tôi duyệt" (src/lib/approvals).
 
 export type MyWorkSection = "tasks" | "deals" | "ai";
 
@@ -20,11 +20,6 @@ export function availableSections(hasAi: boolean): MyWorkSection[] {
 /** Tab đang chọn còn được thấy không — không thì về "Việc của tôi". */
 export function sectionOrDefault(section: MyWorkSection, allowed: readonly MyWorkSection[]): MyWorkSection {
   return allowed.includes(section) ? section : "tasks";
-}
-
-/** Thẻ "Chờ tôi duyệt": Người duyệt = tôi và đang Chờ duyệt. */
-export function isWaitingForReviewer(row: { status: string; reviewerId: string | null }, viewerId: string): boolean {
-  return row.status === "IN_REVIEW" && row.reviewerId === viewerId;
 }
 
 /** Deal tôi phụ trách: Người phụ trách = tôi; Deal chưa có Người phụ trách thì theo Người được giao. */
