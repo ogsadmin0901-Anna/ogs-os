@@ -24,7 +24,8 @@ import {
   type AgentTaskFact,
   type CeoTaskFact,
 } from "./ceo-tasks-model";
-import { ceoTabHref, parseCeoTab } from "./goal-business-model";
+import { CEO_TABS_UNDER_CONSTRUCTION, ceoTabHref, parseCeoTab } from "./goal-business-model";
+import { resolveCeoTab } from "./ceo-overview-model";
 
 // OGS-191 — tab Tasks Performance của Tổng quan CEO.
 
@@ -225,12 +226,16 @@ test("AC4: 3 nút Mở trong Công việc mở /calendar?view=tasks với đúng
   assert.deepEqual(parse(openInTasksHref("agent")), { path: "/calendar", view: "tasks", scope: "company", kind: "agent" });
 });
 
-test("AC7: ?tab=tasks mở đúng tab; ops (mặc định) và goals giữ như cũ", () => {
+test("AC7: ?tab=tasks mở đúng tab (khung 6 tab OGS-188, không còn Đang xây dựng); goals (mặc định), ops và link cũ giữ như cũ", () => {
   assert.equal(parseCeoTab("tasks"), "tasks");
-  assert.equal(parseCeoTab("goals"), "goals");
-  assert.equal(parseCeoTab(undefined), "ops");
-  assert.equal(parseCeoTab("abc"), "ops");
+  assert.equal(resolveCeoTab({ tab: "tasks", month: "2026-12", customer: "internal" }), "tasks");
+  assert.equal(CEO_TABS_UNDER_CONSTRUCTION.has("tasks"), false);
   assert.equal(ceoTabHref("tasks"), "/ceo?tab=tasks");
-  assert.equal(ceoTabHref("goals"), "/ceo?tab=goals");
-  assert.equal(ceoTabHref("ops"), "/ceo");
+  assert.equal(parseCeoTab("goals"), "goals");
+  assert.equal(parseCeoTab(undefined), "goals");
+  assert.equal(parseCeoTab("abc"), "goals");
+  assert.equal(resolveCeoTab({ tab: "ops" }), "ops");
+  assert.equal(resolveCeoTab({ month: "2026-12" }), "ops");
+  assert.equal(ceoTabHref("goals"), "/ceo");
+  assert.equal(ceoTabHref("ops"), "/ceo?tab=ops");
 });

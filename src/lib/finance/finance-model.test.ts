@@ -90,10 +90,10 @@ test("Chưa xác minh: thiếu chứng từ, hoặc chặng về OGS chưa nối
   assert.equal(legUnverified({ route: "CLIENT_PARTNER", docUrl: null, bankTransactionId: null }), true);
 });
 
-test("parseFinanceTab: tab lạ → Hợp đồng", () => {
-  assert.equal(parseFinanceTab("locks"), "locks");
-  assert.equal(parseFinanceTab("xyz"), "contracts");
-  assert.equal(parseFinanceTab(undefined), "contracts");
+test("parseFinanceTab (OGS-201): tab lạ → Dashboard, link cũ → tab V6.3 chứa màn đó", () => {
+  assert.equal(parseFinanceTab("locks"), "pnl");
+  assert.equal(parseFinanceTab("xyz"), "dashboard");
+  assert.equal(parseFinanceTab(undefined), "dashboard");
 });
 
 test("Định dạng tiền / ngày / %, tìm không dấu", async () => {

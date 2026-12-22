@@ -730,6 +730,9 @@ enum GoalBusinessSource {
   NMV_DIRECT
   NMV_PMAX
   SELLING_COST_RATIO
+  /// OGS-188 (Anna duyệt 21/12): tỷ lệ chi phí nhân sự / tỷ lệ lợi nhuận — chưa có công thức (hiện "Chưa có công thức").
+  STAFF_COST_RATIO
+  PROFIT_RATIO
 }
 
 /// Trạng thái Decision của Goal (OGS-78): OPEN = Chờ quyết → DECIDED / CANCELLED (mở lại được).
@@ -784,13 +787,16 @@ model Goal {
   /// OGS-78 (CEO-02): cờ "Mục tiêu kinh doanh" — chỉ goal bật cờ hiện ở tab Mục tiêu kinh doanh của Tổng quan CEO. Goal cũ = false.
   /// Bật cờ thì bắt buộc unit, targetValue (≥ 0), periodStart ≤ periodEnd (kiểm ở src/lib/ceo/goal-business-model.ts).
   /// Mốc = endDate ("Ngày mục tiêu") sẵn có; người sở hữu = ownerId sẵn có. SQL prisma/sql/2026-12-10-ogs78-goal-business.sql.
-  isBusiness  Boolean               @default(false)
-  unit        GoalBusinessUnit?
-  direction   GoalBusinessDirection @default(HIGHER_BETTER)
-  targetValue Decimal?              @db.Decimal(20, 2)
-  periodStart DateTime?             @db.Date
-  periodEnd   DateTime?             @db.Date
-  source      GoalBusinessSource    @default(NONE)
+  isBusiness        Boolean               @default(false)
+  unit              GoalBusinessUnit?
+  direction         GoalBusinessDirection @default(HIGHER_BETTER)
+  targetValue       Decimal?              @db.Decimal(20, 2)
+  /// OGS-188: "Ước tính năm trước" (vd ước tính 2026 cho mục tiêu 2027) — cùng đơn vị với targetValue (VND: số nguyên đồng, %: điểm %).
+  /// null = chưa nhập (thẻ CEO hiện "Chưa có", không tính Đạt). SQL prisma/sql/2026-12-22-ogs188-ceo-goal-ratios.sql.
+  priorYearEstimate Decimal?              @db.Decimal(20, 2)
+  periodStart       DateTime?             @db.Date
+  periodEnd         DateTime?             @db.Date
+  source            GoalBusinessSource    @default(NONE)
   /// Dự án liên kết (OGS-78) — xoá dự án thì tự bỏ liên kết.
   projectLinks GoalProject[]
 

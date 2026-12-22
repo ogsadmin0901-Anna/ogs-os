@@ -64,6 +64,7 @@ export {
 export { isOwnedBy } from "@/lib/space-decision";
 export {
   assertCanEditWorkItem,
+  assertFinTaskWritable,
   assertOptionalSameSpaceFk,
   assertOptionalSpaceMemberUser,
   assertSameSpaceFk,
@@ -388,7 +389,7 @@ export async function assertSubtaskAccess(
   // Cha của mình (hoặc có quyền "của người khác") → qua; không thì subtask phải do mình tạo / được giao.
   const parentDenied = await workItemDeniedReason(session, workItem, parentLevel);
   if (parentDenied) {
-    const ownSubtask = { spaceId: workItem.spaceId, reporterId: subtask.reporterId, assigneeId: subtask.assigneeId };
+    const ownSubtask = { spaceId: workItem.spaceId, reporterId: subtask.reporterId, assigneeId: subtask.assigneeId, area: workItem.area };
     await assertCanEditWorkItem(session, ownSubtask, parentLevel);
   }
   return { subtask, workItem };

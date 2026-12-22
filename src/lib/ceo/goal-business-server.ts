@@ -15,25 +15,26 @@ import {
   attainmentFor,
   coveringRange,
   isAutoSource,
-  isOverdue,
   nextProjectLinks,
   outcomeOf,
-  pickCardGoal,
   resolveBizWrite,
-  sortDecisions,
   sumRevenue,
   type BizExisting,
   type BizWrite,
   type RevenueInvoice,
 } from "@/lib/ceo/goal-business-model";
-import type {
-  BizDecisionView,
-  BizFormValue,
-  BizGoalView,
-  BizProjectOption,
-  BizTabData,
-  GoalBizPanelData,
-} from "@/lib/ceo/goal-business-types";
+import type { BizFormValue, BizGoalView, BizProjectOption, GoalBizPanelData } from "@/lib/ceo/goal-business-types";
+import {
+  buildYearGoals,
+  GOAL_CARD_KEYS,
+  GOAL_CARD_SOURCE,
+  pickYearGoal,
+  yearEnd,
+  yearStart,
+  type GoalCardKey,
+  type YearGoalRow,
+  type YearGoalsData,
+} from "@/lib/ceo/ceo-goal-cards-model";
 import type { Ymd } from "@/lib/calendar-time";
 
 // Phần máy chủ của "Mục tiêu kinh doanh" (OGS-78): đọc goal kinh doanh + tính kết quả theo quyền người xem, nạp dự án cho form,
@@ -65,6 +66,7 @@ const BIZ_GOAL_SELECT = {
   unit: true,
   direction: true,
   targetValue: true,
+  priorYearEstimate: true,
   periodStart: true,
   periodEnd: true,
   source: true,
@@ -110,52 +112,37 @@ function toView(row: BizGoalRow, invoices: readonly RevenueInvoice[], canViewMon
   };
 }
 
-/** Dữ liệu tab Mục tiêu kinh doanh. Người gọi đã qua cổng ceoPageAccess (ceo.view). */
-export async function loadBusinessTab(session: AuthzSession, today: Ymd): Promise<BizTabData> {
+/**
+ * 4 thẻ năm `year` + Insight nổi bật của tab Mục tiêu kinh doanh (OGS-188). Người gọi đã kiểm quyền xem /ceo (ceo.overview | ceo.view).
+ * Mục tiêu chọn theo năm (pickYearGoal); "Đã ghi nhận" = hóa đơn loại Doanh thu trước VAT trong kỳ của mục tiêu doanh thu — chỉ đọc khi
+ * có finance.view (loadInvoiceRevenueRows tự kiểm lại). Không có finance.view → dữ liệu trả về không chứa số tiền nào.
+ */
+export async function loadYearGoalCards(session: AuthzSession, year: number): Promise<YearGoalsData> {
   const { canViewMoney } = await bizAccessOf(session.user.id);
-  const [rows, notes] = await Promise.all([
-    db.goal.findMany({ where: { isBusiness: true }, select: BIZ_GOAL_SELECT, orderBy: [{ updatedAt: "desc" }, { id: "asc" }] }),
-    db.goalNote.findMany({
-      where: { kind: "DECISION", status: "OPEN", goal: { isBusiness: true } },
-      select: {
-        id: true,
-        title: true,
-        reason: true,
-        dueDate: true,
-        status: true,
-        createdAt: true,
-        decider: { select: { id: true, name: true } },
-        goal: { select: { id: true, title: true } },
-      },
-      take: 500,
-    }),
-  ]);
-  const computedAt = new Date();
-  const invoices = await revenueInvoicesFor(rows, canViewMoney);
-  const goals = rows.map((r) => toView(r, invoices, canViewMoney, computedAt));
-  const cardPool = goals.map((g, i) => ({ ...g, updatedAt: rows[i].updatedAt, view: g }));
-  const card = (source: BizGoalView["source"]) => pickCardGoal(cardPool, source, today)?.view ?? null;
-
-  const decisions: BizDecisionView[] = sortDecisions(
-    notes.map((n) => ({ ...n, dueDate: ymdOf(n.dueDate) })),
-  ).map((n) => ({
-    id: n.id,
-    title: n.title,
-    reason: n.reason,
-    dueDate: n.dueDate,
-    overdue: isOverdue(n.dueDate, today),
-    status: n.status,
-    decider: n.decider,
-    goal: n.goal,
-  }));
-
-  return {
-    goals,
-    cards: { revenue: card("FINANCE_REVENUE"), nmvDirect: card("NMV_DIRECT"), nmvPmax: card("NMV_PMAX"), cost: card("SELLING_COST_RATIO") },
-    decisions,
-    ownerless: rows.filter((r) => !r.owner).map((r) => ({ id: r.id, title: r.title })),
-    canViewMoney,
-  };
+  const rows = await db.goal.findMany({
+    where: {
+      isBusiness: true,
+      source: { in: GOAL_CARD_KEYS.map((k) => GOAL_CARD_SOURCE[k]) },
+      periodStart: { gte: new Date(`${yearStart(year)}T00:00:00.000Z`) },
+      periodEnd: { lte: new Date(`${yearEnd(year)}T00:00:00.000Z`) },
+    },
+    select: { id: true, unit: true, direction: true, targetValue: true, priorYearEstimate: true, periodStart: true, periodEnd: true, source: true, updatedAt: true },
+    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+    take: 200,
+  });
+  const pool = rows.map((r) => ({ ...r, periodStart: ymdOf(r.periodStart), periodEnd: ymdOf(r.periodEnd) }));
+  const goals = {} as Record<GoalCardKey, YearGoalRow | null>;
+  for (const key of GOAL_CARD_KEYS) {
+    const g = pickYearGoal(pool, GOAL_CARD_SOURCE[key], year);
+    goals[key] = g ? { id: g.id, unit: g.unit, direction: g.direction, target: numOf(g.targetValue), priorYearEstimate: numOf(g.priorYearEstimate) } : null;
+  }
+  const revenueGoal = goals.revenue ? pool.find((g) => g.id === goals.revenue!.id) : undefined;
+  let recordedRevenue: number | null = null;
+  if (canViewMoney && revenueGoal?.periodStart && revenueGoal.periodEnd) {
+    const invoices = await loadInvoiceRevenueRows(revenueGoal.periodStart, revenueGoal.periodEnd);
+    recordedRevenue = sumRevenue(invoices, revenueGoal.periodStart, revenueGoal.periodEnd);
+  }
+  return buildYearGoals({ year, goals, recordedRevenue, canViewMoney });
 }
 
 const PROJECT_OPTION_SELECT = {
@@ -193,6 +180,8 @@ const EMPTY_FORM: BizFormValue = {
   direction: "HIGHER_BETTER",
   target: "",
   targetHidden: false,
+  estimate: "",
+  estimateHidden: false,
   periodStart: "",
   periodEnd: "",
   source: "NONE",
@@ -217,6 +206,7 @@ export async function loadGoalBizPanel(session: AuthzSession, goalId: string): P
   const view = row.isBusiness ? toView(row, invoices, ctx.canViewMoney, new Date()) : null;
   const hidden = amountHidden(row.unit, ctx.canViewMoney);
   const target = numOf(row.targetValue);
+  const estimate = numOf(row.priorYearEstimate);
   return {
     ...ctx,
     view,
@@ -229,6 +219,8 @@ export async function loadGoalBizPanel(session: AuthzSession, goalId: string): P
       direction: row.direction,
       target: hidden || target === null ? "" : String(target),
       targetHidden: hidden && target !== null,
+      estimate: hidden || estimate === null ? "" : String(estimate),
+      estimateHidden: hidden && estimate !== null,
       periodStart: ymdOf(row.periodStart) ?? "",
       periodEnd: ymdOf(row.periodEnd) ?? "",
       source: row.source,
@@ -265,6 +257,7 @@ export async function prepareBizWrite(
     goal.periodStart = w.periodStart ? new Date(`${w.periodStart}T00:00:00.000Z`) : undefined;
     goal.periodEnd = w.periodEnd ? new Date(`${w.periodEnd}T00:00:00.000Z`) : undefined;
     if (w.targetValue !== undefined) goal.targetValue = w.targetValue;
+    if (w.priorYearEstimate !== undefined) goal.priorYearEstimate = w.priorYearEstimate;
   }
   return { goal, projectIds: w.projectIds };
 }

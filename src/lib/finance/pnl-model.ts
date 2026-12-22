@@ -133,9 +133,15 @@ export interface PnlFilters {
   leadSource: string | null;
   /** Mã Cost Center (vd "CC01"). */
   cc: string | null;
+  /**
+   * OGS-201: Client / Brand của bộ lọc chung /finance V6.3 (?client= / ?brand=) — id hoặc "none" (Không gắn), suy qua dự án của hợp đồng
+   * (finance-scope.ts contractScope). Trên khung 9 tab, ô Client thay ô Khách riêng của tab này.
+   */
+  client: string | null;
+  brand: string | null;
 }
 
-export const EMPTY_FILTERS: PnlFilters = { customerId: null, projectId: null, serviceId: null, leadSource: null, cc: null };
+export const EMPTY_FILTERS: PnlFilters = { customerId: null, projectId: null, serviceId: null, leadSource: null, cc: null, client: null, brand: null };
 
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const CC_RE = /^[A-Z0-9]{1,10}$/;
@@ -157,12 +163,14 @@ export function parsePnlFilters(params: Record<string, unknown>): PnlFilters {
     serviceId: pickId(params.service),
     leadSource: pickName(params.source),
     cc: typeof cc === "string" && CC_RE.test(cc) ? cc : null,
+    client: pickId(params.client),
+    brand: pickId(params.brand),
   };
 }
 
-/** Bộ lọc theo hợp đồng (khách / dự án / dịch vụ / nguồn lead). */
+/** Bộ lọc theo hợp đồng (khách / dự án / dịch vụ / nguồn lead / Client / Brand). */
 export function hasContractFilter(f: PnlFilters): boolean {
-  return !!(f.customerId || f.projectId || f.serviceId || f.leadSource);
+  return !!(f.customerId || f.projectId || f.serviceId || f.leadSource || f.client || f.brand);
 }
 
 export function hasAnyFilter(f: PnlFilters): boolean {
@@ -179,6 +187,8 @@ export function pnlQuery(periodKey: string, f: PnlFilters, extra: Record<string,
   if (f.serviceId) q.set("service", f.serviceId);
   if (f.leadSource) q.set("source", f.leadSource);
   if (f.cc) q.set("cc", f.cc);
+  if (f.client) q.set("client", f.client);
+  if (f.brand) q.set("brand", f.brand);
   return q.toString();
 }
 
@@ -469,11 +479,22 @@ export function exportFileName(periodKey: string, format: "csv" | "xlsx"): strin
 /** Mô tả bộ lọc đang chọn cho file Excel (sheet "Bộ lọc"). */
 export function describeFilters(
   periodText: string,
-  labels: { customer?: string | null; project?: string | null; service?: string | null; leadSource?: string | null; cc?: string | null },
+  labels: {
+    customer?: string | null;
+    project?: string | null;
+    service?: string | null;
+    leadSource?: string | null;
+    cc?: string | null;
+    /** OGS-201: Client / Brand của bộ lọc chung (đã đổi "none" thành chữ "Không gắn"). */
+    client?: string | null;
+    brand?: string | null;
+  },
   t: FinMessages,
 ): (string | number)[][] {
   return [
     [t.periodLabel, periodText],
+    [t.filters.client, labels.client ?? t.filters.all],
+    [t.filters.brand, labels.brand ?? t.filters.all],
     [t.filters.customer, labels.customer ?? t.filters.all],
     [t.filters.project, labels.project ?? t.filters.all],
     [t.filters.service, labels.service ?? t.filters.all],

@@ -1,35 +1,41 @@
 import type { ReactNode } from "react";
-import { unstable_rethrow } from "next/navigation";
-import { OsTabs } from "@/components/os/os-ui";
-import { ScreenErrorRefresh, ScreenForbidden } from "@/components/screen-state";
+import { forbidden, unstable_rethrow } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { ScreenErrorRefresh } from "@/components/screen-state";
 import { BankTab, ContractsTab, ExpensesTab, InvoicesTab, LocksTab, VendorsTab } from "@/components/finance/finance-tabs";
 import { PnlTab } from "@/components/finance/pnl-tab";
+import { AnnexesTab } from "@/components/finance/annex-ui";
+import { FinanceFrame, FinanceUnderConstruction } from "@/components/finance/finance-frame";
+import { FinanceDashboard } from "@/components/finance/finance-dashboard";
+import { FinanceTasksTab } from "@/components/finance/finance-tasks-tab";
 import { financeViewerOf } from "@/lib/finance/finance-access";
 import { getFinLocale } from "@/lib/finance/fin-locale";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { parsePnlFilters, parsePnlPeriod } from "@/lib/finance/pnl-model";
 import { loadPeriodLogRows, loadPnlView } from "@/lib/finance/pnl-queries";
-import { FINANCE_TABS, parseFinanceTab, type FinanceTab } from "@/lib/finance/finance-catalog";
+import { FINANCE_PLACEHOLDER_TABS, FINANCE_TABS, parseFinanceLocation, subtabsOf, type FinanceLocation } from "@/lib/finance/finance-catalog";
+import { currentMonthRange, filterFieldsOf, financeHref, parseFinanceFilters, scopeValueMatches, type FinanceFilters } from "@/lib/finance/finance-filter-model";
 import type { FinanceViewer } from "@/lib/finance/finance-model";
+import { loadFinanceOptions, loadPeriodRows, loadVendorRows } from "@/lib/finance/finance-queries";
 import {
-  loadBankRows,
-  loadContractRows,
-  loadExpenseRows,
-  loadFinanceOptions,
-  loadInvoiceRows,
-  loadPeriodRows,
-  loadVendorRows,
-} from "@/lib/finance/finance-queries";
+  loadBankRowsFor,
+  loadContractRowsFor,
+  loadDashboardView,
+  loadExpenseRowsFor,
+  loadFinTasks,
+  loadInvoiceRowsFor,
+  loadScopeOptions,
+} from "@/lib/finance/finance-v63-queries";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
-import { AnnexesTab } from "@/components/finance/annex-ui";
 import { annexListFor } from "@/lib/annexes/annex-server";
-import { getTranslations } from "next-intl/server";
 
-// 05 · Báo cáo & Tài chính (OGS-69 FIN-01/02): các tab trên URL (?tab=) — Hợp đồng · Phụ lục V6.3 (OGS-177) · Hóa đơn · Khoản chi · Giao dịch NH · Nhà cung cấp
-// · Khóa kỳ. Máy chủ kiểm finance.view TRƯỚC khi đọc gì; không có quyền → "Không có quyền", HTML không có con số nào.
-// Nút Thêm / Sửa / Xóa / Chốt kỳ chỉ khi có finance.manage (action kiểm lại). Lỗi tải → thông báo + Thử lại.
-// OGS-85: tab "Doanh thu / Chi phí / Lợi nhuận" (?tab=pnl&period=&customer=&project=&service=&source=&cc=) và nhật ký Khóa kỳ; 2 tab này
-// song ngữ VI / EN theo ngôn ngữ chung của người dùng (OGS-73). ?tab=expenses&edit=<id> mở sẵn form sửa khoản chi (link từ khối Chưa phân loại).
+// /finance V6.3 (OGS-201, màn W09): 9 tab ĐÚNG thứ tự Dashboard · Tasks · Revenue & Invoice · Expense & Payment · Bank Transactions ·
+// Bank Reconciliation · AR & AP Tracker · P&L · Financial Model 2027 (?tab=, mục con ?sub=). Màn cũ (OGS-69 / 85 / 177) dùng lại làm tab /
+// mục con; link cũ ?tab=contracts|appendices|invoices|expenses|bank|vendors|period-lock|pnl mở đúng chỗ mới (finance-catalog.ts).
+// Bộ lọc chung Client · Brand · Status · From–To trên URL (finance-filter-model.ts) — tab đang mở đọc lại theo bộ lọc.
+// Quyền: máy chủ kiểm finance.view TRƯỚC khi đọc gì; không có → 403 (forbidden() + luật đường dẫn /finance ở v63-nav-model.ts), HTML không
+// có con số nào. Xem: CEO (cũ + V6.3), Finance / Kế toán, Admin. Nút Thêm / Sửa / Xóa / Chốt kỳ chỉ khi có finance.manage (action kiểm lại).
+// Lỗi tải → thông báo + Thử lại. ?tab=expense&sub=expenses&edit=<id> mở sẵn form sửa khoản chi (link từ khối Chưa phân loại của P&L).
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -37,71 +43,102 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   const tr = await getTranslations("app.dashboard.finance.page");
   const raw = await searchParams;
   const params = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
-  const tab = parseFinanceTab(params.tab);
   const session = await requireAuth();
   const viewer = await financeViewerOf(session.user.id);
-  if (!viewer.canView) {
-    return <ScreenForbidden title={tr("banKhongCoQuyenXem")} message={tr("canQuyenXemFinanceNeu")} />;
-  }
+  if (!viewer.canView) forbidden();
+
+  const now = new Date();
+  const loc = parseFinanceLocation(params.tab, params.sub);
+  const filters = parseFinanceFilters(params, loc, now);
+  const defaults = currentMonthRange(now);
+  const fields = filterFieldsOf(loc);
   const locale = await getFinLocale();
   const t = finMessages(locale);
-  const tTab = await getTranslations("common.financeTab");
-  const tabs = FINANCE_TABS.map((x) => ({ key: x.key, label: tTab(x.key), href: `/finance?tab=${x.key}` }));
+  const [tTab, tSub] = await Promise.all([getTranslations("common.financeTab"), getTranslations("common.financeSub")]);
+  const tabs = FINANCE_TABS.map((x) => ({ key: x.key, label: tTab(x.key), href: financeHref({ tab: x.key, sub: null }, filters, defaults) }));
+  const subtabs = subtabsOf(loc.tab).map((sub) => ({ key: sub, label: tSub(sub), href: financeHref({ tab: loc.tab, sub }, filters, defaults) }));
+
   let body: ReactNode;
+  let options: Awaited<ReturnType<typeof loadScopeOptions>> | null = null;
   try {
-    body = await renderTab(tab, viewer, params, locale, session);
+    [body, options] = await Promise.all([renderTab(loc, filters, viewer, params, locale, session, now), fields.scope ? loadScopeOptions() : null]);
   } catch (err) {
     unstable_rethrow(err);
     console.error("[finance] tải tab lỗi", err);
     body =
-      tab === "pnl" ? (
+      loc.tab === "pnl" && loc.sub === "report" ? (
         <ScreenErrorRefresh title={t.errorTitle} message={t.errorMessage} />
       ) : (
         <ScreenErrorRefresh message={tr("coLoiKhiDocDu")} />
       );
   }
   return (
-    <div className="min-w-0">
-      <OsTabs tabs={tabs} active={tab} ariaLabel={tr("finance")} />
+    <FinanceFrame
+      tabs={tabs}
+      activeTab={loc.tab}
+      subtabs={subtabs}
+      activeSub={loc.sub}
+      fields={fields}
+      filters={filters}
+      defaults={defaults}
+      options={options}
+    >
       {body}
-    </div>
+    </FinanceFrame>
   );
 }
 
-async function renderTab(tab: FinanceTab, viewer: FinanceViewer, params: Record<string, string | undefined>, locale: FinLocale, session: AuthSession) {
+async function renderTab(
+  loc: FinanceLocation,
+  filters: FinanceFilters,
+  viewer: FinanceViewer,
+  params: Record<string, string | undefined>,
+  locale: FinLocale,
+  session: AuthSession,
+  now: Date,
+): Promise<ReactNode> {
   const canManage = viewer.canManage;
   // Lựa chọn cho form (dự án, cost center, NCC, hợp đồng, BNK) chỉ nạp khi người xem được thêm / sửa.
   const options = () => (canManage ? loadFinanceOptions() : Promise.resolve(null));
-  switch (tab) {
-    case "contracts": {
-      const [rows, opts] = await Promise.all([loadContractRows(), options()]);
-      return <ContractsTab rows={rows} options={opts} canManage={canManage} />;
+  if (FINANCE_PLACEHOLDER_TABS.includes(loc.tab)) return <FinanceUnderConstruction />;
+  switch (loc.tab) {
+    case "dashboard":
+      return <FinanceDashboard view={await loadDashboardView(filters)} locale={locale} />;
+    case "tasks": {
+      const { rows, total } = await loadFinTasks(session, filters);
+      return <FinanceTasksTab rows={rows} total={total} />;
     }
-    case "annexes": {
-      // OGS-177: ?tab=annexes&task=<id việc Soạn phụ lục> mở sẵn hộp Tạo phụ lục, tự điền theo việc.
-      const view = await annexListFor(session);
-      return <AnnexesTab annexes={view.annexes} canCreate={view.can.create} prefillTaskId={params.task ?? null} />;
+    case "revenue": {
+      if (loc.sub === "contracts") {
+        const [rows, opts] = await Promise.all([loadContractRowsFor(filters), options()]);
+        return <ContractsTab rows={rows} options={opts} canManage={canManage} inFrame />;
+      }
+      if (loc.sub === "annexes") {
+        // OGS-177: ?task=<id việc Soạn phụ lục> mở sẵn hộp Tạo phụ lục, tự điền theo việc. Phụ lục có sẵn Client + Brand.
+        const view = await annexListFor(session, filters.status);
+        const annexes = view.annexes.filter((a) => scopeValueMatches(filters.client, a.client_id) && scopeValueMatches(filters.brand, a.brand_id));
+        return <AnnexesTab annexes={annexes} canCreate={view.can.create} prefillTaskId={params.task ?? null} inFrame />;
+      }
+      const [rows, opts] = await Promise.all([loadInvoiceRowsFor(filters), options()]);
+      return <InvoicesTab rows={rows} options={opts} canManage={canManage} inFrame />;
     }
-    case "invoices": {
-      const [rows, opts] = await Promise.all([loadInvoiceRows(), options()]);
-      return <InvoicesTab rows={rows} options={opts} canManage={canManage} />;
-    }
-    case "expenses": {
-      const [rows, opts] = await Promise.all([loadExpenseRows(), options()]);
-      return <ExpensesTab rows={rows} options={opts} canManage={canManage} editId={params.edit ?? null} />;
+    case "expense": {
+      if (loc.sub === "vendors") return <VendorsTab rows={await loadVendorRows()} canManage={canManage} />;
+      const editId = params.edit ?? null;
+      const [rows, opts] = await Promise.all([loadExpenseRowsFor(filters, editId), options()]);
+      return <ExpensesTab rows={rows} options={opts} canManage={canManage} editId={editId} inFrame />;
     }
     case "bank":
-      return <BankTab rows={await loadBankRows()} canManage={canManage} />;
-    case "vendors":
-      return <VendorsTab rows={await loadVendorRows()} canManage={canManage} />;
-    case "locks": {
-      const [rows, logs] = await Promise.all([loadPeriodRows(), canManage ? loadPeriodLogRows() : Promise.resolve(null)]);
-      return <LocksTab rows={rows} canManage={canManage} logs={logs} locale={locale} />;
-    }
+      return <BankTab rows={await loadBankRowsFor(filters)} canManage={canManage} inFrame />;
     case "pnl": {
-      const now = new Date();
+      if (loc.sub === "locks") {
+        const [rows, logs] = await Promise.all([loadPeriodRows(), canManage ? loadPeriodLogRows() : Promise.resolve(null)]);
+        return <LocksTab rows={rows} canManage={canManage} logs={logs} locale={locale} />;
+      }
       const view = await loadPnlView(parsePnlPeriod(params.period, now), parsePnlFilters(params));
-      return <PnlTab view={view} locale={locale} nowIso={now.toISOString()} />;
+      return <PnlTab view={view} locale={locale} nowIso={now.toISOString()} inFrame />;
     }
+    default:
+      return <FinanceUnderConstruction />;
   }
 }

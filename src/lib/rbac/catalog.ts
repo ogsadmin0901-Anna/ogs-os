@@ -347,8 +347,9 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "companyHub.view",
   ],
   hr_admin: ["hr.manage", "companyHub.view"],
-  // OGS-87: HR xem được 05 Finance (chỉ xem — không finance.manage) + xem tab Phân quyền ở 06 (roles.view, không users.view).
-  hr: ["hr.manage", "hr.salary", "companyHub.view", "finance.view", "roles.view"],
+  // OGS-87: HR xem tab Phân quyền ở 06 (roles.view, không users.view). OGS-201 (Anna 21/12): bỏ quyền xem Finance (finance.view) — chỉ CEO,
+  // Finance / Kế toán, Admin vào /finance. DB đang chạy: prisma/sql/2026-12-21-ogs201-hr-finance-view.sql.
+  hr: ["hr.manage", "hr.salary", "companyHub.view", "roles.view"],
   // OGS-87: CEO xem tất cả = MỌI quyền *.view trong catalog (test ở ceo-access.test.ts) + roles.manage (sửa tab Phân quyền ở 06).
   // DB đã có grant → cấp thêm bằng prisma/sql/2026-12-10-ogs87-ceo-hr-perms.sql (seed chỉ cấp cho vai trò chưa có quyền nào).
   ceo: [

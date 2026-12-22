@@ -1,7 +1,7 @@
 // Kiểu dữ liệu tab Mục tiêu kinh doanh (OGS-78) dùng chung server ↔ client. File THƯỜNG (không "use server", không db).
 
 import type { Ymd } from "@/lib/calendar-time";
-import type { Attainment, BizDirection, BizOutcome, BizSource, BizUnit, DecisionStatus } from "@/lib/ceo/goal-business-model";
+import type { Attainment, BizDirection, BizOutcome, BizSource, BizUnit } from "@/lib/ceo/goal-business-model";
 
 export interface BizPerson {
   id: string;
@@ -32,31 +32,6 @@ export interface BizGoalView {
   updatedIsComputed: boolean;
 }
 
-export interface BizDecisionView {
-  id: string;
-  title: string;
-  reason: string | null;
-  dueDate: Ymd | null;
-  overdue: boolean;
-  status: DecisionStatus;
-  decider: BizPerson | null;
-  goal: { id: string; title: string };
-}
-
-export interface BizTabData {
-  goals: BizGoalView[];
-  cards: {
-    revenue: BizGoalView | null;
-    nmvDirect: BizGoalView | null;
-    nmvPmax: BizGoalView | null;
-    cost: BizGoalView | null;
-  };
-  decisions: BizDecisionView[];
-  /** Mục tiêu kinh doanh chưa có người sở hữu (cảnh báo ở khối Việc cần quyết). */
-  ownerless: { id: string; title: string }[];
-  canViewMoney: boolean;
-}
-
 export interface BizProjectOption {
   id: string;
   name: string;
@@ -73,6 +48,10 @@ export interface BizFormValue {
   target: string;
   /** Mức đang lưu bị ẩn (VND, không có finance.view) → không gửi mức, máy chủ giữ mức cũ. */
   targetHidden: boolean;
+  /** OGS-188: "Ước tính năm trước" ("" = để trống). */
+  estimate: string;
+  /** Ước tính đang lưu bị ẩn (VND, không có finance.view) → không gửi, máy chủ giữ số cũ. */
+  estimateHidden: boolean;
   periodStart: string;
   periodEnd: string;
   source: BizSource;

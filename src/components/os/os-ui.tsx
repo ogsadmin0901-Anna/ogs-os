@@ -297,9 +297,25 @@ export interface OsInsight {
  * Danh sách Key insights (bản dựng thử CEO Overview): mỗi dòng padding 14px 20px, chấm 8px, tiêu đề 15px đậm 600, dòng giải thích 14px
  * màu --os-ink-soft; kẻ 1px --os-line-soft giữa các dòng. Không tô nền dòng.
  */
-export function InsightList({ items, className, ariaLabel }: { items: readonly OsInsight[]; className?: string; ariaLabel?: string }) {
+export function InsightList({
+  items,
+  className,
+  ariaLabel,
+  empty,
+}: {
+  items: readonly OsInsight[];
+  className?: string;
+  ariaLabel?: string;
+  /** Trạng thái trống (không có dòng nào) — 1 dòng chữ xám trong cùng khung (OGS-188). */
+  empty?: ReactNode;
+}) {
   return (
     <ul aria-label={ariaLabel} className={cn("divide-y divide-os-line-soft overflow-hidden rounded-xl border border-os-line bg-os-surface", className)}>
+      {items.length === 0 && empty && (
+        <li data-screen-state="empty" className="px-5 py-3.5 text-[14px] leading-snug text-os-muted">
+          {empty}
+        </li>
+      )}
       {items.map((it) => {
         const body = (
           <>

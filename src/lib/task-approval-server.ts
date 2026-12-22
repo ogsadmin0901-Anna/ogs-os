@@ -9,7 +9,8 @@ import { getAgentUserIds, getSystemUserIds } from "@/lib/system-users-server";
 import { createNotification } from "@/lib/notify";
 import { parseInput } from "@/lib/validations/goal";
 import {
-  APPROVAL_CEO_ROLE_KEY,
+  APPROVAL_CEO_ROLE_KEYS,
+  hasCeoApprovalRole,
   APPROVAL_NOTICE,
   TASK_APPROVAL_MSG,
   approvalDecideError,
@@ -40,7 +41,7 @@ type Db = typeof db;
 
 // ---------- CEO / bot ----------
 
-/** Ai là CEO / Quản trị (vai trò ceo, role isAdmin, enum ADMIN) — không tính bot AI / tài khoản hệ thống. */
+/** Ai là CEO / Quản trị (vai trò ceo / v63_ceo — OGS-201, role isAdmin, enum ADMIN) — không tính bot AI / tài khoản hệ thống. */
 export async function ceoFlagsOf(userIds: readonly (string | null | undefined)[]): Promise<Map<string, boolean>> {
   const ids = [...new Set(userIds.filter((id): id is string => !!id))];
   const out = new Map<string, boolean>();
@@ -55,7 +56,7 @@ export async function ceoFlagsOf(userIds: readonly (string | null | undefined)[]
   ]);
   for (const user of users) {
     const bot = agentIds.has(user.id) || systemIds.has(user.id);
-    const ceo = user.role === "ADMIN" || user.roleAssignments.some((a) => a.role.isAdmin || a.role.key === APPROVAL_CEO_ROLE_KEY);
+    const ceo = user.role === "ADMIN" || user.roleAssignments.some((a) => a.role.isAdmin) || hasCeoApprovalRole(user.roleAssignments.map((a) => a.role.key));
     out.set(user.id, ceo && !bot);
   }
   return out;
@@ -69,13 +70,13 @@ export async function approvalActorOf(session: AuthzSession): Promise<ApprovalAc
   return { id, isAgent, isCeo: !isAgent && (isSystemAdmin(session) || (flags.get(id) ?? false)) };
 }
 
-/** Người nhận thông báo cấp CEO: người có vai trò ceo (chưa khoá, không phải bot). Chưa ai có vai trò này → Quản trị (enum ADMIN). */
+/** Người nhận thông báo cấp CEO: người có vai trò ceo / v63_ceo (chưa khoá, không phải bot). Chưa ai có → Quản trị (enum ADMIN). */
 export async function ceoRecipientIds(): Promise<string[]> {
   const [agentIds, systemIds] = await Promise.all([getAgentUserIds(), getSystemUserIds()]);
   const human = (rows: { id: string }[]) => rows.map((r) => r.id).filter((id) => !agentIds.has(id) && !systemIds.has(id));
   const ceos = human(
     await db.user.findMany({
-      where: { locked: false, roleAssignments: { some: { role: { key: APPROVAL_CEO_ROLE_KEY } } } },
+      where: { locked: false, roleAssignments: { some: { role: { key: { in: [...APPROVAL_CEO_ROLE_KEYS] } } } } },
       select: { id: true },
       take: 50,
     }),
