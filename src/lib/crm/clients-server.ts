@@ -20,6 +20,8 @@ import {
 } from "@/lib/crm/clients-api-model";
 import { TASK_AREA_MSG, cleanBrandName, sameBrandName } from "@/lib/tasks/task-area-model";
 import { customerViewWhere } from "@/lib/tasks/work-view-model";
+import { loadCustomerOverview } from "@/lib/crm/customer-overview";
+import { customerOverviewDto } from "@/lib/crm/customer-overview-model";
 
 // OGS-169 — lõi các route /api/v1/clients (đăng nhập bằng phiên web, khung apiV1Route). Server-only, KHÔNG "use server".
 //  - Tạo khách: canCreateClient (CEO / Commercial Manager) → createCustomer (src/actions/crm.ts: mã CUS cấp trong transaction, chặn trùng tên,
@@ -123,6 +125,14 @@ export async function listClients(session: AuthSession, query: ClientListQuery) 
 /** GET /api/v1/clients/:id */
 export async function getClient(session: AuthSession, customerId: string) {
   return loadClientDto(await loadCustomerAccess(session, customerId));
+}
+
+/**
+ * GET /api/v1/clients/:id/overview (OGS-170) — đường mỏng, gọi đúng loader của trang Overview. Khách ngoài phạm vi → 404 như không tồn tại;
+ * không có quyền money.collected.view → không có khoá received / outstanding / budget.
+ */
+export async function getClientOverview(session: AuthSession, customerId: string) {
+  return customerOverviewDto(await loadCustomerOverview(session, customerId));
 }
 
 /**

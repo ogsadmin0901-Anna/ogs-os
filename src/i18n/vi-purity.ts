@@ -37,6 +37,8 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "Google",
   "GitHub",
   "Apple",
+  // Nút "Mở form đầy đủ" của form nhanh Việc mới (OGS-189 — chữ chốt trong spec)
+  "Mở form đầy đủ",
   // Tên thẻ trong file Excel nhập khách / deal (dữ liệu nguồn, OGS-130)
   "Customer & Deal Reference",
   // Nguồn dữ liệu CRM cũ (OGS-130): file "Sale Funnel" xuất từ Jira — tên riêng của file nhập deal
@@ -52,6 +54,7 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "Zalo",
   "Facebook",
   "TikTok",
+  "TikTok Shop",
   "Shopee",
   "Lazada",
   "Telegram",

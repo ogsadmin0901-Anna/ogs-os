@@ -40,7 +40,9 @@
           "khongTaiDuocTuanCua": "Không tải được tuần của sản phẩm",
           "calendar": "Lịch",
           "khongTaiDuocCaLive": "Không tải được ca livestream. Kiểm tra mạng rồi bấm Thử lại.",
-          "caLiveDuocGiaoCho": "Ca livestream được giao cho bạn hôm nay và sắp tới — bấm Check-in khi tới ca"
+          "caLiveDuocGiaoCho": "Ca livestream được giao cho bạn hôm nay và sắp tới — bấm Check-in khi tới ca",
+          "moTaBoard": "Việc theo cột trạng thái trên lịch",
+          "moTaViec": "Danh sách việc theo lịch"
         }
       },
       "ceo": {
@@ -435,6 +437,22 @@
           "subtitle": "Quản lý người dùng và vai trò của họ",
           "agentAi": "Agent AI"
         }
+      },
+      "feedback": {
+        "page": {
+          "title": "Gửi góp ý",
+          "tabsLabel": "Các thẻ của trang Gửi góp ý",
+          "tabSend": "Gửi góp ý",
+          "tabMine": "Góp ý của tôi",
+          "tabInbox": "Hộp góp ý",
+          "tabAdmin": "Admin"
+        }
+      },
+      "team": {
+        "page": {
+          "title": "Team của tôi",
+          "noiDung": "Thành viên team và khách team phụ trách"
+        }
       }
     },
     "layout": {
@@ -626,7 +644,9 @@
       "trangChuPeople": "Trang chủ People",
       "heThong": "Hệ thống",
       "taiKhoanVaQuyen": "Tài khoản & quyền",
-      "lichSuHieuLucLuong": "Lịch sử hiệu lực lương"
+      "lichSuHieuLucLuong": "Lịch sử hiệu lực lương",
+      "teamCuaToi": "Team của tôi",
+      "guiGopY": "Gửi góp ý"
     },
     "calendar": {
       "productWeek": {
@@ -699,7 +719,7 @@
           "dangLam": "Đang làm",
           "choDuyet": "Chờ duyệt",
           "hoanThanh": "Xong",
-          "biChan": "Bị chặn",
+          "biChan": "Tạm hoãn",
           "huy": "Hủy",
           "khoiLichKhongGanViec": "{base} · Khối lịch không gắn việc",
           "han": "Hạn {key}{title} · {value} · {progress}%",
@@ -891,9 +911,11 @@
       },
       "workWeek": {
         "calendarViewTabs": {
-          "calendar": "Lịch",
-          "toanDoi": "Toàn đội",
-          "cheDoXemCalendar": "Chế độ xem Lịch"
+          "cheDoXemCalendar": "Chế độ xem Lịch",
+          "thang": "Tháng",
+          "tuan": "Tuần",
+          "board": "Board",
+          "viec": "Việc"
         },
         "daily": {
           "dailyAttachments": {
@@ -2864,7 +2886,8 @@
         "outstanding2": "Còn phải thu",
         "gomVATDaVeOGS": "Gồm VAT − Đã về OGS",
         "chuaCoHopDong": "Chưa có hợp đồng",
-        "hopDongCuaCacDu": "Hợp đồng của các dự án gắn với khách này sẽ hiện ở đây."
+        "hopDongCuaCacDu": "Hợp đồng của các dự án gắn với khách này sẽ hiện ở đây.",
+        "giaTriGomVAT1": "Giá trị gồm VAT {value} ₫"
       },
       "financeUi": {
         "chuaXacMinh": "Chưa xác minh",
@@ -3807,7 +3830,7 @@
     "mobileNav": {
       "dongMenu": "Đóng menu",
       "menu": "Menu",
-      "guiGopY": "Gửi góp ý"
+      "taiKhoan": "Tài khoản"
     },
     "myTasks": {
       "myTaskDrawer": {
@@ -3934,7 +3957,7 @@
         "dangLam": "Đang làm",
         "hoanThanh": "Xong",
         "choDuyet": "Chờ duyệt",
-        "biChan": "Bị chặn",
+        "biChan": "Tạm hoãn",
         "huy": "Hủy",
         "khanCap": "Khẩn cấp",
         "trungBinh": "Trung bình",
@@ -4101,6 +4124,59 @@
         "taoViecO": "Tạo việc ở {name}",
         "chuaCoViecTrongKy": "Chưa có việc trong kỳ này.",
         "chuaCoHan": "Chưa có hạn"
+      },
+      "myTaskQuick": {
+        "dangChoDuyet": "Việc đang chờ duyệt",
+        "viecDaHuy": "Việc đã hủy",
+        "khongCoQuyenTick": "Chỉ người làm, người phụ trách hoặc quản trị viên đánh dấu được việc này",
+        "boTickMoLai": "Bỏ đánh dấu để mở lại: {title}",
+        "tickHoanThanh": "Đánh dấu hoàn thành: {title}",
+        "daMoLaiViec": "Đã mở lại việc.",
+        "khongMoLaiDuoc": "Chưa mở lại được việc, thử lại",
+        "daHoanThanh": "Đã hoàn thành.",
+        "daTrinhDuyet": "Đã trình duyệt.",
+        "dong": "Đóng",
+        "stTODO": "Cần làm",
+        "stIN_PROGRESS": "Đang làm",
+        "stIN_REVIEW": "Chờ duyệt",
+        "stDONE": "Hoàn thành",
+        "stBLOCKED": "Tạm hoãn",
+        "stCANCELLED": "Đã hủy",
+        "uuTienP0": "P0 · Khẩn cấp",
+        "uuTienP1": "P1 · Cao",
+        "uuTienP2": "P2 · Trung bình",
+        "uuTienKhac": "Thấp",
+        "nhapLyDoTamHoan": "Nhập lý do tạm hoãn.",
+        "ngayKhongHopLe": "Ngày hoặc giờ không hợp lệ.",
+        "daLuu": "Đã lưu.",
+        "chuaLuuDuoc": "Chưa lưu được, thử lại",
+        "daDoiSang": "Đã dời hạn sang {date}.",
+        "chuaDoiDuoc": "Chưa dời được hạn, thử lại",
+        "luu": "Lưu",
+        "doiSangNgayMai": "Dời sang ngày mai",
+        "moChiTiet": "Mở chi tiết",
+        "trangThai": "Trạng thái",
+        "lyDoTamHoan": "Lý do tạm hoãn",
+        "uuTien": "Ưu tiên",
+        "ngay": "Ngày",
+        "gio": "Giờ hạn",
+        "deTrongGio": "Để trống giờ = hạn cuối ngày",
+        "dangTheoHanViecCha": "Đang theo hạn của việc cha.",
+        "chuThich": "Việc đã hủy vẫn giữ lại, không tự mở lại việc tạm hoãn.",
+        "khongTaiDuocKhongGian": "Không tải được danh sách Không gian, thử lại",
+        "nhapTenViec": "Nhập tên việc.",
+        "chuaTaoDuoc": "Chưa tạo được việc, thử lại",
+        "viecMoi": "Việc mới",
+        "viecMoiNut": "Việc mới",
+        "dangTaiKhongGian": "Đang tải Không gian…",
+        "chuaCoKhongGian": "Bạn chưa được tạo việc ở Không gian nào — nhờ Quản trị cấp quyền.",
+        "tenViec": "Tên việc",
+        "khongGian": "Không gian",
+        "khachCanFormDayDu": "Việc của khách cần chọn Khách và Nhãn. Bấm “Mở form đầy đủ” để tạo.",
+        "moFormDayDu": "Mở form đầy đủ",
+        "ghiChu": "Ghi chú",
+        "thaoTacNhanh": "Sửa nhanh: {title}",
+        "thaoTacNhanhNgan": "Sửa nhanh"
       }
     },
     "notifications": {
@@ -5278,7 +5354,7 @@
         "viecConMoGioViet": "Việc còn mở · giờ Việt Nam · tuần tính từ Thứ 2 đến Chủ nhật",
         "taiLaiTienDo": "Tải lại tiến độ",
         "taiLai": "Tải lại",
-        "biChan": "Bị chặn",
+        "biChan": "Tạm hoãn",
         "mocChuaCoNguoiPhu": "Mốc chưa có người phụ trách",
         "mocNaoCungDaCo": "Mốc nào cũng đã có người phụ trách",
         "nhacHanQuaChuongLuc": "Nhắc hạn qua Chuông lúc 09:00 ngày đến hạn cho PIC của việc / mốc.",
@@ -6030,7 +6106,22 @@
           "workingFiles": "Tệp làm việc",
           "chuaCo": "Chưa có",
           "email": "Email",
-          "briefKhachHang": "Brief khách hàng"
+          "briefKhachHang": "Brief khách hàng",
+          "tongQuanKhachHang": "Tổng quan khách hàng",
+          "giaTriHD": "Giá trị HĐ",
+          "chuaVATBoHDHuy": "Chưa VAT, không tính HĐ Hủy",
+          "daThu": "Đã thu",
+          "conPhaiThu": "Còn phải thu",
+          "nganSach": "Ngân sách",
+          "nhanHang": "Nhãn hàng",
+          "khachHang": "Khách hàng",
+          "nganh": "Ngành",
+          "kenh": "Kênh",
+          "statusHD": "Trạng thái HĐ",
+          "duAnHopDong": "Dự án & Hợp đồng",
+          "duAnKhongDuocXem": "{count} dự án bạn không có quyền xem",
+          "chuaCoNhanHang": "Chưa có nhãn hàng",
+          "vnd": "{value} ₫"
         },
         "customerQuickActions": {
           "daTaoDeal": "Đã tạo deal",
@@ -6524,7 +6615,7 @@
           "inProgress": "Đang làm",
           "done": "Xong",
           "choDuyet": "Chờ duyệt",
-          "biChan": "Bị chặn",
+          "biChan": "Tạm hoãn",
           "huy": "Hủy",
           "daChepLinkMeet": "Đã chép link Meet",
           "khongChepDuocGiuChuot": "Không chép được — giữ chuột vào link để chép",
@@ -7383,7 +7474,7 @@
       },
       "taskFields": {
         "blockedReasonDialog": {
-          "chuyenSangBiChan": "Chuyển sang “Bị chặn”",
+          "chuyenSangBiChan": "Chuyển sang “Tạm hoãn”",
           "lyDoBiChan": "Lý do bị chặn",
           "vdChoKhachGuiFile": "Vd: Chờ khách gửi file thiết kế",
           "batBuocNhapLyDo": "Bắt buộc nhập lý do.",
@@ -8047,7 +8138,7 @@
         "colRemaining": "Còn lại",
         "total": "Tổng",
         "close": "Xong",
-        "biChanCanLyDo": "Trạng thái Bị chặn cần lý do — nhập lý do rồi bấm Enter ở ô tên việc để tạo.",
+        "biChanCanLyDo": "Trạng thái Tạm hoãn cần lý do — nhập lý do rồi bấm Enter ở ô tên việc để tạo.",
         "hienTruongNangCao": "Hiện trường nâng cao",
         "anTruongNangCao": "Ẩn trường nâng cao",
         "themTruong": "Thêm trường",
@@ -9669,7 +9760,8 @@
         "role": "Vai trò",
         "yes": "Có quyền",
         "no": "Không có quyền"
-      }
+      },
+      "tabImport": "Nhập dữ liệu lần đầu"
     },
     "attendance": {
       "tabMine": "Chấm công của tôi",
@@ -9703,7 +9795,10 @@
       "historyEmpty": "Chưa có dữ liệu chấm công tháng này",
       "historyEmptyHint": "Bấm Check IN mỗi ngày khi bắt đầu làm việc và Check OUT khi về.",
       "loadError": "Không tải được dữ liệu chấm công",
-      "viewHistory": "Xem lịch sử"
+      "viewHistory": "Xem lịch sử",
+      "tabMyOt": "OT của tôi",
+      "tabOtApprove": "Duyệt OT",
+      "tabReport": "Báo cáo"
     },
     "companyHub": {
       "filters": {
@@ -9806,6 +9901,44 @@
           }
         }
       }
+    },
+    "accountMenu": {
+      "menuTaiKhoan": "Menu tài khoản",
+      "moMenuTaiKhoan": "{name} — mở menu tài khoản",
+      "dong": "Đóng",
+      "trangKhac": "Trang khác",
+      "dangTai": "Đang tải…",
+      "luonNhan": "Luôn nhận",
+      "khongTaiDuocThongBao": "Không tải được cài đặt thông báo — thử lại sau",
+      "item": {
+        "profile": "Hồ sơ cá nhân",
+        "appearance": "Giao diện",
+        "language": "Ngôn ngữ",
+        "notifications": "Cài đặt thông báo",
+        "shortcuts": "Phím tắt",
+        "company-settings": "Cài đặt công ty",
+        "my-team": "Team của tôi",
+        "staff-accounts": "Quản lý tài khoản nhân viên",
+        "help": "Trợ giúp và Gửi góp ý",
+        "logout": "Đăng xuất"
+      },
+      "thongBao": {
+        "assign": "Giao việc",
+        "approve": "Chờ duyệt",
+        "due": "Nhắc hạn",
+        "chat": "Bình luận và nhắc tên"
+      },
+      "phim": {
+        "timKiem": "Tìm kiếm",
+        "dongCuaSo": "Đóng cửa sổ",
+        "taoNhanh": "Tạo nhanh",
+        "chuaChot": "Chưa chốt"
+      },
+      "congTy": {
+        "system": "Hệ thống",
+        "roles": "Quyền theo vai trò",
+        "agents": "Agent Control"
+      }
     }
   },
   "hooks": {
@@ -9834,7 +9967,7 @@
       "IN_PROGRESS": "Đang làm",
       "IN_REVIEW": "Chờ duyệt",
       "DONE": "Xong",
-      "BLOCKED": "Bị chặn",
+      "BLOCKED": "Tạm hoãn",
       "CANCELLED": "Hủy"
     },
     "workStage": {
@@ -10151,7 +10284,8 @@
         "peopleHome": "Trang chủ People",
         "attendance": "Chấm công & OT",
         "commercialOps": "Commercial Operations",
-        "moduleMap": "Bản đồ module & quyền"
+        "moduleMap": "Bản đồ module & quyền",
+        "myTeam": "Team của tôi"
       }
     },
     "menu": {
@@ -11036,6 +11170,15 @@
       "client": "Clients",
       "finance_legal": "Finance – Pháp lý",
       "people": "People"
+    },
+    "brandChannel": {
+      "SHOPEE": "Shopee",
+      "TIKTOK_SHOP": "TikTok Shop",
+      "LAZADA": "Lazada",
+      "FACEBOOK": "Facebook",
+      "WEBSITE": "Website",
+      "ZALO": "Zalo",
+      "OTHERS": "Khác"
     },
     "financeSub": {
       "invoices": "Hóa đơn",
@@ -12340,6 +12483,9 @@
     "khongCoQuyenXemMucChoDuyet": "Bạn không có quyền xem mục chờ duyệt — chỉ CEO, Quản trị hoặc Manager",
     "maMucChoDuyetKhongHopLe": "Mã mục chờ duyệt không hợp lệ",
     "mucDaDuocNguoiKhacXuLy": "Mục này đã được người khác xử lý hoặc đã đổi trạng thái — tải lại danh sách",
-    "buocDuyetDeTrinhKhongCoTraSua": "Bước Duyệt để trình không có Trả sửa — mở chi tiết để sửa thẳng bản Nháp"
+    "buocDuyetDeTrinhKhongCoTraSua": "Bước Duyệt để trình không có Trả sửa — mở chi tiết để sửa thẳng bản Nháp",
+    "nhapTenViecQuick": "Nhập tên việc.",
+    "viecCuaKhachCanFormDayDu": "Việc của khách cần chọn Khách và Nhãn — bấm “Mở form đầy đủ” để tạo",
+    "chiBoTickDuocViecHoanThanh": "Chỉ bỏ đánh dấu được việc đang Hoàn thành — tải lại trang"
   }
 }

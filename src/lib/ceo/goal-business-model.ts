@@ -253,17 +253,21 @@ export function resolveBizWrite(
 
   // "Ước tính năm trước" (OGS-188): cùng đơn vị, cùng luật quyền tiền với mức cần đạt; được để trống. Không gửi (bị ẩn) mà đổi đơn vị
   // → xoá (số cũ khác đơn vị không còn nghĩa).
+  // Mục tiêu VND mà người sửa không có finance.view: gửi null = giữ số cũ (như mức cần đạt) — không xoá được số tiền mình không thấy.
+  // Tiền lưu số nguyên VND (làm tròn đến đồng); % / số lưu 2 chữ số lẻ.
+  const moneyLocked = input.unit === "VND" && !canViewMoney;
   let priorYearEstimate: number | null | undefined;
-  if (input.priorYearEstimate === undefined) {
+  if (input.priorYearEstimate === undefined || (input.priorYearEstimate === null && moneyLocked)) {
     priorYearEstimate = existing && existing.unit !== input.unit ? null : undefined;
   } else if (input.priorYearEstimate === null) {
     priorYearEstimate = null;
   } else {
-    if (input.unit === "VND" && !canViewMoney) return { ok: false, error: "moneyForbidden" };
+    if (moneyLocked) return { ok: false, error: "moneyForbidden" };
     if (!Number.isFinite(input.priorYearEstimate)) return { ok: false, error: "invalid" };
     if (input.priorYearEstimate < 0) return { ok: false, error: "estimateNegative" };
     if (input.priorYearEstimate > BIZ_TARGET_MAX) return { ok: false, error: "estimateTooBig" };
-    priorYearEstimate = Math.round(input.priorYearEstimate * 100) / 100;
+    priorYearEstimate =
+      input.unit === "VND" ? Math.round(input.priorYearEstimate) : Math.round(input.priorYearEstimate * 100) / 100;
   }
 
   return {

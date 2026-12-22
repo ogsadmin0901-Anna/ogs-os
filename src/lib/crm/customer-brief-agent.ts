@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import type { AuthzSession } from "@/lib/permissions";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { BRIEF_AGENT_MAX_CUSTOMERS, briefAgentFileName, briefAgentMarkdown, uniqueCustomerIds } from "@/lib/crm/customer-brief-model";
 
 // Brief khách hàng (OGS-134) trong Bộ nhớ của việc cho agent (GET /api/agent/v1/memory/corp — src/lib/corp-memory/agent.ts).
@@ -39,7 +40,8 @@ export async function customerBriefFilesForTask(session: AuthzSession, task: { i
   );
   if (ids.length === 0) return [];
   const customers = await db.crmCustomer.findMany({
-    where: { id: { in: ids }, brief: { isNot: null } },
+    // OGS-170: + phạm vi xem khách theo vai trò (customerViewWhere — khách team khác / People → không có brief).
+    where: { AND: [{ id: { in: ids }, brief: { isNot: null } }, customerViewWhere(session.user.workScope)] },
     select: { id: true, name: true, spaceId: true, brief: { select: { content: true, updatedAt: true, updatedBy: { select: { name: true } } } } },
   });
   const visibleSpaces = new Map<string, boolean>();

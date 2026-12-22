@@ -13,6 +13,8 @@ import { useAppLocale } from "@/components/i18n/use-format";
 // Tab "Hợp đồng & Thanh toán" của hồ sơ khách (OGS-69 FIN-02) — CHỈ ĐỌC. Ô tổng đầu tab; mỗi hợp đồng kèm hóa đơn + chặng thu.
 // Chip "Chưa xác minh": hợp đồng / hóa đơn chưa có link chứng từ; chặng chưa có chứng từ hoặc về OGS mà chưa nối giao dịch NH.
 // Mã CON / INV có link sang /finance khi người xem có thêm quyền Xem Finance.
+// OGS-170: người không có quyền money.collected.view nhận dữ liệu đã bỏ các khoá thu tiền ở máy chủ → không có ô / dòng Đã về OGS,
+// Outstanding, trạng thái thanh toán, quá hạn, chặng thu (không hiện ô trống).
 
 function Code({ href, code, canOpen }: { href: string; code: string; canOpen: boolean }) {
   return canOpen ? (
@@ -34,12 +36,12 @@ function InvoiceBlock({ inv, canOpen }: { inv: CustomerFinanceInvoice; canOpen: 
         <Code href={`/finance/invoices/${inv.id}`} code={inv.code} canOpen={canOpen} />
         <span className="text-slate-500">{t("ngayHan", { value: formatYmd(inv.issueDate, locale), value2: formatYmd(inv.dueDate, locale) })}</span>
         <span className="tabular-nums">{t("gomVAT", { value: formatVnd(inv.gross, locale) })}</span>
-        <span className="tabular-nums">{t("daVeOGS", { value: formatVnd(inv.received, locale) })}</span>
-        <span className="tabular-nums">{t("outstanding", { value: formatVnd(inv.outstanding, locale) })}</span>
-        <PaymentChip status={inv.paymentStatus} />
+        {inv.received !== undefined && <span className="tabular-nums">{t("daVeOGS", { value: formatVnd(inv.received, locale) })}</span>}
+        {inv.outstanding !== undefined && <span className="tabular-nums">{t("outstanding", { value: formatVnd(inv.outstanding, locale) })}</span>}
+        {inv.paymentStatus !== undefined && <PaymentChip status={inv.paymentStatus} />}
         {inv.unverified && <UnverifiedChip />}
       </div>
-      {inv.legs.length > 0 ? (
+      {inv.legs === undefined ? null : inv.legs.length > 0 ? (
         <ul className="mt-2 space-y-1 border-l-2 border-os-line pl-3">
           {inv.legs.map((leg) => (
             <li key={leg.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
@@ -73,12 +75,14 @@ function ContractBlock({ c, canOpen }: { c: CustomerFinanceContract; canOpen: bo
           {c.project ? ` · ${c.project.code ?? c.project.name}` : ""}
         </span>
         <StatusChip label={vl.contractStatus(c.status)} tone="blue" />
-        <PaymentChip status={c.paymentStatus} />
+        {c.paymentStatus !== undefined && <PaymentChip status={c.paymentStatus} />}
         {c.unverified && <UnverifiedChip />}
       </header>
       <p className="mt-1 text-[12px] tabular-nums text-slate-600">
-        {t("giaTriGomVATD", { value: formatVnd(c.gross, locale), value2: formatVnd(c.outstanding, locale) })}
-        {c.daysOverdue > 0 && <span className="font-semibold text-red-600"> {t("quaHanNgay", { daysOverdue: c.daysOverdue })}</span>}
+        {c.outstanding !== undefined
+          ? t("giaTriGomVATD", { value: formatVnd(c.gross, locale), value2: formatVnd(c.outstanding, locale) })
+          : t("giaTriGomVAT1", { value: formatVnd(c.gross, locale) })}
+        {(c.daysOverdue ?? 0) > 0 && <span className="font-semibold text-red-600"> {t("quaHanNgay", { daysOverdue: c.daysOverdue ?? 0 })}</span>}
       </p>
       {c.invoices.length > 0 ? (
         <ul className="mt-3 space-y-2">
@@ -100,8 +104,10 @@ export function CustomerFinanceTab({ data }: { data: CustomerFinance }) {
     <div className="space-y-3" aria-label={t("hopDongThanhToan")}>
       <KpiGrid>
         <KpiCard label={t("giaTriGomVAT")} value={formatVnd(data.totals.gross, locale)} hint={t("tongHopDongPhuLuc")} />
-        <KpiCard label={t("daVeOGS2")} value={formatVnd(data.totals.received, locale)} hint={t("changVeOGSDaNoi")} />
-        <KpiCard label={t("outstanding2")} value={formatVnd(data.totals.outstanding, locale)} danger={data.totals.outstanding > 0} hint={t("gomVATDaVeOGS")} />
+        {data.totals.received !== undefined && <KpiCard label={t("daVeOGS2")} value={formatVnd(data.totals.received, locale)} hint={t("changVeOGSDaNoi")} />}
+        {data.totals.outstanding !== undefined && (
+          <KpiCard label={t("outstanding2")} value={formatVnd(data.totals.outstanding, locale)} danger={data.totals.outstanding > 0} hint={t("gomVATDaVeOGS")} />
+        )}
       </KpiGrid>
       {data.contracts.length === 0 ? (
         <TabEmpty label={t("chuaCoHopDong")} hint={t("hopDongCuaCacDu")} />

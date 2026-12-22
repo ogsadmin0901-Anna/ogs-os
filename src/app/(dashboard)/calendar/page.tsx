@@ -34,6 +34,8 @@ import { getTranslations } from "next-intl/server";
 import type { Translate } from "@/i18n/translate";
 import { listMyLiveShifts } from "@/actions/live-shifts";
 import { LiveShiftView } from "@/components/live-shift/live-shift-view";
+import { UnderConstruction } from "@/components/os/under-construction";
+import { parseCalendarView } from "@/lib/app-shell/v63-frame-model";
 
 // Calendar cá nhân (menu trái, QMSDEV-1/7) — 1 lịch cho mọi space, mỗi người thấy lịch của chính mình:
 // sự kiện của mình + được mời (QMSDEV-13) + hạn chót việc giao cho mình. ?date=YYYY-MM-DD = tuần đang xem,
@@ -50,9 +52,11 @@ import { LiveShiftView } from "@/components/live-shift/live-shift-view";
 // &group=project = mỗi dự án 1 dòng (EXC-1840).
 // ?view=live → "Ca live của tôi" (OGS-64, dùng trên điện thoại): ca live giao cho mình + Check-in (src/components/live-shift/).
 // ?view=time (tab "Phân bổ thời gian" cũ, bỏ 2026-10-30) → Công việc tuần — biểu đồ giờ theo loại việc nằm ở đó.
+// OGS-214 (khung V6.3): thanh tab Tháng (lịch) · Tuần (?view=week) · Board (?view=board) · Việc (?view=items) — Board / Việc "Đang xây
+// dựng" (nội dung ở OGS-208). team / tasks / product / waiting / live bỏ khỏi thanh tab, đường dẫn vẫn mở được.
 
 /** Tab của trang (KPI tuần đã bỏ cùng module KPI). */
-type PageView = Exclude<CalendarPageView, "kpi">;
+type PageView = CalendarPageView;
 
 type CalendarPageParams = CalendarSearchParams & {
   group?: string | string[];
@@ -85,14 +89,14 @@ function CalendarUnavailable({ kind = "calendar" }: { kind?: keyof ReturnType<ty
 }
 
 function pageView(params: CalendarSearchParams): PageView {
-  const raw = Array.isArray(params.view) ? params.view[0] : params.view;
-  if (raw === "time") return "week";
-  return raw === "week" || raw === "team" || raw === "tasks" || raw === "product" || raw === "waiting" || raw === "live" ? raw : "calendar";
+  return parseCalendarView(params.view);
 }
 
 const VIEW_DESCRIPTION = (t: Translate): Record<PageView, string> => ({
   calendar: t("lichCuaBanSuKien"),
   week: t("capNhatTienDoCong"),
+  board: t("moTaBoard"),
+  items: t("moTaViec"),
   team: t("tienDoTuanCuaCa"),
   tasks: t("viecHanHomNayViec"),
   product: t("tongQuan1SanPham"),
@@ -239,7 +243,11 @@ async function LiveShiftTab() {
   return <LiveShiftView initial={loaded.list} initialError={loaded.error} />;
 }
 
-function CalendarTabContent({ view, params, today }: { view: PageView; params: CalendarPageParams; today: string }) {
+async function CalendarTabContent({ view, params, today }: { view: PageView; params: CalendarPageParams; today: string }) {
+  if (view === "board" || view === "items") {
+    const tTabs = await getTranslations("components.calendar.workWeek.calendarViewTabs");
+    return <UnderConstruction title={tTabs(view === "board" ? "board" : "viec")} tab />;
+  }
   if (view === "tasks") return <MyTasksTab today={today} params={params} />;
   if (view === "live") return <LiveShiftTab />;
   if (view === "waiting") return <WaitingTab />;

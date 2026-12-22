@@ -8,12 +8,11 @@ import type { SpaceGroup } from "@/lib/my-work-space-model";
 import { entryKey } from "./my-work-cards-model";
 import { deadlineHint, deadlineText } from "./my-work-format";
 import { NoDeadlineGroup, PlanDayList } from "./my-work-plan";
-import { CarriedNote, EntryTagList, SpaceGroupCard } from "./my-work-spaces";
+import { CarriedNote, EntryTagList, MoreButton, SpaceGroupCard } from "./my-work-spaces";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
-import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
-import { MyWorkKindIcon } from "./my-work-sections";
+import { TaskTick } from "./my-task-tick";
 import { MyApprovalsButton } from "@/components/approvals/my-approvals-button";
 
 // "Việc của tôi" trên điện thoại (OGS-64, khung < md). OGS-173: kế hoạch Ngày / Tuần / Tháng như bản máy tính — Ngày: thẻ việc +
@@ -40,16 +39,19 @@ interface MyTasksMobileProps {
   onPickDay: (day: Ymd) => void;
   /** Nút + của nhóm Không gian → form Tạo việc điền sẵn. */
   onCreate: (group: SpaceGroup<MyWorkEntry>) => void;
-  /** Nút "Hoàn thành" trên thẻ (OGS-136): bỏ thẻ khỏi danh sách / hoàn tác / mở chi tiết khi thiếu minh chứng. */
+  /** Ô tick trên thẻ (OGS-189 — thay nút "Hoàn thành" OGS-136): đổi tại chỗ / hoàn tác / mở chi tiết khi thiếu minh chứng. */
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
+  /** Nút ⋯ → tấm sửa nhanh từ dưới lên (OGS-189). */
+  onMore?: (entry: MyWorkEntry) => void;
 }
 
-export function TaskCard({ entry, today, now, onOpen, complete, shownDay }: {
+export function TaskCard({ entry, today, now, onOpen, complete, onMore, shownDay }: {
   entry: MyWorkEntry;
   today: Ymd;
   now: Date;
   onOpen: (entry: MyWorkEntry) => void;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
+  onMore?: (entry: MyWorkEntry) => void;
   /** Ngày đang xem của chế độ Ngày (thiếu = không hiện "Chuyển tiếp từ"). */
   shownDay?: Ymd;
 }) {
@@ -60,8 +62,11 @@ export function TaskCard({ entry, today, now, onOpen, complete, shownDay }: {
   const overdue = isOverdueEntry(entry, now);
   return (
     <li className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm" data-mobile-task-card>
-      <div className="flex items-start gap-2">
-        <MyWorkKindIcon kind="task" />
+      <div className="flex items-start gap-3">
+        {/* OGS-189: ô tick thay nút Hoàn thành 1 chạm. */}
+        <span className="flex h-[22px] shrink-0 items-center">
+          <TaskTick entry={entry} handlers={complete?.(entry)} size="lg" />
+        </span>
         <p className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-slate-900">
           {entry.key && <span className="mr-1.5 font-mono text-[12px] font-semibold text-slate-500">{entry.key}</span>}
           {entry.title}
@@ -87,11 +92,7 @@ export function TaskCard({ entry, today, now, onOpen, complete, shownDay }: {
           <span className="text-slate-500">{t("chuaCoHan")}</span>
         )}
       </p>
-      {/* Nút Hoàn thành chỉ hiện khi được bấm → "Mở việc" chiếm cả hàng khi không có. */}
       <div className="mt-3 flex gap-2">
-        <div className="min-w-0 flex-1 empty:hidden">
-          <CompleteTaskButton task={entry} variant="card" {...complete?.(entry)} />
-        </div>
         <button
           type="button"
           onClick={() => onOpen(entry)}
@@ -101,6 +102,7 @@ export function TaskCard({ entry, today, now, onOpen, complete, shownDay }: {
           {t("moViec")}
           <ChevronRight size={16} aria-hidden />
         </button>
+        {onMore && <MoreButton entry={entry} onMore={onMore} size="lg" />}
       </div>
     </li>
   );
@@ -113,13 +115,13 @@ export function MyTasksMobileApprovals({ canApprove }: { canApprove: boolean }) 
 }
 
 /** Phần thân kế hoạch trên điện thoại (đã có dữ liệu — tải / lỗi / trống do MyTasksView lo). */
-export function MyTasksMobile({ view, groups, byDay, noDeadline, shownDay, today, now, onOpen, onPickDay, onCreate, complete }: MyTasksMobileProps) {
+export function MyTasksMobile({ view, groups, byDay, noDeadline, shownDay, today, now, onOpen, onPickDay, onCreate, complete, onMore }: MyTasksMobileProps) {
   if (view !== "day") {
-    const card = (entry: MyWorkEntry) => <TaskCard key={entryKey(entry)} entry={entry} today={today} now={now} onOpen={onOpen} complete={complete} />;
+    const card = (entry: MyWorkEntry) => <TaskCard key={entryKey(entry)} entry={entry} today={today} now={now} onOpen={onOpen} complete={complete} onMore={onMore} />;
     return <PlanDayList byDay={byDay} today={today} renderEntry={card} onPickDay={view === "month" ? onPickDay : undefined} />;
   }
   const card = (entry: MyWorkEntry) => (
-    <TaskCard key={entryKey(entry)} entry={entry} today={today} now={now} onOpen={onOpen} complete={complete} shownDay={shownDay} />
+    <TaskCard key={entryKey(entry)} entry={entry} today={today} now={now} onOpen={onOpen} complete={complete} onMore={onMore} shownDay={shownDay} />
   );
   return (
     <div className="space-y-3" data-my-tasks-mobile>
