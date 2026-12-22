@@ -38,6 +38,8 @@ import {
 import { ToolInputError } from "@/lib/mcp/tool-error";
 import { createCustomer, getCustomers, updateCustomer } from "@/actions/crm";
 import { getCustomer360 } from "@/actions/crm-customer-360";
+import { loadCustomerOverview } from "@/lib/crm/customer-overview";
+import { customerOverviewDto } from "@/lib/crm/customer-overview-model";
 import { createCustomerContact, getCustomerContacts, getCustomerInfo, type CustomerContactItem } from "@/actions/crm-customer-info";
 import { createCustomerActivity, getCustomerActivities } from "@/actions/crm-customer-activities";
 import { getCustomerDealTab } from "@/actions/crm-deals";
@@ -395,7 +397,7 @@ export const CRM_HANDLERS: Record<string, Handler> = {
 
   get_customer: async (session, args) => {
     const c = await findCustomer(session, args);
-    const [summary, info, contacts, deals, work, activities, profile] = await Promise.all([
+    const [summary, info, contacts, deals, work, activities, profile, overview] = await Promise.all([
       getCustomer360(c.spaceId, c.id),
       getCustomerInfo(c.spaceId, c.id),
       getCustomerContacts(c.spaceId, c.id),
@@ -403,6 +405,8 @@ export const CRM_HANDLERS: Record<string, Handler> = {
       getCustomerWork(c.spaceId, c.id),
       getCustomerActivities({ customerId: c.id }),
       getCustomerProfile(c.spaceId, c.id),
+      // OGS-170: số tiền của khách — loader chung với trang Overview; không có quyền money.collected.view → không có received / outstanding / budget.
+      loadCustomerOverview(session, c.id, c.spaceId),
     ]);
     if (!summary) throw new ToolInputError(`Không có khách "${customerRefArg(args)}"`);
     const s = summary.customer;
@@ -438,6 +442,7 @@ export const CRM_HANDLERS: Record<string, Handler> = {
         : {}),
       deal_counts: { open: summary.metrics.deals.OPEN, won: summary.metrics.deals.WON, lost: summary.metrics.deals.LOST },
       expected_open_value: summary.metrics.expectedOpen,
+      money: customerOverviewDto(overview).totals,
       last_interaction_at: summary.metrics.lastInteractionAt,
       contacts: contacts.map(contactView),
       open_deals: deals.deals

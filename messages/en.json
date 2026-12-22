@@ -2864,7 +2864,8 @@
         "outstanding2": "Outstanding",
         "gomVATDaVeOGS": "Incl. VAT − Received by OGS",
         "chuaCoHopDong": "No contracts yet",
-        "hopDongCuaCacDu": "Contracts of projects linked to this customer will appear here."
+        "hopDongCuaCacDu": "Contracts of projects linked to this customer will appear here.",
+        "giaTriGomVAT1": "Value incl. VAT VND {value}"
       },
       "financeUi": {
         "chuaXacMinh": "Unverified",
@@ -6030,7 +6031,22 @@
           "workingFiles": "Working files",
           "chuaCo": "Not available",
           "email": "Email",
-          "briefKhachHang": "Customer brief"
+          "briefKhachHang": "Customer brief",
+          "tongQuanKhachHang": "Client overview",
+          "giaTriHD": "Contract value",
+          "chuaVATBoHDHuy": "Excl. VAT, cancelled contracts excluded",
+          "daThu": "Collected",
+          "conPhaiThu": "Outstanding",
+          "nganSach": "Budget",
+          "nhanHang": "Brands",
+          "khachHang": "Client",
+          "nganh": "Industry",
+          "kenh": "Channels",
+          "statusHD": "Contract status",
+          "duAnHopDong": "Projects & contracts",
+          "duAnKhongDuocXem": "{count, plural, one {# project} other {# projects}} you can't view",
+          "chuaCoNhanHang": "No brands yet",
+          "vnd": "VND {value}"
         },
         "customerQuickActions": {
           "daTaoDeal": "Deal created",
@@ -10983,6 +10999,15 @@
       "client": "Clients",
       "finance_legal": "Finance – Legal",
       "people": "People"
+    },
+    "brandChannel": {
+      "SHOPEE": "Shopee",
+      "TIKTOK_SHOP": "TikTok Shop",
+      "LAZADA": "Lazada",
+      "FACEBOOK": "Facebook",
+      "WEBSITE": "Website",
+      "ZALO": "Zalo",
+      "OTHERS": "Others"
     },
     "financeSub": {
       "invoices": "Invoices",

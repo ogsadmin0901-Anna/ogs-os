@@ -52,6 +52,7 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "Zalo",
   "Facebook",
   "TikTok",
+  "TikTok Shop",
   "Shopee",
   "Lazada",
   "Telegram",

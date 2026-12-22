@@ -15,12 +15,14 @@ import { defaultProfileStatusFor } from "@/lib/crm/customer-catalogs-db";
 import { getCustomerListMetrics } from "@/actions/crm-customer-metrics";
 import { loadCustomerPolicy, type SpaceCustomerPolicy } from "@/lib/crm/customer-access";
 import { humanUserWhere } from "@/lib/system-users";
+import { loadCustomerMoneyTotals, viewerCanSeeMoney } from "@/lib/crm/customer-money";
 import { CUSTOMER_REASSIGN_DENIED, customerDeniedMessage, defaultCustomerOwner, isOwnerChange } from "@/lib/crm/customer-permissions";
 import {
   CUSTOMER_COLUMNS,
   duplicateRowName,
   EXPORT_EXTRA_HEADERS,
   EXPORT_MAX_ROWS,
+  exportMoneyColumns,
   guardExistingRows,
   IMPORT_CELL_MAX,
   IMPORT_MAX_COLS,
@@ -340,16 +342,23 @@ export async function exportCustomers(spaceId: string, customerIds: string[] | n
     getCustomerListMetrics(sid),
   ]);
   const truncated = customers.length > EXPORT_MAX_ROWS;
+  const shown = customers.slice(0, EXPORT_MAX_ROWS);
+  // OGS-170: Giá trị HĐ luôn có; Đã thu / Còn phải thu / Ngân sách chỉ khi có quyền money.collected.view (không có quyền → không có cột).
+  const canSeeMoney = await viewerCanSeeMoney(session.user.id);
+  const moneyColumns = exportMoneyColumns(canSeeMoney);
+  const money = await loadCustomerMoneyTotals(shown.map((c) => c.id), canSeeMoney);
   const headers = [
     ...CUSTOMER_COLUMNS.map((c) => c.header),
     ...fields.map((f) => f.name),
     EXPORT_EXTRA_HEADERS.createdAt,
     EXPORT_EXTRA_HEADERS.openDeals,
+    ...moneyColumns.map((k) => EXPORT_EXTRA_HEADERS[k]),
   ];
   const fmtDate = (d: Date) => new Date(d.getTime() + 7 * 3_600_000).toISOString().slice(0, 10).split("-").reverse().join("/");
   const cfCell = (type: string, v: string) => (type === "DATE" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split("-").reverse().join("/") : type === "CHECKBOX" ? (v === "true" ? "Có" : "Không") : v);
-  const rows = customers.slice(0, EXPORT_MAX_ROWS).map((c) => {
+  const rows = shown.map((c) => {
     const m = metrics.byCustomer[c.id];
+    const cash = money.get(c.id) as Partial<Record<(typeof moneyColumns)[number], number | null>> | undefined;
     const values = new Map(c.customFieldValues.map((v) => [v.customFieldId, v.value]));
     const std: Record<string, string> = {
       code: c.code ?? "", name: c.name, phone: c.phone ?? "", email: c.email ?? "", company: c.company ?? "", address: c.address ?? "", province: c.province ?? "",
@@ -361,6 +370,7 @@ export async function exportCustomers(spaceId: string, customerIds: string[] | n
       ...fields.map((f) => cfCell(f.type, values.get(f.id) ?? "")),
       fmtDate(c.createdAt),
       m?.openDeals ?? 0,
+      ...moneyColumns.map((k) => cash?.[k] ?? ""),
     ];
   });
   return { headers, rows, truncated };

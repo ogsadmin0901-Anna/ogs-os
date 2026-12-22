@@ -28,6 +28,7 @@ import { parseInput } from "@/lib/validations/goal";
 import { notifyPlanProposals } from "@/lib/waiting/waiting-notify";
 import { canViewProjectRow, projectViewSelect, readableProjectWhere } from "@/lib/projects/project-access";
 import { PROJECT_PRIVATE_MESSAGE, toProjectVisibility } from "@/lib/projects/project-visibility";
+import { canViewCustomerProject, customerProjectViewWhere } from "@/lib/tasks/work-view-model";
 
 // Dự án cho agent (/api/agent/v1/projects): Agent PO đọc dự án chọn mình ở ô "Agent lên plan" (plannerId — PIC là người) + chỉ tiêu (đọc; ghi chỉ tiêu chỉ qua PUT /projects/<id>/targets khi plan đang lên), File plan (GET /projects/<id>/plan-file), lên plan
 // (Epic + US qua POST / PATCH /tasks — lib/agent/task-write.ts) rồi nộp plan (POST /projects/<id>/plan). Quyền như người thật: bot phải
@@ -74,17 +75,23 @@ function projectUrl(spaceId: string, id: string): string {
 /** Dự án + quyền của bot trong space của nó. Không có / không xem được space → cùng 1 câu 404. */
 export async function loadAgentProject(session: AuthzSession, id: unknown): Promise<{ project: AgentProject; access: SpaceAccessInfo }> {
   if (!isId(id)) throw new AgentApiError(404, PROJECT_NOT_FOUND);
-  const found = await db.spaceProject.findUnique({ where: { id }, select: { ...PROJECT_SELECT, ...projectViewSelect(session.user.id) } });
+  const found = await db.spaceProject.findUnique({
+    where: { id },
+    select: { ...PROJECT_SELECT, ...projectViewSelect(session.user.id), crmCustomerLinks: { select: { customer: { select: { ownerId: true, teamId: true } } } } },
+  });
   if (!found) throw new AgentApiError(404, PROJECT_NOT_FOUND);
+  // OGS-170: dự án gắn khách ngoài phạm vi xem khách của người gọi (team khác / People) → 404 như không có. Không gắn khách → luật cũ.
+  if (!canViewCustomerProject(session.user.workScope, found.crmCustomerLinks.map((l) => l.customer))) throw new AgentApiError(404, PROJECT_NOT_FOUND);
   const access = await getSpaceAccess(session, found.spaceId).catch((err: unknown) => {
     if (err instanceof ActionError) throw new AgentApiError(404, PROJECT_NOT_FOUND);
     throw err;
   });
   // Dự án Riêng tư (EXC-1788): bot theo đúng luật của người thường — không có tên / không là PIC, người tạo, Agent lên plan → chặn.
   if (!canViewProjectRow(session, access, found)) throw new AgentApiError(403, PROJECT_PRIVATE_MESSAGE);
-  const { visibility, members, ...row } = found;
+  const { visibility, members, crmCustomerLinks, ...row } = found;
   void visibility;
   void members;
+  void crmCustomerLinks;
   return { project: toAgentProject(row), access };
 }
 
@@ -172,7 +179,8 @@ export function revalidateProjects(spaceId: string): void {
 export async function listAgentProjects(session: AuthzSession, opts: { mine: boolean }) {
   const rows = await db.spaceProject.findMany({
     // Dự án bot xem được (thành viên space + luật Riêng tư — EXC-1788).
-    where: { AND: [await readableProjectWhere(session), opts.mine ? { plannerId: session.user.id } : {}] },
+    // OGS-170: + dự án gắn khách chỉ khi có khách trong phạm vi xem của người gọi (customerViewWhere); dự án không gắn khách giữ luật cũ.
+    where: { AND: [await readableProjectWhere(session), customerProjectViewWhere(session.user.workScope), opts.mine ? { plannerId: session.user.id } : {}] },
     orderBy: [{ createdAt: "desc" }],
     take: LIST_MAX,
     select: {

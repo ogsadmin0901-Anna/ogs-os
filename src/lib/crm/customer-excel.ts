@@ -29,7 +29,25 @@ export const CUSTOMER_COLUMNS: readonly { key: CustomerColumnKey; header: string
 ];
 
 /** Cột chỉ đọc thêm khi xuất. */
-export const EXPORT_EXTRA_HEADERS = { createdAt: "Ngày tạo", openDeals: "Số deal mở" } as const;
+export const EXPORT_EXTRA_HEADERS = {
+  createdAt: "Ngày tạo",
+  openDeals: "Số deal mở",
+  // OGS-170: số tiền của khách (dự án gắn khách) — file nhập lại thì các cột này bị bỏ qua lặng lẽ.
+  contractValue: "Giá trị HĐ",
+  received: "Đã thu",
+  outstanding: "Còn phải thu",
+  budget: "Ngân sách",
+} as const;
+
+export type ExportMoneyColumn = "contractValue" | "received" | "outstanding" | "budget";
+
+/**
+ * OGS-170: cột tiền của file xuất khách — Giá trị HĐ luôn có; Đã thu, Còn phải thu, Ngân sách chỉ khi người xuất có quyền
+ * money.collected.view (cùng bộ cột ẩn như màn hình Overview).
+ */
+export function exportMoneyColumns(canSeeMoney: boolean): ExportMoneyColumn[] {
+  return canSeeMoney ? ["contractValue", "received", "outstanding", "budget"] : ["contractValue"];
+}
 
 /**
  * Cột đã bỏ — file cũ còn cột này vẫn nhập được, cột bị bỏ qua lặng lẽ (không báo "cột không nhận ra").
