@@ -46,13 +46,18 @@ interface FeedbackFormPanelProps {
   projectId?: string;
   /** Khung mở từ nút góc màn hình: cách mép phải bằng nút (nút dời sang trái khi có panel ghim — OGS-96). */
   cornerRight?: number;
+  /**
+   * OGS-214: hiện thẳng trong trang (tab "Gửi góp ý" của /feedback) thay vì hộp nổi — cùng form, cùng luồng gửi như nút góc màn hình
+   * (không spaceId → Discovery của dự án nhận phản hồi). Không có nền tối / nút đóng; Huỷ và gửi xong chỉ xoá nội dung đã nhập.
+   */
+  inline?: boolean;
 }
 
 /**
  * Khung nhập feedback (loại — chỉ nút Add, tiêu đề, mô tả có định dạng + dán ảnh). Mỗi nơi dùng một bản riêng, mỗi bản ghi vào space của
  * nó. Ảnh tải lên ngay khi dán / kéo thả (/api/upload-feedback); còn ảnh đang tải → khoá nút Gửi.
  */
-export function FeedbackFormPanel({ open, onClose, spaceId, title: headingProp, successMessage: successMessageProp, products, projectId, cornerRight = FAB_EDGE }: FeedbackFormPanelProps) {
+export function FeedbackFormPanel({ open, onClose, spaceId, title: headingProp, successMessage: successMessageProp, products, projectId, cornerRight = FAB_EDGE, inline = false }: FeedbackFormPanelProps) {
   const tr = useTranslations("components.feedbackWidget");
   const heading = headingProp ?? tr("guiPhanHoi");
   const successMessage = successMessageProp ?? tr("daGuiFeedbackCamOn");
@@ -105,6 +110,94 @@ export function FeedbackFormPanel({ open, onClose, spaceId, title: headingProp, 
   const showProduct = !!products && showTypes && type === "US";
 
   if (!open) return null;
+  const form = (
+    <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+      {showTypes && (
+        <div className="grid grid-cols-3 gap-2">
+          {TYPES(tr).map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              onClick={() => setType(t.value)}
+              className={`rounded-lg border px-3 py-2 text-left transition-all ${
+                type === t.value ? t.active : "border-slate-200 text-slate-600 hover:border-slate-300"
+              }`}
+            >
+              <div className="text-[13px] font-semibold">{t.label}</div>
+              <div className="mt-0.5 text-[11px] leading-snug opacity-75">{t.hint}</div>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div>
+        <input
+          value={title}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            if (e.target.value.trim()) setTitleError(false);
+          }}
+          placeholder={tr("tieuDe")}
+          maxLength={200}
+          autoFocus={!inline}
+          aria-invalid={titleError}
+          aria-describedby={titleError ? "feedback-title-error" : undefined}
+          className={`w-full rounded-lg border px-3.5 py-2.5 text-[14px] placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
+            titleError ? "border-red-400 focus:border-red-400 focus:ring-red-100" : "border-slate-200 focus:border-blue-400 focus:ring-blue-100"
+          }`}
+        />
+        {titleError && (
+          <p id="feedback-title-error" className="mt-1 text-[12px] text-red-600">
+            {TITLE_REQUIRED(tr)}
+          </p>
+        )}
+      </div>
+
+      {showProduct && (
+        <CustomSelect
+          value={productId}
+          onChange={setProductId}
+          options={[{ value: "", label: tr("chuaChonProduct") }, ...products.map((p) => ({ value: p.id, label: p.name }))]}
+          placeholder={tr("productTuyChon")}
+          aria-label={tr("product")}
+        />
+      )}
+
+      <RichTextEditor
+        value={description}
+        onChange={setDescription}
+        placeholder={showTypes ? PLACEHOLDER(tr)[type] : CORNER_PLACEHOLDER(tr)}
+        upload={FEEDBACK_UPLOAD_TARGET}
+        onUploadingChange={setUploading}
+      />
+
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={handleClose}
+          className="flex-1 rounded-lg border border-slate-200 py-2.5 text-[14px] font-medium text-slate-600 transition-colors hover:bg-slate-50"
+        >
+          {tr("huy")}
+        </button>
+        <button
+          type="submit"
+          disabled={isPending || uploading}
+          title={uploading ? tr("doiAnhTaiLenXong") : undefined}
+          className="flex-1 rounded-lg bg-blue-600 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+        >
+          {isPending ? tr("dangGui") : uploading ? tr("dangTaiAnh") : tr("gui")}
+        </button>
+      </div>
+    </form>
+  );
+  if (inline) {
+    return (
+      <section className="flex w-full max-w-2xl flex-col rounded-xl border border-os-line bg-os-surface">
+        <h2 className="border-b border-os-line px-5 py-4 text-[16px] font-semibold text-os-ink">{heading}</h2>
+        {form}
+      </section>
+    );
+  }
   // Portal: trong trang space, `fixed` bị neo theo khối có animation thay vì màn hình.
   return (
     <Portal>
@@ -129,84 +222,7 @@ export function FeedbackFormPanel({ open, onClose, spaceId, title: headingProp, 
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
-          {showTypes && (
-            <div className="grid grid-cols-3 gap-2">
-              {TYPES(tr).map((t) => (
-                <button
-                  key={t.value}
-                  type="button"
-                  onClick={() => setType(t.value)}
-                  className={`rounded-lg border px-3 py-2 text-left transition-all ${
-                    type === t.value ? t.active : "border-slate-200 text-slate-600 hover:border-slate-300"
-                  }`}
-                >
-                  <div className="text-[13px] font-semibold">{t.label}</div>
-                  <div className="mt-0.5 text-[11px] leading-snug opacity-75">{t.hint}</div>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div>
-            <input
-              value={title}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                if (e.target.value.trim()) setTitleError(false);
-              }}
-              placeholder={tr("tieuDe")}
-              maxLength={200}
-              autoFocus
-              aria-invalid={titleError}
-              aria-describedby={titleError ? "feedback-title-error" : undefined}
-              className={`w-full rounded-lg border px-3.5 py-2.5 text-[14px] placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
-                titleError ? "border-red-400 focus:border-red-400 focus:ring-red-100" : "border-slate-200 focus:border-blue-400 focus:ring-blue-100"
-              }`}
-            />
-            {titleError && (
-              <p id="feedback-title-error" className="mt-1 text-[12px] text-red-600">
-                {TITLE_REQUIRED(tr)}
-              </p>
-            )}
-          </div>
-
-          {showProduct && (
-            <CustomSelect
-              value={productId}
-              onChange={setProductId}
-              options={[{ value: "", label: tr("chuaChonProduct") }, ...products.map((p) => ({ value: p.id, label: p.name }))]}
-              placeholder={tr("productTuyChon")}
-              aria-label={tr("product")}
-            />
-          )}
-
-          <RichTextEditor
-            value={description}
-            onChange={setDescription}
-            placeholder={showTypes ? PLACEHOLDER(tr)[type] : CORNER_PLACEHOLDER(tr)}
-            upload={FEEDBACK_UPLOAD_TARGET}
-            onUploadingChange={setUploading}
-          />
-
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={handleClose}
-              className="flex-1 rounded-lg border border-slate-200 py-2.5 text-[14px] font-medium text-slate-600 transition-colors hover:bg-slate-50"
-            >
-              {tr("huy")}
-            </button>
-            <button
-              type="submit"
-              disabled={isPending || uploading}
-              title={uploading ? tr("doiAnhTaiLenXong") : undefined}
-              className="flex-1 rounded-lg bg-blue-600 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
-            >
-              {isPending ? tr("dangGui") : uploading ? tr("dangTaiAnh") : tr("gui")}
-            </button>
-          </div>
-        </form>
+        {form}
       </div>
     </Portal>
   );
