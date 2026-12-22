@@ -1109,6 +1109,70 @@
       "ceoUi": {
         "breadcrumb": "Đường dẫn trang"
       },
+      "ceoTasks": {
+        "subtitle": "Tỷ lệ hoàn thành, trễ hạn theo người và theo khách; việc của bạn, của nhóm và của Agent.",
+        "dangTai": "Đang tải số liệu công việc…",
+        "empty": "Chưa có việc trong kỳ này",
+        "filter": {
+          "thang": "Tháng",
+          "thangTruoc": "Tháng trước",
+          "thangSau": "Tháng sau",
+          "thangNay": "Tháng này",
+          "khach": "Khách hàng",
+          "tatCa": "Tất cả",
+          "noiBo": "Nội bộ",
+          "khongTimThayKhach": "Không tìm thấy khách",
+          "dangTai": "Đang tải…"
+        },
+        "cards": {
+          "tongSoViec": "Tổng số việc",
+          "tongHint": "Việc có hạn trong kỳ, không gồm việc Agent",
+          "daHoanThanh": "Đã hoàn thành",
+          "treHan": "Trễ hạn",
+          "dungHan": "Đúng hạn",
+          "pctHoanThanh": "{pct}% hoàn thành",
+          "pctTreHan": "{pct}% trễ hạn",
+          "pctDungHan": "{pct}% trên việc đã xong",
+          "chuaCo": "Chưa có"
+        },
+        "people": {
+          "title": "Hiệu suất theo người",
+          "subtitle": "Xếp theo tổng số việc giảm dần",
+          "legendDone": "Đã hoàn thành",
+          "legendLate": "Trễ hạn",
+          "tong": "Tổng {count}",
+          "barLabel": "{name} — {label}: {count}"
+        },
+        "tables": {
+          "mine": "Việc của tôi",
+          "team": "Việc nhóm",
+          "agent": "Việc Agent",
+          "moTrongCongViec": "Mở trong Công việc",
+          "shown": "Đang hiện {shown}/{total} việc — xem đủ ở Công việc"
+        },
+        "cols": {
+          "ma": "Mã",
+          "viec": "Việc",
+          "nguoiPhuTrach": "Người phụ trách",
+          "nguCanh": "Ngữ cảnh",
+          "hanVn": "Hạn (giờ VN)",
+          "trangThai": "Trạng thái",
+          "nguoiDuyet": "Người duyệt",
+          "agent": "Agent",
+          "giaiDoan": "Giai đoạn"
+        },
+        "agentCards": {
+          "subtitle": "4 thẻ là số hiện tại, không theo bộ lọc Tháng; bảng theo Tháng và Khách",
+          "dangLam": "Đang làm",
+          "choKiem": "Chờ kiểm",
+          "choDuyetCode": "Chờ CEO duyệt mã",
+          "phatHanhTuanNay": "Đã phát hành tuần này"
+        },
+        "error": {
+          "title": "Không tải được số liệu công việc",
+          "message": "Có lỗi khi đọc dữ liệu. Bấm Thử lại để tải lại."
+        }
+      },
       "ops": {
         "phuDeTab": "Tiền hợp đồng, tiền đã thu, ngân sách theo tháng và việc đang chờ CEO duyệt. Mọi số tiền tính trước VAT.",
         "filter": {
@@ -2800,7 +2864,8 @@
         "outstanding2": "Còn phải thu",
         "gomVATDaVeOGS": "Gồm VAT − Đã về OGS",
         "chuaCoHopDong": "Chưa có hợp đồng",
-        "hopDongCuaCacDu": "Hợp đồng của các dự án gắn với khách này sẽ hiện ở đây."
+        "hopDongCuaCacDu": "Hợp đồng của các dự án gắn với khách này sẽ hiện ở đây.",
+        "giaTriGomVAT1": "Giá trị gồm VAT {value} ₫"
       },
       "financeUi": {
         "chuaXacMinh": "Chưa xác minh",
@@ -5966,7 +6031,22 @@
           "workingFiles": "Tệp làm việc",
           "chuaCo": "Chưa có",
           "email": "Email",
-          "briefKhachHang": "Brief khách hàng"
+          "briefKhachHang": "Brief khách hàng",
+          "tongQuanKhachHang": "Tổng quan khách hàng",
+          "giaTriHD": "Giá trị HĐ",
+          "chuaVATBoHDHuy": "Chưa VAT, không tính HĐ Hủy",
+          "daThu": "Đã thu",
+          "conPhaiThu": "Còn phải thu",
+          "nganSach": "Ngân sách",
+          "nhanHang": "Nhãn hàng",
+          "khachHang": "Khách hàng",
+          "nganh": "Ngành",
+          "kenh": "Kênh",
+          "statusHD": "Trạng thái HĐ",
+          "duAnHopDong": "Dự án & Hợp đồng",
+          "duAnKhongDuocXem": "{count} dự án bạn không có quyền xem",
+          "chuaCoNhanHang": "Chưa có nhãn hàng",
+          "vnd": "{value} ₫"
         },
         "customerQuickActions": {
           "daTaoDeal": "Đã tạo deal",
@@ -10919,6 +10999,15 @@
       "client": "Clients",
       "finance_legal": "Finance – Pháp lý",
       "people": "People"
+    },
+    "brandChannel": {
+      "SHOPEE": "Shopee",
+      "TIKTOK_SHOP": "TikTok Shop",
+      "LAZADA": "Lazada",
+      "FACEBOOK": "Facebook",
+      "WEBSITE": "Website",
+      "ZALO": "Zalo",
+      "OTHERS": "Khác"
     },
     "financeSub": {
       "invoices": "Hóa đơn",
