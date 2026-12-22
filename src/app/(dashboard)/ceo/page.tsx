@@ -24,7 +24,8 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
   const session = await requirePermissionOrForbidden(...CEO_PAGE_PERMISSIONS);
 
   const params = await searchParams;
-  const tab = parseCeoTab(params.tab);
+  // Link cũ của Điều hành (/ceo?from=…&to=…&team=…, không có tab) → tab ops.
+  const tab = parseCeoTab(params.tab, params);
   const locale = await getBizLocale();
   const bt = bizMessages(locale);
 

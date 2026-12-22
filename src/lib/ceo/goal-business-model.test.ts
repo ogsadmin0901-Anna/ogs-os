@@ -154,6 +154,20 @@ test("OGS-188: 6 tab đúng thứ tự mockup, mặc định goals, ?tab= lạ �
   assert.equal(ceoTabHref("attendance"), "/ceo?tab=attendance");
 });
 
+test("OGS-188 AC8: link cũ của Điều hành (có kỳ / Team / Khách, không có tab) → ops; /ceo trống và ?tab= lạ → goals", () => {
+  const p = (q: string) => Object.fromEntries(new URLSearchParams(q));
+  const old = p("from=2026-12-01&to=2026-12-31&team=t1");
+  assert.equal(parseCeoTab(old.tab, old), "ops");
+  assert.equal(parseCeoTab(undefined, { customer: "c1" }), "ops");
+  assert.equal(parseCeoTab(undefined, { from: ["2026-12-01"] }), "ops");
+  assert.equal(parseCeoTab(undefined, {}), "goals");
+  assert.equal(parseCeoTab(undefined, { from: "", team: "  " }), "goals");
+  assert.equal(parseCeoTab(undefined, { card: "overdue" }), "goals");
+  assert.equal(parseCeoTab("goals", old), "goals", "tab ghi rõ thì theo tab");
+  assert.equal(parseCeoTab("xyz", old), "goals", "?tab= lạ vẫn là goals");
+  assert.equal(parseCeoTab("", old), "ops");
+});
+
 test("OGS-188: 2 nguồn tỷ lệ mới hiện 'Chưa có công thức'", () => {
   for (const source of ["STAFF_COST_RATIO", "PROFIT_RATIO"] as const) {
     assert.deepEqual(outcomeOf(source, 10), { kind: "missing", reason: "formula" });
@@ -229,6 +243,20 @@ test("OGS-188: Ước tính năm trước — để trống được, cùng lu�
   const pct = ok({ unit: "PERCENT", source: "PROFIT_RATIO", targetValue: 30 }, false, existing);
   assert.equal(pct.priorYearEstimate, null);
   assert.equal(ok({ unit: "PERCENT", source: "STAFF_COST_RATIO", targetValue: 25, priorYearEstimate: 27.5 }, false).priorYearEstimate, 27.5);
+});
+
+test("OGS-188 review: VND thiếu finance.view gửi null = giữ ước tính cũ; tiền làm tròn đến đồng", () => {
+  const existing = { unit: "VND" as const, targetValue: 5 };
+  const keep = resolveBizWrite(existing, { ...base, targetValue: undefined, priorYearEstimate: null }, false);
+  assert.ok(keep.ok && !("priorYearEstimate" in keep.data), "không xoá được số tiền mình không thấy");
+  // Có finance.view thì null vẫn là xoá.
+  const clear = resolveBizWrite(existing, { ...base, targetValue: undefined, priorYearEstimate: null }, true);
+  assert.ok(clear.ok && clear.data.priorYearEstimate === null);
+  // Tiền: số nguyên VND; %: giữ 2 chữ số lẻ.
+  const vnd = resolveBizWrite(null, { ...base, priorYearEstimate: 10_000_000_000.6 }, true);
+  assert.ok(vnd.ok && vnd.data.priorYearEstimate === 10_000_000_001);
+  const pct = resolveBizWrite(null, { ...base, unit: "PERCENT", source: "PROFIT_RATIO", targetValue: 30, priorYearEstimate: 26.456 }, false);
+  assert.ok(pct.ok && pct.data.priorYearEstimate === 26.46);
 });
 
 test("tắt cờ → chỉ lưu cờ", () => {
