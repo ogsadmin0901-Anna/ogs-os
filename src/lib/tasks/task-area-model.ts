@@ -41,12 +41,20 @@ const hasFinanceRole = (a: AreaActor) => a.roleKeys.some((k) => FINANCE_ROLE_KEY
 const hasPeopleRole = (a: AreaActor) => a.roleKeys.some((k) => PEOPLE_ROLE_KEYS.includes(k));
 
 /**
+ * OGS-201 (bảng quyền mục 8, Anna 21/12): CEO (vai cũ / V6.3) KHÔNG kèm vai Finance / Kế toán và không phải Admin → chỉ XEM và DUYỆT việc
+ * Không gian Finance; không tạo / sửa / xoá. Duyệt đi đường riêng (decideTaskReview — chỉ cần xem được việc) nên không bị chặn.
+ */
+export function isFinanceTaskReadOnly(actor: AreaActor): boolean {
+  return !actor.isAdmin && actor.roleKeys.some((k) => CEO_ROLE_KEYS.includes(k)) && !hasFinanceRole(actor);
+}
+
+/**
  * Không gian người gọi được chọn khi tạo việc, theo thứ tự Clients → Finance → People → Nội bộ.
- * CEO / Admin: cả 4. Kế toán: Finance, Clients, Nội bộ. HR Admin: People, Nội bộ. Vai trò khác (Manager / Staff) hoặc chưa có vai trò:
- * Clients, Nội bộ. Có nhiều vai trò → gộp.
+ * Admin: cả 4. CEO: cả 4 trừ Finance (OGS-201 — CEO chỉ xem / duyệt việc FIN; có thêm vai Finance thì được). Kế toán: Finance, Clients,
+ * Nội bộ. HR Admin: People, Nội bộ. Vai trò khác (Manager / Staff) hoặc chưa có vai trò: Clients, Nội bộ. Có nhiều vai trò → gộp.
  */
 export function allowedAreas(actor: AreaActor): WorkAreaValue[] {
-  if (isCeoOrAdmin(actor)) return [...ALL_AREAS];
+  if (isCeoOrAdmin(actor)) return isFinanceTaskReadOnly(actor) ? ALL_AREAS.filter((a) => a !== "FINANCE") : [...ALL_AREAS];
   const picked = new Set<WorkAreaValue>();
   const special = new Set([...FINANCE_ROLE_KEYS, ...PEOPLE_ROLE_KEYS]);
   if (hasFinanceRole(actor)) FINANCE_AREAS.forEach((a) => picked.add(a));
@@ -129,6 +137,7 @@ export function hrFinGroupOf(area: WorkAreaValue): "HR" | "FIN" | null {
 export const TASK_AREA_MSG = {
   areaRequired: "Chọn Không gian cho việc",
   areaDenied: "Vai trò của bạn không được tạo việc ở Không gian này",
+  financeReadOnly: "CEO chỉ xem và duyệt việc Finance — tạo, sửa, xoá việc FIN do Finance, Kế toán hoặc Quản trị làm",
   customerRequired: "Chọn khách hàng",
   brandRequired: "Chọn nhãn của khách",
   brandNotOfCustomer: "Nhãn không thuộc khách đã chọn",

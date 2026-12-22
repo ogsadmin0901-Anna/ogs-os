@@ -15,6 +15,7 @@
 //   2. Thêm test so mục với câu UPDATE của file SQL (xem data-fix-conversions.test.ts) và dòng trong src/lib/import/README.md.
 
 import { OGS180_CONVERSIONS } from "@/lib/import/data-fix-ogs180";
+import { OGS201_CONVERSIONS } from "@/lib/import/data-fix-ogs201";
 
 /** Cột được phép sửa qua lệnh chuyển dữ liệu. */
 export interface FieldSpec {
@@ -93,6 +94,8 @@ export const DATA_FIX_CONVERSIONS: readonly DataFixConversion[] = [
   },
   // OGS-180 (đã trên develop): chỉ xem trước — file SQL tự chạy khi phát hành.
   ...OGS180_CONVERSIONS,
+  // OGS-201: chỉ xem trước — file SQL tự chạy khi phát hành xoá quyền Finance của vai trò HR cũ.
+  ...OGS201_CONVERSIONS,
 ];
 
 export function conversionByKey(key: string): DataFixConversion | undefined {

@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requireFinanceManage, requireFinanceView } from "@/lib/finance/finance-access";
 import { ymd, type PeriodLogRow } from "@/lib/finance/finance-model";
 import { countsAsRevenue } from "@/lib/finance/finance-catalog";
+import { andWhere, contractScope, expenseScope } from "@/lib/finance/finance-scope";
 import {
   buildPnlReport,
   checkTotals,
@@ -28,10 +29,15 @@ export const UNCLASSIFIED_LIMIT = 200;
 /**
  * Lọc hợp đồng theo khách / dự án / dịch vụ / nguồn lead (qua dự án của hợp đồng). null = không lọc.
  * Nguồn lead (OGS-129, thay Kênh của dự án): khách gắn với dự án của hợp đồng có Nguồn lead mang tên đã chọn. Lọc cả khách lẫn
- * nguồn → cùng 1 khách phải khớp cả hai.
+ * nguồn → cùng 1 khách phải khớp cả hai. OGS-201: + Client / Brand của bộ lọc chung (finance-scope.ts — AND thêm).
  */
 export function contractScopeWhere(f: PnlFilters): Prisma.FinContractWhereInput | null {
   if (!hasContractFilter(f)) return null;
+  return andWhere<Prisma.FinContractWhereInput>(legacyContractWhere(f), contractScope(f));
+}
+
+function legacyContractWhere(f: PnlFilters): Prisma.FinContractWhereInput | null {
+  if (!(f.customerId || f.projectId || f.serviceId || f.leadSource)) return null;
   const project: Prisma.SpaceProjectWhereInput = {};
   if (f.serviceId) project.serviceCategoryId = f.serviceId;
   if (f.customerId || f.leadSource) {
@@ -48,10 +54,18 @@ export function contractScopeWhere(f: PnlFilters): Prisma.FinContractWhereInput 
   };
 }
 
+/** Khoản chi trong phạm vi lọc: bộ lọc cũ → chỉ khoản chi gắn hợp đồng khớp; Client / Brand "Không gắn" → gồm cả khoản chi không gắn hợp đồng. */
+function expenseScopeWhere(f: PnlFilters): Prisma.FinExpenseWhereInput | null {
+  if (!hasContractFilter(f)) return null;
+  const legacy = legacyContractWhere(f);
+  return andWhere<Prisma.FinExpenseWhereInput>(legacy ? { contract: { is: legacy } } : null, expenseScope(f));
+}
+
 export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promise<PnlView> {
   await requireFinanceView();
   const range = { gte: day(period.from), lt: day(period.toExclusive) };
   const scope = contractScopeWhere(filters);
+  const expenseWhere = expenseScopeWhere(filters);
   const [invoices, expenses, plan, options, totals] = await Promise.all([
     db.finInvoice.findMany({
       where: { issueDate: range, ...(scope ? { contract: { is: scope } } : {}) },
@@ -59,7 +73,7 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
       orderBy: [{ issueDate: "asc" }, { code: "asc" }],
     }),
     db.finExpense.findMany({
-      where: { date: range, ...(scope ? { contract: { is: scope } } : {}) },
+      where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, expenseWhere),
       select: { id: true, code: true, date: true, amountExVat: true, contractId: true, costCenter: { select: { code: true } } },
       orderBy: [{ date: "asc" }, { code: "asc" }],
     }),

@@ -4,7 +4,7 @@ import type { Prisma, WorkItem } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { syncWorkReminders } from "@/lib/work-reminder";
-import { assertId, assertOptionalSameSpaceFk, assertOptionalSpaceMemberUser, assertSpaceAccess } from "@/lib/authz";
+import { assertFinTaskWritable, assertId, assertOptionalSameSpaceFk, assertOptionalSpaceMemberUser, assertSpaceAccess } from "@/lib/authz";
 import type { AuthSession } from "@/lib/require-auth";
 import { isBugWorkItemTypeName } from "@/lib/bug-rules";
 import { normalizeWorkItemTitle } from "@/lib/work-item-title";
@@ -258,6 +258,8 @@ export async function planWorkItemCreate(session: AuthSession, raw: CreateWorkIt
   // OGS-171: Không gian + workspace suy từ space (mọi đường tạo: áp mẫu quy trình, mobile, API agent / MCP…). Hàm tạo lõi
   // (src/lib/tasks/create-task-core.ts) ghi đè khi người tạo chọn Không gian.
   const areaFields = areaFieldsOf({ spaceType: spaceInfo?.type, spaceKey: spaceInfo?.key, opsGroup: hrFin.opsGroup ?? null, typeName });
+  // OGS-201: CEO (không kèm vai Finance) không tạo việc Không gian Finance — mọi đường tạo (form, Tạo nhanh, mobile, API, nhập file).
+  assertFinTaskWritable(session, [areaFields.area], "create");
   // Điều kiện trạng thái đích (OGS-35): Đang làm / Chờ duyệt / Xong cần PIC, Bị chặn cần lý do, Xong cần minh chứng nếu loại bắt buộc.
   await assertStatusGate({
     workItemId: null,

@@ -4,10 +4,12 @@ import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { assertId } from "@/lib/ids";
 import { decideOwnedAccess, isOwnedBy } from "@/lib/space-decision";
+import { resolveSpacePermission } from "@/lib/space-permissions";
 import { myProjectItemIds } from "@/lib/projects/project-item-access";
 import { hrFinHiddenWhere, isAiCaller } from "@/lib/hr-fin/hr-fin-access";
 import { allowedSpaceTypeWhere, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
-import { workViewWhere } from "@/lib/tasks/work-view-model";
+import { finTaskWriteBlocked, workViewWhere } from "@/lib/tasks/work-view-model";
+import { TASK_AREA_MSG } from "@/lib/tasks/task-area-model";
 import {
   getSpaceMemberRole,
   getSpaceMembership,
@@ -42,6 +44,7 @@ const WORK_ITEM_ACCESS_SELECT = {
   status: true,
   taskNumber: true,
   goalId: true,
+  area: true,
 } satisfies Prisma.WorkItemSelect;
 
 /** Các cột loadVisibleWorkItem trả về. Cần thêm cột thì query riêng SAU khi đã kiểm quyền. */
@@ -99,6 +102,8 @@ export interface WorkItemOwnership {
   /** Có id (+ cha) → việc thuộc dự án mình là PIC / người tạo / người tham gia cũng tính là "của mình" (2026-11-27). */
   id?: string;
   parentId?: string | null;
+  /** Không gian của việc (OGS-171). Có → áp luật CEO chỉ xem / duyệt việc FIN (OGS-201). */
+  area?: string | null;
 }
 
 /**
@@ -116,6 +121,8 @@ export async function workItemDeniedReason(
 ): Promise<string | null> {
   if (isSystemAdmin(session)) return null;
   if (!item.spaceId) return workItemDeniedMessage(level);
+  // OGS-201: CEO (không kèm vai Finance) chỉ xem / duyệt việc Không gian Finance — tạo / sửa / xoá bị chặn ở máy chủ.
+  if (finTaskWriteBlocked(session.user.workScope, item.area, resolveSpacePermission(level))) return TASK_AREA_MSG.financeReadOnly;
   const found = await getSpaceMembership(item.spaceId, session.user.id);
   // OGS-146: space loại Dự án khi thiếu quyền "Xem Dự án & Công việc" = như không phải thành viên.
   const membership = found && !isSpaceTypeBlocked(session.user.blockedSpaceTypes, found.spaceType) ? found : null;
@@ -128,6 +135,13 @@ export async function workItemDeniedReason(
     if (inMyProject.has(item.id)) return null;
   }
   return workItemDeniedMessage(level);
+}
+
+/** OGS-201: thao tác hàng loạt / tạo việc chạm việc Không gian Finance mà người gọi là CEO chỉ xem → ném câu chặn. */
+export function assertFinTaskWritable(session: AuthzSession, areas: readonly (string | null | undefined)[], level: AccessLevel = "edit"): void {
+  if (isSystemAdmin(session)) return;
+  const key = resolveSpacePermission(level);
+  if (areas.some((area) => finTaskWriteBlocked(session.user.workScope, area, key))) throw new ActionError(TASK_AREA_MSG.financeReadOnly);
 }
 
 /** Như workItemDeniedReason nhưng ném ActionError khi bị chặn. Gọi SAU loadVisibleWorkItem. */

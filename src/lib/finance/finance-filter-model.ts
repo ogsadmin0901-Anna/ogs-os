@@ -1,0 +1,243 @@
+// Bộ lọc chung của /finance V6.3 (OGS-201, màn W09): Client · Brand · Status · From–To — nằm trên thanh tab, lưu trên URL
+// (?client=&brand=&status=&from=&to=). THUẦN (không DB, không giờ hệ thống — "bây giờ" do người gọi truyền), dùng chung server + client.
+// Test: finance-filter-model.test.ts.
+//
+//  - Client / Brand: id hoặc "none" (= "Không gắn": không suy ra được Client / Brand từ Dự án). Suy ra qua Dự án — finance-scope.ts.
+//  - Status: lựa chọn đổi theo tab / mục con đang mở (statusKindOf); tab không có trạng thái → ẩn ô, giá trị bị bỏ.
+//  - From–To: "YYYY-MM-DD", mặc định tháng hiện tại (giờ VN); đảo ngược thì tự đổi chỗ.
+//  - Ô nào không áp cho tab đang mở thì ẩn (filterFieldsOf) — không lọc ngầm.
+
+import { CONTRACT_STATUS_CODE, CONTRACT_STATUSES, type FinanceLocation } from "@/lib/finance/finance-catalog";
+import { PAYMENT_STATUS } from "@/lib/finance/finance-formulas";
+import { ANNEX_STATUSES } from "@/lib/annexes/annex-model";
+import { vnParts } from "@/lib/vn-time";
+
+/** Giá trị "Không gắn" của Client / Brand. */
+export const FIN_NONE = "none";
+
+export interface FinanceFilters {
+  /** Id khách (CrmCustomer) | "none" | null (tất cả). */
+  client: string | null;
+  /** Id nhãn (CustomerBrand) | "none" | null (tất cả). */
+  brand: string | null;
+  /** Mã trạng thái theo tab đang mở (statusValues) | null. */
+  status: string | null;
+  /** "YYYY-MM-DD", gồm cả 2 đầu. */
+  from: string;
+  to: string;
+}
+
+// ---------- Trạng thái theo tab ----------
+
+export type FinStatusKind = "task" | "invoice" | "contract" | "expense" | "annex";
+
+/** Trạng thái việc (WorkItemStatus) theo thứ tự luồng. Chữ: messages common.workStatusHrFin. */
+export const TASK_STATUS_VALUES = ["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE", "BLOCKED", "CANCELLED"] as const;
+
+/** Payment Status của hóa đơn → mã trên URL (cột tính sẵn lưu chữ tiếng Việt — PAYMENT_STATUS). */
+export const INVOICE_STATUS_VALUES = ["PAID", "OVERDUE", "PARTIAL", "UNPAID"] as const;
+export type InvoiceStatusCode = (typeof INVOICE_STATUS_VALUES)[number];
+export const INVOICE_STATUS_TEXT: Record<InvoiceStatusCode, string> = {
+  PAID: PAYMENT_STATUS.PAID,
+  OVERDUE: PAYMENT_STATUS.OVERDUE,
+  PARTIAL: PAYMENT_STATUS.PARTIAL,
+  UNPAID: PAYMENT_STATUS.UNPAID,
+};
+
+/** Khoản chi: Đã trả = đã nối giao dịch NH chiều Ra; Chưa trả = chưa nối. */
+export const EXPENSE_STATUS_VALUES = ["PAID", "UNPAID"] as const;
+export type ExpenseStatusCode = (typeof EXPENSE_STATUS_VALUES)[number];
+
+/** Mã Contract Status (CONTRACT_STATUS_CODE) theo đúng thứ tự danh mục. */
+export const CONTRACT_STATUS_VALUES: readonly string[] = CONTRACT_STATUSES.map((s) => CONTRACT_STATUS_CODE[s]);
+
+/** Mã Contract Status → chữ lưu DB. Mã lạ → null. */
+export function contractStatusOfCode(code: string): string | null {
+  return CONTRACT_STATUSES.find((s) => CONTRACT_STATUS_CODE[s] === code) ?? null;
+}
+
+export function statusValues(kind: FinStatusKind): readonly string[] {
+  switch (kind) {
+    case "task":
+      return TASK_STATUS_VALUES;
+    case "invoice":
+      return INVOICE_STATUS_VALUES;
+    case "contract":
+      return CONTRACT_STATUS_VALUES;
+    case "expense":
+      return EXPENSE_STATUS_VALUES;
+    case "annex":
+      return ANNEX_STATUSES;
+  }
+}
+
+// ---------- Ô nào hiện ở tab nào ----------
+
+export interface FilterFields {
+  /** Client + Brand. */
+  scope: boolean;
+  /** Loại trạng thái của ô Status; null = ẩn ô Status. */
+  status: FinStatusKind | null;
+  /** From–To. */
+  dates: boolean;
+}
+
+const NONE_FIELDS: FilterFields = { scope: false, status: null, dates: false };
+
+/**
+ * Ô lọc của tab / mục con:
+ *  - Dashboard: Client, Brand, From–To (số tính theo ngày To; thẻ Số dư NH không theo Client / Brand).
+ *  - Tasks: cả 4 (From–To theo hạn).
+ *  - Revenue & Invoice: Hóa đơn — cả 4 (theo ngày hóa đơn); Hợp đồng / Phụ lục — Client, Brand, Status (không có ngày chung).
+ *  - Expense & Payment: Khoản chi — cả 4 (theo ngày chi); Nhà cung cấp — không ô nào (danh mục).
+ *  - Bank Transactions: From–To (giao dịch NH không gắn dự án).
+ *  - P&L: Client, Brand (kỳ tháng / quý / năm chọn trong tab); Khóa kỳ — không ô nào.
+ *  - Tab "Đang xây dựng": không ô nào.
+ */
+export function filterFieldsOf(loc: FinanceLocation): FilterFields {
+  switch (loc.tab) {
+    case "dashboard":
+      return { scope: true, status: null, dates: true };
+    case "tasks":
+      return { scope: true, status: "task", dates: true };
+    case "revenue":
+      if (loc.sub === "contracts") return { scope: true, status: "contract", dates: false };
+      if (loc.sub === "annexes") return { scope: true, status: "annex", dates: false };
+      return { scope: true, status: "invoice", dates: true };
+    case "expense":
+      return loc.sub === "vendors" ? NONE_FIELDS : { scope: true, status: "expense", dates: true };
+    case "bank":
+      return { scope: false, status: null, dates: true };
+    case "pnl":
+      return loc.sub === "locks" ? NONE_FIELDS : { scope: true, status: null, dates: false };
+    default:
+      return NONE_FIELDS;
+  }
+}
+
+export function hasAnyField(f: FilterFields): boolean {
+  return f.scope || f.status !== null || f.dates;
+}
+
+// ---------- Ngày ----------
+
+const YMD_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** "YYYY-MM-DD" có thật (2000–2100)? */
+export function isYmd(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const m = YMD_RE.exec(value);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (y < 2000 || y > 2100 || mo < 1 || mo > 12 || d < 1) return false;
+  return d <= new Date(Date.UTC(y, mo, 0)).getUTCDate();
+}
+
+/** Ngày đầu / cuối tháng hiện tại (giờ VN). */
+export function currentMonthRange(now: Date): { from: string; to: string } {
+  const p = vnParts(now);
+  const last = new Date(Date.UTC(p.year, p.month, 0)).getUTCDate();
+  const ym = `${p.year}-${pad2(p.month)}`;
+  return { from: `${ym}-01`, to: `${ym}-${pad2(last)}` };
+}
+
+/** "2026-12-21" → "2026-12". */
+export function monthOfYmd(ymd: string): string {
+  return ymd.slice(0, 7);
+}
+
+/** Ngày đầu / cuối của tháng "YYYY-MM". */
+export function monthBounds(month: string): { from: string; to: string } {
+  const [y, m] = month.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { from: `${month}-01`, to: `${month}-${pad2(last)}` };
+}
+
+/** `count` tháng liền nhau kết thúc ở `month` (tăng dần): ("2027-01", 3) → ["2026-11", "2026-12", "2027-01"]. */
+export function monthsEndingAt(month: string, count: number): string[] {
+  const [y, m] = month.split("-").map(Number);
+  const out: string[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const idx = y * 12 + (m - 1) - i;
+    out.push(`${Math.floor(idx / 12)}-${pad2((idx % 12) + 1)}`);
+  }
+  return out;
+}
+
+// ---------- Đọc / ghi URL ----------
+
+const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+
+/** Id / "none" hợp lệ; lạ → null (không lọc). */
+export function pickScopeValue(value: unknown): string | null {
+  return typeof value === "string" && ID_RE.test(value) ? value : null;
+}
+
+/** Query string → bộ lọc của chỗ đang mở. Giá trị lạ bị bỏ; Status không thuộc tab → bỏ; From–To thiếu / sai → tháng hiện tại. */
+export function parseFinanceFilters(params: Record<string, unknown>, loc: FinanceLocation, now: Date): FinanceFilters {
+  const fields = filterFieldsOf(loc);
+  const month = currentMonthRange(now);
+  let from = isYmd(params.from) ? params.from : month.from;
+  let to = isYmd(params.to) ? params.to : month.to;
+  if (from > to) [from, to] = [to, from];
+  const status = typeof params.status === "string" && fields.status && statusValues(fields.status).includes(params.status) ? params.status : null;
+  return { client: pickScopeValue(params.client), brand: pickScopeValue(params.brand), status, from, to };
+}
+
+/**
+ * Link tới 1 chỗ của /finance giữ bộ lọc chung (Client, Brand, From–To). Status KHÔNG mang theo (mỗi tab một bộ trạng thái).
+ * From–To mặc định (tháng hiện tại) thì bỏ khỏi URL cho gọn.
+ */
+export function financeHref(loc: FinanceLocation, f: Pick<FinanceFilters, "client" | "brand" | "from" | "to">, defaults: { from: string; to: string }): string {
+  const q = new URLSearchParams();
+  q.set("tab", loc.tab);
+  if (loc.sub) q.set("sub", loc.sub);
+  if (f.client) q.set("client", f.client);
+  if (f.brand) q.set("brand", f.brand);
+  if (f.from !== defaults.from || f.to !== defaults.to) {
+    q.set("from", f.from);
+    q.set("to", f.to);
+  }
+  return `/finance?${q.toString()}`;
+}
+
+/** Đổi 1 ô của bộ lọc trên query hiện có (giữ tham số riêng của tab như period / project / cc). Giá trị trống → xoá khỏi URL. */
+export function withFilterParam(current: string, changes: Record<string, string | null>): string {
+  const q = new URLSearchParams(current);
+  for (const [k, v] of Object.entries(changes)) {
+    if (v) q.set(k, v);
+    else q.delete(k);
+  }
+  // Link cũ ?tab=contracts… đã mở đúng chỗ — giữ nguyên tab, bỏ tham số mở form một lần (edit / task).
+  q.delete("edit");
+  q.delete("task");
+  return q.toString();
+}
+
+/** Đang lọc Client / Brand (thẻ Số dư NH ghi chú "Không theo bộ lọc Client / Brand"). */
+export function hasScopeFilter(f: Pick<FinanceFilters, "client" | "brand">): boolean {
+  return !!(f.client || f.brand);
+}
+
+// ---------- Lọc trong bộ nhớ (giá trị đã tính sẵn) ----------
+
+/** Payment Status (chữ) khớp mã lọc? null = không lọc. */
+export function invoiceStatusMatches(code: string | null, paymentStatus: string): boolean {
+  if (!code) return true;
+  return INVOICE_STATUS_TEXT[code as InvoiceStatusCode] === paymentStatus;
+}
+
+/** Client / Brand của 1 dòng (đã suy ra) khớp bộ lọc? id → đúng id; "none" → dòng không có; null → mọi dòng. */
+export function scopeValueMatches(filter: string | null, value: string | null | undefined): boolean {
+  if (!filter) return true;
+  if (filter === FIN_NONE) return !value;
+  return value === filter;
+}
+
+/** Như scopeValueMatches cho dòng có NHIỀU Client (dự án gắn nhiều khách). */
+export function scopeListMatches(filter: string | null, values: readonly string[]): boolean {
+  if (!filter) return true;
+  if (filter === FIN_NONE) return values.length === 0;
+  return values.includes(filter);
+}

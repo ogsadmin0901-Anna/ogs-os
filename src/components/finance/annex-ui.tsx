@@ -182,8 +182,20 @@ function IssueButton({ signed, disabledReason, onIssue }: { signed: boolean; dis
 
 // ---------- Tab "Phụ lục" ----------
 
-export function AnnexesTab({ annexes, canCreate, prefillTaskId }: { annexes: AnnexDto[]; canCreate: boolean; prefillTaskId: string | null }) {
+/** `inFrame` (OGS-201): mục con của Revenue & Invoice — máy chủ đã lọc theo Client / Brand / Status chung → ẩn ô Trạng thái riêng. */
+export function AnnexesTab({
+  annexes,
+  canCreate,
+  prefillTaskId,
+  inFrame,
+}: {
+  annexes: AnnexDto[];
+  canCreate: boolean;
+  prefillTaskId: string | null;
+  inFrame?: boolean;
+}) {
   const t = useTranslations("components.finance.annexes");
+  const tTabs = useTranslations("components.finance.financeTabs");
   const statusLabel = useStatusLabel();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
@@ -220,17 +232,21 @@ export function AnnexesTab({ annexes, canCreate, prefillTaskId }: { annexes: Ann
   return (
     <>
       {annexes.length === 0 ? (
-        <ScreenEmpty title={t("chuaCoPhuLuc")} hint={t("chuaCoPhuLucGoiY")} action={add} />
+        inFrame ? (
+          <ScreenEmpty title={tTabs("chuaCoDuLieu")} hint={tTabs("khongCoBanGhiTheoBoLoc")} action={add} />
+        ) : (
+          <ScreenEmpty title={t("chuaCoPhuLuc")} hint={t("chuaCoPhuLucGoiY")} action={add} />
+        )
       ) : (
         <SectionCard title={t("phuLucV63")} subtitle={t("dong", { shown: rows.length, total: annexes.length })}>
           <ListToolbar
             search={search}
             onSearch={setSearch}
             searchPlaceholder={t("timPhuLuc")}
-            filterLabel={t("trangThai")}
+            filterLabel={inFrame ? undefined : t("trangThai")}
             filter={filter}
             onFilter={setFilter}
-            filterOptions={ANNEX_STATUSES.map((s) => ({ value: s, label: statusLabel(s) }))}
+            filterOptions={inFrame ? undefined : ANNEX_STATUSES.map((s) => ({ value: s, label: statusLabel(s) }))}
             action={add}
           />
           {rows.length === 0 ? (
@@ -362,7 +378,7 @@ export function AnnexDetail({ view }: { view: AnnexDetailView }) {
 
   return (
     <div className="min-w-0">
-      <Link href="/finance?tab=annexes" className="mb-3 inline-flex items-center gap-1 text-[12px] font-medium text-slate-600 hover:text-slate-900">
+      <Link href="/finance?tab=revenue&sub=annexes" className="mb-3 inline-flex items-center gap-1 text-[12px] font-medium text-slate-600 hover:text-slate-900">
         <ArrowLeft size={14} aria-hidden /> {t("danhSachPhuLuc")}
       </Link>
       <SectionCard num={t("phuLucV63")} title={t("phuLucSo", { number: a.number })} subtitle={`${a.client.name} · ${a.brand.name}`} action={<AnnexStatusChip status={status} />}>

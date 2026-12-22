@@ -82,7 +82,13 @@ test("periodKeyOfKind / periodChoices / periodLabel", () => {
 
 test("parsePnlFilters: giá trị lạ bị bỏ; hasContractFilter / hasAnyFilter; pnlQuery", () => {
   const f = parsePnlFilters({ customer: "c1", project: "bad id!", service: "s1", source: "  ", channel: "PMAX", cc: "CC02" });
-  assert.deepEqual(f, { customerId: "c1", projectId: null, serviceId: "s1", leadSource: null, cc: "CC02" });
+  assert.deepEqual(f, { customerId: "c1", projectId: null, serviceId: "s1", leadSource: null, cc: "CC02", client: null, brand: null });
+  // OGS-201: Client / Brand của bộ lọc chung — id hoặc "none" (Không gắn); có thì là lọc theo hợp đồng (KH "Chưa có").
+  const scoped = parsePnlFilters({ client: "none", brand: "b1" });
+  assert.equal(scoped.client, "none");
+  assert.equal(scoped.brand, "b1");
+  assert.equal(hasContractFilter(scoped), true);
+  assert.equal(pnlQuery("2026-10", scoped, { tab: "pnl" }), "tab=pnl&period=2026-10&client=none&brand=b1");
   assert.equal(parsePnlFilters({ source: " PMAX " }).leadSource, "PMAX");
   assert.equal(parsePnlFilters({ source: "Giới thiệu" }).leadSource, "Giới thiệu");
   assert.equal(parsePnlFilters({ source: "x".repeat(101) }).leadSource, null);
