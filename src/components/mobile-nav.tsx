@@ -2,18 +2,19 @@
 
 import { Suspense, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { MessageSquarePlus, X } from "lucide-react";
+import { CircleUserRound, X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { AppSidebar, AppSidebarLive, type AppShellProps } from "@/components/sidebar";
 import { useTranslations } from "next-intl";
-import { OPEN_FEEDBACK_EVENT } from "@/components/feedback-widget";
+import { OPEN_ACCOUNT_EVENT, fireShellEvent } from "@/components/os/shell-events";
 import { InstallAppMenuItem } from "@/components/pwa/pwa-client";
 
 // Menu chính trên điện thoại (OGS-71, Mockup 00.4) — mở từ mục "Trang chủ" của thanh đáy (OGS-113; trước là "Thêm" — OGS-74): sidebar
 // 01–09 (hiện theo quyền) + mục Lịch riêng + menu tài khoản (hồ sơ, đổi ngôn ngữ, trang cũ, space, đăng xuất) trượt từ trái, phủ nền
 // tối; bấm nền / ✕ / Esc / chọn mục / đổi trang → đóng.
 // Nút ✕ nằm TRONG khung menu (góc phải trên) — trước đây nằm ngoài mép phải nên đè nút "+ Tạo nhanh" của thanh trên.
-// Thêm 2 mục chỉ có trên điện thoại: Gửi góp ý (nút tròn góc màn hình bị ẩn để không trùng nút tạo nhanh) và Cài app.
+// Thêm 2 mục chỉ có trên điện thoại: Tài khoản (OGS-214 — đóng menu này, mở menu Account dạng sheet; Gửi góp ý nằm trong đó ở mục
+// "Trợ giúp và Gửi góp ý") và Cài app.
 
 const EXTRA_ITEM =
   "flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[14px] text-os-muted transition-colors hover:bg-os-page hover:text-os-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40";
@@ -59,20 +60,18 @@ export function MobileNavDrawer({ open, onClose, shell }: { open: boolean; onClo
           </Suspense>
         </div>
         <div className="shrink-0 space-y-0.5 border-t border-os-line px-3 py-2">
-          {/* OGS-166: menu V6.3 đã có mục "Gửi góp ý" trong danh sách → không lặp lại ở đây. */}
-          {!shell.v63Tabs && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                window.dispatchEvent(new Event(OPEN_FEEDBACK_EVENT));
-              }}
-              className={EXTRA_ITEM}
-            >
-              <MessageSquarePlus size={16} strokeWidth={1.5} className="shrink-0" aria-hidden />
-              {t("guiGopY")}
-            </button>
-          )}
+          <button
+            type="button"
+            data-open-account
+            onClick={() => {
+              onClose();
+              fireShellEvent(OPEN_ACCOUNT_EVENT);
+            }}
+            className={EXTRA_ITEM}
+          >
+            <CircleUserRound size={16} strokeWidth={1.5} className="shrink-0" aria-hidden />
+            {t("taiKhoan")}
+          </button>
           <InstallAppMenuItem className={EXTRA_ITEM} />
         </div>
       </div>

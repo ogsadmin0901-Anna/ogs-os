@@ -45,7 +45,8 @@ import { normalizeUiTheme } from "@/lib/ui-theme-model";
 // đề trang (MainContent).
 // OGS-74 / UX-05 — 2 bố cục: điện thoại (< 768px) thanh trên 1 hàng + thanh đáy 5 mục + nút tạo nhanh tròn nổi; tablet (768–1023px)
 // bố cục máy tính, sidebar cột icon; máy tính (≥ 1024px) sidebar thu gọn được, phím tắt (KeyboardShortcuts), báo mất mạng. Các trang cũ không thuộc 01–09
-// nằm trong menu người dùng (bấm avatar ở đáy sidebar) — vẫn theo bố cục menu theo profile / cá nhân + quyền cũ (QMSDEV-14).
+// nằm trong menu Account (ô ở đáy sidebar / avatar thanh trên — OGS-214), mục "Trang khác" — vẫn theo bố cục menu theo profile / cá nhân
+// + quyền cũ (QMSDEV-14).
 
 export default async function DashboardLayout({
   children,
@@ -129,6 +130,8 @@ export default async function DashboardLayout({
       roleText: shellNav.v63Role ? tV63(`role.${shellNav.v63Role}`) : roleBadgeText(dbUser.role),
     },
     v63Tabs: shellNav.v63Tabs,
+    // OGS-214: mục thêm theo vai của menu Account (CEO / Commercial Manager / People).
+    v63Role: shellNav.v63Role,
     userMenu,
     canCreateSpace: permKeys.has("spaces.create"),
     chatUnread: unreadCounts as Record<string, number>,

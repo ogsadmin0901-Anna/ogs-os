@@ -40,7 +40,9 @@
           "khongTaiDuocTuanCua": "Couldn't load the product's week",
           "calendar": "Calendar",
           "khongTaiDuocCaLive": "Couldn't load live shifts. Check your connection, then click Try again.",
-          "caLiveDuocGiaoCho": "Live shifts assigned to you today and upcoming — click Check-in when your shift starts"
+          "caLiveDuocGiaoCho": "Live shifts assigned to you today and upcoming — click Check-in when your shift starts",
+          "moTaBoard": "Tasks by status column on the calendar",
+          "moTaViec": "Task list by schedule"
         }
       },
       "ceo": {
@@ -435,6 +437,22 @@
           "subtitle": "Manage users and their roles",
           "agentAi": "Agent AI"
         }
+      },
+      "feedback": {
+        "page": {
+          "title": "Send feedback",
+          "tabsLabel": "Send feedback page tabs",
+          "tabSend": "Send feedback",
+          "tabMine": "My feedback",
+          "tabInbox": "Feedback inbox",
+          "tabAdmin": "Admin"
+        }
+      },
+      "team": {
+        "page": {
+          "title": "My team",
+          "noiDung": "Team members and the clients the team handles"
+        }
       }
     },
     "layout": {
@@ -626,7 +644,9 @@
       "trangChuPeople": "People Home",
       "heThong": "System",
       "taiKhoanVaQuyen": "Accounts & permissions",
-      "lichSuHieuLucLuong": "Salary effective history"
+      "lichSuHieuLucLuong": "Salary effective history",
+      "teamCuaToi": "My team",
+      "guiGopY": "Send feedback"
     },
     "calendar": {
       "productWeek": {
@@ -891,9 +911,11 @@
       },
       "workWeek": {
         "calendarViewTabs": {
-          "calendar": "Calendar",
-          "toanDoi": "Whole team",
-          "cheDoXemCalendar": "Calendar view mode"
+          "cheDoXemCalendar": "Calendar view mode",
+          "thang": "Month",
+          "tuan": "Week",
+          "board": "Board",
+          "viec": "Tasks"
         },
         "daily": {
           "dailyAttachments": {
@@ -3808,7 +3830,7 @@
     "mobileNav": {
       "dongMenu": "Close menu",
       "menu": "Menu",
-      "guiGopY": "Send feedback"
+      "taiKhoan": "Account"
     },
     "myTasks": {
       "myTaskDrawer": {
@@ -9738,7 +9760,8 @@
         "role": "Role",
         "yes": "Has access",
         "no": "No access"
-      }
+      },
+      "tabImport": "Initial data import"
     },
     "attendance": {
       "tabMine": "My attendance",
@@ -9772,7 +9795,10 @@
       "historyEmpty": "No attendance data this month",
       "historyEmptyHint": "Check IN each day when you start work and Check OUT when you leave.",
       "loadError": "Could not load attendance data",
-      "viewHistory": "View history"
+      "viewHistory": "View history",
+      "tabMyOt": "My OT",
+      "tabOtApprove": "OT approval",
+      "tabReport": "Reports"
     },
     "companyHub": {
       "filters": {
@@ -9821,6 +9847,44 @@
       "errors": {
         "departmentInvalid": "Invalid department",
         "groupRequired": "Choose a group"
+      }
+    },
+    "accountMenu": {
+      "menuTaiKhoan": "Account menu",
+      "moMenuTaiKhoan": "{name} — open account menu",
+      "dong": "Close",
+      "trangKhac": "Other pages",
+      "dangTai": "Loading…",
+      "luonNhan": "Always on",
+      "khongTaiDuocThongBao": "Couldn't load notification settings — try again later",
+      "item": {
+        "profile": "My profile",
+        "appearance": "Appearance",
+        "language": "Language",
+        "notifications": "Notification settings",
+        "shortcuts": "Keyboard shortcuts",
+        "company-settings": "Company settings",
+        "my-team": "My team",
+        "staff-accounts": "Staff accounts",
+        "help": "Help & feedback",
+        "logout": "Sign out"
+      },
+      "thongBao": {
+        "assign": "Assignments",
+        "approve": "Awaiting approval",
+        "due": "Due reminders",
+        "chat": "Comments & mentions"
+      },
+      "phim": {
+        "timKiem": "Search",
+        "dongCuaSo": "Close window",
+        "taoNhanh": "Quick create",
+        "chuaChot": "Not set yet"
+      },
+      "congTy": {
+        "system": "System",
+        "roles": "Permissions by role",
+        "agents": "Agent Control"
       }
     }
   },
@@ -10167,7 +10231,8 @@
         "peopleHome": "People Home",
         "attendance": "Attendance & OT",
         "commercialOps": "Commercial Operations",
-        "moduleMap": "Module & permission map"
+        "moduleMap": "Module & permission map",
+        "myTeam": "My team"
       }
     },
     "menu": {

@@ -7,11 +7,13 @@ import { parseDataHubTab, visibleDataHubTabs } from "./data-hub-types";
 test("parseDataHubTab: agents / kpi / roles; giá trị lạ → agents", () => {
   assert.equal(parseDataHubTab("roles"), "roles");
   assert.equal(parseDataHubTab(["kpi", "roles"]), "kpi");
+  assert.equal(parseDataHubTab("import"), "import");
   assert.equal(parseDataHubTab("module-map"), "agents");
   assert.equal(parseDataHubTab(undefined), "agents");
 });
 
 test("visibleDataHubTabs: tab Quyền theo vai trò chỉ khi có quyền", () => {
-  assert.deepEqual(visibleDataHubTabs(true), ["agents", "kpi", "roles"]);
-  assert.deepEqual(visibleDataHubTabs(false), ["agents", "kpi"]);
+  // OGS-214: thứ tự Điều khiển Agent · Từ điển KPI · Nhập dữ liệu lần đầu · Quyền theo vai trò.
+  assert.deepEqual(visibleDataHubTabs(true), ["agents", "kpi", "import", "roles"]);
+  assert.deepEqual(visibleDataHubTabs(false), ["agents", "kpi", "import"]);
 });

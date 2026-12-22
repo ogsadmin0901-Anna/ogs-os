@@ -10,3 +10,5 @@ export const OPEN_SHORTCUTS_EVENT = "ogs:open-shortcuts";
 export function fireShellEvent(name: string) {
   window.dispatchEvent(new Event(name));
 }
+/** Mở menu Account dạng sheet (điện thoại — nút "Tài khoản" trong menu Trang chủ của thanh dưới, OGS-214). */
+export const OPEN_ACCOUNT_EVENT = "ogs:open-account";
