@@ -149,10 +149,10 @@ test("customerOptionLabel (OGS-114): 'Tên · CUSxxx', chưa có mã → chỉ t
   assert.equal(customerOptionLabel({ name: "Công ty C", code: "" }), "Công ty C");
 });
 
-test("customerProjectsHref (OGS-114): hồ sơ khách ở space CRM của khách, tab Dự án & Việc", () => {
-  assert.equal(customerProjectsHref({ id: "c1", spaceId: "s1" }), "/spaces/s1/customers/c1?tab=work");
-  assert.equal(customerProjectsHref({ id: "c 2", spaceId: "s/1" }), "/spaces/s%2F1/customers/c%202?tab=work");
-  // Tab phải là tab thật của hồ sơ khách (người không xem được Tài chính vẫn có tab này).
+test("customerProjectsHref (OGS-114): hồ sơ khách ở space CRM của khách, tab Danh mục việc (OGS-210)", () => {
+  assert.equal(customerProjectsHref({ id: "c1", spaceId: "s1" }), "/spaces/s1/customers/c1?tab=catalog");
+  assert.equal(customerProjectsHref({ id: "c 2", spaceId: "s/1" }), "/spaces/s%2F1/customers/c%202?tab=catalog");
+  // Tab phải là tab thật của hồ sơ khách (người không thấy Vận hành thương mại vẫn có tab này).
   assert.ok(visibleCustomerProfileTabs(false).some((t) => t.key === CUSTOMER_PROJECTS_TAB));
 });
 

@@ -39,6 +39,7 @@ import { contactFieldErrors, isActiveBlockedMessage, missingCodesFromActiveBlock
 import { CLIENT_STATUS_MSG, legacyFormCancelReason, statusFromLegacyName, type ClientStatusValue } from "@/lib/crm/client-status-model";
 import { CancelReasonField } from "@/components/crm/cancel-reason-field";
 import { customerProfileHref } from "@/lib/crm/customer-profile-model";
+import { useRememberCustomerListSearch } from "@/components/sales/customer/use-customer-list-search";
 import { findDuplicateName } from "@/lib/crm/customer-name";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
@@ -154,6 +155,8 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
   customerImportHref?: string | null;
 }) {
   const t = useTranslations("components.spaces.customerList");
+  // OGS-210: nhớ bộ lọc đang dùng để nút "Danh sách" ở hồ sơ khách quay về đúng danh sách này.
+  const rememberListSearch = useRememberCustomerListSearch(spaceId);
   const router = useRouter();
   // 5 trạng thái (OGS-63): Thử lại tải lại ở client (nút Làm mới bỏ ở OGS-113 — kéo xuống để tải lại); mất mạng → giữ danh sách cũ + cờ "Số liệu cũ – cập nhật lúc hh:mm".
   const sync = useSeededSync(snapshot, () => getCustomerListSnapshot(spaceId), t("khongTaiDuocDanhSach"));
@@ -268,7 +271,7 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" onClickCapture={rememberListSearch}>
       {/* Thanh nút (OGS-113). Điện thoại: ô tìm + nút "⋯" (Nhập khách, Xuất Excel) cùng 1 hàng — tải lại bằng kéo xuống (PullToRefresh của
           layout gọi router.refresh → trang gửi bản dữ liệu mới, useSeededSync nhận), thêm khách bằng nút "+" nổi (Tạo nhanh → Khách).
           Máy tính: ô tìm bên trái, 1 hàng nút căn phải Nhập khách · Xuất Excel · Thêm khách hàng (nút chính). */}

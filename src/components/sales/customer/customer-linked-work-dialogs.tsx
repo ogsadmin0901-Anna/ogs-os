@@ -18,6 +18,7 @@ import {
   emptyCustomerTaskDraft,
   TASK_INPUT as INPUT,
   type CustomerTaskDraft,
+  type CustomerTaskProject,
 } from "@/components/sales/customer/customer-task-fields";
 import { taskStatusLabel, taskStatusTone } from "@/components/projects/project-ui";
 import {
@@ -26,7 +27,6 @@ import {
   linkCustomerTask,
   searchCustomerLinkableProjects,
   searchCustomerLinkableTasks,
-  type CustomerWorkProject,
   type LinkableProject,
   type LinkableTask,
 } from "@/actions/crm-customer-work";
@@ -318,8 +318,8 @@ export function CreateCustomerTaskDialog({
   spaceId: string;
   customerId: string;
   customerName: string;
-  /** Dự án đã gắn khách — form chỉ hiện dự án trong Clients (đúng 1 dự án thì chọn sẵn). */
-  projects: CustomerWorkProject[];
+  /** Dự án của khách — form chỉ hiện dự án trong Clients (đúng 1 dự án thì chọn sẵn). */
+  projects: readonly CustomerTaskProject[];
   onClose: () => void;
   onCreated: (created: { id: string; code: string; spaceId: string }) => void;
 }) {

@@ -3,62 +3,95 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   CUSTOMER_PROFILE_TABS,
+  canSeeCommerceTab,
   countOrNone,
+  customerListHref,
   customerProfileHref,
   parseCustomerProfileView,
   pickProfileStatus,
+  resolveCustomerProfileView,
   runningCustomerProjects,
   servingProfileStatus,
   summarizeCustomerWork,
   visibleCustomerProfileTabs,
 } from "@/lib/crm/customer-profile-model";
+import { workViewScopeOf, type WorkViewScope } from "@/lib/tasks/work-view-model";
 
-test("thứ tự tab: Tổng quan · Thông tin & Đầu mối · Deal · Dự án & Việc · Hoạt động · Hợp đồng & Thanh toán", () => {
+test("OGS-210: 4 tab trên URL theo Mockup V6.3 (tab Danh sách là link riêng)", () => {
   assert.deepEqual(
     CUSTOMER_PROFILE_TABS.map((t) => t.label),
-    ["Tổng quan", "Thông tin & Đầu mối", "Deal", "Dự án & Việc", "Hoạt động", "Hợp đồng & Thanh toán"],
+    ["Tổng quan", "Thông tin & Đầu mối", "Danh mục việc", "Vận hành thương mại"],
   );
 });
 
-test("tab 6 chỉ hiện khi có quyền Finance", () => {
-  assert.deepEqual(visibleCustomerProfileTabs(false).map((t) => t.key), ["overview", "info", "deals", "work", "activity"]);
-  assert.deepEqual(visibleCustomerProfileTabs(true).map((t) => t.key), ["overview", "info", "deals", "work", "activity", "finance"]);
+test("tab Vận hành thương mại chỉ hiện khi đủ quyền", () => {
+  assert.deepEqual(visibleCustomerProfileTabs(false).map((t) => t.key), ["overview", "info", "catalog"]);
+  assert.deepEqual(visibleCustomerProfileTabs(true).map((t) => t.key), ["overview", "info", "catalog", "commerce"]);
 });
 
-test("parse: không có tab / tab lạ → Tổng quan; bộ lọc lạ bị bỏ", () => {
-  assert.deepEqual(parseCustomerProfileView({}), { tab: "overview", section: "timeline", dealStatus: null });
+const scopeOf = (roleKeys: string[], isAdmin = false): WorkViewScope =>
+  workViewScopeOf({ userId: "u1", isAdmin, isBot: false, roleKeys, teamId: "t1", managedTeamIds: [] });
+
+test("canSeeCommerceTab: CEO / Manager / Staff có commerce.view; chỉ Finance (hoặc thiếu commerce.view) không thấy (AC2)", () => {
+  assert.equal(canSeeCommerceTab(scopeOf(["v63_ceo"]), true), true);
+  assert.equal(canSeeCommerceTab(scopeOf([], true), true), true);
+  assert.equal(canSeeCommerceTab(scopeOf(["v63_mgr"]), true), true);
+  assert.equal(canSeeCommerceTab(scopeOf(["v63_staff"]), true), true);
+  assert.equal(canSeeCommerceTab(scopeOf(["v63_fin"]), true), false);
+  assert.equal(canSeeCommerceTab(scopeOf(["v63_ppl"]), true), false);
+  // Vừa Finance vừa Manager → vẫn thấy (G3).
+  assert.equal(canSeeCommerceTab(scopeOf(["v63_fin", "v63_mgr"]), true), true);
+  // Thiếu commerce.view → không thấy, dù là CEO.
+  assert.equal(canSeeCommerceTab(scopeOf(["v63_ceo"]), false), false);
+  assert.equal(canSeeCommerceTab(undefined, true), false);
+});
+
+test("parse: không có tab / tab lạ / rỗng → Tổng quan", () => {
+  assert.deepEqual(parseCustomerProfileView({}), { tab: "overview", notice: null });
   assert.equal(parseCustomerProfileView({ tab: "xyz" }).tab, "overview");
+  assert.equal(parseCustomerProfileView({ tab: "" }).tab, "overview");
   assert.equal(parseCustomerProfileView({ tab: "__proto__" }).tab, "overview");
-  assert.equal(parseCustomerProfileView({ tab: "deals", dealStatus: "abc" }).dealStatus, null);
-  assert.equal(parseCustomerProfileView({ tab: ["deals", "work"], dealStatus: ["open"] }).dealStatus, "open");
-});
-
-test("parse: bộ lọc chỉ áp cho đúng tab", () => {
-  assert.deepEqual(parseCustomerProfileView({ tab: "deals", dealStatus: "open" }), { tab: "deals", section: "timeline", dealStatus: "open" });
-  assert.deepEqual(parseCustomerProfileView({ tab: "work", dealStatus: "open" }), { tab: "work", section: "timeline", dealStatus: null });
-  assert.equal(parseCustomerProfileView({ tab: "finance" }).tab, "finance");
+  assert.equal(parseCustomerProfileView({ tab: "constructor" }).tab, "overview");
+  assert.equal(parseCustomerProfileView({ tab: ["catalog", "info"] }).tab, "catalog");
   assert.equal(parseCustomerProfileView({ tab: "info" }).tab, "info");
+  assert.equal(parseCustomerProfileView({ tab: "commerce" }).tab, "commerce");
 });
 
-test("parse: link cũ ?tab=timeline|activities|comments|history → tab Hoạt động đúng mục", () => {
-  assert.deepEqual(parseCustomerProfileView({ tab: "comments" }), { tab: "activity", section: "comments", dealStatus: null });
-  assert.equal(parseCustomerProfileView({ tab: "history" }).section, "history");
-  assert.equal(parseCustomerProfileView({ tab: "timeline" }).section, "timeline");
-  assert.equal(parseCustomerProfileView({ tab: "activities" }).section, "activities");
-  assert.equal(parseCustomerProfileView({ tab: "activity", section: "comments" }).section, "comments");
-  assert.equal(parseCustomerProfileView({ tab: "activity", section: "nope" }).section, "timeline");
-  // ?compose= (khung soạn ở Dòng thời gian) không kèm tab → Hoạt động / Dòng thời gian.
-  assert.deepEqual(parseCustomerProfileView({ compose: "todo" }).tab, "activity");
+test("parse: link cũ ?tab= chuyển về tab mới gần nhất (AC4 — spec mục 5)", () => {
+  assert.deepEqual(parseCustomerProfileView({ tab: "deals" }), { tab: "overview", notice: null });
+  assert.deepEqual(parseCustomerProfileView({ tab: "work" }), { tab: "catalog", notice: null });
+  assert.deepEqual(parseCustomerProfileView({ tab: "activity" }), { tab: "info", notice: null });
+  assert.deepEqual(parseCustomerProfileView({ tab: "finance" }), { tab: "overview", notice: "financeMoved" });
+  for (const old of ["timeline", "activities", "comments", "history"]) assert.equal(parseCustomerProfileView({ tab: old }).tab, "info");
+  // ?compose= (khung soạn ở Dòng thời gian) không kèm tab → Thông tin & Đầu mối (phần Hoạt động).
+  assert.equal(parseCustomerProfileView({ compose: "todo" }).tab, "info");
 });
 
-test("href: Tổng quan = đường gốc; bộ lọc chỉ ghi cho đúng tab", () => {
+test("resolve: mở thẳng ?tab=commerce khi không đủ quyền → Tổng quan (AC2)", () => {
+  const view = parseCustomerProfileView({ tab: "commerce" });
+  assert.deepEqual(resolveCustomerProfileView(view, visibleCustomerProfileTabs(false)), { tab: "overview", notice: null });
+  assert.deepEqual(resolveCustomerProfileView(view, visibleCustomerProfileTabs(true)), { tab: "commerce", notice: null });
+  const fin = parseCustomerProfileView({ tab: "finance" });
+  assert.deepEqual(resolveCustomerProfileView(fin, visibleCustomerProfileTabs(false)), { tab: "overview", notice: "financeMoved" });
+});
+
+test("href: Tổng quan = đường gốc; ?due= chỉ ghi cho Danh mục việc; khối Hoạt động = #neo", () => {
   const base = "/spaces/s/customers/c";
   assert.equal(customerProfileHref(base, "overview"), base);
-  assert.equal(customerProfileHref(base, "deals", { dealStatus: "open" }), `${base}?tab=deals&dealStatus=open`);
-  assert.equal(customerProfileHref(base, "work", { due: "overdue" }), `${base}?tab=work&due=overdue`);
-  assert.equal(customerProfileHref(base, "work", { dealStatus: "open" }), `${base}?tab=work`);
-  assert.equal(customerProfileHref(base, "activity", { section: "comments" }), `${base}?tab=activity&section=comments`);
-  assert.equal(customerProfileHref(base, "activity", { section: "timeline" }), `${base}?tab=activity`);
+  assert.equal(customerProfileHref(base, "catalog", { due: "overdue" }), `${base}?tab=catalog&due=overdue`);
+  assert.equal(customerProfileHref(base, "info", { due: "overdue" }), `${base}?tab=info`);
+  assert.equal(customerProfileHref(base, "info", { section: "history" }), `${base}?tab=info#customer-activity-history`);
+  assert.equal(customerProfileHref(base, "commerce"), `${base}?tab=commerce`);
+});
+
+test("customerListHref: về danh sách khách giữ bộ lọc đã lưu; giá trị lạ → trang gốc", () => {
+  assert.equal(customerListHref("s1", "?f=abc&pic=u1"), "/spaces/s1/customers?f=abc&pic=u1");
+  assert.equal(customerListHref("s1", null), "/spaces/s1/customers");
+  assert.equal(customerListHref("s1", "?"), "/spaces/s1/customers");
+  assert.equal(customerListHref("s1", "f=abc"), "/spaces/s1/customers");
+  assert.equal(customerListHref("s1", "?a=1#x"), "/spaces/s1/customers");
+  assert.equal(customerListHref("s1", "?a=1 2"), "/spaces/s1/customers");
+  assert.equal(customerListHref("s1", `?${"x".repeat(3000)}`), "/spaces/s1/customers");
 });
 
 const vn = (local: string) => new Date(`${local}+07:00`);
