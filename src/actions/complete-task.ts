@@ -26,6 +26,7 @@ import {
   type CompleteTaskRef,
 } from "@/lib/complete-task-model";
 import { TASK_REVIEW_MSG } from "@/lib/task-review-model";
+import { MY_TASK_QUICK_MSG, REOPEN_STATUS } from "@/lib/my-task-quick-model";
 
 // Nút "Hoàn thành" / "Gửi duyệt" 1 chạm (OGS-136) — luật: src/lib/complete-task-model.ts. Server kiểm RIÊNG cho nút này: người làm /
 // người phụ trách / Admin hệ thống, không phải việc của Agent. Ghi trạng thái vẫn qua updateWorkItem (status gate, Bug liên kết,
@@ -180,4 +181,18 @@ export async function undoCompleteFromButton(input: {
   if (task.kind === "subtask") await updateSubItem(task.id, { status: from });
   else await updateWorkItem(task.id, from === "BLOCKED" ? { status: from, blockedReason: blockedReason ?? null } : { status: from });
   return { status: from };
+}
+
+/**
+ * OGS-189: bỏ tick việc Hoàn thành ở màn Việc của tôi → Cần làm. Cùng quyền với nút Hoàn thành (người làm / người phụ trách / Admin, không
+ * phải việc của Agent); ghi qua updateWorkItem / updateSubItem như mọi lối đổi trạng thái khác.
+ */
+export async function reopenTaskFromButton(input: { task: CompleteTaskRef }): Promise<{ from: WorkStatus; to: WorkStatus }> {
+  const session = await requireAuth();
+  const { task } = parseInput(z.object({ task: refSchema }), input);
+  const subject = await loadAllowedSubject(session, task);
+  if (subject.status !== "DONE") throw new ActionError(MY_TASK_QUICK_MSG.reopenOnlyDone);
+  if (task.kind === "subtask") await updateSubItem(task.id, { status: REOPEN_STATUS });
+  else await updateWorkItem(task.id, { status: REOPEN_STATUS });
+  return { from: subject.status, to: REOPEN_STATUS };
 }

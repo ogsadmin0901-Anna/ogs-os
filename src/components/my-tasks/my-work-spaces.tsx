@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Lock, Plus, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Ellipsis, Lock, Plus, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { useAppLocale } from "@/components/i18n/use-format";
@@ -24,8 +24,8 @@ import type { MyWorkEntry } from "@/lib/my-work-types";
 import type { WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
 import { CalendarItemIcon } from "@/components/spaces/calendar/calendar-type-icon";
 import { useIsAgentAssignee } from "@/components/work-kind/agent-ids-context";
-import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
+import { TaskTick } from "./my-task-tick";
 import { STATUS_LABEL, deadlineHint, deadlineText } from "./my-work-format";
 import { entryKey } from "./my-work-cards-model";
 
@@ -382,6 +382,32 @@ export function SpaceGroupCard({
 
 // ---------- Dòng việc gọn (chế độ Ngày, máy tính) ----------
 
+/** Nút ⋯ của 1 việc (OGS-189) — mở tấm sửa nhanh. `size="lg"`: thẻ điện thoại (44px). */
+export function MoreButton({ entry, onMore, size = "md" }: { entry: MyWorkEntry; onMore: (entry: MyWorkEntry) => void; size?: "md" | "lg" }) {
+  const t = useTranslations("components.myTasks.myTaskQuick");
+  const label = t("thaoTacNhanh", { title: entry.title });
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onMore(entry);
+      }}
+      aria-label={label}
+      title={t("thaoTacNhanhNgan")}
+      aria-haspopup="dialog"
+      data-task-more
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800",
+        FOCUS_RING,
+        size === "lg" ? "h-11 w-11 border border-slate-200 bg-white" : "-my-1 h-7 w-7",
+      )}
+    >
+      <Ellipsis size={size === "lg" ? 18 : 16} aria-hidden />
+    </button>
+  );
+}
+
 function PlanTaskRow({
   entry,
   today,
@@ -391,6 +417,7 @@ function PlanTaskRow({
   active,
   onOpen,
   complete,
+  onMore,
 }: {
   entry: MyWorkEntry;
   today: Ymd;
@@ -400,6 +427,7 @@ function PlanTaskRow({
   active: boolean;
   onOpen: (entry: MyWorkEntry) => void;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
+  onMore?: (entry: MyWorkEntry) => void;
 }) {
   const t = useTranslations("components.myTasks.myWorkSpaces");
   const tTable = useTranslations("components.myTasks.myTasksTable");
@@ -418,6 +446,10 @@ function PlanTaskRow({
       data-task-id={entry.id}
       className={cn("flex items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-slate-50", active && "bg-blue-50/60")}
     >
+      {/* OGS-189: ô tick thay nút Hoàn thành 1 chạm (OGS-136). */}
+      <span className="flex h-5 shrink-0 items-center">
+        <TaskTick entry={entry} handlers={complete?.(entry)} />
+      </span>
       <span className="mt-0.5 flex h-4 shrink-0 items-center">
         <CalendarItemIcon kind={entry.kind} type={entry.kind === "item" ? entry.type : null} size={15} />
       </span>
@@ -444,9 +476,7 @@ function PlanTaskRow({
       >
         {entry.deadline ? deadlineText(tFormat, entry.deadline, today, locale, entry.deadlineTime) : t("chuaCoHan")}
       </span>
-      <span className="shrink-0 empty:hidden">
-        <CompleteTaskButton task={entry} variant="icon" {...complete?.(entry)} />
-      </span>
+      {onMore && <MoreButton entry={entry} onMore={onMore} />}
     </li>
   );
 }
@@ -460,6 +490,7 @@ export function PlanTaskList({
   activeKey,
   onOpen,
   complete,
+  onMore,
 }: {
   entries: readonly MyWorkEntry[];
   today: Ymd;
@@ -469,6 +500,8 @@ export function PlanTaskList({
   activeKey: string | null;
   onOpen: (entry: MyWorkEntry) => void;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
+  /** OGS-189: nút ⋯ → tấm sửa nhanh. */
+  onMore?: (entry: MyWorkEntry) => void;
 }) {
   const t = useTranslations("components.myTasks.myTasksTable");
   return (
@@ -484,6 +517,7 @@ export function PlanTaskList({
           active={activeKey === entryKey(entry)}
           onOpen={onOpen}
           complete={complete}
+          onMore={onMore}
         />
       ))}
     </ul>
