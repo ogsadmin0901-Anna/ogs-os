@@ -29,12 +29,15 @@ import {
   type PlanView,
 } from "@/lib/my-work-plan-model";
 import type { Translate } from "@/i18n/translate";
+import { CLIENT_KEY, spaceColor, type MyWorkSpaceRow } from "@/lib/my-work-space-model";
 import { PRIORITY_LABEL } from "./my-work-format";
 import { entryKey } from "./my-work-cards-model";
+import { SpaceDot, useSpaceLabel } from "./my-work-spaces";
 
 // OGS-173 — các khối của kế hoạch Ngày / Tuần / Tháng (tab "Việc của tôi"): thanh chế độ + khoảng trước / sau · 4 ô lọc Tất cả / Chưa
 // xong / Hoàn thành / Quá hạn (có số) · lọc ưu tiên P0–P2 + Không gian · thanh tiến độ · lưới Tuần (7 cột T2 → CN) · lịch Tháng (ô:
 // số việc + tối đa 3 tên + "+N", bấm ô → Ngày của ngày đó) · nhóm "Chưa có hạn" thu gọn. Luật đếm / lọc: src/lib/my-work-plan-model.ts.
+// OGS-187: ô lọc Không gian lấy danh sách Không gian người xem thấy (thêm từng khách, chấm màu) + chỗ cho ô Tìm việc; điện thoại 4 ô số 2×2.
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 
@@ -165,7 +168,7 @@ export function PlanStatusCells({
   const t = useTranslations("components.myTasks.myWorkPlan");
   const labels = PLAN_STATUS_LABEL(t);
   return (
-    <div role="radiogroup" aria-label={t("locTheoTrangThai")} className="grid grid-cols-4 gap-1.5 sm:gap-3" data-plan-status-cells>
+    <div role="radiogroup" aria-label={t("locTheoTrangThai")} className={`grid gap-1.5 sm:gap-3 ${compact ? "grid-cols-2" : "grid-cols-4"}`} data-plan-status-cells>
       {PLAN_STATUSES.map((status) => {
         const selected = status === value;
         const tone = STATUS_TONE[status];
@@ -178,11 +181,11 @@ export function PlanStatusCells({
             aria-checked={selected}
             data-plan-status={status}
             onClick={() => onChange(status)}
-            className={`flex min-w-0 flex-col rounded-xl border text-left transition-colors ${FOCUS_RING} ${compact ? "px-2 py-2" : "px-4 py-3"} ${
+            className={`flex min-w-0 flex-col rounded-xl border text-left transition-colors ${FOCUS_RING} ${compact ? "px-2 py-2" : "px-3 py-3 2xl:px-4"} ${
               selected ? tone.active : "border-slate-200/70 bg-white hover:border-slate-300 hover:bg-slate-50"
             }`}
           >
-            <span className={`truncate font-semibold text-slate-500 ${compact ? "text-[11px]" : "text-[11px] uppercase tracking-wider"}`}>{labels[status]}</span>
+            <span className={`break-words font-semibold leading-tight text-slate-500 ${compact ? "text-[11px]" : "text-[11px] uppercase tracking-wide"}`}>{labels[status]}</span>
             <span className={`mt-0.5 font-semibold leading-tight tabular-nums ${compact ? "text-[18px]" : "text-[22px]"} ${count > 0 ? tone.count : "text-slate-900"}`} data-plan-count={status}>
               {load === "loading" ? (
                 <>
@@ -209,24 +212,52 @@ export const WORKSPACE_LABEL = (t: Translate): Record<string, string> =>
 
 const ALL_WORKSPACES = "all";
 
+/**
+ * Lựa chọn ô lọc Không gian (OGS-187): Mọi không gian · các Không gian người xem thấy theo thứ tự cột trái, trước các khách có dòng
+ * "Clients" (mọi khách). Chưa có danh sách (dữ liệu cũ) → 5 Không gian như trước.
+ */
+function workspaceOptions(
+  spaces: readonly MyWorkSpaceRow[] | undefined,
+  allLabel: string,
+  wsLabel: Record<string, string>,
+  label: (row: MyWorkSpaceRow) => string,
+): CustomSelectOption[] {
+  const all = { value: ALL_WORKSPACES, label: allLabel };
+  if (!spaces) return [all, ...PLAN_WORKSPACES.map((w) => ({ value: w, label: wsLabel[w] }))];
+  const options: CustomSelectOption[] = [all];
+  let clientAdded = false;
+  for (const row of spaces) {
+    if (row.customer && !clientAdded) {
+      options.push({ value: CLIENT_KEY, label: wsLabel.client, leading: <SpaceDot color={spaceColor(CLIENT_KEY)} /> });
+      clientAdded = true;
+    }
+    options.push({ value: row.key, label: label(row), depth: row.customer ? 1 : 0, leading: <SpaceDot color={spaceColor(row.key, row.customer)} /> });
+  }
+  return options;
+}
+
 export function PlanFacets({
   filters,
   onChange,
   compact = false,
+  spaces,
+  extra,
 }: {
   filters: PlanFilters;
   onChange: (filters: PlanFilters) => void;
   compact?: boolean;
+  /** Không gian người xem thấy (OGS-187) — thiếu = 5 Không gian cũ. */
+  spaces?: readonly MyWorkSpaceRow[];
+  /** Phần thêm cuối hàng (ô Tìm việc — OGS-187). */
+  extra?: ReactNode;
 }) {
   const t = useTranslations("components.myTasks.myWorkPlan");
   const tWs = useTranslations("common.workWorkspace");
   const tFormat = useTranslations("components.myTasks.myWorkFormat");
+  const spaceLabel = useSpaceLabel();
   const priorityLabel = PRIORITY_LABEL(tFormat);
   const wsLabel = WORKSPACE_LABEL(tWs);
-  const options: CustomSelectOption[] = [
-    { value: ALL_WORKSPACES, label: t("moiKhongGian") },
-    ...PLAN_WORKSPACES.map((w) => ({ value: w, label: wsLabel[w] })),
-  ];
+  const options = workspaceOptions(spaces, t("moiKhongGian"), wsLabel, spaceLabel);
   const togglePriority = (p: PlanPriority) => {
     const has = filters.priorities.includes(p);
     const next = PLAN_PRIORITIES.filter((x) => (x === p ? !has : filters.priorities.includes(x)));
@@ -256,17 +287,21 @@ export function PlanFacets({
           );
         })}
       </div>
-      <div className={compact ? "min-w-0 flex-1" : "w-[220px]"} data-plan-workspace>
+      {/* Điện thoại: ô Không gian 1 hàng riêng, rộng hết màn — tên khách dài cắt "…" trong nút, không tràn khỏi màn (OGS-187 AC9). */}
+      <div className={compact ? "w-full min-w-0" : "w-[220px] min-w-0"} data-plan-workspace>
         <CustomSelect
           value={filters.workspace ?? ALL_WORKSPACES}
           onChange={(v) => onChange({ ...filters, workspace: isPlanWorkspace(v) ? v : null })}
           options={options}
           variant="filter"
           size="sm"
+          label={t("khongGian")}
           aria-label={t("khongGian")}
           allValue={ALL_WORKSPACES}
+          fullWidth={compact}
         />
       </div>
+      {extra}
     </div>
   );
 }
