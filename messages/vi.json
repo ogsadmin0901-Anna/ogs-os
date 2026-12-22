@@ -9676,6 +9676,59 @@
         "departmentInvalid": "Bộ phận không hợp lệ",
         "groupRequired": "Chọn nhóm"
       }
+    },
+    "home": {
+      "tieuDe": "Trang chủ",
+      "dangTai": "Đang tải…",
+      "xemTatCa": "Xem tất cả",
+      "cardError": "Không tải được thẻ này.",
+      "pageError": "Không tải được Trang chủ",
+      "status": {
+        "TODO": "Cần làm",
+        "IN_PROGRESS": "Đang làm",
+        "IN_REVIEW": "Chờ duyệt",
+        "BLOCKED": "Bị chặn",
+        "DONE": "Hoàn thành",
+        "CANCELLED": "Hủy"
+      },
+      "tasks": {
+        "title": "Việc hôm nay",
+        "empty": "Hôm nay chưa có việc",
+        "homNay": "Hạn hôm nay",
+        "quaHan": "Quá hạn {days, plural, other {# ngày}}"
+      },
+      "customers": {
+        "title": "Khách và dự án của tôi",
+        "empty": "Chưa có khách phụ trách",
+        "soDuAn": "{count, plural, other {# dự án}}",
+        "giaTriHd": "Giá trị HĐ"
+      },
+      "notices": {
+        "title": "Thông báo công ty",
+        "empty": "Chưa có thông báo",
+        "moHub": "Mở Company Hub",
+        "tab": {
+          "info": "Company Info",
+          "market": "Market Update"
+        }
+      },
+      "onboarding": {
+        "title": "Bắt đầu với Ogs OS",
+        "steps": {
+          "findTasks": {
+            "title": "Tìm việc",
+            "hint": "Xem việc được giao trong Việc của tôi"
+          },
+          "openClients": {
+            "title": "Mở khách và dự án",
+            "hint": "Xem hồ sơ khách và dự án nhóm mình phụ trách"
+          },
+          "submitResult": {
+            "title": "Nộp kết quả",
+            "hint": "Mở việc, nộp kết quả và gửi duyệt"
+          }
+        }
+      }
     }
   },
   "hooks": {
