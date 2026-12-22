@@ -61,18 +61,19 @@ test("AC1 — Việc của tôi (đã lọc) → task: task nhớ danh sách đ�
   assert.equal(trail.stack.length, 1);
 });
 
-test("OGS-36 AC5 — danh sách CEO trang 2 có lọc Team → task: breadcrumb về đúng kỳ, bộ lọc, trang 2", () => {
-  const list = "/ceo/list?from=2026-12-01&to=2026-12-31&team=t1&card=overdue&page=2";
-  const trail = walk("/ceo?from=2026-12-01&to=2026-12-31&team=t1", "/ceo/list?from=2026-12-01&to=2026-12-31&team=t1&card=overdue", list, "/spaces/s2/work-items/w1");
-  assert.deepEqual(originList(trail, "/spaces/s2/work-items/w1"), {
+test("OGS-190 — danh sách của thẻ Còn phải thu (tháng + trạng thái HĐ) → hóa đơn: breadcrumb về đúng danh sách đã lọc", () => {
+  const list = "/ceo?tab=ops&month=2026-11&status=SIGNED&card=receivable";
+  const trail = walk("/ceo?tab=ops&month=2026-11&status=SIGNED", list, "/finance/invoices/i1");
+  assert.deepEqual(originList(trail, "/finance/invoices/i1"), {
     href: list,
-    label: "Tổng quan CEO · Task quá hạn",
+    label: "Tổng quan CEO · Còn phải thu",
     routeId: "ceo-list",
-    filter: "Task quá hạn",
-    path: "/ceo/list",
+    filter: "Còn phải thu",
+    path: "/ceo",
   });
   assert.equal(listUrl(matchListRoute(list)!, `${list}&x=1`), list, "bỏ tham số lạ");
   assert.equal(matchListRoute("/ceo"), null);
+  assert.equal(matchListRoute("/ceo?tab=ops&month=2026-11"), null);
 });
 
 test("Nút Quay lại: mở bằng link trực tiếp → về danh sách mặc định của khu", () => {

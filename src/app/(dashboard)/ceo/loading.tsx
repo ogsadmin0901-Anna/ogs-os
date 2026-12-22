@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-// Tổng quan CEO — đang tải (OGS-36): khung thanh lọc + 4 thẻ.
+// Tổng quan CEO — đang tải: khung tiêu đề + thanh lọc + hàng thẻ (không có số).
 export default function Loading() {
   const t = useTranslations("app.dashboard.ceo.loading");
   return (
@@ -9,8 +9,8 @@ export default function Loading() {
         <div className="h-4 w-80 animate-pulse rounded bg-slate-100" />
       </div>
       <div className="h-16 animate-pulse rounded-xl bg-slate-100" />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="h-[176px] animate-pulse rounded-xl border border-slate-200 bg-white p-4">
             <div className="h-4 w-32 rounded bg-slate-100" />
             <div className="mt-4 h-8 w-16 rounded bg-slate-200" />

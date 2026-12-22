@@ -12,8 +12,9 @@ import {
   isOverdue,
   nextProjectLinks,
   outcomeOf,
+  CEO_TABS,
+  ceoTabHref,
   parseCeoTab,
-  pickCardGoal,
   resolveBizWrite,
   round1,
   sortDecisions,
@@ -110,20 +111,6 @@ test("round1 làm tròn 1 chữ số lẻ", () => {
   assert.equal(round1(0), 0);
 });
 
-test("thẻ KPI: kỳ đo chứa hôm nay, nhiều mục tiêu → sửa gần nhất; không có → null", () => {
-  const goals = [
-    { id: "old", source: "FINANCE_REVENUE" as const, periodStart: "2026-01-01", periodEnd: "2026-12-31", updatedAt: new Date("2026-03-01") },
-    { id: "new", source: "FINANCE_REVENUE" as const, periodStart: "2026-01-01", periodEnd: "2026-12-31", updatedAt: new Date("2026-05-01") },
-    { id: "past", source: "FINANCE_REVENUE" as const, periodStart: "2025-01-01", periodEnd: "2025-12-31", updatedAt: new Date("2026-09-01") },
-    { id: "nmv", source: "NMV_DIRECT" as const, periodStart: "2026-01-01", periodEnd: "2026-12-31", updatedAt: new Date("2026-09-01") },
-  ];
-  assert.equal(pickCardGoal(goals, "FINANCE_REVENUE", "2026-12-10")?.id, "new");
-  assert.equal(pickCardGoal(goals, "FINANCE_REVENUE", "2026-12-31")?.id, "new");
-  assert.equal(pickCardGoal(goals, "NMV_DIRECT", "2026-12-10")?.id, "nmv");
-  assert.equal(pickCardGoal(goals, "NMV_PMAX", "2026-12-10"), null);
-  assert.equal(pickCardGoal(goals, "FINANCE_REVENUE", "2027-01-01"), null);
-});
-
 test("coveringRange bao mọi kỳ đo, bỏ kỳ thiếu", () => {
   assert.deepEqual(
     coveringRange([
@@ -156,10 +143,22 @@ test("AC5: số VND ẩn khi không có finance.view; %, số lượng vẫn hi�
   assert.equal(amountHidden(null, false), false);
 });
 
-test("AC4 phần URL: chỉ ?tab=goals mở tab Mục tiêu kinh doanh", () => {
-  assert.equal(parseCeoTab("goals"), "goals");
-  assert.equal(parseCeoTab(undefined), "ops");
-  assert.equal(parseCeoTab("xyz"), "ops");
+test("OGS-188: 6 tab đúng thứ tự mockup, mặc định goals, ?tab= lạ → goals; link cũ ?tab=goals / ?tab=ops vẫn chạy", () => {
+  assert.deepEqual([...CEO_TABS], ["goals", "ops", "clients", "tasks", "ai", "attendance"]);
+  for (const tab of CEO_TABS) assert.equal(parseCeoTab(tab), tab);
+  assert.equal(parseCeoTab(undefined), "goals");
+  assert.equal(parseCeoTab("xyz"), "goals");
+  assert.equal(parseCeoTab(["ops", "goals"]), "ops");
+  assert.equal(ceoTabHref("goals"), "/ceo");
+  assert.equal(ceoTabHref("ops"), "/ceo?tab=ops");
+  assert.equal(ceoTabHref("attendance"), "/ceo?tab=attendance");
+});
+
+test("OGS-188: 2 nguồn tỷ lệ mới hiện 'Chưa có công thức'", () => {
+  for (const source of ["STAFF_COST_RATIO", "PROFIT_RATIO"] as const) {
+    assert.deepEqual(outcomeOf(source, 10), { kind: "missing", reason: "formula" });
+    assert.match(sourceLabel(source, vi), /· Chưa có công thức$/);
+  }
 });
 
 const base = {
@@ -206,6 +205,30 @@ test("lưu mục tiêu kinh doanh: không có finance.view thì không đặt đ
   assert.deepEqual(changed, { ok: false, error: "targetRequired" });
   const pct = resolveBizWrite(existing, { ...base, unit: "PERCENT", source: "SELLING_COST_RATIO", direction: "LOWER_BETTER", targetValue: 35 }, false);
   assert.ok(pct.ok && pct.data.targetValue === 35);
+});
+
+test("OGS-188: Ước tính năm trước — để trống được, cùng luật quyền tiền với mức cần đạt, đổi đơn vị mà không gửi thì xoá", () => {
+  const ok = (input: object, canViewMoney = true, existing: Parameters<typeof resolveBizWrite>[0] = null) => {
+    const r = resolveBizWrite(existing, { ...base, ...input }, canViewMoney);
+    assert.ok(r.ok, JSON.stringify(r));
+    return r.data;
+  };
+  const err = (input: object, canViewMoney = true) => {
+    const r = resolveBizWrite(null, { ...base, ...input }, canViewMoney);
+    return r.ok ? null : r.error;
+  };
+  assert.equal(ok({ priorYearEstimate: 10_000_000_000 }).priorYearEstimate, 10_000_000_000);
+  assert.equal(ok({ priorYearEstimate: null }).priorYearEstimate, null);
+  assert.equal(ok({ priorYearEstimate: 0 }).priorYearEstimate, 0, "số 0 thật vẫn lưu 0");
+  assert.equal("priorYearEstimate" in ok({}), false, "không gửi = giữ số đang lưu");
+  assert.equal(err({ priorYearEstimate: -1 }), "estimateNegative");
+  assert.equal(err({ priorYearEstimate: 1e16 }), "estimateTooBig");
+  const existing = { unit: "VND" as const, targetValue: 5 };
+  assert.deepEqual(resolveBizWrite(existing, { ...base, targetValue: undefined, priorYearEstimate: 1 }, false), { ok: false, error: "moneyForbidden" });
+  assert.equal("priorYearEstimate" in ok({ targetValue: undefined }, false, existing), false);
+  const pct = ok({ unit: "PERCENT", source: "PROFIT_RATIO", targetValue: 30 }, false, existing);
+  assert.equal(pct.priorYearEstimate, null);
+  assert.equal(ok({ unit: "PERCENT", source: "STAFF_COST_RATIO", targetValue: 25, priorYearEstimate: 27.5 }, false).priorYearEstimate, 27.5);
 });
 
 test("tắt cờ → chỉ lưu cờ", () => {

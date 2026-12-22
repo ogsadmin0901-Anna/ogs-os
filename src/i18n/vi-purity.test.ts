@@ -54,6 +54,8 @@ const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string
   // OGS-207: Bộ phận + chip nhóm Company Hub đúng tên Mockup V6.3 màn W13 (Anna 21/12): "Commercial", "Đào tạo E-commerce", "Metric",
   // "Others".
   { prefix: "components.companyHub.", words: [...V63_NAMES, "commerce", "metric", "others"] },
+  // OGS-190: nút "Mở Clients" ở tab Client Overview của CEO Overview — tên mục menu V6.3.
+  { prefix: "components.ceo.clientsTab.", words: V63_NAMES },
 ];
 
 function allowedWord(key: string, word: string): boolean {

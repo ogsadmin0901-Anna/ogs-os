@@ -265,7 +265,9 @@ test("SQL tay + file quay lui (DROP TABLE attendance_logs)", () => {
 
 test("AC4: thẻ Check IN/OUT ở Trang chủ Manager/Staff, Finance, People — KHÔNG ở Trang chủ CEO; /attendance ai đăng nhập cũng vào", () => {
   for (const p of ["home", "finance", "people"]) assert.match(read(`src/app/(dashboard)/overview/${p}/page.tsx`), /<AttendanceCard \/>/, p);
-  assert.doesNotMatch(read("src/app/(dashboard)/overview/ceo/page.tsx"), /Attendance/);
+  // OGS-188: Trang chủ CEO là /ceo (trang tạm /overview/ceo đã bỏ) — không gắn thẻ chấm công.
+  assert.doesNotMatch(read("src/app/(dashboard)/ceo/page.tsx"), /AttendanceCard/);
+  assert.doesNotMatch(read("src/components/ceo/ceo-goals-tab.tsx"), /AttendanceCard/);
   const page = read("src/app/(dashboard)/attendance/page.tsx");
   assert.match(page, /await requireAuth\(\)/);
   assert.doesNotMatch(page, /requirePermissionOrForbidden|UnderConstruction/);

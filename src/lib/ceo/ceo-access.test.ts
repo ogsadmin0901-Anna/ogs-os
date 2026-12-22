@@ -1,13 +1,13 @@
 // node:test — chạy: npx tsx --test src/lib/ceo/ceo-access.test.ts
-// Kiểm quyền Tổng quan CEO (OGS-36): quyền mới có trong catalog, menu ẩn khi không có quyền, và MỌI lối vào (2 trang, mọi server
-// action gồm Xuất CSV) đều qua cổng quyền TRƯỚC khi đọc dữ liệu.
+// Kiểm quyền Tổng quan CEO (OGS-36): quyền mới có trong catalog, menu ẩn khi không có quyền, /ceo trả 403 (OGS-188) TRƯỚC khi đọc dữ liệu,
+// /ceo/list chỉ chuyển hướng (OGS-190), số tiền cần thêm finance.view (OGS-190).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PERMISSIONS, PERMISSION_MODULES, DEFAULT_ROLE_GRANTS } from "@/lib/rbac/catalog";
+import { PERMISSIONS, PERMISSION_MODULES, DEFAULT_ROLE_GRANTS, V63_ROLE_GRANTS } from "@/lib/rbac/catalog";
 import { BUILTIN_MENU, defaultLayout, resolveMenu } from "@/lib/menu/menu-layout";
-import { CEO_PERMISSION, CEO_PATH } from "@/lib/ceo/ceo-overview-model";
+import { CEO_PAGE_PERMISSIONS, CEO_PERMISSION, CEO_PATH } from "@/lib/ceo/ceo-overview-model";
 
 const root = process.cwd();
 const read = (rel: string) => readFileSync(join(root, rel), "utf8");
@@ -32,25 +32,34 @@ test("menu Tổng quan CEO: có quyền mới thấy, không có quyền thì �
   assert.equal(hrefs(() => false).includes(CEO_PATH), false);
 });
 
-test("mọi server action (danh sách, thẻ, Xuất CSV) gọi requireCeoViewer ở dòng đầu", () => {
-  const src = read("src/actions/ceo-overview.ts");
-  assert.match(src, /^"use server";/);
-  const fns = [...src.matchAll(/export async function (\w+)\([^)]*\)[^\n]*\{\n\s*([^\n]+)/g)];
-  assert.deepEqual(fns.map((m) => m[1]).sort(), ["exportCeoListCsv", "getCeoList", "getCeoOverview"]);
-  for (const [, name, firstLine] of fns) assert.match(firstLine, /await requireCeoViewer\(\)/, `${name} phải kiểm quyền trước`);
+test("OGS-190: /ceo/list chỉ chuyển về tab Điều hành (không nạp dữ liệu); /ceo tự kiểm quyền", () => {
+  const src = read("src/app/(dashboard)/ceo/list/page.tsx");
+  assert.match(src, /redirect\(CEO_OPS_PATH\)/);
+  assert.doesNotMatch(src, /db\.|load[A-Z]/);
 });
 
-test("2 trang (/ceo, /ceo/list) kiểm quyền trước khi nạp dữ liệu, không quyền → màn Không có quyền", () => {
-  for (const rel of ["src/app/(dashboard)/ceo/page.tsx", "src/app/(dashboard)/ceo/list/page.tsx"]) {
-    const src = read(rel);
-    const gate = src.indexOf("await ceoPageAccess()");
-    const deny = src.indexOf("if (!allowed) return <CeoNoAccess />");
-    const firstLoad = Math.min(...["loadFilterOptions(", "loadOverview(", "cardListPage("].map((s) => src.indexOf(s, gate + 1)).filter((i) => i > 0));
-    assert.ok(gate > 0 && deny > gate && firstLoad > deny, `${rel}: kiểm quyền phải đứng trước mọi truy vấn`);
+test("OGS-188 AC6: /ceo (mọi tab) — dòng đầu trả 403 thật khi thiếu ceo.overview lẫn ceo.view, trước khi đọc tab / nạp dữ liệu", () => {
+  assert.deepEqual([...CEO_PAGE_PERMISSIONS], ["ceo.overview", "ceo.view"]);
+  const src = read("src/app/(dashboard)/ceo/page.tsx");
+  const body = src.slice(src.indexOf("export default async function"));
+  const firstStmt = body.split("\n")[1].trim();
+  assert.equal(firstStmt, "const session = await requirePermissionOrForbidden(...CEO_PAGE_PERMISSIONS);");
+  assert.doesNotMatch(src, /CeoNoAccess|ceoPageAccess/);
+  // 4 vai trò V6.3 không phải CEO không có quyền nào trong 2 quyền → 403.
+  for (const role of ["v63_mgr", "v63_staff", "v63_fin", "v63_ppl"] as const) {
+    assert.equal(V63_ROLE_GRANTS[role].some((p) => (CEO_PAGE_PERMISSIONS as readonly string[]).includes(p)), false, role);
   }
+  assert.ok(V63_ROLE_GRANTS.v63_ceo.includes("ceo.overview"));
 });
 
-test("cổng quyền dùng đúng quyền mới và chặn bằng ActionError", () => {
-  const src = read("src/lib/ceo/ceo-access.ts");
-  assert.match(src, /can\(session\.user\.id, CEO_PERMISSION\)\)\) throw new ActionError\(CEO_DENIED\)/);
+test("OGS-190 AC6: số tiền của tab Điều hành / Client Overview chỉ đọc khi có finance.view", () => {
+  const src = read("src/app/(dashboard)/ceo/page.tsx");
+  assert.match(src, /const finance = await financeViewerOf\(session\.user\.id\);/);
+  assert.match(src, /finance\.canView \? loadOpsFacts\(q\) : Promise\.resolve\(null\)/);
+  assert.match(src, /loadClientOverview\(session, today, finance\.canView\)/);
+  // Kiểm quyền khung (403) đứng trước mọi lần nạp dữ liệu.
+  const gate = src.indexOf("await requirePermissionOrForbidden(...CEO_PAGE_PERMISSIONS)");
+  for (const load of ["loadOpsFacts(", "loadCeoApprovals(", "loadClientOverview(", "financeViewerOf("]) {
+    assert.ok(src.indexOf(load) > gate && gate > 0, `${load} phải sau cổng quyền`);
+  }
 });
