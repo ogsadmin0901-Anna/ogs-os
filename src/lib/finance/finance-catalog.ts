@@ -116,24 +116,72 @@ export const DEFAULT_COST_CENTER_CODE = "CC01";
 /** VAT% mặc định. */
 export const DEFAULT_VAT_RATE = 10;
 
-/** Tab của /finance (?tab=). */
+/**
+ * 9 tab V6.3 của /finance (OGS-201, màn W09) — ĐÚNG thứ tự này (?tab=). Chữ hiển thị: messages common.financeTab.<key>.
+ * Màn cũ (OGS-69 / 85 / 177) nằm thành mục con (?sub=) của tab V6.3: Hợp đồng, Phụ lục trong Revenue & Invoice; Nhà cung cấp trong
+ * Expense & Payment; Khóa kỳ trong P&L. Bank Reconciliation, AR & AP Tracker (Bổ sung · 09) và Financial Model 2027: "Đang xây dựng".
+ */
 export const FINANCE_TABS = [
-  { key: "contracts", label: "Hợp đồng" },
-  // OGS-177: Phụ lục V6.3 (Khách + Nhãn + Báo giá → CEO duyệt → file hai bên ký → Cấp PRJ).
-  { key: "annexes", label: "Phụ lục" },
-  { key: "invoices", label: "Hóa đơn" },
-  { key: "expenses", label: "Khoản chi" },
-  { key: "bank", label: "Giao dịch NH" },
-  { key: "vendors", label: "Nhà cung cấp" },
-  // OGS-85: báo cáo Kế hoạch vs Thực tế (chữ EN: pnl-i18n.ts tabLabel).
-  { key: "pnl", label: "Doanh thu / Chi phí / Lợi nhuận" },
-  { key: "locks", label: "Khóa kỳ" },
+  { key: "dashboard" },
+  { key: "tasks" },
+  { key: "revenue" },
+  { key: "expense" },
+  { key: "bank" },
+  { key: "reconciliation" },
+  { key: "arap" },
+  { key: "pnl" },
+  { key: "model2027" },
 ] as const;
 export type FinanceTab = (typeof FINANCE_TABS)[number]["key"];
 
-/** ?tab= lạ / thiếu → Hợp đồng. */
+/** Tab chỉ hiện "Đang xây dựng". */
+export const FINANCE_PLACEHOLDER_TABS: readonly FinanceTab[] = ["reconciliation", "arap", "model2027"];
+
+/** Mục con của tab (?sub=), mục đầu = mặc định. Chữ hiển thị: messages common.financeSub.<key>. */
+export const FINANCE_SUBTABS = {
+  revenue: ["invoices", "contracts", "annexes"],
+  expense: ["expenses", "vendors"],
+  pnl: ["report", "locks"],
+} as const satisfies Partial<Record<FinanceTab, readonly string[]>>;
+export type FinanceSubtab = (typeof FINANCE_SUBTABS)[keyof typeof FINANCE_SUBTABS][number];
+
+/**
+ * Link cũ ?tab=<tab V5> → chỗ mới (tab + mục con). "appendices" / "period-lock" là tên spec gọi; "annexes" / "locks" là key cũ trong
+ * code (link sẵn có trong app, vd ?tab=annexes&task=…, ?tab=expenses&edit=…).
+ */
+export const LEGACY_FINANCE_TABS: Readonly<Record<string, { tab: FinanceTab; sub: FinanceSubtab | null }>> = {
+  contracts: { tab: "revenue", sub: "contracts" },
+  appendices: { tab: "revenue", sub: "annexes" },
+  annexes: { tab: "revenue", sub: "annexes" },
+  invoices: { tab: "revenue", sub: "invoices" },
+  expenses: { tab: "expense", sub: "expenses" },
+  vendors: { tab: "expense", sub: "vendors" },
+  "period-lock": { tab: "pnl", sub: "locks" },
+  locks: { tab: "pnl", sub: "locks" },
+};
+
+export interface FinanceLocation {
+  tab: FinanceTab;
+  /** null = tab không có mục con. */
+  sub: FinanceSubtab | null;
+}
+
+export function subtabsOf(tab: FinanceTab): readonly FinanceSubtab[] {
+  return (FINANCE_SUBTABS as Partial<Record<FinanceTab, readonly FinanceSubtab[]>>)[tab] ?? [];
+}
+
+/** ?tab= + ?sub= → chỗ mở. Tab V6.3 → mục con hợp lệ hoặc mục đầu; link cũ → chỗ mới; tab lạ / thiếu → Dashboard. */
+export function parseFinanceLocation(tab: unknown, sub?: unknown): FinanceLocation {
+  if (typeof tab === "string" && Object.prototype.hasOwnProperty.call(LEGACY_FINANCE_TABS, tab)) return { ...LEGACY_FINANCE_TABS[tab] };
+  const key = FINANCE_TABS.some((t) => t.key === tab) ? (tab as FinanceTab) : "dashboard";
+  const subs = subtabsOf(key);
+  if (subs.length === 0) return { tab: key, sub: null };
+  return { tab: key, sub: subs.includes(sub as FinanceSubtab) ? (sub as FinanceSubtab) : subs[0] };
+}
+
+/** ?tab= lạ / thiếu → Dashboard (link cũ → tab V6.3 chứa màn đó). */
 export function parseFinanceTab(value: unknown): FinanceTab {
-  return FINANCE_TABS.some((t) => t.key === value) ? (value as FinanceTab) : "contracts";
+  return parseFinanceLocation(value).tab;
 }
 
 export function isOneOf<T extends string>(list: readonly T[], value: unknown): value is T {

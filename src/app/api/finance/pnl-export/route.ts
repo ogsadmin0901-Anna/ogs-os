@@ -6,6 +6,8 @@ import { getFinLocale } from "@/lib/finance/fin-locale";
 import { finMessages } from "@/lib/finance/pnl-i18n";
 import { describeFilters, exportFileName, parsePnlFilters, parsePnlPeriod, periodLabel, pnlExportMatrix, toCsv } from "@/lib/finance/pnl-model";
 import { loadPnlView } from "@/lib/finance/pnl-queries";
+import { loadScopeOptions } from "@/lib/finance/finance-v63-queries";
+import { FIN_NONE } from "@/lib/finance/finance-filter-model";
 
 // Xuất báo cáo Doanh thu / Chi phí / Lợi nhuận (OGS-85 AC5, AC6): GET /api/finance/pnl-export?format=csv|xlsx&period=…&customer=…
 // Máy chủ tự kiểm finance.view MỖI lần (không chỉ ẩn nút): chưa đăng nhập → 401, không có quyền → 403, không có số nào trong phản hồi.
@@ -42,6 +44,10 @@ export async function GET(req: NextRequest) {
   if (format === "csv") return new Response(toCsv(matrix), { headers: { ...headers, "content-type": "text/csv; charset=utf-8" } });
 
   const label = (list: { value: string; label: string }[], v: string | null) => (v ? (list.find((o) => o.value === v)?.label ?? v) : null);
+  // OGS-201: Client / Brand của bộ lọc chung ("none" = Không gắn).
+  const scope = filters.client || filters.brand ? await loadScopeOptions() : null;
+  const scopeLabel = (list: { value: string; label: string }[] | undefined, v: string | null) =>
+    v === FIN_NONE ? t.filters.none : label(list ?? [], v);
   const info = describeFilters(
     periodLabel(period.key, locale, t),
     {
@@ -50,6 +56,8 @@ export async function GET(req: NextRequest) {
       service: label(view.options.services, filters.serviceId),
       leadSource: filters.leadSource,
       cc: label(view.options.costCenters, filters.cc),
+      client: scopeLabel(scope?.clients, filters.client),
+      brand: scopeLabel(scope?.brands, filters.brand),
     },
     t,
   );

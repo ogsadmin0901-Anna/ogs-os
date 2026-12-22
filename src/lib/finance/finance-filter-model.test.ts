@@ -1,0 +1,118 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { FINANCE_PLACEHOLDER_TABS, FINANCE_TABS, parseFinanceLocation, subtabsOf } from "./finance-catalog";
+import {
+  FIN_NONE,
+  contractStatusOfCode,
+  currentMonthRange,
+  filterFieldsOf,
+  financeHref,
+  invoiceStatusMatches,
+  isYmd,
+  monthsEndingAt,
+  parseFinanceFilters,
+  scopeListMatches,
+  scopeValueMatches,
+  statusValues,
+  withFilterParam,
+} from "./finance-filter-model";
+
+// OGS-201: khung 9 tab /finance V6.3 + bộ lọc chung (Client · Brand · Status · From–To).
+
+const NOW = new Date("2026-12-21T03:00:00.000Z"); // 21/12/2026 10:00 giờ VN
+
+test("AC6: đúng 9 tab đúng thứ tự; 3 tab Đang xây dựng", () => {
+  assert.deepEqual(
+    FINANCE_TABS.map((t) => t.key),
+    ["dashboard", "tasks", "revenue", "expense", "bank", "reconciliation", "arap", "pnl", "model2027"],
+  );
+  assert.deepEqual([...FINANCE_PLACEHOLDER_TABS], ["reconciliation", "arap", "model2027"]);
+  assert.deepEqual(subtabsOf("revenue"), ["invoices", "contracts", "annexes"]);
+  assert.deepEqual(subtabsOf("expense"), ["expenses", "vendors"]);
+  assert.deepEqual(subtabsOf("pnl"), ["report", "locks"]);
+  assert.deepEqual(subtabsOf("dashboard"), []);
+});
+
+test("AC6: link cũ ?tab=… mở đúng chỗ mới; tab lạ / thiếu → Dashboard; mục con lạ → mục đầu", () => {
+  const cases: [string, string, string | null][] = [
+    ["contracts", "revenue", "contracts"],
+    ["appendices", "revenue", "annexes"],
+    ["annexes", "revenue", "annexes"],
+    ["invoices", "revenue", "invoices"],
+    ["expenses", "expense", "expenses"],
+    ["bank", "bank", null],
+    ["vendors", "expense", "vendors"],
+    ["period-lock", "pnl", "locks"],
+    ["locks", "pnl", "locks"],
+    ["pnl", "pnl", "report"],
+  ];
+  for (const [old, tab, sub] of cases) assert.deepEqual(parseFinanceLocation(old), { tab, sub }, old);
+  assert.deepEqual(parseFinanceLocation("xyz"), { tab: "dashboard", sub: null });
+  assert.deepEqual(parseFinanceLocation(undefined), { tab: "dashboard", sub: null });
+  assert.deepEqual(parseFinanceLocation("constructor"), { tab: "dashboard", sub: null });
+  assert.deepEqual(parseFinanceLocation("revenue", "contracts"), { tab: "revenue", sub: "contracts" });
+  assert.deepEqual(parseFinanceLocation("revenue", "vendors"), { tab: "revenue", sub: "invoices" });
+  assert.deepEqual(parseFinanceLocation("tasks", "x"), { tab: "tasks", sub: null });
+});
+
+test("ô lọc theo tab: Status đổi lựa chọn theo tab, tab không có trạng thái → ẩn; tab Đang xây dựng không có ô nào", () => {
+  assert.deepEqual(filterFieldsOf({ tab: "dashboard", sub: null }), { scope: true, status: null, dates: true });
+  assert.deepEqual(filterFieldsOf({ tab: "tasks", sub: null }), { scope: true, status: "task", dates: true });
+  assert.deepEqual(filterFieldsOf({ tab: "revenue", sub: "invoices" }), { scope: true, status: "invoice", dates: true });
+  assert.deepEqual(filterFieldsOf({ tab: "revenue", sub: "contracts" }), { scope: true, status: "contract", dates: false });
+  assert.deepEqual(filterFieldsOf({ tab: "revenue", sub: "annexes" }), { scope: true, status: "annex", dates: false });
+  assert.deepEqual(filterFieldsOf({ tab: "expense", sub: "expenses" }), { scope: true, status: "expense", dates: true });
+  assert.deepEqual(filterFieldsOf({ tab: "bank", sub: null }), { scope: false, status: null, dates: true });
+  assert.deepEqual(filterFieldsOf({ tab: "pnl", sub: "report" }), { scope: true, status: null, dates: false });
+  for (const tab of ["reconciliation", "arap", "model2027"] as const) assert.deepEqual(filterFieldsOf({ tab, sub: null }), { scope: false, status: null, dates: false });
+  assert.deepEqual(statusValues("invoice"), ["PAID", "OVERDUE", "PARTIAL", "UNPAID"]);
+  assert.deepEqual(statusValues("expense"), ["PAID", "UNPAID"]);
+  assert.equal(statusValues("contract").length, 8);
+  assert.equal(contractStatusOfCode("SIGNED"), "Đã ký");
+  assert.equal(contractStatusOfCode("XYZ"), null);
+});
+
+test("parseFinanceFilters: From–To mặc định tháng hiện tại (giờ VN), ngày sai bị bỏ, đảo ngược thì đổi chỗ; Status chỉ nhận mã của tab", () => {
+  assert.deepEqual(currentMonthRange(NOW), { from: "2026-12-01", to: "2026-12-31" });
+  assert.deepEqual(currentMonthRange(new Date("2027-01-31T18:00:00.000Z")), { from: "2027-02-01", to: "2027-02-28" });
+  const inv = { tab: "revenue", sub: "invoices" } as const;
+  assert.deepEqual(parseFinanceFilters({}, inv, NOW), { client: null, brand: null, status: null, from: "2026-12-01", to: "2026-12-31" });
+  const f = parseFinanceFilters({ client: "c1", brand: FIN_NONE, status: "OVERDUE", from: "2026-11-30", to: "2026-10-01" }, inv, NOW);
+  assert.deepEqual(f, { client: "c1", brand: "none", status: "OVERDUE", from: "2026-10-01", to: "2026-11-30" });
+  assert.equal(parseFinanceFilters({ status: "DONE" }, inv, NOW).status, null);
+  assert.equal(parseFinanceFilters({ status: "DONE" }, { tab: "tasks", sub: null }, NOW).status, "DONE");
+  assert.equal(parseFinanceFilters({ status: "PAID" }, { tab: "bank", sub: null }, NOW).status, null);
+  assert.equal(parseFinanceFilters({ client: "x y!" }, inv, NOW).client, null);
+  assert.equal(parseFinanceFilters({ from: "2026-02-30" }, inv, NOW).from, "2026-12-01");
+  assert.equal(isYmd("2028-02-29"), true);
+  assert.equal(isYmd("2027-02-29"), false);
+});
+
+test("URL: link tab giữ Client / Brand / From–To (bỏ Status, bỏ ngày mặc định); đổi 1 ô giữ tham số riêng của tab", () => {
+  const defaults = { from: "2026-12-01", to: "2026-12-31" };
+  assert.equal(financeHref({ tab: "tasks", sub: null }, { client: null, brand: null, ...defaults }, defaults), "/finance?tab=tasks");
+  assert.equal(
+    financeHref({ tab: "revenue", sub: "contracts" }, { client: "c1", brand: "none", from: "2026-11-01", to: "2026-11-30" }, defaults),
+    "/finance?tab=revenue&sub=contracts&client=c1&brand=none&from=2026-11-01&to=2026-11-30",
+  );
+  assert.equal(withFilterParam("tab=pnl&period=2026-10&cc=CC01", { brand: "b1" }), "tab=pnl&period=2026-10&cc=CC01&brand=b1");
+  assert.equal(withFilterParam("tab=expenses&edit=e1&status=PAID", { status: null }), "tab=expenses");
+});
+
+test("lọc trong bộ nhớ: Payment Status theo mã, Client / Brand id / Không gắn", () => {
+  assert.equal(invoiceStatusMatches(null, "Đã thu"), true);
+  assert.equal(invoiceStatusMatches("PAID", "Đã thu"), true);
+  assert.equal(invoiceStatusMatches("OVERDUE", "Đã thu"), false);
+  assert.equal(scopeValueMatches(null, null), true);
+  assert.equal(scopeValueMatches("b1", "b1"), true);
+  assert.equal(scopeValueMatches("b1", "b2"), false);
+  assert.equal(scopeValueMatches(FIN_NONE, null), true);
+  assert.equal(scopeValueMatches(FIN_NONE, "b1"), false);
+  assert.equal(scopeListMatches(FIN_NONE, []), true);
+  assert.equal(scopeListMatches("c1", ["c2", "c1"]), true);
+});
+
+test("Dashboard: 3 tháng kết thúc ở tháng của ngày To, qua năm mới", () => {
+  assert.deepEqual(monthsEndingAt("2027-01", 3), ["2026-11", "2026-12", "2027-01"]);
+  assert.deepEqual(monthsEndingAt("2026-12", 3), ["2026-10", "2026-11", "2026-12"]);
+});

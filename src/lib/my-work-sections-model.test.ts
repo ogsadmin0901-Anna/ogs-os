@@ -3,53 +3,25 @@ import assert from "node:assert/strict";
 import {
   aiEntriesOf,
   availableSections,
-  isMyDeal,
-  isOpenDeal,
-  isWaitingForReviewer,
+  hasAiSection,
   sectionOrDefault,
   type AiSourceRow,
 } from "./my-work-sections-model";
 
-const ME = "u-me";
-
-test("AC3: không phải Admin chỉ có 2 tab; Admin có thêm tab AI; tab mặc định là Việc của tôi", () => {
-  assert.deepEqual(availableSections(false), ["tasks", "deals"]);
-  assert.deepEqual(availableSections(true), ["tasks", "deals", "ai"]);
-  assert.equal(availableSections(false)[0], "tasks");
+test("OGS-187 AC4: không còn tab Deal; tab AI chỉ CEO / Admin; vai trò khác chỉ có Việc của tôi", () => {
+  assert.deepEqual(availableSections(false), ["tasks"]);
+  assert.deepEqual(availableSections(true), ["tasks", "ai"]);
+  assert.equal(availableSections(true)[0], "tasks");
   assert.equal(sectionOrDefault("ai", availableSections(false)), "tasks");
   assert.equal(sectionOrDefault("ai", availableSections(true)), "ai");
-  assert.equal(sectionOrDefault("deals", availableSections(false)), "deals");
+  assert.ok(!(availableSections(true) as string[]).includes("deals"));
 });
 
-test("AC5: Chờ tôi duyệt = Người duyệt là tôi VÀ đang Chờ duyệt", () => {
-  assert.equal(isWaitingForReviewer({ status: "IN_REVIEW", reviewerId: ME }, ME), true);
-  // IN_REVIEW nhưng Người duyệt là người khác / trống → không tính.
-  assert.equal(isWaitingForReviewer({ status: "IN_REVIEW", reviewerId: "u-other" }, ME), false);
-  assert.equal(isWaitingForReviewer({ status: "IN_REVIEW", reviewerId: null }, ME), false);
-  // Người duyệt là tôi nhưng không ở Chờ duyệt → không tính.
-  for (const status of ["TODO", "IN_PROGRESS", "DONE", "BLOCKED", "CANCELLED"]) {
-    assert.equal(isWaitingForReviewer({ status, reviewerId: ME }, ME), false, status);
-  }
-});
-
-test("Deal tôi phụ trách: theo Người phụ trách; chưa có thì theo Người được giao", () => {
-  assert.equal(isMyDeal({ ownerId: ME, assigneeId: "u-other" }, ME), true);
-  assert.equal(isMyDeal({ ownerId: "u-other", assigneeId: ME }, ME), false);
-  assert.equal(isMyDeal({ ownerId: null, assigneeId: ME }, ME), true);
-  assert.equal(isMyDeal({ ownerId: null, assigneeId: "u-other" }, ME), false);
-  assert.equal(isMyDeal({ ownerId: null, assigneeId: null }, ME), false);
-});
-
-test("AC2: chỉ Deal còn mở — Thắng / Thua bị bỏ (cùng luật Deal Status của CRM)", () => {
-  assert.equal(isOpenDeal({ status: "TODO", stage: { name: "Pitching", phase: "LEAD" } }), true);
-  assert.equal(isOpenDeal({ status: "TODO", stage: { name: "Pending", phase: "QUALIFIED" } }), true);
-  assert.equal(isOpenDeal({ status: "TODO", stage: null }), true);
-  assert.equal(isOpenDeal({ status: "DONE", stage: { name: "Sign off", phase: "WON" } }), false);
-  assert.equal(isOpenDeal({ status: "TODO", stage: { name: "Active", phase: "WON" } }), false);
-  assert.equal(isOpenDeal({ status: "TODO", stage: { name: "Cancel", phase: "LOST" } }), false);
-  // Stage tự thêm: theo phase.
-  assert.equal(isOpenDeal({ status: "TODO", stage: { name: "Chốt xong", phase: "WON" } }), false);
-  assert.equal(isOpenDeal({ status: "TODO", stage: { name: "Đang chào", phase: "LEAD" } }), true);
+test("OGS-187: tab AI theo nhóm CEO của phạm vi xem (ceo / v63_ceo / Admin) — bot và vai trò khác không có", () => {
+  assert.equal(hasAiSection({ role: "ADMIN", workScope: { kind: "all" } }), true);
+  assert.equal(hasAiSection({ role: "MEMBER", workScope: { kind: "all" } }), true, "role ceo / v63_ceo → phạm vi all");
+  assert.equal(hasAiSection({ role: "SYSTEM", workScope: { kind: "all" } }), false);
+  assert.equal(hasAiSection({ role: "MEMBER", workScope: { kind: "limited" } }), false);
 });
 
 function row(key: string, since: string, patch: Partial<AiSourceRow> = {}): AiSourceRow {

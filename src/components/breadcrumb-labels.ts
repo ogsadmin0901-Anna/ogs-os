@@ -125,7 +125,6 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
 export const PATH_LABEL_KEYS: Readonly<Record<string, string>> = {
   "hr/roles": "phanQuyen",
   // OGS-166: trang tổng quan của từng vai trò V6.3.
-  "overview/ceo": "ceoOverview",
   "overview/finance": "trangChuFinance",
   "overview/people": "trangChuPeople",
 };

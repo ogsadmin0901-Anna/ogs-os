@@ -3,9 +3,10 @@ import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import type { AuthzSession } from "@/lib/authz";
 import { canViewAllWorkItems } from "@/lib/all-work/all-work-access";
-import { loadMyWork, type MyWorkQuery } from "@/lib/my-work";
+import { loadMyTaskDayMarks, loadMyWork, type MyWorkQuery } from "@/lib/my-work";
 import { MY_WORK_SCOPE_DENIED, availableScopes, teamDepartmentIds, teamMemberUserIds } from "@/lib/my-work-scope-model";
-import type { MyWorkData, MyWorkScope } from "@/lib/my-work-types";
+import type { Ymd } from "@/lib/calendar-time";
+import type { MyTaskDayMarks, MyWorkData, MyWorkScope } from "@/lib/my-work-types";
 
 // Phạm vi xem của tab My Tasks (OGS-56) — kiểm ở SERVER theo tài khoản đăng nhập (không có ô giả lập vai trò). Luật: my-work-scope-model.ts.
 // Team = Trưởng phòng trên Sơ đồ tổ chức (HrDepartment.headEmployeeId → Employee.userId), Toàn công ty = Admin hệ thống hoặc quyền
@@ -56,7 +57,8 @@ async function scopeAssignees(session: AuthzSession, scope: MyWorkScope): Promis
 }
 
 /**
- * Dữ liệu My Tasks theo phạm vi — kiểm quyền phạm vi trước, rồi nạp việc trong phạm vi + việc chờ tôi duyệt + Deal + tab AI (Admin).
+ * Dữ liệu My Tasks theo phạm vi — kiểm quyền phạm vi trước, rồi nạp việc trong phạm vi + Deal + tab AI (Admin).
+ * OGS-179: việc chờ tôi duyệt không nạp ở đây nữa — chỉ ở nút "Chờ tôi duyệt" (src/lib/approvals).
  * OGS-173: `plan` = chế độ Ngày / Tuần / Tháng + ngày mốc → tải theo khoảng ngày đó (thiếu = Ngày của hôm nay).
  */
 export async function loadMyWorkForScope(
@@ -67,4 +69,10 @@ export async function loadMyWorkForScope(
 ): Promise<MyWorkData> {
   const assignees = await scopeAssignees(session, scope);
   return loadMyWork(session, { scope, assignees, companyWide: scope === "company", plan }, now);
+}
+
+/** Chấm lịch nhỏ (OGS-187) của tháng chứa `month` theo phạm vi — kiểm quyền phạm vi như loadMyWorkForScope. */
+export async function loadDayMarksForScope(session: AuthzSession, scope: MyWorkScope, month: Ymd, now: Date = new Date()): Promise<MyTaskDayMarks> {
+  const assignees = await scopeAssignees(session, scope);
+  return loadMyTaskDayMarks(session, { scope, assignees, companyWide: scope === "company" }, month, now);
 }

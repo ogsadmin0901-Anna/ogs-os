@@ -9,6 +9,7 @@ import {
   cleanBrandName,
   hrFinGroupOf,
   isFinanceCreator,
+  isFinanceTaskReadOnly,
   isFreshIdempotency,
   normalizeIdempotencyKey,
   pickAreaSpace,
@@ -25,7 +26,11 @@ import {
 
 test("Không gian theo vai trò (spec mục 8, AC6)", () => {
   assert.deepEqual(allowedAreas({ isAdmin: true, roleKeys: [] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["ceo"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
+  // OGS-201 (bảng quyền mục 8): CEO (cũ / V6.3) không tạo việc FIN — chỉ xem / duyệt; có thêm vai Finance thì được.
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["ceo"] }), ["CLIENTS", "PEOPLE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ceo"] }), ["CLIENTS", "PEOPLE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["ceo", "accountant"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: true, roleKeys: ["ceo"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
   // Staff / Manager / chưa có vai trò: Clients + Nội bộ.
   assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["staff"] }), ["CLIENTS", "INTERNAL"]);
   assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: [] }), ["CLIENTS", "INTERNAL"]);
@@ -36,6 +41,15 @@ test("Không gian theo vai trò (spec mục 8, AC6)", () => {
   // Nhiều vai trò → gộp.
   assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["hr_admin", "sale"] }), ["CLIENTS", "PEOPLE", "INTERNAL"]);
   assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["hr_admin", "accountant"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
+});
+
+test("OGS-201: CEO không kèm vai Finance, không phải Admin → việc FIN chỉ xem / duyệt", () => {
+  assert.equal(isFinanceTaskReadOnly({ isAdmin: false, roleKeys: ["ceo"] }), true);
+  assert.equal(isFinanceTaskReadOnly({ isAdmin: false, roleKeys: ["v63_ceo", "dev"] }), true);
+  assert.equal(isFinanceTaskReadOnly({ isAdmin: false, roleKeys: ["ceo", "v63_fin"] }), false);
+  assert.equal(isFinanceTaskReadOnly({ isAdmin: true, roleKeys: ["ceo"] }), false);
+  assert.equal(isFinanceTaskReadOnly({ isAdmin: false, roleKeys: ["accountant"] }), false);
+  assert.equal(isFinanceTaskReadOnly({ isAdmin: false, roleKeys: ["hr_admin"] }), false);
 });
 
 test("workspace suy ra từ Không gian", () => {

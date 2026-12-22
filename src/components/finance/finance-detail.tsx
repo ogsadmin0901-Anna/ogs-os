@@ -130,7 +130,7 @@ export function ContractDetailView({
   ];
   return (
     <div className="min-w-0">
-      <BackLink href="/finance?tab=contracts" label={t("danhSachHopDong")} />
+      <BackLink href="/finance?tab=revenue&sub=contracts" label={t("danhSachHopDong")} />
       <SectionCard
         num={c.kind === "ANNEX" ? t("phuLucCua", { value: c.parentCode ?? "—" }) : tlContractKind(c.kind as ContractKind)}
         title={`${c.code} · ${c.title}`}
@@ -141,7 +141,7 @@ export function ContractDetailView({
               <button type="button" onClick={() => setEditing(true)} className={BTN_GHOST}>
                 {t("sua")}
               </button>
-              <DeleteButton label={c.code} onDelete={() => deleteFinContract(c.id)} afterHref="/finance?tab=contracts" />
+              <DeleteButton label={c.code} onDelete={() => deleteFinContract(c.id)} afterHref="/finance?tab=revenue&sub=contracts" />
             </>
           ) : undefined
         }
@@ -256,7 +256,7 @@ export function InvoiceDetailView({ invoice: inv, legs, viewer, options }: { inv
   ];
   return (
     <div className="min-w-0">
-      <BackLink href="/finance?tab=invoices" label={t("danhSachHoaDon")} />
+      <BackLink href="/finance?tab=revenue&sub=invoices" label={t("danhSachHoaDon")} />
       <SectionCard
         num={t("hopDong", { contractCode: inv.contractCode })}
         title={`${inv.code}${inv.invoiceNo ? t("so", { invoiceNo: inv.invoiceNo }) : ""}`}
@@ -271,7 +271,7 @@ export function InvoiceDetailView({ invoice: inv, legs, viewer, options }: { inv
               <button type="button" onClick={() => setEditing(true)} className={BTN_GHOST}>
                 {t("sua")}
               </button>
-              <DeleteButton label={inv.code} onDelete={() => deleteFinInvoice(inv.id)} afterHref="/finance?tab=invoices" />
+              <DeleteButton label={inv.code} onDelete={() => deleteFinInvoice(inv.id)} afterHref="/finance?tab=revenue&sub=invoices" />
             </>
           ) : undefined
         }

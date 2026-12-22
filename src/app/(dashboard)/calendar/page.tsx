@@ -19,6 +19,7 @@ import { loadWaiting } from "@/lib/waiting/waiting-load";
 import { WaitingSections } from "@/components/waiting/waiting-sections";
 import { WorkWeekBoard } from "@/components/calendar/work-week/work-week-board";
 import { MyTasksView } from "@/components/my-tasks/my-tasks-view";
+import { approvalViewerOfSession } from "@/lib/approvals/approval-server";
 import { getWorkKindContext } from "@/lib/work-kind/work-kind-server";
 import { canViewAllWorkItems } from "@/lib/all-work/all-work-access";
 import { isSystemAdmin } from "@/lib/authz";
@@ -40,9 +41,11 @@ import { LiveShiftView } from "@/components/live-shift/live-shift-view";
 // ?view=week → tab "Tuần làm việc" (docs/calendar/WORK-WEEK.md): tiến độ việc + Daily Report.
 // ?view=tasks → tab "My Tasks" (trang /my-tasks cũ gộp vào, /my-tasks chuyển hướng tới đây): 3 thẻ Hôm nay / Quá hạn / Chờ tôi
 // duyệt + danh sách việc có lọc + cột phải; phạm vi Của tôi / Team / Toàn công ty theo tài khoản (OGS-56). OGS-151: 3 tab Việc của tôi ·
-// Deal tôi phụ trách · AI cần tôi xử lý (tab AI chỉ Admin hệ thống — server chỉ nạp khi isSystemAdmin). Dữ liệu: src/lib/my-work.ts,
+// Deal tôi phụ trách · AI cần tôi xử lý (OGS-187: Deal bỏ, AI theo CEO / Admin — xem dưới). Dữ liệu: src/lib/my-work.ts,
 // my-work-scope.ts, my-work-side.ts · UI: src/components/my-tasks. OGS-173: tab Việc của tôi = kế hoạch Ngày / Tuần / Tháng (?plan=
 // &date=&status=&priority=&ws=&scope=) — tải theo khoảng ngày qua src/lib/tasks/task-plan.ts (cùng hàm với GET /api/v1/tasks).
+// OGS-187: bỏ tab Deal tôi phụ trách; tab AI cần tôi xử lý chỉ CEO (ceo / v63_ceo) + Admin hệ thống (loader quyết — hasAiSection,
+// src/lib/my-work-sections-model.ts); vai trò khác chỉ có tab Việc của tôi. ?ws= nhận thêm "client:<id khách>" (lọc 1 khách).
 // ?view=team → tab "Toàn đội": công việc tuần của mọi người mình xem được, mỗi người 1 dòng (On track / Rủi ro / Off track);
 // &group=project = mỗi dự án 1 dòng (EXC-1840).
 // ?view=live → "Ca live của tôi" (OGS-64, dùng trên điện thoại): ca live giao cho mình + Check-in (src/components/live-shift/).
@@ -184,6 +187,8 @@ async function MyTasksTab({ today, params }: { today: string; params: CalendarPa
     return null;
   });
   const [workKind, viewAll] = await Promise.all([getWorkKindContext(session), canViewAllWorkItems(session)]);
+  // OGS-179: nút "Chờ tôi duyệt" — CEO / Quản trị / Manager (cùng luật với GET /api/v1/approvals/mine).
+  const canApprove = approvalViewerOfSession(session) !== null;
   if (!data) return <ScreenErrorRefresh title={t("khongTaiDuocViecCua")} message={t("daCoLoiKhiTai2")} />;
   // OGS-141: Admin / CEO — link "Mở Tất cả việc" ở Toàn công ty; người không phải Admin hệ thống mở việc bằng trang chỉ xem.
   const allWork = viewAll ? { readOnlyOpen: !isSystemAdmin(session) } : null;
@@ -198,7 +203,7 @@ async function MyTasksTab({ today, params }: { today: string; params: CalendarPa
       workspace: url.workspace ?? null,
     },
   };
-  return <MyTasksView initialData={data} scopes={scopes} side={side} workKind={workKind} allWork={allWork} initialPlan={initialPlan} />;
+  return <MyTasksView initialData={data} scopes={scopes} side={side} workKind={workKind} allWork={allWork} initialPlan={initialPlan} canApprove={canApprove} />;
 }
 
 /** Tab "Theo sản phẩm" — tải tuần đầu tiên trên server; lỗi → board tự hiện lỗi + thử lại. */

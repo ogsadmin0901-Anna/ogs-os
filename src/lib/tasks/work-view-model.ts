@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import {
   CEO_ROLE_KEYS,
   FINANCE_ROLE_KEYS,
+  isFinanceTaskReadOnly,
   MANAGER_ROLE_KEYS,
   PEOPLE_ROLE_KEYS,
   type WorkAreaValue,
@@ -55,6 +56,8 @@ export type WorkViewScope =
       kind: "all";
       /** Team của người (gán cho khách người này tạo). Bot / không có team → null. */
       ownTeamId?: string | null;
+      /** OGS-201: CEO không kèm vai Finance, không phải Admin → việc Không gian Finance chỉ xem / duyệt (isFinanceTaskReadOnly). */
+      finTaskReadOnly?: boolean;
     }
   | {
       kind: "limited";
@@ -91,7 +94,10 @@ export function workViewScopeOf(facts: ViewerFacts): WorkViewScope {
   const isManager = groups.includes("manager");
   // Manager chưa là thành viên team nào nhưng quản lý đúng 1 team → coi team đó là team của mình (khách mới tạo nhận team này).
   const ownTeamId = facts.teamId ?? (isManager && facts.managedTeamIds.length === 1 ? facts.managedTeamIds[0] : null);
-  if (groups.includes("ceo")) return { kind: "all", ownTeamId };
+  if (groups.includes("ceo")) {
+    const finTaskReadOnly = isFinanceTaskReadOnly({ isAdmin: facts.isAdmin, roleKeys: facts.roleKeys });
+    return finTaskReadOnly ? { kind: "all", ownTeamId, finTaskReadOnly } : { kind: "all", ownTeamId };
+  }
   const own = facts.teamId ? [facts.teamId] : [];
   const managed = isManager ? [...new Set([...facts.managedTeamIds, ...own])].sort() : [];
   const clientTeamIds = isManager ? managed : groups.includes("staff") ? own : [];
@@ -229,6 +235,17 @@ export function newCustomerTeamId(scope: WorkViewScope): string | null {
  */
 export function canSetCustomerTeam(scope: WorkViewScope, isBot: boolean): boolean {
   return scope.kind === "all" && !isBot;
+}
+
+/**
+ * OGS-201: mức quyền trên 1 việc Không gian Finance bị chặn với CEO chỉ xem (finTaskReadOnly): tạo / sửa / xoá (kể cả "của mình") và
+ * quản trị space. Xem, bình luận, duyệt (decideTaskReview chỉ cần xem) vẫn được.
+ */
+export const FIN_TASK_WRITE_KEYS: readonly string[] = ["issue.create", "issue.edit", "issue.edit_own", "issue.delete", "issue.delete_own", "space.manage"];
+
+/** Người xem bị chặn ghi việc ở Không gian `area` với quyền `permissionKey` (đã quy về key space — resolveSpacePermission). */
+export function finTaskWriteBlocked(scope: WorkViewScope | undefined, area: string | null | undefined, permissionKey: string): boolean {
+  return area === "FINANCE" && scope?.kind === "all" && scope.finTaskReadOnly === true && FIN_TASK_WRITE_KEYS.includes(permissionKey);
 }
 
 /** Finance chỉ đọc hồ sơ khách (kể cả khi có thêm vai trò khác). */
