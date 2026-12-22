@@ -10002,6 +10002,62 @@
         "roles": "Permissions by role",
         "agents": "Agent Control"
       }
+    },
+    "peopleHome": {
+      "tieuDe": "People Home",
+      "dangTai": "Loading…",
+      "pageError": "Couldn't load People Home",
+      "sectionError": "Couldn't load this section.",
+      "noRecruitData": "No recruitment data yet",
+      "stats": {
+        "active": "Active staff",
+        "activeHint": "Probation and Active",
+        "openPositions": "Open positions",
+        "resigned": "Resigned in 12 months",
+        "resignedHint": "Based on change history",
+        "missing": "Incomplete profiles",
+        "missingHint": "Missing date of birth, ID number, phone, emergency contact, department or contract"
+      },
+      "byDepartment": {
+        "title": "Staff by department",
+        "empty": "No active staff yet",
+        "noDepartment": "No department"
+      },
+      "byContract": {
+        "title": "Staff by contract type",
+        "empty": "No active staff yet",
+        "noContract": "No contract"
+      },
+      "soNguoi": "{count, plural, one {# person} other {# people}}",
+      "chartLabel": "{name}: {count, plural, one {# person} other {# people}}",
+      "funnel": {
+        "title": "Recruitment funnel",
+        "steps": {
+          "newCv": "New CV",
+          "screening": "Screening",
+          "interview": "Interview",
+          "offer": "Offer",
+          "hired": "Hired"
+        }
+      },
+      "upcoming": {
+        "title": "Upcoming",
+        "hint": "Next 30 days",
+        "empty": "Nothing in the next 30 days",
+        "homNay": "Today",
+        "conNgay": "In {days, plural, one {# day} other {# days}}",
+        "kind": {
+          "birthday": "Birthday",
+          "probationEnd": "Probation ends",
+          "contractEnd": "Contract ends"
+        }
+      },
+      "tasks": {
+        "title": "People tasks",
+        "empty": "No open tasks",
+        "chuaCoHan": "No due date",
+        "han": "Due {date}"
+      }
     }
   },
   "hooks": {
