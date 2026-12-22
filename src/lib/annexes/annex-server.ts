@@ -47,6 +47,7 @@ import {
   listAnnexes,
   readAnnex,
   readProjectRef,
+  returnAnnexToDraft,
   setAnnexSignedFile,
   setContractSignedFile,
   stepAnnex,
@@ -286,6 +287,15 @@ export async function stepAnnexFor(session: AuthSession, annexId: unknown, actio
   await assertCan(session, action);
   if (!isId(annexId)) throw annexNotFound();
   const moved = await stepAnnex(db, { annexId, action, userId: session.user.id });
+  refresh(moved.id);
+  return annexDto(moved);
+}
+
+/** Trả sửa phụ lục (OGS-179): chỉ người duyệt được (CEO / Quản trị — annexCan "ceo-approve"), Chờ CEO duyệt → Nháp, lý do vào audit_log. */
+export async function returnAnnexFor(session: AuthSession, annexId: unknown, reason: string, action: string): Promise<AnnexDto> {
+  await assertCan(session, "ceo-approve");
+  if (!isId(annexId)) throw annexNotFound();
+  const moved = await returnAnnexToDraft(db, { annexId, userId: session.user.id, reason, action });
   refresh(moved.id);
   return annexDto(moved);
 }

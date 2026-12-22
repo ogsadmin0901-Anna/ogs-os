@@ -102,17 +102,24 @@ export async function createFirstQuote(
 /**
  * Phiên bản mới từ bản MỚI NHẤT của nhãn (trừ bản Khách xác nhận): bản cũ → Đã thay thế, bản mới = version + 1 ở Nháp. Không gửi file
  * → dùng lại file của bản cũ. Chuyển bản cũ có điều kiện trạng thái + khoá duy nhất (brand_id, version) → gọi song song chỉ 1 lượt qua.
+ * OGS-179 (Trả sửa từ nút "Chờ tôi duyệt"): `expectStatus` = bản cũ phải còn đúng trạng thái người duyệt đang thấy (khác → 409);
+ * `returnReason` = ghi thêm 1 dòng "trả sửa: <lý do>" vào lịch sử khách của bản cũ (cùng giao dịch).
  */
-export async function createNextVersion(db: QuoteDb, input: { quoteId: string; fileUrl: string | null; userId: string }): Promise<QuoteRowSource> {
+export async function createNextVersion(
+  db: QuoteDb,
+  input: { quoteId: string; fileUrl: string | null; userId: string; expectStatus?: QuoteStatusValue; returnReason?: string },
+): Promise<QuoteRowSource> {
   try {
     return await db.$transaction(async (tx) => {
       const old = await tx.quote.findUnique({ where: { id: input.quoteId }, select: { id: true, brandId: true, clientId: true, version: true, status: true, fileUrl: true, brand: { select: { name: true } } } });
       if (!old) throw quoteNotFound();
+      if (input.expectStatus && old.status !== input.expectStatus) throw quoteConflict(quoteWrongStatusMessage(old.status as QuoteStatusValue));
       if (old.status === "CONFIRMED") throw quoteConflict(QUOTE_MSG.confirmedNoNewVersion);
       const latest = await tx.quote.findFirst({ where: { brandId: old.brandId }, orderBy: { version: "desc" }, select: { id: true } });
       if (latest?.id !== old.id || !canSupersede(old.status as QuoteStatusValue)) throw quoteConflict(QUOTE_MSG.notLatest);
       const moved = await tx.quote.updateMany({ where: { id: old.id, status: old.status }, data: { status: "SUPERSEDED" } });
       if (moved.count !== 1) throw quoteConflict(QUOTE_MSG.versionTaken);
+      if (input.returnReason) await log(tx, old.clientId, input.userId, old.brand.name, old.version, `trả sửa: ${input.returnReason}`);
       const version = old.version + 1;
       const row = await tx.quote.create({
         data: { clientId: old.clientId, brandId: old.brandId, version, fileUrl: input.fileUrl ?? old.fileUrl, createdById: input.userId },

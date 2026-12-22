@@ -5,6 +5,7 @@ import { dayOfWeek, formatDayMonth, type Ymd, weekdayLong } from "@/lib/calendar
 import { type MyWorkScope } from "@/lib/my-work-types";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { MyApprovalsButton } from "@/components/approvals/my-approvals-button";
 
 // Đầu tab "My Tasks" (Calendar ?view=tasks, OGS-56): ngày hôm nay (giờ VN) + chọn phạm vi xem (chỉ hiện khi tài khoản có hơn 1 phạm
 // vi — Trưởng phòng: Team, admin: Toàn công ty). OGS-173: 3 thẻ Hôm nay / Quá hạn / Chờ tôi duyệt thay bằng 4 ô lọc của kế hoạch
@@ -72,16 +73,24 @@ interface HeaderProps {
   load: MyTasksLoad;
   /** Nội dung bên phải ngày (thanh chế độ Ngày / Tuần / Tháng — OGS-173). */
   children?: ReactNode;
+  /** OGS-179: CEO / Quản trị / Manager — hiện nút "Chờ tôi duyệt" (server quyết). */
+  canApprove?: boolean;
 }
 
-/** Đầu tab: ngày hôm nay + (OGS-173) thanh chế độ kế hoạch + chọn phạm vi xem. 4 ô lọc nằm ở my-work-plan.tsx. */
-export function MyTasksHeader({ today, scopes, scope, onScopeChange, load, children }: HeaderProps) {
+/**
+ * Đầu tab: ngày hôm nay + (OGS-173) thanh chế độ kế hoạch + chọn phạm vi xem. 4 ô lọc nằm ở my-work-plan.tsx. OGS-179: nút "Chờ tôi
+ * duyệt" (có số đếm, bấm xổ danh sách) ở góc phải, cạnh ngày — chỉ CEO / Quản trị / Manager.
+ */
+export function MyTasksHeader({ today, scopes, scope, onScopeChange, load, children, canApprove = false }: HeaderProps) {
   const locale = useAppLocale();
   return (
     <header className="space-y-3">
-      <p className="min-w-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-        {weekdayLong(dayOfWeek(today), locale)}, {formatDayMonth(today, locale)}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+          {weekdayLong(dayOfWeek(today), locale)}, {formatDayMonth(today, locale)}
+        </p>
+        {canApprove && <MyApprovalsButton variant="desktop" />}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">{children}</div>
         {scopes.length > 1 && <ScopeToggle scopes={scopes} value={scope} disabled={load === "loading"} onChange={onScopeChange} />}

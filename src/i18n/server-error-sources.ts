@@ -1270,6 +1270,11 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   keHoachCanItNhatMotNganSach: "Kế hoạch cần ít nhất 1 ngân sách",
   keHoachToiDaNganSach: "Kế hoạch tối đa 200 ngân sách",
   moiNganSachChonMotDuAn: "Mỗi ngân sách phải chọn 1 dự án",
+  // OGS-179 — nút "Chờ tôi duyệt" (src/lib/approvals/approval-model.ts APPROVAL_MSG)
+  khongCoQuyenXemMucChoDuyet: "Bạn không có quyền xem mục chờ duyệt — chỉ CEO, Quản trị hoặc Manager",
+  maMucChoDuyetKhongHopLe: "Mã mục chờ duyệt không hợp lệ",
+  mucDaDuocNguoiKhacXuLy: "Mục này đã được người khác xử lý hoặc đã đổi trạng thái — tải lại danh sách",
+  buocDuyetDeTrinhKhongCoTraSua: "Bước Duyệt để trình không có Trả sửa — mở chi tiết để sửa thẳng bản Nháp",
   // OGS-172 — duyệt 2 cấp (src/lib/task-approval-model.ts TASK_APPROVAL_MSG, HR_FIN_MSG.ceoOnly)
   nguoiDuyetKhongDuocLa: "Người duyệt không được là chính người làm",
   chiNguoiDuyetDaChonCeo: "Chỉ Người duyệt đã chọn, CEO hoặc Quản trị được duyệt cấp 1",
