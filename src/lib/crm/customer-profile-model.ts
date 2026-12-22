@@ -1,23 +1,22 @@
 import { isClosedStatus } from "@/lib/work-item-status";
 import { countCustomerWorkFilters, effectiveDeadline, type CustomerWorkTaskFacts } from "@/lib/crm/customer-work-model";
+import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 
-// Hồ sơ khách (OGS-58) — THUẦN, dùng được cả server lẫn client. Test: customer-profile-model.test.ts.
-// 6 tab cố định trên URL (?tab=): Tổng quan · Thông tin & Đầu mối · Deal · Dự án & Việc · Hoạt động · Hợp đồng & Thanh toán
-// (tab 6 chỉ người có quyền "customer.finance.view"). Bộ lọc nằm trên URL (dealStatus, due, section) để Quay lại / Tiến
-// của trình duyệt giữ đúng tab + bộ lọc. Giá trị lạ → bỏ qua (tab lạ → Tổng quan), không báo lỗi.
+// Hồ sơ khách (OGS-58, sắp lại theo Mockup V6.3 — OGS-210) — THUẦN, dùng được cả server lẫn client. Test: customer-profile-model.test.ts.
+// Thanh tab: "Danh sách" (link về danh sách khách, giữ bộ lọc — KHÔNG phải tab) · 4 tab trên URL (?tab=): Tổng quan · Thông tin & Đầu mối
+// (gồm phần Hoạt động cũ) · Danh mục việc (cây Nhãn → Dự án → Việc → Việc con) · Vận hành thương mại (chỉ CEO / Manager / Staff có
+// commerce.view — canSeeCommerceTab). Link cũ ?tab= chuyển về tab mới gần nhất (LEGACY_TABS — spec OGS-210 mục 5). Giá trị lạ → Tổng quan.
 
 export const CUSTOMER_PROFILE_TABS = [
   { key: "overview", label: "Tổng quan" },
   { key: "info", label: "Thông tin & Đầu mối" },
-  { key: "deals", label: "Deal" },
-  { key: "work", label: "Dự án & Việc" },
-  { key: "activity", label: "Hoạt động" },
-  { key: "finance", label: "Hợp đồng & Thanh toán" },
+  { key: "catalog", label: "Danh mục việc" },
+  { key: "commerce", label: "Vận hành thương mại" },
 ] as const;
 
 export type CustomerProfileTab = (typeof CUSTOMER_PROFILE_TABS)[number]["key"];
 
-/** Mục con của tab Hoạt động (?section=) — gom 4 tab cũ. */
+/** 4 khối của phần Hoạt động (xếp dưới phần Đầu mối ở tab Thông tin & Đầu mối — OGS-210). */
 export const ACTIVITY_SECTIONS = [
   { key: "timeline", label: "Dòng thời gian" },
   { key: "activities", label: "Hoạt động" },
@@ -27,19 +26,21 @@ export const ACTIVITY_SECTIONS = [
 
 export type ActivitySection = (typeof ACTIVITY_SECTIONS)[number]["key"];
 
-/** Bộ lọc tab Deal (?dealStatus=) — theo pha deal (deal-outcome.ts). */
-export type DealStatusFilter = "open" | "won" | "lost";
+/** id khối Hoạt động trong trang (link #… cuộn tới đúng khối). */
+export const activitySectionAnchor = (section: ActivitySection) => `customer-activity-${section}`;
+
 /**
- * Bộ lọc tab Dự án & Việc mà thẻ Tổng quan dẫn tới (?due=). Tab đọc ?due= ở trình duyệt (customerWorkFilterCodec — cả các lọc
- * khác của OGS-61: today / unassigned / done); "Đến hạn" = DUE_SOON_DAYS ngày tới, tính cả hôm nay (customer-work-model.ts).
+ * Bộ lọc Hạn của tab Danh mục việc mà thẻ Tổng quan dẫn tới (?due=). Tab đọc ?due= ở trình duyệt (customerWorkFilterCodec);
+ * "Đến hạn" = DUE_SOON_DAYS ngày tới, tính cả hôm nay (customer-work-model.ts).
  */
 export type DueFilter = "soon" | "overdue";
 
+/** Dòng báo khi mở link cũ: ?tab=finance → "Hợp đồng & Thanh toán đã chuyển sang trang Nhãn hàng / Dự án". */
+export type CustomerProfileNotice = "financeMoved";
+
 export interface CustomerProfileView {
   tab: CustomerProfileTab;
-  /** Chỉ có nghĩa khi tab = activity. */
-  section: ActivitySection;
-  dealStatus: DealStatusFilter | null;
+  notice: CustomerProfileNotice | null;
 }
 
 type Raw = string | string[] | undefined;
@@ -47,76 +48,94 @@ type Raw = string | string[] | undefined;
 const first = (raw: Raw): string | undefined => (Array.isArray(raw) ? raw[0] : raw);
 
 const TAB_KEYS: ReadonlySet<string> = new Set(CUSTOMER_PROFILE_TABS.map((t) => t.key));
-const SECTION_KEYS: ReadonlySet<string> = new Set(ACTIVITY_SECTIONS.map((s) => s.key));
 
-/** Khoá tab cũ (trước OGS-58) → mục của tab Hoạt động. */
-const LEGACY_ACTIVITY_TABS: Readonly<Record<string, ActivitySection>> = {
-  timeline: "timeline",
-  activities: "activities",
-  comments: "comments",
-  history: "history",
+/** Link cũ ?tab= → tab mới (spec OGS-210 mục 5; timeline / activities / comments / history là khoá cũ trước OGS-58). */
+const LEGACY_TABS: Readonly<Record<string, { tab: CustomerProfileTab; notice?: CustomerProfileNotice }>> = {
+  deals: { tab: "overview" },
+  work: { tab: "catalog" },
+  activity: { tab: "info" },
+  timeline: { tab: "info" },
+  activities: { tab: "info" },
+  comments: { tab: "info" },
+  history: { tab: "info" },
+  finance: { tab: "overview", notice: "financeMoved" },
 };
 
 export function isCustomerProfileTab(value: unknown): value is CustomerProfileTab {
   return typeof value === "string" && TAB_KEYS.has(value);
 }
 
-export function parseDealStatus(raw: Raw): DealStatusFilter | null {
-  const v = first(raw);
-  return v === "open" || v === "won" || v === "lost" ? v : null;
-}
-
-/** Deal mở sẵn ở tab Deal (?deal=<id> — OGS-62: kết quả tìm deal, deal vừa tạo từ "+ Tạo nhanh"). Không phải id hợp lệ → null. */
+/** Deal mở sẵn (?deal=<id> — OGS-62). Tab Deal đã bỏ (OGS-210) — giữ để đọc link cũ không lỗi. Không phải id hợp lệ → null. */
 export function parseOpenDealId(raw: Raw): string | null {
   const v = first(raw);
   return typeof v === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(v) ? v : null;
 }
 
 /**
- * searchParams → tab + bộ lọc. Link cũ ?tab=timeline|activities|comments|history → tab Hoạt động đúng mục; ?compose=
- * (khung soạn ở Dòng thời gian, không kèm tab) → Hoạt động / Dòng thời gian. Bộ lọc không thuộc tab đang mở bị bỏ.
+ * searchParams → tab (+ dòng báo). Link cũ theo LEGACY_TABS; ?compose= (khung soạn ở Dòng thời gian, không kèm tab) → Thông tin & Đầu
+ * mối (phần Hoạt động). CHƯA xét quyền — trang gọi resolveCustomerProfileView để đưa tab không được thấy về Tổng quan.
  */
-export function parseCustomerProfileView(sp: { tab?: Raw; section?: Raw; dealStatus?: Raw; compose?: Raw }): CustomerProfileView {
+export function parseCustomerProfileView(sp: { tab?: Raw; compose?: Raw }): CustomerProfileView {
   const rawTab = first(sp.tab);
-  const rawSection = first(sp.section);
-  let tab: CustomerProfileTab = "overview";
-  let section: ActivitySection = rawSection && SECTION_KEYS.has(rawSection) ? (rawSection as ActivitySection) : "timeline";
-  if (rawTab && Object.hasOwn(LEGACY_ACTIVITY_TABS, rawTab)) {
-    tab = "activity";
-    section = LEGACY_ACTIVITY_TABS[rawTab];
-  } else if (isCustomerProfileTab(rawTab)) {
-    tab = rawTab;
-  } else if (rawTab === undefined && first(sp.compose)) {
-    tab = "activity";
-    section = "timeline";
+  if (rawTab && Object.hasOwn(LEGACY_TABS, rawTab)) {
+    const legacy = LEGACY_TABS[rawTab];
+    return { tab: legacy.tab, notice: legacy.notice ?? null };
   }
-  return {
-    tab,
-    section: tab === "activity" ? section : "timeline",
-    dealStatus: tab === "deals" ? parseDealStatus(sp.dealStatus) : null,
-  };
+  if (isCustomerProfileTab(rawTab)) return { tab: rawTab, notice: null };
+  if (rawTab === undefined && first(sp.compose)) return { tab: "info", notice: null };
+  return { tab: "overview", notice: null };
 }
 
-/** Đường dẫn tới 1 tab (+ bộ lọc). Tổng quan = đường dẫn gốc (không ?tab). */
+/** Tab người xem không được thấy (mở thẳng link) → Tổng quan, không trả nội dung tab (spec mục 8). */
+export function resolveCustomerProfileView(view: CustomerProfileView, visible: readonly { key: CustomerProfileTab }[]): CustomerProfileView {
+  return visible.some((t) => t.key === view.tab) ? view : { tab: "overview", notice: view.notice };
+}
+
+/** Đường dẫn tới 1 tab (+ bộ lọc / khối). Tổng quan = đường dẫn gốc (không ?tab). */
 export function customerProfileHref(
   base: string,
   tab: CustomerProfileTab,
-  filters: { section?: ActivitySection | null; dealStatus?: DealStatusFilter | null; due?: DueFilter | null } = {},
+  filters: { due?: DueFilter | null; section?: ActivitySection | null } = {},
 ): string {
+  const hash = tab === "info" && filters.section ? `#${activitySectionAnchor(filters.section)}` : "";
   if (tab === "overview") return base;
   const q = new URLSearchParams({ tab });
-  if (tab === "activity" && filters.section && filters.section !== "timeline") q.set("section", filters.section);
-  if (tab === "deals" && filters.dealStatus) q.set("dealStatus", filters.dealStatus);
-  if (tab === "work" && filters.due) q.set("due", filters.due);
-  return `${base}?${q.toString()}`;
+  if (tab === "catalog" && filters.due) q.set("due", filters.due);
+  return `${base}?${q.toString()}${hash}`;
 }
 
-/** Tab người xem thấy trên thanh tab: tab 6 chỉ khi có quyền Finance. */
-export function visibleCustomerProfileTabs(canViewFinance: boolean): (typeof CUSTOMER_PROFILE_TABS)[number][] {
-  return CUSTOMER_PROFILE_TABS.filter((t) => t.key !== "finance" || canViewFinance);
+/**
+ * Thấy / mở tab Vận hành thương mại (OGS-210 mục 8): có quyền commerce.view (như /commerce) VÀ có vai CEO, Manager hoặc Staff (OGS-166 /
+ * nhóm vai của OGS-174). Chỉ vai Finance (hoặc chỉ People) → không thấy; vừa Finance vừa Manager / Staff → vẫn thấy. CEO / Admin = phạm
+ * vi "all".
+ */
+export function canSeeCommerceTab(scope: WorkViewScope | undefined, hasCommerceView: boolean): boolean {
+  if (!hasCommerceView || !scope) return false;
+  if (scope.kind === "all") return true;
+  return scope.groups.includes("ceo") || scope.groups.includes("manager") || scope.groups.includes("staff");
 }
 
-// ---------- Dự án & Việc (dữ liệu OGS-61: dự án / task gắn khách qua bảng nối) ----------
+/** Tab người xem thấy trên thanh tab: Vận hành thương mại chỉ khi canSeeCommerceTab. */
+export function visibleCustomerProfileTabs(canSeeCommerce: boolean): (typeof CUSTOMER_PROFILE_TABS)[number][] {
+  return CUSTOMER_PROFILE_TABS.filter((t) => t.key !== "commerce" || canSeeCommerce);
+}
+
+// ---------- Tab "Danh sách": về danh sách khách, giữ bộ lọc ----------
+
+/** Khoá sessionStorage giữ phần ?… của danh sách khách (theo space) — danh sách ghi, nút "Danh sách" ở hồ sơ đọc. */
+export const customerListSearchKey = (spaceId: string) => `ogs:customer-list-search:${spaceId}`;
+
+const LIST_SEARCH_MAX = 2000;
+
+/** Link về danh sách khách: kèm bộ lọc đã lưu nếu hợp lệ ("?…", không quá dài, không chứa # / xuống dòng); không thì trang gốc. */
+export function customerListHref(spaceId: string, storedSearch: string | null | undefined): string {
+  const base = `/spaces/${spaceId}/customers`;
+  if (typeof storedSearch !== "string" || storedSearch.length < 2 || storedSearch.length > LIST_SEARCH_MAX) return base;
+  if (!storedSearch.startsWith("?") || /[#\s]/.test(storedSearch)) return base;
+  return `${base}${storedSearch}`;
+}
+
+// ---------- Danh mục việc / Tổng quan (dữ liệu OGS-61: dự án / task gắn khách qua bảng nối) ----------
 
 /** Dự án "đang chạy" = chưa Hoàn thành, không Tạm dừng, không Đã huỷ. */
 const STOPPED_PROJECT: ReadonlySet<string> = new Set(["DONE", "PAUSED", "CANCELLED"]);
@@ -144,7 +163,7 @@ export interface WorkSummaryTask extends CustomerWorkTaskFacts {
 
 export interface CustomerWorkSummary<T extends WorkSummaryTask> {
   runningProjects: number;
-  /** Cùng luật bộ lọc của tab Dự án & Việc (customer-work-model.ts) — thẻ bấm xuống thấy đúng số việc. */
+  /** Cùng luật bộ lọc Hạn của tab Danh mục việc (customer-work-model.ts) — thẻ bấm xuống thấy đúng số việc. */
   soon: number;
   overdue: number;
   /** Việc chưa xong có hạn gần nhất (việc quá hạn lâu nhất đứng đầu). null = không có. */

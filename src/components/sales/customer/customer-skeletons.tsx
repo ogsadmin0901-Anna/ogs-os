@@ -71,11 +71,6 @@ export function CustomerTabSkeleton({ tab }: { tab: CustomerTab }) {
             </div>
           ))}
         </div>
-      ) : tab === "activity" ? (
-        <>
-          <Bone className="h-10 w-full rounded-lg" />
-          <FeedSkeleton />
-        </>
       ) : tab === "info" ? (
         <div className="grid gap-4 lg:grid-cols-2">
           {Array.from({ length: 2 }, (_, i) => (
@@ -99,6 +94,16 @@ export function CustomerTabSkeleton({ tab }: { tab: CustomerTab }) {
           <ListSkeleton />
         </>
       )}
+    </div>
+  );
+}
+
+/** 1 khối của phần Hoạt động (tab Thông tin & Đầu mối — OGS-210) đang tải. */
+export function CustomerFeedSkeleton() {
+  const t = useTranslations("components.sales.customer.customerSkeletons");
+  return (
+    <div aria-busy="true" aria-label={t("dangTai")}>
+      <FeedSkeleton />
     </div>
   );
 }

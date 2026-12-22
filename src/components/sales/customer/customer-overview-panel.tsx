@@ -74,18 +74,18 @@ export function CustomerOverviewPanel({ base, customerId, brief, work, lastInter
       {/* OGS-176: Báo giá có phiên bản theo Nhãn — duyệt, gửi khách, lưu xác nhận của khách. */}
       <CustomerQuotesBlock customerId={customerId} />
 
-      <Block title={t("duAn")} icon="todo" goLabel={t("diToiDuAn")} goHref={customerProfileHref(base, "work")}>
+      <Block title={t("duAn")} icon="todo" goLabel={t("diToiDuAn")} goHref={customerProfileHref(base, "catalog")}>
         {work.ok ? <RunningProjects projects={work.value.projects} /> : <TabError compact />}
       </Block>
 
-      <Block title={t("hoatDong")} icon="activity" goLabel={t("diToiHoatDong")} goHref={customerProfileHref(base, "activity")}>
+      <Block title={t("hoatDong")} icon="activity" goLabel={t("diToiHoatDong")} goHref={customerProfileHref(base, "info", { section: "timeline" })}>
         {lastInteraction.ok ? (
           <Cards>
             <StatCard
               label={t("tuongTacCuoi")}
               value={lastInteraction.value ? formatVnDate(lastInteraction.value.at) : null}
               sub={lastInteraction.value ? (INTERACTION_LABEL(t)[lastInteraction.value.kind] ?? t("hoatDong")) : undefined}
-              href={customerProfileHref(base, "activity")}
+              href={customerProfileHref(base, "info", { section: "activities" })}
             />
           </Cards>
         ) : (
@@ -93,7 +93,7 @@ export function CustomerOverviewPanel({ base, customerId, brief, work, lastInter
         )}
       </Block>
 
-      <Block title={t("viec")} icon="todo" goLabel={t("diToiDuAnViec")} goHref={customerProfileHref(base, "work")} wide>
+      <Block title={t("viec")} icon="todo" goLabel={t("diToiDuAnViec")} goHref={customerProfileHref(base, "catalog")} wide>
         {ws ? (
           <Cards wide>
             <StatCard
@@ -101,15 +101,15 @@ export function CustomerOverviewPanel({ base, customerId, brief, work, lastInter
               sub={t("trongNgayToi", { DUE_SOON_DAYS })}
               value={countOrNone(ws.soon)}
               tone="amber"
-              href={customerProfileHref(base, "work", { due: "soon" })}
+              href={customerProfileHref(base, "catalog", { due: "soon" })}
             />
-            <StatCard label={t("viecQuaHan")} value={countOrNone(ws.overdue)} tone="red" href={customerProfileHref(base, "work", { due: "overdue" })} />
+            <StatCard label={t("viecQuaHan")} value={countOrNone(ws.overdue)} tone="red" href={customerProfileHref(base, "catalog", { due: "overdue" })} />
             <StatCard
               label={t("viecTiepTheo")}
               value={next ? next.title : null}
               sub={next?.due ? t("han", { value: formatDeadline(next.due) }) : undefined}
               text
-              href={next ? workItemHref(next.spaceId, next.id) : customerProfileHref(base, "work")}
+              href={next ? workItemHref(next.spaceId, next.id) : customerProfileHref(base, "catalog")}
             />
           </Cards>
         ) : (

@@ -150,7 +150,9 @@
                 "khongMoDuocKhachHang": "Không mở được khách hàng",
                 "hoSoKhachHang": "Hồ sơ khách hàng",
                 "noiDung": "Nội dung",
-                "binhLuanVeKhachHang": "Bình luận về khách hàng"
+                "binhLuanVeKhachHang": "Bình luận về khách hàng",
+                "hopDongDaChuyen": "Hợp đồng & Thanh toán đã chuyển sang trang Nhãn hàng / Dự án. Trong lúc chờ, người có quyền xem hợp đồng và hoá đơn ở mục Tài chính.",
+                "hoatDong": "Hoạt động"
               }
             },
             "loading": {
@@ -6328,6 +6330,67 @@
             "CONFIRMED": "Khách xác nhận",
             "SUPERSEDED": "Đã thay thế"
           }
+        },
+        "customerWorkCatalog": {
+          "title": "Danh mục việc",
+          "tomTat": "{projects} dự án · {tasks} việc",
+          "chuaCoViec": "Chưa có việc",
+          "chuaCoViecGoiY": "Dự án và việc của khách sẽ hiện ở đây, xếp theo Nhãn → Dự án → Việc → Việc con.",
+          "chuaCoQuyenGan": "Bạn chưa có quyền gắn việc cho khách này.",
+          "ganDuAn": "Gắn dự án có sẵn",
+          "ganViec": "Gắn việc có sẵn",
+          "taoViec": "Tạo việc",
+          "locTheoCot": "Lọc theo cột",
+          "locMaTieuDe": "Tìm theo mã hoặc tiêu đề",
+          "locPic": "Lọc theo PIC",
+          "locHan": "Lọc theo hạn",
+          "locTrangThai": "Lọc theo trạng thái",
+          "tatCaPic": "Mọi PIC",
+          "tatCaHan": "Mọi hạn",
+          "tatCaTrangThai": "Mọi trạng thái",
+          "chuaGiao": "Chưa giao",
+          "xoaLoc": "Xoá lọc",
+          "chiHienMotPhan": "Chỉ hiện {count} việc mới nhất của khách.",
+          "nhan": "Nhãn",
+          "nhom": "Nhóm",
+          "chuaGanNhan": "Chưa gắn nhãn",
+          "daLuuTru": "Đã lưu trữ",
+          "demNhom": "{projects} dự án · {tasks} việc",
+          "nhanTrong": "Nhãn này chưa có dự án hay việc.",
+          "duAn": "Dự án",
+          "moDuAn": "Mở dự án",
+          "demViec": "{count} việc",
+          "duAnTrong": "Dự án chưa có việc nào.",
+          "khongThuocDuAn": "Không thuộc dự án",
+          "ma": "Mã",
+          "tieuDe": "Tiêu đề",
+          "pic": "PIC",
+          "han": "Hạn",
+          "trangThai": "Trạng thái",
+          "moViecCon": "Mở việc con của {label}",
+          "thuViecCon": "Thu việc con của {label}",
+          "demViecCon": "{count} việc con",
+          "viecCon": "Việc con",
+          "moBanGoc": "Mở bản gốc",
+          "mo": "Mở",
+          "moViecCha": "Mở việc cha",
+          "moRong": "Mở {name}",
+          "thu": "Thu {name}",
+          "go": "Gỡ",
+          "goNhanKhoiKhach": "Gỡ {label} khỏi khách",
+          "goKhoiKhach": "Gỡ {label} khỏi khách?",
+          "chiGoLienKet": "Chỉ gỡ liên kết với khách — dự án / việc gốc vẫn giữ nguyên.",
+          "daGo": "Đã gỡ {label}",
+          "chuaGoDuoc": "Chưa gỡ được, thử lại",
+          "huy": "Huỷ",
+          "dangGo": "Đang gỡ…",
+          "daTao": "Đã tạo {code}",
+          "moViec": "Mở việc"
+        },
+        "customerCommerceTab": {
+          "title": "Vận hành thương mại",
+          "moTa": "Hồ sơ vận hành của khách này. Danh sách mọi khách vẫn xem ở trang Commerce Operations.",
+          "loaiHoSo": "Loại hồ sơ vận hành"
         }
       },
       "reports": {
@@ -9946,12 +10009,11 @@
       "history": "Lịch sử thay đổi"
     },
     "customerProfileTab": {
+      "list": "Danh sách",
       "overview": "Tổng quan",
       "info": "Thông tin & Đầu mối",
-      "deals": "Deal",
-      "work": "Dự án & Việc",
-      "activity": "Hoạt động",
-      "finance": "Hợp đồng & Thanh toán"
+      "catalog": "Danh mục việc",
+      "commerce": "Vận hành thương mại"
     },
     "customerColumn": {
       "name": "Khách hàng",

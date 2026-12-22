@@ -26,6 +26,7 @@ export function CommerceOpsTab({
   canManage,
   filtered,
   clearFiltersHref,
+  customer,
 }: {
   tab: CommerceTab;
   rows: OpsRecordRow[];
@@ -33,6 +34,8 @@ export function CommerceOpsTab({
   /** Đang lọc mà có hồ sơ ở tab (rỗng → "Không có kết quả"). */
   filtered: boolean;
   clearFiltersHref: string;
+  /** Hồ sơ khách (tab Vận hành thương mại — OGS-210): "Áp mẫu quy trình" chọn sẵn khách này. /commerce không truyền. */
+  customer?: { id: string };
 }) {
   const { t } = useCommerceT();
   const router = useRouter();
@@ -44,7 +47,7 @@ export function CommerceOpsTab({
   // khách trong Clients ngay trong hộp.
   const addButton = (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <ApplyTemplateButton className={OS_ACTION_CLASS} />
+      <ApplyTemplateButton customer={customer} className={OS_ACTION_CLASS} />
       {canManage && (
         <button type="button" data-commerce-create onClick={() => setCreating(true)} className={OS_ACTION_CLASS}>
           <Plus size={12} aria-hidden /> {t("list.add")}

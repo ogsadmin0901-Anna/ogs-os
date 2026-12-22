@@ -150,7 +150,9 @@
                 "khongMoDuocKhachHang": "Couldn't open the customer",
                 "hoSoKhachHang": "Customer profile",
                 "noiDung": "Content",
-                "binhLuanVeKhachHang": "Comments on customer"
+                "binhLuanVeKhachHang": "Comments on customer",
+                "hopDongDaChuyen": "Contracts & Payments have moved to the Brand / Project pages. Meanwhile, people with access can view contracts and invoices in Finance.",
+                "hoatDong": "Activity"
               }
             },
             "loading": {
@@ -6328,6 +6330,67 @@
             "CONFIRMED": "Customer confirmed",
             "SUPERSEDED": "Superseded"
           }
+        },
+        "customerWorkCatalog": {
+          "title": "Work catalog",
+          "tomTat": "{projects} projects · {tasks} tasks",
+          "chuaCoViec": "No work yet",
+          "chuaCoViecGoiY": "Projects and tasks of this client appear here, grouped Brand → Project → Task → Subtask.",
+          "chuaCoQuyenGan": "You do not have permission to link work to this client.",
+          "ganDuAn": "Link existing project",
+          "ganViec": "Link existing task",
+          "taoViec": "Create task",
+          "locTheoCot": "Filter by column",
+          "locMaTieuDe": "Search code or title",
+          "locPic": "Filter by PIC",
+          "locHan": "Filter by due date",
+          "locTrangThai": "Filter by status",
+          "tatCaPic": "All PICs",
+          "tatCaHan": "Any due date",
+          "tatCaTrangThai": "All statuses",
+          "chuaGiao": "Unassigned",
+          "xoaLoc": "Clear filters",
+          "chiHienMotPhan": "Showing only the {count} newest tasks of this client.",
+          "nhan": "Brand",
+          "nhom": "Group",
+          "chuaGanNhan": "No brand",
+          "daLuuTru": "Archived",
+          "demNhom": "{projects} projects · {tasks} tasks",
+          "nhanTrong": "This brand has no projects or tasks yet.",
+          "duAn": "Project",
+          "moDuAn": "Open project",
+          "demViec": "{count} tasks",
+          "duAnTrong": "This project has no tasks yet.",
+          "khongThuocDuAn": "Not in a project",
+          "ma": "Code",
+          "tieuDe": "Title",
+          "pic": "PIC",
+          "han": "Due",
+          "trangThai": "Status",
+          "moViecCon": "Show subtasks of {label}",
+          "thuViecCon": "Hide subtasks of {label}",
+          "demViecCon": "{count} subtasks",
+          "viecCon": "Subtask",
+          "moBanGoc": "Open original",
+          "mo": "Open",
+          "moViecCha": "Open parent task",
+          "moRong": "Expand {name}",
+          "thu": "Collapse {name}",
+          "go": "Unlink",
+          "goNhanKhoiKhach": "Unlink {label} from this client",
+          "goKhoiKhach": "Unlink {label} from this client?",
+          "chiGoLienKet": "Only the link to this client is removed — the original project / task stays.",
+          "daGo": "Unlinked {label}",
+          "chuaGoDuoc": "Could not unlink, try again",
+          "huy": "Cancel",
+          "dangGo": "Unlinking…",
+          "daTao": "Created {code}",
+          "moViec": "Open task"
+        },
+        "customerCommerceTab": {
+          "title": "Commerce operations",
+          "moTa": "Operation profiles of this client. The list for all clients stays on the Commerce Operations page.",
+          "loaiHoSo": "Operation profile type"
         }
       },
       "reports": {
@@ -9946,12 +10009,11 @@
       "history": "Change history"
     },
     "customerProfileTab": {
+      "list": "List",
       "overview": "Overview",
       "info": "Info & Contacts",
-      "deals": "Deal",
-      "work": "Projects & Tasks",
-      "activity": "Activity",
-      "finance": "Contracts & Payments"
+      "catalog": "Work catalog",
+      "commerce": "Commerce operations"
     },
     "customerColumn": {
       "name": "Customer",
