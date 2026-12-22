@@ -187,7 +187,11 @@ test("vai trò được mở đúng khu của mình", () => {
 
 test("AC7: người chưa có vai trò V6.3 không bị chặn mới ở trang có sẵn (trang tự kiểm như cũ); trang tạm V6.3 vẫn kiểm quyền", () => {
   const legacy = ctxOf(null);
-  for (const path of ["/finance", "/data-hub", "/hr/employees/e1", "/crm", "/projects", "/ceo", "/users"]) assert.equal(allows(path, legacy), true, path);
+  for (const path of ["/data-hub", "/hr/employees/e1", "/crm", "/projects", "/ceo", "/users"]) assert.equal(allows(path, legacy), true, path);
+  // OGS-201: /finance chặn cả người dùng cũ thiếu quyền Finance (vd HR cũ) — có finance.view thì qua.
+  for (const path of ["/finance", "/finance?tab=revenue&sub=contracts", "/finance/contracts/c1"]) assert.equal(allows(path, legacy), false, path);
+  const legacyFinance: V63GateContext = { isV63: false, has: (p) => p === "finance.view" };
+  assert.equal(allows("/finance", legacyFinance), true);
   assert.equal(allows("/spaces/ghost", ctxOf(null, { spaceType: null })), true);
   for (const path of ["/overview/ceo", "/module-map", "/commercial-ops", "/overview/people"]) assert.equal(allows(path, legacy), false, path);
   // Admin hệ thống (has = mọi khoá thường) mở được trang tạm.

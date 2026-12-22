@@ -3027,7 +3027,9 @@
         "timMaVENTenMa": "Search VEN code, name, tax code…",
         "outstanding": "Outstanding",
         "daysOverdue": "Days Overdue",
-        "loaiDoanhThu": "Revenue type"
+        "loaiDoanhThu": "Revenue type",
+        "chuaCoDuLieu": "No data",
+        "khongCoBanGhiTheoBoLoc": "No records match the selected filters."
       },
       "annexes": {
         "hoacDanLink": "or paste a link",
@@ -3098,6 +3100,55 @@
           "SIGNED": "Signed",
           "PROJECT_ISSUED": "PRJ issued"
         }
+      },
+      "frame": {
+        "thanhTab": "Finance tabs",
+        "mucCon": "Sections of {tab}",
+        "boLocChung": "Shared filters",
+        "client": "Client",
+        "brand": "Brand",
+        "tatCa": "All",
+        "khongGan": "Not linked",
+        "trangThai": "Status",
+        "tuDen": "From – To",
+        "thangNay": "This month",
+        "thangTruoc": "Last month",
+        "xoaBoLoc": "Clear filters",
+        "dangTai": "Loading Finance data…",
+        "daTra": "Paid",
+        "chuaTra": "Unpaid",
+        "dangXayDung": "Under construction"
+      },
+      "dashboard": {
+        "tinhTheoNgay": "Figures as of {date} (the To date of the filter).",
+        "doanhThuThang": "Recognized revenue of the month (excl. VAT)",
+        "doanhThuGoiY": "Revenue invoices only — deposits and collections on behalf excluded",
+        "soDuNganHang": "Bank balance",
+        "toiNgay": "Money in minus money out up to {date}",
+        "khongTheoBoLoc": "Not affected by the Client/Brand filter",
+        "phaiThu": "Receivables (AR)",
+        "phaiThuGoiY": "Revenue invoices not fully collected as of {date} (incl. VAT)",
+        "phaiTra": "Payables (AP)",
+        "phaiTraGoiY": "Expenses not yet paid as of {date} (incl. VAT)",
+        "pnlTieuDe": "P&L for the last 3 months",
+        "pnlGoiY": "Actual figures, excl. VAT — same lines and calculation as the P&L tab",
+        "chuaCoDuLieu": "No data for the selected filters."
+      },
+      "tasks": {
+        "tieuDe": "FIN tasks",
+        "goiY": "Tasks in the Finance area, the same records as the Tasks screen · {shown}/{total} tasks",
+        "ma": "Key",
+        "ten": "Title",
+        "nguoiLam": "Assignee",
+        "chuaGan": "Unassigned",
+        "han": "Due",
+        "trangThai": "Status",
+        "moViec": "Open task",
+        "chuaCoDuLieu": "No data",
+        "chuaCoDuLieuGoiY": "No FIN tasks match the filters. Only tasks you can see on the Tasks screen are listed (HR & FIN space members).",
+        "chuaCoHan": "No due date",
+        "ghiChuHan": "From–To filters by due date. Tasks without a due date are always listed, at the bottom.",
+        "conNua": "{n} more tasks — narrow the filters to see them"
       }
     },
     "goals": {
@@ -10411,14 +10462,15 @@
       "OUT": "Out"
     },
     "financeTab": {
-      "contracts": "Contracts",
-      "invoices": "Invoices",
-      "expenses": "Expenses",
-      "bank": "Bank transactions",
-      "vendors": "Vendors",
-      "pnl": "Revenue / Cost / Profit",
-      "locks": "Period locks",
-      "annexes": "Annexes"
+      "dashboard": "Dashboard",
+      "tasks": "Tasks",
+      "revenue": "Revenue & Invoice",
+      "expense": "Expense & Payment",
+      "bank": "Bank Transactions",
+      "reconciliation": "Bank Reconciliation",
+      "arap": "AR & AP Tracker",
+      "pnl": "P&L",
+      "model2027": "Financial Model 2027"
     },
     "finContractStatus": {
       "REVIEW": "Contract under review",
@@ -10878,6 +10930,15 @@
       "client": "Clients",
       "finance_legal": "Finance – Legal",
       "people": "People"
+    },
+    "financeSub": {
+      "invoices": "Invoices",
+      "contracts": "Contracts",
+      "annexes": "Annexes",
+      "expenses": "Expenses",
+      "vendors": "Vendors",
+      "report": "Report",
+      "locks": "Period locks"
     }
   },
   "serverErrors": {
@@ -12027,6 +12088,7 @@
     "khoaQuyenKhongCoTrong": "This permission key isn't in the catalog",
     "chonKhongGianChoViec": "Choose an area for the task",
     "vaiTroCuaBanKhongDuocTao": "Your role can't create tasks in this area",
+    "ceoChiXemVaDuyetViecFin": "CEO can only view and approve Finance tasks — Finance, Accountant or Admin create, edit and delete FIN tasks",
     "chonNhanCuaKhach": "Choose the client's brand",
     "nhanKhongThuocKhach": "The brand doesn't belong to the selected client",
     "nhanNayDaAn": "This brand is hidden — choose another one",

@@ -19,6 +19,7 @@ import {
   assertOptionalId,
   assertOptionalSameSpaceFk,
   assertOptionalSpaceMemberUser,
+  assertFinTaskWritable,
   assertOwnedBulkAccess,
   assertSameSpaceFk,
   assertSubtaskAccess,
@@ -118,6 +119,7 @@ const BULK_ITEM_SELECT = {
   assigneeId: true,
   ownerId: true,
   backlogOrder: true,
+  area: true,
 } satisfies Prisma.WorkItemSelect;
 type BulkItem = Prisma.WorkItemGetPayload<{ select: typeof BULK_ITEM_SELECT }>;
 
@@ -146,6 +148,8 @@ async function loadBulkItems(session: AuthSession, ids: string[]): Promise<{ spa
 async function assertCanEditIds(session: AuthSession, ids: string[]): Promise<string | null> {
   if (ids.length === 0) return null;
   const { spaceId, items } = await loadBulkItems(session, ids);
+  // OGS-201: CEO chỉ xem / duyệt việc FIN — đổi trạng thái / sprint hàng loạt cũng bị chặn.
+  assertFinTaskWritable(session, items.map((item) => item.area));
   if (spaceId) await assertOwnedBulkAccess(session, spaceId, "issue.edit", items.map(ownersOf));
   return spaceId;
 }
@@ -173,6 +177,7 @@ async function assertCanReorder(session: AuthSession, orderedIds: string[], move
   if (ids.length === 0) return null;
   const { spaceId, items } = await loadBulkItems(session, ids);
   if (!spaceId) return null;
+  assertFinTaskWritable(session, items.map((item) => item.area));
   const moving = new Set(moveIds);
   await assertOwnedBulkAccess(session, spaceId, "issue.edit", items.filter((item) => moving.has(item.id)).map(ownersOf));
   if (await canAccessSpace(session, spaceId, "issue.edit")) return spaceId;

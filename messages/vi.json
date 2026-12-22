@@ -3027,7 +3027,9 @@
         "timMaVENTenMa": "Tìm mã VEN, tên, mã số thuế…",
         "outstanding": "Còn phải thu",
         "daysOverdue": "Số ngày quá hạn",
-        "loaiDoanhThu": "Loại doanh thu"
+        "loaiDoanhThu": "Loại doanh thu",
+        "chuaCoDuLieu": "Chưa có dữ liệu",
+        "khongCoBanGhiTheoBoLoc": "Không có bản ghi nào theo bộ lọc đang chọn."
       },
       "annexes": {
         "hoacDanLink": "hoặc dán link",
@@ -3098,6 +3100,55 @@
           "SIGNED": "Đã ký",
           "PROJECT_ISSUED": "Đã cấp PRJ"
         }
+      },
+      "frame": {
+        "thanhTab": "Các tab Finance",
+        "mucCon": "Mục con của {tab}",
+        "boLocChung": "Bộ lọc chung",
+        "client": "Client",
+        "brand": "Brand",
+        "tatCa": "Tất cả",
+        "khongGan": "Không gắn",
+        "trangThai": "Trạng thái",
+        "tuDen": "Từ ngày – Đến ngày",
+        "thangNay": "Tháng này",
+        "thangTruoc": "Tháng trước",
+        "xoaBoLoc": "Xóa bộ lọc",
+        "dangTai": "Đang tải dữ liệu Finance…",
+        "daTra": "Đã trả",
+        "chuaTra": "Chưa trả",
+        "dangXayDung": "Đang xây dựng"
+      },
+      "dashboard": {
+        "tinhTheoNgay": "Số liệu tính tới ngày {date} (ngày Đến của bộ lọc).",
+        "doanhThuThang": "Doanh thu ghi nhận tháng (chưa VAT)",
+        "doanhThuGoiY": "Chỉ hóa đơn loại Doanh thu — không gồm Đặt cọc và Thu hộ",
+        "soDuNganHang": "Số dư ngân hàng",
+        "toiNgay": "Tiền vào trừ tiền ra tới ngày {date}",
+        "khongTheoBoLoc": "Không theo bộ lọc Client/Brand",
+        "phaiThu": "Phải thu (AR)",
+        "phaiThuGoiY": "Hóa đơn Doanh thu chưa thu đủ tới ngày {date} (gồm VAT)",
+        "phaiTra": "Phải trả (AP)",
+        "phaiTraGoiY": "Khoản chi chưa trả tới ngày {date} (gồm VAT)",
+        "pnlTieuDe": "P&L 3 tháng gần nhất",
+        "pnlGoiY": "Số thực tế, trước VAT — cùng dòng và cách tính của tab P&L",
+        "chuaCoDuLieu": "Chưa có dữ liệu theo bộ lọc đang chọn."
+      },
+      "tasks": {
+        "tieuDe": "Việc FIN",
+        "goiY": "Việc thuộc Không gian Finance, cùng bản ghi với màn Công việc · {shown}/{total} việc",
+        "ma": "Mã",
+        "ten": "Tên",
+        "nguoiLam": "Người làm",
+        "chuaGan": "Chưa gán",
+        "han": "Hạn",
+        "trangThai": "Trạng thái",
+        "moViec": "Mở việc",
+        "chuaCoDuLieu": "Chưa có dữ liệu",
+        "chuaCoDuLieuGoiY": "Không có việc FIN nào theo bộ lọc. Chỉ hiện việc bạn xem được ở màn Công việc (cần là thành viên nhóm HR & FIN).",
+        "chuaCoHan": "Chưa có hạn",
+        "ghiChuHan": "Lọc Từ–Đến theo hạn của việc. Việc chưa có hạn luôn hiện, xếp cuối bảng.",
+        "conNua": "Còn {n} việc nữa — thu hẹp bộ lọc để xem"
       }
     },
     "goals": {
@@ -10411,14 +10462,15 @@
       "OUT": "Ra"
     },
     "financeTab": {
-      "contracts": "Hợp đồng",
-      "invoices": "Hóa đơn",
-      "expenses": "Khoản chi",
-      "bank": "Giao dịch NH",
-      "vendors": "Nhà cung cấp",
-      "pnl": "Doanh thu / Chi phí / Lợi nhuận",
-      "locks": "Khóa kỳ",
-      "annexes": "Phụ lục"
+      "dashboard": "Dashboard",
+      "tasks": "Tasks",
+      "revenue": "Revenue & Invoice",
+      "expense": "Expense & Payment",
+      "bank": "Bank Transactions",
+      "reconciliation": "Bank Reconciliation",
+      "arap": "AR & AP Tracker",
+      "pnl": "P&L",
+      "model2027": "Financial Model 2027"
     },
     "finContractStatus": {
       "REVIEW": "Đang review HD",
@@ -10878,6 +10930,15 @@
       "client": "Clients",
       "finance_legal": "Finance – Pháp lý",
       "people": "People"
+    },
+    "financeSub": {
+      "invoices": "Hóa đơn",
+      "contracts": "Hợp đồng",
+      "annexes": "Phụ lục",
+      "expenses": "Khoản chi",
+      "vendors": "Nhà cung cấp",
+      "report": "Báo cáo",
+      "locks": "Khóa kỳ"
     }
   },
   "serverErrors": {
@@ -12027,6 +12088,7 @@
     "khoaQuyenKhongCoTrong": "Khoá quyền không có trong danh mục",
     "chonKhongGianChoViec": "Chọn Không gian cho việc",
     "vaiTroCuaBanKhongDuocTao": "Vai trò của bạn không được tạo việc ở Không gian này",
+    "ceoChiXemVaDuyetViecFin": "CEO chỉ xem và duyệt việc Finance — tạo, sửa, xoá việc FIN do Finance, Kế toán hoặc Quản trị làm",
     "chonNhanCuaKhach": "Chọn nhãn của khách",
     "nhanKhongThuocKhach": "Nhãn không thuộc khách đã chọn",
     "nhanNayDaAn": "Nhãn này đã ẩn — chọn nhãn khác",

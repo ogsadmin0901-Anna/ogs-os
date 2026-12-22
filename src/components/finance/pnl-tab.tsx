@@ -37,7 +37,11 @@ import { cn } from "@/lib/utils";
 const KINDS: PeriodKind[] = ["month", "quarter", "year"];
 const STRONG_ROWS = new Set(["GROSS", "PROFIT"]);
 
-export function PnlTab({ view, locale, nowIso }: { view: PnlView; locale: FinLocale; nowIso: string }) {
+/**
+ * `inFrame` (OGS-201): tab P&L của khung 9 tab V6.3 — ô Client / Brand của bộ lọc chung thay ô Khách riêng (ẩn ô Khách); `keep` = tham số
+ * của bộ lọc chung cần giữ khi đổi kỳ / bộ lọc trong tab (From–To).
+ */
+export function PnlTab({ view, locale, nowIso, inFrame, keep }: { view: PnlView; locale: FinLocale; nowIso: string; inFrame?: boolean; keep?: Record<string, string> }) {
   const t = finMessages(locale);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -48,7 +52,7 @@ export function PnlTab({ view, locale, nowIso }: { view: PnlView; locale: FinLoc
   const filterCount = Object.values(filters).filter(Boolean).length;
 
   const go = (periodKey: string, next: PnlFilters) =>
-    startTransition(() => router.push(`/finance?${pnlQuery(periodKey, next, { tab: "pnl" })}`, { scroll: false }));
+    startTransition(() => router.push(`/finance?${pnlQuery(periodKey, next, { tab: "pnl", ...keep })}`, { scroll: false }));
   const setFilter = (key: keyof PnlFilters, value: string) => go(view.periodKey, { ...filters, [key]: value || null });
 
   const periodOptions = periodChoices(period.kind, new Date(nowIso), view.periodKey).map((k) => ({ value: k, label: periodLabel(k, locale, t) }));
@@ -95,15 +99,17 @@ export function PnlTab({ view, locale, nowIso }: { view: PnlView; locale: FinLoc
           </button>
         </div>
         <div className={cn("mb-3 flex-wrap items-center gap-2", filtersOpen ? "flex" : "hidden sm:flex")}>
-          <CustomSelect
-            variant="filter"
-            label={t.filters.customer}
-            allValue=""
-            value={filters.customerId ?? ""}
-            onChange={(v) => setFilter("customerId", v)}
-            options={[allOpt, ...view.options.customers]}
-            aria-label={t.filters.customer}
-          />
+          {!inFrame && (
+            <CustomSelect
+              variant="filter"
+              label={t.filters.customer}
+              allValue=""
+              value={filters.customerId ?? ""}
+              onChange={(v) => setFilter("customerId", v)}
+              options={[allOpt, ...view.options.customers]}
+              aria-label={t.filters.customer}
+            />
+          )}
           <CustomSelect
             variant="filter"
             label={t.filters.project}
@@ -297,7 +303,7 @@ function UnclassifiedCard({ view, locale, t }: { view: PnlView; locale: FinLocal
             columns={expenseCols}
             rows={expenses}
             rowKey={(r) => r.id}
-            openHref={(r) => `/finance?tab=expenses&edit=${encodeURIComponent(r.id)}`}
+            openHref={(r) => `/finance?tab=expense&sub=expenses&edit=${encodeURIComponent(r.id)}`}
             openLabel={u.editExpense}
             mobileOpenLabel={u.editExpense}
             empty={none}
