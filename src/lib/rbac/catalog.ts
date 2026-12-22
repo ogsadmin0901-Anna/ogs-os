@@ -161,6 +161,13 @@ export const PERMISSIONS = [
   { key: "money.collected.view", module: "finance", label: "Xem Đã thu, Còn phải thu, Ngân sách" },
   { key: "task.approve_submit", module: "approvals", label: "Duyệt việc để trình lên CEO (Manager)" },
   { key: "task.approve_final", module: "approvals", label: "Duyệt cuối (CEO)" },
+
+  // ── V6.3 Chấm công & OT (OGS-195) — chỉ cấp cho vai v63_* (V63_OT_GRANTS). Máy chủ kiểm thêm vai V6.3 (gửi: Commercial Staff; duyệt:
+  // Manager cùng team / People / CEO theo cấp của phiếu; báo cáo: People, CEO; khoá kỳ: People) — src/lib/attendance/ot-server.ts.
+  { key: "ot.submit", module: "attendance", label: "Gửi phiếu OT, sửa và gửi lại phiếu bị trả sửa (Commercial Staff)" },
+  { key: "ot.approve", module: "attendance", label: "Duyệt / trả sửa phiếu OT ở cấp của mình (Manager, People, CEO)" },
+  { key: "ot.report", module: "attendance", label: "Xem báo cáo Chấm công & OT, xuất Excel" },
+  { key: "ot.period.lock", module: "attendance", label: "Khoá kỳ chấm công & OT" },
 ] as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
@@ -194,6 +201,7 @@ export const PERMISSION_MODULES: { key: string; label: string }[] = [
   { key: "commercialOps", label: "Commercial Operations" },
   { key: "people", label: "People" },
   { key: "approvals", label: "Duyệt việc" },
+  { key: "attendance", label: "Chấm công & OT" },
 ];
 
 /**
@@ -317,6 +325,19 @@ export const V63_ACCOUNT_GRANTS: Record<"v63_ceo" | "v63_ppl", PermissionKey[]> 
   v63_ppl: ["users.view", "users.create", "users.edit", "users.role", "users.reassign"],
 };
 
+/**
+ * OGS-195: quyền Chấm công & OT của 4 vai V6.3 (Finance không có). DB đang chạy: prisma/sql/2026-12-23-ogs195-ot.sql.
+ * Vai trò cũ không được cấp; Admin hệ thống có khoá qua bypass nhưng máy chủ còn kiểm vai V6.3 nên vẫn không gửi / duyệt được.
+ */
+export const OT_PERMISSION_KEYS: readonly PermissionKey[] = ["ot.submit", "ot.approve", "ot.report", "ot.period.lock"];
+
+export const V63_OT_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_ppl", PermissionKey[]> = {
+  v63_ceo: ["ot.approve", "ot.report"],
+  v63_mgr: ["ot.approve"],
+  v63_staff: ["ot.submit"],
+  v63_ppl: ["ot.approve", "ot.report", "ot.period.lock"],
+};
+
 /** Quyền mặc định khi seed cho role thường (admin = bypass, không cần grant). Idempotent, chỉ set khi role chưa có grant nào. */
 export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
   qa: [
@@ -401,9 +422,10 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "companyHub.view",
   ],
   // OGS-166: 5 vai trò V6.3 (+ OGS-168: quản lý tài khoản cho People / CEO V6.3).
-  v63_ceo: [...V63_ROLE_GRANTS.v63_ceo, ...V63_ACCOUNT_GRANTS.v63_ceo],
-  v63_mgr: V63_ROLE_GRANTS.v63_mgr,
-  v63_staff: V63_ROLE_GRANTS.v63_staff,
+  // OGS-195: + quyền Chấm công & OT (V63_OT_GRANTS).
+  v63_ceo: [...V63_ROLE_GRANTS.v63_ceo, ...V63_ACCOUNT_GRANTS.v63_ceo, ...V63_OT_GRANTS.v63_ceo],
+  v63_mgr: [...V63_ROLE_GRANTS.v63_mgr, ...V63_OT_GRANTS.v63_mgr],
+  v63_staff: [...V63_ROLE_GRANTS.v63_staff, ...V63_OT_GRANTS.v63_staff],
   v63_fin: V63_ROLE_GRANTS.v63_fin,
-  v63_ppl: [...V63_ROLE_GRANTS.v63_ppl, ...V63_ACCOUNT_GRANTS.v63_ppl],
+  v63_ppl: [...V63_ROLE_GRANTS.v63_ppl, ...V63_ACCOUNT_GRANTS.v63_ppl, ...V63_OT_GRANTS.v63_ppl],
 };
