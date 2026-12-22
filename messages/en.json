@@ -9849,6 +9849,59 @@
         "groupRequired": "Choose a group"
       }
     },
+    "home": {
+      "tieuDe": "Home",
+      "dangTai": "Loading…",
+      "xemTatCa": "View all",
+      "cardError": "Could not load this card.",
+      "pageError": "Could not load Home",
+      "status": {
+        "TODO": "To do",
+        "IN_PROGRESS": "In progress",
+        "IN_REVIEW": "In review",
+        "BLOCKED": "Blocked",
+        "DONE": "Done",
+        "CANCELLED": "Cancelled"
+      },
+      "tasks": {
+        "title": "Today’s tasks",
+        "empty": "No tasks for today",
+        "homNay": "Due today",
+        "quaHan": "{days, plural, one {# day} other {# days}} overdue"
+      },
+      "customers": {
+        "title": "My clients and projects",
+        "empty": "No clients assigned yet",
+        "soDuAn": "{count, plural, one {# project} other {# projects}}",
+        "giaTriHd": "Contract value"
+      },
+      "notices": {
+        "title": "Company announcements",
+        "empty": "No announcements yet",
+        "moHub": "Open Company Hub",
+        "tab": {
+          "info": "Company Info",
+          "market": "Market Update"
+        }
+      },
+      "onboarding": {
+        "title": "Get started with Ogs OS",
+        "steps": {
+          "findTasks": {
+            "title": "Find your tasks",
+            "hint": "See tasks assigned to you in My work"
+          },
+          "openClients": {
+            "title": "Open clients and projects",
+            "hint": "View the clients and projects your team handles"
+          },
+          "submitResult": {
+            "title": "Submit results",
+            "hint": "Open a task, submit your result and send it for review"
+          }
+        }
+      }
+    },
     "accountMenu": {
       "menuTaiKhoan": "Account menu",
       "moMenuTaiKhoan": "{name} — open account menu",
