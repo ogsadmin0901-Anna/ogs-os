@@ -29,7 +29,7 @@ import type { CalendarChecklistCount, CalendarMinutes } from "@/lib/time-block-t
 import { loadWaiting } from "@/lib/waiting/waiting-load";
 import { planReviewHref } from "@/lib/waiting/waiting-where";
 import { dueTimeOf } from "@/lib/work-item-deadline-model";
-import { DEAL_TYPE_NAME, aiEntriesOf, hasAiSection, isWaitingForReviewer } from "@/lib/my-work-sections-model";
+import { DEAL_TYPE_NAME, aiEntriesOf, hasAiSection } from "@/lib/my-work-sections-model";
 import {
   type MyTaskDayMarks,
   type MyWorkAiEntry,
@@ -49,10 +49,10 @@ import {
 // việc của tôi). Subtask theo quyền + Discovery của việc cha. Mỗi việc kèm số liệu thời gian từ khối trên Calendar của
 // space đó (src/lib/time-block-task-minutes.ts — cùng luật với Calendar) + checklist + khối kế tiếp.
 // Server-only, không "use server" (page gọi thẳng sau requireAuth). Mọi truy vấn có trần; vượt trần → log + cờ `capped`.
-// OGS-56: phạm vi xem (`query.assignees` — Team / Toàn công ty, kiểm quyền ở src/lib/my-work-scope.ts) + việc chờ tôi duyệt + dự án,
-// khách hàng, người làm.
-// OGS-151: tách 3 tab (luật: src/lib/my-work-sections-model.ts) — `entries` = task của người, KHÔNG gồm Deal; "Chờ tôi duyệt" = việc
-// có Người duyệt = tôi và đang Chờ duyệt (IN_REVIEW, không theo người được giao); `deals` = Deal tôi phụ trách còn mở (mọi phạm vi);
+// OGS-56: phạm vi xem (`query.assignees` — Team / Toàn công ty, kiểm quyền ở src/lib/my-work-scope.ts) + dự án, khách hàng, người làm.
+// OGS-179: việc chờ tôi duyệt (Người duyệt = tôi) KHÔNG trộn vào danh sách / lịch nữa — chỉ ở nút "Chờ tôi duyệt" (src/lib/approvals).
+// OGS-151: tách 3 tab (luật: src/lib/my-work-sections-model.ts) — `entries` = task của người, KHÔNG gồm Deal; `deals` = Deal tôi phụ
+// trách còn mở (mọi phạm vi);
 // `ai` = việc agent cần chính tôi (dữ liệu trang "Chờ tôi" — loadWaiting), chỉ Admin hệ thống (không tính quyền "Xem tất cả việc");
 // người khác: null (không có tab).
 // OGS-173: tab Việc của tôi = kế hoạch Ngày / Tuần / Tháng — tải THEO KHOẢNG NGÀY của chế độ đang xem (query.plan), không trần 300
@@ -110,7 +110,6 @@ const ITEM_SELECT = {
   workItemType: ITEM_TYPE,
   parent: PARENT_SELECT,
   assignee: PERSON,
-  reviewerId: true,
   customer: CUSTOMER_SELECT,
   crmCustomerLinks: LINKED_CUSTOMER,
   projectGroup: PROJECT_OF,
@@ -211,7 +210,7 @@ function capRows<T>(rows: T[], cap: number, what: string): { rows: T[]; capped: 
 
 /**
  * Phạm vi tải: `assignees` = người được giao (Của tôi: [tôi]; Team: thành viên team; "all" = Toàn công ty — mọi việc đọc được).
- * Việc chờ tôi duyệt (Người duyệt = tôi, đang Chờ duyệt) luôn kèm, ở mọi phạm vi. Người gọi đã kiểm quyền phạm vi.
+ * Người gọi đã kiểm quyền phạm vi. OGS-179: không kèm việc chờ tôi duyệt (đã chuyển sang nút "Chờ tôi duyệt").
  */
 export interface MyWorkQuery {
   scope: MyWorkScope;
@@ -293,19 +292,16 @@ function subtaskWindowWhere(w: PlanWindows): Prisma.SubtaskWhereInput {
   return { OR: or };
 }
 
-/** Người được giao trong phạm vi + việc chờ tôi duyệt (Người duyệt = tôi, đang Chờ duyệt) như danh sách cũ. */
-function planItemOwnerWhere(session: AuthzSession, assignees: MyWorkQuery["assignees"]): Prisma.WorkItemWhereInput {
-  if (assignees === "all") return {};
-  return { OR: [{ assigneeId: { in: [...assignees] } }, { reviewerId: session.user.id, status: "IN_REVIEW" }] };
-}
-
-/** Việc của kế hoạch theo phạm vi (chưa xét cửa sổ ngày): quyền xem + không Epic / Deal + người được giao + ẩn việc FIN gắn khách. */
+/**
+ * Việc của kế hoạch theo phạm vi (chưa xét cửa sổ ngày): quyền xem + không Epic / Deal + người được giao + ẩn việc FIN gắn khách.
+ * OGS-179: chỉ việc giao cho người trong phạm vi — việc chờ tôi duyệt (Người duyệt = tôi) không còn trộn vào lịch / ô Chưa xong.
+ */
 function planItemBaseWhere(session: AuthzSession, query: MyWorkQuery): Prisma.WorkItemWhereInput[] {
   return [
     scopeItemWhere(session, query.companyWide === true),
     NOT_EPIC,
     NOT_DEAL,
-    planItemOwnerWhere(session, query.assignees),
+    assigneeWhere(query.assignees),
     finClientHiddenWhere(session),
   ];
 }
@@ -525,8 +521,6 @@ interface Extras {
   minutes: Awaited<ReturnType<typeof findTaskMinutesAcrossSpaces>>;
   checklists: Map<string, CalendarChecklistCount>;
   next: NextBlocks;
-  /** Người xem — thẻ "Chờ tôi duyệt" (Người duyệt = người xem). */
-  viewerId: string;
 }
 
 const NO_CHECKLIST: CalendarChecklistCount = { done: 0, total: 0 };
@@ -548,7 +542,6 @@ function toItemEntry(row: ItemRow, extras: Extras): MyWorkItemEntry | null {
     project: named(row.projectGroup?.project ?? row.parent?.projectGroup?.project),
     customer: customerRef(row.customer ?? row.crmCustomerLinks[0]?.customer),
     assignee: named(row.assignee),
-    waitingForMe: isWaitingForReviewer(row, extras.viewerId),
     workspace: row.workspace,
     area: row.area,
     note: noteForSearch(row.description),
@@ -582,7 +575,6 @@ function toSubtaskEntry(row: SubtaskRow, extras: Extras): MyWorkSubtaskEntry | n
     project: named(parent.projectGroup?.project ?? parent.parent?.projectGroup?.project),
     customer: customerRef(parent.customer ?? parent.crmCustomerLinks[0]?.customer),
     assignee: named(row.assignee),
-    waitingForMe: false,
     workspace: parent.workspace,
     area: parent.area,
     note: noteForSearch(row.description),
@@ -599,7 +591,7 @@ function toSubtaskEntry(row: SubtaskRow, extras: Extras): MyWorkSubtaskEntry | n
 
 /**
  * Dữ liệu trang "Việc của tôi" của người đăng nhập (`session` từ requireAuth). Số truy vấn cố định — không N+1:
- * việc mở + subtask mở + chờ tôi duyệt + Deal của tôi (+ tab AI) → (phút theo khối · checklist · khối kế tiếp) song song; giờ tuần này
+ * việc mở + subtask mở + Deal của tôi (+ tab AI) → (phút theo khối · checklist · khối kế tiếp) song song; giờ tuần này
  * + vừa xong song song.
  */
 export async function loadMyWork(session: AuthzSession, query: MyWorkQuery, now: Date = new Date()): Promise<MyWorkData> {
@@ -628,7 +620,6 @@ export async function loadMyWork(session: AuthzSession, query: MyWorkQuery, now:
     minutes,
     checklists,
     next,
-    viewerId: session.user.id,
   };
   const entries: MyWorkEntry[] = [
     ...itemRows.flatMap((row) => toItemEntry(row, extras) ?? []),

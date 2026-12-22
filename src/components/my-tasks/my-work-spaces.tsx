@@ -238,7 +238,7 @@ export function PlanSearch({ value, onChange, className }: { value: string; onCh
         placeholder={t("timViec")}
         aria-label={t("timViecAria")}
         maxLength={100}
-        className={`h-10 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-9 text-[13px] text-slate-800 placeholder:text-slate-400 min-[901px]:h-8 ${FOCUS_RING}`}
+        className={`h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-8 pr-9 text-[13px] [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none text-slate-800 placeholder:text-slate-400 min-[901px]:h-8 ${FOCUS_RING}`}
       />
       {value && (
         <button
@@ -430,12 +430,9 @@ function PlanTaskRow({
           </button>
           <EntryTagList entry={entry} now={now} />
         </div>
-        {(carried || context.length > 0 || entry.waitingForMe) && (
+        {(carried || context.length > 0) && (
           <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-slate-500">
             {carried && <CarriedNote entry={entry} shownDay={shownDay} today={today} />}
-            {entry.waitingForMe && (
-              <span className="shrink-0 rounded bg-blue-50 px-1 text-[10px] font-semibold leading-4 text-blue-700 ring-1 ring-inset ring-blue-100">{tTable("choToiDuyet")}</span>
-            )}
             {context.length > 0 && <span className="min-w-0 truncate">{context.join(" · ")}</span>}
           </p>
         )}

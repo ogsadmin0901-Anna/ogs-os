@@ -181,11 +181,11 @@ export function PlanStatusCells({
             aria-checked={selected}
             data-plan-status={status}
             onClick={() => onChange(status)}
-            className={`flex min-w-0 flex-col rounded-xl border text-left transition-colors ${FOCUS_RING} ${compact ? "px-2 py-2" : "px-4 py-3"} ${
+            className={`flex min-w-0 flex-col rounded-xl border text-left transition-colors ${FOCUS_RING} ${compact ? "px-2 py-2" : "px-3 py-3 2xl:px-4"} ${
               selected ? tone.active : "border-slate-200/70 bg-white hover:border-slate-300 hover:bg-slate-50"
             }`}
           >
-            <span className={`truncate font-semibold text-slate-500 ${compact ? "text-[11px]" : "text-[11px] uppercase tracking-wider"}`}>{labels[status]}</span>
+            <span className={`break-words font-semibold leading-tight text-slate-500 ${compact ? "text-[11px]" : "text-[11px] uppercase tracking-wide"}`}>{labels[status]}</span>
             <span className={`mt-0.5 font-semibold leading-tight tabular-nums ${compact ? "text-[18px]" : "text-[22px]"} ${count > 0 ? tone.count : "text-slate-900"}`} data-plan-count={status}>
               {load === "loading" ? (
                 <>
@@ -287,15 +287,18 @@ export function PlanFacets({
           );
         })}
       </div>
-      <div className={compact ? "min-w-0 flex-1" : "w-[220px]"} data-plan-workspace>
+      {/* Điện thoại: ô Không gian 1 hàng riêng, rộng hết màn — tên khách dài cắt "…" trong nút, không tràn khỏi màn (OGS-187 AC9). */}
+      <div className={compact ? "w-full min-w-0" : "w-[220px] min-w-0"} data-plan-workspace>
         <CustomSelect
           value={filters.workspace ?? ALL_WORKSPACES}
           onChange={(v) => onChange({ ...filters, workspace: isPlanWorkspace(v) ? v : null })}
           options={options}
           variant="filter"
           size="sm"
+          label={t("khongGian")}
           aria-label={t("khongGian")}
           allValue={ALL_WORKSPACES}
+          fullWidth={compact}
         />
       </div>
       {extra}

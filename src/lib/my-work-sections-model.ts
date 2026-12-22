@@ -6,7 +6,7 @@ import type { MyWorkAiEntry, MyWorkAiGroup } from "@/lib/my-work-types";
 //  - AI cần tôi xử lý: chỉ CEO (role ceo / v63_ceo) và Admin hệ thống — đúng nhóm việc agent trang "Chờ tôi" tính cho người xem
 //    (src/lib/waiting/waiting-load.ts). Vai trò khác chỉ có tab Việc của tôi.
 //  - OGS-187: bỏ tab "Deal tôi phụ trách" ở mọi vai trò (V6.3 đã bỏ Deal).
-// "Chờ tôi duyệt": việc có Người duyệt = tôi và đang Chờ duyệt (IN_REVIEW) — không tính việc agent.
+// OGS-179: "Chờ tôi duyệt" không còn trộn trong danh sách — chỉ ở nút "Chờ tôi duyệt" (src/lib/approvals).
 
 export type MyWorkSection = "tasks" | "ai";
 
@@ -29,11 +29,6 @@ export function hasAiSection(user: { role?: string | null; workScope: Pick<WorkV
 /** Tab đang chọn còn được thấy không — không thì về "Việc của tôi". */
 export function sectionOrDefault(section: MyWorkSection, allowed: readonly MyWorkSection[]): MyWorkSection {
   return allowed.includes(section) ? section : "tasks";
-}
-
-/** Thẻ "Chờ tôi duyệt": Người duyệt = tôi và đang Chờ duyệt. */
-export function isWaitingForReviewer(row: { status: string; reviewerId: string | null }, viewerId: string): boolean {
-  return row.status === "IN_REVIEW" && row.reviewerId === viewerId;
 }
 
 // ---------- Tab AI ----------

@@ -40,6 +40,15 @@ export function isPlanSpaceKey(v: unknown): v is PlanSpaceKey {
   return customerIdOfKey(v) !== null;
 }
 
+/**
+ * Ô lọc Không gian đã lưu (trình duyệt / URL) còn hợp với người đang xem không: khoá "client:<id>" chỉ giữ khi khách đó có trong danh
+ * sách Không gian người xem thấy (tài khoản khác cùng máy không nhận bộ lọc khách ngoài quyền). Chưa có danh sách → giữ nguyên.
+ */
+export function knownSpaceFilter(filter: PlanSpaceKey | null, rows: readonly { key: PlanSpaceKey }[] | null | undefined): PlanSpaceKey | null {
+  if (filter === null || !rows || customerIdOfKey(filter) === null) return filter;
+  return rows.some((r) => r.key === filter) ? filter : null;
+}
+
 // ---------- Việc → Không gian ----------
 
 export interface SpaceEntry {
@@ -135,9 +144,12 @@ export const INTERNAL_SPACE_COLOR: Readonly<Record<InternalSpaceKey | typeof CLI
   client: "#0D9488",
 };
 
-/** Bảng màu dữ liệu cho khách — tránh trùng màu 4 Không gian nội bộ và đỏ Quá hạn. */
+/**
+ * Bảng màu dữ liệu cho khách — tránh màu gần 4 Không gian nội bộ (xanh dương Business, tím AI OS, cam Finance, hồng People) và đỏ
+ * Quá hạn: không dùng chàm / tím / đỏ hồng.
+ */
 export const CLIENT_PALETTE: readonly string[] = [
-  "#0D9488", "#0891B2", "#059669", "#65A30D", "#EA580C", "#4F46E5", "#C026D3", "#0284C7", "#A16207", "#E11D48", "#57534E", "#9333EA",
+  "#0D9488", "#0891B2", "#059669", "#65A30D", "#EA580C", "#A16207", "#0E7490", "#4D7C0F", "#57534E", "#7C2D12", "#15803D", "#64748B",
 ];
 
 /** FNV-1a 32 bit — tất định, như nhau ở mọi máy / mọi lần tải. */

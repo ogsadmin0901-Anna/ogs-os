@@ -13,6 +13,7 @@ import {
   groupBySpace,
   isFinClientEntry,
   isPlanSpaceKey,
+  knownSpaceFilter,
   matchesSearch,
   normalizeSearch,
   noteForSearch,
@@ -49,6 +50,23 @@ test("Khoá ô lọc: 5 workspace + client:<id>; client = mọi khách", () => {
   assert.ok(!spaceKeyMatches("finance_legal", "client"));
   assert.ok(spaceKeyMatches("people", null));
   assert.ok(!spaceKeyMatches("client:cB", "client:cA"));
+});
+
+test("Bộ lọc Không gian đã lưu: khách ngoài danh sách người xem thấy → về Mọi không gian; khoá nội bộ giữ nguyên", () => {
+  const rows = [{ key: "business" }, { key: "ai_os" }, { key: "client:cA" }];
+  assert.equal(knownSpaceFilter("client:cA", rows), "client:cA");
+  assert.equal(knownSpaceFilter("client:cB", rows), null, "khách của tài khoản khác cùng máy");
+  assert.equal(knownSpaceFilter("people", rows), "people");
+  assert.equal(knownSpaceFilter("client", rows), "client");
+  assert.equal(knownSpaceFilter(null, rows), null);
+  assert.equal(knownSpaceFilter("client:cB", undefined), "client:cB", "chưa có danh sách → giữ");
+});
+
+test("Bảng màu khách không có màu nội bộ / đỏ Quá hạn", () => {
+  for (const c of Object.values({ business: "#2563EB", ai_os: "#7C3AED", finance_legal: "#D97706", people: "#DB2777", overdue: "#DC2626" })) {
+    assert.ok(!CLIENT_PALETTE.includes(c), c);
+  }
+  assert.equal(new Set(CLIENT_PALETTE).size, CLIENT_PALETTE.length, "không trùng màu");
 });
 
 test("AC1: dòng Không gian theo bảng quyền của 5 vai trò (thứ tự Business, AI OS, khách, Finance & Legal, People)", () => {

@@ -4,12 +4,9 @@ import {
   aiEntriesOf,
   availableSections,
   hasAiSection,
-  isWaitingForReviewer,
   sectionOrDefault,
   type AiSourceRow,
 } from "./my-work-sections-model";
-
-const ME = "u-me";
 
 test("OGS-187 AC4: không còn tab Deal; tab AI chỉ CEO / Admin; vai trò khác chỉ có Việc của tôi", () => {
   assert.deepEqual(availableSections(false), ["tasks"]);
@@ -25,17 +22,6 @@ test("OGS-187: tab AI theo nhóm CEO của phạm vi xem (ceo / v63_ceo / Admin)
   assert.equal(hasAiSection({ role: "MEMBER", workScope: { kind: "all" } }), true, "role ceo / v63_ceo → phạm vi all");
   assert.equal(hasAiSection({ role: "SYSTEM", workScope: { kind: "all" } }), false);
   assert.equal(hasAiSection({ role: "MEMBER", workScope: { kind: "limited" } }), false);
-});
-
-test("AC5: Chờ tôi duyệt = Người duyệt là tôi VÀ đang Chờ duyệt", () => {
-  assert.equal(isWaitingForReviewer({ status: "IN_REVIEW", reviewerId: ME }, ME), true);
-  // IN_REVIEW nhưng Người duyệt là người khác / trống → không tính.
-  assert.equal(isWaitingForReviewer({ status: "IN_REVIEW", reviewerId: "u-other" }, ME), false);
-  assert.equal(isWaitingForReviewer({ status: "IN_REVIEW", reviewerId: null }, ME), false);
-  // Người duyệt là tôi nhưng không ở Chờ duyệt → không tính.
-  for (const status of ["TODO", "IN_PROGRESS", "DONE", "BLOCKED", "CANCELLED"]) {
-    assert.equal(isWaitingForReviewer({ status, reviewerId: ME }, ME), false, status);
-  }
 });
 
 function row(key: string, since: string, patch: Partial<AiSourceRow> = {}): AiSourceRow {

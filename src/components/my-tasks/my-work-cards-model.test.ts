@@ -39,7 +39,6 @@ function item(id: string, patch: Partial<MyWorkItemEntry> = {}): MyWorkItemEntry
     project: null,
     customer: null,
     assignee: null,
-    waitingForMe: false,
     ...patch,
   };
 }
@@ -62,24 +61,12 @@ test("Việc đã Hoàn thành / chưa có hạn không vào Hôm nay / Quá h�
   assert.deepEqual(entryCards(item("3", { deadline: "2026-12-09" }), TODAY), []);
 });
 
-test("AC2: Chờ tôi duyệt theo cờ waitingForMe (tập tab Chờ tôi), không theo người được giao", () => {
-  const others = item("A", { assignee: { id: "other", name: "B" }, waitingForMe: true });
-  const mineNotReviewer = item("B", { assignee: { id: "me", name: "Tôi" }, waitingForMe: false });
-  assert.deepEqual(entryCards(others, TODAY), ["waiting"]);
-  assert.deepEqual(entryCards(mineNotReviewer, TODAY), []);
-});
-
-test("AC3: việc vừa quá hạn vừa chờ duyệt — ở 2 thẻ, danh sách 1 dòng, tổng 1 lần", () => {
-  const both = item("1", { deadline: "2026-12-01", waitingForMe: true });
-  const entries = [both, { ...both }, item("2", { deadline: TODAY })];
-  assert.deepEqual(entryCards(both, TODAY), ["overdue", "waiting"]);
-  assert.deepEqual(cardCounts(entries, TODAY), { today: 1, overdue: 1, waiting: 1, total: 2 });
+test("Dòng trùng: danh sách 1 dòng, tổng 1 lần", () => {
+  const late = item("1", { deadline: "2026-12-01" });
+  const entries = [late, { ...late }, item("2", { deadline: TODAY })];
+  assert.deepEqual(entryCards(late, TODAY), ["overdue"]);
+  assert.deepEqual(cardCounts(entries, TODAY), { today: 1, overdue: 1, total: 2 });
   assert.deepEqual(ids(visibleEntries(entries, { card: null, filters: DEFAULT_FILTERS }, TODAY)), ["1", "2"]);
-});
-
-test("Dòng trùng: gộp cờ chờ duyệt", () => {
-  const entries = [item("1", { deadline: TODAY }), item("1", { deadline: TODAY, waitingForMe: true })];
-  assert.deepEqual(cardCounts(entries, TODAY), { today: 1, overdue: 0, waiting: 1, total: 1 });
 });
 
 test("AC5: bấm thẻ lọc đúng nhóm; xếp theo hạn tăng dần, chưa có hạn cuối", () => {
@@ -87,13 +74,11 @@ test("AC5: bấm thẻ lọc đúng nhóm; xếp theo hạn tăng dần, chưa c
     item("none"),
     item("later", { deadline: "2026-12-20" }),
     item("today", { deadline: TODAY }),
-    item("late", { deadline: "2026-12-01", waitingForMe: true }),
-    item("wait", { waitingForMe: true }),
+    item("late", { deadline: "2026-12-01" }),
   ];
-  assert.deepEqual(ids(visibleEntries(entries, { card: null, filters: DEFAULT_FILTERS }, TODAY)), ["late", "today", "later", "none", "wait"]);
+  assert.deepEqual(ids(visibleEntries(entries, { card: null, filters: DEFAULT_FILTERS }, TODAY)), ["late", "today", "later", "none"]);
   assert.deepEqual(ids(visibleEntries(entries, { card: "today", filters: DEFAULT_FILTERS }, TODAY)), ["today"]);
   assert.deepEqual(ids(visibleEntries(entries, { card: "overdue", filters: DEFAULT_FILTERS }, TODAY)), ["late"]);
-  assert.deepEqual(ids(visibleEntries(entries, { card: "waiting", filters: DEFAULT_FILTERS }, TODAY)), ["late", "wait"]);
 });
 
 test("Bộ lọc hạn / dự án / khách hàng / trạng thái (kể cả 'không có')", () => {

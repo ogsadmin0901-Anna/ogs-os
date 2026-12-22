@@ -180,6 +180,42 @@ export async function approveBudget(db: BudgetDb, input: ApproveInput & { budget
   }, TX_OPTIONS);
 }
 
+// ---------- Trả sửa (OGS-179) ----------
+
+/**
+ * Trả sửa từ nút "Chờ tôi duyệt": kế hoạch / ngân sách chưa có bước trả về → dùng trạng thái sẵn có Nháp (Đã trình → Nháp, xoá dấu trình —
+ * như khi sửa Hạn mức), lý do ghi audit_log trong cùng giao dịch. Đổi có điều kiện `status = SUBMITTED` (đã đổi → 409). Quyền kiểm ở nơi
+ * gọi (budget-server.ts).
+ */
+export async function returnPlanToDraft(db: BudgetDb, input: { planId: string; userId: string; reason: string; action: string }): Promise<PlanWithBudgets> {
+  return db.$transaction(async (tx) => {
+    const moved = await tx.budgetPlan.updateMany({
+      where: { id: input.planId, status: "SUBMITTED" },
+      data: { status: "DRAFT", submittedById: null, submittedAt: null },
+    });
+    const after = await getPlan(tx, input.planId);
+    if (!after) throw budgetNotFound(BUDGET_MSG.planNotFound);
+    if (moved.count !== 1) throw budgetConflict(budgetWrongStatusMessage(after.plan.status));
+    await tx.auditLog.create({
+      data: { actorId: input.userId, action: input.action, entityType: "budget_plan", entityId: input.planId, before: { status: "SUBMITTED" }, after: { status: "DRAFT", reason: input.reason } },
+    });
+    return after;
+  }, TX_OPTIONS);
+}
+
+/** Như returnPlanToDraft cho 1 ngân sách — khoá dòng ngân sách để không chồng với yêu cầu chi / sửa Hạn mức cùng lúc. */
+export async function returnBudgetToDraft(db: BudgetDb, input: { budgetId: string; userId: string; reason: string; action: string }): Promise<BudgetRow> {
+  return db.$transaction(async (tx) => {
+    const locked = await lockBudget(tx, input.budgetId);
+    if (locked.status !== "SUBMITTED") throw budgetConflict(budgetWrongStatusMessage(locked.status));
+    await tx.budget.update({ where: { id: input.budgetId }, data: { status: "DRAFT", submittedById: null, submittedAt: null } });
+    await tx.auditLog.create({
+      data: { actorId: input.userId, action: input.action, entityType: "budget", entityId: input.budgetId, before: { status: "SUBMITTED" }, after: { status: "DRAFT", reason: input.reason } },
+    });
+    return (await getBudget(tx, input.budgetId))!;
+  }, TX_OPTIONS);
+}
+
 // ---------- Khoá dòng ngân sách ----------
 
 interface LockedBudget extends BudgetMoney {

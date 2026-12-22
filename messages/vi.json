@@ -480,6 +480,45 @@
       "daChonSanTheoDe": "Đã chọn sẵn theo đề xuất của AI — chỉ cần đổi câu bạn không đồng ý.",
       "dangChoNguoiLienQuan": "Đang chờ người liên quan trả lời."
     },
+    "approvals": {
+      "myApprovals": {
+        "nut": "Chờ tôi duyệt",
+        "nutAria": "Chờ tôi duyệt: {count} mục",
+        "tieuDe": "Chờ tôi duyệt",
+        "dong": "Đóng",
+        "dangTai": "Đang tải mục chờ duyệt…",
+        "khongTaiDuoc": "Không tải được danh sách chờ duyệt",
+        "trong": "Không có mục nào chờ bạn duyệt",
+        "loiChung": "Chưa làm được — thử lại sau ít phút",
+        "nhom": {
+          "quote": "Báo giá",
+          "annex": "Phụ lục",
+          "plan": "Kế hoạch",
+          "budget": "Ngân sách",
+          "task": "Việc"
+        },
+        "capMot": "Cấp 1",
+        "capCeo": "Cấp CEO",
+        "nguoiTrinhNgay": "{name} trình · {date}",
+        "nguoiTrinh": "{name} trình",
+        "ngayTrinh": "Trình {date}",
+        "moChiTiet": "Mở chi tiết",
+        "moChiTietAria": "Mở chi tiết: {title}",
+        "duyet": "Duyệt",
+        "dangDuyet": "Đang duyệt…",
+        "traSua": "Trả sửa",
+        "khongCoTraSua": "Bước này không có Trả sửa — mở chi tiết để sửa bản Nháp",
+        "daDuyet": "Đã duyệt: {title}",
+        "daTraSua": "Đã trả sửa: {title}",
+        "traSuaTieuDe": "Trả sửa: {title}",
+        "lyDo": "Lý do trả sửa",
+        "lyDoGoiY": "Ghi rõ cần sửa gì để người trình làm lại",
+        "canLyDo": "Nhập lý do trả sửa",
+        "huy": "Huỷ",
+        "guiTraSua": "Gửi trả sửa",
+        "dangGui": "Đang gửi…"
+      }
+    },
     "branding": {
       "appearanceSettingsForm": {
         "khongKetNoiDuocMay": "Không kết nối được máy chủ, vui lòng thử lại",
@@ -3740,7 +3779,6 @@
         "quaHan": "Quá hạn",
         "subtaskThuoc": "Việc con · thuộc {title}",
         "chuaGiao": "Chưa giao",
-        "choToiDuyet": "Chờ tôi duyệt",
         "tenViec": "Tên việc",
         "duAn": "Dự án",
         "khachHang": "Khách hàng",
@@ -3759,7 +3797,7 @@
       },
       "myTasksView": {
         "chuaCoViecNao": "Chưa có việc nào",
-        "viecDuocGiaoChoBan": "Việc được giao cho bạn và việc đang chờ bạn duyệt sẽ hiện ở đây, xếp theo hạn. Tạo việc mới để bắt đầu.",
+        "viecDuocGiaoChoBan": "Việc được giao cho bạn sẽ hiện ở đây, xếp theo hạn. Việc chờ bạn duyệt nằm ở nút “Chờ tôi duyệt”. Tạo việc mới để bắt đầu.",
         "taoViec": "Tạo việc",
         "daCoLoiKhiTai": "Đã có lỗi khi tải danh sách việc. Hãy thử lại sau ít phút.",
         "daTaoViec": "Đã tạo việc",
@@ -3775,8 +3813,7 @@
       },
       "myWorkCardsModel": {
         "homNay": "Hôm nay",
-        "quaHan": "Quá hạn",
-        "choToiDuyet": "Chờ tôi duyệt"
+        "quaHan": "Quá hạn"
       },
       "myWorkFormat": {
         "canLam": "Cần làm",
@@ -12144,6 +12181,10 @@
     "khongCoCaiDatThongBaoNay": "Không có cài đặt thông báo này",
     "giaTriCaiDatThongBao": "Giá trị cài đặt thông báo phải là bật hoặc tắt",
     "chuaChonCaiDatThongBao": "Chưa chọn cài đặt thông báo nào để lưu",
-    "giaoDienKhongHopLe": "Giao diện không hợp lệ — chọn Sáng, Tối hoặc Thanh trên xanh"
+    "giaoDienKhongHopLe": "Giao diện không hợp lệ — chọn Sáng, Tối hoặc Thanh trên xanh",
+    "khongCoQuyenXemMucChoDuyet": "Bạn không có quyền xem mục chờ duyệt — chỉ CEO, Quản trị hoặc Manager",
+    "maMucChoDuyetKhongHopLe": "Mã mục chờ duyệt không hợp lệ",
+    "mucDaDuocNguoiKhacXuLy": "Mục này đã được người khác xử lý hoặc đã đổi trạng thái — tải lại danh sách",
+    "buocDuyetDeTrinhKhongCoTraSua": "Bước Duyệt để trình không có Trả sửa — mở chi tiết để sửa thẳng bản Nháp"
   }
 }

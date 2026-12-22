@@ -32,14 +32,14 @@ import {
   type PlanStatus,
   type PlanView,
 } from "@/lib/my-work-plan-model";
-import { CLIENT_KEY, createPrefillOf, groupBySpace, spaceKeyMatches, type PlanSpaceKey, type SpaceGroup } from "@/lib/my-work-space-model";
+import { CLIENT_KEY, createPrefillOf, groupBySpace, knownSpaceFilter, spaceKeyMatches, type PlanSpaceKey, type SpaceGroup } from "@/lib/my-work-space-model";
 import { addMonths, monthStart } from "@/lib/calendar-month";
 import type { WorkAreaValue } from "@/lib/tasks/task-area-model";
 import { NoDeadlineGroup, PlanFacets, PlanMonthGrid, PlanProgress, PlanStatusCells, PlanToolbar, PlanWeekGrid } from "./my-work-plan";
 import { MiniMonthCalendar, PlanSearch, PlanTaskList, SpaceChips, SpaceGroupCard, SpaceList } from "./my-work-spaces";
 import { MyTaskDrawer } from "./my-task-drawer";
 import { MyTaskMobileDetail } from "./my-task-mobile-detail";
-import { MyTasksMobile } from "./my-tasks-mobile";
+import { MyTasksMobile, MyTasksMobileApprovals } from "./my-tasks-mobile";
 import { MyTasksHeader, ScopeToggle } from "./my-tasks-header";
 import { MyTasksSide } from "./my-tasks-side";
 import { RecentlyCompleted } from "./recently-completed";
@@ -77,6 +77,8 @@ import type { CompleteTaskHandlers } from "@/components/complete-task/use-comple
 // việc điền sẵn Không gian / khách), dòng việc gọn có nhãn. Ô "Tìm việc..." lọc danh sách + 4 ô số + tiến độ (không lọc cột Không gian /
 // chấm lịch). Bấm dòng Không gian = ô lọc Không gian + ô lọc 4 ô về Tất cả. Bỏ tab Deal. Điện thoại: rộng ≤ 900px (gồm máy tính bảng
 // 768–900px) — 1 cột, ẩn lịch nhỏ, Không gian thành chip cuộn ngang, 4 ô số 2×2, ô tìm rộng hết màn, cột phải sau danh sách.
+// OGS-179: nút "Chờ tôi duyệt" (CEO / Quản trị / Manager — `canApprove`) ở đầu tab Việc của tôi, máy tính lẫn điện thoại; việc chờ tôi
+// duyệt không còn trộn vào kế hoạch (src/lib/my-work.ts).
 
 const MOBILE_QUERY = "(max-width: 900px)";
 
@@ -150,6 +152,8 @@ interface MyTasksViewProps {
   allWork?: { readOnlyOpen: boolean } | null;
   /** OGS-173: kế hoạch đọc từ URL trên server (chế độ, ngày, bộ lọc, phạm vi). */
   initialPlan?: MyPlanInitial;
+  /** OGS-179: CEO / Quản trị / Manager — nút "Chờ tôi duyệt" (server quyết theo vai trò). */
+  canApprove?: boolean;
 }
 
 /** Người làm của việc — phân loại Người / Agent AI (OGS-118). */
@@ -166,7 +170,7 @@ function AllWorkLink({ className }: { className?: string }) {
   );
 }
 
-export function MyTasksView({ initialData, scopes, side: sideData, workKind = null, allWork = null, initialPlan }: MyTasksViewProps) {
+export function MyTasksView({ initialData, scopes, side: sideData, workKind = null, allWork = null, initialPlan, canApprove = false }: MyTasksViewProps) {
   const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
   const t = useTranslations("components.myTasks.myTasksView");
   const tPlan = useTranslations("components.myTasks.myWorkPlan");
@@ -229,7 +233,8 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
     setView(merged.view);
     setAnchor(date);
     setCalMonth(monthStart(date));
-    setFilters(merged.filters);
+    // Bộ lọc khách đã lưu của tài khoản khác cùng máy (ngoài quyền người đang xem) → về Mọi không gian.
+    setFilters({ ...merged.filters, workspace: knownSpaceFilter(merged.filters.workspace, initialData.spaces) });
     const loadedPlan = initialData.plan;
     const sameRange = loadedPlan && planRange(loadedPlan.view, loadedPlan.from).start === planRange(merged.view, date).start && loadedPlan.view === merged.view;
     if (merged.scope !== initialData.scope || !sameRange) fetchPlan({ scope: merged.scope, view: merged.view, from: date });
@@ -497,6 +502,7 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
 
   const mobileTasks = (
     <div className="space-y-3">
+      {isMobile && <MyTasksMobileApprovals canApprove={canApprove} />}
       <PlanToolbar view={view} anchor={anchor} today={today} disabled={load.status === "loading"} onView={changeView} onStep={step} onToday={goToday} compact />
       {scopes.length > 1 && (
         <div className="overflow-x-auto">
@@ -576,13 +582,13 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
       <div className="hidden space-y-5 animate-fade-in min-[901px]:block">
         {sections.length > 1 && <MyWorkSectionTabs sections={sections} value={activeSection} onChange={changeSection} />}
         {activeSection === "tasks" && (
-          <MyTasksHeader today={today} scopes={scopes} scope={scope} onScopeChange={changeScope} load={load.status}>
+          <MyTasksHeader today={today} scopes={scopes} scope={scope} onScopeChange={changeScope} load={load.status} canApprove={canApprove && !isMobile}>
             <PlanToolbar view={view} anchor={anchor} today={today} disabled={load.status === "loading"} onView={changeView} onStep={step} onToday={goToday} />
           </MyTasksHeader>
         )}
 
         {activeSection === "tasks" ? (
-          <div className={`grid grid-cols-[240px_minmax(0,1fr)] gap-5 ${docked ? "" : "xl:grid-cols-[240px_minmax(0,1fr)_300px]"}`} data-my-tasks-columns>
+          <div className={`grid grid-cols-[240px_minmax(0,1fr)] gap-5 ${docked ? "" : "xl:grid-cols-[220px_minmax(0,1fr)_260px] xl:gap-4 2xl:grid-cols-[240px_minmax(0,1fr)_300px] 2xl:gap-5"}`} data-my-tasks-columns>
             <div className="min-w-0 space-y-3" data-my-tasks-left>
               <MiniMonthCalendar
                 month={calMonth}
