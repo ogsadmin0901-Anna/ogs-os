@@ -45,7 +45,7 @@ import { useTranslations } from "next-intl";
 import { AssigneeKindSwitch, WorkKindEmpty } from "@/components/work-kind/assignee-kind-switch";
 import { AgentIdsProvider } from "@/components/work-kind/agent-ids-context";
 import { useWorkKind } from "@/components/work-kind/use-assignee-kind";
-import { countByWorkKind, filterByAssigneeKind, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
+import { ASSIGNEE_KIND_PARAM, countByWorkKind, filterByAssigneeKind, parseAssigneeKind, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
 import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
 import { PULL_REFRESH_EVENT } from "@/lib/app-shell/shell-ux-model";
 import { isClosedStatus } from "@/lib/work-item-status";
@@ -267,6 +267,20 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
   // OGS-118: bộ chuyển lọc trước mọi ô đếm / bộ lọc (Của tôi thường chỉ có việc của người; việc agent tới từ phạm vi Team / Toàn
   // công ty — việc agent chờ tôi xử lý ở tab AI, OGS-151).
   const wk = useWorkKind(workKind, "my-tasks", null, data.entries, entryAssigneeId);
+  // OGS-191: link "Mở trong Công việc" của Tổng quan CEO đặt sẵn bộ chuyển qua ?kind=people|agent|all — đọc 1 lần sau khi gắn vào
+  // trang, lưu như người tự chọn rồi bỏ khỏi URL (đổi bộ chuyển sau đó không bị URL đè). Không có tham số → giữ lựa chọn cũ.
+  const urlKindReadRef = useRef(false);
+  const setWorkKind = wk.setKind;
+  useEffect(() => {
+    if (urlKindReadRef.current) return;
+    urlKindReadRef.current = true;
+    const url = new URL(window.location.href);
+    const fromUrl = parseAssigneeKind(url.searchParams.get(ASSIGNEE_KIND_PARAM));
+    if (!url.searchParams.has(ASSIGNEE_KIND_PARAM)) return;
+    if (fromUrl) setWorkKind(fromUrl);
+    url.searchParams.delete(ASSIGNEE_KIND_PARAM);
+    window.history.replaceState(window.history.state, "", url);
+  }, [setWorkKind]);
   const kindCounts = useMemo(() => countByWorkKind(data.entries, wk.kindOf), [data.entries, wk.kindOf]);
   const entries = useMemo(
     () => filterByAssigneeKind(data.entries, wk.kind, wk.kindOf).filter((e) => !completedKeys.has(entryKey(e))),

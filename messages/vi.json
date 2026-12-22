@@ -1211,6 +1211,70 @@
         "nhoQuanTriVienGan": "{CEO_DENIED}. Nhờ quản trị viên gán quyền qua Vai trò nếu bạn cần xem.",
         "veTrangChu": "Về trang chủ",
         "chonLaiKyOThanh": "{message}. Chọn lại kỳ ở thanh lọc để xem số liệu."
+      },
+      "ceoTasks": {
+        "subtitle": "Tỷ lệ hoàn thành, trễ hạn theo người và theo khách; việc của bạn, của nhóm và của Agent.",
+        "dangTai": "Đang tải số liệu công việc…",
+        "empty": "Chưa có việc trong kỳ này",
+        "filter": {
+          "thang": "Tháng",
+          "thangTruoc": "Tháng trước",
+          "thangSau": "Tháng sau",
+          "thangNay": "Tháng này",
+          "khach": "Khách hàng",
+          "tatCa": "Tất cả",
+          "noiBo": "Nội bộ",
+          "khongTimThayKhach": "Không tìm thấy khách",
+          "dangTai": "Đang tải…"
+        },
+        "cards": {
+          "tongSoViec": "Tổng số việc",
+          "tongHint": "Việc có hạn trong kỳ, không gồm việc Agent",
+          "daHoanThanh": "Đã hoàn thành",
+          "treHan": "Trễ hạn",
+          "dungHan": "Đúng hạn",
+          "pctHoanThanh": "{pct}% hoàn thành",
+          "pctTreHan": "{pct}% trễ hạn",
+          "pctDungHan": "{pct}% trên việc đã xong",
+          "chuaCo": "Chưa có"
+        },
+        "people": {
+          "title": "Hiệu suất theo người",
+          "subtitle": "Xếp theo tổng số việc giảm dần",
+          "legendDone": "Đã hoàn thành",
+          "legendLate": "Trễ hạn",
+          "tong": "Tổng {count}",
+          "barLabel": "{name} — {label}: {count}"
+        },
+        "tables": {
+          "mine": "Việc của tôi",
+          "team": "Việc nhóm",
+          "agent": "Việc Agent",
+          "moTrongCongViec": "Mở trong Công việc",
+          "shown": "Đang hiện {shown}/{total} việc — xem đủ ở Công việc"
+        },
+        "cols": {
+          "ma": "Mã",
+          "viec": "Việc",
+          "nguoiPhuTrach": "Người phụ trách",
+          "nguCanh": "Ngữ cảnh",
+          "hanVn": "Hạn (giờ VN)",
+          "trangThai": "Trạng thái",
+          "nguoiDuyet": "Người duyệt",
+          "agent": "Agent",
+          "giaiDoan": "Giai đoạn"
+        },
+        "agentCards": {
+          "subtitle": "4 thẻ là số hiện tại, không theo bộ lọc Tháng; bảng theo Tháng và Khách",
+          "dangLam": "Đang làm",
+          "choKiem": "Chờ kiểm",
+          "choDuyetCode": "Chờ CEO duyệt mã",
+          "phatHanhTuanNay": "Đã phát hành tuần này"
+        },
+        "error": {
+          "title": "Không tải được số liệu công việc",
+          "message": "Có lỗi khi đọc dữ liệu. Bấm Thử lại để tải lại."
+        }
       }
     },
     "chat": {

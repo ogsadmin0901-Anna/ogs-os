@@ -21,10 +21,10 @@ export type BizSource = (typeof BIZ_SOURCES)[number];
 export const DECISION_STATUSES = ["OPEN", "DECIDED", "CANCELLED"] as const;
 export type DecisionStatus = (typeof DECISION_STATUSES)[number];
 
-/** Tab của trang /ceo: Điều hành (mặc định) | Mục tiêu kinh doanh (?tab=goals). */
-export type CeoTab = "ops" | "goals";
-export const parseCeoTab = (value: unknown): CeoTab => (value === "goals" ? "goals" : "ops");
-export const ceoTabHref = (tab: CeoTab): string => (tab === "goals" ? "/ceo?tab=goals" : "/ceo");
+/** Tab của trang /ceo: Điều hành (mặc định) | Mục tiêu kinh doanh (?tab=goals) | Tasks Performance (?tab=tasks — OGS-191). */
+export type CeoTab = "ops" | "goals" | "tasks";
+export const parseCeoTab = (value: unknown): CeoTab => (value === "goals" || value === "tasks" ? value : "ops");
+export const ceoTabHref = (tab: CeoTab): string => (tab === "ops" ? "/ceo" : `/ceo?tab=${tab}`);
 
 /** Mức cần đạt tối đa (|x| ≤ 10^15, khớp Finance MAX_MONEY). */
 export const BIZ_TARGET_MAX = 1_000_000_000_000_000;

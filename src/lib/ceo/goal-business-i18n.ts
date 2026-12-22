@@ -11,7 +11,7 @@ export function toBizLocale(value: unknown): BizLocale {
 }
 
 const vi = {
-  tabs: { ops: "Điều hành", goals: "Mục tiêu kinh doanh", aria: "Tổng quan CEO" },
+  tabs: { ops: "Điều hành", goals: "Mục tiêu kinh doanh", tasks: "Hiệu suất công việc", aria: "Tổng quan CEO" },
   header: {
     title: "Tổng quan CEO",
     goalsSubtitle: "Mục tiêu kinh doanh so với mức cần đạt — số lấy tự động từ Ogs OS — và những việc đang chờ quyết.",
@@ -142,7 +142,7 @@ const vi = {
 export type BizMessages = typeof vi;
 
 const en: BizMessages = {
-  tabs: { ops: "Operations", goals: "Business goals", aria: "CEO overview" },
+  tabs: { ops: "Operations", goals: "Business goals", tasks: "Tasks Performance", aria: "CEO overview" },
   header: {
     title: "CEO overview",
     goalsSubtitle: "Business goals against their targets — numbers pulled automatically from Ogs OS — and decisions waiting to be made.",

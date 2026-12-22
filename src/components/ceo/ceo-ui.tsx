@@ -38,7 +38,8 @@ export function CeoBreadcrumb({ items }: { items: Crumb[] }) {
 }
 
 /**
- * Tiêu đề + thanh tab Điều hành (mặc định) | Mục tiêu kinh doanh (?tab=goals — OGS-78), theo khung OGS-71 (OsTabs).
+ * Tiêu đề + thanh tab Điều hành (mặc định) | Mục tiêu kinh doanh (?tab=goals — OGS-78) | Tasks Performance (?tab=tasks — OGS-191),
+ * theo khung OGS-71 (OsTabs).
  * Ngôn ngữ theo lựa chọn chung VI | EN của người dùng (OGS-73) — trang truyền `locale` (next-intl getLocale).
  */
 export function CeoHeader({ subtitle, active = "ops", locale = "vi" }: { subtitle: string; active?: CeoTab; locale?: BizLocale }) {
@@ -56,6 +57,7 @@ export function CeoHeader({ subtitle, active = "ops", locale = "vi" }: { subtitl
         tabs={[
           { key: "ops", label: t.tabs.ops, href: ceoTabHref("ops") },
           { key: "goals", label: t.tabs.goals, href: ceoTabHref("goals") },
+          { key: "tasks", label: t.tabs.tasks, href: ceoTabHref("tasks") },
         ]}
       />
     </div>
