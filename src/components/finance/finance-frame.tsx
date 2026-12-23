@@ -66,6 +66,8 @@ export function FinanceFrame({
     startTransition(() => router.push(`${pathname}?${withFilterParam(search.toString(), changes)}`, { scroll: false }));
 
   const showBar = fields.scope || fields.status !== null || fields.dates;
+  // OGS-202: tab Bank Reconciliation gọi ô Status là "Line Status" (đúng tên cột của bảng MAT).
+  const statusFieldLabel = fields.status === "line" ? t("lineStatus") : t("trangThai");
   const dirty =
     !!(filters.client || filters.brand || filters.status) || (fields.dates && (filters.from !== defaults.from || filters.to !== defaults.to));
   const allOpt = { value: "", label: t("tatCa") };
@@ -113,12 +115,12 @@ export function FinanceFrame({
           {fields.status && (
             <CustomSelect
               variant="filter"
-              label={t("trangThai")}
+              label={statusFieldLabel}
               allValue=""
               value={filters.status ?? ""}
               onChange={(v) => go({ status: v || null })}
               options={[allOpt, ...statusValues(fields.status).map((v) => ({ value: v, label: statusLabel(fields.status!, v) }))]}
-              aria-label={t("trangThai")}
+              aria-label={statusFieldLabel}
             />
           )}
           {fields.dates && (
@@ -160,6 +162,7 @@ function useStatusLabel(): (kind: FinStatusKind, value: string) => string {
   const tPay = useTranslations("common.paymentStatus");
   const tContract = useTranslations("common.finContractStatus");
   const tAnnex = useTranslations("components.finance.annexes");
+  const tRecon = useTranslations("components.finance.recon");
   const t = useTranslations("components.finance.frame");
   return (kind, value) => {
     switch (kind) {
@@ -173,11 +176,13 @@ function useStatusLabel(): (kind: FinStatusKind, value: string) => string {
         return tAnnex(`status.${value}`);
       case "expense":
         return value === "PAID" ? t("daTra") : t("chuaTra");
+      case "line":
+        return tRecon(`lineStatus.${value}`);
     }
   };
 }
 
-/** Tab "Đang xây dựng" (Bank Reconciliation, AR & AP Tracker — Bổ sung · 09; Financial Model 2027): chỉ 1 dòng chữ. */
+/** Tab "Đang xây dựng" (Financial Model 2027): chỉ 1 dòng chữ. */
 export function FinanceUnderConstruction() {
   const t = useTranslations("components.finance.frame");
   return (

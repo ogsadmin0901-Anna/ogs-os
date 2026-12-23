@@ -119,7 +119,8 @@ export const DEFAULT_VAT_RATE = 10;
 /**
  * 9 tab V6.3 của /finance (OGS-201, màn W09) — ĐÚNG thứ tự này (?tab=). Chữ hiển thị: messages common.financeTab.<key>.
  * Màn cũ (OGS-69 / 85 / 177) nằm thành mục con (?sub=) của tab V6.3: Hợp đồng, Phụ lục trong Revenue & Invoice; Nhà cung cấp trong
- * Expense & Payment; Khóa kỳ trong P&L. Bank Reconciliation, AR & AP Tracker (Bổ sung · 09) và Financial Model 2027: "Đang xây dựng".
+ * Expense & Payment; Khóa kỳ trong P&L. Financial Model 2027: "Đang xây dựng". Bank Reconciliation, AR & AP Tracker (OGS-202): chỉ người có
+ * quyền riêng finance.recon.view thấy (FINANCE_RECON_TABS).
  */
 export const FINANCE_TABS = [
   { key: "dashboard" },
@@ -135,7 +136,10 @@ export const FINANCE_TABS = [
 export type FinanceTab = (typeof FINANCE_TABS)[number]["key"];
 
 /** Tab chỉ hiện "Đang xây dựng". */
-export const FINANCE_PLACEHOLDER_TABS: readonly FinanceTab[] = ["reconciliation", "arap", "model2027"];
+export const FINANCE_PLACEHOLDER_TABS: readonly FinanceTab[] = ["model2027"];
+
+/** OGS-202: 2 tab cần quyền riêng finance.recon.view — không có quyền thì ẩn tab, mở thẳng / gọi API → 403. */
+export const FINANCE_RECON_TABS: readonly FinanceTab[] = ["reconciliation", "arap"];
 
 /** Mục con của tab (?sub=), mục đầu = mặc định. Chữ hiển thị: messages common.financeSub.<key>. */
 export const FINANCE_SUBTABS = {

@@ -8,15 +8,24 @@ import { AnnexesTab } from "@/components/finance/annex-ui";
 import { FinanceFrame, FinanceUnderConstruction } from "@/components/finance/finance-frame";
 import { FinanceDashboard } from "@/components/finance/finance-dashboard";
 import { FinanceTasksTab } from "@/components/finance/finance-tasks-tab";
-import { financeViewerOf } from "@/lib/finance/finance-access";
+import { ArApTab, ReconciliationTab } from "@/components/finance/recon-arap-tabs";
+import { canViewFinanceRecon, financeViewerOf } from "@/lib/finance/finance-access";
+import { isLineStatus } from "@/lib/finance/finance-formulas";
 import { getFinLocale } from "@/lib/finance/fin-locale";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { parsePnlFilters, parsePnlPeriod } from "@/lib/finance/pnl-model";
 import { loadPeriodLogRows, loadPnlView } from "@/lib/finance/pnl-queries";
-import { FINANCE_PLACEHOLDER_TABS, FINANCE_TABS, parseFinanceLocation, subtabsOf, type FinanceLocation } from "@/lib/finance/finance-catalog";
+import {
+  FINANCE_PLACEHOLDER_TABS,
+  FINANCE_RECON_TABS,
+  FINANCE_TABS,
+  parseFinanceLocation,
+  subtabsOf,
+  type FinanceLocation,
+} from "@/lib/finance/finance-catalog";
 import { currentMonthRange, filterFieldsOf, financeHref, parseFinanceFilters, scopeValueMatches, type FinanceFilters } from "@/lib/finance/finance-filter-model";
 import type { FinanceViewer } from "@/lib/finance/finance-model";
-import { loadFinanceOptions, loadPeriodRows, loadVendorRows } from "@/lib/finance/finance-queries";
+import { loadArApAging, loadFinanceOptions, loadPeriodRows, loadReconciliation, loadVendorRows } from "@/lib/finance/finance-queries";
 import {
   loadBankRowsFor,
   loadContractRowsFor,
@@ -36,6 +45,8 @@ import { annexListFor } from "@/lib/annexes/annex-server";
 // Quyền: máy chủ kiểm finance.view TRƯỚC khi đọc gì; không có → 403 (forbidden() + luật đường dẫn /finance ở v63-nav-model.ts), HTML không
 // có con số nào. Xem: CEO (cũ + V6.3), Finance / Kế toán, Admin. Nút Thêm / Sửa / Xóa / Chốt kỳ chỉ khi có finance.manage (action kiểm lại).
 // Lỗi tải → thông báo + Thử lại. ?tab=expense&sub=expenses&edit=<id> mở sẵn form sửa khoản chi (link từ khối Chưa phân loại của P&L).
+// OGS-202: Bank Reconciliation + AR & AP Tracker cần thêm quyền riêng finance.recon.view (ceo, v63_ceo, v63_fin, accountant; Admin qua
+// bypass): không có → 2 tab ẩn khỏi thanh tab, mở thẳng ?tab=reconciliation|arap → 403 (loader cũng tự kiểm lại).
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -49,13 +60,19 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
 
   const now = new Date();
   const loc = parseFinanceLocation(params.tab, params.sub);
+  const canRecon = await canViewFinanceRecon(session.user.id);
+  if (!canRecon && FINANCE_RECON_TABS.includes(loc.tab)) forbidden();
   const filters = parseFinanceFilters(params, loc, now);
   const defaults = currentMonthRange(now);
   const fields = filterFieldsOf(loc);
   const locale = await getFinLocale();
   const t = finMessages(locale);
   const [tTab, tSub] = await Promise.all([getTranslations("common.financeTab"), getTranslations("common.financeSub")]);
-  const tabs = FINANCE_TABS.map((x) => ({ key: x.key, label: tTab(x.key), href: financeHref({ tab: x.key, sub: null }, filters, defaults) }));
+  const tabs = FINANCE_TABS.filter((x) => canRecon || !FINANCE_RECON_TABS.includes(x.key)).map((x) => ({
+    key: x.key,
+    label: tTab(x.key),
+    href: financeHref({ tab: x.key, sub: null }, filters, defaults),
+  }));
   const subtabs = subtabsOf(loc.tab).map((sub) => ({ key: sub, label: tSub(sub), href: financeHref({ tab: loc.tab, sub }, filters, defaults) }));
 
   let body: ReactNode;
@@ -130,6 +147,12 @@ async function renderTab(
     }
     case "bank":
       return <BankTab rows={await loadBankRowsFor(filters)} canManage={canManage} inFrame />;
+    case "reconciliation": {
+      const view = await loadReconciliation({ from: filters.from, to: filters.to, status: isLineStatus(filters.status) ? filters.status : null });
+      return <ReconciliationTab view={view} canManage={canManage} />;
+    }
+    case "arap":
+      return <ArApTab view={await loadArApAging(filters)} canManage={canManage} />;
     case "pnl": {
       if (loc.sub === "locks") {
         const [rows, logs] = await Promise.all([loadPeriodRows(), canManage ? loadPeriodLogRows() : Promise.resolve(null)]);

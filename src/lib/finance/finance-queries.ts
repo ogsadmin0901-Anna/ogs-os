@@ -4,8 +4,21 @@ import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { humanUserWhere } from "@/lib/system-users";
 import { vnDateOnly } from "@/lib/vn-time";
-import { requireFinanceView } from "@/lib/finance/finance-access";
-import { contractFacts, invoiceFacts, legCountsAsReceived, type InvoiceFacts } from "@/lib/finance/finance-formulas";
+import { requireFinanceRecon, requireFinanceView } from "@/lib/finance/finance-access";
+import {
+  buildAging,
+  buildMatRows,
+  contractFacts,
+  filterMatRows,
+  invoiceFacts,
+  legCountsAsReceived,
+  withVat,
+  type AgingView,
+  type InvoiceFacts,
+  type LineStatus,
+  type MatRow,
+} from "@/lib/finance/finance-formulas";
+import { andWhere, dbDay, expenseScope, invoiceScope, type ScopeFilter } from "@/lib/finance/finance-scope";
 import { DEFAULT_COST_CENTER_CODE, type RevenueType } from "@/lib/finance/finance-catalog";
 import { recentMonths } from "@/lib/finance/period-lock";
 import {
@@ -229,6 +242,7 @@ function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseIn
     bankTransactionId: e.bankTransactionId,
     bankCode: e.bankTransaction?.code ?? null,
     docUrl: e.docUrl,
+    dueDate: ymd(e.dueDate),
   };
 }
 
@@ -260,6 +274,110 @@ export async function loadBankRows(where: Prisma.FinBankTransactionWhereInput = 
     legAmount: b.legs.reduce((s, l) => s + num(l.amount), 0),
     linkCount: b._count.legs + b._count.expenses,
   }));
+}
+
+// ---------- Bank Reconciliation — bảng MAT (OGS-202) ----------
+
+/** Trần số giao dịch NH đọc 1 lần (bảng chỉ để xem, lọc theo From–To) — vượt thì báo "còn nữa". */
+export const RECON_BANK_LIMIT = 2000;
+
+export interface ReconciliationView {
+  rows: MatRow[];
+  /** Số giao dịch NH trong From–To (trước khi lọc Line Status). */
+  bankCount: number;
+  /** Có giao dịch bị cắt bớt vì vượt RECON_BANK_LIMIT. */
+  truncated: boolean;
+}
+
+/**
+ * Bảng MAT dựng khi xem từ liên kết sẵn có: giao dịch NH có ngày trong From–To (như tab Bank Transactions) + chặng thu / khoản chi nối
+ * vào. Amount matched: chặng thu = số tiền chặng; khoản chi = số tiền khoản chi gồm VAT. Lọc Line Status sau khi tính (theo giao dịch).
+ * Quyền: finance.recon.view (requireFinanceRecon) — kiểm TRƯỚC khi đọc.
+ */
+export async function loadReconciliation(f: { from: string; to: string; status: LineStatus | null }): Promise<ReconciliationView> {
+  await requireFinanceRecon();
+  const where: Prisma.FinBankTransactionWhereInput = { date: { gte: dbDay(f.from), lte: dbDay(f.to) } };
+  const [banks, bankCount] = await Promise.all([
+    db.finBankTransaction.findMany({
+      where,
+      select: {
+        id: true,
+        code: true,
+        amount: true,
+        legs: { select: { id: true, amount: true, invoice: { select: { id: true, code: true } } }, orderBy: [{ date: "asc" }, { createdAt: "asc" }] },
+        expenses: { select: { id: true, code: true, amountExVat: true, vatRate: true }, orderBy: { code: "asc" } },
+      },
+      orderBy: [{ date: "desc" }, { code: "desc" }],
+      take: RECON_BANK_LIMIT,
+    }),
+    db.finBankTransaction.count({ where }),
+  ]);
+  const rows = buildMatRows(
+    banks.map((b) => ({
+      id: b.id,
+      code: b.code,
+      amount: num(b.amount),
+      legs: b.legs.map((l) => ({ id: l.id, amount: num(l.amount), invoiceId: l.invoice.id, invoiceCode: l.invoice.code })),
+      expenses: b.expenses.map((e) => ({ id: e.id, code: e.code, amount: withVat(num(e.amountExVat), num(e.vatRate)) })),
+    })),
+  );
+  return { rows: filterMatRows(rows, f.status), bankCount, truncated: bankCount > banks.length };
+}
+
+// ---------- AR & AP Tracker — tuổi nợ (OGS-202) ----------
+
+export interface ArApView {
+  /** Ngày tính tuổi nợ (hôm nay, giờ VN) "YYYY-MM-DD". */
+  asOf: string;
+  /** Phải thu: hóa đơn còn nợ > 0, theo Hạn thanh toán của hóa đơn. */
+  ar: AgingView;
+  /** Phải trả: khoản chi chưa nối giao dịch NH chiều Ra, còn phải trả = số tiền khoản chi (gồm VAT), theo Hạn thanh toán của khoản chi. */
+  ap: AgingView;
+}
+
+/** Khoản chi chưa trả = chưa nối giao dịch NH chiều Ra (chưa nối, hoặc nối nhầm giao dịch chiều Vào). */
+export const UNPAID_EXPENSE_WHERE: Prisma.FinExpenseWhereInput = {
+  OR: [{ bankTransactionId: null }, { bankTransaction: { is: { direction: { not: "OUT" } } } }],
+};
+
+/**
+ * Tuổi nợ AR / AP tới hôm nay (giờ VN), lọc Client / Brand như các tab khác (finance-scope.ts). Còn nợ của hóa đơn = gồm VAT − Đã về OGS
+ * (invoiceFacts — cùng số với tab Revenue & Invoice). Quyền: finance.recon.view (requireFinanceRecon) — kiểm TRƯỚC khi đọc.
+ */
+export async function loadArApAging(scope: ScopeFilter): Promise<ArApView> {
+  await requireFinanceRecon();
+  const today = vnDateOnly();
+  const [invoices, expenses] = await Promise.all([
+    db.finInvoice.findMany({
+      where: andWhere<Prisma.FinInvoiceWhereInput>(invoiceScope(scope)),
+      select: { id: true, code: true, ...invoiceFactSelect, contract: { select: { code: true, title: true } } },
+    }),
+    db.finExpense.findMany({
+      where: andWhere<Prisma.FinExpenseWhereInput>(UNPAID_EXPENSE_WHERE, expenseScope(scope)),
+      select: { id: true, code: true, dueDate: true, amountExVat: true, vatRate: true, description: true, vendor: { select: { name: true } } },
+    }),
+  ]);
+  const ar = buildAging(
+    invoices.map((i) => ({
+      id: i.id,
+      code: i.code,
+      label: `${i.contract.code} · ${i.contract.title}`,
+      dueDate: i.dueDate,
+      outstanding: factsOfInvoice(i, today).outstanding,
+    })),
+    today,
+  );
+  const ap = buildAging(
+    expenses.map((e) => ({
+      id: e.id,
+      code: e.code,
+      label: [e.vendor?.name, e.description.trim()].filter(Boolean).join(" · ") || null,
+      dueDate: e.dueDate,
+      outstanding: withVat(num(e.amountExVat), num(e.vatRate)),
+    })),
+    today,
+  );
+  return { asOf: ymd(today)!, ar, ap };
 }
 
 // ---------- Nhà cung cấp ----------

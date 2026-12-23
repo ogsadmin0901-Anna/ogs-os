@@ -113,6 +113,9 @@ export const PERMISSIONS = [
     module: "finance",
     label: "Quản lý Finance: tạo / sửa / xoá hợp đồng, hóa đơn, chặng thu, khoản chi, giao dịch NH, nhà cung cấp; chốt / mở kỳ (có luôn quyền Xem)",
   },
+  // OGS-202: quyền RIÊNG cho 2 tab Bank Reconciliation + AR & AP Tracker (không đi theo finance.view — HR cũ từng có finance.view).
+  // Chỉ cấp cho ceo, v63_ceo, v63_fin, accountant (FINANCE_RECON_GRANTS); Admin hệ thống có qua bypass như mọi quyền Finance.
+  { key: "finance.recon.view", module: "finance", label: "Xem Bank Reconciliation và AR & AP Tracker: thấy 2 tab ở /finance, gọi API của 2 tab" },
 
   // Commerce Operations (OGS-80 / OGS-81) — hồ sơ vận hành E-commerce, Social / DTC, Cross-border, Media Ads, Livestream… Admin hệ thống có qua bypass.
   // Không mở cho API / MCP của agent, không vào tìm kiếm toàn cục.
@@ -352,6 +355,17 @@ export const V63_OT_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_pp
  */
 export const V63_DATAHUB_CEO_GRANTS: Record<"v63_ceo", PermissionKey[]> = { v63_ceo: ["datahub.ceo.manage"] };
 
+/**
+ * OGS-202: xem Bank Reconciliation + AR & AP Tracker ở /finance — CEO (cũ + V6.3), Finance V6.3, Kế toán. HR cũ và vai khác không có.
+ * DB đang chạy: prisma/sql/2026-12-23-ogs202-expense-due-date-recon-perm.sql.
+ */
+export const FINANCE_RECON_GRANTS: Record<"ceo" | "v63_ceo" | "v63_fin" | "accountant", PermissionKey[]> = {
+  ceo: ["finance.recon.view"],
+  v63_ceo: ["finance.recon.view"],
+  v63_fin: ["finance.recon.view"],
+  accountant: ["finance.recon.view"],
+};
+
 /** Quyền mặc định khi seed cho role thường (admin = bypass, không cần grant). Idempotent, chỉ set khi role chưa có grant nào. */
 export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
   qa: [
@@ -422,8 +436,10 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "users.role",
     "users.reassign",
     "users.salary_grant",
+    // OGS-202: Bank Reconciliation + AR & AP Tracker.
+    ...FINANCE_RECON_GRANTS.ceo,
   ],
-  accountant: ["finance.view", "finance.manage", "companyHub.view"],
+  accountant: ["finance.view", "finance.manage", "companyHub.view", ...FINANCE_RECON_GRANTS.accountant],
   operation: [
     "spaces.create",
     "goals.edit_own",
@@ -438,9 +454,16 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
   // OGS-166: 5 vai trò V6.3 (+ OGS-168: quản lý tài khoản cho People / CEO V6.3).
   // OGS-195: + quyền Chấm công & OT (V63_OT_GRANTS).
   // OGS-206: + datahub.ceo.manage (V63_DATAHUB_CEO_GRANTS).
-  v63_ceo: [...V63_ROLE_GRANTS.v63_ceo, ...V63_ACCOUNT_GRANTS.v63_ceo, ...V63_OT_GRANTS.v63_ceo, ...V63_DATAHUB_CEO_GRANTS.v63_ceo],
+  // OGS-202: + finance.recon.view (FINANCE_RECON_GRANTS) cho CEO / Finance V6.3.
+  v63_ceo: [
+    ...V63_ROLE_GRANTS.v63_ceo,
+    ...V63_ACCOUNT_GRANTS.v63_ceo,
+    ...V63_OT_GRANTS.v63_ceo,
+    ...V63_DATAHUB_CEO_GRANTS.v63_ceo,
+    ...FINANCE_RECON_GRANTS.v63_ceo,
+  ],
   v63_mgr: [...V63_ROLE_GRANTS.v63_mgr, ...V63_OT_GRANTS.v63_mgr],
   v63_staff: [...V63_ROLE_GRANTS.v63_staff, ...V63_OT_GRANTS.v63_staff],
-  v63_fin: V63_ROLE_GRANTS.v63_fin,
+  v63_fin: [...V63_ROLE_GRANTS.v63_fin, ...FINANCE_RECON_GRANTS.v63_fin],
   v63_ppl: [...V63_ROLE_GRANTS.v63_ppl, ...V63_ACCOUNT_GRANTS.v63_ppl, ...V63_OT_GRANTS.v63_ppl],
 };

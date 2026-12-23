@@ -3452,7 +3452,8 @@
         "dangTai": "Đang tải dữ liệu Finance…",
         "daTra": "Đã trả",
         "chuaTra": "Chưa trả",
-        "dangXayDung": "Đang xây dựng"
+        "dangXayDung": "Đang xây dựng",
+        "lineStatus": "Line Status"
       },
       "dashboard": {
         "tinhTheoNgay": "Số liệu tính tới ngày {date} (ngày Đến của bộ lọc).",
@@ -3484,6 +3485,63 @@
         "chuaCoHan": "Chưa có hạn",
         "ghiChuHan": "Lọc Từ–Đến theo hạn của việc. Việc chưa có hạn luôn hiện, xếp cuối bảng.",
         "conNua": "Còn {n} việc nữa — thu hẹp bộ lọc để xem"
+      },
+      "recon": {
+        "tieuDe": "Bảng đối soát MAT",
+        "dong": "{count} dòng · {banks} giao dịch NH trong khoảng ngày",
+        "chiDeXem": "Bảng chỉ để xem. Nối chặng thu với giao dịch NH ở trang hóa đơn; nối khoản chi ở hộp sửa khoản chi.",
+        "biCat": "Khoảng ngày có quá nhiều giao dịch NH — chỉ hiện các giao dịch mới nhất. Thu hẹp Từ ngày – Đến ngày để xem hết.",
+        "mo": "Mở",
+        "cot": {
+          "matchId": "Match_ID",
+          "bankTxnId": "Bank_Txn_ID",
+          "docType": "Doc Type",
+          "docId": "Doc_ID",
+          "amountMatched": "Amount matched",
+          "lineStatus": "Line Status"
+        },
+        "docType": {
+          "INVOICE": "Hóa đơn",
+          "EXPENSE": "Khoản chi"
+        },
+        "lineStatus": {
+          "UNMATCHED": "Chưa khớp",
+          "PARTIAL": "Khớp một phần",
+          "MATCHED": "Đã khớp"
+        }
+      },
+      "arap": {
+        "tinhToiNgay": "Tuổi nợ tính tới hôm nay {date}. Đỏ: đã quá hạn hoặc đến hạn hôm nay · Cam: còn 1–7 ngày đến hạn.",
+        "ar": "Phải thu (AR)",
+        "arGoiY": "Hóa đơn còn nợ (gồm VAT, trừ phần đã về OGS) — theo Hạn thanh toán của hóa đơn",
+        "ap": "Phải trả (AP)",
+        "apGoiY": "Khoản chi chưa nối giao dịch NH chiều Ra (gồm VAT) — theo Hạn thanh toán của khoản chi",
+        "tong": "Tổng {value}",
+        "soKhoan": "{count} khoản",
+        "khongCoKhoan": "Không có khoản nào còn nợ",
+        "khongHan": "Không có hạn",
+        "mo": "Mở",
+        "bucket": {
+          "NOT_DUE": "Chưa đến hạn",
+          "OVERDUE_1_30": "Quá hạn 1–30 ngày",
+          "OVERDUE_31_60": "Quá hạn 31–60 ngày",
+          "OVERDUE_60_PLUS": "Quá hạn trên 60 ngày"
+        },
+        "cot": {
+          "ma": "Mã",
+          "hopDong": "Hợp đồng",
+          "nhaCungCapNoiDung": "Nhà cung cấp · Nội dung",
+          "han": "Hạn thanh toán",
+          "khoang": "Khoảng",
+          "soNgayQuaHan": "Số ngày quá hạn",
+          "conNo": "Còn nợ",
+          "canhBao": "Cảnh báo"
+        },
+        "canhBao": {
+          "quaHan": "Quá hạn {days} ngày",
+          "homNay": "Đến hạn hôm nay",
+          "conNgay": "Còn {days} ngày"
+        }
       }
     },
     "goals": {
@@ -12254,6 +12312,7 @@
         "ceo_view": "Xem Tổng quan CEO (thấy menu, mở trang, danh sách chung, xuất CSV)",
         "finance_view": "Xem Tài chính: thấy mục 05, mở trang Tài chính, xem số tiền, công nợ, chi tiết",
         "finance_manage": "Quản lý Tài chính: tạo / sửa / xoá hợp đồng, hóa đơn, chặng thu, khoản chi, giao dịch NH, nhà cung cấp; chốt / mở kỳ (có luôn quyền Xem)",
+        "finance_recon_view": "Xem Đối soát ngân hàng và Công nợ AR / AP: thấy 2 tab này ở trang Tài chính, gọi API của 2 tab",
         "commerce_view": "Xem Commerce Operations: thấy mục 04, mở trang Commerce Operations, xem hồ sơ vận hành, chiến dịch quảng cáo, số liệu, nhật ký thay đổi",
         "commerce_manage": "Quản lý Commerce Operations: tạo / sửa / lưu trữ hồ sơ vận hành và chiến dịch quảng cáo, nhập số liệu tay / CSV, chuyển trạng thái (có luôn quyền Xem)",
         "datahub_view": "Xem Hệ thống: thấy mục Hệ thống, mở trang Hệ thống (Data Hub)",

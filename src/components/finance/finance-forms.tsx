@@ -308,6 +308,8 @@ export function ExpenseFormDialog({ open, onClose, initial, options }: DialogPro
     vatRate: vatText(initial ? initial.vatRate : DEFAULT_VAT_RATE),
     bankTransactionId: initial?.bankTransactionId ?? "",
     docUrl: initial?.docUrl ?? "",
+    // OGS-202: Hạn thanh toán (Payment Due Date) — không bắt buộc; trống = xếp "Chưa đến hạn" ở AR & AP Tracker.
+    dueDate: initial?.dueDate ?? "",
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
   const vat = parsePercent(f.vatRate);
@@ -330,7 +332,7 @@ export function ExpenseFormDialog({ open, onClose, initial, options }: DialogPro
         <MoneyField label={t("tienTruocVAT")} value={f.amountExVat} onChange={(v) => set("amountExVat", v)} />
         <PercentField label="VAT%" value={f.vatRate} onChange={(v) => set("vatRate", v)} />
         <ReadonlyField label={t("gomVATTuTinh")} value={t("tienD", { value: fmt.vnd(withVat(f.amountExVat ?? 0, vat ?? 0)) })} />
-        <div />
+        <TextField label={t("hanThanhToan")} type="date" value={f.dueDate} onChange={(v) => set("dueDate", v)} />
         <SelectField label={t("giaoDichNHChieuRa")} value={f.bankTransactionId} onChange={(v) => set("bankTransactionId", v)} options={banks} allowEmpty className="sm:col-span-2" />
         <TextField label={t("linkChungTu")} type="url" value={f.docUrl} onChange={(v) => set("docUrl", v)} placeholder={t("https")} className="sm:col-span-2" />
       </FormGrid>

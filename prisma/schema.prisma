@@ -6046,6 +6046,9 @@ model FinExpense {
   bankTransactionId String?             @db.VarChar(30)
   bankTransaction   FinBankTransaction? @relation(fields: [bankTransactionId], references: [id], onDelete: Restrict)
   docUrl            String?             @db.VarChar(1000)
+  /// OGS-202: Hạn thanh toán (Payment Due Date) — không bắt buộc. Tính tuổi nợ phải trả (AR & AP Tracker); trống = "Chưa đến hạn".
+  /// "Đã trả" = đã nối giao dịch NH chiều Ra (chưa có paid / paid_date). DB đang chạy: prisma/sql/2026-12-23-ogs202-expense-due-date-recon-perm.sql.
+  dueDate           DateTime?           @map("due_date") @db.Date
   createdById       String?             @db.VarChar(30)
   createdBy         User?               @relation("FinExpenseCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt         DateTime            @default(now()) @db.Timestamptz()

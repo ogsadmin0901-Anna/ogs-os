@@ -166,3 +166,178 @@ export function contractFacts(contract: ContractInput): ContractFacts {
     invoiceCount: contract.invoices.length,
   };
 }
+
+// ---------- Bank Reconciliation — bảng MAT (OGS-202) ----------
+// Bảng chỉ để xem, DỰNG KHI XEM từ liên kết sẵn có (không lưu): chặng thu của hóa đơn nối giao dịch NH (tiền vào), khoản chi nối giao
+// dịch NH (tiền ra). Mỗi liên kết = 1 dòng; giao dịch chưa nối chứng từ nào = 1 dòng "Chưa khớp" (Doc Type / Doc_ID trống).
+
+/** Line Status (mã trên URL / API). Chữ: messages components.finance.recon.lineStatus.<mã>. */
+export const LINE_STATUSES = ["UNMATCHED", "PARTIAL", "MATCHED"] as const;
+export type LineStatus = (typeof LINE_STATUSES)[number];
+
+/**
+ * Line Status của 1 giao dịch NH: chưa nối chứng từ nào → Chưa khớp; tổng tiền các chứng từ nối vào < số tiền giao dịch → Khớp một phần;
+ * còn lại (bằng — hoặc vượt, chỉ có ở dữ liệu lỗi) → Đã khớp.
+ */
+export function lineStatusOf(bankAmount: number, linkedAmounts: readonly number[]): LineStatus {
+  if (linkedAmounts.length === 0) return "UNMATCHED";
+  const linked = linkedAmounts.reduce((s, n) => s + n, 0);
+  return linked < bankAmount ? "PARTIAL" : "MATCHED";
+}
+
+export type MatDocType = "INVOICE" | "EXPENSE";
+
+export interface MatBankInput {
+  id: string;
+  code: string;
+  amount: number;
+  /** Chặng thu đang nối (theo thứ tự hiện). */
+  legs: readonly { id: string; amount: number; invoiceId: string; invoiceCode: string }[];
+  /** Khoản chi đang nối; `amount` = số tiền khoản chi (gồm VAT). */
+  expenses: readonly { id: string; code: string; amount: number }[];
+}
+
+export interface MatRow {
+  /** Khoá dòng (duy nhất trong bảng). */
+  key: string;
+  /** Mã lần thu (id chặng thu) hoặc mã khoản chi; null khi Chưa khớp. */
+  matchId: string | null;
+  bankId: string;
+  /** Bank_Txn_ID = mã giao dịch NH (BNK-YYYY-####). */
+  bankCode: string;
+  docType: MatDocType | null;
+  /** Id bản ghi chứng từ (để mở chi tiết); null khi Chưa khớp. */
+  docRecordId: string | null;
+  /** Doc_ID = mã hóa đơn (INV-…) hoặc mã khoản chi (EXP-…). */
+  docId: string | null;
+  /** Amount matched = số tiền của lần thu / của khoản chi; null khi Chưa khớp. */
+  amount: number | null;
+  /** Line Status của GIAO DỊCH (mọi dòng của 1 giao dịch cùng mức). */
+  lineStatus: LineStatus;
+}
+
+/** Dựng các dòng MAT theo thứ tự giao dịch đã cho; trong 1 giao dịch: chặng thu trước, khoản chi sau. */
+export function buildMatRows(banks: readonly MatBankInput[]): MatRow[] {
+  const rows: MatRow[] = [];
+  for (const b of banks) {
+    const status = lineStatusOf(b.amount, [...b.legs.map((l) => l.amount), ...b.expenses.map((e) => e.amount)]);
+    const base = { bankId: b.id, bankCode: b.code, lineStatus: status };
+    if (b.legs.length === 0 && b.expenses.length === 0) {
+      rows.push({ ...base, key: `bank:${b.id}`, matchId: null, docType: null, docRecordId: null, docId: null, amount: null });
+      continue;
+    }
+    for (const l of b.legs) {
+      rows.push({ ...base, key: `leg:${l.id}`, matchId: l.id, docType: "INVOICE", docRecordId: l.invoiceId, docId: l.invoiceCode, amount: l.amount });
+    }
+    for (const e of b.expenses) {
+      rows.push({ ...base, key: `exp:${b.id}:${e.id}`, matchId: e.code, docType: "EXPENSE", docRecordId: e.id, docId: e.code, amount: e.amount });
+    }
+  }
+  return rows;
+}
+
+/** Lọc theo Line Status (null = Tất cả). */
+export function filterMatRows(rows: readonly MatRow[], status: LineStatus | null): MatRow[] {
+  return status ? rows.filter((r) => r.lineStatus === status) : [...rows];
+}
+
+export function isLineStatus(value: unknown): value is LineStatus {
+  return typeof value === "string" && (LINE_STATUSES as readonly string[]).includes(value);
+}
+
+// ---------- AR & AP Tracker — tuổi nợ (OGS-202) ----------
+// AR = hóa đơn còn nợ > 0, theo Hạn thanh toán của hóa đơn. AP = khoản chi chưa nối giao dịch NH chiều Ra, còn phải trả = số tiền khoản chi
+// (gồm VAT), theo Hạn thanh toán của khoản chi (due_date). Số ngày quá hạn dùng lại daysOverdue (đến hạn hôm nay = 0).
+
+/** 4 khoảng (Anna 21/12). Chữ: messages components.finance.arap.bucket.<mã>. */
+export const AGING_BUCKETS = ["NOT_DUE", "OVERDUE_1_30", "OVERDUE_31_60", "OVERDUE_60_PLUS"] as const;
+export type AgingBucket = (typeof AGING_BUCKETS)[number];
+
+/** Khoảng theo số ngày quá hạn: 0 (chưa đến hạn, đến hạn hôm nay, không có hạn) · 1–30 · 31–60 · trên 60. */
+export function agingBucketOf(daysOverdueValue: number): AgingBucket {
+  if (daysOverdueValue <= 0) return "NOT_DUE";
+  if (daysOverdueValue <= 30) return "OVERDUE_1_30";
+  if (daysOverdueValue <= 60) return "OVERDUE_31_60";
+  return "OVERDUE_60_PLUS";
+}
+
+/** Màu cảnh báo: chỉ khoản còn nợ > 0 và có hạn. Đỏ = đã quá hạn hoặc đến hạn hôm nay; cam = còn 1–7 ngày; còn lại không tô. */
+export type DueTone = "red" | "orange" | null;
+
+export function dueToneOf(dueDate: Date | null | undefined, today: Date, outstanding: number): DueTone {
+  if (!dueDate || outstanding <= 0) return null;
+  const daysLeft = daysBetween(today, dueDate);
+  if (daysLeft <= 0) return "red";
+  if (daysLeft <= 7) return "orange";
+  return null;
+}
+
+export interface AgingInput {
+  id: string;
+  code: string;
+  /** Đối tượng hiện ở dòng (hợp đồng của hóa đơn / nhà cung cấp, nội dung của khoản chi). */
+  label: string | null;
+  dueDate: Date | null;
+  outstanding: number;
+}
+
+export interface AgingRow {
+  id: string;
+  code: string;
+  label: string | null;
+  /** "YYYY-MM-DD" | null. */
+  dueDate: string | null;
+  outstanding: number;
+  daysOverdue: number;
+  /** Số ngày còn tới hạn (âm = đã quá hạn); null khi không có hạn. */
+  daysLeft: number | null;
+  bucket: AgingBucket;
+  tone: DueTone;
+}
+
+export interface AgingBucketView {
+  key: AgingBucket;
+  total: number;
+  count: number;
+}
+
+export interface AgingView {
+  /** 4 khoảng đúng thứ tự AGING_BUCKETS (khoảng rỗng vẫn có, tổng 0). */
+  buckets: AgingBucketView[];
+  /** Các khoản còn nợ > 0: khoảng quá hạn lâu nhất trước, trong khoảng theo hạn (cũ trước; không có hạn cuối), rồi theo mã. */
+  rows: AgingRow[];
+  total: number;
+}
+
+const dayText = (d: Date) => d.toISOString().slice(0, 10);
+
+export function buildAging(items: readonly AgingInput[], today: Date): AgingView {
+  const rows: AgingRow[] = items
+    .filter((i) => i.outstanding > 0)
+    .map((i) => {
+      const overdue = daysOverdue(i.dueDate, today, i.outstanding);
+      return {
+        id: i.id,
+        code: i.code,
+        label: i.label,
+        dueDate: i.dueDate ? dayText(i.dueDate) : null,
+        outstanding: i.outstanding,
+        daysOverdue: overdue,
+        daysLeft: i.dueDate ? daysBetween(today, i.dueDate) : null,
+        bucket: agingBucketOf(overdue),
+        tone: dueToneOf(i.dueDate, today, i.outstanding),
+      };
+    });
+  const order = (b: AgingBucket) => AGING_BUCKETS.indexOf(b);
+  rows.sort(
+    (a, b) =>
+      order(b.bucket) - order(a.bucket) ||
+      (a.dueDate ?? "9999-99-99").localeCompare(b.dueDate ?? "9999-99-99") ||
+      a.code.localeCompare(b.code),
+  );
+  const buckets = AGING_BUCKETS.map((key) => {
+    const inBucket = rows.filter((r) => r.bucket === key);
+    return { key, total: inBucket.reduce((s, r) => s + r.outstanding, 0), count: inBucket.length };
+  });
+  return { buckets, rows, total: rows.reduce((s, r) => s + r.outstanding, 0) };
+}

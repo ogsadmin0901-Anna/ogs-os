@@ -154,6 +154,8 @@ export interface ExpenseRow {
   bankTransactionId: string | null;
   bankCode: string | null;
   docUrl: string | null;
+  /** OGS-202: Hạn thanh toán (Payment Due Date) "YYYY-MM-DD" — không bắt buộc. */
+  dueDate: string | null;
 }
 
 export interface BankRow {
@@ -413,6 +415,8 @@ export const expenseSchema = z.object({
   vatRate,
   bankTransactionId: optionalId,
   docUrl,
+  /** OGS-202: Hạn thanh toán — không bắt buộc (không gửi / trống → null). */
+  dueDate: optionalDay("Hạn thanh toán"),
 });
 export type ExpenseInput = z.infer<typeof expenseSchema>;
 

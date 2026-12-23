@@ -1,0 +1,103 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DEFAULT_ROLE_GRANTS, FINANCE_RECON_GRANTS, PERMISSIONS } from "@/lib/rbac/catalog";
+import { hasPermission } from "@/lib/rbac/permission-model";
+import { expenseSchema, parseFinanceInput } from "./finance-model";
+import { buildAging, buildMatRows } from "./finance-formulas";
+import { arapApiDto, matRowApiDto, reconciliationApiDto } from "./recon-arap-api";
+
+// OGS-202: quyền riêng finance.recon.view (catalog ↔ file SQL), chặn quyền ở trang / API / loader, cột Hạn thanh toán của khoản chi, dạng
+// JSON của API 2 tab.
+
+const root = process.cwd();
+const read = (p: string) => readFileSync(join(root, p), "utf8");
+const SQL_FILE = "prisma/sql/2026-12-23-ogs202-expense-due-date-recon-perm.sql";
+const code = (src: string) => src.replace(/--[^\n]*/g, "");
+
+test("AC4: quyền riêng chỉ cấp cho ceo, v63_ceo, v63_fin, accountant — HR cũ và vai khác không có", () => {
+  const holders = Object.entries(DEFAULT_ROLE_GRANTS)
+    .filter(([, keys]) => keys.includes("finance.recon.view"))
+    .map(([role]) => role)
+    .sort();
+  assert.deepEqual(holders, ["accountant", "ceo", "v63_ceo", "v63_fin"]);
+  assert.deepEqual(Object.keys(FINANCE_RECON_GRANTS).sort(), holders);
+  const grantsOf = (role: string) => ({ isAdmin: false, isSystem: false, keys: new Set<string>(DEFAULT_ROLE_GRANTS[role] ?? []), v63Role: null });
+  for (const role of ["hr", "hr_admin", "v63_mgr", "v63_staff", "v63_ppl", "qa", "dev", "sale", "operation"]) {
+    assert.equal(hasPermission(grantsOf(role), "finance.recon.view"), false, role);
+  }
+  for (const role of holders) assert.equal(hasPermission(grantsOf(role), "finance.recon.view"), true, role);
+});
+
+test("file SQL OGS-202: thêm cột due_date chạy lại an toàn, không BEGIN / COMMIT / lệnh psql; cấp quyền đúng FINANCE_RECON_GRANTS", () => {
+  const sql = read(SQL_FILE);
+  const body = code(sql);
+  assert.doesNotMatch(body, /\b(BEGIN|COMMIT)\b/i);
+  assert.doesNotMatch(sql, /^\\/m);
+  assert.doesNotMatch(body, /\b(DELETE|UPDATE|DROP|TRUNCATE)\b/i);
+  assert.match(body, /ALTER TABLE "fin_expense" ADD COLUMN IF NOT EXISTS "due_date" DATE;/);
+  assert.equal((body.match(/INSERT INTO/g) ?? []).length, (body.match(/ON CONFLICT DO NOTHING;/g) ?? []).length);
+  const pairs = [...body.matchAll(/\('(\w+)', '(finance\.recon\.view)'\)/g)].map((m) => m[1]).sort();
+  assert.deepEqual(pairs, Object.keys(FINANCE_RECON_GRANTS).sort());
+  const label = PERMISSIONS.find((p) => p.key === "finance.recon.view")?.label;
+  assert.ok(label && body.includes(`('finance.recon.view', 'finance', '${label}')`), "dòng permission khớp catalog");
+  assert.match(body, /r\."isSystem" = true AND r\."isAdmin" = false/);
+  // Cột trong schema khớp tên cột của file SQL.
+  assert.match(read("prisma/schema.prisma"), /dueDate\s+DateTime\?\s+@map\("due_date"\) @db\.Date/);
+});
+
+test("AC4: trang, API, loader kiểm quyền riêng TRƯỚC khi đọc", () => {
+  const page = read("src/app/(dashboard)/finance/page.tsx");
+  assert.match(page, /const canRecon = await canViewFinanceRecon\(session\.user\.id\);\n\s*if \(!canRecon && FINANCE_RECON_TABS\.includes\(loc\.tab\)\) forbidden\(\);/);
+  assert.match(page, /FINANCE_TABS\.filter\(\(x\) => canRecon \|\| !FINANCE_RECON_TABS\.includes\(x\.key\)\)/);
+  for (const route of ["src/app/api/v1/finance-reconciliation/route.ts", "src/app/api/v1/finance-arap/route.ts"]) {
+    const src = read(route);
+    assert.match(src, /apiV1Route\(async \(\{ session, request \}\) => \{\n\s*if \(!\(await canViewFinanceRecon\(session\.user\.id\)\)\) throw new ApiV1Error\(403, FORBIDDEN_BODY\.error\);/, route);
+  }
+  const queries = read("src/lib/finance/finance-queries.ts");
+  for (const fn of ["loadReconciliation", "loadArApAging"]) {
+    assert.match(queries, new RegExp(`export async function ${fn}\\([^)]*\\)[^\\n]*\\{\\n\\s*await requireFinanceRecon\\(\\);`), fn);
+  }
+  // Quyền riêng: kiểm theo khoá quyền, không theo tên vai trò.
+  const access = read("src/lib/finance/finance-access.ts");
+  assert.match(access, /can\(userId, "finance\.recon\.view"\)/);
+  assert.match(access, /can\(result\.session\.user\.id, "finance\.recon\.view"\)/);
+});
+
+test("AC6: Hạn thanh toán của khoản chi không bắt buộc — trống vẫn lưu, có ngày thì giữ đúng ngày, sai thì báo lỗi", () => {
+  const base = { date: "2027-03-01", costCenterId: "cc1", amountExVat: 1_000_000, vatRate: 10 };
+  assert.equal(parseFinanceInput(expenseSchema, base).dueDate, null);
+  assert.equal(parseFinanceInput(expenseSchema, { ...base, dueDate: "" }).dueDate, null);
+  assert.equal(parseFinanceInput(expenseSchema, { ...base, dueDate: "2027-03-20" }).dueDate?.toISOString(), "2027-03-20T00:00:00.000Z");
+  assert.throws(() => parseFinanceInput(expenseSchema, { ...base, dueDate: "2027-02-30" }), /Hạn thanh toán không hợp lệ/);
+  // Action sửa khoản chi giữ luật khóa kỳ đang có (kỳ của ngày chi cũ + mới) — chặn sửa Hạn thanh toán của khoản chi ở kỳ đã chốt.
+  assert.match(read("src/actions/finance-expenses.ts"), /await requireFinanceManage\(\);[\s\S]*await assertPeriodsOpen\(tx, \[old\.date, data\.date\]\);/);
+});
+
+test("API: dòng MAT đúng 6 cột theo thứ tự; tuổi nợ có 4 khoảng + màu cảnh báo", () => {
+  const rows = buildMatRows([
+    { id: "b1", code: "BNK-2027-0001", amount: 10_000_000, legs: [{ id: "leg1", amount: 10_000_000, invoiceId: "i1", invoiceCode: "INV-2027-0001" }], expenses: [] },
+    { id: "b2", code: "BNK-2027-0002", amount: 5_000_000, legs: [], expenses: [] },
+  ]);
+  assert.deepEqual(Object.keys(matRowApiDto(rows[0])), ["match_id", "bank_txn_id", "doc_type", "doc_id", "amount_matched", "line_status"]);
+  assert.deepEqual(reconciliationApiDto({ from: "2027-03-01", to: "2027-03-31", status: null }, { rows, bankCount: 2, truncated: false }).rows, [
+    { match_id: "leg1", bank_txn_id: "BNK-2027-0001", doc_type: "INVOICE", doc_id: "INV-2027-0001", amount_matched: 10_000_000, line_status: "MATCHED" },
+    { match_id: null, bank_txn_id: "BNK-2027-0002", doc_type: null, doc_id: null, amount_matched: null, line_status: "UNMATCHED" },
+  ]);
+  const today = new Date("2027-03-10T00:00:00Z");
+  const aging = buildAging([{ id: "e1", code: "EXP-2027-0001", label: null, dueDate: today, outstanding: 2_200_000 }], today);
+  const dto = arapApiDto({ asOf: "2027-03-10", ar: aging, ap: buildAging([], today) });
+  assert.equal(dto.ar.buckets.length, 4);
+  assert.deepEqual(dto.ar.items[0], {
+    id: "e1",
+    code: "EXP-2027-0001",
+    label: null,
+    due_date: "2027-03-10",
+    days_overdue: 0,
+    bucket: "NOT_DUE",
+    alert: "red",
+    outstanding: 2_200_000,
+  });
+  assert.equal(dto.ap.total, 0);
+});
