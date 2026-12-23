@@ -92,6 +92,8 @@ export async function loadReceivableInvoices(asOf: Ymd): Promise<InvoiceFact[]> 
         dueDate: true,
         amountExVat: true,
         vatRate: true,
+        // OGS-203: khách lưu ở hóa đơn đứng trước; hóa đơn cũ → suy qua dự án của hợp đồng như trước.
+        customer: { select: { name: true } },
         contract: {
           select: {
             project: {
@@ -116,13 +118,13 @@ export async function loadReceivableInvoices(asOf: Ymd): Promise<InvoiceFact[]> 
   if (invoices.length >= INVOICE_CAP) console.warn(`[finance-home] hóa đơn chạm trần ${INVOICE_CAP} — Phải thu có thể thiếu`);
   const receivedOf = new Map(received.map((r) => [r.invoiceId, num(r._sum.amount)]));
   return invoices.map((i) => {
-    const p = i.contract.project;
+    const p = i.contract?.project;
     return {
       id: i.id,
       code: i.code,
       invoiceNo: i.invoiceNo,
       dueDate: ymd(i.dueDate),
-      customerName: p?.crmCustomerLinks[0]?.customer.name ?? p?.annex?.client.name ?? p?.issuedAnnex?.client.name ?? null,
+      customerName: i.customer?.name ?? p?.crmCustomerLinks[0]?.customer.name ?? p?.annex?.client.name ?? p?.issuedAnnex?.client.name ?? null,
       amountExVat: num(i.amountExVat),
       vatRate: num(i.vatRate),
       received: receivedOf.get(i.id) ?? 0,

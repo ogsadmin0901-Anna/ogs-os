@@ -286,7 +286,7 @@ function UnclassifiedCard({ view, locale, t }: { view: PnlView; locale: FinLocal
   ];
   const invoiceCols: OsColumn<UnclassifiedInvoice>[] = [
     { key: "code", header: u.invoice, mobile: "title", cell: (r) => <span className="font-semibold text-os-ink">{r.code}</span> },
-    { key: "contract", header: u.contract, cell: (r) => r.contractCode },
+    { key: "contract", header: u.contract, cell: (r) => r.contractCode ?? "—" },
     { key: "amount", header: u.amount, className: "text-right", cell: (r) => money(r.amountExVat) },
   ];
   const more = (shown: number, total: number) =>
@@ -318,7 +318,8 @@ function UnclassifiedCard({ view, locale, t }: { view: PnlView; locale: FinLocal
             columns={invoiceCols}
             rows={invoices}
             rowKey={(r) => r.id}
-            openHref={(r) => `/finance/contracts/${encodeURIComponent(r.contractId)}`}
+            // OGS-203: hóa đơn "Không gắn" hợp đồng → mở chính hóa đơn.
+            openHref={(r) => (r.contractId ? `/finance/contracts/${encodeURIComponent(r.contractId)}` : `/finance/invoices/${encodeURIComponent(r.id)}`)}
             openLabel={u.openContract}
             mobileOpenLabel={u.openContract}
             empty={none}

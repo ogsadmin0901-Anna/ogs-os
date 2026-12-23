@@ -7,15 +7,23 @@ import { ActionError } from "@/lib/action-error";
 import { requireFinanceManage } from "@/lib/finance/finance-access";
 import { nextFinanceCode } from "@/lib/finance/finance-codes";
 import { assertExpenseBank } from "@/lib/finance/finance-guards";
-import { expenseSchema, FIN_MSG, idSchema, parseFinanceInput, type ExpenseInput } from "@/lib/finance/finance-model";
+import { expenseSchema, FIN_MSG, idSchema, parseFinanceInput, subCategorySchema, type ExpenseInput } from "@/lib/finance/finance-model";
+import { pitAmountOf } from "@/lib/finance/finance-catalog";
+import { createOnce, isUniqueViolationError } from "@/lib/finance/finance-idempotency";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
 
 // Khoản chi EXP-YYYY-#### (OGS-69). Chỉ finance.manage. Gắn hợp đồng (tùy chọn) → tính vào COGS của hợp đồng đó.
 // BNK tùy chọn, phải chiều Ra. Khóa kỳ theo date (cũ + mới), kiểm trong cùng giao dịch ghi.
+// OGS-203 (Nhập Chi): Category + Sub-category bắt buộc khi tạo (khoản chi cũ "Chưa phân loại" sửa vẫn được khi còn trống, đã có thì không
+// xoá được); Sub-category phải thuộc Category và đang dùng (giữ nguyên Sub-category cũ đã ngừng thì vẫn lưu được). PIT % 0 / 10, tiền PIT
+// máy chủ tự tính. Gửi lại cùng client_request_id → trả khoản chi đã tạo, không tạo thêm, không tốn mã (finance-idempotency.ts).
+// Thêm Sub-category (popup "+ Thêm mới"): chỉ finance.manage, trùng tên trong cùng Category → "Đã có".
 
 type Tx = Prisma.TransactionClient;
 
-async function assertExpenseRefs(tx: Tx, data: ExpenseInput): Promise<void> {
+type OldCategory = { categoryId: string | null; subCategoryId: string | null } | null;
+
+async function assertExpenseRefs(tx: Tx, data: ExpenseInput, old: OldCategory): Promise<void> {
   if (!(await tx.finCostCenter.findUnique({ where: { id: data.costCenterId }, select: { id: true } }))) throw new ActionError("Không tìm thấy Cost Center");
   if (data.vendorId && !(await tx.finVendor.findUnique({ where: { id: data.vendorId }, select: { id: true } }))) {
     throw new ActionError("Không tìm thấy nhà cung cấp");
@@ -24,19 +32,50 @@ async function assertExpenseRefs(tx: Tx, data: ExpenseInput): Promise<void> {
     throw new ActionError("Không tìm thấy hợp đồng");
   }
   if (data.bankTransactionId) await assertExpenseBank(tx, data.bankTransactionId);
+  await assertCategory(tx, data, old);
+}
+
+async function assertCategory(tx: Tx, data: ExpenseInput, old: OldCategory): Promise<void> {
+  const required = !old || !!old.categoryId || !!old.subCategoryId;
+  if (!data.categoryId) {
+    if (required || data.subCategoryId) throw new ActionError(FIN_MSG.categoryRequired);
+    return;
+  }
+  if (!data.subCategoryId) throw new ActionError(FIN_MSG.subCategoryRequired);
+  if (!(await tx.finExpenseCategory.findUnique({ where: { id: data.categoryId }, select: { id: true } }))) throw new ActionError(FIN_MSG.categoryNotFound);
+  const sub = await tx.finExpenseSubCategory.findUnique({ where: { id: data.subCategoryId }, select: { categoryId: true, active: true } });
+  if (!sub) throw new ActionError(FIN_MSG.subCategoryNotFound);
+  if (sub.categoryId !== data.categoryId) throw new ActionError(FIN_MSG.subCategoryMismatch);
+  if (!sub.active && old?.subCategoryId !== data.subCategoryId) throw new ActionError(FIN_MSG.subCategoryInactive);
+}
+
+/** Dữ liệu ghi DB: bỏ mã gửi lại, thêm tiền PIT tự tính. */
+function expenseData(data: ExpenseInput) {
+  const { clientRequestId: _requestId, ...rest } = data;
+  void _requestId;
+  return { ...rest, pitAmount: pitAmountOf(data.amountExVat, data.pitRate) };
 }
 
 export async function createFinExpense(input: unknown): Promise<{ id: string; code: string }> {
   const { session } = await requireFinanceManage();
   const data = parseFinanceInput(expenseSchema, input);
-  const created = await db.$transaction(async (tx) => {
-    await assertPeriodsOpen(tx, [data.date]);
-    await assertExpenseRefs(tx, data);
-    const code = await nextFinanceCode(tx, "EXP");
-    return tx.finExpense.create({ data: { ...data, code, createdById: session.user.id }, select: { id: true, code: true } });
+  const { row, reused } = await createOnce({
+    requestId: data.clientRequestId,
+    find: (clientRequestId) => db.finExpense.findUnique({ where: { clientRequestId }, select: { id: true, code: true } }),
+    create: () =>
+      db.$transaction(async (tx) => {
+        await assertPeriodsOpen(tx, [data.date]);
+        await assertExpenseRefs(tx, data, null);
+        const code = await nextFinanceCode(tx, "EXP");
+        return tx.finExpense.create({
+          data: { ...expenseData(data), code, clientRequestId: data.clientRequestId, createdById: session.user.id },
+          select: { id: true, code: true },
+        });
+      }),
+    isUniqueViolation: isUniqueViolationError,
   });
-  revalidatePath("/finance", "layout");
-  return created;
+  if (!reused) revalidatePath("/finance", "layout");
+  return row;
 }
 
 export async function updateFinExpense(id: unknown, input: unknown): Promise<void> {
@@ -44,13 +83,37 @@ export async function updateFinExpense(id: unknown, input: unknown): Promise<voi
   const expenseId = parseFinanceInput(idSchema, id);
   const data = parseFinanceInput(expenseSchema, input);
   await db.$transaction(async (tx) => {
-    const old = await tx.finExpense.findUnique({ where: { id: expenseId }, select: { date: true } });
+    const old = await tx.finExpense.findUnique({ where: { id: expenseId }, select: { date: true, categoryId: true, subCategoryId: true } });
     if (!old) throw new ActionError(FIN_MSG.notFound);
     await assertPeriodsOpen(tx, [old.date, data.date]);
-    await assertExpenseRefs(tx, data);
-    await tx.finExpense.update({ where: { id: expenseId }, data });
+    await assertExpenseRefs(tx, data, old);
+    await tx.finExpense.update({ where: { id: expenseId }, data: expenseData(data) });
   });
   revalidatePath("/finance", "layout");
+}
+
+/** OGS-203: "+ Thêm mới" Sub-category ở form Nhập Chi — trả dòng mới để form tự chọn. */
+export async function createFinExpenseSubCategory(input: unknown): Promise<{ id: string; categoryId: string; name: string; accountCode: string; inPnl: boolean }> {
+  const { session } = await requireFinanceManage();
+  const data = parseFinanceInput(subCategorySchema, input);
+  if (!(await db.finExpenseCategory.findUnique({ where: { id: data.categoryId }, select: { id: true } }))) throw new ActionError(FIN_MSG.categoryNotFound);
+  // Trùng tên trong cùng Category (không phân biệt hoa thường) → "Đã có". UNIQUE (category_id, name) ở DB chặn tiếp khi 2 người thêm cùng lúc.
+  const dup = await db.finExpenseSubCategory.findFirst({
+    where: { categoryId: data.categoryId, name: { equals: data.name, mode: "insensitive" } },
+    select: { id: true },
+  });
+  if (dup) throw new ActionError(FIN_MSG.subCategoryDuplicate);
+  try {
+    const row = await db.finExpenseSubCategory.create({
+      data: { categoryId: data.categoryId, name: data.name, accountCode: data.accountCode, inPnl: data.inPnl, createdById: session.user.id },
+      select: { id: true, categoryId: true, name: true, accountCode: true, inPnl: true },
+    });
+    revalidatePath("/finance", "layout");
+    return row;
+  } catch (err) {
+    if (isUniqueViolationError(err)) throw new ActionError(FIN_MSG.subCategoryDuplicate);
+    throw err;
+  }
 }
 
 export async function deleteFinExpense(id: unknown): Promise<void> {
