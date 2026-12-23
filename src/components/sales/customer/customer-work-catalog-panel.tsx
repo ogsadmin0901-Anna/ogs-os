@@ -3,12 +3,12 @@
 // Tab "Danh mục việc" của hồ sơ khách (OGS-210 — thay tab Dự án & Việc): cây Nhãn → Dự án → Việc → Việc con, mở / thu từng cấp, lọc
 // theo cột của bảng việc (Mã / Tiêu đề · PIC · Hạn · Trạng thái — trên URL, thẻ Tổng quan dẫn tới ?tab=catalog&due=soon|overdue).
 // Bấm việc / việc con → mở đúng bản ghi gốc (cùng bản ghi với màn Công việc và Dự án). Gắn / gỡ / tạo việc dùng action của OGS-61.
-// Luật dựng cây / lọc: src/lib/crm/customer-work-catalog-model.ts. Đang tải = khung xương của trang; lỗi = TabError của trang.
+// Mỗi Nhãn có link mở trang Nhãn hàng (OGS-216). Luật dựng cây / lọc: src/lib/crm/customer-work-catalog-model.ts. Đang tải = khung xương của trang; lỗi = TabError của trang.
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, FolderPlus, Link2, Plus, Search, Unlink } from "lucide-react";
+import { ChevronRight, ExternalLink, FolderPlus, Link2, Plus, Search, Unlink } from "lucide-react";
 import { toast } from "sonner";
 import { CustomSelect } from "@/components/custom-select";
 import { useUrlState } from "@/hooks/use-url-state";
@@ -25,6 +25,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { GOAL_STATUS_META } from "@/lib/goal-status";
 import { toProjectStatus } from "@/lib/projects/check-in";
 import { CUSTOMER_WORK_FILTERS, effectiveDeadline, formatDeadline } from "@/lib/crm/customer-work-model";
+import { brandPageHref } from "@/lib/crm/brand-page-model";
 import {
   buildCatalogTree,
   catalogFilterCodec,
@@ -215,6 +216,7 @@ export function CustomerWorkCatalogPanel({
                 <GroupSection
                   key={g.key}
                   group={g}
+                  brandHref={g.brand ? brandPageHref(spaceId, customerId, g.brand.id) : null}
                   collapsed={collapsed}
                   onToggle={toggle}
                   openTasks={openTasks}
@@ -278,7 +280,8 @@ interface TreeProps {
   onUnlinkProject?: (p: CatalogProject) => void;
 }
 
-function GroupSection({ group, ...tree }: TreeProps & { group: CatalogGroupNode }) {
+/** `brandHref` (OGS-216): link mở trang Nhãn hàng — đặt cạnh nút mở / thu (không lồng link trong nút). */
+function GroupSection({ group, brandHref, ...tree }: TreeProps & { group: CatalogGroupNode; brandHref: string | null }) {
   const tr = useTranslations("components.sales.customer.customerWorkCatalog");
   const key = `g:${group.key}`;
   const open = !tree.collapsed.has(key);
@@ -287,14 +290,28 @@ function GroupSection({ group, ...tree }: TreeProps & { group: CatalogGroupNode 
   const count = groupTaskCount(group);
   return (
     <section className={`${CARD} overflow-hidden`} aria-label={name}>
-      <ToggleHeader open={open} onToggle={() => tree.onToggle(key)} controls={bodyId} name={name} className="px-3 py-2.5">
-        <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-          {group.brand ? tr("nhan") : tr("nhom")}
-        </span>
-        <span className="min-w-0 truncate text-[14px] font-semibold text-slate-900">{name}</span>
-        {group.brand?.archived && <span className="shrink-0 text-[12px] text-slate-500">· {tr("daLuuTru")}</span>}
-        <span className="ml-auto shrink-0 text-[12px] tabular-nums text-slate-500">{tr("demNhom", { projects: group.projects.length, tasks: count })}</span>
-      </ToggleHeader>
+      <div className="flex min-w-0 items-center">
+        <ToggleHeader open={open} onToggle={() => tree.onToggle(key)} controls={bodyId} name={name} className="min-w-0 flex-1 px-3 py-2.5">
+          <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+            {group.brand ? tr("nhan") : tr("nhom")}
+          </span>
+          <span className="min-w-0 truncate text-[14px] font-semibold text-slate-900">{name}</span>
+          {group.brand?.archived && <span className="shrink-0 text-[12px] text-slate-500">· {tr("daLuuTru")}</span>}
+          <span className="ml-auto shrink-0 text-[12px] tabular-nums text-slate-500">{tr("demNhom", { projects: group.projects.length, tasks: count })}</span>
+        </ToggleHeader>
+        {brandHref && (
+          <Link
+            href={brandHref}
+            data-open-brand-page={group.brand?.id}
+            aria-label={tr("moTrangNhanTen", { name })}
+            title={tr("moTrangNhanTen", { name })}
+            className={cn("mr-2 inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-[12px] font-medium text-blue-700 hover:bg-blue-50", FOCUS_RING)}
+          >
+            <ExternalLink size={13} aria-hidden />
+            <span className="hidden sm:inline">{tr("moTrangNhan")}</span>
+          </Link>
+        )}
+      </div>
       {open && (
         <div id={bodyId} className="space-y-2 border-t border-slate-100 p-2 sm:p-3">
           {group.projects.length === 0 && group.looseTasks.length === 0 && <p className="px-2 py-3 text-[12px] text-slate-500">{tr("nhanTrong")}</p>}

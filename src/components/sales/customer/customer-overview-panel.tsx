@@ -91,9 +91,10 @@ export function CustomerOverviewPanel({ base, customerId, brief, overview, work,
         </section>
       )}
       {/* OGS-171: Nhãn (brand) của khách — chọn khi tạo việc Clients. */}
-      <CustomerBrandsBlock customerId={customerId} />
-      {/* OGS-176: Báo giá có phiên bản theo Nhãn — duyệt, gửi khách, lưu xác nhận của khách. */}
-      <CustomerQuotesBlock customerId={customerId} />
+      {/* OGS-216: mỗi Nhãn có link mở trang Nhãn (<base>/brands/<id>). */}
+      <CustomerBrandsBlock customerId={customerId} brandBase={`${base}/brands`} />
+      {/* OGS-176: Báo giá có phiên bản theo Nhãn — duyệt, gửi khách, lưu xác nhận của khách. OGS-216: kèm link "Mở ở trang Nhãn". */}
+      <CustomerQuotesBlock customerId={customerId} brandBase={`${base}/brands`} />
 
       <Block title={t("duAn")} icon="todo" goLabel={t("diToiDuAn")} goHref={customerProfileHref(base, "catalog")}>
         {work.ok ? <RunningProjects projects={work.value.projects} /> : <TabError compact />}

@@ -110,7 +110,15 @@ export function customerProfileHref(
  * vi "all".
  */
 export function canSeeCommerceTab(scope: WorkViewScope | undefined, hasCommerceView: boolean): boolean {
-  if (!hasCommerceView || !scope) return false;
+  return hasCommerceView && isCommercialScope(scope);
+}
+
+/**
+ * Người xem thuộc nhóm vai CEO, Commercial Manager hoặc Commercial Staff (nhóm vai của OGS-174 — hợp quyền khi nhiều vai). Chỉ Finance /
+ * chỉ People → false. CEO / Admin = phạm vi "all". Dùng chung cho tab Vận hành thương mại (OGS-210) và tab Brief đề xuất của trang Nhãn (OGS-216).
+ */
+export function isCommercialScope(scope: WorkViewScope | undefined): boolean {
+  if (!scope) return false;
   if (scope.kind === "all") return true;
   return scope.groups.includes("ceo") || scope.groups.includes("manager") || scope.groups.includes("staff");
 }

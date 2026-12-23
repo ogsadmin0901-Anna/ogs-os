@@ -15,7 +15,7 @@ import { requireSales } from "@/lib/sales/access";
 
 /** Thực thể nằm trong 1 space — cần `spaceId` của URL, bản ghi phải thuộc đúng space đó (như trang). */
 const SPACE_KINDS = [
-  "customer", "campaign", "workItem", "sheet", "release", "project",
+  "customer", "campaign", "workItem", "sheet", "release", "project", "brand",
 ] as const;
 const GLOBAL_KINDS = ["space", "goal", "bug", "testCase"] as const;
 
@@ -77,6 +77,13 @@ const SPACE_RESOLVERS: Record<SpaceKind, SpaceResolver> = {
   customer: async (id, spaceId) => {
     const access = await requireSales(spaceId);
     return (await db.crmCustomer.findFirst({ where: { AND: [{ id, spaceId: access.spaceId }, access.customerWhere] }, select: { name: true } }))?.name;
+  },
+  // OGS-216: Nhãn hàng — cùng luật xem khách của Nhãn (thành viên space CRM + phạm vi khách OGS-174).
+  brand: async (id, spaceId) => {
+    const access = await requireSales(spaceId);
+    return (
+      await db.customerBrand.findFirst({ where: { id, customer: { AND: [{ spaceId: access.spaceId }, access.customerWhere] } }, select: { name: true } })
+    )?.name;
   },
   campaign: crmDoc(async (id, spaceId) => {
     const c = await db.crmCampaign.findFirst({ where: { id, spaceId }, select: { code: true, name: true } });

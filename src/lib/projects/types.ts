@@ -10,6 +10,7 @@ import type { PlanItemState } from "@/lib/projects/plan-item";
 import type { PlanSheet } from "@/lib/projects/plan-file";
 import type { RepoRef } from "@/lib/projects/plan-repos";
 import type { ProjectVisibility } from "@/lib/projects/project-visibility";
+import type { ProjectIssuedFrom } from "@/lib/projects/project-tabs";
 
 // Trạng thái dự án = trạng thái CHECK-IN (EXC-1401 — đổi quyết định cũ "không có trạng thái, có timeline ngày giờ rồi"): bộ mã
 // của Goal, PIC check-in định kỳ (src/lib/projects/check-in.ts). Đã kết thúc hay chưa vẫn suy ra từ ngày (model.ts isProjectEnded)
@@ -498,6 +499,8 @@ export interface ProjectBusinessInfo {
   budgetCurrency: string | null;
   measureFrom: Ymd | null;
   measureTo: Ymd | null;
+  /** OGS-216 + OGS-170: dự án khách, người xem không có quyền xem tiền → NMV / ngân sách đã bị cắt ở máy chủ (hiện "Ẩn theo quyền"). */
+  moneyHidden?: boolean;
 }
 
 /** Trường dự án sửa được ở hộp Tạo / Sửa (OGS-35). Thiếu = giữ nguyên. */
@@ -516,6 +519,8 @@ export interface ProjectBusinessInput {
 
 export interface ProjectDetail extends ProjectSummary {
   business: ProjectBusinessInfo;
+  /** OGS-216: dự án khách — PRJ cấp từ phụ lục ("annex") hoặc thẳng từ hợp đồng ("contract"); null = nội bộ / tạo theo cách cũ. */
+  issuedFrom: ProjectIssuedFrom;
   /** Dịch vụ chọn được (danh mục Service Category đang dùng của các space CRM người xem thấy). */
   serviceCategories: ProjectServiceCategoryRef[];
   /** Người trong dự án để hiện (EXC-1788): PIC, người tạo, rồi người tham gia đã lưu (cũ trước) — khớp hộp "Sửa". */

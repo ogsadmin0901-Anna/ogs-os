@@ -12,12 +12,19 @@ import { getWorkItems } from "@/actions/work-items";
 import { parsePlanView } from "@/components/projects/plan/plan-view";
 import { parsePlanListFilter } from "@/lib/projects/plan-list-filter";
 import { planReviewRefs } from "@/lib/projects/plan-review-refs";
-import { ProjectDetailView } from "@/components/projects/project-detail-view";
+import { ProjectDetailView, type ClientProjectTabsProp } from "@/components/projects/project-detail-view";
 import { ProjectsNotice } from "@/components/projects/projects-notice";
 import { PROJECT_PRIVATE_MESSAGE } from "@/lib/projects/project-visibility";
 import { ActionError } from "@/lib/action-error";
 import { vnToday } from "@/lib/calendar-time";
-import { parseProjectTab } from "@/lib/projects/project-tabs";
+import {
+  clientProjectTabHref,
+  parseClientProjectTab,
+  parseProjectTab,
+  visibleClientProjectTabs,
+  type ClientProjectTab,
+} from "@/lib/projects/project-tabs";
+import { UnderConstruction } from "@/components/os/under-construction";
 import { db } from "@/lib/db";
 import { loadFeedbackBoardData } from "@/lib/feedback-board-data";
 import { findProjectFeedbackBoardSpace } from "@/lib/feedback-space";
@@ -32,12 +39,16 @@ import { findMovedProjectHref } from "@/lib/spaces/space-link-server";
 // space đã chặn người ngoài) · Bộ nhớ (thư mục dự án trong Bộ nhớ công ty — nạp sẵn để có số file trên tab).
 // Space có bảng Feedback (vd Execution — EXC-1563): tab Discovery = bảng Feedback của space lọc theo dự án (nạp sẵn: đổi tab làm tại
 // chỗ, số trên tab; ?selected= mở sẵn 1 feedback như /feedback). Space khác: tab Discovery cũ (EXC-1401).
+// Dự án khách (OGS-216 — PRJ cấp từ phụ lục / hợp đồng): 4 tab Tổng quan · Dịch vụ · Việc · Phụ lục & file (chỉ CEO / Finance).
 
 const SpaceTimeline = dynamic(() => import("@/components/spaces/space-timeline").then((m) => m.SpaceTimeline), {
   loading: () => <div className="h-96 animate-pulse rounded-xl bg-slate-100" />,
 });
 
 type Session = Awaited<ReturnType<typeof requireAuth>>;
+
+/** Tab dự án khách chưa có nội dung (OGS-216 — nội dung ở OGS-212) → "Đang xây dựng". */
+const CLIENT_PLACEHOLDER_TABS: readonly ClientProjectTab[] = ["services", "annex-files"];
 
 /**
  * Thư mục dự án trong Bộ nhớ công ty cho tab Bộ nhớ. Không xem được (bot không dùng bộ nhớ trên giao diện → ActionError) → null (ẩn tab).
@@ -153,9 +164,29 @@ export default async function SpaceProjectPage({
     );
   }
 
+  // OGS-216: dự án khách (PRJ cấp từ phụ lục / hợp đồng) → 4 tab, tính ở máy chủ: tab không được thấy (Phụ lục & file — chỉ CEO / Finance)
+  // không có trên thanh tab, mở thẳng ?tab= → Tổng quan, HTML không có nội dung tab đó. Dự án nội bộ giữ bộ tab cũ.
+  let clientTabs: ClientProjectTabsProp | null = null;
+  if (detail.issuedFrom) {
+    const visible = visibleClientProjectTabs(session.user.workScope);
+    const active = parseClientProjectTab(sp.tab, visible);
+    const label: Record<ClientProjectTab, string> = {
+      overview: t("clientTab.overview"),
+      services: t("clientTab.services"),
+      tasks: t("clientTab.tasks"),
+      "annex-files": t("clientTab.annexFiles"),
+    };
+    clientTabs = {
+      active,
+      tabs: visible.map((key) => ({ key, label: label[key], href: clientProjectTabHref(spaceId, detail.id, key) })),
+      placeholder: CLIENT_PLACEHOLDER_TABS.includes(active) ? <UnderConstruction title={label[active]} tab /> : null,
+    };
+  }
+
   // "Hôm nay" theo giờ VN tính 1 lần ở server → tô quá hạn giống nhau giữa server và trình duyệt.
   return (
     <ProjectDetailView
+      clientTabs={clientTabs}
       detail={detail}
       activity={activity}
       initialTab={tab}

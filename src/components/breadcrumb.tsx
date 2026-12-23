@@ -63,8 +63,10 @@ const SPACE_SCOPE: Scope = {
     ["sheets", "sheet"],
     ["releases", "release"],
     ["projects", "project"],
+    // OGS-216: trang Nhãn hàng — cấp "brands" không có trang riêng (danh sách Nhãn ở Tổng quan hồ sơ khách).
+    ["customers/*/brands", "brand"],
   ]),
-  noPage: new Set(["work-items"]),
+  noPage: new Set(["work-items", "customers/*/brands"]),
 };
 
 const GLOBAL_SCOPE: Scope = {

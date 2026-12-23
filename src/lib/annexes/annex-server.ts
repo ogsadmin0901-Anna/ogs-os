@@ -134,6 +134,22 @@ export async function annexListFor(session: AuthSession, status?: unknown): Prom
   return { annexes: rows.map(annexDto), can: annexAbilities(actor) };
 }
 
+/** Người này xem được phụ lục ở Tài chính không (tab Phụ lục & PRJ của trang Nhãn — OGS-216: không → tab khoá). */
+export async function canViewAnnexes(session: AuthSession): Promise<boolean> {
+  return annexCan(await actorOf(session), "view");
+}
+
+/**
+ * Tab "Phụ lục & PRJ" của trang Nhãn (OGS-216): cùng quyền với tab Phụ lục của /finance (không đủ quyền → 403), chỉ phụ lục của 1 Nhãn.
+ * Nơi gọi đã kiểm Nhãn thuộc khách người xem được xem (OGS-174).
+ */
+export async function annexListForBrand(session: AuthSession, brandId: string): Promise<AnnexListView> {
+  const actor = await assertCan(session, "view");
+  if (!isId(brandId)) throw annexNotFound();
+  const rows = await listAnnexes(db, { brandId });
+  return { annexes: rows.map(annexDto), can: annexAbilities(actor) };
+}
+
 export interface BrandOption {
   id: string;
   name: string;

@@ -1,9 +1,11 @@
 "use client";
 
-// Mục "Nhãn" ở tab Tổng quan của hồ sơ khách (OGS-171): danh sách nhãn (brand) của khách — thêm, đổi tên, ẩn / hiện lại. Nhãn ẩn không
+// Mục "Nhãn" ở tab Tổng quan của hồ sơ khách (OGS-171): danh sách nhãn (brand) của khách — thêm, đổi tên, ẩn / hiện lại. Bấm tên Nhãn →
+// trang Nhãn hàng (OGS-216). Nhãn ẩn không
 // còn trong ô Nhãn của form Tạo việc; việc cũ vẫn giữ. Không có quyền sửa khách → chỉ xem. Máy chủ kiểm lại (actions/crm-customer-brands.ts).
 
 import { useEffect, useId, useState } from "react";
+import Link from "next/link";
 import { LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
@@ -14,7 +16,7 @@ import {
   setBrandHidden,
   type CustomerBrandView,
 } from "@/actions/crm-customer-brands";
-import { BTN_OUTLINE, BTN_SOLID, CARD } from "@/components/sales/customer/customer-styles";
+import { BTN_OUTLINE, BTN_SOLID, CARD, FOCUS_RING } from "@/components/sales/customer/customer-styles";
 import { actionErrorMessage } from "@/lib/action-error";
 import { BRAND_NAME_MAX } from "@/lib/tasks/task-area-model";
 import { cn } from "@/lib/utils";
@@ -24,7 +26,8 @@ const INPUT =
 
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; brands: CustomerBrandView[]; canEdit: boolean };
 
-export function CustomerBrandsBlock({ customerId }: { customerId: string }) {
+/** `brandBase` (OGS-216): đường dẫn gốc trang Nhãn (/spaces/<space>/customers/<khách>/brands) → tên Nhãn là link mở trang Nhãn. */
+export function CustomerBrandsBlock({ customerId, brandBase }: { customerId: string; brandBase?: string }) {
   const t = useTranslations("components.sales.customer.customerBrandsBlock");
   const titleId = useId();
   const newId = useId();
@@ -107,7 +110,22 @@ export function CustomerBrandsBlock({ customerId }: { customerId: string }) {
                     </>
                   ) : (
                     <>
-                      <span className={cn("min-w-0 flex-1 truncate text-[13px]", b.archived ? "text-slate-400 line-through" : "text-slate-800")}>{b.name}</span>
+                      {brandBase ? (
+                        <Link
+                          href={`${brandBase}/${b.id}`}
+                          data-open-brand-page={b.id}
+                          title={t("moTrangNhan")}
+                          className={cn(
+                            "min-w-0 flex-1 truncate rounded text-[13px] hover:underline",
+                            FOCUS_RING,
+                            b.archived ? "text-slate-400 line-through" : "font-medium text-blue-700",
+                          )}
+                        >
+                          {b.name}
+                        </Link>
+                      ) : (
+                        <span className={cn("min-w-0 flex-1 truncate text-[13px]", b.archived ? "text-slate-400 line-through" : "text-slate-800")}>{b.name}</span>
+                      )}
                       {b.archived && <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500">{t("daAn")}</span>}
                       {canEdit && (
                         <>
