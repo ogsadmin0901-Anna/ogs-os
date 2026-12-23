@@ -74,7 +74,8 @@ export async function listEventsPage(
     orderBy: "startTime",
     timeZone: "Asia/Ho_Chi_Minh",
     maxResults: String(query.maxResults),
-    fields: "items(id,status,summary,start,end,htmlLink),nextPageToken",
+    // extendedProperties: nhận ra sự kiện OS tự đẩy sang (OGS-217) để không hiện trùng với mục OS.
+    fields: "items(id,status,summary,start,end,htmlLink,extendedProperties),nextPageToken",
   });
   if (query.pageToken) params.set("pageToken", query.pageToken);
   return call(token, `${EVENTS_URL}?${params}`, { method: "GET" });
@@ -89,6 +90,31 @@ export function isEventGone(err: unknown): boolean {
 export async function patchEvent(token: string, eventId: string, body: Record<string, unknown>, sendUpdates: SendUpdates): Promise<boolean> {
   try {
     await call(token, eventUrl(eventId, { sendUpdates }), { method: "PATCH", body: JSON.stringify(body) });
+    return true;
+  } catch (err) {
+    if (isEventGone(err)) return false;
+    throw err;
+  }
+}
+
+/** OGS-217 — tạo sự kiện thường (không Meet, không mời ai, không gửi mail). Trả id sự kiện Google. */
+export async function insertEvent(token: string, body: Record<string, unknown>): Promise<string> {
+  const event = await call(token, `${EVENTS_URL}?${new URLSearchParams({ sendUpdates: "none" })}`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+  const eventId = typeof event?.id === "string" ? event.id : null;
+  if (!eventId) throw new Error("Google không trả id sự kiện");
+  return eventId;
+}
+
+/**
+ * OGS-217 — ghi đè TOÀN BỘ sự kiện (PUT): đổi qua lại cả ngày ↔ có giờ không bị lẫn date / dateTime như PATCH; sửa tay bên Google bị
+ * ghi đè. false = sự kiện đã bị xoá bên Google (404 / 410) → bỏ liên kết.
+ */
+export async function replaceEvent(token: string, eventId: string, body: Record<string, unknown>): Promise<boolean> {
+  try {
+    await call(token, eventUrl(eventId, { sendUpdates: "none" }), { method: "PUT", body: JSON.stringify(body) });
     return true;
   } catch (err) {
     if (isEventGone(err)) return false;

@@ -47,3 +47,9 @@ test("parseGoogleEvents + nextPageToken", () => {
   assert.equal(nextPageToken({ items: [] }), null);
   assert.deepEqual(parseGoogleEvents(null, "-"), []);
 });
+
+test("OGS-217: sự kiện OS tự đẩy sang Google không hiện lại ở thẻ Google (mục OS đã có trên Lịch)", () => {
+  const pushed = { id: "p", summary: "Gửi báo giá", start: { date: "2026-12-25" }, extendedProperties: { private: { ogsPush: "1", ogsKind: "work_item", ogsId: "w1" } } };
+  const own = { id: "o", summary: "Sinh nhật", start: { date: "2026-12-25" }, extendedProperties: { private: { other: "1" } } };
+  assert.deepEqual(parseGoogleEvents({ items: [pushed, own] }, "-").map((e) => e.id), ["o"]);
+});

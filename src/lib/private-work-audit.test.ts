@@ -32,6 +32,8 @@ const parse = (rel: string, text: string) => ts.createSourceFile(rel, text, ts.S
 const UNSCOPED_ALLOWED: Record<string, string> = {
   "src/lib/db.ts": "nơi tạo client + tìm id việc Riêng tư để ẩn thông báo",
   "src/lib/notify.ts": "kiểm link thông báo có trỏ tới việc Riêng tư của người khác không (để không ghi)",
+  "src/lib/google/os-push.ts":
+    "OGS-217 đẩy việc sang Google Calendar của PIC, chạy nền không theo người xem (`db` ẩn việc Riêng tư → tưởng đã xoá). Việc Riêng tư chỉ đẩy \"Bận (OS)\" + link lên lịch của chính PIC (= người tạo), không trả nội dung cho ai",
 };
 
 /**

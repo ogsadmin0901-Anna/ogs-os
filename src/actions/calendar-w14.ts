@@ -12,11 +12,13 @@ import { CALENDAR_W14_MAX_DAYS, rangeError, type CalendarW14Data, type GoogleCal
 import { disconnectGoogleAccount } from "@/lib/google/account";
 import { googleConfig } from "@/lib/google/config";
 import { clearGoogleEventsCache, readGoogleEvents } from "@/lib/google/calendar-read";
+import { scheduleReconcile } from "@/lib/google/os-push";
 
 // OGS-208 — trang Lịch V6.3 (W14). Server action = endpoint POST public → mọi hàm tự kiểm đăng nhập + dữ liệu vào (zod).
 //  - getCalendarW14: Việc / Việc con / Sự kiện OS / Live trong [from, to] — quyền xem theo màn Công việc (OGS-174).
 //  - getGoogleCalendarEvents: sự kiện Google của CHÍNH người đăng nhập (không nhận userId từ trình duyệt), cache 5 phút / người.
-//  - disconnectGoogleCalendar: xoá kết nối Google của chính mình (mất luôn tạo Google Meet) + xoá cache.
+//  - disconnectGoogleCalendar: xoá kết nối Google của chính mình (mất luôn tạo Google Meet) + xoá cache. Sự kiện OS đã đẩy giữ nguyên.
+//  - OGS-217: đọc sự kiện Google (= mở trang Lịch) kèm bước tự rà lại chiều OS → Google cho chính người đó (src/lib/google/os-push.ts).
 // Đổi trạng thái trên Board: dùng lại setCalendarTaskStatus (src/actions/calendar-tasks.ts — kiểm quyền sửa).
 // Tạo / sửa sự kiện (form W30): dùng lại createTimeBlock / updateTimeBlock (src/actions/time-blocks.ts — kiểm quyền người tạo).
 
@@ -53,6 +55,8 @@ export async function getGoogleCalendarEvents(input: { from: string; to: string 
   const { from, to } = parseInput(rangeSchema, input);
   const session = await requireAuth();
   const t = await getTranslations("components.calendar.w14.google");
+  // OGS-217: mở trang Lịch → tự rà lại việc / ca Live của chính mình bên Google (chạy nền, tối đa 1 lần / 10 phút).
+  scheduleReconcile(session.user.id);
   return readGoogleEvents(session.user.id, from, to, { untitled: t("khongCoTieuDe"), failed: t("loiDocGoogle") });
 }
 
