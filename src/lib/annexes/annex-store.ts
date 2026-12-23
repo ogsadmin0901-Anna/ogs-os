@@ -286,7 +286,8 @@ export async function issueAnnexProjectInTx(tx: Tx, input: { annexId: string; us
     userId: input.userId,
   };
   const project = await hooks.createProject(tx, ctx);
-  await tx.spaceProject.update({ where: { id: project.id }, data: { annexId: a.id, contractStatus: ISSUED_CONTRACT_STATUS } });
+  // OGS-218: PRJ lưu Nhãn của phụ lục (trang Nhãn hàng + kiểm gia hạn đọc cột này).
+  await tx.spaceProject.update({ where: { id: project.id }, data: { annexId: a.id, brandId: a.brand.id, contractStatus: ISSUED_CONTRACT_STATUS } });
   const moved = await tx.annex.updateMany({ where: { id: a.id, status: "SIGNED", projectId: null }, data: { status: "PROJECT_ISSUED", projectId: project.id } });
   if (moved.count === 0) throw annexUnprocessable(ANNEX_MSG.readOnly);
   const attachedTasks = await hooks.attachTasks(tx, { ...ctx, projectId: project.id });
@@ -340,7 +341,8 @@ export async function issueContractProject(
         userId: input.userId,
       };
       const project = await hooks.createProject(tx, ctx);
-      await tx.spaceProject.update({ where: { id: project.id }, data: { contractId: c.id, contractStatus: ISSUED_CONTRACT_STATUS } });
+      // OGS-218: PRJ lưu Nhãn chọn ở form cấp (W20) — trước đây không lưu ở đâu cả.
+      await tx.spaceProject.update({ where: { id: project.id }, data: { contractId: c.id, brandId: brand.id, contractStatus: ISSUED_CONTRACT_STATUS } });
       // Hợp đồng trỏ về PRJ vừa cấp (cột dự án cũ của hợp đồng) → các màn Finance / tab khách đang đọc theo cột này thấy ngay.
       const linked = await tx.finContract.updateMany({ where: { id: c.id, projectId: null }, data: { projectId: project.id } });
       if (linked.count === 0) throw annexConflict(ANNEX_MSG.contractIssuedLocked);

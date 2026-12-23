@@ -3745,6 +3745,11 @@ model SpaceProject {
   successorProject     SpaceProject?  @relation("ProjectRenewal")
   /// OGS-212 — danh mục dịch vụ của dự án (Dịch vụ · PIC · Giá trị). Dự án cũ: 1 dòng theo serviceCategoryId (prisma/sql/2026-12-23-ogs212-*.sql).
   services             SpaceProjectService[]
+  /// OGS-218 — Nhãn của PRJ khách: ghi 1 lần lúc cấp PRJ (theo phụ lục = Nhãn của phụ lục; theo hợp đồng = Nhãn chọn ở form cấp).
+  /// Không có ô sửa. Nhãn bị xoá → NULL. Dự án cũ: điền từ phụ lục (prisma/sql/2026-12-23-ogs218-project-brand.sql), còn lại NULL —
+  /// trang Nhãn nhận dự án NULL theo cách cũ (src/lib/crm/brand-page-server.ts brandIssuedProjectWhere).
+  brandId              String?        @map("brand_id") @db.VarChar(30)
+  brand                CustomerBrand? @relation(fields: [brandId], references: [id], onDelete: SetNull)
 
   @@unique([spaceId, projectCode])
   @@index([spaceId])
@@ -3752,6 +3757,7 @@ model SpaceProject {
   @@index([plannerId])
   @@index([productId])
   @@index([serviceCategoryId])
+  @@index([brandId])
   @@map("space_project")
 }
 
@@ -4416,6 +4422,8 @@ model CustomerBrand {
   annexes   Annex[]
   /// Kế hoạch ngân sách theo kỳ của nhãn (OGS-178).
   budgetPlans BudgetPlan[]
+  /// PRJ khách cấp cho nhãn này (OGS-218 — space_project.brand_id).
+  projects    SpaceProject[]
 
   /// OGS-169: Ngành (dùng chung danh mục Ngành của khách), kênh bán, người phụ trách nhãn, link logo (chỉ đường link, chưa upload).
   industryId String?        @map("industry_id") @db.VarChar(30)

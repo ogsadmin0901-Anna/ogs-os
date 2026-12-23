@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { customerActiveMissing } from "@/lib/crm/customer-active-check";
+import { APPENDIX_ASSIGNEE_ORDER, appendixAssigneeWhere } from "@/lib/quotes/appendix-assignee-model";
 import { setCustomerStatus } from "@/lib/crm/customer-status-db";
 import {
   CUSTOMER_QUOTE_FIELD,
@@ -192,6 +193,16 @@ export interface AppendixContext {
 export interface ConfirmHooks {
   /** Tạo việc Soạn phụ lục trong giao dịch `tx` — trả id việc. Lỗi → cả giao dịch huỷ (không có dòng xác nhận). */
   createAppendixTask: (tx: Tx, ctx: AppendixContext) => Promise<{ id: string }>;
+}
+
+/**
+ * Người làm việc Soạn phụ lục (OGS-218): Finance V6.3 tạo tài khoản sớm nhất (appendix-assignee-model.ts); không có → null (chưa giao ai).
+ * `within` chỉ để test DB khoanh vùng dữ liệu giả (DB thử có thể có sẵn người Finance khác).
+ */
+export async function findAppendixAssignee(db: QuoteDb | Tx, within?: Prisma.UserWhereInput): Promise<string | null> {
+  const where = within ? { AND: [appendixAssigneeWhere(), within] } : appendixAssigneeWhere();
+  const user = await db.user.findFirst({ where, orderBy: APPENDIX_ASSIGNEE_ORDER, select: { id: true } });
+  return user?.id ?? null;
 }
 
 export type ActiveOutcome =

@@ -15,8 +15,8 @@ import {
 
 // OGS-201 (AC7): lọc Client / Brand suy qua Dự án — không đổi DB. Kiểm dạng điều kiện Prisma (hàm thuần).
 
-const brandX = { OR: [{ annex: { is: { brandId: "X" } } }, { issuedAnnex: { is: { brandId: "X" } } }] };
-const noBrand = { annexId: null, issuedAnnex: { is: null } };
+const brandX = { OR: [{ brandId: "X" }, { brandId: null, OR: [{ annex: { is: { brandId: "X" } } }, { issuedAnnex: { is: { brandId: "X" } } }] }] };
+const noBrand = { brandId: null, annexId: null, issuedAnnex: { is: null } };
 const noClient = { crmCustomerLinks: { none: {} }, annexId: null, issuedAnnex: { is: null } };
 
 test("không lọc → null (không thêm điều kiện)", () => {

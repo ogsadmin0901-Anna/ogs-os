@@ -37,6 +37,7 @@ import {
   confirmQuote,
   createFirstQuote,
   createNextVersion,
+  findAppendixAssignee,
   listQuotesOfBrands,
   stepQuote,
   updateQuoteFile,
@@ -221,9 +222,12 @@ async function appendixTarget(tx: Tx): Promise<{ spaceId: string; typeId: string
   return { spaceId: space.id, typeId: type?.id ?? null };
 }
 
-/** Kế hoạch việc Soạn phụ lục: space HR & FIN, Không gian Clients + workspace finance_legal, gắn khách + nhãn, chưa giao ai, hạn 3 ngày làm việc. */
+/**
+ * Kế hoạch việc Soạn phụ lục: space HR & FIN, Không gian Clients + workspace finance_legal, gắn khách + nhãn, người làm = Finance (OGS-218;
+ * không có ai → chưa giao), hạn 3 ngày làm việc.
+ */
 async function planAppendixTask(tx: Tx, session: AuthSession, ctx: AppendixContext, now: Date): Promise<TaskCorePlan> {
-  const target = await appendixTarget(tx);
+  const [target, assigneeId] = await Promise.all([appendixTarget(tx), findAppendixAssignee(tx)]);
   const today = vnYmdOf(now);
   return planAutoTaskCore(session, {
     spaceId: target.spaceId,
@@ -246,6 +250,7 @@ async function planAppendixTask(tx: Tx, session: AuthSession, ctx: AppendixConte
     opsGroup: "FIN",
     deadline: addWorkingDays(today, APPENDIX_DUE_WORKING_DAYS),
     docUrl: ctx.quote.fileUrl,
+    assigneeId,
   });
 }
 

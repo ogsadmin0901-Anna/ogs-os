@@ -34,6 +34,7 @@ const CLIENT_SELECT = {
   contractStatus: true,
   annexId: true,
   contractId: true,
+  brandId: true,
   annex: { select: { brandId: true, clientId: true } },
   issuedAnnex: { select: { id: true, brandId: true, clientId: true } },
   successorProject: { select: { id: true } },
@@ -52,10 +53,15 @@ async function lockProject(tx: Tx, projectId: string): Promise<ClientRow> {
 const issuedFromOf = (row: ClientRow) =>
   projectIssuedFrom({ annexId: row.annexId, contractId: row.contractId, issuedAnnexId: row.issuedAnnex?.id ?? null });
 
-/** Nhãn / Khách của PRJ (phụ lục đã cấp; PRJ cấp từ hợp đồng chưa lưu Nhãn → null). */
-export function projectBrandCustomer(row: Pick<ClientRow, "annex" | "issuedAnnex" | "crmCustomerLinks">): { brandId: string | null; customerId: string | null } {
+/**
+ * Nhãn / Khách của PRJ. Nhãn = cột Nhãn của dự án (OGS-218, ghi lúc cấp PRJ); dự án cũ trống cột → Nhãn của phụ lục đã cấp; vẫn không có
+ * (PRJ cũ cấp từ hợp đồng) → null: gia hạn chỉ kiểm cùng Khách như trước.
+ */
+export function projectBrandCustomer(
+  row: Pick<ClientRow, "brandId" | "annex" | "issuedAnnex" | "crmCustomerLinks">,
+): { brandId: string | null; customerId: string | null } {
   const annex = row.annex ?? row.issuedAnnex;
-  return { brandId: annex?.brandId ?? null, customerId: row.crmCustomerLinks[0]?.customerId ?? annex?.clientId ?? null };
+  return { brandId: row.brandId ?? annex?.brandId ?? null, customerId: row.crmCustomerLinks[0]?.customerId ?? annex?.clientId ?? null };
 }
 
 export interface CloseOutcome {

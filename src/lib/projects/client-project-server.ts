@@ -93,6 +93,7 @@ export async function loadClientProjectHead(session: AuthSession, projectId: str
         owner: PERSON,
         annexId: true,
         contractId: true,
+        brand: { select: { id: true, name: true } },
         annex: { select: { id: true, number: true, brand: { select: { id: true, name: true } }, client: { select: { id: true, name: true, spaceId: true } } } },
         issuedAnnex: { select: { id: true, number: true, brand: { select: { id: true, name: true } }, client: { select: { id: true, name: true, spaceId: true } } } },
         contract: { select: { id: true, code: true, title: true } },
@@ -108,7 +109,8 @@ export async function loadClientProjectHead(session: AuthSession, projectId: str
   const annex = row.annex ?? row.issuedAnnex;
   return {
     customer: row.crmCustomerLinks[0]?.customer ?? annex?.client ?? null,
-    brand: annex?.brand ?? null,
+    // OGS-218: Nhãn lưu ở dự án (PRJ cấp từ hợp đồng cũng có); dự án cũ trống → Nhãn của phụ lục.
+    brand: row.brand ?? annex?.brand ?? null,
     annex: annex ? { id: annex.id, number: annex.number } : null,
     contract: row.contract,
     contractStatus: row.contractStatus,
@@ -361,6 +363,8 @@ export async function lifecycleOptionsFor(session: AuthSession, projectId: unkno
         contractStatus: true,
         annexId: true,
         contractId: true,
+        brandId: true,
+        brand: { select: { id: true, name: true } },
         annex: { select: { brandId: true, clientId: true, brand: { select: { id: true, name: true } } } },
         issuedAnnex: { select: { id: true, brandId: true, clientId: true, brand: { select: { id: true, name: true } } } },
         successorProject: LINK_SELECT,
@@ -378,7 +382,8 @@ export async function lifecycleOptionsFor(session: AuthSession, projectId: unkno
     roleName,
     project,
     customer: row.crmCustomerLinks[0]?.customer ?? null,
-    brand: (row.annex ?? row.issuedAnnex)?.brand ?? null,
+    // OGS-218: Nhãn lưu ở dự án; dự án cũ trống → Nhãn của phụ lục.
+    brand: row.brand ?? (row.annex ?? row.issuedAnnex)?.brand ?? null,
     contractStatus: row.contractStatus,
     successor: row.successorProject,
   };
