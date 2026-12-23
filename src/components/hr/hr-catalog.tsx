@@ -17,6 +17,7 @@ import type { CatalogOption, CatalogOptions } from "@/lib/hr/queries";
 import { cn } from "@/lib/utils";
 import { useLocale, useTranslations } from "next-intl";
 import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
+import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 
 // S6 — Danh mục Nhân sự (OGS-13, chỉ hr.manage). Thêm / sửa / bật-tắt "Ngừng sử dụng"; nút Xoá chỉ bật khi mục chưa được dùng
 // (server từ chối lại nếu gọi thẳng). Phòng ban KHÔNG hiện / không gửi trưởng phòng (OGS-95, CEO bỏ chữ "Trưởng phòng" trên giao
@@ -188,7 +189,7 @@ export function HrCatalog({
 
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label={t("danhMuc")} className={OS_TAB_BAR_CLASS}>
+      <ScrollTabsNav as="div" role="tablist" ariaLabel={t("danhMuc")} activeKey={kind} className={OS_TAB_BAR_CLASS}>
         {VISIBLE_CATALOG_KINDS.map((k) => (
           <button
             key={k}
@@ -202,7 +203,7 @@ export function HrCatalog({
             <span className="text-[11px] font-normal text-os-muted tabular-nums">{catalogs[k].length}</span>
           </button>
         ))}
-      </div>
+      </ScrollTabsNav>
 
       <div className="rounded-xl border border-slate-200/70 bg-white">
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">

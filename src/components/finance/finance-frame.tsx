@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { OS_TAB_BAR_CLASS, OsTabs, osTabClass, type OsTab } from "@/components/os/os-ui";
+import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { ScreenLoading } from "@/components/screen-state";
 import {
   FIN_NONE,
@@ -91,13 +92,13 @@ export function FinanceFrame({
     <div className="min-w-0">
       <OsTabs tabs={tabs} active={activeTab} ariaLabel={t("thanhTab")} />
       {subtabs.length > 0 && (
-        <nav aria-label={t("mucCon", { tab: tTab(activeTab) })} className={cn(OS_TAB_BAR_CLASS, "mb-3")}>
+        <ScrollTabsNav ariaLabel={t("mucCon", { tab: tTab(activeTab) })} activeKey={activeSub} className={cn(OS_TAB_BAR_CLASS, "mb-3")}>
           {subtabs.map((s) => (
             <Link key={s.key} href={s.href} aria-current={s.key === activeSub ? "page" : undefined} className={cn(osTabClass(s.key === activeSub), "text-[13px]")}>
               {s.label}
             </Link>
           ))}
-        </nav>
+        </ScrollTabsNav>
       )}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {showBar && (

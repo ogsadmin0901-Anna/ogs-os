@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { visibleAgentTabs } from "@/lib/agent-training/hub";
 import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
+import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 
 // Các tab của Users → Agent AI: "Kiến thức" (xem / dạy / duyệt kiến thức của các agent), "Bộ nhớ", "Cài đặt" (quyền theo space, Toàn
 // quyền, bật / tắt), "Quy trình" (các bước agent làm theo loại việc), "Repo" (mã nguồn agent được làm), "Chờ phát hành" (việc đã gộp chưa
@@ -16,7 +17,7 @@ export function AgentsTabs({ isAdmin }: { isAdmin: boolean }) {
   // Tab dài nhất khớp đầu đường dẫn là tab đang mở (/users/agents/settings/… → Cài đặt).
   const active = [...tabs].reverse().find((t) => pathname === t.href || pathname.startsWith(`${t.href}/`))?.href;
   return (
-    <nav aria-label="Agent AI" className={OS_TAB_BAR_CLASS}>
+    <ScrollTabsNav ariaLabel="Agent AI" activeKey={active} className={OS_TAB_BAR_CLASS}>
       {tabs.map((t) => (
         <Link
           key={t.href}
@@ -27,6 +28,6 @@ export function AgentsTabs({ isAdmin }: { isAdmin: boolean }) {
           {t.label}
         </Link>
       ))}
-    </nav>
+    </ScrollTabsNav>
   );
 }
