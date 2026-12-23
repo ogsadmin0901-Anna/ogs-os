@@ -124,6 +124,11 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "Notes",
   // Nhãn "Freelancer" (OGS-145 — người giao chốt: avatar viền đứt + nhãn "Freelancer") — người ngoài, không có tài khoản
   "Freelancer",
+  // OGS-213: chữ chốt trong spec — nút "Upload file mục tiêu", 2 dòng "Target GMV" / "Target NMV" của file mẫu, ô "NMV target" cũ của Deal
+  "Upload",
+  "Target GMV",
+  "Target NMV",
+  "NMV target",
   // Pipeline Stage / Ngành (danh mục chuẩn 10.3)
   "Pitching",
   "Dealing contract",

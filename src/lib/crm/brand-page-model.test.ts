@@ -42,17 +42,17 @@ const PPL: BrandViewer = { scope: limited("people"), commerceView: false, annexV
 const keys = (v: BrandViewer) => visibleBrandTabs(v).map((t) => t.key);
 const stateOf = (v: BrandViewer, key: string) => visibleBrandTabs(v).find((t) => t.key === key)?.state ?? null;
 
-test("9 tab đúng thứ tự Mockup V6.3", () => {
+test("9 tab đúng thứ tự Mockup V6.3 + tab thứ 10 Mục tiêu GMV/NMV (OGS-213)", () => {
   assert.deepEqual(
     [...BRAND_TABS],
-    ["overview", "brief", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget", "projects", "commerce"],
+    ["overview", "brief", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget", "projects", "commerce", "sales-target"],
   );
-  assert.deepEqual(keys(CEO), [...BRAND_TABS], "CEO thấy đủ 9 tab");
+  assert.deepEqual(keys(CEO), [...BRAND_TABS], "CEO thấy đủ 10 tab");
   assert.ok(visibleBrandTabs(CEO).every((t) => t.state === "open"));
   assert.deepEqual(
     [...BRAND_LIVE_TABS],
-    ["overview", "brief", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget"],
-    "OGS-211: tab 1, 3, 4, 5, 6, 7 có nội dung; OGS-199: Brief đề xuất; Dự án, Vận hành thương mại vẫn Đang xây dựng",
+    ["overview", "brief", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget", "sales-target"],
+    "OGS-211: tab 1, 3, 4, 5, 6, 7 có nội dung; OGS-199: Brief đề xuất; OGS-213: Mục tiêu GMV/NMV; Dự án, Vận hành thương mại vẫn Đang xây dựng",
   );
 });
 
@@ -72,6 +72,16 @@ test("Vận hành thương mại: cùng luật hồ sơ khách — Finance khôn
   assert.ok(!keys(PPL).includes("commerce"));
   assert.ok(!keys({ ...MGR, commerceView: false }).includes("commerce"));
   assert.equal(keys(FIN).length, 8);
+});
+
+test("Mục tiêu GMV/NMV (OGS-213): CEO / Manager / Staff mở; Finance, People không thấy tab", () => {
+  assert.equal(stateOf(CEO, "sales-target"), "open");
+  assert.equal(stateOf(MGR, "sales-target"), "open");
+  assert.equal(stateOf(STAFF, "sales-target"), "open");
+  assert.equal(stateOf(FIN, "sales-target"), null, "Finance: ẩn hẳn");
+  assert.equal(stateOf(PPL, "sales-target"), null, "People: ẩn hẳn");
+  assert.equal(resolveBrandTab("sales-target", visibleBrandTabs(FIN)), "overview");
+  assert.equal(resolveBrandTab("sales-target", visibleBrandTabs(MGR)), "sales-target");
 });
 
 test("Phụ lục & PRJ: ai xem được phụ lục ở Tài chính thì mở; người khác thấy tab khoá", () => {

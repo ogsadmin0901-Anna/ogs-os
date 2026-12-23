@@ -5,11 +5,13 @@ import { customerViewWhere, type WorkViewScope } from "@/lib/tasks/work-view-mod
 import { CLOSED_STATUSES } from "@/lib/work-item-status";
 import type { ContractStatus } from "@/lib/finance/finance-catalog";
 import { EMPTY_HUB_FILTERS, hubListWhere, type HubViewer } from "@/lib/company-hub/hub-model";
+import type { HomeBrandNmv } from "@/lib/crm/brand-sales-target-model";
 
 // Trang chủ Commercial Manager / Staff (W02 — OGS-196). Luật THUẦN (không db), test: manager-staff-home-model.test.ts.
 //  - Ai vào được: Commercial Manager, Commercial Staff, CEO, Admin. Finance / People / bot → 403 (trang và API).
-//  - 4 thẻ, mỗi thẻ tối đa HOME_LIST_LIMIT mục, mỗi thẻ lỗi riêng (thẻ lỗi không kéo thẻ khác):
-//      Việc hôm nay · Khách và dự án của tôi · Thông báo công ty (Company Hub) · Bắt đầu với OS.
+//  - 5 thẻ, mỗi thẻ tối đa HOME_LIST_LIMIT mục, mỗi thẻ lỗi riêng (thẻ lỗi không kéo thẻ khác):
+//      Việc hôm nay · Khách và dự án của tôi · Thông báo công ty (Company Hub) · Bắt đầu với OS · Mục tiêu NMV của Nhãn (OGS-213 — NMV là
+//      doanh thu của khách trên sàn, không phải tiền OGS → không ẩn theo quyền tiền OGS-170; luật: brand-sales-target-model.ts).
 //  - Mỗi thẻ chỉ có đúng các trường ở HOME_FIELDS (thêm `href` để mở). KHÔNG có Đã thu, Còn phải thu, ngân sách, file phụ lục, số toàn
 //    công ty (test kiểm danh sách trường). Thẻ khách có Giá trị HĐ (Anna chốt Q2 21/12) — chỉ khi người xem có contract.value.view.
 
@@ -238,6 +240,8 @@ export interface ManagerStaffHome {
   customers: HomeSection<HomeCustomer[]>;
   notices: HomeSection<{ items: HomeNotice[]; canOpenHub: boolean }>;
   onboarding: HomeSection<HomeOnboarding>;
+  /** OGS-213: Mục tiêu NMV của Nhãn — tháng này + % lũy kế, tối đa HOME_LIST_LIMIT nhãn. */
+  brandNmv: HomeSection<HomeBrandNmv[]>;
 }
 
 /** Trường được phép trả của từng thẻ (spec mục 6 + Giá trị HĐ của Q2 + href). Test kiểm dữ liệu trả về không vượt danh sách này. */
@@ -247,6 +251,7 @@ export const HOME_FIELDS = {
   notice: ["id", "title", "tab", "updated_at", "href"],
   onboardingItem: ["id", "title", "href"],
   onboardingStep: ["key", "href"],
+  brandNmv: ["brand_id", "brand_name", "customer_name", "target", "actual", "month_pct", "ytd_pct", "href"],
 } as const;
 
 type ApiSection<T> = { status: "ok"; data: T } | { status: "error" };
@@ -271,6 +276,18 @@ export function homeApiDto(home: ManagerStaffHome) {
       o.kind === "hub"
         ? { kind: o.kind, items: o.items.map((i) => ({ id: i.id, title: i.title, href: i.href })) }
         : { kind: o.kind, steps: o.steps.map((s) => ({ key: s.key, href: s.href })) },
+    ),
+    brand_nmv: mapSection(home.brandNmv, (rows) =>
+      rows.map((b) => ({
+        brand_id: b.brandId,
+        brand_name: b.brandName,
+        customer_name: b.customerName,
+        target: b.target,
+        actual: b.actual,
+        month_pct: b.monthPct,
+        ytd_pct: b.ytdPct,
+        href: b.href,
+      })),
     ),
   };
 }
