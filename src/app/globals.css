@@ -788,6 +788,16 @@
   .os-no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+  /* Thanh tab / hàng chip 1 hàng (OGS-227): không xuống dòng, tràn thì chỉ cuộn ngang; không cuộn dọc / chéo (vuốt dọc trên thanh
+     không làm thanh trôi lên xuống), cuộn hết mép không kéo theo trang. Dùng qua ScrollTabsNav. */
+  .os-tab-scroll {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
 
   /* Khung xám khi đang tải (skeleton). */
   .os-skeleton {

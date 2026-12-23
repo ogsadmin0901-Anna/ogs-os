@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { CARD } from "@/components/sales/customer/customer-styles";
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { CUSTOMER_TABPANEL_ID, customerTabHref, customerTabId, type CustomerTab } from "@/components/sales/customer/customer-tabs";
@@ -13,7 +14,7 @@ import { useTranslations } from "next-intl";
 // → server render nội dung; tab vừa bấm được đánh dấu ngay (không chờ server).
 // OGS-210: mục đầu "Danh sách" là LINK về danh sách khách (giữ bộ lọc đang dùng — danh sách lưu ?… vào sessionStorage), không phải tab.
 // Desktop (≥ lg): tab không đủ chỗ dồn vào nút "Thêm ▾" (kiểu Bitrix24), tab đang mở luôn hiện.
-// Mobile: cuộn ngang.
+// Mobile: thanh chung ScrollTabsNav (OGS-227) — 1 hàng chỉ vuốt ngang, tab đang mở tự vào giữa; desktop dùng chế độ `fit` (không cuộn).
 
 interface CustomerTabBarProps {
   base: string;
@@ -72,7 +73,7 @@ export function CustomerTabBar({ base, spaceId, active, counts, alerts = {}, tab
   // Tab vừa bấm (gắn với tab đang active lúc bấm) → khi server trả về tab mới thì tự bỏ.
   const [clicked, setClicked] = useState<{ key: CustomerTab; from: CustomerTab } | null>(null);
   const current = clicked && clicked.from === active ? clicked.key : active;
-  const listRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   /** Số tab hiện trên thanh (desktop); null = hiện hết (mobile cuộn ngang / chưa đo). */
   const [fit, setFit] = useState<number | null>(null);
@@ -115,14 +116,6 @@ export function CustomerTabBar({ base, spaceId, active, counts, alerts = {}, tab
       overflow = [last, ...overflow.filter((t) => t.key !== act.key)];
     }
   }
-
-  // Mobile: cuộn ngang để tab đang mở nằm trong khung (không cuộn trang theo chiều dọc).
-  useEffect(() => {
-    const list = listRef.current;
-    const el = list?.querySelector<HTMLElement>(`#${customerTabId(active)}`);
-    if (!list || !el || fit != null) return;
-    list.scrollLeft = Math.max(0, el.offsetLeft - list.clientWidth / 2 + el.clientWidth / 2);
-  }, [active, fit]);
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -182,7 +175,7 @@ export function CustomerTabBar({ base, spaceId, active, counts, alerts = {}, tab
           </span>
         ))}
       </div>
-      <div ref={listRef} className={`flex px-2 ${fit == null ? "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : ""}`}>
+      <ScrollTabsNav as="div" ref={listRef} activeKey={current} fit={fit != null} className="flex px-2">
         <Link ref={listLinkRef} href={listHref} className={`${TAB_CLS} text-slate-600 hover:text-slate-900`}>
           <Icon name="back" size={14} strokeWidth={2} />
           {tTab("list")}
@@ -249,8 +242,7 @@ export function CustomerTabBar({ base, spaceId, active, counts, alerts = {}, tab
             )}
           </div>
         )}
-      </div>
-      {fit == null && <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-8 rounded-r-xl bg-gradient-to-l from-white to-transparent lg:hidden" />}
+      </ScrollTabsNav>
     </div>
   );
 }

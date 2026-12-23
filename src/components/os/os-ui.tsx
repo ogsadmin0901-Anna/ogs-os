@@ -134,8 +134,9 @@ export function OsTabs({ tabs, active, className, ariaLabel: ariaLabelProp }: { 
 /**
  * Thanh tab gạch chân cho thanh tab tự dựng (nút role="tab", link…) — cùng dáng OsTabs (theme tối giản — OGS-183): khung kẻ 1px dưới,
  * tab chữ thường; tab đang chọn chữ đậm + gạch chân xanh 2px. Không dùng kiểu nút dạng viên / nền xám bọc tab.
+ * OGS-227: gắn lên ScrollTabsNav (1 hàng, chỉ vuốt ngang, tab đang chọn tự vào giữa) — không tự dựng thẻ cuộn riêng.
  */
-export const OS_TAB_BAR_CLASS = "os-no-scrollbar flex min-w-0 max-w-full items-stretch gap-[var(--os-tab-gap)] overflow-x-auto border-b border-os-line";
+export const OS_TAB_BAR_CLASS = "os-tab-scroll os-no-scrollbar flex min-w-0 max-w-full items-stretch gap-[var(--os-tab-gap)] border-b border-os-line";
 
 export function osTabClass(on: boolean): string {
   return cn(
