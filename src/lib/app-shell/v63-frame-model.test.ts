@@ -17,6 +17,7 @@ import {
   visibleFeedbackTabs,
 } from "./v63-frame-model";
 import { V63_ROLES } from "@/lib/rbac/v63-model";
+import { ACCOUNT_MENU_SHORTCUTS, shortcutAction } from "./shell-ux-model";
 
 // OGS-214 — khung V6.3 · 01: menu Account, thanh tab Lịch / Chấm công & OT / Gửi góp ý.
 
@@ -110,4 +111,38 @@ test("AC10: chữ mới có ở cả vi.json và en.json", () => {
   }
   assert.equal(vi.components.accountMenu.thongBao.chat, "Bình luận và nhắc tên");
   assert.equal(vi.components.accountMenu.thongBao.approve, "Chờ duyệt");
+});
+
+test("OGS-224 AC4: Phím tắt trong menu Account = 4 dòng lấy từ shell-ux-model, khớp phím app đang chạy, không còn \"Chưa chốt\"", () => {
+  assert.deepEqual(
+    ACCOUNT_MENU_SHORTCUTS.map((r) => [r.key, r.combos.map((c) => c.join(" "))]),
+    [
+      ["search", ["Ctrl K", "/"]],
+      ["quickCreate", ["C"]],
+      ["help", ["?"]],
+      ["close", ["Esc"]],
+    ],
+  );
+  const press = (key: string, ctrlKey = false) => shortcutAction({ key, ctrlKey, metaKey: false, altKey: false }, false);
+  assert.equal(press("k", true), "search");
+  assert.equal(press("/"), "search");
+  assert.equal(press("c"), "quick-create");
+  assert.equal(press("?"), "help");
+  const menu = readFileSync(new URL("../../components/account/account-menu.tsx", import.meta.url), "utf8");
+  assert.ok(menu.includes("ACCOUNT_MENU_SHORTCUTS.map("), "menu phải đọc danh sách từ shell-ux-model");
+  assert.ok(!menu.includes("chuaChot"));
+  const load = (l: string) => JSON.parse(readFileSync(new URL(`../../../messages/${l}.json`, import.meta.url), "utf8"));
+  for (const l of ["vi", "en"]) {
+    const phim = load(l).components.accountMenu.phim;
+    for (const r of ACCOUNT_MENU_SHORTCUTS) assert.ok(phim[r.key], `${l}: ${r.key}`);
+    assert.ok(phim.hoac);
+    assert.equal(phim.chuaChot, undefined);
+  }
+});
+
+test("OGS-224 AC2: chỉ Manager mở /team và gọi được API team (vai khác → 403)", () => {
+  for (const role of V63_ROLES) assert.equal(canOpenMyTeam(role), role === "mgr", role);
+  assert.equal(canOpenMyTeam(null), false);
+  const api = readFileSync(new URL("../../app/api/team/route.ts", import.meta.url), "utf8");
+  assert.match(api, /if \(!canOpenMyTeam\(await v63RoleOf\(session\.user\.id\)\)\) return NextResponse\.json\(\{ error: "Forbidden" \}, \{ status: 403/);
 });

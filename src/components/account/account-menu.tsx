@@ -40,6 +40,7 @@ import type { MutableGroup, NotificationSettingsApi } from "@/lib/notifications/
 import { UI_THEME_ATTR, UI_THEMES, normalizeUiTheme, type UiTheme } from "@/lib/ui-theme-model";
 import { ACCOUNT_HREF, ACCOUNT_NOTIFY_ROWS, COMPANY_SETTINGS_LINKS, accountMenuItems, type AccountItemKey } from "@/lib/app-shell/v63-frame-model";
 import type { ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { ACCOUNT_MENU_SHORTCUTS } from "@/lib/app-shell/shell-ux-model";
 import type { V63Role } from "@/lib/rbac/v63-model";
 import { cn } from "@/lib/utils";
 
@@ -341,21 +342,21 @@ function NotificationRows() {
   );
 }
 
-/** Phím tắt: Ctrl K tìm kiếm · Esc đóng cửa sổ · Tạo nhanh chưa chốt. */
+/** Phím tắt (OGS-224): đúng các phím app đang chạy — danh sách ACCOUNT_MENU_SHORTCUTS (shell-ux-model.ts). */
 function ShortcutRows() {
   const t = useTranslations("components.accountMenu");
-  const rows: [string, string][] = [
-    ["Ctrl K", t("phim.timKiem")], // i18n-ignore — tên phím
-    ["Esc", t("phim.dongCuaSo")], // i18n-ignore — tên phím
-    [t("phim.chuaChot"), t("phim.taoNhanh")],
-  ];
   return (
     <dl className="space-y-1.5 py-1">
-      {rows.map(([keys, what]) => (
-        <div key={what} className="flex items-center justify-between gap-3 text-[13px]">
-          <dt className="min-w-0 text-os-ink">{what}</dt>
-          <dd className="shrink-0">
-            <kbd className="rounded border border-os-line bg-os-surface px-1.5 py-0.5 font-sans text-[11px] text-os-muted">{keys}</kbd>
+      {ACCOUNT_MENU_SHORTCUTS.map((row) => (
+        <div key={row.key} data-shortcut={row.key} className="flex items-center justify-between gap-3 text-[13px]">
+          <dt className="min-w-0 truncate text-os-ink">{t(`phim.${row.key}`)}</dt>
+          <dd className="flex shrink-0 items-center gap-1 text-[11px] text-os-muted">
+            {row.combos.map((combo, i) => (
+              <span key={combo.join("+")} className="flex items-center gap-1">
+                {i > 0 && <span>{t("phim.hoac")}</span>}
+                <kbd className="rounded border border-os-line bg-os-surface px-1.5 py-0.5 font-sans text-[11px] text-os-muted">{combo.join(" ")}</kbd>
+              </span>
+            ))}
           </dd>
         </div>
       ))}

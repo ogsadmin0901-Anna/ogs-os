@@ -522,7 +522,7 @@
       "team": {
         "page": {
           "title": "My team",
-          "noiDung": "Team members and the clients the team handles"
+          "moTa": "People who report directly to you and their workload. View only."
         }
       }
     },
@@ -11708,6 +11708,18 @@
         "ky": "Period {period}"
       }
     },
+    "myTeam": {
+      "dangTai": "Loading your team…",
+      "loi": "Couldn't load your team. Check your connection and press Retry.",
+      "thuLai": "Retry",
+      "trongTieuDe": "No one reports directly to you yet",
+      "trongGoiY": "Ask People to open the employee's HR profile and pick you as Direct manager.",
+      "danhSach": "People who report directly to you",
+      "soNguoi": "{count, plural, one {# person} other {# people}}",
+      "dangLam": "In progress",
+      "quaHan": "Overdue",
+      "xongTuanNay": "Done this week"
+    },
     "accountMenu": {
       "menuTaiKhoan": "Account menu",
       "moMenuTaiKhoan": "{name} — open account menu",
@@ -11735,10 +11747,11 @@
         "chat": "Comments & mentions"
       },
       "phim": {
-        "timKiem": "Search",
-        "dongCuaSo": "Close window",
-        "taoNhanh": "Quick create",
-        "chuaChot": "Not set yet"
+        "search": "Search",
+        "quickCreate": "Quick create",
+        "help": "Shortcut list",
+        "close": "Close",
+        "hoac": "or"
       },
       "congTy": {
         "system": "System",

@@ -70,6 +70,8 @@ const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string
   // của Lịch, tab "Admin" của trang Gửi góp ý.
   { prefix: "components.accountMenu.", words: [...V63_NAMES, "control"] },
   { prefix: "app.dashboard.team.page.", words: V63_NAMES },
+  // OGS-224: màn Team của tôi — "team", "People" đúng tên mục menu V6.3.
+  { prefix: "components.myTeam.", words: V63_NAMES },
   { prefix: "app.dashboard.feedback.page.", words: ["admin"] },
   { prefix: "components.calendar.workWeek.calendarViewTabs.", words: ["board"] },
   // OGS-198: Trang chủ People (W35) — tên mục menu V6.3 "People" và bước phễu "Offer" đúng nguyên văn Mockup V6.3 (Anna chốt Q1 21/12).
