@@ -1787,7 +1787,11 @@
         "themCamXucKhac": "More reactions",
         "replyInThread": "Reply in thread",
         "edit": "Edit",
-        "delete": "Delete"
+        "delete": "Delete",
+        "pin": "Pin",
+        "unpin": "Unpin",
+        "assignTask": "Assign task",
+        "pinned": "Pinned"
       },
       "renameChannelDialog": {
         "daDoiTenKenh": "Channel renamed",
@@ -1811,6 +1815,32 @@
         "reply": "reply",
         "replies": "replies",
         "replyInThread": "Reply in thread…"
+      },
+      "pinBar": {
+        "title": "Pinned messages",
+        "showAll": "Show all ({count})",
+        "collapse": "Collapse",
+        "unpin": "Unpin",
+        "files": "{count, plural, one {# attachment} other {# attachments}}",
+        "pinnedBy": "Pinned by {name}",
+        "unknown": "Unknown",
+        "pinnedToast": "Message pinned",
+        "unpinnedToast": "Message unpinned",
+        "failedLoad": "Could not load pinned messages",
+        "failedPin": "Could not pin the message",
+        "failedUnpin": "Could not unpin the message",
+        "tooFar": "This message is too old to open in the chat. You can read it in the Pinned messages bar.",
+        "jumpFailed": "Could not open this message. It may have been deleted.",
+        "errors": {
+          "notFound": "The message no longer exists",
+          "reply": "Only channel messages can be pinned, not thread replies",
+          "limit": "This channel already has {max} pinned messages. Unpin one before pinning another."
+        }
+      },
+      "assignTask": {
+        "source": "From a message by {name} at {time}:",
+        "openMessage": "Open the original message",
+        "created": "Created task {code}"
       }
     },
     "commentsSection": {
@@ -3629,8 +3659,8 @@
           "quaHan": "{days, plural, one {# day overdue} other {# days overdue}}",
           "homNay": "Due today",
           "conNgay": "{days, plural, one {# day left} other {# days left}}"
-          }
-        },
+        }
+      },
       "export": {
         "xuatExcel": "Export Excel",
         "theoBoLoc": "Exports with the current filters (date range, Client, Brand).",

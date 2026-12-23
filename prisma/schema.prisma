@@ -2078,6 +2078,8 @@ model User {
   createdChannels ChatChannel[]    @relation("ChannelCreator")
   channelMembers  ChannelMember[]
   chatMessages    ChatMessage[]    @relation("MessageAuthor")
+  /// Tin đã ghim (OGS-225).
+  pinnedChatMessages ChatMessage[] @relation("MessagePinner")
   chatReactions   ChatReaction[]   @relation("ReactionUser")
   chatAttachments ChatAttachment[] @relation("ChatAttachmentUploader")
 
@@ -3275,8 +3277,15 @@ model ChatMessage {
   attachments ChatAttachment[]
   agentSkips  AgentChatSkip[]
 
+  /// Tin ghim ở thanh đầu kênh (OGS-225): mọi thành viên kênh ghim / bỏ ghim được, tối đa 10 tin mỗi kênh, chỉ tin cấp kênh (không ghim
+  /// trả lời trong luồng). Luật: src/lib/chat/chat-pin-model.ts, action src/actions/chat-pins.ts. Không đổi editedAt.
+  pinnedAt   DateTime? @db.Timestamptz()
+  pinnedById String?   @db.VarChar(30)
+  pinnedBy   User?     @relation("MessagePinner", fields: [pinnedById], references: [id], onDelete: SetNull)
+
   @@index([channelId, createdAt])
   @@index([parentId])
+  @@index([channelId, pinnedAt])
   @@map("chat_message")
 }
 

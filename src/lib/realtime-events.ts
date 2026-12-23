@@ -81,6 +81,8 @@ export interface EditMessageEvent {
   editedAt: string | null;
   /** The message's current files (a bot's demo message can swap its video — lib/agent/demo.ts). */
   attachments?: ChatAttachmentView[];
+  /** Ghim ở thanh đầu kênh (OGS-225): ISO lúc ghim, null = không ghim. Ghim / bỏ ghim cũng bắn edit_message (UPDATE chat_message). */
+  pinnedAt?: string | null;
 }
 
 export interface DeleteMessageEvent {

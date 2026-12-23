@@ -198,14 +198,15 @@ function FileChip({ file }: { file: ChatAttachmentView }) {
 }
 
 /** Tệp đính kèm của 1 tin (không render gì khi không có). */
-export function MessageAttachments({ attachments }: { attachments?: ChatAttachmentView[] }) {
+/** `align="end"`: tệp canh phải — bong bóng của mình trong chat riêng (OGS-225). Mặc định canh trái như cũ. */
+export function MessageAttachments({ attachments, align = "start" }: { attachments?: ChatAttachmentView[]; align?: "start" | "end" }) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   if (!attachments || attachments.length === 0) return null;
   const images = attachments.filter((a) => a.kind === "IMAGE");
   const videos = attachments.filter((a) => a.kind === "VIDEO");
   const files = attachments.filter((a) => a.kind === "FILE");
   return (
-    <div className="mt-1.5 flex flex-col items-start gap-1.5" data-testid="chat-attachments">
+    <div className={cn("mt-1.5 flex flex-col gap-1.5", align === "end" ? "items-end" : "items-start")} data-testid="chat-attachments">
       {images.length > 0 && <ImageGrid images={images} onOpen={setLightboxIndex} />}
       {videos.map((v) => (
         <VideoAttachment key={v.id} video={v} />

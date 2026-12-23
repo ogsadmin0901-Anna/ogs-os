@@ -23,6 +23,7 @@ import {
 } from "@/lib/chat/chat-channel-model";
 import { getChatT } from "@/lib/chat/chat-locale-server";
 import { CHAT_ATTACHMENT_ORDER, CHAT_ATTACHMENT_SELECT } from "@/lib/chat-attachments";
+import { CHAT_MESSAGE_INCLUDE } from "@/lib/chat/chat-message-include";
 import { chatAttachmentInputsSchema, deleteChatObjects, verifyChatUploads, type ChatUploadInput } from "@/lib/chat-attachments-server";
 import { chatPeopleWhere } from "@/lib/system-users";
 import { canShareConversation, canUsePublicChannels, visibleChannelsWhere } from "@/lib/review-accounts";
@@ -416,11 +417,7 @@ export async function removeFromChannel(channelId: string, userId: string) {
 
 // ========== MESSAGES ==========
 
-const messageInclude = {
-  author: { select: { id: true, name: true, role: true, avatarUrl: true } },
-  reactions: { select: { emoji: true, userId: true, user: { select: { name: true } } } },
-  attachments: { select: CHAT_ATTACHMENT_SELECT, orderBy: CHAT_ATTACHMENT_ORDER },
-} as const;
+const messageInclude = CHAT_MESSAGE_INCLUDE;
 
 export async function getMessages(channelId: string, cursor?: string, limit = MESSAGES_PAGE_DEFAULT) {
   const session = await requireAuth();
