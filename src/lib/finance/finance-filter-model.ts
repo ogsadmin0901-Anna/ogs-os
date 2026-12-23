@@ -212,6 +212,7 @@ export function withFilterParam(current: string, changes: Record<string, string 
   // Link cũ ?tab=contracts… đã mở đúng chỗ — giữ nguyên tab, bỏ tham số mở form một lần (edit / task).
   q.delete("edit");
   q.delete("task");
+  q.delete("new");
   return q.toString();
 }
 

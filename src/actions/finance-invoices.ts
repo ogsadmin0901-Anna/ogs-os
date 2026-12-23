@@ -6,46 +6,79 @@ import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { requireFinanceManage } from "@/lib/finance/finance-access";
 import { nextFinanceCode } from "@/lib/finance/finance-codes";
-import { ogsLegsExceedGross, withVat } from "@/lib/finance/finance-formulas";
+import { exVatFromGross, ogsLegsExceedGross, withVat } from "@/lib/finance/finance-formulas";
+import { DEFAULT_VAT_RATE } from "@/lib/finance/finance-catalog";
+import { createOnce, isUniqueViolationError } from "@/lib/finance/finance-idempotency";
 import { assertLegBank } from "@/lib/finance/finance-guards";
 import { FIN_MSG, idSchema, invoiceSchema, legSchema, parseFinanceInput, type InvoiceInput } from "@/lib/finance/finance-model";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
 
 // Hóa đơn INV-YYYY-### + Chặng thu (OGS-69). Chỉ finance.manage. Mọi lệnh ghi chạy trong 1 giao dịch, kiểm khóa kỳ trong giao dịch:
 //  - Hóa đơn theo issueDate (cũ + mới), chặng theo date (cũ + mới).
-//  - Hóa đơn gắn ĐÚNG 1 hợp đồng (contractId không rỗng); VAT% bỏ trống → lấy theo hợp đồng.
+//  - OGS-203 (Nhập Thu): Hóa đơn = "Thu". Khách hàng + Hình thức thu bắt buộc khi tạo (hóa đơn cũ còn trống thì sửa vẫn được, đã có thì
+//    không xoá được); hợp đồng, dự án "Không gắn" được. Chọn hợp đồng có dự án mà để trống dự án → lấy dự án của hợp đồng; chọn khác → lỗi.
+//    Form gửi Invoice Total (gồm VAT) → máy chủ tính tiền trước VAT (exVatFromGross). VAT% bỏ trống → theo hợp đồng / mặc định 10.
+//    Gửi lại cùng client_request_id → trả hóa đơn đã tạo, không tạo thêm, không tốn mã (finance-idempotency.ts).
 //  - Chặng: chỉ chặng có đích OGS được nối BNK (chiều Vào); tổng các chặng nối 1 BNK ≤ số tiền BNK. Tổng chặng về OGS vượt
 //    tiền gồm VAT → vẫn lưu, trả cảnh báo.
 
 type Tx = Prisma.TransactionClient;
 
-async function invoiceData(tx: Tx, data: InvoiceInput) {
-  const contract = await tx.finContract.findUnique({ where: { id: data.contractId }, select: { vatRate: true } });
-  if (!contract) throw new ActionError("Không tìm thấy hợp đồng");
+async function invoiceData(tx: Tx, data: InvoiceInput, old: { customerId: string | null; paymentMethod: string | null } | null) {
+  // Bắt buộc khi tạo; hóa đơn cũ đã có thì không cho xoá trắng.
+  if (!data.customerId && (!old || old.customerId)) throw new ActionError(FIN_MSG.customerRequired);
+  if (!data.paymentMethod && (!old || old.paymentMethod)) throw new ActionError(FIN_MSG.paymentMethodRequired);
+  const contract = data.contractId
+    ? await tx.finContract.findUnique({ where: { id: data.contractId }, select: { vatRate: true, projectId: true } })
+    : null;
+  if (data.contractId && !contract) throw new ActionError(FIN_MSG.contractNotFound);
+  if (data.customerId && !(await tx.crmCustomer.findUnique({ where: { id: data.customerId }, select: { id: true } }))) {
+    throw new ActionError(FIN_MSG.customerNotFound);
+  }
+  if (data.projectId && !(await tx.spaceProject.findUnique({ where: { id: data.projectId }, select: { id: true } }))) {
+    throw new ActionError(FIN_MSG.projectNotFound);
+  }
+  if (data.projectId && contract?.projectId && data.projectId !== contract.projectId) throw new ActionError(FIN_MSG.contractProjectMismatch);
+  const vatRate = data.vatRate ?? (contract ? Number(contract.vatRate) : DEFAULT_VAT_RATE);
+  const amountExVat = data.amountGross !== null ? exVatFromGross(data.amountGross, vatRate) : (data.amountExVat ?? 0);
   return {
     contractId: data.contractId,
+    customerId: data.customerId,
+    projectId: data.projectId ?? contract?.projectId ?? null,
+    installment: data.installment,
+    servicePeriod: data.servicePeriod,
     invoiceNo: data.invoiceNo,
     issueDate: data.issueDate,
     dueDate: data.dueDate,
-    amountExVat: data.amountExVat,
-    vatRate: data.vatRate ?? Number(contract.vatRate),
+    amountExVat,
+    vatRate,
     docUrl: data.docUrl,
     note: data.note,
     revenueType: data.revenueType,
+    paymentMethod: data.paymentMethod,
   };
 }
 
 export async function createFinInvoice(input: unknown): Promise<{ id: string; code: string }> {
   const { session } = await requireFinanceManage();
   const data = parseFinanceInput(invoiceSchema, input);
-  const created = await db.$transaction(async (tx) => {
-    await assertPeriodsOpen(tx, [data.issueDate]);
-    const row = await invoiceData(tx, data);
-    const code = await nextFinanceCode(tx, "INV");
-    return tx.finInvoice.create({ data: { ...row, code, createdById: session.user.id }, select: { id: true, code: true } });
+  const { row, reused } = await createOnce({
+    requestId: data.clientRequestId,
+    find: (clientRequestId) => db.finInvoice.findUnique({ where: { clientRequestId }, select: { id: true, code: true } }),
+    create: () =>
+      db.$transaction(async (tx) => {
+        await assertPeriodsOpen(tx, [data.issueDate]);
+        const fields = await invoiceData(tx, data, null);
+        const code = await nextFinanceCode(tx, "INV");
+        return tx.finInvoice.create({
+          data: { ...fields, code, clientRequestId: data.clientRequestId, createdById: session.user.id },
+          select: { id: true, code: true },
+        });
+      }),
+    isUniqueViolation: isUniqueViolationError,
   });
-  revalidatePath("/finance", "layout");
-  return created;
+  if (!reused) revalidatePath("/finance", "layout");
+  return row;
 }
 
 export async function updateFinInvoice(id: unknown, input: unknown): Promise<void> {
@@ -53,10 +86,10 @@ export async function updateFinInvoice(id: unknown, input: unknown): Promise<voi
   const invoiceId = parseFinanceInput(idSchema, id);
   const data = parseFinanceInput(invoiceSchema, input);
   await db.$transaction(async (tx) => {
-    const old = await tx.finInvoice.findUnique({ where: { id: invoiceId }, select: { issueDate: true } });
+    const old = await tx.finInvoice.findUnique({ where: { id: invoiceId }, select: { issueDate: true, customerId: true, paymentMethod: true } });
     if (!old) throw new ActionError(FIN_MSG.notFound);
     await assertPeriodsOpen(tx, [old.issueDate, data.issueDate]);
-    await tx.finInvoice.update({ where: { id: invoiceId }, data: await invoiceData(tx, data) });
+    await tx.finInvoice.update({ where: { id: invoiceId }, data: await invoiceData(tx, data, old) });
   });
   revalidatePath("/finance", "layout");
 }

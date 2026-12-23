@@ -76,7 +76,7 @@ function DeleteButton({ label, onDelete, afterHref }: { label: string; onDelete:
 function invoiceColumns(t: Translate, f: FinFmt, withContract: boolean): OsColumn<InvoiceRow>[] {
   return [
     { key: "code", header: t("ma"), mobile: "title", cell: (r) => <Link href={`/finance/invoices/${r.id}`} className="font-semibold text-os-ink hover:underline">{r.code}</Link> },
-    ...(withContract ? [{ key: "con", header: "CON", cell: (r: InvoiceRow) => r.contractCode }] : []),
+    ...(withContract ? [{ key: "con", header: "CON", cell: (r: InvoiceRow) => r.contractCode ?? "—" }] : []),
     { key: "no", header: t("soHD"), cell: (r) => r.invoiceNo ?? "—" },
     { key: "issue", header: t("ngay"), cell: (r) => f.ymd(r.issueDate) },
     { key: "due", header: t("han"), cell: (r) => f.ymd(r.dueDate) },
@@ -258,12 +258,14 @@ export function InvoiceDetailView({ invoice: inv, legs, viewer, options }: { inv
     <div className="min-w-0">
       <BackLink href="/finance?tab=revenue&sub=invoices" label={t("danhSachHoaDon")} />
       <SectionCard
-        num={t("hopDong", { contractCode: inv.contractCode })}
+        num={inv.contractCode ? t("hopDong", { contractCode: inv.contractCode }) : t("khongGanHopDong")}
         title={`${inv.code}${inv.invoiceNo ? t("so", { invoiceNo: inv.invoiceNo }) : ""}`}
         subtitle={
-          <Link href={`/finance/contracts/${inv.contractId}`} className="hover:underline">
-            {inv.contractCode} · {inv.contractTitle}
-          </Link>
+          inv.contractId ? (
+            <Link href={`/finance/contracts/${inv.contractId}`} className="hover:underline">
+              {inv.contractCode} · {inv.contractTitle}
+            </Link>
+          ) : undefined
         }
         action={
           canManage ? (
@@ -278,6 +280,12 @@ export function InvoiceDetailView({ invoice: inv, legs, viewer, options }: { inv
       >
         <InfoGrid
           items={[
+            // OGS-203: các ô của form Nhập Thu.
+            { label: t("khachHang"), value: inv.customerName ?? "—" },
+            { label: t("duAnPRJ"), value: inv.projectId ? (inv.projectCode ?? inv.projectName) : t("khongGan") },
+            { label: t("dot"), value: inv.installment ?? "—" },
+            { label: t("kyDichVu"), value: inv.servicePeriod ?? "—" },
+            { label: t("hinhThucThu"), value: inv.paymentMethod ? vl.paymentMethod(inv.paymentMethod) : "—" },
             { label: t("ngayXuat"), value: f.ymd(inv.issueDate) },
             { label: t("hanThanhToan"), value: f.ymd(inv.dueDate) },
             { label: t("tienTruocVAT"), value: money(t, f, inv.amountExVat) },

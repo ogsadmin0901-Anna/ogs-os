@@ -1392,4 +1392,18 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   briefBangDichVuKhongHopLe: "Bảng Dịch vụ không hợp lệ — kiểm lại số lượng, số tháng, discount",
   briefDichVuKhongCo: "Dịch vụ không có trong danh mục hoặc đã ngừng dùng",
   briefDichVuTrung: "Mỗi dịch vụ chỉ chọn 1 lần",
+  // OGS-203 — Nhập Thu / Nhập Chi / Sub-category (src/lib/finance/finance-model.ts FIN_MSG + kiểm dữ liệu).
+  chuaChonKhachHangHoaDon: "Chưa chọn Khách hàng",
+  duAnPhaiTrungDuAnHopDong: "Dự án phải trùng dự án của hợp đồng đã chọn",
+  chuaChonHinhThucThu: "Chưa chọn Hình thức thu",
+  chuaNhapTongTienHoaDon: "Chưa nhập tổng tiền hóa đơn",
+  finExpChuaChonCategory: "Chưa chọn Category",
+  finExpChuaChonSubCategory: "Chưa chọn Sub-category",
+  finExpKhongTimThayCategory: "Không tìm thấy Category",
+  finExpKhongTimThaySubCategory: "Không tìm thấy Sub-category",
+  finExpSubKhongThuocCategory: "Sub-category không thuộc Category đã chọn",
+  finExpSubNgungDung: "Sub-category này đã ngừng dùng — chọn dòng khác",
+  finExpSubTrung: "Đã có Sub-category này trong Category đã chọn",
+  finExpAccountCodeKhongHopLe: "Account_Code chỉ gồm chữ số / chữ cái",
+  finExpPitKhongHopLe: "PIT% không hợp lệ",
 };

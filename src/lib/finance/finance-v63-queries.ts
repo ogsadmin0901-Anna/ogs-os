@@ -13,6 +13,7 @@ import {
   expenseScope,
   invoiceDateWhere,
   invoiceScope,
+  PNL_EXPENSE_WHERE,
   receivableInvoiceWhere,
   receivedLegWhere,
   taskDeadlineWhere,
@@ -36,14 +37,15 @@ export interface ScopeOptions {
 }
 
 /**
- * Client = khách gắn dự án có hợp đồng Finance hoặc khách có phụ lục V6.3; Brand = nhãn có phụ lục V6.3 (Brand của dự án suy từ phụ lục).
+ * Client = khách gắn dự án có hợp đồng Finance, khách có phụ lục V6.3 hoặc khách của hóa đơn (OGS-203); Brand = nhãn có phụ lục V6.3 (Brand của dự án suy từ phụ lục).
  * "Không gắn" do giao diện thêm.
  */
 export async function loadScopeOptions(): Promise<ScopeOptions> {
   await requireFinanceView();
   const [customers, brands] = await Promise.all([
     db.crmCustomer.findMany({
-      where: { OR: [{ projectLinks: { some: { project: { finContracts: { some: {} } } } } }, { annexes: { some: {} } }] },
+      // OGS-203: + khách lưu thẳng ở hóa đơn (hóa đơn "Không gắn" hợp đồng / dự án).
+      where: { OR: [{ projectLinks: { some: { project: { finContracts: { some: {} } } } } }, { annexes: { some: {} } }, { finInvoices: { some: {} } }] },
       select: { id: true, code: true, name: true },
       orderBy: { name: "asc" },
       take: 2000,
@@ -77,7 +79,8 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
       select: { issueDate: true, amountExVat: true, revenueType: true },
     }),
     db.finExpense.findMany({
-      where: andWhere<Prisma.FinExpenseWhereInput>({ date: periodDates }, expenseScope(f)),
+      // OGS-203: bảng P&L chỉ gồm khoản chi Ghi P&L (khoản chi cũ chưa phân loại vẫn tính).
+      where: andWhere<Prisma.FinExpenseWhereInput>({ date: periodDates }, PNL_EXPENSE_WHERE, expenseScope(f)),
       select: { date: true, amountExVat: true, contractId: true, costCenter: { select: { code: true } } },
     }),
     // Phải thu: chỉ hóa đơn loại Doanh thu có ngày ≤ To (cột số, không kéo chặng); "đã về OGS" cộng ở DB theo hóa đơn.

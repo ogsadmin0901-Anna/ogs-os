@@ -7,6 +7,7 @@ import {
   expenseScope,
   invoiceDateWhere,
   invoiceScope,
+  PNL_EXPENSE_WHERE,
   receivedLegWhere,
   taskDeadlineWhere,
   unpaidExpenseWhere,
@@ -27,14 +28,60 @@ test("không lọc → null (không thêm điều kiện)", () => {
   assert.equal(workItemScope(none), null);
 });
 
-test("AC7: Brand = X → hóa đơn có dự án thuộc Brand X (Brand của dự án = nhãn của phụ lục cấp ra dự án)", () => {
-  assert.deepEqual(invoiceScope({ client: null, brand: "X" }), { contract: { is: { AND: [{ project: { is: brandX } }] } } });
+test("AC7: Brand = X → hóa đơn có dự án thuộc Brand X (dự án lưu ở hóa đơn, không có thì dự án của hợp đồng — OGS-203)", () => {
+  assert.deepEqual(invoiceScope({ client: null, brand: "X" }), {
+    AND: [{ OR: [{ project: { is: brandX } }, { projectId: null, contract: { is: { project: { is: brandX } } } }] }],
+  });
 });
 
-test("AC7: Brand = Không gắn → hóa đơn không có dự án (projectId NULL) hoặc dự án không có Brand — không dùng NOT trên quan hệ rỗng", () => {
+test("AC7: Brand = Không gắn → hóa đơn không có dự án (cả hóa đơn lẫn hợp đồng) hoặc dự án không có Brand — không dùng NOT trên quan hệ rỗng", () => {
   const w = invoiceScope({ client: null, brand: "none" });
-  assert.deepEqual(w, { contract: { is: { AND: [{ OR: [{ projectId: null }, { project: { is: noBrand } }] }] } } });
+  assert.deepEqual(w, {
+    AND: [
+      {
+        OR: [
+          { project: { is: noBrand } },
+          { projectId: null, contractId: null },
+          { projectId: null, contract: { is: { OR: [{ projectId: null }, { project: { is: noBrand } }] } } },
+        ],
+      },
+    ],
+  });
   assert.ok(!JSON.stringify(w).includes('"NOT"'));
+});
+
+test("OGS-203: Client của hóa đơn = khách lưu ở hóa đơn; hóa đơn cũ chưa lưu khách → suy qua dự án", () => {
+  const clientC1 = {
+    OR: [{ crmCustomerLinks: { some: { customerId: "C1" } } }, { annex: { is: { clientId: "C1" } } }, { issuedAnnex: { is: { clientId: "C1" } } }],
+  };
+  assert.deepEqual(invoiceScope({ client: "C1", brand: null }), {
+    AND: [
+      {
+        OR: [
+          { customerId: "C1" },
+          { customerId: null, OR: [{ project: { is: clientC1 } }, { projectId: null, contract: { is: { project: { is: clientC1 } } } }] },
+        ],
+      },
+    ],
+  });
+  // Không gắn: không có khách ở hóa đơn VÀ không suy ra được khách từ dự án.
+  const none = invoiceScope({ client: "none", brand: null })!;
+  assert.deepEqual(none, {
+    AND: [
+      {
+        customerId: null,
+        OR: [
+          { project: { is: noClient } },
+          { projectId: null, contractId: null },
+          { projectId: null, contract: { is: { OR: [{ projectId: null }, { project: { is: noClient } }] } } },
+        ],
+      },
+    ],
+  });
+});
+
+test("OGS-203: khoản chi tính P&L = chưa có Sub-category (khoản chi cũ) hoặc Sub-category Ghi P&L", () => {
+  assert.deepEqual(PNL_EXPENSE_WHERE, { OR: [{ subCategoryId: null }, { subCategory: { is: { inPnl: true } } }] });
 });
 
 test("Client = Không gắn → dự án không gắn khách, không gắn phụ lục (hoặc không có dự án)", () => {

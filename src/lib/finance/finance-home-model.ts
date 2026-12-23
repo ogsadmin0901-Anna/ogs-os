@@ -53,11 +53,12 @@ export type FinanceHomeActionKey = "addIncome" | "addExpense" | "reconcile";
 
 /**
  * Đường dẫn 3 nút — KHAI DUY NHẤT ở đây. Tạm mở tab có sẵn của /finance (Anna 21/12): + Nhập Thu → Hóa đơn, + Nhập Chi → Khoản chi,
- * Đối soát ngân hàng → Giao dịch NH. Khi OGS-203 (form Nhập Thu / Chi) và OGS-202 (tab Đối soát) xong chỉ đổi link ở đây.
+ * Đối soát ngân hàng → Giao dịch NH. OGS-203: + Nhập Thu / + Nhập Chi thêm ?new=1 → form Nhập Thu / Nhập Chi mở sẵn (chỉ người có
+ * finance.manage; CEO chỉ thấy bảng). Khi OGS-202 (tab Đối soát) xong chỉ đổi link Đối soát ở đây.
  */
 export const FINANCE_HOME_ACTIONS: readonly { key: FinanceHomeActionKey; href: string }[] = [
-  { key: "addIncome", href: "/finance?tab=revenue&sub=invoices" },
-  { key: "addExpense", href: "/finance?tab=expense&sub=expenses" },
+  { key: "addIncome", href: "/finance?tab=revenue&sub=invoices&new=1" },
+  { key: "addExpense", href: "/finance?tab=expense&sub=expenses&new=1" },
   { key: "reconcile", href: "/finance?tab=bank" },
 ];
 
