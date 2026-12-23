@@ -53,6 +53,45 @@
         },
         "loading": {
           "dangTaiTongQuanCEO": "Loading CEO overview"
+        },
+        "processTemplates": {
+          "page": {
+            "tieuDe": "{name} template",
+            "goiY": "Read only. To change it, send a new SOP and an Admin loads it as a new version.",
+            "chuaNap": "The {name} template has not been loaded yet.",
+            "phienBan": "Current version: v{version} · {count} steps",
+            "buoc": "Steps",
+            "cotBuoc": "Step",
+            "cotChuKy": "Cycle",
+            "cotHan": "Due code",
+            "cotGio": "Due time",
+            "cotSan": "Marketplace",
+            "cotNhom": "Group",
+            "cotPic": "PIC",
+            "lichSu": "Version history",
+            "cotPhienBan": "Version",
+            "cotNguoiNap": "Loaded by",
+            "cotLuc": "At",
+            "cotGhiChu": "Note",
+            "cycle": {
+              "once": "Once",
+              "daily": "Daily",
+              "weekly": "Weekly",
+              "monthly": "Monthly",
+              "campaign": "Per campaign",
+              "event": "Per event"
+            },
+            "san": {
+              "all": "All",
+              "shopee": "Shopee",
+              "tiktok": "TikTok Shop"
+            },
+            "pic": {
+              "BRAND_OWNER": "Brand owner",
+              "PROJECT_LEAD": "Project lead"
+            },
+            "viecCon": "Item of {parent}"
+          }
         }
       },
       "error": {
@@ -173,6 +212,7 @@
                       "plan-budget": "Plan & budget",
                       "projects": "Projects",
                       "commerce": "Commercial operations",
+                      "ops": "Marketplace ops",
                       "sales-target": "GMV/NMV targets"
                     },
                     "khachCoMa": "{name} ({code})"
@@ -678,7 +718,8 @@
       "lichSuHieuLucLuong": "Salary effective history",
       "teamCuaToi": "My team",
       "guiGopY": "Send feedback",
-      "nhanHang": "Brands"
+      "nhanHang": "Brands",
+      "mauQuyTrinh": "Process templates"
     },
     "calendar": {
       "productWeek": {
@@ -1160,7 +1201,7 @@
       },
       "w14": {
         "google": {
-          "tieuDe": "Google Calendar",
+          "tieuDe": "Google Calendar · two-way sync",
           "chuaKetNoi": "Not connected. Connect to see your Google calendar.",
           "canKetNoiLai": "Your Google connection expired or was revoked. Reconnect to see your Google calendar.",
           "chuaCauHinh": "Google connection isn't enabled on this server — ask an admin to set it up.",
@@ -1173,9 +1214,9 @@
           "ketNoi": "Connect Google Calendar",
           "ketNoiLai": "Reconnect Google Calendar",
           "thuLai": "Try again",
-          "ghiChu": "Events marked G come from Google Calendar. Each person connects only their own calendar.",
+          "ghiChu": "Events marked G come from Google Calendar. Your tasks with a due date and Live shifts on Ogs OS show up in Google automatically. Each person connects only their own calendar.",
           "xacNhanTieuDe": "Disconnect Google Calendar?",
-          "xacNhanMoTa": "Google events will no longer show on the Calendar. Disconnecting also removes the connection used to create Google Meet; you'll need to reconnect to create Meet links.",
+          "xacNhanMoTa": "Google events will no longer show on the Calendar. Tasks and Live shifts already sent to Google stay there but won't be updated. Disconnecting also removes the connection used to create Google Meet; you'll need to reconnect to create Meet links.",
           "khongCoTieuDe": "(No title)",
           "loiDocGoogle": "Couldn't read your Google calendar. Items on Ogs OS still show."
         },
@@ -3227,7 +3268,14 @@
         "themChang": "Add leg",
         "chuaCoChangThu": "No collection legs yet",
         "loaiDoanhThu": "Revenue type",
-        "khongTinhDoanhThu": "This invoice is not counted in recognised revenue or KPIs."
+        "khongTinhDoanhThu": "This invoice is not counted in recognised revenue or KPIs.",
+        "khongGanHopDong": "No contract",
+        "khachHang": "Customer",
+        "duAnPRJ": "Project (PRJ)",
+        "khongGan": "Not linked",
+        "dot": "Installment",
+        "kyDichVu": "Service period",
+        "hinhThucThu": "Payment method"
       },
       "financeForms": {
         "daLuuNhaCungCap": "Vendor saved",
@@ -3299,7 +3347,37 @@
         "maThamChieu": "Reference",
         "tienD": "VND {value}",
         "loaiDoanhThu": "Revenue type",
-        "loaiDoanhThuHint": "Only \"Revenue\" counts toward recognised revenue and KPIs. Deposits and collections on behalf (acc. 3388) do not."
+        "loaiDoanhThuHint": "Only \"Services\" counts toward recognized revenue and KPIs. Financial income, Other income, Deposit and Collection on behalf (acc. 3388) do not.",
+        "nhapThu": "Record income (invoice)",
+        "nhapChi": "Record expense",
+        "khachHang": "Customer *",
+        "duAnPRJThu": "Project (PRJ)",
+        "hopDongThu": "Contract (CON)",
+        "khongGan": "Not linked",
+        "dot": "Installment",
+        "dotGoiY": "e.g. Installment 1",
+        "ngayHoaDon": "Invoice date",
+        "kyDichVu": "Service period",
+        "kyDichVuGoiY": "e.g. 01/11–30/11/2026",
+        "tongTienGomVAT": "Invoice total (incl. VAT) *",
+        "truocVATTuTinh": "Before VAT (auto)",
+        "hinhThucThu": "Payment method *",
+        "category": "Category *",
+        "subCategory": "Sub-category *",
+        "chonCategoryTruoc": "Pick a Category first",
+        "themMoiSubCategory": "+ Add new",
+        "khongGhiPnl": "{label} · not in P&L",
+        "pitPhanTram": "PIT %",
+        "tienPitTuTinh": "PIT amount (auto)",
+        "pitGoiY": "PIT amount = amount before VAT × PIT %. For reporting only, does not change the amount payable.",
+        "themSubCategory": "Add Sub-category",
+        "tenSubCategory": "Sub-category name *",
+        "accountCode": "Account_Code *",
+        "ghiPnl": "Record in P&L",
+        "co": "Yes",
+        "khong": "No",
+        "ghiPnlGoiY": "Choose No for accounts that stay out of P&L (e.g. 334, 3383, 3335, 3331, 242).",
+        "daThemSubCategory": "Added {name}"
       },
       "financeTabs": {
         "dong": "{length} / {length2} rows",
@@ -3364,7 +3442,15 @@
         "daysOverdue": "Days Overdue",
         "loaiDoanhThu": "Revenue type",
         "chuaCoDuLieu": "No data",
-        "khongCoBanGhiTheoBoLoc": "No records match the selected filters."
+        "khongCoBanGhiTheoBoLoc": "No records match the selected filters.",
+        "khachHang": "Customer",
+        "hinhThucThu": "Payment method",
+        "hoaDonNhapThuGoiY": "Click Record income to add an invoice. Contract and project can be Not linked.",
+        "chuaPhanLoai": "Uncategorized",
+        "category": "Category",
+        "subCategory": "Sub-category",
+        "khongVaoPnl": "Not in P&L",
+        "pit": "PIT"
       },
       "annexes": {
         "hoacDanLink": "or paste a link",
@@ -3453,7 +3539,9 @@
         "daTra": "Paid",
         "chuaTra": "Unpaid",
         "dangXayDung": "Under construction",
-        "lineStatus": "Line Status"
+        "lineStatus": "Line Status",
+        "nhapThu": "Record income",
+        "nhapChi": "Record expense"
       },
       "dashboard": {
         "tinhTheoNgay": "Figures as of {date} (the To date of the filter).",
@@ -3529,7 +3617,7 @@
         },
         "cot": {
           "ma": "Code",
-          "hopDong": "Contract",
+          "hopDong": "Contract / Customer",
           "nhaCungCapNoiDung": "Supplier · Description",
           "han": "Payment due date",
           "khoang": "Bucket",
@@ -3541,6 +3629,124 @@
           "quaHan": "{days, plural, one {# day overdue} other {# days overdue}}",
           "homNay": "Due today",
           "conNgay": "{days, plural, one {# day left} other {# days left}}"
+          }
+        },
+      "export": {
+        "xuatExcel": "Export Excel",
+        "theoBoLoc": "Exports with the current filters (date range, Client, Brand).",
+        "purpose": {
+          "view": "Current table",
+          "ledger": "Income & expense ledger (for accounting)",
+          "arap": "Receivables and payables",
+          "bank": "Bank statement and reconciliation",
+          "pnl": "Monthly P&L report",
+          "ceo": "Monthly report for CEO"
+        },
+        "purposeHint": {
+          "view": "Same columns and rows as the open tab",
+          "ledger": "Income and Expense sheets with Revenue Type, Category, PIT",
+          "arap": "Invoices not fully collected and unpaid expenses",
+          "bank": "Bank transactions in the period, balance, matched documents",
+          "pnl": "One column per month in the period",
+          "ceo": "KPIs, P&L and total receivables / payables"
+        },
+        "co": "Yes",
+        "khong": "No",
+        "chuaPhanLoai": "Uncategorized",
+        "dangXayDung": "Under construction",
+        "phuLucCua": "Annex of {code}",
+        "dangDung": "Active",
+        "ngungDung": "Inactive",
+        "daChot": "Locked",
+        "dangMo": "Open",
+        "soDuDauKy": "Opening balance",
+        "sheet": {
+          "thu": "Income",
+          "chi": "Expense",
+          "ar": "Receivables (AR)",
+          "ap": "Payables (AP)",
+          "saoKe": "Bank statement",
+          "pnl": "P&L",
+          "kpi": "KPI",
+          "congNo": "Total debts"
+        },
+        "kpi": {
+          "doanhThuThang": "Recognized revenue {month} (before VAT)",
+          "soDuNganHang": "Bank balance as of {date}",
+          "phaiThu": "Receivables as of {date}",
+          "phaiTra": "Payables as of {date}"
+        },
+        "debt": {
+          "phaiThu": "Total receivables (AR)",
+          "phaiThuQuaHan": "Of which overdue",
+          "phaiTra": "Total payables (AP)"
+        },
+        "col": {
+          "ma": "Code",
+          "khachHang": "Customer",
+          "ngay": "Date",
+          "han": "Due",
+          "loaiDoanhThu": "Revenue type",
+          "hinhThucThu": "Payment method",
+          "gomVat": "Incl. VAT",
+          "daVeOgs": "Received by OGS",
+          "conPhaiThu": "Outstanding",
+          "trangThaiThanhToan": "Payment status",
+          "duAn": "Project",
+          "dot": "Installment",
+          "soHoaDon": "Invoice no.",
+          "ngayHoaDon": "Invoice date",
+          "kyDichVu": "Service period",
+          "hanThanhToan": "Due date",
+          "truocVat": "Before VAT",
+          "vatPhanTram": "VAT %",
+          "linkChungTu": "Document link",
+          "nhaCungCap": "Vendor",
+          "noiDung": "Description",
+          "costCenter": "CC",
+          "category": "Category",
+          "subCategory": "Sub-category",
+          "pitPhanTram": "PIT %",
+          "pitTien": "PIT amount",
+          "accountCode": "Account_Code",
+          "ghiPnl": "In P&L",
+          "tieuDe": "Title",
+          "nguoiLam": "Assignee",
+          "trangThai": "Status",
+          "ten": "Name",
+          "loai": "Type",
+          "trangThaiHopDong": "Contract status",
+          "giaTriGomVat": "Value incl. VAT",
+          "soNgayQuaHan": "Days overdue",
+          "soPhuLuc": "Annex no.",
+          "khachNhan": "Client · Brand",
+          "baoGia": "Quote",
+          "prj": "PRJ",
+          "capNhat": "Updated",
+          "maSoThue": "Tax code",
+          "lienHe": "Contact",
+          "soKhoanChi": "Expenses",
+          "chieu": "Direction",
+          "soTien": "Amount",
+          "daNoiChangThu": "Linked to collections",
+          "doiTac": "Counterparty",
+          "ky": "Period",
+          "chotLuc": "Locked at",
+          "nguoiChot": "Locked by",
+          "tong": "Total (incl. VAT)",
+          "daThu": "Collected",
+          "daTra": "Paid",
+          "conLai": "Remaining",
+          "taiKhoan": "Account",
+          "moTa": "Description",
+          "tienVao": "Money in",
+          "tienRa": "Money out",
+          "soDu": "Balance",
+          "daKhop": "Matched invoices / expenses",
+          "tongKy": "Period total",
+          "chiSo": "Metric",
+          "giaTri": "Value",
+          "soChungTu": "Documents"
         }
       }
     },
@@ -4877,7 +5083,7 @@
         "stepPreview": "Preview",
         "khongCoAiKhop": "No one matches",
         "khachChuaCoNguoiPhuTrach": "This customer has no owner — choose a PIC for the tasks before creating them.",
-        "chuaCoMauChoLoai": "No templates for this service type yet",
+        "chuaCoMauChoLoai": "No task template for this growth source yet. Send the SOP checklist to add one.",
         "khachChuaCoDuAnXem": "This customer has no projects you can view",
         "daApMau": "This project already uses {name} v{version} ({existing}/{total} items exist)",
         "daDuViec": "All items exist",
@@ -4891,7 +5097,33 @@
         "picCuaViec": "PIC · {title}",
         "picMacDinhKhach": "Default PIC: the customer owner ({name}). You can change each item.",
         "picMacDinhBan": "This customer has no owner — the default PIC is you ({name}). You can change each item.",
-        "conViecChuaCoPic": "{count, plural, one {# item has} other {# items have}} no PIC — choose a PIC before creating."
+        "conViecChuaCoPic": "{count, plural, one {# item has} other {# items have}} no PIC — choose a PIC before creating.",
+        "nhanHang": "Brand",
+        "nhanHang2": "Brand:",
+        "nhanHangGoiY": "Pick a brand to create per-marketplace tasks and block duplicates in the period.",
+        "khongChonNhan": "No brand",
+        "khongTimThayNhan": "No brand found",
+        "daCoTrongKy": "Already in this period · {code}",
+        "hanNgan": "Due:",
+        "cycle": {
+          "once": "Once",
+          "daily": "Daily",
+          "weekly": "Weekly",
+          "monthly": "Monthly",
+          "campaign": "Per campaign",
+          "event": "Per event"
+        },
+        "count": {
+          "main": "Main tasks",
+          "sub": "Subtasks",
+          "recurring": "Recurring tasks"
+        },
+        "viecLapGhiChu": "Recurring tasks are created for this period only. To generate every period, turn them on in the brand's Marketplace ops tab.",
+        "cotViec": "Task",
+        "cotPic": "PIC",
+        "cotHan": "Due",
+        "cotLapLai": "Repeat",
+        "xacNhanApMau": "Confirm apply template"
       },
       "collapsible": {
         "moTatCa": "Expand all",
@@ -5975,6 +6207,58 @@
         "chuaThemDuocNhan": "Couldn't add the brand — try again",
         "dichVu": "Service",
         "khongChonDichVu": "No service"
+      },
+      "recurrence": {
+        "tieuDe": "Repeat & reminders",
+        "lapLai": "Repeat",
+        "nhacTruoc": "Remind before",
+        "lapVaoThu": "Repeat on",
+        "chonItNhatMotThu": "Pick at least one weekday",
+        "ngayTrongThang": "Day of month",
+        "ngayCuoiThang": "Last day of month",
+        "moi": "Every",
+        "soLan": "Number",
+        "donVi": "Unit",
+        "ketThuc": "Ends",
+        "denNgay": "End date",
+        "soLanLap": "Occurrences",
+        "ghiChu": "Each period creates a new task with the same content, never a duplicate of a task created manually in the same period. Stops from the next period if the owner leaves.",
+        "kind": {
+          "none": "Does not repeat",
+          "daily": "Daily",
+          "weekly": "Weekly",
+          "monthly": "Monthly",
+          "quarterly": "Quarterly",
+          "yearly": "Yearly",
+          "custom": "Custom"
+        },
+        "remind": {
+          "none": "No reminder",
+          "15m": "15 minutes",
+          "1h": "1 hour",
+          "1d": "1 day",
+          "3d": "3 days"
+        },
+        "weekday": {
+          "1": "Mon",
+          "2": "Tue",
+          "3": "Wed",
+          "4": "Thu",
+          "5": "Fri",
+          "6": "Sat",
+          "7": "Sun"
+        },
+        "unit": {
+          "day": "days",
+          "week": "weeks",
+          "month": "months",
+          "year": "years"
+        },
+        "end": {
+          "never": "Never",
+          "until": "On a date",
+          "count": "After a number of times"
+        }
       }
     },
     "richTextEditor": {
@@ -7484,6 +7768,40 @@
             "daGuiYeuCauSua": "Change request sent — the agent is redrafting",
             "luuTruoc": "The brief has unsaved changes — click Save first, the agent drafts from the saved brief"
           }
+        },
+        "ops": {
+          "tieuDe": "Marketplace ops",
+          "goiY": "Turn task groups on per marketplace — daily / weekly / monthly tasks for the current period are generated from the {name} template.",
+          "xemMau": "View ops template",
+          "chiXem": "Only a Manager or Admin can change this — view only.",
+          "cotNhom": "Task group",
+          "platform": {
+            "shopee": "Shopee",
+            "tiktok": "TikTok Shop"
+          },
+          "group": {
+            "OPS": "Operations",
+            "CAM": "Campaigns",
+            "ADS": "Ads",
+            "LIVE": "Livestream",
+            "AFF_VID": "Affiliate & video",
+            "REP": "Reports"
+          },
+          "batNhomTrenSan": "Turn on {group} on {platform}",
+          "prj": "Project (PRJ) for tasks",
+          "chuaChonPrj": "No PRJ selected",
+          "prjDaDong": "{label} (closed)",
+          "chuaCoPrjNao": "This brand has no PRJ yet — create one in the Annexes & PRJ tab.",
+          "khongTimThayPrj": "No PRJ found",
+          "prjGoiY": "Suggested: the brand's newest running PRJ. Click Save to use it.",
+          "canhBaoChuaCoPrj": "No running PRJ — no tasks are generated and the brand owner is reminded each period.",
+          "canhBaoPrjDaDong": "The PRJ is closed — no tasks are generated. Pick a running PRJ.",
+          "luatSinh": "Only the current period is generated, no catch-up. No daily / weekly tasks on holidays or weekends (except double-sale days like 11/11); monthly tasks move to the next working day. Unticking stops future periods; existing tasks stay.",
+          "capNhat": "Last updated: {name} · {at}",
+          "luu": "Save",
+          "sinhKyNay": "Generate this period",
+          "daLuu": "Marketplace ops saved",
+          "daSinh": "Generated {created} tasks · skipped {skipped} already in this period"
         },
         "salesTarget": {
           "tieuDe": "Brand NMV targets",
@@ -9935,6 +10253,30 @@
         "duAn": "Project",
         "dichVu": "Service",
         "theoViecCha": "From parent task"
+      },
+      "workItemRecurrenceRow": {
+        "sua": "Edit",
+        "datLap": "Set repeat",
+        "dungLap": "Stop repeating",
+        "daDung": "Repeat stopped",
+        "daKetThuc": "ended",
+        "ngayThang": "day {day}",
+        "moiN": "Every {n} {unit}",
+        "denNgay": "until {date}",
+        "soLan": "{done}/{total} done",
+        "nhacTruoc": "remind {value} before",
+        "sinhTuViecLap": "Auto-created from repeating task: {title}",
+        "sinhTuViecLapKhongTen": "Auto-created from a repeating task",
+        "sinhTheoMau": "Created from template — toggle in the brand's Marketplace ops tab",
+        "xacNhanDungTieuDe": "Stop repeating this task?",
+        "xacNhanDung": "No new task from the next period. Tasks already created stay as they are.",
+        "ghiChuSua": "Tasks already created stay as they are; next periods follow the new schedule. Pick Does not repeat to stop.",
+        "luu": "Save",
+        "huy": "Cancel",
+        "dangLuu": "Saving…",
+        "daLuu": "Repeat schedule saved",
+        "daDungToast": "Repeat stopped. Tasks already created stay as they are.",
+        "khongLuuDuoc": "Could not save the repeat schedule"
       }
     },
     "ui": {
@@ -12619,9 +12961,11 @@
       "CANCELLED": "Cancelled"
     },
     "finRevenueType": {
-      "REVENUE": "Revenue",
+      "REVENUE": "Services",
       "DEPOSIT": "Deposit",
-      "COLLECTION_3388": "Collection on behalf (acc. 3388)"
+      "COLLECTION_3388": "Collection on behalf (acc. 3388)",
+      "FINANCIAL_INCOME": "Financial income",
+      "OTHER_INCOME": "Other income"
     },
     "hrFinWorkType": {
       "hr": "HR task",
@@ -12685,6 +13029,12 @@
       "vendors": "Vendors",
       "report": "Report",
       "locks": "Period locks"
+    },
+    "finPaymentMethod": {
+      "TRANSFER": "Bank transfer",
+      "OFFSET": "Offset",
+      "ACCEPTANCE_DEDUCTION": "Deduction on acceptance",
+      "DEPOSIT": "Deposit"
     }
   },
   "serverErrors": {
@@ -13854,7 +14204,6 @@
     "dichVuKhongTonTaiHoacNgung": "The service doesn't exist or is no longer used",
     "teamKhongTonTaiHoacNgung": "The team doesn't exist or is no longer active",
     "khongDoiDuocKhongGian": "The area of an existing task can't be changed",
-    "spaceChuaCoMucBaoMat": "This space has no security level you belong to — can't make the task private",
     "khoaChongTrungKhongHop": "Invalid idempotency key (1–100 letters, digits or - _ : .)",
     "nhapTenNhan": "Enter a brand name",
     "tenNhanToiDa": "Brand name can be at most 120 characters",
@@ -14060,6 +14409,19 @@
     "briefBangDichVuKhongHopLe": "The Services table is invalid — check quantity, months, discount",
     "briefDichVuKhongCo": "Service isn't in the catalog or is no longer offered",
     "briefDichVuTrung": "Each service can only be selected once",
+    "chuaChonKhachHangHoaDon": "Customer not selected",
+    "duAnPhaiTrungDuAnHopDong": "Project must match the selected contract's project",
+    "chuaChonHinhThucThu": "Payment method not selected",
+    "chuaNhapTongTienHoaDon": "Invoice total not entered",
+    "finExpChuaChonCategory": "Category not selected",
+    "finExpChuaChonSubCategory": "Sub-category not selected",
+    "finExpKhongTimThayCategory": "Category not found",
+    "finExpKhongTimThaySubCategory": "Sub-category not found",
+    "finExpSubKhongThuocCategory": "Sub-category does not belong to the selected Category",
+    "finExpSubNgungDung": "This Sub-category is no longer in use — pick another one",
+    "finExpSubTrung": "This Sub-category already exists in the selected Category",
+    "finExpAccountCodeKhongHopLe": "Account_Code may only contain digits / letters",
+    "finExpPitKhongHopLe": "Invalid PIT%",
     "draftKhongCoQuyen": "You are not allowed to draft or view DRAFT files for this brand — only the CEO and the client's Manager",
     "draftAgentDangSoan": "The agent is drafting, wait until it finishes and try again",
     "draftBriefConThieuO": "The brief is missing required fields: {codes}",

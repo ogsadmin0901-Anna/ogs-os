@@ -62,10 +62,39 @@ export function contractScope(f: ScopeFilter): Prisma.FinContractWhereInput | nu
   };
 }
 
-/** Hóa đơn (luôn có hợp đồng). */
+/**
+ * Hóa đơn. OGS-203: hóa đơn có Khách hàng + Dự án riêng (hợp đồng / dự án "Không gắn" được):
+ *  - Dự án của hóa đơn = dự án lưu ở hóa đơn; hóa đơn chưa lưu dự án (hóa đơn cũ, hoặc chọn "Không gắn") → dự án của hợp đồng (nếu có).
+ *  - Client: khách lưu ở hóa đơn; hóa đơn chưa lưu khách (hóa đơn cũ) → suy qua dự án như OGS-201.
+ *  - "Không gắn": không có khách lưu ở hóa đơn VÀ dự án (của hóa đơn / hợp đồng) không có Client; Brand tương tự (Brand luôn qua dự án).
+ */
 export function invoiceScope(f: ScopeFilter): Prisma.FinInvoiceWhereInput | null {
-  const c = contractScope(f);
-  return c ? { contract: { is: c } } : null;
+  const parts: Prisma.FinInvoiceWhereInput[] = [];
+  if (f.client) {
+    parts.push(
+      f.client === FIN_NONE
+        ? { customerId: null, ...invoiceProjectLacks(PROJECT_NO_CLIENT) }
+        : { OR: [{ customerId: f.client }, { customerId: null, ...invoiceProjectIs(projectClientIs(f.client)) }] },
+    );
+  }
+  if (f.brand) parts.push(f.brand === FIN_NONE ? invoiceProjectLacks(PROJECT_NO_BRAND) : invoiceProjectIs(projectBrandIs(f.brand)));
+  return parts.length === 0 ? null : { AND: parts };
+}
+
+/** Dự án của hóa đơn (dự án lưu ở hóa đơn, không có thì dự án của hợp đồng) thoả `p`. */
+function invoiceProjectIs(p: Prisma.SpaceProjectWhereInput): Prisma.FinInvoiceWhereInput {
+  return { OR: [{ project: { is: p } }, { projectId: null, contract: { is: { project: { is: p } } } }] };
+}
+
+/** Hóa đơn không có dự án (cả ở hóa đơn lẫn hợp đồng) HOẶC dự án của nó thoả `lacks` — viết khẳng định, không NOT trên quan hệ rỗng. */
+function invoiceProjectLacks(lacks: Prisma.SpaceProjectWhereInput): Prisma.FinInvoiceWhereInput {
+  return {
+    OR: [
+      { project: { is: lacks } },
+      { projectId: null, contractId: null },
+      { projectId: null, contract: { is: { OR: [{ projectId: null }, { project: { is: lacks } }] } } },
+    ],
+  };
 }
 
 /** Khoản chi: không gắn hợp đồng = không có dự án → chỉ khớp khi mọi ô đang lọc là "Không gắn". */
@@ -132,6 +161,12 @@ export function unpaidExpenseWhere(to: string): Prisma.FinExpenseWhereInput {
     OR: [{ bankTransactionId: null }, { bankTransaction: { is: { OR: [{ direction: { not: "OUT" } }, { date: { gt: d } }] } } }],
   };
 }
+
+/**
+ * OGS-203: khoản chi được tính vào P&L (tab P&L, Dashboard, file xuất) — khoản chi cũ chưa có Sub-category ("Chưa phân loại") vẫn tính như
+ * trước; có Sub-category thì theo cột "Ghi P&L" (in_pnl = false: account 334, 3383, 3335, 3331, 242 → không tính).
+ */
+export const PNL_EXPENSE_WHERE: Prisma.FinExpenseWhereInput = { OR: [{ subCategoryId: null }, { subCategory: { is: { inPnl: true } } }] };
 
 /** Gộp điều kiện (bỏ null) bằng AND — không spread để không ghi đè khoá của nhau. */
 export function andWhere<T extends object>(...parts: (T | null | undefined)[]): T {

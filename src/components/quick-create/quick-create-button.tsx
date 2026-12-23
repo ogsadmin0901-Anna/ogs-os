@@ -66,6 +66,13 @@ import {
   type QuickCreateExtra,
 } from "@/components/quick-create/quick-create-extra-fields";
 import { DevSpaceStaffWarning } from "@/components/work-kind/dev-space-staff-warning";
+import {
+  EMPTY_RECURRENCE,
+  QuickCreateRecurrenceFields,
+  recurrenceDraftBlocked,
+  recurrenceInputOf,
+  type RecurrenceDraft,
+} from "@/components/quick-create/quick-create-recurrence-fields";
 import { PrivateWorkToggle } from "@/components/spaces/private-work-toggle";
 import { privateAssigneeBlocked } from "@/lib/private-work-model";
 import {
@@ -320,6 +327,8 @@ export function QuickCreateDialog({
   const [startDate, setStartDate] = useState("");
   const [showExtra, setShowExtra] = useState(false);
   const [extra, setExtra] = useState<QuickCreateExtra>(EMPTY_QUICK_CREATE_EXTRA);
+  // OGS-215: khối "Lặp lại & nhắc việc".
+  const [recurrence, setRecurrence] = useState<RecurrenceDraft>(EMPTY_RECURRENCE);
   const [optionsState, setOptionsState] = useState<OptionsState | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -459,7 +468,8 @@ export function QuickCreateDialog({
   const privateBlocked = privateAssigneeBlocked({ isPrivate, assigneeId, ownerId: options?.viewerId });
   // Thiếu Không gian / khách / nhãn KHÔNG khoá nút: bấm Tạo → báo ngay dưới ô (AC1). Chỉ khoá khi thiếu tên / đang gửi.
   const needsType = (space?.types.length ?? 0) > 1;
-  const canSubmit = !!title.trim() && !saving && (!needsType || !!typeId) && !quickCreateExtraBlocked(extra) && !privateBlocked;
+  const canSubmit =
+    !!title.trim() && !saving && (!needsType || !!typeId) && !quickCreateExtraBlocked(extra) && !privateBlocked && !recurrenceDraftBlocked(recurrence);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -499,6 +509,8 @@ export function QuickCreateDialog({
         remindAt: extra.remindAt ? fromVnLocalInput(extra.remindAt) : undefined,
         idempotencyKey,
         isPrivate: isPrivate || undefined,
+        recurrence: recurrenceInputOf(recurrence),
+        remindBefore: recurrence.remindBefore !== "none" ? recurrence.remindBefore : undefined,
       });
       onCreated(created);
       // Đang xem chính space đó (vd Backlog, hồ sơ khách) → làm mới để thấy việc vừa tạo.
@@ -747,6 +759,9 @@ export function QuickCreateDialog({
 
             {/* OGS-175: ô "Riêng tư" — chỉ người tạo thấy việc; agent / AI không đọc được. */}
             <PrivateWorkToggle checked={isPrivate} onChange={setIsPrivate} disabled={saving} assigneeBlocked={privateBlocked} />
+
+            {/* OGS-215 (W04): Lặp lại & nhắc việc — mỗi kỳ sinh 1 việc mới cùng nội dung, không trùng kỳ. */}
+            <QuickCreateRecurrenceFields value={recurrence} onChange={setRecurrence} disabled={saving} />
 
             <div className="rounded-lg border border-slate-200">
               <button

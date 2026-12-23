@@ -20,6 +20,7 @@ import {
 } from "@/lib/calendar-task-detail";
 import type { CalendarTaskDetail, CalendarTaskPlan, CalendarTaskRef } from "@/lib/time-block-types";
 import { SUBTASK_STATUSES } from "@/lib/work-item-status";
+import { schedulePush } from "@/lib/google/os-push";
 
 // Việc trên Calendar cá nhân: xem tiến độ / checklist / Ước lượng – Đã làm – Còn lại – Sắp tới, đổi
 // trạng thái việc và tick checklist (subtask). Server action = endpoint POST public → mọi hàm tự validate (zod) +
@@ -87,6 +88,7 @@ export async function setCalendarTaskStatus(input: {
     if (!(SUBTASK_STATUSES as readonly string[]).includes(status)) throw new ActionError("Checklist chỉ có Cần làm / Đang làm / Xong");
     if (loaded.subtask.status !== status) {
       await writeSubtaskStatus(loaded.subtask, status, access.actorId);
+      schedulePush([{ kind: "subtask", id: loaded.subtask.id }]); // OGS-217: Xong → xoá sự kiện Google; mở lại → tạo lại.
       // Tick mục checklist cuối cùng → việc cha tự Xong (owner 2026-11-03).
       await completeParentIfChecklistDone(loaded.item.id);
     }

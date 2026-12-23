@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TASK_AREA_MSG } from "./task-area-model";
-import { isSameOrigin, subtaskCreateInput, taskApiErrorStatus, taskCreateInput, taskPatchInput } from "./task-api-model";
+import { PRIVATE_AGENT_MSG, PRIVATE_ASSIGNEE_MSG, PRIVATE_OWNER_ONLY_MSG, PRIVATE_REPORTER_MSG } from "../private-work-model";
+import { isSameOrigin, subtaskCreateInput, taskApiErrorStatus, taskCreateInput, taskDto, taskPatchInput, type TaskDtoSource } from "./task-api-model";
 
 test("POST /tasks: snake_case → đầu vào hàm lõi", () => {
   assert.deepEqual(
@@ -50,6 +51,9 @@ test("POST /tasks: snake_case → đầu vào hàm lõi", () => {
 });
 
 test("PATCH /tasks/:id: null = xoá, không đổi space / loại", () => {
+  // OGS-175: is_private → cột tasks.is_private (isPrivate), không còn đổi sang Mức bảo mật.
+  assert.deepEqual(taskPatchInput({ is_private: false }), { input: { isPrivate: false } });
+  assert.deepEqual(taskPatchInput({ is_private: true, pic_id: "u1" }), { input: { isPrivate: true, assigneeId: "u1" } });
   assert.deepEqual(taskPatchInput({ brand_id: null, due_at: null }), { input: { brandId: null, deadline: null, deadlineAt: null } });
   assert.deepEqual(taskPatchInput({ space_id: "s" }), { error: "Trường không hỗ trợ: space_id" });
 });
@@ -68,8 +72,45 @@ test("mã HTTP theo câu lỗi + chống gọi chéo nguồn", () => {
   assert.equal(taskApiErrorStatus("Mục này không tồn tại hoặc đã bị xoá"), 404);
   assert.equal(taskApiErrorStatus(TASK_AREA_MSG.brandRequired), 400);
   assert.equal(taskApiErrorStatus("Unauthorized"), 401);
+  // OGS-175: giao việc Riêng tư cho người khác / đổi người tạo khi đang Riêng tư → 422; không phải người tạo / agent bật → 403.
+  assert.equal(taskApiErrorStatus(PRIVATE_ASSIGNEE_MSG), 422);
+  assert.equal(taskApiErrorStatus(PRIVATE_REPORTER_MSG), 422);
+  assert.equal(taskApiErrorStatus(PRIVATE_OWNER_ONLY_MSG), 403);
+  assert.equal(taskApiErrorStatus(PRIVATE_AGENT_MSG), 403);
   assert.equal(isSameOrigin(null, "os.ogs.vn"), true);
   assert.equal(isSameOrigin("https://os.ogs.vn", "os.ogs.vn"), true);
   assert.equal(isSameOrigin("https://evil.example", "os.ogs.vn"), false);
   assert.equal(isSameOrigin("not a url", "os.ogs.vn"), false);
+});
+
+test("kết quả trả về: is_private đọc từ cột is_private (OGS-175), không suy từ Mức bảo mật", () => {
+  const base: TaskDtoSource = {
+    id: "w1",
+    code: "OGS-1",
+    title: "Việc",
+    description: null,
+    status: "TODO",
+    priority: "MEDIUM",
+    typeName: null,
+    area: null,
+    workspace: null,
+    space: null,
+    customer: null,
+    brand: null,
+    project: null,
+    service: null,
+    pic: null,
+    collaborators: [],
+    dueAt: null,
+    startAt: null,
+    sourceOfGrowth: null,
+    group: null,
+    team: null,
+    isPrivate: true,
+    subtaskCount: 0,
+    createdAt: "2026-12-20T00:00:00.000Z",
+    updatedAt: "2026-12-20T00:00:00.000Z",
+  };
+  assert.equal(taskDto(base).is_private, true);
+  assert.equal(taskDto({ ...base, isPrivate: false }).is_private, false);
 });

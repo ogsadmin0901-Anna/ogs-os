@@ -74,9 +74,9 @@ model WorkItemType {
   spaceId String @db.VarChar(30)
   space   Space  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
 
-  workItems    WorkItem[]
-  customFields CustomFieldWorkItemType[]
-  fieldLayouts SpaceFieldLayout[]
+  workItems      WorkItem[]
+  customFields   CustomFieldWorkItemType[]
+  fieldLayouts   SpaceFieldLayout[]
   hrFinTemplates HrFinTemplate[]
 
   @@unique([spaceId, name])
@@ -96,8 +96,8 @@ model SecurityLevel {
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now()) @db.Timestamptz()
 
-  members   SecurityLevelMember[]
-  workItems WorkItem[]
+  members         SecurityLevelMember[]
+  workItems       WorkItem[]
   githubRepoLinks GithubRepoLink[]
 
   @@index([spaceId])
@@ -295,26 +295,26 @@ enum HrFinCycle {
 }
 
 model Space {
-  id          String    @id @default(cuid(2)) @db.VarChar(30)
-  name        String    @db.VarChar(100)
-  key         String    @unique @db.VarChar(10)
-  description String?   @db.Text
+  id                 String    @id @default(cuid(2)) @db.VarChar(30)
+  name               String    @db.VarChar(100)
+  key                String    @unique @db.VarChar(10)
+  description        String?   @db.Text
   /// Tên công ty viết tắt — cuối nội dung chuyển khoản QR của khoản chi (Thu chi).
-  transferNoteSuffix String? @db.VarChar(20)
-  type        SpaceType @default(SCRUM)
+  transferNoteSuffix String?   @db.VarChar(20)
+  type               SpaceType @default(SCRUM)
   /// Menu của space (OGS-1): { order: string[], hidden: string[] } theo mã mục (src/lib/space-menu-model.ts).
   /// null = menu mặc định. Chung cho cả space, quản trị space sửa ở Cài đặt → Menu.
-  menuConfig  Json?
-  createdAt   DateTime  @default(now()) @db.Timestamptz()
-  updatedAt   DateTime  @updatedAt @db.Timestamptz()
+  menuConfig         Json?
+  createdAt          DateTime  @default(now()) @db.Timestamptz()
+  updatedAt          DateTime  @updatedAt @db.Timestamptz()
 
-  members   SpaceMember[]
+  members            SpaceMember[]
   /// Phiên trao đổi yêu cầu với Claude đưa US vào Discovery của space này (DiscussionSession).
   discussionSessions DiscussionSession[]
-  workItems WorkItem[]
-  sprints   Sprint[]
-  releases  Release[]
-  githubRepoLinks GithubRepoLink[]
+  workItems          WorkItem[]
+  sprints            Sprint[]
+  releases           Release[]
+  githubRepoLinks    GithubRepoLink[]
 
   // Discovery
   ideas Idea[]
@@ -324,15 +324,15 @@ model Space {
   /// Nhóm khách hàng — EXC-2176.
 
   // Dự án trong space (gom vài Epic + chỉ tiêu — SQL 2026-11-05a-space-projects.sql)
-  projects SpaceProject[]
+  projects        SpaceProject[]
   /// Space Finance trong Cài đặt (OGS-66) — nơi tạo việc nghiệm thu mốc cho Finance.
-  financeSettings AppSetting[] @relation("AppSettingFinanceSpace")
+  financeSettings AppSetting[]   @relation("AppSettingFinanceSpace")
 
   // Labels
   labels Label[]
 
   // Task types
-  workItemTypes WorkItemType[]
+  workItemTypes  WorkItemType[]
   /// Mẫu việc định kỳ của space HR & FIN (OGS-148).
   hrFinTemplates HrFinTemplate[]
 
@@ -379,26 +379,26 @@ model Space {
 
   // Lịch giải đấu của team Tổ chức giải (EXC-1676)
 
-  @@map("space")
-
   // ── CRM (khôi phục từ arena-qms) ──
-  customers       CrmCustomer[]
-  pipelineStages  CrmPipelineStage[]
-  customerStages  CrmCustomerStage[]
-  customerGroups  CrmCustomerGroup[]
-  customerInsights CustomerInsight[]
-  leadSources     CrmLeadSource[]
-  campaigns       CrmCampaign[]
-  campaignReasons CrmCampaignReason[]
+  customers            CrmCustomer[]
+  pipelineStages       CrmPipelineStage[]
+  customerStages       CrmCustomerStage[]
+  customerGroups       CrmCustomerGroup[]
+  customerInsights     CustomerInsight[]
+  leadSources          CrmLeadSource[]
+  campaigns            CrmCampaign[]
+  campaignReasons      CrmCampaignReason[]
   // OGS-57: danh mục Ngành, Trạng thái hồ sơ khách. OGS-60: danh mục Service Category của deal.
   crmIndustries        CrmIndustry[]
   crmProfileStatuses   CrmProfileStatus[]
   crmServiceCategories CrmServiceCategory[]
   /// Danh mục Đối tác giới thiệu khách (OGS-59).
-  crmPartners        CrmPartner[]
+  crmPartners          CrmPartner[]
   // Bộ đếm mã: CUS (OGS-57), DEAL (OGS-60).
   crmCodeCounters      CrmCodeCounter[]
-  sheets SpaceSheet[]
+  sheets               SpaceSheet[]
+
+  @@map("space")
 }
 
 // ==================== FIELD LAYOUT ====================
@@ -482,18 +482,18 @@ model CustomFieldValue {
   customField   CustomField @relation(fields: [customFieldId], references: [id], onDelete: Cascade)
 
   // Polymorphic: either workItem or customer
-  workItemId String?      @db.VarChar(30)
-  workItem   WorkItem?    @relation(fields: [workItemId], references: [id], onDelete: Cascade)
-
-  @@unique([customFieldId, workItemId])
-  @@index([workItemId])
-  @@map("custom_field_value")
+  workItemId String?   @db.VarChar(30)
+  workItem   WorkItem? @relation(fields: [workItemId], references: [id], onDelete: Cascade)
 
   // ── CRM (khôi phục từ arena-qms) ──
   customerId String?      @db.VarChar(30)
   customer   CrmCustomer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([customFieldId, workItemId])
   @@unique([customFieldId, customerId])
+  @@index([workItemId])
   @@index([customerId])
+  @@map("custom_field_value")
 }
 
 // ==================== SHEETS (saved views on work items) ====================
@@ -798,7 +798,7 @@ model Goal {
   periodEnd         DateTime?             @db.Date
   source            GoalBusinessSource    @default(NONE)
   /// Dự án liên kết (OGS-78) — xoá dự án thì tự bỏ liên kết.
-  projectLinks GoalProject[]
+  projectLinks      GoalProject[]
 
   @@index([productId])
   @@index([status])
@@ -887,11 +887,11 @@ model GoalNote {
   updatedAt  DateTime     @updatedAt @db.Timestamptz()
 
   /// OGS-78: chỉ dùng cho DECISION — người quyết (không bắt buộc), hạn, lý do, trạng thái (Chờ quyết / Đã quyết / Hủy).
-  deciderId  String?            @db.VarChar(30)
-  decider    User?              @relation("GoalNoteDecider", fields: [deciderId], references: [id], onDelete: SetNull)
-  dueDate    DateTime?          @db.Date
-  reason     String?            @db.Text
-  status     GoalDecisionStatus @default(OPEN)
+  deciderId String?            @db.VarChar(30)
+  decider   User?              @relation("GoalNoteDecider", fields: [deciderId], references: [id], onDelete: SetNull)
+  dueDate   DateTime?          @db.Date
+  reason    String?            @db.Text
+  status    GoalDecisionStatus @default(OPEN)
 
   @@index([goalId, kind, createdAt])
   @@index([deciderId])
@@ -995,39 +995,39 @@ model Idea {
   createdAt   DateTime   @default(now()) @db.Timestamptz()
   updatedAt   DateTime   @updatedAt @db.Timestamptz()
 
-  goalId       String?   @db.VarChar(30)
-  goal         Goal?     @relation(fields: [goalId], references: [id])
-  productId    String?   @db.VarChar(30)
-  product      Product?  @relation(fields: [productId], references: [id])
-  createdById  String    @db.VarChar(30)
-  createdBy    User      @relation("IdeaCreator", fields: [createdById], references: [id])
-  assigneeId   String?   @db.VarChar(30)
-  assignee     User?     @relation("IdeaAssignee", fields: [assigneeId], references: [id])
-  targetMonth  String?   @db.VarChar(20) // "2026-04", "Q2 2026"
-  spaceId      String?   @db.VarChar(30)
-  space        Space?    @relation(fields: [spaceId], references: [id])
-  archivedAt   DateTime? @db.Timestamptz()
-  feedbackType String?   @db.VarChar(20) // "US" | "BUG" | "IDEA" — null = idea thường
+  goalId       String?       @db.VarChar(30)
+  goal         Goal?         @relation(fields: [goalId], references: [id])
+  productId    String?       @db.VarChar(30)
+  product      Product?      @relation(fields: [productId], references: [id])
+  createdById  String        @db.VarChar(30)
+  createdBy    User          @relation("IdeaCreator", fields: [createdById], references: [id])
+  assigneeId   String?       @db.VarChar(30)
+  assignee     User?         @relation("IdeaAssignee", fields: [assigneeId], references: [id])
+  targetMonth  String?       @db.VarChar(20) // "2026-04", "Q2 2026"
+  spaceId      String?       @db.VarChar(30)
+  space        Space?        @relation(fields: [spaceId], references: [id])
+  archivedAt   DateTime?     @db.Timestamptz()
+  feedbackType String?       @db.VarChar(20) // "US" | "BUG" | "IDEA" — null = idea thường
   // Epic (work item loại Epic) mà feedback thuộc về — work item tạo khi Approved nằm dưới epic này.
-  epicId       String?   @db.VarChar(30)
-  epic         WorkItem? @relation("IdeaEpic", fields: [epicId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  epicId       String?       @db.VarChar(30)
+  epic         WorkItem?     @relation("IdeaEpic", fields: [epicId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   // Sprint dự kiến — work item tạo khi Approved vào thẳng sprint này.
-  sprintId     String?   @db.VarChar(30)
-  sprint       Sprint?   @relation("IdeaSprint", fields: [sprintId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  sprintId     String?       @db.VarChar(30)
+  sprint       Sprint?       @relation("IdeaSprint", fields: [sprintId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   /// Bảng Feedback: dự án (cùng space) mà feedback thuộc về — tab Discovery của trang dự án lọc theo cột này (EXC-1563). Xoá dự án → NULL.
   /// SQL 2026-11-21e-idea-project.sql.
   projectId    String?       @db.VarChar(30)
   project      SpaceProject? @relation("IdeaProject", fields: [projectId], references: [id], onDelete: SetNull)
   /// Bảng Feedback: lần chấm Reach / Impact / Effort gần nhất (Agent PO hoặc người chỉnh tay) và ai chấm — người chấm tay thì PO
   /// không chấm lại (docs/superpowers/specs/2026-11-11-feedback-po-score-design.md).
-  scoredAt     DateTime? @db.Timestamptz()
-  scoredById   String?   @db.VarChar(30)
-  scoredBy     User?     @relation("IdeaScorer", fields: [scoredById], references: [id], onDelete: SetNull)
+  scoredAt     DateTime?     @db.Timestamptz()
+  scoredById   String?       @db.VarChar(30)
+  scoredBy     User?         @relation("IdeaScorer", fields: [scoredById], references: [id], onDelete: SetNull)
   /// Lý do Agent PO chấm: { reach, impact, effort } — mỗi cái ≤ 500 ký tự.
   scoreReasons Json?
   /// Spec Agent PO viết (Markdown) — Approved thì thành mô tả work item.
-  specMd       String?   @db.Text
-  specAt       DateTime? @db.Timestamptz()
+  specMd       String?       @db.Text
+  specAt       DateTime?     @db.Timestamptz()
 
   workItems WorkItem[]    @relation("WorkItemIdea")
   insights  IdeaInsight[]
@@ -1129,9 +1129,9 @@ model WorkItem {
   children WorkItem[] @relation("WorkItemParent")
 
   /// Epic là 1 nhóm việc của dự án nào (SpaceProject) — mỗi epic thuộc tối đa 1 dự án.
-  projectGroup SpaceProjectEpic?
+  projectGroup    SpaceProjectEpic?
   /// Chỉ tiêu dự án mà Story / Task này phục vụ (EXC-1791) — Epic dùng SpaceProjectEpicTarget.
-  projectTargets WorkItemTarget[]
+  projectTargets  WorkItemTarget[]
   /// Plan tuần của dự án đã chọn việc này cho tuần sau (EXC-1758).
   weeklyPlanItems ProjectWeeklyPlanItem[]
 
@@ -1141,106 +1141,106 @@ model WorkItem {
   goalId    String?   @db.VarChar(30)
   goal      Goal?     @relation(fields: [goalId], references: [id], onDelete: SetNull)
 
-  assigneeId       String?   @db.VarChar(30)
-  assignee         User?     @relation("WorkItemAssignee", fields: [assigneeId], references: [id])
-  reporterId       String?   @db.VarChar(30)
-  reporter         User?     @relation("WorkItemReporter", fields: [reporterId], references: [id])
+  assigneeId        String?             @db.VarChar(30)
+  assignee          User?               @relation("WorkItemAssignee", fields: [assigneeId], references: [id])
+  reporterId        String?             @db.VarChar(30)
+  reporter          User?               @relation("WorkItemReporter", fields: [reporterId], references: [id])
   /// Người phụ trách = 1 người thật chịu trách nhiệm việc (duyệt spec, trả lời agent, nhận lại việc, duyệt code).
   /// Subtask không có ô riêng — dùng của việc cha. docs/superpowers/specs/2026-11-17-work-item-manager-design.md
-  managerId        String?   @db.VarChar(30)
-  manager          User?     @relation("WorkItemManager", fields: [managerId], references: [id], onDelete: SetNull)
+  managerId         String?             @db.VarChar(30)
+  manager           User?               @relation("WorkItemManager", fields: [managerId], references: [id], onDelete: SetNull)
   /// Bỏ qua Agent UI/UX / Agent Tester từng việc (lib/agent/run-checks-model.ts). null = chưa chọn (như cũ: UI/UX theo nhãn giao-dien,
   /// Tester luôn chạy); true = chạy; false = bỏ qua. *Locked = người đã chọn trên panel → agent không đổi được.
-  runUiux          Boolean?  @map("run_uiux")
-  runUiuxLocked    Boolean   @default(false) @map("run_uiux_locked")
-  runTester        Boolean?  @map("run_tester")
-  runTesterLocked  Boolean   @default(false) @map("run_tester_locked")
+  runUiux           Boolean?            @map("run_uiux")
+  runUiuxLocked     Boolean             @default(false) @map("run_uiux_locked")
+  runTester         Boolean?            @map("run_tester")
+  runTesterLocked   Boolean             @default(false) @map("run_tester_locked")
   /// Quy trình agent của việc (lib/agent/workflow-choice-model.ts): null = theo mặc định của loại việc. workflowLocked = NGƯỜI chọn
   /// trên panel → agent không đổi; chưa khoá = agent chọn (PO / Dev, trước bước Soát code). SQL 2026-11-18e.
-  workflowId       String?        @map("workflow_id") @db.VarChar(30)
-  workflow         AgentWorkflow? @relation(fields: [workflowId], references: [id], onDelete: SetNull)
-  workflowLocked   Boolean        @default(false) @map("workflow_locked")
+  workflowId        String?             @map("workflow_id") @db.VarChar(30)
+  workflow          AgentWorkflow?      @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+  workflowLocked    Boolean             @default(false) @map("workflow_locked")
   /// Con trỏ bước TỰ THÊM của quy trình (id `c_xxxx`) khi việc ở ai:cho-buoc-agent / ai:cho-nguoi (giữ cả lúc kẹt ai:can-nguoi) — trạng
   /// thái khác: null (lib/agent/workflow-flow-model.ts). SQL 2026-11-20b.
-  aiStep           String?        @map("ai_step") @db.VarChar(40)
+  aiStep            String?             @map("ai_step") @db.VarChar(40)
   /// Việc PO đề xuất trong dự án — duyệt từng việc (src/lib/projects/plan-item.ts): null = việc người tạo / việc thường;
   /// de-xuat | can-sua | da-duyet | da-bo. SQL 2026-11-17h-plan-item-state.sql (CHECK). Góp ý người duyệt ở planNote.
-  planState        String?   @map("plan_state")
-  planNote         String?   @map("plan_note") @db.Text
-  planReviewedById String?   @map("plan_reviewed_by_id") @db.VarChar(30)
-  planReviewedBy   User?     @relation("WorkItemPlanReviewer", fields: [planReviewedById], references: [id], onDelete: SetNull)
-  planReviewedAt   DateTime? @map("plan_reviewed_at") @db.Timestamptz()
-  spaceId          String?   @db.VarChar(30)
-  space            Space?    @relation(fields: [spaceId], references: [id])
-  sprintId         String?   @db.VarChar(30)
-  sprint           Sprint?   @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+  planState         String?             @map("plan_state")
+  planNote          String?             @map("plan_note") @db.Text
+  planReviewedById  String?             @map("plan_reviewed_by_id") @db.VarChar(30)
+  planReviewedBy    User?               @relation("WorkItemPlanReviewer", fields: [planReviewedById], references: [id], onDelete: SetNull)
+  planReviewedAt    DateTime?           @map("plan_reviewed_at") @db.Timestamptz()
+  spaceId           String?             @db.VarChar(30)
+  space             Space?              @relation(fields: [spaceId], references: [id])
+  sprintId          String?             @db.VarChar(30)
+  sprint            Sprint?             @relation(fields: [sprintId], references: [id], onDelete: SetNull)
   /// Các sprint việc đã đi qua (trigger DB ghi mỗi lần sprintId đổi) — WorkItemSprint.
-  sprintHistory    WorkItemSprint[]
+  sprintHistory     WorkItemSprint[]
   /// Mục hàng chờ phân công lại khi người làm bị khóa (OGS-168).
-  reassignQueue    ReassignQueueItem[]
-  estimate         Float? // original estimate (hours)
-  timeSpent        Float     @default(0) // total logged time (hours)
-  timeRemaining    Float? // remaining estimate (hours), null = auto-calc from estimate - timeSpent
+  reassignQueue     ReassignQueueItem[]
+  estimate          Float? // original estimate (hours)
+  timeSpent         Float               @default(0) // total logged time (hours)
+  timeRemaining     Float? // remaining estimate (hours), null = auto-calc from estimate - timeSpent
   /// % hoàn thành nhập tay 0..100 (Calendar → Tuần làm việc) — chỉ dùng khi việc KHÔNG có checklist (subtask).
-  progress         Int?
+  progress          Int?
   /// Cờ rủi ro do người tự gắn (Story / Task — lib/work-item-risk-model.ts, EXC-1553). false = không cờ (đúng tiến độ).
   /// Không tính vào On track / Rủi ro hệ thống tự tính. SQL 2026-11-21c-work-item-at-risk.sql.
-  atRisk           Boolean   @default(false) @map("at_risk")
+  atRisk            Boolean             @default(false) @map("at_risk")
   /// Mô tả rủi ro (EXC-1786): chữ thường 1–500 ký tự khi atRisk = true; gỡ cờ → null. Việc cũ có cờ có thể null.
   /// SQL 2026-11-27b-work-item-risk-note.sql.
-  riskNote         String?   @map("risk_note")
-  deadline         DateTime? @db.Date
+  riskNote          String?             @map("risk_note")
+  deadline          DateTime?           @db.Date
   /// Hạn có giờ (OGS-61) — thời điểm thật (timestamptz), nhập / hiện theo GMT+7. Không bắt buộc. Lưu ô này thì ô `deadline` (ngày) ghi
   /// theo ngày GMT+7 của nó; việc chỉ có `deadline` thì hạn tính là 23:59 GMT+7 ngày đó. Luật: src/lib/crm/customer-work-model.ts.
-  deadlineAt       DateTime? @map("deadline_at") @db.Timestamptz(3)
-  taskNumber       Int? // sequential per space: PROJ-123
+  deadlineAt        DateTime?           @map("deadline_at") @db.Timestamptz(3)
+  taskNumber        Int? // sequential per space: PROJ-123
   /// Mã hiển thị chính TASK-#### (OGS-35) — 1 dãy toàn hệ thống: sequence work_item_task_code_seq + trigger BEFORE INSERT trong
   /// prisma/sql/bootstrap.sql (mọi đường tạo việc đều nhận mã, không trùng). Việc cũ được đánh bù theo createdAt. Khoá KEY-n (taskNumber)
   /// vẫn là khoá hệ thống (URL / API / agent) — màn hình ghi "Mã cũ". UNIQUE INDEX "work_item_task_code_uq" tạo ở bootstrap.sql (thêm
   /// @unique ở đây thì db push báo "có thể mất dữ liệu" và quy trình phát hành dừng).
-  taskCode         String?   @map("task_code") @db.VarChar(20)
+  taskCode          String?             @map("task_code") @db.VarChar(20)
   /// Người phối hợp (id người dùng, thành viên space) — OGS-35.
-  collaboratorIds  String[]  @default([]) @map("collaborator_ids") @db.VarChar(30)
+  collaboratorIds   String[]            @default([]) @map("collaborator_ids") @db.VarChar(30)
   /// Freelancer bên ngoài làm Người phối hợp (id trong danh bạ Freelancer, không có tài khoản — OGS-145). Để riêng với collaboratorIds:
   /// không nhận thông báo, không phải người dùng. Mobile / API agent chưa đọc / ghi cột này. SQL 2026-12-11-ogs145-freelancer.sql.
-  freelancerIds    String[]  @default([]) @map("freelancer_ids") @db.VarChar(30)
+  freelancerIds     String[]            @default([]) @map("freelancer_ids") @db.VarChar(30)
   /// Người duyệt (có thể trống) — OGS-35.
-  reviewerId       String?   @map("reviewer_id") @db.VarChar(30)
-  reviewer         User?     @relation("WorkItemReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  reviewerId        String?             @map("reviewer_id") @db.VarChar(30)
+  reviewer          User?               @relation("WorkItemReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
   /// Link đầu vào / link kết quả (http/https). Link kết quả = minh chứng khi loại việc bật requireEvidence.
-  inputLinks       String[]  @default([]) @map("input_links")
-  resultLinks      String[]  @default([]) @map("result_links")
+  inputLinks        String[]            @default([]) @map("input_links")
+  resultLinks       String[]            @default([]) @map("result_links")
   /// Lý do bị chặn — bắt buộc khi status = BLOCKED; rời BLOCKED thì xoá.
-  blockedReason    String?   @map("blocked_reason")
+  blockedReason     String?             @map("blocked_reason")
   /// Nhắc việc: nhắc ai (id người dùng) + lúc nào. remindSentAt = đã gửi lần nhắc của remindAt hiện tại (đổi giờ nhắc → null).
   /// Gửi: lib/work-item-reminder.ts (cùng cơ chế lần tải trang như waiting-reminder).
-  remindUserIds    String[]  @default([]) @map("remind_user_ids") @db.VarChar(30)
-  remindAt         DateTime? @map("remind_at") @db.Timestamptz(3)
-  remindSentAt     DateTime? @map("remind_sent_at") @db.Timestamptz(3)
+  remindUserIds     String[]            @default([]) @map("remind_user_ids") @db.VarChar(30)
+  remindAt          DateTime?           @map("remind_at") @db.Timestamptz(3)
+  remindSentAt      DateTime?           @map("remind_sent_at") @db.Timestamptz(3)
   /// Epic (OGS-35): đầu ra + mốc bàn giao. PIC của Epic = assigneeId.
-  epicOutput       String?   @map("epic_output")
-  deliveryDate     DateTime? @map("delivery_date") @db.Date
+  epicOutput        String?             @map("epic_output")
+  deliveryDate      DateTime?           @map("delivery_date") @db.Date
   /// Mốc (= Epic của dự án — OGS-66): bàn giao + khách nghiệm thu. Đều không bắt buộc. Luật: src/lib/projects/milestone-model.ts.
-  changeFreezeDate  DateTime? @map("change_freeze_date") @db.Date
-  approverId        String?   @map("approver_id") @db.VarChar(30)
-  approver          User?     @relation("MilestoneApprover", fields: [approverId], references: [id], onDelete: SetNull)
+  changeFreezeDate  DateTime?           @map("change_freeze_date") @db.Date
+  approverId        String?             @map("approver_id") @db.VarChar(30)
+  approver          User?               @relation("MilestoneApprover", fields: [approverId], references: [id], onDelete: SetNull)
   /// Phiên bản đầu ra — chữ tự do (không nối Releases).
-  outputVersion     String?   @map("output_version") @db.VarChar(100)
-  handoverUrl       String?   @map("handover_url") @db.VarChar(2000)
-  completionNote    String?   @map("completion_note")
-  acceptanceDate    DateTime? @map("acceptance_date") @db.Date
+  outputVersion     String?             @map("output_version") @db.VarChar(100)
+  handoverUrl       String?             @map("handover_url") @db.VarChar(2000)
+  completionNote    String?             @map("completion_note")
+  acceptanceDate    DateTime?           @map("acceptance_date") @db.Date
   /// Người xác nhận phía khách — chữ tự do (không nối Đầu mối CRM).
-  customerAcceptor  String?   @map("customer_acceptor") @db.VarChar(200)
+  customerAcceptor  String?             @map("customer_acceptor") @db.VarChar(200)
   /// Link biên bản nghiệm thu (BBNT).
-  acceptanceDocUrl  String?   @map("acceptance_doc_url") @db.VarChar(2000)
+  acceptanceDocUrl  String?             @map("acceptance_doc_url") @db.VarChar(2000)
   /// ── OGS-148: trường của việc ở space HR & FIN (trống với space khác; máy chủ chặn ghi ở space khác). Người duyệt = reviewerId.
   ///    Luật: src/lib/hr-fin/hr-fin-model.ts. CHECK định dạng: prisma/sql/2026-12-11-ogs148-hr-fin.sql.
-  periodType        HrFinPeriodType? @map("period_type")
+  periodType        HrFinPeriodType?    @map("period_type")
   /// "2026-12" (tháng) / "2026-Q4" (quý) / "2026" (năm) — khớp periodType.
-  periodKey         String?   @map("period_key") @db.VarChar(10)
-  opsGroup          HrFinGroup? @map("ops_group")
+  periodKey         String?             @map("period_key") @db.VarChar(10)
+  opsGroup          HrFinGroup?         @map("ops_group")
   /// 1 link tài liệu (Drive / module) — chỉ http/https.
-  docUrl            String?   @map("doc_url") @db.VarChar(2000)
+  docUrl            String?             @map("doc_url") @db.VarChar(2000)
   /// Nhân viên liên quan (chỉ lưu id hồ sơ — tên đọc từ hồ sơ).
   relatedEmployees  WorkItemEmployee[]
   /// ── OGS-171: Không gian + đích của việc. area / workspace luôn có (CHECK + trigger điền khi thiếu ở prisma/sql/2026-12-19-ogs171-task-area.sql;
@@ -1248,37 +1248,37 @@ model WorkItem {
   area              WorkArea?
   workspace         WorkWorkspace?
   /// Nhãn (brand) của khách — bắt buộc khi tạo việc Clients; việc Clients cũ có thể trống.
-  brandId           String?        @map("brand_id") @db.VarChar(30)
-  brand             CustomerBrand? @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  brandId           String?             @map("brand_id") @db.VarChar(30)
+  brand             CustomerBrand?      @relation(fields: [brandId], references: [id], onDelete: SetNull)
   /// Phụ lục V6.3 tạo từ việc "Soạn phụ lục" này (OGS-177).
-  annexesFromTask   Annex[]        @relation("AnnexSourceTask")
+  annexesFromTask   Annex[]             @relation("AnnexSourceTask")
   /// Dịch vụ (dùng lại Service Category của CRM). Khác serviceCategoryId (trường riêng của Deal).
   serviceId         String?             @map("service_id") @db.VarChar(30)
   service           CrmServiceCategory? @relation("WorkItemService", fields: [serviceId], references: [id], onDelete: SetNull)
-  startAt           DateTime?      @map("start_at") @db.Timestamptz(3)
+  startAt           DateTime?           @map("start_at") @db.Timestamptz(3)
   /// Chưa có danh mục — chữ tự do (G4).
-  sourceOfGrowth    String?        @map("source_of_growth") @db.VarChar(200)
+  sourceOfGrowth    String?             @map("source_of_growth") @db.VarChar(200)
   /// "group" của API — chưa có danh mục.
-  taskGroup         String?        @map("task_group") @db.VarChar(200)
+  taskGroup         String?             @map("task_group") @db.VarChar(200)
   /// Team trên sơ đồ tổ chức (phòng ban HR).
-  teamId            String?        @map("team_id") @db.VarChar(30)
-  team              HrDepartment?  @relation("WorkItemTeam", fields: [teamId], references: [id], onDelete: SetNull)
+  teamId            String?             @map("team_id") @db.VarChar(30)
+  team              HrDepartment?       @relation("WorkItemTeam", fields: [teamId], references: [id], onDelete: SetNull)
   idempotencyKeys   IdempotencyKey[]
   /// Các lần duyệt 2 cấp (OGS-172 — cấp 1 Manager, cấp 2 CEO).
   taskApprovals     TaskApproval[]
   /// Việc Finance của mốc (tối đa 1 — UNIQUE INDEX "work_item_finance_work_item_uq" ở prisma/sql/bootstrap.sql; @unique ở đây thì
   /// db push báo "có thể mất dữ liệu"). Việc Finance bị xoá → null → bấm lại tạo việc mới.
-  financeWorkItemId String?   @map("finance_work_item_id") @db.VarChar(30)
-  financeWorkItem   WorkItem? @relation("MilestoneFinanceTask", fields: [financeWorkItemId], references: [id], onDelete: SetNull)
-  financeOf         WorkItem[] @relation("MilestoneFinanceTask")
+  financeWorkItemId String?             @map("finance_work_item_id") @db.VarChar(30)
+  financeWorkItem   WorkItem?           @relation("MilestoneFinanceTask", fields: [financeWorkItemId], references: [id], onDelete: SetNull)
+  financeOf         WorkItem[]          @relation("MilestoneFinanceTask")
   /// Nhắc hạn trong app của việc / mốc này (OGS-66).
   workReminders     WorkReminder[]
   /// Thông báo trong app nói về việc này (OGS-180) — dùng để lọc quyền lúc đọc (dự án Riêng tư, space HR & FIN).
   notifications     Notification[]
-  releaseId        String?   @db.VarChar(30)
-  release          Release?  @relation("WorkItemFixVersion", fields: [releaseId], references: [id], onDelete: SetNull)
-  affectsVersionId String?   @db.VarChar(30)
-  affectsVersion   Release?  @relation("WorkItemAffectsVersion", fields: [affectsVersionId], references: [id], onDelete: SetNull)
+  releaseId         String?             @db.VarChar(30)
+  release           Release?            @relation("WorkItemFixVersion", fields: [releaseId], references: [id], onDelete: SetNull)
+  affectsVersionId  String?             @db.VarChar(30)
+  affectsVersion    Release?            @relation("WorkItemAffectsVersion", fields: [affectsVersionId], references: [id], onDelete: SetNull)
 
   // Bug-specific fields (used when workItemType is Bug)
   reopenCount       Int       @default(0) // only incremented via explicit Reopen action
@@ -1302,30 +1302,30 @@ model WorkItem {
   epicIdeas Idea[]  @relation("IdeaEpic")
 
   // CRM / Deal-specific fields (used when workItemType is Deal)
-  dealValue    Float? // deal monetary value (doanh thu)
-  profit       Float? // lợi nhuận của deal (nhập tay)
-  quantity     Int? // số lượng sản phẩm/bộ bán trong deal — goal CRM_DEAL metric SUM_WON_QUANTITY
+  dealValue         Float? // deal monetary value (doanh thu)
+  profit            Float? // lợi nhuận của deal (nhập tay)
+  quantity          Int? // số lượng sản phẩm/bộ bán trong deal — goal CRM_DEAL metric SUM_WON_QUANTITY
   // Deal Owner (PIC "Phụ trách") — attribution cho KPI cá nhân (KHÔNG dùng assigneeId).
-  ownerId      String?           @db.VarChar(30)
-  owner        User?             @relation("WorkItemDealOwner", fields: [ownerId], references: [id])
-  currency     String?           @db.VarChar(10) // VND, USD, EUR
-  probability  Int? // win probability 0-100
-  paymentDate  DateTime?         @db.Date // ngày thanh toán — goal CRM_DEAL tự tính theo ngày này (nằm trong kỳ goal thì cộng doanh thu/lợi nhuận)
-  installDate  DateTime?         @db.Date // ngày thi công / lắp đặt (quản lý vận hành)
+  ownerId           String?             @db.VarChar(30)
+  owner             User?               @relation("WorkItemDealOwner", fields: [ownerId], references: [id])
+  currency          String?             @db.VarChar(10) // VND, USD, EUR
+  probability       Int? // win probability 0-100
+  paymentDate       DateTime?           @db.Date // ngày thanh toán — goal CRM_DEAL tự tính theo ngày này (nằm trong kỳ goal thì cộng doanh thu/lợi nhuận)
+  installDate       DateTime?           @db.Date // ngày thi công / lắp đặt (quản lý vận hành)
   // Khai thác lead (docs/specs/CRM-lead-dashboard.md): sản phẩm = Hàng hoá (nhóm = Sku.category), nguồn, người mang lead về.
   /// Người mang lead về = Người khai thác.
-  leadById     String?           @db.VarChar(30)
-  leadBy       User?             @relation("WorkItemLeadBy", fields: [leadById], references: [id], onDelete: SetNull)
+  leadById          String?             @db.VarChar(30)
+  leadBy            User?               @relation("WorkItemLeadBy", fields: [leadById], references: [id], onDelete: SetNull)
   /// Tên CTV / đối tác B2B giới thiệu (chỉ hiển thị).
-  referrerName String?           @db.VarChar(200)
+  referrerName      String?             @db.VarChar(200)
   /// Ngày nhận lead — mốc xếp lead vào tuần / tháng (null → dùng ngày tạo).
-  leadDate     DateTime?         @db.Date
+  leadDate          DateTime?           @db.Date
   /// Lần đầu vào stage phase QUALIFIED / WON / LOST (hệ thống ghi — src/lib/crm/lead-phase.ts).
-  qualifiedAt  DateTime?         @db.Timestamptz()
-  wonAt        DateTime?         @db.Timestamptz()
-  lostAt       DateTime?         @db.Timestamptz()
+  qualifiedAt       DateTime?           @db.Timestamptz()
+  wonAt             DateTime?           @db.Timestamptz()
+  lostAt            DateTime?           @db.Timestamptz()
   /// Mã nguồn ngoài khi import (vd khoá issue Jira "CRM-2384") — import lại cùng file thì cập nhật, không tạo trùng.
-  externalKey  String?           @db.VarChar(60)
+  externalKey       String?             @db.VarChar(60)
   // ── OGS-60 (CRM-04): trường riêng của Deal — trống với loại khác. SQL prisma/sql/2026-12-09-ogs60-crm-deal.sql.
   //    Luật: src/lib/crm/deal-model.ts (Deal Status theo stage, lý do mất, kỳ đo, tuổi deal, mã DEAL).
   /// Mã deal DEAL001… (OS cấp từ bộ đếm crm_code_counter key "DEAL", theo space, chỉ tăng, không dùng lại). Không ai sửa.
@@ -1373,31 +1373,31 @@ model WorkItem {
   roadmapStage RoadmapStage?
   roadmapRank  Float?
 
-  subtasks          Subtask[]
-  comments          Comment[]
-  attachments       Attachment[]
-  activities        TaskActivity[]
-  testCases         TestCase[]         @relation("WorkItemTestCases")
-  labels            Label[]            @relation("WorkItemLabels")
+  subtasks            Subtask[]
+  comments            Comment[]
+  attachments         Attachment[]
+  activities          TaskActivity[]
+  testCases           TestCase[]         @relation("WorkItemTestCases")
+  labels              Label[]            @relation("WorkItemLabels")
   /// Repo việc này đụng tới (key trong agent_repo). Rỗng = repo mặc định của space (agent_repo.defaultSpaceIds).
-  repoKeys          String[]           @default([]) @db.VarChar(60)
+  repoKeys            String[]           @default([]) @db.VarChar(60)
   /// Lần gộp code theo repo (Chờ phát hành → tự Done khi mọi repo đã phát hành — lib/agent/release.ts).
-  merges            WorkItemMerge[]
+  merges              WorkItemMerge[]
   /// Discovery: dự án mà mục này chấm điểm cho; điểm 1–5 (CHECK work_item_discovery_score_check), lý do { impact, reach, effort }.
-  discoveryProjectId  String?          @db.VarChar(30)
-  discoveryProject    SpaceProject?    @relation("WorkItemDiscoveryProject", fields: [discoveryProjectId], references: [id], onDelete: SetNull)
-  discoveryImpact     Int?             @db.SmallInt
-  discoveryReach      Int?             @db.SmallInt
-  discoveryEffort     Int?             @db.SmallInt
+  discoveryProjectId  String?            @db.VarChar(30)
+  discoveryProject    SpaceProject?      @relation("WorkItemDiscoveryProject", fields: [discoveryProjectId], references: [id], onDelete: SetNull)
+  discoveryImpact     Int?               @db.SmallInt
+  discoveryReach      Int?               @db.SmallInt
+  discoveryEffort     Int?               @db.SmallInt
   discoveryReasons    Json?
-  discoveryScoredAt   DateTime?        @db.Timestamptz()
-  discoveryScoredById String?          @db.VarChar(30)
-  discoveryScoredBy   User?            @relation("WorkItemDiscoveryScorer", fields: [discoveryScoredById], references: [id], onDelete: SetNull)
-  timeLogs          TimeLog[]
-  linkedBug         Bug?
-  linksFrom         WorkItemLink[]     @relation("LinkSource")
-  linksTo           WorkItemLink[]     @relation("WorkItemLinkTarget")
-  customFieldValues CustomFieldValue[]
+  discoveryScoredAt   DateTime?          @db.Timestamptz()
+  discoveryScoredById String?            @db.VarChar(30)
+  discoveryScoredBy   User?              @relation("WorkItemDiscoveryScorer", fields: [discoveryScoredById], references: [id], onDelete: SetNull)
+  timeLogs            TimeLog[]
+  linkedBug           Bug?
+  linksFrom           WorkItemLink[]     @relation("LinkSource")
+  linksTo             WorkItemLink[]     @relation("WorkItemLinkTarget")
+  customFieldValues   CustomFieldValue[]
 
   // Security (items 9, 14)
   securityLevelId String?        @db.VarChar(30)
@@ -1424,8 +1424,28 @@ model WorkItem {
   /// Demo chờ gửi (quy trình không có Tester — DemoPending).
   demoPending   DemoPending?
 
+  // ── CRM (khôi phục từ arena-qms) ──
+  stageId             String?                     @db.VarChar(30)
+  customerId          String?                     @db.VarChar(30)
+  leadSourceId        String?                     @db.VarChar(30)
+  stage               CrmPipelineStage?           @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  customer            CrmCustomer?                @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  leadSource          CrmLeadSource?              @relation(fields: [leadSourceId], references: [id], onDelete: SetNull)
+  campaignContacts    CrmCampaignContact[]
+  /// Khách CRM gắn việc này (OGS-61) — bảng nối, khách được ở space khác.
+  crmCustomerLinks    CrmCustomerWorkItem[]
+  /// Bước mẫu quy trình đã sinh ra việc này (OGS-67) — xoá việc thì mất dòng.
+  templateApplication ProjectTemplateApplication?
+  /// OGS-215 — khoá chống trùng theo kỳ "Nhãn|Sàn|Mã mẫu|Kỳ" (sàn / nhãn trống ghi "-"). Dùng chung cho Áp mẫu, việc lặp tự sinh, việc
+  /// sinh từ mẫu E-com; việc tạo tay tự do để trống. UNIQUE (NULL không tính). Luật: src/lib/recurrence/recurrence-model.ts (dedupeKey).
+  /// SQL: prisma/sql/2026-12-23-ogs215-recurrence.sql. KHÁC period_key (của HR & FIN — không đụng).
+  dedupeKey           String?                     @unique @map("dedupe_key") @db.VarChar(200)
+  /// Quy tắc lặp khi việc này là việc gốc (OGS-215 — W04 "Lặp lại & nhắc việc").
+  recurrence          TaskRecurrence?
+
   @@unique([spaceId, taskNumber])
   @@unique([spaceId, externalKey])
+  @@unique([spaceId, dealCode])
   @@index([parentId])
   @@index([spaceId])
   @@index([sprintId])
@@ -1451,27 +1471,48 @@ model WorkItem {
   /// Lần quét nhắc hạn (OGS-66) tìm việc / mốc đến hạn hôm nay.
   @@index([deadline])
   @@index([deliveryDate])
-  @@unique([spaceId, dealCode])
   @@index([serviceCategoryId])
   @@index([area])
   @@index([brandId])
   @@index([serviceId])
   @@index([teamId])
-  @@map("work_item")
-
-  // ── CRM (khôi phục từ arena-qms) ──
-  stageId      String?           @db.VarChar(30)
-  customerId   String?           @db.VarChar(30)
-  leadSourceId String?           @db.VarChar(30)
-  stage        CrmPipelineStage? @relation(fields: [stageId], references: [id], onDelete: SetNull)
-  customer     CrmCustomer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  leadSource   CrmLeadSource?    @relation(fields: [leadSourceId], references: [id], onDelete: SetNull)
-  campaignContacts CrmCampaignContact[]
-  /// Khách CRM gắn việc này (OGS-61) — bảng nối, khách được ở space khác.
-  crmCustomerLinks CrmCustomerWorkItem[]
-  /// Bước mẫu quy trình đã sinh ra việc này (OGS-67) — xoá việc thì mất dòng.
-  templateApplication ProjectTemplateApplication?
   @@index([leadSourceId])
+  @@map("work_item")
+}
+
+/// Quy tắc lặp của 1 việc gốc (OGS-215 — W04). Mỗi kỳ hàm sinh (src/lib/recurrence/generate.ts) chép việc gốc thành 1 việc mới có khoá
+/// chống trùng "Nhãn|-|R:<id việc gốc>|Kỳ" (UNIQUE work_item.dedupe_key) — chạy lại / nhiều lần quét cùng lúc không ra trùng. Chỉ sinh kỳ
+/// hiện tại, không bù. Người làm bị khoá tài khoản → dừng sinh. CHECK giá trị: prisma/sql/2026-12-23-ogs215-recurrence.sql.
+/// Luật thuần: src/lib/recurrence/recurrence-model.ts.
+model TaskRecurrence {
+  id             String    @id @default(cuid(2)) @db.VarChar(30)
+  workItemId     String    @unique @map("work_item_id") @db.VarChar(30)
+  workItem       WorkItem  @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  /// none | daily | weekly | monthly | quarterly | yearly | custom
+  kind           String    @default("none") @db.VarChar(12)
+  /// Thứ trong tuần 1–7 (1 = T2 … 7 = CN) — kiểu Hằng tuần.
+  weekdays       Int[]     @default([1])
+  /// "1".."28" hoặc "last" — kiểu Hằng tháng.
+  monthDay       String?   @map("month_day") @db.VarChar(4)
+  /// Tùy chỉnh: mỗi {customEvery} {customUnit}.
+  customEvery    Int?      @map("custom_every")
+  /// day | week | month | year
+  customUnit     String?   @map("custom_unit") @db.VarChar(8)
+  /// never | until | count
+  endKind        String    @default("never") @map("end_kind") @db.VarChar(8)
+  endDate        DateTime? @map("end_date") @db.Date
+  endCount       Int?      @map("end_count")
+  /// none | 15m | 1h | 1d | 3d
+  remindBefore   String    @default("none") @map("remind_before") @db.VarChar(4)
+  /// Kỳ gần nhất đã sinh (kể cả kỳ của việc gốc).
+  lastPeriodKey  String?   @map("last_period_key") @db.VarChar(20)
+  /// Số việc đã có theo quy tắc (việc gốc = 1) — so với endCount.
+  generatedCount Int       @default(0) @map("generated_count")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([kind])
+  @@map("task_recurrence")
 }
 
 model Subtask {
@@ -1504,14 +1545,14 @@ model Subtask {
   manager    User?    @relation("SubtaskManager", fields: [managerId], references: [id], onDelete: SetNull)
 
   /// Trạng thái dây chuyền AI khi subtask giao thẳng cho bot (tên nhãn ai:*, vd "ai:dang-code"). Subtask không dùng nhãn.
-  aiState    String?  @db.VarChar(40)
+  aiState         String?        @db.VarChar(40)
   /// Repo subtask tự khai; rỗng → dùng repo của việc cha.
-  repoKeys   String[] @default([]) @db.VarChar(60)
+  repoKeys        String[]       @default([]) @db.VarChar(60)
   /// Bỏ qua Agent UI/UX / Agent Tester (như work_item — lib/agent/run-checks-model.ts).
-  runUiux         Boolean? @map("run_uiux")
-  runUiuxLocked   Boolean  @default(false) @map("run_uiux_locked")
-  runTester       Boolean? @map("run_tester")
-  runTesterLocked Boolean  @default(false) @map("run_tester_locked")
+  runUiux         Boolean?       @map("run_uiux")
+  runUiuxLocked   Boolean        @default(false) @map("run_uiux_locked")
+  runTester       Boolean?       @map("run_tester")
+  runTesterLocked Boolean        @default(false) @map("run_tester_locked")
   /// Quy trình agent của subtask (như work_item).
   workflowId      String?        @map("workflow_id") @db.VarChar(30)
   workflow        AgentWorkflow? @relation(fields: [workflowId], references: [id], onDelete: SetNull)
@@ -1519,10 +1560,10 @@ model Subtask {
   /// Con trỏ bước tự thêm của quy trình (như work_item.aiStep). SQL 2026-11-20b.
   aiStep          String?        @map("ai_step") @db.VarChar(40)
 
-  comments   Comment[]
+  comments      Comment[]
   /// Khối thời gian trên Calendar đã xếp cho subtask này.
-  timeBlocks TimeBlock[]
-  activities SubtaskActivity[]
+  timeBlocks    TimeBlock[]
+  activities    SubtaskActivity[]
   /// Mục hàng chờ phân công lại khi người làm bị khóa (OGS-168).
   reassignQueue ReassignQueueItem[]
 
@@ -1671,6 +1712,29 @@ model GoogleAccount {
   @@map("google_account")
 }
 
+/// OGS-217 — Việc / Việc con có hạn và ca Live của OS ↔ sự kiện đã đẩy sang Google Calendar của PIC (chiều OS → Google).
+/// Mỗi nguồn tối đa 1 sự kiện trên lịch của 1 người. Không FK tới nguồn (3 bảng; việc bị xoá → dòng còn lại để xoá sự kiện bên Google rồi
+/// mới bỏ). Luật: src/lib/google/os-push-model.ts · đọc / ghi: src/lib/google/os-push.ts. CHECK loại nguồn:
+/// prisma/sql/2026-12-23-ogs217-google-event-link.sql (quay lui: prisma/sql/manual/2026-12-23-ogs217-google-event-link-rollback.sql).
+model GoogleEventLink {
+  id            String   @id @default(cuid(2)) @db.VarChar(30)
+  /// work_item | subtask | live_shift (ca Live = time_block có isLiveShift).
+  sourceKind    String   @map("source_kind") @db.VarChar(20)
+  sourceId      String   @map("source_id") @db.VarChar(30)
+  /// Người sở hữu lịch Google (PIC lúc đẩy) — dùng token của chính người này.
+  ownerId       String   @map("owner_id") @db.VarChar(30)
+  owner         User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  googleEventId String   @map("google_event_id") @db.VarChar(1024)
+  /// SHA-256 (hex) bản tóm tắt nội dung đã đẩy — khác thì mới sửa bên Google.
+  contentHash   String   @map("content_hash") @db.VarChar(64)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([sourceKind, sourceId, ownerId])
+  @@index([ownerId])
+  @@map("google_event_link")
+}
+
 /// Khối thời gian trên Calendar tuần của space (kiểu Google Calendar): ai làm gì, lúc nào.
 /// Thuộc 1 space; nằm trên lịch của `user`; có thể gắn 1 work item (xoá work item → block giữ tiêu đề).
 model TimeBlock {
@@ -1708,7 +1772,7 @@ model TimeBlock {
 
   /// Ca live (OGS-64): sự kiện là 1 ca live — người làm (userId) check-in trên điện thoại (src/lib/live-shift/). Chỉ bật được khi
   /// sự kiện gắn việc (workItemId); gỡ việc → tự tắt. SQL 2026-12-09-ogs64-live-shift.sql.
-  isLiveShift Boolean @default(false)
+  isLiveShift  Boolean            @default(false)
   /// Các lần check-in ca live (mỗi người 1 lần / ca).
   liveCheckIns LiveShiftCheckIn[]
 
@@ -1903,71 +1967,72 @@ enum UserRole {
 }
 
 model User {
-  id        String    @id @default(cuid(2)) @db.VarChar(30)
-  name      String    @db.VarChar(100)
-  username  String    @unique @db.VarChar(50)
-  password  String    @db.VarChar(255)
-  role      UserRole  @default(DEV)
+  id            String        @id @default(cuid(2)) @db.VarChar(30)
+  name          String        @db.VarChar(100)
+  username      String        @unique @db.VarChar(50)
+  password      String        @db.VarChar(255)
+  role          UserRole      @default(DEV)
   /// Bản sao của accountStatus = LOCKED (OGS-168) — trigger "user_account_status_sync" (prisma/sql/bootstrap.sql) giữ 2 cột khớp nhau
   /// dù code ghi cột nào. Code mới đọc / ghi accountStatus; các bộ lọc cũ `locked: false` vẫn đúng nhờ trigger.
-  locked    Boolean   @default(false)
+  locked        Boolean       @default(false)
   /// Trạng thái tài khoản (OGS-168): PENDING = Chờ kích hoạt (mới tạo, chưa đăng nhập lần nào) → ACTIVE khi đăng nhập lần đầu thành
   /// công; LOCKED = Đã khóa (chặn đăng nhập, cắt phiên). Luật: src/lib/users/account-status-model.ts. Tài khoản hệ thống (bot) tạo ra
   /// là ACTIVE (trigger). Dữ liệu cũ chuyển bằng prisma/sql/2026-12-19-ogs168-account-status.sql.
   accountStatus AccountStatus @default(PENDING) @map("account_status")
   /// Quyền xem lương bật riêng cho người này (OGS-168) — chỉ CEO bật / tắt (quyền users.salary_grant). Được xem lương = vai trò có
   /// hr.salary HOẶC cờ này (src/lib/rbac/permission-model.ts). Bot không bao giờ có.
-  salaryAccess  Boolean   @default(false) @map("salary_access")
-  lastSeen  DateTime? @db.Timestamptz()
-  createdAt DateTime  @default(now()) @db.Timestamptz()
-  updatedAt DateTime  @updatedAt @db.Timestamptz()
+  salaryAccess  Boolean       @default(false) @map("salary_access")
+  lastSeen      DateTime?     @db.Timestamptz()
+  createdAt     DateTime      @default(now()) @db.Timestamptz()
+  updatedAt     DateTime      @updatedAt @db.Timestamptz()
 
   // Hồ sơ cá nhân (/profile). avatarUrl = URL R2 `avatars/<userId>-<ms>.webp` do /api/upload-avatar tạo.
-  avatarUrl    String?     @db.VarChar(500)
-  phone        String?     @db.VarChar(20) // đã chuẩn hoá: +84xxxxxxxxx hoặc 0xxxxxxxxx
-  jobTitle     String?     @db.VarChar(100)
-  contactEmail String?     @db.VarChar(255)
+  avatarUrl                    String?                      @db.VarChar(500)
+  phone                        String?                      @db.VarChar(20) // đã chuẩn hoá: +84xxxxxxxxx hoặc 0xxxxxxxxx
+  jobTitle                     String?                      @db.VarChar(100)
+  contactEmail                 String?                      @db.VarChar(255)
   /// Ngôn ngữ giao diện (OGS-73): "vi" | "en" — nút VI | EN ở menu người dùng / Hồ sơ cá nhân. Mặc định VI.
-  locale       String      @default("vi") @db.VarChar(5)
+  locale                       String                       @default("vi") @db.VarChar(5)
   /// Theme giao diện của riêng người này (OGS-184): "light" (Sáng) | "dark" (Tối) | "green-top" (Thanh trên xanh) — mục Theme ở Hồ
   /// sơ cá nhân. Mặc định Sáng; giá trị lạ đọc ra cũng coi là Sáng (src/lib/ui-theme-model.ts). CHECK 3 giá trị:
   /// prisma/sql/2026-12-20-ogs184-user-theme.sql; quay lui: prisma/sql/manual/2026-12-20-ogs184-rollback.sql.
-  uiTheme      String      @default("light") @db.VarChar(20)
+  uiTheme                      String                       @default("light") @db.VarChar(20)
   /// Năng lực tuần (giờ) cho tab Workload (OGS-79): 1 số áp cho mọi tuần, mọi space. null = chưa nhập ("—"). 0–168, bước 0,5
   /// (CHECK trong SQL 2026-12-10-ogs79-weekly-capacity.sql). Luật: src/lib/projects/workload-model.ts.
-  weeklyCapacityHours Decimal? @db.Decimal(4, 1)
+  weeklyCapacityHours          Decimal?                     @db.Decimal(4, 1)
   /// Vai trò công việc (Sale, Product Manager… — danh sách = mẫu vai trò KPI). Chỉ để biết người đó làm gì;
   /// KHÔNG quyết định quyền (Role) hay trọng số KPI (đặt riêng theo người × sản phẩm). Owner 2026-10-27.
   /// Team CHÍNH trên sơ đồ tổ chức (/org). Lead (đánh giá năng lực 50%) = trưởng team gần nhất phía trên team chính —
   /// src/lib/org/tree.ts. Team kiêm nhiệm: OrgTeamExtraMember.
-  spaceProjectsOwned   SpaceProject[]    @relation("SpaceProjectOwner")
-  spaceProjectPlansApproved SpaceProject[] @relation("SpaceProjectPlanApprover")
-  spaceProjectsPlanned SpaceProject[]    @relation("SpaceProjectPlanner")
-  spaceProjectMemberships SpaceProjectMember[] @relation("SpaceProjectMemberUser")
-  spaceProjectPlanFiles SpaceProjectPlanFile[] @relation("SpaceProjectPlanFileUploader")
-  spaceProjectCheckIns SpaceProjectCheckIn[] @relation("SpaceProjectCheckInAuthor")
-  spaceProjectNotes    SpaceProjectNote[]    @relation("SpaceProjectNoteAuthor")
-  spaceProjectFiles    SpaceProjectFile[]    @relation("SpaceProjectFileCreator")
-  crmCustomerWorkItemLinks CrmCustomerWorkItem[] @relation("CrmCustomerWorkItemCreator")
-  crmCustomerProjectLinks  CrmCustomerProject[]  @relation("CrmCustomerProjectCreator")
-  crmCustomerBriefsUpdated CrmCustomerBrief[]    @relation("CrmCustomerBriefUpdater")
-  crmCustomerBriefVersions CrmCustomerBriefVersion[] @relation("CrmCustomerBriefVersionCreator")
-  freelancersCreated  Freelancer[]      @relation("FreelancerCreator")
-  projectTemplateApplications ProjectTemplateApplication[] @relation("ProjectTemplateApplicationCreator")
-  projectWeeklyCheckInsCreated ProjectWeeklyCheckIn[] @relation("ProjectWeeklyCheckInCreator")
-  projectWeeklyCheckInsUpdated ProjectWeeklyCheckIn[] @relation("ProjectWeeklyCheckInUpdater")
-  discoveryScored     WorkItem[]        @relation("WorkItemDiscoveryScorer")
+  spaceProjectsOwned           SpaceProject[]               @relation("SpaceProjectOwner")
+  spaceProjectPlansApproved    SpaceProject[]               @relation("SpaceProjectPlanApprover")
+  spaceProjectsPlanned         SpaceProject[]               @relation("SpaceProjectPlanner")
+  spaceProjectMemberships      SpaceProjectMember[]         @relation("SpaceProjectMemberUser")
+  spaceProjectPlanFiles        SpaceProjectPlanFile[]       @relation("SpaceProjectPlanFileUploader")
+  spaceProjectCheckIns         SpaceProjectCheckIn[]        @relation("SpaceProjectCheckInAuthor")
+  spaceProjectNotes            SpaceProjectNote[]           @relation("SpaceProjectNoteAuthor")
+  spaceProjectFiles            SpaceProjectFile[]           @relation("SpaceProjectFileCreator")
+  crmCustomerWorkItemLinks     CrmCustomerWorkItem[]        @relation("CrmCustomerWorkItemCreator")
+  crmCustomerProjectLinks      CrmCustomerProject[]         @relation("CrmCustomerProjectCreator")
+  crmCustomerBriefsUpdated     CrmCustomerBrief[]           @relation("CrmCustomerBriefUpdater")
+  crmCustomerBriefVersions     CrmCustomerBriefVersion[]    @relation("CrmCustomerBriefVersionCreator")
+  freelancersCreated           Freelancer[]                 @relation("FreelancerCreator")
+  projectTemplateApplications  ProjectTemplateApplication[] @relation("ProjectTemplateApplicationCreator")
+  brandOpsToggleUpdates        BrandOpsToggle[]             @relation("BrandOpsToggleUpdater")
+  projectWeeklyCheckInsCreated ProjectWeeklyCheckIn[]       @relation("ProjectWeeklyCheckInCreator")
+  projectWeeklyCheckInsUpdated ProjectWeeklyCheckIn[]       @relation("ProjectWeeklyCheckInUpdater")
+  discoveryScored              WorkItem[]                   @relation("WorkItemDiscoveryScorer")
 
-  reportedBugs      Bug[]              @relation("BugReporter")
-  assignedBugs      Bug[]              @relation("BugAssignee")
-  resolvedBugs      Bug[]              @relation("BugResolver")
-  bugHistory        BugHistory[]
-  attachments       Attachment[]
-  testCases         TestCase[]         @relation("TestCaseCreator")
-  assignedTests     TestCase[]         @relation("TestCaseAssignee")
-  testRounds        TestRound[]
-  comments          Comment[]
-  notifications     Notification[]
+  reportedBugs        Bug[]                @relation("BugReporter")
+  assignedBugs        Bug[]                @relation("BugAssignee")
+  resolvedBugs        Bug[]                @relation("BugResolver")
+  bugHistory          BugHistory[]
+  attachments         Attachment[]
+  testCases           TestCase[]           @relation("TestCaseCreator")
+  assignedTests       TestCase[]           @relation("TestCaseAssignee")
+  testRounds          TestRound[]
+  comments            Comment[]
+  notifications       Notification[]
   /// Cài đặt nhận thông báo trong app theo nhóm (OGS-180) — chưa có dòng = bật hết.
   notificationSetting NotificationSetting?
 
@@ -1991,30 +2056,30 @@ model User {
   managedSubtasks        Subtask[]             @relation("SubtaskManager")
 
   // Spaces
-  spaceMembers      SpaceMember[]
-  ownedDealItems    WorkItem[]     @relation("WorkItemDealOwner") // deal (WorkItem) mình là PIC — KPI cá nhân
-  reportedWorkItems WorkItem[]     @relation("WorkItemReporter")
-  managedWorkItems  WorkItem[]     @relation("WorkItemManager") // việc mình là Người phụ trách
-  reviewingWorkItems WorkItem[]    @relation("WorkItemReviewer") // việc mình là Người duyệt (OGS-35)
-  resolvedWorkItems WorkItem[]     @relation("WorkItemResolver")
-  intakeDecisions   WorkItem[]     @relation("WorkItemIntakeDecider") // Discovery: item mình đã quyết định làm / không làm
-  planReviews       WorkItem[]     @relation("WorkItemPlanReviewer") // việc PO đề xuất mình đã duyệt / góp ý / bỏ
-  taskActivities    TaskActivity[] @relation("TaskActivityUser")
-  subtaskActivities SubtaskActivity[] @relation("SubtaskActivityUser")
-  ideaInsights      IdeaInsight[]  @relation("InsightAuthor")
+  spaceMembers       SpaceMember[]
+  ownedDealItems     WorkItem[]        @relation("WorkItemDealOwner") // deal (WorkItem) mình là PIC — KPI cá nhân
+  reportedWorkItems  WorkItem[]        @relation("WorkItemReporter")
+  managedWorkItems   WorkItem[]        @relation("WorkItemManager") // việc mình là Người phụ trách
+  reviewingWorkItems WorkItem[]        @relation("WorkItemReviewer") // việc mình là Người duyệt (OGS-35)
+  resolvedWorkItems  WorkItem[]        @relation("WorkItemResolver")
+  intakeDecisions    WorkItem[]        @relation("WorkItemIntakeDecider") // Discovery: item mình đã quyết định làm / không làm
+  planReviews        WorkItem[]        @relation("WorkItemPlanReviewer") // việc PO đề xuất mình đã duyệt / góp ý / bỏ
+  taskActivities     TaskActivity[]    @relation("TaskActivityUser")
+  subtaskActivities  SubtaskActivity[] @relation("SubtaskActivityUser")
+  ideaInsights       IdeaInsight[]     @relation("InsightAuthor")
 
   // CRM
-  leadDealItems     WorkItem[]           @relation("WorkItemLeadBy") // deal mình mang lead về
+  leadDealItems WorkItem[] @relation("WorkItemLeadBy") // deal mình mang lead về
 
   // Time tracking
   timeLogs TimeLog[] @relation("TimeLogUser")
 
   // Chat
-  createdChannels ChatChannel[]        @relation("ChannelCreator")
+  createdChannels ChatChannel[]    @relation("ChannelCreator")
   channelMembers  ChannelMember[]
-  chatMessages    ChatMessage[]        @relation("MessageAuthor")
-  chatReactions   ChatReaction[]       @relation("ReactionUser")
-  chatAttachments ChatAttachment[]     @relation("ChatAttachmentUploader")
+  chatMessages    ChatMessage[]    @relation("MessageAuthor")
+  chatReactions   ChatReaction[]   @relation("ReactionUser")
+  chatAttachments ChatAttachment[] @relation("ChatAttachmentUploader")
 
   // Jira enterprise
   securityLevels SecurityLevelMember[] @relation("SecurityLevelUser")
@@ -2037,6 +2102,8 @@ model User {
   liveShiftCheckIns   LiveShiftCheckIn[]  @relation("LiveShiftCheckInUser")
   /// Tài khoản Google đã kết nối (tự tạo Google Meet cho sự kiện Calendar — src/lib/google/).
   googleAccount       GoogleAccount?
+  /// Sự kiện OS đã đẩy sang Google Calendar của người này (OGS-217).
+  googleEventLinks    GoogleEventLink[]
   // Calendar → Tuần làm việc: báo cáo ngày
   dailyReports        DailyReport[]       @relation("DailyReportUser")
 
@@ -2044,143 +2111,140 @@ model User {
   // Retail
 
   // Left menu (QMSDEV-14): profile admin gán + menu cá nhân
-  menuProfileId       String?       @db.VarChar(30)
-  menuProfile         MenuProfile?  @relation("MenuProfileMembers", fields: [menuProfileId], references: [id], onDelete: SetNull)
-  createdMenuProfiles MenuProfile[] @relation("MenuProfileCreatedBy")
-  appSettingsUpdated  AppSetting[]  @relation("AppSettingUpdatedBy")
+  menuProfileId           String?         @db.VarChar(30)
+  menuProfile             MenuProfile?    @relation("MenuProfileMembers", fields: [menuProfileId], references: [id], onDelete: SetNull)
+  createdMenuProfiles     MenuProfile[]   @relation("MenuProfileCreatedBy")
+  appSettingsUpdated      AppSetting[]    @relation("AppSettingUpdatedBy")
   /// Người duyệt của mốc (Epic) — OGS-66.
-  milestonesApproved  WorkItem[]    @relation("MilestoneApprover")
+  milestonesApproved      WorkItem[]      @relation("MilestoneApprover")
   /// Người làm / người duyệt mặc định của mẫu việc định kỳ HR & FIN (OGS-148).
   hrFinTemplatesAssigned  HrFinTemplate[] @relation("HrFinTemplateAssignee")
   hrFinTemplatesApproving HrFinTemplate[] @relation("HrFinTemplateApprover")
   /// Nhắc hạn trong app gửi cho người này (OGS-66).
-  workReminders       WorkReminder[] @relation("WorkReminderRecipient")
-  personalMenu        UserMenu?
+  workReminders           WorkReminder[]  @relation("WorkReminderRecipient")
+  personalMenu            UserMenu?
 
   // Token cho agent AI (PM-AI / DEV-AI) gọi /api/agent/v1 — docs/agent-pipeline/README.md
-  agentTokens AgentToken[]
+  agentTokens                 AgentToken[]
   /// Người điều khiển bot (AgentController): bot này có những ai điều khiển / user này điều khiển bot nào.
-  agentControllersOfBot AgentController[] @relation("AgentControllerBot")
-  controlledAgents      AgentController[] @relation("AgentControllerUser")
+  agentControllersOfBot       AgentController[]      @relation("AgentControllerBot")
+  controlledAgents            AgentController[]      @relation("AgentControllerUser")
   // Điện thoại cài Ogs OS App nhận thông báo đẩy (FCM) — MobileDevice (EXC-1436)
-  mobileDevices MobileDevice[]
+  mobileDevices               MobileDevice[]
   // Kết nối Claude (connector MCP qua OAuth) — src/lib/mcp/, docs/MCP.md
-  mcpGrants    McpGrant[]
-  mcpAuthCodes McpAuthCode[]
+  mcpGrants                   McpGrant[]
+  mcpAuthCodes                McpAuthCode[]
   // Phiên trao đổi yêu cầu với Claude (người nói) + US người quyết — src/lib/discussion/
-  discussionSessions       DiscussionSession[] @relation("DiscussionSessionCreator")
-  decidedDiscussionStories DiscussionStory[]   @relation("DiscussionStoryDecider")
-  answeredAgentQuestions AgentQuestion[] @relation("AgentQuestionAnswerer")
+  discussionSessions          DiscussionSession[]    @relation("DiscussionSessionCreator")
+  decidedDiscussionStories    DiscussionStory[]      @relation("DiscussionStoryDecider")
+  answeredAgentQuestions      AgentQuestion[]        @relation("AgentQuestionAnswerer")
   // Chuỗi chat nhóm bot đã "bỏ qua" (Agent CSKH) — src/lib/agent/group-inbox.ts
-  agentChatSkips AgentChatSkip[]
+  agentChatSkips              AgentChatSkip[]
   // Bộ nhớ Agent (EXC-905)
-  createdAgentMemories  AgentMemory[]          @relation("AgentMemoryCreatedBy")
-  reviewedAgentMemories AgentMemory[]          @relation("AgentMemoryReviewedBy")
-  agentMemorySearches   AgentMemorySearchLog[]
-  agentRoleProfiles     AgentRoleProfile[]
-  agentUsageRuns        AgentUsageRun[]
-  agentStatuses         AgentStatus[]
+  createdAgentMemories        AgentMemory[]          @relation("AgentMemoryCreatedBy")
+  reviewedAgentMemories       AgentMemory[]          @relation("AgentMemoryReviewedBy")
+  agentMemorySearches         AgentMemorySearchLog[]
+  agentRoleProfiles           AgentRoleProfile[]
+  agentUsageRuns              AgentUsageRun[]
+  agentStatuses               AgentStatus[]
   // File vai trò + quy trình agent sửa trên OS (docs/superpowers/specs/2026-11-18-agent-workflow-editor-design.md)
   agentRolePrompts            AgentRolePrompt[]      @relation("AgentRolePromptCreatedBy")
   deactivatedAgentRolePrompts AgentRolePrompt[]      @relation("AgentRolePromptDeactivatedBy")
   agentWorkflows              AgentWorkflow[]
   agentWorkflowHistory        AgentWorkflowHistory[]
   repoReleases                RepoRelease[]
-  agentMemoryFiles      AgentMemoryFile[]      @relation("AgentMemoryFileUploader")
+  agentMemoryFiles            AgentMemoryFile[]      @relation("AgentMemoryFileUploader")
   // Nhân sự (OGS-13): hồ sơ NV gắn với tài khoản này + các lần sửa hồ sơ do người này làm
-  employee             Employee?         @relation("EmployeeUser")
-  employeeHistoryEdits EmployeeHistory[] @relation("EmployeeHistoryActor")
-  employeeSalaryEdits  EmployeeSalary[]  @relation("EmployeeSalaryCreator")
-  employeeTaxEdits     EmployeeTaxInsurance[] @relation("EmployeeTaxInsuranceEditor")
-  hrAccessLogs         HrAccessLog[]     @relation("HrAccessLogActor")
+  employee                    Employee?              @relation("EmployeeUser")
+  employeeHistoryEdits        EmployeeHistory[]      @relation("EmployeeHistoryActor")
+  employeeSalaryEdits         EmployeeSalary[]       @relation("EmployeeSalaryCreator")
+  employeeTaxEdits            EmployeeTaxInsurance[] @relation("EmployeeTaxInsuranceEditor")
+  hrAccessLogs                HrAccessLog[]          @relation("HrAccessLogActor")
   /// Hàng chờ phân công lại (OGS-168): việc của người này khi bị khóa / người được chọn nhận / người đã xử lý.
-  reassignQueueOwned    ReassignQueueItem[] @relation("ReassignQueueUser")
-  reassignQueueAssigned ReassignQueueItem[] @relation("ReassignQueueAssignee")
-  reassignQueueResolved ReassignQueueItem[] @relation("ReassignQueueResolver")
+  reassignQueueOwned          ReassignQueueItem[]    @relation("ReassignQueueUser")
+  reassignQueueAssigned       ReassignQueueItem[]    @relation("ReassignQueueAssignee")
+  reassignQueueResolved       ReassignQueueItem[]    @relation("ReassignQueueResolver")
   // ── Vai trò V6.3 (OGS-166, Anna duyệt phương án A: chỉ thêm, giữ cột role cũ) ──
   /// ceo | mgr | staff | fin | ppl (CHECK ở prisma/sql/2026-12-19-ogs166-v63-roles.sql). null = người dùng cũ: menu + quyền như trước.
   /// Chỉ đổi qua setV63Role (src/lib/rbac/v63-admin.ts) — đồng bộ đúng 1 vai trò v63_* trong user_role_assignment + ghi audit_log.
-  v63Role              String?           @map("v63_role") @db.VarChar(10)
+  v63Role                     String?                @map("v63_role") @db.VarChar(10)
   /// Team V6.3 (bảng teams). Đổi qua setTeam (ghi audit_log).
-  teamId               String?           @map("team_id") @db.VarChar(30)
-  team                 Team?             @relation("TeamMembers", fields: [teamId], references: [id], onDelete: SetNull)
-  managedTeams         Team[]            @relation("TeamManager")
+  teamId                      String?                @map("team_id") @db.VarChar(30)
+  team                        Team?                  @relation("TeamMembers", fields: [teamId], references: [id], onDelete: SetNull)
+  managedTeams                Team[]                 @relation("TeamManager")
   /// Quyền riêng từng người (OGS-166) — quyền thực tế = role cũ + role v63_* + dòng còn hiệu lực ở đây.
-  userPermissions      UserPermission[]  @relation("UserPermissionUser")
+  userPermissions             UserPermission[]       @relation("UserPermissionUser")
   /// Khoá chống trùng khi tạo việc (OGS-171).
-  idempotencyKeys      IdempotencyKey[]
+  idempotencyKeys             IdempotencyKey[]
   /// Các lần duyệt việc người này quyết (OGS-172).
-  taskApprovals        TaskApproval[]    @relation("TaskApprovalApprover")
+  taskApprovals               TaskApproval[]         @relation("TaskApprovalApprover")
   /// Lời mời vào cuộc họp riêng tư (Biên bản họp).
 
-  @@index([menuProfileId])
-  @@index([teamId])
-  @@map("user")
-
   // ── CRM (khôi phục từ arena-qms) ──
-  ownedCustomers    CrmCustomer[]        @relation("CustomerOwner")
+  ownedCustomers             CrmCustomer[]            @relation("CustomerOwner")
   /// Nhãn của khách mình phụ trách (OGS-169).
-  picBrands         CustomerBrand[]      @relation("CustomerBrandPic")
-  referredCustomers CrmCustomer[]        @relation("CustomerReferrer")
+  picBrands                  CustomerBrand[]          @relation("CustomerBrandPic")
+  referredCustomers          CrmCustomer[]            @relation("CustomerReferrer")
   /// Khách do người này tạo (OGS-59).
-  createdCustomers  CrmCustomer[]        @relation("CustomerCreatedBy")
-  ownedCampaigns    CrmCampaign[]        @relation("CampaignOwner")
-  createdCampaigns  CrmCampaign[]        @relation("CampaignCreatedBy")
-  campaignContacts  CrmCampaignContact[] @relation("CampaignContactAssignee")
-  createdSheets   SpaceSheet[]         @relation("SheetCreator")
-  sheetUserViews  SpaceSheetUserView[] @relation("SheetUserView")
-  customerActivities     CustomerActivity[]       @relation("CustomerActivityCreatedBy")
-  customerInsights       CustomerInsight[]        @relation("CustomerInsightCreatedBy")
-  customerFollowUps      CustomerActivity[]       @relation("CustomerActivityAssignee")
-  customerChangeLogs     CustomerChangeLog[]      @relation("CustomerChangeLogUser")
+  createdCustomers           CrmCustomer[]            @relation("CustomerCreatedBy")
+  ownedCampaigns             CrmCampaign[]            @relation("CampaignOwner")
+  createdCampaigns           CrmCampaign[]            @relation("CampaignCreatedBy")
+  campaignContacts           CrmCampaignContact[]     @relation("CampaignContactAssignee")
+  createdSheets              SpaceSheet[]             @relation("SheetCreator")
+  sheetUserViews             SpaceSheetUserView[]     @relation("SheetUserView")
+  customerActivities         CustomerActivity[]       @relation("CustomerActivityCreatedBy")
+  customerInsights           CustomerInsight[]        @relation("CustomerInsightCreatedBy")
+  customerFollowUps          CustomerActivity[]       @relation("CustomerActivityAssignee")
+  customerChangeLogs         CustomerChangeLog[]      @relation("CustomerChangeLogUser")
   // ── Báo giá theo Nhãn (OGS-176) ──
-  quotesCreated          Quote[]                  @relation("QuoteCreatedBy")
-  brandBriefsUpdated     BrandBrief[]             @relation("BrandBriefUpdatedBy")
+  quotesCreated              Quote[]                  @relation("QuoteCreatedBy")
+  brandBriefsUpdated         BrandBrief[]             @relation("BrandBriefUpdatedBy")
   /// Yêu cầu soạn DRAFT báo giá + deck / điểm chấm file DRAFT (OGS-200).
   proposalDraftRequests  ProposalDraftRequest[]   @relation("ProposalDraftRequestCreatedBy")
   agentScoresGiven       AgentScore[]             @relation("AgentScoreScoredBy")
   /// Mục tiêu GMV / NMV của Nhãn (OGS-213): lần upload file mục tiêu, lần sửa số thực tế.
-  brandSalesTargetUploads BrandSalesTargetUpload[] @relation("BrandSalesTargetUploadedBy")
-  brandSalesActualsUpdated BrandSalesActual[]      @relation("BrandSalesActualUpdatedBy")
-  quotesMgrApproved      Quote[]                  @relation("QuoteMgrApprovedBy")
-  quotesCeoApproved      Quote[]                  @relation("QuoteCeoApprovedBy")
+  brandSalesTargetUploads    BrandSalesTargetUpload[] @relation("BrandSalesTargetUploadedBy")
+  brandSalesActualsUpdated   BrandSalesActual[]       @relation("BrandSalesActualUpdatedBy")
+  quotesMgrApproved          Quote[]                  @relation("QuoteMgrApprovedBy")
+  quotesCeoApproved          Quote[]                  @relation("QuoteCeoApprovedBy")
   /// Phụ lục V6.3 (OGS-177): người tạo / CEO duyệt.
-  annexesCreated         Annex[]                  @relation("AnnexCreatedBy")
+  annexesCreated             Annex[]                  @relation("AnnexCreatedBy")
   /// PIC dịch vụ của dự án (OGS-212).
-  projectServicesPic     SpaceProjectService[]    @relation("ProjectServicePic")
-  annexesCeoApproved     Annex[]                  @relation("AnnexCeoApprovedBy")
-  quoteConfirmationsRecorded QuoteConfirmation[]  @relation("QuoteConfirmationRecordedBy")
+  projectServicesPic         SpaceProjectService[]    @relation("ProjectServicePic")
+  annexesCeoApproved         Annex[]                  @relation("AnnexCeoApprovedBy")
+  quoteConfirmationsRecorded QuoteConfirmation[]      @relation("QuoteConfirmationRecordedBy")
   // ── Ngân sách và yêu cầu chi (OGS-178) ──
-  budgetPlansCreated     BudgetPlan[]             @relation("BudgetPlanCreatedBy")
-  budgetPlansSubmitted   BudgetPlan[]             @relation("BudgetPlanSubmittedBy")
-  budgetPlansApproved    BudgetPlan[]             @relation("BudgetPlanApprovedBy")
-  budgetsSubmitted       Budget[]                 @relation("BudgetSubmittedBy")
-  budgetsApproved        Budget[]                 @relation("BudgetApprovedBy")
-  spendRequests          SpendRequest[]           @relation("SpendRequestRequestedBy")
-  attendanceLogs         AttendanceLog[]          @relation("AttendanceLogUser")
-  otRequests             OtRequest[]              @relation("OtRequestUser")
+  budgetPlansCreated         BudgetPlan[]             @relation("BudgetPlanCreatedBy")
+  budgetPlansSubmitted       BudgetPlan[]             @relation("BudgetPlanSubmittedBy")
+  budgetPlansApproved        BudgetPlan[]             @relation("BudgetPlanApprovedBy")
+  budgetsSubmitted           Budget[]                 @relation("BudgetSubmittedBy")
+  budgetsApproved            Budget[]                 @relation("BudgetApprovedBy")
+  spendRequests              SpendRequest[]           @relation("SpendRequestRequestedBy")
+  attendanceLogs             AttendanceLog[]          @relation("AttendanceLogUser")
+  otRequests                 OtRequest[]              @relation("OtRequestUser")
 
   // ── Finance (OGS-69) ──
-  finCostCentersCreated FinCostCenter[]      @relation("FinCostCenterCreator")
-  finVendorsCreated     FinVendor[]          @relation("FinVendorCreator")
-  finContractsCreated   FinContract[]        @relation("FinContractCreator")
-  finContractsOwned     FinContract[]        @relation("FinContractOwner")
-  finInvoicesCreated    FinInvoice[]         @relation("FinInvoiceCreator")
-  finInvoiceLegsCreated FinInvoiceLeg[]      @relation("FinInvoiceLegCreator")
-  finExpensesCreated    FinExpense[]         @relation("FinExpenseCreator")
-  finBankTxnsCreated    FinBankTransaction[] @relation("FinBankTransactionCreator")
-  finPeriodLocks        FinPeriodLock[]      @relation("FinPeriodLockBy")
-  finPeriodLockLogs     FinPeriodLockLog[]   @relation("FinPeriodLockLogActor")
+  finCostCentersCreated          FinCostCenter[]         @relation("FinCostCenterCreator")
+  finVendorsCreated              FinVendor[]             @relation("FinVendorCreator")
+  finContractsCreated            FinContract[]           @relation("FinContractCreator")
+  finContractsOwned              FinContract[]           @relation("FinContractOwner")
+  finInvoicesCreated             FinInvoice[]            @relation("FinInvoiceCreator")
+  finInvoiceLegsCreated          FinInvoiceLeg[]         @relation("FinInvoiceLegCreator")
+  finExpensesCreated             FinExpense[]            @relation("FinExpenseCreator")
+  finExpenseSubCategoriesCreated FinExpenseSubCategory[] @relation("FinExpenseSubCategoryCreator")
+  finBankTxnsCreated             FinBankTransaction[]    @relation("FinBankTransactionCreator")
+  finPeriodLocks                 FinPeriodLock[]         @relation("FinPeriodLockBy")
+  finPeriodLockLogs              FinPeriodLockLog[]      @relation("FinPeriodLockLogActor")
 
   // ── Commerce Operations — hồ sơ vận hành (OGS-80) ──
-  commerceOpsPic        CommerceOpsRecord[]  @relation("CommerceOpsPic")
-  commerceOpsCreated    CommerceOpsRecord[]  @relation("CommerceOpsCreator")
+  commerceOpsPic            CommerceOpsRecord[]        @relation("CommerceOpsPic")
+  commerceOpsCreated        CommerceOpsRecord[]        @relation("CommerceOpsCreator")
   // ── Commerce Operations — Media Ads (OGS-81) ──
-  commerceAdsPic         CommerceAdsCampaign[] @relation("CommerceAdsPic")
-  commerceAdsApprover    CommerceAdsCampaign[] @relation("CommerceAdsApprover")
-  commerceAdsCreated     CommerceAdsCampaign[] @relation("CommerceAdsCreator")
-  commerceAdsMetricsBy   CommerceAdsMetric[]   @relation("CommerceAdsMetricUpdater")
-  commerceChangeLogs     CommerceChangeLog[]   @relation("CommerceChangeLogUser")
+  commerceAdsPic            CommerceAdsCampaign[]      @relation("CommerceAdsPic")
+  commerceAdsApprover       CommerceAdsCampaign[]      @relation("CommerceAdsApprover")
+  commerceAdsCreated        CommerceAdsCampaign[]      @relation("CommerceAdsCreator")
+  commerceAdsMetricsBy      CommerceAdsMetric[]        @relation("CommerceAdsMetricUpdater")
+  commerceChangeLogs        CommerceChangeLog[]        @relation("CommerceChangeLogUser")
   // ── Commerce Operations — KOL / UGC + Video Booking (OGS-82) ──
   commerceCreatorPic        CommerceCreatorBooking[]   @relation("CommerceCreatorPic")
   commerceCreatorCreated    CommerceCreatorBooking[]   @relation("CommerceCreatorCreator")
@@ -2203,15 +2267,19 @@ model User {
   kpiUsagesCreated         KpiUsage[]            @relation("KpiUsageCreator")
 
   // ── Company Hub (OGS-34) ──
-  hubCompanyInfosOwned    HubCompanyInfo[]     @relation("HubCompanyInfoOwner")
-  hubCompanyInfosUpdated  HubCompanyInfo[]     @relation("HubCompanyInfoUpdatedBy")
-  hubTemplatesOwned       HubTemplate[]        @relation("HubTemplateOwner")
-  hubTemplatesUpdated     HubTemplate[]        @relation("HubTemplateUpdatedBy")
-  hubTemplateVersions     HubTemplateVersion[] @relation("HubTemplateVersionBy")
-  hubTrainingsUpdated     HubTraining[]        @relation("HubTrainingUpdatedBy")
-  hubMarketUpdatesUpdated HubMarketUpdate[]    @relation("HubMarketUpdateUpdatedBy")
-  hubMarketUpdatesApproved HubMarketUpdate[]   @relation("HubMarketUpdateApprovedBy")
-  hubFilesUploaded        HubFile[]            @relation("HubFileUploadedBy")
+  hubCompanyInfosOwned     HubCompanyInfo[]     @relation("HubCompanyInfoOwner")
+  hubCompanyInfosUpdated   HubCompanyInfo[]     @relation("HubCompanyInfoUpdatedBy")
+  hubTemplatesOwned        HubTemplate[]        @relation("HubTemplateOwner")
+  hubTemplatesUpdated      HubTemplate[]        @relation("HubTemplateUpdatedBy")
+  hubTemplateVersions      HubTemplateVersion[] @relation("HubTemplateVersionBy")
+  hubTrainingsUpdated      HubTraining[]        @relation("HubTrainingUpdatedBy")
+  hubMarketUpdatesUpdated  HubMarketUpdate[]    @relation("HubMarketUpdateUpdatedBy")
+  hubMarketUpdatesApproved HubMarketUpdate[]    @relation("HubMarketUpdateApprovedBy")
+  hubFilesUploaded         HubFile[]            @relation("HubFileUploadedBy")
+
+  @@index([menuProfileId])
+  @@index([teamId])
+  @@map("user")
 }
 
 // ==================== V6.3: team, quyền riêng, nhật ký (OGS-166) ====================
@@ -2230,7 +2298,7 @@ model Team {
   updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
   updatedBy  String?   @map("updated_by") @db.VarChar(30)
 
-  members User[] @relation("TeamMembers")
+  members   User[]        @relation("TeamMembers")
   /// Khách gắn team này (OGS-174).
   customers CrmCustomer[] @relation("CustomerTeam")
 
@@ -2338,23 +2406,23 @@ model McpToken {
 /// Token Bearer của "bot" AI. Chỉ lưu SHA-256 (không lưu token thật); token có tiền tố qmsa_. Bot là 1 User thường
 /// (có SpaceMember + vai trò như người) nên quyền = quyền của user đó trong từng space. src/lib/agent/token.ts.
 model AgentToken {
-  id         String    @id @default(cuid(2)) @db.VarChar(30)
-  name       String    @db.VarChar(100)
-  tokenHash  String    @unique @db.VarChar(64)
-  prefix     String    @db.VarChar(16)
+  id              String        @id @default(cuid(2)) @db.VarChar(30)
+  name            String        @db.VarChar(100)
+  tokenHash       String        @unique @db.VarChar(64)
+  prefix          String        @db.VarChar(16)
   /// true = bot được tự chốt spec (ai:dang-phan-tich → ai:spec-san-sang) khi đã làm rõ xong với người đưa ra US, không cần bình
   /// luận "DUYỆT SPEC" của người. false (mặc định) = vẫn phải có người duyệt. src/lib/agent/tasks.ts
-  autoApproveSpec Boolean  @default(false)
+  autoApproveSpec Boolean       @default(false)
   /// true = bot được lên plan cho dự án nó làm PIC (Agent PO): tạo / sửa Epic + US của dự án qua POST / PATCH /tasks mà không cần
   /// vai trò ADMIN, khi plan chưa duyệt. src/lib/agent/task-write.ts, docs/agent-pipeline/README.md
-  canPlan    Boolean   @default(false)
-  userId     String    @db.VarChar(30)
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt  DateTime  @default(now()) @db.Timestamptz()
-  expiresAt  DateTime? @db.Timestamptz()
-  revokedAt  DateTime? @db.Timestamptz()
-  lastUsedAt DateTime? @db.Timestamptz()
-  apiDays    AgentApiDay[]
+  canPlan         Boolean       @default(false)
+  userId          String        @db.VarChar(30)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt       DateTime      @default(now()) @db.Timestamptz()
+  expiresAt       DateTime?     @db.Timestamptz()
+  revokedAt       DateTime?     @db.Timestamptz()
+  lastUsedAt      DateTime?     @db.Timestamptz()
+  apiDays         AgentApiDay[]
 
   @@index([userId])
   @@map("agent_token")
@@ -2845,19 +2913,19 @@ model WorkReminder {
 }
 
 model AppSetting {
-  id          String   @id @default("app") @db.VarChar(10)
+  id             String   @id @default("app") @db.VarChar(10)
   /// Tên ứng dụng hiển thị (≤ 40 ký tự). null = cấu hình máy chủ / "OGS OS".
-  appName     String?  @db.VarChar(40)
+  appName        String?  @db.VarChar(40)
   /// Logo tải lên R2 `app-logo/<ms>.<png|svg>` (/api/upload-app-logo). null = logo gốc.
-  logoUrl     String?  @db.VarChar(500)
+  logoUrl        String?  @db.VarChar(500)
   /// Màu chủ đạo: green | blue | orange | purple | red (src/lib/branding-model.ts).
-  themeColor  String   @default("green") @db.VarChar(20)
-  updatedAt   DateTime @updatedAt @db.Timestamptz()
-  updatedById String?  @db.VarChar(30)
-  updatedBy   User?    @relation("AppSettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  themeColor     String   @default("green") @db.VarChar(20)
+  updatedAt      DateTime @updatedAt @db.Timestamptz()
+  updatedById    String?  @db.VarChar(30)
+  updatedBy      User?    @relation("AppSettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   /// Space Finance (OGS-66): nút "Tạo việc cho Finance" trên mốc tạo việc ở space này. null = chưa chọn → nút mờ. Chỉ admin chọn.
-  financeSpaceId String? @map("finance_space_id") @db.VarChar(30)
-  financeSpace   Space?  @relation("AppSettingFinanceSpace", fields: [financeSpaceId], references: [id], onDelete: SetNull)
+  financeSpaceId String?  @map("finance_space_id") @db.VarChar(30)
+  financeSpace   Space?   @relation("AppSettingFinanceSpace", fields: [financeSpaceId], references: [id], onDelete: SetNull)
 
   @@map("app_setting")
 }
@@ -2975,9 +3043,9 @@ model Product {
   createdAt   DateTime @default(now()) @db.Timestamptz()
   updatedAt   DateTime @updatedAt @db.Timestamptz()
 
-  bugs      Bug[]
-  testCases TestCase[]
-  workItems WorkItem[]
+  bugs               Bug[]
+  testCases          TestCase[]
+  workItems          WorkItem[]
   /// Nhóm hàng CRM thuộc Product line này (QMSDEV-49).
   /// Sản phẩm (Sku) gắn riêng vào Product line này — thắng gắn theo Nhóm hàng (QMSDEV-54).
   /// Khách CRM đã dùng Product line này (EXC-2176).
@@ -3001,10 +3069,10 @@ model Product {
   /// Thư mục của sản phẩm trong Bộ nhớ công ty (tự tạo — src/lib/corp-memory/).
   memoryFolder MemoryFolder?
 
-  @@map("product")
-
   // ── CRM (khôi phục từ arena-qms) ──
   crmCustomers CrmCustomerProductLine[]
+
+  @@map("product")
 }
 
 model Bug {
@@ -3085,7 +3153,7 @@ model Attachment {
   goalId       String?   @db.VarChar(30)
   goal         Goal?     @relation(fields: [goalId], references: [id], onDelete: Cascade)
   /// File hồ sơ nhân sự (QMSDEV-58): category = CONTRACT | ID_CARD | DEGREE | OTHER.
-  category          String?          @db.VarChar(30)
+  category     String?   @db.VarChar(30)
   uploadedById String    @db.VarChar(30)
   uploadedBy   User      @relation(fields: [uploadedById], references: [id])
 
@@ -3320,21 +3388,28 @@ model Comment {
   content   String   @db.Text
   createdAt DateTime @default(now()) @db.Timestamptz()
 
-  authorId   String       @db.VarChar(30)
-  author     User         @relation(fields: [authorId], references: [id])
-  bugId      String?      @db.VarChar(30)
-  bug        Bug?         @relation(fields: [bugId], references: [id], onDelete: Cascade)
-  testCaseId String?      @db.VarChar(30)
-  testCase   TestCase?    @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
-  workItemId String?      @db.VarChar(30)
-  workItem   WorkItem?    @relation(fields: [workItemId], references: [id], onDelete: Cascade)
-  subtaskId  String?      @db.VarChar(30)
-  subtask    Subtask?     @relation(fields: [subtaskId], references: [id], onDelete: Cascade)
-  ideaId     String?      @db.VarChar(30)
-  idea       Idea?        @relation(fields: [ideaId], references: [id], onDelete: Cascade)
-  goalId     String?      @db.VarChar(30)
-  goal       Goal?        @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  authorId   String    @db.VarChar(30)
+  author     User      @relation(fields: [authorId], references: [id])
+  bugId      String?   @db.VarChar(30)
+  bug        Bug?      @relation(fields: [bugId], references: [id], onDelete: Cascade)
+  testCaseId String?   @db.VarChar(30)
+  testCase   TestCase? @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+  workItemId String?   @db.VarChar(30)
+  workItem   WorkItem? @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  subtaskId  String?   @db.VarChar(30)
+  subtask    Subtask?  @relation(fields: [subtaskId], references: [id], onDelete: Cascade)
+  ideaId     String?   @db.VarChar(30)
+  idea       Idea?     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  goalId     String?   @db.VarChar(30)
+  goal       Goal?     @relation(fields: [goalId], references: [id], onDelete: Cascade)
   /// Bình luận trên khách hàng (CRM — khách hàng là trung tâm).
+
+  /// Bình luận là bộ câu hỏi có lựa chọn của bot AI (người bấm chọn để trả lời) — AgentQuestion.
+  agentQuestion AgentQuestion?
+
+  // ── CRM (khôi phục từ arena-qms) ──
+  customerId String?      @db.VarChar(30)
+  customer   CrmCustomer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
   @@index([bugId])
   @@index([testCaseId])
@@ -3343,15 +3418,8 @@ model Comment {
   @@index([ideaId])
   @@index([goalId])
   @@index([createdAt])
-  @@map("comment")
-
-  /// Bình luận là bộ câu hỏi có lựa chọn của bot AI (người bấm chọn để trả lời) — AgentQuestion.
-  agentQuestion AgentQuestion?
-
-  // ── CRM (khôi phục từ arena-qms) ──
-  customerId String?      @db.VarChar(30)
-  customer   CrmCustomer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
   @@index([customerId])
+  @@map("comment")
 }
 
 /// Điện thoại (Ogs OS App) nhận thông báo đẩy qua FCM (EXC-1436). App đăng ký sau khi đăng nhập (POST /api/mobile/v1/devices),
@@ -3381,27 +3449,27 @@ enum NotificationCategory {
 }
 
 model Notification {
-  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  id         String               @id @default(cuid(2)) @db.VarChar(30)
   /// Loại chi tiết (task_assigned, mention, deadline_reminder…). Nhóm nằm ở `category`.
-  type      String   @db.VarChar(50)
-  title     String   @db.VarChar(255)
-  message   String   @db.Text
-  link      String?  @db.VarChar(500)
+  type       String               @db.VarChar(50)
+  title      String               @db.VarChar(255)
+  message    String               @db.Text
+  link       String?              @db.VarChar(500)
   /// Luôn ghi cùng lúc với readAt (trigger ogs_notification_read_at — prisma/sql/2026-12-19-ogs180-notifications.sql).
-  read      Boolean  @default(false)
-  createdAt DateTime @default(now()) @db.Timestamptz()
+  read       Boolean              @default(false)
+  createdAt  DateTime             @default(now()) @db.Timestamptz()
   /// Nhóm (OGS-180): approve | assign | due | chat | system.
-  category  NotificationCategory @default(system)
+  category   NotificationCategory @default(system)
   /// Dòng ngắn nói thông báo thuộc đâu, vd "Tên space · TASK-0012" (OGS-180).
-  context   String?   @db.VarChar(255)
+  context    String?              @db.VarChar(255)
   /// Lúc đọc (null = chưa đọc). Không có chiều ngược lại.
-  readAt    DateTime? @map("read_at") @db.Timestamptz()
+  readAt     DateTime?            @map("read_at") @db.Timestamptz()
   /// Việc mà thông báo nói tới — lọc quyền lúc đọc (dự án Riêng tư, space HR & FIN). Việc bị xoá → null (link mở màn "không tìm thấy").
-  workItemId String?   @map("work_item_id") @db.VarChar(30)
-  workItem   WorkItem? @relation(fields: [workItemId], references: [id], onDelete: SetNull)
+  workItemId String?              @map("work_item_id") @db.VarChar(30)
+  workItem   WorkItem?            @relation(fields: [workItemId], references: [id], onDelete: SetNull)
 
-  userId String @db.VarChar(30)
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId        String         @db.VarChar(30)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// Nhắc hạn đã gửi bằng thông báo này (OGS-66) — đọc / chưa đọc của nhắc lấy từ `read`.
   workReminders WorkReminder[]
 
@@ -3631,92 +3699,93 @@ model NotificationSetting {
 /// là 1 nhóm việc (vd Trước / Trong / Sau sự kiện) + chỉ tiêu số nhập tay + ghi chú mục tiêu. Việc vẫn là work item thường
 /// (Backlog, sprint, Calendar). Xoá dự án → epic + việc giữ nguyên. Luật: src/lib/projects/, action: src/actions/projects.ts.
 model SpaceProject {
-  id          String    @id @default(cuid(2)) @db.VarChar(30)
-  spaceId     String    @db.VarChar(30)
-  space       Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  name        String    @db.VarChar(160)
-  startDate   DateTime? @db.Date
-  endDate     DateTime? @db.Date
+  id               String            @id @default(cuid(2)) @db.VarChar(30)
+  spaceId          String            @db.VarChar(30)
+  space            Space             @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  name             String            @db.VarChar(160)
+  startDate        DateTime?         @db.Date
+  endDate          DateTime?         @db.Date
   /// Người phụ trách (PIC) — người thật, thành viên space.
-  ownerId     String?   @db.VarChar(30)
-  owner       User?     @relation("SpaceProjectOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerId          String?           @db.VarChar(30)
+  owner            User?             @relation("SpaceProjectOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   /// Agent lên plan (Agent PO — bot có token canPlan, thành viên space). Chỉ chọn được khi dự án có chỉ tiêu.
-  plannerId   String?   @db.VarChar(30)
-  planner     User?     @relation("SpaceProjectPlanner", fields: [plannerId], references: [id], onDelete: SetNull)
+  plannerId        String?           @db.VarChar(30)
+  planner          User?             @relation("SpaceProjectPlanner", fields: [plannerId], references: [id], onDelete: SetNull)
   /// Sản phẩm của dự án — gắn vào epic + việc tạo từ dự án (Calendar "Theo sản phẩm").
-  productId   String?   @db.VarChar(30)
-  product     Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productId        String?           @db.VarChar(30)
+  product          Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
   /// Team phụ trách dự án trên sơ đồ tổ chức (/org) — lọc dự án theo team ở tab Projects (EXC-1390). Team bị xoá → NULL.
   /// SQL 2026-11-17b-space-project-team.sql. Không đổi team của epic / việc trong dự án.
   /// Ghi chú mục tiêu (chữ tự do).
-  goalNote    String    @default("") @db.Text
+  goalNote         String            @default("") @db.Text
   /// "What we're doing" — dự án làm gì (EXC-1827). null = chưa ghi. Chỉ hiện ở Tổng quan, agent chưa đọc.
   /// SQL 2026-11-27f-project-what-why.sql. Luật: src/lib/projects/project-brief.ts
-  whatWeDo    String?   @db.Text
+  whatWeDo         String?           @db.Text
   /// "Why we're doing it" — vì sao làm (EXC-1827). null = chưa ghi.
-  whyWeDo     String?   @db.Text
+  whyWeDo          String?           @db.Text
   /// Plan do Agent PO (bot plannerId) lên: null (chưa lên) | dang-len-plan | cho-duyet | can-sua | da-duyet. src/lib/projects/plan.ts
-  planStatus       String?   @db.VarChar(20)
+  planStatus       String?           @db.VarChar(20)
   /// Góp ý của admin khi bấm "Yêu cầu sửa".
-  planNote         String?   @db.Text
-  planApprovedById String?   @db.VarChar(30)
-  planApprovedBy   User?     @relation("SpaceProjectPlanApprover", fields: [planApprovedById], references: [id], onDelete: SetNull)
-  planApprovedAt   DateTime? @db.Timestamptz()
+  planNote         String?           @db.Text
+  planApprovedById String?           @db.VarChar(30)
+  planApprovedBy   User?             @relation("SpaceProjectPlanApprover", fields: [planApprovedById], references: [id], onDelete: SetNull)
+  planApprovedAt   DateTime?         @db.Timestamptz()
   /// Trạng thái check-in (EXC-1401) — mã của Goal (GoalStatus): PENDING (chưa check-in) | ON_TRACK | AT_RISK | OFF_TRACK | DONE |
   /// PAUSED | CANCELLED. = trạng thái của check-in mới nhất. Tách riêng với planStatus. src/lib/projects/check-in.ts
-  status           String    @default("PENDING") @db.VarChar(20)
+  status           String            @default("PENDING") @db.VarChar(20)
   /// Lúc check-in mới nhất (null = chưa check-in).
-  statusUpdatedAt  DateTime? @db.Timestamptz()
+  statusUpdatedAt  DateTime?         @db.Timestamptz()
   /// Ai được xem (EXC-1788): PUBLIC = mọi thành viên space; PRIVATE = người tham gia, PIC, người tạo, Agent lên plan, Owner / Quản lý
   /// space, ADMIN. Luật: src/lib/projects/project-visibility.ts. SQL 2026-11-27b-project-visibility.sql.
-  visibility  ProjectVisibility @default(PUBLIC)
-  createdById String?   @db.VarChar(30)
-  createdAt   DateTime  @default(now()) @db.Timestamptz()
-  updatedAt   DateTime  @updatedAt @db.Timestamptz()
+  visibility       ProjectVisibility @default(PUBLIC)
+  createdById      String?           @db.VarChar(30)
+  createdAt        DateTime          @default(now()) @db.Timestamptz()
+  updatedAt        DateTime          @updatedAt @db.Timestamptz()
 
   /// Người tham gia dự án (EXC-1788) — chỉ dùng cho quyền xem dự án Riêng tư.
-  members SpaceProjectMember[]
-  epics   SpaceProjectEpic[]
-  targets SpaceProjectTarget[]
+  members                 SpaceProjectMember[]
+  epics                   SpaceProjectEpic[]
+  targets                 SpaceProjectTarget[]
   /// Lịch sử check-in (mới nhất trước khi đọc).
-  checkIns SpaceProjectCheckIn[]
+  checkIns                SpaceProjectCheckIn[]
   /// Learnings của dự án.
-  notes    SpaceProjectNote[]
+  notes                   SpaceProjectNote[]
   /// Check-in theo tuần + plan tuần sau (EXC-1758) — 1 dòng / tuần.
-  weeklyCheckIns ProjectWeeklyCheckIn[]
+  weeklyCheckIns          ProjectWeeklyCheckIn[]
   /// File plan Excel của dự án (1 file / dự án).
-  planFile SpaceProjectPlanFile?
+  planFile                SpaceProjectPlanFile?
   /// Link Google Sheet ở tab "File dự án" (EXC-2061) — tách hẳn File plan, agent không đọc.
-  files    SpaceProjectFile[]
+  files                   SpaceProjectFile[]
   /// Khách CRM gắn dự án này (OGS-61) — bảng nối, khách được ở space khác.
-  crmCustomerLinks CrmCustomerProject[]
+  crmCustomerLinks        CrmCustomerProject[]
   /// Việc đã tạo từ mẫu quy trình (OGS-67) — 1 dòng / bước mẫu.
-  templateApplications ProjectTemplateApplication[]
+  templateApplications    ProjectTemplateApplication[]
   /// Hợp đồng / phụ lục Finance của dự án (OGS-69).
-  finContracts     FinContract[] @relation("FinContractProject")
+  finContracts            FinContract[]                @relation("FinContractProject")
+  finInvoices             FinInvoice[]                 @relation("FinInvoiceProject")
   /// Hồ sơ vận hành Commerce của dự án (OGS-80).
-  commerceOpsRecords CommerceOpsRecord[]
+  commerceOpsRecords      CommerceOpsRecord[]
   /// Goal liên kết dự án này (OGS-78).
-  goalLinks        GoalProject[]
+  goalLinks               GoalProject[]
   /// Chiến dịch Media Ads của dự án (OGS-81).
-  commerceAdsCampaigns CommerceAdsCampaign[]
+  commerceAdsCampaigns    CommerceAdsCampaign[]
   /// Booking creator / video của dự án (OGS-82).
   commerceCreatorBookings CommerceCreatorBooking[]
   commerceVideoBookings   CommerceVideoBooking[]
   /// Mục Discovery chấm điểm cho dự án này.
-  discoveryItems WorkItem[] @relation("WorkItemDiscoveryProject")
+  discoveryItems          WorkItem[]                   @relation("WorkItemDiscoveryProject")
   /// Feedback (bảng Feedback của space) gắn dự án này — tab Discovery ở space có bảng Feedback (EXC-1563, Idea.projectId).
-  feedbacks      Idea[]     @relation("IdeaProject")
+  feedbacks               Idea[]                       @relation("IdeaProject")
   /// Phiên trao đổi với Claude về dự án này (DiscussionSession.projectId).
-  discussionSessions DiscussionSession[]
+  discussionSessions      DiscussionSession[]
   /// Chiến dịch marketing chạy từ dự án (tối đa 1). docs/superpowers/specs/2026-11-12-marketing-campaign-design.md
   /// Nhóm chat của dự án (tối đa 1 — EXC-1561, ChatChannel.projectId).
-  chatChannel ChatChannel?
+  chatChannel             ChatChannel?
   /// Link kênh ngoài (Zalo, Slack, Telegram…) gắn vào dự án (OGS-37) — chỉ lưu và mở link, không kết nối API.
-  externalChannels ProjectExternalChannel[]
+  externalChannels        ProjectExternalChannel[]
   /// Kế hoạch marketing luồng v3 (tối đa 1). docs/superpowers/specs/2026-11-18-marketing-content-pipeline.md
   /// Thư mục của dự án trong Bộ nhớ công ty (tự tạo — src/lib/corp-memory/).
-  memoryFolder      MemoryFolder?
+  memoryFolder            MemoryFolder?
   /// Cuộc họp ghi từ trang dự án (Biên bản họp).
 
   /// OGS-60: chép từ deal khi bàn giao (Won lần đầu) — NMV target, ngân sách đã duyệt (+ tiền tệ), kỳ đo (từ – đến).
@@ -3741,34 +3810,36 @@ model SpaceProject {
   goalKpi           String?             @db.Text
 
   /// Nhật ký đổi mã dự án (OGS-115) — chỉ lưu, chưa có màn xem.
-  codeLogs          SpaceProjectCodeLog[]
+  codeLogs SpaceProjectCodeLog[]
 
   /// OGS-177 — PRJ cấp sau khi ký: theo phụ lục V6.3 (annex_id) HOẶC theo hợp đồng không có phụ lục (contract_id). Khoá duy nhất = chốt
   /// chặn cấp trùng (bấm 2 lần / 2 người cùng lúc). Dự án tạo theo cách cũ để trống cả hai. Luật: src/lib/annexes/annex-model.ts.
-  annexId           String?             @unique @map("annex_id") @db.VarChar(30)
-  annex             Annex?              @relation("ProjectIssuedFromAnnex", fields: [annexId], references: [id], onDelete: SetNull)
-  contractId        String?             @unique @map("contract_id") @db.VarChar(30)
-  contract          FinContract?        @relation("ProjectIssuedFromContract", fields: [contractId], references: [id], onDelete: SetNull)
+  annexId              String?               @unique @map("annex_id") @db.VarChar(30)
+  annex                Annex?                @relation("ProjectIssuedFromAnnex", fields: [annexId], references: [id], onDelete: SetNull)
+  contractId           String?               @unique @map("contract_id") @db.VarChar(30)
+  contract             FinContract?          @relation("ProjectIssuedFromContract", fields: [contractId], references: [id], onDelete: SetNull)
   /// Status HĐ của PRJ — 1 trong 8 chữ CONTRACT_STATUSES (src/lib/finance/finance-catalog.ts; CHECK ở prisma/sql/2026-12-19-ogs177-annexes.sql).
   /// Cấp PRJ ghi "Đang thực hiện". Không đồng bộ với cột status của hợp đồng. Dự án cũ: null.
-  contractStatus    String?             @map("contract_status") @db.VarChar(60)
+  contractStatus       String?               @map("contract_status") @db.VarChar(60)
   /// Phụ lục trỏ tới dự án này (annexes.project_id).
-  issuedAnnex       Annex?              @relation("AnnexIssuedProject")
+  issuedAnnex          Annex?                @relation("AnnexIssuedProject")
   /// Ngân sách V6.3 gắn dự án này (OGS-178).
-  budgets           Budget[]
+  budgets              Budget[]
   /// OGS-212 — Gia hạn: PRJ tiền nhiệm (PRJ cũ được gia hạn sang PRJ này). Khoá duy nhất → mỗi PRJ tối đa 1 PRJ kế nhiệm (máy chủ kiểm
   /// trước, DB chặn cuối). PRJ cũ bị xoá → NULL. Luật: src/lib/projects/client-project-model.ts.
-  predecessorProjectId String?        @unique @map("predecessor_project_id") @db.VarChar(30)
-  predecessorProject   SpaceProject?  @relation("ProjectRenewal", fields: [predecessorProjectId], references: [id], onDelete: SetNull)
+  predecessorProjectId String?               @unique @map("predecessor_project_id") @db.VarChar(30)
+  predecessorProject   SpaceProject?         @relation("ProjectRenewal", fields: [predecessorProjectId], references: [id], onDelete: SetNull)
   /// PRJ kế nhiệm (tối đa 1).
-  successorProject     SpaceProject?  @relation("ProjectRenewal")
+  successorProject     SpaceProject?         @relation("ProjectRenewal")
   /// OGS-212 — danh mục dịch vụ của dự án (Dịch vụ · PIC · Giá trị). Dự án cũ: 1 dòng theo serviceCategoryId (prisma/sql/2026-12-23-ogs212-*.sql).
   services             SpaceProjectService[]
   /// OGS-218 — Nhãn của PRJ khách: ghi 1 lần lúc cấp PRJ (theo phụ lục = Nhãn của phụ lục; theo hợp đồng = Nhãn chọn ở form cấp).
   /// Không có ô sửa. Nhãn bị xoá → NULL. Dự án cũ: điền từ phụ lục (prisma/sql/2026-12-23-ogs218-project-brand.sql), còn lại NULL —
   /// trang Nhãn nhận dự án NULL theo cách cũ (src/lib/crm/brand-page-server.ts brandIssuedProjectWhere).
-  brandId              String?        @map("brand_id") @db.VarChar(30)
-  brand                CustomerBrand? @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  brandId              String?               @map("brand_id") @db.VarChar(30)
+  brand                CustomerBrand?        @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  /// PRJ nhận việc vận hành sàn tự sinh của nhãn (OGS-215 — brand_ops_toggle.project_id).
+  opsToggles           BrandOpsToggle[]
 
   @@unique([spaceId, projectCode])
   @@index([spaceId])
@@ -3895,11 +3966,11 @@ model SpaceProjectCodeLog {
 }
 
 model SpaceProjectEpic {
-  workItemId String       @id @db.VarChar(30)
-  workItem   WorkItem     @relation(fields: [workItemId], references: [id], onDelete: Cascade)
-  projectId  String       @db.VarChar(30)
-  project    SpaceProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  sortOrder  Int          @default(0)
+  workItemId String                   @id @db.VarChar(30)
+  workItem   WorkItem                 @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  projectId  String                   @db.VarChar(30)
+  project    SpaceProject             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sortOrder  Int                      @default(0)
   /// Chỉ tiêu của dự án mà epic này phục vụ (nhiều–nhiều).
   targets    SpaceProjectEpicTarget[]
 
@@ -3936,21 +4007,21 @@ model WorkItemTarget {
 
 /// 1 chỉ tiêu số tự đặt tên của dự án (vd "Người đăng ký" 300 người). actual = số thực tế nhập tay (null = chưa nhập).
 model SpaceProjectTarget {
-  id          String       @id @default(cuid(2)) @db.VarChar(30)
-  projectId   String       @db.VarChar(30)
-  project     SpaceProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  name        String       @db.VarChar(80)
+  id          String                      @id @default(cuid(2)) @db.VarChar(30)
+  projectId   String                      @db.VarChar(30)
+  project     SpaceProject                @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name        String                      @db.VarChar(80)
   /// Đơn vị hiển thị sau số (vd "người", "đ"); "" = không có.
-  unit        String       @default("") @db.VarChar(20)
+  unit        String                      @default("") @db.VarChar(20)
   target      Float
   actual      Float?
   /// Trạng thái chỉ tiêu (EXC-1828) — mã Goal: ON_TRACK | AT_RISK | OFF_TRACK | DONE | PAUSED | CANCELLED; null = "Chưa cập nhật".
   /// Chọn tay ở check-in tuần / Sửa chỉ tiêu; không tự tính. SQL: prisma/manual-migrations/2026-11-27f-project-target-status.sql.
-  status      String?      @db.VarChar(20)
-  sortOrder   Int          @default(0)
-  updatedById String?      @db.VarChar(30)
-  createdAt   DateTime     @default(now()) @db.Timestamptz()
-  updatedAt   DateTime     @updatedAt @db.Timestamptz()
+  status      String?                     @db.VarChar(20)
+  sortOrder   Int                         @default(0)
+  updatedById String?                     @db.VarChar(30)
+  createdAt   DateTime                    @default(now()) @db.Timestamptz()
+  updatedAt   DateTime                    @updatedAt @db.Timestamptz()
   epics       SpaceProjectEpicTarget[]
   /// Story / Task gắn chỉ tiêu này (EXC-1791).
   workItems   WorkItemTarget[]
@@ -3983,15 +4054,15 @@ model IdeaTarget {
 /// 1 lần check-in dự án (EXC-1401; SQL: prisma/manual-migrations/2026-11-17a-project-check-in-learning.sql). Không sửa / xoá.
 /// status: ON_TRACK | AT_RISK | OFF_TRACK | DONE | PAUSED | CANCELLED (mã Goal, không nhận PENDING).
 model SpaceProjectCheckIn {
-  id        String       @id @default(cuid(2)) @db.VarChar(30)
-  projectId String       @db.VarChar(30)
-  project   SpaceProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  authorId  String       @db.VarChar(30)
-  author    User         @relation("SpaceProjectCheckInAuthor", fields: [authorId], references: [id])
-  status    String       @db.VarChar(20)
+  id        String                      @id @default(cuid(2)) @db.VarChar(30)
+  projectId String                      @db.VarChar(30)
+  project   SpaceProject                @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  authorId  String                      @db.VarChar(30)
+  author    User                        @relation("SpaceProjectCheckInAuthor", fields: [authorId], references: [id])
+  status    String                      @db.VarChar(20)
   /// Ghi chú ≤ 280 ký tự (null = không ghi).
-  note      String?      @db.VarChar(280)
-  createdAt DateTime     @default(now()) @db.Timestamptz()
+  note      String?                     @db.VarChar(280)
+  createdAt DateTime                    @default(now()) @db.Timestamptz()
   targets   SpaceProjectCheckInTarget[]
 
   @@index([projectId, createdAt(sort: Desc)])
@@ -4021,19 +4092,19 @@ model SpaceProjectCheckInTarget {
 
 /// Learning của dự án (giống GoalNote: tiêu đề + nội dung). kind: lần này chỉ LEARNING (để sau thêm RISK / DECISION).
 model SpaceProjectNote {
-  id        String       @id @default(cuid(2)) @db.VarChar(30)
-  projectId String       @db.VarChar(30)
-  project   SpaceProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  authorId  String       @db.VarChar(30)
-  author    User         @relation("SpaceProjectNoteAuthor", fields: [authorId], references: [id])
-  kind      String       @default("LEARNING") @db.VarChar(20)
-  title     String       @db.VarChar(200)
-  body      String?      @db.Text
+  id              String                @id @default(cuid(2)) @db.VarChar(30)
+  projectId       String                @db.VarChar(30)
+  project         SpaceProject          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  authorId        String                @db.VarChar(30)
+  author          User                  @relation("SpaceProjectNoteAuthor", fields: [authorId], references: [id])
+  kind            String                @default("LEARNING") @db.VarChar(20)
+  title           String                @db.VarChar(200)
+  body            String?               @db.Text
   /// Learning ghi ở bước 3 của check-in tuần (EXC-1758); null = Learning thêm ở tab Learnings.
   weeklyCheckInId String?               @db.VarChar(30)
   weeklyCheckIn   ProjectWeeklyCheckIn? @relation(fields: [weeklyCheckInId], references: [id], onDelete: SetNull)
-  createdAt DateTime     @default(now()) @db.Timestamptz()
-  updatedAt DateTime     @updatedAt @db.Timestamptz()
+  createdAt       DateTime              @default(now()) @db.Timestamptz()
+  updatedAt       DateTime              @updatedAt @db.Timestamptz()
 
   @@index([projectId, kind, createdAt])
   @@index([authorId])
@@ -4045,21 +4116,21 @@ model SpaceProjectNote {
 /// 1 dòng / (dự án, tuần) — weekStart = Thứ Hai (giờ VN). Sửa được đến hết CN của tuần đó; người gửi sau ghi đè.
 /// Luật thuần: src/lib/projects/weekly-check-in-model.ts.
 model ProjectWeeklyCheckIn {
-  id          String       @id @default(cuid(2)) @db.VarChar(30)
-  projectId   String       @db.VarChar(30)
-  project     SpaceProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  weekStart   DateTime     @db.Date
+  id          String                  @id @default(cuid(2)) @db.VarChar(30)
+  projectId   String                  @db.VarChar(30)
+  project     SpaceProject            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  weekStart   DateTime                @db.Date
   /// Trạng thái dự án chọn lúc check-in (mã Goal); null = không đổi.
-  status      String?      @db.VarChar(20)
+  status      String?                 @db.VarChar(20)
   /// Định hướng tuần sau.
-  direction   String       @default("") @db.Text
-  createdById String       @db.VarChar(30)
-  createdBy   User         @relation("ProjectWeeklyCheckInCreator", fields: [createdById], references: [id])
+  direction   String                  @default("") @db.Text
+  createdById String                  @db.VarChar(30)
+  createdBy   User                    @relation("ProjectWeeklyCheckInCreator", fields: [createdById], references: [id])
   /// Người gửi gần nhất (gửi lại trong tuần ghi đè).
-  updatedById String?      @db.VarChar(30)
-  updatedBy   User?        @relation("ProjectWeeklyCheckInUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
-  createdAt   DateTime     @default(now()) @db.Timestamptz()
-  updatedAt   DateTime     @updatedAt @db.Timestamptz()
+  updatedById String?                 @db.VarChar(30)
+  updatedBy   User?                   @relation("ProjectWeeklyCheckInUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime                @default(now()) @db.Timestamptz()
+  updatedAt   DateTime                @updatedAt @db.Timestamptz()
   targets     ProjectWeeklyTarget[]
   planItems   ProjectWeeklyPlanItem[]
   notes       SpaceProjectNote[]
@@ -4241,20 +4312,20 @@ model MemoryFolder {
 /// 1 file markdown. source: manual | upload | agent (người sửa được) · meeting | checkin | learning | plan (tự nạp, chỉ đọc).
 /// (source, sourceRef) = khoá nạp — nạp lại cùng nguồn cập nhật đúng file đó.
 model MemoryFile {
-  id          String              @id @default(cuid(2)) @db.VarChar(30)
-  folderId    String              @db.VarChar(30)
-  folder      MemoryFolder        @relation(fields: [folderId], references: [id], onDelete: Cascade)
-  name        String              @db.VarChar(200)
-  contentMd   String              @default("") @db.Text
+  id                 String              @id @default(cuid(2)) @db.VarChar(30)
+  folderId           String              @db.VarChar(30)
+  folder             MemoryFolder        @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  name               String              @db.VarChar(200)
+  contentMd          String              @default("") @db.Text
   /// 1–2 dòng; trống lúc lưu → tự lấy từ đoạn đầu (src/lib/corp-memory/model.ts autoSummary).
-  summary     String              @default("") @db.VarChar(500)
-  source      String              @default("manual") @db.VarChar(20)
-  sourceRef   String?             @db.VarChar(160)
-  createdById String?             @db.VarChar(30)
-  updatedById String?             @db.VarChar(30)
-  createdAt   DateTime            @default(now()) @db.Timestamptz()
-  updatedAt   DateTime            @updatedAt @db.Timestamptz()
-  versions    MemoryFileVersion[]
+  summary            String              @default("") @db.VarChar(500)
+  source             String              @default("manual") @db.VarChar(20)
+  sourceRef          String?             @db.VarChar(160)
+  createdById        String?             @db.VarChar(30)
+  updatedById        String?             @db.VarChar(30)
+  createdAt          DateTime            @default(now()) @db.Timestamptz()
+  updatedAt          DateTime            @updatedAt @db.Timestamptz()
+  versions           MemoryFileVersion[]
   /// Phiên trao đổi với Claude có file tóm tắt này (thư mục "Trao đổi").
   discussionSessions DiscussionSession[]
 
@@ -4426,25 +4497,27 @@ enum WorkWorkspace {
 
 /// Nhãn (brand) của khách (OGS-171) — chọn khi tạo việc Clients. Quản lý ở hồ sơ khách (thêm / đổi tên / ẩn). Ẩn = archivedAt.
 model CustomerBrand {
-  id          String    @id @default(cuid(2)) @db.VarChar(30)
-  customerId  String    @map("customer_id") @db.VarChar(30)
+  id          String      @id @default(cuid(2)) @db.VarChar(30)
+  customerId  String      @map("customer_id") @db.VarChar(30)
   customer    CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  name        String    @db.VarChar(120)
-  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(3)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  createdById String?   @map("created_by_id") @db.VarChar(30)
+  name        String      @db.VarChar(120)
+  archivedAt  DateTime?   @map("archived_at") @db.Timestamptz(3)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById String?     @map("created_by_id") @db.VarChar(30)
 
-  workItems WorkItem[]
+  workItems          WorkItem[]
   /// Báo giá có phiên bản của nhãn (OGS-176).
-  quotes    Quote[]
+  quotes             Quote[]
   /// Phụ lục V6.3 của nhãn (OGS-177).
-  annexes   Annex[]
+  annexes            Annex[]
   /// Kế hoạch ngân sách theo kỳ của nhãn (OGS-178).
-  budgetPlans BudgetPlan[]
+  budgetPlans        BudgetPlan[]
   /// PRJ khách cấp cho nhãn này (OGS-218 — space_project.brand_id).
-  projects    SpaceProject[]
+  projects           SpaceProject[]
   /// Brief đề xuất của nhãn (OGS-199 — 1–1, bảng brand_brief).
-  brief       BrandBrief?
+  brief              BrandBrief?
+  /// Bảng bật tắt sàn × nhóm của mẫu vận hành (OGS-215 — tab Vận hành sàn).
+  opsToggles         BrandOpsToggle[]
   /// Mục tiêu GMV / NMV của Nhãn theo năm (OGS-213): mục tiêu đang dùng, lịch sử upload, số thực tế nhập tay.
   salesTargets       BrandSalesTarget[]
   salesTargetUploads BrandSalesTargetUpload[]
@@ -4512,24 +4585,24 @@ enum QuoteConfirmationResult {
 /// Báo giá có phiên bản theo Nhãn của khách (OGS-176). Phiên bản tăng theo nhãn, bắt đầu 1. Từ CEO đã duyệt trở đi không sửa được file
 /// (trigger quotes_read_only ở prisma/sql/2026-12-19-ogs176-quotes.sql). Chuyển trạng thái luôn có điều kiện status = trạng thái cũ.
 model Quote {
-  id             String       @id @default(cuid(2)) @db.VarChar(30)
-  clientId       String       @map("client_id") @db.VarChar(30)
-  client         CrmCustomer  @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  brandId        String       @map("brand_id") @db.VarChar(30)
-  brand          CustomerBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  version        Int
-  fileUrl        String       @map("file_url") @db.VarChar(2000)
-  status         QuoteStatus  @default(DRAFT)
-  createdById    String       @map("created_by") @db.VarChar(30)
-  createdBy      User         @relation("QuoteCreatedBy", fields: [createdById], references: [id])
-  mgrApprovedById String?     @map("mgr_approved_by") @db.VarChar(30)
-  mgrApprovedBy  User?        @relation("QuoteMgrApprovedBy", fields: [mgrApprovedById], references: [id], onDelete: SetNull)
-  mgrApprovedAt  DateTime?    @map("mgr_approved_at") @db.Timestamptz(3)
-  ceoApprovedById String?     @map("ceo_approved_by") @db.VarChar(30)
-  ceoApprovedBy  User?        @relation("QuoteCeoApprovedBy", fields: [ceoApprovedById], references: [id], onDelete: SetNull)
-  ceoApprovedAt  DateTime?    @map("ceo_approved_at") @db.Timestamptz(3)
-  sentAt         DateTime?    @map("sent_at") @db.Timestamptz(3)
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  id              String        @id @default(cuid(2)) @db.VarChar(30)
+  clientId        String        @map("client_id") @db.VarChar(30)
+  client          CrmCustomer   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  brandId         String        @map("brand_id") @db.VarChar(30)
+  brand           CustomerBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  version         Int
+  fileUrl         String        @map("file_url") @db.VarChar(2000)
+  status          QuoteStatus   @default(DRAFT)
+  createdById     String        @map("created_by") @db.VarChar(30)
+  createdBy       User          @relation("QuoteCreatedBy", fields: [createdById], references: [id])
+  mgrApprovedById String?       @map("mgr_approved_by") @db.VarChar(30)
+  mgrApprovedBy   User?         @relation("QuoteMgrApprovedBy", fields: [mgrApprovedById], references: [id], onDelete: SetNull)
+  mgrApprovedAt   DateTime?     @map("mgr_approved_at") @db.Timestamptz(3)
+  ceoApprovedById String?       @map("ceo_approved_by") @db.VarChar(30)
+  ceoApprovedBy   User?         @relation("QuoteCeoApprovedBy", fields: [ceoApprovedById], references: [id], onDelete: SetNull)
+  ceoApprovedAt   DateTime?     @map("ceo_approved_at") @db.Timestamptz(3)
+  sentAt          DateTime?     @map("sent_at") @db.Timestamptz(3)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
   confirmation QuoteConfirmation?
   /// Phụ lục V6.3 soạn theo báo giá này (OGS-177).
@@ -4581,7 +4654,7 @@ model Annex {
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   /// Dự án trỏ ngược về phụ lục (space_project.annex_id).
-  issuedProject   SpaceProject? @relation("ProjectIssuedFromAnnex")
+  issuedProject SpaceProject? @relation("ProjectIssuedFromAnnex")
 
   @@index([clientId])
   @@index([brandId])
@@ -4706,47 +4779,47 @@ model CrmCustomer {
   createdAt DateTime @default(now()) @db.Timestamptz()
   updatedAt DateTime @updatedAt @db.Timestamptz()
 
-  spaceId      String         @db.VarChar(30)
-  space        Space          @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  ownerId      String?        @db.VarChar(30)
-  owner        User?          @relation("CustomerOwner", fields: [ownerId], references: [id])
+  spaceId         String            @db.VarChar(30)
+  space           Space             @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  ownerId         String?           @db.VarChar(30)
+  owner           User?             @relation("CustomerOwner", fields: [ownerId], references: [id])
   /// Mã khách. OGS-57: khách mới nhận CUS001… từ bộ đếm crm_code_counter (key "CUS", chỉ tăng, không dùng lại);
   /// khách cũ giữ mã KH000001… Không ai sửa được mã.
-  code         String?        @db.VarChar(20)
+  code            String?           @db.VarChar(20)
   /// Mã cũ (OGS-57) — nhập tự do (vd KH000123 từ hệ thống cũ), tìm được ở ô tìm kiếm. Không bắt buộc duy nhất.
-  legacyCode   String?        @db.VarChar(50)
+  legacyCode      String?           @db.VarChar(50)
   /// Tên chuẩn hoá (OGS-57): bỏ khoảng trắng đầu / cuối, gộp khoảng trắng, chữ thường — src/lib/crm/customer-name.ts.
   /// Dùng chặn trùng tên khi tạo / đổi tên / nhập file. KHÔNG unique (khách cũ có thể đã trùng). File SQL
   /// prisma/sql/2026-12-08-ogs57-crm-customer-cus.sql điền cho khách cũ.
-  normalizedName String         @default("") @db.VarChar(200)
+  normalizedName  String            @default("") @db.VarChar(200)
   /// Ngành (OGS-57) — danh mục Cài đặt CRM → Ngành. Null = chưa chọn.
-  industryId   String?        @db.VarChar(30)
-  industry     CrmIndustry?   @relation(fields: [industryId], references: [id], onDelete: SetNull)
+  industryId      String?           @db.VarChar(30)
+  industry        CrmIndustry?      @relation(fields: [industryId], references: [id], onDelete: SetNull)
   /// Trạng thái hồ sơ (OGS-57, Pipeline Stage): Pitching / Dealing contract / … — chọn tự do, không có luật chuyển.
   /// Bắt buộc khi tạo mới (mặc định Pitching); khách cũ được null (hiện "—").
   profileStatusId String?           @db.VarChar(30)
   profileStatus   CrmProfileStatus? @relation(fields: [profileStatusId], references: [id], onDelete: SetNull)
   /// Nguồn lead gốc của khách.
-  leadSourceId String?        @db.VarChar(30)
-  leadSource   CrmLeadSource? @relation(fields: [leadSourceId], references: [id], onDelete: SetNull)
+  leadSourceId    String?           @db.VarChar(30)
+  leadSource      CrmLeadSource?    @relation(fields: [leadSourceId], references: [id], onDelete: SetNull)
   /// Sản phẩm quan tâm chính (Hàng hoá của space).
 
   // Hồ sơ khách hàng
   /// CUSTOMER = Khách hàng (club) · PLAYER = Cơ thủ.
-  contactType      String                  @default("CUSTOMER") @db.VarChar(20)
+  contactType      String               @default("CUSTOMER") @db.VarChar(20)
   /// Sản phẩm Arena đã bán (tick tay): TABLE · SCOREBOARD · CLOTH · RETAIL.
-  country          String?                 @db.VarChar(100)
-  province         String?                 @db.VarChar(100)
+  country          String?              @db.VarChar(100)
+  province         String?              @db.VarChar(100)
   latitude         Float?
   longitude        Float?
-  startDate        DateTime?               @db.Date
+  startDate        DateTime?            @db.Date
   /// Người mang khách về (thành viên space).
-  referrerId       String?                 @db.VarChar(30)
-  referrer         User?                   @relation("CustomerReferrer", fields: [referrerId], references: [id], onDelete: SetNull)
+  referrerId       String?              @db.VarChar(30)
+  referrer         User?                @relation("CustomerReferrer", fields: [referrerId], references: [id], onDelete: SetNull)
   /// Mặt bằng: ALLEY = Hẻm · FRONTAGE = Mặt tiền.
   /// Diện tích mặt bằng (m²).
-  strengths        String?                 @db.Text
-  weaknesses       String?                 @db.Text
+  strengths        String?              @db.Text
+  weaknesses       String?              @db.Text
   campaignContacts CrmCampaignContact[]
   /// Sản phẩm khách đã dùng (nhập tay — EXC-1479).
 
@@ -4754,33 +4827,34 @@ model CrmCustomer {
   customFieldValues CustomFieldValue[]
 
   // Khách hàng là trung tâm: bình luận, hoạt động chăm sóc, lịch sử đổi thông tin
-  comments             Comment[]
-  activities           CustomerActivity[]
-  changeLogs           CustomerChangeLog[]
+  comments                Comment[]
+  activities              CustomerActivity[]
+  changeLogs              CustomerChangeLog[]
   /// Insight KH (EXC-2291) — nhận định ghi từ nút Gửi phản hồi, xem ở popup Kanban khách.
-  insights             CustomerInsight[]
+  insights                CustomerInsight[]
   /// Retail: hồ sơ club đối tác gắn với khách này (tuỳ chọn).
   /// Stage khách hàng (outreach, EXC-1953). Null = đang ở stage đầu tiên theo thứ tự (khách mới / khách cũ không chuyển dữ liệu).
-  customerStageId      String?                 @db.VarChar(30)
-  customerStage        CrmCustomerStage?       @relation(fields: [customerStageId], references: [id], onDelete: SetNull)
+  customerStageId         String?                  @db.VarChar(30)
+  customerStage           CrmCustomerStage?        @relation(fields: [customerStageId], references: [id], onDelete: SetNull)
   /// Nhóm khách hàng (EXC-2176) — 1 khách 1 nhóm, null = "Chưa có nhóm". Xoá nhóm → về trống.
-  customerGroupId      String?                 @db.VarChar(30)
-  customerGroup        CrmCustomerGroup?       @relation(fields: [customerGroupId], references: [id], onDelete: SetNull)
+  customerGroupId         String?                  @db.VarChar(30)
+  customerGroup           CrmCustomerGroup?        @relation(fields: [customerGroupId], references: [id], onDelete: SetNull)
   /// Product line khách đã dùng (EXC-2176) — nhập tay, chọn nhiều; khác 3 ô sản phẩm cũ (soldProducts, usedProducts, SP từ đơn).
-  productLines         CrmCustomerProductLine[]
+  productLines            CrmCustomerProductLine[]
   /// Tab "Dự án & Việc" (OGS-61): task / dự án gắn khách — bảng nối, gắn được khác space.
-  workItemLinks        CrmCustomerWorkItem[]
-  projectLinks         CrmCustomerProject[]
+  workItemLinks           CrmCustomerWorkItem[]
+  projectLinks            CrmCustomerProject[]
+  finInvoices             FinInvoice[]             @relation("FinInvoiceCustomer")
   /// Nhãn (brand) của khách (OGS-171).
-  brands               CustomerBrand[]
+  brands                  CustomerBrand[]
   /// Báo giá theo Nhãn (OGS-176).
-  quotes               Quote[]
+  quotes                  Quote[]
   /// Phụ lục V6.3 (OGS-177).
-  annexes              Annex[]
+  annexes                 Annex[]
   /// Hồ sơ vận hành Commerce của khách (OGS-80).
-  commerceOpsRecords   CommerceOpsRecord[]
+  commerceOpsRecords      CommerceOpsRecord[]
   /// Chiến dịch Media Ads của khách (OGS-81).
-  commerceAdsCampaigns CommerceAdsCampaign[]
+  commerceAdsCampaigns    CommerceAdsCampaign[]
   /// Booking creator / video của khách (OGS-82).
   commerceCreatorBookings CommerceCreatorBooking[]
   commerceVideoBookings   CommerceVideoBooking[]
@@ -4789,43 +4863,43 @@ model CrmCustomer {
   /// OGS-59 — Hồ sơ khách (tab "Thông tin & Đầu mối"). Mọi trường cho trống. Luật chuyển Active (pháp nhân + PIC + đầu mối
   /// chính còn hiệu lực hoặc lý do chưa xác định đầu mối): src/lib/crm/customer-info-model.ts.
   /// Pháp nhân ký HĐ — ô chữ tự do.
-  legalEntity          String?                 @db.VarChar(300)
-  brand                String?                 @db.VarChar(200)
+  legalEntity             String?                  @db.VarChar(300)
+  brand                   String?                  @db.VarChar(200)
   /// Bắt đầu bằng http:// hoặc https://.
-  website              String?                 @db.VarChar(500)
+  website                 String?                  @db.VarChar(500)
   /// Đối tác giới thiệu (danh mục Cài đặt CRM → Đối tác). Xoá đối tác đang có khách dùng bị chặn.
-  partnerId            String?                 @db.VarChar(30)
-  partner              CrmPartner?             @relation(fields: [partnerId], references: [id], onDelete: NoAction)
+  partnerId               String?                  @db.VarChar(30)
+  partner                 CrmPartner?              @relation(fields: [partnerId], references: [id], onDelete: NoAction)
   /// Lý do chưa xác định đầu mối — thay cho đầu mối chính khi chuyển Active.
-  contactUnknownReason String?                 @db.VarChar(1000)
+  contactUnknownReason    String?                  @db.VarChar(1000)
   /// MST, tên xuất hoá đơn, địa chỉ thanh toán: chỉ người có quyền "customer.billing.view" thấy / sửa — server lọc khỏi mọi
   /// dữ liệu trả về (src/lib/crm/customer-info-model.ts BILLING_FIELDS).
-  taxCode              String?                 @db.VarChar(50)
-  invoiceName          String?                 @db.VarChar(300)
-  billingAddress       String?                 @db.Text
+  taxCode                 String?                  @db.VarChar(50)
+  invoiceName             String?                  @db.VarChar(300)
+  billingAddress          String?                  @db.Text
   /// Team phụ trách khách (OGS-174, Anna chốt 19/12) — bảng teams V6.3 (OGS-166), KHÔNG phải phòng ban HR. Manager (vai v63_mgr, team
   /// = teams.manager_id) / Staff (User.team_id) chỉ mở khách gắn team mình (src/lib/tasks/work-view-model.ts customerViewWhere).
   /// null = chưa gắn team: chỉ CEO, Finance, người phụ trách thấy (khách cũ không gắn hàng loạt — Anna gắn từng khách). Khách mới nhận
   /// team của người tạo (User.team_id). CEO / Admin đổi ở hồ sơ khách. Team bị xoá → null. Chỉ 1 cột team_id trên khách (gộp OGS-169/170).
-  teamId               String?                 @map("team_id") @db.VarChar(30)
-  team                 Team?                   @relation("CustomerTeam", fields: [teamId], references: [id], onDelete: SetNull)
+  teamId                  String?                  @map("team_id") @db.VarChar(30)
+  team                    Team?                    @relation("CustomerTeam", fields: [teamId], references: [id], onDelete: SetNull)
   /// Trạng thái khách V6.3 (OGS-169) — NGUỒN ĐÚNG. "Trạng thái hồ sơ" cũ (profileStatusId) chỉ còn để màn cũ hiển thị, luôn được ghi
   /// theo ánh xạ ngược cùng lúc (setCustomerStatus). Đã hủy bắt buộc có lý do (CHECK crm_customer_cancel_reason_chk, file SQL OGS-169).
-  status               ClientStatus            @default(PITCHING) @map("status")
+  status                  ClientStatus             @default(PITCHING) @map("status")
   /// Lý do hủy — bắt buộc khi status = CANCELLED; rời Đã hủy vẫn giữ để tra cứu.
-  cancelReason         String?                 @map("cancel_reason") @db.Text
+  cancelReason            String?                  @map("cancel_reason") @db.Text
   /// Email nhận hoá đơn (OGS-169).
-  billingEmail         String?                 @map("billing_email") @db.VarChar(200)
+  billingEmail            String?                  @map("billing_email") @db.VarChar(200)
   /// Hạn thanh toán, số ngày ≥ 0 (OGS-169).
-  paymentTerm          Int?                    @map("payment_term")
+  paymentTerm             Int?                     @map("payment_term")
   /// Người tạo — tự ghi khi tạo (khách cũ: null).
-  createdById          String?                 @db.VarChar(30)
-  createdBy            User?                   @relation("CustomerCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById             String?                  @db.VarChar(30)
+  createdBy               User?                    @relation("CustomerCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   /// Đầu mối (nhiều người liên hệ) — xoá khách thì xoá theo.
-  contacts             CrmCustomerContact[]
+  contacts                CrmCustomerContact[]
   /// Link Facebook / Link Google Maps (EXC-2195) — link http(s) người dán, khác ô "Vị trí (Maps)" (latitude / longitude).
-  facebookUrl          String?                 @db.VarChar(500)
-  googleMapsUrl        String?                 @db.VarChar(500)
+  facebookUrl             String?                  @db.VarChar(500)
+  googleMapsUrl           String?                  @db.VarChar(500)
   /// Mốc ngày dùng thử / dùng chính thức CRM, ARX (EXC-2196) — nhập tay ở panel Kanban / Sheet, chỉ ngày (không giờ). Dashboard đếm theo PIC.
   /// Ngày sử dụng Ranking (EXC-2237) — cùng cách với 4 mốc trên; stage có thể tự điền (dateFieldId = "milestone:ranking").
 
@@ -4905,16 +4979,16 @@ model CrmPartner {
 }
 
 model CrmCustomerStage {
-  id        String   @id @default(cuid(2)) @db.VarChar(30)
-  spaceId   String   @db.VarChar(30)
-  space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  name      String   @db.VarChar(100)
-  order     Int      @default(0)
-  createdAt DateTime @default(now()) @db.Timestamptz()
+  id          String   @id @default(cuid(2)) @db.VarChar(30)
+  spaceId     String   @db.VarChar(30)
+  space       Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  name        String   @db.VarChar(100)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now()) @db.Timestamptz()
   /// EXC-2218: trường tuỳ chỉnh dạng Ngày của khách được tự điền ngày hôm nay khi khách được kéo vào stage này.
   /// Không khoá ngoại: trường bị xoá / đổi kiểu thì coi như "Không điền" (spec mục 9).
   /// EXC-2237: cũng lưu mã mốc cố định của khách (vd "milestone:ranking" → cột rankingDate), xem customer-stage-model.ts.
-  dateFieldId String? @db.VarChar(30)
+  dateFieldId String?  @db.VarChar(30)
 
   customers CrmCustomer[]
 
@@ -5005,13 +5079,13 @@ model CrmServiceCategory {
   active    Boolean  @default(true)
   createdAt DateTime @default(now()) @db.Timestamptz()
 
-  deals WorkItem[]
+  deals            WorkItem[]
   /// Việc (không phải Deal) dùng dịch vụ này (OGS-171).
-  workItems WorkItem[] @relation("WorkItemService")
+  workItems        WorkItem[]            @relation("WorkItemService")
   /// Dự án dùng dịch vụ này (OGS-35).
-  projects SpaceProject[]
+  projects         SpaceProject[]
   /// Dòng dịch vụ của dự án (OGS-212).
-  projectServices SpaceProjectService[]
+  projectServices  SpaceProjectService[]
   /// Mẫu quy trình của loại dịch vụ này (OGS-67).
   processTemplates ProcessTemplate[]
 
@@ -5274,23 +5348,23 @@ enum HrAssignmentRole {
 /// Phòng ban (cây theo parentId — không được tạo vòng lặp). Trưởng phòng (OGS-21): tối đa 1 người, không bắt buộc; chọn người
 /// chưa thuộc phòng → tự thêm vào phòng dạng kiêm nhiệm; người rời phòng → xoá trưởng phòng (src/lib/hr/org-server.ts).
 model HrDepartment {
-  id        String   @id @default(cuid(2)) @db.VarChar(30)
-  name      String   @db.VarChar(120)
-  parentId  String?  @db.VarChar(30)
-  parent    HrDepartment?  @relation("HrDepartmentTree", fields: [parentId], references: [id], onDelete: Restrict)
-  children  HrDepartment[] @relation("HrDepartmentTree")
-  headEmployeeId String?   @db.VarChar(30)
-  head           Employee? @relation("HrDepartmentHead", fields: [headEmployeeId], references: [id], onDelete: SetNull)
-  isActive  Boolean  @default(true)
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now()) @db.Timestamptz()
-  updatedAt DateTime @updatedAt @db.Timestamptz()
+  id             String         @id @default(cuid(2)) @db.VarChar(30)
+  name           String         @db.VarChar(120)
+  parentId       String?        @db.VarChar(30)
+  parent         HrDepartment?  @relation("HrDepartmentTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children       HrDepartment[] @relation("HrDepartmentTree")
+  headEmployeeId String?        @db.VarChar(30)
+  head           Employee?      @relation("HrDepartmentHead", fields: [headEmployeeId], references: [id], onDelete: SetNull)
+  isActive       Boolean        @default(true)
+  sortOrder      Int            @default(0)
+  createdAt      DateTime       @default(now()) @db.Timestamptz()
+  updatedAt      DateTime       @updatedAt @db.Timestamptz()
 
   employees   Employee[]           @relation("EmployeePrimaryDepartment")
   memberships EmployeeDepartment[]
   jobTitles   HrJobTitle[]
   /// Việc gắn team này (OGS-171).
-  workItems   WorkItem[] @relation("WorkItemTeam")
+  workItems   WorkItem[]           @relation("WorkItemTeam")
 
   @@index([parentId])
   @@index([headEmployeeId])
@@ -5398,42 +5472,42 @@ model HrScope {
 /// Hồ sơ nhân viên. code: bắt buộc khi HR thêm / sửa (S3), để trống với hồ sơ tự tạo từ User. workEmail lưu chữ thường
 /// (so trùng không phân biệt hoa thường); hồ sơ tự tạo từ User chưa có email → null, HR sửa thì bắt buộc nhập.
 model Employee {
-  id          String         @id @default(cuid(2)) @db.VarChar(30)
-  code        String?        @unique @db.VarChar(30)
-  fullName    String         @db.VarChar(120)
-  workEmail   String?        @unique @db.VarChar(255)
-  userId      String?        @unique @db.VarChar(30)
-  user        User?          @relation("EmployeeUser", fields: [userId], references: [id], onDelete: SetNull)
+  id             String          @id @default(cuid(2)) @db.VarChar(30)
+  code           String?         @unique @db.VarChar(30)
+  fullName       String          @db.VarChar(120)
+  workEmail      String?         @unique @db.VarChar(255)
+  userId         String?         @unique @db.VarChar(30)
+  user           User?           @relation("EmployeeUser", fields: [userId], references: [id], onDelete: SetNull)
   /// Phòng chính (OGS-21). Phòng kiêm nhiệm: EmployeeDepartment.
-  departmentId String?       @db.VarChar(30)
-  department  HrDepartment?  @relation("EmployeePrimaryDepartment", fields: [departmentId], references: [id], onDelete: Restrict)
-  jobTitleId  String?        @db.VarChar(30)
-  jobTitle    HrJobTitle?    @relation(fields: [jobTitleId], references: [id], onDelete: Restrict)
-  levelId     String?        @db.VarChar(30)
-  level       HrJobLevel?    @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  departmentId   String?         @db.VarChar(30)
+  department     HrDepartment?   @relation("EmployeePrimaryDepartment", fields: [departmentId], references: [id], onDelete: Restrict)
+  jobTitleId     String?         @db.VarChar(30)
+  jobTitle       HrJobTitle?     @relation(fields: [jobTitleId], references: [id], onDelete: Restrict)
+  levelId        String?         @db.VarChar(30)
+  level          HrJobLevel?     @relation(fields: [levelId], references: [id], onDelete: Restrict)
   /// Loại nhân sự (OGS-89, không bắt buộc).
   employeeTypeId String?         @db.VarChar(30)
   employeeType   HrEmployeeType? @relation(fields: [employeeTypeId], references: [id], onDelete: Restrict)
   /// Quản lý trực tiếp — không được tạo vòng lặp (kiểm ở server).
-  managerId   String?        @db.VarChar(30)
-  manager     Employee?      @relation("EmployeeManager", fields: [managerId], references: [id], onDelete: SetNull)
-  reports     Employee[]     @relation("EmployeeManager")
-  status      EmployeeStatus @default(ACTIVE)
-  startDate   DateTime?      @db.Date
-  createdAt   DateTime       @default(now()) @db.Timestamptz()
-  updatedAt   DateTime       @updatedAt @db.Timestamptz()
+  managerId      String?         @db.VarChar(30)
+  manager        Employee?       @relation("EmployeeManager", fields: [managerId], references: [id], onDelete: SetNull)
+  reports        Employee[]      @relation("EmployeeManager")
+  status         EmployeeStatus  @default(ACTIVE)
+  startDate      DateTime?       @db.Date
+  createdAt      DateTime        @default(now()) @db.Timestamptz()
+  updatedAt      DateTime        @updatedAt @db.Timestamptz()
 
-  secondaryManagers EmployeeSecondaryManager[] @relation("SecondaryManagerOf")
-  secondaryReports  EmployeeSecondaryManager[] @relation("SecondaryManagerIs")
-  personal          EmployeePersonal?
-  contracts         EmployeeContract[]
-  assignments       HrChannelAssignment[]
-  history           EmployeeHistory[]
+  secondaryManagers    EmployeeSecondaryManager[] @relation("SecondaryManagerOf")
+  secondaryReports     EmployeeSecondaryManager[] @relation("SecondaryManagerIs")
+  personal             EmployeePersonal?
+  contracts            EmployeeContract[]
+  assignments          HrChannelAssignment[]
+  history              EmployeeHistory[]
   /// Lương (OGS-68) — CHỈ đọc qua src/lib/hr/salary-server.ts sau khi kiểm quyền hr.salary. Không include ở truy vấn hồ sơ khác.
-  salaries          EmployeeSalary[]
-  taxInsurance      EmployeeTaxInsurance?
+  salaries             EmployeeSalary[]
+  taxInsurance         EmployeeTaxInsurance?
   secondaryDepartments EmployeeDepartment[]
-  headOfDepartments    HrDepartment[]       @relation("HrDepartmentHead")
+  headOfDepartments    HrDepartment[]             @relation("HrDepartmentHead")
   /// Việc HR & FIN có nhắc tới nhân viên này (OGS-148).
   relatedWorkItems     WorkItemEmployee[]
 
@@ -5655,6 +5729,9 @@ model ProcessTemplateVersion {
   template   ProcessTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
   version    Int
   createdAt  DateTime        @default(now()) @db.Timestamptz()
+  /// OGS-215 — lịch sử nạp phiên bản (màn xem mẫu của CEO): ai nạp (chữ — nạp bằng script dữ liệu), ghi chú thay đổi.
+  loadedBy   String?         @map("loaded_by") @db.VarChar(120)
+  note       String?         @db.Text
 
   steps        ProcessTemplateStep[]
   applications ProjectTemplateApplication[]
@@ -5676,6 +5753,20 @@ model ProcessTemplateStep {
   offsetDays  Int                    @default(0)
   picRole     String?                @db.VarChar(30)
   description String?                @db.Text
+  /// ── OGS-215 (mẫu checklist E-com) — trống với mẫu cũ. Luật: src/lib/ecom-ops/ecom-ops-model.ts. CHECK: 2026-12-23-ogs215-ecom-ops.sql.
+  /// once | daily | weekly | monthly | campaign | event
+  cycle         String?              @db.VarChar(10)
+  /// D | FRI | M5 | D-n | D+n (n ở dueOffset)
+  dueCode       String?              @map("due_code") @db.VarChar(4)
+  dueOffset     Int                  @default(0) @map("due_offset")
+  /// Giờ hạn "HH:mm" (giờ VN) — mặc định 17:00.
+  dueTime       String               @default("17:00") @map("due_time") @db.VarChar(5)
+  /// shopee | tiktok | all (mỗi sàn 1 việc) | none (cả nhãn)
+  platform      String?              @db.VarChar(10)
+  /// OPS | CAM | ADS | LIVE | AFF_VID | REP
+  opsGroup      String?              @map("group") @db.VarChar(10)
+  /// Bước cha (checklist): bước có parentStepKey = mục checklist (việc con), không có = việc cha.
+  parentStepKey String?              @map("parent_step_key") @db.VarChar(60)
 
   applications ProjectTemplateApplication[]
 
@@ -5705,6 +5796,42 @@ model ProjectTemplateApplication {
   @@index([stepId])
   @@index([createdById])
   @@map("project_template_application")
+}
+
+/// OGS-215 — bảng bật tắt mẫu vận hành theo nhãn (tab "Vận hành sàn" của trang Nhãn hàng): mỗi dòng = 1 sàn × 1 nhóm của 1 mẫu. Bỏ tick →
+/// kỳ sau không sinh, việc đã sinh giữ nguyên. project_id = PRJ nhận việc (cùng giá trị trên mọi dòng của nhãn). Ghi: Manager / Admin.
+model BrandOpsToggle {
+  id           String         @id @default(cuid(2)) @db.VarChar(30)
+  brandId      String         @map("brand_id") @db.VarChar(30)
+  brand        CustomerBrand  @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  templateCode String         @map("template_code") @db.VarChar(40)
+  /// shopee | tiktok
+  platform     String         @db.VarChar(10)
+  /// OPS | CAM | ADS | LIVE | AFF_VID | REP
+  opsGroup     String         @map("group") @db.VarChar(10)
+  enabled      Boolean        @default(false)
+  projectId    String?        @map("project_id") @db.VarChar(30)
+  project      SpaceProject?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  updatedById  String?        @map("updated_by") @db.VarChar(30)
+  updatedBy    User?          @relation("BrandOpsToggleUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([brandId, templateCode, platform, opsGroup])
+  @@index([projectId])
+  @@index([updatedById])
+  @@map("brand_ops_toggle")
+}
+
+/// OGS-215 — ngày nghỉ lễ (việc ngày / tuần không sinh, việc tháng dời sang ngày làm việc kế tiếp). Nạp sẵn lịch lễ VN 2027 ở
+/// prisma/sql/2026-12-23-ogs215-ecom-ops.sql; chưa có màn nhập. Luật lịch: src/lib/recurrence/work-calendar-model.ts.
+model Holiday {
+  id   String   @id @default(cuid(2)) @db.VarChar(30)
+  date DateTime @unique @db.Date
+  name String   @db.VarChar(120)
+  year Int
+
+  @@index([year])
+  @@map("holiday")
 }
 
 // ===== Lương nhân viên (OGS-68) — chỉ quyền hr.salary (role "HR" / "CEO"; Admin không tự có). Đọc / ghi DUY NHẤT ở
@@ -5797,32 +5924,32 @@ enum ImportBatchStatus {
 }
 
 model ImportBatch {
-  id           String            @id @default(cuid(2)) @db.VarChar(30)
+  id             String            @id @default(cuid(2)) @db.VarChar(30)
   /// Mã lô IMP-YYYYMMDD-NNN (ngày giờ VN) — tên file báo cáo đối soát <mã lô>.xlsx.
-  code         String            @unique @db.VarChar(30)
+  code           String            @unique @db.VarChar(30)
   /// Nguồn đã chạy trong lô: SALES, HR (sau OGS-69: FIN_OPS, FIN_MODEL).
-  sources      String[]          @db.VarChar(30)
-  status       ImportBatchStatus @default(RUNNING)
-  startedAt    DateTime          @default(now()) @db.Timestamptz()
-  finishedAt   DateTime?         @db.Timestamptz()
-  rolledBackAt DateTime?         @db.Timestamptz()
+  sources        String[]          @db.VarChar(30)
+  status         ImportBatchStatus @default(RUNNING)
+  startedAt      DateTime          @default(now()) @db.Timestamptz()
+  finishedAt     DateTime?         @db.Timestamptz()
+  rolledBackAt   DateTime?         @db.Timestamptz()
   /// Số liệu đối soát (theo nguồn / sheet, tổng tiền theo tháng, lỗi giữa chừng) — src/lib/import/types.ts BatchSummary.
-  summary      Json?
+  summary        Json?
   /// Tên người chạy lệnh (chữ tự do, không phải tài khoản OS).
-  createdBy    String            @db.VarChar(120)
+  createdBy      String            @db.VarChar(120)
   /// OGS-92 — loại lô: null = lệnh import OGS-70; "CUSTOMERS_ONLY" = màn Cài đặt CRM → Nhập khách (chỉ tạo khách).
   /// OGS-206 — "CUSTOMER" = Hệ thống → Nhập dữ liệu lần đầu, loại Khách hàng (tối đa 1 lô DONE — index import_batch_first_import_done_uq).
-  kind          String?   @db.VarChar(30)
+  kind           String?           @db.VarChar(30)
   /// OGS-92 — space CRM nhận khách (lô của màn Nhập khách). Không khoá ngoại.
-  spaceId       String?   @db.VarChar(30)
+  spaceId        String?           @db.VarChar(30)
   /// OGS-92 — tên file đã tải + mã băm sha256 (hex) của file.
-  fileName      String?   @db.VarChar(255)
-  fileHash      String?   @db.VarChar(64)
+  fileName       String?           @db.VarChar(255)
+  fileHash       String?           @db.VarChar(64)
   /// OGS-92 — người bấm Nhập (id User, không khoá ngoại) + lúc xác nhận. Cũng là người tải file (cùng phiên, cùng file).
-  confirmedById String?   @db.VarChar(30)
-  confirmedAt   DateTime? @db.Timestamptz()
+  confirmedById  String?           @db.VarChar(30)
+  confirmedAt    DateTime?         @db.Timestamptz()
   /// OGS-92 — người bấm Hoàn tác (id User, không khoá ngoại); lúc hoàn tác = rolledBackAt.
-  rolledBackById String?  @db.VarChar(30)
+  rolledBackById String?           @db.VarChar(30)
 
   records ImportRecord[]
 
@@ -5968,36 +6095,62 @@ model FinContract {
 
 /// OGS-182: loại tiền của hóa đơn. Chỉ REVENUE cộng vào Doanh thu ghi nhận (báo cáo DT/CP/LN, KPI doanh thu CEO) — luật ở
 /// src/lib/finance/finance-catalog.ts countsAsRevenue.
+/// OGS-203: thêm FINANCIAL_INCOME (Thu nhập tài chính) và OTHER_INCOME (Thu nhập khác) theo file FO; nhãn REVENUE đổi thành "Dịch vụ"
+/// (giữ giá trị). 2 loại mới chưa cộng vào Doanh thu ghi nhận (Anna — spec OGS-203 mục 12).
 enum FinRevenueType {
-  REVENUE // Doanh thu
+  REVENUE // Dịch vụ (trước OGS-203: "Doanh thu")
   DEPOSIT // Đặt cọc
   COLLECTION_3388 // Thu hộ (TK 3388)
+  FINANCIAL_INCOME // Thu nhập tài chính
+  OTHER_INCOME // Thu nhập khác
 }
 
-/// Hóa đơn INV-YYYY-### — đúng 1 hợp đồng (khóa ngoại không rỗng). Khóa kỳ theo issueDate.
+/// OGS-203: Hình thức thu của hóa đơn — bắt buộc với hóa đơn mới, hóa đơn cũ để NULL (không tự điền).
+enum FinPaymentMethod {
+  TRANSFER // Chuyển khoản
+  OFFSET // Cấn trừ
+  ACCEPTANCE_DEDUCTION // Giảm trừ theo nghiệm thu
+  DEPOSIT // Deposit
+}
+
+/// Hóa đơn INV-YYYY-### (= "Thu" của Finance — OGS-203). Khóa kỳ theo issueDate.
+/// OGS-203: hợp đồng và dự án KHÔNG bắt buộc ("Không gắn"); Khách hàng bắt buộc với hóa đơn mới (hóa đơn cũ NULL → Client suy qua hợp
+/// đồng → dự án như OGS-201). client_request_id chống bấm Lưu 2 lần (gửi lại cùng mã → trả bản ghi đã tạo, không tốn mã INV).
 model FinInvoice {
-  id          String      @id @default(cuid(2)) @db.VarChar(30)
-  code        String      @unique @db.VarChar(20)
-  contractId  String      @db.VarChar(30)
-  contract    FinContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
-  invoiceNo   String?     @db.VarChar(60)
-  issueDate   DateTime?   @db.Date
-  dueDate     DateTime?   @db.Date
-  amountExVat Decimal     @default(0) @db.Decimal(18, 0)
-  vatRate     Decimal     @default(10) @db.Decimal(5, 2)
-  docUrl      String?     @db.VarChar(1000)
-  note        String?     @db.Text
+  id              String            @id @default(cuid(2)) @db.VarChar(30)
+  code            String            @unique @db.VarChar(20)
+  contractId      String?           @db.VarChar(30)
+  contract        FinContract?      @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  customerId      String?           @map("customer_id") @db.VarChar(30)
+  customer        CrmCustomer?      @relation("FinInvoiceCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  projectId       String?           @map("project_id") @db.VarChar(30)
+  project         SpaceProject?     @relation("FinInvoiceProject", fields: [projectId], references: [id], onDelete: SetNull)
+  /// Đợt thu (vd "Đợt 1", "T11/2026") — chữ tự do.
+  installment     String?           @db.VarChar(60)
+  /// Service Period — kỳ dịch vụ của hóa đơn (vd "01/11–30/11/2026"), chữ tự do.
+  servicePeriod   String?           @map("service_period") @db.VarChar(120)
+  paymentMethod   FinPaymentMethod? @map("payment_method")
+  clientRequestId String?           @unique @map("client_request_id") @db.VarChar(64)
+  invoiceNo       String?           @db.VarChar(60)
+  issueDate       DateTime?         @db.Date
+  dueDate         DateTime?         @db.Date
+  amountExVat     Decimal           @default(0) @db.Decimal(18, 0)
+  vatRate         Decimal           @default(10) @db.Decimal(5, 2)
+  docUrl          String?           @db.VarChar(1000)
+  note            String?           @db.Text
   /// OGS-182: Loại doanh thu — bắt buộc, mặc định REVENUE. Hóa đơn cũ được gắn lại qua lệnh chuyển dữ liệu có duyệt
   /// (npm run data:v63 — src/lib/import/data-fix*.ts), không sửa bằng SQL tự chạy.
-  revenueType FinRevenueType @default(REVENUE) @map("revenue_type")
-  createdById String?     @db.VarChar(30)
-  createdBy   User?       @relation("FinInvoiceCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt   DateTime    @default(now()) @db.Timestamptz()
-  updatedAt   DateTime    @updatedAt @db.Timestamptz()
+  revenueType     FinRevenueType    @default(REVENUE) @map("revenue_type")
+  createdById     String?           @db.VarChar(30)
+  createdBy       User?             @relation("FinInvoiceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime          @default(now()) @db.Timestamptz()
+  updatedAt       DateTime          @updatedAt @db.Timestamptz()
 
   legs FinInvoiceLeg[]
 
   @@index([contractId])
+  @@index([customerId])
+  @@index([projectId])
   @@index([issueDate])
   @@index([createdById])
   @@map("fin_invoice")
@@ -6029,38 +6182,88 @@ model FinInvoiceLeg {
 
 /// Khoản chi EXP-YYYY-#### — gắn hợp đồng (tùy chọn) thì tính vào COGS của hợp đồng đó. Khóa kỳ theo date.
 model FinExpense {
-  id                String              @id @default(cuid(2)) @db.VarChar(30)
-  code              String              @unique @db.VarChar(20)
-  date              DateTime            @db.Date
-  vendorId          String?             @db.VarChar(30)
-  vendor            FinVendor?          @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  id                String                 @id @default(cuid(2)) @db.VarChar(30)
+  code              String                 @unique @db.VarChar(20)
+  date              DateTime               @db.Date
+  vendorId          String?                @db.VarChar(30)
+  vendor            FinVendor?             @relation(fields: [vendorId], references: [id], onDelete: Restrict)
   /// OGS-85: cho phép trống ở DB (chỉ dữ liệu giả / import) — form tạo / sửa vẫn bắt buộc chọn. Trống = "Chưa phân loại" ở báo cáo DT/CP/LN.
-  costCenterId      String?             @db.VarChar(30)
-  costCenter        FinCostCenter?      @relation(fields: [costCenterId], references: [id], onDelete: Restrict)
-  contractId        String?             @db.VarChar(30)
-  contract          FinContract?        @relation(fields: [contractId], references: [id], onDelete: Restrict)
-  description       String              @default("") @db.Text
-  amountExVat       Decimal             @default(0) @db.Decimal(18, 0)
-  vatRate           Decimal             @default(10) @db.Decimal(5, 2)
+  costCenterId      String?                @db.VarChar(30)
+  costCenter        FinCostCenter?         @relation(fields: [costCenterId], references: [id], onDelete: Restrict)
+  contractId        String?                @db.VarChar(30)
+  contract          FinContract?           @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  description       String                 @default("") @db.Text
+  amountExVat       Decimal                @default(0) @db.Decimal(18, 0)
+  vatRate           Decimal                @default(10) @db.Decimal(5, 2)
   /// Giao dịch NH chiều Ra (tùy chọn).
-  bankTransactionId String?             @db.VarChar(30)
-  bankTransaction   FinBankTransaction? @relation(fields: [bankTransactionId], references: [id], onDelete: Restrict)
-  docUrl            String?             @db.VarChar(1000)
+  bankTransactionId String?                @db.VarChar(30)
+  bankTransaction   FinBankTransaction?    @relation(fields: [bankTransactionId], references: [id], onDelete: Restrict)
+  docUrl            String?                @db.VarChar(1000)
+  /// OGS-203: Category / Sub-category theo file FO — NULL với khoản chi cũ ("Chưa phân loại"), bắt buộc với khoản chi mới.
+  /// Sub-category in_pnl = false (334, 3383, 3335, 3331, 242) → khoản chi KHÔNG vào P&L (pnlExpenseWhere — finance-scope.ts).
+  categoryId        String?                @map("category_id") @db.VarChar(30)
+  category          FinExpenseCategory?    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  subCategoryId     String?                @map("sub_category_id") @db.VarChar(30)
+  subCategory       FinExpenseSubCategory? @relation(fields: [subCategoryId], references: [id], onDelete: Restrict)
+  /// PIT % (0 | 10) và tiền PIT = tiền trước VAT × % / 100 làm tròn đồng — chỉ để báo cáo, không đổi số tiền phải trả.
+  pitRate           Int                    @default(0) @map("pit_rate") @db.SmallInt
+  pitAmount         Decimal                @default(0) @map("pit_amount") @db.Decimal(18, 0)
   /// OGS-202: Hạn thanh toán (Payment Due Date) — không bắt buộc. Tính tuổi nợ phải trả (AR & AP Tracker); trống = "Chưa đến hạn".
   /// "Đã trả" = đã nối giao dịch NH chiều Ra (chưa có paid / paid_date). DB đang chạy: prisma/sql/2026-12-23-ogs202-expense-due-date-recon-perm.sql.
-  dueDate           DateTime?           @map("due_date") @db.Date
-  createdById       String?             @db.VarChar(30)
-  createdBy         User?               @relation("FinExpenseCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt         DateTime            @default(now()) @db.Timestamptz()
-  updatedAt         DateTime            @updatedAt @db.Timestamptz()
+  dueDate           DateTime?              @map("due_date") @db.Date
+  clientRequestId   String?                @unique @map("client_request_id") @db.VarChar(64)
+  createdById       String?                @db.VarChar(30)
+  createdBy         User?                  @relation("FinExpenseCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt         DateTime               @default(now()) @db.Timestamptz()
+  updatedAt         DateTime               @updatedAt @db.Timestamptz()
 
   @@index([date])
   @@index([vendorId])
   @@index([costCenterId])
   @@index([contractId])
   @@index([bankTransactionId])
+  @@index([categoryId])
+  @@index([subCategoryId])
   @@index([createdById])
   @@map("fin_expense")
+}
+
+/// OGS-203: Category chi theo file FO (03. OGS_FIN_Operations_Master, tab 02 COA & Cost Centers, mục C) — cố định 4 dòng, nạp bằng
+/// prisma/sql/2026-12-23-ogs203-fin-expense-categories.sql. Không có màn sửa.
+model FinExpenseCategory {
+  id        String   @id @db.VarChar(30)
+  code      String   @unique @db.VarChar(30)
+  name      String   @db.VarChar(120)
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  subCategories FinExpenseSubCategory[]
+  expenses      FinExpense[]
+
+  @@map("fin_expense_category")
+}
+
+/// OGS-203: Sub-category chi — mỗi dòng gắn 1 Account_Code; in_pnl = "Ghi P&L". Finance thêm dòng mới ở form Nhập Chi ("+ Thêm mới").
+/// Không trùng tên trong cùng Category.
+model FinExpenseSubCategory {
+  id          String             @id @default(cuid(2)) @db.VarChar(30)
+  categoryId  String             @map("category_id") @db.VarChar(30)
+  category    FinExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  name        String             @db.VarChar(120)
+  accountCode String             @map("account_code") @db.VarChar(20)
+  inPnl       Boolean            @default(true) @map("in_pnl")
+  active      Boolean            @default(true)
+  sortOrder   Int                @default(1000) @map("sort_order")
+  createdById String?            @map("created_by_id") @db.VarChar(30)
+  createdBy   User?              @relation("FinExpenseSubCategoryCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  expenses FinExpense[]
+
+  @@unique([categoryId, name])
+  @@index([createdById])
+  @@map("fin_expense_sub_category")
 }
 
 /// Giao dịch ngân hàng BNK-YYYY-#### — direction IN (Vào) | OUT (Ra). Khóa kỳ theo date.
@@ -6132,9 +6335,9 @@ model HubCompanyInfo {
   content      String?      @db.Text
   /// Bộ phận (OGS-207) — chỉ để LỌC, không phân quyền: all (Tất cả bộ phận) | ceo | commercial | fin | people. CHECK ở
   /// prisma/sql/2026-12-21-ogs207-hub-department-group.sql.
-  department   String @default("all") @db.VarChar(20)
+  department   String       @default("all") @db.VarChar(20)
   /// Nhóm (chip) của tab (OGS-207) — key trong HUB_GROUPS (hub-model.ts). Bắt buộc khi Thêm / Sửa; dữ liệu cũ không khớp nhóm → null.
-  groupKey     String? @map("group_key") @db.VarChar(30)
+  groupKey     String?      @map("group_key") @db.VarChar(30)
   sharingLevel SharingLevel @default(INTERNAL) @map("sharing_level")
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
@@ -6171,9 +6374,9 @@ model HubTemplate {
   content        String?              @db.Text
   /// Bộ phận (OGS-207) — chỉ để LỌC, không phân quyền: all (Tất cả bộ phận) | ceo | commercial | fin | people. CHECK ở
   /// prisma/sql/2026-12-21-ogs207-hub-department-group.sql.
-  department     String @default("all") @db.VarChar(20)
+  department     String               @default("all") @db.VarChar(20)
   /// Nhóm (chip) của tab (OGS-207) — key trong HUB_GROUPS (hub-model.ts). Bắt buộc khi Thêm / Sửa; dữ liệu cũ không khớp nhóm → null.
-  groupKey       String? @map("group_key") @db.VarChar(30)
+  groupKey       String?              @map("group_key") @db.VarChar(30)
   sharingLevel   SharingLevel         @default(INTERNAL) @map("sharing_level")
   createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz()
@@ -6223,9 +6426,9 @@ model HubTraining {
   seedKey         String?           @unique @map("seed_key") @db.VarChar(40)
   /// Bộ phận (OGS-207) — chỉ để LỌC, không phân quyền: all (Tất cả bộ phận) | ceo | commercial | fin | people. CHECK ở
   /// prisma/sql/2026-12-21-ogs207-hub-department-group.sql.
-  department      String @default("all") @db.VarChar(20)
+  department      String            @default("all") @db.VarChar(20)
   /// Nhóm (chip) của tab (OGS-207) — key trong HUB_GROUPS (hub-model.ts). Bắt buộc khi Thêm / Sửa; dữ liệu cũ không khớp nhóm → null.
-  groupKey        String? @map("group_key") @db.VarChar(30)
+  groupKey        String?           @map("group_key") @db.VarChar(30)
   sharingLevel    SharingLevel      @default(INTERNAL) @map("sharing_level")
   createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz()
@@ -6275,9 +6478,9 @@ model HubMarketUpdate {
   approvedAt    DateTime?    @map("approved_at") @db.Timestamptz()
   /// Bộ phận (OGS-207) — chỉ để LỌC, không phân quyền: all (Tất cả bộ phận) | ceo | commercial | fin | people. CHECK ở
   /// prisma/sql/2026-12-21-ogs207-hub-department-group.sql.
-  department    String @default("all") @db.VarChar(20)
+  department    String       @default("all") @db.VarChar(20)
   /// Nhóm (chip) của tab (OGS-207) — key trong HUB_GROUPS (hub-model.ts). Bắt buộc khi Thêm / Sửa; dữ liệu cũ không khớp nhóm → null.
-  groupKey      String? @map("group_key") @db.VarChar(30)
+  groupKey      String?      @map("group_key") @db.VarChar(30)
   sharingLevel  SharingLevel @default(INTERNAL) @map("sharing_level")
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
@@ -6737,17 +6940,17 @@ model KpiDefinition {
 
 /// Phiên bản KPI — tạo xong KHÔNG sửa / xoá; đổi định nghĩa = tạo bản mới (versionNo + 1). formula = công thức nội bộ (quyền datahub.formula.view).
 model KpiVersion {
-  id            String   @id @default(cuid(2)) @db.VarChar(30)
-  kpiId         String   @db.VarChar(30)
+  id            String        @id @default(cuid(2)) @db.VarChar(30)
+  kpiId         String        @db.VarChar(30)
   kpi           KpiDefinition @relation(fields: [kpiId], references: [id], onDelete: Cascade)
   versionNo     Int
-  definition    String   @db.Text
-  formula       String?  @db.Text
+  definition    String        @db.Text
+  formula       String?       @db.Text
   /// Hiệu lực từ (ngày lịch VN, UTC-midnight). Kỳ chốt dùng bản có hiệu lực mới nhất ≤ ngày cuối kỳ.
-  effectiveFrom DateTime @db.Date
-  createdById   String?  @db.VarChar(30)
-  createdBy     User?    @relation("KpiVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt     DateTime @default(now()) @db.Timestamptz()
+  effectiveFrom DateTime      @db.Date
+  createdById   String?       @db.VarChar(30)
+  createdBy     User?         @relation("KpiVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime      @default(now()) @db.Timestamptz()
 
   snapshots KpiSnapshot[]
 
@@ -6757,17 +6960,17 @@ model KpiVersion {
 
 /// Số KPI đã chốt theo kỳ (tháng "YYYY-MM") — lưu kèm phiên bản lúc chốt (bắt buộc). Không tự cập nhật khi KPI lên bản mới.
 model KpiSnapshot {
-  id         String   @id @default(cuid(2)) @db.VarChar(30)
-  kpiId      String   @db.VarChar(30)
+  id         String        @id @default(cuid(2)) @db.VarChar(30)
+  kpiId      String        @db.VarChar(30)
   kpi        KpiDefinition @relation(fields: [kpiId], references: [id], onDelete: Cascade)
-  period     String   @db.VarChar(7)
-  value      Decimal  @db.Decimal(20, 4)
-  versionId  String   @db.VarChar(30)
-  version    KpiVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
-  note       String?  @db.VarChar(500)
-  lockedById String?  @db.VarChar(30)
-  lockedBy   User?    @relation("KpiSnapshotLocker", fields: [lockedById], references: [id], onDelete: SetNull)
-  lockedAt   DateTime @default(now()) @db.Timestamptz()
+  period     String        @db.VarChar(7)
+  value      Decimal       @db.Decimal(20, 4)
+  versionId  String        @db.VarChar(30)
+  version    KpiVersion    @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  note       String?       @db.VarChar(500)
+  lockedById String?       @db.VarChar(30)
+  lockedBy   User?         @relation("KpiSnapshotLocker", fields: [lockedById], references: [id], onDelete: SetNull)
+  lockedAt   DateTime      @default(now()) @db.Timestamptz()
 
   @@unique([kpiId, period])
   @@index([versionId])
@@ -6776,14 +6979,14 @@ model KpiSnapshot {
 
 /// Màn hình / báo cáo đang dùng KPI — khai sẵn (dữ liệu mẫu), người có quyền thêm / gỡ tay.
 model KpiUsage {
-  id          String   @id @default(cuid(2)) @db.VarChar(30)
-  kpiId       String   @db.VarChar(30)
+  id          String        @id @default(cuid(2)) @db.VarChar(30)
+  kpiId       String        @db.VarChar(30)
   kpi         KpiDefinition @relation(fields: [kpiId], references: [id], onDelete: Cascade)
-  name        String   @db.VarChar(200)
-  path        String   @db.VarChar(500)
-  createdById String?  @db.VarChar(30)
-  createdBy   User?    @relation("KpiUsageCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt   DateTime @default(now()) @db.Timestamptz()
+  name        String        @db.VarChar(200)
+  path        String        @db.VarChar(500)
+  createdById String?       @db.VarChar(30)
+  createdBy   User?         @relation("KpiUsageCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime      @default(now()) @db.Timestamptz()
 
   @@unique([kpiId, path])
   @@map("kpi_usage")
@@ -6969,21 +7172,21 @@ model AttendanceLog {
 /// Chống trùng: UNIQUE (user_id, ot_date, from_time) + máy chủ chặn khoảng giờ giao nhau. Luật: src/lib/attendance/ot-model.ts.
 /// CHECK (giá trị hợp lệ, đến giờ > từ giờ): prisma/sql/2026-12-23-ogs195-ot.sql.
 model OtRequest {
-  id           String    @id @default(cuid(2)) @db.VarChar(30)
-  code         String    @unique @db.VarChar(20)
-  userId       String    @map("user_id") @db.VarChar(30)
-  user         User      @relation("OtRequestUser", fields: [userId], references: [id], onDelete: Cascade)
-  department   String?   @db.VarChar(255)
-  otDate       DateTime  @map("ot_date") @db.Date
-  fromTime     DateTime  @map("from_time") @db.Time(0)
-  toTime       DateTime  @map("to_time") @db.Time(0)
-  hours        Decimal   @db.Decimal(5, 2)
-  otType       String    @map("ot_type") @db.VarChar(10)
+  id           String   @id @default(cuid(2)) @db.VarChar(30)
+  code         String   @unique @db.VarChar(20)
+  userId       String   @map("user_id") @db.VarChar(30)
+  user         User     @relation("OtRequestUser", fields: [userId], references: [id], onDelete: Cascade)
+  department   String?  @db.VarChar(255)
+  otDate       DateTime @map("ot_date") @db.Date
+  fromTime     DateTime @map("from_time") @db.Time(0)
+  toTime       DateTime @map("to_time") @db.Time(0)
+  hours        Decimal  @db.Decimal(5, 2)
+  otType       String   @map("ot_type") @db.VarChar(10)
   description  String
-  status       String    @default("pending_mgr") @db.VarChar(12)
-  returnReason String?   @map("return_reason")
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  status       String   @default("pending_mgr") @db.VarChar(12)
+  returnReason String?  @map("return_reason")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   approvals OtApproval[]
 
@@ -7231,15 +7434,15 @@ model BrandSalesTarget {
 /// Lịch sử upload file mục tiêu — lần mới nhất của (Nhãn, năm) là bản đang dùng; bản cũ giữ lại. snapshot = { gmv: [12 số], nmv: [12 số],
 /// gmv_total, nmv_total }.
 model BrandSalesTargetUpload {
-  id           String             @id @default(cuid(2)) @db.VarChar(30)
-  brandId      String             @map("brand_id") @db.VarChar(30)
-  brand        CustomerBrand      @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  id           String        @id @default(cuid(2)) @db.VarChar(30)
+  brandId      String        @map("brand_id") @db.VarChar(30)
+  brand        CustomerBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
   year         Int
-  uploadedById String?            @map("uploaded_by") @db.VarChar(30)
-  uploadedBy   User?              @relation("BrandSalesTargetUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
-  uploadedAt   DateTime           @default(now()) @map("uploaded_at") @db.Timestamptz(3)
-  fileName     String             @map("file_name") @db.VarChar(255)
-  snapshot     Json               @db.JsonB
+  uploadedById String?       @map("uploaded_by") @db.VarChar(30)
+  uploadedBy   User?         @relation("BrandSalesTargetUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  uploadedAt   DateTime      @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+  fileName     String        @map("file_name") @db.VarChar(255)
+  snapshot     Json          @db.JsonB
 
   targets BrandSalesTarget[]
 

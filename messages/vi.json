@@ -53,6 +53,45 @@
         },
         "loading": {
           "dangTaiTongQuanCEO": "Đang tải Tổng quan CEO"
+        },
+        "processTemplates": {
+          "page": {
+            "tieuDe": "Mẫu {name}",
+            "goiY": "Chỉ xem. Sửa mẫu: gửi SOP mới, Quản trị viên nạp thành phiên bản mới.",
+            "chuaNap": "Chưa nạp mẫu {name}.",
+            "phienBan": "Phiên bản đang dùng: v{version} · {count} bước",
+            "buoc": "Các bước",
+            "cotBuoc": "Bước",
+            "cotChuKy": "Chu kỳ",
+            "cotHan": "Mã hạn",
+            "cotGio": "Giờ hạn",
+            "cotSan": "Sàn",
+            "cotNhom": "Nhóm",
+            "cotPic": "PIC",
+            "lichSu": "Lịch sử phiên bản",
+            "cotPhienBan": "Phiên bản",
+            "cotNguoiNap": "Người nạp",
+            "cotLuc": "Lúc",
+            "cotGhiChu": "Ghi chú",
+            "cycle": {
+              "once": "Một lần",
+              "daily": "Hằng ngày",
+              "weekly": "Hằng tuần",
+              "monthly": "Hằng tháng",
+              "campaign": "Theo chiến dịch",
+              "event": "Theo sự kiện"
+            },
+            "san": {
+              "all": "Mọi sàn",
+              "shopee": "Shopee",
+              "tiktok": "TikTok Shop"
+            },
+            "pic": {
+              "BRAND_OWNER": "Phụ trách nhãn",
+              "PROJECT_LEAD": "Phụ trách dự án"
+            },
+            "viecCon": "Mục con của {parent}"
+          }
         }
       },
       "error": {
@@ -173,6 +212,7 @@
                       "plan-budget": "Kế hoạch & ngân sách",
                       "projects": "Dự án",
                       "commerce": "Vận hành thương mại",
+                      "ops": "Vận hành sàn",
                       "sales-target": "Mục tiêu GMV/NMV"
                     },
                     "khachCoMa": "{name} ({code})"
@@ -678,7 +718,8 @@
       "lichSuHieuLucLuong": "Lịch sử hiệu lực lương",
       "teamCuaToi": "Team của tôi",
       "guiGopY": "Gửi góp ý",
-      "nhanHang": "Nhãn hàng"
+      "nhanHang": "Nhãn hàng",
+      "mauQuyTrinh": "Mẫu quy trình"
     },
     "calendar": {
       "productWeek": {
@@ -1160,7 +1201,7 @@
       },
       "w14": {
         "google": {
-          "tieuDe": "Google Calendar",
+          "tieuDe": "Google Calendar · đồng bộ 2 chiều",
           "chuaKetNoi": "Chưa kết nối. Kết nối để thấy lịch Google.",
           "canKetNoiLai": "Kết nối Google đã hết hạn hoặc bị thu hồi. Kết nối lại để thấy lịch Google.",
           "chuaCauHinh": "Máy chủ chưa bật kết nối Google — nhờ quản trị cấu hình.",
@@ -1173,9 +1214,9 @@
           "ketNoi": "Kết nối Google Calendar",
           "ketNoiLai": "Kết nối lại Google Calendar",
           "thuLai": "Thử lại",
-          "ghiChu": "Sự kiện có chữ G lấy từ Google Calendar. Mỗi người chỉ kết nối lịch của chính mình.",
+          "ghiChu": "Sự kiện có chữ G lấy từ Google Calendar. Việc có hạn và ca Live của bạn trên Ogs OS tự hiện bên Google. Mỗi người chỉ kết nối lịch của chính mình.",
           "xacNhanTieuDe": "Ngắt kết nối Google Calendar?",
-          "xacNhanMoTa": "Sự kiện Google sẽ không còn hiện trên Lịch. Ngắt cũng gỡ kết nối dùng để tạo Google Meet; muốn tạo Meet phải kết nối lại.",
+          "xacNhanMoTa": "Sự kiện Google sẽ không còn hiện trên Lịch. Việc và ca Live đã đẩy sang Google vẫn còn nhưng không được cập nhật nữa. Ngắt cũng gỡ kết nối dùng để tạo Google Meet; muốn tạo Meet phải kết nối lại.",
           "khongCoTieuDe": "(Không có tiêu đề)",
           "loiDocGoogle": "Không đọc được lịch Google. Các mục trên Ogs OS vẫn hiện."
         },
@@ -3227,7 +3268,14 @@
         "themChang": "Thêm chặng",
         "chuaCoChangThu": "Chưa có chặng thu",
         "loaiDoanhThu": "Loại doanh thu",
-        "khongTinhDoanhThu": "Hóa đơn này không được tính vào Doanh thu ghi nhận và KPI."
+        "khongTinhDoanhThu": "Hóa đơn này không được tính vào Doanh thu ghi nhận và KPI.",
+        "khongGanHopDong": "Không gắn hợp đồng",
+        "khachHang": "Khách hàng",
+        "duAnPRJ": "Dự án (PRJ)",
+        "khongGan": "Không gắn",
+        "dot": "Đợt",
+        "kyDichVu": "Kỳ dịch vụ",
+        "hinhThucThu": "Hình thức thu"
       },
       "financeForms": {
         "daLuuNhaCungCap": "Đã lưu nhà cung cấp",
@@ -3299,7 +3347,37 @@
         "maThamChieu": "Mã tham chiếu",
         "tienD": "{value} ₫",
         "loaiDoanhThu": "Loại doanh thu",
-        "loaiDoanhThuHint": "Chỉ \"Doanh thu\" được tính vào Doanh thu ghi nhận và KPI. Đặt cọc, Thu hộ (TK 3388) không tính."
+        "loaiDoanhThuHint": "Chỉ \"Dịch vụ\" được tính vào Doanh thu ghi nhận và KPI. Thu nhập tài chính, Thu nhập khác, Đặt cọc, Thu hộ (TK 3388) không tính.",
+        "nhapThu": "Nhập Thu (hóa đơn)",
+        "nhapChi": "Nhập Chi (khoản chi)",
+        "khachHang": "Khách hàng *",
+        "duAnPRJThu": "Dự án (PRJ)",
+        "hopDongThu": "Hợp đồng (CON)",
+        "khongGan": "Không gắn",
+        "dot": "Đợt",
+        "dotGoiY": "vd Đợt 1",
+        "ngayHoaDon": "Ngày hóa đơn",
+        "kyDichVu": "Kỳ dịch vụ",
+        "kyDichVuGoiY": "vd 01/11–30/11/2026",
+        "tongTienGomVAT": "Tổng tiền hóa đơn (gồm VAT) *",
+        "truocVATTuTinh": "Trước VAT (tự tính)",
+        "hinhThucThu": "Hình thức thu *",
+        "category": "Category *",
+        "subCategory": "Sub-category *",
+        "chonCategoryTruoc": "Chọn Category trước",
+        "themMoiSubCategory": "+ Thêm mới",
+        "khongGhiPnl": "{label} · không vào P&L",
+        "pitPhanTram": "PIT %",
+        "tienPitTuTinh": "Tiền PIT (tự tính)",
+        "pitGoiY": "Tiền PIT = tiền trước VAT × PIT %. Chỉ để báo cáo, không đổi số tiền phải trả.",
+        "themSubCategory": "Thêm Sub-category",
+        "tenSubCategory": "Tên Sub-category *",
+        "accountCode": "Account_Code *",
+        "ghiPnl": "Ghi P&L",
+        "co": "Có",
+        "khong": "Không",
+        "ghiPnlGoiY": "Chọn Không cho tài khoản không vào P&L (vd 334, 3383, 3335, 3331, 242).",
+        "daThemSubCategory": "Đã thêm {name}"
       },
       "financeTabs": {
         "dong": "{length} / {length2} dòng",
@@ -3364,7 +3442,15 @@
         "daysOverdue": "Số ngày quá hạn",
         "loaiDoanhThu": "Loại doanh thu",
         "chuaCoDuLieu": "Chưa có dữ liệu",
-        "khongCoBanGhiTheoBoLoc": "Không có bản ghi nào theo bộ lọc đang chọn."
+        "khongCoBanGhiTheoBoLoc": "Không có bản ghi nào theo bộ lọc đang chọn.",
+        "khachHang": "Khách hàng",
+        "hinhThucThu": "Hình thức thu",
+        "hoaDonNhapThuGoiY": "Bấm Nhập Thu để thêm hóa đơn. Hợp đồng và dự án có thể để Không gắn.",
+        "chuaPhanLoai": "Chưa phân loại",
+        "category": "Category",
+        "subCategory": "Sub-category",
+        "khongVaoPnl": "Không vào P&L",
+        "pit": "PIT"
       },
       "annexes": {
         "hoacDanLink": "hoặc dán link",
@@ -3453,7 +3539,9 @@
         "daTra": "Đã trả",
         "chuaTra": "Chưa trả",
         "dangXayDung": "Đang xây dựng",
-        "lineStatus": "Line Status"
+        "lineStatus": "Line Status",
+        "nhapThu": "Nhập Thu",
+        "nhapChi": "Nhập Chi"
       },
       "dashboard": {
         "tinhTheoNgay": "Số liệu tính tới ngày {date} (ngày Đến của bộ lọc).",
@@ -3529,7 +3617,7 @@
         },
         "cot": {
           "ma": "Mã",
-          "hopDong": "Hợp đồng",
+          "hopDong": "Hợp đồng / Khách hàng",
           "nhaCungCapNoiDung": "Nhà cung cấp · Nội dung",
           "han": "Hạn thanh toán",
           "khoang": "Khoảng",
@@ -3541,6 +3629,124 @@
           "quaHan": "Quá hạn {days} ngày",
           "homNay": "Đến hạn hôm nay",
           "conNgay": "Còn {days} ngày"
+          }
+        },
+      "export": {
+        "xuatExcel": "Xuất Excel",
+        "theoBoLoc": "Xuất theo bộ lọc đang chọn (khoảng ngày, Client, Brand).",
+        "purpose": {
+          "view": "Bảng đang xem",
+          "ledger": "Sổ thu chi theo bộ lọc (gửi kế toán)",
+          "arap": "Công nợ phải thu và phải trả",
+          "bank": "Sao kê và đối soát ngân hàng",
+          "pnl": "Báo cáo P&L theo tháng",
+          "ceo": "Báo cáo tháng cho CEO"
+        },
+        "purposeHint": {
+          "view": "Đúng cột và dòng của tab đang mở",
+          "ledger": "Bảng Thu và bảng Chi, đủ Loại doanh thu, Category, PIT",
+          "arap": "Hóa đơn chưa thu đủ và khoản chi chưa trả",
+          "bank": "Giao dịch ngân hàng trong kỳ, số dư, chứng từ đã khớp",
+          "pnl": "Mỗi tháng trong kỳ một cột",
+          "ceo": "KPI, P&L và công nợ tổng"
+        },
+        "co": "Có",
+        "khong": "Không",
+        "chuaPhanLoai": "Chưa phân loại",
+        "dangXayDung": "Đang xây dựng",
+        "phuLucCua": "Phụ lục của {code}",
+        "dangDung": "Đang dùng",
+        "ngungDung": "Ngừng dùng",
+        "daChot": "Đã chốt",
+        "dangMo": "Đang mở",
+        "soDuDauKy": "Số dư đầu kỳ",
+        "sheet": {
+          "thu": "Thu",
+          "chi": "Chi",
+          "ar": "Phải thu (AR)",
+          "ap": "Phải trả (AP)",
+          "saoKe": "Sao kê ngân hàng",
+          "pnl": "P&L",
+          "kpi": "KPI",
+          "congNo": "Công nợ tổng"
+        },
+        "kpi": {
+          "doanhThuThang": "Doanh thu ghi nhận tháng {month} (chưa VAT)",
+          "soDuNganHang": "Số dư ngân hàng tới {date}",
+          "phaiThu": "Phải thu tới {date}",
+          "phaiTra": "Phải trả tới {date}"
+        },
+        "debt": {
+          "phaiThu": "Tổng phải thu (AR)",
+          "phaiThuQuaHan": "Trong đó quá hạn",
+          "phaiTra": "Tổng phải trả (AP)"
+        },
+        "col": {
+          "ma": "Mã",
+          "khachHang": "Khách hàng",
+          "ngay": "Ngày",
+          "han": "Hạn",
+          "loaiDoanhThu": "Loại doanh thu",
+          "hinhThucThu": "Hình thức thu",
+          "gomVat": "Gồm VAT",
+          "daVeOgs": "Đã về OGS",
+          "conPhaiThu": "Còn phải thu",
+          "trangThaiThanhToan": "Trạng thái thanh toán",
+          "duAn": "Dự án",
+          "dot": "Đợt",
+          "soHoaDon": "Số hóa đơn",
+          "ngayHoaDon": "Ngày hóa đơn",
+          "kyDichVu": "Kỳ dịch vụ",
+          "hanThanhToan": "Hạn thanh toán",
+          "truocVat": "Trước VAT",
+          "vatPhanTram": "VAT %",
+          "linkChungTu": "Link chứng từ",
+          "nhaCungCap": "Nhà cung cấp",
+          "noiDung": "Nội dung",
+          "costCenter": "CC",
+          "category": "Category",
+          "subCategory": "Sub-category",
+          "pitPhanTram": "PIT %",
+          "pitTien": "Tiền PIT",
+          "accountCode": "Account_Code",
+          "ghiPnl": "Ghi P&L",
+          "tieuDe": "Tiêu đề",
+          "nguoiLam": "Người làm",
+          "trangThai": "Trạng thái",
+          "ten": "Tên",
+          "loai": "Loại",
+          "trangThaiHopDong": "Trạng thái hợp đồng",
+          "giaTriGomVat": "Giá trị gồm VAT",
+          "soNgayQuaHan": "Số ngày quá hạn",
+          "soPhuLuc": "Số phụ lục",
+          "khachNhan": "Khách · Nhãn",
+          "baoGia": "Báo giá",
+          "prj": "PRJ",
+          "capNhat": "Cập nhật",
+          "maSoThue": "Mã số thuế",
+          "lienHe": "Liên hệ",
+          "soKhoanChi": "Số khoản chi",
+          "chieu": "Chiều",
+          "soTien": "Số tiền",
+          "daNoiChangThu": "Đã nối chặng thu",
+          "doiTac": "Đối tác",
+          "ky": "Kỳ",
+          "chotLuc": "Chốt lúc",
+          "nguoiChot": "Người chốt",
+          "tong": "Tổng (gồm VAT)",
+          "daThu": "Đã thu",
+          "daTra": "Đã trả",
+          "conLai": "Còn lại",
+          "taiKhoan": "Tài khoản",
+          "moTa": "Mô tả",
+          "tienVao": "Tiền vào",
+          "tienRa": "Tiền ra",
+          "soDu": "Số dư",
+          "daKhop": "Hóa đơn / khoản chi đã khớp",
+          "tongKy": "Tổng kỳ",
+          "chiSo": "Chỉ số",
+          "giaTri": "Giá trị",
+          "soChungTu": "Số chứng từ"
         }
       }
     },
@@ -4877,7 +5083,7 @@
         "stepPreview": "Xem trước",
         "khongCoAiKhop": "Không có ai khớp",
         "khachChuaCoNguoiPhuTrach": "Khách chưa có người phụ trách — chọn PIC cho các việc trước khi tạo.",
-        "chuaCoMauChoLoai": "Chưa có mẫu cho loại dịch vụ này",
+        "chuaCoMauChoLoai": "Chưa có mẫu việc cho nguồn tăng trưởng này. Gửi SOP checklist để thêm mẫu.",
         "khachChuaCoDuAnXem": "Khách này chưa có dự án bạn được xem",
         "daApMau": "Dự án này đã áp {name} v{version} (đã có {existing}/{total} việc)",
         "daDuViec": "Đã đủ việc",
@@ -4891,7 +5097,33 @@
         "picCuaViec": "PIC · {title}",
         "picMacDinhKhach": "PIC mặc định: người phụ trách khách ({name}). Sửa được từng việc.",
         "picMacDinhBan": "Khách chưa có người phụ trách — PIC mặc định là người áp mẫu ({name}). Sửa được từng việc.",
-        "conViecChuaCoPic": "Còn {count} việc chưa có PIC — chọn PIC trước khi tạo."
+        "conViecChuaCoPic": "Còn {count} việc chưa có PIC — chọn PIC trước khi tạo.",
+        "nhanHang": "Nhãn hàng",
+        "nhanHang2": "Nhãn hàng:",
+        "nhanHangGoiY": "Chọn nhãn để tạo việc theo sàn và chặn trùng trong kỳ.",
+        "khongChonNhan": "Không chọn nhãn",
+        "khongTimThayNhan": "Không tìm thấy nhãn",
+        "daCoTrongKy": "Đã có trong kỳ · {code}",
+        "hanNgan": "Hạn:",
+        "cycle": {
+          "once": "Một lần",
+          "daily": "Hằng ngày",
+          "weekly": "Hằng tuần",
+          "monthly": "Hằng tháng",
+          "campaign": "Theo chiến dịch",
+          "event": "Theo sự kiện"
+        },
+        "count": {
+          "main": "Việc chính",
+          "sub": "Việc con",
+          "recurring": "Việc lặp lại"
+        },
+        "viecLapGhiChu": "Việc lặp lại chỉ tạo cho kỳ này. Muốn tự sinh mỗi kỳ, bật ở tab Vận hành sàn của nhãn hàng.",
+        "cotViec": "Việc",
+        "cotPic": "PIC",
+        "cotHan": "Hạn",
+        "cotLapLai": "Lặp lại",
+        "xacNhanApMau": "Xác nhận áp mẫu"
       },
       "collapsible": {
         "moTatCa": "Mở tất cả",
@@ -5975,6 +6207,58 @@
         "chuaThemDuocNhan": "Chưa thêm được nhãn — thử lại",
         "dichVu": "Dịch vụ",
         "khongChonDichVu": "Không chọn dịch vụ"
+      },
+      "recurrence": {
+        "tieuDe": "Lặp lại & nhắc việc",
+        "lapLai": "Lặp lại",
+        "nhacTruoc": "Nhắc trước",
+        "lapVaoThu": "Lặp vào thứ",
+        "chonItNhatMotThu": "Chọn ít nhất 1 thứ trong tuần",
+        "ngayTrongThang": "Ngày trong tháng",
+        "ngayCuoiThang": "Ngày cuối tháng",
+        "moi": "Mỗi",
+        "soLan": "Số",
+        "donVi": "Đơn vị",
+        "ketThuc": "Kết thúc",
+        "denNgay": "Đến ngày",
+        "soLanLap": "Số lần",
+        "ghiChu": "Mỗi kỳ sinh một việc mới cùng nội dung, không sinh trùng khi tạo tay cùng kỳ. Người phụ trách nghỉ thì dừng kỳ sau.",
+        "kind": {
+          "none": "Không lặp lại",
+          "daily": "Hằng ngày",
+          "weekly": "Hằng tuần",
+          "monthly": "Hằng tháng",
+          "quarterly": "Hằng quý",
+          "yearly": "Hằng năm",
+          "custom": "Tùy chỉnh"
+        },
+        "remind": {
+          "none": "Không nhắc",
+          "15m": "15 phút",
+          "1h": "1 giờ",
+          "1d": "1 ngày",
+          "3d": "3 ngày"
+        },
+        "weekday": {
+          "1": "T2",
+          "2": "T3",
+          "3": "T4",
+          "4": "T5",
+          "5": "T6",
+          "6": "T7",
+          "7": "CN"
+        },
+        "unit": {
+          "day": "ngày",
+          "week": "tuần",
+          "month": "tháng",
+          "year": "năm"
+        },
+        "end": {
+          "never": "Không kết thúc",
+          "until": "Đến ngày cụ thể",
+          "count": "Sau số lần"
+        }
       }
     },
     "richTextEditor": {
@@ -7484,6 +7768,40 @@
             "daGuiYeuCauSua": "Đã gửi yêu cầu sửa — Agent đang soạn lại",
             "luuTruoc": "Brief có thay đổi chưa lưu — bấm Lưu trước, Agent soạn theo brief đã lưu"
           }
+        },
+        "ops": {
+          "tieuDe": "Vận hành sàn",
+          "goiY": "Bật nhóm việc theo sàn — hệ thống tự sinh việc ngày / tuần / tháng của kỳ hiện tại theo mẫu {name}.",
+          "xemMau": "Xem mẫu vận hành",
+          "chiXem": "Chỉ Manager hoặc Quản trị viên bật tắt được — bạn đang xem.",
+          "cotNhom": "Nhóm việc",
+          "platform": {
+            "shopee": "Shopee",
+            "tiktok": "TikTok Shop"
+          },
+          "group": {
+            "OPS": "Vận hành",
+            "CAM": "Chiến dịch",
+            "ADS": "Quảng cáo",
+            "LIVE": "Livestream",
+            "AFF_VID": "Affiliate & video",
+            "REP": "Báo cáo"
+          },
+          "batNhomTrenSan": "Bật {group} trên {platform}",
+          "prj": "Dự án (PRJ) nhận việc",
+          "chuaChonPrj": "Chưa chọn PRJ",
+          "prjDaDong": "{label} (đã đóng)",
+          "chuaCoPrjNao": "Nhãn chưa có PRJ nào — tạo PRJ ở tab Phụ lục & PRJ.",
+          "khongTimThayPrj": "Không tìm thấy PRJ",
+          "prjGoiY": "Gợi ý: PRJ đang chạy mới nhất của nhãn. Bấm Lưu để dùng.",
+          "canhBaoChuaCoPrj": "Chưa có PRJ đang chạy — hệ thống không sinh việc và nhắc người phụ trách nhãn mỗi kỳ.",
+          "canhBaoPrjDaDong": "PRJ đã đóng — hệ thống không sinh việc. Chọn PRJ đang chạy.",
+          "luatSinh": "Chỉ sinh kỳ hiện tại, không bù kỳ cũ. Ngày nghỉ lễ / cuối tuần không sinh việc ngày, tuần (trừ ngày đôi khuyến mãi như 11/11); việc tháng dời sang ngày làm việc kế tiếp. Bỏ chọn → kỳ sau không sinh, việc đã sinh giữ nguyên.",
+          "capNhat": "Cập nhật lần cuối: {name} · {at}",
+          "luu": "Lưu",
+          "sinhKyNay": "Sinh kỳ này",
+          "daLuu": "Đã lưu vận hành sàn",
+          "daSinh": "Đã sinh {created} việc · bỏ qua {skipped} việc đã có trong kỳ"
         },
         "salesTarget": {
           "tieuDe": "Mục tiêu NMV của Nhãn",
@@ -9935,6 +10253,30 @@
         "duAn": "Dự án",
         "dichVu": "Dịch vụ",
         "theoViecCha": "Theo việc cha"
+      },
+      "workItemRecurrenceRow": {
+        "sua": "Sửa",
+        "datLap": "Đặt lặp lại",
+        "dungLap": "Dừng lặp",
+        "daDung": "Đã dừng lặp",
+        "daKetThuc": "đã kết thúc",
+        "ngayThang": "ngày {day}",
+        "moiN": "Mỗi {n} {unit}",
+        "denNgay": "đến {date}",
+        "soLan": "đã có {done}/{total} lần",
+        "nhacTruoc": "nhắc trước {value}",
+        "sinhTuViecLap": "Sinh tự động từ việc lặp: {title}",
+        "sinhTuViecLapKhongTen": "Sinh tự động từ một việc lặp",
+        "sinhTheoMau": "Sinh theo mẫu — bật tắt ở mục Vận hành sàn của nhãn",
+        "xacNhanDungTieuDe": "Dừng lặp việc này?",
+        "xacNhanDung": "Từ kỳ sau không sinh việc mới. Các việc đã sinh vẫn giữ nguyên.",
+        "ghiChuSua": "Việc đã sinh vẫn giữ nguyên, kỳ sau sinh theo lịch mới. Chọn Không lặp lại để dừng.",
+        "luu": "Lưu",
+        "huy": "Hủy",
+        "dangLuu": "Đang lưu…",
+        "daLuu": "Đã lưu lịch lặp lại",
+        "daDungToast": "Đã dừng lặp. Việc đã sinh vẫn giữ nguyên.",
+        "khongLuuDuoc": "Không lưu được lịch lặp lại"
       }
     },
     "ui": {
@@ -12619,9 +12961,11 @@
       "CANCELLED": "Hủy"
     },
     "finRevenueType": {
-      "REVENUE": "Doanh thu",
+      "REVENUE": "Dịch vụ",
       "DEPOSIT": "Đặt cọc",
-      "COLLECTION_3388": "Thu hộ (TK 3388)"
+      "COLLECTION_3388": "Thu hộ (TK 3388)",
+      "FINANCIAL_INCOME": "Thu nhập tài chính",
+      "OTHER_INCOME": "Thu nhập khác"
     },
     "hrFinWorkType": {
       "hr": "Việc HR",
@@ -12685,6 +13029,12 @@
       "vendors": "Nhà cung cấp",
       "report": "Báo cáo",
       "locks": "Khóa kỳ"
+    },
+    "finPaymentMethod": {
+      "TRANSFER": "Chuyển khoản",
+      "OFFSET": "Cấn trừ",
+      "ACCEPTANCE_DEDUCTION": "Giảm trừ theo nghiệm thu",
+      "DEPOSIT": "Deposit"
     }
   },
   "serverErrors": {
@@ -13854,7 +14204,6 @@
     "dichVuKhongTonTaiHoacNgung": "Dịch vụ không tồn tại hoặc đã ngừng dùng",
     "teamKhongTonTaiHoacNgung": "Nhóm không tồn tại hoặc đã ngừng dùng",
     "khongDoiDuocKhongGian": "Không đổi được Không gian của việc đã tạo",
-    "spaceChuaCoMucBaoMat": "Nơi lưu chưa có Mức bảo mật nào bạn thuộc — chưa đặt riêng tư được",
     "khoaChongTrungKhongHop": "Khoá chống trùng không hợp lệ (1–100 ký tự chữ, số, dấu - _ : .)",
     "nhapTenNhan": "Nhập tên nhãn",
     "tenNhanToiDa": "Tên nhãn tối đa 120 ký tự",
@@ -14060,6 +14409,19 @@
     "briefBangDichVuKhongHopLe": "Bảng Dịch vụ không hợp lệ — kiểm lại số lượng, số tháng, discount",
     "briefDichVuKhongCo": "Dịch vụ không có trong danh mục hoặc đã ngừng dùng",
     "briefDichVuTrung": "Mỗi dịch vụ chỉ chọn 1 lần",
+    "chuaChonKhachHangHoaDon": "Chưa chọn Khách hàng",
+    "duAnPhaiTrungDuAnHopDong": "Dự án phải trùng dự án của hợp đồng đã chọn",
+    "chuaChonHinhThucThu": "Chưa chọn Hình thức thu",
+    "chuaNhapTongTienHoaDon": "Chưa nhập tổng tiền hóa đơn",
+    "finExpChuaChonCategory": "Chưa chọn Category",
+    "finExpChuaChonSubCategory": "Chưa chọn Sub-category",
+    "finExpKhongTimThayCategory": "Không tìm thấy Category",
+    "finExpKhongTimThaySubCategory": "Không tìm thấy Sub-category",
+    "finExpSubKhongThuocCategory": "Sub-category không thuộc Category đã chọn",
+    "finExpSubNgungDung": "Sub-category này đã ngừng dùng — chọn dòng khác",
+    "finExpSubTrung": "Đã có Sub-category này trong Category đã chọn",
+    "finExpAccountCodeKhongHopLe": "Account_Code chỉ gồm chữ số / chữ cái",
+    "finExpPitKhongHopLe": "PIT% không hợp lệ",
     "draftKhongCoQuyen": "Bạn không có quyền soạn hoặc xem bản DRAFT của nhãn này — chỉ CEO và Manager phụ trách khách",
     "draftAgentDangSoan": "Agent đang soạn, chờ xong rồi thử lại",
     "draftBriefConThieuO": "Brief còn thiếu ô bắt buộc: {codes}",

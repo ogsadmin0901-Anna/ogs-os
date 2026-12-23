@@ -9,6 +9,7 @@ import {
   invoiceSchema,
   legSchema,
   legUnverified,
+  subCategorySchema,
   parseFinanceInput,
   vendorSchema,
 } from "./finance-model";
@@ -54,8 +55,7 @@ test("Tiền: số nguyên ≥ 0; VAT% 0–100, tối đa 2 số lẻ", () => {
   assert.equal(parseFinanceInput(contractSchema, { ...CONTRACT, vatRate: 8.25 }).vatRate, 8.25);
 });
 
-test("Hóa đơn: đúng 1 hợp đồng (bắt buộc), hạn ≥ ngày xuất, VAT bỏ trống → null (lấy theo hợp đồng)", () => {
-  assert.throws(() => parseFinanceInput(invoiceSchema, { amountExVat: 1 }), /hợp đồng/);
+test("Hóa đơn: hạn ≥ ngày xuất, VAT bỏ trống → null (lấy theo hợp đồng)", () => {
   assert.throws(
     () => parseFinanceInput(invoiceSchema, { contractId: "c1", amountExVat: 1, issueDate: "2027-01-10", dueDate: "2027-01-09" }),
     lit(FIN_MSG.dueBeforeIssue),
@@ -63,6 +63,46 @@ test("Hóa đơn: đúng 1 hợp đồng (bắt buộc), hạn ≥ ngày xuất,
   const inv = parseFinanceInput(invoiceSchema, { contractId: "c1", amountExVat: 1, issueDate: "2027-01-10", dueDate: "2027-01-10" });
   assert.equal(inv.vatRate, null);
   assert.equal(inv.issueDate?.toISOString(), "2027-01-10T00:00:00.000Z");
+});
+
+test("OGS-203 Nhập Thu: hợp đồng / dự án Không gắn được, Invoice Total gồm VAT, Hình thức thu, mã gửi lại", () => {
+  const inv = parseFinanceInput(invoiceSchema, { customerId: "cus1", contractId: "", projectId: "", amountGross: 1_100_000, paymentMethod: "TRANSFER" });
+  assert.equal(inv.contractId, null);
+  assert.equal(inv.projectId, null);
+  assert.equal(inv.amountGross, 1_100_000);
+  assert.equal(inv.amountExVat, null);
+  assert.equal(inv.paymentMethod, "TRANSFER");
+  assert.equal(inv.revenueType, "REVENUE");
+  // 5 Loại doanh thu (2 loại mới), 4 Hình thức thu.
+  for (const t of ["REVENUE", "FINANCIAL_INCOME", "OTHER_INCOME", "DEPOSIT", "COLLECTION_3388"]) {
+    assert.equal(parseFinanceInput(invoiceSchema, { amountGross: 1, revenueType: t }).revenueType, t);
+  }
+  for (const m of ["TRANSFER", "OFFSET", "ACCEPTANCE_DEDUCTION", "DEPOSIT"]) assert.equal(parseFinanceInput(invoiceSchema, { amountGross: 1, paymentMethod: m }).paymentMethod, m);
+  assert.throws(() => parseFinanceInput(invoiceSchema, { amountGross: 1, paymentMethod: "CASH" }), /Hình thức thu/);
+  // Thiếu cả tổng tiền lẫn tiền trước VAT → báo.
+  assert.throws(() => parseFinanceInput(invoiceSchema, { customerId: "cus1" }), lit(FIN_MSG.amountRequired));
+  assert.equal(parseFinanceInput(invoiceSchema, { amountGross: 1, clientRequestId: "abcdef0123456789" }).clientRequestId, "abcdef0123456789");
+  assert.throws(() => parseFinanceInput(invoiceSchema, { amountGross: 1, clientRequestId: "x y" }), /Mã không hợp lệ/);
+});
+
+test("OGS-203 Nhập Chi: Category / Sub-category, PIT chỉ 0 hoặc 10 (mặc định 0)", () => {
+  const base = { date: "2027-01-01", costCenterId: "cc1", amountExVat: 1_000_000, vatRate: 10 };
+  const e = parseFinanceInput(expenseSchema, { ...base, categoryId: "fincat_cogs", subCategoryId: "finsub_cogs_01", pitRate: 10 });
+  assert.equal(e.categoryId, "fincat_cogs");
+  assert.equal(e.subCategoryId, "finsub_cogs_01");
+  assert.equal(e.pitRate, 10);
+  assert.equal(parseFinanceInput(expenseSchema, base).pitRate, 0);
+  assert.throws(() => parseFinanceInput(expenseSchema, { ...base, pitRate: 5 }), /PIT%/);
+});
+
+test("OGS-203 Sub-category mới: tên + Account_Code bắt buộc, Ghi P&L mặc định Có", () => {
+  const s = parseFinanceInput(subCategorySchema, { categoryId: "fincat_ga", name: "  Thuê kho ", accountCode: "6428" });
+  assert.equal(s.name, "Thuê kho");
+  assert.equal(s.inPnl, true);
+  assert.equal(parseFinanceInput(subCategorySchema, { categoryId: "fincat_ga", name: "A", accountCode: "334", inPnl: false }).inPnl, false);
+  assert.throws(() => parseFinanceInput(subCategorySchema, { categoryId: "fincat_ga", name: "", accountCode: "6428" }), /bắt buộc/);
+  assert.throws(() => parseFinanceInput(subCategorySchema, { categoryId: "fincat_ga", name: "A", accountCode: "" }), /Account_Code/);
+  assert.throws(() => parseFinanceInput(subCategorySchema, { categoryId: "fincat_ga", name: "A", accountCode: "6 4" }), /Account_Code/);
 });
 
 test("Chặng: chỉ chặng có đích OGS được nối BNK; ngày bắt buộc", () => {

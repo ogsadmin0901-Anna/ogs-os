@@ -81,20 +81,47 @@ export function legReachesOgs(route: string): boolean {
 }
 
 /**
- * Loại doanh thu của hóa đơn (OGS-182, cột fin_invoice.revenue_type — enum FinRevenueType). Chỉ "Doanh thu" được cộng vào Doanh thu
+ * Loại doanh thu của hóa đơn (OGS-182, cột fin_invoice.revenue_type — enum FinRevenueType). Chỉ "Dịch vụ" (REVENUE) được cộng vào Doanh thu
  * ghi nhận: báo cáo DT/CP/LN (pnl-model.ts actualsOf) và KPI doanh thu của Tổng quan CEO (goal-business-model.ts sumRevenue).
- * Đặt cọc và tiền thu hộ (TK 3388) không phải doanh thu. Chữ hiển thị: messages common.finRevenueType.
+ * Đặt cọc và tiền thu hộ (TK 3388) không phải doanh thu. OGS-203: 5 loại theo file FO — REVENUE đổi nhãn "Doanh thu" → "Dịch vụ" (giữ giá
+ * trị, nên thẻ Doanh thu ghi nhận không đổi số); thêm Thu nhập tài chính, Thu nhập khác — CHƯA cộng vào Doanh thu ghi nhận (spec mục 12;
+ * muốn gộp thì chỉ sửa countsAsRevenue). Thứ tự = thứ tự trong form. Chữ hiển thị: messages common.finRevenueType.
  */
-export const REVENUE_TYPES = ["REVENUE", "DEPOSIT", "COLLECTION_3388"] as const;
+export const REVENUE_TYPES = ["REVENUE", "FINANCIAL_INCOME", "OTHER_INCOME", "DEPOSIT", "COLLECTION_3388"] as const;
 export type RevenueType = (typeof REVENUE_TYPES)[number];
 export const DEFAULT_REVENUE_TYPE: RevenueType = "REVENUE";
 export const REVENUE_TYPE_LABEL: Record<RevenueType, string> = {
-  REVENUE: "Doanh thu",
+  REVENUE: "Dịch vụ",
+  FINANCIAL_INCOME: "Thu nhập tài chính",
+  OTHER_INCOME: "Thu nhập khác",
   DEPOSIT: "Đặt cọc",
   COLLECTION_3388: "Thu hộ (TK 3388)",
 };
 
-/** Hóa đơn này có được cộng vào Doanh thu ghi nhận / KPI doanh thu không (chỉ loại "Doanh thu"). */
+/**
+ * Hình thức thu của hóa đơn (OGS-203, cột fin_invoice.payment_method — enum FinPaymentMethod). Bắt buộc với hóa đơn mới; hóa đơn cũ NULL
+ * (không tự điền). Chữ hiển thị: messages common.finPaymentMethod.
+ */
+export const PAYMENT_METHODS = ["TRANSFER", "OFFSET", "ACCEPTANCE_DEDUCTION", "DEPOSIT"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+/** PIT % của khoản chi (OGS-203): chỉ 0 hoặc 10, mặc định 0. */
+export const PIT_RATES = [0, 10] as const;
+export type PitRate = (typeof PIT_RATES)[number];
+
+/** Tiền PIT = tiền trước VAT × PIT% / 100, làm tròn đồng (OGS-203 — chỉ để báo cáo, không đổi số tiền phải trả). */
+export function pitAmountOf(amountExVat: number, pitRate: number): number {
+  return Math.round((amountExVat * pitRate) / 100);
+}
+
+/**
+ * 4 Category chi cố định theo file FO (OGS-203) — id trùng dữ liệu nạp ở prisma/sql/2026-12-23-ogs203-fin-expense-categories.sql.
+ * Account_Code "Ghi P&L = No" (in_pnl = false): 334, 3383, 3335, 3331, 242.
+ */
+export const EXPENSE_CATEGORY_IDS = ["fincat_cogs", "fincat_ga", "fincat_payroll", "fincat_sales"] as const;
+export const NON_PNL_ACCOUNT_CODES = ["334", "3383", "3335", "3331", "242"] as const;
+
+/** Hóa đơn này có được cộng vào Doanh thu ghi nhận / KPI doanh thu không (chỉ loại "Dịch vụ" — REVENUE). */
 export function countsAsRevenue(type: string): boolean {
   return type === "REVENUE";
 }

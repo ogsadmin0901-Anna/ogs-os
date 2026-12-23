@@ -98,6 +98,8 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   crm: "khachHangCRM",
   ceo: "tongQuanCeo",
   list: "danhSachB",
+  // OGS-215: /ceo/process-templates — xem mẫu vận hành (CEO / Admin).
+  "process-templates": "mauQuyTrinh",
   finance: "baoCaoTaiChinh",
   contracts: "hopDong",
   invoices: "hoaDon",

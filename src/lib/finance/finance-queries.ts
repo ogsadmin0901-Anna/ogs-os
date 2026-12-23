@@ -20,6 +20,7 @@ import {
 } from "@/lib/finance/finance-formulas";
 import { andWhere, dbDay, expenseScope, invoiceScope, type ScopeFilter } from "@/lib/finance/finance-scope";
 import { DEFAULT_COST_CENTER_CODE, type RevenueType } from "@/lib/finance/finance-catalog";
+import { PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
 import { recentMonths } from "@/lib/finance/period-lock";
 import {
   FIN_MSG,
@@ -78,7 +79,8 @@ const contractInclude = {
   partnerVendor: { select: { name: true } },
   owner: { select: { name: true } },
   invoices: { select: invoiceFactSelect },
-  expenses: { select: { amountExVat: true } },
+  // OGS-203: COGS của hợp đồng chỉ gồm khoản chi Ghi P&L (khoản chi cũ chưa phân loại vẫn tính).
+  expenses: { where: PNL_EXPENSE_WHERE, select: { amountExVat: true } },
   annexes: { select: { invoices: { select: invoiceFactSelect } } },
 } satisfies Prisma.FinContractInclude;
 
@@ -142,7 +144,9 @@ export async function loadContractRows(where: Prisma.FinContractWhereInput = {})
 // ---------- Hóa đơn + chặng thu ----------
 
 const invoiceInclude = {
-  contract: { select: { code: true, title: true } },
+  contract: { select: { code: true, title: true, project: { select: { id: true, projectCode: true, name: true } } } },
+  customer: { select: { id: true, code: true, name: true } },
+  project: { select: { id: true, projectCode: true, name: true } },
   legs: { select: legFactSelect },
 } satisfies Prisma.FinInvoiceInclude;
 
@@ -150,12 +154,22 @@ type InvoiceSource = Prisma.FinInvoiceGetPayload<{ include: typeof invoiceInclud
 
 function toInvoiceRow(inv: InvoiceSource, today: Date): InvoiceRow {
   const f = factsOfInvoice(inv, today);
+  // OGS-203: dự án lưu ở hóa đơn; hóa đơn cũ chưa lưu → dự án của hợp đồng.
+  const project = inv.project ?? inv.contract?.project ?? null;
   return {
     id: inv.id,
     code: inv.code,
     contractId: inv.contractId,
-    contractCode: inv.contract.code,
-    contractTitle: inv.contract.title,
+    contractCode: inv.contract?.code ?? null,
+    contractTitle: inv.contract?.title ?? null,
+    customerId: inv.customerId,
+    customerName: inv.customer ? `${inv.customer.code ? `${inv.customer.code} · ` : ""}${inv.customer.name}` : null,
+    projectId: project?.id ?? null,
+    projectCode: project?.projectCode ?? null,
+    projectName: project?.name ?? null,
+    installment: inv.installment,
+    servicePeriod: inv.servicePeriod,
+    paymentMethod: inv.paymentMethod,
     invoiceNo: inv.invoiceNo,
     issueDate: ymd(inv.issueDate),
     dueDate: ymd(inv.dueDate),
@@ -218,8 +232,10 @@ function toLegRow(l: LegSource): LegRow {
 const expenseInclude = {
   vendor: { select: { name: true } },
   costCenter: { select: { code: true } },
-  contract: { select: { code: true } },
+  contract: { select: { code: true, project: { select: { projectCode: true, name: true } } } },
   bankTransaction: { select: { code: true } },
+  category: { select: { name: true } },
+  subCategory: { select: { name: true, accountCode: true, inPnl: true } },
 } satisfies Prisma.FinExpenseInclude;
 
 function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseInclude }>): ExpenseRow {
@@ -235,6 +251,7 @@ function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseIn
     costCenterCode: e.costCenter?.code ?? null,
     contractId: e.contractId,
     contractCode: e.contract?.code ?? null,
+    projectCode: e.contract?.project ? (e.contract.project.projectCode ?? e.contract.project.name) : null,
     description: e.description,
     amountExVat,
     vatRate: vat,
@@ -243,6 +260,14 @@ function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseIn
     bankCode: e.bankTransaction?.code ?? null,
     docUrl: e.docUrl,
     dueDate: ymd(e.dueDate),
+    categoryId: e.categoryId,
+    categoryName: e.category?.name ?? null,
+    subCategoryId: e.subCategoryId,
+    subCategoryName: e.subCategory?.name ?? null,
+    accountCode: e.subCategory?.accountCode ?? null,
+    inPnl: e.subCategory ? e.subCategory.inPnl : true,
+    pitRate: e.pitRate,
+    pitAmount: num(e.pitAmount),
   };
 }
 
@@ -350,7 +375,13 @@ export async function loadArApAging(scope: ScopeFilter): Promise<ArApView> {
   const [invoices, expenses] = await Promise.all([
     db.finInvoice.findMany({
       where: andWhere<Prisma.FinInvoiceWhereInput>(invoiceScope(scope)),
-      select: { id: true, code: true, ...invoiceFactSelect, contract: { select: { code: true, title: true } } },
+      select: {
+        id: true,
+        code: true,
+        ...invoiceFactSelect,
+        contract: { select: { code: true, title: true } },
+        customer: { select: { code: true, name: true } },
+      },
     }),
     db.finExpense.findMany({
       where: andWhere<Prisma.FinExpenseWhereInput>(UNPAID_EXPENSE_WHERE, expenseScope(scope)),
@@ -361,7 +392,12 @@ export async function loadArApAging(scope: ScopeFilter): Promise<ArApView> {
     invoices.map((i) => ({
       id: i.id,
       code: i.code,
-      label: `${i.contract.code} · ${i.contract.title}`,
+      // OGS-203: hóa đơn có thể không gắn hợp đồng (chỉ có khách hàng) → nhãn theo khách hàng.
+      label: i.contract
+        ? `${i.contract.code} · ${i.contract.title}`
+        : i.customer
+          ? [i.customer.code, i.customer.name].filter(Boolean).join(" · ")
+          : null,
       dueDate: i.dueDate,
       outstanding: factsOfInvoice(i, today).outstanding,
     })),
@@ -416,7 +452,7 @@ export async function loadPeriodRows(now: Date = new Date()): Promise<PeriodRow[
 
 export async function loadFinanceOptions(): Promise<FinanceOptions> {
   await requireFinanceView();
-  const [projects, costCenters, vendors, contracts, users, banks] = await Promise.all([
+  const [projects, costCenters, vendors, contracts, users, banks, customers, categories, subCategories] = await Promise.all([
     db.spaceProject.findMany({ select: { id: true, projectCode: true, name: true, space: { select: { name: true } } }, orderBy: { name: "asc" }, take: 2000 }),
     db.finCostCenter.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
     db.finVendor.findMany({ select: { id: true, code: true, name: true, active: true }, orderBy: { code: "asc" } }),
@@ -427,8 +463,25 @@ export async function loadFinanceOptions(): Promise<FinanceOptions> {
       orderBy: [{ date: "desc" }, { code: "desc" }],
       take: 1000,
     }),
+    // OGS-203: Khách hàng của form Nhập Thu (mọi khách CRM).
+    db.crmCustomer.findMany({ select: { id: true, code: true, name: true }, orderBy: { name: "asc" }, take: 5000 }),
+    db.finExpenseCategory.findMany({ select: { id: true, name: true }, orderBy: { sortOrder: "asc" } }),
+    db.finExpenseSubCategory.findMany({
+      select: { id: true, categoryId: true, name: true, accountCode: true, inPnl: true, active: true },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    }),
   ]);
   return {
+    customers: customers.map((c) => ({ value: c.id, label: `${c.code ? `${c.code} · ` : ""}${c.name}` })),
+    categories: categories.map((c) => ({ value: c.id, label: c.name })),
+    subCategories: subCategories.map((c) => ({
+      value: c.id,
+      label: `${c.name} (${c.accountCode})`,
+      categoryId: c.categoryId,
+      accountCode: c.accountCode,
+      inPnl: c.inPnl,
+      active: c.active,
+    })),
     projects: projects.map((p) => ({ value: p.id, label: `${p.projectCode ? `${p.projectCode} · ` : ""}${p.name} (${p.space.name})` })),
     costCenters: costCenters.map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` })),
     vendors: vendors.map((v) => ({ value: v.id, label: `${v.code} · ${v.name}${v.active ? "" : " (ngừng dùng)"}` })),

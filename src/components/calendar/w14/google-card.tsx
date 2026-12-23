@@ -10,6 +10,7 @@ import { BTN_OUTLINE, BTN_PRIMARY } from "@/components/spaces/calendar/calendar-
 // OGS-208 — thẻ Google Calendar ở đầu trang Lịch (W14): chưa kết nối → nút Kết nối; đã kết nối → email · cập nhật x phút trước, nút "Mở
 // Google Calendar ↗" + "Ngắt kết nối" (hộp xác nhận nói rõ mất luôn kết nối tạo Google Meet). Chỉ đọc lịch của CHÍNH người đăng nhập.
 // Lỗi gọi Google → báo trong thẻ, các mục OS vẫn hiện (trang tự lo).
+// OGS-217: tiêu đề "đồng bộ 2 chiều" — việc có hạn + ca Live của người đã kết nối tự đẩy sang Google (src/lib/google/os-push.ts).
 
 export type GoogleCardState = GoogleCalendarRead | { status: "loading"; email: string };
 

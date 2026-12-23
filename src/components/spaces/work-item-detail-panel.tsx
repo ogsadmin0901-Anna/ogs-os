@@ -25,6 +25,7 @@ import { ChildItemLink } from "@/components/spaces/child-item-link";
 import { WorkItemTestCases } from "@/components/spaces/work-item-test-cases";
 import { SubtasksSection, type SubtaskRow } from "@/components/spaces/subtasks-section";
 import { TaskPlanSection } from "@/components/spaces/task-plan-section";
+import { WorkItemRecurrenceRow } from "@/components/spaces/work-item-recurrence-row";
 import { WorkItemSprintHistory } from "@/components/spaces/work-item-sprint-history";
 import { TaskProgressRow } from "@/components/spaces/task-progress-field";
 import { WorkItemReposRow } from "@/components/spaces/work-item-repos-field";
@@ -642,6 +643,8 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
         <LayoutFields {...layoutFieldsCommon} excludeKeys={isTaskItem ? ["sys:description", "sys:timeSpent", "sys:assignee", "sys:deadline"] : ["sys:description", "sys:timeSpent"]} />
         {/* Form gọn (OGS-132): Nhắc hạn đứng ngay sau Hạn chót, rồi % tiến độ. */}
         {compact && inDelivery && reminderRow}
+        {/* OGS-215: form gọn chỉ hiện ô Lặp lại khi việc đang có lặp (để sửa / dừng được). */}
+        {compact && inDelivery && showPlan && <WorkItemRecurrenceRow key={`rec:${item.id}`} workItemId={item.id} hideWhenNone />}
         {/* % tiến độ (như Công việc tuần: không Epic / Discovery): có subtask → theo checklist, không → nhập tay. */}
         {showPlan && inDelivery && (
           <TaskProgressRow task={{ kind: "item", id: item.id }} status={status} progress={item.progress} subtasks={item.subtasks}
@@ -660,6 +663,8 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
             {showPlan && <WorkItemAgentStartRow key={`start:${item.id}`} workItemId={item.id} />}
             {/* OGS-66: nhắc hạn trong app (09:00 giờ VN ngày đến hạn, gửi PIC) — người nhận, giờ nhắc, trạng thái gửi / đọc. */}
             {inDelivery && reminderRow}
+            {/* OGS-215: lặp lại theo kỳ — xem / sửa / dừng lặp (work-item-recurrence-row.tsx). */}
+            {inDelivery && showPlan && <WorkItemRecurrenceRow key={`rec:${item.id}`} workItemId={item.id} />}
           </>
         )}
       </Section>

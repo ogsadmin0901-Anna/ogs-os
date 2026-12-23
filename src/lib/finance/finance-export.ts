@@ -1,0 +1,578 @@
+import "server-only";
+import type { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import type { AuthSession } from "@/lib/require-auth";
+import { requireFinanceView } from "@/lib/finance/finance-access";
+import { CONTRACT_STATUS_CODE, FINANCE_PLACEHOLDER_TABS, type FinanceLocation } from "@/lib/finance/finance-catalog";
+import { PAYMENT_STATUS } from "@/lib/finance/finance-formulas";
+import { pnlByMonth, type DashboardView, type DashPnl } from "@/lib/finance/finance-dashboard-model";
+import type { FinanceFilters } from "@/lib/finance/finance-filter-model";
+import { scopeValueMatches } from "@/lib/finance/finance-filter-model";
+import { ymd, type ExpenseRow, type InvoiceRow } from "@/lib/finance/finance-model";
+import { loadPeriodRows, loadVendorRows } from "@/lib/finance/finance-queries";
+import { andWhere, dbDay, expenseScope, invoiceScope, PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
+import {
+  loadBankRowsFor,
+  loadContractRowsFor,
+  loadDashboardView,
+  loadExpenseRowsFor,
+  loadFinTasks,
+  loadInvoiceRowsFor,
+} from "@/lib/finance/finance-v63-queries";
+import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
+import { parsePnlFilters, parsePnlPeriod, pnlExportMatrix, rowLabel } from "@/lib/finance/pnl-model";
+import { loadPnlView } from "@/lib/finance/pnl-queries";
+import { annexListFor } from "@/lib/annexes/annex-server";
+import {
+  apRows,
+  arRows,
+  bankStatementRows,
+  debtTotals,
+  monthsInRange,
+  pnlMonthlyRows,
+  type ExportColumn,
+  type ExportPurpose,
+  type ExportSheet,
+  type ExportValue,
+} from "@/lib/finance/finance-export-model";
+
+// Dựng nội dung file Xuất Excel 6 mục đích của /finance (OGS-203) — server-only. Route (src/app/api/finance/export/route.ts) đã kiểm
+// finance.view; mỗi loader ở đây vẫn tự kiểm lại (requireFinanceView). Dữ liệu = đúng loader của các tab (cùng bộ lọc chung From–To,
+// Client, Brand — finance-scope.ts), nên file chỉ có bản ghi trong bộ lọc và trong quyền xem của người xuất (việc FIN: chỉ việc người
+// xuất được thấy ở màn Công việc). Cách sắp cột / tính số thuần ở finance-export-model.ts.
+
+/** Hàm dịch (next-intl) — khoá trong namespace đã chọn. */
+export type ExportTranslate = (key: string, values?: Record<string, string | number>) => string;
+
+export interface ExportContext {
+  session: AuthSession;
+  loc: FinanceLocation;
+  /** Bộ lọc trang (Status theo tab đang mở). */
+  filters: FinanceFilters;
+  /** Query string gốc (period / bộ lọc riêng của tab P&L). */
+  params: Record<string, string | undefined>;
+  locale: FinLocale;
+  now: Date;
+  /** components.finance.export */
+  t: ExportTranslate;
+  /** common (paymentStatus.*, finRevenueType.*, …) */
+  tc: ExportTranslate;
+  /** components.finance.annexes */
+  ta: ExportTranslate;
+}
+
+const num = (d: Prisma.Decimal | number | null | undefined): number => (d == null ? 0 : Number(d));
+const PAYMENT_CODE: Record<string, string> = Object.fromEntries(Object.entries(PAYMENT_STATUS).map(([code, text]) => [text, code]));
+
+function labels(ctx: ExportContext) {
+  const { t, tc } = ctx;
+  return {
+    payment: (v: string) => (PAYMENT_CODE[v] ? tc(`paymentStatus.${PAYMENT_CODE[v]}`) : v),
+    revenueType: (v: string) => tc(`finRevenueType.${v}`),
+    paymentMethod: (v: string | null) => (v ? tc(`finPaymentMethod.${v}`) : null),
+    contractStatus: (v: string) => (v in CONTRACT_STATUS_CODE ? tc(`finContractStatus.${CONTRACT_STATUS_CODE[v as keyof typeof CONTRACT_STATUS_CODE]}`) : v),
+    yesNo: (v: boolean) => (v ? t("co") : t("khong")),
+  };
+}
+
+const col = (header: string, kind: ExportColumn["kind"] = "text", width?: number): ExportColumn => ({ header, kind, width });
+
+/** Bộ lọc cho các mục đích ngoài "Bảng đang xem": bỏ Status (mỗi tab một bộ trạng thái). */
+const withoutStatus = (f: FinanceFilters): FinanceFilters => ({ ...f, status: null });
+
+// ---------- Cột Thu / Chi (dùng cho Bảng đang xem + Sổ thu chi) ----------
+
+function invoiceSheet(ctx: ExportContext, name: string, rows: InvoiceRow[], full: boolean): ExportSheet {
+  const { t } = ctx;
+  const l = labels(ctx);
+  if (!full) {
+    // Đúng cột tab Revenue & Invoice.
+    return {
+      name,
+      columns: [
+        col(t("col.ma"), "text", 16),
+        col(t("col.khachHang"), "text", 28),
+        col("CON", "text", 12),
+        col(t("col.ngay"), "date"),
+        col(t("col.han"), "date"),
+        col(t("col.loaiDoanhThu"), "text", 18),
+        col(t("col.hinhThucThu"), "text", 20),
+        col(t("col.gomVat"), "money"),
+        col(t("col.daVeOgs"), "money"),
+        col(t("col.conPhaiThu"), "money"),
+        col(t("col.trangThaiThanhToan"), "text", 16),
+      ],
+      rows: rows.map((r) => [
+        r.code,
+        r.customerName,
+        r.contractCode,
+        r.issueDate,
+        r.dueDate,
+        l.revenueType(r.revenueType),
+        l.paymentMethod(r.paymentMethod),
+        r.gross,
+        r.received,
+        r.outstanding,
+        l.payment(r.paymentStatus),
+      ]),
+    };
+  }
+  // Sổ thu: cột của tab + đủ ô của form Nhập Thu (Revenue Type, Hình thức thu…).
+  return {
+    name,
+    columns: [
+      col(t("col.ma"), "text", 16),
+      col(t("col.khachHang"), "text", 28),
+      col(t("col.duAn"), "text", 16),
+      col("CON", "text", 12),
+      col(t("col.dot"), "text", 12),
+      col(t("col.soHoaDon"), "text", 14),
+      col(t("col.ngayHoaDon"), "date"),
+      col(t("col.kyDichVu"), "text", 18),
+      col(t("col.hanThanhToan"), "date"),
+      col(t("col.truocVat"), "money"),
+      col(t("col.vatPhanTram"), "percent", 8),
+      col(t("col.gomVat"), "money"),
+      col(t("col.daVeOgs"), "money"),
+      col(t("col.conPhaiThu"), "money"),
+      col(t("col.trangThaiThanhToan"), "text", 16),
+      col(t("col.loaiDoanhThu"), "text", 18),
+      col(t("col.hinhThucThu"), "text", 20),
+      col(t("col.linkChungTu"), "text", 30),
+    ],
+    rows: rows.map((r) => [
+      r.code,
+      r.customerName,
+      r.projectCode ?? r.projectName,
+      r.contractCode,
+      r.installment,
+      r.invoiceNo,
+      r.issueDate,
+      r.servicePeriod,
+      r.dueDate,
+      r.amountExVat,
+      r.vatRate,
+      r.gross,
+      r.received,
+      r.outstanding,
+      l.payment(r.paymentStatus),
+      l.revenueType(r.revenueType),
+      l.paymentMethod(r.paymentMethod),
+      r.docUrl,
+    ]),
+  };
+}
+
+function expenseSheet(ctx: ExportContext, name: string, rows: ExpenseRow[], full: boolean): ExportSheet {
+  const { t } = ctx;
+  const l = labels(ctx);
+  const category = (r: ExpenseRow) => r.categoryName ?? t("chuaPhanLoai");
+  if (!full) {
+    // Đúng cột tab Expense & Payment.
+    return {
+      name,
+      columns: [
+        col(t("col.ma"), "text", 16),
+        col(t("col.ngay"), "date"),
+        col(t("col.nhaCungCap"), "text", 24),
+        col(t("col.noiDung"), "text", 32),
+        col(t("col.costCenter"), "text", 8),
+        col(t("col.category"), "text", 18),
+        col(t("col.subCategory"), "text", 22),
+        col("CON", "text", 12),
+        col(t("col.truocVat"), "money"),
+        col(t("col.gomVat"), "money"),
+        col(t("col.pitPhanTram"), "percent", 8),
+        col(t("col.pitTien"), "money"),
+        col("BNK", "text", 14),
+      ],
+      rows: rows.map((r) => [
+        r.code,
+        r.date,
+        r.vendorName,
+        r.description || null,
+        r.costCenterCode,
+        category(r),
+        r.subCategoryName ? `${r.subCategoryName} (${r.accountCode})` : null,
+        r.contractCode,
+        r.amountExVat,
+        r.gross,
+        r.pitRate,
+        r.pitAmount,
+        r.bankCode,
+      ]),
+    };
+  }
+  return {
+    name,
+    columns: [
+      col(t("col.ma"), "text", 16),
+      col(t("col.ngay"), "date"),
+      col(t("col.nhaCungCap"), "text", 24),
+      col(t("col.noiDung"), "text", 32),
+      col(t("col.costCenter"), "text", 8),
+      col("CON", "text", 12),
+      col(t("col.duAn"), "text", 16),
+      col(t("col.truocVat"), "money"),
+      col(t("col.vatPhanTram"), "percent", 8),
+      col(t("col.gomVat"), "money"),
+      col("BNK", "text", 14),
+      col(t("col.category"), "text", 18),
+      col(t("col.subCategory"), "text", 22),
+      col(t("col.accountCode"), "text", 12),
+      col(t("col.ghiPnl"), "text", 10),
+      col(t("col.pitPhanTram"), "percent", 8),
+      col(t("col.pitTien"), "money"),
+    ],
+    rows: rows.map((r) => [
+      r.code,
+      r.date,
+      r.vendorName,
+      r.description || null,
+      r.costCenterCode,
+      r.contractCode,
+      r.projectCode,
+      r.amountExVat,
+      r.vatRate,
+      r.gross,
+      r.bankCode,
+      category(r),
+      r.subCategoryName,
+      r.accountCode,
+      l.yesNo(r.inPnl),
+      r.pitRate,
+      r.pitAmount,
+    ]),
+  };
+}
+
+// ---------- 1. Bảng đang xem ----------
+
+async function viewSheets(ctx: ExportContext): Promise<ExportSheet[]> {
+  const { loc, filters: f, t, tc, ta } = ctx;
+  const l = labels(ctx);
+  const tabName = tc(`financeTab.${loc.tab}`);
+  const sheetName = loc.sub ? `${tabName} - ${tc(`financeSub.${loc.sub}`)}` : tabName;
+  if (FINANCE_PLACEHOLDER_TABS.includes(loc.tab)) return [{ name: sheetName, columns: [col(t("dangXayDung"), "text", 30)], rows: [] }];
+  switch (loc.tab) {
+    case "dashboard":
+      return dashboardSheets(ctx, f);
+    case "tasks": {
+      const { rows } = await loadFinTasks(ctx.session, f);
+      return [
+        {
+          name: sheetName,
+          columns: [col(t("col.ma"), "text", 14), col(t("col.tieuDe"), "text", 44), col(t("col.nguoiLam"), "text", 22), col(t("col.han"), "date"), col(t("col.trangThai"), "text", 16)],
+          rows: rows.map((r) => [r.code, r.title, r.assigneeName, r.deadline, tc(`workStatusHrFin.${r.status}`)]),
+        },
+      ];
+    }
+    case "revenue": {
+      if (loc.sub === "contracts") {
+        const rows = await loadContractRowsFor(f);
+        return [
+          {
+            name: sheetName,
+            columns: [
+              col(t("col.ma"), "text", 12),
+              col(t("col.duAn"), "text", 16),
+              col(t("col.ten"), "text", 36),
+              col(t("col.loai"), "text", 18),
+              col(t("col.trangThaiHopDong"), "text", 18),
+              col(t("col.giaTriGomVat"), "money"),
+              col(t("col.conPhaiThu"), "money"),
+              col(t("col.trangThaiThanhToan"), "text", 16),
+              col(t("col.soNgayQuaHan"), "number", 10),
+            ],
+            rows: rows.map((r) => [
+              r.code,
+              r.project ? (r.project.code ?? r.project.name) : null,
+              r.title,
+              r.kind === "ANNEX" ? t("phuLucCua", { code: r.parentCode ?? "—" }) : tc(`contractKind.${r.kind}`),
+              l.contractStatus(r.status),
+              r.gross,
+              r.outstanding,
+              l.payment(r.paymentStatus),
+              r.daysOverdue,
+            ]),
+          },
+        ];
+      }
+      if (loc.sub === "annexes") {
+        const view = await annexListFor(ctx.session, f.status);
+        const annexes = view.annexes.filter((a) => scopeValueMatches(f.client, a.client_id) && scopeValueMatches(f.brand, a.brand_id));
+        return [
+          {
+            name: sheetName,
+            columns: [col(t("col.soPhuLuc"), "text", 16), col(t("col.khachNhan"), "text", 36), col(t("col.baoGia"), "text", 12), col(t("col.trangThai"), "text", 18), col(t("col.prj"), "text", 14), col(t("col.capNhat"), "date")],
+            rows: annexes.map((a) => [
+              a.number,
+              `${a.client.name} · ${a.brand.name}`,
+              a.quote ? ta("baoGiaV", { version: a.quote.version }) : null,
+              ta(`status.${a.status}`),
+              a.project ? (a.project.code ?? a.project.name) : null,
+              a.updated_at.slice(0, 10),
+            ]),
+          },
+        ];
+      }
+      return [invoiceSheet(ctx, sheetName, await loadInvoiceRowsFor(f), false)];
+    }
+    case "expense": {
+      if (loc.sub === "vendors") {
+        const rows = await loadVendorRows();
+        return [
+          {
+            name: sheetName,
+            columns: [col(t("col.ma"), "text", 10), col(t("col.ten"), "text", 32), col(t("col.maSoThue"), "text", 16), col(t("col.lienHe"), "text", 36), col(t("col.soKhoanChi"), "number", 10), col(t("col.trangThai"), "text", 12)],
+            rows: rows.map((r) => [r.code, r.name, r.taxCode, [r.contactName, r.phone, r.email].filter(Boolean).join(" · ") || null, r.expenseCount, r.active ? t("dangDung") : t("ngungDung")]),
+          },
+        ];
+      }
+      return [expenseSheet(ctx, sheetName, await loadExpenseRowsFor(f, null), false)];
+    }
+    case "bank": {
+      const rows = await loadBankRowsFor(f);
+      return [
+        {
+          name: sheetName,
+          columns: [col(t("col.ma"), "text", 16), col(t("col.ngay"), "date"), col(t("col.chieu"), "text", 8), col(t("col.soTien"), "money"), col(t("col.daNoiChangThu"), "money"), col(t("col.doiTac"), "text", 28), col(t("col.noiDung"), "text", 36)],
+          rows: rows.map((r) => [r.code, r.date, tc(`bankDirection.${r.direction}`), r.amount, r.direction === "IN" ? r.legAmount : null, r.counterparty, r.content]),
+        },
+      ];
+    }
+    case "pnl": {
+      if (loc.sub === "locks") {
+        const rows = await loadPeriodRows(ctx.now);
+        return [
+          {
+            name: sheetName,
+            columns: [col(t("col.ky"), "text", 10), col(t("col.trangThai"), "text", 12), col(t("col.chotLuc"), "text", 20), col(t("col.nguoiChot"), "text", 22)],
+            rows: rows.map((r) => [r.month, r.locked ? t("daChot") : t("dangMo"), r.lockedAt ? r.lockedAt.slice(0, 16).replace("T", " ") : null, r.lockedByName]),
+          },
+        ];
+      }
+      // Tab P&L: đúng kỳ + bộ lọc của tab (period / khách / dự án / dịch vụ / nguồn lead / CC / Client / Brand) — cùng hàm với pnl-export.
+      const view = await loadPnlView(parsePnlPeriod(ctx.params.period, ctx.now), parsePnlFilters(ctx.params));
+      const [header, ...rows] = pnlExportMatrix(view.report, finMessages(ctx.locale));
+      return [
+        {
+          name: sheetName,
+          columns: header.map((h, i) => col(String(h), i === 0 ? "text" : i === 4 ? "percent" : "money", i === 0 ? 40 : 18)),
+          rows: rows.map((r) => r.map((c) => (c === "" ? null : c))),
+        },
+      ];
+    }
+    default:
+      return [{ name: sheetName, columns: [col(t("dangXayDung"), "text", 30)], rows: [] }];
+  }
+}
+
+// ---------- 2. Sổ thu chi ----------
+
+async function ledgerSheets(ctx: ExportContext): Promise<ExportSheet[]> {
+  const f = withoutStatus(ctx.filters);
+  const [invoices, expenses] = await Promise.all([loadInvoiceRowsFor(f), loadExpenseRowsFor(f, null)]);
+  return [invoiceSheet(ctx, ctx.t("sheet.thu"), invoices, true), expenseSheet(ctx, ctx.t("sheet.chi"), expenses, true)];
+}
+
+// ---------- 3. Công nợ ----------
+
+function debtColumns(ctx: ExportContext, settledHeader: string): ExportColumn[] {
+  const { t } = ctx;
+  return [
+    col(t("col.ma"), "text", 16),
+    col(t("col.doiTac"), "text", 28),
+    col(t("col.duAn"), "text", 16),
+    col(t("col.ngay"), "date"),
+    col(t("col.han"), "date"),
+    col(t("col.tong"), "money"),
+    col(settledHeader, "money"),
+    col(t("col.conLai"), "money"),
+    col(t("col.soNgayQuaHan"), "number", 10),
+  ];
+}
+
+async function debtRows(ctx: ExportContext): Promise<{ ar: ExportValue[][]; ap: ExportValue[][] }> {
+  const f = withoutStatus(ctx.filters);
+  const [invoices, expenses] = await Promise.all([loadInvoiceRowsFor(f), loadExpenseRowsFor(f, null)]);
+  return {
+    ar: arRows(
+      invoices.map((r) => ({
+        code: r.code,
+        partner: r.customerName,
+        project: r.projectCode ?? r.projectName,
+        date: r.issueDate,
+        due: r.dueDate,
+        gross: r.gross,
+        received: r.received,
+        outstanding: r.outstanding,
+        daysOverdue: r.daysOverdue,
+      })),
+    ),
+    // Khoản chi "đã trả" = đã nối giao dịch NH (như ô Status Đã trả / Chưa trả của tab Expense & Payment).
+    ap: apRows(expenses.map((r) => ({ code: r.code, partner: r.vendorName, project: r.projectCode, date: r.date, gross: r.gross, paid: !!r.bankTransactionId }))),
+  };
+}
+
+async function debtSheets(ctx: ExportContext): Promise<ExportSheet[]> {
+  const { ar, ap } = await debtRows(ctx);
+  return [
+    { name: ctx.t("sheet.ar"), columns: debtColumns(ctx, ctx.t("col.daThu")), rows: ar },
+    { name: ctx.t("sheet.ap"), columns: debtColumns(ctx, ctx.t("col.daTra")), rows: ap },
+  ];
+}
+
+// ---------- 4. Sao kê ngân hàng ----------
+
+async function bankSheets(ctx: ExportContext): Promise<ExportSheet[]> {
+  await requireFinanceView();
+  const { filters: f, t } = ctx;
+  const from = dbDay(f.from);
+  // Giao dịch NH không gắn dự án → không theo Client / Brand (như tab Bank Transactions).
+  const [txns, before] = await Promise.all([
+    db.finBankTransaction.findMany({
+      where: { date: { gte: from, lte: dbDay(f.to) } },
+      select: {
+        code: true,
+        date: true,
+        direction: true,
+        amount: true,
+        account: true,
+        counterparty: true,
+        content: true,
+        legs: { select: { invoice: { select: { code: true } } } },
+        expenses: { select: { code: true } },
+      },
+      orderBy: [{ date: "asc" }, { code: "asc" }],
+    }),
+    db.finBankTransaction.groupBy({ by: ["direction"], where: { date: { lt: from } }, _sum: { amount: true } }),
+  ]);
+  const opening = before.reduce((s, b) => s + (b.direction === "IN" ? num(b._sum.amount) : b.direction === "OUT" ? -num(b._sum.amount) : 0), 0);
+  const rows = bankStatementRows(
+    opening,
+    txns.map((x) => ({
+      date: ymd(x.date)!,
+      code: x.code,
+      direction: x.direction,
+      amount: num(x.amount),
+      account: x.account,
+      counterparty: x.counterparty,
+      content: x.content,
+      matched: [...x.legs.map((l) => l.invoice.code), ...x.expenses.map((e) => e.code)],
+    })),
+  );
+  return [
+    {
+      name: t("sheet.saoKe"),
+      columns: [
+        col(t("col.ngay"), "date"),
+        col(t("col.ma"), "text", 16),
+        col(t("col.taiKhoan"), "text", 18),
+        col(t("col.doiTac"), "text", 26),
+        col(t("col.moTa"), "text", 36),
+        col(t("col.tienVao"), "money"),
+        col(t("col.tienRa"), "money"),
+        col(t("col.soDu"), "money"),
+        col(t("col.daKhop"), "text", 28),
+      ],
+      rows: [[null, null, null, null, t("soDuDauKy"), null, null, opening, null], ...rows],
+    },
+  ];
+}
+
+// ---------- 5. P&L theo tháng ----------
+
+function pnlSheetOf(ctx: ExportContext, pnl: DashPnl): ExportSheet {
+  const fm = finMessages(ctx.locale);
+  return {
+    name: ctx.t("sheet.pnl"),
+    columns: [col(fm.cols.line, "text", 40), ...pnl.months.map((m) => col(m, "money", 16)), col(ctx.t("col.tongKy"), "money", 18)],
+    rows: pnlMonthlyRows(pnl, (key) => rowLabel(key, fm)),
+  };
+}
+
+async function pnlMonthlySheet(ctx: ExportContext, f: FinanceFilters): Promise<ExportSheet> {
+  await requireFinanceView();
+  const range = { gte: dbDay(f.from), lte: dbDay(f.to) };
+  const [invoices, expenses] = await Promise.all([
+    db.finInvoice.findMany({
+      where: andWhere<Prisma.FinInvoiceWhereInput>({ issueDate: range }, invoiceScope(f)),
+      select: { issueDate: true, amountExVat: true, revenueType: true },
+    }),
+    db.finExpense.findMany({
+      // Chỉ khoản chi Ghi P&L (OGS-203) — như tab P&L / Dashboard.
+      where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, PNL_EXPENSE_WHERE, expenseScope(f)),
+      select: { date: true, amountExVat: true, contractId: true, costCenter: { select: { code: true } } },
+    }),
+  ]);
+  const pnl = pnlByMonth(
+    monthsInRange(f.from, f.to),
+    invoices.map((i) => ({ issueDate: ymd(i.issueDate), amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
+    expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null })),
+  );
+  return pnlSheetOf(ctx, pnl);
+}
+
+// ---------- 6. Báo cáo tháng cho CEO ----------
+
+/** 4 thẻ của tab Dashboard (cùng số, cùng cách tính — loadDashboardView). */
+function kpiSheetOf(ctx: ExportContext, v: DashboardView): ExportSheet {
+  const { t } = ctx;
+  return {
+    name: t("sheet.kpi"),
+    columns: [col(t("col.chiSo"), "text", 44), col(t("col.giaTri"), "money", 20)],
+    rows: [
+      [t("kpi.doanhThuThang", { month: v.month }), v.revenueMonth],
+      [t("kpi.soDuNganHang", { date: v.to }), v.bankBalance],
+      [t("kpi.phaiThu", { date: v.to }), v.receivable],
+      [t("kpi.phaiTra", { date: v.to }), v.payable],
+    ],
+  };
+}
+
+/** Tab Dashboard đang mở: 4 thẻ + bảng P&L 3 tháng đúng như màn hình. */
+async function dashboardSheets(ctx: ExportContext, f: FinanceFilters): Promise<ExportSheet[]> {
+  const v = await loadDashboardView(f);
+  return [kpiSheetOf(ctx, v), pnlSheetOf(ctx, v.pnl)];
+}
+
+async function ceoSheets(ctx: ExportContext): Promise<ExportSheet[]> {
+  const f = withoutStatus(ctx.filters);
+  const { t } = ctx;
+  // P&L của báo cáo CEO: mỗi tháng trong kỳ From–To một cột (như mục đích 5).
+  const [dash, pnl, debts] = await Promise.all([loadDashboardView(f), pnlMonthlySheet(ctx, f), debtRows(ctx)]);
+  const kpi = kpiSheetOf(ctx, dash);
+  const d = debtTotals(debts.ar, debts.ap);
+  return [
+    kpi,
+    pnl,
+    {
+      name: t("sheet.congNo"),
+      columns: [col(t("col.chiSo"), "text", 36), col(t("col.conLai"), "money", 20), col(t("col.soChungTu"), "number", 12)],
+      rows: [
+        [t("debt.phaiThu"), d.ar, d.arCount],
+        [t("debt.phaiThuQuaHan"), d.arOverdue, null],
+        [t("debt.phaiTra"), d.ap, d.apCount],
+      ],
+    },
+  ];
+}
+
+/** Các sheet của file theo mục đích. */
+export async function buildExportSheets(purpose: ExportPurpose, ctx: ExportContext): Promise<ExportSheet[]> {
+  switch (purpose) {
+    case "view":
+      return viewSheets(ctx);
+    case "ledger":
+      return ledgerSheets(ctx);
+    case "arap":
+      return debtSheets(ctx);
+    case "bank":
+      return bankSheets(ctx);
+    case "pnl":
+      return [await pnlMonthlySheet(ctx, withoutStatus(ctx.filters))];
+    case "ceo":
+      return ceoSheets(ctx);
+  }
+}

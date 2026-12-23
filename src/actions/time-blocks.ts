@@ -51,6 +51,7 @@ import {
   type BlockMeetFields,
   type BlockMeetSnapshot,
 } from "@/lib/google/time-block-sync";
+import { schedulePush } from "@/lib/google/os-push";
 
 // Calendar CÁ NHÂN (menu trái → /calendar; QMSDEV-1/7/12/13) — mỗi người 1 lịch dùng chung cho mọi space:
 // sự kiện của mình + sự kiện được mời tham gia + hạn chót việc giao cho mình. Sự kiện có màu và người tham gia.
@@ -322,6 +323,8 @@ export async function createTimeBlock(input: TimeBlockInput): Promise<TimeBlockI
     }),
   );
   const row = data.googleMeet ? await attachNewMeet(access, created) : created;
+  // OGS-217: ca Live → sự kiện trên Google Calendar của người làm ca (đã có Meet thì dùng sự kiện Meet). Chạy nền.
+  if (row.isLiveShift) schedulePush([{ kind: "live_shift", id: row.id }]);
   const range = formatBlockRange(row.startAt, row.endAt);
   notifyPeople(access, row, [
     {
@@ -530,6 +533,8 @@ export async function updateTimeBlock(id: string, patch: TimeBlockPatch): Promis
     }
     throw err;
   });
+  // OGS-217: ca Live (cả lúc vừa bỏ đánh dấu Live) → sửa / xoá sự kiện Google đã đẩy. Chạy nền.
+  if (block.isLiveShift || row.isLiveShift) schedulePush([{ kind: "live_shift", id: row.id }]);
   notifyPeople(access, row, updateNotices(access, block, row));
   revalidatePath(CALENDAR_PATH);
   return shapeBlock(row, access);
@@ -543,6 +548,7 @@ export async function deleteTimeBlock(id: string): Promise<{ id: string }> {
     await removeBlockMeet({ googleEventId: block.googleEventId, googleOwnerId: block.googleOwnerId });
   }
   await guardWrite(() => db.timeBlock.deleteMany({ where: { id: blockId } }));
+  if (block.isLiveShift) schedulePush([{ kind: "live_shift", id: blockId }]); // OGS-217: xoá sự kiện Google đã đẩy.
   const range = formatBlockRange(block.startAt, block.endAt);
   notifyPeople(access, block, [{
     userIds: [block.userId, ...attendeeIdsOf(block)],

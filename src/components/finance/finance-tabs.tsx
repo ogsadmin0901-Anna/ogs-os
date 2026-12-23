@@ -213,7 +213,29 @@ export function ContractsTab({ rows, options, canManage, inFrame }: { rows: Cont
 
 // ---------- Hóa đơn ----------
 
-export function InvoicesTab({ rows, options, canManage, inFrame }: { rows: InvoiceRow[]; options: FinanceOptions | null; canManage: boolean; inFrame?: boolean }) {
+/** Bỏ ?new= (form Nhập Thu / Nhập Chi mở từ nút đầu trang — OGS-203) khỏi URL khi đóng form, giữ tab + bộ lọc. */
+function useClearNewParam(active: boolean) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  return () => {
+    if (active) router.replace(`/finance?${withFilterParam(searchParams.toString(), {})}`, { scroll: false });
+  };
+}
+
+export function InvoicesTab({
+  rows,
+  options,
+  canManage,
+  openNew,
+  inFrame,
+}: {
+  rows: InvoiceRow[];
+  options: FinanceOptions | null;
+  canManage: boolean;
+  /** OGS-203: ?new=1 (nút Nhập Thu) → mở sẵn form. */
+  openNew?: boolean;
+  inFrame?: boolean;
+}) {
   const tr = useTranslations("components.finance.financeTabs");
   const f = useFinFmt();
   const paymentLabel = usePaymentStatusLabel();
@@ -221,20 +243,36 @@ export function InvoicesTab({ rows, options, canManage, inFrame }: { rows: Invoi
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
   const [revenueType, setRevenueType] = useState("");
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(!!openNew && canManage && !!options);
+  const clearNew = useClearNewParam(!!openNew);
   const filtered = rows.filter(
     (r) =>
       (!filter || r.paymentStatus === filter) &&
       (!revenueType || r.revenueType === revenueType) &&
-      matchSearch(search, r.code, r.contractCode, r.contractTitle, r.invoiceNo),
+      matchSearch(search, r.code, r.contractCode, r.contractTitle, r.invoiceNo, r.customerName, r.projectCode),
   );
   const columns: OsColumn<InvoiceRow>[] = [
     { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <Link href={`/finance/invoices/${r.id}`} className="font-semibold text-os-ink hover:underline">{r.code}</Link>, mobileCell: (r) => r.code },
-    { key: "con", header: "CON", cell: (r) => <Link href={`/finance/contracts/${r.contractId}`} className="hover:underline" title={r.contractTitle}>{r.contractCode}</Link>, mobileCell: (r) => r.contractCode },
+    // OGS-203: Khách hàng của hóa đơn; hợp đồng "Không gắn" → "—".
+    { key: "customer", header: tr("khachHang"), cell: (r) => <span className="line-clamp-2">{r.customerName ?? "—"}</span> },
+    {
+      key: "con",
+      header: "CON",
+      cell: (r) =>
+        r.contractId ? (
+          <Link href={`/finance/contracts/${r.contractId}`} className="hover:underline" title={r.contractTitle ?? undefined}>
+            {r.contractCode}
+          </Link>
+        ) : (
+          "—"
+        ),
+      mobileCell: (r) => r.contractCode ?? "—",
+    },
     { key: "issue", header: tr("ngay"), cell: (r) => f.ymd(r.issueDate) },
     { key: "due", header: tr("han"), cell: (r) => f.ymd(r.dueDate) },
     // OGS-182: Đặt cọc / Thu hộ hiện chip vàng — không tính vào Doanh thu ghi nhận / KPI.
     { key: "revenueType", header: tr("loaiDoanhThu"), cell: (r) => <StatusChip label={vl.revenueType(r.revenueType)} tone={r.revenueType === "REVENUE" ? "green" : "yellow"} /> },
+    { key: "method", header: tr("hinhThucThu"), cell: (r) => (r.paymentMethod ? vl.paymentMethod(r.paymentMethod) : "—") },
     { key: "gross", header: tr("gomVAT"), className: "text-right", cell: (r) => money(f, r.gross) },
     { key: "received", header: tr("daVeOGS"), className: "text-right", cell: (r) => money(f, r.received) },
     { key: "outstanding", header: tr("outstanding"), className: "text-right", cell: (r) => money(f, r.outstanding) },
@@ -245,7 +283,7 @@ export function InvoicesTab({ rows, options, canManage, inFrame }: { rows: Invoi
       <ListFrame
         title={tr("hoaDon")}
         emptyTitle={tr("chuaCoHoaDon")}
-        emptyHint={tr("moiHoaDonGanDung")}
+        emptyHint={tr("hoaDonNhapThuGoiY")}
         addLabel={tr("them")}
         onAdd={canManage && options ? () => setAdding(true) : null}
         rows={rows}
@@ -263,12 +301,25 @@ export function InvoicesTab({ rows, options, canManage, inFrame }: { rows: Invoi
         inFrame={inFrame}
         extraFilter={{ label: tr("loaiDoanhThu"), value: revenueType, onChange: setRevenueType, options: REVENUE_TYPES.map((v) => ({ value: v, label: vl.revenueType(v) })) }}
       />
-      {adding && options && <InvoiceFormDialog open initial={null} options={options} onClose={() => setAdding(false)} />}
+      {adding && options && (
+        <InvoiceFormDialog
+          open
+          initial={null}
+          options={options}
+          onClose={() => {
+            setAdding(false);
+            clearNew();
+          }}
+        />
+      )}
     </>
   );
 }
 
 // ---------- Khoản chi ----------
+
+/** Giá trị lọc "Chưa phân loại" (khoản chi cũ chưa có Category — OGS-203). */
+const NO_CATEGORY = "__uncategorized";
 
 /**
  * `editId` (?edit= — link "Sửa khoản chi" ở khối Chưa phân loại, OGS-85): mở sẵn form sửa khoản chi đó (chỉ khi có finance.manage).
@@ -279,12 +330,15 @@ export function ExpensesTab({
   options,
   canManage,
   editId,
+  openNew,
   inFrame,
 }: {
   rows: ExpenseRow[];
   options: FinanceOptions | null;
   canManage: boolean;
   editId?: string | null;
+  /** OGS-203: ?new=1 (nút Nhập Chi) → mở sẵn form. */
+  openNew?: boolean;
   inFrame?: boolean;
 }) {
   const tr = useTranslations("components.finance.financeTabs");
@@ -294,15 +348,23 @@ export function ExpensesTab({
   const [search, setSearch] = useState("");
   const editRow = editId && canManage && options ? (rows.find((r) => r.id === editId) ?? null) : null;
   const [filter, setFilter] = useState(editRow && !editRow.costCenterCode ? NO_COST_CENTER : "");
-  const [editing, setEditing] = useState<Editing<ExpenseRow>>(editRow ? { row: editRow } : null);
+  const [category, setCategory] = useState("");
+  const [editing, setEditing] = useState<Editing<ExpenseRow>>(editRow ? { row: editRow } : openNew && canManage && options ? { row: null } : null);
   const codes = [...new Set(rows.map((r) => r.costCenterCode).filter((c): c is string => !!c))].sort().map((c) => ({ value: c, label: c }));
   const costCenters = rows.some((r) => !r.costCenterCode) ? [...codes, { value: NO_COST_CENTER, label: tr("thieuCC") }] : codes;
   const ccMatches = (r: ExpenseRow) => !filter || (filter === NO_COST_CENTER ? !r.costCenterCode : r.costCenterCode === filter);
-  const filtered = rows.filter((r) => ccMatches(r) && matchSearch(search, r.code, r.description, r.vendorName, r.contractCode));
+  // OGS-203: lọc Category trong bảng; khoản chi cũ chưa có Category = "Chưa phân loại".
+  const categories = [...new Map(rows.map((r) => [r.categoryId ?? NO_CATEGORY, r.categoryName ?? tr("chuaPhanLoai")])).entries()]
+    .map(([value, label]) => ({ value, label }))
+    .sort((a, b) => (a.value === NO_CATEGORY ? 1 : b.value === NO_CATEGORY ? -1 : a.label.localeCompare(b.label)));
+  const categoryMatches = (r: ExpenseRow) => !category || (r.categoryId ?? NO_CATEGORY) === category;
+  const filtered = rows.filter(
+    (r) => ccMatches(r) && categoryMatches(r) && matchSearch(search, r.code, r.description, r.vendorName, r.contractCode, r.subCategoryName, r.accountCode),
+  );
   const closeEditor = () => {
     setEditing(null);
-    // Bỏ ?edit= nhưng giữ tab + bộ lọc đang chọn (OGS-201).
-    if (editId) router.replace(`/finance?${withFilterParam(searchParams.toString(), {})}`, { scroll: false });
+    // Bỏ ?edit= / ?new= nhưng giữ tab + bộ lọc đang chọn (OGS-201).
+    if (editId || openNew) router.replace(`/finance?${withFilterParam(searchParams.toString(), {})}`, { scroll: false });
   };
   const columns: OsColumn<ExpenseRow>[] = [
     { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <span className="font-semibold text-os-ink">{r.code}</span> },
@@ -312,9 +374,31 @@ export function ExpensesTab({
     { key: "vendor", header: tr("nhaCungCap"), cell: (r) => r.vendorName ?? "—" },
     { key: "desc", header: tr("noiDung"), cell: (r) => <span className="line-clamp-2">{r.description || "—"}</span> },
     { key: "cc", header: tr("costCenter"), mobile: "status", cell: (r) => <CostCenterChip code={r.costCenterCode} /> },
+    // OGS-203: Category / Sub-category (Account_Code); khoản chi cũ "Chưa phân loại". Sub-category không Ghi P&L → chip "Không vào P&L".
+    {
+      key: "category",
+      header: tr("category"),
+      cell: (r) => (r.categoryName ? <span className="whitespace-nowrap">{r.categoryName}</span> : <StatusChip label={tr("chuaPhanLoai")} tone="gray" />),
+    },
+    {
+      key: "sub",
+      header: tr("subCategory"),
+      cell: (r) =>
+        r.subCategoryName ? (
+          <span className="flex flex-wrap items-center gap-1">
+            <span>
+              {r.subCategoryName} <span className="text-slate-500">({r.accountCode})</span>
+            </span>
+            {!r.inPnl && <StatusChip label={tr("khongVaoPnl")} tone="yellow" />}
+          </span>
+        ) : (
+          "—"
+        ),
+    },
     { key: "con", header: "CON", cell: (r) => (r.contractId ? <Link href={`/finance/contracts/${r.contractId}`} className="hover:underline">{r.contractCode}</Link> : "—"), mobileCell: (r) => r.contractCode ?? "—" },
     { key: "ex", header: tr("truocVAT"), className: "text-right", cell: (r) => money(f, r.amountExVat) },
     { key: "gross", header: tr("gomVAT"), className: "text-right", cell: (r) => money(f, r.gross) },
+    { key: "pit", header: tr("pit"), className: "text-right", cell: (r) => (r.pitRate ? <span className="tabular-nums">{`${r.pitRate}% · ${f.vnd(r.pitAmount)}`}</span> : "—") },
     { key: "bnk", header: "BNK", cell: (r) => r.bankCode ?? "—" },
     ...(canManage && options
       ? [{ key: "act", header: tr("thaoTac"), mobile: "meta" as const, cell: (r: ExpenseRow) => <RowActions label={r.code} onEdit={() => setEditing({ row: r })} onDelete={() => deleteFinExpense(r.id)} /> }]
@@ -339,6 +423,7 @@ export function ExpensesTab({
         filter={filter}
         setFilter={setFilter}
         filterOptions={costCenters}
+        extraFilter={{ label: tr("category"), value: category, onChange: setCategory, options: categories }}
         inFrame={inFrame}
       />
       {editing && options && <ExpenseFormDialog open initial={editing.row} options={options} onClose={closeEditor} />}

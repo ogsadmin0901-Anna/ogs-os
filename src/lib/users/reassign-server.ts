@@ -1,10 +1,12 @@
 import "server-only";
+import type { PushRef } from "@/lib/google/os-push-model";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { assertId } from "@/lib/ids";
 import { humanUserWhere } from "@/lib/system-users";
 import { logSubtaskChanges } from "@/lib/subtask-activity";
+import { schedulePush } from "@/lib/google/os-push";
 import {
   canReceive,
   isStaleQueueTask,
@@ -128,7 +130,7 @@ export async function loadReassignQueue(): Promise<ReassignQueueData> {
 export async function assignQueueItem(actorId: string, itemId: unknown, receiverId: unknown): Promise<void> {
   const id = assertId(itemId, "Mục hàng chờ");
   const toId = assertId(receiverId, "Người nhận");
-  const outcome = await db.$transaction(async (tx): Promise<"assigned" | "stale"> => {
+  const outcome = await db.$transaction(async (tx): Promise<{ ref: PushRef } | "stale"> => {
     const row = await tx.reassignQueueItem.findUnique({
       where: { id },
       select: {
@@ -199,8 +201,10 @@ export async function assignQueueItem(actorId: string, itemId: unknown, receiver
       const sub = row.subtask;
       await logSubtaskChanges(tx, sub.id, actorId, sub, { assigneeId: toId });
     }
-    return "assigned";
+    return { ref: row.workItem ? { kind: "work_item", id: row.workItem.id } : { kind: "subtask", id: row.subtask!.id } };
   });
   // Ném sau khi transaction đã ghi: mục lỗi thời đã đóng, người dùng tải lại thấy hàng chờ sạch.
   if (outcome === "stale") throw new ActionError(REASSIGN_MSG.taskTaken);
+  // OGS-217: đổi PIC → chuyển sự kiện Google sang lịch người nhận (chạy nền).
+  schedulePush([outcome.ref]);
 }

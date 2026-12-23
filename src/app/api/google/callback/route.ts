@@ -5,6 +5,7 @@ import { CALENDAR_EVENTS_SCOPE, googleConfig } from "@/lib/google/config";
 import { connectResultPage, GOOGLE_NONCE_COOKIE, type GoogleConnectResult } from "@/lib/google/connect-page";
 import { idTokenEmail } from "@/lib/google/id-token";
 import { exchangeCode } from "@/lib/google/oauth";
+import { scheduleReconcile } from "@/lib/google/os-push";
 import { verifyState } from "@/lib/google/secrets";
 
 // Google chuyển về đây sau khi người dùng đồng ý (redirect_uri đăng ký trong Google Cloud — docs/google-meet/SETUP.md).
@@ -47,6 +48,8 @@ export async function GET(req: NextRequest) {
     const email = idTokenEmail(tokens.idToken);
     if (!email) return fail("Không đọc được email tài khoản Google");
     await saveGoogleAccount(session.user.id, email, tokens);
+    // OGS-217: vừa kết nối → đẩy việc chưa xong có hạn từ hôm nay + ca Live sắp tới của chính người này (chạy nền, không trùng).
+    scheduleReconcile(session.user.id, { force: true });
     return page({ ok: true, email }, origin, returnTo);
   } catch (err) {
     console.error("[google] kết nối Google thất bại", err);

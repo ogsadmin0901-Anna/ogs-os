@@ -2,6 +2,7 @@
 // phiên bản đã nạp (DB chặn sửa — prisma/sql/bootstrap.sql).
 
 import { PIC_ROLE_PROJECT_LEAD } from "@/lib/process-templates/apply-model";
+import { ECOM_OPS_STEPS_V1, ECOM_OPS_TEMPLATE_NAME, PIC_ROLE_BRAND_OWNER } from "@/lib/ecom-ops/ecom-ops-model";
 
 export interface SeedStep {
   stepKey: string;
@@ -10,6 +11,14 @@ export interface SeedStep {
   offsetDays: number;
   picRole: string | null;
   description: string | null;
+  /** OGS-215 — trường checklist E-com (mẫu cũ để trống). */
+  cycle?: string | null;
+  dueCode?: string | null;
+  dueOffset?: number;
+  dueTime?: string;
+  platform?: string | null;
+  opsGroup?: string | null;
+  parentStepKey?: string | null;
 }
 
 export interface SeedTemplate {
@@ -19,6 +28,9 @@ export interface SeedTemplate {
   serviceCategoryMatch: string | null;
   version: number;
   steps: SeedStep[];
+  /** OGS-215 — lịch sử nạp phiên bản (màn xem mẫu của CEO): ai nạp + ghi chú thay đổi. */
+  loadedBy?: string;
+  note?: string;
 }
 
 const LEAD = PIC_ROLE_PROJECT_LEAD;
@@ -99,4 +111,32 @@ export const CROSS_BORDER_OPS_V1: SeedTemplate = {
   ]),
 };
 
-export const PROCESS_TEMPLATE_SEEDS: readonly SeedTemplate[] = [UGC_BOOKING_V1, ECOMMERCE_OPS_V1, SOCIAL_DTC_OPS_V1, CROSS_BORDER_OPS_V1];
+// ---------- OGS-215: mẫu checklist "E-commerce · Vận hành" (tự sinh theo kỳ + Áp mẫu). Nội dung: src/lib/ecom-ops/ecom-ops-model.ts. ----------
+// Nạp phiên bản mới = thêm 1 SeedTemplate cùng tên, version + 1, kèm loadedBy + note (hiện ở màn xem mẫu của CEO). Mẫu "Vận hành tuần &
+// sale" cũ giữ nguyên cho nút "Áp checklist" của trang Commerce.
+
+export const ECOM_OPS_TEMPLATE_V1: SeedTemplate = {
+  name: ECOM_OPS_TEMPLATE_NAME,
+  description: "Checklist vận hành sàn theo kỳ: Daily mỗi sàn, Daily report cả nhãn, thứ Sáu, ngày 5 hằng tháng; live, campaign, sự kiện qua Áp mẫu.",
+  serviceCategoryMatch: null,
+  version: 1,
+  loadedBy: "Dev (script dữ liệu OGS-215)",
+  note: "Bản đầu: gộp mẫu Vận hành tuần & sale v1 với bộ SOP 6.2. Giờ hạn mặc định 17:00.",
+  steps: ECOM_OPS_STEPS_V1.map((s) => ({
+    stepKey: s.stepKey,
+    title: s.title,
+    groupName: s.groupName,
+    offsetDays: 0,
+    picRole: PIC_ROLE_BRAND_OWNER,
+    description: s.description,
+    cycle: s.cycle,
+    dueCode: s.dueCode,
+    dueOffset: s.dueOffset,
+    dueTime: s.dueTime,
+    platform: s.platform,
+    opsGroup: s.opsGroup,
+    parentStepKey: s.parentStepKey,
+  })),
+};
+
+export const PROCESS_TEMPLATE_SEEDS: readonly SeedTemplate[] = [UGC_BOOKING_V1, ECOMMERCE_OPS_V1, SOCIAL_DTC_OPS_V1, CROSS_BORDER_OPS_V1, ECOM_OPS_TEMPLATE_V1];
