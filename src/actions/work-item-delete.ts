@@ -34,6 +34,7 @@ import {
 import { releaseFromProject } from "@/lib/projects/plan-leave";
 import { dropChildTargetsOutside } from "@/lib/projects/work-item-targets";
 import { myProjectItemIds } from "@/lib/projects/project-item-access";
+import { schedulePush } from "@/lib/google/os-push";
 
 /**
  * Xoá work item kiểu Jira (Epic / Story / Task / Bug…) — 1 đường duy nhất cho mọi màn hình.
@@ -154,6 +155,8 @@ async function removeWorkItem(session: AuthzSession, { item, key, isEpic }: Dele
     select: { fileUrl: true },
   });
   const unlinkedLabel = `${key ? `${key} ` : ""}${item.title} (đã xoá)`.slice(0, ACTIVITY_VALUE_MAX);
+  // OGS-217: việc + việc con bị xoá theo → xoá sự kiện đã đẩy sang Google (id đọc trước khi xoá).
+  const subtaskIds = await db.subtask.findMany({ where: { workItemId: item.id }, select: { id: true } });
 
   const deletedBugs = await db.$transaction(async (tx) => {
     // Item con (story dưới epic…) giữ lại — gỡ liên kết TƯỜNG MINH + ghi lịch sử trên từng item con.
@@ -193,6 +196,7 @@ async function removeWorkItem(session: AuthzSession, { item, key, isEpic }: Dele
   });
 
   await removeAttachmentFiles(attachments.map((a) => a.fileUrl));
+  schedulePush([{ kind: "work_item", id: item.id }, ...subtaskIds.map((sub) => ({ kind: "subtask" as const, id: sub.id }))]);
   return deletedBugs;
 }
 

@@ -1160,7 +1160,7 @@
       },
       "w14": {
         "google": {
-          "tieuDe": "Google Calendar",
+          "tieuDe": "Google Calendar · two-way sync",
           "chuaKetNoi": "Not connected. Connect to see your Google calendar.",
           "canKetNoiLai": "Your Google connection expired or was revoked. Reconnect to see your Google calendar.",
           "chuaCauHinh": "Google connection isn't enabled on this server — ask an admin to set it up.",
@@ -1173,9 +1173,9 @@
           "ketNoi": "Connect Google Calendar",
           "ketNoiLai": "Reconnect Google Calendar",
           "thuLai": "Try again",
-          "ghiChu": "Events marked G come from Google Calendar. Each person connects only their own calendar.",
+          "ghiChu": "Events marked G come from Google Calendar. Your tasks with a due date and Live shifts on Ogs OS show up in Google automatically. Each person connects only their own calendar.",
           "xacNhanTieuDe": "Disconnect Google Calendar?",
-          "xacNhanMoTa": "Google events will no longer show on the Calendar. Disconnecting also removes the connection used to create Google Meet; you'll need to reconnect to create Meet links.",
+          "xacNhanMoTa": "Google events will no longer show on the Calendar. Tasks and Live shifts already sent to Google stay there but won't be updated. Disconnecting also removes the connection used to create Google Meet; you'll need to reconnect to create Meet links.",
           "khongCoTieuDe": "(No title)",
           "loiDocGoogle": "Couldn't read your Google calendar. Items on Ogs OS still show."
         },

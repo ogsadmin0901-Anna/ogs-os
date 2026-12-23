@@ -27,6 +27,7 @@ import { areaFieldsOf } from "@/lib/tasks/task-area-model";
 import { notifyTaskChange } from "@/lib/notifications/task-notify";
 import { privateWriteError } from "@/lib/private-work-model";
 import { isPrivacyAgentCaller } from "@/lib/private-work";
+import { schedulePush } from "@/lib/google/os-push";
 
 // Tạo work item tách 3 bước (OGS-65) để nơi gọi ghi thêm dữ liệu CÙNG MỘT GIAO DỊCH với task (vd tạo task follow up + dòng nối khách
 // ↔ task + tương tác khách — lỗi bước nào thì không lưu gì):
@@ -423,6 +424,9 @@ export async function finishWorkItemCreate(plan: WorkItemCreatePlan, item: WorkI
       skipUserIds: notified,
     }).catch(() => {}),
   ]);
+
+  // OGS-217: việc có hạn → sự kiện trên Google Calendar của PIC (chạy nền, Google lỗi không ảnh hưởng việc vừa tạo).
+  schedulePush([{ kind: "work_item", id: item.id }]);
 
   revalidatePath("/backlog");
   if (item.parentId) revalidatePath(`/work-items/${item.parentId}`);

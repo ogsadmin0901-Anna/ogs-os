@@ -12,7 +12,8 @@ import { nextPageToken, parseGoogleEvents } from "./calendar-events-model";
 // Token hết hạn / bị thu hồi → "reconnect" (account.ts đã xoá kết nối hỏng). Lỗi Google khác → "error" (mục OS vẫn hiện).
 
 const CACHE_TTL_SECONDS = 5 * 60;
-const CACHE_PREFIX = "gcal:w14:v1:";
+// v2 (OGS-217): bỏ sự kiện OS tự đẩy sang — cache v1 còn chứa chúng nên đổi khoá.
+const CACHE_PREFIX = "gcal:w14:v2:";
 const PAGE_SIZE = 250;
 /** Tối đa 4 trang (1000 sự kiện) cho 1 khoảng ngày. */
 const MAX_PAGES = 4;

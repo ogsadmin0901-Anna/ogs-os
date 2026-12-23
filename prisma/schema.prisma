@@ -1671,6 +1671,29 @@ model GoogleAccount {
   @@map("google_account")
 }
 
+/// OGS-217 — Việc / Việc con có hạn và ca Live của OS ↔ sự kiện đã đẩy sang Google Calendar của PIC (chiều OS → Google).
+/// Mỗi nguồn tối đa 1 sự kiện trên lịch của 1 người. Không FK tới nguồn (3 bảng; việc bị xoá → dòng còn lại để xoá sự kiện bên Google rồi
+/// mới bỏ). Luật: src/lib/google/os-push-model.ts · đọc / ghi: src/lib/google/os-push.ts. CHECK loại nguồn:
+/// prisma/sql/2026-12-23-ogs217-google-event-link.sql (quay lui: prisma/sql/manual/2026-12-23-ogs217-google-event-link-rollback.sql).
+model GoogleEventLink {
+  id            String   @id @default(cuid(2)) @db.VarChar(30)
+  /// work_item | subtask | live_shift (ca Live = time_block có isLiveShift).
+  sourceKind    String   @map("source_kind") @db.VarChar(20)
+  sourceId      String   @map("source_id") @db.VarChar(30)
+  /// Người sở hữu lịch Google (PIC lúc đẩy) — dùng token của chính người này.
+  ownerId       String   @map("owner_id") @db.VarChar(30)
+  owner         User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  googleEventId String   @map("google_event_id") @db.VarChar(1024)
+  /// SHA-256 (hex) bản tóm tắt nội dung đã đẩy — khác thì mới sửa bên Google.
+  contentHash   String   @map("content_hash") @db.VarChar(64)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([sourceKind, sourceId, ownerId])
+  @@index([ownerId])
+  @@map("google_event_link")
+}
+
 /// Khối thời gian trên Calendar tuần của space (kiểu Google Calendar): ai làm gì, lúc nào.
 /// Thuộc 1 space; nằm trên lịch của `user`; có thể gắn 1 work item (xoá work item → block giữ tiêu đề).
 model TimeBlock {
@@ -2037,6 +2060,8 @@ model User {
   liveShiftCheckIns   LiveShiftCheckIn[]  @relation("LiveShiftCheckInUser")
   /// Tài khoản Google đã kết nối (tự tạo Google Meet cho sự kiện Calendar — src/lib/google/).
   googleAccount       GoogleAccount?
+  /// Sự kiện OS đã đẩy sang Google Calendar của người này (OGS-217).
+  googleEventLinks    GoogleEventLink[]
   // Calendar → Tuần làm việc: báo cáo ngày
   dailyReports        DailyReport[]       @relation("DailyReportUser")
 

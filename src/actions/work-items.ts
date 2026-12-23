@@ -76,6 +76,7 @@ import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
 import { privateWriteError } from "@/lib/private-work-model";
 import { isPrivacyAgentCaller } from "@/lib/private-work";
 import { notifyTaskChange } from "@/lib/notifications/task-notify";
+import { schedulePush } from "@/lib/google/os-push";
 import {
   approveOnHumanEdit,
   finishEditApproval,
@@ -935,6 +936,9 @@ async function applyWorkItemUpdate(
     ]);
   }
 
+  // OGS-217: đổi hạn / tiêu đề / PIC / trạng thái / Riêng tư → sự kiện Google Calendar của PIC (chạy nền, không chặn việc lưu).
+  schedulePush([{ kind: "work_item", id: target.id }]);
+
   revalidatePath("/backlog");
   revalidatePath(`/stories/${target.id}`);
   if (item.spaceId) revalidatePath(`/spaces/${item.spaceId}`);
@@ -1230,6 +1234,8 @@ export async function updateSubItem(id: string, data: Record<string, unknown>) {
   // Mọi subtask đã Xong → việc cha tự Xong (owner 2026-11-03).
   if (patch.status === "DONE" && subtask.status !== "DONE") await closePipelineOnDone({ kind: "subtask", id: subtask.id, parentId: workItem.id, spaceId: workItem.spaceId }, session.user.id);
   if (patch.status !== undefined) await completeParentIfChecklistDone(workItem.id);
+  // OGS-217: việc con có hạn → sự kiện Google Calendar của người làm việc con (chạy nền).
+  schedulePush([{ kind: "subtask", id: subtask.id }]);
   revalidatePath(`/work-items/${workItem.id}`);
   return updated;
 }
@@ -1238,6 +1244,7 @@ export async function deleteSubItem(id: string) {
   const session = await requireAuth();
   const { subtask, workItem } = await assertSubtaskAccess(session, id, "delete");
   await db.subtask.delete({ where: { id: subtask.id } });
+  schedulePush([{ kind: "subtask", id: subtask.id }]); // OGS-217: xoá sự kiện Google đã đẩy (nếu có).
   // Xoá subtask dở cuối cùng → phần còn lại đều Xong → việc cha tự Xong.
   await completeParentIfChecklistDone(workItem.id);
   revalidatePath(`/work-items/${workItem.id}`);
@@ -1350,6 +1357,8 @@ export async function bulkUpdateStatusAction(ids: string[], status: string) {
     await closePipelinesOnDone(done, session.user.id);
   }
   await afterBulkStatusApproval(session, before, nextStatus);
+  // OGS-217: Xong / Huỷ → xoá sự kiện Google; mở lại còn hạn → tạo lại (chạy nền).
+  schedulePush(itemIds.map((id) => ({ kind: "work_item" as const, id })));
   for (const row of reviewBefore) {
     await notifyTaskChange({
       actor: { id: session.user.id, name: session.user.name },
