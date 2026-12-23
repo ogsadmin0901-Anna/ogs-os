@@ -249,7 +249,7 @@ export function QuickCreateRecurrenceFields({
               <label htmlFor={ids.endDate} className={LABEL}>
                 {t("denNgay")}
               </label>
-              <input id={ids.endDate} type="date" value={value.endDate} onChange={(e) => set("endDate", e.target.value)} disabled={disabled} className={INPUT} />
+              <input id={ids.endDate} type="date" value={value.endDate} onChange={(e) => set("endDate", e.target.value)} disabled={disabled} className={cn(INPUT, "os-date-input")} />
             </div>
           )}
           {value.endKind === "count" && (

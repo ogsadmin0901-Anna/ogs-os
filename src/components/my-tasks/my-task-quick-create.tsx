@@ -229,7 +229,7 @@ export function MyTaskQuickCreate({
                   <label htmlFor={ids.date} className={QUICK_LABEL}>
                     {t("ngay")}
                   </label>
-                  <input id={ids.date} type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={busy} className={cn(QUICK_INPUT, "px-2")} />
+                  <input id={ids.date} type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={busy} className={cn(QUICK_INPUT, "os-date-input px-2")} />
                 </div>
                 <div className="min-w-0">
                   <span id={ids.priority} className={QUICK_LABEL}>
