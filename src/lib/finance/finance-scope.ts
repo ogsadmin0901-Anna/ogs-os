@@ -1,5 +1,5 @@
-import type { Prisma } from "@prisma/client";
-import { LEG_ROUTES, legReachesOgs } from "@/lib/finance/finance-catalog";
+import type { FinRevenueType, Prisma } from "@prisma/client";
+import { countsAsRevenue, LEG_ROUTES, legReachesOgs, REVENUE_TYPES } from "@/lib/finance/finance-catalog";
 import { FIN_NONE } from "@/lib/finance/finance-filter-model";
 
 // Lọc Client / Brand của Finance V6.3 (OGS-201) — điều kiện Prisma THUẦN (không đụng DB), dùng chung trang /finance, tab P&L và file xuất.
@@ -108,6 +108,14 @@ export function invoiceDateWhere(from: string, to: string): Prisma.FinInvoiceWhe
 /** Việc FIN theo From–To (theo hạn): hạn trong khoảng HOẶC chưa có hạn — việc chưa có hạn vẫn hiện ở tab Tasks (xếp cuối). */
 export function taskDeadlineWhere(from: string, to: string): Prisma.WorkItemWhereInput {
   return { OR: [{ deadline: { gte: dbDay(from), lte: dbDay(to) } }, { deadline: null }] };
+}
+
+/**
+ * Hóa đơn tính vào Phải thu (AR) tới ngày `to`: loại Doanh thu (countsAsRevenue — không gồm Đặt cọc, Thu hộ) có ngày hóa đơn ≤ To.
+ * Dùng chung thẻ Phải thu của tab Dashboard (OGS-201) và ô Phải thu của Trang chủ Finance (OGS-197) để 2 số luôn bằng nhau.
+ */
+export function receivableInvoiceWhere(to: string): Prisma.FinInvoiceWhereInput {
+  return { issueDate: { lte: dbDay(to) }, revenueType: { in: REVENUE_TYPES.filter(countsAsRevenue) as FinRevenueType[] } };
 }
 
 /** Chặng thu "đã về OGS" tới ngày `to` (như legCountsAsReceived): đích OGS + nối giao dịch NH chiều Vào + ngày chặng ≤ To. */

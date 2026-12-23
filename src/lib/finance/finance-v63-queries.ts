@@ -1,5 +1,5 @@
 import "server-only";
-import type { FinRevenueType, Prisma, WorkItemStatus } from "@prisma/client";
+import type { Prisma, WorkItemStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { readableWorkItemWhere } from "@/lib/authz";
 import type { AuthSession } from "@/lib/require-auth";
@@ -13,12 +13,12 @@ import {
   expenseScope,
   invoiceDateWhere,
   invoiceScope,
+  receivableInvoiceWhere,
   receivedLegWhere,
   taskDeadlineWhere,
   unpaidExpenseWhere,
   workItemScope,
 } from "@/lib/finance/finance-scope";
-import { countsAsRevenue, REVENUE_TYPES } from "@/lib/finance/finance-catalog";
 import { buildDashboard, dashboardPeriod, type DashboardView } from "@/lib/finance/finance-dashboard-model";
 import { ymd, type BankRow, type ContractRow, type ExpenseRow, type InvoiceRow } from "@/lib/finance/finance-model";
 
@@ -70,7 +70,7 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
   // Thẻ Doanh thu + bảng P&L: chỉ đọc TRỌN 3 tháng kết thúc ở tháng chứa To (khớp tab P&L của cùng tháng).
   const period = dashboardPeriod(f.to);
   const periodDates = { gte: dbDay(period.from), lte: dbDay(period.to) };
-  const revenueTypes = REVENUE_TYPES.filter(countsAsRevenue) as FinRevenueType[];
+  const arWhere = andWhere<Prisma.FinInvoiceWhereInput>(receivableInvoiceWhere(f.to), invoiceScope(f));
   const [invoices, expenses, receivables, received, payables, bank] = await Promise.all([
     db.finInvoice.findMany({
       where: andWhere<Prisma.FinInvoiceWhereInput>({ issueDate: periodDates }, invoiceScope(f)),
@@ -82,14 +82,12 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
     }),
     // Phải thu: chỉ hóa đơn loại Doanh thu có ngày ≤ To (cột số, không kéo chặng); "đã về OGS" cộng ở DB theo hóa đơn.
     db.finInvoice.findMany({
-      where: andWhere<Prisma.FinInvoiceWhereInput>({ issueDate: { lte: to }, revenueType: { in: revenueTypes } }, invoiceScope(f)),
+      where: arWhere,
       select: { id: true, amountExVat: true, vatRate: true },
     }),
     db.finInvoiceLeg.groupBy({
       by: ["invoiceId"],
-      where: andWhere<Prisma.FinInvoiceLegWhereInput>(receivedLegWhere(f.to), {
-        invoice: { is: andWhere<Prisma.FinInvoiceWhereInput>({ issueDate: { lte: to }, revenueType: { in: revenueTypes } }, invoiceScope(f)) },
-      }),
+      where: andWhere<Prisma.FinInvoiceLegWhereInput>(receivedLegWhere(f.to), { invoice: { is: arWhere } }),
       _sum: { amount: true },
     }),
     // Phải trả: DB chỉ trả khoản chi tới ngày To mà chưa trả.
