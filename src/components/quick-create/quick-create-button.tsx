@@ -278,17 +278,20 @@ function newIdempotencyKey(): string {
  * Dự án / Dịch vụ; Finance / People: space HR & FIN; Nội bộ: space dự án đã là thành viên (tự chọn nếu chỉ có 1). Đổi Không gian → xoá
  * các ô phía dưới; đổi khách → xoá Nhãn, Dự án, Dịch vụ. Lưu gửi kèm khoá chống trùng; nút Lưu khoá trong lúc gửi.
  * `project` (OGS-62, đang ở trang dự án) → điền sẵn dự án (việc vào Epic chung — OGS-163). `prefill` (hồ sơ khách) → Clients + khách.
+ * `initial` (OGS-192, Tạo việc từ cảnh báo CEO) → điền sẵn Tên + Mô tả (HTML); người làm vẫn để trống. Chỉ tạo việc khi bấm Lưu.
  */
 export function QuickCreateDialog({
   onClose,
   onCreated,
   project = null,
   prefill = null,
+  initial = null,
 }: {
   onClose: () => void;
   onCreated: (created: QuickCreateResult) => void;
   project?: QuickCreateMenu["project"];
   prefill?: { area: WorkAreaValue; spaceId?: string; customerId?: string } | null;
+  initial?: { title?: string; description?: string } | null;
 }) {
   const tr = useTranslations("components.quickCreate.quickCreateButton");
   const tlArea = useTranslations("common.workArea");
@@ -308,8 +311,8 @@ export function QuickCreateDialog({
   const [setup, setSetup] = useState<SetupState>({ status: "loading" });
   const [target, setTarget] = useState<TaskTargetDraft>(EMPTY_TASK_TARGET);
   const [typeId, setTypeId] = useState("");
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
   const [assigneeId, setAssigneeId] = useState("");
   // OGS-175: việc Riêng tư — mặc định tắt; bật thì người làm phải là chính mình hoặc trống.
   const [isPrivate, setIsPrivate] = useState(false);

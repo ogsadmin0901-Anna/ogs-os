@@ -1345,4 +1345,8 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   otKyDaKhoaRoi: "Kỳ {period} đã khoá rồi",
   otChuaToiKy: "Chưa tới kỳ {period}, chưa khoá được",
   otKyKhongCoNhanVien: "Kỳ {period} không có nhân viên nào để khoá",
+  // OGS-192: tab AI-Powered Management (src/lib/ceo/ceo-alerts-model.ts — CEO_ALERT_MSG; API /api/v1/ceo-alerts/* trả nguyên câu)
+  nguongCanhBaoPhaiLaSoNguyenDuong: "Ngưỡng cảnh báo phải là số nguyên dương, tối đa {max}",
+  canhBaoNayKhongCon: "Cảnh báo này không còn — tải lại trang",
+  maCanhBaoKhongHopLe: "Mã cảnh báo không hợp lệ",
 };
