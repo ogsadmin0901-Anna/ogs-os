@@ -6355,7 +6355,9 @@
         "yellow": "Yellow",
         "pink": "Pink"
       },
-      "themMoTa": "Add a description..."
+      "themMoTa": "Add a description...",
+      "them": "More",
+      "themNutDinhDang": "Show more formatting"
     },
     "richText": {
       "imageLightbox": {

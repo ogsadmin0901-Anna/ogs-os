@@ -6355,7 +6355,9 @@
         "yellow": "Vàng",
         "pink": "Hồng"
       },
-      "themMoTa": "Thêm mô tả..."
+      "themMoTa": "Thêm mô tả...",
+      "them": "Thêm",
+      "themNutDinhDang": "Hiện thêm nút định dạng"
     },
     "richText": {
       "imageLightbox": {
