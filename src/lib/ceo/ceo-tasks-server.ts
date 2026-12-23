@@ -36,6 +36,7 @@ import {
   type CeoTasksData,
   type CeoTasksQuery,
   type CeoTasksTableView,
+  type PersonPerformance,
   type StatusChange,
 } from "@/lib/ceo/ceo-tasks-model";
 
@@ -256,19 +257,8 @@ export async function loadCeoTasksData(session: AuthSession, query: CeoTasksQuer
   const agentIdSet = await getAgentAssigneeIds();
   const agentIds = [...agentIdSet];
   const [rows, agentFacts] = await Promise.all([loadPeriodRows(session, query), loadAgentCardFacts(session, query.customer, agentIds, now)]);
-
-  const needMark = rows.filter((r) => r.status === "DONE" || r.status === "IN_REVIEW").map((r) => r.id);
-  const changes = needMark.length > 0 ? await statusChanges(needMark) : new Map<string, StatusChange[]>();
-  const facts = rows.map((r) => ({
-    ...r,
-    due: dueInstant(r),
-    customerId: taskCustomerId({ customerId: r.customerId, linkedCustomerIds: r.crmCustomerLinks.map((l) => l.customer.id) }),
-    mark: completionMark(r.status, changes.get(r.id) ?? [], r.updatedAt),
-  }));
-  const { people, agent } = splitPeriodSet(facts, query, agentIdSet);
-
-  const names = new Map<string, string>();
-  for (const r of people) if (r.assignee) names.set(r.assignee.id, r.assignee.name);
+  const { people, agent } = await periodFacts(rows, query, agentIdSet);
+  const names = namesOf(people);
 
   return {
     cards: summarizeCards(people, now),
@@ -278,4 +268,48 @@ export async function loadCeoTasksData(session: AuthSession, query: CeoTasksQuer
     agent: tableView(agent),
     agentCards: summarizeAgentCards(agentFacts, query.customer, now),
   };
+}
+
+/** Gắn hạn thật, khách, mốc hoàn thành cho việc của kỳ rồi tách việc Người / Agent (splitPeriodSet). */
+async function periodFacts(rows: readonly PeriodRow[], query: CeoTasksQuery, agentIdSet: ReadonlySet<string>) {
+  const needMark = rows.filter((r) => r.status === "DONE" || r.status === "IN_REVIEW").map((r) => r.id);
+  const changes = needMark.length > 0 ? await statusChanges(needMark) : new Map<string, StatusChange[]>();
+  const facts = rows.map((r) => ({
+    ...r,
+    due: dueInstant(r),
+    customerId: taskCustomerId({ customerId: r.customerId, linkedCustomerIds: r.crmCustomerLinks.map((l) => l.customer.id) }),
+    mark: completionMark(r.status, changes.get(r.id) ?? [], r.updatedAt),
+  }));
+  return splitPeriodSet(facts, query, agentIdSet);
+}
+
+function namesOf(people: readonly PeriodRow[]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const r of people) if (r.assignee) names.set(r.assignee.id, r.assignee.name);
+  return names;
+}
+
+const OPEN_STATUSES: WorkItemStatus[] = ["TODO", "IN_PROGRESS", "IN_REVIEW", "BLOCKED"];
+
+/**
+ * OGS-192 (cảnh báo trễ hạn của tab AI-Powered Management): hiệu suất theo người của tháng — ĐÚNG tập việc + luật Trễ hạn của tab Tasks
+ * Performance (Khách = Tất cả), kèm số việc còn mở mỗi người đang giữ (mọi hạn). Không có việc Agent. Người gọi đã qua cổng quyền CEO.
+ */
+export async function loadMonthPeopleLateFacts(
+  session: AuthSession,
+  month: CeoTasksQuery["month"],
+  now: Date,
+): Promise<(PersonPerformance & { openCount: number })[]> {
+  const query: CeoTasksQuery = { month, customer: "" };
+  const [agentIdSet, rows] = await Promise.all([getAgentAssigneeIds(), loadPeriodRows(session, query)]);
+  const { people } = await periodFacts(rows, query, agentIdSet);
+  const perf = performanceByPerson(people, namesOf(people), now);
+  if (perf.length === 0) return [];
+  const open = await db.workItem.groupBy({
+    by: ["assigneeId"],
+    where: { AND: [baseWhere(session), { assigneeId: { in: perf.map((p) => p.userId) } }, { status: { in: OPEN_STATUSES } }] },
+    _count: { _all: true },
+  });
+  const openOf = new Map(open.map((o) => [o.assigneeId, o._count._all]));
+  return perf.map((p) => ({ ...p, openCount: openOf.get(p.userId) ?? 0 }));
 }

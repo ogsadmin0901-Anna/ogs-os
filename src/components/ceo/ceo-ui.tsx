@@ -60,7 +60,7 @@ export function CeoHeader({ subtitle, active, locale = "vi" }: { subtitle: strin
   );
 }
 
-/** Tab chưa làm (Tasks Performance, AI-Powered Management, Chấm công & OT — V6.3 CEO 03–05): "Đang xây dựng". */
+/** Tab chưa làm (Chấm công & OT — V6.3 CEO 05): "Đang xây dựng". */
 export function CeoTabSoon({ locale = "vi" }: { locale?: BizLocale }) {
   const t = bizMessages(locale);
   return (
