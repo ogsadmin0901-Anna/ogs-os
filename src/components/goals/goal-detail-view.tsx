@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ComponentProps } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { deleteGoal } from "@/actions/goals";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import dynamic from "next/dynamic";
@@ -144,7 +145,7 @@ export function GoalDetailView({
           </section>
 
           <section className="rounded-xl border border-slate-200/70 bg-white shadow-none">
-            <div role="tablist" aria-label="Nội dung goal" className="flex gap-1 overflow-x-auto border-b border-slate-100 px-2">
+            <ScrollTabsNav as="div" role="tablist" ariaLabel="Nội dung goal" activeKey={tab} className="flex gap-1 border-b border-slate-100 px-2">
               {tabs.map((t) => {
                 const active = tab === t.key;
                 return (
@@ -168,7 +169,7 @@ export function GoalDetailView({
                   </button>
                 );
               })}
-            </div>
+            </ScrollTabsNav>
 
             <div role="tabpanel" id={`goal-panel-${tab}`} aria-labelledby={`goal-tab-${tab}`}>
               {tab === "updates" && (

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
+import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { CALENDAR_TABS, activeCalendarTab, parseCalendarView, type CalendarTabKey, type CalendarView } from "@/lib/app-shell/v63-frame-model";
 
 // Thanh tab của trang Lịch theo Mockup V6.3 (OGS-214): Tháng (/calendar) · Tuần (?view=week) · Board (?view=board) · Việc (?view=items) —
@@ -32,19 +32,12 @@ function tabHref(params: URLSearchParams, view: CalendarTabKey): string {
 export function CalendarViewTabs({ view: serverView }: { view: CalendarPageView }) {
   const t = useTranslations("components.calendar.workWeek.calendarViewTabs");
   const params = useSearchParams();
-  const navRef = useRef<HTMLElement>(null);
   // Sau pushState (đổi tab tại chỗ) prop từ máy chủ đã cũ → đọc tab từ URL; URL chưa có (lần render đầu) thì theo máy chủ.
   const view = params.has("view") || serverView !== "calendar" ? parseCalendarView(params.get("view")) : serverView;
   const active = activeCalendarTab(view);
-  // Khung hẹp (tab cuộn ngang): đưa tab đang chọn vào giữa — chỉ cuộn ngang trong thanh tab, không cuộn trang.
-  useEffect(() => {
-    const nav = navRef.current;
-    const on = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!nav || !on || nav.scrollWidth <= nav.clientWidth) return;
-    nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
-  }, [view]);
+  // Khung hẹp: thanh chung 1 hàng chỉ vuốt ngang, tab đang chọn tự vào giữa (OGS-227).
   return (
-    <nav ref={navRef} aria-label={t("cheDoXemCalendar")} className={`relative inline-flex ${OS_TAB_BAR_CLASS}`}>
+    <ScrollTabsNav ariaLabel={t("cheDoXemCalendar")} activeKey={view} className={`${OS_TAB_BAR_CLASS} inline-flex`}>
       {CALENDAR_TABS.map((key) => {
         const on = key === active;
         const href = tabHref(new URLSearchParams(params.toString()), key);
@@ -65,6 +58,6 @@ export function CalendarViewTabs({ view: serverView }: { view: CalendarPageView 
           </Link>
         );
       })}
-    </nav>
+    </ScrollTabsNav>
   );
 }

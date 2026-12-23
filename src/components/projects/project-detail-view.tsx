@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import type { Ymd } from "@/lib/calendar-time";
 import type { FeedbackBoardData } from "@/lib/feedback-board-data";
 import type { MemoryTreeNode } from "@/lib/corp-memory/model";
@@ -84,7 +85,7 @@ function ProjectTabBar({
   const tr = useTranslations("components.projects.projectDetailView");
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-3 border-b border-slate-200">
-      <div role="tablist" aria-label={tr("noiDungDuAn")} className="flex min-w-0 gap-1 overflow-x-auto overflow-y-hidden px-2">
+      <ScrollTabsNav as="div" role="tablist" ariaLabel={tr("noiDungDuAn")} activeKey={tab} className="flex gap-1 px-2">
         {tabs.map((key) => {
           const active = tab === key;
           const count = counts[key];
@@ -118,7 +119,7 @@ function ProjectTabBar({
             </button>
           );
         })}
-      </div>
+      </ScrollTabsNav>
     </div>
   );
 }

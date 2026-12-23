@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { SETTINGS_TABPANEL_ID, settingsTabHref, settingsTabId, type SettingsTabKey } from "@/lib/settings/settings-tabs-model";
 import { useTranslations } from "next-intl";
 
@@ -14,7 +15,7 @@ export function SettingsTabBar({ tabs, active }: { tabs: SettingsTabKey[]; activ
   const current = clicked && clicked.from === active ? clicked.key : active;
 
   return (
-    <div role="tablist" aria-label={tr("caiDat")} className="flex gap-1 overflow-x-auto border-b border-slate-200">
+    <ScrollTabsNav as="div" role="tablist" ariaLabel={tr("caiDat")} activeKey={current} className="flex gap-1 border-b border-slate-200">
       {tabs.map((key) => {
         const on = key === current;
         return (
@@ -34,6 +35,6 @@ export function SettingsTabBar({ tabs, active }: { tabs: SettingsTabKey[]; activ
           </Link>
         );
       })}
-    </div>
+    </ScrollTabsNav>
   );
 }
