@@ -30,8 +30,9 @@ test("AC1 / AC5: câu từ chối trả 403 ở API", () => {
   assert.equal(apiStatusOf(CEO_ONLY_GRANT), 403);
 });
 
-test("ô chọn: Chưa gán + 5 vai đúng thứ tự, đổi qua lại cột v63_role", () => {
-  assert.deepEqual([...V63_ROLE_FIELD_VALUES], ["none", "ceo", "mgr", "staff", "fin", "ppl"]);
+test("ô chọn: Chưa gán + 5 vai + vai gộp Tài chính & Nhân sự (OGS-226) đúng thứ tự, đổi qua lại cột v63_role", () => {
+  assert.deepEqual([...V63_ROLE_FIELD_VALUES], ["none", "ceo", "mgr", "staff", "fin", "ppl", "finppl"]);
+  assert.equal(v63RoleFromField("finppl"), "finppl");
   assert.equal(v63RoleFromField("none"), null);
   assert.equal(v63RoleFromField(""), null);
   assert.equal(v63RoleFromField("fin"), "fin");
@@ -78,7 +79,7 @@ test("AC4: câu lỗi và chữ của ô có bản vi / en", () => {
   assert.match(read("src/i18n/server-error-sources.ts"), new RegExp(`chiCeoAdminDoiVaiTroMoi: "${V63_ROLE_EDIT_DENIED}"`));
   assert.ok(vi.serverErrors.chiCeoAdminDoiVaiTroMoi);
   assert.ok(en.serverErrors.chiCeoAdminDoiVaiTroMoi);
-  for (const role of ["ceo", "mgr", "staff", "fin", "ppl"]) {
+  for (const role of ["ceo", "mgr", "staff", "fin", "ppl", "finppl"]) {
     assert.ok(vi.common.v63Nav.role[role] && en.common.v63Nav.role[role], `tên vai ${role}`);
   }
   const keys = ["fieldV63Role", "v63RoleUnset", "v63RoleCeoOnly", "v63RoleReadonly", "v63RoleBot", "v63RoleUpdated"];
@@ -110,4 +111,29 @@ test("AC6: file SQL gán CEO cho an.thien + file quay lui (chạy tay, chạy l�
   assert.match(down, /DELETE FROM "user_role_assignment"[\s\S]*"key" = 'v63_ceo'/);
   assert.match(down, /UPDATE "user" SET "v63_role" = NULL/);
   assert.match(down, /'\{"v63Role": "ceo"\}'::jsonb, '\{"v63Role": null\}'::jsonb/);
+});
+
+test("OGS-226 AC4: hộp sửa chỉ còn 1 ô \"Vai trò\" — ô loại tài khoản cũ chỉ ở hộp tạo; không còn chữ \"V6.3\"", () => {
+  const vi = JSON.parse(read("messages/vi.json"));
+  const en = JSON.parse(read("messages/en.json"));
+  assert.equal(vi.components.users.userManagement.fieldV63Role, "Vai trò");
+  assert.equal(en.components.users.userManagement.fieldV63Role, "Role");
+  assert.equal(vi.common.v63Nav.role.finppl, "Tài chính & Nhân sự");
+  assert.equal(en.common.v63Nav.role.finppl, "Finance & HR");
+  for (const lang of [vi, en]) {
+    for (const [k, v] of Object.entries(lang.components.users.userManagement as Record<string, string>)) {
+      assert.doesNotMatch(v, /V6\.3/, k);
+    }
+    for (const [k, v] of Object.entries(lang.common.v63Nav.role as Record<string, string>)) assert.doesNotMatch(v, /V6\.3/, k);
+  }
+  const ui = read("src/components/users/user-management.tsx");
+  // Ô loại tài khoản (fieldRole) nằm trong khối chỉ hiện khi tạo (!editingUser); ô Vai trò chỉ ở hộp sửa.
+  const old = ui.indexOf('t("fieldRole")');
+  assert.ok(old > 0);
+  const gate = ui.lastIndexOf("{!editingUser && (", old);
+  assert.ok(gate > 0 && old - gate < 250, "ô loại tài khoản chỉ ở hộp tạo");
+  assert.match(ui, /\{editingUser && v63Mode && \(/);
+  // Hộp sửa không gửi loại tài khoản (giữ nguyên).
+  const submit = ui.slice(ui.indexOf("if (editingUser) {"), ui.indexOf("await updateUser("));
+  assert.doesNotMatch(submit, /role: data\.role/);
 });

@@ -61,8 +61,9 @@ export async function setV63Role(
     if (plan.remove.length) await tx.userRoleAssignment.deleteMany({ where: { userId: user.id, role: { key: { in: plan.remove } } } });
     for (const key of plan.add) {
       const roleRow = await tx.role.findUnique({ where: { key }, select: { id: true } });
-      // Role v63_* do file SQL OGS-166 tạo — thiếu = DB chưa chạy file đó.
-      if (!roleRow) throw new Error(`Chưa có role ${key} — chạy prisma/sql/2026-12-19-ogs166-v63-roles.sql`);
+      // Role v63_* do file SQL tạo (OGS-166; vai gộp OGS-226: prisma/sql/manual/2026-12-23-ogs226-1-vai-gop.sql) — thiếu = DB chưa chạy
+      // file đó → báo rõ, không ghi gì (transaction quay lui).
+      if (!roleRow) throw new ActionError(V63_MSG.roleNotReady);
       await tx.userRoleAssignment.create({ data: { userId: user.id, roleId: roleRow.id, assignedById: input.actorId } });
     }
     if (user.v63Role === role) return { changed: plan.remove.length + plan.add.length > 0 };

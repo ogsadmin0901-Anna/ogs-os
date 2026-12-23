@@ -230,7 +230,7 @@ export async function setRolePermission(roleId: string, permKey: string, granted
  * role isAdmin hoặc đổi role của một tài khoản admin (enum ADMIN hoặc đang giữ role isAdmin). Mọi roleId phải tồn tại.
  * OGS-168: gán / gỡ vai trò CEO hoặc vai trò mang quyền cấp lương — CHỈ CEO (cả Admin, kể cả cho chính mình, bị từ chối).
  */
-const V63_ROLE_VIA_COLUMN = "Vai trò V6.3 (CEO, Commercial Manager, Commercial Staff, Finance, People) gán ở ô Vai trò V6.3 của người dùng, không gán ở đây";
+const V63_ROLE_VIA_COLUMN = "Vai trò CEO, Quản lý kinh doanh, Nhân viên kinh doanh, Tài chính, Nhân sự, Tài chính & Nhân sự gán ở ô Vai trò của người dùng, không gán ở đây";
 
 export async function assignUserRoles(userId: string, roleIds: string[]) {
   const session = await requirePermission("roles.manage");

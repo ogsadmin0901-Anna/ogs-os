@@ -3,7 +3,7 @@
 
 import type { Prisma } from "@prisma/client";
 import { humanUserWhere } from "@/lib/system-users";
-import { v63RoleKey } from "@/lib/rbac/v63-model";
+import { v63RoleKeysWith, v63RolesWith } from "@/lib/rbac/v63-model";
 
 /** Vai trò V6.3 nhận việc Soạn phụ lục (OGS-218). */
 export const APPENDIX_ASSIGNEE_V63_ROLE = "fin" as const;
@@ -20,8 +20,9 @@ export function appendixAssigneeWhere(): Prisma.UserWhereInput {
       { locked: false, accountStatus: { not: "LOCKED" }, agentTokens: { none: {} } },
       {
         OR: [
-          { v63Role: APPENDIX_ASSIGNEE_V63_ROLE },
-          { roleAssignments: { some: { role: { key: v63RoleKey(APPENDIX_ASSIGNEE_V63_ROLE) } } } },
+          // OGS-226: gồm vai gộp Tài chính & Nhân sự (v63RolesWith / v63RoleKeysWith).
+          { v63Role: { in: v63RolesWith(APPENDIX_ASSIGNEE_V63_ROLE) } },
+          { roleAssignments: { some: { role: { key: { in: v63RoleKeysWith(APPENDIX_ASSIGNEE_V63_ROLE) } } } } },
         ],
       },
     ],

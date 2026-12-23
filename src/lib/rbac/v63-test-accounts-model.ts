@@ -20,6 +20,8 @@ export const V63_TEST_ACCOUNTS: readonly TestAccount[] = [
   { username: "v63.staff", name: "Test Commercial Staff (V6.3)", role: "staff" },
   { username: "v63.fin", name: "Test Finance (V6.3)", role: "fin" },
   { username: "v63.ppl", name: "Test People (V6.3)", role: "ppl" },
+  // OGS-226: vai gộp Tài chính & Nhân sự.
+  { username: "v63.finppl", name: "Test Tài chính & Nhân sự (V6.3)", role: "finppl" },
 ];
 
 /** Team test: manager = tài khoản mgr; mgr + staff thuộc team. */

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { V63_ROLE_GRANTS, type PermissionKey } from "@/lib/rbac/catalog";
 import { hasPermission, type UserGrants } from "@/lib/rbac/permission-model";
-import { V63_ROLES, v63RoleKey, type V63Role } from "@/lib/rbac/v63-model";
+import { V63_BASE_ROLES, V63_ROLES, v63RoleKey, type V63BaseRole, type V63Role } from "@/lib/rbac/v63-model";
 import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 import {
   activeV63NavKey,
@@ -44,6 +44,8 @@ const SPEC_MENU: Record<V63Role, V63NavKey[][]> = {
   staff: [["home"], ["tasks", "calendar", "attendance"], ["clients"], ["company-hub", "chat", "notifications"]],
   fin: [["finance-home"], ["tasks", "calendar", "attendance"], ["finance", "clients"], ["company-hub", "chat", "notifications"]],
   ppl: [["people-home"], ["tasks", "calendar", "attendance"], ["people"], ["company-hub", "chat", "notifications"]],
+  // OGS-226: vai gộp Tài chính & Nhân sự = menu CEO bỏ Tổng quan CEO (không dòng Trang chủ).
+  finppl: [["tasks", "calendar", "attendance"], ["clients", "finance", "people"], ["company-hub", "chat", "notifications"]],
 };
 
 test("AC1: menu trái của từng vai trò đúng bảng mục 7 (thứ tự + nhóm) với quyền mặc định của vai trò", () => {
@@ -56,7 +58,7 @@ test("AC1: menu trái của từng vai trò đúng bảng mục 7 (thứ tự + 
 });
 
 test("AC2: dòng đầu là trang tổng quan của vai trò (W01 / W02 / W34 / W35), chỉ 1 dòng tổng quan", () => {
-  const expected: Record<V63Role, [V63NavKey, string]> = {
+  const expected: Record<V63BaseRole, [V63NavKey, string]> = {
     // OGS-188: CEO Overview trỏ trang thật /ceo (trang tạm đã bỏ).
     ceo: ["ceo-overview", "/ceo"],
     mgr: ["home", "/overview/home"],
@@ -64,7 +66,7 @@ test("AC2: dòng đầu là trang tổng quan của vai trò (W01 / W02 / W34 / 
     fin: ["finance-home", "/overview/finance"],
     ppl: ["people-home", "/overview/people"],
   };
-  for (const role of V63_ROLES) {
+  for (const role of V63_BASE_ROLES) {
     const menu = v63Menu(role, hasOf(role));
     assert.equal(menu[0].key, expected[role][0], role);
     assert.equal(menu[0].href, expected[role][1], role);
@@ -78,7 +80,7 @@ test("AC1: thanh dưới 5 mục đúng vai trò; mục đầu là nút mở men
   const links = { projects: "/projects", clients: "/spaces/s1/customers" };
   const keys = (role: V63Role) => v63BottomTabs(role, hasOf(role), links).map((t) => t.key);
   assert.deepEqual(keys("ceo"), ["home", "tasks", "projects", "clients", "notifications"]);
-  for (const role of ["mgr", "staff", "fin"] as const) assert.deepEqual(keys(role), ["home", "tasks", "calendar", "clients", "notifications"], role);
+  for (const role of ["mgr", "staff", "fin", "finppl"] as const) assert.deepEqual(keys(role), ["home", "tasks", "calendar", "clients", "notifications"], role);
   assert.deepEqual(keys("ppl"), ["home", "tasks", "people", "calendar", "notifications"]);
   const ceo = v63BottomTabs("ceo", hasOf("ceo"), links);
   assert.equal(ceo[0].href, null);
@@ -243,4 +245,23 @@ test("OGS-186 AC3: link cũ /commercial-ops — có clients.view thì qua (trang
   // commercial_ops.view (khoá còn trong danh mục) không còn mở được link này.
   assert.equal(allows("/commercial-ops", ctxOf(null, { has: (p) => p === "commercial_ops.view" })), false);
   assert.equal(V63_HREF.clients, "/crm");
+});
+
+// ---------- OGS-226: vai gộp Tài chính & Nhân sự ----------
+
+test("OGS-226 AC1: vai gộp thấy đúng menu CEO bỏ Tổng quan CEO — cùng tên mục, cùng thứ tự; không có dòng Trang chủ nào", () => {
+  const strip = (role: V63Role) => v63Menu(role, hasOf(role)).map((i) => i.key);
+  const ceo = strip("ceo").filter((k) => k !== "ceo-overview");
+  assert.deepEqual(strip("finppl"), ceo);
+  const menu = v63Menu("finppl", hasOf("finppl"));
+  for (const k of ["ceo-overview", "home", "finance-home", "people-home"] as const) assert.ok(!menu.some((i) => i.key === k), k);
+  assert.ok(!menu.some((i) => i.overview));
+  assert.equal(V63_OVERVIEW.finppl, null);
+  // Kể cả khi có thêm mọi quyền (vd được cấp riêng): không hiện Tổng quan CEO.
+  assert.ok(!v63Menu("finppl", () => true).some((i) => i.key === "ceo-overview"));
+});
+
+test("OGS-226: menu Finance riêng / People riêng giữ nguyên (có dòng Trang chủ của vai)", () => {
+  assert.equal(v63Menu("fin", hasOf("fin"))[0].key, "finance-home");
+  assert.equal(v63Menu("ppl", hasOf("ppl"))[0].key, "people-home");
 });

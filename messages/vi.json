@@ -521,7 +521,7 @@
       },
       "team": {
         "page": {
-          "title": "Team của tôi",
+          "title": "Nhóm của tôi",
           "moTa": "Nhân viên bạn quản lý trực tiếp và khối lượng việc của từng người. Chỉ xem."
         }
       }
@@ -709,14 +709,14 @@
       "tongQuan": "Tổng quan",
       "trangChu": "Trang chủ",
       "chamCongOt": "Chấm công & OT",
-      "banDoModule": "Bản đồ module & quyền",
-      "ceoOverview": "CEO Overview",
-      "trangChuFinance": "Trang chủ Finance",
-      "trangChuPeople": "Trang chủ People",
+      "banDoModule": "Bản đồ phân hệ & quyền",
+      "ceoOverview": "Tổng quan CEO",
+      "trangChuFinance": "Trang chủ Tài chính",
+      "trangChuPeople": "Trang chủ Nhân sự",
       "heThong": "Hệ thống",
       "taiKhoanVaQuyen": "Tài khoản & quyền",
       "lichSuHieuLucLuong": "Lịch sử hiệu lực lương",
-      "teamCuaToi": "Team của tôi",
+      "teamCuaToi": "Nhóm của tôi",
       "guiGopY": "Gửi góp ý",
       "nhanHang": "Nhãn hàng",
       "mauQuyTrinh": "Mẫu quy trình"
@@ -4870,7 +4870,7 @@
           "notifications": "Thông báo",
           "tasks": "Việc",
           "clients": "Khách hàng",
-          "people": "People"
+          "people": "Nhân sự"
         }
       },
       "networkStatus": {
@@ -10393,12 +10393,12 @@
       },
       "userManagement": {
         "searchPlaceholder": "Tìm theo tên hoặc tên đăng nhập…",
-        "allRoles": "Tất cả vai trò",
+        "allRoles": "Tất cả loại tài khoản",
         "addUser": "Thêm người dùng",
         "colName": "Tên",
         "colUsername": "Tên đăng nhập",
         "colContact": "Liên hệ",
-        "colRole": "Vai trò",
+        "colRole": "Loại tài khoản",
         "colRoleHint": "Quyền hệ thống",
         "colStatus": "Trạng thái",
         "colCreated": "Ngày tạo",
@@ -10424,7 +10424,7 @@
         "fieldUsername": "Tên đăng nhập",
         "fieldPassword": "Mật khẩu",
         "fieldPasswordKeep": "Mật khẩu (để trống nếu giữ nguyên)",
-        "fieldRole": "Vai trò",
+        "fieldRole": "Loại tài khoản",
         "roleChangeNeedsPermission": "— đổi vai trò cần quyền đổi vai trò",
         "cancel": "Huỷ",
         "saving": "Đang lưu…",
@@ -10442,14 +10442,14 @@
         "salaryHint": "Quyền xem lương riêng của người này (chỉ CEO bật / tắt)",
         "salaryEnabled": "Đã bật quyền xem lương cho {name}",
         "salaryDisabled": "Đã tắt quyền xem lương riêng của {name}",
-        "fieldV63Role": "Vai trò V6.3",
+        "fieldV63Role": "Vai trò",
         "v63RoleUnset": "Chưa gán",
         "v63RoleCeoOnly": "Chỉ CEO được gán vai CEO",
         "v63RoleCeoLocked": "Người này đang là CEO — chỉ CEO được gán hoặc gỡ vai CEO",
-        "v63RoleReadonly": "Chỉ CEO hoặc Quản trị được đổi vai trò V6.3",
-        "v63RoleBot": "Tài khoản hệ thống không gán vai trò V6.3",
-        "v63RoleUpdated": "Đã đổi vai trò V6.3 của {name} thành {role} — người đó tải lại trang để thấy menu mới",
-        "v63RoleFailed": "Không đổi được vai trò V6.3"
+        "v63RoleReadonly": "Chỉ CEO hoặc Quản trị được đổi vai trò",
+        "v63RoleBot": "Tài khoản hệ thống không gán vai trò",
+        "v63RoleUpdated": "Đã đổi vai trò của {name} thành {role} — người đó tải lại trang để thấy menu mới",
+        "v63RoleFailed": "Không đổi được vai trò"
       },
       "userActivity": {
         "column": "Hoạt động",
@@ -11735,7 +11735,7 @@
         "notifications": "Cài đặt thông báo",
         "shortcuts": "Phím tắt",
         "company-settings": "Cài đặt công ty",
-        "my-team": "Team của tôi",
+        "my-team": "Nhóm của tôi",
         "staff-accounts": "Quản lý tài khoản nhân viên",
         "help": "Trợ giúp và Gửi góp ý",
         "logout": "Đăng xuất"
@@ -11756,7 +11756,7 @@
       "congTy": {
         "system": "Hệ thống",
         "roles": "Quyền theo vai trò",
-        "agents": "Agent Control"
+        "agents": "Điều phối Agent"
       }
     },
     "peopleHome": {
@@ -12113,7 +12113,7 @@
         "crm": "Khách hàng & CRM",
         "projects": "Dự án & Công việc",
         "ceo": "Tổng quan CEO",
-        "commerce": "Commerce Operations",
+        "commerce": "Vận hành thương mại",
         "finance": "Báo cáo & Tài chính",
         "hr": "Nhân sự & Phân quyền",
         "data-hub": "Hệ thống",
@@ -12152,14 +12152,14 @@
         "bugs": "Lỗi",
         "testCases": "Kịch bản kiểm thử",
         "feedback": "Phản hồi",
-        "ceoOverview": "CEO Overview",
+        "ceoOverview": "Tổng quan CEO",
         "homeOverview": "Trang chủ",
-        "financeHome": "Trang chủ Finance",
-        "peopleHome": "Trang chủ People",
+        "financeHome": "Trang chủ Tài chính",
+        "peopleHome": "Trang chủ Nhân sự",
         "attendance": "Chấm công & OT",
-        "commercialOps": "Commercial Operations",
-        "moduleMap": "Bản đồ module & quyền",
-        "myTeam": "Team của tôi"
+        "commercialOps": "Vận hành kinh doanh",
+        "moduleMap": "Bản đồ phân hệ & quyền",
+        "myTeam": "Nhóm của tôi"
       }
     },
     "menu": {
@@ -13018,28 +13018,29 @@
     },
     "v63Nav": {
       "label": {
-        "ceo-overview": "CEO Overview",
+        "ceo-overview": "Tổng quan CEO",
         "home": "Trang chủ",
-        "finance-home": "Trang chủ Finance",
-        "people-home": "Trang chủ People",
+        "finance-home": "Trang chủ Tài chính",
+        "people-home": "Trang chủ Nhân sự",
         "tasks": "Công việc",
         "calendar": "Lịch",
         "attendance": "Chấm công & OT",
-        "clients": "Clients",
-        "finance": "Finance",
-        "people": "People",
+        "clients": "Khách hàng",
+        "finance": "Tài chính",
+        "people": "Nhân sự",
         "data-hub": "Hệ thống",
         "company-hub": "Company Hub",
         "chat": "Chat",
-        "notifications": "Notification",
+        "notifications": "Thông báo",
         "feedback": "Gửi góp ý"
       },
       "role": {
         "ceo": "CEO",
-        "mgr": "Commercial Manager",
-        "staff": "Commercial Staff",
-        "fin": "Finance",
-        "ppl": "People"
+        "mgr": "Quản lý kinh doanh",
+        "staff": "Nhân viên kinh doanh",
+        "fin": "Tài chính",
+        "ppl": "Nhân sự",
+        "finppl": "Tài chính & Nhân sự"
       }
     },
     "workArea": {
@@ -14225,10 +14226,9 @@
     "chiCeoDoiDangNhapTaiKhoanLuong": "Chỉ CEO hoặc Quản trị được đổi mật khẩu, tên đăng nhập của tài khoản CEO hoặc có quyền xem lương",
     "viecDaCoNguoiNhan": "Việc đã có người nhận hoặc đã đóng — đã gỡ khỏi hàng chờ",
     "chiCeoGanVaiTroCeo": "Chỉ CEO được gán hoặc gỡ vai trò CEO, quyền xem lương và quyền cấp lương",
-    "chiCeoAdminDoiVaiTroMoi": "Chỉ CEO hoặc Quản trị được đổi vai trò V6.3",
-    "vaiTroMoiGanOCot": "Vai trò V6.3 (CEO, Commercial Manager, Commercial Staff, Finance, People) gán ở ô Vai trò V6.3 của người dùng, không gán ở đây",
-    "vaiTroMoiKhongHopLe": "Vai trò V6.3 không hợp lệ",
-    "botKhongGanVaiTroMoi": "Tài khoản hệ thống (bot) không gán vai trò V6.3",
+    "chiCeoAdminDoiVaiTroMoi": "Chỉ CEO hoặc Quản trị được đổi vai trò",
+    "vaiTroMoiGanOCot": "Vai trò CEO, Quản lý kinh doanh, Nhân viên kinh doanh, Tài chính, Nhân sự, Tài chính & Nhân sự gán ở ô Vai trò của người dùng, không gán ở đây",
+    "botKhongGanVaiTroMoi": "Tài khoản hệ thống (bot) không gán vai trò",
     "khongTimThayTeamHoac": "Không tìm thấy team hoặc team đã lưu trữ",
     "tenTeamLaBatBuoc": "Tên team là bắt buộc",
     "khoaQuyenKhongCoTrong": "Khoá quyền không có trong danh mục",
@@ -14475,6 +14475,7 @@
     "draftDiemKhongHopLe": "Điểm chấm không hợp lệ — chọn Dùng nguyên, Có sửa hoặc Sai",
     "draftKhongTimThayFile": "Không tìm thấy file DRAFT",
     "draftChiFileBaoGia": "Chỉ file báo giá mới đưa vào Báo giá được",
-    "draftFileDaTaoPhienBan": "File này đã tạo phiên bản v{version}"
+    "draftFileDaTaoPhienBan": "File này đã tạo phiên bản v{version}",
+    "vaiTroChuaTaoTrenHeThong": "Vai trò này chưa được tạo trên hệ thống — nhờ quản trị chạy file SQL tạo vai rồi thử lại"
   }
 }

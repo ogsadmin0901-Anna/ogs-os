@@ -1,3 +1,5 @@
+import { v63RoleKeysWith } from "@/lib/rbac/v63-model";
+
 // OGS-171 — Không gian (area) của việc: luật THUẦN dùng chung server (hàm tạo lõi, API /api/v1, các đường tạo cũ) + form + test.
 // Không gian là TRƯỜNG của việc (không phải space): Clients / Finance / People / Nội bộ. Space thật theo Không gian:
 //   Clients → space CRM · Finance / People → space HR_FIN · Nội bộ → space SCRUM mà người tạo là thành viên.
@@ -18,9 +20,10 @@ export const isWorkArea = (v: unknown): v is WorkAreaValue => typeof v === "stri
  * v63_) tính như vai cũ cùng nghĩa. */
 export const CEO_ROLE_KEY = "ceo";
 export const CEO_ROLE_KEYS: readonly string[] = [CEO_ROLE_KEY, "v63_ceo"];
-export const FINANCE_ROLE_KEYS: readonly string[] = ["accountant", "finance", "v63_fin"];
+// OGS-226: vai V6.3 lấy qua v63RoleKeysWith — vai gộp Tài chính & Nhân sự (v63_finppl) tính là cả Finance lẫn People.
+export const FINANCE_ROLE_KEYS: readonly string[] = ["accountant", "finance", ...v63RoleKeysWith("fin")];
 /** People = HR Admin (OGS-168). */
-export const PEOPLE_ROLE_KEYS: readonly string[] = ["hr_admin", "v63_ppl"];
+export const PEOPLE_ROLE_KEYS: readonly string[] = ["hr_admin", ...v63RoleKeysWith("ppl")];
 /** Manager = vai Commercial Manager V6.3 (v63_mgr của OGS-166, Anna chốt 19/12 — không tạo vai riêng). Tạo / chọn việc như Staff. */
 export const MANAGER_ROLE_KEYS: readonly string[] = ["v63_mgr"];
 

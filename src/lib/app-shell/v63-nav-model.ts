@@ -90,7 +90,11 @@ const COMMON_WORK: readonly V63NavKey[] = ["tasks", "calendar", "attendance"];
 // OGS-214: "Gửi góp ý" chuyển vào menu Account (mục Trợ giúp và Gửi góp ý → /feedback) — không còn ở menu trái.
 const COMMON_TAIL: readonly V63NavKey[] = ["company-hub", "chat", "notifications"];
 
-/** Menu trái theo vai trò — mỗi mảng con là 1 nhóm (dấu · trong spec). Nhóm đầu = trang tổng quan của vai trò. */
+/**
+ * Menu trái theo vai trò — mỗi mảng con là 1 nhóm (dấu · trong spec). Nhóm đầu = trang tổng quan của vai trò (vai gộp không có).
+ * OGS-226 (Anna 23/12): vai gộp Tài chính & Nhân sự = đúng menu CEO, bỏ Tổng quan CEO (không có dòng Trang chủ Tài chính / Nhân sự).
+ * Menu Finance riêng / People riêng giữ nguyên.
+ */
 export const V63_ROLE_MENU: Readonly<Record<V63Role, readonly (readonly V63NavKey[])[]>> = {
   // OGS-214: "Hệ thống" chuyển vào menu Account (Cài đặt công ty) — không còn ở menu trái của CEO.
   ceo: [["ceo-overview"], COMMON_WORK, ["clients", "finance", "people"], COMMON_TAIL],
@@ -98,15 +102,17 @@ export const V63_ROLE_MENU: Readonly<Record<V63Role, readonly (readonly V63NavKe
   staff: [["home"], COMMON_WORK, ["clients"], COMMON_TAIL],
   fin: [["finance-home"], COMMON_WORK, ["finance", "clients"], COMMON_TAIL],
   ppl: [["people-home"], COMMON_WORK, ["people"], COMMON_TAIL],
+  finppl: [COMMON_WORK, ["clients", "finance", "people"], COMMON_TAIL],
 };
 
-/** Trang tổng quan (dòng đầu tab Home): CEO = W01, Manager / Staff = W02, Finance = W34, People = W35. */
-export const V63_OVERVIEW: Readonly<Record<V63Role, V63NavKey>> = {
+/** Trang tổng quan (dòng đầu tab Home): CEO = W01, Manager / Staff = W02, Finance = W34, People = W35; vai gộp không có (null). */
+export const V63_OVERVIEW: Readonly<Record<V63Role, V63NavKey | null>> = {
   ceo: "ceo-overview",
   mgr: "home",
   staff: "home",
   fin: "finance-home",
   ppl: "people-home",
+  finppl: null,
 };
 
 export interface V63MenuItem {
@@ -160,6 +166,8 @@ export const V63_ROLE_TABS: Readonly<Record<V63Role, readonly V63TabKey[]>> = {
   staff: ["home", "tasks", "calendar", "clients", "notifications"],
   fin: ["home", "tasks", "calendar", "clients", "notifications"],
   ppl: ["home", "tasks", "people", "calendar", "notifications"],
+  // OGS-226: như CEO (Trang chủ · Việc · Dự án · Khách hàng · Thông báo) — vai gộp không có Xem Dự án nên Lịch thay chỗ Dự án.
+  finppl: ["home", "tasks", "calendar", "clients", "notifications"],
 };
 
 const TAB_PERMS: Readonly<Record<V63TabKey, readonly PermissionKey[]>> = {

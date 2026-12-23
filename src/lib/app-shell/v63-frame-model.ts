@@ -1,4 +1,4 @@
-import type { V63Role } from "@/lib/rbac/v63-model";
+import { v63HasRole, v63RoleParts, type V63BaseRole, type V63Role } from "@/lib/rbac/v63-model";
 
 // Khung V6.3 · 01 (OGS-214) — THUẦN, dùng chung server / client / test (v63-frame-model.test.ts):
 //  - Menu Account (ô ở đáy menu trái / avatar thanh trên điện thoại): 7 mục chung + mục thêm theo vai trò V6.3.
@@ -23,8 +23,11 @@ export type AccountItemKey =
 /** 7 mục chung, đúng thứ tự. Mục thêm theo vai trò chèn sau "Phím tắt", trước "Trợ giúp". */
 export const ACCOUNT_COMMON: readonly AccountItemKey[] = ["profile", "appearance", "language", "notifications", "shortcuts", "help", "logout"];
 
-/** Mục thêm theo vai trò: CEO = Cài đặt công ty; Commercial Manager = Team của tôi; People = Quản lý tài khoản nhân viên. */
-export const ACCOUNT_ROLE_EXTRA: Readonly<Record<V63Role, readonly AccountItemKey[]>> = {
+/**
+ * Mục thêm theo vai trò: CEO = Cài đặt công ty; Commercial Manager = Team của tôi; People = Quản lý tài khoản nhân viên. Vai gộp (OGS-226)
+ * = mục của mọi vai đơn bên trong (Tài chính & Nhân sự → Quản lý tài khoản nhân viên).
+ */
+export const ACCOUNT_ROLE_EXTRA: Readonly<Record<V63BaseRole, readonly AccountItemKey[]>> = {
   ceo: ["company-settings"],
   mgr: ["my-team"],
   staff: [],
@@ -34,7 +37,7 @@ export const ACCOUNT_ROLE_EXTRA: Readonly<Record<V63Role, readonly AccountItemKe
 
 /** Danh sách mục của menu Account. Người chưa có vai V6.3 (null) chỉ thấy 7 mục chung. */
 export function accountMenuItems(role: V63Role | null): AccountItemKey[] {
-  const extra = role ? ACCOUNT_ROLE_EXTRA[role] : [];
+  const extra = [...new Set(v63RoleParts(role).flatMap((r) => ACCOUNT_ROLE_EXTRA[r]))];
   const at = ACCOUNT_COMMON.indexOf("shortcuts") + 1;
   return [...ACCOUNT_COMMON.slice(0, at), ...extra, ...ACCOUNT_COMMON.slice(at)];
 }
@@ -67,7 +70,7 @@ export const ACCOUNT_NOTIFY_ROWS = [
 
 /** Chỉ Commercial Manager mở được /team (trang chỉ xem). */
 export function canOpenMyTeam(role: V63Role | null): boolean {
-  return role === "mgr";
+  return v63HasRole(role, "mgr");
 }
 
 // ---------- Lịch (/calendar) ----------
@@ -110,7 +113,7 @@ const ATTENDANCE_TAB_ROLES: Readonly<Record<AttendanceTab, readonly V63Role[] | 
 
 export function attendanceTabAllowed(tab: AttendanceTab, role: V63Role | null): boolean {
   const roles = ATTENDANCE_TAB_ROLES[tab];
-  return roles === null || (role !== null && roles.includes(role));
+  return roles === null || roles.some((r) => v63HasRole(role, r));
 }
 
 export function visibleAttendanceTabs(role: V63Role | null): AttendanceTab[] {
@@ -130,7 +133,7 @@ export type FeedbackTab = (typeof FEEDBACK_TABS)[number];
 
 /** Admin chỉ CEO; 3 tab còn lại mọi người đăng nhập. */
 export function feedbackTabAllowed(tab: FeedbackTab, role: V63Role | null): boolean {
-  return tab !== "admin" || role === "ceo";
+  return tab !== "admin" || v63HasRole(role, "ceo");
 }
 
 export function visibleFeedbackTabs(role: V63Role | null): FeedbackTab[] {

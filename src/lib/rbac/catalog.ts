@@ -242,6 +242,8 @@ export const SYSTEM_ROLES: { key: string; name: string; description: string; isA
   { key: "v63_staff", name: "Commercial Staff (V6.3)", description: "V6.3: làm việc với khách của team mình", isAdmin: false, sortOrder: 22 },
   { key: "v63_fin", name: "Finance (V6.3)", description: "V6.3: Finance, Commercial Operations, xem toàn bộ khách (chỉ đọc), cấp PRJ", isAdmin: false, sortOrder: 23 },
   { key: "v63_ppl", name: "People (V6.3)", description: "V6.3: People (nhân sự)", isAdmin: false, sortOrder: 24 },
+  // OGS-226: vai gộp Tài chính & Nhân sự (cột v63_role = finppl) — quyền = Finance + People. DB: prisma/sql/manual/2026-12-23-ogs226-1-vai-gop.sql.
+  { key: "v63_finppl", name: "Tài chính & Nhân sự (V6.3)", description: "V6.3: vai gộp Finance + People — quyền của cả 2 vai", isAdmin: false, sortOrder: 25 },
 ];
 
 /** Map enum UserRole hiện tại → key system role (backfill UserRoleAssignment). */
@@ -284,7 +286,7 @@ export const V63_PERMISSION_KEYS: readonly PermissionKey[] = [
  * OGS-186 (Anna 20/12): bỏ Commercial Operations — CEO / Finance không còn commercial_ops.view; Manager / Staff không có finance.*.
  * DB đang chạy: prisma/sql/2026-12-20-ogs186-v63-perm-table.sql (test v63-grants.test.ts so khớp bảng sau cùng).
  */
-export const V63_ROLE_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_fin" | "v63_ppl", PermissionKey[]> = {
+const V63_BASE_ROLE_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_fin" | "v63_ppl", PermissionKey[]> = {
   v63_ceo: [
     "ceo.overview",
     "ceo.view",
@@ -322,6 +324,15 @@ export const V63_ROLE_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_
     "companyHub.view",
   ],
   v63_ppl: ["people.view", "hr.view", "hr.manage", "companyHub.view"],
+};
+
+/** Gộp danh sách khoá, bỏ trùng, giữ thứ tự xuất hiện. */
+const unionKeys = (...lists: readonly (readonly PermissionKey[])[]): PermissionKey[] => [...new Set(lists.flat())];
+
+/** OGS-226: + vai gộp Tài chính & Nhân sự = quyền Finance + People (bảng quyền mục 8 của 2 vai đơn cộng lại). */
+export const V63_ROLE_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_fin" | "v63_ppl" | "v63_finppl", PermissionKey[]> = {
+  ...V63_BASE_ROLE_GRANTS,
+  v63_finppl: unionKeys(V63_BASE_ROLE_GRANTS.v63_fin, V63_BASE_ROLE_GRANTS.v63_ppl),
 };
 
 /**
@@ -365,6 +376,9 @@ export const FINANCE_RECON_GRANTS: Record<"ceo" | "v63_ceo" | "v63_fin" | "accou
   v63_fin: ["finance.recon.view"],
   accountant: ["finance.recon.view"],
 };
+
+const V63_FIN_DEFAULT_GRANTS: PermissionKey[] = [...V63_ROLE_GRANTS.v63_fin, ...FINANCE_RECON_GRANTS.v63_fin];
+const V63_PPL_DEFAULT_GRANTS: PermissionKey[] = [...V63_ROLE_GRANTS.v63_ppl, ...V63_ACCOUNT_GRANTS.v63_ppl, ...V63_OT_GRANTS.v63_ppl];
 
 /** Quyền mặc định khi seed cho role thường (admin = bypass, không cần grant). Idempotent, chỉ set khi role chưa có grant nào. */
 export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
@@ -464,6 +478,8 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
   ],
   v63_mgr: [...V63_ROLE_GRANTS.v63_mgr, ...V63_OT_GRANTS.v63_mgr],
   v63_staff: [...V63_ROLE_GRANTS.v63_staff, ...V63_OT_GRANTS.v63_staff],
-  v63_fin: [...V63_ROLE_GRANTS.v63_fin, ...FINANCE_RECON_GRANTS.v63_fin],
-  v63_ppl: [...V63_ROLE_GRANTS.v63_ppl, ...V63_ACCOUNT_GRANTS.v63_ppl, ...V63_OT_GRANTS.v63_ppl],
+  v63_fin: V63_FIN_DEFAULT_GRANTS,
+  v63_ppl: V63_PPL_DEFAULT_GRANTS,
+  // OGS-226: vai gộp = mọi quyền mặc định của Finance + People (gồm quản lý tài khoản, OT của People, đối soát của Finance).
+  v63_finppl: unionKeys(V63_FIN_DEFAULT_GRANTS, V63_PPL_DEFAULT_GRANTS),
 };

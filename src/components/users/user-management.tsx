@@ -145,7 +145,8 @@ export function UserManagement({
   // Chọn / đổi role cần roles.manage (không có: tạo user với role mặc định DEV); chỉ Admin tự đổi role của mình.
   const roleEditable = permissions.canChangeRole && (isAdmin || !editingUser || editingUser.id !== currentUserId);
   const now = useMemo(() => new Date(Math.max(serverNow, tick)), [serverNow, tick]);
-  // Ô "Vai trò V6.3" (OGS-219) — chỉ ở hộp sửa; máy chủ (setUserV63Role) tự kiểm lại Admin / CEO và luật chỉ-CEO-gán-CEO.
+  // Ô "Vai trò" (vai V6.3 — OGS-219; OGS-226: ô duy nhất của hộp sửa, ô loại tài khoản cũ ẩn) — máy chủ (setUserV63Role) tự kiểm lại
+  // Admin / CEO và luật chỉ-CEO-gán-CEO.
   const v63Mode = editingUser
     ? v63RoleFieldMode({
         canEdit: permissions.canEditV63Role,
@@ -154,7 +155,7 @@ export function UserManagement({
         targetV63Role: editingUser.v63Role,
       })
     : null;
-  // Tên 5 vai V6.3 dùng chung với menu / ô Account (common.v63Nav.role — giữ nguyên tiếng Anh như Mockup V6.3).
+  // Tên vai dùng chung với menu / ô Account (common.v63Nav.role — OGS-226: Việt hoá, có vai gộp Tài chính & Nhân sự).
   const v63Label = (value: string) => (value === V63_ROLE_UNSET ? t("v63RoleUnset") : tRole(value));
   const v63Options = V63_ROLE_FIELD_VALUES.map((value) => ({
     value,
@@ -231,7 +232,7 @@ export function UserManagement({
         const updateData: Record<string, string> = {
           name: data.name,
           username: data.username,
-          ...(roleEditable ? { role: data.role } : {}),
+          // OGS-226: hộp sửa không còn ô loại tài khoản — không gửi, loại tài khoản giữ nguyên.
         };
         if (data.password) updateData.password = data.password;
         await updateUser(editingUser.id, updateData);
@@ -512,21 +513,20 @@ export function UserManagement({
                 className="h-10 border-slate-200 bg-slate-50/50 text-sm transition-colors focus:border-blue-500 focus:bg-white"
               />
             </div>
-            <div className="space-y-2">
-              <Label className="text-[13px] font-medium text-slate-700">{t("fieldRole")}</Label>
-              {roleEditable ? (
-                <CustomSelect
-                  value={selectedRole}
-                  onChange={setSelectedRole}
-                  options={roleOptions}
-                />
-              ) : (
-                <p className="text-[13px] text-slate-600">
-                  {ROLE_LABEL[editingUser?.role ?? selectedRole] ?? editingUser?.role ?? selectedRole}
-                  <span className="ml-2 text-[12px] text-slate-400">{t("roleChangeNeedsPermission")}</span>
-                </p>
-              )}
-            </div>
+            {/* Loại tài khoản (Admin / QA / Dev…) chỉ chọn khi tạo người dùng; hộp sửa chỉ còn 1 ô "Vai trò" (OGS-226). */}
+            {!editingUser && (
+              <div className="space-y-2">
+                <Label className="text-[13px] font-medium text-slate-700">{t("fieldRole")}</Label>
+                {roleEditable ? (
+                  <CustomSelect value={selectedRole} onChange={setSelectedRole} options={roleOptions} />
+                ) : (
+                  <p className="text-[13px] text-slate-600">
+                    {ROLE_LABEL[selectedRole] ?? selectedRole}
+                    <span className="ml-2 text-[12px] text-slate-400">{t("roleChangeNeedsPermission")}</span>
+                  </p>
+                )}
+              </div>
+            )}
             {editingUser && v63Mode && (
               <div className="space-y-2">
                 <Label id={v63LabelId} className="text-[13px] font-medium text-slate-700">{t("fieldV63Role")}</Label>

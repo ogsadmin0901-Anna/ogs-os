@@ -188,10 +188,36 @@ function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-const KEEP_RE = new RegExp(
-  `(^|[^\\p{L}])(${[...VI_KEEP_PHRASES].sort((a, b) => b.length - a.length).map(escapeRe).join("|")})(?:s|es)?(?=$|[^\\p{L}])`,
-  "giu",
-);
+function keepRegex(phrases: readonly string[]): RegExp {
+  return new RegExp(
+    `(^|[^\\p{L}])(${[...phrases].sort((a, b) => b.length - a.length).map(escapeRe).join("|")})(?:s|es)?(?=$|[^\\p{L}])`,
+    "giu",
+  );
+}
+
+const KEEP_RE = keepRegex(VI_KEEP_PHRASES);
+
+/**
+ * OGS-226 (Anna 23/12 — một ngôn ngữ cho toàn app): khung app (menu trái, thanh dưới, menu Tài khoản, tiêu đề trang, đường dẫn trang)
+ * Việt hoá hết, kể cả tên mục / tên vai. Các chữ này KHÔNG còn được giữ nguyên tiếng Anh trong các khoá đó (vẫn giữ ở phần còn lại của
+ * app — vd tên 4 Không gian của việc Clients · Finance · People · Nội bộ của OGS-171).
+ */
+export const VI_MENU_NOT_KEPT: readonly string[] = ["Finance", "Clients", "People", "Commerce Operations", "Manager"];
+
+/** Nhóm khoá của khung app — kiểm chặt hơn (VI_MENU_NOT_KEPT không được giữ). Test: vi-purity.test.ts. */
+export const VI_MENU_PREFIXES: readonly string[] = [
+  "common.v63Nav.",
+  "common.nav.",
+  "components.os.mobileTabBar.",
+  "components.os.routeBanner.",
+  "components.os.appHeader.",
+  "components.accountMenu.",
+  "components.sidebar.",
+  "components.mobileNav.",
+  "components.breadcrumb.",
+];
+
+const MENU_KEEP_RE = keepRegex(VI_KEEP_PHRASES.filter((p) => !VI_MENU_NOT_KEPT.includes(p)));
 
 /** Bỏ cú pháp ICU (tên biến, plural / select, thẻ <b>) — chỉ giữ chữ hiển thị. */
 export function stripIcu(text: string): string {
@@ -223,8 +249,8 @@ export const EN_FALSE_FRIENDS: ReadonlySet<string> = new Set([
 ]);
 
 /** Các từ tiếng Anh còn trong 1 câu của bản VI (đã bỏ cụm giữ nguyên, mã, viết tắt). */
-export function englishWordsInVi(text: string): string[] {
-  const s = stripIcu(text).replace(KEEP_RE, "$1 ");
+export function englishWordsInVi(text: string, opts: { menu?: boolean } = {}): string[] {
+  const s = stripIcu(text).replace(opts.menu ? MENU_KEEP_RE : KEEP_RE, "$1 ");
   const asciiOnly = !VI_CHARS.test(s);
   const out: string[] = [];
   for (const token of s.split(/[^\p{L}\p{N}'’-]+/u)) {
@@ -242,13 +268,18 @@ export function englishWordsInVi(text: string): string[] {
 
 export type MessageTree = { [k: string]: string | MessageTree };
 
+/** Khoá thuộc khung app (menu, thanh dưới, menu Tài khoản…) — kiểm chặt (OGS-226). */
+export function isViMenuKey(key: string): boolean {
+  return VI_MENU_PREFIXES.some((p) => key.startsWith(p));
+}
+
 /** Duyệt cây message → các khoá có giá trị VI còn từ tiếng Anh. */
 export function findEnglishInVi(tree: MessageTree, prefix = ""): { key: string; value: string; words: string[] }[] {
   const out: { key: string; value: string; words: string[] }[] = [];
   for (const [k, v] of Object.entries(tree)) {
     const key = prefix ? `${prefix}.${k}` : k;
     if (typeof v === "string") {
-      const words = englishWordsInVi(v);
+      const words = englishWordsInVi(v, { menu: isViMenuKey(key) });
       if (words.length) out.push({ key, value: v, words });
     } else out.push(...findEnglishInVi(v, key));
   }

@@ -58,12 +58,14 @@ test("cấp duyệt theo vai: Manager → mgr, People → hr, CEO → ceo; Staff
   assert.equal(approveLevelOf(actorOf("ceo")), "ceo");
   assert.equal(approveLevelOf(actorOf("staff")), null);
   assert.equal(approveLevelOf(actorOf("fin")), null);
+  assert.equal(approveLevelOf(actorOf("finppl")), "hr");
   assert.equal(approveLevelOf(actorOf("staff", ["ot.approve"])), null);
 });
 
 test("AC9: báo cáo / xuất Excel chỉ People và CEO; khoá kỳ chỉ People", () => {
-  assert.deepEqual(V63_ROLES.filter((r) => canViewOtReport(actorOf(r))), ["ceo", "ppl"]);
-  assert.deepEqual(V63_ROLES.filter((r) => canLockOtPeriod(actorOf(r))), ["ppl"]);
+  // OGS-226: vai gộp Tài chính & Nhân sự qua được mọi chỗ kiểm vai People.
+  assert.deepEqual(V63_ROLES.filter((r) => canViewOtReport(actorOf(r))), ["ceo", "ppl", "finppl"]);
+  assert.deepEqual(V63_ROLES.filter((r) => canLockOtPeriod(actorOf(r))), ["ppl", "finppl"]);
   assert.equal(canViewOtReport(actorOf("fin", ["ot.report"])), false);
 });
 

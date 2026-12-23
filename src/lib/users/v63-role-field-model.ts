@@ -8,7 +8,7 @@ import { V63_ROLES, type V63Role } from "@/lib/rbac/v63-model";
 // - Gán / gỡ vai CEO: luật cũ giữ nguyên (ceoOnlyV63RoleBlock — người làm phải giữ quyền cấp lương), Admin chưa là CEO thấy lựa chọn
 //   CEO mờ.
 
-export const V63_ROLE_EDIT_DENIED = "Chỉ CEO hoặc Admin được đổi vai trò V6.3";
+export const V63_ROLE_EDIT_DENIED = "Chỉ CEO hoặc Admin được đổi vai trò";
 
 /** Giá trị "Chưa gán" của ô chọn (CustomSelect cần chuỗi) ↔ null ở cột v63_role. */
 export const V63_ROLE_UNSET = "none";

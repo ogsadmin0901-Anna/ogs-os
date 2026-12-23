@@ -3,6 +3,7 @@ import { monthOfYmd } from "@/lib/finance/finance-filter-model";
 import { outstandingOf, payableOf, receivableOf } from "@/lib/finance/finance-dashboard-model";
 import { dueDateOf, periodKeyOf, type HrFinCycleValue } from "@/lib/hr-fin/hr-fin-model";
 import { CLOSED_STATUSES } from "@/lib/work-item-status";
+import { v63RoleKeysWith } from "@/lib/rbac/v63-model";
 
 // Trang chủ Finance (W34 — OGS-197). Luật THUẦN (không db), test: finance-home-model.test.ts. Đọc DB: finance-home.ts.
 //  - Ai vào được (trang /overview/finance + GET /api/v1/finance-home): vai ceo, v63_ceo, v63_fin, accountant hoặc Admin, và còn quyền
@@ -24,7 +25,7 @@ export const DUE_SOON_DAYS = 7;
 // ---------- Quyền vào trang ----------
 
 /** Key vai trò (bảng role) được vào Trang chủ Finance — ngoài Admin. */
-export const FINANCE_HOME_ROLE_KEYS: readonly string[] = ["ceo", "v63_ceo", "v63_fin", "accountant"];
+export const FINANCE_HOME_ROLE_KEYS: readonly string[] = ["ceo", ...v63RoleKeysWith("ceo"), ...v63RoleKeysWith("fin"), "accountant"];
 
 export interface FinanceHomeAccessFacts {
   /** Admin hệ thống (enum ADMIN hoặc role isAdmin). */
