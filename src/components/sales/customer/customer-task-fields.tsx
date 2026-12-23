@@ -376,7 +376,7 @@ export function CustomerTaskFields({
             disabled={disabled}
             required={required.deadline}
             aria-invalid={deadlineInvalid}
-            className={cn(TASK_INPUT, deadlineInvalid && "border-red-400")}
+            className={cn(TASK_INPUT, "os-date-input", deadlineInvalid && "border-red-400")}
           />
           {deadlineInvalid && <p className="mt-1 text-[12px] text-red-700">{tr("hanChuaDungDangNgay")}</p>}
         </div>
@@ -384,7 +384,7 @@ export function CustomerTaskFields({
 
       <div>
         <span className={TASK_LABEL}>{tr("noiDung")}</span>
-        <RichTextEditor value={draft.description} onChange={(v) => set({ description: v })} placeholder={tr("moTaTask")} upload={null} />
+        <RichTextEditor value={draft.description} onChange={(v) => set({ description: v })} placeholder={tr("moTaTask")} upload={null} compact />
       </div>
 
       <div className="rounded-lg border border-slate-200">

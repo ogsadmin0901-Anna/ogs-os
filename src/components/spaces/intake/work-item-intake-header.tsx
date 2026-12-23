@@ -6,6 +6,7 @@ import { WorkItemIntakeHelp } from "./work-item-intake-help";
 import type { DiscoverySection } from "./types";
 import { useTranslations } from "next-intl";
 import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
+import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 
 export interface IntakeSelectAll {
   /** Mục cho chọn (không phải "Đã vào Backlog") + có dòng + có quyền. */
@@ -88,7 +89,7 @@ function SectionTabs({ section, counts, shown, panelId, onChange }: SectionTabsP
   }
 
   return (
-    <div role="tablist" aria-label="Mục Discovery" onKeyDown={onKeyDown}
+    <ScrollTabsNav as="div" role="tablist" ariaLabel="Mục Discovery" activeKey={section} onKeyDown={onKeyDown}
       className={OS_TAB_BAR_CLASS}>
       {DISCOVERY_SECTIONS.map((key) => {
         const active = key === section;
@@ -108,6 +109,6 @@ function SectionTabs({ section, counts, shown, panelId, onChange }: SectionTabsP
           </button>
         );
       })}
-    </div>
+    </ScrollTabsNav>
   );
 }

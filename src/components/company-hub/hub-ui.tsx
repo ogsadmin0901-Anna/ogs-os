@@ -27,6 +27,7 @@ import { toast } from "sonner";
 import { useMessages } from "next-intl";
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { FormField, OS_ACTION_CLASS, OS_INPUT_CLASS, StatusChip, type StatusTone } from "@/components/os/os-ui";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
@@ -311,15 +312,15 @@ export function HubFilterBar({
 }
 
 const CHIP_BASE =
-  "inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-3 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/50";
+  "inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/50";
 const chipClass = (on: boolean) =>
   cn(CHIP_BASE, on ? "border-os-primary bg-os-primary text-white" : "border-os-line bg-white text-slate-700 hover:bg-slate-50");
 
-/** Hàng chip nhóm: "Tất cả (N)" đứng đầu (mặc định); bấm chip đang chọn (hoặc "Tất cả") để bỏ. Chip 0 tài liệu vẫn hiện. */
+/** Hàng chip nhóm: "Tất cả (N)" đứng đầu (mặc định); bấm chip đang chọn (hoặc "Tất cả") để bỏ. Chip 0 tài liệu vẫn hiện. 1 hàng, chỉ vuốt ngang (OGS-227). */
 export function HubGroupChips({ tab, selected, counts, onSelect }: { tab: HubTab; selected: string | null; counts: HubGroupCounts; onSelect: (group: string | null) => void }) {
   const { t } = useHubT();
   return (
-    <div role="group" aria-label={t("filters.groupsAria")} className="os-no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5" data-hub-chips={tab}>
+    <ScrollTabsNav as="div" role="group" ariaLabel={t("filters.groupsAria")} activeKey={selected ?? "all"} className="flex gap-1.5 pb-0.5" data-hub-chips={tab}>
       <button type="button" aria-pressed={!selected} onClick={() => onSelect(null)} data-hub-chip="all" className={chipClass(!selected)}>
         {t("filters.allChip", { count: counts.total })}
       </button>
@@ -331,7 +332,7 @@ export function HubGroupChips({ tab, selected, counts, onSelect }: { tab: HubTab
           </button>
         );
       })}
-    </div>
+    </ScrollTabsNav>
   );
 }
 

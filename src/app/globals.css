@@ -652,6 +652,26 @@
 }
 
 @layer components {
+  /*
+   * OGS-228: ô ngày / ngày giờ co theo khung. Safari iPhone cho ô ngày bề rộng tối thiểu riêng + chữ căn giữa → ô tràn khung bên phải ở
+   * màn 390px. Mọi trình duyệt: không cho vượt khung; riêng iOS (có -webkit-touch-callout): bỏ kiểu ô gốc để bề rộng theo w-full.
+   */
+  .os-date-input {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .os-date-input::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
+  }
+  @supports (-webkit-touch-callout: none) {
+    .os-date-input {
+      display: block;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+  }
+
   /* Chuẩn nút: thường / rê chuột / bấm / khoá (disabled) / đang tải (aria-busy="true"). */
   .os-btn {
     display: inline-flex;
@@ -787,6 +807,16 @@
   }
   .os-no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+  /* Thanh tab / hàng chip 1 hàng (OGS-227): không xuống dòng, tràn thì chỉ cuộn ngang; không cuộn dọc / chéo (vuốt dọc trên thanh
+     không làm thanh trôi lên xuống), cuộn hết mép không kéo theo trang. Dùng qua ScrollTabsNav. */
+  .os-tab-scroll {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
   }
 
   /* Khung xám khi đang tải (skeleton). */
