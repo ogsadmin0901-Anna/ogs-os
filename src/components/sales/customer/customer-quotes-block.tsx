@@ -32,6 +32,8 @@ type Dialog =
   | { kind: "create"; brand: Brand }
   | { kind: "version"; brand: Brand; quote: QuoteDto }
   | { kind: "confirm"; brand: Brand; quote: QuoteDto };
+/** Hộp Tạo báo giá / Phiên bản mới — dùng lại ở tab Báo giá & xác nhận của trang Nhãn (OGS-211). */
+export type QuoteFileDialogTarget = Exclude<Dialog, { kind: "confirm" }>;
 
 const STATUS_TONE: Record<QuoteStatusValue, string> = {
   DRAFT: "bg-slate-100 text-slate-700",
@@ -52,7 +54,7 @@ const NEXT_STEP: Partial<Record<QuoteStatusValue, QuoteStepAction>> = {
 };
 
 /** Upload file báo giá / bằng chứng lên kho (route /api/upload-quote) → URL. */
-async function uploadQuoteFile(brandId: string, file: File, fallback: string): Promise<string> {
+export async function uploadQuoteFile(brandId: string, file: File, fallback: string): Promise<string> {
   const form = new FormData();
   form.append("brandId", brandId);
   form.append("file", file);
@@ -268,7 +270,7 @@ function QuoteRow({
 }
 
 /** Ô chọn file (tải lên kho) hoặc dán link. */
-function FilePicker({ id, label, file, link, onFile, onLink, disabled, hint }: {
+export function FilePicker({ id, label, file, link, onFile, onLink, disabled, hint }: {
   id: string;
   label: string;
   file: File | null;
@@ -301,7 +303,7 @@ function FilePicker({ id, label, file, link, onFile, onLink, disabled, hint }: {
   );
 }
 
-function FileDialog({ dialog, onClose, onDone }: { dialog: Exclude<Dialog, { kind: "confirm" }>; onClose: () => void; onDone: () => Promise<void> }) {
+export function FileDialog({ dialog, onClose, onDone }: { dialog: QuoteFileDialogTarget; onClose: () => void; onDone: () => Promise<void> }) {
   const t = useTranslations("components.sales.customer.customerQuotesBlock");
   const id = useId();
   const [file, setFile] = useState<File | null>(null);

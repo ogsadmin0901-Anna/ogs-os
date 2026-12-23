@@ -10,6 +10,8 @@ import { contractInclude, invoiceInclude, legInclude, toContractRow, toInvoiceRo
 import { docMissing, type ContractRow, type InvoiceRow, type LegRow } from "@/lib/finance/finance-model";
 import { viewerCanSeeMoney } from "@/lib/crm/customer-money";
 import { cutCollectionDetail, type CollectionCut } from "@/lib/crm/customer-overview-model";
+import { brandContractProjectIds } from "@/lib/crm/brand-page-model";
+import { brandIssuedProjectWhere } from "@/lib/crm/brand-page-server";
 
 // Tab "Hợp đồng & Thanh toán" của hồ sơ khách (OGS-69 FIN-02, ?tab=finance) — CHỈ ĐỌC.
 // Quyền: "Xem hợp đồng & thanh toán khách" (customer.finance.view) của space CRM chứa khách — kiểm Ở ĐÂY trước khi đọc.
@@ -17,6 +19,8 @@ import { cutCollectionDetail, type CollectionCut } from "@/lib/crm/customer-over
 // kèm hóa đơn + chặng thu. Link sang /finance chỉ khi người xem có thêm quyền finance.view.
 // OGS-170: không có quyền money.collected.view → bỏ hẳn các khoá thu tiền (Đã thu, Còn phải thu, trạng thái thanh toán, quá hạn, chặng thu)
 // ở ô tổng, từng hợp đồng, từng hóa đơn (cutCollectionDetail — customer-overview-model.ts). Giá trị hợp đồng vẫn giữ.
+// OGS-211: khối Hợp đồng & Thanh toán ở tab Phụ lục & PRJ của trang Nhãn (`brandId`) — chỉ hợp đồng của PRJ cấp từ Nhãn này + dự án của
+// khách chưa gắn Nhãn nào (brandContractProjectIds — giả định G5). Quyền và cắt số giữ nguyên.
 
 type FullInvoice = InvoiceRow & { unverified: boolean; legs: LegRow[] };
 type FullContract = ContractRow & { unverified: boolean };
@@ -39,7 +43,21 @@ export interface CustomerFinance {
 
 export const CUSTOMER_NOT_FOUND = "Không tìm thấy khách hàng";
 
-export async function loadCustomerFinance(spaceId: string, customerId: string): Promise<CustomerFinance> {
+/** Dự án của khách giữ lại cho trang Nhãn: PRJ cấp từ Nhãn + dự án chưa cấp từ phụ lục / hợp đồng nào. */
+async function brandProjectIds(customerId: string, brandId: string, projectIds: string[]): Promise<string[]> {
+  if (projectIds.length === 0) return [];
+  const [rows, fromBrand] = await Promise.all([
+    db.spaceProject.findMany({
+      where: { id: { in: projectIds } },
+      select: { id: true, annexId: true, contractId: true, issuedAnnex: { select: { id: true } } },
+    }),
+    db.spaceProject.findMany({ where: { AND: [{ id: { in: projectIds } }, brandIssuedProjectWhere(customerId, brandId)] }, select: { id: true } }),
+  ]);
+  const mine = new Set(fromBrand.map((p) => p.id));
+  return brandContractProjectIds(rows.map((p) => ({ id: p.id, issued: !!(p.annexId || p.contractId || p.issuedAnnex), fromBrand: mine.has(p.id) })));
+}
+
+export async function loadCustomerFinance(spaceId: string, customerId: string, opts: { brandId?: string } = {}): Promise<CustomerFinance> {
   const session = await requireAuth();
   const sid = await assertSpaceAccess(session, spaceId, "customer.finance.view");
   const cid = assertId(customerId, "customerId");
@@ -48,7 +66,8 @@ export async function loadCustomerFinance(spaceId: string, customerId: string): 
   if (!customer) throw new ActionError(CUSTOMER_NOT_FOUND);
 
   const links = await db.crmCustomerProject.findMany({ where: { customerId: cid }, select: { projectId: true } });
-  const projectIds = links.map((l) => l.projectId);
+  const linked = links.map((l) => l.projectId);
+  const projectIds = opts.brandId ? await brandProjectIds(cid, opts.brandId, linked) : linked;
   const [viewer, canSee] = await Promise.all([financeViewerOf(session.user.id), viewerCanSeeMoney(session.user.id)]);
   if (projectIds.length === 0) {
     return { totals: cutCollectionDetail({ gross: 0, received: 0, outstanding: 0 }, canSee), contracts: [], canOpenFinance: viewer.canView, canSeeMoney: canSee };

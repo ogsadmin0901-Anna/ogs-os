@@ -2,21 +2,29 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { ChevronLeft } from "lucide-react";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
-import { loadBrandPage, type BrandPageData } from "@/lib/crm/brand-page-server";
+import { ActionError } from "@/lib/action-error";
+import { countOpenBrandTasks, loadBrandFlow, loadBrandPage, loadBrandTasks, type BrandPageData } from "@/lib/crm/brand-page-server";
 import { brandPageHref, resolveBrandTab, type BrandTab } from "@/lib/crm/brand-page-model";
 import { annexListForBrand } from "@/lib/annexes/annex-server";
-import { BannerChip, OsTabs, PageBanner, type OsTab } from "@/components/os/os-ui";
+import { brandBudgetViewFor } from "@/lib/budgets/budget-server";
+import { loadCustomerFinance } from "@/lib/finance/customer-finance";
+import { BannerChip, OsTabs, PageBanner, SectionCard, type OsTab } from "@/components/os/os-ui";
 import { UnderConstruction } from "@/components/os/under-construction";
 import { ScreenErrorRefresh, ScreenLoading } from "@/components/screen-state";
-import { AnnexesTab } from "@/components/finance/annex-ui";
-import { CustomerQuotesBlock } from "@/components/sales/customer/customer-quotes-block";
+import { CustomerFinanceTab } from "@/components/finance/customer-finance-tab";
+import { BrandOverview } from "@/components/sales/brand/brand-overview";
+import { BrandTaskTable } from "@/components/sales/brand/brand-task-table";
+import { BrandQuotesPanel } from "@/components/sales/brand/brand-quotes-panel";
+import { BrandAnnexPanel } from "@/components/sales/brand/brand-annex-panel";
+import { BrandBudgetPanel } from "@/components/sales/brand/brand-budget-panel";
+import { BrandLockLine } from "@/components/sales/brand/brand-steps";
 
 // Trang Nhãn hàng (W25 — OGS-216, Mockup V6.3): mở từ khối Nhãn ở Tổng quan hồ sơ khách và từ cây Danh mục việc. 9 tab (?tab=):
 // Tổng quan · Brief đề xuất · Việc trước hợp đồng · Báo giá & xác nhận (khối Báo giá OGS-176, lọc theo Nhãn) · Việc triển khai trước ký ·
 // Phụ lục & PRJ (bảng phụ lục OGS-177, lọc theo Nhãn — bấm 1 phụ lục mở /finance/annexes/<id>) · Kế hoạch & ngân sách · Dự án · Vận hành
-// thương mại. 7 tab không dùng lại màn cũ hiện "Đang xây dựng" (nội dung ở OGS-211, OGS-199, OGS-200).
+// thương mại. OGS-211: nội dung tab 1, 3, 4, 5, 6, 7 (luồng ra tiền 7 bước); Brief đề xuất, Dự án, Vận hành thương mại vẫn "Đang xây
+// dựng" (TASK-0233/0234, OGS-199, OGS-200).
 // Quyền (máy chủ, mỗi lượt): xem được khách theo OGS-174 + Nhãn thuộc khách + khách thuộc space → không thì 404. Quyền từng tab:
 // src/lib/crm/brand-page-model.ts — tab khoá / ẩn / ?tab= sai → Tổng quan, HTML không có nội dung tab đó. Action Báo giá / Phụ lục kiểm lại.
 
@@ -43,14 +51,14 @@ export default async function BrandPage({ params, searchParams }: { params: Para
   }));
   return (
     <div data-page="brand" data-brand-tab={tab} className="min-w-0">
-      <Link
-        href={`/spaces/${spaceId}/customers/${customer.id}`}
-        className="mb-1 inline-flex max-w-full items-center gap-1 rounded text-[13px] font-medium text-os-muted hover:text-os-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
-      >
-        <ChevronLeft size={14} aria-hidden className="shrink-0" />
-        <span className="truncate">{t("khach", { name: customer.code ? `${customer.code} · ${customer.name}` : customer.name })}</span>
-      </Link>
-      <PageBanner title={brand.name} />
+      <PageBanner title={brand.name} className="mb-1" />
+      <p className="mb-[var(--os-block-gap)] min-w-0 break-words text-[13px] text-os-muted" data-brand-subtitle>
+        <Link href={`/spaces/${spaceId}/customers/${customer.id}`} className="font-medium text-os-ink hover:underline">
+          {customer.code ? t("khachCoMa", { name: customer.name, code: customer.code }) : customer.name}
+        </Link>
+        {" → "}
+        {brand.name}
+      </p>
       {brand.archived && (
         <p className="-mt-2 mb-3">
           <BannerChip>{t("nhanDaAn")}</BannerChip>
@@ -65,21 +73,70 @@ export default async function BrandPage({ params, searchParams }: { params: Para
 }
 
 async function BrandTabBody({ tab, title, data, session }: { tab: BrandTab; title: string; data: BrandPageData; session: AuthSession }) {
+  try {
+    return await renderTab(tab, title, data, session);
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error(`[brand-page] không tải được tab ${tab}`, err);
+    return <ScreenErrorRefresh />;
+  }
+}
+
+/** Nội dung 1 tab — mọi dữ liệu đọc ở máy chủ sau khi loadBrandPage đã kiểm quyền xem khách + Nhãn + quyền tab (resolveBrandTab). */
+async function renderTab(tab: BrandTab, title: string, data: BrandPageData, session: AuthSession) {
+  const t = await getTranslations("components.sales.brandPage");
   switch (tab) {
+    case "overview": {
+      const [flow, openTasks] = await Promise.all([loadBrandFlow(data), countOpenBrandTasks(session, data)]);
+      return <BrandOverview data={data} flow={flow.flow} openTasks={openTasks} projects={flow.projects} />;
+    }
+    case "pre-contract":
+    case "pre-sign": {
+      const flow = await loadBrandFlow(data);
+      if (tab === "pre-sign" && !flow.flow.confirmed) {
+        return (
+          <SectionCard title={title}>
+            <BrandLockLine tone="warning">{t("tasks.tab5Khoa")}</BrandLockLine>
+          </SectionCard>
+        );
+      }
+      const tasks = await loadBrandTasks(session, data, flow.milestone);
+      return tab === "pre-contract" ? (
+        <BrandTaskTable rows={tasks.preContract} variant="pre-contract" title={title} note={t("tasks.tab3GhiChu")} />
+      ) : (
+        <BrandTaskTable rows={tasks.preSign} variant="pre-sign" title={title} note={t("tasks.tab5GhiChu")} />
+      );
+    }
     case "quotes":
-      // Khối Báo giá của hồ sơ khách (OGS-176) chỉ hiện Nhãn này — nút / quyền giữ nguyên, máy chủ kiểm lại (quote-server.ts).
-      return <CustomerQuotesBlock customerId={data.customer.id} brandId={data.brand.id} />;
+      // Khối Báo giá OGS-176 sắp lại theo Mockup — nút / quyền giữ nguyên, máy chủ kiểm lại (quote-server.ts).
+      return <BrandQuotesPanel customerId={data.customer.id} brandId={data.brand.id} />;
     case "annexes": {
       // Đã qua resolveBrandTab (tab khoá → không tới đây); annexListForBrand kiểm lại quyền xem phụ lục.
-      try {
-        const view = await annexListForBrand(session, data.brand.id);
-        return <AnnexesTab annexes={view.annexes} canCreate={view.can.create} prefillTaskId={null} prefillBrandId={data.brand.id} />;
-      } catch (err) {
-        unstable_rethrow(err);
-        console.error("[brand-page] không tải được phụ lục", err);
-        return <ScreenErrorRefresh />;
-      }
+      const [view, flow, finance] = await Promise.all([
+        annexListForBrand(session, data.brand.id),
+        loadBrandFlow(data),
+        loadCustomerFinance(data.customer.spaceId, data.customer.id, { brandId: data.brand.id }).catch((err: unknown) => {
+          // Không có quyền "Xem hợp đồng & thanh toán khách" của space → chỉ ẩn khối này.
+          if (err instanceof ActionError) return null;
+          throw err;
+        }),
+      ]);
+      return (
+        <>
+          <BrandAnnexPanel
+            brandId={data.brand.id}
+            annexes={view.annexes}
+            can={view.can}
+            confirmation={flow.confirmation ? { version: flow.confirmation.version, appendixTaskId: flow.confirmation.appendixTaskId } : null}
+          />
+          <SectionCard title={t("annex.hopDongThanhToan")} subtitle={t("annex.hopDongGoiY")}>
+            {finance ? <CustomerFinanceTab data={finance} /> : <p className="text-[13px] text-os-muted">{t("annex.khongQuyenHopDong")}</p>}
+          </SectionCard>
+        </>
+      );
     }
+    case "plan-budget":
+      return <BrandBudgetPanel view={await brandBudgetViewFor(session, data.brand.id)} />;
     default:
       return <UnderConstruction title={title} tab />;
   }

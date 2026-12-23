@@ -261,7 +261,7 @@ export async function confirmQuote(
         if (q.confirmation) {
           // Lần 2 trở đi (kể cả song song): trả lại xác nhận đã có. Phiên bản gửi lên khác bản đã xác nhận → vẫn là sai phiên bản.
           if (q.confirmation.confirmedVersion === body.confirmedVersion) return { kind: "replayed", quote: toSource(q) };
-          return reject(quoteWrongVersionMessage(body.confirmedVersion, q.version));
+          return reject(quoteWrongVersionMessage());
         }
         const problem = confirmProblem({ status, version: q.version, sentAt: q.sentAt }, body.confirmedVersion, body.confirmedAt);
         if (problem) return reject(problem);
@@ -300,7 +300,7 @@ export async function confirmQuote(
       const existing = await readQuote(db, input.quoteId);
       if (existing?.confirmation) {
         if (existing.confirmation.confirmedVersion === input.body.confirmedVersion) return { kind: "replayed", quote: existing };
-        throw quoteUnprocessable(quoteWrongVersionMessage(input.body.confirmedVersion, existing.version));
+        throw quoteUnprocessable(quoteWrongVersionMessage());
       }
     }
     throw err;

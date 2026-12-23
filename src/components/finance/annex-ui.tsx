@@ -41,7 +41,7 @@ const TONE: Record<AnnexStatusValue, StatusTone> = {
   PROJECT_ISSUED: "green",
 };
 
-type UploadTarget = { route: "/api/upload-annex"; field: "annexId"; id: string } | { route: "/api/upload-contract-signed"; field: "contractId"; id: string };
+export type UploadTarget = { route: "/api/upload-annex"; field: "annexId"; id: string } | { route: "/api/upload-contract-signed"; field: "contractId"; id: string };
 
 /** Upload file lên kho (route upload của phụ lục / hợp đồng) → URL. */
 async function uploadFile(target: UploadTarget, file: File, fallback: string): Promise<string> {
@@ -64,7 +64,7 @@ export function AnnexStatusChip({ status }: { status: AnnexStatusValue }) {
   return <StatusChip label={label(status)} tone={TONE[status]} />;
 }
 
-function ProjectLink({ project }: { project: ProjectRefDto }) {
+export function ProjectLink({ project }: { project: ProjectRefDto }) {
   return (
     <Link href={project.href} className="inline-flex items-center gap-1 font-semibold text-os-ink hover:underline">
       {project.code ?? project.name}
@@ -113,7 +113,7 @@ function FilePicker({
 }
 
 /** Khối chọn file + nút lưu (file bản cuối / file hai bên ký). */
-function FileSaveBox({ label, saveLabel, target, onSave }: { label: string; saveLabel: string; target: UploadTarget; onSave: (url: string) => Promise<unknown> }) {
+export function FileSaveBox({ label, saveLabel, target, onSave }: { label: string; saveLabel: string; target: UploadTarget; onSave: (url: string) => Promise<unknown> }) {
   const t = useTranslations("components.finance.annexes");
   const { run, busy } = useFinanceAction();
   const [file, setFile] = useState<File | null>(null);
@@ -267,6 +267,20 @@ export function AnnexesTab({
         </SectionCard>
       )}
       {creating && <CreateAnnexDialog prefillTaskId={prefillTaskId} prefillBrandId={prefillBrandId ?? null} onClose={() => setCreating(false)} />}
+    </>
+  );
+}
+
+/** Nút "Tạo phụ lục" mở hộp tạo (trang Nhãn — OGS-211: chọn sẵn việc Soạn phụ lục + Nhãn). Máy chủ kiểm quyền khi lưu. */
+export function CreateAnnexButton({ prefillTaskId, prefillBrandId }: { prefillTaskId: string | null; prefillBrandId: string | null }) {
+  const t = useTranslations("components.finance.annexes");
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={OS_ACTION_CLASS} onClick={() => setOpen(true)}>
+        <Plus size={14} aria-hidden /> {t("taoPhuLuc")}
+      </button>
+      {open && <CreateAnnexDialog prefillTaskId={prefillTaskId} prefillBrandId={prefillBrandId} onClose={() => setOpen(false)} />}
     </>
   );
 }

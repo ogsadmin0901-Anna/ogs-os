@@ -2,6 +2,8 @@ import "server-only";
 import { db } from "@/lib/db";
 import { isId } from "@/lib/ids";
 import type { AuthSession } from "@/lib/require-auth";
+import { viewerCanSeeMoney } from "@/lib/crm/customer-money";
+import { brandBudgetSheet, type BudgetSheet } from "@/lib/crm/brand-page-model";
 import {
   BUDGET_MSG,
   budgetActorOf,
@@ -162,4 +164,48 @@ export async function createSpendRequestFor(session: AuthSession, budgetId: unkn
   const { item, amount } = value(parseSpendBody(body));
   const out = await createSpendRequest(db, { budgetId: budget.id, item, amount, userId: actor.userId });
   return spendDto(out.request, out.budget, seesBudgetNumbers(actor));
+}
+
+// ---------- Trang Nhãn — tab Kế hoạch & ngân sách (OGS-211) ----------
+
+export interface BrandBudgetView extends BudgetSheet {
+  /** Người xem duyệt cuối được (CEO) → nút "CEO duyệt kế hoạch" / "CEO duyệt ngân sách". */
+  canApprove: boolean;
+}
+
+/**
+ * Bảng "Cửa 2" của tab Kế hoạch & ngân sách: ai xem được Nhãn đều thấy hồ sơ (Kế hoạch triển khai tháng, Ngân sách tháng) + kỳ + trạng thái.
+ * Số tiền (cột Số tiền, 4 ô Hạn mức / Đã dùng / Đã cam kết / Còn được dùng) chỉ khi có quyền tiền OGS-170 (money.collected.view) — không có
+ * thì cắt ngay ở đây (brandBudgetSheet), dữ liệu gửi xuống trình duyệt không có số. Nơi gọi (trang Nhãn) đã kiểm quyền xem khách + Nhãn.
+ */
+export async function brandBudgetViewFor(session: AuthSession, brandId: string): Promise<BrandBudgetView> {
+  const actor = actorOf(session);
+  const brand = await brandOrThrow(brandId);
+  const [plans, seeMoney] = await Promise.all([listBrandPlans(db, brand.id), viewerCanSeeMoney(session.user.id)]);
+  const projectIds = [...new Set(plans.flatMap((p) => p.budgets.map((b) => b.projectId)))];
+  const projects = projectIds.length
+    ? await db.spaceProject.findMany({ where: { id: { in: projectIds } }, select: { id: true, projectCode: true, name: true } })
+    : [];
+  const byId = new Map(projects.map((p) => [p.id, { code: p.projectCode, name: p.name }]));
+  const sheet = brandBudgetSheet(
+    plans.map((p) => ({ plan: p.plan, budgets: p.budgets.map((b) => ({ ...b, project: byId.get(b.projectId) ?? null })) })),
+    seeMoney,
+  );
+  return { ...sheet, canApprove: budgetCan(actor, brand.customer, "final-approve") };
+}
+
+/** Nút "CEO duyệt kế hoạch" (trang Nhãn): chỉ người duyệt cuối — Manager gọi thẳng cũng bị 403 (không thành bước trình). */
+export async function ceoApprovePlanFor(session: AuthSession, planId: unknown): Promise<void> {
+  const actor = actorOf(session);
+  const plan = await planCustomerOrThrow(planId);
+  assertCan(actor, plan.customer, "final-approve");
+  await approvePlan(db, { planId: plan.id, actor, customer: plan.customer });
+}
+
+/** Nút "CEO duyệt ngân sách" (trang Nhãn): chỉ người duyệt cuối; kế hoạch chưa Đã duyệt → 422 (approveStep). */
+export async function ceoApproveBudgetFor(session: AuthSession, budgetId: unknown): Promise<void> {
+  const actor = actorOf(session);
+  const budget = await budgetCustomerOrThrow(budgetId);
+  assertCan(actor, budget.customer, "final-approve");
+  await approveBudget(db, { budgetId: budget.id, actor, customer: budget.customer });
 }
