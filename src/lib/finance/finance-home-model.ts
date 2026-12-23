@@ -6,8 +6,9 @@ import { CLOSED_STATUSES } from "@/lib/work-item-status";
 import { v63RoleKeysWith } from "@/lib/rbac/v63-model";
 
 // Trang chủ Finance (W34 — OGS-197). Luật THUẦN (không db), test: finance-home-model.test.ts. Đọc DB: finance-home.ts.
-//  - Ai vào được (trang /overview/finance + GET /api/v1/finance-home): vai ceo, v63_ceo, v63_fin, accountant hoặc Admin, và còn quyền
-//    Xem Finance. HR cũ (có finance.view — OGS-87), Staff, Manager, People, bot → 403.
+//  - Ai vào được (trang /overview/finance + GET /api/v1/finance-home): vai V6.3 CEO / Tài chính (gồm vai gộp Tài chính & Nhân sự) hoặc
+//    Admin, và còn quyền Xem Finance. HR cũ (có finance.view — OGS-87), Staff, Manager, People, bot → 403. OGS-226 (bỏ vai cũ): CEO cũ
+//    ("ceo") và Kế toán ("accountant") không còn được nhận theo tên vai — người giữ vai cũ được quy đổi sang vai V6.3.
 //  - Công thức (Anna chốt 21/12): DÙNG LẠI hàm của tab Dashboard /finance (OGS-201) để số trên ô = số trên thẻ Dashboard (AC2).
 //      Phải thu  = receivableTotal (= receivableOf của Dashboard): Σ phần còn thiếu > 0 (gồm VAT − đã về OGS) của hóa đơn tính vào AR.
 //      Phải trả  = payableTotal (= payableOf của Dashboard): Σ tiền gồm VAT của khoản chi chưa trả (chưa nối giao dịch NH chiều Ra).
@@ -25,7 +26,7 @@ export const DUE_SOON_DAYS = 7;
 // ---------- Quyền vào trang ----------
 
 /** Key vai trò (bảng role) được vào Trang chủ Finance — ngoài Admin. */
-export const FINANCE_HOME_ROLE_KEYS: readonly string[] = ["ceo", ...v63RoleKeysWith("ceo"), ...v63RoleKeysWith("fin"), "accountant"];
+export const FINANCE_HOME_ROLE_KEYS: readonly string[] = [...v63RoleKeysWith("ceo"), ...v63RoleKeysWith("fin")];
 
 export interface FinanceHomeAccessFacts {
   /** Admin hệ thống (enum ADMIN hoặc role isAdmin). */

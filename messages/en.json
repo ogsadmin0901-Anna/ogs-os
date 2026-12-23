@@ -13026,6 +13026,9 @@
         "calendar": "Calendar",
         "attendance": "Attendance & OT",
         "clients": "Clients",
+        "commerce": "Commerce Operations",
+        "goals": "Goals",
+        "products": "Products",
         "finance": "Finance",
         "people": "People",
         "data-hub": "System",
@@ -13040,7 +13043,8 @@
         "staff": "Commercial Staff",
         "fin": "Finance",
         "ppl": "People",
-        "finppl": "Finance & HR"
+        "finppl": "Finance & HR",
+        "salesops": "Sales & Operation"
       }
     },
     "workArea": {

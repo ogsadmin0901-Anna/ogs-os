@@ -40,7 +40,7 @@ const viewer = (over: Partial<ViewerFacts>): ApprovalViewer | null => {
   return approvalViewerOf(f.userId, workViewScopeOf(f), f.isBot);
 };
 
-const CEO = viewer({ roleKeys: ["ceo"] })!;
+const CEO = viewer({ roleKeys: ["v63_ceo"] })!;
 const ADMIN = viewer({ isAdmin: true })!;
 /** Manager team A. */
 const MGR_A = viewer({ roleKeys: ["v63_mgr"], managedTeamIds: ["team-a"] })!;
@@ -54,7 +54,9 @@ test("AC1: Staff / Finance / People / bot không có hàng chờ (không thấy 
   assert.equal(viewer({ roleKeys: ["v63_fin"] }), null, "Finance");
   assert.equal(viewer({ roleKeys: ["accountant"] }), null, "kế toán");
   assert.equal(viewer({ roleKeys: ["v63_ppl"] }), null, "People");
-  assert.equal(viewer({ roleKeys: ["ceo"], isBot: true }), null, "bot");
+  assert.equal(viewer({ roleKeys: ["v63_ceo"], isBot: true }), null, "bot");
+  // OGS-226 (bỏ vai cũ): vai CEO cũ không kèm CEO V6.3 không còn hàng chờ cấp CEO.
+  assert.equal(viewer({ roleKeys: ["ceo"] }), null, "CEO cũ");
   assert.equal(CEO.kind, "ceo");
   assert.equal(ADMIN.kind, "ceo", "Quản trị như CEO (Q3)");
   assert.equal(MGR_A.kind, "manager");

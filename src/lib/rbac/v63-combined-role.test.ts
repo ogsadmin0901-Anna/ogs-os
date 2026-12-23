@@ -11,6 +11,7 @@ import { viewGroupsOf } from "@/lib/tasks/work-view-model";
 import { DEFAULT_ROLE_GRANTS, type PermissionKey } from "./catalog";
 
 // OGS-226: vai gộp Tài chính & Nhân sự (finppl) — 1 hàm dùng chung v63HasRole, qua được mọi chỗ kiểm vai Finance / People; file SQL chạy tay.
+// OGS-226 v2: vai Sales & Operation (salesops) dựng trên Nhân viên kinh doanh — qua mọi chỗ kiểm vai Staff (thay vai cũ Sale / Operation).
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 const has = (role: string) => {
@@ -21,7 +22,7 @@ const has = (role: string) => {
 test("mã vai gộp: hợp lệ ở cột v63_role (≤ 10 ký tự), gồm Finance + People", () => {
   assert.equal(parseV63Role("finppl"), "finppl");
   assert.ok(isV63Role("finppl"));
-  assert.deepEqual([...V63_ROLES], [...V63_BASE_ROLES, "finppl"]);
+  assert.deepEqual([...V63_ROLES], [...V63_BASE_ROLES, "finppl", "salesops"]);
   for (const r of V63_ROLES) assert.ok(r.length <= 10, r);
   assert.deepEqual(v63RoleParts("finppl"), ["fin", "ppl"]);
   assert.deepEqual(v63RoleParts("fin"), ["fin"]);
@@ -31,7 +32,7 @@ test("mã vai gộp: hợp lệ ở cột v63_role (≤ 10 ký tự), gồm Fina
 
 test("v63HasRole: vai gộp tính là có Finance và People; vai đơn không tính là có vai kia; không ai 'là' vai gộp trừ chính nó", () => {
   assert.ok(v63HasRole("finppl", "fin") && v63HasRole("finppl", "ppl") && v63HasRole("finppl", "finppl"));
-  for (const r of ["ceo", "mgr", "staff"] as const) assert.equal(v63HasRole("finppl", r), false, r);
+  for (const r of ["ceo", "mgr", "staff", "salesops"] as const) assert.equal(v63HasRole("finppl", r), false, r);
   assert.equal(v63HasRole("fin", "ppl"), false);
   assert.equal(v63HasRole("ppl", "fin"), false);
   assert.equal(v63HasRole("fin", "finppl"), false);
@@ -79,7 +80,17 @@ const M = "prisma/sql/manual/2026-12-23-ogs226-";
 const code = (sql: string) => sql.replace(/--[^\n]*/g, "");
 
 test("file SQL OGS-226: đủ file chạy + quay lui + xem trước, ở prisma/sql/manual (phát hành không tự chạy), không lệnh psql", () => {
-  for (const f of ["0-xem-truoc", "1-vai-gop", "1-vai-gop-rollback", "2-gan-sang", "2-gan-sang-rollback", "3-quy-doi-vai-cu", "3-quy-doi-vai-cu-rollback"]) {
+  for (const f of [
+    "0-xem-truoc",
+    "1-vai-gop",
+    "1-vai-gop-rollback",
+    "1b-vai-salesops",
+    "1b-vai-salesops-rollback",
+    "2-gan-sang",
+    "2-gan-sang-rollback",
+    "3-quy-doi-vai-cu",
+    "3-quy-doi-vai-cu-rollback",
+  ]) {
     const sql = read(`${M}${f}.sql`);
     assert.doesNotMatch(sql, /^\\/m, f);
     assert.doesNotMatch(code(sql), /ALTER TYPE|DROP COLUMN|ADD COLUMN|DROP TABLE/i, `${f}: không đổi cấu trúc bảng`);
@@ -96,13 +107,27 @@ test("file xem trước chỉ đọc", () => {
 
 test("file 1: luật kiểm cột nhận finppl, tạo role v63_finppl, quyền = quyền DB của v63_fin + v63_ppl; quay lui chặn khi còn người giữ", () => {
   const up = code(read(`${M}1-vai-gop.sql`));
-  assert.match(up, /'ceo', 'mgr', 'staff', 'fin', 'ppl', 'finppl'\) AND "role"::text <> 'SYSTEM'/);
+  assert.match(up, /'ceo', 'mgr', 'staff', 'fin', 'ppl', 'finppl', 'salesops'\) AND "role"::text <> 'SYSTEM'/);
   assert.match(up, /'v63_finppl', 'Tài chính & Nhân sự \(V6\.3\)'/);
   assert.match(up, /s\."key" IN \('v63_fin', 'v63_ppl'\)/);
   assert.equal((up.match(/INSERT INTO/g) ?? []).length, (up.match(/ON CONFLICT( \("key"\))? DO NOTHING;/g) ?? []).length);
   const down = code(read(`${M}1-vai-gop-rollback.sql`));
   assert.ok(down.indexOf("RAISE EXCEPTION") < down.indexOf('DELETE FROM "role"'), "kiểm còn người giữ trước khi xoá");
-  assert.match(down, /'ceo', 'mgr', 'staff', 'fin', 'ppl'\) AND "role"::text <> 'SYSTEM'/);
+  // Về 5 mã của OGS-166, giữ 'salesops' nếu vai Sales & Operation còn.
+  assert.match(down, /v_codes TEXT := '''ceo'', ''mgr'', ''staff'', ''fin'', ''ppl''';/);
+  assert.match(down, /"key" = 'v63_salesops'\) THEN\s+v_codes := v_codes \|\| ', ''salesops''';/);
+});
+
+test("file 1b: luật kiểm cột nhận salesops, tạo role v63_salesops, quyền = DB v63_staff + commerce / goals / products của sale, operation", () => {
+  const up = code(read(`${M}1b-vai-salesops.sql`));
+  assert.match(up, /'ceo', 'mgr', 'staff', 'fin', 'ppl', 'finppl', 'salesops'\) AND "role"::text <> 'SYSTEM'/);
+  assert.match(up, /'v63_salesops', 'Sales & Operation \(V6\.3\)'/);
+  assert.match(up, /s\."key" = 'v63_staff'/);
+  assert.match(up, /s\."key" IN \('sale', 'operation'\)\s+AND \(p\."key" LIKE 'commerce\.%' OR p\."key" LIKE 'goals\.%' OR p\."key" LIKE 'products\.%'\)/);
+  assert.equal((up.match(/INSERT INTO/g) ?? []).length, (up.match(/ON CONFLICT( \("key"\))? DO NOTHING;/g) ?? []).length);
+  const down = code(read(`${M}1b-vai-salesops-rollback.sql`));
+  assert.ok(down.indexOf("RAISE EXCEPTION") < down.indexOf('DELETE FROM "role"'), "kiểm còn người giữ trước khi xoá");
+  assert.match(down, /"key" = 'v63_finppl'\) THEN\s+v_codes := v_codes \|\| ', ''finppl''';/);
 });
 
 test("file 2: gán Sang (sang.nhat) chỉ khi đang trống / Finance / People, không bot; ghi audit_log", () => {
@@ -114,7 +139,7 @@ test("file 2: gán Sang (sang.nhat) chỉ khi đang trống / Finance / People, 
   assert.match(up, /INSERT INTO "audit_log"[\s\S]*'user\.v63_role\.set'/);
 });
 
-test("file 3 (chờ Anna duyệt): chỉ điền người đang trống vai V6.3; không đụng Admin, bot, CEO; không gỡ role cũ", () => {
+test("file 3 (bảng Anna duyệt v2): chỉ điền người đang trống vai V6.3; không đụng Admin, bot, CEO; không gỡ role cũ", () => {
   const up = code(read(`${M}3-quy-doi-vai-cu.sql`));
   assert.match(up, /u\."v63_role" IS NULL/);
   assert.match(up, /u\."role"::text NOT IN \('SYSTEM', 'ADMIN'\)/);
@@ -125,7 +150,67 @@ test("file 3 (chờ Anna duyệt): chỉ điền người đang trống vai V6.3
   assert.match(up, /'source', 'OGS-226'/);
   // Cùng bảng quy đổi với file xem trước.
   const preview = code(read(`${M}0-xem-truoc.sql`));
-  for (const rule of ["THEN 'finppl'", "THEN 'fin'", "THEN 'ppl'", "u.\"role\"::text = 'SALE' THEN 'staff'", "u.\"role\"::text = 'OPERATION' THEN 'staff'"]) {
+  for (const rule of ["THEN 'finppl'", "THEN 'fin'", "THEN 'ppl'", "u.\"role\"::text = 'SALE' THEN 'salesops'", "u.\"role\"::text = 'OPERATION' THEN 'salesops'"]) {
     assert.ok(up.includes(rule) && preview.includes(rule), rule);
   }
+  // OGS-226 v2: Sale / Operation → Sales & Operation (không còn → Nhân viên kinh doanh); cần role v63_salesops (file 1b) trước.
+  assert.doesNotMatch(up, /THEN 'staff'/);
+  assert.match(up, /NOT EXISTS \(SELECT 1 FROM "role" WHERE "key" = 'v63_salesops'\)/);
+  // Kế toán / HR đứng trước Sale / Operation (spec mục 9: có cả hai → theo dòng Kế toán / HR).
+  assert.ok(up.indexOf("THEN 'ppl'") < up.indexOf("THEN 'salesops'"));
+});
+
+test("file xem trước: có phần quyền Sales & Operation (B2) và danh sách cần Anna xem (E)", () => {
+  const preview = read(`${M}0-xem-truoc.sql`);
+  assert.match(preview, /── B2\. Vai Sales & Operation/);
+  assert.match(preview, /── E\. CẦN ANNA XEM/);
+  assert.match(preview, /CEO cũ nhưng chưa có vai CEO V6\.3/);
+  assert.match(preview, /Có cả Sale \/ Operation và Kế toán \/ HR/);
+});
+
+// ---------- OGS-226 v2: Sales & Operation ----------
+
+test("Sales & Operation: mã hợp lệ, tính là có vai Nhân viên kinh doanh (staff) — không là Manager / CEO / Tài chính / Nhân sự", () => {
+  assert.ok(isV63Role("salesops"));
+  assert.deepEqual(v63RoleParts("salesops"), ["staff"]);
+  assert.ok(v63HasRole("salesops", "staff") && v63HasRole("salesops", "salesops"));
+  for (const r of ["ceo", "mgr", "fin", "ppl", "finppl"] as const) assert.equal(v63HasRole("salesops", r), false, r);
+  assert.equal(v63HasRole("staff", "salesops"), false);
+  assert.deepEqual(v63RolesWith("staff"), ["staff", "salesops"]);
+  assert.deepEqual(v63RoleSyncPlan(["operation", "v63_staff"], "salesops"), { remove: ["v63_staff"], add: ["v63_salesops"] });
+});
+
+test("Sales & Operation qua mọi chỗ kiểm vai Staff (OT, nhóm xem việc, Không gian); không vào Trang chủ Tài chính", () => {
+  assert.equal(attendanceTabAllowed("my-ot", "salesops"), true);
+  assert.equal(attendanceTabAllowed("report", "salesops"), false);
+  assert.equal(approveLevelOf({ role: "salesops", has: has("salesops") }), null);
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_salesops"] }), ["staff"]);
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_salesops", "operation", "sale"] }), ["staff"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_salesops"] }), ["CLIENTS", "INTERNAL"]);
+  assert.equal(canOpenFinanceHome({ isAdmin: false, isSystem: false, roleKeys: ["v63_salesops"], canViewFinance: true }), false);
+  assert.deepEqual(accountMenuItems("salesops"), accountMenuItems("staff"));
+  assert.equal(canOpenMyTeam("salesops"), false);
+});
+
+// ---------- OGS-226 P4: bỏ vai cũ (phương án A) ----------
+
+test("AC7: nhóm vai chỉ đọc vai V6.3 — vai cũ đi kèm không thêm / bớt nhóm; CEO cũ không còn là CEO; Admin vẫn như CEO", () => {
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_fin", "accountant"] }), ["finance"]);
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_ppl", "hr", "hr_admin"] }), ["people"]);
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_finppl", "operation"] }), ["finance", "people"]);
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["ceo"] }), ["staff"]);
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_ceo", "ceo"] }), ["ceo"]);
+  assert.deepEqual(viewGroupsOf({ isAdmin: true, roleKeys: ["dev"] }), ["ceo"]);
+  // Chưa có vai V6.3 (Dev, QA, vai tự tạo): như trước — Staff.
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["dev"] }), ["staff"]);
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: [] }), ["staff"]);
+});
+
+test("AC7: không còn mã nguồn kiểm theo tên vai cũ (ceo / accountant / hr_admin / sale / operation) ở các luật nhóm vai", () => {
+  for (const f of ["src/lib/tasks/task-area-model.ts", "src/lib/task-approval-model.ts", "src/lib/finance/finance-home-model.ts"]) {
+    const src = read(f).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "");
+    // Không còn danh sách key role cũ (["ceo", …], "accountant", "hr_admin"…) — vai V6.3 lấy qua v63RoleKeysWith("ceo") thì được.
+    assert.doesNotMatch(src, /(\[|, )"(ceo|accountant|hr_admin|hr|finance|sale|operation)"/, f);
+  }
+  assert.match(read("src/lib/rbac/role-admin-model.ts"), /export const CEO_ROLE_KEYS: readonly string\[\] = \["v63_ceo"\];/);
 });

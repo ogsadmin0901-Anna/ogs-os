@@ -33,7 +33,8 @@ const grants = (keys: readonly string[], isAdmin = false): UserGrants => ({ isAd
 
 test("ai được coi là CEO: vai trò CEO cũ và V6.3 có; Admin, People, HR Admin, người có roles.manage, bot không có", () => {
   assert.ok(EXPLICIT_ONLY_PERMISSIONS.has(CEO_ONLY_PERMISSION), "quyền chỉ gán — Admin không tự có");
-  assert.deepEqual(CEO_ROLE_KEYS, ["ceo", "v63_ceo"]);
+  // OGS-226 (bỏ vai cũ): luật theo tên vai (CEO cuối cùng, người đổi vai) chỉ nhận CEO V6.3.
+  assert.deepEqual(CEO_ROLE_KEYS, ["v63_ceo"]);
   assert.equal(isCeo(grants(DEFAULT_ROLE_GRANTS.ceo)), true);
   assert.equal(isCeo(grants(DEFAULT_ROLE_GRANTS.v63_ceo)), true);
   assert.equal(isCeo(grants([], true)), false, "Admin hệ thống");

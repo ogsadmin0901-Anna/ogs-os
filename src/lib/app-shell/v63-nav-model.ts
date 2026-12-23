@@ -13,6 +13,8 @@ import { CALENDAR_HREF, MY_WORK_HREF, spaceIdOfPath, type ShellSpace } from "@/l
 // trò" của trang Hệ thống — link cũ /module-map chuyển sang tab đó (vẫn chỉ CEO: luật chặn /module-map giữ nguyên bên dưới).
 // OGS-186: bỏ phân hệ Commercial Operations (gỡ khỏi menu CEO / Finance). Link cũ /commercial-ops: có clients.view → chuyển về Clients,
 // không có → màn Không có quyền (luật chặn bên dưới + trang src/app/(dashboard)/commercial-ops/page.tsx).
+// OGS-226 v2: vai Sales & Operation có 3 mục của menu cũ người Sale / Operation đang dùng: Vận hành thương mại (/commerce — Commerce
+// Operations của OGS-80, khác Commercial Operations đã bỏ), Mục tiêu (/goals), Sản phẩm (/products).
 
 export type V63NavKey =
   | "ceo-overview"
@@ -23,6 +25,9 @@ export type V63NavKey =
   | "calendar"
   | "attendance"
   | "clients"
+  | "commerce"
+  | "goals"
+  | "products"
   | "finance"
   | "people"
   | "data-hub"
@@ -60,6 +65,9 @@ export const V63_HREF = {
   people: "/hr/employees",
   clients: "/crm",
   notifications: "/notifications",
+  commerce: "/commerce",
+  goals: "/goals",
+  products: "/products",
 } as const;
 
 export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
@@ -76,6 +84,10 @@ export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
   calendar: { key: "calendar", href: CALENDAR_HREF, anyOf: [] },
   attendance: { key: "attendance", href: V63_HREF.attendance, anyOf: [] },
   clients: { key: "clients", href: V63_HREF.clients, anyOf: ["clients.view"] },
+  // OGS-226 v2 (menu Sales & Operation): cùng quyền với mục 04 / Goals / Products của menu cũ và luật chặn trang.
+  commerce: { key: "commerce", href: V63_HREF.commerce, anyOf: ["commerce.view", "commerce.manage"] },
+  goals: { key: "goals", href: V63_HREF.goals, anyOf: ["goals.view"] },
+  products: { key: "products", href: V63_HREF.products, anyOf: ["products.view"] },
   finance: { key: "finance", href: "/finance", anyOf: ["finance.view", "finance.manage"] },
   people: { key: "people", href: V63_HREF.people, anyOf: ["people.view"] },
   // "Hệ thống" (trước là "Kho dữ liệu" — OGS-183) = Data Hub có sẵn (OGS-83).
@@ -94,6 +106,8 @@ const COMMON_TAIL: readonly V63NavKey[] = ["company-hub", "chat", "notifications
  * Menu trái theo vai trò — mỗi mảng con là 1 nhóm (dấu · trong spec). Nhóm đầu = trang tổng quan của vai trò (vai gộp không có).
  * OGS-226 (Anna 23/12): vai gộp Tài chính & Nhân sự = đúng menu CEO, bỏ Tổng quan CEO (không có dòng Trang chủ Tài chính / Nhân sự).
  * Menu Finance riêng / People riêng giữ nguyên.
+ * OGS-226 v2 (Anna 23/12 21:43): Sales & Operation = mẫu menu CEO, bỏ Tổng quan CEO, Tài chính, Nhân sự; thêm Vận hành thương mại, Mục
+ * tiêu, Sản phẩm sau Khách hàng. Không có dòng Trang chủ.
  */
 export const V63_ROLE_MENU: Readonly<Record<V63Role, readonly (readonly V63NavKey[])[]>> = {
   // OGS-214: "Hệ thống" chuyển vào menu Account (Cài đặt công ty) — không còn ở menu trái của CEO.
@@ -103,9 +117,10 @@ export const V63_ROLE_MENU: Readonly<Record<V63Role, readonly (readonly V63NavKe
   fin: [["finance-home"], COMMON_WORK, ["finance", "clients"], COMMON_TAIL],
   ppl: [["people-home"], COMMON_WORK, ["people"], COMMON_TAIL],
   finppl: [COMMON_WORK, ["clients", "finance", "people"], COMMON_TAIL],
+  salesops: [COMMON_WORK, ["clients", "commerce", "goals", "products"], COMMON_TAIL],
 };
 
-/** Trang tổng quan (dòng đầu tab Home): CEO = W01, Manager / Staff = W02, Finance = W34, People = W35; vai gộp không có (null). */
+/** Trang tổng quan (dòng đầu tab Home): CEO = W01, Manager / Staff = W02, Finance = W34, People = W35; vai gộp / Sales & Operation không có (null). */
 export const V63_OVERVIEW: Readonly<Record<V63Role, V63NavKey | null>> = {
   ceo: "ceo-overview",
   mgr: "home",
@@ -113,6 +128,7 @@ export const V63_OVERVIEW: Readonly<Record<V63Role, V63NavKey | null>> = {
   fin: "finance-home",
   ppl: "people-home",
   finppl: null,
+  salesops: null,
 };
 
 export interface V63MenuItem {
@@ -168,6 +184,8 @@ export const V63_ROLE_TABS: Readonly<Record<V63Role, readonly V63TabKey[]>> = {
   ppl: ["home", "tasks", "people", "calendar", "notifications"],
   // OGS-226: như CEO (Trang chủ · Việc · Dự án · Khách hàng · Thông báo) — vai gộp không có Xem Dự án nên Lịch thay chỗ Dự án.
   finppl: ["home", "tasks", "calendar", "clients", "notifications"],
+  // OGS-226 v2: giống vai gộp.
+  salesops: ["home", "tasks", "calendar", "clients", "notifications"],
 };
 
 const TAB_PERMS: Readonly<Record<V63TabKey, readonly PermissionKey[]>> = {
@@ -238,11 +256,14 @@ const PREFIX_KEYS: readonly (readonly [string, V63NavKey])[] = [
   ["/company-hub", "company-hub"],
   ["/chat", "chat"],
   ["/notifications", "notifications"],
+  [V63_HREF.commerce, "commerce"],
+  [V63_HREF.goals, "goals"],
+  [V63_HREF.products, "products"],
   // Link cũ của Bản đồ module (đang chuyển sang tab Quyền theo vai trò) → mục Hệ thống.
   [V63_HREF.moduleMap, "data-hub"],
 ];
 
-/** Mục menu V6.3 đang mở theo URL (null = trang ngoài menu: Goals, Hồ sơ…). `search` = query (Việc và Lịch cùng /calendar). */
+/** Mục menu V6.3 đang mở theo URL (null = trang ngoài menu: Hồ sơ…). `search` = query (Việc và Lịch cùng /calendar). */
 export function activeV63NavKey(pathname: string, search: string, spaces: readonly ShellSpace[]): V63NavKey | null {
   if (pathname === "/") return "tasks";
   if (startsWith(pathname, CALENDAR_HREF)) {

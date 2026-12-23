@@ -16,9 +16,11 @@ import { CEO_ONLY_GRANT, ceoOnlyV63RoleBlock } from "@/lib/rbac/role-admin-model
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 
-test("AC1: chỉ Admin (loại ADMIN) hoặc CEO (cũ / V6.3) đổi được vai V6.3 — vai tự tạo có roles.manage thì không", () => {
+test("AC1: chỉ Admin (loại ADMIN) hoặc CEO V6.3 đổi được vai V6.3 — vai tự tạo có roles.manage thì không", () => {
   assert.equal(canEditV63Role({ accountRole: "ADMIN", roleKeys: ["admin"] }), true);
-  assert.equal(canEditV63Role({ accountRole: "OPERATION", roleKeys: ["ceo"] }), true);
+  // OGS-226 (bỏ vai cũ): CEO cũ không kèm CEO V6.3 không còn đổi được vai.
+  assert.equal(canEditV63Role({ accountRole: "OPERATION", roleKeys: ["ceo"] }), false);
+  assert.equal(canEditV63Role({ accountRole: "OPERATION", roleKeys: ["ceo", "v63_ceo"] }), true);
   assert.equal(canEditV63Role({ accountRole: "DEV", roleKeys: ["dev", "v63_ceo"] }), true);
   assert.equal(canEditV63Role({ accountRole: "DEV", roleKeys: ["dev", "quan_ly_phan_quyen"] }), false);
   assert.equal(canEditV63Role({ accountRole: "OPERATION", roleKeys: ["v63_ppl"] }), false);
@@ -30,9 +32,10 @@ test("AC1 / AC5: câu từ chối trả 403 ở API", () => {
   assert.equal(apiStatusOf(CEO_ONLY_GRANT), 403);
 });
 
-test("ô chọn: Chưa gán + 5 vai + vai gộp Tài chính & Nhân sự (OGS-226) đúng thứ tự, đổi qua lại cột v63_role", () => {
-  assert.deepEqual([...V63_ROLE_FIELD_VALUES], ["none", "ceo", "mgr", "staff", "fin", "ppl", "finppl"]);
+test("ô chọn: Chưa gán + 5 vai + vai gộp Tài chính & Nhân sự + Sales & Operation (OGS-226) đúng thứ tự, đổi qua lại cột v63_role", () => {
+  assert.deepEqual([...V63_ROLE_FIELD_VALUES], ["none", "ceo", "mgr", "staff", "fin", "ppl", "finppl", "salesops"]);
   assert.equal(v63RoleFromField("finppl"), "finppl");
+  assert.equal(v63RoleFromField("salesops"), "salesops");
   assert.equal(v63RoleFromField("none"), null);
   assert.equal(v63RoleFromField(""), null);
   assert.equal(v63RoleFromField("fin"), "fin");
@@ -79,7 +82,7 @@ test("AC4: câu lỗi và chữ của ô có bản vi / en", () => {
   assert.match(read("src/i18n/server-error-sources.ts"), new RegExp(`chiCeoAdminDoiVaiTroMoi: "${V63_ROLE_EDIT_DENIED}"`));
   assert.ok(vi.serverErrors.chiCeoAdminDoiVaiTroMoi);
   assert.ok(en.serverErrors.chiCeoAdminDoiVaiTroMoi);
-  for (const role of ["ceo", "mgr", "staff", "fin", "ppl", "finppl"]) {
+  for (const role of ["ceo", "mgr", "staff", "fin", "ppl", "finppl", "salesops"]) {
     assert.ok(vi.common.v63Nav.role[role] && en.common.v63Nav.role[role], `tên vai ${role}`);
   }
   const keys = ["fieldV63Role", "v63RoleUnset", "v63RoleCeoOnly", "v63RoleReadonly", "v63RoleBot", "v63RoleUpdated"];
@@ -120,6 +123,9 @@ test("OGS-226 AC4: hộp sửa chỉ còn 1 ô \"Vai trò\" — ô loại tài k
   assert.equal(en.components.users.userManagement.fieldV63Role, "Role");
   assert.equal(vi.common.v63Nav.role.finppl, "Tài chính & Nhân sự");
   assert.equal(en.common.v63Nav.role.finppl, "Finance & HR");
+  // OGS-226 v2: tên vai Sales & Operation (VI tạm giữ tên tiếng Anh, chờ Anna chốt).
+  assert.equal(vi.common.v63Nav.role.salesops, "Sales & Operation");
+  assert.equal(en.common.v63Nav.role.salesops, "Sales & Operation");
   for (const lang of [vi, en]) {
     for (const [k, v] of Object.entries(lang.components.users.userManagement as Record<string, string>)) {
       assert.doesNotMatch(v, /V6\.3/, k);

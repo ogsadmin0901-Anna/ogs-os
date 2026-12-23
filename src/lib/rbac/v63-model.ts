@@ -9,10 +9,13 @@ export const V63_BASE_ROLES = ["ceo", "mgr", "staff", "fin", "ppl"] as const;
 export type V63BaseRole = (typeof V63_BASE_ROLES)[number];
 
 /**
- * Vai gộp (OGS-226, Anna chốt 23/12 — thay cho chọn nhiều vai): 1 mã ở cột v63_role mang quyền + mọi luật "có vai X" của các vai đơn
- * bên trong. finppl = Tài chính & Nhân sự (Finance + People). Menu riêng: giống CEO, bỏ Tổng quan CEO (v63-nav-model.ts).
+ * Vai gộp / vai dựng trên vai đơn (OGS-226, Anna chốt 23/12 — thay cho chọn nhiều vai): 1 mã ở cột v63_role mang quyền + mọi luật
+ * "có vai X" của các vai đơn bên trong, mỗi vai có menu riêng (v63-nav-model.ts).
+ *  - finppl = Tài chính & Nhân sự (Finance + People). Menu giống CEO, bỏ Tổng quan CEO.
+ *  - salesops = Sales & Operation (thay vai cũ Sale / Business Development và Operation): luật như Nhân viên kinh doanh (staff) + quyền mở
+ *    Vận hành thương mại, Mục tiêu, Sản phẩm (V63_ROLE_GRANTS.v63_salesops của catalog.ts).
  */
-export const V63_COMBINED_ROLES = { finppl: ["fin", "ppl"] } as const satisfies Record<string, readonly V63BaseRole[]>;
+export const V63_COMBINED_ROLES = { finppl: ["fin", "ppl"], salesops: ["staff"] } as const satisfies Record<string, readonly V63BaseRole[]>;
 export type V63CombinedRole = keyof typeof V63_COMBINED_ROLES;
 
 /** Mọi mã ở cột User.v63_role: 5 vai đơn + vai gộp — cũng là thứ tự lựa chọn ở ô Vai trò. */
@@ -31,7 +34,7 @@ export function parseV63Role(value: unknown): V63Role | null {
   return isV63Role(value) ? value : null;
 }
 
-/** Các vai đơn mà 1 vai bao gồm: vai đơn → chính nó; finppl → fin, ppl. Lạ / null → []. */
+/** Các vai đơn mà 1 vai bao gồm: vai đơn → chính nó; finppl → fin, ppl; salesops → staff. Lạ / null → []. */
 export function v63RoleParts(role: string | null | undefined): V63BaseRole[] {
   if (!isV63Role(role)) return [];
   if (role in V63_COMBINED_ROLES) return [...V63_COMBINED_ROLES[role as V63CombinedRole]];
@@ -66,6 +69,16 @@ export function v63RoleKey(role: V63Role): `v63_${V63Role}` {
 /** Key role có phải role V6.3 không (để đồng bộ: chỉ giữ đúng 1 role v63_*, không đụng role cũ). */
 export function isV63RoleKey(key: string): boolean {
   return key.startsWith(V63_ROLE_KEY_PREFIX) && isV63Role(key.slice(V63_ROLE_KEY_PREFIX.length));
+}
+
+/**
+ * OGS-226 (bỏ vai cũ — P4, phương án A): key role dùng để xét NHÓM VAI (CEO / Tài chính / Nhân sự / Quản lý / Nhân viên). Có role v63_*
+ * → chỉ xét role v63_* (role cũ như Kế toán, HR, CEO cũ, Sale, Operation không còn quyết định nhóm — quyền của chúng vẫn tính ở bảng
+ * quyền). Chưa có vai V6.3 (Dev, QA, vai tự tạo…) → giữ nguyên danh sách như trước.
+ */
+export function v63GroupRoleKeys(roleKeys: readonly string[]): readonly string[] {
+  const v63 = roleKeys.filter(isV63RoleKey);
+  return v63.length ? v63 : roleKeys;
 }
 
 /**

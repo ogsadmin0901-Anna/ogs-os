@@ -3,7 +3,7 @@ import { V63_ROLES, type V63Role } from "@/lib/rbac/v63-model";
 
 // Ô "Vai trò V6.3" trong hộp sửa người dùng (OGS-219) — THUẦN, dùng chung máy chủ (src/actions/v63-access.ts, bộ nạp /users) và giao
 // diện (src/components/users/user-management.tsx); test: v63-role-field-model.test.ts.
-// - Đổi vai V6.3: CHỈ Admin (loại tài khoản ADMIN) hoặc CEO (vai trò CEO cũ "ceo" hoặc CEO V6.3 "v63_ceo"). Vai khác — kể cả vai tự
+// - Đổi vai V6.3: CHỈ Admin (loại tài khoản ADMIN) hoặc CEO V6.3 ("v63_ceo" — OGS-226: vai CEO cũ "ceo" không còn được nhận). Vai khác — kể cả vai tự
 //   tạo có quyền "Sửa phân quyền" (roles.manage) — bị từ chối (403 ở API).
 // - Gán / gỡ vai CEO: luật cũ giữ nguyên (ceoOnlyV63RoleBlock — người làm phải giữ quyền cấp lương), Admin chưa là CEO thấy lựa chọn
 //   CEO mờ.
@@ -13,7 +13,7 @@ export const V63_ROLE_EDIT_DENIED = "Chỉ CEO hoặc Admin được đổi vai 
 /** Giá trị "Chưa gán" của ô chọn (CustomSelect cần chuỗi) ↔ null ở cột v63_role. */
 export const V63_ROLE_UNSET = "none";
 
-/** Thứ tự lựa chọn của ô: Chưa gán · CEO · Commercial Manager · Commercial Staff · Finance · People. */
+/** Thứ tự lựa chọn của ô: Chưa gán · CEO · Quản lý kinh doanh · Nhân viên kinh doanh · Tài chính · Nhân sự · Tài chính & Nhân sự · Sales & Operation. */
 export const V63_ROLE_FIELD_VALUES: readonly (V63Role | typeof V63_ROLE_UNSET)[] = [V63_ROLE_UNSET, ...V63_ROLES];
 
 export interface V63RoleEditorInput {
@@ -23,7 +23,7 @@ export interface V63RoleEditorInput {
   roleKeys: readonly string[];
 }
 
-/** Người làm được đổi ô Vai trò V6.3 không: Admin (loại tài khoản ADMIN) hoặc giữ vai trò CEO (cũ hoặc V6.3). */
+/** Người làm được đổi ô Vai trò V6.3 không: Admin (loại tài khoản ADMIN) hoặc giữ vai trò CEO V6.3. */
 export function canEditV63Role(actor: V63RoleEditorInput): boolean {
   return actor.accountRole === "ADMIN" || actor.roleKeys.some(isCeoRoleKey);
 }

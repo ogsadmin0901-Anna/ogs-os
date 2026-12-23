@@ -13026,6 +13026,9 @@
         "calendar": "Lịch",
         "attendance": "Chấm công & OT",
         "clients": "Khách hàng",
+        "commerce": "Vận hành thương mại",
+        "goals": "Mục tiêu",
+        "products": "Sản phẩm",
         "finance": "Tài chính",
         "people": "Nhân sự",
         "data-hub": "Hệ thống",
@@ -13040,7 +13043,8 @@
         "staff": "Nhân viên kinh doanh",
         "fin": "Tài chính",
         "ppl": "Nhân sự",
-        "finppl": "Tài chính & Nhân sự"
+        "finppl": "Tài chính & Nhân sự",
+        "salesops": "Sales & Operation"
       }
     },
     "workArea": {

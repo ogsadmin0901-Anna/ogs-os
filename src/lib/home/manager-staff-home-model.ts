@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import type { Ymd } from "@/lib/calendar-time";
-import type { V63Role } from "@/lib/rbac/v63-model";
+import { v63HasRole, type V63Role } from "@/lib/rbac/v63-model";
 import { customerViewWhere, type WorkViewScope } from "@/lib/tasks/work-view-model";
 import { CLOSED_STATUSES } from "@/lib/work-item-status";
 import type { ContractStatus } from "@/lib/finance/finance-catalog";
@@ -39,7 +39,9 @@ const HOME_V63_ROLES: readonly V63Role[] = ["ceo", "mgr", "staff"];
 export function canOpenManagerStaffHome(f: HomeAccessFacts): boolean {
   if (f.isSystem) return false;
   if (f.isAdmin) return true;
-  if (f.v63Role) return HOME_V63_ROLES.includes(f.v63Role);
+  // OGS-226: qua hàm dùng chung v63HasRole — Sales & Operation (dựng trên Nhân viên kinh doanh) mở được như Staff; vai gộp Tài chính &
+  // Nhân sự thì không (không có vai ceo / mgr / staff bên trong).
+  if (f.v63Role) return HOME_V63_ROLES.some((r) => v63HasRole(f.v63Role, r));
   if (f.scope.kind === "all") return true;
   return f.scope.groups.some((g) => g === "manager" || g === "staff");
 }

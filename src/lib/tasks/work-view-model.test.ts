@@ -55,12 +55,12 @@ function viewer(userId: string, roleKeys: string[], extra: Partial<ViewerFacts> 
 }
 
 const SCOPES: Record<string, WorkViewScope> = {
-  ceo: workViewScopeOf(viewer("ceo", ["ceo"])),
+  ceo: workViewScopeOf(viewer("ceo", ["v63_ceo"])),
   v63ceo: workViewScopeOf(viewer("v63ceo", ["v63_ceo", "dev"])),
   admin: workViewScopeOf(viewer("admin", [], { isAdmin: true })),
   bot: workViewScopeOf(viewer("bot", ["dev"], { isBot: true })),
-  fin: workViewScopeOf(viewer("fin", ["accountant"])),
-  ppl: workViewScopeOf(viewer("ppl", ["hr_admin"])),
+  fin: workViewScopeOf(viewer("fin", ["v63_fin", "accountant"])),
+  ppl: workViewScopeOf(viewer("ppl", ["v63_ppl", "hr_admin"])),
   mgr1: workViewScopeOf(viewer("mgr1", ["v63_mgr"])),
   // Là manager_id của team t2 nhưng không có vai v63_mgr → Staff (vai trò quyết định quyền).
   head2: workViewScopeOf(viewer("head2", ["operation"])),
@@ -194,23 +194,24 @@ function row(f: Fixture): string {
 
 // ---------- Vai trò ----------
 
-test("nhóm vai trò: CEO / Admin, Finance, People, Manager (v63_mgr), Staff; vai V6.3 tính như vai cũ; nhiều vai trò → hợp", () => {
+test("nhóm vai trò: CEO / Admin, Finance, People, Manager (v63_mgr), Staff; chỉ đọc vai V6.3 (OGS-226); không có vai V6.3 → Staff", () => {
   assert.deepEqual(viewGroupsOf({ isAdmin: true, roleKeys: [] }), ["ceo"]);
-  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["ceo", "accountant"] }), ["ceo"]);
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_ceo", "v63_fin"] }), ["ceo"]);
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_ceo"] }), ["ceo"]);
-  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["accountant"] }), ["finance"]);
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_fin"] }), ["finance"]);
-  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["hr_admin"] }), ["people"]);
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_ppl"] }), ["people"]);
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_mgr"] }), ["manager"]);
-  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_mgr", "sale"] }), ["manager", "staff"]);
+  // Có vai V6.3 → role cũ đi kèm (sale, accountant…) không thêm nhóm (OGS-226 bỏ vai cũ).
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_mgr", "sale"] }), ["manager"]);
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_staff"] }), ["staff"]);
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_salesops"] }), ["staff"]);
+  // Vai cũ không kèm vai V6.3 → như người chưa có vai (Staff).
+  for (const k of ["ceo", "accountant", "hr_admin", "sale", "operation"]) assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: [k] }), ["staff"], k);
   // Vai riêng "commercial_manager" không còn (dùng chung v63_mgr) → Staff.
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["commercial_manager"] }), ["staff"]);
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["dev"] }), ["staff"]);
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: [] }), ["staff"]);
-  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["accountant", "hr_admin"] }), ["finance", "people"]);
-  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["accountant", "sale"] }), ["finance", "staff"]);
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_finppl", "accountant", "hr_admin"] }), ["finance", "people"]);
 });
 
 test("team theo bảng teams: Manager = các team mình là manager_id + team mình; Staff = User.team_id; manager_id không có vai v63_mgr = Staff", () => {
@@ -253,7 +254,7 @@ test("team gán cho khách mới = team của người tạo (bảng teams); bot
   assert.equal(newCustomerTeamId(SCOPES.mgrNoTeam), null);
   assert.equal(newCustomerTeamId(SCOPES.nodept), null);
   assert.equal(newCustomerTeamId(SCOPES.ceo), null);
-  assert.equal(newCustomerTeamId(workViewScopeOf(viewer("ceoT", ["ceo"], { teamId: "t2" }))), "t2");
+  assert.equal(newCustomerTeamId(workViewScopeOf(viewer("ceoT", ["v63_ceo"], { teamId: "t2" }))), "t2");
   assert.equal(newCustomerTeamId(SCOPES.admin), null);
   assert.equal(newCustomerTeamId(SCOPES.bot), null);
   assert.equal(newCustomerTeamId(workViewScopeOf(viewer("botT", [], { isBot: true, teamId: "t1" }))), null);
@@ -477,7 +478,7 @@ test("OGS-201: CEO chỉ xem / duyệt việc FIN — tạo / sửa / xoá bị 
   assert.equal(finTaskWriteBlocked(SCOPES.ceo, "FINANCE", "space.view"), false);
   assert.equal(finTaskWriteBlocked(SCOPES.ceo, "FINANCE", "comment.create"), false);
   for (const who of ["admin", "bot", "fin"]) assert.equal(finTaskWriteBlocked(SCOPES[who], "FINANCE", "issue.edit"), false, who);
-  const ceoFin = workViewScopeOf(viewer("ceoFin", ["ceo", "accountant"]));
+  const ceoFin = workViewScopeOf(viewer("ceoFin", ["v63_ceo", "v63_fin"]));
   assert.equal(finTaskWriteBlocked(ceoFin, "FINANCE", "issue.edit"), false);
   assert.equal(finTaskWriteBlocked(undefined, "FINANCE", "issue.edit"), false);
 });

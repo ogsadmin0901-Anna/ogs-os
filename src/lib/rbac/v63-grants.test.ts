@@ -12,6 +12,7 @@ import {
   V63_OT_GRANTS,
   V63_PERMISSION_KEYS,
   V63_ROLE_GRANTS,
+  V63_SALESOPS_EXTRA_GRANTS,
   type PermissionKey,
 } from "./catalog";
 import { hasPermission, mergePermissionKeys, type UserGrants } from "./permission-model";
@@ -113,9 +114,9 @@ test("file SQL OGS-166 (+ OGS-186) cấp đúng bảng quyền V63_ROLE_GRANTS c
   const s186 = sql186();
   for (const pair of s186.removed) pairs.delete(pair);
   for (const pair of s186.added) pairs.add(pair);
-  // Vai gộp OGS-226 không nằm trong file OGS-166 / 186 (file SQL riêng ở prisma/sql/manual).
+  // Vai gộp + Sales & Operation (OGS-226) không nằm trong file OGS-166 / 186 (file SQL riêng ở prisma/sql/manual).
   const expected = Object.entries(V63_ROLE_GRANTS)
-    .filter(([role]) => role !== "v63_finppl")
+    .filter(([role]) => role !== "v63_finppl" && role !== "v63_salesops")
     .flatMap(([role, keys]) => keys.map((k) => `${role} ${k}`))
     .sort();
   assert.deepEqual([...pairs].sort(), expected);
@@ -261,4 +262,26 @@ test("OGS-226: vai gộp có quyền của từng vai đơn; Finance riêng vẫ
   for (const k of DEFAULT_ROLE_GRANTS.v63_ppl) assert.ok(can("v63_finppl", k), `ppl ${k}`);
   for (const k of ["people.view", "hr.manage", "users.edit", "ot.report"] as const) assert.equal(can("v63_fin", k), false, k);
   for (const k of ["finance.view", "finance.manage", "clients.view", "finance.recon.view"] as const) assert.equal(can("v63_ppl", k), false, k);
+});
+
+// ---------- OGS-226 v2: Sales & Operation ----------
+
+test("OGS-226 v2: Sales & Operation = Nhân viên kinh doanh + mở Vận hành thương mại / Mục tiêu / Sản phẩm, có trong SYSTEM_ROLES", () => {
+  assert.ok(V63_ROLES.includes("salesops"));
+  assert.ok(SYSTEM_ROLES.some((r) => r.key === "v63_salesops" && !r.isAdmin));
+  const extra = ["commerce.view", "commerce.manage", "goals.view", "goals.edit_own", "products.view"];
+  assert.deepEqual([...V63_SALESOPS_EXTRA_GRANTS].sort(), [...extra].sort());
+  const union = (a: readonly string[], b: readonly string[]) => [...new Set([...a, ...b])].sort();
+  assert.deepEqual([...V63_ROLE_GRANTS.v63_salesops].sort(), union(V63_ROLE_GRANTS.v63_staff, extra));
+  assert.deepEqual([...DEFAULT_ROLE_GRANTS.v63_salesops].sort(), union(DEFAULT_ROLE_GRANTS.v63_staff, extra));
+});
+
+test("OGS-226 v2: Sales & Operation không có quyền mà vai cũ Sale / Operation không có (ngoài quyền của Nhân viên kinh doanh)", () => {
+  const legacy = new Set<string>([...DEFAULT_ROLE_GRANTS.sale, ...DEFAULT_ROLE_GRANTS.operation]);
+  const staff = new Set<string>(DEFAULT_ROLE_GRANTS.v63_staff);
+  for (const k of DEFAULT_ROLE_GRANTS.v63_salesops) assert.ok(staff.has(k) || legacy.has(k), k);
+  // Không có Tài chính, Nhân sự, Tổng quan CEO, tạo / sửa sản phẩm, tạo goal.
+  for (const k of ["finance.view", "people.view", "hr.view", "ceo.overview", "ceo.view", "products.create", "goals.create", "clients.view_all"] as const) {
+    assert.equal(can("v63_salesops", k), false, k);
+  }
 });

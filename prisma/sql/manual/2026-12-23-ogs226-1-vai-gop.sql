@@ -3,7 +3,8 @@
 -- Xem trước (chỉ đọc): prisma/sql/manual/2026-12-23-ogs226-0-xem-truoc.sql.
 --
 -- Làm đúng 3 việc, KHÔNG đổi cấu trúc bảng (không thêm cột, không ALTER TYPE), KHÔNG gán vai cho ai:
---   1. Luật kiểm cột user.v63_role (user_v63_role_chk) nhận thêm mã 'finppl' (thay luật cũ 5 mã — bot vẫn không nhận vai);
+--   1. Luật kiểm cột user.v63_role (user_v63_role_chk) nhận thêm mã 'finppl' và 'salesops' (vai Sales & Operation — file 1b; thay luật
+--      cũ 5 mã — bot vẫn không nhận vai);
 --   2. Thêm role hệ thống v63_finppl (giống catalog src/lib/rbac/catalog.ts SYSTEM_ROLES);
 --   3. Quyền của v63_finppl = MỌI quyền đang có trong DB của v63_fin CỘNG v63_ppl (đọc thẳng bảng role_permission — nếu Anna đã chỉnh
 --      quyền 2 vai đơn ở bảng phân quyền thì vai gộp theo đúng bản đã chỉnh).
@@ -15,10 +16,10 @@
 
 BEGIN;
 
--- ── 1. Luật kiểm cột v63_role: 5 mã cũ + finppl ─────────────────────────────────────────────────────────────────
+-- ── 1. Luật kiểm cột v63_role: 5 mã cũ + finppl + salesops (cùng luật với file 1b — chạy file nào trước cũng được) ──
 ALTER TABLE "user" DROP CONSTRAINT IF EXISTS "user_v63_role_chk";
 ALTER TABLE "user" ADD CONSTRAINT "user_v63_role_chk"
-  CHECK ("v63_role" IS NULL OR ("v63_role" IN ('ceo', 'mgr', 'staff', 'fin', 'ppl', 'finppl') AND "role"::text <> 'SYSTEM'));
+  CHECK ("v63_role" IS NULL OR ("v63_role" IN ('ceo', 'mgr', 'staff', 'fin', 'ppl', 'finppl', 'salesops') AND "role"::text <> 'SYSTEM'));
 
 -- ── 2. Role hệ thống v63_finppl ─────────────────────────────────────────────────────────────────────────────────
 INSERT INTO "role" ("id", "key", "name", "description", "isSystem", "isAdmin", "sortOrder", "updatedAt")
